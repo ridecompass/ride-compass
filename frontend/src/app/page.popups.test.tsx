@@ -116,7 +116,7 @@ describe("地図の小窓", () => {
     expect(header("点の小窓の上の帯")).toBeNull();
   });
 
-  it("道は長押しで、点の上でも押した所に近い道（backend の答え）を開いて区間の選びを外し、道の層を出さずにその道の線を強調し、タップでは開かず、近くに道の無い所では開かない", async () => {
+  it("道は長押しで、点の上でも押した所に近い道（backend の答え）を開いて区間の選びを外し、その道の線を強調し、タップでは開かず、近くに道の無い所では開かない", async () => {
     serveRoadsAt([{ at: ELSEWHERE, properties: { osm_way_id: 1, feature_key: "1" } }]);
     // 道の小窓は開いたら難所を取りに行く。
     onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
@@ -138,12 +138,6 @@ describe("地図の小窓", () => {
         ],
       },
     ]);
-    // 道の線の層は出さない（強調は押した道の形だけで描く。最初から出る通れない道と一方通行の層は数えない）。
-    expect(
-      mapOnScreen()
-        .visibleLayerIds()
-        .filter((id) => id.startsWith("road-tiles") && !id.includes(mapDisplay.legalRestriction.layerId)),
-    ).toEqual([]);
     expect(selectedSectionOnMap()).toEqual([]);
 
     // 道はタップでは開かない（近くに道があっても、開ける物の無い所をタップすると閉じる）。

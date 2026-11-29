@@ -8,7 +8,7 @@ import {
   ROUTE_HIT_TARGET_SPLICE_BAND,
 } from "@/features/map/scene/groups/routes";
 import { POINT_HIT_TARGET, pointLayerOfSceneLayer } from "@/features/map/scene/groups/points";
-import { pointPlaceName, type PointLayer } from "@/lib/mapDisplay/pointLayers";
+import { pointPlaceName } from "@/lib/mapDisplay/pointLayers";
 import { pointCandidate } from "@/lib/placeCandidate";
 
 /**

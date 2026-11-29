@@ -242,7 +242,7 @@ export function useMapPopupMount(
       placeRef.current = null;
       setMount(null);
     };
-  }, [mapRef, mountKey, controls]);
+  }, [mapRef, mountKey, controls, tappedSegment]);
 
   if (onMap === null || mount?.key !== mountKey) return null;
   return createPortal(
