@@ -18,6 +18,7 @@ import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.config import settings
+from app.infrastructure.data_paths import FETCH_PART_SUFFIX
 
 _T = TypeVar("_T")
 
@@ -137,10 +138,6 @@ def write_fetch_record(store: Path, **facts: Any) -> None:
 def read_fetch_record(store: Path) -> dict[str, Any]:
     """置き場`store`の取ったものの記録（`write_fetch_record`が書いたもの）。無ければ`FileNotFoundError`。"""
     return json.loads((store / FETCH_RECORD_NAME).read_text(encoding="utf-8"))
-
-
-#: 取得途中の一時ファイルの印。所定の名前と紛れないもの。
-FETCH_PART_SUFFIX = ".part"
 
 
 def fetch_timeout(read_seconds: float) -> httpx.Timeout:

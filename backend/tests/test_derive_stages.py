@@ -9,7 +9,6 @@
 段の値の出し方 → 段ごとのテスト（`test_derive_*.py`）。
 """
 
-import functools
 from dataclasses import dataclass
 
 import asyncpg
@@ -42,12 +41,12 @@ from tests.source_ingest import (
     abr_city_record,
     abr_prefecture_record,
     abr_town_record,
-    dem_tile_records,
     estat_small_area_record,
     ingest_records,
     isj_block_record,
     overture_place_record,
     point_record,
+    store_dem_tiles,
     tile_record,
     zigzag_point,
     zigzag_way_record,
@@ -82,23 +81,17 @@ async def _ingest_nodes(conn: asyncpg.Connection) -> int:
                                       for n in range(1, 5)], conn=conn)
 
 
-@functools.cache
-def _elevation_records() -> list[SourceRecord]:
-    """画素ごとに標高を求めるので、`world`を作るたびに作り直さない。"""
+def _store_elevations() -> None:
     area = BoundingBox(min_latitude=BASE_LAT - 0.001, min_longitude=BASE_LON,
                        max_latitude=BASE_LAT + 0.002, max_longitude=BASE_LON + 0.003)
-    return dem_tile_records(PRODUCT_PRIORITY[0], 15, area, lambda lon, lat: 10 + (lon - BASE_LON) * 1000)
-
-
-async def _ingest_elevations(conn: asyncpg.Connection) -> None:
-    await ingest_records("dem", _elevation_records(), conn=conn)
+    store_dem_tiles(PRODUCT_PRIORITY[0], 15, area, lambda lon, lat: 10 + (lon - BASE_LON) * 1000)
 
 
 async def _ingest_landcover(conn: asyncpg.Connection) -> int:
     return await ingest_records("lulc", [tile_record(
         "tile", LULC_ZOOM, LULC_X, LULC_Y,
         tile_raster_wkb(bytes([PERCENT_CLASSES[0][1]]) * LULC_SIZE ** 2, zoom=LULC_ZOOM, x=LULC_X, y=LULC_Y,
-                        width=LULC_SIZE, height=LULC_SIZE, dtype="uint8", nodata=0),
+                        width=LULC_SIZE, height=LULC_SIZE, nodata=0),
         {"z": LULC_ZOOM, "x": LULC_X, "y": LULC_Y, "width": LULC_SIZE})], conn=conn)
 
 
@@ -119,7 +112,7 @@ async def _ingest_places(conn: asyncpg.Connection) -> None:
 
 
 @pytest_asyncio.fixture(loop_scope="module")
-async def world(road_graph_engine, road_network_root):
+async def world(road_graph_engine, road_network_root, dem_tile_root):
     """どの生データにも行がある世界を取り込み、全部の段を流して作り直した後の接続。道路網の置き場は一時ディレクトリ。
 
     `road_graph_engine`に依存するのはスキーマを作らせるため。
@@ -129,7 +122,7 @@ async def world(road_graph_engine, road_network_root):
         try:
             await _ingest_ways(conn)
             await _ingest_nodes(conn)
-            await _ingest_elevations(conn)
+            _store_elevations()
             await _ingest_landcover(conn)
             await _ingest_addresses(conn)
             west, south = _point(1)

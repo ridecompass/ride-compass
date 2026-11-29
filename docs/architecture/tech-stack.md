@@ -22,7 +22,7 @@
 | 地図タイル | OpenFreeMap（APIキー不要）を画面（MapLibre）が配信元から直に読む | 下記「地図タイルプロバイダ」 |
 | 天候（予報） | 気象庁MSM（Open-MeteoがAWS Open Dataで公開する前処理済み`.om`をローカル同期） | 外部の気象予報APIを実行時に叩かないため、レート制限・クォータの制約を受けない |
 | 天候（実測）・防災 | 気象庁の公開API（アメダス・警報・ナウキャスト・キキクル・洪水予報）・環境省WBGT | 予報と統合しない。数値予報モデルの出力は公式発表の代わりにならない |
-| 標高 | 国土地理院DEMタイル（APIキー不要、日本国内限定） | 評価の材料（勾配）は取込バッチだけが叩き、**ルート生成・評価が実行時に取りに行く経路は無い**。地図の地形の陰影は、backendが実行時に取りに行ってTerrain-RGBへ変換し、取ったタイルをディスクに持つ。色別標高図は画面が地理院から直に読む（下の「地図タイルプロバイダ」） |
+| 標高 | 国土地理院DEMタイル（APIキー不要、日本国内限定） | 評価の材料（勾配）は取得のバッチだけが叩き、**ルート生成・評価が実行時に取りに行く経路は無い**。地図の地形の陰影は、backendが実行時に取りに行ってTerrain-RGBへ変換し、取ったタイルをディスクに持つ。色別標高図は画面が地理院から直に読む（下の「地図タイルプロバイダ」） |
 | 土地被覆 | Esri × Impact Observatory の10m LULC（GeoTIFF） | リポジトリに持たず、元の取り直し（`backend/ops/source_refresh.sh`）がVMへ取得し、配信のコンテナへは読み取り専用でマウントする |
 | 立ち寄り先の地点 | Overture Maps の places（GeoParquet）を DuckDB（MIT）で取込の範囲だけ切り出す | 取得と取込のバッチだけが使う（`backend/requirements-batch.txt`）。利用条件と版の入れ替えは[data-sources.md](data-sources.md) |
 | 本番DBの退避先 | Oracle Cloud Object Storage（非公開のバケット） | 本番VMのtimerがDBの全体の書き出しを置き、前の1個を消す（無料の枠に1個だけ入る）。仕組みと登録の手順は[production-data/SKILL.md](../../.claude/skills/production-data/SKILL.md)付録「DBのバックアップ」 |

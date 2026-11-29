@@ -15,7 +15,7 @@ OSM由来の道路データ（PBF取込）・警察庁事故データ・土地�
 | services | `region_service.py`（画面の設定`GET /api/client-config`の応答`region_service.py: ClientConfigResponse`も組む）・`landcover_tile_service.py`（土地被覆ラスタタイルの配信）・`db_status_service.py`（本番DBの数を読み、domainの`db_status.py`の判定で注意の印を付けたレポートにする。レポートの型は応答の型を兼ねる） |
 | infrastructure | `vector_tile.py`・`tile_cache.py`・`region_tile_cache.py`（地域タイルのディスクの口。鍵・キャッシュ確認→取得→書き戻しの骨格・旧世代の掃除・DBを書き換えたあとの捨て）・`landcover_raster.py`（土地被覆GeoTIFFの読み取り・再投影・着色）・`source_models.py`（外部ソースの生データを、ソースによらない1つの形で持つ。点・線・ラスタのタイルを同じ骨格へ載せ、取込1回ぶんを`source_models.py: source_runs`が記録する。コードが名指すソース名と取込の状態の綴り［`source_models.py: Source`・`source_models.py: SourceRunStatus`］、ソースごとの生データを読む副問い合わせ、ソースの成功した最新の取込を指す副問い合わせ［`source_models.py: _latest_succeeded_run_sql`。派生の基準・取込の範囲はここから読む］、全ソースの成功した最新の取込［`source_models.py: LATEST_SUCCEEDED_RUNS_SQL`。派生の作り直しが記録する］、成功した取込の数［`source_models.py: succeeded_run_count`。生データの世代］もここが持つ）・`derived_models.py`（生データから導いたもの。表は「書く段 × 行の母集団」ごとに分け、どの表も書く段は1つ。部分索引の条件の式［`derived_models.py: grouped_place_sql`・`derived_models.py: CONTINUABLE_KEY_SQL`］も持ち、派生の段と範囲で引く読み手も同じ式で絞る）・`orm_base.py`（ORMの基底。どのモデルからも辿れる位置に置き、モデル同士がimportで絡まないようにする。全表を載せたmetadata［`orm_base.py: declared_metadata`。importの有無で表が欠けないよう、全表を見る側はここを通す。importするモジュールの並びは`orm_base.py: TABLE_MODULES`］と、派生の表の印［`orm_base.py: DERIVED`。派生の表の一覧（`orm_base.py: derived_tables`）はここから導く］もここが持つ）・`point_tile_layers.py`（点のタイルのレイヤーの宣言。名前・source-layer名・焼き込むSQL。配信・世代の表・生成物はここから組み立てる）・`db_status.py`（本番DBの状態＝取込runの最終実行・テーブルの実数と容量・統計とVACUUMの鮮度・接続）・`proj_data.py`（rasterioが参照するPROJデータをrasterio同梱のものへ固定する。別インストールの`proj.db`を掴むとEPSG解決が失敗するため、rasterioのimport前に呼ぶ）・`derived_database_export.py`（OSM の派生データベースを ODbL の表示を付けた ZIP に書き出し、最新の1つだけを置く。下の「派生データベースの書き出し」） |
 | api | `region.py`（路面/点/土地被覆タイル・押した所に近い道）・`_tile_http.py`（タイルの口が共有する座標検証・応答組み立て・レート制限と同時実行の上限）・`db_status.py`（`GET /api/admin/db-status`、Basic認証必須）・`derived_database.py`（`GET /api/derived-database`、認証なし。置いてある書き出しを返す） |
-| batch | `ingest.py`（外部ソースの共通取込経路。アダプタから受けた1件ずつをステージングへ積み、そのソースのパーティションだけを入れ替え、`source_runs`へ適用した絞り込みごと記録する。runを開く記録と失敗の記録は入れ替えと別のトランザクションで書き、成功の記録は入れ替えと同じトランザクションで書く——失敗した取込は行を元のまま残して`failed`のrunが残り、`succeeded`のrunの行は必ず入っている）・`ingest_cli.py`（その入口）・`source_profile.py`／`source_profile.yaml`（取り込む母集団の宣言。実装には範囲を書かない）・`source_adapters/`（外部の形を開いて1件ずつ返す実装と、その入力を上流から手元へ写す取得（`ingest.py: Fetcher`で登録する）。`overture_places.py`はOverture Mapsの地点のGeoParquet（DuckDBで読む。取込は配信元を叩かず手元にあるものを読み、範囲・確からしさ・名前で母集団の外の地点を落とす。分類では落とさない。出どころが出典の表`domain/map_display.py: OVERTURE_PLACE_SOURCES`に無い地点を見たら取込を失敗にする）、`bunka_heritages.py`は国の文化財の建造物（ジャパンサーチの項目を1行1件のJSONで並べたもの。範囲・指定の別・位置の有無で落とし、寺社かは見ない）、`jartic_regulation.py`はJARTICの交通規制情報（都道府県ごとの zip の CSV。範囲に掛かる都道府県は住所の生データと同じく ABR の市区町村の代表点で決める。宣言した共通規制種別コードの規制を線か面にして、範囲の枠に掛かるものだけを返す。自分と交わる面は面に直し、線でも面でもない形があれば取込を失敗にする）、`npa_honhyo.py`は警察庁の本票CSV（取込は配信元を叩かず、手元にあるものを読む。度分秒をつないだ数字列の緯度・経度を度へ読み、日本の範囲を外れた値は壊れた値として落とす）、`osm_pbf.py`はOSMのPBF（way・node。タグを絞らず全部持つ。PBFの読み取り自体は`pbf_source.py`が持ち、pyosmiumへの依存をそこへ閉じ込める）、`io_lulc_tile.py`は土地被覆ラスタをタイルへ切って、`gsi_dem_tile.py`は地理院の標高タイル——製品×タイル1枚を1行として返し、標高はint32（0.01m単位）で詰める。面のタイルは`raster_wkb.py`がPostGISの`raster`へ包む。位置・画素の大きさ・型・欠測値をその値自身に持たせ、読み手が属性から形を組み立てなくてよいようにする）・`derive_cli.py`（派生を作り直す入口。段の順番と、段ごとの入力（読むソース・前の段・書く表・較正値）の宣言はここだけが持つ。較正値は始めにDBの表から読み、段へ値で渡す。作り直す段は引数で選び（選ばなければ全部の段）、流す段の表だけを作業用のスキーマで作り、道路網の配列まで作ってから`public`の表と入れ替えて世代を進める。配列は毎回作る。コマンドとして打つと、終わりに派生データベースを書き出す）・`derive_topology.py`（生データから区間`road_edges`・区間を持つ道の鍵・区間の端点とその枝数を導く。切る位置は2本以上の道が通るノード）・`derive_nodes.py`（ノードの種別と、頂点の信号の有無・集まる道の最大階級。種別の判断は取込ではなくここで行うため、判断が変わっても生データは取り直さない）・`derive_counts.py`（区間と道に付く数の値。停止要因はまとまり1つを経路上で1回になるよう区間へ割り振り、道の値は区間の和から導くため地図と評価で食い違わない）・`derive_elevation.py`（標高のタイルを線へ落とす。区間を等しい刻みに分けた点で測る）・`derive_landcover.py`（土地被覆の画像を線へ落とす。中心線の周りの帯に落ちる画素を数える）・`derive_traffic_regulations.py`（交通規制の場所を区間へ重ねる。規制1件の判断はdomainの`traffic_regulation.py`が、配布のコードの読み替えは`source_models.py: regulation_slots`が持つ）・`derive_way_directions.py`（道1本の性質。通行方向をタグから決め、上下線分離は逆向きに並走する相方の有無で判定する）・`derive_places.py`（地点。下の「地点」）・`common.py`（バッチ間共通ヘルパ。asyncpg用DSN変換・`common.py: SOURCE_DATA_LOCK`［取込と派生の作り直しが同時に走らないよう両方が取る鍵の名前。DBのバックアップも書き出す間は持つ］・`common.py: place_file`［取得が配布元から取ったものを置く共通の手順。一時ファイル経由で置き、手元の同じ名前のものは置き換える。中身は開いて確かめず、読めないことはそれを読む取込が知らせる。URLの1ファイルを写す`common.py: fetch_file`はこの上に乗る］・`common.py: fetch_timeout`［配布元から1つのファイルを取るときのタイムアウト。応答の途中で黙ってよい秒数だけを取得が渡す］・`common.py: FetchError`［取得が断るときの例外。入口が失敗の終了コードにする］・`common.py: batch_session_factory`[エンジン生成と破棄。表を先に探すスキーマを指定できる]・`common.py: run_batch_cli`[DBを書く入口（例: `ingest_cli.py`・`derive_cli.py`・`scripts/bootstrap_database.py`）の骨格。ログの設定・`--database-url`の読み取りを持ち、入口は自分の引数と本体だけを書く]・`configure_cli_logging`[バッチと取得が端末へ出すログの書式]）・`fetch_cli.py`（取得の入口。プロファイルの並び順にアダプタの取得を呼び、置き場ごとに、取る前からあって置き換わらなかったファイルを取り終えたあとに消す。取得を持たないアダプタのソースは飛ばす。取得の道具の骨格（`fetch_cli.py: run_fetch_cli`。ログの設定・終了コード・通信の失敗の1行）も持つ）・`scripts/bootstrap_database.py`（まっさらなDBを使える状態まで立ち上げる。スキーマ→取込→派生の順はここだけが持ち、途中から流し直せる） |
+| batch | `ingest.py`（外部ソースの共通取込経路。アダプタから受けた1件ずつをステージングへ積み、そのソースのパーティションだけを入れ替え、`source_runs`へ適用した絞り込みごと記録する。runを開く記録と失敗の記録は入れ替えと別のトランザクションで書き、成功の記録は入れ替えと同じトランザクションで書く——失敗した取込は行を元のまま残して`failed`のrunが残り、`succeeded`のrunの行は必ず入っている）・`ingest_cli.py`（その入口）・`source_profile.py`／`source_profile.yaml`（取り込む母集団の宣言。実装には範囲を書かない）・`source_adapters/`（外部の形を開いて1件ずつ返す実装と、その入力を上流から手元へ写す取得（`ingest.py: Fetcher`で登録する。取って置くだけで DB へ取り込まないソースは`ingest.py: register_fetch_only`で取得だけを登録し、取込の入口と`--all`はそのソースを飛ばす）。`overture_places.py`はOverture Mapsの地点のGeoParquet（DuckDBで読む。取込は配信元を叩かず手元にあるものを読み、範囲・確からしさ・名前で母集団の外の地点を落とす。分類では落とさない。出どころが出典の表`domain/map_display.py: OVERTURE_PLACE_SOURCES`に無い地点を見たら取込を失敗にする）、`bunka_heritages.py`は国の文化財の建造物（ジャパンサーチの項目を1行1件のJSONで並べたもの。範囲・指定の別・位置の有無で落とし、寺社かは見ない）、`jartic_regulation.py`はJARTICの交通規制情報（都道府県ごとの zip の CSV。範囲に掛かる都道府県は住所の生データと同じく ABR の市区町村の代表点で決める。宣言した共通規制種別コードの規制を線か面にして、範囲の枠に掛かるものだけを返す。自分と交わる面は面に直し、線でも面でもない形があれば取込を失敗にする）、`npa_honhyo.py`は警察庁の本票CSV（取込は配信元を叩かず、手元にあるものを読む。度分秒をつないだ数字列の緯度・経度を度へ読み、日本の範囲を外れた値は壊れた値として落とす）、`osm_pbf.py`はOSMのPBF（way・node。タグを絞らず全部持つ。PBFの読み取り自体は`pbf_source.py`が持ち、pyosmiumへの依存をそこへ閉じ込める）、`io_lulc_tile.py`は土地被覆ラスタをタイルへ切って1枚を1行として返す（面のタイルは`raster_wkb.py`がPostGISの`raster`へ包む。位置・画素の大きさ・型・欠測値をその値自身に持たせ、読み手が属性から形を組み立てなくてよいようにする）・`derive_cli.py`（派生を作り直す入口。段の順番と、段ごとの入力（読むソース・前の段・書く表・較正値）の宣言はここだけが持つ。較正値は始めにDBの表から読み、段へ値で渡す。作り直す段は引数で選び（選ばなければ全部の段）、流す段の表だけを作業用のスキーマで作り、道路網の配列まで作ってから`public`の表と入れ替えて世代を進める。配列は毎回作る。コマンドとして打つと、終わりに派生データベースを書き出す）・`derive_topology.py`（生データから区間`road_edges`・区間を持つ道の鍵・区間の端点とその枝数を導く。切る位置は2本以上の道が通るノード）・`derive_nodes.py`（ノードの種別と、頂点の信号の有無・集まる道の最大階級。種別の判断は取込ではなくここで行うため、判断が変わっても生データは取り直さない）・`derive_counts.py`（区間と道に付く数の値。停止要因はまとまり1つを経路上で1回になるよう区間へ割り振り、道の値は区間の和から導くため地図と評価で食い違わない）・`derive_elevation.py`（置き場の標高タイルを線へ落とす。区間を等しい刻みに分けた点で測る）・`derive_landcover.py`（土地被覆の画像を線へ落とす。中心線の周りの帯に落ちる画素を数える）・`derive_traffic_regulations.py`（交通規制の場所を区間へ重ねる。規制1件の判断はdomainの`traffic_regulation.py`が、配布のコードの読み替えは`source_models.py: regulation_slots`が持つ）・`derive_way_directions.py`（道1本の性質。通行方向をタグから決め、上下線分離は逆向きに並走する相方の有無で判定する）・`derive_places.py`（地点。下の「地点」）・`common.py`（バッチ間共通ヘルパ。asyncpg用DSN変換・`common.py: SOURCE_DATA_LOCK`［取込と派生の作り直しが同時に走らないよう両方が取る鍵の名前。DBのバックアップも書き出す間は持つ］・`common.py: place_file`［取得が配布元から取ったものを置く共通の手順。一時ファイル経由で置き、手元の同じ名前のものは置き換える。中身は開いて確かめず、読めないことはそれを読む取込が知らせる。URLの1ファイルを写す`common.py: fetch_file`はこの上に乗る］・`common.py: fetch_timeout`［配布元から1つのファイルを取るときのタイムアウト。応答の途中で黙ってよい秒数だけを取得が渡す］・`common.py: FetchError`［取得が断るときの例外。入口が失敗の終了コードにする］・`common.py: batch_session_factory`[エンジン生成と破棄。表を先に探すスキーマを指定できる]・`common.py: run_batch_cli`[DBを書く入口（例: `ingest_cli.py`・`derive_cli.py`・`scripts/bootstrap_database.py`）の骨格。ログの設定・`--database-url`の読み取りを持ち、入口は自分の引数と本体だけを書く]・`configure_cli_logging`[バッチと取得が端末へ出すログの書式]）・`fetch_cli.py`（取得の入口。プロファイルの並び順にアダプタの取得を呼び、置き場ごとに、取る前からあって置き換わらなかったファイルを取り終えたあとに消す。取得を持たないアダプタのソースは飛ばす。取込が入れた行を読む取得（`ingest.py: Fetcher.after_ingest`）は、`--after-ingest`の回（取込の後）にだけ取る。取得の道具の骨格（`fetch_cli.py: run_fetch_cli`。ログの設定・終了コード・通信の失敗の1行）も持つ）・`scripts/bootstrap_database.py`（まっさらなDBを使える状態まで立ち上げる。スキーマ→取込→派生の順はここだけが持ち、途中から流し直せる） |
 
 `api/routers/region.py`のうちレンズ・道の窓のエンドポイントは
 [レンズ・道ごとの値の配信](dynamic-way-values.md)の管轄、`infrastructure/road_graph_repository.py`の
@@ -41,8 +41,7 @@ OSM由来の道路データ（PBF取込）・警察庁事故データ・土地�
 
 **取込は行を溜めない**。アダプタが返す1件ずつを、そのまま1本のCOPYでステージングへ流す
 （asyncpgは非同期のイテラブルを512KiBずつ送り、送り先が詰まれば読むのを待つ）。取込の
-プロセスが抱えるのは送りかけの分だけで、ソースの件数にも1件の大きさ（標高のタイルは1件
-約0.26MB）にもよらない。件数で区切って溜めると、大きな行のソースでは1回のまとまりが数GBに
+プロセスが抱えるのは送りかけの分だけで、ソースの件数にも1件の大きさ（土地被覆のタイル等）にもよらない。件数で区切って溜めると、大きな行のソースでは1回のまとまりが数GBに
 なり、メモリの上限つきで走る本番の取込が落ちる。
 
 **入れ替えはコミットまで、そのソースのパーティションに排他ロックを持つ**（`TRUNCATE`から後の
@@ -127,10 +126,10 @@ OSMは**行だけを絞り、タグは絞らない**。タグは容量の1.9%し
 路面を舗装／未舗装の2値へ束ねた材料は持たない——2値の材料を置くと、費用の軸と所要時間が同じ道を別の見なしで読む余地ができる。
 道のストレスの軸がどの区分にどれだけの重さを付けるかは、費用の軸の定義（本番DB）が持つ。
 
-### 面のデータもタイル1枚=1行で持つ（`gsi_dem_tile.py`・`io_lulc_tile.py`）
+### 面のデータもタイル1枚=1行で持つ（`io_lulc_tile.py`）
 
-点・線と同じ骨格へ載せるため、ラスタはタイルへ切って`rast`列（PostGISの`raster`。標高は
-int32の0.01m単位、土地被覆はuint8）で持つ。位置・画素の大きさ・型・欠測値はrasterの値自身が
+点・線と同じ骨格へ載せるため、ラスタはタイルへ切って`rast`列（PostGISの`raster`。土地被覆はuint8）で持つ。
+標高は DB へ取り込まず、取得が置いた地理院のPNGを読み手が直に引く（[elevation.md](elevation.md)）。位置・画素の大きさ・型・欠測値はrasterの値自身が
 持つ（`raster_wkb.py`）ので、読み手は`attrs`から形を組み立てない。ズームは元データの分解能
 から決める——UIの都合で決めない。
 
@@ -140,8 +139,7 @@ int32の0.01m単位、土地被覆はuint8）で持つ。位置・画素の大�
 - 自分で表を作る・追記するSQLを出す道具で、上の1本の経路（ステージング→パーティションの入れ替え→
   `source_runs`への記録）とプロファイルの範囲の絞り込みを通らない。
 - 座標系を変換しない（SRIDを付けるだけ）うえ、タイルは入力ラスタ自身の画素格子で切る。土地被覆はUTMゾーン
-  単位のGeoTIFFで配られるため、そのままでは標高と同じWebメルカトルのタイル格子にそろわない。
-- 標高の配信物はテキストで、欠測の印を欠測値へ置き換え0.01m単位の整数へ詰める変換はどのみち取込側に要る。
+  単位のGeoTIFFで配られるため、そのままでは地図と同じWebメルカトルのタイル格子にそろわない。
 
 ### 派生（`derive_cli.py`）
 
@@ -222,7 +220,7 @@ LATEST_SUCCEEDED_RUNS_SQL`）を、そうでなければ前回の記録を、段
 
 **生データの読み方（`source`の値・キーの型）は`infrastructure/source_models.py`の副問い合わせだけが持つ**
 （例: 道の`ways_source_sql`・`ways_lookup_sql`、ノードの`NODES_SOURCE_SQL`・`nodes_lookup_sql`、事故の
-`ACCIDENTS_SOURCE_SQL`・`accidents_within_sql`、Overtureの地点の`OVERTURE_PLACES_SOURCE_SQL`、文化財の建造物の`BUNKA_HERITAGES_SOURCE_SQL`、交通規制の`JARTIC_REGULATIONS_SOURCE_SQL`、住所の`ABR_PREFECTURES_SOURCE_SQL`・`ABR_CITIES_SOURCE_SQL`・`ABR_TOWNS_SOURCE_SQL`・`ESTAT_SMALL_AREAS_SOURCE_SQL`、標高・土地被覆のタイル`DEM_TILES_SQL`・`LANDCOVER_TILES_SQL`）。
+`ACCIDENTS_SOURCE_SQL`・`accidents_within_sql`、Overtureの地点の`OVERTURE_PLACES_SOURCE_SQL`、文化財の建造物の`BUNKA_HERITAGES_SOURCE_SQL`、交通規制の`JARTIC_REGULATIONS_SOURCE_SQL`、住所の`ABR_PREFECTURES_SOURCE_SQL`・`ABR_CITIES_SOURCE_SQL`・`ABR_TOWNS_SOURCE_SQL`・`ESTAT_SMALL_AREAS_SOURCE_SQL`、土地被覆のタイル`LANDCOVER_TILES_SQL`）。
 配布の列の名前・JSON の入れ子・配布元のコード（ABR の町字区分・交通規制の時刻と車両のコード）も、この副問い合わせか、
 副問い合わせの出す列を読み替える関数（交通規制の条件の組の`infrastructure/source_models.py: regulation_slots`）が値へ戻し、
 domainの判断へは値で渡す。
@@ -632,7 +630,7 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
   タイル1枚ぶんのクラス番号を返す`tile_classes`は、地図の塗りだけでなく取込（`io_lulc_tile.py`）も
   通る——ここでの読み方が、DBへ入る土地被覆のタイルの画素と、そこから数える道の周りのクラス別の割合を決める。
   タイルの一辺の画素数（`TILE_SIZE`）もここだけが持ち、取込は返った配列の形から幅を読む。標高タイルの画素数
-  （`gsi_dem_tile.py`）は配信元の仕様で、こちらを変えても変わらないため別に持つ。
+  （`dem_elevation.py: DEM_TILE_SIZE`）は配信元の仕様で、こちらを変えても変わらないため別に持つ。
 - 読み出しを`rio-tiler`（`Reader.tile`と`mosaic_reader`）へ置き換えない理由: 同じこと（タイルの範囲の
   読み出し・縮小画像の選択・最近傍での再投影・複数枚の重ね合わせで先に値が入った側を残す）はできるが、
   ここにあるのは`rasterio`の窓読みと`rasterio.warp.reproject`を並べた薄い層で、再投影そのもの

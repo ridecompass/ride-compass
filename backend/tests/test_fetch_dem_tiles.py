@@ -1,105 +1,85 @@
 """標高タイルの取得（アダプタ`gsi_dem_tile`の取得）。
 
-入口は取得の入口（`app/batch/fetch_cli.py: fetch_sources`）。配信元はrespxの経路の代役に、置き場は一時ディレクトリに差し替える。取る母集団は
-本物のプロファイルの宣言（製品とズーム）から導き、範囲だけをz15のタイル2×2枚ぶんへ絞る。
-見るのは、宣言した製品をそれぞれのズームでPNG形式のURLから取り、返ったものを配信元の最終更新（`Last-Modified`）とともに
-タイルごとに置いて404は区域外の印にすること。最終更新を返さなかったタイルは置かない——置くと、
-取込がいつ時点の標高かを記録できない。同じ製品の中で列・行の違うタイル（同じ列に縦に並ぶ2枚——列のディレクトリが既にあっても
-書ける——を含む）と、置いたタイルと区域外の印が隣り合う形を含め、置き場で別のタイルが重なると、別の場所の標高を読む。
+入口は取得の入口（`app/batch/fetch_cli.py: fetch_sources`）。道はテストDBへ取込の入口から入れ、配信元はrespxの経路の代役に、
+置き場は一時ディレクトリに差し替える。取る製品とズームは本物のプロファイルの宣言から導く。
+見るのは、取り込んだ道が通るタイル（道から1画素の内に掛かる隣のタイルを含む）だけを、宣言した製品ごとにPNG形式のURLから取り、
+返ったものをタイルごとに置いて404は置かないこと。道の通らないタイルを取ると、公共の配信元へ範囲の全タイルぶんを求め、
+置き場が道の無い山や海のタイルで埋まる。隣のタイルを取らないと、タイルの端の点が隣の画素を読めず、境で値が段になる。
 
 ここで見ないもの:
-- 置き場のパスと印の形（`app/batch/dem_tile_store.py`）→ 置いたものを同じモジュールで読み戻すだけで、形は見ない
-- 置き場を消して取り直すこと → `test_fetch_cli.py`
+- 置き場のパスの形（`app/infrastructure/dem_tile_store.py`）→ 置いたものを同じモジュールで読み戻すだけで、形は見ない
+- 取込の後の回にだけ取ること・置き換わらなかった前のタイルを消すこと → `test_fetch_cli.py`
 """
 
+import asyncio
 import re
-from datetime import datetime, timedelta, timezone
-from email.utils import format_datetime
 
 import httpx
 import pytest
 
-from app.batch import dem_tile_store
 from app.batch.fetch_cli import fetch_sources
 from app.batch.source_adapters.gsi_dem_tile import DemGrid
-from app.batch.source_profile import SourceProfileError
-from app.domain.region import BoundingBox, tile_bounds_lonlat, tiles_covering_bbox
-from tests.source_ingest import profile_within
+from app.batch.source_profile import SourceProfileError, load_source_profile
+from app.domain.region import tile_bounds_lonlat
+from app.infrastructure import dem_tile_store
+from app.infrastructure.dem_elevation import DEM_TILE_SIZE
+from tests.source_ingest import ingest_records, way_record
 
-#: 範囲の左上に使うz15のタイル（東京）。範囲はここから右と下へ1枚ずつ広げる。
+#: 道を置くz15のタイルT（東京）。x・yとも偶数なので、z14の親タイルの左上の4分の1に当たる。
 ZOOM, X, Y = 15, 29100, 12902
 
 #: 代役が200を返す製品。残りは404（その製品の区域外）を返す。
 SERVED = {"dem5a", "dem"}
-#: SERVEDの製品でも、代役が404を返すタイル（範囲の右下）。
-UNSERVED_TILE = (X + 1, Y + 1)
 
 #: 配信元のPNG形式のURLの道（https://maps.gsi.go.jp/development/ichiran.html）。製品名に`_png`が付く。
 PNG_PATH = re.compile(r"^/xyz/(?P<product>\w+)_png/(?P<z>\d+)/(?P<x>\d+)/(?P<y>\d+)\.png$")
 
 
-def _body(product: str, x: int, y: int) -> bytes:
+def _body(product: str, zoom: int, x: int, y: int) -> bytes:
     """代役が返す本文。置き場は中身を読まないので、PNGである必要は無く、タイルごとに違えばよい。"""
-    return f"{product}/{x}/{y}".encode()
+    return f"{product}/{zoom}/{x}/{y}".encode()
 
 
-def _modified(product: str, x: int, y: int) -> datetime:
-    """代役が返す最終更新。タイルごとに違う。"""
-    days = sorted(SERVED).index(product) * 10 + (x % 2) * 2 + y % 2
-    return datetime(2026, 3, 30, tzinfo=timezone.utc) + timedelta(days=days)
+def _pixel_center(r: int, c: int) -> tuple[float, float]:
+    """Tの画素 (r, c) の中心の (経度, 緯度)。z23のタイル1枚がちょうどz15の1画素に当たる。"""
+    b = tile_bounds_lonlat(ZOOM + 8, X * DEM_TILE_SIZE + c, Y * DEM_TILE_SIZE + r)
+    return ((b.min_longitude + b.max_longitude) / 2, (b.min_latitude + b.max_latitude) / 2)
 
 
-def _served(product: str, zoom: int, x: int, y: int) -> bool:
-    return product in SERVED and (zoom, x, y) != (ZOOM, *UNSERVED_TILE)
+def _serve(respx_mock) -> list[tuple[str, int, int, int]]:
+    """配信元の代役。PNG形式のURLにだけ答える（ほかのURLはrespxが落とす）。求められたタイルを返す。"""
+    requested = []
 
-
-def _declared_requests(profile) -> set[tuple[str, int, int, int]]:
-    """宣言どおりなら叩くはずの (製品, ズーム, x, y)。"""
-    low_lat, low_lon, high_lat, high_lon = profile.target.bbox
-    bbox = BoundingBox(min_latitude=low_lat, min_longitude=low_lon,
-                       max_latitude=high_lat, max_longitude=high_lon)
-    return {(product, zoom, x, y)
-            for product, zoom in profile.source("dem").grid.products.items()
-            for x, y in tiles_covering_bbox(bbox, zoom)}
-
-
-def _serve(respx_mock, stamps: bool = True) -> None:
-    """配信元の代役。PNG形式のURLにだけ答える（ほかのURLはrespxが落とす）。`stamps`が偽なら最終更新を返さない。"""
     def respond(request: httpx.Request, product: str, z: str, x: str, y: str) -> httpx.Response:
-        if not _served(product, int(z), int(x), int(y)):
+        requested.append((product, int(z), int(x), int(y)))
+        if product not in SERVED:
             return httpx.Response(404)
-        headers = {"Last-Modified": format_datetime(_modified(product, int(x), int(y)), usegmt=True)} if stamps else {}
-        return httpx.Response(200, content=_body(product, int(x), int(y)), headers=headers)
+        return httpx.Response(200, content=_body(product, int(z), int(x), int(y)))
 
     respx_mock.get(path__regex=PNG_PATH).mock(side_effect=respond)
+    return requested
 
 
-@pytest.fixture
-def profile(monkeypatch, tmp_path):
-    monkeypatch.setattr(dem_tile_store, "TILE_ROOT", tmp_path)
-    top_left = tile_bounds_lonlat(ZOOM, X, Y)
-    bottom_right = tile_bounds_lonlat(ZOOM, X + 1, Y + 1)
-    inset = 1e-6
-    return profile_within((bottom_right.min_latitude + inset, top_left.min_longitude + inset,
-                           top_left.max_latitude - inset, bottom_right.max_longitude - inset))
+@pytest.mark.asyncio(loop_scope="module")
+async def test_only_the_tiles_a_road_passes_are_fetched_and_stored_per_product(
+        app_on_test_database, derive_conn, dem_tile_root, respx_mock):
+    """1つの製品が返しても他の製品を取りやめず、各製品を宣言したズームで取る。道はTの右端から半画素の内を通るので、右隣の
+    タイルも取り、ほかの隣は取らない。z14ではTの右端が親タイルの中ほどなので、親の1枚だけを取る。"""
+    profile = load_source_profile(None)
+    await ingest_records("osm_way", [way_record(1, [_pixel_center(100, 250), _pixel_center(100, 255)], [10, 11])],
+                         conn=derive_conn)
+    requested = _serve(respx_mock)
 
+    await asyncio.to_thread(fetch_sources, profile, ["dem"])
 
-def test_served_tiles_are_stored_and_the_rest_marked_absent_per_product(tmp_path, profile, respx_mock):
-    """1つの製品が返しても他の製品を取りやめず、各製品を宣言したズームで取る。"""
-    _serve(respx_mock)
-
-    fetch_sources(profile, ["dem"])
-
-    declared = _declared_requests(profile)
-    assert ("dem5a", ZOOM, *UNSERVED_TILE) in declared  # 範囲が2×2枚に掛かっている
-    for product, zoom, x, y in declared:
-        stored = dem_tile_store.is_stored(tmp_path, product, zoom, x, y)
-        absent = dem_tile_store.is_absent(tmp_path, product, zoom, x, y)
-        served = _served(product, zoom, x, y)
-        assert (stored, absent) == (served, not served), (product, zoom, x, y)
-        if served:
-            assert dem_tile_store.read_tile(tmp_path, product, zoom, x, y) == _body(product, x, y)
-            assert dem_tile_store.tile_modified(tmp_path, product, zoom, x, y) == _modified(product, x, y)
+    road_tiles = {15: {(X, Y), (X + 1, Y)}, 14: {(X // 2, Y // 2)}}
+    expected = {(product, zoom, x, y) for product, zoom in profile.source("dem").grid.products.items()
+                for x, y in road_tiles[zoom]}
+    assert sorted(requested) == sorted(expected)
+    stored = {tile for tile in expected if dem_tile_store.is_stored(dem_tile_root, *tile)}
+    assert stored == {tile for tile in expected if tile[0] in SERVED}
+    for tile in stored:
+        assert dem_tile_store.read_tile(dem_tile_root, *tile) == _body(*tile)
 
 
 @pytest.mark.parametrize("products", [{"dem5a": 14}, {"dem1a": 17}], ids=["配信元の最大と違うズーム", "知らない製品"])
@@ -108,14 +88,3 @@ def test_a_grid_that_does_not_match_the_published_products_is_refused(products):
     ズームにする——違うズームで取ると、地図の陰影が読むタイルと道の標高のタイルがずれる。取得を始める前に止める。"""
     with pytest.raises(SourceProfileError):
         DemGrid(products=products)
-
-
-def test_a_tile_without_last_modified_is_not_stored(tmp_path, profile, respx_mock):
-    _serve(respx_mock, stamps=False)
-
-    with pytest.raises(RuntimeError, match="Last-Modified"):
-        fetch_sources(profile, ["dem"])
-
-    for product, zoom, x, y in _declared_requests(profile):
-        assert not dem_tile_store.is_stored(tmp_path, product, zoom, x, y), (product, zoom, x, y)
-

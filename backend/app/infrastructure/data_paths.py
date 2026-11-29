@@ -10,3 +10,6 @@ DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 #: 土地被覆のラスタ（配布元のGeoTIFF）の置き場。本番では`DATA_DIR`と別のホストのディレクトリを載せる——`DATA_DIR`の
 #: キャッシュと違い、消えると取り直すまで土地被覆を配れない。
 RASTER_DIR = DATA_DIR.parent / "raster"
+
+#: 取得途中の一時ファイルの印。所定の名前と紛れないもの。
+FETCH_PART_SUFFIX = ".part"

@@ -42,13 +42,13 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | domain | `ride_track.py` | 端末が送る走り（`POST /api/rides`の本文）の型と、自分の走りの一覧・1件の応答の型。走った線の長さ（休んで途切れた線の間は数えない） |
 | domain | `account.py` | 規約の今の版（`domain/account.py: TERMS_VERSION`）・札の期限・自分の状態の応答の型 |
 | infrastructure | `ride_gpx.py` | 走りを GPX 1.1 に直す処理。時刻・緯度経度・標高（走った地点の地形の標高。無い点は端末の高さ）は標準の欄、速さと進む向きは Garmin の`TrackPointExtension` v2、端末の高さ・位置と標高の誤差・出来事・画面とサーバーの版・端末の名前は自前の名前空間。休むごとに`trkseg`を分ける。書いた GPX から線を読み戻す（`infrastructure/ride_gpx.py: read_ride_lines`。走りを受けたときの距離と、1件の口が使う） |
-| infrastructure | `ride_track_models.py` | 走りの記録の表`ride_tracks`（走り1回を1行。GPX と、推したルート（候補を受けたまま）、生成の条件と予報（`context`）を受けたまま）。同じ走りの id は先の行のまま書かない。走った地点ごとの地形の標高を、取り込んだ標高タイルから製品の優先の順に引く問い合わせ（`infrastructure/dem_elevation.py: fill_elevations`）も持つ。行は送った人（`accounts`）に結び、本人の分だけを読んで消す口を持つ。一覧に出す走り始めの時刻・距離・かかった時間は列に持ち（利用者のある行は表の制約で空にできない）、一覧は GPX を読まない。利用者の無い行はログインを入れる前の走りで、本人の口からは読まれない。開発機の較正の道具（`run_probe.py`）は全部を読む |
+| infrastructure | `ride_track_models.py` | 走りの記録の表`ride_tracks`（走り1回を1行。GPX と、推したルート（候補を受けたまま）、生成の条件と予報（`context`）を受けたまま）。同じ走りの id は先の行のまま書かない。行は送った人（`accounts`）に結び、本人の分だけを読んで消す口を持つ。一覧に出す走り始めの時刻・距離・かかった時間は列に持ち（利用者のある行は表の制約で空にできない）、一覧は GPX を読まない。利用者の無い行はログインを入れる前の走りで、本人の口からは読まれない。開発機の較正の道具（`run_probe.py`）は全部を読む |
 | infrastructure | `account_models.py` | 利用者（ログインの方法とその方法での番号で1行）・ログインの札（乱数は持たず hash だけ）・同意（版ごとに1行、やめたら時刻を書いて残す）の表と読み書き |
 | infrastructure | `google_identity.py` | Google の ID トークンを公式のライブラリで確かめて`sub`を取り出す。クライアント ID が無ければログインを断り、証明書を取れない失敗はトークンの誤りと分けて送り出す |
 | services | `account_service.py` | ログイン（札を作る）・ログアウト・状態・同意・同意のやめ・自分の走りの一覧と1件と消す取引。一覧の距離とかかった時間は GPX から求める |
 | api | `account_auth.py` | 利用者の札（cookie）の書き方・消し方と、札から利用者を引く注入（札が無ければ401・同意が無ければ403） |
 | api | `routers/account.py` | 自分の口`/api/me`（ログイン・ログアウト・状態・同意）と`/api/me/rides` |
-| services | `ride_track_service.py` | 走り1回を書く取引。送り直し（同じ id の行がある）なら地形の標高を引かずに終え、無ければ標高を引いて GPX に直し、一覧に出す距離とかかった時間を1回だけ求めて書く。接続は1本を長く持つ工場のもの |
+| services | `ride_track_service.py` | 走り1回を書く取引。送り直し（同じ id の行がある）なら地形の標高を引かずに終え、無ければ標高を置き場の標高タイルから引いて（`infrastructure/dem_elevation.py: ground_elevations_m`。道から離れた点は値を持たない）GPX に直し、一覧に出す距離とかかった時間を1回だけ求めて書く。接続は1本を長く持つ工場のもの |
 | api | `ride_tracks.py` | 走りを受ける口`POST /api/rides`。ログインして今の版に同意した人の走りだけを受け、その人と受けたサーバーの版を添えて書く。gzip で縮めた本文は戻して読む（戻した大きさに上限） |
 | infrastructure | `tuning_overrides.py` | 較正値の値（宣言の全idの行をDBへ持つ。値の正本）の読み書き。プロセス内の値へは書かない |
 | services | `definitions_loading.py` | DBの定義（道の区分・軸定義・較正値）をプロセスへ読み込む1つの入口と、その順。起動時と、起動を通らない道具が呼ぶ |
@@ -56,9 +56,9 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | api | `tuning_admin.py` | 較正値の一覧・更新（管理画面用、`api/admin_auth.py: require_admin_basic_auth`の内側）。並べる項目も、効き方ごとの見出しと並び順も宣言から導く。名前は`domain/tuning_labels.py: tuning_label`が付ける |
 | ops | `admin_data_backup.sh` | 本番VMのホストで、DBの全体を`pg_dump`し、Object Storageの非公開バケットの前の1個と入れ替え、置けた時刻を書く |
 | ops | `ridecompass-admin-data-backup.service`・`ridecompass-admin-data-backup.timer` | それを毎日打つsystemdのユニット（VMへの登録は手で1回） |
-| ops | `source_refresh.sh` | 本番VMのホストで、別のコンテナを立てて全部の元の取得・取込・派生の作り直しを順に打ち、通った時刻を書く。下の「元の取り直し」 |
+| ops | `source_refresh.sh` | 本番VMのホストで、別のコンテナを立てて全部の元の取得・取込・取込の後の取得・派生の作り直しを順に打ち、通った時刻を書く。下の「元の取り直し」 |
 | ops | `ridecompass-source-refresh.service`・`ridecompass-source-refresh.timer` | それを週1回打つsystemdのユニット（VMへの登録は手で1回） |
-| scripts | `schema_gap.py` | 実DBのスキーマとORMの宣言（`orm_base.declared_metadata`）の差を出す。宣言どおりの表を同じ接続の一時スキーマへ作ってから巻き戻すまでの間に、`public`とカタログを突き合わせる——制約・既定値・索引の式をPostgreSQLが正規化した形で比べるので、CHECKの式・主キー・一意も比べられる。名前は比べない。取込が作る子パーティション（生データの区画）は、列のNULL許容だけをアダプタの宣言（`batch/ingest.py: partition_required_columns`）と比べ、カタログの値だけを読む（取込が入れ直している最中でも、そのロックを待たずに測れる）。本番DBへは、backendのデプロイがコンテナを入れ替えたあとに毎回当てる（新しいコードの読み書きを壊しうる差があればデプロイが失敗で終わり、本番が宣言より多く持つだけの差は出すだけ。docs/architecture/tech-stack.md「デプロイの反映確認」）ほか、手で`run_probe.py`から当てる |
+| scripts | `schema_gap.py` | 実DBのスキーマとORMの宣言（`orm_base.declared_metadata`）の差を出す。宣言どおりの表を同じ接続の一時スキーマへ作ってから巻き戻すまでの間に、`public`とカタログを突き合わせる——制約・既定値・索引の式をPostgreSQLが正規化した形で比べるので、CHECKの式・主キー・一意も比べられる。名前は比べない。取込が作る子パーティション（生データの区画）は、列のNULL許容だけをアダプタの宣言（`batch/ingest.py: partition_required_columns`）と比べ（取り込まないソースの区画は比べずに、本番が多く持つだけの差として出す）、カタログの値だけを読む（取込が入れ直している最中でも、そのロックを待たずに測れる）。本番DBへは、backendのデプロイがコンテナを入れ替えたあとに毎回当てる（新しいコードの読み書きを壊しうる差があればデプロイが失敗で終わり、本番が宣言より多く持つだけの差は出すだけ。docs/architecture/tech-stack.md「デプロイの反映確認」）ほか、手で`run_probe.py`から当てる |
 | scripts | `mutation/` | 変異テストの台本。mutmut 3.8.0（測るときだけ入れる）には`app`の関数の中の変異の生成と、関数ごとに通るテストの記録だけをさせ（`gen.py`）、変異ごとに別のプロセスでそのテストを最後まで回して、落ちたテストを記録する（`runner.py`・`mutkill.py`）。回す変異と基準の並べ方と一覧の口（`plan.py`）・記録を層や道具に依らない表（Stryker の結果の JSON の形）にする（`report.py`）・生き残りの振り分け（`classify.py`・`importtime.py`）・その表からテストの見直しの候補を出し、前回と比べる（`review.py`）。定時の測りで重なりの候補を消すタスクの本文を書く（`cleanup_issue.py`）・テストを消す前とあとの検知率を出す（`score.py`）。台本どうしが同じに読むもの（変異と基準の名前・記録・一覧の口）と生き残りの判断は`_shared.py`が持ち、全部の測りの表と Pull Request の知らせは同じ判断で数える。回し方は[run-checks/SKILL.md](../../../.claude/skills/run-checks/SKILL.md)「変異テストでテストの効きを測る」、見直しの1回の進め方は[test-review/SKILL.md](../../../.claude/skills/test-review/SKILL.md) |
 | scripts | `_stdio.py` | `scripts/`の実行口と、リポジトリの根の`scripts/`の道具・フックが共通で使う、標準の入出力のUTF-8化。backendの像の中の実行口も読むので、根の側ではなくここに置く |
 | scripts | `run_probe.py` | 調査用のスクリプトを本番DBに対して走らせる（手元のPythonから本番DBを引くか、本番のbackendコンテナの中で走らせる）。手元実行では接続文字列をSQLAlchemy用と素のasyncpg用の両方の形で環境変数へ渡す。プローブの後ろに書いた引数はそのままプローブへ渡す |
@@ -444,8 +444,9 @@ systemdのtimerが毎日、DBの全体を`pg_dump`（custom形式・圧縮あり
 宣言（`batch/source_profile.yaml`）に挙がる全部の元を上流から最新で取り直し、全部取り込み直し、派生を全部作り直す。
 上流と手元を比べて飛ばすことはしない。本番VMのsystemdのtimerが週1回打ち、急ぎのときは同じserviceを手で起こす。
 
-- **3段は1つの別のコンテナの中で順に打つ**: 取得（`batch/fetch_cli.py`）→ 取込（`batch/ingest_cli.py`）→ 作り直し
-  （`batch/derive_cli.py`、全段）。後ろの段は前の段の結果を読むので、どれかが落ちたらそこで止める。コンテナは稼働中のbackendとは
+- **段は1つの別のコンテナの中で順に打つ**: 取得（`batch/fetch_cli.py`）→ 取込（`batch/ingest_cli.py`）→ 取込が入れた行を読む
+  取得（`fetch_cli.py --after-ingest`。標高タイルは取り込んだ道が通るものだけを取る）→ 作り直し（`batch/derive_cli.py`、全段）。
+  後ろの段は前の段の結果を読むので、どれかが落ちたらそこで止める。コンテナは稼働中のbackendとは
   別にメモリの上限を付けて立て（使い切っても止まるのはこのコンテナだけ）、名前を決めて付ける——前の回のコンテナが残っていれば
   起動が断られ、2回が重ならない。ログはVMのjournalへ送る（新しいログの置き場は作らない）。
 - **取込と作り直しは、DBのバックアップと同じ鍵（`backend/app/batch/common.py: SOURCE_DATA_LOCK`）で止まる**。重なった回は落ちて

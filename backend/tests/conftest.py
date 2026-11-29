@@ -29,6 +29,7 @@ from app.domain import stopwatch
 from app.infrastructure import (
     data_paths,
     database,
+    dem_tile_store,
     jma_area_boundaries,
     rate_limiter,
     redis_client,
@@ -86,6 +87,14 @@ def road_network_root(monkeypatch, tmp_path) -> Path:
     """
     root = tmp_path / "road_network"
     monkeypatch.setattr(road_network_store, "ROOT", root)
+    return root
+
+
+@pytest.fixture
+def dem_tile_root(monkeypatch, tmp_path) -> Path:
+    """標高タイルの置き場（`dem_tile_store.TILE_ROOT`）を、テストごとの空の一時ディレクトリへ移したパス。"""
+    root = tmp_path / "dem"
+    monkeypatch.setattr(dem_tile_store, "TILE_ROOT", root)
     return root
 
 

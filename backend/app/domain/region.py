@@ -1,14 +1,18 @@
 import math
 from collections.abc import Mapping, Sequence
 from types import MappingProxyType
-from typing import Annotated
+from typing import Annotated, TypeVar
 
+import numpy as np
+from numpy.typing import NDArray
 from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, Latitude, LatLon, Longitude, km_per_degree_longitude
 from app.domain.material_sql import CYCLEWAY_HIGHWAY
 from app.domain.strict_model import StrictModel
+
+_Coordinate = TypeVar("_Coordinate", float, NDArray[np.float64])
 
 # 路面の地域レイヤーが配信されるXYZズームの範囲。MapLibreはminzoom未満でタイルを
 # 要求しないが、直接APIを叩かれた場合に備えてバックエンド側でもこの範囲外を拒否する。
@@ -146,29 +150,18 @@ def tile_bounds_3857(z: int, x: int, y: int) -> tuple[float, float, float, float
 
 
 # Web Mercatorで表現できる緯度の限界。極ではmath.tan(lat)と1/math.cos(lat)が打ち消し合い、
-# tile_positionのmath.logが非正の値を受けてmath domain errorになる。
+# tile_positionの対数が非正の値を受けて値にならない。
 # BoundingBoxが許す±90度まではこの限界の外側にあるため、クランプしてから使う。
 MAX_MERCATOR_LATITUDE = 85.05112878
 
 
-def tile_position(lon: float, lat: float, z: int) -> tuple[float, float]:
-    """緯度経度のXYZタイル座標を小数のまま返す`(x, y)`（整数部がタイルの番号、小数部がタイルの中の位置。
+def tile_position(lon: _Coordinate, lat: _Coordinate, z: int) -> tuple[_Coordinate, _Coordinate]:
+    """緯度経度（数か、numpy の配列）のXYZタイル座標を小数のまま返す`(x, y)`（整数部がタイルの番号、小数部がタイルの中の位置。
     `tile_bounds_lonlat`の逆）。緯度はWeb Mercatorの限界へクランプする。"""
     n = 2**z
     x = (lon + 180.0) / 360.0 * n
-    clamped_lat = max(-MAX_MERCATOR_LATITUDE, min(lat, MAX_MERCATOR_LATITUDE))
-    lat_rad = math.radians(clamped_lat)
-    y = (1.0 - math.log(math.tan(lat_rad) + 1.0 / math.cos(lat_rad)) / math.pi) / 2.0 * n
-    return x, y
-
-
-def tile_position_sql(lon: str, lat: str, zoom: str) -> tuple[str, str]:
-    """`tile_position`と同じ式をSQLで書いたもの。経度・緯度の式`lon`・`lat`と
-    ズームの式`zoom`から、タイル座標を小数のまま返す`(x, y)`の式（整数部がタイルの番号、
-    小数部がタイルの中の位置）。緯度は丸めないため、Web Mercatorの限界の外を渡さないこと。"""
-    scale = f"(2::double precision ^ {zoom})"
-    x = f"({lon} + 180.0) / 360.0 * {scale}"
-    y = f"(1.0 - ln(tan(radians({lat})) + 1.0 / cos(radians({lat}))) / pi()) / 2.0 * {scale}"
+    lat_rad = np.radians(np.clip(lat, -MAX_MERCATOR_LATITUDE, MAX_MERCATOR_LATITUDE))
+    y = (1.0 - np.log(np.tan(lat_rad) + 1.0 / np.cos(lat_rad)) / np.pi) / 2.0 * n
     return x, y
 
 

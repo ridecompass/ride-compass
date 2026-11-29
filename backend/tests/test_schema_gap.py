@@ -42,22 +42,29 @@ async def test_a_dropped_check_an_extra_check_and_a_loosened_column_are_each_rep
 
 
 async def test_a_missing_and_an_extra_not_null_on_a_source_partition_are_each_reported(road_graph_engine):
-    # 標高の区画は画素（rast）を必ず持つと、アダプタが宣言している。
+    """土地被覆の区画は画素（rast）を必ず持つと、アダプタが宣言している。取り込まないソース（標高）の区画は、列を比べずに
+    本番が多く持つだけの差として出す——比べて落とすと、消すまでの間、関係ないマージのデプロイまで赤になり続ける。"""
     async with road_graph_engine.connect() as conn:
         await conn.begin()
         try:
-            await conn.execute(text("DROP TABLE IF EXISTS source_features_dem"))
-            await conn.execute(text(
-                "CREATE TABLE source_features_dem PARTITION OF source_features FOR VALUES IN ('dem')"))
-            before = set((await conn.run_sync(collect_gaps)).breaking)
+            for source in ("lulc", "dem"):
+                await conn.execute(text(f"DROP TABLE IF EXISTS source_features_{source}"))
+                await conn.execute(text(
+                    f"CREATE TABLE source_features_{source} PARTITION OF source_features FOR VALUES IN ('{source}')"))
+            before = await conn.run_sync(collect_gaps)
+            await conn.execute(text("ALTER TABLE source_features_lulc ALTER COLUMN rast SET NOT NULL"))
+            await conn.execute(text("ALTER TABLE source_features_lulc ALTER COLUMN payload SET NOT NULL"))
             await conn.execute(text("ALTER TABLE source_features_dem ALTER COLUMN rast SET NOT NULL"))
-            await conn.execute(text("ALTER TABLE source_features_dem ALTER COLUMN payload SET NOT NULL"))
-            after = set((await conn.run_sync(collect_gaps)).breaking)
+            after = await conn.run_sync(collect_gaps)
         finally:
             await conn.rollback()
 
-    assert before - after == {"source_features_dem.rast: NULL許容が違う（実DB=NULL 宣言=NOT NULL）"}
-    assert after - before == {"source_features_dem.payload: NULL許容が違う（実DB=NOT NULL 宣言=NULL）"}
+    assert set(before.breaking) - set(after.breaking) == {
+        "source_features_lulc.rast: NULL許容が違う（実DB=NULL 宣言=NOT NULL）"}
+    assert set(after.breaking) - set(before.breaking) == {
+        "source_features_lulc.payload: NULL許容が違う（実DB=NOT NULL 宣言=NULL）"}
+    assert "source_features_dem: 取り込まないソースの区画が実DBにある" in after.surplus
+    assert not [line for line in after.breaking if line.startswith("source_features_dem")]
 
 
 async def test_only_the_differences_that_can_break_new_code_fail_and_what_production_merely_has_more_of_is_reported(road_graph_engine):

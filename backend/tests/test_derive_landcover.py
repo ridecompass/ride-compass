@@ -35,7 +35,7 @@ NODATA = 0
 
 def _raster(value: int) -> bytes:
     return tile_raster_wkb(bytes([value]) * (SIZE * SIZE), zoom=ZOOM, x=X, y=Y,
-                           width=SIZE, height=SIZE, dtype="uint8", nodata=NODATA)
+                           width=SIZE, height=SIZE, nodata=NODATA)
 
 
 async def _ingest_tile(conn: asyncpg.Connection, rast: bytes) -> None:
@@ -85,7 +85,7 @@ def _ring_raster(inside: int, ring: int, outside: int, inner_m: float, outer_m: 
             else:
                 values.append(outside)
     return tile_raster_wkb(bytes(values), zoom=ZOOM, x=X, y=Y,
-                           width=SIZE, height=SIZE, dtype="uint8", nodata=NODATA)
+                           width=SIZE, height=SIZE, nodata=NODATA)
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")

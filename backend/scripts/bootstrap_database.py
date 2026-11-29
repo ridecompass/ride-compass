@@ -7,9 +7,10 @@ r"""まっさらなDBを、使える状態まで立ち上げる。
 足りなければ`create_tables()`が何を実行すればよいかを告げて止まる。接続するロールがスーパーユーザーの
 環境（docker composeのDB等）では`--create-extensions`で`REQUIRED_EXTENSIONS`を入れてから進める。
 
-**外部ソースの取得は含まない。** `.pbf`・標高タイル・土地被覆のGeoTIFFは先に手元へ
+**外部ソースの取得は含まない。** `.pbf`・土地被覆のGeoTIFFは先に手元へ
 写しておく（`python -m app.batch.fetch_cli --all`）——取込の
-途中でHTTPを叩くと、外部の一時的な失敗ひとつで数時間ぶんがやり直しになる。
+途中でHTTPを叩くと、外部の一時的な失敗ひとつで数時間ぶんがやり直しになる。取り込んだ行を読んで取るもの（道の通る標高タイル）は、
+取込の後・派生の前に写す（`--to ingest`で止め、`python -m app.batch.fetch_cli --after-ingest`を打ってから`--from derive`で続ける）。
 
 途中で落ちても`--from`で続きから流せる。段ごとの所要を出すので、時間がどこへ
 消えたかが後から分かる。
@@ -35,6 +36,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.batch import derive_cli, ingest_cli
 from app.batch.common import format_duration, run_batch_cli
+from app.batch.ingest import ingests
 from app.batch.source_profile import load_source_profile
 from app.infrastructure.road_graph_repository import REQUIRED_EXTENSIONS, create_tables
 
@@ -61,7 +63,7 @@ async def _create_extensions(database_url: str) -> None:
 
 async def _ingest(database_url: str, profile_path: Path | None) -> None:
     profile = load_source_profile(profile_path)
-    await ingest_cli.run([s.name for s in profile.sources], database_url, profile)
+    await ingest_cli.run([s.name for s in profile.sources if ingests(s)], database_url, profile)
 
 
 async def _derive(database_url: str, profile_path: Path | None) -> None:
