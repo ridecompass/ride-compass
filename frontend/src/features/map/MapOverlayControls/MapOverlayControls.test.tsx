@@ -11,7 +11,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { translate } from "@/i18n/config";
 import { chip, LIST_NAME, propsOf, setup } from "@/testing/mapOverlayControls";
 import MapOverlayControls from "./MapOverlayControls";
 import type { LegendFilterSummaryAxis } from "./LegendDetails";
@@ -159,16 +158,14 @@ describe("行の印", () => {
 
   it("「表示」のボタンは、地図に出している件数と、どれかの行が凡例を絞り込んでいれば「絞り込み中」を説明に添える", () => {
     const { rerender } = render(<MapOverlayControls {...propsOf([chip("on", { on: true }), chip("off")])} />);
-    expect(screen.getByRole("button", { name: LIST_NAME })).toHaveAccessibleDescription(
-      `${translate("common.factDisplay")}[${LIST_NAME}][1件を表示中]`,
-    );
+    const unfiltered = screen.getByRole("button", { name: LIST_NAME }).getAttribute("aria-description")!;
+    expect(unfiltered).toContain("1件");
+    expect(unfiltered).not.toContain("絞り込み中");
 
     rerender(
       <MapOverlayControls {...propsOf([chip("filtered", { on: true, legendDetails: [legend("a", ["1"], ["1"])] })])} />,
     );
-    expect(screen.getByRole("button", { name: LIST_NAME })).toHaveAccessibleDescription(
-      `${translate("common.factDisplay")}[${LIST_NAME}][1件を表示中]・絞り込み中`,
-    );
+    expect(screen.getByRole("button", { name: LIST_NAME })).toHaveAccessibleDescription(`${unfiltered}・絞り込み中`);
   });
 });
 

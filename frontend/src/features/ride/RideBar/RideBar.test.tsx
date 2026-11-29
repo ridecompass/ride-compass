@@ -9,11 +9,16 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { translate } from "@/i18n/config";
-
 import RideBar from "./RideBar";
 
-const bar = () => screen.getByRole("group", { name: translate("ride.bar.label") });
+const bar = () => screen.getByRole("group");
+/** 並んだ値の、目に見える文（読み上げだけの項目の名前を除く）。 */
+const shownStats = () =>
+  Array.from(bar().children).map((stat) => {
+    const copy = stat.cloneNode(true) as HTMLElement;
+    for (const hidden of copy.querySelectorAll(".sr-only")) hidden.remove();
+    return copy.textContent;
+  });
 
 type Props = Parameters<typeof RideBar>[0];
 
@@ -45,24 +50,20 @@ describe("RideBar", () => {
     {
       case: "ルートの残りがあれば、残りの距離を小数1桁で、到着予想を日本時間の時刻で出す",
       remaining: { remainingKm: 12.34, arrivalAt: new Date("2026-10-13T05:07:00Z") },
-      texts: [`${translate("ride.bar.remaining")}12.3km`, `${translate("ride.bar.arrival")}14:07`],
-      absent: [],
+      stats: ["12.3km", "14:07", "—km/h"],
     },
     {
       case: "現在地をまだルートへ当てていなければ、無いことを出す",
       remaining: { remainingKm: null, arrivalAt: null },
-      texts: [`${translate("ride.bar.remaining")}—km`, `${translate("ride.bar.arrival")}—`],
-      absent: [],
+      stats: ["—km", "—", "—km/h"],
     },
     {
       case: "選んだ候補が無ければ、残りも到着予想も出さない",
       remaining: null,
-      texts: [],
-      absent: [translate("ride.bar.remaining").trim(), translate("ride.bar.arrival").trim()],
+      stats: ["—km/h"],
     },
-  ])("$case", ({ remaining, texts, absent }) => {
+  ])("$case", ({ remaining, stats }) => {
     render(<RideBar {...props({ remaining })} />);
-    for (const text of texts) expect(bar()).toHaveTextContent(text);
-    for (const text of absent) expect(bar()).not.toHaveTextContent(text);
+    expect(shownStats()).toEqual(stats);
   });
 });

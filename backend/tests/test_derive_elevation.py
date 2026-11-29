@@ -1,6 +1,6 @@
-"""標高の取込（`gsi_dem_tile`）と派生（`derive_elevation.derive`）。
+"""標高の派生（`derive_elevation.derive`）。
 
-手元へ写したタイル（置き場は一時ディレクトリ）から取り込み、区間の標高が画素ごとに
+手元へ写したタイル（置き場は一時ディレクトリ）から、区間の標高が画素ごとに
 配信元の定める順で採られることを見る。配信元の文書:
 
 > 航空レーザ測量（DEM5A）のデータが存在しない箇所では、航空レーザ測量（DEM5A）→
@@ -17,32 +17,25 @@ z15のタイルTを4つの区画に分け、製品ごとに値のある区画を
 | 下・右の左寄り | ― | ― | 30 | 30（ズームの違う製品の画素を引ける） |
 | 下・右の右寄り | ― | ― | ― | 無し（どの製品にも無い） |
 
-製品ごとのタイルがそれぞれ1行に入ることは、別々の製品から採る区画の値が見る。
-
-取込の記録には、読んだタイルの配信元での最終更新のうち一番新しいものが残る。製品ごとに時刻を変えて置き、
-一番新しいものが最初の製品でも最後の製品でもない形にする——どれか1つの製品の時刻を書くと、手元の標高が配信元の
-いつ時点までの更新を含むかを読み違える。
-
 ここで見ないもの:
 - 橋・トンネルとみなすタグの値の一つずつ——値の並びは`domain/material_sql.py`が持ち、ここは橋と
   トンネルの1つずつだけを通す
 - 点の間から勾配と獲得標高を出すこと → `test_elevation_values.py`
 """
 
-from dataclasses import replace
-from datetime import datetime, timezone
+import functools
 
 import asyncpg
 import pytest
 import pytest_asyncio
 
-from app.batch import dem_tile_store, derive_topology
+from app.batch import derive_topology
 from app.batch.derive_elevation import CHUNK_POINTS
-from app.batch.ingest import ingest_source
 from app.domain.region import tile_bounds_lonlat
+from app.infrastructure import dem_tile_store
 from tests.conftest import empty_ingested_tables
 from tests.profile_fixture import summarize_profile
-from tests.source_ingest import derive_elevation_at_default_step, gsi_dem_png, ingest_records, profile_within, way_record
+from tests.source_ingest import derive_elevation_at_default_step, gsi_dem_png, ingest_records, way_record
 
 # moduleスコープのroad_graph_engine（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
 # loop_scope="module"が必須。
@@ -63,8 +56,9 @@ CASES = (
 )
 
 
+@functools.cache
 def _tile_png(value) -> bytes:
-    """`value(行, 列)`が返す値（Noneは欠測）で埋めた、配信元と同じ形の1枚。"""
+    """`value(行, 列)`が返す値（Noneは欠測）で埋めた、配信元と同じ形の1枚。画素ごとに値を求めるので、テストごとに作り直さない。"""
     return gsi_dem_png([[value(r, c) for c in range(SIZE)] for r in range(SIZE)])
 
 
@@ -85,38 +79,10 @@ def _dem10b(pr, pc):
     return None
 
 
-#: 製品ごとのタイルの配信元での最終更新。一番新しいのは`dem5b`。
-MODIFIED = {
-    "dem5a": datetime(2026, 3, 30, tzinfo=timezone.utc),
-    "dem5b": datetime(2026, 4, 2, 1, 30, tzinfo=timezone.utc),
-    "dem": datetime(2025, 2, 13, tzinfo=timezone.utc),
-}
-
-
 def _pixel_center(r: int, c: int) -> tuple[float, float]:
     """Tの画素 (r, c) の中心の (経度, 緯度)。z23のタイル1枚がちょうどz15の1画素に当たる。"""
     b = tile_bounds_lonlat(ZOOM + 8, X * SIZE + c, Y * SIZE + r)
     return ((b.min_longitude + b.max_longitude) / 2, (b.min_latitude + b.max_latitude) / 2)
-
-
-def _profile(without: str | None = None):
-    """範囲をタイルTの内側に絞った宣言。`without`を渡すと、標高のソースからその製品を抜く。"""
-    bounds = tile_bounds_lonlat(ZOOM, X, Y)
-    inset = 1e-6
-    bbox = (bounds.min_latitude + inset, bounds.min_longitude + inset,
-            bounds.max_latitude - inset, bounds.max_longitude - inset)
-    profile = profile_within(bbox)
-    return replace(profile, sources=tuple(
-        replace(s, grid=replace(s.grid, products={
-            product: zoom for product, zoom in s.grid.products.items() if product != without}))
-        if s.name == "dem" else s for s in profile.sources))
-
-
-async def _ingest_dem(conn: asyncpg.Connection, tile_root, without: str | None = None) -> None:
-    """手元へ写したタイルを、標高の取込の入口から取り込む。"""
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(dem_tile_store, "TILE_ROOT", tile_root)
-        await ingest_source(conn, _profile(without), "dem")
 
 
 def _way(way_id: int, pixels, tags: dict[str, str] | None = None):
@@ -139,22 +105,19 @@ async def _ends(conn: asyncpg.Connection, way_ids) -> dict[int, tuple[float | No
             else (None, None) for way_id in way_ids}
 
 
-@pytest.fixture(scope="module")
-def tile_root(tmp_path_factory):
-    """手元へ写したタイルの置き場。"""
-    root = tmp_path_factory.mktemp("dem")
-    dem_tile_store.write_tile(root, "dem5a", ZOOM, X, Y, _tile_png(_dem5a), MODIFIED["dem5a"])
-    dem_tile_store.write_tile(root, "dem5b", ZOOM, X, Y, _tile_png(_dem5b), MODIFIED["dem5b"])
-    dem_tile_store.write_tile(root, "dem", *PARENT, _tile_png(_dem10b), MODIFIED["dem"])
-    dem_tile_store.mark_absent(root, "dem5c", ZOOM, X, Y)
-    return root
+#: 置くタイル（製品, ズーム, x, y）と、その画素の値。dem5c はタイルTを持たない。
+TILES = {
+    ("dem5a", ZOOM, X, Y): _dem5a,
+    ("dem5b", ZOOM, X, Y): _dem5b,
+    ("dem", *PARENT): _dem10b,
+}
 
 
 @pytest_asyncio.fixture(loop_scope="module")
-async def elevation_conn(derive_conn, tile_root):
-    """テストごとに同じタイルから取り込み直す。製品を抜いて取り込み直すテストがあるため。"""
+async def elevation_conn(derive_conn, dem_tile_root):
+    for (product, zoom, x, y), value in TILES.items():
+        dem_tile_store.write_tile(dem_tile_root, product, zoom, x, y, _tile_png(value))
     await empty_ingested_tables(derive_conn)
-    await _ingest_dem(derive_conn, tile_root)
     await ingest_records("osm_way", [_way(way_id, pixels) for way_id, pixels, _ in CASES], conn=derive_conn)
     async with derive_conn.transaction():
         await derive_topology.derive(derive_conn)
@@ -167,16 +130,9 @@ async def test_each_pixel_takes_the_most_accurate_product_that_has_a_value(eleva
     assert got == {way_id: (expected, expected) for way_id, _pixels, expected in CASES}
 
 
-async def test_the_run_records_the_newest_last_modified_of_the_tiles_it_read(elevation_conn):
-    stamp = await elevation_conn.fetchval(
-        "SELECT origin ->> 'tiles_last_modified' FROM source_runs"
-        " WHERE source = 'dem' AND status = 'succeeded' ORDER BY run_id DESC LIMIT 1")
-    assert datetime.fromisoformat(stamp) == MODIFIED["dem5b"]
-
-
-async def test_rerun_without_a_product_keeps_no_value_only_that_product_gave(elevation_conn, tile_root):
-    """製品を抜いて流し直すと、その製品だけが値を持っていた区間は値を失い、ほかは変わらない。
-    製品が1つも無くなれば、どの区間も値を持たない。"""
+async def test_rerun_without_a_product_keeps_no_value_only_that_product_gave(elevation_conn, dem_tile_root):
+    """置き場から製品のタイルを除いて流し直すと、その製品だけが値を持っていた区間は値を失い、ほかは変わらない。
+    タイルが1枚も無くなれば、どの区間も値を持たない。"""
 
     async def elevations() -> dict[int, float | None]:
         return {way_id: start for way_id, (start, _end) in (await _ends(
@@ -186,9 +142,14 @@ async def test_rerun_without_a_product_keeps_no_value_only_that_product_gave(ele
         await derive_elevation_at_default_step(elevation_conn)
         return await elevations()
 
-    await _ingest_dem(elevation_conn, tile_root, without="dem")
+    def remove(*products: str) -> None:
+        for product, zoom, x, y in TILES:
+            if product in products:
+                dem_tile_store.tile_path(dem_tile_root, product, zoom, x, y).unlink()
+
+    remove("dem")
     without_dem = await rerun()
-    await ingest_records("dem", [], conn=elevation_conn)
+    remove("dem5a", "dem5b")
     without_any = await rerun()
 
     assert without_dem == {way_id: None if way_id == 4 else expected

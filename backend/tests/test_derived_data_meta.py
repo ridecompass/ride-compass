@@ -39,6 +39,6 @@ async def test_a_succeeded_ingest_of_any_source_advances_the_imported_revision(r
     ソースを問わず同じに数える（`source_models.py: succeeded_run_count`）ので、1つのソースで見る。"""
     before = (await derived_data_meta.get_revisions(road_graph_session)).imported
 
-    await ingest_records("dem", [])
+    await ingest_records("osm_node", [])
 
     assert (await derived_data_meta.get_revisions(road_graph_session)).imported == before + 1

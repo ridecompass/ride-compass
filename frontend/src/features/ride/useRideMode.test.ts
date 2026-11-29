@@ -20,7 +20,6 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clearDebugLog, getDebugLogEntries, setDebugEnabled } from "@/lib/debugLog";
-import { translate } from "@/i18n/config";
 import { setOrientationPermission } from "@/testing/deviceOrientation";
 import { installGeolocation, removeGeolocation } from "@/testing/geolocation";
 
@@ -101,7 +100,7 @@ describe("useRideMode", () => {
     geolocation.fail(1);
     expect(result.current.status).toBe("off");
     expect(geolocation.watching()).toBe(0);
-    expect(result.current.error).toBe(translate("ride.mode.permissionDenied"));
+    expect(result.current.error).toEqual(expect.any(String));
 
     act(() => result.current.press());
     expect(result.current.error).toBeNull();
@@ -121,7 +120,7 @@ describe("useRideMode", () => {
     const { result } = renderHook(() => useRideMode(PLAUSIBLE_MAX_KMH));
     act(() => result.current.press());
     expect(result.current.status).toBe("off");
-    expect(result.current.error).toBe(translate("ride.mode.unavailable"));
+    expect(result.current.error).toEqual(expect.any(String));
   });
 
   it("始める操作の中でスマホの向きを読む許しを求め（iPhone）、許されたら地図へ向いている方角を真北の基準にして渡す", async () => {

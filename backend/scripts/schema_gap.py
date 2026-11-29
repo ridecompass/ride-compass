@@ -30,7 +30,7 @@
 
 差は2つに分ける。新しいコードの読み書きを壊しうる差（本番に足りない表・列・制約・索引、型・NULL許容・既定値の値の違い、
 本番だけが持つ制約・一意の索引、本番だけが持つNOT NULLで既定値の無い列）は落とす差で、1件でもあれば終了コード1。本番が宣言より
-多く持つだけで、新しいコードが読みも書きもしない差（宣言に無い表、NULLを許すか既定値のある宣言に無い列、宣言に無い既定値、一意でない索引）は
+多く持つだけで、新しいコードが読みも書きもしない差（宣言に無い表、NULLを許すか既定値のある宣言に無い列、宣言に無い既定値、一意でない索引、取り込まないソースの区画）は
 出すだけで落とさない——古いコードが読む列を消すのは出したあとなので、出してから本番で消すまでの間も差は残る。それを消すのは、その差を持つ
 本番の作業の issue の約束で、デプロイの約束ではない。
 """
@@ -48,7 +48,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import Connection, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.batch.ingest import partition_required_columns, partition_table_name
+from app.batch.ingest import ingests, partition_required_columns, partition_table_name
 from app.batch.source_profile import load_source_profile
 from app.infrastructure.orm_base import declared_metadata
 from app.infrastructure.source_models import SourceFeatureRow
@@ -183,18 +183,24 @@ def _nullable(not_null: bool) -> str:
     return "NOT NULL" if not_null else "NULL"
 
 
-def _partition_differences(conn: Connection) -> list[str]:
-    """生データの区画の列のNULL許容と、アダプタの宣言との差。宣言に無いソースの区画は、親の表と同じであるべき。"""
-    declared = {partition_table_name(spec.name): partition_required_columns(spec)
-                for spec in load_source_profile(None).sources}
-    lines = []
+def _partition_differences(conn: Connection) -> Gaps:
+    """生データの区画の列のNULL許容と、アダプタの宣言との差。宣言に無いソースの区画は、親の表と同じであるべき。
+    取り込まないソースの区画は、列を比べずに、残っていることを本番が多く持つ差として出す（読み書きする者が居ない）。"""
+    sources = load_source_profile(None).sources
+    declared = {partition_table_name(spec.name): partition_required_columns(spec) for spec in sources if ingests(spec)}
+    unused = {partition_table_name(spec.name) for spec in sources if not ingests(spec)}
+    breaking: list[str] = []
+    surplus: set[str] = set()
     for r in conn.execute(text(_PARTITION_COLUMNS),
                           {"parent": f"public.{SourceFeatureRow.__tablename__}"}).mappings():
+        if r["partition"] in unused:
+            surplus.add(f"{r['partition']}: 取り込まないソースの区画が実DBにある")
+            continue
         expected = r["parent_not_null"] or r["column"] in declared.get(r["partition"], ())
         if r["not_null"] != expected:
-            lines.append(f"{r['partition']}.{r['column']}: NULL許容が違う"
-                         f"（実DB={_nullable(r['not_null'])} 宣言={_nullable(expected)}）")
-    return lines
+            breaking.append(f"{r['partition']}.{r['column']}: NULL許容が違う"
+                            f"（実DB={_nullable(r['not_null'])} 宣言={_nullable(expected)}）")
+    return Gaps(breaking, sorted(surplus))
 
 
 def collect_gaps(conn: Connection) -> Gaps:
@@ -207,7 +213,8 @@ def collect_gaps(conn: Connection) -> Gaps:
             conn.execution_options(schema_translate_map={None: "pg_temp"}), checkfirst=False)
         temp: str = conn.execute(text("SELECT nspname FROM pg_namespace WHERE oid = pg_my_temp_schema()")).scalar_one()
         gaps = _differences(_Catalog(conn, "public"), _Catalog(conn, temp))
-        return Gaps(sorted(gaps.breaking + _partition_differences(conn)), gaps.surplus)
+        partitions = _partition_differences(conn)
+        return Gaps(sorted(gaps.breaking + partitions.breaking), sorted(gaps.surplus + partitions.surplus))
     finally:
         transaction.rollback()
 

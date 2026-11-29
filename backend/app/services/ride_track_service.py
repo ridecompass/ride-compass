@@ -1,12 +1,14 @@
 """走りの記録の書き込み（`POST /api/rides`のサービス層）。取引の境界はここが持つ（構造仕様7）。"""
 
+import asyncio
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.ride_track import RideSummary, RideUpload, track_distance_m
+from app.infrastructure.dem_elevation import ground_elevations_m
 from app.infrastructure.ride_gpx import read_ride_lines, ride_gpx
-from app.infrastructure.ride_track_models import ground_elevations_m, insert_ride_track, ride_track_exists
+from app.infrastructure.ride_track_models import insert_ride_track, ride_track_exists
 
 
 class RideTrackService:
@@ -22,7 +24,7 @@ class RideTrackService:
         同じ id の行が既にあれば書かない。"""
         if await ride_track_exists(self._session, upload.id):  # 送り直し。地形の標高を引き直さない
             return
-        ground = await ground_elevations_m(self._session, [(lat / 1e6, lon / 1e6) for _, lat, lon, *_ in upload.points])
+        ground = await asyncio.to_thread(ground_elevations_m, [(lat / 1e6, lon / 1e6) for _, lat, lon, *_ in upload.points])
         gpx = ride_gpx(upload, server_commit=self._server_commit, ground_elevation_m=ground)
         summary = RideSummary(
             id=upload.id,

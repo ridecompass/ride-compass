@@ -3,8 +3,7 @@
 面のソースはタイル1枚=1行で入る。**画素はDB側で引く**ので、位置・画素の大きさ・型・
 欠測値をこちらが`attrs`へ書いて読み手に解釈させるのではなく、rasterの値自身に持たせる。
 
-包むだけで、画素の並びには触らない——PostGISのバンドはリトルエンディアンの並びを
-そのまま受け取るため、取込が作った配列をヘッダの後ろへ置けばよい。
+包むだけで、画素の並びには触らない——取込が作った1画素1バイトの配列をヘッダの後ろへ置けばよい。
 
 タイルはWebメルカトル（EPSG:3857）で正方格子になるので、その座標系で位置を与える。
 経緯度（4326）だと緯度方向の画素幅が一定でなく、位置から画素を引けない。
@@ -17,21 +16,17 @@ from shapely.geometry import box
 
 from app.domain.region import tile_bounds_3857, tile_bounds_lonlat
 
-#: `tile_raster_wkb`の`dtype` → PostGISのバンド種別と、欠測値の詰め方。種別の番号はPostGISが決めたもので、
+#: 画素の型（8BUI。符号なし8ビット）のPostGISのバンド種別。番号はPostGISが決めたもので、
 #: 出典はWKBの仕様（https://github.com/postgis/postgis/blob/master/raster/doc/RFC2-WellKnownBinaryFormat の pixtype）。
-_BAND_TYPE: dict[str, tuple[int, str]] = {
-    "uint8": (4, "<B"),      # 8BUI
-    "int32_le": (7, "<i"),   # 32BSI
-}
+_BAND_TYPE_UINT8 = 4
 
 #: バンドが欠測値を持つことを表すフラグ。下位4ビットが種別。
 _HAS_NODATA = 0x40
 
 
 def tile_raster_wkb(pixels: bytes, *, zoom: int, x: int, y: int,
-                    width: int, height: int, dtype: str, nodata: int) -> bytes:
-    """タイル1枚のraster WKB。`pixels`はそのまま1バンドの中身になる。"""
-    band_type, nodata_format = _BAND_TYPE[dtype]
+                    width: int, height: int, nodata: int) -> bytes:
+    """タイル1枚のraster WKB。`pixels`（1画素1バイト）はそのまま1バンドの中身になる。"""
     west, south, east, north = tile_bounds_3857(zoom, x, y)
     header = struct.pack(
         "<BHH dddd dd i HH",
@@ -46,7 +41,7 @@ def tile_raster_wkb(pixels: bytes, *, zoom: int, x: int, y: int,
         3857,
         width, height,
     )
-    band = struct.pack("<B", _HAS_NODATA | band_type) + struct.pack(nodata_format, nodata)
+    band = struct.pack("<BB", _HAS_NODATA | _BAND_TYPE_UINT8, nodata)
     return header + band + pixels
 
 

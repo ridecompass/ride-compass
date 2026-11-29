@@ -27,7 +27,7 @@ from app.infrastructure.account_models import AccountRow
 from app.infrastructure.ride_track_models import RideTrackRow
 from app.main import app
 from tests.google_login import sign_in, sign_in_and_consent, use_google
-from tests.source_ingest import dem_tile_records, ingest_records
+from tests.source_ingest import store_dem_tiles
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
 
@@ -91,15 +91,13 @@ async def test_a_ride_with_the_key_is_written_once_even_when_sent_again(client, 
 
 
 async def test_the_gpx_takes_the_ground_elevation_where_the_tiles_are_and_keeps_the_device_altitude(
-        client, road_graph_session):
-    """GPX の標準の標高の欄は、走った地点の地形の標高（取り込んだ標高タイルを製品の並びの順に見て、値のある最初の製品）。
-    取り込んだ範囲の外の点（地図の投影の範囲の外の誤った位置も）は端末の高さで、端末の高さはどの点も自前の欄に残す。"""
+        client, road_graph_session, dem_tile_root):
+    """GPX の標準の標高の欄は、走った地点の地形の標高（置き場の標高タイルを製品の並びの順に見て、値のある最初の製品）。
+    置き場にタイルの無い点（地図の投影の範囲の外の誤った位置も）は端末の高さで、端末の高さはどの点も自前の欄に残す。"""
     area = BoundingBox(min_latitude=35.6800, min_longitude=139.7660, max_latitude=35.6830, max_longitude=139.7690)
     first, second = PRODUCT_PRIORITY[:2]
-    await ingest_records("dem", [
-        *dem_tile_records(first, 15, area, lambda lon, lat: None if lon > 139.7675 else 21.5),
-        *dem_tile_records(second, 15, area, lambda lon, lat: 30.0),
-    ])
+    store_dem_tiles(first, 15, area, lambda lon, lat: None if lon > 139.7675 else 21.5)
+    store_dem_tiles(second, 15, area, lambda lon, lat: 30.0)
     ride = _ride(str(uuid4())) | {"points": [
         [1000, 35681234, 139767124, 124, None, None, None, None],
         [2000, 35681234, 139768000, 125, None, None, None, None],

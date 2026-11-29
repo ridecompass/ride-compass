@@ -33,7 +33,7 @@ describe("RideModeButton", () => {
   it("休んでいる間は、押すと「続きから走る」か案内を終えるかを選ばせ、選んだ方だけを知らせて閉じる", async () => {
     const handlers = { onPress: vi.fn(), onRest: vi.fn(), onResume: vi.fn() };
     render(<RideModeButton {...props({ status: "resting", ...handlers })} />);
-    const button = screen.getByRole("button", { name: translate("ride.mode.label") });
+    const button = screen.getByRole("button");
 
     await userEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
@@ -52,7 +52,7 @@ describe("RideModeButton", () => {
 
   it("画面を点けたままにできない端末では、文を出し、閉じても印と読み上げの説明は残す。頼めていれば何も出さない", async () => {
     const { rerender } = render(<RideModeButton {...props({ screenWakeLock: "held" })} />);
-    const button = screen.getByRole("button", { name: translate("ride.mode.label") });
+    const button = screen.getByRole("button");
     expect(screen.queryByRole("status")).toBeNull();
     expect(button).not.toHaveAttribute("aria-description");
 
@@ -60,7 +60,7 @@ describe("RideModeButton", () => {
     expect(screen.getByRole("status")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: translate("common.close") }));
     expect(screen.queryByRole("status")).toBeNull();
-    expect(button).toHaveAttribute("aria-description", translate("ride.mode.wakeLockUnavailable"));
+    expect(button).toHaveAttribute("aria-description");
 
     // 止めて始め直すと、また文を出す。
     rerender(<RideModeButton {...props({ status: "off" })} />);

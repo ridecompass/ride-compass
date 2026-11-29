@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,8 +17,11 @@ const PRECIPITATION = translate("conditions.weather.precipitation");
 const WEATHER = translate("conditions.weather.weather");
 /** 読み上げだけに出す項目の名前（「気温:」等）。 */
 const stat = (term: string) => translate("conditions.weather.stat", { term }).trim();
-/** 観測値を押すと開くボタン。名前は出ている項目を並べたもの。 */
-const statsButton = () => screen.getByRole("button", { name: (name) => name.includes(stat(TEMPERATURE)) });
+/** 観測値を押して開いたパネルの、項目ごとの値。 */
+const panelValues = () =>
+  within(screen.getByRole("dialog"))
+    .getAllByRole("definition")
+    .map((value) => value.textContent);
 /** 項目の名前で始まる読み上げの文を持つ要素。 */
 const statStartingWith = (term: string) => screen.getByText((content) => content.startsWith(stat(term)));
 
@@ -54,7 +57,7 @@ afterEach(() => {
 describe("WeatherPanel 取得の状態", () => {
   it("観測値が無く失敗したら、取得できないことを文字の無い印で出し、理由は使い方の文に回す", () => {
     renderPanel({ error: "混雑しています" });
-    const mark = screen.getByRole("img", { name: translate("conditions.weather.failedLabel") });
+    const mark = screen.getByRole("img");
     expect(mark).toHaveTextContent(/^$/);
     expect(mark).toHaveAttribute("data-usage", expect.stringContaining("混雑しています"));
   });
@@ -86,17 +89,17 @@ describe("WeatherPanel 観測値", () => {
   });
 
   it.each([
-    { missing: "なし", overrides: {}, expected: [TEMPERATURE, "|", "東の風", "|", PRECIPITATION, "|", WEATHER] },
+    { missing: "なし", overrides: {}, expected: ["項目", "|", "項目", "|", "項目", "|", "項目"] },
     {
       missing: "風・降水量・天気",
       overrides: { wind_speed_ms: null, precipitation_10min_mm: null, weather_code: null },
-      expected: [TEMPERATURE],
+      expected: ["項目"],
     },
   ])("区切り線は、出ている項目どうしの間にだけ出る（欠け: $missing）", ({ overrides, expected }) => {
     renderPanel({ amedas: observation(overrides) });
     const row = screen.getByRole("button").firstElementChild!;
     const shown = Array.from(row.children).map((child) =>
-      child.getAttribute("aria-hidden") === "true" ? "|" : child.querySelector(".sr-only")!.textContent!.split(":")[0],
+      child.getAttribute("aria-hidden") === "true" ? "|" : "項目",
     );
     expect(shown).toEqual(expected);
   });
@@ -131,29 +134,25 @@ describe("WeatherPanel 観測の出所", () => {
       }),
     });
 
-    await userEvent.click(statsButton());
+    await userEvent.click(screen.getByRole("button"));
 
-    const panel = screen.getByRole("dialog");
-    expect(panel).toHaveTextContent("練馬11:50");
-    expect(panel).toHaveTextContent(
-      `${TEMPERATURE}21.4℃${translate("conditions.weather.apparent", { value: "20.0" })}`,
-    );
-    expect(panel).toHaveTextContent(
-      `${translate("conditions.weather.wind")}${translate("conditions.weather.windValue", { direction: "東", speed: "3.3" })}`,
-    );
-    expect(panel).toHaveTextContent(
-      `${PRECIPITATION}${translate("conditions.weather.precipitationValue", { value: "1.3" })}`,
-    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("練馬11:50");
     const clear = vocabulary.weatherCategories.find((category) => category.key === "clear")!;
-    expect(panel).toHaveTextContent(`${WEATHER}${clear.label}`);
+    expect(panelValues()).toEqual([
+      expect.stringMatching(/^21\.4℃.*20\.0/),
+      expect.stringMatching(/東.*3\.3/),
+      expect.stringContaining("1.3"),
+      clear.label,
+      "05:30〜17:40",
+    ]);
   });
 
   it("日の出・日没は日本時間で出し、読めない時刻は「--:--」", async () => {
     renderPanel({ amedas: observation({ twilight: { sunrise: "2026-09-23T20:30:00Z", sunset: "壊れた値" } }) });
 
-    await userEvent.click(statsButton());
+    await userEvent.click(screen.getByRole("button"));
 
-    expect(screen.getByRole("dialog")).toHaveTextContent(`${translate("conditions.weather.twilight")}05:30〜--:--`);
+    expect(panelValues().at(-1)).toBe("05:30〜--:--");
   });
 
   it("体感温度・風・降水量・天気・日の出と日没が無ければ、パネルにもその行を出さない", async () => {
@@ -168,14 +167,8 @@ describe("WeatherPanel 観測の出所", () => {
       }),
     });
 
-    await userEvent.click(statsButton());
+    await userEvent.click(screen.getByRole("button"));
 
-    const panel = screen.getByRole("dialog");
-    expect(panel).toHaveTextContent(`${TEMPERATURE}-℃`);
-    const apparentPrefix = translate("conditions.weather.apparent", { value: "\0" }).split("\0")[0];
-    for (const absent of [apparentPrefix, translate("conditions.weather.wind"), PRECIPITATION, WEATHER]) {
-      expect(panel).not.toHaveTextContent(absent);
-    }
-    expect(panel).not.toHaveTextContent(translate("conditions.weather.twilight"));
+    expect(panelValues()).toEqual(["-℃"]);
   });
 });

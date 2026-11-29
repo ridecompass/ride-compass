@@ -6,18 +6,14 @@
 """
 
 from datetime import datetime
-from typing import cast
 from uuid import UUID
 
-import asyncpg
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Row, Text, delete, func, select
 from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.domain.region import MAX_MERCATOR_LATITUDE
 from app.domain.ride_track import RideSummary, RideUpload
-from app.infrastructure.dem_elevation import fill_elevations, products_in_priority
 from app.infrastructure.orm_base import Base
 
 
@@ -40,29 +36,6 @@ class RideTrackRow(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     distance_m: Mapped[int | None] = mapped_column(Integer)
     duration_s: Mapped[int | None] = mapped_column(Integer)
-
-
-#: 地点（`$1`・`$2`は緯度・経度の配列）を渡した順の番号（`vid`）つきで。地図の投影（Web Mercator）の範囲の外の点はタイルの
-#: 番地を出せない（端末が誤った位置を送りうる）ので、入れずに値の無い点にする。
-_GROUND_POINTS_SQL = f"""
-CREATE TEMP TABLE _ground_point ON COMMIT DROP AS
-SELECT i AS vid, lat, lon FROM unnest($1::float8[], $2::float8[]) WITH ORDINALITY AS t(lat, lon, i)
-WHERE abs(lat) < {MAX_MERCATOR_LATITUDE}
-"""
-
-
-async def ground_elevations_m(session: AsyncSession, lat_lon: list[tuple[float, float]]) -> list[float | None]:
-    """地点（緯度, 経度）ごとの地形の標高（m。取り込んだ範囲の外・まわりの画素に値の無い点はNone）を、渡した順に。画素を引く関数
-    （`infrastructure/dem_elevation.py: fill_elevations`）は asyncpg の接続を受けるので、セッションの下の接続で流す。"""
-    if not lat_lon:
-        return []
-    conn = cast(asyncpg.Connection, (await (await session.connection()).get_raw_connection()).driver_connection)
-    async with conn.transaction():
-        await conn.execute("DROP TABLE IF EXISTS _ground_point")
-        await conn.execute(_GROUND_POINTS_SQL, [lat for lat, _ in lat_lon], [lon for _, lon in lat_lon])
-        await fill_elevations(conn, "_ground_point", "_ground_elev", await products_in_priority(conn))
-        elevations = {r["vid"]: r["elev"] for r in await conn.fetch("SELECT vid, elev FROM _ground_elev")}
-    return [elevations.get(i) for i in range(1, len(lat_lon) + 1)]
 
 
 async def ride_track_exists(session: AsyncSession, ride_id: UUID) -> bool:

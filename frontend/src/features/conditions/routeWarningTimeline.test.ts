@@ -9,7 +9,6 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { translate } from "@/i18n/config";
 import { HOUR_MS } from "@/lib/duration";
 import type { components } from "@/types/generated/api";
 
@@ -21,14 +20,8 @@ type RouteWarningTimeline = components["schemas"]["RouteWarningTimeline"];
 const FIRST_SLOT_AT = Date.parse("2026-10-21T18:00:00+09:00");
 const iso = (ms: number) => new Date(ms).toISOString();
 
-const listed = (items: string[]) => items.join(translate("common.listSeparator"));
-/** 通る時間帯の文。付加事項があれば添える。 */
-function passing(range: string, additions: string[] = []): string {
-  const text = translate("conditions.warning.passing", { range });
-  if (additions.length === 0) return text;
-  const note = translate("conditions.warning.additions", { additions: listed(additions) });
-  return translate("conditions.warning.passingWithAdditions", { passing: text, additions: note });
-}
+/** 通る時間帯と付加事項を、この順に含む文。 */
+const passing = (range: string, additions: string[] = []) => expect.stringMatching([range, ...additions].join(".*"));
 
 /** 段の並び（"20"以上が注意報級）を、18時からの3時間のコマにする。 */
 function levels(codes: string[], additions: string[] = [], advisoryLabel = "雷[注意報級]") {

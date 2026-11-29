@@ -8,12 +8,10 @@ from sqlalchemy import make_url, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.domain.gsi_tiles import PRODUCT_PRIORITY
 from app.batch.ingest import partition_table_name
-from app.domain.region import BoundingBox
 from app.infrastructure.db_status import DbStatusQuery
 from tests.conftest import postgis_database_url
-from tests.source_ingest import dem_tile_records, ingest_records, parallel_way_record
+from tests.source_ingest import ingest_records, parallel_way_record, point_record
 
 
 @pytest.mark.asyncio(loop_scope="module")
@@ -22,16 +20,14 @@ async def test_each_table_shows_its_rows_and_a_partitioned_one_the_rows_of_all_i
     await ingest_records("osm_way", [
         parallel_way_record(way_id)
         for way_id in (1, 2, 3)])
-    area = BoundingBox(min_latitude=35.68, min_longitude=139.70, max_latitude=35.681, max_longitude=139.701)
-    dem_records = dem_tile_records(PRODUCT_PRIORITY[0], 15, area, lambda lon, lat: 50.0)
-    await ingest_records("dem", dem_records)
+    await ingest_records("osm_node", [point_record(node_id, 139.70, 35.68) for node_id in (1, 2)])
 
     counts = await DbStatusQuery(road_graph_session).fetch_counts()
     rows = {table.table_name: table.row_count for table in counts.tables}
 
     # 取込1回につき`source_runs`へ1行。
-    assert [rows[partition_table_name("osm_way")], rows[partition_table_name("dem")], rows["source_features"],
-            rows["source_runs"]] == [3, len(dem_records), 3 + len(dem_records), 2]
+    assert [rows[partition_table_name("osm_way")], rows[partition_table_name("osm_node")], rows["source_features"],
+            rows["source_runs"]] == [3, 2, 5, 2]
 
 
 @pytest.mark.asyncio(loop_scope="module")

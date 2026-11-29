@@ -16,7 +16,7 @@ from typing import Any
 import asyncpg
 
 from app.batch.common import asyncpg_dsn, run_batch_cli
-from app.batch.ingest import ingest_source
+from app.batch.ingest import ingest_source, ingests
 from app.batch.source_profile import SourceProfile, load_source_profile
 
 logger = logging.getLogger("ridecompass.ingest_cli")
@@ -43,7 +43,7 @@ def main() -> int:
 
     def start(args: argparse.Namespace, database_url: str) -> Coroutine[Any, Any, int]:
         profile = load_source_profile(args.profile)
-        names = [s.name for s in profile.sources] if args.all else args.source
+        names = [s.name for s in profile.sources if ingests(s)] if args.all else args.source
         return run(names, database_url, profile)
 
     return run_batch_cli(parser, start)

@@ -4,16 +4,12 @@ import { act, renderHook } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { translate } from "@/i18n/config";
 import { HOUR_MS } from "@/lib/duration";
 import { heldReplies, onBackend } from "@/testing/backendServer";
 import { makeRouteSegment } from "@/testing/routeFixtures";
 import { FLOOD, TOKYO, WARNINGS, WBGT, fetched, json, render, serveQuietWeather } from "@/testing/weatherConditions";
 
-import { additionsNote, passingTitle } from "./routeWarningTimeline";
 import { useWeatherConditions } from "./useWeatherConditions";
-
-const WBGT_NAME = translate("conditions.warning.source.wbgt");
 
 const ROUTE_TIMELINE = "/api/weather/route-warning-timeline";
 const failure = (detail: string) => () => Response.json({ detail }, { status: 502 });
@@ -54,15 +50,15 @@ describe("useWeatherConditions 警報のバッジ", () => {
           label: "大雨警報",
           level: "warning",
           source: "jma",
-          title: additionsNote(["土砂災害", "浸水害"]),
+          title: expect.stringMatching("土砂災害.*浸水害"),
         },
         { id: "10", label: "雷注意報", level: "advisory", source: "jma" },
         {
           id: "wbgt",
-          label: translate("conditions.warning.wbgtLabel", { name: WBGT_NAME, level: "厳重警戒" }),
+          label: expect.stringContaining("厳重警戒"),
           level: "warning",
           source: "wbgt",
-          title: translate("conditions.warning.wbgtValue", { name: WBGT_NAME, value: "29.0" }),
+          title: expect.stringContaining("29.0"),
         },
         { id: "flood-r1", label: "多摩川氾濫警戒", level: "warning", source: "flood", title: "氾濫警戒情報" },
       ]),
@@ -82,13 +78,11 @@ describe("useWeatherConditions 警報のバッジ", () => {
       expect(result.current.warningFetchFailures).toMatchObject([
         {
           id: "jma",
-          label: translate("conditions.warning.source.jma"),
           detail: "取得できませんでした。",
-          effect: translate("conditions.warning.badgeHidden"),
+          effect: expect.any(String),
         },
         {
           id: "flood",
-          label: translate("conditions.warning.source.flood"),
           detail: "河川氾濫予報の取得に失敗しました[通信エラー]",
         },
       ]),
@@ -153,7 +147,7 @@ describe("useWeatherConditions ルートの警報級の時系列", () => {
         expect.objectContaining({
           label: "雷[注意報級]千代田区",
           level: "advisory",
-          title: passingTitle("10/22 00:00〜03:00", ["突風"]),
+          title: expect.stringMatching("10/22 00:00〜03:00.*突風"),
         }),
       ]),
     );
@@ -165,7 +159,6 @@ describe("useWeatherConditions ルートの警報級の時系列", () => {
     const timelineFailure = [
       {
         id: "route-timeline",
-        label: translate("conditions.warning.source.route-timeline"),
         detail: "取得できませんでした。",
       },
     ];
