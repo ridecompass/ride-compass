@@ -25,6 +25,8 @@ function build(state: Partial<RoadLineState>) {
     avoidance: { levels: [], rows: [] },
     avoidanceShown: false,
     inspectedShape: null,
+    legalShown: false,
+    basemapRoadWidth: null,
     ...state,
   });
 }
@@ -110,6 +112,7 @@ describe("道路タブの段", () => {
       layers: [LAYER, roadMapLayer("highway")],
       avoidance: choice,
       avoidanceShown: shown,
+      basemapRoadWidth: () => ["literal", 1],
     });
     const layer = built.layers.find((candidate) => candidate.role === ROAD_AVOIDANCE_ROLE);
     if (layer?.visible !== true) return null;
@@ -123,7 +126,7 @@ describe("道路タブの段", () => {
     return theme === "dark" ? level.color_on_dark : level.color;
   };
 
-  it("道路タブの段（選んでいなければ既定。選べない行は選んだ段を読まない）のうち後ろの段の色で、地の明るさに合わせて塗り、どの行にも当たらない道（色の無い段）は描かず、見ていなければ線を出さない", () => {
+  it("道路タブの段（選んでいなければ既定）のうち後ろの段の色で、地の明るさに合わせて塗り、選べない行（法律で通れない道。縞が示す）とどの行にも当たらない道（色の無い段）は描かず、見ていなければ線を出さない", () => {
     const chosen = { "surface.gravel": "prefer", "surface.dirt": "exclude", "fixed.closed": "pass" } as const;
     for (const theme of ["light", "dark"] as const) {
       const [prefer, avoid, exclude] = (["prefer", "avoid", "exclude"] as const).map((key) => colorOf(key, theme));
@@ -131,11 +134,43 @@ describe("道路タブの段", () => {
         prefer,
         avoid,
         exclude,
-        exclude,
+        prefer,
         null,
       ]);
     }
     expect(paintedColors({ levels: [], rows: [] })).toEqual([null, null, null, null, null]);
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light"), false)).toBeNull();
+  });
+});
+
+describe("通れない道と一方通行", () => {
+  const LEGAL = mapDisplay.legalRestriction;
+  const roles = ["stripe", "along", "against"].map((part) => `${LEGAL.layerId}-${part}`);
+  // 0次ハードフィルタの道・道の向きにだけ走れる道・逆向きにだけ走れる道・どれでもない道。
+  const roads = [
+    { [LEGAL.hardFilterProperty]: "no_bicycle" },
+    { [LEGAL.oneWayProperty]: LEGAL.oneWayAlong },
+    { [LEGAL.oneWayProperty]: LEGAL.oneWayAgainst },
+    {},
+  ];
+
+  /** 縞・道の向きの帯・逆向きの帯の層ごとに、描く道の添字。出ていない層は null。 */
+  function drawn(state: Partial<RoadLineState>) {
+    const built = build({ legalShown: true, basemapRoadWidth: () => ["literal", 1], ...state });
+    return roles.map((role) => {
+      const layer = built.layers.find((candidate) => candidate.role === role)!;
+      return layer.visible
+        ? roads.flatMap((properties, index) => (matchesFilter(layer.filter, properties) ? [index] : []))
+        : null;
+    });
+  }
+
+  it("通れない道に縞を、一方通行の道に走れる向きの帯を、それぞれ1つの層で描く", () => {
+    expect(drawn({})).toEqual([[0], [1], [2]]);
+  });
+
+  it("層を切っている間は描かず、背景の地図の道の太さが分からない間も描く（縞は安全の印なので消さない）", () => {
+    expect(drawn({ legalShown: false })).toEqual([null, null, null]);
+    expect(drawn({ basemapRoadWidth: null })).toEqual([[0], [1], [2]]);
   });
 });

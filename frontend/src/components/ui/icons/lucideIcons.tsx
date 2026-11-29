@@ -5,6 +5,7 @@ import {
   Road,
   Sigma,
   ArrowUp,
+  Ban,
   Bike,
   BookOpen,
   CircleQuestionMark,
@@ -71,6 +72,7 @@ function fromLucide(Icon: LucideIcon, defaultSize = 16): MapIconComponent {
 
 export const WarningTriangleIcon = fromLucide(TriangleAlert);
 export const WindIcon = fromLucide(Wind);
+export const BanIcon = fromLucide(Ban);
 export const MountainIcon = fromLucide(Mountain);
 export const RoadIcon = fromLucide(Road);
 export const SigmaIcon = fromLucide(Sigma);

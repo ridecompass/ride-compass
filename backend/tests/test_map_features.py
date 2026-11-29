@@ -58,6 +58,17 @@ def test_the_roads_near_the_pressed_place_come_nearest_first(radius_m, limit, ex
     assert list(features.keys) == expected
 
 
+def test_a_road_the_route_never_takes_is_not_pressed():
+    """生成が通らない道（0次ハードフィルタ。ここでは高速道路の道1）は、押した所に一番近くても選ばず、次に近い道の小窓を開く——
+    開くと、走れない道の難所の値を見せる。"""
+    network = road_network(_COORDINATES, _SEGMENTS, backward=[(2, 0)], categorical={
+        "highway": lambda rows: ["motorway" if int(way) == 1 else "residential" for way in rows.way]})
+
+    features = map_features_near(network, EDGE_UNIT_MIN_ZOOM, *_PRESSED, 100.0, 3)
+
+    assert list(features.keys) == ["2-0"]
+
+
 def test_a_pressed_road_is_the_feature_of_its_zoom_with_its_whole_line():
     """押して開く小窓は、押した道の値を同じ鍵のタイルのフィーチャーから読み、押した道の線の全体を強調する。"""
     network = _network()

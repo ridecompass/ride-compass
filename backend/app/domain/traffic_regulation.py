@@ -174,12 +174,9 @@ def invariant_slots(slot_values: np.ndarray) -> np.ndarray:
     return _judge_slots(slot_values, lambda slot: slot.time_invariant)
 
 
-def pedestrian_road_codes(bicycle: np.ndarray, excepted: np.ndarray, *, excepted_first: bool = False) -> np.ndarray:
+def pedestrian_road_codes(bicycle: np.ndarray, excepted: np.ndarray) -> np.ndarray:
     """区間ごとの（自転車も対象の規制が効くか、自転車は除外の規制が効くか）からの、材料`pedestrian_road`の番号
-    （`PEDESTRIAN_ROAD_VOCAB`）。両方効く区間は自転車も禁止にし、`excepted_first`なら自転車は除外にする（ルートは両方を求めて
-    倍率の大きい側を採る）。"""
-    if excepted_first:
-        return np.where(excepted, EXCEPTED_CODE, np.where(bicycle, PROHIBITED_CODE, 0)).astype(np.int16)
+    （`PEDESTRIAN_ROAD_VOCAB`）。両方効く区間は自転車も禁止にする（規制が効く側に倒す）。"""
     return np.where(bicycle, PROHIBITED_CODE, np.where(excepted, EXCEPTED_CODE, 0)).astype(np.int16)
 
 

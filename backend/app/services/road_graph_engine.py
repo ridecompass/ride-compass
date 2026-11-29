@@ -249,8 +249,7 @@ class RoadGraphEngine:
             regulations = TimedRegulations(
                 road.network, road.rows,
                 ColumnsOrEmpty(material_arrays_of(road, self._settings.tuning).columns, road.edge_count, self._settings.road_classes),
-                search_masks, materials.hard_filtered, self._settings.road_classes, self._road_avoidance,
-                self._avoidance_multipliers)
+                search_masks, self._settings.road_classes, self._road_avoidance, self._avoidance_multipliers)
             composer = LegCostComposer(
                 materials, search_masks,
                 weather_series, start, self._assumed_speed_kmh, lazy_graph.edge_rows,

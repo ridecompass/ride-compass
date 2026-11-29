@@ -9,13 +9,14 @@ import shapely
 
 from app.domain.cost_preference import CostPreference
 from app.domain.lens_values import RoadInspection
-from app.domain.region import ROAD_TILE_MIN_ZOOM, ROADS_AT_LIMIT, BoundingBox, RoadAt, tile_bounds_lonlat
+from app.domain.region import ROADS_AT_LIMIT, BoundingBox, RoadAt, tile_bounds_lonlat
 from app.domain.registry import TileKind
 from app.domain.feature_materials import FeatureMaterials
 from app.domain.road_classes import RoadClassDefinitions
 from app.domain.road_network import RoadNetwork
 from app.domain.road_features import (
     MapFeatures,
+    drawn_rows,
     feature_lines,
     feature_materials,
     feature_rows,
@@ -114,17 +115,16 @@ class RegionService:
 
     async def get_road_surface_tile(self, z: int, x: int, y: int, frame: str | None, time_frames: TimeFrameService) -> bytes:
         """地図の道の線のタイル。フィーチャーごとの地図の線の層の値（`road_layer_values`）を焼く。路面タイルのコマの印`frame`を
-        渡すと、道ごとの鍵を焼くズーム（`ROAD_TILE_MIN_ZOOM`以上）では、規制の当たる道の区分をそのコマの始まりの時刻に効く規制で
-        焼き、持ちはタイルの規制の効き方（`domain/timed_regulations.py: regulation_variant`）で分ける。引いたズームは時刻で変わらない
-        規制だけで焼き、印を確かめない（地図は時刻で変わる規制の層を、そのズームでは描かない）。今の一覧に無い印は投げる。"""
+        渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタをそのコマの始まりの時刻に効く規制で焼き、持ちはタイルが
+        描く道の規制の効き方（`domain/timed_regulations.py: regulation_variant`）で分ける。今の一覧に無い印は投げる。"""
         definitions = current_model_settings().road_classes
         # 規制のコマ・規制の効き方・タイルの値が同じ世代を読むよう、道路網はここで1回だけ読む（ディスクの置き場なので、
         # イベントループの外で）。
         network = await asyncio.to_thread(road_network_store.current)
-        timed_at = await time_frames.road_surface_at(frame, network) if z >= ROAD_TILE_MIN_ZOOM else None
+        timed_at = await time_frames.road_surface_at(frame, network)
         variant = ""
         if timed_at is not None:
-            variant = await asyncio.to_thread(_regulation_variant, network, tile_bounds_lonlat(z, x, y), timed_at)
+            variant = await asyncio.to_thread(_regulation_variant, network, z, tile_bounds_lonlat(z, x, y), timed_at)
             if not variant:
                 timed_at = None
 
@@ -226,10 +226,11 @@ class RegionService:
             return area
 
 
-def _regulation_variant(network: RoadNetwork, bounds: BoundingBox, at: datetime) -> str:
-    """道路網`network`の範囲`bounds`の路面タイルの、時刻`at`の規制の効き方の印。"""
-    return regulation_variant(network, regulated_rows_within(
-        network, bounds.min_longitude, bounds.min_latitude, bounds.max_longitude, bounds.max_latitude), at)
+def _regulation_variant(network: RoadNetwork, z: int, bounds: BoundingBox, at: datetime) -> str:
+    """道路網`network`のズーム`z`・範囲`bounds`の路面タイルの、時刻`at`の規制の効き方の印。印はそのズームで描く道の規制から作る
+    （描かない細い道の規制で持ちを分けない）。"""
+    return regulation_variant(network, drawn_rows(network, z, regulated_rows_within(
+        network, bounds.min_longitude, bounds.min_latitude, bounds.max_longitude, bounds.max_latitude)), at)
 
 
 def _road_surface_features(network: RoadNetwork, z: int, bbox: BoundingBox, definitions: RoadClassDefinitions,

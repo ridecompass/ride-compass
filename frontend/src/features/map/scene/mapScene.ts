@@ -13,6 +13,8 @@ const MAP_SCENE_TIERS = [
   { id: "area", under: "roads" },
   { id: "observedLine", under: null },
   { id: "lensLine", under: null },
+  // 通れない道の縞と一方通行の帯。道の線・レンズの線の上にかぶせ、地点の印とルートの線は隠さない。
+  { id: "restriction", under: null },
   { id: "weatherMark", under: null },
   { id: "point", under: null },
   { id: "route", under: null },

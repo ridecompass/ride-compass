@@ -19,6 +19,8 @@ import {
 } from "@/lib/mapDisplay/routeStyleModes";
 import type { RoadMapLayerView, RouteCandidate, SelectedRouteSegment } from "@/types/route";
 import { valueBands } from "@/lib/mapDisplay/valueScale";
+import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
+import { mapDisplay } from "@/types/generated/mapDisplay";
 import { routeStretches, segmentPath, splitSegmentAt } from "@/lib/routeDistance";
 import {
   ROUTE_SEGMENT_AVOIDED_PROPERTY,
@@ -109,6 +111,8 @@ type SceneWiringProps = {
   readonly selectedRouteSegment: SelectedRouteSegment | null;
   /** 選んでいるルートの線。無ければnull。編集中は、点を`splicedRoute`の線の近くに絞る。 */
   readonly routePath: readonly (readonly [number, number])[] | null;
+  /** 背景の地図が道を描く太さの式。背景の地図を読み込むまでは null。 */
+  readonly basemapRoadWidth: BasemapRoadWidth | null;
 };
 
 function routeStateFrom(props: SceneWiringProps): RouteState {
@@ -226,6 +230,8 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       avoidance: props.look.roadAvoidance,
       avoidanceShown: props.look.roadAvoidanceShown,
       inspectedShape: props.inspectedShape,
+      legalShown: visible[mapDisplay.legalRestriction.layerId] === true,
+      basemapRoadWidth: props.basemapRoadWidth,
     },
     axis: axisStateFrom(props),
     point: {

@@ -31,7 +31,8 @@ export function avoidanceLevelOf(row: AvoidanceRow, chosen: RoadAvoidanceOverrid
 }
 
 /** 地図に塗る段（並びは画面の設定の`levels`の並びで、1つの道がいくつもの行に当たれば後ろの段が効く。`color`は地の明るさに
- * 合わせた色）と、段ごとにその段にした行（タイルのプロパティ`section`の値`classKey`）。 */
+ * 合わせた色）と、段ごとにその段にした行（タイルのプロパティ`section`の値`classKey`）。塗るのは利用者が選べる行だけ——選べない行
+ * （法律で通れない道）は利用者が決めた禁止ではない。 */
 export interface AvoidanceChoice {
   readonly levels: readonly { readonly key: AvoidanceLevel; readonly color: string }[];
   readonly rows: readonly { readonly section: string; readonly classKey: string; readonly level: AvoidanceLevel }[];
@@ -47,6 +48,7 @@ export function avoidanceChoiceOf(
     .map((level) => ({ key: level.key, color: theme === "dark" ? (level.color_on_dark ?? level.color) : level.color }));
   const painted = new Set(levels.map(({ key }) => key));
   const rows = avoidance.rows.flatMap((row) => {
+    if (!row.selectable) return [];
     const level = avoidanceLevelOf(row, chosen);
     return painted.has(level) ? [{ section: row.section, classKey: row.class_key, level }] : [];
   });

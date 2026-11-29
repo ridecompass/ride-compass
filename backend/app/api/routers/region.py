@@ -61,7 +61,7 @@ async def region_road_surface_tile(
     time_frames: TimeFrameService = Depends(get_time_frame_service),
 ) -> Response:
     """地図の道の線のタイル。出発の時刻を含む路面タイルのコマの印`frame`（`/api/region/time-frames`の`road_surface`。省くと
-    時刻で変わらない規制だけで焼く）を渡すと、`ROAD_TILE_MIN_ZOOM`以上のズームは、規制の当たる道の区分をそのコマに効く規制で
+    時刻で変わらない規制だけで焼く）を渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタをそのコマに効く規制で
     焼く。今の一覧に無い印は409。"""
     check_tile_rate_limit(request, "road-tile")
     validate_tile_coords(z, x, y)

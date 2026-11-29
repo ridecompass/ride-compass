@@ -1,9 +1,9 @@
 """時刻で変わる交通規制を、探索の範囲の区間へ時間帯ごとに当てる（ルート生成のレグの判定）。
 
 規制が当たった区間について、時間帯（レグの見込みの時間帯を前後に較正値`regulation.margin_minutes`広げた間）に効く組から区分の材料
-`pedestrian_road`の値を決め直し、その区間だけ区分の列・地図の線の層の値・避け方（探索から除くか・費用の倍率）を作り直す。時間帯の
-どこかで一度でも効く組は、その時間帯の間ずっと効くとみなす（規制が効く側に倒す）。同じ区間で、普通自転車も対象の規制と除外の
-規制が両方効くときは、2つの値のそれぞれで避け方を求め、倍率の大きい側を採る。
+`pedestrian_road`の値を決め直し、その区間だけ区分の列・地図の線の層の値・避け方（探索から除くか・費用の倍率）・0次ハードフィルタを
+作り直す。時間帯のどこかで一度でも効く組は、その時間帯の間ずっと効くとみなす（規制が効く側に倒す）。同じ区間で、普通自転車も対象の
+規制と除外の規制が両方効くときは、自転車も禁止とみなす（地図と同じ決まり。その道は0次ハードフィルタで除く）。
 """
 
 import hashlib
@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 import numpy as np
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
+from app.domain.hard_filters import HARD_FILTER_FACT_KEYS, hard_filtered
 from app.domain.material_catalog import PEDESTRIAN_ROAD
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
 from app.domain.road_classes import RoadClassDefinitions, class_columns, fact_keys, layer_columns
@@ -63,17 +64,17 @@ class TimedRegulations:
     """探索の範囲（切り出した区間の順）のうち、規制が当たった区間の判定を時間帯ごとに作る。"""
 
     def __init__(self, network: RoadNetwork, network_rows: np.ndarray, facts: Mapping[str, MaterialColumn],
-                 base_masks: RoadAvoidanceMasks, hard_filtered: np.ndarray, definitions: RoadClassDefinitions,
+                 base_masks: RoadAvoidanceMasks, definitions: RoadClassDefinitions,
                  levels: Mapping[str, AvoidanceLevel], multipliers: Mapping[AvoidanceLevel, float]) -> None:
-        """`network_rows`は切り出した区間の道路網の行、`facts`は材料の列（切り出した区間の順。区分の条件が読む事実だけを引く）。"""
+        """`network_rows`は切り出した区間の道路網の行、`facts`は材料の列（切り出した区間の順。区分の条件と0次ハードフィルタが
+        読む事実だけを引く）。"""
         self._network = network
         counts = np.asarray(network.edge_regulation_count, dtype=np.int64)[np.asarray(network_rows, dtype=np.int64)]
         self.rows = np.flatnonzero(counts > 0)
         self._network_rows = np.asarray(network_rows, dtype=np.int64)[self.rows]
         self._facts = {key: column.take(self.rows) if isinstance(column := facts[key], CategoricalColumn)
-                       else np.asarray(column)[self.rows] for key in fact_keys(definitions)}
+                       else np.asarray(column)[self.rows] for key in {*fact_keys(definitions), *HARD_FILTER_FACT_KEYS}}
         self._base_masks = base_masks
-        self._hard_filtered = np.asarray(hard_filtered, dtype=bool)[self.rows]
         self._definitions = definitions
         self._levels = levels
         self._multipliers = multipliers
@@ -101,21 +102,16 @@ class TimedRegulations:
             self._network_rows, network.edge_regulation_start, network.edge_regulation_count, network.regulation_index,
             network.regulation_slot_count, network.regulation_slot_values,
             active & ~invariant_slots(network.regulation_slot_values), slotless_active=False)
-        variants = []
-        # 両方効く区間は、変種ごとに片方の値を採る。片方だけ効く区間は、どちらの変種も同じ値になる。
-        for codes in (pedestrian_road_codes(bicycle, excepted), pedestrian_road_codes(bicycle, excepted, excepted_first=True)):
-            facts = {**self._facts, PEDESTRIAN_ROAD: CategoricalColumn(codes, PEDESTRIAN_ROAD_VOCAB)}
-            classes = class_columns(self._definitions, facts, n)
-            variants.append((facts, classes, road_avoidance_masks(classes, self._levels, self._multipliers, n)))
-        (facts, classes, strict), (_, _, other) = variants
-        # 倍率の大きい側を採る（通らないは無限大で、どちらかが通らないなら通らない）。
-        take_other = ~strict.excluded & (other.excluded | (other.cost_scale > strict.cost_scale))
-        excluded = strict.excluded | other.excluded
+        facts = {**self._facts,
+                 PEDESTRIAN_ROAD: CategoricalColumn(pedestrian_road_codes(bicycle, excepted), PEDESTRIAN_ROAD_VOCAB)}
+        classes = class_columns(self._definitions, facts, n)
+        masks = road_avoidance_masks(classes, self._levels, self._multipliers, n)
+        excluded = masks.excluded | hard_filtered(facts, n)
         base = self._base_masks
         full_excluded, full_scale, full_deciding = base.excluded.copy(), base.cost_scale.copy(), base.deciding_row.copy()
-        full_excluded[self.rows] = excluded | self._hard_filtered
-        full_scale[self.rows] = np.where(excluded, 1.0, np.where(take_other, other.cost_scale, strict.cost_scale))
-        full_deciding[self.rows] = np.where(take_other, other.deciding_row, strict.deciding_row)
+        full_excluded[self.rows] = excluded
+        full_scale[self.rows] = np.where(excluded, 1.0, masks.cost_scale)
+        full_deciding[self.rows] = masks.deciding_row
         return RegulationJudgement(
             key=key, masks=replace(base, excluded=full_excluded, cost_scale=full_scale, deciding_row=full_deciding),
             rows=self.rows, layers=layer_columns(self._definitions, {**facts, **classes}),

@@ -14,6 +14,7 @@ type MapSceneSources = Omit<Parameters<typeof sceneInputsFrom>[0], "catalog"> & 
 /** 地図に載るもの全部の入力から scene を組む。**ここが scene の唯一の組み立て口**。 */
 export function useMapScene({
   look,
+  basemapRoadWidth,
   catalog,
   routes,
   selectedRouteId,
@@ -28,6 +29,7 @@ export function useMapScene({
     () =>
       sceneInputsFrom({
         look,
+        basemapRoadWidth,
         catalog,
         routes,
         selectedRouteId,
@@ -40,6 +42,7 @@ export function useMapScene({
       }),
     [
       look,
+      basemapRoadWidth,
       catalog,
       routes,
       selectedRouteId,

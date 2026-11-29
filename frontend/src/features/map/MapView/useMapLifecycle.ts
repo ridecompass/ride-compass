@@ -7,6 +7,7 @@ import type { ErrorEvent as MapLibreErrorEvent, Map as MapLibreMap } from "mapli
 import type { Coordinates } from "@/types/route";
 import { createBaseMap, viewportOf } from "@/features/map/baseMap";
 import { BASEMAP_STYLE_URL } from "@/features/map/basemapStyle";
+import { basemapRoadWidthExpression, type BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { isStyleReady, reloadStyle } from "@/features/map/layers/mapStyleOps";
 import { registerJmaTileProtocol } from "@/features/map/layers/jmaTileProtocol";
 import type { MapLook } from "@/features/map/view/mapLook";
@@ -34,6 +35,8 @@ interface MapLifecycleOptions {
   refreshToken: number;
   /** スタイルを取り直した後、いまの宣言を空から当て直す。 */
   redraw: (map: MapLibreMap) => void;
+  /** 背景の地図を読み込んだら、その道を描く太さの式を知らせる（縞・帯と道路タブの段の線を道の幅に合わせる）。同じ関数を渡し続ける。 */
+  onBasemapRoadWidth: (width: BasemapRoadWidth) => void;
 }
 
 /**
@@ -44,7 +47,7 @@ interface MapLifecycleOptions {
 export function useMapLifecycle(
   containerRef: RefObject<HTMLDivElement | null>,
   mapRef: RefObject<MapLibreMap | null>,
-  { initialCenter, bindInteractions, getLook, layers, refreshToken, redraw }: MapLifecycleOptions,
+  { initialCenter, bindInteractions, getLook, layers, refreshToken, redraw, onBasemapRoadWidth }: MapLifecycleOptions,
 ) {
   // 方位磁針の針とダイヤルが指す地図の向き。
   const [mapBearing, setMapBearing] = useState(0);
@@ -102,6 +105,7 @@ export function useMapLifecycle(
       debugLog("map:lifecycle", "load（スタイル読み込み完了）");
       setStyleLoadFailed(false);
       setInitialTilesLoading(false);
+      reportBasemapRoadWidth(map, onBasemapRoadWidth);
     }
     function handleMapError(e: MapLibreErrorEvent) {
       const sourceId = (e as unknown as { sourceId?: string }).sourceId;
@@ -198,13 +202,26 @@ export function useMapLifecycle(
     reloadStyle(map, `${BASEMAP_STYLE_URL}?t=${Date.now()}`, {
       onLoaded: () => {
         setStyleLoadFailed(false);
+        reportBasemapRoadWidth(map, onBasemapRoadWidth);
         redraw(map);
       },
       onFailed: () => {
         setStyleLoadFailed(true);
       },
     });
-  }, [mapRef, refreshToken, redraw]);
+  }, [mapRef, refreshToken, redraw, onBasemapRoadWidth]);
 
   return { mapBearing, styleLoadFailed, initialTilesLoading, recomputeLayerDataStatus: layerDataStatus.recompute };
+}
+
+/** 読み込んだ背景の地図から道の太さの式を作って知らせる。作れなければ（背景の地図の書き方が変わった）、知らせずにログへ残す。 */
+function reportBasemapRoadWidth(map: MapLibreMap, onBasemapRoadWidth: (width: BasemapRoadWidth) => void): void {
+  const { layers } = map.getStyle();
+  try {
+    // 読めない背景の地図は、描くたびでなく読み込んだときに知らせる。
+    basemapRoadWidthExpression(layers);
+    onBasemapRoadWidth((extraPx) => basemapRoadWidthExpression(layers, extraPx));
+  } catch (error) {
+    debugLog("map:error", "背景の地図の道の太さを読めない", { message: String(error) }, "error");
+  }
 }
