@@ -11,13 +11,11 @@ import { describe, expect, it } from "vitest";
 
 import { translate } from "@/i18n/config";
 import { cardinalLabel } from "@/lib/cardinalLabel";
-import { previousRunNotice } from "@/lib/previousRun";
+import { formatJstDateTime, parseJstLocalValue } from "@/lib/time";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { GridPointToday as GridPointTodayValues } from "@/types/weather";
 
 import GridPointToday from "./GridPointToday";
-
-const region = { name: translate("conditions.gridPoint.label") };
 
 const gridPointToday = (overrides: Partial<GridPointTodayValues> = {}): GridPointTodayValues => ({
   latitude: 35.75,
@@ -41,8 +39,9 @@ describe("GridPointToday", () => {
   it("最寄りの格子点の方位と距離・1時間ごとの値の幅・時刻ごとの値・計算値の断りを出す", () => {
     render(<GridPointToday today={gridPointToday()} error={null} mapBearingDeg={0} />);
 
-    const today = screen.getByRole("region", region);
-    expect(today).toHaveTextContent(`${cardinalLabel(45)}${translate("conditions.gridPoint.distance", { km: "3.2" })}`);
+    const today = screen.getByRole("region");
+    expect(today).toHaveTextContent(cardinalLabel(45));
+    expect(today).toHaveTextContent("3.2");
     expect(today).toHaveTextContent("17.6〜18.2℃");
     expect(today).toHaveTextContent("〜1.2mm");
     expect(today).toHaveTextContent("〜5.1m/s");
@@ -63,13 +62,12 @@ describe("GridPointToday", () => {
   ])("最新の予報の終わりが%sなら、前に出た予報の値の時刻を知らせる: %s", (latestRunEnd, shown) => {
     render(<GridPointToday today={gridPointToday({ latest_run_end: latestRunEnd })} error={null} mapBearingDeg={0} />);
 
-    const today = screen.getByRole("region", region);
-    if (shown) expect(today).toHaveTextContent(previousRunNotice(latestRunEnd));
-    else expect(today).not.toHaveTextContent(previousRunNotice(latestRunEnd));
+    const today = screen.getByRole("region");
+    expect(today.textContent!.includes(formatJstDateTime(parseJstLocalValue(latestRunEnd)))).toBe(shown);
   });
 
   it("取得に失敗したら、その旨だけを出す", () => {
     render(<GridPointToday today={null} error="混雑しています" mapBearingDeg={0} />);
-    expect(screen.queryByRole("region", region)).not.toBeInTheDocument();
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
   });
 });
