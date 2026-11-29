@@ -20,13 +20,16 @@ import re
 from contextlib import ExitStack
 from itertools import accumulate
 
+import numpy as np
 import pytest
 
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, haversine_distance_km, km_per_degree_longitude
 from app.domain.graph import edge_id_of, node_key
 from app.domain.road_classes import TRUE_FACT_VALUE
 from app.domain.road_network import RoadNetwork
+from app.domain.road_network_build import NetworkRegulations
 from app.domain.route import Coordinates
+from app.domain.traffic_regulation import RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.cost_axes_fixture import cost_axes, cost_axes_declared
 from app.domain.road_classes import AvoidanceClassification, ConditionTerm
@@ -719,6 +722,24 @@ async def test_a_destination_on_an_isolated_road_is_moved_to_the_nearest_reachab
     for candidate in generated.candidates:
         assert_connected(candidate, SOUTH_WEST, NORTH_EAST)
     assert generated.corrected_destination == at(NORTH_EAST)
+
+
+async def test_a_point_on_roads_closed_to_bicycles_at_the_time_is_moved_to_a_road_open_then(engine_over):
+    """出発の時間帯に自転車も通れなくなる道（歩行者天国等）にしかつながらない所に置いた出発地は、その時間帯に出入りできる道へ
+    寄せる——寄せないと、出る区間が全部除かれ、経路が見つからない。南西の角から出る2本の道に、朝（7〜10時）だけ自転車も通れない
+    規制が当たり、8時10分に出る。"""
+    morning = RegulationSlot(True, hours_from=7 * 60, hours_to=10 * 60)
+    regulations = NetworkRegulations(
+        regulation_count=1, hit_way=np.array([100, 200]), hit_segment=np.array([0, 0]), hit_regulation=np.array([0, 0]),
+        slot_regulation=np.array([0]), slot_values=np.array([morning.as_values()], dtype=np.int16))
+    generator = engine_over(grid_network(regulations=regulations))
+
+    generated = await generator.generate_via_waypoints(
+        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)
+
+    assert generated.candidates
+    for candidate in generated.candidates:
+        assert node_key(SOUTH_WEST) not in candidate.node_ids
 
 
 def _stuck_by_north_east(east_deg: float) -> tuple[RoadNetwork, Coordinates]:
