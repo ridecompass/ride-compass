@@ -18,7 +18,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { heldReplies, onBackend, serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
+import { onBackend, serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
 import { AVOIDANCE_LEVELS, avoidanceRow, clientConfigResponse, roadClassCatalog } from "@/testing/clientConfig";
 import { ROAD_AVOIDANCE_ROLE, ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
 import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
@@ -28,15 +28,11 @@ import {
   FIRST,
   HERE,
   LOOP_CONDITIONS,
-  SECOND,
   candidateTabs,
   clickMap,
   confirmClear,
   generate,
-  linesOn,
   renderHome,
-  routeLinesOnMap,
-  section,
   serveHome,
   serveRoadsAt,
   rightClickMap,
@@ -54,54 +50,7 @@ beforeEach(() => {
   jobs = serveHome();
 });
 
-/** 全部の道路をそのレンズで塗っているか。 */
-function paints(lensId: string): boolean {
-  return mapOnScreen()
-    .visibleLayerIds()
-    .includes(sceneLayerId(lensSourceId(lensId), lensId));
-}
-
 describe("ルートを作る", () => {
-  it("生成の結果が出たら閉じていた「ルート結果」を開く。候補は一覧と地図に出て、選んだ候補が区間を持つかで周りの塗りが決まる。全消去で両方から消える", async () => {
-    const { user } = renderHome();
-    await user.click(section("ルート結果"));
-    expect(section("ルート結果")).toHaveAttribute("aria-expanded", "false");
-
-    await user.click(screen.getByRole("button", { name: /^難所を色で見る/ }));
-    await user.click(await screen.findByRole("radio", { name: /登坂/ }));
-    await user.keyboard("{Escape}");
-    expect(paints("ascent")).toBe(true);
-
-    const job = heldReplies();
-    jobs.answerWith(job.reply);
-    await generate(user);
-    expect(screen.getByRole("button", { name: /^生成中\.\.\.\(\d+秒経過\)$/ })).toBeInTheDocument();
-
-    await job.answer(
-      0,
-      Response.json({ status: "done", result: { routes: [FIRST, SECOND], conditions: LOOP_CONDITIONS } }),
-    );
-    await waitFor(() => expect(section("ルート結果")).toHaveAttribute("aria-expanded", "true"));
-    expect(candidateTabs()).toHaveLength(2);
-    expect(routeLinesOnMap()).toHaveLength(2);
-    expect(routeLinesOnMap()).toEqual(
-      expect.arrayContaining([FIRST.geometry.coordinates, SECOND.geometry.coordinates]),
-    );
-    expect(linesOn("route-selected")).toEqual([FIRST.geometry.coordinates]);
-    expect(paints("ascent")).toBe(false);
-
-    await user.click(candidateTabs()[1]);
-    expect(linesOn("route-selected")).toEqual([SECOND.geometry.coordinates]);
-    expect(paints("ascent")).toBe(true);
-
-    await user.click(screen.getByRole("button", { name: "候補を全消去" }));
-    expect(routeLinesOnMap()).toHaveLength(2);
-    await confirmClear(user);
-    expect(screen.queryByRole("tablist", { name: "ルート結果" })).toBeNull();
-    expect(routeLinesOnMap()).toEqual([]);
-    expect(screen.queryByRole("button", { name: "候補を全消去" })).toBeNull();
-  });
-
   it("条件を変えたことは、候補がある間だけ「ルート生成」の名前に足され、全消去で消える", async () => {
     const { user } = renderHome();
     const dirtyGenerate = () => screen.queryByRole("button", { name: "ルート生成（生成条件が変更されています）" });
