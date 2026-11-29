@@ -13,7 +13,7 @@ import MapOverview from "@/features/map/MapOverview/MapOverview";
 import { anyWeatherShown, overviewShown } from "@/features/map/MapOverview/overview";
 import MapView from "@/features/map/MapView/MapView";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
-import { initialAim } from "@/features/map/StreetViewAim/streetViewAim";
+import { initialAim, type PlacedAim } from "@/features/map/StreetViewAim/streetViewAim";
 import { StreetViewAimBar, StreetViewAimButton } from "@/features/map/StreetViewAim/StreetViewAimControls";
 import type { useMapView } from "@/features/map/view/useMapView";
 import RideBottom from "@/features/ride/RideBottom/RideBottom";
@@ -35,7 +35,6 @@ import type { useLocation } from "@/hooks/useLocation";
 import { FIT_NATURAL_ATTRIBUTE, useCramped } from "@/hooks/useCramped";
 import { cn } from "@/lib/cn";
 import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
-import type { StreetViewAim } from "@/lib/streetViewUrl";
 import type { Coordinates } from "@/types/route";
 import type { useRideGuidance } from "./useRideGuidance";
 
@@ -96,7 +95,7 @@ export default function HomeMapPane({
   const [rideNoticeHost, setRideNoticeHost] = useState<HTMLDivElement | null>(null);
   if (!navigating && dark) setDark(false);
   // Street View を開く地点と向きの矢印。走り出したらしまう（右の列の出すボタンは、走っていない間だけ出す）。
-  const [streetViewAim, setStreetViewAim] = useState<StreetViewAim | null>(null);
+  const [streetViewAim, setStreetViewAim] = useState<PlacedAim | null>(null);
   // 「難所を色で見る」が「表示」の横に収まらない間は、下の段へ下げる。
   const lensRowRef = useCramped<HTMLDivElement>();
   if (navigating && streetViewAim !== null) setStreetViewAim(null);

@@ -213,7 +213,8 @@ def test_region_road_inspector_hands_the_pressed_feature_and_the_maps_conditions
 
 def test_region_roads_at_hands_the_pressed_place_over(override_dependency):
     """押した所・地図のズーム・拾う距離がサービスへ渡り、近い順の道が応答になる。"""
-    roads = [RoadAt(properties={"feature_key": "1", "osm_way_id": 1}, shape=[(139.70, 35.68), (139.71, 35.68)])]
+    roads = [RoadAt(properties={"feature_key": "1", "osm_way_id": 1}, shape=[(139.70, 35.68), (139.71, 35.68)],
+                    travel_along=True, travel_against=False)]
     fake = FakeRegionService(roads=roads)
     override_dependency(get_region_service, lambda: fake)
 

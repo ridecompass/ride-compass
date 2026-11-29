@@ -3,13 +3,14 @@
  *
  * 見ること: 右の列のボタンで画面の真ん中に矢印を出し、向きは真ん中の近くを通るルートの進む向き、通らなければ画面の上にすること。
  * 点をつまんで地点を、つまみを回して（鍵盤でも）向きを変えると、帯の「ストリートビューを開く」がその地点と向きを開くこと（Android では
- * アプリへ向きが届く`intent:`）。「やめる」とボタンの押し直しでしまうこと。
+ * アプリへ向きが届く`intent:`）。離すと近くの道へ寄り、寄せた道を地図に太く出すこと。「やめる」とボタンの押し直しでしまうこと。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { onBackend } from "@/testing/backendServer";
 import { LOOP_CONDITIONS, candidateTabs, generate, renderHome, route, serveHome } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import { routeThrough } from "@/testing/routeFixtures";
@@ -90,6 +91,62 @@ describe("Street View の矢印", () => {
     await user.click(within(bar()!).getByRole("button", { name: "やめる" }));
     expect(aimMark()).toBeNull();
     expect(bar()).toBeNull();
+  });
+
+  it("離すと、近くの道のうち向きに合う辿れる向きの線へ点と向きを寄せて太く出し、道の向きから大きく回した向きは寄せない", async () => {
+    // 上下線が分かれた道: 真ん中の約2m北に西へだけ走る線、約4m南に東へだけ走る線（どちらも線は西から東へ描く）。
+    const westbound = [
+      [139.699, 35.70002],
+      [139.701, 35.70002],
+    ];
+    const eastbound = [
+      [139.699, 35.69996],
+      [139.701, 35.69996],
+    ];
+    // backend のとおり、問うた所から近い順に返す。
+    const roads = [
+      {
+        properties: { osm_way_id: 1, feature_key: "1-0" },
+        shape: westbound,
+        travel_along: false,
+        travel_against: true,
+      },
+      {
+        properties: { osm_way_id: 2, feature_key: "2-0" },
+        shape: eastbound,
+        travel_along: true,
+        travel_against: false,
+      },
+    ];
+    onBackend("POST", "/api/region/roads-at", ({ body }) => {
+      const { latitude } = body as { latitude: number };
+      const away = (road: (typeof roads)[number]) => Math.abs(road.shape[0][1] - latitude);
+      return Response.json([...roads].sort((a, b) => away(a) - away(b)));
+    });
+    const { user } = renderHome();
+    act(() => mapOnScreen().moveTo(VIEW, 15));
+    await user.click(aimButton());
+    const [width, height] = [window.innerWidth, window.innerHeight];
+    const inspected = () =>
+      mapOnScreen()
+        .sourceFeatures("road-inspected")
+        .map((feature) => feature.geometry);
+
+    // 東へ回して離すと、近い西行きの線ではなく東行きの線の上へ、その線の向きで寄る。
+    drag(handle(), [0, 0], [width / 2 + 100, height / 2]);
+    await waitFor(() =>
+      expect(aimMark()).toMatchObject({
+        coordinates: { latitude: expect.closeTo(35.69996, 6), longitude: expect.closeTo(139.7, 6) },
+        screenRotationDeg: expect.closeTo(90, 6),
+      }),
+    );
+    expect(inspected()).toEqual([{ type: "LineString", coordinates: eastbound }]);
+
+    // 北へ回すと（どちらの線の向きからも90度）、向きは回したまま、点だけが一番近い線の上に残る。
+    drag(handle(), [0, 0], [width / 2, height / 2 - 100]);
+    expect(inspected()).toEqual([]);
+    await waitFor(() => expect(inspected()).toEqual([{ type: "LineString", coordinates: eastbound }]));
+    expect(aimMark()).toMatchObject({ screenRotationDeg: expect.closeTo(0, 6) });
   });
 
   it("真ん中の近くをルートが通らなければ、回した地図の画面の上へ向けて出し、ボタンを押し直すとしまう", async () => {

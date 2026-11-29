@@ -1,4 +1,5 @@
-"""地図のフィーチャーの選び方と形（`domain/road_features.py`の`map_features_in`・`map_features_near`・`feature_lines`）。路面タイル・
+"""地図のフィーチャーの選び方と形と辿れる向き（`domain/road_features.py`の`map_features_in`・`map_features_near`・`feature_lines`・
+`travel_directions`）。路面タイル・
 レンズ・押した所の道・派生データベースの書き出しは、どれもここで選んだフィーチャーを読む。
 
 ここで見ないもの:
@@ -11,7 +12,7 @@ import shapely
 
 from app.domain.material_catalog import HIGHWAY
 from app.domain.region import EDGE_UNIT_MIN_ZOOM, ROAD_SURFACE_ALL_WAYS_MIN_ZOOM
-from app.domain.road_features import feature_lines, map_features_in, map_features_near
+from app.domain.road_features import feature_lines, map_features_in, map_features_near, travel_directions
 from tests.road_network_fixture import road_network
 
 #: 道1は東へ2区間（北緯35度の上）、道2はその約55m北に東へ1区間で、西へしか走れない一方通行。
@@ -77,6 +78,21 @@ def test_a_pressed_road_is_the_feature_of_its_zoom_with_its_whole_line():
 
     assert _lines(network, features) == pytest.approx(
         {"1": [(139.000, 35.0), (139.001, 35.0), (139.001, 35.0), (139.002, 35.0)]})
+
+
+@pytest.mark.parametrize(("z", "expected"), [
+    (EDGE_UNIT_MIN_ZOOM, {"1-0": (True, False), "1-1": (True, True), "2-0": (False, True)}),
+    (EDGE_UNIT_MIN_ZOOM - 1, {"1": (True, True), "2": (False, True)}),
+], ids=["区間で塗るズーム", "道1本で塗るズーム"])
+def test_a_road_tells_which_ways_along_its_line_the_route_can_take(z, expected):
+    """押した所の道ごとの、線の順に辿れるか・逆に辿れるか。上下線が分かれた道の片側（一方通行の材料は偽で、走る向きの行だけを
+    持つ）を地図が向きで選ぶ。違えば、矢印の向きと逆に走る側の線へ寄る。道1本は、どれかの区間が辿れる向き。"""
+    network = road_network(_COORDINATES, _SEGMENTS, oneway=[(1, 0)], backward=[(2, 0)])
+
+    features = map_features_near(network, z, *_PRESSED, 100.0, 3)
+
+    along, against = travel_directions(network, features)
+    assert dict(zip(features.keys, zip(along.tolist(), against.tolist(), strict=True), strict=True)) == expected
 
 
 def test_a_zoomed_out_map_draws_only_the_main_roads_and_cycleways():

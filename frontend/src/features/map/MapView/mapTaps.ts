@@ -33,6 +33,17 @@ import { namedSpotOf, openableFeatureAmong, pointsAmong, type MapTapMode } from 
 /** 押した所から道を拾う幅（画素）。指の幅ほどずれても、その道を押したとみなす。 */
 const ROAD_REACH_PX = 20;
 
+/**
+ * 地点`lngLat`から指の幅（`ROAD_REACH_PX`を地点の緯度と今の倍率で地面の m に直したもの）以内の道（近い順）と、問うたタイル。
+ * 道のタイルの無い引いた縮尺では問わずにnull。取れなければ投げる（内訳は`requestApi`が記録する）。
+ */
+export async function fetchRoadsNear(map: MapLibreMap, lngLat: readonly [number, number]) {
+  if (map.getZoom() < ROAD_TILE_MIN_ZOOM) return null;
+  const tile = tileContainingLonLat(lngLat[0], lngLat[1], map.getZoom(), ROAD_TILE_MIN_ZOOM, ROAD_TILE_MAX_ZOOM);
+  const reachM = ROAD_REACH_PX * groundMetersPerPixel(lngLat[1], map.getZoom());
+  return { roads: await fetchRoadsAt(lngLat, tile.z, reachM), tile };
+}
+
 /** 押した瞬間に読む、いまの画面の状態と知らせ先。 */
 export interface MapTapState {
   scene: MapScene;
@@ -205,20 +216,15 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
   /** 何度目の押しか。近い道の答えが、それを問うた押しのものかを見分ける。 */
   let roadAsk = 0;
 
-  // 押した所に近い道を backend に問い、近い順の先頭の道の小窓を開く。道のタイルが無い引いた縮尺では問わない。拾う幅は
-  // 画面の画素で決め、押した所の緯度と倍率で地面の m に直す。
+  // 押した所に近い道を backend に問い、近い順の先頭の道の小窓を開く。
   async function openRoadAt(e: PointedAt) {
     const ask = roadAsk;
-    if (map.getZoom() < ROAD_TILE_MIN_ZOOM) return;
     const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
-    const tile = tileContainingLonLat(lngLat[0], lngLat[1], map.getZoom(), ROAD_TILE_MIN_ZOOM, ROAD_TILE_MAX_ZOOM);
-    const reachM = ROAD_REACH_PX * groundMetersPerPixel(lngLat[1], map.getZoom());
-    // 取れなかった内訳は`requestApi`が記録する。押すたびの補助の操作なので、道が無いのと同じに閉じる。
-    const road = await fetchRoadsAt(lngLat, tile.z, reachM).then(
-      (roads) => roads[0] ?? null,
-      () => null,
-    );
-    if (ask !== roadAsk || road === null) return;
+    // 押すたびの補助の操作なので、取れなければ道が無いのと同じに閉じる。
+    const near = await fetchRoadsNear(map, lngLat).catch(() => null);
+    const road = near?.roads[0] ?? null;
+    if (ask !== roadAsk || near === null || road === null) return;
+    const { tile } = near;
     const { look, roadLayers } = latest.current;
     const featureKey = roadFeatureKey(road.properties);
     // 道の層の値は、地図が塗っている同じ鍵のタイルの地物から読む（地図の線の色と同じ値）。
