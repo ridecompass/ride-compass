@@ -9,7 +9,8 @@
 import pytest
 
 from app.domain.road_avoidance import resolve_road_avoidance
-from app.domain.road_classes import SLOW_ZONE_KEY, AvoidanceClassification, AvoidanceOverride
+from app.domain.legal_rules import SLOW_ZONE_KEY
+from app.domain.road_classes import AvoidanceClassification, AvoidanceOverride
 from tests.road_class_fixture import classification, map_layer, road_classes
 
 DEFINITIONS = road_classes(

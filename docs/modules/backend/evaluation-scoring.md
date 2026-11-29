@@ -51,8 +51,9 @@
   走れるが走りにくい道（国道等）は、0次フィルタではなく下の避け方で扱う。時刻で変わる事実（材料`pedestrian_road`）を読むフィルタは、
   ルートは区間を通るころの時間帯の事実へ当て直し（`domain/timed_regulations.py: TimedRegulations`。区分の段と同じ判定の中で）、
   地図は出発時刻のコマの事実へ当てて焼く。
-  `domain/hard_filters.py: HARD_FILTERS`が名前・画面に出す名前と説明・該当する道の条件をまとめて持つ唯一のレジストリで、
-  条件は道の区分と同じ形（`domain/road_classes.py: conditions_match`）で事実の列に当てる。`compute_search_exclusion`は
+  法の決まりの通行禁止（`domain/legal_rules.py: PROHIBITED_RULES`）が名前・画面に出す名前と説明・該当する道の条件をまとめて持つ
+  唯一の宣言で、法の決まりの徐行（`SLOW_RULES`）と同じ置き場・同じ型に並ぶ。条件は道の区分と同じ形
+  （`domain/road_conditions.py: conditions_match`）で事実の列に当てる。`compute_search_exclusion`は
   探索の材料の表が組んだときに求めた「どれかのフィルタに当たる」の配列を読み、フィルタごとの専用引数・専用フィールドは持たない。
   フィルタを足しても変わるのはこの辞書だけ。名前と説明は画面の設定の`road_classes.avoidance`の行（`domain/road_class_catalog.py: AvoidanceRowView`）に
   選べない行（`selectable`が偽・既定は「通らない」・鍵は`<HARD_FILTER_PROPERTY>.<名前>`）として、法の決まりの見出し（`heading`は地図の層
@@ -186,9 +187,9 @@
   除外に出す分け方は地図の線の層でなければならない（外部キー）——凡例に無い見出しを作らない。法の決まりの行（0次ハードフィルタの
   行と徐行の行）は先頭の1つの見出しにまとめ、見出しは地図の層「自転車の通行規制」（`domain/map_display.py: LEGAL_RESTRICTION_LAYER_ID`・
   `LEGAL_RESTRICTION_LABEL`）と同じにする。行の`heading`が見出しを指し、`section`・`class_key`は路面タイルから道を引く鍵のまま。
-- **徐行の区分はコードが持つ**（`domain/road_classes.py: SLOW_ZONES`・`SLOW_ZONE_AVOIDANCE`）: 法の決まりで自転車が徐行して通る道
-  （自転車は除外の時間の歩行者用道路）の区分で、利用者は避け方を選べる（既定は「なるべく避ける」）。法の決まりなので管理DBには
-  置かず、区分の列（`class_columns`）と避け方を選べる行（`domain/road_avoidance.py: avoidance_rows`）に、管理DBの分け方と同じ形で
+- **徐行の区分はコードが持つ**（宣言は`domain/legal_rules.py: SLOW_RULES`、区分の形は`domain/road_classes.py: SLOW_ZONES`・
+  `SLOW_ZONE_AVOIDANCE`）: 法の決まりで自転車が徐行して通る道（自転車は除外の時間の歩行者用道路）の区分で、利用者は避け方を選べる
+  （既定の段は決まりごとに宣言が持つ）。法の決まりなので管理DBには置かず、区分の列（`class_columns`）と避け方を選べる行（`domain/road_avoidance.py: avoidance_rows`）に、管理DBの分け方と同じ形で
   加わる。鍵`SLOW_ZONE_KEY`は管理DBの分け方に使えない（`undeclared_references`が断る）。路面タイルは道の当たる区分を同じ鍵の
   プロパティに焼き、地図の法の決まりの層の徐行の帯と、道路タブの「地図で見る」が読む。
 - **地図の線の層の値もbackendが決める**（`domain/road_classes.py: layer_columns`）。値は区分の鍵か「データなし」で、地図の線

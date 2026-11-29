@@ -12,6 +12,7 @@ from typing import Literal, NamedTuple, cast, get_args
 import numpy as np
 
 from app.domain.attributes import CategoricalColumn
+from app.domain.legal_rules import SLOW_ZONE_KEY
 from app.domain.road_classes import (
     AvoidanceOverride,
     RoadClass,
@@ -20,7 +21,6 @@ from app.domain.road_classes import (
     class_material_id,
     published_map_layers,
     SLOW_ZONE_AVOIDANCE,
-    SLOW_ZONE_KEY,
     SLOW_ZONES,
 )
 from app.domain.tuning import Tuning

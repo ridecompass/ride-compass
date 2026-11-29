@@ -13,10 +13,9 @@ from app.domain.attributes import CategoricalColumn
 from app.domain.tuning import BASE_CRR_ID
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.material_catalog import MATERIAL_CATALOG
+from app.domain.road_conditions import Condition, ConditionTerm
 from app.domain.road_classes import (
     NO_DATA_VALUE,
-    Condition,
-    ConditionTerm,
     RoadClassDefinitions,
     class_columns,
     class_material_id,

@@ -145,16 +145,17 @@ describe("道路タブの段", () => {
 
 describe("自転車の通行規制", () => {
   const LEGAL = mapDisplay.legalRestriction;
-  const roles = ["stripe", "along", "against"].map((part) => `${LEGAL.layerId}-${part}`);
-  // 0次ハードフィルタの道・道の向きにだけ走れる道・逆向きにだけ走れる道・どれでもない道。
+  const roles = ["stripe", "along", "against", "slow"].map((part) => `${LEGAL.layerId}-${part}`);
+  // 0次ハードフィルタの道・道の向きにだけ走れる道・逆向きにだけ走れる道・徐行の道・どれでもない道。
   const roads = [
     { [LEGAL.hardFilterProperty]: "no_bicycle" },
     { [LEGAL.oneWayProperty]: LEGAL.oneWayAlong },
     { [LEGAL.oneWayProperty]: LEGAL.oneWayAgainst },
+    { [LEGAL.slowZoneProperty]: "pedestrian_road" },
     {},
   ];
 
-  /** 縞・道の向きの帯・逆向きの帯の層ごとに、描く道の添字。出ていない層は null。 */
+  /** 縞・道の向きの帯・逆向きの帯・徐行の帯の層ごとに、描く道の添字。出ていない層は null。 */
   function drawn(state: Partial<RoadLineState>) {
     const built = build({ legalShown: true, basemapRoadWidth: () => ["literal", 1], ...state });
     return roles.map((role) => {
@@ -165,12 +166,12 @@ describe("自転車の通行規制", () => {
     });
   }
 
-  it("通れない道に縞を、一方通行の道に走れる向きの帯を、それぞれ1つの層で描く", () => {
-    expect(drawn({})).toEqual([[0], [1], [2]]);
+  it("通行禁止の道に縞を、一方通行の道に走れる向きの帯を、徐行の道に徐行の帯を、それぞれ1つの層で描く", () => {
+    expect(drawn({})).toEqual([[0], [1], [2], [3]]);
   });
 
   it("層を切っている間は描かず、背景の地図の道の太さが分からない間も描く（縞は安全の印なので消さない）", () => {
-    expect(drawn({ legalShown: false })).toEqual([null, null, null]);
-    expect(drawn({ basemapRoadWidth: null })).toEqual([[0], [1], [2]]);
+    expect(drawn({ legalShown: false })).toEqual([null, null, null, null]);
+    expect(drawn({ basemapRoadWidth: null })).toEqual([[0], [1], [2], [3]]);
   });
 });

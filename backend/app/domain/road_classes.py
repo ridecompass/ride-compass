@@ -6,7 +6,7 @@
 コードの宣言を名指す値は、書く側と起動時の読み込みが宣言に照らす（`undeclared_references`）。
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Annotated, Literal, Protocol, cast
 
 import numpy as np
@@ -15,30 +15,17 @@ from pydantic import Field
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.display_palette import NOMINAL_TONES
 from app.domain.map_display import MAP_LAYER_CATEGORIES
-from app.domain.material_catalog import MATERIAL_CATALOG, PEDESTRIAN_ROAD, MaterialSpec
+from app.domain.legal_rules import SLOW_RULES, SLOW_ZONE_KEY
+from app.domain.material_catalog import MATERIAL_CATALOG, MaterialSpec
 from app.domain.material_coverage_spec import CoverageExcluded
 from app.domain.strict_model import StrictModel
-from app.domain.traffic_regulation import BICYCLE_EXCEPTED
+from app.domain.road_conditions import Condition, conditions_match, fact_present
 from app.domain.tuning import TUNING_PARAMETERS_BY_ID
 
-#: 真偽の事実が「ある」ときの値の綴り。
-TRUE_FACT_VALUE = "true"
 #: 区分の列の材料のidの接頭辞。
 CLASS_MATERIAL_PREFIX = "class:"
 #: 地図の線の層の値で「データなし」（区分の外で、層の`no_data_fact_key`の事実も無い道）。区分の鍵の綴り（表の制約）と重ならない。
 NO_DATA_VALUE = "-"
-
-
-class ConditionTerm(StrictModel):
-    """条件の項1つ。当たる ⇔ (事実あり ∧ (値 ∈ `fact_values`) ≠ `negated`) ∨ (事実なし ∧ `matches_absent`)。"""
-
-    fact_values: list[str]
-    negated: bool
-    matches_absent: bool
-
-
-#: 条件1つ（事実の材料のid → 項）。項が全部当たる道に当たり、書いていない事実は問わない。
-Condition = dict[str, ConditionTerm]
 
 
 class RoadClass(StrictModel):
@@ -111,25 +98,20 @@ class RoadClassDefinitions(StrictModel):
     avoidance_classifications: dict[str, AvoidanceClassification]
 
 
-#: 法の決まりで自転車が徐行して通る道の区分。法の決まりなので管理DBでなくコードが持ち、利用者は避け方を選べる。区分の列・道路タブの行・
-#: 路面タイルのプロパティの鍵で、地図の線の層のid（分け方の鍵。英小文字・数字・`_`の綴り）と重ならないよう`-`を含める。
-SLOW_ZONE_KEY = "slow-zone"
+#: 法の決まりの徐行（`domain/legal_rules.py: SLOW_RULES`）の区分と既定の避け方。管理DBの分け方と同じ形で、区分の列と避け方を
+#: 選べる行に加わる。
 SLOW_ZONES = RoadClassification(
     label="徐行",
     description="法の決まりで、自転車が徐行して通る道",
     is_published=True,
     classes={
-        "pedestrian_road": RoadClass(
-            label="歩行者用道路[自転車は徐行の時間]",
-            description="時間を決めて歩行者だけが通れる道[歩行者天国等]で、自転車は禁止から外れ、徐行して通れる時間。",
-            sort_order=0,
-            conditions=[{PEDESTRIAN_ROAD: ConditionTerm(fact_values=[BICYCLE_EXCEPTED], negated=False, matches_absent=False)}],
-        ),
+        key: RoadClass(label=slow.rule.label, description=slow.rule.description, sort_order=order,
+                       conditions=slow.rule.conditions)
+        for order, (key, slow) in enumerate(SLOW_RULES.items())
     },
 )
-#: `SLOW_ZONES`の区分ごとの既定の避け方。
 SLOW_ZONE_AVOIDANCE = AvoidanceClassification(
-    overrides={"pedestrian_road": AvoidanceOverride(default_level="avoid", selectable=True)})
+    overrides={key: AvoidanceOverride(default_level=slow.default_level, selectable=True) for key, slow in SLOW_RULES.items()})
 
 
 def _classifications(definitions: RoadClassDefinitions) -> dict[str, RoadClassification]:
@@ -221,34 +203,6 @@ def published_map_layers(definitions: RoadClassDefinitions) -> list[tuple[str, R
     return sorted(published, key=position)
 
 
-def _present(column: MaterialColumn) -> np.ndarray:
-    """区間ごとに事実があるか。分類の事実は値があれば「事実あり」。分類でない列は真偽として読み、1.0のときだけ
-    （`TRUE_FACT_VALUE`の値で）「事実あり」、ほかの値と値なしは「事実なし」。"""
-    return column.codes != 0 if isinstance(column, CategoricalColumn) else column == 1.0
-
-
-def _term_matches(term: ConditionTerm, column: MaterialColumn, n: int) -> np.ndarray:
-    """区間ごとに項が当たるか。"""
-    present = _present(column)
-    if isinstance(column, CategoricalColumn):
-        listed = np.isin(column.codes, [code for code, value in enumerate(column.vocab) if value in term.fact_values])
-    else:
-        listed = np.full(n, TRUE_FACT_VALUE in term.fact_values)
-    return (present & (listed != term.negated)) | (~present & term.matches_absent)
-
-
-def conditions_match(conditions: Sequence[Condition], columns: Mapping[str, MaterialColumn], n: int) -> np.ndarray:
-    """区間ごとに、条件のどれかに当たるか。条件は項が全部当たる道に当たる。条件の事実は材料にあるもの（`undeclared_references`）で、
-    `columns`はその列を全部持つ。無ければ投げる——どの区間にも事実が無いとして続けると、区分が黙って空になる。"""
-    matched = np.zeros(n, dtype=bool)
-    for condition in conditions:
-        within = np.ones(n, dtype=bool)
-        for fact_key, term in condition.items():
-            within &= _term_matches(term, columns[fact_key], n)
-        matched |= within
-    return matched
-
-
 def class_labels(classification: RoadClassification | None) -> dict[str, str]:
     """分け方の区分の鍵 → 区分の名前（分け方が無ければ空）。"""
     return {} if classification is None else {key: road_class.label for key, road_class in classification.classes.items()}
@@ -288,7 +242,7 @@ def layer_columns(
             continue
         column = cast(CategoricalColumn, columns[class_material_id(key)])
         if layer.no_data_fact_key is not None:
-            missing = (column.codes == 0) & ~_present(columns[layer.no_data_fact_key])
+            missing = (column.codes == 0) & ~fact_present(columns[layer.no_data_fact_key])
             column = CategoricalColumn(
                 np.where(missing, len(column.vocab), column.codes).astype(np.int16), (*column.vocab, NO_DATA_VALUE)
             )

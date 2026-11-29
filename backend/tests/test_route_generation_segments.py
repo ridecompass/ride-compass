@@ -19,7 +19,8 @@ from app.domain.geo import bearing_between, haversine_distance_km
 from app.domain.gradient import GRADIENT_VALUE_DECIMALS
 from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.material_catalog import MATERIAL_CATALOG
-from app.domain.road_classes import TRUE_FACT_VALUE, AvoidanceClassification
+from app.domain.road_classes import AvoidanceClassification
+from app.domain.road_conditions import TRUE_FACT_VALUE
 from app.domain.route import AxisFact, Coordinates
 from app.domain.tuning import BASE_CRR_ID
 from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared

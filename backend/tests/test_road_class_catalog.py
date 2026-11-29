@@ -6,7 +6,8 @@
 - 表との往復と、応答のどこへ出るか → `test_road_class_admin_routes.py`
 """
 
-from app.domain.hard_filters import HARD_FILTER_PROPERTY, HARD_FILTERS
+from app.domain.hard_filters import HARD_FILTER_PROPERTY
+from app.domain.legal_rules import PROHIBITED_RULES
 from app.domain.road_class_catalog import road_class_catalog
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.map_display import LEGAL_RESTRICTION_LAYER_ID
@@ -114,11 +115,11 @@ def test_legal_rows_lead_under_the_legal_restriction_heading() -> None:
             avoidance_classifications={"k": AvoidanceClassification(overrides={})},
         ), TUNED)
     rows = catalog.avoidance.rows
-    hard = [(row.section, row.class_key, row.default, row.selectable) for row in rows[:len(HARD_FILTERS)]]
-    assert hard == [(HARD_FILTER_PROPERTY, name, "exclude", False) for name in HARD_FILTERS]
+    hard = [(row.section, row.class_key, row.default, row.selectable) for row in rows[:len(PROHIBITED_RULES)]]
+    assert hard == [(HARD_FILTER_PROPERTY, name, "exclude", False) for name in PROHIBITED_RULES]
     assert [(row.heading, row.selectable) for row in rows] == [
-        *([(LEGAL_RESTRICTION_LAYER_ID, False)] * len(HARD_FILTERS)),
-        *([(LEGAL_RESTRICTION_LAYER_ID, True)] * (len(rows) - len(HARD_FILTERS) - 1)),
+        *([(LEGAL_RESTRICTION_LAYER_ID, False)] * len(PROHIBITED_RULES)),
+        *([(LEGAL_RESTRICTION_LAYER_ID, True)] * (len(rows) - len(PROHIBITED_RULES) - 1)),
         ("k", True),
     ]
     assert [section.key for section in catalog.avoidance.sections] == [LEGAL_RESTRICTION_LAYER_ID, "k"]

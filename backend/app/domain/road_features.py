@@ -21,9 +21,9 @@ from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m, km_per_de
 from app.domain.graph import edge_feature_key
 from app.domain.material_catalog import HIGHWAY, ONEWAY, PEDESTRIAN_ROAD
 from app.domain.hard_filters import HARD_FILTER_PROPERTY, hard_filter_column, hard_filtered
+from app.domain.legal_rules import SLOW_ZONE_KEY
 from app.domain.road_classes import (
     EMPTY_ROAD_CLASSES,
-    SLOW_ZONE_KEY,
     RoadClassDefinitions,
     class_columns,
     class_material_id,
@@ -275,7 +275,7 @@ def road_layer_values(network: RoadNetwork, feature_keys: Sequence[str], way_ids
                       at: datetime | None) -> dict[str, dict[str, str]]:
     """フィーチャー（鍵と、道・区間の番号。道1本のフィーチャーの区間の番号はNone）の鍵→地図の線の層のid
     （`domain/road_classes.py: layer_columns`）と当たる0次ハードフィルタの名前（`domain/hard_filters.py: HARD_FILTER_PROPERTY`）と
-    徐行の区分（`domain/road_classes.py: SLOW_ZONE_KEY`）と
+    徐行の区分（`domain/legal_rules.py: SLOW_ZONE_KEY`）と
     生成が辿れる向き（`ONE_WAY_PROPERTY`）と道の種別（`HIGHWAY_PROPERTY`）→値。値の無い層は載せず、値の無いフィーチャーは鍵ごと
     載せない。時刻`at`を渡すと、規制の当たる道の区分と0次ハードフィルタはその時刻に効く規制で決める（渡さなければ、時刻で変わらない
     規制だけが効く）。"""

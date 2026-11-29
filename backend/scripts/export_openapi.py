@@ -60,7 +60,8 @@ from app.domain.weather_elements import (
     weather_element_tile,
 )
 from app.domain.cycling_speed import CRUISE_SPEED_LABEL, TRAVEL_MODEL_WORDING
-from app.domain.road_classes import NO_DATA_VALUE, SLOW_ZONE_KEY
+from app.domain.legal_rules import SLOW_ZONE_KEY
+from app.domain.road_classes import NO_DATA_VALUE
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
 from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.map_display import (
