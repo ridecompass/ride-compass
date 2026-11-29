@@ -40,6 +40,7 @@ from app.infrastructure.job_registry import JOB_WAIT_MAX_SECONDS
 from app.main import app
 from app.services.graph_service import GraphService, SearchMemory
 from app.services.route_generation_setup import assemble_route_generation_setup
+from app.domain.legal_rules import SLOW_ZONE_KEY
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
 from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared
 from tests.tuning_fixture import TUNING
@@ -302,7 +303,9 @@ async def test_the_overrides_that_were_sent_are_echoed(client, bad_axis):
     assert conditions["cost_preference"] == {
         "strength": 2.0, "multipliers": {**{axis_id: 1.0 for axis_id in EFFORT_AXES if axis_id != "headwind"}, BAD_AXIS: 0.5},
         "disabled_axes": ["headwind"]}
-    assert conditions["road_avoidance"] == {"kind.local": "avoid"}
+    # 管理DBの分け方の行だけを比べる（コードが持つ徐行の区分の行は、既定の段でいつも並ぶ）。
+    assert {key: level for key, level in conditions["road_avoidance"].items()
+            if not key.startswith(f"{SLOW_ZONE_KEY}.")} == {"kind.local": "avoid"}
     assert conditions["assumed_speed_kmh"] == 25.0
 
 

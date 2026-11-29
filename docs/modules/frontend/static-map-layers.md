@@ -292,15 +292,17 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 「表示」の一覧の行と凡例は持たず、段ごとには出し入れしない。段の名前・並び・色（明るい地と暗い地の別）は画面の設定の`road_classes.avoidance.levels`が配り、行の鍵は`<タイルのプロパティ>.<値>`なので、
 画面は段も行も名指さない。道の値に当たる行の段のうち並びの後ろのもの（費用と同じ決め方）の色を、後ろの段から順に当てる式で決め、色を
 持たない段（通る）の道は楽でも苦でもないので絞り込みで落として描かない。選べない行（0次ハードフィルタ。法律で通れない道）は塗らない
-（`lib/roadAvoidance.ts: avoidanceChoiceOf`。下の「通れない道と一方通行」の縞が示し、利用者が決めた禁止と分ける）。
+（`lib/roadAvoidance.ts: avoidanceChoiceOf`。下の「自転車の通行規制」の縞が示し、利用者が決めた禁止と分ける）。
 太さは背景の地図がその道を描く太さに、横に並べた道の線の層を覆う幅を足す（下の「背景の地図の道の太さ」）。「地図で見る」は端末に覚え（既定はON）、道路タブを出していて
 「地図で見る」がONの間だけ塗って下の地図を薄める（`features/map/view/useMapView.ts`）。路面タイルの無い縮尺では、道路タブのスイッチの下に
 拡大を促す文を出す。
 
-**通れない道と一方通行**（層`mapDisplay.legalRestriction.layerId`）: 路面タイルが焼く0次ハードフィルタの名前を持つ道に赤白の縞を、
-生成が辿れる向きを持つ道に薄い青の帯と、その向きを指す白の山形を、道の線に沿って繰り返す絵（`line-pattern`）で重ねる
+**自転車の通行規制**（層`mapDisplay.legalRestriction.layerId`）: 路面タイルが焼く0次ハードフィルタの名前を持つ道に赤白の縞を、
+生成が辿れる向きを持つ道に薄い青の帯と、その向きを指す白の山形を、徐行の区分の道（路面タイルの`slow-zone`）に黄の帯と道を横切る
+濃い二本線を、道の線に沿って繰り返す絵（`line-pattern`）で重ねる
 （`features/map/scene/groups/roadLines.ts`・絵は`features/map/layers/legalRestrictionPatterns.ts`）。道の線の層・レンズの線より上の段
-（`restriction`）に描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。この層は宣言で最初に
+（`restriction`）に描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。凡例は通行禁止・一方通行・徐行の3行で、名前と説明は backend の宣言（`mapDisplay.legalRestriction`の`stripeLegend`・`bandLegend`・
+`slowLegend`）が持ち、見本は地図と同じ色と形の模様を見本の高さへ縮めて繰り返す（`features/map/layers/readOnlyLegends.ts`）。この層は宣言で最初に
 出す（`domain/map_display.py: MapLayerSpec.initially_shown`）。表示の入り切りは、利用者が触った層の値だけを端末に覚え、触っていない層は
 宣言の値で出す（`features/map/layers/mapLayers.ts: INITIAL_LAYER_VISIBILITY`の上に重ねる）。
 

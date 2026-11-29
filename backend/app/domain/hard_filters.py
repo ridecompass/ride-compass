@@ -1,65 +1,31 @@
 """0次ハードフィルタ（Hard Constraint）。
 
 費用の計算には登場させず、ルーティンググラフから除外する判定だけを担う。
-フィルタはどれもいつも効き、要求で切れない。判定（`compute_search_exclusion`）は
-レジストリをループするため、フィルタを増やしても判定側は無変更で反映される。フィルタは道の区分（`domain/road_classes.py`）と
-同じ形の条件で事実の列に当て、区分の宣言とは別に持つ。道の区分ごとの避け方（`domain/road_avoidance.py`）も同じ判定で、除く区間と
+フィルタは法の決まりの通行禁止（`domain/legal_rules.py: PROHIBITED_RULES`）で、どれもいつも効き、要求で切れない。
+判定（`compute_search_exclusion`）は宣言をループするため、決まりを足しても判定側は無変更で反映される。条件は道の区分と同じ形
+（`domain/road_conditions.py`）で事実の列に当てる。道の区分ごとの避け方（`domain/road_avoidance.py`）も同じ判定で、除く区間と
 避け方の倍率を掛ける区間に分ける。
 """
 
 from collections.abc import Mapping
 from dataclasses import replace
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
-from app.domain.material_catalog import PEDESTRIAN_ROAD
+from app.domain.legal_rules import PROHIBITED_RULES
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
-from app.domain.road_classes import Condition, ConditionTerm, conditions_match
-from app.domain.traffic_regulation import BICYCLE_PROHIBITED
+from app.domain.road_conditions import conditions_match
 
 if TYPE_CHECKING:
     # 表を組む側（`domain/search_materials.py`）がこのファイルの判定を使うので、型だけを読む。
     from app.domain.search_materials import SearchMaterials
 
 
-class _HardFilter(NamedTuple):
-    #: 画面に出す名前と説明。フィルタと同じ行に持つ——名前だけ別の表にすると、フィルタを
-    #: 足したときに名前の無い行ができ、画面に内部名が出る。
-    label: str
-    description: str
-    #: 該当する道（`domain/road_classes.py: conditions_match`の条件。どれかに当たる道）。
-    conditions: list[Condition]
-
-
-def _fact_is(fact_key: str, *values: str) -> Condition:
-    return {fact_key: ConditionTerm(fact_values=list(values), negated=False, matches_absent=False)}
-
-
-# 自転車が走ってはいけない道。どれもいつも除き、要求では入り切りを受けない。時刻で変わる事実（材料`pedestrian_road`）を読む
-# フィルタは、判定する側が渡した時刻の事実の列で決まる。
-HARD_FILTERS: dict[str, _HardFilter] = {
-    "motorway": _HardFilter(
-        "高速道路・自動車専用道路",
-        "高速道路と、自動車専用の標識のある一般道[バイパス等]。自転車は通れないので、いつも経路から外します。",
-        [_fact_is("highway", "motorway", "motorway_link"), _fact_is("motorroad", "yes")],
-    ),
-    "no_bicycle": _HardFilter(
-        "自転車通行禁止",
-        "自転車の通行が禁止された道。いつも経路から外します。",
-        [_fact_is("bicycle", "no")],
-    ),
-    "pedestrian_bicycle": _HardFilter(
-        "歩行者用道路[自転車も通行禁止の時間]",
-        "時間を決めて歩行者だけが通れる道[歩行者天国等]で、自転車も通れない時間。その時間に通る見込みなら、いつも経路から外します。",
-        [_fact_is(PEDESTRIAN_ROAD, BICYCLE_PROHIBITED)],
-    ),
-}
-
 #: 0次ハードフィルタの条件が読む事実の材料のid。
 HARD_FILTER_FACT_KEYS: frozenset[str] = frozenset(
-    fact for spec in HARD_FILTERS.values() for condition in spec.conditions for fact in condition
+    fact for spec in PROHIBITED_RULES.values() for condition in spec.conditions for fact in condition
 )
 
 
@@ -69,11 +35,11 @@ HARD_FILTER_PROPERTY = "hard-filter"
 
 
 def hard_filter_column(columns: Mapping[str, MaterialColumn], n: int) -> CategoricalColumn:
-    """区間ごとに、当たる0次ハードフィルタの名前（当たらなければ値なし。いくつも当たれば`HARD_FILTERS`の先のもの）。"""
+    """区間ごとに、当たる0次ハードフィルタの名前（当たらなければ値なし。いくつも当たれば`PROHIBITED_RULES`の先のもの）。"""
     codes = np.zeros(n, dtype=np.int16)
-    for code, spec in reversed(list(enumerate(HARD_FILTERS.values(), start=1))):
+    for code, spec in reversed(list(enumerate(PROHIBITED_RULES.values(), start=1))):
         codes[conditions_match(spec.conditions, columns, n)] = code
-    return CategoricalColumn(codes, (None, *HARD_FILTERS))
+    return CategoricalColumn(codes, (None, *PROHIBITED_RULES))
 
 
 def hard_filtered(columns: Mapping[str, MaterialColumn], n: int) -> np.ndarray:

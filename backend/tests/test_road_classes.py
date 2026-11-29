@@ -13,15 +13,16 @@ from app.domain.attributes import CategoricalColumn
 from app.domain.tuning import BASE_CRR_ID
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.material_catalog import MATERIAL_CATALOG
+from app.domain.road_conditions import Condition, ConditionTerm
 from app.domain.road_classes import (
     NO_DATA_VALUE,
-    Condition,
-    ConditionTerm,
     RoadClassDefinitions,
     class_columns,
+    class_material_id,
     layer_columns,
     undeclared_references,
 )
+from app.domain.search_materials import ColumnsOrEmpty
 from tests.road_class_fixture import classification, fact_is, map_layer, road_classes
 
 # 区間は順に: 分類の値なし・a・b、真偽の真・偽・値なしを、同じ並びで持つ。
@@ -35,7 +36,8 @@ def _term(values: list[str], negated: bool = False, matches_absent: bool = False
 
 def _classes(**conditions_by_class: list[Condition]) -> list[str | None]:
     """区分の鍵→条件の分け方1つで、区間ごとに入る区分の鍵。"""
-    (column,) = class_columns(road_classes({"k": classification(conditions_by_class)}), COLUMNS, N).values()
+    definitions = road_classes({"k": classification(conditions_by_class)})
+    column = class_columns(definitions, ColumnsOrEmpty(COLUMNS, N, definitions), N)[class_material_id("k")]
     return [column.value_at(i) for i in range(N)]
 
 
@@ -81,7 +83,8 @@ def test_layer_values_split_roads_outside_classes_by_the_no_data_fact() -> None:
         {"k": classification({"is_a": [{"cat_a": _term(["a"])}]})},
         map_layers={"k": map_layer().model_copy(update={"no_data_fact_key": "cat_a"})},
     )
-    (column,) = layer_columns(definitions, {**COLUMNS, **class_columns(definitions, COLUMNS, N)}).values()
+    classes = class_columns(definitions, ColumnsOrEmpty(COLUMNS, N, definitions), N)
+    (column,) = layer_columns(definitions, {**COLUMNS, **classes}).values()
     assert [column.value_at(i) for i in range(N)] == [NO_DATA_VALUE, "is_a", None]
 
 

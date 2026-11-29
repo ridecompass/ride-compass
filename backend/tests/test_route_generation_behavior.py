@@ -25,14 +25,14 @@ import pytest
 
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, haversine_distance_km, km_per_degree_longitude
 from app.domain.graph import edge_id_of, node_key
-from app.domain.road_classes import TRUE_FACT_VALUE
+from app.domain.road_conditions import TRUE_FACT_VALUE, ConditionTerm
 from app.domain.road_network import RoadNetwork
 from app.domain.road_network_build import NetworkRegulations
 from app.domain.route import Coordinates
 from app.domain.traffic_regulation import RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.cost_axes_fixture import cost_axes, cost_axes_declared
-from app.domain.road_classes import AvoidanceClassification, ConditionTerm
+from app.domain.road_classes import AvoidanceClassification
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
 from app.domain.route_request import FixedPoints
 from tests.tuning_fixture import TUNING

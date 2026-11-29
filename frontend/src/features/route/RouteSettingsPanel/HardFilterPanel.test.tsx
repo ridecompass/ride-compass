@@ -23,13 +23,25 @@ import HardFilterPanel from "./HardFilterPanel";
 const AVOIDANCE: RoadAvoidanceView = {
   levels: AVOIDANCE_LEVELS,
   sections: [
+    { key: "legal", label: "決まり" },
     { key: "surface", label: "路面" },
     { key: "empty", label: "行の無い節" },
     { key: "access", label: "通行" },
   ],
   rows: [
-    avoidanceRow("fixed.motorway", "fixed", { label: "高速道路", default: "exclude", selectable: false }),
-    avoidanceRow("fixed.closed", "fixed", { label: "自転車禁止", default: "exclude", selectable: false }),
+    avoidanceRow("fixed.motorway", "fixed", {
+      heading: "legal",
+      label: "高速道路",
+      default: "exclude",
+      selectable: false,
+    }),
+    avoidanceRow("fixed.closed", "fixed", {
+      heading: "legal",
+      label: "自転車禁止",
+      default: "exclude",
+      selectable: false,
+    }),
+    avoidanceRow("slow.walk", "slow", { heading: "legal", label: "徐行の道", default: "avoid" }),
     avoidanceRow("gravel", "surface", { label: "砂利" }),
     avoidanceRow("unpaved", "surface", { label: "未舗装", default: "avoid" }),
     avoidanceRow("private", "access", { label: "私道", default: "exclude" }),
@@ -61,12 +73,12 @@ describe("HardFilterPanel", () => {
     expect(screen.getByRole("group", { name: "段の凡例" }).childElementCount).toBe(painted.length);
   });
 
-  it("選べない行は、並びの先頭に畳まずに鍵と既定の段の名前で出し、選び直す操作を持たない", () => {
+  it("選べない行は、見出しの中に鍵と既定の段の名前で出し、選び直す操作を持たず、見出しの変更の数と段の件数に数えない", async () => {
     renderPanel({ "fixed.motorway": "pass" });
 
-    // 行の並びは「地図で見る」と段の凡例の行の次から。
-    const firstRow = screen.getByRole("group", { name: "段の凡例" }).parentElement?.nextElementSibling;
-    expect(firstRow).toHaveTextContent(/^高速道路.*×∞$/);
+    // 見出しの要約は、同じ見出しの選べる行（既定の「避ける」）だけを数える。
+    expect(sectionTrigger("決まり")).toHaveTextContent(/^決まり×2 1件$/);
+    await userEvent.click(sectionTrigger("決まり"));
     for (const label of ["高速道路", "自転車禁止"]) {
       expect(screen.getByRole("img", { name: `${label}はいつも経路から外れます（変えられません）` })).toHaveTextContent(
         "×∞",

@@ -32,6 +32,7 @@ from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.msm import MsmGrid
 from app.domain.region import BoundingBox, bbox_covering_points
 from app.domain.road_classes import RoadClassDefinitions, class_columns, layer_columns
+from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.search_graph import EdgeValues, run_starts
 from app.domain.stopwatch import elapsed_ms, start_timer
 from app.domain.tuning import RIDER_HEIGHT_ID, ROUGHNESS_CAP_ID, Tuning
@@ -302,7 +303,9 @@ def road_class_columns(
             for i, (material_id, vocab) in enumerate(zip(network.categorical_ids, network.categorical_vocab, strict=True))
         },
     }
-    classes = class_columns(definitions, facts, network.edge_count)
+    # 道路網に無い材料は値の無い列で読む（区分の列はコードが持つ区分の事実もいつも読む。ほかの呼び手と同じ）。
+    known = ColumnsOrEmpty(facts, network.edge_count, definitions)
+    classes = class_columns(definitions, known, network.edge_count)
     return classes, layer_columns(definitions, {**facts, **classes})
 
 

@@ -86,7 +86,8 @@ async def test_avoidance_sections_follow_classification_labels_and_layer_order(c
     """道路タブの見出しは、管理APIで直した分け方の名前と層の並びに、次の読み込みから従う（凡例と食い違わない）。"""
     async def served_sections() -> list[tuple[str, str]]:
         avoidance = (await client.get("/api/client-config")).json()["road_classes"]["avoidance"]
-        return [(section["key"], section["label"]) for section in avoidance["sections"]]
+        # 先頭は法の決まりの見出し（管理DBに依らない）。
+        return [(section["key"], section["label"]) for section in avoidance["sections"][1:]]
 
     assert (await client.put(PATH, json=_two_avoidance_layers(("A", "B"), (0, 1)), headers=AUTH_HEADERS)).status_code == 200
     assert await served_sections() == [("a", "A"), ("b", "B")]

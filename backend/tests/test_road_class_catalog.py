@@ -6,9 +6,11 @@
 - 表との往復と、応答のどこへ出るか → `test_road_class_admin_routes.py`
 """
 
-from app.domain.hard_filters import HARD_FILTER_PROPERTY, HARD_FILTERS
+from app.domain.hard_filters import HARD_FILTER_PROPERTY
+from app.domain.legal_rules import PROHIBITED_RULES
 from app.domain.road_class_catalog import road_class_catalog
 from app.domain.map_display import MAP_LAYER_CATEGORIES
+from app.domain.map_display import LEGAL_RESTRICTION_LAYER_ID
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification, AvoidanceOverride
 from tests.road_class_fixture import classification, fact_is, map_layer, road_classes
 from tests.tuning_fixture import TUNED
@@ -47,7 +49,7 @@ def test_class_description_is_the_meaning_without_its_conditions() -> None:
             avoidance_classifications={"k": AvoidanceClassification(overrides={})},
         ), TUNED)
     (layer,) = catalog.map_layers
-    (row,) = [row for row in catalog.avoidance.rows if row.selectable]
+    (row,) = [row for row in catalog.avoidance.rows if row.section == "k"]
     assert (layer.classes[0].description, row.description) == ("意味の文", "意味の文")
 
 
@@ -80,8 +82,10 @@ def test_avoidance_rows_are_grouped_under_their_map_layers() -> None:
                 "unmapped": AvoidanceClassification(overrides={}),
             },
         ), TUNED)
-    assert [(section.key, section.label) for section in catalog.avoidance.sections] == [("y", "分け方Y"), ("x", "分け方X")]
-    assert [(row.key, row.section, row.default) for row in catalog.avoidance.rows if row.selectable] == [
+    sections = catalog.avoidance.sections
+    assert [(section.key, section.label) for section in sections[1:]] == [("y", "分け方Y"), ("x", "分け方X")]
+    assert [(row.key, row.heading, row.default) for row in catalog.avoidance.rows
+            if row.heading != LEGAL_RESTRICTION_LAYER_ID] == [
         ("y.plain", "y", "pass"),
         ("y.avoided", "y", "pass"),
         ("y.hidden", "y", "pass"),
@@ -101,9 +105,9 @@ def test_levels_are_named_by_the_calibrated_avoid_and_prefer_multipliers():
     ]
 
 
-def test_hard_filters_lead_the_rows_as_unselectable_exclusions() -> None:
-    """0次ハードフィルタは選べない「通らない」の行として選べる行より先に並び、路面タイルが焼くプロパティと名前で道を指す
-    （食い違うと、通れない道を地図が塗らない）。見出しには入らない。"""
+def test_legal_rows_lead_under_the_legal_restriction_heading() -> None:
+    """法の決まりの行は、管理DBの分け方の行より先に、地図の層「自転車の通行規制」と同じ見出しに並ぶ。0次ハードフィルタは選べない
+    「通らない」の行で、路面タイルが焼くプロパティと名前で道を指す（食い違うと、通行禁止の道を地図が塗らない）。徐行の行は選べる。"""
     catalog = road_class_catalog(
         road_classes(
             {"k": classification({"a": []})},
@@ -111,9 +115,12 @@ def test_hard_filters_lead_the_rows_as_unselectable_exclusions() -> None:
             avoidance_classifications={"k": AvoidanceClassification(overrides={})},
         ), TUNED)
     rows = catalog.avoidance.rows
-    assert [(row.section, row.class_key, row.default, row.selectable) for row in rows] == [
-        *((HARD_FILTER_PROPERTY, name, "exclude", False) for name in HARD_FILTERS),
-        ("k", "a", "pass", True),
+    hard = [(row.section, row.class_key, row.default, row.selectable) for row in rows[:len(PROHIBITED_RULES)]]
+    assert hard == [(HARD_FILTER_PROPERTY, name, "exclude", False) for name in PROHIBITED_RULES]
+    assert [(row.heading, row.selectable) for row in rows] == [
+        *([(LEGAL_RESTRICTION_LAYER_ID, False)] * len(PROHIBITED_RULES)),
+        *([(LEGAL_RESTRICTION_LAYER_ID, True)] * (len(rows) - len(PROHIBITED_RULES) - 1)),
+        ("k", True),
     ]
-    assert [section.key for section in catalog.avoidance.sections] == ["k"]
+    assert [section.key for section in catalog.avoidance.sections] == [LEGAL_RESTRICTION_LAYER_ID, "k"]
 

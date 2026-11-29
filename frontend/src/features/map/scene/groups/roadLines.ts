@@ -30,6 +30,7 @@ import {
   LEGAL_STRIPE_IMAGE_ID,
   ONE_WAY_AGAINST_IMAGE_ID,
   ONE_WAY_ALONG_IMAGE_ID,
+  SLOW_ZONE_IMAGE_ID,
 } from "@/features/map/layers/legalRestrictionPatterns";
 import type { RoadMapLayerView } from "@/types/route";
 
@@ -67,7 +68,7 @@ export type RoadLineState = {
   readonly avoidanceShown: boolean;
   /** 詳細を見ている道の線の形（経度, 緯度）。開いていなければ null。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
-  /** 地図の層「通れない道と一方通行」を出しているか。 */
+  /** 地図の層「自転車の通行規制」を出しているか。 */
   readonly legalShown: boolean;
   /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は縞・帯と道路タブの段の線を
    * 地図のライブラリの既定の太さで描く（縞は安全の印なので、太さが分からなくても消さない）。 */
@@ -251,7 +252,8 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     visible: state.avoidanceShown,
   });
 
-  // 通れない道の縞と、一方通行の道の走れる向きの帯（帯の山形は、生成が辿れる向きを指す）。太さは背景の地図がその道を描く太さ。
+  // 徐行の道の帯と、通行禁止の道の縞と、一方通行の道の走れる向きの帯（帯の山形は、生成が辿れる向きを指す）。太さは背景の地図がその道を
+  // 描く太さ。一方通行の帯は、徐行の帯の上でも向きが読めるよう最後に描く。
   const restriction = (role: string, image: string, filter: unknown): SceneLayerEntry => ({
     ...line,
     tier: "restriction",
@@ -261,6 +263,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     visible: state.legalShown,
   });
   layers.push(
+    restriction(`${LEGAL.layerId}-slow`, SLOW_ZONE_IMAGE_ID, ["has", LEGAL.slowZoneProperty]),
     restriction(`${LEGAL.layerId}-stripe`, LEGAL_STRIPE_IMAGE_ID, ["has", LEGAL.hardFilterProperty]),
     restriction(`${LEGAL.layerId}-along`, ONE_WAY_ALONG_IMAGE_ID, [
       "==",

@@ -42,7 +42,7 @@ export default function RailReason({ segment }: { segment: RouteSegmentDetail })
     <ul aria-label="ルートの脇の線の理由" className="m-0 flex list-none flex-col gap-1 p-0">
       {segment.avoidance_stretches.map((stretch) => {
         const row = rows.find((candidate) => candidate.key === stretch.row_key);
-        const section = sections.find((candidate) => candidate.key === row?.section);
+        const section = sections.find((candidate) => candidate.key === row?.heading);
         const level = levels.find((candidate) => candidate.key === stretch.level);
         return (
           <li key={stretch.row_key} className="flex flex-col">

@@ -227,8 +227,8 @@
     "label": "歩行者用道路 - pedestrian_road",
     "name": "歩行者用道路",
     "value_labels": {
-      "bicycle": "効いている（自転車も禁止）",
-      "not_bicycle": "効いている（自転車は除外）"
+      "bicycle": "規制中（自転車も通れない）",
+      "not_bicycle": "規制中（自転車は徐行で通れる）"
     },
     "tile_property": null
   },

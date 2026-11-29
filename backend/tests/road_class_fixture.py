@@ -8,10 +8,9 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from typing import Any
 
+from app.domain.road_conditions import Condition, ConditionTerm
 from app.domain.road_classes import (
     EMPTY_ROAD_CLASSES,
-    Condition,
-    ConditionTerm,
     OrderedRoadMapLayer,
     RoadClass,
     RoadClassDefinitions,

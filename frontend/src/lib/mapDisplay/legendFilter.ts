@@ -21,6 +21,8 @@ export interface LegendEntry {
   diameterPx?: number;
   /** 地図で線として描く行か。見本を地図と同じ線の形で見せる（持たない行は点の形）。 */
   line?: true;
+  /** 地図で模様（縞・帯）で描く線の行の見本の塗り（CSS の`background`）。持つ行は`color`でなく模様を見せる。 */
+  pattern?: string;
   /** 地図でこの絵記号で描く行。見本も同じ形で見せる（線の絵記号は角丸の四角の枠に載せ、標識の絵記号は標識の形）。 */
   glyph?: PointGlyph;
   /** 地図でこの天気の印（行の色の線）で描く行。見本も同じ印で見せる。 */
@@ -39,6 +41,7 @@ export const LEGEND_SWATCH_RING_CLASS = "ring-1 ring-[var(--foreground)]";
 
 /** 凡例の色見本の塗り。値が無い行は、地図の破線と同じく途切れた見本にする。 */
 export function legendSwatchBackground(entry: LegendEntry): string {
+  if (entry.pattern !== undefined) return entry.pattern;
   if (entry.isFallback !== true) return entry.color;
   return `repeating-linear-gradient(90deg, ${entry.color} 0 3px, transparent 3px 5px)`;
 }

@@ -244,6 +244,8 @@ def _static_layer_ids() -> tuple[str, ...]:
 #: 自転車の通行の決まり（通れない道の縞と、一方通行の走れる向きの帯）を描く層。路面タイルが焼く0次ハードフィルタの名前と走れる向きを
 #: 描く（どの一次属性・気象のグループにも属さない）。
 LEGAL_RESTRICTION_LAYER_ID = "legalRestriction"
+#: その層の名前。道路タブの法の決まりの行の見出しも同じ名前にする。
+LEGAL_RESTRICTION_LABEL = "自転車の通行規制"
 
 #: 地図に載るものの名前。費用の軸のレンズは実行時に決まるためここには現れない。
 _MAP_LAYER_IDS: tuple[str, ...] = (LEGAL_RESTRICTION_LAYER_ID, *_static_layer_ids(), *WEATHER_LAYER_GROUPS)
@@ -410,10 +412,9 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         _ROAD_LAYER_DATA_SOURCE,
         "roadCondition",
         initially_shown=True,
-        label="通れない道と一方通行",
-        description=("自転車が法律で通れない道を縞で、一方通行の道で走れる向きを帯の矢印で示します",),
+        label=LEGAL_RESTRICTION_LABEL,
+        description=("法律で自転車が通れない道と、一方通行の道で走れる向きと、徐行して通る道を示します",),
         panel_hint=(
-            "・縞の道は、道路タブで「通らない」に固定された道です。ルートは通りません。\n"
             "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n"
             "・上下線が分かれた道の片側には、帯を出しません。",
         ),
@@ -711,6 +712,23 @@ LEGAL_STRIPE_PERIOD_PX = 10
 ONE_WAY_CHEVRON_SPACING_PX = 14
 ONE_WAY_CHEVRON_STROKE_PX = 3.5
 ONE_WAY_BAND_OPACITY = 0.5
+#: 徐行の道の帯の模様。道を横切る二本線の1組の間隔と線の太さ（px）と帯の濃さ。
+SLOW_ZONE_BAR_SPACING_PX = 14
+SLOW_ZONE_BAR_STROKE_PX = 2.5
+SLOW_ZONE_BAND_OPACITY = 0.8
+
+
+class LegendLine(NamedTuple):
+    """模様で描く線の凡例の1行（名前と、行の（i）の説明）。"""
+
+    label: str
+    description: str
+
+
+#: `LEGAL_RESTRICTION_LAYER_ID`の層の凡例の、縞の行・一方通行の帯の行・徐行の帯の行。
+LEGAL_STRIPE_LEGEND = LegendLine("通行禁止", "道路タブで「通らない」に固定された道です。ルートは通りません。")
+ONE_WAY_BAND_LEGEND = LegendLine("一方通行", "山形の向きにだけ走れます。ルートは逆向きに走りません。")
+SLOW_ZONE_LEGEND = LegendLine("徐行", "自転車が徐行して通る道です。ルートが通るかは、道路タブの避け方に従います。")
 
 #: 値が無い（不明・データなし）線の破線の刻み（線の太さを1とする長さ）。道の線・レンズの線・ルートの線で共有する。
 #: 乗り換え帯の破線（`ROUTE_SPLICE_DASH`）より細かく刻み、操作の状態と見分けられるようにする。
