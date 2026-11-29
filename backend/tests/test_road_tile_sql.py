@@ -17,6 +17,7 @@ import pytest
 import shapely
 
 from app.domain.region import ROAD_TILE_MIN_ZOOM, tile_bounds_lonlat, tile_position
+from app.domain.road_features import ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.infrastructure.vector_tile import LENS_LAYER_NAME, ROAD_SURFACE_LAYER_NAME
 from tests.source_ingest import WAY_ORIGIN, WAY_STEP, ingest_records, parallel_way_record
 
@@ -84,6 +85,36 @@ async def test_below_the_keyed_zoom_roads_with_the_same_values_are_one_feature_w
     tile = await _tile(road_graph_repository, ROAD_TILE_MIN_ZOOM - 1, {"1": {"layer_a": "class_a"}, "2": way_2_values})
 
     assert sorted(tile, key=lambda properties: properties["layer_a"]) == expected
+
+
+@pytest.mark.parametrize(
+    ("values", "lines"),
+    [
+        ({"layer_a": "class_a", ONE_WAY_PROPERTY: ONE_WAY_ALONG}, 2),
+        ({"layer_a": "class_a"}, 1),
+    ],
+)
+async def test_below_the_keyed_zoom_one_way_roads_are_joined_keeping_their_direction(
+    road_graph_repository, values, lines
+):
+    """引いた縮尺で道をつなぐとき、生成が辿れる向きを持つ道は線の向きを保つ——互いに逆に描いた2本を裏返してつなぐと、地図の山形が
+    片方で逆を指す。向きを持たない道は、描いた向きに構わず1本につなぐ。"""
+    await _ingest_two_ways()
+    lat, west = WAY_ORIGIN[1] + WAY_STEP, WAY_ORIGIN[0]
+    middle = west + WAY_STEP / 2
+    shapes = [
+        shapely.to_wkb(shapely.LineString([(west, lat), (middle, lat)])),
+        shapely.to_wkb(shapely.LineString([(west + WAY_STEP, lat), (middle, lat)])),
+    ]
+    z = ROAD_TILE_MIN_ZOOM - 1
+    x, y = (int(v) for v in tile_position(LON, LAT, z))
+
+    tile = await road_graph_repository.get_road_feature_tile_mvt(
+        ROAD_SURFACE_LAYER_NAME, z, x, y, tile_bounds_lonlat(z, x, y), ["1", "2"], shapes, {"1": values, "2": values}
+    )
+
+    geometry = mapbox_vector_tile.decode(tile)[ROAD_SURFACE_LAYER_NAME]["features"][0]["geometry"]
+    assert (1 if geometry["type"] == "LineString" else len(geometry["coordinates"])) == lines
 
 
 async def test_the_names_of_the_roads_are_read_by_way(road_graph_repository):

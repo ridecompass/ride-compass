@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -39,6 +39,7 @@ import { observeMapFrameTimes } from "@/lib/mapFrameLog";
 import { routeSide } from "@/lib/mapDisplay/sidePoints";
 import { segmentPath } from "@/lib/routeDistance";
 import type { StreetViewAim } from "@/lib/streetViewUrl";
+import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 
 interface MapViewProps {
   routes: RouteCandidate[];
@@ -179,8 +180,11 @@ export default function MapView({
   );
   // 選んでいるルートの線と、点の小窓の点をそれに当てる関数（候補を選び直したときだけ組み直す）。
   const side = useMemo(() => (selectedSegments === undefined ? null : routeSide(selectedSegments)), [selectedSegments]);
+  // 背景の地図が道を描く太さの式。背景の地図を読み込むまでは無く、その間は縞・帯と道路タブの段の線を描かない。
+  const [basemapRoadWidth, setBasemapRoadWidth] = useState<BasemapRoadWidth | null>(null);
   const { scene, interactiveLayerIds } = useMapScene({
     look,
+    basemapRoadWidth,
     catalog: mapCatalog,
     routes,
     selectedRouteId,
@@ -238,6 +242,7 @@ export default function MapView({
       layers: mapCatalog.layers,
       refreshToken: look.refreshToken,
       redraw: redrawFromCurrentProps,
+      onBasemapRoadWidth: setBasemapRoadWidth,
     },
   );
 

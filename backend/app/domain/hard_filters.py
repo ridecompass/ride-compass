@@ -14,8 +14,10 @@ from typing import TYPE_CHECKING, NamedTuple
 import numpy as np
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
+from app.domain.material_catalog import PEDESTRIAN_ROAD
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
 from app.domain.road_classes import Condition, ConditionTerm, conditions_match
+from app.domain.traffic_regulation import BICYCLE_PROHIBITED
 
 if TYPE_CHECKING:
     # 表を組む側（`domain/search_materials.py`）がこのファイルの判定を使うので、型だけを読む。
@@ -31,23 +33,34 @@ class _HardFilter(NamedTuple):
     conditions: list[Condition]
 
 
-def _tag_is(fact_key: str, *values: str) -> Condition:
+def _fact_is(fact_key: str, *values: str) -> Condition:
     return {fact_key: ConditionTerm(fact_values=list(values), negated=False, matches_absent=False)}
 
 
-# 自転車が走ってはいけない道。どれもいつも除き、要求では入り切りを受けない。
+# 自転車が走ってはいけない道。どれもいつも除き、要求では入り切りを受けない。時刻で変わる事実（材料`pedestrian_road`）を読む
+# フィルタは、判定する側が渡した時刻の事実の列で決まる。
 HARD_FILTERS: dict[str, _HardFilter] = {
     "motorway": _HardFilter(
         "高速道路・自動車専用道路",
         "高速道路と、自動車専用の標識のある一般道[バイパス等]。自転車は通れないので、いつも経路から外します。",
-        [_tag_is("highway", "motorway", "motorway_link"), _tag_is("motorroad", "yes")],
+        [_fact_is("highway", "motorway", "motorway_link"), _fact_is("motorroad", "yes")],
     ),
     "no_bicycle": _HardFilter(
         "自転車通行禁止",
         "自転車の通行が禁止された道。いつも経路から外します。",
-        [_tag_is("bicycle", "no")],
+        [_fact_is("bicycle", "no")],
+    ),
+    "pedestrian_bicycle": _HardFilter(
+        "歩行者用道路[自転車も通行禁止の時間]",
+        "時間を決めて歩行者だけが通れる道[歩行者天国等]で、自転車も通れない時間。その時間に通る見込みなら、いつも経路から外します。",
+        [_fact_is(PEDESTRIAN_ROAD, BICYCLE_PROHIBITED)],
     ),
 }
+
+#: 0次ハードフィルタの条件が読む事実の材料のid。
+HARD_FILTER_FACT_KEYS: frozenset[str] = frozenset(
+    fact for spec in HARD_FILTERS.values() for condition in spec.conditions for fact in condition
+)
 
 
 #: 路面タイルが、道の当たる0次ハードフィルタの名前を載せるプロパティ。地図の線の層のid（分け方の鍵。英小文字・数字・`_`の綴り）と

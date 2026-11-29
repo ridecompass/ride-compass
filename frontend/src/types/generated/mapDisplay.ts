@@ -101,12 +101,30 @@ export const mapDisplay = {
   ],
   "layers": [
     {
+      "id": "legalRestriction",
+      "label": "通れない道と一方通行",
+      "dataSource": "road_surface",
+      "category": "roadCondition",
+      "dataNature": "raw",
+      "drawMinZoom": null,
+      "initiallyShown": true,
+      "description": [
+        "自転車が法律で通れない道を縞で、一方通行の道で走れる向きを帯の矢印で示します"
+      ],
+      "panelHint": [
+        "・縞の道は、道路タブで「通らない」に固定された道です。ルートは通りません。\n・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n・上下線が分かれた道の片側には、帯を出しません。"
+      ],
+      "hideMissingRows": false,
+      "segmentSeries": null
+    },
+    {
       "id": "elevation",
       "label": "標高",
       "dataSource": "gsiRelief",
       "category": "terrain",
       "dataNature": "raw",
       "drawMinZoom": null,
+      "initiallyShown": false,
       "description": [
         "土地の高さを色で見られます"
       ],
@@ -121,6 +139,7 @@ export const mapDisplay = {
       "category": "terrain",
       "dataNature": "raw",
       "drawMinZoom": null,
+      "initiallyShown": false,
       "description": [
         "畑・草地・林・水辺など、土地の使われ方を色で見られます"
       ],
@@ -143,6 +162,7 @@ export const mapDisplay = {
       "category": "trafficSafety",
       "dataNature": "raw",
       "drawMinZoom": 15,
+      "initiallyShown": false,
       "description": [
         "止まったり減速したりする所[信号、横断歩道、一時停止、徐行、踏切、車止め・ゲート、ハンプ・狭さく]です"
       ],
@@ -157,6 +177,7 @@ export const mapDisplay = {
       "category": "amenity",
       "dataNature": "raw",
       "drawMinZoom": null,
+      "initiallyShown": false,
       "description": [
         "コンビニ、飲料自販機、自販機(中身不明)、トイレ、給水、駐輪場の場所です"
       ],
@@ -173,6 +194,7 @@ export const mapDisplay = {
       "category": "amenity",
       "dataNature": "raw",
       "drawMinZoom": null,
+      "initiallyShown": false,
       "description": [
         "飲食店、銭湯・温泉、自転車、景色・名所、宿、寺社の場所です"
       ],
@@ -189,6 +211,7 @@ export const mapDisplay = {
       "category": "trafficSafety",
       "dataNature": "raw",
       "drawMinZoom": 15,
+      "initiallyShown": false,
       "description": [
         "交通事故の起きた場所です",
         {
@@ -210,6 +233,7 @@ export const mapDisplay = {
       "category": "weather",
       "dataNature": "dynamic",
       "drawMinZoom": null,
+      "initiallyShown": false,
       "description": [
         "雨の降っている所と、この先の雨雲を、時刻を動かして見られます"
       ],
@@ -226,6 +250,7 @@ export const mapDisplay = {
       "category": "weather",
       "dataNature": "dynamic",
       "drawMinZoom": null,
+      "initiallyShown": false,
       "description": [
         "風の向きと強さを、矢印で見られます"
       ],
@@ -242,6 +267,7 @@ export const mapDisplay = {
       "category": "disaster",
       "dataNature": "dynamic",
       "drawMinZoom": null,
+      "initiallyShown": false,
       "description": [
         "気象庁の防災情報の危険度を地図に出します"
       ],
@@ -257,13 +283,15 @@ export const mapDisplay = {
       "dataSource": "lens",
       "category": null,
       "dataNature": "dynamic",
-      "drawMinZoom": 12
+      "drawMinZoom": 12,
+      "initiallyShown": null
     },
     "road": {
       "dataSource": "road_surface",
       "category": null,
       "dataNature": "raw",
-      "drawMinZoom": null
+      "drawMinZoom": null,
+      "initiallyShown": false
     }
   },
   "weatherLayerGroups": [
@@ -725,25 +753,17 @@ export const mapDisplay = {
       2
     ]
   },
-  "roadAvoidance": {
-    "widthByZoom": [
-      [
-        12,
-        3
-      ],
-      [
-        14,
-        5
-      ],
-      [
-        16,
-        9
-      ],
-      [
-        18,
-        18
-      ]
-    ]
+  "legalRestriction": {
+    "layerId": "legalRestriction",
+    "hardFilterProperty": "hard-filter",
+    "oneWayProperty": "one-way",
+    "oneWayAlong": "along",
+    "oneWayAgainst": "against",
+    "highwayProperty": "osm-highway",
+    "stripePeriodPx": 10,
+    "chevronSpacingPx": 14,
+    "chevronStrokePx": 3.5,
+    "bandOpacity": 0.5
   },
   "point": {
     "radiusPx": 4,

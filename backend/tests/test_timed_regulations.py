@@ -1,7 +1,8 @@
 """時刻で変わる交通規制を、レグの時間帯ごとに探索の範囲の区間へ当てること（`domain/timed_regulations.py`）。
 
-見るのは、時間帯に効く規制の区間だけが区分の段で避け方を変えること、自転車も対象の規制と除外の規制が両方効く区間は倍率の大きい
-側を採ること、応答の線の層の値が判定のとおりになること、路面タイルの規制の効き方がタイルに描く道の規制を全部含むこと。
+見るのは、時間帯に効く規制の区間だけが区分の段で避け方を変えること、自転車も対象の規制が効く区間（除外の規制と両方効く区間も）は
+利用者の段に依らず0次ハードフィルタで除くこと、応答の線の層の値が判定のとおりになること、路面タイルの規制の効き方がタイルに描く道の
+規制を全部含むこと。
 
 ここで見ないもの:
 - 組が時間帯に効くかの判断 → `test_traffic_regulation.py`
@@ -18,6 +19,7 @@ from app.domain.material_catalog import PEDESTRIAN_ROAD
 from app.domain.road_avoidance import AvoidanceLevel, road_avoidance_masks
 from app.domain.road_classes import class_columns
 from app.domain.road_network_build import NetworkRegulations
+from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import TimedRegulations, regulated_rows_within
 from app.domain.time_zone import JST
 from app.domain.traffic_regulation import BICYCLE_EXCEPTED, BICYCLE_PROHIBITED, RegulationSlot
@@ -28,7 +30,8 @@ ROAD = "road"
 DEFINITIONS = road_classes({ROAD: classification({"bicycle": [fact_is(PEDESTRIAN_ROAD, BICYCLE_PROHIBITED)],
                                                   "excepted": [fact_is(PEDESTRIAN_ROAD, BICYCLE_EXCEPTED)]})},
                            map_layers={ROAD: map_layer()})
-LEVELS: dict[str, AvoidanceLevel] = {f"{ROAD}.bicycle": "exclude", f"{ROAD}.excepted": "avoid"}
+# 自転車も禁止の区分を「通る」にしても、0次ハードフィルタで除く。
+LEVELS: dict[str, AvoidanceLevel] = {f"{ROAD}.bicycle": "pass", f"{ROAD}.excepted": "avoid"}
 MULTIPLIERS: dict[AvoidanceLevel, float] = {"pass": 1.0, "slight_prefer": 1.0, "prefer": 1.0, "slight_avoid": 1.0, "avoid": 3.0, "exclude": np.inf}
 DAYTIME = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
 DAYTIME_EXCEPTED = RegulationSlot(False, hours_from=8 * 60, hours_to=20 * 60)
@@ -42,10 +45,9 @@ def _regulations() -> TimedRegulations:
         regulation_index=np.array([0, 1, 0, 1, 2]), regulation_slot_start=np.array([0, 1, 2]),
         regulation_slot_count=np.array([1, 1, 0]),
         regulation_slot_values=np.array([DAYTIME.as_values(), DAYTIME_EXCEPTED.as_values()], dtype=np.int16))
-    facts = {PEDESTRIAN_ROAD: CategoricalColumn.empty(5)}
+    facts = ColumnsOrEmpty({PEDESTRIAN_ROAD: CategoricalColumn.empty(5)}, 5, DEFINITIONS)
     base = road_avoidance_masks(class_columns(DEFINITIONS, facts, 5), LEVELS, MULTIPLIERS, 5)
-    return TimedRegulations(network, np.arange(5), facts, base, np.zeros(5, dtype=bool), DEFINITIONS,  # type: ignore[arg-type]
-                            LEVELS, MULTIPLIERS)
+    return TimedRegulations(network, np.arange(5), facts, base, DEFINITIONS, LEVELS, MULTIPLIERS)  # type: ignore[arg-type]
 
 
 def _at(hour: int) -> datetime:
@@ -57,7 +59,7 @@ def test_only_edges_with_a_regulation_active_in_the_interval_change_their_avoida
 
     assert judgement is not None
     assert judgement.masks.excluded.tolist() == [True, False, True, False, True]
-    # 両方効く区間2は、通らない側を採る。
+    # 自転車も禁止の区間0と、両方効く区間2と、いつでも全部の車両に効く区間4は、0次ハードフィルタで通らない。
     assert judgement.masks.cost_scale.tolist() == [1.0, 3.0, 1.0, 1.0, 1.0]
     assert [judgement.layer_values_at(row) for row in range(5)] == [
         {ROAD: "bicycle"}, {ROAD: "excepted"}, {ROAD: "bicycle"}, None, {ROAD: "bicycle"}]

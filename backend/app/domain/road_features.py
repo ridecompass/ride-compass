@@ -18,7 +18,7 @@ from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.feature_materials import FeatureMaterials
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m, km_per_degree_longitude
 from app.domain.graph import edge_feature_key
-from app.domain.material_catalog import HIGHWAY, PEDESTRIAN_ROAD
+from app.domain.material_catalog import HIGHWAY, ONEWAY, PEDESTRIAN_ROAD
 from app.domain.hard_filters import HARD_FILTER_PROPERTY, hard_filter_column
 from app.domain.road_classes import RoadClassDefinitions, class_columns, layer_columns
 from app.domain.region import EDGE_UNIT_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS
@@ -29,6 +29,15 @@ from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import pedestrian_road_codes_at
 from app.domain.traffic_regulation import PEDESTRIAN_ROAD_VOCAB
+
+
+#: 路面タイルが、一方通行の道に生成が辿れる向きを載せるプロパティと、その値（形の始点から終点の向きだけか、逆向きだけか）。
+#: 地図の線の層のid（英小文字・数字・`_`）と重ならないよう`-`を含める。
+ONE_WAY_PROPERTY = "one-way"
+ONE_WAY_ALONG = "along"
+ONE_WAY_AGAINST = "against"
+#: 路面タイルが、道の種別（OSMの`highway`の値。材料`highway`）を載せるプロパティ。地図はこれで背景の地図が描く道の幅を引く。
+HIGHWAY_PROPERTY = "osm-highway"
 
 
 @dataclass(frozen=True)
@@ -74,6 +83,13 @@ def map_features(network: RoadNetwork, z: int, rows: np.ndarray) -> MapFeatures:
     counts = np.searchsorted(network.edge_keys, edge_key(ways + 1, np.zeros_like(ways)), side="left") - start
     return MapFeatures(tuple(str(way) for way in ways.tolist()), tuple(ways.tolist()), (None,) * len(ways),
                        first[range_positions(start, counts)], np.repeat(np.arange(len(ways), dtype=np.int64), counts))
+
+
+def drawn_rows(network: RoadNetwork, z: int, rows: np.ndarray) -> np.ndarray:
+    """区間の行`rows`のうち、ズーム`z`の路面タイルが描く道（`ROAD_SURFACE_TILE_HIGHWAYS`）の行。"""
+    if (drawn := ROAD_SURFACE_TILE_HIGHWAYS.get(z)) is None:
+        return rows
+    return rows[_has_highway(network, np.asarray(network.edge_way_id)[rows], drawn)]
 
 
 def _has_highway(network: RoadNetwork, ways: np.ndarray, highways: tuple[str, ...]) -> np.ndarray:
@@ -208,13 +224,29 @@ def _regulation_at(network: RoadNetwork, way_ids: Sequence[int], segment_indexes
     return CategoricalColumn(codes, vocab)
 
 
+def _one_way(network: RoadNetwork, way_ids: Sequence[int], segment_indexes: Sequence[int | None], oneway: MaterialColumn,
+             filtered: np.ndarray) -> CategoricalColumn:
+    """フィーチャーごとに、生成が辿れる向き（道路網の配列の有向の行が全部順方向なら`ONE_WAY_ALONG`、全部逆向きなら
+    `ONE_WAY_AGAINST`）。一方通行の材料が真の道だけに付け（上下線の片側は材料が偽）、0次ハードフィルタの道（`filtered`。生成が
+    辿らない）と、向きの混ざる道1本には付けない。"""
+    start, stop = feature_row_ranges(network, way_ids, segment_indexes)
+    counts = stop - start
+    forward = np.asarray(network.edge_forward)[range_positions(start, counts)]
+    owner = np.repeat(np.arange(len(start)), counts)
+    along = np.bincount(owner, weights=forward, minlength=len(start))
+    one_way = (np.asarray(oneway) == 1) & ~filtered & (counts > 0)
+    codes = np.where(one_way & (along == counts), 1, np.where(one_way & (along == 0), 2, 0)).astype(np.int16)
+    return CategoricalColumn(codes, (None, ONE_WAY_ALONG, ONE_WAY_AGAINST))
+
+
 def road_layer_values(network: RoadNetwork, feature_keys: Sequence[str], way_ids: Sequence[int],
                       segment_indexes: Sequence[int | None], definitions: RoadClassDefinitions,
                       at: datetime | None) -> dict[str, dict[str, str]]:
     """フィーチャー（鍵と、道・区間の番号。道1本のフィーチャーの区間の番号はNone）の鍵→地図の線の層のid
-    （`domain/road_classes.py: layer_columns`）と当たる0次ハードフィルタの名前（`domain/hard_filters.py: HARD_FILTER_PROPERTY`）→値。
-    値の無い層は載せず、値の無いフィーチャーは鍵ごと載せない。時刻`at`を渡すと、規制の当たる道の区分はその時刻に効く規制で決める
-    （渡さなければ、時刻で変わらない規制だけが効く）。"""
+    （`domain/road_classes.py: layer_columns`）と当たる0次ハードフィルタの名前（`domain/hard_filters.py: HARD_FILTER_PROPERTY`）と
+    生成が辿れる向き（`ONE_WAY_PROPERTY`）と道の種別（`HIGHWAY_PROPERTY`）→値。値の無い層は載せず、値の無いフィーチャーは鍵ごと
+    載せない。時刻`at`を渡すと、規制の当たる道の区分と0次ハードフィルタはその時刻に効く規制で決める（渡さなければ、時刻で変わらない
+    規制だけが効く）。"""
     edge_rows, way_rows = feature_rows(network, way_ids, segment_indexes)
     materials = feature_materials(network, tuple(feature_keys), edge_rows, way_rows)
     n = len(materials)
@@ -223,7 +255,13 @@ def road_layer_values(network: RoadNetwork, feature_keys: Sequence[str], way_ids
             **materials.columns, PEDESTRIAN_ROAD: _regulation_at(network, way_ids, segment_indexes, regulation, at)})
     facts = ColumnsOrEmpty(materials.columns, n, definitions)
     columns = ColumnsOrEmpty({**materials.columns, **class_columns(definitions, facts, n)}, n, definitions)
-    layers = {**layer_columns(definitions, columns), HARD_FILTER_PROPERTY: hard_filter_column(columns, n)}
+    filters = hard_filter_column(columns, n)
+    layers = {
+        **layer_columns(definitions, columns),
+        HARD_FILTER_PROPERTY: filters,
+        HIGHWAY_PROPERTY: columns[HIGHWAY],
+        ONE_WAY_PROPERTY: _one_way(network, way_ids, segment_indexes, columns[ONEWAY], filters.codes != 0),
+    }
     out: dict[str, dict[str, str]] = {}
     for row, key in enumerate(materials.feature_keys):
         if values := {layer: value for layer, column in layers.items() if (value := column.value_at(row)) is not None}:

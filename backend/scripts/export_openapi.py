@@ -61,6 +61,8 @@ from app.domain.weather_elements import (
 )
 from app.domain.cycling_speed import CRUISE_SPEED_LABEL, TRAVEL_MODEL_WORDING
 from app.domain.road_classes import NO_DATA_VALUE
+from app.domain.hard_filters import HARD_FILTER_PROPERTY
+from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.map_display import (
     ALWAYS_SHOWN_ATTRIBUTIONS,
     MODEL_VALUE_DISCLAIMER,
@@ -106,7 +108,11 @@ from app.domain.map_display import (
     AVOIDANCE_RAIL_WIDTH_PX,
     AVOIDANCE_RAIL_GAP_PX,
     AVOIDANCE_AVOIDED_DASH,
-    ROAD_AVOIDANCE_WIDTH_BY_ZOOM,
+    LEGAL_RESTRICTION_LAYER_ID,
+    LEGAL_STRIPE_PERIOD_PX,
+    ONE_WAY_BAND_OPACITY,
+    ONE_WAY_CHEVRON_SPACING_PX,
+    ONE_WAY_CHEVRON_STROKE_PX,
     ROAD_KNOWN_OPACITY,
     ROAD_LINE_WIDTH_PX,
     ROAD_TRACK_OFFSET_STEP_PX,
@@ -241,6 +247,7 @@ def _map_layer_entry(spec: MapLayerSpec) -> dict:
         "category": spec.category,
         "dataNature": spec.data_nature,
         "drawMinZoom": spec.draw_min_zoom,
+        "initiallyShown": spec.initially_shown,
     }
 
 
@@ -448,9 +455,18 @@ def main() -> None:
                 "gapPx": AVOIDANCE_RAIL_GAP_PX,
                 "avoidedDash": list(AVOIDANCE_AVOIDED_DASH),
             },
-            # 道路タブの段（好む・避ける・通らない）を地図の道に塗る線の太さ（縮尺→px）。
-            "roadAvoidance": {
-                "widthByZoom": [list(pair) for pair in ROAD_AVOIDANCE_WIDTH_BY_ZOOM],
+            # 通れない道の縞と一方通行の帯（`LEGAL_RESTRICTION_LAYER_ID`の層）。路面タイルが焼くプロパティの名前と値と、模様の寸法。
+            "legalRestriction": {
+                "layerId": LEGAL_RESTRICTION_LAYER_ID,
+                "hardFilterProperty": HARD_FILTER_PROPERTY,
+                "oneWayProperty": ONE_WAY_PROPERTY,
+                "oneWayAlong": ONE_WAY_ALONG,
+                "oneWayAgainst": ONE_WAY_AGAINST,
+                "highwayProperty": HIGHWAY_PROPERTY,
+                "stripePeriodPx": LEGAL_STRIPE_PERIOD_PX,
+                "chevronSpacingPx": ONE_WAY_CHEVRON_SPACING_PX,
+                "chevronStrokePx": ONE_WAY_CHEVRON_STROKE_PX,
+                "bandOpacity": ONE_WAY_BAND_OPACITY,
             },
             "point": {
                 "radiusPx": POINT_RADIUS_PX,

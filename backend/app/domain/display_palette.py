@@ -178,6 +178,12 @@ SEMANTIC_COLORS: dict[str, str] = {
     "road_avoidance_slight_avoid": "#fdba74",
     "road_avoidance_avoid": "#ea580c",
     "road_avoidance_exclude": "#dc2626",
+    # 自転車が法律で通れない道の縞（赤白。工事の柵と同じ模様で「入るな」と読ませる）と、一方通行の道の走れる向きの帯（一方通行の
+    # 標識と同じ青の帯に白の山形）。どちらも道にかぶせる模様で、ほかの層の線の色（難所の緑〜赤・道の区分の色）と模様で見分ける。
+    "legal_stripe": "#dc2626",
+    "legal_stripe_gap": "#ffffff",
+    "one_way_band": "#1d4ed8",
+    "one_way_chevron": "#ffffff",
     # 地点の検索で探した候補の番号の点。地点のピン（白い台）と見分けるよう塗りの丸にし、選んでいる候補はピンの役割の色・
     # ルートの線の色のどれとも重ならない色で塗る。
     "place_candidate": "#334155",

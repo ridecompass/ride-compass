@@ -166,6 +166,11 @@ export function buildMapLayers({
 
 export type MapLayerVisibility = Record<MapLayerId, boolean>;
 
+/** 利用者がまだ入り切りしていない層の表示（宣言の`initiallyShown`。道の線の層とレンズの層は最初は出さない）。 */
+export const INITIAL_LAYER_VISIBILITY: MapLayerVisibility = Object.fromEntries(
+  mapDisplay.layers.filter((layer) => layer.initiallyShown === true).map((layer) => [layer.id, true]),
+);
+
 /** チップ下に出す、ズーム不足の案内。 */
 export const TILE_ZOOM_TOO_WIDE_NOTICE = "ズームインすると表示されます";
 

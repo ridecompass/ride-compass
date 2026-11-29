@@ -5902,10 +5902,6 @@
             "type": "boolean",
             "title": "Has No Data"
           },
-          "min_zoom": {
-            "type": "integer",
-            "title": "Min Zoom"
-          },
           "classes": {
             "items": {
               "$ref": "#/components/schemas/RoadClassView"
@@ -5925,7 +5921,6 @@
           "panel_hint",
           "hide_missing_rows",
           "has_no_data",
-          "min_zoom",
           "classes"
         ],
         "title": "RoadMapLayerView"

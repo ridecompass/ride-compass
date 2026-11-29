@@ -241,8 +241,12 @@ def _static_layer_ids() -> tuple[str, ...]:
     return tuple(attr.attr_id for attr in PRIMARY_ATTRIBUTES if attr.display_axes or attr.geometry == "area")
 
 
+#: 自転車の通行の決まり（通れない道の縞と、一方通行の走れる向きの帯）を描く層。路面タイルが焼く0次ハードフィルタの名前と走れる向きを
+#: 描く（どの一次属性・気象のグループにも属さない）。
+LEGAL_RESTRICTION_LAYER_ID = "legalRestriction"
+
 #: 地図に載るものの名前。費用の軸のレンズは実行時に決まるためここには現れない。
-_MAP_LAYER_IDS: tuple[str, ...] = (*_static_layer_ids(), *WEATHER_LAYER_GROUPS)
+_MAP_LAYER_IDS: tuple[str, ...] = (LEGAL_RESTRICTION_LAYER_ID, *_static_layer_ids(), *WEATHER_LAYER_GROUPS)
 
 
 #: 説明の文の差し込み口の名前。どれも実行時の応答（画面の設定・費用の軸の一覧）から来る値で、画面が埋める。
@@ -288,6 +292,9 @@ class MapLayerSpec(NamedTuple):
     draw_min_zoom: int | None = None
     #: ルートの区間がこの層のidを鍵に区分の並びを持つなら、その値の語彙。道の線の層の並びは区分の配りが持つので、ここには書かない。
     segment_series: SegmentSeries | None = None
+    #: 利用者がまだ入り切りしていないときに出すか。層の一覧に出る層は必ず書く（`MAP_LAYERS`・`AXIS_LAYER_SPECS`の`road`。書き忘れを
+    #: 黙って「出さない」にしない）。出るかを選んだレンズで決めるレンズの層は持たない。
+    initially_shown: bool | None = None
 
 
 def _tile_layer(
@@ -296,6 +303,7 @@ def _tile_layer(
     *,
     description: LayerText,
     panel_hint: LayerText = (),
+    initially_shown: bool,
     label: str | None = None,
     hide_missing_rows: bool = False,
 ) -> MapLayerSpec:
@@ -306,6 +314,7 @@ def _tile_layer(
     return MapLayerSpec(
         tile_kind,
         category,
+        initially_shown=initially_shown,
         label=label,
         description=description,
         panel_hint=panel_hint,
@@ -396,15 +405,30 @@ _DISASTER_BY_FRAME_RULE = _disaster_by_frame_rule()
 
 #: `_MAP_LAYER_IDS`の1つずつの宣言。並びが一覧の行の並び（種別の中の順）になる。**過不足は生成の時点で落ちる**（`MAP_LAYERS`）。
 _LAYER_SPECS: dict[str, MapLayerSpec] = {
+    # 法で走れない道と、一方通行の走れる向きは、背景の地図が道を描く限りいつも示す（最初に出す。切れば覚える）。
+    LEGAL_RESTRICTION_LAYER_ID: MapLayerSpec(
+        _ROAD_LAYER_DATA_SOURCE,
+        "roadCondition",
+        initially_shown=True,
+        label="通れない道と一方通行",
+        description=("自転車が法律で通れない道を縞で、一方通行の道で走れる向きを帯の矢印で示します",),
+        panel_hint=(
+            "・縞の道は、道路タブで「通らない」に固定された道です。ルートは通りません。\n"
+            "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n"
+            "・上下線が分かれた道の片側には、帯を出しません。",
+        ),
+    ),
     "elevation": MapLayerSpec(
         "gsiRelief",
         "terrain",
+        initially_shown=False,
         description=("土地の高さを色で見られます",),
     ),
     # 塗らないのは、広い範囲を単色で覆って基礎地図を隠すわりに何も足さない分類だけ（`LandcoverClass.painted`）。
     "landcover": MapLayerSpec(
         "landcoverRaster",
         "terrain",
+        initially_shown=False,
         segment_series="landcoverClass",
         description=("畑・草地・林・水辺など、土地の使われ方を色で見られます",),
         panel_hint=(
@@ -416,11 +440,13 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
     "stop_poi": _tile_layer(
         "stop_poi",
         "trafficSafety",
+        initially_shown=False,
         description=(f"止まったり減速したりする所[{_point_kind_list('stop_poi')}]です",),
     ),
     "supply_poi": _tile_layer(
         "supply_poi",
         "amenity",
+        initially_shown=False,
         description=(f"{_point_kind_list('supply_poi')}の場所です",),
         panel_hint=(
             f"・「{_row_label('supply_poi', 'vending_drinks')}」は飲み物を売るもの、"
@@ -431,6 +457,7 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
     "stop_place": _tile_layer(
         "stop_place",
         "amenity",
+        initially_shown=False,
         description=(f"{_point_kind_list('stop_place')}の場所です",),
         panel_hint=(
             "・寺社は国の文化財の建物を持つものです。\n"
@@ -440,12 +467,14 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
     "accident_point": _tile_layer(
         "accident_point",
         "trafficSafety",
+        initially_shown=False,
         description=("交通事故の起きた場所です", LayerTextSlot("accidentYears", "[", "]")),
         panel_hint=(f"・{_size_text('accident_point')}",),
     ),
     "precipitationNowcast": MapLayerSpec(
         "ownFetch",
         "weather",
+        initially_shown=False,
         data_nature="dynamic",
         label="雨雲",
         description=("雨の降っている所と、この先の雨雲を、時刻を動かして見られます",),
@@ -459,6 +488,7 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
     "windVector": MapLayerSpec(
         "msmGrid",
         "weather",
+        initially_shown=False,
         data_nature="dynamic",
         label="風",
         description=("風の向きと強さを、矢印で見られます",),
@@ -472,6 +502,7 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
     "disaster": MapLayerSpec(
         "ownFetch",
         "disaster",
+        initially_shown=False,
         data_nature="dynamic",
         label="災害の危険度",
         description=("気象庁の防災情報の危険度を地図に出します",),
@@ -502,6 +533,9 @@ def _map_layers() -> tuple[tuple[str, MapLayerSpec], ...]:
     undescribed = [layer_id for layer_id, spec in _LAYER_SPECS.items() if not spec.description]
     if undescribed:
         raise ValueError(f"地図レイヤーに説明が無い: {undescribed}")
+    unstated = [layer_id for layer_id, spec in _LAYER_SPECS.items() if spec.initially_shown is None]
+    if unstated:
+        raise ValueError(f"地図レイヤーに最初に出すかが無い: {unstated}")
     return tuple(_LAYER_SPECS.items())
 
 
@@ -522,7 +556,7 @@ def segment_series_layer(series: SegmentSeries) -> str:
 AXIS_LAYER_SPECS: dict[str, MapLayerSpec] = {
     # レンズのタイルは道ごとの鍵を持つ縮尺から配る。
     "dedicated": MapLayerSpec(_LENS_DATA_SOURCE, None, data_nature="dynamic", draw_min_zoom=ROAD_TILE_MIN_ZOOM),
-    "road": MapLayerSpec(_ROAD_LAYER_DATA_SOURCE, None),
+    "road": MapLayerSpec(_ROAD_LAYER_DATA_SOURCE, None, initially_shown=False),
 }
 
 
@@ -671,9 +705,12 @@ ROAD_INSPECTED_WIDTH_PX = 8
 AVOIDANCE_RAIL_WIDTH_PX = 2
 AVOIDANCE_RAIL_GAP_PX = 2
 AVOIDANCE_AVOIDED_DASH: tuple[float, ...] = (3, 2)
-#: 道路タブを地図で見ている間に、好む・避ける・通らないの道を塗る線の太さ（縮尺→px）。横に分けて並べた道の線の層を覆い、
-#: 寄るほど基礎地図の道そのものの太さに近づける。
-ROAD_AVOIDANCE_WIDTH_BY_ZOOM = zoom_curve((12, 3), (14, 5), (16, 9), (18, 18))
+#: 通れない道の縞と、一方通行の帯の模様（`LEGAL_RESTRICTION_LAYER_ID`の層）。線の太さは背景の地図がその道を描く太さに合わせる
+#: （道路タブを地図で見ている間の段の線も同じ太さ）。縞は1周期の幅（px）、帯は山形の間隔と線の太さ（px）と帯の濃さ。
+LEGAL_STRIPE_PERIOD_PX = 10
+ONE_WAY_CHEVRON_SPACING_PX = 14
+ONE_WAY_CHEVRON_STROKE_PX = 3.5
+ONE_WAY_BAND_OPACITY = 0.5
 
 #: 値が無い（不明・データなし）線の破線の刻み（線の太さを1とする長さ）。道の線・レンズの線・ルートの線で共有する。
 #: 乗り換え帯の破線（`ROUTE_SPLICE_DASH`）より細かく刻み、操作の状態と見分けられるようにする。
