@@ -29,8 +29,18 @@ const AVOIDANCE: RoadAvoidanceView = {
     { key: "access", label: "通行" },
   ],
   rows: [
-    avoidanceRow("fixed.motorway", "fixed", { heading: "legal", label: "高速道路", default: "exclude", selectable: false }),
-    avoidanceRow("fixed.closed", "fixed", { heading: "legal", label: "自転車禁止", default: "exclude", selectable: false }),
+    avoidanceRow("fixed.motorway", "fixed", {
+      heading: "legal",
+      label: "高速道路",
+      default: "exclude",
+      selectable: false,
+    }),
+    avoidanceRow("fixed.closed", "fixed", {
+      heading: "legal",
+      label: "自転車禁止",
+      default: "exclude",
+      selectable: false,
+    }),
     avoidanceRow("slow.walk", "slow", { heading: "legal", label: "徐行の道", default: "avoid" }),
     avoidanceRow("gravel", "surface", { label: "砂利" }),
     avoidanceRow("unpaved", "surface", { label: "未舗装", default: "avoid" }),
