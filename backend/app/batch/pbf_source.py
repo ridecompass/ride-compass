@@ -51,8 +51,9 @@ class NodePositions:
     def _positions(self, ids: NDArray[np.int64]) -> tuple[NDArray[np.intp], NDArray[np.bool_]]:
         """`ids`の各々が`wanted`のどこにあるかと、あるか。"""
         pos = np.searchsorted(self._ids, ids)
-        pos[pos >= len(self._ids)] = 0
-        return pos, self._ids[pos] == ids
+        hit = pos < len(self._ids)
+        hit[hit] = self._ids[pos[hit]] == ids[hit]
+        return pos, hit
 
     def wants(self, node_id: int) -> bool:
         return bool(self._positions(np.array([node_id], dtype=np.int64))[1][0])
