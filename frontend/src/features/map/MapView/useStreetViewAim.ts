@@ -4,6 +4,8 @@ import { useEffect, useRef, type RefObject } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 
+import { fetchRoadsNear } from "@/features/map/MapView/mapTaps";
+import { snapAim, type PlacedAim } from "@/features/map/StreetViewAim/streetViewAim";
 import { normalizeDeg } from "@/lib/cardinalLabel";
 import type { StreetViewAim } from "@/lib/streetViewUrl";
 
@@ -59,12 +61,13 @@ function createAimMark(): { element: HTMLDivElement; point: HTMLDivElement; hand
 
 /**
  * Street View を開く地点と向き`aim`の矢印を地図に出し、点をつまむと地点を、つまみを回すと向きを`onChange`で知らせる。nullなら出さない。
+ * 点かつまみを離すと、近くの道へ寄せた矢印（`features/map/StreetViewAim/streetViewAim.ts: snapAim`）を知らせる。
  * 矢印は地図に合わせて回り、地図を回しても同じ方角を指す。
  */
 export function useStreetViewAim(
   mapRef: RefObject<MapLibreMap | null>,
-  aim: StreetViewAim | null,
-  onChange: (aim: StreetViewAim) => void,
+  aim: PlacedAim | null,
+  onChange: (aim: PlacedAim) => void,
 ): void {
   const markRef = useRef<{ marker: Marker; handle: HTMLDivElement } | null>(null);
   const latest = useRef({ aim, onChange });
@@ -79,9 +82,22 @@ export function useStreetViewAim(
     const { element, point, handle } = createAimMark();
     const marker = new maplibregl.Marker({ element, rotationAlignment: "map", pitchAlignment: "map" });
     markRef.current = { marker, handle };
+    // 動かしている間は道へ寄せていない（寄せた道の線は、離して寄せ直すまで出さない）。知らせた矢印は描き直しを待たずに覚える
+    // （描き直す前に離すと、動かす前の矢印を寄せてしまう）。
     const change = (next: Partial<StreetViewAim>) => {
       const current = latest.current.aim;
-      if (current !== null) latest.current.onChange({ ...current, ...next });
+      if (current === null) return;
+      const moved = { ...current, ...next, road: null };
+      latest.current = { ...latest.current, aim: moved };
+      latest.current.onChange(moved);
+    };
+    // 離した矢印を近くの道へ寄せる。問うている間に矢印が変わったら（つまみ直した・しまった）、答えは捨てる。
+    const settle = async () => {
+      const released = latest.current.aim;
+      if (released === null) return;
+      const near = await fetchRoadsNear(map, released.lngLat).catch(() => null);
+      const snapped = near === null ? null : snapAim(released, near.roads);
+      if (snapped !== null && latest.current.aim === released) latest.current.onChange(snapped);
     };
     const turnTo = (at: [number, number]) => {
       const current = latest.current.aim;
@@ -117,6 +133,7 @@ export function useStreetViewAim(
           target.removeEventListener("pointermove", onMove);
           target.removeEventListener("pointerup", onEnd);
           target.removeEventListener("pointercancel", onEnd);
+          void settle();
         };
         target.addEventListener("pointermove", onMove);
         target.addEventListener("pointerup", onEnd);

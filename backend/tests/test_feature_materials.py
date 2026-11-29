@@ -18,8 +18,16 @@ import pytest
 from app.domain.attributes import CategoricalColumn
 from app.domain.feature_materials import FeatureMaterials
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
-from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, PEDESTRIAN_ROAD
-from app.domain.road_features import feature_materials, feature_rows, road_layer_values
+from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, HIGHWAY, ONEWAY, PEDESTRIAN_ROAD
+from app.domain.road_features import (
+    HIGHWAY_PROPERTY,
+    ONE_WAY_AGAINST,
+    ONE_WAY_ALONG,
+    ONE_WAY_PROPERTY,
+    feature_materials,
+    feature_rows,
+    road_layer_values,
+)
 from app.domain.road_network_build import NetworkRegulations
 from app.domain.time_zone import JST
 from app.domain.traffic_regulation import BICYCLE_PROHIBITED, RegulationSlot
@@ -160,5 +168,37 @@ def test_a_time_paints_the_roads_a_timed_regulation_reaches_by_the_regulations_a
         return road_layer_values(network, ["10-0", "10-1", "10"], [10, 10, 10], [0, 1, None], definitions,
                                  datetime(2026, 11, 24, hour, tzinfo=JST))
 
-    assert painted(9) == {"10-1": {"k": "closed"}, "10": {"k": "closed"}}
+    # 自転車も禁止の規制が効く道は、その時刻だけ0次ハードフィルタにも当たる（地図は縞で示す）。
+    closed = {"k": "closed", HARD_FILTER_PROPERTY: "pedestrian_bicycle"}
+    assert painted(9) == {"10-1": closed, "10": closed}
     assert painted(21) == {}
+
+
+def test_a_one_way_road_carries_the_direction_the_route_can_follow():
+    """一方通行の道は、生成が辿れる向き（道路網の配列の有向の行）を載せ、地図はその向きに山形を描く。道10の区間0は道の向きだけ、
+    区間1は逆向きだけに走れ、道1本では向きが混ざるので載せない。道20は一方通行だが自転車が通れない（0次ハードフィルタ）ので、生成は
+    辿らず、向きを載せない。道の種別は、地図が背景の地図の道の幅を引くために載せる。"""
+    flags = {(10, 0): 1.0, (10, 1): 1.0, (20, 0): 1.0}
+    network = road_network(
+        _COORDINATES,
+        _SEGMENTS,
+        oneway=[(10, 0), (20, 0)],
+        backward=[(10, 1)],
+        numeric={ONEWAY: lambda rows: [flags[(int(w), int(s))] for w, s in zip(rows.way, rows.segment, strict=True)]},
+        categorical={
+            HIGHWAY: lambda rows: ["residential"] * len(rows.way),
+            "bicycle": lambda rows: ["no" if int(w) == 20 else None for w in rows.way],
+        },
+    )
+
+    values = road_layer_values(
+        network, ["10-0", "10-1", "20-0", "10"], [10, 10, 20, 10], [0, 1, 0, None], road_classes({}), None
+    )
+
+    road = {HIGHWAY_PROPERTY: "residential"}
+    assert values == {
+        "10-0": {**road, ONE_WAY_PROPERTY: ONE_WAY_ALONG},
+        "10-1": {**road, ONE_WAY_PROPERTY: ONE_WAY_AGAINST},
+        "20-0": {**road, HARD_FILTER_PROPERTY: "no_bicycle"},
+        "10": road,
+    }

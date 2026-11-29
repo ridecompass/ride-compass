@@ -10,6 +10,7 @@ import { useMemo, useState, type ComponentProps } from "react";
 
 import type LensControl from "@/features/map/LensControl/LensControl";
 import {
+  INITIAL_LAYER_VISIBILITY,
   lensMapLayerId,
   ROAD_LINE_MIN_ZOOM,
   TILE_ZOOM_TOO_WIDE_NOTICE,
@@ -121,12 +122,13 @@ export function useMapView({
   const mapCatalog = useMapCatalog(mapTheme);
   const costCatalog = useCostAxisCatalog();
   const lenses = mapCatalog.lenses;
-  // 保存するのは触った層の真偽だけで、触っていない層は出さない（最初は何も点いていない）。
-  const [layerVisibility, setLayerVisibility] = useStoredState<MapLayerVisibility>(
+  // 保存するのは触った層の真偽だけで、触っていない層は宣言の「最初に出すか」に従う（保存値を宣言の上に重ねる）。
+  const [storedVisibility, setLayerVisibility] = useStoredState<MapLayerVisibility>(
     "ridecompass:layer-visibility",
     "地図に出す情報",
     NO_STORED_VALUES,
   );
+  const layerVisibility = useMemo(() => ({ ...INITIAL_LAYER_VISIBILITY, ...storedVisibility }), [storedVisibility]);
   const totalLens = costCatalog.lenses?.totalLens ?? null;
   // 数える軸が1つも無い間は総合も数えないので、総合を選べず、総合の名前と凡例を出さず、ルートの線も難所で塗らず、選べる難所が
   // 無いことを添える。

@@ -35,9 +35,10 @@ ROAD_BEARING_LEAF = "road_bearing_deg"
 
 
 def travel_direction_formula(forward: FormulaNode, backward: FormulaNode, perpendicular_band_deg: float) -> WayValueFormula:
-    """走行方位（条件`bearing_deg`）で道を辿るとき、道の向き寄りなら`forward`、逆向き寄りなら`backward`になる値。走行方位が
-    無い（値の無い条件）・道が向きを持たない・道の向きが走行方位に直角に近い（直角からの幅`perpendicular_band_deg`は較正値
-    `gradient.perpendicular_band_deg`）道は、どちら向きに辿るか決まらないので、大きい方（辿れる向きが1つならその向き）になる。
+    """走行方位（条件`bearing_deg`）で道を辿るとき、道の向き寄りなら`forward`、逆向き寄りなら`backward`になる値。選んだ向きに
+    辿れない（値が無い）一方通行の道は、辿れる向きの値になる（値の無い向きは選ばない）。走行方位が無い（値の無い条件）・道が向きを
+    持たない・道の向きが走行方位に直角に近い（直角からの幅`perpendicular_band_deg`は較正値`gradient.perpendicular_band_deg`）道は、
+    どちら向きに辿るか決まらないので、大きい方（辿れる向きが1つならその向き）になる。
     """
     diff = sub(feature(ROAD_BEARING_LEAF), condition("bearing_deg"))
     along_road = Binary(op="ge", left=Unary(op="cos", arg=mul(diff, const(math.pi / 180))), right=const(0.0))
@@ -54,4 +55,6 @@ def travel_direction_formula(forward: FormulaNode, backward: FormulaNode, perpen
     harder = case(Unary(op="is_missing", arg=forward), backward,
                   case(Unary(op="is_missing", arg=backward), forward,
                        case(Binary(op="ge", left=forward, right=backward), forward, backward)))
-    return WayValueFormula(value=case(directed, case(along_road, forward, backward), harder))
+    along = case(Unary(op="is_missing", arg=forward), backward, forward)
+    against = case(Unary(op="is_missing", arg=backward), forward, backward)
+    return WayValueFormula(value=case(directed, case(along_road, along, against), harder))

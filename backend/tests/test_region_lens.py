@@ -381,6 +381,33 @@ async def test_the_inspector_tells_the_direction_the_map_paints_with_the_painted
     assert inspection is not None and inspection.painted == painted
 
 
+async def test_a_one_way_road_ridden_against_its_direction_is_painted_by_the_direction_it_can_be_ridden(
+    cost_axes, road_network_root
+):
+    """一方通行の道へ走れない向きに地図を向けても、地図は値の無い道として描かず、辿れる向きの値で塗る（走れない向きは一方通行の
+    帯が示す）。南から北へだけ走れる道を、南へ走る。"""
+    serve_road_network(
+        road_network_root,
+        road_network(WAYS, COORDINATES, elevation_of={CLIMBING_WAY: (70.0, 10.0)}, oneway_ways=[CLIMBING_WAY]),
+    )
+
+    inspection = await _lens_service(Weather()).inspect(
+        str(CLIMBING_WAY),
+        Z,
+        X,
+        Y,
+        180.0,
+        None,
+        None,
+        True,
+        ASSUMED_SPEED_KMH,
+        CostPreference(),
+        current_model_settings(),
+    )
+
+    assert inspection is not None and inspection.painted == "along"
+
+
 @pytest.mark.parametrize(("lens_id", "status_code"), [("ascent", 200), ("headwind", 503)])
 async def test_without_the_forecast_the_map_paints_only_the_lenses_that_do_not_depend_on_the_wind(
         lens_id, status_code, client, override_dependency, cost_axes, road_network_root):
@@ -431,6 +458,16 @@ async def test_each_road_carries_the_direction_from_its_start_to_its_end(client,
 
     assert total[str(CLIMBING_WAY)][ROAD_BEARING_LEAF] == pytest.approx(0.0, abs=0.1)
     assert total[str(FLAT_ROUGH_WAY)][ROAD_BEARING_LEAF] == pytest.approx(90.0, abs=0.1)
+
+
+async def test_the_lens_does_not_paint_a_road_the_route_never_takes(client, cost_axes, road_network_root):
+    """生成が通らない道（0次ハードフィルタ。ここでは高速道路）はレンズのタイルに載せない——載せると、走れない道を難所の色で塗る。"""
+    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    way = min(int(key) for key in await _lens(client, "total"))
+
+    serve_road_network(road_network_root, road_network(WAYS, COORDINATES, motorway_ways=[way]))
+
+    assert str(way) not in await _lens(client, "total")
 
 
 async def test_a_tile_without_roads_paints_nothing(client, cost_axes, road_network_root):

@@ -248,13 +248,10 @@ def painted_direction(lens: MapLens, bearing_deg: float, road_bearing_deg: float
     """走行方位`bearing_deg`（無ければNaN）で、地図がレンズ`lens`の木で、道の向きが`road_bearing_deg`で道の向き・逆向きの値が`along`・`against`
     （辿れない向きはNaN）のフィーチャーを塗る向き。木は値で向きを選びうる（直角に近い道・ルートの前はきつい向き）ので、地図と同じ
     値を入れて、木の値がどちらの向きの値かで決める。両向きが同じ値なら、逆向きをわずかに大きくして木が選んだ向きを見分ける（塗る
-    色はどちらでも同じで、きつい向きを選ぶ道は逆向きになる）。木が辿れない向き（一方通行の逆）を選んだら、その向き。"""
+    色はどちらでも同じで、きつい向きを選ぶ道は逆向きになる）。木は辿れない向き（一方通行の逆）を選ばない。"""
     against = float(np.nextafter(against, np.inf)) if against == along else against
     leaves = {LENS_ALONG_LEAF: along, LENS_AGAINST_LEAF: against, ROAD_BEARING_LEAF: road_bearing_deg}
     value = float(evaluate_formula(lens.formula.value, leaves, {"bearing_deg": bearing_deg}, 1)[0])
-    if np.isnan(value):
-        # 値の無い向きを選んだ。フィーチャーはどちらかの向きに値を持つので、辿れない方が選んだ向き。
-        return "along" if np.isnan(along) else "against"
     return "along" if value == along else "against"
 
 

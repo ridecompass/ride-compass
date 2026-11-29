@@ -534,13 +534,18 @@ OSMは中央分離帯のある道路の上下線を別々のwayとして持ち�
 全部の道を描く。引いた地図で細い道は見分けられないのに、都心のz10ではフィーチャーの大半（住宅地の道・名の無い道で約4分の3）を占め、
 持ちに当たらないタイルを焼く時間を決める。表は路面タイルの持ちの鍵（`infrastructure/region_tile_cache.py: MVT_TILE_GENERATIONS`）に入り、変えると焼き直す。
 
-**時刻で変わる交通規制の区分は、要求のコマの印`frame`（画面の出発の時刻を含む路面タイルのコマ。設計原則の構造仕様18）の
-始まりの時刻で焼く**（`ROAD_TILE_MIN_ZOOM`以上。コマは取込範囲の全体で、時刻で変わる規制の組の効き方が同じ間で、印は道路網の世代と
+**時刻で変わる交通規制の区分と0次ハードフィルタは、どのズームでも、要求のコマの印`frame`（画面の出発の時刻を含む路面タイルのコマ。
+設計原則の構造仕様18）の始まりの時刻で焼く**（コマは取込範囲の全体で、時刻で変わる規制の組の効き方が同じ間で、印は道路網の世代と
 効き方から作る。`domain/timed_regulations.py: regulation_frames`。地図の色・凡例の絞り込み・
-道路タブの段・押した道が、同じタイルの同じ値を読む）。持ちは、タイルに当たる規制の組のうちその時刻に効くものの印
-（`domain/timed_regulations.py: regulation_variant`。道路網の配列から求め、DBを引かない）で分け、規制の無いタイルはどの時刻でも
-同じ1枚になる。引いたズームは時刻で変わらない規制だけで焼き、画面は時刻で変わる事実を読む層をそのズームでは描かない
-（層の`min_zoom`。`domain/road_class_catalog.py: RoadMapLayerView`）——描くと、寄せたときと色が違う。
+道路タブの段・押した道・通れない道の縞が、同じタイルの同じ値を読む）。持ちは、タイルが描く道（`domain/road_features.py: drawn_rows`）に
+当たる規制の組のうちその時刻に効くものの印（`domain/timed_regulations.py: regulation_variant`。道路網の配列から求め、DBを引かない）で
+分け、規制の無いタイルはどの時刻でも同じ1枚になる。描かない細い道の規制では分けないので、引いたズームのタイルは幹線の規制（歩行者天国等）
+の効き方の数だけに分かれる。
+
+路面タイルは、地図の線の層の値と0次ハードフィルタの名前のほかに、一方通行の道に生成が辿れる向き（`domain/road_features.py:
+ONE_WAY_PROPERTY`。道路網の配列の有向の行から決め、上下線の片側と0次ハードフィルタの道には載せない）と、道の種別
+（`domain/road_features.py: HIGHWAY_PROPERTY`。地図が背景の地図の道の幅を引く）を焼く。引いたズームで道をつなぐとき、走れる向きを
+持つ道は線の向きを保ってつなぐ（`infrastructure/road_tile_sql.py: ROAD_SURFACE_TILE_MVT_SQL`）。
 
 引く縮尺の下限は実測で決めた（本番・都心のタイル1枚・gzip後。全部の道を層の値でつないだもの）: z11で約0.3MB、z10で約0.9MB、
 z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBになり、描画も重い。層の値は材料に今の道の区分を当てたものなので、
@@ -700,7 +705,7 @@ CSV を ZIP の中へ流し込むので、書く間に一時に使うディス�
 | `GET /api/region/road-surface-tiles/{z}/{x}/{y}.pbf` | 地図の道の線のMVTタイル（下の「路面タイルが焼くもの」） |
 | `GET /api/region/point-tiles/{layer}/{z}/{x}/{y}.pbf` | 点のレイヤー（例: 停止要因・補給休憩のPOI`poi`、事故`accident`）のMVTタイル。`layer`はレジストリの名前で、無ければ404 |
 | `GET /api/region/landcover-tiles/{z}/{x}/{y}.png` | 土地被覆ラスタのPNGタイル |
-| `POST /api/region/roads-at` | 押した所に近い道のフィーチャー（近い順、上限は`domain/region.py: ROADS_AT_LIMIT`）。フィーチャーの単位と鍵はそのズームの路面タイルと同じで（`domain/road_features.py: map_features_near`がタイルと同じ選び方を使う）、プロパティは小窓が読む列（識別子・道路名・材料）、線の形はタイルで切らない全体。拾う距離は呼び手が送り、上限を`domain/region.py: ROADS_AT_MAX_RADIUS_M`が持つ。道が並ぶ所で選び直せるよう一覧で返す |
+| `POST /api/region/roads-at` | 押した所に近い道のフィーチャー（近い順、上限は`domain/region.py: ROADS_AT_LIMIT`）。フィーチャーの単位と鍵はそのズームの路面タイルと同じで（`domain/road_features.py: map_features_near`がタイルと同じ選び方を使う）、プロパティは小窓が読む列（識別子・道路名・材料）、線の形はタイルで切らない全体。生成がその道を線の順に辿れるか・逆に辿れるかを添える（`domain/road_features.py: travel_directions`。上下線が分かれた道の片側は走る向きだけが真）。拾う距離は呼び手が送り、上限を`domain/region.py: ROADS_AT_MAX_RADIUS_M`が持つ。道が並ぶ所で選び直せるよう一覧で返す |
 | `GET /api/derived-database` | OSM の派生データベース（道ごとの値）の最新の書き出し（ZIP）。認証なし。書き出しがまだ無ければ404 |
 
 MVTエンコードはPostGIS側（`ST_AsMVT`、`road_graph_repository.py`・`point_tile_layers.py`）で行う。タイル内の

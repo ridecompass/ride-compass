@@ -117,6 +117,8 @@ export function serveRoadsAt(roads: readonly { at: Coordinates; properties: Reco
           [at.longitude, at.latitude],
           [at.longitude + 0.001, at.latitude],
         ],
+        travel_along: true,
+        travel_against: true,
       })),
     );
   });
