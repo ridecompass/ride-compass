@@ -30,6 +30,7 @@ from app.domain.wind import WeatherForecastSeries
 from tests.weather_forecast import weather_forecast
 from app.infrastructure import road_network_store
 from app.services.graph_service import GraphService, SearchMemory
+from app.domain.road_network_build import NetworkRegulations
 from tests.road_network_fixture import road_network as build_road_network
 
 #: 道の区分の条件と0次ハードフィルタが読む事実の列。
@@ -102,6 +103,7 @@ def road_network(
     ways: dict[int, tuple[int, int]], coordinates: dict[int, tuple[float, float]],
     *, bad_ways=(), bad_forward_ways=(), oneway_ways=(), motorway_ways=(), no_gradient_ways=(),
     stop_density_of=None, gradient_of=None, elevation_of=None, tunnel_ways=(), landcover_of=None,
+    regulations: NetworkRegulations | None = None,
 ) -> RoadNetwork:
     """道（1本1区間、道→(始点, 終点)）とノードの地点（osm_node_id→(緯度, 経度)）から道路網を組む。
 
@@ -112,7 +114,8 @@ def road_network(
     `stop_density_of`（道→1kmあたりの回数）の道だけ、どの種類の停止要因もその密度で持つ。
     道路の種類（`HIGHWAY`）はどの道も生活道路（residential）で、`motorway_ways`だけ高速道路。トンネル（`TUNNEL`）は`tunnel_ways`だけ。
     ほかのタグの事実は無く、区分（`tests/road_class_fixture.py`で入れる）はこの2つの事実から決まる。
-    土地被覆の割合はどの道にも無く、`landcover_of`（道→割合の材料のid→%）の道だけ持つ。"""
+    土地被覆の割合はどの道にも無く、`landcover_of`（道→割合の材料のid→%）の道だけ持つ。`regulations`は区間に当たった交通規制
+    （省くとどの区間にも当たらない）。"""
     def length_m(way: int) -> float:
         (a_lat, a_lon), (b_lat, b_lon) = (coordinates[osm] for osm in ways[way])
         return haversine_distance_km(Coordinates(latitude=a_lat, longitude=a_lon),
@@ -140,6 +143,7 @@ def road_network(
             **{c.percent_field: landcover(c.percent_field) for c in LANDCOVER_CLASSES},
         },
         categorical={HIGHWAY: lambda rows: ["motorway" if way in motorway_ways else "residential" for way in rows.way]},
+        regulations=regulations,
     )
 
 

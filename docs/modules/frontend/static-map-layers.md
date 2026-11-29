@@ -58,6 +58,8 @@
 | `features/map/layers/mapStyleOps.ts` | 地図インスタンスへの低水準操作（スタイル読み込み後の実行・面レイヤーの差し込み位置・基礎地図の細い道の縁取りの描き替え・基礎地図の見え方・ズーム依存のicon-size式）。このアプリのどのレイヤーかを知らないものだけを置く |
 | `features/map/layers/routeArrowIcon.ts`・`components/ui/icons/icons.tsx`・`components/ui/icons/layerIcons.tsx`・`components/ui/icons/lucideIcons.tsx`・`components/ui/icons/mapLayerIcons.ts` | ルート矢印・アイコン集（下記「本モジュールとの関係」参照）。`icons.tsx`はアイコンの土台（大きさの受け口・線の様式）と、操作・地点の自前の形、`layerIcons.tsx`は地図のレイヤーと費用の軸の自前の形、`lucideIcons.tsx`はlucideの形の包み、`mapLayerIcons.ts`は源泉が宣言するレイヤーごとのアイコンの表（地図の「表示」の一覧と、区間の小窓の層の値のチップが同じ表を引く。レイヤーを足すと型が書き忘れを止める） |
 | `components/ui/icons/axisIconPalette.tsx` | 費用の軸のアイコンの固定のパレット（軸の定義が持つ`icon_id`→形。`components/ui/icons/axisIconPalette.tsx: axisIconFor`）。軸の定義はキーを選ぶだけで、形を足すにはここへ1件足す（任意のSVGの登録は意匠の揃いと無害化の費用が高い）。知らない・未設定の`icon_id`は汎用のアイコンにする。レンズの一覧の行・難所のタブの行・区間の小窓と道の小窓の難所・道のりのグラフの積む難所の一覧が引く（絵の部品は`components/ui/icons/axisIconPalette.tsx: AxisMark`） |
+| `features/map/layers/basemapRoadWidth.ts` | 背景の地図が道を描く太さ（道の種類ごとの式）を、路面タイルの道の種別で引く1つの式にまとめる（縞・帯と道路タブの段の線の太さ）。背景の地図の道の種類の対応（背景の地図の決まりの写し）を持つ |
+| `features/map/layers/legalRestrictionPatterns.ts` | 通れない道の縞と、一方通行の帯の模様の絵（線に沿って繰り返す絵）。**単体テストは持たない**（`sdfIcon.ts`と同じく、テスト環境のcanvasは2D描画を実装しない） |
 | `features/map/layers/sdfIcon.ts` | 地図の記号に使う単色シルエット（例: ルート矢印・落雷の記号）の描画の土台。白で塗った絵を`sdf: true`で登録し、色はicon-colorで付ける。canvasの2D描画が使えなければ投げる——空の絵を黙って返すと記号が地図から消えるだけで誰も気づけない。**単体テストは持たない**（テスト環境のcanvasは2D描画を実装しない。絵の中身は座標の宣言そのもので、写してもなにも守らない） |
 | `components/MapPopup/MapPopupParts.tsx` | 地図の小窓（点・道・区間）を組む部品。どの小窓も「上の帯」（`components/MapPopup/MapPopupParts.tsx: PopupHeader`）と塊——施設の行（`components/MapPopup/MapPopupParts.tsx: FacilityRows`）・区間の小窓へ戻る「‹ 区間」（`components/MapPopup/MapPopupParts.tsx: BackToSegmentButton`）等——だけで組む。小窓ごとに別の組み方をすると、同じ値が小窓によって違う形に見える。上の帯は右端を寄せるアイコンと×の幅だけ空ける——×はMapLibreが本文の器の右上に置き、どの中身でも幅32px・高さ44pxの押す所を持つ（`app/globals.css`） |
 | `components/MapPopup/facilityRows.ts` | 点データ（事故・POI・立ち寄り先）を1施設1行で見せる行の中身（`components/MapPopup/facilityRows.ts: facilityOf`）。区分の名前を凡例と同じ点の宣言（`POINT_LAYERS`の`display_axes`）から引き、宣言（`point_facts`）が点に添える事実（事故の発生年等）を値のあるものだけ並べる。宣言（`point_name_property`）が名前のプロパティを持ち、その点に名前があれば（立ち寄り先と補給のコンビニ）、名前を外の地図（Google マップの検索）を別の画面で開くリンクにする——閉店にデータが追いついていないことがあるので、営業を外で確かめられるようにする。リンクの先は行が出たときに名前と点の位置で backend に引く（`services/placeLinkApi.ts: placeLinkQuery`。押してから引くと iPhone の Safari が新しい窓を止める。所在の決め方と形は[地点の検索（backend）](../backend/place-search.md)「地図の点の名前から開くリンク」）。引けるまで・引けなければ名前だけを出す。行の位置は、ルートの始点からの道のりでなく、基準の地点から見た前後（「300m先」「100m手前」。走行中は現在地からの「あと1.2km」）で出す（`components/MapPopup/facilityRows.ts: facilityPosition`）。基準の地点は、見るだけの間は区間で押した地点を区間の道なりに当てた所、走行中は現在地で、ページ（`app/HomeMapPane.tsx`）が1つ決めて地図の点の小窓と区分の一覧へ渡す。名前は`lib/mapDisplay/pointLayers.ts: pointPlaceName`が引き、地点を置く意味の間に名前のある点を押して地点を置くとき（`features/map/MapView/mapTaps.ts`）も同じ名前を使う。同じ場所に重なった同じ施設は1行にし、道のりの順（同じ位置なら道に近い順）に並べる（`components/MapPopup/facilityRows.ts: distinctFacilities`） |
@@ -289,11 +291,24 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 通らないにした区分の道を、道の線の層より上に不透明の線で塗り、下の基礎地図を灰色に薄める（`features/map/basemapTheme.ts: themedPaint`）。
 「表示」の一覧の行と凡例は持たず、段ごとには出し入れしない。段の名前・並び・色（明るい地と暗い地の別）は画面の設定の`road_classes.avoidance.levels`が配り、行の鍵は`<タイルのプロパティ>.<値>`なので、
 画面は段も行も名指さない。道の値に当たる行の段のうち並びの後ろのもの（費用と同じ決め方）の色を、後ろの段から順に当てる式で決め、色を
-持たない段（通る）の道は楽でも苦でもないので絞り込みで落として描かない。選べない行（0次ハードフィルタ。路面タイルが道の当たるフィルタの
-名前を載せる）も同じ一覧の行として、既定の段で塗る（ルートの線の両脇の線の色とは別）。
-太さは縮尺で道の太さに近づける（`mapDisplay.roadAvoidance.widthByZoom`）。「地図で見る」は端末に覚え（既定はON）、道路タブを出していて
+持たない段（通る）の道は楽でも苦でもないので絞り込みで落として描かない。選べない行（0次ハードフィルタ。法律で通れない道）は塗らない
+（`lib/roadAvoidance.ts: avoidanceChoiceOf`。下の「通れない道と一方通行」の縞が示し、利用者が決めた禁止と分ける）。
+太さは背景の地図がその道を描く太さに、横に並べた道の線の層を覆う幅を足す（下の「背景の地図の道の太さ」）。「地図で見る」は端末に覚え（既定はON）、道路タブを出していて
 「地図で見る」がONの間だけ塗って下の地図を薄める（`features/map/view/useMapView.ts`）。路面タイルの無い縮尺では、道路タブのスイッチの下に
 拡大を促す文を出す。
+
+**通れない道と一方通行**（層`mapDisplay.legalRestriction.layerId`）: 路面タイルが焼く0次ハードフィルタの名前を持つ道に赤白の縞を、
+生成が辿れる向きを持つ道に薄い青の帯と、その向きを指す白の山形を、道の線に沿って繰り返す絵（`line-pattern`）で重ねる
+（`features/map/scene/groups/roadLines.ts`・絵は`features/map/layers/legalRestrictionPatterns.ts`）。道の線の層・レンズの線より上の段
+（`restriction`）に描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。この層は宣言で最初に
+出す（`domain/map_display.py: MapLayerSpec.initially_shown`）。表示の入り切りは、利用者が触った層の値だけを端末に覚え、触っていない層は
+宣言の値で出す（`features/map/layers/mapLayers.ts: INITIAL_LAYER_VISIBILITY`の上に重ねる）。
+
+**背景の地図の道の太さ**: 縞・帯と道路タブの段の線は、背景の地図がその道を描く太さ（縁取りを含む）で描く。地図が背景の地図を読み込むと、
+道の種類ごとの太さの式を、路面タイルの道の種別で引く1つの式にまとめて状態に持つ（`features/map/layers/basemapRoadWidth.ts:
+basemapRoadWidthExpression`。道の種類ごとに層を分けると、層の数だけ描く重さが増える）。背景の地図の道の種類の対応は背景の地図の決まりの
+写しで、背景の地図の語彙を持つ画面に置く。背景の地図を読み込むまでと、太さの式を読めない背景の地図（書き方が変わった）では、縞・帯と段の線を
+地図のライブラリの既定の太さで描き（縞は安全の印なので消さない）、読めないことをログへ残す。
 
 区分に当てはまらない道は2種類を分ける。**事実の無い道は「データなし」**（値が無い。薄い灰の破線、刻みは`mapDisplay.noDataDash`）、
 **事実はあるが区分の外の道は「その他」**（値はある。薄い灰の実線）。分けるかは層が決め（`has_no_data`）、分けない層は「データなし」の

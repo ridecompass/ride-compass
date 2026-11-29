@@ -1683,6 +1683,10 @@ export interface components {
                 number,
                 number
             ][];
+            /** Travel Along */
+            travel_along: boolean;
+            /** Travel Against */
+            travel_against: boolean;
         };
         /** RoadAvoidanceOverride */
         RoadAvoidanceOverride: {
@@ -1827,8 +1831,6 @@ export interface components {
             hide_missing_rows: boolean;
             /** Has No Data */
             has_no_data: boolean;
-            /** Min Zoom */
-            min_zoom: number;
             /** Classes */
             classes: components["schemas"]["RoadClassView"][];
         };

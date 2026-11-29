@@ -3,6 +3,7 @@
 from sqlalchemy import text
 
 from app.domain.region import ROAD_TILE_MIN_ZOOM
+from app.domain.road_features import ONE_WAY_PROPERTY
 from app.infrastructure.cache_identity import shape_digest
 from app.infrastructure.source_models import COVERAGE_SQL, ways_lookup_sql
 from app.infrastructure.vector_tile import ROAD_FEATURE_PROPERTIES, TILE_BUFFER
@@ -18,7 +19,8 @@ _REF_SQL = "NULLIF(btrim(w.tags->>'ref'), '')"
 # 地図の線の層の値と当たる0次ハードフィルタ（`:layer_values`。`feature_key`→層のid→値のJSON。値の無い道は載らない）。層の値は
 # jsonbの列のまま渡し、ST_AsMVTが層のidごとのプロパティに広げる。`ROAD_TILE_MIN_ZOOM`以上は道ごとの鍵（`feature_key`。地図が道ごとの
 # 値を置く）も焼き、それより引いたズームは層の値が同じ道を1つにつなぐ（道ごとの鍵が要らず、線の本数と点が減る）。つなぐのはタイルの
-# 座標へ写した後の形で、タイルの外へ出た所は切れたまま。
+# 座標へ写した後の形で、タイルの外へ出た所は切れたまま。生成が辿れる向き（`ONE_WAY_PROPERTY`。線の向きに対する向き）を持つ道は、
+# 線の向きを保ってつなぐ（保たないと、逆に描いた線を裏返してつなぎ、載せた向きと線の向きが食い違う）。
 #
 # カバレッジ判定も同じクエリへ畳み込み、1タイルあたりのDB往復を1回にする。CASE式は条件が
 # falseの分岐を評価しないため、カバレッジ外ではMVT生成のサブクエリ自体が実行されない。
@@ -44,7 +46,7 @@ ROAD_SURFACE_TILE_MVT_SQL = text(
                 FROM features
                 WHERE :z >= {ROAD_TILE_MIN_ZOOM} AND geom IS NOT NULL
                 UNION ALL
-                SELECT ST_LineMerge(ST_Collect(geom)), NULL, layers
+                SELECT ST_LineMerge(ST_Collect(geom), COALESCE(layers ? '{ONE_WAY_PROPERTY}', false)), NULL, layers
                 FROM features
                 WHERE :z < {ROAD_TILE_MIN_ZOOM} AND geom IS NOT NULL
                 GROUP BY layers

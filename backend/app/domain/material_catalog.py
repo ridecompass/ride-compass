@@ -292,6 +292,7 @@ PEDESTRIAN_ROAD = "pedestrian_road"
 GRADIENT_PERCENT = "gradient_percent"
 ELEVATION_GAIN_PER_KM = "elevation_gain_m_per_km"
 HIGHWAY = "highway"
+ONEWAY = "oneway"
 
 
 #: 区間の標高の断面から求める材料の欠損（道路網の配列の値が無い区間。断面の点が足りない・急すぎて読み違いとした区間を含む）。
@@ -395,8 +396,8 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_sql=tag_is_value_sql(*_MOTOR_VEHICLE_NO),
         coverage=_tag_coverage(MOTOR_VEHICLE_NORMALIZED_SQL, "motor_vehicle（タグ不在は通行可扱い）", "definite"),
     ),
-    "oneway": MaterialSpec(
-        material_id="oneway",
+    ONEWAY: MaterialSpec(
+        material_id=ONEWAY,
         label="一方通行",
         description=f"自転車が片方向にしか辿れない一方通行の区間かどうか。OSMのタグから判定し、JARTIC の一方通行の規制が道に当たれば、"
                     f"自転車を除く規制かで決める。{DIVIDED_ROAD_NOTE}の片側は一方通行に数えない。",

@@ -75,7 +75,8 @@ describe("画面の枠", () => {
       return result;
     };
     const run = (name: string) => fromList(name, (button) => user.click(button));
-    // 一覧の外のもの（ルートの線・起伏の陰影）は、まとめて消す操作では消さない。
+    // 一覧の外のもの（ルートの線・起伏の陰影）は、まとめて消す操作では消さない（最初から出る一覧の層は消す）。
+    await run("表示中の情報をすべて非表示");
     const outsideList = mapOnScreen().visibleLayerIds();
     await showRoadSurface(user);
     expect(mapOnScreen().visibleLayerIds()).not.toEqual(outsideList);

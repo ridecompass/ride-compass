@@ -382,7 +382,9 @@ dataclassのフィールド既定値に置く）と、実行時に変えた値�
 ### 地点をNodeへ寄せる範囲（`domain/node_spatial_index.py: snap_to_accessible_node`）
 
 置いた点（出発地・経由地・目的地）は、どれも**出て戻れるNode**——0次フィルタの後に通れる区間だけで互いに行き来できる
-一番大きな集まり（`domain/connectivity.py: largest_strongly_connected_nodes`）のNode——へ寄せる。一番近いNodeが孤立した
+一番大きな集まり（`domain/connectivity.py: largest_strongly_connected_nodes`）のNode——へ寄せる。通れる区間は、往路の時間帯
+（出発から最初の置いた点まで）に除く区間で決める（`domain/leg_costs.py: LegCostComposer.excluded_during`。時刻で変わる交通規制の
+除外を含む——含めないと、その時間帯に自転車も通れない歩行者天国の中へ寄せ、出る区間が全部除かれて経路が出ない）。一番近いNodeが孤立した
 小さな塊（歩道橋・私有地内通路等）や一方通行の袋にあると、そこへ寄せた点からは経路が出ない（出発地なら走り出せず、
 経由地・目的地なら着いても出られない）。置いた点がどれも同じ集まりにあるので、置いた点どうしは必ず行き来できる。
 
@@ -958,8 +960,8 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
   lazy評価ではEdgeコストを事前計算しないため、Hard Constraintだけを軽量に評価する
   専用関数として0次フィルタのモジュール（`domain/hard_filters.py`）に置く
   （`domain/node_spatial_index.py`側には持たない）。
-  入力は区間の始点・終点と、`compute_search_exclusion`が返す`excluded`配列
-  （`_build_search_graph`がコスト配列を`inf`にするのに使うのと同じ配列）で、ノード番号順の真偽を返す。
+  入力は区間の始点・終点と、往路の時間帯に除く区間の`excluded`配列（`compute_search_exclusion`に、その時間帯に効く交通規制の
+  除外を重ねたもの。`_build_search_graph`が往路のコスト配列を`inf`にするのに使うのと同じ配列）で、ノード番号順の真偽を返す。
 
 ### `domain/graph.py`
 

@@ -8,6 +8,11 @@ export function normalizeDeg(deg: number): number {
   return ((deg % 360) + 360) % 360;
 }
 
+/** 向き`a`と`b`（度）の隔たり（0以上180以下）。 */
+export function turnBetween(a: number, b: number): number {
+  return 180 - Math.abs(normalizeDeg(a - b) - 180);
+}
+
 /** 角度を`stepDeg`刻みの最も近い角度（0以上360未満）へ丸める。 */
 export function snapDeg(deg: number, stepDeg: number): number {
   return normalizeDeg(Math.round(deg / stepDeg) * stepDeg);

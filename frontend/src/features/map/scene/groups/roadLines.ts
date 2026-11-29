@@ -20,10 +20,17 @@ import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
-import { sceneSourceId, valueInExpression, zoomScaleExpression } from "@/features/map/scene/sceneBuilders";
+import { sceneSourceId, valueInExpression } from "@/features/map/scene/sceneBuilders";
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY, roadTrackRowOf, type RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
 import type { AvoidanceChoice } from "@/lib/roadAvoidance";
+import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
+import {
+  LEGAL_RESTRICTION_IMAGES,
+  LEGAL_STRIPE_IMAGE_ID,
+  ONE_WAY_AGAINST_IMAGE_ID,
+  ONE_WAY_ALONG_IMAGE_ID,
+} from "@/features/map/layers/legalRestrictionPatterns";
 import type { RoadMapLayerView } from "@/types/route";
 
 import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
@@ -60,7 +67,14 @@ export type RoadLineState = {
   readonly avoidanceShown: boolean;
   /** 詳細を見ている道の線の形（経度, 緯度）。開いていなければ null。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
+  /** 地図の層「通れない道と一方通行」を出しているか。 */
+  readonly legalShown: boolean;
+  /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は縞・帯と道路タブの段の線を
+   * 地図のライブラリの既定の太さで描く（縞は安全の印なので、太さが分からなくても消さない）。 */
+  readonly basemapRoadWidth: BasemapRoadWidth | null;
 };
+
+const LEGAL = mapDisplay.legalRestriction;
 
 const NO_DATA_VALUE = ROAD.noDataValue;
 
@@ -104,15 +118,12 @@ function solidFilter(layer: RoadMapLayerView, hiddenKeys: readonly string[]): Fi
 }
 
 /** 塗る段ごとの、色とその段の行に当たる道の条件（強い段から。行の無い段は無い）。どの行にも当たらない道は塗らない。 */
-function avoidanceConditions(
-  choice: AvoidanceChoice,
-  skipped: ReadonlySet<string> = new Set(),
-): readonly (readonly [string, unknown])[] {
+function avoidanceConditions(choice: AvoidanceChoice): readonly (readonly [string, unknown])[] {
   return [...choice.levels].reverse().flatMap(({ key: level, color }) => {
-    // タイルのプロパティごとに、この段にした値（プロパティ1つにつき比べ1つ）。`skipped`の見出しの行は塗らない。
+    // タイルのプロパティごとに、この段にした値（プロパティ1つにつき比べ1つ）。
     const classKeys = new Map<string, string[]>();
     for (const row of choice.rows) {
-      if (row.level === level && !skipped.has(row.section)) {
+      if (row.level === level) {
         classKeys.set(row.section, [...(classKeys.get(row.section) ?? []), row.classKey]);
       }
     }
@@ -189,12 +200,9 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     const hiddenKeys = state.hiddenKeys[layer.id] ?? [];
     const visible = state.visible[layer.id] === true;
     const offset = offsetOf.get(layer.id) ?? 0;
-    // 描き始めるズームは層が持つ（時刻で変わる交通規制を読む層は、タイルが時刻の値を焼くズームから描く）。
-    const minzoom = layer.min_zoom > tiles.minZoom ? { minzoom: layer.min_zoom } : {};
     return [
       {
         ...line,
-        ...minzoom,
         role: layer.id,
         paint: {
           "line-color": colorExpression(layer),
@@ -208,7 +216,6 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
       // データなしの道だけを、薄い破線で描く。
       {
         ...line,
-        ...minzoom,
         role: `${layer.id}-no-data`,
         paint: {
           "line-color": palette.semantic.no_data,
@@ -223,50 +230,51 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     ];
   });
 
-  // 道路タブの段。道ごとの一番強い段の色で、道の線の層の上を不透明に塗る（段の色が道の層の色に混ざらない）。
+  // 道路タブの段。道ごとの一番強い段の色で、道の線の層の上を不透明に塗る（段の色が道の層の色に混ざらない）。太さは背景の地図が
+  // その道を描く太さに、横に分けて並べた道の線の層を覆う幅を足す。
   const tracksSpread = 2 * Math.max(0, ...offsets.map(Math.abs));
-  // 時刻で変わる交通規制を読む層は描き始めるズームが遅い（`RoadMapLayerView.min_zoom`）ので、その手前のズームでは、その層の
-  // 見出しの段を塗らない（塗ると、タイルの時刻で変わらない値で塗り、寄せたときと色が違う）。
-  const timed = state.layers.filter((layer) => layer.min_zoom > tiles.minZoom);
-  const timedFrom = Math.max(tiles.minZoom, ...timed.map((layer) => layer.min_zoom));
-  const avoidanceEntry = (
-    role: string,
-    avoided: readonly (readonly [string, unknown])[],
-    zooms: object,
-  ): SceneLayerEntry => ({
+  const avoided = avoidanceConditions(state.avoidance);
+  const width = state.basemapRoadWidth;
+  layers.push({
     ...line,
-    ...zooms,
-    role,
+    role: ROAD_AVOIDANCE_ROLE,
     paint: {
       // 当たる段のうち一番強いものの色（強い段から順に当てる）。描くのはどれかの段の行に当たる道だけ（下の絞り込み）。
       "line-color":
         avoided.length === 0
           ? palette.semantic.hidden
           : ["case", ...avoided.flatMap(([color, condition]) => [condition, color]), palette.semantic.hidden],
-      // 横に分けて並べた道の線の層を覆う（出している層の外側の線の縁まで太くする）。
-      "line-width": zoomScaleExpression(
-        1,
-        mapDisplay.roadAvoidance.widthByZoom.map(([zoom, width]) => [zoom, width + tracksSpread] as const),
-      ),
+      ...(width === null ? {} : { "line-width": width(tracksSpread) }),
       "line-opacity": 1,
     },
     filter: ["any", ...avoided.map(([, condition]) => condition)] as unknown as FilterSpecification,
     visible: state.avoidanceShown,
   });
-  if (timed.length === 0) {
-    layers.push(avoidanceEntry(ROAD_AVOIDANCE_ROLE, avoidanceConditions(state.avoidance), {}));
-  } else {
-    layers.push(
-      avoidanceEntry(ROAD_AVOIDANCE_ROLE, avoidanceConditions(state.avoidance), { minzoom: timedFrom }),
-      avoidanceEntry(
-        `${ROAD_AVOIDANCE_ROLE}-untimed`,
-        avoidanceConditions(state.avoidance, new Set(timed.map((layer) => layer.id))),
-        { maxzoom: timedFrom },
-      ),
-    );
-  }
+
+  // 通れない道の縞と、一方通行の道の走れる向きの帯（帯の山形は、生成が辿れる向きを指す）。太さは背景の地図がその道を描く太さ。
+  const restriction = (role: string, image: string, filter: unknown): SceneLayerEntry => ({
+    ...line,
+    tier: "restriction",
+    role,
+    paint: { "line-pattern": image, ...(width === null ? {} : { "line-width": width(0) }) },
+    filter: filter as FilterSpecification,
+    visible: state.legalShown,
+  });
+  layers.push(
+    restriction(`${LEGAL.layerId}-stripe`, LEGAL_STRIPE_IMAGE_ID, ["has", LEGAL.hardFilterProperty]),
+    restriction(`${LEGAL.layerId}-along`, ONE_WAY_ALONG_IMAGE_ID, [
+      "==",
+      ["get", LEGAL.oneWayProperty],
+      LEGAL.oneWayAlong,
+    ]),
+    restriction(`${LEGAL.layerId}-against`, ONE_WAY_AGAINST_IMAGE_ID, [
+      "==",
+      ["get", LEGAL.oneWayProperty],
+      LEGAL.oneWayAgainst,
+    ]),
+  );
 
   layers.push(inspected);
 
-  return { sources, layers };
+  return { sources, layers, images: LEGAL_RESTRICTION_IMAGES };
 });
