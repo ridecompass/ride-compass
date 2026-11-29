@@ -36,7 +36,7 @@ from app.domain.leg_costs import LegCostArrays, LegCostComposer
 from app.domain.cost_axes import burden_material_ids
 from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import ledger_parameters
-from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, level_multipliers
+from app.domain.road_avoidance import AvoidanceLevel, level_multipliers
 from app.domain.geo import (
     bearing_between,
     bearing_between_array,
@@ -143,8 +143,8 @@ class _SearchGraph:
     outbound: LegCostArrays
     node_lat: np.ndarray
     node_lon: np.ndarray
-    # 探索から除く区間（`domain/hard_filters.py: compute_search_exclusion`、切り出した区間の順。cost_arrayをinfに
-    # するのに使ったのと同じ配列）。routable Node判定にこの配列をそのまま使い回す。
+    # 往路の時間帯に探索から除く区間（`domain/hard_filters.py: compute_search_exclusion`に、その時間帯に効く交通規制の除外を
+    # 重ねたもの。切り出した区間の順。往路のcost_arrayをinfにするのに使ったのと同じ）。routable Node判定にこの配列を使い回す。
     excluded: np.ndarray
 
 
@@ -244,7 +244,7 @@ class RoadGraphEngine:
         # 迂回率は同じ探索範囲で前回の往路木から学習した値があればそれを使う（無ければ既定値）。
         learned_detour_ratio = detour_ratio_cache.get_detour_ratio(tile_set)
 
-        def compose_outbound() -> tuple[RoadAvoidanceMasks, LegCostComposer, LegCostArrays]:
+        def compose_outbound() -> tuple[np.ndarray, LegCostComposer, LegCostArrays]:
             search_masks = compute_search_exclusion(materials, self._road_avoidance, self._avoidance_multipliers)
             regulations = TimedRegulations(
                 road.network, road.rows,
@@ -264,9 +264,11 @@ class RoadGraphEngine:
             # 直線距離×迂回率÷巡航速度の時間帯で判定する。
             reach_hours = (straight_line_hours(origin, first_point, composer.speed_kmh, composer.detour_ratio)
                            if first_point is not None else cruise_hours(radius_km * composer.detour_ratio, composer.speed_kmh))
-            return search_masks, composer, composer.compose("outbound", 0.0, +1, regulation_hours=(0.0, reach_hours))
+            # 置いた点を寄せてよいノードは、この時間帯に除く区間（時刻で変わる交通規制を含む）から求める。
+            return (composer.excluded_during((0.0, reach_hours)), composer,
+                    composer.compose("outbound", 0.0, +1, regulation_hours=(0.0, reach_hours)))
 
-        search_masks, composer, outbound = await asyncio.to_thread(compose_outbound)
+        excluded, composer, outbound = await asyncio.to_thread(compose_outbound)
         cost_ms = elapsed_ms(cost_started)
 
         total_ms = elapsed_ms(stage_started)
@@ -287,7 +289,7 @@ class RoadGraphEngine:
             outbound=outbound,
             node_lat=road.node_lat,
             node_lon=road.node_lon,
-            excluded=search_masks.excluded,
+            excluded=excluded,
         )
 
     async def _build_search_structures(

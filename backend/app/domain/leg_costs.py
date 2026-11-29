@@ -532,6 +532,11 @@ class LegCostComposer:
             self.min_cost_scale = min(self.min_cost_scale, float(judgement.masks.cost_scale.min(initial=1.0)))
         return judgement
 
+    def excluded_during(self, hours: tuple[float, float]) -> np.ndarray:
+        """出発から`hours`の間（前後に較正値の幅を足す）に、探索から除く区間（切り出した区間の順）。時刻で変わる交通規制の除外も入る。"""
+        judgement = self._judgement(hours)
+        return (judgement.masks if judgement is not None else self._avoidance).excluded
+
     def to_full_row_order(self, lazy_values: np.ndarray) -> np.ndarray:
         """lazy行順（探索が使う並び）の配列を切り出した区間の順へ戻す。
 
