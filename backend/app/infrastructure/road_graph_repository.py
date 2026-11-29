@@ -32,7 +32,7 @@ from app.domain.material_catalog import (
 from app.domain.region import BoundingBox
 from app.domain.road_network_build import NetworkRegulations
 from app.domain.search_graph import EDGE_VALUE_DTYPE
-from app.domain.traffic_regulation import SLOT_FIELDS, RegulationSlot
+from app.domain.traffic_regulation import REGULATION_KINDS, SLOT_FIELDS, RegulationKind, RegulationSlot
 from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, STEEPEST_MIN_INTERVAL_ID, TURN_BEARING_DISTANCE_ID, require_tuning
 from app.infrastructure import derived_data_meta
 from app.infrastructure.material_joins import material_from_clause
@@ -259,16 +259,17 @@ class RoadGraphRepository:
 
     async def get_network_regulations(self) -> NetworkRegulations:
         """区間に当たった交通規制と、規制ごとの条件の組（道路網の配列の規制の欄の元）。"""
-        ids: list[str] = list((await self._session.execute(text(
-            "SELECT regulation_id FROM traffic_regulations ORDER BY regulation_id"))).scalars())
-        index = {regulation_id: i for i, regulation_id in enumerate(ids)}
+        regulations = (await self._session.execute(text(
+            "SELECT regulation_id, kind FROM traffic_regulations ORDER BY regulation_id"))).all()
+        index = {row.regulation_id: i for i, row in enumerate(regulations)}
         hits = (await self._session.execute(text(
             "SELECT osm_way_id, segment_index, regulation_id FROM edge_traffic_regulations"
             " ORDER BY osm_way_id, segment_index, regulation_id"))).all()
         slots = (await self._session.execute(text(
             f"SELECT regulation_id, {', '.join(SLOT_FIELDS)} FROM traffic_regulation_slots ORDER BY regulation_id, slot"))).all()
         return NetworkRegulations(
-            regulation_count=len(ids),
+            regulation_count=len(regulations),
+            regulation_kind=np.array([REGULATION_KINDS.index(RegulationKind(row.kind)) for row in regulations], dtype=np.int8),
             hit_way=np.array([row.osm_way_id for row in hits], dtype=np.int64),
             hit_segment=np.array([row.segment_index for row in hits], dtype=np.int64),
             hit_regulation=np.array([index[row.regulation_id] for row in hits], dtype=np.int64),

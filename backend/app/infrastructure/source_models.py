@@ -33,7 +33,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.domain.accident import PartyType
 from app.domain.material_sql import sql_literals
 from app.domain.place_search import PlaceMatchLevel
-from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, OTHER_DAYS, RegulationSlot
+from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, OTHER_DAYS, RegulationKind, RegulationSlot
 from app.infrastructure.orm_base import Base
 
 
@@ -417,8 +417,16 @@ ISJ_BLOCKS_SOURCE_SQL = (
 )
 
 
-#: 交通規制の共通規制種別コード（配布元の説明書「拡張版標準フォーマット k_2.1」の共通コード表）の歩行者用道路と一方通行。
-PEDESTRIAN_ROAD_KIND = "1"
+#: 交通規制の共通規制種別コード（配布元の説明書「拡張版標準フォーマット k_2.1」の共通コード表）→ 区間へ当てて時刻で効き方を決める
+#: 規制の種類。4・5・8 は通行止め（配布の「県別規制種別名称」では、4 は通行禁止、5 は大型自動車等通行止め・車両通行止め、8 は
+#: 歩行者等通行止めの名前で出る）。どれも、自転車が対象かは組ごとの対象車両で決まる。
+REGULATION_KIND_CODES: dict[str, RegulationKind] = {
+    "1": RegulationKind.PEDESTRIAN_ROAD,
+    "4": RegulationKind.TRAFFIC_CLOSURE,
+    "5": RegulationKind.TRAFFIC_CLOSURE,
+    "8": RegulationKind.TRAFFIC_CLOSURE,
+}
+#: 一方通行の共通規制種別コード。
 ONE_WAY_KIND = "11"
 
 #: 交通規制の条件の組の欄（`{i}`が組の番号）。中立の名前 → 配布の列の名前。

@@ -48,7 +48,7 @@ from app.domain.landcover import PERCENT_CLASSES, landcover_key
 from app.domain.material_sql import sql_literals
 from app.domain.stop_place import BRAND_CHAIN_PREFIX, StopPlaceGroup
 from app.domain.traffic import DIRECTIONS, NODE_KINDS, POI_COUNT_KINDS, poi_count_column
-from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY
+from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, RegulationKind
 
 #: 数えた値は負にならない。0は数えた結果の「1つも無い」。
 #: 件数は小数を持つ——区間の端に乗るものは前後の区間が0.5ずつ持つ（`batch/derive_counts.py`）。
@@ -252,13 +252,18 @@ def _month_day_check(table: str, start: str, end: str) -> CheckConstraint:
 
 
 class TrafficRegulationRow(Base):
-    """区間に当てた交通規制（歩行者用道路）1件。条件の組は`TrafficRegulationSlotRow`が持ち、組を持たない規制は毎日いつでも
-    全部の車両に効く（`domain/traffic_regulation.py`）。"""
+    """区間に当てた交通規制1件。条件の組は`TrafficRegulationSlotRow`が持ち、組を持たない規制は毎日いつでも全部の車両に効く
+    （`domain/traffic_regulation.py`）。"""
 
     __tablename__ = "traffic_regulations"
-    __table_args__ = ({"info": DERIVED},)
+    __table_args__ = (
+        _vocabulary_check("traffic_regulations", "kind", frozenset(kind.value for kind in RegulationKind)),
+        {"info": DERIVED},
+    )
 
     regulation_id: Mapped[str] = mapped_column(String, primary_key=True)
+    #: 規制の種類（`domain/traffic_regulation.py: RegulationKind`）。
+    kind: Mapped[str] = mapped_column(String, nullable=False)
 
 
 class TrafficRegulationSlotRow(Base):

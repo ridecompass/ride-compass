@@ -122,7 +122,7 @@ async def derive(conn: asyncpg.Connection, *, named_gap_m: float, geometric_gap_
     `bearing_tolerance_deg`以内の逆向きの一方通行（較正値`divided.*`）。一方通行の規制は、線から`line_half_width_m`までの帯の
     中に長さの`edge_share`以上があり、線との向きの差が`max_angle_deg`以下の区間へ当てる（較正値`traffic_regulation.*`）。"""
     regulations = [(row["regulation_id"], excepts_bicycles(regulation_slots(row["slots"])))
-                   for row in await conn.fetch(READ_REGULATIONS_SQL, ONE_WAY_KIND)]
+                   for row in await conn.fetch(READ_REGULATIONS_SQL, [ONE_WAY_KIND])]
     async with conn.transaction():
         await conn.execute("TRUNCATE way_directions")
         await conn.execute(

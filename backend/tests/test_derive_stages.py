@@ -26,7 +26,7 @@ from app.domain.region import BoundingBox
 from app.domain.tuning import LANDCOVER_RING_OUTER_ID
 from app.infrastructure import derived_data_meta, road_network_store
 from app.infrastructure.orm_base import derived_tables
-from app.infrastructure.source_models import PEDESTRIAN_ROAD_KIND, Source
+from app.infrastructure.source_models import REGULATION_KIND_CODES, Source
 from tests.conftest import (
     empty_ingested_tables,
     override_tuning,
@@ -132,7 +132,7 @@ async def world(road_graph_engine, road_network_root, dem_tile_root):
             await _ingest_places(conn)
             await ingest_records("jartic_regulation", [SourceRecord(
                 natural_key="regulation", geom_wkb=shapely.to_wkb(box(west - 0.01, south - 0.01, west + 0.01, south + 0.01)),
-                attrs={"共通規制種別コード": PEDESTRIAN_ROAD_KIND, "点・線・面コード": "3",
+                attrs={"共通規制種別コード": next(iter(REGULATION_KIND_CODES)), "点・線・面コード": "3",
                        "規制時間1_開始": "800", "規制時間1_終了": "2000"})], conn=conn)
             await ingest_records("bunka_heritage", [point_record("bunka-1", *_point(3), {"bunka-14-s": "宗教法人神田神社"})],
                                  conn=conn)

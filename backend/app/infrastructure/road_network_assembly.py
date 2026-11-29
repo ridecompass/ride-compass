@@ -15,12 +15,12 @@ import numpy as np
 import shapely
 
 from app.domain.attributes import EDGE_ROW_ARRAY_FIELDS, EdgeMaterialArrays
-from app.domain.material_catalog import MATERIAL_CATALOG, PEDESTRIAN_ROAD
+from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.road_network import RoadNetwork, positions_in
 from app.domain.road_network_build import build_road_network, per_km, regulation_arrays
 from app.domain.search_graph import run_starts
 from app.domain.traffic import highway_rank, travel_allowed
-from app.domain.traffic_regulation import PEDESTRIAN_ROAD_VOCAB
+from app.domain.traffic_regulation import REGULATION_VOCABS
 from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, STEEPEST_MIN_INTERVAL_ID
 from app.infrastructure.container_memory import memory_note
 from app.infrastructure.road_graph_repository import RoadGraphRepository
@@ -58,12 +58,13 @@ async def build(repository: RoadGraphRepository, revision: int) -> RoadNetwork:
     for column, material_id in enumerate(materials["numeric_ids"]):
         if MATERIAL_CATALOG[material_id].per_km:
             materials["numeric_values"][:, column] = per_km(materials["numeric_values"][:, column], materials["distance_m"])
-    regulation_fields, pedestrian_road = regulation_arrays(
+    regulation_fields, regulation_codes = regulation_arrays(
         edges["edge_way_id"], edges["edge_segment"], await repository.get_network_regulations())
-    column = materials["categorical_ids"].index(PEDESTRIAN_ROAD)
-    materials["categorical_codes"][:, column] = pedestrian_road
     vocab = list(materials["categorical_vocab"])
-    vocab[column] = PEDESTRIAN_ROAD_VOCAB
+    for kind, codes in regulation_codes.items():
+        column = materials["categorical_ids"].index(kind.value)
+        materials["categorical_codes"][:, column] = codes
+        vocab[column] = REGULATION_VOCABS[kind]
     materials["categorical_vocab"] = tuple(vocab)
     network = build_road_network(revision=revision, max_grade=tuning[MAX_PLAUSIBLE_GRADE_ID] / 100.0,
                                  steepest_min_interval_m=tuning[STEEPEST_MIN_INTERVAL_ID],

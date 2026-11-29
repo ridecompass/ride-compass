@@ -16,7 +16,8 @@ from app.batch import derive_topology, derive_traffic_regulations
 from app.batch.ingest import SourceRecord
 from app.domain.traffic_regulation import RegulationSlot
 from app.domain.tuning import REGULATION_EDGE_SHARE_ID, REGULATION_LINE_HALF_WIDTH_ID, REGULATION_MAX_ANGLE_ID
-from app.infrastructure.source_models import PEDESTRIAN_ROAD_KIND
+from app.domain.traffic_regulation import RegulationKind
+from app.infrastructure.source_models import ONE_WAY_KIND, REGULATION_KIND_CODES
 from tests.source_ingest import ingest_records, way_record
 from tests.tuning_fixture import TUNING
 
@@ -40,10 +41,16 @@ def _road(way_id: int) -> tuple[tuple[float, float], tuple[float, float]]:
     return (west, LAT), (west + (SHORT_LENGTH if way_id == SHORT_CROSSED else LENGTH), LAT)
 
 
-def _regulation(key: str, shape, **attrs: str) -> SourceRecord:
-    """歩行者用道路の規制1件。`attrs`は配布の列のうち値を持つもの（ほかは空）。"""
+def _regulation(key: str, shape, code: str | None = None, **attrs: str) -> SourceRecord:
+    """規制1件（既定は歩行者用道路）。`code`は共通規制種別コード、`attrs`は配布の列のうち値を持つもの（ほかは空）。"""
     return SourceRecord(natural_key=key, geom_wkb=shapely.to_wkb(shape), attrs={
-        "共通規制種別コード": PEDESTRIAN_ROAD_KIND, "点・線・面コード": "3" if isinstance(shape, Polygon) else "2", **attrs})
+        "共通規制種別コード": code or _code(RegulationKind.PEDESTRIAN_ROAD),
+        "点・線・面コード": "3" if isinstance(shape, Polygon) else "2", **attrs})
+
+def _code(kind: RegulationKind) -> str:
+    """規制の種類の共通規制種別コード（読み替えの表の先のもの）。"""
+    return next(code for code, known in REGULATION_KIND_CODES.items() if known is kind)
+
 
 
 def _along(way_id: int) -> LineString:
@@ -84,6 +91,9 @@ async def derived(derive_conn):
         _regulation("across", _across(CROSSED)),
         _regulation("short_across", _across(SHORT_CROSSED)),
         _regulation("bent", _bent(BENT)),
+        # 道から離れた道には、通行止めの規制と、区間へ当てない種類（一方通行）の規制が並ぶ。
+        _regulation("closed", _along(APART), _code(RegulationKind.TRAFFIC_CLOSURE)),
+        _regulation("one_way", _along(APART), ONE_WAY_KIND),
     ], conn=derive_conn)
     await derive_traffic_regulations.derive(
         derive_conn, line_half_width_m=TUNING[REGULATION_LINE_HALF_WIDTH_ID], edge_share=TUNING[REGULATION_EDGE_SHARE_ID],
@@ -95,7 +105,15 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
     rows = await derived.fetch("SELECT osm_way_id, regulation_id FROM edge_traffic_regulations")
 
     assert sorted((row["osm_way_id"], row["regulation_id"]) for row in rows) == [
-        (ALONG, "along"), (INSIDE, "around"), (INSIDE, "around_timed"), (BENT, "bent")]
+        (ALONG, "along"), (INSIDE, "around"), (INSIDE, "around_timed"), (APART, "closed"), (BENT, "bent")]
+
+
+async def test_each_regulation_keeps_its_kind(derived):
+    """規制は種類を持ち、読む側は種類ごとに材料の値を決める。区間へ当てない種類（一方通行）は入らない。"""
+    kinds = {row["regulation_id"]: row["kind"] for row in await derived.fetch("SELECT regulation_id, kind FROM traffic_regulations")}
+
+    assert (kinds["along"], kinds["closed"], "one_way" in kinds) == (
+        RegulationKind.PEDESTRIAN_ROAD.value, RegulationKind.TRAFFIC_CLOSURE.value, False)
 
 
 async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):

@@ -1,4 +1,4 @@
-"""交通規制（歩行者用道路）を、規制と条件の組（`traffic_regulations`・`traffic_regulation_slots`）にし、区間へ当てる
+"""交通規制（歩行者用道路・通行止め）を、規制と条件の組（`traffic_regulations`・`traffic_regulation_slots`）にし、区間へ当てる
 （`edge_traffic_regulations`）。
 
 規制がいつ・誰に効くかは畳まずに組のまま持ち、通る時刻に効くかは読む側が`domain/traffic_regulation.py: active_between`で
@@ -16,12 +16,13 @@ import asyncpg
 from app.batch.common import affected_rows
 from app.domain.geo import bearing_sql
 from app.domain.traffic_regulation import SLOT_FIELDS
-from app.infrastructure.source_models import JARTIC_REGULATIONS_SOURCE_SQL, PEDESTRIAN_ROAD_KIND, regulation_slots
+from app.infrastructure.source_models import JARTIC_REGULATIONS_SOURCE_SQL, REGULATION_KIND_CODES, regulation_slots
 
 logger = logging.getLogger("ridecompass.derive_traffic_regulations")
 
-#: 共通規制種別コードが`$1`の規制の鍵と、条件の組（`regulation_slots`が読む JSON の文字列）。
-READ_REGULATIONS_SQL = f"SELECT regulation_id, slots::text AS slots FROM {JARTIC_REGULATIONS_SOURCE_SQL} r WHERE kind = $1"
+#: 共通規制種別コードが`$1`のどれかの規制の鍵と、共通規制種別コードと、条件の組（`regulation_slots`が読む JSON の文字列）。
+READ_REGULATIONS_SQL = (f"SELECT regulation_id, kind AS code, slots::text AS slots FROM {JARTIC_REGULATIONS_SOURCE_SQL} r"
+                        " WHERE kind = ANY($1::text[])")
 
 
 def _build_places_sql(regulations: str) -> str:
@@ -72,16 +73,17 @@ async def derive(conn: asyncpg.Connection, *, line_half_width_m: float, edge_sha
     線の規制は、区間と線の向きの差が`max_angle_deg`以下の区間に限る。
     """
     started = time.perf_counter()
-    regulations = await conn.fetch(READ_REGULATIONS_SQL, PEDESTRIAN_ROAD_KIND)
+    regulations = await conn.fetch(READ_REGULATIONS_SQL, list(REGULATION_KIND_CODES))
     slots = [(row["regulation_id"], number, *astuple(slot))
              for row in regulations for number, slot in enumerate(regulation_slots(row["slots"]), start=1)]
     async with conn.transaction():
         await conn.execute("TRUNCATE edge_traffic_regulations, traffic_regulation_slots, traffic_regulations")
         if not regulations:
-            logger.warning("交通規制（歩行者用道路）が1件も取り込まれていません")
+            logger.warning("交通規制（歩行者用道路・通行止め）が1件も取り込まれていません")
             return
-        await conn.copy_records_to_table("traffic_regulations", records=[(row["regulation_id"],) for row in regulations],
-                                         columns=["regulation_id"])
+        await conn.copy_records_to_table(
+            "traffic_regulations", records=[(row["regulation_id"], REGULATION_KIND_CODES[row["code"]].value) for row in regulations],
+            columns=["regulation_id", "kind"])
         await conn.copy_records_to_table("traffic_regulation_slots", records=slots,
                                          columns=["regulation_id", "slot", *SLOT_FIELDS])
         await place_regulations(conn, "traffic_regulations", line_half_width_m)
@@ -89,5 +91,7 @@ async def derive(conn: asyncpg.Connection, *, line_half_width_m: float, edge_sha
             f"INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id) {EDGES_HIT_SQL}",
             edge_share, max_angle_deg))
     bicycle_slots = sum(slot[2] for slot in slots)
-    logger.info("交通規制: 歩行者用道路 %d件（条件の組 %d・うち自転車も対象 %d）を区間へ %d行当てた / %.1f秒",
-                len(regulations), len(slots), bicycle_slots, edges, time.perf_counter() - started)
+    by_kind = {kind.value: sum(REGULATION_KIND_CODES[row["code"]] == kind for row in regulations)
+               for kind in dict.fromkeys(REGULATION_KIND_CODES.values())}
+    logger.info("交通規制: %d件（種類ごと %s。条件の組 %d・うち自転車も対象 %d）を区間へ %d行当てた / %.1f秒",
+                len(regulations), by_kind, len(slots), bicycle_slots, edges, time.perf_counter() - started)

@@ -19,7 +19,7 @@ from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.feature_materials import FeatureMaterials
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m, km_per_degree_longitude
 from app.domain.graph import edge_feature_key
-from app.domain.material_catalog import HIGHWAY, ONEWAY, PEDESTRIAN_ROAD
+from app.domain.material_catalog import HIGHWAY, ONEWAY
 from app.domain.hard_filters import HARD_FILTER_PROPERTY, hard_filter_column, hard_filtered
 from app.domain.legal_rules import SLOW_ZONE_KEY
 from app.domain.road_classes import (
@@ -35,8 +35,8 @@ from app.domain.road_network import RoadNetwork, edge_key, positions_in, rows_in
 from app.domain.road_network_build import along_way
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.search_materials import ColumnsOrEmpty
-from app.domain.timed_regulations import pedestrian_road_codes_at
-from app.domain.traffic_regulation import PEDESTRIAN_ROAD_VOCAB
+from app.domain.timed_regulations import regulation_codes_at
+from app.domain.traffic_regulation import REGULATION_VOCABS, RegulationKind
 
 
 #: 路面タイルが、一方通行の道に生成が辿れる向きを載せるプロパティと、その値（形の始点から終点の向きだけか、逆向きだけか）。
@@ -219,26 +219,27 @@ def feature_materials(network: RoadNetwork, keys: tuple[str, ...], edge_rows: np
 
 
 def _regulation_at(network: RoadNetwork, way_ids: Sequence[int], segment_indexes: Sequence[int | None],
-                   column: CategoricalColumn, at: datetime) -> CategoricalColumn:
-    """フィーチャーごとの材料`pedestrian_road`の列`column`を、時刻`at`の値へ置き換えた列。区間のフィーチャーはその区間の値、
-    道1本のフィーチャーは配列を作るときと同じく、値ごとの区間の長さの和が一番長い値（`domain/road_network_build.py`）。"""
+                   columns: dict[RegulationKind, CategoricalColumn], at: datetime) -> dict[str, CategoricalColumn]:
+    """フィーチャーごとの規制の種類ごとの材料の列`columns`を、時刻`at`の値へ置き換えた列（鍵は材料のid）。区間のフィーチャーは
+    その区間の値、道1本のフィーチャーは配列を作るときと同じく、値ごとの区間の長さの和が一番長い値（`domain/road_network_build.py`）。"""
     start, stop = feature_row_ranges(network, way_ids, segment_indexes)
-    vocab = PEDESTRIAN_ROAD_VOCAB
-    codes = np.array([vocab.index(value) for value in column.vocab], dtype=np.int16)[column.codes]
+    codes = {kind: np.array([REGULATION_VOCABS[kind].index(value) for value in column.vocab], dtype=np.int16)[column.codes]
+             for kind, column in columns.items()}
     # フィーチャーの区間ごとの一番若い行（区間のフィーチャーは1行、道1本のフィーチャーは道の区間の数）。
     first = network.edge_first_rows
     low, high = np.searchsorted(first, start), np.searchsorted(first, stop)
     rows, owner = first[range_positions(low, high - low)], np.repeat(np.arange(len(start)), high - low)
     touched = np.unique(owner[np.asarray(network.edge_regulation_count)[rows] > 0])
-    if len(touched) == 0:
-        return CategoricalColumn(codes, vocab)
-    kept = np.isin(owner, touched)
-    rows, owner = rows[kept], owner[kept]
-    lengths = np.zeros((len(start), len(vocab)))
-    np.add.at(lengths, (owner, pedestrian_road_codes_at(network, rows, at)), np.asarray(network.distance_m)[rows])
-    lengths[:, 0] = 0.0
-    codes[touched] = np.where(lengths[touched].max(axis=1) > 0, np.argmax(lengths[touched], axis=1), 0)
-    return CategoricalColumn(codes, vocab)
+    if len(touched):
+        kept = np.isin(owner, touched)
+        rows, owner = rows[kept], owner[kept]
+        at_codes = regulation_codes_at(network, rows, at)
+        for kind, kind_codes in codes.items():
+            lengths = np.zeros((len(start), len(REGULATION_VOCABS[kind])))
+            np.add.at(lengths, (owner, at_codes[kind]), np.asarray(network.distance_m)[rows])
+            lengths[:, 0] = 0.0
+            kind_codes[touched] = np.where(lengths[touched].max(axis=1) > 0, np.argmax(lengths[touched], axis=1), 0)
+    return {kind.value: CategoricalColumn(kind_codes, REGULATION_VOCABS[kind]) for kind, kind_codes in codes.items()}
 
 
 def _forward_rows(network: RoadNetwork, way_ids: Sequence[int],
@@ -282,9 +283,11 @@ def road_layer_values(network: RoadNetwork, feature_keys: Sequence[str], way_ids
     edge_rows, way_rows = feature_rows(network, way_ids, segment_indexes)
     materials = feature_materials(network, tuple(feature_keys), edge_rows, way_rows)
     n = len(materials)
-    if at is not None and isinstance(regulation := materials.columns.get(PEDESTRIAN_ROAD), CategoricalColumn):
+    regulated = {kind: column for kind in RegulationKind
+                 if isinstance(column := materials.columns.get(kind.value), CategoricalColumn)}
+    if at is not None and regulated:
         materials = FeatureMaterials(feature_keys=materials.feature_keys, columns={
-            **materials.columns, PEDESTRIAN_ROAD: _regulation_at(network, way_ids, segment_indexes, regulation, at)})
+            **materials.columns, **_regulation_at(network, way_ids, segment_indexes, regulated, at)})
     facts = ColumnsOrEmpty(materials.columns, n, definitions)
     columns = ColumnsOrEmpty({**materials.columns, **class_columns(definitions, facts, n)}, n, definitions)
     filters = hard_filter_column(columns, n)

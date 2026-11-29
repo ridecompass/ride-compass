@@ -95,9 +95,19 @@ async def test_宣言の種別で範囲の枠に掛かる規制を線か直し�
 
 
 @pytest.mark.usefixtures("city_positions")
-async def test_線でも面でもない形の規制があれば取込を失敗にする(derive_conn):
-    """一部の規制だけを落として通すと、避けるはずの道が黙って抜ける。"""
-    _write_regulations([("point", PEDESTRIAN, "1", _coordinates((139.70, 35.68)))])
+async def test_形の読めない規制は鍵を警告に出して飛ばし_ほかの規制は入れる(derive_conn, caplog):
+    """点の規制と点が1つだけの線は区間へ当てられない。取込を止めると読める規制まで全部入らないので、飛ばす。黙って抜けないよう、
+    飛ばした規制の鍵を警告に出す。"""
+    _write_regulations([
+        ("point", PEDESTRIAN, "1", _coordinates((139.70, 35.68))),
+        ("one_point_line", PEDESTRIAN, "2", _coordinates((139.70, 35.68))),
+        ("line", PEDESTRIAN, "2", _coordinates((139.700, 35.680), (139.701, 35.681))),
+    ])
 
-    with pytest.raises(ValueError, match="point"):
-        await ingest_source(derive_conn, PROFILE, Source.JARTIC_REGULATION)
+    await ingest_source(derive_conn, PROFILE, Source.JARTIC_REGULATION)
+
+    keys = {row["natural_key"] for row in await derive_conn.fetch(
+        "SELECT natural_key FROM source_features WHERE source = $1", Source.JARTIC_REGULATION)}
+    assert keys == {"line"}
+    warned = " ".join(record.getMessage() for record in caplog.records if record.levelname == "WARNING")
+    assert "point" in warned and "one_point_line" in warned
