@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { turnBetween } from "@/lib/cardinalLabel";
 import { debugLog } from "@/lib/debugLog";
 import { createLiveValue, type LiveValue } from "@/lib/liveValue";
 import { countRideMetric } from "@/lib/rideMetrics";
@@ -88,7 +89,7 @@ export function useDeviceHeading(active: boolean): {
       // 向きのセンサーが無い端末でも、受け始めに値の無い北を基準にした出来事が1回届くので、方角が読めたときだけやめる。
       if (event.type === "deviceorientationabsolute") window.removeEventListener("deviceorientation", onOrientation);
       const current = heading.current();
-      if (current !== null && Math.abs(((next - current + 540) % 360) - 180) < MIN_HEADING_STEP_DEG) return;
+      if (current !== null && turnBetween(next, current) < MIN_HEADING_STEP_DEG) return;
       countRideMetric("headingUpdates");
       heading.set(next);
     }

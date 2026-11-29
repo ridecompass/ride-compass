@@ -38,7 +38,7 @@ import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { observeMapFrameTimes } from "@/lib/mapFrameLog";
 import { routeSide } from "@/lib/mapDisplay/sidePoints";
 import { segmentPath } from "@/lib/routeDistance";
-import type { StreetViewAim } from "@/lib/streetViewUrl";
+import type { PlacedAim } from "@/features/map/StreetViewAim/streetViewAim";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 
 interface MapViewProps {
@@ -107,9 +107,9 @@ interface MapViewProps {
   /** いまの「難所を色で見る」の周りの道の塗りが走行中の進む向きで決まる（方位磁針のボタンに印を付ける）。 */
   compassLinked: boolean;
   /** Street View を開く地点と向きの矢印。出さなければnull。 */
-  streetViewAim: StreetViewAim | null;
-  /** 矢印の点をつまんで動かした・つまみを回したとき。 */
-  onStreetViewAimChange: (aim: StreetViewAim) => void;
+  streetViewAim: PlacedAim | null;
+  /** 矢印の点をつまんで動かした・つまみを回した・離して道へ寄せたとき。 */
+  onStreetViewAimChange: (aim: PlacedAim) => void;
 }
 
 /** ルートの線を薄める境目の刻み（m）。走った距離が変わるたびに薄める所を動かすと、走っている間ずっと地図の中身を組み直して
@@ -165,8 +165,8 @@ export default function MapView({
     backToSegment,
   } = useMapPopups(selectionOwner, selectedRouteSegment, onRouteSegmentSelect);
   const mapCatalog = useMapCatalog(look.mapTheme);
-  // 詳細を見ている道。強調も scene の一部として当てる。
-  const inspectedShape = popup?.kind === "road" ? popup.shape : null;
+  // 詳細を見ている道か、Street View の矢印を寄せた道。強調も scene の一部として当てる。
+  const inspectedShape = popup?.kind === "road" ? popup.shape : (streetViewAim?.road ?? null);
   // 選んでいる区間（選んでいる候補の区間のときだけ）と、その形。
   const selectedRoute = routes.find((route) => route.id === selectedRouteId) ?? null;
   const selectedSegments = selectedRoute?.segments;

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
 
+import numpy as np
 import shapely
 
 from app.domain.cost_preference import CostPreference
@@ -23,6 +24,7 @@ from app.domain.road_features import (
     map_features_in,
     map_features_near,
     road_layer_values,
+    travel_directions,
 )
 from app.domain.timed_regulations import regulated_rows_within, regulation_variant
 from app.domain.model_settings import ModelSettings, current_model_settings
@@ -182,7 +184,7 @@ class RegionService:
         """押した所に近い道（近い順、最大`ROADS_AT_LIMIT`本）。道のタイルを読まずに道を押せるようにする。プロパティの材料は、
         路面タイルが塗るのと同じ道路網の配列のフィーチャーの値。"""
         with log_external_call("region:roads-at", z=z) as fields:
-            found, materials, shapes = await asyncio.to_thread(_roads_at, lon, lat, z, radius_m)
+            found, materials, shapes, (along, against) = await asyncio.to_thread(_roads_at, lon, lat, z, radius_m)
             names = await self._repository.get_way_names(sorted(set(found.way_ids))) if len(found) else {}
             fields["found"] = len(found)
         roads = []
@@ -192,7 +194,8 @@ class RegionService:
             properties = {ROAD_FEATURE_PROPERTIES["feature_key"]: key, ROAD_FEATURE_PROPERTIES["way_id"]: way_id,
                           **{ROAD_FEATURE_PROPERTIES[column]: value for column, value in (("name", name), ("ref", ref))
                              if value is not None}}
-            roads.append(RoadAt(properties={**properties, **materials.tile_properties(row)}, shape=shapes[row]))
+            roads.append(RoadAt(properties={**properties, **materials.tile_properties(row)}, shape=shapes[row],
+                                travel_along=bool(along[row]), travel_against=bool(against[row])))
         return roads
 
     async def get_client_config(self) -> ClientConfigResponse:
@@ -243,14 +246,14 @@ def _road_surface_features(network: RoadNetwork, z: int, bbox: BoundingBox, defi
 
 
 def _roads_at(lon: float, lat: float, z: int, radius_m: float
-              ) -> tuple[MapFeatures, FeatureMaterials, list[list[tuple[float, float]]]]:
+              ) -> tuple[MapFeatures, FeatureMaterials, list[list[tuple[float, float]]], tuple[np.ndarray, np.ndarray]]:
     """押した所に近い道のフィーチャー（`map_features_near`）と、路面タイルが塗るのと同じ材料と、タイルで切らない線の全体（経度,
-    緯度）。道路網を読むので、イベントループの外で呼ぶ。"""
+    緯度）と、線の順・逆に辿れるか（`travel_directions`）。道路網を読むので、イベントループの外で呼ぶ。"""
     network = road_network_store.current()
     found = map_features_near(network, z, lon, lat, radius_m, ROADS_AT_LIMIT)
     edge_rows, way_rows = feature_rows(network, found.way_ids, found.segment_indexes)
     shapes = [[(float(x), float(y)) for x, y in shapely.get_coordinates(line)] for line in feature_lines(network, found)]
-    return found, feature_materials(network, found.keys, edge_rows, way_rows), shapes
+    return found, feature_materials(network, found.keys, edge_rows, way_rows), shapes, travel_directions(network, found)
 
 
 class RoadInspectorService:

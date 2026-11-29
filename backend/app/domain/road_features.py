@@ -234,16 +234,30 @@ def _regulation_at(network: RoadNetwork, way_ids: Sequence[int], segment_indexes
     return CategoricalColumn(codes, vocab)
 
 
+def _forward_rows(network: RoadNetwork, way_ids: Sequence[int],
+                  segment_indexes: Sequence[int | None]) -> tuple[np.ndarray, np.ndarray]:
+    """フィーチャーごとの、道路網の配列の有向の行のうち順方向（形の始点から終点）の行の数と、行の数。道路網は生成が辿れる向きの
+    行だけを持つ。"""
+    start, stop = feature_row_ranges(network, way_ids, segment_indexes)
+    counts = stop - start
+    forward = np.asarray(network.edge_forward)[range_positions(start, counts)]
+    owner = np.repeat(np.arange(len(start)), counts)
+    return np.bincount(owner, weights=forward, minlength=len(start)), counts
+
+
+def travel_directions(network: RoadNetwork, features: MapFeatures) -> tuple[np.ndarray, np.ndarray]:
+    """フィーチャーごとに、生成が形の順（始点から終点）に辿れるか・逆に辿れるか。道1本のフィーチャーは、どれかの区間がその向きに
+    辿れれば真。上下線の片側のように一方通行の材料が偽の道も、辿れる向きだけが真になる。"""
+    along, counts = _forward_rows(network, features.way_ids, features.segment_indexes)
+    return along > 0, along < counts
+
+
 def _one_way(network: RoadNetwork, way_ids: Sequence[int], segment_indexes: Sequence[int | None], oneway: MaterialColumn,
              filtered: np.ndarray) -> CategoricalColumn:
     """フィーチャーごとに、生成が辿れる向き（道路網の配列の有向の行が全部順方向なら`ONE_WAY_ALONG`、全部逆向きなら
     `ONE_WAY_AGAINST`）。一方通行の材料が真の道だけに付け（上下線の片側は材料が偽）、0次ハードフィルタの道（`filtered`。生成が
     辿らない）と、向きの混ざる道1本には付けない。"""
-    start, stop = feature_row_ranges(network, way_ids, segment_indexes)
-    counts = stop - start
-    forward = np.asarray(network.edge_forward)[range_positions(start, counts)]
-    owner = np.repeat(np.arange(len(start)), counts)
-    along = np.bincount(owner, weights=forward, minlength=len(start))
+    along, counts = _forward_rows(network, way_ids, segment_indexes)
     one_way = (np.asarray(oneway) == 1) & ~filtered & (counts > 0)
     codes = np.where(one_way & (along == counts), 1, np.where(one_way & (along == 0), 2, 0)).astype(np.int16)
     return CategoricalColumn(codes, (None, ONE_WAY_ALONG, ONE_WAY_AGAINST))
