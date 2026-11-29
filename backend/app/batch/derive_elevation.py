@@ -26,22 +26,16 @@ https://github.com/graphhopper/graphhopper/blob/master/core/src/main/java/com/gr
 その値、2つなら経緯度の平面の距離で直線、3つなら3点を通る平面（ほぼ一直線なら一番離れた2点の直線）、4つ以上なら経緯度の距離の
 2乗に反比例する重みの平均を採る。
 
-標高の生データは`source_features`にタイル1枚=1行、`raster`として入っている。**面のまま
-持つ派生は作らない**——面を読む出口は「そのまま見せる」か「線へ落とす」のどちらかで、
-面のままの中間結果を要る相手がいない。
-
-**画素はDB内で引く。**画素をプロセスへ取り出さず、頂点のあるタイルをDBの中で1枚ずつ展開して引く。点の標高は、まわりの4画素の
-双線形補間にする（`infrastructure/source_models.py: dem_bilinear_corners_sql`）。
-
-同じ地点に複数の製品のタイルがありうる。どの製品の値を採るかは点ごとに決める
-（`infrastructure/dem_elevation.py: fill_elevations`）。頂点ごとに採った標高は表`_vertex_elev`に入り、行の無い頂点は値が無い。
+標高の生データは DB に入れず、取得が置いた標高タイルの PNG を点ごとに引く（`infrastructure/dem_elevation.py: fill_elevations`）。
+**面のまま持つ派生は作らない**——面を読む出口は「そのまま見せる」か「線へ落とす」のどちらかで、面のままの中間結果を要る相手がいない。
+頂点ごとに採った標高は表`_vertex_elev`に入り、行の無い頂点は値が無い。
 
 
-間引き方は`elevation_profile_sql`が持ち、閾値は較正値から渡す。このバッチは画素の引き方を
-組み立てるだけで、勾配の上限を持たない。
+間引き方は`elevation_profile_sql`が持ち、閾値は較正値から渡す。このバッチは勾配の上限を持たない。
 """
 
 import logging
+from collections import Counter
 from dataclasses import dataclass
 import math
 import time
@@ -55,7 +49,7 @@ from app.domain.tuning import (
     ELEVATION_PROFILE_TOLERANCE_ID,
     require_tuning,
 )
-from app.infrastructure.dem_elevation import fill_elevations, products_in_priority
+from app.infrastructure.dem_elevation import fill_elevations
 from app.infrastructure.source_models import WAYS_SOURCE_SQL
 
 logger = logging.getLogger("ridecompass.derive_elevation")
@@ -329,13 +323,11 @@ FROM ({elevation_profile_sql(_VERTEX_ELEVATIONS, "$1::float8")}) v
 """
 
 
-async def _fill_vertices(conn: asyncpg.Connection, products: list[tuple[str, int]],
-                         filled: dict[str, int]) -> tuple[int, int]:
-    """今の`_vertex`の点へ、製品を優先順に流して画素の値を`_vertex_elev`に引き、点の数と値の無い点の数を返す。`filled`へ
-    製品ごとの値の付いた点の数を足す。"""
+async def _fill_vertices(conn: asyncpg.Connection, filled: Counter[str]) -> tuple[int, int]:
+    """今の`_vertex`の点の標高を`_vertex_elev`に引き、点の数と値の無い点の数を返す。`filled`へ製品ごとの値の付いた点の数を足す。"""
     await conn.execute("ANALYZE _vertex")
     points = remaining = await conn.fetchval("SELECT count(*) FROM _vertex")
-    for product, count in (await fill_elevations(conn, "_vertex", "_vertex_elev", products)).items():
+    for product, count in (await fill_elevations(conn, "_vertex", "_vertex_elev")).items():
         filled[product] += count
         remaining -= count
     return points, remaining
@@ -418,8 +410,7 @@ async def _interpolate_inner_nodes(conn: asyncpg.Connection) -> int:
     return added
 
 
-async def _fix_structure_ends(conn: asyncpg.Connection, products: list[tuple[str, int]], fix: _StructureFix,
-                              ) -> tuple[int, int, int, int]:
+async def _fix_structure_ends(conn: asyncpg.Connection, fix: _StructureFix) -> tuple[int, int, int, int]:
     """橋・トンネルの頂点の置き換え（`_node_fix`）を、塊に分ける前に全部の区間で決める。構造物に接する頂点の数・
     端を置き換えた頂点の数・ガードで取り消した頂点の数・補った内側の頂点の数を返す。"""
     for sql in (_ENDPOINTS, "CREATE INDEX ON _endpoint (node_id)", "ANALYZE _endpoint",
@@ -435,7 +426,7 @@ async def _fix_structure_ends(conn: asyncpg.Connection, products: list[tuple[str
             break
     await conn.execute("ANALYZE _walk")
     await conn.execute(_STRUCTURE_PROBES, fix.ground_search_m)
-    await _fill_vertices(conn, products, dict.fromkeys((product for product, _ in products), 0))
+    await _fill_vertices(conn, Counter())
     await conn.execute(_CUTS)
     await conn.execute("CREATE INDEX ON _cut (start)")
     await conn.execute(_NODE_DEM)
@@ -452,13 +443,13 @@ async def _fix_structure_ends(conn: asyncpg.Connection, products: list[tuple[str
     return await conn.fetchval("SELECT count(*) FROM _structure_node"), fixed, rejected, inner
 
 
-async def _derive_chunk(conn: asyncpg.Connection, chunk: int, products: list[tuple[str, int]],
-                        profile_tolerance_m: float, fix: _StructureFix, filled: dict[str, int]) -> tuple[int, int, int]:
+async def _derive_chunk(conn: asyncpg.Connection, chunk: int, profile_tolerance_m: float, fix: _StructureFix,
+                        filled: Counter[str]) -> tuple[int, int, int]:
     """1つの塊の区間の標高を出して書き、その塊の点の数・値の無い点の数・書いた区間の数を返す。`filled`へ製品ごとの値の付いた
     点の数を足す。"""
     await conn.execute("DROP TABLE IF EXISTS _vertex")
     await conn.execute(_VERTICES, chunk)
-    points, remaining = await _fill_vertices(conn, products, filled)
+    points, remaining = await _fill_vertices(conn, filled)
     await conn.execute(_APPLY_STRUCTURE_FIXES)
     await conn.execute(_RAMP_STRUCTURE_ENDS, chunk, fix.ground_search_m)
     written = affected_rows(await conn.execute(_INSERT_ELEVATION, profile_tolerance_m))
@@ -468,22 +459,21 @@ async def _derive_chunk(conn: asyncpg.Connection, chunk: int, products: list[tup
 async def _derive_elevation(conn: asyncpg.Connection, profile_step_m: float, profile_tolerance_m: float,
                             fix: _StructureFix, chunk_points: int) -> None:
     started = time.perf_counter()
-    products = await products_in_priority(conn)
     await conn.execute("TRUNCATE edge_elevation")
     edges = await conn.fetchval("SELECT count(*) FROM road_edges")
     await conn.execute(_SHAPES, profile_step_m, chunk_points)
     await conn.execute("CREATE INDEX ON _shape (chunk)")
     await conn.execute("ANALYZE _shape")
-    structure_nodes, fixed, rejected, inner = await _fix_structure_ends(conn, products, fix)
+    structure_nodes, fixed, rejected, inner = await _fix_structure_ends(conn, fix)
     logger.info("標高: 橋・トンネルに接する頂点 %d点のうち、端の %d点を道に沿って%.0fm以内の地面の標高で直し（勾配が急になる"
                 " %d点は直さない）、内側の %d点を外へつながる頂点から補った / %.0f秒",
                 structure_nodes, fixed, fix.ground_search_m, rejected, inner, time.perf_counter() - started)
     chunks = [r["chunk"] for r in await conn.fetch("SELECT DISTINCT chunk FROM _shape ORDER BY chunk")]
     logger.info("標高: 区間 %d本を%d個の塊に分けた", edges, len(chunks))
-    filled = dict.fromkeys((product for product, _ in products), 0)
+    filled: Counter[str] = Counter()
     vertices = missing = updated = 0
     for done, chunk in enumerate(chunks, 1):
-        points, remaining, written = await _derive_chunk(conn, chunk, products, profile_tolerance_m, fix, filled)
+        points, remaining, written = await _derive_chunk(conn, chunk, profile_tolerance_m, fix, filled)
         vertices, missing, updated = vertices + points, missing + remaining, updated + written
         logger.info("標高: 塊 %d/%d・点 %d（値の無い点 %d）・区間 %d本を書いた / %.0f秒",
                     done, len(chunks), points, remaining, written, time.perf_counter() - started)

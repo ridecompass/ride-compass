@@ -130,8 +130,9 @@ STAGES: tuple[DeriveStage, ...] = (
     DeriveStage("counts", derive_counts, frozenset({Source.OSM_NODE, Source.OSM_WAY}),
                 ("topology", "nodes"), ("edge_counts",),
                 {"cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
-    # 標高の段は、道から区間が橋かトンネルかだけを読み、その値を区間ごとに表へ残す。
-    DeriveStage("elevation", derive_elevation, frozenset({Source.OSM_WAY, Source.DEM}), ("topology",), ("edge_elevation",),
+    # 標高の段は、道から区間が橋かトンネルかだけを読み、標高は置き場の標高タイル（取り込まないので作り直しの記録に無い）から引いて、
+    # その値を区間ごとに表へ残す。
+    DeriveStage("elevation", derive_elevation, frozenset({Source.OSM_WAY}), ("topology",), ("edge_elevation",),
                 {"profile_step_m": ELEVATION_PROFILE_STEP_ID, "profile_tolerance_m": ELEVATION_PROFILE_TOLERANCE_ID,
                  "structure_ground_search_m": STRUCTURE_GROUND_SEARCH_ID, "structure_slope_floor": STRUCTURE_SLOPE_FLOOR_ID}),
     DeriveStage("landcover", derive_landcover, frozenset({Source.LULC}), ("topology",), ("edge_landcover",),

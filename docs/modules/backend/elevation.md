@@ -2,7 +2,7 @@
 
 ## 責務
 
-国土地理院のDEMタイルから標高を取り、道の勾配を出す。取込・派生・経路の集計の3段に
+国土地理院のDEMタイルから標高を取り、道の勾配を出す。取得・派生・経路の集計の3段に
 分かれており、**実行時に国土地理院へ問い合わせる経路は持たない**。
 
 **対象ファイル**
@@ -10,17 +10,17 @@
 | レイヤー | ファイル |
 |---|---|
 | domain | `elevation_profile.py`（断面から所要時間の点の間と標高・勾配の要約を出す） |
-| infrastructure | `dem_elevation.py`（地点の標高を、取り込んだ標高タイルのまわりの4画素の双線形補間で、製品の優先の順に引く。値の無い点だけを次の製品で引く） |
-| batch | `source_adapters/gsi_dem_tile.py`（取込と取得。取得はプロファイルが挙げた製品ごとに全タイルを置き場へ写し、取込は写したタイルを製品ごとに読んでint32へ詰める。取込は配信元を叩かない）・`dem_tile_store.py`（写したタイルの置き場と、その製品に無いことの印）・`source_adapters/raster_wkb.py`（画素の並びをPostGISの`raster`へ包む）・`derive_elevation.py`（派生。区間の断面の点列を間引くSQL`derive_elevation.py: elevation_profile_sql`も持つ） |
+| infrastructure | `dem_elevation.py`（地点の標高を、置き場の標高タイルのまわりの4画素の双線形補間で、製品の優先の順に引く。値の無い点だけを次の製品で引く。DB の表の点を引いて一時の表へ入れる口と、走った地点を引く口も持つ）・`dem_tile_store.py`（写したタイルの置き場。配信元の本文をそのまま置く） |
+| batch | `source_adapters/gsi_dem_tile.py`（取得だけで、DB へは取り込まない。道の取込の後に、取り込んだ道が通るタイルだけを、プロファイルが挙げた製品ごとに置き場へ写す）・`derive_elevation.py`（派生。区間の断面の点列を間引くSQL`derive_elevation.py: elevation_profile_sql`も持つ） |
 
 ## 3段に分かれている
 
 ```
 国土地理院 DEMタイル（PNG、256×256。製品ごと）
-   │ source_adapters/gsi_dem_tile.py: 製品ごとにint32へ詰めて、製品×タイル1枚=1行
+   │ source_adapters/gsi_dem_tile.py: 道の取込の後に、道の通るタイルだけを製品ごとに写す
    ▼
-source_features(source='dem')          ← 生データ。取り直さない限り変わらない
-   │ derive_elevation.py: 区間を等しい間隔に分けた点で、点ごとに製品を選んで標高を双線形で読み、揺れを間引く
+置き場のPNG（dem_tile_store.py）        ← 取り直さない限り変わらない。DB へは写さない
+   │ derive_elevation.py: 区間を等しい間隔に分けた点で、点ごとに製品を選んで標高を双線形で読み（dem_elevation.py）、揺れを間引く
    ▼
 edge_elevation（断面の点の標高と位置）
    │ 道路網の配列を作るときに読み、要約（start/end・gain/loss・average・一番急な登りと下り）を出す
@@ -102,9 +102,12 @@ DEMが返すのは地表面の標高で、桁や坑道の高さではない—�
 欠損点を挟んでいることがある**——そのまま隣接扱いすると、欠損区間の実際の起伏が均された
 差として混入する。両端の標高は、値のある最初と最後の点。
 
-その製品の整備区域外のタイルは配信元が404を返す。取得は製品ごとに印を置き、取込はその
-製品のタイルを行として作らない。どの製品の行も無い地点に落ちる区間は標高を持たない。
-取込は、印も本文も無い（まだ試していない）タイルを製品ごとに数えてWARNINGで出す。
+その製品の整備区域外のタイルは配信元が404を返し、取得はそのタイルを置かない（区域外の数はログに出す）。どの製品のタイルも無い
+地点に落ちる区間は標高を持たない。
+
+**取るのは、取り込んだ道が通るタイルだけ**（道から1画素の内に掛かる隣のタイルを含む。4画素を隣のタイルから読むため）。標高を引く
+点は区間の断面の点で道の上にあるので、範囲を覆う全タイルを取ると、道の無い山や海のタイルが大半を占める。そのため、道から
+1画素より離れた地点（走った記録の点が道を外れた所等）は標高を持たない。道が増えた所のタイルは、次の取り直し（取込の後の取得）で入る。
 
 点の標高は、まわりの4画素の双線形補間で引く（値は画素の中心にあるとみなす。GraphHopper の`graph.elevation.interpolate: bilinear`と
 同じ置き方）。最寄りの1画素で引くと、5m おきに拾う点が画素の境をまたぐたびに値が段で変わり、間引きはその段を残すので、平らな道に
@@ -135,23 +138,18 @@ DEMが返すのは地表面の標高で、桁や坑道の高さではない—�
 材料がそのまま持っているため、ここでDBへ問い合わせ直さない。道の窓は押した区間の登りをこれで足す。値が1つも無ければNone
 （0mと「標高が取れなかった」を分ける）。
 
-## タイルの読み方（`batch/source_adapters/gsi_dem_tile.py`）
+## タイルの読み方（`infrastructure/dem_elevation.py`）
 
-画素の詰め方を持つ。配信元のパスは`infrastructure/gsi_dem_png.py: gsi_dem_png_path`、製品の順と配信元が公表する最大ズームは
+配信元のパスは`infrastructure/gsi_dem_png.py: gsi_dem_png_path`、製品の順と配信元が公表する最大ズームは
 `domain/gsi_tiles.py`が持ち、地図の陰影も同じものを読む。どの製品を取るかは`source_profile.yaml`が持ち、ズームが配信元の最大と
-違えば取込の前に止まる（`batch/source_adapters/gsi_dem_tile.py: DemGrid`）。
+違えば取得の前に止まる（`batch/source_adapters/gsi_dem_tile.py: DemGrid`）。
 
-タイルはPNG形式（256×256。画素の色に0.01m単位の標高を符号化し、欠測は決め打ちの色）で、取込は
-画素を標高へ戻し、int32（0.01m単位）へ詰めてPostGISの`raster`（`rast`列）へ入れる。画素の読み方は
-`infrastructure/gsi_dem_png.py: read_gsi_dem_png`が持ち、地図の陰影のタイルの変換と共有する。配信元のテキスト形式は更新が
-止まっているので取らない（https://maps.gsi.go.jp/development/ichiran.html の備考）。位置・画素の大きさ・型・
-欠測値は`raster`の値自身が持ち、`raster`が持てない尺度と、画素の番地を出すのに要る幅だけを
-`attrs`へ書く（`raster`から幅を読むと、そのたびに画素が実体化される）。
+タイルはPNG形式（256×256。画素の色に0.01m単位の標高を符号化し、欠測は決め打ちの色）で、置き場には配信元の本文をそのまま置き、
+引くときに画素を標高へ戻す。画素の読み方は`infrastructure/gsi_dem_png.py: read_gsi_dem_png`が持ち、地図の陰影のタイルの変換と
+共有する。配信元のテキスト形式は更新が止まっているので取らない（https://maps.gsi.go.jp/development/ichiran.html の備考）。
 
-取込の記録（`source_runs.origin`の`tiles_last_modified`）には、読んだタイルの配信元での最終更新のうち一番新しいものを残す。
-取得がタイルのファイルの更新時刻を配信元の`Last-Modified`にして置き、取込はそれを読む。配信元は標高の製品の更新を
-タイルの単位で一覧にしておらず（タイルの目録`mokuroku.csv.gz`も標高の製品には無い）、手元が配信元より古いかは、
-この時刻と配信元のタイルの`Last-Modified`を比べて言う。
+派生は、区間の断面の点をDBから二進の`COPY`で出して置き場のタイルで引き、引いた値を同じく`COPY`で一時の表へ戻して、SQLの続きで
+使う（`infrastructure/dem_elevation.py: fill_elevations`）。標高は取り込まないので、作り直しの記録（`source_runs`）に標高の回は残らない。
 
 ### 製品ごとの性質（配信元の仕様、コードからは導けない）
 

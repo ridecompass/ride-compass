@@ -5,7 +5,7 @@ set -euo pipefail
 
 # 稼働中のbackendとは別のコンテナで、メモリの上限を付けて打つ（上限を使い切っても止まるのはこのコンテナだけ）。
 # 名前を決めて付けるので、前の回のコンテナが残っていれば起動が断られ、2回が重ならない。
-# 3段を1つのコンテナの中で順に打ち、どれかが落ちたらそこで止める（後ろの段は前の段の結果を読む）。
+# 段を1つのコンテナの中で順に打ち、どれかが落ちたらそこで止める（後ろの段は前の段の結果を読む）。
 # ログはVMのjournalへ送り、コンテナが消えたあとも読めるようにする。
 docker run --rm \
   --name ridecompass-source-refresh \
@@ -19,6 +19,7 @@ docker run --rm \
   sh -c 'set -e
     python -m app.batch.fetch_cli --all
     python -m app.batch.ingest_cli --all
+    python -m app.batch.fetch_cli --after-ingest
     python -m app.batch.derive_cli'
 
 # 通った時刻を、backendのコンテナが`data/`として見るディレクトリへ書く。`/health`が経過時間を返し、

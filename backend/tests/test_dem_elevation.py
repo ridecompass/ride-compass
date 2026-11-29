@@ -1,6 +1,6 @@
-"""地点の標高の引き方（`infrastructure/dem_elevation.py: fill_elevations`）。
+"""地点の標高の引き方（`infrastructure/dem_elevation.py: elevations_at`と、DB の表の点へ入れる`fill_elevations`）。
 
-点の標高が、まわりの4画素の双線形補間になることを、値を決めたタイルで見る。z15 の2×2枚のタイルに、上の製品は画素の
+点の標高が、まわりの4画素の双線形補間になることを、置き場に値を決めたタイルを置いて見る。z15 の2×2枚のタイルに、上の製品は画素の
 番地の1次式（平面）の値を置く——双線形補間は平面を正しく戻すので、点の位置での平面の値と一致すれば、タイルの中でも境を
 またいでも4画素と重みが合っている。最寄りの1画素で引くと、画素の中心でない点は平面から外れる（平らでない道に段が出る）。
 
@@ -9,19 +9,13 @@
 - 走った記録の地点の標高を GPX へ書くこと → `test_ride_track_routes.py`
 """
 
-import asyncpg
+import numpy as np
 import pytest
-import pytest_asyncio
 
 from app.domain.gsi_tiles import PRODUCT_PRIORITY
 from app.domain.region import BoundingBox, tile_bounds_lonlat, tile_position
-from app.infrastructure.dem_elevation import fill_elevations, products_in_priority
-from tests.conftest import empty_ingested_tables
-from tests.source_ingest import dem_tile_records, ingest_records
-
-# moduleスコープのderive_conn（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
-# loop_scope="module"が必須。
-pytestmark = pytest.mark.asyncio(loop_scope="module")
+from app.infrastructure.dem_elevation import elevations_at, fill_elevations
+from tests.source_ingest import store_dem_tiles
 
 #: 2×2枚のタイルの左上のタイル。画素の番地は、このタイルの左上の角からの画素の数で言う。
 ZOOM, X, Y = 15, 29100, 12902
@@ -79,47 +73,39 @@ CASES = (
 )
 
 
-@pytest_asyncio.fixture(loop_scope="module")
-async def dem_conn(derive_conn):
-    await empty_ingested_tables(derive_conn)
+@pytest.fixture
+def tiles(dem_tile_root):
+    """2×2枚のタイルを、上と下の製品の両方で置き場に置く。"""
     west, south = tile_bounds_lonlat(ZOOM, X, Y + 1).min_longitude, tile_bounds_lonlat(ZOOM, X, Y + 1).min_latitude
     east, north = tile_bounds_lonlat(ZOOM, X + 1, Y).max_longitude, tile_bounds_lonlat(ZOOM, X + 1, Y).max_latitude
     inset = 1e-6
     area = BoundingBox(min_latitude=south + inset, min_longitude=west + inset,
                        max_latitude=north - inset, max_longitude=east - inset)
-    await ingest_records("dem", [*dem_tile_records(UPPER, ZOOM, area, _upper),
-                                 *dem_tile_records(LOWER, ZOOM, area, _lower)], conn=derive_conn)
-    return derive_conn
+    store_dem_tiles(UPPER, ZOOM, area, _upper)
+    store_dem_tiles(LOWER, ZOOM, area, _lower)
 
 
-async def _elevations(conn: asyncpg.Connection, points) -> list[float | None]:
-    async with conn.transaction():
-        await conn.execute("CREATE TEMP TABLE _point (vid bigint, lon float8, lat float8) ON COMMIT DROP")
-        await conn.executemany("INSERT INTO _point VALUES ($1, $2, $3)",
-                               [(i, *_point(u, v)) for i, (u, v) in enumerate(points)])
-        await fill_elevations(conn, "_point", "_elev", await products_in_priority(conn))
-        got = {r["vid"]: r["elev"] for r in await conn.fetch("SELECT vid, elev FROM _elev")}
-    return [got.get(i) for i in range(len(points))]
+def test_a_point_takes_the_bilinear_value_of_the_four_pixels_around_it(tiles):
+    lon, lat = np.array([_point(*position) for position, _ in CASES]).T
+    got, _ = elevations_at(lon, lat)
+    assert [None if np.isnan(e) else float(e) for e in got] == [
+        None if expected is None else pytest.approx(expected, abs=1e-6) for _, expected in CASES]
 
 
-async def test_a_point_takes_the_bilinear_value_of_the_four_pixels_around_it(dem_conn):
-    got = await _elevations(dem_conn, [position for position, _ in CASES])
-    assert got == [None if expected is None else pytest.approx(expected, abs=1e-6) for _, expected in CASES]
-
-
-async def test_calling_it_again_in_one_transaction_reuses_the_tables_instead_of_piling_files_on_disk(dem_conn):
+# moduleスコープのderive_conn（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
+# loop_scope="module"が必須。
+@pytest.mark.asyncio(loop_scope="module")
+async def test_calling_it_again_in_one_transaction_reuses_the_table_instead_of_piling_files_on_disk(tiles, derive_conn):
     """取引の中で消した表のファイルは取引の終わりまで残る——呼ぶたびに作り直すと、塊の数だけディスクに積もる。"""
-    tables = ("_elev", "_dem_point_pixel")
-    filenodes = "SELECT " + ", ".join(f"pg_relation_filenode('{t}')" for t in tables)
+    filenode = "SELECT pg_relation_filenode('_elev')"
     (first, _), (second, second_value) = CASES[0], CASES[1]
-    async with dem_conn.transaction():
-        await dem_conn.execute("CREATE TEMP TABLE _point (vid bigint, lon float8, lat float8) ON COMMIT DROP")
-        products = await products_in_priority(dem_conn)
-        await dem_conn.execute("INSERT INTO _point VALUES (0, $1, $2)", *_point(*first))
-        await fill_elevations(dem_conn, "_point", "_elev", products)
-        before = await dem_conn.fetchrow(filenodes)
-        await dem_conn.execute("TRUNCATE _point")
-        await dem_conn.execute("INSERT INTO _point VALUES (1, $1, $2)", *_point(*second))
-        await fill_elevations(dem_conn, "_point", "_elev", products)
-        assert await dem_conn.fetchrow(filenodes) == before
-        assert [tuple(r) for r in await dem_conn.fetch("SELECT vid, elev FROM _elev")] == [(1, pytest.approx(second_value, abs=1e-6))]
+    async with derive_conn.transaction():
+        await derive_conn.execute("CREATE TEMP TABLE _point (vid bigint, lon float8, lat float8) ON COMMIT DROP")
+        await derive_conn.execute("INSERT INTO _point VALUES (0, $1, $2)", *_point(*first))
+        await fill_elevations(derive_conn, "_point", "_elev")
+        before = await derive_conn.fetchval(filenode)
+        await derive_conn.execute("TRUNCATE _point")
+        await derive_conn.execute("INSERT INTO _point VALUES (1, $1, $2)", *_point(*second))
+        await fill_elevations(derive_conn, "_point", "_elev")
+        assert await derive_conn.fetchval(filenode) == before
+        assert [tuple(r) for r in await derive_conn.fetch("SELECT vid, elev FROM _elev")] == [(1, pytest.approx(second_value, abs=1e-6))]

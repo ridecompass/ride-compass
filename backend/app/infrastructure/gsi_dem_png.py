@@ -23,7 +23,7 @@ from app.domain.terrain_rgb import TERRAIN_RGB_BASE_M, TERRAIN_RGB_UNIT_M
 _GSI_NO_DATA = 1 << 23
 _GSI_WRAP = 1 << 24
 # 地理院の値の単位（m）。Terrain-RGBの刻み（0.1m）より細かいため、詰め直すとき丸める。
-_GSI_UNIT_M = 0.01
+GSI_UNIT_M = 0.01
 _TERRAIN_RGB_MAX = _GSI_WRAP - 1
 
 
@@ -45,7 +45,7 @@ def read_gsi_dem_png(png: bytes) -> tuple[np.ndarray, np.ndarray]:
 
 def terrain_rgb_png(signed: np.ndarray, missing: np.ndarray) -> bytes:
     """地理院の標高の格子（`read_gsi_dem_png`の2つの格子。製品を重ねて埋めたものでもよい）をTerrain-RGBのPNGにする。"""
-    meters = np.where(missing, 0.0, signed * _GSI_UNIT_M)
+    meters = np.where(missing, 0.0, signed * GSI_UNIT_M)
 
     encoded = np.rint((meters - TERRAIN_RGB_BASE_M) / TERRAIN_RGB_UNIT_M).astype(np.int64)
     encoded = np.clip(encoded, 0, _TERRAIN_RGB_MAX)

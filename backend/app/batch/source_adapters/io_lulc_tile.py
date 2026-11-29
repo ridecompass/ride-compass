@@ -127,7 +127,7 @@ async def read_lulc_tiles(spec: SourceSpec, profile: SourceProfile, inputs: Adap
             attrs={"z": zoom, "x": x, "y": y, "width": width},
             rast=tile_raster_wkb(
                 classes.tobytes(), zoom=zoom, x=x, y=y,
-                width=width, height=height, dtype="uint8", nodata=0),
+                width=width, height=height, nodata=0),
         )
     if uncovered:
         logger.info("ラスタが覆っていないタイル: %d枚", uncovered)

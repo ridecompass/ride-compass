@@ -3,7 +3,7 @@
 アダプタが持つのは「外部の形を開いて1件ずつ返す」ことだけである。ステージング・
 差し替え・run記録・パーティションの選択・絞り込みの宣言の記録は、すべてこのモジュールが
 引き受ける。ソースを足すときに書くのはアダプタ（`source_adapters/__init__.py`で読み込んで登録する。入力を上流から取るなら、取得
-（`Fetcher`）も一緒に登録する）と`source_profile.yaml`のエントリで、この経路も取得の入口も書き換えない。派生・読み手がそのソースを名指して読むなら、
+（`Fetcher`）も一緒に登録する。取って置くだけで取り込まないなら`register_fetch_only`で取得だけを登録する）と`source_profile.yaml`のエントリで、この経路も取得の入口も書き換えない。派生・読み手がそのソースを名指して読むなら、
 `infrastructure/source_models.py: Source`にも名前を足す。
 
 ジオメトリはアダプタからWKBで受け取る。点・線・面を同じ経路へ載せるためで、形ごとに
@@ -29,7 +29,7 @@ import asyncpg
 from sqlalchemy.orm import InstrumentedAttribute
 
 from app.batch.common import PROGRESS_INTERVAL_SECONDS, SOURCE_DATA_LOCK, format_progress
-from app.batch.source_profile import NoFields, SourceProfile, SourceSpec
+from app.batch.source_profile import NoFields, SourceProfile, SourceProfileError, SourceSpec
 from app.infrastructure.source_models import SourceRunStatus
 
 logger = logging.getLogger("ridecompass.ingest")
@@ -92,16 +92,19 @@ class Fetcher:
     #: 取得の置き場（ディレクトリかファイル）。入口が取る前に消し、手元に前のものがあっても取り直させる。
     #: 呼ぶたびに読むのは、置き場がモジュールの名前（テストが差し替える）と設定から決まるため。
     store: Callable[[], tuple[Path, ...]]
+    #: 取込が入れた行（道の形等）を読んで、何を取るかを決める取得。取得の入口は取込の後の回にだけ流す。
+    after_ingest: bool = False
 
 
 @dataclass(frozen=True)
 class RegisteredAdapter[I: AdapterInputs]:
-    read: SourceAdapter[I]
+    #: 行を読む実装。取って置くだけで DB へ取り込まないソースは持たない（取込の入口が断る）。
+    read: SourceAdapter[I] | None
     #: プロファイルの`rows`/`grid`の型。読み込みはこのフィールドにある欄だけを受け付ける。
     rows: type
     grid: type
     #: 読む入力。取込が求めて読み手へ渡す。
-    inputs: InputsOf[I]
+    inputs: InputsOf[I] | None
     #: このアダプタのソースの行が必ず持つ列（`SourceFeatureRow`の空を許す列）。取込が区画を作るときに
     #: NOT NULLで張り、`scripts/schema_gap.py`が実DBの区画と比べる。
     required: tuple[InstrumentedAttribute[Any], ...] = ()
@@ -123,6 +126,18 @@ def register_adapter[I: AdapterInputs](name: str, *, inputs: InputsOf[I], rows: 
         return fn
 
     return decorate
+
+
+def register_fetch_only(name: str, *, grid: type, fetcher: Fetcher) -> None:
+    """取って置くだけで、DB へ取り込まないソースのアダプタを登録する。置いたものは読み手が置き場から直に読む。"""
+    if name in ADAPTERS:
+        raise ValueError(f"アダプタ名が重複しています: {name}")
+    ADAPTERS[name] = RegisteredAdapter(read=None, rows=NoFields, grid=grid, inputs=None, fetcher=fetcher)
+
+
+def ingests(spec: SourceSpec) -> bool:
+    """そのソースを DB へ取り込むか。"""
+    return ADAPTERS[spec.adapter].read is not None
 
 
 def _file_origin(path: Path) -> dict[str, Any]:
@@ -221,8 +236,11 @@ async def ingest_source(
 async def _ingest(conn: asyncpg.Connection, profile: SourceProfile, source_name: str) -> int:
     spec = profile.source(source_name)
     registered = ADAPTERS[spec.adapter]
+    read, inputs_of = registered.read, registered.inputs
+    if read is None or inputs_of is None:
+        raise SourceProfileError(f"{source_name} は取り込まないソースです（取得が置いた置き場を読み手が直に読む）")
 
-    inputs = registered.inputs(spec, profile)
+    inputs = inputs_of(spec, profile)
     await _ensure_partition(conn, spec)
     origin = inputs.origin()
     run_id = await _open_run(conn, spec, profile)
@@ -232,7 +250,7 @@ async def _ingest(conn: asyncpg.Connection, profile: SourceProfile, source_name:
     async def rows() -> AsyncIterator[tuple[str, bytes, str, bytes | None, bytes | None]]:
         nonlocal written
         last_report = started
-        async for record in registered.read(spec, profile, inputs, origin):
+        async for record in read(spec, profile, inputs, origin):
             written += 1
             now = time.perf_counter()
             if now - last_report >= PROGRESS_INTERVAL_SECONDS:

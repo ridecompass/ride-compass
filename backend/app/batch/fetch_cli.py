@@ -3,8 +3,10 @@
     .venv\\Scripts\\python.exe -m app.batch.fetch_cli --all
     .venv\\Scripts\\python.exe -m app.batch.fetch_cli --source accident
     .venv\\Scripts\\python.exe -m app.batch.fetch_cli --all --profile path/to/profile.yaml
+    .venv\\Scripts\\python.exe -m app.batch.fetch_cli --after-ingest
 
 ソースごとの取り方は、取込と同じアダプタの登録（`ingest.py: Fetcher`）が持つ。ソースを足しても、この入口は書き換えない。
+`--all`は取込の前に取るものを、`--after-ingest`は取込が入れた行を読んで取るもの（`ingest.py: Fetcher.after_ingest`）を取る。
 
 **取ってから、今回置かなかった前のものを消す。** 手元に前のファイルがあっても毎回上流から取り直し、置き場は取っている間も
 前のもので埋まったままにする（置き場は取っている間も読まれうるので、空にも半分にもしない）。取り終えたら、取る前からあって
@@ -27,7 +29,7 @@ import httpx
 
 from app.batch.common import FETCH_RECORD_NAME, FetchError, configure_cli_logging
 from app.batch.ingest import ADAPTERS
-from app.batch.source_profile import SourceProfile, load_source_profile
+from app.batch.source_profile import SourceProfile, SourceSpec, load_source_profile
 
 logger = logging.getLogger("ridecompass.fetch_cli")
 
@@ -68,6 +70,11 @@ def _remove_unplaced(before: dict[Path, tuple[int, int]]) -> int:
     return len(unplaced)
 
 
+def _after_ingest(spec: SourceSpec) -> bool:
+    fetcher = ADAPTERS[spec.adapter].fetcher
+    return fetcher is not None and fetcher.after_ingest
+
+
 def fetch_sources(profile: SourceProfile, source_names: list[str]) -> None:
     """`source_names`のソースを宣言の並び順に取り、置き場ごとに今回置かなかった前のものを消す。取得を持たないアダプタのソースは飛ばす。"""
     names = set(source_names)
@@ -102,14 +109,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="外部ソースの入力を上流から取り直す")
     parser.add_argument("--source", action="append", default=[])
     parser.add_argument("--all", action="store_true")
+    parser.add_argument("--after-ingest", action="store_true")
     parser.add_argument("--profile", default=None, type=Path)
     args = parser.parse_args()
-    if not args.all and not args.source:
-        parser.error("--all か --source を渡す")
+    if sum((args.all, args.after_ingest, bool(args.source))) != 1:
+        parser.error("--all・--after-ingest・--source のどれか1つを渡す")
 
     def start() -> None:
         profile = load_source_profile(args.profile)
-        fetch_sources(profile, [spec.name for spec in profile.sources] if args.all else args.source)
+        if args.source:
+            fetch_sources(profile, args.source)
+        else:
+            fetch_sources(profile, [spec.name for spec in profile.sources if _after_ingest(spec) == args.after_ingest])
 
     return run_fetch_cli(start, logger=logger)
 

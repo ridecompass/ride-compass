@@ -1,7 +1,7 @@
 """`batch/fetch_cli.py`——取得の入口。
 
 入口は`fetch_sources`と`main`。見るのは、アダプタの登録に取得を足したソースを入口が書き換えなしに宣言の並び順で取り、
-取得を持たないソースを飛ばすことと、上流から取り直してから今回置かなかった前のものを消すことと、取れなければ落ちずに失敗の終了コードを返すこと。
+取得を持たないソースを飛ばすことと、取込の前の回と後の回で取るソースを分けることと、上流から取り直してから今回置かなかった前のものを消すことと、取れなければ落ちずに失敗の終了コードを返すこと。
 取り直しは本物のアダプタ（警察庁の本票CSV）で、配布元の応答（`respx_mock`）と置き場だけを差し替えて見る。
 
 ここで見ないもの:
@@ -117,6 +117,28 @@ def test_refetches_from_the_upstream_even_when_a_previous_file_is_in_the_store(t
 
     assert previous.read_bytes() == whole
     assert sorted(p.name for p in tmp_path.iterdir()) == sorted([previous.name, FETCH_RECORD_NAME])
+
+
+@pytest.mark.parametrize(("flag", "fetched"), [("--all", ["before"]), ("--after-ingest", ["after"])])
+def test_the_run_after_ingest_fetches_only_the_sources_that_read_ingested_rows(tmp_path: Path, monkeypatch, flag, fetched):
+    """取込の前の回は、取込が入れた行を読む取得を飛ばし（読む行がまだ入っていない）、取込の後の回はそれだけを取る（取込の前に
+    取るものを二度取らない）。"""
+    seen: list[str] = []
+
+    def fetch(spec: SourceSpec, profile: SourceProfile) -> None:
+        seen.append(spec.name)
+
+    _register(monkeypatch, "given_before", Fetcher(fetch, lambda: (tmp_path / "before",)))
+    _register(monkeypatch, "given_after", Fetcher(fetch, lambda: (tmp_path / "after",), after_ingest=True))
+    path = tmp_path / "profile.yaml"
+    path.write_text(yaml.safe_dump({
+        "target": {"bbox": [35.0, 139.0, 36.0, 140.0]},
+        "sources": [{"name": "after", "adapter": "given_after"}, {"name": "before", "adapter": "given_before"}],
+    }), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["fetch_cli", flag, "--profile", str(path)])
+
+    assert main() == 0
+    assert seen == fetched
 
 
 @pytest.mark.parametrize("failure", [
