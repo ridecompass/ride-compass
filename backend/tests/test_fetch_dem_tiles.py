@@ -76,10 +76,10 @@ async def test_only_the_tiles_a_road_passes_are_fetched_and_stored_per_product(
     expected = {(product, zoom, x, y) for product, zoom in profile.source("dem").grid.products.items()
                 for x, y in road_tiles[zoom]}
     assert sorted(requested) == sorted(expected)
-    stored = {tile for tile in expected if dem_tile_store.is_stored(dem_tile_root, *tile)}
-    assert stored == {tile for tile in expected if tile[0] in SERVED}
-    for tile in stored:
-        assert dem_tile_store.read_tile(dem_tile_root, *tile) == _body(*tile)
+    served = {tile for tile in expected if tile[0] in SERVED}
+    assert {tile for tile in expected if dem_tile_store.is_stored(dem_tile_root, *tile)} == served
+    assert {tile: dem_tile_store.read_tile(dem_tile_root, *tile) for tile in served} == {
+        tile: _body(*tile) for tile in served}
 
 
 @pytest.mark.parametrize("products", [{"dem5a": 14}, {"dem1a": 17}], ids=["配信元の最大と違うズーム", "知らない製品"])

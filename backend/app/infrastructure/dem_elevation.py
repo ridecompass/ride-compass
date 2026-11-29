@@ -21,12 +21,10 @@ from numpy.typing import NDArray
 from app.domain.gsi_tiles import DEM_PRODUCT_MAX_ZOOM, PRODUCT_PRIORITY
 from app.domain.region import MAX_MERCATOR_LATITUDE, tile_position
 from app.infrastructure import dem_tile_store
-from app.infrastructure.gsi_dem_png import read_gsi_dem_png
+from app.infrastructure.gsi_dem_png import GSI_UNIT_M, read_gsi_dem_png
 
 #: 1枚の一辺の画素数。配信元の仕様（https://maps.gsi.go.jp/development/demtile.html）。
 DEM_TILE_SIZE = 256
-#: 配信元の値の単位（m）の逆数。0.01m 単位の整数を m へ戻す。
-_UNITS_PER_M = 100.0
 
 
 def _tile_elevations(product: str, zoom: int, x: int, y: int) -> NDArray[np.float64] | None:
@@ -35,7 +33,7 @@ def _tile_elevations(product: str, zoom: int, x: int, y: int) -> NDArray[np.floa
     if not dem_tile_store.is_stored(root, product, zoom, x, y):
         return None
     signed, missing = read_gsi_dem_png(dem_tile_store.read_tile(root, product, zoom, x, y))
-    return np.where(missing, np.nan, signed / _UNITS_PER_M)
+    return np.where(missing, np.nan, signed * GSI_UNIT_M)
 
 
 def _bilinear(product: str, zoom: int, lon: NDArray[np.float64], lat: NDArray[np.float64]) -> NDArray[np.float64]:

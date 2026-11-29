@@ -123,16 +123,16 @@ async def _road_tiles(conn: asyncpg.Connection, zoom: int) -> list[tuple[int, in
 async def _fetch_products(spec: SourceSpec) -> None:
     conn = await asyncpg.connect(asyncpg_dsn(settings.database_url))
     try:
-        tiles_of = {int(zoom): await _road_tiles(conn, int(zoom)) for zoom in set(spec.grid.products.values())}
+        tiles_of = {zoom: await _road_tiles(conn, zoom) for zoom in set(spec.grid.products.values())}
     finally:
         await conn.close()
     async with httpx.AsyncClient() as client:
         for product, zoom in spec.grid.products.items():
-            tiles = tiles_of[int(zoom)]
+            tiles = tiles_of[zoom]
             logger.info("標高タイル: product=%s zoom=%d 道の通る%d枚 / 置き場 %s",
                         product, zoom, len(tiles), dem_tile_store.TILE_ROOT)
             started = time.perf_counter()
-            counts = await _fetch_product(client, str(product), int(zoom), tiles)
+            counts = await _fetch_product(client, product, zoom, tiles)
             logger.info("完了 product=%s zoom=%d: %s / %.1f秒", product, zoom,
                         " / ".join(f"{k} {v:,}" for k, v in counts.items()), time.perf_counter() - started)
 
