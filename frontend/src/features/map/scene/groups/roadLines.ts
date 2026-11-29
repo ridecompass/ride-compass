@@ -117,15 +117,12 @@ function solidFilter(layer: RoadMapLayerView, hiddenKeys: readonly string[]): Fi
 }
 
 /** 塗る段ごとの、色とその段の行に当たる道の条件（強い段から。行の無い段は無い）。どの行にも当たらない道は塗らない。 */
-function avoidanceConditions(
-  choice: AvoidanceChoice,
-  skipped: ReadonlySet<string> = new Set(),
-): readonly (readonly [string, unknown])[] {
+function avoidanceConditions(choice: AvoidanceChoice): readonly (readonly [string, unknown])[] {
   return [...choice.levels].reverse().flatMap(({ key: level, color }) => {
-    // タイルのプロパティごとに、この段にした値（プロパティ1つにつき比べ1つ）。`skipped`の見出しの行は塗らない。
+    // タイルのプロパティごとに、この段にした値（プロパティ1つにつき比べ1つ）。
     const classKeys = new Map<string, string[]>();
     for (const row of choice.rows) {
-      if (row.level === level && !skipped.has(row.section)) {
+      if (row.level === level) {
         classKeys.set(row.section, [...(classKeys.get(row.section) ?? []), row.classKey]);
       }
     }
