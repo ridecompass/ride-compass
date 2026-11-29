@@ -1,14 +1,14 @@
 """`batch/source_adapters/osm_pbf.py`——OSMのPBFのアダプタ。
 
-入口はノードのソースの取込（`read_osm_nodes`）と、wayの条件の型（`OsmWayRows`）。ノードは、本物のプロファイル
-（`source_profile.yaml`）で手で書いたOSMのファイルを読む。差し替えるのは読むファイルの置き場だけ。
-見るのは、ノードのソースが採る点（道の頂点・道の外の補給・休憩の点と面）と、道の種別を含まない条件を断ること。
+入口はwayとノードのソースの取込（`read_osm_ways`・`read_osm_nodes`）と、wayの条件の型（`OsmWayRows`）。取込は、本物の
+プロファイル（`source_profile.yaml`）で手で書いたOSMのファイルを読む。差し替えるのは読むファイルの置き場だけ。
+見るのは、wayのソースが出す行（形・参照ノードの並び・参照ノードの欠けた道を落とすこと）と、ノードのソースが採る点
+（道の頂点・道の外の補給・休憩の点と面）と、道の種別を含まない条件を断ること。
 補給・休憩かの判定（`domain/traffic.py: has_supply_poi_tag`）の空白・大文字の揃えと、何を売るかによらない自販機も、
 ほかに通すテストが無いのでここで通す。
 
 ここで見ないもの:
-- wayのソースの取込（`read_osm_ways`）→ どのテストも通さない（派生の段のテストは`tests/source_ingest.py`で
-  アダプタを差し替えて入れる）
+- 要るノードの位置だけを持つこと → `test_pbf_source.py`
 """
 
 import asyncio
@@ -19,7 +19,7 @@ from xml.sax.saxutils import quoteattr
 
 import pytest
 import shapely
-from shapely.geometry import Polygon
+from shapely.geometry import Point, Polygon
 
 from app.batch.source_adapters import osm_pbf
 from app.batch.source_adapters.osm_pbf import OsmWayRows
@@ -55,6 +55,8 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
     1: ([1, 3], {"highway": "residential"}),
     2: ([4, 5], {"highway": "footway"}),
     3: ([20, 21, 22, 23, 20], {"building": "yes", "amenity": "toilets", "name": "公衆便所"}),
+    # ファイルに無いノード（99）を参照する道。抽出ファイルの境界で起きる。
+    4: ([1, 99], {"highway": "residential"}),
 }
 
 
@@ -77,7 +79,7 @@ def _write_osm(path: Path) -> None:
                     encoding="utf-8")
 
 
-async def _read(tmp_path: Path, monkeypatch) -> dict[str, tuple[shapely.Geometry, dict[str, str]]]:
+def _profile(tmp_path: Path, monkeypatch):
     _write_osm(tmp_path / "scene.osm")
     monkeypatch.setattr(osm_pbf, "DATA_DIR", tmp_path)
     profile = load_source_profile(None)
@@ -85,7 +87,11 @@ async def _read(tmp_path: Path, monkeypatch) -> dict[str, tuple[shapely.Geometry
         dataclasses.replace(spec, rows=dataclasses.replace(spec.rows, file="scene.osm"))
         if spec.name == "osm_way" else spec
         for spec in profile.sources)
-    profile = dataclasses.replace(profile, sources=sources)
+    return dataclasses.replace(profile, sources=sources)
+
+
+async def _read(tmp_path: Path, monkeypatch) -> dict[str, tuple[shapely.Geometry, dict[str, str]]]:
+    profile = _profile(tmp_path, monkeypatch)
     node = profile.source("osm_node")
     records = [r async for r in osm_pbf.read_osm_nodes(
         node, profile, osm_pbf.osm_node_inputs(node, profile), {})]
@@ -94,12 +100,34 @@ async def _read(tmp_path: Path, monkeypatch) -> dict[str, tuple[shapely.Geometry
     return {r.natural_key: (shapely.from_wkb(r.geom_wkb), r.attrs) for r in records}
 
 
+def _position(node_id: int) -> tuple[float, float]:
+    """ノードの（経度, 緯度）。OSMの座標は1e-7度の整数なので、その刻みへ丸める。"""
+    dlat, dlon, _ = NODES[node_id]
+    return round(BASE_LON + dlon, 7), round(BASE_LAT + dlat, 7)
+
+
+async def test_ways_become_lines_through_their_nodes_and_ways_missing_a_node_are_dropped(tmp_path, monkeypatch):
+    """採る道は、参照ノードの座標を結んだ線と、参照ノードのidの並びと、全部のタグを持って入る。参照ノードが1つでも
+    ファイルに無い道は入らない——入れると、区間へ切るときにノードの並びと線の頂点がずれる。"""
+    profile = _profile(tmp_path, monkeypatch)
+    way = profile.source("osm_way")
+    records = [r async for r in osm_pbf.read_osm_ways(way, profile, osm_pbf.osm_way_inputs(way, profile), {})]
+
+    assert [r.natural_key for r in records] == ["1"]
+    (record,) = records
+    node_ids, tags = WAYS[1]
+    assert list(shapely.from_wkb(record.geom_wkb).coords) == [_position(n) for n in node_ids]
+    assert record.payload == osm_pbf.way_payload(node_ids)
+    assert record.attrs == tags
+
+
 async def test_road_vertices_and_supply_points_off_the_road_are_taken(tmp_path, monkeypatch):
     """道の頂点に加え、道から離れた補給・休憩の点を採る。範囲の外と、補給・休憩でない点は採らない。"""
     taken = await _read(tmp_path, monkeypatch)
 
     assert set(taken) == {"1", "3", "10", "11", "13", "-3"}
     assert taken["10"][1] == {"amenity": "drinking_water"}
+    assert taken["3"] == (Point(_position(3)), NODES[3][2])
 
 
 async def test_supply_area_becomes_one_point_inside_it_keyed_by_the_negated_way_id(tmp_path, monkeypatch):
