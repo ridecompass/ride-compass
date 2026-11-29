@@ -2439,6 +2439,10 @@
             "type": "string",
             "title": "Class Key"
           },
+          "heading": {
+            "type": "string",
+            "title": "Heading"
+          },
           "label": {
             "type": "string",
             "title": "Label"
@@ -2470,6 +2474,7 @@
           "key",
           "section",
           "class_key",
+          "heading",
           "label",
           "description",
           "default",

@@ -10,7 +10,7 @@ import { PRECIPITATION_INTENSITY_LEVELS, PRECIPITATION_LEGEND_HEADING } from "./
 import { WIND_SPEED_LEGEND_LEVELS } from "./windLayer";
 import { DISASTER_ELEMENTS } from "./dynamicWeather";
 import { hazardBadgeOf } from "@/features/map/scene/groups/weatherDrawings";
-import { LEGAL_STRIPE_SWATCH, ONE_WAY_BAND_SWATCH } from "./legalRestrictionPatterns";
+import { LEGAL_STRIPE_SWATCH, ONE_WAY_BAND_SWATCH, SLOW_ZONE_SWATCH } from "./legalRestrictionPatterns";
 
 /** 表示専用の凡例の1ブロック。 */
 export interface ReadOnlyLegendBlock {
@@ -70,6 +70,13 @@ export const READ_ONLY_LEGENDS: Partial<Record<StaticMapLayerId, readonly ReadOn
           color: palette.semantic.one_way_band,
           line: true,
           pattern: ONE_WAY_BAND_SWATCH,
+        },
+        {
+          key: "slow",
+          ...mapDisplay.legalRestriction.slowLegend,
+          color: palette.semantic.slow_zone_band,
+          line: true,
+          pattern: SLOW_ZONE_SWATCH,
         },
       ],
     },

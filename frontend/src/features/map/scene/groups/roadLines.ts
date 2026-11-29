@@ -30,6 +30,7 @@ import {
   LEGAL_STRIPE_IMAGE_ID,
   ONE_WAY_AGAINST_IMAGE_ID,
   ONE_WAY_ALONG_IMAGE_ID,
+  SLOW_ZONE_IMAGE_ID,
 } from "@/features/map/layers/legalRestrictionPatterns";
 import type { RoadMapLayerView } from "@/types/route";
 
@@ -251,7 +252,8 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     visible: state.avoidanceShown,
   });
 
-  // 通れない道の縞と、一方通行の道の走れる向きの帯（帯の山形は、生成が辿れる向きを指す）。太さは背景の地図がその道を描く太さ。
+  // 徐行の道の帯と、通行禁止の道の縞と、一方通行の道の走れる向きの帯（帯の山形は、生成が辿れる向きを指す）。太さは背景の地図がその道を
+  // 描く太さ。一方通行の帯は、徐行の帯の上でも向きが読めるよう最後に描く。
   const restriction = (role: string, image: string, filter: unknown): SceneLayerEntry => ({
     ...line,
     tier: "restriction",
@@ -261,6 +263,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     visible: state.legalShown,
   });
   layers.push(
+    restriction(`${LEGAL.layerId}-slow`, SLOW_ZONE_IMAGE_ID, ["has", LEGAL.slowZoneProperty]),
     restriction(`${LEGAL.layerId}-stripe`, LEGAL_STRIPE_IMAGE_ID, ["has", LEGAL.hardFilterProperty]),
     restriction(`${LEGAL.layerId}-along`, ONE_WAY_ALONG_IMAGE_ID, [
       "==",

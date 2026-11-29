@@ -1,7 +1,7 @@
 """道の区分ごとの避け方（好む・少し好む・通る・少し避ける・なるべく避ける・通らない）。
 
-選べる行は、除外の設定（`domain/road_classes.py: RoadClassDefinitions.avoidance_classifications`）が指す公開した分け方の区分で、
-選べないとした区分を除く。鍵は`<分け方>.<区分>`で、行は分け方ごとの見出しにまとまる。区間が行に当たるかは、その分け方の区分の列から決める。
+選べる行は、コードが持つ徐行の区分（`domain/road_classes.py: SLOW_ZONES`）と、除外の設定
+（`domain/road_classes.py: RoadClassDefinitions.avoidance_classifications`）が指す公開した分け方の区分で、選べないとした区分を除く。鍵は`<分け方>.<区分>`で、行は分け方ごとの見出しにまとまる。区間が行に当たるかは、その分け方の区分の列から決める。
 """
 
 import math
@@ -19,6 +19,9 @@ from app.domain.road_classes import (
     by_sort_order,
     class_material_id,
     published_map_layers,
+    SLOW_ZONE_AVOIDANCE,
+    SLOW_ZONE_KEY,
+    SLOW_ZONES,
 )
 from app.domain.tuning import Tuning
 
@@ -78,8 +81,10 @@ class AvoidanceRow(NamedTuple):
 
 
 def avoidance_rows(definitions: RoadClassDefinitions) -> list[AvoidanceRow]:
-    """避け方を選べる行。並びは分け方の地図の線の層の並び（`domain/road_classes.py: published_map_layers`）、その中は区分の順。"""
-    rows = []
+    """避け方を選べる行。コードが持つ徐行の区分（`domain/road_classes.py: SLOW_ZONES`）が先で、管理DBの分け方が続く。並びは分け方の
+    地図の線の層の並び（`domain/road_classes.py: published_map_layers`）、その中は区分の順。"""
+    rows = [AvoidanceRow(SLOW_ZONE_KEY, class_key, road_class, SLOW_ZONE_AVOIDANCE.overrides.get(class_key))
+            for class_key, road_class in by_sort_order(SLOW_ZONES.classes)]
     for key, _ in published_map_layers(definitions):
         avoidance = definitions.avoidance_classifications.get(key)
         if avoidance is None:

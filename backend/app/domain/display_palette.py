@@ -184,6 +184,9 @@ SEMANTIC_COLORS: dict[str, str] = {
     "legal_stripe_gap": "#ffffff",
     "one_way_band": "#1d4ed8",
     "one_way_chevron": "#ffffff",
+    # 自転車が徐行して通る道の帯（注意の黄に、道を横切る濃い二本線。減速帯の形で「速度を落とす」と読ませる）。
+    "slow_zone_band": "#f59e0b",
+    "slow_zone_bar": "#78350f",
     # 地点の検索で探した候補の番号の点。地点のピン（白い台）と見分けるよう塗りの丸にし、選んでいる候補はピンの役割の色・
     # ルートの線の色のどれとも重ならない色で塗る。
     "place_candidate": "#334155",

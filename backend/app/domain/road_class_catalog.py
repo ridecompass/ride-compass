@@ -17,7 +17,9 @@ from app.domain.cost_preference import multiplier_label
 from app.domain.hard_filters import HARD_FILTER_PROPERTY, HARD_FILTERS
 from app.domain.road_avoidance import AVOIDANCE_LEVEL_NAMES, AVOIDANCE_LEVELS, AvoidanceLevel, avoidance_rows, level_multipliers
 from app.domain.tuning import Tuning
+from app.domain.map_display import LEGAL_RESTRICTION_LABEL, LEGAL_RESTRICTION_LAYER_ID
 from app.domain.road_classes import (
+    SLOW_ZONE_KEY,
     RoadClassDefinitions,
     by_sort_order,
     published_map_layers,
@@ -61,7 +63,8 @@ class AvoidanceLevelView(StrictModel):
 
 
 class AvoidanceSectionView(StrictModel):
-    """道路タブの見出し1つ。鍵・名前は分け方の鍵・名前で、地図の線の層（`RoadMapLayerView`）と揃う。"""
+    """道路タブの見出し1つ。鍵・名前は地図の層の id・名前と揃う（管理DBの分け方の見出しは地図の線の層（`RoadMapLayerView`）、
+    法の決まりの行の見出しは層`domain/map_display.py: LEGAL_RESTRICTION_LAYER_ID`）。"""
 
     key: str
     label: str
@@ -74,19 +77,21 @@ class AvoidanceRowView(StrictModel):
     key: str
     section: str
     class_key: str
+    #: 行をまとめる見出し（`AvoidanceSectionView`の鍵）。
+    heading: str
     label: str
     description: str
     default: AvoidanceLevel
-    #: 選べない行（0次ハードフィルタ。いつも`default`の段で、要求の段を読まない）は見出しに入らない。
+    #: 選べない行（0次ハードフィルタ。いつも`default`の段で、要求の段を読まない）か。
     selectable: bool
 
 
 class RoadAvoidanceView(StrictModel):
     #: 並びは倍率の小さい順。1つの道がいくつもの行に当たれば、後ろの段が効く。
     levels: list[AvoidanceLevelView]
-    #: 選べる行の見出し。並びは行の並び（地図の線の層の並び）。行の無い見出しは出さない。
+    #: 行の見出し。並びは行の並び（法の決まりの行が先で、管理DBの分け方は地図の線の層の並び）。行の無い見出しは出さない。
     sections: list[AvoidanceSectionView]
-    #: 選べない行が先で、選べる行が続く。
+    #: 法の決まりの行（選べない0次ハードフィルタの行、徐行の行）が先で、管理DBの分け方の行が続く。
     rows: list[AvoidanceRowView]
 
 
@@ -132,6 +137,11 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             )
         )
     avoidance = avoidance_rows(definitions)
+
+    def heading(classification_key: str) -> str:
+        """行の見出し。徐行の区分は法の決まりなので、0次ハードフィルタの行と同じ見出しに入る。"""
+        return LEGAL_RESTRICTION_LAYER_ID if classification_key == SLOW_ZONE_KEY else classification_key
+
     multipliers = level_multipliers(tuning)
     # 0次ハードフィルタの行。路面タイルは道の当たるフィルタの名前を`HARD_FILTER_PROPERTY`に焼く。
     fixed = [
@@ -139,6 +149,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             key=f"{HARD_FILTER_PROPERTY}.{name}",
             section=HARD_FILTER_PROPERTY,
             class_key=name,
+            heading=LEGAL_RESTRICTION_LAYER_ID,
             label=spec.label,
             description=spec.description,
             default="exclude",
@@ -151,6 +162,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             key=row.key,
             section=row.classification_key,
             class_key=row.class_key,
+            heading=heading(row.classification_key),
             label=row.road_class.label,
             description=row.road_class.description,
             default=row.default_level,
@@ -173,8 +185,10 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
                 for level in sorted(AVOIDANCE_LEVELS, key=multipliers.__getitem__)
             ],
             sections=[
-                AvoidanceSectionView(key=key, label=definitions.classifications[key].label)
-                for key in dict.fromkeys(row.classification_key for row in avoidance)
+                AvoidanceSectionView(key=LEGAL_RESTRICTION_LAYER_ID, label=LEGAL_RESTRICTION_LABEL),
+                *(AvoidanceSectionView(key=key, label=definitions.classifications[key].label)
+                  for key in dict.fromkeys(heading(row.classification_key) for row in avoidance)
+                  if key != LEGAL_RESTRICTION_LAYER_ID),
             ],
             rows=rows,
         ),

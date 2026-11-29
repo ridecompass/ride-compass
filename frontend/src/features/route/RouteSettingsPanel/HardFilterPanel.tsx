@@ -22,11 +22,12 @@ import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 // 「ルート設定」区分の「道路」タブ。道の区分の行ごとに、避け方の段を目盛りで選び、
-// 選べない行（自転車が通れない道）は既定の段に固定して同じ並びの先頭に出す。行・段の名前（倍率）と色は画面の設定が配る。並びの上の
+// 選べない行（自転車が通れない道）は既定の段に固定して出す。行は画面の設定が配る見出しごとにまとめる。行・段の名前（倍率）と色は画面の
+// 設定が配る。並びの上の
 // 「地図で見る」は、このタブを出している間に段を地図の道に塗るかを選ぶ。
 
 interface HardFilterPanelProps {
-  /** 行（選べない行を含む）・段と、選べる行をまとめる節（道の分け方ごと。画面の設定が配る。届くまでは行も段も無い）。 */
+  /** 行（選べない行を含む）・段と、行をまとめる見出し（画面の設定が配る。届くまでは行も段も無い）。 */
   avoidance: RoadAvoidanceView;
   /** 選んだ段（選んでいない行は無い）。 */
   roadAvoidance: RoadAvoidanceOverride;
@@ -44,12 +45,11 @@ export default function HardFilterPanel({
 }: HardFilterPanelProps) {
   const { levels } = avoidance;
   const levelOf = (row: AvoidanceRow) => avoidanceLevelOf(row, roadAvoidance);
-  const fixedRows = avoidance.rows.filter((row) => !row.selectable);
-  // 選べる行を節ごとにまとめる（並びは節の並び、その中は行の並び）。
+  // 行を見出しごとにまとめる（並びは見出しの並び、その中は行の並び）。
   const sections = avoidance.sections
     .map((section) => ({
       ...section,
-      rows: avoidance.rows.filter((row) => row.selectable && row.section === section.key),
+      rows: avoidance.rows.filter((row) => row.heading === section.key),
     }))
     .filter(({ rows }) => rows.length > 0);
   return (
@@ -81,31 +81,9 @@ export default function HardFilterPanel({
           {roadTabMap.notice}
         </p>
       )}
-      {fixedRows.map((row) => (
-        <div
-          key={row.key}
-          className="flex items-center justify-between gap-2 border-t border-[var(--color-border-muted)] py-1"
-        >
-          <InfoPopover
-            label={row.label}
-            labelClassName="text-[length:var(--font-size-sm)] font-semibold"
-            triggerAriaLabel={`${row.label}の説明`}
-          >
-            <GuideText text={row.description} />
-          </InfoPopover>
-          <span
-            role="img"
-            aria-label={`${row.label}はいつも経路から外れます（変えられません）`}
-            data-usage="いつも経路から外れます。変えられません。"
-            className="flex flex-shrink-0 items-center gap-1 text-[length:var(--font-size-xs)] text-[var(--color-muted)]"
-          >
-            <LockedIcon size={14} />
-            <span aria-hidden="true">{levels.find(({ key }) => key === row.default)?.label}</span>
-          </span>
-        </div>
-      ))}
       {sections.map(({ key, label, rows }) => {
-        const changed = rows.filter((row) => levelOf(row) !== row.default).length;
+        const selectable = rows.filter((row) => row.selectable);
+        const changed = selectable.filter((row) => levelOf(row) !== row.default).length;
         return (
           <Disclosure
             key={key}
@@ -119,25 +97,53 @@ export default function HardFilterPanel({
                 <span>{label}</span>
                 {changed > 0 && <Badge variant="outline">{`既定から${changed}件変更`}</Badge>}
                 <span className="ml-auto truncate font-normal text-[var(--color-muted)]">
-                  {avoidedSummary(levels, rows.map(levelOf))}
+                  {avoidedSummary(levels, selectable.map(levelOf))}
                 </span>
               </>
             }
           >
-            {rows.map((row) => (
-              <AvoidanceLevelRow
-                key={row.key}
-                label={row.label}
-                description={row.description}
-                levels={levels}
-                level={levelOf(row)}
-                customized={levelOf(row) !== row.default}
-                onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
-              />
-            ))}
+            {rows.map((row) =>
+              row.selectable ? (
+                <AvoidanceLevelRow
+                  key={row.key}
+                  label={row.label}
+                  description={row.description}
+                  levels={levels}
+                  level={levelOf(row)}
+                  customized={levelOf(row) !== row.default}
+                  onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
+                />
+              ) : (
+                <FixedRow key={row.key} row={row} levels={levels} />
+              ),
+            )}
           </Disclosure>
         );
       })}
+    </div>
+  );
+}
+
+// 選べない行（0次ハードフィルタ）。いつも既定の段で、段を選ぶ目盛りの代わりに錠の印と段の名前を出す。
+function FixedRow({ row, levels }: { row: AvoidanceRow; levels: RoadAvoidanceView["levels"] }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <InfoPopover
+        label={row.label}
+        labelClassName="text-[length:var(--font-size-sm)]"
+        triggerAriaLabel={`${row.label}の説明`}
+      >
+        <GuideText text={row.description} />
+      </InfoPopover>
+      <span
+        role="img"
+        aria-label={`${row.label}はいつも経路から外れます（変えられません）`}
+        data-usage="いつも経路から外れます。変えられません。"
+        className="flex flex-shrink-0 items-center gap-1 text-[length:var(--font-size-xs)] text-[var(--color-muted)]"
+      >
+        <LockedIcon size={14} />
+        <span aria-hidden="true">{levels.find(({ key }) => key === row.default)?.label}</span>
+      </span>
     </div>
   );
 }

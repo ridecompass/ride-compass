@@ -55,7 +55,8 @@
   条件は道の区分と同じ形（`domain/road_classes.py: conditions_match`）で事実の列に当てる。`compute_search_exclusion`は
   探索の材料の表が組んだときに求めた「どれかのフィルタに当たる」の配列を読み、フィルタごとの専用引数・専用フィールドは持たない。
   フィルタを足しても変わるのはこの辞書だけ。名前と説明は画面の設定の`road_classes.avoidance`の行（`domain/road_class_catalog.py: AvoidanceRowView`）に
-  選べない行（`selectable`が偽・既定は「通らない」・鍵は`<HARD_FILTER_PROPERTY>.<名前>`）として並びの先頭に載せて配る。路面タイルは道の当たるフィルタの名前を焼き
+  選べない行（`selectable`が偽・既定は「通らない」・鍵は`<HARD_FILTER_PROPERTY>.<名前>`）として、法の決まりの見出し（`heading`は地図の層
+  「自転車の通行規制」のid）の下に並びの先頭で載せて配る。路面タイルは道の当たるフィルタの名前を焼き
   （`domain/hard_filters.py: HARD_FILTER_PROPERTY`。判定は探索と同じ`hard_filter_column`）、地図は道路タブの「通らない」の色で塗る。フィルタは区分の宣言とは別に持つ——区分は管理DBで直せるが、
   通れない道を外すことは直してはいけない。
   タグが無い道は除外しない（判断材料が無い区間まで一律に除外すると探索対象が過度に狭まるため、不明な場合は許可し費用の側へ委ねる）。
@@ -180,9 +181,16 @@
 - **画面の設定は解決した形で配る**（`GET /api/client-config`の`road_classes`の欄。`domain/road_class_catalog.py`）。公開した分け方
   だけを出し、色・層の説明のうち区分から組む部分をbackendが決める。区分の説明は意味の文だけで、条件は管理の経路
   （`/api/admin/road-classes`）でだけ見せる。
-- **道路タブの見出しは地図の線の層から作る**: 見出しは除外に出す分け方ごとに1つで、名前は分け方の名前、並びは凡例の層の並び
+- **道路タブの見出しは地図の層から作る**: 管理DBの見出しは除外に出す分け方ごとに1つで、名前は分け方の名前、並びは凡例の層の並び
   （`domain/road_classes.py: published_map_layers`）。見出しの名前・並びを別に持たないので、凡例と道路タブは食い違わない。
-  除外に出す分け方は地図の線の層でなければならない（外部キー）——凡例に無い見出しを作らない。
+  除外に出す分け方は地図の線の層でなければならない（外部キー）——凡例に無い見出しを作らない。法の決まりの行（0次ハードフィルタの
+  行と徐行の行）は先頭の1つの見出しにまとめ、見出しは地図の層「自転車の通行規制」（`domain/map_display.py: LEGAL_RESTRICTION_LAYER_ID`・
+  `LEGAL_RESTRICTION_LABEL`）と同じにする。行の`heading`が見出しを指し、`section`・`class_key`は路面タイルから道を引く鍵のまま。
+- **徐行の区分はコードが持つ**（`domain/road_classes.py: SLOW_ZONES`・`SLOW_ZONE_AVOIDANCE`）: 法の決まりで自転車が徐行して通る道
+  （自転車は除外の時間の歩行者用道路）の区分で、利用者は避け方を選べる（既定は「なるべく避ける」）。法の決まりなので管理DBには
+  置かず、区分の列（`class_columns`）と避け方を選べる行（`domain/road_avoidance.py: avoidance_rows`）に、管理DBの分け方と同じ形で
+  加わる。鍵`SLOW_ZONE_KEY`は管理DBの分け方に使えない（`undeclared_references`が断る）。路面タイルは道の当たる区分を同じ鍵の
+  プロパティに焼き、地図の法の決まりの層の徐行の帯と、道路タブの「地図で見る」が読む。
 - **地図の線の層の値もbackendが決める**（`domain/road_classes.py: layer_columns`）。値は区分の鍵か「データなし」で、地図の線
   （路面タイルに焼く）とルートの区間の帯が同じ値を読む。地図は条件を当てない。
 - **本番へは管理APIで全体を入れる**（`PUT /api/admin/road-classes`・`PUT /api/admin/cost-axes`）。全体のJSONは本番の今の全体

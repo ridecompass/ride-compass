@@ -60,7 +60,7 @@ from app.domain.weather_elements import (
     weather_element_tile,
 )
 from app.domain.cycling_speed import CRUISE_SPEED_LABEL, TRAVEL_MODEL_WORDING
-from app.domain.road_classes import NO_DATA_VALUE
+from app.domain.road_classes import NO_DATA_VALUE, SLOW_ZONE_KEY
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
 from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.map_display import (
@@ -115,6 +115,10 @@ from app.domain.map_display import (
     ONE_WAY_BAND_LEGEND,
     ONE_WAY_CHEVRON_SPACING_PX,
     ONE_WAY_CHEVRON_STROKE_PX,
+    SLOW_ZONE_BAND_OPACITY,
+    SLOW_ZONE_BAR_SPACING_PX,
+    SLOW_ZONE_BAR_STROKE_PX,
+    SLOW_ZONE_LEGEND,
     ROAD_KNOWN_OPACITY,
     ROAD_LINE_WIDTH_PX,
     ROAD_TRACK_OFFSET_STEP_PX,
@@ -471,6 +475,11 @@ def main() -> None:
                 "bandOpacity": ONE_WAY_BAND_OPACITY,
                 "stripeLegend": LEGAL_STRIPE_LEGEND._asdict(),
                 "bandLegend": ONE_WAY_BAND_LEGEND._asdict(),
+                "slowZoneProperty": SLOW_ZONE_KEY,
+                "slowBarSpacingPx": SLOW_ZONE_BAR_SPACING_PX,
+                "slowBarStrokePx": SLOW_ZONE_BAR_STROKE_PX,
+                "slowBandOpacity": SLOW_ZONE_BAND_OPACITY,
+                "slowLegend": SLOW_ZONE_LEGEND._asdict(),
             },
             "point": {
                 "radiusPx": POINT_RADIUS_PX,

@@ -1,8 +1,8 @@
 """時刻で変わる交通規制を、レグの時間帯ごとに探索の範囲の区間へ当てること（`domain/timed_regulations.py`）。
 
-見るのは、時間帯に効く規制の区間だけが区分の段で避け方を変えること、自転車も対象の規制が効く区間（除外の規制と両方効く区間も）は
-利用者の段に依らず0次ハードフィルタで除くこと、応答の線の層の値が判定のとおりになること、路面タイルの規制の効き方がタイルに描く道の
-規制を全部含むこと。
+見るのは、時間帯に効く規制の区間だけが避け方を変えること（自転車は除外の規制の区間は、徐行の区分の既定の段で避ける）、自転車も
+対象の規制が効く区間（除外の規制と両方効く区間も）は利用者の段に依らず0次ハードフィルタで除くこと、路面タイルの規制の効き方が
+タイルに描く道の規制を全部含むこと。
 
 ここで見ないもの:
 - 組が時間帯に効くかの判断 → `test_traffic_regulation.py`
@@ -16,22 +16,18 @@ import numpy as np
 
 from app.domain.attributes import CategoricalColumn
 from app.domain.material_catalog import PEDESTRIAN_ROAD
-from app.domain.road_avoidance import AvoidanceLevel, road_avoidance_masks
-from app.domain.road_classes import class_columns
+from app.domain.road_avoidance import AvoidanceLevel, resolve_road_avoidance, road_avoidance_masks
+from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_columns
 from app.domain.road_network_build import NetworkRegulations
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import TimedRegulations, regulated_rows_within
 from app.domain.time_zone import JST
-from app.domain.traffic_regulation import BICYCLE_EXCEPTED, BICYCLE_PROHIBITED, RegulationSlot
-from tests.road_class_fixture import classification, fact_is, map_layer, road_classes
+from app.domain.traffic_regulation import RegulationSlot
 from tests.road_network_fixture import road_network
 
-ROAD = "road"
-DEFINITIONS = road_classes({ROAD: classification({"bicycle": [fact_is(PEDESTRIAN_ROAD, BICYCLE_PROHIBITED)],
-                                                  "excepted": [fact_is(PEDESTRIAN_ROAD, BICYCLE_EXCEPTED)]})},
-                           map_layers={ROAD: map_layer()})
-# 自転車も禁止の区分を「通る」にしても、0次ハードフィルタで除く。
-LEVELS: dict[str, AvoidanceLevel] = {f"{ROAD}.bicycle": "pass", f"{ROAD}.excepted": "avoid"}
+DEFINITIONS = EMPTY_ROAD_CLASSES
+# 既定の段（徐行の区分は「なるべく避ける」）。
+LEVELS: dict[str, AvoidanceLevel] = resolve_road_avoidance({}, DEFINITIONS)
 MULTIPLIERS: dict[AvoidanceLevel, float] = {"pass": 1.0, "slight_prefer": 1.0, "prefer": 1.0, "slight_avoid": 1.0, "avoid": 3.0, "exclude": np.inf}
 DAYTIME = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
 DAYTIME_EXCEPTED = RegulationSlot(False, hours_from=8 * 60, hours_to=20 * 60)
@@ -59,10 +55,9 @@ def test_only_edges_with_a_regulation_active_in_the_interval_change_their_avoida
 
     assert judgement is not None
     assert judgement.masks.excluded.tolist() == [True, False, True, False, True]
-    # 自転車も禁止の区間0と、両方効く区間2と、いつでも全部の車両に効く区間4は、0次ハードフィルタで通らない。
+    # 自転車も禁止の区間0と、両方効く区間2と、いつでも全部の車両に効く区間4は、0次ハードフィルタで通らない。自転車は除外の
+    # 区間1は、徐行の区分の既定の段で避ける。
     assert judgement.masks.cost_scale.tolist() == [1.0, 3.0, 1.0, 1.0, 1.0]
-    assert [judgement.layer_values_at(row) for row in range(5)] == [
-        {ROAD: "bicycle"}, {ROAD: "excepted"}, {ROAD: "bicycle"}, None, {ROAD: "bicycle"}]
     # 応答の区間の`regulation_margin`は、時刻で変わる組を効くとみなした区間（いつでも効く規制は、時刻で変わらない）。
     assert [judgement.timed_at(row) for row in range(5)] == [True, True, True, False, False]
 

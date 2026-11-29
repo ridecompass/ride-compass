@@ -796,6 +796,8 @@ export interface components {
             section: string;
             /** Class Key */
             class_key: string;
+            /** Heading */
+            heading: string;
             /** Label */
             label: string;
             /** Description */

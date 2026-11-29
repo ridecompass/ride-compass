@@ -109,7 +109,7 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": true,
       "description": [
-        "法律で自転車が通れない道と、一方通行の道で走れる向きを示します"
+        "法律で自転車が通れない道と、一方通行の道で走れる向きと、徐行して通る道を示します"
       ],
       "panelHint": [
         "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n・上下線が分かれた道の片側には、帯を出しません。"
@@ -765,12 +765,20 @@ export const mapDisplay = {
     "chevronStrokePx": 3.5,
     "bandOpacity": 0.5,
     "stripeLegend": {
-      "label": "通れない",
+      "label": "通行禁止",
       "description": "道路タブで「通らない」に固定された道です。ルートは通りません。"
     },
     "bandLegend": {
       "label": "一方通行",
       "description": "山形の向きにだけ走れます。ルートは逆向きに走りません。"
+    },
+    "slowZoneProperty": "slow-zone",
+    "slowBarSpacingPx": 14,
+    "slowBarStrokePx": 2.5,
+    "slowBandOpacity": 0.8,
+    "slowLegend": {
+      "label": "徐行",
+      "description": "自転車が徐行して通る道です。ルートが通るかは、道路タブの避け方に従います。"
     }
   },
   "point": {

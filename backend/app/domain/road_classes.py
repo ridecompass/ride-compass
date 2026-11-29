@@ -15,9 +15,10 @@ from pydantic import Field
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.display_palette import NOMINAL_TONES
 from app.domain.map_display import MAP_LAYER_CATEGORIES
-from app.domain.material_catalog import MATERIAL_CATALOG, MaterialSpec
+from app.domain.material_catalog import MATERIAL_CATALOG, PEDESTRIAN_ROAD, MaterialSpec
 from app.domain.material_coverage_spec import CoverageExcluded
 from app.domain.strict_model import StrictModel
+from app.domain.traffic_regulation import BICYCLE_EXCEPTED
 from app.domain.tuning import TUNING_PARAMETERS_BY_ID
 
 #: 真偽の事実が「ある」ときの値の綴り。
@@ -110,6 +111,32 @@ class RoadClassDefinitions(StrictModel):
     avoidance_classifications: dict[str, AvoidanceClassification]
 
 
+#: 法の決まりで自転車が徐行して通る道の区分。法の決まりなので管理DBでなくコードが持ち、利用者は避け方を選べる。区分の列・道路タブの行・
+#: 路面タイルのプロパティの鍵で、地図の線の層のid（分け方の鍵。英小文字・数字・`_`の綴り）と重ならないよう`-`を含める。
+SLOW_ZONE_KEY = "slow-zone"
+SLOW_ZONES = RoadClassification(
+    label="徐行",
+    description="法の決まりで、自転車が徐行して通る道",
+    is_published=True,
+    classes={
+        "pedestrian_road": RoadClass(
+            label="歩行者用道路[自転車は徐行の時間]",
+            description="時間を決めて歩行者だけが通れる道[歩行者天国等]で、自転車は禁止から外れ、徐行して通れる時間。",
+            sort_order=0,
+            conditions=[{PEDESTRIAN_ROAD: ConditionTerm(fact_values=[BICYCLE_EXCEPTED], negated=False, matches_absent=False)}],
+        ),
+    },
+)
+#: `SLOW_ZONES`の区分ごとの既定の避け方。
+SLOW_ZONE_AVOIDANCE = AvoidanceClassification(
+    overrides={"pedestrian_road": AvoidanceOverride(default_level="avoid", selectable=True)})
+
+
+def _classifications(definitions: RoadClassDefinitions) -> dict[str, RoadClassification]:
+    """区分の列を作る分け方（コードが持つ`SLOW_ZONES`と、管理DBの分け方）。"""
+    return {SLOW_ZONE_KEY: SLOW_ZONES, **definitions.classifications}
+
+
 EMPTY_ROAD_CLASSES = RoadClassDefinitions(
     classifications={},
     map_layers={},
@@ -120,7 +147,7 @@ EMPTY_ROAD_CLASSES = RoadClassDefinitions(
 
 def fact_keys(definitions: RoadClassDefinitions) -> list[str]:
     """区分の条件と地図の線の層の「データなし」が読む事実の材料のid（区分の列と層の値を作るのに要る列）。"""
-    keys = {fact for classification in definitions.classifications.values() for road_class in classification.classes.values()
+    keys = {fact for classification in _classifications(definitions).values() for road_class in classification.classes.values()
             for condition in road_class.conditions for fact in condition}
     keys |= {layer.no_data_fact_key for layer in definitions.map_layers.values() if layer.no_data_fact_key is not None}
     return sorted(keys)
@@ -136,6 +163,8 @@ def undeclared_references(definitions: RoadClassDefinitions) -> list[str]:
         for fact_key in dict.fromkeys(fact for condition in road_class.conditions for fact in condition)
         if fact_key not in MATERIAL_CATALOG
     ]
+    if SLOW_ZONE_KEY in definitions.classifications:
+        problems.append(f"分け方 {SLOW_ZONE_KEY} はコードが持つ徐行の区分の鍵なので、管理DBの分け方には使えません")
     groups = {category.key for category in MAP_LAYER_CATEGORIES}
     for key, layer in definitions.map_layers.items():
         if layer.group_key not in groups:
@@ -233,9 +262,10 @@ def class_material_id(classification_key: str) -> str:
 def class_columns(
     definitions: RoadClassDefinitions, columns: Mapping[str, MaterialColumn], n: int
 ) -> dict[str, CategoricalColumn]:
-    """分け方ごとの区分の列（鍵は`class_material_id`、値は区分の鍵）。どの区分にも当たらない道と、2つ以上の区分に当たる道は値なし。"""
+    """分け方（コードが持つ`SLOW_ZONES`を含む）ごとの区分の列（鍵は`class_material_id`、値は区分の鍵）。どの区分にも当たらない道と、
+    2つ以上の区分に当たる道は値なし。"""
     result: dict[str, CategoricalColumn] = {}
-    for key, classification in definitions.classifications.items():
+    for key, classification in _classifications(definitions).items():
         hits = np.zeros(n, dtype=np.int16)
         codes = np.zeros(n, dtype=np.int16)
         for code, road_class in enumerate(classification.classes.values(), start=1):
@@ -288,6 +318,6 @@ def material_spec(material_id: str, definitions: RoadClassDefinitions) -> Materi
     if not material_id.startswith(CLASS_MATERIAL_PREFIX):
         return None
     key = material_id.removeprefix(CLASS_MATERIAL_PREFIX)
-    classification = definitions.classifications.get(key)
+    classification = _classifications(definitions).get(key)
     return _class_material_spec(key, classification) if classification is not None else None
 
