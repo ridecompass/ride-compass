@@ -45,9 +45,15 @@ paths:
 
 ## 画面の文と状態の見方
 
-**画面の文は書き写さず、辞書の ID から引く。** 部品が辞書（`frontend/messages/ja.json`）から引く文を名前や文言で探すときは、
-`i18n/config.ts: translate`で同じ ID を引いた値を使う（`getByRole("tab", { name: translate("common.burdenPaint") })`）。
-語を直しても辞書の1か所で済み、テストを書き換えない。backend が配る文（`mapDisplay`の名前等）は、その生成物から引く。
+**画面の文はテストで比べない。** 部品が辞書（`frontend/messages/ja.json`）から引く文が正しいかは、テストの関心にしない。
+辞書にある ID か・差し込みの値が足りているかは型検査が1回で確かめ（`i18n/appConfig.d.ts`が辞書の形を`next-intl`の型へ渡す）、
+文そのものは辞書の1か所が持つ。期待の文を部品と同じ ID（や部品の文を組む関数）から組んで比べると、部品が選んだ ID をテストへ写す
+だけで、確かめにならない。
+
+- **探す**: 要素は役割で1つに決まるなら名前を付けずに探す。同じ役割の要素が並び、名前で1つを選ぶときだけ、
+  `i18n/config.ts: translate`で同じ ID を引いた値を名前に使う（`getByRole("tab", { name: translate("common.burdenPaint") })`）。
+  語を直しても辞書の1か所で済み、テストを書き換えない。backend が配る文（`mapDisplay`の名前等）は、その生成物から引く。
+- **差し込む値**: 文に差し込む値（数の書式・時刻・件数）は、値を作る関数を直に確かめる。部品のテストで文の全体を組んで比べない。
 辞書の包みは`vitest.setup.ts`が Testing Library の`render`・`renderHook`へ被せる（本番の`app/layout.tsx`と同じに置くもので、
 覆いではない。testing-scaffold.md「覆いではないもの」）ので、テストは包みを書かない。
 
