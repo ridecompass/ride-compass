@@ -52,7 +52,7 @@ export function routeWarningTimelineItems(
 }
 
 /** 通る時間帯の文。付加事項があれば添える。 */
-export function passingTitle(range: string, additions: string[]): string {
+function passingTitle(range: string, additions: string[]): string {
   const passing = translate("conditions.warning.passing", { range });
   const note = additionsNote(additions);
   return note === undefined
