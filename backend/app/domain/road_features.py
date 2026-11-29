@@ -9,6 +9,7 @@
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from typing import cast
 from datetime import datetime
 
 import numpy as np
@@ -268,7 +269,8 @@ def road_layer_values(network: RoadNetwork, feature_keys: Sequence[str], way_ids
     layers = {
         **layer_columns(definitions, columns),
         HARD_FILTER_PROPERTY: filters,
-        HIGHWAY_PROPERTY: columns[HIGHWAY],
+        # 材料`highway`は分類の材料（`domain/material_catalog.py: MATERIAL_CATALOG`）。
+        HIGHWAY_PROPERTY: cast(CategoricalColumn, columns[HIGHWAY]),
         ONE_WAY_PROPERTY: _one_way(network, way_ids, segment_indexes, columns[ONEWAY], filters.codes != 0),
     }
     out: dict[str, dict[str, str]] = {}

@@ -169,8 +169,8 @@ describe("通れない道と一方通行", () => {
     expect(drawn({})).toEqual([[0], [1], [2]]);
   });
 
-  it("層を切っている間と、背景の地図の道の太さが分からない間は描かない", () => {
+  it("層を切っている間は描かず、背景の地図の道の太さが分からない間も描く（縞は安全の印なので消さない）", () => {
     expect(drawn({ legalShown: false })).toEqual([null, null, null]);
-    expect(drawn({ basemapRoadWidth: null })).toEqual([null, null, null]);
+    expect(drawn({ basemapRoadWidth: null })).toEqual([[0], [1], [2]]);
   });
 });

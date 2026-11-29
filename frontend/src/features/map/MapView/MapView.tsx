@@ -180,7 +180,7 @@ export default function MapView({
   );
   // 選んでいるルートの線と、点の小窓の点をそれに当てる関数（候補を選び直したときだけ組み直す）。
   const side = useMemo(() => (selectedSegments === undefined ? null : routeSide(selectedSegments)), [selectedSegments]);
-  // 背景の地図が道を描く太さの式。背景の地図を読み込むまでは無く、その間は縞・帯と道路タブの段の線を描かない。
+  // 背景の地図が道を描く太さの式。背景の地図を読み込むまでは無い。
   const [basemapRoadWidth, setBasemapRoadWidth] = useState<BasemapRoadWidth | null>(null);
   // 太さの式は関数なので、状態の更新の関数として呼ばれないよう包んでしまう。
   const keepBasemapRoadWidth = useCallback((width: BasemapRoadWidth) => setBasemapRoadWidth(() => width), []);

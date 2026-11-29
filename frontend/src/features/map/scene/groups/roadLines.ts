@@ -69,7 +69,8 @@ export type RoadLineState = {
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
   /** 地図の層「通れない道と一方通行」を出しているか。 */
   readonly legalShown: boolean;
-  /** 背景の地図が道を描く太さの式。背景の地図を読み込むまでは null で、その間は縞・帯と道路タブの段の線を描かない。 */
+  /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は縞・帯と道路タブの段の線を
+   * 地図のライブラリの既定の太さで描く（縞は安全の印なので、太さが分からなくても消さない）。 */
   readonly basemapRoadWidth: BasemapRoadWidth | null;
 };
 
@@ -247,7 +248,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
       "line-opacity": 1,
     },
     filter: ["any", ...avoided.map(([, condition]) => condition)] as unknown as FilterSpecification,
-    visible: state.avoidanceShown && width !== null,
+    visible: state.avoidanceShown,
   });
 
   // 通れない道の縞と、一方通行の道の走れる向きの帯（帯の山形は、生成が辿れる向きを指す）。太さは背景の地図がその道を描く太さ。
@@ -257,7 +258,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     role,
     paint: { "line-pattern": image, ...(width === null ? {} : { "line-width": width(0) }) },
     filter: filter as FilterSpecification,
-    visible: state.legalShown && width !== null,
+    visible: state.legalShown,
   });
   layers.push(
     restriction(`${LEGAL.layerId}-stripe`, LEGAL_STRIPE_IMAGE_ID, ["has", LEGAL.hardFilterProperty]),

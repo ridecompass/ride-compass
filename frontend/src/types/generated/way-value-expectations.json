@@ -648,12 +648,40 @@
               }
             },
             "then": {
-              "op": "feature",
-              "name": "forward"
+              "op": "case",
+              "when": {
+                "op": "is_missing",
+                "arg": {
+                  "op": "feature",
+                  "name": "forward"
+                }
+              },
+              "then": {
+                "op": "feature",
+                "name": "backward"
+              },
+              "otherwise": {
+                "op": "feature",
+                "name": "forward"
+              }
             },
             "otherwise": {
-              "op": "feature",
-              "name": "backward"
+              "op": "case",
+              "when": {
+                "op": "is_missing",
+                "arg": {
+                  "op": "feature",
+                  "name": "backward"
+                }
+              },
+              "then": {
+                "op": "feature",
+                "name": "forward"
+              },
+              "otherwise": {
+                "op": "feature",
+                "name": "backward"
+              }
             }
           },
           "otherwise": {
