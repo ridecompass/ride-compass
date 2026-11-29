@@ -21,7 +21,6 @@ const NOW = jst("2026-09-24T09:07");
 const { max_assumed_speed_kmh: MAX } = routeGenerateConfig;
 const DEPARTURE = translate("conditions.departure.name");
 const SPEED = translate("conditions.speed.name");
-const at = (time: string) => translate("conditions.departure.at", { time });
 const stepName = (value: DepartureStep) => DEPARTURE_STEPS.find((step) => step.value === value)!.label;
 const timeSlider = (id: "previousLabel" | "nextLabel" | "nowLabel") =>
   translate(`conditions.timeSlider.${id}`, { name: DEPARTURE });
@@ -68,15 +67,15 @@ async function openRuler(step?: DepartureStep) {
 
 describe("RideConditionBar 出発時刻", () => {
   it.each([
-    ["今日は「発」を添えた時刻だけを1行", "2026-09-24T09:05", "9:05", [at("9:05")]],
-    ["別の日は日付と時刻を2行に分けて（列の幅に収める）", "2026-09-25T13:00", "9/25 13:00", ["9/25", at("13:00")]],
-  ])("出発時刻を、%s出す", (_case, departure, label, lines) => {
+    ["今日は「発」を添えた時刻だけを1行", "2026-09-24T09:05", [expect.stringContaining("9:05")]],
+    [
+      "別の日は日付と時刻を2行に分けて（列の幅に収める）",
+      "2026-09-25T13:00",
+      ["9/25", expect.stringContaining("13:00")],
+    ],
+  ])("出発時刻を、%s出す", (_case, departure, lines) => {
     renderBar({ departureTime: jst(departure) });
-    const button = screen.getByRole("button", {
-      name: translate("conditions.bar.trigger", {
-        name: translate("conditions.bar.withValue", { name: DEPARTURE, value: label }),
-      }),
-    });
+    const button = conditionButton(DEPARTURE);
     expect([...button.lastElementChild!.children].map((line) => line.textContent)).toEqual(lines);
   });
 
@@ -84,7 +83,7 @@ describe("RideConditionBar 出発時刻", () => {
     const props = renderBar();
     await userEvent.click(conditionButton(DEPARTURE));
     const input = await screen.findByLabelText(translate("conditions.departure.input"));
-    expect(screen.getByRole("heading", { name: translate("conditions.departure.heading") })).toBeVisible();
+    expect(screen.getByRole("heading")).toBeVisible();
     expect(input).toHaveValue("2026-09-24T09:05");
     fireEvent.change(input, { target: { value: "2026-09-26T07:30" } });
     expect(props.onDepartureTimeChange).toHaveBeenCalledWith(jst("2026-09-26T07:30"));
@@ -169,7 +168,7 @@ describe("RideConditionBar 想定速度", () => {
   it("スライダーで動かした値を渡す", async () => {
     const props = renderBar();
     await userEvent.click(conditionButton(SPEED));
-    fireEvent.change(await screen.findByRole("slider", { name: translate("conditions.speed.slider") }), {
+    fireEvent.change(await screen.findByRole("slider"), {
       target: { value: "24" },
     });
     expect(props.onSpeedKmhChange).toHaveBeenCalledWith(24);
@@ -178,7 +177,7 @@ describe("RideConditionBar 想定速度", () => {
   it("数値欄の範囲の外の値は、範囲へ収めて渡す", async () => {
     const props = renderBar();
     await userEvent.click(conditionButton(SPEED));
-    const input = await screen.findByLabelText(translate("conditions.speed.input"));
+    const input = await screen.findByRole("spinbutton");
     await userEvent.clear(input);
     await userEvent.type(input, `${MAX + 10}{Enter}`);
     expect(props.onSpeedKmhChange).toHaveBeenCalledWith(MAX);

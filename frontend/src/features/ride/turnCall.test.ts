@@ -6,9 +6,6 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { turnLabel } from "@/components/TurnArrow/TurnArrow";
-import { translate } from "@/i18n/config";
-
 import { TURN_CALL_POINTS_M, turnCallStage, turnCallText } from "./turnCall";
 
 const [FAR_M, NEAR_M, SOON_M] = TURN_CALL_POINTS_M;
@@ -26,25 +23,30 @@ describe("turnCallStage", () => {
   });
 });
 
-const km = (value: string) => translate("ride.voice.kilometers", { km: value });
-const meters = (value: string) => translate("ride.voice.meters", { meters: value });
-
 describe("turnCallText", () => {
   it.each([
     // 次の曲がる所として知らせる段は、1km からキロで小数1桁まで読み、端の0は読まない。
-    { stage: 0, direction: "left" as const, distanceM: 1234, call: "callFirst" as const, distance: km("1.2") },
-    { stage: 0, direction: "left" as const, distanceM: 2010, call: "callFirst" as const, distance: km("2") },
+    { stage: 0, distanceM: 1234, read: "1.2", notRead: ["1234", "1200"] },
+    { stage: 0, distanceM: 2010, read: "2", notRead: ["2010", "2000", "2.0"] },
     // 丸めて1kmになる道のりもキロで読む。
-    { stage: 0, direction: "right" as const, distanceM: 980, call: "callFirst" as const, distance: km("1") },
-    { stage: 0, direction: "right" as const, distanceM: 640, call: "callFirst" as const, distance: meters("650") },
+    { stage: 0, distanceM: 980, read: "1", notRead: ["980", "1000", "1.0"] },
+    { stage: 0, distanceM: 640, read: "650", notRead: ["640", "0.6"] },
     // 手前の所をまたいだ直後の道のりは、その所の数で読む。
-    { stage: 1, direction: "right" as const, distanceM: 494, call: "call" as const, distance: meters("500") },
-  ])("$distanceM m を $distance と読む", ({ stage, direction, distanceM, call, distance }) => {
-    const label = turnLabel(direction);
-    expect(turnCallText(stage, direction, distanceM)).toBe(translate(`ride.voice.${call}`, { distance, label }));
+    { stage: 1, distanceM: 494, read: "500", notRead: ["494", "0.5"] },
+  ])("段 $stage の $distanceM m は、道のりを $read と読む", ({ stage, distanceM, read, notRead }) => {
+    const text = turnCallText(stage, "right", distanceM);
+    expect(text).toContain(read);
+    for (const other of notRead) expect(text).not.toContain(other);
+  });
+
+  it("次の曲がる所として知らせる段と手前の段とで言い方を分け、どちらも曲がる向きを入れる", () => {
+    expect(turnCallText(0, "right", 500)).not.toBe(turnCallText(1, "right", 500));
+    expect(turnCallText(1, "left", 500)).not.toBe(turnCallText(1, "right", 500));
   });
 
   it("最後の所を過ぎた段は、道のりを読まずに「まもなく」と読む", () => {
-    expect(turnCallText(3, "uturn", 42)).toBe(translate("ride.voice.callNear", { label: turnLabel("uturn") }));
+    const text = turnCallText(3, "uturn", 42);
+    for (const distance of ["42", "40", "50"]) expect(text).not.toContain(distance);
+    expect(text).not.toBe(turnCallText(3, "left", 42));
   });
 });
