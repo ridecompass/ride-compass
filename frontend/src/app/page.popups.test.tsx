@@ -138,11 +138,11 @@ describe("地図の小窓", () => {
         ],
       },
     ]);
-    // 道のタイルは、道の層を出していないので読まない（MapLibre は、描くレイヤーの無いソースのタイルを読まない）。
+    // 道の線の層は出さない（強調は押した道の形だけで描く。最初から出る通れない道と一方通行の層は数えない）。
     expect(
       mapOnScreen()
         .visibleLayerIds()
-        .filter((id) => id.startsWith("road-tiles")),
+        .filter((id) => id.startsWith("road-tiles") && !id.includes(mapDisplay.legalRestriction.layerId)),
     ).toEqual([]);
     expect(selectedSectionOnMap()).toEqual([]);
 
