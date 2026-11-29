@@ -37,7 +37,7 @@ from app.domain.lens_values import (
 )
 from app.domain.lens_total import TOTAL_LENS_ID
 from app.domain.region import BoundingBox, tile_bounds_lonlat
-from app.domain.road_features import feature_lines, map_features_in
+from app.domain.road_features import feature_lines, map_features_in, routable_features
 from app.domain.road_network import MaterialFills, RoadNetwork, material_arrays_of, slice_rows
 from app.domain.attributes import EdgeMaterialColumns
 from app.domain.time_zone import JST, as_series_time
@@ -183,10 +183,11 @@ class LensService:
 def _prepare(network: RoadNetwork, z: int, bounds: BoundingBox, settings: ModelSettings, only: str | None
              ) -> tuple[LensFeatures, EdgeMaterialColumns, MaterialFills, Mapping[str, float], np.ndarray,
                         Sequence[str], list[bytes]] | None:
-    """ズーム`z`・範囲`bounds`のタイルのフィーチャー（`map_features_in`）の、風に依らない入力（フィーチャーと行・材料・欠けを
+    """ズーム`z`・範囲`bounds`のタイルの生成が通りうるフィーチャー（`routable_features`）の、風に依らない入力（フィーチャーと行・材料・欠けを
     埋める材料の平均と道のストレスの重さの平均・行の向きの登り）と、タイルへ焼く道の鍵と形（`only`で絞ったときは空）。道路網ごとの初回に取込範囲全体の区分の列と平均を求めるのを
     含むので、イベントループの外で呼ぶ。"""
-    tile = map_features_in(network, z, bounds.min_longitude, bounds.min_latitude, bounds.max_longitude, bounds.max_latitude)
+    tile = routable_features(network, map_features_in(
+        network, z, bounds.min_longitude, bounds.min_latitude, bounds.max_longitude, bounds.max_latitude))
     in_tile = lens_features(network, tile.keys, tile.way_ids, tile.segment_indexes)
     features = in_tile if only is None else in_tile.only(only)
     if features is None:

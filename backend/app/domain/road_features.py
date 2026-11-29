@@ -19,8 +19,8 @@ from app.domain.feature_materials import FeatureMaterials
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m, km_per_degree_longitude
 from app.domain.graph import edge_feature_key
 from app.domain.material_catalog import HIGHWAY, ONEWAY, PEDESTRIAN_ROAD
-from app.domain.hard_filters import HARD_FILTER_PROPERTY, hard_filter_column
-from app.domain.road_classes import RoadClassDefinitions, class_columns, layer_columns
+from app.domain.hard_filters import HARD_FILTER_PROPERTY, hard_filter_column, hard_filtered
+from app.domain.road_classes import EMPTY_ROAD_CLASSES, RoadClassDefinitions, class_columns, layer_columns
 from app.domain.region import EDGE_UNIT_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS
 from app.domain.search_graph import range_positions
 from app.domain.road_network import RoadNetwork, edge_key, positions_in, rows_in_bbox
@@ -122,11 +122,20 @@ def feature_lines(network: RoadNetwork, features: MapFeatures) -> np.ndarray:
                                           indices=owner))
 
 
+def routable_features(network: RoadNetwork, features: MapFeatures) -> MapFeatures:
+    """フィーチャー`features`のうち、0次ハードフィルタに当たらない（生成が通りうる）もの。時刻で変わる事実は、時刻で変わらない
+    規制だけで見る。レンズと押した道は、生成が通らない道の値を出さない（路面タイルは通れない道の印を描くので絞らない）。"""
+    materials = feature_materials(network, features.keys, *feature_rows(network, features.way_ids, features.segment_indexes))
+    n = len(materials)
+    return features.take(np.flatnonzero(~hard_filtered(ColumnsOrEmpty(materials.columns, n, EMPTY_ROAD_CLASSES), n)).tolist())
+
+
 def map_features_near(network: RoadNetwork, z: int, lon: float, lat: float, radius_m: float, limit: int) -> MapFeatures:
-    """押した所`(lon, lat)`から`radius_m`以内の、ズーム`z`のフィーチャーを、近い順（同じ距離は鍵の順）に`limit`本。距離は、押した所
+    """押した所`(lon, lat)`から`radius_m`以内の、ズーム`z`の生成が通りうるフィーチャー（`routable_features`）を、近い順（同じ距離は
+    鍵の順）に`limit`本。距離は、押した所
     の緯度で経度を縮めた平面の地面の m で測る（半径は指の幅ほどなので、地球の丸みは距離を変えない）。"""
     reach = degrees_covering_m(radius_m)
-    features = map_features_in(network, z, lon - reach, lat - reach, lon + reach, lat + reach)
+    features = routable_features(network, map_features_in(network, z, lon - reach, lat - reach, lon + reach, lat + reach))
     if not len(features):
         return features
     points, owner = _feature_points(network, features)

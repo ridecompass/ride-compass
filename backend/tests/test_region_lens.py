@@ -460,6 +460,16 @@ async def test_each_road_carries_the_direction_from_its_start_to_its_end(client,
     assert total[str(FLAT_ROUGH_WAY)][ROAD_BEARING_LEAF] == pytest.approx(90.0, abs=0.1)
 
 
+async def test_the_lens_does_not_paint_a_road_the_route_never_takes(client, cost_axes, road_network_root):
+    """生成が通らない道（0次ハードフィルタ。ここでは高速道路）はレンズのタイルに載せない——載せると、走れない道を難所の色で塗る。"""
+    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    way = min(int(key) for key in await _lens(client, "total"))
+
+    serve_road_network(road_network_root, road_network(WAYS, COORDINATES, motorway_ways=[way]))
+
+    assert str(way) not in await _lens(client, "total")
+
+
 async def test_a_tile_without_roads_paints_nothing(client, cost_axes, road_network_root):
     """道の無いタイル（取込範囲の中の海・道の無い山）は、値の無い応答を返す。落ちると、地図がその場所の要求を失敗として扱う。"""
     serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
