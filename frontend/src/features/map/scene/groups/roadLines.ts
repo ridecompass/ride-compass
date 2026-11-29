@@ -67,7 +67,7 @@ export type RoadLineState = {
   readonly avoidanceShown: boolean;
   /** 詳細を見ている道の線の形（経度, 緯度）。開いていなければ null。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
-  /** 地図の層「通れない道と一方通行」を出しているか。 */
+  /** 地図の層「自転車の通行規制」を出しているか。 */
   readonly legalShown: boolean;
   /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は縞・帯と道路タブの段の線を
    * 地図のライブラリの既定の太さで描く（縞は安全の印なので、太さが分からなくても消さない）。 */

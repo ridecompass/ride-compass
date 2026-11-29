@@ -33,7 +33,17 @@ function drawStripe(): ImageData {
   });
 }
 
-/** 薄い青の帯に白の山形を1つ（正方形）。`along`なら線の進む向き（絵の右）を、そうでなければ逆を指す。 */
+/** 山形の3点（一辺1の正方形の中の位置）。`along`なら線の進む向き（絵の右）を、そうでなければ逆を指す。 */
+function chevronPoints(along: boolean): readonly (readonly [number, number])[] {
+  const [tail, tip] = along ? [0.3, 0.68] : [0.7, 0.32];
+  return [
+    [tail, 0.15],
+    [tip, 0.5],
+    [tail, 0.85],
+  ];
+}
+
+/** 薄い青の帯に白の山形を1つ（正方形）。 */
 function drawChevron(along: boolean): ImageData {
   const size = LEGAL.chevronSpacingPx * PIXEL_RATIO;
   return drawCanvasIcon(size, (ctx) => {
@@ -41,15 +51,12 @@ function drawChevron(along: boolean): ImageData {
     ctx.fillStyle = palette.semantic.one_way_band;
     ctx.fillRect(0, 0, size, size);
     ctx.globalAlpha = 1;
-    const [tail, tip] = along ? [size * 0.3, size * 0.68] : [size * 0.7, size * 0.32];
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = palette.semantic.one_way_chevron;
     ctx.lineWidth = LEGAL.chevronStrokePx * PIXEL_RATIO;
     ctx.beginPath();
-    ctx.moveTo(tail, size * 0.15);
-    ctx.lineTo(tip, size / 2);
-    ctx.lineTo(tail, size * 0.85);
+    for (const [x, y] of chevronPoints(along)) ctx.lineTo(x * size, y * size);
     ctx.stroke();
   });
 }
@@ -59,3 +66,17 @@ export const LEGAL_RESTRICTION_IMAGES: readonly MapSceneImage[] = [
   { id: ONE_WAY_ALONG_IMAGE_ID, draw: () => ({ data: drawChevron(true), options: { pixelRatio: PIXEL_RATIO } }) },
   { id: ONE_WAY_AGAINST_IMAGE_ID, draw: () => ({ data: drawChevron(false), options: { pixelRatio: PIXEL_RATIO } }) },
 ];
+
+/** 凡例の見本の塗り（CSS の`background`）。地図の模様と同じ色と形を、見本の高さへ縮めて繰り返す。 */
+const STRIPE_HALF = LEGAL.stripePeriodPx / 2;
+export const LEGAL_STRIPE_SWATCH = `repeating-linear-gradient(135deg, ${palette.semantic.legal_stripe} 0 ${STRIPE_HALF}px, ${palette.semantic.legal_stripe_gap} ${STRIPE_HALF}px ${LEGAL.stripePeriodPx}px)`;
+
+const CHEVRON_SVG_SIZE = LEGAL.chevronSpacingPx;
+const chevronPath = chevronPoints(true)
+  .map(([x, y], index) => `${index === 0 ? "M" : "L"}${x * CHEVRON_SVG_SIZE} ${y * CHEVRON_SVG_SIZE}`)
+  .join(" ");
+const chevronSvg =
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${CHEVRON_SVG_SIZE}" height="${CHEVRON_SVG_SIZE}">` +
+  `<rect width="${CHEVRON_SVG_SIZE}" height="${CHEVRON_SVG_SIZE}" fill="${palette.semantic.one_way_band}" fill-opacity="${LEGAL.bandOpacity}"/>` +
+  `<path d="${chevronPath}" fill="none" stroke="${palette.semantic.one_way_chevron}" stroke-width="${LEGAL.chevronStrokePx}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export const ONE_WAY_BAND_SWATCH = `url("data:image/svg+xml,${encodeURIComponent(chevronSvg)}") left center / auto 100% repeat-x`;

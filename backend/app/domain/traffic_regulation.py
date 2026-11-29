@@ -38,7 +38,7 @@ DAY_CODES: frozenset[int] = frozenset({*_DAY_CODES, OTHER_DAYS})
 #: 区分の材料`pedestrian_road`の値。その時刻に効いている規制が普通自転車も対象か。
 BICYCLE_PROHIBITED = "bicycle"
 BICYCLE_EXCEPTED = "not_bicycle"
-PEDESTRIAN_ROAD_LABELS: dict[str, str] = {BICYCLE_PROHIBITED: "効いている（自転車も禁止）", BICYCLE_EXCEPTED: "効いている（自転車は除外）"}
+PEDESTRIAN_ROAD_LABELS: dict[str, str] = {BICYCLE_PROHIBITED: "規制中（自転車も通れない）", BICYCLE_EXCEPTED: "規制中（自転車は徐行で通れる）"}
 #: 道路網の配列が持つ材料`pedestrian_road`の語彙（0は値なし）と、自転車も禁止・自転車は除外の番号。
 PEDESTRIAN_ROAD_VOCAB: tuple[str | None, ...] = (None, *PEDESTRIAN_ROAD_LABELS)
 PROHIBITED_CODE, EXCEPTED_CODE = PEDESTRIAN_ROAD_VOCAB.index(BICYCLE_PROHIBITED), PEDESTRIAN_ROAD_VOCAB.index(BICYCLE_EXCEPTED)

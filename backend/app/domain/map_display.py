@@ -410,10 +410,9 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         _ROAD_LAYER_DATA_SOURCE,
         "roadCondition",
         initially_shown=True,
-        label="通れない道と一方通行",
-        description=("自転車が法律で通れない道を縞で、一方通行の道で走れる向きを帯の矢印で示します",),
+        label="自転車の通行規制",
+        description=("法律で自転車が通れない道と、一方通行の道で走れる向きを示します",),
         panel_hint=(
-            "・縞の道は、道路タブで「通らない」に固定された道です。ルートは通りません。\n"
             "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n"
             "・上下線が分かれた道の片側には、帯を出しません。",
         ),
@@ -711,6 +710,18 @@ LEGAL_STRIPE_PERIOD_PX = 10
 ONE_WAY_CHEVRON_SPACING_PX = 14
 ONE_WAY_CHEVRON_STROKE_PX = 3.5
 ONE_WAY_BAND_OPACITY = 0.5
+
+
+class LegendLine(NamedTuple):
+    """模様で描く線の凡例の1行（名前と、行の（i）の説明）。"""
+
+    label: str
+    description: str
+
+
+#: `LEGAL_RESTRICTION_LAYER_ID`の層の凡例の、縞の行と帯の行。
+LEGAL_STRIPE_LEGEND = LegendLine("通れない", "道路タブで「通らない」に固定された道です。ルートは通りません。")
+ONE_WAY_BAND_LEGEND = LegendLine("一方通行", "山形の向きにだけ走れます。ルートは逆向きに走りません。")
 
 #: 値が無い（不明・データなし）線の破線の刻み（線の太さを1とする長さ）。道の線・レンズの線・ルートの線で共有する。
 #: 乗り換え帯の破線（`ROUTE_SPLICE_DASH`）より細かく刻み、操作の状態と見分けられるようにする。

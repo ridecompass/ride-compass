@@ -1,6 +1,7 @@
 // 絞り込めない表示専用の凡例（配信元が色を焼き込んだラスタ等）。絞り込める凡例は`scene/legends.ts`が出す。
 
 import weatherScales from "@/types/generated/weather-scales.json";
+import palette from "@/types/generated/palette.json";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { StaticMapLayerId } from "@/components/ui/icons/mapLayerIcons";
 import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
@@ -9,6 +10,7 @@ import { PRECIPITATION_INTENSITY_LEVELS, PRECIPITATION_LEGEND_HEADING } from "./
 import { WIND_SPEED_LEGEND_LEVELS } from "./windLayer";
 import { DISASTER_ELEMENTS } from "./dynamicWeather";
 import { hazardBadgeOf } from "@/features/map/scene/groups/weatherDrawings";
+import { LEGAL_STRIPE_SWATCH, ONE_WAY_BAND_SWATCH } from "./legalRestrictionPatterns";
 
 /** 表示専用の凡例の1ブロック。 */
 export interface ReadOnlyLegendBlock {
@@ -50,6 +52,28 @@ function precipitationElementLegendBlocks(): ReadOnlyLegendBlock[] {
 }
 
 export const READ_ONLY_LEGENDS: Partial<Record<StaticMapLayerId, readonly ReadOnlyLegendBlock[]>> = {
+  // 縞と帯は模様なので絞り込めない。
+  legalRestriction: [
+    {
+      label: "",
+      legend: [
+        {
+          key: "stripe",
+          ...mapDisplay.legalRestriction.stripeLegend,
+          color: palette.semantic.legal_stripe,
+          line: true,
+          pattern: LEGAL_STRIPE_SWATCH,
+        },
+        {
+          key: "band",
+          ...mapDisplay.legalRestriction.bandLegend,
+          color: palette.semantic.one_way_band,
+          line: true,
+          pattern: ONE_WAY_BAND_SWATCH,
+        },
+      ],
+    },
+  ],
   landcover: [
     {
       label: "",

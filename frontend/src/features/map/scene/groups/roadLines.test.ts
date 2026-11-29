@@ -143,7 +143,7 @@ describe("道路タブの段", () => {
   });
 });
 
-describe("通れない道と一方通行", () => {
+describe("自転車の通行規制", () => {
   const LEGAL = mapDisplay.legalRestriction;
   const roles = ["stripe", "along", "against"].map((part) => `${LEGAL.layerId}-${part}`);
   // 0次ハードフィルタの道・道の向きにだけ走れる道・逆向きにだけ走れる道・どれでもない道。
