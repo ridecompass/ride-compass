@@ -205,7 +205,7 @@ def _record_replication_timestamp(path: Path, origin: dict[str, Any]) -> None:
         origin["replication_timestamp"] = stamp
 
 
-def _osm_way_inputs(spec: SourceSpec, profile: SourceProfile) -> AdapterInputs:
+def osm_way_inputs(spec: SourceSpec, profile: SourceProfile) -> AdapterInputs:
     return AdapterInputs(files=(_pbf_path(spec.rows),))
 
 
@@ -216,7 +216,7 @@ def _fetch_osm_way(spec: SourceSpec, profile: SourceProfile) -> None:
                read_timeout=_READ_TIMEOUT_SECONDS, logger=logger)
 
 
-@register_adapter("osm_pbf_way", rows=OsmWayRows, required=(SourceFeatureRow.payload,), inputs=_osm_way_inputs,
+@register_adapter("osm_pbf_way", rows=OsmWayRows, required=(SourceFeatureRow.payload,), inputs=osm_way_inputs,
                   fetcher=Fetcher(_fetch_osm_way, lambda: (DATA_DIR,)))
 async def read_osm_ways(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
                         origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
@@ -295,13 +295,14 @@ async def read_osm_nodes(spec: SourceSpec, profile: SourceProfile, inputs: Adapt
         return road_matches(tags) or (standalone and has_supply_poi_tag(tags))
 
     def work(handoff: _Handoff) -> None:
-        # PBFはノードがwayより先に来るため、wayを処理する時点でタグは揃っている。
+        # ノードはどのwayよりも先に流れるため、wayを処理する時点でタグは揃っている。
         tagged: dict[int, dict[str, str]] = {}
         seen: set[int] = set()
 
         def node_sink(node: dict) -> None:
             node_id = node["id"]
-            tagged[node_id] = node["tags"]
+            if node["referenced"]:
+                tagged[node_id] = node["tags"]
             if standalone and has_supply_poi_tag(node["tags"]) and target.contains(node["lat"], node["lon"]):
                 seen.add(node_id)
                 handoff.put(SourceRecord(
