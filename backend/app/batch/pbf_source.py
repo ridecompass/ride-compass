@@ -2,19 +2,34 @@
 
 pyosmium（requirements-batch.txt、web運用では未インストール）はこのモジュール以外から
 importしない。呼び出し側はこのモジュールを実行時にのみ読み込む。
+
+ノードの位置は、pyosmiumの位置の索引（PBFの全ノードの位置を持つ）を使わずに、採るwayが参照するノードの分だけ持つ。
+そのためPBFを2回読む——1回目で採るwayの参照のidを集め、2回目でそのidのノードの位置を持ってからwayを流す。
 """
 
+from array import array
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
 import osmium
+from numpy.typing import NDArray
 
 #: way1件ぶんの生データ（id・タグ・参照ノードid列）と、そのwayが参照するノードのうち
 #: 位置が判明しているものの座標（node_id -> (lat, lon)）。
 _WaySink = Callable[[dict, dict[int, tuple[float, float]]], None]
 
-#: node1件ぶんの生データ（id・タグ・座標）。
+#: node1件ぶんの生データ（id・タグ・座標と、tag_filterを通ったwayが参照するか）。
 _NodeSink = Callable[[dict], None]
+
+#: 2回目に読んだノードを、要るかを照らす前に溜める件数。溜める配列のメモリの上限を決める。
+NODE_CHUNK = 1_000_000
+
+#: 位置がまだ無い印。libosmiumの`Location`の未定義の座標と同じ値で、有効な座標（±1,800,000,000）とは重ならない。
+_UNDEFINED = np.iinfo(np.int32).max
+
+#: libosmiumの座標の単位（1e-7度の整数）。`Location.lat`も`y / 10_000_000`の倍精度の割り算なので、同じ値になる。
+_COORDINATE_PRECISION = 10_000_000
 
 
 def replication_timestamp(path: Path) -> str | None:
@@ -22,43 +37,56 @@ def replication_timestamp(path: Path) -> str | None:
     return osmium.io.Reader(str(path)).header().get("osmosis_replication_timestamp") or None
 
 
-class _WayHandler(osmium.SimpleHandler):
-    def __init__(
-        self,
-        tag_filter: Callable[[dict[str, str]], bool],
-        sink: _WaySink,
-        node_sink: _NodeSink | None,
-    ):
-        super().__init__()
-        self._tag_filter = tag_filter
-        self._sink = sink
-        self._node_sink = node_sink
+class NodePositions:
+    """要るノード（`wanted`。昇順・一意のid）の位置だけを持つ。持つのは1ノードにつきidと座標の16B。
 
-    def way(self, w) -> None:
-        tags = {t.k: t.v for t in w.tags}
-        # ノード位置の解決前にタグでふるい落とす（wayの大半はhighway以外）。
-        if not self._tag_filter(tags):
-            return
-        node_ids: list[int] = []
-        coords: dict[int, tuple[float, float]] = {}
-        for n in w.nodes:
-            node_ids.append(n.ref)
-            location = n.location
-            # 抽出ファイルの境界付近では、wayが参照するノードがファイルに含まれず
-            # 位置が解決できないことがある（invalid）。
-            if location.valid():
-                coords[n.ref] = (location.lat, location.lon)
-        self._sink({"id": w.id, "tags": tags, "nodes": node_ids}, coords)
+    pyosmiumのidの集合（`IdTracker`）は件数ではなくidの幅で大きくなるので使わず、昇順の配列を二分探索で引く。
+    """
 
-    def node(self, n) -> None:
-        # タグ無しnode（大多数の形状点）はタグ辞書の構築自体を省略して早期リターンする。
-        if self._node_sink is None or not n.tags:
-            return
-        tags = {t.k: t.v for t in n.tags}
-        location = n.location
-        if not location.valid():
-            return
-        self._node_sink({"id": n.id, "tags": tags, "lat": location.lat, "lon": location.lon})
+    def __init__(self, wanted: NDArray[np.int64]):
+        self._ids = wanted
+        self._x = np.full(len(wanted), _UNDEFINED, dtype=np.int32)
+        self._y = np.full(len(wanted), _UNDEFINED, dtype=np.int32)
+
+    def _positions(self, ids: NDArray[np.int64]) -> tuple[NDArray[np.intp], NDArray[np.bool_]]:
+        """`ids`の各々が`wanted`のどこにあるかと、あるか。"""
+        pos = np.searchsorted(self._ids, ids)
+        hit = pos < len(self._ids)
+        hit[hit] = self._ids[pos[hit]] == ids[hit]
+        return pos, hit
+
+    def wants(self, node_id: int) -> bool:
+        return bool(self._positions(np.array([node_id], dtype=np.int64))[1][0])
+
+    def keep(self, ids: NDArray[np.int64], x: NDArray[np.int32], y: NDArray[np.int32]) -> None:
+        """読んだノード（id・1e-7度の経度と緯度）のうち、要るものの位置を持つ。"""
+        pos, hit = self._positions(ids)
+        self._x[pos[hit]] = x[hit]
+        self._y[pos[hit]] = y[hit]
+
+    def lookup(self, refs: list[int]) -> dict[int, tuple[float, float]]:
+        """参照のうち位置を持つものの座標（node_id -> (lat, lon)）。"""
+        ids = np.array(refs, dtype=np.int64)
+        pos, hit = self._positions(ids)
+        pos = pos[hit]
+        found = self._x[pos] != _UNDEFINED
+        pos = pos[found]
+        lats = (self._y[pos] / _COORDINATE_PRECISION).tolist()
+        lons = (self._x[pos] / _COORDINATE_PRECISION).tolist()
+        return dict(zip(ids[hit][found].tolist(), zip(lats, lons, strict=True), strict=True))
+
+
+def _tags(entity) -> dict[str, str]:
+    return {t.k: t.v for t in entity.tags}
+
+
+def _referenced_node_ids(path: str, tag_filter: Callable[[dict[str, str]], bool]) -> NDArray[np.int64]:
+    """1回目: tag_filterを通ったwayが参照するノードのid（昇順・一意）。"""
+    refs = array("q")
+    for w in osmium.FileProcessor(path, osmium.osm.WAY):
+        if isinstance(w, osmium.osm.Way) and tag_filter(_tags(w)):
+            refs.extend(n.ref for n in w.nodes)
+    return np.unique(np.frombuffer(refs, dtype=np.int64))
 
 
 def stream_ways(
@@ -67,10 +95,47 @@ def stream_ways(
     sink: _WaySink,
     node_sink: _NodeSink | None = None,
 ) -> None:
-    """PBF内の全way（・node_sink指定時はnodeも）を1パスで読み、tag_filterを
-    通ったwayとタグを持つnodeをそれぞれのsinkへ流す（ブロッキング）。
+    """PBF内の全way（・node_sink指定時はタグを持つnodeも）を読み、tag_filterを通ったwayとタグを持つnodeを
+    それぞれのsinkへ流す（ブロッキング）。nodeはどのwayよりも先に流す。
 
-    ノード位置インデックスはflex_mem（メモリ上）で、PBFの規模に対して十分なメモリが要る。
+    抽出ファイルの境界付近では、wayが参照するノードがファイルに含まれず、そのノードの座標は渡らない。
     """
-    handler = _WayHandler(tag_filter, sink, node_sink)
-    handler.apply_file(str(pbf_path), locations=True, idx="flex_mem")
+    path = str(pbf_path)
+    positions = NodePositions(_referenced_node_ids(path, tag_filter))
+    ids, xs, ys = array("q"), array("i"), array("i")
+
+    def flush() -> None:
+        positions.keep(np.frombuffer(ids, dtype=np.int64), np.frombuffer(xs, dtype=np.int32),
+                       np.frombuffer(ys, dtype=np.int32))
+        del ids[:], xs[:], ys[:]
+
+    nodes_done = False
+    for entity in osmium.FileProcessor(path, osmium.osm.NODE | osmium.osm.WAY):
+        if isinstance(entity, osmium.osm.Node):
+            if nodes_done:
+                raise ValueError(f"{path}: wayの後にnodeがある（nodeが先に並んだPBFだけを読める）")
+            location = entity.location
+            if not location.valid():
+                continue
+            ids.append(entity.id)
+            xs.append(location.x)
+            ys.append(location.y)
+            if len(ids) >= NODE_CHUNK:
+                flush()
+            # タグ無しnode（大多数の形状点）はタグ辞書の構築自体を省略する。
+            if node_sink is not None and entity.tags:
+                node_sink({"id": entity.id, "tags": _tags(entity), "lat": location.lat, "lon": location.lon,
+                           "referenced": positions.wants(entity.id)})
+            continue
+        if not isinstance(entity, osmium.osm.Way):
+            continue
+        if not nodes_done:
+            flush()
+            nodes_done = True
+        tags = _tags(entity)
+        if not tag_filter(tags):
+            continue
+        node_ids = [n.ref for n in entity.nodes]
+        sink({"id": entity.id, "tags": tags, "nodes": node_ids}, positions.lookup(node_ids))
+    if not nodes_done:
+        flush()

@@ -60,6 +60,9 @@ class RoadAt(StrictModel):
     properties: dict[str, str | int | float | bool]
     #: フィーチャーの線の全体（経度, 緯度）。タイルで切らない。
     shape: list[tuple[float, float]]
+    #: 生成が線の順（`shape`の始点から終点）に辿れるか・逆に辿れるか。上下線が分かれた道の片側は、走る向きだけが真。
+    travel_along: bool
+    travel_against: bool
 
 
 def check_tile_index(z: int, x: int, y: int) -> None:

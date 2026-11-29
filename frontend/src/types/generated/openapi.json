@@ -5471,13 +5471,23 @@
             },
             "type": "array",
             "title": "Shape"
+          },
+          "travel_along": {
+            "type": "boolean",
+            "title": "Travel Along"
+          },
+          "travel_against": {
+            "type": "boolean",
+            "title": "Travel Against"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "properties",
-          "shape"
+          "shape",
+          "travel_along",
+          "travel_against"
         ],
         "title": "RoadAt"
       },

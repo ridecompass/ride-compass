@@ -1683,6 +1683,10 @@ export interface components {
                 number,
                 number
             ][];
+            /** Travel Along */
+            travel_along: boolean;
+            /** Travel Against */
+            travel_against: boolean;
         };
         /** RoadAvoidanceOverride */
         RoadAvoidanceOverride: {
