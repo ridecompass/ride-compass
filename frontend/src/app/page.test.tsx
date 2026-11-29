@@ -70,7 +70,7 @@ describe("ルートを作る", () => {
     await user.click(screen.getByRole("button", { name: /^難所を色で見る/ }));
     await user.click(await screen.findByRole("radio", { name: /登坂/ }));
     await user.keyboard("{Escape}");
-    expect(paints("ascent")).toBe(true);
+    await waitFor(() => expect(paints("ascent")).toBe(true));
 
     const job = heldReplies();
     jobs.answerWith(job.reply);
