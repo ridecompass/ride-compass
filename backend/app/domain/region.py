@@ -60,7 +60,6 @@ ROADS_AT_LIMIT = 3
 #: - name・ref: 道路名・路線番号（表示専用の生値）
 ROAD_AT_PROPERTIES: dict[str, str] = {
     "feature_key": "feature_key",
-    "way_id": "osm_way_id",
     "name": "name",
     "ref": "ref",
 }

@@ -167,7 +167,7 @@ class LensService:
         painted_id = lens_id if lens_id in lenses and lens_id in table.values else TOTAL_LENS_ID
         # 塗っている向きは、押した範囲の値（両向きの値を範囲の長さで均したものと範囲の向き。タイルと同じ桁に丸めた有限の値）を、
         # 地図と同じ式の木へ入れて選ぶ（押した範囲の中で地図の塗る向きが分かれていれば、範囲で選んだ向きになる）。
-        along, against, road_bearing = _tile_leaves(table, table.values[painted_id])[0].tolist()
+        along, against, road_bearing = _lens_leaves(table, table.values[painted_id])[0].tolist()
         painted = painted_direction(map_lens(lenses[painted_id], settings.tuning),
                                     math.nan if bearing_deg is None else bearing_deg, road_bearing, along, against)
         return lens_inspection(table.features, 0, painted, facts)
@@ -179,7 +179,7 @@ class LensService:
         ものになる）。"""
         fields["directed_rows"] = int(inputs.materials.distance_m.size)
         weather = await self._weather(at, inputs.materials.mid_lat, inputs.materials.mid_lon) if wind else None
-        return await asyncio.to_thread(_tile_lens, inputs, settings, speed_kmh, preference, weather)
+        return await asyncio.to_thread(_lens_table, inputs, settings, speed_kmh, preference, weather)
 
     async def _weather(self, at: datetime | None, mid_lat: np.ndarray, mid_lon: np.ndarray,
                        ) -> tuple[WeatherForecastSeries, datetime] | None:
@@ -221,7 +221,7 @@ def _pressed_inputs(network: RoadNetwork, key: str, settings: ModelSettings) -> 
     return None if pressed is None else _lens_inputs(network, pressed, settings)
 
 
-def _tile_lens(inputs: _LensInputs, settings: ModelSettings, speed_kmh: float, preference: CostPreference,
+def _lens_table(inputs: _LensInputs, settings: ModelSettings, speed_kmh: float, preference: CostPreference,
                weather: tuple[WeatherForecastSeries, datetime] | None) -> tuple[LensTable, LensFactInputs]:
     components = None
     if weather is not None:
@@ -233,12 +233,12 @@ def _tile_lens(inputs: _LensInputs, settings: ModelSettings, speed_kmh: float, p
                       inputs.elevation_gain_m)
 
 
-#: タイルへ焼く材料の名前（`_tile_leaves`の列の順）。
+#: レンズの材料の名前（`_lens_leaves`の列の順。タイルへ焼き、道の窓が塗る向きを選ぶ）。
 _LEAVES = (LENS_ALONG_LEAF, LENS_AGAINST_LEAF, ROAD_BEARING_LEAF)
 
 
-def _tile_leaves(table: LensTable, values: np.ndarray) -> np.ndarray:
-    """レンズの値`values`（`(フィーチャー, 辿る向き)`）の、フィーチャーごとにタイルへ焼く材料（`_LEAVES`の列。
+def _lens_leaves(table: LensTable, values: np.ndarray) -> np.ndarray:
+    """レンズの値`values`（`(フィーチャー, 辿る向き)`）の、フィーチャーごとのレンズの材料（`_LEAVES`の列。
     `LENS_MATERIAL_DECIMALS`の桁）。NaN（辿れない向き・方位の無い道）と無限大（長さの無い区間）は値の無い材料（NaN）にする（タイルの
     値は有限の数だけ）。"""
     leaves = np.column_stack([values, table.features.bearing_deg])
@@ -247,12 +247,12 @@ def _tile_leaves(table: LensTable, values: np.ndarray) -> np.ndarray:
 
 def _painted_features(network: RoadNetwork, tile: _TileEdges, table: LensTable, values: np.ndarray
                       ) -> tuple[tuple[str, ...], list[bytes], dict[str, dict[str, float]]]:
-    """タイルの生成が通りうる区間ごとのレンズの値`values`から、焼く材料（`_tile_leaves`。両向きの値と区間の道の向き）が全部同じ
+    """タイルの生成が通りうる区間ごとのレンズの値`values`から、焼く材料（`_lens_leaves`。両向きの値と区間の道の向き）が全部同じ
     隣り合う区間をつないだフィーチャー（`domain/road_features.py: map_features`）の鍵と形（経度・緯度のWKB）と、鍵→材料（値の無い
     材料は載せない）。向きも同じ区間だけをつなぐので、つないだ線のどこでも地図が選ぶ辿る向きが同じになる。どちらの向きにも値の
     無いフィーチャーは材料を載せない——タイルは道の形でどのフィーチャーも持つので、材料の無い道が値の無い道になる。"""
     leaves = np.full((len(tile.edges), len(_LEAVES)), np.nan)
-    leaves[tile.kept] = _tile_leaves(table, values)
+    leaves[tile.kept] = _lens_leaves(table, values)
     features, first = map_features(tile.edges, tile.touched, leaves, tile.kept)
     materials: dict[str, dict[str, float]] = {}
     for key, row in zip(features.keys, leaves[first].tolist(), strict=True):

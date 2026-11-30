@@ -26,7 +26,6 @@ const [SURFACE_VALUE, SURFACE_LABEL] = Object.entries(SURFACE.value_labels ?? {}
 
 /** 路面の種類を持つ1本の道。 */
 const SURFACED_ROAD: RoadAtProperties = {
-  osm_way_id: 1,
   feature_key: "1-0",
   surface: SURFACE_VALUE,
 };
@@ -150,12 +149,13 @@ describe("道の識別子", () => {
   // 一般の利用者には読めない値なので既定では出さず、デバッグログONなら地図で押した1本をそのままbackendの調査へ渡せるように出す。
   it.each([
     [false, []],
-    [true, ["OSM way id: 4242"]],
+    [true, ["フィーチャーの鍵: 4242-0-3"]],
   ])("デバッグログが%sなら、出すのは%j", (debug, shown) => {
     setDebugEnabled(debug);
-    renderPopup({ osm_way_id: 4242 });
+    serveInspector(inspectorResult());
+    renderPopup({ feature_key: "4242-0-3" });
 
-    expect(screen.queryAllByText(/OSM way id/).map((element) => element.textContent)).toEqual(shown);
+    expect(screen.queryAllByText(/フィーチャーの鍵/).map((element) => element.textContent)).toEqual(shown);
     setDebugEnabled(false);
   });
 });
