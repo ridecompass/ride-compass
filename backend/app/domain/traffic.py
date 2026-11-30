@@ -296,6 +296,10 @@ NOT_SEPARATE_GROUND_HIGHWAYS = frozenset({
     "corridor", "elevator", "raceway", "platform", "services", "rest_area", "bus_stop"})
 #: 車道の一部を別の線で描いた道の`footway`の値（車道沿いの歩道・横断歩道）。その車道とは別の道ではない。
 ROAD_PART_FOOTWAYS = frozenset({"sidewalk", "crossing"})
+#: 地上にない（橋・トンネル・建物の中・地上と別の階）か、線でなく面で描かれたことを示すタグ（タグ名, 当たる値。Noneなら
+#: `no`以外の値）。道路網の外の道のうちこれを持つものは、平面で重なる地上の道とは別の段にあるか、外周が道ではない。
+NOT_GROUND_LINE_TAGS: tuple[tuple[str, frozenset[str] | None], ...] = (
+    ("bridge", None), ("tunnel", None), ("indoor", None), ("level", None), ("area", frozenset({"yes"})))
 
 
 def is_route_network_way(tags: Mapping[str, str]) -> bool:
