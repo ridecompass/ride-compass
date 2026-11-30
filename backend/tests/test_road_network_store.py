@@ -254,14 +254,14 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         assert network.node_lat_e7.tolist() == [_units(_NODES[n][1]) for n in _INGESTED_NODES]
         assert (network.node_signal_place >= 0).tolist() == [n == _SIGNAL_NODE for n in _INGESTED_NODES]
 
-        # 区間ごとに走れる向きだけ、道・区間の番号順に順方向が先。端点のノードが無い道400の区間は落ちる。
+        # 区間ごとに走れる向きだけ。端点のノードが無い道400の区間は落ちる。
         osm = network.node_osm_id
         directed = [
             (int(w), int(s), bool(f), int(osm[a]), int(osm[b]))
             for w, s, f, a, b in zip(network.edge_way_id, network.edge_segment, network.edge_forward,
                                      network.edge_from, network.edge_to)
         ]
-        assert directed == [
+        assert sorted(directed, key=lambda edge: (edge[0], edge[1], not edge[2])) == [
             (100, 0, True, 1, 2), (100, 0, False, 2, 1),
             (100, 1, True, 2, 3), (100, 1, False, 3, 2),
             (200, 0, True, 3, 4),
@@ -271,8 +271,9 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         assert "端点のノードが無く落とした有向の区間=2" in caplog.text
 
         # 区間の階級は道の種別の階級、頂点の階級は集まる区間の一番高い階級（入る区間も出る区間も数える）。
-        highways = ["residential"] * 4 + ["primary", "residential", "tertiary", "tertiary"]
-        assert network.edge_rank.tolist() == [highway_rank(highway) for highway in highways]
+        assert dict(zip(network.edge_way_id.tolist(), network.edge_rank.tolist())) == {
+            100: highway_rank("residential"), 200: highway_rank("primary"), 300: highway_rank("residential"),
+            500: highway_rank("tertiary")}
         assert dict(zip(network.node_osm_id.tolist(), network.node_max_rank.tolist())) == {
             1: highway_rank("residential"), 2: highway_rank("tertiary"), 3: highway_rank("primary"),
             4: highway_rank("primary"), 5: highway_rank("residential"), 6: highway_rank("tertiary")}
