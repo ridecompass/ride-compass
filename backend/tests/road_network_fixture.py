@@ -19,6 +19,7 @@ from tests.profile_fixture import MAX_GRADE, STEEPEST_MIN_INTERVAL_M
 from app.domain.road_network_build import NetworkRegulations, build_road_network, put, regulation_arrays
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.traffic import highway_rank
+from app.domain.traffic_regulation import REGULATION_VOCABS
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,8 @@ def road_network(
     `oneway`の区間は始点→終点の向きだけを、`backward`の区間は終点→始点の向きだけを持つ。`elevation_of`（区間 → (始点, 終点)の標高m）の区間だけ標高を持ち、
     ほかは標高も勾配の値も無い。`numeric`・`categorical`は材料のid → 行ごとの値。集まる道の本数は、区間の端として
     現れる回数。
-    `regulations`は区間に当たった交通規制（省くとどの区間にも当たらない）。"""
+    `regulations`は区間に当たった交通規制（省くとどの区間にも当たらない）。`categorical`に規制の種類の材料のidを名指すと、その列は
+    渡した値の代わりに、当たった規制の時刻で変わらない値を持つ。"""
     node_ids = np.array(sorted({osm for pair in segments.values() for osm in pair}), dtype=np.int64)
     row_of = {int(osm): i for i, osm in enumerate(node_ids)}
     lat = np.array([coordinates[int(osm)][0] for osm in node_ids], dtype=np.float64)
@@ -80,6 +82,11 @@ def road_network(
     materials = {**{name: np.asarray(values(rows), dtype=np.float64) for name, values in (numeric or {}).items()},
                  GRADIENT_PERCENT: np.full(len(directed), np.nan)}
     classes = {name: CategoricalColumn.encode(values(rows)) for name, values in (categorical or {}).items()}
+    regulation_fields, regulation_codes = regulation_arrays(
+        rows.way, rows.segment, rows.forward, regulations or NetworkRegulations.none())
+    for kind, codes in regulation_codes.items():
+        if kind.value in classes:
+            classes[kind.value] = CategoricalColumn(codes, REGULATION_VOCABS[kind])
 
     columns = MemoryColumns()
     facts = {
@@ -97,7 +104,7 @@ def road_network(
         "categorical_codes": np.column_stack([c.codes for c in classes.values()]).astype(np.int16) if classes
         else np.zeros((len(directed), 0), dtype=np.int16),
         "distance_m": distance_m.astype(np.float32), "bearing_deg": bearing.astype(np.float32),
-        **regulation_arrays(rows.way, rows.segment, regulations or NetworkRegulations.none())[0],
+        **regulation_fields,
         "mid_lat_e7": to_coordinate_units((lat[tail] + lat[head]) / 2),
         "mid_lon_e7": to_coordinate_units((lon[tail] + lon[head]) / 2),
         "edge_profile_start": profile_start[owner], "edge_profile_points": profile_points[owner],

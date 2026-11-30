@@ -18,7 +18,7 @@ from app.domain.attributes import CategoricalColumn
 from app.domain.material_catalog import PEDESTRIAN_ROAD
 from app.domain.road_avoidance import AvoidanceLevel, resolve_road_avoidance, road_avoidance_masks
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, RoadClassDefinitions, class_columns
-from app.domain.road_network_build import NetworkRegulations
+from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import TimedRegulations, regulated_rows_within
 from app.domain.time_zone import JST
@@ -105,7 +105,7 @@ def test_a_tile_keeps_the_regulations_of_every_way_drawn_on_it():
         {1: (35.0, 139.000), 2: (35.0, 139.010), 3: (35.0, 139.011), 4: (35.1, 139.000), 5: (35.1, 139.001)},
         {(1, 0): (1, 2), (1, 1): (2, 3), (2, 0): (4, 5)},
         regulations=NetworkRegulations(regulation_count=2, regulation_kind=np.full(2, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)), hit_way=np.array([1, 2]), hit_segment=np.array([0, 0]),
-                                       hit_regulation=np.array([0, 1]), slot_regulation=np.array([0, 1]),
+                                       hit_regulation=np.array([0, 1]), hit_forward=np.full(2, HIT_BOTH_WAYS), slot_regulation=np.array([0, 1]),
                                        slot_values=np.array([DAYTIME.as_values()] * 2, dtype=np.int16)))
 
     # 道1の区間1だけにかかる範囲。道2は範囲の外。

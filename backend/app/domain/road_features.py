@@ -36,7 +36,7 @@ from app.domain.road_network_build import along_way
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import regulation_codes_at
-from app.domain.traffic_regulation import REGULATION_VOCABS, RegulationKind
+from app.domain.traffic_regulation import BICYCLE_PROHIBITED, DIRECTED_REGULATION_KINDS, REGULATION_VOCABS, RegulationKind
 
 
 #: 路面タイルが、一方通行の道に生成が辿れる向きを載せるプロパティと、その値（形の始点から終点の向きだけか、逆向きだけか）。
@@ -186,10 +186,15 @@ def feature_rows(network: RoadNetwork, way_ids: Iterable[int],
             np.where(is_edge, -1, positions_in(np.asarray(network.way_osm_id), ways)))
 
 
+#: 向きを持つ規制の種類の材料のid。
+_DIRECTED_MATERIALS = frozenset(kind.value for kind in DIRECTED_REGULATION_KINDS)
+
+
 def feature_materials(network: RoadNetwork, keys: tuple[str, ...], edge_rows: np.ndarray,
                       way_rows: np.ndarray) -> FeatureMaterials:
     """フィーチャーの鍵`keys`と同じ並びの、区間の行`edge_rows`か道の値の行`way_rows`（`feature_rows`）の、道の向きに走った
-    材料。どちらも無いフィーチャーは値を持たない。"""
+    材料。どちらも無いフィーチャーは値を持たない。向きを持つ規制の種類の材料は、向きごとに値が違い、フィーチャーの1つの値に
+    ならないので持たない（その向きを辿れないことは`travel_directions`が出す）。"""
     edge_rows, way_rows = np.asarray(edge_rows, dtype=np.int64), np.asarray(way_rows, dtype=np.int64)
     on_edge, on_way = edge_rows >= 0, way_rows >= 0
     rows = edge_rows[on_edge]
@@ -205,7 +210,8 @@ def feature_materials(network: RoadNetwork, keys: tuple[str, ...], edge_rows: np
     columns: dict[str, MaterialColumn] = {
         **{material_id: numeric[:, i] for i, material_id in enumerate(network.numeric_ids)},
         **{material_id: CategoricalColumn(codes[:, i], vocab)
-           for i, (material_id, vocab) in enumerate(zip(network.categorical_ids, network.categorical_vocab, strict=True))},
+           for i, (material_id, vocab) in enumerate(zip(network.categorical_ids, network.categorical_vocab, strict=True))
+           if material_id not in _DIRECTED_MATERIALS},
     }
     return FeatureMaterials(feature_keys=keys, columns=columns)
 
@@ -236,13 +242,26 @@ def _regulation_at(network: RoadNetwork, way_ids: Sequence[int], segment_indexes
 
 def _forward_rows(network: RoadNetwork, way_ids: Sequence[int],
                   segment_indexes: Sequence[int | None]) -> tuple[np.ndarray, np.ndarray]:
-    """フィーチャーごとの、道路網の配列の有向の行のうち順方向（形の始点から終点）の行の数と、行の数。道路網は生成が辿れる向きの
-    行だけを持つ。"""
+    """フィーチャーごとの、生成が辿れる有向の行のうち順方向（形の始点から終点）の行の数と、辿れる行の数。道路網は物理で辿れる向きの
+    行を持ち、そのうち時刻で変わらず向きを持つ規制が自転車も塞ぐ行は、生成が辿らないので数えない。"""
     start, stop = feature_row_ranges(network, way_ids, segment_indexes)
-    counts = stop - start
-    forward = np.asarray(network.edge_forward)[range_positions(start, counts)]
-    owner = np.repeat(np.arange(len(start)), counts)
-    return np.bincount(owner, weights=forward, minlength=len(start)), counts
+    rows = range_positions(start, stop - start)
+    owner = np.repeat(np.arange(len(start)), stop - start)
+    open_rows = ~_blocked_by_directed_regulations(network, rows)
+    rows, owner = rows[open_rows], owner[open_rows]
+    return (np.bincount(owner, weights=np.asarray(network.edge_forward)[rows], minlength=len(start)),
+            np.bincount(owner, minlength=len(start)))
+
+
+def _blocked_by_directed_regulations(network: RoadNetwork, rows: np.ndarray) -> np.ndarray:
+    """行`rows`ごとに、時刻で変わらず向きを持つ規制が自転車も塞ぐか（道路網の分類の材料の列は、時刻で変わらない規制の値を持つ）。"""
+    blocked = np.zeros(len(rows), dtype=bool)
+    for kind in DIRECTED_REGULATION_KINDS:
+        if kind.value in network.categorical_ids:
+            column = network.categorical_ids.index(kind.value)
+            prohibited = network.categorical_vocab[column].index(BICYCLE_PROHIBITED)
+            blocked |= np.asarray(network.categorical_codes)[rows, column] == prohibited
+    return blocked
 
 
 def travel_directions(network: RoadNetwork, features: MapFeatures) -> tuple[np.ndarray, np.ndarray]:

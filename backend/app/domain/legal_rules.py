@@ -12,7 +12,7 @@
 
 from typing import NamedTuple
 
-from app.domain.material_catalog import PEDESTRIAN_ROAD, TRAFFIC_CLOSURE
+from app.domain.material_catalog import ONE_WAY_REGULATION, PEDESTRIAN_ROAD, TRAFFIC_CLOSURE
 from app.domain.road_conditions import Condition, ConditionTerm
 from app.domain.traffic_regulation import BICYCLE_EXCEPTED, BICYCLE_PROHIBITED
 
@@ -57,6 +57,12 @@ PROHIBITED_RULES: dict[str, LegalRule] = {
         "通行止め[自転車も通れない時間]",
         "警察の交通規制で通行が止められた道[通行禁止・車両通行止め等]で、自転車も通れない時間。その時間に通る見込みなら、いつも経路から外します。",
         [_fact_is(TRAFFIC_CLOSURE, BICYCLE_PROHIBITED)],
+    ),
+    "one_way": LegalRule(
+        "一方通行の逆向き[自転車も対象の時間]",
+        "警察の交通規制の一方通行で、自転車も対象の時間に、走れる向きの逆へ通ること。その時間に通る見込みなら、その向きはいつも"
+        "経路から外します。",
+        [_fact_is(ONE_WAY_REGULATION, BICYCLE_PROHIBITED)],
     ),
 }
 
