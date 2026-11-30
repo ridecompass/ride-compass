@@ -438,28 +438,50 @@ _JARTIC_SLOT_COLUMNS = {
 }
 #: 車両のコードの欄。区分 A〜D を順に配列にする。
 _JARTIC_VEHICLE_COLUMNS = {"vehicles": "対象車両コード{i}_{c}", "except_vehicles": "除外車両コード{i}_{c}"}
-_JARTIC_SLOT_COUNT = 5
+#: 組の番号。
+_JARTIC_SLOTS = range(1, 6)
+
+
+def _jartic_text(column: str) -> str:
+    """配布の列の値（無ければ空文字列）。"""
+    return f"coalesce(attrs->>'{column}', '')"
 
 
 def _jartic_slot_sql(i: int) -> str:
-    def text(column: str) -> str:
-        return f"coalesce(attrs->>'{column}', '')"
-
-    fields = [f"'{name}', {text(column.format(i=i))}" for name, column in _JARTIC_SLOT_COLUMNS.items()]
-    fields += [f"'{name}', jsonb_build_array({', '.join(text(column.format(i=i, c=c)) for c in 'ABCD')})"
+    fields = [f"'{name}', {_jartic_text(column.format(i=i))}" for name, column in _JARTIC_SLOT_COLUMNS.items()]
+    fields += [f"'{name}', jsonb_build_array({', '.join(_jartic_text(column.format(i=i, c=c)) for c in 'ABCD')})"
                for name, column in _JARTIC_VEHICLE_COLUMNS.items()]
     return f"jsonb_build_object({', '.join(fields)})"
+
+
+#: 区分 D の車両のコードの「その他」（説明書の共通コード表の対象コード44）。
+_OTHER_VEHICLES_D = "100000000000000"
+_EXCEPT_D = [_JARTIC_VEHICLE_COLUMNS["except_vehicles"].format(i=i, c="D") for i in _JARTIC_SLOTS]
+_OTHER_SLOT_COLUMNS = [name for name in (
+    *(column.format(i=i) for i in _JARTIC_SLOTS for column in _JARTIC_SLOT_COLUMNS.values()),
+    *(column.format(i=i, c=c) for i in _JARTIC_SLOTS for column in _JARTIC_VEHICLE_COLUMNS.values() for c in "ABCD"),
+) if name not in _EXCEPT_D]
+#: 普段は効かない通行止めの書き方か: 通行止めの種類で、どの組も対象・除外の時間・曜日・期間と、対象の車両と、区分 A〜C の
+#: 除外の車両を書かず、区分 D の除外の車両が「その他」だけ。
+_DORMANT_CLOSURE_SQL = " AND ".join([
+    "attrs->>'共通規制種別コード' IN ({})".format(", ".join(
+        repr(code) for code, kind in REGULATION_KIND_CODES.items() if kind is RegulationKind.TRAFFIC_CLOSURE)),
+    f"concat({', '.join(map(_jartic_text, _OTHER_SLOT_COLUMNS))}) = ''",
+    *(f"{_jartic_text(column)} IN ('', '{_OTHER_VEHICLES_D}')" for column in _EXCEPT_D),
+    f"concat({', '.join(map(_jartic_text, _EXCEPT_D))}) <> ''",
+])
 
 
 #: JARTIC の交通規制（1件=1つの規制の線か面）。`kind`は共通規制種別コード、`is_area`は面の規制か、`prefecture`は配布の都道府県コード、`slots`は条件の組の
 #: jsonb の配列（組ごとに`_JARTIC_SLOT_COLUMNS`と`_JARTIC_VEHICLE_COLUMNS`の名前の欄を持ち、空の欄は空文字列。
 #: `regulation_slots`が値へ読み替える）。配布の CSV の列の名前はここだけが名指す。
+#: 普段は効かない通行止めの書き方（`_DORMANT_CLOSURE_SQL`）の規制は出さない。
 JARTIC_REGULATIONS_SOURCE_SQL = (
     "(SELECT natural_key AS regulation_id, attrs->>'共通規制種別コード' AS kind,"
     " attrs->>'点・線・面コード' = '3' AS is_area,"
     " attrs->>'都道府県コード' AS prefecture,"
-    f" jsonb_build_array({', '.join(_jartic_slot_sql(i) for i in range(1, _JARTIC_SLOT_COUNT + 1))}) AS slots, geom"
-    f" FROM {_TABLE} WHERE source = '{Source.JARTIC_REGULATION}')"
+    f" jsonb_build_array({', '.join(_jartic_slot_sql(i) for i in _JARTIC_SLOTS)}) AS slots, geom"
+    f" FROM {_TABLE} WHERE source = '{Source.JARTIC_REGULATION}' AND NOT ({_DORMANT_CLOSURE_SQL}))"
 )
 
 
