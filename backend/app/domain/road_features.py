@@ -17,7 +17,7 @@ import shapely
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.feature_materials import FeatureMaterials
-from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m, km_per_degree_longitude
+from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m, km_per_degree_longitude, to_degrees
 from app.domain.graph import edge_feature_key
 from app.domain.material_catalog import HIGHWAY, ONEWAY
 from app.domain.hard_filters import HARD_FILTER_PROPERTY, hard_filter_column, hard_filtered
@@ -115,7 +115,7 @@ def map_features_in(network: RoadNetwork, z: int, min_lon: float, min_lat: float
 
 
 def _feature_points(network: RoadNetwork, features: MapFeatures) -> tuple[np.ndarray, np.ndarray]:
-    """フィーチャーの形の点の位置（`shape_lon`・`shape_lat`の中。フィーチャーの順に、道の順方向に）と、点ごとのフィーチャーの添字。"""
+    """フィーチャーの形の点の位置（`shape_lon_e7`・`shape_lat_e7`の中。フィーチャーの順に、道の順方向に）と、点ごとのフィーチャーの添字。"""
     counts = np.asarray(network.edge_shape_points, dtype=np.int64)[features.shape_rows]
     points = range_positions(np.asarray(network.edge_shape_start)[features.shape_rows], counts)
     return points, np.repeat(features.shape_owner, counts)
@@ -126,7 +126,8 @@ def feature_lines(network: RoadNetwork, features: MapFeatures) -> np.ndarray:
     if not len(features):
         return np.empty(0, dtype=object)
     points, owner = _feature_points(network, features)
-    return np.asarray(shapely.linestrings(np.column_stack([network.shape_lon[points], network.shape_lat[points]]),
+    return np.asarray(shapely.linestrings(np.column_stack([to_degrees(network.shape_lon_e7[points]),
+                                                           to_degrees(network.shape_lat_e7[points])]),
                                           indices=owner))
 
 
@@ -148,9 +149,9 @@ def map_features_near(network: RoadNetwork, z: int, lon: float, lat: float, radi
         return features
     points, owner = _feature_points(network, features)
     # 押した所を原点にした地面の m の線。
-    lines = shapely.linestrings((np.asarray(network.shape_lon)[points] - lon) * km_per_degree_longitude(lat) * 1000.0,
-                                (np.asarray(network.shape_lat)[points] - lat) * KM_PER_DEGREE_LATITUDE * 1000.0, indices=owner)
-    nearest = shapely.distance(lines, shapely.Point(0.0, 0.0))
+    lines = shapely.linestrings((to_degrees(network.shape_lon_e7[points]) - lon) * km_per_degree_longitude(lat) * 1000.0,
+                                (to_degrees(network.shape_lat_e7[points]) - lat) * KM_PER_DEGREE_LATITUDE * 1000.0, indices=owner)
+    nearest = np.asarray(shapely.distance(lines, shapely.Point(0.0, 0.0)))
     within = np.flatnonzero(nearest <= radius_m).tolist()
     return features.take(sorted(within, key=lambda feature: (nearest[feature], features.keys[feature]))[:limit])
 

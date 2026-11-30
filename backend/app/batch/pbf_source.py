@@ -15,6 +15,8 @@ import numpy as np
 import osmium
 from numpy.typing import NDArray
 
+from app.domain.geo import to_degrees
+
 #: way1件ぶんの生データ（id・タグ・参照ノードid列）と、要るノードの位置（参照ノードの座標は`NodePositions.lookup`で引く）。
 _WaySink = Callable[[dict, "NodePositions"], None]
 
@@ -26,10 +28,6 @@ NODE_CHUNK = 1_000_000
 
 #: 位置がまだ無い印。libosmiumの`Location`の未定義の座標と同じ値で、有効な座標（±1,800,000,000）とは重ならない。
 _UNDEFINED = np.iinfo(np.int32).max
-
-#: libosmiumの座標の単位（1e-7度の整数）。`Location.lat`も`y / 10_000_000`の倍精度の割り算なので、同じ値になる。
-_COORDINATE_PRECISION = 10_000_000
-
 
 def replication_timestamp(path: Path) -> str | None:
     """配信元がPBFを焼いた断面の時刻（ヘッダの`osmosis_replication_timestamp`）。無ければNone。"""
@@ -72,8 +70,9 @@ class NodePositions:
         pos = pos[hit]
         found = self._x[pos] != _UNDEFINED
         pos = pos[found]
-        lats = (self._y[pos] / _COORDINATE_PRECISION).tolist()
-        lons = (self._x[pos] / _COORDINATE_PRECISION).tolist()
+        # libosmiumの`Location.lat`も、座標の単位の整数の倍精度の割り算なので、同じ値になる。
+        lats = to_degrees(self._y[pos]).tolist()
+        lons = to_degrees(self._x[pos]).tolist()
         return dict(zip(ids[hit][found].tolist(), zip(lats, lons, strict=True), strict=True))
 
     def claim(self, ids: list[int]) -> NDArray[np.bool_]:

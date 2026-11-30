@@ -9,21 +9,27 @@
 **道1本の材料は、区間の値を1つの集め方で道ごとに1回集める**（区間ごとに一番若い行の値を、道の向きに走った値
 （`along_way`）にして、区間の長さで重みを付けて集める）: 数値は値のある区間の平均、真偽と分類は区間の長さの和が一番長い値
 （同じ長さなら小さい値。真偽は1.0か0.0）。値の無い区間は数えず、どの区間にも値が無ければ値を持たない。
+
+組む途中の列は書き先（`NetworkColumns`）が持ち、ここは区間を道の境目に揃えた束ごとに読んで書く——道路網の全区間の値を一度に
+メモリへ置かない。
 """
 
-from dataclasses import dataclass
-from typing import Any
+import itertools
+from dataclasses import dataclass, fields
+from typing import Any, Protocol
 
 import numpy as np
 
 from app.domain.elevation_profile import (
+    GRADE_CLASSES,
     SUMMARY_COLUMNS,
     ElevationProfiles,
-    grade_distribution,
+    distribution_of,
+    grade_weights,
     profile_spans,
     profile_summaries,
 )
-from app.domain.geo import bearings_between
+from app.domain.geo import bearings_between, to_degrees
 from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG
 from app.domain.road_network import RoadNetwork, edge_key
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions, run_starts
@@ -76,69 +82,178 @@ def regulation_arrays(edge_way_id: np.ndarray, edge_segment: np.ndarray, regulat
                                     invariant_slots(regulations.slot_values), slotless_active=True)
 
 
+class GrowingColumn(Protocol):
+    """行数を組み終えるまで知らない列。束ごとに書き足し、閉じると`NetworkColumns`から引ける。"""
+
+    def append(self, values: np.ndarray) -> None: ...
+
+    def close(self) -> None: ...
+
+
+class NetworkColumns(Protocol):
+    """組む道路網の列の書き先。列の名前は`RoadNetwork`の欄の名前。"""
+
+    def fixed(self, name: str, shape: tuple[int, ...], dtype: Any) -> np.ndarray:
+        """行数の決まった列を0で埋めて作り、書ける配列として返す。"""
+        ...
+
+    def growing(self, name: str, dtype: Any, trailing: tuple[int, ...] = ()) -> GrowingColumn:
+        """書き足していく列を作る（`trailing`は2次元目以降の形）。"""
+        ...
+
+    def __getitem__(self, name: str) -> np.ndarray:
+        """書き終えた列（書き足す列は閉じたもの）。大きさの決まった列は、書ける配列のまま返す。"""
+        ...
+
+    def settle(self) -> None:
+        """ここまでに書いた分を書き先へ落とし、手元のメモリから手放す。"""
+        ...
+
+
+def put(columns: NetworkColumns, name: str, values: np.ndarray) -> None:
+    """求め終えた配列`values`を、列`name`として丸ごと書く。"""
+    columns.fixed(name, values.shape, values.dtype)[...] = values
+
+
+#: 道の境目に揃えて束にする、区間の行の目安の数。束ごとの一時的なメモリがこの数に比例する。
+_BATCH_ROWS = 200_000
+
+
 def build_road_network(
-    *, node_lat: np.ndarray, node_lon: np.ndarray, edge_way_id: np.ndarray, edge_segment: np.ndarray,
-    edge_forward: np.ndarray, edge_from: np.ndarray, edge_to: np.ndarray, edge_rank: np.ndarray,
-    edge_start_bearing_deg: np.ndarray, edge_end_bearing_deg: np.ndarray, edge_shape_start: np.ndarray,
-    edge_shape_points: np.ndarray, shape_lon: np.ndarray, shape_lat: np.ndarray, numeric_ids: tuple[str, ...],
-    numeric_values: np.ndarray, categorical_codes: np.ndarray, distance_m: np.ndarray, edge_profile_start: np.ndarray,
-    edge_profile_points: np.ndarray, profile_elevation_m: np.ndarray, profile_position: np.ndarray,
-    max_grade: float, steepest_min_interval_m: float, **facts: Any,
+    columns: NetworkColumns, *, revision: int, numeric_ids: tuple[str, ...], categorical_ids: tuple[str, ...],
+    categorical_vocab: tuple[tuple[str | None, ...], ...], max_grade: float, steepest_min_interval_m: float,
 ) -> RoadNetwork:
-    """道の事実から`RoadNetwork`を組む。区間は有向の行（`RoadNetwork`の行順）で、端のそばの向きは形から決まらない区間がNaN。
-    形と断面の点は、区間ごとに道の順方向に1回だけ、区間の行の順に隙間なく並べ、両向きの行が同じ点を指す。材料の行列`numeric_values`の
-    断面から決まる列は、渡した行列の中で埋める。`facts`はそのまま写す`RoadNetwork`の欄。"""
-    distance = np.asarray(distance_m, dtype=np.float64)
-    first_of_edge = run_starts(edge_way_id) | run_starts(edge_segment)
-    edge_of_row = np.cumsum(first_of_edge) - 1
+    """`columns`に書いた道の事実から、導く列を同じ`columns`へ書いて`RoadNetwork`を組む。
 
-    rank = np.asarray(edge_rank, dtype=np.int8)
-    node_rank = node_max_ranks(len(node_lat), edge_from, edge_to, rank)
+    書いてある列: 頂点（`node_osm_id`・座標・`node_signal_place`・`node_branch_count`）、区間（`edge_way_id`から
+    `edge_shape_points`までの道の事実と、端のそばの向き。形から決まらない向きはNaN）、形の点、材料（`numeric_values`・
+    `categorical_codes`・`distance_m`・`bearing_deg`・中点）、断面の点と、規制の欄。区間の行は道・区間の番号順で、形と断面の
+    点は区間ごとに道の順方向に1回だけ、区間の行の順に隙間なく並べ、両向きの行が同じ点を指す。`numeric_values`の断面から
+    決まる列と、端のそばの向きの欠けは、書いてある列の中で埋める。
 
-    shape_starts = np.asarray(edge_shape_start[first_of_edge], dtype=np.int64)
-    bbox: dict[str, Any] = {name: reduce.reduceat(values, shape_starts)[edge_of_row] if len(shape_starts) else np.zeros(0)
-            for name, reduce, values in (("edge_min_lon", np.minimum, shape_lon), ("edge_min_lat", np.minimum, shape_lat),
-                                         ("edge_max_lon", np.maximum, shape_lon), ("edge_max_lat", np.maximum, shape_lat))}
+    区間は道の境目に揃えた束ごとに読んで書く——道1本の値と道の向きは束の中で決まる。勾配の分布だけは全区間から決まるので、
+    先に束ごとの重みを集めてから書く。"""
+    way = columns["edge_way_id"]
+    edge_count = len(way)
+    batches = _way_batches(way)
+    distance = columns["distance_m"]
+    shape_start, profile_start = columns["edge_shape_start"], columns["edge_profile_start"]
+    profile_points = columns["edge_profile_points"]
+    elevation, position = columns["profile_elevation_m"], columns["profile_position"]
+    profile_ends = _point_ends(profile_start, batches, len(elevation))
 
-    profile_start = np.asarray(edge_profile_start, dtype=np.int64)
-    profile_points = np.asarray(edge_profile_points, dtype=np.int32)
-    elevation = np.asarray(profile_elevation_m, dtype=np.float32)
-    position = np.asarray(profile_position, dtype=np.float32)
-    distribution = grade_distribution(profile_start[first_of_edge], profile_points[first_of_edge], elevation, position,
-                                      distance[first_of_edge], max_grade)
-    spans = profile_spans(ElevationProfiles(profile_start, profile_points, np.asarray(edge_forward, dtype=bool),
-                                            elevation, position, distribution, max_grade), distance)
-    summaries = dict(zip(SUMMARY_COLUMNS, profile_summaries(
-        profile_start, profile_points.astype(np.int64), np.asarray(edge_forward, dtype=np.bool_), elevation, position,
-        distance, steepest_min_interval_m, max_grade).T, strict=True))
+    weights = np.zeros(len(GRADE_CLASSES))
+    for (a, b), p1 in zip(itertools.pairwise(batches), profile_ends, strict=True):
+        p0, first = int(profile_start[a]), np.flatnonzero(_first_of_edge(way[a:b], columns["edge_segment"][a:b])) + a
+        weights += grade_weights(profile_start[first] - p0, profile_points[first], elevation[p0:p1],
+                                          position[p0:p1], distance[first], max_grade)
+    distribution = distribution_of(weights)
 
-    # 材料の行列は取込範囲全体で道路網の配列の大半を占めるので、写さずに断面から決まる列だけを埋める。
-    values = np.asarray(numeric_values, dtype=EDGE_VALUE_DTYPE)
-    gain_per_km = per_km(summaries["elevation_gain_m"], distance)
-    for material_id, column in ((GRADIENT_PERCENT, summaries.pop("average_grade")), (ELEVATION_GAIN_PER_KM, gain_per_km)):
-        if material_id in numeric_ids:
-            values[:, numeric_ids.index(material_id)] = column
+    node_rank = columns.fixed("node_max_rank", (len(columns["node_osm_id"]),), np.int8)
+    derived = {name: columns.fixed(name, (edge_count,), dtype) for name, dtype in (
+        *((name, np.int32) for name in ("edge_min_lon_e7", "edge_min_lat_e7", "edge_max_lon_e7", "edge_max_lat_e7")),
+        *((name, np.float32) for name in (*SUMMARY_COLUMNS, "edge_way_bearing_deg", "unknown_elevation_m",
+                                          "mean_elevation_m") if name != "average_grade"),
+        ("edge_span_start", np.int64), ("edge_span_count", np.int32))}
+    spans_out = {name: columns.growing(name, dtype) for name, dtype in (
+        ("span_length_m", np.float32), ("span_grade", np.float32), ("span_carries", np.bool_))}
+    values = columns["numeric_values"]
+    codes = columns["categorical_codes"]
+    ways_out = {"way_osm_id": columns.growing("way_osm_id", np.int64),
+                "way_numeric_values": columns.growing("way_numeric_values", EDGE_VALUE_DTYPE, (len(numeric_ids),)),
+                "way_categorical_codes": columns.growing("way_categorical_codes", np.int16, (codes.shape[1],))}
+    weighted, known_length = np.zeros(len(numeric_ids)), np.zeros(len(numeric_ids))
+    span_count = 0
+    shape_ends = _point_ends(shape_start, batches, len(columns["shape_lon_e7"]))
 
-    return RoadNetwork(
-        node_lat=node_lat, node_lon=node_lon, node_max_rank=node_rank,
-        edge_way_id=edge_way_id, edge_segment=edge_segment, edge_forward=edge_forward, edge_from=edge_from,
-        edge_to=edge_to, edge_rank=rank, **bbox,
-        edge_start_bearing_deg=filled_bearings(edge_start_bearing_deg, node_lat, node_lon, edge_from, edge_to),
-        edge_end_bearing_deg=filled_bearings(edge_end_bearing_deg, node_lat, node_lon, edge_from, edge_to),
-        edge_shape_start=edge_shape_start, edge_shape_points=edge_shape_points, shape_lon=shape_lon, shape_lat=shape_lat,
-        numeric_ids=numeric_ids, numeric_values=values, numeric_means=_numeric_means(numeric_ids, values, distance),
-        categorical_codes=categorical_codes,
-        **_way_values(edge_way_id, first_of_edge, np.asarray(edge_forward, dtype=bool), distance, numeric_ids, values,
-                      summaries["elevation_loss_m"], categorical_codes),
-        distance_m=distance, edge_way_bearing_deg=_way_bearings(node_lat, node_lon, edge_way_id, edge_forward, edge_from,
-                                                          edge_to),
-        **summaries, edge_profile_start=profile_start, edge_profile_points=profile_points,
-        profile_elevation_m=elevation, profile_position=position,
-        edge_span_start=spans.start, edge_span_count=spans.count, span_length_m=spans.length_m, span_grade=spans.grade,
-        span_carries=spans.carries,
-        unknown_elevation_m=spans.unknown_m, mean_elevation_m=spans.mean_elevation_m,
-        **facts,
-    )
+    for (a, b), p1, s1 in zip(itertools.pairwise(batches), profile_ends, shape_ends, strict=True):
+        rows = slice(a, b)
+        batch_way, forward = np.asarray(way[rows]), np.asarray(columns["edge_forward"][rows], dtype=bool)
+        first_of_edge = _first_of_edge(batch_way, columns["edge_segment"][rows])
+        edge_of_row = np.cumsum(first_of_edge) - 1
+        length = np.asarray(distance[rows], dtype=np.float64)
+        tail, head = np.asarray(columns["edge_from"][rows]), np.asarray(columns["edge_to"][rows])
+        rank = np.asarray(columns["edge_rank"][rows])
+        np.maximum(node_rank, node_max_ranks(len(node_rank), tail, head, rank), out=node_rank)
+
+        # 束の区間の端の頂点だけを度へ直し、束の中の番号で引く。
+        ends, local = np.unique(np.r_[tail, head], return_inverse=True)
+        lat, lon = to_degrees(columns["node_lat_e7"][ends]), to_degrees(columns["node_lon_e7"][ends])
+        local_tail, local_head = local[:b - a], local[b - a:]
+        for name in ("edge_start_bearing_deg", "edge_end_bearing_deg"):
+            columns[name][rows] = filled_bearings(columns[name][rows], lat, lon, local_tail, local_head)
+        derived["edge_way_bearing_deg"][rows] = _way_bearings(lat, lon, batch_way, forward, local_tail, local_head)
+
+        s0 = int(shape_start[a])
+        shape_starts = np.asarray(shape_start[rows][first_of_edge], dtype=np.int64) - s0
+        for name, reduce, shape in (("edge_min_lon_e7", np.minimum, "shape_lon_e7"),
+                                     ("edge_min_lat_e7", np.minimum, "shape_lat_e7"),
+                                     ("edge_max_lon_e7", np.maximum, "shape_lon_e7"),
+                                     ("edge_max_lat_e7", np.maximum, "shape_lat_e7")):
+            derived[name][rows] = reduce.reduceat(np.asarray(columns[shape][s0:s1]), shape_starts)[edge_of_row]
+
+        p0 = int(profile_start[a])
+        start = np.asarray(profile_start[rows], dtype=np.int64) - p0
+        points = np.asarray(profile_points[rows], dtype=np.int32)
+        batch_elevation = np.asarray(elevation[p0:p1], dtype=np.float32)
+        batch_position = np.asarray(position[p0:p1], dtype=np.float32)
+        spans = profile_spans(ElevationProfiles(start, points, forward, batch_elevation, batch_position, distribution,
+                                                max_grade), length)
+        derived["edge_span_start"][rows] = spans.start + span_count
+        derived["edge_span_count"][rows] = spans.count
+        span_count += len(spans.length_m)
+        for name, column in (("span_length_m", spans.length_m), ("span_grade", spans.grade),
+                             ("span_carries", spans.carries)):
+            spans_out[name].append(column)
+        derived["unknown_elevation_m"][rows] = spans.unknown_m
+        derived["mean_elevation_m"][rows] = spans.mean_elevation_m
+        summaries = dict(zip(SUMMARY_COLUMNS, profile_summaries(
+            start, points.astype(np.int64), forward, batch_elevation, batch_position, length, steepest_min_interval_m,
+            max_grade).T, strict=True))
+        for name, column in summaries.items():
+            if name != "average_grade":
+                derived[name][rows] = column
+
+        batch_values = values[rows]
+        for material_id, column in ((GRADIENT_PERCENT, summaries["average_grade"]),
+                                    (ELEVATION_GAIN_PER_KM, per_km(summaries["elevation_gain_m"], length))):
+            if material_id in numeric_ids:
+                batch_values[:, numeric_ids.index(material_id)] = column
+        known = ~np.isnan(batch_values)
+        weighted += np.where(known, batch_values * length[:, None], 0.0).sum(axis=0)
+        known_length += (known * length[:, None]).sum(axis=0)
+        for name, column in _way_values(batch_way, first_of_edge, forward, length, numeric_ids, batch_values,
+                                        summaries["elevation_loss_m"], codes[rows]).items():
+            ways_out[name].append(column)
+        columns.settle()
+
+    for growing in (*spans_out.values(), *ways_out.values()):
+        growing.close()
+    means = np.divide(weighted, known_length, out=np.full(len(numeric_ids), np.nan), where=known_length > 0)
+    arrays = {f.name: columns[f.name] for f in fields(RoadNetwork) if f.name not in _NOT_ARRAYS}
+    return RoadNetwork(revision=revision, numeric_ids=numeric_ids, categorical_ids=categorical_ids,
+                       categorical_vocab=categorical_vocab,
+                       numeric_means={material_id: float(mean) for material_id, mean in zip(numeric_ids, means, strict=True)},
+                       **arrays)
+
+
+#: `RoadNetwork`の欄のうち、配列でないもの。
+_NOT_ARRAYS = frozenset({"revision", "numeric_ids", "categorical_ids", "categorical_vocab", "numeric_means"})
+
+
+def _way_batches(way: np.ndarray) -> np.ndarray:
+    """束の境目の行（先頭の0と終わりの行数を含む）。境目は道の最初の行に揃え、1本の道を2つの束に分けない。"""
+    candidates = np.searchsorted(way, np.asarray(way[np.arange(0, len(way), _BATCH_ROWS)]), "left")
+    return np.unique(np.r_[candidates, len(way)]).astype(np.int64) if len(way) else np.zeros(1, dtype=np.int64)
+
+
+def _point_ends(start: np.ndarray, batches: np.ndarray, total: int) -> np.ndarray:
+    """束ごとの、点の並び（全長`total`）の中の終わりの位置。点は区間の順に並ぶので、次の束の最初の行の始まりで終わる。"""
+    return np.r_[np.asarray(start[batches[1:-1]]), total][:len(batches) - 1]
+
+
+def _first_of_edge(way: np.ndarray, segment: np.ndarray) -> np.ndarray:
+    return run_starts(np.asarray(way)) | run_starts(np.asarray(segment))
 
 
 def filled_bearings(bearing_deg: np.ndarray, node_lat: np.ndarray, node_lon: np.ndarray, edge_from: np.ndarray,
@@ -159,16 +274,6 @@ def node_max_ranks(node_count: int, edge_from: np.ndarray, edge_to: np.ndarray, 
     np.maximum.at(rank, edge_from, edge_rank)
     np.maximum.at(rank, edge_to, edge_rank)
     return rank
-
-
-def _numeric_means(numeric_ids: tuple[str, ...], values: np.ndarray, distance_m: np.ndarray) -> dict[str, float]:
-    """数値の材料ごとの、距離で重みを付けた平均（値の無い区間を除く。値が1つも無ければNaN）。"""
-    means: dict[str, float] = {}
-    for column, material_id in enumerate(numeric_ids):
-        known = ~np.isnan(values[:, column])
-        total = float(distance_m[known].sum())
-        means[material_id] = float((values[known, column] * distance_m[known]).sum()) / total if total > 0 else np.nan
-    return means
 
 
 def per_km(amount: np.ndarray, distance_m: np.ndarray) -> np.ndarray:

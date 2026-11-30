@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 import numpy as np
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
+from app.domain.geo import to_degrees
 from app.domain.hard_filters import HARD_FILTER_FACT_KEYS, hard_filtered
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
 from app.domain.road_classes import RoadClassDefinitions, class_columns, fact_keys, layer_columns
@@ -112,7 +113,7 @@ class TimedRegulations:
             timed=np.logical_or.reduce([kind_codes != 0 for kind_codes in timed.values()]))
 
 
-#: 最後に求めた道路網と、その規制の当たった行と、行ごとのその道の全区間の外接矩形（最小の経度・緯度、最大の経度・緯度）。道路網は
+#: 最後に求めた道路網と、その規制の当たった行と、行ごとのその道の全区間の外接矩形（最小の経度・緯度、最大の経度・緯度の度）。道路網は
 #: 入れ替えのたびに別のオブジェクトになるので、同じオブジェクトなら求め直さない。
 _regulated: tuple[RoadNetwork, np.ndarray, np.ndarray] | None = None
 
@@ -130,12 +131,12 @@ def _regulated_rows(network: RoadNetwork) -> tuple[np.ndarray, np.ndarray]:
     members, offsets = range_positions(start, counts), np.cumsum(counts) - counts
     bounds = np.zeros((len(rows), 4))
     if len(rows):
-        bounds = np.column_stack([
-            np.minimum.reduceat(np.asarray(network.edge_min_lon)[members], offsets),
-            np.minimum.reduceat(np.asarray(network.edge_min_lat)[members], offsets),
-            np.maximum.reduceat(np.asarray(network.edge_max_lon)[members], offsets),
-            np.maximum.reduceat(np.asarray(network.edge_max_lat)[members], offsets),
-        ])[owner.reshape(-1)]
+        bounds = to_degrees(np.column_stack([
+            np.minimum.reduceat(np.asarray(network.edge_min_lon_e7)[members], offsets),
+            np.minimum.reduceat(np.asarray(network.edge_min_lat_e7)[members], offsets),
+            np.maximum.reduceat(np.asarray(network.edge_max_lon_e7)[members], offsets),
+            np.maximum.reduceat(np.asarray(network.edge_max_lat_e7)[members], offsets),
+        ])[owner.reshape(-1)])
     _regulated = (network, rows, bounds)
     return rows, bounds
 

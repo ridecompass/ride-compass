@@ -31,6 +31,8 @@ NO_GRADE_LIMIT = float("inf")
 #: 勾配の分布の階級の幅と、端の階級の勾配（どちらも勾配の小数。0.01は1%）。端より急な間は端の階級に数える。
 _DISTRIBUTION_STEP = 0.01
 _DISTRIBUTION_LIMIT = 0.20
+#: 勾配の分布の階級の代表の勾配（`grade_weights`の並び）。
+GRADE_CLASSES = np.arange(-_DISTRIBUTION_LIMIT, _DISTRIBUTION_LIMIT + _DISTRIBUTION_STEP / 2, _DISTRIBUTION_STEP)
 
 
 @dataclass(frozen=True)
@@ -316,18 +318,28 @@ def _known_grades(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray
     return grades[:found], lengths[:found]
 
 
-def grade_distribution(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray, position: np.ndarray,
-                       distance_m: np.ndarray, max_grade: float) -> GradeDistribution:
-    """区間ごとに1行で渡した点の間の勾配の分布（道のりの重み）。どの向きにも走るので、順方向に読んだ勾配と、その逆向き
-    （符号を返した勾配）を半分ずつ数える。値のある間が1つも無ければ、平地だけの分布。"""
+def grade_weights(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray, position: np.ndarray,
+                  distance_m: np.ndarray, max_grade: float) -> np.ndarray:
+    """区間ごとに1行で渡した点の間の、順方向に読んだ勾配の階級ごとの道のり。区間を束に分けて足し合わせた和を
+    `distribution_of`へ渡すと、全区間を一度に渡した`grade_distribution`と同じ分布になる。"""
     grades, lengths = _known_grades(np.asarray(start, dtype=np.int64), np.asarray(points, dtype=np.int64),
                                     np.asarray(elevation_m, dtype=np.float32), np.asarray(position, dtype=np.float32),
                                     np.asarray(distance_m, dtype=np.float64), max_grade)
-    if len(grades) == 0:
+    bins = np.clip(np.rint(grades / _DISTRIBUTION_STEP).astype(np.int64) + len(GRADE_CLASSES) // 2, 0, len(GRADE_CLASSES) - 1)
+    return np.bincount(bins, weights=lengths, minlength=len(GRADE_CLASSES)).astype(np.float64)
+
+
+def distribution_of(forward_weights: np.ndarray) -> GradeDistribution:
+    """`grade_weights`の和から分布を作る。どの向きにも走るので、順方向に読んだ勾配と、その逆向き（符号を返した勾配）を
+    半分ずつ数える。値のある間が1つも無ければ、平地だけの分布。"""
+    weight = forward_weights + forward_weights[::-1]  # 階級は0を中心に対称なので、逆向きは並びを返したもの
+    if not weight.sum() > 0:
         return FLAT
-    centers = np.arange(-_DISTRIBUTION_LIMIT, _DISTRIBUTION_LIMIT + _DISTRIBUTION_STEP / 2, _DISTRIBUTION_STEP)
-    bins = np.clip(np.rint(grades / _DISTRIBUTION_STEP).astype(np.int64) + len(centers) // 2, 0, len(centers) - 1)
-    forward = np.bincount(bins, weights=lengths, minlength=len(centers))
-    weight = forward + forward[::-1]  # 階級は0を中心に対称なので、逆向きは並びを返したもの
     used = weight > 0
-    return GradeDistribution(centers[used], weight[used] / weight.sum())
+    return GradeDistribution(GRADE_CLASSES[used], weight[used] / weight.sum())
+
+
+def grade_distribution(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray, position: np.ndarray,
+                       distance_m: np.ndarray, max_grade: float) -> GradeDistribution:
+    """区間ごとに1行で渡した点の間の勾配の分布（道のりの重み。`distribution_of`）。"""
+    return distribution_of(grade_weights(start, points, elevation_m, position, distance_m, max_grade))

@@ -15,6 +15,7 @@ import io
 import re
 import zipfile
 
+import numpy as np
 import pytest
 import shapely
 from fastapi.testclient import TestClient
@@ -95,7 +96,12 @@ async def test_the_export_hands_every_segment_with_its_values_under_the_odbl_not
     assert by_key[("200", "0")]["ref"] == "1"
     assert shapely.get_coordinates(shapely.from_wkt(by_key[("100", "0")]["geometry_wkt"])).tolist() == [
         list(_NODES[1]), list(_NODES[2])]
-    assert float(by_key[("100", "0")]["length_m"]) > 0
+    # 長さは道路網が持つ単精度の値で、DBの区間の長さと単精度の内で揃う。
+    async with raw_connection() as conn:
+        lengths = {(str(row["osm_way_id"]), str(row["segment_index"])): row["distance_m"] for row in await conn.fetch(
+            "SELECT osm_way_id, segment_index, distance_m FROM road_edges")}
+    assert {key: np.float32(row["length_m"]) for key, row in by_key.items()} == {
+        key: np.float32(length) for key, length in lengths.items()}
     assert [path.name for path in export_root.iterdir()] == [derived_database_export.latest().name]
 
 

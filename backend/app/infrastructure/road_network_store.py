@@ -32,8 +32,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 import app.domain.elevation_profile
 import app.domain.road_network_build
 import app.domain.traffic_regulation
+import app.infrastructure.road_network_columns
 from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
-from app.domain.geo import bearings_between
+from app.domain.geo import bearings_between, to_coordinate_units, to_degrees
 from app.domain.material_catalog import MATERIAL_CATALOG, material_array_columns
 from app.domain.road_network import RoadNetwork, positions_in
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions, run_starts
@@ -42,6 +43,7 @@ from app.infrastructure import road_network_assembly
 from app.infrastructure.cache_identity import shape_digest
 from app.infrastructure.container_memory import memory_note
 from app.infrastructure.data_paths import DATA_DIR
+from app.infrastructure.road_network_columns import FileColumns
 from app.infrastructure.road_graph_repository import NETWORK_SQL_SOURCES, RoadGraphRepository, float_array
 
 logger = logging.getLogger("ridecompass.road_network")
@@ -92,15 +94,32 @@ def placed(revision: int) -> Path | None:
 def write_pending(network: RoadNetwork) -> Path:
     """読み手（`_latest_directory`）が拾わない名前で書き、そのディレクトリを返す。`publish`で世代の名前にする。"""
     with _new_pending(network.revision) as temporary:
-        values: dict[str, object] = {}
-        for f in fields(network):
-            value = getattr(network, f.name)
-            if isinstance(value, np.ndarray):
-                _write_array(temporary / f"{f.name}.npy", value)
-            else:
-                values[f.name] = value
-        _write_manifest(temporary, values)
+        _write_network(temporary, network)
     return temporary
+
+
+async def build_pending(repository: RoadGraphRepository, revision: int) -> Path:
+    """DBから組みながら（`infrastructure/road_network_assembly.py: build`）、読み手の拾わない名前のディレクトリへ書き、
+    そのディレクトリを返す。組む途中の列も置き場のファイルへ書く——道路網を丸ごとメモリに置かない。"""
+    with _new_pending(revision) as temporary:
+        columns = FileColumns(temporary)
+        try:
+            _write_network(temporary, await road_network_assembly.build(repository, revision, columns))
+        finally:
+            columns.close()
+    return temporary
+
+
+def _write_network(directory: Path, network: RoadNetwork) -> None:
+    """`network`の配列のうち、まだ`directory`に無いものと、manifestを書く。"""
+    values: dict[str, object] = {}
+    for f in fields(network):
+        value = getattr(network, f.name)
+        if not isinstance(value, np.ndarray):
+            values[f.name] = value
+        elif not (path := directory / f"{f.name}.npy").exists():
+            _write_array(path, value)
+    _write_manifest(directory, values)
 
 
 @contextmanager
@@ -230,8 +249,7 @@ async def ensure_current(session_factory: async_sessionmaker[AsyncSession]) -> P
         if target is not None:
             logger.info("道路網の置き場は作成済みです %s", target.name)
             return target
-        network = await road_network_assembly.build(repository, revision)
-    return save(network)
+        return publish(await build_pending(repository, revision))
 
 
 #: 署名には、配列の中身を決めるコードの全文を入れる——組み方を直したのに署名が変わらないと、直す前のコードで組んだ置き場を
@@ -243,10 +261,11 @@ NETWORK_SHAPE = shape_digest(
     [(MATERIAL_CATALOG[material_id].dtype, MATERIAL_CATALOG[material_id].per_km, MATERIAL_CATALOG[material_id].value_labels)
      for material_id in sum(material_array_columns(), ())], *(
         inspect.getsource(code) for code in (
-            road_network_assembly, app.domain.road_network_build, app.domain.elevation_profile,
+            road_network_assembly, app.infrastructure.road_network_columns, app.domain.road_network_build, app.domain.elevation_profile,
             app.domain.traffic_regulation,
             RoadGraphRepository.get_network_regulations, bearings_between, run_starts, range_positions,
             highway_rank, travel_allowed, positions_in, EdgeMaterialArrays, CategoricalColumn.encode, float_array,
             RoadGraphRepository.stream_network_nodes, RoadGraphRepository.stream_network_edges,
             RoadGraphRepository.get_network_tuning, RoadGraphRepository.get_edge_material_arrays,
-            RoadGraphRepository.get_edge_elevation_profiles, write_pending, load, _as_tuples)))
+            RoadGraphRepository.get_edge_elevation_profiles, to_coordinate_units, to_degrees, write_pending,
+            build_pending, _write_network, load, _as_tuples)))
