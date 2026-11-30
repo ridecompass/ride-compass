@@ -2,7 +2,8 @@
 
 見るのは、線に沿う区間（折れた線なら区間に沿う所。区間の途中だけの短い線も）と面の中の区間に当たり、規制を横切るだけの区間
 （短い区間も）・長い線の端が少しはみ出しただけの隣の区間・離れた区間に当たらないこと、上下線の片側に沿う線が反対側の上下線にも当たること、1つの区間に2つの
-規制が当たれば両方を持つこと、規制の条件の組を畳まずに持つこと、履歴が前の行を残して都道府県・種類ごとの行を足すこと。
+規制が当たれば両方を持つこと、普段は効かない通行止めの書き方を当てないこと、
+規制の条件の組を畳まずに持つこと、履歴が前の行を残して都道府県・種類ごとの行を足すこと。
 
 ここで見ないもの:
 - 規制1件がいつ・誰に効くかの判断 → `test_traffic_regulation.py`
@@ -40,6 +41,8 @@ ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, M
 SPILL_OVER = 0.000055
 #: 都道府県コード（配布の値）。
 PREFECTURE = "13"
+#: 区分 D の車両のコードの「その他」の位。
+OTHER_VEHICLES_D = "100000000000000"
 CARRIAGEWAY = {"highway": "primary", "oneway": "yes", "name": "上下線の道"}
 
 
@@ -108,12 +111,16 @@ async def derived(derive_conn):
     await ingest_records("jartic_regulation", [
         # 対象の車両が無い規制は、自転車も対象。
         _regulation("along", _along(ALONG)),
-        # 面の中の区間には、自動車だけの規制と、時間帯の自転車も対象の規制が当たる。
-        _regulation("around", _around(INSIDE), **{"対象車両コード1_A": "10"}),
+        # 面の中の区間には、自動車だけの通行止め（「その他」の車両を除く）と、時間帯の自転車も対象の規制が当たり、
+        # 「その他」の車両を除くだけの通行止めは当たらない。
+        _regulation("around", _around(INSIDE), RegulationKind.TRAFFIC_CLOSURE,
+                    **{"対象車両コード1_A": "10", "除外車両コード1_D": OTHER_VEHICLES_D}),
         _regulation("around_timed", _around(INSIDE), **{"規制時間1_開始": "800", "規制時間1_終了": "2000"}),
+        _regulation("around_disaster", _around(INSIDE), RegulationKind.TRAFFIC_CLOSURE, **{"除外車両コード1_D": OTHER_VEHICLES_D}),
         _regulation("across", _across(CROSSED)),
         _regulation("short_across", _across(SHORT_CROSSED)),
-        _regulation("bent", _bent(BENT)),
+        # 歩行者用道路は、「その他」の車両を除くだけでも当たる。
+        _regulation("bent", _bent(BENT), **{"除外車両コード1_D": OTHER_VEHICLES_D}),
         # 道から離れた道には、通行止めの規制と、区間へ当てない種類（一方通行）の規制が並ぶ。
         _regulation("closed", _along(APART), RegulationKind.TRAFFIC_CLOSURE),
         _regulation("one_way", _along(APART), code=ONE_WAY_KIND),

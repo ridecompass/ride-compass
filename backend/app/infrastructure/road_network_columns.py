@@ -81,7 +81,8 @@ class FileColumns:
     def settle(self) -> None:
         for name, array in self._fixed.items():
             array.flush()
-            with self._path(name).open("rb") as file:
+            # Windowsは読むだけで開いたファイルの`fsync`を断る。
+            with self._path(name).open("r+b") as file:
                 _release(file)
 
     def close(self) -> None:
