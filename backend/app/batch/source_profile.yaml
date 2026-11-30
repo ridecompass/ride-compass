@@ -18,7 +18,7 @@ sources:
     rows:
       # どれか1つの条件に合うwayを採る。1つの条件の中はAND。
       # 道は種類を問わず全部採る。道路網（区間・ルート・地図の道の線）に入れる種類は、取込でなく
-      # domain/traffic.py: ROUTE_NETWORK_WAYS が決める（変えても取り直さなくてよい）。
+      # domain/traffic.py: ROUTE_NETWORK_WAYS が決める（変えたら、osm_node はその道の頂点を採るので取り直す）。
       any_of:
         - highway: "*"
 

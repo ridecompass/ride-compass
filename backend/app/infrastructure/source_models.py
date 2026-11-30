@@ -33,7 +33,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.domain.accident import PartyType
 from app.domain.material_sql import sql_literals
 from app.domain.place_search import PlaceMatchLevel
-from app.domain.traffic import NONEXISTENT_HIGHWAYS, route_network_way_sql
+from app.domain.traffic import NOT_SEPARATE_GROUND_HIGHWAYS, ROAD_PART_FOOTWAYS, route_network_way_sql
 from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, OTHER_DAYS, RegulationKind, RegulationSlot
 from app.infrastructure.orm_base import Base
 
@@ -246,22 +246,24 @@ def ways_source_sql(sampling: str = "", *, extra_columns: tuple[str, ...] = ()) 
 
 WAYS_SOURCE_SQL = ways_source_sql()
 
-#: 道の生データのうち、道路網に入れない実在の道（歩道・駐車場の通路・歩行者用の通り等）の全行を指す副問い合わせ（別名`w`で置く）。
-#: 構成ノードの並び`payload`も出す。
-OFF_NETWORK_WAYS_SQL = (f"({_ways_select(('payload',))} WHERE source = '{Source.OSM_WAY}'"
+#: 道の生データのうち、道路網に入れない道で、地上にある道路網の道とは別の道（駐車場の通路・構内の道・歩道・歩行者用の通り等）の
+#: 全行を指す副問い合わせ（別名`w`で置く）。地上に別の道として無いもの（`domain/traffic.py: NOT_SEPARATE_GROUND_HIGHWAYS`）と、
+#: 車道の一部を別に描いたもの（`domain/traffic.py: ROAD_PART_FOOTWAYS`）は入れない。
+OFF_NETWORK_WAYS_SQL = (f"({_ways_select(())} WHERE source = '{Source.OSM_WAY}'"
                         f" AND NOT {route_network_way_sql('attrs')}"
-                        f" AND attrs->>'{WAY_KIND_TAG}' NOT IN ({sql_literals(sorted(NONEXISTENT_HIGHWAYS))}))")
+                        f" AND attrs->>'{WAY_KIND_TAG}' NOT IN ({sql_literals(sorted(NOT_SEPARATE_GROUND_HIGHWAYS))})"
+                        f" AND COALESCE(attrs->>'footway', '') NOT IN ({sql_literals(sorted(ROAD_PART_FOOTWAYS))}))")
 
 
 def ways_lookup_sql(key_expr: str) -> str:
-    """道を1本だけ引くときの副問い合わせ（LATERALの中に置く）。
+    """道路網に入れる道を1本だけ引くときの副問い合わせ（LATERALの中に置く）。道路網に入れない道の id では行を返さない。
 
     **照合はtextのまま行う。** 主キーは`(source, natural_key)`で、`natural_key::bigint`
     と比べると索引が使えず、道の全件に対する総当たりになる（実測: 区間1,766本の材料
     取得で2,124万行を捨てて2.95秒）。
     """
     return (f"({_ways_select(())} "
-            f"WHERE source = '{Source.OSM_WAY}' AND natural_key = ({key_expr})::text)")
+            f"WHERE source = '{Source.OSM_WAY}' AND natural_key = ({key_expr})::text AND {route_network_way_sql('attrs')})")
 
 
 _NODES_SELECT = f"SELECT natural_key::bigint AS osm_node_id, geom, attrs AS tags FROM {_TABLE}"

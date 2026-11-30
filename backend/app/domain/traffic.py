@@ -289,8 +289,13 @@ ROUTE_NETWORK_WAYS: tuple[tuple[frozenset[str], frozenset[str] | None], ...] = (
     # 上の種別に入らないが、自転車が実際に走る道（河川敷のサイクリングロード等）。
     (frozenset({"footway", "path"}), frozenset({"yes", "designated", "permissive"})),
 )
-#: まだ・もう無い道の`highway`の値（工事中・計画中・廃道）。
-NONEXISTENT_HIGHWAYS = frozenset({"construction", "proposed", "planned", "abandoned", "disused", "razed", "demolished"})
+#: 道路網の外の道のうち、地上に別の道として無いものの`highway`の値（工事中・計画中・廃道、建物の中の通路・エレベーター、
+#: サーキット、乗り場・休憩所の面）。
+NOT_SEPARATE_GROUND_HIGHWAYS = frozenset({
+    "construction", "proposed", "planned", "abandoned", "disused", "razed", "demolished",
+    "corridor", "elevator", "raceway", "platform", "services", "rest_area", "bus_stop"})
+#: 車道の一部を別の線で描いた道の`footway`の値（車道沿いの歩道・横断歩道）。その車道とは別の道ではない。
+ROAD_PART_FOOTWAYS = frozenset({"sidewalk", "crossing"})
 
 
 def is_route_network_way(tags: Mapping[str, str]) -> bool:
