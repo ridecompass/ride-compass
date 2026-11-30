@@ -201,6 +201,7 @@ def test_both_directions_of_an_edge_read_one_shape_and_profile_in_the_order_they
         (30, 1, True, True),
         (20, 0, False, False),  # 一方通行の逆向き
         (15, 0, True, False),  # 取込範囲に無い道
+        (10, 2 * 2**16, True, False),  # 区間番号が鍵の桁を超え、鍵が道20の区間0に重なる
     ],
 )
 def test_an_edge_is_found_by_its_way_segment_and_direction(way, segment, forward, found):

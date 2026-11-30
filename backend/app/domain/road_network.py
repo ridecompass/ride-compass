@@ -49,8 +49,9 @@ logger = logging.getLogger("ridecompass.graph")
 
 #: 行数が区間でも頂点でもなく、点（形・断面の点・点の間）の数の欄の頭。
 _POINT_PREFIXES = ("profile_", "shape_", "span_", "regulation_")
-#: 行が有向の区間でない欄の名前の頭（`_POINT_PREFIXES`のほか）。同じ頭の欄は行数が揃う。
-_OTHER_ROWS = ("node_", "way_", "place_", "sorted_")
+#: 行が有向の区間でない欄の名前の頭（`_POINT_PREFIXES`のほか）と、その行数を決める欄。同じ頭の欄は行数が揃う。
+_OTHER_ROWS = (("node_", "node_osm_id"), ("way_", "way_osm_id"), ("place_", "place_cell_key"),
+               ("sorted_", "sorted_edge_key"))
 
 #: 区間の行ごとの点の並び: (始まりの位置の欄, 点の数の欄, 点の欄)。点は区間の行の順に並び、両向きの行が同じ点を指すことがある。
 EDGE_POINT_RUNS = (("edge_profile_start", "edge_profile_points", ("profile_elevation_m", "profile_position")),
@@ -61,7 +62,7 @@ EDGE_POINT_RUNS = (("edge_profile_start", "edge_profile_points", ("profile_eleva
 
 def is_edge_row_field(name: str) -> bool:
     """`RoadNetwork`の配列の欄`name`の行が、有向の区間か。"""
-    return not name.startswith((*_OTHER_ROWS, *_POINT_PREFIXES))
+    return not name.startswith((*(prefix for prefix, _ in _OTHER_ROWS), *_POINT_PREFIXES))
 
 
 @dataclass(frozen=True, eq=False)
@@ -181,8 +182,7 @@ class RoadNetwork:
         """
         node_count = len(self.node_osm_id)
         edge_count = len(self.edge_way_id)
-        rows = {"node_": node_count, "way_": len(self.way_osm_id), "place_": len(self.place_cell_key),
-                "sorted_": len(self.sorted_edge_key)}
+        rows = {prefix: len(getattr(self, name)) for prefix, name in _OTHER_ROWS}
         wrong = {
             f.name: len(value)
             for f in fields(self)
@@ -496,7 +496,9 @@ def edge_row_of(network: RoadNetwork, osm_way_id: int, segment_index: int, forwa
     key = edge_key(np.array([osm_way_id]), np.array([segment_index]))
     start, stop = key_row_ranges(network, key, key + 1)
     for row in range(int(start[0]), int(stop[0])):
-        if bool(network.edge_forward[row]) == forward:
+        # 送られた区間番号が鍵の桁（smallint）を超えると、鍵が別の道の区間に重なるので、道と区間番号も比べる。
+        if (int(network.edge_way_id[row]) == osm_way_id and int(network.edge_segment[row]) == segment_index
+                and bool(network.edge_forward[row]) == forward):
             return row
     return None
 
@@ -536,9 +538,13 @@ def key_row_ranges(network: RoadNetwork, low: np.ndarray, high: np.ndarray) -> t
         return np.zeros(len(lo), dtype=np.int64), np.zeros(len(lo), dtype=np.int64)
     start = np.asarray(rows[np.minimum(lo, len(keys) - 1)], dtype=np.int64)
     last = np.asarray(rows[np.maximum(hi - 1, 0)], dtype=np.int64)
-    first = network.edge_first_rows
-    stop = np.append(first, network.edge_count)[np.searchsorted(first, last, side="right")]
-    return np.where(found, start, 0), np.where(found, stop, 0)
+    # 区間の行は順方向・逆方向の高々2行で続くので、最後の区間の行の終わりは、その一番若い行の次の行が同じ区間かで決まる
+    # （全区間の行の境目を読まない）。
+    after = np.minimum(last + 1, network.edge_count - 1)
+    way, segment = network.edge_way_id, network.edge_segment
+    twin = (after > last) & (np.asarray(way[after]) == np.asarray(way[last])) & (
+        np.asarray(segment[after]) == np.asarray(segment[last]))
+    return np.where(found, start, 0), np.where(found, last + 1 + twin, 0)
 
 
 def positions_in(sorted_keys: np.ndarray, keys: np.ndarray) -> np.ndarray:

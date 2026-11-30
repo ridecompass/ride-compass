@@ -265,12 +265,13 @@ async def ensure_current(session_factory: async_sessionmaker[AsyncSession]) -> P
 #: 組み直す。入れるのは、組むモジュールと事実から値を導くモジュールの全文と、それらが外から呼ぶ関数・型・値と、
 #: 置き場の書き方・読み方。組む所から新しく外の関数を呼んだら、ここへ足す。
 NETWORK_SHAPE = shape_digest(
-    RoadNetwork, *NETWORK_SQL_SOURCES, HIGHWAY_RANK, EDGE_POINT_RUNS, material_array_columns(), EDGE_VALUE_DTYPE,
+    RoadNetwork, *NETWORK_SQL_SOURCES, HIGHWAY_RANK, EDGE_POINT_RUNS,
+    [f.name for f in fields(RoadNetwork) if is_edge_row_field(f.name)], material_array_columns(), EDGE_VALUE_DTYPE,
     [(MATERIAL_CATALOG[material_id].dtype, MATERIAL_CATALOG[material_id].per_km, MATERIAL_CATALOG[material_id].value_labels)
      for material_id in sum(material_array_columns(), ())], *(
         inspect.getsource(code) for code in (
             road_network_assembly, app.infrastructure.road_network_columns, app.domain.road_network_build, app.domain.elevation_profile,
-            app.domain.traffic_regulation, app.domain.place_cells, edge_key, is_edge_row_field,
+            app.domain.traffic_regulation, app.domain.place_cells, edge_key,
             RoadGraphRepository.get_network_regulations, bearings_between, run_starts, range_positions,
             highway_rank, travel_allowed, positions_in, EdgeMaterialArrays, CategoricalColumn.encode, float_array,
             RoadGraphRepository.stream_network_nodes, RoadGraphRepository.stream_network_edges,

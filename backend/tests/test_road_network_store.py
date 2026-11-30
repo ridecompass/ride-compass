@@ -103,6 +103,14 @@ def test_a_network_being_written_is_not_read_until_it_is_published(store):
     assert road_network_store.current().revision == 3
     road_network_store.publish(pending)
     assert road_network_store.current().revision == 4
+
+
+def test_publishing_removes_the_older_revisions_of_the_same_shape(store):
+    """古い世代を消さないと、作り直しのたびに道路網1つぶんのディスクが残り続ける。古い世代を読まずに公開する——このプロセスが
+    メモリマップで開いた置き場は、Windowsの開発機では消せない（本番のLinuxでは、読む側が開いたままでも消える）。"""
+    road_network_store.publish(road_network_store.write_pending(_network(revision=3)))
+    road_network_store.publish(road_network_store.write_pending(_network(revision=4)))
+
     assert [path.name for path in store.iterdir()] == [road_network_store.directory_name(4)]
 
 

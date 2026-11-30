@@ -277,9 +277,9 @@ def _order_by_place(columns: NetworkColumns, ordered: NetworkColumns) -> None:
 
     cell_first = np.flatnonzero(run_starts(cell))
     by_key = np.argsort(cell[cell_first], kind="stable")
-    for name, values in (("place_cell_key", cell[cell_first]), ("place_cell_start", new_start[cell_first]),
-                         ("place_cell_count", np.add.reduceat(rows, cell_first) if len(rows) else rows)):
-        put(ordered, name, np.asarray(values, dtype=np.int64)[by_key])
+    indexes = {name: np.asarray(values, dtype=np.int64)[by_key] for name, values in (
+        ("place_cell_key", cell[cell_first]), ("place_cell_start", new_start[cell_first]),
+        ("place_cell_count", np.add.reduceat(rows, cell_first) if len(rows) else rows))}
 
     runs = []
     for start_name, count_name, point_names in EDGE_POINT_RUNS:
@@ -307,22 +307,23 @@ def _order_by_place(columns: NetworkColumns, ordered: NetworkColumns) -> None:
                 array[int(placed[a]):int(placed[a]) + len(points)] = columns[name][points]
         ordered.settle()
 
-    copied = {*targets, *(name for *_, out in runs for name in out)}
+    first = np.flatnonzero(_first_of_edge(ordered["edge_way_id"], ordered["edge_segment"]))
+    keys = edge_key(ordered["edge_way_id"][first], ordered["edge_segment"][first])
+    by_edge = np.argsort(keys, kind="stable")
+    indexes |= {"sorted_edge_key": keys[by_edge], "sorted_edge_row": first[by_edge].astype(np.int64)}
+    for name, values in indexes.items():
+        put(ordered, name, values)
+    ordered.settle()
+
+    written = {*targets, *(name for *_, out in runs for name in out), *indexes}
     for name in (f.name for f in fields(RoadNetwork)):
-        if name in _NOT_ARRAYS or name in copied or name.startswith(("place_", "sorted_")):
+        if name in _NOT_ARRAYS or name in written:
             continue
         source = columns[name]
         array = ordered.fixed(name, source.shape, source.dtype)
         for begin in range(0, len(source), _BATCH_ROWS):
             array[begin:begin + _BATCH_ROWS] = source[begin:begin + _BATCH_ROWS]
-        ordered.settle()
-
-    first = np.flatnonzero(_first_of_edge(ordered["edge_way_id"], ordered["edge_segment"]))
-    keys = edge_key(ordered["edge_way_id"][first], ordered["edge_segment"][first])
-    by_edge = np.argsort(keys, kind="stable")
-    put(ordered, "sorted_edge_key", keys[by_edge])
-    put(ordered, "sorted_edge_row", first[by_edge].astype(np.int64))
-    ordered.settle()
+            ordered.settle()
 
 
 def _way_batches_of(ends: np.ndarray) -> np.ndarray:
