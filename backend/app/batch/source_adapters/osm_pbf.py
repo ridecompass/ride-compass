@@ -25,7 +25,7 @@ import threading
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import shapely
 from shapely.geometry import LineString, Point, Polygon
@@ -36,6 +36,9 @@ from app.batch.source_profile import SourceProfile, SourceProfileError, SourceSp
 from app.domain.traffic import has_supply_poi_tag
 from app.infrastructure import data_paths
 from app.infrastructure.source_models import WAY_KIND_TAG, SourceFeatureRow
+
+if TYPE_CHECKING:
+    from app.batch.pbf_source import NodePositions
 
 logger = logging.getLogger("ridecompass.ingest.osm_pbf")
 
@@ -230,9 +233,10 @@ async def read_osm_ways(spec: SourceSpec, profile: SourceProfile, inputs: Adapte
     incomplete = 0
 
     def work(handoff: _Handoff) -> None:
-        def sink(way: dict, coords: dict[int, tuple[float, float]]) -> None:
+        def sink(way: dict, positions: "NodePositions") -> None:
             nonlocal incomplete
             node_ids = way["nodes"]
+            coords = positions.lookup(node_ids)
             points = [coords[n] for n in node_ids if n in coords]
             # 参照ノードの座標が1つでも欠けたwayは丸ごと落とす。頂点だけ抜いて取り込むと、
             # `payload`のノード列とジオメトリの頂点が1対1で対応しなくなり、区間の位置範囲が
@@ -297,21 +301,23 @@ async def read_osm_nodes(spec: SourceSpec, profile: SourceProfile, inputs: Adapt
     def work(handoff: _Handoff) -> None:
         # ノードはどのwayよりも先に流れるため、wayを処理する時点でタグは揃っている。
         tagged: dict[int, dict[str, str]] = {}
-        seen: set[int] = set()
 
-        def node_sink(node: dict) -> None:
+        # 同じ点を2回出さないための印は、要るノード（採るwayの頂点）の並びに付ける。道の頂点でない補給・休憩の点は、PBFに
+        # 1回しか現れず、道の頂点としても出ないので、覚えなくても2回出ない。
+        def node_sink(node: dict, positions: "NodePositions") -> None:
             node_id = node["id"]
-            if node["referenced"]:
+            if positions.wants(node_id):
                 tagged[node_id] = node["tags"]
             if standalone and has_supply_poi_tag(node["tags"]) and target.contains(node["lat"], node["lon"]):
-                seen.add(node_id)
+                positions.claim([node_id])
                 handoff.put(SourceRecord(
                     natural_key=str(node_id),
                     geom_wkb=shapely.to_wkb(Point(node["lon"], node["lat"])),
                     attrs=node["tags"],
                 ))
 
-        def sink(way: dict, coords: dict[int, tuple[float, float]]) -> None:
+        def sink(way: dict, positions: "NodePositions") -> None:
+            coords = positions.lookup(way["nodes"])
             if standalone and has_supply_poi_tag(way["tags"]):
                 point = _area_point(way["nodes"], coords)
                 if point is not None and target.contains(point.y, point.x):
@@ -322,14 +328,14 @@ async def read_osm_nodes(spec: SourceSpec, profile: SourceProfile, inputs: Adapt
                     ))
             if not road_matches(way["tags"]):
                 return
-            for node_id in way["nodes"]:
+            # 位置の無い頂点と範囲の外の頂点は、どのwayから見ても出ないので、出さずに印を付けてよい。
+            for node_id, fresh in zip(way["nodes"], positions.claim(way["nodes"]).tolist(), strict=True):
                 location = coords.get(node_id)
-                if location is None or node_id in seen:
+                if not fresh or location is None:
                     continue
                 lat, lon = location
                 if not target.contains(lat, lon):
                     continue
-                seen.add(node_id)
                 handoff.put(SourceRecord(
                     natural_key=str(node_id),
                     geom_wkb=shapely.to_wkb(Point(lon, lat)),

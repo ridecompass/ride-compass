@@ -1,7 +1,7 @@
 """`batch/pbf_source.py`——PBFの読み取り。
 
-対象は、要るノードの位置だけを持つ`NodePositions`。全部のノードの位置を持つと、全国のPBFでは取込のメモリが取り直しの
-入れ物の上限を超える。
+対象は、要るノードの位置と印だけを持つ`NodePositions`。全部のノードの位置や、出したノードのidの集合を持つと、全国のPBFでは
+取込のメモリが取り直しの入れ物の上限を超える。
 
 ここで見ないもの:
 - PBFから読んだwayとノードの行 → `test_osm_pbf.py`（アダプタの入口で通す）
@@ -28,3 +28,12 @@ def test_no_node_keeps_a_position_when_no_node_is_wanted():
     positions.keep(np.array([1, 2], dtype=np.int64), np.array([10, 20], dtype=np.int32), np.array([11, 21], dtype=np.int32))
 
     assert (positions.wants(1), positions.lookup([1, 2])) == (False, {})
+
+
+def test_a_node_is_claimed_only_once():
+    """印が付くのは要るノードの最初の1回だけ。同じ呼び出しの中で重なっても、前の呼び出しで付いていても、2回目は付かない
+    （付くと、取込が同じ頂点を2行出し、ノードのソースの自然キーが重なる）。要るノードでないidには付かない。"""
+    positions = NodePositions(np.array([2, 5, 9], dtype=np.int64))
+
+    assert positions.claim([5]).tolist() == [True]
+    assert positions.claim([2, 7, 5, 2, 9, 2]).tolist() == [True, False, False, False, True, False]
