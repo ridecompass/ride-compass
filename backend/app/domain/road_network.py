@@ -130,13 +130,15 @@ class RoadNetwork:
 
     # 区間に当たった交通規制（`domain/traffic_regulation.py`）。区間の行ごとに、`regulation_index`の中の始まりの位置と規制の数。
     # 規制ごとに、`regulation_slot_values`（`domain/traffic_regulation.py: SLOT_FIELDS`の列）の中の始まりの位置と組の数。
-    # 材料`pedestrian_road`の列は時刻で変わらない組だけで決めた値で、時刻を決めて読む所はこの欄から決め直す。
+    # 規制の種類ごとの材料の列（`domain/traffic_regulation.py: RegulationKind`）は時刻で変わらない組だけで決めた値で、時刻を決めて
+    # 読む所はこの欄から決め直す。
     edge_regulation_start: np.ndarray  # int64
     edge_regulation_count: np.ndarray  # int16
     regulation_index: np.ndarray  # int32、行数は区間と規制の組の数
     regulation_slot_start: np.ndarray  # int64、行数は規制の数
     regulation_slot_count: np.ndarray  # int16、行数は規制の数
     regulation_slot_values: np.ndarray  # (組, 欄) int16
+    regulation_kind: np.ndarray  # int8、行数は規制の数（`domain/traffic_regulation.py: REGULATION_KINDS`の番号）
 
     # 道1本の値（区分の層が道1本で塗るズームの値）。区間を持つ道の全部で、`osm_way_id`の昇順。材料の列は区間の材料と同じ並びと
     # 語彙で、区間の値を集めたもの（`domain/road_network_build.py`）。
@@ -167,7 +169,7 @@ class RoadNetwork:
             if len(first) and int(np.max(first + number)) > len(getattr(self, points)):
                 wrong[start] = len(getattr(self, points))
         for name, same_as in (("profile_position", "profile_elevation_m"), ("shape_lat", "shape_lon"),
-                              ("span_grade", "span_length_m")):
+                              ("span_grade", "span_length_m"), ("regulation_kind", "regulation_slot_count")):
             if len(getattr(self, name)) != len(getattr(self, same_as)):
                 wrong[name] = len(getattr(self, name))
         wrong_columns = {

@@ -233,6 +233,15 @@
     "tile_property": null
   },
   {
+    "material_id": "traffic_closure",
+    "label": "通行止め - traffic_closure",
+    "name": "通行止め",
+    "value_labels": {
+      "bicycle": "規制中（自転車も通れない）"
+    },
+    "tile_property": null
+  },
+  {
     "material_id": "bicycle",
     "label": "自転車の通行 - bicycle",
     "name": "自転車の通行",

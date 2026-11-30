@@ -33,7 +33,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.domain.accident import PartyType
 from app.domain.material_sql import sql_literals
 from app.domain.place_search import PlaceMatchLevel
-from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, OTHER_DAYS, RegulationSlot
+from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, OTHER_DAYS, RegulationKind, RegulationSlot
 from app.infrastructure.orm_base import Base
 
 
@@ -417,8 +417,16 @@ ISJ_BLOCKS_SOURCE_SQL = (
 )
 
 
-#: 交通規制の共通規制種別コード（配布元の説明書「拡張版標準フォーマット k_2.1」の共通コード表）の歩行者用道路と一方通行。
-PEDESTRIAN_ROAD_KIND = "1"
+#: 交通規制の共通規制種別コード（配布元の説明書「拡張版標準フォーマット k_2.1」の共通コード表）→ 区間へ当てて時刻で効き方を決める
+#: 規制の種類。4・5・8 は通行止め（配布の「県別規制種別名称」では、4 は通行禁止、5 は大型自動車等通行止め・車両通行止め、8 は
+#: 歩行者等通行止めの名前で出る）。どれも、自転車が対象かは組ごとの対象車両で決まる。
+REGULATION_KIND_CODES: dict[str, RegulationKind] = {
+    "1": RegulationKind.PEDESTRIAN_ROAD,
+    "4": RegulationKind.TRAFFIC_CLOSURE,
+    "5": RegulationKind.TRAFFIC_CLOSURE,
+    "8": RegulationKind.TRAFFIC_CLOSURE,
+}
+#: 一方通行の共通規制種別コード。
 ONE_WAY_KIND = "11"
 
 #: 交通規制の条件の組の欄（`{i}`が組の番号）。中立の名前 → 配布の列の名前。
@@ -443,12 +451,13 @@ def _jartic_slot_sql(i: int) -> str:
     return f"jsonb_build_object({', '.join(fields)})"
 
 
-#: JARTIC の交通規制（1件=1つの規制の線か面）。`kind`は共通規制種別コード、`is_area`は面の規制か、`slots`は条件の組の
+#: JARTIC の交通規制（1件=1つの規制の線か面）。`kind`は共通規制種別コード、`is_area`は面の規制か、`prefecture`は配布の都道府県コード、`slots`は条件の組の
 #: jsonb の配列（組ごとに`_JARTIC_SLOT_COLUMNS`と`_JARTIC_VEHICLE_COLUMNS`の名前の欄を持ち、空の欄は空文字列。
 #: `regulation_slots`が値へ読み替える）。配布の CSV の列の名前はここだけが名指す。
 JARTIC_REGULATIONS_SOURCE_SQL = (
     "(SELECT natural_key AS regulation_id, attrs->>'共通規制種別コード' AS kind,"
     " attrs->>'点・線・面コード' = '3' AS is_area,"
+    " attrs->>'都道府県コード' AS prefecture,"
     f" jsonb_build_array({', '.join(_jartic_slot_sql(i) for i in range(1, _JARTIC_SLOT_COUNT + 1))}) AS slots, geom"
     f" FROM {_TABLE} WHERE source = '{Source.JARTIC_REGULATION}')"
 )

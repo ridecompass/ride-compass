@@ -22,7 +22,7 @@ from app.domain.road_network_build import NetworkRegulations
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import TimedRegulations, regulated_rows_within
 from app.domain.time_zone import JST
-from app.domain.traffic_regulation import BICYCLE_EXCEPTED, BICYCLE_PROHIBITED, RegulationSlot
+from app.domain.traffic_regulation import BICYCLE_EXCEPTED, BICYCLE_PROHIBITED, REGULATION_KINDS, RegulationKind, RegulationSlot
 from tests.road_class_fixture import classification, fact_is, map_layer, road_classes
 from tests.road_network_fixture import road_network
 
@@ -34,13 +34,14 @@ DAYTIME = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
 DAYTIME_EXCEPTED = RegulationSlot(False, hours_from=8 * 60, hours_to=20 * 60)
 
 
-def _regulations(definitions: RoadClassDefinitions = DEFINITIONS) -> TimedRegulations:
+def _regulations(definitions: RoadClassDefinitions = DEFINITIONS,
+                 kind: RegulationKind = RegulationKind.PEDESTRIAN_ROAD) -> TimedRegulations:
     """区間0は自転車も対象の昼の規制、区間1は自転車は除外の昼の規制、区間2はその両方、区間3は規制が無い。区間4は組を持たない
-    規制（いつでも全部の車両に効く）。"""
+    規制（いつでも全部の車両に効く）。規制はどれも種類`kind`。"""
     network = SimpleNamespace(
         edge_regulation_count=np.array([1, 1, 2, 0, 1]), edge_regulation_start=np.array([0, 1, 2, 4, 4]),
         regulation_index=np.array([0, 1, 0, 1, 2]), regulation_slot_start=np.array([0, 1, 2]),
-        regulation_slot_count=np.array([1, 1, 0]),
+        regulation_slot_count=np.array([1, 1, 0]), regulation_kind=np.full(3, REGULATION_KINDS.index(kind)),
         regulation_slot_values=np.array([DAYTIME.as_values(), DAYTIME_EXCEPTED.as_values()], dtype=np.int16))
     facts = ColumnsOrEmpty({PEDESTRIAN_ROAD: CategoricalColumn.empty(5)}, 5, definitions)
     base = road_avoidance_masks(class_columns(definitions, facts, 5), LEVELS, MULTIPLIERS, 5)
@@ -77,6 +78,18 @@ def test_a_map_layer_reading_a_timed_fact_takes_the_value_of_the_interval():
         {"walk": "closed"}, {"walk": "open"}, {"walk": "closed"}, None, {"walk": "closed"}]
 
 
+def test_a_closure_excludes_bicycles_only_while_a_slot_for_bicycles_is_active():
+    """通行止めは、自転車も対象の組が効く間だけ利用者の段に依らず0次ハードフィルタで除く。自転車を除く組だけの区間は、自転車に
+    関わらないので避けも除きもしない。"""
+    daytime = _regulations(kind=RegulationKind.TRAFFIC_CLOSURE).judge(_at(9), _at(10))
+    night = _regulations(kind=RegulationKind.TRAFFIC_CLOSURE).judge(_at(21), _at(22))
+
+    assert daytime is not None and night is not None
+    assert (daytime.masks.excluded.tolist(), daytime.masks.cost_scale.tolist()) == (
+        [True, False, True, False, True], [1.0] * 5)
+    assert night.masks.excluded.tolist() == [False, False, False, False, True]
+
+
 def test_outside_the_hours_no_regulation_applies():
     judgement = _regulations().judge(_at(21), _at(22))
 
@@ -91,7 +104,7 @@ def test_a_tile_keeps_the_regulations_of_every_way_drawn_on_it():
     network = road_network(
         {1: (35.0, 139.000), 2: (35.0, 139.010), 3: (35.0, 139.011), 4: (35.1, 139.000), 5: (35.1, 139.001)},
         {(1, 0): (1, 2), (1, 1): (2, 3), (2, 0): (4, 5)},
-        regulations=NetworkRegulations(regulation_count=2, hit_way=np.array([1, 2]), hit_segment=np.array([0, 0]),
+        regulations=NetworkRegulations(regulation_count=2, regulation_kind=np.full(2, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)), hit_way=np.array([1, 2]), hit_segment=np.array([0, 0]),
                                        hit_regulation=np.array([0, 1]), slot_regulation=np.array([0, 1]),
                                        slot_values=np.array([DAYTIME.as_values()] * 2, dtype=np.int16)))
 

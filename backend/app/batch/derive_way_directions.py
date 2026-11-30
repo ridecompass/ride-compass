@@ -1,9 +1,9 @@
 """道1本の性質（通行方向・上下線分離）を`way_directions`へ書く。区間粒度の対応物を持たない値。
 
 **通行方向はタグと JARTIC の一方通行の規制から決める**。タグの引き当ての表と式、規制を効かせる式は`domain/traffic.py`が持ち、
-このバッチはそれを差し込んだSQL文を組むだけで、タグを読むために行を取り出さない。一方通行の規制は、歩行者用道路と同じ当て方
-（`batch/derive_traffic_regulations.py: EDGES_HIT_SQL`）で区間へ当て、当たった区間の長さが道の長さの割合（区間へ当てる割合と
-同じ較正値）以上の道にだけ効かせる。道に当たった規制のどれかが自転車も対象なら、自転車も対象とみなす（逆走させない側に倒す）。
+このバッチはそれを差し込んだSQL文を組むだけで、タグを読むために行を取り出さない。一方通行の規制は、線の周りの帯
+（`EDGES_HIT_SQL`）で区間へ当て、当たった区間の長さが道の長さの割合（区間へ当てる割合と同じ較正値）以上の道にだけ効かせる。
+道に当たった規制のどれかが自転車も対象なら、自転車も対象とみなす（逆走させない側に倒す）。
 自転車を除く規制は、線の同じ所に別の道も並んで当たるなら効かせない（どの道の規制か決められないときも、逆走させない側に倒す）。
 
 **上下線分離の判定は、規制を効かせる前のタグの通行方向で行う**——規制の当て違いで、上下線の判定を変えない。
@@ -18,10 +18,10 @@ import time
 import asyncpg
 
 from app.batch.common import affected_rows
-from app.batch.derive_traffic_regulations import EDGES_HIT_SQL, READ_REGULATIONS_SQL, place_regulations
 from app.domain import divided_carriageway as dc
+from app.domain.geo import bearing_sql
 from app.domain.traffic_regulation import excepts_bicycles
-from app.infrastructure.source_models import ONE_WAY_KIND, WAYS_SOURCE_SQL, regulation_slots
+from app.infrastructure.source_models import JARTIC_REGULATIONS_SOURCE_SQL, ONE_WAY_KIND, WAYS_SOURCE_SQL, regulation_slots
 from app.domain.traffic import (
     DIRECTION_RULES,
     VEHICLE_DIRECTION_RULES,
@@ -45,8 +45,65 @@ FROM src s LEFT JOIN best b ON b.id = s.id
 """
 
 
+#: 共通規制種別コードが`$1`のどれかの規制の鍵と、共通規制種別コードと、条件の組（`regulation_slots`が読む JSON の文字列）。
+READ_REGULATIONS_SQL = (f"SELECT regulation_id, kind AS code, slots::text AS slots FROM {JARTIC_REGULATIONS_SOURCE_SQL} r"
+                        " WHERE kind = ANY($1::text[])")
+
+
+def _build_places_sql(regulations: str) -> str:
+    """規制の場所。区間の長さと比べるので、帯は地上の m で膨らませる。線の規制は向きを比べるので線も持つ。"""
+    return f"""
+CREATE TEMP TABLE _regulation_places ON COMMIT DROP AS
+SELECT t.regulation_id,
+       CASE WHEN r.is_area THEN r.geom ELSE ST_Buffer(r.geom::geography, $1)::geometry END AS place,
+       CASE WHEN r.is_area THEN NULL ELSE r.geom END AS line
+FROM {regulations} t JOIN {JARTIC_REGULATIONS_SOURCE_SQL} r USING (regulation_id)
+"""
+
+
+#: 区間の中点に一番近い、規制の線の1辺の向き。折れた線は、区間に沿う所の向きで比べる。同じ点が続く所の長さ0の辺は
+#: 向きを持たないので選ばない。
+_LINE_BEARING = f"""(
+  SELECT {bearing_sql("ST_StartPoint(s.geom)", "ST_EndPoint(s.geom)")}
+  FROM ST_DumpSegments(h.line) s
+  WHERE ST_Length(s.geom) > 0
+  ORDER BY s.geom <-> ST_LineInterpolatePoint(h.geom, 0.5) LIMIT 1)"""
+
+#: 規制の場所（`place_regulations`が作る）が当たる区間 (osm_way_id, segment_index, regulation_id)。`$1`は長さの割合、`$2`は向きの差の上限。
+#: 場所の中にある区間の長さを、地上の m で区間の長さと比べ、線の規制は区間の始点→終点の向き（`bearing_deg`）と線の向きの差を、
+#: 向きを問わずに0〜90度へ畳んで比べる（`asin(|sin|)`が180度ごとに畳む。`ST_Angle`は経度・緯度を平面として測るので使わない）。向きは割合で残った組だけで比べる
+#: （場所と枠が重なるだけの組は多い）。
+EDGES_HIT_SQL = f"""
+WITH hit AS MATERIALIZED (
+  SELECT e.osm_way_id, e.segment_index, e.geom, e.bearing_deg, p.regulation_id, p.line
+  FROM _regulation_places p JOIN road_edges e ON e.geom && p.place
+  WHERE ST_Length(ST_Intersection(e.geom, p.place)::geography) >= $1 * e.distance_m)
+SELECT DISTINCT h.osm_way_id, h.segment_index, h.regulation_id
+FROM hit h
+WHERE h.line IS NULL OR degrees(asin(abs(sin(radians(h.bearing_deg - {_LINE_BEARING}))))) <= $2
+"""
+
+
+async def place_regulations(conn: asyncpg.Connection, regulations: str, line_half_width_m: float) -> None:
+    """表`regulations`（`regulation_id`を持つ）の規制の場所を、線の規制は線から`line_half_width_m`までの帯にして作り、索引を張る。
+    場所はトランザクションの終わりに消える。"""
+    await conn.execute(_build_places_sql(regulations), line_half_width_m)
+    await conn.execute("CREATE INDEX ON _regulation_places USING GIST (place)")
+    await conn.execute("ANALYZE _regulation_places")
+
+
 #: 引き当てる側が期待する形（`id`・`tags`）へ生データを写す。
 _SOURCE_WAYS = f"SELECT osm_way_id AS id, tags FROM {WAYS_SOURCE_SQL} w"
+
+#: 上下線の片側の道（`way_directions.divided`）と、相方を引くのに要る値（`domain/divided_carriageway.py`の部品が読む列）。
+#: 向きはタグの通行方向——上下線の判定と同じ向きで相方を見る（規制を効かせた向きは、自転車を除く一方通行で両方向になりうる）。
+DIVIDED_WAYS_SQL = f"""
+SELECT w.osm_way_id, w.geom, d.direction, w.highway, {dc.facts_sql("w", "d.direction")}
+FROM way_directions x
+JOIN ({direction_sql(_SOURCE_WAYS)}) d ON d.id = x.osm_way_id
+JOIN {WAYS_SOURCE_SQL} w ON w.osm_way_id = x.osm_way_id
+WHERE x.divided
+"""
 
 #: 一方通行の規制（`_oneway_regulations`）の場所が当たる区間から、道ごとに、効かせる規制が自転車も対象か。自転車を除く規制は、
 #: 線の同じ所（道の区間を線へ写した範囲が重なる所）に別の道も当たるなら、どの道の規制か決められないので、その道へは効かせない
@@ -122,7 +179,7 @@ async def derive(conn: asyncpg.Connection, *, named_gap_m: float, geometric_gap_
     `bearing_tolerance_deg`以内の逆向きの一方通行（較正値`divided.*`）。一方通行の規制は、線から`line_half_width_m`までの帯の
     中に長さの`edge_share`以上があり、線との向きの差が`max_angle_deg`以下の区間へ当てる（較正値`traffic_regulation.*`）。"""
     regulations = [(row["regulation_id"], excepts_bicycles(regulation_slots(row["slots"])))
-                   for row in await conn.fetch(READ_REGULATIONS_SQL, ONE_WAY_KIND)]
+                   for row in await conn.fetch(READ_REGULATIONS_SQL, [ONE_WAY_KIND])]
     async with conn.transaction():
         await conn.execute("TRUNCATE way_directions")
         await conn.execute(

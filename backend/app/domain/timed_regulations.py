@@ -1,7 +1,7 @@
 """時刻で変わる交通規制を、探索の範囲の区間へ時間帯ごとに当てる（ルート生成のレグの判定）。
 
-規制が当たった区間について、時間帯（レグの見込みの時間帯を前後に較正値`regulation.margin_minutes`広げた間）に効く組から区分の材料
-`pedestrian_road`の値を決め直し、その区間だけ区分の列・地図の線の層の値・避け方（探索から除くか・費用の倍率）・0次ハードフィルタを
+規制が当たった区間について、時間帯（レグの見込みの時間帯を前後に較正値`regulation.margin_minutes`広げた間）に効く組から規制の
+種類ごとの区分の材料（`domain/traffic_regulation.py: RegulationKind`）の値を決め直し、その区間だけ区分の列・地図の線の層の値・避け方（探索から除くか・費用の倍率）・0次ハードフィルタを
 作り直す。時間帯のどこかで一度でも効く組は、その時間帯の間ずっと効くとみなす（規制が効く側に倒す）。同じ区間で、普通自転車も対象の
 規制と除外の規制が両方効くときは、自転車も禁止とみなす（地図と同じ決まり。その道は0次ハードフィルタで除く）。
 """
@@ -15,7 +15,6 @@ import numpy as np
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.hard_filters import HARD_FILTER_FACT_KEYS, hard_filtered
-from app.domain.material_catalog import PEDESTRIAN_ROAD
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
 from app.domain.road_classes import RoadClassDefinitions, class_columns, fact_keys, layer_columns
 from app.domain.search_graph import range_positions
@@ -24,14 +23,14 @@ from app.domain.time_frames import TimeFrame, frames_from
 from app.domain.time_zone import as_jst
 from app.domain.traffic_regulation import (
     MINUTES_PER_DAY,
-    PEDESTRIAN_ROAD_VOCAB,
+    REGULATION_VOCABS,
     SLOT_FIELDS,
     RegulationSlot,
     active_between,
-    active_kinds,
     active_slots,
     invariant_slots,
-    pedestrian_road_codes,
+    RegulationKind,
+    regulation_codes,
 )
 
 
@@ -93,17 +92,12 @@ class TimedRegulations:
 
     def _judge(self, key: bytes, active: np.ndarray) -> RegulationJudgement:
         network = self._network
-        bicycle, excepted = active_kinds(
-            self._network_rows, network.edge_regulation_start, network.edge_regulation_count, network.regulation_index,
-            network.regulation_slot_count, network.regulation_slot_values, active,
-            slotless_active=True)
+        codes = _codes(network, self._network_rows, active, slotless_active=True)
         n = len(self.rows)
-        timed_bicycle, timed_excepted = active_kinds(
-            self._network_rows, network.edge_regulation_start, network.edge_regulation_count, network.regulation_index,
-            network.regulation_slot_count, network.regulation_slot_values,
-            active & ~invariant_slots(network.regulation_slot_values), slotless_active=False)
-        facts = {**self._facts,
-                 PEDESTRIAN_ROAD: CategoricalColumn(pedestrian_road_codes(bicycle, excepted), PEDESTRIAN_ROAD_VOCAB)}
+        timed = _codes(network, self._network_rows, active & ~invariant_slots(network.regulation_slot_values),
+                       slotless_active=False)
+        facts = {**self._facts, **{kind.value: CategoricalColumn(kind_codes, REGULATION_VOCABS[kind])
+                                   for kind, kind_codes in codes.items()}}
         classes = class_columns(self._definitions, facts, n)
         masks = road_avoidance_masks(classes, self._levels, self._multipliers, n)
         excluded = masks.excluded | hard_filtered(facts, n)
@@ -115,7 +109,7 @@ class TimedRegulations:
         return RegulationJudgement(
             key=key, masks=replace(base, excluded=full_excluded, cost_scale=full_scale, deciding_row=full_deciding),
             rows=self.rows, layers=layer_columns(self._definitions, {**facts, **classes}),
-            timed=timed_bicycle | timed_excepted)
+            timed=np.logical_or.reduce([kind_codes != 0 for kind_codes in timed.values()]))
 
 
 #: 最後に求めた道路網と、その規制の当たった行と、行ごとのその道の全区間の外接矩形（最小の経度・緯度、最大の経度・緯度）。道路網は
@@ -169,16 +163,17 @@ def regulation_variant(network: RoadNetwork, rows: np.ndarray, at: datetime) -> 
     return hashlib.sha256(np.packbits(active).tobytes()).hexdigest()[:16]
 
 
-def pedestrian_road_codes_at(network: RoadNetwork, rows: np.ndarray, at: datetime) -> np.ndarray:
-    """道路網の行`rows`の、時刻`at`の材料`pedestrian_road`の番号（`PEDESTRIAN_ROAD_LABELS`の並びの語彙）。地図は避け方の段を
-    持たないので、自転車も対象の規制と除外の規制が両方効く区間は、自転車も禁止にする。"""
-    network_rows = np.asarray(rows, dtype=np.int64)
-    active = active_slots(network.regulation_slot_values, at, at)
-    bicycle, excepted = active_kinds(
-        network_rows, network.edge_regulation_start, network.edge_regulation_count, network.regulation_index,
-        network.regulation_slot_count, network.regulation_slot_values, active,
-        slotless_active=True)
-    return pedestrian_road_codes(bicycle, excepted)
+def _codes(network: RoadNetwork, rows: np.ndarray, active: np.ndarray, *, slotless_active: bool,
+           ) -> dict[RegulationKind, np.ndarray]:
+    return regulation_codes(
+        np.asarray(rows, dtype=np.int64), network.edge_regulation_start, network.edge_regulation_count,
+        network.regulation_index, network.regulation_kind, network.regulation_slot_count, network.regulation_slot_values,
+        active, slotless_active=slotless_active)
+
+
+def regulation_codes_at(network: RoadNetwork, rows: np.ndarray, at: datetime) -> dict[RegulationKind, np.ndarray]:
+    """道路網の行`rows`の、時刻`at`の規制の種類ごとの材料の番号（`domain/traffic_regulation.py: REGULATION_VOCABS`）。"""
+    return _codes(network, rows, active_slots(network.regulation_slot_values, at, at), slotless_active=True)
 
 
 def regulation_frames(network: RoadNetwork, start: datetime, end: datetime) -> list[TimeFrame]:

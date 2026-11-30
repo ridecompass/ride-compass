@@ -36,9 +36,31 @@ def facts_sql(way: str, direction: str) -> str:
            + CASE WHEN {direction} = '{DIRECTION_BACKWARD}' THEN 180 ELSE 0 END AS travel_deg"""
 
 
-def _antiparallel_sql(row: str, bearing_tolerance_deg: float) -> str:
+def _antiparallel_sql(row: str, b: str, bearing_tolerance_deg: float) -> str:
     """`row`と相方`b`が逆向き（180度から`bearing_tolerance_deg`以内）に並走しているか。"""
-    return f"abs(((b.travel_deg - {row}.travel_deg)::numeric % 360 + 360) % 360 - 180) < {float(bearing_tolerance_deg)!r}"
+    return f"abs((({b}.travel_deg - {row}.travel_deg)::numeric % 360 + 360) % 360 - 180) < {float(bearing_tolerance_deg)!r}"
+
+
+def named_partner_sql(row: str, b: str, bearing_tolerance_deg: float) -> str:
+    """`b`が`row`の、同じ路線番号・名前の相方の候補か（距離は見ない。距離は較正値`divided.named_gap_m`で呼ぶ側が見る）。
+    `row`と`b`は、どちらも`osm_way_id`・`direction`と`facts_sql`の列を持つ。"""
+    return f"""{b}.osm_way_id <> {row}.osm_way_id
+                     AND {one_way_sql(f"{b}.direction")}
+                     AND {b}.ident = {row}.ident
+                     AND {_antiparallel_sql(row, b, bearing_tolerance_deg)}"""
+
+
+def geometric_partner_sql(row: str, b: str, bearing_tolerance_deg: float) -> str:
+    """`b`が`row`の、形だけで見る相方の候補か（距離は見ない。距離は較正値`divided.geometric_gap_m`で呼ぶ側が見る）。
+    `row`と`b`は、どちらも`osm_way_id`・`direction`・`highway`と`facts_sql`の列を持つ。"""
+    return f"""{b}.osm_way_id <> {row}.osm_way_id
+                         AND {one_way_sql(f"{b}.direction")}
+                         AND {b}.highway = {row}.highway
+                         -- 名前が食い違う道どうしは対にしない（両方無名は許す）。
+                         -- 主線に沿う側道を上下線の片側と見なさないため。
+                         AND ({b}.ident IS NOT DISTINCT FROM {row}.ident
+                              OR {row}.ident IS NULL OR {b}.ident IS NULL)
+                         AND {_antiparallel_sql(row, b, bearing_tolerance_deg)}"""
 
 
 def divided_sql(row: str, candidates: str, named_gap_m: float, geometric_gap_m: float, bearing_tolerance_deg: float) -> str:
@@ -53,32 +75,22 @@ def divided_sql(row: str, candidates: str, named_gap_m: float, geometric_gap_m: 
     named_deg = degrees_covering_m(named_gap)
     geometric_deg = degrees_covering_m(geometric_gap)
     tag_values = sql_literals(TAG_VALUES)
-    antiparallel = _antiparallel_sql(row, bearing_tolerance_deg)
     return f"""{one_way_sql(f"{row}.direction")} AND {row}.travel_deg IS NOT NULL AND (
                -- 条件1: OSM自身の申告
                {row}.carriageway = ANY(ARRAY[{tag_values}])
                -- 条件2: 同じ路線番号/名前の対向一方通行が近くにある
                OR ({row}.ident IS NOT NULL AND EXISTS (
                    SELECT 1 FROM {candidates} b
-                   WHERE b.osm_way_id <> {row}.osm_way_id
-                     AND {one_way_sql("b.direction")}
-                     AND b.ident = {row}.ident
+                   WHERE {named_partner_sql(row, "b", bearing_tolerance_deg)}
                      AND b.geom && ST_Expand({row}.geom, {named_deg})
                      AND ST_DWithin({row}.geom::geography, b.geom::geography, {named_gap!r})
-                     AND {antiparallel}
                ))
                -- 条件3: 全長にわたって対向する同種別の一方通行が寄り添う
                OR NOT EXISTS (
                    SELECT 1 FROM unnest(ARRAY[{fractions}]::double precision[]) AS f
                    WHERE NOT EXISTS (
                        SELECT 1 FROM {candidates} b
-                       WHERE b.osm_way_id <> {row}.osm_way_id
-                         AND {one_way_sql("b.direction")}
-                         AND b.highway = {row}.highway
-                         -- 名前が食い違う道どうしは対にしない（両方無名は許す）。
-                         -- 主線に沿う側道を上下線の片側と見なさないため。
-                         AND (b.ident IS NOT DISTINCT FROM {row}.ident
-                              OR {row}.ident IS NULL OR b.ident IS NULL)
+                       WHERE {geometric_partner_sql(row, "b", bearing_tolerance_deg)}
                          -- 前置フィルタは標本点まわりの小さな箱にする（wayの全体bboxで
                          -- 広げると長い道で候補が爆発する）。索引を使わせるためにあり、
                          -- 正確な距離は次の行が決める。
@@ -87,7 +99,6 @@ def divided_sql(row: str, candidates: str, named_gap_m: float, geometric_gap_m: 
                          AND ST_DWithin(
                                ST_LineInterpolatePoint({row}.geom, f)::geography,
                                b.geom::geography, {geometric_gap!r})
-                         AND {antiparallel}
                    )
                )
            )"""

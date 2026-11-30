@@ -10,6 +10,7 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import astuple, dataclass, fields
+from enum import StrEnum
 from datetime import date, datetime, timedelta
 from functools import cache
 
@@ -35,13 +36,29 @@ _DAY_CODES: dict[int, tuple[frozenset[int], bool]] = {
 }
 DAY_CODES: frozenset[int] = frozenset({*_DAY_CODES, OTHER_DAYS})
 
-#: 区分の材料`pedestrian_road`の値。その時刻に効いている規制が普通自転車も対象か。
+class RegulationKind(StrEnum):
+    """規制の種類。種類ごとに、その時刻に効いている組から、同じ名前の区分の材料の値を1つ決める。"""
+
+    #: 歩行者用道路（歩行者天国等）。自転車も対象の組が効けば自転車も禁止、自転車は除外の組だけが効けば自転車は除外。
+    PEDESTRIAN_ROAD = "pedestrian_road"
+    #: 通行止め（通行禁止・車両通行止め・歩行者等通行止め）。自転車も対象の組が効けば自転車も禁止。自転車を除く組は自転車に関わらない。
+    TRAFFIC_CLOSURE = "traffic_closure"
+
+
+#: 道路網の配列の`regulation_kind`の番号の並び。
+REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(RegulationKind)
+
+#: 区分の材料の値。その時刻に効いている規制が普通自転車も対象か。
 BICYCLE_PROHIBITED = "bicycle"
 BICYCLE_EXCEPTED = "not_bicycle"
-PEDESTRIAN_ROAD_LABELS: dict[str, str] = {BICYCLE_PROHIBITED: "規制中（自転車も通れない）", BICYCLE_EXCEPTED: "規制中（自転車は徐行で通れる）"}
-#: 道路網の配列が持つ材料`pedestrian_road`の語彙（0は値なし）と、自転車も禁止・自転車は除外の番号。
-PEDESTRIAN_ROAD_VOCAB: tuple[str | None, ...] = (None, *PEDESTRIAN_ROAD_LABELS)
-PROHIBITED_CODE, EXCEPTED_CODE = PEDESTRIAN_ROAD_VOCAB.index(BICYCLE_PROHIBITED), PEDESTRIAN_ROAD_VOCAB.index(BICYCLE_EXCEPTED)
+#: 種類ごとの材料の値の名前。
+REGULATION_LABELS: dict[RegulationKind, dict[str, str]] = {
+    RegulationKind.PEDESTRIAN_ROAD: {BICYCLE_PROHIBITED: "規制中（自転車も通れない）", BICYCLE_EXCEPTED: "規制中（自転車は徐行で通れる）"},
+    RegulationKind.TRAFFIC_CLOSURE: {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"},
+}
+#: 道路網の配列が持つ、種類ごとの材料の語彙（0は値なし）。
+REGULATION_VOCABS: dict[RegulationKind, tuple[str | None, ...]] = {
+    kind: (None, *labels) for kind, labels in REGULATION_LABELS.items()}
 
 #: 組の値の欄の無いことを、数の配列で表す値（道路網の配列の`regulation_slot_values`）。
 _NONE = -1
@@ -174,21 +191,15 @@ def invariant_slots(slot_values: np.ndarray) -> np.ndarray:
     return _judge_slots(slot_values, lambda slot: slot.time_invariant)
 
 
-def pedestrian_road_codes(bicycle: np.ndarray, excepted: np.ndarray) -> np.ndarray:
-    """区間ごとの（自転車も対象の規制が効くか、自転車は除外の規制が効くか）からの、材料`pedestrian_road`の番号
-    （`PEDESTRIAN_ROAD_VOCAB`）。両方効く区間は自転車も禁止にする（規制が効く側に倒す）。"""
-    return np.where(bicycle, PROHIBITED_CODE, np.where(excepted, EXCEPTED_CODE, 0)).astype(np.int16)
-
-
-def active_kinds(
+def regulation_codes(
     rows: np.ndarray, edge_regulation_start: np.ndarray, edge_regulation_count: np.ndarray, edge_regulations: np.ndarray,
-    regulation_slot_count: np.ndarray, regulation_slot_values: np.ndarray,
+    regulation_kind: np.ndarray, regulation_slot_count: np.ndarray, regulation_slot_values: np.ndarray,
     slot_active: np.ndarray, slotless_active: bool,
-) -> tuple[np.ndarray, np.ndarray]:
-    """区間の行`rows`ごとの、(効いている規制に普通自転車も対象の組があるか, 普通自転車は除外の組があるか)。`slot_active`は
-    組の行ごとに効いているか。組を持たない規制（いつでも全部の車両に効く）は、`slotless_active`なら自転車も対象として数える
-    （時刻で変わる組だけを数えるときは数えない）。並びは道路網の配列の規制の欄
-    （`domain/road_network.py: RoadNetwork`の`edge_regulation_*`・`regulation_slot_*`）。"""
+) -> dict[RegulationKind, np.ndarray]:
+    """区間の行`rows`ごとの、規制の種類ごとの材料の番号（`REGULATION_VOCABS`）。`slot_active`は組の行ごとに効いているか。組を
+    持たない規制（いつでも全部の車両に効く）は、`slotless_active`なら自転車も対象として数える（時刻で変わる組だけを数えるときは
+    数えない）。同じ種類で自転車も対象の組と除外の組が両方効く区間は、自転車も禁止にする（規制が効く側に倒す）。並びは道路網の配列の
+    規制の欄（`domain/road_network.py: RoadNetwork`の`edge_regulation_*`・`regulation_*`）。"""
     slot_count = np.asarray(regulation_slot_count, dtype=np.int64)
     slot_regulation = np.repeat(np.arange(len(slot_count)), slot_count)
     bicycle = np.asarray(regulation_slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))[:, 0] == 1
@@ -204,10 +215,16 @@ def active_kinds(
     count = np.asarray(edge_regulation_count, dtype=np.int64)[rows]
     first = np.asarray(edge_regulation_start, dtype=np.int64)[rows]
     owner = np.repeat(np.arange(len(rows)), count)
-    position = range_positions(first, count)
-    regulation = np.asarray(edge_regulations, dtype=np.int64)[position]
-    row_bicycle = np.zeros(len(rows), dtype=bool)
-    row_excepted = np.zeros(len(rows), dtype=bool)
-    np.logical_or.at(row_bicycle, owner, regulation_bicycle[regulation])
-    np.logical_or.at(row_excepted, owner, regulation_excepted[regulation])
-    return row_bicycle, row_excepted
+    regulation = np.asarray(edge_regulations, dtype=np.int64)[range_positions(first, count)]
+    kind_of_hit = np.asarray(regulation_kind, dtype=np.int64)[regulation]
+    codes = {}
+    for number, kind in enumerate(REGULATION_KINDS):
+        of_kind = kind_of_hit == number
+        row_bicycle = np.zeros(len(rows), dtype=bool)
+        row_excepted = np.zeros(len(rows), dtype=bool)
+        np.logical_or.at(row_bicycle, owner[of_kind], regulation_bicycle[regulation[of_kind]])
+        np.logical_or.at(row_excepted, owner[of_kind], regulation_excepted[regulation[of_kind]])
+        vocab = REGULATION_VOCABS[kind]
+        excepted_code = vocab.index(BICYCLE_EXCEPTED) if BICYCLE_EXCEPTED in vocab else 0
+        codes[kind] = np.where(row_bicycle, vocab.index(BICYCLE_PROHIBITED), np.where(row_excepted, excepted_code, 0)).astype(np.int16)
+    return codes
