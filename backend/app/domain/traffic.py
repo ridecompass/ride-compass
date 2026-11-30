@@ -278,6 +278,36 @@ def highway_rank(highway: str) -> int:
     return HIGHWAY_RANK.get(highway, 0)
 
 
+#: 道路網（区間・ルート・地図の道の線）に入れる道。どの道を道路網に入れるかはこの表だけが決める。
+#: 1行は（`highway`の値, 許す`bicycle`の値。Noneなら問わない）で、
+#: どれか1行に当たる道を入れる。高速道路は探索では法の決まり（`legal_rules.py`）で外すが、自転車が走れないことを地図に
+#: 示すために入れる。
+ROUTE_NETWORK_WAYS: tuple[tuple[frozenset[str], frozenset[str] | None], ...] = (
+    (frozenset({"motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary",
+                "secondary_link", "tertiary", "tertiary_link", "unclassified", "residential", "living_street",
+                "cycleway", "track"}), None),
+    # 上の種別に入らないが、自転車が実際に走る道（河川敷のサイクリングロード等）。
+    (frozenset({"footway", "path"}), frozenset({"yes", "designated", "permissive"})),
+)
+#: まだ・もう無い道の`highway`の値（工事中・計画中・廃道）。
+NONEXISTENT_HIGHWAYS = frozenset({"construction", "proposed", "planned", "abandoned", "disused", "razed", "demolished"})
+
+
+def is_route_network_way(tags: Mapping[str, str]) -> bool:
+    """タグ`tags`の道を道路網に入れるか（`ROUTE_NETWORK_WAYS`）。"""
+    return any(tags.get("highway") in highways and (bicycle is None or tags.get("bicycle") in bicycle)
+               for highways, bicycle in ROUTE_NETWORK_WAYS)
+
+
+def route_network_way_sql(tags: str) -> str:
+    """OSMのタグのjsonbの式`tags`の道を道路網に入れるかのSQL式（`is_route_network_way`と同じ判断）。タグが無いときは偽
+    （NULLにすると、否定した式も偽になり、入れない道を読む側から漏れる）。"""
+    return "COALESCE(" + " OR ".join(
+        f"(({tags}->>'highway') IN ({', '.join(map(_quote, sorted(highways)))})"
+        + ("" if bicycle is None else f" AND ({tags}->>'bicycle') IN ({', '.join(map(_quote, sorted(bicycle)))})") + ")"
+        for highways, bicycle in ROUTE_NETWORK_WAYS) + ", false)"
+
+
 # OSMのoneway値のうち「逆方向への通行不可」を意味するもの。
 _ONEWAY_FORWARD_ONLY = {"yes", "true", "1"}
 _ONEWAY_BACKWARD_ONLY = {"-1", "reverse"}

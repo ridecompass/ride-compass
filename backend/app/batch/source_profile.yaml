@@ -11,40 +11,22 @@ target:
 
 sources:
   # --- OSM -----------------------------------------------------------------
-  # 行は絞る（全種別を取ると全国で容量に収まらない）。**タグは絞らない**——
+  # 行は道（highway を持つ way）に絞る（全種別を取ると全国で容量に収まらない）。**タグは絞らない**——
   # 実測でタグは容量の1.9%しか占めず、捨てると後から解釈を変えられなくなる。
   - name: osm_way
     adapter: osm_pbf_way
     rows:
       # どれか1つの条件に合うwayを採る。1つの条件の中はAND。
+      # 道は種類を問わず全部採る。道路網（区間・ルート・地図の道の線）に入れる種類は、取込でなく
+      # domain/traffic.py: ROUTE_NETWORK_WAYS が決める（変えても取り直さなくてよい）。
       any_of:
-        # 地図表示とルート探索の少なくとも一方で使う種別。高速道路は探索では0次ハードフィルタで外すが、背景の地図が描くので、
-        # 自転車が走れないことを地図に示すために取り込む。
-        - highway:
-            - motorway
-            - motorway_link
-            - trunk
-            - trunk_link
-            - primary
-            - primary_link
-            - secondary
-            - secondary_link
-            - tertiary
-            - tertiary_link
-            - unclassified
-            - residential
-            - living_street
-            - cycleway
-            - track
-        # 上の種別に入らないが、自転車が実際に走る道（河川敷のサイクリングロード等）。
-        - highway: [footway, path]
-          bicycle: ["yes", designated, permissive]
+        - highway: "*"
 
   # wayが参照する頂点。位置だけでなくタグも持つ——POIかどうかの判定は派生側で行う。
   - name: osm_node
     adapter: osm_pbf_node
     rows:
-      # どのwayの頂点を採るかは osm_way の絞り込みに従う（同じ条件を2度書かない）。
+      # osm_way の道のうち、道路網に入れる道（domain/traffic.py: ROUTE_NETWORK_WAYS）の頂点を採る。
       referenced_by: osm_way
       # 補給・休憩の点（コンビニ・自販機・トイレ等）は道から離れて置かれることが多いので、
       # 道の頂点でなくても採る。面で描かれたものは面の内側の1点にする。

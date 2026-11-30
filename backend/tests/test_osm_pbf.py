@@ -107,14 +107,14 @@ def _position(node_id: int) -> tuple[float, float]:
 
 
 async def test_ways_become_lines_through_their_nodes_and_ways_missing_a_node_are_dropped(tmp_path, monkeypatch):
-    """採る道は、参照ノードの座標を結んだ線と、参照ノードのidの並びと、全部のタグを持って入る。参照ノードが1つでも
-    ファイルに無い道は入らない——入れると、区間へ切るときにノードの並びと線の頂点がずれる。"""
+    """道は種類を問わず（道路網に入れない歩道も）、参照ノードの座標を結んだ線と、参照ノードのidの並びと、全部のタグを
+    持って入る。参照ノードが1つでもファイルに無い道は入らない——入れると、区間へ切るときにノードの並びと線の頂点がずれる。"""
     profile = _profile(tmp_path, monkeypatch)
     way = profile.source("osm_way")
     records = [r async for r in osm_pbf.read_osm_ways(way, profile, osm_pbf.osm_way_inputs(way, profile), {})]
 
-    assert [r.natural_key for r in records] == ["1"]
-    (record,) = records
+    assert [r.natural_key for r in records] == ["1", "2"]
+    record = records[0]
     node_ids, tags = WAYS[1]
     assert list(shapely.from_wkb(record.geom_wkb).coords) == [_position(n) for n in node_ids]
     assert record.payload == osm_pbf.way_payload(node_ids)
@@ -122,7 +122,8 @@ async def test_ways_become_lines_through_their_nodes_and_ways_missing_a_node_are
 
 
 async def test_road_vertices_and_supply_points_off_the_road_are_taken(tmp_path, monkeypatch):
-    """道の頂点に加え、道から離れた補給・休憩の点を採る。範囲の外と、補給・休憩でない点は採らない。"""
+    """道路網に入れる道の頂点に加え、道から離れた補給・休憩の点を採る。範囲の外と、補給・休憩でない点と、道路網に入れない道
+    （歩道の道2）の頂点は採らない。"""
     taken = await _read(tmp_path, monkeypatch)
 
     assert set(taken) == {"1", "3", "10", "11", "13", "-3"}

@@ -33,6 +33,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.domain.accident import PartyType
 from app.domain.material_sql import sql_literals
 from app.domain.place_search import PlaceMatchLevel
+from app.domain.traffic import NONEXISTENT_HIGHWAYS, route_network_way_sql
 from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, OTHER_DAYS, RegulationKind, RegulationSlot
 from app.infrastructure.orm_base import Base
 
@@ -234,16 +235,22 @@ def _ways_select(extra_columns: tuple[str, ...]) -> str:
 
 
 def ways_source_sql(sampling: str = "", *, extra_columns: tuple[str, ...] = ()) -> str:
-    """道の生データの全行を指す副問い合わせ（別名`w`で置く）。
+    """道の生データのうち、道路網に入れる道（`domain/traffic.py: ROUTE_NETWORK_WAYS`）の全行を指す副問い合わせ（別名`w`で置く）。
 
     `sampling`は`TABLESAMPLE ...`を入れる口。抽選は副問い合わせの**中**へ置く
     （外に付けると構文エラーになる）。`extra_columns`は生データの表の列を
     そのまま足す口（構成ノードの並び`payload`等、材料の式が読まない列を要る読み手向け）。
     """
-    return f"({_ways_select(extra_columns)} {sampling} WHERE source = '{Source.OSM_WAY}')"
+    return f"({_ways_select(extra_columns)} {sampling} WHERE source = '{Source.OSM_WAY}' AND {route_network_way_sql('attrs')})"
 
 
 WAYS_SOURCE_SQL = ways_source_sql()
+
+#: 道の生データのうち、道路網に入れない実在の道（歩道・駐車場の通路・歩行者用の通り等）の全行を指す副問い合わせ（別名`w`で置く）。
+#: 構成ノードの並び`payload`も出す。
+OFF_NETWORK_WAYS_SQL = (f"({_ways_select(('payload',))} WHERE source = '{Source.OSM_WAY}'"
+                        f" AND NOT {route_network_way_sql('attrs')}"
+                        f" AND attrs->>'{WAY_KIND_TAG}' NOT IN ({sql_literals(sorted(NONEXISTENT_HIGHWAYS))}))")
 
 
 def ways_lookup_sql(key_expr: str) -> str:

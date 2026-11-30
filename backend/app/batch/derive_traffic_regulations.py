@@ -10,7 +10,11 @@
 上下線の片側だけに沿って描かれていても、規制は道路の両側に効く（片側だけに当てると、反対側を通れるままにする）。
 **面の規制は、区間の長さのうち一定の割合以上が面の中にある区間へ当てる。** 当たった規制は全部持つ。
 
-線は、外接矩形の中心で升目に分け、升目ごとに周りの区間を1回読んでまとめて写す。
+**照合の候補には、道路網に入れない実在の道（歩道・駐車場の通路・歩行者用の通り等）も入れ、そこへ写した部分は捨てる**——
+規制の線はこうした道の上にも描かれ、候補に無いと、照合は線を近くの道路網の道へ回り込ませて写し、その道を塞ぐ。入れない道は
+点と点の間ごとの短い区間にし、OSMの点の番号で道路網の区間とつなぐ。
+
+線は、外接矩形の中心で升目に分け、升目ごとに周りの区間と道路網に入れない道を1回ずつ読んでまとめて写す。
 
 **履歴は、前の作り直しまでの行を`public`の表から写してから今回の行を足す**——段は自分の表を空にしてから埋め、表は作り直しが
 最後まで済んだときだけ`public`へ入れ替わる（`derive_cli.py`）ので、写さないと前の行が消え、落ちた作り直しの行は残らない。
@@ -23,7 +27,6 @@ import time
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import astuple
-from typing import cast
 
 import asyncpg
 import numpy as np
@@ -35,7 +38,12 @@ from app.domain import divided_carriageway as dc
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m
 from app.domain.map_matching import LocalNetwork, Match, MatchParams, Segment
 from app.domain.traffic_regulation import SLOT_FIELDS
-from app.infrastructure.source_models import JARTIC_REGULATIONS_SOURCE_SQL, REGULATION_KIND_CODES, regulation_slots
+from app.infrastructure.source_models import (
+    JARTIC_REGULATIONS_SOURCE_SQL,
+    OFF_NETWORK_WAYS_SQL,
+    REGULATION_KIND_CODES,
+    regulation_slots,
+)
 
 logger = logging.getLogger("ridecompass.derive_traffic_regulations")
 
@@ -48,10 +56,17 @@ _CELL_DEG = 0.02
 #: 線の周りの区間を読む範囲の、探す半径への足し分（m）。照合が隣の候補へ辿る道筋の遠回りを読む範囲に入れる。
 _READ_PAD_M = 100.0
 _M_PER_DEG_LAT = KM_PER_DEGREE_LATITUDE * 1000
+#: 照合の区間の鍵のうち、道路網に入れない道の短い区間の頭。道路網の区間の鍵（道, 区間の番号）と重ならないよう、この頭を
+#: 付けた3つ組にする。
+_OFF_NETWORK = "道路網の外"
 
 _EDGES_IN_BOX_SQL = """
 SELECT osm_way_id, segment_index, from_node_id, to_node_id, distance_m, ST_AsBinary(geom) AS wkb
 FROM road_edges WHERE geom && ST_MakeEnvelope($1, $2, $3, $4, 4326)
+"""
+_OFF_NETWORK_IN_BOX_SQL = f"""
+SELECT w.osm_way_id, w.payload, ST_AsBinary(w.geom) AS wkb
+FROM {OFF_NETWORK_WAYS_SQL} w WHERE w.geom && ST_MakeEnvelope($1, $2, $3, $4, 4326)
 """
 
 #: 線の規制が当たる区間（照合で写した区間）。上下線の反対側の区間もここへ足してから、当たりの表へ写す。
@@ -93,19 +108,27 @@ def _cells(lines: dict[int, shapely.Geometry]) -> dict[tuple[int, int], list[int
 
 async def _match_cell(conn: asyncpg.Connection, geoms: Sequence[shapely.Geometry], params: MatchParams
                       ) -> tuple[list[tuple[Match, float]], dict[tuple[int, int], float]]:
-    """升目の線`geoms`を写した結果と線の長さ（m）の組と、読んだ区間の長さ（地上の m）。"""
+    """升目の線`geoms`を写した結果と線の長さ（m）の組と、読んだ区間の長さ（地上の m）。写した結果には道路網に入れない道の
+    短い区間も入る（鍵は`(_OFF_NETWORK, 道, 何番目)`で、読んだ区間の長さには無い）。"""
     x0, y0, x1, y1 = shapely.total_bounds(geoms)
     pad = degrees_covering_m(params.radius_m + _READ_PAD_M)
-    rows = await conn.fetch(_EDGES_IN_BOX_SQL, x0 - pad, y0 - pad, x1 + pad, y1 + pad)
+    box = (x0 - pad, y0 - pad, x1 + pad, y1 + pad)
+    rows = await conn.fetch(_EDGES_IN_BOX_SQL, *box)
+    off_network = await conn.fetch(_OFF_NETWORK_IN_BOX_SQL, *box)
     origin = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
     scale = np.array([_M_PER_DEG_LAT * math.cos(math.radians(origin[1])), _M_PER_DEG_LAT])
 
     def local(geom: shapely.Geometry) -> list[tuple[float, float]]:
         return [(x, y) for x, y in ((shapely.get_coordinates(geom) - origin) * scale).tolist()]
 
-    network = LocalNetwork([
-        Segment((row["osm_way_id"], row["segment_index"]), local(shapely.from_wkb(row["wkb"])),
-                row["from_node_id"], row["to_node_id"]) for row in rows])
+    segments = [Segment((row["osm_way_id"], row["segment_index"]), local(shapely.from_wkb(row["wkb"])),
+                        row["from_node_id"], row["to_node_id"]) for row in rows]
+    for row in off_network:
+        # 形の頂点を、構成ノードの並び（`payload`）の同じ番号の点として読む（1対1に並ぶ生データだけを前提にする）。
+        xy, nodes = local(shapely.from_wkb(row["wkb"])), np.frombuffer(row["payload"], dtype="<i8").tolist()
+        segments += [Segment((_OFF_NETWORK, row["osm_way_id"], i), xy[i:i + 2], nodes[i], nodes[i + 1])
+                     for i in range(len(nodes) - 1)]
+    network = LocalNetwork(segments)
     lengths = {(row["osm_way_id"], row["segment_index"]): row["distance_m"] for row in rows}
     return [(network.match(xy, params), shapely.length(shapely.LineString(xy))) for xy in map(local, geoms)], lengths
 
@@ -139,13 +162,15 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
     lines = {number: shapely.from_wkb(row["wkb"]) for number, row in enumerate(regulations) if not row["is_area"]}
     hits: set[tuple[int, int, str]] = set()
     groups: dict[tuple[str, str], list[Match | None]] = defaultdict(list)
+    off_network_only = 0
     for numbers in _cells(lines).values():
         found, lengths = await _match_cell(conn, [lines[n] for n in numbers], params)
         for number, (match, line_m) in zip(numbers, found, strict=True):
             row = regulations[number]
             hit = [key for key, covered in match.covered_m.items()
-                   if covered >= edge_share * min(lengths[cast(tuple[int, int], key)], line_m)]
-            hits.update((*cast(tuple[int, int], key), row["regulation_id"]) for key in hit)
+                   if key in lengths and covered >= edge_share * min(lengths[key], line_m)]
+            off_network_only += not hit and any(key not in lengths for key in match.covered_m)
+            hits.update((*key, row["regulation_id"]) for key in hit)
             groups[(row["prefecture"], REGULATION_KIND_CODES[row["code"]].value)].append(match if hit else None)
     matched_at = time.perf_counter()
     revision = await conn.fetchval("SELECT revision FROM derived_data_meta") + 1
@@ -184,8 +209,8 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
             "revision", "prefecture", "kind", "lines", "unmatched_lines", "deviation_p50_m", "deviation_p90_m"])
     by_kind = {kind.value: sum(REGULATION_KIND_CODES[row["code"]] == kind for row in regulations)
                for kind in dict.fromkeys(REGULATION_KIND_CODES.values())}
-    logger.info("交通規制: %d件（種類ごと %s。条件の組 %d・うち自転車も対象 %d）。線 %d本のうち写せなかった %d本。"
-                "区間へ当てた行: 線 %d（うち上下線の反対側 %d）・面 %d / 照合 %.1f秒・計 %.1f秒",
+    logger.info("交通規制: %d件（種類ごと %s。条件の組 %d・うち自転車も対象 %d）。線 %d本のうち写せなかった %d本"
+                "（うち道路網に入れない道にだけ写った %d本）。区間へ当てた行: 線 %d（うち上下線の反対側 %d）・面 %d / 照合 %.1f秒・計 %.1f秒",
                 len(regulations), by_kind, len(slots), sum(slot[2] for slot in slots), len(lines),
-                sum(m is None for found in groups.values() for m in found), len(hits) + opposite, opposite, areas,
+                sum(m is None for found in groups.values() for m in found), off_network_only, len(hits) + opposite, opposite, areas,
                 matched_at - started, time.perf_counter() - started)
