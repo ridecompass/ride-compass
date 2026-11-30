@@ -96,7 +96,7 @@ export function useStreetViewAim(
       const released = latest.current.aim;
       if (released === null) return;
       const near = await fetchRoadsNear(map, released.lngLat).catch(() => null);
-      const snapped = near === null ? null : snapAim(released, near.roads);
+      const snapped = near === null ? null : snapAim(released, near);
       if (snapped !== null && latest.current.aim === released) latest.current.onChange(snapped);
     };
     const turnTo = (at: [number, number]) => {

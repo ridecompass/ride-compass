@@ -50,8 +50,7 @@ logger = logging.getLogger("ridecompass.graph")
 #: 行数が区間でも頂点でもなく、点（形・断面の点・点の間）の数の欄の頭。
 _POINT_PREFIXES = ("profile_", "shape_", "span_", "regulation_")
 #: 行が有向の区間でない欄の名前の頭（`_POINT_PREFIXES`のほか）と、その行数を決める欄。同じ頭の欄は行数が揃う。
-_OTHER_ROWS = (("node_", "node_osm_id"), ("way_", "way_osm_id"), ("place_", "place_cell_key"),
-               ("sorted_", "sorted_edge_key"))
+_OTHER_ROWS = (("node_", "node_osm_id"), ("place_", "place_cell_key"), ("sorted_", "sorted_edge_key"))
 
 #: 区間の行ごとの点の並び: (始まりの位置の欄, 点の数の欄, 点の欄)。点は区間の行の順に並び、両向きの行が同じ点を指すことがある。
 EDGE_POINT_RUNS = (("edge_profile_start", "edge_profile_points", ("profile_elevation_m", "profile_position")),
@@ -121,8 +120,6 @@ class RoadNetwork:
     # 長さ・向き・標高の値は単精度で持ち、足し合わせる読む所が倍精度へ直す。
     distance_m: NDArray[np.float32]
     bearing_deg: NDArray[np.float32]  # NaN=方位が決まらない
-    # 区間の道の、道の順方向の始点（一番若い区間の始まり）から終点（一番後の区間の終わり）を見た方位。道1本で塗るレンズが読む。
-    edge_way_bearing_deg: NDArray[np.float32]
     mid_lat_e7: NDArray[np.int32]
     mid_lon_e7: NDArray[np.int32]
     # 断面から決まる区間の値（走る向きに見た値。`domain/elevation_profile.py: profile_summaries`）。
@@ -159,12 +156,6 @@ class RoadNetwork:
     regulation_slot_count: np.ndarray  # int16、行数は規制の数
     regulation_slot_values: np.ndarray  # (組, 欄) int16
     regulation_kind: np.ndarray  # int8、行数は規制の数（`domain/traffic_regulation.py: REGULATION_KINDS`の番号）
-
-    # 道1本の値（区分の層が道1本で塗るズームの値）。区間を持つ道の全部で、`osm_way_id`の昇順。材料の列は区間の材料と同じ並びと
-    # 語彙で、区間の値を集めたもの（`domain/road_network_build.py`）。
-    way_osm_id: np.ndarray  # int64
-    way_numeric_values: EdgeValues  # (道, 列), NaN=欠損
-    way_categorical_codes: np.ndarray  # (道, 列) int16。0は値なし
 
     # 場所の升目（`domain/place_cells.py`）ごとの区間の行の範囲。升目の鍵の昇順で、外接矩形の入る升目が同じ道の行は
     # `[place_cell_start, place_cell_start + place_cell_count)`に続いて並ぶ。
@@ -203,8 +194,6 @@ class RoadNetwork:
             for name, matrix, ids in (
                 ("numeric_values", self.numeric_values, self.numeric_ids),
                 ("categorical_codes", self.categorical_codes, self.categorical_ids),
-                ("way_numeric_values", self.way_numeric_values, self.numeric_ids),
-                ("way_categorical_codes", self.way_categorical_codes, self.categorical_ids),
             )
             if matrix.shape[1] != len(ids)
         }
@@ -522,9 +511,16 @@ def bbox_covering_edges(
 # --- 区間の鍵と、昇順の鍵の中の位置 --------------------------------------------------------------------------
 
 
+#: 区間の鍵（`edge_key`）で1本の道が占める幅（区間番号は smallint）。
+_SEGMENT_SPAN = 2**16
+#: 区間の鍵へ詰められる区間番号（smallint）と道の番号の上限。道は、次の道の始まり（`edge_key(道 + 1, 0)`）まで int64 に収まる番号。
+MAX_KEYED_SEGMENT = 2**15 - 1
+MAX_KEYED_WAY = int(np.iinfo(np.int64).max) // _SEGMENT_SPAN - 1
+
+
 def edge_key(way: np.ndarray, segment: np.ndarray) -> np.ndarray:
-    """区間の`(道, 区間番号)`を、並びを保つ1つの整数にしたもの（区間番号は smallint）。"""
-    return np.asarray(way, dtype=np.int64) * 2**16 + np.asarray(segment, dtype=np.int64)
+    """区間の`(道, 区間番号)`を、並びを保つ1つの整数にしたもの（番号の上限は`MAX_KEYED_WAY`・`MAX_KEYED_SEGMENT`）。"""
+    return np.asarray(way, dtype=np.int64) * _SEGMENT_SPAN + np.asarray(segment, dtype=np.int64)
 
 
 def key_row_ranges(network: RoadNetwork, low: np.ndarray, high: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

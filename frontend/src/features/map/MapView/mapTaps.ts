@@ -18,9 +18,8 @@ import {
 } from "@/features/map/scene/groups/routes";
 import { ROUTE_SEGMENT_INDEX_PROPERTY } from "@/features/map/scene/groups/routeSources";
 import { POINT_HIT_TARGET } from "@/features/map/scene/groups/points";
-import { FEATURE_KEY_PROPERTY, ROAD_LINE_SOURCE_ID, shownRoadTrackOf } from "@/features/map/scene/groups/roadLines";
-import { ROAD_TILE_SOURCE_LAYER } from "@/features/map/scene/sceneInputs";
-import { roadFeatureKey } from "@/features/map/MapView/roadFacts";
+import { shownRoadTrackOf } from "@/features/map/scene/groups/roadLines";
+import { withFreshFrames } from "@/features/map/useTimeFrames";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { distinctFacilities, facilityOf } from "@/components/MapPopup/facilityRows";
 import type { MapPopupControls } from "@/features/map/MapView/useMapPopups";
@@ -34,14 +33,15 @@ import { namedSpotOf, openableFeatureAmong, pointsAmong, type MapTapMode } from 
 const ROAD_REACH_PX = 20;
 
 /**
- * 地点`lngLat`から指の幅（`ROAD_REACH_PX`を地点の緯度と今の倍率で地面の m に直したもの）以内の道（近い順）と、問うたタイル。
+ * 地点`lngLat`から指の幅（`ROAD_REACH_PX`を地点の緯度と今の倍率で地面の m に直したもの）以内の道（近い順）。
+ * 道の地図の線の層の値は、路面タイルのコマの印`frame`（地図が今塗っているコマ）の値。
  * 道のタイルの無い引いた縮尺では問わずにnull。取れなければ投げる（内訳は`requestApi`が記録する）。
  */
-export async function fetchRoadsNear(map: MapLibreMap, lngLat: readonly [number, number]) {
+export async function fetchRoadsNear(map: MapLibreMap, lngLat: readonly [number, number], frame?: string | null) {
   if (map.getZoom() < ROAD_TILE_MIN_ZOOM) return null;
-  const tile = tileContainingLonLat(lngLat[0], lngLat[1], map.getZoom(), ROAD_TILE_MIN_ZOOM, ROAD_TILE_MAX_ZOOM);
+  const { z } = tileContainingLonLat(lngLat[0], lngLat[1], map.getZoom(), ROAD_TILE_MIN_ZOOM, ROAD_TILE_MAX_ZOOM);
   const reachM = ROAD_REACH_PX * groundMetersPerPixel(lngLat[1], map.getZoom());
-  return { roads: await fetchRoadsAt(lngLat, tile.z, reachM), tile };
+  return fetchRoadsAt(lngLat, z, reachM, frame);
 }
 
 /** 押した瞬間に読む、いまの画面の状態と知らせ先。 */
@@ -220,27 +220,19 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
   async function openRoadAt(e: PointedAt) {
     const ask = roadAsk;
     const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
-    // 押すたびの補助の操作なので、取れなければ道が無いのと同じに閉じる。
-    const near = await fetchRoadsNear(map, lngLat).catch(() => null);
-    const road = near?.roads[0] ?? null;
-    if (ask !== roadAsk || near === null || road === null) return;
-    const { tile } = near;
+    // 道の層の値は、地図が今塗っている路面タイルのコマで backend が求める（地図の線の色と同じ値）。押すたびの補助の操作なので、
+    // 取れなければ道が無いのと同じに閉じる（古い印で断られたら、コマの一覧を読み直す）。
+    const near = await withFreshFrames(fetchRoadsNear(map, lngLat, latest.current.look.roadSurfaceFrame)).catch(
+      () => null,
+    );
+    const road = near?.[0] ?? null;
+    if (ask !== roadAsk || road === null) return;
     const { look, roadLayers } = latest.current;
-    const featureKey = roadFeatureKey(road.properties);
-    // 道の層の値は、地図が塗っている同じ鍵のタイルの地物から読む（地図の線の色と同じ値）。
-    const [baked] =
-      featureKey === null
-        ? []
-        : map.querySourceFeatures(ROAD_LINE_SOURCE_ID, {
-            sourceLayer: ROAD_TILE_SOURCE_LAYER,
-            filter: ["==", ["get", FEATURE_KEY_PROPERTY], featureKey],
-          });
     popups.openRoad({
-      track: baked === undefined ? null : shownRoadTrackOf(baked.properties, roadLayers, look.layerVisibility),
+      track: shownRoadTrackOf(road.layers, roadLayers, look.layerVisibility),
       lngLat,
       shape: road.shape,
       properties: road.properties,
-      tile,
     });
   }
 

@@ -29,9 +29,8 @@ from app.domain.attributes import CategoricalColumn
 from app.domain.feature_materials import FeatureMaterials
 from app.domain.map_display import DERIVED_DATABASE_ATTRIBUTIONS
 from app.domain.material_catalog import MATERIAL_CATALOG, material_array_columns
-from app.domain.region import EDGE_UNIT_MIN_ZOOM
 from app.domain import road_features
-from app.domain.road_features import MapFeatures, feature_lines, feature_materials, feature_rows, map_features
+from app.domain.road_features import MapFeatures, edge_features, feature_lines, feature_materials
 from app.domain.road_network import RoadNetwork
 from app.infrastructure import road_network_store
 from app.infrastructure.cache_identity import shape_digest
@@ -153,7 +152,7 @@ async def _write_zip(repository: RoadGraphRepository, path: Path, check_space: C
             first = network.edge_first_rows
             for begin in range(0, len(first), _STREAM_CHUNK):
                 features, lines = await asyncio.to_thread(_chunk, network, first[begin:begin + _STREAM_CHUNK])
-                names = await repository.get_way_names(sorted(set(features.way_ids)))
+                names = await repository.get_way_names(sorted(set(features.way_ids.tolist())))
                 writer.writerows(lines(names))
                 rows += len(features)
                 check_space()
@@ -168,16 +167,16 @@ def _chunk(network: RoadNetwork, rows: np.ndarray
            ) -> tuple[MapFeatures, Callable[[dict[int, tuple[str | None, str | None]]], Iterator[tuple[object, ...]]]]:
     """区間の一番若い行`rows`の区間のフィーチャーと、道の番号→名前から書き出しの行を並べる関数。道路網を読むので、イベント
     ループの外で呼ぶ。"""
-    features = map_features(network, EDGE_UNIT_MIN_ZOOM, rows)
-    edge_rows, way_rows = feature_rows(network, features.way_ids, features.segment_indexes)
-    materials = feature_materials(network, features.keys, edge_rows, way_rows)
+    features = edge_features(network, rows)
+    materials = feature_materials(network, features.keys, features.shape_rows)
     # 座標の桁はOSMが持つ桁（小数7桁）で、丸めで形を変えない。
     shapes = shapely.to_wkt(feature_lines(network, features), rounding_precision=7, trim=True).tolist()
     # 長さは単精度で持つ。倍精度へ直すと持たない桁が出るので、単精度へ戻せる一番短い十進の値で書く。
     lengths = np.asarray(network.distance_m)[features.shape_rows].astype(str).astype(np.float64).tolist()
 
     def lines(names: dict[int, tuple[str | None, str | None]]) -> Iterator[tuple[object, ...]]:
-        for i, (way_id, segment) in enumerate(zip(features.way_ids, features.segment_indexes, strict=True)):
+        for i, (way_id, segment) in enumerate(zip(features.way_ids.tolist(), features.first_segments.tolist(),
+                                                   strict=True)):
             yield (way_id, segment, lengths[i], *names.get(way_id, (None, None)),
                    *(_cell(materials, material_id, i) for material_id in DERIVED_DATABASE_MATERIAL_IDS), shapes[i])
 

@@ -2,7 +2,7 @@
 `infrastructure/road_graph_repository.py: RoadGraphRepository`から流す）が返すもの。道は取込の入口（`tests/source_ingest.py`）から
 入れ（タイルを焼く取込範囲と、道の名前の元）、本物のSQLを流す。
 
-確かめるのは、路面タイルが渡したフィーチャーを道ごとの鍵と地図の線の層の値で焼くこと（道ごとの鍵を持つズームと、値の同じ道を
+確かめるのは、路面タイルが渡したフィーチャーを地図の線の層の値で焼くこと（鍵は焼かない。フィーチャーごとに焼くズームと、値の同じ道を
 つなぐ引いたズーム）と、地図のレンズのタイルが同じ焼き方で道ごとの材料を数で載せることと、道の名前を道の番号で引くこと。
 
 ここで見ないもの:
@@ -48,38 +48,33 @@ async def _tile(road_graph_repository, z: int, layer_values: dict[str, dict[str,
     return [feature["properties"] for feature in mapbox_vector_tile.decode(tile)[layer_name]["features"]]
 
 
-async def test_the_tile_has_each_roads_layer_values_and_its_key(road_graph_repository):
-    """地図は道の線の層と道路タブの段をタイルの値で塗り、道ごとの値（レンズ）を鍵で置く。値の無い道は層の値を持たない。"""
+async def test_the_tile_has_each_roads_layer_values_without_its_key(road_graph_repository):
+    """地図は道の線の層と道路タブの段をタイルの値で塗る。値の無い道は層の値を持たない。鍵は値を結ぶのに使うだけで焼かない（地図に
+    読み手が無く、タイルを重くする）。"""
     await _ingest_two_ways()
 
     tile = await _tile(road_graph_repository, Z, {"1": {"layer_a": "class_a", "layer_b": "-"}})
 
-    assert sorted(tile, key=lambda properties: properties["feature_key"]) == [
-        {"feature_key": "1", "layer_a": "class_a", "layer_b": "-"},
-        {"feature_key": "2"},
-    ]
+    assert sorted(tile, key=len) == [{}, {"layer_a": "class_a", "layer_b": "-"}]
 
 
 async def test_the_lens_tile_carries_each_roads_materials_as_numbers(road_graph_repository):
-    """地図のレンズは、タイルの材料を地図の式で数として読む（文字で載ると、どの道も値の無い道になる）。材料の無い道は鍵だけを持つ。"""
+    """地図のレンズは、タイルの材料を地図の式で数として読む（文字で載ると、どの道も値の無い道になる）。材料の無い道は何も持たない。"""
     await _ingest_two_ways()
 
     tile = await _tile(road_graph_repository, Z, {"1": {"lens_along": 12.3, "road_bearing_deg": 90.0}}, LENS_LAYER_NAME)
 
-    assert sorted(tile, key=lambda properties: properties["feature_key"]) == [
-        {"feature_key": "1", "lens_along": pytest.approx(12.3), "road_bearing_deg": pytest.approx(90.0)},
-        {"feature_key": "2"},
-    ]
+    assert sorted(tile, key=len) == [{}, {"lens_along": pytest.approx(12.3), "road_bearing_deg": pytest.approx(90.0)}]
 
 
 @pytest.mark.parametrize(("way_2_values", "expected"), [
     ({"layer_a": "class_a"}, [{"layer_a": "class_a"}]),
     ({"layer_a": "class_b"}, [{"layer_a": "class_a"}, {"layer_a": "class_b"}]),
 ], ids=["同じ値", "違う値"])
-async def test_below_the_keyed_zoom_roads_with_the_same_values_are_one_feature_without_keys(
+async def test_zoomed_out_roads_with_the_same_values_are_one_feature(
     road_graph_repository, way_2_values, expected
 ):
-    """引いた縮尺では道ごとの鍵が要らず、線の数を減らしてタイルを軽くする。"""
+    """引いた縮尺では、層の値が同じ道をつなぎ、線の数を減らしてタイルを軽くする。"""
     await _ingest_two_ways()
 
     tile = await _tile(road_graph_repository, ROAD_TILE_MIN_ZOOM - 1, {"1": {"layer_a": "class_a"}, "2": way_2_values})
@@ -94,7 +89,7 @@ async def test_below_the_keyed_zoom_roads_with_the_same_values_are_one_feature_w
         ({"layer_a": "class_a"}, 1),
     ],
 )
-async def test_below_the_keyed_zoom_one_way_roads_are_joined_keeping_their_direction(
+async def test_zoomed_out_one_way_roads_are_joined_keeping_their_direction(
     road_graph_repository, values, lines
 ):
     """引いた縮尺で道をつなぐとき、生成が辿れる向きを持つ道は線の向きを保つ——互いに逆に描いた2本を裏返してつなぐと、地図の山形が

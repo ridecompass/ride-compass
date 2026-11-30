@@ -3,7 +3,7 @@
  *
  * 見ること: 「ルート結果」を開いていても、区間・道・地図の点のどれを押しても小窓は1つだけで、最後に押した物の中身を出すこと。
  * 点・区間はタップで開き、道はタップでは開かず、長押し（ここでは同じに受けるマウスの右ボタン）で、点の上でも、道の層を出していなくても押した所に近い
- * 道（backend の答え）を開き、道のタイルを読まずにその道の線を強調すること。
+ * 道（backend の答え。地図が塗るコマの印で問い、古い印で断られたら開かずにコマの一覧を読み直す）を開き、道のタイルを読まずにその道の線を強調すること。
  * 名前の無い点も押すと種類の名前で並べ、重なった点と、束ねた代表点の中の点（名前の無い残りは数）は全部並べること。区間の中身から点を開くと区間へ戻れ、道へ
  * 入れ替えると区間の選びを外し、開ける物の無い所を押すと閉じること。押せる物のタップは待たずに開き、
  * 何も無い所を続けて2回押しても閉じないこと。
@@ -40,6 +40,7 @@ import {
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { inspectorResult } from "@/testing/roadInspector";
 import { settle } from "@/testing/settle";
+import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -117,7 +118,7 @@ describe("地図の小窓", () => {
   });
 
   it("道は長押しで、点の上でも押した所に近い道（backend の答え）を開いて区間の選びを外し、その道の線を強調し、タップでは開かず、近くに道の無い所では開かない", async () => {
-    serveRoadsAt([{ at: ELSEWHERE, properties: { osm_way_id: 1, feature_key: "1" } }]);
+    const asked = serveRoadsAt([{ at: ELSEWHERE, properties: { feature_key: "1-0" } }]);
     // 道の小窓は開いたら難所を取りに行く。
     onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
     await openSegmentPopup();
@@ -125,6 +126,8 @@ describe("地図の小窓", () => {
     rightClickMap(ELSEWHERE, [toilet]);
     expect(await screen.findByRole("group", { name: "道の小窓の上の帯" })).toBeInTheDocument();
     expect(header("区間の小窓の上の帯")).toBeNull();
+    // 小窓の層の行（地図の線の色）は、地図が今塗っている路面タイルのコマの値で backend が求める。
+    expect(asked.at(-1)?.body).toMatchObject({ frame: WIDE_TIME_FRAMES.road_surface[0].key });
     expect(
       mapOnScreen()
         .sourceFeatures("road-inspected")
@@ -150,5 +153,19 @@ describe("地図の小窓", () => {
     await settle();
     expect(header("道の小窓の上の帯")).toBeNull();
     expect(mapOnScreen().sourceFeatures("road-inspected")).toEqual([]);
+  });
+
+  it("押した道を問うたコマの印が古いと断られたら、道の小窓は開かず、コマの一覧を読み直す（次に押すと新しい印で問う）", async () => {
+    const { user } = renderHome();
+    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await settle();
+    const framesRead = onBackend("GET", "/api/region/time-frames", () => Response.json(WIDE_TIME_FRAMES));
+    const asked = onBackend("POST", "/api/region/roads-at", () => Response.json({ detail: "古い印" }, { status: 409 }));
+
+    rightClickMap(ELSEWHERE);
+    await waitFor(() => expect(framesRead).toHaveLength(1));
+
+    expect(asked.map(({ body }) => (body as { frame?: string }).frame)).toEqual([WIDE_TIME_FRAMES.road_surface[0].key]);
+    expect(header("道の小窓の上の帯")).toBeNull();
   });
 });

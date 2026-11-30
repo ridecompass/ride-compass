@@ -2,16 +2,16 @@
 
 ## 責務
 
-ルートを出す前の地図が道を塗る値（費用の軸のレンズ）と、押した道の窓の値を、路面タイルのフィーチャーの鍵で
-配り、路面タイルが焼く地図の線の層の値を求める。配信の単位は路面タイルのフィーチャーと同じで、ズームによってway丸ごとにも区間（road_edges）にもなる——このモジュールは
-どちらかを知る必要がなく、タイルと同じ`feature_key`を鍵として扱う（[static-road-attributes.md](static-road-attributes.md)の
-`EDGE_UNIT_MIN_ZOOM`参照）。ルートの線は区間の値で塗るので、ここは読まない。
+ルートを出す前の地図が道を塗る値（費用の軸のレンズ）を道の形に載せたタイルと、押した道の窓の値を配り、路面タイルが焼く地図の線の
+層の値を求める。配信の単位は路面タイルと同じ選び方のフィーチャー（同じ道の続いた区間のうち、載せる値が
+全部同じものをつないだもの。[static-road-attributes.md](static-road-attributes.md)「路面タイルが1フィーチャーとして焼く単位」）で、道の窓は
+押した所に近い道の口が返す鍵（`feature_key`。区間の範囲）で引く。ルートの線は区間の値で塗るので、ここは読まない。
 
 **対象ファイル**
 
 | レイヤー | ファイル |
 |---|---|
-| domain | `way_value_formula.py`（中立の式の木の型と、numpyでの評価）・`gradient.py`（道を辿る向きを走行方位で選ぶ木と、勾配の桁）・`lens_values.py`（タイルのフィーチャーと辿る向きで網の行を束ね、1kmあたりの代償の秒にする・地図の式の木・押した道の区間の秒と事実）・`lens_equivalents.py`（色の物差しの緑の端〜赤の端を、事実の値で刻んだ段にする）・`lens_total.py`（総合のレンズのidと、軸ごとの値から総合を出す決まり。ルートの線も読む）・`feature_materials.py`（地図のフィーチャーごとの材料の型と、押した道の小窓へタイルの名前で出す材料）・`time_frames.py`（時刻で変わる値のコマの型と、範囲と、印からコマを引くこと）・`road_features.py`（地図のフィーチャーを道路網の配列から選ぶこと（範囲・押した所の近く）と形と、配列の行と道の向きに走った材料と、地図の線の層の値） |
+| domain | `way_value_formula.py`（中立の式の木の型と、numpyでの評価）・`gradient.py`（道を辿る向きを走行方位で選ぶ木と、勾配の桁）・`lens_values.py`（タイルのフィーチャーと辿る向きで網の行を束ね、1kmあたりの代償の秒にする・地図の式の木・押した道の区間の秒と事実）・`lens_equivalents.py`（色の物差しの緑の端〜赤の端を、事実の値で刻んだ段にする）・`lens_total.py`（総合のレンズのidと、軸ごとの値から総合を出す決まり。ルートの線も読む）・`feature_materials.py`（地図のフィーチャーごとの材料の型と、押した道の小窓へタイルの名前で出す材料）・`time_frames.py`（時刻で変わる値のコマの型と、範囲と、印からコマを引くこと）・`road_features.py`（地図のフィーチャーの区間を道路網の配列から選び、載せる値の同じ隣り合う区間をつなぐこと（範囲・押した所の近く・押した鍵）と形と、配列の行と道の向きに走った材料と、地図の線の層の値） |
 | services | `lens_service.py`（タイル1枚のレンズの値と、押した道のレンズの値と事実）・`region_service.py: RegionService.encode_lens_tile`（レンズのタイルを路面タイルと同じ焼き方で組む）・`region_service.py: RoadInspectorService`（道の窓）・`time_frame_service.py`（時刻で変わる値（路面タイル・レンズ）のコマの一覧と、要求の印を判定の時刻へ戻すこと） |
 | api | `region.py`（`GET /api/region/lens-tiles/{lens_id}/...`・`POST /api/region/road-inspector`）・`dependencies.py`（`dependencies.py: get_lens_service`・`dependencies.py: get_road_inspector_service`） |
 
@@ -43,16 +43,18 @@ SQLと式の木の材料では作れない体力（走行の模型）を、backe
   軸ごとの代償の秒（`domain/ledger_costs.py: LedgerCosts.penalty_by_axis`）・欠けを埋める取込範囲全体の平均——で求め、
   フィーチャーと辿る向き（道の向き・逆向き）ごとに足して長さで割る。値を求めるのにDBは読まない（タイルに組むのは路面タイルと同じSQL。下記「API」）。避け方の倍率は道の値ではなく、曲がる所の漕ぎ出しは
   来た道と曲がる向き（通る道筋）で決まるので入れない。
-- **フィーチャー**: 路面タイルと同じ選び方で網からタイルのフィーチャーを選び（`domain/road_features.py: map_features_in`。区間で
-  塗るズームは区間、引いたズームは道）、その鍵で網の区間の行を束ねる（`domain/lens_values.py: lens_features`）。道1本で塗るズームでは、
-  タイルの外の区間も含めた道の全区間で1つの値にする（どのタイルから見ても同じ値）。
+- **フィーチャー**: 路面タイルと同じ選び方でタイルに掛かる区間を選び（`domain/road_features.py: map_edges`。タイルの鍵をタイルどうしで
+  突き合わせる読み手は無いので、道の全区間は読まない）、生成が通りうる区間ごとに値を求め（`domain/lens_values.py: lens_features`）、
+  色の元の値（両方の向きの値と区間の道の向き）が全部同じ隣り合う区間を1本につなぐ（`domain/road_features.py: map_features`）。
+  向きも同じ区間だけをつなぐので、つづら折りや環状の道でも、地図が走行方位で選ぶ辿る向きが区間ごとの向きと食い違わない。区間の値を
+  ほかの区間と均さないので、一部の区間の値はどのズームでもその区間だけに出る。
 - **向き**: 地図の向きでどちらを塗るかは式の木（`domain/lens_values.py: lens_way_formula`）が選ぶ。地図を回しても取り直さない。
   一方通行の逆向きは値を載せない。
 - **条件**: レンズごとに、値が変わる走る条件だけを配る（`domain/lens_values.py: lens_conditions`。体力の軸は費目の式が読む入力で決め、
   道のストレスの軸は区分の材料なら条件を持たず数値の材料なら向きだけ、総合は無効の軸も含めてどれかの軸が変わる条件）。風の時刻
   （レンズのコマの印`frame`。設計原則の構造仕様18）と想定速度（平地の出力が決まる）はそのレンズが依るときだけ要求へ載せ、走行方位で変わらないレンズは塗る向きを選ばない
   （`domain/lens_values.py: map_lens`。一方通行の道も辿れる向きの値で塗る）。載せない条件では値が変わらないので、口は時刻を今、速度を画面の既定で求める。
-  風は区間の中点に最も近い予報の格子点の、指定時刻の値を引く（探索と同じ選び方。格子はタイルと区間の中点の両方を覆う）。
+  風は区間の中点に最も近い予報の格子点の、指定時刻の値を引く（探索と同じ選び方。格子は区間の中点を覆う範囲で引く）。
   レンズのコマ（`services/time_frame_service.py`）は風の予報の正時の前後30分ずつで、印は予報の版と正時から作る（同じコマの
   要求は同じ風を引き、持ちを分け合う）。予報が入れ替わる前の印と終わったコマの印は断る（口は409）。風を読めない・予報の範囲の外の
   時刻は、地図のレンズでは無風で求めずに失敗する（`MsmUnavailableError`。口は503）。道の窓は下の「道の窓」の値の箇条のとおり失敗しない。
@@ -72,20 +74,23 @@ SQLと式の木の材料では作れない体力（走行の模型）を、backe
   形（コードの版）は鍵に入れない——持ちはデプロイで空になる。欠けを埋める道のストレスの重さの平均は全区間を数えるので、道の網・
   区分の列・道のストレスの軸の費目の組ごとにプロセスに1つ持つ（`services/graph_service.py: network_burden_fills`）。段の目安は
   利用者の値（つまみと倍率）で変わるので、要求ごとに求める。
-- **タイルは路面タイルの道のうち、生成が通りうる道をどれも持つ**: 0次ハードフィルタに当たる道（`domain/road_features.py: routable_features`）は
-  載せない——載せると、走れない道を難所の色で塗る。材料の無いフィーチャー（網に行の無いもの・どちらの向きにも値の無いもの）は道の鍵だけを
-  持つ道として載り、地図はそれを値の無い道として描く。材料は`services/lens_service.py: LENS_MATERIAL_DECIMALS`の桁に丸める——
+- **タイルは路面タイルの道のうち、生成が通りうる区間をどれも持つ**: 0次ハードフィルタに当たる区間（`domain/road_features.py: routable`）は
+  載せない——載せると、走れない道を難所の色で塗る。どちらの向きにも値の無いフィーチャーは鍵だけを持つ道として載り、地図はそれを値の無い
+  道として描く。材料は`services/lens_service.py: LENS_MATERIAL_DECIMALS`の桁に丸める——
   いちばん細かい段の幅（数秒/km）に対して色が変わらない桁にとどめ、タイルを小さくする。
 
 ## 道の窓（`services/region_service.py: RoadInspectorService`）
 
-道を押したときの窓（`POST /api/region/road-inspector`）は、押した所に近い生成が通りうる道（`domain/road_features.py: map_features_near`）の、押した道の一次属性（`highway`・タグ）と、**押したフィーチャー**
-（区間で塗る倍率なら区間、道1本で塗る倍率なら道1本）の代償の秒を返す。秒は地図のレンズと同じタイルの行ごとの秒を
-押したフィーチャーの区間の長さぶん足したもので（`services/lens_service.py: LensService.inspect`）、窓のために別の評価を持たない
-——窓の秒を区間の長さで割ると、押した倍率の地図の線の色の値になる。
+道を押したときの窓（`POST /api/region/road-inspector`）は、押した所に近い生成が通りうる道（`POST /api/region/roads-at`が返す
+フィーチャー）の、押した道の一次属性（`highway`・タグ）と、**押したフィーチャー**（送られた鍵の範囲の区間。押した線と同じ範囲。
+`domain/road_features.py: routable_feature_of`）の代償の秒を返す。秒は地図のレンズと同じ行ごとの秒を押したフィーチャーの区間の
+長さぶん足したもので（`services/lens_service.py: LensService.inspect`）、窓のために別の評価を持たない——窓の秒を長さで割ると、
+押した線の区間の地図の色の値を長さで均したものになる。
 
-- **値**: 押したフィーチャーの両方の向きの総合と軸ごとの秒、地図がいま塗っている向き（要求の`lens_id`のレンズの、地図と同じ式の木で選ぶ。
-  `lens_id`が無ければ総合の木）、軸ごとの元の
+- **値**: 押したフィーチャーの両方の向きの総合と軸ごとの秒、塗っている向き（押した範囲の両向きの値を長さで均したものと範囲の向き
+  ——1区間ならその区間の向き、つないだ範囲なら両端から見た向き、両端が同じ点の環状の範囲は始まりの区間の向き——を、要求の
+  `lens_id`のレンズの地図と同じ式の木へ入れて選ぶ。`lens_id`が無ければ総合の木。押した範囲の中で地図の塗る向きが分かれていれば、
+  範囲で選んだ向きになる）、軸ごとの元の
   事実を、要求の`cost_preference`で返す。事実はルートの事実と同じ作り方（`domain/leg_costs.py: axis_facts`）で、その軸の換算
   ルールが読む値を1つ——登坂は押した区間の辿る向きの登り、停止は止まる回数
   （止まる出来事を漕ぎ出す回数に換え、欠けを埋めた、探索と同じ量）、路面の抵抗と区分の材料の道のストレスの軸はその軸の秒に一番効いた
@@ -93,18 +98,19 @@ SQLと式の木の材料では作れない体力（走行の模型）を、backe
   [外部データソース](../../architecture/data-sources.md)「今の扱い」が画面に出さないとする）。求められない事実は載せない。数えない（無効の）軸は秒も事実も載せない。
   風を読めないとき（予報を読めない・要求の`wind`が偽）は、風で変わる軸（出発時刻を走る条件に持つレンズの軸）の秒と事実と総合を載せず
   （総合は`null`）、風に依らない軸の秒と事実だけを返す——今の風や無風で求めた値を出発時刻の値として出さない。
-- **要求**: 走行方位・時刻・想定速度・押したタイル・地図が塗っているレンズ・風を読むか（出発時刻の風のコマが無ければ偽）を本文で受ける（押した位置をURLに残さない）。押した道か、押したタイルの
-  そのフィーチャーが見つからなければ`null`。
+- **要求**: 押したフィーチャーの鍵・走行方位・時刻・想定速度・地図が塗っているレンズ・風を読むか（出発時刻の風のコマが無ければ偽）を
+  本文で受ける（押した位置をURLに残さない）。道は鍵の道の番号で引く。鍵の形が違うか、道が見つからないか、鍵の区間が配列に無い・
+  生成が通らない区間を含めば`null`。
 
 ## API（`api/routers/region.py`）
 
 | エンドポイント | 返すもの |
 |---|---|
-| `GET /api/region/lens-tiles/{lens_id}/{z}/{x}/{y}.pbf?speed_kmh=&frame=&strength=&multipliers=&disabled_axes=` | 路面タイルと同じz/x/yと同じ道の形に、道ごとの道の向き・逆向きの1kmあたりの代償の秒と道の向きをプロパティで載せたMVT（レイヤー名は生成物`region-tile-config.json`の`lens.layer_name`）。知らないレンズは404 |
+| `GET /api/region/lens-tiles/{lens_id}/{z}/{x}/{y}.pbf?speed_kmh=&frame=&strength=&multipliers=&disabled_axes=` | 路面タイルと同じz/x/yの、焼く値が同じ続いた区間をつないだ形に、フィーチャーごとの道の向き・逆向きの1kmあたりの代償の秒と道の向きをプロパティで載せたMVT（レイヤー名は生成物`region-tile-config.json`の`lens.layer_name`）。知らないレンズは404 |
 | `POST /api/region/road-inspector` | 上の「道の窓」 |
 
-- 道の形と鍵（`feature_key`。ズームによって区間・wayのどちらか）は、路面タイルと同じSQL（`infrastructure/road_tile_sql.py:
-  ROAD_SURFACE_TILE_MVT_SQL`）で焼く——路面タイルの線にぴったり重なる。値の無い材料は載せない。フロントは路面タイルとは別の
+- 道の形は、路面タイルと同じSQL（`infrastructure/road_tile_sql.py:
+  ROAD_SURFACE_TILE_MVT_SQL`）で焼く——路面タイルの線にぴったり重なる。鍵と値の無い材料は載せない。フロントは路面タイルとは別の
   ソースとして読み、地図の式で道の値を求める（[map-axis-coloring.md](../frontend/map-axis-coloring.md)「レンズの線」）。
 - 路面・点のタイルと同じレート制限・座標検証を共有し、レンズの値は同時実行の上限のsemaphore
   （`api/routers/_tile_http.py: region_tile_semaphore`、`config.py: road_tile_max_concurrent`）も共有する（レンズのタイルも組むのにDBを使い、
@@ -113,16 +119,15 @@ SQLと式の木の材料では作れない体力（走行の模型）を、backe
 
 ## タイルの材料（`domain/road_features.py`）
 
-タイル1枚ぶんのフィーチャーとその形は道路網の配列から選び（`domain/road_features.py: map_features_in`・`feature_lines`）、その鍵で
-全部の材料を同じ配列から引く（`domain/road_features.py: feature_materials`）——どのフィーチャーがタイルに入るかと、その値と形を、
-ルートが読むのと同じ配列だけで決める。地図のレンズも、同じフィーチャーの区間の行を束ねる（`domain/lens_values.py: lens_features`）。
-路面タイルが焼く地図の線の層の値（`domain/road_features.py: road_layer_values`。
-`services/region_service.py: RegionService.get_road_surface_tile`が読む）は、これに
+タイル1枚ぶんの区間は道路網の配列から選び（`domain/road_features.py: map_edges`）、区間ごとの材料を同じ配列から引き
+（`domain/road_features.py: feature_materials`）、読み手が載せる値の同じ隣り合う区間をつないで形を組む
+（`domain/road_features.py: map_features`・`feature_lines`）——どのフィーチャーがタイルに入るかと、その値と形を、ルートが読むのと
+同じ配列だけで決める。路面タイルが焼く地図の線の層の値（`domain/road_features.py: road_layer_columns`・`road_surface_features`。
+`services/region_service.py: RegionService.get_road_surface_tile`が読む）は、区間の材料に
 区分の列（`domain/road_classes.py: class_columns`）を読むたびに当てて求める——配列に区分を含めないので、区分を書き換えても配列を
 作り直さずに済む（路面タイルは区分の書き換えのあとに捨てて焼き直す。`infrastructure/region_tile_cache.py: discard_region_tiles`）。
 
-- フィーチャーの単位と鍵は路面タイルと同じ（区間で塗るズームは区間の一番若い行の値、道1本で塗るズームは道1本の値）。値はどれも道の向き（形の始点から終点）に走った値で、逆向きにしか走れない一方通行の区間も、逆向きの行の
-  勾配の符号を返し、登りの量を下りの量に読み替える（`domain/road_network_build.py: along_way`）。道1本の値の集め方は
-  `domain/road_network_build.py`のモジュールの説明が持つ。
+- 値は区間の一番若い行の値で、どれも道の向き（形の始点から終点）に走った値。逆向きにしか走れない一方通行の区間も、逆向きの行の
+  勾配の符号を返し、登りの量を下りの量に読み替える（`domain/road_network_build.py: along_way`）。道1本にまとめた値は持たない。
 - 配列に行の無い道（端点のノードが無く配列が落とした区間と、そういう区間しか持たない道）は、ルートが通れないので地図にも描かない。
 - 配列に無い材料（テストの道路網）は、値の無い列として読む（`domain/search_materials.py: ColumnsOrEmpty`）。

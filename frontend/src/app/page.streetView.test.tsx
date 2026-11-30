@@ -106,13 +106,15 @@ describe("Street View の矢印", () => {
     // backend のとおり、問うた所から近い順に返す。
     const roads = [
       {
-        properties: { osm_way_id: 1, feature_key: "1-0" },
+        properties: { feature_key: "1-0" },
+        layers: {},
         shape: westbound,
         travel_along: false,
         travel_against: true,
       },
       {
-        properties: { osm_way_id: 2, feature_key: "2-0" },
+        properties: { feature_key: "2-0" },
+        layers: {},
         shape: eastbound,
         travel_along: true,
         travel_against: false,

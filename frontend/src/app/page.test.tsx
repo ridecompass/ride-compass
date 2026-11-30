@@ -98,7 +98,7 @@ describe("ルートを作る", () => {
     // 出発日時の入力は日本時間で読む。
     fireEvent.change(await screen.findByLabelText("出発日時を直接指定"), { target: { value: "2026-10-05T09:00" } });
 
-    serveRoadsAt([{ at: HERE, properties: { osm_way_id: 1, feature_key: "1" } }]);
+    serveRoadsAt([{ at: HERE, properties: { feature_key: "1-0" } }]);
     await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
     rightClickMap(HERE);
     expect(await screen.findByText("+12秒")).toBeInTheDocument();

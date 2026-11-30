@@ -18,15 +18,15 @@ _Coordinate = TypeVar("_Coordinate", float, NDArray[np.float64])
 # 要求しないが、直接APIを叩かれた場合に備えてバックエンド側でもこの範囲外を拒否する。
 ROAD_TILE_MIN_ZOOM = 12
 ROAD_TILE_MAX_ZOOM = 15
-#: 路面タイル（地図の道の線）だけは、道ごとの鍵を持つ`ROAD_TILE_MIN_ZOOM`より引いたここから配る。ここから
-#: `ROAD_TILE_MIN_ZOOM`の手前までは、地図の線の層の値が同じ道をつないで焼き、道ごとの鍵を持たない（道ごとの値を読むレンズ・
+#: 路面タイル（地図の道の線）だけは、`ROAD_TILE_MIN_ZOOM`より引いたここから配る。ここから
+#: `ROAD_TILE_MIN_ZOOM`の手前までは、地図の線の層の値が同じ道をつないで焼く（フィーチャーごとの値を読むレンズ・
 #: 押した所の道・点は`ROAD_TILE_MIN_ZOOM`から）。下限の根拠は docs/modules/backend/static-road-attributes.md「路面タイルが焼くもの」。
 ROAD_SURFACE_TILE_MIN_ZOOM = 10
 _ARTERIAL_HIGHWAYS = (
     "motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link",
     CYCLEWAY_HIGHWAY)
 #: 路面タイルが、ズームごとに描く道の種別（OSMの`highway`の値）。表に無いズームは全部の道を描く。引いた地図では細い道が
-#: 見分けられない一方、細い道がフィーチャーの大半を占めてタイルを焼く時間を決める。道ごとの鍵を持つ`ROAD_TILE_MIN_ZOOM`からは
+#: 見分けられない一方、細い道がフィーチャーの大半を占めてタイルを焼く時間を決める。`ROAD_TILE_MIN_ZOOM`からは
 #: 道を押した小窓・レンズが全部の道を読むので、表に置けるのはその手前のズームだけ。
 ROAD_SURFACE_TILE_HIGHWAYS: Mapping[int, tuple[str, ...]] = MappingProxyType({
     10: _ARTERIAL_HIGHWAYS,
@@ -35,10 +35,6 @@ ROAD_SURFACE_TILE_HIGHWAYS: Mapping[int, tuple[str, ...]] = MappingProxyType({
 assert max(ROAD_SURFACE_TILE_HIGHWAYS) < ROAD_TILE_MIN_ZOOM
 #: 路面タイルが全部の道を描く、いちばん引いたズーム。
 ROAD_SURFACE_ALL_WAYS_MIN_ZOOM = max(ROAD_SURFACE_TILE_HIGHWAYS) + 1
-#: 路面タイルが1フィーチャーとして焼く単位。**区間が読めるズームでは区間、それより引いた
-#: 表示ではway丸ごと**にする。区間で焼くとgzip後の費用はz14で1.48倍・z12で1.81倍へ増える
-#: 一方、z12は1pxが約38mで、交差点で切った区間は数pxにしかならず塗り分けても読めない。
-EDGE_UNIT_MIN_ZOOM = 14
 
 
 # タイル座標の型。ズームはレイヤーごとに範囲が違うので、レイヤーの宣言の隣に置く（路面は`RoadSurfaceTileZoom`、点は`RoadTileZoom`、
@@ -57,11 +53,26 @@ RoadsAtRadiusM = Annotated[float, Field(gt=0, le=ROADS_AT_MAX_RADIUS_M)]
 ROADS_AT_LIMIT = 3
 
 
+#: 押した所に近い道（`RoadAt.properties`）が材料の外に持つ列（役割→列名）。材料の列の名前は材料の`tile_property`が持つ。画面は
+#: 生成物`region-tile-config.json`の`roads_at.properties`から引き、列名を持たない。
+#: - feature_key: フィーチャーの鍵（同じ道の続いた区間の範囲。`domain/road_features.py: feature_key_of`）。道の窓へ送る
+#: - way_id: 道の番号（OSMの way id。調べるときに出す）
+#: - name・ref: 道路名・路線番号（表示専用の生値）
+ROAD_AT_PROPERTIES: dict[str, str] = {
+    "feature_key": "feature_key",
+    "name": "name",
+    "ref": "ref",
+}
+
+
 class RoadAt(StrictModel):
     """押した所に近い道のフィーチャー1つ。"""
 
     #: 地図の小窓が読むプロパティ（列名→値。値の無い列は省く）。鍵（`feature_key`）は路面タイルのフィーチャーと同じ。
     properties: dict[str, str | int | float | bool]
+    #: フィーチャーの地図の線の層のid→値（要求のコマの時刻の、路面タイルと同じ値。値の無い層は載せない）。フィーチャーはこの値も
+    #: 同じ区間をつなぐので、線のどこでも同じ値。
+    layers: dict[str, str]
     #: フィーチャーの線の全体（経度, 緯度）。タイルで切らない。
     shape: list[tuple[float, float]]
     #: 生成が線の順（`shape`の始点から終点）に辿れるか・逆に辿れるか。上下線が分かれた道の片側は、走る向きだけが真。

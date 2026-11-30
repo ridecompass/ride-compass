@@ -1680,6 +1680,10 @@ export interface components {
             properties: {
                 [key: string]: string | number | boolean;
             };
+            /** Layers */
+            layers: {
+                [key: string]: string;
+            };
             /** Shape */
             shape: [
                 number,
@@ -1791,16 +1795,8 @@ export interface components {
         /** RoadInspectorRequest */
         RoadInspectorRequest: {
             cost_preference?: components["schemas"]["CostPreference-Input"];
-            /** Osm Way Id */
-            osm_way_id: number;
             /** Feature Key */
             feature_key: string;
-            /** Z */
-            z: number;
-            /** X */
-            x: number;
-            /** Y */
-            y: number;
             /** Bearing Deg */
             bearing_deg?: number | null;
             /** Lens Id */
@@ -1846,6 +1842,8 @@ export interface components {
             z: number;
             /** Radius M */
             radius_m: number;
+            /** Frame */
+            frame?: string | null;
         };
         /** Round */
         Round: {

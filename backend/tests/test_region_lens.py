@@ -28,9 +28,13 @@ from app.domain.traffic import POI_COUNT_KINDS, stop_event
 from app.domain.gradient import ROAD_BEARING_LEAF
 from app.domain.lens_values import LENS_AGAINST_LEAF, LENS_ALONG_LEAF
 from app.domain.material_catalog import MATERIAL_CATALOG
+from app.domain.road_features import feature_key_of
 from app.domain.route import AxisFact
+from app.domain.traffic import stop_count_material_ids
 from app.main import app
 from app.services import lens_service
+from app.services.region_service import RegionService
+from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.infrastructure.vector_tile import LENS_LAYER_NAME
 from app.services.lens_service import LENS_MATERIAL_DECIMALS, LensService, new_response_cache
 from app.services.time_frame_service import TimeFrameService, new_frame_cache
@@ -39,7 +43,9 @@ from datetime import datetime, timedelta
 
 from app.domain.time_zone import JST
 from app.infrastructure.msm_client import MsmUnavailableError
+from tests.bound_fake import bound
 from tests.fake_external_log import record_external_calls
+from tests.road_network_fixture import road_network as build_road_network
 from tests.tuning_fixture import TUNED, TUNING
 from tests.route_world import (
     BAD_MATERIAL, CALM, COORDINATES, CENTER, NODE_OF, NORTH_EAST, SOUTH_WEST, WAYS, Weather, at, edges_of, generator_for, road_network,
@@ -62,13 +68,37 @@ AXES = CostAxisDefinitions.model_validate({
 HOT = replace(CALM, temperature_c=np.full_like(CALM.temperature_c, 35.0))
 #: 北から6m/sで吹く予報。
 NORTH_WIND = replace(CALM, speed_ms=np.full_like(CALM.speed_ms, 6.0))
-#: 道1本で塗るズームの、格子の真ん中を含むタイル。
+#: 引いたズームの、格子の真ん中を含むタイル。
 Z = 12
 X, Y = (int(v) for v in tile_position(COORDINATES[CENTER][1], COORDINATES[CENTER][0], Z))
 #: タイルへ焼く材料の丸めの幅。丸めた値どうしの和は、足した数だけこの幅の半分ずつずれうる。
 STEP = 10.0 ** -LENS_MATERIAL_DECIMALS
 #: どれも格子の真ん中のノードに接する道（タイルの端で切れない）。201は南から北へ、103は西から東へ向く。
 FLAT_ROUGH_WAY, CLIMBING_WAY, STOPPING_WAY = 103, 201, 104
+#: 格子の真ん中から東へ4区間（どれも約90m）の道。区間2だけが避けたい材料1で、路面が砂利。
+PARTLY_ROUGH_WAY = 50
+_PART_NODES = {500 + i: (COORDINATES[CENTER][0], round(COORDINATES[CENTER][1] + i * 0.001, 7)) for i in range(5)}
+_PART_SEGMENTS = {(PARTLY_ROUGH_WAY, i): (500 + i, 501 + i) for i in range(4)}
+
+
+def _key(way: int) -> str:
+    """1区間の道`way`のフィーチャーの鍵（格子の道はどれも1区間で、ほかの道とはつながらない）。"""
+    return feature_key_of(way, 0, 0)
+
+
+def _partly_rough_network():
+    return build_road_network(
+        _PART_NODES, _PART_SEGMENTS, elevation_of={edge: (0.0, 0.0) for edge in _PART_SEGMENTS},
+        numeric={BAD_MATERIAL: lambda rows: (rows.segment == 2).astype(float),
+                 **{material: lambda rows: np.zeros(len(rows.way)) for material in stop_count_material_ids()}},
+        categorical={"highway": lambda rows: ["residential"] * len(rows.way),
+                     "surface": lambda rows: ["gravel" if segment == 2 else "asphalt" for segment in rows.segment.tolist()]})
+
+
+def _middle_of_rough_segment() -> tuple[float, float]:
+    """道50の区間2の真ん中（経度, 緯度）。"""
+    (lat, west), (_, east) = _PART_NODES[502], _PART_NODES[503]
+    return (west + east) / 2, lat
 
 
 @pytest.fixture
@@ -157,14 +187,14 @@ async def test_each_axis_lens_paints_its_own_penalty_seconds_per_km_and_the_tota
     by_axis = {axis_id: await _lens(client, axis_id) for axis_id in (*EFFORT_AXES, "rough")}
 
     burden_seconds = TUNING["cost.burden_seconds_per_km"] * ROUGH_WEIGHT
-    flat = total[str(FLAT_ROUGH_WAY)]
+    flat = total[_key(FLAT_ROUGH_WAY)]
     assert (flat[LENS_ALONG_LEAF], flat[LENS_AGAINST_LEAF]) == pytest.approx((burden_seconds, burden_seconds), abs=STEP)
-    assert by_axis["rough"][str(FLAT_ROUGH_WAY)][LENS_ALONG_LEAF] == pytest.approx(burden_seconds, abs=STEP)
-    climb = by_axis["ascent"][str(CLIMBING_WAY)]
+    assert by_axis["rough"][_key(FLAT_ROUGH_WAY)][LENS_ALONG_LEAF] == pytest.approx(burden_seconds, abs=STEP)
+    climb = by_axis["ascent"][_key(CLIMBING_WAY)]
     assert climb[LENS_ALONG_LEAF] > 0.0 == climb[LENS_AGAINST_LEAF]
     for leaf in (LENS_ALONG_LEAF, LENS_AGAINST_LEAF):
-        assert total[str(CLIMBING_WAY)][leaf] == pytest.approx(
-            sum(values[str(CLIMBING_WAY)][leaf] for values in by_axis.values()), abs=STEP * len(by_axis))
+        assert total[_key(CLIMBING_WAY)][leaf] == pytest.approx(
+            sum(values[_key(CLIMBING_WAY)][leaf] for values in by_axis.values()), abs=STEP * len(by_axis))
 
 
 async def test_the_route_and_the_map_lens_count_the_same_seconds_on_the_same_roads(client, cost_axes, road_network_root):
@@ -193,7 +223,7 @@ async def test_the_route_and_the_map_lens_count_the_same_seconds_on_the_same_roa
                                     & (network.edge_forward == forward))
             km = float(network.distance_m[row]) / 1000.0
             for axis_id, values in lenses.items():
-                expected[axis_id] += values[str(way)][LENS_ALONG_LEAF if forward else LENS_AGAINST_LEAF] * km
+                expected[axis_id] += values[_key(way)][LENS_ALONG_LEAF if forward else LENS_AGAINST_LEAF] * km
         line = {axis_id: sum(segment.penalty.axis_seconds[axis_id] for segment in candidate.segments) for axis_id in lenses}
         assert line == pytest.approx(expected, abs=0.5)
         penalty = candidate.penalty
@@ -211,9 +241,9 @@ async def test_the_map_paints_a_climb_alike_at_any_hour_and_the_total_in_the_air
     network = road_network(WAYS, COORDINATES, gradient_of={CLIMBING_WAY: 6.0})
     candidates = (await generator_for(road_network_root, network, HOT).generate_via_waypoints(
         at(NODE_OF[0, 1]), [], destination=at(CENTER), max_routes=3, start_time=datetime(2026, 5, 1, 9, tzinfo=JST))).candidates
-    standard = {lens_id: (await _lens(client, lens_id))[str(CLIMBING_WAY)][LENS_ALONG_LEAF] for lens_id in ("ascent", "total")}
+    standard = {lens_id: (await _lens(client, lens_id))[_key(CLIMBING_WAY)][LENS_ALONG_LEAF] for lens_id in ("ascent", "total")}
     override_dependency(dependencies.get_lens_service, lambda: _lens_service(Weather(HOT)))
-    hot = {lens_id: (await _lens(client, lens_id))[str(CLIMBING_WAY)][LENS_ALONG_LEAF] for lens_id in ("ascent", "total")}
+    hot = {lens_id: (await _lens(client, lens_id))[_key(CLIMBING_WAY)][LENS_ALONG_LEAF] for lens_id in ("ascent", "total")}
     (row,) = np.flatnonzero((network.edge_way_id == CLIMBING_WAY) & network.edge_forward)
     km = float(network.distance_m[row]) / 1000.0
     climbs = [sum(segment.penalty.axis_seconds.values()) for candidate in candidates
@@ -250,7 +280,7 @@ async def test_the_route_and_the_map_lens_lower_the_forecast_wind_to_the_rider_b
     assert lens is not None and north
     (route,) = north
     assert route.segments[0].penalty.axis_seconds["headwind"] == pytest.approx(
-        lens[str(CLIMBING_WAY)][LENS_ALONG_LEAF] * km, abs=0.05 + STEP * km)
+        lens[_key(CLIMBING_WAY)][LENS_ALONG_LEAF] * km, abs=0.05 + STEP * km)
 
 
 async def test_the_lens_paints_with_the_users_strength_and_multipliers_like_the_route(client, cost_axes, road_network_root):
@@ -266,7 +296,7 @@ async def test_the_lens_paints_with_the_users_strength_and_multipliers_like_the_
     disabled_lens = await client.get(f"/api/region/lens-tiles/ascent/{Z}/{X}/{Y}.pbf",
                                      params={"speed_kmh": ASSUMED_SPEED_KMH, "disabled_axes": '["ascent"]'})
 
-    climb = str(CLIMBING_WAY)
+    climb = _key(CLIMBING_WAY)
     assert doubled[climb][LENS_ALONG_LEAF] == pytest.approx(2 * standard[climb][LENS_ALONG_LEAF], abs=2 * STEP)
     assert without_ascent[climb][LENS_ALONG_LEAF] == pytest.approx(
         standard[climb][LENS_ALONG_LEAF] - ascent[climb][LENS_ALONG_LEAF], abs=2 * STEP)
@@ -293,9 +323,9 @@ async def test_an_axis_with_a_scale_paints_bands_cut_by_its_fact_from_green_to_r
     ascent = await _lens(client, "ascent")
     stopping = await _lens(client, "stopping")
 
-    assert ascent[str(CLIMBING_WAY)][LENS_ALONG_LEAF] == pytest.approx(lens["ascent"]["thresholds"][0], rel=0.02)
+    assert ascent[_key(CLIMBING_WAY)][LENS_ALONG_LEAF] == pytest.approx(lens["ascent"]["thresholds"][0], rel=0.02)
     # 止まる所の密度1/kmの道は、漕ぎ出す回数が種類の数ぶん。秒は回数に比例する。
-    one_stop = stopping[str(STOPPING_WAY)][LENS_ALONG_LEAF] / _kickoffs_per_stop()
+    one_stop = stopping[_key(STOPPING_WAY)][LENS_ALONG_LEAF] / _kickoffs_per_stop()
     assert lens["stopping"]["thresholds"][0] == pytest.approx(one_stop, rel=0.02)
     assert lens["headwind"] == LENS
 
@@ -305,6 +335,97 @@ def _kickoffs_per_stop() -> float:
     return sum(stop_event("stop", kind, TUNED).kickoffs for kind in POI_COUNT_KINDS)
 
 
+@pytest.mark.parametrize("z", [Z, 14])
+async def test_a_value_on_a_part_of_a_road_is_painted_on_that_part_alone_at_any_zoom(z, cost_axes, road_network_root):
+    """道の一部の区間だけが避けたい道なら、どのズームでもその区間だけをその値で塗り、ほかの区間へ薄めない（道1本にまとめると、
+    区間の長さで均した値で道全体を塗る）。値の同じ続いた区間は1本につなぐ。"""
+    serve_road_network(road_network_root, _partly_rough_network())
+    x, y = (int(v) for v in tile_position(*_middle_of_rough_segment(), z))
+
+    body = await _lens_service(Weather()).lens_tile("rough", z, x, y, None, ASSUMED_SPEED_KMH, CostPreference(),
+                                                    current_model_settings(), _encode)
+
+    assert body is not None
+    burden_seconds = TUNING["cost.burden_seconds_per_km"] * ROUGH_WEIGHT
+    assert {key: values[LENS_ALONG_LEAF] for key, values in _decoded(body).items()} == pytest.approx(
+        {"50-0-1": 0.0, "50-2": burden_seconds, "50-3": 0.0}, abs=STEP)
+
+
+async def _no_names(self, ids):
+    return {}
+
+
+class _Names:
+    """押した所に近い道の口が道の名前を引く口だけの代役（どの道も名前が無い）。"""
+
+    get_way_names = bound(RoadGraphRepository.get_way_names, _no_names)
+
+
+async def test_the_pressed_line_and_the_seconds_of_the_inspector_cover_the_same_segments(cost_axes, road_network_root):
+    """押した所に近い道は、小窓が出す値（路面等）が同じ続いた区間の線で、道の窓はその鍵の区間だけの秒を出す（押した線と同じ範囲）。
+    路面が砂利の区間2を押すと、その区間の線と、その区間の長さぶんの避けたい道の秒が出る。"""
+    network = _partly_rough_network()
+    serve_road_network(road_network_root, network)
+    lon, lat = _middle_of_rough_segment()
+
+    [road, *_] = await RegionService(_Names()).roads_at(lon, lat, Z, 10.0, None, TimeFrameService(Weather(), new_frame_cache()))
+    key = road.properties["feature_key"]
+    assert isinstance(key, str)
+    inspection = await _lens_service(Weather()).inspect(key, None, "rough", None, False, ASSUMED_SPEED_KMH,
+                                                        CostPreference(), current_model_settings())
+
+    assert (key, road.shape) == ("50-2", [(lon, lat) for lat, lon in (_PART_NODES[502], _PART_NODES[503])])
+    assert inspection is not None and inspection.along is not None
+    (row,) = np.flatnonzero((network.edge_segment == 2) & network.edge_forward)
+    km = float(network.distance_m[row]) / 1000.0
+    assert {axis.axis_id: axis.seconds for axis in inspection.along.axes}["rough"] == pytest.approx(
+        TUNING["cost.burden_seconds_per_km"] * ROUGH_WEIGHT * km)
+
+
+def _flat_network(nodes: dict[int, tuple[float, float]], segments: dict[tuple[int, int], tuple[int, int]],
+                  forward_rough: bool = False):
+    """平らな道の道路網。`forward_rough`なら、どの区間も道の向きに走るときだけ避けたい材料が1。"""
+    return build_road_network(
+        nodes, segments, elevation_of=dict.fromkeys(segments, (0.0, 0.0)),
+        numeric={BAD_MATERIAL: lambda rows: (rows.forward & forward_rough).astype(float),
+                 **{material: lambda rows: np.zeros(len(rows.way)) for material in stop_count_material_ids()}},
+        categorical={"highway": lambda rows: ["residential"] * len(rows.way)})
+
+
+async def test_a_road_is_joined_only_where_its_colour_and_direction_stay_the_same(cost_axes, road_network_root):
+    """レンズのタイルは、色の元の値も道の向きも同じ区間だけをつなぐ——向きの違う区間までつなぐと、つづら折りで地図が走行方位で
+    選ぶ辿る向きが区間の向きと食い違う。東へ1区間、北へ2区間の平らな道は、東の区間と北の2区間に分かれ、それぞれの向きを持つ。"""
+    lat, lon = COORDINATES[CENTER]
+    serve_road_network(road_network_root, _flat_network(
+        {700 + i: point for i, point in enumerate(
+            [(lat, lon), (lat, round(lon + 0.001, 7)), (round(lat + 0.001, 7), round(lon + 0.001, 7)),
+             (round(lat + 0.002, 7), round(lon + 0.001, 7))])},
+        {(70, 0): (700, 701), (70, 1): (701, 702), (70, 2): (702, 703)}))
+
+    body = await _lens_service(Weather()).lens_tile("rough", Z, X, Y, None, ASSUMED_SPEED_KMH, CostPreference(),
+                                                    current_model_settings(), _encode)
+
+    assert body is not None
+    assert {key: values[ROAD_BEARING_LEAF] for key, values in _decoded(body).items()} == pytest.approx(
+        {"70-0": 90.0, "70-1-2": 0.0}, abs=0.1)
+
+
+@pytest.mark.parametrize(("bearing_deg", "painted"), [(90.0, "along"), (270.0, "against")], ids=["東へ走る", "西へ走る"])
+async def test_the_inspector_paints_a_pressed_loop_by_the_direction_of_its_first_segment(
+        bearing_deg, painted, cost_axes, road_network_root):
+    """押した範囲が環状（始まりと終わりが同じ点）で両端から向きが出ないときは、始まりの区間の向きで塗る向きを選ぶ（向きが無いと、
+    走行方位に依らずきつい向きを示す）。東・北西・南西へ回る道で、道の向きに走るときだけ避けたい道。"""
+    lat, lon = COORDINATES[CENTER]
+    serve_road_network(road_network_root, _flat_network(
+        {800: (lat, lon), 801: (lat, round(lon + 0.002, 7)), 802: (round(lat + 0.002, 7), round(lon + 0.001, 7))},
+        {(80, 0): (800, 801), (80, 1): (801, 802), (80, 2): (802, 800)}, forward_rough=True))
+
+    inspection = await _lens_service(Weather()).inspect("80-0-2", bearing_deg, "rough", None, False,
+                                                        ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
+
+    assert inspection is not None and inspection.painted == painted
+
+
 async def test_the_inspector_gives_both_directions_and_the_facts_behind_them(cost_axes, road_network_root):
     """道の窓は、地図と同じ1kmあたりの秒を押した区間の長さぶん足して両方の向きで返し、地図が塗っている向きと、その秒の元の事実を
     出す。北へ走る地図では、南から北へ向く道を道の向きで塗る。登坂の事実は辿る向きの登り、数の材料の軸はその材料の値。"""
@@ -312,7 +433,7 @@ async def test_the_inspector_gives_both_directions_and_the_facts_behind_them(cos
     serve_road_network(road_network_root, network)
     service = _lens_service(Weather())
 
-    inspection = await service.inspect(str(CLIMBING_WAY), Z, X, Y, 0.0, None, None, True, ASSUMED_SPEED_KMH, CostPreference(),
+    inspection = await service.inspect(_key(CLIMBING_WAY), 0.0, None, None, True, ASSUMED_SPEED_KMH, CostPreference(),
                                        current_model_settings())
     total = await _materials(service, "total", None)
 
@@ -320,13 +441,13 @@ async def test_the_inspector_gives_both_directions_and_the_facts_behind_them(cos
     (row,) = np.flatnonzero((network.edge_way_id == CLIMBING_WAY) & network.edge_forward)
     assert inspection.painted == "along"
     km = float(network.distance_m[row]) / 1000.0
-    assert inspection.along.total_seconds == pytest.approx(total[str(CLIMBING_WAY)][LENS_ALONG_LEAF] * km, abs=STEP * km)
+    assert inspection.along.total_seconds == pytest.approx(total[_key(CLIMBING_WAY)][LENS_ALONG_LEAF] * km, abs=STEP * km)
     assert inspection.along.facts["ascent"].value == pytest.approx(network.elevation_gain_m[row], abs=0.05)
     assert inspection.against.facts["ascent"].value == 0.0
     bad = MATERIAL_CATALOG[BAD_MATERIAL]
     assert inspection.along.facts["rough"] == AxisFact(label=bad.label, value=1.0, unit=bad.unit)
 
-    without_rough = await service.inspect(str(CLIMBING_WAY), Z, X, Y, 0.0, None, None, True, ASSUMED_SPEED_KMH,
+    without_rough = await service.inspect(_key(CLIMBING_WAY), 0.0, None, None, True, ASSUMED_SPEED_KMH,
                                           CostPreference(disabled_axes=["rough"]), current_model_settings())
     assert without_rough is not None and without_rough.along is not None
     assert "rough" not in {axis.axis_id for axis in without_rough.along.axes} | set(without_rough.along.facts)
@@ -351,9 +472,9 @@ async def test_the_inspector_without_the_wind_gives_the_seconds_that_do_not_depe
     network = road_network(WAYS, COORDINATES, bad_ways=(CLIMBING_WAY,), elevation_of={CLIMBING_WAY: (10.0, 70.0)})
     serve_road_network(road_network_root, network)
 
-    windless = await _lens_service(weather).inspect(str(CLIMBING_WAY), Z, X, Y, 0.0, None, None, wind,
+    windless = await _lens_service(weather).inspect(_key(CLIMBING_WAY), 0.0, None, None, wind,
                                                     ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
-    windy = await _lens_service(Weather(NORTH_WIND)).inspect(str(CLIMBING_WAY), Z, X, Y, 0.0, None, None, True,
+    windy = await _lens_service(Weather(NORTH_WIND)).inspect(_key(CLIMBING_WAY), 0.0, None, None, True,
                                                              ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
 
     assert windless is not None and windless.along is not None and windy is not None and windy.along is not None
@@ -375,7 +496,7 @@ async def test_the_inspector_tells_the_direction_the_map_paints_with_the_painted
     道の向きで塗る。両向きが同じ値の平らな道も、南へ走れば逆向き（値で向きを見分けない）。"""
     serve_road_network(road_network_root, road_network(WAYS, COORDINATES, elevation_of={CLIMBING_WAY: elevation}))
 
-    inspection = await _lens_service(Weather()).inspect(str(CLIMBING_WAY), Z, X, Y, bearing_deg, lens_id, None, True,
+    inspection = await _lens_service(Weather()).inspect(_key(CLIMBING_WAY), bearing_deg, lens_id, None, True,
                                                         ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
 
     assert inspection is not None and inspection.painted == painted
@@ -391,11 +512,7 @@ async def test_a_one_way_road_ridden_against_its_direction_is_painted_by_the_dir
         road_network(WAYS, COORDINATES, elevation_of={CLIMBING_WAY: (70.0, 10.0)}, oneway_ways=[CLIMBING_WAY]),
     )
 
-    inspection = await _lens_service(Weather()).inspect(
-        str(CLIMBING_WAY),
-        Z,
-        X,
-        Y,
+    inspection = await _lens_service(Weather()).inspect(_key(CLIMBING_WAY),
         180.0,
         None,
         None,
@@ -426,12 +543,12 @@ async def test_a_new_road_network_generation_paints_its_own_roads(client, cost_a
     new_way, new_node = max(WAYS) + 1, max(COORDINATES) + 1
     lat, lon = COORDINATES[CENTER]
     serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
-    assert str(new_way) not in await _lens(client, "total")
+    assert _key(new_way) not in await _lens(client, "total")
 
     serve_road_network(road_network_root, road_network(
         {**WAYS, new_way: (CENTER, new_node)}, {**COORDINATES, new_node: (lat, lon + 0.001)}))
 
-    assert str(new_way) in await _lens(client, "total")
+    assert _key(new_way) in await _lens(client, "total")
 
 
 @pytest.mark.parametrize("ends_after_the_frame", [True, False], ids=["最新のrunの中の時刻", "最新のrunの終わりから先の時刻"])
@@ -456,18 +573,18 @@ async def test_each_road_carries_the_direction_from_its_start_to_its_end(client,
 
     total = await _lens(client, "total")
 
-    assert total[str(CLIMBING_WAY)][ROAD_BEARING_LEAF] == pytest.approx(0.0, abs=0.1)
-    assert total[str(FLAT_ROUGH_WAY)][ROAD_BEARING_LEAF] == pytest.approx(90.0, abs=0.1)
+    assert total[_key(CLIMBING_WAY)][ROAD_BEARING_LEAF] == pytest.approx(0.0, abs=0.1)
+    assert total[_key(FLAT_ROUGH_WAY)][ROAD_BEARING_LEAF] == pytest.approx(90.0, abs=0.1)
 
 
 async def test_the_lens_does_not_paint_a_road_the_route_never_takes(client, cost_axes, road_network_root):
     """生成が通らない道（0次ハードフィルタ。ここでは高速道路）はレンズのタイルに載せない——載せると、走れない道を難所の色で塗る。"""
     serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
-    way = min(int(key) for key in await _lens(client, "total"))
+    way = min(int(key.split("-")[0]) for key in await _lens(client, "total"))
 
     serve_road_network(road_network_root, road_network(WAYS, COORDINATES, motorway_ways=[way]))
 
-    assert str(way) not in await _lens(client, "total")
+    assert _key(way) not in await _lens(client, "total")
 
 
 async def test_a_tile_without_roads_paints_nothing(client, cost_axes, road_network_root):
@@ -508,7 +625,7 @@ async def test_the_same_request_is_answered_from_the_kept_response_until_an_inpu
 
     assert [call.fields["cache"] for call in calls] == ["miss", "hit", "miss", "miss"]
     assert second == first
-    rough = str(FLAT_ROUGH_WAY)
+    rough = _key(FLAT_ROUGH_WAY)
     assert doubled[rough][LENS_ALONG_LEAF] == pytest.approx(2 * first[rough][LENS_ALONG_LEAF], abs=2 * STEP)
     assert heavier[rough][LENS_ALONG_LEAF] == pytest.approx(2 * first[rough][LENS_ALONG_LEAF], abs=2 * STEP)
 

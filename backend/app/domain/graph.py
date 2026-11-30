@@ -43,15 +43,3 @@ def parse_edge_id(key: str) -> tuple[int, int, bool] | None:
     if match is None:
         return None
     return int(match["way"]), int(match["segment"]), match["direction"] == "fwd"
-
-
-#: 路面タイルのフィーチャーの鍵（区間単位）の区切り。`edge_id_of`と違い向きを持たない——タイルの
-#: 線は1本の区間を往復で共有する。way丸ごとのフィーチャーは区切りを持たない（way idだけ）。
-_FEATURE_KEY_SEPARATOR = "-"
-
-
-def edge_feature_key(osm_way_id: int, segment_index: int) -> str:
-    """区間単位のフィーチャーの鍵。"""
-    return f"{osm_way_id}{_FEATURE_KEY_SEPARATOR}{segment_index}"
-
-

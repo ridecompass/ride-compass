@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { branch, expectNoOwnFailures, externalErrors, fetchCatalog, openLive, reportExternal } from "./live";
 import { chooseLens, currentLensLabel, lensSourceId, renderedRoads, settleMap } from "./mapReads";
 import { allLayersOn, longPressRoad } from "../e2e/fixtures";
-import { FEATURE_KEY_PROPERTY } from "@/features/map/scene/groups/roadLines";
 import materialCatalog from "@/types/generated/material-catalog.json";
 
 /** 道の詳細が必ず持つ行（路面の種類）の項目名。名前は材料カタログが持つ。 */
@@ -41,15 +40,15 @@ test("S1 地図の描画（生成前）", async ({ page }) => {
         // レンズの線（レンズのタイルのソース）に描かれた道。
         const drawn = await renderedRoads(page, await lensSourceId(page, lens.lensId));
         expect.soft(drawn.length, `「${lens.label}」: レンズの線が描かれていない`).toBeGreaterThan(0);
-        // レンズのタイルで道ごとの材料を受け取り、それが描かれている道を指すこと（レンズのタイルの道の鍵は路面の地物の鍵）。
+        // レンズのタイルで道ごとの材料を受け取り、材料を持つ道が描かれていること（タイルの道は材料だけをプロパティに持つ）。
         const received = watch.lensTiles.slice(tilesBefore).filter((entry) => entry.lensId === lens.lensId);
-        const featureKeys = new Set(
-          received.flatMap((entry) =>
-            entry.ways.filter((way) => Object.keys(way).length > 1).map((way) => String(way[FEATURE_KEY_PROPERTY])),
-          ),
-        );
-        expect.soft(featureKeys.size, `「${lens.label}」: 道ごとの材料を1件も受け取っていない`).toBeGreaterThan(0);
-        const drawnWithMaterials = drawn.filter((road) => featureKeys.has(String(road[FEATURE_KEY_PROPERTY]))).length;
+        const receivedWithMaterials = received
+          .flatMap((entry) => entry.ways)
+          .filter((way) => Object.keys(way).length > 0);
+        expect
+          .soft(receivedWithMaterials.length, `「${lens.label}」: 道ごとの材料を1件も受け取っていない`)
+          .toBeGreaterThan(0);
+        const drawnWithMaterials = drawn.filter((road) => Object.keys(road).length > 0).length;
         expect
           .soft(drawnWithMaterials, `「${lens.label}」: 材料を受け取った道が1本も描かれていない`)
           .toBeGreaterThan(0);

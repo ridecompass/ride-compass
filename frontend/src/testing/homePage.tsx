@@ -106,13 +106,16 @@ export function serveHome() {
 
 /** 地図で押した所に近い道を問われたら、押した所が`at`の道を返す（ほかの所は道が無い）。道の形は`at`から東へ延ばした線。
  * 届いた問いを順に積む配列を返す。 */
-export function serveRoadsAt(roads: readonly { at: Coordinates; properties: Record<string, unknown> }[]) {
+export function serveRoadsAt(
+  roads: readonly { at: Coordinates; properties: Record<string, unknown>; layers?: Record<string, string> }[],
+) {
   return onBackend("POST", "/api/region/roads-at", ({ body }) => {
     const pressed = body as { longitude: number; latitude: number };
     const found = roads.filter(({ at }) => at.longitude === pressed.longitude && at.latitude === pressed.latitude);
     return Response.json(
-      found.map(({ at, properties }) => ({
+      found.map(({ at, properties, layers }) => ({
         properties,
+        layers: layers ?? {},
         shape: [
           [at.longitude, at.latitude],
           [at.longitude + 0.001, at.latitude],
