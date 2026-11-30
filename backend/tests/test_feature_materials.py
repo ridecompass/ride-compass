@@ -47,7 +47,7 @@ from tests.road_network_fixture import road_network
 _COORDINATES = {1: (35.0, 139.000), 2: (35.0, 139.001), 3: (35.0, 139.004), 4: (35.0, 139.005), 5: (35.0, 139.006)}
 _SEGMENTS = {(10, 0): (1, 2), (10, 1): (2, 3), (20, 0): (4, 5)}
 #: どの区間も含む範囲。
-_ALL = (138.99, 34.99, 139.01, 35.01)
+_ALL = (138.9, 34.9, 139.1, 35.1)
 
 
 def _by_edge(values: dict[tuple[int, int], object]):
@@ -55,7 +55,7 @@ def _by_edge(values: dict[tuple[int, int], object]):
 
 
 def _materials(network) -> FeatureMaterials:
-    edges, _ = map_edges(network, ROAD_TILE_MAX_ZOOM, rows_in_bbox(network, *_ALL))
+    edges, _ = map_edges(network, ROAD_TILE_MAX_ZOOM, rows_in_bbox(network, *_ALL), whole_ways=False)
     return feature_materials(network, edges.keys, edges.shape_rows)
 
 

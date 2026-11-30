@@ -42,21 +42,28 @@ def _lines(network, features) -> dict[str, list[tuple[float, float]]]:
             for key, line in zip(features.keys, feature_lines(network, features), strict=True)}
 
 
-def _edges(network, z=ROAD_TILE_MAX_ZOOM, box=_RANGE):
-    return map_edges(network, z, rows_in_bbox(network, *box))
+def _edges(network, z=ROAD_TILE_MAX_ZOOM, box=_RANGE, whole_ways=True):
+    return map_edges(network, z, rows_in_bbox(network, *box), whole_ways=whole_ways)
 
 
-def test_the_edges_of_a_range_are_all_the_segments_of_the_ways_it_reaches_drawn_along_the_way():
-    """範囲に掛かる道は、範囲の外の区間も含めた全区間を区間ごとに選ぶ（つなぎ方がどの範囲から見ても同じになる）。形はどれも
-    道の向きに描く（逆向きにしか走れない一方通行も）。"""
+_ROAD_1_0 = [(139.000, 35.0), (139.001, 35.0)]
+_ROAD_1_1 = [(139.001, 35.0), (139.002, 35.0)]
+_ROAD_2_0 = [(139.000, 35.0005), (139.001, 35.0005)]
+
+
+@pytest.mark.parametrize(("whole_ways", "expected"), [
+    (True, {"1-0": (_ROAD_1_0, True), "1-1": (_ROAD_1_1, False), "2-0": (_ROAD_2_0, True)}),
+    (False, {"1-0": (_ROAD_1_0, True), "2-0": (_ROAD_2_0, True)}),
+], ids=["道の全区間", "範囲に掛かる区間だけ"])
+def test_the_edges_of_a_range_are_its_segments_or_all_the_segments_of_the_ways_it_reaches(whole_ways, expected):
+    """範囲に掛かる区間を区間ごとに選ぶ。どの範囲から見ても同じ鍵と形が要る読み手には、範囲の外の区間も含めた道の全区間を選ぶ。
+    形はどれも道の向きに描く（逆向きにしか走れない一方通行も）。"""
     network = _network()
 
-    edges, touched = _edges(network)
+    edges, touched = _edges(network, whole_ways=whole_ways)
 
-    assert _lines(network, edges) == pytest.approx({
-        "1-0": [(139.000, 35.0), (139.001, 35.0)], "1-1": [(139.001, 35.0), (139.002, 35.0)],
-        "2-0": [(139.000, 35.0005), (139.001, 35.0005)]})
-    assert dict(zip(edges.keys, touched.tolist(), strict=True)) == {"1-0": True, "1-1": False, "2-0": True}
+    assert {key: (line, bool(hit)) for (key, line), hit in zip(_lines(network, edges).items(), touched, strict=True)} \
+        == pytest.approx(expected)
 
 
 @pytest.mark.parametrize(("values", "kept", "box", "expected"), [
@@ -95,23 +102,29 @@ def test_the_roads_near_the_pressed_place_come_nearest_first(radius_m, limit, ex
     assert [features.keys[i] for i in picked.tolist()] == expected
 
 
-@pytest.mark.parametrize(("key", "expected"), [
-    ("1-0-1", [(139.000, 35.0), (139.001, 35.0), (139.001, 35.0), (139.002, 35.0)]),
-    ("1-1", [(139.001, 35.0), (139.002, 35.0)]),
-    ("1-0-2", None),
-    ("1-1-1", None),
-    ("2-0", None),
-    ("1", None),
-], ids=["つないだ区間", "1区間", "配列に無い区間を含む", "1区間を範囲で書いた鍵", "生成が通らない道", "道の番号だけ"])
-def test_a_pressed_key_is_the_line_of_its_segments_the_route_can_take(key, expected):
-    """押した道の小窓は、送られた鍵の範囲の区間（押した線と同じ範囲）で値を出す。区間が配列に無い・生成が通らない（0次
-    ハードフィルタ。ここでは高速道路の道2）・形の違う鍵では出さない——出すと、押していない区間や走れない道の値を見せる。"""
+@pytest.mark.parametrize(("key", "box", "expected"), [
+    ("1-0-1", _RANGE, [*_ROAD_1_0, *_ROAD_1_1]),
+    ("1-1", (138.99, 34.99, 139.01, 35.01), _ROAD_1_1),
+    ("1-1-1", (138.99, 34.99, 139.01, 35.01), _ROAD_1_1),
+    ("1-1", _RANGE, None),
+    ("1-0-2", _RANGE, None),
+    ("1-1-0", _RANGE, None),
+    ("2-0", _RANGE, None),
+    ("1", _RANGE, None),
+    (f"1-0-{2**15}", _RANGE, None),
+    (f"{2**63}-0", _RANGE, None),
+], ids=["つないだ区間", "1区間", "1区間を範囲で書いた鍵", "範囲に掛からない", "配列に無い区間を含む", "終わりが始まりより前",
+        "生成が通らない道", "道の番号だけ", "区間の番号がDBの型に収まらない", "道の番号がDBの型に収まらない"])
+def test_a_pressed_key_is_the_line_of_its_segments_the_route_can_take(key, box, expected):
+    """押した道の小窓は、送られた鍵の範囲の区間（押した線と同じ範囲）で値を出す。区間が配列に無い・押したタイルの範囲に掛からない・
+    生成が通らない（0次ハードフィルタ。ここでは高速道路の道2）・形の違う鍵では出さない——出すと、押していない区間や走れない道の値を
+    見せる。DBの型に収まらない番号は、配列の鍵の整数へ詰めると別の道の区間に重なるので読まない。"""
     network = _network(categorical={HIGHWAY: lambda rows: ["motorway" if int(way) == 2 else "residential"
                                                            for way in rows.way]})
 
-    feature = routable_feature_of(network, key)
+    feature = routable_feature_of(network, key, rows_in_bbox(network, *box))
 
-    assert (None if feature is None else _lines(network, feature)[key]) == (
+    assert (None if feature is None else next(iter(_lines(network, feature).values()))) == (
         None if expected is None else pytest.approx(expected))
 
 

@@ -44,8 +44,7 @@ export const ROAD_AVOIDANCE_ROLE = "roadAvoidance";
 export const ROAD_LINE_SOURCE_ID = sceneSourceId("road-tiles");
 const ROAD_INSPECTED_SOURCE_ID = sceneSourceId("road-inspected");
 
-/** 道ごとの鍵の列（ズームによって道1本か区間。道ごとの鍵を持たない引いたズームの地物には無い）。押した道の層の値は、同じ鍵の
- * タイルの地物から読む。列名はタイルを焼くbackendが配る。 */
+/** 地物の鍵の列（同じ道の続いた区間の範囲。鍵を持たない引いたズームの地物には無い）。列名はタイルを焼くbackendが配る。 */
 export const FEATURE_KEY_PROPERTY = regionTileConfig.road_surface.properties.feature_key;
 
 export type RoadLineState = {
@@ -84,17 +83,16 @@ function valueOf(layerId: string): unknown {
   return ["to-string", ["get", layerId]];
 }
 
-/** 道（タイルの地物のプロパティ）が、「表示」で出している道の層の先頭の層で入る凡例の行（地図の線の色と同じ値から引く）。道の層を
+/** 道の地図の線の層の値（層のid→値。地図の線の色と同じ値）で、「表示」で出している道の層の先頭の層で入る凡例の行。道の層を
  * 出していなければ null。 */
 export function shownRoadTrackOf(
-  properties: Readonly<Record<string, unknown>>,
+  values: Readonly<Record<string, string>>,
   layers: readonly RoadMapLayerView[],
   visible: Readonly<Record<string, boolean>>,
 ): RoadTrackRow | null {
   const layer = layers.find((candidate) => visible[candidate.id] === true);
   if (layer === undefined) return null;
-  const value = properties[layer.id];
-  return roadTrackRowOf(layer, typeof value === "string" ? value : null);
+  return roadTrackRowOf(layer, values[layer.id] ?? null);
 }
 
 /** 区分ごとの色。区分の外（その他）は薄い灰。 */

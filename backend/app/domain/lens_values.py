@@ -28,8 +28,7 @@ from app.domain.gradient import ROAD_BEARING_LEAF, travel_direction_formula
 from app.domain.ledger_costs import LedgerCosts, LedgerParameters
 from app.domain.leg_costs import axis_facts, burden_weights, travel_inputs
 from app.domain.model_settings import ModelSettings
-from app.domain.geo import bearings_between, to_degrees
-from app.domain.road_features import MapFeatures, feature_row_ranges
+from app.domain.road_features import MapFeatures, feature_bearings, feature_row_ranges
 from app.domain.search_graph import range_positions
 from app.domain.road_network import MaterialFills, RoadNetwork
 from app.domain.strict_model import StrictModel
@@ -102,7 +101,7 @@ class LensFeatures:
 
     #: フィーチャーの鍵（路面タイルの`feature_key`）。
     keys: tuple[str, ...]
-    #: フィーチャーの道の向き（始まりの区間の始点から終わりの区間の終点を見た方位、度。2点が同じならNaN）。式の木が走行方位と
+    #: フィーチャーの道の向き（`domain/road_features.py: feature_bearings`）。式の木が走行方位と
     #: これで辿る向きを選ぶ。
     bearing_deg: np.ndarray
     #: フィーチャーを作る網の行と、行ごとのフィーチャーの番号・辿る向き（`ALONG`・`AGAINST`）。
@@ -119,13 +118,7 @@ def lens_features(network: RoadNetwork, features: MapFeatures) -> LensFeatures:
     start, stop = feature_row_ranges(network, features)
     counts = stop - start
     rows = range_positions(start, counts)
-    # 道の向きの始点は始まりの区間の一番若い行の、終点は終わりの区間の一番若い行の、道の向きの端の頂点。
-    ends = features.shape_rows[np.searchsorted(features.shape_owner, np.arange(len(features)), side="right") - 1]
-    begin = np.where(network.edge_forward[start], network.edge_from[start], network.edge_to[start])
-    end = np.where(network.edge_forward[ends], network.edge_to[ends], network.edge_from[ends])
-    lat, lon = (to_degrees(np.asarray(column)[np.r_[begin, end]]) for column in (network.node_lat_e7, network.node_lon_e7))
-    bearing = bearings_between(lat[:len(begin)], lon[:len(begin)], lat[len(begin):], lon[len(begin):])
-    return LensFeatures(keys=features.keys, bearing_deg=np.where(begin == end, np.nan, bearing), rows=rows,
+    return LensFeatures(keys=features.keys, bearing_deg=feature_bearings(network, features), rows=rows,
                         feature=np.repeat(np.arange(len(features), dtype=np.int64), counts),
                         direction=np.where(np.asarray(network.edge_forward[rows], dtype=bool), ALONG, AGAINST))
 

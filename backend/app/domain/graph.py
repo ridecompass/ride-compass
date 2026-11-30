@@ -57,16 +57,22 @@ def feature_key_of(osm_way_id: int, first_segment: int, last_segment: int) -> st
     return f"{osm_way_id}-{first_segment}-{last_segment}"
 
 
+#: 鍵が持てる道の番号（DBの`bigint`）と区間の番号（`smallint`）の上限。外れた番号は、配列の鍵の整数へ詰めると別の道の区間に
+#: 重なる。
+_MAX_WAY_ID = 2**63 - 1
+_MAX_SEGMENT_INDEX = 2**15 - 1
+
+
 def parse_feature_key(key: str) -> tuple[int, int, int] | None:
-    """`feature_key_of`の逆（`(osm_way_id, 始まりの区間, 終わりの区間)`）。形が違うか、終わりが始まりの後でない
-    （1区間を`道-区間-区間`で書いた）ならNone。"""
+    """`feature_key_of`の逆（`(osm_way_id, 始まりの区間, 終わりの区間)`）。形が違うか、道・区間の番号がDBの型に収まらないか、
+    終わりが始まりより前ならNone。"""
     match = _FEATURE_KEY_PATTERN.match(key)
     if match is None:
         return None
-    first = int(match["first"])
-    if match["last"] is None:
-        return int(match["way"]), first, first
-    last = int(match["last"])
-    return (int(match["way"]), first, last) if last > first else None
+    way, first = int(match["way"]), int(match["first"])
+    last = first if match["last"] is None else int(match["last"])
+    if way > _MAX_WAY_ID or last > _MAX_SEGMENT_INDEX or first > last:
+        return None
+    return way, first, last
 
 

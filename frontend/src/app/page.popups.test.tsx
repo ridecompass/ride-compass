@@ -40,6 +40,7 @@ import {
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { inspectorResult } from "@/testing/roadInspector";
 import { settle } from "@/testing/settle";
+import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -117,7 +118,7 @@ describe("地図の小窓", () => {
   });
 
   it("道は長押しで、点の上でも押した所に近い道（backend の答え）を開いて区間の選びを外し、その道の線を強調し、タップでは開かず、近くに道の無い所では開かない", async () => {
-    serveRoadsAt([{ at: ELSEWHERE, properties: { osm_way_id: 1, feature_key: "1-0" } }]);
+    const asked = serveRoadsAt([{ at: ELSEWHERE, properties: { osm_way_id: 1, feature_key: "1-0" } }]);
     // 道の小窓は開いたら難所を取りに行く。
     onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
     await openSegmentPopup();
@@ -125,6 +126,8 @@ describe("地図の小窓", () => {
     rightClickMap(ELSEWHERE, [toilet]);
     expect(await screen.findByRole("group", { name: "道の小窓の上の帯" })).toBeInTheDocument();
     expect(header("区間の小窓の上の帯")).toBeNull();
+    // 小窓の層の行（地図の線の色）は、地図が今塗っている路面タイルのコマの値で backend が求める。
+    expect(asked.at(-1)?.body).toMatchObject({ frame: WIDE_TIME_FRAMES.road_surface[0].key });
     expect(
       mapOnScreen()
         .sourceFeatures("road-inspected")

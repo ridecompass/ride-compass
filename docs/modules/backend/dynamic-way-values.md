@@ -43,10 +43,11 @@ SQLと式の木の材料では作れない体力（走行の模型）を、backe
   軸ごとの代償の秒（`domain/ledger_costs.py: LedgerCosts.penalty_by_axis`）・欠けを埋める取込範囲全体の平均——で求め、
   フィーチャーと辿る向き（道の向き・逆向き）ごとに足して長さで割る。値を求めるのにDBは読まない（タイルに組むのは路面タイルと同じSQL。下記「API」）。避け方の倍率は道の値ではなく、曲がる所の漕ぎ出しは
   来た道と曲がる向き（通る道筋）で決まるので入れない。
-- **フィーチャー**: 路面タイルと同じ選び方でタイルに掛かる道の全区間を選び（`domain/road_features.py: map_edges`）、生成が通りうる
-  区間ごとに値を求め（`domain/lens_values.py: lens_features`）、タイルへ焼く値（両方の向きの値と道の向き）が全部同じ隣り合う区間を
-  1本につなぐ（`domain/road_features.py: map_features`）。区間の値をほかの区間と均さないので、一部の区間の値はどのズームでもその
-  区間だけに出る。
+- **フィーチャー**: 路面タイルと同じ選び方でタイルに掛かる区間を選び（`domain/road_features.py: map_edges`。タイルの鍵をタイルどうしで
+  突き合わせる読み手は無いので、道の全区間は読まない）、生成が通りうる区間ごとに値を求め（`domain/lens_values.py: lens_features`）、
+  色の元の値（両方の向きの値）が同じ隣り合う区間を1本につなぐ（`domain/road_features.py: map_features`）。道の向きは、つないだ範囲の
+  両端から見た向き（`domain/road_features.py: feature_bearings`）で、区間ごとの向きではつなぎを切らない。区間の値をほかの区間と
+  均さないので、一部の区間の値はどのズームでもその区間だけに出る。
 - **向き**: 地図の向きでどちらを塗るかは式の木（`domain/lens_values.py: lens_way_formula`）が選ぶ。地図を回しても取り直さない。
   一方通行の逆向きは値を載せない。
 - **条件**: レンズごとに、値が変わる走る条件だけを配る（`domain/lens_values.py: lens_conditions`。体力の軸は費目の式が読む入力で決め、

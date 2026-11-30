@@ -62,13 +62,15 @@ export type RoadInspection = components["schemas"]["RoadInspection"];
 
 type RoadAt = components["schemas"]["RoadAt"];
 
-/** 押した所から`radiusM`以内の道（近い順）。プロパティはズーム`z`の路面タイルと同じ。 */
+/** 押した所から`radiusM`以内の道（近い順）。道はズーム`z`の路面タイルと同じ選び方で、地図の線の層の値は路面タイルのコマの印
+ * `frame`（地図が今塗っているコマ）の値。 */
 export async function fetchRoadsAt(
   lngLat: readonly [number, number],
   z: number,
   radiusM: number,
+  frame?: string | null,
 ): Promise<readonly RoadAt[]> {
-  const body = { longitude: lngLat[0], latitude: lngLat[1], z, radius_m: radiusM };
+  const body = { longitude: lngLat[0], latitude: lngLat[1], z, radius_m: radiusM, ...(frame ? { frame } : {}) };
   return requestApi((init) => backendApi.POST("/api/region/roads-at", { body, ...init }), {
     category: "api:roads-at",
     messages: { failure: "道の取得に失敗しました", parseFailure: "道の取得に失敗しました" },

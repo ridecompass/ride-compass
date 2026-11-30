@@ -30,23 +30,6 @@ export function roadFeatureKey(properties: RoadSurfacePopupProperties): string |
   return textColumn(properties, COLUMNS.feature_key);
 }
 
-/** フィーチャーの鍵（`道-区間`か`道-始まりの区間-終わりの区間`）が指す道と区間の範囲。形が違うか、終わりが始まりの後でなければ
- * null（backend の`domain/graph.py: parse_feature_key`と同じ答え）。 */
-export function featureKeyRange(key: string): { way: number; first: number; last: number } | null {
-  const match = /^(\d+)-(\d+)(?:-(\d+))?$/.exec(key);
-  if (match === null) return null;
-  const [way, first] = [Number(match[1]), Number(match[2])];
-  if (match[3] === undefined) return { way, first, last: first };
-  const last = Number(match[3]);
-  return last > first ? { way, first, last } : null;
-}
-
-/** 2つのフィーチャーの鍵が、同じ道の重なる区間を指すか。 */
-export function featureKeysOverlap(a: string, b: string): boolean {
-  const [one, other] = [featureKeyRange(a), featureKeyRange(b)];
-  return one !== null && other !== null && one.way === other.way && one.first <= other.last && other.first <= one.last;
-}
-
 export interface RoadFactRow {
   label: string;
   value: string;

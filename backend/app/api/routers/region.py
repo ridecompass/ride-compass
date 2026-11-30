@@ -148,9 +148,9 @@ async def region_lens_tile(
 
 class RoadInspectorRequest(CostPreferenceRequest):
     osm_way_id: int
-    # 押したフィーチャーの識別子（路面タイルが焼く`feature_key`。同じ道の続いた区間の範囲）。その範囲の区間で値を求める。
+    # 押したフィーチャーの識別子（押した所に近い道の口が返した`feature_key`。同じ道の続いた区間の範囲）。その範囲の区間で値を求める。
     feature_key: str
-    # 押したタイル。地図は既に知っており、way idから逆算するより確かで、地図のレンズと同じタイルの組み立てで値を求められる。
+    # 押したタイル。鍵の区間がこのタイルに掛からなければ値を出さない。風の格子もこの範囲で引く。
     z: RoadTileZoom
     x: TileIndex
     y: TileIndex
@@ -179,6 +179,8 @@ class RoadsAtRequest(StrictModel):
     z: RoadTileZoom
     # 拾う距離。地図が指の幅を今の倍率で m に直して送る。
     radius_m: RoadsAtRadiusM
+    # 地図が今塗っている路面タイルのコマの印（路面タイルの`frame`と同じ）。省くと時刻で変わらない規制だけで層の値を求める。
+    frame: TimeFrameKey | None = None
 
 
 @router.get("/api/region/time-frames")
@@ -193,11 +195,13 @@ async def region_roads_at(
     body: RoadsAtRequest,
     http_request: Request,
     region_service: RegionService = Depends(get_region_service),
+    time_frames: TimeFrameService = Depends(get_time_frame_service),
 ) -> list[RoadAt]:
-    """押した所に近い道のフィーチャー（近い順）。プロパティはズーム`z`の路面タイルと同じで、地図は道のタイルを読まずに
-    道の小窓を開ける。押した位置を URL に残さないよう POST で受ける。"""
+    """押した所に近い道のフィーチャー（近い順）。フィーチャーはズーム`z`の路面タイルと同じ選び方の区間をつなぎ、地図の線の層の値は
+    コマの印`frame`の時刻で求めるので、地図は道のタイルを読まずに道の小窓を開ける。今の一覧に無い印は409。押した位置を URL に
+    残さないよう POST で受ける。"""
     enforce_rate_limit(http_request, "roads-at", settings.roads_at_rate_limit_per_minute)
-    return await region_service.roads_at(body.longitude, body.latitude, body.z, body.radius_m)
+    return await region_service.roads_at(body.longitude, body.latitude, body.z, body.radius_m, body.frame, time_frames)
 
 
 @router.post("/api/region/road-inspector")

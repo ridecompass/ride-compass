@@ -1680,6 +1680,10 @@ export interface components {
             properties: {
                 [key: string]: string | number | boolean;
             };
+            /** Layers */
+            layers: {
+                [key: string]: string;
+            };
             /** Shape */
             shape: [
                 number,
@@ -1846,6 +1850,8 @@ export interface components {
             z: number;
             /** Radius M */
             radius_m: number;
+            /** Frame */
+            frame?: string | null;
         };
         /** Round */
         Round: {

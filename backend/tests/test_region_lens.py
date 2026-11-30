@@ -22,6 +22,7 @@ from app.domain.cost_preference import CostPreference
 from app.domain.model_settings import current_model_settings
 from app.domain.cost_axes import EFFORT_AXES, CostAxisDefinitions, LensScale, replace_cost_axes
 from app.domain.landcover import LANDCOVER_CLASSES
+from app.domain.geo import bearings_between
 from app.domain.region import tile_position
 from app.domain.route_request import ASSUMED_SPEED_KMH
 from app.domain.traffic import POI_COUNT_KINDS, stop_event
@@ -368,7 +369,7 @@ async def test_the_pressed_line_and_the_seconds_of_the_inspector_cover_the_same_
     serve_road_network(road_network_root, network)
     lon, lat = _middle_of_rough_segment()
 
-    [road, *_] = await RegionService(_Names()).roads_at(lon, lat, Z, 10.0)
+    [road, *_] = await RegionService(_Names()).roads_at(lon, lat, Z, 10.0, None, TimeFrameService(Weather(), new_frame_cache()))
     key = road.properties["feature_key"]
     assert isinstance(key, str)
     inspection = await _lens_service(Weather()).inspect(key, Z, X, Y, None, "rough", None, False, ASSUMED_SPEED_KMH,
@@ -380,6 +381,32 @@ async def test_the_pressed_line_and_the_seconds_of_the_inspector_cover_the_same_
     km = float(network.distance_m[row]) / 1000.0
     assert {axis.axis_id: axis.seconds for axis in inspection.along.axes}["rough"] == pytest.approx(
         TUNING["cost.burden_seconds_per_km"] * ROUGH_WEIGHT * km)
+    # 押したタイルに掛からない鍵では出さない（押していない所の値を見せない）。
+    far_x, far_y = (int(v) for v in tile_position(lon + 0.5, lat, Z))
+    assert await _lens_service(Weather()).inspect(key, Z, far_x, far_y, None, "rough", None, False, ASSUMED_SPEED_KMH,
+                                                  CostPreference(), current_model_settings()) is None
+
+
+async def test_a_bending_road_of_one_colour_is_one_feature_facing_from_its_start_to_its_end(cost_axes, road_network_root):
+    """色の元の値（両向きの値）が同じなら、曲がった道の区間もつなぎ、つないだ線の道の向きはその両端から見た向きにする（区間ごとの
+    向きで切ると、曲がった道が区間ごとの細切れになる）。東へ1区間、北へ1区間の平らな道。"""
+    lat, lon = COORDINATES[CENTER]
+    nodes = {700: (lat, lon), 701: (lat, round(lon + 0.001, 7)), 702: (round(lat + 0.001, 7), round(lon + 0.001, 7))}
+    serve_road_network(road_network_root, build_road_network(
+        nodes, {(70, 0): (700, 701), (70, 1): (701, 702)}, elevation_of={(70, 0): (0.0, 0.0), (70, 1): (0.0, 0.0)},
+        numeric={BAD_MATERIAL: lambda rows: np.zeros(len(rows.way)),
+                 **{material: lambda rows: np.zeros(len(rows.way)) for material in stop_count_material_ids()}},
+        categorical={"highway": lambda rows: ["residential"] * len(rows.way)}))
+    (start_lat, start_lon), (end_lat, end_lon) = nodes[700], nodes[702]
+
+    body = await _lens_service(Weather()).lens_tile("rough", Z, X, Y, None, ASSUMED_SPEED_KMH, CostPreference(),
+                                                    current_model_settings(), _encode)
+
+    assert body is not None
+    rough = _decoded(body)
+    assert list(rough) == ["70-0-1"]
+    assert rough["70-0-1"][ROAD_BEARING_LEAF] == pytest.approx(
+        float(bearings_between(start_lat, start_lon, end_lat, end_lon)), abs=STEP)
 
 
 async def test_the_inspector_gives_both_directions_and_the_facts_behind_them(cost_axes, road_network_root):

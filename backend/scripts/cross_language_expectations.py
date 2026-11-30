@@ -13,7 +13,6 @@ from datetime import UTC, datetime
 
 from app.domain.gradient import ROAD_BEARING_LEAF, travel_direction_formula
 from app.domain.geo import COMPASS_LABELS, LatLonPoint, compass_label, haversine_distance_km
-from app.domain.graph import parse_feature_key
 from app.domain.jma_tile_specs import (
     JMA_ELEMENTS,
     JmaFrame,
@@ -346,12 +345,7 @@ def region_expectations() -> dict[str, list[dict]]:
                 "bounds": {key: round(value, _TILE_DECIMALS) for key, value in bounds.model_dump().items()},
             }
         )
-    rows_key = [{"key": key, "parsed": parse_feature_key(key)} for key in _FEATURE_KEYS]
-    return {"tile_position": rows_position, "tile_bounds_lonlat": rows_bounds, "parse_feature_key": rows_key}
-
-
-#: フィーチャーの鍵の場面: 1区間・区間の範囲・道の番号だけ・1区間を範囲で書いたもの・逆の範囲・数でない道。
-_FEATURE_KEYS = ("50-2", "50-0-3", "50", "50-2-2", "50-3-2", "x-1")
+    return {"tile_position": rows_position, "tile_bounds_lonlat": rows_bounds}
 
 
 # 時刻の場面: （場面, 時点）。日本時間で日付・月・年・うるう日が変わる所を選ぶ。

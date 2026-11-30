@@ -62,8 +62,8 @@ class FakeRegionService:
         self.tile_request = (layer.name, z, x, y)
         return self._tile_bytes
 
-    async def roads_at(self, lon, lat, z, radius_m):
-        self.roads_request = (lon, lat, z, radius_m)
+    async def roads_at(self, lon, lat, z, radius_m, frame, time_frames):
+        self.roads_request = (lon, lat, z, radius_m, frame)
         return self._roads
 
 class FakeRoadInspector:
@@ -83,7 +83,7 @@ class FakeRoadInspector:
 INSPECTED = {"osm_way_id": 12345, "feature_key": "12345-0", "z": 14, "x": 14551, "y": 6447, "bearing_deg": 90.0,
              "speed_kmh": 20.0}
 #: 押した所に近い道の要求。
-PRESSED = {"longitude": 139.70, "latitude": 35.68, "z": 14, "radius_m": 30.0}
+PRESSED = {"longitude": 139.70, "latitude": 35.68, "z": 14, "radius_m": 30.0, "frame": "road"}
 
 
 @pytest.mark.parametrize(
@@ -212,8 +212,8 @@ def test_region_road_inspector_hands_the_pressed_feature_and_the_maps_conditions
 
 
 def test_region_roads_at_hands_the_pressed_place_over(override_dependency):
-    """押した所・地図のズーム・拾う距離がサービスへ渡り、近い順の道が応答になる。"""
-    roads = [RoadAt(properties={"feature_key": "1", "osm_way_id": 1}, shape=[(139.70, 35.68), (139.71, 35.68)],
+    """押した所・地図のズーム・拾う距離・地図が塗っているコマの印がサービスへ渡り、近い順の道が応答になる。"""
+    roads = [RoadAt(properties={"feature_key": "1-0", "osm_way_id": 1}, layers={"k": "v"}, shape=[(139.70, 35.68), (139.71, 35.68)],
                     travel_along=True, travel_against=False)]
     fake = FakeRegionService(roads=roads)
     override_dependency(get_region_service, lambda: fake)
@@ -222,7 +222,7 @@ def test_region_roads_at_hands_the_pressed_place_over(override_dependency):
 
     assert response.status_code == 200
     assert response.json() == [road.model_dump(mode="json") for road in roads]
-    assert fake.roads_request == (139.70, 35.68, 14, 30.0)
+    assert fake.roads_request == (139.70, 35.68, 14, 30.0, "road")
 
 
 # ---- 土地被覆ラスタタイル（`/api/region/landcover-tiles`） ----

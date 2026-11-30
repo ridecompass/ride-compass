@@ -14,12 +14,11 @@ from datetime import datetime, timedelta
 import numpy as np
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
-from app.domain.geo import to_degrees
 from app.domain.hard_filters import HARD_FILTER_FACT_KEYS, hard_filtered
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
 from app.domain.road_classes import RoadClassDefinitions, class_columns, fact_keys, layer_columns
 from app.domain.search_graph import range_positions
-from app.domain.road_network import RoadNetwork, edge_key, key_row_ranges
+from app.domain.road_network import RoadNetwork
 from app.domain.time_frames import TimeFrame, frames_from
 from app.domain.time_zone import as_jst
 from app.domain.traffic_regulation import (
@@ -111,41 +110,6 @@ class TimedRegulations:
             key=key, masks=replace(base, excluded=full_excluded, cost_scale=full_scale, deciding_row=full_deciding),
             rows=self.rows, layers=layer_columns(self._definitions, {**facts, **classes}),
             timed=np.logical_or.reduce([kind_codes != 0 for kind_codes in timed.values()]))
-
-
-#: 最後に求めた道路網と、その規制の当たった行と、行ごとのその道の全区間の外接矩形（最小の経度・緯度、最大の経度・緯度の度）。道路網は
-#: 入れ替えのたびに別のオブジェクトになるので、同じオブジェクトなら求め直さない。
-_regulated: tuple[RoadNetwork, np.ndarray, np.ndarray] | None = None
-
-
-def _regulated_rows(network: RoadNetwork) -> tuple[np.ndarray, np.ndarray]:
-    global _regulated
-    cached = _regulated
-    if cached is not None and cached[0] is network:
-        return cached[1], cached[2]
-    rows = np.flatnonzero(np.asarray(network.edge_regulation_count) > 0)
-    way_of_row = np.asarray(network.edge_way_id)
-    ways, owner = np.unique(way_of_row[rows], return_inverse=True)
-    start, stop = key_row_ranges(network, edge_key(ways, np.zeros_like(ways)), edge_key(ways + 1, np.zeros_like(ways)))
-    counts = stop - start
-    members, offsets = range_positions(start, counts), np.cumsum(counts) - counts
-    bounds = np.zeros((len(rows), 4))
-    if len(rows):
-        bounds = to_degrees(np.column_stack([
-            np.minimum.reduceat(np.asarray(network.edge_min_lon_e7)[members], offsets),
-            np.minimum.reduceat(np.asarray(network.edge_min_lat_e7)[members], offsets),
-            np.maximum.reduceat(np.asarray(network.edge_max_lon_e7)[members], offsets),
-            np.maximum.reduceat(np.asarray(network.edge_max_lat_e7)[members], offsets),
-        ])[owner.reshape(-1)])
-    _regulated = (network, rows, bounds)
-    return rows, bounds
-
-
-def regulated_rows_within(network: RoadNetwork, min_lon: float, min_lat: float, max_lon: float, max_lat: float) -> np.ndarray:
-    """道の全区間の外接矩形が範囲に交わる道の、規制の当たった全部の区間の行（昇順）。範囲に掛かる道のフィーチャーは範囲の外の
-    区間ともつなぐ（`domain/road_features.py: map_edges`）ので、つなぎ方は範囲の外の区間の規制にも依る。"""
-    rows, bounds = _regulated_rows(network)
-    return rows[(bounds[:, 0] <= max_lon) & (bounds[:, 2] >= min_lon) & (bounds[:, 1] <= max_lat) & (bounds[:, 3] >= min_lat)]
 
 
 def regulation_variant(network: RoadNetwork, rows: np.ndarray, at: datetime) -> str:
