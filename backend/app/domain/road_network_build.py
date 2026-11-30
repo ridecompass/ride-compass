@@ -1,14 +1,10 @@
 """道の事実から、取込範囲全体の道路網の配列（`domain/road_network.py: RoadNetwork`）を組む。
 
 道の事実から安く導ける値は、ここで取込範囲全体について1回だけ求める: 区間と頂点の階級、端のそばの向きの欠け、
-形の外接矩形、道の向き、断面から決まる値（要約・点の間・標高の無い長さ・気圧を出す標高。勾配の規則は
+形の外接矩形、断面から決まる値（要約・点の間・標高の無い長さ・気圧を出す標高。勾配の規則は
 `domain/elevation_profile.py: interval_grade`の1つ）、断面から決まる材料（出どころが`profile`の勾配と登りの量。読み出した
-行列の列は値を持たず、ここで埋める）、数値の材料の平均、道1本の材料。ルート生成と地図（レンズ・区分の層・押した道の小窓）と派生データベースの書き出しは、
-ここで出した値を読み、要求の中で求め直さない。
-
-**道1本の材料は、区間の値を1つの集め方で道ごとに1回集める**（区間ごとに一番若い行の値を、道の向きに走った値
-（`along_way`）にして、区間の長さで重みを付けて集める）: 数値は値のある区間の平均、真偽と分類は区間の長さの和が一番長い値
-（同じ長さなら小さい値。真偽は1.0か0.0）。値の無い区間は数えず、どの区間にも値が無ければ値を持たない。
+行列の列は値を持たず、ここで埋める）、数値の材料の平均。ルート生成と地図（レンズ・区分の層・押した道の小窓）と派生データベースの
+書き出しは、ここで出した値を読み、要求の中で求め直さない。値は区間ごとに持ち、道1本にまとめた値は持たない。
 
 組む途中の列は書き先（`NetworkColumns`）が持ち、ここは区間を道の境目に揃えた束ごとに読んで書く——道路網の全区間の値を一度に
 メモリへ置かない。組み終えた列は、道を地図の場所の順に並べ替えて別の書き先へ写す（`domain/road_network.py`「行の並び」）。
@@ -30,10 +26,10 @@ from app.domain.elevation_profile import (
     profile_summaries,
 )
 from app.domain.geo import bearings_between, to_degrees
-from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG
+from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT
 from app.domain.place_cells import cells_of
 from app.domain.road_network import EDGE_POINT_RUNS, RoadNetwork, edge_key, is_edge_row_field
-from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions, run_starts
+from app.domain.search_graph import range_positions, run_starts
 from app.domain.traffic_regulation import SLOT_FIELDS, RegulationKind, invariant_slots, regulation_codes
 
 
@@ -148,8 +144,7 @@ def build_road_network(
     点は区間ごとに道の順方向に1回だけ、区間の行の順に隙間なく並べ、両向きの行が同じ点を指す。`numeric_values`の断面から
     決まる列と、端のそばの向きの欠けは、書いてある列の中で埋める。
 
-    区間は道の境目に揃えた束ごとに読んで書く——道1本の値と道の向きは束の中で決まる。勾配の分布だけは全区間から決まるので、
-    先に束ごとの重みを集めてから書く。"""
+    区間は道の境目に揃えた束ごとに読んで書く。勾配の分布だけは全区間から決まるので、先に束ごとの重みを集めてから書く。"""
     way = columns["edge_way_id"]
     edge_count = len(way)
     batches = _way_batches(way)
@@ -169,16 +164,12 @@ def build_road_network(
     node_rank = columns.fixed("node_max_rank", (len(columns["node_osm_id"]),), np.int8)
     derived = {name: columns.fixed(name, (edge_count,), dtype) for name, dtype in (
         *((name, np.int32) for name in ("edge_min_lon_e7", "edge_min_lat_e7", "edge_max_lon_e7", "edge_max_lat_e7")),
-        *((name, np.float32) for name in (*SUMMARY_COLUMNS, "edge_way_bearing_deg", "unknown_elevation_m",
-                                          "mean_elevation_m") if name != "average_grade"),
+        *((name, np.float32) for name in (*SUMMARY_COLUMNS, "unknown_elevation_m", "mean_elevation_m")
+          if name != "average_grade"),
         ("edge_span_start", np.int64), ("edge_span_count", np.int32))}
     spans_out = {name: columns.growing(name, dtype) for name, dtype in (
         ("span_length_m", np.float32), ("span_grade", np.float32), ("span_carries", np.bool_))}
     values = columns["numeric_values"]
-    codes = columns["categorical_codes"]
-    ways_out = {"way_osm_id": columns.growing("way_osm_id", np.int64),
-                "way_numeric_values": columns.growing("way_numeric_values", EDGE_VALUE_DTYPE, (len(numeric_ids),)),
-                "way_categorical_codes": columns.growing("way_categorical_codes", np.int16, (codes.shape[1],))}
     weighted, known_length = np.zeros(len(numeric_ids)), np.zeros(len(numeric_ids))
     span_count = 0
     shape_ends = _point_ends(shape_start, batches, len(columns["shape_lon_e7"]))
@@ -199,7 +190,6 @@ def build_road_network(
         local_tail, local_head = local[:b - a], local[b - a:]
         for name in ("edge_start_bearing_deg", "edge_end_bearing_deg"):
             columns[name][rows] = filled_bearings(columns[name][rows], lat, lon, local_tail, local_head)
-        derived["edge_way_bearing_deg"][rows] = _way_bearings(lat, lon, batch_way, forward, local_tail, local_head)
 
         s0 = int(shape_start[a])
         shape_starts = np.asarray(shape_start[rows][first_of_edge], dtype=np.int64) - s0
@@ -239,12 +229,9 @@ def build_road_network(
         known = ~np.isnan(batch_values)
         weighted += np.where(known, batch_values * length[:, None], 0.0).sum(axis=0)
         known_length += (known * length[:, None]).sum(axis=0)
-        for name, column in _way_values(batch_way, first_of_edge, forward, length, numeric_ids, batch_values,
-                                        summaries["elevation_loss_m"], codes[rows]).items():
-            ways_out[name].append(column)
         columns.settle()
 
-    for growing in (*spans_out.values(), *ways_out.values()):
+    for growing in spans_out.values():
         growing.close()
     means = np.divide(weighted, known_length, out=np.full(len(numeric_ids), np.nan), where=known_length > 0)
     _order_by_place(columns, ordered)
@@ -262,7 +249,7 @@ _NOT_ARRAYS = frozenset({"revision", "numeric_ids", "categorical_ids", "categori
 def _order_by_place(columns: NetworkColumns, ordered: NetworkColumns) -> None:
     """`columns`の区間の行（道・区間の番号順）を、道ごとにまとめたまま道の外接矩形の入る場所の升目（`domain/place_cells.py`）の
     順に並べ替えて`ordered`へ写し、升目ごとの行の範囲と区間の鍵の昇順の索引を書く。区間の行ごとの点（`EDGE_POINT_RUNS`）は
-    道ごとのかたまりのまま並べ直す。ほかの列（頂点・道1本の値・規制）は行の意味が変わらないので、そのまま写す。"""
+    道ごとのかたまりのまま並べ直す。ほかの列（頂点・規制）は行の意味が変わらないので、そのまま写す。"""
     way = columns["edge_way_id"]
     way_first = np.flatnonzero(run_starts(np.asarray(way)))
     old_batches = _way_batches(way)
@@ -399,50 +386,3 @@ def along_way(material_id: str, values: np.ndarray, forward: np.ndarray, elevati
     if material_id == ELEVATION_GAIN_PER_KM:
         return np.where(forward, values, per_km(elevation_loss_m, distance_m))
     return values
-
-
-def _way_values(edge_way_id: np.ndarray, first_of_edge: np.ndarray, edge_forward: np.ndarray, distance_m: np.ndarray,
-                numeric_ids: tuple[str, ...], numeric_values: np.ndarray, elevation_loss_m: np.ndarray,
-                categorical_codes: np.ndarray) -> dict[str, Any]:
-    """道1本の値の欄（`RoadNetwork`の`way_*`。道の番号の昇順）。区間ごとに一番若い行の、道の向きに走った値を集める。"""
-    edges = np.flatnonzero(first_of_edge)
-    owner_first = run_starts(edge_way_id[edges])
-    owner = np.cumsum(owner_first) - 1
-    count = int(owner_first.sum())
-    length = distance_m[edges]
-    numeric = np.full((count, numeric_values.shape[1]), np.nan, dtype=EDGE_VALUE_DTYPE)
-    for column, material_id in enumerate(numeric_ids):
-        values = along_way(material_id, numeric_values[edges, column], edge_forward[edges], elevation_loss_m[edges], length)
-        known = ~np.isnan(values)
-        weight = np.bincount(owner[known], weights=length[known], minlength=count)
-        if (spec := MATERIAL_CATALOG.get(material_id)) is not None and spec.dtype == "boolean":
-            # 1.0の区間の長さの和が0.0の区間の長さの和より長ければ1.0（同じなら小さい値の0.0）。
-            true_length = np.bincount(owner[known], weights=length[known] * (values[known] == 1.0), minlength=count)
-            gathered = (2 * true_length > weight).astype(np.float64)
-        else:
-            # 重みの無い（空の）bincount は整数で返るので、浮動小数にしてから割る。
-            gathered = np.bincount(owner[known], weights=values[known] * length[known], minlength=count).astype(np.float64)
-            np.divide(gathered, weight, out=gathered, where=weight > 0)
-        numeric[:, column] = np.where(weight > 0, gathered, np.nan)
-    codes = np.zeros((count, np.shape(categorical_codes)[1]), dtype=np.int16)
-    for column in range(codes.shape[1]):
-        values = np.asarray(categorical_codes[edges, column], dtype=np.int64)
-        known = values != 0
-        # 道と値の組ごとの長さの和を、道ごとに長い順に並べ、道ごとの先頭（一番長い値）を採る。
-        pairs, inverse = np.unique(owner[known] * 2**16 + values[known], return_inverse=True)
-        sums = np.bincount(inverse, weights=length[known])
-        longest = np.lexsort((-sums, pairs // 2**16))
-        longest = longest[run_starts(pairs[longest] // 2**16)]
-        codes[pairs[longest] // 2**16, column] = pairs[longest] % 2**16
-    return {"way_osm_id": np.asarray(edge_way_id[edges][owner_first], dtype=np.int64), "way_numeric_values": numeric,
-            "way_categorical_codes": codes}
-
-def _way_bearings(node_lat: np.ndarray, node_lon: np.ndarray, way: np.ndarray, forward: np.ndarray,
-                  edge_from: np.ndarray, edge_to: np.ndarray) -> np.ndarray:
-    """区間の行ごとの、その道の順方向の始点（一番若い区間の始まり）から終点（一番後の区間の終わり）を見た方位。"""
-    first_of_way = run_starts(way)
-    first = np.flatnonzero(first_of_way)
-    last = np.r_[first[1:], len(way)][:len(first)] - 1
-    tail = np.where(forward[first], edge_from[first], edge_to[first])
-    head = np.where(forward[last], edge_to[last], edge_from[last])
-    return bearings_between(node_lat[tail], node_lon[tail], node_lat[head], node_lon[head])[np.cumsum(first_of_way) - 1]

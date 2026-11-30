@@ -49,8 +49,8 @@ def road_network(
     `oneway`の区間は始点→終点の向きだけを、`backward`の区間は終点→始点の向きだけを持つ。`elevation_of`（区間 → (始点, 終点)の標高m）の区間だけ標高を持ち、
     ほかは標高も勾配の値も無い。`numeric`・`categorical`は材料のid → 行ごとの値。集まる道の本数は、区間の端として
     現れる回数。
-    `regulations`は区間に当たった交通規制（省くとどの区間にも当たらない）。`categorical`に規制の種類の材料のidを名指すと、その列は
-    渡した値の代わりに、当たった規制の時刻で変わらない値を持つ。"""
+    `regulations`は区間に当たった交通規制（省くとどの区間にも当たらない）。`regulations`を渡すと、`categorical`に名指した規制の種類の
+    材料の列は、渡した値の代わりに、当たった規制の時刻で変わらない値を持つ。"""
     node_ids = np.array(sorted({osm for pair in segments.values() for osm in pair}), dtype=np.int64)
     row_of = {int(osm): i for i, osm in enumerate(node_ids)}
     lat = np.array([coordinates[int(osm)][0] for osm in node_ids], dtype=np.float64)
@@ -85,7 +85,7 @@ def road_network(
     regulation_fields, regulation_codes = regulation_arrays(
         rows.way, rows.segment, rows.forward, regulations or NetworkRegulations.none())
     for kind, codes in regulation_codes.items():
-        if kind.value in classes:
+        if regulations is not None and kind.value in classes:
             classes[kind.value] = CategoricalColumn(codes, REGULATION_VOCABS[kind])
 
     columns = MemoryColumns()

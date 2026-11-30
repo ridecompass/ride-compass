@@ -62,8 +62,8 @@ class FakeRegionService:
         self.tile_request = (layer.name, z, x, y)
         return self._tile_bytes
 
-    async def roads_at(self, lon, lat, z, radius_m):
-        self.roads_request = (lon, lat, z, radius_m)
+    async def roads_at(self, lon, lat, z, radius_m, frame, time_frames):
+        self.roads_request = (lon, lat, z, radius_m, frame)
         return self._roads
 
 class FakeRoadInspector:
@@ -73,17 +73,15 @@ class FakeRoadInspector:
         self._result = result
         self.request = None
 
-    async def inspect(self, osm_way_id, feature_key, tile, bearing_deg, lens_id, frame, wind, speed_kmh, cost_preference,
-                      settings):
-        self.request = (osm_way_id, feature_key, tile, bearing_deg, lens_id, frame, wind, speed_kmh, cost_preference)
+    async def inspect(self, feature_key, bearing_deg, lens_id, frame, wind, speed_kmh, cost_preference, settings):
+        self.request = (feature_key, bearing_deg, lens_id, frame, wind, speed_kmh, cost_preference)
         return self._result
 
 
-#: 道の窓の要求が必ず運ぶもの（押した道・押したフィーチャー・押したタイル・走行方位・想定速度）。
-INSPECTED = {"osm_way_id": 12345, "feature_key": "12345-0", "z": 14, "x": 14551, "y": 6447, "bearing_deg": 90.0,
-             "speed_kmh": 20.0}
+#: 道の窓の要求が必ず運ぶもの（押したフィーチャー・走行方位・想定速度）。
+INSPECTED = {"feature_key": "12345-0", "bearing_deg": 90.0, "speed_kmh": 20.0}
 #: 押した所に近い道の要求。
-PRESSED = {"longitude": 139.70, "latitude": 35.68, "z": 14, "radius_m": 30.0}
+PRESSED = {"longitude": 139.70, "latitude": 35.68, "z": 14, "radius_m": 30.0, "frame": "road"}
 
 
 @pytest.mark.parametrize(
@@ -122,8 +120,6 @@ def test_region_tiles_hand_the_services_mvt_over(override_dependency, path, requ
         (f"/api/region/point-tiles/{POINT_LAYER}/14/{2**14}/6447.pbf", None),
         (f"/api/region/landcover-tiles/{LANDCOVER_TILE_MAX_ZOOM + 1}/1/1.png", None),
         (f"/api/region/landcover-tiles/10/{2**10}/403.png", None),
-        ("/api/region/road-inspector", {**INSPECTED, "z": ROAD_TILE_MAX_ZOOM + 1}),
-        ("/api/region/road-inspector", {**INSPECTED, "x": 2**14}),
         ("/api/region/road-inspector", {**INSPECTED, "bearing_deg": 360.0}),
         ("/api/region/road-inspector", {**INSPECTED, "speed_kmh": 0.0}),
         ("/api/region/roads-at", {**PRESSED, "z": ROAD_TILE_MIN_ZOOM - 1}),
@@ -187,7 +183,7 @@ def test_the_road_tile_hands_the_frame_of_the_departure_over(override_dependency
 
 
 def test_region_road_inspector_hands_the_pressed_feature_and_the_maps_conditions_over(override_dependency):
-    """押した道・フィーチャー・タイルと、地図が指定している走行方位・塗っているレンズ・時刻・風を読むか・想定速度・利用者の値が
+    """押したフィーチャーと、地図が指定している走行方位・塗っているレンズ・時刻・風を読むか・想定速度・利用者の値が
     サービスへ渡り、その結果が応答になる。
 
     条件が届かないと、1本の道が往復2方向で違う値を持つレンズを地図と同じ値で出せない。フィーチャーが届かないと、押した物とは
@@ -206,14 +202,14 @@ def test_region_road_inspector_hands_the_pressed_feature_and_the_maps_conditions
     assert response.status_code == 200
     assert response.json() == result.model_dump()
     assert fake.request == (
-        12345, "12345-0", (14, 14551, 6447), 90.0, "stopping", "v1-2026092109", False, 20.0,
+        "12345-0", 90.0, "stopping", "v1-2026092109", False, 20.0,
         CostPreference(strength=2.0),
     )
 
 
 def test_region_roads_at_hands_the_pressed_place_over(override_dependency):
-    """押した所・地図のズーム・拾う距離がサービスへ渡り、近い順の道が応答になる。"""
-    roads = [RoadAt(properties={"feature_key": "1", "osm_way_id": 1}, shape=[(139.70, 35.68), (139.71, 35.68)],
+    """押した所・地図のズーム・拾う距離・地図が塗っているコマの印がサービスへ渡り、近い順の道が応答になる。"""
+    roads = [RoadAt(properties={"feature_key": "1-0"}, layers={"k": "v"}, shape=[(139.70, 35.68), (139.71, 35.68)],
                     travel_along=True, travel_against=False)]
     fake = FakeRegionService(roads=roads)
     override_dependency(get_region_service, lambda: fake)
@@ -222,7 +218,7 @@ def test_region_roads_at_hands_the_pressed_place_over(override_dependency):
 
     assert response.status_code == 200
     assert response.json() == [road.model_dump(mode="json") for road in roads]
-    assert fake.roads_request == (139.70, 35.68, 14, 30.0)
+    assert fake.roads_request == (139.70, 35.68, 14, 30.0, "road")
 
 
 # ---- 土地被覆ラスタタイル（`/api/region/landcover-tiles`） ----

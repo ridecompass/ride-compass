@@ -16,7 +16,7 @@ import { inspectorResult, lensDirection, RIDE, serveInspector } from "@/testing/
 import { costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
 import materialCatalog from "@/types/generated/material-catalog.json";
 import RoadInspectorPopup from "./RoadInspectorPopup";
-import type { RoadSurfacePopupProperties } from "./roadFacts";
+import type { RoadAtProperties } from "./roadFacts";
 
 /** 路面の種類の項目名と、呼び名を持つ値の1つ（書き写さず材料カタログから引く）。 */
 const SURFACE = materialCatalog.find((material) => material.material_id === "surface")!;
@@ -25,13 +25,12 @@ const [SURFACE_VALUE, SURFACE_LABEL] = Object.entries(SURFACE.value_labels ?? {}
 )!;
 
 /** 路面の種類を持つ1本の道。 */
-const SURFACED_ROAD: RoadSurfacePopupProperties = {
-  osm_way_id: 1,
-  feature_key: "1",
+const SURFACED_ROAD: RoadAtProperties = {
+  feature_key: "1-0",
   surface: SURFACE_VALUE,
 };
 
-function renderPopup(properties: RoadSurfacePopupProperties = SURFACED_ROAD) {
+function renderPopup(properties: RoadAtProperties = SURFACED_ROAD) {
   return render(<RoadInspectorPopup properties={properties} track={null} {...RIDE} />);
 }
 
@@ -150,12 +149,13 @@ describe("道の識別子", () => {
   // 一般の利用者には読めない値なので既定では出さず、デバッグログONなら地図で押した1本をそのままbackendの調査へ渡せるように出す。
   it.each([
     [false, []],
-    [true, ["OSM way id: 4242"]],
+    [true, ["フィーチャーの鍵: 4242-0-3"]],
   ])("デバッグログが%sなら、出すのは%j", (debug, shown) => {
     setDebugEnabled(debug);
-    renderPopup({ osm_way_id: 4242 });
+    serveInspector(inspectorResult());
+    renderPopup({ feature_key: "4242-0-3" });
 
-    expect(screen.queryAllByText(/OSM way id/).map((element) => element.textContent)).toEqual(shown);
+    expect(screen.queryAllByText(/フィーチャーの鍵/).map((element) => element.textContent)).toEqual(shown);
     setDebugEnabled(false);
   });
 });

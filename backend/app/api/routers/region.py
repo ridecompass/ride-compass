@@ -1,7 +1,6 @@
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import model_validator
 
 from app.api.dependencies import (
     get_road_inspector_service,
@@ -31,7 +30,6 @@ from app.domain.region import (
     RoadSurfaceTileZoom,
     RoadTileZoom,
     TileIndex,
-    check_tile_index,
 )
 from app.infrastructure.media_types import PNG_CONTENT_TYPE
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
@@ -147,13 +145,9 @@ async def region_lens_tile(
 
 
 class RoadInspectorRequest(CostPreferenceRequest):
-    osm_way_id: int
-    # クリックされたフィーチャーの識別子（路面タイルが焼く`feature_key`）。区間で焼くズームでは区間、道1本で焼くズームでは道1本を指す。
+    # 押したフィーチャーの識別子（押した所に近い道の口が返した`feature_key`。同じ道の続いた区間の範囲）。その道と範囲の区間で値を
+    # 求める。
     feature_key: str
-    # 押したタイル。地図は既に知っており、way idから逆算するより確かで、地図のレンズと同じタイルの組み立てで値を求められる。
-    z: RoadTileZoom
-    x: TileIndex
-    y: TileIndex
     # レンズの値は向き・時刻（風）・速さで決まる。地図のレンズの要求と同じ値を送る（時刻はレンズのコマの印。省くと今）。
     # **1本の道は往復2方向で値が違う**ので、両方の向きを返し、地図がいまの走行方位で塗っている向きを示す。走行方位を省くと
     # （ルートの前の地図）、どちら向きに走るか決まらないので、きつい向きを示す。
@@ -166,19 +160,16 @@ class RoadInspectorRequest(CostPreferenceRequest):
     wind: bool = True
     speed_kmh: AssumedSpeedKmh
 
-    @model_validator(mode="after")
-    def _check_tile_index(self) -> "RoadInspectorRequest":
-        check_tile_index(self.z, self.x, self.y)
-        return self
-
 
 class RoadsAtRequest(StrictModel):
     longitude: Longitude
     latitude: Latitude
-    # 地図の今の倍率を、路面タイルのズームへ丸めた値。返す道の単位（区間か道1本か）をタイルと同じにする。
+    # 地図の今の倍率を、路面タイルのズームへ丸めた値。返す道を、そのズームの路面タイルと同じ選び方で選ぶ。
     z: RoadTileZoom
     # 拾う距離。地図が指の幅を今の倍率で m に直して送る。
     radius_m: RoadsAtRadiusM
+    # 地図が今塗っている路面タイルのコマの印（路面タイルの`frame`と同じ）。省くと時刻で変わらない規制だけで層の値を求める。
+    frame: TimeFrameKey | None = None
 
 
 @router.get("/api/region/time-frames")
@@ -193,11 +184,13 @@ async def region_roads_at(
     body: RoadsAtRequest,
     http_request: Request,
     region_service: RegionService = Depends(get_region_service),
+    time_frames: TimeFrameService = Depends(get_time_frame_service),
 ) -> list[RoadAt]:
-    """押した所に近い道のフィーチャー（近い順）。プロパティはズーム`z`の路面タイルと同じで、地図は道のタイルを読まずに
-    道の小窓を開ける。押した位置を URL に残さないよう POST で受ける。"""
+    """押した所に近い道のフィーチャー（近い順）。フィーチャーはズーム`z`の路面タイルと同じ選び方の区間をつなぎ、地図の線の層の値は
+    コマの印`frame`の時刻で求めるので、地図は道のタイルを読まずに道の小窓を開ける。今の一覧に無い印は409。押した位置を URL に
+    残さないよう POST で受ける。"""
     enforce_rate_limit(http_request, "roads-at", settings.roads_at_rate_limit_per_minute)
-    return await region_service.roads_at(body.longitude, body.latitude, body.z, body.radius_m)
+    return await region_service.roads_at(body.longitude, body.latitude, body.z, body.radius_m, body.frame, time_frames)
 
 
 @router.post("/api/region/road-inspector")
@@ -206,13 +199,13 @@ async def region_road_inspector(
     http_request: Request,
     road_inspector: RoadInspectorService = Depends(get_road_inspector_service),
 ) -> RoadInspection | None:
-    """道の窓。押した道（osm_way_id）の一次属性（highway/tags）と、押したフィーチャー（その倍率で地図が塗る区間か道1本）の
-    レンズの値（地図のレンズ`/api/region/lens-tiles`と同じ値を両方の向きで）。道はosm_way_idの完全一致で引く（交差点付近での
-    取り違え対策）。見つからなければnull。
+    """道の窓。押したフィーチャー（押した線の区間）の道の一次属性（highway/tags）と、その区間のレンズの値（地図のレンズ
+    `/api/region/lens-tiles`と同じ区間ごとの値を両方の向きで）。道は鍵の道の番号の完全一致で引く（交差点付近での取り違え対策）。
+    見つからなければnull。
     """
     # 道を押すたびの単発リクエストなので、タイル向けの上限を流用せず専用の上限を使う。
     enforce_rate_limit(http_request, "road-inspector", settings.road_inspector_rate_limit_per_minute)
     return await road_inspector.inspect(
-        body.osm_way_id, body.feature_key, (body.z, body.x, body.y), body.bearing_deg, body.lens_id, body.frame, body.wind,
-        body.speed_kmh, body.cost_preference, body.settings,
+        body.feature_key, body.bearing_deg, body.lens_id, body.frame, body.wind, body.speed_kmh, body.cost_preference,
+        body.settings,
     )

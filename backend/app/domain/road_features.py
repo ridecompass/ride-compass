@@ -1,24 +1,27 @@
-"""地図のフィーチャー（路面タイルの`feature_key`の単位。区間で塗るズームは区間、それより引いたズームは道1本）の選び方と形と、
-道路網の配列の行と材料と、地図の線の層の値。路面タイル・レンズ・押した所の道・派生データベースの書き出しは、どれもここで選んだ
-フィーチャーを読み、単位の決め方を別に持たない。
+"""地図のフィーチャー（同じ道の続いた区間をつないだもの）の選び方とつなぎ方と鍵と形と、道路網の配列の行と材料と、地図の線の層の値。
+路面タイル・レンズ・押した所の道はどれもここで区間を選んでつなぎ、単位の決め方を別に持たない。派生データベースの書き出しは、ここの
+区間ごとのフィーチャー（`edge_features`）を1行ずつ読む（つながない）。
 
-材料は道の向き（形の始点から終点）に走った値にそろえる（`domain/road_network_build.py: along_way`）。区間のフィーチャーは
-区間の一番若い行（順方向の行。逆向きにしか走れない一方通行は逆向きの行）、道1本のフィーチャーは道の値の行
-（`RoadNetwork`の`way_*`）を読む。
+フィーチャーは同じ道の続いた区間（区間番号が1ずつ続く）。値は区間ごとに求め、読み手が載せる値が全部同じ隣り合う区間を1本に
+つなぐ（`map_features`）——何の値が同じならつなぐかだけを読み手が渡し、どのズームでも同じ決まりでつなぐ。道1本にまとめた値は
+持たない（まとめると、一部の区間の値が道全体に広がるか、ほかの区間に薄まって消える）。
+
+材料は道の向き（形の始点から終点）に走った値にそろえる（`domain/road_network_build.py: along_way`）。区間の値は、区間の一番若い
+行（順方向の行。逆向きにしか走れない一方通行は逆向きの行）を読む。
 """
 
-from collections.abc import Iterable, Sequence
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import cast
 from datetime import datetime
+from typing import cast
 
 import numpy as np
 import shapely
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.feature_materials import FeatureMaterials
-from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m, km_per_degree_longitude, to_degrees
-from app.domain.graph import edge_feature_key
+from app.domain.geo import KM_PER_DEGREE_LATITUDE, km_per_degree_longitude, to_degrees
 from app.domain.material_catalog import HIGHWAY, ONEWAY
 from app.domain.hard_filters import HARD_FILTER_PROPERTY, hard_filter_column, hard_filtered
 from app.domain.legal_rules import SLOW_ZONE_KEY
@@ -29,11 +32,10 @@ from app.domain.road_classes import (
     class_material_id,
     layer_columns,
 )
-from app.domain.region import EDGE_UNIT_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS
-from app.domain.search_graph import range_positions
-from app.domain.road_network import RoadNetwork, edge_key, key_row_ranges, positions_in, rows_in_bbox
+from app.domain.region import ROAD_SURFACE_TILE_HIGHWAYS
+from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_key, key_row_ranges
 from app.domain.road_network_build import along_way
-from app.domain.search_graph import EDGE_VALUE_DTYPE
+from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import regulation_codes_at
 from app.domain.traffic_regulation import BICYCLE_PROHIBITED, DIRECTED_REGULATION_KINDS, REGULATION_VOCABS, RegulationKind
@@ -48,69 +50,129 @@ ONE_WAY_AGAINST = "against"
 HIGHWAY_PROPERTY = "osm-highway"
 
 
+#: フィーチャーの鍵（同じ道の続いた区間）の形。区間の鍵（`domain/graph.py: edge_id_of`）と違い向きを持たない——タイルの線は区間を
+#: 往復で共有する。桁は、配列の区間の鍵へ詰められる番号の桁までしか読まない。
+_FEATURE_KEY_PATTERN = re.compile(
+    rf"^(?P<way>\d{{1,{len(str(MAX_KEYED_WAY))}}})-(?P<first>\d{{1,{len(str(MAX_KEYED_SEGMENT))}}})"
+    rf"(?:-(?P<last>\d{{1,{len(str(MAX_KEYED_SEGMENT))}}}))?$")
+
+
+def feature_key_of(osm_way_id: int, first_segment: int, last_segment: int) -> str:
+    """道`osm_way_id`の区間`first_segment`から`last_segment`までをつないだフィーチャーの鍵。1区間なら`道-区間`。"""
+    if first_segment == last_segment:
+        return f"{osm_way_id}-{first_segment}"
+    return f"{osm_way_id}-{first_segment}-{last_segment}"
+
+
+def parse_feature_key(key: str) -> tuple[int, int, int] | None:
+    """`feature_key_of`の逆（`(osm_way_id, 始まりの区間, 終わりの区間)`）。形が違うか、番号が配列の区間の鍵へ詰められる上限
+    （`domain/road_network.py: MAX_KEYED_WAY`・`MAX_KEYED_SEGMENT`）を超えるか、終わりが始まりより前ならNone。"""
+    match = _FEATURE_KEY_PATTERN.match(key)
+    if match is None:
+        return None
+    way, first = int(match["way"]), int(match["first"])
+    last = first if match["last"] is None else int(match["last"])
+    if way > MAX_KEYED_WAY or last > MAX_KEYED_SEGMENT or first > last:
+        return None
+    return way, first, last
+
+
 @dataclass(frozen=True)
 class MapFeatures:
-    """地図のフィーチャーの並び（鍵と、道・区間の番号。道1本のフィーチャーの区間の番号はNone）と、形を組む区間の行。"""
+    """地図のフィーチャーの並び: 鍵（`feature_key_of`）と、道の番号と、始まり・終わりの区間の番号と、形を組む
+    区間の行。"""
 
     keys: tuple[str, ...]
-    way_ids: tuple[int, ...]
-    segment_indexes: tuple[int | None, ...]
-    #: 形を組む区間の一番若い行（フィーチャーの順。道1本のフィーチャーはその道の全区間を区間の順に）と、行ごとのフィーチャーの添字。
+    way_ids: np.ndarray  # int64
+    first_segments: np.ndarray  # int64
+    last_segments: np.ndarray  # int64
+    #: フィーチャーの区間の一番若い行（フィーチャーの順、フィーチャーの中は区間の順）と、行ごとのフィーチャーの添字。
     shape_rows: np.ndarray
     shape_owner: np.ndarray
 
     def __len__(self) -> int:
         return len(self.keys)
 
-    def take(self, picked: Sequence[int]) -> "MapFeatures":
+    def take(self, picked: Sequence[int] | np.ndarray) -> "MapFeatures":
         """フィーチャーの添字`picked`の順に並べたもの。"""
         at = np.asarray(picked, dtype=np.int64)
         start = np.searchsorted(self.shape_owner, at, side="left")
         counts = np.searchsorted(self.shape_owner, at, side="right") - start
-        return MapFeatures(tuple(self.keys[i] for i in picked), tuple(self.way_ids[i] for i in picked),
-                           tuple(self.segment_indexes[i] for i in picked), self.shape_rows[range_positions(start, counts)],
+        return MapFeatures(tuple(self.keys[i] for i in at.tolist()), self.way_ids[at], self.first_segments[at],
+                           self.last_segments[at], self.shape_rows[range_positions(start, counts)],
                            np.repeat(np.arange(len(at), dtype=np.int64), counts))
 
 
-def map_features(network: RoadNetwork, z: int, rows: np.ndarray) -> MapFeatures:
-    """区間の行`rows`（どちらの向きの行でもよい）の区間を含むフィーチャー（区間の順）。ズーム`z`が`EDGE_UNIT_MIN_ZOOM`以上なら
-    区間、それより引いたズームは道1本（範囲の外の区間も含めた道の全区間。どのタイルから見ても道1本の形と値が同じ）。
-    `ROAD_SURFACE_TILE_HIGHWAYS`に載るズームは、そこに書いた道の種別の道だけ。"""
-    first = network.edge_first_rows
-    starts = np.unique(first[np.searchsorted(first, np.asarray(rows, dtype=np.int64), side="right") - 1])
-    way_of_row = np.asarray(network.edge_way_id)
-    if z >= EDGE_UNIT_MIN_ZOOM:
-        ways, segments = way_of_row[starts].tolist(), np.asarray(network.edge_segment)[starts].tolist()
-        return MapFeatures(tuple(edge_feature_key(way, segment) for way, segment in zip(ways, segments, strict=True)),
-                           tuple(ways), tuple(segments), starts, np.arange(len(starts), dtype=np.int64))
-    ways = np.unique(way_of_row[starts])
-    if (drawn := ROAD_SURFACE_TILE_HIGHWAYS.get(z)) is not None:
-        ways = ways[_has_highway(network, ways, drawn)]
-    start, stop = _row_ranges(network, ways, np.full(len(ways), -1, dtype=np.int64))
-    low, high = np.searchsorted(first, start), np.searchsorted(first, stop)
-    return MapFeatures(tuple(str(way) for way in ways.tolist()), tuple(ways.tolist()), (None,) * len(ways),
-                       first[range_positions(low, high - low)], np.repeat(np.arange(len(ways), dtype=np.int64), high - low))
+def _features(ways: np.ndarray, first: np.ndarray, last: np.ndarray, shape_rows: np.ndarray,
+              shape_owner: np.ndarray) -> MapFeatures:
+    return MapFeatures(tuple(feature_key_of(*ids) for ids in zip(ways.tolist(), first.tolist(), last.tolist(), strict=True)),
+                       ways, first, last, shape_rows, shape_owner)
+
+
+def edge_features(network: RoadNetwork, rows: np.ndarray) -> MapFeatures:
+    """区間の一番若い行`rows`の、区間ごとのフィーチャー（`rows`の順）。"""
+    rows = np.asarray(rows, dtype=np.int64)
+    segments = np.asarray(network.edge_segment)[rows].astype(np.int64)
+    return _features(np.asarray(network.edge_way_id)[rows].astype(np.int64), segments, segments, rows,
+                     np.arange(len(rows), dtype=np.int64))
 
 
 def drawn_rows(network: RoadNetwork, z: int, rows: np.ndarray) -> np.ndarray:
-    """区間の行`rows`のうち、ズーム`z`の路面タイルが描く道（`ROAD_SURFACE_TILE_HIGHWAYS`）の行。"""
+    """区間の行`rows`のうち、ズーム`z`の路面タイルが描く道の種別（`ROAD_SURFACE_TILE_HIGHWAYS`。材料`highway`）の行。"""
     if (drawn := ROAD_SURFACE_TILE_HIGHWAYS.get(z)) is None:
         return rows
-    return rows[_has_highway(network, np.asarray(network.edge_way_id)[rows], drawn)]
-
-
-def _has_highway(network: RoadNetwork, ways: np.ndarray, highways: tuple[str, ...]) -> np.ndarray:
-    """道の番号`ways`ごとに、道の種別（材料`highway`）が`highways`のどれかか。道の値の行が無い道は種別が分からないので外す。"""
     column = network.categorical_ids.index(HIGHWAY)
-    picked = np.isin(np.asarray(network.categorical_vocab[column], dtype=object), highways)
-    rows = positions_in(np.asarray(network.way_osm_id), ways)
-    return (rows >= 0) & picked[network.way_categorical_codes[np.maximum(rows, 0), column]]
+    picked = np.isin(np.asarray(network.categorical_vocab[column], dtype=object), drawn)
+    return rows[picked[np.asarray(network.categorical_codes[rows, column], dtype=np.int64)]]
 
 
-def map_features_in(network: RoadNetwork, z: int, min_lon: float, min_lat: float, max_lon: float,
-                    max_lat: float) -> MapFeatures:
-    """区間の形の外接矩形が範囲に重なる区間を含む、ズーム`z`のフィーチャー（`map_features`）。"""
-    return map_features(network, z, rows_in_bbox(network, min_lon, min_lat, max_lon, max_lat))
+def _range_edges(network: RoadNetwork, ways: np.ndarray, first_segments: np.ndarray,
+                 last_segments: np.ndarray) -> np.ndarray:
+    """道`ways`ごとの、区間`first_segments`から`last_segments`までのうち配列にある区間の一番若い行（道の並びの順、道の中は区間の
+    順）。"""
+    start, stop = key_row_ranges(network, edge_key(ways, first_segments), edge_key(ways, last_segments + 1))
+    first = network.edge_first_rows
+    low, high = np.searchsorted(first, start), np.searchsorted(first, stop)
+    return first[range_positions(low, high - low)]
+
+
+def map_edges(network: RoadNetwork, z: int, rows: np.ndarray, *, whole_ways: bool) -> tuple[MapFeatures, np.ndarray]:
+    """区間の行`rows`（どちらの向きの行でもよい。昇順）のうちズーム`z`で描く行（`drawn_rows`）の区間ごとのフィーチャー（同じ道の
+    区間は続いて区間の順）と、区間ごとに`rows`の区間か。`whole_ways`ならその区間の道の全区間を選ぶ——つないだフィーチャー
+    （`map_features`）の鍵と形が、どの範囲から選んでも同じになる。偽なら`rows`の区間だけで、範囲の端でフィーチャーが切れる。"""
+    rows = drawn_rows(network, z, np.asarray(rows, dtype=np.int64))
+    first = network.edge_first_rows
+    touched_edges = np.unique(first[np.searchsorted(first, rows, side="right") - 1])
+    if not whole_ways:
+        return edge_features(network, touched_edges), np.ones(len(touched_edges), dtype=bool)
+    ways = np.unique(np.asarray(network.edge_way_id)[rows]).astype(np.int64)
+    edges = _range_edges(network, ways, np.zeros_like(ways), np.full_like(ways, MAX_KEYED_SEGMENT))
+    return edge_features(network, edges), np.isin(edges, touched_edges)
+
+
+def map_features(edges: MapFeatures, touched: np.ndarray, values: np.ndarray,
+                 kept: np.ndarray | None = None) -> tuple[MapFeatures, np.ndarray]:
+    """区間ごとのフィーチャー`edges`（`map_edges`の並び）のうち`kept`の区間（省くと全部）を、同じ道で区間番号が続き、区間ごとの
+    値の行`values`（`(区間, 値)`。NaNどうしは同じ値とみなす）が全部同じ隣り合う区間どうし1本につないだフィーチャーのうち、
+    `touched`の区間を含むものと、フィーチャーごとの始まりの区間の`edges`の中の添字（つないだ区間の値はどれも同じなので、
+    フィーチャーの値はその区間の値で読む）。読み手は、自分が載せる値を`values`に渡す。"""
+    picked = np.arange(len(edges), dtype=np.int64) if kept is None else np.flatnonzero(kept)
+    if not len(picked):
+        empty = np.zeros(0, dtype=np.int64)
+        return _features(empty, empty, empty, empty, empty), empty
+    ways, segments = edges.way_ids[picked], edges.first_segments[picked]
+    rows = np.asarray(values, dtype=np.float64)[picked]
+    same = (rows[1:] == rows[:-1]) | (np.isnan(rows[1:]) & np.isnan(rows[:-1]))
+    starts = np.r_[True, ~((ways[1:] == ways[:-1]) & (segments[1:] == segments[:-1] + 1) & same.all(axis=1))]
+    owner = np.cumsum(starts) - 1
+    first = np.flatnonzero(starts)
+    last = np.r_[first[1:], len(picked)] - 1
+    reached = np.bincount(owner, weights=np.asarray(touched, dtype=np.float64)[picked], minlength=len(first)) > 0
+    shown = reached[owner]
+    runs = np.flatnonzero(reached)
+    return (_features(ways[first[runs]], segments[first[runs]], segments[last[runs]], edges.shape_rows[picked[shown]],
+                      (np.cumsum(reached) - 1)[owner[shown]]),
+            picked[first[runs]])
 
 
 def _feature_points(network: RoadNetwork, features: MapFeatures) -> tuple[np.ndarray, np.ndarray]:
@@ -121,7 +183,7 @@ def _feature_points(network: RoadNetwork, features: MapFeatures) -> tuple[np.nda
 
 
 def feature_lines(network: RoadNetwork, features: MapFeatures) -> np.ndarray:
-    """フィーチャーごとの線（経度・緯度、道の順方向。道1本のフィーチャーは区間の形を区間の順につないだもの）の LineString の列。"""
+    """フィーチャーごとの線（経度・緯度、道の順方向。区間の形を区間の順につないだもの）の LineString の列。"""
     if not len(features):
         return np.empty(0, dtype=object)
     points, owner = _feature_points(network, features)
@@ -130,83 +192,60 @@ def feature_lines(network: RoadNetwork, features: MapFeatures) -> np.ndarray:
                                           indices=owner))
 
 
-def routable_features(network: RoadNetwork, features: MapFeatures) -> MapFeatures:
-    """フィーチャー`features`のうち、0次ハードフィルタに当たらない（生成が通りうる）もの。時刻で変わる事実は、時刻で変わらない
-    規制だけで見る。レンズと押した道は、生成が通らない道の値を出さない（路面タイルは通れない道の印を描くので絞らない）。"""
-    materials = feature_materials(network, features.keys, *feature_rows(network, features.way_ids, features.segment_indexes))
+def routable(materials: FeatureMaterials) -> np.ndarray:
+    """フィーチャーの材料`materials`ごとに、0次ハードフィルタに当たらない（生成が通りうる）か。時刻で変わる事実は、時刻で変わらない
+    規制だけで見る。レンズと押した道は、生成が通らない区間の値を出さない（路面タイルは通れない道の印を描くので絞らない）。"""
     n = len(materials)
-    return features.take(np.flatnonzero(~hard_filtered(ColumnsOrEmpty(materials.columns, n, EMPTY_ROAD_CLASSES), n)).tolist())
+    return ~hard_filtered(ColumnsOrEmpty(materials.columns, n, EMPTY_ROAD_CLASSES), n)
 
 
-def map_features_near(network: RoadNetwork, z: int, lon: float, lat: float, radius_m: float, limit: int) -> MapFeatures:
-    """押した所`(lon, lat)`から`radius_m`以内の、ズーム`z`の生成が通りうるフィーチャー（`routable_features`）を、近い順（同じ距離は
-    鍵の順）に`limit`本。距離は、押した所
-    の緯度で経度を縮めた平面の地面の m で測る（半径は指の幅ほどなので、地球の丸みは距離を変えない）。"""
-    reach = degrees_covering_m(radius_m)
-    features = routable_features(network, map_features_in(network, z, lon - reach, lat - reach, lon + reach, lat + reach))
+def routable_feature_of(network: RoadNetwork, key: str) -> MapFeatures | None:
+    """鍵`key`（`feature_key_of`）の区間をつないだフィーチャー。鍵の形が違うか、範囲の区間が1つでも配列に無いか生成が通らない
+    （`routable`）なら None（範囲の区間をつないで、鍵と同じ範囲のフィーチャー1つにならない）。"""
+    parsed = parse_feature_key(key)
+    if parsed is None:
+        return None
+    edges = edge_features(network, _range_edges(network, *(np.array([value], dtype=np.int64) for value in parsed)))
+    features, _ = map_features(edges, np.ones(len(edges), dtype=bool), np.zeros((len(edges), 0)),
+                               routable(feature_materials(network, edges.keys, edges.shape_rows)))
+    return features if features.keys == (feature_key_of(*parsed),) else None
+
+
+def nearest_features(network: RoadNetwork, features: MapFeatures, lon: float, lat: float, radius_m: float,
+                     limit: int) -> np.ndarray:
+    """フィーチャー`features`のうち、押した所`(lon, lat)`から`radius_m`以内のものの添字を、近い順（同じ距離は鍵の順）に`limit`個。
+    距離は、押した所の緯度で経度を縮めた平面の地面の m で測る（半径は指の幅ほどなので、地球の丸みは距離を変えない）。"""
     if not len(features):
-        return features
+        return np.zeros(0, dtype=np.int64)
     points, owner = _feature_points(network, features)
     # 押した所を原点にした地面の m の線。
     lines = shapely.linestrings((to_degrees(network.shape_lon_e7[points]) - lon) * km_per_degree_longitude(lat) * 1000.0,
                                 (to_degrees(network.shape_lat_e7[points]) - lat) * KM_PER_DEGREE_LATITUDE * 1000.0, indices=owner)
     nearest = np.asarray(shapely.distance(lines, shapely.Point(0.0, 0.0)))
     within = np.flatnonzero(nearest <= radius_m).tolist()
-    return features.take(sorted(within, key=lambda feature: (nearest[feature], features.keys[feature]))[:limit])
+    return np.asarray(sorted(within, key=lambda feature: (nearest[feature], features.keys[feature]))[:limit], dtype=np.int64)
 
 
-def _ids(way_ids: Iterable[int], segment_indexes: Iterable[int | None]) -> tuple[np.ndarray, np.ndarray]:
-    """道の番号と区間番号の列（区間番号の無い道1本のフィーチャーは-1）。"""
-    return (np.fromiter(way_ids, dtype=np.int64),
-            np.array([-1 if segment is None else segment for segment in segment_indexes], dtype=np.int64))
-
-
-def feature_row_ranges(network: RoadNetwork, way_ids: Iterable[int],
-                       segment_indexes: Iterable[int | None]) -> tuple[np.ndarray, np.ndarray]:
-    """フィーチャー（区間番号の無いものは道1本）ごとの、有向の区間の行の範囲`[始まり, 終わり)`。区間のフィーチャーはその区間の
-    両向きの行（順方向の行が先）、道1本のフィーチャーは道の全区間の行。配列に行が無ければ空の範囲。"""
-    ways, segments = _ids(way_ids, segment_indexes)
-    return _row_ranges(network, ways, segments)
-
-
-def _row_ranges(network: RoadNetwork, ways: np.ndarray, segments: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """区間（`segments`が0以上）か道1本（-1）ごとの、有向の区間の行の範囲（`feature_row_ranges`）。"""
-    low = edge_key(ways, np.maximum(segments, 0))
-    return key_row_ranges(network, low, np.where(segments >= 0, low + 1, edge_key(ways + 1, np.zeros_like(ways))))
-
-
-def feature_rows(network: RoadNetwork, way_ids: Iterable[int],
-                 segment_indexes: Iterable[int | None]) -> tuple[np.ndarray, np.ndarray]:
-    """フィーチャー（区間番号の無いものは道1本）ごとの、区間の一番若い行と道の値の行（どちらも無ければ-1）。区間のフィーチャーは
-    道の値の行を、道1本のフィーチャーは区間の行を-1にする。"""
-    ways, segments = _ids(way_ids, segment_indexes)
-    start, stop = _row_ranges(network, ways, segments)
-    is_edge = segments >= 0
-    return (np.where(is_edge & (stop > start), start, -1),
-            np.where(is_edge, -1, positions_in(np.asarray(network.way_osm_id), ways)))
+def feature_row_ranges(network: RoadNetwork, features: MapFeatures) -> tuple[np.ndarray, np.ndarray]:
+    """フィーチャーごとの、区間の両向きの有向の行の範囲`[始まり, 終わり)`（区間の順、同じ区間は順方向の行が先）。"""
+    return key_row_ranges(network, edge_key(features.way_ids, features.first_segments),
+                          edge_key(features.way_ids, features.last_segments + 1))
 
 
 #: 向きを持つ規制の種類の材料のid。
 _DIRECTED_MATERIALS = frozenset(kind.value for kind in DIRECTED_REGULATION_KINDS)
 
 
-def feature_materials(network: RoadNetwork, keys: tuple[str, ...], edge_rows: np.ndarray,
-                      way_rows: np.ndarray) -> FeatureMaterials:
-    """フィーチャーの鍵`keys`と同じ並びの、区間の行`edge_rows`か道の値の行`way_rows`（`feature_rows`）の、道の向きに走った
-    材料。どちらも無いフィーチャーは値を持たない。向きを持つ規制の種類の材料は、向きごとに値が違い、フィーチャーの1つの値に
-    ならないので持たない（その向きを辿れないことは`travel_directions`が出す）。"""
-    edge_rows, way_rows = np.asarray(edge_rows, dtype=np.int64), np.asarray(way_rows, dtype=np.int64)
-    on_edge, on_way = edge_rows >= 0, way_rows >= 0
-    rows = edge_rows[on_edge]
+def feature_materials(network: RoadNetwork, keys: tuple[str, ...], rows: np.ndarray) -> FeatureMaterials:
+    """フィーチャーの鍵`keys`と同じ並びの区間の一番若い行`rows`の、道の向きに走った材料。向きを持つ規制の種類の材料は、向きごとに
+    値が違い、フィーチャーの1つの値にならないので持たない（その向きを辿れないことは`travel_directions`が出す）。"""
+    rows = np.asarray(rows, dtype=np.int64)
     # 探索と同じ型で持つ（道の向きへ読み替えた値も、探索が同じ区間に持つ値と同じ桁に丸める）。
-    numeric = np.full((len(keys), len(network.numeric_ids)), np.nan, dtype=EDGE_VALUE_DTYPE)
+    numeric = np.empty((len(keys), len(network.numeric_ids)), dtype=EDGE_VALUE_DTYPE)
     for column, material_id in enumerate(network.numeric_ids):
-        numeric[on_edge, column] = along_way(material_id, network.numeric_values[rows, column], network.edge_forward[rows],
-                                             network.elevation_loss_m[rows], network.distance_m[rows])
-    numeric[on_way] = network.way_numeric_values[way_rows[on_way]]
-    codes = np.zeros((len(keys), len(network.categorical_ids)), dtype=np.int16)
-    codes[on_edge] = network.categorical_codes[rows]
-    codes[on_way] = network.way_categorical_codes[way_rows[on_way]]
+        numeric[:, column] = along_way(material_id, network.numeric_values[rows, column], network.edge_forward[rows],
+                                       network.elevation_loss_m[rows], network.distance_m[rows])
+    codes = np.asarray(network.categorical_codes[rows])
     columns: dict[str, MaterialColumn] = {
         **{material_id: numeric[:, i] for i, material_id in enumerate(network.numeric_ids)},
         **{material_id: CategoricalColumn(codes[:, i], vocab)
@@ -216,35 +255,23 @@ def feature_materials(network: RoadNetwork, keys: tuple[str, ...], edge_rows: np
     return FeatureMaterials(feature_keys=keys, columns=columns)
 
 
-def _regulation_at(network: RoadNetwork, way_ids: Sequence[int], segment_indexes: Sequence[int | None],
-                   columns: dict[RegulationKind, CategoricalColumn], at: datetime) -> dict[str, CategoricalColumn]:
-    """フィーチャーごとの規制の種類ごとの材料の列`columns`を、時刻`at`の値へ置き換えた列（鍵は材料のid）。区間のフィーチャーは
-    その区間の値、道1本のフィーチャーは配列を作るときと同じく、値ごとの区間の長さの和が一番長い値（`domain/road_network_build.py`）。"""
-    start, stop = feature_row_ranges(network, way_ids, segment_indexes)
+def _regulation_at(network: RoadNetwork, rows: np.ndarray, columns: dict[RegulationKind, CategoricalColumn],
+                   at: datetime) -> dict[str, CategoricalColumn]:
+    """区間の一番若い行`rows`ごとの、規制の種類ごとの材料の列`columns`を、時刻`at`の値へ置き換えた列（鍵は材料のid）。"""
     codes = {kind: np.array([REGULATION_VOCABS[kind].index(value) for value in column.vocab], dtype=np.int16)[column.codes]
              for kind, column in columns.items()}
-    # フィーチャーの区間ごとの一番若い行（区間のフィーチャーは1行、道1本のフィーチャーは道の区間の数）。
-    first = network.edge_first_rows
-    low, high = np.searchsorted(first, start), np.searchsorted(first, stop)
-    rows, owner = first[range_positions(low, high - low)], np.repeat(np.arange(len(start)), high - low)
-    touched = np.unique(owner[np.asarray(network.edge_regulation_count)[rows] > 0])
-    if len(touched):
-        kept = np.isin(owner, touched)
-        rows, owner = rows[kept], owner[kept]
-        at_codes = regulation_codes_at(network, rows, at)
+    regulated = np.flatnonzero(np.asarray(network.edge_regulation_count)[rows] > 0)
+    if len(regulated):
+        at_codes = regulation_codes_at(network, rows[regulated], at)
         for kind, kind_codes in codes.items():
-            lengths = np.zeros((len(start), len(REGULATION_VOCABS[kind])))
-            np.add.at(lengths, (owner, at_codes[kind]), np.asarray(network.distance_m)[rows])
-            lengths[:, 0] = 0.0
-            kind_codes[touched] = np.where(lengths[touched].max(axis=1) > 0, np.argmax(lengths[touched], axis=1), 0)
+            kind_codes[regulated] = at_codes[kind]
     return {kind.value: CategoricalColumn(kind_codes, REGULATION_VOCABS[kind]) for kind, kind_codes in codes.items()}
 
 
-def _forward_rows(network: RoadNetwork, way_ids: Sequence[int],
-                  segment_indexes: Sequence[int | None]) -> tuple[np.ndarray, np.ndarray]:
+def _forward_rows(network: RoadNetwork, features: MapFeatures) -> tuple[np.ndarray, np.ndarray]:
     """フィーチャーごとの、生成が辿れる有向の行のうち順方向（形の始点から終点）の行の数と、辿れる行の数。道路網は物理で辿れる向きの
     行を持ち、そのうち時刻で変わらず向きを持つ規制が自転車も塞ぐ行は、生成が辿らないので数えない。"""
-    start, stop = feature_row_ranges(network, way_ids, segment_indexes)
+    start, stop = feature_row_ranges(network, features)
     rows = range_positions(start, stop - start)
     owner = np.repeat(np.arange(len(start)), stop - start)
     open_rows = ~_blocked_by_directed_regulations(network, rows)
@@ -265,54 +292,65 @@ def _blocked_by_directed_regulations(network: RoadNetwork, rows: np.ndarray) -> 
 
 
 def travel_directions(network: RoadNetwork, features: MapFeatures) -> tuple[np.ndarray, np.ndarray]:
-    """フィーチャーごとに、生成が形の順（始点から終点）に辿れるか・逆に辿れるか。道1本のフィーチャーは、どれかの区間がその向きに
-    辿れれば真。上下線の片側のように一方通行の材料が偽の道も、辿れる向きだけが真になる。"""
-    along, counts = _forward_rows(network, features.way_ids, features.segment_indexes)
+    """フィーチャーごとに、生成が形の順（始点から終点）に辿れるか・逆に辿れるか（どれかの区間がその向きに辿れれば真）。上下線の
+    片側のように一方通行の材料が偽の道も、辿れる向きだけが真になる。"""
+    along, counts = _forward_rows(network, features)
     return along > 0, along < counts
 
 
-def _one_way(network: RoadNetwork, way_ids: Sequence[int], segment_indexes: Sequence[int | None], oneway: MaterialColumn,
-             filtered: np.ndarray) -> CategoricalColumn:
-    """フィーチャーごとに、生成が辿れる向き（道路網の配列の有向の行が全部順方向なら`ONE_WAY_ALONG`、全部逆向きなら
-    `ONE_WAY_AGAINST`）。一方通行の材料が真の道だけに付け（上下線の片側は材料が偽）、0次ハードフィルタの道（`filtered`。生成が
-    辿らない）と、向きの混ざる道1本には付けない。"""
-    along, counts = _forward_rows(network, way_ids, segment_indexes)
+def _one_way(network: RoadNetwork, edges: MapFeatures, oneway: MaterialColumn, filtered: np.ndarray) -> CategoricalColumn:
+    """区間ごとに、生成が辿れる向き（道路網の配列の有向の行が順方向だけなら`ONE_WAY_ALONG`、逆向きだけなら`ONE_WAY_AGAINST`）。
+    一方通行の材料が真の区間だけに付け（上下線の片側は材料が偽）、0次ハードフィルタの区間（`filtered`。生成が辿らない）には
+    付けない。"""
+    along, counts = _forward_rows(network, edges)
     one_way = (np.asarray(oneway) == 1) & ~filtered & (counts > 0)
     codes = np.where(one_way & (along == counts), 1, np.where(one_way & (along == 0), 2, 0)).astype(np.int16)
     return CategoricalColumn(codes, (None, ONE_WAY_ALONG, ONE_WAY_AGAINST))
 
 
-def road_layer_values(network: RoadNetwork, feature_keys: Sequence[str], way_ids: Sequence[int],
-                      segment_indexes: Sequence[int | None], definitions: RoadClassDefinitions,
-                      at: datetime | None) -> dict[str, dict[str, str]]:
-    """フィーチャー（鍵と、道・区間の番号。道1本のフィーチャーの区間の番号はNone）の鍵→地図の線の層のid
-    （`domain/road_classes.py: layer_columns`）と当たる0次ハードフィルタの名前（`domain/hard_filters.py: HARD_FILTER_PROPERTY`）と
-    徐行の区分（`domain/legal_rules.py: SLOW_ZONE_KEY`）と
-    生成が辿れる向き（`ONE_WAY_PROPERTY`）と道の種別（`HIGHWAY_PROPERTY`）→値。値の無い層は載せず、値の無いフィーチャーは鍵ごと
-    載せない。時刻`at`を渡すと、規制の当たる道の区分と0次ハードフィルタはその時刻に効く規制で決める（渡さなければ、時刻で変わらない
-    規制だけが効く）。"""
-    edge_rows, way_rows = feature_rows(network, way_ids, segment_indexes)
-    materials = feature_materials(network, tuple(feature_keys), edge_rows, way_rows)
+def road_layer_columns(network: RoadNetwork, edges: MapFeatures, definitions: RoadClassDefinitions,
+                       at: datetime | None) -> dict[str, CategoricalColumn]:
+    """区間ごとのフィーチャー`edges`の、地図の線の層のid（`domain/road_classes.py: layer_columns`）と当たる0次ハードフィルタの
+    名前（`domain/hard_filters.py: HARD_FILTER_PROPERTY`）と徐行の区分（`domain/legal_rules.py: SLOW_ZONE_KEY`）と生成が辿れる
+    向き（`ONE_WAY_PROPERTY`）と道の種別（`HIGHWAY_PROPERTY`）→区間ごとの値の列。時刻`at`を渡すと、規制の当たる区間の区分と
+    0次ハードフィルタはその時刻に効く規制で決める（渡さなければ、時刻で変わらない規制だけが効く）。"""
+    materials = feature_materials(network, edges.keys, edges.shape_rows)
     n = len(materials)
-    regulated = {kind: column for kind in RegulationKind
-                 if isinstance(column := materials.columns.get(kind.value), CategoricalColumn)}
-    if at is not None and regulated:
-        materials = FeatureMaterials(feature_keys=materials.feature_keys, columns={
-            **materials.columns, **_regulation_at(network, way_ids, segment_indexes, regulated, at)})
-    facts = ColumnsOrEmpty(materials.columns, n, definitions)
-    columns = ColumnsOrEmpty({**materials.columns, **class_columns(definitions, facts, n)}, n, definitions)
-    filters = hard_filter_column(columns, n)
-    layers = {
-        **layer_columns(definitions, columns),
+    columns = dict(materials.columns)
+    if at is not None:
+        columns |= _regulation_at(network, edges.shape_rows, {
+            kind: column for kind in RegulationKind if isinstance(column := columns.get(kind.value), CategoricalColumn)}, at)
+    facts = ColumnsOrEmpty(columns, n, definitions)
+    classified = ColumnsOrEmpty({**columns, **class_columns(definitions, facts, n)}, n, definitions)
+    filters = hard_filter_column(classified, n)
+    return {
+        **layer_columns(definitions, classified),
         HARD_FILTER_PROPERTY: filters,
         # 徐行の区分（`domain/road_classes.py: SLOW_ZONES`）の区分の鍵。
-        SLOW_ZONE_KEY: cast(CategoricalColumn, columns[class_material_id(SLOW_ZONE_KEY)]),
+        SLOW_ZONE_KEY: cast(CategoricalColumn, classified[class_material_id(SLOW_ZONE_KEY)]),
         # 材料`highway`は分類の材料（`domain/material_catalog.py: MATERIAL_CATALOG`）。
-        HIGHWAY_PROPERTY: cast(CategoricalColumn, columns[HIGHWAY]),
-        ONE_WAY_PROPERTY: _one_way(network, way_ids, segment_indexes, columns[ONEWAY], filters.codes != 0),
+        HIGHWAY_PROPERTY: cast(CategoricalColumn, classified[HIGHWAY]),
+        ONE_WAY_PROPERTY: _one_way(network, edges, classified[ONEWAY], filters.codes != 0),
     }
-    out: dict[str, dict[str, str]] = {}
-    for row, key in enumerate(materials.feature_keys):
-        if values := {layer: value for layer, column in layers.items() if (value := column.value_at(row)) is not None}:
-            out[key] = values
-    return out
+
+
+def layer_codes(layers: dict[str, CategoricalColumn]) -> np.ndarray:
+    """地図の線の層の値の列`layers`（`road_layer_columns`）の、区間ごとの値の行（`map_features`へ渡す）。"""
+    return np.column_stack([column.codes for column in layers.values()])
+
+
+def layer_values_at(layers: dict[str, CategoricalColumn], edge: int) -> dict[str, str]:
+    """地図の線の層の値の列`layers`の、区間`edge`の層のid→値（値の無い層は載せない）。"""
+    return {layer: value for layer, column in layers.items() if (value := column.value_at(edge)) is not None}
+
+
+def road_surface_features(network: RoadNetwork, z: int, rows: np.ndarray, definitions: RoadClassDefinitions,
+                          at: datetime | None) -> tuple[MapFeatures, dict[str, dict[str, str]]]:
+    """区間の行`rows`の区間の、ズーム`z`の路面タイルのフィーチャー（地図の線の層の値（`road_layer_columns`。時刻`at`）が全部
+    同じ隣り合う区間をつないだもの）と、鍵→層のid→値（値の無いフィーチャーは鍵ごと載せない）。タイルの地物の鍵をタイルどうしで
+    突き合わせる読み手は無いので、タイルに掛かる区間だけでつなぐ（タイルの端で切れる）。"""
+    edges, touched = map_edges(network, z, rows, whole_ways=False)
+    layers = road_layer_columns(network, edges, definitions, at)
+    features, first = map_features(edges, touched, layer_codes(layers))
+    values = {key: row for key, edge in zip(features.keys, first.tolist(), strict=True) if (row := layer_values_at(layers, edge))}
+    return features, values

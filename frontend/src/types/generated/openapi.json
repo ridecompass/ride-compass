@@ -5460,6 +5460,13 @@
             "type": "object",
             "title": "Properties"
           },
+          "layers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Layers"
+          },
           "shape": {
             "items": {
               "prefixItems": [
@@ -5490,6 +5497,7 @@
         "type": "object",
         "required": [
           "properties",
+          "layers",
           "shape",
           "travel_along",
           "travel_against"
@@ -5794,29 +5802,9 @@
           "cost_preference": {
             "$ref": "#/components/schemas/CostPreference-Input"
           },
-          "osm_way_id": {
-            "type": "integer",
-            "title": "Osm Way Id"
-          },
           "feature_key": {
             "type": "string",
             "title": "Feature Key"
-          },
-          "z": {
-            "type": "integer",
-            "maximum": 15.0,
-            "minimum": 12.0,
-            "title": "Z"
-          },
-          "x": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "X"
-          },
-          "y": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Y"
           },
           "bearing_deg": {
             "anyOf": [
@@ -5871,11 +5859,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "osm_way_id",
           "feature_key",
-          "z",
-          "x",
-          "y",
           "speed_kmh"
         ],
         "title": "RoadInspectorRequest"
@@ -5965,6 +5949,20 @@
             "maximum": 400.0,
             "exclusiveMinimum": 0.0,
             "title": "Radius M"
+          },
+          "frame": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[0-9A-Za-z-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame"
           }
         },
         "additionalProperties": false,

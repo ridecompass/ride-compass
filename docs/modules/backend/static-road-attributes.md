@@ -493,39 +493,45 @@ OSMは中央分離帯のある道路の上下線を別々のwayとして持ち�
 
 どちらも同じ置き場の地理院のタイル（鍵が`region/`で始まらない）には触らない。理由は[キャッシュ方針](../../../.claude/rules/caching-retention.md)「無効化」。
 
-### 路面タイルが1フィーチャーとして焼く単位（`EDGE_UNIT_MIN_ZOOM`）
+### 路面タイルが1フィーチャーとして焼く単位
 
-**区間が読めるズームでは区間、それより引いた表示ではway丸ごと**を
-1フィーチャーにする（どちらも道路網の配列から選ぶ。`domain/road_features.py: map_features`）。境界の根拠は実測——gzip後の費用は引くほど増える一方、引いた表示では交差点で切った区間が数pxにしかならず
-塗り分けても読めない。費用が跳ね上がるズームと、区間単位の情報量が消えるズームが一致する。
+**同じ道の続いた区間のうち、読み手が載せる値が全部同じものを1フィーチャーにつなぐ**。どのズームでも同じ決まりで、範囲に掛かる
+区間を区間ごとに選び（`domain/road_features.py: map_edges`）、区間ごとに値を求めてからつなぐ（`domain/road_features.py: map_features`）。
+道1本にまとめた値は持たない——まとめると、一部の区間の規制（徐行・通行禁止等）が道全体に広がるか、数値がほかの区間に薄まって消える。
+何の値が同じならつなぐかだけを読み手が渡す（路面タイルは焼く層の値と縞・帯・道の種別、レンズは色の元の両向きの値と区間の道の向き、押した所に近い道は
+小窓が出す材料と辿れる向きと地図の線の層の値）。時刻で変わる値は、焼くコマ（押した所に近い道は、地図が今塗っているコマ）の時刻の値で
+比べる。どの範囲から選んでも同じ鍵と形が要る押した所に近い道だけは、範囲に掛かる道の全区間からつなぐ（押した所によらず同じ線になる）。
+路面タイルとレンズのタイルは、タイルの鍵をタイルどうしで突き合わせる読み手が無いので、タイルに掛かる区間だけでつなぎ、タイルの端で
+切れる。区間ごとに焼くよりフィーチャーが減る——本番の都心の引いたズーム（z10〜13）を区間ごとに焼くと、道1本で焼くより焼く時間が
+約2倍、z12・13はタイルの大きさも約2倍だった（2026-12-01）。
 
-どちらの単位でも識別子は`feature_key`という**同じ名前のプロパティ**で出す。フロントは
-このプロパティで道を名指すだけでよく、中身がway_idか区間の鍵かを知らなくてよい（道の窓の要求も
-タイル単位のため、そのズームの鍵で返せば噛み合う）。
+フィーチャーの鍵は区間の範囲を持つ（`domain/road_features.py: feature_key_of`。
+`道の番号-始まりの区間-終わりの区間`、1区間なら`道の番号-区間`）。鍵はタイルへ焼かず（タイルの中で層の値を結ぶのに使うだけ）、押した所に近い道の口が`feature_key`で返す。その鍵を道の窓へそのまま送ると、窓はその範囲の
+区間で値を求める（`domain/road_features.py: routable_feature_of`）。
 
-**暗黙の前提**: 値の配信側が別のソースから鍵を組み立てると、タイルと噛み合わず色が付かない。
-鍵の一覧も値も形も、同じ`domain/road_features.py: map_features`のフィーチャーから引くこと。地図が描く道は道路網の配列にある道
+**暗黙の前提**: 値の配信側が別のソースから鍵を組み立てると、層の値と形が噛み合わず色が付かない。
+鍵の一覧も値も形も、同じ`domain/road_features.py: map_edges`の区間をつないだフィーチャーから引くこと。地図が描く道は道路網の配列にある道
 （ルートが通れる道）だけで、引いた表示と拡大した表示で同じ道が出る。
 
 ### 路面タイルが焼くもの
 
 路面タイル（`infrastructure/road_tile_sql.py: ROAD_SURFACE_TILE_MVT_SQL`。フィーチャーと線の形は道路網の配列から選んで渡し、DBは
 枠で切って焼くだけ）は、地図が塗るものだけを焼く: 線の形と、地図の線の層の値
-（層のid→区分の鍵か「データなし」。区分の外の道は持たない。`domain/road_features.py: road_layer_values`。材料は道路網の配列から引く）と、
+（層のid→区分の鍵か「データなし」。区分の外の道は持たない。`domain/road_features.py: road_surface_features`。材料は道路網の配列から引く）と、
 道の当たる0次ハードフィルタの名前（`domain/hard_filters.py: HARD_FILTER_PROPERTY`）。
-`domain/region.py: ROAD_TILE_MIN_ZOOM`以上は道ごとの`feature_key`も焼き（画面が道ごとの値を置く）、それより引いた
-`domain/region.py: ROAD_SURFACE_TILE_MIN_ZOOM`からは層の値が同じ道を1つの地物につなぎ、鍵を持たない。道路名・材料の列は焼かない
-（押した道の小窓は`POST /api/region/roads-at`から読む）。
+`domain/region.py: ROAD_TILE_MIN_ZOOM`以上はフィーチャーごとに焼き（鍵は焼かない）、それより引いた
+`domain/region.py: ROAD_SURFACE_TILE_MIN_ZOOM`からは層の値が同じ道を1つの地物につなぐ。道路名・材料の列は焼かない
+（押した道の小窓は、層の値も`POST /api/region/roads-at`から読む）。
 
 `domain/region.py: ROAD_SURFACE_TILE_HIGHWAYS`に載るズームは、そこに書いた道の種別（材料`highway`）の道だけを描き
-（`domain/road_features.py: map_features`が道1本のフィーチャーを選ぶときに絞る）、表に無いズーム（`domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`から）は
+（`domain/road_features.py: drawn_rows`。`domain/road_features.py: map_edges`が区間を選ぶときに絞る）、表に無いズーム（`domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`から）は
 全部の道を描く。引いた地図で細い道は見分けられないのに、都心のz10ではフィーチャーの大半（住宅地の道・名の無い道で約4分の3）を占め、
 持ちに当たらないタイルを焼く時間を決める。表は路面タイルの持ちの鍵（`infrastructure/region_tile_cache.py: MVT_TILE_GENERATIONS`）に入り、変えると焼き直す。
 
 **時刻で変わる交通規制の区分と0次ハードフィルタは、どのズームでも、要求のコマの印`frame`（画面の出発の時刻を含む路面タイルのコマ。
 設計原則の構造仕様18）の始まりの時刻で焼く**（コマは取込範囲の全体で、時刻で変わる規制の組の効き方が同じ間で、印は道路網の世代と
 効き方から作る。`domain/timed_regulations.py: regulation_frames`。地図の色・凡例の絞り込み・
-道路タブの段・押した道・通れない道の縞が、同じタイルの同じ値を読む）。持ちは、タイルが描く道（`domain/road_features.py: drawn_rows`）に
+道路タブの段・通れない道の縞が同じタイルの同じ値を読み、押した道の小窓は同じコマの同じ値を`POST /api/region/roads-at`から読む）。持ちは、タイルがつなぐ区間（タイルに掛かる、描く道の区間。`domain/road_features.py: drawn_rows`）に
 当たる規制の組のうちその時刻に効くものの印（`domain/timed_regulations.py: regulation_variant`。道路網の配列から求め、DBを引かない）で
 分け、規制の無いタイルはどの時刻でも同じ1枚になる。描かない細い道の規制では分けないので、引いたズームのタイルは幹線の規制（歩行者天国等）
 の効き方の数だけに分かれる。
@@ -574,7 +580,7 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
   OSMタグのまま焼き込む。前後空白を落とし、空になればキーごと省く（名前を持たないwayが
   大多数のためタイルが軽くなる、密度の`NULLIF`と同じ流儀）。**対訳表を持たない第三者編集
   データ**のため、埋め込む側は必ずエスケープする（[静的レイヤー・道路表示](../frontend/static-map-layers.md)）。
-- `inspected_road(osm_way_id)`（道の窓）: クリックされたフィーチャーの`osm_way_id`で道を完全一致で引き直し（緯度経度
+- `inspected_road(osm_way_id)`（道の窓）: 押したフィーチャーの鍵の道の番号で道を完全一致で引き直し（緯度経度
   からの空間マッチ最近傍だと、交差点付近で実際にクリックされたフィーチャーとは別の道路を拾いうるため採用しない）、
   一次属性（`highway`・タグ）を返す。レンズの値は同じファイルの`RoadInspectorService.inspect`が地図のレンズと同じ口から足す
   （[レンズ・道ごとの値の配信](dynamic-way-values.md)「道の窓」）。部品を束ねるのは`api/dependencies.py: get_road_inspector_service`。
@@ -653,12 +659,11 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
 
 ### vector_tile.py・tile_cache.py
 
-`vector_tile.py`はMVTの共有定数（`TILE_EXTENT`・路面のレイヤー名・道のフィーチャーが材料の外に持つ列の名前
-`ROAD_FEATURE_PROPERTIES`）と、レイヤー名を受けて空タイルを作る関数（`encode_empty_tile`）のみを持つ
-（点のレイヤー名は`point_tile_layers.py`の宣言が持つ）（実際のMVT生成はPostGIS側のST_AsMVTが担い、Pythonでのジオメトリ
-エンコードは行わない）。列の名前は焼き込みSQLが別名として差し込み、生成物`region-tile-config.json`の
-`road_surface.properties`が画面へ配る——画面は識別子・道路名の列名を持たない（材料の列は材料の`tile_property`）。
-名前を変えると焼き込みSQLの文字列が変わるので、タイルの形の署名も変わって作り直しが起きる。`tile_cache.py`はタイルの生バイトを配信パスを鍵にディスク
+`vector_tile.py`はMVTの共有定数（`TILE_EXTENT`・路面とレンズのレイヤー名）と、レイヤー名を受けて空タイルを作る関数
+（`encode_empty_tile`）のみを持つ（点のレイヤー名は`point_tile_layers.py`の宣言が持つ）（実際のMVT生成はPostGIS側のST_AsMVTが
+担い、Pythonでのジオメトリエンコードは行わない）。押した所に近い道の答えが材料の外に持つ列の名前は`domain/region.py: ROAD_AT_PROPERTIES`
+が持ち、生成物`region-tile-config.json`の`roads_at.properties`が画面へ配る——画面は識別子・道路名の列名を持たない（材料の列は
+材料の`tile_property`）。`tile_cache.py`はタイルの生バイトを配信パスを鍵にディスク
 （`DATA_DIR/tile_cache/`）へ置く`diskcache`の包みで、容量の上限と退避はライブラリが持つ
 （退避の順を書いた順にしている理由は[キャッシュ方針](../../../.claude/rules/caching.md)「ディスクを選ぶときの責任」）。
 読み書きの失敗（ディスクフル等）は捕まえずに送り出し、そのタイルの配信が失敗する。
@@ -670,9 +675,8 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
 ### 派生データベースの書き出し（`derived_database_export.py`）
 
 地図のタイル・道の鍵を付けた値の配信・ルートが公に使う OSM の派生データベースを、受け取った人が取れるようにする
-（ODbL 4.6。どの値を含めるかは[データソース](../../architecture/data-sources.md)「OSM から作った値と独自の層」）。行は路面タイルと
-同じ単位（区間で塗るズームの`domain/road_features.py: map_features`。区間ごとに1行）で、形・長さ・材料の値は地図と同じく道路網の
-配列のフィーチャーの値を読む（道の名前だけDBから引く）——タイルが出す値と書き出しが出す値が別の求め方にならない。人が決めた較正の値は材料の値式に入らないので、
+（ODbL 4.6。どの値を含めるかは[データソース](../../architecture/data-sources.md)「OSM から作った値と独自の層」）。行は区間ごとに
+1行（`domain/road_features.py: edge_features`）で、形・長さ・材料の値は地図と同じく道路網の配列の区間の値を読む（道の名前だけDBから引く）——タイルが出す値と書き出しが出す値が別の求め方にならない。人が決めた較正の値は材料の値式に入らないので、
 書き出しにも入らない。
 
 書くのは派生の作り直しの入口（`derive_cli.py: main`）で、作り直して表を入れ替えた直後に、同じプロセスで打つ（配る書き出しが
@@ -693,7 +697,7 @@ CSV を ZIP の中へ流し込むので、書く間に一時に使うディス�
 | `GET /api/region/road-surface-tiles/{z}/{x}/{y}.pbf` | 地図の道の線のMVTタイル（下の「路面タイルが焼くもの」） |
 | `GET /api/region/point-tiles/{layer}/{z}/{x}/{y}.pbf` | 点のレイヤー（例: 停止要因・補給休憩のPOI`poi`、事故`accident`）のMVTタイル。`layer`はレジストリの名前で、無ければ404 |
 | `GET /api/region/landcover-tiles/{z}/{x}/{y}.png` | 土地被覆ラスタのPNGタイル |
-| `POST /api/region/roads-at` | 押した所に近い道のフィーチャー（近い順、上限は`domain/region.py: ROADS_AT_LIMIT`）。フィーチャーの単位と鍵はそのズームの路面タイルと同じで（`domain/road_features.py: map_features_near`がタイルと同じ選び方を使う）、プロパティは小窓が読む列（識別子・道路名・材料）、線の形はタイルで切らない全体。生成がその道を線の順に辿れるか・逆に辿れるかを添える（`domain/road_features.py: travel_directions`。上下線が分かれた道の片側は走る向きだけが真）。拾う距離は呼び手が送り、上限を`domain/region.py: ROADS_AT_MAX_RADIUS_M`が持つ。道が並ぶ所で選び直せるよう一覧で返す |
+| `POST /api/region/roads-at` | 押した所に近い道のフィーチャー（近い順、上限は`domain/region.py: ROADS_AT_LIMIT`）。フィーチャーは、そのズームの路面タイルと同じ選び方の区間（`domain/road_features.py: map_edges`）の道の全区間のうち生成が通りうるものを、小窓が出す材料と辿れる向きと地図の線の層の値が同じ隣り合うものでつなぐ（`domain/road_features.py: map_features`・`nearest_features`）。層の値は、要求のコマの印`frame`（地図が今塗っている路面タイルのコマ。省くと時刻で変わらない規制だけ）の時刻で路面タイルと同じに求め、`layers`で返す（小窓の層の行はこれを読む。今の一覧に無い印は409）。プロパティは小窓が読む列（識別子・道路名・材料）、線の形はタイルで切らない全体。生成がその道を線の順に辿れるか・逆に辿れるかを添える（`domain/road_features.py: travel_directions`。上下線が分かれた道の片側は走る向きだけが真）。拾う距離は呼び手が送り、上限を`domain/region.py: ROADS_AT_MAX_RADIUS_M`が持つ。道が並ぶ所で選び直せるよう一覧で返す |
 | `GET /api/derived-database` | OSM の派生データベース（道ごとの値）の最新の書き出し（ZIP）。認証なし。書き出しがまだ無ければ404 |
 
 MVTエンコードはPostGIS側（`ST_AsMVT`、`road_graph_repository.py`・`point_tile_layers.py`）で行う。タイル内の

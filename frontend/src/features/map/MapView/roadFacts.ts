@@ -1,4 +1,4 @@
-// 地図上の道をクリックしたときに出す「この道の事実」。路面タイルへ焼き込み済みの
+// 地図上の道を押したときに出す「この道の事実」。押した所に近い道の答え（`/api/region/roads-at`）の
 // プロパティだけから作る。
 //
 // 値の対訳は生成物（materialCatalog）と点の分類の宣言から引く——
@@ -8,26 +8,19 @@ import { PRIMARY_ATTRIBUTE_LABELS } from "@/features/map/layers/primaryAttribute
 import materialCatalog from "@/types/generated/material-catalog.json";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
-/** 押した道の路面タイルの属性（列名→値）。材料の列の名前は材料カタログの`tile_property`、材料の外の列
- * （識別子・道路名）の名前は生成物`region-tile-config.json`の`road_surface.properties`が持ち、ここは列名を持たない。 */
-export type RoadSurfacePopupProperties = Readonly<Record<string, unknown>>;
+/** 押した所に近い道の答えのプロパティ（列名→値）。材料の列の名前は材料カタログの`tile_property`、材料の外の列
+ * （識別子・道路名）の名前は生成物`region-tile-config.json`の`roads_at.properties`が持ち、ここは列名を持たない。 */
+export type RoadAtProperties = Readonly<Record<string, unknown>>;
 
-const COLUMNS = regionTileConfig.road_surface.properties;
+const COLUMNS = regionTileConfig.roads_at.properties;
 
-function textColumn(properties: RoadSurfacePopupProperties, column: string): string | null {
+function textColumn(properties: RoadAtProperties, column: string): string | null {
   const value = properties[column];
   return typeof value === "string" && value ? value : null;
 }
 
-/** 道の窓で押した道の難所を引き直すための識別子。 */
-export function roadWayId(properties: RoadSurfacePopupProperties): number | null {
-  const value = properties[COLUMNS.way_id];
-  return typeof value === "number" ? value : null;
-}
-
-/** 押したフィーチャーそのものの識別子（区間単位のズームでは区間の鍵、way単位のズームではway_idの文字列）。
- * **内訳を地図の色と同じ単位で計算させる**ためにそのまま送る（どちらでもbackendが受け取れる）。 */
-export function roadFeatureKey(properties: RoadSurfacePopupProperties): string | null {
+/** 押したフィーチャーそのものの識別子（同じ道の続いた区間の範囲）。**内訳を押した線と同じ区間で計算させる**ためにそのまま送る。 */
+export function roadFeatureKey(properties: RoadAtProperties): string | null {
   return textColumn(properties, COLUMNS.feature_key);
 }
 
@@ -55,14 +48,14 @@ const VALUE_FACT_MATERIALS = ["tracktype", "smoothness"] as const;
 const PRESENT_FACT_MATERIALS = ["has_tunnel", "bridge", "oneway"] as const;
 
 /** 材料をタイルの属性から読む。属性の名前は材料カタログの`tile_property`。 */
-function tileValue(properties: RoadSurfacePopupProperties, materialId: string): unknown {
+function tileValue(properties: RoadAtProperties, materialId: string): unknown {
   const property = MATERIALS.get(materialId)?.tile_property;
   return property == null ? undefined : properties[property];
 }
 
 /** 道路名。`name`（通称）と`ref`（路線番号）は独立したタグで、片方だけ持つwayが多い
  * （番号だけの国道・名前だけの市道）。両方あれば「名前[番号]」として1つに畳む。対訳表を持たない第三者編集の生値。 */
-export function roadDisplayName(properties: RoadSurfacePopupProperties): string | null {
+export function roadDisplayName(properties: RoadAtProperties): string | null {
   const name = textColumn(properties, COLUMNS.name);
   const ref = textColumn(properties, COLUMNS.ref);
   if (name && ref) return `${name}[${ref}]`;
@@ -71,7 +64,7 @@ export function roadDisplayName(properties: RoadSurfacePopupProperties): string 
 
 /** 「項目: 値」の行。**値を持たない項目は行ごと出さない**——「なし」を並べると、
  * 実際に該当する項目が同じ密度の中に埋もれる。 */
-export function roadFactRows(properties: RoadSurfacePopupProperties): RoadFactRow[] {
+export function roadFactRows(properties: RoadAtProperties): RoadFactRow[] {
   const surface = tileValue(properties, ALWAYS_SHOWN_VALUE_MATERIAL);
   const rows: RoadFactRow[] = [
     {
@@ -92,7 +85,7 @@ export function roadFactRows(properties: RoadSurfacePopupProperties): RoadFactRo
 }
 
 /** 上の帯に小さく添える、この道の事実の短い並び（路面・等級・状態の値と、当てはまるトンネル等の名前）。 */
-export function roadFactSummary(properties: RoadSurfacePopupProperties): string[] {
+export function roadFactSummary(properties: RoadAtProperties): string[] {
   return roadFactRows(properties).map((row) => (row.present ? row.label : row.value));
 }
 
