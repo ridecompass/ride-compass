@@ -1,7 +1,6 @@
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import model_validator
 
 from app.api.dependencies import (
     get_road_inspector_service,
@@ -31,7 +30,6 @@ from app.domain.region import (
     RoadSurfaceTileZoom,
     RoadTileZoom,
     TileIndex,
-    check_tile_index,
 )
 from app.infrastructure.media_types import PNG_CONTENT_TYPE
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
@@ -147,13 +145,9 @@ async def region_lens_tile(
 
 
 class RoadInspectorRequest(CostPreferenceRequest):
-    osm_way_id: int
-    # 押したフィーチャーの識別子（押した所に近い道の口が返した`feature_key`。同じ道の続いた区間の範囲）。その範囲の区間で値を求める。
+    # 押したフィーチャーの識別子（押した所に近い道の口が返した`feature_key`。同じ道の続いた区間の範囲）。その道と範囲の区間で値を
+    # 求める。
     feature_key: str
-    # 押したタイル。鍵の区間がこのタイルに掛からなければ値を出さない。風の格子もこの範囲で引く。
-    z: RoadTileZoom
-    x: TileIndex
-    y: TileIndex
     # レンズの値は向き・時刻（風）・速さで決まる。地図のレンズの要求と同じ値を送る（時刻はレンズのコマの印。省くと今）。
     # **1本の道は往復2方向で値が違う**ので、両方の向きを返し、地図がいまの走行方位で塗っている向きを示す。走行方位を省くと
     # （ルートの前の地図）、どちら向きに走るか決まらないので、きつい向きを示す。
@@ -165,11 +159,6 @@ class RoadInspectorRequest(CostPreferenceRequest):
     # 偽なら風を読まずに求め、風で変わる軸と総合を返さない（出発時刻の風のコマが無いとき。今の風で求めない）。
     wind: bool = True
     speed_kmh: AssumedSpeedKmh
-
-    @model_validator(mode="after")
-    def _check_tile_index(self) -> "RoadInspectorRequest":
-        check_tile_index(self.z, self.x, self.y)
-        return self
 
 
 class RoadsAtRequest(StrictModel):
@@ -210,13 +199,13 @@ async def region_road_inspector(
     http_request: Request,
     road_inspector: RoadInspectorService = Depends(get_road_inspector_service),
 ) -> RoadInspection | None:
-    """道の窓。押した道（osm_way_id）の一次属性（highway/tags）と、押したフィーチャー（押した線の区間）の
-    レンズの値（地図のレンズ`/api/region/lens-tiles`と同じ値を両方の向きで）。道はosm_way_idの完全一致で引く（交差点付近での
-    取り違え対策）。見つからなければnull。
+    """道の窓。押したフィーチャー（押した線の区間）の道の一次属性（highway/tags）と、その区間のレンズの値（地図のレンズ
+    `/api/region/lens-tiles`と同じ区間ごとの値を両方の向きで）。道は鍵の道の番号の完全一致で引く（交差点付近での取り違え対策）。
+    見つからなければnull。
     """
     # 道を押すたびの単発リクエストなので、タイル向けの上限を流用せず専用の上限を使う。
     enforce_rate_limit(http_request, "road-inspector", settings.road_inspector_rate_limit_per_minute)
     return await road_inspector.inspect(
-        body.osm_way_id, body.feature_key, (body.z, body.x, body.y), body.bearing_deg, body.lens_id, body.frame, body.wind,
-        body.speed_kmh, body.cost_preference, body.settings,
+        body.feature_key, body.bearing_deg, body.lens_id, body.frame, body.wind, body.speed_kmh, body.cost_preference,
+        body.settings,
     )

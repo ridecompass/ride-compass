@@ -76,22 +76,6 @@ export function refreshTimeFramesIfStale(status: number | undefined): void {
   if (status === STALE_FRAME_STATUS) refreshTimeFrames();
 }
 
-/**
- * 時刻`at`を含む路面タイルのコマの印（持っている一覧から選ぶ）で`send`を送る。古い印で断られたら、一覧を読み直してから新しい印で
- * 1回だけ送り直す（押すたびの単発の要求は、読み直した一覧を待つ持ち主が無いので、ここで送り直す）。
- */
-export async function sendWithRoadSurfaceFrame<T>(at: Date, send: (frame: FrameChoice) => Promise<T>): Promise<T> {
-  const client = getQueryClient();
-  const frame = () => frameAt(client.getQueryData<TimeFrames>(TIME_FRAMES_QUERY_KEY)?.road_surface, at);
-  try {
-    return await send(frame());
-  } catch (error) {
-    if (!(error instanceof ApiHttpError && error.status === STALE_FRAME_STATUS)) throw error;
-    await client.refetchQueries({ queryKey: TIME_FRAMES_QUERY_KEY });
-    return await send(frame());
-  }
-}
-
 /** `request`が古い印で断られたら、コマの一覧を読み直してから失敗を返す。 */
 export async function withFreshFrames<T>(request: Promise<T>): Promise<T> {
   try {

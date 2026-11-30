@@ -1,5 +1,6 @@
-"""地図のフィーチャー（路面タイルの`feature_key`の単位）の選び方とつなぎ方と形と、道路網の配列の行と材料と、地図の線の層の値。
-路面タイル・レンズ・押した所の道・派生データベースの書き出しは、どれもここでフィーチャーを選んでつなぎ、単位の決め方を別に持たない。
+"""地図のフィーチャー（同じ道の続いた区間をつないだもの）の選び方とつなぎ方と鍵と形と、道路網の配列の行と材料と、地図の線の層の値。
+路面タイル・レンズ・押した所の道はどれもここで区間を選んでつなぎ、単位の決め方を別に持たない。派生データベースの書き出しは、ここの
+区間ごとのフィーチャー（`edge_features`）を1行ずつ読む（つながない）。
 
 フィーチャーは同じ道の続いた区間（区間番号が1ずつ続く）。値は区間ごとに求め、読み手が載せる値が全部同じ隣り合う区間を1本に
 つなぐ（`map_features`）——何の値が同じならつなぐかだけを読み手が渡し、どのズームでも同じ決まりでつなぐ。道1本にまとめた値は
@@ -125,6 +126,16 @@ def drawn_rows(network: RoadNetwork, z: int, rows: np.ndarray) -> np.ndarray:
     return rows[picked[np.asarray(network.categorical_codes[rows, column], dtype=np.int64)]]
 
 
+def _range_edges(network: RoadNetwork, ways: np.ndarray, first_segments: np.ndarray,
+                 last_segments: np.ndarray) -> np.ndarray:
+    """道`ways`ごとの、区間`first_segments`から`last_segments`までのうち配列にある区間の一番若い行（道の並びの順、道の中は区間の
+    順）。"""
+    start, stop = key_row_ranges(network, edge_key(ways, first_segments), edge_key(ways, last_segments + 1))
+    first = network.edge_first_rows
+    low, high = np.searchsorted(first, start), np.searchsorted(first, stop)
+    return first[range_positions(low, high - low)]
+
+
 def map_edges(network: RoadNetwork, z: int, rows: np.ndarray, *, whole_ways: bool) -> tuple[MapFeatures, np.ndarray]:
     """区間の行`rows`（どちらの向きの行でもよい。昇順）のうちズーム`z`で描く行（`drawn_rows`）の区間ごとのフィーチャー（同じ道の
     区間は続いて区間の順）と、区間ごとに`rows`の区間か。`whole_ways`ならその区間の道の全区間を選ぶ——つないだフィーチャー
@@ -135,9 +146,7 @@ def map_edges(network: RoadNetwork, z: int, rows: np.ndarray, *, whole_ways: boo
     if not whole_ways:
         return edge_features(network, touched_edges), np.ones(len(touched_edges), dtype=bool)
     ways = np.unique(np.asarray(network.edge_way_id)[rows]).astype(np.int64)
-    start, stop = key_row_ranges(network, edge_key(ways, np.zeros_like(ways)), edge_key(ways + 1, np.zeros_like(ways)))
-    low, high = np.searchsorted(first, start), np.searchsorted(first, stop)
-    edges = first[range_positions(low, high - low)]
+    edges = _range_edges(network, ways, np.zeros_like(ways), np.full_like(ways, MAX_KEYED_SEGMENT))
     return edge_features(network, edges), np.isin(edges, touched_edges)
 
 
@@ -190,22 +199,16 @@ def routable(materials: FeatureMaterials) -> np.ndarray:
     return ~hard_filtered(ColumnsOrEmpty(materials.columns, n, EMPTY_ROAD_CLASSES), n)
 
 
-def routable_feature_of(network: RoadNetwork, key: str, rows: np.ndarray) -> MapFeatures | None:
-    """鍵`key`（`feature_key_of`）の区間をつないだフィーチャー。区間が1つでも配列に無いか、その道のものでないか、
-    生成が通らない（`routable`）か、どの区間も区間の行`rows`（どちらの向きの行でもよい）に無ければ None。"""
+def routable_feature_of(network: RoadNetwork, key: str) -> MapFeatures | None:
+    """鍵`key`（`feature_key_of`）の区間をつないだフィーチャー。鍵の形が違うか、範囲の区間が1つでも配列に無いか生成が通らない
+    （`routable`）なら None（範囲の区間をつないで、鍵と同じ範囲のフィーチャー1つにならない）。"""
     parsed = parse_feature_key(key)
     if parsed is None:
         return None
-    way, first_segment, last_segment = parsed
-    start, stop = key_row_ranges(network, edge_key(np.array([way]), np.array([first_segment])),
-                                 edge_key(np.array([way]), np.array([last_segment + 1])))
-    first = network.edge_first_rows
-    edges = edge_features(network, first[np.searchsorted(first, start[0]):np.searchsorted(first, stop[0])])
-    features, _ = map_features(edges, np.isin(edges.shape_rows, first[np.searchsorted(first, rows, side="right") - 1]),
-                               np.zeros((len(edges), 0)), routable(feature_materials(network, edges.keys, edges.shape_rows)))
-    whole = (len(edges) == last_segment - first_segment + 1 and len(features) == 1
-             and (int(features.way_ids[0]), int(features.first_segments[0]), int(features.last_segments[0])) == parsed)
-    return features if whole and bool(np.all(edges.way_ids == way)) else None
+    edges = edge_features(network, _range_edges(network, *(np.array([value], dtype=np.int64) for value in parsed)))
+    features, _ = map_features(edges, np.ones(len(edges), dtype=bool), np.zeros((len(edges), 0)),
+                               routable(feature_materials(network, edges.keys, edges.shape_rows)))
+    return features if features.keys == (feature_key_of(*parsed),) else None
 
 
 def nearest_features(network: RoadNetwork, features: MapFeatures, lon: float, lat: float, radius_m: float,

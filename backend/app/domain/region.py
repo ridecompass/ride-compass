@@ -53,6 +53,19 @@ RoadsAtRadiusM = Annotated[float, Field(gt=0, le=ROADS_AT_MAX_RADIUS_M)]
 ROADS_AT_LIMIT = 3
 
 
+#: 押した所に近い道（`RoadAt.properties`）が材料の外に持つ列（役割→列名）。材料の列の名前は材料の`tile_property`が持つ。画面は
+#: 生成物`region-tile-config.json`の`roads_at.properties`から引き、列名を持たない。
+#: - feature_key: フィーチャーの鍵（同じ道の続いた区間の範囲。`domain/road_features.py: feature_key_of`）。道の窓へ送る
+#: - way_id: 道の番号（OSMの way id。調べるときに出す）
+#: - name・ref: 道路名・路線番号（表示専用の生値）
+ROAD_AT_PROPERTIES: dict[str, str] = {
+    "feature_key": "feature_key",
+    "way_id": "osm_way_id",
+    "name": "name",
+    "ref": "ref",
+}
+
+
 class RoadAt(StrictModel):
     """押した所に近い道のフィーチャー1つ。"""
 

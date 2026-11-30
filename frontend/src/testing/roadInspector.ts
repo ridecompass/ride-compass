@@ -15,7 +15,7 @@ export function serveInspector(result: RoadInspection, costAxes: CostAxisCatalog
   return onBackend("POST", "/api/region/road-inspector", () => Response.json(result));
 }
 
-/** 地図がいつも渡す走行の条件（押した点のタイル込み）と利用者の値（標準）。 */
+/** 地図がいつも渡す走行の条件と利用者の値（標準）。 */
 export const RIDE = {
   costPreference: STANDARD_COST_PREFERENCE,
   conditions: {
@@ -23,9 +23,6 @@ export const RIDE = {
     lensFrame: "v1-2026092409",
     speedKmh: 20,
     paintedLensId: null,
-    z: 14,
-    x: 1,
-    y: 2,
   },
 };
 

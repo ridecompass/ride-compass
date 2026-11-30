@@ -16,7 +16,7 @@ import { inspectorResult, lensDirection, RIDE, serveInspector } from "@/testing/
 import { costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
 import materialCatalog from "@/types/generated/material-catalog.json";
 import RoadInspectorPopup from "./RoadInspectorPopup";
-import type { RoadSurfacePopupProperties } from "./roadFacts";
+import type { RoadAtProperties } from "./roadFacts";
 
 /** 路面の種類の項目名と、呼び名を持つ値の1つ（書き写さず材料カタログから引く）。 */
 const SURFACE = materialCatalog.find((material) => material.material_id === "surface")!;
@@ -25,13 +25,13 @@ const [SURFACE_VALUE, SURFACE_LABEL] = Object.entries(SURFACE.value_labels ?? {}
 )!;
 
 /** 路面の種類を持つ1本の道。 */
-const SURFACED_ROAD: RoadSurfacePopupProperties = {
+const SURFACED_ROAD: RoadAtProperties = {
   osm_way_id: 1,
   feature_key: "1-0",
   surface: SURFACE_VALUE,
 };
 
-function renderPopup(properties: RoadSurfacePopupProperties = SURFACED_ROAD) {
+function renderPopup(properties: RoadAtProperties = SURFACED_ROAD) {
   return render(<RoadInspectorPopup properties={properties} track={null} {...RIDE} />);
 }
 

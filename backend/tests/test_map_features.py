@@ -1,6 +1,6 @@
 """地図のフィーチャーの選び方とつなぎ方と形と辿れる向き（`domain/road_features.py`の`map_edges`・`map_features`・`feature_lines`・
-`nearest_features`・`routable_feature_of`・`travel_directions`）。路面タイル・レンズ・押した所の道・派生データベースの書き出しは、
-どれもここで選んでつないだフィーチャーを読む。
+`nearest_features`・`routable_feature_of`・`travel_directions`）。路面タイル・レンズ・押した所の道は、どれもここで選んでつないだ
+フィーチャーを読む（派生データベースの書き出しは区間ごとのフィーチャーを1行ずつ読み、つながない）。
 
 ここで見ないもの:
 - フィーチャーの材料と地図の線の層の値 → `test_feature_materials.py`
@@ -102,28 +102,27 @@ def test_the_roads_near_the_pressed_place_come_nearest_first(radius_m, limit, ex
     assert [features.keys[i] for i in picked.tolist()] == expected
 
 
-@pytest.mark.parametrize(("key", "box", "expected"), [
-    ("1-0-1", _RANGE, [*_ROAD_1_0, *_ROAD_1_1]),
-    ("1-1", (138.99, 34.99, 139.01, 35.01), _ROAD_1_1),
-    ("1-1-1", (138.99, 34.99, 139.01, 35.01), _ROAD_1_1),
-    ("1-1", _RANGE, None),
-    ("1-0-2", _RANGE, None),
-    ("1-1-0", _RANGE, None),
-    ("2-0", _RANGE, None),
-    ("1", _RANGE, None),
-    (f"1-0-{MAX_KEYED_SEGMENT + 1}", _RANGE, None),
-    (f"{MAX_KEYED_WAY + 1}-0", _RANGE, None),
-    ("9" * 5000 + "-0", _RANGE, None),
-], ids=["つないだ区間", "1区間", "1区間を範囲で書いた鍵", "範囲に掛からない", "配列に無い区間を含む", "終わりが始まりより前",
-        "生成が通らない道", "道の番号だけ", "区間の番号が鍵へ詰められない", "道の番号が鍵へ詰められない", "桁の長すぎる数"])
-def test_a_pressed_key_is_the_line_of_its_segments_the_route_can_take(key, box, expected):
-    """押した道の小窓は、送られた鍵の範囲の区間（押した線と同じ範囲）で値を出す。区間が配列に無い・押したタイルの範囲に掛からない・
-    生成が通らない（0次ハードフィルタ。ここでは高速道路の道2）・形の違う鍵では出さない——出すと、押していない区間や走れない道の値を
-    見せる。区間の鍵へ詰められない番号は、詰めると別の道の区間に重なるので読まず、桁の長すぎる数は数へ直す前に断る。"""
+@pytest.mark.parametrize(("key", "expected"), [
+    ("1-0-1", [*_ROAD_1_0, *_ROAD_1_1]),
+    ("1-1", _ROAD_1_1),
+    ("1-1-1", _ROAD_1_1),
+    ("1-0-2", None),
+    ("1-1-0", None),
+    ("2-0", None),
+    ("1", None),
+    (f"1-0-{MAX_KEYED_SEGMENT + 1}", None),
+    (f"{MAX_KEYED_WAY + 1}-0", None),
+    ("9" * 5000 + "-0", None),
+], ids=["つないだ区間", "1区間", "1区間を範囲で書いた鍵", "配列に無い区間を含む", "終わりが始まりより前", "生成が通らない道",
+        "道の番号だけ", "区間の番号が鍵へ詰められない", "道の番号が鍵へ詰められない", "桁の長すぎる数"])
+def test_a_pressed_key_is_the_line_of_its_segments_the_route_can_take(key, expected):
+    """押した道の小窓は、送られた鍵の範囲の区間（押した線と同じ範囲）で値を出す。区間が配列に無い・生成が通らない（0次ハード
+    フィルタ。ここでは高速道路の道2）・形の違う鍵では出さない——出すと、押していない区間や走れない道の値を見せる。区間の鍵へ
+    詰められない番号は、詰めると別の道の区間に重なるので読まず、桁の長すぎる数は数へ直す前に断る。"""
     network = _network(categorical={HIGHWAY: lambda rows: ["motorway" if int(way) == 2 else "residential"
                                                            for way in rows.way]})
 
-    feature = routable_feature_of(network, key, rows_in_bbox(network, *box))
+    feature = routable_feature_of(network, key)
 
     assert (None if feature is None else next(iter(_lines(network, feature).values()))) == (
         None if expected is None else pytest.approx(expected))

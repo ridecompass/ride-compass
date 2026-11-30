@@ -10,7 +10,7 @@ import shapely
 
 from app.domain.cost_preference import CostPreference
 from app.domain.lens_values import RoadInspection
-from app.domain.region import ROADS_AT_LIMIT, BoundingBox, RoadAt, tile_bounds_lonlat
+from app.domain.region import ROAD_AT_PROPERTIES, ROADS_AT_LIMIT, BoundingBox, RoadAt, tile_bounds_lonlat
 from app.domain.registry import TileKind
 from app.domain.road_classes import RoadClassDefinitions
 from app.domain.geo import degrees_covering_m
@@ -24,6 +24,7 @@ from app.domain.road_features import (
     map_edges,
     map_features,
     nearest_features,
+    parse_feature_key,
     road_layer_columns,
     road_surface_features,
     routable,
@@ -40,7 +41,7 @@ from app.infrastructure.point_tile_layers import PointTileLayer
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.infrastructure import road_network_store
 from app.infrastructure.vector_tile import (
-    LENS_LAYER_NAME, ROAD_FEATURE_PROPERTIES, ROAD_SURFACE_LAYER_NAME, encode_empty_tile,
+    LENS_LAYER_NAME, ROAD_SURFACE_LAYER_NAME, encode_empty_tile,
 )
 from app.infrastructure.media_types import MVT_CONTENT_TYPE
 from app.infrastructure.region_tile_cache import MVT_TILE_GENERATIONS, serve_region_tile
@@ -127,15 +128,19 @@ class RegionService:
         # イベントループの外で）。
         network = await asyncio.to_thread(road_network_store.current)
         timed_at = await time_frames.road_surface_at(frame, network)
+        # タイルに掛かる区間の行は、規制の効き方の印とタイルの値の両方が読むので1回だけ求める（印が要らず持ちに当たれば求めない）。
+        rows: np.ndarray | None = None
         variant = ""
         if timed_at is not None:
-            variant = await asyncio.to_thread(_regulation_variant, network, z, tile_bounds_lonlat(z, x, y), timed_at)
+            rows = await asyncio.to_thread(_tile_rows, network, tile_bounds_lonlat(z, x, y))
+            variant = await asyncio.to_thread(_regulation_variant, network, z, rows, timed_at)
             if not variant:
                 timed_at = None
 
         async def read_tile(z: int, x: int, y: int, bbox: BoundingBox) -> bytes | None:
             # 引いたズームのタイルの数万本の道の値と形を並べるのは、イベントループの外で行う。
-            keys, shapes, layer_values = await asyncio.to_thread(_road_surface_features, network, z, bbox, definitions,
+            tile_rows = rows if rows is not None else await asyncio.to_thread(_tile_rows, network, bbox)
+            keys, shapes, layer_values = await asyncio.to_thread(_road_surface_features, network, z, tile_rows, definitions,
                                                                  timed_at)
             return await self._repository.get_road_feature_tile_mvt(ROAD_SURFACE_LAYER_NAME, z, x, y, bbox, keys, shapes,
                                                                     layer_values)
@@ -169,7 +174,7 @@ class RegionService:
     async def inspected_road(self, osm_way_id: int) -> _InspectedRoad | None:
         """道の窓が出す、押した道の一次属性。
 
-        引き直しの鍵はタイルへ焼き込み済みのosm_way_idで、クリック地点の緯度経度から道を空間マッチで選ばない——交差点
+        引き直しの鍵は押したフィーチャーの鍵の道の番号で、クリック地点の緯度経度から道を空間マッチで選ばない——交差点
         付近など複数の道路が近接する場所で、実際にクリックされたフィーチャーとは別の道路を拾う。
 
         該当wayが無ければNone。DB障害は投げる。
@@ -195,7 +200,7 @@ class RegionService:
             names = await self._repository.get_way_names(sorted({way_id for way_id, _ in found})) if found else {}
             fields["found"] = len(found)
         return [road.model_copy(update={"properties": {**road.properties, **{
-            ROAD_FEATURE_PROPERTIES[column]: value for column, value in zip(("name", "ref"), names.get(way_id, (None, None)),
+            ROAD_AT_PROPERTIES[column]: value for column, value in zip(("name", "ref"), names.get(way_id, (None, None)),
                                                                              strict=True) if value is not None}}})
                 for way_id, road in found]
 
@@ -230,19 +235,23 @@ class RegionService:
             return area
 
 
-def _regulation_variant(network: RoadNetwork, z: int, bounds: BoundingBox, at: datetime) -> str:
-    """道路網`network`のズーム`z`・範囲`bounds`の路面タイルの、時刻`at`の規制の効き方の印。印はタイルがつなぐ区間（範囲に掛かる、
-    そのズームで描く道の区間。`domain/road_features.py: road_surface_features`）の規制から作る（描かない細い道の規制で持ちを分けない）。"""
-    return regulation_variant(network, drawn_rows(network, z, rows_in_bbox(
-        network, bounds.min_longitude, bounds.min_latitude, bounds.max_longitude, bounds.max_latitude)), at)
+def _tile_rows(network: RoadNetwork, bbox: BoundingBox) -> np.ndarray:
+    """道路網`network`の、範囲`bbox`に掛かる区間の行（`rows_in_bbox`）。"""
+    return rows_in_bbox(network, bbox.min_longitude, bbox.min_latitude, bbox.max_longitude, bbox.max_latitude)
 
 
-def _road_surface_features(network: RoadNetwork, z: int, bbox: BoundingBox, definitions: RoadClassDefinitions,
+def _regulation_variant(network: RoadNetwork, z: int, rows: np.ndarray, at: datetime) -> str:
+    """道路網`network`のズーム`z`の、タイルに掛かる区間の行`rows`（`_tile_rows`）の路面タイルの、時刻`at`の規制の効き方の印。
+    印はそのズームで描く区間（`domain/road_features.py: drawn_rows`。タイルがつなぐ区間と同じ）の規制から作る（描かない細い道の
+    規制で持ちを分けない）。"""
+    return regulation_variant(network, drawn_rows(network, z, rows), at)
+
+
+def _road_surface_features(network: RoadNetwork, z: int, rows: np.ndarray, definitions: RoadClassDefinitions,
                            at: datetime | None) -> tuple[tuple[str, ...], list[bytes], dict[str, dict[str, str]]]:
-    """道路網`network`の路面タイルの、ズーム`z`・範囲`bbox`のフィーチャー（`road_surface_features`）の鍵と線の形（WKB）と、
-    鍵→地図の線の層のid→値。"""
-    features, layer_values = road_surface_features(network, z, rows_in_bbox(
-        network, bbox.min_longitude, bbox.min_latitude, bbox.max_longitude, bbox.max_latitude), definitions, at)
+    """道路網`network`の路面タイルの、ズーム`z`・タイルに掛かる区間の行`rows`のフィーチャー（`road_surface_features`）の鍵と
+    線の形（WKB）と、鍵→地図の線の層のid→値。"""
+    features, layer_values = road_surface_features(network, z, rows, definitions, at)
     return features.keys, shapely.to_wkb(feature_lines(network, features)).tolist(), layer_values
 
 
@@ -265,7 +274,7 @@ def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: fl
     for line, key, way_id, edge in zip(feature_lines(network, found), found.keys, found.way_ids.tolist(), first[picked].tolist(),
                                        strict=True):
         # 道の窓が、小窓に出た値と同じ行を曖昧さ無く引き直すための識別子（道の番号）も載せる。
-        properties = {ROAD_FEATURE_PROPERTIES["feature_key"]: key, ROAD_FEATURE_PROPERTIES["way_id"]: way_id,
+        properties = {ROAD_AT_PROPERTIES["feature_key"]: key, ROAD_AT_PROPERTIES["way_id"]: way_id,
                       **materials.tile_properties(edge)}
         roads.append((way_id, RoadAt(properties=properties, layers=layer_values_at(layers, edge),
                                      shape=[(float(x), float(y)) for x, y in shapely.get_coordinates(line)],
@@ -274,7 +283,7 @@ def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: fl
 
 
 class RoadInspectorService:
-    """道の窓。押した道の一次属性と、押したフィーチャー（押した線の区間）のレンズの値を、地図のレンズと同じ部品
+    """道の窓。押したフィーチャー（押した線の区間）の道の一次属性と、その区間のレンズの値を、地図のレンズと同じ部品
     （`services/lens_service.py: LensService.inspect`）から出す——押した線の区間で地図と同じ1kmあたりの秒を足した値になる。"""
 
     def __init__(self, region_service: RegionService, lens: LensService):
@@ -282,17 +291,16 @@ class RoadInspectorService:
         self._lens = lens
 
     async def inspect(
-        self, osm_way_id: int, feature_key: str, tile: tuple[int, int, int], bearing_deg: float | None, lens_id: str | None,
-        frame: str | None, wind: bool, speed_kmh: float, cost_preference: CostPreference, settings: ModelSettings,
+        self, feature_key: str, bearing_deg: float | None, lens_id: str | None, frame: str | None, wind: bool,
+        speed_kmh: float, cost_preference: CostPreference, settings: ModelSettings,
     ) -> RoadInspection | None:
-        """押した道（osm_way_id）が見つからないか、押したフィーチャー`feature_key`の区間が押したタイル`tile`（`(z, x, y)`）に掛からない・
-        配列に無い・生成が通らない区間を含めばNone。"""
-        road = await self._region_service.inspected_road(osm_way_id)
+        """押したフィーチャー`feature_key`の道が見つからないか、鍵の形が違う・区間が配列に無い・生成が通らない区間を含めば
+        （`domain/road_features.py: routable_feature_of`）None。"""
+        parsed = parse_feature_key(feature_key)
+        road = None if parsed is None else await self._region_service.inspected_road(parsed[0])
         if road is None:
             return None
-        lens = await self._lens.inspect(
-            feature_key, *tile, bearing_deg, lens_id, frame, wind, speed_kmh, cost_preference, settings,
-        )
+        lens = await self._lens.inspect(feature_key, bearing_deg, lens_id, frame, wind, speed_kmh, cost_preference, settings)
         if lens is None:
             return None
         return RoadInspection(highway=road.highway, tags=road.tags, lens=lens)

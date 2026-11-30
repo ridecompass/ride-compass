@@ -36,7 +36,8 @@ from app.domain.lens_values import (
     painted_direction,
 )
 from app.domain.lens_total import TOTAL_LENS_ID
-from app.domain.region import BoundingBox, tile_bounds_lonlat
+from app.domain.geo import LatLonPoint
+from app.domain.region import BoundingBox, bbox_covering_points, tile_bounds_lonlat
 from app.domain.road_features import (
     MapFeatures,
     feature_lines,
@@ -87,13 +88,20 @@ class _TileEdges:
 
 
 @dataclass(frozen=True)
-class _TileLens:
-    """タイル1枚か押したフィーチャーのレンズの値と、道の窓が引く事実の入力と、タイルの区間（押したフィーチャーだけで求めたときは
-    None）。"""
+class _LensInputs:
+    """フィーチャーのレンズの値を求める、風に依らない入力（フィーチャーと行・材料・欠けを埋める材料の平均と道のストレスの重さの
+    平均・行の向きの登り）。"""
 
-    table: LensTable
-    facts: LensFactInputs
-    edges: _TileEdges | None
+    features: LensFeatures
+    materials: EdgeMaterialColumns
+    fills: MaterialFills
+    burden_fills: Mapping[str, float]
+    elevation_gain_m: np.ndarray
+
+
+#: 風の格子を引く矩形を、区間の中点の並ぶ矩形から広げる幅（km）。中点の並ぶ矩形は、南北・東西にまっすぐな道で幅0になる。格子点は
+#: 格子の原点から数えるので、広げても区間が引く格子点は変わらない。
+_LATTICE_MARGIN_KM = 0.1
 
 
 class LensService:
@@ -122,116 +130,107 @@ class LensService:
             fields["cache"] = "miss" if cached is None else "hit"
             if cached is not None:
                 return cached
-            tile = await self._tile(network, settings, z, x, y, at, speed_kmh, preference, fields, wind="at" in conditions)
-            assert tile is not None and tile.edges is not None  # フィーチャーを絞らなければ、空のタイルも空の表で返る
-            if lens_id not in tile.table.values:
+            tile, inputs = await asyncio.to_thread(_tile_inputs, network, z, tile_bounds_lonlat(z, x, y), settings)
+            table, _ = await self._values(inputs, settings, at, speed_kmh, preference, fields, wind="at" in conditions)
+            if lens_id not in table.values:
                 return None
-            body = await encode(z, x, y, *await asyncio.to_thread(
-                _painted_features, network, tile.edges, tile.table, tile.table.values[lens_id]))
+            body = await encode(z, x, y, *await asyncio.to_thread(_painted_features, network, tile, table,
+                                                                  table.values[lens_id]))
             self._responses[key] = body
             return body
 
-    async def inspect(self, feature_key: str, z: int, x: int, y: int, bearing_deg: float | None, lens_id: str | None,
-                      frame: str | None, wind: bool, speed_kmh: float, preference: CostPreference,
+    async def inspect(self, feature_key: str, bearing_deg: float | None, lens_id: str | None, frame: str | None,
+                      wind: bool, speed_kmh: float, preference: CostPreference,
                       settings: ModelSettings) -> LensInspection | None:
-        """押したフィーチャー（鍵`feature_key`の区間をつないだもの。押したタイル`z/x/y`で風の格子を引く）の、レンズのコマの印
-        `frame`（省略すると今）の、地図と同じ秒を区間の長さぶん足したものと、その元の事実と、地図が走行方位`bearing_deg`（ルートの
-        前の地図はNone）でレンズ`lens_id`を塗る向き（塗っていない・知らないレンズなら総合の塗り方）。`wind`が偽か、風を読めない
+        """押したフィーチャー（鍵`feature_key`の区間をつないだもの）の、レンズのコマの印`frame`（省略すると今）の、地図と同じ区間ごとの
+        秒を区間の長さぶん足したものと、その元の事実と、塗る向き（押した範囲の値を、走行方位`bearing_deg`（ルートの前の地図は
+        None）でレンズ`lens_id`の地図と同じ木へ入れて選ぶ。塗っていない・知らないレンズなら総合の塗り方）。`wind`が偽か、風を読めない
         （予報が無い・時刻が予報の範囲の外）なら、風を読まずに求め、風で変わる軸と総合を載せない。そのときは塗る向きも風を読まない
-        値で選ぶので、地図が風を読んだ値できつい向きを選んでいれば、向きが入れ替わりうる。鍵の区間が配列に無いか、生成が通らない
-        区間を含めば（`domain/road_features.py: routable_feature_of`）None。"""
+        値で選ぶので、地図が風を読んだ値できつい向きを選んでいれば、向きが入れ替わりうる。鍵の形が違うか、区間が配列に無いか、生成が
+        通らない区間を含めば（`domain/road_features.py: routable_feature_of`）None。"""
         network = await asyncio.to_thread(road_network_store.current)
-        with log_external_call(_CATEGORY, z=z, x=x, y=y) as fields:
+        with log_external_call(_CATEGORY) as fields:
+            inputs = await asyncio.to_thread(_pressed_inputs, network, feature_key, settings)
+            if inputs is None:
+                return None
             if wind:
                 try:
-                    at = await self._time_frames.lens_at(frame)
-                    tile = await self._tile(network, settings, z, x, y, at, speed_kmh, preference, fields,
-                                            only=feature_key)
+                    table, facts = await self._values(inputs, settings, await self._time_frames.lens_at(frame), speed_kmh,
+                                                      preference, fields, wind=True)
                 except MsmUnavailableError as exc:
                     mark_failed(fields, exc)
                     wind = False
             if not wind:
-                tile = await self._tile(network, settings, z, x, y, None, speed_kmh, preference, fields, wind=False,
-                                        only=feature_key)
-        if tile is None:
-            return None
+                table, facts = await self._values(inputs, settings, None, speed_kmh, preference, fields, wind=False)
         lenses = lens_conditions(settings.cost_axes)
         # 塗っていない・知らない・無効にした軸のレンズは、総合の塗り方で選ぶ。
-        painted_id = lens_id if lens_id in lenses and lens_id in tile.table.values else TOTAL_LENS_ID
+        painted_id = lens_id if lens_id in lenses and lens_id in table.values else TOTAL_LENS_ID
         # 塗っている向きは、押した範囲の値（両向きの値を範囲の長さで均したものと範囲の向き。タイルと同じ桁に丸めた有限の値）を、
         # 地図と同じ式の木へ入れて選ぶ（押した範囲の中で地図の塗る向きが分かれていれば、範囲で選んだ向きになる）。
-        along, against, road_bearing = _tile_leaves(tile.table, tile.table.values[painted_id])[0].tolist()
+        along, against, road_bearing = _tile_leaves(table, table.values[painted_id])[0].tolist()
         painted = painted_direction(map_lens(lenses[painted_id], settings.tuning),
                                     math.nan if bearing_deg is None else bearing_deg, road_bearing, along, against)
-        return lens_inspection(tile.table.features, 0, painted, tile.facts)
+        return lens_inspection(table.features, 0, painted, facts)
 
-    async def _tile(self, network: RoadNetwork, settings: ModelSettings, z: int, x: int, y: int, at: datetime | None, speed_kmh: float,
-                    preference: CostPreference, fields: dict[str, object], *, wind: bool = True,
-                    only: str | None = None) -> _TileLens | None:
-        """道路網`network`のタイルのレンズの値。`only`（フィーチャーの鍵）を渡すと、タイルに掛かるそのフィーチャーだけで求める
-        （求められなければNone）。`wind`が偽なら風を読まずに求める（風に依るレンズの値は無風のものになる）。"""
-        prepared = await asyncio.to_thread(_prepare, network, z, tile_bounds_lonlat(z, x, y), settings, only)
-        if prepared is None:
-            return None
-        features, materials, fills, burden_fills, elevation_gain_m, edges = prepared
-        fields["directed_rows"] = int(materials.distance_m.size)
-        weather = await self._weather(z, x, y, at, materials.mid_lat, materials.mid_lon) if wind else None
-        table, facts = await asyncio.to_thread(_tile_lens, features, materials, settings, fills, burden_fills, speed_kmh,
-                                               preference, weather, elevation_gain_m)
-        return _TileLens(table, facts, edges)
+    async def _values(self, inputs: _LensInputs, settings: ModelSettings, at: datetime | None, speed_kmh: float,
+                      preference: CostPreference, fields: dict[str, object], *, wind: bool
+                      ) -> tuple[LensTable, LensFactInputs]:
+        """入力`inputs`のレンズの値と、道の窓が引く事実の入力。`wind`が偽なら風を読まずに求める（風に依るレンズの値は無風の
+        ものになる）。"""
+        fields["directed_rows"] = int(inputs.materials.distance_m.size)
+        weather = await self._weather(at, inputs.materials.mid_lat, inputs.materials.mid_lon) if wind else None
+        return await asyncio.to_thread(_tile_lens, inputs, settings, speed_kmh, preference, weather)
 
-    async def _weather(self, z: int, x: int, y: int, at: datetime | None, mid_lat: np.ndarray, mid_lon: np.ndarray,
-) -> tuple[WeatherForecastSeries, datetime] | None:
+    async def _weather(self, at: datetime | None, mid_lat: np.ndarray, mid_lon: np.ndarray,
+                       ) -> tuple[WeatherForecastSeries, datetime] | None:
+        """区間の中点`mid_lat`・`mid_lon`を覆う格子の、時刻`at`（Noneは今）の予報。区間が無ければNone。"""
         if not len(mid_lat):
             return None
         target = as_series_time(at or datetime.now(JST))
-        bbox = tile_bounds_lonlat(z, x, y)
-        # タイルに掛かる区間はタイルの外へはみ出しうるため、格子はタイルと区間の中点の両方を覆う。
-        series = await self._weather_service.get_weather_forecast_lattice(BoundingBox(
-            min_latitude=min(bbox.min_latitude, float(mid_lat.min())),
-            min_longitude=min(bbox.min_longitude, float(mid_lon.min())),
-            max_latitude=max(bbox.max_latitude, float(mid_lat.max())),
-            max_longitude=max(bbox.max_longitude, float(mid_lon.max())),
-        ))
+        series = await self._weather_service.get_weather_forecast_lattice(bbox_covering_points(
+            [LatLonPoint(float(mid_lat.min()), float(mid_lon.min())), LatLonPoint(float(mid_lat.max()), float(mid_lon.max()))],
+            _LATTICE_MARGIN_KM))
         if not series.covers(target):
             raise MsmUnavailableError(f"MSMの天気の予報が、求める時刻 {target.isoformat()} を含みません")
         return series, target
 
 
-def _prepare(network: RoadNetwork, z: int, bounds: BoundingBox, settings: ModelSettings, only: str | None
-             ) -> tuple[LensFeatures, EdgeMaterialColumns, MaterialFills, Mapping[str, float], np.ndarray,
-                        _TileEdges | None] | None:
-    """ズーム`z`・範囲`bounds`のタイルに掛かる生成が通りうる区間ごと（`only`を渡すと、タイルに掛かるその鍵のフィーチャー1つ。
-    求められなければNone）の、風に依らない入力（フィーチャーと行・材料・欠けを埋める材料の平均と道のストレスの重さの平均・行の
-    向きの登り）と、タイルの区間（`only`を渡したときはNone）。レンズのタイルの鍵をタイルどうしで突き合わせる読み手は無いので、
-    タイルに掛かる区間だけを読む。道路網ごとの初回に取込範囲全体の区分の列と平均を求めるのを含むので、イベントループの外で呼ぶ。"""
-    rows = rows_in_bbox(network, bounds.min_longitude, bounds.min_latitude, bounds.max_longitude, bounds.max_latitude)
-    tile = None
-    if only is None:
-        edges, touched = map_edges(network, z, rows, whole_ways=False)
-        kept = routable(feature_materials(network, edges.keys, edges.shape_rows))
-        tile, painted = _TileEdges(edges, touched, kept), edges.take(np.flatnonzero(kept))
-    else:
-        pressed = routable_feature_of(network, only, rows)
-        if pressed is None:
-            return None
-        painted = pressed
+def _lens_inputs(network: RoadNetwork, painted: MapFeatures, settings: ModelSettings) -> _LensInputs:
+    """フィーチャー`painted`のレンズの値を求める、風に依らない入力。道路網ごとの初回に取込範囲全体の区分の列と平均を求めるのを
+    含むので、イベントループの外で呼ぶ。"""
     features = lens_features(network, painted)
     materials = material_arrays_of(slice_rows(network, network_classes(network, settings.road_classes), features.rows), settings.tuning)
-    return (features, materials, MaterialFills(numeric_means=network.numeric_means),
-            network_burden_fills(network, settings), network.elevation_gain_m[features.rows], tile)
+    return _LensInputs(features, materials, MaterialFills(numeric_means=network.numeric_means),
+                       network_burden_fills(network, settings), network.elevation_gain_m[features.rows])
 
 
-def _tile_lens(features: LensFeatures, materials: EdgeMaterialColumns, settings: ModelSettings, fills: MaterialFills,
-               burden_fills: Mapping[str, float], speed_kmh: float, preference: CostPreference,
-               weather: tuple[WeatherForecastSeries, datetime] | None, elevation_gain_m: np.ndarray
-               ) -> tuple[LensTable, LensFactInputs]:
+def _tile_inputs(network: RoadNetwork, z: int, bounds: BoundingBox, settings: ModelSettings
+                 ) -> tuple[_TileEdges, _LensInputs]:
+    """ズーム`z`・範囲`bounds`のタイルの区間と、タイルに掛かる生成が通りうる区間ごとの入力（`_lens_inputs`）。レンズのタイルの鍵を
+    タイルどうしで突き合わせる読み手は無いので、タイルに掛かる区間だけを読む。イベントループの外で呼ぶ。"""
+    edges, touched = map_edges(network, z, rows_in_bbox(
+        network, bounds.min_longitude, bounds.min_latitude, bounds.max_longitude, bounds.max_latitude), whole_ways=False)
+    kept = routable(feature_materials(network, edges.keys, edges.shape_rows))
+    return _TileEdges(edges, touched, kept), _lens_inputs(network, edges.take(np.flatnonzero(kept)), settings)
+
+
+def _pressed_inputs(network: RoadNetwork, key: str, settings: ModelSettings) -> _LensInputs | None:
+    """押したフィーチャーの鍵`key`の区間をつないだフィーチャー1つの入力（`_lens_inputs`）。求められなければ
+    （`domain/road_features.py: routable_feature_of`）None。イベントループの外で呼ぶ。"""
+    pressed = routable_feature_of(network, key)
+    return None if pressed is None else _lens_inputs(network, pressed, settings)
+
+
+def _tile_lens(inputs: _LensInputs, settings: ModelSettings, speed_kmh: float, preference: CostPreference,
+               weather: tuple[WeatherForecastSeries, datetime] | None) -> tuple[LensTable, LensFactInputs]:
     components = None
     if weather is not None:
         series, target = weather
-        components = WeatherContext.of(series, materials).components(series.time_index(target, 0.0))
-    return lens_table(features, materials.columns, materials.distance_m, materials.elevation_spans, settings,
-                      ledger_parameters(preference, settings.tuning), speed_kmh, fills, burden_fills, components, elevation_gain_m)
+        components = WeatherContext.of(series, inputs.materials).components(series.time_index(target, 0.0))
+    materials = inputs.materials
+    return lens_table(inputs.features, materials.columns, materials.distance_m, materials.elevation_spans, settings,
+                      ledger_parameters(preference, settings.tuning), speed_kmh, inputs.fills, inputs.burden_fills, components,
+                      inputs.elevation_gain_m)
 
 
 #: タイルへ焼く材料の名前（`_tile_leaves`の列の順）。

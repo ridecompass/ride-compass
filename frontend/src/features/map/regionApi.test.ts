@@ -42,9 +42,6 @@ describe("タイルのURL", () => {
 
 describe("押した道の内訳（fetchAxisInspector）", () => {
   const CONDITIONS = {
-    z: 15,
-    x: 29100,
-    y: 12900,
     bearingDeg: 270,
     lensFrame: "v1-2026100110",
     speedKmh: 22,
@@ -52,7 +49,7 @@ describe("押した道の内訳（fetchAxisInspector）", () => {
   };
 
   it.each([{ ...STANDARD_COST_PREFERENCE, strength: 2, multipliers: { vibration: 0.5 }, disabled_axes: ["ascent"] }])(
-    "押した地物・タイルと走行の条件と利用者の値を backend の項目名で送る: $strength",
+    "押した地物の鍵と走行の条件と利用者の値を backend の項目名で送る: $strength",
     async (preference) => {
       const result = {
         highway: "residential",
@@ -61,16 +58,12 @@ describe("押した道の内訳（fetchAxisInspector）", () => {
       };
       const sent = onBackend("POST", "/api/region/road-inspector", () => Response.json(result));
 
-      await expect(api.fetchRoadInspection(123, "123:4", CONDITIONS, preference)).resolves.toEqual(result);
+      await expect(api.fetchRoadInspection("123-4", CONDITIONS, preference)).resolves.toEqual(result);
 
       expect(sent.map(({ body }) => body)).toEqual([
         {
-          osm_way_id: 123,
           cost_preference: preference,
-          feature_key: "123:4",
-          z: 15,
-          x: 29100,
-          y: 12900,
+          feature_key: "123-4",
           bearing_deg: 270,
           frame: "v1-2026100110",
           wind: true,
@@ -84,8 +77,7 @@ describe("押した道の内訳（fetchAxisInspector）", () => {
     const sent = onBackend("POST", "/api/region/road-inspector", () => Response.json(null));
 
     await api.fetchRoadInspection(
-      123,
-      "123:4",
+      "123-4",
       { ...CONDITIONS, paintedLensId: "ascent", lensFrame: null },
       STANDARD_COST_PREFERENCE,
     );

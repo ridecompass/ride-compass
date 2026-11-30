@@ -371,7 +371,7 @@ async def test_the_pressed_line_and_the_seconds_of_the_inspector_cover_the_same_
     [road, *_] = await RegionService(_Names()).roads_at(lon, lat, Z, 10.0, None, TimeFrameService(Weather(), new_frame_cache()))
     key = road.properties["feature_key"]
     assert isinstance(key, str)
-    inspection = await _lens_service(Weather()).inspect(key, Z, X, Y, None, "rough", None, False, ASSUMED_SPEED_KMH,
+    inspection = await _lens_service(Weather()).inspect(key, None, "rough", None, False, ASSUMED_SPEED_KMH,
                                                         CostPreference(), current_model_settings())
 
     assert (key, road.shape) == ("50-2", [(lon, lat) for lat, lon in (_PART_NODES[502], _PART_NODES[503])])
@@ -380,10 +380,6 @@ async def test_the_pressed_line_and_the_seconds_of_the_inspector_cover_the_same_
     km = float(network.distance_m[row]) / 1000.0
     assert {axis.axis_id: axis.seconds for axis in inspection.along.axes}["rough"] == pytest.approx(
         TUNING["cost.burden_seconds_per_km"] * ROUGH_WEIGHT * km)
-    # 押したタイルに掛からない鍵では出さない（押していない所の値を見せない）。
-    far_x, far_y = (int(v) for v in tile_position(lon + 0.5, lat, Z))
-    assert await _lens_service(Weather()).inspect(key, Z, far_x, far_y, None, "rough", None, False, ASSUMED_SPEED_KMH,
-                                                  CostPreference(), current_model_settings()) is None
 
 
 def _flat_network(nodes: dict[int, tuple[float, float]], segments: dict[tuple[int, int], tuple[int, int]],
@@ -424,7 +420,7 @@ async def test_the_inspector_paints_a_pressed_loop_by_the_direction_of_its_first
         {800: (lat, lon), 801: (lat, round(lon + 0.002, 7)), 802: (round(lat + 0.002, 7), round(lon + 0.001, 7))},
         {(80, 0): (800, 801), (80, 1): (801, 802), (80, 2): (802, 800)}, forward_rough=True))
 
-    inspection = await _lens_service(Weather()).inspect("80-0-2", Z, X, Y, bearing_deg, "rough", None, False,
+    inspection = await _lens_service(Weather()).inspect("80-0-2", bearing_deg, "rough", None, False,
                                                         ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
 
     assert inspection is not None and inspection.painted == painted
@@ -437,7 +433,7 @@ async def test_the_inspector_gives_both_directions_and_the_facts_behind_them(cos
     serve_road_network(road_network_root, network)
     service = _lens_service(Weather())
 
-    inspection = await service.inspect(_key(CLIMBING_WAY), Z, X, Y, 0.0, None, None, True, ASSUMED_SPEED_KMH, CostPreference(),
+    inspection = await service.inspect(_key(CLIMBING_WAY), 0.0, None, None, True, ASSUMED_SPEED_KMH, CostPreference(),
                                        current_model_settings())
     total = await _materials(service, "total", None)
 
@@ -451,7 +447,7 @@ async def test_the_inspector_gives_both_directions_and_the_facts_behind_them(cos
     bad = MATERIAL_CATALOG[BAD_MATERIAL]
     assert inspection.along.facts["rough"] == AxisFact(label=bad.label, value=1.0, unit=bad.unit)
 
-    without_rough = await service.inspect(_key(CLIMBING_WAY), Z, X, Y, 0.0, None, None, True, ASSUMED_SPEED_KMH,
+    without_rough = await service.inspect(_key(CLIMBING_WAY), 0.0, None, None, True, ASSUMED_SPEED_KMH,
                                           CostPreference(disabled_axes=["rough"]), current_model_settings())
     assert without_rough is not None and without_rough.along is not None
     assert "rough" not in {axis.axis_id for axis in without_rough.along.axes} | set(without_rough.along.facts)
@@ -476,9 +472,9 @@ async def test_the_inspector_without_the_wind_gives_the_seconds_that_do_not_depe
     network = road_network(WAYS, COORDINATES, bad_ways=(CLIMBING_WAY,), elevation_of={CLIMBING_WAY: (10.0, 70.0)})
     serve_road_network(road_network_root, network)
 
-    windless = await _lens_service(weather).inspect(_key(CLIMBING_WAY), Z, X, Y, 0.0, None, None, wind,
+    windless = await _lens_service(weather).inspect(_key(CLIMBING_WAY), 0.0, None, None, wind,
                                                     ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
-    windy = await _lens_service(Weather(NORTH_WIND)).inspect(_key(CLIMBING_WAY), Z, X, Y, 0.0, None, None, True,
+    windy = await _lens_service(Weather(NORTH_WIND)).inspect(_key(CLIMBING_WAY), 0.0, None, None, True,
                                                              ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
 
     assert windless is not None and windless.along is not None and windy is not None and windy.along is not None
@@ -500,7 +496,7 @@ async def test_the_inspector_tells_the_direction_the_map_paints_with_the_painted
     道の向きで塗る。両向きが同じ値の平らな道も、南へ走れば逆向き（値で向きを見分けない）。"""
     serve_road_network(road_network_root, road_network(WAYS, COORDINATES, elevation_of={CLIMBING_WAY: elevation}))
 
-    inspection = await _lens_service(Weather()).inspect(_key(CLIMBING_WAY), Z, X, Y, bearing_deg, lens_id, None, True,
+    inspection = await _lens_service(Weather()).inspect(_key(CLIMBING_WAY), bearing_deg, lens_id, None, True,
                                                         ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
 
     assert inspection is not None and inspection.painted == painted
@@ -516,11 +512,7 @@ async def test_a_one_way_road_ridden_against_its_direction_is_painted_by_the_dir
         road_network(WAYS, COORDINATES, elevation_of={CLIMBING_WAY: (70.0, 10.0)}, oneway_ways=[CLIMBING_WAY]),
     )
 
-    inspection = await _lens_service(Weather()).inspect(
-        _key(CLIMBING_WAY),
-        Z,
-        X,
-        Y,
+    inspection = await _lens_service(Weather()).inspect(_key(CLIMBING_WAY),
         180.0,
         None,
         None,

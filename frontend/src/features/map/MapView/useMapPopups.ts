@@ -3,8 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SelectedRouteSegment } from "@/types/route";
 import type { Facility } from "@/components/MapPopup/facilityRows";
 import type { RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
-import type { TileXY } from "@/features/map/layers/dynamicWayValues";
-import type { RoadSurfacePopupProperties } from "@/features/map/MapView/roadFacts";
+import type { RoadAtProperties } from "@/features/map/MapView/roadFacts";
 
 /** 地図の座標の並び（押した物の形）。 */
 export type Shape = readonly [number, number][];
@@ -29,13 +28,11 @@ export type MapPopup =
       shape: Shape;
       segment: SelectedRouteSegment | null;
     }
-  /** 押した道。`tile`は押した瞬間のタイル（開いたままズームしても、押した道のタイルを指す）。`track`は押した道の線が入る
-   * 凡例の行（地図の道の色と道の種類の名前）。 */
+  /** 押した道。`track`は押した道の線が入る凡例の行（地図の道の色と道の種類の名前）。 */
   | {
       kind: "road";
       lngLat: [number, number];
-      properties: RoadSurfacePopupProperties;
-      tile: TileXY;
+      properties: RoadAtProperties;
       track: RoadTrackRow | null;
       shape: Shape;
       segment: null;
@@ -51,9 +48,7 @@ export interface MapPopupControls {
   /** 点を開く。区間を選んでいれば、区間の選びを残し、区間の中身へ戻れる。 */
   openPoint: (lngLat: [number, number], facilities: readonly Facility[], shape: Shape) => void;
   /** 道を開き、区間の選びを外す。 */
-  openRoad: (
-    road: Pick<Extract<MapPopup, { kind: "road" }>, "lngLat" | "properties" | "tile" | "track" | "shape">,
-  ) => void;
+  openRoad: (road: Pick<Extract<MapPopup, { kind: "road" }>, "lngLat" | "properties" | "track" | "shape">) => void;
   /** 小窓を閉じ、区間の選びを外す。 */
   close: () => void;
 }

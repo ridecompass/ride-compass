@@ -6,7 +6,7 @@ import { useState } from "react";
 import { PopupHeader } from "@/components/MapPopup/MapPopupParts";
 import { isDebugEnabled } from "@/lib/debugLog";
 import { getQueryClient } from "@/lib/queryClient";
-import { fetchRoadInspection, type RoadInspection, type RoadInspectorConditions } from "@/features/map/regionApi";
+import { fetchRoadInspection, type RideConditions, type RoadInspection } from "@/features/map/regionApi";
 import type { CostPreference } from "@/types/route";
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground } from "@/lib/mapDisplay/legendFilter";
 import type { RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
@@ -18,7 +18,7 @@ import {
   roadTagRows,
   roadWayId,
   type RoadFactRow,
-  type RoadSurfacePopupProperties,
+  type RoadAtProperties,
 } from "./roadFacts";
 import { Button } from "@/components/ui/Button/Button";
 import { RetryIcon } from "@/components/ui/icons/lucideIcons";
@@ -30,11 +30,11 @@ import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { factText, penaltyRows } from "@/lib/routePenalty";
 
 interface RoadInspectorPopupProps {
-  properties: RoadSurfacePopupProperties;
+  properties: RoadAtProperties;
   /** 押した道の線が入る凡例の行（上の帯の線の見本の色）。引けなければnull。 */
   track: RoadTrackRow | null;
-  /** 地図が今指定している走行の条件＋押した点のタイル。レンズの値はこの条件で求める。 */
-  conditions: RoadInspectorConditions;
+  /** 地図が今指定している走行の条件。レンズの値はこの条件で求める。 */
+  conditions: RideConditions;
   /** 利用者のつまみと倍率（ルート生成へ送るのと同じもの）。費用のレンズの値をこの値で求める。 */
   costPreference: CostPreference;
 }
@@ -51,12 +51,12 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
   const summary = roadFactSummary(properties);
   const wayId = roadWayId(properties);
   const featureKey = roadFeatureKey(properties);
-  const inspectable = wayId != null && featureKey != null;
+  const inspectable = featureKey != null;
   const inspector = useQuery(
     {
-      queryKey: ["road-inspector", wayId, featureKey, opened, costPreference],
+      queryKey: ["road-inspector", featureKey, opened, costPreference],
       queryFn: async () => {
-        const value = await withFreshFrames(fetchRoadInspection(wayId!, featureKey!, opened, costPreference));
+        const value = await withFreshFrames(fetchRoadInspection(featureKey!, opened, costPreference));
         if (value === null) throw new Error("この道の値が返りませんでした");
         return value;
       },
@@ -180,17 +180,11 @@ function FactList({ rows }: { rows: readonly RoadFactRow[] }) {
   );
 }
 
-/** この道の属性。地図のタイルから分かる事実に、難所を取ったときに届くタグを足し、**同じ項目は1度だけ**出す（タイルとタグの
+/** この道の属性。押した所に近い道の答えから分かる事実に、難所を取ったときに届くタグを足し、**同じ項目は1度だけ**出す（答えとタグの
  * 両方が持つ項目がある）。中は日本語で読める値だけにし、英語の生の値・登録外のタグ（`name`・`ref`等、OSM編集者が自由に
  * 書ける）は、数が読めないため、さらに畳んだ「その他のタグ」に置く。畳んでおく——走行中に読むものではなく、開いたままだと
  * 地図の上の枠からはみ出す。 */
-function RoadAttributeRows({
-  properties,
-  result,
-}: {
-  properties: RoadSurfacePopupProperties;
-  result: RoadInspection | null;
-}) {
+function RoadAttributeRows({ properties, result }: { properties: RoadAtProperties; result: RoadInspection | null }) {
   const rows = [...roadFactRows(properties)];
   const tagged = result === null ? { rows: [], raw: [] } : roadTagRows({ highway: result.highway, ...result.tags });
   for (const row of tagged.rows) if (!rows.some((shown) => shown.label === row.label)) rows.push(row);

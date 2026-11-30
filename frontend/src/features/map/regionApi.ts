@@ -31,7 +31,7 @@ export function landcoverTileUrl(): string {
 }
 
 // 道のタイルを要求するズーム範囲。正はbackendで、生成物で受け取る。点のタイルとレンズのタイルと押した所の道は
-// `ROAD_TILE_MIN_ZOOM`から、路面タイル（道の線）だけは道ごとの鍵を持たずに`ROAD_SURFACE_TILE_MIN_ZOOM`から。
+// `ROAD_TILE_MIN_ZOOM`から、路面タイル（道の線）だけは`ROAD_SURFACE_TILE_MIN_ZOOM`から。
 export const ROAD_SURFACE_TILE_MIN_ZOOM = regionTileConfig.road_surface_tile_min_zoom;
 /** 路面タイルが細い道まで全部描く、いちばん引いたズーム。 */
 export const ROAD_SURFACE_ALL_WAYS_MIN_ZOOM = regionTileConfig.road_surface_all_ways_min_zoom;
@@ -48,14 +48,6 @@ export interface RideConditions {
   speedKmh: number;
   /** 地図が道を塗っているレンズ（塗っていなければnull）。道の窓は、このレンズの塗り方で向きを出す。 */
   paintedLensId: string | null;
-}
-
-/** 上記に、クリックされた点を含む道路タイルを足したもの（レンズが引いたのと同じタイルを
- * 指すため、backendは同じキャッシュから値を引ける）。 */
-export interface RoadInspectorConditions extends RideConditions {
-  z: number;
-  x: number;
-  y: number;
 }
 
 export type RoadInspection = components["schemas"]["RoadInspection"];
@@ -79,22 +71,17 @@ export async function fetchRoadsAt(
   });
 }
 
-/** 地図で押した道（`osm_way_id`）の一次属性と、押したフィーチャー（その倍率で地図が塗る区間か道1本）のレンズの値を取る。 */
+/** 地図で押したフィーチャー（押した線の区間）の道の一次属性と、その区間のレンズの値を取る。 */
 export async function fetchRoadInspection(
-  osmWayId: number,
   featureKey: string,
-  conditions: RoadInspectorConditions,
+  conditions: RideConditions,
   costPreference: CostPreference,
 ): Promise<RoadInspection | null> {
   const body = {
-    osm_way_id: osmWayId,
     // 費用のレンズの値を求める利用者の値（地図のレンズ・ルート生成と同じもの）。
     cost_preference: costPreference,
-    // 押した地物の識別子（そのタイルが焼いた区間か道1本）。
+    // 押したフィーチャーの鍵（押した所に近い道の答えの`feature_key`。押した線の区間の範囲）。
     feature_key: featureKey,
-    z: conditions.z,
-    x: conditions.x,
-    y: conditions.y,
     ...(conditions.bearingDeg !== null ? { bearing_deg: conditions.bearingDeg } : {}),
     ...(conditions.paintedLensId !== null ? { lens_id: conditions.paintedLensId } : {}),
     ...(conditions.lensFrame ? { frame: conditions.lensFrame } : {}),

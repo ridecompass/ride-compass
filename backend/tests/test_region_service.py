@@ -18,11 +18,11 @@ import pytest
 
 from app.infrastructure.region_tile_cache import discard_region_tiles
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
-from app.infrastructure.vector_tile import ROAD_FEATURE_PROPERTIES, ROAD_SURFACE_LAYER_NAME, encode_empty_tile
+from app.infrastructure.vector_tile import ROAD_SURFACE_LAYER_NAME, encode_empty_tile
 from app.services.region_service import RegionService
 from app.domain.legal_rules import SLOW_RULES, SLOW_ZONE_KEY
 from app.domain.material_catalog import PEDESTRIAN_ROAD
-from app.domain.region import ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
+from app.domain.region import ROAD_AT_PROPERTIES, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
 from app.domain.road_network_build import NetworkRegulations
 from app.domain.time_frames import StaleTimeFrameError
 from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
@@ -152,7 +152,7 @@ async def test_a_pressed_road_carries_the_layer_values_of_the_frame_the_map_pain
     pressed = {frame: (await service.roads_at(lon + 0.0005, lat, ROAD_TILE_MIN_ZOOM, 10.0, frame, time_frames))[0]
                for frame in (day, night)}
 
-    assert [(road.properties[ROAD_FEATURE_PROPERTIES["feature_key"]], road.layers.get(SLOW_ZONE_KEY))
+    assert [(road.properties[ROAD_AT_PROPERTIES["feature_key"]], road.layers.get(SLOW_ZONE_KEY))
             for road in (pressed[day], pressed[night])] == [("900-0", next(iter(SLOW_RULES))), ("900-0-1", None)]
 
 

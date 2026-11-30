@@ -1,6 +1,8 @@
 {
   "road_surface": {
-    "layer_name": "road_surface",
+    "layer_name": "road_surface"
+  },
+  "roads_at": {
     "properties": {
       "feature_key": "feature_key",
       "way_id": "osm_way_id",

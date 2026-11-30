@@ -592,7 +592,7 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
   OSMタグのまま焼き込む。前後空白を落とし、空になればキーごと省く（名前を持たないwayが
   大多数のためタイルが軽くなる、密度の`NULLIF`と同じ流儀）。**対訳表を持たない第三者編集
   データ**のため、埋め込む側は必ずエスケープする（[静的レイヤー・道路表示](../frontend/static-map-layers.md)）。
-- `inspected_road(osm_way_id)`（道の窓）: クリックされたフィーチャーの`osm_way_id`で道を完全一致で引き直し（緯度経度
+- `inspected_road(osm_way_id)`（道の窓）: 押したフィーチャーの鍵の道の番号で道を完全一致で引き直し（緯度経度
   からの空間マッチ最近傍だと、交差点付近で実際にクリックされたフィーチャーとは別の道路を拾いうるため採用しない）、
   一次属性（`highway`・タグ）を返す。レンズの値は同じファイルの`RoadInspectorService.inspect`が地図のレンズと同じ口から足す
   （[レンズ・道ごとの値の配信](dynamic-way-values.md)「道の窓」）。部品を束ねるのは`api/dependencies.py: get_road_inspector_service`。
@@ -671,12 +671,11 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
 
 ### vector_tile.py・tile_cache.py
 
-`vector_tile.py`はMVTの共有定数（`TILE_EXTENT`・路面のレイヤー名・道のフィーチャーが材料の外に持つ列の名前
-`ROAD_FEATURE_PROPERTIES`）と、レイヤー名を受けて空タイルを作る関数（`encode_empty_tile`）のみを持つ
-（点のレイヤー名は`point_tile_layers.py`の宣言が持つ）（実際のMVT生成はPostGIS側のST_AsMVTが担い、Pythonでのジオメトリ
-エンコードは行わない）。列の名前は焼き込みSQLが別名として差し込み、生成物`region-tile-config.json`の
-`road_surface.properties`が画面へ配る——画面は識別子・道路名の列名を持たない（材料の列は材料の`tile_property`）。
-名前を変えると焼き込みSQLの文字列が変わるので、タイルの形の署名も変わって作り直しが起きる。`tile_cache.py`はタイルの生バイトを配信パスを鍵にディスク
+`vector_tile.py`はMVTの共有定数（`TILE_EXTENT`・路面とレンズのレイヤー名）と、レイヤー名を受けて空タイルを作る関数
+（`encode_empty_tile`）のみを持つ（点のレイヤー名は`point_tile_layers.py`の宣言が持つ）（実際のMVT生成はPostGIS側のST_AsMVTが
+担い、Pythonでのジオメトリエンコードは行わない）。押した所に近い道の答えが材料の外に持つ列の名前は`domain/region.py: ROAD_AT_PROPERTIES`
+が持ち、生成物`region-tile-config.json`の`roads_at.properties`が画面へ配る——画面は識別子・道路名の列名を持たない（材料の列は
+材料の`tile_property`）。`tile_cache.py`はタイルの生バイトを配信パスを鍵にディスク
 （`DATA_DIR/tile_cache/`）へ置く`diskcache`の包みで、容量の上限と退避はライブラリが持つ
 （退避の順を書いた順にしている理由は[キャッシュ方針](../../../.claude/rules/caching.md)「ディスクを選ぶときの責任」）。
 読み書きの失敗（ディスクフル等）は捕まえずに送り出し、そのタイルの配信が失敗する。

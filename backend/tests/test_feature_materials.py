@@ -90,7 +90,7 @@ def test_the_values_are_read_in_the_direction_the_road_is_drawn_even_where_it_ru
     assert _values(materials, ELEVATION_GAIN_PER_KM) == pytest.approx({"40-0": 10.0 / km, "40-1": 20.0 / km}, rel=1e-3)
 
 
-def test_road_layer_values_are_served_per_feature_without_roads_outside_every_class():
+def test_the_layer_values_of_a_road_surface_tile_are_served_per_feature_without_roads_outside_every_class():
     """地図はフィーチャーごとの層の値で道の線を塗り、0次ハードフィルタに当たる道を「通らない」の色で塗る。区分の外の道の層を
     載せると、地図はその道を区分の色で塗れない値として受け取る。"""
     definitions = road_classes({"k": classification({"is_a": [fact_is("cat_a", "a")]})}, map_layers={"k": map_layer()})

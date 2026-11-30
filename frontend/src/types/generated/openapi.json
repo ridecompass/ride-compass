@@ -5802,29 +5802,9 @@
           "cost_preference": {
             "$ref": "#/components/schemas/CostPreference-Input"
           },
-          "osm_way_id": {
-            "type": "integer",
-            "title": "Osm Way Id"
-          },
           "feature_key": {
             "type": "string",
             "title": "Feature Key"
-          },
-          "z": {
-            "type": "integer",
-            "maximum": 15.0,
-            "minimum": 12.0,
-            "title": "Z"
-          },
-          "x": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "X"
-          },
-          "y": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Y"
           },
           "bearing_deg": {
             "anyOf": [
@@ -5879,11 +5859,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "osm_way_id",
           "feature_key",
-          "z",
-          "x",
-          "y",
           "speed_kmh"
         ],
         "title": "RoadInspectorRequest"

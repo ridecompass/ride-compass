@@ -73,15 +73,13 @@ class FakeRoadInspector:
         self._result = result
         self.request = None
 
-    async def inspect(self, osm_way_id, feature_key, tile, bearing_deg, lens_id, frame, wind, speed_kmh, cost_preference,
-                      settings):
-        self.request = (osm_way_id, feature_key, tile, bearing_deg, lens_id, frame, wind, speed_kmh, cost_preference)
+    async def inspect(self, feature_key, bearing_deg, lens_id, frame, wind, speed_kmh, cost_preference, settings):
+        self.request = (feature_key, bearing_deg, lens_id, frame, wind, speed_kmh, cost_preference)
         return self._result
 
 
-#: 道の窓の要求が必ず運ぶもの（押した道・押したフィーチャー・押したタイル・走行方位・想定速度）。
-INSPECTED = {"osm_way_id": 12345, "feature_key": "12345-0", "z": 14, "x": 14551, "y": 6447, "bearing_deg": 90.0,
-             "speed_kmh": 20.0}
+#: 道の窓の要求が必ず運ぶもの（押したフィーチャー・走行方位・想定速度）。
+INSPECTED = {"feature_key": "12345-0", "bearing_deg": 90.0, "speed_kmh": 20.0}
 #: 押した所に近い道の要求。
 PRESSED = {"longitude": 139.70, "latitude": 35.68, "z": 14, "radius_m": 30.0, "frame": "road"}
 
@@ -122,8 +120,6 @@ def test_region_tiles_hand_the_services_mvt_over(override_dependency, path, requ
         (f"/api/region/point-tiles/{POINT_LAYER}/14/{2**14}/6447.pbf", None),
         (f"/api/region/landcover-tiles/{LANDCOVER_TILE_MAX_ZOOM + 1}/1/1.png", None),
         (f"/api/region/landcover-tiles/10/{2**10}/403.png", None),
-        ("/api/region/road-inspector", {**INSPECTED, "z": ROAD_TILE_MAX_ZOOM + 1}),
-        ("/api/region/road-inspector", {**INSPECTED, "x": 2**14}),
         ("/api/region/road-inspector", {**INSPECTED, "bearing_deg": 360.0}),
         ("/api/region/road-inspector", {**INSPECTED, "speed_kmh": 0.0}),
         ("/api/region/roads-at", {**PRESSED, "z": ROAD_TILE_MIN_ZOOM - 1}),
@@ -187,7 +183,7 @@ def test_the_road_tile_hands_the_frame_of_the_departure_over(override_dependency
 
 
 def test_region_road_inspector_hands_the_pressed_feature_and_the_maps_conditions_over(override_dependency):
-    """押した道・フィーチャー・タイルと、地図が指定している走行方位・塗っているレンズ・時刻・風を読むか・想定速度・利用者の値が
+    """押したフィーチャーと、地図が指定している走行方位・塗っているレンズ・時刻・風を読むか・想定速度・利用者の値が
     サービスへ渡り、その結果が応答になる。
 
     条件が届かないと、1本の道が往復2方向で違う値を持つレンズを地図と同じ値で出せない。フィーチャーが届かないと、押した物とは
@@ -206,7 +202,7 @@ def test_region_road_inspector_hands_the_pressed_feature_and_the_maps_conditions
     assert response.status_code == 200
     assert response.json() == result.model_dump()
     assert fake.request == (
-        12345, "12345-0", (14, 14551, 6447), 90.0, "stopping", "v1-2026092109", False, 20.0,
+        "12345-0", 90.0, "stopping", "v1-2026092109", False, 20.0,
         CostPreference(strength=2.0),
     )
 
