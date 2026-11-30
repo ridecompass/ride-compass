@@ -138,13 +138,11 @@ LANDCOVER_RING_INNER_ID = "landcover.ring_inner_m"
 REGULATION_LINE_HALF_WIDTH_ID = "traffic_regulation.line_half_width_m"
 REGULATION_EDGE_SHARE_ID = "traffic_regulation.edge_share"
 REGULATION_MAX_ANGLE_ID = "traffic_regulation.max_angle_deg"
-#: 交通規制の線を区間の並びへ写す照合の、探す半径・点の間隔・放射と遷移の尺度のid（`domain/map_matching.py: MatchParams`）と、
-#: 写した線を当てる、点と区間の距離の中央値の上限のid。
+#: 交通規制の線を区間の並びへ写す照合の、探す半径・点の間隔・放射と遷移の尺度のid（`domain/map_matching.py: MatchParams`）。
 REGULATION_MATCH_RADIUS_ID = "traffic_regulation.match_radius_m"
 REGULATION_MATCH_STEP_ID = "traffic_regulation.match_step_m"
 REGULATION_MATCH_SIGMA_ID = "traffic_regulation.match_sigma_m"
 REGULATION_MATCH_BETA_ID = "traffic_regulation.match_beta_m"
-REGULATION_MATCH_MAX_DEVIATION_ID = "traffic_regulation.match_max_deviation_m"
 #: ルート生成が読む、規制の時間帯を前後に広げる幅のid。
 REGULATION_MARGIN_MINUTES_ID = "regulation.margin_minutes"
 #: 上下線の分かれた道の片側かを決める距離と向きの差のid（`domain/divided_carriageway.py`）。
@@ -277,12 +275,6 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         "交通規制の線を区間へ写すときの、遠回りの尺度", "m", TuningEffect.DERIVE_REBUILD,
         "隣り合う点の候補どうしを道路網の上で辿る道のりが、点どうしの直線の距離よりこの値の何倍長いかで、その並びを選ぶ見込みを"
         "下げる。狭めるほど、規制の線に沿う道を外れて回り込む並びを選ばない。",
-    ),
-    TuningParameter(
-        REGULATION_MATCH_MAX_DEVIATION_ID,
-        "交通規制の線を区間へ写すときの、線と道のずれの上限", "m", TuningEffect.DERIVE_REBUILD,
-        "区間の並びへ写した線の点と、選んだ区間の距離の中央値がこの値を超える線は、沿う道が地図に無いとみなして、どの区間にも"
-        "当てない。広げるほど地図に無い道の上の規制が近くの別の道に当たり、狭めるほど地図の道から離れて描かれた規制が漏れる。",
     ),
     TuningParameter(
         REGULATION_MARGIN_MINUTES_ID,

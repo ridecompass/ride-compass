@@ -54,7 +54,6 @@ TUNING = {
     'traffic_regulation.match_step_m': 10.0,
     'traffic_regulation.match_sigma_m': 10.0,
     'traffic_regulation.match_beta_m': 10.0,
-    'traffic_regulation.match_max_deviation_m': 10.0,
     'speed.cda_m2': 0.32,
     'speed.crr': 0.005,
     'speed.crr_paving_stones': 0.0065,
