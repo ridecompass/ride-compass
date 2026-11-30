@@ -55,8 +55,8 @@ class Match:
 
     #: 区間 → 線が掛かる長さ（m）。区間の途中で始まる・終わる所は、掛かる部分だけを数える。
     covered_m: dict[Hashable, float]
-    #: 選んだ候補と観測の点の距離の最大（m）。候補のある点が無ければ None。
-    deviation_m: float | None
+    #: 写した観測の点ごとの、選んだ候補との距離（m）。候補のある点が無ければ空。
+    deviations_m: tuple[float, ...]
 
 
 def _densify(xy: Sequence[tuple[float, float]], step_m: float) -> np.ndarray:
@@ -159,7 +159,7 @@ class LocalNetwork:
         layers = self._candidates(points, params.radius_m)
         kept = [i for i, layer in enumerate(layers) if layer]
         covered: dict[int, tuple[float, float]] = {}
-        deviation: float | None = None
+        deviations: list[float] = []
         piece: list[int] = []
         scores: list[list[float]] = []
         back: list[list[tuple[int, int | None, int | None]]] = []
@@ -168,7 +168,6 @@ class LocalNetwork:
             return -0.5 * (d / params.sigma_m) ** 2
 
         def close() -> None:
-            nonlocal deviation
             if not piece:
                 return
             j = int(np.argmax(scores[-1]))
@@ -181,7 +180,7 @@ class LocalNetwork:
             chosen.reverse()
             links.reverse()
             picks = [layers[point][j] for point, j in zip(piece, chosen)]
-            deviation = max(deviation or 0.0, max(c[2] for c in picks))
+            deviations.extend(c[2] for c in picks)
             for k, (index, pos, _) in enumerate(picks):
                 segment = self.segments[index]
                 ends = [pos]
@@ -226,7 +225,7 @@ class LocalNetwork:
             scores.append(row_scores)
             back.append(row_back)
         close()
-        return Match({self.segments[i].key: hi - lo for i, (lo, hi) in covered.items()}, deviation)
+        return Match({self.segments[i].key: hi - lo for i, (lo, hi) in covered.items()}, tuple(deviations))
 
 
 def _cover(covered: dict[int, tuple[float, float]], index: int, lo: float, hi: float) -> None:

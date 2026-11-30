@@ -6,7 +6,9 @@
 
 **線の規制は、道路網の区間の並びへ写す**（`domain/map_matching.py`。区間は両向きに辿る）。線が掛かる長さが、区間の長さと
 線の長さの短い方の一定の割合以上の区間へ当てる——長い区間の途中だけの規制も、区間を通り抜けられなくするので当て、長い線の端が
-交差点の先の区間へ少しはみ出しただけの区間には当てない。写した区間が上下線の片側の道（`way_directions.divided`）なら、反対側の上下線の区間にも当てる——規制の線は
+交差点の先の区間へ少しはみ出しただけの区間には当てない。**線の点と写した区間の距離の中央値が上限を超える線は、どの区間にも
+当てない**——沿う道が道路網に無い線（地図に無い細い道・構内の道の上の線）も、探す半径の中の別の道へ回り込んで写されるので、
+その別の道を塞がないよう写せなかった線にする。中央値で見るのは、線の一部だけが道から離れる所を持つ線を外さないため。写した区間が上下線の片側の道（`way_directions.divided`）なら、反対側の上下線の区間にも当てる——規制の線は
 上下線の片側だけに沿って描かれていても、規制は道路の両側に効く（片側だけに当てると、反対側を通れるままにする）。
 **面の規制は、区間の長さのうち一定の割合以上が面の中にある区間へ当てる。** 当たった規制は全部持つ。
 
@@ -119,16 +121,18 @@ def _quantiles(values: Sequence[float]) -> tuple[float | None, float | None]:
 
 
 def _history_rows(revision: int, groups: dict[tuple[str, str], list[Match | None]]) -> list[tuple]:
-    """都道府県・種類ごとの、線の数・写せなかった線の数・形のずれの中央値と90%点（m）。写せなかった線は None。"""
+    """都道府県・種類ごとの、線の数・写せなかった線の数・形のずれ（線ごとの、点と選んだ区間の距離の最大）の中央値と
+    90%点（m）。写せなかった線は None。"""
     return [(revision, prefecture, kind, len(found), sum(m is None for m in found),
-             *_quantiles([m.deviation_m for m in found if m is not None and m.deviation_m is not None]))
+             *_quantiles([max(m.deviations_m) for m in found if m is not None]))
             for (prefecture, kind), found in sorted(groups.items())]
 
 
 async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m: float, match_step_m: float,
-                 match_sigma_m: float, match_beta_m: float, named_gap_m: float, geometric_gap_m: float,
-                 bearing_tolerance_deg: float) -> None:
+                 match_sigma_m: float, match_beta_m: float, match_max_deviation_m: float, named_gap_m: float,
+                 geometric_gap_m: float, bearing_tolerance_deg: float) -> None:
     """線の規制は、探す半径`match_radius_m`・点の間隔`match_step_m`・放射の`match_sigma_m`・遷移の`match_beta_m`で写し、
+    点と写した区間の距離の中央値が`match_max_deviation_m`以下の線だけを、
     掛かる長さが区間の長さと線の長さの短い方の`edge_share`以上の区間へ当てる。面の規制は、長さの`edge_share`以上が面の中にある区間へ当てる。
     上下線の反対側は、上下線の判定と同じ相方の条件（距離と向きの差は較正値`divided.*`）で引く。"""
     started = time.perf_counter()
@@ -143,8 +147,9 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
         found, lengths = await _match_cell(conn, [lines[n] for n in numbers], params)
         for number, (match, line_m) in zip(numbers, found, strict=True):
             row = regulations[number]
+            along_network = bool(match.deviations_m) and statistics.median(match.deviations_m) <= match_max_deviation_m
             hit = [key for key, covered in match.covered_m.items()
-                   if covered >= edge_share * min(lengths[cast(tuple[int, int], key)], line_m)]
+                   if along_network and covered >= edge_share * min(lengths[cast(tuple[int, int], key)], line_m)]
             hits.update((*cast(tuple[int, int], key), row["regulation_id"]) for key in hit)
             groups[(row["prefecture"], REGULATION_KIND_CODES[row["code"]].value)].append(match if hit else None)
     matched_at = time.perf_counter()

@@ -90,6 +90,7 @@ from app.domain.tuning import (
     REGULATION_EDGE_SHARE_ID,
     REGULATION_LINE_HALF_WIDTH_ID,
     REGULATION_MATCH_BETA_ID,
+    REGULATION_MATCH_MAX_DEVIATION_ID,
     REGULATION_MATCH_RADIUS_ID,
     REGULATION_MATCH_SIGMA_ID,
     REGULATION_MATCH_STEP_ID,
@@ -153,7 +154,8 @@ STAGES: tuple[DeriveStage, ...] = (
                 ("traffic_regulations", "traffic_regulation_slots", "edge_traffic_regulations", "regulation_matching_runs"),
                 {"edge_share": REGULATION_EDGE_SHARE_ID, "match_radius_m": REGULATION_MATCH_RADIUS_ID,
                  "match_step_m": REGULATION_MATCH_STEP_ID, "match_sigma_m": REGULATION_MATCH_SIGMA_ID,
-                 "match_beta_m": REGULATION_MATCH_BETA_ID, "named_gap_m": DIVIDED_NAMED_GAP_ID,
+                 "match_beta_m": REGULATION_MATCH_BETA_ID, "match_max_deviation_m": REGULATION_MATCH_MAX_DEVIATION_ID,
+                 "named_gap_m": DIVIDED_NAMED_GAP_ID,
                  "geometric_gap_m": DIVIDED_GEOMETRIC_GAP_ID, "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID}),
     # 住所の区画は、道路（`osm_way`）のパーティションを読まず、取込の記録から範囲だけを読む（読んだ数の見張りに出ないので、
     # 手で挙げる）。
