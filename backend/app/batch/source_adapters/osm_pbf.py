@@ -33,7 +33,7 @@ from shapely.geometry import LineString, Point, Polygon
 from app.batch.common import fetch_file
 from app.batch.ingest import AdapterInputs, Fetcher, SourceRecord, register_adapter
 from app.batch.source_profile import SourceProfile, SourceProfileError, SourceSpec
-from app.domain.traffic import has_supply_poi_tag
+from app.domain.traffic import has_supply_poi_tag, is_route_network_way
 from app.infrastructure import data_paths
 from app.infrastructure.source_models import WAY_KIND_TAG, SourceFeatureRow
 
@@ -84,7 +84,8 @@ class OsmWayRows:
 class OsmNodeRows:
     """`osm_pbf_node`の`rows`。"""
 
-    #: 頂点を採るwayのソース。そのソースの条件とPBFを受け継ぐ。
+    #: 頂点を採るwayのソース。そのソースの条件とPBFを受け継ぎ、そのうち道路網に入れる道
+    #: （`domain/traffic.py: ROUTE_NETWORK_WAYS`）の頂点を採る。
     referenced_by: str
     #: 道の頂点でない補給・休憩の点（点と面）も採るか。どのタグが補給・休憩かは
     #: `domain/traffic.py: SUPPLY_POI_TAGS`が決める。
@@ -282,14 +283,19 @@ async def read_osm_nodes(spec: SourceSpec, profile: SourceProfile, inputs: Adapt
     """採ったwayが参照する頂点と、`standalone_supply_poi`なら補給・休憩の点を、タグ込みで返す。
 
     頂点はタグの有無で分けない——POIかどうかは派生側の判定で、生データの側では決めない。
-    どのwayの頂点を採るかは`referenced_by`が指すソースの絞り込みに従う。
+    採るのは、`referenced_by`が指すソースの道のうち道路網に入れる道の頂点——入れない道（歩道・駐車場の通路等）だけが
+    参照する点（横断歩道・車止め等）は、道路網の点ではない。
     """
     from app.batch.pbf_source import stream_ways
 
     target = profile.target
     referenced_by = spec.rows.referenced_by
     standalone = spec.rows.standalone_supply_poi
-    road_matches = _referenced_way_rows(spec, profile).matches
+    referenced_matches = _referenced_way_rows(spec, profile).matches
+
+    def road_matches(tags: dict[str, str]) -> bool:
+        return referenced_matches(tags) and is_route_network_way(tags)
+
     (path,) = inputs.files
     _record_replication_timestamp(path, origin)
     logger.info("OSM node: %s（%s の頂点%s）", path.name, referenced_by,

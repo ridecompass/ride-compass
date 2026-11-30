@@ -4,6 +4,9 @@
 正規分布（放射）と、隣の点の候補へ道路網の上を辿る道のりと点どうしの直線の距離の差の指数分布（遷移）で決め、Viterbi で
 一番よい並びを選ぶ。区間は両向きに辿れるとして扱う（向きを持たない規制を写すため）。
 
+道路網の外の道（`LocalNetwork`の`others`。形だけを持ち、つながりは持たない）が、観測の点に一番近い道なら、その点は候補を
+持たないとして写さない——線がその道の上に描かれていても、照合は近くの道路網の道へ回り込ませて写してしまう。
+
 候補の無い点は飛ばす。隣の点のどの候補へも辿れない所では並びを切り、そこから先を別の並びとして写す（線の一部が道路網に
 無い道に沿うときも、前後を写す）。
 
@@ -72,10 +75,13 @@ _Candidate = tuple[int, float, float]
 
 
 class LocalNetwork:
-    """局所の道路網（区間と、その端点のグラフ）。1つの局所の中で、何本の線を写してもよい。"""
+    """局所の道路網（区間と、その端点のグラフ）と、道路網の外の道の形（`others`。局所の平面の m の頂点の並び）。1つの局所の
+    中で、何本の線を写してもよい。"""
 
-    def __init__(self, segments: Sequence[Segment]):
+    def __init__(self, segments: Sequence[Segment], others: Sequence[Sequence[tuple[float, float]]] = ()):
         self.segments = list(segments)
+        self.others = np.array([shapely.LineString(xy) for xy in others], dtype=object)
+        self.others_tree = shapely.STRtree(self.others)
         self.lines = np.array([shapely.LineString(s.xy) for s in self.segments], dtype=object)
         self.lengths = shapely.length(self.lines)
         self.tree = shapely.STRtree(self.lines)
@@ -96,7 +102,12 @@ class LocalNetwork:
         positions = np.asarray(shapely.line_locate_point(self.lines[line_index], geoms[point_index]))
         for p, i, d, pos in zip(point_index.tolist(), line_index.tolist(), distances.tolist(), positions.tolist()):
             found[p].append((i, pos, d))
-        return [sorted(layer, key=lambda c: c[2])[:MAX_CANDIDATES] for layer in found]
+        nearest_other = np.full(len(points), math.inf)
+        if len(self.others):
+            other_point, other_index = self.others_tree.query(geoms, predicate="dwithin", distance=radius_m)
+            np.minimum.at(nearest_other, other_point, shapely.distance(geoms[other_point], self.others[other_index]))
+        layers = [sorted(layer, key=lambda c: c[2])[:MAX_CANDIDATES] for layer in found]
+        return [layer if layer and layer[0][2] <= nearest_other[p] else [] for p, layer in enumerate(layers)]
 
     def _distances(self, source: int, limit: float) -> dict[int, float]:
         """頂点`source`から、道のり`limit`までに届く頂点への道のり。"""

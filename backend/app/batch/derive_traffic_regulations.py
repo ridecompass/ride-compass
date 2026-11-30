@@ -10,7 +10,10 @@
 上下線の片側だけに沿って描かれていても、規制は道路の両側に効く（片側だけに当てると、反対側を通れるままにする）。
 **面の規制は、区間の長さのうち一定の割合以上が面の中にある区間へ当てる。** 当たった規制は全部持つ。
 
-線は、外接矩形の中心で升目に分け、升目ごとに周りの区間を1回読んでまとめて写す。
+**線の点に一番近い道が道路網の外の道（駐車場の通路・構内の道・歩道・歩行者用の通り等。`OFF_NETWORK_WAYS_SQL`）なら、
+その点は写さない**——規制はそうした道の上にも掛かり、照合がその道を知らないと、近くの道路網の道を塞ぐ。
+
+線は、外接矩形の中心で升目に分け、升目ごとに周りの区間と道路網の外の道を1回ずつ読んでまとめて写す。
 
 **履歴は、前の作り直しまでの行を`public`の表から写してから今回の行を足す**——段は自分の表を空にしてから埋め、表は作り直しが
 最後まで済んだときだけ`public`へ入れ替わる（`derive_cli.py`）ので、写さないと前の行が消え、落ちた作り直しの行は残らない。
@@ -35,7 +38,12 @@ from app.domain import divided_carriageway as dc
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m
 from app.domain.map_matching import LocalNetwork, Match, MatchParams, Segment
 from app.domain.traffic_regulation import SLOT_FIELDS
-from app.infrastructure.source_models import JARTIC_REGULATIONS_SOURCE_SQL, REGULATION_KIND_CODES, regulation_slots
+from app.infrastructure.source_models import (
+    JARTIC_REGULATIONS_SOURCE_SQL,
+    OFF_NETWORK_WAYS_SQL,
+    REGULATION_KIND_CODES,
+    regulation_slots,
+)
 
 logger = logging.getLogger("ridecompass.derive_traffic_regulations")
 
@@ -52,6 +60,10 @@ _M_PER_DEG_LAT = KM_PER_DEGREE_LATITUDE * 1000
 _EDGES_IN_BOX_SQL = """
 SELECT osm_way_id, segment_index, from_node_id, to_node_id, distance_m, ST_AsBinary(geom) AS wkb
 FROM road_edges WHERE geom && ST_MakeEnvelope($1, $2, $3, $4, 4326)
+"""
+_OFF_NETWORK_IN_BOX_SQL = f"""
+SELECT ST_AsBinary(w.geom) AS wkb
+FROM {OFF_NETWORK_WAYS_SQL} w WHERE w.geom && ST_MakeEnvelope($1, $2, $3, $4, 4326)
 """
 
 #: 線の規制が当たる区間（照合で写した区間）。上下線の反対側の区間もここへ足してから、当たりの表へ写す。
@@ -96,16 +108,19 @@ async def _match_cell(conn: asyncpg.Connection, geoms: Sequence[shapely.Geometry
     """升目の線`geoms`を写した結果と線の長さ（m）の組と、読んだ区間の長さ（地上の m）。"""
     x0, y0, x1, y1 = shapely.total_bounds(geoms)
     pad = degrees_covering_m(params.radius_m + _READ_PAD_M)
-    rows = await conn.fetch(_EDGES_IN_BOX_SQL, x0 - pad, y0 - pad, x1 + pad, y1 + pad)
+    box = (x0 - pad, y0 - pad, x1 + pad, y1 + pad)
+    rows = await conn.fetch(_EDGES_IN_BOX_SQL, *box)
+    off_network = await conn.fetch(_OFF_NETWORK_IN_BOX_SQL, *box)
     origin = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
     scale = np.array([_M_PER_DEG_LAT * math.cos(math.radians(origin[1])), _M_PER_DEG_LAT])
 
     def local(geom: shapely.Geometry) -> list[tuple[float, float]]:
         return [(x, y) for x, y in ((shapely.get_coordinates(geom) - origin) * scale).tolist()]
 
-    network = LocalNetwork([
-        Segment((row["osm_way_id"], row["segment_index"]), local(shapely.from_wkb(row["wkb"])),
-                row["from_node_id"], row["to_node_id"]) for row in rows])
+    network = LocalNetwork(
+        [Segment((row["osm_way_id"], row["segment_index"]), local(shapely.from_wkb(row["wkb"])),
+                 row["from_node_id"], row["to_node_id"]) for row in rows],
+        [local(shapely.from_wkb(row["wkb"])) for row in off_network])
     lengths = {(row["osm_way_id"], row["segment_index"]): row["distance_m"] for row in rows}
     return [(network.match(xy, params), shapely.length(shapely.LineString(xy))) for xy in map(local, geoms)], lengths
 
