@@ -143,13 +143,11 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
     lines = {number: shapely.from_wkb(row["wkb"]) for number, row in enumerate(regulations) if not row["is_area"]}
     hits: set[tuple[int, int, str]] = set()
     groups: dict[tuple[str, str], list[Match | None]] = defaultdict(list)
-    deviated = 0
     for numbers in _cells(lines).values():
         found, lengths = await _match_cell(conn, [lines[n] for n in numbers], params)
         for number, (match, line_m) in zip(numbers, found, strict=True):
             row = regulations[number]
             along_network = bool(match.deviations_m) and statistics.median(match.deviations_m) <= match_max_deviation_m
-            deviated += bool(match.deviations_m) and not along_network
             hit = [key for key, covered in match.covered_m.items()
                    if along_network and covered >= edge_share * min(lengths[cast(tuple[int, int], key)], line_m)]
             hits.update((*cast(tuple[int, int], key), row["regulation_id"]) for key in hit)
@@ -191,8 +189,8 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
             "revision", "prefecture", "kind", "lines", "unmatched_lines", "deviation_p50_m", "deviation_p90_m"])
     by_kind = {kind.value: sum(REGULATION_KIND_CODES[row["code"]] == kind for row in regulations)
                for kind in dict.fromkeys(REGULATION_KIND_CODES.values())}
-    logger.info("交通規制: %d件（種類ごと %s。条件の組 %d・うち自転車も対象 %d）。線 %d本のうち写せなかった %d本（うち道とのずれの上限で外した %d本）。"
+    logger.info("交通規制: %d件（種類ごと %s。条件の組 %d・うち自転車も対象 %d）。線 %d本のうち写せなかった %d本。"
                 "区間へ当てた行: 線 %d（うち上下線の反対側 %d）・面 %d / 照合 %.1f秒・計 %.1f秒",
                 len(regulations), by_kind, len(slots), sum(slot[2] for slot in slots), len(lines),
-                sum(m is None for found in groups.values() for m in found), deviated, len(hits) + opposite, opposite, areas,
+                sum(m is None for found in groups.values() for m in found), len(hits) + opposite, opposite, areas,
                 matched_at - started, time.perf_counter() - started)
