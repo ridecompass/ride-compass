@@ -335,10 +335,9 @@ def main() -> None:
             # 下の`landcover.tile_version`は、コードとクラス定義だけから決まる（DBを読まない）ためビルド時に確定する。
             # 実際に開いているラスタの構成はサーバー側のディスクキャッシュの鍵が持ち、URLには入らない
             # （環境ごとに違う値をビルド機の設定で固定してしまうため）。
-            # 路面タイルのレイヤー名と、道のフィーチャーの列の名前（路面タイルは`feature_key`だけを持ち、ほかの列は押した所に
-            # 近い道の口が返す）。
+            # 路面タイルのレイヤー名と、押した所に近い道の口が返す道のフィーチャーの列の名前（路面タイルの地物は持たない）。
             "road_surface": {"layer_name": ROAD_SURFACE_LAYER_NAME, "properties": ROAD_FEATURE_PROPERTIES},
-            # 地図のレンズのタイル（`/api/region/lens-tiles`）のレイヤー名。道の形と`feature_key`は路面タイルと同じで、材料の名前は
+            # 地図のレンズのタイル（`/api/region/lens-tiles`）のレイヤー名。材料の名前は
             # 式の木の`feature`の節の名前。
             "lens": {"layer_name": LENS_LAYER_NAME},
             # 点のレイヤーの名前→source-layer名。画面はタイルのURLをこの名前で組み、source-layerを写さない。
@@ -346,7 +345,7 @@ def main() -> None:
             # 道のタイルを要求するズーム範囲。frontendのMapLibreソース設定
             # （minzoom/maxzoom）とタイル要求のガードがこの値を使う。手書きで複製すると、
             # backendだけ広げてもfrontendが要求せずレイヤーが黙って消える。路面タイルだけは
-            # `road_surface_tile_min_zoom`から配り、フィーチャーの鍵は`road_tile_min_zoom`から持つ。路面タイルが細い道まで全部描くのは
+            # `road_surface_tile_min_zoom`から配り、`road_tile_min_zoom`の手前までは層の値の同じ道をつなぐ。路面タイルが細い道まで全部描くのは
             # `road_surface_all_ways_min_zoom`から。
             "road_surface_tile_min_zoom": ROAD_SURFACE_TILE_MIN_ZOOM,
             "road_surface_all_ways_min_zoom": ROAD_SURFACE_ALL_WAYS_MIN_ZOOM,

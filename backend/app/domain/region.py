@@ -18,15 +18,15 @@ _Coordinate = TypeVar("_Coordinate", float, NDArray[np.float64])
 # 要求しないが、直接APIを叩かれた場合に備えてバックエンド側でもこの範囲外を拒否する。
 ROAD_TILE_MIN_ZOOM = 12
 ROAD_TILE_MAX_ZOOM = 15
-#: 路面タイル（地図の道の線）だけは、フィーチャーの鍵を持つ`ROAD_TILE_MIN_ZOOM`より引いたここから配る。ここから
-#: `ROAD_TILE_MIN_ZOOM`の手前までは、地図の線の層の値が同じ道をつないで焼き、鍵を持たない（フィーチャーごとの値を読むレンズ・
+#: 路面タイル（地図の道の線）だけは、`ROAD_TILE_MIN_ZOOM`より引いたここから配る。ここから
+#: `ROAD_TILE_MIN_ZOOM`の手前までは、地図の線の層の値が同じ道をつないで焼く（フィーチャーごとの値を読むレンズ・
 #: 押した所の道・点は`ROAD_TILE_MIN_ZOOM`から）。下限の根拠は docs/modules/backend/static-road-attributes.md「路面タイルが焼くもの」。
 ROAD_SURFACE_TILE_MIN_ZOOM = 10
 _ARTERIAL_HIGHWAYS = (
     "motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link",
     CYCLEWAY_HIGHWAY)
 #: 路面タイルが、ズームごとに描く道の種別（OSMの`highway`の値）。表に無いズームは全部の道を描く。引いた地図では細い道が
-#: 見分けられない一方、細い道がフィーチャーの大半を占めてタイルを焼く時間を決める。フィーチャーの鍵を持つ`ROAD_TILE_MIN_ZOOM`からは
+#: 見分けられない一方、細い道がフィーチャーの大半を占めてタイルを焼く時間を決める。`ROAD_TILE_MIN_ZOOM`からは
 #: 道を押した小窓・レンズが全部の道を読むので、表に置けるのはその手前のズームだけ。
 ROAD_SURFACE_TILE_HIGHWAYS: Mapping[int, tuple[str, ...]] = MappingProxyType({
     10: _ARTERIAL_HIGHWAYS,

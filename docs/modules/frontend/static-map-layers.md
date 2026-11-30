@@ -280,11 +280,11 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 共有する。道ごとの層の値（区分の鍵か「データなし」）はbackendが決め、路面タイルに層のidのプロパティとして焼く（区分の外の道は
 持たない。ルートの区間の帯も同じ値を持つ）。地図はタイルの値を読んで塗るだけで、区分の条件を当てない。路面タイルは
 `features/map/regionApi.ts: ROAD_SURFACE_TILE_MIN_ZOOM`から読み、それより寄った`ROAD_TILE_MIN_ZOOM`の手前までは値の同じ道をつないだ
-地物で、フィーチャーの鍵を持たない（フィーチャーごとの値を置くレンズ・押した道は`ROAD_TILE_MIN_ZOOM`から）。`scene/groups/roadLines.ts`は層ごとに色式・
+地物（フィーチャーごとの値を置くレンズ・押した道は`ROAD_TILE_MIN_ZOOM`から）。`scene/groups/roadLines.ts`は層ごとに色式・
 不透明度式を宣言する——**どちらの色の意味も、もう一方のON/OFFでは変わらない**。太さは全レイヤー共通で源泉が配る値
 （`mapDisplay.road.lineWidthPx`）を使い、線種は「データなし」の破線にだけ使う。凡例で隠した行は絞り込み（`filter`）で落とし、
 データなしの道は実線から落として破線だけの線で描く。タイルの取得の状態は、出ている道の線の層のチップの状態ドットに出る。両方ONのときは
-下記の並列トラックが横へ分ける。押した道の小窓が出す層の行は、押した所に近い道の答えの層の値（地図が今塗っている路面タイルのコマの印を送り、backend が同じ値で求める）から引く（`MapView/mapTaps.ts`）。
+下記の並列トラックが横へ分ける。押した道の小窓が出す層の行は、押した所に近い道の答えの層の値（出発の時刻を含む路面タイルのコマの印を送り、backend が同じ値で求める。古い印で断られたら、コマの一覧を読み直して1回だけ問い直す。`features/map/useTimeFrames.ts: sendWithRoadSurfaceFrame`）から引く（`MapView/mapTaps.ts`）。
 
 **道路タブの段**: 「ルート設定」の道路タブが画面に見えている間（モバイルはルート設定のシートを開いている、デスクトップは左のパネルで「ルート設定」の区分を開いていて、タブが道路。`app/usePagePanels.ts`の`routeSettingsShown`。もう一方の区分を触っても変わらない）、
 タブの上の「地図で見る」がONなら、今の道路タブの段（`lib/roadAvoidance.ts: avoidanceLevelOf`。選んでいない行は既定の段）で好む・避ける・
@@ -571,7 +571,7 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 表示ON/OFFでは出し分けない。ONにする前に「いまの縮尺では出ない」と分かる方が、ONにして
 から何も起きない理由を探すより早い。
 
-**暗黙の前提**: レンズの層（レンズの線）も同じ路面タイルを共有し、フィーチャーの鍵を持つ`features/map/regionApi.ts: ROAD_TILE_MIN_ZOOM`から
+**暗黙の前提**: レンズの層（レンズの線）は`features/map/regionApi.ts: ROAD_TILE_MIN_ZOOM`から
 描く（`scene/groups/axisLines.ts`の層の`minzoom`）が、地図上チップを持たないため案内の出し先が無い。
 
 ## 「細い道は、拡大すると色が付きます」の案内

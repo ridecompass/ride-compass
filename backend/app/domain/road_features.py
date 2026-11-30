@@ -9,6 +9,7 @@
 行（順方向の行。逆向きにしか走れない一方通行は逆向きの行）を読む。
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -19,8 +20,7 @@ import shapely
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.feature_materials import FeatureMaterials
-from app.domain.geo import KM_PER_DEGREE_LATITUDE, bearings_between, km_per_degree_longitude, to_degrees
-from app.domain.graph import feature_key_of, parse_feature_key
+from app.domain.geo import KM_PER_DEGREE_LATITUDE, km_per_degree_longitude, to_degrees
 from app.domain.material_catalog import HIGHWAY, ONEWAY
 from app.domain.hard_filters import HARD_FILTER_PROPERTY, hard_filter_column, hard_filtered
 from app.domain.legal_rules import SLOW_ZONE_KEY
@@ -32,7 +32,7 @@ from app.domain.road_classes import (
     layer_columns,
 )
 from app.domain.region import ROAD_SURFACE_TILE_HIGHWAYS
-from app.domain.road_network import RoadNetwork, edge_key, key_row_ranges
+from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_key, key_row_ranges
 from app.domain.road_network_build import along_way
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions
 from app.domain.search_materials import ColumnsOrEmpty
@@ -49,9 +49,36 @@ ONE_WAY_AGAINST = "against"
 HIGHWAY_PROPERTY = "osm-highway"
 
 
+#: フィーチャーの鍵（同じ道の続いた区間）の形。区間の鍵（`domain/graph.py: edge_id_of`）と違い向きを持たない——タイルの線は区間を
+#: 往復で共有する。桁は、配列の区間の鍵へ詰められる番号の桁までしか読まない。
+_FEATURE_KEY_PATTERN = re.compile(
+    rf"^(?P<way>\d{{1,{len(str(MAX_KEYED_WAY))}}})-(?P<first>\d{{1,{len(str(MAX_KEYED_SEGMENT))}}})"
+    rf"(?:-(?P<last>\d{{1,{len(str(MAX_KEYED_SEGMENT))}}}))?$")
+
+
+def feature_key_of(osm_way_id: int, first_segment: int, last_segment: int) -> str:
+    """道`osm_way_id`の区間`first_segment`から`last_segment`までをつないだフィーチャーの鍵。1区間なら`道-区間`。"""
+    if first_segment == last_segment:
+        return f"{osm_way_id}-{first_segment}"
+    return f"{osm_way_id}-{first_segment}-{last_segment}"
+
+
+def parse_feature_key(key: str) -> tuple[int, int, int] | None:
+    """`feature_key_of`の逆（`(osm_way_id, 始まりの区間, 終わりの区間)`）。形が違うか、番号が配列の区間の鍵へ詰められる上限
+    （`domain/road_network.py: MAX_KEYED_WAY`・`MAX_KEYED_SEGMENT`）を超えるか、終わりが始まりより前ならNone。"""
+    match = _FEATURE_KEY_PATTERN.match(key)
+    if match is None:
+        return None
+    way, first = int(match["way"]), int(match["first"])
+    last = first if match["last"] is None else int(match["last"])
+    if way > MAX_KEYED_WAY or last > MAX_KEYED_SEGMENT or first > last:
+        return None
+    return way, first, last
+
+
 @dataclass(frozen=True)
 class MapFeatures:
-    """地図のフィーチャーの並び: 鍵（`domain/graph.py: feature_key_of`）と、道の番号と、始まり・終わりの区間の番号と、形を組む
+    """地図のフィーチャーの並び: 鍵（`feature_key_of`）と、道の番号と、始まり・終わりの区間の番号と、形を組む
     区間の行。"""
 
     keys: tuple[str, ...]
@@ -156,18 +183,6 @@ def feature_lines(network: RoadNetwork, features: MapFeatures) -> np.ndarray:
                                           indices=owner))
 
 
-def feature_bearings(network: RoadNetwork, features: MapFeatures) -> np.ndarray:
-    """フィーチャーごとの道の向き（始まりの区間の、道の向きの始点から、終わりの区間の終点を見た方位、度。2点が同じならNaN）。"""
-    start = features.shape_rows[np.searchsorted(features.shape_owner, np.arange(len(features)), side="left")]
-    end = features.shape_rows[np.searchsorted(features.shape_owner, np.arange(len(features)), side="right") - 1]
-    forward = np.asarray(network.edge_forward)
-    begin = np.where(forward[start], network.edge_from[start], network.edge_to[start])
-    finish = np.where(forward[end], network.edge_to[end], network.edge_from[end])
-    lat, lon = (to_degrees(np.asarray(column)[np.r_[begin, finish]]) for column in (network.node_lat_e7, network.node_lon_e7))
-    bearing = bearings_between(lat[:len(begin)], lon[:len(begin)], lat[len(begin):], lon[len(begin):])
-    return np.where(begin == finish, np.nan, bearing)
-
-
 def routable(materials: FeatureMaterials) -> np.ndarray:
     """フィーチャーの材料`materials`ごとに、0次ハードフィルタに当たらない（生成が通りうる）か。時刻で変わる事実は、時刻で変わらない
     規制だけで見る。レンズと押した道は、生成が通らない区間の値を出さない（路面タイルは通れない道の印を描くので絞らない）。"""
@@ -176,7 +191,7 @@ def routable(materials: FeatureMaterials) -> np.ndarray:
 
 
 def routable_feature_of(network: RoadNetwork, key: str, rows: np.ndarray) -> MapFeatures | None:
-    """鍵`key`（`domain/graph.py: feature_key_of`）の区間をつないだフィーチャー。区間が1つでも配列に無いか、その道のものでないか、
+    """鍵`key`（`feature_key_of`）の区間をつないだフィーチャー。区間が1つでも配列に無いか、その道のものでないか、
     生成が通らない（`routable`）か、どの区間も区間の行`rows`（どちらの向きの行でもよい）に無ければ None。"""
     parsed = parse_feature_key(key)
     if parsed is None:

@@ -970,8 +970,9 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
   必ず持つ。形（`geometry`）と断面の点（`profile`）は、作るときに道路網の配列の行から付ける
   （`domain/road_network.py: edge_shape`・`edge_profile`）。
 - 区間とノードの文字列の鍵（`edge_id_of`・`node_key`）と、区間の鍵の読み戻し（`parse_edge_id`）は
-  ここだけが持つ。路面タイルのフィーチャーの鍵（向きを持たない、同じ道の続いた区間の範囲。`domain/graph.py: feature_key_of`と読み戻しの`parse_feature_key`）も同じ場所に置く
-  ——`edge_id_of`とは別の鍵で、タイルの線は区間を往復で共有する。APIが運ぶ鍵とDBの`(osm_way_id, segment_index, forward)`の対応がここで決まる。
+  ここだけが持つ。APIが運ぶ鍵とDBの`(osm_way_id, segment_index, forward)`の対応がここで決まる。地図のフィーチャーの鍵（向きを
+  持たない、同じ道の続いた区間の範囲）は、フィーチャーの単位を決める`domain/road_features.py: feature_key_of`・`parse_feature_key`が
+  持つ（読む番号の上限は、区間の鍵の詰め方`domain/road_network.py: edge_key`の`MAX_KEYED_WAY`・`MAX_KEYED_SEGMENT`）。
 
 ### `domain/route.py`
 

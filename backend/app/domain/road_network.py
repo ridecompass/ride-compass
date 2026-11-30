@@ -511,9 +511,16 @@ def bbox_covering_edges(
 # --- 区間の鍵と、昇順の鍵の中の位置 --------------------------------------------------------------------------
 
 
+#: 区間の鍵（`edge_key`）で1本の道が占める幅（区間番号は smallint）。
+_SEGMENT_SPAN = 2**16
+#: 区間の鍵へ詰められる区間番号（smallint）と道の番号の上限。道は、次の道の始まり（`edge_key(道 + 1, 0)`）まで int64 に収まる番号。
+MAX_KEYED_SEGMENT = 2**15 - 1
+MAX_KEYED_WAY = int(np.iinfo(np.int64).max) // _SEGMENT_SPAN - 1
+
+
 def edge_key(way: np.ndarray, segment: np.ndarray) -> np.ndarray:
-    """区間の`(道, 区間番号)`を、並びを保つ1つの整数にしたもの（区間番号は smallint）。"""
-    return np.asarray(way, dtype=np.int64) * 2**16 + np.asarray(segment, dtype=np.int64)
+    """区間の`(道, 区間番号)`を、並びを保つ1つの整数にしたもの（番号の上限は`MAX_KEYED_WAY`・`MAX_KEYED_SEGMENT`）。"""
+    return np.asarray(way, dtype=np.int64) * _SEGMENT_SPAN + np.asarray(segment, dtype=np.int64)
 
 
 def key_row_ranges(network: RoadNetwork, low: np.ndarray, high: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -19,7 +19,7 @@ import {
 import { ROUTE_SEGMENT_INDEX_PROPERTY } from "@/features/map/scene/groups/routeSources";
 import { POINT_HIT_TARGET } from "@/features/map/scene/groups/points";
 import { shownRoadTrackOf } from "@/features/map/scene/groups/roadLines";
-import { withFreshFrames } from "@/features/map/useTimeFrames";
+import { sendWithRoadSurfaceFrame } from "@/features/map/useTimeFrames";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { distinctFacilities, facilityOf } from "@/components/MapPopup/facilityRows";
 import type { MapPopupControls } from "@/features/map/MapView/useMapPopups";
@@ -220,11 +220,11 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
   async function openRoadAt(e: PointedAt) {
     const ask = roadAsk;
     const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
-    // 道の層の値は、地図が今塗っているコマで backend が求める（地図の線の色と同じ値）。押すたびの補助の操作なので、取れなければ
-    // 道が無いのと同じに閉じる（古い印で断られたら、コマの一覧を読み直す）。
-    const near = await withFreshFrames(fetchRoadsNear(map, lngLat, latest.current.look.roadSurfaceFrame)).catch(
-      () => null,
-    );
+    // 道の層の値は、地図が塗る出発の時刻のコマで backend が求める（地図の線の色と同じ値）。押すたびの補助の操作なので、取れなければ
+    // 道が無いのと同じに閉じる。
+    const near = await sendWithRoadSurfaceFrame(latest.current.look.departureAt, (frame) =>
+      fetchRoadsNear(map, lngLat, frame),
+    ).catch(() => null);
     const road = near?.roads[0] ?? null;
     if (ask !== roadAsk || near === null || road === null) return;
     const { tile } = near;

@@ -28,7 +28,8 @@ from app.domain.gradient import ROAD_BEARING_LEAF, travel_direction_formula
 from app.domain.ledger_costs import LedgerCosts, LedgerParameters
 from app.domain.leg_costs import axis_facts, burden_weights, travel_inputs
 from app.domain.model_settings import ModelSettings
-from app.domain.road_features import MapFeatures, feature_bearings, feature_row_ranges
+from app.domain.geo import bearings_between, to_degrees
+from app.domain.road_features import MapFeatures, feature_row_ranges
 from app.domain.search_graph import range_positions
 from app.domain.road_network import MaterialFills, RoadNetwork
 from app.domain.strict_model import StrictModel
@@ -101,7 +102,7 @@ class LensFeatures:
 
     #: フィーチャーの鍵（路面タイルの`feature_key`）。
     keys: tuple[str, ...]
-    #: フィーチャーの道の向き（`domain/road_features.py: feature_bearings`）。式の木が走行方位と
+    #: フィーチャーの道の向き（方位、度。`lens_features`）。式の木が走行方位と
     #: これで辿る向きを選ぶ。
     bearing_deg: np.ndarray
     #: フィーチャーを作る網の行と、行ごとのフィーチャーの番号・辿る向き（`ALONG`・`AGAINST`）。
@@ -114,11 +115,22 @@ class LensFeatures:
 
 
 def lens_features(network: RoadNetwork, features: MapFeatures) -> LensFeatures:
-    """地図のフィーチャー`features`ごとの、その区間の両向きの行（どのフィーチャーも網に行を持つ）。"""
+    """地図のフィーチャー`features`ごとの、その区間の両向きの行（どのフィーチャーも網に行を持つ）と道の向き。道の向きは、1区間なら
+    その区間の道の向きの方位、区間をつないだ範囲ならその両端から見た方位（両端が同じ点の環状の範囲は、始まりの区間の方位）。"""
     start, stop = feature_row_ranges(network, features)
     counts = stop - start
     rows = range_positions(start, counts)
-    return LensFeatures(keys=features.keys, bearing_deg=feature_bearings(network, features), rows=rows,
+    # 範囲の始まりは始まりの区間の一番若い行（区間の順方向の行は逆向きの行より前にある）、終わりは終わりの区間の一番若い行。
+    end = features.shape_rows[np.searchsorted(features.shape_owner, np.arange(len(features)), side="right") - 1]
+    forward = np.asarray(network.edge_forward)
+    first_bearing = np.asarray(network.bearing_deg[start], dtype=np.float64)
+    first_bearing = np.where(forward[start], first_bearing, (first_bearing + 180.0) % 360.0)
+    begin = np.where(forward[start], network.edge_from[start], network.edge_to[start])
+    finish = np.where(forward[end], network.edge_to[end], network.edge_from[end])
+    lat, lon = (to_degrees(np.asarray(column)[np.r_[begin, finish]]) for column in (network.node_lat_e7, network.node_lon_e7))
+    span_bearing = bearings_between(lat[:len(begin)], lon[:len(begin)], lat[len(begin):], lon[len(begin):])
+    bearing = np.where((features.first_segments == features.last_segments) | (begin == finish), first_bearing, span_bearing)
+    return LensFeatures(keys=features.keys, bearing_deg=bearing, rows=rows,
                         feature=np.repeat(np.arange(len(features), dtype=np.int64), counts),
                         direction=np.where(np.asarray(network.edge_forward[rows], dtype=bool), ALONG, AGAINST))
 

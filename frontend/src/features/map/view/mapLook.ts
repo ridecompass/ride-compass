@@ -24,6 +24,8 @@ export function viewportCenter(viewport: MapViewport): { latitude: number; longi
 export interface MapLook extends SceneLook {
   /** 増えるたびに地図を描き直す。 */
   readonly refreshToken: number;
+  /** 出発の時刻。時刻で変わる値のコマ（`features/map/useTimeFrames.ts: frameAt`）を選ぶ。 */
+  readonly departureAt: Date;
   readonly onViewportChange: (viewport: MapViewport) => void;
   readonly onLayerDataStatusChange: (status: LayerDataStatusByLayer) => void;
 }

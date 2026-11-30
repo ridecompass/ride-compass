@@ -22,14 +22,13 @@ from app.domain.cost_preference import CostPreference
 from app.domain.model_settings import current_model_settings
 from app.domain.cost_axes import EFFORT_AXES, CostAxisDefinitions, LensScale, replace_cost_axes
 from app.domain.landcover import LANDCOVER_CLASSES
-from app.domain.geo import bearings_between
 from app.domain.region import tile_position
 from app.domain.route_request import ASSUMED_SPEED_KMH
 from app.domain.traffic import POI_COUNT_KINDS, stop_event
 from app.domain.gradient import ROAD_BEARING_LEAF
 from app.domain.lens_values import LENS_AGAINST_LEAF, LENS_ALONG_LEAF
 from app.domain.material_catalog import MATERIAL_CATALOG
-from app.domain.graph import feature_key_of
+from app.domain.road_features import feature_key_of
 from app.domain.route import AxisFact
 from app.domain.traffic import stop_count_material_ids
 from app.main import app
@@ -387,26 +386,48 @@ async def test_the_pressed_line_and_the_seconds_of_the_inspector_cover_the_same_
                                                   CostPreference(), current_model_settings()) is None
 
 
-async def test_a_bending_road_of_one_colour_is_one_feature_facing_from_its_start_to_its_end(cost_axes, road_network_root):
-    """色の元の値（両向きの値）が同じなら、曲がった道の区間もつなぎ、つないだ線の道の向きはその両端から見た向きにする（区間ごとの
-    向きで切ると、曲がった道が区間ごとの細切れになる）。東へ1区間、北へ1区間の平らな道。"""
-    lat, lon = COORDINATES[CENTER]
-    nodes = {700: (lat, lon), 701: (lat, round(lon + 0.001, 7)), 702: (round(lat + 0.001, 7), round(lon + 0.001, 7))}
-    serve_road_network(road_network_root, build_road_network(
-        nodes, {(70, 0): (700, 701), (70, 1): (701, 702)}, elevation_of={(70, 0): (0.0, 0.0), (70, 1): (0.0, 0.0)},
-        numeric={BAD_MATERIAL: lambda rows: np.zeros(len(rows.way)),
+def _flat_network(nodes: dict[int, tuple[float, float]], segments: dict[tuple[int, int], tuple[int, int]],
+                  forward_rough: bool = False):
+    """平らな道の道路網。`forward_rough`なら、どの区間も道の向きに走るときだけ避けたい材料が1。"""
+    return build_road_network(
+        nodes, segments, elevation_of=dict.fromkeys(segments, (0.0, 0.0)),
+        numeric={BAD_MATERIAL: lambda rows: (rows.forward & forward_rough).astype(float),
                  **{material: lambda rows: np.zeros(len(rows.way)) for material in stop_count_material_ids()}},
-        categorical={"highway": lambda rows: ["residential"] * len(rows.way)}))
-    (start_lat, start_lon), (end_lat, end_lon) = nodes[700], nodes[702]
+        categorical={"highway": lambda rows: ["residential"] * len(rows.way)})
+
+
+async def test_a_road_is_joined_only_where_its_colour_and_direction_stay_the_same(cost_axes, road_network_root):
+    """レンズのタイルは、色の元の値も道の向きも同じ区間だけをつなぐ——向きの違う区間までつなぐと、つづら折りで地図が走行方位で
+    選ぶ辿る向きが区間の向きと食い違う。東へ1区間、北へ2区間の平らな道は、東の区間と北の2区間に分かれ、それぞれの向きを持つ。"""
+    lat, lon = COORDINATES[CENTER]
+    serve_road_network(road_network_root, _flat_network(
+        {700 + i: point for i, point in enumerate(
+            [(lat, lon), (lat, round(lon + 0.001, 7)), (round(lat + 0.001, 7), round(lon + 0.001, 7)),
+             (round(lat + 0.002, 7), round(lon + 0.001, 7))])},
+        {(70, 0): (700, 701), (70, 1): (701, 702), (70, 2): (702, 703)}))
 
     body = await _lens_service(Weather()).lens_tile("rough", Z, X, Y, None, ASSUMED_SPEED_KMH, CostPreference(),
                                                     current_model_settings(), _encode)
 
     assert body is not None
-    rough = _decoded(body)
-    assert list(rough) == ["70-0-1"]
-    assert rough["70-0-1"][ROAD_BEARING_LEAF] == pytest.approx(
-        float(bearings_between(start_lat, start_lon, end_lat, end_lon)), abs=STEP)
+    assert {key: values[ROAD_BEARING_LEAF] for key, values in _decoded(body).items()} == pytest.approx(
+        {"70-0": 90.0, "70-1-2": 0.0}, abs=0.1)
+
+
+@pytest.mark.parametrize(("bearing_deg", "painted"), [(90.0, "along"), (270.0, "against")], ids=["東へ走る", "西へ走る"])
+async def test_the_inspector_paints_a_pressed_loop_by_the_direction_of_its_first_segment(
+        bearing_deg, painted, cost_axes, road_network_root):
+    """押した範囲が環状（始まりと終わりが同じ点）で両端から向きが出ないときは、始まりの区間の向きで塗る向きを選ぶ（向きが無いと、
+    走行方位に依らずきつい向きを示す）。東・北西・南西へ回る道で、道の向きに走るときだけ避けたい道。"""
+    lat, lon = COORDINATES[CENTER]
+    serve_road_network(road_network_root, _flat_network(
+        {800: (lat, lon), 801: (lat, round(lon + 0.002, 7)), 802: (round(lat + 0.002, 7), round(lon + 0.001, 7))},
+        {(80, 0): (800, 801), (80, 1): (801, 802), (80, 2): (802, 800)}, forward_rough=True))
+
+    inspection = await _lens_service(Weather()).inspect("80-0-2", Z, X, Y, bearing_deg, "rough", None, False,
+                                                        ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
+
+    assert inspection is not None and inspection.painted == painted
 
 
 async def test_the_inspector_gives_both_directions_and_the_facts_behind_them(cost_axes, road_network_root):

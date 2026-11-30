@@ -21,7 +21,7 @@ from app.domain.road_features import (
     routable_feature_of,
     travel_directions,
 )
-from app.domain.road_network import rows_in_bbox
+from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, rows_in_bbox
 from tests.road_network_fixture import road_network
 
 #: 道1は東へ2区間（北緯35度の上）、道2はその約55m北に東へ1区間で、西へしか走れない一方通行。
@@ -111,14 +111,15 @@ def test_the_roads_near_the_pressed_place_come_nearest_first(radius_m, limit, ex
     ("1-1-0", _RANGE, None),
     ("2-0", _RANGE, None),
     ("1", _RANGE, None),
-    (f"1-0-{2**15}", _RANGE, None),
-    (f"{2**63}-0", _RANGE, None),
+    (f"1-0-{MAX_KEYED_SEGMENT + 1}", _RANGE, None),
+    (f"{MAX_KEYED_WAY + 1}-0", _RANGE, None),
+    ("9" * 5000 + "-0", _RANGE, None),
 ], ids=["つないだ区間", "1区間", "1区間を範囲で書いた鍵", "範囲に掛からない", "配列に無い区間を含む", "終わりが始まりより前",
-        "生成が通らない道", "道の番号だけ", "区間の番号がDBの型に収まらない", "道の番号がDBの型に収まらない"])
+        "生成が通らない道", "道の番号だけ", "区間の番号が鍵へ詰められない", "道の番号が鍵へ詰められない", "桁の長すぎる数"])
 def test_a_pressed_key_is_the_line_of_its_segments_the_route_can_take(key, box, expected):
     """押した道の小窓は、送られた鍵の範囲の区間（押した線と同じ範囲）で値を出す。区間が配列に無い・押したタイルの範囲に掛からない・
     生成が通らない（0次ハードフィルタ。ここでは高速道路の道2）・形の違う鍵では出さない——出すと、押していない区間や走れない道の値を
-    見せる。DBの型に収まらない番号は、配列の鍵の整数へ詰めると別の道の区間に重なるので読まない。"""
+    見せる。区間の鍵へ詰められない番号は、詰めると別の道の区間に重なるので読まず、桁の長すぎる数は数へ直す前に断る。"""
     network = _network(categorical={HIGHWAY: lambda rows: ["motorway" if int(way) == 2 else "residential"
                                                            for way in rows.way]})
 

@@ -18,7 +18,6 @@ import type { FilterSpecification } from "maplibre-gl";
 
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
-import regionTileConfig from "@/types/generated/region-tile-config.json";
 
 import { sceneSourceId, valueInExpression } from "@/features/map/scene/sceneBuilders";
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
@@ -43,9 +42,6 @@ export const ROAD_AVOIDANCE_ROLE = "roadAvoidance";
 
 export const ROAD_LINE_SOURCE_ID = sceneSourceId("road-tiles");
 const ROAD_INSPECTED_SOURCE_ID = sceneSourceId("road-inspected");
-
-/** 地物の鍵の列（同じ道の続いた区間の範囲。鍵を持たない引いたズームの地物には無い）。列名はタイルを焼くbackendが配る。 */
-export const FEATURE_KEY_PROPERTY = regionTileConfig.road_surface.properties.feature_key;
 
 export type RoadLineState = {
   /** 道の線の層。**画面の設定が届くまでは空**。 */
