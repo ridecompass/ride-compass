@@ -28,7 +28,7 @@ from hypothesis import strategies as st
 from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.road_classes import class_material_id
 from app.domain.road_network_build import filled_bearings
-from app.domain.geo import LatLonPoint
+from app.domain.geo import LatLonPoint, to_degrees
 from app.domain.road_network import (
     bbox_covering_edges,
     edge_profile,
@@ -46,7 +46,7 @@ from tests.tuning_fixture import TUNED
 @pytest.mark.parametrize(
     "broken",
     [
-        {"node_lat": np.zeros(len(NODES) - 1)},  # ノードの列が1行足りない
+        {"node_lat_e7": np.zeros(len(NODES) - 1, dtype=np.int32)},  # ノードの列が1行足りない
         {"distance_m": np.zeros(len(EDGES) + 1)},  # 区間の列が1行多い
         {"numeric_ids": ("num_a",)},  # 材料の行列の列数と名前の数が合わない
         {"categorical_vocab": ()},  # 分類の列に語彙が無い
@@ -83,8 +83,8 @@ def test_a_slice_keeps_the_edges_and_their_ends_of_the_whole_network(lon_a, lon_
     assert road.rows.tolist() == expected
     assert road.nodes.tolist() == sorted({end for index in expected for end in EDGES[index][3:]})
     for position, global_row in enumerate(road.rows):
-        assert road.node_lon[road.edge_from[position]] == whole.node_lon[whole.edge_from[global_row]]
-        assert road.node_lon[road.edge_to[position]] == whole.node_lon[whole.edge_to[global_row]]
+        assert road.node_lon[road.edge_from[position]] == to_degrees(whole.node_lon_e7[whole.edge_from[global_row]])
+        assert road.node_lon[road.edge_to[position]] == to_degrees(whole.node_lon_e7[whole.edge_to[global_row]])
 
 
 @given(lon=lons, lat=lats, edges=st.lists(st.sampled_from(EDGES), unique=True))

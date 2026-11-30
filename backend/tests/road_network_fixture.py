@@ -7,15 +7,17 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
 from app.domain.attributes import CategoricalColumn
-from app.domain.geo import bearings_between, haversine_distance_km_pairs
+from app.domain.geo import bearings_between, haversine_distance_km_pairs, to_coordinate_units
 from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.road_network import RoadNetwork
 from tests.profile_fixture import MAX_GRADE, STEEPEST_MIN_INTERVAL_M
-from app.domain.road_network_build import NetworkRegulations, build_road_network, regulation_arrays
+from app.domain.road_network_build import NetworkRegulations, build_road_network, put, regulation_arrays
+from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.traffic import highway_rank
 
 
@@ -79,27 +81,65 @@ def road_network(
                  GRADIENT_PERCENT: np.full(len(directed), np.nan)}
     classes = {name: CategoricalColumn.encode(values(rows)) for name, values in (categorical or {}).items()}
 
-    return build_road_network(
-        revision=revision, node_osm_id=node_ids, node_lat=lat, node_lon=lon, max_grade=MAX_GRADE,
-        steepest_min_interval_m=STEEPEST_MIN_INTERVAL_M,
+    columns = MemoryColumns()
+    facts = {
+        "node_osm_id": node_ids, "node_lat_e7": to_coordinate_units(lat), "node_lon_e7": to_coordinate_units(lon),
         # 信号の頂点は、それぞれ別の信号の交差点に入る。
-        node_signal_place=np.where(np.isin(node_ids, list(signal_nodes)), np.arange(len(node_ids)), -1).astype(np.int32),
-        node_branch_count=np.bincount(
+        "node_signal_place": np.where(np.isin(node_ids, list(signal_nodes)), np.arange(len(node_ids)), -1).astype(np.int32),
+        "node_branch_count": np.bincount(
             [row_of[osm] for pair in segments.values() for osm in pair], minlength=len(node_ids)).astype(np.int16),
-        edge_way_id=rows.way, edge_segment=rows.segment, edge_forward=rows.forward, edge_from=tail, edge_to=head,
-        edge_rank=np.full(len(directed), highway_rank("residential"), dtype=np.int8),
-        edge_start_bearing_deg=bearing, edge_end_bearing_deg=bearing,
-        edge_shape_start=owner * 2, edge_shape_points=np.full(len(directed), 2, dtype=np.int32),
-        shape_lon=lon[ends].ravel(), shape_lat=lat[ends].ravel(),
-        numeric_ids=tuple(materials), numeric_values=np.column_stack(list(materials.values())),
-        categorical_ids=tuple(classes),
-        categorical_codes=np.column_stack([c.codes for c in classes.values()]).astype(np.int16) if classes
+        "edge_way_id": rows.way, "edge_segment": rows.segment, "edge_forward": rows.forward, "edge_from": tail,
+        "edge_to": head, "edge_rank": np.full(len(directed), highway_rank("residential"), dtype=np.int8),
+        "edge_start_bearing_deg": bearing.astype(np.float32), "edge_end_bearing_deg": bearing.astype(np.float32),
+        "edge_shape_start": owner * 2, "edge_shape_points": np.full(len(directed), 2, dtype=np.int32),
+        "shape_lon_e7": to_coordinate_units(lon[ends].ravel()), "shape_lat_e7": to_coordinate_units(lat[ends].ravel()),
+        "numeric_values": np.column_stack(list(materials.values())).astype(EDGE_VALUE_DTYPE),
+        "categorical_codes": np.column_stack([c.codes for c in classes.values()]).astype(np.int16) if classes
         else np.zeros((len(directed), 0), dtype=np.int16),
-        categorical_vocab=tuple(c.vocab for c in classes.values()),
-        distance_m=distance_m, bearing_deg=bearing,
+        "distance_m": distance_m.astype(np.float32), "bearing_deg": bearing.astype(np.float32),
         **regulation_arrays(rows.way, rows.segment, regulations or NetworkRegulations.none())[0],
-        mid_lat=(lat[tail] + lat[head]) / 2, mid_lon=(lon[tail] + lon[head]) / 2,
-        edge_profile_start=profile_start[owner], edge_profile_points=profile_points[owner],
-        profile_elevation_m=along[profile_points > 0].ravel().astype(np.float32),
-        profile_position=np.tile(np.array([0.0, 1.0], dtype=np.float32), int((profile_points > 0).sum())),
+        "mid_lat_e7": to_coordinate_units((lat[tail] + lat[head]) / 2),
+        "mid_lon_e7": to_coordinate_units((lon[tail] + lon[head]) / 2),
+        "edge_profile_start": profile_start[owner], "edge_profile_points": profile_points[owner],
+        "profile_elevation_m": along[profile_points > 0].ravel().astype(np.float32),
+        "profile_position": np.tile(np.array([0.0, 1.0], dtype=np.float32), int((profile_points > 0).sum())),
+    }
+    for name, values in facts.items():
+        put(columns, name, np.asarray(values))
+    return build_road_network(
+        columns, revision=revision, numeric_ids=tuple(materials), categorical_ids=tuple(classes),
+        categorical_vocab=tuple(c.vocab for c in classes.values()), max_grade=MAX_GRADE,
+        steepest_min_interval_m=STEEPEST_MIN_INTERVAL_M,
     )
+
+
+class MemoryColumns:
+    """道路網の列の書き先（`domain/road_network_build.py: NetworkColumns`）の、置き場のディスクの代わりにメモリへ置く代役。"""
+
+    def __init__(self) -> None:
+        self._arrays: dict[str, np.ndarray] = {}
+
+    def fixed(self, name: str, shape: tuple[int, ...], dtype: Any) -> np.ndarray:
+        self._arrays[name] = np.zeros(shape, dtype=dtype)
+        return self._arrays[name]
+
+    def growing(self, name: str, dtype: Any, trailing: tuple[int, ...] = ()) -> "_GrowingArray":
+        return _GrowingArray(self._arrays, name, np.dtype(dtype), trailing)
+
+    def __getitem__(self, name: str) -> np.ndarray:
+        return self._arrays[name]
+
+    def settle(self) -> None:
+        pass
+
+
+class _GrowingArray:
+    def __init__(self, arrays: dict[str, np.ndarray], name: str, dtype: np.dtype, trailing: tuple[int, ...]):
+        self._arrays, self._name, self._dtype, self._trailing = arrays, name, dtype, trailing
+        self._parts = [np.zeros((0, *trailing), dtype=dtype)]
+
+    def append(self, values: np.ndarray) -> None:
+        self._parts.append(np.asarray(values, dtype=self._dtype).reshape(len(values), *self._trailing))
+
+    def close(self) -> None:
+        self._arrays[self._name] = np.concatenate(self._parts)

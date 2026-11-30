@@ -1,7 +1,7 @@
 """`infrastructure/road_network_store.py`と`infrastructure/road_network_assembly.py`——取込範囲全体の道路網をDBから組み、
 ディスクの置き場へ置き、読む。
 
-入口は`ensure_current`（DBから組んで置く）・`write_pending`と`publish`（派生の作り直しが置く2段）・`save`・
+入口は`ensure_current`（DBから組んで置く）・`build_pending`と`publish`（派生の作り直しが置く2段）・`write_pending`・`save`・
 `current`（読む）・`prune_other_shapes`（起動後の片付け）。置き場（`ROOT`）はテストごとの一時ディレクトリ（`backend/tests/conftest.py: road_network_root`）。
 
 DBから組むテストは、道とノードを取込の入口から入れ、派生の作り直し（`batch/derive_cli.py: run`）で区間と材料まで
@@ -15,8 +15,9 @@ DBから組むテストは、道とノードを取込の入口から入れ、派
 - 置いた道路網から探索範囲を切り出すこと → `test_road_network.py`
 - 形の署名の組み立て → `test_cache_identity.py`
 
-材料を区間の束に分けて引くとき、束をまたいで行を続けて詰め、分類の語彙を1つへ付け替えることは、詰める部品
-（`infrastructure/road_network_assembly.py: MaterialColumns`）へ束を値で渡して見る——束の大きさ（20万区間）の区間をテストのDBに作らない。
+材料を区間の束に分けて引くとき、束をまたいで行を続けて書き、分類の語彙を1つへ付け替えることは、書く部品
+（`infrastructure/road_network_assembly.py: MaterialColumns`）へ束を値で渡し、置き場の代わりのメモリ（`tests/road_network_fixture.py: MemoryColumns`）
+へ書かせて見る——束の大きさ（20万区間）の区間をテストのDBに作らない。
 """
 
 import importlib
@@ -35,6 +36,7 @@ from app.batch import derive_cli
 from app.domain import elevation_profile, road_network_build
 from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
 from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG
+from app.domain.geo import COORDINATE_UNITS_PER_DEGREE, to_degrees
 from app.domain.road_network_build import per_km
 from app.domain.road_network import RoadNetwork, edge_shape
 from app.domain.traffic import highway_rank
@@ -42,7 +44,7 @@ from app.infrastructure import road_network_assembly, road_network_store
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from tests.conftest import on_test_db, postgis_database_url, raw_connection
 from tests.source_ingest import abr_prefecture_record, ingest_records, point_record, way_record, zigzag_point
-from tests.road_network_fixture import road_network
+from tests.road_network_fixture import MemoryColumns, road_network
 
 @pytest.fixture(autouse=True)
 def store(road_network_root):
@@ -178,25 +180,25 @@ def test_the_shape_changes_when_the_code_that_builds_the_network_changes(module)
 def _batch(distance_m: list[float], surface: list[str | None]) -> EdgeMaterialArrays:
     """区間ごとに距離と分類の材料1列だけが違う束。分類の語彙は束の中で現れた順に番号が付く。"""
     n = len(distance_m)
-    nan = np.full(n, np.nan)
+    nan, zero = np.full(n, np.nan), np.zeros(n)
     return EdgeMaterialArrays(
-        numeric_ids=("num",), numeric_values=np.array(distance_m).reshape(n, 1),
+        numeric_ids=(GRADIENT_PERCENT,), numeric_values=np.array(distance_m).reshape(n, 1),
         categorical_ids=("surface",), categorical_columns=(CategoricalColumn.encode(surface),),
-        distance_m=np.array(distance_m), bearing_deg=nan, mid_lat=nan, mid_lon=nan,
+        distance_m=np.array(distance_m), bearing_deg=nan, mid_lat=zero, mid_lon=zero,
     )
 
 
 def test_batches_fill_consecutive_rows_and_share_one_vocabulary():
     """本番の道路網は束（20万区間）より大きく、束ごとに分類の語彙の番号が違う。"""
-    columns = road_network_assembly.MaterialColumns(4)
+    written = MemoryColumns()
+    columns = road_network_assembly.MaterialColumns(written, 4)
     columns.add(_batch([1.0, 2.0], ["砂利", "舗装"]))
     columns.add(_batch([3.0, 4.0], ["舗装", None]))
 
-    result = columns.result()
-    (vocab,) = result["categorical_vocab"]
-    assert result["distance_m"].tolist() == [1.0, 2.0, 3.0, 4.0]
-    assert result["numeric_values"][:, 0].tolist() == [1.0, 2.0, 3.0, 4.0]
-    assert [vocab[code] for code in result["categorical_codes"][:, 0]] == ["砂利", "舗装", "舗装", None]
+    (vocab,) = columns.result()["categorical_vocab"]
+    assert written["distance_m"].tolist() == [1.0, 2.0, 3.0, 4.0]
+    assert written["numeric_values"][:, 0].tolist() == [1.0, 2.0, 3.0, 4.0]
+    assert [vocab[code] for code in written["categorical_codes"][:, 0]] == ["砂利", "舗装", "舗装", None]
 
 
 # --- DBから組む ---------------------------------------------------------------------
@@ -246,10 +248,10 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         assert placed.name == road_network_store.directory_name(revision)
         assert network.revision == revision
 
-        # ノードは取り込まれた座標を持つものだけ、番号の昇順。
+        # ノードは取り込まれた座標を持つものだけ、番号の昇順。座標は取込の精度（1e-7度）の整数で、丸めの誤差を持たない。
         assert network.node_osm_id.tolist() == list(_INGESTED_NODES)
-        assert network.node_lon.tolist() == pytest.approx([_NODES[n][0] for n in _INGESTED_NODES])
-        assert network.node_lat.tolist() == pytest.approx([_NODES[n][1] for n in _INGESTED_NODES])
+        assert network.node_lon_e7.tolist() == [_units(_NODES[n][0]) for n in _INGESTED_NODES]
+        assert network.node_lat_e7.tolist() == [_units(_NODES[n][1]) for n in _INGESTED_NODES]
         assert (network.node_signal_place >= 0).tolist() == [n == _SIGNAL_NODE for n in _INGESTED_NODES]
 
         # 区間ごとに走れる向きだけ、道・区間の番号順に順方向が先。端点のノードが無い道400の区間は落ちる。
@@ -282,11 +284,9 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
                                              pytest.approx([_NODES[b][1], _NODES[b][0]]))
 
         for row, (_, _, _, a, b) in enumerate(directed):
-            lons, lats = (_NODES[a][0], _NODES[b][0]), (_NODES[a][1], _NODES[b][1])
-            assert network.edge_min_lon[row] == pytest.approx(min(lons))
-            assert network.edge_max_lon[row] == pytest.approx(max(lons))
-            assert network.edge_min_lat[row] == pytest.approx(min(lats))
-            assert network.edge_max_lat[row] == pytest.approx(max(lats))
+            lons, lats = (_units(_NODES[a][0]), _units(_NODES[b][0])), (_units(_NODES[a][1]), _units(_NODES[b][1]))
+            assert (network.edge_min_lon_e7[row], network.edge_max_lon_e7[row]) == (min(lons), max(lons))
+            assert (network.edge_min_lat_e7[row], network.edge_max_lat_e7[row]) == (min(lats), max(lats))
 
         # 材料は、同じ有向の区間をリポジトリから引いた値と行ごとに揃う。
         materials = await repository.get_edge_material_arrays(
@@ -299,10 +299,13 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
             expected.vocab[code] for code in expected.codes]
     # 分類の材料は語彙ごとの番号なので上で読み比べ、ほかの列は値をそのまま比べる（断面から求める材料は配列を作るときに
     # 求めるので、読み出しの値を持たない。`test_road_network.py`）。
-    copied = [f.name for f in fields(materials) if f.name not in ("categorical_columns", "numeric_values")]
-    assert copied
-    for name in copied:
-        np.testing.assert_array_equal(getattr(network, name), getattr(materials, name), err_msg=name)
+    assert (network.numeric_ids, network.categorical_ids) == (materials.numeric_ids, materials.categorical_ids)
+    # 長さと向きは単精度、中点は座標の単位で持つ。
+    np.testing.assert_allclose(network.distance_m, materials.distance_m, rtol=1e-6)
+    np.testing.assert_allclose(network.bearing_deg, materials.bearing_deg, rtol=1e-6)
+    for name in ("mid_lat", "mid_lon"):
+        np.testing.assert_allclose(to_degrees(getattr(network, f"{name}_e7")), getattr(materials, name), rtol=0,
+                                   atol=0.5 / COORDINATE_UNITS_PER_DEGREE, err_msg=name)
     # 1kmあたりにする材料（`MaterialSpec.per_km`）は、読み出した区間の量を配列が区間の長さで割る。
     read = [i for i, material_id in enumerate(network.numeric_ids) if material_id not in (GRADIENT_PERCENT, ELEVATION_GAIN_PER_KM)]
     read_values = materials.numeric_values[:, read].astype(np.float64)
@@ -310,6 +313,10 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         if MATERIAL_CATALOG[network.numeric_ids[column]].per_km:
             read_values[:, position] = per_km(read_values[:, position], materials.distance_m)
     np.testing.assert_allclose(network.numeric_values[:, read], read_values, rtol=1e-6)
+
+
+def _units(degrees: float) -> int:
+    return round(degrees * COORDINATE_UNITS_PER_DEGREE)
 
 
 def _bearing(a: int, b: int) -> float:
