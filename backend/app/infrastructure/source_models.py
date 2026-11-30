@@ -451,12 +451,13 @@ def _jartic_slot_sql(i: int) -> str:
     return f"jsonb_build_object({', '.join(fields)})"
 
 
-#: JARTIC の交通規制（1件=1つの規制の線か面）。`kind`は共通規制種別コード、`is_area`は面の規制か、`slots`は条件の組の
+#: JARTIC の交通規制（1件=1つの規制の線か面）。`kind`は共通規制種別コード、`is_area`は面の規制か、`prefecture`は配布の都道府県コード、`slots`は条件の組の
 #: jsonb の配列（組ごとに`_JARTIC_SLOT_COLUMNS`と`_JARTIC_VEHICLE_COLUMNS`の名前の欄を持ち、空の欄は空文字列。
 #: `regulation_slots`が値へ読み替える）。配布の CSV の列の名前はここだけが名指す。
 JARTIC_REGULATIONS_SOURCE_SQL = (
     "(SELECT natural_key AS regulation_id, attrs->>'共通規制種別コード' AS kind,"
     " attrs->>'点・線・面コード' = '3' AS is_area,"
+    " attrs->>'都道府県コード' AS prefecture,"
     f" jsonb_build_array({', '.join(_jartic_slot_sql(i) for i in range(1, _JARTIC_SLOT_COUNT + 1))}) AS slots, geom"
     f" FROM {_TABLE} WHERE source = '{Source.JARTIC_REGULATION}')"
 )

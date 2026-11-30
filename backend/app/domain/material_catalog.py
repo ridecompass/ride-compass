@@ -28,8 +28,6 @@ from app.domain.tuning import (
     LANDCOVER_RING_INNER_ID,
     LANDCOVER_RING_OUTER_ID,
     REGULATION_EDGE_SHARE_ID,
-    REGULATION_LINE_HALF_WIDTH_ID,
-    REGULATION_MAX_ANGLE_ID,
     TUNING_PARAMETERS_BY_ID,
 )
 from app.domain.traffic_regulation import REGULATION_LABELS, RegulationKind
@@ -523,11 +521,10 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
             label=label,
             description=(
                 f"日本道路交通情報センターの交通規制情報から、{label}の規制が当たった区間の、その時刻に効いている規制が普通自転車も"
-                "対象とするか。時間・曜日・期間を限る規制は、効いている時刻だけ値を持ちます。区間の長さのうち較正値の"
-                f"「{TUNING_PARAMETERS_BY_ID[REGULATION_EDGE_SHARE_ID].label}」以上が規制の場所（線の規制は較正値の"
-                f"「{TUNING_PARAMETERS_BY_ID[REGULATION_LINE_HALF_WIDTH_ID].label}」の帯、面の規制は面）の中にある区間に当てます。"
-                "線の規制は、さらに区間と線の向きの差が較正値の"
-                f"「{TUNING_PARAMETERS_BY_ID[REGULATION_MAX_ANGLE_ID].label}」以下の区間（線に沿う区間）に限ります。"
+                "対象とするか。時間・曜日・期間を限る規制は、効いている時刻だけ値を持ちます。線の規制は、線を道路網の区間の"
+                "並びへ写し、線が掛かる長さが区間の長さの較正値の"
+                f"「{TUNING_PARAMETERS_BY_ID[REGULATION_EDGE_SHARE_ID].label}」以上の区間に当てます。写した区間が上下線の分かれた"
+                "道の片側なら、反対側の上下線の区間にも当てます。面の規制は、区間の長さのうち同じ割合以上が面の中にある区間に当てます。"
             ),
             dtype="categorical",
             tile_property=None,

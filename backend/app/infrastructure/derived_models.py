@@ -309,6 +309,34 @@ class EdgeTrafficRegulationRow(_EdgeKey, Base):
         String, ForeignKey("traffic_regulations.regulation_id", ondelete="CASCADE"), primary_key=True)
 
 
+class RegulationMatchingRunRow(Base):
+    """交通規制の線を区間へ写した当て方の質の履歴（`batch/derive_traffic_regulations.py`）。作り直しの世代・都道府県・種類ごとに1行。
+
+    前の世代の行は導けないので、作り直すたびに前の行を残して今回の行を足す。
+    """
+
+    __tablename__ = "regulation_matching_runs"
+    __table_args__ = (
+        _vocabulary_check("regulation_matching_runs", "kind", frozenset(kind.value for kind in RegulationKind)),
+        CheckConstraint("unmatched_lines BETWEEN 0 AND lines", name="regulation_matching_runs_unmatched_within_lines"),
+        {"info": DERIVED},
+    )
+
+    #: この行を書いた作り直しが入れ替えたあとの、派生の世代（`derived_data_meta.revision`）。
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    #: 配布の都道府県コード。
+    prefecture: Mapped[str] = mapped_column(String, primary_key=True)
+    #: 規制の種類（`domain/traffic_regulation.py: RegulationKind`）。
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
+    #: 線の規制の数。
+    lines: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: どの区間にも当たらなかった線の数。
+    unmatched_lines: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: 写した線の、選んだ区間と線の点の距離の最大（形のずれ。m）の中央値と90%点。写した線が無ければ NULL。
+    deviation_p50_m: Mapped[float | None] = mapped_column(REAL, nullable=True)
+    deviation_p90_m: Mapped[float | None] = mapped_column(REAL, nullable=True)
+
+
 class WayDirectionRow(_WayKey, Base):
     """道1本の性質（通行方向・上下線分離）。区間粒度の対応物を持たない。道ごとに1行。"""
 
