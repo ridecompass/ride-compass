@@ -98,5 +98,39 @@
         "max_longitude": 180.0
       }
     }
+  ],
+  "parse_feature_key": [
+    {
+      "key": "50-2",
+      "parsed": [
+        50,
+        2,
+        2
+      ]
+    },
+    {
+      "key": "50-0-3",
+      "parsed": [
+        50,
+        0,
+        3
+      ]
+    },
+    {
+      "key": "50",
+      "parsed": null
+    },
+    {
+      "key": "50-2-2",
+      "parsed": null
+    },
+    {
+      "key": "50-3-2",
+      "parsed": null
+    },
+    {
+      "key": "x-1",
+      "parsed": null
+    }
   ]
 }

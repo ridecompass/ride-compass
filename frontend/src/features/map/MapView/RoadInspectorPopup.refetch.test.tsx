@@ -11,7 +11,7 @@ import RoadInspectorPopup from "./RoadInspectorPopup";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 
 const props = {
-  properties: { osm_way_id: 1, feature_key: "1" },
+  properties: { osm_way_id: 1, feature_key: "1-0" },
   track: null,
   ...RIDE,
 };

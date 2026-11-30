@@ -142,8 +142,8 @@ def _regulated_rows(network: RoadNetwork) -> tuple[np.ndarray, np.ndarray]:
 
 
 def regulated_rows_within(network: RoadNetwork, min_lon: float, min_lat: float, max_lon: float, max_lat: float) -> np.ndarray:
-    """道の全区間の外接矩形が範囲に交わる道の、規制の当たった全部の区間の行（昇順）。道1本の値は、範囲の外の区間の規制にも依る
-    （規制の当たった区間が範囲の外でも、ほかの区間が範囲にかかる道は、道1本でタイルに入る）。"""
+    """道の全区間の外接矩形が範囲に交わる道の、規制の当たった全部の区間の行（昇順）。範囲に掛かる道のフィーチャーは範囲の外の
+    区間ともつなぐ（`domain/road_features.py: map_edges`）ので、つなぎ方は範囲の外の区間の規制にも依る。"""
     rows, bounds = _regulated_rows(network)
     return rows[(bounds[:, 0] <= max_lon) & (bounds[:, 2] >= min_lon) & (bounds[:, 1] <= max_lat) & (bounds[:, 3] >= min_lat)]
 

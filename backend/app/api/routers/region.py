@@ -148,7 +148,7 @@ async def region_lens_tile(
 
 class RoadInspectorRequest(CostPreferenceRequest):
     osm_way_id: int
-    # クリックされたフィーチャーの識別子（路面タイルが焼く`feature_key`）。区間で焼くズームでは区間、道1本で焼くズームでは道1本を指す。
+    # 押したフィーチャーの識別子（路面タイルが焼く`feature_key`。同じ道の続いた区間の範囲）。その範囲の区間で値を求める。
     feature_key: str
     # 押したタイル。地図は既に知っており、way idから逆算するより確かで、地図のレンズと同じタイルの組み立てで値を求められる。
     z: RoadTileZoom
@@ -175,7 +175,7 @@ class RoadInspectorRequest(CostPreferenceRequest):
 class RoadsAtRequest(StrictModel):
     longitude: Longitude
     latitude: Latitude
-    # 地図の今の倍率を、路面タイルのズームへ丸めた値。返す道の単位（区間か道1本か）をタイルと同じにする。
+    # 地図の今の倍率を、路面タイルのズームへ丸めた値。返す道を、そのズームの路面タイルと同じ選び方で選ぶ。
     z: RoadTileZoom
     # 拾う距離。地図が指の幅を今の倍率で m に直して送る。
     radius_m: RoadsAtRadiusM
@@ -206,7 +206,7 @@ async def region_road_inspector(
     http_request: Request,
     road_inspector: RoadInspectorService = Depends(get_road_inspector_service),
 ) -> RoadInspection | None:
-    """道の窓。押した道（osm_way_id）の一次属性（highway/tags）と、押したフィーチャー（その倍率で地図が塗る区間か道1本）の
+    """道の窓。押した道（osm_way_id）の一次属性（highway/tags）と、押したフィーチャー（押した線の区間）の
     レンズの値（地図のレンズ`/api/region/lens-tiles`と同じ値を両方の向きで）。道はosm_way_idの完全一致で引く（交差点付近での
     取り違え対策）。見つからなければnull。
     """

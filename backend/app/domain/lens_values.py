@@ -1,7 +1,7 @@
 """地図のレンズの、道ごとの値（ルートを出す前の地図の道と道の窓が読む）。
 
-取込範囲全体の道の網（`domain/road_network.py: RoadNetwork`）の有向の区間を、路面タイルのフィーチャー（区間か、道1本なら道の
-全区間。どのフィーチャーかは呼ぶ側が渡す）と辿る向き（道の向き・逆向き）で束ね、
+取込範囲全体の道の網（`domain/road_network.py: RoadNetwork`）の有向の区間を、地図のフィーチャー（同じ道の続いた区間。どの
+フィーチャーかは呼ぶ側が渡す）と辿る向き（道の向き・逆向き）で束ね、
 区間ごとの値を足して1kmあたりにする。区間ごとの値は探索と同じ部品（`domain/leg_costs.py: travel_inputs`・`burden_weights`、
 `domain/ledger_costs.py: LedgerCosts.penalty_by_axis`）で求める——レンズ・探索・ルートは同じ量を同じ所から読む。
 
@@ -12,7 +12,7 @@
 漕ぎ出しは入れない（ルートの内訳では、その費目を持つ軸の秒に入る）。
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -28,7 +28,8 @@ from app.domain.gradient import ROAD_BEARING_LEAF, travel_direction_formula
 from app.domain.ledger_costs import LedgerCosts, LedgerParameters
 from app.domain.leg_costs import axis_facts, burden_weights, travel_inputs
 from app.domain.model_settings import ModelSettings
-from app.domain.road_features import feature_row_ranges
+from app.domain.geo import bearings_between, to_degrees
+from app.domain.road_features import MapFeatures, feature_row_ranges
 from app.domain.search_graph import range_positions
 from app.domain.road_network import MaterialFills, RoadNetwork
 from app.domain.strict_model import StrictModel
@@ -99,9 +100,10 @@ ALONG, AGAINST = 0, 1
 class LensFeatures:
     """タイルのフィーチャーと、それを作る網の行。"""
 
-    #: フィーチャーの鍵（路面タイルの`feature_key`。道1本なら way id、区間なら`<way id>-<区間の番号>`）。
+    #: フィーチャーの鍵（路面タイルの`feature_key`）。
     keys: tuple[str, ...]
-    #: フィーチャーの道の向き（始点から終点を見た方位、度）。式の木が走行方位とこれで辿る向きを選ぶ。
+    #: フィーチャーの道の向き（始まりの区間の始点から終わりの区間の終点を見た方位、度。2点が同じならNaN）。式の木が走行方位と
+    #: これで辿る向きを選ぶ。
     bearing_deg: np.ndarray
     #: フィーチャーを作る網の行と、行ごとのフィーチャーの番号・辿る向き（`ALONG`・`AGAINST`）。
     rows: np.ndarray
@@ -111,35 +113,21 @@ class LensFeatures:
     def __len__(self) -> int:
         return len(self.keys)
 
-    def only(self, key: str) -> "LensFeatures | None":
-        """フィーチャー`key`1つだけ（無ければNone）。押した道1本の値も、タイルと同じ行から同じ式で求める。"""
-        if key not in self.keys:
-            return None
-        index = self.keys.index(key)
-        mine = self.feature == index
-        return LensFeatures(keys=(key,), bearing_deg=self.bearing_deg[index:index + 1], rows=self.rows[mine],
-                            feature=np.zeros(int(mine.sum()), dtype=np.int64), direction=self.direction[mine])
 
-
-def lens_features(network: RoadNetwork, feature_keys: Sequence[str], way_ids: Sequence[int],
-                  segment_indexes: Sequence[int | None]) -> LensFeatures:
-    """路面タイルのフィーチャー（鍵と、道・区間の番号。道1本のフィーチャーの区間の番号はNone）のうち、網に行を持つもの。区間の
-    フィーチャーはその区間の両向きの行、道1本のフィーチャーはタイルの外の区間も含めた道の全区間の行で1つにする（どのタイルから
-    見ても道1本の値が同じ）。"""
-    start, stop = feature_row_ranges(network, way_ids, segment_indexes)
-    has_rows = stop > start
-    is_edge = np.array([segment is not None for segment in segment_indexes], dtype=bool)[has_rows]
-    keys = tuple(key for key, kept in zip(feature_keys, has_rows.tolist(), strict=True) if kept)
-    start, counts = start[has_rows], (stop - start)[has_rows]
-    feature = np.repeat(np.arange(len(keys), dtype=np.int64), counts)
+def lens_features(network: RoadNetwork, features: MapFeatures) -> LensFeatures:
+    """地図のフィーチャー`features`ごとの、その区間の両向きの行（どのフィーチャーも網に行を持つ）。"""
+    start, stop = feature_row_ranges(network, features)
+    counts = stop - start
     rows = range_positions(start, counts)
-    forward = np.asarray(network.edge_forward[rows], dtype=bool)
-    # 範囲の始まりは、フィーチャーの一番若い行（区間の順方向の行は逆向きの行より前にある）。
-    edge_bearing = np.asarray(network.bearing_deg[start], dtype=np.float64)
-    edge_bearing = np.where(network.edge_forward[start], edge_bearing, (edge_bearing + 180.0) % 360.0)
-    bearing = np.where(is_edge, edge_bearing, np.asarray(network.edge_way_bearing_deg[start], dtype=np.float64))
-    return LensFeatures(keys=keys, bearing_deg=bearing, rows=rows, feature=feature,
-                        direction=np.where(forward, ALONG, AGAINST))
+    # 道の向きの始点は始まりの区間の一番若い行の、終点は終わりの区間の一番若い行の、道の向きの端の頂点。
+    ends = features.shape_rows[np.searchsorted(features.shape_owner, np.arange(len(features)), side="right") - 1]
+    begin = np.where(network.edge_forward[start], network.edge_from[start], network.edge_to[start])
+    end = np.where(network.edge_forward[ends], network.edge_to[ends], network.edge_from[ends])
+    lat, lon = (to_degrees(np.asarray(column)[np.r_[begin, end]]) for column in (network.node_lat_e7, network.node_lon_e7))
+    bearing = bearings_between(lat[:len(begin)], lon[:len(begin)], lat[len(begin):], lon[len(begin):])
+    return LensFeatures(keys=features.keys, bearing_deg=np.where(begin == end, np.nan, bearing), rows=rows,
+                        feature=np.repeat(np.arange(len(features), dtype=np.int64), counts),
+                        direction=np.where(np.asarray(network.edge_forward[rows], dtype=bool), ALONG, AGAINST))
 
 
 @dataclass(frozen=True)
@@ -235,7 +223,7 @@ class LensInspection(StrictModel):
 
 
 class RoadInspection(StrictModel):
-    """道の窓（地図の道を押すと出る）。押した道の一次属性と、押したフィーチャー（その倍率で地図が塗る区間か道1本）の
+    """道の窓（地図の道を押すと出る）。押した道の一次属性と、押したフィーチャー（押した線の区間）の
     代償の秒と事実。"""
 
     highway: str

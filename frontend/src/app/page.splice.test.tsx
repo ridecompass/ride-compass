@@ -101,7 +101,7 @@ describe("区間の乗り換え", () => {
   });
 
   it("乗り換えの帯が区間と道に重なった所を押すと、帯の乗り換えだけを選び、区間も道も開かない", async () => {
-    serveRoadsAt([{ at: HERE, properties: { osm_way_id: 1, feature_key: "1" } }]);
+    serveRoadsAt([{ at: HERE, properties: { osm_way_id: 1, feature_key: "1-0" } }]);
     const { user } = renderHome();
     await generateTwo(user);
     await startEditing(user);

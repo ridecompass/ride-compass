@@ -27,7 +27,7 @@ const [SURFACE_VALUE, SURFACE_LABEL] = Object.entries(SURFACE.value_labels ?? {}
 /** 路面の種類を持つ1本の道。 */
 const SURFACED_ROAD: RoadSurfacePopupProperties = {
   osm_way_id: 1,
-  feature_key: "1",
+  feature_key: "1-0",
   surface: SURFACE_VALUE,
 };
 

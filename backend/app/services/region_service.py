@@ -14,16 +14,19 @@ from app.domain.region import ROADS_AT_LIMIT, BoundingBox, RoadAt, tile_bounds_l
 from app.domain.registry import TileKind
 from app.domain.feature_materials import FeatureMaterials
 from app.domain.road_classes import RoadClassDefinitions
-from app.domain.road_network import RoadNetwork
+from app.domain.geo import degrees_covering_m
+from app.domain.road_network import RoadNetwork, rows_in_bbox
 from app.domain.road_features import (
     MapFeatures,
     drawn_rows,
     feature_lines,
     feature_materials,
-    feature_rows,
-    map_features_in,
-    map_features_near,
-    road_layer_values,
+    map_edges,
+    map_features,
+    nearest_features,
+    road_layer_columns,
+    road_surface_features,
+    routable,
     travel_directions,
 )
 from app.domain.timed_regulations import regulated_rows_within, regulation_variant
@@ -116,7 +119,7 @@ class RegionService:
         )
 
     async def get_road_surface_tile(self, z: int, x: int, y: int, frame: str | None, time_frames: TimeFrameService) -> bytes:
-        """地図の道の線のタイル。フィーチャーごとの地図の線の層の値（`road_layer_values`）を焼く。路面タイルのコマの印`frame`を
+        """地図の道の線のタイル。フィーチャーごとの地図の線の層の値（`domain/road_features.py: road_surface_features`）を焼く。路面タイルのコマの印`frame`を
         渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタをそのコマの始まりの時刻に効く規制で焼き、持ちはタイルが
         描く道の規制の効き方（`domain/timed_regulations.py: regulation_variant`）で分ける。今の一覧に無い印は投げる。"""
         definitions = current_model_settings().road_classes
@@ -184,11 +187,13 @@ class RegionService:
         """押した所に近い道（近い順、最大`ROADS_AT_LIMIT`本）。道のタイルを読まずに道を押せるようにする。プロパティの材料は、
         路面タイルが塗るのと同じ道路網の配列のフィーチャーの値。"""
         with log_external_call("region:roads-at", z=z) as fields:
-            found, materials, shapes, (along, against) = await asyncio.to_thread(_roads_at, lon, lat, z, radius_m)
-            names = await self._repository.get_way_names(sorted(set(found.way_ids))) if len(found) else {}
+            found, materials, shapes, (along, against) = await asyncio.to_thread(
+                _roads_at, lon, lat, z, radius_m, current_model_settings().road_classes)
+            way_ids = found.way_ids.tolist()
+            names = await self._repository.get_way_names(sorted(set(way_ids))) if len(found) else {}
             fields["found"] = len(found)
         roads = []
-        for row, (key, way_id) in enumerate(zip(found.keys, found.way_ids, strict=True)):
+        for row, (key, way_id) in enumerate(zip(found.keys, way_ids, strict=True)):
             name, ref = names.get(way_id, (None, None))
             # 道の窓が、小窓に出た値と同じ行を曖昧さ無く引き直すための識別子（道の番号）も載せる。
             properties = {ROAD_FEATURE_PROPERTIES["feature_key"]: key, ROAD_FEATURE_PROPERTIES["way_id"]: way_id,
@@ -238,22 +243,32 @@ def _regulation_variant(network: RoadNetwork, z: int, bounds: BoundingBox, at: d
 
 def _road_surface_features(network: RoadNetwork, z: int, bbox: BoundingBox, definitions: RoadClassDefinitions,
                            at: datetime | None) -> tuple[tuple[str, ...], list[bytes], dict[str, dict[str, str]]]:
-    """道路網`network`の路面タイルの、ズーム`z`・範囲`bbox`のフィーチャーの鍵と線の形（WKB）と地図の線の層の値
-    （`road_layer_values`）。"""
-    features = map_features_in(network, z, bbox.min_longitude, bbox.min_latitude, bbox.max_longitude, bbox.max_latitude)
-    layer_values = road_layer_values(network, features.keys, features.way_ids, features.segment_indexes, definitions, at)
+    """道路網`network`の路面タイルの、ズーム`z`・範囲`bbox`のフィーチャー（`road_surface_features`）の鍵と線の形（WKB）と、
+    鍵→地図の線の層のid→値。"""
+    features, layer_values = road_surface_features(network, z, rows_in_bbox(
+        network, bbox.min_longitude, bbox.min_latitude, bbox.max_longitude, bbox.max_latitude), definitions, at)
     return features.keys, shapely.to_wkb(feature_lines(network, features)).tolist(), layer_values
 
 
-def _roads_at(lon: float, lat: float, z: int, radius_m: float
+def _roads_at(lon: float, lat: float, z: int, radius_m: float, definitions: RoadClassDefinitions
               ) -> tuple[MapFeatures, FeatureMaterials, list[list[tuple[float, float]]], tuple[np.ndarray, np.ndarray]]:
-    """押した所に近い道のフィーチャー（`map_features_near`）と、路面タイルが塗るのと同じ材料と、タイルで切らない線の全体（経度,
-    緯度）と、線の順・逆に辿れるか（`travel_directions`）。道路網を読むので、イベントループの外で呼ぶ。"""
+    """押した所に近い、ズーム`z`の生成が通りうるフィーチャー（近い順、最大`ROADS_AT_LIMIT`本）と、その材料と、タイルで切らない線の
+    全体（経度, 緯度）と、線の順・逆に辿れるか（`travel_directions`）。フィーチャーは、載せる材料と辿れる向きと地図の線の層の値
+    （時刻で変わらない規制で決めたもの）が全部同じ隣り合う区間をつなぐので、押した線は、規制が時刻で変わらない間の路面タイルの
+    1つのフィーチャーの区間に収まる。道路網を読むので、イベントループの外で呼ぶ。"""
     network = road_network_store.current()
-    found = map_features_near(network, z, lon, lat, radius_m, ROADS_AT_LIMIT)
-    edge_rows, way_rows = feature_rows(network, found.way_ids, found.segment_indexes)
+    reach = degrees_covering_m(radius_m)
+    edges, touched = map_edges(network, z, rows_in_bbox(network, lon - reach, lat - reach, lon + reach, lat + reach))
+    materials = feature_materials(network, edges.keys, edges.shape_rows)
+    along, against = travel_directions(network, edges)
+    values = np.column_stack([materials.tile_values(), along, against, *(
+        column.codes for column in road_layer_columns(network, edges, definitions, None).values())])
+    features, first = map_features(edges, touched, values, routable(materials))
+    picked = nearest_features(network, features, lon, lat, radius_m, ROADS_AT_LIMIT)
+    found, first = features.take(picked), first[picked]
     shapes = [[(float(x), float(y)) for x, y in shapely.get_coordinates(line)] for line in feature_lines(network, found)]
-    return found, feature_materials(network, found.keys, edge_rows, way_rows), shapes, travel_directions(network, found)
+    return (found, feature_materials(network, found.keys, edges.shape_rows[first]), shapes,
+            (along[first], against[first]))
 
 
 class RoadInspectorService:

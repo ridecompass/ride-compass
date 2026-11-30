@@ -20,7 +20,7 @@ import { ROUTE_SEGMENT_INDEX_PROPERTY } from "@/features/map/scene/groups/routeS
 import { POINT_HIT_TARGET } from "@/features/map/scene/groups/points";
 import { FEATURE_KEY_PROPERTY, ROAD_LINE_SOURCE_ID, shownRoadTrackOf } from "@/features/map/scene/groups/roadLines";
 import { ROAD_TILE_SOURCE_LAYER } from "@/features/map/scene/sceneInputs";
-import { roadFeatureKey } from "@/features/map/MapView/roadFacts";
+import { featureKeyRange, featureKeysOverlap, roadFeatureKey } from "@/features/map/MapView/roadFacts";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { distinctFacilities, facilityOf } from "@/components/MapPopup/facilityRows";
 import type { MapPopupControls } from "@/features/map/MapView/useMapPopups";
@@ -227,14 +227,19 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     const { tile } = near;
     const { look, roadLayers } = latest.current;
     const featureKey = roadFeatureKey(road.properties);
-    // 道の層の値は、地図が塗っている同じ鍵のタイルの地物から読む（地図の線の色と同じ値）。
-    const [baked] =
-      featureKey === null
-        ? []
-        : map.querySourceFeatures(ROAD_LINE_SOURCE_ID, {
-            sourceLayer: ROAD_TILE_SOURCE_LAYER,
-            filter: ["==", ["get", FEATURE_KEY_PROPERTY], featureKey],
-          });
+    const range = featureKey === null ? null : featureKeyRange(featureKey);
+    // 道の層の値は、地図が塗っているタイルの地物のうち、押した線と同じ道の重なる区間の地物から読む（地図の線の色と同じ値）。
+    // タイルの地物は層の値の同じ続いた区間をつないだもので、押した線と鍵の範囲が一致するとは限らない。
+    const wayPrefix = range === null ? null : `${range.way}-`;
+    const baked =
+      featureKey === null || wayPrefix === null
+        ? undefined
+        : map
+            .querySourceFeatures(ROAD_LINE_SOURCE_ID, {
+              sourceLayer: ROAD_TILE_SOURCE_LAYER,
+              filter: ["==", ["slice", ["to-string", ["get", FEATURE_KEY_PROPERTY]], 0, wayPrefix.length], wayPrefix],
+            })
+            .find((feature) => featureKeysOverlap(String(feature.properties[FEATURE_KEY_PROPERTY]), featureKey));
     popups.openRoad({
       track: baked === undefined ? null : shownRoadTrackOf(baked.properties, roadLayers, look.layerVisibility),
       lngLat,

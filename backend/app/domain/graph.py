@@ -45,13 +45,28 @@ def parse_edge_id(key: str) -> tuple[int, int, bool] | None:
     return int(match["way"]), int(match["segment"]), match["direction"] == "fwd"
 
 
-#: 路面タイルのフィーチャーの鍵（区間単位）の区切り。`edge_id_of`と違い向きを持たない——タイルの
-#: 線は1本の区間を往復で共有する。way丸ごとのフィーチャーは区切りを持たない（way idだけ）。
-_FEATURE_KEY_SEPARATOR = "-"
+#: 路面タイルのフィーチャーの鍵（同じ道の続いた区間）の形。`edge_id_of`と違い向きを持たない——タイルの線は区間を往復で
+#: 共有する。
+_FEATURE_KEY_PATTERN = re.compile(r"^(?P<way>\d+)-(?P<first>\d+)(?:-(?P<last>\d+))?$")
 
 
-def edge_feature_key(osm_way_id: int, segment_index: int) -> str:
-    """区間単位のフィーチャーの鍵。"""
-    return f"{osm_way_id}{_FEATURE_KEY_SEPARATOR}{segment_index}"
+def feature_key_of(osm_way_id: int, first_segment: int, last_segment: int) -> str:
+    """道`osm_way_id`の区間`first_segment`から`last_segment`までをつないだフィーチャーの鍵。1区間なら`道-区間`。"""
+    if first_segment == last_segment:
+        return f"{osm_way_id}-{first_segment}"
+    return f"{osm_way_id}-{first_segment}-{last_segment}"
+
+
+def parse_feature_key(key: str) -> tuple[int, int, int] | None:
+    """`feature_key_of`の逆（`(osm_way_id, 始まりの区間, 終わりの区間)`）。形が違うか、終わりが始まりの後でない
+    （1区間を`道-区間-区間`で書いた）ならNone。"""
+    match = _FEATURE_KEY_PATTERN.match(key)
+    if match is None:
+        return None
+    first = int(match["first"])
+    if match["last"] is None:
+        return int(match["way"]), first, first
+    last = int(match["last"])
+    return (int(match["way"]), first, last) if last > first else None
 
 

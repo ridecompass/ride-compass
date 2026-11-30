@@ -21,9 +21,9 @@ from app.domain.registry import TileKind
 from app.domain.road_classes import class_columns, layer_columns
 from app.domain.road_conditions import conditions_match
 from app.domain.search_materials import ColumnsOrEmpty
-from app.domain.graph import edge_feature_key
+from app.domain.graph import feature_key_of
 from app.domain.search_graph import range_positions
-from app.domain.road_network import RoadNetwork, edge_key, key_row_ranges, positions_in, rows_in_bbox
+from app.domain.road_network import RoadNetwork, edge_key, key_row_ranges, rows_in_bbox
 from app.infrastructure import tile_cache
 from app.infrastructure.landcover_raster import raster_paths
 from app.infrastructure.cache_identity import (
@@ -49,8 +49,8 @@ LANDCOVER_TILE_KIND = "landcover"
 MVT_TILE_GENERATIONS: Mapping[TileKind, str] = MappingProxyType({
     "road_surface": shape_digest(ROAD_SURFACE_TILE_SHAPE, NETWORK_SHAPE, PROHIBITED_RULES, SLOW_RULES, dict(ROAD_SURFACE_TILE_HIGHWAYS), *(
         inspect.getsource(code) for code in (
-            road_features, timed_regulations, traffic_regulation, positions_in, edge_key, range_positions, rows_in_bbox,
-            edge_feature_key, class_columns, layer_columns, conditions_match, hard_filter_column, ColumnsOrEmpty,
+            road_features, timed_regulations, traffic_regulation, edge_key, range_positions, rows_in_bbox,
+            feature_key_of, class_columns, layer_columns, conditions_match, hard_filter_column, ColumnsOrEmpty,
             key_row_ranges, RoadNetwork.__dict__["edge_first_rows"].func))),
     **{layer.name: layer.shape for layer in POINT_TILE_LAYERS.values()},
 })
