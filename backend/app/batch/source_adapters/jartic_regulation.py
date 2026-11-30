@@ -9,7 +9,8 @@
 
 1つの規制を1行にし、鍵はユニークキー（全国で一意）、列は配布のまま全部を`attrs`へ入れる。列の意味は配布元の説明書
 （拡張版標準フォーマット）が持つ。落とすのは、共通規制種別コードが宣言（`rows.kinds`）に無い規制と、形が取込の範囲
-（`target.bbox`）の枠に掛からない規制。
+（`target.bbox`）の枠に掛からない規制と、形が読めない規制（点の規制・点が2つに満たない線・面に直すと面が残らない面）。読めない
+形は区間へ当てられないので、取込を止めずに飛ばし、件数と鍵を警告に出す（止めると、読める規制まで全部入らない）。
 """
 
 import logging
@@ -118,13 +119,17 @@ async def read_jartic_regulations(spec: SourceSpec, profile: SourceProfile, inpu
     kinds = set(rows.kinds)
     min_lat, min_lon, max_lat, max_lon = profile.target.bbox
     frame = box(min_lon, min_lat, max_lon, max_lat)
+    unreadable: dict[str, list[str]] = {}
     for path in inputs.archives:
         for row in read_zip_csv(path, ENCODING):
             if row["共通規制種別コード"] not in kinds:
                 continue
             try:
                 geometry = _regulation_shape(row["点・線・面コード"], row["規制場所の経度緯度"])
-            except ValueError as exc:
-                raise ValueError(f"JARTIC の交通規制の形が読めない: {path} {row[_KEY_COLUMN]}") from exc
+            except (ValueError, shapely.errors.GEOSException) as exc:
+                unreadable.setdefault(f"{row['共通規制種別コード']}: {exc}", []).append(row[_KEY_COLUMN])
+                continue
             if geometry.intersects(frame):
                 yield SourceRecord(natural_key=row[_KEY_COLUMN], geom_wkb=shapely.to_wkb(geometry), attrs=row)
+    for reason, keys in unreadable.items():
+        logger.warning("JARTIC の交通規制の形が読めず飛ばした（共通規制種別コード: 理由）%s: %d件 %s", reason, len(keys), keys[:10])

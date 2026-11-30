@@ -15,12 +15,13 @@ import numpy as np
 import osmium
 from numpy.typing import NDArray
 
-#: way1件ぶんの生データ（id・タグ・参照ノードid列）と、そのwayが参照するノードのうち
-#: 位置が判明しているものの座標（node_id -> (lat, lon)）。
-_WaySink = Callable[[dict, dict[int, tuple[float, float]]], None]
+from app.domain.geo import to_degrees
 
-#: node1件ぶんの生データ（id・タグ・座標と、tag_filterを通ったwayが参照するか）。
-_NodeSink = Callable[[dict], None]
+#: way1件ぶんの生データ（id・タグ・参照ノードid列）と、要るノードの位置（参照ノードの座標は`NodePositions.lookup`で引く）。
+_WaySink = Callable[[dict, "NodePositions"], None]
+
+#: node1件ぶんの生データ（id・タグ・座標）と、要るノードの位置（tag_filterを通ったwayが参照するかは`NodePositions.wants`）。
+_NodeSink = Callable[[dict, "NodePositions"], None]
 
 #: 2回目に読んだノードを、要るかを照らす前に溜める件数。溜める配列のメモリの上限を決める。
 NODE_CHUNK = 1_000_000
@@ -28,17 +29,14 @@ NODE_CHUNK = 1_000_000
 #: 位置がまだ無い印。libosmiumの`Location`の未定義の座標と同じ値で、有効な座標（±1,800,000,000）とは重ならない。
 _UNDEFINED = np.iinfo(np.int32).max
 
-#: libosmiumの座標の単位（1e-7度の整数）。`Location.lat`も`y / 10_000_000`の倍精度の割り算なので、同じ値になる。
-_COORDINATE_PRECISION = 10_000_000
-
-
 def replication_timestamp(path: Path) -> str | None:
     """配信元がPBFを焼いた断面の時刻（ヘッダの`osmosis_replication_timestamp`）。無ければNone。"""
     return osmium.io.Reader(str(path)).header().get("osmosis_replication_timestamp") or None
 
 
 class NodePositions:
-    """要るノード（`wanted`。昇順・一意のid）の位置だけを持つ。持つのは1ノードにつきidと座標の16B。
+    """要るノード（`wanted`。昇順・一意のid）の位置と、読み手が付ける印（`claim`）だけを持つ。持つのは1ノードにつきidと
+    座標と印の17B。
 
     pyosmiumのidの集合（`IdTracker`）は件数ではなくidの幅で大きくなるので使わず、昇順の配列を二分探索で引く。
     """
@@ -47,6 +45,7 @@ class NodePositions:
         self._ids = wanted
         self._x = np.full(len(wanted), _UNDEFINED, dtype=np.int32)
         self._y = np.full(len(wanted), _UNDEFINED, dtype=np.int32)
+        self._claimed = np.zeros(len(wanted), dtype=np.bool_)
 
     def _positions(self, ids: NDArray[np.int64]) -> tuple[NDArray[np.intp], NDArray[np.bool_]]:
         """`ids`の各々が`wanted`のどこにあるかと、あるか。"""
@@ -71,9 +70,25 @@ class NodePositions:
         pos = pos[hit]
         found = self._x[pos] != _UNDEFINED
         pos = pos[found]
-        lats = (self._y[pos] / _COORDINATE_PRECISION).tolist()
-        lons = (self._x[pos] / _COORDINATE_PRECISION).tolist()
+        # libosmiumの`Location.lat`も、座標の単位の整数の倍精度の割り算なので、同じ値になる。
+        lats = to_degrees(self._y[pos]).tolist()
+        lons = to_degrees(self._x[pos]).tolist()
         return dict(zip(ids[hit][found].tolist(), zip(lats, lons, strict=True), strict=True))
+
+    def claim(self, ids: list[int]) -> NDArray[np.bool_]:
+        """`ids`の各々が、要るノードで、まだ印が無く、`ids`の中で最初に現れたものかを返し、そのノードに印を付ける。
+
+        要るノードでないidには印を付けられず、いつもFalseになる。
+        """
+        ids_array = np.array(ids, dtype=np.int64)
+        pos, hit = self._positions(ids_array)
+        candidates = np.flatnonzero(hit)
+        candidates = candidates[np.unique(pos[candidates], return_index=True)[1]]
+        candidates = candidates[~self._claimed[pos[candidates]]]
+        self._claimed[pos[candidates]] = True
+        fresh = np.zeros(len(ids_array), dtype=np.bool_)
+        fresh[candidates] = True
+        return fresh
 
 
 def _tags(entity) -> dict[str, str]:
@@ -124,8 +139,8 @@ def stream_ways(
                 flush()
             # タグ無しnode（大多数の形状点）はタグ辞書の構築自体を省略する。
             if node_sink is not None and entity.tags:
-                node_sink({"id": entity.id, "tags": _tags(entity), "lat": location.lat, "lon": location.lon,
-                           "referenced": positions.wants(entity.id)})
+                node_sink({"id": entity.id, "tags": _tags(entity), "lat": location.lat, "lon": location.lon},
+                          positions)
             continue
         if not isinstance(entity, osmium.osm.Way):
             continue
@@ -135,7 +150,6 @@ def stream_ways(
         tags = _tags(entity)
         if not tag_filter(tags):
             continue
-        node_ids = [n.ref for n in entity.nodes]
-        sink({"id": entity.id, "tags": tags, "nodes": node_ids}, positions.lookup(node_ids))
+        sink({"id": entity.id, "tags": tags, "nodes": [n.ref for n in entity.nodes]}, positions)
     if not nodes_done:
         flush()

@@ -29,7 +29,7 @@ from app.domain.road_conditions import TRUE_FACT_VALUE, ConditionTerm
 from app.domain.road_network import RoadNetwork
 from app.domain.road_network_build import NetworkRegulations
 from app.domain.route import Coordinates
-from app.domain.traffic_regulation import RegulationSlot
+from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.cost_axes_fixture import cost_axes, cost_axes_declared
 from app.domain.road_classes import AvoidanceClassification
@@ -730,7 +730,7 @@ async def test_a_point_on_roads_closed_to_bicycles_at_the_time_is_moved_to_a_roa
     規制が当たり、8時10分に出る。"""
     morning = RegulationSlot(True, hours_from=7 * 60, hours_to=10 * 60)
     regulations = NetworkRegulations(
-        regulation_count=1, hit_way=np.array([100, 200]), hit_segment=np.array([0, 0]), hit_regulation=np.array([0, 0]),
+        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)), hit_way=np.array([100, 200]), hit_segment=np.array([0, 0]), hit_regulation=np.array([0, 0]),
         slot_regulation=np.array([0]), slot_values=np.array([morning.as_values()], dtype=np.int16))
     generator = engine_over(grid_network(regulations=regulations))
 

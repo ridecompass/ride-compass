@@ -15,7 +15,7 @@ from app.domain.road_network_build import NetworkRegulations
 from app.domain.time_frames import StaleTimeFrameError, frame_start
 from app.domain.time_zone import JST
 from app.domain.timed_regulations import regulation_frames
-from app.domain.traffic_regulation import SLOT_FIELDS, RegulationSlot
+from app.domain.traffic_regulation import REGULATION_KINDS, SLOT_FIELDS, RegulationKind, RegulationSlot
 from app.domain.wind import ForecastTimes, wind_frames
 from app.services.time_frame_service import TimeFrameService, new_frame_cache
 from tests.road_network_fixture import road_network
@@ -31,7 +31,7 @@ def _network(*slots: RegulationSlot):
     return road_network(
         {1: (35.0, 139.0), 2: (35.0, 139.001)}, {(1, 0): (1, 2)},
         regulations=NetworkRegulations(
-            regulation_count=1, hit_way=np.array([1]), hit_segment=np.array([0]), hit_regulation=np.array([0]),
+            regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)), hit_way=np.array([1]), hit_segment=np.array([0]), hit_regulation=np.array([0]),
             slot_regulation=np.zeros(len(slots), dtype=np.int64),
             slot_values=np.array([slot.as_values() for slot in slots], dtype=np.int16).reshape(len(slots), len(SLOT_FIELDS))))
 

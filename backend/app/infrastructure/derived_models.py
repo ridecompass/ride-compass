@@ -48,7 +48,7 @@ from app.domain.landcover import PERCENT_CLASSES, landcover_key
 from app.domain.material_sql import sql_literals
 from app.domain.stop_place import BRAND_CHAIN_PREFIX, StopPlaceGroup
 from app.domain.traffic import DIRECTIONS, NODE_KINDS, POI_COUNT_KINDS, poi_count_column
-from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY
+from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, RegulationKind
 
 #: 数えた値は負にならない。0は数えた結果の「1つも無い」。
 #: 件数は小数を持つ——区間の端に乗るものは前後の区間が0.5ずつ持つ（`batch/derive_counts.py`）。
@@ -252,13 +252,18 @@ def _month_day_check(table: str, start: str, end: str) -> CheckConstraint:
 
 
 class TrafficRegulationRow(Base):
-    """区間に当てた交通規制（歩行者用道路）1件。条件の組は`TrafficRegulationSlotRow`が持ち、組を持たない規制は毎日いつでも
-    全部の車両に効く（`domain/traffic_regulation.py`）。"""
+    """区間に当てた交通規制1件。条件の組は`TrafficRegulationSlotRow`が持ち、組を持たない規制は毎日いつでも全部の車両に効く
+    （`domain/traffic_regulation.py`）。"""
 
     __tablename__ = "traffic_regulations"
-    __table_args__ = ({"info": DERIVED},)
+    __table_args__ = (
+        _vocabulary_check("traffic_regulations", "kind", frozenset(kind.value for kind in RegulationKind)),
+        {"info": DERIVED},
+    )
 
     regulation_id: Mapped[str] = mapped_column(String, primary_key=True)
+    #: 規制の種類（`domain/traffic_regulation.py: RegulationKind`）。
+    kind: Mapped[str] = mapped_column(String, nullable=False)
 
 
 class TrafficRegulationSlotRow(Base):
@@ -302,6 +307,34 @@ class EdgeTrafficRegulationRow(_EdgeKey, Base):
 
     regulation_id: Mapped[str] = mapped_column(
         String, ForeignKey("traffic_regulations.regulation_id", ondelete="CASCADE"), primary_key=True)
+
+
+class RegulationMatchingRunRow(Base):
+    """交通規制の線を区間へ写した当て方の質の履歴（`batch/derive_traffic_regulations.py`）。作り直しの世代・都道府県・種類ごとに1行。
+
+    前の世代の行は導けないので、作り直すたびに前の行を残して今回の行を足す。
+    """
+
+    __tablename__ = "regulation_matching_runs"
+    __table_args__ = (
+        _vocabulary_check("regulation_matching_runs", "kind", frozenset(kind.value for kind in RegulationKind)),
+        CheckConstraint("unmatched_lines BETWEEN 0 AND lines", name="regulation_matching_runs_unmatched_within_lines"),
+        {"info": DERIVED},
+    )
+
+    #: この行を書いた作り直しが入れ替えたあとの、派生の世代（`derived_data_meta.revision`）。
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    #: 配布の都道府県コード。
+    prefecture: Mapped[str] = mapped_column(String, primary_key=True)
+    #: 規制の種類（`domain/traffic_regulation.py: RegulationKind`）。
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
+    #: 線の規制の数。
+    lines: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: どの区間にも当たらなかった線の数。
+    unmatched_lines: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: 写した線の、選んだ区間と線の点の距離の最大（形のずれ。m）の中央値と90%点。写した線が無ければ NULL。
+    deviation_p50_m: Mapped[float | None] = mapped_column(REAL, nullable=True)
+    deviation_p90_m: Mapped[float | None] = mapped_column(REAL, nullable=True)
 
 
 class WayDirectionRow(_WayKey, Base):

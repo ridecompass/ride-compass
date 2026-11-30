@@ -17,6 +17,7 @@ from app.domain.region import BoundingBox
 from app.infrastructure import derived_data_meta, road_network_assembly
 from app.infrastructure.road_graph_repository import NETWORK_TUNING, RoadGraphRepository
 from tests.conftest import raw_connection
+from tests.road_network_fixture import MemoryColumns
 from tests.source_ingest import (
     derive_elevation_at_default_step, derive_nodes_at_default_radius, ingest_records, point_record, store_dem_tiles,
     way_record,
@@ -69,7 +70,8 @@ async def _climb_of_way_1(session, *, cut_at_the_peak: bool, forward: bool) -> t
         segments = [row["segment_index"] for row in await conn.fetch(
             "SELECT segment_index FROM road_edges WHERE osm_way_id = 1 ORDER BY segment_index")]
     assert len(segments) == (2 if cut_at_the_peak else 1)
-    network = await road_network_assembly.build(RoadGraphRepository(session), revision=0)
+    network = await road_network_assembly.build(RoadGraphRepository(session), revision=0, columns=MemoryColumns(),
+                                            ordered=MemoryColumns())
     await session.rollback()
     rows = np.flatnonzero((network.edge_way_id == 1) & (network.edge_forward == forward))
     return network.numeric_values[rows, network.numeric_ids.index(CLIMB)], network.distance_m[rows]

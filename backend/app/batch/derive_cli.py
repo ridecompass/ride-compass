@@ -71,7 +71,7 @@ from app.batch.common import (
     run_batch_cli,
 )
 from app.infrastructure.tuning_overrides import load_tuning_values
-from app.infrastructure import derived_data_meta, derived_database_export, region_tile_cache, road_network_assembly, road_network_store
+from app.infrastructure import derived_data_meta, derived_database_export, region_tile_cache, road_network_store
 from app.domain.stop_place import CONTACT_MERGE_GROUPS
 from app.domain.tuning import (
     DIVIDED_BEARING_TOLERANCE_ID,
@@ -89,6 +89,10 @@ from app.domain.tuning import (
     LANDCOVER_RING_OUTER_ID,
     REGULATION_EDGE_SHARE_ID,
     REGULATION_LINE_HALF_WIDTH_ID,
+    REGULATION_MATCH_BETA_ID,
+    REGULATION_MATCH_RADIUS_ID,
+    REGULATION_MATCH_SIGMA_ID,
+    REGULATION_MATCH_STEP_ID,
     REGULATION_MAX_ANGLE_ID,
     SIGNAL_MATCH_RADIUS_ID,
     STOP_CLUSTER_DISTANCE_ID,
@@ -138,15 +142,19 @@ STAGES: tuple[DeriveStage, ...] = (
     DeriveStage("landcover", derive_landcover, frozenset({Source.LULC}), ("topology",), ("edge_landcover",),
                 {"ring_outer_m": LANDCOVER_RING_OUTER_ID, "ring_inner_m": LANDCOVER_RING_INNER_ID,
                  "min_valid_pixels": LANDCOVER_MIN_VALID_PIXELS_ID}),
-    DeriveStage("traffic_regulations", derive_traffic_regulations, frozenset({Source.JARTIC_REGULATION}), ("topology",),
-                ("traffic_regulations", "traffic_regulation_slots", "edge_traffic_regulations"),
-                {"line_half_width_m": REGULATION_LINE_HALF_WIDTH_ID, "edge_share": REGULATION_EDGE_SHARE_ID,
-                 "max_angle_deg": REGULATION_MAX_ANGLE_ID}),
     DeriveStage("directions", derive_way_directions, frozenset({Source.OSM_WAY, Source.JARTIC_REGULATION}), ("topology",),
                 ("way_directions",),
                 {"named_gap_m": DIVIDED_NAMED_GAP_ID, "geometric_gap_m": DIVIDED_GEOMETRIC_GAP_ID,
                  "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID, "line_half_width_m": REGULATION_LINE_HALF_WIDTH_ID,
                  "edge_share": REGULATION_EDGE_SHARE_ID, "max_angle_deg": REGULATION_MAX_ANGLE_ID}),
+    # 交通規制の段は、写した区間が上下線の片側の道かを向きの段の表から読む。
+    DeriveStage("traffic_regulations", derive_traffic_regulations, frozenset({Source.JARTIC_REGULATION, Source.OSM_WAY}),
+                ("topology", "directions"),
+                ("traffic_regulations", "traffic_regulation_slots", "edge_traffic_regulations", "regulation_matching_runs"),
+                {"edge_share": REGULATION_EDGE_SHARE_ID, "match_radius_m": REGULATION_MATCH_RADIUS_ID,
+                 "match_step_m": REGULATION_MATCH_STEP_ID, "match_sigma_m": REGULATION_MATCH_SIGMA_ID,
+                 "match_beta_m": REGULATION_MATCH_BETA_ID, "named_gap_m": DIVIDED_NAMED_GAP_ID,
+                 "geometric_gap_m": DIVIDED_GEOMETRIC_GAP_ID, "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID}),
     # 住所の区画は、道路（`osm_way`）のパーティションを読まず、取込の記録から範囲だけを読む（読んだ数の見張りに出ないので、
     # 手で挙げる）。
     DeriveStage("addresses", derive_addresses, frozenset({Source.ABR, Source.ISJ_BLOCK, Source.OSM_WAY}), (),
@@ -280,8 +288,7 @@ async def _build_road_network(database_url: str, revision: int) -> Path:
     started = time.perf_counter()
     async with batch_session_factory(database_url, schema=_WORK_SCHEMA) as session_factory:
         async with session_factory() as session:
-            network = await road_network_assembly.build(RoadGraphRepository(session), revision)
-    pending = road_network_store.write_pending(network)
+            pending = await road_network_store.build_pending(RoadGraphRepository(session), revision)
     logger.info("道路網の配列を作った / %s", format_duration(time.perf_counter() - started))
     return pending
 

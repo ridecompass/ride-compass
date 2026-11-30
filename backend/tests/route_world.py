@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from app.services.route_generation_setup import assemble_route_generation_setup
-from app.domain.geo import haversine_distance_km
+from app.domain.geo import haversine_distance_km, to_degrees
 from app.domain.graph import edge_id_of, node_key, parse_edge_id
 from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.traffic import stop_count_material_ids
@@ -55,14 +55,19 @@ SOUTH_WEST, NORTH_EAST, CENTER = NODE_OF[0, 0], NODE_OF[2, 2], NODE_OF[1, 1]
 SOUTH_EAST = NODE_OF[0, 2]
 
 
+def _osm_point(lat: float, lon: float) -> tuple[float, float]:
+    """OSMの座標の刻み（`domain/geo.py: COORDINATE_UNITS_PER_DEGREE`）に載せた点。足し算の端数を持たせない。"""
+    return round(lat, 7), round(lon, 7)
+
+
 def _grid_point(row: int, col: int) -> tuple[float, float]:
-    return BASE_LAT + row * LAT_STEP, BASE_LON + col * LON_STEP
+    return _osm_point(BASE_LAT + row * LAT_STEP, BASE_LON + col * LON_STEP)
 
 
 COORDINATES = {osm: _grid_point(row, col) for (row, col), osm in NODE_OF.items()}
 #: 北東の角のすぐ東にある、格子とつながらない短い道（2ノード）。孤立した小塊の代わり。
-ISLAND_NODES = {90: (COORDINATES[NORTH_EAST][0], COORDINATES[NORTH_EAST][1] + 0.004),
-                91: (COORDINATES[NORTH_EAST][0], COORDINATES[NORTH_EAST][1] + 0.008)}
+ISLAND_NODES = {90: _osm_point(COORDINATES[NORTH_EAST][0], COORDINATES[NORTH_EAST][1] + 0.004),
+                91: _osm_point(COORDINATES[NORTH_EAST][0], COORDINATES[NORTH_EAST][1] + 0.008)}
 ISLAND_WAY = 300
 ALL_COORDINATES = {**COORDINATES, **ISLAND_NODES}
 
@@ -209,7 +214,7 @@ def at(osm_node_id: int) -> Coordinates:
 def node_point(network: RoadNetwork, osm_node_id: int) -> Coordinates:
     """道路網`network`のノードの地点（`grid_network`以外の道路網の`at`）。"""
     (row,) = np.flatnonzero(network.node_osm_id == osm_node_id)
-    return Coordinates(latitude=float(network.node_lat[row]), longitude=float(network.node_lon[row]))
+    return Coordinates(latitude=float(to_degrees(network.node_lat_e7[row])), longitude=float(to_degrees(network.node_lon_e7[row])))
 
 
 def edges_of(candidate) -> list[tuple[int, int, bool]]:

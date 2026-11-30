@@ -173,7 +173,8 @@ def _chunk(network: RoadNetwork, rows: np.ndarray
     materials = feature_materials(network, features.keys, edge_rows, way_rows)
     # 座標の桁はOSMが持つ桁（小数7桁）で、丸めで形を変えない。
     shapes = shapely.to_wkt(feature_lines(network, features), rounding_precision=7, trim=True).tolist()
-    lengths = np.asarray(network.distance_m)[features.shape_rows].tolist()
+    # 長さは単精度で持つ。倍精度へ直すと持たない桁が出るので、単精度へ戻せる一番短い十進の値で書く。
+    lengths = np.asarray(network.distance_m)[features.shape_rows].astype(str).astype(np.float64).tolist()
 
     def lines(names: dict[int, tuple[str | None, str | None]]) -> Iterator[tuple[object, ...]]:
         for i, (way_id, segment) in enumerate(zip(features.way_ids, features.segment_indexes, strict=True)):

@@ -30,7 +30,7 @@ from app.domain.road_features import (
 )
 from app.domain.road_network_build import NetworkRegulations
 from app.domain.time_zone import JST
-from app.domain.traffic_regulation import BICYCLE_PROHIBITED, RegulationSlot
+from app.domain.traffic_regulation import BICYCLE_PROHIBITED, REGULATION_KINDS, RegulationKind, RegulationSlot
 from tests.road_class_fixture import classification, fact_is, map_layer, road_classes
 from tests.road_network_fixture import road_network
 
@@ -157,7 +157,7 @@ def test_a_time_paints_the_roads_a_timed_regulation_reaches_by_the_regulations_a
     値、道1本の地物は区間の長さの和が一番長い値で塗る（配列を作るときと同じ集め方）。"""
     daytime = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
     regulations = NetworkRegulations(
-        regulation_count=1, hit_way=np.array([10]), hit_segment=np.array([1]), hit_regulation=np.array([0]),
+        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)), hit_way=np.array([10]), hit_segment=np.array([1]), hit_regulation=np.array([0]),
         slot_regulation=np.array([0]), slot_values=np.array([daytime.as_values()], dtype=np.int16))
     network = road_network(_COORDINATES, _SEGMENTS, regulations=regulations,
                            categorical={PEDESTRIAN_ROAD: lambda rows: [None] * len(rows.way)})

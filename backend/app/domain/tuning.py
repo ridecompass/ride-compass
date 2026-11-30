@@ -138,6 +138,11 @@ LANDCOVER_RING_INNER_ID = "landcover.ring_inner_m"
 REGULATION_LINE_HALF_WIDTH_ID = "traffic_regulation.line_half_width_m"
 REGULATION_EDGE_SHARE_ID = "traffic_regulation.edge_share"
 REGULATION_MAX_ANGLE_ID = "traffic_regulation.max_angle_deg"
+#: 交通規制の線を区間の並びへ写す照合の、探す半径・点の間隔・放射と遷移の尺度のid（`domain/map_matching.py: MatchParams`）。
+REGULATION_MATCH_RADIUS_ID = "traffic_regulation.match_radius_m"
+REGULATION_MATCH_STEP_ID = "traffic_regulation.match_step_m"
+REGULATION_MATCH_SIGMA_ID = "traffic_regulation.match_sigma_m"
+REGULATION_MATCH_BETA_ID = "traffic_regulation.match_beta_m"
 #: ルート生成が読む、規制の時間帯を前後に広げる幅のid。
 REGULATION_MARGIN_MINUTES_ID = "regulation.margin_minutes"
 #: 上下線の分かれた道の片側かを決める距離と向きの差のid（`domain/divided_carriageway.py`）。
@@ -230,22 +235,46 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     TuningParameter(
         REGULATION_LINE_HALF_WIDTH_ID,
         "線の交通規制を区間へ当てる帯の半幅", "m", TuningEffect.DERIVE_REBUILD,
-        "線で配られる交通規制（歩行者用道路等）の線から両側へこの距離までの帯を規制の場所とし、帯に入る区間へ規制を当てる。"
+        "線で配られる一方通行の規制の線から両側へこの距離までの帯を規制の場所とし、帯に入る区間へ規制を当てる。"
         "広げるほど並行する別の道にも当たり、狭めるほど規制の線と地図の道のずれで当たり漏れる。",
     ),
     TuningParameter(
         REGULATION_EDGE_SHARE_ID,
         "交通規制を区間へ当てる長さの割合", "", TuningEffect.DERIVE_REBUILD,
-        "区間の長さのうち、この割合以上が規制の場所（線の帯か面）の中にある区間へ規制を当てる。一方通行の規制は、さらに当たった"
-        "区間の長さが道の長さのこの割合以上の道にだけ効かせる。0より大きく1以下。下げるほど"
-        "規制の場所を横切るだけの区間や道にも当たり、上げるほど規制の端に掛かる区間や道が漏れる。",
+        "通行止め・歩行者用道路の線は、区間の並びへ写した線が、区間の長さと線の長さの短い方のこの割合以上に掛かる区間へ当てる。"
+        "一方通行の線は、区間の長さのうちこの割合以上が線の帯の中にある区間へ、面の規制は面の中にある区間へ当てる。一方通行の規制は、さらに当たった区間の長さが道の長さのこの割合以上の道にだけ"
+        "効かせる。0より大きく1以下。下げるほど規制の端を少しだけ越える区間や、規制の場所を横切るだけの区間や道にも当たり、"
+        "上げるほど規制の端に掛かる区間や道が漏れる。",
     ),
     TuningParameter(
         REGULATION_MAX_ANGLE_ID,
         "線の交通規制を区間へ当てる向きの差の上限", "度", TuningEffect.DERIVE_REBUILD,
-        "線の規制は、区間の始点から終点への向きと、区間の中点に一番近い所の規制の線の向きの差（向きを問わず0〜90度）が"
+        "一方通行の線の規制は、区間の始点から終点への向きと、区間の中点に一番近い所の規制の線の向きの差（向きを問わず0〜90度）が"
         "この角度以下の区間にだけ当てる。広げるほど規制の線を交差点で横切る短い区間にも当たり、狭めるほど規制の線と"
         "地図の道の向きのずれで当たり漏れる。",
+    ),
+    TuningParameter(
+        REGULATION_MATCH_RADIUS_ID,
+        "交通規制の線を区間へ写すときに候補を探す半径", "m", TuningEffect.DERIVE_REBUILD,
+        "通行止め・歩行者用道路の線を、線の上に並べた点ごとにこの距離までの区間を候補にして、区間の並びへ写す。広げるほど規制の線と"
+        "地図の道のずれが大きい所も写せ、狭めるほど候補が減って写す時間が縮むが、ずれの大きい線が写せなくなる。",
+    ),
+    TuningParameter(
+        REGULATION_MATCH_STEP_ID,
+        "交通規制の線を区間へ写すときの点の間隔", "m", TuningEffect.DERIVE_REBUILD,
+        "通行止め・歩行者用道路の線の上に、この間隔で点を並べて区間の並びへ写す。狭めるほど短い区間を取りこぼしにくく、"
+        "写す時間が延びる。",
+    ),
+    TuningParameter(
+        REGULATION_MATCH_SIGMA_ID,
+        "交通規制の線を区間へ写すときの、点と区間の距離の尺度", "m", TuningEffect.DERIVE_REBUILD,
+        "線の点から区間までの距離がこの値の何倍かで、その区間を選ぶ見込みを下げる。広げるほど遠い区間でも、道筋がつながりよければ選ぶ。",
+    ),
+    TuningParameter(
+        REGULATION_MATCH_BETA_ID,
+        "交通規制の線を区間へ写すときの、遠回りの尺度", "m", TuningEffect.DERIVE_REBUILD,
+        "隣り合う点の候補どうしを道路網の上で辿る道のりが、点どうしの直線の距離よりこの値の何倍長いかで、その並びを選ぶ見込みを"
+        "下げる。狭めるほど、規制の線に沿う道を外れて回り込む並びを選ばない。",
     ),
     TuningParameter(
         REGULATION_MARGIN_MINUTES_ID,

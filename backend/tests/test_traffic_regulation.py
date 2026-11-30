@@ -11,7 +11,17 @@ import numpy as np
 import pytest
 
 from app.domain.time_zone import JST
-from app.domain.traffic_regulation import OTHER_DAYS, RegulationSlot, active_between, active_kinds
+from app.domain.traffic_regulation import (
+    BICYCLE_EXCEPTED,
+    BICYCLE_PROHIBITED,
+    OTHER_DAYS,
+    REGULATION_KINDS,
+    REGULATION_VOCABS,
+    RegulationKind,
+    RegulationSlot,
+    active_between,
+    regulation_codes,
+)
 
 #: 8:00〜20:00に効く、自転車も対象の組。
 DAYTIME = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
@@ -65,17 +75,23 @@ def test_a_slot_is_active_when_it_applies_anywhere_in_the_interval(slot, start, 
     assert active_between(slot, start, end) is active
 
 
-def test_the_kinds_of_regulations_active_on_each_edge():
-    """規制0は自転車も対象の組と自転車は除外の組を持ち、規制1は組を持たない（いつでも全部の車両に効く）。区間0は規制0、区間1は
-    規制1、区間2は規制が無い。効いている組だけが種類を決める。"""
-    slots = np.array([DAYTIME.as_values(), RegulationSlot(False, hours_from=8 * 60, hours_to=20 * 60).as_values()],
-                     dtype=np.int16)
-    arrays = (np.array([0, 1, 2]), np.array([1, 1, 0]), np.array([0, 1]), np.array([2, 0]), slots)
+def test_each_kind_decides_its_material_from_the_active_slots():
+    """規制0は歩行者用道路で、自転車も対象の組と自転車は除外の組を持つ。規制1は組を持たない通行止め（いつでも全部の車両に効く）、
+    規制2は自転車を除く組だけの通行止め。区間0〜2はそれぞれ規制0〜2、区間3は規制が無い。効いている組だけが値を決め、歩行者用道路は
+    両方効けば自転車も禁止、通行止めは自転車を除く組では値を持たない。"""
+    excepted = RegulationSlot(False, hours_from=8 * 60, hours_to=20 * 60)
+    slots = np.array([DAYTIME.as_values(), excepted.as_values(), excepted.as_values()], dtype=np.int16)
+    kind = np.array([REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD), REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE),
+                     REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE)])
+    arrays = (np.array([0, 1, 2, 3]), np.array([1, 1, 1, 0]), np.array([0, 1, 2]), kind, np.array([2, 0, 1]), slots)
 
-    def kinds(slot_active):
-        bicycle, excepted = active_kinds(np.arange(3), *arrays, np.array(slot_active), slotless_active=True)
-        return list(zip(bicycle.tolist(), excepted.tolist(), strict=True))
+    def values(slot_active):
+        codes = regulation_codes(np.arange(4), *arrays, np.array(slot_active), slotless_active=True)
+        return {kind.value: [REGULATION_VOCABS[kind][code] for code in kind_codes.tolist()] for kind, kind_codes in codes.items()}
 
-    assert kinds([False, False]) == [(False, False), (True, False), (False, False)]
-    assert kinds([False, True]) == [(False, True), (True, False), (False, False)]
-    assert kinds([True, True]) == [(True, True), (True, False), (False, False)]
+    pedestrian, closure = RegulationKind.PEDESTRIAN_ROAD.value, RegulationKind.TRAFFIC_CLOSURE.value
+    assert values([False, False, False]) == {pedestrian: [None] * 4, closure: [None, BICYCLE_PROHIBITED, None, None]}
+    assert values([False, True, True]) == {pedestrian: [BICYCLE_EXCEPTED, None, None, None],
+                                           closure: [None, BICYCLE_PROHIBITED, None, None]}
+    assert values([True, True, True]) == {pedestrian: [BICYCLE_PROHIBITED, None, None, None],
+                                          closure: [None, BICYCLE_PROHIBITED, None, None]}

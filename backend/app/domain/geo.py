@@ -9,6 +9,21 @@ EARTH_RADIUS_KM = 6371.0
 #: 応答と地図に載せる緯度・経度の小数の桁。1e-6度は約0.1mで、浮動小数の端数と0.1m未満を落とす。
 COORDINATE_DECIMALS = 6
 
+#: 道路網が持つ座標の単位（1e-7度の整数）。OSM（libosmium）の座標の単位で、DBの度はこの整数を割った倍精度の値なので、
+#: 取込の頂点はこの単位へ戻すと元の整数にそのまま戻る。int32 で経度±180度まで入る。
+COORDINATE_UNITS_PER_DEGREE = 10_000_000
+
+
+def to_coordinate_units(degrees: np.ndarray) -> np.ndarray:
+    """度を座標の単位（`COORDINATE_UNITS_PER_DEGREE`）の int32 へ、一番近い整数に丸めて直す。"""
+    return np.rint(np.asarray(degrees, dtype=np.float64) * COORDINATE_UNITS_PER_DEGREE).astype(np.int32)
+
+
+def to_degrees(units: np.ndarray) -> np.ndarray:
+    """座標の単位（`COORDINATE_UNITS_PER_DEGREE`）の整数を度の倍精度へ直す。"""
+    return np.asarray(units, dtype=np.float64) / COORDINATE_UNITS_PER_DEGREE
+
+
 # 緯度・経度の値の範囲。モデルの欄にもHTTPのクエリにもこの型で書く。クエリでは既定値に`Query()`を
 # 置かない——置くとFastAPIがこの型の範囲を読まず、範囲の外の値が黙って通る。
 Latitude = Annotated[float, Field(ge=-90, le=90)]

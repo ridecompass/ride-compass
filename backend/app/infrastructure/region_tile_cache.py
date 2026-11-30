@@ -23,7 +23,7 @@ from app.domain.road_conditions import conditions_match
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.graph import edge_feature_key
 from app.domain.search_graph import range_positions
-from app.domain.road_network import RoadNetwork, edge_key, positions_in, rows_in_bbox
+from app.domain.road_network import RoadNetwork, edge_key, key_row_ranges, positions_in, rows_in_bbox
 from app.infrastructure import tile_cache
 from app.infrastructure.landcover_raster import raster_paths
 from app.infrastructure.cache_identity import (
@@ -51,7 +51,7 @@ MVT_TILE_GENERATIONS: Mapping[TileKind, str] = MappingProxyType({
         inspect.getsource(code) for code in (
             road_features, timed_regulations, traffic_regulation, positions_in, edge_key, range_positions, rows_in_bbox,
             edge_feature_key, class_columns, layer_columns, conditions_match, hard_filter_column, ColumnsOrEmpty,
-            RoadNetwork.__dict__["edge_first_rows"].func, RoadNetwork.__dict__["edge_keys"].func))),
+            key_row_ranges, RoadNetwork.__dict__["edge_first_rows"].func))),
     **{layer.name: layer.shape for layer in POINT_TILE_LAYERS.values()},
 })
 

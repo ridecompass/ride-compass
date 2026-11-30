@@ -6,19 +6,21 @@
 
 行の並び:
 - ノードは`osm_node_id`の昇順。区間の両端はこの行番号で持つ。
-- 有向の区間は`(osm_way_id, segment_index)`の昇順、同じ区間では順方向が先。一方通行は
-  走れる向きの行だけを持つ。材料の列もこの行順。
+- 有向の区間は道ごとにまとめて、道を地図の場所の順（`domain/place_cells.py`）に並べる。道の中は区間番号の昇順、同じ区間では
+  順方向が先。一方通行は走れる向きの行だけを持つ。材料の列もこの行順。区間を`(osm_way_id, segment_index)`で引く所は、鍵の
+  昇順の索引（`key_row_ranges`）を通す。
 
 分類の材料は文字列のまま持たず、列ごとの語彙への番号で持つ（番号0は値なし）。
 """
 
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 import logging
 import threading
 from dataclasses import dataclass, fields
 from functools import cached_property
 
 import numpy as np
+from numpy.typing import NDArray
 
 from app.domain.attributes import (
     CategoricalColumn,
@@ -27,13 +29,14 @@ from app.domain.attributes import (
     MaterialColumn,
 )
 from app.domain.elevation_profile import ProfileSpans
-from app.domain.geo import LatLon, LatLonPoint
+from app.domain.geo import COORDINATE_UNITS_PER_DEGREE, LatLon, LatLonPoint, to_degrees
 from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.msm import MsmGrid
+from app.domain.place_cells import covering_cell_ranges
 from app.domain.region import BoundingBox, bbox_covering_points
 from app.domain.road_classes import RoadClassDefinitions, class_columns, layer_columns
 from app.domain.search_materials import ColumnsOrEmpty
-from app.domain.search_graph import EdgeValues, run_starts
+from app.domain.search_graph import EdgeValues, range_positions, run_starts
 from app.domain.stopwatch import elapsed_ms, start_timer
 from app.domain.tuning import RIDER_HEIGHT_ID, ROUGHNESS_CAP_ID, Tuning
 from app.domain.wind_height import ROUGHNESS_LENGTH_M, WindHeights, height_factors
@@ -46,6 +49,20 @@ logger = logging.getLogger("ridecompass.graph")
 
 #: 行数が区間でも頂点でもなく、点（形・断面の点・点の間）の数の欄の頭。
 _POINT_PREFIXES = ("profile_", "shape_", "span_", "regulation_")
+#: 行が有向の区間でない欄の名前の頭（`_POINT_PREFIXES`のほか）と、その行数を決める欄。同じ頭の欄は行数が揃う。
+_OTHER_ROWS = (("node_", "node_osm_id"), ("way_", "way_osm_id"), ("place_", "place_cell_key"),
+               ("sorted_", "sorted_edge_key"))
+
+#: 区間の行ごとの点の並び: (始まりの位置の欄, 点の数の欄, 点の欄)。点は区間の行の順に並び、両向きの行が同じ点を指すことがある。
+EDGE_POINT_RUNS = (("edge_profile_start", "edge_profile_points", ("profile_elevation_m", "profile_position")),
+                   ("edge_shape_start", "edge_shape_points", ("shape_lon_e7", "shape_lat_e7")),
+                   ("edge_span_start", "edge_span_count", ("span_length_m", "span_grade", "span_carries")),
+                   ("edge_regulation_start", "edge_regulation_count", ("regulation_index",)))
+
+
+def is_edge_row_field(name: str) -> bool:
+    """`RoadNetwork`の配列の欄`name`の行が、有向の区間か。"""
+    return not name.startswith((*(prefix for prefix, _ in _OTHER_ROWS), *_POINT_PREFIXES))
 
 
 @dataclass(frozen=True, eq=False)
@@ -59,8 +76,10 @@ class RoadNetwork:
     revision: int
 
     node_osm_id: np.ndarray  # int64, 昇順
-    node_lat: np.ndarray  # float64
-    node_lon: np.ndarray  # float64
+    # 座標（`_e7`の欄）は座標の単位（`domain/geo.py: COORDINATE_UNITS_PER_DEGREE`）の int32。読む所は、要る行だけを
+    # 度へ直す（`domain/geo.py: to_degrees`）。
+    node_lat_e7: NDArray[np.int32]
+    node_lon_e7: NDArray[np.int32]
     # 頂点が入る信号の交差点の番号（`signal_place_nodes.place_id`。入らなければ-1）。番号が同じ頂点は同じ交差点。
     node_signal_place: np.ndarray  # int32
     # そこに集まる区間の一番高い階級（`edge_rank`の最大。道路網全体で数える）。
@@ -76,19 +95,19 @@ class RoadNetwork:
     # 道路の種別の階級（`domain/traffic.py: highway_rank`）。
     edge_rank: np.ndarray  # int8
     # 区間の形の外接矩形。範囲の切り出しに使う。
-    edge_min_lon: np.ndarray  # float64
-    edge_min_lat: np.ndarray
-    edge_max_lon: np.ndarray
-    edge_max_lat: np.ndarray
+    edge_min_lon_e7: NDArray[np.int32]
+    edge_min_lat_e7: NDArray[np.int32]
+    edge_max_lon_e7: NDArray[np.int32]
+    edge_max_lat_e7: NDArray[np.int32]
     # 点を出てすぐの向きと、点へ入る直前の向き（度）。交差点での曲がりを測る。形から決まらない区間は両端の頂点から求めてある。
-    edge_start_bearing_deg: np.ndarray  # float64
-    edge_end_bearing_deg: np.ndarray  # float64
-    # 区間の形（経度・緯度）。区間の行ごとに、全区間の点を道の順方向に並べてつないだ`shape_lon`・`shape_lat`の中の始まりの位置と
-    # 点の数。両向きの行は同じ点を指し、逆向きの行は逆順に読む。
+    edge_start_bearing_deg: NDArray[np.float32]
+    edge_end_bearing_deg: NDArray[np.float32]
+    # 区間の形（経度・緯度）。区間の行ごとに、全区間の点を道の順方向に並べてつないだ`shape_lon_e7`・`shape_lat_e7`の中の始まりの
+    # 位置と点の数。両向きの行は同じ点を指し、逆向きの行は逆順に読む。
     edge_shape_start: np.ndarray  # int64
     edge_shape_points: np.ndarray  # int32
-    shape_lon: np.ndarray  # float64、行数は点の数
-    shape_lat: np.ndarray  # float64
+    shape_lon_e7: NDArray[np.int32]  # 行数は点の数
+    shape_lat_e7: NDArray[np.int32]
 
     # 材料（`EdgeMaterialArrays`と同じ列。区間と同じ行順）。
     numeric_ids: tuple[str, ...]
@@ -99,19 +118,20 @@ class RoadNetwork:
     # 数値の材料ごとの、取込範囲全体の距離で重みを付けた平均（値の無い区間を除く。値が1つも無ければNaN）。欠けた材料を埋める
     # （`MaterialFills`）。
     numeric_means: dict[str, float]
-    distance_m: np.ndarray  # float64
-    bearing_deg: np.ndarray  # float64, NaN=方位が決まらない
+    # 長さ・向き・標高の値は単精度で持ち、足し合わせる読む所が倍精度へ直す。
+    distance_m: NDArray[np.float32]
+    bearing_deg: NDArray[np.float32]  # NaN=方位が決まらない
     # 区間の道の、道の順方向の始点（一番若い区間の始まり）から終点（一番後の区間の終わり）を見た方位。道1本で塗るレンズが読む。
-    edge_way_bearing_deg: np.ndarray  # float64
-    mid_lat: np.ndarray
-    mid_lon: np.ndarray
+    edge_way_bearing_deg: NDArray[np.float32]
+    mid_lat_e7: NDArray[np.int32]
+    mid_lon_e7: NDArray[np.int32]
     # 断面から決まる区間の値（走る向きに見た値。`domain/elevation_profile.py: profile_summaries`）。
-    start_elevation_m: np.ndarray  # float64, NaN=標高が無い（獲得・損失も無い）
-    end_elevation_m: np.ndarray  # float64, NaN=標高が無い
-    elevation_gain_m: np.ndarray  # float64, NaN=欠損
-    elevation_loss_m: np.ndarray
-    steepest_gain_percent: np.ndarray  # float64, NaN=欠損
-    steepest_loss_percent: np.ndarray
+    start_elevation_m: NDArray[np.float32]  # NaN=標高が無い（獲得・損失も無い）
+    end_elevation_m: NDArray[np.float32]  # NaN=標高が無い
+    elevation_gain_m: NDArray[np.float32]  # NaN=欠損
+    elevation_loss_m: NDArray[np.float32]
+    steepest_gain_percent: NDArray[np.float32]  # NaN=欠損
+    steepest_loss_percent: NDArray[np.float32]
     # 断面の点（`domain/elevation_profile.py`）。区間の行ごとに、全区間の点を順方向に並べてつないだ`profile_elevation_m`の中の
     # 始まりの位置と点の数（標高の無い区間は0）。両向きの行は同じ点を指し、逆向きの行（`edge_forward`が偽）は逆順に読む。
     edge_profile_start: np.ndarray  # int64
@@ -125,24 +145,35 @@ class RoadNetwork:
     span_length_m: np.ndarray  # float32、行数は点の間の数
     span_grade: np.ndarray  # float32
     span_carries: np.ndarray  # bool、前の点の間から勢いを引き継ぐか
-    unknown_elevation_m: np.ndarray  # float64
-    mean_elevation_m: np.ndarray  # float64
+    unknown_elevation_m: NDArray[np.float32]
+    mean_elevation_m: NDArray[np.float32]
 
     # 区間に当たった交通規制（`domain/traffic_regulation.py`）。区間の行ごとに、`regulation_index`の中の始まりの位置と規制の数。
     # 規制ごとに、`regulation_slot_values`（`domain/traffic_regulation.py: SLOT_FIELDS`の列）の中の始まりの位置と組の数。
-    # 材料`pedestrian_road`の列は時刻で変わらない組だけで決めた値で、時刻を決めて読む所はこの欄から決め直す。
+    # 規制の種類ごとの材料の列（`domain/traffic_regulation.py: RegulationKind`）は時刻で変わらない組だけで決めた値で、時刻を決めて
+    # 読む所はこの欄から決め直す。
     edge_regulation_start: np.ndarray  # int64
     edge_regulation_count: np.ndarray  # int16
     regulation_index: np.ndarray  # int32、行数は区間と規制の組の数
     regulation_slot_start: np.ndarray  # int64、行数は規制の数
     regulation_slot_count: np.ndarray  # int16、行数は規制の数
     regulation_slot_values: np.ndarray  # (組, 欄) int16
+    regulation_kind: np.ndarray  # int8、行数は規制の数（`domain/traffic_regulation.py: REGULATION_KINDS`の番号）
 
     # 道1本の値（区分の層が道1本で塗るズームの値）。区間を持つ道の全部で、`osm_way_id`の昇順。材料の列は区間の材料と同じ並びと
     # 語彙で、区間の値を集めたもの（`domain/road_network_build.py`）。
     way_osm_id: np.ndarray  # int64
     way_numeric_values: EdgeValues  # (道, 列), NaN=欠損
     way_categorical_codes: np.ndarray  # (道, 列) int16。0は値なし
+
+    # 場所の升目（`domain/place_cells.py`）ごとの区間の行の範囲。升目の鍵の昇順で、外接矩形の入る升目が同じ道の行は
+    # `[place_cell_start, place_cell_start + place_cell_count)`に続いて並ぶ。
+    place_cell_key: NDArray[np.int64]
+    place_cell_start: NDArray[np.int64]
+    place_cell_count: NDArray[np.int64]
+    # 区間ごとの鍵（`edge_key`）の昇順と、その区間の一番若い行。
+    sorted_edge_key: NDArray[np.int64]
+    sorted_edge_row: NDArray[np.int64]
 
     def __post_init__(self) -> None:
         """行数と列数が揃い、区間の長さが0より大きいことを、組み立てた場所で確かめる。
@@ -151,23 +182,20 @@ class RoadNetwork:
         """
         node_count = len(self.node_osm_id)
         edge_count = len(self.edge_way_id)
-        rows = {"node_": node_count, "way_": len(self.way_osm_id)}
+        rows = {prefix: len(getattr(self, name)) for prefix, name in _OTHER_ROWS}
         wrong = {
             f.name: len(value)
             for f in fields(self)
             if isinstance(value := getattr(self, f.name), np.ndarray) and not f.name.startswith(_POINT_PREFIXES)
             and len(value) != rows.get(f.name[:f.name.find("_") + 1], edge_count)
         }
-        for start, count, points in (("edge_profile_start", "edge_profile_points", "profile_elevation_m"),
-                                     ("edge_shape_start", "edge_shape_points", "shape_lon"),
-                                     ("edge_span_start", "edge_span_count", "span_length_m"),
-                                     ("edge_regulation_start", "edge_regulation_count", "regulation_index"),
-                                     ("regulation_slot_start", "regulation_slot_count", "regulation_slot_values")):
+        for start, count, (points, *_) in (*EDGE_POINT_RUNS,
+                                           ("regulation_slot_start", "regulation_slot_count", ("regulation_slot_values",))):
             first, number = getattr(self, start), getattr(self, count)
             if len(first) and int(np.max(first + number)) > len(getattr(self, points)):
                 wrong[start] = len(getattr(self, points))
-        for name, same_as in (("profile_position", "profile_elevation_m"), ("shape_lat", "shape_lon"),
-                              ("span_grade", "span_length_m")):
+        for name, same_as in (("profile_position", "profile_elevation_m"), ("shape_lat_e7", "shape_lon_e7"),
+                              ("span_grade", "span_length_m"), ("regulation_kind", "regulation_slot_count")):
             if len(getattr(self, name)) != len(getattr(self, same_as)):
                 wrong[name] = len(getattr(self, name))
         wrong_columns = {
@@ -206,12 +234,6 @@ class RoadNetwork:
         return np.flatnonzero(run_starts(self.edge_way_id) | run_starts(self.edge_segment))
 
     @cached_property
-    def edge_keys(self) -> np.ndarray:
-        """`edge_first_rows`の区間の鍵（`edge_key`。昇順）。道路網と同じ寿命で1回だけ求める。"""
-        first = self.edge_first_rows
-        return edge_key(self.edge_way_id[first], self.edge_segment[first])
-
-    @cached_property
     def landcover_filled(self) -> np.ndarray:
         """区間ごとの、土地被覆の割合のどれかが欠けていて、`wind_height_factors`が埋めた値で倍率を求めるか（区間の順の bool）。"""
         columns = [self.numeric_ids.index(field) for field in ROUGHNESS_LENGTH_M]
@@ -230,7 +252,8 @@ class RoadNetwork:
                 percent = {field: fills.fill(field, self.numeric_values[:, self.numeric_ids.index(field)])
                            for field in ROUGHNESS_LENGTH_M}
                 started = start_timer()
-                cached = (key, height_factors(percent, self.distance_m, self.mid_lat, self.mid_lon, grid, tuning))
+                cached = (key, height_factors(percent, self.distance_m, to_degrees(self.mid_lat_e7),
+                                                to_degrees(self.mid_lon_e7), grid, tuning))
                 logger.info("wind_height_factors edges=%d ms=%d", self.edge_count, elapsed_ms(started))
                 self.__dict__["_wind_heights"] = cached
             return cached[1]
@@ -263,11 +286,11 @@ class RoadSlice:
 
     @property
     def node_lat(self) -> np.ndarray:
-        return np.asarray(self.network.node_lat[self.nodes], dtype=np.float64)
+        return to_degrees(self.network.node_lat_e7[self.nodes])
 
     @property
     def node_lon(self) -> np.ndarray:
-        return np.asarray(self.network.node_lon[self.nodes], dtype=np.float64)
+        return to_degrees(self.network.node_lon_e7[self.nodes])
 
 
 @dataclass(frozen=True)
@@ -319,12 +342,23 @@ def slice_network(
 
 
 def rows_in_bbox(network: RoadNetwork, min_lon: float, min_lat: float, max_lon: float, max_lat: float) -> np.ndarray:
-    """区間の形の外接矩形が範囲に重なる区間の行（昇順）。"""
-    overlaps = np.asarray(network.edge_max_lon) >= min_lon
-    overlaps &= np.asarray(network.edge_min_lon) <= max_lon
-    overlaps &= np.asarray(network.edge_max_lat) >= min_lat
-    overlaps &= np.asarray(network.edge_min_lat) <= max_lat
-    return np.flatnonzero(overlaps)
+    """区間の形の外接矩形が範囲に重なる区間の行（昇順）。範囲に掛かりうる場所の升目の行だけを読む——全区間の列を読まない。
+    範囲は座標の単位の整数へ直して比べる（範囲の端は、単位の刻みの間に入る外接矩形を落とさない向きへ丸める）。"""
+    low_lon, low_lat = (_units_bound(np.ceil, value) for value in (min_lon, min_lat))
+    high_lon, high_lat = (_units_bound(np.floor, value) for value in (max_lon, max_lat))
+    cells = covering_cell_ranges(int(low_lon), int(low_lat), int(high_lon), int(high_lat), network.place_cell_key)
+    rows = np.sort(range_positions(np.asarray(network.place_cell_start)[cells], np.asarray(network.place_cell_count)[cells]))
+    overlaps = np.asarray(network.edge_max_lon_e7[rows]) >= low_lon
+    overlaps &= np.asarray(network.edge_min_lon_e7[rows]) <= high_lon
+    overlaps &= np.asarray(network.edge_max_lat_e7[rows]) >= low_lat
+    overlaps &= np.asarray(network.edge_min_lat_e7[rows]) <= high_lat
+    return rows[overlaps]
+
+
+def _units_bound(rounding: Callable[[float], float], degrees: float) -> np.int32:
+    """範囲の端`degrees`を、座標の単位の int32 に収まる整数へ`rounding`で丸めたもの。"""
+    limit = np.iinfo(np.int32)
+    return np.int32(np.clip(rounding(degrees * COORDINATE_UNITS_PER_DEGREE), limit.min, limit.max))
 
 
 def slice_rows(
@@ -403,10 +437,10 @@ def material_arrays_of(road: RoadSlice, tuning: Tuning) -> EdgeMaterialColumns:
     network, rows = road.network, road.rows
     return EdgeMaterialColumns(
         columns=_SliceMaterials(road),
-        distance_m=np.asarray(network.distance_m[rows]),
-        bearing_deg=np.asarray(network.bearing_deg[rows]),
-        mid_lat=np.asarray(network.mid_lat[rows]),
-        mid_lon=np.asarray(network.mid_lon[rows]),
+        distance_m=np.asarray(network.distance_m[rows], dtype=np.float64),
+        bearing_deg=np.asarray(network.bearing_deg[rows], dtype=np.float64),
+        mid_lat=to_degrees(network.mid_lat_e7[rows]),
+        mid_lon=to_degrees(network.mid_lon_e7[rows]),
         elevation_spans=network.elevation_spans.take(rows),
         wind_heights=WindHeights(lambda grid: network.wind_height_factors(grid, tuning), rows,
                                  lambda: network.landcover_filled),
@@ -445,7 +479,8 @@ def _points_of(start: np.ndarray, count: np.ndarray, forward: np.ndarray, row: i
 def edge_shape(network: RoadNetwork, row: int) -> list[list[float]]:
     """全体の行`row`の区間の形を、走る向きに並べた`[緯度, 経度]`の点で。"""
     points = _points_of(network.edge_shape_start, network.edge_shape_points, network.edge_forward, row)
-    return [[float(lat), float(lon)] for lat, lon in zip(network.shape_lat[points], network.shape_lon[points])]
+    return [[float(lat), float(lon)] for lat, lon in zip(to_degrees(network.shape_lat_e7[points]),
+                                                          to_degrees(network.shape_lon_e7[points]))]
 
 
 def edge_profile(network: RoadNetwork, row: int) -> tuple[tuple[float, float | None], ...]:
@@ -457,15 +492,13 @@ def edge_profile(network: RoadNetwork, row: int) -> tuple[tuple[float, float | N
 
 
 def edge_row_of(network: RoadNetwork, osm_way_id: int, segment_index: int, forward: bool) -> int | None:
-    """`(道, 区間番号, 向き)`の区間の全体の行。無ければNone（一方通行の逆向き・取込範囲の外）。
-
-    区間は道のidの昇順に並ぶため、道の行の範囲を二分探索で絞ってから探す。
-    """
-    ways = network.edge_way_id
-    start = int(np.searchsorted(ways, osm_way_id, side="left"))
-    stop = int(np.searchsorted(ways, osm_way_id, side="right"))
-    for row in range(start, stop):
-        if int(network.edge_segment[row]) == segment_index and bool(network.edge_forward[row]) == forward:
+    """`(道, 区間番号, 向き)`の区間の全体の行。無ければNone（一方通行の逆向き・取込範囲の外）。"""
+    key = edge_key(np.array([osm_way_id]), np.array([segment_index]))
+    start, stop = key_row_ranges(network, key, key + 1)
+    for row in range(int(start[0]), int(stop[0])):
+        # 送られた区間番号が鍵の桁（smallint）を超えると、鍵が別の道の区間に重なるので、道と区間番号も比べる。
+        if (int(network.edge_way_id[row]) == osm_way_id and int(network.edge_segment[row]) == segment_index
+                and bool(network.edge_forward[row]) == forward):
             return row
     return None
 
@@ -482,7 +515,7 @@ def bbox_covering_edges(
         if row is None:
             continue
         for node in (int(network.edge_from[row]), int(network.edge_to[row])):
-            ends.append(LatLonPoint(float(network.node_lat[node]), float(network.node_lon[node])))
+            ends.append(LatLonPoint(float(to_degrees(network.node_lat_e7[node])), float(to_degrees(network.node_lon_e7[node]))))
     return bbox_covering_points([*points, *ends], margin_km)
 
 
@@ -492,6 +525,26 @@ def bbox_covering_edges(
 def edge_key(way: np.ndarray, segment: np.ndarray) -> np.ndarray:
     """区間の`(道, 区間番号)`を、並びを保つ1つの整数にしたもの（区間番号は smallint）。"""
     return np.asarray(way, dtype=np.int64) * 2**16 + np.asarray(segment, dtype=np.int64)
+
+
+def key_row_ranges(network: RoadNetwork, low: np.ndarray, high: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """鍵（`edge_key`）が`[low[i], high[i])`に入る区間の、有向の行の範囲`[始まり, 終わり)`（無ければ空の範囲）。1つの範囲に
+    入れる区間は同じ道のもの（道1本の全区間は`[edge_key(道, 0), edge_key(道 + 1, 0))`）——道の行は区間番号の順に続いて並ぶ。"""
+    keys, rows = network.sorted_edge_key, network.sorted_edge_row
+    lo = np.searchsorted(keys, np.asarray(low, dtype=np.int64), side="left")
+    hi = np.searchsorted(keys, np.asarray(high, dtype=np.int64), side="left")
+    found = hi > lo
+    if not len(keys):
+        return np.zeros(len(lo), dtype=np.int64), np.zeros(len(lo), dtype=np.int64)
+    start = np.asarray(rows[np.minimum(lo, len(keys) - 1)], dtype=np.int64)
+    last = np.asarray(rows[np.maximum(hi - 1, 0)], dtype=np.int64)
+    # 区間の行は順方向・逆方向の高々2行で続くので、最後の区間の行の終わりは、その一番若い行の次の行が同じ区間かで決まる
+    # （全区間の行の境目を読まない）。
+    after = np.minimum(last + 1, network.edge_count - 1)
+    way, segment = network.edge_way_id, network.edge_segment
+    twin = (after > last) & (np.asarray(way[after]) == np.asarray(way[last])) & (
+        np.asarray(segment[after]) == np.asarray(segment[last]))
+    return np.where(found, start, 0), np.where(found, last + 1 + twin, 0)
 
 
 def positions_in(sorted_keys: np.ndarray, keys: np.ndarray) -> np.ndarray:

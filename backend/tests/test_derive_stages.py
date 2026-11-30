@@ -15,7 +15,7 @@ import asyncpg
 import pytest
 import pytest_asyncio
 import shapely
-from shapely.geometry import box
+from shapely.geometry import LineString, box
 
 from app.batch import derive_cli
 from app.domain.gsi_tiles import PRODUCT_PRIORITY
@@ -26,7 +26,7 @@ from app.domain.region import BoundingBox
 from app.domain.tuning import LANDCOVER_RING_OUTER_ID
 from app.infrastructure import derived_data_meta, road_network_store
 from app.infrastructure.orm_base import derived_tables
-from app.infrastructure.source_models import PEDESTRIAN_ROAD_KIND, Source
+from app.infrastructure.source_models import REGULATION_KIND_CODES, Source
 from tests.conftest import (
     empty_ingested_tables,
     override_tuning,
@@ -59,6 +59,8 @@ BASE_LON, BASE_LAT = 139.688, 35.683
 STEP = 0.0005
 LULC_ZOOM, LULC_X, LULC_Y, LULC_SIZE = 14, 14549, 6451, 256
 WAYS = ((100, [1, 2, 3]), (200, [3, 4]))
+#: 上下線の片側の道。交通規制の段が、写した区間の反対側を引くのに道の生データを読む。
+DIVIDED_WAY = 200
 SHINJUKU = ("東京都", "新宿区", "")
 SIGNAL_RADIUS = "signal.match_radius_m"
 #: テストが上書きする較正値。`world`の片付けで上書きを消す。
@@ -72,7 +74,9 @@ def _point(node_id: int) -> tuple[float, float]:
 
 async def _ingest_ways(conn: asyncpg.Connection) -> None:
     await ingest_records("osm_way", [
-        zigzag_way_record(way_id, nodes, {"highway": "residential"}, origin=(BASE_LON, BASE_LAT), step=STEP)
+        zigzag_way_record(way_id, nodes, {"highway": "residential",
+                                          **({"oneway": "yes", "carriageway": "dual"} if way_id == DIVIDED_WAY else {})},
+                          origin=(BASE_LON, BASE_LAT), step=STEP)
         for way_id, nodes in WAYS], conn=conn)
 
 
@@ -132,8 +136,11 @@ async def world(road_graph_engine, road_network_root, dem_tile_root):
             await _ingest_places(conn)
             await ingest_records("jartic_regulation", [SourceRecord(
                 natural_key="regulation", geom_wkb=shapely.to_wkb(box(west - 0.01, south - 0.01, west + 0.01, south + 0.01)),
-                attrs={"共通規制種別コード": PEDESTRIAN_ROAD_KIND, "点・線・面コード": "3",
-                       "規制時間1_開始": "800", "規制時間1_終了": "2000"})], conn=conn)
+                attrs={"共通規制種別コード": next(iter(REGULATION_KIND_CODES)), "点・線・面コード": "3",
+                       "規制時間1_開始": "800", "規制時間1_終了": "2000"}), SourceRecord(
+                natural_key="line_regulation", geom_wkb=shapely.to_wkb(LineString([_point(3), _point(4)])),
+                attrs={"共通規制種別コード": next(iter(REGULATION_KIND_CODES)), "点・線・面コード": "2",
+                       "都道府県コード": "13"})], conn=conn)
             await ingest_records("bunka_heritage", [point_record("bunka-1", *_point(3), {"bunka-14-s": "宗教法人神田神社"})],
                                  conn=conn)
             assert await derive_cli.run(postgis_database_url()) == 0
@@ -176,7 +183,7 @@ async def test_the_world_fills_every_derived_table_and_each_has_statistics(world
     (None, STAGE_NAMES),
     (["elevation"], ["elevation"]),
     (["nodes"], ["nodes", "counts"]),
-    (["topology"], ["topology", "nodes", "counts", "elevation", "landcover", "traffic_regulations", "directions"]),
+    (["topology"], ["topology", "nodes", "counts", "elevation", "landcover", "directions", "traffic_regulations"]),
     (["places", "elevation"], ["elevation", "places"]),
     ([derive_cli.NETWORK], []),
 ], ids=["選ばない", "後ろの段の無い段", "数の段が読む段", "区間を切る段", "2つの段", "道路網の配列だけ"])

@@ -28,7 +28,7 @@ from hypothesis import strategies as st
 from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.road_classes import class_material_id
 from app.domain.road_network_build import filled_bearings
-from app.domain.geo import LatLonPoint
+from app.domain.geo import LatLonPoint, to_degrees
 from app.domain.road_network import (
     bbox_covering_edges,
     edge_profile,
@@ -46,7 +46,7 @@ from tests.tuning_fixture import TUNED
 @pytest.mark.parametrize(
     "broken",
     [
-        {"node_lat": np.zeros(len(NODES) - 1)},  # ノードの列が1行足りない
+        {"node_lat_e7": np.zeros(len(NODES) - 1, dtype=np.int32)},  # ノードの列が1行足りない
         {"distance_m": np.zeros(len(EDGES) + 1)},  # 区間の列が1行多い
         {"numeric_ids": ("num_a",)},  # 材料の行列の列数と名前の数が合わない
         {"categorical_vocab": ()},  # 分類の列に語彙が無い
@@ -74,17 +74,21 @@ def test_a_slice_keeps_the_edges_and_their_ends_of_the_whole_network(lon_a, lon_
     road = slice_network(whole, ({}, {}), min_lon, min_lat, max_lon, max_lat)
 
     expected = [
-        index
-        for index, (*_, tail, head) in enumerate(EDGES)
-        if min(NODES[tail][1], NODES[head][1]) <= max_lon
-        and max(NODES[tail][1], NODES[head][1]) >= min_lon
+        edge
+        for edge in EDGES
+        if min(NODES[edge[3]][1], NODES[edge[4]][1]) <= max_lon
+        and max(NODES[edge[3]][1], NODES[edge[4]][1]) >= min_lon
         and min_lat <= 35.0 <= max_lat
     ]
-    assert road.rows.tolist() == expected
-    assert road.nodes.tolist() == sorted({end for index in expected for end in EDGES[index][3:]})
+    assert sorted(_direction(whole, row) for row in road.rows) == sorted(edge[:3] for edge in expected)
+    assert road.nodes.tolist() == sorted({end for edge in expected for end in edge[3:]})
     for position, global_row in enumerate(road.rows):
-        assert road.node_lon[road.edge_from[position]] == whole.node_lon[whole.edge_from[global_row]]
-        assert road.node_lon[road.edge_to[position]] == whole.node_lon[whole.edge_to[global_row]]
+        assert road.node_lon[road.edge_from[position]] == to_degrees(whole.node_lon_e7[whole.edge_from[global_row]])
+        assert road.node_lon[road.edge_to[position]] == to_degrees(whole.node_lon_e7[whole.edge_to[global_row]])
+
+
+def _direction(whole, row):
+    return int(whole.edge_way_id[row]), int(whole.edge_segment[row]), bool(whole.edge_forward[row])
 
 
 @given(lon=lons, lat=lats, edges=st.lists(st.sampled_from(EDGES), unique=True))
@@ -109,9 +113,10 @@ def test_the_materials_and_road_classes_of_a_slice_follow_its_rows():
 
     columns = material_arrays_of(road, TUNED).columns
 
-    assert columns["num_a"].tolist() == [20.0, 30.0]
-    assert [columns["cat_a"].value_at(i) for i in range(2)] == ["y", None]
-    assert [columns[class_material_id("k")].value_at(i) for i in range(2)] == ["is_y", None]
+    ways = [int(whole.edge_way_id[row]) for row in road.rows]
+    assert dict(zip(ways, columns["num_a"].tolist(), strict=True)) == {20: 20.0, 30: 30.0}
+    assert {way: columns["cat_a"].value_at(i) for i, way in enumerate(ways)} == {20: "y", 30: None}
+    assert {way: columns[class_material_id("k")].value_at(i) for i, way in enumerate(ways)} == {20: "is_y", 30: None}
 
 
 def test_the_numeric_means_are_the_distance_weighted_means_of_the_whole_network():
@@ -122,15 +127,17 @@ def test_the_numeric_means_are_the_distance_weighted_means_of_the_whole_network(
     # 勾配を長さで重みづけた和は区間の登りの和で、道10の両向きは打ち消し合い、道30の2区間目の3mだけが残る。
     assert whole.numeric_means == pytest.approx({
         "num_a": (10 * 4 + 20 * 10 + 30 * 20 + 40 * 20) / 58,
-        GRADIENT_PERCENT: 3.0 * 100 / whole.distance_m[[0, 1, 4]].sum(),
+        GRADIENT_PERCENT: 3.0 * 100 / sum(whole.distance_m[edge_row_of(whole, *edge)]
+                                          for edge in ((10, 0, True), (10, 0, False), (30, 1, True))),
     }, rel=1e-4)
 
 
 def test_the_elevation_attribute_reads_the_average_grade_from_the_material_and_the_steepest_slopes():
     whole = network()
-    grade = 12.0 / whole.distance_m[0] * 100  # 道10は両端の2点だけの一様な坂で、平均も一番急な所も同じ勾配
+    row = edge_row_of(whole, 10, 0, True)
+    grade = 12.0 / whole.distance_m[row] * 100  # 道10は両端の2点だけの一様な坂で、平均も一番急な所も同じ勾配
 
-    attribute = elevation_attribute(whole, 0, "10:0:f")
+    attribute = elevation_attribute(whole, row, "10:0:f")
 
     assert attribute is not None
     assert attribute.model_dump() == {
@@ -148,9 +155,10 @@ def test_the_elevation_attribute_reads_the_average_grade_from_the_material_and_t
 def test_the_reverse_direction_reads_the_same_ground_the_other_way():
     """逆向きの行の要約は、同じ地形を逆に走った値（始まりと終わり・登りと下り・一番急な登りと下りの入れ替えと、勾配の符号）。"""
     whole = network()
-    grade = 12.0 / whole.distance_m[1] * 100
+    row = edge_row_of(whole, 10, 0, False)
+    grade = 12.0 / whole.distance_m[row] * 100
 
-    attribute = elevation_attribute(whole, 1, "10:0:b")
+    attribute = elevation_attribute(whole, row, "10:0:b")
 
     assert attribute is not None
     assert attribute.model_dump() == {
@@ -166,7 +174,8 @@ def test_the_reverse_direction_reads_the_same_ground_the_other_way():
 
 
 def test_grades_missing_in_the_arrays_are_none_in_the_attribute():
-    attribute = elevation_attribute(network(), 2, "20:0:f")
+    whole = network()
+    attribute = elevation_attribute(whole, edge_row_of(whole, 20, 0, True), "20:0:f")
 
     assert attribute is not None
     assert attribute.average_grade is None
@@ -186,16 +195,20 @@ def test_both_directions_of_an_edge_read_one_shape_and_profile_in_the_order_they
 
 
 @pytest.mark.parametrize(
-    ("way", "segment", "forward", "expected"),
+    ("way", "segment", "forward", "found"),
     [
-        (10, 0, False, 1),
-        (30, 1, True, 4),
-        (20, 0, False, None),  # 一方通行の逆向き
-        (15, 0, True, None),  # 取込範囲に無い道
+        (10, 0, False, True),
+        (30, 1, True, True),
+        (20, 0, False, False),  # 一方通行の逆向き
+        (15, 0, True, False),  # 取込範囲に無い道
+        (10, 2 * 2**16, True, False),  # 区間番号が鍵の桁を超え、鍵が道20の区間0に重なる
     ],
 )
-def test_an_edge_is_found_by_its_way_segment_and_direction(way, segment, forward, expected):
-    assert edge_row_of(network(), way, segment, forward) == expected
+def test_an_edge_is_found_by_its_way_segment_and_direction(way, segment, forward, found):
+    whole = network()
+    row = edge_row_of(whole, way, segment, forward)
+
+    assert (None if row is None else _direction(whole, row)) == ((way, segment, forward) if found else None)
 
 
 def test_only_an_edge_whose_shape_gives_no_bearing_faces_from_its_start_node_to_its_end_node():
