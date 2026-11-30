@@ -1,7 +1,7 @@
 """交通規制の派生（`derive_traffic_regulations.derive`）が、規制を区間へ当てた値と、当て方の質の履歴。
 
-見るのは、線に沿う区間（折れた線なら区間に沿う所）と面の中の区間に当たり、規制を横切るだけの区間（短い区間も）・線が長さの
-一部にしか掛からない区間・離れた区間に当たらないこと、上下線の片側に沿う線が反対側の上下線にも当たること、1つの区間に2つの
+見るのは、線に沿う区間（折れた線なら区間に沿う所。区間の途中だけの短い線も）と面の中の区間に当たり、規制を横切るだけの区間
+（短い区間も）・長い線の端が少しはみ出しただけの隣の区間・離れた区間に当たらないこと、上下線の片側に沿う線が反対側の上下線にも当たること、1つの区間に2つの
 規制が当たれば両方を持つこと、規制の条件の組を畳まずに持つこと、履歴が前の行を残して都道府県・種類ごとの行を足すこと。
 
 ここで見ないもの:
@@ -35,14 +35,20 @@ SHORT_LENGTH = 0.0001
 OFFSET = 0.000045
 #: 上下線の2本の間隔（緯度の差。約10m）。
 CARRIAGEWAY_GAP = 0.00009
-ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, PARTIAL = range(1, 10)
+ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT = range(1, 12)
+#: 線が隣の区間へはみ出す長さ（経度の差。約5m）。
+SPILL_OVER = 0.000055
 #: 都道府県コード（配布の値）。
 PREFECTURE = "13"
 CARRIAGEWAY = {"highway": "primary", "oneway": "yes", "name": "上下線の道"}
 
 
 def _road(way_id: int) -> tuple[tuple[float, float], tuple[float, float]]:
-    """道`way_id`の両端。道どうしは道の長さより離して東西に並べる。上下線の反対側は、片側の北に逆向きに並べる。"""
+    """道`way_id`の両端。道どうしは道の長さより離して東西に並べる。上下線の反対側は、片側の北に逆向きに並べる。
+    はみ出す先の道は、はみ出す元の道の東の端から東へ続ける。"""
+    if way_id == SPILL_NEXT:
+        (_, lat), (lon1, _) = _road(SPILL)
+        return (lon1, lat), (lon1 + LENGTH, lat)
     if way_id == DIVIDED_OPPOSITE:
         (lon0, lat), (lon1, _) = _road(DIVIDED)
         return (lon1, lat + CARRIAGEWAY_GAP), (lon0, lat + CARRIAGEWAY_GAP)
@@ -59,10 +65,10 @@ def _regulation(key: str, shape, kind: RegulationKind = RegulationKind.PEDESTRIA
         "点・線・面コード": "3" if isinstance(shape, Polygon) else "2", "都道府県コード": PREFECTURE, **attrs})
 
 
-def _along(way_id: int, share: float = 1.0) -> LineString:
-    """道の南に沿う線。道の西の端から長さの`share`まで。"""
+def _along(way_id: int, start: float = 0.0, end: float = 1.0, beyond: float = 0.0) -> LineString:
+    """道の南に沿う線。道の長さの`start`から`end`まで（西の端が0）で、東の端の先へ経度`beyond`だけ延ばす。"""
     (lon0, lat), (lon1, _) = _road(way_id)
-    return LineString([(lon0, lat - OFFSET), (lon0 + (lon1 - lon0) * share, lat - OFFSET)])
+    return LineString([(lon0 + (lon1 - lon0) * start, lat - OFFSET), (lon0 + (lon1 - lon0) * end + beyond, lat - OFFSET)])
 
 
 def _bent(way_id: int) -> LineString:
@@ -92,9 +98,10 @@ PREVIOUS_RUN = (0, "01", RegulationKind.PEDESTRIAN_ROAD.value, 3, 1, 2.0, 4.0)
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def derived(derive_conn):
     """道を取り込んで区間と道の向きまで作り、規制を取り込んで段を流した状態の接続。"""
-    ways = (ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, PARTIAL)
+    ways = (ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT)
     await ingest_records("osm_way", [
-        way_record(w, _road(w), [w * 10, w * 10 + 1], CARRIAGEWAY if w in (DIVIDED, DIVIDED_OPPOSITE) else None)
+        way_record(w, _road(w), [SPILL * 10 + 1 if w == SPILL_NEXT else w * 10, w * 10 + 1],
+                   CARRIAGEWAY if w in (DIVIDED, DIVIDED_OPPOSITE) else None)
         for w in ways], conn=derive_conn)
     await derive_topology.derive(derive_conn)
     await derive_way_directions.derive(derive_conn, **stage_tuning("directions"))
@@ -111,7 +118,9 @@ async def derived(derive_conn):
         _regulation("closed", _along(APART), RegulationKind.TRAFFIC_CLOSURE),
         _regulation("one_way", _along(APART), code=ONE_WAY_KIND),
         _regulation("divided", _along(DIVIDED), RegulationKind.TRAFFIC_CLOSURE),
-        _regulation("partial", _along(PARTIAL, TUNING[REGULATION_EDGE_SHARE_ID] * 0.6)),
+        # 区間の長さの割合には届かないが、線の全部が区間の途中に乗る短い規制。
+        _regulation("middle", _along(MIDDLE, 0.4, 0.4 + TUNING[REGULATION_EDGE_SHARE_ID] * 0.4)),
+        _regulation("spill", _along(SPILL, beyond=SPILL_OVER)),
         _regulation("outside", OUTSIDE),
     ], conn=derive_conn)
     await derive_conn.execute("INSERT INTO regulation_matching_runs VALUES ($1, $2, $3, $4, $5, $6, $7)", *PREVIOUS_RUN)
@@ -124,7 +133,7 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
 
     assert sorted((row["osm_way_id"], row["regulation_id"]) for row in rows) == [
         (ALONG, "along"), (INSIDE, "around"), (INSIDE, "around_timed"), (APART, "closed"), (BENT, "bent"),
-        (DIVIDED, "divided"), (DIVIDED_OPPOSITE, "divided")]
+        (DIVIDED, "divided"), (DIVIDED_OPPOSITE, "divided"), (MIDDLE, "middle"), (SPILL, "spill")]
 
 
 async def test_each_regulation_keeps_its_kind(derived):
@@ -147,7 +156,7 @@ async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
 
 
 async def test_the_history_keeps_earlier_runs_and_counts_lines_that_reached_no_edge(derived):
-    """線の規制を都道府県・種類ごとに数え、どの区間にも当たらなかった線（横切るだけ・一部にしか掛からない・道路網の外）を
+    """線の規制を都道府県・種類ごとに数え、どの区間にも当たらなかった線（横切るだけ・道路網の外）を
     写せなかった線に数える。面の規制は数えない。"""
     rows = await derived.fetch(
         "SELECT revision, prefecture, kind, lines, unmatched_lines FROM regulation_matching_runs ORDER BY revision, kind")
@@ -155,6 +164,6 @@ async def test_the_history_keeps_earlier_runs_and_counts_lines_that_reached_no_e
 
     assert [tuple(row) for row in rows] == [
         PREVIOUS_RUN[:5],
-        (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 6, 4),
+        (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 7, 3),
         (revision, PREFECTURE, RegulationKind.TRAFFIC_CLOSURE.value, 2, 0),
     ]

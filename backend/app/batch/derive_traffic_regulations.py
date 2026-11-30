@@ -4,8 +4,9 @@
 規制がいつ・誰に効くかは畳まずに組のまま持ち、通る時刻に効くかは読む側が`domain/traffic_regulation.py: active_between`で
 決める。
 
-**線の規制は、道路網の区間の並びへ写す**（`domain/map_matching.py`。区間は両向きに辿る）。線が掛かる長さが区間の長さの一定の
-割合以上の区間へ当てる。写した区間が上下線の片側の道（`way_directions.divided`）なら、反対側の上下線の区間にも当てる——規制の線は
+**線の規制は、道路網の区間の並びへ写す**（`domain/map_matching.py`。区間は両向きに辿る）。線が掛かる長さが、区間の長さと
+線の長さの短い方の一定の割合以上の区間へ当てる——長い区間の途中だけの規制も、区間を通り抜けられなくするので当て、長い線の端が
+交差点の先の区間へ少しはみ出しただけの区間には当てない。写した区間が上下線の片側の道（`way_directions.divided`）なら、反対側の上下線の区間にも当てる——規制の線は
 上下線の片側だけに沿って描かれていても、規制は道路の両側に効く（片側だけに当てると、反対側を通れるままにする）。
 **面の規制は、区間の長さのうち一定の割合以上が面の中にある区間へ当てる。** 当たった規制は全部持つ。
 
@@ -91,8 +92,8 @@ def _cells(lines: dict[int, shapely.Geometry]) -> dict[tuple[int, int], list[int
 
 
 async def _match_cell(conn: asyncpg.Connection, geoms: Sequence[shapely.Geometry], params: MatchParams
-                      ) -> tuple[list[Match], dict[tuple[int, int], float]]:
-    """升目の線`geoms`を写した結果と、読んだ区間の長さ（地上の m）。"""
+                      ) -> tuple[list[tuple[Match, float]], dict[tuple[int, int], float]]:
+    """升目の線`geoms`を写した結果と線の長さ（m）の組と、読んだ区間の長さ（地上の m）。"""
     x0, y0, x1, y1 = shapely.total_bounds(geoms)
     pad = degrees_covering_m(params.radius_m + _READ_PAD_M)
     rows = await conn.fetch(_EDGES_IN_BOX_SQL, x0 - pad, y0 - pad, x1 + pad, y1 + pad)
@@ -106,7 +107,7 @@ async def _match_cell(conn: asyncpg.Connection, geoms: Sequence[shapely.Geometry
         Segment((row["osm_way_id"], row["segment_index"]), local(shapely.from_wkb(row["wkb"])),
                 row["from_node_id"], row["to_node_id"]) for row in rows])
     lengths = {(row["osm_way_id"], row["segment_index"]): row["distance_m"] for row in rows}
-    return [network.match(local(geom), params) for geom in geoms], lengths
+    return [(network.match(xy, params), shapely.length(shapely.LineString(xy))) for xy in map(local, geoms)], lengths
 
 
 def _quantiles(values: Sequence[float]) -> tuple[float | None, float | None]:
@@ -128,7 +129,7 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
                  match_sigma_m: float, match_beta_m: float, named_gap_m: float, geometric_gap_m: float,
                  bearing_tolerance_deg: float) -> None:
     """線の規制は、探す半径`match_radius_m`・点の間隔`match_step_m`・放射の`match_sigma_m`・遷移の`match_beta_m`で写し、
-    掛かる長さが区間の長さの`edge_share`以上の区間へ当てる。面の規制は、長さの`edge_share`以上が面の中にある区間へ当てる。
+    掛かる長さが区間の長さと線の長さの短い方の`edge_share`以上の区間へ当てる。面の規制は、長さの`edge_share`以上が面の中にある区間へ当てる。
     上下線の反対側は、上下線の判定と同じ相方の条件（距離と向きの差は較正値`divided.*`）で引く。"""
     started = time.perf_counter()
     regulations = await conn.fetch(_READ_SQL, list(REGULATION_KIND_CODES))
@@ -140,10 +141,10 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
     groups: dict[tuple[str, str], list[Match | None]] = defaultdict(list)
     for numbers in _cells(lines).values():
         found, lengths = await _match_cell(conn, [lines[n] for n in numbers], params)
-        for number, match in zip(numbers, found, strict=True):
+        for number, (match, line_m) in zip(numbers, found, strict=True):
             row = regulations[number]
             hit = [key for key, covered in match.covered_m.items()
-                   if covered >= edge_share * lengths[cast(tuple[int, int], key)]]
+                   if covered >= edge_share * min(lengths[cast(tuple[int, int], key)], line_m)]
             hits.update((*cast(tuple[int, int], key), row["regulation_id"]) for key in hit)
             groups[(row["prefecture"], REGULATION_KIND_CODES[row["code"]].value)].append(match if hit else None)
     matched_at = time.perf_counter()
