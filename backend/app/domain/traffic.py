@@ -279,7 +279,7 @@ def highway_rank(highway: str) -> int:
 
 
 #: 道路網（区間・ルート・地図の道の線）に入れる道。どの道を道路網に入れるかはこの表だけが決める。
-#: 1行は（`highway`の値, 許す`bicycle`の値。Noneなら問わない）で、
+#: 1行は（`highway`の値, 許す`bicycle`の値。小文字にし前後の空白を除いて比べる。Noneなら問わない）で、
 #: どれか1行に当たる道を入れる。高速道路は探索では法の決まり（`legal_rules.py`）で外すが、自転車が走れないことを地図に
 #: 示すために入れる。
 ROUTE_NETWORK_WAYS: tuple[tuple[frozenset[str], frozenset[str] | None], ...] = (
@@ -296,15 +296,15 @@ NOT_SEPARATE_GROUND_HIGHWAYS = frozenset({
     "corridor", "elevator", "raceway", "platform", "services", "rest_area", "bus_stop"})
 #: 車道の一部を別の線で描いた道の`footway`の値（車道沿いの歩道・横断歩道）。その車道とは別の道ではない。
 ROAD_PART_FOOTWAYS = frozenset({"sidewalk", "crossing"})
-#: 地上にない（橋・トンネル・建物の中・地上と別の階）か、線でなく面で描かれたことを示すタグ（タグ名, 当たる値。Noneなら
-#: `no`以外の値）。道路網の外の道のうちこれを持つものは、平面で重なる地上の道とは別の段にあるか、外周が道ではない。
-NOT_GROUND_LINE_TAGS: tuple[tuple[str, frozenset[str] | None], ...] = (
-    ("bridge", None), ("tunnel", None), ("indoor", None), ("level", None), ("area", frozenset({"yes"})))
+#: `no`以外の値を持てば、地上にない（橋・トンネル・建物の中・地上と別の階）か、線でなく面で描かれたことを示すタグ。道路網の
+#: 外の道のうちこれを持つものは、平面で重なる地上の道とは別の段にあるか、外周が道ではない。
+NOT_GROUND_LINE_TAGS = ("bridge", "tunnel", "indoor", "level", "area")
 
 
 def is_route_network_way(tags: Mapping[str, str]) -> bool:
     """タグ`tags`の道を道路網に入れるか（`ROUTE_NETWORK_WAYS`）。"""
-    return any(tags.get("highway") in highways and (bicycle is None or tags.get("bicycle") in bicycle)
+    bicycle_value = tags.get("bicycle", "").strip().lower()
+    return any(tags.get("highway") in highways and (bicycle is None or bicycle_value in bicycle)
                for highways, bicycle in ROUTE_NETWORK_WAYS)
 
 
@@ -313,7 +313,7 @@ def route_network_way_sql(tags: str) -> str:
     （NULLにすると、否定した式も偽になり、入れない道を読む側から漏れる）。"""
     return "COALESCE(" + " OR ".join(
         f"(({tags}->>'highway') IN ({', '.join(map(_quote, sorted(highways)))})"
-        + ("" if bicycle is None else f" AND ({tags}->>'bicycle') IN ({', '.join(map(_quote, sorted(bicycle)))})") + ")"
+        + ("" if bicycle is None else f" AND lower(btrim({tags}->>'bicycle')) IN ({', '.join(map(_quote, sorted(bicycle)))})") + ")"
         for highways, bicycle in ROUTE_NETWORK_WAYS) + ", false)"
 
 

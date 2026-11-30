@@ -255,9 +255,7 @@ OFF_NETWORK_WAYS_SQL = (f"({_ways_select(())} WHERE source = '{Source.OSM_WAY}'"
                         f" AND attrs->>'{WAY_KIND_TAG}' NOT IN ({sql_literals(sorted(NOT_SEPARATE_GROUND_HIGHWAYS))})"
                         f" AND COALESCE(attrs->>'footway', '') NOT IN ({sql_literals(sorted(ROAD_PART_FOOTWAYS))})"
                         f" AND COALESCE(attrs->>'layer', '0') = '0'"
-                        + "".join(f" AND COALESCE(attrs->>'{key}', 'no') = 'no'" if values is None
-                                  else f" AND COALESCE(attrs->>'{key}', '') NOT IN ({sql_literals(sorted(values))})"
-                                  for key, values in NOT_GROUND_LINE_TAGS) + ")")
+                        + "".join(f" AND COALESCE(attrs->>'{key}', 'no') = 'no'" for key in NOT_GROUND_LINE_TAGS) + ")")
 
 
 def ways_lookup_sql(key_expr: str) -> str:

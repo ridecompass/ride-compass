@@ -120,9 +120,10 @@ async def test_a_road_is_a_cycleway_by_its_own_kind(road_graph_session):
 
 
 async def test_a_shared_pedestrian_path_is_a_footway_or_path_that_lets_bicycles_in(road_graph_session):
-    """道路網に入る歩道・小道（自転車の札が yes・designated・permissive）のうち、yes・designated だけが共用道。"""
+    """道路網に入る歩道・小道（自転車の札が yes・designated・permissive。大文字・前後の空白は揃えて読む）のうち、yes・designated
+    だけが共用道。"""
     values = await _way_values(road_graph_session, material_value_sql()["shared_pedestrian_path"], {
-        1: {"highway": "path", "bicycle": "designated"},
+        1: {"highway": "path", "bicycle": " Designated "},
         2: {"highway": "footway", "bicycle": "permissive"},
         4: {"highway": "residential", "bicycle": "yes"},
     })
