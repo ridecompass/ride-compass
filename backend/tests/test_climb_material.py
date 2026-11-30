@@ -70,7 +70,8 @@ async def _climb_of_way_1(session, *, cut_at_the_peak: bool, forward: bool) -> t
         segments = [row["segment_index"] for row in await conn.fetch(
             "SELECT segment_index FROM road_edges WHERE osm_way_id = 1 ORDER BY segment_index")]
     assert len(segments) == (2 if cut_at_the_peak else 1)
-    network = await road_network_assembly.build(RoadGraphRepository(session), revision=0, columns=MemoryColumns())
+    network = await road_network_assembly.build(RoadGraphRepository(session), revision=0, columns=MemoryColumns(),
+                                            ordered=MemoryColumns())
     await session.rollback()
     rows = np.flatnonzero((network.edge_way_id == 1) & (network.edge_forward == forward))
     return network.numeric_values[rows, network.numeric_ids.index(CLIMB)], network.distance_m[rows]

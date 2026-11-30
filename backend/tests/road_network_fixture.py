@@ -107,7 +107,7 @@ def road_network(
     for name, values in facts.items():
         put(columns, name, np.asarray(values))
     return build_road_network(
-        columns, revision=revision, numeric_ids=tuple(materials), categorical_ids=tuple(classes),
+        columns, MemoryColumns(), revision=revision, numeric_ids=tuple(materials), categorical_ids=tuple(classes),
         categorical_vocab=tuple(c.vocab for c in classes.values()), max_grade=MAX_GRADE,
         steepest_min_interval_m=STEEPEST_MIN_INTERVAL_M,
     )

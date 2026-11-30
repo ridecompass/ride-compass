@@ -35,7 +35,7 @@ async def test_the_range_is_cut_along_the_bbox_itself(road_network):
     narrow = BoundingBox(min_latitude=34.99, min_longitude=138.99, max_latitude=35.01, max_longitude=139.005)
     road, tile_set = await GraphService(SearchMemory(), road_network).get_search_slice(narrow, current_road_classes())
 
-    assert road.rows.tolist() == [0, 1]
+    assert road_network.edge_way_id[road.rows].tolist() == [10, 10]  # 道10の両向き
     assert tile_set and all(zoom == 12 for zoom, _x, _y in tile_set)
 
 

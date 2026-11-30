@@ -19,7 +19,7 @@ from app.domain.hard_filters import HARD_FILTER_FACT_KEYS, hard_filtered
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
 from app.domain.road_classes import RoadClassDefinitions, class_columns, fact_keys, layer_columns
 from app.domain.search_graph import range_positions
-from app.domain.road_network import RoadNetwork
+from app.domain.road_network import RoadNetwork, edge_key, key_row_ranges
 from app.domain.time_frames import TimeFrame, frames_from
 from app.domain.time_zone import as_jst
 from app.domain.traffic_regulation import (
@@ -126,8 +126,8 @@ def _regulated_rows(network: RoadNetwork) -> tuple[np.ndarray, np.ndarray]:
     rows = np.flatnonzero(np.asarray(network.edge_regulation_count) > 0)
     way_of_row = np.asarray(network.edge_way_id)
     ways, owner = np.unique(way_of_row[rows], return_inverse=True)
-    start = np.searchsorted(way_of_row, ways, side="left")
-    counts = np.searchsorted(way_of_row, ways, side="right") - start
+    start, stop = key_row_ranges(network, edge_key(ways, np.zeros_like(ways)), edge_key(ways + 1, np.zeros_like(ways)))
+    counts = stop - start
     members, offsets = range_positions(start, counts), np.cumsum(counts) - counts
     bounds = np.zeros((len(rows), 4))
     if len(rows):

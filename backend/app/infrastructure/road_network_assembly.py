@@ -34,8 +34,10 @@ _STREAM_CHUNK = 200_000
 _MATERIAL_BATCH = 200_000
 
 
-async def build(repository: RoadGraphRepository, revision: int, columns: NetworkColumns) -> RoadNetwork:
-    """DBから道路網全体の事実を読んで`columns`へ書き、`revision`の世代の`RoadNetwork`を組む（`domain/road_network_build.py`）。
+async def build(repository: RoadGraphRepository, revision: int, columns: NetworkColumns, ordered: NetworkColumns
+                ) -> RoadNetwork:
+    """DBから道路網全体の事実を読んで`columns`へ書き、場所の順に並べ替えて`ordered`へ写した`revision`の世代の`RoadNetwork`を
+    組む（`domain/road_network_build.py`）。
     較正値は、読む表を作り直したときに使った値で読む。"""
     started = time.monotonic()
     _return_large_buffers_at_once()
@@ -72,7 +74,7 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
         column = ids["categorical_ids"].index(kind.value)
         columns["categorical_codes"][:, column] = codes
         vocab[column] = REGULATION_VOCABS[kind]
-    network = build_road_network(columns, revision=revision, numeric_ids=ids["numeric_ids"],
+    network = build_road_network(columns, ordered, revision=revision, numeric_ids=ids["numeric_ids"],
                                  categorical_ids=ids["categorical_ids"], categorical_vocab=tuple(vocab),
                                  max_grade=tuning[MAX_PLAUSIBLE_GRADE_ID] / 100.0,
                                  steepest_min_interval_m=tuning[STEEPEST_MIN_INTERVAL_ID])

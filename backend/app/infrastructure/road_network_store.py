@@ -29,13 +29,14 @@ import numpy as np
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import app.domain.elevation_profile
+import app.domain.place_cells
 import app.domain.road_network_build
 import app.domain.traffic_regulation
 import app.infrastructure.road_network_columns
 from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
 from app.domain.geo import bearings_between, to_coordinate_units, to_degrees
 from app.domain.material_catalog import MATERIAL_CATALOG, material_array_columns
-from app.domain.road_network import RoadNetwork, positions_in
+from app.domain.road_network import EDGE_POINT_RUNS, RoadNetwork, edge_key, is_edge_row_field, positions_in
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions, run_starts
 from app.domain.traffic import HIGHWAY_RANK, highway_rank, travel_allowed
 from app.infrastructure import road_network_assembly
@@ -52,6 +53,8 @@ logger = logging.getLogger("ridecompass.road_network")
 ROOT = DATA_DIR / "road_network"
 
 _MANIFEST = "manifest.json"
+#: 組む置き場の中の、場所の順に並べ替える前の列を書く作業用のディレクトリ。
+_UNORDERED = "unordered"
 _DIRECTORY_PATTERN = re.compile(r"^(?P<shape>[0-9a-f]+)-r(?P<revision>\d+)$")
 
 
@@ -97,13 +100,18 @@ def write_pending(network: RoadNetwork) -> Path:
 
 async def build_pending(repository: RoadGraphRepository, revision: int) -> Path:
     """DBから組みながら（`infrastructure/road_network_assembly.py: build`）、読み手の拾わない名前のディレクトリへ書き、
-    そのディレクトリを返す。組む途中の列も置き場のファイルへ書く——道路網を丸ごとメモリに置かない。"""
+    そのディレクトリを返す。組む途中の列も置き場のファイルへ書く——道路網を丸ごとメモリに置かない。場所の順に並べ替える前の
+    列は、ディレクトリの中の作業用の置き場に書き、組み終えたら消す。"""
     with _new_pending(revision) as temporary:
-        columns = FileColumns(temporary)
+        work = temporary / _UNORDERED
+        work.mkdir()
+        columns, ordered = FileColumns(work), FileColumns(temporary)
         try:
-            _write_network(temporary, await road_network_assembly.build(repository, revision, columns))
+            _write_network(temporary, await road_network_assembly.build(repository, revision, columns, ordered))
         finally:
             columns.close()
+            ordered.close()
+        shutil.rmtree(work)
     return temporary
 
 
@@ -238,12 +246,13 @@ async def ensure_current(session_factory: async_sessionmaker[AsyncSession]) -> P
 #: 組み直す。入れるのは、組むモジュールと事実から値を導くモジュールの全文と、それらが外から呼ぶ関数・型・値と、
 #: 置き場の書き方・読み方。組む所から新しく外の関数を呼んだら、ここへ足す。
 NETWORK_SHAPE = shape_digest(
-    RoadNetwork, *NETWORK_SQL_SOURCES, HIGHWAY_RANK, material_array_columns(), EDGE_VALUE_DTYPE,
+    RoadNetwork, *NETWORK_SQL_SOURCES, HIGHWAY_RANK, EDGE_POINT_RUNS,
+    [f.name for f in fields(RoadNetwork) if is_edge_row_field(f.name)], material_array_columns(), EDGE_VALUE_DTYPE,
     [(MATERIAL_CATALOG[material_id].dtype, MATERIAL_CATALOG[material_id].per_km, MATERIAL_CATALOG[material_id].value_labels)
      for material_id in sum(material_array_columns(), ())], *(
         inspect.getsource(code) for code in (
             road_network_assembly, app.infrastructure.road_network_columns, app.domain.road_network_build, app.domain.elevation_profile,
-            app.domain.traffic_regulation,
+            app.domain.traffic_regulation, app.domain.place_cells, edge_key,
             RoadGraphRepository.get_network_regulations, bearings_between, run_starts, range_positions,
             highway_rank, travel_allowed, positions_in, EdgeMaterialArrays, CategoricalColumn.encode, float_array,
             RoadGraphRepository.stream_network_nodes, RoadGraphRepository.stream_network_edges,

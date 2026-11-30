@@ -99,6 +99,8 @@ class FileColumns:
                 _release(file)
 
     def close(self) -> None:
-        """書き足す列のうち、組む途中で落ちて開いたままのものを閉じる。"""
+        """書き足す列のうち、組む途中で落ちて開いたままのものを閉じ、大きさの決まった列のメモリマップを手放す（Windowsは
+        開いたメモリマップのファイルを消せない）。"""
         for file in self._growing:
             file.close()
+        self._fixed.clear()

@@ -31,7 +31,7 @@ from app.domain.road_classes import (
 )
 from app.domain.region import EDGE_UNIT_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS
 from app.domain.search_graph import range_positions
-from app.domain.road_network import RoadNetwork, edge_key, positions_in, rows_in_bbox
+from app.domain.road_network import RoadNetwork, edge_key, key_row_ranges, positions_in, rows_in_bbox
 from app.domain.road_network_build import along_way
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.search_materials import ColumnsOrEmpty
@@ -86,11 +86,10 @@ def map_features(network: RoadNetwork, z: int, rows: np.ndarray) -> MapFeatures:
     ways = np.unique(way_of_row[starts])
     if (drawn := ROAD_SURFACE_TILE_HIGHWAYS.get(z)) is not None:
         ways = ways[_has_highway(network, ways, drawn)]
-    # 区間の鍵は道の番号が上の桁なので、道の区間は鍵の`[edge_key(道, 0), edge_key(道 + 1, 0))`に並ぶ。
-    start = np.searchsorted(network.edge_keys, edge_key(ways, np.zeros_like(ways)), side="left")
-    counts = np.searchsorted(network.edge_keys, edge_key(ways + 1, np.zeros_like(ways)), side="left") - start
+    start, stop = _row_ranges(network, ways, np.full(len(ways), -1, dtype=np.int64))
+    low, high = np.searchsorted(first, start), np.searchsorted(first, stop)
     return MapFeatures(tuple(str(way) for way in ways.tolist()), tuple(ways.tolist()), (None,) * len(ways),
-                       first[range_positions(start, counts)], np.repeat(np.arange(len(ways), dtype=np.int64), counts))
+                       first[range_positions(low, high - low)], np.repeat(np.arange(len(ways), dtype=np.int64), high - low))
 
 
 def drawn_rows(network: RoadNetwork, z: int, rows: np.ndarray) -> np.ndarray:
@@ -171,17 +170,9 @@ def feature_row_ranges(network: RoadNetwork, way_ids: Iterable[int],
 
 
 def _row_ranges(network: RoadNetwork, ways: np.ndarray, segments: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    is_edge = segments >= 0
-    edge = positions_in(network.edge_keys, edge_key(ways, segments))
-    found = is_edge & (edge >= 0)
-    first = network.edge_first_rows
-    edge_start = np.zeros(len(ways), dtype=np.int64)
-    edge_stop = np.zeros(len(ways), dtype=np.int64)
-    edge_start[found] = first[edge[found]]
-    edge_stop[found] = np.append(first[1:], network.edge_count)[edge[found]]
-    way_start = np.searchsorted(network.edge_way_id, ways, side="left")
-    way_stop = np.searchsorted(network.edge_way_id, ways, side="right")
-    return np.where(is_edge, edge_start, way_start), np.where(is_edge, edge_stop, way_stop)
+    """区間（`segments`が0以上）か道1本（-1）ごとの、有向の区間の行の範囲（`feature_row_ranges`）。"""
+    low = edge_key(ways, np.maximum(segments, 0))
+    return key_row_ranges(network, low, np.where(segments >= 0, low + 1, edge_key(ways + 1, np.zeros_like(ways))))
 
 
 def feature_rows(network: RoadNetwork, way_ids: Iterable[int],

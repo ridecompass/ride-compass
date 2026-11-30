@@ -11,7 +11,7 @@
 （同じ長さなら小さい値。真偽は1.0か0.0）。値の無い区間は数えず、どの区間にも値が無ければ値を持たない。
 
 組む途中の列は書き先（`NetworkColumns`）が持ち、ここは区間を道の境目に揃えた束ごとに読んで書く——道路網の全区間の値を一度に
-メモリへ置かない。
+メモリへ置かない。組み終えた列は、道を地図の場所の順に並べ替えて別の書き先へ写す（`domain/road_network.py`「行の並び」）。
 """
 
 import itertools
@@ -31,7 +31,8 @@ from app.domain.elevation_profile import (
 )
 from app.domain.geo import bearings_between, to_degrees
 from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG
-from app.domain.road_network import RoadNetwork, edge_key
+from app.domain.place_cells import cells_of
+from app.domain.road_network import EDGE_POINT_RUNS, RoadNetwork, edge_key, is_edge_row_field
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions, run_starts
 from app.domain.traffic_regulation import SLOT_FIELDS, RegulationKind, invariant_slots, regulation_codes
 
@@ -120,10 +121,11 @@ _BATCH_ROWS = 200_000
 
 
 def build_road_network(
-    columns: NetworkColumns, *, revision: int, numeric_ids: tuple[str, ...], categorical_ids: tuple[str, ...],
+    columns: NetworkColumns, ordered: NetworkColumns, *, revision: int, numeric_ids: tuple[str, ...], categorical_ids: tuple[str, ...],
     categorical_vocab: tuple[tuple[str | None, ...], ...], max_grade: float, steepest_min_interval_m: float,
 ) -> RoadNetwork:
-    """`columns`に書いた道の事実から、導く列を同じ`columns`へ書いて`RoadNetwork`を組む。
+    """`columns`に書いた道の事実から、導く列を同じ`columns`へ書き、道を地図の場所の順に並べ替えて`ordered`へ写した
+    `RoadNetwork`を組む。
 
     書いてある列: 頂点（`node_osm_id`・座標・`node_signal_place`・`node_branch_count`）、区間（`edge_way_id`から
     `edge_shape_points`までの道の事実と、端のそばの向き。形から決まらない向きはNaN）、形の点、材料（`numeric_values`・
@@ -230,7 +232,8 @@ def build_road_network(
     for growing in (*spans_out.values(), *ways_out.values()):
         growing.close()
     means = np.divide(weighted, known_length, out=np.full(len(numeric_ids), np.nan), where=known_length > 0)
-    arrays = {f.name: columns[f.name] for f in fields(RoadNetwork) if f.name not in _NOT_ARRAYS}
+    _order_by_place(columns, ordered)
+    arrays = {f.name: ordered[f.name] for f in fields(RoadNetwork) if f.name not in _NOT_ARRAYS}
     return RoadNetwork(revision=revision, numeric_ids=numeric_ids, categorical_ids=categorical_ids,
                        categorical_vocab=categorical_vocab,
                        numeric_means={material_id: float(mean) for material_id, mean in zip(numeric_ids, means, strict=True)},
@@ -239,6 +242,96 @@ def build_road_network(
 
 #: `RoadNetwork`の欄のうち、配列でないもの。
 _NOT_ARRAYS = frozenset({"revision", "numeric_ids", "categorical_ids", "categorical_vocab", "numeric_means"})
+
+
+def _order_by_place(columns: NetworkColumns, ordered: NetworkColumns) -> None:
+    """`columns`の区間の行（道・区間の番号順）を、道ごとにまとめたまま道の外接矩形の入る場所の升目（`domain/place_cells.py`）の
+    順に並べ替えて`ordered`へ写し、升目ごとの行の範囲と区間の鍵の昇順の索引を書く。区間の行ごとの点（`EDGE_POINT_RUNS`）は
+    道ごとのかたまりのまま並べ直す。ほかの列（頂点・道1本の値・規制）は行の意味が変わらないので、そのまま写す。"""
+    way = columns["edge_way_id"]
+    way_first = np.flatnonzero(run_starts(np.asarray(way)))
+    old_batches = _way_batches(way)
+    # 道ごとの外接矩形と、点の並びごとの道の点のかたまり（点を持つ行の点の最小の始まりから最大の終わりまで）。
+    per_way: dict[str, list[np.ndarray]] = {}
+    for a, b in itertools.pairwise(old_batches):
+        firsts = way_first[(way_first >= a) & (way_first < b)] - a
+        for name, reduce in (("edge_min_lon_e7", np.minimum), ("edge_min_lat_e7", np.minimum),
+                             ("edge_max_lon_e7", np.maximum), ("edge_max_lat_e7", np.maximum)):
+            per_way.setdefault(name, []).append(reduce.reduceat(np.asarray(columns[name][a:b]), firsts))
+        for start_name, count_name, _ in EDGE_POINT_RUNS:
+            start = np.asarray(columns[start_name][a:b], dtype=np.int64)
+            has = np.asarray(columns[count_name][a:b]) > 0
+            per_way.setdefault(start_name, []).append(
+                np.minimum.reduceat(np.where(has, start, np.iinfo(np.int64).max), firsts))
+            per_way.setdefault(count_name, []).append(
+                np.maximum.reduceat(np.where(has, start + columns[count_name][a:b], 0), firsts))
+    whole = {name: np.concatenate(parts) if parts else np.zeros(0, dtype=np.int64) for name, parts in per_way.items()}
+    cell, rank = (cells_of(*(whole[name] for name in ("edge_min_lon_e7", "edge_min_lat_e7", "edge_max_lon_e7",
+                                                      "edge_max_lat_e7")))
+                  if len(way_first) else (np.zeros(0, dtype=np.int64),) * 2)
+    order = np.argsort(rank, kind="stable")
+    cell, old_start = cell[order], way_first[order]
+    rows = np.diff(np.r_[way_first, len(way)]).astype(np.int64)[order]
+    ends = np.cumsum(rows)
+    new_start = ends - rows
+
+    cell_first = np.flatnonzero(run_starts(cell))
+    by_key = np.argsort(cell[cell_first], kind="stable")
+    indexes = {name: np.asarray(values, dtype=np.int64)[by_key] for name, values in (
+        ("place_cell_key", cell[cell_first]), ("place_cell_start", new_start[cell_first]),
+        ("place_cell_count", np.add.reduceat(rows, cell_first) if len(rows) else rows))}
+
+    runs = []
+    for start_name, count_name, point_names in EDGE_POINT_RUNS:
+        low = whole.get(start_name, np.zeros(0, dtype=np.int64))[order]
+        length = np.maximum(whole.get(count_name, np.zeros(0, dtype=np.int64))[order] - low, 0)
+        out = {name: ordered.fixed(name, (int(length.sum()), *columns[name].shape[1:]), columns[name].dtype)
+               for name in point_names}
+        runs.append((start_name, count_name, low, length, np.cumsum(length) - length, out))
+    edge_fields = [f.name for f in fields(RoadNetwork) if f.name not in _NOT_ARRAYS and is_edge_row_field(f.name)]
+    targets = {name: ordered.fixed(name, columns[name].shape, columns[name].dtype) for name in edge_fields}
+
+    for a, b in itertools.pairwise(_way_batches_of(ends)):
+        taken = range_positions(old_start[a:b], rows[a:b])
+        target = slice(int(new_start[a]), int(ends[b - 1]))
+        owner = np.repeat(np.arange(a, b), rows[a:b])
+        for name in edge_fields:
+            targets[name][target] = columns[name][taken]
+        for start_name, count_name, low, length, placed, out in runs:
+            # 点を持たない行の始まりは、どの点も指さないので道のかたまりの始まりに置く。
+            targets[start_name][target] = np.where(
+                np.asarray(columns[count_name][taken]) > 0,
+                np.asarray(columns[start_name][taken], dtype=np.int64) - low[owner] + placed[owner], placed[owner])
+            points = range_positions(np.where(length[a:b] > 0, low[a:b], 0), length[a:b])
+            for name, array in out.items():
+                array[int(placed[a]):int(placed[a]) + len(points)] = columns[name][points]
+        ordered.settle()
+
+    first = np.flatnonzero(_first_of_edge(ordered["edge_way_id"], ordered["edge_segment"]))
+    keys = edge_key(ordered["edge_way_id"][first], ordered["edge_segment"][first])
+    by_edge = np.argsort(keys, kind="stable")
+    indexes |= {"sorted_edge_key": keys[by_edge], "sorted_edge_row": first[by_edge].astype(np.int64)}
+    for name, values in indexes.items():
+        put(ordered, name, values)
+    ordered.settle()
+
+    written = {*targets, *(name for *_, out in runs for name in out), *indexes}
+    for name in (f.name for f in fields(RoadNetwork)):
+        if name in _NOT_ARRAYS or name in written:
+            continue
+        source = columns[name]
+        array = ordered.fixed(name, source.shape, source.dtype)
+        for begin in range(0, len(source), _BATCH_ROWS):
+            array[begin:begin + _BATCH_ROWS] = source[begin:begin + _BATCH_ROWS]
+            ordered.settle()
+
+
+def _way_batches_of(ends: np.ndarray) -> np.ndarray:
+    """道ごとの行の終わり`ends`（累積）を、行の数が束の目安ほどになる道の境目で区切った、道の位置（先頭の0と道の数を含む）。"""
+    if not len(ends):
+        return np.zeros(1, dtype=np.int64)
+    marks = np.searchsorted(ends, np.arange(_BATCH_ROWS, int(ends[-1]), _BATCH_ROWS), side="left") + 1
+    return np.unique(np.r_[0, marks, len(ends)]).astype(np.int64)
 
 
 def _way_batches(way: np.ndarray) -> np.ndarray:
