@@ -277,6 +277,9 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
         await conn.copy_records_to_table("regulation_matching_runs", records=_history_rows(revision, groups, compared), columns=[
             "revision", "prefecture", "kind", "lines", "unmatched_lines", "deviation_p50_m", "deviation_p90_m",
             "osm_same_ways", "osm_opposite_ways"])
+    directed_areas = sum(row["is_area"] and kind in DIRECTED_REGULATION_KINDS for row, kind in zip(regulations, kinds))
+    if directed_areas:
+        logger.warning("面で配られた向きを持つ規制 %d件は、向きが無いので区間へ当てていません", directed_areas)
     reversed_prefectures = {key: counts for key, counts in sorted(compared.items()) if counts[1] > counts[0]}
     if reversed_prefectures:
         logger.warning("向きを持つ規制の走れる向きが、OSM の一方通行の向きと逆の道の方が多い都道府県・種類 %s"

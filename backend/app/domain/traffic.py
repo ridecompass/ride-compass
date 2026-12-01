@@ -422,12 +422,12 @@ def one_way_sql(direction: str) -> str:
     return f"{direction} <> {_quote(_DIRECTION_DEFAULT)}"
 
 
-def physical_direction_sql(tagged: str, highway: str, tags: str, divided: str) -> str:
+def physical_direction_sql(tagged: str, highway: str, junction: str, divided: str) -> str:
     """物理の造りで決まる通行方向のSQL式。片向きにしか走れない造りの道（上下線の片側`divided`・`*_link`・環状交差点）は
-    タグの通行方向`tagged`（`DIRECTION_RULES`）、ほかは両方向。標識の一方通行は法規で、ここでは読まない。"""
+    タグの通行方向`tagged`（`DIRECTION_RULES`）、ほかは両方向。`junction`はタグ`junction`の値。標識の一方通行は法規で、ここでは読まない。"""
     junctions = ", ".join(map(_quote, sorted(_ONEWAY_JUNCTION_VALUES)))
     return (f"(CASE WHEN {divided} OR {highway} LIKE '%\\_link'"
-            f" OR lower(btrim(coalesce({tags}->>'junction', ''))) IN ({junctions}) THEN {tagged}"
+            f" OR lower(btrim(coalesce({junction}, ''))) IN ({junctions}) THEN {tagged}"
             f" ELSE {_quote(_DIRECTION_DEFAULT)} END)")
 
 

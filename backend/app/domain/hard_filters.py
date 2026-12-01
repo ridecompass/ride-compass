@@ -1,7 +1,8 @@
 """0次ハードフィルタ（Hard Constraint）。
 
 費用の計算には登場させず、ルーティンググラフから除外する判定だけを担う。
-フィルタは法の決まりの通行禁止（`domain/legal_rules.py: PROHIBITED_RULES`）で、どれもいつも効き、要求で切れない。
+フィルタは法の決まりの通行禁止（`domain/legal_rules.py: PROHIBITED_RULES`）と向きの通行禁止
+（`domain/legal_rules.py: DIRECTED_PROHIBITED_RULES`）で、どれもいつも効き、要求で切れない。
 判定（`compute_search_exclusion`）は宣言をループするため、決まりを足しても判定側は無変更で反映される。条件は道の区分と同じ形
 （`domain/road_conditions.py`）で事実の列に当てる。道の区分ごとの避け方（`domain/road_avoidance.py`）も同じ判定で、除く区間と
 避け方の倍率を掛ける区間に分ける。
@@ -14,7 +15,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
-from app.domain.legal_rules import PROHIBITED_RULES
+from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
 from app.domain.road_conditions import conditions_match
 
@@ -25,7 +26,8 @@ if TYPE_CHECKING:
 
 #: 0次ハードフィルタの条件が読む事実の材料のid。
 HARD_FILTER_FACT_KEYS: frozenset[str] = frozenset(
-    fact for spec in PROHIBITED_RULES.values() for condition in spec.conditions for fact in condition
+    fact for spec in (*PROHIBITED_RULES.values(), *DIRECTED_PROHIBITED_RULES.values())
+    for condition in spec.conditions for fact in condition
 )
 
 
@@ -42,9 +44,17 @@ def hard_filter_column(columns: Mapping[str, MaterialColumn], n: int) -> Categor
     return CategoricalColumn(codes, (None, *PROHIBITED_RULES))
 
 
+def directed_filtered(columns: Mapping[str, MaterialColumn], n: int) -> np.ndarray:
+    """区間の行ごとに、向きの通行禁止のどれかに当たるか。"""
+    matched = np.zeros(n, dtype=bool)
+    for spec in DIRECTED_PROHIBITED_RULES.values():
+        matched |= conditions_match(spec.conditions, columns, n)
+    return matched
+
+
 def hard_filtered(columns: Mapping[str, MaterialColumn], n: int) -> np.ndarray:
-    """区間ごとに、0次ハードフィルタのどれかに当たるか。"""
-    return hard_filter_column(columns, n).codes != 0
+    """区間（の行）ごとに、0次ハードフィルタのどれか（向きの通行禁止を含む）に当たるか。"""
+    return (hard_filter_column(columns, n).codes != 0) | directed_filtered(columns, n)
 
 
 def compute_routable_nodes(

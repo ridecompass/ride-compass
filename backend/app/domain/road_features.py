@@ -22,8 +22,8 @@ import shapely
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.feature_materials import FeatureMaterials
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, km_per_degree_longitude, to_degrees
-from app.domain.material_catalog import HIGHWAY, ONEWAY
-from app.domain.hard_filters import HARD_FILTER_PROPERTY, hard_filter_column, hard_filtered
+from app.domain.material_catalog import DIRECTED_REGULATION_MATERIALS, HIGHWAY, ONEWAY
+from app.domain.hard_filters import HARD_FILTER_PROPERTY, directed_filtered, hard_filter_column, hard_filtered
 from app.domain.legal_rules import SLOW_ZONE_KEY
 from app.domain.road_classes import (
     EMPTY_ROAD_CLASSES,
@@ -38,7 +38,7 @@ from app.domain.road_network_build import along_way
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import regulation_codes_at
-from app.domain.traffic_regulation import BICYCLE_PROHIBITED, DIRECTED_REGULATION_KINDS, REGULATION_VOCABS, RegulationKind
+from app.domain.traffic_regulation import REGULATION_VOCABS, RegulationKind
 
 
 #: 路面タイルが、一方通行の道に生成が辿れる向きを載せるプロパティと、その値（形の始点から終点の向きだけか、逆向きだけか）。
@@ -232,10 +232,6 @@ def feature_row_ranges(network: RoadNetwork, features: MapFeatures) -> tuple[np.
                           edge_key(features.way_ids, features.last_segments + 1))
 
 
-#: 向きを持つ規制の種類の材料のid。
-_DIRECTED_MATERIALS = frozenset(kind.value for kind in DIRECTED_REGULATION_KINDS)
-
-
 def feature_materials(network: RoadNetwork, keys: tuple[str, ...], rows: np.ndarray) -> FeatureMaterials:
     """フィーチャーの鍵`keys`と同じ並びの区間の一番若い行`rows`の、道の向きに走った材料。向きを持つ規制の種類の材料は、向きごとに
     値が違い、フィーチャーの1つの値にならないので持たない（その向きを辿れないことは`travel_directions`が出す）。"""
@@ -250,7 +246,7 @@ def feature_materials(network: RoadNetwork, keys: tuple[str, ...], rows: np.ndar
         **{material_id: numeric[:, i] for i, material_id in enumerate(network.numeric_ids)},
         **{material_id: CategoricalColumn(codes[:, i], vocab)
            for i, (material_id, vocab) in enumerate(zip(network.categorical_ids, network.categorical_vocab, strict=True))
-           if material_id not in _DIRECTED_MATERIALS},
+           if material_id not in DIRECTED_REGULATION_MATERIALS},
     }
     return FeatureMaterials(feature_keys=keys, columns=columns)
 
@@ -281,14 +277,12 @@ def _forward_rows(network: RoadNetwork, features: MapFeatures) -> tuple[np.ndarr
 
 
 def _blocked_by_directed_regulations(network: RoadNetwork, rows: np.ndarray) -> np.ndarray:
-    """行`rows`ごとに、時刻で変わらず向きを持つ規制が自転車も塞ぐか（道路網の分類の材料の列は、時刻で変わらない規制の値を持つ）。"""
-    blocked = np.zeros(len(rows), dtype=bool)
-    for kind in DIRECTED_REGULATION_KINDS:
-        if kind.value in network.categorical_ids:
-            column = network.categorical_ids.index(kind.value)
-            prohibited = network.categorical_vocab[column].index(BICYCLE_PROHIBITED)
-            blocked |= np.asarray(network.categorical_codes)[rows, column] == prohibited
-    return blocked
+    """行`rows`ごとに、時刻で変わらない向きの通行禁止に当たるか（道路網の分類の材料の列は、時刻で変わらない規制の値を持つ）。"""
+    codes = np.asarray(network.categorical_codes)[rows]
+    columns = {material_id: CategoricalColumn(codes[:, i], vocab) for i, (material_id, vocab)
+               in enumerate(zip(network.categorical_ids, network.categorical_vocab, strict=True))
+               if material_id in DIRECTED_REGULATION_MATERIALS}
+    return directed_filtered(ColumnsOrEmpty(columns, len(rows), EMPTY_ROAD_CLASSES), len(rows))
 
 
 def travel_directions(network: RoadNetwork, features: MapFeatures) -> tuple[np.ndarray, np.ndarray]:

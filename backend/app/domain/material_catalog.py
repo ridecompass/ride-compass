@@ -285,6 +285,8 @@ def _landcover_description(cls: LandcoverClass) -> str:
 PEDESTRIAN_ROAD = RegulationKind.PEDESTRIAN_ROAD.value
 TRAFFIC_CLOSURE = RegulationKind.TRAFFIC_CLOSURE.value
 ONE_WAY_REGULATION = RegulationKind.ONE_WAY.value
+#: 向きを持つ規制の種類の材料のid。値は区間の向きごとに違い、区間（地図のフィーチャー・書き出しの行）の1つの値にならない。
+DIRECTED_REGULATION_MATERIALS = frozenset(kind.value for kind in DIRECTED_REGULATION_KINDS)
 
 
 #: コードが名指しで読む材料のid。カタログのキーにも同じ定数を使う——綴りを別々に書くと、

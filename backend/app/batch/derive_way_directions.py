@@ -56,7 +56,7 @@ WHERE x.divided
 #: `source_features`の全ソースが載る親表を毎回たどらせない。
 _WAY_FACTS = f"""
 CREATE TEMP TABLE _way_facts ON COMMIT DROP AS
-SELECT w.osm_way_id, w.geom, d.direction, w.highway, w.tags,
+SELECT w.osm_way_id, w.geom, d.direction, w.highway, w.tags->>'junction' AS junction,
        {dc.facts_sql("w", "d.direction")}
 FROM road_ways r
 JOIN ({direction_sql(_SOURCE_WAYS)}) d ON d.id = r.osm_way_id
@@ -67,8 +67,8 @@ JOIN {WAYS_SOURCE_SQL} w ON w.osm_way_id = r.osm_way_id
 def _insert_sql(named_gap_m: float, geometric_gap_m: float, bearing_tolerance_deg: float) -> str:
     return f"""
 INSERT INTO way_directions (osm_way_id, direction, divided)
-SELECT x.osm_way_id, {physical_direction_sql("x.direction", "x.highway", "x.tags", "x.divided")}, x.divided
-FROM (SELECT t.osm_way_id, t.direction, t.highway, t.tags,
+SELECT x.osm_way_id, {physical_direction_sql("x.direction", "x.highway", "x.junction", "x.divided")}, x.divided
+FROM (SELECT t.osm_way_id, t.direction, t.highway, t.junction,
              {dc.divided_sql("t", "_way_facts", named_gap_m, geometric_gap_m, bearing_tolerance_deg)} AS divided
       FROM _way_facts t) x
 """

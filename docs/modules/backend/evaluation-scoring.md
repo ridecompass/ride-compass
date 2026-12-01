@@ -58,7 +58,10 @@
   フィルタを足しても変わるのはこの辞書だけ。名前と説明は画面の設定の`road_classes.avoidance`の行（`domain/road_class_catalog.py: AvoidanceRowView`）に
   選べない行（`selectable`が偽・既定は「通らない」・鍵は`<HARD_FILTER_PROPERTY>.<名前>`）として、法の決まりの見出し（`heading`は地図の層
   「自転車の通行規制」のid）の下に並びの先頭で載せて配る。路面タイルは道の当たるフィルタの名前を焼き
-  （`domain/hard_filters.py: HARD_FILTER_PROPERTY`。判定は探索と同じ`hard_filter_column`）、地図は道路タブの「通らない」の色で塗る。フィルタは区分の宣言とは別に持つ——区分は管理DBで直せるが、
+  （`domain/hard_filters.py: HARD_FILTER_PROPERTY`。判定は探索と同じ`hard_filter_column`）、地図は縞で描く。
+  区間を片方の向きに通ってはいけない一方通行の逆向きは、向きの通行禁止（`domain/legal_rules.py: DIRECTED_PROHIBITED_RULES`）が持ち、
+  同じ「どれかのフィルタに当たる」の配列に、区間のその向きの行だけが入る。道路タブの行には載せず、路面タイルは縞でなく、生成が辿れる
+  向き（`domain/road_features.py: ONE_WAY_PROPERTY`）で示す。フィルタは区分の宣言とは別に持つ——区分は管理DBで直せるが、
   通れない道を外すことは直してはいけない。
   タグが無い道は除外しない（判断材料が無い区間まで一律に除外すると探索対象が過度に狭まるため、不明な場合は許可し費用の側へ委ねる）。
 - **道の区分ごとの避け方**: 除外の設定（管理DBの道の区分。`domain/road_classes.py: RoadClassDefinitions.avoidance_classifications`）が
