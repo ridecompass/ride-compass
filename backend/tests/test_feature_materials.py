@@ -23,7 +23,6 @@ from app.domain.material_catalog import (
     ELEVATION_GAIN_PER_KM,
     GRADIENT_PERCENT,
     HIGHWAY,
-    ONE_WAY_REGULATION,
     ONEWAY,
     PEDESTRIAN_ROAD,
 )
@@ -150,8 +149,7 @@ def test_a_time_paints_the_roads_a_timed_regulation_reaches_by_the_regulations_a
     regulations = NetworkRegulations(
         regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)), hit_way=np.array([10]), hit_segment=np.array([1]), hit_regulation=np.array([0]), hit_forward=np.full(1, HIT_BOTH_WAYS),
         slot_regulation=np.array([0]), slot_values=np.array([daytime.as_values()], dtype=np.int16))
-    network = road_network(_COORDINATES, _SEGMENTS, regulations=regulations,
-                           categorical={PEDESTRIAN_ROAD: lambda rows: [None] * len(rows.way)})
+    network = road_network(_COORDINATES, _SEGMENTS, regulations=regulations)
     definitions = road_classes({"k": classification({"closed": [fact_is(PEDESTRIAN_ROAD, BICYCLE_PROHIBITED)]})},
                                map_layers={"k": map_layer()})
 
@@ -201,8 +199,7 @@ def test_a_one_way_regulation_on_a_road_both_ways_carries_the_direction_it_leave
         slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16))
     network = road_network(_COORDINATES, _SEGMENTS, regulations=regulations,
                            numeric={ONEWAY: lambda rows: [1.0] * len(rows.way)},
-                           categorical={HIGHWAY: lambda rows: ["residential"] * len(rows.way),
-                                        ONE_WAY_REGULATION: lambda rows: [None] * len(rows.way)})
+                           categorical={HIGHWAY: lambda rows: ["residential"] * len(rows.way)})
 
     assert {key: value.get(ONE_WAY_PROPERTY) for key, value in _painted(network, road_classes({})).items()} == {
         "10-0": ONE_WAY_ALONG, "10-1": ONE_WAY_AGAINST, "20-0": None}
