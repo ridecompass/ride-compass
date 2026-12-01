@@ -19,7 +19,13 @@ from app.domain.attributes import CategoricalColumn
 from app.domain.feature_materials import FeatureMaterials
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
 from app.domain.legal_rules import SLOW_RULES, SLOW_ZONE_KEY
-from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, HIGHWAY, ONEWAY, PEDESTRIAN_ROAD
+from app.domain.material_catalog import (
+    ELEVATION_GAIN_PER_KM,
+    GRADIENT_PERCENT,
+    HIGHWAY,
+    ONEWAY,
+    PEDESTRIAN_ROAD,
+)
 from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_TILE_MAX_ZOOM
 from app.domain.road_features import (
     HIGHWAY_PROPERTY,
@@ -31,7 +37,7 @@ from app.domain.road_features import (
     road_surface_features,
 )
 from app.domain.road_network import rows_in_bbox
-from app.domain.road_network_build import NetworkRegulations
+from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
 from app.domain.time_zone import JST
 from app.domain.traffic_regulation import (
     BICYCLE_EXCEPTED,
@@ -141,10 +147,9 @@ def test_a_time_paints_the_roads_a_timed_regulation_reaches_by_the_regulations_a
     道10の区間がつながる。"""
     daytime = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
     regulations = NetworkRegulations(
-        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)), hit_way=np.array([10]), hit_segment=np.array([1]), hit_regulation=np.array([0]),
+        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)), hit_way=np.array([10]), hit_segment=np.array([1]), hit_regulation=np.array([0]), hit_forward=np.full(1, HIT_BOTH_WAYS),
         slot_regulation=np.array([0]), slot_values=np.array([daytime.as_values()], dtype=np.int16))
-    network = road_network(_COORDINATES, _SEGMENTS, regulations=regulations,
-                           categorical={PEDESTRIAN_ROAD: lambda rows: [None] * len(rows.way)})
+    network = road_network(_COORDINATES, _SEGMENTS, regulations=regulations)
     definitions = road_classes({"k": classification({"closed": [fact_is(PEDESTRIAN_ROAD, BICYCLE_PROHIBITED)]})},
                                map_layers={"k": map_layer()})
 
@@ -182,3 +187,19 @@ def test_a_one_way_road_carries_the_direction_the_route_can_follow():
         "10-1": {**road, ONE_WAY_PROPERTY: ONE_WAY_AGAINST},
         "20-0": {**road, HARD_FILTER_PROPERTY: "no_bicycle"},
     }
+
+
+def test_a_one_way_regulation_on_a_road_both_ways_carries_the_direction_it_leaves_open():
+    """物理では両方向に走れる道10に、一日中自転車も対象の一方通行が区間0は逆向き、区間1は道の向きを塞いで当たる。地図は、規制が
+    開けておく向きに山形を描く——物理の行だけで数えると両向きに見え、向きを載せない。"""
+    regulations = NetworkRegulations(
+        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.ONE_WAY)),
+        hit_way=np.array([10, 10]), hit_segment=np.array([0, 1]), hit_regulation=np.array([0, 0]),
+        hit_forward=np.array([0, 1]), slot_regulation=np.array([0]),
+        slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16))
+    network = road_network(_COORDINATES, _SEGMENTS, regulations=regulations,
+                           numeric={ONEWAY: lambda rows: [1.0] * len(rows.way)},
+                           categorical={HIGHWAY: lambda rows: ["residential"] * len(rows.way)})
+
+    assert {key: value.get(ONE_WAY_PROPERTY) for key, value in _painted(network, road_classes({})).items()} == {
+        "10-0": ONE_WAY_ALONG, "10-1": ONE_WAY_AGAINST, "20-0": None}

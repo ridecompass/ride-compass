@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 import numpy as np
 import pytest
 
-from app.domain.road_network_build import NetworkRegulations
+from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
 from app.domain.time_frames import StaleTimeFrameError, frame_start
 from app.domain.time_zone import JST
 from app.domain.timed_regulations import regulation_frames
@@ -31,7 +31,7 @@ def _network(*slots: RegulationSlot):
     return road_network(
         {1: (35.0, 139.0), 2: (35.0, 139.001)}, {(1, 0): (1, 2)},
         regulations=NetworkRegulations(
-            regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)), hit_way=np.array([1]), hit_segment=np.array([0]), hit_regulation=np.array([0]),
+            regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)), hit_way=np.array([1]), hit_segment=np.array([0]), hit_regulation=np.array([0]), hit_forward=np.full(1, HIT_BOTH_WAYS),
             slot_regulation=np.zeros(len(slots), dtype=np.int64),
             slot_values=np.array([slot.as_values() for slot in slots], dtype=np.int16).reshape(len(slots), len(SLOT_FIELDS))))
 

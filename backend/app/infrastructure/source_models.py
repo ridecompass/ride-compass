@@ -437,9 +437,19 @@ REGULATION_KIND_CODES: dict[str, RegulationKind] = {
     "4": RegulationKind.TRAFFIC_CLOSURE,
     "5": RegulationKind.TRAFFIC_CLOSURE,
     "8": RegulationKind.TRAFFIC_CLOSURE,
+    "11": RegulationKind.ONE_WAY,
 }
-#: 一方通行の共通規制種別コード。
-ONE_WAY_KIND = "11"
+
+#: 「指定・禁止方向の別コード」を説明書の逆に読む都道府県（配布の CSV の列「都道府県コード」。警察の番号で、配布の一覧の ID の
+#: JIS の都道府県コードとは違う——群馬は 11、埼玉は 12）。説明書では 1（禁止）は点の並びの逆が走れる向き、
+#: 2（指定）は点の並びが走れる向き（3.5.2・NO.24・NO.40）。群馬（11）は、OSM の普通の道の一方通行の向きと比べると 95% が逆で、
+#: 配布の中には向きを確かめる根拠が無い。JARTIC へ知らせて直れば外す（照合の履歴`regulation_matching_runs`の
+#: `osm_same_ways`・`osm_opposite_ways`が、外す時期の手がかり）。
+_REVERSED_DIRECTION_PREFECTURES = frozenset({"11"})
+_TRAVEL_ALONG_SQL = (
+    "(CASE attrs->>'指定・禁止方向の別コード' WHEN '2' THEN true WHEN '1' THEN false END)"
+    f" <> (attrs->>'都道府県コード' IN ({', '.join(map(repr, sorted(_REVERSED_DIRECTION_PREFECTURES)))}))"
+)
 
 #: 交通規制の条件の組の欄（`{i}`が組の番号）。中立の名前 → 配布の列の名前。
 _JARTIC_SLOT_COLUMNS = {
@@ -484,7 +494,8 @@ _DORMANT_CLOSURE_SQL = " AND ".join([
 ])
 
 
-#: JARTIC の交通規制（1件=1つの規制の線か面）。`kind`は共通規制種別コード、`is_area`は面の規制か、`prefecture`は配布の都道府県コード、`slots`は条件の組の
+#: JARTIC の交通規制（1件=1つの規制の線か面）。`kind`は共通規制種別コード、`is_area`は面の規制か、`prefecture`は配布の都道府県コード、
+#: `travel_along`は向きを持つ規制の走れる向きが線の点の並びの向きか（逆なら偽、別コードが読めなければ値が無い）、`slots`は条件の組の
 #: jsonb の配列（組ごとに`_JARTIC_SLOT_COLUMNS`と`_JARTIC_VEHICLE_COLUMNS`の名前の欄を持ち、空の欄は空文字列。
 #: `regulation_slots`が値へ読み替える）。配布の CSV の列の名前はここだけが名指す。
 #: 普段は効かない通行止めの書き方（`_DORMANT_CLOSURE_SQL`）の規制は出さない。
@@ -492,6 +503,7 @@ JARTIC_REGULATIONS_SOURCE_SQL = (
     "(SELECT natural_key AS regulation_id, attrs->>'共通規制種別コード' AS kind,"
     " attrs->>'点・線・面コード' = '3' AS is_area,"
     " attrs->>'都道府県コード' AS prefecture,"
+    f" {_TRAVEL_ALONG_SQL} AS travel_along,"
     f" jsonb_build_array({', '.join(_jartic_slot_sql(i) for i in _JARTIC_SLOTS)}) AS slots, geom"
     f" FROM {_TABLE} WHERE source = '{Source.JARTIC_REGULATION}' AND NOT ({_DORMANT_CLOSURE_SQL}))"
 )

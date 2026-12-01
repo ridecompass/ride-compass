@@ -14,11 +14,12 @@ from typing import Any
 import numpy as np
 import shapely
 
-from app.domain.attributes import EDGE_ROW_ARRAY_FIELDS, EdgeMaterialArrays
-from app.domain.material_catalog import MATERIAL_CATALOG
+from app.domain.attributes import EDGE_ROW_ARRAY_FIELDS, CategoricalColumn, EdgeMaterialArrays
+from app.domain.hard_filters import directed_filtered
+from app.domain.material_catalog import MATERIAL_CATALOG, ONEWAY
 from app.domain.road_network import RoadNetwork, positions_in
 from app.domain.geo import to_coordinate_units
-from app.domain.road_network_build import NetworkColumns, build_road_network, per_km, put, regulation_arrays
+from app.domain.road_network_build import NetworkColumns, build_road_network, one_way_rows, per_km, put, regulation_arrays
 from app.domain.search_graph import EDGE_VALUE_DTYPE, run_starts
 from app.domain.traffic import highway_rank, travel_allowed
 from app.domain.traffic_regulation import REGULATION_VOCABS
@@ -65,7 +66,7 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
     logger.info("道路網の材料を読みました 有向の区間=%d %.0f秒 %s", len(way), read_s - topology_s, memory_note())
 
     regulation_fields, regulation_codes = regulation_arrays(
-        np.asarray(way), np.asarray(segment), await repository.get_network_regulations())
+        np.asarray(way), np.asarray(segment), np.asarray(forward), await repository.get_network_regulations())
     for name, values in regulation_fields.items():
         put(columns, name, values)
     ids = materials.result()
@@ -74,6 +75,10 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
         column = ids["categorical_ids"].index(kind.value)
         columns["categorical_codes"][:, column] = codes
         vocab[column] = REGULATION_VOCABS[kind]
+    # 時刻で変わらない向きの通行禁止が片向きだけを塞ぐ区間は、地図の一方通行の材料でも一方通行にする（物理の向きに法規を重ねる）。
+    blocked = directed_filtered({kind.value: CategoricalColumn(codes, REGULATION_VOCABS[kind])
+                                 for kind, codes in regulation_codes.items()}, len(way))
+    columns["numeric_values"][one_way_rows(np.asarray(way), np.asarray(segment), blocked), ids["numeric_ids"].index(ONEWAY)] = 1
     network = build_road_network(columns, ordered, revision=revision, numeric_ids=ids["numeric_ids"],
                                  categorical_ids=ids["categorical_ids"], categorical_vocab=tuple(vocab),
                                  max_grade=tuning[MAX_PLAUSIBLE_GRADE_ID] / 100.0,

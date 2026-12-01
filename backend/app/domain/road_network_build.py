@@ -44,27 +44,42 @@ class NetworkRegulations:
     hit_way: np.ndarray
     hit_segment: np.ndarray
     hit_regulation: np.ndarray
+    #: 当たりの効く向き（`HIT_BOTH_WAYS`なら両向き、1なら道の形の向き、0ならその逆）。
+    hit_forward: np.ndarray
     slot_regulation: np.ndarray
     slot_values: np.ndarray  # (組, `domain/traffic_regulation.py: SLOT_FIELDS`)
 
     @classmethod
     def none(cls) -> "NetworkRegulations":
         empty = np.zeros(0, dtype=np.int64)
-        return cls(0, empty, empty, empty, empty, empty, np.zeros((0, len(SLOT_FIELDS)), dtype=np.int16))
+        return cls(0, empty, empty, empty, empty, empty, empty, np.zeros((0, len(SLOT_FIELDS)), dtype=np.int16))
 
 
-def regulation_arrays(edge_way_id: np.ndarray, edge_segment: np.ndarray, regulations: NetworkRegulations,
-                      ) -> tuple[dict[str, Any], dict[RegulationKind, np.ndarray]]:
+#: 両向きに効く当たり（`NetworkRegulations.hit_forward`）。
+HIT_BOTH_WAYS = -1
+
+
+def one_way_rows(edge_way_id: np.ndarray, edge_segment: np.ndarray, blocked: np.ndarray) -> np.ndarray:
+    """区間の行ごとに、区間の両向きの行のうち片向きの行だけが`blocked`の区間の行か。区間の行は道・区間の番号順。"""
+    _, owner, rows = np.unique(edge_key(edge_way_id, edge_segment), return_inverse=True, return_counts=True)
+    return ((np.bincount(owner, weights=blocked) == 1) & (rows == 2))[owner]
+
+
+def regulation_arrays(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_forward: np.ndarray,
+                      regulations: NetworkRegulations) -> tuple[dict[str, Any], dict[RegulationKind, np.ndarray]]:
     """`RoadNetwork`の規制の欄と、規制の種類ごとの材料の列の番号（`domain/traffic_regulation.py: REGULATION_VOCABS`。時刻で
-    変わらない組だけで決める）。区間の行は道・区間の番号順で、同じ区間の両向きの行が
-    同じ規制を持つ。"""
+    変わらない組だけで決める）。区間の行は道・区間の番号順で、当たりは区間の行のうち効く向きの行に付く。"""
     row_key = edge_key(edge_way_id, edge_segment)
     hit_key = edge_key(regulations.hit_way, regulations.hit_segment)
     low, high = np.searchsorted(row_key, hit_key, "left"), np.searchsorted(row_key, hit_key, "right")
     per_hit = high - low
     row = range_positions(low, per_hit)
+    hit = np.repeat(np.arange(len(hit_key)), per_hit)
+    wanted = np.asarray(regulations.hit_forward)[hit]
+    keep = (wanted == HIT_BOTH_WAYS) | (np.asarray(edge_forward)[row] == (wanted == 1))
+    row, hit = row[keep], hit[keep]
     order = np.argsort(row, kind="stable")
-    regulation = np.repeat(regulations.hit_regulation, per_hit)[order]
+    regulation = np.asarray(regulations.hit_regulation)[hit][order]
     count = np.bincount(row[order], minlength=len(row_key)).astype(np.int16)
     slot_count = np.bincount(regulations.slot_regulation, minlength=regulations.regulation_count).astype(np.int16)
     fields = {

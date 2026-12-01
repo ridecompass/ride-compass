@@ -30,12 +30,17 @@ from dataclasses import fields
 
 import numpy as np
 import pytest
+import shapely
+from shapely.geometry import LineString
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.batch import derive_cli
 from app.domain import elevation_profile, road_network_build
 from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
-from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG
+from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG, ONEWAY
+from app.batch.ingest import SourceRecord
+from app.domain.traffic_regulation import RegulationKind
+from app.infrastructure.source_models import REGULATION_KIND_CODES
 from app.domain.geo import COORDINATE_UNITS_PER_DEGREE, to_degrees
 from app.domain.road_network_build import per_km
 from app.domain.road_network import RoadNetwork, edge_shape
@@ -219,15 +224,15 @@ _SIGNAL_NODE = 3
 #: (道, 参照ノード列, タグ)。道500が道100とノード2で交わり、道100は2区間に切れる。
 _WAYS = (
     (100, [1, 2, 3], {"highway": "residential"}),
-    (200, [3, 4], {"highway": "primary", "oneway": "yes"}),
-    (300, [4, 5], {"highway": "residential", "oneway": "-1"}),
+    (200, [3, 4], {"highway": "primary_link", "oneway": "yes"}),
+    (300, [4, 5], {"highway": "secondary_link", "oneway": "-1"}),
     (400, [5, 9], {"highway": "residential"}),
     (500, [2, 6], {"highway": "tertiary"}),
 )
 
 
-async def _derive(ways=_WAYS) -> None:
-    """取込の入口から道とノードを入れ、派生の作り直しで区間と材料まで作る。作り直しが置いた道路網は消す。"""
+async def _derive(ways=_WAYS, regulations=()) -> None:
+    """取込の入口から道とノードと交通規制`regulations`を入れ、派生の作り直しで区間と材料まで作る。作り直しが置いた道路網は消す。"""
     async with raw_connection() as conn:
         await ingest_records("osm_node", [
             point_record(n, *_NODES[n], {"highway": "traffic_signals"} if n == _SIGNAL_NODE else None) for n in _INGESTED_NODES],
@@ -236,6 +241,7 @@ async def _derive(ways=_WAYS) -> None:
             way_record(way_id, [_NODES[n] for n in node_ids], node_ids, tags) for way_id, node_ids, tags in ways],
             conn=conn)
         await ingest_records("abr", [abr_prefecture_record("130001", "東京都", *_NODES[1])], conn=conn)
+        await ingest_records("jartic_regulation", list(regulations), conn=conn)
     assert await derive_cli.run(postgis_database_url()) == 0
     shutil.rmtree(road_network_store.ROOT)
 
@@ -280,11 +286,11 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
 
         # 区間の階級は道の種別の階級、頂点の階級は集まる区間の一番高い階級（入る区間も出る区間も数える）。
         assert dict(zip(network.edge_way_id.tolist(), network.edge_rank.tolist())) == {
-            100: highway_rank("residential"), 200: highway_rank("primary"), 300: highway_rank("residential"),
+            100: highway_rank("residential"), 200: highway_rank("primary_link"), 300: highway_rank("secondary_link"),
             500: highway_rank("tertiary")}
         assert dict(zip(network.node_osm_id.tolist(), network.node_max_rank.tolist())) == {
-            1: highway_rank("residential"), 2: highway_rank("tertiary"), 3: highway_rank("primary"),
-            4: highway_rank("primary"), 5: highway_rank("residential"), 6: highway_rank("tertiary")}
+            1: highway_rank("residential"), 2: highway_rank("tertiary"), 3: highway_rank("primary_link"),
+            4: highway_rank("primary_link"), 5: highway_rank("secondary_link"), 6: highway_rank("tertiary")}
 
         # 区間の形は区間の両端を結び、外接矩形は形を囲む。
         for row, (_, _, _, a, b) in enumerate(directed):
@@ -322,6 +328,24 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         if MATERIAL_CATALOG[network.numeric_ids[column]].per_km:
             read_values[:, position] = per_km(read_values[:, position], materials.distance_m)
     np.testing.assert_allclose(network.numeric_values[:, read], read_values, rtol=1e-6)
+
+
+@on_test_db
+async def test_a_one_way_regulation_all_day_for_bicycles_makes_the_segment_one_way_on_the_map(road_graph_engine):
+    """OSM では両方向の道500に、一日中普通自転車も対象の一方通行が当たると、地図の一方通行の材料はその区間の両向きの行で一方通行に
+    なる（地図は区間ごとに1つの値を出す）。規制の当たらない道は両方向のまま。"""
+    await _derive(regulations=[SourceRecord(
+        natural_key="one_way", geom_wkb=shapely.to_wkb(LineString([_NODES[2], _NODES[6]])),
+        attrs={"共通規制種別コード": next(c for c, kind in REGULATION_KIND_CODES.items() if kind is RegulationKind.ONE_WAY),
+               "点・線・面コード": "2", "都道府県コード": "13", "指定・禁止方向の別コード": "2"})])
+
+    await road_network_store.ensure_current(async_sessionmaker(road_graph_engine))
+    network = road_network_store.current()
+
+    oneway = network.numeric_values[:, network.numeric_ids.index(ONEWAY)]
+    assert {(int(way), bool(forward)): float(value) for way, forward, value
+            in zip(network.edge_way_id, network.edge_forward, oneway) if way in (100, 500)} == {
+        (100, True): 0.0, (100, False): 0.0, (500, True): 1.0, (500, False): 1.0}
 
 
 def _units(degrees: float) -> int:

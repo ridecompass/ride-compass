@@ -404,7 +404,7 @@ DIRECTION_RULES: tuple[tuple[str, str, str, int], ...] = tuple(
     for value, direction in values.items()
 )
 
-#: 車両の通行方向（自転車の例外のタグを読まない）。JARTIC の一方通行の規制が当たる道で、規制が自転車も対象なら自転車もこの向き。
+#: 車両の通行方向（自転車の例外のタグを読まない）。
 VEHICLE_DIRECTION_RULES: tuple[tuple[str, str, str, int], ...] = tuple(
     rule for rule in DIRECTION_RULES if rule[0] != _BICYCLE_ONEWAY_KEY)
 
@@ -422,12 +422,13 @@ def one_way_sql(direction: str) -> str:
     return f"{direction} <> {_quote(_DIRECTION_DEFAULT)}"
 
 
-def regulated_direction_sql(tagged: str, vehicle: str, bicycle_regulated: str) -> str:
-    """JARTIC の一方通行の規制を効かせた、自転車が辿れる向きのSQL式。`tagged`はタグの通行方向（`DIRECTION_RULES`）、
-    `vehicle`は車両の通行方向（`VEHICLE_DIRECTION_RULES`）、`bicycle_regulated`は道に当たった一方通行の規制が自転車も対象か
-    （当たらなければ NULL）。規制は車両が一方通行の道の自転車の扱いだけを決め、向きはタグのまま使い、両方向の道へ一方通行を足さない。"""
-    return (f"(CASE WHEN {bicycle_regulated} IS NULL OR NOT {one_way_sql(vehicle)} THEN {tagged}"
-            f" WHEN {bicycle_regulated} THEN {vehicle} ELSE {_quote(_DIRECTION_DEFAULT)} END)")
+def physical_direction_sql(tagged: str, highway: str, junction: str, divided: str) -> str:
+    """物理の造りで決まる通行方向のSQL式。片向きにしか走れない造りの道（上下線の片側`divided`・`*_link`・環状交差点）は
+    タグの通行方向`tagged`（`DIRECTION_RULES`）、ほかは両方向。`junction`はタグ`junction`の値。標識の一方通行は法規で、ここでは読まない。"""
+    junctions = ", ".join(map(_quote, sorted(_ONEWAY_JUNCTION_VALUES)))
+    return (f"(CASE WHEN {divided} OR {highway} LIKE '%\\_link'"
+            f" OR lower(btrim(coalesce({junction}, ''))) IN ({junctions}) THEN {tagged}"
+            f" ELSE {_quote(_DIRECTION_DEFAULT)} END)")
 
 
 def travel_allowed(direction: str) -> tuple[bool, bool]:

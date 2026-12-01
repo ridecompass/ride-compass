@@ -30,7 +30,7 @@ from app.domain.material_catalog import (
     material_value_sql,
 )
 from app.domain.region import BoundingBox
-from app.domain.road_network_build import NetworkRegulations
+from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.traffic_regulation import REGULATION_KINDS, SLOT_FIELDS, RegulationKind, RegulationSlot
 from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, STEEPEST_MIN_INTERVAL_ID, TURN_BEARING_DISTANCE_ID, require_tuning
@@ -263,7 +263,7 @@ class RoadGraphRepository:
             "SELECT regulation_id, kind FROM traffic_regulations ORDER BY regulation_id"))).all()
         index = {row.regulation_id: i for i, row in enumerate(regulations)}
         hits = (await self._session.execute(text(
-            "SELECT osm_way_id, segment_index, regulation_id FROM edge_traffic_regulations"
+            "SELECT osm_way_id, segment_index, regulation_id, forward FROM edge_traffic_regulations"
             " ORDER BY osm_way_id, segment_index, regulation_id"))).all()
         slots = (await self._session.execute(text(
             f"SELECT regulation_id, {', '.join(SLOT_FIELDS)} FROM traffic_regulation_slots ORDER BY regulation_id, slot"))).all()
@@ -273,6 +273,7 @@ class RoadGraphRepository:
             hit_way=np.array([row.osm_way_id for row in hits], dtype=np.int64),
             hit_segment=np.array([row.segment_index for row in hits], dtype=np.int64),
             hit_regulation=np.array([index[row.regulation_id] for row in hits], dtype=np.int64),
+            hit_forward=np.array([HIT_BOTH_WAYS if row.forward is None else int(row.forward) for row in hits], dtype=np.int8),
             slot_regulation=np.array([index[row.regulation_id] for row in slots], dtype=np.int64),
             slot_values=np.array([RegulationSlot(*row[1:]).as_values() for row in slots], dtype=np.int16).reshape(
                 -1, len(SLOT_FIELDS)),

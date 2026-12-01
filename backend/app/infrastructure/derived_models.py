@@ -34,6 +34,7 @@ from sqlalchemy import (
     Integer,
     SmallInteger,
     String,
+    UniqueConstraint,
     column,
     text,
     func,
@@ -48,7 +49,7 @@ from app.domain.landcover import PERCENT_CLASSES, landcover_key
 from app.domain.material_sql import sql_literals
 from app.domain.stop_place import BRAND_CHAIN_PREFIX, StopPlaceGroup
 from app.domain.traffic import DIRECTIONS, NODE_KINDS, POI_COUNT_KINDS, poi_count_column
-from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, RegulationKind
+from app.domain.traffic_regulation import DAY_CODES, DIRECTED_REGULATION_KINDS, MINUTES_PER_DAY, RegulationKind
 
 #: 数えた値は負にならない。0は数えた結果の「1つも無い」。
 #: 件数は小数を持つ——区間の端に乗るものは前後の区間が0.5ずつ持つ（`batch/derive_counts.py`）。
@@ -258,6 +259,8 @@ class TrafficRegulationRow(Base):
     __tablename__ = "traffic_regulations"
     __table_args__ = (
         _vocabulary_check("traffic_regulations", "kind", frozenset(kind.value for kind in RegulationKind)),
+        # 当たりの表が種類を写し、規制と種類の組を外部キーで指すための鍵。
+        UniqueConstraint("regulation_id", "kind", name="traffic_regulations_regulation_id_kind_key"),
         {"info": DERIVED},
     )
 
@@ -303,10 +306,20 @@ class EdgeTrafficRegulationRow(_EdgeKey, Base):
     """区間に当たった交通規制。区間と規制の組ごとに1行で、規制が当たった区間だけが行を持つ。"""
 
     __tablename__ = "edge_traffic_regulations"
-    __table_args__ = (_edge_key(__tablename__), {"info": DERIVED})
+    __table_args__ = (
+        _edge_key(__tablename__),
+        ForeignKeyConstraint(["regulation_id", "kind"], ["traffic_regulations.regulation_id", "traffic_regulations.kind"],
+                             ondelete="CASCADE", name="edge_traffic_regulations_regulation_fkey"),
+        CheckConstraint(f"(kind IN ({sql_literals(sorted(DIRECTED_REGULATION_KINDS))})) = (forward IS NOT NULL)",
+                        name="edge_traffic_regulations_forward_only_for_directed"),
+        {"info": DERIVED},
+    )
 
-    regulation_id: Mapped[str] = mapped_column(
-        String, ForeignKey("traffic_regulations.regulation_id", ondelete="CASCADE"), primary_key=True)
+    regulation_id: Mapped[str] = mapped_column(String, primary_key=True)
+    #: 規制の種類（`traffic_regulations.kind`の写し）。向きを持つ種類だけが`forward`を持つ。
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    #: 規制が効く向き。区間の形の向き（始点→終点）に通るときに効くなら真、逆に通るときなら偽。向きを持たない規制は両向きに効き、値が無い。
+    forward: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
 
 class RegulationMatchingRunRow(Base):
@@ -335,6 +348,10 @@ class RegulationMatchingRunRow(Base):
     #: 写した線の、選んだ区間と線の点の距離の最大（形のずれ。m）の中央値と90%点。写した線が無ければ NULL。
     deviation_p50_m: Mapped[float | None] = mapped_column(REAL, nullable=True)
     deviation_p90_m: Mapped[float | None] = mapped_column(REAL, nullable=True)
+    #: 向きを持つ種類の線を写した、物理で両方向の道のうち OSM が一方通行と書く道について、線の走れる向きが OSM と同じ・逆の
+    #: 規制と道の組の数。向きを持たない種類は値が無い。
+    osm_same_ways: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    osm_opposite_ways: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class WayDirectionRow(_WayKey, Base):

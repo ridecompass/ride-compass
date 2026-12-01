@@ -43,6 +43,9 @@ class RegulationKind(StrEnum):
     PEDESTRIAN_ROAD = "pedestrian_road"
     #: 通行止め（通行禁止・車両通行止め・歩行者等通行止め）。自転車も対象の組が効けば自転車も禁止。自転車を除く組は自転車に関わらない。
     TRAFFIC_CLOSURE = "traffic_closure"
+    #: 一方通行。走れる向きの逆の向きに通るときにだけ効く。自転車も対象の組が効けばその向きは自転車も禁止。自転車を除く組は
+    #: 自転車に関わらない。
+    ONE_WAY = "one_way"
 
 
 #: 道路網の配列の`regulation_kind`の番号の並び。
@@ -55,7 +58,10 @@ BICYCLE_EXCEPTED = "not_bicycle"
 REGULATION_LABELS: dict[RegulationKind, dict[str, str]] = {
     RegulationKind.PEDESTRIAN_ROAD: {BICYCLE_PROHIBITED: "規制中（自転車も通れない）", BICYCLE_EXCEPTED: "規制中（自転車は徐行で通れる）"},
     RegulationKind.TRAFFIC_CLOSURE: {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"},
+    RegulationKind.ONE_WAY: {BICYCLE_PROHIBITED: "規制中（自転車もこの向きに通れない）"},
 }
+#: 区間の片方の向きにだけ効く種類。ほかの種類は両向きに効く。
+DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset({RegulationKind.ONE_WAY})
 #: 道路網の配列が持つ、種類ごとの材料の語彙（0は値なし）。
 REGULATION_VOCABS: dict[RegulationKind, tuple[str | None, ...]] = {
     kind: (None, *labels) for kind, labels in REGULATION_LABELS.items()}

@@ -87,7 +87,8 @@ def test_each_kind_decides_its_material_from_the_active_slots():
 
     def values(slot_active):
         codes = regulation_codes(np.arange(4), *arrays, np.array(slot_active), slotless_active=True)
-        return {kind.value: [REGULATION_VOCABS[kind][code] for code in kind_codes.tolist()] for kind, kind_codes in codes.items()}
+        return {kind.value: [REGULATION_VOCABS[kind][code] for code in kind_codes.tolist()] for kind, kind_codes in codes.items()
+                if kind in (RegulationKind.PEDESTRIAN_ROAD, RegulationKind.TRAFFIC_CLOSURE)}
 
     pedestrian, closure = RegulationKind.PEDESTRIAN_ROAD.value, RegulationKind.TRAFFIC_CLOSURE.value
     assert values([False, False, False]) == {pedestrian: [None] * 4, closure: [None, BICYCLE_PROHIBITED, None, None]}

@@ -2,7 +2,9 @@
 
 線を一定の間隔の観測の点に細かくし、点ごとに探す半径の中の区間を近い順に候補にする。候補の点数は、点と区間の距離の
 正規分布（放射）と、隣の点の候補へ道路網の上を辿る道のりと点どうしの直線の距離の差の指数分布（遷移）で決め、Viterbi で
-一番よい並びを選ぶ。区間は両向きに辿れるとして扱う（向きを持たない規制を写すため）。
+一番よい並びを選ぶ。向きを持たない線（通行止め等）は、区間を両向きに辿れるとして写す。向きを持つ線（一方通行）は、点の並びの
+向きに辿り、区間は走れる向き（`Segment.forward`・`Segment.backward`）にだけ辿れるとして写す——上下線の片側のように片向きにしか
+走れない区間へは、その向きに沿う線だけが写り、反対向きの車線へは写らない。
 
 道路網の外の道（`LocalNetwork`の`others`。形だけを持ち、つながりは持たない）が、観測の点に一番近い道なら、その点は候補を
 持たないとして写さない——線がその道の上に描かれていても、照合は近くの道路網の道へ回り込ませて写してしまう。
@@ -44,20 +46,24 @@ class MatchParams:
 
 @dataclass(frozen=True)
 class Segment:
-    """局所の道路網の区間1本。`a`・`b`は形の始点・終点の頂点。"""
+    """局所の道路網の区間1本。`a`・`b`は形の始点・終点の頂点。`forward`・`backward`は、形の向き（`a`→`b`）・逆向きに走れるか
+    （向きを持つ線を写すときだけ読む）。"""
 
     key: Hashable
     xy: Sequence[tuple[float, float]]
     a: int
     b: int
+    forward: bool = True
+    backward: bool = True
 
 
 @dataclass(frozen=True)
 class Match:
     """線1本を写した結果。"""
 
-    #: 区間 → 線が掛かる長さ（m）。区間の途中で始まる・終わる所は、掛かる部分だけを数える。
-    covered_m: dict[Hashable, float]
+    #: (区間, 線が区間を辿った向き) → 線が掛かる長さ（m）。向きは、形の向きに辿れば真・逆なら偽で、向きを持たない線は None。
+    #: 区間の途中で始まる・終わる所は、掛かる部分だけを数える。
+    covered_m: dict[tuple[Hashable, bool | None], float]
     #: 選んだ候補と観測の点の距離の最大（m）。候補のある点が無ければ None。
     deviation_m: float | None
 
@@ -70,8 +76,9 @@ def _densify(xy: Sequence[tuple[float, float]], step_m: float) -> np.ndarray:
     return np.asarray(points, dtype=float)
 
 
-#: 候補1つ（区間の番号, 形の上の位置 m, 観測の点との距離 m）。
-_Candidate = tuple[int, float, float]
+#: 候補1つ（区間の番号, 形の上の位置 m, 観測の点との距離 m, 辿る向き）。向きは、形の向きに辿るなら1・逆なら-1・向きを持たない
+#: 線なら0。
+_Candidate = tuple[int, float, float, int]
 
 
 class LocalNetwork:
@@ -85,17 +92,23 @@ class LocalNetwork:
         self.lines = np.array([shapely.LineString(s.xy) for s in self.segments], dtype=object)
         self.lengths = shapely.length(self.lines)
         self.tree = shapely.STRtree(self.lines)
-        self.adjacency: dict[int, list[tuple[int, float, int]]] = {}
+        #: 頂点 → (隣の頂点, 区間の長さ, 区間の番号, 辿る向き（形の向きなら1・逆なら-1）, その向きに走れるか)。
+        self.adjacency: dict[int, list[tuple[int, float, int, int, bool]]] = {}
         for index, segment in enumerate(self.segments):
             length = float(self.lengths[index])
-            self.adjacency.setdefault(segment.a, []).append((segment.b, length, index))
-            self.adjacency.setdefault(segment.b, []).append((segment.a, length, index))
-        self._reached: dict[tuple[int, float], dict[int, float]] = {}
+            self.adjacency.setdefault(segment.a, []).append((segment.b, length, index, 1, segment.forward))
+            self.adjacency.setdefault(segment.b, []).append((segment.a, length, index, -1, segment.backward))
+        self._reached: dict[tuple[int, float, bool], dict[int, float]] = {}
 
-    def _candidates(self, points: np.ndarray, radius_m: float) -> list[list[_Candidate]]:
-        found: list[list[_Candidate]] = [[] for _ in range(len(points))]
+    def _steps(self, node: int, directed: bool) -> list[tuple[int, float, int, int, bool]]:
+        """頂点`node`から辿れる区間。向きを持つ線では、走れる向きだけ。"""
+        steps = self.adjacency.get(node, [])
+        return [step for step in steps if step[4]] if directed else steps
+
+    def _candidates(self, points: np.ndarray, radius_m: float, directed: bool) -> list[list[_Candidate]]:
+        found: list[list[tuple[int, float, float]]] = [[] for _ in range(len(points))]
         if not self.segments:
-            return found
+            return [[] for _ in found]
         geoms = np.asarray(shapely.points(points), dtype=object)
         point_index, line_index = self.tree.query(geoms, predicate="dwithin", distance=radius_m)
         distances = np.asarray(shapely.distance(geoms[point_index], self.lines[line_index]))
@@ -107,11 +120,19 @@ class LocalNetwork:
             other_point, other_index = self.others_tree.query(geoms, predicate="dwithin", distance=radius_m)
             np.minimum.at(nearest_other, other_point, shapely.distance(geoms[other_point], self.others[other_index]))
         layers = [sorted(layer, key=lambda c: c[2])[:MAX_CANDIDATES] for layer in found]
-        return [layer if layer and layer[0][2] <= nearest_other[p] else [] for p, layer in enumerate(layers)]
+        return [[(i, pos, d, way) for i, pos, d in layer for way in self._ways(i, directed)]
+                if layer and layer[0][2] <= nearest_other[p] else [] for p, layer in enumerate(layers)]
 
-    def _distances(self, source: int, limit: float) -> dict[int, float]:
+    def _ways(self, index: int, directed: bool) -> tuple[int, ...]:
+        """区間`index`を辿る向きの候補。"""
+        if not directed:
+            return (0,)
+        segment = self.segments[index]
+        return (*((1,) if segment.forward else ()), *((-1,) if segment.backward else ()))
+
+    def _distances(self, source: int, limit: float, directed: bool) -> dict[int, float]:
         """頂点`source`から、道のり`limit`までに届く頂点への道のり。"""
-        key = (source, limit)
+        key = (source, limit, directed)
         if key in self._reached:
             return self._reached[key]
         dist = {source: 0.0}
@@ -120,7 +141,7 @@ class LocalNetwork:
             d, node = heapq.heappop(heap)
             if d > dist[node]:
                 continue
-            for other, length, _ in self.adjacency.get(node, ()):
+            for other, length, _, _, _ in self._steps(node, directed):
                 nd = d + length
                 if nd <= limit and nd < dist.get(other, math.inf):
                     dist[other] = nd
@@ -128,23 +149,38 @@ class LocalNetwork:
         self._reached[key] = dist
         return dist
 
+    def _exits(self, candidate: _Candidate) -> tuple[tuple[int, float], ...]:
+        """候補から区間を出る頂点と、そこまでの道のり。向きを持つ候補は、辿る向きの先の頂点だけ。"""
+        index, pos, _, way = candidate
+        segment, rest = self.segments[index], float(self.lengths[index]) - pos
+        return {0: ((segment.a, pos), (segment.b, rest)), 1: ((segment.b, rest),), -1: ((segment.a, pos),)}[way]
+
+    def _entries(self, candidate: _Candidate) -> tuple[tuple[int, float], ...]:
+        """候補の区間へ入る頂点と、そこから候補までの道のり。向きを持つ候補は、辿る向きの手前の頂点だけ。"""
+        index, pos, _, way = candidate
+        segment, rest = self.segments[index], float(self.lengths[index]) - pos
+        return {0: ((segment.a, pos), (segment.b, rest)), 1: ((segment.a, pos),), -1: ((segment.b, rest),)}[way]
+
     def _route(self, a: _Candidate, b: _Candidate, limit: float) -> tuple[float, int | None, int | None]:
-        """候補`a`から`b`へ道路網の上を辿る道のりと、`a`の区間を出た頂点・`b`の区間へ入った頂点（同じ区間の中なら None）。"""
-        (ia, pa, _), (ib, pb, _) = a, b
-        if ia == ib:
+        """候補`a`から`b`へ道路網の上を辿る道のりと、`a`の区間を出た頂点・`b`の区間へ入った頂点（同じ区間の中なら None）。
+        向きを持つ候補は、辿る向きに進む道筋だけを辿り、同じ区間の上で向きを変えない（線の端が区間の端に乗ると、そこで折り返す
+        道筋が遠回りにならず、区間を両向きに辿ったことになる）。"""
+        (ia, pa, _, way_a), (ib, pb, _, way_b) = a, b
+        if ia == ib and way_a != way_b:
+            return math.inf, None, None
+        if ia == ib and (way_a == 0 or (pb - pa) * way_a >= 0):
             return abs(pb - pa), None, None
-        sa, sb = self.segments[ia], self.segments[ib]
         best: tuple[float, int | None, int | None] = (math.inf, None, None)
-        for node_a, off_a in ((sa.a, pa), (sa.b, float(self.lengths[ia]) - pa)):
-            dist = self._distances(node_a, limit)
-            for node_b, off_b in ((sb.a, pb), (sb.b, float(self.lengths[ib]) - pb)):
+        for node_a, off_a in self._exits(a):
+            dist = self._distances(node_a, limit, way_a != 0)
+            for node_b, off_b in self._entries(b):
                 total = off_a + dist.get(node_b, math.inf) + off_b
                 if total < best[0]:
                     best = (total, node_a, node_b)
         return best
 
-    def _path(self, start: int, end: int, limit: float) -> list[int]:
-        """頂点`start`から`end`への一番短い道筋の区間の番号の並び。"""
+    def _path(self, start: int, end: int, limit: float, directed: bool) -> list[tuple[int, int]]:
+        """頂点`start`から`end`への一番短い道筋の、区間の番号と辿る向き（形の向きなら1・逆なら-1）の並び。"""
         dist, prev = {start: 0.0}, {}
         heap = [(0.0, start)]
         while heap:
@@ -153,23 +189,23 @@ class LocalNetwork:
                 break
             if d > dist[node]:
                 continue
-            for other, length, index in self.adjacency.get(node, ()):
+            for other, length, index, way, _ in self._steps(node, directed):
                 nd = d + length
                 if nd <= limit and nd < dist.get(other, math.inf):
-                    dist[other], prev[other] = nd, (node, index)
+                    dist[other], prev[other] = nd, (node, index, way)
                     heapq.heappush(heap, (nd, other))
         path, node = [], end
         while node != start:
-            node, index = prev[node]
-            path.append(index)
+            node, index, way = prev[node]
+            path.append((index, way))
         return path
 
-    def match(self, xy: Sequence[tuple[float, float]], params: MatchParams) -> Match:
-        """線`xy`（局所の平面の m の頂点の並び）を写す。"""
+    def match(self, xy: Sequence[tuple[float, float]], params: MatchParams, *, directed: bool = False) -> Match:
+        """線`xy`（局所の平面の m の頂点の並び）を写す。`directed`なら、向きを持つ線として点の並びの向きに辿る。"""
         points = _densify(xy, params.step_m)
-        layers = self._candidates(points, params.radius_m)
+        layers = self._candidates(points, params.radius_m, directed)
         kept = [i for i, layer in enumerate(layers) if layer]
-        covered: dict[int, tuple[float, float]] = {}
+        covered: dict[tuple[int, int], tuple[float, float]] = {}
         deviation: float | None = None
         piece: list[int] = []
         scores: list[list[float]] = []
@@ -180,7 +216,8 @@ class LocalNetwork:
 
         def close() -> None:
             nonlocal deviation
-            if not piece:
+            # 向きを持つ線で点1つだけの並びは、どちら向きに辿ったかを示さない（走れない向きの線は、点ごとに切れて残る）。
+            if not piece or (directed and len(piece) < 2):
                 return
             j = int(np.argmax(scores[-1]))
             chosen = [j]
@@ -193,19 +230,19 @@ class LocalNetwork:
             links.reverse()
             picks = [layers[point][j] for point, j in zip(piece, chosen)]
             deviation = max(deviation or 0.0, max(c[2] for c in picks))
-            for k, (index, pos, _) in enumerate(picks):
+            for k, (index, pos, _, way) in enumerate(picks):
                 segment = self.segments[index]
                 ends = [pos]
                 for node in (links[k - 1][1] if k > 0 else None, links[k][0] if k < len(links) else None):
                     if node is not None:
                         ends.append(0.0 if node == segment.a else float(self.lengths[index]))
-                _cover(covered, index, min(ends), max(ends))
+                _cover(covered, (index, way), min(ends), max(ends))
             for k, (exit_node, entry_node) in enumerate(links):
                 if exit_node is None or entry_node is None or exit_node == entry_node:
                     continue
                 straight = float(np.hypot(*(points[piece[k + 1]] - points[piece[k]])))
-                for index in self._path(exit_node, entry_node, straight * _DETOUR_RATIO + _DETOUR_EXTRA_M):
-                    _cover(covered, index, 0.0, float(self.lengths[index]))
+                for index, way in self._path(exit_node, entry_node, straight * _DETOUR_RATIO + _DETOUR_EXTRA_M, directed):
+                    _cover(covered, (index, way if directed else 0), 0.0, float(self.lengths[index]))
 
         for point in kept:
             layer = layers[point]
@@ -237,12 +274,13 @@ class LocalNetwork:
             scores.append(row_scores)
             back.append(row_back)
         close()
-        return Match({self.segments[i].key: hi - lo for i, (lo, hi) in covered.items()}, deviation)
+        return Match({(self.segments[i].key, None if way == 0 else way > 0): hi - lo
+                      for (i, way), (lo, hi) in covered.items()}, deviation)
 
 
-def _cover(covered: dict[int, tuple[float, float]], index: int, lo: float, hi: float) -> None:
-    """区間`index`の掛かる範囲を、形の上の位置`lo`〜`hi`まで広げる。"""
-    if index in covered:
-        old_lo, old_hi = covered[index]
+def _cover(covered: dict[tuple[int, int], tuple[float, float]], at: tuple[int, int], lo: float, hi: float) -> None:
+    """区間と辿る向き`at`の掛かる範囲を、形の上の位置`lo`〜`hi`まで広げる。"""
+    if at in covered:
+        old_lo, old_hi = covered[at]
         lo, hi = min(lo, old_lo), max(hi, old_hi)
-    covered[index] = (lo, hi)
+    covered[at] = (lo, hi)

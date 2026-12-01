@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.attributes import CategoricalColumn
 from app.domain.feature_materials import FeatureMaterials
 from app.domain.map_display import DERIVED_DATABASE_ATTRIBUTIONS
-from app.domain.material_catalog import MATERIAL_CATALOG, material_array_columns
+from app.domain.material_catalog import DIRECTED_REGULATION_MATERIALS, MATERIAL_CATALOG, material_array_columns
 from app.domain import road_features
 from app.domain.road_features import MapFeatures, edge_features, feature_lines, feature_materials
 from app.domain.road_network import RoadNetwork
@@ -44,9 +44,10 @@ logger = logging.getLogger("ridecompass.derived_database")
 #: （testing.md「確かめる高さ」の (c)）。
 ROOT = DATA_DIR / "derived_database"
 
-#: 書き出す材料（道路網の配列が持つ全材料。値は道路網の配列のフィーチャーの値で、地図とルートが読むのと同じ）。行は区間で塗る
+#: 書き出す材料（道路網の配列が持つ材料のうち、区間の1つの値になるもの。値は道路網の配列のフィーチャーの値で、地図とルートが読むのと同じ）。行は区間で塗る
 #: ズームの地図のフィーチャー（`domain/road_features.py: map_features`）で、地図と同じ単位・形にする。
-DERIVED_DATABASE_MATERIAL_IDS = tuple(sorted(material_id for ids in material_array_columns() for material_id in ids))
+DERIVED_DATABASE_MATERIAL_IDS = tuple(sorted(material_id for ids in material_array_columns() for material_id in ids
+                                             if material_id not in DIRECTED_REGULATION_MATERIALS))
 COLUMNS = ("osm_way_id", "segment_index", "length_m", "name", "ref", *DERIVED_DATABASE_MATERIAL_IDS, "geometry_wkt")
 DATA_FILE = "roads.csv"
 README_FILE = "README.txt"

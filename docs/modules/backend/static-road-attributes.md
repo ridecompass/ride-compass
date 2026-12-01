@@ -210,8 +210,8 @@ LATEST_SUCCEEDED_RUNS_SQL`）を、そうでなければ前回の記録を、段
 | `derive_counts.py` | 区間に付く数の値（事故・停止要因・交差点。`edge_counts`） |
 | `derive_elevation.py` | 標高のタイルを区間を等しい刻みに分けた点で引き、間引いた区間の標高の断面にする（`derive_elevation.py: edge_elevation`） |
 | `derive_landcover.py` | 土地被覆の画像を区間の周りの帯で数え、区間の土地被覆の割合にする（`derive_landcover.py: edge_landcover`） |
-| `derive_traffic_regulations.py` | 交通規制（歩行者用道路・通行止め。種類は`domain/traffic_regulation.py: RegulationKind`で、配布の共通規制種別コードの読み替えは`infrastructure/source_models.py: REGULATION_KIND_CODES`）と条件の組（`traffic_regulations`・`traffic_regulation_slots`。時間・曜日・期間と除外を畳まずに持つ）と、規制が当たる区間（`edge_traffic_regulations`）と、当て方の質の履歴（`regulation_matching_runs`。作り直しの世代・都道府県・種類ごとの線の数・どの区間にも当たらなかった線の数・形のずれの中央値と90%点。前の世代の行を`public`の表から写してから今回の行を足す）。線の規制は、区間を両向きに辿る隠れマルコフモデルの照合（`domain/map_matching.py: LocalNetwork`）で区間の並びへ写し、線が掛かる長さが区間の長さと線の長さの短い方の一定の割合以上の区間へ当てる（長い区間の途中だけの規制も区間を通り抜けられなくするので当て、長い線の端が交差点の先の区間へ少しはみ出しただけの区間には当てない）。線の点に一番近い道が道路網の外の道（駐車場の通路・構内の道・歩道・歩行者用の通り等。地上に別の道として無いものと車道沿いの歩道・横断歩道は除く。`infrastructure/source_models.py: OFF_NETWORK_WAYS_SQL`）なら、その点は写さない（規制はそうした道の上にも掛かり、照合がその道を知らないと近くの道路網の道を塞ぐ）。線は外接矩形の中心で升目に分け、升目ごとに周りの区間と道路網の外の道を1回ずつ読んで写す。写した区間が上下線の片側の道（`way_directions.divided`。だから段は向きの段のあとに流れる）なら、上下線の判定と同じ相方の条件（`domain/divided_carriageway.py: named_partner_sql`・`domain/divided_carriageway.py: geometric_partner_sql`）に当たる道の区間で、中点が相方を探す距離の中にあるものにも当てる（規制の線が上下線の片側にだけ沿っていても、規制は道路の両側に効く）。面の規制は、区間の長さのうち同じ割合以上が面の中にある区間へ当てる。「その他」の車両だけを除いていつでも全部の車両に効くと書かれた通行止めは、生データの副問い合わせ（`infrastructure/source_models.py: JARTIC_REGULATIONS_SOURCE_SQL`）が出さない（普段は効かない規制（災害時の交通規制等）の書き方と読み、当てると広い範囲の道を自転車も通れなくする。一方通行・歩行者用道路は、同じ書き方でも普段の規制でありうるので出す）。割合と照合の値は較正値（`domain/tuning.py: REGULATION_EDGE_SHARE_ID`・`domain/tuning.py: REGULATION_MATCH_RADIUS_ID`・`domain/tuning.py: REGULATION_MATCH_STEP_ID`・`domain/tuning.py: REGULATION_MATCH_SIGMA_ID`・`domain/tuning.py: REGULATION_MATCH_BETA_ID`）。1つの区間に2つ以上が当たれば全部を持つ。値はOSMのデータを含まない層（[外部データソースの利用条件](../../architecture/data-sources.md)「OSM から作った値と独自の層」）で、条件の組は配布の規制の値だけから決め、区間の形と長さは当てる区間を決める参照にだけ使う |
-| `derive_way_directions.py` | 道1本の性質（通行方向・上下線分離。`way_directions`）。道ごとに1行を書く。通行方向はタグと JARTIC の一方通行の規制から決める（下の「通行方向の解決」） |
+| `derive_traffic_regulations.py` | 交通規制（歩行者用道路・通行止め・一方通行等。種類は`domain/traffic_regulation.py: RegulationKind`で、配布の共通規制種別コードの読み替えは`infrastructure/source_models.py: REGULATION_KIND_CODES`）と条件の組（`traffic_regulations`・`traffic_regulation_slots`。時間・曜日・期間と除外を畳まずに持つ）と、規制が当たる区間（`edge_traffic_regulations`）と、当て方の質の履歴（`regulation_matching_runs`。作り直しの世代・都道府県・種類ごとの線の数・どの区間にも当たらなかった線の数・形のずれの中央値と90%点と、向きを持つ種類では、物理で両方向の道のうち OSM が一方通行と書く道に写った線の走れる向きが OSM と同じ・逆の規制と道の組の数（逆が多い都道府県は警告のログで知らせ、照合の結果は書き換えない）。前の世代の行を`public`の表から写してから今回の行を足す）。線の規制は、隠れマルコフモデルの照合（`domain/map_matching.py: LocalNetwork`）で区間の並びへ写し（向きを持たない規制は区間を両向きに辿り、一方通行は線の走れる向きに沿って、区間を物理の通行方向に走れる向きにだけ辿り、当たりに効く向き（`edge_traffic_regulations.forward`）を持つ）、線が掛かる長さが区間の長さと線の長さの短い方の一定の割合以上の区間へ当てる（長い区間の途中だけの規制も区間を通り抜けられなくするので当て、長い線の端が交差点の先の区間へ少しはみ出しただけの区間には当てない）。線の点に一番近い道が道路網の外の道（駐車場の通路・構内の道・歩道・歩行者用の通り等。地上に別の道として無いものと車道沿いの歩道・横断歩道は除く。`infrastructure/source_models.py: OFF_NETWORK_WAYS_SQL`）なら、その点は写さない（規制はそうした道の上にも掛かり、照合がその道を知らないと近くの道路網の道を塞ぐ）。線は外接矩形の中心で升目に分け、升目ごとに周りの区間と道路網の外の道を1回ずつ読んで写す。向きを持たない規制で写した区間が上下線の片側の道（`way_directions.divided`。だから段は向きの段のあとに流れる）なら、上下線の判定と同じ相方の条件（`domain/divided_carriageway.py: named_partner_sql`・`domain/divided_carriageway.py: geometric_partner_sql`）に当たる道の区間で、中点が相方を探す距離の中にあるものにも当てる（規制の線が上下線の片側にだけ沿っていても、規制は道路の両側に効く）。面の規制は、区間の長さのうち同じ割合以上が面の中にある区間へ当てる。「その他」の車両だけを除いていつでも全部の車両に効くと書かれた通行止めは、生データの副問い合わせ（`infrastructure/source_models.py: JARTIC_REGULATIONS_SOURCE_SQL`）が出さない（普段は効かない規制（災害時の交通規制等）の書き方と読み、当てると広い範囲の道を自転車も通れなくする。一方通行・歩行者用道路は、同じ書き方でも普段の規制でありうるので出す）。割合と照合の値は較正値（`domain/tuning.py: REGULATION_EDGE_SHARE_ID`・`domain/tuning.py: REGULATION_MATCH_RADIUS_ID`・`domain/tuning.py: REGULATION_MATCH_STEP_ID`・`domain/tuning.py: REGULATION_MATCH_SIGMA_ID`・`domain/tuning.py: REGULATION_MATCH_BETA_ID`）。1つの区間に2つ以上が当たれば全部を持つ。値はOSMのデータを含まない層（[外部データソースの利用条件](../../architecture/data-sources.md)「OSM から作った値と独自の層」）で、条件の組は配布の規制の値だけから決め、区間の形と長さは当てる区間を決める参照にだけ使う |
+| `derive_way_directions.py` | 道1本の性質（通行方向・上下線分離。`way_directions`）。道ごとに1行を書く。通行方向は物理の造りとタグから決める（下の「通行方向の解決」） |
 | `derive_addresses.py` | 住所の区画`address_areas`・鍵・街区と地番（道の網を読まない。[地点の検索](place-search.md)「住所の区画の表」） |
 | `derive_places.py` | 地点`places`（道の網もほかの段の表も読まない。地点の辺りに小地域の境界の生データを読む） |
 
@@ -357,7 +357,7 @@ OpenStreetMapの寺社の分類は、伝統的な寺社と新しい宗教団体�
 値の列はNULLとして読まれる。表の中でNULLを持つのは、値の出た行の一部の列だけ（標高のある区間に勾配として数える点の間が無いとき等）。
 作り直しは表ごと入れ替え、流さない段は入力（書く表の列を含む）が前回と同じ段だけなので（上の「派生」）、入れ替えた後のNULLは
 「計算した結果、値が無い」で、「まだ計算していない」とは見分けない。
-交通規制の表は規制が当たった区間だけが行を持ち、行が無いことは規制が無いことを表す（材料の欠損ではない）。自転車も対象の列は、当たった規制のどれも普通自転車を対象にしないときNULLになる。
+交通規制の表は規制が当たった区間だけが行を持ち、行が無いことは規制が無いことを表す（材料の欠損ではない）。自転車も対象の列は、当たった規制のどれも普通自転車を対象にしないときNULLになる。当たりの効く向きの列（`edge_traffic_regulations.forward`）は、向きを持たない種類の当たりでNULL（両向きに効く）になる。
 有効画素が足りない区間（ラスタが覆っていない・雲に覆われていた・タイルが1枚も無い）は土地被覆の行を持たず、道は、割合を持つ区間が
 1本も無ければ行を持たない。行のある区間・道は、有効画素が正で割合を全部持ち、合計が100であることを表の制約
 （`derived_models.py: _landcover_checks`）が守るので、読み手は有効画素がNULLかだけで割合の有無を決める。区間の標高は
@@ -398,22 +398,10 @@ OpenStreetMapの寺社の分類は、伝統的な寺社と新しい宗教団体�
 （`derived_models.py: _vocabulary_check`。ノードの種別`node_kinds.kind`も`traffic.py: NODE_KINDS`から同じく作る）。
 段はSQLで直接書くため、宣言の外の値を止められるのはこの制約だけである。
 
-**JARTIC の一方通行の規制が当たる道は、自転車を除く規制かで決める**（`traffic.py: regulated_direction_sql`）。規制の配布は
-向きを持つが道の形の向きと結べないので、向きはタグのまま使い、規制からは自転車が対象かだけを取る。
-
-- 規制は線の周りの帯（`derive_way_directions.py: place_regulations`・`derive_way_directions.py: EDGES_HIT_SQL`。帯の半幅と、
-  区間と線の向きの差の上限は較正値`domain/tuning.py: REGULATION_LINE_HALF_WIDTH_ID`・`domain/tuning.py: REGULATION_MAX_ANGLE_ID`）で
-  区間へ当て、効かせる規制の区間の長さが道の長さの割合（区間へ当てる割合と同じ較正値
-  `domain/tuning.py: REGULATION_EDGE_SHARE_ID`）以上の道にだけ効かせる。交差点の先へはみ出した規制で、横の道の向きを決めない。
-- 自転車を除く規制は、線の同じ所（道を線へ写した範囲が重なる所）に別の道も当たるなら、どの道の規制か決められないので
-  その道へ効かせない（並んで走る側道・反対側の車線を、自転車が逆向きに辿れることにしない）。見送った規制は、上の割合にも数えない。
-  交差点で切れて縦に続く道は、線の同じ所に重ならないので見送らない。自転車も対象の規制は、並ぶ道のどちらにも効かせる（一方向にするだけで逆走させない）。
-- 規制が効く道の向きは、`oneway:bicycle`を除いたタグの向き（車両の向き。`traffic.py: VEHICLE_DIRECTION_RULES`）で決める。
-  車両の向きが両方向の道には、規制があっても一方通行を足さない。
-- 道に効かせる規制のどれかが自転車も対象なら、一方向にする（`oneway:bicycle=no`のタグがあっても）。全部が自転車を除くなら両方向にする。
-  時間つきの規制は、条件の組の全部が自転車を除くときだけ除くとみなす（`traffic_regulation.py: excepts_bicycles`）——時刻を持たない列なので、
-  一度でも逆走できない時間帯がある道は一方向に倒す。
-- 上下線の判定（下の節）は、規制を効かせる前のタグの向きで行う。規制の当て違いで上下線の判定を変えない。
+**`way_directions.direction`は物理の造りで決まる通行方向で、標識の一方通行を読まない**（`traffic.py: physical_direction_sql`）。
+片向きにしか走れない造りの道（上下線の片側・`*_link`・環状交差点）は上のタグの向き、ほかは両方向にする。OSM の`oneway`は
+物理と法規を混ぜて書くので、標識の一方通行は JARTIC の規制として交通規制の段が区間の当たりに向きつきで持ち、探索は通る時刻に
+効く規制で、効く向きだけを外す。上下線の判定（下の節）は、物理へ絞る前のタグの向きで行う。
 
 ### 上下線が分かれた道の片側か（`way_directions.divided`）
 
@@ -549,7 +537,7 @@ OSMは中央分離帯のある道路の上下線を別々のwayとして持ち�
 の効き方の数だけに分かれる。
 
 路面タイルは、地図の線の層の値と0次ハードフィルタの名前のほかに、一方通行の道に生成が辿れる向き（`domain/road_features.py:
-ONE_WAY_PROPERTY`。道路網の配列の有向の行から決め、上下線の片側と0次ハードフィルタの道には載せない）と、道の種別
+ONE_WAY_PROPERTY`。道路網の配列の有向の行のうち、時刻で変わらず自転車も対象の一方通行が塞ぐ行を除いた行から決め、上下線の片側と0次ハードフィルタの道には載せない）と、道の種別
 （`domain/road_features.py: HIGHWAY_PROPERTY`。地図が背景の地図の道の幅を引く）を焼く。引いたズームで道をつなぐとき、走れる向きを
 持つ道は線の向きを保ってつなぐ（`infrastructure/road_tile_sql.py: ROAD_SURFACE_TILE_MVT_SQL`）。
 
@@ -739,7 +727,7 @@ PBF取込時にしか変わらないため、再訪時の同一タイル再取�
 | `attributes.py` | `attributes.py: ElevationAttribute`（同じ地形を逆方向に走った値も自分で導く`attributes.py: reversed_as`）・DBと道路網の置き場が運ぶ材料の配列（`attributes.py: EdgeMaterialArrays`）と、静的スコア行列を組む入力（`attributes.py: EdgeMaterialColumns`）と標高計算のSQL（[elevation.md](elevation.md)が主に扱う） |
 | `stop_place.py` | 立ち寄り先の群（`stop_place.py: StopPlaceGroup`。点のタイルの属性`stop_place.py: group`の値）・文化財の所有者から寺社を見分ける語と式・寺社をまとめる距離（`stop_place.py: TEMPLE_SHRINE_SUFFIXES`・`stop_place.py: temple_shrine_owner_sql`・較正値`place.heritage_merge_radius_m`等）・Overtureの分類の語から群への表と式（`stop_place.py: OVERTURE_GROUP_WORDS`・`stop_place.py: overture_group_sql`）・同じ店をまとめる距離とチェーンの見分け方（較正値`place.chain_merge_radius_m`・`stop_place.py: CHAIN_WORDS`・`stop_place.py: chain_text_sql`・`stop_place.py: chain_sql`）・群の決め直し（`stop_place.py: CONVENIENCE_CHAINS`・`stop_place.py: BIKE_SHARE_CHAINS`・`stop_place.py: place_group_sql`）・言語違いの同じ場所を連絡先で寄せる群と距離・日本語の名前か・連絡先の比べる形（`stop_place.py: CONTACT_MERGE_GROUPS`・`stop_place.py: japanese_name_sql`・`stop_place.py: contacts_sql`）・ATMの地点の名前の直し（`stop_place.py: store_name_sql`）・外の地図へ渡す住所（`stop_place.py: address_sql`）・名前の揃え方（`stop_place.py: normalized_sql`）・地点の検索で打った語を群・チェーンとして読む語と判断と、検索に出さない分類（`stop_place.py: PLACE_GROUP_WORDS`・`stop_place.py: queried_group`・`stop_place.py: queried_chain`・`stop_place.py: SEARCH_EXCLUDED_CATEGORIES`。使い方は[地点の検索](place-search.md)「引き方」）。配布の列と JSON の読み替え（分類の道筋・連絡先の配列と書き方の揺れ・住所の最初の1件）は`infrastructure/source_models.py: OVERTURE_PLACES_SOURCE_SQL`・`BUNKA_HERITAGES_SOURCE_SQL`が持つ |
 | `accident.py` | 警察庁の事故を地図の点に出すときの判断。生データの列から判定を組み立てるSQL断片・自転車とみなす当事者種別（本票の度分秒の読み取りは取込のアダプタ`npa_honhyo.py`が、本票の列名と当事者種別のコードの読み替えは`infrastructure/source_models.py`の事故の副問い合わせ（全件の`infrastructure/source_models.py: ACCIDENTS_SOURCE_SQL`と範囲で絞る`infrastructure/source_models.py: accidents_within_sql`が共有する）が持つ） |
-| `traffic.py` | OSMタグの解釈。停止要因POI・補給休憩POIの種別の引き当ての表と式（`traffic.py: TAG_KIND_RULES`・`traffic.py: rule_match_sql`・`traffic.py: first_rule_sql`・`traffic.py: vending_kind_sql`。文は`derive_nodes.py: tag_kind_sql`）、信号の判定（`traffic.py: TRAFFIC_SIGNAL_SQL`）、取込が道の頂点でなくても採る補給・休憩のタグ（`traffic.py: SUPPLY_POI_TAGS`・`traffic.py: has_supply_poi_tag`）、停止要因の数える種別への畳み方と信号の読み替え（`traffic.py: COUNT_KIND_OF`・`traffic.py: count_kind_sql`・`traffic.py: stop_kind_sql`）、通行方向の解決の表と式（`traffic.py: DIRECTION_RULES`・`traffic.py: VEHICLE_DIRECTION_RULES`・`traffic.py: direction_or_default_sql`・`traffic.py: regulated_direction_sql`。文は`derive_way_directions.py: direction_sql`）と片方向にだけ通れるかの式（`traffic.py: one_way_sql`）・道の形の向きと逆向きのそれぞれに通れるか（`traffic.py: travel_allowed`）、交差点判定の次数しきい値、停止要因の場所・交差点を端で分け持つ割合（`traffic.py: PLACE_SHARE_PER_END`・`traffic.py: place_count_sql`）、停止要因の点のまとめ方と、範囲の境目の外へ読む幅（`traffic.py: stop_cluster_sql`・`traffic.py: STOP_CLUSTER_REACH_STEPS`）、交差点の階級（`traffic.py: HIGHWAY_RANK`）。取込のタグ（取込のアダプタが1件ずつ当てる）を除き、派生バッチへSQLとして渡す表と式で、タグを読むためだけに行を取り出さない |
+| `traffic.py` | OSMタグの解釈。停止要因POI・補給休憩POIの種別の引き当ての表と式（`traffic.py: TAG_KIND_RULES`・`traffic.py: rule_match_sql`・`traffic.py: first_rule_sql`・`traffic.py: vending_kind_sql`。文は`derive_nodes.py: tag_kind_sql`）、信号の判定（`traffic.py: TRAFFIC_SIGNAL_SQL`）、取込が道の頂点でなくても採る補給・休憩のタグ（`traffic.py: SUPPLY_POI_TAGS`・`traffic.py: has_supply_poi_tag`）、停止要因の数える種別への畳み方と信号の読み替え（`traffic.py: COUNT_KIND_OF`・`traffic.py: count_kind_sql`・`traffic.py: stop_kind_sql`）、通行方向の解決の表と式（`traffic.py: DIRECTION_RULES`・`traffic.py: VEHICLE_DIRECTION_RULES`・`traffic.py: direction_or_default_sql`・`traffic.py: physical_direction_sql`。文は`derive_way_directions.py: direction_sql`）と片方向にだけ通れるかの式（`traffic.py: one_way_sql`）・道の形の向きと逆向きのそれぞれに通れるか（`traffic.py: travel_allowed`）、交差点判定の次数しきい値、停止要因の場所・交差点を端で分け持つ割合（`traffic.py: PLACE_SHARE_PER_END`・`traffic.py: place_count_sql`）、停止要因の点のまとめ方と、範囲の境目の外へ読む幅（`traffic.py: stop_cluster_sql`・`traffic.py: STOP_CLUSTER_REACH_STEPS`）、交差点の階級（`traffic.py: HIGHWAY_RANK`）。取込のタグ（取込のアダプタが1件ずつ当てる）を除き、派生バッチへSQLとして渡す表と式で、タグを読むためだけに行を取り出さない |
 | `stop_events.py` | 止まる出来事（停止要因と曲がる所）の種類の宣言（`stop_events.py: STOP_EVENT_KINDS`）。種類ごとの置き場・名前・止まるか減速するだけか・待ちの較正値の説明を持つ。曲がる所の待ちの表の鍵（`stop_events.py: SIGNALS`・`SIZES`・`STANDINGS`・`MOVEMENTS`）と、そこから導く升（`stop_events.py: WAIT_PASSAGES`。基準の通り方`REFERENCE_PASSAGES`は升を持たない）も持つ（使い方は[探索](routing-engine.md)「探索の状態」）。較正値のidの綴り（`stop_events.py: event_share_parameter_id`・`event_seconds_parameter_id`）も持つ |
 | `divided_carriageway.py` | 上下線が分かれた道の片側かのしきい値と判定のSQL式（`divided_carriageway.py: divided_sql`）。材料`oneway`の値式（`divided_carriageway.py: oneway_material_sql`。地図の一方通行と評価が同じ式を読む）は、片方向にだけ通れる道（`traffic.py: one_way_sql`）から上下線の片側を外す |
 

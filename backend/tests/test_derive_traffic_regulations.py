@@ -3,12 +3,17 @@
 見るのは、線に沿う区間（折れた線なら区間に沿う所。区間の途中だけの短い線も）と面の中の区間に当たり、規制を横切るだけの区間
 （短い区間も）・長い線の端が少しはみ出しただけの隣の区間・離れた区間・道路網の外の道（歩道）の上の線が回り込んだ近くの道に当たらず、車道沿いの歩道（`footway=sidewalk`）や車道に沿う歩道橋の方が近い線は車道に当たること、上下線の片側に沿う線が反対側の上下線にも当たること、1つの区間に2つの
 規制が当たれば両方を持つこと、普段は効かない通行止めの書き方を当てないこと、
-規制の条件の組を畳まずに持つこと、履歴が前の行を残して都道府県・種類ごとの行を足すこと。
+一方通行が走れる向きに沿って片向きに当たり（指定と禁止の書き分け・群馬の逆の読み方も）、上下線の反対側へは当たらないこと、
+規制の条件の組を畳まずに持つこと、履歴が前の行を残して都道府県・種類ごとの行を足し、一方通行の向きを OSM と比べた数を持ち、
+逆の多い都道府県を警告すること。
 
 ここで見ないもの:
 - 規制1件がいつ・誰に効くかの判断 → `test_traffic_regulation.py`
 - 線を区間の並びへ写す手順の細部 → `test_map_matching.py`
 """
+
+import logging
+from logging.handlers import BufferingHandler
 
 import pytest
 import pytest_asyncio
@@ -19,7 +24,7 @@ from app.batch import derive_topology, derive_traffic_regulations, derive_way_di
 from app.batch.ingest import SourceRecord
 from app.domain.traffic_regulation import RegulationKind, RegulationSlot
 from app.domain.tuning import REGULATION_EDGE_SHARE_ID
-from app.infrastructure.source_models import ONE_WAY_KIND, REGULATION_KIND_CODES
+from app.infrastructure.source_models import REGULATION_KIND_CODES
 from tests.source_ingest import ingest_records, stage_tuning, way_record
 from tests.tuning_fixture import TUNING
 
@@ -37,7 +42,7 @@ OFFSET = 0.000045
 #: 上下線の2本の間隔（緯度の差。約10m）。
 CARRIAGEWAY_GAP = 0.00009
 (ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
- BESIDE_SIDEWALK, BESIDE_FOOTBRIDGE) = range(1, 15)
+ BESIDE_SIDEWALK, BESIDE_FOOTBRIDGE, ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE) = range(1, 18)
 #: 道`BESIDE_FOOTWAY`の南に平行に走る、道路網に入れない道（自転車の札の無い歩道）の id と、道からの間隔（緯度の差。約22m）。
 FOOTWAY, FOOTWAY_GAP = 1200, 0.0002
 #: 道`BESIDE_SIDEWALK`の南に平行に走る、車道沿いの歩道（`footway=sidewalk`）の id と、道からの間隔（緯度の差。約4m）。規制の線は
@@ -52,6 +57,12 @@ PREFECTURE = "13"
 #: 区分 D の車両のコードの「その他」の位。
 OTHER_VEHICLES_D = "100000000000000"
 CARRIAGEWAY = {"highway": "primary", "oneway": "yes", "name": "上下線の道"}
+#: OSM が西から東への一方通行と書く、上下線でない道。物理では両方向に走れる。
+OSM_ONE_WAY = {"highway": "residential", "oneway": "yes"}
+#: 指定・禁止方向の別コード。指定は線の点の並びの向きが走れる向き、禁止はその逆が走れる向き。
+TRAVEL_ALONG, TRAVEL_AGAINST = {"指定・禁止方向の別コード": "2"}, {"指定・禁止方向の別コード": "1"}
+#: 一方通行の向きが OSM と逆に読める都道府県と、配布の説明書の逆に向きを書く都道府県（群馬）。
+OTHER_PREFECTURE, REVERSED = "14", "11"
 
 
 def _road(way_id: int) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -113,17 +124,27 @@ def _across(way_id: int) -> LineString:
 #: どの道からも遠い線（道路網の外）。
 OUTSIDE = LineString([(139.0, 35.0), (139.001, 35.0)])
 #: 前の作り直しが書いた履歴の行。
-PREVIOUS_RUN = (0, "01", RegulationKind.PEDESTRIAN_ROAD.value, 3, 1, 2.0, 4.0)
+PREVIOUS_RUN = (0, "01", RegulationKind.PEDESTRIAN_ROAD.value, 3, 1, 2.0, 4.0, None, None)
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
-async def derived(derive_conn):
+async def derive_logs():
+    """段が出したログ（モジュールで1回だけ流す段の分を、テストをまたいで読む）。"""
+    handler = BufferingHandler(capacity=1000)
+    derive_traffic_regulations.logger.addHandler(handler)
+    yield handler.buffer
+    derive_traffic_regulations.logger.removeHandler(handler)
+
+
+@pytest_asyncio.fixture(scope="module", loop_scope="module")
+async def derived(derive_conn, derive_logs):
     """道を取り込んで区間と道の向きまで作り、規制を取り込んで段を流した状態の接続。"""
     ways = (ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
-            BESIDE_SIDEWALK, BESIDE_FOOTBRIDGE)
+            BESIDE_SIDEWALK, BESIDE_FOOTBRIDGE, ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE)
     await ingest_records("osm_way", [
         way_record(w, _road(w), [SPILL * 10 + 1 if w == SPILL_NEXT else w * 10, w * 10 + 1],
-                   CARRIAGEWAY if w in (DIVIDED, DIVIDED_OPPOSITE) else None)
+                   CARRIAGEWAY if w in (DIVIDED, DIVIDED_OPPOSITE) else OSM_ONE_WAY if w in (ONE_WAY_ALONG, ONE_WAY_AGAINST)
+                   else None)
         for w in ways] + [way_record(FOOTWAY, _footway(), [FOOTWAY * 10, FOOTWAY * 10 + 1], {"highway": "footway"}),
                           way_record(SIDEWALK, _south_of(BESIDE_SIDEWALK, SIDEWALK_GAP), [SIDEWALK * 10, SIDEWALK * 10 + 1],
                                      {"highway": "footway", "footway": "sidewalk"}),
@@ -145,9 +166,17 @@ async def derived(derive_conn):
         _regulation("short_across", _across(SHORT_CROSSED)),
         # 歩行者用道路は、「その他」の車両を除くだけでも当たる。
         _regulation("bent", _bent(BENT), **{"除外車両コード1_D": OTHER_VEHICLES_D}),
-        # 道から離れた道には、通行止めの規制と、区間へ当てない種類（一方通行）の規制が並ぶ。
+        # 道から離れた道には、通行止めの規制と、走れる向きを書かない一方通行の規制が並ぶ。
         _regulation("closed", _along(APART), RegulationKind.TRAFFIC_CLOSURE),
-        _regulation("one_way", _along(APART), code=ONE_WAY_KIND),
+        _regulation("one_way", _along(APART), RegulationKind.ONE_WAY),
+        # 線はどれも西から東へ引く。OSM の向き（東へ）と同じ向き・逆の向き・群馬の書き方の一方通行。
+        _regulation("one_way_along", _along(ONE_WAY_ALONG), RegulationKind.ONE_WAY, **TRAVEL_ALONG),
+        _regulation("one_way_against", _along(ONE_WAY_AGAINST), RegulationKind.ONE_WAY,
+                    **{**TRAVEL_AGAINST, "都道府県コード": OTHER_PREFECTURE}),
+        _regulation("one_way_reversed", _along(REVERSED_PREFECTURE), RegulationKind.ONE_WAY,
+                    **{**TRAVEL_ALONG, "都道府県コード": REVERSED}),
+        # 上下線の片側（東へ走る側）に沿う、東へ走れる一方通行。
+        _regulation("divided_one_way", _along(DIVIDED), RegulationKind.ONE_WAY, **TRAVEL_ALONG),
         _regulation("divided", _along(DIVIDED), RegulationKind.TRAFFIC_CLOSURE),
         # 区間の長さの割合には届かないが、線の全部が区間の途中に乗る短い規制。
         _regulation("middle", _along(MIDDLE, 0.4, 0.4 + TUNING[REGULATION_EDGE_SHARE_ID] * 0.4)),
@@ -160,26 +189,34 @@ async def derived(derive_conn):
         _regulation("near_footbridge", LineString(_south_of(BESIDE_FOOTBRIDGE, NEAR_SIDEWALK)), RegulationKind.TRAFFIC_CLOSURE),
         _regulation("outside", OUTSIDE),
     ], conn=derive_conn)
-    await derive_conn.execute("INSERT INTO regulation_matching_runs VALUES ($1, $2, $3, $4, $5, $6, $7)", *PREVIOUS_RUN)
+    await derive_conn.execute("INSERT INTO regulation_matching_runs VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)", *PREVIOUS_RUN)
     await derive_traffic_regulations.derive(derive_conn, **stage_tuning("traffic_regulations"))
     return derive_conn
 
 
 async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
-    rows = await derived.fetch("SELECT osm_way_id, regulation_id FROM edge_traffic_regulations")
+    """向きを持たない規制は両向きに効き（`forward`が無い）、一方通行は走れる向きの逆にだけ効く（`forward`が真なら道の形の向き。線はどれも道の形の向きに引く）。
+    上下線の片側に沿う一方通行は、反対の車線へは当たらない。"""
+    rows = await derived.fetch("SELECT osm_way_id, regulation_id, forward FROM edge_traffic_regulations")
 
-    assert sorted((row["osm_way_id"], row["regulation_id"]) for row in rows) == [
-        (ALONG, "along"), (INSIDE, "around"), (INSIDE, "around_timed"), (APART, "closed"), (BENT, "bent"),
-        (DIVIDED, "divided"), (DIVIDED_OPPOSITE, "divided"), (MIDDLE, "middle"), (SPILL, "spill"),
-        (BESIDE_SIDEWALK, "near_sidewalk"), (BESIDE_FOOTBRIDGE, "near_footbridge")]
+    assert sorted(tuple(row) for row in rows) == [
+        (ALONG, "along", None), (INSIDE, "around", None), (INSIDE, "around_timed", None), (APART, "closed", None),
+        (BENT, "bent", None), (DIVIDED, "divided", None), (DIVIDED, "divided_one_way", False),
+        (DIVIDED_OPPOSITE, "divided", None), (MIDDLE, "middle", None), (SPILL, "spill", None),
+        (BESIDE_SIDEWALK, "near_sidewalk", None), (BESIDE_FOOTBRIDGE, "near_footbridge", None),
+        (ONE_WAY_ALONG, "one_way_along", False), (ONE_WAY_AGAINST, "one_way_against", True),
+        (REVERSED_PREFECTURE, "one_way_reversed", True)]
 
 
 async def test_each_regulation_keeps_its_kind(derived):
-    """規制は種類を持ち、読む側は種類ごとに材料の値を決める。区間へ当てない種類（一方通行）は入らない。"""
+    """規制は種類を持ち、読む側は種類ごとに材料の値を決める。当たりの行も規制の種類を持つ。"""
     kinds = {row["regulation_id"]: row["kind"] for row in await derived.fetch("SELECT regulation_id, kind FROM traffic_regulations")}
+    hit_kinds = {row["regulation_id"]: row["kind"] for row in await derived.fetch(
+        "SELECT regulation_id, kind FROM edge_traffic_regulations WHERE regulation_id IN ('closed', 'one_way_along')")}
 
-    assert (kinds["along"], kinds["closed"], "one_way" in kinds) == (
-        RegulationKind.PEDESTRIAN_ROAD.value, RegulationKind.TRAFFIC_CLOSURE.value, False)
+    assert (kinds["along"], kinds["closed"], kinds["one_way"], hit_kinds) == (
+        RegulationKind.PEDESTRIAN_ROAD.value, RegulationKind.TRAFFIC_CLOSURE.value, RegulationKind.ONE_WAY.value,
+        {"closed": RegulationKind.TRAFFIC_CLOSURE.value, "one_way_along": RegulationKind.ONE_WAY.value})
 
 
 async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
@@ -193,15 +230,21 @@ async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
     }
 
 
-async def test_the_history_keeps_earlier_runs_and_counts_lines_that_reached_no_edge(derived):
-    """線の規制を都道府県・種類ごとに数え、どの区間にも当たらなかった線（横切るだけ・道路網の外）を
-    写せなかった線に数える。面の規制は数えない。"""
+async def test_the_history_keeps_earlier_runs_and_counts_lines_that_reached_no_edge(derived, derive_logs):
+    """線の規制を都道府県・種類ごとに数え、どの区間にも当たらなかった線（横切るだけ・道路網の外・走れる向きの読めない一方通行）を
+    写せなかった線に数える。面の規制は数えない。一方通行は、物理で両方向の道で OSM と同じ向き・逆の向きの数を持ち、逆の方が多い
+    都道府県を警告する（配布の向きの読み違いに気づく手がかり）。"""
     rows = await derived.fetch(
-        "SELECT revision, prefecture, kind, lines, unmatched_lines FROM regulation_matching_runs ORDER BY revision, kind")
+        "SELECT revision, prefecture, kind, lines, unmatched_lines, osm_same_ways, osm_opposite_ways"
+        " FROM regulation_matching_runs ORDER BY revision, prefecture, kind")
     revision = await derived.fetchval("SELECT revision FROM derived_data_meta") + 1
+    warnings = [record.getMessage() for record in derive_logs if record.levelno == logging.WARNING]
 
-    assert [tuple(row) for row in rows] == [
-        PREVIOUS_RUN[:5],
-        (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 8, 4),
-        (revision, PREFECTURE, RegulationKind.TRAFFIC_CLOSURE.value, 4, 0),
-    ]
+    assert ([tuple(row) for row in rows], len(warnings), OTHER_PREFECTURE in warnings[0], PREFECTURE in warnings[0]) == ([
+        (*PREVIOUS_RUN[:5], None, None),
+        (revision, REVERSED, RegulationKind.ONE_WAY.value, 1, 0, 0, 0),
+        (revision, PREFECTURE, RegulationKind.ONE_WAY.value, 3, 1, 1, 0),
+        (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 8, 4, None, None),
+        (revision, PREFECTURE, RegulationKind.TRAFFIC_CLOSURE.value, 4, 0, None, None),
+        (revision, OTHER_PREFECTURE, RegulationKind.ONE_WAY.value, 1, 0, 0, 1),
+    ], 1, True, False)

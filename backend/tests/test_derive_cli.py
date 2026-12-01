@@ -44,7 +44,8 @@ WAYS = (
     (100, [1, 2, 3], {"highway": "residential"}),
     (200, [3, 4], {"highway": "residential"}),
 )
-ONEWAY = {"oneway": "yes"}
+#: 物理で一方向に走る道（環状交差点）のタグ。
+ONEWAY = {"junction": "roundabout"}
 DERIVED = tuple(table.name for table in derived_tables())
 #: 道の頂点に立つノード（タグ無し）。
 NODES = tuple(point_record(n, *zigzag_point(n)) for n in range(1, 5))

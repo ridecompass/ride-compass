@@ -21,9 +21,8 @@ from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import ROAD_SURFACE_LAYER_NAME, encode_empty_tile
 from app.services.region_service import RegionService
 from app.domain.legal_rules import SLOW_RULES, SLOW_ZONE_KEY
-from app.domain.material_catalog import PEDESTRIAN_ROAD
 from app.domain.region import ROAD_AT_PROPERTIES, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
-from app.domain.road_network_build import NetworkRegulations
+from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
 from app.domain.time_frames import StaleTimeFrameError
 from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.services.time_frame_service import TimeFrameService, new_frame_cache
@@ -102,10 +101,10 @@ def _daytime_slow_network():
     excepted = RegulationSlot(False, hours_from=8 * 60, hours_to=20 * 60)
     return road_network(
         _SLOW_NODES, {(_SLOW_WAY, i): (9000 + i, 9001 + i) for i in range(2)},
-        categorical={PEDESTRIAN_ROAD: lambda rows: [None] * len(rows.way)},
         regulations=NetworkRegulations(
             regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)),
             hit_way=np.array([_SLOW_WAY]), hit_segment=np.array([0]), hit_regulation=np.array([0]),
+            hit_forward=np.full(1, HIT_BOTH_WAYS),
             slot_regulation=np.array([0]), slot_values=np.array([excepted.as_values()], dtype=np.int16)))
 
 

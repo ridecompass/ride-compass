@@ -1,12 +1,14 @@
-"""上下線が分かれた道の片側か（`batch/derive_way_directions.py`が書く`way_directions.divided`）。
+"""道の物理の通行方向と、上下線が分かれた道の片側か（`batch/derive_way_directions.py`が書く`way_directions`）。
 
-判定の3条件（`carriageway`の申告・同じ名前の対向一方通行・寄り添う対向一方通行）それぞれに、
-当たる入力と、条件の外にある入力を1組ずつ置く。生データから派生の段を本物のまま通す。
+上下線の判定の3条件（`carriageway`の申告・同じ名前の対向一方通行・寄り添う対向一方通行）それぞれに、
+当たる入力と、条件の外にある入力を1組ずつ置く。通行方向は、上下線の片側・ランプ・環状交差点だけがタグの向きの一方向で、
+ほかの一方通行のタグの道は両方向（法規の一方通行は交通規制の段が持つ）。生データから派生の段を本物のまま通す。
 
 ここで見ないもの:
 - 申告とみなす`carriageway`の値の一つずつ（`dual`のほか）——値の並び（`domain/divided_carriageway.py:
   TAG_VALUES`）の書き写しになる
 - 通行方向をタグから決める規則 → `test_resolve_direction.py`
+- 一方通行の規制を区間へ当てること → `test_derive_traffic_regulations.py`
 """
 
 from typing import NamedTuple
@@ -34,26 +36,27 @@ ONEWAY = {"highway": "primary", "oneway": "yes"}
 
 
 class Scene(NamedTuple):
-    """1つの場面。`partner`はNoneなら道1本だけ、あれば北へ`gap_m`離して並べる2本目のタグ。"""
+    """1つの場面。`partner`はNoneなら道1本だけ、あれば北へ`gap_m`離して並べる2本目のタグ。`direction`は1本目の通行方向。"""
 
     tags: dict[str, str]
     partner: dict[str, str] | None
     gap_m: float
     opposite: bool
     divided: bool
+    direction: str = "both"
 
 
 SCENES: dict[str, Scene] = {
     "carriageway を申告した一方通行": Scene(
-        {**ONEWAY, "carriageway": "dual"}, None, 0.0, False, True),
+        {**ONEWAY, "carriageway": "dual"}, None, 0.0, False, True, "forward"),
     "carriageway を申告した両方向の道": Scene(
         {"highway": "primary", "carriageway": "dual"}, None, 0.0, False, False),
     "同じ名前の対向一方通行が名前の距離の内側": Scene(
-        {**ONEWAY, "name": "A"}, {**ONEWAY, "name": "A"}, TUNING[DIVIDED_NAMED_GAP_ID] - 10, True, True),
+        {**ONEWAY, "name": "A"}, {**ONEWAY, "name": "A"}, TUNING[DIVIDED_NAMED_GAP_ID] - 10, True, True, "forward"),
     "同じ名前の対向一方通行が名前の距離の外側": Scene(
         {**ONEWAY, "name": "A"}, {**ONEWAY, "name": "A"}, TUNING[DIVIDED_NAMED_GAP_ID] + 10, True, False),
     "無名の対向一方通行が寄り添う": Scene(
-        ONEWAY, ONEWAY, TUNING[DIVIDED_GEOMETRIC_GAP_ID] - 5, True, True),
+        ONEWAY, ONEWAY, TUNING[DIVIDED_GEOMETRIC_GAP_ID] - 5, True, True, "forward"),
     "無名の対向一方通行が寄り添う距離の外側": Scene(
         ONEWAY, ONEWAY, TUNING[DIVIDED_GEOMETRIC_GAP_ID] + 10, True, False),
     "同じ向きの一方通行が寄り添う": Scene(
@@ -62,6 +65,8 @@ SCENES: dict[str, Scene] = {
         ONEWAY, {**ONEWAY, "highway": "secondary"}, TUNING[DIVIDED_GEOMETRIC_GAP_ID] - 5, True, False),
     "名前の違う対向一方通行が寄り添う": Scene(
         {**ONEWAY, "name": "A"}, {**ONEWAY, "name": "B"}, TUNING[DIVIDED_GEOMETRIC_GAP_ID] - 5, True, False),
+    "ランプの一方通行": Scene({**ONEWAY, "highway": "primary_link"}, None, 0.0, False, False, "forward"),
+    "環状交差点": Scene({"highway": "primary", "junction": "roundabout"}, None, 0.0, False, False, "forward"),
 }
 
 
@@ -98,6 +103,7 @@ async def divided_conn(derive_conn):
 async def test_a_way_is_one_side_of_a_divided_road_only_under_its_conditions(divided_conn, scene):
     way_ids = [way_id for way_id, _tags, _points in WAYS[scene]]
     rows = await divided_conn.fetch(
-        "SELECT osm_way_id, divided FROM way_directions WHERE osm_way_id = ANY($1)", way_ids)
-    assert {r["osm_way_id"]: r["divided"] for r in rows} == dict.fromkeys(
-        way_ids, SCENES[scene].divided)
+        "SELECT osm_way_id, divided, direction FROM way_directions WHERE osm_way_id = ANY($1)", way_ids)
+    assert ({r["osm_way_id"]: r["divided"] for r in rows}, rows[0]["direction"] if len(way_ids) == 1 else
+            {r["osm_way_id"]: r["direction"] for r in rows}[way_ids[0]]) == (
+        dict.fromkeys(way_ids, SCENES[scene].divided), SCENES[scene].direction)
