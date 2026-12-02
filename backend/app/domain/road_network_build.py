@@ -308,6 +308,7 @@ def _order_by_place(columns: NetworkColumns, ordered: NetworkColumns) -> None:
             for name, array in out.items():
                 array[int(placed[a]):int(placed[a]) + len(points)] = columns[name][points]
         ordered.settle()
+        columns.settle()  # 写し元は束ごとに全体のあちこちを読む。読んだ分も束ごとに手放す
 
     first = np.flatnonzero(_first_of_edge(ordered["edge_way_id"], ordered["edge_segment"]))
     keys = edge_key(ordered["edge_way_id"][first], ordered["edge_segment"][first])
@@ -326,6 +327,7 @@ def _order_by_place(columns: NetworkColumns, ordered: NetworkColumns) -> None:
         for begin in range(0, len(source), _BATCH_ROWS):
             array[begin:begin + _BATCH_ROWS] = source[begin:begin + _BATCH_ROWS]
             ordered.settle()
+            columns.settle()
 
 
 def _way_batches_of(ends: np.ndarray) -> np.ndarray:

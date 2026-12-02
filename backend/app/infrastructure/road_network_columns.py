@@ -1,13 +1,15 @@
 """組む道路網の列（`domain/road_network_build.py: NetworkColumns`）と組み終えた配列を、置き場のディレクトリの列ごとの`.npy`へ書く。
 
 上限付きのコンテナでは、書いたファイルのページキャッシュもコンテナのメモリに数えられ、書き戻しより速く溜まると、
-組む途中や書く途中で強制終了される。そのため、書いた分は束ごとに書き戻して手放す（`_release`）。
+組む途中や書く途中で強制終了される。そのため、書いた分は束ごとに書き戻して手放す（`_release`）。メモリマップで開いた列は、
+書き戻してこのプロセスの写しから外す（`FileColumns.settle`）——写したままのページはカーネルが捨てられず、上限まで溜まる。
 """
 
 import math
+import mmap
 import os
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, cast
 
 import numpy as np
 from numpy.lib import format as npy_format
@@ -92,11 +94,13 @@ class FileColumns:
         return np.load(self._path(name), mmap_mode="r+", allow_pickle=False)
 
     def settle(self) -> None:
-        for name, array in self._fixed.items():
+        # 書き戻したページはページキャッシュに残す: 写しから外した書き戻し済みのページは、上限に当たればカーネルが読み直し無しに
+        # 捨てられ、次の束がまた読む列（頂点・材料）をディスクから読み直さずに済む。
+        for array in self._fixed.values():
             array.flush()
-            # Windowsは読むだけで開いたファイルの`fsync`を断る。
-            with self._path(name).open("r+b") as file:
-                _release(file)
+            if hasattr(mmap, "MADV_DONTNEED"):  # Windowsの開発機には無い（写したまま残る）
+                # 中身はファイルに残り、次に触れば写し直される。`np.memmap`の土台は`mmap.mmap`（型の注釈は配列と書く）。
+                cast(mmap.mmap, array.base).madvise(mmap.MADV_DONTNEED)
 
     def close(self) -> None:
         """書き足す列のうち、組む途中で落ちて開いたままのものを閉じ、大きさの決まった列のメモリマップを手放す（Windowsは
