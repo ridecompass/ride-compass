@@ -46,6 +46,9 @@ class RegulationKind(StrEnum):
     #: 一方通行。走れる向きの逆の向きに通るときにだけ効く。自転車も対象の組が効けばその向きは自転車も禁止。自転車を除く組は
     #: 自転車に関わらない。
     ONE_WAY = "one_way"
+    #: 指定方向外進行禁止。交差点へ入る区間から、通れる向きでない出る区間へ曲がるときにだけ効く。自転車も対象の組が効けば、
+    #: その曲がりは自転車も禁止。自転車を除く組は自転車に関わらない。
+    TURN_PROHIBITION = "turn_prohibition"
 
 
 #: 道路網の配列の`regulation_kind`の番号の並び。
@@ -73,7 +76,7 @@ class RegulationSpec:
 
     #: 材料の見出し（画面に出す、規制の種類の名前）。
     label: str
-    #: 材料の値の名前（値 → 名前）。
+    #: 材料の値の名前（値 → 名前）。材料を持つのは区間に当たる種類だけで、ほかの種類は探索だけが読む。
     values: dict[str, str]
     #: 当たる場所。
     place: RegulationPlace
@@ -83,6 +86,8 @@ class RegulationSpec:
     def __post_init__(self) -> None:
         if self.place is not RegulationPlace.EDGE and not self.directed:
             raise ValueError(f"区間の終わり・曲がる所に当たる規制は向きを持つ: {self.label}")
+        if bool(self.values) != (self.place is RegulationPlace.EDGE):
+            raise ValueError(f"材料の値を持つのは区間に当たる規制だけ: {self.label}")
 
 
 #: 規制の種類の宣言（正本）。
@@ -95,13 +100,20 @@ REGULATION_SPECS: dict[RegulationKind, RegulationSpec] = {
         "通行止め", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False),
     RegulationKind.ONE_WAY: RegulationSpec(
         "一方通行", {BICYCLE_PROHIBITED: "規制中（自転車もこの向きに通れない）"}, RegulationPlace.EDGE, directed=True),
+    RegulationKind.TURN_PROHIBITION: RegulationSpec("指定方向外進行禁止", {}, RegulationPlace.TURN, directed=True),
 }
-#: 区間の片方の向きにだけ効く種類。ほかの種類は両向きに効く。
+#: 区間に当たり、区分の材料を持つ種類。
+EDGE_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(
+    kind for kind, spec in REGULATION_SPECS.items() if spec.place is RegulationPlace.EDGE)
+#: 区間に当たる種類のうち、区間の片方の向きにだけ効く種類。ほかの区間の種類は両向きに効く。
 DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset(
-    kind for kind, spec in REGULATION_SPECS.items() if spec.directed)
+    kind for kind in EDGE_REGULATION_KINDS if REGULATION_SPECS[kind].directed)
+#: 曲がる所に当たる種類。区間の材料を持たず、探索がその曲がりを通らない。
+TURN_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(
+    kind for kind, spec in REGULATION_SPECS.items() if spec.place is RegulationPlace.TURN)
 #: 道路網の配列が持つ、種類ごとの材料の語彙（0は値なし）。
 REGULATION_VOCABS: dict[RegulationKind, tuple[str | None, ...]] = {
-    kind: (None, *spec.values) for kind, spec in REGULATION_SPECS.items()}
+    kind: (None, *REGULATION_SPECS[kind].values) for kind in EDGE_REGULATION_KINDS}
 
 class RegulationShape(StrEnum):
     """配布の規制の形（`traffic_regulations.shape`）。"""
@@ -118,6 +130,13 @@ class MatchingMeasure(StrEnum):
     OSM_SAME_WAYS = "osm_same_ways"
     #: 同じく、走れる向きが OSM と逆の規制と道の組の数。
     OSM_OPPOSITE_WAYS = "osm_opposite_ways"
+    #: 曲がる所の規制のうち、規制地点の進む先に交差点が見つからず写さなかった数。
+    NO_JUNCTION = "no_junction"
+    #: 同じく、交差点へ入る区間が決まらず写さなかった数。
+    NO_APPROACH = "no_approach"
+    #: 同じく、指定する方向の点から通れる出る区間が1つも決まらず写さなかった数。
+    NO_ALLOWED_EXIT = "no_allowed_exit"
+
 
 #: 組の値の欄の無いことを、数の配列で表す値（道路網の配列の`regulation_slot_values`）。
 _NONE = -1
@@ -250,15 +269,12 @@ def invariant_slots(slot_values: np.ndarray) -> np.ndarray:
     return _judge_slots(slot_values, lambda slot: slot.time_invariant)
 
 
-def regulation_codes(
-    rows: np.ndarray, edge_regulation_start: np.ndarray, edge_regulation_count: np.ndarray, edge_regulations: np.ndarray,
-    regulation_kind: np.ndarray, regulation_slot_count: np.ndarray, regulation_slot_values: np.ndarray,
-    slot_active: np.ndarray, slotless_active: bool,
-) -> dict[RegulationKind, np.ndarray]:
-    """区間の行`rows`ごとの、規制の種類ごとの材料の番号（`REGULATION_VOCABS`）。`slot_active`は組の行ごとに効いているか。組を
-    持たない規制（いつでも全部の車両に効く）は、`slotless_active`なら自転車も対象として数える（時刻で変わる組だけを数えるときは
-    数えない）。同じ種類で自転車も対象の組と除外の組が両方効く区間は、自転車も禁止にする（規制が効く側に倒す）。並びは道路網の配列の
-    規制の欄（`domain/road_network.py: RoadNetwork`の`edge_regulation_*`・`regulation_*`）。"""
+def regulation_bicycle_effects(
+    regulation_slot_count: np.ndarray, regulation_slot_values: np.ndarray, slot_active: np.ndarray, slotless_active: bool,
+) -> tuple[np.ndarray, np.ndarray]:
+    """規制ごとの（自転車も対象の組が効いているか, 自転車を除く組が効いているか）。`slot_active`は組の行ごとに効いているか。
+    組を持たない規制（いつでも全部の車両に効く）は、`slotless_active`なら自転車も対象として数える（時刻で変わる組だけを数える
+    ときは数えない）。"""
     slot_count = np.asarray(regulation_slot_count, dtype=np.int64)
     slot_regulation = np.repeat(np.arange(len(slot_count)), slot_count)
     bicycle = np.asarray(regulation_slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))[:, 0] == 1
@@ -269,7 +285,19 @@ def regulation_codes(
     np.logical_or.at(regulation_excepted, slot_regulation, active & ~bicycle)
     if slotless_active:
         regulation_bicycle |= slot_count == 0
+    return regulation_bicycle, regulation_excepted
 
+
+def regulation_codes(
+    rows: np.ndarray, edge_regulation_start: np.ndarray, edge_regulation_count: np.ndarray, edge_regulations: np.ndarray,
+    regulation_kind: np.ndarray, regulation_slot_count: np.ndarray, regulation_slot_values: np.ndarray,
+    slot_active: np.ndarray, slotless_active: bool,
+) -> dict[RegulationKind, np.ndarray]:
+    """区間の行`rows`ごとの、区間に当たる規制の種類ごとの材料の番号（`REGULATION_VOCABS`）。組の効き方の読み方は
+    `regulation_bicycle_effects`。同じ種類で自転車も対象の組と除外の組が両方効く区間は、自転車も禁止にする（規制が効く側に倒す）。並びは道路網の配列の
+    規制の欄（`domain/road_network.py: RoadNetwork`の`edge_regulation_*`・`regulation_*`）。"""
+    regulation_bicycle, regulation_excepted = regulation_bicycle_effects(
+        regulation_slot_count, regulation_slot_values, slot_active, slotless_active)
     rows = np.asarray(rows, dtype=np.int64)
     count = np.asarray(edge_regulation_count, dtype=np.int64)[rows]
     first = np.asarray(edge_regulation_start, dtype=np.int64)[rows]
@@ -277,8 +305,8 @@ def regulation_codes(
     regulation = np.asarray(edge_regulations, dtype=np.int64)[range_positions(first, count)]
     kind_of_hit = np.asarray(regulation_kind, dtype=np.int64)[regulation]
     codes = {}
-    for number, kind in enumerate(REGULATION_KINDS):
-        of_kind = kind_of_hit == number
+    for kind in EDGE_REGULATION_KINDS:
+        of_kind = kind_of_hit == REGULATION_KINDS.index(kind)
         row_bicycle = np.zeros(len(rows), dtype=bool)
         row_excepted = np.zeros(len(rows), dtype=bool)
         np.logical_or.at(row_bicycle, owner[of_kind], regulation_bicycle[regulation[of_kind]])

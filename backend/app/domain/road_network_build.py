@@ -11,7 +11,7 @@
 """
 
 import itertools
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from typing import Any, Protocol
 
 import numpy as np
@@ -33,10 +33,14 @@ from app.domain.search_graph import range_positions, run_starts
 from app.domain.traffic_regulation import SLOT_FIELDS, RegulationKind, invariant_slots, regulation_codes
 
 
+#: 曲がる所の当たりの列（入る区間の道・区間番号・入る向きが道の形の向きか（1か0）、出る区間の道・区間番号、規制の番号）。
+TURN_COLUMNS = ("way", "segment", "forward", "exit_way", "exit_segment", "regulation")
+
+
 @dataclass(frozen=True)
 class NetworkRegulations:
-    """区間に当たった交通規制（`infrastructure/road_graph_repository.py: get_network_regulations`）。規制は0始まりの番号で、
-    当たりは区間の番号順、組は規制の番号順。"""
+    """区間と曲がる所に当たった交通規制（`infrastructure/road_graph_repository.py: get_network_regulations`）。規制は0始まりの
+    番号で、当たりは区間の番号順、組は規制の番号順。"""
 
     regulation_count: int
     #: 規制ごとの種類（`domain/traffic_regulation.py: REGULATION_KINDS`の番号）。
@@ -48,6 +52,8 @@ class NetworkRegulations:
     hit_forward: np.ndarray
     slot_regulation: np.ndarray
     slot_values: np.ndarray  # (組, `domain/traffic_regulation.py: SLOT_FIELDS`)
+    #: 曲がる所の当たり（`TURN_COLUMNS`の列）。
+    turns: np.ndarray = field(default_factory=lambda: np.zeros((0, len(TURN_COLUMNS)), dtype=np.int64))
 
     @classmethod
     def none(cls) -> "NetworkRegulations":
@@ -88,10 +94,19 @@ def regulation_arrays(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_fo
         "regulation_kind": np.asarray(regulations.regulation_kind, dtype=np.int8),
         "regulation_slot_start": np.cumsum(slot_count, dtype=np.int64) - slot_count, "regulation_slot_count": slot_count,
         "regulation_slot_values": regulations.slot_values,
+        **turn_fields(regulations.turns),
     }
     return fields, regulation_codes(np.arange(len(row_key)), fields["edge_regulation_start"], count, regulation,
                                     fields["regulation_kind"], slot_count, regulations.slot_values,
                                     invariant_slots(regulations.slot_values), slotless_active=True)
+
+
+def turn_fields(turns: np.ndarray) -> dict[str, np.ndarray]:
+    """曲がる所の当たり（`TURN_COLUMNS`の列）を、`RoadNetwork`の`regulation_turn_*`の欄にする。区間の行は道路網を組むときに並べ
+    替わるので、区間を行ではなく鍵（`edge_key`）で持つ。"""
+    way, segment, forward, exit_way, exit_segment, regulation = np.asarray(turns, dtype=np.int64).reshape(-1, len(TURN_COLUMNS)).T
+    return {"regulation_turn_entry_key": edge_key(way, segment), "regulation_turn_entry_forward": forward == 1,
+            "regulation_turn_exit_key": edge_key(exit_way, exit_segment), "regulation_turn_index": regulation.astype(np.int32)}
 
 
 class GrowingColumn(Protocol):

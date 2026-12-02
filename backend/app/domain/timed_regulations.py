@@ -2,7 +2,8 @@
 
 規制が当たった区間について、時間帯（レグの見込みの時間帯を前後に較正値`regulation.margin_minutes`広げた間）に効く組から規制の
 種類ごとの区分の材料（`domain/traffic_regulation.py: RegulationKind`）の値を決め直し、その区間だけ区分の列・地図の線の層の値・避け方（探索から除くか・費用の倍率）・0次ハードフィルタを
-作り直す。時間帯のどこかで一度でも効く組は、その時間帯の間ずっと効くとみなす（規制が効く側に倒す）。同じ区間で、普通自転車も対象の
+作り直す。曲がる所に当たった規制（`domain/traffic_regulation.py: RegulationPlace.TURN`）は、時間帯に自転車も対象の組が効けば、
+入る区間から出る区間への曲がりを禁止の曲がりにする（自転車を除く組だけが効く曲がりは禁止しない）。時間帯のどこかで一度でも効く組は、その時間帯の間ずっと効くとみなす（規制が効く側に倒す）。同じ区間で、普通自転車も対象の
 規制と除外の規制が両方効くときは、自転車も禁止とみなす（地図と同じ決まり。その道は0次ハードフィルタで除く）。
 """
 
@@ -18,7 +19,7 @@ from app.domain.hard_filters import HARD_FILTER_FACT_KEYS, hard_filtered
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
 from app.domain.road_classes import RoadClassDefinitions, class_columns, fact_keys, layer_columns
 from app.domain.search_graph import range_positions
-from app.domain.road_network import RoadNetwork
+from app.domain.road_network import RoadNetwork, key_row_ranges, positions_among
 from app.domain.time_frames import TimeFrame, frames_from
 from app.domain.time_zone import as_jst
 from app.domain.traffic_regulation import (
@@ -30,6 +31,7 @@ from app.domain.traffic_regulation import (
     active_slots,
     invariant_slots,
     RegulationKind,
+    regulation_bicycle_effects,
     regulation_codes,
 )
 
@@ -45,6 +47,8 @@ class RegulationJudgement:
     layers: dict[str, CategoricalColumn]
     #: `rows`ごとに、時刻で変わる規制の組を効くとみなしたか（応答の区間の`regulation_margin`）。
     timed: np.ndarray
+    #: 禁止の曲がりの（入る区間, 出る区間）の行（切り出した区間の順。形は(曲がり, 2)）。
+    turns: np.ndarray
 
     def timed_at(self, row: int) -> bool:
         """切り出した区間の順の行`row`で、時刻で変わる規制の組を効くとみなしたか。"""
@@ -77,11 +81,12 @@ class TimedRegulations:
         self._definitions = definitions
         self._levels = levels
         self._multipliers = multipliers
+        self._turns = turn_rows(network, network_rows)
         self._cache: dict[bytes, RegulationJudgement] = {}
 
     def judge(self, start: datetime, end: datetime) -> RegulationJudgement | None:
-        """`start`〜`end`（広げる幅を足したあとの時間帯）の判定。規制の当たった区間が無ければNone。"""
-        if len(self.rows) == 0:
+        """`start`〜`end`（広げる幅を足したあとの時間帯）の判定。規制の当たった区間も曲がる所も無ければNone。"""
+        if len(self.rows) == 0 and len(self._turns[0]) == 0:
             return None
         active = active_slots(self._network.regulation_slot_values, start, end)
         key = np.packbits(active).tobytes()
@@ -106,10 +111,43 @@ class TimedRegulations:
         full_excluded[self.rows] = excluded
         full_scale[self.rows] = np.where(excluded, 1.0, masks.cost_scale)
         full_deciding[self.rows] = masks.deciding_row
+        entry, exit_, regulation = self._turns
+        bicycle, _ = regulation_bicycle_effects(network.regulation_slot_count, network.regulation_slot_values, active,
+                                                slotless_active=True)
+        prohibited = bicycle[regulation]
         return RegulationJudgement(
             key=key, masks=replace(base, excluded=full_excluded, cost_scale=full_scale, deciding_row=full_deciding),
             rows=self.rows, layers=layer_columns(self._definitions, {**facts, **classes}),
-            timed=np.logical_or.reduce([kind_codes != 0 for kind_codes in timed.values()]))
+            timed=np.logical_or.reduce([kind_codes != 0 for kind_codes in timed.values()]),
+            turns=np.stack([entry[prohibited], exit_[prohibited]], axis=1))
+
+
+def turn_rows(network: RoadNetwork, network_rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """曲がる所の当たりの（入る区間の行, 出る区間の行, 規制の番号）。行は切り出した区間の順（`network_rows`の位置）。入る行は
+    入る区間の入る向きの行で、出る行は出る区間の行のうち入る行の終わりのノードから出る行（輪の道なら両端の行）。どちらかが切り出しに
+    無い当たりは落とす。"""
+    if len(network.regulation_turn_index) == 0:
+        empty = np.zeros(0, dtype=np.int64)
+        return empty, empty, empty
+    entry_hit, entry_row = _key_rows(network, network.regulation_turn_entry_key)
+    keep = np.asarray(network.edge_forward, dtype=bool)[entry_row] == np.asarray(network.regulation_turn_entry_forward)[entry_hit]
+    entry_of_hit = np.full(len(network.regulation_turn_index), -1, dtype=np.int64)
+    entry_of_hit[entry_hit[keep]] = entry_row[keep]
+    exit_hit, exit_row = _key_rows(network, network.regulation_turn_exit_key)
+    entry_row = entry_of_hit[exit_hit]
+    keep = (entry_row >= 0) & (np.asarray(network.edge_from)[exit_row] == np.asarray(network.edge_to)[np.maximum(entry_row, 0)])
+    exit_hit, entry_row, exit_row = exit_hit[keep], entry_row[keep], exit_row[keep]
+    entry_at, exit_at = (positions_among(network_rows, wanted) for wanted in (entry_row, exit_row))
+    sliced = (entry_at >= 0) & (exit_at >= 0)
+    return (entry_at[sliced], exit_at[sliced],
+            np.asarray(network.regulation_turn_index, dtype=np.int64)[exit_hit[sliced]])
+
+
+def _key_rows(network: RoadNetwork, keys: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """鍵（`domain/road_network.py: edge_key`）ごとの区間の行を、（鍵の位置, 行）の組で並べたもの。"""
+    keys = np.asarray(keys, dtype=np.int64)
+    start, end = key_row_ranges(network, keys, keys + 1)
+    return np.repeat(np.arange(len(keys)), end - start), range_positions(start, end - start)
 
 
 def regulation_variant(network: RoadNetwork, rows: np.ndarray, at: datetime) -> str:

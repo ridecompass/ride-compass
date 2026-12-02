@@ -431,14 +431,25 @@ ISJ_BLOCKS_SOURCE_SQL = (
 
 #: 交通規制の共通規制種別コード（配布元の説明書「拡張版標準フォーマット k_2.1」の共通コード表）→ 区間へ当てて時刻で効き方を決める
 #: 規制の種類。4・5・8 は通行止め（配布の「県別規制種別名称」では、4 は通行禁止、5 は大型自動車等通行止め・車両通行止め、8 は
-#: 歩行者等通行止めの名前で出る）。どれも、自転車が対象かは組ごとの対象車両で決まる。
+#: 歩行者等通行止めの名前で出る）。12 は指定方向外進行禁止。どれも、自転車が対象かは組ごとの対象車両で決まる。
 REGULATION_KIND_CODES: dict[str, RegulationKind] = {
     "1": RegulationKind.PEDESTRIAN_ROAD,
     "4": RegulationKind.TRAFFIC_CLOSURE,
     "5": RegulationKind.TRAFFIC_CLOSURE,
     "8": RegulationKind.TRAFFIC_CLOSURE,
     "11": RegulationKind.ONE_WAY,
+    "12": RegulationKind.TURN_PROHIBITION,
 }
+
+#: 曲がる所の規制が持つ座標の列。中立の名前 → 配布の列の名前。進入方向は規制地点から交差点へ進む向きの先の点（説明書 3.5.3）、
+#: 指定する方向は通れる退出方向の点の並び（点ごとに別々の向きで、順序に定めは無い）。
+JARTIC_TURN_COORDINATES = {"approach": "進入方向(座標)", "exits": "指定する方向(座標)"}
+JARTIC_TURN_COORDINATE_COLUMNS = tuple(JARTIC_TURN_COORDINATES.values())
+
+
+def jartic_points(text: str) -> list[tuple[float, float]]:
+    """配布の座標の列（`経度 緯度;経度 緯度;…`。空なら点が無い）の点の並び。"""
+    return [(float(lon), float(lat)) for lon, lat in (point.split() for point in text.split(";") if point.strip())]
 
 #: 「指定・禁止方向の別コード」を説明書の逆に読む都道府県（配布の CSV の列「都道府県コード」。警察の番号で、配布の一覧の ID の
 #: JIS の都道府県コードとは違う——群馬は 11、埼玉は 12）。説明書では 1（禁止）は点の並びの逆が走れる向き、
@@ -495,17 +506,20 @@ _DORMANT_CLOSURE_SQL = " AND ".join([
 ])
 
 
-#: JARTIC の交通規制（1件=1つの規制の線か面）。`kind`は共通規制種別コード、`is_area`は面の規制か、`prefecture`は配布の都道府県コード、
+#: JARTIC の交通規制（1件=1つの規制の点・線・面）。`kind`は共通規制種別コード、`is_area`は面の規制か、
+#: `prefecture`は配布の都道府県コード、
 #: `travel_along`は向きを持つ規制の走れる向きが線の点の並びの向きか（逆なら偽、別コードが読めなければ値が無い）、`slots`は条件の組の
 #: jsonb の配列（組ごとに`_JARTIC_SLOT_COLUMNS`と`_JARTIC_VEHICLE_COLUMNS`の名前の欄を持ち、空の欄は空文字列。
-#: `regulation_slots`が値へ読み替える）。配布の CSV の列の名前はここだけが名指す。
+#: `regulation_slots`が値へ読み替える）、`approach`・`exits`は曲がる所の規制の座標の列（`JARTIC_TURN_COORDINATES`。`jartic_points`が
+#: 点へ読む）。配布の CSV の列の名前はここだけが名指す。
 #: 普段は効かない通行止めの書き方（`_DORMANT_CLOSURE_SQL`）の規制は出さない。
 JARTIC_REGULATIONS_SOURCE_SQL = (
     "(SELECT natural_key AS regulation_id, attrs->>'共通規制種別コード' AS kind,"
     " attrs->>'点・線・面コード' = '3' AS is_area,"
     " attrs->>'都道府県コード' AS prefecture,"
     f" {_TRAVEL_ALONG_SQL} AS travel_along,"
-    f" jsonb_build_array({', '.join(_jartic_slot_sql(i) for i in _JARTIC_SLOTS)}) AS slots, geom"
+    f" jsonb_build_array({', '.join(_jartic_slot_sql(i) for i in _JARTIC_SLOTS)}) AS slots,"
+    f" {', '.join(f'{_jartic_text(column)} AS {name}' for name, column in JARTIC_TURN_COORDINATES.items())}, geom"
     f" FROM {_TABLE} WHERE source = '{Source.JARTIC_REGULATION}' AND NOT ({_DORMANT_CLOSURE_SQL}))"
 )
 

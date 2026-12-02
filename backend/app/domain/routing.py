@@ -364,7 +364,9 @@ def tree_cost_bound(
     finite = np.isfinite(cost_bins)
     reachable = finite.any(axis=0)
     entry_cost = np.zeros(structure.state_count)
-    np.maximum.at(entry_cost, structure.target_state, transition_cost)
+    # 通れない遷移（費用が無限大）は木に入らないので、上界に数えない。
+    transition_cost = np.asarray(transition_cost, dtype=np.float64)
+    np.maximum.at(entry_cost, structure.target_state, np.where(np.isfinite(transition_cost), transition_cost, 0.0))
     weight = (np.max(cost_bins, axis=0, initial=0.0, where=finite) + entry_cost)[reachable]
     size = np.asarray(edge_length_m, dtype=np.float64)[reachable]
     ratio = np.divide(weight, size, out=np.full(weight.shape, np.inf), where=size > 0)

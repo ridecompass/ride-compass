@@ -14,6 +14,7 @@
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ（HTTPの入口のテストと共有）。
 """
 
+import dataclasses
 import logging
 import math
 import re
@@ -174,6 +175,36 @@ async def test_a_one_way_regulation_closes_only_the_direction_it_applies_to(
 
     assert candidates
     assert any(way in middle and not forward for c in candidates for way, _, forward in edges_of(c)) == rides_down_the_middle
+
+
+#: 中央の縦の道（南の半分201・北の半分204）。
+MIDDLE_SOUTH, MIDDLE_NORTH = 201, 204
+
+
+@pytest.mark.parametrize(("slot", "rides_straight"), [
+    pytest.param(RegulationSlot(True), False, id="一日中自転車も対象なら、禁じた曲がりを通らない"),
+    pytest.param(RegulationSlot(True, hours_from=12 * 60, hours_to=13 * 60), True, id="時間帯の外なら通る"),
+    pytest.param(RegulationSlot(False), True, id="自転車を除く規制なら通る"),
+])
+async def test_a_turn_regulation_closes_the_prohibited_turn_while_it_applies_to_bicycles(engine_over, slot, rides_straight):
+    """中央の交差点で、南から入って北へ直進する曲がりだけを禁じる規制（指定方向外進行禁止）。南→北の目的地ルートは、規制が効く
+    間は直進せず回り道をし、効かない間は一番短い直進を通る。南の道そのものも北の道そのものも塞がない（区間の規制にすると、
+    曲がって抜ける経路まで消える）。"""
+    regulations = dataclasses.replace(
+        NetworkRegulations.none(), regulation_count=1,
+        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
+        slot_regulation=np.array([0]), slot_values=np.array([slot.as_values()], dtype=np.int16),
+        turns=np.array([[MIDDLE_SOUTH, 0, 1, MIDDLE_NORTH, 0, 0]]))
+    generator = engine_over(grid_network(regulations=regulations))
+
+    candidates = (await generator.generate_via_waypoints(
+        at(NODE_OF[0, 1]), [], destination=at(NODE_OF[2, 1]), max_routes=3, start_time=DEPARTURE)).candidates
+
+    assert candidates
+    for candidate in candidates:
+        assert_connected(candidate, NODE_OF[0, 1], NODE_OF[2, 1])
+    straight = [(MIDDLE_SOUTH, 0, True), (MIDDLE_NORTH, 0, True)]
+    assert any(edges[i:i + 2] == straight for edges in map(edges_of, candidates) for i in range(len(edges))) == rides_straight
 
 
 async def test_motorway_is_never_used_even_when_short(engine_over):

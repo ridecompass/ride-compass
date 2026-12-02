@@ -31,7 +31,7 @@ from app.domain.route_search import (
 from app.domain.search_graph import LazyRoadGraph, SearchGraphStatics, edge_index_between
 from app.domain.node_spatial_index import NodeSpatialIndex, snap_to_accessible_node
 from app.domain.tuning import SNAP_CORRECTION_ID, Tuning
-from app.domain.turn_structure import TurnCostSpec, TurnExpandedStructure
+from app.domain.turn_structure import TurnCostSpec, TurnExpandedStructure, prohibited_transitions
 from app.domain.route_diversity import lengths_by_physical_segment
 from app.domain.wind import (
     is_usable_detour_ratio,
@@ -91,6 +91,8 @@ class RoadGraphContext:
     # 評価（`road_graph_candidates.py: evaluate_routes`と候補単位へのまとめ）の段ごとの所要時間（段の名前→ミリ秒、
     # 候補をまたいだ和）。生成器が評価の時間と一緒にログの行へ出す。
     evaluate_steps_ms: dict[str, int] = field(default_factory=dict)
+    # 交通規制の判定の鍵（`RegulationJudgement.key`）→ 禁止の曲がりの遷移の位置。同じ判定のレグで使い回す。
+    prohibited_transitions: dict[bytes, np.ndarray] = field(default_factory=dict)
 
 
 
@@ -312,6 +314,24 @@ def heuristic_to(context: RoadGraphContext, node: int) -> np.ndarray:
             context.composer.min_cost_scale, context.tuning,
         )
     return heuristic
+
+
+def leg_transition_cost(context: RoadGraphContext, leg: LegCostArrays, base: np.ndarray | None = None) -> np.ndarray:
+    """レグ`leg`で探すときの遷移の費用（`base`。既定は`RoadGraphContext.transition_cost`）。レグの交通規制の判定が禁止する曲がりの
+    遷移は通れない（費用が無限大）。"""
+    base = context.transition_cost if base is None else base
+    judgement = leg.judgement
+    if judgement is None or len(judgement.turns) == 0:
+        return base
+    prohibited = context.prohibited_transitions.get(judgement.key)
+    if prohibited is None:
+        prohibited = context.prohibited_transitions[judgement.key] = prohibited_transitions(
+            context.turn_structure, context.lazy_graph.edge_rows, judgement.turns)
+    if len(prohibited) == 0:
+        return base
+    cost = np.array(base, copy=True)
+    cost[prohibited] = np.inf
+    return cost
 
 
 def reverse_edge_index(context: RoadGraphContext, index: int) -> int | None:

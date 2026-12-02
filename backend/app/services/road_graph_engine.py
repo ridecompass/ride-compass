@@ -99,6 +99,7 @@ from app.services.road_graph_context import (
     ResolvedEnd,
     resolve_end,
     leg_name,
+    leg_transition_cost,
     path_km,
     lazy_index_of,
     origin_states,
@@ -411,7 +412,7 @@ class RoadGraphEngine:
             context.turn_structure, leg.cost_bins_lazy, heuristic_to(context, to_node),
             origin_states(context.statics, from_node),
             to_node,
-            leg.travel_bins_lazy, leg.bin_seconds, transition_cost=context.transition_cost
+            leg.travel_bins_lazy, leg.bin_seconds, transition_cost=leg_transition_cost(context, leg)
         )
 
     def resolve_end(self, context: RoadGraphContext, destination: Coordinates | None) -> ResolvedEnd | None:
@@ -521,19 +522,20 @@ class RoadGraphEngine:
                     context.turn_structure, avoiding_traveled(inbound.cost_lazy, inbound.travel_seconds_lazy, traveled, context.tuning),
                     statics.edge_length_m,
                     destination_states(context.turn_structure, end_node), statics.csr.node_count,
-                    reverse=True, edge_seconds=inbound.travel_seconds_lazy, transition_cost=context.transition_cost
+                    reverse=True, edge_seconds=inbound.travel_seconds_lazy, transition_cost=leg_transition_cost(context, inbound)
                 )
             )
         tree_started = start_timer()
 
         def outbound_tree() -> TurnExpandedTree:
             outbound_costs = avoiding_traveled(outbound.cost_bins_lazy, outbound.travel_bins_lazy, traveled, context.tuning)
-            cost_limit = tree_cost_bound(context.turn_structure, outbound_costs, statics.edge_length_m, outbound_upper_m, transition_cost=context.transition_cost)
+            transition_cost = leg_transition_cost(context, outbound)
+            cost_limit = tree_cost_bound(context.turn_structure, outbound_costs, statics.edge_length_m, outbound_upper_m, transition_cost=transition_cost)
             return build_turn_expanded_tree(
                 context.turn_structure, outbound_costs, statics.edge_length_m,
                 origin_states(statics, start_node), statics.csr.node_count,
                 cost_limit=cost_limit, edge_seconds=outbound.travel_bins_lazy,
-                bin_seconds=outbound.bin_seconds, transition_cost=context.transition_cost
+                bin_seconds=outbound.bin_seconds, transition_cost=transition_cost
             )
 
         tree = await asyncio.to_thread(outbound_tree)
@@ -683,7 +685,7 @@ class RoadGraphEngine:
                 context.turn_structure,
                 avoiding_traveled(inbound_leg.cost_bins_lazy, inbound_leg.travel_bins_lazy, penalized_columns, context.tuning), heuristic,
                 origin_states(context.statics, data.node), fixed.end_node,
-                inbound_leg.travel_bins_lazy, inbound_leg.bin_seconds, transition_cost=context.transition_cost
+                inbound_leg.travel_bins_lazy, inbound_leg.bin_seconds, transition_cost=leg_transition_cost(context, inbound_leg)
             )
         )
         trace_wall_ms = elapsed_ms(trace_started)

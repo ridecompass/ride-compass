@@ -528,7 +528,7 @@ idの文字列や要求の形から決め直さない。
 選ばせないために置く秒で、時間には入れない。構造は罰の列を持たず、遷移の費用を組む所が曲がりの種類（`turn_kind`）から罰を足して
 探索の重みにする（`domain/turn_structure.py: turn_search_seconds`）。
 **費用**は区間の費用と同じく利用者ごとに変わりうるので構造に持たず、遷移ごとの配列として文脈（`RoadGraphContext.transition_cost`）
-が持ち、探索のカーネル・木の費用の上界・繋ぎ目へ値で渡す（探索の重みに漕ぎ出しの代償を足したもの。`domain/ledger_costs.py: LedgerCosts.transition_costs`）。到達の時刻と経路の所要時間は時間を足し、
+が持ち、探索のカーネル・木の費用の上界・繋ぎ目へ値で渡す（探索の重みに漕ぎ出しの代償を足したもの。`domain/ledger_costs.py: LedgerCosts.transition_costs`）。レグの時間帯に自転車も対象で効いている曲がる所の規制（指定方向外進行禁止）が禁じる遷移は、そのレグで探すときだけ費用を無限大にした写しを使い（`road_graph_context.py: leg_transition_cost`。写しは判定の鍵ごとに文脈が持つ）、カーネルはその遷移を通らない。禁止は入る区間×出る区間の対に付くので、上下線の分かれた交差点の中の区間を通って2度曲がる形は禁じられず、規制は最初の分かれ道の曲がりにだけ写す。到達の時刻と経路の所要時間は時間を足し、
 最速の経路（`select_fastest_route`）は費用に探索の重みを渡す（罰は所要時間を優先する経路でも越えてよいものではない）。候補の内訳は、
 罰の秒を罰の欄（`PenaltyBreakdown.turn_penalty_seconds`）に入れ、所要時間と内訳の和が費用に合う。罰は道の難所でないので、候補の
 1kmあたりの代償の秒には入れない。方位差は、入る区間の交差点へ入る直前の向きと、出る区間の交差点を出てすぐの向きの差で測る
@@ -630,7 +630,7 @@ Nodeごとのコストは、そのNodeへ入る区間の最小を採る（木を
 
 最後の固定点（経由地が無ければ起点）からの一対全Dijkstra（`domain/routing.py: build_turn_expanded_tree`、費用、
 前段で走った道に罰）を1回求め、全長が目標に合うNodeを帯として抽出する。探索は、往路の長さの上限までに木が積みうる
-費用の上界（`domain/routing.py: tree_cost_bound`）で打ち切る。上界は罰を置いた費用の配列とターンの費用から求めるので、巡航速度・
+費用の上界（`domain/routing.py: tree_cost_bound`）で打ち切る。上界は罰を置いた費用の配列とターンの費用（禁じた遷移の無限大は数えない）から求めるので、巡航速度・
 避ける道の割り増し・代償・罰の強さに依らず、帯の中のNodeを打ち切らない。
 **距離は最短実距離ではなく費用最小の経路の実距離で定義する**——倍率を極端に振った設定ほど往路が遠回りするため。
 候補にする全長の帯（目標±許容）は`domain/route_search.py: LengthBand`の1か所が持つ。
@@ -1047,7 +1047,7 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
 
 区間（`road_edges`）は**向きを持たない1本1行**で、有向の枝は道路網全体の配列を作るときに組む
 （`road_network_assembly.py`。物理で片向きの道は`way_directions.direction`を見て走れる向きの枝だけを
-作る。向きごとに通れるかは`domain/traffic.py: travel_allowed`が決める。標識の一方通行は交通規制の当たりとして、効く向きの枝にだけ付け（`domain/road_network_build.py: regulation_arrays`）、時刻で変わらず自転車も対象のものは地図の一方通行の材料`oneway`にも重ねる（`domain/road_network_build.py: one_way_rows`）——地図は区間ごとに1つの値を出すので、物理の向きだけでは標識の一方通行が見えない）。DBへ向きを伝えるのは`(osm_way_id, segment_index, forward)`の3つ組で、向きで変わる値の
+作る。向きごとに通れるかは`domain/traffic.py: travel_allowed`が決める。標識の一方通行は交通規制の当たりとして、効く向きの枝にだけ付け（`domain/road_network_build.py: regulation_arrays`）、時刻で変わらず自転車も対象のものは地図の一方通行の材料`oneway`にも重ねる（`domain/road_network_build.py: one_way_rows`）——地図は区間ごとに1つの値を出すので、物理の向きだけでは標識の一方通行が見えない）。曲がる所の規制の当たりは、入る区間と出る区間の鍵の組で持ち（`domain/road_network_build.py: turn_fields`）、区間の行の並べ替えに依らないよう、時刻で判定するときに行へ引く（`domain/timed_regulations.py: turn_rows`）。DBへ向きを伝えるのは`(osm_way_id, segment_index, forward)`の3つ組で、向きで変わる値の
 うち方位はSQLが逆向きの行で180°回して返し（`road_graph_repository.py: _EXTRA_MATERIAL_ARRAY_COLUMNS`）、標高は断面を逆に辿る。材料の値の
 求め方は`domain/material_sql.py`・`domain/material_catalog.py`が持ち、リポジトリは式が前提に
 する別名（`w`/`re`/`em`/`wm`）のFROM句を組み立てるだけで式を書かない（`em`・`wm`は`material_joins.py: material_from_clause`）。

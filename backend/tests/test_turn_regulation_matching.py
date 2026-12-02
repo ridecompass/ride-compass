@@ -1,0 +1,72 @@
+"""曲がる所の規制（指定方向外進行禁止）を、交差点の入る区間と禁止の出る区間へ写す照合（`domain/turn_regulation_matching.py`）。
+
+形は、配布の標識をストリートビューで読んだ標本を、交差点を原点・北を上にした局所の平面へ置き直したもの。規制地点は
+入る道の上の交差点の手前にあり、北へ進む。派生の表への書き込みは`test_derive_traffic_regulations.py`、探索で禁止の曲がりを通らない
+ことは`test_route_generation_behavior.py`が持つ。
+"""
+
+import pytest
+
+from app.domain.map_matching import Segment
+from app.domain.traffic_regulation import MatchingMeasure
+from app.domain.turn_regulation_matching import TurnMatch, match_turn
+
+_ARM_M = 30.0
+_DIRECTIONS = {"N": (0.0, 1.0), "S": (0.0, -1.0), "E": (1.0, 0.0), "W": (-1.0, 0.0),
+               "NE": (0.7071, 0.7071), "SE": (0.7071, -0.7071)}
+
+
+def _junction(*names: str, drawn_inward: frozenset[str] = frozenset()) -> list[Segment]:
+    """原点の交差点（頂点0）から`names`の向きへ伸びる道。`drawn_inward`の道は、形を外から交差点へ向けて描く。"""
+    segments = []
+    for vertex, name in enumerate(names, start=1):
+        dx, dy = _DIRECTIONS[name]
+        outer = (dx * _ARM_M, dy * _ARM_M)
+        segments.append(Segment(name, [outer, (0.0, 0.0)], vertex, 0) if name in drawn_inward
+                        else Segment(name, [(0.0, 0.0), outer], 0, vertex))
+    return segments
+
+
+_CROSS = ("S", "N", "E", "W")
+
+
+@pytest.mark.parametrize(("segments", "location", "exits", "entry", "prohibited"), [
+    # …06865（左折のみ）: 左の道を指す点だけが通れる。入る道を交差点へ向けて描いても、入る腕は同じ。
+    pytest.param(_junction(*_CROSS, drawn_inward=frozenset({"S"})), (0, -15), [(-15, 0)], ("S", False), {"N", "E"},
+                 id="06865-left-only"),
+    # …10012（直進と左折のみ）: 直進の点と左の点が別々にある。
+    pytest.param(_junction("S", "N", "W", "E", "NE", "SE"), (0, -15), [(0, 20), (-20, 0)], ("S", True), {"E", "NE", "SE"},
+                 id="10012-straight-and-left"),
+    # …28029（直進と左折のみ）: 交差点のほぼ真上の点は直進を表す。
+    pytest.param(_junction(*_CROSS), (0, -15), [(0.5, 1), (-15, 0)], ("S", True), {"E"}, id="28029-point-on-junction"),
+    # …40127（直進と左折のみ）: 規制地点に重なる点は向きを表さず、交差点のすぐ先の点は直進を表す。
+    pytest.param(_junction(*_CROSS), (0, -15), [(0.5, -14.5), (0, 4), (-15, 0)], ("S", True), {"E"},
+                 id="40127-point-past-junction"),
+    # …15011（直進と左折のみ。T字路で左が無い）: 入る道の上の交差点の手前の点は、入る腕でなく直進を表す。
+    pytest.param(_junction("S", "N", "E"), (0, -20), [(0, -8)], ("S", True), {"E"}, id="15011-point-on-entry-road"),
+    # 規制地点が入る道から外れ、交差点から見た向きが入る道と許容より開いても、進む向きの逆で入る道を選ぶ。
+    pytest.param(_junction(*_CROSS), (-9, -12), [(-15, 0)], ("S", True), {"N", "E"}, id="location-off-the-road"),
+])
+def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_pointed_at(
+        segments: list[Segment], location: tuple[float, float], exits: list[tuple[float, float]],
+        entry: tuple[str, bool], prohibited: set[str]):
+    ahead = (location[0], location[1] + 10)
+
+    match = match_turn(location, ahead, exits, segments)
+
+    assert isinstance(match, TurnMatch)
+    assert (match.approach.entry.segment.key, match.approach.entry.leaves_along) == entry
+    assert {arm.segment.key for arm in match.prohibited} == prohibited
+
+
+@pytest.mark.parametrize(("segments", "exits", "measure"), [
+    # …20984・…03238: 規制地点の乗る道が道路網に無く、進む先の道を分かれ道でない所で横切る。
+    pytest.param([Segment("road", [(-50, 0), (50, 0)], 1, 2)], [(-15, 0)], MatchingMeasure.NO_JUNCTION, id="no-junction"),
+    # 進む先の交差点に、規制地点の側から入る道が無い。
+    pytest.param(_junction("N", "E", "W"), [(-15, 0)], MatchingMeasure.NO_APPROACH, id="no-approach"),
+    # 点の指す向きに道が無い。
+    pytest.param(_junction(*_CROSS), [(-15, 15)], MatchingMeasure.NO_ALLOWED_EXIT, id="no-allowed-exit"),
+])
+def test_an_undetermined_shape_makes_no_prohibition(segments: list[Segment], exits: list[tuple[float, float]],
+                                                    measure: MatchingMeasure):
+    assert match_turn((0, -14), (0, -4), exits, segments) == measure
