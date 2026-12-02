@@ -131,9 +131,9 @@ class FixedLegs:
         return [index for segment in self.segments for index in segment]
 
     @property
-    def last_edge(self) -> int | None:
-        """前段の道の最後の区間の番号（前段の道が無ければNone）。"""
-        return self.edges[-1] if self.edges else None
+    def last_step(self) -> "LastStep | None":
+        """前段の道の最後の区間と、それを走ったレグ（前段の道が無ければNone）。"""
+        return last_step(self.segments)
 
     @cached_property
     def leg_of_edge(self) -> list[int]:
@@ -323,7 +323,8 @@ def heuristic_to(context: RoadGraphContext, node: int) -> np.ndarray:
 
 def leg_prohibited(context: RoadGraphContext, leg: LegCostArrays) -> np.ndarray:
     """レグ`leg`の交通規制の判定が禁止する曲がりの、遷移の位置。並行区間を解いて探索に載らなかった区間の曲がりと、遷移の無い
-    曲がりは落とす。"""
+    曲がりは落とす——経路はその区間を走らず、同じノードの組を結ぶ残った区間を走るので、効くのは残った区間の曲がりの禁止で、
+    落とした区間の禁止を残った区間へ写すと、残った区間が通れる腕のときに通れる曲がりを塞ぐ。"""
     judgement = leg.judgement
     if judgement is None or len(judgement.turns) == 0:
         return np.zeros(0, dtype=np.int64)
@@ -353,16 +354,30 @@ def leg_transition_cost(context: RoadGraphContext, *legs: LegCostArrays, base: n
     return cost
 
 
-def origin_states_after(context: RoadGraphContext, node: int, previous_edge: int | None, leg_index: int) -> np.ndarray:
-    """`context.legs`の`leg_index`番のレグが走り出すつなぎ目`node`から出る区間（`origin_states`）のうち、前のレグの最後の区間
-    `previous_edge`から、前のレグかこのレグの判定が禁止する曲がりで入るものを除いたもの。前のレグが無ければ（`previous_edge`が
+@dataclass(frozen=True)
+class LastStep:
+    """つなぎ目の手前で最後に走った区間と、それを走ったレグ（`context.legs`の添字）。"""
+
+    edge: int
+    leg_index: int
+
+
+def last_step(segments: Sequence[Sequence[int]]) -> LastStep | None:
+    """レグごとの区間の番号列`segments`（添字がレグ）で最後に走った区間（空のレグは飛ばす）。どのレグも空ならNone。"""
+    return next((LastStep(segment[-1], leg_index) for leg_index, segment in reversed(list(enumerate(segments))) if segment), None)
+
+
+def origin_states_after(context: RoadGraphContext, node: int, previous: LastStep | None, leg_index: int) -> np.ndarray:
+    """`context.legs`の`leg_index`番のレグが走り出すつなぎ目`node`から出る区間（`origin_states`）のうち、手前で最後に走った区間
+    `previous`から、それを走ったレグかこのレグの判定が禁止する曲がりで入るものを除いたもの。手前に走った区間が無ければ（`previous`が
     None）全部。"""
     states = origin_states(context.statics, node)
-    if previous_edge is None:
+    if previous is None:
         return states
     structure = context.turn_structure
-    prohibited = _prohibited_by_any(context, context.legs[leg_index - 1:leg_index + 1])
-    leaving = prohibited[(prohibited >= structure.indptr[previous_edge]) & (prohibited < structure.indptr[previous_edge + 1])]
+    prohibited = _prohibited_by_any(context, [context.legs[previous.leg_index], context.legs[leg_index]])
+    edge = previous.edge
+    leaving = prohibited[(prohibited >= structure.indptr[edge]) & (prohibited < structure.indptr[edge + 1])]
     return states[~np.isin(states, structure.target_state[leaving])]
 
 

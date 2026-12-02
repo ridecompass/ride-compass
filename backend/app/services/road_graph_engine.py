@@ -13,7 +13,8 @@ docs/modules/backend/routing-engine.mdが持つ。ここには、このファイ
 
 割り切り: 同一Node間の並行Edgeは`build_lazy_road_graph`が元の行の小さい1本へ解消する
 （トポロジはリクエストごとに変わるコストに依らず決める）。そのため並行Edgeの一方だけが0次
-フィルタで除外されると、許可される側ではなく行の小さい側が残り、そのNode対が到達不能になりうる。
+フィルタで除外されると、許可される側ではなく行の小さい側が残り、そのNode対が到達不能になりうる。曲がる所の禁止も残った側の
+曲がりのものだけが効くので、残った側が禁止の腕で落ちた側が通れる腕なら、その入る区間からはそのNode対へ曲がれない。
 """
 
 import asyncio
@@ -102,6 +103,8 @@ from app.services.road_graph_context import (
     leg_transition_cost,
     path_km,
     lazy_index_of,
+    last_step,
+    LastStep,
     origin_states_after,
     prohibited_turns_along,
     destination_states,
@@ -395,11 +398,11 @@ class RoadGraphEngine:
 
     def _trace_leg(
         self, context: RoadGraphContext, leg_index: int, from_node: int, to_node: int, cumulative_m: float,
-        previous_edge: int | None,
+        previous: LastStep | None,
     ) -> list[int] | None:
         """置いた点どうしを結ぶ区間を1本、A*で探す。区間0は`prepare`が合成済みの往路レグそのもので、
         ほかは区間の起点を基準点に、それまでの実距離ぶんの経過時間に置いて合成し`context.legs`へ足す。前の区間の最後の区間
-        `previous_edge`からの禁止の曲がりでは走り出さない。"""
+        `previous`からの禁止の曲がりでは走り出さない。"""
         if leg_index == 0:
             leg = context.legs[0]
         else:
@@ -413,7 +416,7 @@ class RoadGraphEngine:
             context.legs.append(leg)
         return turn_expanded_shortest_path(
             context.turn_structure, leg.cost_bins_lazy, heuristic_to(context, to_node),
-            origin_states_after(context, from_node, previous_edge, leg_index),
+            origin_states_after(context, from_node, previous, leg_index),
             to_node,
             leg.travel_bins_lazy, leg.bin_seconds, transition_cost=leg_transition_cost(context, leg)
         )
@@ -448,9 +451,8 @@ class RoadGraphEngine:
         segments: list[list[int]] = []
         cumulative_m = 0.0
         for leg_index, (from_node, to_node) in enumerate(zip(node_sequence, node_sequence[1:])):
-            previous_edge = next((segment[-1] for segment in reversed(segments) if segment), None)
             segment = await asyncio.to_thread(
-                self._trace_leg, context, leg_index, from_node, to_node, cumulative_m, previous_edge)
+                self._trace_leg, context, leg_index, from_node, to_node, cumulative_m, last_step(segments))
             if segment is None:
                 raise RoutingError("no path found between waypoints")
             segments.append(segment)
@@ -538,7 +540,7 @@ class RoadGraphEngine:
             cost_limit = tree_cost_bound(context.turn_structure, outbound_costs, statics.edge_length_m, outbound_upper_m, transition_cost=transition_cost)
             return build_turn_expanded_tree(
                 context.turn_structure, outbound_costs, statics.edge_length_m,
-                origin_states_after(context, start_node, fixed.last_edge, leg_index),
+                origin_states_after(context, start_node, fixed.last_step, leg_index),
                 statics.csr.node_count,
                 cost_limit=cost_limit, edge_seconds=outbound.travel_bins_lazy,
                 bin_seconds=outbound.bin_seconds, transition_cost=transition_cost
@@ -690,8 +692,7 @@ class RoadGraphEngine:
             lambda: turn_expanded_shortest_path(
                 context.turn_structure,
                 avoiding_traveled(inbound_leg.cost_bins_lazy, inbound_leg.travel_bins_lazy, penalized_columns, context.tuning), heuristic,
-                origin_states_after(context, data.node, data.outbound_edge_indices[-1] if data.outbound_edge_indices else None,
-                                    leg_index + 1),
+                origin_states_after(context, data.node, last_step([*fixed.segments, data.outbound_edge_indices]), leg_index + 1),
                 fixed.end_node,
                 inbound_leg.travel_bins_lazy, inbound_leg.bin_seconds, transition_cost=leg_transition_cost(context, inbound_leg)
             )

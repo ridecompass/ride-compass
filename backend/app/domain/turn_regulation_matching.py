@@ -4,17 +4,17 @@
 （通れる退出方向。点ごとに別々の向きで、順序に定めは無い）を持つ。読み方は、標識をストリートビューで読んで合わせたもので、
 次のとおり決める。
 
-- **交差点**は、規制地点から進む向き（規制地点 → 進入方向の点）の先の、一番近い分かれ道（区間の端が3つ以上集まる頂点）。
+- **交差点**は、規制地点から進む向き（規制地点 → 進入方向の点）の先の、一番近い分かれ道（集まる区間の端の数が`domain/traffic.py: INTERSECTION_DEGREE_THRESHOLD`以上の頂点）。
   規制地点のすぐそばの分かれ道は、向きを問わない。上下線の分かれた交差点では、規制地点から最初の分かれ道だけが交差点になり、
   そこから中の区間を通った先の分かれ道での曲がりは禁止しない（探索の状態は区間1本なので、2つ続く曲がりを禁じられない）。
-- **腕**は、交差点に集まる区間の端ごとの、交差点の側の最初の1区切りの向き。**入る腕**は、交差点から規制地点を見た向きか進む向きの
+- **腕**は、交差点に集まる区間の端ごとの、交差点の側の最初の長さのある1区切りの向き（長さの無い区間は腕にしない）。**入る腕**は、交差点から規制地点を見た向きか進む向きの
   逆に一番近い腕（規制地点が交差点のすぐそばなら、進む向きの逆だけで選ぶ）。規制地点は道から外れていることがあり、そのときは
-  進む向きの逆が入る道に沿う。**直進の腕**は、進む向きに一番近い腕。
+  進む向きの逆が入る道に沿う。入る腕は交差点へ向かって走れること。**直進の腕**は、進む向きに一番近い腕。
 - **指定する方向の点**は、規制地点に重なる点は向きを表さないので読まない。交差点のそばの点と、入る腕を指す点は直進を表す
   （「直進と左折のみ」の標識の書き方）。ほかの点は、交差点から見た向きに一番近い腕を指す。
 - **禁止**は、入る腕から、通れる腕でも入る腕でもない腕への曲がり。
 
-決まらない形（交差点・入る腕が無い、向きを表す指定する方向の点のどれかが腕に合わない）では禁止を作らず、写せない理由を返す——
+決まらない形（交差点・入る腕が無い、向きを表す指定する方向の点のどれかが腕に合わない）と、禁止する腕が無い形では禁止を作らず、写せない理由を返す——
 誤って通れる曲がりを塞ぐより、規制を落とす側に倒す。
 
 座標は、局所の平面の m（`domain/map_matching.py`と同じ）で受け取る。
@@ -28,6 +28,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from app.domain.map_matching import Segment
+from app.domain.traffic import INTERSECTION_DEGREE_THRESHOLD
 from app.domain.traffic_regulation import MatchingMeasure
 
 #: 規制地点から交差点を探す距離（m）。規制地点は交差点の手前の多くは 8〜20m にある。
@@ -40,8 +41,6 @@ JUNCTION_NEAR_M = 3.0
 ARM_TOLERANCE_DEG = 30.0
 #: 指定する方向の点が、規制地点に重なる（向きを表さない）・交差点のそばにある（直進を表す）とみなす距離（m）。
 POINT_NEAR_M = 5.0
-#: 分かれ道とみなす、頂点に集まる区間の端の数。
-_BRANCHES = 3
 
 type _XY = tuple[float, float]
 
@@ -73,8 +72,10 @@ class Junctions:
         for segment in segments:
             for leaves_along, node, xy in ((True, segment.a, segment.xy), (False, segment.b, segment.xy[::-1])):
                 positions[node] = xy[0]
-                ends[node].append(Arm(segment, leaves_along, _bearing(xy[0], xy[1])))
-        nodes = tuple(node for node, arms in ends.items() if len(arms) >= _BRANCHES)
+                away = next((point for point in xy[1:] if point != xy[0]), None)
+                if away is not None:
+                    ends[node].append(Arm(segment, leaves_along, _bearing(xy[0], away)))
+        nodes = tuple(node for node, arms in ends.items() if len(arms) >= INTERSECTION_DEGREE_THRESHOLD)
         return cls(nodes, np.array([positions[node] for node in nodes], dtype=np.float64).reshape(-1, 2),
                    tuple(tuple(ends[node]) for node in nodes))
 
@@ -136,7 +137,7 @@ def find_approach(location: _XY, ahead: _XY, junctions: Junctions) -> Approach |
     reverse = (heading + 180) % 360
     entry = (_nearest_arm(arms, _bearing(at, location), reverse) if _distance(at, location) > JUNCTION_NEAR_M
              else _nearest_arm(arms, reverse))
-    if entry is None:
+    if entry is None or not (entry.segment.backward if entry.leaves_along else entry.segment.forward):
         return MatchingMeasure.NO_APPROACH
     return Approach(junctions.nodes[nearest], at, arms, entry, heading)
 
@@ -161,4 +162,7 @@ def match_turn(location: _XY, ahead: _XY, exits: Sequence[_XY], junctions: Junct
         allowed.add(arm)
     if not allowed:
         return MatchingMeasure.NO_ALLOWED_EXIT
-    return TurnMatch(approach, tuple(arm for arm in others if arm not in allowed))
+    prohibited = tuple(arm for arm in others if arm not in allowed)
+    if not prohibited:
+        return MatchingMeasure.NO_PROHIBITED_EXIT
+    return TurnMatch(approach, prohibited)

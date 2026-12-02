@@ -46,6 +46,9 @@ _CROSS = ("S", "N", "E", "W")
     pytest.param(_junction("S", "N", "E"), (0, -20), [(0, -8)], ("S", True), {"E"}, id="15011-point-on-entry-road"),
     # 規制地点が入る道から外れ、交差点から見た向きが入る道と許容より開いても、進む向きの逆で入る道を選ぶ。
     pytest.param(_junction(*_CROSS), (-9, -12), [(-15, 0)], ("S", True), {"N", "E"}, id="location-off-the-road"),
+    # 入る道の形が交差点の端で点を重ねていても、入る道の向きは重ならない先の点で読む。
+    pytest.param([*_junction("N", "E", "W"), Segment("S", [(0.0, 0.0), (0.0, 0.0), (0.0, -_ARM_M)], 0, 9)], (0, -15),
+                 [(-15, 0)], ("S", True), {"N", "E"}, id="repeated-point-at-junction"),
 ])
 def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_pointed_at(
         segments: list[Segment], location: tuple[float, float], exits: list[tuple[float, float]],
@@ -70,6 +73,11 @@ def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_pointed
     pytest.param(_junction(*_CROSS), [(-15, 0), (-15, 15)], MatchingMeasure.NO_ALLOWED_EXIT, id="one-point-on-no-arm"),
     # 直進を表す点があるのに、直進の腕が無い（T字路の突き当たり）。
     pytest.param(_junction("S", "E", "W"), [(0, 1), (-15, 0)], MatchingMeasure.NO_ALLOWED_EXIT, id="no-straight-arm"),
+    # 入る道が交差点から出る向きの一方通行で、規制地点から交差点へ走れない（禁止を作っても探索に効かない）。
+    pytest.param([*_junction("N", "E", "W"), Segment("S", [(0.0, 0.0), (0.0, -_ARM_M)], 0, 9, True, False)], [(-15, 0)],
+                 MatchingMeasure.NO_APPROACH, id="entry-one-way-away"),
+    # 点が入る道のほかの道の全部を指し、禁止する曲がりが無い。
+    pytest.param(_junction("S", "N", "W"), [(0, 20), (-15, 0)], MatchingMeasure.NO_PROHIBITED_EXIT, id="no-prohibited-exit"),
 ])
 def test_an_undetermined_shape_makes_no_prohibition(segments: list[Segment], exits: list[tuple[float, float]],
                                                     measure: MatchingMeasure):

@@ -153,10 +153,12 @@ class MatchingMeasure(StrEnum):
     OSM_OPPOSITE_WAYS = "osm_opposite_ways"
     #: 曲がる所の規制のうち、規制地点の進む先に交差点が見つからず写さなかった数。
     NO_JUNCTION = "no_junction"
-    #: 同じく、交差点へ入る区間が決まらず写さなかった数。
+    #: 同じく、交差点へ入る区間が決まらない（入る区間を交差点へ向かって走れない場合も）ため写さなかった数。
     NO_APPROACH = "no_approach"
     #: 同じく、指定する方向の点のどれかが腕に合わない・通れる出る区間が1つも無いため、通れる出る区間が決まらず写さなかった数。
     NO_ALLOWED_EXIT = "no_allowed_exit"
+    #: 同じく、通れる向きが入る区間のほかの出る区間の全部に当たり、禁止する曲がりが無いため写さなかった数。
+    NO_PROHIBITED_EXIT = "no_prohibited_exit"
 
 
 #: 組の値の欄の無いことを、数の配列で表す値（道路網の配列の`regulation_slot_values`）。

@@ -34,6 +34,7 @@ from app.services.road_graph_context import (
     leg_transition_cost,
     leg_anchor,
     path_km,
+    LastStep,
     origin_states_after,
     destination_states,
     measured_detour_ratio,
@@ -96,7 +97,7 @@ async def select_via_nodes(
         lambda: build_turn_expanded_tree(
             context.turn_structure, avoiding_traveled(outbound.cost_bins_lazy, outbound.travel_bins_lazy, traveled, context.tuning),
             context.statics.edge_length_m,
-            origin_states_after(context, start_node, fixed.last_edge, leg_index),
+            origin_states_after(context, start_node, fixed.last_step, leg_index),
             context.statics.csr.node_count, edge_seconds=outbound.travel_bins_lazy, bin_seconds=outbound.bin_seconds, transition_cost=leg_transition_cost(context, outbound)
         )
     )
@@ -239,7 +240,7 @@ async def select_fastest_route(context: RoadGraphContext, fixed: FixedLegs) -> T
         edges = await asyncio.to_thread(
             turn_expanded_shortest_path,
             context.turn_structure, time_bins, heuristic_to(context, to_node),
-            origin_states_after(context, from_node, path[-1] if path else None, leg_index),
+            origin_states_after(context, from_node, LastStep(path[-1], leg_of_edge[-1]) if path else None, leg_index),
             to_node, time_bins, leg.bin_seconds, transition_cost=leg_transition_cost(context, leg, base=transition_cost),
         )
         if not edges:

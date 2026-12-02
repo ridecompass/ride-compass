@@ -95,7 +95,7 @@ class TurnExpandedStructure:
         return [None if entry < 0 else int(entry) for entry in self.transitions_between(path[:-1], path[1:])]
 
     def transitions_between(self, sources: Sequence[int] | np.ndarray, targets: Sequence[int] | np.ndarray) -> np.ndarray:
-        """状態`sources[i]`から`targets[i]`への遷移が、遷移の列のどこにあるか（無ければ-1）。"""
+        """状態`sources[i]`から`targets[i]`への遷移が、遷移の列のどこにあるか（無ければ-1。同じ行き先の遷移が2本あれば最初のもの）。"""
         sources, targets = np.asarray(sources, dtype=np.int64), np.asarray(targets, dtype=np.int64)
         start = np.asarray(self.indptr, dtype=np.int64)[sources]
         count = np.asarray(self.indptr, dtype=np.int64)[sources + 1] - start
@@ -103,7 +103,8 @@ class TurnExpandedStructure:
         owner = np.repeat(np.arange(len(sources)), count)
         match = self.target_state[positions] == targets[owner]
         found = np.full(len(sources), -1, dtype=np.int64)
-        found[owner[match]] = positions[match]
+        matched, first = np.unique(owner[match], return_index=True)
+        found[matched] = positions[match][first]
         return found
 
     def reverse_transitions(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

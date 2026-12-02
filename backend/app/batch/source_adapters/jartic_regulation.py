@@ -118,7 +118,7 @@ async def read_jartic_regulations(spec: SourceSpec, profile: SourceProfile, inpu
                 continue
             try:
                 if REGULATION_SPECS[kind].place is RegulationPlace.TURN and not all(
-                        jartic_points(row.get(column, "")) for column in JARTIC_TURN_COORDINATE_COLUMNS):
+                        jartic_points(row.get(column) or "") for column in JARTIC_TURN_COORDINATE_COLUMNS):
                     raise ValueError("進入方向か指定する方向の座標が無い")
                 geometry = _regulation_shape(shape, row["規制場所の経度緯度"])
             except (ValueError, shapely.errors.GEOSException) as exc:

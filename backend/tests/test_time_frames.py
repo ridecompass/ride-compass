@@ -26,12 +26,12 @@ DAY = datetime(2026, 11, 24, tzinfo=JST)
 DAYTIME = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
 
 
-def _network(*slots: RegulationSlot):
-    """区間1本に、組`slots`を持つ規制が1件当たった道路網（組が無ければ、規制はいつでも効く）。"""
+def _network(*slots: RegulationSlot, kind: RegulationKind = RegulationKind.PEDESTRIAN_ROAD):
+    """区間1本に、組`slots`を持つ種類`kind`の規制が1件当たった道路網（組が無ければ、規制はいつでも効く）。"""
     return road_network(
         {1: (35.0, 139.0), 2: (35.0, 139.001)}, {(1, 0): (1, 2)},
         regulations=NetworkRegulations(
-            regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)), hit_way=np.array([1]), hit_segment=np.array([0]), hit_regulation=np.array([0]), hit_forward=np.full(1, HIT_BOTH_WAYS),
+            regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(kind)), hit_way=np.array([1]), hit_segment=np.array([0]), hit_regulation=np.array([0]), hit_forward=np.full(1, HIT_BOTH_WAYS),
             slot_regulation=np.zeros(len(slots), dtype=np.int64),
             slot_values=np.array([slot.as_values() for slot in slots], dtype=np.int16).reshape(len(slots), len(SLOT_FIELDS))))
 
@@ -51,9 +51,12 @@ def test_the_road_frames_split_where_the_timed_regulations_change_and_share_a_ke
     assert keys[0] == keys[2] == keys[4] != keys[1] == keys[3]
 
 
-def test_without_timed_regulations_the_road_frames_are_one_frame():
-    """時刻で変わる組が無ければ、範囲の全体が1つのコマで、時刻が進んでもタイルを読み直さない。"""
-    frames = regulation_frames(_network(), DAY, DAY + timedelta(days=2))
+@pytest.mark.parametrize("network", [_network(), _network(DAYTIME, kind=RegulationKind.TURN_PROHIBITION)],
+                         ids=["no-timed-slot", "timed-turn-regulation"])
+def test_without_timed_regulations_on_edges_the_road_frames_are_one_frame(network):
+    """区間に当たる規制に時刻で変わる組が無ければ、範囲の全体が1つのコマで、時刻が進んでもタイルを読み直さない（曲がる所の規制は
+    タイルに描かれないので、時刻で変わってもコマを分けない）。"""
+    frames = regulation_frames(network, DAY, DAY + timedelta(days=2))
 
     assert [(start, end) for start, end, _ in _spans(frames)] == [(0, 48)]
 
