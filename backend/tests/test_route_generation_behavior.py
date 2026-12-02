@@ -230,6 +230,26 @@ async def test_a_spliced_route_through_a_prohibited_turn_is_refused(engine_over)
         start_time=DEPARTURE)).candidates == []
 
 
+@pytest.mark.parametrize(("slot", "refused"), [
+    pytest.param(RegulationSlot(True, hours_from=7 * 60, hours_to=8 * 60 + 30), False,
+                 id="走り始めの時間帯だけの禁止なら、後で通る曲がりを断らない"),
+    pytest.param(RegulationSlot(True, hours_from=9 * 60 + 30, hours_to=11 * 60), True,
+                 id="曲がりを通る時間帯の禁止なら断る"),
+])
+async def test_a_spliced_route_with_waypoints_checks_each_turn_at_the_hours_it_is_ridden(engine_over, slot, refused):
+    """時速1kmで、南西→南の中央（経由地）→北の中央（経由地）→北東→東の中央と走る。中央の交差点の直進は出発（8:10）から
+    2時間ほどあとに通る。出発の頃の時間帯で照らすと、通れる経路を断る。"""
+    generator = engine_over(_straight_through_the_center_prohibited(slot), assumed_speed_kmh=1.0)
+    edge_ids = (edge_id_of(100, 0, True), *_STRAIGHT_THROUGH_THE_CENTER, edge_id_of(105, 0, True),
+                edge_id_of(205, 0, False))
+
+    candidates = (await generator.generate_spliced_route(
+        at(SOUTH_WEST), FixedPoints(waypoints=[at(NODE_OF[0, 1]), at(NODE_OF[2, 1])], destination=at(NODE_OF[1, 2])),
+        edge_ids, start_time=DEPARTURE)).candidates
+
+    assert (candidates == []) == refused
+
+
 async def test_motorway_is_never_used_even_when_short(engine_over):
     """南の横の道（近道）の西が高速道路で、近道でも通らない。"""
     motorway = {100}

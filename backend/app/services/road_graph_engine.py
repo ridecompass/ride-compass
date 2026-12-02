@@ -406,13 +406,7 @@ class RoadGraphEngine:
         if leg_index == 0:
             leg = context.legs[0]
         else:
-            leg_start = cruise_hours(cumulative_m / 1000, context.composer.speed_kmh)
-            # 経由地のあいだのレグは所要の見込みを持たないので、規制は区間の両端の直線距離×迂回率÷巡航速度の時間帯で判定する。
-            reach_hours = straight_line_hours(node_coordinates(context, from_node), node_coordinates(context, to_node),
-                                              context.composer.speed_kmh, context.composer.detour_ratio)
-            leg = context.composer.compose(
-                leg_name(leg_index), leg_start, +1, regulation_hours=(leg_start, leg_start + reach_hours),
-            )
+            leg = _fixed_leg(context, leg_index, from_node, to_node, cumulative_m)
             context.legs.append(leg)
         return turn_expanded_shortest_path(
             context.turn_structure, leg.cost_bins_lazy, heuristic_to(context, to_node),
@@ -498,12 +492,7 @@ class RoadGraphEngine:
         end_node = fixed.end_node
         # 往路レグを、見込み所要時間（残りの距離の半分÷巡航速度）ぶんの時刻ビンで組み直す。
         # 木は出発からの経過時間を持ち回れるため、風を推定ではなく実際の経過時間で引ける。
-        outbound = await asyncio.to_thread(
-            context.composer.compose,
-            leg_name(leg_index),
-            cruise_hours(fixed_m / 1000, context.composer.speed_kmh), +1,
-            duration_hours=leg_duration_hours(remaining_km, context.composer.speed_kmh),
-        )
+        outbound = await asyncio.to_thread(_outbound_leg, context, leg_index, fixed_m, remaining_km)
         context.legs = [*context.legs[:leg_index], outbound]
         traveled = traveled_columns(context, fixed.edges)
 
@@ -522,7 +511,7 @@ class RoadGraphEngine:
         backward_tree = None
         if not uses_ring:
             # 帰りレグ: 終点へ向かうレグとして、全長の目標ぶんの所要時間を終点への到着予定時刻に置く。
-            inbound = await self._compose_inbound(context, distance_km, remaining_km)
+            inbound = await asyncio.to_thread(_inbound_leg, context, distance_km, remaining_km)
             context.legs = [*context.legs[:leg_index + 1], inbound]
             backward_tree = await asyncio.to_thread(
                 lambda: build_turn_expanded_tree(
@@ -636,7 +625,7 @@ class RoadGraphEngine:
         if backward_tree is None:
             # 帰りレグ: 出発地へ向かうレグとして、周回の総所要時間（目標距離÷仮定速度）を出発地への
             # 到着予定時刻に置いて合成する（距離フィルタが目標±許容を強制するため定数扱いできる）。
-            inbound = await self._compose_inbound(context, distance_km, remaining_km)
+            inbound = await asyncio.to_thread(_inbound_leg, context, distance_km, remaining_km)
             context.legs = [*context.legs[:leg_index + 1], inbound]
         turnarounds = selection.turnarounds
         logger.info(
@@ -647,17 +636,6 @@ class RoadGraphEngine:
             elapsed_ms(tree_started),
         )
         return turnarounds
-
-    async def _compose_inbound(
-        self, context: RoadGraphContext, distance_km: float, remaining_km: float,
-    ) -> LegCostArrays:
-        """距離ありの帰りレグ: 終点を基準点に、全長の目標ぶんの所要時間（目標距離÷仮定速度）を終点への到着予定時刻に置く
-        （距離フィルタが目標±許容を強制するため定数扱いできる）。"""
-        return await asyncio.to_thread(
-            context.composer.compose,
-            "inbound", cruise_hours(distance_km, context.composer.speed_kmh), -1,
-            duration_hours=leg_duration_hours(remaining_km, context.composer.speed_kmh),
-        )
 
     async def select_via_nodes(self, context: RoadGraphContext, fixed: FixedLegs, max_routes: int) -> list[TracedLoop]:
         """距離なしの仕上げの候補（`road_graph_via_routes.py: select_via_nodes`）。"""
@@ -731,10 +709,8 @@ class RoadGraphEngine:
 
         終点（`resolve_end`の結果）は生成と同じ所で決めるため、比べる相手は元の候補が実際に終わったNodeになる。
 
-        合成経路はvia-nodeを持たないため、レグはこの経路自身の距離で`leg_of_edge_by_half`が
-        切る。**レグ番号を振る側が、その番号のレグを
-        `context.legs`へ用意する**——`prepare`が作るのは往路レグだけで、復路レグは探索
-        （折返し点の選定・経由Nodeの選定）が作る。合成経路はどちらの探索も通らない。
+        時刻で変わる交通規制は、区間を通るレグの時間帯で照らす。レグは生成と同じ形で、この経路自身の距離から作る
+        （`_spliced_legs`）。
         """
         resolved = [lazy_index_of(context, edge_id) for edge_id in edge_ids]
         unknown = [edge_id for edge_id, index in zip(edge_ids, resolved, strict=True) if index is None]
@@ -764,16 +740,10 @@ class RoadGraphEngine:
 
         lengths = context.statics.edge_length_m[path].tolist()
         total_m = sum(lengths)
-        leg_of_edge = leg_of_edge_by_half(lengths)
-        if max(leg_of_edge) > 0 and len(context.legs) < 2:
-            total_hours = cruise_hours(total_m / 1000, context.composer.speed_kmh)
-            context.legs = [
-                context.legs[0],
-                context.composer.compose(
-                    "inbound", total_hours, -1,
-                    duration_hours=leg_duration_hours(total_m / 1000, context.composer.speed_kmh),
-                ),
-            ]
+        nodes = [tails[0], *heads]
+        snapped = [snap_point(context, point) for point in waypoints]
+        waypoint_offsets = waypoint_offsets_along(nodes, [None if snap is None else snap[0] for snap in snapped])
+        leg_of_edge = _spliced_legs(context, nodes, lengths, waypoint_offsets)
         # 時刻で変わる交通規制は、区間を通るレグの時間帯で除くことがある（上の確かめは時刻で変わらない除外だけを見る）。
         blocked = sum(not np.isfinite(context.legs[leg].cost_lazy[index]) for index, leg in zip(path, leg_of_edge, strict=True))
         if blocked:
@@ -781,12 +751,9 @@ class RoadGraphEngine:
         prohibited = prohibited_turns_along(context, path, leg_of_edge)
         if prohibited:
             raise RoutingError(f"経路が、通る時間帯に禁止の曲がりを通ります count={prohibited}")
-        snapped = [snap_point(context, point) for point in waypoints]
         return TracedLoop(
             bearing=None, distance_km=round(total_m / 1000, DISTANCE_KM_DECIMALS), data=path, leg_of_edge=leg_of_edge,
-            waypoint_offsets=waypoint_offsets_along(
-                [tails[0], *heads], [None if snap is None else snap[0] for snap in snapped]),
-            reversible=False,
+            waypoint_offsets=waypoint_offsets, reversible=False,
         )
 
     def is_loop_too_similar(
@@ -826,3 +793,58 @@ class RoadGraphEngine:
     ) -> list[EvaluatedRoute]:
         """選んだ経路を応答の候補へ組み立てる（`road_graph_candidates.py: evaluate_routes`）。"""
         return await evaluate_routes(context, traced, start_time)
+
+
+def _fixed_leg(context: RoadGraphContext, leg_index: int, from_node: int, to_node: int, cumulative_m: float) -> LegCostArrays:
+    """置いた点どうしの2つ目からの区間のレグ: 区間の起点を基準点に、それまでの実距離`cumulative_m`ぶんの経過時間に置く。"""
+    leg_start = cruise_hours(cumulative_m / 1000, context.composer.speed_kmh)
+    # 経由地のあいだのレグは所要の見込みを持たないので、規制は区間の両端の直線距離×迂回率÷巡航速度の時間帯で判定する。
+    reach_hours = straight_line_hours(node_coordinates(context, from_node), node_coordinates(context, to_node),
+                                      context.composer.speed_kmh, context.composer.detour_ratio)
+    return context.composer.compose(
+        leg_name(leg_index), leg_start, +1, regulation_hours=(leg_start, leg_start + reach_hours),
+    )
+
+
+def _outbound_leg(context: RoadGraphContext, leg_index: int, fixed_m: float, remaining_km: float) -> LegCostArrays:
+    """最後の固定点から離れるレグ: 前段の実距離`fixed_m`ぶんの経過時間から、残り`remaining_km`の半分を走る見込みの時刻ビンで組む。"""
+    return context.composer.compose(
+        leg_name(leg_index), cruise_hours(fixed_m / 1000, context.composer.speed_kmh), +1,
+        duration_hours=leg_duration_hours(remaining_km, context.composer.speed_kmh),
+    )
+
+
+def _inbound_leg(context: RoadGraphContext, distance_km: float, remaining_km: float) -> LegCostArrays:
+    """距離ありの帰りレグ: 終点を基準点に、全長の目標ぶんの所要時間（目標距離÷仮定速度）を終点への到着予定時刻に置く
+    （距離フィルタが目標±許容を強制するため定数扱いできる）。"""
+    return context.composer.compose(
+        "inbound", cruise_hours(distance_km, context.composer.speed_kmh), -1,
+        duration_hours=leg_duration_hours(remaining_km, context.composer.speed_kmh),
+    )
+
+
+def _spliced_legs(
+    context: RoadGraphContext, nodes: list[int], lengths: list[float], waypoint_offsets: list[int],
+) -> list[int]:
+    """乗り換えた経路（通るノードの列`nodes`・区間の長さ`lengths`）の区間ごとのレグの添字を生成と同じ形で振り、その添字の
+    レグを`context.legs`へ作る。置いた経由地を通る所（`waypoint_offsets`）までは置いた点どうしの区間ごとのレグ、最後の
+    経由地から先は長さの半分で往路と帰りに割る（経由地を通らなければ、経路の全体を割る）。"""
+    context.legs = context.legs[:1]
+    leg_of_edge: list[int] = []
+    starts = [0, *waypoint_offsets]
+    fixed_m = 0.0
+    for leg_index, (start, stop) in enumerate(zip(starts, starts[1:])):
+        if leg_index > 0:
+            context.legs.append(_fixed_leg(context, leg_index, nodes[start], nodes[stop], fixed_m))
+        leg_of_edge.extend([leg_index] * (stop - start))
+        fixed_m += sum(lengths[start:stop])
+    leg_index = len(waypoint_offsets)
+    rest = lengths[starts[-1]:]
+    remaining_km = sum(rest) / 1000
+    context.legs = [
+        *context.legs[:leg_index],
+        _outbound_leg(context, leg_index, fixed_m, remaining_km),
+        _inbound_leg(context, fixed_m / 1000 + remaining_km, remaining_km),
+    ]
+    leg_of_edge.extend(leg_index + half for half in leg_of_edge_by_half(rest))
+    return leg_of_edge
