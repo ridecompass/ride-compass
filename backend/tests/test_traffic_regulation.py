@@ -5,7 +5,7 @@
 - 規制を区間へ当てること → `test_derive_traffic_regulations.py`
 """
 
-from datetime import date, datetime
+from datetime import datetime
 
 import numpy as np
 import pytest
@@ -108,7 +108,10 @@ def test_each_kind_decides_its_material_from_the_active_slots():
     ([DAYTIME], [], True),
     ([RegulationSlot(True, days=4)], [RegulationSlot(True, days=5)], False),
     ([RegulationSlot(True, days=2)], [RegulationSlot(True, days=5)], True),
+    # 休日・期間で変わる組は1年を回す: 休日と夏の期間は海の日（7月20日）に重なり、休日と土曜は2026年には重ならない。
+    ([RegulationSlot(True, days=6)], [RegulationSlot(True, period_from=719, period_to=831)], True),
+    ([RegulationSlot(True, days=6)], [RegulationSlot(True, days=4)], False),
 ])
 def test_two_regulations_are_together_when_both_apply_to_bicycles_at_one_moment(first, second, together):
     """同じ区間の逆の向きに当たった2つの規制がどちらも効く時刻には、区間を両向きとも辿れない。"""
-    assert bicycles_together(first, second, date(2026, 11, 24), 7) is together
+    assert bicycles_together(tuple(first), tuple(second)) is together

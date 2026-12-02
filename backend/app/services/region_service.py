@@ -17,18 +17,19 @@ from app.domain.geo import degrees_covering_m
 from app.domain.road_network import RoadNetwork, rows_in_bbox
 from app.domain.road_features import (
     drawn_rows,
-    edge_materials_at,
     feature_lines,
+    feature_materials,
     layer_codes,
     layer_values_at,
     map_edges,
+    materials_at,
     map_features,
     nearest_features,
     parse_feature_key,
     road_layer_columns,
     road_surface_features,
     routable,
-    travel_directions,
+    travel_rows,
 )
 from app.domain.timed_regulations import regulation_variant
 from app.domain.model_settings import ModelSettings, current_model_settings
@@ -263,9 +264,11 @@ def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: fl
     reach = degrees_covering_m(radius_m)
     edges, touched = map_edges(network, z, rows_in_bbox(network, lon - reach, lat - reach, lon + reach, lat + reach),
                                whole_ways=True)
-    materials = edge_materials_at(network, edges, at)
-    along, against = travel_directions(network, edges, at)
-    layers = road_layer_columns(network, edges, definitions, at)
+    all_day = feature_materials(network, edges.keys, edges.shape_rows)
+    travel = travel_rows(network, edges, at)
+    materials = materials_at(all_day, travel)
+    along, against = travel.directions()
+    layers = road_layer_columns(network, edges, definitions, at, all_day, travel)
     features, first = map_features(edges, touched, np.column_stack([materials.tile_values(), along, against, layer_codes(layers)]),
                                    routable(materials))
     picked = nearest_features(network, features, lon, lat, radius_m, ROADS_AT_LIMIT)

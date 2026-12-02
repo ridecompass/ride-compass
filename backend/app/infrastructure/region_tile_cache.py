@@ -13,13 +13,13 @@ import inspect
 from collections.abc import Awaitable, Callable, Mapping
 from types import MappingProxyType
 
-from app.domain import road_features, timed_regulations, traffic_regulation
-from app.domain.hard_filters import hard_filter_column
-from app.domain.legal_rules import PROHIBITED_RULES, SLOW_RULES
+from app.domain import hard_filters, road_features, timed_regulations, traffic_regulation
+from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES, SLOW_RULES
 from app.domain.region import ROAD_SURFACE_TILE_HIGHWAYS
 from app.domain.registry import TileKind
 from app.domain.road_classes import class_columns, layer_columns
 from app.domain.road_conditions import conditions_match
+from app.domain.road_network_build import blocked_one_way
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.search_graph import range_positions
 from app.domain.road_network import RoadNetwork, edge_key, key_row_ranges, rows_in_bbox
@@ -46,10 +46,10 @@ LANDCOVER_TILE_KIND = "landcover"
 #: フィーチャーと形を配列から選び、値を引くコードの全文も入れる。点のレイヤーはそれぞれ自分のSQLだけから署名を持つので、1つの
 #: SQLを変えても他のレイヤーの鍵は変わらない。
 MVT_TILE_GENERATIONS: Mapping[TileKind, str] = MappingProxyType({
-    "road_surface": shape_digest(ROAD_SURFACE_TILE_SHAPE, NETWORK_SHAPE, PROHIBITED_RULES, SLOW_RULES, dict(ROAD_SURFACE_TILE_HIGHWAYS), *(
+    "road_surface": shape_digest(ROAD_SURFACE_TILE_SHAPE, NETWORK_SHAPE, PROHIBITED_RULES, DIRECTED_PROHIBITED_RULES, SLOW_RULES, dict(ROAD_SURFACE_TILE_HIGHWAYS), *(
         inspect.getsource(code) for code in (
-            road_features, timed_regulations, traffic_regulation, edge_key, range_positions, rows_in_bbox,
-            class_columns, layer_columns, conditions_match, hard_filter_column, ColumnsOrEmpty,
+            road_features, timed_regulations, traffic_regulation, hard_filters, edge_key, range_positions, rows_in_bbox,
+            class_columns, layer_columns, conditions_match, ColumnsOrEmpty, blocked_one_way,
             key_row_ranges, RoadNetwork.__dict__["edge_first_rows"].func))),
     **{layer.name: layer.shape for layer in POINT_TILE_LAYERS.values()},
 })

@@ -1,5 +1,5 @@
 """地図のフィーチャーの選び方とつなぎ方と形と辿れる向き（`domain/road_features.py`の`map_edges`・`map_features`・`feature_lines`・
-`nearest_features`・`routable_feature_of`・`travel_directions`）。路面タイル・レンズ・押した所の道は、どれもここで選んでつないだ
+`nearest_features`・`routable_feature_of`・`travel_rows`）。路面タイル・レンズ・押した所の道は、どれもここで選んでつないだ
 フィーチャーを読む（派生データベースの書き出しは区間ごとのフィーチャーを1行ずつ読み、つながない）。
 
 ここで見ないもの:
@@ -19,7 +19,7 @@ from app.domain.road_features import (
     map_features,
     nearest_features,
     routable_feature_of,
-    travel_directions,
+    travel_rows,
 )
 from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, rows_in_bbox
 from tests.road_network_fixture import road_network
@@ -139,7 +139,7 @@ def test_a_road_tells_which_ways_along_its_line_the_route_can_take(values, expec
     edges, touched = _edges(network, box=(139.0, 34.999, 139.002, 35.001))
     features, _ = map_features(edges, touched, np.array(values))
 
-    along, against = travel_directions(network, features, None)
+    along, against = travel_rows(network, features, None).directions()
 
     assert dict(zip(features.keys, zip(along.tolist(), against.tolist(), strict=True), strict=True)) == expected
 

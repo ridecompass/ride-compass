@@ -44,7 +44,6 @@ import time
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import astuple
-from datetime import datetime
 from typing import cast
 
 import asyncpg
@@ -56,7 +55,6 @@ from app.batch.derive_way_directions import DIVIDED_WAYS_SQL, direction_sql
 from app.domain import divided_carriageway as dc
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m
 from app.domain.map_matching import LocalNetwork, Match, MatchParams, Segment
-from app.domain.time_zone import JST
 from app.domain.traffic import DIRECTION_BACKWARD, VEHICLE_DIRECTION_RULES, one_way_sql, travel_allowed
 from app.domain.traffic_regulation import (
     DIRECTED_REGULATION_KINDS,
@@ -77,8 +75,6 @@ from app.infrastructure.source_models import (
 )
 
 logger = logging.getLogger("ridecompass.derive_traffic_regulations")
-#: 規制の組が同じ時刻にどちらも効くかを調べる日数（作り直しの日から）。曜日・休日・期間の組み合わせが1年で一巡する。
-_TOGETHER_DAYS = 366
 
 #: 共通規制種別コードが`$1`のどれかの規制。
 _READ_SQL = (f"SELECT regulation_id, kind AS code, slots::text AS slots, shape, prefecture, travel_along,"
@@ -230,19 +226,18 @@ def _line_hits(match: Match, line_m: float, lengths: dict[tuple[int, int], float
 def _both_ways_closed(hits: Sequence[tuple[int, int, str, bool | None]],
                       slots: dict[str, list[RegulationSlot]]) -> tuple[int, int]:
     """当たり`hits`（区間・規制・効く向き）のうち、同じ区間の逆の向きに当たった規制の組で、条件の組`slots`（規制→組）が
-    作り直しの日から`_TOGETHER_DAYS`日のどこかの同じ時刻にどちらも自転車に効くものの、区間の数と規制の組の数。"""
+    どこかの同じ時刻にどちらも自転車に効くもの（`domain/traffic_regulation.py: bicycles_together`）の、区間の数と規制の組の数。"""
     by_edge: dict[tuple[int, int], tuple[set[str], set[str]]] = defaultdict(lambda: (set(), set()))
     for way, segment, regulation_id, forward in hits:
         if forward is not None:
             by_edge[(way, segment)][0 if forward else 1].add(regulation_id)
-    start = datetime.now(JST).date()
     together: dict[tuple[str, str], bool] = {}
     edges = 0
     for along, against in by_edge.values():
         closed = False
         for pair in ((a, b) for a in sorted(along) for b in sorted(against)):
             if pair not in together:
-                together[pair] = bicycles_together(slots[pair[0]], slots[pair[1]], start, _TOGETHER_DAYS)
+                together[pair] = bicycles_together(tuple(slots[pair[0]]), tuple(slots[pair[1]]))
             closed |= together[pair]
         edges += closed
     return edges, sum(together.values())
