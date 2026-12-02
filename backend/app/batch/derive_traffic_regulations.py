@@ -57,7 +57,7 @@ from app.batch.derive_way_directions import DIVIDED_WAYS_SQL, direction_sql
 from app.domain import divided_carriageway as dc
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m
 from app.domain.map_matching import LocalNetwork, Match, MatchParams, Segment
-from app.domain.turn_regulation_matching import JUNCTION_SEARCH_M, match_turn
+from app.domain.turn_regulation_matching import JUNCTION_SEARCH_M, Junctions, match_turn
 from app.domain.traffic import DIRECTION_BACKWARD, VEHICLE_DIRECTION_RULES, one_way_sql, travel_allowed
 from app.domain.traffic_regulation import (
     DIRECTED_REGULATION_KINDS,
@@ -245,11 +245,12 @@ async def _match_turn_cell(conn: asyncpg.Connection, signs: Sequence[asyncpg.Rec
     """升目の曲がる所の規制ごとの当たり（写せなければ理由）。"""
     points = [shapely.from_wkb(row["wkb"]) for row in signs]
     segments, _, _, local = await _local_edges(conn, points, JUNCTION_SEARCH_M + _READ_PAD_M)
+    junctions = Junctions.of(segments)
     found: list[list[_TurnHit] | MatchingMeasure] = []
     for row, point in zip(signs, points, strict=True):
         [location] = local(point)
         [ahead, *_] = local(shapely.MultiPoint(jartic_points(row["approach"])))
-        turn = match_turn(location, ahead, local(shapely.MultiPoint(jartic_points(row["exits"]))), segments)
+        turn = match_turn(location, ahead, local(shapely.MultiPoint(jartic_points(row["exits"]))), junctions)
         if isinstance(turn, MatchingMeasure):
             found.append(turn)
             continue

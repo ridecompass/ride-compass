@@ -19,7 +19,7 @@ from app.domain.hard_filters import HARD_FILTER_FACT_KEYS, hard_filtered
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
 from app.domain.road_classes import RoadClassDefinitions, class_columns, fact_keys, layer_columns
 from app.domain.search_graph import range_positions
-from app.domain.road_network import RoadNetwork, key_row_ranges, positions_among
+from app.domain.road_network import RoadNetwork, key_row_ranges, positions_in
 from app.domain.time_frames import TimeFrame, frames_from
 from app.domain.time_zone import as_jst
 from app.domain.traffic_regulation import (
@@ -123,7 +123,7 @@ class TimedRegulations:
 
 
 def turn_rows(network: RoadNetwork, network_rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """曲がる所の当たりの（入る区間の行, 出る区間の行, 規制の番号）。行は切り出した区間の順（`network_rows`の位置）。入る行は
+    """曲がる所の当たりの（入る区間の行, 出る区間の行, 規制の番号）。行は切り出した区間の順（昇順の`network_rows`の位置）。入る行は
     入る区間の入る向きの行で、出る行は出る区間の行のうち入る行の終わりのノードから出る行（輪の道なら両端の行）。どちらかが切り出しに
     無い当たりは落とす。"""
     if len(network.regulation_turn_index) == 0:
@@ -137,7 +137,7 @@ def turn_rows(network: RoadNetwork, network_rows: np.ndarray) -> tuple[np.ndarra
     entry_row = entry_of_hit[exit_hit]
     keep = (entry_row >= 0) & (np.asarray(network.edge_from)[exit_row] == np.asarray(network.edge_to)[np.maximum(entry_row, 0)])
     exit_hit, entry_row, exit_row = exit_hit[keep], entry_row[keep], exit_row[keep]
-    entry_at, exit_at = (positions_among(network_rows, wanted) for wanted in (entry_row, exit_row))
+    entry_at, exit_at = (positions_in(network_rows, wanted) for wanted in (entry_row, exit_row))
     sliced = (entry_at >= 0) & (exit_at >= 0)
     return (entry_at[sliced], exit_at[sliced],
             np.asarray(network.regulation_turn_index, dtype=np.int64)[exit_hit[sliced]])

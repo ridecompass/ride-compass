@@ -558,11 +558,3 @@ def positions_in(sorted_keys: np.ndarray, keys: np.ndarray) -> np.ndarray:
     at = np.minimum(np.searchsorted(sorted_keys, keys), len(sorted_keys) - 1)
     return np.where(sorted_keys[at] == keys, at, -1)
 
-
-def positions_among(values: np.ndarray, wanted: np.ndarray) -> np.ndarray:
-    """`wanted`の各要素が、並びを問わない`values`の何番目か（無ければ-1）。"""
-    values = np.asarray(values, dtype=np.int64)
-    order = np.argsort(values, kind="stable")
-    at = positions_in(values[order], np.asarray(wanted, dtype=np.int64))
-    return np.where(at >= 0, order[np.maximum(at, 0)], -1)
-

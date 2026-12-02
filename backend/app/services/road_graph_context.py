@@ -31,7 +31,7 @@ from app.domain.route_search import (
 from app.domain.search_graph import LazyRoadGraph, SearchGraphStatics, edge_index_between
 from app.domain.node_spatial_index import NodeSpatialIndex, snap_to_accessible_node
 from app.domain.tuning import SNAP_CORRECTION_ID, Tuning
-from app.domain.turn_structure import TurnCostSpec, TurnExpandedStructure, prohibited_transitions
+from app.domain.turn_structure import TurnCostSpec, TurnExpandedStructure
 from app.domain.route_diversity import lengths_by_physical_segment
 from app.domain.wind import (
     is_usable_detour_ratio,
@@ -129,6 +129,11 @@ class FixedLegs:
     def edges(self) -> list[int]:
         """前段の道の区間の番号列（区間をつないだもの）。"""
         return [index for segment in self.segments for index in segment]
+
+    @property
+    def last_edge(self) -> int | None:
+        """前段の道の最後の区間の番号（前段の道が無ければNone）。"""
+        return self.edges[-1] if self.edges else None
 
     @cached_property
     def leg_of_edge(self) -> list[int]:
@@ -267,7 +272,7 @@ def lazy_index_of(context: RoadGraphContext, edge_id: str) -> int | None:
     position = int(np.searchsorted(rows, network_row))
     if position >= len(rows) or rows[position] != network_row:
         raise RuntimeError("道路網にある区間が探索範囲の外にある")
-    index = context.composer.lazy_row(position)
+    index = int(context.composer.lazy_rows(position))
     return index if index >= 0 else None
 
 
@@ -316,22 +321,60 @@ def heuristic_to(context: RoadGraphContext, node: int) -> np.ndarray:
     return heuristic
 
 
-def leg_transition_cost(context: RoadGraphContext, leg: LegCostArrays, base: np.ndarray | None = None) -> np.ndarray:
-    """レグ`leg`で探すときの遷移の費用（`base`。既定は`RoadGraphContext.transition_cost`）。レグの交通規制の判定が禁止する曲がりの
-    遷移は通れない（費用が無限大）。"""
-    base = context.transition_cost if base is None else base
+def leg_prohibited(context: RoadGraphContext, leg: LegCostArrays) -> np.ndarray:
+    """レグ`leg`の交通規制の判定が禁止する曲がりの、遷移の位置。並行区間を解いて探索に載らなかった区間の曲がりと、遷移の無い
+    曲がりは落とす。"""
     judgement = leg.judgement
     if judgement is None or len(judgement.turns) == 0:
-        return base
+        return np.zeros(0, dtype=np.int64)
     prohibited = context.prohibited_transitions.get(judgement.key)
     if prohibited is None:
-        prohibited = context.prohibited_transitions[judgement.key] = prohibited_transitions(
-            context.turn_structure, context.lazy_graph.edge_rows, judgement.turns)
+        states = context.composer.lazy_rows(judgement.turns)
+        kept = (states >= 0).all(axis=1)
+        found = context.turn_structure.transitions_between(states[kept, 0], states[kept, 1])
+        prohibited = context.prohibited_transitions[judgement.key] = found[found >= 0]
+    return prohibited
+
+
+def _prohibited_by_any(context: RoadGraphContext, legs: Sequence[LegCostArrays]) -> np.ndarray:
+    """`legs`のどれかの判定が禁止する曲がりの遷移の位置。"""
+    return np.concatenate([np.zeros(0, dtype=np.int64), *(leg_prohibited(context, leg) for leg in legs)])
+
+
+def leg_transition_cost(context: RoadGraphContext, *legs: LegCostArrays, base: np.ndarray | None = None) -> np.ndarray:
+    """レグ`legs`で探すときの遷移の費用（`base`。既定は`RoadGraphContext.transition_cost`）。どれかのレグの交通規制の判定が禁止する
+    曲がりの遷移は通れない（費用が無限大。2つのレグの木を継ぐ所では、どちらのレグの禁止も効く）。"""
+    base = context.transition_cost if base is None else base
+    prohibited = _prohibited_by_any(context, legs)
     if len(prohibited) == 0:
         return base
     cost = np.array(base, copy=True)
     cost[prohibited] = np.inf
     return cost
+
+
+def origin_states_after(context: RoadGraphContext, node: int, previous_edge: int | None, leg_index: int) -> np.ndarray:
+    """`context.legs`の`leg_index`番のレグが走り出すつなぎ目`node`から出る区間（`origin_states`）のうち、前のレグの最後の区間
+    `previous_edge`から、前のレグかこのレグの判定が禁止する曲がりで入るものを除いたもの。前のレグが無ければ（`previous_edge`が
+    None）全部。"""
+    states = origin_states(context.statics, node)
+    if previous_edge is None:
+        return states
+    structure = context.turn_structure
+    prohibited = _prohibited_by_any(context, context.legs[leg_index - 1:leg_index + 1])
+    leaving = prohibited[(prohibited >= structure.indptr[previous_edge]) & (prohibited < structure.indptr[previous_edge + 1])]
+    return states[~np.isin(states, structure.target_state[leaving])]
+
+
+def prohibited_turns_along(context: RoadGraphContext, path: Sequence[int], leg_of_edge: Sequence[int]) -> int:
+    """経路`path`の隣り合う区間の曲がりのうち、前後の区間を通るレグ（`leg_of_edge`）のどちらかの判定が禁止するものの数。"""
+    entries = context.turn_structure.transitions_between(path[:-1], path[1:])
+    legs = np.asarray(leg_of_edge, dtype=np.int64)
+    blocked = np.zeros(len(entries), dtype=bool)
+    for leg_index in np.unique(legs).tolist():
+        touches = (legs[:-1] == leg_index) | (legs[1:] == leg_index)
+        blocked |= touches & np.isin(entries, leg_prohibited(context, context.legs[leg_index]))
+    return int(np.count_nonzero(blocked))
 
 
 def reverse_edge_index(context: RoadGraphContext, index: int) -> int | None:

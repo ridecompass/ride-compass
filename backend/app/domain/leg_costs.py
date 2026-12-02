@@ -591,9 +591,9 @@ class LegCostComposer:
     def mid_lon(self) -> np.ndarray:
         return self._search_materials.mid_lon
 
-    def lazy_row(self, full_row: int) -> int:
-        """切り出した区間の順の行番号を、探索が使う行順（`cost_lazy`の並び）へ直す。"""
-        return int(self._full_row_index[full_row])
+    def lazy_rows(self, full_rows: np.ndarray) -> np.ndarray:
+        """切り出した区間の順の行番号（の配列）を、探索が使う行順（`cost_lazy`の並び）へ直す（探索用グラフに載らない行は-1）。"""
+        return self._full_row_index[np.asarray(full_rows, dtype=np.int64)]
 
     def missing_travel_data_share(self, rows: np.ndarray) -> float | None:
         """切り出した区間の順の行`rows`の距離のうち、所要時間の計算で値が欠けて埋めた長さの割合（埋め方は

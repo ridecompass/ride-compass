@@ -9,7 +9,7 @@ import pytest
 
 from app.domain.map_matching import Segment
 from app.domain.traffic_regulation import MatchingMeasure
-from app.domain.turn_regulation_matching import TurnMatch, match_turn
+from app.domain.turn_regulation_matching import Junctions, TurnMatch, match_turn
 
 _ARM_M = 30.0
 _DIRECTIONS = {"N": (0.0, 1.0), "S": (0.0, -1.0), "E": (1.0, 0.0), "W": (-1.0, 0.0),
@@ -52,7 +52,7 @@ def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_pointed
         entry: tuple[str, bool], prohibited: set[str]):
     ahead = (location[0], location[1] + 10)
 
-    match = match_turn(location, ahead, exits, segments)
+    match = match_turn(location, ahead, exits, Junctions.of(segments))
 
     assert isinstance(match, TurnMatch)
     assert (match.approach.entry.segment.key, match.approach.entry.leaves_along) == entry
@@ -66,7 +66,11 @@ def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_pointed
     pytest.param(_junction("N", "E", "W"), [(-15, 0)], MatchingMeasure.NO_APPROACH, id="no-approach"),
     # 点の指す向きに道が無い。
     pytest.param(_junction(*_CROSS), [(-15, 15)], MatchingMeasure.NO_ALLOWED_EXIT, id="no-allowed-exit"),
+    # 点の1つが道の無い向きを指すと、残りの点の腕だけを通れるとして塞ぐと、標識が通れるとする曲がりを塞ぎうる。
+    pytest.param(_junction(*_CROSS), [(-15, 0), (-15, 15)], MatchingMeasure.NO_ALLOWED_EXIT, id="one-point-on-no-arm"),
+    # 直進を表す点があるのに、直進の腕が無い（T字路の突き当たり）。
+    pytest.param(_junction("S", "E", "W"), [(0, 1), (-15, 0)], MatchingMeasure.NO_ALLOWED_EXIT, id="no-straight-arm"),
 ])
 def test_an_undetermined_shape_makes_no_prohibition(segments: list[Segment], exits: list[tuple[float, float]],
                                                     measure: MatchingMeasure):
-    assert match_turn((0, -14), (0, -4), exits, segments) == measure
+    assert match_turn((0, -14), (0, -4), exits, Junctions.of(segments)) == measure

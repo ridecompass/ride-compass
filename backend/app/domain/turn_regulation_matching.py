@@ -14,15 +14,18 @@
   （「直進と左折のみ」の標識の書き方）。ほかの点は、交差点から見た向きに一番近い腕を指す。
 - **禁止**は、入る腕から、通れる腕でも入る腕でもない腕への曲がり。
 
-決まらない形（交差点・入る腕・通れる腕が無い）では禁止を作らず、写せない理由を返す——誤って通れる曲がりを塞ぐより、規制を
-落とす側に倒す。
+決まらない形（交差点・入る腕が無い、向きを表す指定する方向の点のどれかが腕に合わない）では禁止を作らず、写せない理由を返す——
+誤って通れる曲がりを塞ぐより、規制を落とす側に倒す。
 
 座標は、局所の平面の m（`domain/map_matching.py`と同じ）で受け取る。
 """
 
 import math
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+
+import numpy as np
 
 from app.domain.map_matching import Segment
 from app.domain.traffic_regulation import MatchingMeasure
@@ -52,6 +55,28 @@ class Arm:
     leaves_along: bool
     #: 交差点から出る向きの方位（度。北が0で時計回り）。
     bearing_deg: float
+
+
+@dataclass(frozen=True)
+class Junctions:
+    """局所の道路網の分かれ道と、分かれ道ごとの腕。区間の集まりごとに1回作り、そこで写す規制の全部で使い回す。"""
+
+    nodes: tuple[int, ...]
+    #: 分かれ道ごとの位置（形は(分かれ道, 2)）。
+    xy: np.ndarray
+    arms: tuple[tuple[Arm, ...], ...]
+
+    @classmethod
+    def of(cls, segments: Sequence[Segment]) -> "Junctions":
+        positions: dict[int, _XY] = {}
+        ends: dict[int, list[Arm]] = defaultdict(list)
+        for segment in segments:
+            for leaves_along, node, xy in ((True, segment.a, segment.xy), (False, segment.b, segment.xy[::-1])):
+                positions[node] = xy[0]
+                ends[node].append(Arm(segment, leaves_along, _bearing(xy[0], xy[1])))
+        nodes = tuple(node for node, arms in ends.items() if len(arms) >= _BRANCHES)
+        return cls(nodes, np.array([positions[node] for node in nodes], dtype=np.float64).reshape(-1, 2),
+                   tuple(tuple(ends[node]) for node in nodes))
 
 
 @dataclass(frozen=True)
@@ -95,41 +120,31 @@ def _nearest_arm(arms: Sequence[Arm], *bearings_deg: float) -> Arm | None:
     return None if best is None or off(best) > ARM_TOLERANCE_DEG else best
 
 
-def find_approach(location: _XY, ahead: _XY, segments: Sequence[Segment]) -> Approach | MatchingMeasure:
+def find_approach(location: _XY, ahead: _XY, junctions: Junctions) -> Approach | MatchingMeasure:
     """規制地点`location`から、進む向きの先の点`ahead`の方へ入る交差点と入る腕。決まらなければ写せない理由。"""
     heading = _bearing(location, ahead)
-    positions: dict[int, _XY] = {}
-    branches: dict[int, int] = {}
-    for segment in segments:
-        for node, xy in ((segment.a, segment.xy[0]), (segment.b, segment.xy[-1])):
-            positions[node] = xy
-            branches[node] = branches.get(node, 0) + 1
-    candidates = [
-        node for node, count in branches.items()
-        if count >= _BRANCHES and _distance(location, positions[node]) <= JUNCTION_SEARCH_M
-        and (_distance(location, positions[node]) <= JUNCTION_NEAR_M
-             or _angle_between(_bearing(location, positions[node]), heading) <= JUNCTION_BEARING_TOLERANCE_DEG)]
-    if not candidates:
+    offset = junctions.xy - np.asarray(location, dtype=np.float64)
+    distance = np.hypot(offset[:, 0], offset[:, 1])
+    bearing = np.degrees(np.arctan2(offset[:, 0], offset[:, 1])) % 360
+    candidate = (distance <= JUNCTION_SEARCH_M) & (
+        (distance <= JUNCTION_NEAR_M) | (np.abs((bearing - heading + 180) % 360 - 180) <= JUNCTION_BEARING_TOLERANCE_DEG))
+    if not candidate.any():
         return MatchingMeasure.NO_JUNCTION
-    junction = min(candidates, key=lambda node: _distance(location, positions[node]))
-    at = positions[junction]
-    arms = tuple(
-        Arm(segment, leaves_along, _bearing(xy[0], xy[1]))
-        for segment in segments
-        for leaves_along, end in ((True, segment.a), (False, segment.b)) if end == junction
-        for xy in ((segment.xy if leaves_along else segment.xy[::-1]),))
+    nearest = int(np.argmin(np.where(candidate, distance, np.inf)))
+    at: _XY = (float(junctions.xy[nearest, 0]), float(junctions.xy[nearest, 1]))
+    arms = junctions.arms[nearest]
     reverse = (heading + 180) % 360
     entry = (_nearest_arm(arms, _bearing(at, location), reverse) if _distance(at, location) > JUNCTION_NEAR_M
              else _nearest_arm(arms, reverse))
     if entry is None:
         return MatchingMeasure.NO_APPROACH
-    return Approach(junction, at, arms, entry, heading)
+    return Approach(junctions.nodes[nearest], at, arms, entry, heading)
 
 
-def match_turn(location: _XY, ahead: _XY, exits: Sequence[_XY], segments: Sequence[Segment]) -> TurnMatch | MatchingMeasure:
-    """規制地点`location`・進入方向の点`ahead`・指定する方向の点`exits`の規制を、`segments`の交差点の曲がりへ写す。決まらなければ
+def match_turn(location: _XY, ahead: _XY, exits: Sequence[_XY], junctions: Junctions) -> TurnMatch | MatchingMeasure:
+    """規制地点`location`・進入方向の点`ahead`・指定する方向の点`exits`の規制を、`junctions`の交差点の曲がりへ写す。決まらなければ
     写せない理由。"""
-    approach = find_approach(location, ahead, segments)
+    approach = find_approach(location, ahead, junctions)
     if isinstance(approach, MatchingMeasure):
         return approach
     others = [arm for arm in approach.arms if arm is not approach.entry]
@@ -141,8 +156,9 @@ def match_turn(location: _XY, ahead: _XY, exits: Sequence[_XY], segments: Sequen
             continue
         pointed = _nearest_arm(approach.arms, _bearing(at, point)) if _distance(at, point) >= POINT_NEAR_M else None
         arm = straight if _distance(at, point) < POINT_NEAR_M or pointed is approach.entry else pointed
-        if arm is not None:
-            allowed.add(arm)
+        if arm is None:
+            return MatchingMeasure.NO_ALLOWED_EXIT
+        allowed.add(arm)
     if not allowed:
         return MatchingMeasure.NO_ALLOWED_EXIT
     return TurnMatch(approach, tuple(arm for arm in others if arm not in allowed))

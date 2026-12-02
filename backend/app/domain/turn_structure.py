@@ -10,7 +10,6 @@ from itertools import product
 
 import numpy as np
 
-from app.domain.road_network import positions_among
 from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, CsrGraphStructure, LazyRoadGraph, range_positions
 from app.domain.stop_events import (
     MOVEMENTS,
@@ -278,16 +277,6 @@ def turn_search_seconds(structure: TurnExpandedStructure, spec: TurnCostSpec) ->
     `TurnExpandedStructure.turn_kind`で見分ける）の罰を足したもの。所要時間だけで選ぶ経路はこれを遷移の費用にし、費用で選ぶ経路は
     これに漕ぎ出しの代償を足す（`domain/ledger_costs.py: LedgerCosts.transition_costs`）。探索ごとに組み、構造には持たない。"""
     return structure.turn_seconds + _penalty_table(spec)[structure.turn_kind]
-
-
-def prohibited_transitions(structure: TurnExpandedStructure, edge_rows: np.ndarray, turns: np.ndarray) -> np.ndarray:
-    """禁止の曲がり`turns`（(入る区間, 出る区間)の行。行は`LazyRoadGraph.edge_rows`の値）に当たる遷移の位置。並行区間を解いて
-    状態に残らなかった行の曲がりと、遷移の無い曲がりは落とす。"""
-    turns = np.asarray(turns, dtype=np.int64).reshape(-1, 2)
-    entry, exit_ = (positions_among(edge_rows, turns[:, i]) for i in (0, 1))
-    kept = (entry >= 0) & (exit_ >= 0)
-    found = structure.transitions_between(entry[kept], exit_[kept])
-    return found[found >= 0]
 
 
 def turn_penalties_along(structure: TurnExpandedStructure, entries: Sequence[int | None], spec: TurnCostSpec) -> list[float]:
