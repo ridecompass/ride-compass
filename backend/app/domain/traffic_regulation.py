@@ -103,11 +103,21 @@ DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset(
 REGULATION_VOCABS: dict[RegulationKind, tuple[str | None, ...]] = {
     kind: (None, *spec.values) for kind, spec in REGULATION_SPECS.items()}
 
-#: 配布の規制の形（`traffic_regulations.shape`）。
-REGULATION_SHAPES: frozenset[str] = frozenset({"point", "line", "area"})
-#: 照合の履歴で、種類ごとに数える物の名前（`regulation_matching_counts.measure`）。`osm_same_ways`・`osm_opposite_ways`は、
-#: 向きを持つ規制を写した、物理で両方向の道のうち OSM が一方通行と書く道で、走れる向きが OSM と同じ・逆の規制と道の組の数。
-MATCHING_MEASURES: frozenset[str] = frozenset({"osm_same_ways", "osm_opposite_ways"})
+class RegulationShape(StrEnum):
+    """配布の規制の形（`traffic_regulations.shape`）。"""
+
+    POINT = "point"
+    LINE = "line"
+    AREA = "area"
+
+
+class MatchingMeasure(StrEnum):
+    """照合の履歴で、種類ごとに数える物（`regulation_matching_counts.measure`）。"""
+
+    #: 向きを持つ規制を写した、物理で両方向の道のうち OSM が一方通行と書く道で、走れる向きが OSM と同じ規制と道の組の数。
+    OSM_SAME_WAYS = "osm_same_ways"
+    #: 同じく、走れる向きが OSM と逆の規制と道の組の数。
+    OSM_OPPOSITE_WAYS = "osm_opposite_ways"
 
 #: 組の値の欄の無いことを、数の配列で表す値（道路網の配列の`regulation_slot_values`）。
 _NONE = -1

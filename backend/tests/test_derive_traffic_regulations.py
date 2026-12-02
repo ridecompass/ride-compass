@@ -236,9 +236,9 @@ async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
     }
 
 
-async def test_the_history_keeps_earlier_runs_and_counts_lines_that_reached_no_edge(derived, derive_logs):
-    """線の規制を都道府県・種類ごとに数え、どの区間にも当たらなかった線（横切るだけ・道路網の外・走れる向きの読めない一方通行）を
-    写せなかった線に数える。面の規制は数えない。一方通行は、物理で両方向の道で OSM と同じ向き・逆の向きの数を持ち、逆の方が多い
+async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reached_no_edge(derived, derive_logs):
+    """線と面の規制を都道府県・種類ごとに数え、どの区間にも当たらなかった規制（横切るだけ・道路網の外・走れる向きの読めない
+    一方通行）を写せなかった規制に数える。一方通行は、物理で両方向の道で OSM と同じ向き・逆の向きの数を持ち、逆の方が多い
     都道府県を警告する（配布の向きの読み違いに気づく手がかり）。"""
     runs = await derived.fetch(
         "SELECT revision, prefecture, kind, regulations, unmatched FROM regulation_matching_runs ORDER BY revision, prefecture, kind")
@@ -254,8 +254,8 @@ async def test_the_history_keeps_earlier_runs_and_counts_lines_that_reached_no_e
         PREVIOUS_RUN[:5],
         (revision, REVERSED, one_way, 1, 0),
         (revision, PREFECTURE, one_way, 3, 1),
-        (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 8, 4),
-        (revision, PREFECTURE, RegulationKind.TRAFFIC_CLOSURE.value, 4, 0),
+        (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 9, 4),
+        (revision, PREFECTURE, RegulationKind.TRAFFIC_CLOSURE.value, 5, 0),
         (revision, OTHER_PREFECTURE, one_way, 1, 0),
     ], [
         PREVIOUS_COUNT,

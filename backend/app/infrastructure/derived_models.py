@@ -52,12 +52,12 @@ from app.domain.stop_place import BRAND_CHAIN_PREFIX, StopPlaceGroup
 from app.domain.traffic import DIRECTIONS, NODE_KINDS, POI_COUNT_KINDS, poi_count_column
 from app.domain.traffic_regulation import (
     DAY_CODES,
-    MATCHING_MEASURES,
     MINUTES_PER_DAY,
-    REGULATION_SHAPES,
     REGULATION_SPECS,
+    MatchingMeasure,
     RegulationKind,
     RegulationPlace,
+    RegulationShape,
 )
 
 #: 数えた値は負にならない。0は数えた結果の「1つも無い」。
@@ -273,7 +273,7 @@ class TrafficRegulationRow(Base):
     __tablename__ = "traffic_regulations"
     __table_args__ = (
         _kind_check("traffic_regulations"),
-        _vocabulary_check("traffic_regulations", "shape", REGULATION_SHAPES),
+        _vocabulary_check("traffic_regulations", "shape", frozenset(shape.value for shape in RegulationShape)),
         # 当たりの表が種類を写し、規制と種類の組を外部キーで指すための鍵。
         UniqueConstraint("regulation_id", "kind", name="traffic_regulations_regulation_id_kind_key"),
         {"info": DERIVED},
@@ -282,7 +282,7 @@ class TrafficRegulationRow(Base):
     regulation_id: Mapped[str] = mapped_column(String, primary_key=True)
     #: 規制の種類（`domain/traffic_regulation.py: RegulationKind`）。
     kind: Mapped[str] = mapped_column(String, nullable=False)
-    #: 配布の形（`domain/traffic_regulation.py: REGULATION_SHAPES`）。
+    #: 配布の形（`domain/traffic_regulation.py: RegulationShape`）。
     shape: Mapped[str] = mapped_column(String, nullable=False)
 
 
@@ -383,19 +383,19 @@ class RegulationMatchingRunRow(Base):
     regulations: Mapped[int] = mapped_column(Integer, nullable=False)
     #: どこにも写せなかった規制の数。
     unmatched: Mapped[int] = mapped_column(Integer, nullable=False)
-    #: 写した規制の、選んだ区間と規制の点の距離の最大（形のずれ。m）の中央値と90%点。写した規制が無ければ NULL。
+    #: 写した線の規制の、選んだ区間と線の点の距離の最大（形のずれ。m）の中央値と90%点。写した線が無ければ NULL。
     deviation_p50_m: Mapped[float | None] = mapped_column(REAL, nullable=True)
     deviation_p90_m: Mapped[float | None] = mapped_column(REAL, nullable=True)
 
 
 class RegulationMatchingCountRow(Base):
-    """照合の履歴の、種類ごとに数える物（`domain/traffic_regulation.py: MATCHING_MEASURES`）の数。世代・都道府県・種類・数える物
+    """照合の履歴の、種類ごとに数える物（`domain/traffic_regulation.py: MatchingMeasure`）の数。世代・都道府県・種類・数える物
     ごとに1行で、その種類が数える物だけが行を持つ。前の世代の行の残し方は`RegulationMatchingRunRow`と同じ。"""
 
     __tablename__ = "regulation_matching_counts"
     __table_args__ = (
         _kind_check("regulation_matching_counts"),
-        _vocabulary_check("regulation_matching_counts", "measure", MATCHING_MEASURES),
+        _vocabulary_check("regulation_matching_counts", "measure", frozenset(measure.value for measure in MatchingMeasure)),
         CheckConstraint("count >= 0", name="regulation_matching_counts_count_nonnegative"),
         {"info": DERIVED},
     )
@@ -403,7 +403,7 @@ class RegulationMatchingCountRow(Base):
     revision: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     prefecture: Mapped[str] = mapped_column(String, primary_key=True)
     kind: Mapped[str] = mapped_column(String, primary_key=True)
-    #: 数える物の名前（`domain/traffic_regulation.py: MATCHING_MEASURES`）。
+    #: 数える物の名前（`domain/traffic_regulation.py: MatchingMeasure`）。
     measure: Mapped[str] = mapped_column(String, primary_key=True)
     count: Mapped[int] = mapped_column(Integer, nullable=False)
 

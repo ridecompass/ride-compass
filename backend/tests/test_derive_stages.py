@@ -138,7 +138,7 @@ async def world(road_graph_engine, road_network_root, dem_tile_root):
             await ingest_records("jartic_regulation", [SourceRecord(
                 natural_key="regulation", geom_wkb=shapely.to_wkb(box(west - 0.01, south - 0.01, west + 0.01, south + 0.01)),
                 attrs={"共通規制種別コード": next(iter(REGULATION_KIND_CODES)), "点・線・面コード": "3",
-                       "規制時間1_開始": "800", "規制時間1_終了": "2000"}), SourceRecord(
+                       "規制時間1_開始": "800", "規制時間1_終了": "2000", "都道府県コード": "13"}), SourceRecord(
                 natural_key="line_regulation", geom_wkb=shapely.to_wkb(LineString([_point(3), _point(4)])),
                 attrs={"共通規制種別コード": next(iter(REGULATION_KIND_CODES)), "点・線・面コード": "2",
                        "都道府県コード": "13"}), SourceRecord(
