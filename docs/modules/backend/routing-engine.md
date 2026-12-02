@@ -770,6 +770,7 @@ segments構築はEdge単位の軽量な計算のため並行化してよい）�
 反転し、既にhydrate済みのgeometryを再利用する（`_reverse_traced_edges`/
 `domain/attributes.py: ElevationAttribute.reversed_as`・`reverse_elevation_by_edge`）。向きは、両方向の経路の費用（区間の費用と曲がる所の費用の和、`domain/route_search.py: route_cost`）を
 先に求め、小さい方を採る（`domain/route_search.py: prefers_reverse`。曲がる所の右左折の違いも費用に入る）。
+逆回りは曲がる向きも逆になるので、通れない区間か、レグの時間帯に効く禁止の曲がり（`services/road_graph_context.py: prohibited_turns_along`）を含む逆回りは作らない。
 区間の形・材料・ビンの組み立ては、採った向きでだけ行う。経由地が2つ以上の経路・出発地と違う所で終わる経路ではこの逆回り合成をスキップする
 ——置いた順は利用者の意図（夕食のあと銭湯）なので崩さない。
 

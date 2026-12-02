@@ -255,8 +255,8 @@ async def _match_turn_cell(conn: asyncpg.Connection, signs: Sequence[asyncpg.Rec
     found: list[list[_TurnHit] | MatchingMeasure] = []
     for row, point in zip(signs, points, strict=True):
         [location] = local(point)
-        [ahead, *_] = local(shapely.MultiPoint(jartic_points(row["approach"])))
-        turn = match_turn(location, ahead, local(shapely.MultiPoint(jartic_points(row["exits"]))), junctions)
+        aheads, exits = (local(shapely.MultiPoint(jartic_points(row[column]))) for column in ("approach", "exits"))
+        turn = match_turn(location, aheads, exits, junctions)
         if isinstance(turn, MatchingMeasure):
             found.append(turn)
             continue

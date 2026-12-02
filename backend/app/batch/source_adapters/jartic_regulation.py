@@ -66,7 +66,7 @@ def _regulation_shape(shape: RegulationShape, coordinates: str) -> BaseGeometry:
     配布の面には自分と交わる多角形があり、そのままでは空間の演算が例外になるので、面に直して面の部分だけを残す。
     形にならない座標は`ValueError`。
     """
-    points = [tuple(float(value) for value in point.split()) for point in coordinates.split(";")]
+    points = jartic_points(coordinates)
     if shape is RegulationShape.POINT:
         [point] = points
         return Point(point)

@@ -651,6 +651,26 @@ async def test_a_loop_is_ridden_the_easier_way_round_only_when_that_keeps_the_pl
     assert [candidate.node_ids for candidate in candidates] == [[node_key(n) for n in expected]]
 
 
+async def test_a_loop_is_not_ridden_the_other_way_round_through_a_prohibited_turn(engine_over):
+    """逆回りは曲がる向きも逆になる。Wだけを置いた周回の易しい逆回り（O→南西→W→A→O）が、北東の角（4→W）で禁止の曲がりを
+    通るなら、置いた向きのまま回る——順回りの曲がりだけを照らすと、禁止の曲がりを通る周回を出す。"""
+    regulations = dataclasses.replace(
+        NetworkRegulations.none(), regulation_count=1,
+        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
+        slot_regulation=np.array([0]), slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16),
+        turns=np.array([[4, 0, 0, 3, 0, 0]]))
+    ring = road_network(
+        {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6), 6: (6, 1)}, RING_COORDINATES, bad_forward_ways={1, 2},
+        regulations=regulations,
+    )
+    generator = engine_over(ring, avoid_weight=1.0)
+
+    candidates = (await generator.generate_via_waypoints(
+        node_point(ring, 1), [node_point(ring, 3)], destination=None, max_routes=1, start_time=DEPARTURE)).candidates
+
+    assert [candidate.node_ids for candidate in candidates] == [[node_key(n) for n in [1, 2, 3, 4, 5, 6, 1]]]
+
+
 async def test_a_loop_ridden_the_other_way_round_keeps_the_elevation_of_its_line(engine_over):
     """逆に回って出る周回も、線の点は標高を持つ（RFC 7946 の3つ目）。逆回りの道は、順方向に引いた形と断面を反転して使う
     ——断面を写し忘れると、逆回りの候補だけ標高のグラフと GPX の標高が消える。"""

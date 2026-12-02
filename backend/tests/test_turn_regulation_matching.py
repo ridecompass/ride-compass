@@ -28,6 +28,8 @@ def _junction(*names: str, drawn_inward: frozenset[str] = frozenset()) -> list[S
 
 
 _CROSS = ("S", "N", "E", "W")
+#: 規制地点（0, -14）から北へ進む進入方向の点。
+_AHEAD = [(0.0, -4.0)]
 
 
 @pytest.mark.parametrize(("segments", "location", "exits", "entry", "prohibited"), [
@@ -53,32 +55,42 @@ _CROSS = ("S", "N", "E", "W")
 def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_pointed_at(
         segments: list[Segment], location: tuple[float, float], exits: list[tuple[float, float]],
         entry: tuple[str, bool], prohibited: set[str]):
-    ahead = (location[0], location[1] + 10)
+    # 進入方向の点の先頭は規制地点に重なり向きを表さないので、どの行も次の点で進む向きを読む。
+    aheads = [location, (location[0], location[1] + 10)]
 
-    match = match_turn(location, ahead, exits, Junctions.of(segments))
+    match = match_turn(location, aheads, exits, Junctions.of(segments))
 
     assert isinstance(match, TurnMatch)
     assert (match.approach.entry.segment.key, match.approach.entry.leaves_along) == entry
     assert {arm.segment.key for arm in match.prohibited} == prohibited
 
 
-@pytest.mark.parametrize(("segments", "exits", "measure"), [
+@pytest.mark.parametrize(("segments", "aheads", "exits", "measure"), [
+    # 進入方向の点が規制地点に重なり、進む向きが決まらない（北の交差点へ写さない）。
+    pytest.param(_junction(*_CROSS), [(0, -13)], [(-15, 0)], MatchingMeasure.NO_HEADING, id="no-heading"),
     # …20984・…03238: 規制地点の乗る道が道路網に無く、進む先の道を分かれ道でない所で横切る。
-    pytest.param([Segment("road", [(-50, 0), (50, 0)], 1, 2)], [(-15, 0)], MatchingMeasure.NO_JUNCTION, id="no-junction"),
+    pytest.param([Segment("road", [(-50, 0), (50, 0)], 1, 2)], _AHEAD, [(-15, 0)], MatchingMeasure.NO_JUNCTION,
+                 id="no-junction"),
     # 進む先の交差点に、規制地点の側から入る道が無い。
-    pytest.param(_junction("N", "E", "W"), [(-15, 0)], MatchingMeasure.NO_APPROACH, id="no-approach"),
+    pytest.param(_junction("N", "E", "W"), _AHEAD, [(-15, 0)], MatchingMeasure.NO_APPROACH, id="no-approach"),
     # 点の指す向きに道が無い。
-    pytest.param(_junction(*_CROSS), [(-15, 15)], MatchingMeasure.NO_ALLOWED_EXIT, id="no-allowed-exit"),
+    pytest.param(_junction(*_CROSS), _AHEAD, [(-15, 15)], MatchingMeasure.NO_ALLOWED_EXIT, id="no-allowed-exit"),
+    # 点の指す道が交差点へ入る向きだけの一方通行で、交差点から出られない（通れる腕にすると、入る道が行き止まりになる）。
+    pytest.param([*_junction("S", "N", "E"), Segment("W", [(0.0, 0.0), (-_ARM_M, 0.0)], 0, 9, False, True)], _AHEAD,
+                 [(-15, 0)], MatchingMeasure.NO_ALLOWED_EXIT, id="allowed-arm-one-way-inward"),
     # 点の1つが道の無い向きを指すと、残りの点の腕だけを通れるとして塞ぐと、標識が通れるとする曲がりを塞ぎうる。
-    pytest.param(_junction(*_CROSS), [(-15, 0), (-15, 15)], MatchingMeasure.NO_ALLOWED_EXIT, id="one-point-on-no-arm"),
+    pytest.param(_junction(*_CROSS), _AHEAD, [(-15, 0), (-15, 15)], MatchingMeasure.NO_ALLOWED_EXIT,
+                 id="one-point-on-no-arm"),
     # 直進を表す点があるのに、直進の腕が無い（T字路の突き当たり）。
-    pytest.param(_junction("S", "E", "W"), [(0, 1), (-15, 0)], MatchingMeasure.NO_ALLOWED_EXIT, id="no-straight-arm"),
+    pytest.param(_junction("S", "E", "W"), _AHEAD, [(0, 1), (-15, 0)], MatchingMeasure.NO_ALLOWED_EXIT,
+                 id="no-straight-arm"),
     # 入る道が交差点から出る向きの一方通行で、規制地点から交差点へ走れない（禁止を作っても探索に効かない）。
-    pytest.param([*_junction("N", "E", "W"), Segment("S", [(0.0, 0.0), (0.0, -_ARM_M)], 0, 9, True, False)], [(-15, 0)],
-                 MatchingMeasure.NO_APPROACH, id="entry-one-way-away"),
+    pytest.param([*_junction("N", "E", "W"), Segment("S", [(0.0, 0.0), (0.0, -_ARM_M)], 0, 9, True, False)], _AHEAD,
+                 [(-15, 0)], MatchingMeasure.NO_APPROACH, id="entry-one-way-away"),
     # 点が入る道のほかの道の全部を指し、禁止する曲がりが無い。
-    pytest.param(_junction("S", "N", "W"), [(0, 20), (-15, 0)], MatchingMeasure.NO_PROHIBITED_EXIT, id="no-prohibited-exit"),
+    pytest.param(_junction("S", "N", "W"), _AHEAD, [(0, 20), (-15, 0)], MatchingMeasure.NO_PROHIBITED_EXIT,
+                 id="no-prohibited-exit"),
 ])
-def test_an_undetermined_shape_makes_no_prohibition(segments: list[Segment], exits: list[tuple[float, float]],
-                                                    measure: MatchingMeasure):
-    assert match_turn((0, -14), (0, -4), exits, Junctions.of(segments)) == measure
+def test_an_undetermined_shape_makes_no_prohibition(segments: list[Segment], aheads: list[tuple[float, float]],
+                                                    exits: list[tuple[float, float]], measure: MatchingMeasure):
+    assert match_turn((0, -14), aheads, exits, Junctions.of(segments)) == measure

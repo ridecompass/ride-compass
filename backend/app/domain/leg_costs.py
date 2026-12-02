@@ -460,6 +460,8 @@ class LegCostComposer:
         leg_start = offset_hours if direction > 0 else offset_hours - (duration_hours or 0.0)
         judgement = self._judgement(regulation_hours or self._leg_hours(leg_start, duration_hours, passage_hours))
         judged = judgement.key if judgement is not None else b""
+        # ビンの区間の費用は区間の避け方だけで決まるので、曲がる所の禁止を含まない鍵で使い回す。
+        cost_judged = judgement.cost_key if judgement is not None else b""
         if passage_hours is not None:
             key: tuple = ("passage", round(offset_hours, 3), direction, _array_digest(passage_hours), judged)
         else:
@@ -482,9 +484,9 @@ class LegCostComposer:
             bin_times = tuple(self.bin_time(leg_start + k * TIME_BIN_HOURS) for k in range(bin_count))
             bins = []
             for time in bin_times:
-                composed = self._bins.get((time, judged))
+                composed = self._bins.get((time, cost_judged))
                 if composed is None:
-                    composed = self._bins[(time, judged)] = self._compose_bin(time, judgement, steps_ms)
+                    composed = self._bins[(time, cost_judged)] = self._compose_bin(time, judgement, steps_ms)
                 else:
                     reused_bins += 1
                 bins.append(composed)

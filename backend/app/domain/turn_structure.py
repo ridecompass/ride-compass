@@ -10,6 +10,7 @@ from itertools import product
 
 import numpy as np
 
+from app.domain.geo import turn_deg
 from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, CsrGraphStructure, LazyRoadGraph, range_positions
 from app.domain.stop_events import (
     MOVEMENTS,
@@ -195,7 +196,7 @@ def build_turn_expanded_structure(
     )
     target_state = csr.entry_edge_index[entry_index].astype(np.int64)
     is_uturn = csr.indices[entry_index].astype(np.int64) == edge_from[source]
-    delta = (start_bearing_deg[target_state] - end_bearing_deg[source] + 180.0) % 360.0 - 180.0
+    delta = turn_deg(end_bearing_deg[source], start_bearing_deg[target_state])
     branch = node_branch_count[edge_to[source]] >= INTERSECTION_DEGREE_THRESHOLD
     wait_kind = _turn_kinds(delta, is_uturn, branch, spec)
 
