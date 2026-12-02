@@ -1,5 +1,6 @@
 """地図のフィーチャーの材料を道路網の配列から引くこと（`domain/road_features.py: feature_materials`）と、路面タイルのフィーチャーと
-地図の線の層の値（`domain/road_features.py: road_surface_features`）、押した道の小窓へ出すタイルの名前の材料
+地図の線の層の値（`domain/road_features.py: road_surface_features`）、押した道の小窓へ出す時刻の材料と辿れる向き
+（`domain/road_features.py: edge_materials_at`・`domain/road_features.py: travel_directions`）とタイルの名前の材料
 （`domain/feature_materials.py: FeatureMaterials.tile_properties`）。
 
 道路網は`tests/road_network_fixture.py`。東西に並ぶ道10（2区間）と道20（1区間）がある。
@@ -32,9 +33,11 @@ from app.domain.road_features import (
     ONE_WAY_AGAINST,
     ONE_WAY_ALONG,
     ONE_WAY_PROPERTY,
+    edge_materials_at,
     feature_materials,
     map_edges,
     road_surface_features,
+    travel_directions,
 )
 from app.domain.road_network import rows_in_bbox
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
@@ -203,3 +206,30 @@ def test_a_one_way_regulation_on_a_road_both_ways_carries_the_direction_it_leave
 
     assert {key: value.get(ONE_WAY_PROPERTY) for key, value in _painted(network, road_classes({})).items()} == {
         "10-0": ONE_WAY_ALONG, "10-1": ONE_WAY_AGAINST, "20-0": None}
+
+
+def test_a_timed_one_way_regulation_makes_the_road_one_way_only_while_it_applies():
+    """物理では両方向に走れる道10の区間0に、昼（8:00〜20:00）だけ自転車も対象の一方通行が逆向きを塞いで当たる。時刻を選んだ地図は、
+    効く時刻だけ一方通行の材料を真にし、開けておく向きに山形を描き、押した道の小窓も逆向きを辿れないと出す。時刻を選ばない地図と
+    効かない時刻は、両方向の道のまま（一方通行の材料は一日中効く規制だけを読むので偽）。"""
+    regulations = NetworkRegulations(
+        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.ONE_WAY)),
+        hit_way=np.array([10]), hit_segment=np.array([0]), hit_regulation=np.array([0]), hit_forward=np.array([0]),
+        slot_regulation=np.array([0]),
+        slot_values=np.array([RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60).as_values()], dtype=np.int16))
+    network = road_network(_COORDINATES, _SEGMENTS, regulations=regulations,
+                           numeric={ONEWAY: lambda rows: [0.0] * len(rows.way)},
+                           categorical={HIGHWAY: lambda rows: ["residential"] * len(rows.way)})
+    edges, _ = map_edges(network, ROAD_TILE_MAX_ZOOM, rows_in_bbox(network, *_ALL), whole_ways=False)
+
+    def seen(at: datetime | None) -> tuple[dict[str, str | None], list[float], list[bool]]:
+        materials = edge_materials_at(network, edges, at)
+        along, against = travel_directions(network, edges, at)
+        return ({key: value.get(ONE_WAY_PROPERTY) for key, value in _painted(network, road_classes({}), at).items()},
+                np.asarray(materials.columns[ONEWAY]).tolist(), [*along.tolist(), *against.tolist()])
+
+    open_both_ways = ({"10-0-1": None, "20-0": None}, [0.0, 0.0, 0.0], [True] * 6)
+    assert seen(datetime(2026, 11, 24, 9, tzinfo=JST)) == (
+        {"10-0": ONE_WAY_ALONG, "10-1": None, "20-0": None}, [1.0, 0.0, 0.0], [True, True, True, False, True, True])
+    assert seen(datetime(2026, 11, 24, 21, tzinfo=JST)) == open_both_ways
+    assert seen(None) == open_both_ways

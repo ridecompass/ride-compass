@@ -250,6 +250,30 @@ def active_between(slot: RegulationSlot, start: datetime, end: datetime) -> bool
     return any(window_start <= end and start < window_end for window_start, window_end in windows)
 
 
+def change_minutes(slots: Sequence[RegulationSlot]) -> list[int]:
+    """組`slots`の効き方が変わりうる、0:00からの分（昇順）。効き方が変わるのは、組の時間の欄の両端と0:00（曜日・期間の変わり目）だけ。"""
+    return sorted({0, *(minute for slot in slots for minute in (slot.hours_from, slot.hours_to, slot.except_hours_from,
+                                                                slot.except_hours_to)
+                        if minute is not None and minute < MINUTES_PER_DAY)})
+
+
+def _applies_to_bicycles_at(slots: Sequence[RegulationSlot], at: datetime) -> bool:
+    """条件の組`slots`の規制が、時刻`at`に普通自転車に効くか。組を持たない規制は、いつでも全部の車両に効く。"""
+    return not slots or any(slot.applies_to_bicycles and active_between(slot, at, at) for slot in slots)
+
+
+def bicycles_together(first: Sequence[RegulationSlot], second: Sequence[RegulationSlot], start: date, days: int) -> bool:
+    """条件の組`first`・`second`の2つの規制が、`start`から`days`日のどこかの同じ時刻に、どちらも普通自転車に効くか。"""
+    minutes = change_minutes([*first, *second])
+    for offset in range(days):
+        day = start + timedelta(days=offset)
+        midnight = datetime(day.year, day.month, day.day, tzinfo=JST)
+        if any(_applies_to_bicycles_at(first, moment) and _applies_to_bicycles_at(second, moment)
+               for moment in (midnight + timedelta(minutes=minute) for minute in minutes)):
+            return True
+    return False
+
+
 def _judge_slots(slot_values: np.ndarray, judge: Callable[[RegulationSlot], bool]) -> np.ndarray:
     """組の行（`SLOT_FIELDS`の並びの2次元の配列）ごとの`judge`。同じ条件の組は1回だけ判断する（規制の多くは、同じ時間・曜日の
     組を持つ）。"""

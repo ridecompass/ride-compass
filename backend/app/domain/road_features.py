@@ -264,39 +264,64 @@ def _regulation_at(network: RoadNetwork, rows: np.ndarray, columns: dict[Regulat
     return {kind.value: CategoricalColumn(kind_codes, REGULATION_VOCABS[kind]) for kind, kind_codes in codes.items()}
 
 
-def _forward_rows(network: RoadNetwork, features: MapFeatures) -> tuple[np.ndarray, np.ndarray]:
-    """フィーチャーごとの、生成が辿れる有向の行のうち順方向（形の始点から終点）の行の数と、辿れる行の数。道路網は物理で辿れる向きの
-    行を持ち、そのうち時刻で変わらず向きを持つ規制が自転車も塞ぐ行は、生成が辿らないので数えない。"""
+def _forward_rows(network: RoadNetwork, features: MapFeatures,
+                  at: datetime | None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """フィーチャーごとの、生成が辿れる有向の行のうち順方向（形の始点から終点）の行の数と、辿れる行の数と、物理で辿れる行の数。
+    道路網は物理で辿れる向きの行を持ち、そのうち向きを持つ規制が自転車も塞ぐ行は、生成が辿らないので辿れる行に数えない（時刻`at`を
+    渡すとその時刻に効く規制で、渡さなければ時刻で変わらない規制だけで決める）。"""
     start, stop = feature_row_ranges(network, features)
     rows = range_positions(start, stop - start)
     owner = np.repeat(np.arange(len(start)), stop - start)
-    open_rows = ~_blocked_by_directed_regulations(network, rows)
+    open_rows = ~_blocked_by_directed_regulations(network, rows, at)
     rows, owner = rows[open_rows], owner[open_rows]
     return (np.bincount(owner, weights=np.asarray(network.edge_forward)[rows], minlength=len(start)),
-            np.bincount(owner, minlength=len(start)))
+            np.bincount(owner, minlength=len(start)), stop - start)
 
 
-def _blocked_by_directed_regulations(network: RoadNetwork, rows: np.ndarray) -> np.ndarray:
-    """行`rows`ごとに、時刻で変わらない向きの通行禁止に当たるか（道路網の分類の材料の列は、時刻で変わらない規制の値を持つ）。"""
+def _blocked_by_directed_regulations(network: RoadNetwork, rows: np.ndarray, at: datetime | None) -> np.ndarray:
+    """行`rows`ごとに、向きの通行禁止に当たるか。時刻`at`を渡せばその時刻に効く規制で、渡さなければ時刻で変わらない規制だけで
+    決める（道路網の分類の材料の列は、時刻で変わらない規制の値を持つ）。"""
     codes = np.asarray(network.categorical_codes)[rows]
-    columns = {material_id: CategoricalColumn(codes[:, i], vocab) for i, (material_id, vocab)
-               in enumerate(zip(network.categorical_ids, network.categorical_vocab, strict=True))
-               if material_id in DIRECTED_REGULATION_MATERIALS}
+    columns: dict[str, CategoricalColumn] = {
+        material_id: CategoricalColumn(codes[:, i], vocab) for i, (material_id, vocab)
+        in enumerate(zip(network.categorical_ids, network.categorical_vocab, strict=True))
+        if material_id in DIRECTED_REGULATION_MATERIALS}
+    if at is not None:
+        columns |= _regulation_at(network, rows, {RegulationKind(material_id): column
+                                                  for material_id, column in columns.items()}, at)
     return directed_filtered(ColumnsOrEmpty(columns, len(rows), EMPTY_ROAD_CLASSES), len(rows))
 
 
-def travel_directions(network: RoadNetwork, features: MapFeatures) -> tuple[np.ndarray, np.ndarray]:
+def travel_directions(network: RoadNetwork, features: MapFeatures,
+                      at: datetime | None = None) -> tuple[np.ndarray, np.ndarray]:
     """フィーチャーごとに、生成が形の順（始点から終点）に辿れるか・逆に辿れるか（どれかの区間がその向きに辿れれば真）。上下線の
-    片側のように一方通行の材料が偽の道も、辿れる向きだけが真になる。"""
-    along, counts = _forward_rows(network, features)
+    片側のように一方通行の材料が偽の道も、辿れる向きだけが真になる。時刻`at`を渡すと、その時刻に効く規制で決める。"""
+    along, counts, _ = _forward_rows(network, features, at)
     return along > 0, along < counts
 
 
-def _one_way(network: RoadNetwork, edges: MapFeatures, oneway: MaterialColumn, filtered: np.ndarray) -> CategoricalColumn:
-    """区間ごとに、生成が辿れる向き（道路網の配列の有向の行が順方向だけなら`ONE_WAY_ALONG`、逆向きだけなら`ONE_WAY_AGAINST`）。
-    一方通行の材料が真の区間だけに付け（上下線の片側は材料が偽）、0次ハードフィルタの区間（`filtered`。生成が辿らない）には
-    付けない。"""
-    along, counts = _forward_rows(network, edges)
+def edge_materials_at(network: RoadNetwork, edges: MapFeatures, at: datetime | None) -> FeatureMaterials:
+    """区間ごとのフィーチャー`edges`の材料（`feature_materials`）の、一方通行の材料（道路網が持てば）を時刻`at`の値
+    （`_one_way_material`）にしたもの。"""
+    materials = feature_materials(network, edges.keys, edges.shape_rows)
+    if ONEWAY not in materials.columns:
+        return materials
+    _, counts, physical = _forward_rows(network, edges, at)
+    return FeatureMaterials(feature_keys=materials.feature_keys, columns={
+        **materials.columns, ONEWAY: _one_way_material(materials.columns[ONEWAY], counts, physical)})
+
+
+def _one_way_material(oneway: MaterialColumn, counts: np.ndarray, physical: np.ndarray) -> np.ndarray:
+    """区間の一方通行の材料`oneway`（時刻で変わらない規制だけを読む）に、両向きの行（`physical`）のうち辿れる行`counts`が1本の
+    区間を足した値。`counts`をある時刻に効く規制で数えれば、その時刻の一方通行になる。"""
+    oneway = np.asarray(oneway)
+    return np.where((physical == 2) & (counts == 1), 1, oneway).astype(oneway.dtype)
+
+
+def _one_way(along: np.ndarray, counts: np.ndarray, oneway: MaterialColumn, filtered: np.ndarray) -> CategoricalColumn:
+    """区間ごとに、生成が辿れる向き（辿れる行`counts`が順方向の行`along`だけなら`ONE_WAY_ALONG`、逆向きだけなら
+    `ONE_WAY_AGAINST`）。一方通行の材料`oneway`が真の区間だけに付け（上下線の片側は材料が偽）、0次ハードフィルタの区間
+    （`filtered`。生成が辿らない）には付けない。"""
     one_way = (np.asarray(oneway) == 1) & ~filtered & (counts > 0)
     codes = np.where(one_way & (along == counts), 1, np.where(one_way & (along == 0), 2, 0)).astype(np.int16)
     return CategoricalColumn(codes, (None, ONE_WAY_ALONG, ONE_WAY_AGAINST))
@@ -307,13 +332,15 @@ def road_layer_columns(network: RoadNetwork, edges: MapFeatures, definitions: Ro
     """区間ごとのフィーチャー`edges`の、地図の線の層のid（`domain/road_classes.py: layer_columns`）と当たる0次ハードフィルタの
     名前（`domain/hard_filters.py: HARD_FILTER_PROPERTY`）と徐行の区分（`domain/legal_rules.py: SLOW_ZONE_KEY`）と生成が辿れる
     向き（`ONE_WAY_PROPERTY`）と道の種別（`HIGHWAY_PROPERTY`）→区間ごとの値の列。時刻`at`を渡すと、規制の当たる区間の区分と
-    0次ハードフィルタはその時刻に効く規制で決める（渡さなければ、時刻で変わらない規制だけが効く）。"""
+    0次ハードフィルタと一方通行（`edge_materials_at`）はその時刻に効く規制で決める（渡さなければ、時刻で変わらない規制だけが効く）。"""
     materials = feature_materials(network, edges.keys, edges.shape_rows)
     n = len(materials)
     columns = dict(materials.columns)
     if at is not None:
         columns |= _regulation_at(network, edges.shape_rows, {
             kind: column for kind in RegulationKind if isinstance(column := columns.get(kind.value), CategoricalColumn)}, at)
+    along, counts, physical = _forward_rows(network, edges, at)
+    columns[ONEWAY] = _one_way_material(ColumnsOrEmpty(columns, n, definitions)[ONEWAY], counts, physical)
     facts = ColumnsOrEmpty(columns, n, definitions)
     classified = ColumnsOrEmpty({**columns, **class_columns(definitions, facts, n)}, n, definitions)
     filters = hard_filter_column(classified, n)
@@ -324,7 +351,7 @@ def road_layer_columns(network: RoadNetwork, edges: MapFeatures, definitions: Ro
         SLOW_ZONE_KEY: cast(CategoricalColumn, classified[class_material_id(SLOW_ZONE_KEY)]),
         # 材料`highway`は分類の材料（`domain/material_catalog.py: MATERIAL_CATALOG`）。
         HIGHWAY_PROPERTY: cast(CategoricalColumn, classified[HIGHWAY]),
-        ONE_WAY_PROPERTY: _one_way(network, edges, classified[ONEWAY], filters.codes != 0),
+        ONE_WAY_PROPERTY: _one_way(along, counts, classified[ONEWAY], filters.codes != 0),
     }
 
 

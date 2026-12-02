@@ -17,8 +17,8 @@ from app.domain.geo import degrees_covering_m
 from app.domain.road_network import RoadNetwork, rows_in_bbox
 from app.domain.road_features import (
     drawn_rows,
+    edge_materials_at,
     feature_lines,
-    feature_materials,
     layer_codes,
     layer_values_at,
     map_edges,
@@ -263,8 +263,8 @@ def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: fl
     reach = degrees_covering_m(radius_m)
     edges, touched = map_edges(network, z, rows_in_bbox(network, lon - reach, lat - reach, lon + reach, lat + reach),
                                whole_ways=True)
-    materials = feature_materials(network, edges.keys, edges.shape_rows)
-    along, against = travel_directions(network, edges)
+    materials = edge_materials_at(network, edges, at)
+    along, against = travel_directions(network, edges, at)
     layers = road_layer_columns(network, edges, definitions, at)
     features, first = map_features(edges, touched, np.column_stack([materials.tile_values(), along, against, layer_codes(layers)]),
                                    routable(materials))
