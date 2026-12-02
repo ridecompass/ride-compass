@@ -272,7 +272,7 @@ def lazy_index_of(context: RoadGraphContext, edge_id: str) -> int | None:
     position = int(np.searchsorted(rows, network_row))
     if position >= len(rows) or rows[position] != network_row:
         raise RuntimeError("道路網にある区間が探索範囲の外にある")
-    index = int(context.composer.lazy_rows(position))
+    index = int(context.composer.lazy_rows(np.array([position]))[0])
     return index if index >= 0 else None
 
 
