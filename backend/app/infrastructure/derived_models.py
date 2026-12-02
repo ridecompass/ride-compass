@@ -30,6 +30,7 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     ForeignKeyConstraint,
+    Identity,
     Index,
     Integer,
     SmallInteger,
@@ -49,7 +50,15 @@ from app.domain.landcover import PERCENT_CLASSES, landcover_key
 from app.domain.material_sql import sql_literals
 from app.domain.stop_place import BRAND_CHAIN_PREFIX, StopPlaceGroup
 from app.domain.traffic import DIRECTIONS, NODE_KINDS, POI_COUNT_KINDS, poi_count_column
-from app.domain.traffic_regulation import DAY_CODES, DIRECTED_REGULATION_KINDS, MINUTES_PER_DAY, RegulationKind
+from app.domain.traffic_regulation import (
+    DAY_CODES,
+    MATCHING_MEASURES,
+    MINUTES_PER_DAY,
+    REGULATION_SHAPES,
+    REGULATION_SPECS,
+    RegulationKind,
+    RegulationPlace,
+)
 
 #: 数えた値は負にならない。0は数えた結果の「1つも無い」。
 #: 件数は小数を持つ——区間の端に乗るものは前後の区間が0.5ずつ持つ（`batch/derive_counts.py`）。
@@ -252,13 +261,19 @@ def _month_day_check(table: str, start: str, end: str) -> CheckConstraint:
                            name=f"{table}_{start}_month_day")
 
 
+def _kind_check(table: str) -> CheckConstraint:
+    """規制の種類（`domain/traffic_regulation.py: RegulationKind`）の語彙の検査。"""
+    return _vocabulary_check(table, "kind", frozenset(kind.value for kind in RegulationKind))
+
+
 class TrafficRegulationRow(Base):
     """区間に当てた交通規制1件。条件の組は`TrafficRegulationSlotRow`が持ち、組を持たない規制は毎日いつでも全部の車両に効く
     （`domain/traffic_regulation.py`）。"""
 
     __tablename__ = "traffic_regulations"
     __table_args__ = (
-        _vocabulary_check("traffic_regulations", "kind", frozenset(kind.value for kind in RegulationKind)),
+        _kind_check("traffic_regulations"),
+        _vocabulary_check("traffic_regulations", "shape", REGULATION_SHAPES),
         # 当たりの表が種類を写し、規制と種類の組を外部キーで指すための鍵。
         UniqueConstraint("regulation_id", "kind", name="traffic_regulations_regulation_id_kind_key"),
         {"info": DERIVED},
@@ -267,6 +282,8 @@ class TrafficRegulationRow(Base):
     regulation_id: Mapped[str] = mapped_column(String, primary_key=True)
     #: 規制の種類（`domain/traffic_regulation.py: RegulationKind`）。
     kind: Mapped[str] = mapped_column(String, nullable=False)
+    #: 配布の形（`domain/traffic_regulation.py: REGULATION_SHAPES`）。
+    shape: Mapped[str] = mapped_column(String, nullable=False)
 
 
 class TrafficRegulationSlotRow(Base):
@@ -302,36 +319,57 @@ class TrafficRegulationSlotRow(Base):
     except_period_to: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
 
 
-class EdgeTrafficRegulationRow(_EdgeKey, Base):
-    """区間に当たった交通規制。区間と規制の組ごとに1行で、規制が当たった区間だけが行を持つ。"""
+class EdgeTrafficRegulationRow(Base):
+    """道路網に当たった交通規制。当たる場所（`domain/traffic_regulation.py: RegulationPlace`）と向きと出る区間の組ごとに1行で、
+    規制が当たった所だけが行を持つ。どの種類がどの場所・向きを使うかは種類の宣言が決める。"""
 
     __tablename__ = "edge_traffic_regulations"
     __table_args__ = (
         _edge_key(__tablename__),
+        ForeignKeyConstraint(["exit_osm_way_id", "exit_segment_index"], ["road_edges.osm_way_id", "road_edges.segment_index"],
+                             ondelete="CASCADE", name="edge_traffic_regulations_exit_edge_fkey"),
         ForeignKeyConstraint(["regulation_id", "kind"], ["traffic_regulations.regulation_id", "traffic_regulations.kind"],
                              ondelete="CASCADE", name="edge_traffic_regulations_regulation_fkey"),
-        CheckConstraint(f"(kind IN ({sql_literals(sorted(DIRECTED_REGULATION_KINDS))})) = (forward IS NOT NULL)",
-                        name="edge_traffic_regulations_forward_only_for_directed"),
+        _vocabulary_check(__tablename__, "place", frozenset(place.value for place in RegulationPlace)),
+        # 種類ごとに、当たる場所と向きを持つかを宣言どおりにする。
+        CheckConstraint(" OR ".join(
+            f"(kind = '{kind.value}' AND place = '{spec.place.value}' AND forward IS {'NOT ' if spec.directed else ''}NULL)"
+            for kind, spec in REGULATION_SPECS.items()), name="edge_traffic_regulations_place_of_kind"),
+        CheckConstraint(f"(place = '{RegulationPlace.TURN.value}') = (exit_osm_way_id IS NOT NULL)"
+                        " AND (exit_osm_way_id IS NULL) = (exit_segment_index IS NULL)",
+                        name="edge_traffic_regulations_exit_only_for_turn"),
+        UniqueConstraint("osm_way_id", "segment_index", "regulation_id", "place", "forward", "exit_osm_way_id",
+                         "exit_segment_index", name="edge_traffic_regulations_hit_key", postgresql_nulls_not_distinct=True),
         {"info": DERIVED},
     )
 
-    regulation_id: Mapped[str] = mapped_column(String, primary_key=True)
-    #: 規制の種類（`traffic_regulations.kind`の写し）。向きを持つ種類だけが`forward`を持つ。
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    #: 当たった区間（曲がる所なら入る区間）。
+    osm_way_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    segment_index: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    regulation_id: Mapped[str] = mapped_column(String, nullable=False)
+    #: 規制の種類（`traffic_regulations.kind`の写し）。
     kind: Mapped[str] = mapped_column(String, nullable=False)
-    #: 規制が効く向き。区間の形の向き（始点→終点）に通るときに効くなら真、逆に通るときなら偽。向きを持たない規制は両向きに効き、値が無い。
+    #: 当たる場所（`domain/traffic_regulation.py: RegulationPlace`）。
+    place: Mapped[str] = mapped_column(String, nullable=False)
+    #: 規制が効く向き。区間の形の向き（始点→終点）に通るときに効くなら真、逆に通るときなら偽。両向きに効く当たりは値が無い。
     forward: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    #: 出る区間。曲がる所（`place`が`turn`）だけが持つ。
+    exit_osm_way_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    exit_segment_index: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
 
 
 class RegulationMatchingRunRow(Base):
-    """交通規制の線を区間へ写した当て方の質の履歴（`batch/derive_traffic_regulations.py`）。作り直しの世代・都道府県・種類ごとに1行。
+    """交通規制を道路網へ写した当て方の質の履歴（`batch/derive_traffic_regulations.py`）。作り直しの世代・都道府県・種類ごとに1行。
+    種類ごとに数える物は`RegulationMatchingCountRow`が持つ。
 
     前の世代の行は導けないので、作り直すたびに前の行を残して今回の行を足す。
     """
 
     __tablename__ = "regulation_matching_runs"
     __table_args__ = (
-        _vocabulary_check("regulation_matching_runs", "kind", frozenset(kind.value for kind in RegulationKind)),
-        CheckConstraint("unmatched_lines BETWEEN 0 AND lines", name="regulation_matching_runs_unmatched_within_lines"),
+        _kind_check("regulation_matching_runs"),
+        CheckConstraint("unmatched BETWEEN 0 AND regulations", name="regulation_matching_runs_unmatched_within_regulations"),
         {"info": DERIVED},
     )
 
@@ -341,17 +379,33 @@ class RegulationMatchingRunRow(Base):
     prefecture: Mapped[str] = mapped_column(String, primary_key=True)
     #: 規制の種類（`domain/traffic_regulation.py: RegulationKind`）。
     kind: Mapped[str] = mapped_column(String, primary_key=True)
-    #: 線の規制の数。
-    lines: Mapped[int] = mapped_column(Integer, nullable=False)
-    #: どの区間にも当たらなかった線の数。
-    unmatched_lines: Mapped[int] = mapped_column(Integer, nullable=False)
-    #: 写した線の、選んだ区間と線の点の距離の最大（形のずれ。m）の中央値と90%点。写した線が無ければ NULL。
+    #: 写そうとした規制の数。
+    regulations: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: どこにも写せなかった規制の数。
+    unmatched: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: 写した規制の、選んだ区間と規制の点の距離の最大（形のずれ。m）の中央値と90%点。写した規制が無ければ NULL。
     deviation_p50_m: Mapped[float | None] = mapped_column(REAL, nullable=True)
     deviation_p90_m: Mapped[float | None] = mapped_column(REAL, nullable=True)
-    #: 向きを持つ種類の線を写した、物理で両方向の道のうち OSM が一方通行と書く道について、線の走れる向きが OSM と同じ・逆の
-    #: 規制と道の組の数。向きを持たない種類は値が無い。
-    osm_same_ways: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    osm_opposite_ways: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class RegulationMatchingCountRow(Base):
+    """照合の履歴の、種類ごとに数える物（`domain/traffic_regulation.py: MATCHING_MEASURES`）の数。世代・都道府県・種類・数える物
+    ごとに1行で、その種類が数える物だけが行を持つ。前の世代の行の残し方は`RegulationMatchingRunRow`と同じ。"""
+
+    __tablename__ = "regulation_matching_counts"
+    __table_args__ = (
+        _kind_check("regulation_matching_counts"),
+        _vocabulary_check("regulation_matching_counts", "measure", MATCHING_MEASURES),
+        CheckConstraint("count >= 0", name="regulation_matching_counts_count_nonnegative"),
+        {"info": DERIVED},
+    )
+
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    prefecture: Mapped[str] = mapped_column(String, primary_key=True)
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
+    #: 数える物の名前（`domain/traffic_regulation.py: MATCHING_MEASURES`）。
+    measure: Mapped[str] = mapped_column(String, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class WayDirectionRow(_WayKey, Base):

@@ -1,5 +1,5 @@
 """交通規制を、規制と条件の組（`traffic_regulations`・`traffic_regulation_slots`）にし、区間へ当てる
-（`edge_traffic_regulations`）。当て方の質は、作り直しのたびに履歴（`regulation_matching_runs`）へ足す。
+（`edge_traffic_regulations`）。当て方の質は、作り直しのたびに履歴（`regulation_matching_runs`・`regulation_matching_counts`）へ足す。
 
 規制がいつ・誰に効くかは畳まずに組のまま持ち、通る時刻に効くかは読む側が`domain/traffic_regulation.py: active_between`で
 決める。
@@ -19,8 +19,8 @@
 **面の規制は、区間の長さのうち一定の割合以上が面の中にある区間へ当てる**（面は向きを持たないので、向きを持つ種類の面は当てない）。
 当たった規制は全部持つ。
 
-**一方通行の向きを、作り直しのたびに OSM と比べて履歴に残す**——物理で両方向の道のうち OSM が一方通行と書く道に写った線について、
-走れる向きが OSM と同じか逆かを規制と道の組ごとに数える（区間の長さで重みを付けた多数で道の向きを決める）。逆が同じより多い
+**一方通行の向きを、作り直しのたびに OSM と比べて履歴に残す**（数える物`osm_same_ways`・`osm_opposite_ways`）——物理で両方向の
+道のうち OSM が一方通行と書く道に写った線について、走れる向きが OSM と同じか逆かを規制と道の組ごとに数える（区間の長さで重みを付けた多数で道の向きを決める）。逆が同じより多い
 都道府県は警告のログで知らせる。照合の結果は書き換えない（配布の向きの読み違いは、配布の読み方の側で直す）。
 
 **線の点に一番近い道が道路網の外の道（駐車場の通路・構内の道・歩道・歩行者用の通り等。`OFF_NETWORK_WAYS_SQL`）なら、
@@ -28,7 +28,7 @@
 
 線は、外接矩形の中心で升目に分け、升目ごとに周りの区間と道路網の外の道を1回ずつ読んでまとめて写す。
 
-**履歴は、前の作り直しまでの行を`public`の表から写してから今回の行を足す**——段は自分の表を空にしてから埋め、表は作り直しが
+**履歴（2つの表）は、前の作り直しまでの行を`public`の表から写してから今回の行を足す**——段は自分の表を空にしてから埋め、表は作り直しが
 最後まで済んだときだけ`public`へ入れ替わる（`derive_cli.py`）ので、写さないと前の行が消え、落ちた作り直しの行は残らない。
 """
 
@@ -51,7 +51,7 @@ from app.domain import divided_carriageway as dc
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m
 from app.domain.map_matching import LocalNetwork, Match, MatchParams, Segment
 from app.domain.traffic import DIRECTION_BACKWARD, VEHICLE_DIRECTION_RULES, one_way_sql, travel_allowed
-from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, SLOT_FIELDS
+from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, SLOT_FIELDS, RegulationPlace
 from app.infrastructure.source_models import (
     JARTIC_REGULATIONS_SOURCE_SQL,
     OFF_NETWORK_WAYS_SQL,
@@ -66,6 +66,9 @@ logger = logging.getLogger("ridecompass.derive_traffic_regulations")
 _READ_SQL = (f"SELECT regulation_id, kind AS code, slots::text AS slots, is_area, prefecture, travel_along,"
              " ST_AsBinary(geom) AS wkb"
              f" FROM {JARTIC_REGULATIONS_SOURCE_SQL} r WHERE kind = ANY($1::text[])")
+
+#: 前の作り直しまでの行を残す履歴の表。
+_HISTORY_TABLES = ("regulation_matching_runs", "regulation_matching_counts")
 
 #: 升目の大きさ（度）。升目ごとに周りの区間を1回読むので、大きいほど読む回数が減り、1回に読む区間が増える。
 _CELL_DEG = 0.02
@@ -90,9 +93,9 @@ CREATE TEMP TABLE _line_hits (osm_way_id bigint, segment_index smallint, regulat
 """
 
 #: 面の規制（`_area_regulations`）が当たる区間。`$1`は長さの割合。面と区間の長さは地上の m で比べる。
-_AREA_HITS_SQL = """
-INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind)
-SELECT DISTINCT e.osm_way_id, e.segment_index, a.regulation_id, t.kind
+_AREA_HITS_SQL = f"""
+INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place)
+SELECT DISTINCT e.osm_way_id, e.segment_index, a.regulation_id, t.kind, '{RegulationPlace.EDGE.value}'
 FROM _area_regulations a
 JOIN traffic_regulations t USING (regulation_id)
 JOIN road_edges e ON e.geom && a.geom
@@ -195,14 +198,19 @@ def _quantiles(values: Sequence[float]) -> tuple[float | None, float | None]:
     return deciles[4], deciles[8]
 
 
-def _history_rows(revision: int, groups: dict[tuple[str, str], list[Match | None]],
-                  compared: dict[tuple[str, str], list[int]]) -> list[tuple]:
-    """都道府県・種類ごとの、線の数・写せなかった線の数・形のずれの中央値と90%点（m）・走れる向きが OSM と同じ・逆の規制と道の
-    組の数。写せなかった線は None。`compared`は向きを持つ種類だけが持つ（無ければ0）。"""
+def _history_rows(revision: int, groups: dict[tuple[str, str], list[Match | None]]) -> list[tuple]:
+    """都道府県・種類ごとの、写そうとした規制の数・写せなかった規制の数・形のずれの中央値と90%点（m）。写せなかった規制は None。"""
     return [(revision, prefecture, kind, len(found), sum(m is None for m in found),
-             *_quantiles([m.deviation_m for m in found if m is not None and m.deviation_m is not None]),
-             *(compared.get((prefecture, kind), [0, 0]) if kind in DIRECTED_REGULATION_KINDS else (None, None)))
+             *_quantiles([m.deviation_m for m in found if m is not None and m.deviation_m is not None]))
             for (prefecture, kind), found in sorted(groups.items())]
+
+
+def _count_rows(revision: int, groups: dict[tuple[str, str], list[Match | None]],
+                compared: dict[tuple[str, str], list[int]]) -> list[tuple]:
+    """向きを持つ種類の、都道府県ごとの走れる向きが OSM と同じ・逆の規制と道の組の数（無ければ0）。"""
+    return [(revision, prefecture, kind, measure, compared.get((prefecture, kind), [0, 0])[i])
+            for prefecture, kind in sorted(groups) if kind in DIRECTED_REGULATION_KINDS
+            for i, measure in enumerate(("osm_same_ways", "osm_opposite_ways"))]
 
 
 async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m: float, match_step_m: float,
@@ -240,16 +248,19 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
     revision = await conn.fetchval("SELECT revision FROM derived_data_meta") + 1
     async with conn.transaction():
         # 作業用のスキーマで流さないときは、自分の表が`public`の表そのものなので、空にする前に写しを取る。
-        await conn.execute("CREATE TEMP TABLE _previous_runs ON COMMIT DROP AS SELECT * FROM public.regulation_matching_runs")
+        for history in _HISTORY_TABLES:
+            await conn.execute(f"CREATE TEMP TABLE _previous_{history} ON COMMIT DROP AS SELECT * FROM public.{history}")
         await conn.execute(
-            "TRUNCATE edge_traffic_regulations, traffic_regulation_slots, traffic_regulations, regulation_matching_runs")
-        await conn.execute("INSERT INTO regulation_matching_runs SELECT * FROM _previous_runs")
+            f"TRUNCATE edge_traffic_regulations, traffic_regulation_slots, traffic_regulations, {', '.join(_HISTORY_TABLES)}")
+        for history in _HISTORY_TABLES:
+            await conn.execute(f"INSERT INTO {history} SELECT * FROM _previous_{history}")
         if not regulations:
             logger.warning("交通規制が1件も取り込まれていません")
             return
         await conn.copy_records_to_table(
-            "traffic_regulations", records=[(row["regulation_id"], kind.value) for row, kind in zip(regulations, kinds)],
-            columns=["regulation_id", "kind"])
+            "traffic_regulations",
+            records=[(row["regulation_id"], kind.value, "area" if row["is_area"] else "line") for row, kind in zip(regulations, kinds)],
+            columns=["regulation_id", "kind", "shape"])
         await conn.copy_records_to_table("traffic_regulation_slots", records=slots,
                                          columns=["regulation_id", "slot", *SLOT_FIELDS])
         await conn.execute(_LINE_HITS_TABLE)
@@ -264,8 +275,8 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
         await conn.execute("ANALYZE _divided_ways")
         opposite = affected_rows(await conn.execute(_opposite_sql(named_gap_m, geometric_gap_m, bearing_tolerance_deg)))
         await conn.execute(
-            "INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, forward)"
-            " SELECT h.osm_way_id, h.segment_index, h.regulation_id, t.kind, h.forward"
+            "INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place, forward)"
+            f" SELECT h.osm_way_id, h.segment_index, h.regulation_id, t.kind, '{RegulationPlace.EDGE.value}', h.forward"
             " FROM _line_hits h JOIN traffic_regulations t USING (regulation_id)")
         await conn.execute(
             f"CREATE TEMP TABLE _area_regulations ON COMMIT DROP AS SELECT r.regulation_id, r.geom"
@@ -274,9 +285,10 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
         await conn.execute("CREATE INDEX ON _area_regulations USING GIST (geom)")
         await conn.execute("ANALYZE _area_regulations")
         areas = affected_rows(await conn.execute(_AREA_HITS_SQL, edge_share))
-        await conn.copy_records_to_table("regulation_matching_runs", records=_history_rows(revision, groups, compared), columns=[
-            "revision", "prefecture", "kind", "lines", "unmatched_lines", "deviation_p50_m", "deviation_p90_m",
-            "osm_same_ways", "osm_opposite_ways"])
+        await conn.copy_records_to_table("regulation_matching_runs", records=_history_rows(revision, groups), columns=[
+            "revision", "prefecture", "kind", "regulations", "unmatched", "deviation_p50_m", "deviation_p90_m"])
+        await conn.copy_records_to_table("regulation_matching_counts", records=_count_rows(revision, groups, compared),
+                                         columns=["revision", "prefecture", "kind", "measure", "count"])
     directed_areas = sum(row["is_area"] and kind in DIRECTED_REGULATION_KINDS for row, kind in zip(regulations, kinds))
     if directed_areas:
         logger.warning("面で配られた向きを持つ規制 %d件は、向きが無いので区間へ当てていません", directed_areas)

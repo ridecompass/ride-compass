@@ -114,7 +114,16 @@ git grep -h -o -E "https?://[a-zA-Z0-9.-]+" -- backend/app backend/scripts front
 
 1. [各種情報の提供](https://www.jartic.or.jp/service/opendata/)の利用規約と、拡張版標準フォーマットの説明書（版 k_2.1 は `https://www.jartic.or.jp/d/opendata/typeD_kisei_73_k_2.1.pdf`。一方通行の向きは「線規制(2)：一方通行」）の版を読み、
    出典の求めが変わっていれば`ALWAYS_SHOWN_ATTRIBUTIONS`の行を合わせ（生成物`mapDisplay.ts`を作り直す）、列や共通規制種別コードが
-   変わっていればアダプタと`rows.kinds`を合わせる。
+   変わっていればアダプタと種類の読み替え（`backend/app/infrastructure/source_models.py: REGULATION_KIND_CODES`）を合わせる。
+
+**都道府県ごとの配布の差は、コードで吸収しない。** 配布は都道府県警察ごとに作られ、配る規制の種類と書き方が県によって違う
+（例: 神奈川は信号機の設置を配らない・車両進入禁止を配るのは一部の県だけ・指定方向外進行禁止の通れる向きの座標を持たない県がある）。
+読み方は説明書の1通りだけにし、県ごとの読み替え・欠けを他のソースで埋める処理・県ごとの効かせ方の違いを持たない（欠けはその県で
+その規制が効かないこととして扱い、誤りは JARTIC へ知らせて直してもらう）。例外は、群馬の一方通行の向きの読み替え
+（`backend/app/infrastructure/source_models.py: _REVERSED_DIRECTION_PREFECTURES`）だけ。群馬の配布は一方通行の向きを説明書の逆に
+書いており（OSM の一方通行の向きと比べて 95% が逆）、配布どおりに読むと群馬の一方通行が全部逆に効いて走れる向きを塞ぐので、
+JARTIC が直すまで残す。照合の履歴の数える物`osm_same_ways`・`osm_opposite_ways`（`regulation_matching_counts`）で群馬の向きが
+OSM と同じ側に戻ったら外す。
 
 ### 住所の区画の元データ（アドレス・ベース・レジストリ・e-Stat の小地域の境界・街区レベル位置参照情報）
 

@@ -443,8 +443,9 @@ REGULATION_KIND_CODES: dict[str, RegulationKind] = {
 #: 「指定・禁止方向の別コード」を説明書の逆に読む都道府県（配布の CSV の列「都道府県コード」。警察の番号で、配布の一覧の ID の
 #: JIS の都道府県コードとは違う——群馬は 11、埼玉は 12）。説明書では 1（禁止）は点の並びの逆が走れる向き、
 #: 2（指定）は点の並びが走れる向き（3.5.2・NO.24・NO.40）。群馬（11）は、OSM の普通の道の一方通行の向きと比べると 95% が逆で、
-#: 配布の中には向きを確かめる根拠が無い。JARTIC へ知らせて直れば外す（照合の履歴`regulation_matching_runs`の
-#: `osm_same_ways`・`osm_opposite_ways`が、外す時期の手がかり）。
+#: 配布の中には向きを確かめる根拠が無い。都道府県ごとの差をコードで吸収しない方針の、ただ1つの例外（docs/architecture/data-sources.md
+#: 「交通規制情報（JARTIC）」）。JARTIC へ知らせて直れば外す（照合の履歴の数える物`osm_same_ways`・`osm_opposite_ways`が、外す時期の
+#: 手がかり）。
 _REVERSED_DIRECTION_PREFECTURES = frozenset({"11"})
 _TRAVEL_ALONG_SQL = (
     "(CASE attrs->>'指定・禁止方向の別コード' WHEN '2' THEN true WHEN '1' THEN false END)"

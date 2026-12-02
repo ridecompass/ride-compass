@@ -51,20 +51,63 @@ class RegulationKind(StrEnum):
 #: 道路網の配列の`regulation_kind`の番号の並び。
 REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(RegulationKind)
 
+class RegulationPlace(StrEnum):
+    """規制が道路網のどこに当たるか（当たりの表`edge_traffic_regulations.place`）。"""
+
+    #: 区間を通る間。
+    EDGE = "edge"
+    #: 向きのある区間の終わり（その向きに通って、先の交差点へ着くとき）。
+    EDGE_END = "edge_end"
+    #: 入る区間から出る区間へ曲がるとき。
+    TURN = "turn"
+
+
 #: 区分の材料の値。その時刻に効いている規制が普通自転車も対象か。
 BICYCLE_PROHIBITED = "bicycle"
 BICYCLE_EXCEPTED = "not_bicycle"
-#: 種類ごとの材料の値の名前。
-REGULATION_LABELS: dict[RegulationKind, dict[str, str]] = {
-    RegulationKind.PEDESTRIAN_ROAD: {BICYCLE_PROHIBITED: "規制中（自転車も通れない）", BICYCLE_EXCEPTED: "規制中（自転車は徐行で通れる）"},
-    RegulationKind.TRAFFIC_CLOSURE: {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"},
-    RegulationKind.ONE_WAY: {BICYCLE_PROHIBITED: "規制中（自転車もこの向きに通れない）"},
+
+
+@dataclass(frozen=True)
+class RegulationSpec:
+    """規制の種類1つの宣言。種類にまつわるほかの並び（向きを持つ種類・材料の語彙・材料・当たりの表の検査）はここから導く。"""
+
+    #: 材料の見出し（画面に出す、規制の種類の名前）。
+    label: str
+    #: 材料の値の名前（値 → 名前）。
+    values: dict[str, str]
+    #: 当たる場所。
+    place: RegulationPlace
+    #: 区間の片方の向きにだけ効くか。区間の終わり・曲がる所は向きのある区間に当たるので、いつも向きを持つ。
+    directed: bool
+
+    def __post_init__(self) -> None:
+        if self.place is not RegulationPlace.EDGE and not self.directed:
+            raise ValueError(f"区間の終わり・曲がる所に当たる規制は向きを持つ: {self.label}")
+
+
+#: 規制の種類の宣言（正本）。
+REGULATION_SPECS: dict[RegulationKind, RegulationSpec] = {
+    RegulationKind.PEDESTRIAN_ROAD: RegulationSpec(
+        "歩行者用道路",
+        {BICYCLE_PROHIBITED: "規制中（自転車も通れない）", BICYCLE_EXCEPTED: "規制中（自転車は徐行で通れる）"},
+        RegulationPlace.EDGE, directed=False),
+    RegulationKind.TRAFFIC_CLOSURE: RegulationSpec(
+        "通行止め", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False),
+    RegulationKind.ONE_WAY: RegulationSpec(
+        "一方通行", {BICYCLE_PROHIBITED: "規制中（自転車もこの向きに通れない）"}, RegulationPlace.EDGE, directed=True),
 }
 #: 区間の片方の向きにだけ効く種類。ほかの種類は両向きに効く。
-DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset({RegulationKind.ONE_WAY})
+DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset(
+    kind for kind, spec in REGULATION_SPECS.items() if spec.directed)
 #: 道路網の配列が持つ、種類ごとの材料の語彙（0は値なし）。
 REGULATION_VOCABS: dict[RegulationKind, tuple[str | None, ...]] = {
-    kind: (None, *labels) for kind, labels in REGULATION_LABELS.items()}
+    kind: (None, *spec.values) for kind, spec in REGULATION_SPECS.items()}
+
+#: 配布の規制の形（`traffic_regulations.shape`）。
+REGULATION_SHAPES: frozenset[str] = frozenset({"point", "line", "area"})
+#: 照合の履歴で、種類ごとに数える物の名前（`regulation_matching_counts.measure`）。`osm_same_ways`・`osm_opposite_ways`は、
+#: 向きを持つ規制を写した、物理で両方向の道のうち OSM が一方通行と書く道で、走れる向きが OSM と同じ・逆の規制と道の組の数。
+MATCHING_MEASURES: frozenset[str] = frozenset({"osm_same_ways", "osm_opposite_ways"})
 
 #: 組の値の欄の無いことを、数の配列で表す値（道路網の配列の`regulation_slot_values`）。
 _NONE = -1
