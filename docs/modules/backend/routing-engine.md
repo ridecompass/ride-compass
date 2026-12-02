@@ -1047,7 +1047,7 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
 
 区間（`road_edges`）は**向きを持たない1本1行**で、有向の枝は道路網全体の配列を作るときに組む
 （`road_network_assembly.py`。物理で片向きの道は`way_directions.direction`を見て走れる向きの枝だけを
-作る。向きごとに通れるかは`domain/traffic.py: travel_allowed`が決める。標識の一方通行は交通規制の当たりとして、効く向きの枝にだけ付け（`domain/road_network_build.py: regulation_arrays`）、時刻で変わらず自転車も対象のものは地図の一方通行の材料`oneway`にも重ねる（`domain/road_network_build.py: one_way_rows`）——地図は区間ごとに1つの値を出すので、物理の向きだけでは標識の一方通行が見えない）。曲がる所の規制の当たりは、入る区間と出る区間の鍵の組で持ち（`domain/road_network_build.py: turn_fields`）、区間の行の並べ替えに依らないよう、時刻で判定するときに行へ引く（`domain/timed_regulations.py: turn_rows`）。DBへ向きを伝えるのは`(osm_way_id, segment_index, forward)`の3つ組で、向きで変わる値の
+作る。向きごとに通れるかは`domain/traffic.py: travel_allowed`が決める。標識の一方通行は交通規制の当たりとして、効く向きの枝にだけ付け（`domain/road_network_build.py: regulation_arrays`）、時刻で変わらず自転車も対象のものは一方通行の材料`oneway`にも重ねる（`domain/road_network_build.py: one_way_rows`）——材料は区間ごとに1つの値なので、物理の向きだけでは標識の一方通行が見えない。道の区分はこの一日中の値で決める。地図の一方通行の向きと押した道の小窓は、コマの時刻に効く一方通行も重ねた値を出す（`domain/road_features.py: materials_at`））。曲がる所の規制の当たりは、入る区間と出る区間の鍵の組で持ち（`domain/road_network_build.py: turn_fields`）、区間の行の並べ替えに依らないよう、時刻で判定するときに行へ引く（`domain/timed_regulations.py: turn_rows`）。DBへ向きを伝えるのは`(osm_way_id, segment_index, forward)`の3つ組で、向きで変わる値の
 うち方位はSQLが逆向きの行で180°回して返し（`road_graph_repository.py: _EXTRA_MATERIAL_ARRAY_COLUMNS`）、標高は断面を逆に辿る。材料の値の
 求め方は`domain/material_sql.py`・`domain/material_catalog.py`が持ち、リポジトリは式が前提に
 する別名（`w`/`re`/`em`/`wm`）のFROM句を組み立てるだけで式を書かない（`em`・`wm`は`material_joins.py: material_from_clause`）。

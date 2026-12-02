@@ -22,13 +22,14 @@ from app.domain.road_features import (
     layer_codes,
     layer_values_at,
     map_edges,
+    materials_at,
     map_features,
     nearest_features,
     parse_feature_key,
     road_layer_columns,
     road_surface_features,
     routable,
-    travel_directions,
+    travel_rows,
 )
 from app.domain.timed_regulations import regulation_variant
 from app.domain.model_settings import ModelSettings, current_model_settings
@@ -121,7 +122,7 @@ class RegionService:
 
     async def get_road_surface_tile(self, z: int, x: int, y: int, frame: str | None, time_frames: TimeFrameService) -> bytes:
         """地図の道の線のタイル。フィーチャーごとの地図の線の層の値（`domain/road_features.py: road_surface_features`）を焼く。路面タイルのコマの印`frame`を
-        渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタをそのコマの始まりの時刻に効く規制で焼き、持ちはタイルが
+        渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタと生成が辿れる向きをそのコマの始まりの時刻に効く規制で焼き、持ちはタイルが
         描く道の規制の効き方（`domain/timed_regulations.py: regulation_variant`）で分ける。今の一覧に無い印は投げる。"""
         definitions = current_model_settings().road_classes
         # 規制のコマ・規制の効き方・タイルの値が同じ世代を読むよう、道路網はここで1回だけ読む（ディスクの置き場なので、
@@ -263,9 +264,11 @@ def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: fl
     reach = degrees_covering_m(radius_m)
     edges, touched = map_edges(network, z, rows_in_bbox(network, lon - reach, lat - reach, lon + reach, lat + reach),
                                whole_ways=True)
-    materials = feature_materials(network, edges.keys, edges.shape_rows)
-    along, against = travel_directions(network, edges)
-    layers = road_layer_columns(network, edges, definitions, at)
+    all_day = feature_materials(network, edges.keys, edges.shape_rows)
+    travel = travel_rows(network, edges, at)
+    materials = materials_at(all_day, travel)
+    along, against = travel.directions()
+    layers = road_layer_columns(network, edges, definitions, at, all_day, travel)
     features, first = map_features(edges, touched, np.column_stack([materials.tile_values(), along, against, layer_codes(layers)]),
                                    routable(materials))
     picked = nearest_features(network, features, lon, lat, radius_m, ROADS_AT_LIMIT)

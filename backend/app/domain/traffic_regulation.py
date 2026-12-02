@@ -272,6 +272,43 @@ def active_between(slot: RegulationSlot, start: datetime, end: datetime) -> bool
     return any(window_start <= end and start < window_end for window_start, window_end in windows)
 
 
+def change_minutes(slots: Sequence[RegulationSlot]) -> list[int]:
+    """組`slots`の効き方が変わりうる、0:00からの分（昇順）。効き方が変わるのは、組の時間の欄の両端と0:00（曜日・期間の変わり目）だけ。"""
+    return sorted({0, *(minute for slot in slots for minute in (slot.hours_from, slot.hours_to, slot.except_hours_from,
+                                                                slot.except_hours_to)
+                        if minute is not None and minute < MINUTES_PER_DAY)})
+
+
+#: 規制の組が同じ時刻にどちらも効くかを調べ始める日。調べる日を作り直しの日によらず決める（休日は年ごとに違うので、年に1度の
+#: 決まりを持つ組は、この日から1年の休日で調べる）。
+_TOGETHER_FROM = date(2026, 1, 1)
+
+
+def _yearly(slot: RegulationSlot) -> bool:
+    """組の効き方が、曜日だけでなく期間か休日でも変わるか（変わらなければ1週で一巡する）。"""
+    return (slot.period_from is not None or slot.except_period_from is not None
+            or any(code in _DAY_CODES and _DAY_CODES[code][1] for code in (slot.days, slot.except_days)))
+
+
+@cache
+def bicycles_together(first: tuple[RegulationSlot, ...], second: tuple[RegulationSlot, ...]) -> bool:
+    """条件の組`first`・`second`の2つの規制が、どこかの同じ時刻にどちらも普通自転車に効くか。組の効き方が一巡する日数
+    （1週か、期間か休日で変わる組があれば1年）を`_TOGETHER_FROM`から、効き方が変わりうる時刻（`change_minutes`）ごとに調べる。"""
+    slots = (*first, *second)
+    days = 366 if any(_yearly(slot) for slot in slots) else 7
+    values = np.array([slot.as_values() for slot in slots], dtype=np.int16).reshape(-1, len(SLOT_FIELDS))
+    slot_count = np.array([len(first), len(second)])
+    minutes = change_minutes(slots)
+    for offset in range(days):
+        day = _TOGETHER_FROM + timedelta(days=offset)
+        midnight = datetime(day.year, day.month, day.day, tzinfo=JST)
+        for moment in (midnight + timedelta(minutes=minute) for minute in minutes):
+            bicycle, _ = regulation_reach(slot_count, values, active_slots(values, moment, moment), slotless_active=True)
+            if bicycle.all():
+                return True
+    return False
+
+
 def _judge_slots(slot_values: np.ndarray, judge: Callable[[RegulationSlot], bool]) -> np.ndarray:
     """組の行（`SLOT_FIELDS`の並びの2次元の配列）ごとの`judge`。同じ条件の組は1回だけ判断する（規制の多くは、同じ時間・曜日の
     組を持つ）。"""
@@ -292,12 +329,10 @@ def invariant_slots(slot_values: np.ndarray) -> np.ndarray:
     return _judge_slots(slot_values, lambda slot: slot.time_invariant)
 
 
-def regulation_bicycle_effects(
-    regulation_slot_count: np.ndarray, regulation_slot_values: np.ndarray, slot_active: np.ndarray, slotless_active: bool,
-) -> tuple[np.ndarray, np.ndarray]:
-    """規制ごとの（自転車も対象の組が効いているか, 自転車を除く組が効いているか）。`slot_active`は組の行ごとに効いているか。
-    組を持たない規制（いつでも全部の車両に効く）は、`slotless_active`なら自転車も対象として数える（時刻で変わる組だけを数える
-    ときは数えない）。"""
+def regulation_reach(regulation_slot_count: np.ndarray, regulation_slot_values: np.ndarray, slot_active: np.ndarray, *,
+                     slotless_active: bool) -> tuple[np.ndarray, np.ndarray]:
+    """規制ごとに、効いている組（`slot_active`。組の行ごと）に普通自転車も対象の組があるか・自転車を除く組があるか。組を
+    持たない規制（いつでも全部の車両に効く）は、`slotless_active`なら自転車も対象に数える。"""
     slot_count = np.asarray(regulation_slot_count, dtype=np.int64)
     slot_regulation = np.repeat(np.arange(len(slot_count)), slot_count)
     bicycle = np.asarray(regulation_slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))[:, 0] == 1
@@ -317,10 +352,10 @@ def regulation_codes(
     slot_active: np.ndarray, slotless_active: bool,
 ) -> dict[RegulationKind, np.ndarray]:
     """区間の行`rows`ごとの、区間に当たる規制の種類ごとの材料の番号（`REGULATION_VOCABS`）。組の効き方の読み方は
-    `regulation_bicycle_effects`。同じ種類で自転車も対象の組と除外の組が両方効く区間は、自転車も禁止にする（規制が効く側に倒す）。並びは道路網の配列の
+    `regulation_reach`。同じ種類で自転車も対象の組と除外の組が両方効く区間は、自転車も禁止にする（規制が効く側に倒す）。並びは道路網の配列の
     規制の欄（`domain/road_network.py: RoadNetwork`の`edge_regulation_*`・`regulation_*`）。"""
-    regulation_bicycle, regulation_excepted = regulation_bicycle_effects(
-        regulation_slot_count, regulation_slot_values, slot_active, slotless_active)
+    regulation_bicycle, regulation_excepted = regulation_reach(regulation_slot_count, regulation_slot_values, slot_active,
+                                                               slotless_active=slotless_active)
     rows = np.asarray(rows, dtype=np.int64)
     count = np.asarray(edge_regulation_count, dtype=np.int64)[rows]
     first = np.asarray(edge_regulation_start, dtype=np.int64)[rows]

@@ -45,7 +45,7 @@ OFFSET = 0.000045
 #: 上下線の2本の間隔（緯度の差。約10m）。
 CARRIAGEWAY_GAP = 0.00009
 (ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
- BESIDE_SIDEWALK, BESIDE_FOOTBRIDGE, ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, SLOW) = range(1, 19)
+ BESIDE_SIDEWALK, BESIDE_FOOTBRIDGE, ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, SLOW, TIMED_ONE_WAYS) = range(1, 20)
 #: 道`BESIDE_FOOTWAY`の南に平行に走る、道路網に入れない道（自転車の札の無い歩道）の id と、道からの間隔（緯度の差。約22m）。
 FOOTWAY, FOOTWAY_GAP = 1200, 0.0002
 #: 道`BESIDE_SIDEWALK`の南に平行に走る、車道沿いの歩道（`footway=sidewalk`）の id と、道からの間隔（緯度の差。約4m）。規制の線は
@@ -177,7 +177,7 @@ async def derive_logs():
 async def derived(derive_conn, derive_logs):
     """道を取り込んで区間と道の向きまで作り、規制を取り込んで段を流した状態の接続。"""
     ways = (ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
-            BESIDE_SIDEWALK, BESIDE_FOOTBRIDGE, ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, SLOW)
+            BESIDE_SIDEWALK, BESIDE_FOOTBRIDGE, ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, SLOW, TIMED_ONE_WAYS)
     await ingest_records("osm_way", [
         way_record(w, _road(w), [SPILL * 10 + 1 if w == SPILL_NEXT else w * 10, w * 10 + 1],
                    CARRIAGEWAY if w in (DIVIDED, DIVIDED_OPPOSITE) else OSM_ONE_WAY if w in (ONE_WAY_ALONG, ONE_WAY_AGAINST)
@@ -236,6 +236,14 @@ async def derived(derive_conn, derive_logs):
                     RegulationKind.RAILWAY_CROSSING_CLOSURE),
         _regulation("point_outside", Point(OUTSIDE.coords[0]), RegulationKind.RAILWAY_CROSSING_CLOSURE),
         _regulation("slow", _along(SLOW), RegulationKind.SLOW_PLACE),
+        # 同じ道の逆の向きに当たる、時間帯のある一方通行。東へ走れる昼の規制と、西へ走れる朝の規制は8:00〜9:00に重なり、
+        # 西へ走れる夜の規制は昼と重ならない。
+        _regulation("timed_east", _along(TIMED_ONE_WAYS), RegulationKind.ONE_WAY,
+                    **{**TRAVEL_ALONG, "規制時間1_開始": "800", "規制時間1_終了": "2000"}),
+        _regulation("timed_west_morning", _along(TIMED_ONE_WAYS), RegulationKind.ONE_WAY,
+                    **{**TRAVEL_AGAINST, "規制時間1_開始": "700", "規制時間1_終了": "900"}),
+        _regulation("timed_west_night", _along(TIMED_ONE_WAYS), RegulationKind.ONE_WAY,
+                    **{**TRAVEL_AGAINST, "規制時間1_開始": "2000", "規制時間1_終了": "2300"}),
     ], conn=derive_conn)
     await derive_conn.execute("INSERT INTO regulation_matching_runs VALUES ($1, $2, $3, $4, $5, $6, $7)", *PREVIOUS_RUN)
     await derive_conn.execute("INSERT INTO regulation_matching_counts VALUES ($1, $2, $3, $4, $5)", *PREVIOUS_COUNT)
@@ -256,7 +264,8 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
         (BESIDE_SIDEWALK, "near_sidewalk", None), (BESIDE_FOOTBRIDGE, "near_footbridge", None),
         (ONE_WAY_ALONG, "one_way_along", False), (ONE_WAY_AGAINST, "one_way_against", True),
         (REVERSED_PREFECTURE, "one_way_reversed", True), (DIVIDED, "crossing_point", None),
-        (DIVIDED_OPPOSITE, "crossing_point", None), (SLOW, "slow", None)])
+        (DIVIDED_OPPOSITE, "crossing_point", None), (SLOW, "slow", None), (TIMED_ONE_WAYS, "timed_east", False),
+        (TIMED_ONE_WAYS, "timed_west_morning", True), (TIMED_ONE_WAYS, "timed_west_night", True)])
 
 
 async def test_a_turn_regulation_reaches_turns_from_the_entry_into_the_prohibited_exits(derived):
@@ -315,7 +324,7 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
             PREFECTURE in warnings[0]) == ([
         PREVIOUS_RUN[:5],
         (revision, REVERSED, one_way, 1, 0),
-        (revision, PREFECTURE, one_way, 3, 1),
+        (revision, PREFECTURE, one_way, 6, 1),
         (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 9, 4),
         (revision, PREFECTURE, RegulationKind.RAILWAY_CROSSING_CLOSURE.value, 3, 2),
         (revision, PREFECTURE, RegulationKind.SLOW_PLACE.value, 1, 0),
@@ -329,4 +338,13 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
         (revision, PREFECTURE, turn, "no_allowed_exit", 1), (revision, PREFECTURE, turn, "no_approach", 0),
         (revision, PREFECTURE, turn, "no_junction", 0), (revision, PREFECTURE, turn, "no_prohibited_exit", 0),
         (revision, OTHER_PREFECTURE, one_way, "osm_opposite_ways", 1), (revision, OTHER_PREFECTURE, one_way, "osm_same_ways", 0),
-    ], 1, True, False)
+    ], 2, True, False)
+
+
+async def test_a_segment_closed_both_ways_at_one_moment_is_warned(derived, derive_logs):
+    """同じ区間の逆の向きに当たった一方通行の組がどちらも効く時刻には、自転車は区間を両向きとも辿れない（配布の時間帯の読み違いに
+    気づく手がかり）。時間帯の重ならない組は数えない。"""
+    closed = [record.args for record in derive_logs
+              if record.levelno == logging.WARNING and record.msg.startswith("同じ時刻に両向きとも")]
+
+    assert closed == [(1, 1)]

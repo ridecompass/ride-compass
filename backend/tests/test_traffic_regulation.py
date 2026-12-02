@@ -20,6 +20,7 @@ from app.domain.traffic_regulation import (
     RegulationKind,
     RegulationSlot,
     active_between,
+    bicycles_together,
     regulation_codes,
 )
 
@@ -96,3 +97,21 @@ def test_each_kind_decides_its_material_from_the_active_slots():
                                            closure: [None, BICYCLE_PROHIBITED, None, None]}
     assert values([True, True, True]) == {pedestrian: [BICYCLE_PROHIBITED, None, None, None],
                                           closure: [None, BICYCLE_PROHIBITED, None, None]}
+
+
+@pytest.mark.parametrize(("first", "second", "together"), [
+    ([DAYTIME], [RegulationSlot(True, hours_from=7 * 60, hours_to=9 * 60)], True),
+    # 終わりの時刻ちょうどには、もう効かない。
+    ([DAYTIME], [RegulationSlot(True, hours_from=20 * 60, hours_to=8 * 60)], False),
+    ([DAYTIME], [RegulationSlot(False, hours_from=7 * 60, hours_to=9 * 60)], False),
+    # 組を持たない規制は、いつでも全部の車両に効く。
+    ([DAYTIME], [], True),
+    ([RegulationSlot(True, days=4)], [RegulationSlot(True, days=5)], False),
+    ([RegulationSlot(True, days=2)], [RegulationSlot(True, days=5)], True),
+    # 休日・期間で変わる組は1年を回す: 休日と夏の期間は海の日（7月20日）に重なり、休日と土曜は2026年には重ならない。
+    ([RegulationSlot(True, days=6)], [RegulationSlot(True, period_from=719, period_to=831)], True),
+    ([RegulationSlot(True, days=6)], [RegulationSlot(True, days=4)], False),
+])
+def test_two_regulations_are_together_when_both_apply_to_bicycles_at_one_moment(first, second, together):
+    """同じ区間の逆の向きに当たった2つの規制がどちらも効く時刻には、区間を両向きとも辿れない。"""
+    assert bicycles_together(tuple(first), tuple(second)) is together

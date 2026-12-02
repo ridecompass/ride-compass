@@ -79,10 +79,11 @@ def test_a_map_layer_reading_a_timed_fact_takes_the_value_of_the_interval():
         {"walk": "closed"}, {"walk": "open"}, {"walk": "closed"}, None, {"walk": "closed"}]
 
 
-@pytest.mark.parametrize("kind", [RegulationKind.TRAFFIC_CLOSURE, RegulationKind.RAILWAY_CROSSING_CLOSURE])
+@pytest.mark.parametrize("kind", [RegulationKind.TRAFFIC_CLOSURE, RegulationKind.RAILWAY_CROSSING_CLOSURE,
+                                  RegulationKind.ONE_WAY])
 def test_a_closure_excludes_bicycles_only_while_a_slot_for_bicycles_is_active(kind):
-    """通行止め・踏切の車両通行禁止は、自転車も対象の組が効く間だけ利用者の段に依らず0次ハードフィルタで除く。自転車を除く組だけの
-    区間は、自転車に関わらないので避けも除きもしない。"""
+    """通行止め・踏切の車両通行禁止・一方通行（行は当たった向きの行）は、自転車も対象の組が効く間だけ利用者の段に依らず0次ハード
+    フィルタで除く。自転車を除く組だけの区間は、自転車に関わらないので避けも除きもしない。"""
     daytime = _regulations(kind=kind).judge(_at(9), _at(10))
     night = _regulations(kind=kind).judge(_at(21), _at(22))
 
