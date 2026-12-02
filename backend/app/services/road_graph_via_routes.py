@@ -237,11 +237,13 @@ async def select_fastest_route(context: RoadGraphContext, fixed: FixedLegs) -> T
     for leg_index, (from_node, to_node) in enumerate(zip(stops, stops[1:])):
         leg = context.legs[leg_index]
         time_bins = leg.travel_bins_lazy
+        # 最後の区間は前向き・後ろ向きのレグへ割るので、どちらのレグの禁止も効かせる。
+        judged = context.legs[leg_index:leg_index + 2] if to_node == destination_index else [leg]
         edges = await asyncio.to_thread(
             turn_expanded_shortest_path,
             context.turn_structure, time_bins, heuristic_to(context, to_node),
             origin_states_after(context, from_node, LastStep(path[-1], leg_of_edge[-1]) if path else None, leg_index),
-            to_node, time_bins, leg.bin_seconds, transition_cost=leg_transition_cost(context, leg, base=transition_cost),
+            to_node, time_bins, leg.bin_seconds, transition_cost=leg_transition_cost(context, *judged, base=transition_cost),
         )
         if not edges:
             logger.debug("select_fastest_route to_node=%s", node_key_of(context.road, to_node))

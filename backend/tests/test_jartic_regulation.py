@@ -111,7 +111,7 @@ async def test_宣言の種別と形で範囲の枠に掛かる規制を点か�
 @pytest.mark.usefixtures("city_positions")
 async def test_形の読めない規制は鍵を警告に出して飛ばし_ほかの規制は入れる(derive_conn, caplog):
     """点が1つだけの線・点が2つある点と、指定する方向の座標の無い（欄の足りない行も）曲がる所の規制は道路網へ当てられない。取込を止めると読める規制まで
-    全部入らないので、飛ばす。黙って抜けないよう、飛ばした規制の鍵を警告に出す。曲がる所の種類の線は宣言の形に無いので取り込まない。"""
+    全部入らないので、飛ばす。曲がる所の種類の線は宣言の形に無いので取り込まない。黙って抜けないよう、どちらも飛ばした規制の鍵を警告に出す。"""
     _write_regulations([
         ("two_point_point", POINT_KIND, "1", _coordinates((139.70, 35.68), (139.701, 35.681))),
         ("one_point_line", PEDESTRIAN, "2", _coordinates((139.70, 35.68))),
@@ -128,4 +128,4 @@ async def test_形の読めない規制は鍵を警告に出して飛ばし_ほ�
         "SELECT natural_key FROM source_features WHERE source = $1", Source.JARTIC_REGULATION)}
     assert keys == {"line"}
     warned = " ".join(record.getMessage() for record in caplog.records if record.levelname == "WARNING")
-    assert all(key in warned for key in ("two_point_point", "one_point_line", "turn_without_exits", "turn_short_row"))
+    assert all(key in warned for key in ("two_point_point", "one_point_line", "turn_line", "turn_without_exits", "turn_short_row"))

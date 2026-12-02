@@ -59,6 +59,9 @@ _AHEAD = [(0.0, -4.0)]
     # 出る向きに走れない腕（交差点へ入る向きだけの一方通行）は、禁止の腕にしない。
     pytest.param([*_junction("S", "N", "W"), Segment("E", [(0.0, 0.0), (_ARM_M, 0.0)], 0, 9, False, True)], (0, -15),
                  [(-15, 0)], ("S", True), {"N"}, id="prohibited-arm-one-way-inward"),
+    # 両端が交差点に着く輪の区間の片端だけを指すと、もう片端も同じ区間なので禁止にしない（当たりの出る区間は向きを持たない）。
+    pytest.param([*_junction("S", "N", "E"), Segment("loop", [(0.0, 0.0), (-_ARM_M, 0.0), (-_ARM_M, _ARM_M), (0.0, 0.0)], 0, 0)],
+                 (0, -15), [(-15, 0)], ("S", True), {"N", "E"}, id="loop-segment-pointed-at-one-end"),
 ])
 def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_pointed_at(
         segments: list[Segment], location: tuple[float, float], exits: list[tuple[float, float]],

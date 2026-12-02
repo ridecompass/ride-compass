@@ -13,7 +13,7 @@
 - **指定する方向の点**は、規制地点に重なる点は向きを表さないので読まない。交差点のそばの点と、入る腕を指す点は直進を表す
   （「直進と左折のみ」の標識の書き方）。ほかの点は、交差点から見た向きに一番近い腕を指す。
 - **通れる腕**は、指す腕のうち交差点から出る向きに走れるもの（交差点へ入る向きだけの一方通行の腕は、出口にならない）。
-- **禁止**は、入る腕から、通れる腕でも入る腕でもなく、交差点から出る向きに走れる腕への曲がり。
+- **禁止**は、入る腕から、通れる腕でも入る腕でもなく、交差点から出る向きに走れる腕への曲がり。通れる腕か入る腕と同じ区間の腕（両端が交差点に着く輪の区間のもう片端）は、出る区間の当たりが向きを持たず通れる向きまで塞ぐので、禁止にしない。
 
 決まらない形（進む向き・交差点・入る腕が無い、向きを表す指定する方向の点のどれかが腕に合わない、通れる腕から交差点を出られない）と、禁止する腕が無い形では禁止を作らず、写せない理由を返す——
 誤って通れる曲がりを塞ぐより、規制を落とす側に倒す。
@@ -180,7 +180,10 @@ def match_turn(location: _XY, aheads: Sequence[_XY], exits: Sequence[_XY], junct
             allowed.add(arm)
     if not allowed:
         return MatchingMeasure.NO_ALLOWED_EXIT
-    prohibited = tuple(arm for arm in others if arm not in allowed and _leaves(arm))
+    # 当たりの出る区間は向きを持たないので、通れる腕か入る腕と同じ区間の腕（両端が交差点に着く輪の区間のもう片端）を禁止にすると、
+    # 通れる向きまで塞ぐ。
+    kept = {arm.segment.key for arm in (*allowed, approach.entry)}
+    prohibited = tuple(arm for arm in others if arm not in allowed and _leaves(arm) and arm.segment.key not in kept)
     if not prohibited:
         return MatchingMeasure.NO_PROHIBITED_EXIT
     return TurnMatch(approach, prohibited)
