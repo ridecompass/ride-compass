@@ -156,14 +156,15 @@ def _key_rows(network: RoadNetwork, keys: np.ndarray) -> tuple[np.ndarray, np.nd
 
 
 def regulation_variant(network: RoadNetwork, rows: np.ndarray, at: datetime) -> str:
-    """区間の行`rows`に当たった規制の組のうち、時刻`at`に効いているものの印（同じ印なら、`rows`の区分は同じ。持ちの鍵のファイル名に
-    入るので、組の数によらず同じ長さのハッシュにする）。行が無ければ空。"""
+    """区間の行`rows`（昇順）に当たった規制と、`rows`の中の曲がる所の規制（`turn_rows`）の組のうち、時刻`at`に効いているものの印
+    （同じ印なら、`rows`の区分と曲がる所の禁止は同じ。持ちの鍵のファイル名に入るので、組の数によらず同じ長さのハッシュにする）。
+    行が無ければ空。"""
     if len(rows) == 0:
         return ""
     counts = np.asarray(network.edge_regulation_count, dtype=np.int64)[rows]
     starts = np.asarray(network.edge_regulation_start, dtype=np.int64)[rows]
     positions = range_positions(starts, counts)
-    regulations = np.unique(np.asarray(network.regulation_index, dtype=np.int64)[positions])
+    regulations = np.union1d(np.asarray(network.regulation_index, dtype=np.int64)[positions], turn_rows(network, rows)[2])
     slot_count = np.asarray(network.regulation_slot_count, dtype=np.int64)[regulations]
     slot_start = np.asarray(network.regulation_slot_start, dtype=np.int64)[regulations]
     slots = range_positions(slot_start, slot_count)
@@ -191,11 +192,10 @@ def edge_slots(network: RoadNetwork) -> np.ndarray:
 
 
 def regulation_frames(network: RoadNetwork, start: datetime, end: datetime) -> list[TimeFrame]:
-    """`start`〜`end`の路面タイルのコマ。取込範囲の全体で、区間に当たる種類の規制の、時刻で変わる組の効き方が同じ間を1つのコマにする
-    （曲がる所の規制はタイルに描かれないので、コマを分けない）。印は道路網の
-    世代と効き方から作るので、効き方が同じなら日をまたいでも同じ印になる（時刻で変わる組が無ければ、範囲の全体で1つの印）。
-    組の効き方が変わる時刻（`domain/traffic_regulation.py: change_minutes`）ごとに効き方を求める。"""
-    values = np.asarray(network.regulation_slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))[edge_slots(network)]
+    """`start`〜`end`の路面タイルのコマ。取込範囲の全体で、規制の時刻で変わる組の効き方が同じ間を1つのコマにする（曲がる所の規制も
+    タイルに標識で描かれる）。印は道路網の世代と効き方から作るので、効き方が同じなら日をまたいでも同じ印になる（時刻で変わる組が
+    無ければ、範囲の全体で1つの印）。組の効き方が変わる時刻（`domain/traffic_regulation.py: change_minutes`）ごとに効き方を求める。"""
+    values = np.asarray(network.regulation_slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))
     slots = [slot for slot in (RegulationSlot.from_values(row) for row in np.unique(values, axis=0))
              if not slot.time_invariant]
     minutes = change_minutes(slots)

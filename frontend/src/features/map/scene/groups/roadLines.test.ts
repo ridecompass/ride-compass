@@ -174,4 +174,26 @@ describe("自転車の通行規制", () => {
     expect(drawn({ legalShown: false })).toEqual([null, null, null, null]);
     expect(drawn({ basemapRoadWidth: null })).toEqual([[0], [1], [2], [3]]);
   });
+
+  it("曲がる所の標識は標識の点にだけ、通れる向きの組の絵を、入る向きに回して描く", () => {
+    const built = build({ legalShown: true });
+    const sign = built.layers.find((layer) => layer.role === `${LEGAL.layerId}-turn`)!;
+    const images = new Set(built.images?.map((image) => image.id));
+    // backend が焼く組は、左・直進・右の文字をこの並びで空でない部分ごとにつないだもの。
+    const combos = ["l", "s", "r", "ls", "lr", "sr", "lsr"];
+    const points = combos.map((combo) => ({ [LEGAL.turnSignProperty]: combo, [LEGAL.turnSignBearingProperty]: 90 }));
+
+    expect(points.map((properties) => images.has(evaluate(sign.layout!["icon-image"], properties) as string))).toEqual(
+      combos.map(() => true),
+    );
+    expect(evaluate(sign.layout!["icon-rotate"], points[0]!)).toBe(90);
+    expect([...roads, points[0]!].map((properties) => matchesFilter(sign.filter, properties, 1))).toEqual([
+      ...roads.map(() => false),
+      true,
+    ]);
+    expect([
+      sign.visible,
+      build({ legalShown: false }).layers.find((layer) => layer.role === sign.role)!.visible,
+    ]).toEqual([true, false]);
+  });
 });

@@ -1,0 +1,76 @@
+"""探索に効かせる曲がる所の禁止（`domain/traffic_regulation.py: RegulationPlace.TURN`）を、地図の路面タイルに載せる通れる向きの標識にする。
+
+標識は、禁止の曲がりを持つ入る区間（入る向きの行）ごとに1つ、その区間が入る交差点の位置に置く。通れる向きは、交差点から出る行のうち
+禁止の出る行と、入る区間を折り返す行を除いたものの向き。標識は入る区間が交差点へ入る直前の向きを持ち、通れる向きはその向きから
+見た左・直進・右で表す（道の上のどこに描くかと、向きに合わせて回すのは受け取る側が決める）。禁止の曲がりの決め方は探索と同じで、
+時刻に効く組のうち自転車も対象の組が効く曲がりだけ（`domain/timed_regulations.py: TimedRegulations`）。
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+
+import numpy as np
+
+from app.domain.geo import to_degrees, turn_deg
+from app.domain.map_display import TURN_SIGN_MIN_ZOOM
+from app.domain.road_network import RoadNetwork, edge_key
+from app.domain.timed_regulations import turn_rows
+from app.domain.traffic_regulation import active_slots, invariant_slots, regulation_reach
+
+#: 路面タイルの標識の点が載せるプロパティ。通れる向きの組（`TURN_SIGN_ARROWS`の文字を、その並びでつないだもの）と、入る向き（度。北が0で時計回り）。
+TURN_SIGN_PROPERTY = "turn-sign"
+TURN_SIGN_BEARING_PROPERTY = "turn-sign-bearing"
+#: 通れる向き→組の文字。左・直進・右の順。
+TURN_SIGN_ARROWS: dict[str, str] = {"left": "l", "straight": "s", "right": "r"}
+#: 入る向きとの差がこの角度（度）の内の出る向きを直進とし、外は差の符号で左・右に分ける。
+TURN_SIGN_STRAIGHT_MAX_DEG = 45.0
+
+
+@dataclass(frozen=True)
+class TurnSigns:
+    """標識ごとの位置（経度・緯度）と、入る向き（度）と、通れる向きの組（`TURN_SIGN_PROPERTY`の値）。"""
+
+    lon: np.ndarray
+    lat: np.ndarray
+    bearing_deg: np.ndarray
+    arrows: tuple[str, ...]
+
+
+def _arrows(delta_deg: np.ndarray) -> str:
+    """入る向きから出る向きへの曲がりの角度（`turn_deg`）の並びの、通れる向きの組。"""
+    kinds = {"straight" if abs(delta) <= TURN_SIGN_STRAIGHT_MAX_DEG else "left" if delta < 0 else "right"
+             for delta in delta_deg.tolist()}
+    return "".join(letter for kind, letter in TURN_SIGN_ARROWS.items() if kind in kinds)
+
+
+def turn_signs(network: RoadNetwork, z: int, rows: np.ndarray, at: datetime | None) -> TurnSigns:
+    """ズーム`z`の路面タイルの、道路網の行`rows`（昇順）の中の曲がる所の禁止の標識（`TURN_SIGN_MIN_ZOOM`より引いたズームでは無し）。
+    時刻`at`に効く組で禁止を決め、渡さなければ時刻で変わらない組だけで決める（道路網を組むときと同じ）。交差点から出る行も`rows`の
+    中から探すので、交差点が`rows`の範囲の外にあると、通れる向きが欠けうる。通れる向きが残らない入る区間には標識を作らない。"""
+    rows = np.asarray(rows, dtype=np.int64)
+    entry_at, exit_at, regulation = turn_rows(network, rows if z >= TURN_SIGN_MIN_ZOOM else rows[:0])
+    if len(regulation):
+        values = network.regulation_slot_values
+        active = invariant_slots(values) if at is None else active_slots(values, at, at)
+        bicycle, _ = regulation_reach(network.regulation_slot_count, values, active, slotless_active=True)
+        prohibited = bicycle[regulation]
+        entry_at, exit_at = entry_at[prohibited], exit_at[prohibited]
+    edge_from = np.asarray(network.edge_from)[rows]
+    keys = edge_key(np.asarray(network.edge_way_id)[rows], np.asarray(network.edge_segment)[rows])
+    start_bearing = np.asarray(network.edge_start_bearing_deg, dtype=np.float64)[rows]
+    junctions: list[int] = []
+    bearings: list[float] = []
+    arrows: list[str] = []
+    for entering in np.unique(entry_at).tolist():
+        junction = int(network.edge_to[rows[entering]])
+        leaving = np.flatnonzero(edge_from == junction)
+        allowed = leaving[~np.isin(leaving, exit_at[entry_at == entering]) & (keys[leaving] != keys[entering])]
+        if not len(allowed):
+            continue
+        bearing = float(network.edge_end_bearing_deg[rows[entering]])
+        junctions.append(junction)
+        bearings.append(bearing)
+        arrows.append(_arrows(turn_deg(np.full(len(allowed), bearing), start_bearing[allowed])))
+    nodes = np.asarray(junctions, dtype=np.int64)
+    return TurnSigns(lon=to_degrees(np.asarray(network.node_lon_e7)[nodes]), lat=to_degrees(np.asarray(network.node_lat_e7)[nodes]),
+                     bearing_deg=np.asarray(bearings, dtype=np.float64), arrows=tuple(arrows))

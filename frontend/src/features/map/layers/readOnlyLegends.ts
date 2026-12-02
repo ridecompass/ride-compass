@@ -10,7 +10,12 @@ import { PRECIPITATION_INTENSITY_LEVELS, PRECIPITATION_LEGEND_HEADING } from "./
 import { WIND_SPEED_LEGEND_LEVELS } from "./windLayer";
 import { DISASTER_ELEMENTS } from "./dynamicWeather";
 import { hazardBadgeOf } from "@/features/map/scene/groups/weatherDrawings";
-import { LEGAL_STRIPE_SWATCH, ONE_WAY_BAND_SWATCH, SLOW_ZONE_SWATCH } from "./legalRestrictionPatterns";
+import {
+  LEGAL_STRIPE_SWATCH,
+  ONE_WAY_BAND_SWATCH,
+  SLOW_ZONE_SWATCH,
+  TURN_SIGN_SWATCH,
+} from "./legalRestrictionPatterns";
 
 /** 表示専用の凡例の1ブロック。 */
 export interface ReadOnlyLegendBlock {
@@ -52,7 +57,7 @@ function precipitationElementLegendBlocks(): ReadOnlyLegendBlock[] {
 }
 
 export const READ_ONLY_LEGENDS: Partial<Record<StaticMapLayerId, readonly ReadOnlyLegendBlock[]>> = {
-  // 縞と帯は模様なので絞り込めない。
+  // 縞と帯は模様で、標識は絵なので絞り込めない。
   legalRestriction: [
     {
       label: "",
@@ -77,6 +82,13 @@ export const READ_ONLY_LEGENDS: Partial<Record<StaticMapLayerId, readonly ReadOn
           color: palette.semantic.slow_zone_band,
           line: true,
           pattern: SLOW_ZONE_SWATCH,
+        },
+        {
+          key: "turn",
+          ...mapDisplay.legalRestriction.turnSignLegend,
+          color: palette.semantic.one_way_band,
+          diameterPx: mapDisplay.legalRestriction.turnSignSizePx,
+          pattern: TURN_SIGN_SWATCH,
         },
       ],
     },

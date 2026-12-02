@@ -11,6 +11,7 @@
 - 道の窓のレンズの値（地図のレンズと同じ値） → `test_region_lens.py`
 """
 
+import dataclasses
 import json
 
 import numpy as np
@@ -21,10 +22,12 @@ from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import ROAD_SURFACE_LAYER_NAME, encode_empty_tile
 from app.services.region_service import RegionService
 from app.domain.legal_rules import SLOW_RULES, SLOW_ZONE_KEY
-from app.domain.region import ROAD_AT_PROPERTIES, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
+from app.domain.map_display import TURN_SIGN_MIN_ZOOM
+from app.domain.region import ROAD_AT_PROPERTIES, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM, tile_bounds_lonlat
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
 from app.domain.time_frames import StaleTimeFrameError
 from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
+from app.domain.turn_signs import TURN_SIGN_PROPERTY
 from app.services.time_frame_service import TimeFrameService, new_frame_cache
 from tests.road_network_fixture import road_network
 from tests.route_world import Weather, grid_network, serve_road_network
@@ -138,6 +141,32 @@ async def test_the_frames_of_the_departure_paint_a_timed_rule_only_where_it_is_a
 
     assert at_night == {}
     assert {key: values.get(SLOW_ZONE_KEY) for key, values in by_day.items()} == {"900-0": next(iter(SLOW_RULES))}
+
+
+async def test_a_close_tile_carries_the_turn_sign_only_in_the_frames_the_prohibition_binds(road_network_root):
+    """寄せた縮尺の路面タイルは、昼（8〜20時）だけ自転車も対象の曲がる所の禁止の標識を、効くコマにだけ載せる（夜に焼いたタイルを
+    昼のコマへ返さない）。十字路で南から入って左右を禁じると、標識は直進だけを通す。"""
+    x, y = X << (TURN_SIGN_MIN_ZOOM - Z), Y << (TURN_SIGN_MIN_ZOOM - Z)
+    bounds = tile_bounds_lonlat(TURN_SIGN_MIN_ZOOM, x, y)
+    lat, lon = (bounds.min_latitude + bounds.max_latitude) / 2, (bounds.min_longitude + bounds.max_longitude) / 2
+    step = (bounds.max_latitude - bounds.min_latitude) / 8
+    regulations = dataclasses.replace(
+        NetworkRegulations.none(), regulation_count=1,
+        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
+        slot_regulation=np.array([0]),
+        slot_values=np.array([RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60).as_values()], dtype=np.int16),
+        turns=np.array([[10, 0, 1, 30, 0, 0], [10, 0, 1, 40, 0, 0]]))
+    serve_road_network(road_network_root, road_network(
+        {1: (lat - step, lon), 2: (lat + step, lon), 3: (lat, lon - step), 4: (lat, lon + step), 5: (lat, lon)},
+        {(10, 0): (1, 5), (20, 0): (5, 2), (30, 0): (5, 3), (40, 0): (5, 4)}, regulations=regulations))
+    service, time_frames = RegionService(repository=_BakedValues()), TimeFrameService(Weather(), new_frame_cache())
+    day, night = await _day_and_night_frames(time_frames)
+
+    signs = {frame: [values[TURN_SIGN_PROPERTY] for values in json.loads(
+        await service.get_road_surface_tile(TURN_SIGN_MIN_ZOOM, x, y, frame, time_frames)).values() if TURN_SIGN_PROPERTY in values]
+             for frame in (night, day)}
+
+    assert signs == {night: [], day: ["s"]}
 
 
 async def test_a_pressed_road_carries_the_layer_values_of_the_frame_the_map_paints(road_network_root):

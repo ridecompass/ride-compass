@@ -109,10 +109,10 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": true,
       "description": [
-        "法律で自転車が通れない道と、一方通行の道で走れる向きと、徐行して通る道を示します"
+        "法律で自転車が通れない道と、一方通行の道で走れる向きと、徐行して通る道と、交差点で曲がれる向きを示します"
       ],
       "panelHint": [
-        "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n・上下線が分かれた道の片側には、帯を出しません。"
+        "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n・上下線が分かれた道の片側には、帯を出しません。\n・曲がれる向きの標識は、地図を寄せたときに、出発時刻の時点で効くものだけを出します。"
       ],
       "hideMissingRows": false,
       "segmentSeries": null
@@ -779,6 +779,20 @@ export const mapDisplay = {
     "slowLegend": {
       "label": "徐行",
       "description": "自転車が徐行して通る道です。ルートが通るかは、道路タブの避け方に従います。"
+    },
+    "turnSignProperty": "turn-sign",
+    "turnSignBearingProperty": "turn-sign-bearing",
+    "turnSignArrows": {
+      "left": "l",
+      "straight": "s",
+      "right": "r"
+    },
+    "turnSignMinZoom": 15,
+    "turnSignSizePx": 18,
+    "turnSignSetbackPx": 22,
+    "turnSignLegend": {
+      "label": "指定方向外進行禁止",
+      "description": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。"
     }
   },
   "point": {

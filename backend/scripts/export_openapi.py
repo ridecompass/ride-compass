@@ -64,6 +64,7 @@ from app.domain.legal_rules import SLOW_ZONE_KEY
 from app.domain.road_classes import NO_DATA_VALUE
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
 from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
+from app.domain.turn_signs import TURN_SIGN_ARROWS, TURN_SIGN_BEARING_PROPERTY, TURN_SIGN_PROPERTY
 from app.domain.map_display import (
     ALWAYS_SHOWN_ATTRIBUTIONS,
     MODEL_VALUE_DISCLAIMER,
@@ -120,6 +121,10 @@ from app.domain.map_display import (
     SLOW_ZONE_BAR_SPACING_PX,
     SLOW_ZONE_BAR_STROKE_PX,
     SLOW_ZONE_LEGEND,
+    TURN_SIGN_LEGEND,
+    TURN_SIGN_MIN_ZOOM,
+    TURN_SIGN_SETBACK_PX,
+    TURN_SIGN_SIZE_PX,
     ROAD_KNOWN_OPACITY,
     ROAD_LINE_WIDTH_PX,
     ROAD_TRACK_OFFSET_STEP_PX,
@@ -483,6 +488,14 @@ def main() -> None:
                 "slowBarStrokePx": SLOW_ZONE_BAR_STROKE_PX,
                 "slowBandOpacity": SLOW_ZONE_BAND_OPACITY,
                 "slowLegend": SLOW_ZONE_LEGEND._asdict(),
+                # 曲がる所の禁止の通れる向きの標識（点）。値は通れる向きの文字（`turnSignArrows`）をその並びでつないだもの。
+                "turnSignProperty": TURN_SIGN_PROPERTY,
+                "turnSignBearingProperty": TURN_SIGN_BEARING_PROPERTY,
+                "turnSignArrows": dict(TURN_SIGN_ARROWS),
+                "turnSignMinZoom": TURN_SIGN_MIN_ZOOM,
+                "turnSignSizePx": TURN_SIGN_SIZE_PX,
+                "turnSignSetbackPx": TURN_SIGN_SETBACK_PX,
+                "turnSignLegend": TURN_SIGN_LEGEND._asdict(),
             },
             "point": {
                 "radiusPx": POINT_RADIUS_PX,
