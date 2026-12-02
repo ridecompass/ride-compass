@@ -15,7 +15,6 @@
 from typing import NamedTuple
 
 from app.domain.material_catalog import (
-    NO_ENTRY,
     ONE_WAY_REGULATION,
     PEDESTRIAN_ROAD,
     RAILWAY_CROSSING_CLOSURE,
@@ -81,12 +80,6 @@ DIRECTED_PROHIBITED_RULES: dict[str, LegalRule] = {
         "警察の交通規制の一方通行で、自転車も対象の時間に、走れる向きの逆へ通ること。その時間に通る見込みなら、その向きはいつも"
         "経路から外します。",
         [_fact_is(ONE_WAY_REGULATION, BICYCLE_PROHIBITED)],
-    ),
-    "no_entry": LegalRule(
-        "車両進入禁止の向き[自転車も対象の時間]",
-        "警察の交通規制の車両進入禁止で、自転車も対象の時間に、標識のある側から道へ入ること。その時間に通る見込みなら、その向きは"
-        "いつも経路から外します。",
-        [_fact_is(NO_ENTRY, BICYCLE_PROHIBITED)],
     ),
 }
 

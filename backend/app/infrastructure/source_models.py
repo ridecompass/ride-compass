@@ -440,7 +440,6 @@ REGULATION_KIND_CODES: dict[str, RegulationKind] = {
     "11": RegulationKind.ONE_WAY,
     "7": RegulationKind.RAILWAY_CROSSING_CLOSURE,
     "61": RegulationKind.SLOW_PLACE,
-    "13": RegulationKind.NO_ENTRY,
 }
 #: 交通規制の点・線・面コード → 配布の形。
 REGULATION_SHAPE_CODES: dict[str, RegulationShape] = {

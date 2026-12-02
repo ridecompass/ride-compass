@@ -44,7 +44,7 @@ OFFSET = 0.000045
 #: 上下線の2本の間隔（緯度の差。約10m）。
 CARRIAGEWAY_GAP = 0.00009
 (ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
- BESIDE_SIDEWALK, BESIDE_FOOTBRIDGE, ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, NO_ENTRY_WAY, SLOW) = range(1, 20)
+ BESIDE_SIDEWALK, BESIDE_FOOTBRIDGE, ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, SLOW) = range(1, 19)
 #: 道`BESIDE_FOOTWAY`の南に平行に走る、道路網に入れない道（自転車の札の無い歩道）の id と、道からの間隔（緯度の差。約22m）。
 FOOTWAY, FOOTWAY_GAP = 1200, 0.0002
 #: 道`BESIDE_SIDEWALK`の南に平行に走る、車道沿いの歩道（`footway=sidewalk`）の id と、道からの間隔（緯度の差。約4m）。規制の線は
@@ -154,7 +154,7 @@ async def derive_logs():
 async def derived(derive_conn, derive_logs):
     """道を取り込んで区間と道の向きまで作り、規制を取り込んで段を流した状態の接続。"""
     ways = (ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
-            BESIDE_SIDEWALK, BESIDE_FOOTBRIDGE, ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, NO_ENTRY_WAY, SLOW)
+            BESIDE_SIDEWALK, BESIDE_FOOTBRIDGE, ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, SLOW)
     await ingest_records("osm_way", [
         way_record(w, _road(w), [SPILL * 10 + 1 if w == SPILL_NEXT else w * 10, w * 10 + 1],
                    CARRIAGEWAY if w in (DIVIDED, DIVIDED_OPPOSITE) else OSM_ONE_WAY if w in (ONE_WAY_ALONG, ONE_WAY_AGAINST)
@@ -208,11 +208,6 @@ async def derived(derive_conn, derive_logs):
         _regulation("point_on_footway", Point(_footway()[0][0] + LENGTH / 2, _footway()[0][1]),
                     RegulationKind.RAILWAY_CROSSING_CLOSURE),
         _regulation("point_outside", Point(OUTSIDE.coords[0]), RegulationKind.RAILWAY_CROSSING_CLOSURE),
-        # 道の西の端の近くと東の端の近くの車両進入禁止。
-        _regulation("no_entry_west", _beside(NO_ENTRY_WAY, 0.1), RegulationKind.NO_ENTRY),
-        _regulation("no_entry_east", _beside(NO_ENTRY_WAY, 0.9), RegulationKind.NO_ENTRY),
-        # 2本の道がつながる点の上の車両進入禁止。どちらの道の規制か決まらないので当てない。
-        _regulation("no_entry_junction", Point(*_road(SPILL)[1]), RegulationKind.NO_ENTRY),
         _regulation("slow", _along(SLOW), RegulationKind.SLOW_PLACE),
     ], conn=derive_conn)
     await derive_conn.execute("INSERT INTO regulation_matching_runs VALUES ($1, $2, $3, $4, $5, $6, $7)", *PREVIOUS_RUN)
@@ -223,7 +218,7 @@ async def derived(derive_conn, derive_logs):
 
 async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
     """向きを持たない規制は両向きに効き（`forward`が無い）、一方通行は走れる向きの逆にだけ効く（`forward`が真なら道の形の向き。線はどれも道の形の向きに引く）。
-    上下線の片側に沿う一方通行は、反対の車線へは当たらない。車両進入禁止は、規制地点に近い端から道へ入る向きに効く（道の形は西から東）。"""
+    上下線の片側に沿う一方通行は、反対の車線へは当たらない。"""
     rows = await derived.fetch("SELECT osm_way_id, regulation_id, forward FROM edge_traffic_regulations")
 
     assert sorted(tuple(row) for row in rows) == sorted([
@@ -233,8 +228,7 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
         (BESIDE_SIDEWALK, "near_sidewalk", None), (BESIDE_FOOTBRIDGE, "near_footbridge", None),
         (ONE_WAY_ALONG, "one_way_along", False), (ONE_WAY_AGAINST, "one_way_against", True),
         (REVERSED_PREFECTURE, "one_way_reversed", True), (DIVIDED, "crossing_point", None),
-        (DIVIDED_OPPOSITE, "crossing_point", None), (NO_ENTRY_WAY, "no_entry_west", True),
-        (NO_ENTRY_WAY, "no_entry_east", False), (SLOW, "slow", None)])
+        (DIVIDED_OPPOSITE, "crossing_point", None), (SLOW, "slow", None)])
 
 
 async def test_each_regulation_keeps_its_kind_and_shape(derived):
@@ -281,7 +275,6 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
             PREFECTURE in warnings[0]) == ([
         PREVIOUS_RUN[:5],
         (revision, REVERSED, one_way, 1, 0),
-        (revision, PREFECTURE, RegulationKind.NO_ENTRY.value, 3, 1),
         (revision, PREFECTURE, one_way, 3, 1),
         (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 9, 4),
         (revision, PREFECTURE, RegulationKind.RAILWAY_CROSSING_CLOSURE.value, 3, 2),
@@ -291,8 +284,6 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
     ], [
         PREVIOUS_COUNT,
         (revision, REVERSED, one_way, "osm_opposite_ways", 0), (revision, REVERSED, one_way, "osm_same_ways", 0),
-        (revision, PREFECTURE, RegulationKind.NO_ENTRY.value, "osm_opposite_ways", 0),
-        (revision, PREFECTURE, RegulationKind.NO_ENTRY.value, "osm_same_ways", 0),
         (revision, PREFECTURE, one_way, "osm_opposite_ways", 0), (revision, PREFECTURE, one_way, "osm_same_ways", 1),
         (revision, OTHER_PREFECTURE, one_way, "osm_opposite_ways", 1), (revision, OTHER_PREFECTURE, one_way, "osm_same_ways", 0),
     ], 1, True, False)

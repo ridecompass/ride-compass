@@ -301,9 +301,6 @@ def _regulation_description(spec: RegulationSpec) -> str:
     if RegulationShape.POINT in spec.shapes:
         parts.append(f"点の規制は、規制地点から較正値の「{TUNING_PARAMETERS_BY_ID[REGULATION_MATCH_RADIUS_ID].label}」の中で一番近い"
                      "区間に当てます。")
-        if spec.directed:
-            parts.append("配布は進入の向きを持たないので、区間の両端のうち規制地点に近い端から区間へ入る向きに通るときだけ値を持つと"
-                         "推します。同じくらい近い区間が2本以上ある点（交差点の上の点等）と、両端が同じ距離の点は当てません。")
     if not spec.directed and spec.shapes & {RegulationShape.LINE, RegulationShape.POINT}:
         written = "・".join(name for shape, name in ((RegulationShape.LINE, "線"), (RegulationShape.POINT, "点")) if shape in spec.shapes)
         parts.append(f"{written}の規制を写した区間が上下線の分かれた道の片側なら、反対側の上下線の区間にも当てます。")
@@ -318,7 +315,6 @@ TRAFFIC_CLOSURE = RegulationKind.TRAFFIC_CLOSURE.value
 ONE_WAY_REGULATION = RegulationKind.ONE_WAY.value
 RAILWAY_CROSSING_CLOSURE = RegulationKind.RAILWAY_CROSSING_CLOSURE.value
 SLOW_PLACE = RegulationKind.SLOW_PLACE.value
-NO_ENTRY = RegulationKind.NO_ENTRY.value
 #: 向きを持つ規制の種類の材料のid。値は区間の向きごとに違い、区間（地図のフィーチャー・書き出しの行）の1つの値にならない。
 DIRECTED_REGULATION_MATERIALS = frozenset(kind.value for kind in DIRECTED_REGULATION_KINDS)
 

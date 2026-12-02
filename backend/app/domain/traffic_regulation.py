@@ -50,8 +50,6 @@ class RegulationKind(StrEnum):
     RAILWAY_CROSSING_CLOSURE = "railway_crossing_closure"
     #: 徐行しなければならない場所。自転車も対象の組が効けば自転車も徐行する。
     SLOW_PLACE = "slow_place"
-    #: 車両進入禁止。規制地点に近い道の端から道へ入る向きに通るときにだけ効く。自転車も対象の組が効けばその向きは自転車も禁止。
-    NO_ENTRY = "no_entry"
 
 
 #: 道路網の配列の`regulation_kind`の番号の並び。
@@ -101,6 +99,9 @@ class RegulationSpec:
             raise ValueError(f"区間の終わり・曲がる所に当たる規制は向きを持つ: {self.label}")
         if self.directed and RegulationShape.AREA in self.shapes:
             raise ValueError(f"面は向きを持たないので、向きを持つ規制の形にならない: {self.label}")
+        if self.directed and RegulationShape.POINT in self.shapes:
+            # 点の規制地点が道のどこを指し、どちらの向きに効くかは、種類ごとに配布と実物で確かめてから読み方を決める。
+            raise ValueError(f"向きを持つ点の規制の読み方は決まっていない: {self.label}")
 
 
 #: 線と面。
@@ -121,9 +122,6 @@ REGULATION_SPECS: dict[RegulationKind, RegulationSpec] = {
         shapes=frozenset({RegulationShape.POINT, *_LINE_AREA})),
     RegulationKind.SLOW_PLACE: RegulationSpec(
         "徐行場所", {BICYCLE_PROHIBITED: "規制中（自転車も徐行する）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
-    RegulationKind.NO_ENTRY: RegulationSpec(
-        "車両進入禁止", {BICYCLE_PROHIBITED: "規制中（自転車もこの向きに入れない）"}, RegulationPlace.EDGE, directed=True,
-        shapes=frozenset({RegulationShape.POINT})),
 }
 #: 区間の片方の向きにだけ効く種類。ほかの種類は両向きに効く。
 DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset(

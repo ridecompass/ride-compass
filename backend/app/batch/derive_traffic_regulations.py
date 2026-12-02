@@ -18,9 +18,8 @@
 
 **面の規制は、区間の長さのうち一定の割合以上が面の中にある区間へ当てる**。当たった規制は全部持つ。
 
-**点の規制は、規制地点から探す半径の中で一番近い区間へ当てる**（踏切の点は踏切を渡る区間に当たる）。向きを持たない点は、線と同じく
-上下線の反対側にも当てる。**向きを持つ点**（車両進入禁止）は進入の向きを配布に持たないので、区間の両端のうち規制地点に近い端から
-区間へ入る向きに効くと推す。
+**点の規制は、規制地点から探す半径の中で一番近い区間へ当てる**（踏切の点は踏切を渡る区間に当たる）。点は向きを持たず（種類の宣言が
+向きを持つ点を断る）、線と同じく上下線の反対側にも当てる。
 
 **一方通行の向きを、作り直しのたびに OSM と比べて履歴に残す**（数える物`osm_same_ways`・`osm_opposite_ways`）——物理で両方向の
 道のうち OSM が一方通行と書く道に写った線について、走れる向きが OSM と同じか逆かを規制と道の組ごとに数える（区間の長さで重みを付けた多数で道の向きを決める）。逆が同じより多い
@@ -82,11 +81,6 @@ _OSM_DIRECTION_MEASURES = (MatchingMeasure.OSM_SAME_WAYS, MatchingMeasure.OSM_OP
 #: 規制1件を写した結果（どこかへ写せたか, 形のずれ（m。線は写した線の形のずれ、点は区間までの距離。面には無い））。
 type _Found = tuple[bool, float | None]
 
-#: 向きを持つ点の規制で、一番近い区間と2番目に近い区間の距離の差がこれ未満なら、どちらの区間の規制かを決められないので当てない（m）。
-#: 交差点の点の上の規制地点は、そこに集まる区間がどれも同じ距離になる（向きを近い端から推すので、違う区間を選ぶと規制の無い道へ入る
-#: 向きを塞ぐ）。
-_POINT_TIE_M = 0.5
-
 #: 前の作り直しまでの行を残す履歴の表。
 _HISTORY_TABLES = ("regulation_matching_runs", "regulation_matching_counts")
 
@@ -105,25 +99,18 @@ SELECT ST_AsBinary(w.geom) AS wkb
 FROM {OFF_NETWORK_WAYS_SQL} w WHERE w.geom && ST_MakeEnvelope($1, $2, $3, $4, 4326)
 """
 
-#: 点の規制（`$1`）が当たる区間と効く向きと、規制地点から区間までの距離・2番目に近い区間までの距離（地上の m。無ければ NULL）。
-#: 区間は、規制地点から`$3`（m）の中で一番近い区間で、道路網の外の道の方が近ければ当てない。`$2`の向きを持つ規制は、区間の始点が
-#: 終点より規制地点に近ければ区間の形の向きに、遠ければ逆の向きに効き、同じ距離なら向きが無い（NULL）。`$4`は`$3`を覆う度の幅（前置フィルタ）。
+#: 点の規制（`$1`）が当たる区間。区間は、規制地点から`$2`（m）の中で一番近い区間で、道路網の外の道の方が近ければ当てない。
+#: `$3`は`$2`を覆う度の幅（前置フィルタ）。
 _POINT_HITS_SQL = f"""
-SELECT p.regulation_id, e.osm_way_id, e.segment_index, e.distance AS distance_m, e.next_distance AS next_distance_m,
-       CASE WHEN p.regulation_id = ANY($2::text[]) THEN
-            CASE sign(ST_Distance(ST_EndPoint(e.geom)::geography, p.geom::geography)
-                      - ST_Distance(ST_StartPoint(e.geom)::geography, p.geom::geography))
-                 WHEN 1 THEN true WHEN -1 THEN false END END AS forward
+SELECT p.regulation_id, e.osm_way_id, e.segment_index
 FROM {JARTIC_REGULATIONS_SOURCE_SQL} p
 CROSS JOIN LATERAL (
-  SELECT e.osm_way_id, e.segment_index, e.geom, ST_Distance(e.geom::geography, p.geom::geography) AS distance,
-         lead(ST_Distance(e.geom::geography, p.geom::geography))
-           OVER (ORDER BY ST_Distance(e.geom::geography, p.geom::geography), e.osm_way_id, e.segment_index) AS next_distance
-  FROM road_edges e WHERE e.geom && ST_Expand(p.geom, $4)
+  SELECT e.osm_way_id, e.segment_index, ST_Distance(e.geom::geography, p.geom::geography) AS distance
+  FROM road_edges e WHERE e.geom && ST_Expand(p.geom, $3)
   ORDER BY distance, e.osm_way_id, e.segment_index LIMIT 1) e
-WHERE p.regulation_id = ANY($1::text[]) AND e.distance <= $3
+WHERE p.regulation_id = ANY($1::text[]) AND e.distance <= $2
   AND NOT EXISTS (SELECT FROM {OFF_NETWORK_WAYS_SQL} w
-                  WHERE w.geom && ST_Expand(p.geom, $4) AND ST_Distance(w.geom::geography, p.geom::geography) < e.distance)
+                  WHERE w.geom && ST_Expand(p.geom, $3) AND ST_Distance(w.geom::geography, p.geom::geography) < e.distance)
 """
 
 #: 線・点の規制が当たる区間と効く向き（`edge_traffic_regulations.forward`）。上下線の反対側の区間もここへ足してから、当たりの表へ写す。
@@ -291,16 +278,11 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
             hits.extend((*edge, row["regulation_id"], forward) for edge, forward in hit.items())
             groups[(row["prefecture"], kinds[number].value)].append((bool(hit), match.deviation_m if hit else None))
     points = [(row, kind) for row, kind in zip(regulations, kinds, strict=True) if row["shape"] == RegulationShape.POINT]
-    directed_points = [row["regulation_id"] for row, kind in points if kind in DIRECTED_REGULATION_KINDS]
     point_hits = {hit["regulation_id"]: hit for hit in await conn.fetch(
-        _POINT_HITS_SQL, [row["regulation_id"] for row, _ in points], directed_points,
-        match_radius_m, degrees_covering_m(match_radius_m))
-        if hit["regulation_id"] not in directed_points or (
-            hit["forward"] is not None
-            and (hit["next_distance_m"] is None or hit["next_distance_m"] - hit["distance_m"] >= _POINT_TIE_M))}
+        _POINT_HITS_SQL, [row["regulation_id"] for row, _ in points], match_radius_m, degrees_covering_m(match_radius_m))}
     for row, kind in points:
         groups[(row["prefecture"], kind.value)].append((row["regulation_id"] in point_hits, None))
-    hits.extend((hit["osm_way_id"], hit["segment_index"], hit["regulation_id"], hit["forward"]) for hit in point_hits.values())
+    hits.extend((hit["osm_way_id"], hit["segment_index"], hit["regulation_id"], None) for hit in point_hits.values())
     matched_at = time.perf_counter()
     revision = await conn.fetchval("SELECT revision FROM derived_data_meta") + 1
     async with conn.transaction():
