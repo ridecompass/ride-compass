@@ -431,7 +431,7 @@ ISJ_BLOCKS_SOURCE_SQL = (
 
 #: 交通規制の共通規制種別コード（配布元の説明書「拡張版標準フォーマット k_2.1」の共通コード表）→ 区間へ当てて時刻で効き方を決める
 #: 規制の種類。4・5・8 は通行止め（配布の「県別規制種別名称」では、4 は通行禁止、5 は大型自動車等通行止め・車両通行止め、8 は
-#: 歩行者等通行止めの名前で出る）。7 は踏切道の車両通行禁止、12 は指定方向外進行禁止、61 は徐行しなければならない場所。どれも、自転車が対象かは組ごとの対象車両で決まる。
+#: 歩行者等通行止めの名前で出る）。7 は踏切道の車両通行禁止、12 は指定方向外進行禁止、61 は徐行しなければならない場所、63 は一時停止。どれも、自転車が対象かは組ごとの対象車両で決まる。
 REGULATION_KIND_CODES: dict[str, RegulationKind] = {
     "1": RegulationKind.PEDESTRIAN_ROAD,
     "4": RegulationKind.TRAFFIC_CLOSURE,
@@ -441,12 +441,13 @@ REGULATION_KIND_CODES: dict[str, RegulationKind] = {
     "12": RegulationKind.TURN_PROHIBITION,
     "7": RegulationKind.RAILWAY_CROSSING_CLOSURE,
     "61": RegulationKind.SLOW_PLACE,
+    "63": RegulationKind.STOP,
 }
 #: 交通規制の点・線・面コード → 配布の形。
 REGULATION_SHAPE_CODES: dict[str, RegulationShape] = {
     "1": RegulationShape.POINT, "2": RegulationShape.LINE, "3": RegulationShape.AREA}
 
-#: 曲がる所の規制が持つ座標の列。中立の名前 → 配布の列の名前。進入方向は規制地点から交差点へ進む向きの先の点（説明書 3.5.3）、
+#: 交差点の手前の点の規制（曲がる所・一時停止）が持つ座標の列。中立の名前 → 配布の列の名前。進入方向は規制地点から交差点へ進む向きの先の点（説明書 3.5.3）、
 #: 指定する方向は通れる退出方向の点の並び（点ごとに別々の向きで、順序に定めは無い）。
 JARTIC_TURN_COORDINATES = {"approach": "進入方向(座標)", "exits": "指定する方向(座標)"}
 JARTIC_TURN_COORDINATE_COLUMNS = tuple(JARTIC_TURN_COORDINATES.values())

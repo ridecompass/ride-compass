@@ -52,7 +52,7 @@ REGULATIONS = [
     ("outside", PEDESTRIAN, "2", _coordinates((139.90, 35.70), (139.91, 35.70))),
     # 辺が交わる（8の字の）面。閉じない並び。
     ("bowtie", PEDESTRIAN, "3", _coordinates((139.70, 35.68), (139.71, 35.69), (139.71, 35.68), (139.70, 35.69))),
-    ("other_kind", "63", "1", _coordinates((139.70, 35.68))),
+    ("other_kind", "99", "1", _coordinates((139.70, 35.68))),
     ("turn", TURN, "1", _coordinates((139.70, 35.68)), *TURN_COORDINATES),
     ("point", POINT_KIND, "1", _coordinates((139.70, 35.68))),
     # 歩行者用道路は点を宣言しない。

@@ -5,6 +5,7 @@
 規制が当たれば両方を持つこと、普段は効かない通行止めの書き方を当てないこと、
 一方通行が走れる向きに沿って片向きに当たり（指定と禁止の書き分け・群馬の逆の読み方も）、上下線の反対側へは当たらないこと、
 曲がる所の規制が交差点の入る区間から禁止の出る区間への曲がりに当たり、写せない形を理由ごとに数えること、
+一時停止が交差点へ入る区間の交差点へ向かう向きに当たり（進入方向を持たない点は推した向きで）、推した数と推し方の当たりを数えること、
 点の規制が規制地点に一番近い区間に当たり（上下線の反対側にも）、道路網の外の道の方が近い点と離れた点は当たらないこと、
 規制の条件の組を畳まずに持つこと、履歴が前の行を残して都道府県・種類ごとの行を足し、一方通行の向きを OSM と比べた数を持ち、
 逆の多い都道府県を警告すること。
@@ -12,7 +13,7 @@
 ここで見ないもの:
 - 規制1件がいつ・誰に効くかの判断 → `test_traffic_regulation.py`
 - 線を区間の並びへ写す手順の細部 → `test_map_matching.py`
-- 曲がる所の規制の点の読み方の細部 → `test_turn_regulation_matching.py`
+- 交差点の手前の点の規制の読み方の細部 → `test_turn_regulation_matching.py`
 """
 
 import logging
@@ -229,6 +230,12 @@ async def derived(derive_conn, derive_logs):
         # 十字路の左折のみと、指定する方向の点が道の無い北西を指す（写せない）規制。
         _turn("turn_left_only", (JUNCTION[0] - EXIT_WEST, JUNCTION[1])),
         _turn("turn_nowhere", (JUNCTION[0] - EXIT_WEST, JUNCTION[1] + EXIT_WEST * 0.8)),
+        # 十字路の一時停止。南の道の上の進入方向を持つ点、東の道の脇の進入方向を持たない点、北の道の交差点から遠い端の近くの
+        # 進入方向を持たない点（近い方の端は交差点でない）。
+        _regulation("stop_ahead", Point(JUNCTION[0], JUNCTION[1] - SIGN_SOUTH), RegulationKind.STOP,
+                    **{"進入方向(座標)": _coordinates((JUNCTION[0], JUNCTION[1] - AHEAD_SOUTH))}),
+        _regulation("stop_guessed", Point(JUNCTION[0] + EXIT_WEST, JUNCTION[1] - OFFSET), RegulationKind.STOP),
+        _regulation("stop_far", Point(JUNCTION[0], JUNCTION[1] + LENGTH * 0.9), RegulationKind.STOP),
         # 上下線の片側の近くの踏切の点。
         _regulation("crossing_point", _beside(DIVIDED, 0.5), RegulationKind.RAILWAY_CROSSING_CLOSURE),
         # 歩道の上の踏切の点。探す半径の中に道路網の道があっても、そこへは当てない。
@@ -278,6 +285,17 @@ async def test_a_turn_regulation_reaches_turns_from_the_entry_into_the_prohibite
         (TURN_SOUTH, "turn_left_only", False, TURN_NORTH), (TURN_SOUTH, "turn_left_only", False, TURN_EAST)]
 
 
+async def test_a_stop_sign_reaches_the_entry_toward_the_junction_ahead_or_guessed(derived):
+    """一時停止は、交差点へ入る区間の交差点へ向かう向き（十字路の道はどれも交差点から外へ描くので、道の形の逆）にだけ当たる。
+    進入方向を持たない点は、一番近い区間の近い方の端へ向かうと推して写し、近い方の端が交差点でなければ写さない。"""
+    rows = await derived.fetch(
+        "SELECT osm_way_id, regulation_id, forward, exit_osm_way_id FROM edge_traffic_regulations"
+        f" WHERE place = '{RegulationPlace.EDGE_END.value}'")
+
+    assert sorted(tuple(row) for row in rows) == [
+        (TURN_SOUTH, "stop_ahead", False, None), (TURN_EAST, "stop_guessed", False, None)]
+
+
 async def test_each_regulation_keeps_its_kind_and_shape(derived):
     """規制は種類と配布の形を持ち、読む側は種類ごとに材料の値を決める。当たりの行も規制の種類を持つ。"""
     regulations = {row["regulation_id"]: (row["kind"], row["shape"])
@@ -292,7 +310,7 @@ async def test_each_regulation_keeps_its_kind_and_shape(derived):
          (RegulationKind.TRAFFIC_CLOSURE.value, "line"), (RegulationKind.ONE_WAY.value, "line"),
          (RegulationKind.TURN_PROHIBITION.value, "point"), (RegulationKind.RAILWAY_CROSSING_CLOSURE.value, "point")],
         {"closed": RegulationKind.TRAFFIC_CLOSURE.value, "one_way_along": RegulationKind.ONE_WAY.value},
-        {RegulationPlace.EDGE.value, RegulationPlace.TURN.value})
+        {RegulationPlace.EDGE.value, RegulationPlace.TURN.value, RegulationPlace.EDGE_END.value})
 
 
 async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
@@ -318,7 +336,7 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
         " ORDER BY revision, prefecture, kind, measure")
     revision = await derived.fetchval("SELECT revision FROM derived_data_meta") + 1
     warnings = [record.getMessage() for record in derive_logs if record.levelno == logging.WARNING]
-    one_way, turn = RegulationKind.ONE_WAY.value, RegulationKind.TURN_PROHIBITION.value
+    one_way, turn, stop = RegulationKind.ONE_WAY.value, RegulationKind.TURN_PROHIBITION.value, RegulationKind.STOP.value
 
     assert ([tuple(row) for row in runs], [tuple(row) for row in counts], len(warnings), OTHER_PREFECTURE in warnings[0],
             PREFECTURE in warnings[0]) == ([
@@ -328,6 +346,7 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
         (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 9, 4),
         (revision, PREFECTURE, RegulationKind.RAILWAY_CROSSING_CLOSURE.value, 3, 2),
         (revision, PREFECTURE, RegulationKind.SLOW_PLACE.value, 1, 0),
+        (revision, PREFECTURE, stop, 3, 1),
         (revision, PREFECTURE, RegulationKind.TRAFFIC_CLOSURE.value, 5, 0),
         (revision, PREFECTURE, turn, 2, 1),
         (revision, OTHER_PREFECTURE, one_way, 1, 0),
@@ -335,6 +354,9 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
         PREVIOUS_COUNT,
         (revision, REVERSED, one_way, "osm_opposite_ways", 0), (revision, REVERSED, one_way, "osm_same_ways", 0),
         (revision, PREFECTURE, one_way, "osm_opposite_ways", 0), (revision, PREFECTURE, one_way, "osm_same_ways", 1),
+        (revision, PREFECTURE, stop, "guess_agrees", 1), (revision, PREFECTURE, stop, "guess_disagrees", 0),
+        (revision, PREFECTURE, stop, "guessed_heading", 2), (revision, PREFECTURE, stop, "no_approach", 0),
+        (revision, PREFECTURE, stop, "no_heading", 0), (revision, PREFECTURE, stop, "no_junction", 1),
         (revision, PREFECTURE, turn, "no_allowed_exit", 1), (revision, PREFECTURE, turn, "no_approach", 0),
         (revision, PREFECTURE, turn, "no_heading", 0),
         (revision, PREFECTURE, turn, "no_junction", 0), (revision, PREFECTURE, turn, "no_prohibited_exit", 0),

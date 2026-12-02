@@ -1,9 +1,11 @@
-"""点で配られる曲がる所の規制（指定方向外進行禁止等）を、局所の道路網の交差点の、入る区間と出る区間の組へ写す。
+"""点で配られる交差点の手前の規制を、局所の道路網の交差点へ写す。曲がる所の規制（指定方向外進行禁止等）は入る区間と出る区間の組へ、
+区間の終わりの規制（一時停止）は入る区間へ写す。
 
 配布は、規制地点（入る道の上の、交差点の手前の点）と、進入方向の点（規制地点から交差点へ進む向きの先の点）と、指定する方向の点
 （通れる退出方向。点ごとに別々の向きで、順序に定めは無い）を持つ。読み方は次のとおり。
 
-- **進む向き**は、規制地点から、進入方向の点のうち規制地点に重ならない最初の点への向き（重なる点は向きを表さない）。
+- **進む向き**は、規制地点から、進入方向の点のうち規制地点に重ならない最初の点への向き（重なる点は向きを表さない）。進入方向を
+  持たない区間の終わりの規制は、規制地点から一番近い区間の、近い方の端へ向かう向きと推す（`NearestEdges.guess_ahead`）。
 - **交差点**は、規制地点から進む向きの先の、一番近い分かれ道（集まる区間の端の数が`domain/traffic.py: INTERSECTION_DEGREE_THRESHOLD`以上の頂点）。
   規制地点のすぐそばの分かれ道は、規制地点の後ろに無ければ向きを問わない。上下線の分かれた交差点では、規制地点から最初の分かれ道だけが交差点になり、
   そこから中の区間を通った先の分かれ道での曲がりは禁止しない（探索の状態は区間1本なので、2つ続く曲がりを禁じられない）。
@@ -27,6 +29,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+import shapely
 
 from app.domain.geo import turn_deg
 from app.domain.map_matching import Segment
@@ -43,6 +46,8 @@ JUNCTION_NEAR_M = 3.0
 ARM_TOLERANCE_DEG = 30.0
 #: 指定する方向の点が、規制地点に重なる（向きを表さない）・交差点のそばにある（直進を表す）とみなす距離（m）。
 POINT_NEAR_M = 5.0
+#: 推す向きを、区間の上の規制地点に一番近い点の前後この道のり（m）の間の向きで測る。
+_GUESS_STEP_M = 1.0
 
 type _XY = tuple[float, float]
 
@@ -80,6 +85,37 @@ class Junctions:
         nodes = tuple(node for node, arms in ends.items() if len(arms) >= INTERSECTION_DEGREE_THRESHOLD)
         return cls(nodes, np.array([positions[node] for node in nodes], dtype=np.float64).reshape(-1, 2),
                    tuple(tuple(ends[node]) for node in nodes))
+
+
+@dataclass(frozen=True)
+class NearestEdges:
+    """局所の道路網の区間の形と、一番近い区間を引く索引。区間の集まりごとに1回作り、そこで写す規制の全部で使い回す。"""
+
+    lines: np.ndarray
+    tree: shapely.STRtree
+
+    @classmethod
+    def of(cls, segments: Sequence[Segment]) -> "NearestEdges":
+        lines = np.array([shapely.LineString(segment.xy) for segment in segments], dtype=object)
+        return cls(lines, shapely.STRtree(lines))
+
+    def guess_ahead(self, location: _XY) -> _XY | None:
+        """`location`から一番近い区間（同じ距離なら並びで先の区間）の上を、近い方の端へ向かう向きの、`JUNCTION_SEARCH_M`先の点。区間が無いか、
+        向きが決まらなければ None。"""
+        point = shapely.Point(location)
+        nearest = self.tree.query_nearest(point)
+        if not len(nearest):
+            return None
+        line = self.lines[int(nearest.min())]
+        along, length = line.project(point), line.length
+        start, end = (shapely.get_coordinates(line.interpolate(max(0.0, min(length, along + step))))[0]
+                      for step in (-_GUESS_STEP_M, _GUESS_STEP_M))
+        toward = (end - start) if along >= length / 2 else (start - end)
+        size = float(np.hypot(*toward))
+        if size == 0:
+            return None
+        x, y = np.asarray(location, dtype=np.float64) + toward / size * JUNCTION_SEARCH_M
+        return float(x), float(y)
 
 
 @dataclass(frozen=True)

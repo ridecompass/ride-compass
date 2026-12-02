@@ -90,6 +90,7 @@ from app.domain.material_sql import (
 )
 from app.domain.traffic import (
     INTERSECTION_DEGREE_THRESHOLD,
+    EDGE_COUNT_KINDS,
     POI_COUNT_KINDS,
     poi_density_material_id,
 )
@@ -631,11 +632,13 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
             dtype="numeric",
             unit="回/km",
             tile_property=None,
-            value_sql=poi_count_value_sql(kind),
-            per_km=True,
-            # 行があれば載っていないキーは0件と確定できる（欠損は行そのものの不在だけ）。
-            coverage=_EDGE_COUNTS_COVERAGE,
             primary_attribute=ATTR_STOP_POI,
+            **({"value_sql": poi_count_value_sql(kind), "per_km": True,
+                # 行があれば載っていないキーは0件と確定できる（欠損は行そのものの不在だけ）。
+                "coverage": _EDGE_COUNTS_COVERAGE} if kind in EDGE_COUNT_KINDS else
+               {"source": "regulation", "coverage": CoverageExcluded(
+                   reason="区間の終わりに当たった規制を数え、当たりが無いのはその停止要因が無いこと（データの欠けではない）",
+                   missing_semantics="definite")}),
         )
         for kind, label in POI_COUNT_KINDS.items()
     },

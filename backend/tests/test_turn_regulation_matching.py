@@ -1,4 +1,5 @@
-"""曲がる所の規制（指定方向外進行禁止）を、交差点の入る区間と禁止の出る区間へ写す照合（`domain/turn_regulation_matching.py`）。
+"""交差点の手前の点の規制を写す照合（`domain/turn_regulation_matching.py`）。曲がる所の規制（指定方向外進行禁止）は交差点の入る区間と
+禁止の出る区間へ写し、進入方向を持たない区間の終わりの規制（一時停止）は推した向きで入る区間を決める。
 
 形は、配布の標識をストリートビューで読んだ標本を、交差点を原点・北を上にした局所の平面へ置き直したもの。規制地点は
 入る道の上の交差点の手前にあり、北へ進む。派生の表への書き込みは`test_derive_traffic_regulations.py`、探索で禁止の曲がりを通らない
@@ -9,7 +10,7 @@ import pytest
 
 from app.domain.map_matching import Segment
 from app.domain.traffic_regulation import MatchingMeasure
-from app.domain.turn_regulation_matching import Junctions, TurnMatch, match_turn
+from app.domain.turn_regulation_matching import Junctions, NearestEdges, TurnMatch, find_approach, match_turn
 
 _ARM_M = 30.0
 _DIRECTIONS = {"N": (0.0, 1.0), "S": (0.0, -1.0), "E": (1.0, 0.0), "W": (-1.0, 0.0),
@@ -105,3 +106,23 @@ def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_pointed
 def test_an_undetermined_shape_makes_no_prohibition(segments: list[Segment], aheads: list[tuple[float, float]],
                                                     exits: list[tuple[float, float]], measure: MatchingMeasure):
     assert match_turn((0, -14), aheads, exits, Junctions.of(segments)) == measure
+
+
+@pytest.mark.parametrize(("location", "entry"), [
+    # 入る道の上の、交差点に近い点。
+    pytest.param((0, -10), ("S", True), id="on-the-entry-road"),
+    # 道の脇の点も、一番近い道の交差点に近い方の端へ向かう。
+    pytest.param((10, -3), ("E", True), id="beside-the-road"),
+    # 交差点から遠い方の端の近くの点は、その端（交差点でない）へ向かうと推し、進む先に交差点が無い。
+    pytest.param((0, 25), MatchingMeasure.NO_JUNCTION, id="near-the-outer-end"),
+])
+def test_a_sign_without_its_approach_enters_toward_the_nearer_end_of_the_nearest_road(
+        location: tuple[float, float], entry: tuple[str, bool] | MatchingMeasure):
+    """進入方向を持たない一時停止は、一番近い道の近い方の端へ向かって入ると推す（推し方が外れると、交差点の手前でない所や逆の向きに
+    一時停止を数え、所要時間の待ちがずれる）。"""
+    segments = _junction(*_CROSS)
+    guess = NearestEdges.of(segments).guess_ahead(location)
+    approach = find_approach(location, [] if guess is None else [guess], Junctions.of(segments))
+
+    assert (approach if isinstance(approach, MatchingMeasure)
+            else (approach.entry.segment.key, approach.entry.leaves_along)) == entry

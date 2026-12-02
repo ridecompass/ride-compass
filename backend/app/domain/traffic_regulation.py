@@ -53,6 +53,8 @@ class RegulationKind(StrEnum):
     RAILWAY_CROSSING_CLOSURE = "railway_crossing_closure"
     #: 徐行しなければならない場所。自転車も対象の組が効けば自転車も徐行する。
     SLOW_PLACE = "slow_place"
+    #: 一時停止。交差点へ入る区間を、交差点へ向かって通り終えるときにだけ効く。自転車も対象の組が効けば自転車も止まる。
+    STOP = "stop"
 
 
 #: 道路網の配列の`regulation_kind`の番号の並び。
@@ -96,12 +98,17 @@ class RegulationSpec:
     directed: bool
     #: 取り込んで写す配布の形。ほかの形の規制は取り込まない。
     shapes: frozenset[RegulationShape]
+    #: 当たりを数える止まる出来事の停止要因（`domain/stop_events.py: STOP_EVENT_KINDS`の名前）。区間の終わりに当たる種類だけが持ち、
+    #: その停止要因は道の点ではなく、この種類の当たりで数える。
+    stop_event: str | None = None
 
     def __post_init__(self) -> None:
         if self.place is not RegulationPlace.EDGE and not self.directed:
             raise ValueError(f"区間の終わり・曲がる所に当たる規制は向きを持つ: {self.label}")
         if bool(self.values) != (self.place is RegulationPlace.EDGE):
             raise ValueError(f"材料の値を持つのは区間に当たる規制だけ: {self.label}")
+        if (self.stop_event is not None) != (self.place is RegulationPlace.EDGE_END):
+            raise ValueError(f"止まる出来事として数えるのは区間の終わりに当たる規制だけで、区間の終わりの規制は必ず数える: {self.label}")
         if self.directed and RegulationShape.AREA in self.shapes:
             raise ValueError(f"面は向きを持たないので、向きを持つ規制の形にならない: {self.label}")
         if self.place is RegulationPlace.EDGE and self.directed and RegulationShape.POINT in self.shapes:
@@ -130,6 +137,8 @@ REGULATION_SPECS: dict[RegulationKind, RegulationSpec] = {
         "徐行場所", {BICYCLE_PROHIBITED: "規制中（自転車も徐行する）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.TURN_PROHIBITION: RegulationSpec(
         "指定方向外進行禁止", {}, RegulationPlace.TURN, directed=True, shapes=frozenset({RegulationShape.POINT})),
+    RegulationKind.STOP: RegulationSpec(
+        "一時停止", {}, RegulationPlace.EDGE_END, directed=True, shapes=frozenset({RegulationShape.POINT}), stop_event="stop"),
 }
 #: 区間に当たり、区分の材料を持つ種類。
 EDGE_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(
@@ -140,6 +149,9 @@ DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset(
 #: 曲がる所に当たる種類。区間の材料を持たず、探索がその曲がりを通らない。
 TURN_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(
     kind for kind, spec in REGULATION_SPECS.items() if spec.place is RegulationPlace.TURN)
+#: 区間の終わりに当たる種類 → 当たりを数える止まる出来事の停止要因。
+END_REGULATION_STOPS: dict[RegulationKind, str] = {
+    kind: spec.stop_event for kind, spec in REGULATION_SPECS.items() if spec.stop_event is not None}
 #: 道路網の配列が持つ、種類ごとの材料の語彙（0は値なし）。
 REGULATION_VOCABS: dict[RegulationKind, tuple[str | None, ...]] = {
     kind: (None, *REGULATION_SPECS[kind].values) for kind in EDGE_REGULATION_KINDS}
@@ -151,16 +163,23 @@ class MatchingMeasure(StrEnum):
     OSM_SAME_WAYS = "osm_same_ways"
     #: 同じく、走れる向きが OSM と逆の規制と道の組の数。
     OSM_OPPOSITE_WAYS = "osm_opposite_ways"
-    #: 曲がる所の規制のうち、進入方向の点がどれも規制地点に重なり、進む向きが決まらず写さなかった数。
+    #: 交差点の手前の点の規制（区間の終わり・曲がる所）のうち、進入方向の点がどれも規制地点に重なり（進入方向を持たない
+    #: 区間の終わりの規制では、推す向きが決まらず）、進む向きが決まらず写さなかった数。
     NO_HEADING = "no_heading"
     #: 同じく、規制地点の進む先に交差点が見つからず写さなかった数。
     NO_JUNCTION = "no_junction"
     #: 同じく、交差点へ入る区間が決まらない（入る区間を交差点へ向かって走れない場合も）ため写さなかった数。
     NO_APPROACH = "no_approach"
-    #: 同じく、指定する方向の点のどれかが腕に合わない・交差点から出られる通れる出る区間が1つも無いため、通れる出る区間が決まらず写さなかった数。
+    #: 曲がる所の規制のうち、指定する方向の点のどれかが腕に合わない・交差点から出られる通れる出る区間が1つも無いため、通れる出る区間が決まらず写さなかった数。
     NO_ALLOWED_EXIT = "no_allowed_exit"
     #: 同じく、通れる向きが入る区間のほかの、出る向きに走れる出る区間の全部に当たり、禁止する曲がりが無いため写さなかった数。
     NO_PROHIBITED_EXIT = "no_prohibited_exit"
+    #: 区間の終わりの規制のうち、進入方向を持たず、規制地点から一番近い区間の近い方の端へ向かう向きと推した数。
+    GUESSED_HEADING = "guessed_heading"
+    #: 区間の終わりの規制のうち進入方向から入る区間が決まった規制で、進入方向を使わずに推した向きでも同じ入る区間・向きになった数。
+    GUESS_AGREES = "guess_agrees"
+    #: 同じく、推した向きでは違う入る区間・向きになるか、入る区間が決まらなかった数。
+    GUESS_DISAGREES = "guess_disagrees"
 
 
 #: 組の値の欄の無いことを、数の配列で表す値（道路網の配列の`regulation_slot_values`）。
