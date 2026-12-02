@@ -331,13 +331,15 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
 
 
 @on_test_db
-async def test_a_one_way_regulation_all_day_for_bicycles_makes_the_segment_one_way_on_the_map(road_graph_engine):
+@pytest.mark.parametrize(("hours", "one_way"), [({}, 1.0), ({"規制時間1_開始": "800", "規制時間1_終了": "2000"}, 0.0)])
+async def test_only_a_one_way_regulation_all_day_for_bicycles_makes_the_one_way_material(road_graph_engine, hours, one_way):
     """OSM では両方向の道500に、一日中普通自転車も対象の一方通行が当たると、地図の一方通行の材料はその区間の両向きの行で一方通行に
-    なる（地図は区間ごとに1つの値を出す）。規制の当たらない道は両方向のまま。"""
+    なる（地図は区間ごとに1つの値を出す）。時間帯のある一方通行は、材料を変えない（時刻を選んだ地図が、効く時刻だけ一方通行にする）。
+    どちらも区間は両向きの行を持つ（探索は時間帯ごとに、規制が効く向きの行を外す）。規制の当たらない道は両方向のまま。"""
     await _derive(regulations=[SourceRecord(
         natural_key="one_way", geom_wkb=shapely.to_wkb(LineString([_NODES[2], _NODES[6]])),
         attrs={"共通規制種別コード": next(c for c, kind in REGULATION_KIND_CODES.items() if kind is RegulationKind.ONE_WAY),
-               "点・線・面コード": "2", "都道府県コード": "13", "指定・禁止方向の別コード": "2"})])
+               "点・線・面コード": "2", "都道府県コード": "13", "指定・禁止方向の別コード": "2", **hours})])
 
     await road_network_store.ensure_current(async_sessionmaker(road_graph_engine))
     network = road_network_store.current()
@@ -345,7 +347,7 @@ async def test_a_one_way_regulation_all_day_for_bicycles_makes_the_segment_one_w
     oneway = network.numeric_values[:, network.numeric_ids.index(ONEWAY)]
     assert {(int(way), bool(forward)): float(value) for way, forward, value
             in zip(network.edge_way_id, network.edge_forward, oneway) if way in (100, 500)} == {
-        (100, True): 0.0, (100, False): 0.0, (500, True): 1.0, (500, False): 1.0}
+        (100, True): 0.0, (100, False): 0.0, (500, True): one_way, (500, False): one_way}
 
 
 def _units(degrees: float) -> int:

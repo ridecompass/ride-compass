@@ -59,10 +59,15 @@ class NetworkRegulations:
 HIT_BOTH_WAYS = -1
 
 
+def blocked_one_way(rows: np.ndarray, blocked: np.ndarray) -> np.ndarray:
+    """区間ごとに、両向きの行（区間の行の数`rows`が2）のうち片向きの行だけが塞がれた（塞がれた行の数`blocked`が1）か。"""
+    return (np.asarray(rows) == 2) & (np.asarray(blocked) == 1)
+
+
 def one_way_rows(edge_way_id: np.ndarray, edge_segment: np.ndarray, blocked: np.ndarray) -> np.ndarray:
-    """区間の行ごとに、区間の両向きの行のうち片向きの行だけが`blocked`の区間の行か。区間の行は道・区間の番号順。"""
+    """区間の行ごとに、`blocked`で片向きだけが塞がれた区間（`blocked_one_way`）の行か。区間の行は道・区間の番号順。"""
     _, owner, rows = np.unique(edge_key(edge_way_id, edge_segment), return_inverse=True, return_counts=True)
-    return ((np.bincount(owner, weights=blocked) == 1) & (rows == 2))[owner]
+    return blocked_one_way(rows, np.bincount(owner, weights=blocked))[owner]
 
 
 def regulation_arrays(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_forward: np.ndarray,

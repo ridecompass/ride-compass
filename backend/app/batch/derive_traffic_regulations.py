@@ -25,6 +25,9 @@
 道のうち OSM が一方通行と書く道に写った線について、走れる向きが OSM と同じか逆かを規制と道の組ごとに数える（区間の長さで重みを付けた多数で道の向きを決める）。逆が同じより多い
 都道府県は警告のログで知らせる。照合の結果は書き換えない（配布の向きの読み違いは、配布の読み方の側で直す）。
 
+**同じ区間の逆の向きに当たった向きを持つ規制の組が、同じ時刻にどちらも自転車に効く区間を、警告のログで知らせる**——その時刻には
+区間を両向きとも辿れない。当たりは消さない（時間帯の違う規制の組は、それぞれの時間帯に片向きだけを塞ぐ）。
+
 **線の点・点の規制に一番近い道が道路網の外の道（駐車場の通路・構内の道・歩道・歩行者用の通り等。`OFF_NETWORK_WAYS_SQL`）なら、
 その点は写さない**——規制はそうした道の上にも掛かり、照合がその道を知らないと、近くの道路網の道を塞ぐ。
 
@@ -60,6 +63,8 @@ from app.domain.traffic_regulation import (
     MatchingMeasure,
     RegulationPlace,
     RegulationShape,
+    RegulationSlot,
+    bicycles_together,
 )
 from app.infrastructure.source_models import (
     JARTIC_REGULATIONS_SOURCE_SQL,
@@ -218,6 +223,27 @@ def _line_hits(match: Match, line_m: float, lengths: dict[tuple[int, int], float
     return {edge: forward for edge, forward in hit.items() if edge not in both}
 
 
+def _both_ways_closed(hits: Sequence[tuple[int, int, str, bool | None]],
+                      slots: dict[str, list[RegulationSlot]]) -> tuple[int, int]:
+    """当たり`hits`（区間・規制・効く向き）のうち、同じ区間の逆の向きに当たった規制の組で、条件の組`slots`（規制→組）が
+    どこかの同じ時刻にどちらも自転車に効くもの（`domain/traffic_regulation.py: bicycles_together`）の、区間の数と規制の組の数。"""
+    by_edge: dict[tuple[int, int], tuple[set[str], set[str]]] = defaultdict(lambda: (set(), set()))
+    for way, segment, regulation_id, forward in hits:
+        if forward is not None:
+            by_edge[(way, segment)][0 if forward else 1].add(regulation_id)
+    together: dict[tuple[str, str], bool] = {}
+    edges = 0
+    for along, against in by_edge.values():
+        closed = False
+        # 組の鍵は向きによらない並びにする（形の向きが逆の道を2本またぐ規制の組を、1組として数える）。
+        for pair in {(a, b) if a < b else (b, a) for a in along for b in against}:
+            if pair not in together:
+                together[pair] = bicycles_together(tuple(slots[pair[0]]), tuple(slots[pair[1]]))
+            closed |= together[pair]
+        edges += closed
+    return edges, sum(together.values())
+
+
 def _quantiles(values: Sequence[float]) -> tuple[float | None, float | None]:
     """中央値と90%点。"""
     if len(values) < 2:
@@ -255,8 +281,9 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
     if len(regulations) < len(read):
         logger.warning("種類の宣言の形に無い交通規制 %d件は写していません（取り直すと取込が採らない）", len(read) - len(regulations))
     kinds = [REGULATION_KIND_CODES[row["code"]] for row in regulations]
-    slots = [(row["regulation_id"], number, *astuple(slot))
-             for row in regulations for number, slot in enumerate(regulation_slots(row["slots"]), start=1)]
+    regulation_slot_values = {row["regulation_id"]: regulation_slots(row["slots"]) for row in regulations}
+    slots = [(regulation_id, number, *astuple(slot))
+             for regulation_id, values in regulation_slot_values.items() for number, slot in enumerate(values, start=1)]
     params = MatchParams(match_radius_m, match_step_m, match_sigma_m, match_beta_m)
     groups: dict[tuple[str, str], list[_Found]] = defaultdict(list)
     lines: dict[int, tuple[shapely.Geometry, bool]] = {}
@@ -342,6 +369,9 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
     if reversed_prefectures:
         logger.warning("向きを持つ規制の走れる向きが、OSM の一方通行の向きと逆の道の方が多い都道府県・種類 %s"
                        "（[同じ, 逆]の規制と道の組の数）", reversed_prefectures)
+    closed_edges, closed_pairs = _both_ways_closed(hits, regulation_slot_values)
+    if closed_edges:
+        logger.warning("同じ時刻に両向きとも自転車が通れなくなる区間 %d（逆の向きに当たった規制の組 %d）", closed_edges, closed_pairs)
     by_kind = {kind.value: kinds.count(kind) for kind in dict.fromkeys(REGULATION_KIND_CODES.values())}
     logger.info("交通規制: %d件（種類ごと %s。条件の組 %d・うち自転車も対象 %d）。写そうとした %d件のうち写せなかった %d件。"
                 "区間へ当てた行: 線・点 %d（うち向きを持つ %d・上下線の反対側 %d）・面 %d / 照合 %.1f秒・計 %.1f秒",

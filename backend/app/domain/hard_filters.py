@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
-from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES
+from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES, LegalRule
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
 from app.domain.road_conditions import conditions_match
 
@@ -36,20 +36,31 @@ HARD_FILTER_FACT_KEYS: frozenset[str] = frozenset(
 HARD_FILTER_PROPERTY = "hard-filter"
 
 
+#: 0次ハードフィルタの名前の語彙（路面タイルの`HARD_FILTER_PROPERTY`の値）。番号0は当たらない。
+HARD_FILTER_VOCAB: tuple[str | None, ...] = (None, *PROHIBITED_RULES, *DIRECTED_PROHIBITED_RULES)
+
+
+def _first_rule(rules: Mapping[str, LegalRule], columns: Mapping[str, MaterialColumn], n: int) -> CategoricalColumn:
+    """区間（の行）ごとに、決まり`rules`のうち当たるもの（いくつも当たれば先のもの）の名前（語彙は`HARD_FILTER_VOCAB`）。"""
+    codes = np.zeros(n, dtype=np.int16)
+    for name, spec in reversed(list(rules.items())):
+        codes[conditions_match(spec.conditions, columns, n)] = HARD_FILTER_VOCAB.index(name)
+    return CategoricalColumn(codes, HARD_FILTER_VOCAB)
+
+
 def hard_filter_column(columns: Mapping[str, MaterialColumn], n: int) -> CategoricalColumn:
     """区間ごとに、当たる0次ハードフィルタの名前（当たらなければ値なし。いくつも当たれば`PROHIBITED_RULES`の先のもの）。"""
-    codes = np.zeros(n, dtype=np.int16)
-    for code, spec in reversed(list(enumerate(PROHIBITED_RULES.values(), start=1))):
-        codes[conditions_match(spec.conditions, columns, n)] = code
-    return CategoricalColumn(codes, (None, *PROHIBITED_RULES))
+    return _first_rule(PROHIBITED_RULES, columns, n)
+
+
+def directed_filter_column(columns: Mapping[str, MaterialColumn], n: int) -> CategoricalColumn:
+    """区間の行ごとに、当たる向きの通行禁止の名前（当たらなければ値なし。いくつも当たれば`DIRECTED_PROHIBITED_RULES`の先のもの）。"""
+    return _first_rule(DIRECTED_PROHIBITED_RULES, columns, n)
 
 
 def directed_filtered(columns: Mapping[str, MaterialColumn], n: int) -> np.ndarray:
     """区間の行ごとに、向きの通行禁止のどれかに当たるか。"""
-    matched = np.zeros(n, dtype=bool)
-    for spec in DIRECTED_PROHIBITED_RULES.values():
-        matched |= conditions_match(spec.conditions, columns, n)
-    return matched
+    return directed_filter_column(columns, n).codes != 0
 
 
 def hard_filtered(columns: Mapping[str, MaterialColumn], n: int) -> np.ndarray:

@@ -22,12 +22,12 @@ from app.domain.road_network import RoadNetwork
 from app.domain.time_frames import TimeFrame, frames_from
 from app.domain.time_zone import as_jst
 from app.domain.traffic_regulation import (
-    MINUTES_PER_DAY,
     REGULATION_VOCABS,
     SLOT_FIELDS,
     RegulationSlot,
     active_between,
     active_slots,
+    change_minutes,
     invariant_slots,
     RegulationKind,
     regulation_codes,
@@ -144,13 +144,11 @@ def regulation_codes_at(network: RoadNetwork, rows: np.ndarray, at: datetime) ->
 def regulation_frames(network: RoadNetwork, start: datetime, end: datetime) -> list[TimeFrame]:
     """`start`〜`end`の路面タイルのコマ。取込範囲の全体で、時刻で変わる規制の組の効き方が同じ間を1つのコマにする。印は道路網の
     世代と効き方から作るので、効き方が同じなら日をまたいでも同じ印になる（時刻で変わる組が無ければ、範囲の全体で1つの印）。
-    組の効き方が変わるのは、組の時間の欄の両端と0:00（曜日・期間の変わり目）だけなので、その時刻ごとに効き方を求める。"""
+    組の効き方が変わる時刻（`domain/traffic_regulation.py: change_minutes`）ごとに効き方を求める。"""
     values = np.asarray(network.regulation_slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))
     slots = [slot for slot in (RegulationSlot.from_values(row) for row in np.unique(values, axis=0))
              if not slot.time_invariant]
-    minutes = sorted({0, *(minute for slot in slots for minute in (slot.hours_from, slot.hours_to, slot.except_hours_from,
-                                                                     slot.except_hours_to)
-                           if minute is not None and minute < MINUTES_PER_DAY)})
+    minutes = change_minutes(slots)
     start, end = as_jst(start), as_jst(end)
     day = start.replace(hour=0, minute=0, second=0, microsecond=0)
     instants = [start]
