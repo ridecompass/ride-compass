@@ -83,7 +83,7 @@ BICYCLE_EXCEPTED = "not_bicycle"
 
 @dataclass(frozen=True)
 class RegulationSpec:
-    """規制の種類1つの宣言。種類にまつわるほかの並び（向きを持つ種類・材料の語彙・材料・当たりの表の検査）はここから導く。"""
+    """規制の種類1つの宣言。種類にまつわるほかの並び（向きを持つ種類・材料の語彙・材料・種類の表`traffic_regulation_kinds`の行）はここから導く。"""
 
     #: 材料の見出し（画面に出す、規制の種類の名前）。
     label: str

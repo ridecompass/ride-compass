@@ -56,6 +56,7 @@ from app.domain.map_matching import LocalNetwork, Match, MatchParams, Segment
 from app.domain.traffic import DIRECTION_BACKWARD, VEHICLE_DIRECTION_RULES, one_way_sql, travel_allowed
 from app.domain.traffic_regulation import (
     DIRECTED_REGULATION_KINDS,
+    REGULATION_SPECS,
     SLOT_FIELDS,
     MatchingMeasure,
     RegulationPlace,
@@ -293,9 +294,14 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
         for history in _HISTORY_TABLES:
             await conn.execute(f"CREATE TEMP TABLE _previous_{history} ON COMMIT DROP AS SELECT * FROM public.{history}")
         await conn.execute(
-            f"TRUNCATE edge_traffic_regulations, traffic_regulation_slots, traffic_regulations, {', '.join(_HISTORY_TABLES)}")
+            "TRUNCATE edge_traffic_regulations, traffic_regulation_slots, traffic_regulations, traffic_regulation_kinds,"
+            f" {', '.join(_HISTORY_TABLES)}")
         for history in _HISTORY_TABLES:
             await conn.execute(f"INSERT INTO {history} SELECT * FROM _previous_{history}")
+        # 種類の表は宣言の全部の種類を書く（規制と当たりの表がこの行を外部キーで指す）。
+        await conn.copy_records_to_table(
+            "traffic_regulation_kinds", records=[(kind.value, spec.place.value, spec.directed) for kind, spec in REGULATION_SPECS.items()],
+            columns=["kind", "place", "directed"])
         if not regulations:
             logger.warning("交通規制が1件も取り込まれていません")
             return
