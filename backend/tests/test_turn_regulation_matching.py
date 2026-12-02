@@ -51,6 +51,14 @@ _AHEAD = [(0.0, -4.0)]
     # 入る道の形が交差点の端で点を重ねていても、入る道の向きは重ならない先の点で読む。
     pytest.param([*_junction("N", "E", "W"), Segment("S", [(0.0, 0.0), (0.0, 0.0), (0.0, -_ARM_M)], 0, 9)], (0, -15),
                  [(-15, 0)], ("S", True), {"N", "E"}, id="repeated-point-at-junction"),
+    # 規制地点のすぐ後ろに通り過ぎた分かれ道があっても、進む先の交差点へ写す。
+    pytest.param([*_junction("N", "E", "W"), Segment("S", [(0.0, 0.0), (0.0, -17.0)], 0, 8),
+                  Segment("S-behind", [(0.0, -17.0), (0.0, -_ARM_M)], 8, 7),
+                  Segment("W-behind", [(0.0, -17.0), (-_ARM_M, -17.0)], 8, 6)], (0, -15), [(-15, 0)], ("S", True),
+                 {"N", "E"}, id="junction-just-behind"),
+    # 出る向きに走れない腕（交差点へ入る向きだけの一方通行）は、禁止の腕にしない。
+    pytest.param([*_junction("S", "N", "W"), Segment("E", [(0.0, 0.0), (_ARM_M, 0.0)], 0, 9, False, True)], (0, -15),
+                 [(-15, 0)], ("S", True), {"N"}, id="prohibited-arm-one-way-inward"),
 ])
 def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_pointed_at(
         segments: list[Segment], location: tuple[float, float], exits: list[tuple[float, float]],

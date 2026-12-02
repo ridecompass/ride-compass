@@ -95,8 +95,7 @@ _OSM_DIRECTION_MEASURES = (MatchingMeasure.OSM_SAME_WAYS, MatchingMeasure.OSM_OP
 #: 規制1件を写した結果（どこかへ写せたか, 形のずれ（m。線は写した線の形のずれ、点は区間までの距離。面には無い））。
 type _Found = tuple[bool, float | None]
 #: 曲がる所の規制の写せない理由（履歴の数える物）。
-_TURN_UNMATCHED_MEASURES = (MatchingMeasure.NO_JUNCTION, MatchingMeasure.NO_APPROACH, MatchingMeasure.NO_ALLOWED_EXIT,
-                            MatchingMeasure.NO_PROHIBITED_EXIT)
+_TURN_UNMATCHED_MEASURES = tuple(measure for measure in MatchingMeasure if measure not in _OSM_DIRECTION_MEASURES)
 #: 曲がる所の当たり（入る区間の道・区間の番号, 規制, 入る区間を交差点へ向かって通る向きが形の向きか, 出る区間の道・区間の番号）。
 type _TurnHit = tuple[int, int, str, bool, int, int]
 
