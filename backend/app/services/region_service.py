@@ -122,7 +122,7 @@ class RegionService:
 
     async def get_road_surface_tile(self, z: int, x: int, y: int, frame: str | None, time_frames: TimeFrameService) -> bytes:
         """地図の道の線のタイル。フィーチャーごとの地図の線の層の値（`domain/road_features.py: road_surface_features`）を焼く。路面タイルのコマの印`frame`を
-        渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタをそのコマの始まりの時刻に効く規制で焼き、持ちはタイルが
+        渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタと生成が辿れる向きをそのコマの始まりの時刻に効く規制で焼き、持ちはタイルが
         描く道の規制の効き方（`domain/timed_regulations.py: regulation_variant`）で分ける。今の一覧に無い印は投げる。"""
         definitions = current_model_settings().road_classes
         # 規制のコマ・規制の効き方・タイルの値が同じ世代を読むよう、道路網はここで1回だけ読む（ディスクの置き場なので、
