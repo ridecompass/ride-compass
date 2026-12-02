@@ -28,9 +28,17 @@ from app.domain.tuning import (
     LANDCOVER_RING_INNER_ID,
     LANDCOVER_RING_OUTER_ID,
     REGULATION_EDGE_SHARE_ID,
+    REGULATION_MATCH_RADIUS_ID,
     TUNING_PARAMETERS_BY_ID,
 )
-from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, EDGE_REGULATION_KINDS, REGULATION_SPECS, RegulationKind
+from app.domain.traffic_regulation import (
+    DIRECTED_REGULATION_KINDS,
+    EDGE_REGULATION_KINDS,
+    REGULATION_SPECS,
+    RegulationKind,
+    RegulationShape,
+    RegulationSpec,
+)
 from app.domain.primary_attributes import (
     PRIMARY_ATTRIBUTES,
     ATTR_CYCLEWAY,
@@ -281,10 +289,33 @@ def _landcover_description(cls: LandcoverClass) -> str:
     )
 
 
+def _regulation_description(spec: RegulationSpec) -> str:
+    """交通規制の種類の材料の説明。区間への当て方を、取り込む形ごとに書く。"""
+    share = TUNING_PARAMETERS_BY_ID[REGULATION_EDGE_SHARE_ID].label
+    parts = [f"日本道路交通情報センターの交通規制情報から、{spec.label}の規制が当たった区間の、その時刻に効いている規制が普通自転車も"
+             "対象とするか。時間・曜日・期間を限る規制は、効いている時刻だけ値を持ちます。"]
+    if RegulationShape.LINE in spec.shapes:
+        parts.append(f"線の規制は、線を道路網の区間の並びへ写し、線が掛かる長さが区間の長さと線の長さの短い方の較正値の「{share}」以上の"
+                     "区間に当てます。")
+        if spec.directed:
+            parts.append("線の走れる向きに沿って区間を辿って写し、走れる向きの逆の向きに通るときだけ値を持ちます。")
+    if RegulationShape.POINT in spec.shapes:
+        parts.append(f"点の規制は、規制地点から較正値の「{TUNING_PARAMETERS_BY_ID[REGULATION_MATCH_RADIUS_ID].label}」の中で一番近い"
+                     "区間に当てます。")
+    if not spec.directed and spec.shapes & {RegulationShape.LINE, RegulationShape.POINT}:
+        written = "・".join(name for shape, name in ((RegulationShape.LINE, "線"), (RegulationShape.POINT, "点")) if shape in spec.shapes)
+        parts.append(f"{written}の規制を写した区間が上下線の分かれた道の片側なら、反対側の上下線の区間にも当てます。")
+    if RegulationShape.AREA in spec.shapes:
+        parts.append(f"面の規制は、区間の長さのうち較正値の「{share}」以上が面の中にある区間に当てます。")
+    return "".join(parts)
+
+
 #: 交通規制の種類ごとの材料のid（種類と同じ名前）。法の決まり（`domain/legal_rules.py`）が名指す。
 PEDESTRIAN_ROAD = RegulationKind.PEDESTRIAN_ROAD.value
 TRAFFIC_CLOSURE = RegulationKind.TRAFFIC_CLOSURE.value
 ONE_WAY_REGULATION = RegulationKind.ONE_WAY.value
+RAILWAY_CROSSING_CLOSURE = RegulationKind.RAILWAY_CROSSING_CLOSURE.value
+SLOW_PLACE = RegulationKind.SLOW_PLACE.value
 #: 向きを持つ規制の種類の材料のid。値は区間の向きごとに違い、区間（地図のフィーチャー・書き出しの行）の1つの値にならない。
 DIRECTED_REGULATION_MATERIALS = frozenset(kind.value for kind in DIRECTED_REGULATION_KINDS)
 
@@ -523,16 +554,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         kind.value: MaterialSpec(
             material_id=kind.value,
             label=spec.label,
-            description=(
-                f"日本道路交通情報センターの交通規制情報から、{spec.label}の規制が当たった区間の、その時刻に効いている規制が普通自転車も"
-                "対象とするか。時間・曜日・期間を限る規制は、効いている時刻だけ値を持ちます。線の規制は、線を道路網の区間の"
-                "並びへ写し、線が掛かる長さが区間の長さと線の長さの短い方の較正値の"
-                f"「{TUNING_PARAMETERS_BY_ID[REGULATION_EDGE_SHARE_ID].label}」以上の区間に当てます。"
-                + ("線の走れる向きに沿って区間を辿って写し、走れる向きの逆の向きに通るときだけ値を持ちます。"
-                   if spec.directed else
-                   "写した区間が上下線の分かれた道の片側なら、反対側の上下線の区間にも当てます。面の規制は、区間の長さのうち"
-                   "同じ割合以上が面の中にある区間に当てます。")
-            ),
+            description=_regulation_description(spec),
             dtype="categorical",
             tile_property=None,
             value_labels=spec.values,

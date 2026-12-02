@@ -1,7 +1,7 @@
 """時刻で変わる交通規制を、レグの時間帯ごとに探索の範囲の区間へ当てること（`domain/timed_regulations.py`）。
 
-見るのは、時間帯に効く規制の区間だけが避け方を変えること（自転車は除外の規制の区間は、徐行の区分の既定の段で避ける）、自転車も
-対象の規制が効く区間（除外の規制と両方効く区間も）は利用者の段に依らず0次ハードフィルタで除くこと、応答の線の層の値が判定のとおりに
+見るのは、時間帯に効く規制の区間だけが避け方を変えること（自転車は除外の歩行者用道路と自転車も対象の徐行場所の区間は、徐行の区分の
+既定の段で避ける）、自転車も対象の規制が効く区間（除外の規制と両方効く区間も）は利用者の段に依らず0次ハードフィルタで除くこと、応答の線の層の値が判定のとおりに
 なること。
 
 ここで見ないもの:
@@ -13,6 +13,7 @@ from datetime import datetime
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from app.domain.attributes import CategoricalColumn
 from app.domain.material_catalog import PEDESTRIAN_ROAD
@@ -28,7 +29,7 @@ from tests.road_class_fixture import classification, fact_is, map_layer, road_cl
 DEFINITIONS = EMPTY_ROAD_CLASSES
 # 既定の段（徐行の区分は「なるべく避ける」）。
 LEVELS: dict[str, AvoidanceLevel] = resolve_road_avoidance({}, DEFINITIONS)
-MULTIPLIERS: dict[AvoidanceLevel, float] = {"pass": 1.0, "slight_prefer": 1.0, "prefer": 1.0, "slight_avoid": 1.0, "avoid": 3.0, "exclude": np.inf}
+MULTIPLIERS: dict[AvoidanceLevel, float] = {"pass": 1.0, "slight_prefer": 1.0, "prefer": 1.0, "slight_avoid": 2.0, "avoid": 3.0, "exclude": np.inf}
 DAYTIME = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
 DAYTIME_EXCEPTED = RegulationSlot(False, hours_from=8 * 60, hours_to=20 * 60)
 
@@ -78,11 +79,12 @@ def test_a_map_layer_reading_a_timed_fact_takes_the_value_of_the_interval():
         {"walk": "closed"}, {"walk": "open"}, {"walk": "closed"}, None, {"walk": "closed"}]
 
 
-def test_a_closure_excludes_bicycles_only_while_a_slot_for_bicycles_is_active():
-    """通行止めは、自転車も対象の組が効く間だけ利用者の段に依らず0次ハードフィルタで除く。自転車を除く組だけの区間は、自転車に
-    関わらないので避けも除きもしない。"""
-    daytime = _regulations(kind=RegulationKind.TRAFFIC_CLOSURE).judge(_at(9), _at(10))
-    night = _regulations(kind=RegulationKind.TRAFFIC_CLOSURE).judge(_at(21), _at(22))
+@pytest.mark.parametrize("kind", [RegulationKind.TRAFFIC_CLOSURE, RegulationKind.RAILWAY_CROSSING_CLOSURE])
+def test_a_closure_excludes_bicycles_only_while_a_slot_for_bicycles_is_active(kind):
+    """通行止め・踏切の車両通行禁止は、自転車も対象の組が効く間だけ利用者の段に依らず0次ハードフィルタで除く。自転車を除く組だけの
+    区間は、自転車に関わらないので避けも除きもしない。"""
+    daytime = _regulations(kind=kind).judge(_at(9), _at(10))
+    night = _regulations(kind=kind).judge(_at(21), _at(22))
 
     assert daytime is not None and night is not None
     assert (daytime.masks.excluded.tolist(), daytime.masks.cost_scale.tolist()) == (
@@ -96,3 +98,14 @@ def test_outside_the_hours_no_regulation_applies():
     assert judgement is not None
     assert (judgement.masks.excluded.tolist(), judgement.masks.cost_scale.tolist()) == (
         [False, False, False, False, True], [1.0] * 5)
+
+
+def test_a_slow_place_slows_bicycles_only_while_a_slot_for_bicycles_is_active():
+    """徐行場所は、自転車も対象の組が効く間だけ徐行の区分の既定の段（「少し避ける」）で避け、除きはしない。自転車を除く組だけの区間は
+    自転車に関わらない。"""
+    daytime = _regulations(kind=RegulationKind.SLOW_PLACE).judge(_at(9), _at(10))
+    night = _regulations(kind=RegulationKind.SLOW_PLACE).judge(_at(21), _at(22))
+
+    assert daytime is not None and night is not None
+    assert (daytime.masks.excluded.tolist(), daytime.masks.cost_scale.tolist()) == ([False] * 5, [2.0, 1.0, 2.0, 1.0, 2.0])
+    assert night.masks.cost_scale.tolist() == [1.0, 1.0, 1.0, 1.0, 2.0]

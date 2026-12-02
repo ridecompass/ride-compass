@@ -47,8 +47,8 @@
 直す前に読み込んだ画面が消えた行の鍵を送りうる。今の行へ揃えるのは`domain/road_avoidance.py: resolve_road_avoidance`で、
 応答には揃えた後の今の行を全部返す。
 
-- 0次フィルタは法的に自転車が通行できない道を外す（高速道路・自動車専用道路と、`bicycle=no`の道と、自転車も通れない時間の歩行者用道路）。
-  走れるが走りにくい道（国道等）は、0次フィルタではなく下の避け方で扱う。時刻で変わる事実（交通規制の種類ごとの材料`pedestrian_road`・`traffic_closure`）を読むフィルタは、
+- 0次フィルタは法的に自転車が通行できない道を外す（法の決まりは`domain/legal_rules.py: PROHIBITED_RULES`）。
+  走れるが走りにくい道（国道等）は、0次フィルタではなく下の避け方で扱う。時刻で変わる事実（交通規制の種類ごとの材料。種類は`domain/traffic_regulation.py: REGULATION_SPECS`）を読むフィルタは、
   ルートは区間を通るころの時間帯の事実へ当て直し（`domain/timed_regulations.py: TimedRegulations`。区分の段と同じ判定の中で）、
   地図は出発時刻のコマの事実へ当てて焼く。
   法の決まりの通行禁止（`domain/legal_rules.py: PROHIBITED_RULES`）が名前・画面に出す名前と説明・該当する道の条件をまとめて持つ
@@ -190,7 +190,7 @@
   行と徐行の行）は先頭の1つの見出しにまとめ、見出しは地図の層「自転車の通行規制」（`domain/map_display.py: LEGAL_RESTRICTION_LAYER_ID`・
   `LEGAL_RESTRICTION_LABEL`）と同じにする。行の`heading`が見出しを指し、`section`・`class_key`は路面タイルから道を引く鍵のまま。
 - **徐行の区分はコードが持つ**（宣言は`domain/legal_rules.py: SLOW_RULES`、区分の形は`domain/road_classes.py: SLOW_ZONES`・
-  `SLOW_ZONE_AVOIDANCE`）: 法の決まりで自転車が徐行して通る道（自転車は除外の時間の歩行者用道路）の区分で、利用者は避け方を選べる
+  `SLOW_ZONE_AVOIDANCE`）: 法の決まりで自転車が徐行して通る道（決まりは`domain/legal_rules.py: SLOW_RULES`）の区分で、利用者は避け方を選べる
   （既定の段は決まりごとに宣言が持つ）。法の決まりなので管理DBには置かず、区分の列（`class_columns`）と避け方を選べる行（`domain/road_avoidance.py: avoidance_rows`）に、管理DBの分け方と同じ形で
   加わる。鍵`SLOW_ZONE_KEY`は管理DBの分け方に使えない（`undeclared_references`が断る）。路面タイルは道の当たる区分を同じ鍵の
   プロパティに焼き、地図の法の決まりの層の徐行の帯と、道路タブの「地図で見る」が読む。

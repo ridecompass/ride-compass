@@ -17,7 +17,7 @@ import pytest
 from app.batch.common import write_fetch_record
 from app.batch.ingest import ingest_source
 from app.batch.source_adapters import abr, jartic_regulation
-from app.domain.traffic_regulation import RegulationKind
+from app.domain.traffic_regulation import REGULATION_SPECS, RegulationKind, RegulationPlace, RegulationShape
 from app.infrastructure.source_models import REGULATION_KIND_CODES, Source
 from tests.source_ingest import profile_within
 
@@ -28,6 +28,9 @@ BBOX = (35.40, 139.20, 35.80, 139.80)
 PROFILE = profile_within(BBOX)
 PEDESTRIAN, TURN = (next(code for code, kind in REGULATION_KIND_CODES.items() if kind is known)
                     for known in (RegulationKind.PEDESTRIAN_ROAD, RegulationKind.TURN_PROHIBITION))
+#: 点を取り込む、区間に当たる種類。
+POINT_KIND = next(code for code, kind in REGULATION_KIND_CODES.items()
+                  if RegulationShape.POINT in REGULATION_SPECS[kind].shapes and REGULATION_SPECS[kind].place is RegulationPlace.EDGE)
 
 #: 配布の CSV の見出しの一部（配布のまま）。
 COLUMNS = ["拡張版標準フォーマット種別・バージョン", "共通規制種別コード", "点・線・面コード", "県別規制種別名称",
@@ -51,6 +54,9 @@ REGULATIONS = [
     ("bowtie", PEDESTRIAN, "3", _coordinates((139.70, 35.68), (139.71, 35.69), (139.71, 35.68), (139.70, 35.69))),
     ("other_kind", "63", "1", _coordinates((139.70, 35.68))),
     ("turn", TURN, "1", _coordinates((139.70, 35.68)), *TURN_COORDINATES),
+    ("point", POINT_KIND, "1", _coordinates((139.70, 35.68))),
+    # 歩行者用道路は点を宣言しない。
+    ("undeclared_point", PEDESTRIAN, "1", _coordinates((139.70, 35.68))),
 ]
 
 
@@ -85,8 +91,8 @@ def city_positions(monkeypatch, tmp_path):
 
 
 @pytest.mark.usefixtures("city_positions")
-async def test_宣言の種別で範囲の枠に掛かる規制を点か線か直した面で配布の列のまま入れる(derive_conn):
-    """枠をまたぐ線は入り、枠の外の線と宣言に無い種別は入らない。辺の交わる面は、空間の演算が通る面に直して入る。曲がる所の規制は
+async def test_宣言の種別と形で範囲の枠に掛かる規制を点か線か直した面で配布の列のまま入れる(derive_conn):
+    """枠をまたぐ線は入り、枠の外の線と宣言に無い種別・形は入らない。辺の交わる面は、空間の演算が通る面に直して入る。曲がる所の規制は
     規制地点の点で入る。"""
     _write_regulations(REGULATIONS)
 
@@ -97,17 +103,17 @@ async def test_宣言の種別で範囲の枠に掛かる規制を点か線か�
         " attrs->>'規制時間1_開始' AS hours, attrs->>'県別規制種別名称' AS name"
         " FROM source_features WHERE source = $1", Source.JARTIC_REGULATION)}
     assert {key: row["kind"] for key, row in rows.items()} == {
-        "line": "ST_LineString", "crossing": "ST_LineString", "bowtie": "ST_MultiPolygon", "turn": "ST_Point"}
+        "line": "ST_LineString", "crossing": "ST_LineString", "bowtie": "ST_MultiPolygon", "point": "ST_Point", "turn": "ST_Point"}
     assert rows["bowtie"]["valid"] and rows["bowtie"]["area"] > 0
     assert (rows["line"]["name"], rows["line"]["hours"]) == ("通行禁止", "")
 
 
 @pytest.mark.usefixtures("city_positions")
 async def test_形の読めない規制は鍵を警告に出して飛ばし_ほかの規制は入れる(derive_conn, caplog):
-    """区間に当たる種類の点の規制・点が1つだけの線と、曲がる所の種類の線の規制・指定する方向の座標の無い規制は道路網へ当てられない。
-    取込を止めると読める規制まで全部入らないので、飛ばす。黙って抜けないよう、飛ばした規制の鍵を警告に出す。"""
+    """点が1つだけの線・点が2つある点と、指定する方向の座標の無い曲がる所の規制は道路網へ当てられない。取込を止めると読める規制まで
+    全部入らないので、飛ばす。黙って抜けないよう、飛ばした規制の鍵を警告に出す。曲がる所の種類の線は宣言の形に無いので取り込まない。"""
     _write_regulations([
-        ("point", PEDESTRIAN, "1", _coordinates((139.70, 35.68))),
+        ("two_point_point", POINT_KIND, "1", _coordinates((139.70, 35.68), (139.701, 35.681))),
         ("one_point_line", PEDESTRIAN, "2", _coordinates((139.70, 35.68))),
         ("line", PEDESTRIAN, "2", _coordinates((139.700, 35.680), (139.701, 35.681))),
         ("turn_line", TURN, "2", _coordinates((139.700, 35.680), (139.701, 35.681)), *TURN_COORDINATES),
@@ -120,4 +126,4 @@ async def test_形の読めない規制は鍵を警告に出して飛ばし_ほ�
         "SELECT natural_key FROM source_features WHERE source = $1", Source.JARTIC_REGULATION)}
     assert keys == {"line"}
     warned = " ".join(record.getMessage() for record in caplog.records if record.levelname == "WARNING")
-    assert all(key in warned for key in ("point", "one_point_line", "turn_line", "turn_without_exits"))
+    assert all(key in warned for key in ("two_point_point", "one_point_line", "turn_without_exits"))

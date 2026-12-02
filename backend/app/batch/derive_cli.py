@@ -146,8 +146,8 @@ STAGES: tuple[DeriveStage, ...] = (
     # 交通規制の段は、写した区間が上下線の片側の道かを向きの段の表から読む。
     DeriveStage("traffic_regulations", derive_traffic_regulations, frozenset({Source.JARTIC_REGULATION, Source.OSM_WAY}),
                 ("topology", "directions"),
-                ("traffic_regulations", "traffic_regulation_slots", "edge_traffic_regulations", "regulation_matching_runs",
-                 "regulation_matching_counts"),
+                ("traffic_regulation_kinds", "traffic_regulations", "traffic_regulation_slots", "edge_traffic_regulations",
+                 "regulation_matching_runs", "regulation_matching_counts"),
                 {"edge_share": REGULATION_EDGE_SHARE_ID, "match_radius_m": REGULATION_MATCH_RADIUS_ID,
                  "match_step_m": REGULATION_MATCH_STEP_ID, "match_sigma_m": REGULATION_MATCH_SIGMA_ID,
                  "match_beta_m": REGULATION_MATCH_BETA_ID, "named_gap_m": DIVIDED_NAMED_GAP_ID,

@@ -28,6 +28,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Computed,
     ForeignKey,
     ForeignKeyConstraint,
     Identity,
@@ -53,9 +54,6 @@ from app.domain.traffic import DIRECTIONS, NODE_KINDS, POI_COUNT_KINDS, poi_coun
 from app.domain.traffic_regulation import (
     DAY_CODES,
     MINUTES_PER_DAY,
-    REGULATION_SPECS,
-    MatchingMeasure,
-    RegulationKind,
     RegulationPlace,
     RegulationShape,
 )
@@ -261,9 +259,27 @@ def _month_day_check(table: str, start: str, end: str) -> CheckConstraint:
                            name=f"{table}_{start}_month_day")
 
 
-def _kind_check(table: str) -> CheckConstraint:
-    """規制の種類（`domain/traffic_regulation.py: RegulationKind`）の語彙の検査。"""
-    return _vocabulary_check(table, "kind", frozenset(kind.value for kind in RegulationKind))
+class TrafficRegulationKindRow(Base):
+    """規制の種類1つ（`domain/traffic_regulation.py: REGULATION_SPECS`の行）。照合の段が作り直しのたびに宣言から全部の種類を書く。
+
+    規制と当たりの表は種類をこの表への外部キーで縛るので、種類を足しても表の定義（検査の制約）は変わらない。
+    """
+
+    __tablename__ = "traffic_regulation_kinds"
+    __table_args__ = (
+        _vocabulary_check("traffic_regulation_kinds", "place", frozenset(place.value for place in RegulationPlace)),
+        CheckConstraint(f"place = '{RegulationPlace.EDGE.value}' OR directed", name="traffic_regulation_kinds_directed_off_edge"),
+        # 当たりの表が（種類・当たる場所・向きを持つか）の組を外部キーで指すための鍵。
+        UniqueConstraint("kind", "place", "directed", name="traffic_regulation_kinds_kind_place_directed_key"),
+        {"info": DERIVED},
+    )
+
+    #: 規制の種類（`domain/traffic_regulation.py: RegulationKind`）。
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
+    #: 当たる場所（`domain/traffic_regulation.py: RegulationPlace`）。
+    place: Mapped[str] = mapped_column(String, nullable=False)
+    #: 区間の片方の向きにだけ効くか。
+    directed: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 
 class TrafficRegulationRow(Base):
@@ -272,7 +288,6 @@ class TrafficRegulationRow(Base):
 
     __tablename__ = "traffic_regulations"
     __table_args__ = (
-        _kind_check("traffic_regulations"),
         _vocabulary_check("traffic_regulations", "shape", frozenset(shape.value for shape in RegulationShape)),
         # 当たりの表が種類を写し、規制と種類の組を外部キーで指すための鍵。
         UniqueConstraint("regulation_id", "kind", name="traffic_regulations_regulation_id_kind_key"),
@@ -280,8 +295,8 @@ class TrafficRegulationRow(Base):
     )
 
     regulation_id: Mapped[str] = mapped_column(String, primary_key=True)
-    #: 規制の種類（`domain/traffic_regulation.py: RegulationKind`）。
-    kind: Mapped[str] = mapped_column(String, nullable=False)
+    #: 規制の種類（`traffic_regulation_kinds`）。
+    kind: Mapped[str] = mapped_column(String, ForeignKey("traffic_regulation_kinds.kind"), nullable=False)
     #: 配布の形（`domain/traffic_regulation.py: RegulationShape`）。
     shape: Mapped[str] = mapped_column(String, nullable=False)
 
@@ -321,7 +336,7 @@ class TrafficRegulationSlotRow(Base):
 
 class EdgeTrafficRegulationRow(Base):
     """道路網に当たった交通規制。当たる場所（`domain/traffic_regulation.py: RegulationPlace`）と向きと出る区間の組ごとに1行で、
-    規制が当たった所だけが行を持つ。どの種類がどの場所・向きを使うかは種類の宣言が決める。"""
+    規制が当たった所だけが行を持つ。種類ごとの当たる場所と向きを持つかは、種類の表（`traffic_regulation_kinds`）への外部キーが縛る。"""
 
     __tablename__ = "edge_traffic_regulations"
     __table_args__ = (
@@ -330,11 +345,9 @@ class EdgeTrafficRegulationRow(Base):
                              ondelete="CASCADE", name="edge_traffic_regulations_exit_edge_fkey"),
         ForeignKeyConstraint(["regulation_id", "kind"], ["traffic_regulations.regulation_id", "traffic_regulations.kind"],
                              ondelete="CASCADE", name="edge_traffic_regulations_regulation_fkey"),
-        _vocabulary_check(__tablename__, "place", frozenset(place.value for place in RegulationPlace)),
-        # 種類ごとに、当たる場所と向きを持つかを宣言どおりにする。
-        CheckConstraint(" OR ".join(
-            f"(kind = '{kind.value}' AND place = '{spec.place.value}' AND forward IS {'NOT ' if spec.directed else ''}NULL)"
-            for kind, spec in REGULATION_SPECS.items()), name="edge_traffic_regulations_place_of_kind"),
+        ForeignKeyConstraint(["kind", "place", "directed"], ["traffic_regulation_kinds.kind", "traffic_regulation_kinds.place",
+                                                             "traffic_regulation_kinds.directed"],
+                             name="edge_traffic_regulations_kind_place_fkey"),
         CheckConstraint(f"(place = '{RegulationPlace.TURN.value}') = (exit_osm_way_id IS NOT NULL)"
                         " AND (exit_osm_way_id IS NULL) = (exit_segment_index IS NULL)",
                         name="edge_traffic_regulations_exit_only_for_turn"),
@@ -354,6 +367,8 @@ class EdgeTrafficRegulationRow(Base):
     place: Mapped[str] = mapped_column(String, nullable=False)
     #: 規制が効く向き。区間の形の向き（始点→終点）に通るときに効くなら真、逆に通るときなら偽。両向きに効く当たりは値が無い。
     forward: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    #: 向きを持つ当たりか（`forward`から DB が計算する。種類の表への外部キーが、種類の向きを持つかと照らす）。
+    directed: Mapped[bool] = mapped_column(Boolean, Computed("forward IS NOT NULL", persisted=True))
     #: 出る区間。曲がる所（`place`が`turn`）だけが持つ。
     exit_osm_way_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     exit_segment_index: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
@@ -363,12 +378,12 @@ class RegulationMatchingRunRow(Base):
     """交通規制を道路網へ写した当て方の質の履歴（`batch/derive_traffic_regulations.py`）。作り直しの世代・都道府県・種類ごとに1行。
     種類ごとに数える物は`RegulationMatchingCountRow`が持つ。
 
-    前の世代の行は導けないので、作り直すたびに前の行を残して今回の行を足す。
+    前の世代の行は導けないので、作り直すたびに前の行を残して今回の行を足す。種類は今の宣言から消えた種類の行も残るので、種類の表で
+    縛らない。
     """
 
     __tablename__ = "regulation_matching_runs"
     __table_args__ = (
-        _kind_check("regulation_matching_runs"),
         CheckConstraint("unmatched BETWEEN 0 AND regulations", name="regulation_matching_runs_unmatched_within_regulations"),
         {"info": DERIVED},
     )
@@ -390,12 +405,11 @@ class RegulationMatchingRunRow(Base):
 
 class RegulationMatchingCountRow(Base):
     """照合の履歴の、種類ごとに数える物（`domain/traffic_regulation.py: MatchingMeasure`）の数。世代・都道府県・種類・数える物
-    ごとに1行で、その種類が数える物だけが行を持つ。前の世代の行の残し方は`RegulationMatchingRunRow`と同じ。"""
+    ごとに1行で、その種類が数える物だけが行を持つ。前の世代の行の残し方と、種類・数える物を縛らないことは`RegulationMatchingRunRow`と
+    同じ（宣言から消えた数える物の行も残る）。"""
 
     __tablename__ = "regulation_matching_counts"
     __table_args__ = (
-        _kind_check("regulation_matching_counts"),
-        _vocabulary_check("regulation_matching_counts", "measure", frozenset(measure.value for measure in MatchingMeasure)),
         CheckConstraint("count >= 0", name="regulation_matching_counts_count_nonnegative"),
         {"info": DERIVED},
     )

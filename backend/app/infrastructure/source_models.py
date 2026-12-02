@@ -34,7 +34,7 @@ from app.domain.accident import PartyType
 from app.domain.material_sql import sql_literals
 from app.domain.place_search import PlaceMatchLevel
 from app.domain.traffic import NOT_GROUND_LINE_TAGS, NOT_SEPARATE_GROUND_HIGHWAYS, ROAD_PART_FOOTWAYS, route_network_way_sql
-from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, OTHER_DAYS, RegulationKind, RegulationSlot
+from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, OTHER_DAYS, RegulationKind, RegulationShape, RegulationSlot
 from app.infrastructure.orm_base import Base
 
 
@@ -431,7 +431,7 @@ ISJ_BLOCKS_SOURCE_SQL = (
 
 #: 交通規制の共通規制種別コード（配布元の説明書「拡張版標準フォーマット k_2.1」の共通コード表）→ 区間へ当てて時刻で効き方を決める
 #: 規制の種類。4・5・8 は通行止め（配布の「県別規制種別名称」では、4 は通行禁止、5 は大型自動車等通行止め・車両通行止め、8 は
-#: 歩行者等通行止めの名前で出る）。12 は指定方向外進行禁止。どれも、自転車が対象かは組ごとの対象車両で決まる。
+#: 歩行者等通行止めの名前で出る）。7 は踏切道の車両通行禁止、12 は指定方向外進行禁止、61 は徐行しなければならない場所。どれも、自転車が対象かは組ごとの対象車両で決まる。
 REGULATION_KIND_CODES: dict[str, RegulationKind] = {
     "1": RegulationKind.PEDESTRIAN_ROAD,
     "4": RegulationKind.TRAFFIC_CLOSURE,
@@ -439,7 +439,12 @@ REGULATION_KIND_CODES: dict[str, RegulationKind] = {
     "8": RegulationKind.TRAFFIC_CLOSURE,
     "11": RegulationKind.ONE_WAY,
     "12": RegulationKind.TURN_PROHIBITION,
+    "7": RegulationKind.RAILWAY_CROSSING_CLOSURE,
+    "61": RegulationKind.SLOW_PLACE,
 }
+#: 交通規制の点・線・面コード → 配布の形。
+REGULATION_SHAPE_CODES: dict[str, RegulationShape] = {
+    "1": RegulationShape.POINT, "2": RegulationShape.LINE, "3": RegulationShape.AREA}
 
 #: 曲がる所の規制が持つ座標の列。中立の名前 → 配布の列の名前。進入方向は規制地点から交差点へ進む向きの先の点（説明書 3.5.3）、
 #: 指定する方向は通れる退出方向の点の並び（点ごとに別々の向きで、順序に定めは無い）。
@@ -506,8 +511,7 @@ _DORMANT_CLOSURE_SQL = " AND ".join([
 ])
 
 
-#: JARTIC の交通規制（1件=1つの規制の点・線・面）。`kind`は共通規制種別コード、`is_area`は面の規制か、
-#: `prefecture`は配布の都道府県コード、
+#: JARTIC の交通規制（1件=1つの規制の点・線・面）。`kind`は共通規制種別コード、`shape`は配布の形（`RegulationShape`の値）、`prefecture`は配布の都道府県コード、
 #: `travel_along`は向きを持つ規制の走れる向きが線の点の並びの向きか（逆なら偽、別コードが読めなければ値が無い）、`slots`は条件の組の
 #: jsonb の配列（組ごとに`_JARTIC_SLOT_COLUMNS`と`_JARTIC_VEHICLE_COLUMNS`の名前の欄を持ち、空の欄は空文字列。
 #: `regulation_slots`が値へ読み替える）、`approach`・`exits`は曲がる所の規制の座標の列（`JARTIC_TURN_COORDINATES`。`jartic_points`が
@@ -515,7 +519,8 @@ _DORMANT_CLOSURE_SQL = " AND ".join([
 #: 普段は効かない通行止めの書き方（`_DORMANT_CLOSURE_SQL`）の規制は出さない。
 JARTIC_REGULATIONS_SOURCE_SQL = (
     "(SELECT natural_key AS regulation_id, attrs->>'共通規制種別コード' AS kind,"
-    " attrs->>'点・線・面コード' = '3' AS is_area,"
+    " (CASE attrs->>'点・線・面コード' {} END) AS shape,".format(
+        " ".join(f"WHEN '{code}' THEN '{shape.value}'" for code, shape in REGULATION_SHAPE_CODES.items())) +
     " attrs->>'都道府県コード' AS prefecture,"
     f" {_TRAVEL_ALONG_SQL} AS travel_along,"
     f" jsonb_build_array({', '.join(_jartic_slot_sql(i) for i in _JARTIC_SLOTS)}) AS slots,"

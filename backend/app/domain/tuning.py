@@ -239,9 +239,10 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     ),
     TuningParameter(
         REGULATION_MATCH_RADIUS_ID,
-        "交通規制の線を区間へ写すときに候補を探す半径", "m", TuningEffect.DERIVE_REBUILD,
-        "交通規制の線を、線の上に並べた点ごとにこの距離までの区間を候補にして、区間の並びへ写す。広げるほど規制の線と"
-        "地図の道のずれが大きい所も写せ、狭めるほど候補が減って写す時間が縮むが、ずれの大きい線が写せなくなる。",
+        "交通規制を区間へ写すときに候補を探す半径", "m", TuningEffect.DERIVE_REBUILD,
+        "交通規制の線を、線の上に並べた点ごとにこの距離までの区間を候補にして、区間の並びへ写す。点の規制は、規制地点から"
+        "この距離までの一番近い区間へ当てる。広げるほど規制と地図の道のずれが大きい所も写せ、狭めるほど候補が減って写す時間が縮むが、"
+        "ずれの大きい規制が写せなくなる。",
     ),
     TuningParameter(
         REGULATION_MATCH_STEP_ID,

@@ -8,10 +8,10 @@
 持たない。配布元は最新の版しか置かないので、取得は一覧が指す版を取り、都道府県ごとの版を置き場に記録する。
 
 1つの規制を1行にし、鍵はユニークキー（全国で一意）、列は配布のまま全部を`attrs`へ入れる。列の意味は配布元の説明書
-（拡張版標準フォーマット）が持つ。落とすのは、共通規制種別コードが種類の読み替え（`infrastructure/source_models.py: REGULATION_KIND_CODES`）に無い規制と、形が取込の範囲
-（`target.bbox`）の枠に掛からない規制と、形が読めない規制（種類の当たる場所（`domain/traffic_regulation.py: RegulationSpec.place`）に
-合わない形・点が2つに満たない線・面に直すと面が残らない面・進入方向か指定する方向の座標を持たない曲がる所の規制）。区間に当たる
-種類は線か面を、曲がる所に当たる種類は点（規制地点）を読む。読めない形は道路網へ当てられないので、取込を止めずに飛ばし、件数と鍵を警告に出す（止めると、読める規制まで全部入らない）。
+（拡張版標準フォーマット）が持つ。落とすのは、共通規制種別コードが種類の読み替え（`infrastructure/source_models.py: REGULATION_KIND_CODES`）に無い規制と、
+配布の形が種類の宣言（`domain/traffic_regulation.py: RegulationSpec.shapes`）に無い規制と、形が取込の範囲（`target.bbox`）の枠に
+掛からない規制と、形が読めない規制（点が2つに満たない線・面に直すと面が残らない面・進入方向か指定する方向の座標を持たない曲がる所の規制）。読めない形は区間へ当てられないので、取込を止めずに
+飛ばし、件数と鍵を警告に出す（止めると、読める規制まで全部入らない）。
 """
 
 import logging
@@ -30,8 +30,8 @@ from app.batch.source_adapters.abr import RangeInputs, range_inputs
 from app.batch.source_adapters.zip_csv import read_zip_csv
 from app.batch.source_profile import SourceProfile, SourceSpec
 from app.infrastructure import data_paths
-from app.domain.traffic_regulation import REGULATION_SPECS, RegulationPlace
-from app.infrastructure.source_models import JARTIC_TURN_COORDINATE_COLUMNS, REGULATION_KIND_CODES, jartic_points
+from app.domain.traffic_regulation import REGULATION_SPECS, RegulationPlace, RegulationShape
+from app.infrastructure.source_models import JARTIC_TURN_COORDINATE_COLUMNS, REGULATION_KIND_CODES, REGULATION_SHAPE_CODES, jartic_points
 
 DATA_DIR = data_paths.DATA_DIR / "jartic"
 
@@ -49,10 +49,6 @@ _READ_TIMEOUT_SECONDS = 300.0
 ENCODING = "cp932"
 #: 規制の鍵（全国で一意）。
 _KEY_COLUMN = "ユニークキー"
-#: 点・線・面コードの点・線・面。
-_POINT = "1"
-_LINE = "2"
-_AREA = "3"
 
 
 def archive_path(prefecture: str) -> Path:
@@ -64,24 +60,18 @@ def _jartic_regulation_inputs(spec: SourceSpec, profile: SourceProfile) -> Range
     return range_inputs(profile, archive_path)
 
 
-def _regulation_shape(row: dict[str, str]) -> BaseGeometry:
-    """配布の1行の、点・線・面コードと規制場所の経度緯度から形を作る。
+def _regulation_shape(shape: RegulationShape, coordinates: str) -> BaseGeometry:
+    """配布の形`shape`と規制場所の経度緯度（`経度 緯度;経度 緯度;…`）から形を作る。
 
     配布の面には自分と交わる多角形があり、そのままでは空間の演算が例外になるので、面に直して面の部分だけを残す。
-    種類の当たる場所に合わない形と、形にならない座標は`ValueError`。
+    形にならない座標は`ValueError`。
     """
-    shape = row["点・線・面コード"]
-    points = jartic_points(row["規制場所の経度緯度"])
-    if REGULATION_SPECS[REGULATION_KIND_CODES[row["共通規制種別コード"]]].place is RegulationPlace.TURN:
-        if shape != _POINT or len(points) != 1:
-            raise ValueError(f"曲がる所の規制が1つの点でない: {shape!r}")
-        if not all(jartic_points(row.get(column, "")) for column in JARTIC_TURN_COORDINATE_COLUMNS):
-            raise ValueError("進入方向か指定する方向の座標が無い")
-        return Point(points[0])
-    if shape == _LINE:
+    points = [tuple(float(value) for value in point.split()) for point in coordinates.split(";")]
+    if shape is RegulationShape.POINT:
+        [point] = points
+        return Point(point)
+    if shape is RegulationShape.LINE:
         return LineString(points)
-    if shape != _AREA:
-        raise ValueError(f"線でも面でもない点・線・面コード: {shape!r}")
     polygon = Polygon(points)
     if polygon.is_valid:
         return polygon
@@ -122,10 +112,15 @@ async def read_jartic_regulations(spec: SourceSpec, profile: SourceProfile, inpu
     unreadable: dict[str, list[str]] = {}
     for path in inputs.archives:
         for row in read_zip_csv(path, ENCODING):
-            if row["共通規制種別コード"] not in REGULATION_KIND_CODES:
+            kind = REGULATION_KIND_CODES.get(row["共通規制種別コード"])
+            shape = REGULATION_SHAPE_CODES.get(row["点・線・面コード"])
+            if kind is None or shape is None or shape not in REGULATION_SPECS[kind].shapes:
                 continue
             try:
-                geometry = _regulation_shape(row)
+                if REGULATION_SPECS[kind].place is RegulationPlace.TURN and not all(
+                        jartic_points(row.get(column, "")) for column in JARTIC_TURN_COORDINATE_COLUMNS):
+                    raise ValueError("進入方向か指定する方向の座標が無い")
+                geometry = _regulation_shape(shape, row["規制場所の経度緯度"])
             except (ValueError, shapely.errors.GEOSException) as exc:
                 unreadable.setdefault(f"{row['共通規制種別コード']}: {exc}", []).append(row[_KEY_COLUMN])
                 continue
