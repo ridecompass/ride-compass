@@ -31,9 +31,11 @@ from app.services.road_graph_context import (
     node_key_of,
     node_label,
     leg_name,
+    leg_transition_cost,
     leg_anchor,
     path_km,
-    origin_states,
+    LastStep,
+    origin_states_after,
     destination_states,
     measured_detour_ratio,
     learn_detour_ratio,
@@ -95,8 +97,8 @@ async def select_via_nodes(
         lambda: build_turn_expanded_tree(
             context.turn_structure, avoiding_traveled(outbound.cost_bins_lazy, outbound.travel_bins_lazy, traveled, context.tuning),
             context.statics.edge_length_m,
-            origin_states(context.statics, start_node), context.statics.csr.node_count,
-            edge_seconds=outbound.travel_bins_lazy, bin_seconds=outbound.bin_seconds, transition_cost=context.transition_cost
+            origin_states_after(context, start_node, fixed.last_step, leg_index),
+            context.statics.csr.node_count, edge_seconds=outbound.travel_bins_lazy, bin_seconds=outbound.bin_seconds, transition_cost=leg_transition_cost(context, outbound)
         )
     )
 
@@ -133,7 +135,7 @@ async def select_via_nodes(
             context.turn_structure, avoiding_traveled(inbound.cost_lazy, inbound.travel_seconds_lazy, traveled, context.tuning),
             context.statics.edge_length_m,
             destination_states(context.turn_structure, destination_index),
-            context.statics.csr.node_count, reverse=True, edge_seconds=inbound.travel_seconds_lazy, transition_cost=context.transition_cost
+            context.statics.csr.node_count, reverse=True, edge_seconds=inbound.travel_seconds_lazy, transition_cost=leg_transition_cost(context, inbound)
         )
     )
     tree_ms = elapsed_ms(tree_started)
@@ -142,7 +144,8 @@ async def select_via_nodes(
     junction_started = start_timer()
     junction = await asyncio.to_thread(
         combine_forward_backward_at_nodes,
-        context.turn_structure, forward_tree, backward_tree, context.statics.csr.node_count, transition_cost=context.transition_cost
+        context.turn_structure, forward_tree, backward_tree, context.statics.csr.node_count,
+        transition_cost=leg_transition_cost(context, outbound, inbound)
     )
     junction_ms = elapsed_ms(junction_started)
     # 終点そのものを経由Nodeとする経路（＝経由せず直行する経路）も候補に含める。
@@ -234,11 +237,13 @@ async def select_fastest_route(context: RoadGraphContext, fixed: FixedLegs) -> T
     for leg_index, (from_node, to_node) in enumerate(zip(stops, stops[1:])):
         leg = context.legs[leg_index]
         time_bins = leg.travel_bins_lazy
+        # 最後の区間は前向き・後ろ向きのレグへ割るので、どちらのレグの禁止も効かせる。
+        judged = context.legs[leg_index:leg_index + 2] if to_node == destination_index else [leg]
         edges = await asyncio.to_thread(
             turn_expanded_shortest_path,
             context.turn_structure, time_bins, heuristic_to(context, to_node),
-            origin_states(context.statics, from_node), to_node,
-            time_bins, leg.bin_seconds, transition_cost=transition_cost,
+            origin_states_after(context, from_node, LastStep(path[-1], leg_of_edge[-1]) if path else None, leg_index),
+            to_node, time_bins, leg.bin_seconds, transition_cost=leg_transition_cost(context, *judged, base=transition_cost),
         )
         if not edges:
             logger.debug("select_fastest_route to_node=%s", node_key_of(context.road, to_node))

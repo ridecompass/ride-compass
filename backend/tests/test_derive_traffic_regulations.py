@@ -4,13 +4,15 @@
 （短い区間も）・長い線の端が少しはみ出しただけの隣の区間・離れた区間・道路網の外の道（歩道）の上の線が回り込んだ近くの道に当たらず、車道沿いの歩道（`footway=sidewalk`）や車道に沿う歩道橋の方が近い線は車道に当たること、上下線の片側に沿う線が反対側の上下線にも当たること、1つの区間に2つの
 規制が当たれば両方を持つこと、普段は効かない通行止めの書き方を当てないこと、
 一方通行が走れる向きに沿って片向きに当たり（指定と禁止の書き分け・群馬の逆の読み方も）、上下線の反対側へは当たらないこと、
-点の規制が規制地点に一番近い区間に当たり（向きを持たない点は上下線の反対側にも、向きを持つ点は近い端から入る向きに）、道路網の外の
-道の方が近い点と離れた点は当たらないこと、規制の条件の組を畳まずに持つこと、履歴が前の行を残して都道府県・種類ごとの行を足し、一方通行の向きを OSM と比べた数を持ち、
+曲がる所の規制が交差点の入る区間から禁止の出る区間への曲がりに当たり、写せない形を理由ごとに数えること、
+点の規制が規制地点に一番近い区間に当たり（上下線の反対側にも）、道路網の外の道の方が近い点と離れた点は当たらないこと、
+規制の条件の組を畳まずに持つこと、履歴が前の行を残して都道府県・種類ごとの行を足し、一方通行の向きを OSM と比べた数を持ち、
 逆の多い都道府県を警告すること。
 
 ここで見ないもの:
 - 規制1件がいつ・誰に効くかの判断 → `test_traffic_regulation.py`
 - 線を区間の並びへ写す手順の細部 → `test_map_matching.py`
+- 曲がる所の規制の点の読み方の細部 → `test_turn_regulation_matching.py`
 """
 
 import logging
@@ -24,9 +26,8 @@ from shapely.geometry import LineString, Point, Polygon
 from app.batch import derive_topology, derive_traffic_regulations, derive_way_directions
 from app.batch.ingest import SourceRecord
 from app.domain.traffic_regulation import RegulationKind, RegulationPlace, RegulationShape, RegulationSlot
-from app.infrastructure.source_models import REGULATION_SHAPE_CODES
 from app.domain.tuning import REGULATION_EDGE_SHARE_ID
-from app.infrastructure.source_models import REGULATION_KIND_CODES
+from app.infrastructure.source_models import REGULATION_KIND_CODES, REGULATION_SHAPE_CODES
 from tests.source_ingest import ingest_records, stage_tuning, way_record
 from tests.tuning_fixture import TUNING
 
@@ -65,6 +66,28 @@ OSM_ONE_WAY = {"highway": "residential", "oneway": "yes"}
 TRAVEL_ALONG, TRAVEL_AGAINST = {"指定・禁止方向の別コード": "2"}, {"指定・禁止方向の別コード": "1"}
 #: 一方通行の向きが OSM と逆に読める都道府県と、配布の説明書の逆に向きを書く都道府県（群馬）。
 OTHER_PREFECTURE, REVERSED = "14", "11"
+#: 十字路の4本の道（どれも交差点から外へ向けて描く）と、交差点のノード・交差点の位置。
+TURN_SOUTH, TURN_NORTH, TURN_EAST, TURN_WEST = 31, 32, 33, 34
+JUNCTION_NODE, JUNCTION = 3000, (139.95, LAT)
+#: 交差点から南へ約15m（規制地点）・約5m（進入方向の点）の緯度の差と、西へ約15mの経度の差。
+SIGN_SOUTH, AHEAD_SOUTH, EXIT_WEST = 0.000135, 0.000045, 0.000166
+
+
+def _turn_arm(way_id: int) -> tuple[tuple[float, float], tuple[float, float]]:
+    """十字路の道`way_id`の両端（交差点から外へ）。"""
+    dx, dy = {TURN_SOUTH: (0, -1), TURN_NORTH: (0, 1), TURN_EAST: (1, 0), TURN_WEST: (-1, 0)}[way_id]
+    return JUNCTION, (JUNCTION[0] + dx * LENGTH, JUNCTION[1] + dy * LENGTH)
+
+
+def _coordinates(*points: tuple[float, float]) -> str:
+    return ";".join(f"{lon} {lat}" for lon, lat in points)
+
+
+def _turn(key: str, *exits: tuple[float, float]) -> SourceRecord:
+    """十字路の南の道の上の、北へ進む指定方向外進行禁止。`exits`は指定する方向の点。"""
+    lon, lat = JUNCTION
+    return _regulation(key, Point(lon, lat - SIGN_SOUTH), RegulationKind.TURN_PROHIBITION,
+                       **{"進入方向(座標)": _coordinates((lon, lat - AHEAD_SOUTH)), "指定する方向(座標)": _coordinates(*exits)})
 
 
 def _road(way_id: int) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -163,7 +186,8 @@ async def derived(derive_conn, derive_logs):
                           way_record(SIDEWALK, _south_of(BESIDE_SIDEWALK, SIDEWALK_GAP), [SIDEWALK * 10, SIDEWALK * 10 + 1],
                                      {"highway": "footway", "footway": "sidewalk"}),
                           way_record(FOOTBRIDGE, _south_of(BESIDE_FOOTBRIDGE, SIDEWALK_GAP), [FOOTBRIDGE * 10, FOOTBRIDGE * 10 + 1],
-                                     {"highway": "footway", "bridge": "yes"})],
+                                     {"highway": "footway", "bridge": "yes"})]
+        + [way_record(w, _turn_arm(w), [JUNCTION_NODE, JUNCTION_NODE + w]) for w in (TURN_SOUTH, TURN_NORTH, TURN_EAST, TURN_WEST)],
         conn=derive_conn)
     await derive_topology.derive(derive_conn)
     await derive_way_directions.derive(derive_conn, **stage_tuning("directions"))
@@ -202,6 +226,9 @@ async def derived(derive_conn, derive_logs):
         # 車道に沿う歩道橋の近くに引かれた通行止め。歩道橋は地上の別の道ではないので、車道に当たる。
         _regulation("near_footbridge", LineString(_south_of(BESIDE_FOOTBRIDGE, NEAR_SIDEWALK)), RegulationKind.TRAFFIC_CLOSURE),
         _regulation("outside", OUTSIDE),
+        # 十字路の左折のみと、指定する方向の点が道の無い北西を指す（写せない）規制。
+        _turn("turn_left_only", (JUNCTION[0] - EXIT_WEST, JUNCTION[1])),
+        _turn("turn_nowhere", (JUNCTION[0] - EXIT_WEST, JUNCTION[1] + EXIT_WEST * 0.8)),
         # 上下線の片側の近くの踏切の点。
         _regulation("crossing_point", _beside(DIVIDED, 0.5), RegulationKind.RAILWAY_CROSSING_CLOSURE),
         # 歩道の上の踏切の点。探す半径の中に道路網の道があっても、そこへは当てない。
@@ -227,7 +254,8 @@ async def derived(derive_conn, derive_logs):
 async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
     """向きを持たない規制は両向きに効き（`forward`が無い）、一方通行は走れる向きの逆にだけ効く（`forward`が真なら道の形の向き。線はどれも道の形の向きに引く）。
     上下線の片側に沿う一方通行は、反対の車線へは当たらない。"""
-    rows = await derived.fetch("SELECT osm_way_id, regulation_id, forward FROM edge_traffic_regulations")
+    rows = await derived.fetch(
+        f"SELECT osm_way_id, regulation_id, forward FROM edge_traffic_regulations WHERE place = '{RegulationPlace.EDGE.value}'")
 
     assert sorted(tuple(row) for row in rows) == sorted([
         (ALONG, "along", None), (INSIDE, "around", None), (INSIDE, "around_timed", None), (APART, "closed", None),
@@ -240,20 +268,31 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
         (TIMED_ONE_WAYS, "timed_west_morning", True), (TIMED_ONE_WAYS, "timed_west_night", True)])
 
 
+async def test_a_turn_regulation_reaches_turns_from_the_entry_into_the_prohibited_exits(derived):
+    """左折のみの規制は、南の道を交差点へ向かって（道の形の逆に）通って、北と東の道へ出る曲がりに当たる。"""
+    rows = await derived.fetch(
+        "SELECT osm_way_id, regulation_id, forward, exit_osm_way_id FROM edge_traffic_regulations"
+        f" WHERE place = '{RegulationPlace.TURN.value}'")
+
+    assert sorted(tuple(row) for row in rows) == [
+        (TURN_SOUTH, "turn_left_only", False, TURN_NORTH), (TURN_SOUTH, "turn_left_only", False, TURN_EAST)]
+
+
 async def test_each_regulation_keeps_its_kind_and_shape(derived):
-    """規制は種類と配布の形を持ち、読む側は種類ごとに材料の値を決める。当たりの行も規制の種類を持ち、今の種類はどれも区間に当たる。"""
+    """規制は種類と配布の形を持ち、読む側は種類ごとに材料の値を決める。当たりの行も規制の種類を持つ。"""
     regulations = {row["regulation_id"]: (row["kind"], row["shape"])
                    for row in await derived.fetch("SELECT regulation_id, kind, shape FROM traffic_regulations")}
     hit_kinds = {row["regulation_id"]: row["kind"] for row in await derived.fetch(
         "SELECT regulation_id, kind FROM edge_traffic_regulations WHERE regulation_id IN ('closed', 'one_way_along')")}
-    places = [row["place"] for row in await derived.fetch("SELECT DISTINCT place FROM edge_traffic_regulations")]
+    places = {row["place"] for row in await derived.fetch("SELECT DISTINCT place FROM edge_traffic_regulations")}
 
-    assert ([regulations[key] for key in ("along", "around", "closed", "one_way", "crossing_point")], hit_kinds, places) == (
+    assert ([regulations[key] for key in ("along", "around", "closed", "one_way", "turn_left_only", "crossing_point")],
+            hit_kinds, places) == (
         [(RegulationKind.PEDESTRIAN_ROAD.value, "line"), (RegulationKind.TRAFFIC_CLOSURE.value, "area"),
          (RegulationKind.TRAFFIC_CLOSURE.value, "line"), (RegulationKind.ONE_WAY.value, "line"),
-         (RegulationKind.RAILWAY_CROSSING_CLOSURE.value, "point")],
+         (RegulationKind.TURN_PROHIBITION.value, "point"), (RegulationKind.RAILWAY_CROSSING_CLOSURE.value, "point")],
         {"closed": RegulationKind.TRAFFIC_CLOSURE.value, "one_way_along": RegulationKind.ONE_WAY.value},
-        [RegulationPlace.EDGE.value])
+        {RegulationPlace.EDGE.value, RegulationPlace.TURN.value})
 
 
 async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
@@ -269,7 +308,8 @@ async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
 
 async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reached_no_edge(derived, derive_logs):
     """規制を都道府県・種類ごとに数え、どの区間にも当たらなかった規制（横切るだけ・道路網の外・走れる向きの読めない
-    一方通行・歩道の方が近い点）を写せなかった規制に数える。一方通行は、物理で両方向の道で OSM と同じ向き・逆の向きの数を持ち、逆の方が多い
+    一方通行・歩道の方が近い点・曲がる所の読めない規制）を写せなかった規制に数え、曲がる所の規制は写せなかった理由ごとにも数える。
+    一方通行は、物理で両方向の道で OSM と同じ向き・逆の向きの数を持ち、逆の方が多い
     都道府県を警告する（配布の向きの読み違いに気づく手がかり）。"""
     runs = await derived.fetch(
         "SELECT revision, prefecture, kind, regulations, unmatched FROM regulation_matching_runs ORDER BY revision, prefecture, kind")
@@ -278,7 +318,7 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
         " ORDER BY revision, prefecture, kind, measure")
     revision = await derived.fetchval("SELECT revision FROM derived_data_meta") + 1
     warnings = [record.getMessage() for record in derive_logs if record.levelno == logging.WARNING]
-    one_way = RegulationKind.ONE_WAY.value
+    one_way, turn = RegulationKind.ONE_WAY.value, RegulationKind.TURN_PROHIBITION.value
 
     assert ([tuple(row) for row in runs], [tuple(row) for row in counts], len(warnings), OTHER_PREFECTURE in warnings[0],
             PREFECTURE in warnings[0]) == ([
@@ -289,11 +329,15 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
         (revision, PREFECTURE, RegulationKind.RAILWAY_CROSSING_CLOSURE.value, 3, 2),
         (revision, PREFECTURE, RegulationKind.SLOW_PLACE.value, 1, 0),
         (revision, PREFECTURE, RegulationKind.TRAFFIC_CLOSURE.value, 5, 0),
+        (revision, PREFECTURE, turn, 2, 1),
         (revision, OTHER_PREFECTURE, one_way, 1, 0),
     ], [
         PREVIOUS_COUNT,
         (revision, REVERSED, one_way, "osm_opposite_ways", 0), (revision, REVERSED, one_way, "osm_same_ways", 0),
         (revision, PREFECTURE, one_way, "osm_opposite_ways", 0), (revision, PREFECTURE, one_way, "osm_same_ways", 1),
+        (revision, PREFECTURE, turn, "no_allowed_exit", 1), (revision, PREFECTURE, turn, "no_approach", 0),
+        (revision, PREFECTURE, turn, "no_heading", 0),
+        (revision, PREFECTURE, turn, "no_junction", 0), (revision, PREFECTURE, turn, "no_prohibited_exit", 0),
         (revision, OTHER_PREFECTURE, one_way, "osm_opposite_ways", 1), (revision, OTHER_PREFECTURE, one_way, "osm_same_ways", 0),
     ], 2, True, False)
 

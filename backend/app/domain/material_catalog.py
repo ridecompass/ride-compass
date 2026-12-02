@@ -33,6 +33,7 @@ from app.domain.tuning import (
 )
 from app.domain.traffic_regulation import (
     DIRECTED_REGULATION_KINDS,
+    EDGE_REGULATION_KINDS,
     REGULATION_SPECS,
     RegulationKind,
     RegulationShape,
@@ -564,7 +565,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
                 missing_semantics="definite",
             ),
         )
-        for kind, spec in REGULATION_SPECS.items()
+        for kind, spec in REGULATION_SPECS.items() if kind in EDGE_REGULATION_KINDS
     },
     "bicycle": _tag_fact_material(
         "bicycle", "自転車の通行", "自転車が通ってよいか（禁止・指定・許可等）。",

@@ -2,7 +2,7 @@
 探索のコスト、区間の表示が読む値を合成する`LegCostComposer`。
 
 入口は`LegCostComposer`（`compose`・`values_at_rows`・`missing_travel_data_share`・`to_full_row_order`・
-`lazy_row`）。材料の表は架空の材料で組む。
+`lazy_rows`）。材料の表は架空の材料で組む。
 
 ここで見ないもの:
 - 勾配・風・路面から速度を解く走行モデルそのもの → `test_cycling_speed.py`
@@ -219,7 +219,7 @@ def test_the_search_order_holds_only_the_segments_on_the_search_graph():
     leg = composer.compose("leg", 0.0, +1)
 
     assert leg.travel_seconds_lazy.tolist() == full[[2, 0]].tolist()
-    assert [composer.lazy_row(row) for row in range(3)] == [1, -1, 0]
+    assert composer.lazy_rows(np.arange(3)).tolist() == [1, -1, 0]
     restored = composer.to_full_row_order(leg.travel_seconds_lazy)
     assert restored[[0, 2]].tolist() == full[[0, 2]].tolist()
     assert np.isnan(restored[1])

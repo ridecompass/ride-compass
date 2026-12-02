@@ -460,6 +460,8 @@ class LegCostComposer:
         leg_start = offset_hours if direction > 0 else offset_hours - (duration_hours or 0.0)
         judgement = self._judgement(regulation_hours or self._leg_hours(leg_start, duration_hours, passage_hours))
         judged = judgement.key if judgement is not None else b""
+        # ビンの区間の費用は区間の避け方だけで決まるので、曲がる所の禁止を含まない鍵で使い回す。
+        cost_judged = judgement.cost_key if judgement is not None else b""
         if passage_hours is not None:
             key: tuple = ("passage", round(offset_hours, 3), direction, _array_digest(passage_hours), judged)
         else:
@@ -482,9 +484,9 @@ class LegCostComposer:
             bin_times = tuple(self.bin_time(leg_start + k * TIME_BIN_HOURS) for k in range(bin_count))
             bins = []
             for time in bin_times:
-                composed = self._bins.get((time, judged))
+                composed = self._bins.get((time, cost_judged))
                 if composed is None:
-                    composed = self._bins[(time, judged)] = self._compose_bin(time, judgement, steps_ms)
+                    composed = self._bins[(time, cost_judged)] = self._compose_bin(time, judgement, steps_ms)
                 else:
                     reused_bins += 1
                 bins.append(composed)
@@ -591,9 +593,9 @@ class LegCostComposer:
     def mid_lon(self) -> np.ndarray:
         return self._search_materials.mid_lon
 
-    def lazy_row(self, full_row: int) -> int:
-        """切り出した区間の順の行番号を、探索が使う行順（`cost_lazy`の並び）へ直す。"""
-        return int(self._full_row_index[full_row])
+    def lazy_rows(self, full_rows: np.ndarray) -> np.ndarray:
+        """切り出した区間の順の行番号（の配列）を、探索が使う行順（`cost_lazy`の並び）へ直す（探索用グラフに載らない行は-1）。"""
+        return self._full_row_index[np.asarray(full_rows, dtype=np.int64)]
 
     def missing_travel_data_share(self, rows: np.ndarray) -> float | None:
         """切り出した区間の順の行`rows`の距離のうち、所要時間の計算で値が欠けて埋めた長さの割合（埋め方は

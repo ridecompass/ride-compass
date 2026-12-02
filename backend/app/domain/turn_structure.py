@@ -10,7 +10,8 @@ from itertools import product
 
 import numpy as np
 
-from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, CsrGraphStructure, LazyRoadGraph
+from app.domain.geo import turn_deg
+from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, CsrGraphStructure, LazyRoadGraph, range_positions
 from app.domain.stop_events import (
     MOVEMENTS,
     REFERENCE_PASSAGES,
@@ -92,12 +93,20 @@ class TurnExpandedStructure:
 
     def entries_along(self, path: Sequence[int]) -> list[int | None]:
         """経路`path`（区間の番号の並び）の隣り合う区間の遷移が、遷移の列のどこにあるか（区間の数−1個）。遷移が無ければNone。"""
-        entries: list[int | None] = []
-        for previous, following in zip(path, path[1:]):
-            start = int(self.indptr[previous])
-            matches = np.flatnonzero(self.target_state[start:int(self.indptr[previous + 1])] == following)
-            entries.append(start + int(matches[0]) if len(matches) else None)
-        return entries
+        return [None if entry < 0 else int(entry) for entry in self.transitions_between(path[:-1], path[1:])]
+
+    def transitions_between(self, sources: Sequence[int] | np.ndarray, targets: Sequence[int] | np.ndarray) -> np.ndarray:
+        """状態`sources[i]`から`targets[i]`への遷移が、遷移の列のどこにあるか（無ければ-1。同じ行き先の遷移が2本あれば最初のもの）。"""
+        sources, targets = np.asarray(sources, dtype=np.int64), np.asarray(targets, dtype=np.int64)
+        start = np.asarray(self.indptr, dtype=np.int64)[sources]
+        count = np.asarray(self.indptr, dtype=np.int64)[sources + 1] - start
+        positions = range_positions(start, count)
+        owner = np.repeat(np.arange(len(sources)), count)
+        match = self.target_state[positions] == targets[owner]
+        found = np.full(len(sources), -1, dtype=np.int64)
+        matched, first = np.unique(owner[match], return_index=True)
+        found[matched] = positions[match][first]
+        return found
 
     def reverse_transitions(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """`(indptr, source_state, order)`を遷移の向きを反転した形で返す。`order`は後ろ向きの並びの各遷移が、前向きの
@@ -187,7 +196,7 @@ def build_turn_expanded_structure(
     )
     target_state = csr.entry_edge_index[entry_index].astype(np.int64)
     is_uturn = csr.indices[entry_index].astype(np.int64) == edge_from[source]
-    delta = (start_bearing_deg[target_state] - end_bearing_deg[source] + 180.0) % 360.0 - 180.0
+    delta = turn_deg(end_bearing_deg[source], start_bearing_deg[target_state])
     branch = node_branch_count[edge_to[source]] >= INTERSECTION_DEGREE_THRESHOLD
     wait_kind = _turn_kinds(delta, is_uturn, branch, spec)
 

@@ -156,6 +156,12 @@ class RoadNetwork:
     regulation_slot_count: np.ndarray  # int16、行数は規制の数
     regulation_slot_values: np.ndarray  # (組, 欄) int16
     regulation_kind: np.ndarray  # int8、行数は規制の数（`domain/traffic_regulation.py: REGULATION_KINDS`の番号）
+    # 曲がる所に当たった交通規制。当たりごとに、入る区間の鍵（`edge_key`）と入る向き、出る区間の鍵、規制の番号。区間の行は、入る
+    # 行の終わりのノードから出る、出る区間の行（`domain/timed_regulations.py: turn_rows`）。
+    regulation_turn_entry_key: NDArray[np.int64]
+    regulation_turn_entry_forward: NDArray[np.bool_]
+    regulation_turn_exit_key: NDArray[np.int64]
+    regulation_turn_index: NDArray[np.int32]
 
     # 場所の升目（`domain/place_cells.py`）ごとの区間の行の範囲。升目の鍵の昇順で、外接矩形の入る升目が同じ道の行は
     # `[place_cell_start, place_cell_start + place_cell_count)`に続いて並ぶ。
@@ -186,7 +192,9 @@ class RoadNetwork:
             if len(first) and int(np.max(first + number)) > len(getattr(self, points)):
                 wrong[start] = len(getattr(self, points))
         for name, same_as in (("profile_position", "profile_elevation_m"), ("shape_lat_e7", "shape_lon_e7"),
-                              ("span_grade", "span_length_m"), ("regulation_kind", "regulation_slot_count")):
+                              ("span_grade", "span_length_m"), ("regulation_kind", "regulation_slot_count"),
+                              *((name, "regulation_turn_index") for name in (
+                                  "regulation_turn_entry_key", "regulation_turn_entry_forward", "regulation_turn_exit_key"))):
             if len(getattr(self, name)) != len(getattr(self, same_as)):
                 wrong[name] = len(getattr(self, name))
         wrong_columns = {

@@ -59,6 +59,7 @@ from app.services.road_graph_context import (
     slice_row_of,
     network_row_of,
     lean_edge,
+    prohibited_turns_along,
     reverse_edge_index,
 )
 
@@ -200,17 +201,17 @@ def _build_best_candidate(
     chosen = _trace(context, edges_in_path, path, traced.leg_of_edge, traced.waypoint_offsets)
     elevation_by_edge = _elevation_by_edge(context, edges_in_path, path)
     reversed_path = _reverse_traced_edges(path, context) if traced.reversible else None
-    # 逆回りはレグを振り直すので、順回りで通れる区間が、逆回りの時間帯では交通規制で通れないことがある。通れない区間を含む
-    # 逆回りは作らない（無限大の所要で時刻をたどれない）。
-    if reversed_path is not None and not all(
-        np.isfinite(context.legs[leg].cost_lazy[index])
-        for index, leg in zip(reversed_path[1], reverse_leg_assignment(traced.leg_of_edge), strict=True)
-    ):
+    # 逆回りはレグを振り直し、曲がる向きも逆になるので、順回りで通れる区間・曲がりが、逆回りでは交通規制で通れないことがある。
+    # 通れない区間（無限大の所要で時刻をたどれない）か禁止の曲がりを含む逆回りは作らない。
+    reverse_legs = reverse_leg_assignment(traced.leg_of_edge)
+    if reversed_path is not None and (not all(
+        np.isfinite(context.legs[leg].cost_lazy[index]) for index, leg in zip(reversed_path[1], reverse_legs, strict=True)
+    ) or prohibited_turns_along(context, reversed_path[1], reverse_legs) > 0):
         reversed_path = None
     if reversed_path is not None:
         reverse_edges, reverse_path = reversed_path
         reverse = _trace(
-            context, reverse_edges, reverse_path, reverse_leg_assignment(traced.leg_of_edge),
+            context, reverse_edges, reverse_path, reverse_legs,
             # 逆に回ると、経由地より前の区間は経由地より後の区間になる。
             [len(path) - offset for offset in traced.waypoint_offsets],
         )

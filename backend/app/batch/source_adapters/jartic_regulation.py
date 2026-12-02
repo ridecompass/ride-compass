@@ -10,8 +10,8 @@
 1つの規制を1行にし、鍵はユニークキー（全国で一意）、列は配布のまま全部を`attrs`へ入れる。列の意味は配布元の説明書
 （拡張版標準フォーマット）が持つ。落とすのは、共通規制種別コードが種類の読み替え（`infrastructure/source_models.py: REGULATION_KIND_CODES`）に無い規制と、
 配布の形が種類の宣言（`domain/traffic_regulation.py: RegulationSpec.shapes`）に無い規制と、形が取込の範囲（`target.bbox`）の枠に
-掛からない規制と、形が読めない規制（点が2つに満たない線・面に直すと面が残らない面）。読めない形は区間へ当てられないので、取込を止めずに
-飛ばし、件数と鍵を警告に出す（止めると、読める規制まで全部入らない）。
+掛からない規制と、形が読めない規制（点が2つに満たない線・面に直すと面が残らない面・進入方向か指定する方向の座標を持たない曲がる所の規制）。宣言に無い形と読めない形は区間へ当てられないので、取込を止めずに
+飛ばし、件数と鍵を警告に出す（止めると、読める規制まで全部入らない。宣言に無い形を数えると、宣言へ形を足すかを決められる）。
 """
 
 import logging
@@ -30,8 +30,8 @@ from app.batch.source_adapters.abr import RangeInputs, range_inputs
 from app.batch.source_adapters.zip_csv import read_zip_csv
 from app.batch.source_profile import SourceProfile, SourceSpec
 from app.infrastructure import data_paths
-from app.domain.traffic_regulation import REGULATION_SPECS, RegulationShape
-from app.infrastructure.source_models import REGULATION_KIND_CODES, REGULATION_SHAPE_CODES
+from app.domain.traffic_regulation import REGULATION_SPECS, RegulationPlace, RegulationShape
+from app.infrastructure.source_models import JARTIC_TURN_COORDINATE_COLUMNS, REGULATION_KIND_CODES, REGULATION_SHAPE_CODES, jartic_points
 
 DATA_DIR = data_paths.DATA_DIR / "jartic"
 
@@ -66,7 +66,7 @@ def _regulation_shape(shape: RegulationShape, coordinates: str) -> BaseGeometry:
     配布の面には自分と交わる多角形があり、そのままでは空間の演算が例外になるので、面に直して面の部分だけを残す。
     形にならない座標は`ValueError`。
     """
-    points = [tuple(float(value) for value in point.split()) for point in coordinates.split(";")]
+    points = jartic_points(coordinates)
     if shape is RegulationShape.POINT:
         [point] = points
         return Point(point)
@@ -114,9 +114,14 @@ async def read_jartic_regulations(spec: SourceSpec, profile: SourceProfile, inpu
         for row in read_zip_csv(path, ENCODING):
             kind = REGULATION_KIND_CODES.get(row["共通規制種別コード"])
             shape = REGULATION_SHAPE_CODES.get(row["点・線・面コード"])
-            if kind is None or shape is None or shape not in REGULATION_SPECS[kind].shapes:
+            if kind is None:
                 continue
             try:
+                if shape is None or shape not in REGULATION_SPECS[kind].shapes:
+                    raise ValueError(f"形（点・線・面コード {row['点・線・面コード']}）が種類の宣言に無い")
+                if REGULATION_SPECS[kind].place is RegulationPlace.TURN and not all(
+                        jartic_points(row.get(column) or "") for column in JARTIC_TURN_COORDINATE_COLUMNS):
+                    raise ValueError("進入方向か指定する方向の座標が無い")
                 geometry = _regulation_shape(shape, row["規制場所の経度緯度"])
             except (ValueError, shapely.errors.GEOSException) as exc:
                 unreadable.setdefault(f"{row['共通規制種別コード']}: {exc}", []).append(row[_KEY_COLUMN])

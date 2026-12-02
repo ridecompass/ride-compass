@@ -14,6 +14,7 @@
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ（HTTPの入口のテストと共有）。
 """
 
+import dataclasses
 import logging
 import math
 import re
@@ -175,6 +176,58 @@ async def test_a_directed_regulation_closes_only_the_direction_it_applies_to(
 
     assert candidates
     assert any(way in middle and not forward for c in candidates for way, _, forward in edges_of(c)) == rides_down_the_middle
+
+
+#: 中央の縦の道（南の半分201・北の半分204）。
+MIDDLE_SOUTH, MIDDLE_NORTH = 201, 204
+
+
+def _straight_through_the_center_prohibited(slot: RegulationSlot) -> RoadNetwork:
+    """中央の交差点で、南から入って北へ直進する曲がりだけを`slot`の間禁じる規制（指定方向外進行禁止）を持つ格子。南の道そのものも
+    北の道そのものも塞がない（区間の規制にすると、曲がって抜ける経路まで消える）。"""
+    return grid_network(regulations=dataclasses.replace(
+        NetworkRegulations.none(), regulation_count=1,
+        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
+        slot_regulation=np.array([0]), slot_values=np.array([slot.as_values()], dtype=np.int16),
+        turns=np.array([[MIDDLE_SOUTH, 0, 1, MIDDLE_NORTH, 0, 0]])))
+
+
+_STRAIGHT_THROUGH_THE_CENTER = (edge_id_of(MIDDLE_SOUTH, 0, True), edge_id_of(MIDDLE_NORTH, 0, True))
+
+
+@pytest.mark.parametrize("waypoints", [
+    pytest.param([], id="経由地なし"),
+    # 経由地の前後のレグは別々に探すので、つなぎ目の曲がりも照らさないと、前のレグが入った向きから禁止の向きへ走り出す。
+    pytest.param([CENTER], id="禁止の交差点に経由地"),
+])
+@pytest.mark.parametrize(("slot", "rides_straight"), [
+    pytest.param(RegulationSlot(True), False, id="一日中自転車も対象なら、禁じた曲がりを通らない"),
+    pytest.param(RegulationSlot(True, hours_from=12 * 60, hours_to=13 * 60), True, id="時間帯の外なら通る"),
+    pytest.param(RegulationSlot(False), True, id="自転車を除く規制なら通る"),
+])
+async def test_a_turn_regulation_closes_the_prohibited_turn_while_it_applies_to_bicycles(
+        engine_over, waypoints, slot, rides_straight):
+    """南→北の目的地ルートは、規制が効く間は中央の交差点を直進せず回り道をし、効かない間は一番短い直進を通る。"""
+    generator = engine_over(_straight_through_the_center_prohibited(slot))
+
+    candidates = (await generator.generate_via_waypoints(
+        at(NODE_OF[0, 1]), [at(node) for node in waypoints], destination=at(NODE_OF[2, 1]), max_routes=3,
+        start_time=DEPARTURE)).candidates
+
+    assert candidates
+    for candidate in candidates:
+        assert_connected(candidate, NODE_OF[0, 1], NODE_OF[2, 1])
+    straight = list(_STRAIGHT_THROUGH_THE_CENTER)
+    assert any(c.edge_ids[i:i + 2] == straight for c in candidates for i in range(len(c.edge_ids))) == rides_straight
+
+
+async def test_a_spliced_route_through_a_prohibited_turn_is_refused(engine_over):
+    """乗り換えでつないだ経路の継ぎ目が禁止の曲がりなら、通れる経路として所要時間を付けて返さない。"""
+    generator = engine_over(_straight_through_the_center_prohibited(RegulationSlot(True)))
+
+    assert (await generator.generate_spliced_route(
+        at(NODE_OF[0, 1]), FixedPoints(waypoints=[], destination=at(NODE_OF[2, 1])), _STRAIGHT_THROUGH_THE_CENTER,
+        start_time=DEPARTURE)).candidates == []
 
 
 async def test_motorway_is_never_used_even_when_short(engine_over):
@@ -596,6 +649,26 @@ async def test_a_loop_is_ridden_the_easier_way_round_only_when_that_keeps_the_pl
         node_point(RING, 1), [node_point(RING, point) for point in waypoints], destination=None, max_routes=1, start_time=DEPARTURE)).candidates
 
     assert [candidate.node_ids for candidate in candidates] == [[node_key(n) for n in expected]]
+
+
+async def test_a_loop_is_not_ridden_the_other_way_round_through_a_prohibited_turn(engine_over):
+    """逆回りは曲がる向きも逆になる。Wだけを置いた周回の易しい逆回り（O→南西→W→A→O）が、北東の角（4→W）で禁止の曲がりを
+    通るなら、置いた向きのまま回る——順回りの曲がりだけを照らすと、禁止の曲がりを通る周回を出す。"""
+    regulations = dataclasses.replace(
+        NetworkRegulations.none(), regulation_count=1,
+        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
+        slot_regulation=np.array([0]), slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16),
+        turns=np.array([[4, 0, 0, 3, 0, 0]]))
+    ring = road_network(
+        {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6), 6: (6, 1)}, RING_COORDINATES, bad_forward_ways={1, 2},
+        regulations=regulations,
+    )
+    generator = engine_over(ring, avoid_weight=1.0)
+
+    candidates = (await generator.generate_via_waypoints(
+        node_point(ring, 1), [node_point(ring, 3)], destination=None, max_routes=1, start_time=DEPARTURE)).candidates
+
+    assert [candidate.node_ids for candidate in candidates] == [[node_key(n) for n in [1, 2, 3, 4, 5, 6, 1]]]
 
 
 async def test_a_loop_ridden_the_other_way_round_keeps_the_elevation_of_its_line(engine_over):

@@ -142,6 +142,11 @@ def compass_degrees(bearing_deg: float) -> int:
     return math.floor(bearing_deg + 0.5) % 360
 
 
+def turn_deg[T: (float, np.ndarray)](from_deg: T, to_deg: T) -> T:
+    """向き`from_deg`から向き`to_deg`へ回る角度（度。時計回りが正で -180 以上 180 未満）。配列は要素ごとに求める。"""
+    return (to_deg - from_deg + 180.0) % 360.0 - 180.0
+
+
 def bearing_between(origin: LatLon, destination: LatLon) -> float:
     """originからdestinationを見た初期方位角（0=北、時計回り、0-360）を球面三角法で求める。
 
