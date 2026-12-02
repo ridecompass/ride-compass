@@ -34,7 +34,7 @@ from app.domain.accident import PartyType
 from app.domain.material_sql import sql_literals
 from app.domain.place_search import PlaceMatchLevel
 from app.domain.traffic import NOT_GROUND_LINE_TAGS, NOT_SEPARATE_GROUND_HIGHWAYS, ROAD_PART_FOOTWAYS, route_network_way_sql
-from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, OTHER_DAYS, RegulationKind, RegulationSlot
+from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, OTHER_DAYS, RegulationKind, RegulationShape, RegulationSlot
 from app.infrastructure.orm_base import Base
 
 
@@ -438,7 +438,13 @@ REGULATION_KIND_CODES: dict[str, RegulationKind] = {
     "5": RegulationKind.TRAFFIC_CLOSURE,
     "8": RegulationKind.TRAFFIC_CLOSURE,
     "11": RegulationKind.ONE_WAY,
+    "7": RegulationKind.RAILWAY_CROSSING_CLOSURE,
+    "61": RegulationKind.SLOW_PLACE,
+    "13": RegulationKind.NO_ENTRY,
 }
+#: 交通規制の点・線・面コード → 配布の形。
+REGULATION_SHAPE_CODES: dict[str, RegulationShape] = {
+    "1": RegulationShape.POINT, "2": RegulationShape.LINE, "3": RegulationShape.AREA}
 
 #: 「指定・禁止方向の別コード」を説明書の逆に読む都道府県（配布の CSV の列「都道府県コード」。警察の番号で、配布の一覧の ID の
 #: JIS の都道府県コードとは違う——群馬は 11、埼玉は 12）。説明書では 1（禁止）は点の並びの逆が走れる向き、
@@ -495,14 +501,15 @@ _DORMANT_CLOSURE_SQL = " AND ".join([
 ])
 
 
-#: JARTIC の交通規制（1件=1つの規制の線か面）。`kind`は共通規制種別コード、`is_area`は面の規制か、`prefecture`は配布の都道府県コード、
+#: JARTIC の交通規制（1件=1つの規制の点・線・面）。`kind`は共通規制種別コード、`shape`は配布の形（`RegulationShape`の値）、`prefecture`は配布の都道府県コード、
 #: `travel_along`は向きを持つ規制の走れる向きが線の点の並びの向きか（逆なら偽、別コードが読めなければ値が無い）、`slots`は条件の組の
 #: jsonb の配列（組ごとに`_JARTIC_SLOT_COLUMNS`と`_JARTIC_VEHICLE_COLUMNS`の名前の欄を持ち、空の欄は空文字列。
 #: `regulation_slots`が値へ読み替える）。配布の CSV の列の名前はここだけが名指す。
 #: 普段は効かない通行止めの書き方（`_DORMANT_CLOSURE_SQL`）の規制は出さない。
 JARTIC_REGULATIONS_SOURCE_SQL = (
     "(SELECT natural_key AS regulation_id, attrs->>'共通規制種別コード' AS kind,"
-    " attrs->>'点・線・面コード' = '3' AS is_area,"
+    " (CASE attrs->>'点・線・面コード' {} END) AS shape,".format(
+        " ".join(f"WHEN '{code}' THEN '{shape.value}'" for code, shape in REGULATION_SHAPE_CODES.items())) +
     " attrs->>'都道府県コード' AS prefecture,"
     f" {_TRAVEL_ALONG_SQL} AS travel_along,"
     f" jsonb_build_array({', '.join(_jartic_slot_sql(i) for i in _JARTIC_SLOTS)}) AS slots, geom"

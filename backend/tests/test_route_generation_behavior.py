@@ -29,7 +29,7 @@ from app.domain.road_conditions import TRUE_FACT_VALUE, ConditionTerm
 from app.domain.road_network import RoadNetwork
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
 from app.domain.route import Coordinates
-from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
+from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.cost_axes_fixture import cost_axes, cost_axes_declared
 from app.domain.road_classes import AvoidanceClassification
@@ -153,17 +153,18 @@ async def test_oneway_road_is_never_driven_against_its_direction(engine_over):
         assert not [way for way, _, forward in edges_of(candidate) if way in oneway and not forward]
 
 
+@pytest.mark.parametrize("kind", sorted(DIRECTED_REGULATION_KINDS))
 @pytest.mark.parametrize(("blocked_forward", "rides_down_the_middle"), [
-    pytest.param(False, False, id="北→南を塞ぐ一方通行なら、その向きに通らない"),
-    pytest.param(True, True, id="南→北を塞ぐ一方通行なら、北→南には通れる"),
+    pytest.param(False, False, id="北→南を塞ぐ規制なら、その向きに通らない"),
+    pytest.param(True, True, id="南→北を塞ぐ規制なら、北→南には通れる"),
 ])
-async def test_a_one_way_regulation_closes_only_the_direction_it_applies_to(
-        engine_over, blocked_forward, rides_down_the_middle):
-    """OSM では両方向の中央の縦の道に、一日中自転車も対象の一方通行の規制が片向きだけに当たる。北→南の目的地ルートは、塞がれた
+async def test_a_directed_regulation_closes_only_the_direction_it_applies_to(
+        engine_over, kind, blocked_forward, rides_down_the_middle):
+    """OSM では両方向の中央の縦の道に、一日中自転車も対象の向きを持つ規制が片向きだけに当たる。北→南の目的地ルートは、塞がれた
     向きにだけ通らない——両向きを塞ぐと、規制の向きに走れる道まで経路から消える。"""
     middle = {201, 204}
     regulations = NetworkRegulations(
-        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.ONE_WAY)),
+        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(kind)),
         hit_way=np.array(sorted(middle)), hit_segment=np.zeros(2, dtype=int), hit_regulation=np.zeros(2, dtype=int),
         hit_forward=np.full(2, int(blocked_forward)), slot_regulation=np.array([0]),
         slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16))

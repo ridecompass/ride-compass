@@ -46,6 +46,12 @@ class RegulationKind(StrEnum):
     #: 一方通行。走れる向きの逆の向きに通るときにだけ効く。自転車も対象の組が効けばその向きは自転車も禁止。自転車を除く組は
     #: 自転車に関わらない。
     ONE_WAY = "one_way"
+    #: 踏切道の車両通行禁止。自転車も対象の組が効けば自転車も禁止。
+    RAILWAY_CROSSING_CLOSURE = "railway_crossing_closure"
+    #: 徐行しなければならない場所。自転車も対象の組が効けば自転車も徐行する。
+    SLOW_PLACE = "slow_place"
+    #: 車両進入禁止。規制地点に近い道の端から道へ入る向きに通るときにだけ効く。自転車も対象の組が効けばその向きは自転車も禁止。
+    NO_ENTRY = "no_entry"
 
 
 #: 道路網の配列の`regulation_kind`の番号の並び。
@@ -60,6 +66,14 @@ class RegulationPlace(StrEnum):
     EDGE_END = "edge_end"
     #: 入る区間から出る区間へ曲がるとき。
     TURN = "turn"
+
+
+class RegulationShape(StrEnum):
+    """配布の規制の形（`traffic_regulations.shape`）。"""
+
+    POINT = "point"
+    LINE = "line"
+    AREA = "area"
 
 
 #: 区分の材料の値。その時刻に効いている規制が普通自転車も対象か。
@@ -79,22 +93,37 @@ class RegulationSpec:
     place: RegulationPlace
     #: 区間の片方の向きにだけ効くか。区間の終わり・曲がる所は向きのある区間に当たるので、いつも向きを持つ。
     directed: bool
+    #: 取り込んで写す配布の形。ほかの形の規制は取り込まない。
+    shapes: frozenset[RegulationShape]
 
     def __post_init__(self) -> None:
         if self.place is not RegulationPlace.EDGE and not self.directed:
             raise ValueError(f"区間の終わり・曲がる所に当たる規制は向きを持つ: {self.label}")
+        if self.directed and RegulationShape.AREA in self.shapes:
+            raise ValueError(f"面は向きを持たないので、向きを持つ規制の形にならない: {self.label}")
 
 
+#: 線と面。
+_LINE_AREA = frozenset({RegulationShape.LINE, RegulationShape.AREA})
 #: 規制の種類の宣言（正本）。
 REGULATION_SPECS: dict[RegulationKind, RegulationSpec] = {
     RegulationKind.PEDESTRIAN_ROAD: RegulationSpec(
         "歩行者用道路",
         {BICYCLE_PROHIBITED: "規制中（自転車も通れない）", BICYCLE_EXCEPTED: "規制中（自転車は徐行で通れる）"},
-        RegulationPlace.EDGE, directed=False),
+        RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.TRAFFIC_CLOSURE: RegulationSpec(
-        "通行止め", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False),
+        "通行止め", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.ONE_WAY: RegulationSpec(
-        "一方通行", {BICYCLE_PROHIBITED: "規制中（自転車もこの向きに通れない）"}, RegulationPlace.EDGE, directed=True),
+        "一方通行", {BICYCLE_PROHIBITED: "規制中（自転車もこの向きに通れない）"}, RegulationPlace.EDGE, directed=True,
+        shapes=frozenset({RegulationShape.LINE})),
+    RegulationKind.RAILWAY_CROSSING_CLOSURE: RegulationSpec(
+        "踏切の車両通行禁止", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False,
+        shapes=frozenset({RegulationShape.POINT, *_LINE_AREA})),
+    RegulationKind.SLOW_PLACE: RegulationSpec(
+        "徐行場所", {BICYCLE_PROHIBITED: "規制中（自転車も徐行する）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
+    RegulationKind.NO_ENTRY: RegulationSpec(
+        "車両進入禁止", {BICYCLE_PROHIBITED: "規制中（自転車もこの向きに入れない）"}, RegulationPlace.EDGE, directed=True,
+        shapes=frozenset({RegulationShape.POINT})),
 }
 #: 区間の片方の向きにだけ効く種類。ほかの種類は両向きに効く。
 DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset(
@@ -102,14 +131,6 @@ DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset(
 #: 道路網の配列が持つ、種類ごとの材料の語彙（0は値なし）。
 REGULATION_VOCABS: dict[RegulationKind, tuple[str | None, ...]] = {
     kind: (None, *spec.values) for kind, spec in REGULATION_SPECS.items()}
-
-class RegulationShape(StrEnum):
-    """配布の規制の形（`traffic_regulations.shape`）。"""
-
-    POINT = "point"
-    LINE = "line"
-    AREA = "area"
-
 
 class MatchingMeasure(StrEnum):
     """照合の履歴で、種類ごとに数える物（`regulation_matching_counts.measure`）。"""
