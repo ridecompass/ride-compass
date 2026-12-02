@@ -14,7 +14,13 @@
 
 from typing import NamedTuple
 
-from app.domain.material_catalog import ONE_WAY_REGULATION, PEDESTRIAN_ROAD, TRAFFIC_CLOSURE
+from app.domain.material_catalog import (
+    ONE_WAY_REGULATION,
+    PEDESTRIAN_ROAD,
+    RAILWAY_CROSSING_CLOSURE,
+    SLOW_PLACE,
+    TRAFFIC_CLOSURE,
+)
 from app.domain.road_conditions import Condition, ConditionTerm
 from app.domain.traffic_regulation import BICYCLE_EXCEPTED, BICYCLE_PROHIBITED
 
@@ -60,6 +66,11 @@ PROHIBITED_RULES: dict[str, LegalRule] = {
         "警察の交通規制で通行が止められた道[通行禁止・車両通行止め等]で、自転車も通れない時間。その時間に通る見込みなら、いつも経路から外します。",
         [_fact_is(TRAFFIC_CLOSURE, BICYCLE_PROHIBITED)],
     ),
+    "railway_crossing_closure": LegalRule(
+        "踏切の車両通行禁止[自転車も通れない時間]",
+        "警察の交通規制で車両の通行が禁止された踏切で、自転車も通れない時間。その時間に通る見込みなら、いつも経路から外します。",
+        [_fact_is(RAILWAY_CROSSING_CLOSURE, BICYCLE_PROHIBITED)],
+    ),
 }
 
 #: 向きの通行禁止: 区間を片方の向きに走ってはいけない道。その向きの区間の行に当たる（材料は向きを持つ規制の種類のもの）。
@@ -81,6 +92,14 @@ SLOW_RULES: dict[str, SlowRule] = {
             [_fact_is(PEDESTRIAN_ROAD, BICYCLE_EXCEPTED)],
         ),
         "avoid",
+    ),
+    "slow_place": SlowRule(
+        LegalRule(
+            "徐行場所[自転車も徐行の時間]",
+            "警察の交通規制で徐行しなければならない場所で、自転車も対象の時間。",
+            [_fact_is(SLOW_PLACE, BICYCLE_PROHIBITED)],
+        ),
+        "slight_avoid",
     ),
 }
 
