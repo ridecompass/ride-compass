@@ -99,9 +99,10 @@ class RegulationSpec:
             raise ValueError(f"区間の終わり・曲がる所に当たる規制は向きを持つ: {self.label}")
         if self.directed and RegulationShape.AREA in self.shapes:
             raise ValueError(f"面は向きを持たないので、向きを持つ規制の形にならない: {self.label}")
-        if self.directed and RegulationShape.POINT in self.shapes:
-            # 点の規制地点が道のどこを指し、どちらの向きに効くかは、種類ごとに配布と実物で確かめてから読み方を決める。
-            raise ValueError(f"向きを持つ点の規制の読み方は決まっていない: {self.label}")
+        if self.place is RegulationPlace.EDGE and self.directed and RegulationShape.POINT in self.shapes:
+            # 区間に当たる点は向きを配布に持たない（規制地点が道のどこを指し、どちらの向きに効くかを推すしかない）。推し方は
+            # 種類ごとに配布と実物で確かめてから決める。
+            raise ValueError(f"区間に当たる向きを持つ点の規制の読み方は決まっていない: {self.label}")
 
 
 #: 線と面。
