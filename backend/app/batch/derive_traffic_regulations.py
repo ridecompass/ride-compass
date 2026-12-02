@@ -236,7 +236,7 @@ def _both_ways_closed(hits: Sequence[tuple[int, int, str, bool | None]],
     for along, against in by_edge.values():
         closed = False
         # 組の鍵は向きによらない並びにする（形の向きが逆の道を2本またぐ規制の組を、1組として数える）。
-        for pair in {tuple(sorted((a, b))) for a in along for b in against}:
+        for pair in {(a, b) if a < b else (b, a) for a in along for b in against}:
             if pair not in together:
                 together[pair] = bicycles_together(tuple(slots[pair[0]]), tuple(slots[pair[1]]))
             closed |= together[pair]
