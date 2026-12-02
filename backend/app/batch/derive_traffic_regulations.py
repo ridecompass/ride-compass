@@ -82,6 +82,11 @@ _OSM_DIRECTION_MEASURES = (MatchingMeasure.OSM_SAME_WAYS, MatchingMeasure.OSM_OP
 #: 規制1件を写した結果（どこかへ写せたか, 形のずれ（m。線は写した線の形のずれ、点は区間までの距離。面には無い））。
 type _Found = tuple[bool, float | None]
 
+#: 向きを持つ点の規制で、一番近い区間と2番目に近い区間の距離の差がこれ未満なら、どちらの区間の規制かを決められないので当てない（m）。
+#: 交差点の点の上の規制地点は、そこに集まる区間がどれも同じ距離になる（向きを近い端から推すので、違う区間を選ぶと規制の無い道へ入る
+#: 向きを塞ぐ）。
+_POINT_TIE_M = 0.5
+
 #: 前の作り直しまでの行を残す履歴の表。
 _HISTORY_TABLES = ("regulation_matching_runs", "regulation_matching_counts")
 
@@ -100,17 +105,20 @@ SELECT ST_AsBinary(w.geom) AS wkb
 FROM {OFF_NETWORK_WAYS_SQL} w WHERE w.geom && ST_MakeEnvelope($1, $2, $3, $4, 4326)
 """
 
-#: 点の規制（`$1`）が当たる区間と効く向きと、規制地点から区間までの距離（地上の m）。区間は、規制地点から`$3`（m）の中で一番近い
-#: 区間で、道路網の外の道の方が近ければ当てない。`$2`の向きを持つ規制は、区間の始点が終点より規制地点に近ければ区間の形の向きに効く。
-#: `$4`は`$3`を覆う度の幅（前置フィルタ）。
+#: 点の規制（`$1`）が当たる区間と効く向きと、規制地点から区間までの距離・2番目に近い区間までの距離（地上の m。無ければ NULL）。
+#: 区間は、規制地点から`$3`（m）の中で一番近い区間で、道路網の外の道の方が近ければ当てない。`$2`の向きを持つ規制は、区間の始点が
+#: 終点より規制地点に近ければ区間の形の向きに、遠ければ逆の向きに効き、同じ距離なら向きが無い（NULL）。`$4`は`$3`を覆う度の幅（前置フィルタ）。
 _POINT_HITS_SQL = f"""
-SELECT p.regulation_id, e.osm_way_id, e.segment_index, e.distance AS distance_m,
-       CASE WHEN p.regulation_id = ANY($2::text[])
-            THEN ST_Distance(ST_StartPoint(e.geom)::geography, p.geom::geography)
-                 < ST_Distance(ST_EndPoint(e.geom)::geography, p.geom::geography) END AS forward
+SELECT p.regulation_id, e.osm_way_id, e.segment_index, e.distance AS distance_m, e.next_distance AS next_distance_m,
+       CASE WHEN p.regulation_id = ANY($2::text[]) THEN
+            CASE sign(ST_Distance(ST_EndPoint(e.geom)::geography, p.geom::geography)
+                      - ST_Distance(ST_StartPoint(e.geom)::geography, p.geom::geography))
+                 WHEN 1 THEN true WHEN -1 THEN false END END AS forward
 FROM {JARTIC_REGULATIONS_SOURCE_SQL} p
 CROSS JOIN LATERAL (
-  SELECT e.osm_way_id, e.segment_index, e.geom, ST_Distance(e.geom::geography, p.geom::geography) AS distance
+  SELECT e.osm_way_id, e.segment_index, e.geom, ST_Distance(e.geom::geography, p.geom::geography) AS distance,
+         lead(ST_Distance(e.geom::geography, p.geom::geography))
+           OVER (ORDER BY ST_Distance(e.geom::geography, p.geom::geography), e.osm_way_id, e.segment_index) AS next_distance
   FROM road_edges e WHERE e.geom && ST_Expand(p.geom, $4)
   ORDER BY distance, e.osm_way_id, e.segment_index LIMIT 1) e
 WHERE p.regulation_id = ANY($1::text[]) AND e.distance <= $3
@@ -134,15 +142,16 @@ JOIN road_edges e ON e.geom && a.geom
 WHERE ST_Length(ST_Intersection(e.geom, a.geom)::geography) >= $1 * e.distance_m
 """
 
-#: 向きを持つ線が写った、物理で両方向の道のうち OSM の車の通行方向が一方向の道について、規制と道の組ごとに、線の走れる向きが
+#: 向きを持つ線（点の規制は推した向きなので比べない）が写った、物理で両方向の道のうち OSM の車の通行方向が一方向の道について、規制と道の組ごとに、線の走れる向きが
 #: OSM と同じか。道の向きは、区間の長さで重みを付けた多数で決め、同じ重みなら比べない。
 _OSM_COMPARE_SQL = f"""
 WITH pair AS (
   SELECT h.regulation_id, h.osm_way_id, sum(e.distance_m * CASE WHEN h.forward THEN -1 ELSE 1 END) AS along
   FROM _line_hits h
+  JOIN traffic_regulations t USING (regulation_id)
   JOIN road_edges e USING (osm_way_id, segment_index)
   JOIN way_directions d USING (osm_way_id)
-  WHERE h.forward IS NOT NULL AND NOT {one_way_sql("d.direction")}
+  WHERE h.forward IS NOT NULL AND t.shape = '{RegulationShape.LINE.value}' AND NOT {one_way_sql("d.direction")}
   GROUP BY h.regulation_id, h.osm_way_id)
 SELECT p.regulation_id, (p.along > 0) = (v.direction <> '{DIRECTION_BACKWARD}') AS same
 FROM pair p
@@ -253,7 +262,11 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
     点の規制は、探す半径`match_radius_m`の中の区間へ当てる。
     上下線の反対側は、上下線の判定と同じ相方の条件（距離と向きの差は較正値`divided.*`）で引く。"""
     started = time.perf_counter()
-    regulations = await conn.fetch(_READ_SQL, list(REGULATION_KIND_CODES))
+    read = await conn.fetch(_READ_SQL, list(REGULATION_KIND_CODES))
+    # 宣言の形に無い規制（宣言を変える前の取込が採った形）は写さない。写すと、種類の表に無い場所・向きの当たりができる。
+    regulations = [row for row in read if row["shape"] in REGULATION_SPECS[REGULATION_KIND_CODES[row["code"]]].shapes]
+    if len(regulations) < len(read):
+        logger.warning("種類の宣言の形に無い交通規制 %d件は写していません（取り直すと取込が採らない）", len(read) - len(regulations))
     kinds = [REGULATION_KIND_CODES[row["code"]] for row in regulations]
     slots = [(row["regulation_id"], number, *astuple(slot))
              for row in regulations for number, slot in enumerate(regulation_slots(row["slots"]), start=1)]
@@ -278,14 +291,15 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
             hits.extend((*edge, row["regulation_id"], forward) for edge, forward in hit.items())
             groups[(row["prefecture"], kinds[number].value)].append((bool(hit), match.deviation_m if hit else None))
     points = [(row, kind) for row, kind in zip(regulations, kinds, strict=True) if row["shape"] == RegulationShape.POINT]
+    directed_points = [row["regulation_id"] for row, kind in points if kind in DIRECTED_REGULATION_KINDS]
     point_hits = {hit["regulation_id"]: hit for hit in await conn.fetch(
-        _POINT_HITS_SQL, [row["regulation_id"] for row, _ in points],
-        [row["regulation_id"] for row, kind in points if kind in DIRECTED_REGULATION_KINDS],
-        match_radius_m, degrees_covering_m(match_radius_m))}
+        _POINT_HITS_SQL, [row["regulation_id"] for row, _ in points], directed_points,
+        match_radius_m, degrees_covering_m(match_radius_m))
+        if hit["regulation_id"] not in directed_points or (
+            hit["forward"] is not None
+            and (hit["next_distance_m"] is None or hit["next_distance_m"] - hit["distance_m"] >= _POINT_TIE_M))}
     for row, kind in points:
-        point_hit = point_hits.get(row["regulation_id"])
-        groups[(row["prefecture"], kind.value)].append(
-            (point_hit is not None, None if point_hit is None else point_hit["distance_m"]))
+        groups[(row["prefecture"], kind.value)].append((row["regulation_id"] in point_hits, None))
     hits.extend((hit["osm_way_id"], hit["segment_index"], hit["regulation_id"], hit["forward"]) for hit in point_hits.values())
     matched_at = time.perf_counter()
     revision = await conn.fetchval("SELECT revision FROM derived_data_meta") + 1

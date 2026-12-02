@@ -303,9 +303,10 @@ def _regulation_description(spec: RegulationSpec) -> str:
                      "区間に当てます。")
         if spec.directed:
             parts.append("配布は進入の向きを持たないので、区間の両端のうち規制地点に近い端から区間へ入る向きに通るときだけ値を持つと"
-                         "推します。")
-    if not spec.directed:
-        parts.append("線・点の規制を写した区間が上下線の分かれた道の片側なら、反対側の上下線の区間にも当てます。")
+                         "推します。同じくらい近い区間が2本以上ある点（交差点の上の点等）と、両端が同じ距離の点は当てません。")
+    if not spec.directed and spec.shapes & {RegulationShape.LINE, RegulationShape.POINT}:
+        written = "・".join(name for shape, name in ((RegulationShape.LINE, "線"), (RegulationShape.POINT, "点")) if shape in spec.shapes)
+        parts.append(f"{written}の規制を写した区間が上下線の分かれた道の片側なら、反対側の上下線の区間にも当てます。")
     if RegulationShape.AREA in spec.shapes:
         parts.append(f"面の規制は、区間の長さのうち較正値の「{share}」以上が面の中にある区間に当てます。")
     return "".join(parts)

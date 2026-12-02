@@ -23,7 +23,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 from app.batch import derive_topology, derive_traffic_regulations, derive_way_directions
 from app.batch.ingest import SourceRecord
-from app.domain.traffic_regulation import RegulationKind, RegulationPlace, RegulationSlot
+from app.domain.traffic_regulation import RegulationKind, RegulationPlace, RegulationShape, RegulationSlot
 from app.infrastructure.source_models import REGULATION_SHAPE_CODES
 from app.domain.tuning import REGULATION_EDGE_SHARE_ID
 from app.infrastructure.source_models import REGULATION_KIND_CODES
@@ -90,8 +90,8 @@ def _regulation(key: str, shape, kind: RegulationKind = RegulationKind.PEDESTRIA
         "都道府県コード": PREFECTURE, **attrs})
 
 
-def _shape(shape) -> str:
-    return "area" if isinstance(shape, Polygon) else "point" if isinstance(shape, Point) else "line"
+def _shape(shape) -> RegulationShape:
+    return RegulationShape.AREA if isinstance(shape, Polygon) else RegulationShape.POINT if isinstance(shape, Point) else RegulationShape.LINE
 
 
 def _along(way_id: int, start: float = 0.0, end: float = 1.0, beyond: float = 0.0) -> LineString:
@@ -211,6 +211,8 @@ async def derived(derive_conn, derive_logs):
         # 道の西の端の近くと東の端の近くの車両進入禁止。
         _regulation("no_entry_west", _beside(NO_ENTRY_WAY, 0.1), RegulationKind.NO_ENTRY),
         _regulation("no_entry_east", _beside(NO_ENTRY_WAY, 0.9), RegulationKind.NO_ENTRY),
+        # 2本の道がつながる点の上の車両進入禁止。どちらの道の規制か決まらないので当てない。
+        _regulation("no_entry_junction", Point(*_road(SPILL)[1]), RegulationKind.NO_ENTRY),
         _regulation("slow", _along(SLOW), RegulationKind.SLOW_PLACE),
     ], conn=derive_conn)
     await derive_conn.execute("INSERT INTO regulation_matching_runs VALUES ($1, $2, $3, $4, $5, $6, $7)", *PREVIOUS_RUN)
@@ -279,7 +281,7 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
             PREFECTURE in warnings[0]) == ([
         PREVIOUS_RUN[:5],
         (revision, REVERSED, one_way, 1, 0),
-        (revision, PREFECTURE, RegulationKind.NO_ENTRY.value, 2, 0),
+        (revision, PREFECTURE, RegulationKind.NO_ENTRY.value, 3, 1),
         (revision, PREFECTURE, one_way, 3, 1),
         (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 9, 4),
         (revision, PREFECTURE, RegulationKind.RAILWAY_CROSSING_CLOSURE.value, 3, 2),
