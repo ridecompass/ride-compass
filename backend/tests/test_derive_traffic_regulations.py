@@ -22,7 +22,7 @@ from shapely.geometry import LineString, Polygon
 
 from app.batch import derive_topology, derive_traffic_regulations, derive_way_directions
 from app.batch.ingest import SourceRecord
-from app.domain.traffic_regulation import RegulationKind, RegulationSlot
+from app.domain.traffic_regulation import RegulationKind, RegulationPlace, RegulationSlot
 from app.domain.tuning import REGULATION_EDGE_SHARE_ID
 from app.infrastructure.source_models import REGULATION_KIND_CODES
 from tests.source_ingest import ingest_records, stage_tuning, way_record
@@ -124,7 +124,8 @@ def _across(way_id: int) -> LineString:
 #: どの道からも遠い線（道路網の外）。
 OUTSIDE = LineString([(139.0, 35.0), (139.001, 35.0)])
 #: 前の作り直しが書いた履歴の行。
-PREVIOUS_RUN = (0, "01", RegulationKind.PEDESTRIAN_ROAD.value, 3, 1, 2.0, 4.0, None, None)
+PREVIOUS_RUN = (0, "01", RegulationKind.PEDESTRIAN_ROAD.value, 3, 1, 2.0, 4.0)
+PREVIOUS_COUNT = (0, "01", RegulationKind.ONE_WAY.value, "osm_same_ways", 5)
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
@@ -189,7 +190,8 @@ async def derived(derive_conn, derive_logs):
         _regulation("near_footbridge", LineString(_south_of(BESIDE_FOOTBRIDGE, NEAR_SIDEWALK)), RegulationKind.TRAFFIC_CLOSURE),
         _regulation("outside", OUTSIDE),
     ], conn=derive_conn)
-    await derive_conn.execute("INSERT INTO regulation_matching_runs VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)", *PREVIOUS_RUN)
+    await derive_conn.execute("INSERT INTO regulation_matching_runs VALUES ($1, $2, $3, $4, $5, $6, $7)", *PREVIOUS_RUN)
+    await derive_conn.execute("INSERT INTO regulation_matching_counts VALUES ($1, $2, $3, $4, $5)", *PREVIOUS_COUNT)
     await derive_traffic_regulations.derive(derive_conn, **stage_tuning("traffic_regulations"))
     return derive_conn
 
@@ -208,15 +210,19 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
         (REVERSED_PREFECTURE, "one_way_reversed", True)]
 
 
-async def test_each_regulation_keeps_its_kind(derived):
-    """規制は種類を持ち、読む側は種類ごとに材料の値を決める。当たりの行も規制の種類を持つ。"""
-    kinds = {row["regulation_id"]: row["kind"] for row in await derived.fetch("SELECT regulation_id, kind FROM traffic_regulations")}
+async def test_each_regulation_keeps_its_kind_and_shape(derived):
+    """規制は種類と配布の形を持ち、読む側は種類ごとに材料の値を決める。当たりの行も規制の種類を持ち、今の種類はどれも区間に当たる。"""
+    regulations = {row["regulation_id"]: (row["kind"], row["shape"])
+                   for row in await derived.fetch("SELECT regulation_id, kind, shape FROM traffic_regulations")}
     hit_kinds = {row["regulation_id"]: row["kind"] for row in await derived.fetch(
         "SELECT regulation_id, kind FROM edge_traffic_regulations WHERE regulation_id IN ('closed', 'one_way_along')")}
+    places = [row["place"] for row in await derived.fetch("SELECT DISTINCT place FROM edge_traffic_regulations")]
 
-    assert (kinds["along"], kinds["closed"], kinds["one_way"], hit_kinds) == (
-        RegulationKind.PEDESTRIAN_ROAD.value, RegulationKind.TRAFFIC_CLOSURE.value, RegulationKind.ONE_WAY.value,
-        {"closed": RegulationKind.TRAFFIC_CLOSURE.value, "one_way_along": RegulationKind.ONE_WAY.value})
+    assert ([regulations[key] for key in ("along", "around", "closed", "one_way")], hit_kinds, places) == (
+        [(RegulationKind.PEDESTRIAN_ROAD.value, "line"), (RegulationKind.TRAFFIC_CLOSURE.value, "area"),
+         (RegulationKind.TRAFFIC_CLOSURE.value, "line"), (RegulationKind.ONE_WAY.value, "line")],
+        {"closed": RegulationKind.TRAFFIC_CLOSURE.value, "one_way_along": RegulationKind.ONE_WAY.value},
+        [RegulationPlace.EDGE.value])
 
 
 async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
@@ -230,21 +236,30 @@ async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
     }
 
 
-async def test_the_history_keeps_earlier_runs_and_counts_lines_that_reached_no_edge(derived, derive_logs):
-    """線の規制を都道府県・種類ごとに数え、どの区間にも当たらなかった線（横切るだけ・道路網の外・走れる向きの読めない一方通行）を
-    写せなかった線に数える。面の規制は数えない。一方通行は、物理で両方向の道で OSM と同じ向き・逆の向きの数を持ち、逆の方が多い
+async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reached_no_edge(derived, derive_logs):
+    """線と面の規制を都道府県・種類ごとに数え、どの区間にも当たらなかった規制（横切るだけ・道路網の外・走れる向きの読めない
+    一方通行）を写せなかった規制に数える。一方通行は、物理で両方向の道で OSM と同じ向き・逆の向きの数を持ち、逆の方が多い
     都道府県を警告する（配布の向きの読み違いに気づく手がかり）。"""
-    rows = await derived.fetch(
-        "SELECT revision, prefecture, kind, lines, unmatched_lines, osm_same_ways, osm_opposite_ways"
-        " FROM regulation_matching_runs ORDER BY revision, prefecture, kind")
+    runs = await derived.fetch(
+        "SELECT revision, prefecture, kind, regulations, unmatched FROM regulation_matching_runs ORDER BY revision, prefecture, kind")
+    counts = await derived.fetch(
+        "SELECT revision, prefecture, kind, measure, count FROM regulation_matching_counts"
+        " ORDER BY revision, prefecture, kind, measure")
     revision = await derived.fetchval("SELECT revision FROM derived_data_meta") + 1
     warnings = [record.getMessage() for record in derive_logs if record.levelno == logging.WARNING]
+    one_way = RegulationKind.ONE_WAY.value
 
-    assert ([tuple(row) for row in rows], len(warnings), OTHER_PREFECTURE in warnings[0], PREFECTURE in warnings[0]) == ([
-        (*PREVIOUS_RUN[:5], None, None),
-        (revision, REVERSED, RegulationKind.ONE_WAY.value, 1, 0, 0, 0),
-        (revision, PREFECTURE, RegulationKind.ONE_WAY.value, 3, 1, 1, 0),
-        (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 8, 4, None, None),
-        (revision, PREFECTURE, RegulationKind.TRAFFIC_CLOSURE.value, 4, 0, None, None),
-        (revision, OTHER_PREFECTURE, RegulationKind.ONE_WAY.value, 1, 0, 0, 1),
+    assert ([tuple(row) for row in runs], [tuple(row) for row in counts], len(warnings), OTHER_PREFECTURE in warnings[0],
+            PREFECTURE in warnings[0]) == ([
+        PREVIOUS_RUN[:5],
+        (revision, REVERSED, one_way, 1, 0),
+        (revision, PREFECTURE, one_way, 3, 1),
+        (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 9, 4),
+        (revision, PREFECTURE, RegulationKind.TRAFFIC_CLOSURE.value, 5, 0),
+        (revision, OTHER_PREFECTURE, one_way, 1, 0),
+    ], [
+        PREVIOUS_COUNT,
+        (revision, REVERSED, one_way, "osm_opposite_ways", 0), (revision, REVERSED, one_way, "osm_same_ways", 0),
+        (revision, PREFECTURE, one_way, "osm_opposite_ways", 0), (revision, PREFECTURE, one_way, "osm_same_ways", 1),
+        (revision, OTHER_PREFECTURE, one_way, "osm_opposite_ways", 1), (revision, OTHER_PREFECTURE, one_way, "osm_same_ways", 0),
     ], 1, True, False)

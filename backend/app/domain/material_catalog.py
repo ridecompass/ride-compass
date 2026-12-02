@@ -30,7 +30,7 @@ from app.domain.tuning import (
     REGULATION_EDGE_SHARE_ID,
     TUNING_PARAMETERS_BY_ID,
 )
-from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, REGULATION_LABELS, RegulationKind
+from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, REGULATION_SPECS, RegulationKind
 from app.domain.primary_attributes import (
     PRIMARY_ATTRIBUTES,
     ATTR_CYCLEWAY,
@@ -522,28 +522,27 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     **{
         kind.value: MaterialSpec(
             material_id=kind.value,
-            label=label,
+            label=spec.label,
             description=(
-                f"日本道路交通情報センターの交通規制情報から、{label}の規制が当たった区間の、その時刻に効いている規制が普通自転車も"
+                f"日本道路交通情報センターの交通規制情報から、{spec.label}の規制が当たった区間の、その時刻に効いている規制が普通自転車も"
                 "対象とするか。時間・曜日・期間を限る規制は、効いている時刻だけ値を持ちます。線の規制は、線を道路網の区間の"
                 "並びへ写し、線が掛かる長さが区間の長さと線の長さの短い方の較正値の"
                 f"「{TUNING_PARAMETERS_BY_ID[REGULATION_EDGE_SHARE_ID].label}」以上の区間に当てます。"
                 + ("線の走れる向きに沿って区間を辿って写し、走れる向きの逆の向きに通るときだけ値を持ちます。"
-                   if kind in DIRECTED_REGULATION_KINDS else
+                   if spec.directed else
                    "写した区間が上下線の分かれた道の片側なら、反対側の上下線の区間にも当てます。面の規制は、区間の長さのうち"
                    "同じ割合以上が面の中にある区間に当てます。")
             ),
             dtype="categorical",
             tile_property=None,
-            value_labels=REGULATION_LABELS[kind],
+            value_labels=spec.values,
             source="regulation",
             coverage=CoverageExcluded(
                 reason="規制が当たった区間だけが値を持ち、値が無いのは規制が無いこと（データの欠けではない）",
                 missing_semantics="definite",
             ),
         )
-        for kind, label in ((RegulationKind.PEDESTRIAN_ROAD, "歩行者用道路"), (RegulationKind.TRAFFIC_CLOSURE, "通行止め"),
-                            (RegulationKind.ONE_WAY, "一方通行"))
+        for kind, spec in REGULATION_SPECS.items()
     },
     "bicycle": _tag_fact_material(
         "bicycle", "自転車の通行", "自転車が通ってよいか（禁止・指定・許可等）。",

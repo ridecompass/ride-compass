@@ -17,7 +17,8 @@ import pytest
 from app.batch.common import write_fetch_record
 from app.batch.ingest import ingest_source
 from app.batch.source_adapters import abr, jartic_regulation
-from app.infrastructure.source_models import Source
+from app.domain.traffic_regulation import RegulationKind
+from app.infrastructure.source_models import REGULATION_KIND_CODES, Source
 from tests.source_ingest import profile_within
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
@@ -25,7 +26,7 @@ pytestmark = pytest.mark.asyncio(loop_scope="module")
 #: 取込の範囲（min_lat, min_lon, max_lat, max_lon）。
 BBOX = (35.40, 139.20, 35.80, 139.80)
 PROFILE = profile_within(BBOX)
-PEDESTRIAN = PROFILE.source(Source.JARTIC_REGULATION).rows.kinds[0]
+PEDESTRIAN = next(code for code, kind in REGULATION_KIND_CODES.items() if kind is RegulationKind.PEDESTRIAN_ROAD)
 
 #: 配布の CSV の見出しの一部（配布のまま）。
 COLUMNS = ["拡張版標準フォーマット種別・バージョン", "共通規制種別コード", "点・線・面コード", "県別規制種別名称",

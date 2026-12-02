@@ -8,14 +8,13 @@
 持たない。配布元は最新の版しか置かないので、取得は一覧が指す版を取り、都道府県ごとの版を置き場に記録する。
 
 1つの規制を1行にし、鍵はユニークキー（全国で一意）、列は配布のまま全部を`attrs`へ入れる。列の意味は配布元の説明書
-（拡張版標準フォーマット）が持つ。落とすのは、共通規制種別コードが宣言（`rows.kinds`）に無い規制と、形が取込の範囲
+（拡張版標準フォーマット）が持つ。落とすのは、共通規制種別コードが種類の読み替え（`infrastructure/source_models.py: REGULATION_KIND_CODES`）に無い規制と、形が取込の範囲
 （`target.bbox`）の枠に掛からない規制と、形が読めない規制（点の規制・点が2つに満たない線・面に直すと面が残らない面）。読めない
 形は区間へ当てられないので、取込を止めずに飛ばし、件数と鍵を警告に出す（止めると、読める規制まで全部入らない）。
 """
 
 import logging
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +29,7 @@ from app.batch.source_adapters.abr import RangeInputs, range_inputs
 from app.batch.source_adapters.zip_csv import read_zip_csv
 from app.batch.source_profile import SourceProfile, SourceSpec
 from app.infrastructure import data_paths
+from app.infrastructure.source_models import REGULATION_KIND_CODES
 
 DATA_DIR = data_paths.DATA_DIR / "jartic"
 
@@ -50,14 +50,6 @@ _KEY_COLUMN = "ユニークキー"
 #: 点・線・面コードの線と面。
 _LINE = "2"
 _AREA = "3"
-
-
-@dataclass(frozen=True)
-class JarticRegulationRows:
-    """`jartic_regulation`の`rows`。"""
-
-    #: 取り込む共通規制種別コード（例: 歩行者用道路は`1`）。
-    kinds: list[str]
 
 
 def archive_path(prefecture: str) -> Path:
@@ -110,19 +102,17 @@ def _fetch_jartic_regulations(spec: SourceSpec, profile: SourceProfile) -> None:
     write_fetch_record(DATA_DIR, versions={code: links[code].split("/")[1] for code in inputs.prefectures})
 
 
-@register_adapter("jartic_regulation", rows=JarticRegulationRows, inputs=_jartic_regulation_inputs,
+@register_adapter("jartic_regulation", inputs=_jartic_regulation_inputs,
                   fetcher=Fetcher(_fetch_jartic_regulations, lambda: (DATA_DIR,)))
 async def read_jartic_regulations(spec: SourceSpec, profile: SourceProfile, inputs: RangeInputs,
                                   origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
-    rows: JarticRegulationRows = spec.rows
     origin.update(read_fetch_record(DATA_DIR))
-    kinds = set(rows.kinds)
     min_lat, min_lon, max_lat, max_lon = profile.target.bbox
     frame = box(min_lon, min_lat, max_lon, max_lat)
     unreadable: dict[str, list[str]] = {}
     for path in inputs.archives:
         for row in read_zip_csv(path, ENCODING):
-            if row["共通規制種別コード"] not in kinds:
+            if row["共通規制種別コード"] not in REGULATION_KIND_CODES:
                 continue
             try:
                 geometry = _regulation_shape(row["点・線・面コード"], row["規制場所の経度緯度"])
