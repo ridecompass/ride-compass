@@ -1803,6 +1803,8 @@ export interface components {
             lens_id?: string | null;
             /** Frame */
             frame?: string | null;
+            /** Road Surface Frame */
+            road_surface_frame?: string | null;
             /**
              * Wind
              * @default true
@@ -2841,6 +2843,7 @@ export interface operations {
             query?: {
                 speed_kmh?: number;
                 frame?: string | null;
+                road_surface_frame?: string | null;
                 strength?: number;
                 multipliers?: string | null;
                 disabled_axes?: string | null;

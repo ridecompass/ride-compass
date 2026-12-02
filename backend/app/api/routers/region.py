@@ -120,6 +120,7 @@ async def region_lens_tile(
     request: Request,
     speed_kmh: AssumedSpeedKmh = ASSUMED_SPEED_KMH,
     frame: TimeFrameKey | None = None,
+    road_surface_frame: TimeFrameKey | None = None,
     preference: CostPreferenceRequest = Depends(cost_preference_query),
     service: LensService = Depends(get_lens_service),
     region_service: RegionService = Depends(get_region_service),
@@ -130,15 +131,17 @@ async def region_lens_tile(
     どちらの向きを塗るかは、`/api/cost-axes`のレンズの`map_lens.formula`が走行方位で選ぶ。値は出発の時刻を含むレンズのコマの印`frame`
     （`/api/region/time-frames`の`lens`。省略すると今。風。風に依るレンズで今の一覧に無い印は409）と想定速度`speed_kmh`（省略すると画面の
     既定の速度。どちらもレンズの`map_lens.material_conditions`に無ければ値を変えない）と利用者の値（つまみ`strength`と、軸id→倍率の
-    JSONの`multipliers`と、無効の軸idのJSONの`disabled_axes`。ルート生成と同じ値）で決まり、探索と同じ部品で求める。
+    JSONの`multipliers`と、無効の軸idのJSONの`disabled_axes`。ルート生成と同じ値）で決まり、探索と同じ部品で求める。値を載せる道は、
+    路面タイルのコマの印`road_surface_frame`（`/api/region/time-frames`の`road_surface`。地図が路面タイルへ載せる印と同じ。省くと
+    時刻で変わらない規制だけ）の時刻に生成が通りうる道で、路面タイルが通れない道として描く道には載せない。今の一覧に無い印は409。
 
     材料の無い道は、プロパティを持たない道として載る。知らないレンズと、無効にした軸のレンズは404。
     """
     check_tile_rate_limit(request, "lens")
     validate_tile_coords(z, x, y)
     async with region_tile_semaphore:
-        tile = await service.lens_tile(lens_id, z, x, y, frame, speed_kmh, preference.cost_preference, preference.settings,
-                                       region_service.encode_lens_tile)
+        tile = await service.lens_tile(lens_id, z, x, y, frame, road_surface_frame, speed_kmh, preference.cost_preference,
+                                       preference.settings, region_service.encode_lens_tile)
     if tile is None:
         raise HTTPException(status_code=404, detail="この要因の値はありません。")
     return tile_response(tile)
@@ -156,6 +159,9 @@ class RoadInspectorRequest(CostPreferenceRequest):
     # 塗っていなければ省く（総合の塗り方で選ぶ）。
     lens_id: str | None = None
     frame: TimeFrameKey | None = None
+    # 地図が今塗っている路面タイルのコマの印（路面タイルの`frame`と同じ）。その時刻に生成が通らない区間を含む道は値を返さない
+    # （路面タイルが通れない道として描く道）。省くと時刻で変わらない規制だけで決める。
+    road_surface_frame: TimeFrameKey | None = None
     # 偽なら風を読まずに求め、風で変わる軸と総合を返さない（出発時刻の風のコマが無いとき。今の風で求めない）。
     wind: bool = True
     speed_kmh: AssumedSpeedKmh
@@ -206,6 +212,6 @@ async def region_road_inspector(
     # 道を押すたびの単発リクエストなので、タイル向けの上限を流用せず専用の上限を使う。
     enforce_rate_limit(http_request, "road-inspector", settings.road_inspector_rate_limit_per_minute)
     return await road_inspector.inspect(
-        body.feature_key, body.bearing_deg, body.lens_id, body.frame, body.wind, body.speed_kmh, body.cost_preference,
-        body.settings,
+        body.feature_key, body.bearing_deg, body.lens_id, body.frame, body.road_surface_frame, body.wind, body.speed_kmh,
+        body.cost_preference, body.settings,
     )

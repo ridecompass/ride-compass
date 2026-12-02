@@ -73,8 +73,9 @@ class FakeRoadInspector:
         self._result = result
         self.request = None
 
-    async def inspect(self, feature_key, bearing_deg, lens_id, frame, wind, speed_kmh, cost_preference, settings):
-        self.request = (feature_key, bearing_deg, lens_id, frame, wind, speed_kmh, cost_preference)
+    async def inspect(self, feature_key, bearing_deg, lens_id, frame, road_surface_frame, wind, speed_kmh, cost_preference,
+                      settings):
+        self.request = (feature_key, bearing_deg, lens_id, frame, road_surface_frame, wind, speed_kmh, cost_preference)
         return self._result
 
 
@@ -183,7 +184,7 @@ def test_the_road_tile_hands_the_frame_of_the_departure_over(override_dependency
 
 
 def test_region_road_inspector_hands_the_pressed_feature_and_the_maps_conditions_over(override_dependency):
-    """押したフィーチャーと、地図が指定している走行方位・塗っているレンズ・時刻・風を読むか・想定速度・利用者の値が
+    """押したフィーチャーと、地図が指定している走行方位・塗っているレンズ・時刻・路面のコマ・風を読むか・想定速度・利用者の値が
     サービスへ渡り、その結果が応答になる。
 
     条件が届かないと、1本の道が往復2方向で違う値を持つレンズを地図と同じ値で出せない。フィーチャーが届かないと、押した物とは
@@ -195,14 +196,14 @@ def test_region_road_inspector_hands_the_pressed_feature_and_the_maps_conditions
     override_dependency(get_road_inspector_service, lambda: fake)
     response = client.post(
         "/api/region/road-inspector",
-        json={**INSPECTED, "lens_id": "stopping", "frame": "v1-2026092109", "wind": False,
+        json={**INSPECTED, "lens_id": "stopping", "frame": "v1-2026092109", "road_surface_frame": "7-abc", "wind": False,
               "cost_preference": {"strength": 2.0}},
     )
 
     assert response.status_code == 200
     assert response.json() == result.model_dump()
     assert fake.request == (
-        "12345-0", 90.0, "stopping", "v1-2026092109", False, 20.0,
+        "12345-0", 90.0, "stopping", "v1-2026092109", "7-abc", False, 20.0,
         CostPreference(strength=2.0),
     )
 

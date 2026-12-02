@@ -45,6 +45,9 @@ export interface RideConditions {
   /** 走行中の進む向き。走っていなければnull（ルートの前はどちら向きに走るか決まらない）。 */
   bearingDeg: number | null;
   lensFrame: string | null | undefined;
+  /** 出発の時刻を含む路面タイルのコマの印（`useTimeFrames`。届くまでundefined、コマが無ければnull）。レンズと道の窓の値を出す道を、
+   * このコマの規制で決めさせる。 */
+  roadSurfaceFrame: string | null | undefined;
   speedKmh: number;
   /** 地図が道を塗っているレンズ（塗っていなければnull）。道の窓は、このレンズの塗り方で向きを出す。 */
   paintedLensId: string | null;
@@ -85,6 +88,7 @@ export async function fetchRoadInspection(
     ...(conditions.bearingDeg !== null ? { bearing_deg: conditions.bearingDeg } : {}),
     ...(conditions.paintedLensId !== null ? { lens_id: conditions.paintedLensId } : {}),
     ...(conditions.lensFrame ? { frame: conditions.lensFrame } : {}),
+    ...(conditions.roadSurfaceFrame ? { road_surface_frame: conditions.roadSurfaceFrame } : {}),
     // 出発時刻の風のコマが無ければ（予報の範囲の外・予報を読めない）、今の風で求めずに風に依らない難所だけを取る。
     wind: conditions.lensFrame !== null,
     speed_kmh: conditions.speedKmh,

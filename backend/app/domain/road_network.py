@@ -352,6 +352,11 @@ def rows_in_bbox(network: RoadNetwork, min_lon: float, min_lat: float, max_lon: 
     return rows[overlaps]
 
 
+def rows_in_bounds(network: RoadNetwork, bbox: BoundingBox) -> np.ndarray:
+    """区間の形の外接矩形が範囲`bbox`に重なる区間の行（`rows_in_bbox`）。"""
+    return rows_in_bbox(network, bbox.min_longitude, bbox.min_latitude, bbox.max_longitude, bbox.max_latitude)
+
+
 def _units_bound(rounding: Callable[[float], float], degrees: float) -> np.int32:
     """範囲の端`degrees`を、座標の単位の int32 に収まる整数へ`rounding`で丸めたもの。"""
     limit = np.iinfo(np.int32)
