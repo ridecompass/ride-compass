@@ -293,9 +293,9 @@ def _blocked_by_directed_regulations(network: RoadNetwork, rows: np.ndarray, at:
 
 
 def travel_directions(network: RoadNetwork, features: MapFeatures,
-                      at: datetime | None = None) -> tuple[np.ndarray, np.ndarray]:
+                      at: datetime | None) -> tuple[np.ndarray, np.ndarray]:
     """フィーチャーごとに、生成が形の順（始点から終点）に辿れるか・逆に辿れるか（どれかの区間がその向きに辿れれば真）。上下線の
-    片側のように一方通行の材料が偽の道も、辿れる向きだけが真になる。時刻`at`を渡すと、その時刻に効く規制で決める。"""
+    片側のように一方通行の材料が偽の道も、辿れる向きだけが真になる。時刻`at`はその時刻に効く規制で、`None`は時刻で変わらない規制だけで決める。"""
     along, counts, _ = _forward_rows(network, features, at)
     return along > 0, along < counts
 

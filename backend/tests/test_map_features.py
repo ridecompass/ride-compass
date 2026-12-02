@@ -139,7 +139,7 @@ def test_a_road_tells_which_ways_along_its_line_the_route_can_take(values, expec
     edges, touched = _edges(network, box=(139.0, 34.999, 139.002, 35.001))
     features, _ = map_features(edges, touched, np.array(values))
 
-    along, against = travel_directions(network, features)
+    along, against = travel_directions(network, features, None)
 
     assert dict(zip(features.keys, zip(along.tolist(), against.tolist(), strict=True), strict=True)) == expected
 
