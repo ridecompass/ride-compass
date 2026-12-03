@@ -42,21 +42,20 @@ def _spans(frames) -> list[tuple[int, int, str]]:
             for frame in frames]
 
 
-def test_the_road_frames_split_where_the_timed_regulations_change_and_share_a_key_for_the_same_state():
-    """効き方の同じ間は日をまたいでも同じ印になり、同じ印のタイルを読み直さない。"""
-    spans = _spans(regulation_frames(_network(DAYTIME), DAY, DAY + timedelta(days=2)))
+@pytest.mark.parametrize("kind", [RegulationKind.PEDESTRIAN_ROAD, RegulationKind.TURN_PROHIBITION])
+def test_the_road_frames_split_where_the_timed_regulations_change_and_share_a_key_for_the_same_state(kind):
+    """効き方の同じ間は日をまたいでも同じ印になり、同じ印のタイルを読み直さない。曲がる所の規制もタイルに標識で描かれるので、
+    コマを分ける。"""
+    spans = _spans(regulation_frames(_network(DAYTIME, kind=kind), DAY, DAY + timedelta(days=2)))
 
     assert [(start, end) for start, end, _ in spans] == [(0, 8), (8, 20), (20, 32), (32, 44), (44, 48)]
     keys = [key for *_, key in spans]
     assert keys[0] == keys[2] == keys[4] != keys[1] == keys[3]
 
 
-@pytest.mark.parametrize("network", [_network(), _network(DAYTIME, kind=RegulationKind.TURN_PROHIBITION)],
-                         ids=["no-timed-slot", "timed-turn-regulation"])
-def test_without_timed_regulations_on_edges_the_road_frames_are_one_frame(network):
-    """区間に当たる規制に時刻で変わる組が無ければ、範囲の全体が1つのコマで、時刻が進んでもタイルを読み直さない（曲がる所の規制は
-    タイルに描かれないので、時刻で変わってもコマを分けない）。"""
-    frames = regulation_frames(network, DAY, DAY + timedelta(days=2))
+def test_without_timed_regulations_the_road_frames_are_one_frame():
+    """規制に時刻で変わる組が無ければ、範囲の全体が1つのコマで、時刻が進んでもタイルを読み直さない。"""
+    frames = regulation_frames(_network(), DAY, DAY + timedelta(days=2))
 
     assert [(start, end) for start, end, _ in _spans(frames)] == [(0, 48)]
 

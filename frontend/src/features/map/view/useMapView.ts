@@ -187,8 +187,14 @@ export function useMapView({
   const speedKmh = riding?.speedKmh ?? ride.speedKmh;
   const frames = useTimeFrames(ride.at);
   const wayConditions = useMemo(
-    () => ({ bearingDeg, lensFrame: frames.lens, speedKmh, paintedLensId: painted }),
-    [bearingDeg, frames.lens, speedKmh, painted],
+    () => ({
+      bearingDeg,
+      lensFrame: frames.lens,
+      roadSurfaceFrame: frames.roadSurface,
+      speedKmh,
+      paintedLensId: painted,
+    }),
+    [bearingDeg, frames.lens, frames.roadSurface, speedKmh, painted],
   );
   const lensTileUrl = useLensTileUrl(paintedLens, wayConditions, costPreference, totalLens?.axisId ?? null);
   const [roadTabOnMap, setRoadTabOnMap] = useStoredState("ridecompass:road-tab-on-map", "道路タブを地図で見るか", true);

@@ -1,6 +1,7 @@
 // @vitest-environment node
 /**
- * `lensTiles.ts: lensTileUrlOf`——地図が塗るレンズのタイルのURLへ、レンズが依る走る条件だけを載せること。
+ * `lensTiles.ts: lensTileUrlOf`——地図が塗るレンズのタイルのURLへ、レンズが依る走る条件と、値を載せる道を決める路面のコマを
+ * 載せること。
  *
  * ここで見ないもの:
  * - 利用者の値を要求へ載せる形 → `lib/costPreference.test.ts`
@@ -37,27 +38,44 @@ function parsed(url: string | null | undefined): URL {
 
 describe("lensTileUrlOf", () => {
   it.each([
-    { conditions: ["at", "speed_kmh"] as const, query: { frame: "v1-2026092409", speed_kmh: "20" } },
-    { conditions: ["speed_kmh"] as const, query: { speed_kmh: "20" } },
-    { conditions: [] as const, query: {} },
-  ])("レンズが依る条件 $conditions だけを載せる", ({ conditions, query }) => {
-    const url = lensTileUrlOf(
-      ascentWith(conditions),
-      { lensFrame: "v1-2026092409", speedKmh: 20 },
-      STANDARD_COST_PREFERENCE,
-      null,
-    );
+    {
+      conditions: ["at", "speed_kmh"] as const,
+      roadSurfaceFrame: "7-abc",
+      query: { frame: "v1-2026092409", road_surface_frame: "7-abc", speed_kmh: "20" },
+    },
+    {
+      conditions: ["speed_kmh"] as const,
+      roadSurfaceFrame: "7-abc",
+      query: { road_surface_frame: "7-abc", speed_kmh: "20" },
+    },
+    { conditions: [] as const, roadSurfaceFrame: "7-abc", query: { road_surface_frame: "7-abc" } },
+    { conditions: [] as const, roadSurfaceFrame: null, query: {} },
+  ])(
+    "レンズが依る条件 $conditions と、あれば路面のコマ $roadSurfaceFrame を載せる",
+    ({ conditions, roadSurfaceFrame, query }) => {
+      const url = lensTileUrlOf(
+        ascentWith(conditions),
+        { lensFrame: "v1-2026092409", roadSurfaceFrame, speedKmh: 20 },
+        STANDARD_COST_PREFERENCE,
+        null,
+      );
 
-    expect(decodeURI(parsed(url).pathname)).toBe("/api/region/lens-tiles/ascent/{z}/{x}/{y}.pbf");
-    expect(Object.fromEntries(parsed(url).searchParams)).toEqual(query);
-  });
+      expect(decodeURI(parsed(url).pathname)).toBe("/api/region/lens-tiles/ascent/{z}/{x}/{y}.pbf");
+      expect(Object.fromEntries(parsed(url).searchParams)).toEqual(query);
+    },
+  );
 
   it.each([
     { lensFrame: undefined, expected: undefined, scene: "コマの一覧が届くまで" },
     { lensFrame: null, expected: null, scene: "出発時刻のコマが無い" },
   ])("時刻に依るレンズは、$scene 間はURLを作らない", ({ lensFrame, expected }) => {
-    expect(lensTileUrlOf(ascentWith(["at"]), { lensFrame, speedKmh: 20 }, STANDARD_COST_PREFERENCE, null)).toBe(
-      expected,
-    );
+    expect(
+      lensTileUrlOf(
+        ascentWith(["at"]),
+        { lensFrame, roadSurfaceFrame: null, speedKmh: 20 },
+        STANDARD_COST_PREFERENCE,
+        null,
+      ),
+    ).toBe(expected);
   });
 });

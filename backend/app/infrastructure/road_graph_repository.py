@@ -394,7 +394,7 @@ class RoadGraphRepository:
         layer_values: Mapping[str, Mapping[str, str | float]],
     ) -> bytes | None:
         """道のフィーチャーのMVTタイル1枚（レイヤー名`layer_name`。路面タイルとレンズのタイル）。フィーチャーは鍵`feature_keys`と、
-        同じ並びの線の形`shapes`（経度・緯度の WKB）。`layer_values`はフィーチャーの鍵→プロパティの名前→値（値の無い道は載せない）。
+        同じ並びの形`shapes`（道の線か曲がる所の標識の点。経度・緯度の WKB）。`layer_values`はフィーチャーの鍵→プロパティの名前→値（値の無い道は載せない）。
         契約は`get_tile_mvt`と同じ。"""
         return await self._tile_mvt(ROAD_SURFACE_TILE_MVT_SQL, layer_name, z, x, y, bbox, {
             "keys": list(feature_keys), "shapes": list(shapes),

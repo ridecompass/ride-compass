@@ -59,7 +59,7 @@
 | `features/map/layers/routeArrowIcon.ts`・`components/ui/icons/icons.tsx`・`components/ui/icons/layerIcons.tsx`・`components/ui/icons/lucideIcons.tsx`・`components/ui/icons/mapLayerIcons.ts` | ルート矢印・アイコン集（下記「本モジュールとの関係」参照）。`icons.tsx`はアイコンの土台（大きさの受け口・線の様式）と、操作・地点の自前の形、`layerIcons.tsx`は地図のレイヤーと費用の軸の自前の形、`lucideIcons.tsx`はlucideの形の包み、`mapLayerIcons.ts`は源泉が宣言するレイヤーごとのアイコンの表（地図の「表示」の一覧と、区間の小窓の層の値のチップが同じ表を引く。レイヤーを足すと型が書き忘れを止める） |
 | `components/ui/icons/axisIconPalette.tsx` | 費用の軸のアイコンの固定のパレット（軸の定義が持つ`icon_id`→形。`components/ui/icons/axisIconPalette.tsx: axisIconFor`）。軸の定義はキーを選ぶだけで、形を足すにはここへ1件足す（任意のSVGの登録は意匠の揃いと無害化の費用が高い）。知らない・未設定の`icon_id`は汎用のアイコンにする。レンズの一覧の行・難所のタブの行・区間の小窓と道の小窓の難所・道のりのグラフの積む難所の一覧が引く（絵の部品は`components/ui/icons/axisIconPalette.tsx: AxisMark`） |
 | `features/map/layers/basemapRoadWidth.ts` | 背景の地図が道を描く太さ（道の種類ごとの式）を、路面タイルの道の種別で引く1つの式にまとめる（縞・帯と道路タブの段の線の太さ）。背景の地図の道の種類の対応（背景の地図の決まりの写し）を持つ |
-| `features/map/layers/legalRestrictionPatterns.ts` | 通れない道の縞と、一方通行の帯の模様の絵（線に沿って繰り返す絵）。**単体テストは持たない**（`sdfIcon.ts`と同じく、テスト環境のcanvasは2D描画を実装しない） |
+| `features/map/layers/legalRestrictionPatterns.ts` | 通れない道の縞と、一方通行の帯の模様の絵（線に沿って繰り返す絵）と、曲がる所の禁止の標識の絵（通れる向きの組ごと）。**単体テストは持たない**（`sdfIcon.ts`と同じく、テスト環境のcanvasは2D描画を実装しない） |
 | `features/map/layers/sdfIcon.ts` | 地図の記号に使う単色シルエット（例: ルート矢印・落雷の記号）の描画の土台。白で塗った絵を`sdf: true`で登録し、色はicon-colorで付ける。canvasの2D描画が使えなければ投げる——空の絵を黙って返すと記号が地図から消えるだけで誰も気づけない。**単体テストは持たない**（テスト環境のcanvasは2D描画を実装しない。絵の中身は座標の宣言そのもので、写してもなにも守らない） |
 | `components/MapPopup/MapPopupParts.tsx` | 地図の小窓（点・道・区間）を組む部品。どの小窓も「上の帯」（`components/MapPopup/MapPopupParts.tsx: PopupHeader`）と塊——施設の行（`components/MapPopup/MapPopupParts.tsx: FacilityRows`）・区間の小窓へ戻る「‹ 区間」（`components/MapPopup/MapPopupParts.tsx: BackToSegmentButton`）等——だけで組む。小窓ごとに別の組み方をすると、同じ値が小窓によって違う形に見える。上の帯は右端を寄せるアイコンと×の幅だけ空ける——×はMapLibreが本文の器の右上に置き、どの中身でも幅32px・高さ44pxの押す所を持つ（`app/globals.css`） |
 | `components/MapPopup/facilityRows.ts` | 点データ（事故・POI・立ち寄り先）を1施設1行で見せる行の中身（`components/MapPopup/facilityRows.ts: facilityOf`）。区分の名前を凡例と同じ点の宣言（`POINT_LAYERS`の`display_axes`）から引き、宣言（`point_facts`）が点に添える事実（事故の発生年等）を値のあるものだけ並べる。宣言（`point_name_property`）が名前のプロパティを持ち、その点に名前があれば（立ち寄り先と補給のコンビニ）、名前を外の地図（Google マップの検索）を別の画面で開くリンクにする——閉店にデータが追いついていないことがあるので、営業を外で確かめられるようにする。リンクの先は行が出たときに名前と点の位置で backend に引く（`services/placeLinkApi.ts: placeLinkQuery`。押してから引くと iPhone の Safari が新しい窓を止める。所在の決め方と形は[地点の検索（backend）](../backend/place-search.md)「地図の点の名前から開くリンク」）。引けるまで・引けなければ名前だけを出す。行の位置は、ルートの始点からの道のりでなく、基準の地点から見た前後（「300m先」「100m手前」。走行中は現在地からの「あと1.2km」）で出す（`components/MapPopup/facilityRows.ts: facilityPosition`）。基準の地点は、見るだけの間は区間で押した地点を区間の道なりに当てた所、走行中は現在地で、ページ（`app/HomeMapPane.tsx`）が1つ決めて地図の点の小窓と区分の一覧へ渡す。名前は`lib/mapDisplay/pointLayers.ts: pointPlaceName`が引き、地点を置く意味の間に名前のある点を押して地点を置くとき（`features/map/MapView/mapTaps.ts`）も同じ名前を使う。同じ場所に重なった同じ施設は1行にし、道のりの順（同じ位置なら道に近い順）に並べる（`components/MapPopup/facilityRows.ts: distinctFacilities`） |
@@ -300,9 +300,12 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 **自転車の通行規制**（層`mapDisplay.legalRestriction.layerId`）: 路面タイルが焼く0次ハードフィルタの名前を持つ道に赤白の縞を、
 生成が辿れる向きを持つ道に薄い青の帯と、その向きを指す白の山形を、徐行の区分の道（路面タイルの`slow-zone`）に黄の帯と道を横切る
 濃い二本線を、道の線に沿って繰り返す絵（`line-pattern`）で重ねる
-（`features/map/scene/groups/roadLines.ts`・絵は`features/map/layers/legalRestrictionPatterns.ts`）。道の線の層・レンズの線より上の段
-（`restriction`）に描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。凡例は通行禁止・一方通行・徐行の3行で、名前と説明は backend の宣言（`mapDisplay.legalRestriction`の`stripeLegend`・`bandLegend`・
-`slowLegend`）が持ち、見本は地図と同じ色と形の模様を見本の高さへ縮めて繰り返す（`features/map/layers/readOnlyLegends.ts`）。この層は宣言で最初に
+（`features/map/scene/groups/roadLines.ts`・絵は`features/map/layers/legalRestrictionPatterns.ts`）。路面タイルが焼く曲がる所の禁止の標識の点
+（`mapDisplay.legalRestriction.turnSignProperty`の通れる向きの組と、`turnSignBearingProperty`の入る向き）には、組ごとの青い丸に白い矢印の絵（組の全部と通れる向きは`turnSignValues`から作る）を、入る向きに
+合わせて回し、交差点の手前の左へずらして置く（ずらしは絵と一緒に回る。寸法は宣言の`turnSignSizePx`・`turnSignSetbackPx`）。標識は寄せた縮尺
+（`turnSignMinZoom`）からだけ描く。道の線の層・レンズの線より上の段
+（`restriction`）に描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。凡例は規制の種類ごとの行で、名前と説明は backend の宣言（`mapDisplay.legalRestriction`の`stripeLegend`・`turnSignLegend`等）が持ち、
+見本は地図と同じ色と形の模様を見本の高さへ縮めて繰り返す（標識の行は、地図の標識と同じ丸と矢印を標識の大きさで見せる）（`features/map/layers/readOnlyLegends.ts`）。この層は宣言で最初に
 出す（`domain/map_display.py: MapLayerSpec.initially_shown`）。表示の入り切りは、利用者が触った層の値だけを端末に覚え、触っていない層は
 宣言の値で出す（`features/map/layers/mapLayers.ts: INITIAL_LAYER_VISIBILITY`の上に重ねる）。
 

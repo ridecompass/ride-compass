@@ -30,6 +30,7 @@ import {
   ONE_WAY_AGAINST_IMAGE_ID,
   ONE_WAY_ALONG_IMAGE_ID,
   SLOW_ZONE_IMAGE_ID,
+  TURN_SIGN_IMAGE_PREFIX,
 } from "@/features/map/layers/legalRestrictionPatterns";
 import type { RoadMapLayerView } from "@/types/route";
 
@@ -270,6 +271,27 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
       LEGAL.oneWayAgainst,
     ]),
   );
+
+  // 曲がる所の禁止の標識。交差点に入る向きに合わせて回し、交差点の手前の左に置く（ずらしも絵と一緒に回る）。
+  layers.push({
+    role: `${LEGAL.layerId}-turn`,
+    tier: "restriction",
+    source: ROAD_LINE_SOURCE_ID,
+    sourceLayer: tiles.sourceLayer,
+    type: "symbol",
+    minzoom: LEGAL.turnSignMinZoom,
+    paint: {},
+    layout: {
+      "icon-image": ["concat", TURN_SIGN_IMAGE_PREFIX, ["get", LEGAL.turnSignProperty]],
+      "icon-rotate": ["get", LEGAL.turnSignBearingProperty],
+      "icon-rotation-alignment": "map",
+      "icon-offset": ["literal", [-LEGAL.turnSignSizePx, LEGAL.turnSignSetbackPx]],
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+    },
+    filter: ["has", LEGAL.turnSignProperty],
+    visible: state.legalShown,
+  });
 
   layers.push(inspected);
 

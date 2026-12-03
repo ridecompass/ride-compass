@@ -21,6 +21,7 @@ export const RIDE = {
   conditions: {
     bearingDeg: 0,
     lensFrame: "v1-2026092409",
+    roadSurfaceFrame: "0-abc",
     speedKmh: 20,
     paintedLensId: null,
   },

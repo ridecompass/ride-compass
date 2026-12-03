@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { withFreshFrames } from "@/features/map/useTimeFrames";
+import { isStaleFrameError, withFreshFrames } from "@/features/map/useTimeFrames";
 import { useState } from "react";
 import { PopupHeader } from "@/components/MapPopup/MapPopupParts";
 import { isDebugEnabled } from "@/lib/debugLog";
@@ -45,7 +45,7 @@ const hintClass = cn(textVariants({ variant: "hint" }), "m-0");
 export default function RoadInspectorPopup({ properties, track, conditions, costPreference }: RoadInspectorPopupProps) {
   // 難所は道・走行の条件・利用者の値ごとに持つ（値を変えたら取り直す）。条件は開いたときのものに留める——出発時刻は「今」へ
   // 5分刻みで進むので、今の条件で引き直すと開いている間に難所が消える。
-  const [opened] = useState(conditions);
+  const [opened, setOpened] = useState(conditions);
   const name = roadDisplayName(properties);
   const summary = roadFactSummary(properties);
   const featureKey = roadFeatureKey(properties);
@@ -65,6 +65,17 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
     },
     getQueryClient(),
   );
+  // コマの一覧が届く前に開いたら、届いたときの今の条件で取る（開いたときの条件はコマを持たず、取りに行けない）。
+  if (opened.lensFrame === undefined && conditions.lensFrame !== undefined) {
+    setOpened(conditions);
+  }
+  // 開いている間にコマが切れて断られたら、読み直した一覧の今のコマの条件で取り直す（開いたときの印のままでは断られ続ける）。
+  if (
+    isStaleFrameError(inspector.error) &&
+    (conditions.lensFrame !== opened.lensFrame || conditions.roadSurfaceFrame !== opened.roadSurfaceFrame)
+  ) {
+    setOpened(conditions);
+  }
   const result: RoadInspection | null = inspector.data ?? null;
 
   return (
