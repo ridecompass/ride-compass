@@ -532,10 +532,10 @@ JARTIC_REGULATIONS_SOURCE_SQL = (
 
 def _minutes(hours: str, *, end: bool = False) -> int | None:
     """規制時間（時分をつないだ数字。先頭の0は書かれることも書かれないこともある。「800」「0730」「2400」）を0:00からの分へ。
-    空ならNone。終わりの0は、その日の終わり（24:00）。"""
+    空ならNone。0:00と24:00は同じ時刻で、始まりならその日の始まり（0）、終わりならその日の終わり（24:00）。"""
     if not hours:
         return None
-    minutes = int(hours) // 100 * 60 + int(hours) % 100
+    minutes = (int(hours) // 100 * 60 + int(hours) % 100) % MINUTES_PER_DAY
     return MINUTES_PER_DAY if end and minutes == 0 else minutes
 
 
