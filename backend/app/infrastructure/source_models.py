@@ -447,10 +447,10 @@ REGULATION_KIND_CODES: dict[str, RegulationKind] = {
 REGULATION_SHAPE_CODES: dict[str, RegulationShape] = {
     "1": RegulationShape.POINT, "2": RegulationShape.LINE, "3": RegulationShape.AREA}
 
-#: 交差点の手前の点の規制（曲がる所・一時停止）が持つ座標の列。中立の名前 → 配布の列の名前。進入方向の点は向きを表す点で、どちら側の点として
-#: 読むかは当たる場所ごとに違う（`domain/turn_regulation_matching.py`）。指定する方向は通れる退出方向の点の並び（点ごとに別々の向きで、順序に定めは無い）。
+#: 交差点の手前の点の規制（曲がる所・一時停止）が持つ座標の列。中立の名前 → 配布の列の名前。進入方向の点は、配布によって規制地点の
+#: 先・手前・重なる点のどれでも書かれ、どう読むかは照合が決める（`domain/turn_regulation_matching.py`）。指定する方向は通れる退出方向の
+#: 点の並び（点ごとに別々の向きで、順序に定めは無い）。
 JARTIC_TURN_COORDINATES = {"approach": "進入方向(座標)", "exits": "指定する方向(座標)"}
-JARTIC_TURN_COORDINATE_COLUMNS = tuple(JARTIC_TURN_COORDINATES.values())
 
 
 def jartic_points(text: str) -> list[tuple[float, float]]:
