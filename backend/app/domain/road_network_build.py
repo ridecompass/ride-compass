@@ -30,16 +30,26 @@ from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT
 from app.domain.place_cells import cells_of
 from app.domain.road_network import EDGE_POINT_RUNS, RoadNetwork, edge_key, is_edge_row_field
 from app.domain.search_graph import range_positions, run_starts
-from app.domain.traffic_regulation import SLOT_FIELDS, RegulationKind, invariant_slots, regulation_codes
+from app.domain.traffic_regulation import (
+    END_REGULATION_STOPS,
+    REGULATION_KINDS,
+    SLOT_FIELDS,
+    RegulationKind,
+    invariant_slots,
+    regulation_codes,
+    regulation_reach,
+)
 
 
 #: 曲がる所の当たりの列（入る区間の道・区間番号・入る向きが道の形の向きか（1か0）、出る区間の道・区間番号、規制の番号）。
 TURN_COLUMNS = ("way", "segment", "forward", "exit_way", "exit_segment", "regulation")
+#: 区間の終わりの当たりの列（区間の道・区間番号・効く向きが道の形の向きか（1か0）、規制の番号）。
+END_COLUMNS = ("way", "segment", "forward", "regulation")
 
 
 @dataclass(frozen=True)
 class NetworkRegulations:
-    """区間と曲がる所に当たった交通規制（`infrastructure/road_graph_repository.py: get_network_regulations`）。規制は0始まりの
+    """区間・曲がる所・区間の終わりに当たった交通規制（`infrastructure/road_graph_repository.py: get_network_regulations`）。規制は0始まりの
     番号で、当たりは区間の番号順、組は規制の番号順。"""
 
     regulation_count: int
@@ -54,6 +64,8 @@ class NetworkRegulations:
     slot_values: np.ndarray  # (組, `domain/traffic_regulation.py: SLOT_FIELDS`)
     #: 曲がる所の当たり（`TURN_COLUMNS`の列）。
     turns: np.ndarray = field(default_factory=lambda: np.zeros((0, len(TURN_COLUMNS)), dtype=np.int64))
+    #: 区間の終わりの当たり（`END_COLUMNS`の列）。
+    ends: np.ndarray = field(default_factory=lambda: np.zeros((0, len(END_COLUMNS)), dtype=np.int64))
 
     @classmethod
     def none(cls) -> "NetworkRegulations":
@@ -76,19 +88,25 @@ def one_way_rows(edge_way_id: np.ndarray, edge_segment: np.ndarray, blocked: np.
     return blocked_one_way(rows, np.bincount(owner, weights=blocked))[owner]
 
 
+def _hit_rows(row_key: np.ndarray, edge_forward: np.ndarray, hit_way: np.ndarray, hit_segment: np.ndarray,
+              hit_forward: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """当たりが付く区間の行と、その当たりの番号。区間の行（鍵`row_key`）は道・区間の番号順で、当たりは効く向きの行に付く。"""
+    hit_key = edge_key(hit_way, hit_segment)
+    low, high = np.searchsorted(row_key, hit_key, "left"), np.searchsorted(row_key, hit_key, "right")
+    per_hit = high - low
+    row = range_positions(low, per_hit)
+    hit = np.repeat(np.arange(len(hit_key)), per_hit)
+    wanted = np.asarray(hit_forward)[hit]
+    keep = (wanted == HIT_BOTH_WAYS) | (np.asarray(edge_forward)[row] == (wanted == 1))
+    return row[keep], hit[keep]
+
+
 def regulation_arrays(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_forward: np.ndarray,
                       regulations: NetworkRegulations) -> tuple[dict[str, Any], dict[RegulationKind, np.ndarray]]:
     """`RoadNetwork`の規制の欄と、規制の種類ごとの材料の列の番号（`domain/traffic_regulation.py: REGULATION_VOCABS`。時刻で
     変わらない組だけで決める）。区間の行は道・区間の番号順で、当たりは区間の行のうち効く向きの行に付く。"""
     row_key = edge_key(edge_way_id, edge_segment)
-    hit_key = edge_key(regulations.hit_way, regulations.hit_segment)
-    low, high = np.searchsorted(row_key, hit_key, "left"), np.searchsorted(row_key, hit_key, "right")
-    per_hit = high - low
-    row = range_positions(low, per_hit)
-    hit = np.repeat(np.arange(len(hit_key)), per_hit)
-    wanted = np.asarray(regulations.hit_forward)[hit]
-    keep = (wanted == HIT_BOTH_WAYS) | (np.asarray(edge_forward)[row] == (wanted == 1))
-    row, hit = row[keep], hit[keep]
+    row, hit = _hit_rows(row_key, edge_forward, regulations.hit_way, regulations.hit_segment, regulations.hit_forward)
     order = np.argsort(row, kind="stable")
     regulation = np.asarray(regulations.hit_regulation)[hit][order]
     count = np.bincount(row[order], minlength=len(row_key)).astype(np.int16)
@@ -104,6 +122,23 @@ def regulation_arrays(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_fo
     return fields, regulation_codes(np.arange(len(row_key)), fields["edge_regulation_start"], count, regulation,
                                     fields["regulation_kind"], slot_count, regulations.slot_values,
                                     invariant_slots(regulations.slot_values), slotless_active=True)
+
+
+def end_stop_counts(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_forward: np.ndarray,
+                    regulations: NetworkRegulations) -> dict[str, np.ndarray]:
+    """区間の行ごとの、区間の終わりで止まる停止要因（`domain/traffic_regulation.py: END_REGULATION_STOPS`の値）ごとの止まる回数。
+    普通自転車も対象の規制が当たれば1回で、同じ行に幾つ当たっても1回（区間の終わりで止まるのは1度）。区間の行は道・区間の番号順。
+    組の一部だけが自転車も対象の規制は、その組の時刻に限らず数える（時刻で変わる回数を持てないため、止まる側に倒す）。"""
+    way, segment, forward, regulation = np.asarray(regulations.ends, dtype=np.int64).reshape(-1, len(END_COLUMNS)).T
+    row, hit = _hit_rows(edge_key(edge_way_id, edge_segment), edge_forward, way, segment, forward)
+    slot_count = np.bincount(regulations.slot_regulation, minlength=regulations.regulation_count)
+    bicycle, _ = regulation_reach(slot_count, regulations.slot_values, np.ones(len(regulations.slot_values), dtype=bool),
+                                  slotless_active=True)
+    kind = np.asarray(regulations.regulation_kind, dtype=np.int64)[regulation[hit]]
+    counted = bicycle[regulation[hit]]
+    return {stop: np.minimum(np.bincount(row[counted & (kind == REGULATION_KINDS.index(regulation_kind))],
+                                         minlength=len(edge_way_id)), 1).astype(np.float64)
+            for regulation_kind, stop in END_REGULATION_STOPS.items()}
 
 
 def turn_fields(turns: np.ndarray) -> dict[str, np.ndarray]:

@@ -19,9 +19,17 @@ from app.domain.hard_filters import directed_filtered
 from app.domain.material_catalog import MATERIAL_CATALOG, ONEWAY
 from app.domain.road_network import RoadNetwork, positions_in
 from app.domain.geo import to_coordinate_units
-from app.domain.road_network_build import NetworkColumns, build_road_network, one_way_rows, per_km, put, regulation_arrays
+from app.domain.road_network_build import (
+    NetworkColumns,
+    build_road_network,
+    end_stop_counts,
+    one_way_rows,
+    per_km,
+    put,
+    regulation_arrays,
+)
 from app.domain.search_graph import EDGE_VALUE_DTYPE, run_starts
-from app.domain.traffic import highway_rank, travel_allowed
+from app.domain.traffic import highway_rank, poi_density_material_id, travel_allowed
 from app.domain.traffic_regulation import REGULATION_VOCABS
 from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, STEEPEST_MIN_INTERVAL_ID
 from app.infrastructure.container_memory import memory_note
@@ -65,8 +73,8 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
     read_s = time.monotonic() - started
     logger.info("道路網の材料を読みました 有向の区間=%d %.0f秒 %s", len(way), read_s - topology_s, memory_note())
 
-    regulation_fields, regulation_codes = regulation_arrays(
-        np.asarray(way), np.asarray(segment), np.asarray(forward), await repository.get_network_regulations())
+    regulations = await repository.get_network_regulations()
+    regulation_fields, regulation_codes = regulation_arrays(np.asarray(way), np.asarray(segment), np.asarray(forward), regulations)
     for name, values in regulation_fields.items():
         put(columns, name, values)
     ids = materials.result()
@@ -79,6 +87,8 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
     blocked = directed_filtered({kind.value: CategoricalColumn(codes, REGULATION_VOCABS[kind])
                                  for kind, codes in regulation_codes.items()}, len(way))
     columns["numeric_values"][one_way_rows(np.asarray(way), np.asarray(segment), blocked), ids["numeric_ids"].index(ONEWAY)] = 1
+    for stop_kind, count in end_stop_counts(np.asarray(way), np.asarray(segment), np.asarray(forward), regulations).items():
+        columns["numeric_values"][:, ids["numeric_ids"].index(poi_density_material_id(stop_kind))] = per_km(count, columns["distance_m"])
     network = build_road_network(columns, ordered, revision=revision, numeric_ids=ids["numeric_ids"],
                                  categorical_ids=ids["categorical_ids"], categorical_vocab=tuple(vocab),
                                  max_grade=tuning[MAX_PLAUSIBLE_GRADE_ID] / 100.0,

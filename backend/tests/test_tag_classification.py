@@ -116,8 +116,9 @@ async def _read_kinds(engine, expression, kind: str, in_signal_place: bool):
         # 信号の交差点に入る横断歩道は、利用者から見れば信号で、信号として1回数える。
         ("crossing", True, "traffic_signals", "signal"),
         ("crossing", False, "crossing", "crossing"),
-        # 読み替えるのは信号と横断歩道だけ。信号の交差点に入っても一時停止は一時停止。
-        ("stop", True, "stop", "stop"),
+        # 読み替えるのは信号と横断歩道だけ。信号の交差点に入っても一時停止は一時停止で、数えるのは交通規制の当たりの側
+        # （OSM の点も数えると、同じ一時停止で2回待つ）。
+        ("stop", True, "stop", None),
         # 補給・休憩は地図には出るが、停止の回数には入らない。
         ("toilets", True, "toilets", None),
     ],

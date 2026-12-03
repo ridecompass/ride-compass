@@ -1,6 +1,6 @@
 """区間に付く数の値（`batch/derive_counts.py`）が、意図した区間へ数を付けること。
 
-見るもの: 道路網に乗らない停止要因、信号の近くの横断歩道を信号として数える呼び出し、流し直しで数が0へ戻ること、
+見るもの: 道路網に乗らない停止要因、道の点で数えない OSM の一時停止、信号の近くの横断歩道を信号として数える呼び出し、流し直しで数が0へ戻ること、
 数えるものの無い区間も0の行を持つこと。
 見ないもの: 停止要因と交差点の数え方（場所1つを経路の上で1回） → `test_derive_stop_counts.py`。タグから
 種別・数える種別への読み替えの両側 → `test_tag_classification.py`。生データから消えた道の行が残らないことは
@@ -13,7 +13,7 @@ import pytest_asyncio
 
 from app.batch import derive_topology
 from app.domain.geo import KM_PER_DEGREE_LATITUDE
-from app.domain.traffic import POI_COUNT_KINDS, poi_count_column
+from app.domain.traffic import EDGE_COUNT_KINDS, poi_count_column
 from tests.conftest import empty_ingested_tables
 from tests.source_ingest import (
     WAY_ORIGIN,
@@ -63,7 +63,7 @@ async def _derive_with_nodes(conn: asyncpg.Connection,
 
 async def _stop_counts(conn: asyncpg.Connection) -> dict[int, dict[str, float]]:
     """道ごとの、停止要因の集計キーごとの数（0は省く）。"""
-    columns = {kind: poi_count_column(kind) for kind in sorted(POI_COUNT_KINDS)}
+    columns = {kind: poi_count_column(kind) for kind in sorted(EDGE_COUNT_KINDS)}
     rows = await conn.fetch(
         "SELECT osm_way_id, " + ", ".join(f"sum({c}) AS {c}" for c in columns.values())
         + " FROM edge_counts GROUP BY osm_way_id")
@@ -99,7 +99,7 @@ async def test_a_crossing_near_a_signal_is_counted_as_a_signal(counts_conn):
 
 async def test_rerun_on_changed_input_keeps_no_count_the_input_no_longer_supports(counts_conn):
     """入力を変えて流し直すと、停止要因が無くなった区間の数は0へ戻る。"""
-    columns = [poi_count_column(k) for k in sorted(POI_COUNT_KINDS)]
+    columns = [poi_count_column(k) for k in sorted(EDGE_COUNT_KINDS)]
     total = " + ".join(f"sum({c})" for c in columns)
 
     async def counted() -> float:
@@ -118,6 +118,14 @@ async def test_rerun_on_changed_input_keeps_no_count_the_input_no_longer_support
 async def test_a_stop_point_on_no_segment_is_not_counted(counts_conn):
     """どの区間にも乗らない停止要因の点（取り込んでいない道の上の点等）は、すぐ隣の道にも数えない。数えるものの無い区間も0の行を
     持つ（行が無いと、その区間は材料の欠損に数えられ、地図では値の無い道に塗られる。どの道も区間は1本）。"""
-    await _derive_with_nodes(counts_conn, {9: (_north_of_way(5.0), {"highway": "stop"})})
+    await _derive_with_nodes(counts_conn, {9: (_north_of_way(5.0), CROSSING)})
+
+    assert await _stop_counts(counts_conn) == {100: {}, 200: {}, 300: {}}
+
+
+async def test_osm_stop_signs_on_a_segment_are_not_counted(counts_conn):
+    """道の上の OSM の一時停止・譲れの点は数えない（一時停止は交通規制の当たりで数え、OSM の点も数えると同じ一時停止を2回待つ）。"""
+    await _derive_with_nodes(counts_conn, {
+        TIED_NODE: (zigzag_point(TIED_NODE), {"highway": "stop"}), 1: (zigzag_point(1), {"highway": "give_way"})})
 
     assert await _stop_counts(counts_conn) == {100: {}, 200: {}, 300: {}}
