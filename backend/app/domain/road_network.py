@@ -157,7 +157,7 @@ class RoadNetwork:
     regulation_slot_values: np.ndarray  # (組, 欄) int16
     regulation_kind: np.ndarray  # int8、行数は規制の数（`domain/traffic_regulation.py: REGULATION_KINDS`の番号）
     # 曲がる所に当たった交通規制。当たりごとに、入る区間の鍵（`edge_key`）と入る向き、出る区間の鍵、規制の番号。区間の行は、入る
-    # 行の終わりのノードから出る、出る区間の行（`domain/timed_regulations.py: turn_rows`）。
+    # 行の終わりのノードから出る、出る区間の行（`turn_hit_rows`）。
     regulation_turn_entry_key: NDArray[np.int64]
     regulation_turn_entry_forward: NDArray[np.bool_]
     regulation_turn_exit_key: NDArray[np.int64]
@@ -229,6 +229,25 @@ class RoadNetwork:
     def edge_first_rows(self) -> np.ndarray:
         """区間ごとの一番若い行（区間の順）。区間の行は、ここから次の区間の一番若い行の前まで。道路網と同じ寿命で1回だけ求める。"""
         return np.flatnonzero(run_starts(self.edge_way_id) | run_starts(self.edge_segment))
+
+    @cached_property
+    def turn_hit_rows(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """曲がる所の当たりの（入る区間の行, 出る区間の行, 規制の番号）。入る行の昇順。入る行は入る区間の入る向きの行で、出る行は
+        出る区間の行のうち入る行の終わりのノードから出る行（輪の道なら両端の行）。区間が配列に無い当たりは落とす。道路網と同じ寿命で
+        1回だけ求める。"""
+        if len(self.regulation_turn_index) == 0:
+            empty = np.zeros(0, dtype=np.int64)
+            return empty, empty, empty
+        entry_hit, entry_row = key_rows(self, self.regulation_turn_entry_key)
+        keep = np.asarray(self.edge_forward, dtype=bool)[entry_row] == np.asarray(self.regulation_turn_entry_forward)[entry_hit]
+        entry_of_hit = np.full(len(self.regulation_turn_index), -1, dtype=np.int64)
+        entry_of_hit[entry_hit[keep]] = entry_row[keep]
+        exit_hit, exit_row = key_rows(self, self.regulation_turn_exit_key)
+        entry_row = entry_of_hit[exit_hit]
+        keep = (entry_row >= 0) & (np.asarray(self.edge_from)[exit_row] == np.asarray(self.edge_to)[np.maximum(entry_row, 0)])
+        exit_hit, entry_row, exit_row = exit_hit[keep], entry_row[keep], exit_row[keep]
+        order = np.argsort(entry_row, kind="stable")
+        return entry_row[order], exit_row[order], np.asarray(self.regulation_turn_index, dtype=np.int64)[exit_hit[order]]
 
     @cached_property
     def landcover_filled(self) -> np.ndarray:
@@ -350,6 +369,11 @@ def rows_in_bbox(network: RoadNetwork, min_lon: float, min_lat: float, max_lon: 
     overlaps &= np.asarray(network.edge_max_lat_e7[rows]) >= low_lat
     overlaps &= np.asarray(network.edge_min_lat_e7[rows]) <= high_lat
     return rows[overlaps]
+
+
+def rows_in_bounds(network: RoadNetwork, bbox: BoundingBox) -> np.ndarray:
+    """区間の形の外接矩形が範囲`bbox`に重なる区間の行（`rows_in_bbox`）。"""
+    return rows_in_bbox(network, bbox.min_longitude, bbox.min_latitude, bbox.max_longitude, bbox.max_latitude)
 
 
 def _units_bound(rounding: Callable[[float], float], degrees: float) -> np.int32:
@@ -529,6 +553,13 @@ MAX_KEYED_WAY = int(np.iinfo(np.int64).max) // _SEGMENT_SPAN - 1
 def edge_key(way: np.ndarray, segment: np.ndarray) -> np.ndarray:
     """区間の`(道, 区間番号)`を、並びを保つ1つの整数にしたもの（番号の上限は`MAX_KEYED_WAY`・`MAX_KEYED_SEGMENT`）。"""
     return np.asarray(way, dtype=np.int64) * _SEGMENT_SPAN + np.asarray(segment, dtype=np.int64)
+
+
+def key_rows(network: RoadNetwork, keys: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """鍵（`edge_key`）ごとの区間の行を、（鍵の位置, 行）の組で並べたもの。"""
+    keys = np.asarray(keys, dtype=np.int64)
+    start, end = key_row_ranges(network, keys, keys + 1)
+    return np.repeat(np.arange(len(keys)), end - start), range_positions(start, end - start)
 
 
 def key_row_ranges(network: RoadNetwork, low: np.ndarray, high: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -978,6 +978,25 @@
             }
           },
           {
+            "name": "road_surface_frame",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[0-9A-Za-z-]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Road Surface Frame"
+            }
+          },
+          {
             "name": "strength",
             "in": "query",
             "required": false,
@@ -5843,6 +5862,20 @@
               }
             ],
             "title": "Frame"
+          },
+          "road_surface_frame": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[0-9A-Za-z-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Surface Frame"
           },
           "wind": {
             "type": "boolean",

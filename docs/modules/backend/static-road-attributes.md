@@ -541,10 +541,10 @@ ONE_WAY_PROPERTY`。道路網の配列の有向の行のうち、コマの時刻
 （`domain/road_features.py: HIGHWAY_PROPERTY`。地図が背景の地図の道の幅を引く）を焼く。引いたズームで道をつなぐとき、走れる向きを
 持つ道は線の向きを保ってつなぐ（`infrastructure/road_tile_sql.py: ROAD_SURFACE_TILE_MVT_SQL`）。
 
-寄せたズーム（`domain/turn_signs.py: draws_turn_signs`）の路面タイルは、コマの時刻に効き自転車も対象の曲がる所の禁止（探索が効かせるものと同じ。
-`domain/turn_signs.py: turn_signs`）を、禁止の曲がりを持つ入る区間ごとに1つの標識の点として、交差点の位置に焼く（点のフィーチャーに組むのは`domain/turn_signs.py: turn_sign_features`）。点は通れる向きの組
+寄せたズーム（`domain/turn_signs.py: draws_turn_signs`）の路面タイルは、コマの時刻に効き自転車も対象の曲がる所の禁止（探索と同じ判断
+`domain/timed_regulations.py: prohibited_turns`で決める。`domain/turn_signs.py: turn_signs`）を、禁止の曲がりを持つ入る区間ごとに1つの標識の点として、交差点の位置に焼く（点のフィーチャーに組むのは`domain/turn_signs.py: turn_sign_features`）。点は通れる向きの組
 （`domain/turn_signs.py: TURN_SIGN_PROPERTY`。交差点から出る行のうち禁止の出る行と入る道への折り返しを除いたものを、入る向きから見た左・直進・右に分けた文字。値になりうる組の全部は`domain/turn_signs.py: TURN_SIGN_VALUES`が持ち、生成物で画面へ配る）と
-入る向き（`domain/turn_signs.py: TURN_SIGN_BEARING_PROPERTY`）を持つ。出る行もタイルの区間の中から探す。通れる向きが残らない入る区間には焼かない。
+入る向き（`domain/turn_signs.py: TURN_SIGN_BEARING_PROPERTY`）を持つ。出る行もタイルの区間の中から探す。通れる向きが残らない入る区間と、左・直進・右では禁止を表せない入る区間（禁止の出口と通れる出口が同じ向きに入る・禁止が折り返しだけ）には、誤った向きを示さないよう焼かない。
 
 引く縮尺の下限は実測で決めた（本番・都心のタイル1枚・gzip後。全部の道を層の値でつないだもの）: z11で約0.3MB、z10で約0.9MB、
 z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBになり、描画も重い。層の値は材料に今の道の区分を当てたものなので、
@@ -702,7 +702,7 @@ CSV を ZIP の中へ流し込むので、書く間に一時に使うディス�
 | `GET /api/region/road-surface-tiles/{z}/{x}/{y}.pbf` | 地図の道の線のMVTタイル（下の「路面タイルが焼くもの」） |
 | `GET /api/region/point-tiles/{layer}/{z}/{x}/{y}.pbf` | 点のレイヤー（例: 停止要因・補給休憩のPOI`poi`、事故`accident`）のMVTタイル。`layer`はレジストリの名前で、無ければ404 |
 | `GET /api/region/landcover-tiles/{z}/{x}/{y}.png` | 土地被覆ラスタのPNGタイル |
-| `POST /api/region/roads-at` | 押した所に近い道のフィーチャー（近い順、上限は`domain/region.py: ROADS_AT_LIMIT`）。フィーチャーは、そのズームの路面タイルと同じ選び方の区間（`domain/road_features.py: map_edges`）の道の全区間のうち生成が通りうるものを、小窓が出す材料と辿れる向きと地図の線の層の値が同じ隣り合うものでつなぐ（`domain/road_features.py: map_features`・`nearest_features`）。層の値は、要求のコマの印`frame`（地図が今塗っている路面タイルのコマ。省くと時刻で変わらない規制だけ）の時刻で路面タイルと同じに求め、`layers`で返す（小窓の層の行はこれを読む。今の一覧に無い印は409）。一方通行の材料と辿れる向きも同じ時刻で求める（`domain/road_features.py: travel_rows`・`domain/road_features.py: materials_at`）。プロパティは小窓が読む列（識別子・道路名・材料）、線の形はタイルで切らない全体。生成がその道を線の順に辿れるか・逆に辿れるかを添える（`domain/road_features.py: TravelRows.directions`。上下線が分かれた道の片側は走る向きだけが真）。拾う距離は呼び手が送り、上限を`domain/region.py: ROADS_AT_MAX_RADIUS_M`が持つ。道が並ぶ所で選び直せるよう一覧で返す |
+| `POST /api/region/roads-at` | 押した所に近い道のフィーチャー（近い順、上限は`domain/region.py: ROADS_AT_LIMIT`）。フィーチャーは、そのズームの路面タイルと同じ選び方の区間（`domain/road_features.py: map_edges`）の道の全区間のうち生成が通りうるもの（要求のコマの時刻に路面タイルが0次ハードフィルタの名前を焼かないもの）を、小窓が出す材料と辿れる向きと地図の線の層の値が同じ隣り合うものでつなぐ（`domain/road_features.py: map_features`・`nearest_features`）。層の値は、要求のコマの印`frame`（地図が今塗っている路面タイルのコマ。省くと時刻で変わらない規制だけ）の時刻で路面タイルと同じに求め、`layers`で返す（小窓の層の行はこれを読む。今の一覧に無い印は409）。一方通行の材料と辿れる向きも同じ時刻で求める（`domain/road_features.py: travel_rows`・`domain/road_features.py: materials_at`）。プロパティは小窓が読む列（識別子・道路名・材料）、線の形はタイルで切らない全体。生成がその道を線の順に辿れるか・逆に辿れるかを添える（`domain/road_features.py: TravelRows.directions`。上下線が分かれた道の片側は走る向きだけが真）。拾う距離は呼び手が送り、上限を`domain/region.py: ROADS_AT_MAX_RADIUS_M`が持つ。道が並ぶ所で選び直せるよう一覧で返す |
 | `GET /api/derived-database` | OSM の派生データベース（道ごとの値）の最新の書き出し（ZIP）。認証なし。書き出しがまだ無ければ404 |
 
 MVTエンコードはPostGIS側（`ST_AsMVT`、`road_graph_repository.py`・`point_tile_layers.py`）で行う。タイル内の
