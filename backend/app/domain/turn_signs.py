@@ -38,6 +38,8 @@ TURN_SIGN_VALUES: Mapping[str, tuple[str, ...]] = MappingProxyType({
     _sign_value(kinds): kinds
     for count in range(1, len(TURN_SIGN_ARROWS) + 1) for kinds in itertools.combinations(TURN_SIGN_ARROWS, count)})
 #: 入る向きとの差がこの角度（度）の内の出る向きを直進とし、外は差の符号で左・右に分ける。
+# 探索の曲がりの種類の幅（較正値`turn.straight_max_deg`）とは別に持つ: あちらは待ちの秒の当てはまりで管理画面から動かす値で、
+# 配布の規制を絵にした標識の矢印を、待ちの較正のたびに変えて地図のタイルを焼き直す理由が無い。
 TURN_SIGN_STRAIGHT_MAX_DEG = 45.0
 
 

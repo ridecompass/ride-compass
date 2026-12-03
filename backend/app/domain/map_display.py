@@ -718,7 +718,7 @@ SLOW_ZONE_BAR_SPACING_PX = 14
 SLOW_ZONE_BAR_STROKE_PX = 2.5
 SLOW_ZONE_BAND_OPACITY = 0.8
 #: 曲がる所の禁止の通れる向きの標識（`LEGAL_RESTRICTION_LAYER_ID`の層）。路面タイルはこのズームから標識の点を載せる（交差点ごとの
-#: 標識は、引いた縮尺では道の線より混み合う）。標識の一辺と、交差点から入る道の手前へ離す距離（px）。左へは一辺だけ離す。
+#: 標識は、引いた縮尺では道の線より混み合う）。標識の一辺と、交差点から入る道の手前へ離す距離（px）。
 TURN_SIGN_MIN_ZOOM = ROAD_TILE_MAX_ZOOM
 TURN_SIGN_SIZE_PX = 18
 TURN_SIGN_SETBACK_PX = 22
