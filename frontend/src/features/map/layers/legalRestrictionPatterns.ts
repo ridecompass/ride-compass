@@ -86,11 +86,51 @@ function drawSlowZone(): ImageData {
   });
 }
 
+/** 曲がる所の標識の通れる向き（左・直進・右）。 */
+type TurnArrow = (typeof LEGAL.turnSignValues)[keyof typeof LEGAL.turnSignValues][number];
+
+/** 曲がる所の標識の、通れる向きごとの矢印（一辺1の正方形の中の SVG の道。上が入る向き）。矢印は下の端から中心を通って伸びる。 */
+const TURN_ARROW_PATHS: Readonly<Record<TurnArrow, string>> = {
+  left: "M0.5 0.5 H0.22 M0.34 0.38 L0.22 0.5 L0.34 0.62",
+  straight: "M0.5 0.5 V0.22 M0.38 0.34 L0.5 0.22 L0.62 0.34",
+  right: "M0.5 0.5 H0.78 M0.66 0.38 L0.78 0.5 L0.66 0.62",
+};
+/** 矢印の線の太さ（一辺1に対する割合）。 */
+const TURN_ARROW_STROKE = 0.1;
+
+/** 曲がる所の標識の絵の id の頭。続けて標識の値（`turnSignValues`の鍵）を書く。 */
+export const TURN_SIGN_IMAGE_PREFIX = "legal-restriction-turn-sign-";
+
+function turnArrowPath(kinds: readonly TurnArrow[]): string {
+  return ["M0.5 0.8 V0.5", ...kinds.map((kind) => TURN_ARROW_PATHS[kind])].join(" ");
+}
+
+/** 青い丸に、通れる向き`kinds`の白い矢印（正方形）。 */
+function drawTurnSign(kinds: readonly TurnArrow[]): ImageData {
+  const size = LEGAL.turnSignSizePx * PIXEL_RATIO;
+  return drawCanvasIcon(size, (ctx) => {
+    ctx.scale(size, size);
+    ctx.fillStyle = palette.semantic.one_way_band;
+    ctx.beginPath();
+    ctx.arc(0.5, 0.5, 0.5, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = palette.semantic.one_way_chevron;
+    ctx.lineWidth = TURN_ARROW_STROKE;
+    ctx.stroke(new Path2D(turnArrowPath(kinds)));
+  });
+}
+
 export const LEGAL_RESTRICTION_IMAGES: readonly MapSceneImage[] = [
   { id: LEGAL_STRIPE_IMAGE_ID, draw: () => ({ data: drawStripe(), options: { pixelRatio: PIXEL_RATIO } }) },
   { id: ONE_WAY_ALONG_IMAGE_ID, draw: () => ({ data: drawChevron(true), options: { pixelRatio: PIXEL_RATIO } }) },
   { id: ONE_WAY_AGAINST_IMAGE_ID, draw: () => ({ data: drawChevron(false), options: { pixelRatio: PIXEL_RATIO } }) },
   { id: SLOW_ZONE_IMAGE_ID, draw: () => ({ data: drawSlowZone(), options: { pixelRatio: PIXEL_RATIO } }) },
+  ...Object.entries(LEGAL.turnSignValues).map(([value, kinds]) => ({
+    id: `${TURN_SIGN_IMAGE_PREFIX}${value}`,
+    draw: () => ({ data: drawTurnSign(kinds), options: { pixelRatio: PIXEL_RATIO } }),
+  })),
 ];
 
 /** 凡例の見本の塗り（CSS の`background`）。地図の模様と同じ色と形を、見本の高さへ縮めて繰り返す。 */
@@ -126,3 +166,12 @@ export const SLOW_ZONE_SWATCH = bandSwatch(
   palette.semantic.slow_zone_bar,
   LEGAL.slowBarStrokePx,
 );
+
+/** 曲がる所の標識の見本（CSS の`background`）。地図の標識と同じ青い丸と矢印を、直進だけを通す形で見せる。 */
+export const TURN_SIGN_SWATCH = (() => {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">` +
+    `<circle cx="0.5" cy="0.5" r="0.5" fill="${palette.semantic.one_way_band}"/>` +
+    `<path d="${turnArrowPath(["straight"])}" fill="none" stroke="${palette.semantic.one_way_chevron}" stroke-width="${TURN_ARROW_STROKE}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") center / 100% 100% no-repeat`;
+})();

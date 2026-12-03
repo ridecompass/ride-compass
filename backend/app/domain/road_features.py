@@ -38,6 +38,7 @@ from app.domain.road_network_build import along_way, blocked_one_way
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import regulation_codes_at, regulation_variant
+from app.domain.turn_signs import draws_turn_signs, turn_sign_features
 from app.domain.traffic_regulation import REGULATION_VOCABS, RegulationKind
 
 
@@ -126,11 +127,11 @@ def drawn_rows(network: RoadNetwork, z: int, rows: np.ndarray) -> np.ndarray:
     return rows[picked[np.asarray(network.categorical_codes[rows, column], dtype=np.int64)]]
 
 
-def drawn_regulation_variant(network: RoadNetwork, z: int, rows: np.ndarray, at: datetime) -> str:
+def drawn_regulation_variant(network: RoadNetwork, z: int, rows: np.ndarray, at: datetime, *, turn_signs: bool) -> str:
     """区間の行`rows`（タイルに掛かる区間）の、ズーム`z`のタイルの時刻`at`の規制の効き方の印（`domain/timed_regulations.py:
-    regulation_variant`）。印はそのズームで描く区間（`drawn_rows`。タイルがつなぐ区間と同じ）の規制から作る（描かない細い道の
-    規制で持ちを分けない）。"""
-    return regulation_variant(network, drawn_rows(network, z, rows), at)
+    regulation_variant`）。印はそのズームで描く区間（`drawn_rows`。タイルがつなぐ区間と同じ）の規制と、`turn_signs`（タイルが
+    曲がる所の禁止の標識を載せる）ならその中の曲がる所の規制から作る（描かない細い道の規制や、描かない標識で持ちを分けない）。"""
+    return regulation_variant(network, drawn_rows(network, z, rows), at, turns=turn_signs and draws_turn_signs(z))
 
 
 def _range_edges(network: RoadNetwork, ways: np.ndarray, first_segments: np.ndarray,
@@ -407,3 +408,14 @@ def road_surface_features(network: RoadNetwork, z: int, rows: np.ndarray, defini
     features, first = map_features(edges, touched, layer_codes(layers))
     values = {key: row for key, edge in zip(features.keys, first.tolist(), strict=True) if (row := layer_values_at(layers, edge))}
     return features, values
+
+
+def road_surface_tile(network: RoadNetwork, z: int, rows: np.ndarray, definitions: RoadClassDefinitions,
+                      at: datetime | None) -> tuple[tuple[str, ...], list[bytes], Mapping[str, Mapping[str, str | float]]]:
+    """区間の行`rows`（タイルに掛かる区間）の、ズーム`z`の路面タイルのフィーチャー（`road_surface_features`）と曲がる所の禁止の
+    標識（`domain/turn_signs.py: turn_sign_features`。時刻`at`）の、鍵と形（線か点。経度・緯度の WKB）と、鍵→プロパティ→値。
+    標識は、持ちの印（`drawn_regulation_variant`）と同じく、そのズームで描く区間の中から作る。"""
+    features, layer_values = road_surface_features(network, z, rows, definitions, at)
+    sign_keys, sign_shapes, sign_values = turn_sign_features(network, z, drawn_rows(network, z, rows), at)
+    return ((*features.keys, *sign_keys), shapely.to_wkb(feature_lines(network, features)).tolist() + sign_shapes,
+            {**layer_values, **sign_values})

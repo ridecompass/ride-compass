@@ -28,7 +28,7 @@ from app.domain.road_features import (
     nearest_features,
     parse_feature_key,
     road_layer_columns,
-    road_surface_features,
+    road_surface_tile,
     travel_rows,
 )
 from app.domain.model_settings import ModelSettings, current_model_settings
@@ -120,7 +120,7 @@ class RegionService:
         )
 
     async def get_road_surface_tile(self, z: int, x: int, y: int, frame: str | None, time_frames: TimeFrameService) -> bytes:
-        """地図の道の線のタイル。フィーチャーごとの地図の線の層の値（`domain/road_features.py: road_surface_features`）を焼く。路面タイルのコマの印`frame`を
+        """地図の道の線のタイル。フィーチャーごとの地図の線の層の値と曲がる所の禁止の標識（`domain/road_features.py: road_surface_tile`）を焼く。路面タイルのコマの印`frame`を
         渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタと生成が辿れる向きをそのコマの始まりの時刻に効く規制で焼き、持ちはタイルが
         描く道の規制の効き方（`domain/road_features.py: drawn_regulation_variant`）で分ける。今の一覧に無い印は投げる。"""
         definitions = current_model_settings().road_classes
@@ -133,14 +133,14 @@ class RegionService:
         variant = ""
         if timed_at is not None:
             rows = await asyncio.to_thread(rows_in_bounds, network, tile_bounds_lonlat(z, x, y))
-            variant = await asyncio.to_thread(drawn_regulation_variant, network, z, rows, timed_at)
+            variant = await asyncio.to_thread(drawn_regulation_variant, network, z, rows, timed_at, turn_signs=True)
             if not variant:
                 timed_at = None
 
         async def read_tile(z: int, x: int, y: int, bbox: BoundingBox) -> bytes | None:
             # 引いたズームのタイルの数万本の道の値と形を並べるのは、イベントループの外で行う。
             tile_rows = rows if rows is not None else await asyncio.to_thread(rows_in_bounds, network, bbox)
-            keys, shapes, layer_values = await asyncio.to_thread(_road_surface_features, network, z, tile_rows, definitions,
+            keys, shapes, layer_values = await asyncio.to_thread(road_surface_tile, network, z, tile_rows, definitions,
                                                                  timed_at)
             return await self._repository.get_road_feature_tile_mvt(ROAD_SURFACE_LAYER_NAME, z, x, y, bbox, keys, shapes,
                                                                     layer_values)
@@ -233,14 +233,6 @@ class RegionService:
             if area is None:
                 logger.warning("道路の取込が成功した記録が無く、対象範囲が決まらない")
             return area
-
-
-def _road_surface_features(network: RoadNetwork, z: int, rows: np.ndarray, definitions: RoadClassDefinitions,
-                           at: datetime | None) -> tuple[tuple[str, ...], list[bytes], dict[str, dict[str, str]]]:
-    """道路網`network`の路面タイルの、ズーム`z`・タイルに掛かる区間の行`rows`のフィーチャー（`road_surface_features`）の鍵と
-    線の形（WKB）と、鍵→地図の線の層のid→値。"""
-    features, layer_values = road_surface_features(network, z, rows, definitions, at)
-    return features.keys, shapely.to_wkb(feature_lines(network, features)).tolist(), layer_values
 
 
 def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: float, definitions: RoadClassDefinitions,

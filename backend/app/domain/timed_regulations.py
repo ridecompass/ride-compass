@@ -19,7 +19,7 @@ from app.domain.hard_filters import HARD_FILTER_FACT_KEYS, hard_filtered
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
 from app.domain.road_classes import RoadClassDefinitions, class_columns, fact_keys, layer_columns
 from app.domain.search_graph import range_positions
-from app.domain.road_network import RoadNetwork, key_row_ranges, positions_in
+from app.domain.road_network import RoadNetwork, positions_in
 from app.domain.time_frames import TimeFrame, frames_from
 from app.domain.time_zone import as_jst
 from app.domain.traffic_regulation import (
@@ -97,10 +97,10 @@ class TimedRegulations:
         key = np.packbits(active).tobytes()
         cached = self._cache.get(key)
         if cached is None:
-            cached = self._cache[key] = self._judge(key, np.packbits(active & self._edge_slots).tobytes(), active)
+            cached = self._cache[key] = self._judge(key, np.packbits(active & self._edge_slots).tobytes(), active, (start, end))
         return cached
 
-    def _judge(self, key: bytes, cost_key: bytes, active: np.ndarray) -> RegulationJudgement:
+    def _judge(self, key: bytes, cost_key: bytes, active: np.ndarray, between: tuple[datetime, datetime]) -> RegulationJudgement:
         network = self._network
         codes = _codes(network, self._network_rows, active, slotless_active=True)
         n = len(self.rows)
@@ -117,9 +117,7 @@ class TimedRegulations:
         full_scale[self.rows] = np.where(excluded, 1.0, masks.cost_scale)
         full_deciding[self.rows] = masks.deciding_row
         entry, exit_, regulation = self._turns
-        bicycle, _ = regulation_reach(network.regulation_slot_count, network.regulation_slot_values, active,
-                                      slotless_active=True)
-        prohibited = bicycle[regulation]
+        prohibited = prohibited_turns(network, regulation, between)
         return RegulationJudgement(
             key=key, cost_key=cost_key, masks=replace(base, excluded=full_excluded, cost_scale=full_scale, deciding_row=full_deciding),
             rows=self.rows, layers=layer_columns(self._definitions, {**facts, **classes}),
@@ -128,46 +126,48 @@ class TimedRegulations:
 
 
 def turn_rows(network: RoadNetwork, network_rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """曲がる所の当たりの（入る区間の行, 出る区間の行, 規制の番号）。行は切り出した区間の順（昇順の`network_rows`の位置）。入る行は
-    入る区間の入る向きの行で、出る行は出る区間の行のうち入る行の終わりのノードから出る行（輪の道なら両端の行）。どちらかが切り出しに
-    無い当たりは落とす。"""
-    if len(network.regulation_turn_index) == 0:
-        empty = np.zeros(0, dtype=np.int64)
-        return empty, empty, empty
-    entry_hit, entry_row = _key_rows(network, network.regulation_turn_entry_key)
-    keep = np.asarray(network.edge_forward, dtype=bool)[entry_row] == np.asarray(network.regulation_turn_entry_forward)[entry_hit]
-    entry_of_hit = np.full(len(network.regulation_turn_index), -1, dtype=np.int64)
-    entry_of_hit[entry_hit[keep]] = entry_row[keep]
-    exit_hit, exit_row = _key_rows(network, network.regulation_turn_exit_key)
-    entry_row = entry_of_hit[exit_hit]
-    keep = (entry_row >= 0) & (np.asarray(network.edge_from)[exit_row] == np.asarray(network.edge_to)[np.maximum(entry_row, 0)])
-    exit_hit, entry_row, exit_row = exit_hit[keep], entry_row[keep], exit_row[keep]
-    entry_at, exit_at = (positions_in(network_rows, wanted) for wanted in (entry_row, exit_row))
-    sliced = (entry_at >= 0) & (exit_at >= 0)
-    return (entry_at[sliced], exit_at[sliced],
-            np.asarray(network.regulation_turn_index, dtype=np.int64)[exit_hit[sliced]])
+    """曲がる所の当たり（`domain/road_network.py: RoadNetwork.turn_hit_rows`）のうち、入る行と出る行が両方とも昇順の`network_rows`に
+    あるものの（入る区間の行, 出る区間の行, 規制の番号）。行は切り出した区間の順（`network_rows`の位置）。"""
+    entry, exit_, regulation = network.turn_hit_rows
+    rows = np.asarray(network_rows, dtype=np.int64)
+    start, end = np.searchsorted(entry, rows, side="left"), np.searchsorted(entry, rows, side="right")
+    hits = range_positions(start, end - start)
+    entry_at = np.repeat(np.arange(len(rows)), end - start)
+    exit_at = positions_in(rows, exit_[hits])
+    sliced = exit_at >= 0
+    return entry_at[sliced], exit_at[sliced], regulation[hits[sliced]]
 
 
-def _key_rows(network: RoadNetwork, keys: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """鍵（`domain/road_network.py: edge_key`）ごとの区間の行を、（鍵の位置, 行）の組で並べたもの。"""
-    keys = np.asarray(keys, dtype=np.int64)
-    start, end = key_row_ranges(network, keys, keys + 1)
-    return np.repeat(np.arange(len(keys)), end - start), range_positions(start, end - start)
+def prohibited_turns(network: RoadNetwork, regulation: np.ndarray, between: tuple[datetime, datetime] | None) -> np.ndarray:
+    """曲がる所の当たりの規制の番号`regulation`（`turn_rows`）ごとに、その曲がりを禁止するか。時間帯`between`（無ければ時刻で
+    変わらない組だけ）に自転車も対象の組が効けば禁止する（自転車を除く組だけが効く曲がりは禁止しない）。"""
+    regulations, inverse = np.unique(np.asarray(regulation, dtype=np.int64), return_inverse=True)
+    slot_count, values = _regulation_slots(network, regulations)
+    active = invariant_slots(values) if between is None else active_slots(values, *between)
+    bicycle, _ = regulation_reach(slot_count, values, active, slotless_active=True)
+    return bicycle[inverse]
 
 
-def regulation_variant(network: RoadNetwork, rows: np.ndarray, at: datetime) -> str:
-    """区間の行`rows`に当たった規制の組のうち、時刻`at`に効いているものの印（同じ印なら、`rows`の区分は同じ。持ちの鍵のファイル名に
-    入るので、組の数によらず同じ長さのハッシュにする）。行が無ければ空。"""
+def _regulation_slots(network: RoadNetwork, regulations: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """規制の番号`regulations`ごとの組の数と、その順に続けて並べた組の値（組の行ごと）。"""
+    slot_count = np.asarray(network.regulation_slot_count, dtype=np.int64)[regulations]
+    slot_start = np.asarray(network.regulation_slot_start, dtype=np.int64)[regulations]
+    return slot_count, np.asarray(network.regulation_slot_values)[range_positions(slot_start, slot_count)]
+
+
+def regulation_variant(network: RoadNetwork, rows: np.ndarray, at: datetime, *, turns: bool) -> str:
+    """区間の行`rows`（昇順）に当たった規制と、`turns`なら`rows`の中の曲がる所の規制（`turn_rows`）の組のうち、時刻`at`に効いている
+    ものの印（同じ印なら、`rows`の区分と、`turns`なら曲がる所の禁止も同じ。持ちの鍵のファイル名に入るので、組の数によらず同じ長さの
+    ハッシュにする）。行が無ければ空。"""
     if len(rows) == 0:
         return ""
     counts = np.asarray(network.edge_regulation_count, dtype=np.int64)[rows]
     starts = np.asarray(network.edge_regulation_start, dtype=np.int64)[rows]
     positions = range_positions(starts, counts)
     regulations = np.unique(np.asarray(network.regulation_index, dtype=np.int64)[positions])
-    slot_count = np.asarray(network.regulation_slot_count, dtype=np.int64)[regulations]
-    slot_start = np.asarray(network.regulation_slot_start, dtype=np.int64)[regulations]
-    slots = range_positions(slot_start, slot_count)
-    active = active_slots(np.asarray(network.regulation_slot_values)[slots], at, at)
+    if turns:
+        regulations = np.union1d(regulations, turn_rows(network, rows)[2])
+    active = active_slots(_regulation_slots(network, regulations)[1], at, at)
     return hashlib.sha256(np.packbits(active).tobytes()).hexdigest()[:16]
 
 
@@ -191,11 +191,10 @@ def edge_slots(network: RoadNetwork) -> np.ndarray:
 
 
 def regulation_frames(network: RoadNetwork, start: datetime, end: datetime) -> list[TimeFrame]:
-    """`start`〜`end`の路面タイルのコマ。取込範囲の全体で、区間に当たる種類の規制の、時刻で変わる組の効き方が同じ間を1つのコマにする
-    （曲がる所の規制はタイルに描かれないので、コマを分けない）。印は道路網の
-    世代と効き方から作るので、効き方が同じなら日をまたいでも同じ印になる（時刻で変わる組が無ければ、範囲の全体で1つの印）。
-    組の効き方が変わる時刻（`domain/traffic_regulation.py: change_minutes`）ごとに効き方を求める。"""
-    values = np.asarray(network.regulation_slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))[edge_slots(network)]
+    """`start`〜`end`の路面タイルのコマ。取込範囲の全体で、規制の時刻で変わる組の効き方が同じ間を1つのコマにする（曲がる所の規制も
+    タイルに標識で描かれる）。印は道路網の世代と効き方から作るので、効き方が同じなら日をまたいでも同じ印になる（時刻で変わる組が
+    無ければ、範囲の全体で1つの印）。組の効き方が変わる時刻（`domain/traffic_regulation.py: change_minutes`）ごとに効き方を求める。"""
+    values = np.asarray(network.regulation_slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))
     slots = [slot for slot in (RegulationSlot.from_values(row) for row in np.unique(values, axis=0))
              if not slot.time_invariant]
     minutes = change_minutes(slots)

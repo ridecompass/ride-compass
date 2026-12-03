@@ -18,7 +18,6 @@ import pytest
 from app.domain.attributes import CategoricalColumn
 from app.domain.material_catalog import PEDESTRIAN_ROAD
 from app.domain.road_avoidance import AvoidanceLevel, resolve_road_avoidance, road_avoidance_masks
-from app.domain.road_network_build import NetworkRegulations, turn_fields
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, RoadClassDefinitions, class_columns
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import TimedRegulations
@@ -43,7 +42,7 @@ def _regulations(definitions: RoadClassDefinitions = DEFINITIONS,
         regulation_index=np.array([0, 1, 0, 1, 2]), regulation_slot_start=np.array([0, 1, 2]),
         regulation_slot_count=np.array([1, 1, 0]), regulation_kind=np.full(3, REGULATION_KINDS.index(kind)),
         regulation_slot_values=np.array([DAYTIME.as_values(), DAYTIME_EXCEPTED.as_values()], dtype=np.int16),
-        **turn_fields(NetworkRegulations.none().turns))
+        turn_hit_rows=(np.zeros(0, dtype=np.int64),) * 3)
     facts = ColumnsOrEmpty({PEDESTRIAN_ROAD: CategoricalColumn.empty(5)}, 5, definitions)
     base = road_avoidance_masks(class_columns(definitions, facts, 5), LEVELS, MULTIPLIERS, 5)
     return TimedRegulations(network, np.arange(5), facts, base, definitions, LEVELS, MULTIPLIERS)  # type: ignore[arg-type]

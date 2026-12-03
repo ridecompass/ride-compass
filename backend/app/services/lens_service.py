@@ -132,7 +132,7 @@ class LensService:
         variant = ""
         if regulated_at is not None:
             rows = await asyncio.to_thread(rows_in_bounds, network, tile_bounds_lonlat(z, x, y))
-            variant = await asyncio.to_thread(drawn_regulation_variant, network, z, rows, regulated_at)
+            variant = await asyncio.to_thread(drawn_regulation_variant, network, z, rows, regulated_at, turn_signs=False)
         with log_external_call(_CATEGORY, z=z, x=x, y=y) as fields:
             key = dynamic_tile_key("lens", road_network_store.directory_name(network.revision), model_settings_signature(settings),
                                    lens_id, z, x, y, _response_inputs(conditions, at, speed_kmh, preference,

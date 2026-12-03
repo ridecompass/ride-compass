@@ -13,7 +13,8 @@ import inspect
 from collections.abc import Awaitable, Callable, Mapping
 from types import MappingProxyType
 
-from app.domain import hard_filters, road_features, timed_regulations, traffic_regulation
+from app.domain import hard_filters, road_features, timed_regulations, traffic_regulation, turn_signs
+from app.domain.map_display import TURN_SIGN_MIN_ZOOM
 from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES, SLOW_RULES
 from app.domain.region import ROAD_SURFACE_TILE_HIGHWAYS
 from app.domain.registry import TileKind
@@ -22,7 +23,8 @@ from app.domain.road_conditions import conditions_match
 from app.domain.road_network_build import blocked_one_way
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.search_graph import range_positions
-from app.domain.road_network import RoadNetwork, edge_key, key_row_ranges, rows_in_bbox
+from app.domain.road_network import RoadNetwork, edge_key, key_row_ranges, key_rows, positions_in, rows_in_bbox
+from app.domain.geo import to_degrees, turn_deg
 from app.infrastructure import tile_cache
 from app.infrastructure.landcover_raster import raster_paths
 from app.infrastructure.cache_identity import (
@@ -42,15 +44,16 @@ from app.infrastructure.road_tile_sql import ROAD_SURFACE_TILE_SHAPE
 LANDCOVER_TILE_KIND = "landcover"
 
 #: DBから焼いて配るタイルの系統と、ディスクの鍵の世代（形の署名）。路面タイルは地図の線の層の値（道路網の配列の材料に道の区分を
-#: 当てたもの）と、当たる0次ハードフィルタを焼くので、配列の形とフィルタの条件と、ズームごとに描く道の種別の表と、タイルの
-#: フィーチャーと形を配列から選び、値を引くコードの全文も入れる。点のレイヤーはそれぞれ自分のSQLだけから署名を持つので、1つの
-#: SQLを変えても他のレイヤーの鍵は変わらない。
+#: 当てたもの）と、当たる0次ハードフィルタと、曲がる所の禁止の標識を焼くので、配列の形とフィルタの条件と、ズームごとに描く道の
+#: 種別の表と、標識を載せるズームと、タイルのフィーチャー（標識の点と通れる向きも）と形を配列から選び、値を引くコードの全文も
+#: 入れる。点のレイヤーはそれぞれ自分のSQLだけから署名を持つので、1つのSQLを変えても他のレイヤーの鍵は変わらない。
 MVT_TILE_GENERATIONS: Mapping[TileKind, str] = MappingProxyType({
-    "road_surface": shape_digest(ROAD_SURFACE_TILE_SHAPE, NETWORK_SHAPE, PROHIBITED_RULES, DIRECTED_PROHIBITED_RULES, SLOW_RULES, dict(ROAD_SURFACE_TILE_HIGHWAYS), *(
-        inspect.getsource(code) for code in (
-            road_features, timed_regulations, traffic_regulation, hard_filters, edge_key, range_positions, rows_in_bbox,
-            class_columns, layer_columns, conditions_match, ColumnsOrEmpty, blocked_one_way,
-            key_row_ranges, RoadNetwork.__dict__["edge_first_rows"].func))),
+    "road_surface": shape_digest(ROAD_SURFACE_TILE_SHAPE, NETWORK_SHAPE, PROHIBITED_RULES, DIRECTED_PROHIBITED_RULES, SLOW_RULES, dict(ROAD_SURFACE_TILE_HIGHWAYS),
+        TURN_SIGN_MIN_ZOOM, *(inspect.getsource(code) for code in (
+            road_features, timed_regulations, traffic_regulation, hard_filters, turn_signs, turn_deg, to_degrees, edge_key,
+            range_positions, rows_in_bbox, positions_in, class_columns, layer_columns, conditions_match, ColumnsOrEmpty,
+            blocked_one_way, key_row_ranges, key_rows, *(RoadNetwork.__dict__[name].func for name in (
+                "edge_first_rows", "turn_hit_rows"))))),
     **{layer.name: layer.shape for layer in POINT_TILE_LAYERS.values()},
 })
 

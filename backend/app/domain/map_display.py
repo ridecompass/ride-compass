@@ -14,7 +14,7 @@ from app.domain.msm_grid import MSM_GRID_MIN_ZOOM
 from app.domain.place_search import ADDRESS_AREA_ATTRIBUTIONS
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES, PRIMARY_ATTRIBUTES_BY_ID
 from app.domain.registry import DisplayAxisSpec
-from app.domain.region import ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
+from app.domain.region import ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM
 from app.domain.weather_elements import (
     MSM_FORECAST_HOURS,
     WEATHER_ELEMENTS,
@@ -413,10 +413,11 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         "roadCondition",
         initially_shown=True,
         label=LEGAL_RESTRICTION_LABEL,
-        description=("法律で自転車が通れない道と、一方通行の道で走れる向きと、徐行して通る道を示します",),
+        description=("法律で自転車が通れない道と、一方通行の道で走れる向きと、徐行して通る道と、交差点で曲がれる向きを示します",),
         panel_hint=(
             "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n"
-            "・上下線が分かれた道の片側には、帯を出しません。",
+            "・上下線が分かれた道の片側には、帯を出しません。\n"
+            "・曲がれる向きの標識は、地図を寄せたときに、出発時刻の時点で効くものだけを出します。",
         ),
     ),
     "elevation": MapLayerSpec(
@@ -716,6 +717,11 @@ ONE_WAY_BAND_OPACITY = 0.5
 SLOW_ZONE_BAR_SPACING_PX = 14
 SLOW_ZONE_BAR_STROKE_PX = 2.5
 SLOW_ZONE_BAND_OPACITY = 0.8
+#: 曲がる所の禁止の通れる向きの標識（`LEGAL_RESTRICTION_LAYER_ID`の層）。路面タイルはこのズームから標識の点を載せる（交差点ごとの
+#: 標識は、引いた縮尺では道の線より混み合う）。標識の一辺と、交差点から入る道の手前へ離す距離（px）。
+TURN_SIGN_MIN_ZOOM = ROAD_TILE_MAX_ZOOM
+TURN_SIGN_SIZE_PX = 18
+TURN_SIGN_SETBACK_PX = 22
 
 
 class LegendLine(NamedTuple):
@@ -725,10 +731,11 @@ class LegendLine(NamedTuple):
     description: str
 
 
-#: `LEGAL_RESTRICTION_LAYER_ID`の層の凡例の、縞の行・一方通行の帯の行・徐行の帯の行。
+#: `LEGAL_RESTRICTION_LAYER_ID`の層の凡例の、縞の行・一方通行の帯の行・徐行の帯の行・曲がる所の禁止の標識の行。
 LEGAL_STRIPE_LEGEND = LegendLine("通行禁止", "道路タブで「通らない」に固定された道です。ルートは通りません。")
 ONE_WAY_BAND_LEGEND = LegendLine("一方通行", "山形の向きにだけ走れます。ルートは逆向きに走りません。")
 SLOW_ZONE_LEGEND = LegendLine("徐行", "自転車が徐行して通る道です。ルートが通るかは、道路タブの避け方に従います。")
+TURN_SIGN_LEGEND = LegendLine("指定方向外進行禁止", "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。")
 
 #: 値が無い（不明・データなし）線の破線の刻み（線の太さを1とする長さ）。道の線・レンズの線・ルートの線で共有する。
 #: 乗り換え帯の破線（`ROUTE_SPLICE_DASH`）より細かく刻み、操作の状態と見分けられるようにする。
