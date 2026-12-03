@@ -16,12 +16,11 @@
   線の走れる向きに走れる側にだけ写り、反対の車線へは写らない。走れる向きが読めない線は写さない。同じ区間を両向きに辿った線は、
   効く向きを決められないのでその区間へ当てない。
 
-**曲がる所の規制（点）は、規制地点の近くの交差点の、入る区間から禁止の出る区間への曲がりへ写す**
+**曲がる所の規制（点）は、規制地点の守る交差点の、入る区間から禁止の出る区間への曲がりへ写す**
 （`domain/turn_regulation_matching.py: match_turn`。写せない形は理由ごとに履歴へ数え、禁止を作らない）。当たりの`forward`は入る区間を
-交差点へ向かって通る向きで、出る区間は交差点から出る向きに通る。**区間の終わりの規制（点）は、進入方向の点を手前の点と読んで決めた入る区間の、
-交差点へ向かって通る向きへ写す**（`domain/turn_regulation_matching.py: find_approach`）。向きを表す進入方向の点が無ければ、一番近い区間の
-近い方の端へ向かう向きと推して写し、進入方向で写せた点では推した向きが進入方向から決めた入る区間・向きと合うかを履歴へ数える（推し方の
-当たりを測る）。一番近い区間は点の規制と同じ確かめで引き、引けなければ写さない（下の道路網の外の道の段落）。
+交差点へ向かって通る向きで、出る区間は交差点から出る向きに通る。**区間の終わりの規制（点）は、守る交差点（進入方向の点を手前の点と読み、
+進む向きの先から選ぶ）へ入る区間の、交差点へ向かって通る向きへ写す**（`domain/turn_regulation_matching.py: guarded_junction`）。どちらも、規制地点に一番近い道を点の規制と同じ確かめで引き、
+引けなければ写さない（下の道路網の外の道の段落）。
 規制地点は線と同じ升目に分け、升目ごとに周りの区間を1回読む。自転車を除く規制も写し、効くかは読む側が時刻ごとに決める。
 
 **面の規制は、区間の長さのうち一定の割合以上が面の中にある区間へ当てる**。当たった規制は全部持つ。
@@ -63,15 +62,7 @@ from app.batch.derive_way_directions import DIVIDED_WAYS_SQL, direction_sql
 from app.domain import divided_carriageway as dc
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m
 from app.domain.map_matching import LocalNetwork, Match, MatchParams, Segment
-from app.domain.turn_regulation_matching import (
-    JUNCTION_SEARCH_M,
-    Approach,
-    Junctions,
-    end_ahead,
-    find_approach,
-    guess_ahead,
-    match_turn,
-)
+from app.domain.turn_regulation_matching import JUNCTION_SEARCH_M, Approach, Junctions, guarded_junction, match_turn
 from app.domain.traffic import DIRECTION_BACKWARD, VEHICLE_DIRECTION_RULES, one_way_sql, travel_allowed
 from app.domain.traffic_regulation import (
     DIRECTED_REGULATION_KINDS,
@@ -105,13 +96,12 @@ _READ_SQL = (f"SELECT regulation_id, kind AS code, slots::text AS slots, shape, 
 _OSM_DIRECTION_MEASURES = (MatchingMeasure.OSM_SAME_WAYS, MatchingMeasure.OSM_OPPOSITE_WAYS)
 #: 規制1件を写した結果（どこかへ写せたか, 形のずれ（m。線は写した線の形のずれ、点は区間までの距離。面には無い））。
 type _Found = tuple[bool, float | None]
-_APPROACH_MEASURES = (MatchingMeasure.NO_HEADING, MatchingMeasure.NO_JUNCTION, MatchingMeasure.NO_APPROACH)
-#: 交差点の手前の点の規制の、当たる場所ごとの履歴の数える物（写せない理由と、区間の終わりの推した向きの数）。
+_APPROACH_MEASURES = (MatchingMeasure.NO_EDGE, MatchingMeasure.NO_JUNCTION, MatchingMeasure.NO_APPROACH)
+#: 交差点の手前の点の規制の、当たる場所ごとの履歴の数える物（写せない理由）。
 _JUNCTION_MEASURES: dict[RegulationPlace, tuple[MatchingMeasure, ...]] = {
-    RegulationPlace.TURN: (*_APPROACH_MEASURES, MatchingMeasure.NO_ALLOWED_EXIT, MatchingMeasure.NO_PROHIBITED_EXIT,
-                           MatchingMeasure.EXITS_OFF_ARMS, MatchingMeasure.CONFLICTING_READINGS),
-    RegulationPlace.EDGE_END: (MatchingMeasure.NO_EDGE, *_APPROACH_MEASURES, MatchingMeasure.GUESSED_HEADING,
-                               MatchingMeasure.GUESS_AGREES, MatchingMeasure.GUESS_DISAGREES),
+    RegulationPlace.TURN: (*_APPROACH_MEASURES, MatchingMeasure.EXITS_OFF_ARMS, MatchingMeasure.NO_ALLOWED_EXIT,
+                           MatchingMeasure.NO_PROHIBITED_EXIT),
+    RegulationPlace.EDGE_END: _APPROACH_MEASURES,
 }
 #: 交差点の手前の点の規制の当たり（入る区間の道・区間の番号, 規制, 入る区間を交差点へ向かって通る向きが形の向きか, 出る区間の
 #: 道・区間の番号（曲がる所だけ））。
@@ -270,41 +260,23 @@ def _entry_hits(regulation_id: str, approach: Approach) -> list[_JunctionHit]:
     return [(*cast(tuple[int, int], entry.segment.key), regulation_id, not entry.leaves_along, None, None)]
 
 
-def _end_found(regulation_id: str, location: tuple[float, float], behinds: list[tuple[float, float]],
-               nearest: list[tuple[float, float]], junctions: Junctions) -> _JunctionFound:
-    """区間の終わりの規制1件を、手前の進入方向の点`behinds`（向きを表す点が無ければ、一番近い区間の形`nearest`から推した向き）で写す。
-    進入方向から入る区間が決まれば、推した向きでも同じ入る区間・向きになるかを数える。"""
-    guess = guess_ahead(location, nearest)
-    guessed = find_approach(location, [] if guess is None else [guess], junctions)
-    ahead = end_ahead(location, behinds)
-    if ahead is None:
-        if guess is None:
-            return [], [MatchingMeasure.NO_HEADING]
-        if isinstance(guessed, MatchingMeasure):
-            return [], [MatchingMeasure.GUESSED_HEADING, guessed]
-        return _entry_hits(regulation_id, guessed), [MatchingMeasure.GUESSED_HEADING]
-    approach = find_approach(location, [ahead], junctions)
-    if isinstance(approach, MatchingMeasure):
-        return [], [approach]
-    agrees = not isinstance(guessed, MatchingMeasure) and guessed.entry is approach.entry
-    return _entry_hits(regulation_id, approach), [MatchingMeasure.GUESS_AGREES if agrees else MatchingMeasure.GUESS_DISAGREES]
-
-
 async def _match_junction_cell(conn: asyncpg.Connection, signs: Sequence[tuple[asyncpg.Record, RegulationPlace]],
-                               nearest: dict[str, bytes]) -> list[_JunctionFound]:
-    """升目の交差点の手前の点の規制（行と当たる場所）ごとの、写した結果。`nearest`は区間の終わりの規制 → 一番近い区間の形（WKB。
-    引けなかった規制は持たない）。"""
+                               on_network: set[str]) -> list[_JunctionFound]:
+    """升目の交差点の手前の点の規制（行と当たる場所）ごとの、写した結果。`on_network`は一番近い道を引けた規制。"""
     points = [shapely.from_wkb(row["wkb"]) for row, _ in signs]
     segments, _, _, local = await _local_edges(conn, points, JUNCTION_SEARCH_M + _READ_PAD_M)
     junctions = Junctions.of(segments)
     found: list[_JunctionFound] = []
     for (row, place), point in zip(signs, points, strict=True):
         [location] = local(point)
+        if row["regulation_id"] not in on_network:
+            found.append(([], [MatchingMeasure.NO_EDGE]))
+            continue
         aheads, exits = (local(shapely.MultiPoint(jartic_points(row[column]))) for column in ("approach", "exits"))
         if place is RegulationPlace.EDGE_END:
-            edge = nearest.get(row["regulation_id"])
-            found.append(([], [MatchingMeasure.NO_EDGE]) if edge is None else
-                         _end_found(row["regulation_id"], location, aheads, local(shapely.from_wkb(edge)), junctions))
+            approach = guarded_junction(location, aheads, junctions, behind=True)
+            found.append(([], [approach]) if isinstance(approach, MatchingMeasure) else
+                         (_entry_hits(row["regulation_id"], approach), []))
             continue
         turn = match_turn(location, aheads, exits, junctions)
         if isinstance(turn, MatchingMeasure):
@@ -371,8 +343,8 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
                  bearing_tolerance_deg: float) -> None:
     """線の規制は、探す半径`match_radius_m`・点の間隔`match_step_m`・放射の`match_sigma_m`・遷移の`match_beta_m`で写し、
     掛かる長さが区間の長さと線の長さの短い方の`edge_share`以上の区間へ当てる。面の規制は、長さの`edge_share`以上が面の中にある区間へ当てる。
-    区間に当たる点の規制は、探す半径`match_radius_m`の中の区間へ当てる。曲がる所・区間の終わりの規制は、規制地点の近くの交差点へ写す
-    （区間の終わりの規制は、探す半径`match_radius_m`の中に区間があるときだけ）。
+    区間に当たる点の規制は、探す半径`match_radius_m`の中の区間へ当てる。曲がる所・区間の終わりの規制は、探す半径`match_radius_m`の中に
+    区間があるときだけ、規制地点の守る交差点へ写す。
     上下線の反対側は、上下線の判定と同じ相方の条件（距離と向きの差は較正値`divided.*`）で引く。"""
     started = time.perf_counter()
     read = await conn.fetch(_READ_SQL, list(REGULATION_KIND_CODES))
@@ -410,14 +382,14 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
             groups[(row["prefecture"], kinds[number].value)].append((bool(hit), match.deviation_m if hit else None))
     points = [(row, kind) for row, kind in zip(regulations, kinds, strict=True)
               if row["shape"] == RegulationShape.POINT and REGULATION_SPECS[kind].place is RegulationPlace.EDGE]
-    ends = [row["regulation_id"] for row, kind in zip(regulations, kinds, strict=True)
-            if REGULATION_SPECS[kind].place is RegulationPlace.EDGE_END]
+    signed = [row["regulation_id"] for row, kind in zip(regulations, kinds, strict=True)
+              if REGULATION_SPECS[kind].place in _JUNCTION_MEASURES]
     nearest = {hit["regulation_id"]: hit for hit in await conn.fetch(
-        _POINT_HITS_SQL, [*(row["regulation_id"] for row, _ in points), *ends], match_radius_m,
+        _POINT_HITS_SQL, [*(row["regulation_id"] for row, _ in points), *signed], match_radius_m,
         degrees_covering_m(match_radius_m))}
     point_hits = {regulation_id: nearest[regulation_id] for regulation_id in (row["regulation_id"] for row, _ in points)
                   if regulation_id in nearest}
-    end_edges = {regulation_id: nearest[regulation_id]["wkb"] for regulation_id in ends if regulation_id in nearest}
+    on_network = {regulation_id for regulation_id in signed if regulation_id in nearest}
     for row, kind in points:
         groups[(row["prefecture"], kind.value)].append((row["regulation_id"] in point_hits, None))
     hits.extend((hit["osm_way_id"], hit["segment_index"], hit["regulation_id"], None) for hit in point_hits.values())
@@ -425,7 +397,7 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
     measured: dict[tuple[str, str], list[MatchingMeasure]] = defaultdict(list)
     for numbers in _cells(signs).values():
         cell = [(regulations[n], REGULATION_SPECS[kinds[n]].place) for n in numbers]
-        for number, (entries, measures) in zip(numbers, await _match_junction_cell(conn, cell, end_edges), strict=True):
+        for number, (entries, measures) in zip(numbers, await _match_junction_cell(conn, cell, on_network), strict=True):
             key = (regulations[number]["prefecture"], kinds[number].value)
             groups[key].append((bool(entries), None))
             measured[key].extend(measures)

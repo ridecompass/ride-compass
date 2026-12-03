@@ -5,8 +5,8 @@
 規制が当たれば両方を持つこと、普段は効かない通行止めの書き方を当てないこと、
 一方通行が走れる向きに沿って片向きに当たり（指定と禁止の書き分け・群馬の逆の読み方も）、上下線の反対側へは当たらないこと、
 曲がる所の規制が交差点の入る区間から禁止の出る区間への曲がりに当たり、写せない形を理由ごとに数えること、
-一時停止が交差点へ入る区間の交差点へ向かう向きに当たり（進入方向の点は手前の点として読み、向きを表す点が無ければ推した向きで）、
-道路網の外の道の方が近い一時停止は写さず、推した数と推し方の当たりを数えること、
+一時停止が規制地点の乗る道から交差点へ入る区間の、交差点へ向かう向きに当たり、道路網の外の道の方が近い一時停止・近くに交差点の
+無い一時停止は写さず、写せない理由ごとに数えること、
 点の規制が規制地点に一番近い区間に当たり（上下線の反対側にも）、道路網の外の道の方が近い点と離れた点は当たらないこと、
 規制の条件の組を畳まずに持つこと、履歴が前の行を残して都道府県・種類ごとの行を足し、一方通行の向きを OSM と比べた数を持ち、
 逆の多い都道府県を警告すること。
@@ -71,8 +71,8 @@ OTHER_PREFECTURE, REVERSED = "14", "11"
 #: 十字路の4本の道（どれも交差点から外へ向けて描く）と、交差点のノード・交差点の位置。
 TURN_SOUTH, TURN_NORTH, TURN_EAST, TURN_WEST = 31, 32, 33, 34
 JUNCTION_NODE, JUNCTION = 3000, (139.95, LAT)
-#: 交差点から南へ約15m（規制地点）・約5m（進入方向の点）の緯度の差と、西へ約15mの経度の差。
-SIGN_SOUTH, AHEAD_SOUTH, EXIT_WEST = 0.000135, 0.000045, 0.000166
+#: 交差点から南へ約15m（規制地点）の緯度の差と、西へ約15mの経度の差。
+SIGN_SOUTH, EXIT_WEST = 0.000135, 0.000166
 
 
 def _turn_arm(way_id: int) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -89,7 +89,7 @@ def _turn(key: str, *exits: tuple[float, float]) -> SourceRecord:
     """十字路の南の道の上の、北へ進む指定方向外進行禁止。`exits`は指定する方向の点。"""
     lon, lat = JUNCTION
     return _regulation(key, Point(lon, lat - SIGN_SOUTH), RegulationKind.TURN_PROHIBITION,
-                       **{"進入方向(座標)": _coordinates((lon, lat - AHEAD_SOUTH)), "指定する方向(座標)": _coordinates(*exits)})
+                       **{"指定する方向(座標)": _coordinates(*exits)})
 
 
 def _road(way_id: int) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -228,16 +228,12 @@ async def derived(derive_conn, derive_logs):
         # 車道に沿う歩道橋の近くに引かれた通行止め。歩道橋は地上の別の道ではないので、車道に当たる。
         _regulation("near_footbridge", LineString(_south_of(BESIDE_FOOTBRIDGE, NEAR_SIDEWALK)), RegulationKind.TRAFFIC_CLOSURE),
         _regulation("outside", OUTSIDE),
-        # 十字路の左折のみと、指定する方向の点が道の無い北西を指す（写せない）規制。
+        # 十字路の左折のみと、指定する方向の点がどの道の上にも無い北西にある（写せない）規制。
         _turn("turn_left_only", (JUNCTION[0] - EXIT_WEST, JUNCTION[1])),
-        _turn("turn_nowhere", (JUNCTION[0] - EXIT_WEST, JUNCTION[1] + EXIT_WEST * 0.8)),
-        # 十字路の一時停止。南の道の上の、手前（南）に進入方向の点を持つ点と、進入方向の点が規制地点に重なる点、東の道の脇の
-        # 進入方向を持たない点、北の道の交差点から遠い端の近くの進入方向を持たない点（近い方の端は交差点でない）、歩道の上の点。
-        _regulation("stop_ahead", Point(JUNCTION[0], JUNCTION[1] - SIGN_SOUTH), RegulationKind.STOP,
-                    **{"進入方向(座標)": _coordinates((JUNCTION[0], JUNCTION[1] - SIGN_SOUTH - 2 * AHEAD_SOUTH))}),
-        _regulation("stop_overlapping", Point(JUNCTION[0], JUNCTION[1] - SIGN_SOUTH), RegulationKind.STOP,
-                    **{"進入方向(座標)": _coordinates((JUNCTION[0], JUNCTION[1] - SIGN_SOUTH))}),
-        _regulation("stop_guessed", Point(JUNCTION[0] + EXIT_WEST, JUNCTION[1] - OFFSET), RegulationKind.STOP),
+        _turn("turn_nowhere", (JUNCTION[0] - 2 * EXIT_WEST, JUNCTION[1] + 4 * OFFSET)),
+        # 十字路の一時停止。南の道の上の点、東の道の脇の点、北の道の交差点から遠い所の点（近くに交差点が無い）、歩道の上の点。
+        _regulation("stop_south", Point(JUNCTION[0], JUNCTION[1] - SIGN_SOUTH), RegulationKind.STOP),
+        _regulation("stop_beside", Point(JUNCTION[0] + EXIT_WEST, JUNCTION[1] - OFFSET), RegulationKind.STOP),
         _regulation("stop_far", Point(JUNCTION[0], JUNCTION[1] + LENGTH * 0.9), RegulationKind.STOP),
         _regulation("stop_on_footway", Point(_footway()[0][0] + LENGTH / 2, _footway()[0][1]), RegulationKind.STOP),
         # 上下線の片側の近くの踏切の点。
@@ -289,17 +285,15 @@ async def test_a_turn_regulation_reaches_turns_from_the_entry_into_the_prohibite
         (TURN_SOUTH, "turn_left_only", False, TURN_NORTH), (TURN_SOUTH, "turn_left_only", False, TURN_EAST)]
 
 
-async def test_a_stop_sign_reaches_the_entry_toward_the_junction_ahead_or_guessed(derived):
-    """一時停止は、交差点へ入る区間の交差点へ向かう向き（十字路の道はどれも交差点から外へ描くので、道の形の逆）にだけ当たる。
-    向きを表す進入方向の点を持たない点は、一番近い区間の近い方の端へ向かうと推して写し、近い方の端が交差点でなければ写さない。
-    道路網の外の道（歩道）の上の点は、近くの道路網の区間へ寄せない。"""
+async def test_a_stop_sign_reaches_the_entry_toward_the_junction_on_its_road(derived):
+    """一時停止は、規制地点の乗る道から交差点へ入る区間の、交差点へ向かう向き（十字路の道はどれも交差点から外へ描くので、道の形の逆）
+    にだけ当たる。道路網の外の道（歩道）の上の点は、近くの道路網の区間へ寄せない。"""
     rows = await derived.fetch(
         "SELECT osm_way_id, regulation_id, forward, exit_osm_way_id FROM edge_traffic_regulations"
         f" WHERE place = '{RegulationPlace.EDGE_END.value}'")
 
     assert sorted(tuple(row) for row in rows) == [
-        (TURN_SOUTH, "stop_ahead", False, None), (TURN_SOUTH, "stop_overlapping", False, None),
-        (TURN_EAST, "stop_guessed", False, None)]
+        (TURN_SOUTH, "stop_south", False, None), (TURN_EAST, "stop_beside", False, None)]
 
 
 async def test_each_regulation_keeps_its_kind_and_shape(derived):
@@ -352,7 +346,7 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
         (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 9, 4),
         (revision, PREFECTURE, RegulationKind.RAILWAY_CROSSING_CLOSURE.value, 3, 2),
         (revision, PREFECTURE, RegulationKind.SLOW_PLACE.value, 1, 0),
-        (revision, PREFECTURE, stop, 5, 2),
+        (revision, PREFECTURE, stop, 4, 2),
         (revision, PREFECTURE, RegulationKind.TRAFFIC_CLOSURE.value, 5, 0),
         (revision, PREFECTURE, turn, 2, 1),
         (revision, OTHER_PREFECTURE, one_way, 1, 0),
@@ -360,13 +354,10 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
         PREVIOUS_COUNT,
         (revision, REVERSED, one_way, "osm_opposite_ways", 0), (revision, REVERSED, one_way, "osm_same_ways", 0),
         (revision, PREFECTURE, one_way, "osm_opposite_ways", 0), (revision, PREFECTURE, one_way, "osm_same_ways", 1),
-        (revision, PREFECTURE, stop, "guess_agrees", 1), (revision, PREFECTURE, stop, "guess_disagrees", 0),
-        (revision, PREFECTURE, stop, "guessed_heading", 3), (revision, PREFECTURE, stop, "no_approach", 0),
-        (revision, PREFECTURE, stop, "no_edge", 1), (revision, PREFECTURE, stop, "no_heading", 0),
+        (revision, PREFECTURE, stop, "no_approach", 0), (revision, PREFECTURE, stop, "no_edge", 1),
         (revision, PREFECTURE, stop, "no_junction", 1),
-        (revision, PREFECTURE, turn, "conflicting_readings", 0), (revision, PREFECTURE, turn, "exits_off_arms", 0),
-        (revision, PREFECTURE, turn, "no_allowed_exit", 1), (revision, PREFECTURE, turn, "no_approach", 0),
-        (revision, PREFECTURE, turn, "no_heading", 0),
+        (revision, PREFECTURE, turn, "exits_off_arms", 1), (revision, PREFECTURE, turn, "no_allowed_exit", 0),
+        (revision, PREFECTURE, turn, "no_approach", 0), (revision, PREFECTURE, turn, "no_edge", 0),
         (revision, PREFECTURE, turn, "no_junction", 0), (revision, PREFECTURE, turn, "no_prohibited_exit", 0),
         (revision, OTHER_PREFECTURE, one_way, "osm_opposite_ways", 1), (revision, OTHER_PREFECTURE, one_way, "osm_same_ways", 0),
     ], 2, True, False)
