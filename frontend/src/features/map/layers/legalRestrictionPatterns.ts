@@ -90,7 +90,7 @@ function drawSlowZone(): ImageData {
 type TurnArrow = (typeof LEGAL.turnSignValues)[keyof typeof LEGAL.turnSignValues][number];
 
 /** 曲がる所の標識の、通れる向きごとの矢印（一辺1の正方形の中の SVG の道。上が入る向き）。矢印は下の端から中心を通って伸び、
- * 小さく描く標識でも向きが読めるよう、丸の縁の近くまで届かせ、矢じりは隣の向きの矢じりと角が離れる大きさにする。 */
+ * 丸の縁の近くまで届かせ、矢じりは隣の向きの矢じりと角が離れる大きさにする。 */
 const TURN_ARROW_PATHS: Readonly<Record<TurnArrow, string>> = {
   left: "M0.5 0.5 H0.17 M0.27 0.4 L0.17 0.5 L0.27 0.6",
   straight: "M0.5 0.5 V0.17 M0.4 0.27 L0.5 0.17 L0.6 0.27",

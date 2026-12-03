@@ -18,15 +18,15 @@ export function turnLabel(direction: RouteTurn["direction"]): string {
 /** 絵の一辺（単位）。交差点を真ん中に置く。 */
 const VIEW = 48;
 const CENTER = VIEW / 2;
-/** 1mの長さ（単位）。手前と先の端が縁の少し内に収まる。 */
-const UNITS_PER_M = 22 / TURN_SHAPE_REACH_M;
-/** ルートの線を進む向きの左へずらす幅（単位）。同じ道を引き返すUターンが、行きと帰りの2本の線に見える。 */
-const LEFT_SHIFT = 3.5;
-/** 矢じりの長さと幅の半分（単位）。地図の札（小さく描く）でも曲がる向きが読める大きさにする。 */
-const HEAD_LENGTH = 12;
-const HEAD_HALF_WIDTH = 10;
 /** ルートの線の太さ（単位）。 */
-const ROUTE_STROKE = 7;
+const ROUTE_STROKE = 6;
+/** 1mの長さ（単位）。手前と先の端が、線の丸い端まで縁の内に収まる。 */
+const UNITS_PER_M = (CENTER - ROUTE_STROKE / 2 - 0.5) / TURN_SHAPE_REACH_M;
+/** ルートの線を進む向きの左へずらす幅（単位）。同じ道を引き返すUターンが、行きと帰りの間の空いた2本の線に見えるよう、線の太さの半分より広くする。 */
+const LEFT_SHIFT = 4;
+/** 矢じりの長さと幅の半分（単位）。長さはルートの最後の区切りより長くしない（付け根が道から外れない）。 */
+const HEAD_LENGTH = 10;
+const HEAD_HALF_WIDTH = 8;
 const OTHER_ROAD_LENGTH = 20;
 
 /** 平面（m、`y`は上が正）の点を絵の単位（`y`は下が正）へ写す。 */
@@ -74,7 +74,8 @@ export function TurnArrow({ shape, size }: { shape: TurnShape; size: number }) {
   let head: PlanePoint[] = [];
   if (tip !== undefined && behindTip !== undefined) {
     const forward = unit(behindTip, tip);
-    const base = { x: tip.x - forward.x * HEAD_LENGTH, y: tip.y - forward.y * HEAD_LENGTH };
+    const length = Math.min(HEAD_LENGTH, Math.hypot(tip.x - behindTip.x, tip.y - behindTip.y));
+    const base = { x: tip.x - forward.x * length, y: tip.y - forward.y * length };
     head = [
       tip,
       { x: base.x + forward.y * HEAD_HALF_WIDTH, y: base.y - forward.x * HEAD_HALF_WIDTH },
