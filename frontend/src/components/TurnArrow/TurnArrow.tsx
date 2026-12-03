@@ -22,8 +22,11 @@ const CENTER = VIEW / 2;
 const UNITS_PER_M = 22 / TURN_SHAPE_REACH_M;
 /** ルートの線を進む向きの左へずらす幅（単位）。同じ道を引き返すUターンが、行きと帰りの2本の線に見える。 */
 const LEFT_SHIFT = 3.5;
-const HEAD_LENGTH = 8;
-const HEAD_HALF_WIDTH = 7;
+/** 矢じりの長さと幅の半分（単位）。地図の札（小さく描く）でも曲がる向きが読める大きさにする。 */
+const HEAD_LENGTH = 12;
+const HEAD_HALF_WIDTH = 10;
+/** ルートの線の太さ（単位）。 */
+const ROUTE_STROKE = 7;
 const OTHER_ROAD_LENGTH = 20;
 
 /** 平面（m、`y`は上が正）の点を絵の単位（`y`は下が正）へ写す。 */
@@ -99,7 +102,7 @@ export function TurnArrow({ shape, size }: { shape: TurnShape; size: number }) {
         })}
         <circle cx={CENTER} cy={CENTER} r={3.2} fill="currentColor" stroke="none" />
       </g>
-      <path d={pathOf(line)} strokeWidth={5} />
+      <path d={pathOf(line)} strokeWidth={ROUTE_STROKE} />
       {head.length > 0 && <path d={pathOf(head, true)} fill="currentColor" stroke="none" />}
     </svg>
   );
