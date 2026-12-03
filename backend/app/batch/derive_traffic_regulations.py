@@ -127,10 +127,10 @@ SELECT ST_AsBinary(w.geom) AS wkb
 FROM {OFF_NETWORK_WAYS_SQL} w WHERE w.geom && ST_MakeEnvelope($1, $2, $3, $4, 4326)
 """
 
-#: 点の規制（`$1`）に一番近い区間とその形。区間は、規制地点から`$2`（m）の中で一番近い区間で、道路網の外の道の方が近ければ引かない。
+#: 点の規制（`$1`）に一番近い区間。区間は、規制地点から`$2`（m）の中で一番近い区間で、道路網の外の道の方が近ければ引かない。
 #: `$3`は`$2`を覆う度の幅（前置フィルタ）。
 _POINT_HITS_SQL = f"""
-SELECT p.regulation_id, e.osm_way_id, e.segment_index, ST_AsBinary(e.geom) AS wkb
+SELECT p.regulation_id, e.osm_way_id, e.segment_index
 FROM {JARTIC_REGULATIONS_SOURCE_SQL} p
 CROSS JOIN LATERAL (
   SELECT e.osm_way_id, e.segment_index, e.geom, ST_Distance(e.geom::geography, p.geom::geography) AS distance
@@ -278,7 +278,7 @@ async def _match_junction_cell(conn: asyncpg.Connection, signs: Sequence[tuple[a
             found.append(([], [approach]) if isinstance(approach, MatchingMeasure) else
                          (_entry_hits(row["regulation_id"], approach), []))
             continue
-        turn = match_turn(location, aheads, exits, junctions)
+        turn = match_turn(location, exits, junctions)
         if isinstance(turn, MatchingMeasure):
             found.append(([], [turn]))
             continue

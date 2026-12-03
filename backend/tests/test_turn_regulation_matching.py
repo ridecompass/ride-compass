@@ -75,7 +75,7 @@ _TWO_CROSSES = [*_junction("S", "N", "E"), Segment("between", [(-30.0, 0.0), (0.
 def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_on_its_points(
         segments: list[Segment], location: tuple[float, float], exits: list[tuple[float, float]],
         entry: tuple[str, bool], prohibited: set[str]):
-    match = match_turn(location, [], exits, Junctions.of(segments))
+    match = match_turn(location, exits, Junctions.of(segments))
 
     assert isinstance(match, TurnMatch)
     assert (match.approach.entry.segment.key, match.approach.entry.leaves_along) == entry
@@ -106,14 +106,20 @@ def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_on_its_
 ])
 def test_an_undetermined_shape_makes_no_prohibition(segments: list[Segment], exits: list[tuple[float, float]],
                                                     measure: MatchingMeasure):
-    assert match_turn((0, -14), [], exits, Junctions.of(segments)) == measure
+    assert match_turn((0, -14), exits, Junctions.of(segments)) == measure
+
+
+def test_a_turn_regulation_on_the_junction_makes_no_prohibition():
+    """交差点に重なる規制地点は入る道を示さない。曲がる所の規制は進入方向の点を読まない（配布によって規制地点の先・手前のどちらにも
+    書かれ、先の点を入る道の上と読むと、逆の向きから入る曲がりを塞ぐ）ので写さない。"""
+    assert match_turn((1, 1), [(-15, 0)], Junctions.of(_junction(*_CROSS))) is MatchingMeasure.NO_APPROACH
 
 
 def test_only_the_nearest_junction_the_sign_guards_takes_the_prohibition():
     """規制地点（原点の十字路の南）の守る交差点は原点の十字路で、点がその腕の道に乗らなければ写さない。規制地点が西の十字路の東の腕の
     道の上にも乗り、点が西の十字路の北の道の上にあっても、西の十字路の曲がりは塞がない（遠い交差点へ写すと、規制地点の乗らない
     交差点の通れる曲がりを塞ぐ）。"""
-    assert match_turn((0, -10), [], [(-30, 20)], Junctions.of(_TWO_CROSSES)) is MatchingMeasure.EXITS_OFF_ARMS
+    assert match_turn((0, -10), [(-30, 20)], Junctions.of(_TWO_CROSSES)) is MatchingMeasure.EXITS_OFF_ARMS
 
 
 @pytest.mark.parametrize(("location", "aheads", "entry"), [
