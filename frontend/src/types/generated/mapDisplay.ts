@@ -782,10 +782,33 @@ export const mapDisplay = {
     },
     "turnSignProperty": "turn-sign",
     "turnSignBearingProperty": "turn-sign-bearing",
-    "turnSignArrows": {
-      "left": "l",
-      "straight": "s",
-      "right": "r"
+    "turnSignValues": {
+      "l": [
+        "left"
+      ],
+      "s": [
+        "straight"
+      ],
+      "r": [
+        "right"
+      ],
+      "ls": [
+        "left",
+        "straight"
+      ],
+      "lr": [
+        "left",
+        "right"
+      ],
+      "sr": [
+        "straight",
+        "right"
+      ],
+      "lsr": [
+        "left",
+        "straight",
+        "right"
+      ]
     },
     "turnSignMinZoom": 15,
     "turnSignSizePx": 18,

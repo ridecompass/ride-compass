@@ -301,7 +301,7 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 生成が辿れる向きを持つ道に薄い青の帯と、その向きを指す白の山形を、徐行の区分の道（路面タイルの`slow-zone`）に黄の帯と道を横切る
 濃い二本線を、道の線に沿って繰り返す絵（`line-pattern`）で重ねる
 （`features/map/scene/groups/roadLines.ts`・絵は`features/map/layers/legalRestrictionPatterns.ts`）。路面タイルが焼く曲がる所の禁止の標識の点
-（`mapDisplay.legalRestriction.turnSignProperty`の通れる向きの組と、`turnSignBearingProperty`の入る向き）には、青い丸に白い矢印の絵を、入る向きに
+（`mapDisplay.legalRestriction.turnSignProperty`の通れる向きの組と、`turnSignBearingProperty`の入る向き）には、組ごとの青い丸に白い矢印の絵（組の全部と通れる向きは`turnSignValues`から作る）を、入る向きに
 合わせて回し、交差点の手前の左へずらして置く（ずらしは絵と一緒に回る。寸法は宣言の`turnSignSizePx`・`turnSignSetbackPx`）。標識は寄せた縮尺
 （`turnSignMinZoom`）からだけ描く。道の線の層・レンズの線より上の段
 （`restriction`）に描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。凡例は規制の種類ごとの行で、名前と説明は backend の宣言（`mapDisplay.legalRestriction`の`stripeLegend`・`turnSignLegend`等）が持ち、

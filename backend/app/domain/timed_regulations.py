@@ -155,16 +155,18 @@ def _key_rows(network: RoadNetwork, keys: np.ndarray) -> tuple[np.ndarray, np.nd
     return np.repeat(np.arange(len(keys)), end - start), range_positions(start, end - start)
 
 
-def regulation_variant(network: RoadNetwork, rows: np.ndarray, at: datetime) -> str:
-    """区間の行`rows`（昇順）に当たった規制と、`rows`の中の曲がる所の規制（`turn_rows`）の組のうち、時刻`at`に効いているものの印
-    （同じ印なら、`rows`の区分と曲がる所の禁止は同じ。持ちの鍵のファイル名に入るので、組の数によらず同じ長さのハッシュにする）。
-    行が無ければ空。"""
+def regulation_variant(network: RoadNetwork, rows: np.ndarray, at: datetime, *, turns: bool) -> str:
+    """区間の行`rows`（昇順）に当たった規制と、`turns`なら`rows`の中の曲がる所の規制（`turn_rows`）の組のうち、時刻`at`に効いている
+    ものの印（同じ印なら、`rows`の区分と、`turns`なら曲がる所の禁止も同じ。持ちの鍵のファイル名に入るので、組の数によらず同じ長さの
+    ハッシュにする）。行が無ければ空。"""
     if len(rows) == 0:
         return ""
     counts = np.asarray(network.edge_regulation_count, dtype=np.int64)[rows]
     starts = np.asarray(network.edge_regulation_start, dtype=np.int64)[rows]
     positions = range_positions(starts, counts)
-    regulations = np.union1d(np.asarray(network.regulation_index, dtype=np.int64)[positions], turn_rows(network, rows)[2])
+    regulations = np.unique(np.asarray(network.regulation_index, dtype=np.int64)[positions])
+    if turns:
+        regulations = np.union1d(regulations, turn_rows(network, rows)[2])
     slot_count = np.asarray(network.regulation_slot_count, dtype=np.int64)[regulations]
     slot_start = np.asarray(network.regulation_slot_start, dtype=np.int64)[regulations]
     slots = range_positions(slot_start, slot_count)

@@ -32,7 +32,7 @@ from app.domain.road_features import (
     travel_rows,
 )
 from app.domain.timed_regulations import regulation_variant
-from app.domain.turn_signs import TURN_SIGN_BEARING_PROPERTY, TURN_SIGN_PROPERTY, turn_signs
+from app.domain.turn_signs import draws_turn_signs, turn_sign_features
 from app.domain.model_settings import ModelSettings, current_model_settings
 from app.domain.road_class_catalog import RoadClassCatalog, road_class_catalog
 from app.domain.route_profiles import PublishedRouteProfile, current_route_profiles
@@ -244,24 +244,19 @@ def _tile_rows(network: RoadNetwork, bbox: BoundingBox) -> np.ndarray:
 
 def _regulation_variant(network: RoadNetwork, z: int, rows: np.ndarray, at: datetime) -> str:
     """道路網`network`のズーム`z`の、タイルに掛かる区間の行`rows`（`_tile_rows`）の路面タイルの、時刻`at`の規制の効き方の印。
-    印はそのズームで描く区間（`domain/road_features.py: drawn_rows`。タイルがつなぐ区間と同じ）の規制から作る（描かない細い道の
-    規制で持ちを分けない）。"""
-    return regulation_variant(network, drawn_rows(network, z, rows), at)
+    印はそのズームで描く区間（`domain/road_features.py: drawn_rows`。タイルがつなぐ区間と同じ）の規制と、標識を載せるズームなら
+    曲がる所の規制から作る（描かない細い道の規制や、描かない標識で持ちを分けない）。"""
+    return regulation_variant(network, drawn_rows(network, z, rows), at, turns=draws_turn_signs(z))
 
 
 def _road_surface_features(network: RoadNetwork, z: int, rows: np.ndarray, definitions: RoadClassDefinitions,
-                           at: datetime | None) -> tuple[tuple[str, ...], list[bytes], dict[str, dict[str, str | float]]]:
+                           at: datetime | None) -> tuple[tuple[str, ...], list[bytes], Mapping[str, Mapping[str, str | float]]]:
     """道路網`network`の路面タイルの、ズーム`z`・タイルに掛かる区間の行`rows`のフィーチャー（`road_surface_features`）の鍵と
-    線の形（WKB）と、鍵→地図の線の層のid→値に、曲がる所の禁止の標識（`turn_signs`。時刻`at`）の点と値を足したもの。"""
+    線の形（WKB）と、鍵→地図の線の層のid→値に、曲がる所の禁止の標識（`turn_sign_features`。時刻`at`）の鍵と点と値を足したもの。"""
     features, layer_values = road_surface_features(network, z, rows, definitions, at)
-    keys, shapes = features.keys, shapely.to_wkb(feature_lines(network, features)).tolist()
-    values: dict[str, dict[str, str | float]] = {key: dict(row) for key, row in layer_values.items()}
-    signs = turn_signs(network, z, rows, at)
-    # 鍵はタイルの中で標識を値と結ぶだけで、道のフィーチャーの鍵（`domain/road_features.py: feature_key_of`）の形と重ならない。
-    sign_keys = [f"turn-sign-{i}" for i in range(len(signs.arrows))]
-    values |= {key: {TURN_SIGN_PROPERTY: arrows, TURN_SIGN_BEARING_PROPERTY: bearing}
-               for key, arrows, bearing in zip(sign_keys, signs.arrows, signs.bearing_deg.tolist(), strict=True)}
-    return (*keys, *sign_keys), shapes + np.asarray(shapely.to_wkb(shapely.points(signs.lon, signs.lat))).tolist(), values
+    sign_keys, sign_shapes, sign_values = turn_sign_features(network, z, rows, at)
+    return ((*features.keys, *sign_keys), shapely.to_wkb(feature_lines(network, features)).tolist() + sign_shapes,
+            {**layer_values, **sign_values})
 
 
 def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: float, definitions: RoadClassDefinitions,

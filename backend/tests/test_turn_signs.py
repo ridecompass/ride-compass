@@ -3,7 +3,7 @@
 ここで見ないもの:
 - 規制の組が時刻に効くかの判断 → `test_traffic_regulation.py`
 - 禁止の曲がりを探索に効かせること → `test_route_generation_behavior.py`
-- 標識を路面タイルに焼くこと → `test_region_tile_cache.py`
+- 標識を路面タイルに焼くこと → `test_region_service.py`
 """
 
 import dataclasses

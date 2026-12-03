@@ -533,7 +533,7 @@ OSMは中央分離帯のある道路の上下線を別々のwayとして持ち�
 効き方から作る。`domain/timed_regulations.py: regulation_frames`。地図の色・凡例の絞り込み・
 道路タブの段・通れない道の縞が同じタイルの同じ値を読み、押した道の小窓は同じコマの同じ値を`POST /api/region/roads-at`から読む）。持ちは、タイルがつなぐ区間（タイルに掛かる、描く道の区間。`domain/road_features.py: drawn_rows`）に
 当たる規制の組のうちその時刻に効くものの印（`domain/timed_regulations.py: regulation_variant`。道路網の配列から求め、DBを引かない）で
-分け（曲がる所の規制は、入る区間と出る区間がどちらもタイルの区間にあるものを数える）、規制の無いタイルはどの時刻でも同じ1枚になる。描かない細い道の規制では分けないので、引いたズームのタイルは幹線の規制（歩行者天国等）
+分け（曲がる所の規制は、標識を載せるズームでだけ、入る区間と出る区間がどちらもタイルの区間にあるものを数える）、規制の無いタイルはどの時刻でも同じ1枚になる。描かない細い道の規制と描かない標識では分けないので、引いたズームのタイルは幹線の規制（歩行者天国等）
 の効き方の数だけに分かれる。
 
 路面タイルは、地図の線の層の値と0次ハードフィルタの名前のほかに、一方通行の道に生成が辿れる向き（`domain/road_features.py:
@@ -541,9 +541,9 @@ ONE_WAY_PROPERTY`。道路網の配列の有向の行のうち、コマの時刻
 （`domain/road_features.py: HIGHWAY_PROPERTY`。地図が背景の地図の道の幅を引く）を焼く。引いたズームで道をつなぐとき、走れる向きを
 持つ道は線の向きを保ってつなぐ（`infrastructure/road_tile_sql.py: ROAD_SURFACE_TILE_MVT_SQL`）。
 
-寄せたズーム（`domain/map_display.py: TURN_SIGN_MIN_ZOOM`から）の路面タイルは、コマの時刻に効き自転車も対象の曲がる所の禁止（探索が効かせるものと同じ。
-`domain/turn_signs.py: turn_signs`）を、禁止の曲がりを持つ入る区間ごとに1つの標識の点として、交差点の位置に焼く。点は通れる向きの組
-（`domain/turn_signs.py: TURN_SIGN_PROPERTY`。交差点から出る行のうち禁止の出る行と入る道への折り返しを除いたものを、入る向きから見た左・直進・右に分けた文字）と
+寄せたズーム（`domain/turn_signs.py: draws_turn_signs`）の路面タイルは、コマの時刻に効き自転車も対象の曲がる所の禁止（探索が効かせるものと同じ。
+`domain/turn_signs.py: turn_signs`）を、禁止の曲がりを持つ入る区間ごとに1つの標識の点として、交差点の位置に焼く（点のフィーチャーに組むのは`domain/turn_signs.py: turn_sign_features`）。点は通れる向きの組
+（`domain/turn_signs.py: TURN_SIGN_PROPERTY`。交差点から出る行のうち禁止の出る行と入る道への折り返しを除いたものを、入る向きから見た左・直進・右に分けた文字。値になりうる組の全部は`domain/turn_signs.py: TURN_SIGN_VALUES`が持ち、生成物で画面へ配る）と
 入る向き（`domain/turn_signs.py: TURN_SIGN_BEARING_PROPERTY`）を持つ。出る行もタイルの区間の中から探す。通れる向きが残らない入る区間には焼かない。
 
 引く縮尺の下限は実測で決めた（本番・都心のタイル1枚・gzip後。全部の道を層の値でつないだもの）: z11で約0.3MB、z10で約0.9MB、

@@ -86,8 +86,11 @@ function drawSlowZone(): ImageData {
   });
 }
 
+/** 曲がる所の標識の通れる向き（左・直進・右）。 */
+type TurnArrow = (typeof LEGAL.turnSignValues)[keyof typeof LEGAL.turnSignValues][number];
+
 /** 曲がる所の標識の、通れる向きごとの矢印（一辺1の正方形の中の SVG の道。上が入る向き）。矢印は下の端から中心を通って伸びる。 */
-const TURN_ARROW_PATHS: Readonly<Record<keyof typeof LEGAL.turnSignArrows, string>> = {
+const TURN_ARROW_PATHS: Readonly<Record<TurnArrow, string>> = {
   left: "M0.5 0.5 H0.22 M0.34 0.38 L0.22 0.5 L0.34 0.62",
   straight: "M0.5 0.5 V0.22 M0.38 0.34 L0.5 0.22 L0.62 0.34",
   right: "M0.5 0.5 H0.78 M0.66 0.38 L0.78 0.5 L0.66 0.62",
@@ -95,21 +98,15 @@ const TURN_ARROW_PATHS: Readonly<Record<keyof typeof LEGAL.turnSignArrows, strin
 /** 矢印の線の太さ（一辺1に対する割合）。 */
 const TURN_ARROW_STROKE = 0.1;
 
-/** 通れる向きの組（路面タイルの標識の値）。`turnSignArrows`の文字を、その並びで空でない部分ごとにつないだもの。 */
-const TURN_SIGN_COMBOS: readonly (readonly (keyof typeof LEGAL.turnSignArrows)[])[] = (() => {
-  const kinds = Object.keys(LEGAL.turnSignArrows) as (keyof typeof LEGAL.turnSignArrows)[];
-  return Array.from({ length: 2 ** kinds.length - 1 }, (_, mask) => kinds.filter((_, bit) => ((mask + 1) >> bit) & 1));
-})();
-
-/** 曲がる所の標識の絵の id の頭。続けて通れる向きの組を書く。 */
+/** 曲がる所の標識の絵の id の頭。続けて標識の値（`turnSignValues`の鍵）を書く。 */
 export const TURN_SIGN_IMAGE_PREFIX = "legal-restriction-turn-sign-";
 
-function turnArrowPath(kinds: readonly (keyof typeof LEGAL.turnSignArrows)[]): string {
+function turnArrowPath(kinds: readonly TurnArrow[]): string {
   return ["M0.5 0.8 V0.5", ...kinds.map((kind) => TURN_ARROW_PATHS[kind])].join(" ");
 }
 
 /** 青い丸に、通れる向き`kinds`の白い矢印（正方形）。 */
-function drawTurnSign(kinds: readonly (keyof typeof LEGAL.turnSignArrows)[]): ImageData {
+function drawTurnSign(kinds: readonly TurnArrow[]): ImageData {
   const size = LEGAL.turnSignSizePx * PIXEL_RATIO;
   return drawCanvasIcon(size, (ctx) => {
     ctx.scale(size, size);
@@ -130,8 +127,8 @@ export const LEGAL_RESTRICTION_IMAGES: readonly MapSceneImage[] = [
   { id: ONE_WAY_ALONG_IMAGE_ID, draw: () => ({ data: drawChevron(true), options: { pixelRatio: PIXEL_RATIO } }) },
   { id: ONE_WAY_AGAINST_IMAGE_ID, draw: () => ({ data: drawChevron(false), options: { pixelRatio: PIXEL_RATIO } }) },
   { id: SLOW_ZONE_IMAGE_ID, draw: () => ({ data: drawSlowZone(), options: { pixelRatio: PIXEL_RATIO } }) },
-  ...TURN_SIGN_COMBOS.map((kinds) => ({
-    id: `${TURN_SIGN_IMAGE_PREFIX}${kinds.map((kind) => LEGAL.turnSignArrows[kind]).join("")}`,
+  ...Object.entries(LEGAL.turnSignValues).map(([value, kinds]) => ({
+    id: `${TURN_SIGN_IMAGE_PREFIX}${value}`,
     draw: () => ({ data: drawTurnSign(kinds), options: { pixelRatio: PIXEL_RATIO } }),
   })),
 ];

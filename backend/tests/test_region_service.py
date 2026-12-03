@@ -121,6 +121,16 @@ class _BakedValues:
         return {}
 
 
+class _CountingBakedValues(_BakedValues):
+    """焼いた回数を数える`_BakedValues`。"""
+
+    baked = 0
+
+    async def get_road_feature_tile_mvt(self, *args):
+        self.baked += 1
+        return await super().get_road_feature_tile_mvt(*args)
+
+
 async def _day_and_night_frames(time_frames: TimeFrameService) -> tuple[str, str]:
     """規制が効く昼（8〜20時）に始まるコマと、効かない夜に始まるコマの印。"""
     frames = (await time_frames.frames()).road_surface
@@ -143,9 +153,9 @@ async def test_the_frames_of_the_departure_paint_a_timed_rule_only_where_it_is_a
     assert {key: values.get(SLOW_ZONE_KEY) for key, values in by_day.items()} == {"900-0": next(iter(SLOW_RULES))}
 
 
-async def test_a_close_tile_carries_the_turn_sign_only_in_the_frames_the_prohibition_binds(road_network_root):
-    """寄せた縮尺の路面タイルは、昼（8〜20時）だけ自転車も対象の曲がる所の禁止の標識を、効くコマにだけ載せる（夜に焼いたタイルを
-    昼のコマへ返さない）。十字路で南から入って左右を禁じると、標識は直進だけを通す。"""
+def _daytime_turn_network():
+    """寄せた縮尺のタイル（`Z/X/Y`の中の`TURN_SIGN_MIN_ZOOM`のタイル。座標と一緒に返す）の中の十字路で、南から入って左右へ
+    曲がるのを、昼（8〜20時）だけ自転車も対象の規制1件で禁じた道路網。"""
     x, y = X << (TURN_SIGN_MIN_ZOOM - Z), Y << (TURN_SIGN_MIN_ZOOM - Z)
     bounds = tile_bounds_lonlat(TURN_SIGN_MIN_ZOOM, x, y)
     lat, lon = (bounds.min_latitude + bounds.max_latitude) / 2, (bounds.min_longitude + bounds.max_longitude) / 2
@@ -156,9 +166,17 @@ async def test_a_close_tile_carries_the_turn_sign_only_in_the_frames_the_prohibi
         slot_regulation=np.array([0]),
         slot_values=np.array([RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60).as_values()], dtype=np.int16),
         turns=np.array([[10, 0, 1, 30, 0, 0], [10, 0, 1, 40, 0, 0]]))
-    serve_road_network(road_network_root, road_network(
+    network = road_network(
         {1: (lat - step, lon), 2: (lat + step, lon), 3: (lat, lon - step), 4: (lat, lon + step), 5: (lat, lon)},
-        {(10, 0): (1, 5), (20, 0): (5, 2), (30, 0): (5, 3), (40, 0): (5, 4)}, regulations=regulations))
+        {(10, 0): (1, 5), (20, 0): (5, 2), (30, 0): (5, 3), (40, 0): (5, 4)}, regulations=regulations)
+    return network, x, y
+
+
+async def test_a_close_tile_carries_the_turn_sign_only_in_the_frames_the_prohibition_binds(road_network_root):
+    """寄せた縮尺の路面タイルは、昼（8〜20時）だけ自転車も対象の曲がる所の禁止の標識を、効くコマにだけ載せる（夜に焼いたタイルを
+    昼のコマへ返さない）。十字路で南から入って左右を禁じると、標識は直進だけを通す。"""
+    network, x, y = _daytime_turn_network()
+    serve_road_network(road_network_root, network)
     service, time_frames = RegionService(repository=_BakedValues()), TimeFrameService(Weather(), new_frame_cache())
     day, night = await _day_and_night_frames(time_frames)
 
@@ -167,6 +185,19 @@ async def test_a_close_tile_carries_the_turn_sign_only_in_the_frames_the_prohibi
              for frame in (night, day)}
 
     assert signs == {night: [], day: ["s"]}
+
+
+async def test_a_tile_too_far_out_for_turn_signs_is_baked_once_for_frames_differing_only_in_the_prohibition(road_network_root):
+    """標識を載せない引いた縮尺のタイルは、曲がる所の禁止の効き方だけが違うコマどうしで焼き分けない（同じ中身を焼き直さない）。"""
+    network, _, _ = _daytime_turn_network()
+    serve_road_network(road_network_root, network)
+    repository = _CountingBakedValues()
+    service, time_frames = RegionService(repository=repository), TimeFrameService(Weather(), new_frame_cache())
+
+    for frame in await _day_and_night_frames(time_frames):
+        await service.get_road_surface_tile(Z, X, Y, frame, time_frames)
+
+    assert repository.baked == 1
 
 
 async def test_a_pressed_road_carries_the_layer_values_of_the_frame_the_map_paints(road_network_root):

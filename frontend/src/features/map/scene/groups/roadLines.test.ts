@@ -179,8 +179,7 @@ describe("自転車の通行規制", () => {
     const built = build({ legalShown: true });
     const sign = built.layers.find((layer) => layer.role === `${LEGAL.layerId}-turn`)!;
     const images = new Set(built.images?.map((image) => image.id));
-    // backend が焼く組は、左・直進・右の文字をこの並びで空でない部分ごとにつないだもの。
-    const combos = ["l", "s", "r", "ls", "lr", "sr", "lsr"];
+    const combos = Object.keys(LEGAL.turnSignValues);
     const points = combos.map((combo) => ({ [LEGAL.turnSignProperty]: combo, [LEGAL.turnSignBearingProperty]: 90 }));
 
     expect(points.map((properties) => images.has(evaluate(sign.layout!["icon-image"], properties) as string))).toEqual(
