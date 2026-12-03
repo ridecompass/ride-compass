@@ -89,20 +89,21 @@ function drawSlowZone(): ImageData {
 /** 曲がる所の標識の通れる向き（左・直進・右）。 */
 type TurnArrow = (typeof LEGAL.turnSignValues)[keyof typeof LEGAL.turnSignValues][number];
 
-/** 曲がる所の標識の、通れる向きごとの矢印（一辺1の正方形の中の SVG の道。上が入る向き）。矢印は下の端から中心を通って伸びる。 */
+/** 曲がる所の標識の、通れる向きごとの矢印（一辺1の正方形の中の SVG の道。上が入る向き）。矢印は下の端から中心を通って伸び、
+ * 丸の縁の近くまで届かせ、矢じりは隣の向きの矢じりと角が離れる大きさにする。 */
 const TURN_ARROW_PATHS: Readonly<Record<TurnArrow, string>> = {
-  left: "M0.5 0.5 H0.22 M0.34 0.38 L0.22 0.5 L0.34 0.62",
-  straight: "M0.5 0.5 V0.22 M0.38 0.34 L0.5 0.22 L0.62 0.34",
-  right: "M0.5 0.5 H0.78 M0.66 0.38 L0.78 0.5 L0.66 0.62",
+  left: "M0.5 0.5 H0.17 M0.27 0.4 L0.17 0.5 L0.27 0.6",
+  straight: "M0.5 0.5 V0.17 M0.4 0.27 L0.5 0.17 L0.6 0.27",
+  right: "M0.5 0.5 H0.83 M0.73 0.4 L0.83 0.5 L0.73 0.6",
 };
 /** 矢印の線の太さ（一辺1に対する割合）。 */
-const TURN_ARROW_STROKE = 0.1;
+const TURN_ARROW_STROKE = 0.12;
 
 /** 曲がる所の標識の絵の id の頭。続けて標識の値（`turnSignValues`の鍵）を書く。 */
 export const TURN_SIGN_IMAGE_PREFIX = "legal-restriction-turn-sign-";
 
 function turnArrowPath(kinds: readonly TurnArrow[]): string {
-  return ["M0.5 0.8 V0.5", ...kinds.map((kind) => TURN_ARROW_PATHS[kind])].join(" ");
+  return ["M0.5 0.84 V0.5", ...kinds.map((kind) => TURN_ARROW_PATHS[kind])].join(" ");
 }
 
 /** 青い丸に、通れる向き`kinds`の白い矢印（正方形）。 */

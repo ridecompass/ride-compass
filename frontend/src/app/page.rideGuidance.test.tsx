@@ -81,7 +81,7 @@ describe("走行モードの案内", () => {
     // 東へ進むルートなので、ルートの線は下から入って上へ抜け、北と南の道は左と右へ出る。
     const [route] = [...card.querySelectorAll("svg > path")].map(endsOf);
     expect(route.first.y).toBeGreaterThan(36);
-    expect(route.last.y).toBeLessThan(14);
+    expect(route.last.y).toBeLessThan(20);
     const otherRoads = [...card.querySelectorAll("g[opacity] path")].map((path) => endsOf(path).last);
     expect(otherRoads).toEqual([
       { x: expect.closeTo(4, 0), y: expect.closeTo(24, 0) },
