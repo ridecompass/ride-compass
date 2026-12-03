@@ -14,9 +14,7 @@ from app.domain.route_search import (
     leg_of_edge_by_half,
     rank_by_pareto_layers,
 )
-from app.domain.routing import build_turn_expanded_tree, turn_expanded_shortest_path
 from app.domain.tree_paths import JunctionPaths, add_terminal_candidate, combine_forward_backward_at_nodes
-from app.domain.turn_structure import turn_search_seconds
 from app.domain.route_diversity import EdgeSetOverlap, select_diverse_by_overlap
 from app.domain.wind import (
     cruise_hours,
@@ -31,17 +29,15 @@ from app.services.road_graph_context import (
     node_key_of,
     node_label,
     leg_name,
-    leg_transition_cost,
+    backward_search,
+    forward_search,
+    junction_transition_cost,
     leg_anchor,
     path_km,
     LastStep,
-    origin_states_after,
-    destination_states,
     measured_detour_ratio,
     learn_detour_ratio,
-    heuristic_to,
     traveled_columns,
-    avoiding_traveled,
 )
 
 # ランキング上位から間引き判定にかけるvia-node候補数の上限（経路復元コストの上限）。目的地ルートのbboxは周回より
@@ -94,12 +90,7 @@ async def select_via_nodes(
     )
     context.legs = [*context.legs[:leg_index], outbound]
     forward_tree = await asyncio.to_thread(
-        lambda: build_turn_expanded_tree(
-            context.turn_structure, avoiding_traveled(outbound.cost_bins_lazy, outbound.travel_bins_lazy, traveled, context.tuning),
-            context.statics.edge_length_m,
-            origin_states_after(context, start_node, fixed.last_step, leg_index),
-            context.statics.csr.node_count, edge_seconds=outbound.travel_bins_lazy, bin_seconds=outbound.bin_seconds, transition_cost=leg_transition_cost(context, outbound)
-        )
+        lambda: forward_search(context, leg_index, start_node, fixed.last_step, traveled=traveled).tree(context)
     )
 
     # 迂回率は前向き木（走り出す点から`DETOUR_RATIO_MIN_ROAD_M`以上先の到達Node）の実測中央値を使い、学習値として保存する。
@@ -131,12 +122,7 @@ async def select_via_nodes(
     )
     context.legs = [*context.legs[:leg_index + 1], inbound]
     backward_tree = await asyncio.to_thread(
-        lambda: build_turn_expanded_tree(
-            context.turn_structure, avoiding_traveled(inbound.cost_lazy, inbound.travel_seconds_lazy, traveled, context.tuning),
-            context.statics.edge_length_m,
-            destination_states(context.turn_structure, destination_index),
-            context.statics.csr.node_count, reverse=True, edge_seconds=inbound.travel_seconds_lazy, transition_cost=leg_transition_cost(context, inbound)
-        )
+        lambda: backward_search(context, leg_index + 1, destination_index, traveled=traveled).tree(context)
     )
     tree_ms = elapsed_ms(tree_started)
 
@@ -145,7 +131,7 @@ async def select_via_nodes(
     junction = await asyncio.to_thread(
         combine_forward_backward_at_nodes,
         context.turn_structure, forward_tree, backward_tree, context.statics.csr.node_count,
-        transition_cost=leg_transition_cost(context, outbound, inbound)
+        transition_cost=junction_transition_cost(context, leg_index)
     )
     junction_ms = elapsed_ms(junction_started)
     # 終点そのものを経由Nodeとする経路（＝経由せず直行する経路）も候補に含める。
@@ -232,18 +218,14 @@ async def select_fastest_route(context: RoadGraphContext, fixed: FixedLegs) -> T
     path: list[int] = []
     leg_of_edge: list[int] = []
     waypoint_offsets: list[int] = []
-    # 所要時間で選ぶが、罰の曲がりは越えない（罰は好みではなく、選ばせないための重み）。
-    transition_cost = turn_search_seconds(context.turn_structure, context.turn_spec)
     for leg_index, (from_node, to_node) in enumerate(zip(stops, stops[1:])):
         leg = context.legs[leg_index]
-        time_bins = leg.travel_bins_lazy
-        # 最後の区間は前向き・後ろ向きのレグへ割るので、どちらのレグの禁止も効かせる。
-        judged = context.legs[leg_index:leg_index + 2] if to_node == destination_index else [leg]
+        previous = LastStep(path[-1], leg_of_edge[-1]) if path else None
+        # 最後の区間は前向き・後ろ向きのレグへ割る。罰の曲がりは、所要時間で選ぶ経路も越えない。
         edges = await asyncio.to_thread(
-            turn_expanded_shortest_path,
-            context.turn_structure, time_bins, heuristic_to(context, to_node),
-            origin_states_after(context, from_node, LastStep(path[-1], leg_of_edge[-1]) if path else None, leg_index),
-            to_node, time_bins, leg.bin_seconds, transition_cost=leg_transition_cost(context, *judged, base=transition_cost),
+            lambda: forward_search(
+                context, leg_index, from_node, previous, split_with_next=to_node == destination_index, by_seconds=True,
+            ).shortest_path(context, to_node)
         )
         if not edges:
             logger.debug("select_fastest_route to_node=%s", node_key_of(context.road, to_node))

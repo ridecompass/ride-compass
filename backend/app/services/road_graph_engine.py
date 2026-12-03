@@ -72,12 +72,7 @@ from app.domain.turn_structure import (
     turn_search_seconds,
 )
 from app.domain.connectivity import largest_strongly_connected_nodes, nodes_reached_without_retracing
-from app.domain.routing import (
-    TurnExpandedTree,
-    build_turn_expanded_tree,
-    tree_cost_bound,
-    turn_expanded_shortest_path,
-)
+from app.domain.routing import TurnExpandedTree, tree_cost_bound
 from app.domain.tree_paths import TreePathOverlap, turn_expanded_path_edge_indices
 from app.domain.route_diversity import overlap_ratio, physical_overlap_ratio, select_diverse_by_overlap
 from app.domain.wind import (
@@ -100,19 +95,16 @@ from app.services.road_graph_context import (
     ResolvedEnd,
     resolve_end,
     leg_name,
-    leg_transition_cost,
+    backward_search,
+    forward_search,
     path_km,
     lazy_index_of,
     last_step,
     LastStep,
-    origin_states_after,
     prohibited_turns_along,
-    destination_states,
     measured_detour_ratio,
     learn_detour_ratio,
-    heuristic_to,
     traveled_columns,
-    avoiding_traveled,
     physical_segments,
 )
 
@@ -408,12 +400,7 @@ class RoadGraphEngine:
         else:
             leg = _fixed_leg(context, leg_index, from_node, to_node, cumulative_m)
             context.legs.append(leg)
-        return turn_expanded_shortest_path(
-            context.turn_structure, leg.cost_bins_lazy, heuristic_to(context, to_node),
-            origin_states_after(context, from_node, previous, leg_index),
-            to_node,
-            leg.travel_bins_lazy, leg.bin_seconds, transition_cost=leg_transition_cost(context, leg)
-        )
+        return forward_search(context, leg_index, from_node, previous).shortest_path(context, to_node)
 
     def resolve_end(self, context: RoadGraphContext, destination: Coordinates | None) -> ResolvedEnd | None:
         """仕上げの終点（`road_graph_context.py: resolve_end`）。前段と乗り換えの確かめへ渡す。"""
@@ -514,26 +501,16 @@ class RoadGraphEngine:
             inbound = await asyncio.to_thread(_inbound_leg, context, distance_km, remaining_km)
             context.legs = [*context.legs[:leg_index + 1], inbound]
             backward_tree = await asyncio.to_thread(
-                lambda: build_turn_expanded_tree(
-                    context.turn_structure, avoiding_traveled(inbound.cost_lazy, inbound.travel_seconds_lazy, traveled, context.tuning),
-                    statics.edge_length_m,
-                    destination_states(context.turn_structure, end_node), statics.csr.node_count,
-                    reverse=True, edge_seconds=inbound.travel_seconds_lazy, transition_cost=leg_transition_cost(context, inbound)
-                )
+                lambda: backward_search(context, leg_index + 1, end_node, traveled=traveled).tree(context)
             )
         tree_started = start_timer()
 
         def outbound_tree() -> TurnExpandedTree:
-            outbound_costs = avoiding_traveled(outbound.cost_bins_lazy, outbound.travel_bins_lazy, traveled, context.tuning)
-            transition_cost = leg_transition_cost(context, outbound)
-            cost_limit = tree_cost_bound(context.turn_structure, outbound_costs, statics.edge_length_m, outbound_upper_m, transition_cost=transition_cost)
-            return build_turn_expanded_tree(
-                context.turn_structure, outbound_costs, statics.edge_length_m,
-                origin_states_after(context, start_node, fixed.last_step, leg_index),
-                statics.csr.node_count,
-                cost_limit=cost_limit, edge_seconds=outbound.travel_bins_lazy,
-                bin_seconds=outbound.bin_seconds, transition_cost=transition_cost
+            search = forward_search(context, leg_index, start_node, fixed.last_step, traveled=traveled)
+            cost_limit = tree_cost_bound(
+                context.turn_structure, search.edge_cost, statics.edge_length_m, outbound_upper_m, transition_cost=search.transition_cost,
             )
+            return search.tree(context, cost_limit=cost_limit)
 
         tree = await asyncio.to_thread(outbound_tree)
         tree_ms = elapsed_ms(tree_started)
@@ -659,21 +636,15 @@ class RoadGraphEngine:
         """
         data: _TurnaroundData = turnaround.data
         leg_index = len(fixed.segments)
-        # 帰りレグのコスト配列（select_loop_turnaroundsが合成済み）。
-        inbound_leg = context.legs[leg_index + 1]
-
         penalized_columns = traveled_columns(context, [*fixed.edges, *data.outbound_edge_indices])
-        heuristic = heuristic_to(context, fixed.end_node)
 
         trace_started = start_timer()
+        # 帰りレグ（`select_loop_turnarounds`が合成済み）で探す。
         return_edge_index_list = await asyncio.to_thread(
-            lambda: turn_expanded_shortest_path(
-                context.turn_structure,
-                avoiding_traveled(inbound_leg.cost_bins_lazy, inbound_leg.travel_bins_lazy, penalized_columns, context.tuning), heuristic,
-                origin_states_after(context, data.node, last_step([*fixed.segments, data.outbound_edge_indices]), leg_index + 1),
-                fixed.end_node,
-                inbound_leg.travel_bins_lazy, inbound_leg.bin_seconds, transition_cost=leg_transition_cost(context, inbound_leg)
-            )
+            lambda: forward_search(
+                context, leg_index + 1, data.node, last_step([*fixed.segments, data.outbound_edge_indices]),
+                traveled=penalized_columns,
+            ).shortest_path(context, fixed.end_node)
         )
         trace_wall_ms = elapsed_ms(trace_started)
         if return_edge_index_list is None:
