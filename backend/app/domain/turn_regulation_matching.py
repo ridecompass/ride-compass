@@ -200,7 +200,8 @@ def find_approach(location: _XY, aheads: Sequence[_XY], junctions: Junctions) ->
 
 def _approaches_without_heading(location: _XY, junctions: Junctions) -> list[Approach]:
     """進入方向を使わない読み方の、規制地点`location`から`JUNCTION_SEARCH_M`の中の分かれ道ごとの入る交差点（近い順）。入る腕は交差点から
-    規制地点を見た向きに一番近い腕で、交差点へ向かって走れること。規制地点のすぐそばの分かれ道は、入る腕が決まらないので見ない。"""
+    規制地点を見た向きに一番近い腕で、交差点へ向かって走れること。進む向きは入る腕の逆（直進の腕を入る道の続きで決める）。規制地点の
+    すぐそばの分かれ道は、入る腕が決まらないので見ない。"""
     distance = np.hypot(*(junctions.xy - np.asarray(location, dtype=np.float64)).T)
     approaches = []
     for nearest in np.argsort(distance, kind="stable").tolist():
@@ -211,53 +212,71 @@ def _approaches_without_heading(location: _XY, junctions: Junctions) -> list[App
         at: _XY = (float(junctions.xy[nearest, 0]), float(junctions.xy[nearest, 1]))
         entry = _nearest_arm(junctions.arms[nearest], _bearing(at, location))
         if entry is not None and _enters(entry):
-            approaches.append(Approach(junctions.nodes[nearest], at, junctions.arms[nearest], entry, _bearing(location, at)))
+            approaches.append(Approach(junctions.nodes[nearest], at, junctions.arms[nearest], entry, (entry.bearing_deg + 180) % 360))
     return approaches
 
 
-def _on_arms(location: _XY, at: _XY, allowed: set[Arm], exits: Sequence[_XY]) -> bool:
-    """指定する方向の点`exits`のうち規制地点`location`にも交差点`at`にも重ならない点が、どれも通れる腕`allowed`の区間から`EXIT_ON_ARM_M`の中にあるか。"""
-    lines = [shapely.LineString(arm.segment.xy) for arm in allowed]
-    return all(min(line.distance(shapely.Point(point)) for line in lines) <= EXIT_ON_ARM_M for point in exits
-               if _distance(location, point) >= POINT_NEAR_M and _distance(at, point) >= POINT_NEAR_M)
+def _on_arm(at: _XY, arm: Arm, point: _XY) -> bool:
+    """点`point`が、交差点`at`の腕`arm`の道の上（区間か、腕の向きに交差点から`JUNCTION_SEARCH_M`の倍まで伸ばした線から`EXIT_ON_ARM_M`の中）に
+    あるか。腕の区間が短くても（上下線へのつなぎ等）、出る道の先の点を道の上と読む。"""
+    reach = 2 * JUNCTION_SEARCH_M
+    bearing = math.radians(arm.bearing_deg)
+    ray = shapely.LineString([at, (at[0] + reach * math.sin(bearing), at[1] + reach * math.cos(bearing))])
+    spot = shapely.Point(point)
+    return min(shapely.LineString(arm.segment.xy).distance(spot), ray.distance(spot)) <= EXIT_ON_ARM_M
+
+
+def _placed_on_roads(location: _XY, approach: Approach, placed: Sequence[tuple[_XY, Arm]]) -> bool:
+    """指定する方向の点が、どれも乗るはずの腕の道の上にあるか（`_on_arm`）。入る道の上の点（直進を表す）は、標識と交差点の間にあること
+    ——交差点から規制地点より遠ければ、規制地点の後ろの交差点を見ている。"""
+    at = approach.junction_xy
+    return all(_on_arm(at, arm, point) and (arm is not approach.entry or _distance(at, point) <= _distance(at, location))
+               for point, arm in placed)
 
 
 def match_turn(location: _XY, aheads: Sequence[_XY], exits: Sequence[_XY], junctions: Junctions) -> TurnMatch | MatchingMeasure:
     """規制地点`location`・進入方向の点`aheads`・指定する方向の点`exits`の規制を、`junctions`の交差点の曲がりへ写す。決まらなければ
-    写せない理由（進む先と読んで写せなければその理由。どこかの読み方で写せても指定する方向の点が出口の道に乗らなければ`EXITS_OFF_ARMS`）。"""
+    写せない理由（読み方のうち一番先まで進んだもの——交差点を決める・通れる腕を決める・点が道に乗るかを確かめる——の理由）。"""
     first = find_approach(location, aheads, junctions)
     behind = end_ahead(location, aheads)
     readings: list[Sequence[Approach | MatchingMeasure]] = [
         [first], [] if behind is None else [find_approach(location, [behind], junctions)],
         _approaches_without_heading(location, junctions)]
     taken: list[TurnMatch] = []
-    reason: MatchingMeasure | None = None
+    # 写せない理由と、その読み方が進んだ段（0: 交差点を決める・1: 通れる腕を決める・2: 点が道に乗るかを確かめる）。
+    reason: tuple[int, MatchingMeasure] | None = None
     for approaches in readings:
         for approach in approaches:
-            turn = approach if isinstance(approach, MatchingMeasure) else _turn_at(location, approach, exits)
-            if isinstance(turn, MatchingMeasure):
-                reason = reason or turn
-                continue
-            match, allowed = turn
-            if _on_arms(location, match.approach.junction_xy, allowed, exits):
-                taken.append(match)
-                break
-            reason = MatchingMeasure.EXITS_OFF_ARMS
+            if isinstance(approach, MatchingMeasure):
+                failed = (0, approach)
+            else:
+                turn = _turn_at(location, approach, exits)
+                if not isinstance(turn, MatchingMeasure):
+                    match, placed = turn
+                    if _placed_on_roads(location, match.approach, placed):
+                        taken.append(match)
+                        break
+                failed = (1, turn) if isinstance(turn, MatchingMeasure) else (2, MatchingMeasure.EXITS_OFF_ARMS)
+            if reason is None or failed[0] > reason[0]:
+                reason = failed
     if not taken:
         assert reason is not None
-        return reason
+        return reason[1]
     if len({(m.approach.entry.segment.key, m.approach.entry.leaves_along, frozenset(arm.segment.key for arm in m.prohibited))
             for m in taken}) > 1:
         return MatchingMeasure.CONFLICTING_READINGS
     return taken[0]
 
 
-def _turn_at(location: _XY, approach: Approach, exits: Sequence[_XY]) -> tuple[TurnMatch, set[Arm]] | MatchingMeasure:
-    """入る交差点`approach`での、指定する方向の点`exits`の規制の禁止の曲がりと通れる腕。決まらなければ写せない理由。"""
+def _turn_at(location: _XY, approach: Approach, exits: Sequence[_XY]
+             ) -> tuple[TurnMatch, list[tuple[_XY, Arm]]] | MatchingMeasure:
+    """入る交差点`approach`での、指定する方向の点`exits`の規制の禁止の曲がりと、交差点から離れた点ごとの、その点が乗るはずの腕（向きで
+    指す腕。入る道の上の点は直進を表すが、乗るのは入る腕）。決まらなければ写せない理由。"""
     others = [arm for arm in approach.arms if arm is not approach.entry]
     straight = _nearest_arm(others, approach.heading_deg)
     at = approach.junction_xy
     allowed: set[Arm] = set()
+    placed: list[tuple[_XY, Arm]] = []
     for point in exits:
         if _distance(location, point) < POINT_NEAR_M:
             continue
@@ -265,6 +284,8 @@ def _turn_at(location: _XY, approach: Approach, exits: Sequence[_XY]) -> tuple[T
         arm = straight if _distance(at, point) < POINT_NEAR_M or pointed is approach.entry else pointed
         if arm is None:
             return MatchingMeasure.NO_ALLOWED_EXIT
+        if pointed is not None:
+            placed.append((point, pointed))
         if _leaves(arm):
             allowed.add(arm)
     if not allowed:
@@ -275,4 +296,4 @@ def _turn_at(location: _XY, approach: Approach, exits: Sequence[_XY]) -> tuple[T
     prohibited = tuple(arm for arm in others if arm not in allowed and _leaves(arm) and arm.segment.key not in kept)
     if not prohibited:
         return MatchingMeasure.NO_PROHIBITED_EXIT
-    return TurnMatch(approach, prohibited), allowed
+    return TurnMatch(approach, prohibited), placed
