@@ -65,6 +65,10 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
     },
     getQueryClient(),
   );
+  // コマの一覧が届く前に開いたら、届いたときの今の条件で取る（開いたときの条件はコマを持たず、取りに行けない）。
+  if (opened.lensFrame === undefined && conditions.lensFrame !== undefined) {
+    setOpened(conditions);
+  }
   // 開いている間にコマが切れて断られたら、読み直した一覧の今のコマの条件で取り直す（開いたときの印のままでは断られ続ける）。
   if (
     isStaleFrameError(inspector.error) &&

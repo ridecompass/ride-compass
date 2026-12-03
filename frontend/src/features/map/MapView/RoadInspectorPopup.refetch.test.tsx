@@ -46,6 +46,15 @@ describe("難所の走行の条件", () => {
     expect(screen.getByText(SHOWN)).toBeInTheDocument();
   });
 
+  it("コマの一覧が届く前に開いたら、届いたときに今のコマで取る", async () => {
+    serveInspector(inspectorResult());
+    const { rerender } = render(<RoadInspectorPopup {...props} conditions={{ ...CONDITIONS, lensFrame: undefined }} />);
+
+    rerender(<RoadInspectorPopup {...props} conditions={CONDITIONS} />);
+
+    expect(await screen.findByText(SHOWN)).toBeInTheDocument();
+  });
+
   it("開いている間にコマが切れて断られたら、読み直した一覧の今のコマで取り直す", async () => {
     serveInspector(inspectorResult());
     onBackend("POST", "/api/region/road-inspector", ({ body }) =>
