@@ -38,7 +38,7 @@ from app.domain.geo import bearings_between, to_coordinate_units, to_degrees
 from app.domain.material_catalog import MATERIAL_CATALOG, material_array_columns
 from app.domain.road_network import EDGE_POINT_RUNS, RoadNetwork, edge_key, is_edge_row_field, positions_in
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions, run_starts
-from app.domain.traffic import HIGHWAY_RANK, highway_rank, travel_allowed
+from app.domain.traffic import HIGHWAY_RANK, highway_rank, poi_density_material_id, travel_allowed
 from app.infrastructure import road_network_assembly
 from app.infrastructure.cache_identity import shape_digest
 from app.infrastructure.container_memory import memory_note
@@ -254,7 +254,7 @@ NETWORK_SHAPE = shape_digest(
             road_network_assembly, app.infrastructure.road_network_columns, app.domain.road_network_build, app.domain.elevation_profile,
             app.domain.traffic_regulation, app.domain.place_cells, edge_key,
             RoadGraphRepository.get_network_regulations, bearings_between, run_starts, range_positions,
-            highway_rank, travel_allowed, positions_in, EdgeMaterialArrays, CategoricalColumn.encode, float_array,
+            highway_rank, travel_allowed, poi_density_material_id, positions_in, EdgeMaterialArrays, CategoricalColumn.encode, float_array,
             RoadGraphRepository.stream_network_nodes, RoadGraphRepository.stream_network_edges,
             RoadGraphRepository.get_network_tuning, RoadGraphRepository.get_edge_material_arrays,
             RoadGraphRepository.get_edge_elevation_profiles, to_coordinate_units, to_degrees, write_pending,

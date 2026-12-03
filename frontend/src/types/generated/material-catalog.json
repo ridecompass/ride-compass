@@ -433,8 +433,8 @@
   },
   {
     "material_id": "poi_stop_per_km",
-    "label": "一時停止・徐行の密度 - poi_stop_per_km",
-    "name": "一時停止・徐行の密度",
+    "label": "一時停止の密度 - poi_stop_per_km",
+    "name": "一時停止の密度",
     "value_labels": null,
     "tile_property": null
   },

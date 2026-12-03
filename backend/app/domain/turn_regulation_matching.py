@@ -1,11 +1,14 @@
 """点で配られる交差点の手前の規制を、局所の道路網の交差点へ写す。曲がる所の規制（指定方向外進行禁止等）は入る区間と出る区間の組へ、
 区間の終わりの規制（一時停止）は入る区間へ写す。
 
-配布は、規制地点（入る道の上の、交差点の手前の点）と、進入方向の点（規制地点から交差点へ進む向きの先の点）と、指定する方向の点
-（通れる退出方向。点ごとに別々の向きで、順序に定めは無い）を持つ。読み方は次のとおり。
+配布は、規制地点（入る道の上の、交差点の手前の点）と、進入方向の点と、指定する方向の点（通れる退出方向。点ごとに別々の向きで、
+順序に定めは無い）を持つ。進入方向の点は、曲がる所の規制では規制地点から交差点へ進む向きの先の点として、区間の終わりの規制（一時停止）
+では規制地点の手前の来る側の点として読む（一時停止を前者で読むと、写せる点がほとんど無く、進入方向を使わずに推した向きとも合わない）。
+読み方は次のとおり。
 
-- **進む向き**は、規制地点から、進入方向の点のうち規制地点に重ならない最初の点への向き（重なる点は向きを表さない）。進入方向を
-  持たない区間の終わりの規制は、規制地点から一番近い区間の、近い方の端へ向かう向きと推す（`NearestEdges.guess_ahead`）。
+- **進む向き**は、曲がる所の規制では規制地点から進入方向の点へ、区間の終わりの規制では進入方向の点から規制地点への向きで、進入方向の
+  点は規制地点に重ならない最初の点を使う（重なる点は向きを表さない）。区間の終わりの規制で向きを表す進入方向の点が無ければ、
+  規制地点から一番近い区間の、近い方の端へ向かう向きと推す（`guess_ahead`）。
 - **交差点**は、規制地点から進む向きの先の、一番近い分かれ道（集まる区間の端の数が`domain/traffic.py: INTERSECTION_DEGREE_THRESHOLD`以上の頂点）。
   規制地点のすぐそばの分かれ道は、規制地点の後ろに無ければ向きを問わない。上下線の分かれた交差点では、規制地点から最初の分かれ道だけが交差点になり、
   そこから中の区間を通った先の分かれ道での曲がりは禁止しない（探索の状態は区間1本なので、2つ続く曲がりを禁じられない）。
@@ -88,37 +91,6 @@ class Junctions:
 
 
 @dataclass(frozen=True)
-class NearestEdges:
-    """局所の道路網の区間の形と、一番近い区間を引く索引。区間の集まりごとに1回作り、そこで写す規制の全部で使い回す。"""
-
-    lines: np.ndarray
-    tree: shapely.STRtree
-
-    @classmethod
-    def of(cls, segments: Sequence[Segment]) -> "NearestEdges":
-        lines = np.array([shapely.LineString(segment.xy) for segment in segments], dtype=object)
-        return cls(lines, shapely.STRtree(lines))
-
-    def guess_ahead(self, location: _XY) -> _XY | None:
-        """`location`から一番近い区間（同じ距離なら並びで先の区間）の上を、近い方の端へ向かう向きの、`JUNCTION_SEARCH_M`先の点。区間が無いか、
-        向きが決まらなければ None。"""
-        point = shapely.Point(location)
-        nearest = self.tree.query_nearest(point)
-        if not len(nearest):
-            return None
-        line = self.lines[int(nearest.min())]
-        along, length = line.project(point), line.length
-        start, end = (shapely.get_coordinates(line.interpolate(max(0.0, min(length, along + step))))[0]
-                      for step in (-_GUESS_STEP_M, _GUESS_STEP_M))
-        toward = (end - start) if along >= length / 2 else (start - end)
-        size = float(np.hypot(*toward))
-        if size == 0:
-            return None
-        x, y = np.asarray(location, dtype=np.float64) + toward / size * JUNCTION_SEARCH_M
-        return float(x), float(y)
-
-
-@dataclass(frozen=True)
 class Approach:
     """規制地点から入る交差点と、入る腕。"""
 
@@ -167,6 +139,31 @@ def _leaves(arm: Arm) -> bool:
 def _enters(arm: Arm) -> bool:
     """腕の区間を、交差点へ入る向きに走れるか。"""
     return arm.segment.backward if arm.leaves_along else arm.segment.forward
+
+
+def _ahead(location: _XY, toward: np.ndarray) -> _XY | None:
+    """`location`から向き`toward`へ`JUNCTION_SEARCH_M`先の点。向きの長さが0なら None。"""
+    size = float(np.hypot(*toward))
+    if size == 0:
+        return None
+    x, y = np.asarray(location, dtype=np.float64) + toward / size * JUNCTION_SEARCH_M
+    return float(x), float(y)
+
+
+def guess_ahead(location: _XY, nearest: Sequence[_XY]) -> _XY | None:
+    """`location`から一番近い区間の形`nearest`の上を、近い方の端へ向かう向きの、`JUNCTION_SEARCH_M`先の点。向きが決まらなければ None。"""
+    line, point = shapely.LineString(nearest), shapely.Point(location)
+    along, length = line.project(point), line.length
+    start, end = (shapely.get_coordinates(line.interpolate(max(0.0, min(length, along + step))))[0]
+                  for step in (-_GUESS_STEP_M, _GUESS_STEP_M))
+    return _ahead(location, (end - start) if along >= length / 2 else (start - end))
+
+
+def end_ahead(location: _XY, behinds: Sequence[_XY]) -> _XY | None:
+    """区間の終わりの規制の、規制地点`location`の手前の進入方向の点`behinds`から決めた進む向きの、`JUNCTION_SEARCH_M`先の点。どの点も
+    規制地点に重なれば None。"""
+    behind = next((point for point in behinds if _distance(location, point) >= POINT_NEAR_M), None)
+    return None if behind is None else _ahead(location, np.asarray(location, dtype=np.float64) - np.asarray(behind))
 
 
 def find_approach(location: _XY, aheads: Sequence[_XY], junctions: Junctions) -> Approach | MatchingMeasure:

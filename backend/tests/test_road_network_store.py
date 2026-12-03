@@ -352,21 +352,24 @@ async def test_only_a_one_way_regulation_all_day_for_bicycles_makes_the_one_way_
 
 
 @on_test_db
-@pytest.mark.parametrize(("conditions", "counted"), [
-    ({}, True),
+@pytest.mark.parametrize(("conditions", "signs", "counted"), [
+    ({}, 1, True),
+    # 同じ入口に2件当たっても、止まるのは1回。
+    ({}, 2, True),
     # 時間帯のある一時停止も、止まる側に倒して数える。
-    ({"規制時間1_開始": "800", "規制時間1_終了": "2000"}, True),
+    ({"規制時間1_開始": "800", "規制時間1_終了": "2000"}, 1, True),
     # 区分 D の自転車を除く一時停止は数えない。
-    ({"除外車両コード1_D": "100"}, False),
+    ({"除外車両コード1_D": "100"}, 1, False),
 ])
-async def test_a_stop_sign_regulation_counts_on_the_entry_toward_the_junction(road_graph_engine, conditions, counted):
-    """道500の上の、ノード2（道100と交わる分かれ道）へ向かう一時停止は、道500をノード2へ向かう行の一時停止の密度にだけ数える
-    （ほかの行で数えると、一時停止の無い向きの所要時間に待ちが足される）。"""
+async def test_a_stop_sign_regulation_counts_on_the_entry_toward_the_junction(road_graph_engine, conditions, signs, counted):
+    """道500の上の、ノード2（道100と交わる分かれ道）へ向かう一時停止は、道500をノード2へ向かう行の一時停止の密度にだけ、1回として
+    数える（ほかの行で数えると一時停止の無い向きの所要時間に、2回数えると止まらない分の待ちが足される）。"""
     (lon, lat), east = _NODES[2], 0.000166
     await _derive(regulations=[SourceRecord(
-        natural_key="stop", geom_wkb=shapely.to_wkb(shapely.Point(lon + east, lat)),
+        natural_key=f"stop{sign}", geom_wkb=shapely.to_wkb(shapely.Point(lon + east, lat)),
         attrs={"共通規制種別コード": next(c for c, kind in REGULATION_KIND_CODES.items() if kind is RegulationKind.STOP),
-               "点・線・面コード": "1", "都道府県コード": "13", "進入方向(座標)": f"{lon + east / 3} {lat}", **conditions})])
+               "点・線・面コード": "1", "都道府県コード": "13", "進入方向(座標)": f"{lon + 2 * east} {lat}", **conditions})
+        for sign in range(signs)])
 
     await road_network_store.ensure_current(async_sessionmaker(road_graph_engine))
     network = road_network_store.current()

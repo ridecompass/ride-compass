@@ -126,9 +126,9 @@ def regulation_arrays(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_fo
 
 def end_stop_counts(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_forward: np.ndarray,
                     regulations: NetworkRegulations) -> dict[str, np.ndarray]:
-    """区間の行ごとの、区間の終わりで止まる停止要因（`domain/traffic_regulation.py: END_REGULATION_STOPS`の値）ごとの、普通自転車も
-    対象の規制の当たりの数。区間の行は道・区間の番号順。組の一部だけが自転車も対象の規制は、その組の時刻に限らず数える（時刻で
-    変わる回数を持てないため、止まる側に倒す）。"""
+    """区間の行ごとの、区間の終わりで止まる停止要因（`domain/traffic_regulation.py: END_REGULATION_STOPS`の値）ごとの止まる回数。
+    普通自転車も対象の規制が当たれば1回で、同じ行に幾つ当たっても1回（区間の終わりで止まるのは1度）。区間の行は道・区間の番号順。
+    組の一部だけが自転車も対象の規制は、その組の時刻に限らず数える（時刻で変わる回数を持てないため、止まる側に倒す）。"""
     way, segment, forward, regulation = np.asarray(regulations.ends, dtype=np.int64).reshape(-1, len(END_COLUMNS)).T
     row, hit = _hit_rows(edge_key(edge_way_id, edge_segment), edge_forward, way, segment, forward)
     slot_count = np.bincount(regulations.slot_regulation, minlength=regulations.regulation_count)
@@ -136,8 +136,8 @@ def end_stop_counts(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_forw
                                   slotless_active=True)
     kind = np.asarray(regulations.regulation_kind, dtype=np.int64)[regulation[hit]]
     counted = bicycle[regulation[hit]]
-    return {stop: np.bincount(row[counted & (kind == REGULATION_KINDS.index(regulation_kind))],
-                              minlength=len(edge_way_id)).astype(np.float64)
+    return {stop: np.minimum(np.bincount(row[counted & (kind == REGULATION_KINDS.index(regulation_kind))],
+                                         minlength=len(edge_way_id)), 1).astype(np.float64)
             for regulation_kind, stop in END_REGULATION_STOPS.items()}
 
 
