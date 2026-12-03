@@ -139,6 +139,8 @@ def test_only_the_nearest_junction_the_sign_guards_takes_the_prohibition():
     pytest.param((-20, 2), [], [("between", True)], id="between-two-junctions-nearer-west"),
     # 進入方向の点は来る側の点: 規制地点が近い方の交差点を通り過ぎていれば、進む先の交差点へ入る。
     pytest.param((-20, 2), [(-5, 2)], [("between", True)], id="passed-junction-behind-the-sign"),
+    # 入る道は、来る側の点が乗る道（規制地点が交差点の角の、交わる道の側にずれていても）。
+    pytest.param((-9, -8), [(-9, -20)], [("S", True)], id="sign-at-the-corner-entered-from-its-approach-point"),
     # 交差点中央部の規制地点は、規制地点に重ならない進入方向の点が乗る道から入り、進入方向が2つならどちらからも入る。
     pytest.param((1, 1), [(1, 0), (0, -12)], [("S", True)], id="on-the-junction-entered-from-its-approach-point"),
     pytest.param((1, 1), [(0, -12), (12, 0)], [("S", True), ("E", True)], id="on-the-junction-with-two-approaches"),

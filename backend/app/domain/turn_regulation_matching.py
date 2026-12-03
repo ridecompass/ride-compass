@@ -1,7 +1,7 @@
 """点で配られる交差点の手前の規制を、局所の道路網の交差点へ写す。曲がる所の規制（指定方向外進行禁止等）は入る区間と出る区間の組へ、
 区間の終わりの規制（一時停止）は入る区間へ写す。
 
-読み方の根拠は、配布元の説明書（拡張版標準フォーマット k_2.1 の 3.5.2「点規制(2)」・3.7.3(2)(3)）と法令の標識の設置場所。
+読み方の根拠は、配布元の説明書（拡張版標準フォーマット k_2.1 の 3.5.2「点規制(2)」・3.5.3(2)(3)）と法令の標識の設置場所。
 説明書は、規制地点を交差点中央部（一時停止は停止線位置か交差点中央部）、進入方向の点を車両の進入方向（一時停止で交差点中央部なら
 進入方向ごとに1点ずつ）、指定する方向の点を通れる退出方向（順序に定め無し）と定める。配布には規制地点を交差点の手前に置く書き方も
 あり、それは標識の位置と読む——指定方向外進行禁止の標識は進行を禁止する交差点の手前の左側の路端等に、一時停止の標識は交差点か
@@ -14,13 +14,14 @@
 - **守る交差点と入る腕**: 規制地点が分かれ道（集まる区間の端の数が`domain/traffic.py: INTERSECTION_DEGREE_THRESHOLD`以上の頂点）に
   重なる（`JUNCTION_NEAR_M`の中。説明書の交差点中央部）なら、その分かれ道へ、規制地点に重ならない進入方向の点がそれぞれ乗る腕から
   入る。規制地点が交差点に重ならない（標識・停止線の位置）なら、`JUNCTION_SEARCH_M`の中で、規制地点が乗る腕を交差点へ向かって走れる
-  一番近い分かれ道へ、その腕から入る。一時停止は進入方向の点を来る側の点と読み、規制地点から進む向きの先の分かれ道に限る。曲がる所の
+  一番近い分かれ道へ、その腕から入る。一時停止は進入方向の点を来る側の点と読み、規制地点から進む向きの先の一番近い分かれ道へ、
+  進入方向の点が乗る腕から入る（決まらなければ、その先の分かれ道を見ずに写さない）。曲がる所の
   規制の進入方向の点は、交差点の手前の規制地点に対しては先にも手前にも書かれるので、規制地点が交差点に重なるときだけ読み、入る腕が
   1つに決まらなければ写さない。
 - **区間の終わりの規制**は、守る交差点の入る腕（進入方向ごと）へ写す。
 - **曲がる所の規制**は、守る交差点で、指定する方向の点がどれも道の上に乗るときだけ写す。規制地点に重なる点は向きを表さないので
-  読まない。交差点のそばの点と、入る腕の道の上で規制地点と交差点の間にある点は直進を表す（説明書に定めは無く、配布の「直進と
-  左折のみ」の標識の書き方をストリートビューで確かめたもの）。入る腕の道の上でも規制地点より交差点から遠い点は、規制地点の後ろの
+  読まない。交差点のそばの点と、入る腕の道の上で規制地点と交差点の間にある点は直進を表す（説明書に定めの無い、配布の「直進と
+  左折のみ」の標識の書き方）。入る腕の道の上でも規制地点より交差点から遠い点は、規制地点の後ろの
   交差点を見ているので道に乗らないとする。ほかの点は乗る腕を指す。**直進の腕**は、入る腕の逆の向きに一番近い腕。**通れる腕**は、
   指す腕のうち交差点から出る向きに走れるもの。**禁止**は、入る腕から、通れる腕でも入る腕でもなく、交差点から出る向きに走れる腕への
   曲がり。通れる腕か入る腕と同じ区間の腕（両端が交差点に着く輪の区間のもう片端）は、出る区間の当たりが向きを持たず通れる向きまで
@@ -155,9 +156,11 @@ def guarded_junction(location: _XY, aheads: Sequence[_XY], junctions: Junctions,
     来る側の点と読むか（一時停止）。決まらなければ写せない理由。"""
     offset = junctions.xy - np.asarray(location, dtype=np.float64)
     distance = np.hypot(*offset.T)
-    back = next((point for point in aheads if math.dist(location, point) >= POINT_NEAR_M), None) if behind else None
+    points = [point for point in aheads if math.dist(location, point) >= POINT_NEAR_M]
+    back = points[0] if behind and points else None
     # 手前の点から規制地点へ進む向きに対して、後ろ（進まない側）の分かれ道。
     passed = (offset @ (np.asarray(location) - np.asarray(back)) <= 0) if back is not None else np.zeros(len(distance), dtype=bool)
+    # 進入方向の点から入る腕を決める（交差点中央部の規制地点か、来る側の点を持つ一時停止）と、決まらなくても先の分かれ道を見ない。
     seen = False
     for index in np.argsort(distance, kind="stable").tolist():
         if distance[index] > JUNCTION_SEARCH_M:
@@ -167,13 +170,11 @@ def guarded_junction(location: _XY, aheads: Sequence[_XY], junctions: Junctions,
         seen = True
         at: _XY = (float(junctions.xy[index, 0]), float(junctions.xy[index, 1]))
         arms = junctions.arms[index]
-        if distance[index] <= JUNCTION_NEAR_M:
-            entries = tuple(dict.fromkeys(_arm_under(at, arms, point) for point in aheads if math.dist(location, point) >= POINT_NEAR_M))
-        else:
-            entries = (_arm_under(at, arms, location),)
+        by_points = distance[index] <= JUNCTION_NEAR_M or (behind and bool(points))
+        entries = tuple(dict.fromkeys(_arm_under(at, arms, point) for point in points)) if by_points else (_arm_under(at, arms, location),)
         if entries and all(entry is not None and _enters(entry) for entry in entries):
             return Approach(at, arms, cast(tuple[Arm, ...], entries))
-        if distance[index] <= JUNCTION_NEAR_M:
+        if by_points:
             return MatchingMeasure.NO_APPROACH
     return MatchingMeasure.NO_APPROACH if seen else MatchingMeasure.NO_JUNCTION
 
