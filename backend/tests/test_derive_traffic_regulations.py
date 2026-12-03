@@ -364,6 +364,7 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
         (revision, PREFECTURE, stop, "guessed_heading", 3), (revision, PREFECTURE, stop, "no_approach", 0),
         (revision, PREFECTURE, stop, "no_edge", 1), (revision, PREFECTURE, stop, "no_heading", 0),
         (revision, PREFECTURE, stop, "no_junction", 1),
+        (revision, PREFECTURE, turn, "conflicting_readings", 0), (revision, PREFECTURE, turn, "exits_off_arms", 0),
         (revision, PREFECTURE, turn, "no_allowed_exit", 1), (revision, PREFECTURE, turn, "no_approach", 0),
         (revision, PREFECTURE, turn, "no_heading", 0),
         (revision, PREFECTURE, turn, "no_junction", 0), (revision, PREFECTURE, turn, "no_prohibited_exit", 0),

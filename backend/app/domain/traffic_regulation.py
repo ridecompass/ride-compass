@@ -176,6 +176,10 @@ class MatchingMeasure(StrEnum):
     NO_ALLOWED_EXIT = "no_allowed_exit"
     #: 同じく、通れる向きが入る区間のほかの、出る向きに走れる出る区間の全部に当たり、禁止する曲がりが無いため写さなかった数。
     NO_PROHIBITED_EXIT = "no_prohibited_exit"
+    #: 同じく、どの読み方で写しても、指定する方向の点が通れる出る区間の道の上に乗らなかったため写さなかった数（違う交差点へ写したおそれ）。
+    EXITS_OFF_ARMS = "exits_off_arms"
+    #: 同じく、指定する方向の点が出る区間の道の上に乗る結果が、進入方向の点の読み方によって食い違ったため写さなかった数。
+    CONFLICTING_READINGS = "conflicting_readings"
     #: 区間の終わりの規制のうち、向きを表す進入方向の点を持たず、規制地点から一番近い区間の近い方の端へ向かう向きと推した数。
     GUESSED_HEADING = "guessed_heading"
     #: 区間の終わりの規制のうち配布の進入方向から入る区間が決まった規制で、進入方向を使わずに推した向きでも同じ入る区間・向きになった数。

@@ -16,9 +16,9 @@
   線の走れる向きに走れる側にだけ写り、反対の車線へは写らない。走れる向きが読めない線は写さない。同じ区間を両向きに辿った線は、
   効く向きを決められないのでその区間へ当てない。
 
-**曲がる所の規制（点）は、規制地点の先の交差点の、入る区間から禁止の出る区間への曲がりへ写す**
+**曲がる所の規制（点）は、規制地点の近くの交差点の、入る区間から禁止の出る区間への曲がりへ写す**
 （`domain/turn_regulation_matching.py: match_turn`。写せない形は理由ごとに履歴へ数え、禁止を作らない）。当たりの`forward`は入る区間を
-交差点へ向かって通る向きで、出る区間は交差点から出る向きに通る。**区間の終わりの規制（点）は、同じ読み方で決めた入る区間の、
+交差点へ向かって通る向きで、出る区間は交差点から出る向きに通る。**区間の終わりの規制（点）は、進入方向の点を手前の点と読んで決めた入る区間の、
 交差点へ向かって通る向きへ写す**（`domain/turn_regulation_matching.py: find_approach`）。向きを表す進入方向の点が無ければ、一番近い区間の
 近い方の端へ向かう向きと推して写し、進入方向で写せた点では推した向きが進入方向から決めた入る区間・向きと合うかを履歴へ数える（推し方の
 当たりを測る）。一番近い区間は点の規制と同じ確かめで引き、引けなければ写さない（下の道路網の外の道の段落）。
@@ -108,7 +108,8 @@ type _Found = tuple[bool, float | None]
 _APPROACH_MEASURES = (MatchingMeasure.NO_HEADING, MatchingMeasure.NO_JUNCTION, MatchingMeasure.NO_APPROACH)
 #: 交差点の手前の点の規制の、当たる場所ごとの履歴の数える物（写せない理由と、区間の終わりの推した向きの数）。
 _JUNCTION_MEASURES: dict[RegulationPlace, tuple[MatchingMeasure, ...]] = {
-    RegulationPlace.TURN: (*_APPROACH_MEASURES, MatchingMeasure.NO_ALLOWED_EXIT, MatchingMeasure.NO_PROHIBITED_EXIT),
+    RegulationPlace.TURN: (*_APPROACH_MEASURES, MatchingMeasure.NO_ALLOWED_EXIT, MatchingMeasure.NO_PROHIBITED_EXIT,
+                           MatchingMeasure.EXITS_OFF_ARMS, MatchingMeasure.CONFLICTING_READINGS),
     RegulationPlace.EDGE_END: (MatchingMeasure.NO_EDGE, *_APPROACH_MEASURES, MatchingMeasure.GUESSED_HEADING,
                                MatchingMeasure.GUESS_AGREES, MatchingMeasure.GUESS_DISAGREES),
 }
@@ -370,7 +371,7 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
                  bearing_tolerance_deg: float) -> None:
     """線の規制は、探す半径`match_radius_m`・点の間隔`match_step_m`・放射の`match_sigma_m`・遷移の`match_beta_m`で写し、
     掛かる長さが区間の長さと線の長さの短い方の`edge_share`以上の区間へ当てる。面の規制は、長さの`edge_share`以上が面の中にある区間へ当てる。
-    区間に当たる点の規制は、探す半径`match_radius_m`の中の区間へ当てる。曲がる所・区間の終わりの規制は、規制地点の先の交差点へ写す
+    区間に当たる点の規制は、探す半径`match_radius_m`の中の区間へ当てる。曲がる所・区間の終わりの規制は、規制地点の近くの交差点へ写す
     （区間の終わりの規制は、探す半径`match_radius_m`の中に区間があるときだけ）。
     上下線の反対側は、上下線の判定と同じ相方の条件（距離と向きの差は較正値`divided.*`）で引く。"""
     started = time.perf_counter()
