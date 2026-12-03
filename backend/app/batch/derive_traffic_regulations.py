@@ -108,7 +108,8 @@ type _Found = tuple[bool, float | None]
 _APPROACH_MEASURES = (MatchingMeasure.NO_HEADING, MatchingMeasure.NO_JUNCTION, MatchingMeasure.NO_APPROACH)
 #: 交差点の手前の点の規制の、当たる場所ごとの履歴の数える物（写せない理由と、区間の終わりの推した向きの数）。
 _JUNCTION_MEASURES: dict[RegulationPlace, tuple[MatchingMeasure, ...]] = {
-    RegulationPlace.TURN: (*_APPROACH_MEASURES, MatchingMeasure.NO_ALLOWED_EXIT, MatchingMeasure.NO_PROHIBITED_EXIT),
+    RegulationPlace.TURN: (*_APPROACH_MEASURES, MatchingMeasure.NO_ALLOWED_EXIT, MatchingMeasure.NO_PROHIBITED_EXIT,
+                           MatchingMeasure.EXITS_OFF_ARMS, MatchingMeasure.CONFLICTING_READINGS),
     RegulationPlace.EDGE_END: (MatchingMeasure.NO_EDGE, *_APPROACH_MEASURES, MatchingMeasure.GUESSED_HEADING,
                                MatchingMeasure.GUESS_AGREES, MatchingMeasure.GUESS_DISAGREES),
 }

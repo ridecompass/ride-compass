@@ -79,9 +79,43 @@ def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_pointed
     assert {arm.segment.key for arm in match.prohibited} == prohibited
 
 
+@pytest.mark.parametrize(("location", "aheads"), [
+    pytest.param((0, -14), _AHEAD, id="ahead-point-toward-the-junction"),
+    pytest.param((0, -14), [(0, -24)], id="behind-point-on-the-incoming-side"),
+    pytest.param((0, -14), [(0, -13)], id="point-on-the-sign"),
+    # 規制地点が道から外れ、交差点から見た向きでは入る道が決まらなくても、手前の点からの進む向きで入る道が決まる。
+    pytest.param((-9, -12), [(-9, -22)], id="behind-point-with-the-sign-off-the-road"),
+])
+def test_a_turn_regulation_is_written_however_the_approach_point_is_written(location: tuple[float, float],
+                                                                             aheads: list[tuple[float, float]]):
+    """配布は進入方向の点を、進む先の点・手前の来る側の点・規制地点に重なる点のどれでも書く。どれでも、指定する方向の点が出口の道に
+    乗る交差点へ写す。"""
+    match = match_turn(location, aheads, [(-15, 0)], Junctions.of(_junction(*_CROSS)))
+
+    assert isinstance(match, TurnMatch)
+    assert (match.approach.entry.segment.key, match.approach.entry.leaves_along) == ("S", True)
+    assert {arm.segment.key for arm in match.prohibited} == {"N", "E"}
+
+
+def test_a_junction_behind_the_sign_does_not_take_the_prohibition():
+    """進入方向の点が手前に書かれていると、進む先と読んだ向きの先には規制地点の後ろの交差点がある。そこでは指定する方向の点が出口の
+    道に乗らないので、その交差点の曲がりを塞がず、点が乗る前の交差点へ写す。"""
+    segments = [*_junction("N", "E", "W"), Segment("S", [(0.0, 0.0), (0.0, -30.0)], 0, 8),
+                Segment("S-behind", [(0.0, -30.0), (0.0, -60.0)], 8, 7), Segment("W-behind", [(0.0, -30.0), (-_ARM_M, -30.0)], 8, 6),
+                Segment("E-behind", [(0.0, -30.0), (_ARM_M, -30.0)], 8, 5)]
+
+    match = match_turn((0, -14), [(0, -24)], [(-15, 0)], Junctions.of(segments))
+
+    assert isinstance(match, TurnMatch)
+    assert (match.approach.entry.segment.key, match.approach.entry.leaves_along) == ("S", True)
+    assert {arm.segment.key for arm in match.prohibited} == {"N", "E"}
+
+
 @pytest.mark.parametrize(("segments", "aheads", "exits", "measure"), [
-    # 進入方向の点が規制地点に重なり、進む向きが決まらない（北の交差点へ写さない）。
-    pytest.param(_junction(*_CROSS), [(0, -13)], [(-15, 0)], MatchingMeasure.NO_HEADING, id="no-heading"),
+    # 進入方向の点が規制地点に重なり進む向きが決まらず、進入方向を使わない読み方でも、点の指す向きに道が無い。
+    pytest.param(_junction(*_CROSS), [(0, -13)], [(-15, 15)], MatchingMeasure.NO_HEADING, id="no-heading"),
+    # 点の指す腕は決まるが、点が腕の道の上に無い（どの読み方でも、違う交差点か違う道を指しているおそれ）。
+    pytest.param(_junction(*_CROSS), _AHEAD, [(-25, 50)], MatchingMeasure.EXITS_OFF_ARMS, id="exit-off-the-arm"),
     # …20984・…03238: 規制地点の乗る道が道路網に無く、進む先の道を分かれ道でない所で横切る。
     pytest.param([Segment("road", [(-50, 0), (50, 0)], 1, 2)], _AHEAD, [(-15, 0)], MatchingMeasure.NO_JUNCTION,
                  id="no-junction"),

@@ -2,13 +2,16 @@
 区間の終わりの規制（一時停止）は入る区間へ写す。
 
 配布は、規制地点（入る道の上の、交差点の手前の点）と、進入方向の点と、指定する方向の点（通れる退出方向。点ごとに別々の向きで、
-順序に定めは無い）を持つ。進入方向の点は、曲がる所の規制では規制地点から交差点へ進む向きの先の点として、区間の終わりの規制（一時停止）
-では規制地点の手前の来る側の点として読む。
+順序に定めは無い）を持つ。進入方向の点は、区間の終わりの規制（一時停止）では規制地点の手前の来る側の点として読む。曲がる所の規制では、
+配布によって進む先の点・手前の点・規制地点に重なる点のどれでも書かれるので、規制ごとに3つの読み方（進む先・手前・進入方向を使わない）で
+写し、指定する方向の点がどれも通れる腕の道の上（`EXIT_ON_ARM_M`の中）に乗る結果だけを採る。採れる結果が読み方で食い違えば写さない。
 読み方は次のとおり。
 
-- **進む向き**は、曲がる所の規制では規制地点から進入方向の点へ、区間の終わりの規制では進入方向の点から規制地点への向きで、進入方向の
+- **進む向き**は、進入方向の点を進む先と読めば規制地点から進入方向の点へ、手前と読めば進入方向の点から規制地点への向きで、進入方向の
   点は規制地点に重ならない最初の点を使う（重なる点は向きを表さない）。区間の終わりの規制で向きを表す進入方向の点が無ければ、
-  規制地点から一番近い区間の、近い方の端へ向かう向きと推す（`guess_ahead`）。
+  規制地点から一番近い区間の、近い方の端へ向かう向きと推す（`guess_ahead`）。曲がる所の規制で進入方向を使わない読み方では、
+  規制地点から`JUNCTION_SEARCH_M`の中の分かれ道を近い順に見て、入る腕は交差点から規制地点を見た向きに一番近い腕とし、確かめに通る
+  最初の分かれ道を交差点にする。
 - **交差点**は、規制地点から進む向きの先の、一番近い分かれ道（集まる区間の端の数が`domain/traffic.py: INTERSECTION_DEGREE_THRESHOLD`以上の頂点）。
   規制地点のすぐそばの分かれ道は、規制地点の後ろに無ければ向きを問わない。上下線の分かれた交差点では、規制地点から最初の分かれ道だけが交差点になり、
   そこから中の区間を通った先の分かれ道での曲がりは禁止しない（探索の状態は区間1本なので、2つ続く曲がりを禁じられない）。
@@ -20,8 +23,9 @@
 - **通れる腕**は、指す腕のうち交差点から出る向きに走れるもの（交差点へ入る向きだけの一方通行の腕は、出口にならない）。
 - **禁止**は、入る腕から、通れる腕でも入る腕でもなく、交差点から出る向きに走れる腕への曲がり。通れる腕か入る腕と同じ区間の腕（両端が交差点に着く輪の区間のもう片端）は、出る区間の当たりが向きを持たず通れる向きまで塞ぐので、禁止にしない。
 
-決まらない形（進む向き・交差点・入る腕が無い、向きを表す指定する方向の点のどれかが腕に合わない、通れる腕から交差点を出られない）と、禁止する腕が無い形では禁止を作らず、写せない理由を返す——
-誤って通れる曲がりを塞ぐより、規制を落とす側に倒す。
+決まらない形（進む向き・交差点・入る腕が無い、向きを表す指定する方向の点のどれかが腕に合わない、通れる腕から交差点を出られない）と、禁止する腕が無い形と、
+指定する方向の点が通れる腕の道の上に乗らない形と、読み方で結果が食い違う形では禁止を作らず、写せない理由を返す——誤って通れる曲がりを塞ぐより、
+規制を落とす側に倒す。
 
 座標は、局所の平面の m（`domain/map_matching.py`と同じ）で受け取る。
 """
@@ -51,6 +55,8 @@ ARM_TOLERANCE_DEG = 30.0
 POINT_NEAR_M = 5.0
 #: 推す向きを、区間の上の規制地点に一番近い点の前後この道のり（m）の間の向きで測る。
 _GUESS_STEP_M = 1.0
+#: 曲がる所の規制の指定する方向の点が、通れる腕の区間からこの距離（m）の中にあること（点が出る道の上に乗ること）。
+EXIT_ON_ARM_M = 15.0
 
 type _XY = tuple[float, float]
 
@@ -192,12 +198,62 @@ def find_approach(location: _XY, aheads: Sequence[_XY], junctions: Junctions) ->
     return Approach(junctions.nodes[nearest], at, arms, entry, heading)
 
 
+def _approaches_without_heading(location: _XY, junctions: Junctions) -> list[Approach]:
+    """進入方向を使わない読み方の、規制地点`location`から`JUNCTION_SEARCH_M`の中の分かれ道ごとの入る交差点（近い順）。入る腕は交差点から
+    規制地点を見た向きに一番近い腕で、交差点へ向かって走れること。規制地点のすぐそばの分かれ道は、入る腕が決まらないので見ない。"""
+    distance = np.hypot(*(junctions.xy - np.asarray(location, dtype=np.float64)).T)
+    approaches = []
+    for nearest in np.argsort(distance, kind="stable").tolist():
+        if distance[nearest] > JUNCTION_SEARCH_M:
+            break
+        if distance[nearest] <= JUNCTION_NEAR_M:
+            continue
+        at: _XY = (float(junctions.xy[nearest, 0]), float(junctions.xy[nearest, 1]))
+        entry = _nearest_arm(junctions.arms[nearest], _bearing(at, location))
+        if entry is not None and _enters(entry):
+            approaches.append(Approach(junctions.nodes[nearest], at, junctions.arms[nearest], entry, _bearing(location, at)))
+    return approaches
+
+
+def _on_arms(location: _XY, at: _XY, allowed: set[Arm], exits: Sequence[_XY]) -> bool:
+    """指定する方向の点`exits`のうち規制地点`location`にも交差点`at`にも重ならない点が、どれも通れる腕`allowed`の区間から`EXIT_ON_ARM_M`の中にあるか。"""
+    lines = [shapely.LineString(arm.segment.xy) for arm in allowed]
+    return all(min(line.distance(shapely.Point(point)) for line in lines) <= EXIT_ON_ARM_M for point in exits
+               if _distance(location, point) >= POINT_NEAR_M and _distance(at, point) >= POINT_NEAR_M)
+
+
 def match_turn(location: _XY, aheads: Sequence[_XY], exits: Sequence[_XY], junctions: Junctions) -> TurnMatch | MatchingMeasure:
     """規制地点`location`・進入方向の点`aheads`・指定する方向の点`exits`の規制を、`junctions`の交差点の曲がりへ写す。決まらなければ
-    写せない理由。"""
-    approach = find_approach(location, aheads, junctions)
-    if isinstance(approach, MatchingMeasure):
-        return approach
+    写せない理由（進む先と読んで写せなければその理由。どこかの読み方で写せても指定する方向の点が出口の道に乗らなければ`EXITS_OFF_ARMS`）。"""
+    first = find_approach(location, aheads, junctions)
+    behind = end_ahead(location, aheads)
+    readings: list[Sequence[Approach | MatchingMeasure]] = [
+        [first], [] if behind is None else [find_approach(location, [behind], junctions)],
+        _approaches_without_heading(location, junctions)]
+    taken: list[TurnMatch] = []
+    reason: MatchingMeasure | None = None
+    for approaches in readings:
+        for approach in approaches:
+            turn = approach if isinstance(approach, MatchingMeasure) else _turn_at(location, approach, exits)
+            if isinstance(turn, MatchingMeasure):
+                reason = reason or turn
+                continue
+            match, allowed = turn
+            if _on_arms(location, match.approach.junction_xy, allowed, exits):
+                taken.append(match)
+                break
+            reason = MatchingMeasure.EXITS_OFF_ARMS
+    if not taken:
+        assert reason is not None
+        return reason
+    if len({(m.approach.entry.segment.key, m.approach.entry.leaves_along, frozenset(arm.segment.key for arm in m.prohibited))
+            for m in taken}) > 1:
+        return MatchingMeasure.CONFLICTING_READINGS
+    return taken[0]
+
+
+def _turn_at(location: _XY, approach: Approach, exits: Sequence[_XY]) -> tuple[TurnMatch, set[Arm]] | MatchingMeasure:
+    """入る交差点`approach`での、指定する方向の点`exits`の規制の禁止の曲がりと通れる腕。決まらなければ写せない理由。"""
     others = [arm for arm in approach.arms if arm is not approach.entry]
     straight = _nearest_arm(others, approach.heading_deg)
     at = approach.junction_xy
@@ -219,4 +275,4 @@ def match_turn(location: _XY, aheads: Sequence[_XY], exits: Sequence[_XY], junct
     prohibited = tuple(arm for arm in others if arm not in allowed and _leaves(arm) and arm.segment.key not in kept)
     if not prohibited:
         return MatchingMeasure.NO_PROHIBITED_EXIT
-    return TurnMatch(approach, prohibited)
+    return TurnMatch(approach, prohibited), allowed
