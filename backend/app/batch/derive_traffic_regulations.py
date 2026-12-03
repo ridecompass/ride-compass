@@ -18,8 +18,9 @@
 
 **曲がる所の規制（点）は、規制地点の守る交差点の、入る区間から禁止の出る区間への曲がりへ写す**
 （`domain/turn_regulation_matching.py: match_turn`。写せない形は理由ごとに履歴へ数え、禁止を作らない）。当たりの`forward`は入る区間を
-交差点へ向かって通る向きで、出る区間は交差点から出る向きに通る。**区間の終わりの規制（点）は、守る交差点（進入方向の点を手前の点と読み、
-進む向きの先から選ぶ）へ入る区間の、交差点へ向かって通る向きへ写す**（`domain/turn_regulation_matching.py: guarded_junction`）。どちらも、規制地点に一番近い道を点の規制と同じ確かめで引き、
+交差点へ向かって通る向きで、出る区間は交差点から出る向きに通る。**区間の終わりの規制（点）は、守る交差点（進入方向の点を来る側の点と読み、
+進む向きの先から選ぶ）へ入る区間（交差点中央部の規制地点なら進入方向ごと）の、交差点へ向かって通る向きへ写す**
+（`domain/turn_regulation_matching.py: guarded_junction`）。どちらも、規制地点に一番近い道を点の規制と同じ確かめで引き、
 引けなければ写さない（下の道路網の外の道の段落）。
 規制地点は線と同じ升目に分け、升目ごとに周りの区間を1回読む。自転車を除く規制も写し、効くかは読む側が時刻ごとに決める。
 
@@ -256,8 +257,7 @@ def _line_hits(match: Match, line_m: float, lengths: dict[tuple[int, int], float
 
 
 def _entry_hits(regulation_id: str, approach: Approach) -> list[_JunctionHit]:
-    entry = approach.entry
-    return [(*cast(tuple[int, int], entry.segment.key), regulation_id, not entry.leaves_along, None, None)]
+    return [(*cast(tuple[int, int], entry.segment.key), regulation_id, not entry.leaves_along, None, None) for entry in approach.entries]
 
 
 async def _match_junction_cell(conn: asyncpg.Connection, signs: Sequence[tuple[asyncpg.Record, RegulationPlace]],
@@ -278,11 +278,11 @@ async def _match_junction_cell(conn: asyncpg.Connection, signs: Sequence[tuple[a
             found.append(([], [approach]) if isinstance(approach, MatchingMeasure) else
                          (_entry_hits(row["regulation_id"], approach), []))
             continue
-        turn = match_turn(location, exits, junctions)
+        turn = match_turn(location, aheads, exits, junctions)
         if isinstance(turn, MatchingMeasure):
             found.append(([], [turn]))
             continue
-        entry = turn.approach.entry
+        [entry] = turn.approach.entries
         hits = {(*cast(tuple[int, int], entry.segment.key), row["regulation_id"], not entry.leaves_along,
                  *cast(tuple[int, int], arm.segment.key)) for arm in turn.prohibited}
         found.append((sorted(hits), []))

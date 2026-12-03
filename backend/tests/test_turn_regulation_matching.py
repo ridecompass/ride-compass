@@ -75,10 +75,10 @@ _TWO_CROSSES = [*_junction("S", "N", "E"), Segment("between", [(-30.0, 0.0), (0.
 def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_on_its_points(
         segments: list[Segment], location: tuple[float, float], exits: list[tuple[float, float]],
         entry: tuple[str, bool], prohibited: set[str]):
-    match = match_turn(location, exits, Junctions.of(segments))
+    match = match_turn(location, [], exits, Junctions.of(segments))
 
     assert isinstance(match, TurnMatch)
-    assert (match.approach.entry.segment.key, match.approach.entry.leaves_along) == entry
+    assert [(arm.segment.key, arm.leaves_along) for arm in match.approach.entries] == [entry]
     assert {arm.segment.key for arm in match.prohibited} == prohibited
 
 
@@ -106,43 +106,50 @@ def test_a_turn_regulation_prohibits_turns_from_the_entry_into_exits_not_on_its_
 ])
 def test_an_undetermined_shape_makes_no_prohibition(segments: list[Segment], exits: list[tuple[float, float]],
                                                     measure: MatchingMeasure):
-    assert match_turn((0, -14), exits, Junctions.of(segments)) == measure
+    assert match_turn((0, -14), [], exits, Junctions.of(segments)) == measure
 
 
-def test_a_turn_regulation_on_the_junction_makes_no_prohibition():
-    """交差点に重なる規制地点は入る道を示さない。曲がる所の規制は進入方向の点を読まない（配布によって規制地点の先・手前のどちらにも
-    書かれ、先の点を入る道の上と読むと、逆の向きから入る曲がりを塞ぐ）ので写さない。"""
-    assert match_turn((1, 1), [(-15, 0)], Junctions.of(_junction(*_CROSS))) is MatchingMeasure.NO_APPROACH
+@pytest.mark.parametrize(("aheads", "prohibited"), [
+    # 説明書の書き方: 交差点中央部の規制地点と、車両の進入方向の点。
+    pytest.param([(0, -12)], {"N", "E"}, id="approach-point-on-the-entry-road"),
+    # 進入方向の点が無いか、2本の道に乗ると、入る道が1つに決まらない。
+    pytest.param([], MatchingMeasure.NO_APPROACH, id="without-approach-points"),
+    pytest.param([(0, -12), (12, 0)], MatchingMeasure.NO_APPROACH, id="approach-points-on-two-roads"),
+])
+def test_a_turn_regulation_on_the_junction_enters_from_its_approach_point(aheads: list[tuple[float, float]],
+                                                                           prohibited: set[str] | MatchingMeasure):
+    """交差点に重なる規制地点（説明書の交差点中央部）は入る道を示さないので、進入方向の点が乗る道から入る。"""
+    match = match_turn((1, 1), aheads, [(-15, 0)], Junctions.of(_junction(*_CROSS)))
+
+    assert (match if isinstance(match, MatchingMeasure) else {arm.segment.key for arm in match.prohibited}) == prohibited
 
 
 def test_only_the_nearest_junction_the_sign_guards_takes_the_prohibition():
     """規制地点（原点の十字路の南）の守る交差点は原点の十字路で、点がその腕の道に乗らなければ写さない。規制地点が西の十字路の東の腕の
     道の上にも乗り、点が西の十字路の北の道の上にあっても、西の十字路の曲がりは塞がない（遠い交差点へ写すと、規制地点の乗らない
     交差点の通れる曲がりを塞ぐ）。"""
-    assert match_turn((0, -10), [(-30, 20)], Junctions.of(_TWO_CROSSES)) is MatchingMeasure.EXITS_OFF_ARMS
+    assert match_turn((0, -10), [], [(-30, 20)], Junctions.of(_TWO_CROSSES)) is MatchingMeasure.EXITS_OFF_ARMS
 
 
-@pytest.mark.parametrize(("location", "aheads", "entry"), [
-    # 入る道の上の、交差点に近い点。
-    pytest.param((0, -10), [], ("S", True), id="on-the-entry-road"),
-    # 2つの交差点の間の道で、規制地点が近い方の交差点を手前の進入方向の点から通り過ぎていれば、進む先の交差点へ入る。
-    pytest.param((-20, 2), [(-5, 2)], ("between", True), id="passed-junction-behind-the-sign"),
-    # 道の脇の点は、点の乗る道から入る。
-    pytest.param((10, -3), [], ("E", True), id="beside-the-road"),
-    # 2つの交差点の間の道の上の点は、近い方の交差点へ入る。
-    pytest.param((-12, 2), [], ("between", False), id="between-two-junctions-nearer-east"),
-    pytest.param((-20, 2), [], ("between", True), id="between-two-junctions-nearer-west"),
-    # 交差点に重なる規制地点は、規制地点に重ならない進入方向の点が乗る道から入る。
-    pytest.param((1, 1), [(1, 0), (0, -12)], ("S", True), id="on-the-junction-entered-from-its-approach-point"),
-    # 交差点に重なる規制地点で、進入方向の点が無いか、別々の道に乗ると、入る道が決まらない。
+@pytest.mark.parametrize(("location", "aheads", "entries"), [
+    # 停止線の位置の規制地点で、進入方向の点が無い: 規制地点が乗る道から一番近い交差点へ入る。
+    pytest.param((0, -10), [], [("S", True)], id="on-the-entry-road"),
+    pytest.param((10, -3), [], [("E", True)], id="beside-the-road"),
+    pytest.param((-12, 2), [], [("between", False)], id="between-two-junctions-nearer-east"),
+    pytest.param((-20, 2), [], [("between", True)], id="between-two-junctions-nearer-west"),
+    # 進入方向の点は来る側の点: 規制地点が近い方の交差点を通り過ぎていれば、進む先の交差点へ入る。
+    pytest.param((-20, 2), [(-5, 2)], [("between", True)], id="passed-junction-behind-the-sign"),
+    # 交差点中央部の規制地点は、規制地点に重ならない進入方向の点が乗る道から入り、進入方向が2つならどちらからも入る。
+    pytest.param((1, 1), [(1, 0), (0, -12)], [("S", True)], id="on-the-junction-entered-from-its-approach-point"),
+    pytest.param((1, 1), [(0, -12), (12, 0)], [("S", True), ("E", True)], id="on-the-junction-with-two-approaches"),
+    # 交差点中央部の規制地点で、進入方向の点が無いと、入る道が決まらない。
     pytest.param((1, 1), [], MatchingMeasure.NO_APPROACH, id="on-the-junction-without-approach-points"),
-    pytest.param((1, 1), [(0, -12), (12, 0)], MatchingMeasure.NO_APPROACH, id="on-the-junction-with-approach-points-on-two-roads"),
 ])
-def test_a_stop_sign_enters_the_nearest_junction_on_its_road(location: tuple[float, float], aheads: list[tuple[float, float]],
-                                                             entry: tuple[str, bool] | MatchingMeasure):
-    """一時停止は、規制地点が乗る道から一番近い交差点へ入る（外れると、交差点の手前でない所や逆の向きに一時停止を数え、所要時間の
-    待ちがずれる）。"""
+def test_a_stop_sign_enters_its_junction_from_where_vehicles_come(location: tuple[float, float], aheads: list[tuple[float, float]],
+                                                                  entries: list[tuple[str, bool]] | MatchingMeasure):
+    """一時停止は、停止線の位置か交差点中央部の規制地点と、車両の進入方向の点から、入る区間を決める（外れると、交差点の手前でない所や
+    逆の向きに一時停止を数え、所要時間の待ちがずれる）。"""
     approach = guarded_junction(location, aheads, Junctions.of(_TWO_CROSSES), behind=True)
 
     assert (approach if isinstance(approach, MatchingMeasure)
-            else (approach.entry.segment.key, approach.entry.leaves_along)) == entry
+            else [(arm.segment.key, arm.leaves_along) for arm in approach.entries]) == entries
