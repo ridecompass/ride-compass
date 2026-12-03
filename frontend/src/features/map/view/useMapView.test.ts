@@ -81,7 +81,7 @@ describe("useMapView", () => {
     },
   );
 
-  it("レンズは総合と費用の軸の順に並び、選んだレンズの1kmあたりの難所の秒を想定速度つきで取り、凡例の下に段の境目の目安を出す", async () => {
+  it("レンズは総合と費用の軸の順に並び、選んだレンズの1kmあたりの難所の秒を想定速度と出発時刻の路面のコマつきで取り、凡例の下に段の境目の目安を出す", async () => {
     serve(
       undefined,
       costAxisCatalog(
@@ -100,7 +100,11 @@ describe("useMapView", () => {
     act(() => result.current.look.onViewportChange(VIEWPORT));
 
     await waitFor(() => expect(result.current.look.lensTileUrl).toBeTypeOf("string"));
-    expect(new URL(result.current.look.lensTileUrl!).searchParams.get("speed_kmh")).toBe("20");
+    const query = new URL(result.current.look.lensTileUrl!).searchParams;
+    expect([query.get("speed_kmh"), query.get("road_surface_frame")]).toEqual([
+      "20",
+      WIDE_TIME_FRAMES.road_surface[0].key,
+    ]);
   });
 
   it("選んでいた軸を無効にすると、選んでいない状態で塗り、無効を戻すとまたその軸で塗る", async () => {

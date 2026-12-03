@@ -76,12 +76,17 @@ export function refreshTimeFramesIfStale(status: number | undefined): void {
   if (status === STALE_FRAME_STATUS) refreshTimeFrames();
 }
 
+/** `error`が、古い印で断られた要求の失敗か。 */
+export function isStaleFrameError(error: unknown): boolean {
+  return error instanceof ApiHttpError && error.status === STALE_FRAME_STATUS;
+}
+
 /** `request`が古い印で断られたら、コマの一覧を読み直してから失敗を返す。 */
 export async function withFreshFrames<T>(request: Promise<T>): Promise<T> {
   try {
     return await request;
   } catch (error) {
-    refreshTimeFramesIfStale(error instanceof ApiHttpError ? error.status : undefined);
+    if (isStaleFrameError(error)) refreshTimeFrames();
     throw error;
   }
 }

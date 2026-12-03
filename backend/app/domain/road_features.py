@@ -11,7 +11,7 @@
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import cast
@@ -23,7 +23,7 @@ from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.feature_materials import FeatureMaterials
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, km_per_degree_longitude, to_degrees
 from app.domain.material_catalog import DIRECTED_REGULATION_MATERIALS, HIGHWAY, ONEWAY
-from app.domain.hard_filters import HARD_FILTER_PROPERTY, directed_filter_column, hard_filter_column, hard_filtered
+from app.domain.hard_filters import HARD_FILTER_PROPERTY, directed_filter_column, hard_filter_column
 from app.domain.legal_rules import SLOW_ZONE_KEY
 from app.domain.road_classes import (
     EMPTY_ROAD_CLASSES,
@@ -37,7 +37,7 @@ from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwor
 from app.domain.road_network_build import along_way, blocked_one_way
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions
 from app.domain.search_materials import ColumnsOrEmpty
-from app.domain.timed_regulations import regulation_codes_at
+from app.domain.timed_regulations import regulation_codes_at, regulation_variant
 from app.domain.traffic_regulation import REGULATION_VOCABS, RegulationKind
 
 
@@ -126,6 +126,13 @@ def drawn_rows(network: RoadNetwork, z: int, rows: np.ndarray) -> np.ndarray:
     return rows[picked[np.asarray(network.categorical_codes[rows, column], dtype=np.int64)]]
 
 
+def drawn_regulation_variant(network: RoadNetwork, z: int, rows: np.ndarray, at: datetime) -> str:
+    """区間の行`rows`（タイルに掛かる区間）の、ズーム`z`のタイルの時刻`at`の規制の効き方の印（`domain/timed_regulations.py:
+    regulation_variant`）。印はそのズームで描く区間（`drawn_rows`。タイルがつなぐ区間と同じ）の規制から作る（描かない細い道の
+    規制で持ちを分けない）。"""
+    return regulation_variant(network, drawn_rows(network, z, rows), at)
+
+
 def _range_edges(network: RoadNetwork, ways: np.ndarray, first_segments: np.ndarray,
                  last_segments: np.ndarray) -> np.ndarray:
     """道`ways`ごとの、区間`first_segments`から`last_segments`までのうち配列にある区間の一番若い行（道の並びの順、道の中は区間の
@@ -192,22 +199,24 @@ def feature_lines(network: RoadNetwork, features: MapFeatures) -> np.ndarray:
                                           indices=owner))
 
 
-def routable(materials: FeatureMaterials) -> np.ndarray:
-    """フィーチャーの材料`materials`ごとに、0次ハードフィルタに当たらない（生成が通りうる）か。時刻で変わる事実は、時刻で変わらない
-    規制だけで見る。レンズと押した道は、生成が通らない区間の値を出さない（路面タイルは通れない道の印を描くので絞らない）。"""
+def routable(network: RoadNetwork, edges: MapFeatures, at: datetime | None) -> np.ndarray:
+    """区間ごとのフィーチャー`edges`ごとに、時刻`at`（Noneは時刻で変わらない規制だけ）に生成が通りうるか——路面タイルが通れない道の
+    印を描かない（`road_layer_columns`の`HARD_FILTER_PROPERTY`が値を持たない）か。レンズと押した道は、生成が通らない区間の値を出さない
+    （路面タイルは通れない道の印を描くので絞らない）。"""
+    materials = feature_materials(network, edges.keys, edges.shape_rows)
     n = len(materials)
-    return ~hard_filtered(ColumnsOrEmpty(materials.columns, n, EMPTY_ROAD_CLASSES), n)
+    columns = ColumnsOrEmpty(_columns_at(network, edges, at, materials), n, EMPTY_ROAD_CLASSES)
+    return _hard_filters(columns, n, travel_rows(network, edges, at)).codes == 0
 
 
-def routable_feature_of(network: RoadNetwork, key: str) -> MapFeatures | None:
-    """鍵`key`（`feature_key_of`）の区間をつないだフィーチャー。鍵の形が違うか、範囲の区間が1つでも配列に無いか生成が通らない
-    （`routable`）なら None（範囲の区間をつないで、鍵と同じ範囲のフィーチャー1つにならない）。"""
+def routable_feature_of(network: RoadNetwork, key: str, at: datetime | None) -> MapFeatures | None:
+    """鍵`key`（`feature_key_of`）の区間をつないだフィーチャー。鍵の形が違うか、範囲の区間が1つでも配列に無いか時刻`at`に生成が
+    通らない（`routable`）なら None（範囲の区間をつないで、鍵と同じ範囲のフィーチャー1つにならない）。"""
     parsed = parse_feature_key(key)
     if parsed is None:
         return None
     edges = edge_features(network, _range_edges(network, *(np.array([value], dtype=np.int64) for value in parsed)))
-    features, _ = map_features(edges, np.ones(len(edges), dtype=bool), np.zeros((len(edges), 0)),
-                               routable(feature_materials(network, edges.keys, edges.shape_rows)))
+    features, _ = map_features(edges, np.ones(len(edges), dtype=bool), np.zeros((len(edges), 0)), routable(network, edges, at))
     return features if features.keys == (feature_key_of(*parsed),) else None
 
 
@@ -332,6 +341,25 @@ def _one_way(travel: TravelRows, oneway: MaterialColumn, filtered: np.ndarray) -
     return CategoricalColumn(codes, (None, ONE_WAY_ALONG, ONE_WAY_AGAINST))
 
 
+def _columns_at(network: RoadNetwork, edges: MapFeatures, at: datetime | None,
+                materials: FeatureMaterials) -> dict[str, MaterialColumn]:
+    """区間ごとのフィーチャー`edges`の材料`materials`（`feature_materials`）の、規制の種類の材料を時刻`at`の値にした列（Noneなら
+    時刻で変わらない規制だけのまま）。"""
+    columns = dict(materials.columns)
+    if at is not None:
+        columns |= _regulation_at(network, edges.shape_rows, {
+            kind: column for kind in RegulationKind if isinstance(column := columns.get(kind.value), CategoricalColumn)}, at)
+    return columns
+
+
+def _hard_filters(columns: Mapping[str, MaterialColumn], n: int, travel: TravelRows) -> CategoricalColumn:
+    """区間ごとのフィーチャーの、当たる0次ハードフィルタの名前（事実の列`columns`は`_columns_at`の時刻のもの、辿れる行`travel`も
+    同じ時刻のもの）。物理で辿れる向きを全部塞がれた区間は、塞ぐ向きの通行禁止の名前。"""
+    prohibited = hard_filter_column(columns, n)
+    return CategoricalColumn(np.where(prohibited.codes == 0, travel.closed, prohibited.codes).astype(np.int16),
+                             prohibited.vocab)
+
+
 def road_layer_columns(network: RoadNetwork, edges: MapFeatures, definitions: RoadClassDefinitions, at: datetime | None,
                        materials: FeatureMaterials, travel: TravelRows) -> dict[str, CategoricalColumn]:
     """区間ごとのフィーチャー`edges`（材料`materials`は`feature_materials`、辿れる行`travel`は`travel_rows`の時刻`at`のもの）の、
@@ -342,15 +370,10 @@ def road_layer_columns(network: RoadNetwork, edges: MapFeatures, definitions: Ro
     辿れる向きにだけ使う。物理で辿れる向きを全部塞がれた区間は、塞ぐ向きの通行禁止を0次ハードフィルタの名前に
     載せる。"""
     n = len(materials)
-    columns = dict(materials.columns)
-    if at is not None:
-        columns |= _regulation_at(network, edges.shape_rows, {
-            kind: column for kind in RegulationKind if isinstance(column := columns.get(kind.value), CategoricalColumn)}, at)
+    columns = _columns_at(network, edges, at, materials)
     facts = ColumnsOrEmpty(columns, n, definitions)
     classified = ColumnsOrEmpty({**columns, **class_columns(definitions, facts, n)}, n, definitions)
-    prohibited = hard_filter_column(classified, n)
-    filters = CategoricalColumn(np.where(prohibited.codes == 0, travel.closed, prohibited.codes).astype(np.int16),
-                                prohibited.vocab)
+    filters = _hard_filters(facts, n, travel)
     return {
         **layer_columns(definitions, classified),
         HARD_FILTER_PROPERTY: filters,

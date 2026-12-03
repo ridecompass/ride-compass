@@ -42,6 +42,8 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 from app.domain.time_zone import JST
+from app.domain.road_network_build import NetworkRegulations
+from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.infrastructure.msm_client import MsmUnavailableError
 from tests.bound_fake import bound
 from tests.fake_external_log import record_external_calls
@@ -146,12 +148,13 @@ def _lens_service(weather: Weather, responses=None) -> LensService:
                        TimeFrameService(weather, new_frame_cache()))
 
 
-def _serve_weather(override_dependency, weather: Weather) -> None:
-    """地図のレンズと、そのコマの一覧に、同じ天気の代役を読ませる（持ちは本番と同じく、要求をまたいで1つ）。"""
+def _serve_weather(override_dependency, weather: Weather) -> LensService:
+    """地図のレンズと、そのコマの一覧に、同じ天気の代役を読ませる（持ちは本番と同じく、要求をまたいで1つ）。その地図のレンズを返す。"""
     time_frames = TimeFrameService(weather, new_frame_cache())
     lens = LensService(weather, new_response_cache(), time_frames)
     override_dependency(dependencies.get_lens_service, lambda: lens)
     override_dependency(dependencies.get_time_frame_service, lambda: time_frames)
+    return lens
 
 
 async def _lens_frame_at(service: TimeFrameService, moment: datetime) -> str:
@@ -171,7 +174,7 @@ async def _lens_frame(client, hours_ahead: int) -> str:
 
 
 async def _materials(service: LensService, lens_id: str, frame: str | None) -> dict[str, dict[str, float]] | None:
-    body = await service.lens_tile(lens_id, Z, X, Y, frame, ASSUMED_SPEED_KMH, CostPreference(), current_model_settings(),
+    body = await service.lens_tile(lens_id, Z, X, Y, frame, None, ASSUMED_SPEED_KMH, CostPreference(), current_model_settings(),
                                    _encode)
     return None if body is None else _decoded(body)
 
@@ -342,7 +345,7 @@ async def test_a_value_on_a_part_of_a_road_is_painted_on_that_part_alone_at_any_
     serve_road_network(road_network_root, _partly_rough_network())
     x, y = (int(v) for v in tile_position(*_middle_of_rough_segment(), z))
 
-    body = await _lens_service(Weather()).lens_tile("rough", z, x, y, None, ASSUMED_SPEED_KMH, CostPreference(),
+    body = await _lens_service(Weather()).lens_tile("rough", z, x, y, None, None, ASSUMED_SPEED_KMH, CostPreference(),
                                                     current_model_settings(), _encode)
 
     assert body is not None
@@ -371,7 +374,7 @@ async def test_the_pressed_line_and_the_seconds_of_the_inspector_cover_the_same_
     [road, *_] = await RegionService(_Names()).roads_at(lon, lat, Z, 10.0, None, TimeFrameService(Weather(), new_frame_cache()))
     key = road.properties["feature_key"]
     assert isinstance(key, str)
-    inspection = await _lens_service(Weather()).inspect(key, None, "rough", None, False, ASSUMED_SPEED_KMH,
+    inspection = await _lens_service(Weather()).inspect(key, None, "rough", None, None, False, ASSUMED_SPEED_KMH,
                                                         CostPreference(), current_model_settings())
 
     assert (key, road.shape) == ("50-2", [(lon, lat) for lat, lon in (_PART_NODES[502], _PART_NODES[503])])
@@ -383,10 +386,10 @@ async def test_the_pressed_line_and_the_seconds_of_the_inspector_cover_the_same_
 
 
 def _flat_network(nodes: dict[int, tuple[float, float]], segments: dict[tuple[int, int], tuple[int, int]],
-                  forward_rough: bool = False):
-    """平らな道の道路網。`forward_rough`なら、どの区間も道の向きに走るときだけ避けたい材料が1。"""
+                  forward_rough: bool = False, regulations: NetworkRegulations | None = None):
+    """平らな道の道路網。`forward_rough`なら、どの区間も道の向きに走るときだけ避けたい材料が1。`regulations`は区間に当たる交通規制。"""
     return build_road_network(
-        nodes, segments, elevation_of=dict.fromkeys(segments, (0.0, 0.0)),
+        nodes, segments, elevation_of=dict.fromkeys(segments, (0.0, 0.0)), regulations=regulations,
         numeric={BAD_MATERIAL: lambda rows: (rows.forward & forward_rough).astype(float),
                  **{material: lambda rows: np.zeros(len(rows.way)) for material in stop_count_material_ids()}},
         categorical={"highway": lambda rows: ["residential"] * len(rows.way)})
@@ -402,12 +405,46 @@ async def test_a_road_is_joined_only_where_its_colour_and_direction_stay_the_sam
              (round(lat + 0.002, 7), round(lon + 0.001, 7))])},
         {(70, 0): (700, 701), (70, 1): (701, 702), (70, 2): (702, 703)}))
 
-    body = await _lens_service(Weather()).lens_tile("rough", Z, X, Y, None, ASSUMED_SPEED_KMH, CostPreference(),
+    body = await _lens_service(Weather()).lens_tile("rough", Z, X, Y, None, None, ASSUMED_SPEED_KMH, CostPreference(),
                                                     current_model_settings(), _encode)
 
     assert body is not None
     assert {key: values[ROAD_BEARING_LEAF] for key, values in _decoded(body).items()} == pytest.approx(
         {"70-0": 90.0, "70-1-2": 0.0}, abs=0.1)
+
+
+def _closed_by_day_network():
+    """格子の真ん中から東へ2区間の平らな道60。区間0だけに、昼（8〜20時）だけ効く自転車も対象の一方通行が両方の向きに1件ずつ当たる。"""
+    lat, lon = COORDINATES[CENTER]
+    daytime = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60).as_values()
+    return _flat_network(
+        {600 + i: (lat, round(lon + i * 0.001, 7)) for i in range(3)}, {(60, i): (600 + i, 601 + i) for i in range(2)},
+        regulations=NetworkRegulations(
+            regulation_count=2, regulation_kind=np.full(2, REGULATION_KINDS.index(RegulationKind.ONE_WAY)),
+            hit_way=np.full(2, 60), hit_segment=np.zeros(2, dtype=np.int64), hit_regulation=np.arange(2),
+            hit_forward=np.array([0, 1]), slot_regulation=np.arange(2), slot_values=np.array([daytime] * 2, dtype=np.int16)))
+
+
+async def test_a_road_closed_both_ways_is_left_unpainted_in_the_frames_the_map_draws_it_impassable(
+        client, override_dependency, cost_axes, road_network_root):
+    """両向きとも規制で塞がる区間は、路面タイルがそのコマで通れない道として描くので、レンズはそのコマで値を載せず、道の窓も開かない
+    （塗ると、生成が通らない道を通れる道の色で示す）。規制の効かない夜のコマと、コマを選ばない地図では、道の2区間をつないで塗る。
+    コマごとに同じタイルを引き、前のコマの持ちを返さないことも見る。"""
+    service = _serve_weather(override_dependency, Weather())
+    serve_road_network(road_network_root, _closed_by_day_network())
+    response = await client.get("/api/region/time-frames")
+    assert response.status_code == 200, response.text
+    hours = {frame["key"]: datetime.fromisoformat(frame["start"]).hour for frame in response.json()["road_surface"]}
+    day = next(key for key, hour in hours.items() if 8 <= hour < 20)
+    night = next(key for key, hour in hours.items() if not 8 <= hour < 20)
+
+    async def seen(frame: str | None) -> tuple[set[str], bool]:
+        painted = await _lens(client, "rough", **({} if frame is None else {"road_surface_frame": frame}))
+        inspection = await service.inspect("60-0", None, "rough", None, frame, False, ASSUMED_SPEED_KMH, CostPreference(),
+                                           current_model_settings())
+        return {key for key, values in painted.items() if values}, inspection is not None
+
+    assert [await seen(frame) for frame in (None, night, day)] == [({"60-0-1"}, True), ({"60-0-1"}, True), ({"60-1"}, False)]
 
 
 @pytest.mark.parametrize(("bearing_deg", "painted"), [(90.0, "along"), (270.0, "against")], ids=["東へ走る", "西へ走る"])
@@ -420,7 +457,7 @@ async def test_the_inspector_paints_a_pressed_loop_by_the_direction_of_its_first
         {800: (lat, lon), 801: (lat, round(lon + 0.002, 7)), 802: (round(lat + 0.002, 7), round(lon + 0.001, 7))},
         {(80, 0): (800, 801), (80, 1): (801, 802), (80, 2): (802, 800)}, forward_rough=True))
 
-    inspection = await _lens_service(Weather()).inspect("80-0-2", bearing_deg, "rough", None, False,
+    inspection = await _lens_service(Weather()).inspect("80-0-2", bearing_deg, "rough", None, None, False,
                                                         ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
 
     assert inspection is not None and inspection.painted == painted
@@ -433,7 +470,7 @@ async def test_the_inspector_gives_both_directions_and_the_facts_behind_them(cos
     serve_road_network(road_network_root, network)
     service = _lens_service(Weather())
 
-    inspection = await service.inspect(_key(CLIMBING_WAY), 0.0, None, None, True, ASSUMED_SPEED_KMH, CostPreference(),
+    inspection = await service.inspect(_key(CLIMBING_WAY), 0.0, None, None, None, True, ASSUMED_SPEED_KMH, CostPreference(),
                                        current_model_settings())
     total = await _materials(service, "total", None)
 
@@ -447,7 +484,7 @@ async def test_the_inspector_gives_both_directions_and_the_facts_behind_them(cos
     bad = MATERIAL_CATALOG[BAD_MATERIAL]
     assert inspection.along.facts["rough"] == AxisFact(label=bad.label, value=1.0, unit=bad.unit)
 
-    without_rough = await service.inspect(_key(CLIMBING_WAY), 0.0, None, None, True, ASSUMED_SPEED_KMH,
+    without_rough = await service.inspect(_key(CLIMBING_WAY), 0.0, None, None, None, True, ASSUMED_SPEED_KMH,
                                           CostPreference(disabled_axes=["rough"]), current_model_settings())
     assert without_rough is not None and without_rough.along is not None
     assert "rough" not in {axis.axis_id for axis in without_rough.along.axes} | set(without_rough.along.facts)
@@ -472,9 +509,9 @@ async def test_the_inspector_without_the_wind_gives_the_seconds_that_do_not_depe
     network = road_network(WAYS, COORDINATES, bad_ways=(CLIMBING_WAY,), elevation_of={CLIMBING_WAY: (10.0, 70.0)})
     serve_road_network(road_network_root, network)
 
-    windless = await _lens_service(weather).inspect(_key(CLIMBING_WAY), 0.0, None, None, wind,
+    windless = await _lens_service(weather).inspect(_key(CLIMBING_WAY), 0.0, None, None, None, wind,
                                                     ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
-    windy = await _lens_service(Weather(NORTH_WIND)).inspect(_key(CLIMBING_WAY), 0.0, None, None, True,
+    windy = await _lens_service(Weather(NORTH_WIND)).inspect(_key(CLIMBING_WAY), 0.0, None, None, None, True,
                                                              ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
 
     assert windless is not None and windless.along is not None and windy is not None and windy.along is not None
@@ -496,7 +533,7 @@ async def test_the_inspector_tells_the_direction_the_map_paints_with_the_painted
     道の向きで塗る。両向きが同じ値の平らな道も、南へ走れば逆向き（値で向きを見分けない）。"""
     serve_road_network(road_network_root, road_network(WAYS, COORDINATES, elevation_of={CLIMBING_WAY: elevation}))
 
-    inspection = await _lens_service(Weather()).inspect(_key(CLIMBING_WAY), bearing_deg, lens_id, None, True,
+    inspection = await _lens_service(Weather()).inspect(_key(CLIMBING_WAY), bearing_deg, lens_id, None, None, True,
                                                         ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
 
     assert inspection is not None and inspection.painted == painted
@@ -514,6 +551,7 @@ async def test_a_one_way_road_ridden_against_its_direction_is_painted_by_the_dir
 
     inspection = await _lens_service(Weather()).inspect(_key(CLIMBING_WAY),
         180.0,
+        None,
         None,
         None,
         True,

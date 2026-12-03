@@ -122,7 +122,7 @@ def test_a_pressed_key_is_the_line_of_its_segments_the_route_can_take(key, expec
     network = _network(categorical={HIGHWAY: lambda rows: ["motorway" if int(way) == 2 else "residential"
                                                            for way in rows.way]})
 
-    feature = routable_feature_of(network, key)
+    feature = routable_feature_of(network, key, None)
 
     assert (None if feature is None else next(iter(_lines(network, feature).values()))) == (
         None if expected is None else pytest.approx(expected))

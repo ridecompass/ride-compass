@@ -6,6 +6,7 @@
  */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { onBackend } from "@/testing/backendServer";
 import { inspectorResult, RIDE, serveInspector } from "@/testing/roadInspector";
 import RoadInspectorPopup from "./RoadInspectorPopup";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
@@ -43,6 +44,30 @@ describe("難所の走行の条件", () => {
     rerender(<RoadInspectorPopup {...props} conditions={{ ...CONDITIONS, lensFrame: "v1-2026092410" }} />);
 
     expect(screen.getByText(SHOWN)).toBeInTheDocument();
+  });
+
+  it("コマの一覧が届く前に開いたら、届いたときに今のコマで取る", async () => {
+    serveInspector(inspectorResult());
+    const { rerender } = render(<RoadInspectorPopup {...props} conditions={{ ...CONDITIONS, lensFrame: undefined }} />);
+
+    rerender(<RoadInspectorPopup {...props} conditions={CONDITIONS} />);
+
+    expect(await screen.findByText(SHOWN)).toBeInTheDocument();
+  });
+
+  it("開いている間にコマが切れて断られたら、読み直した一覧の今のコマで取り直す", async () => {
+    serveInspector(inspectorResult());
+    onBackend("POST", "/api/region/road-inspector", ({ body }) =>
+      (body as { road_surface_frame?: string }).road_surface_frame === CONDITIONS.roadSurfaceFrame
+        ? Response.json({ detail: "古いコマ" }, { status: 409 })
+        : Response.json(inspectorResult()),
+    );
+    const { rerender } = render(<RoadInspectorPopup {...props} conditions={CONDITIONS} />);
+    await screen.findByText("この道の値を取得できませんでした。", { exact: false });
+
+    rerender(<RoadInspectorPopup {...props} conditions={{ ...CONDITIONS, roadSurfaceFrame: "1-def" }} />);
+
+    expect(await screen.findByText(SHOWN)).toBeInTheDocument();
   });
 
   it("同じ道を同じ条件・利用者の値で開き直したときは、取り直さずに前の難所を出す", async () => {

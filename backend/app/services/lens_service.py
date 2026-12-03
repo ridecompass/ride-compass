@@ -37,17 +37,17 @@ from app.domain.lens_values import (
 )
 from app.domain.lens_total import TOTAL_LENS_ID
 from app.domain.geo import LatLonPoint
-from app.domain.region import BoundingBox, bbox_covering_points, tile_bounds_lonlat
+from app.domain.region import bbox_covering_points, tile_bounds_lonlat
 from app.domain.road_features import (
     MapFeatures,
     feature_lines,
-    feature_materials,
+    drawn_regulation_variant,
     map_edges,
     map_features,
     routable,
     routable_feature_of,
 )
-from app.domain.road_network import MaterialFills, RoadNetwork, material_arrays_of, rows_in_bbox, slice_rows
+from app.domain.road_network import MaterialFills, RoadNetwork, material_arrays_of, rows_in_bounds, slice_rows
 from app.domain.attributes import EdgeMaterialColumns
 from app.domain.time_zone import JST, as_series_time
 from app.domain.wind import WeatherForecastSeries
@@ -110,27 +110,40 @@ class LensService:
         self._responses = responses
         self._time_frames = time_frames
 
-    async def lens_tile(self, lens_id: str, z: int, x: int, y: int, frame: str | None, speed_kmh: float,
-                        preference: CostPreference, settings: ModelSettings, encode: LensTileEncoder) -> bytes | None:
+    async def lens_tile(self, lens_id: str, z: int, x: int, y: int, frame: str | None, road_surface_frame: str | None,
+                        speed_kmh: float, preference: CostPreference, settings: ModelSettings,
+                        encode: LensTileEncoder) -> bytes | None:
         """レンズ`lens_id`の、レンズのコマの印`frame`（省略すると今）の風と想定速度`speed_kmh`と利用者の値`preference`（つまみと倍率。
         ルート生成と同じ値で塗る）での地図のタイル: 路面タイルと同じ選び方の道の形に、フィーチャーごとの材料（`_painted_features`）を
-        載せたもの（`encode`が組む）。知らないレンズか、利用者が無効にした軸のレンズ（表に無い）ならNone。風に依るレンズで、風を読めない・時刻が予報の範囲の外・
-        今の一覧に無い印なら投げる（風に依らないレンズは`frame`を読まない）。較正値・区分・軸の定義は写し`settings`だけを読む。"""
+        載せたもの（`encode`が組む）。載せる道は、路面タイルのコマの印`road_surface_frame`（省略すると時刻で変わらない規制だけ）の
+        時刻に生成が通りうる道（路面タイルが通れない道の印を描かない道）。知らないレンズか、利用者が無効にした軸のレンズ（表に無い）ならNone。風に依るレンズで、風を読めない・時刻が予報の範囲の外・
+        今の一覧に無い印なら投げる（風に依らないレンズは`frame`を読まない）。路面タイルのコマの印が今の一覧に無くても投げる。
+        較正値・区分・軸の定義は写し`settings`だけを読む。"""
         conditions = lens_conditions(settings.cost_axes).get(lens_id)
         if conditions is None:
             return None
         at = await self._time_frames.lens_at(frame) if "at" in conditions else None
-        # 道路網は鍵と値で同じ世代を使うよう、ここで1回だけ読む（読むのはディスクの置き場なので、イベントループの外で）。
+        # 道路網は規制のコマと鍵と値で同じ世代を使うよう、ここで1回だけ読む（読むのはディスクの置き場なので、イベントループの外で）。
         network = await asyncio.to_thread(road_network_store.current)
+        regulated_at = await self._time_frames.road_surface_at(road_surface_frame, network)
+        # 持ちはタイルが描く道の規制の効き方で分ける。コマの印を受けた要求は、描く道があれば印を省いた要求と持ちを分ける。
+        # 区間の行は、印を作るときだけ鍵より先に読み、ほかは持ちに外れたときだけ読む。
+        rows: np.ndarray | None = None
+        variant = ""
+        if regulated_at is not None:
+            rows = await asyncio.to_thread(rows_in_bounds, network, tile_bounds_lonlat(z, x, y))
+            variant = await asyncio.to_thread(drawn_regulation_variant, network, z, rows, regulated_at)
         with log_external_call(_CATEGORY, z=z, x=x, y=y) as fields:
             key = dynamic_tile_key("lens", road_network_store.directory_name(network.revision), model_settings_signature(settings),
                                    lens_id, z, x, y, _response_inputs(conditions, at, speed_kmh, preference,
-                                                                      self._weather_service.forecast_version()))
+                                                                      self._weather_service.forecast_version(), variant))
             cached = self._responses.get(key)
             fields["cache"] = "miss" if cached is None else "hit"
             if cached is not None:
                 return cached
-            tile, inputs = await asyncio.to_thread(_tile_inputs, network, z, tile_bounds_lonlat(z, x, y), settings)
+            if rows is None:
+                rows = await asyncio.to_thread(rows_in_bounds, network, tile_bounds_lonlat(z, x, y))
+            tile, inputs = await asyncio.to_thread(_tile_inputs, network, z, rows, regulated_at, settings)
             table, _ = await self._values(inputs, settings, at, speed_kmh, preference, fields, wind="at" in conditions)
             if lens_id not in table.values:
                 return None
@@ -140,17 +153,19 @@ class LensService:
             return body
 
     async def inspect(self, feature_key: str, bearing_deg: float | None, lens_id: str | None, frame: str | None,
-                      wind: bool, speed_kmh: float, preference: CostPreference,
+                      road_surface_frame: str | None, wind: bool, speed_kmh: float, preference: CostPreference,
                       settings: ModelSettings) -> LensInspection | None:
         """押したフィーチャー（鍵`feature_key`の区間をつないだもの）の、レンズのコマの印`frame`（省略すると今）の、地図と同じ区間ごとの
         秒を区間の長さぶん足したものと、その元の事実と、塗る向き（押した範囲の値を、走行方位`bearing_deg`（ルートの前の地図は
         None）でレンズ`lens_id`の地図と同じ木へ入れて選ぶ。塗っていない・知らないレンズなら総合の塗り方）。`wind`が偽か、風を読めない
         （予報が無い・時刻が予報の範囲の外）なら、風を読まずに求め、風で変わる軸と総合を載せない。そのときは塗る向きも風を読まない
-        値で選ぶので、地図が風を読んだ値できつい向きを選んでいれば、向きが入れ替わりうる。鍵の形が違うか、区間が配列に無いか、生成が
-        通らない区間を含めば（`domain/road_features.py: routable_feature_of`）None。"""
+        値で選ぶので、地図が風を読んだ値できつい向きを選んでいれば、向きが入れ替わりうる。鍵の形が違うか、区間が配列に無いか、路面タイルの
+        コマの印`road_surface_frame`（省略すると時刻で変わらない規制だけ）の時刻に生成が通らない区間を含めば
+        （`domain/road_features.py: routable_feature_of`）None。路面タイルのコマの印が今の一覧に無ければ投げる。"""
         network = await asyncio.to_thread(road_network_store.current)
+        regulated_at = await self._time_frames.road_surface_at(road_surface_frame, network)
         with log_external_call(_CATEGORY) as fields:
-            inputs = await asyncio.to_thread(_pressed_inputs, network, feature_key, settings)
+            inputs = await asyncio.to_thread(_pressed_inputs, network, feature_key, regulated_at, settings)
             if inputs is None:
                 return None
             if wind:
@@ -204,20 +219,19 @@ def _lens_inputs(network: RoadNetwork, painted: MapFeatures, settings: ModelSett
                        network_burden_fills(network, settings), network.elevation_gain_m[features.rows])
 
 
-def _tile_inputs(network: RoadNetwork, z: int, bounds: BoundingBox, settings: ModelSettings
+def _tile_inputs(network: RoadNetwork, z: int, rows: np.ndarray, at: datetime | None, settings: ModelSettings
                  ) -> tuple[_TileEdges, _LensInputs]:
-    """ズーム`z`・範囲`bounds`のタイルの区間と、タイルに掛かる生成が通りうる区間ごとの入力（`_lens_inputs`）。レンズのタイルの鍵を
-    タイルどうしで突き合わせる読み手は無いので、タイルに掛かる区間だけを読む。イベントループの外で呼ぶ。"""
-    edges, touched = map_edges(network, z, rows_in_bbox(
-        network, bounds.min_longitude, bounds.min_latitude, bounds.max_longitude, bounds.max_latitude), whole_ways=False)
-    kept = routable(feature_materials(network, edges.keys, edges.shape_rows))
+    """ズーム`z`のタイルに掛かる区間の行`rows`の区間と、そのうち時刻`at`に生成が通りうる区間ごとの入力（`_lens_inputs`）。レンズの
+    タイルの鍵をタイルどうしで突き合わせる読み手は無いので、タイルに掛かる区間だけを読む。イベントループの外で呼ぶ。"""
+    edges, touched = map_edges(network, z, rows, whole_ways=False)
+    kept = routable(network, edges, at)
     return _TileEdges(edges, touched, kept), _lens_inputs(network, edges.take(np.flatnonzero(kept)), settings)
 
 
-def _pressed_inputs(network: RoadNetwork, key: str, settings: ModelSettings) -> _LensInputs | None:
-    """押したフィーチャーの鍵`key`の区間をつないだフィーチャー1つの入力（`_lens_inputs`）。求められなければ
+def _pressed_inputs(network: RoadNetwork, key: str, at: datetime | None, settings: ModelSettings) -> _LensInputs | None:
+    """押したフィーチャーの鍵`key`の区間をつないだフィーチャー1つの入力（`_lens_inputs`）。時刻`at`に求められなければ
     （`domain/road_features.py: routable_feature_of`）None。イベントループの外で呼ぶ。"""
-    pressed = routable_feature_of(network, key)
+    pressed = routable_feature_of(network, key, at)
     return None if pressed is None else _lens_inputs(network, pressed, settings)
 
 
@@ -263,13 +277,14 @@ def _painted_features(network: RoadNetwork, tile: _TileEdges, table: LensTable, 
 
 
 def _response_inputs(conditions: Sequence[str], at: datetime | None, speed_kmh: float,
-                     preference: CostPreference, forecast_version: str) -> tuple[str, ...]:
-    """地図の応答の値を変える入力。走る条件はレンズが依るものだけを入れる。利用者の値は受けたものを全部入れる。
+                     preference: CostPreference, forecast_version: str, regulation_variant: str) -> tuple[str, ...]:
+    """地図の応答の値を変える入力。走る条件はレンズが依るものだけを入れる。利用者の値は受けたものを全部入れる。載せる道を決める
+    規制の効き方の印`regulation_variant`（路面タイルのコマの印を省いた要求と、描く道の無いタイルは空）はどのレンズも入れる。
 
     時刻は、引く予報の版`forecast_version`と、時刻に最も近い予報の1時間のコマへ読み替える（同じコマの時刻は同じ風を引く。中間を後の時刻へ倒すのは
     `domain/wind.py: WeatherForecastSeries.time_index`の決まり）。予報を読む範囲は今の正時から始まるので、その正時も入れる——
     入れないと、範囲の外へ出た時刻（断るべき要求）に前の正時の持ちを返す。"""
-    inputs = [canonical_json(preference)]
+    inputs = [canonical_json(preference), f"regulation={regulation_variant}"]
     if "speed_kmh" in conditions:
         inputs.append(f"speed={speed_kmh!r}")
     if "at" in conditions:

@@ -44,6 +44,7 @@ describe("押した道の内訳（fetchAxisInspector）", () => {
   const CONDITIONS = {
     bearingDeg: 270,
     lensFrame: "v1-2026100110",
+    roadSurfaceFrame: "7-abc",
     speedKmh: 22,
     paintedLensId: null,
   };
@@ -66,6 +67,7 @@ describe("押した道の内訳（fetchAxisInspector）", () => {
           feature_key: "123-4",
           bearing_deg: 270,
           frame: "v1-2026100110",
+          road_surface_frame: "7-abc",
           wind: true,
           speed_kmh: 22,
         },
