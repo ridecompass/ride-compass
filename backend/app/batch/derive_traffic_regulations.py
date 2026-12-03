@@ -277,6 +277,8 @@ def _end_found(regulation_id: str, location: tuple[float, float], behinds: list[
     guessed = find_approach(location, [] if guess is None else [guess], junctions)
     ahead = end_ahead(location, behinds)
     if ahead is None:
+        if guess is None:
+            return [], [MatchingMeasure.NO_HEADING]
         if isinstance(guessed, MatchingMeasure):
             return [], [MatchingMeasure.GUESSED_HEADING, guessed]
         return _entry_hits(regulation_id, guessed), [MatchingMeasure.GUESSED_HEADING]

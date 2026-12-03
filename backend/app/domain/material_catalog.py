@@ -159,8 +159,9 @@ MaterialDType = Literal["numeric", "boolean", "categorical"]
 
 #: 材料の値の出どころ。`db`はDBの値式（`MaterialSpec.value_sql`）で求める。`road_class`は道の区分から都度作る
 #: （`domain/road_classes.py: class_columns`）。`profile`は道路網の配列を作るときに区間の断面から求める
-#: （`domain/road_network_build.py`）。`regulation`は区間に当たった交通規制の組から、時刻を決めて求める
-#: （`domain/traffic_regulation.py`。配列の列の値は時刻で変わらない組だけで決めた値）。
+#: （`domain/road_network_build.py`）。`regulation`は区間に当たった交通規制から求める。種類の材料は組から時刻を決めて求め
+#: （`domain/traffic_regulation.py`。配列の列の値は時刻で変わらない組だけで決めた値）、停止要因の密度は区間の終わりの当たりを時刻によらず数える
+#: （`domain/road_network_build.py: end_stop_counts`）。
 _MaterialSource = Literal["db", "road_class", "profile", "regulation"]
 
 
