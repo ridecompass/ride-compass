@@ -126,10 +126,13 @@ class LensService:
         # 道路網は規制のコマと鍵と値で同じ世代を使うよう、ここで1回だけ読む（読むのはディスクの置き場なので、イベントループの外で）。
         network = await asyncio.to_thread(road_network_store.current)
         regulated_at = await self._time_frames.road_surface_at(road_surface_frame, network)
-        rows = await asyncio.to_thread(rows_in_bounds, network, tile_bounds_lonlat(z, x, y))
-        # 持ちは、路面タイルと同じくタイルが描く道の規制の効き方で分ける（効く規制が無ければ時刻で変わらない規制だけと同じ）。
-        variant = "" if regulated_at is None else await asyncio.to_thread(drawn_regulation_variant, network, z, rows,
-                                                                           regulated_at)
+        # 持ちはタイルが描く道の規制の効き方で分ける。コマの印を受けた要求は、描く道があれば印を省いた要求と持ちを分ける。
+        # 区間の行は、印を作るときだけ鍵より先に読み、ほかは持ちに外れたときだけ読む。
+        rows: np.ndarray | None = None
+        variant = ""
+        if regulated_at is not None:
+            rows = await asyncio.to_thread(rows_in_bounds, network, tile_bounds_lonlat(z, x, y))
+            variant = await asyncio.to_thread(drawn_regulation_variant, network, z, rows, regulated_at)
         with log_external_call(_CATEGORY, z=z, x=x, y=y) as fields:
             key = dynamic_tile_key("lens", road_network_store.directory_name(network.revision), model_settings_signature(settings),
                                    lens_id, z, x, y, _response_inputs(conditions, at, speed_kmh, preference,
@@ -138,6 +141,8 @@ class LensService:
             fields["cache"] = "miss" if cached is None else "hit"
             if cached is not None:
                 return cached
+            if rows is None:
+                rows = await asyncio.to_thread(rows_in_bounds, network, tile_bounds_lonlat(z, x, y))
             tile, inputs = await asyncio.to_thread(_tile_inputs, network, z, rows, regulated_at, settings)
             table, _ = await self._values(inputs, settings, at, speed_kmh, preference, fields, wind="at" in conditions)
             if lens_id not in table.values:
@@ -274,7 +279,7 @@ def _painted_features(network: RoadNetwork, tile: _TileEdges, table: LensTable, 
 def _response_inputs(conditions: Sequence[str], at: datetime | None, speed_kmh: float,
                      preference: CostPreference, forecast_version: str, regulation_variant: str) -> tuple[str, ...]:
     """地図の応答の値を変える入力。走る条件はレンズが依るものだけを入れる。利用者の値は受けたものを全部入れる。載せる道を決める
-    規制の効き方の印`regulation_variant`（空なら時刻で変わらない規制だけ）はどのレンズも入れる。
+    規制の効き方の印`regulation_variant`（路面タイルのコマの印を省いた要求と、描く道の無いタイルは空）はどのレンズも入れる。
 
     時刻は、引く予報の版`forecast_version`と、時刻に最も近い予報の1時間のコマへ読み替える（同じコマの時刻は同じ風を引く。中間を後の時刻へ倒すのは
     `domain/wind.py: WeatherForecastSeries.time_index`の決まり）。予報を読む範囲は今の正時から始まるので、その正時も入れる——

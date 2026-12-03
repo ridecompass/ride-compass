@@ -282,8 +282,9 @@ class RoadInspectorService:
         self, feature_key: str, bearing_deg: float | None, lens_id: str | None, frame: str | None,
         road_surface_frame: str | None, wind: bool, speed_kmh: float, cost_preference: CostPreference, settings: ModelSettings,
     ) -> RoadInspection | None:
-        """押したフィーチャー`feature_key`の道が見つからないか、鍵の形が違う・区間が配列に無い・生成が通らない区間を含めば
-        （`domain/road_features.py: routable_feature_of`）None。"""
+        """押したフィーチャー`feature_key`の道が見つからないか、鍵の形が違う・区間が配列に無い・路面タイルのコマの印
+        `road_surface_frame`（省略すると時刻で変わらない規制だけ）の時刻に生成が通らない区間を含めば
+        （`domain/road_features.py: routable_feature_of`）None。路面タイルのコマの印が今の一覧に無ければ投げる。"""
         parsed = parse_feature_key(feature_key)
         road = None if parsed is None else await self._region_service.inspected_road(parsed[0])
         if road is None:
