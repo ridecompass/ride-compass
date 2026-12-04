@@ -59,7 +59,7 @@ from app.services.road_graph_context import (
     slice_row_of,
     network_row_of,
     lean_edge,
-    prohibited_turns_along,
+    turn_costs_along,
     reverse_edge_index,
 )
 
@@ -167,8 +167,11 @@ def _trace(
     turn_kickoffs = transition_values_along(context.turn_structure.turn_kickoffs, entries)
     passages = route_passages(context.legs, turn_waits, path, leg_of_edge)
     turn_search = [wait + penalty for wait, penalty in zip(turn_waits, penalties, strict=True)]
+    # 段を効かせる禁止の曲がりの分は、探索の遷移の費用と同じく曲がりの費用へ足す。
+    cost = route_cost(passages, turn_search, turn_kickoffs, context.composer) + float(
+        turn_costs_along(context, path, leg_of_edge).sum())
     return _Traced(edges_in_path, path, leg_of_edge, waypoint_offsets, rows, entries, turn_kickoffs,
-                   sum(penalties), passages, route_cost(passages, turn_search, turn_kickoffs, context.composer))
+                   sum(penalties), passages, cost)
 
 
 def _orientation(context: RoadGraphContext, traced: _Traced) -> _Orientation:
@@ -202,11 +205,11 @@ def _build_best_candidate(
     elevation_by_edge = _elevation_by_edge(context, edges_in_path, path)
     reversed_path = _reverse_traced_edges(path, context) if traced.reversible else None
     # 逆回りはレグを振り直し、曲がる向きも逆になるので、順回りで通れる区間・曲がりが、逆回りでは交通規制で通れないことがある。
-    # 通れない区間（無限大の所要で時刻をたどれない）か禁止の曲がりを含む逆回りは作らない。
+    # 通れない区間（無限大の所要で時刻をたどれない）か「通らない」の禁止の曲がりを含む逆回りは作らない。
     reverse_legs = reverse_leg_assignment(traced.leg_of_edge)
     if reversed_path is not None and (not all(
         np.isfinite(context.legs[leg].cost_lazy[index]) for index, leg in zip(reversed_path[1], reverse_legs, strict=True)
-    ) or prohibited_turns_along(context, reversed_path[1], reverse_legs) > 0):
+    ) or np.isinf(turn_costs_along(context, reversed_path[1], reverse_legs)).any()):
         reversed_path = None
     if reversed_path is not None:
         reverse_edges, reverse_path = reversed_path

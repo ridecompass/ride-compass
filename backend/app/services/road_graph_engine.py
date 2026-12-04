@@ -101,7 +101,7 @@ from app.services.road_graph_context import (
     lazy_index_of,
     last_step,
     LastStep,
-    prohibited_turns_along,
+    turn_costs_along,
     measured_detour_ratio,
     learn_detour_ratio,
     traveled_columns,
@@ -394,7 +394,7 @@ class RoadGraphEngine:
     ) -> list[int] | None:
         """置いた点どうしを結ぶ区間を1本、A*で探す。区間0は`prepare`が合成済みの往路レグそのもので、
         ほかは区間の起点を基準点に、それまでの実距離ぶんの経過時間に置いて合成し`context.legs`へ足す。前の区間の最後の区間
-        `previous`からの禁止の曲がりでは走り出さない。"""
+        `previous`からの「通らない」の禁止の曲がりでは走り出さない。"""
         if leg_index == 0:
             leg = context.legs[0]
         else:
@@ -719,7 +719,7 @@ class RoadGraphEngine:
         blocked = sum(not np.isfinite(context.legs[leg].cost_lazy[index]) for index, leg in zip(path, leg_of_edge, strict=True))
         if blocked:
             raise RoutingError(f"経路が、通る時間帯に探索から除く区間を通ります count={blocked}")
-        prohibited = prohibited_turns_along(context, path, leg_of_edge)
+        prohibited = int(np.count_nonzero(np.isinf(turn_costs_along(context, path, leg_of_edge))))
         if prohibited:
             raise RoutingError(f"経路が、通る時間帯に禁止の曲がりを通ります count={prohibited}")
         return TracedLoop(

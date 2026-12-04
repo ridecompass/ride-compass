@@ -60,7 +60,7 @@ from app.domain.weather_elements import (
     weather_element_tile,
 )
 from app.domain.cycling_speed import CRUISE_SPEED_LABEL, TRAVEL_MODEL_WORDING
-from app.domain.legal_rules import REGULATION_RULES, SLOW_ZONE_KEY
+from app.domain.legal_rules import EDGE_REGULATION_RULES, SLOW_ZONE_KEY
 from app.domain.traffic_regulation import REGULATION_SPECS, RegulationPlace
 from app.domain.road_classes import NO_DATA_VALUE
 from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
@@ -506,7 +506,7 @@ def main() -> None:
                 # ほかは縞）。
                 "regulationKinds": {
                     kind.value: {"label": spec.label, "initiallyShown": spec.initially_shown,
-                                 "hardFilterValues": [name for name, rule in REGULATION_RULES.items() if rule.regulation is kind],
+                                 "hardFilterValues": [name for name, rule in EDGE_REGULATION_RULES.items() if rule.regulation is kind],
                                  "mark": ("turnSign" if spec.place is RegulationPlace.TURN
                                           else "band" if spec.directed else "stripe")}
                     for kind, spec in REGULATION_SPECS.items() if spec.default_level is not None},

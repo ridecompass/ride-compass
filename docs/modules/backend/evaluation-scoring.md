@@ -66,13 +66,16 @@
   塞ぐ向きの通行禁止の名前（例: `one_way`）を路面タイルの0次ハードフィルタの名前に載せ、縞で描く（`domain/road_features.py: TravelRows.closed`）。フィルタは区分の宣言とは別に持つ——区分は管理DBで直せるが、
   通れない道を外すことは直してはいけない。
   タグが無い道は除外しない（判断材料が無い区間まで一律に除外すると探索対象が過度に狭まるため、不明な場合は許可し費用の側へ委ねる）。
-- **交通規制の種類の行**: 交通規制の種類に当たる法の決まり（`domain/legal_rules.py: REGULATION_RULES`）は、決まりごとに区分1つの分け方
+- **交通規制の種類の行**: 道に当たる交通規制の種類の法の決まり（`domain/legal_rules.py: EDGE_REGULATION_RULES`）は、決まりごとに区分1つの分け方
   （`domain/road_classes.py: REGULATION_ZONES`。鍵は`domain/road_classes.py: regulation_zone_key`）として区分の列と避け方を選べる行に加わり、
   探索は要求の段の倍率を当たる区間に掛ける。決まりごとに分け方を別にするのは、2つの規制が当たる区間（通行止めの道を一方通行の逆向きに
   通る等）でも、どちらの行の段も効かせるため（1つの分け方の区分が重なると値なしになる）。一方通行の事実は塞ぐ向きの行だけが持つので、
   段は逆向きの行にだけ効く。選べる段は「通る」から「通らない」の避ける側（`domain/traffic_regulation.py: REGULATION_LEVELS`）で、
   既定の段は種類の宣言（`domain/traffic_regulation.py: RegulationSpec.default_level`）が持つ。行の`section`は`HARD_FILTER_PROPERTY`、
   `class_key`は決まりの名前で、路面タイルの0次ハードフィルタの名前（地図の縞）から道を引く。選べない段の要求は既定の段で読む。
+  曲がる所の決まり（指定方向外進行禁止。`domain/legal_rules.py: TURN_PROHIBITED_RULES`）は道に当たらないので区分の列を持たず、行だけが加わる。
+  探索は、自転車も対象で効いている禁止の曲がりの段を、曲がった先の区間の費用に効かせる（`domain/timed_regulations.py: RegulationJudgement.turn_scale`。
+  足し方は[ルーティングエンジン](routing-engine.md)の曲がる所の規制の段落）。
 - **道の区分ごとの避け方**: 除外の設定（管理DBの道の区分。`domain/road_classes.py: RoadClassDefinitions.avoidance_classifications`）が
   指す公開した分け方の区分ごとに、「好む」「少し好む」「通る」「少し避ける」「なるべく避ける」「通らない」を選ぶ（行の鍵は`<分け方>.<区分>`。選べないとした区分は行にならない）。
   区間が行に当たるかは、地図がその分け方の線を塗るのと同じ区分の列（`domain/road_classes.py: class_material_id`）から求める。

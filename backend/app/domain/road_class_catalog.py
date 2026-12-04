@@ -27,7 +27,7 @@ from app.domain.road_avoidance import (
 from app.domain.tuning import Tuning
 from app.domain.map_display import LEGAL_RESTRICTION_LABEL, LEGAL_RESTRICTION_LAYER_ID
 from app.domain.road_classes import (
-    REGULATION_ZONES,
+    REGULATION_ZONE_KEYS,
     RoadClassDefinitions,
     by_sort_order,
     published_map_layers,
@@ -151,12 +151,12 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
 
     def heading(classification_key: str) -> str:
         """行の見出し。徐行と交通規制の区分は法の決まりなので、0次ハードフィルタの行と同じ見出しに入る。"""
-        legal = classification_key == SLOW_ZONE_KEY or classification_key in REGULATION_ZONES
+        legal = classification_key == SLOW_ZONE_KEY or classification_key in REGULATION_ZONE_KEYS
         return LEGAL_RESTRICTION_LAYER_ID if legal else classification_key
 
     def section(row: AvoidanceRow) -> str:
         """路面タイルで行に当たる道を引くプロパティ。路面タイルは道の当たる通行禁止の名前を`HARD_FILTER_PROPERTY`に焼く。"""
-        return HARD_FILTER_PROPERTY if row.classification_key in REGULATION_ZONES else row.classification_key
+        return HARD_FILTER_PROPERTY if row.classification_key in REGULATION_ZONE_KEYS else row.classification_key
 
     multipliers = level_multipliers(tuning)
     # 0次ハードフィルタの行。
