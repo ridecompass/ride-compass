@@ -731,11 +731,13 @@ class LegendLine(NamedTuple):
     description: str
 
 
-#: `LEGAL_RESTRICTION_LAYER_ID`の層の凡例の、縞の行・一方通行の帯の行・徐行の帯の行・曲がる所の禁止の標識の行。
-LEGAL_STRIPE_LEGEND = LegendLine("通行禁止", "自転車が通れない道です。ルートが通るかは、道路タブの段に従います。")
-ONE_WAY_BAND_LEGEND = LegendLine("一方通行", "山形の向きにだけ走れます。ルートが逆向きに走るかは、道路タブの段に従います。")
+#: `LEGAL_RESTRICTION_LAYER_ID`の層の凡例の、規制の種類に当たらない通行禁止の縞の行の説明と、徐行の帯の行。
+LEGAL_STRIPE_DESCRIPTION = "自転車が法律でいつも通れない道です。ルートは通りません。"
 SLOW_ZONE_LEGEND = LegendLine("徐行", "自転車が徐行して通る道です。ルートが通るかは、道路タブの避け方に従います。")
-TURN_SIGN_LEGEND = LegendLine("指定方向外進行禁止", "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。")
+#: 同じ凡例の、規制の種類の行の説明。行の名前は種類の宣言が持ち、説明は種類を描く絵（縞・一方通行の帯・曲がる所の標識）ごとに持つ。
+REGULATION_STRIPE_DESCRIPTION = "自転車が通れない道です。ルートが通るかは、道路タブの段に従います。"
+ONE_WAY_BAND_DESCRIPTION = "山形の向きにだけ走れます。ルートが逆向きに走るかは、道路タブの段に従います。"
+TURN_SIGN_DESCRIPTION = "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。"
 
 #: 値が無い（不明・データなし）線の破線の刻み（線の太さを1とする長さ）。道の線・レンズの線・ルートの線で共有する。
 #: 乗り換え帯の破線（`ROUTE_SPLICE_DASH`）より細かく刻み、操作の状態と見分けられるようにする。

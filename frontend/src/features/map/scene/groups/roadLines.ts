@@ -73,6 +73,37 @@ export type RoadLineState = {
 
 const LEGAL = mapDisplay.legalRestriction;
 
+/** 凡例の行を持つ規制の種類。 */
+export type RegulationKindKey = keyof typeof LEGAL.regulationKinds;
+
+/** 規制の種類を描く絵。縞は種類の通行禁止の名前（`hardFilterValues`）で引くので、帯・標識で描く種類も、どの向きにも通れない道は
+ * 縞で描かれる。 */
+export type RegulationMark = (typeof LEGAL.regulationKinds)[RegulationKindKey]["mark"];
+
+/** 層「自転車の通行規制」の凡例の、規制の種類に当たらない行の鍵（ほかの行の鍵は規制の種類）。 */
+export const LEGAL_ALWAYS_STRIPE_KEY = "stripe";
+export const LEGAL_SLOW_KEY = "slow";
+
+const REGULATION_KINDS = Object.keys(LEGAL.regulationKinds) as RegulationKindKey[];
+
+/** 縞の層が描く道。凡例で隠した種類の通行禁止の名前と、規制の種類に当たらない行を隠していれば、どの種類の名前でもない道を落とす。 */
+function stripeFilter(hiddenKeys: readonly string[]): FilterSpecification {
+  const value = ["get", LEGAL.hardFilterProperty];
+  const namesOf = (kinds: readonly RegulationKindKey[]) =>
+    kinds.flatMap((kind) => LEGAL.regulationKinds[kind].hardFilterValues);
+  return [
+    "all",
+    ["has", LEGAL.hardFilterProperty],
+    ["!", valueInExpression(value, namesOf(REGULATION_KINDS.filter((kind) => hiddenKeys.includes(kind))))],
+    ...(hiddenKeys.includes(LEGAL_ALWAYS_STRIPE_KEY) ? [valueInExpression(value, namesOf(REGULATION_KINDS))] : []),
+  ] as unknown as FilterSpecification;
+}
+
+/** 絵`mark`で描く種類の行が1つでも出ているか。 */
+function markShown(mark: RegulationMark, hiddenKeys: readonly string[]): boolean {
+  return REGULATION_KINDS.some((kind) => LEGAL.regulationKinds[kind].mark === mark && !hiddenKeys.includes(kind));
+}
+
 const NO_DATA_VALUE = ROAD.noDataValue;
 
 /** 道の層`layerId`の値。区分の外の道は空文字。 */
@@ -249,27 +280,36 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
 
   // 徐行の道の帯と、通行禁止の道の縞と、一方通行の道の走れる向きの帯（帯の山形は、生成が辿れる向きを指す）。太さは背景の地図がその道を
   // 描く太さ。一方通行の帯は、徐行の帯の上でも向きが読めるよう最後に描く。
-  const restriction = (role: string, image: string, filter: unknown): SceneLayerEntry => ({
+  const legalHidden = state.hiddenKeys[LEGAL.layerId] ?? [];
+  const bandShown = markShown("band", legalHidden);
+  const restriction = (role: string, image: string, filter: unknown, shown: boolean): SceneLayerEntry => ({
     ...line,
     tier: "restriction",
     role,
     paint: { "line-pattern": image, ...(width === null ? {} : { "line-width": width(0) }) },
     filter: filter as FilterSpecification,
-    visible: state.legalShown,
+    visible: state.legalShown && shown,
   });
   layers.push(
-    restriction(`${LEGAL.layerId}-slow`, SLOW_ZONE_IMAGE_ID, ["has", LEGAL.slowZoneProperty]),
-    restriction(`${LEGAL.layerId}-stripe`, LEGAL_STRIPE_IMAGE_ID, ["has", LEGAL.hardFilterProperty]),
-    restriction(`${LEGAL.layerId}-along`, ONE_WAY_ALONG_IMAGE_ID, [
-      "==",
-      ["get", LEGAL.oneWayProperty],
-      LEGAL.oneWayAlong,
-    ]),
-    restriction(`${LEGAL.layerId}-against`, ONE_WAY_AGAINST_IMAGE_ID, [
-      "==",
-      ["get", LEGAL.oneWayProperty],
-      LEGAL.oneWayAgainst,
-    ]),
+    restriction(
+      `${LEGAL.layerId}-slow`,
+      SLOW_ZONE_IMAGE_ID,
+      ["has", LEGAL.slowZoneProperty],
+      !legalHidden.includes(LEGAL_SLOW_KEY),
+    ),
+    restriction(`${LEGAL.layerId}-stripe`, LEGAL_STRIPE_IMAGE_ID, stripeFilter(legalHidden), true),
+    restriction(
+      `${LEGAL.layerId}-along`,
+      ONE_WAY_ALONG_IMAGE_ID,
+      ["==", ["get", LEGAL.oneWayProperty], LEGAL.oneWayAlong],
+      bandShown,
+    ),
+    restriction(
+      `${LEGAL.layerId}-against`,
+      ONE_WAY_AGAINST_IMAGE_ID,
+      ["==", ["get", LEGAL.oneWayProperty], LEGAL.oneWayAgainst],
+      bandShown,
+    ),
   );
 
   // 曲がる所の禁止の標識。交差点に入る向きに合わせて回し、交差点の手前の左に置く（ずらしも絵と一緒に回る）。
@@ -290,7 +330,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
       "icon-ignore-placement": true,
     },
     filter: ["has", LEGAL.turnSignProperty],
-    visible: state.legalShown,
+    visible: state.legalShown && markShown("turnSign", legalHidden),
   });
 
   layers.push(inspected);

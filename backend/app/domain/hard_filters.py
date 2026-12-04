@@ -27,12 +27,12 @@ if TYPE_CHECKING:
 
 
 #: 探索からいつも除く決まり（交通規制の種類に当たらない決まり。名前→決まり）。
-_ALWAYS_EXCLUDED: dict[str, LegalRule] = {
+ALWAYS_EXCLUDED_RULES: dict[str, LegalRule] = {
     name: rule for name, rule in {**PROHIBITED_RULES, **DIRECTED_PROHIBITED_RULES}.items() if rule.regulation is None}
 
 #: 探索からいつも除く決まりの条件が読む事実の材料のid。
 HARD_FILTER_FACT_KEYS: frozenset[str] = frozenset(
-    fact for spec in _ALWAYS_EXCLUDED.values() for condition in spec.conditions for fact in condition)
+    fact for spec in ALWAYS_EXCLUDED_RULES.values() for condition in spec.conditions for fact in condition)
 
 
 #: 路面タイルが、道の当たる0次ハードフィルタの名前を載せるプロパティ。地図の線の層のid（分け方の鍵。英小文字・数字・`_`の綴り）と
@@ -70,7 +70,7 @@ def directed_filtered(columns: Mapping[str, MaterialColumn], n: int) -> np.ndarr
 def hard_filtered(columns: Mapping[str, MaterialColumn], n: int) -> np.ndarray:
     """区間（の行）ごとに、探索からいつも除く決まりのどれかに当たるか。"""
     filtered = np.zeros(n, dtype=bool)
-    for rule in _ALWAYS_EXCLUDED.values():
+    for rule in ALWAYS_EXCLUDED_RULES.values():
         filtered |= conditions_match(rule.conditions, columns, n)
     return filtered
 

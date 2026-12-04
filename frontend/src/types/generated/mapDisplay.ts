@@ -765,13 +765,11 @@ export const mapDisplay = {
     "chevronStrokePx": 3.5,
     "bandOpacity": 0.5,
     "stripeLegend": {
-      "label": "通行禁止",
-      "description": "自転車が通れない道です。ルートが通るかは、道路タブの段に従います。"
+      "label": "高速道路・自動車専用道路・自転車通行禁止",
+      "description": "自転車が法律でいつも通れない道です。ルートは通りません。"
     },
-    "bandLegend": {
-      "label": "一方通行",
-      "description": "山形の向きにだけ走れます。ルートが逆向きに走るかは、道路タブの段に従います。"
-    },
+    "regulationStripeDescription": "自転車が通れない道です。ルートが通るかは、道路タブの段に従います。",
+    "bandDescription": "山形の向きにだけ走れます。ルートが逆向きに走るかは、道路タブの段に従います。",
     "slowZoneProperty": "slow-zone",
     "slowBarSpacingPx": 14,
     "slowBarStrokePx": 2.5,
@@ -813,30 +811,45 @@ export const mapDisplay = {
     "turnSignMinZoom": 15,
     "turnSignSizePx": 18,
     "turnSignSetbackPx": 22,
-    "turnSignLegend": {
-      "label": "指定方向外進行禁止",
-      "description": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。"
-    },
+    "turnSignDescription": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。",
     "regulationKinds": {
       "pedestrian_road": {
         "label": "歩行者用道路",
-        "initiallyShown": true
+        "initiallyShown": true,
+        "hardFilterValues": [
+          "pedestrian_bicycle"
+        ],
+        "mark": "stripe"
       },
       "traffic_closure": {
         "label": "通行止め",
-        "initiallyShown": true
+        "initiallyShown": true,
+        "hardFilterValues": [
+          "closure"
+        ],
+        "mark": "stripe"
       },
       "one_way": {
         "label": "一方通行",
-        "initiallyShown": true
+        "initiallyShown": true,
+        "hardFilterValues": [
+          "one_way"
+        ],
+        "mark": "band"
       },
       "railway_crossing_closure": {
         "label": "踏切の車両通行禁止",
-        "initiallyShown": true
+        "initiallyShown": true,
+        "hardFilterValues": [
+          "railway_crossing_closure"
+        ],
+        "mark": "stripe"
       },
       "turn_prohibition": {
         "label": "指定方向外進行禁止",
-        "initiallyShown": false
+        "initiallyShown": false,
+        "hardFilterValues": [],
+        "mark": "turnSign"
       }
     }
   },
