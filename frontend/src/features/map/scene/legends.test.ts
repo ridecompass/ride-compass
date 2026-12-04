@@ -212,10 +212,9 @@ describe("自転車の通行規制の凡例", () => {
     const own = samplesOf(key);
     expect(own.length).toBeGreaterThan(0);
     for (const properties of own) expect(drawn([key], properties), JSON.stringify(properties)).toBe(false);
-    for (const other of axis.entries.filter((entry) => entry.key !== key)) {
-      for (const properties of samplesOf(other.key))
-        expect(drawn([key], properties), JSON.stringify(properties)).toBe(true);
-    }
+    const others = axis.entries.filter((entry) => entry.key !== key).flatMap((entry) => samplesOf(entry.key));
+    expect(others.length).toBeGreaterThan(0);
+    for (const properties of others) expect(drawn([key], properties), JSON.stringify(properties)).toBe(true);
   });
 
   // 宣言が地図に最初は出さないとした種類（精度の低い規制）の印は、利用者が凡例で出すまで描かれない。
