@@ -1,10 +1,11 @@
 """法の決まりで、自転車の通り方が決まる道（地図の層と道路タブの見出し「自転車の通行規制」）。宣言はここだけが持つ。
 
-決まりは3つの種類に分かれる。
+決まりは次の種類に分かれる。
 - 通行禁止（`PROHIBITED_RULES`）: 自転車が通ってはいけない道。地図は縞で描く。交通規制の種類に当たらない決まりは、いつも探索から
   除き、利用者は変えられない（0次ハードフィルタ。判定は`domain/hard_filters.py`）。道路タブは「通らない」に固定した行で示す。
 - 向きの通行禁止（`DIRECTED_PROHIBITED_RULES`）: 区間を片方の向きに通ってはいけない道。地図は縞でなく、走れる向きを指す一方通行の
   山形で示す。
+- 曲がる所の通行禁止（`TURN_PROHIBITED_RULES`）: 交差点で、ほかの向きへ曲がってはいけない曲がり。地図は通れる向きの標識で示す。
 
 交通規制の種類に当たる決まり（`LegalRule.regulation`。配布の精度は種類ごとに違う）は、道路タブで段を選べる行になり（既定の段は
 種類の宣言`domain/traffic_regulation.py: RegulationSpec.default_level`）、探索は要求の段で効かせる（区分の形は
@@ -92,9 +93,22 @@ DIRECTED_PROHIBITED_RULES: dict[str, LegalRule] = {
     ),
 }
 
-#: 通行禁止と向きの通行禁止のうち、交通規制の種類に当たる決まり（名前→決まり）。
-REGULATION_RULES: dict[str, LegalRule] = {
+#: 曲がる所の通行禁止: 交差点へ入る区間から、ほかの区間へ曲がってはいけない曲がり。道ではなく曲がりに当たるので、該当する道は無い
+#: （条件は空）。地図は通れる向きの標識で示す。
+TURN_PROHIBITED_RULES: dict[str, LegalRule] = {
+    "turn_prohibition": LegalRule(
+        "指定方向外進行禁止[自転車も対象の時間]",
+        "警察の交通規制で、交差点の手前の青い丸の矢印の向きにだけ進める所で、自転車も対象の時間に、ほかの向きへ曲がること。その時間に"
+        "曲がる見込みなら、曲がった先の道に選んだ段を効かせます。",
+        [], RegulationKind.TURN_PROHIBITION,
+    ),
+}
+
+#: 通行禁止と向きの通行禁止のうち、交通規制の種類に当たる決まり（名前→決まり）。道の区分になる。
+EDGE_REGULATION_RULES: dict[str, LegalRule] = {
     name: rule for name, rule in {**PROHIBITED_RULES, **DIRECTED_PROHIBITED_RULES}.items() if rule.regulation is not None}
+#: 交通規制の種類に当たる決まりの全部（名前→決まり）。道路タブで段を選べる行になる。
+REGULATION_RULES: dict[str, LegalRule] = {**EDGE_REGULATION_RULES, **TURN_PROHIBITED_RULES}
 
 #: 徐行: 自転車が徐行して通る道。時刻で変わる事実を読む決まりは、判定する側が渡した時刻の事実の列で決まる。
 SLOW_RULES: dict[str, SlowRule] = {

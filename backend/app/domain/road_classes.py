@@ -15,7 +15,7 @@ from pydantic import Field
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.display_palette import NOMINAL_TONES
 from app.domain.map_display import MAP_LAYER_CATEGORIES
-from app.domain.legal_rules import REGULATION_RULES, SLOW_RULES, SLOW_ZONE_KEY
+from app.domain.legal_rules import EDGE_REGULATION_RULES, REGULATION_RULES, SLOW_RULES, SLOW_ZONE_KEY
 from app.domain.material_catalog import MATERIAL_CATALOG, MaterialSpec
 from app.domain.material_coverage_spec import CoverageExcluded
 from app.domain.strict_model import StrictModel
@@ -122,13 +122,26 @@ def regulation_zone_key(rule_name: str) -> str:
     return f"regulation-{rule_name}"
 
 
-#: 交通規制の種類に当たる決まりの区分（分け方の鍵は`regulation_zone_key`、区分の鍵は決まりの名前）。決まりごとに別の分け方にする
+def regulation_row_key(rule_name: str) -> str:
+    """交通規制の種類に当たる決まり`rule_name`の、道路タブの行の鍵（`<分け方>.<区分>`）。"""
+    return f"{regulation_zone_key(rule_name)}.{rule_name}"
+
+
+def regulation_class(rule_name: str) -> RoadClass:
+    """交通規制の種類に当たる決まり`rule_name`の区分（分け方に1つだけ）。"""
+    rule = REGULATION_RULES[rule_name]
+    return RoadClass(label=rule.label, description=rule.description, sort_order=0, conditions=rule.conditions)
+
+
+#: 交通規制の種類に当たる決まりの分け方の鍵。曲がる所の決まりも、道路タブの行はこの鍵の見出しに入る。
+REGULATION_ZONE_KEYS: frozenset[str] = frozenset(regulation_zone_key(name) for name in REGULATION_RULES)
+#: 道に当たる交通規制の決まりの区分（分け方の鍵は`regulation_zone_key`、区分の鍵は決まりの名前）。決まりごとに別の分け方にする
 #: ——1つの分け方にまとめると、2つの決まりに当たる区間（通行止めの道の一方通行の逆向き等）が区分の外になり、どちらの段も効かない。
+#: 曲がる所の決まりは道に当たらないので、区分の列を作らない。
 REGULATION_ZONES: dict[str, RoadClassification] = {
     regulation_zone_key(name): RoadClassification(
-        label=rule.label, description=rule.description, is_published=False,
-        classes={name: RoadClass(label=rule.label, description=rule.description, sort_order=0, conditions=rule.conditions)})
-    for name, rule in REGULATION_RULES.items()
+        label=rule.label, description=rule.description, is_published=False, classes={name: regulation_class(name)})
+    for name, rule in EDGE_REGULATION_RULES.items()
 }
 
 

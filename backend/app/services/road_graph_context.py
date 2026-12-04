@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
 from itertools import accumulate
-from typing import NoReturn
+from typing import NamedTuple, NoReturn
 
 import numpy as np
 
@@ -96,8 +96,8 @@ class RoadGraphContext:
     # 評価（`road_graph_candidates.py: evaluate_routes`と候補単位へのまとめ）の段ごとの所要時間（段の名前→ミリ秒、
     # 候補をまたいだ和）。生成器が評価の時間と一緒にログの行へ出す。
     evaluate_steps_ms: dict[str, int] = field(default_factory=dict)
-    # 交通規制の判定の鍵（`RegulationJudgement.key`）→ 禁止の曲がりの遷移の位置。同じ判定のレグで使い回す。
-    prohibited_transitions: dict[bytes, np.ndarray] = field(default_factory=dict)
+    # 交通規制の判定の鍵（`RegulationJudgement.key`）→ 段を効かせる禁止の曲がりの遷移の位置と、その段の倍率。同じ判定のレグで使い回す。
+    turn_transitions: dict[bytes, "TurnTransitions"] = field(default_factory=dict)
 
 
 
@@ -326,35 +326,68 @@ def heuristic_to(context: RoadGraphContext, node: int) -> np.ndarray:
     return heuristic
 
 
-def leg_prohibited(context: RoadGraphContext, leg: LegCostArrays) -> np.ndarray:
-    """レグ`leg`の交通規制の判定が禁止する曲がりの、遷移の位置。並行区間を解いて探索に載らなかった区間の曲がりと、遷移の無い
+class TurnTransitions(NamedTuple):
+    """段を効かせる禁止の曲がりの遷移の位置と、その段の倍率（`RegulationJudgement.turn_scale`。「通らない」は無限大）。"""
+
+    positions: np.ndarray
+    scale: np.ndarray
+
+    @property
+    def excluded(self) -> np.ndarray:
+        """「通らない」の段の曲がりの遷移の位置（探索がその曲がりを通らない）。"""
+        return self.positions[np.isinf(self.scale)]
+
+
+_NO_TURNS = TurnTransitions(np.zeros(0, dtype=np.int64), np.zeros(0))
+
+
+def leg_turns(context: RoadGraphContext, leg: LegCostArrays) -> TurnTransitions:
+    """レグ`leg`の交通規制の判定が段を効かせる禁止の曲がりの遷移。並行区間を解いて探索に載らなかった区間の曲がりと、遷移の無い
     曲がりは落とす——経路はその区間を走らず、同じノードの組を結ぶ残った区間を走るので、効くのは残った区間の曲がりの禁止で、
     落とした区間の禁止を残った区間へ写すと、残った区間が通れる腕のときに通れる曲がりを塞ぐ。"""
     judgement = leg.judgement
     if judgement is None or len(judgement.turns) == 0:
-        return np.zeros(0, dtype=np.int64)
-    prohibited = context.prohibited_transitions.get(judgement.key)
-    if prohibited is None:
+        return _NO_TURNS
+    turns = context.turn_transitions.get(judgement.key)
+    if turns is None:
         states = context.composer.lazy_rows(judgement.turns)
         kept = (states >= 0).all(axis=1)
         found = context.turn_structure.transitions_between(states[kept, 0], states[kept, 1])
-        prohibited = context.prohibited_transitions[judgement.key] = found[found >= 0]
-    return prohibited
+        turns = context.turn_transitions[judgement.key] = TurnTransitions(
+            found[found >= 0], judgement.turn_scale[kept][found >= 0])
+    return turns
 
 
-def _prohibited_by_any(context: RoadGraphContext, legs: Sequence[LegCostArrays]) -> np.ndarray:
-    """`legs`のどれかの判定が禁止する曲がりの遷移の位置。"""
-    return np.concatenate([np.zeros(0, dtype=np.int64), *(leg_prohibited(context, leg) for leg in legs)])
+def _excluded_by_any(context: RoadGraphContext, legs: Sequence[LegCostArrays]) -> np.ndarray:
+    """`legs`のどれかの判定が「通らない」にした禁止の曲がりの遷移の位置。"""
+    return np.concatenate([np.zeros(0, dtype=np.int64), *(leg_turns(context, leg).excluded for leg in legs)])
 
 
-def _transition_cost(context: RoadGraphContext, legs: Sequence[LegCostArrays], base: np.ndarray) -> np.ndarray:
-    """遷移の費用`base`のうち、`legs`のどれかの判定が禁止する曲がりの遷移を無限大にしたもの（禁止が無ければ`base`そのもの）。"""
-    prohibited = _prohibited_by_any(context, legs)
-    if len(prohibited) == 0:
+def _turn_costs(context: RoadGraphContext, leg: LegCostArrays) -> tuple[np.ndarray, np.ndarray]:
+    """レグ`leg`の判定が段を効かせる禁止の曲がりの遷移の位置と、そこへ足す費用（重なりあり）。「通らない」の曲がりは無限大。ほかの段は、
+    曲がった先の区間の所要時間（そのレグの`travel_seconds_lazy`）に段の倍率から1を引いたものを掛ける——曲がった先の区間が、区間に
+    当たる規制と同じく所要時間に段の倍率を掛けた費用になる。"""
+    turns = leg_turns(context, leg)
+    seconds = leg.travel_seconds_lazy[context.turn_structure.target_state[turns.positions]]
+    with np.errstate(invalid="ignore"):
+        return turns.positions, np.where(np.isinf(turns.scale), np.inf, seconds * (turns.scale - 1.0))
+
+
+def _transition_cost(
+    context: RoadGraphContext, legs: Sequence[LegCostArrays], base: np.ndarray, *, scaled: bool = True,
+) -> np.ndarray:
+    """遷移の費用`base`に、`legs`のどれかの判定が段を効かせる禁止の曲がりの費用（`_turn_costs`）を足したもの（効く曲がりが無ければ
+    `base`そのもの）。いくつものレグが効けば大きい方を取る。`scaled`が偽（所要時間で選ぶ探索。区間の費用にも段の倍率を掛けない）なら
+    「通らない」だけを効かせる。"""
+    added = np.zeros(len(base))
+    for leg in legs:
+        if not scaled:
+            added[leg_turns(context, leg).excluded] = np.inf
+            continue
+        np.maximum.at(added, *_turn_costs(context, leg))
+    if not added.any():
         return base
-    cost = np.array(base, copy=True)
-    cost[prohibited] = np.inf
-    return cost
+    return base + added
 
 
 @dataclass(frozen=True)
@@ -372,12 +405,13 @@ def last_step(segments: Sequence[Sequence[int]]) -> LastStep | None:
 
 def _origin_states_after(context: RoadGraphContext, node: int, previous: LastStep | None, leg_index: int) -> np.ndarray:
     """`leg_index`番のレグが走り出すつなぎ目`node`から出る区間のうち、手前で最後に走った区間`previous`から、それを走ったレグか
-    このレグの判定が禁止する曲がりで入るものを除いたもの。手前に走った区間が無ければ（`previous`がNone）全部。"""
+    このレグの判定が「通らない」にした禁止の曲がりで入るものを除いたもの。手前に走った区間が無ければ（`previous`がNone）全部。
+    ほかの段の禁止の曲がりは、走り出す区間に費用を置けないので、つなぎ目では効かせない。"""
     states = origin_states(context.statics, node)
     if previous is None:
         return states
     structure = context.turn_structure
-    prohibited = _prohibited_by_any(context, [context.legs[previous.leg_index], context.legs[leg_index]])
+    prohibited = _excluded_by_any(context, [context.legs[previous.leg_index], context.legs[leg_index]])
     edge = previous.edge
     leaving = prohibited[(prohibited >= structure.indptr[edge]) & (prohibited < structure.indptr[edge + 1])]
     return states[~np.isin(states, structure.target_state[leaving])]
@@ -394,9 +428,9 @@ def _legs_from(context: RoadGraphContext, leg_index: int, count: int) -> list[Le
 class LegSearch:
     """`context.legs`のレグ（探した経路を続くレグと割るなら、その組）から作った1回の探索の入力。
 
-    遷移の費用は組のどのレグの判定が禁止する曲がりも通れず、前向きの探索はつなぎ目で、手前で最後に走った区間から禁止の曲がりで
-    入る区間からは走り出さない。どのレグの禁止を効かせるかは作る口（`forward_search`・`backward_search`）がレグの添字から決め、
-    探索はこの入力だけを受け取る——呼ぶ側がレグを選ぶと、選び損ねた所で禁止の曲がりを通る経路が出る。
+    遷移の費用は組のどのレグの判定が段を効かせる禁止の曲がりにもその段を効かせ（`_transition_cost`）、前向きの探索はつなぎ目で、
+    手前で最後に走った区間から「通らない」の禁止の曲がりで入る区間からは走り出さない。どのレグの禁止を効かせるかは作る口（`forward_search`・`backward_search`）がレグの添字から決め、
+    探索はこの入力だけを受け取る——呼ぶ側がレグを選ぶと、選び損ねた所で「通らない」の禁止の曲がりを通る経路が出る。
     """
 
     edge_cost: np.ndarray
@@ -442,7 +476,7 @@ def forward_search(
         edge_cost = avoiding_traveled(edge_cost, leg.travel_bins_lazy, traveled, context.tuning)
     return LegSearch(
         edge_cost=edge_cost, edge_seconds=leg.travel_bins_lazy, bin_seconds=leg.bin_seconds,
-        transition_cost=_transition_cost(context, legs, base),
+        transition_cost=_transition_cost(context, legs, base, scaled=not by_seconds),
         start_states=_origin_states_after(context, node, previous, leg_index), reverse=False,
     )
 
@@ -463,15 +497,25 @@ def junction_transition_cost(context: RoadGraphContext, leg_index: int) -> np.nd
     return _transition_cost(context, _legs_from(context, leg_index, 2), context.transition_cost)
 
 
-def prohibited_turns_along(context: RoadGraphContext, path: Sequence[int], leg_of_edge: Sequence[int]) -> int:
-    """経路`path`の隣り合う区間の曲がりのうち、前後の区間を通るレグ（`leg_of_edge`）のどちらかの判定が禁止するものの数。"""
+def turn_costs_along(context: RoadGraphContext, path: Sequence[int], leg_of_edge: Sequence[int]) -> np.ndarray:
+    """経路`path`の隣り合う区間の曲がりごとに、前後の区間を通るレグ（`leg_of_edge`）の判定が禁止の曲がりへ足す費用（区間の数−1個。
+    効かなければ0）。探索の遷移の費用（`_transition_cost`）が足すのと同じ値で、「通らない」は無限大。"""
     entries = context.turn_structure.transitions_between(path[:-1], path[1:])
     legs = np.asarray(leg_of_edge, dtype=np.int64)
-    blocked = np.zeros(len(entries), dtype=bool)
+    added = np.zeros(len(entries))
     for leg_index in np.unique(legs).tolist():
+        positions, costs = _turn_costs(context, context.legs[leg_index])
+        if len(positions) == 0:
+            continue
+        # 同じ遷移に禁止がいくつも当たれば、大きい方を取る。
+        unique, owner = np.unique(positions, return_inverse=True)
+        largest = np.zeros(len(unique))
+        np.maximum.at(largest, owner, costs)
+        slot = np.minimum(np.searchsorted(unique, entries), len(unique) - 1)
         touches = (legs[:-1] == leg_index) | (legs[1:] == leg_index)
-        blocked |= touches & np.isin(entries, leg_prohibited(context, context.legs[leg_index]))
-    return int(np.count_nonzero(blocked))
+        found = np.flatnonzero(touches & (unique[slot] == entries))
+        added[found] = np.maximum(added[found], largest[slot[found]])
+    return added
 
 
 def reverse_edge_index(context: RoadGraphContext, index: int) -> int | None:

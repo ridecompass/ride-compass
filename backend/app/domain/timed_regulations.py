@@ -3,7 +3,8 @@
 規制が当たった区間について、時間帯（レグの見込みの時間帯を前後に較正値`regulation.margin_minutes`広げた間）に効く組から規制の
 種類ごとの区分の材料（`domain/traffic_regulation.py: RegulationKind`）の値を決め直し、その区間だけ区分の列・地図の線の層の値・避け方（探索から除くか・費用の倍率）・0次ハードフィルタを
 作り直す。曲がる所に当たった規制（`domain/traffic_regulation.py: RegulationPlace.TURN`）は、時間帯に自転車も対象の組が効けば、
-入る区間から出る区間への曲がりを禁止の曲がりにする（自転車を除く組だけが効く曲がりは禁止しない）。時間帯のどこかで一度でも効く組は、その時間帯の間ずっと効くとみなす（規制が効く側に倒す）。同じ区間で、普通自転車も対象の
+入る区間から出る区間への曲がりに、その種類の決まり（`domain/legal_rules.py: TURN_PROHIBITED_RULES`）の行の段を効かせる（自転車を
+除く組だけが効く曲がりには効かせない）。時間帯のどこかで一度でも効く組は、その時間帯の間ずっと効くとみなす（規制が効く側に倒す）。同じ区間で、普通自転車も対象の
 規制と除外の規制が両方効くときは、自転車も禁止とみなす（地図と同じ決まり。その道は0次ハードフィルタで除く）。
 """
 
@@ -16,8 +17,9 @@ import numpy as np
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.hard_filters import HARD_FILTER_FACT_KEYS, hard_filtered
+from app.domain.legal_rules import TURN_PROHIBITED_RULES
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
-from app.domain.road_classes import RoadClassDefinitions, class_columns, fact_keys, layer_columns
+from app.domain.road_classes import RoadClassDefinitions, class_columns, fact_keys, layer_columns, regulation_row_key
 from app.domain.search_graph import range_positions
 from app.domain.road_network import RoadNetwork, positions_in
 from app.domain.time_frames import TimeFrame, frames_from
@@ -51,8 +53,10 @@ class RegulationJudgement:
     layers: dict[str, CategoricalColumn]
     #: `rows`ごとに、時刻で変わる規制の組を効くとみなしたか（応答の区間の`regulation_margin`）。
     timed: np.ndarray
-    #: 禁止の曲がりの（入る区間, 出る区間）の行（切り出した区間の順。形は(曲がり, 2)）。
+    #: 段を効かせる禁止の曲がりの（入る区間, 出る区間）の行（切り出した区間の順。形は(曲がり, 2)）。段が「通る」の曲がりは持たない。
     turns: np.ndarray
+    #: `turns`ごとの、その曲がりの決まりの段の倍率（1より大きい。「通らない」は無限大）。
+    turn_scale: np.ndarray
 
     def timed_at(self, row: int) -> bool:
         """切り出した区間の順の行`row`で、時刻で変わる規制の組を効くとみなしたか。"""
@@ -86,6 +90,10 @@ class TimedRegulations:
         self._levels = levels
         self._multipliers = multipliers
         self._turns = turn_rows(network, network_rows)
+        # 規制の種類の番号 → 曲がる所の決まりの段の倍率（曲がる所の決まりの無い種類と、段の無い行は「通る」の1）。
+        self._turn_scale_by_kind = np.ones(len(REGULATION_KINDS))
+        for name, rule in TURN_PROHIBITED_RULES.items():
+            self._turn_scale_by_kind[REGULATION_KINDS.index(rule.regulation)] = multipliers[levels.get(regulation_row_key(name), "pass")]
         self._edge_slots = edge_slots(network)
         self._cache: dict[bytes, RegulationJudgement] = {}
 
@@ -117,12 +125,14 @@ class TimedRegulations:
         full_scale[self.rows] = np.where(excluded, 1.0, masks.cost_scale)
         full_deciding[self.rows] = masks.deciding_row
         entry, exit_, regulation = self._turns
-        prohibited = prohibited_turns(network, regulation, between)
+        scale = np.where(prohibited_turns(network, regulation, between), self._turn_scale_by_kind[
+            np.asarray(network.regulation_kind, dtype=np.int64)[np.asarray(regulation, dtype=np.int64)]], 1.0)
+        prohibited = scale > 1.0
         return RegulationJudgement(
             key=key, cost_key=cost_key, masks=replace(base, excluded=full_excluded, cost_scale=full_scale, deciding_row=full_deciding),
             rows=self.rows, layers=layer_columns(self._definitions, {**facts, **classes}),
             timed=np.logical_or.reduce([kind_codes != 0 for kind_codes in timed.values()]),
-            turns=np.stack([entry[prohibited], exit_[prohibited]], axis=1))
+            turns=np.stack([entry[prohibited], exit_[prohibited]], axis=1), turn_scale=scale[prohibited])
 
 
 def turn_rows(network: RoadNetwork, network_rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

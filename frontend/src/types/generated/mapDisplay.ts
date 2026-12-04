@@ -811,7 +811,7 @@ export const mapDisplay = {
     "turnSignMinZoom": 15,
     "turnSignSizePx": 18,
     "turnSignSetbackPx": 22,
-    "turnSignDescription": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。",
+    "turnSignDescription": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートがほかの向きへ曲がるかは、道路タブの段に従います。",
     "regulationKinds": {
       "pedestrian_road": {
         "label": "歩行者用道路",

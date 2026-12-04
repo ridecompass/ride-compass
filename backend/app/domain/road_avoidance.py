@@ -1,8 +1,9 @@
 """道の区分ごとの避け方（好む・少し好む・通る・少し避ける・なるべく避ける・通らない）。
 
-選べる行は、コードが持つ徐行の区分（`domain/road_classes.py: SLOW_ZONES`）と交通規制の種類に当たる決まりの区分
-（`domain/road_classes.py: REGULATION_ZONES`。段は「通る」から「通らない」の避ける側だけ）と、除外の設定
+選べる行は、コードが持つ徐行の区分（`domain/road_classes.py: SLOW_ZONES`）と交通規制の種類に当たる決まり
+（`domain/legal_rules.py: REGULATION_RULES`。段は「通る」から「通らない」の避ける側だけ）と、除外の設定
 （`domain/road_classes.py: RoadClassDefinitions.avoidance_classifications`）が指す公開した分け方の区分で、選べないとした区分を除く。鍵は`<分け方>.<区分>`で、行は分け方ごとの見出しにまとまる。区間が行に当たるかは、その分け方の区分の列から決める。
+曲がる所の決まりの行は区分の列を持たず、曲がりに当たる（`domain/timed_regulations.py: RegulationJudgement.turn_scale`）。
 """
 
 import math
@@ -21,8 +22,8 @@ from app.domain.road_classes import (
     by_sort_order,
     class_material_id,
     published_map_layers,
+    regulation_class,
     regulation_zone_key,
-    REGULATION_ZONES,
     SLOW_ZONE_AVOIDANCE,
     SLOW_ZONES,
 )
@@ -95,7 +96,7 @@ def avoidance_rows(definitions: RoadClassDefinitions) -> list[AvoidanceRow]:
     for name, rule in REGULATION_RULES.items():
         key = regulation_zone_key(name)
         default = REGULATION_SPECS[rule.regulation].default_level if rule.regulation is not None else None
-        rows.append(AvoidanceRow(key, name, REGULATION_ZONES[key].classes[name],
+        rows.append(AvoidanceRow(key, name, regulation_class(name),
                                  AvoidanceOverride(default_level=default, selectable=True), REGULATION_LEVELS))
     for key, _ in published_map_layers(definitions):
         avoidance = definitions.avoidance_classifications.get(key)
