@@ -8,9 +8,8 @@
 
 import pytest
 
-from app.domain.road_avoidance import resolve_road_avoidance
-from app.domain.legal_rules import SLOW_ZONE_KEY
-from app.domain.road_classes import AvoidanceClassification, AvoidanceOverride
+from app.domain.road_avoidance import avoidance_rows, resolve_road_avoidance
+from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification, AvoidanceOverride
 from tests.road_class_fixture import classification, map_layer, road_classes
 
 DEFINITIONS = road_classes(
@@ -40,6 +39,7 @@ DEFINITIONS = road_classes(
 )
 def test_requested_levels_are_aligned_to_the_current_rows(requested, expected):
     """選んだ段を落とすと、避けたはずの道を通る。選べない行を読むと、画面に出ない段が探索に効く。管理DBの分け方の行だけを比べる
-    （コードが持つ徐行の区分の行は、管理DBに依らずいつも並ぶ）。"""
+    （コードが持つ行は、管理DBに依らずいつも並ぶ）。"""
+    code_rows = {row.key for row in avoidance_rows(EMPTY_ROAD_CLASSES)}
     resolved = resolve_road_avoidance(requested, DEFINITIONS)
-    assert {key: level for key, level in resolved.items() if not key.startswith(f"{SLOW_ZONE_KEY}.")} == expected
+    assert {key: level for key, level in resolved.items() if key not in code_rows} == expected

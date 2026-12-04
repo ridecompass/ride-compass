@@ -2,7 +2,8 @@
  * `RouteSettingsPanel/HardFilterPanel.tsx`——「道路」タブ。道の区分の行ごとの避け方の選びと、自転車が通れない道の固定の行。
  *
  * 見るもの: 「地図で見る」の下の段の凡例が、地図に塗る段（色を持つ段）だけを並べること。選べない行を既定の段に鍵を付けて並びの先頭に出し、選ぶ操作を持たないこと。行の避け方を
- * 節ごとに畳んで並べ（行の無い節は出さない）、選ぶとその行だけを変えた値を上げ、既定から変えた行の数を畳んだ見出しに出すこと。
+ * 節ごとに畳んで並べ（行の無い節は出さない）、目盛りに行の選べる段だけを置き、選ぶとその行だけを変えた値を上げ、既定から変えた行の数を
+ * 畳んだ見出しに出すこと。
  * 見出しの行と全部を既定へ戻す操作を持たないこと。
  *
  * ここで見ないもの: 保存値を読むこと → `features/route/useGenerationConditions.test.ts`。生成の要求へ載せること →
@@ -48,11 +49,11 @@ const AVOIDANCE: RoadAvoidanceView = {
   ],
 };
 
-function renderPanel(roadAvoidance: RoadAvoidanceOverride = {}) {
+function renderPanel(roadAvoidance: RoadAvoidanceOverride = {}, avoidance: RoadAvoidanceView = AVOIDANCE) {
   const onRoadAvoidanceChange = vi.fn();
   const view = render(
     <HardFilterPanel
-      avoidance={AVOIDANCE}
+      avoidance={avoidance}
       roadAvoidance={roadAvoidance}
       onRoadAvoidanceChange={onRoadAvoidanceChange}
       roadTabMap={{ on: true, onChange: vi.fn(), notice: null }}
@@ -100,6 +101,26 @@ describe("HardFilterPanel", () => {
     );
 
     expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({ private: "avoid", gravel: "exclude" });
+  });
+
+  it("行の目盛りは行の選べる段だけを置き、選べない段を選んだ保存値は既定の段で出す", async () => {
+    const closure = avoidanceRow("regulation.closure", "regulation", {
+      heading: "legal",
+      label: "通行止め",
+      default: "exclude",
+      levels: ["pass", "slight_avoid", "avoid", "exclude"],
+    });
+    // 好む側の段は、この行では選べない（端末に残った値でも効かせない）。
+    renderPanel({ "regulation.closure": "prefer" }, { ...AVOIDANCE, rows: [closure] });
+
+    await userEvent.click(sectionTrigger("決まり"));
+    const scale = screen.getByRole("radiogroup", { name: "通行止めの避け方" });
+    expect(
+      within(scale)
+        .getAllByRole("radio")
+        .map((radio) => radio.getAttribute("aria-label")),
+    ).toEqual(["×1", "×1.4", "×2", "×∞"]);
+    expect(checkedLevel("通行止め")).toHaveAccessibleName("×∞");
   });
 
   it("既定から変えた行がある節は、畳んだ見出しに変えた行の数を出す", () => {

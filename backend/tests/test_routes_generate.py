@@ -33,14 +33,14 @@ from app.domain.cost_axes import EFFORT_AXES
 from app.domain.errors import GENERATION_BUSY_MESSAGE
 from app.domain.graph import node_key, parse_edge_id
 from app.domain.road_network import RoadNetwork
-from app.domain.road_classes import AvoidanceClassification
+from app.domain.road_avoidance import avoidance_rows
+from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification
 from app.domain.route_request import ASSUMED_SPEED_KMH, DEFAULT_MAX_ROUTES, MAX_SPLICED_EDGES, MAX_WAYPOINTS
 from app.infrastructure import rate_limiter, road_network_store
 from app.infrastructure.job_registry import JOB_WAIT_MAX_SECONDS
 from app.main import app
 from app.services.graph_service import GraphService, SearchMemory
 from app.services.route_generation_setup import assemble_route_generation_setup
-from app.domain.legal_rules import SLOW_ZONE_KEY
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
 from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared
 from tests.tuning_fixture import TUNING
@@ -303,9 +303,10 @@ async def test_the_overrides_that_were_sent_are_echoed(client, bad_axis):
     assert conditions["cost_preference"] == {
         "strength": 2.0, "multipliers": {**{axis_id: 1.0 for axis_id in EFFORT_AXES if axis_id != "headwind"}, BAD_AXIS: 0.5},
         "disabled_axes": ["headwind"]}
-    # 管理DBの分け方の行だけを比べる（コードが持つ徐行の区分の行は、既定の段でいつも並ぶ）。
+    # 管理DBの分け方の行だけを比べる（コードが持つ行は、既定の段でいつも並ぶ）。
+    code_rows = {row.key for row in avoidance_rows(EMPTY_ROAD_CLASSES)}
     assert {key: level for key, level in conditions["road_avoidance"].items()
-            if not key.startswith(f"{SLOW_ZONE_KEY}.")} == {"kind.local": "avoid"}
+            if key not in code_rows} == {"kind.local": "avoid"}
     assert conditions["assumed_speed_kmh"] == 25.0
 
 

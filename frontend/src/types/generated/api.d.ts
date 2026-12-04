@@ -807,6 +807,8 @@ export interface components {
              * @enum {string}
              */
             default: "pass" | "slight_prefer" | "prefer" | "slight_avoid" | "avoid" | "exclude";
+            /** Levels */
+            levels: ("pass" | "slight_prefer" | "prefer" | "slight_avoid" | "avoid" | "exclude")[];
             /** Selectable */
             selectable: boolean;
         };
