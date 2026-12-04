@@ -2482,6 +2482,21 @@
             ],
             "title": "Default"
           },
+          "levels": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "slight_prefer",
+                "prefer",
+                "slight_avoid",
+                "avoid",
+                "exclude"
+              ]
+            },
+            "type": "array",
+            "title": "Levels"
+          },
           "selectable": {
             "type": "boolean",
             "title": "Selectable"
@@ -2497,6 +2512,7 @@
           "label",
           "description",
           "default",
+          "levels",
           "selectable"
         ],
         "title": "AvoidanceRowView"

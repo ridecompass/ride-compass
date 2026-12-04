@@ -45,7 +45,7 @@ cookie（`HttpOnly`・`Secure`・`SameSite=Lax`）で持ち、画面の宛先は
   倍率と省略したつまみを標準（×1）で
   読む——標準は軸の定義に依らない決まった値で、黙って入っても利用者が画面で見ている値（どの軸も標準から始まる）と食い違わない。
   倍率と無効のキーは今の費用の軸（`GET /api/cost-axes`）のidだけで、ほかと、同じ軸を倍率と無効の両方に書いたものは422。ルート生成の`road_avoidance`（道の区分の避け方を選べる行）は、
-  書いていない行を区分ごとの既定の段で読み、今の行でない鍵は読まない（`domain/road_avoidance.py: resolve_road_avoidance`）。
+  書いていない行と、行で選べない段を書いた行を区分ごとの既定の段で読み、今の行でない鍵は読まない（`domain/road_avoidance.py: resolve_road_avoidance`）。
   ルート生成の応答の条件は、どちらも今の行を全部書いた適用後の形を返す——送った値と効いた値の差を応答から読める。
 - **レート制限は経路ごとに別枠**（`infrastructure/rate_limiter.py`、プロセス内メモリの
   移動窓）。上限値の正本は`backend/app/config.py: Settings`。地図を眺めてタイルを引いた

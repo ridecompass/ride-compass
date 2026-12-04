@@ -766,11 +766,11 @@ export const mapDisplay = {
     "bandOpacity": 0.5,
     "stripeLegend": {
       "label": "通行禁止",
-      "description": "道路タブで「通らない」に固定された道です。ルートは通りません。"
+      "description": "自転車が通れない道です。ルートが通るかは、道路タブの段に従います。"
     },
     "bandLegend": {
       "label": "一方通行",
-      "description": "山形の向きにだけ走れます。ルートは逆向きに走りません。"
+      "description": "山形の向きにだけ走れます。ルートが逆向きに走るかは、道路タブの段に従います。"
     },
     "slowZoneProperty": "slow-zone",
     "slowBarSpacingPx": 14,
@@ -816,6 +816,28 @@ export const mapDisplay = {
     "turnSignLegend": {
       "label": "指定方向外進行禁止",
       "description": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。"
+    },
+    "regulationKinds": {
+      "pedestrian_road": {
+        "label": "歩行者用道路",
+        "initiallyShown": true
+      },
+      "traffic_closure": {
+        "label": "通行止め",
+        "initiallyShown": true
+      },
+      "one_way": {
+        "label": "一方通行",
+        "initiallyShown": true
+      },
+      "railway_crossing_closure": {
+        "label": "踏切の車両通行禁止",
+        "initiallyShown": true
+      },
+      "turn_prohibition": {
+        "label": "指定方向外進行禁止",
+        "initiallyShown": false
+      }
     }
   },
   "point": {

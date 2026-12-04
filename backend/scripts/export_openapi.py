@@ -61,6 +61,7 @@ from app.domain.weather_elements import (
 )
 from app.domain.cycling_speed import CRUISE_SPEED_LABEL, TRAVEL_MODEL_WORDING
 from app.domain.legal_rules import SLOW_ZONE_KEY
+from app.domain.traffic_regulation import REGULATION_SPECS
 from app.domain.road_classes import NO_DATA_VALUE
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
 from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
@@ -496,6 +497,9 @@ def main() -> None:
                 "turnSignSizePx": TURN_SIGN_SIZE_PX,
                 "turnSignSetbackPx": TURN_SIGN_SETBACK_PX,
                 "turnSignLegend": TURN_SIGN_LEGEND._asdict(),
+                # 道路タブの行か地図の印になる規制の種類の、地図に最初に出すか（既定の段は道路タブの行が配る）。
+                "regulationKinds": {kind.value: {"label": spec.label, "initiallyShown": spec.initially_shown}
+                                    for kind, spec in REGULATION_SPECS.items() if spec.default_level is not None},
             },
             "point": {
                 "radiusPx": POINT_RADIUS_PX,

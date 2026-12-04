@@ -732,8 +732,8 @@ class LegendLine(NamedTuple):
 
 
 #: `LEGAL_RESTRICTION_LAYER_ID`の層の凡例の、縞の行・一方通行の帯の行・徐行の帯の行・曲がる所の禁止の標識の行。
-LEGAL_STRIPE_LEGEND = LegendLine("通行禁止", "道路タブで「通らない」に固定された道です。ルートは通りません。")
-ONE_WAY_BAND_LEGEND = LegendLine("一方通行", "山形の向きにだけ走れます。ルートは逆向きに走りません。")
+LEGAL_STRIPE_LEGEND = LegendLine("通行禁止", "自転車が通れない道です。ルートが通るかは、道路タブの段に従います。")
+ONE_WAY_BAND_LEGEND = LegendLine("一方通行", "山形の向きにだけ走れます。ルートが逆向きに走るかは、道路タブの段に従います。")
 SLOW_ZONE_LEGEND = LegendLine("徐行", "自転車が徐行して通る道です。ルートが通るかは、道路タブの避け方に従います。")
 TURN_SIGN_LEGEND = LegendLine("指定方向外進行禁止", "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。")
 

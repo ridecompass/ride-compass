@@ -1,10 +1,14 @@
 """法の決まりで、自転車の通り方が決まる道（地図の層と道路タブの見出し「自転車の通行規制」）。宣言はここだけが持つ。
 
 決まりは3つの種類に分かれる。
-- 通行禁止（`PROHIBITED_RULES`）: 自転車が通ってはいけない道。いつも探索から除き、利用者は変えられない（0次ハードフィルタ。
-  判定は`domain/hard_filters.py`）。地図は縞で描き、道路タブは「通らない」に固定した行で示す。
-- 向きの通行禁止（`DIRECTED_PROHIBITED_RULES`）: 区間を片方の向きに通ってはいけない道。通行禁止と同じく、その向きはいつも探索から
-  除く。地図は縞でなく、走れる向きを指す一方通行の山形で示し、道路タブの行には出さない。
+- 通行禁止（`PROHIBITED_RULES`）: 自転車が通ってはいけない道。地図は縞で描く。交通規制の種類に当たらない決まりは、いつも探索から
+  除き、利用者は変えられない（0次ハードフィルタ。判定は`domain/hard_filters.py`）。道路タブは「通らない」に固定した行で示す。
+- 向きの通行禁止（`DIRECTED_PROHIBITED_RULES`）: 区間を片方の向きに通ってはいけない道。地図は縞でなく、走れる向きを指す一方通行の
+  山形で示す。
+
+交通規制の種類に当たる決まり（`LegalRule.regulation`。配布の精度は種類ごとに違う）は、道路タブで段を選べる行になり（既定の段は
+種類の宣言`domain/traffic_regulation.py: RegulationSpec.default_level`）、探索は要求の段で効かせる（区分の形は
+`domain/road_classes.py: REGULATION_ZONES`）。
 - 徐行（`SLOW_RULES`）: 自転車が徐行して通る道。利用者は避け方を選べ、決まりごとに既定の段を持つ（道の区分の列に、管理DBの分け方と
   同じ形で加わる。`domain/road_classes.py: SLOW_ZONES`）。
 
@@ -15,14 +19,11 @@
 from typing import NamedTuple
 
 from app.domain.material_catalog import (
-    ONE_WAY_REGULATION,
     PEDESTRIAN_ROAD,
-    RAILWAY_CROSSING_CLOSURE,
     SLOW_PLACE,
-    TRAFFIC_CLOSURE,
 )
 from app.domain.road_conditions import Condition, ConditionTerm
-from app.domain.traffic_regulation import BICYCLE_EXCEPTED, BICYCLE_PROHIBITED
+from app.domain.traffic_regulation import BICYCLE_EXCEPTED, BICYCLE_PROHIBITED, RegulationKind
 
 
 class LegalRule(NamedTuple):
@@ -31,6 +32,8 @@ class LegalRule(NamedTuple):
     description: str
     #: 該当する道（`domain/road_conditions.py: conditions_match`の条件。どれかに当たる道）。
     conditions: list[Condition]
+    #: 条件が読む交通規制の種類（交通規制に依らない決まりはNone）。
+    regulation: RegulationKind | None = None
 
 
 class SlowRule(NamedTuple):
@@ -43,8 +46,13 @@ def _fact_is(fact_key: str, *values: str) -> Condition:
     return {fact_key: ConditionTerm(fact_values=list(values), negated=False, matches_absent=False)}
 
 
-#: 通行禁止: 自転車が走ってはいけない道。どれもいつも除き、要求では入り切りを受けない（0次ハードフィルタ。`domain/hard_filters.py`）。
-#: 時刻で変わる事実（材料`pedestrian_road`）を読む決まりは、判定する側が渡した時刻の事実の列で決まる。
+def _regulated(kind: RegulationKind, label: str, description: str) -> LegalRule:
+    """交通規制の種類`kind`の、自転車も対象の組が効く道（向きを持つ種類は、効く向きの区間の行）。"""
+    return LegalRule(label, description, [_fact_is(kind.value, BICYCLE_PROHIBITED)], kind)
+
+
+#: 通行禁止: 自転車が走ってはいけない道。時刻で変わる事実（交通規制の種類の材料）を読む決まりは、判定する側が渡した時刻の事実の列で
+#: 決まる。
 PROHIBITED_RULES: dict[str, LegalRule] = {
     "motorway": LegalRule(
         "高速道路・自動車専用道路",
@@ -56,32 +64,37 @@ PROHIBITED_RULES: dict[str, LegalRule] = {
         "自転車の通行が禁止された道。いつも経路から外します。",
         [_fact_is("bicycle", "no")],
     ),
-    "pedestrian_bicycle": LegalRule(
+    "pedestrian_bicycle": _regulated(
+        RegulationKind.PEDESTRIAN_ROAD,
         "歩行者用道路[自転車も通行禁止の時間]",
-        "時間を決めて歩行者だけが通れる道[歩行者天国等]で、自転車も通れない時間。その時間に通る見込みなら、いつも経路から外します。",
-        [_fact_is(PEDESTRIAN_ROAD, BICYCLE_PROHIBITED)],
+        "時間を決めて歩行者だけが通れる道[歩行者天国等]で、自転車も通れない時間。その時間に通る見込みなら、選んだ段を効かせます。",
     ),
-    "closure": LegalRule(
+    "closure": _regulated(
+        RegulationKind.TRAFFIC_CLOSURE,
         "通行止め[自転車も通れない時間]",
-        "警察の交通規制で通行が止められた道[通行禁止・車両通行止め等]で、自転車も通れない時間。その時間に通る見込みなら、いつも経路から外します。",
-        [_fact_is(TRAFFIC_CLOSURE, BICYCLE_PROHIBITED)],
+        "警察の交通規制で通行が止められた道[通行禁止・車両通行止め等]で、自転車も通れない時間。その時間に通る見込みなら、選んだ段を"
+        "効かせます。",
     ),
-    "railway_crossing_closure": LegalRule(
+    "railway_crossing_closure": _regulated(
+        RegulationKind.RAILWAY_CROSSING_CLOSURE,
         "踏切の車両通行禁止[自転車も通れない時間]",
-        "警察の交通規制で車両の通行が禁止された踏切で、自転車も通れない時間。その時間に通る見込みなら、いつも経路から外します。",
-        [_fact_is(RAILWAY_CROSSING_CLOSURE, BICYCLE_PROHIBITED)],
+        "警察の交通規制で車両の通行が禁止された踏切で、自転車も通れない時間。その時間に通る見込みなら、選んだ段を効かせます。",
     ),
 }
 
 #: 向きの通行禁止: 区間を片方の向きに走ってはいけない道。その向きの区間の行に当たる（材料は向きを持つ規制の種類のもの）。
 DIRECTED_PROHIBITED_RULES: dict[str, LegalRule] = {
-    "one_way": LegalRule(
+    "one_way": _regulated(
+        RegulationKind.ONE_WAY,
         "一方通行の逆向き[自転車も対象の時間]",
-        "警察の交通規制の一方通行で、自転車も対象の時間に、走れる向きの逆へ通ること。その時間に通る見込みなら、その向きはいつも"
-        "経路から外します。",
-        [_fact_is(ONE_WAY_REGULATION, BICYCLE_PROHIBITED)],
+        "警察の交通規制の一方通行で、自転車も対象の時間に、走れる向きの逆へ通ること。その時間に通る見込みなら、逆向きにだけ選んだ段を"
+        "効かせます。",
     ),
 }
+
+#: 通行禁止と向きの通行禁止のうち、交通規制の種類に当たる決まり（名前→決まり）。
+REGULATION_RULES: dict[str, LegalRule] = {
+    name: rule for name, rule in {**PROHIBITED_RULES, **DIRECTED_PROHIBITED_RULES}.items() if rule.regulation is not None}
 
 #: 徐行: 自転車が徐行して通る道。時刻で変わる事実を読む決まりは、判定する側が渡した時刻の事実の列で決まる。
 SLOW_RULES: dict[str, SlowRule] = {

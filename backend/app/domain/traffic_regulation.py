@@ -13,6 +13,7 @@ from dataclasses import astuple, dataclass, fields
 from enum import StrEnum
 from datetime import date, datetime, timedelta
 from functools import cache
+from typing import Literal, get_args
 
 import holidays
 import numpy as np
@@ -79,6 +80,12 @@ class RegulationShape(StrEnum):
     AREA = "area"
 
 
+#: 規制の種類の道路タブの行で選べる段（`domain/road_avoidance.py: AvoidanceLevel`のうち、好む側を除いた段）。規制のある道を好んで
+#: 通る理由は無いので、好む側の段は出さない。
+RegulationLevel = Literal["pass", "slight_avoid", "avoid", "exclude"]
+REGULATION_LEVELS: tuple[RegulationLevel, ...] = get_args(RegulationLevel)
+
+
 #: 区分の材料の値。その時刻に効いている規制が普通自転車も対象か。
 BICYCLE_PROHIBITED = "bicycle"
 BICYCLE_EXCEPTED = "not_bicycle"
@@ -101,6 +108,11 @@ class RegulationSpec:
     #: 当たりを数える止まる出来事の停止要因（`domain/stop_events.py: STOP_EVENT_KINDS`の名前）。区間の終わりに当たる種類だけが持ち、
     #: その停止要因は道の点ではなく、この種類の当たりで数える。
     stop_event: str | None = None
+    #: 道路タブの行の既定の段。Noneは行にしない種類（止まる回数や徐行として、所要時間と徐行の行の側で数える）。値は配布の精度で決め、
+    #: 精度の確かな種類は「通らない」、低い種類は「通る」にする（根拠の精度は docs/architecture/data-sources.md「規制の種類ごとの精度と既定」）。
+    default_level: RegulationLevel | None = None
+    #: 地図の法の決まりの層に、最初から出すか（利用者は凡例で切り替える）。既定の段と同じ精度で決める。
+    initially_shown: bool = True
 
     def __post_init__(self) -> None:
         if self.place is not RegulationPlace.EDGE and not self.directed:
@@ -124,19 +136,21 @@ REGULATION_SPECS: dict[RegulationKind, RegulationSpec] = {
     RegulationKind.PEDESTRIAN_ROAD: RegulationSpec(
         "歩行者用道路",
         {BICYCLE_PROHIBITED: "規制中（自転車も通れない）", BICYCLE_EXCEPTED: "規制中（自転車は徐行で通れる）"},
-        RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
+        RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA, default_level="exclude"),
     RegulationKind.TRAFFIC_CLOSURE: RegulationSpec(
-        "通行止め", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
+        "通行止め", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA,
+        default_level="exclude"),
     RegulationKind.ONE_WAY: RegulationSpec(
         "一方通行", {BICYCLE_PROHIBITED: "規制中（自転車もこの向きに通れない）"}, RegulationPlace.EDGE, directed=True,
-        shapes=frozenset({RegulationShape.LINE})),
+        shapes=frozenset({RegulationShape.LINE}), default_level="exclude"),
     RegulationKind.RAILWAY_CROSSING_CLOSURE: RegulationSpec(
         "踏切の車両通行禁止", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False,
-        shapes=frozenset({RegulationShape.POINT, *_LINE_AREA})),
+        shapes=frozenset({RegulationShape.POINT, *_LINE_AREA}), default_level="exclude"),
     RegulationKind.SLOW_PLACE: RegulationSpec(
         "徐行場所", {BICYCLE_PROHIBITED: "規制中（自転車も徐行する）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.TURN_PROHIBITION: RegulationSpec(
-        "指定方向外進行禁止", {}, RegulationPlace.TURN, directed=True, shapes=frozenset({RegulationShape.POINT})),
+        "指定方向外進行禁止", {}, RegulationPlace.TURN, directed=True, shapes=frozenset({RegulationShape.POINT}),
+        default_level="pass", initially_shown=False),
     RegulationKind.STOP: RegulationSpec(
         "一時停止", {}, RegulationPlace.EDGE_END, directed=True, shapes=frozenset({RegulationShape.POINT}), stop_event="stop"),
 }

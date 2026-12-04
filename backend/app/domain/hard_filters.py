@@ -2,7 +2,9 @@
 
 費用の計算には登場させず、ルーティンググラフから除外する判定だけを担う。
 フィルタは法の決まりの通行禁止（`domain/legal_rules.py: PROHIBITED_RULES`）と向きの通行禁止
-（`domain/legal_rules.py: DIRECTED_PROHIBITED_RULES`）で、どれもいつも効き、要求で切れない。
+（`domain/legal_rules.py: DIRECTED_PROHIBITED_RULES`）のうち、交通規制の種類に当たらない決まりで、いつも効き、要求で切れない。
+交通規制の種類に当たる決まりは、道路タブの段で効く（`domain/road_classes.py: REGULATION_ZONES`）。地図の縞と一方通行の山形は、
+全部の決まりを載せる（`hard_filter_column`・`directed_filter_column`）。
 判定（`compute_search_exclusion`）は宣言をループするため、決まりを足しても判定側は無変更で反映される。条件は道の区分と同じ形
 （`domain/road_conditions.py`）で事実の列に当てる。道の区分ごとの避け方（`domain/road_avoidance.py`）も同じ判定で、除く区間と
 避け方の倍率を掛ける区間に分ける。
@@ -24,11 +26,13 @@ if TYPE_CHECKING:
     from app.domain.search_materials import SearchMaterials
 
 
-#: 0次ハードフィルタの条件が読む事実の材料のid。
+#: 探索からいつも除く決まり（交通規制の種類に当たらない決まり。名前→決まり）。
+_ALWAYS_EXCLUDED: dict[str, LegalRule] = {
+    name: rule for name, rule in {**PROHIBITED_RULES, **DIRECTED_PROHIBITED_RULES}.items() if rule.regulation is None}
+
+#: 探索からいつも除く決まりの条件が読む事実の材料のid。
 HARD_FILTER_FACT_KEYS: frozenset[str] = frozenset(
-    fact for spec in (*PROHIBITED_RULES.values(), *DIRECTED_PROHIBITED_RULES.values())
-    for condition in spec.conditions for fact in condition
-)
+    fact for spec in _ALWAYS_EXCLUDED.values() for condition in spec.conditions for fact in condition)
 
 
 #: 路面タイルが、道の当たる0次ハードフィルタの名前を載せるプロパティ。地図の線の層のid（分け方の鍵。英小文字・数字・`_`の綴り）と
@@ -64,8 +68,11 @@ def directed_filtered(columns: Mapping[str, MaterialColumn], n: int) -> np.ndarr
 
 
 def hard_filtered(columns: Mapping[str, MaterialColumn], n: int) -> np.ndarray:
-    """区間（の行）ごとに、0次ハードフィルタのどれか（向きの通行禁止を含む）に当たるか。"""
-    return (hard_filter_column(columns, n).codes != 0) | directed_filtered(columns, n)
+    """区間（の行）ごとに、探索からいつも除く決まりのどれかに当たるか。"""
+    filtered = np.zeros(n, dtype=bool)
+    for rule in _ALWAYS_EXCLUDED.values():
+        filtered |= conditions_match(rule.conditions, columns, n)
+    return filtered
 
 
 def compute_routable_nodes(
