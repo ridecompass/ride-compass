@@ -14,7 +14,8 @@ import { ROAD_OTHER_KEY } from "@/lib/mapDisplay/roadTracks";
 import { roadClass, roadMapLayer } from "@/testing/clientConfig";
 import type { RoadMapLayerView } from "@/types/route";
 
-import { initiallyHiddenLegendKeys, pointLegendAxes, roadLegendAxes } from "./legends";
+import { roadLineGroup, type RegulationKindKey } from "./groups/roadLines";
+import { initiallyHiddenLegendKeys, legalRestrictionLegendAxis, pointLegendAxes, roadLegendAxes } from "./legends";
 
 // 道の層はテストが組む（本番の区分は管理DBが持つ）。データなしを分ける層と分けない層を1つずつ持つ。
 const SURFACE_LAYER = roadMapLayer("surface", {
@@ -167,5 +168,62 @@ describe("凡例の行ごとの絞り込み", () => {
     expect(others.length).toBeGreaterThan(0);
     for (const properties of others)
       expect(matchesFilter(filter, properties, 1), JSON.stringify(properties)).toBe(true);
+  });
+});
+
+describe("自転車の通行規制の凡例", () => {
+  const LEGAL = mapDisplay.legalRestriction;
+  const axis = legalRestrictionLegendAxis();
+  const kindSpec = (key: string) => LEGAL.regulationKinds[key as RegulationKindKey];
+
+  /** 行の鍵ごとの、その行に入る地物のタイルのプロパティ。規制の種類の行は、種類の通行禁止の縞と、種類を描く絵。 */
+  function samplesOf(key: string): Record<string, unknown>[] {
+    if (key === axis.entries[0].key) return [{ [LEGAL.hardFilterProperty]: "no_bicycle" }];
+    if (kindSpec(key) === undefined) return [{ [LEGAL.slowZoneProperty]: "pedestrian_road" }];
+    const stripes = kindSpec(key).hardFilterValues.map((name) => ({ [LEGAL.hardFilterProperty]: name }));
+    const marks: Record<string, Record<string, unknown>[]> = {
+      stripe: [],
+      band: [{ [LEGAL.oneWayProperty]: LEGAL.oneWayAlong }, { [LEGAL.oneWayProperty]: LEGAL.oneWayAgainst }],
+      turnSign: [{ [LEGAL.turnSignProperty]: "l", [LEGAL.turnSignBearingProperty]: 0 }],
+    };
+    return [...stripes, ...marks[kindSpec(key).mark]];
+  }
+
+  /** 凡例で`hidden`の行を隠した地図に、地物`properties`が描かれるか。 */
+  function drawn(hidden: readonly string[], properties: Record<string, unknown>): boolean {
+    const { layers } = roadLineGroup.build({
+      layers: [],
+      tiles: { urls: ["https://example.test/{z}/{x}/{y}"], sourceLayer: "road", minZoom: 10, maxZoom: 14 },
+      visible: {},
+      hiddenKeys: { [LEGAL.layerId]: hidden },
+      avoidance: { levels: [], rows: [] },
+      avoidanceShown: false,
+      inspectedShape: null,
+      legalShown: true,
+      basemapRoadWidth: null,
+    });
+    return layers.some(
+      (layer) => layer.role.startsWith(`${LEGAL.layerId}-`) && layer.visible && matchesFilter(layer.filter, properties),
+    );
+  }
+
+  // チェックを外した行の地物だけが消えないと、凡例のチェックと地図が食い違う。
+  it.each(axis.entries.map((entry) => entry.key))("「%s」を隠すと、その行の地物だけが消える", (key) => {
+    const own = samplesOf(key);
+    expect(own.length).toBeGreaterThan(0);
+    for (const properties of own) expect(drawn([key], properties), JSON.stringify(properties)).toBe(false);
+    const others = axis.entries.filter((entry) => entry.key !== key).flatMap((entry) => samplesOf(entry.key));
+    expect(others.length).toBeGreaterThan(0);
+    for (const properties of others) expect(drawn([key], properties), JSON.stringify(properties)).toBe(true);
+  });
+
+  // 宣言が地図に最初は出さないとした種類（精度の低い規制）の印は、利用者が凡例で出すまで描かれない。
+  it("最初は、宣言が地図に出さないとした種類の地物だけを描かない", () => {
+    const hidden = initiallyHiddenLegendKeys([])[LEGAL.layerId] ?? [];
+    for (const entry of axis.entries) {
+      const shown = kindSpec(entry.key)?.initiallyShown ?? true;
+      for (const properties of samplesOf(entry.key)) expect(drawn(hidden, properties), entry.key).toBe(shown);
+    }
+    expect(Object.values(LEGAL.regulationKinds).some((spec) => !spec.initiallyShown)).toBe(true);
   });
 });

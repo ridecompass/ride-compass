@@ -15,15 +15,20 @@ import {
 import type { RoadMapLayerView } from "@/types/route";
 import type { LegendFilterSummaryAxis } from "@/features/map/MapOverlayControls/LegendDetails";
 import type { OverlayLayerChip } from "@/features/map/MapOverlayControls/OverlayLayerRow";
-import { disasterSourceLegendAxis, pointLegendAxes, roadLegendAxes } from "@/features/map/scene/legends";
+import {
+  disasterSourceLegendAxis,
+  legalRestrictionLegendAxis,
+  pointLegendAxes,
+  roadLegendAxes,
+} from "@/features/map/scene/legends";
 
 import { hiddenKeysOf, presentHiddenKeys } from "./legendFilters";
 import type { HiddenLegendKeys } from "./mapLook";
 
 type ChipLegend = Omit<LegendFilterSummaryAxis, "hiddenKeys">;
 
-// 点と災害の凡例は生成物の宣言だけから決まるので、一度だけ組む。
-const DECLARED_LEGEND_AXES = [...pointLegendAxes(), disasterSourceLegendAxis()];
+// 点・災害・通行規制の凡例は生成物の宣言だけから決まるので、一度だけ組む。
+const DECLARED_LEGEND_AXES = [...pointLegendAxes(), disasterSourceLegendAxis(), legalRestrictionLegendAxis()];
 
 function chipLegends(
   layer: ChipLayerDescriptor,

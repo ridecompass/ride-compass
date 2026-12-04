@@ -13,6 +13,18 @@ import palette from "@/types/generated/palette.json";
 import weatherScales from "@/types/generated/weather-scales.json";
 
 import { pointAxisKey } from "@/features/map/scene/groups/points";
+import {
+  LEGAL_ALWAYS_STRIPE_KEY,
+  LEGAL_SLOW_KEY,
+  type RegulationKindKey,
+  type RegulationMark,
+} from "@/features/map/scene/groups/roadLines";
+import {
+  LEGAL_STRIPE_SWATCH,
+  ONE_WAY_BAND_SWATCH,
+  SLOW_ZONE_SWATCH,
+  TURN_SIGN_SWATCH,
+} from "@/features/map/layers/legalRestrictionPatterns";
 import { hazardLegendSwatch } from "@/features/map/scene/groups/weatherDrawings";
 import { POINT_LAYERS, pointIconScales, type PointAxis } from "@/lib/mapDisplay/pointLayers";
 import { DISASTER_ELEMENTS, DISASTER_LAYER_ID, type DisasterElement } from "@/features/map/layers/dynamicWeather";
@@ -39,8 +51,54 @@ export function roadLegendAxes(layers: readonly RoadMapLayerView[]): readonly Sc
   }));
 }
 
+const LEGAL = mapDisplay.legalRestriction;
+
+/** 規制の種類を描く絵ごとの、凡例の見本と説明。見本は地図と同じ色と形の模様（標識は地図の標識と同じ大きさ）。 */
+const REGULATION_MARK_ENTRY: Record<RegulationMark, Omit<LegendEntry, "key" | "label">> = {
+  stripe: {
+    description: LEGAL.regulationStripeDescription,
+    color: palette.semantic.legal_stripe,
+    line: true,
+    pattern: LEGAL_STRIPE_SWATCH,
+  },
+  band: {
+    description: LEGAL.bandDescription,
+    color: palette.semantic.one_way_band,
+    line: true,
+    pattern: ONE_WAY_BAND_SWATCH,
+  },
+  turnSign: {
+    description: LEGAL.turnSignDescription,
+    color: palette.semantic.one_way_band,
+    diameterPx: LEGAL.turnSignSizePx,
+    pattern: TURN_SIGN_SWATCH,
+  },
+};
+
+/** 層「自転車の通行規制」の凡例。規制の種類ごとの行（並びと名前は種類の宣言のまま）を、いつも通れない道の縞の行と徐行の行で挟む。 */
+export function legalRestrictionLegendAxis(): SceneLegendAxis {
+  const kinds = Object.entries(LEGAL.regulationKinds) as [RegulationKindKey, { label: string; mark: RegulationMark }][];
+  return {
+    layerId: LEGAL.layerId,
+    axisId: LEGAL.layerId,
+    label: "",
+    entries: [
+      { key: LEGAL_ALWAYS_STRIPE_KEY, ...REGULATION_MARK_ENTRY.stripe, ...LEGAL.stripeLegend },
+      ...kinds.map(([kind, { label, mark }]) => ({ key: kind, label, ...REGULATION_MARK_ENTRY[mark] })),
+      {
+        key: LEGAL_SLOW_KEY,
+        ...LEGAL.slowLegend,
+        color: palette.semantic.slow_zone_band,
+        line: true,
+        pattern: SLOW_ZONE_SWATCH,
+      },
+    ],
+  };
+}
+
 /** 最初に凡例で隠しておく行。区分の外の道を隠す層（`hide_missing_rows`）の、値の無い道の行（データなしを分ける層では
- * データなし、分けない層では該当なし）と、源泉が最初は隠すとした天気の要素の行（チップidの軸の、名前付きソースの行）。 */
+ * データなし、分けない層では該当なし）と、源泉が最初は隠すとした天気の要素の行（チップidの軸の、名前付きソースの行）と、
+ * 宣言が地図に最初は出さないとした規制の種類の行。 */
 export function initiallyHiddenLegendKeys(
   layers: readonly RoadMapLayerView[],
 ): Readonly<Record<string, readonly string[]>> {
@@ -54,6 +112,10 @@ export function initiallyHiddenLegendKeys(
       .filter((layer) => layer.hide_missing_rows)
       .map((layer) => [layer.id, [layer.has_no_data ? NO_DATA_LEGEND_BAND.key : ROAD_OTHER_KEY]]),
     ...[...weatherSources].map(([group, sources]) => [group, [...sources]]),
+    [
+      LEGAL.layerId,
+      Object.entries(LEGAL.regulationKinds).flatMap(([kind, spec]) => (spec.initiallyShown ? [] : [kind])),
+    ],
   ]);
 }
 
