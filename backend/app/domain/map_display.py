@@ -732,7 +732,7 @@ class LegendLine(NamedTuple):
 
 
 #: `LEGAL_RESTRICTION_LAYER_ID`の層の凡例の、規制の種類に当たらない通行禁止の縞の行の説明と、徐行の帯の行。
-LEGAL_STRIPE_DESCRIPTION = "自転車が法律でいつも通れない道です。ルートは通りません。"
+LEGAL_STRIPE_DESCRIPTION = "自転車がいつも通れない道です。ルートは通りません。"
 SLOW_ZONE_LEGEND = LegendLine("徐行", "自転車が徐行して通る道です。ルートが通るかは、道路タブの避け方に従います。")
 #: 同じ凡例の、規制の種類の行の説明。行の名前は種類の宣言が持ち、説明は種類を描く絵（縞・一方通行の帯・曲がる所の標識）ごとに持つ。
 REGULATION_STRIPE_DESCRIPTION = "自転車が通れない道です。ルートが通るかは、道路タブの段に従います。"
