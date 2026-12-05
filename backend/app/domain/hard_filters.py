@@ -40,7 +40,7 @@ HARD_FILTER_PROPERTY = "hard-filter"
 
 
 #: 0次ハードフィルタの名前の語彙（路面タイルの`HARD_FILTER_PROPERTY`の値）。番号0は当たらない。
-HARD_FILTER_VOCAB: tuple[str | None, ...] = (None, *PROHIBITED_RULES, *DIRECTED_PROHIBITED_RULES)
+HARD_FILTER_VOCAB: tuple[str | None, ...] = (None, *ALWAYS_EXCLUDED_RULES)
 
 
 def _first_rule(rules: Mapping[str, LegalRule], columns: Mapping[str, MaterialColumn], n: int) -> CategoricalColumn:
@@ -68,10 +68,7 @@ def directed_filtered(columns: Mapping[str, MaterialColumn], n: int) -> np.ndarr
 
 def hard_filtered(columns: Mapping[str, MaterialColumn], n: int) -> np.ndarray:
     """区間（の行）ごとに、探索からいつも除く決まりのどれかに当たるか。"""
-    filtered = np.zeros(n, dtype=bool)
-    for rule in ALWAYS_EXCLUDED_RULES.values():
-        filtered |= conditions_match(rule.conditions, columns, n)
-    return filtered
+    return _first_rule(ALWAYS_EXCLUDED_RULES, columns, n).codes != 0
 
 
 def compute_routable_nodes(

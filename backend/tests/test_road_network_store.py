@@ -38,9 +38,7 @@ from app.batch import derive_cli
 from app.domain import elevation_profile, road_network_build
 from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
 from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG, ONEWAY
-from app.batch.ingest import SourceRecord
 from app.domain.traffic_regulation import RegulationKind
-from app.infrastructure.source_models import REGULATION_KIND_CODES
 from app.domain.geo import COORDINATE_UNITS_PER_DEGREE, to_degrees
 from app.domain.road_network_build import per_km
 from app.domain.road_network import RoadNetwork, edge_row_of, edge_shape
@@ -48,7 +46,7 @@ from app.domain.traffic import highway_rank, poi_density_material_id
 from app.infrastructure import road_network_assembly, road_network_store
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from tests.conftest import on_test_db, postgis_database_url, raw_connection
-from tests.source_ingest import abr_prefecture_record, ingest_records, point_record, way_record, zigzag_point
+from tests.source_ingest import abr_prefecture_record, ingest_records, jartic_regulation, point_record, way_record, zigzag_point
 from tests.road_network_fixture import MemoryColumns, road_network
 
 @pytest.fixture(autouse=True)
@@ -336,13 +334,6 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
     np.testing.assert_allclose(network.numeric_values[:, read], read_values, rtol=1e-6)
 
 
-def _jartic(kind: RegulationKind, shape, **attrs: str) -> SourceRecord:
-    """JARTIC の交通規制1件（東京都）。"""
-    return SourceRecord(natural_key=kind.value, geom_wkb=shapely.to_wkb(shape), attrs={
-        "共通規制種別コード": next(c for c, known in REGULATION_KIND_CODES.items() if known is kind),
-        "点・線・面コード": "1" if isinstance(shape, shapely.Point) else "2", "都道府県コード": "13", **attrs})
-
-
 def _with_way_500(tags: dict[str, str], node_ids=(2, 6)):
     return tuple((way_id, list(node_ids), tags) if way_id == 500 else (way_id, nodes, old) for way_id, nodes, old in _WAYS)
 
@@ -352,7 +343,8 @@ def _with_way_500(tags: dict[str, str], node_ids=(2, 6)):
     ({"oneway": "yes"}, (), 1.0),
     ({"oneway:conditional": "yes @ (08:00-20:00)"}, (), 0.0),
     # JARTIC の一方通行は、ルートと所要時間の道路網は読まない。
-    ({}, (_jartic(RegulationKind.ONE_WAY, LineString([_NODES[2], _NODES[6]]), **{"指定・禁止方向の別コード": "2"}),), 0.0),
+    ({}, (jartic_regulation("one_way", LineString([_NODES[2], _NODES[6]]), RegulationKind.ONE_WAY, "13",
+                            **{"指定・禁止方向の別コード": "2"}),), 0.0),
 ])
 async def test_only_an_osm_one_way_all_day_for_bicycles_makes_the_one_way_material(road_graph_engine, tags, regulations, one_way):
     """物理では両方向の道500が OSM で一日中の一方通行なら、地図の一方通行の材料はその区間の両向きの行で一方通行になる（地図は区間ごとに
@@ -376,8 +368,8 @@ async def test_only_an_osm_one_way_all_day_for_bicycles_makes_the_one_way_materi
     # 向きを書かない一時停止は、近い方の区間の端（ノード2）へ向かう向きに数える。
     ({"highway": "stop"}, (), False),
     # JARTIC の一時停止は、所要時間は数えない。
-    (None, (_jartic(RegulationKind.STOP, shapely.Point(_NODES[2][0] + 0.000166, _NODES[2][1]),
-                    **{"進入方向(座標)": f"{_NODES[2][0] + 0.000332} {_NODES[2][1]}"}),), None),
+    (None, (jartic_regulation("stop", shapely.Point(_NODES[2][0] + 0.000166, _NODES[2][1]), RegulationKind.STOP, "13",
+                              **{"進入方向(座標)": f"{_NODES[2][0] + 0.000332} {_NODES[2][1]}"}),), None),
 ])
 async def test_an_osm_stop_sign_counts_on_the_entry_toward_the_end_it_faces(road_graph_engine, stop_tags, regulations,
                                                                           counted_forward):

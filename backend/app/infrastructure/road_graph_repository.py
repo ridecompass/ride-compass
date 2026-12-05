@@ -271,19 +271,19 @@ class RoadGraphRepository:
         regulations = (await self._session.execute(text(
             "SELECT regulation_id, kind FROM traffic_regulations WHERE source = :source ORDER BY regulation_id"), source)).all()
         index = {row.regulation_id: i for i, row in enumerate(regulations)}
-        of_source = " AND regulation_id IN (SELECT regulation_id FROM traffic_regulations WHERE source = :source)"
+        of_source = "regulation_id IN (SELECT regulation_id FROM traffic_regulations WHERE source = :source)"
         hits = (await self._session.execute(text(
-            "SELECT osm_way_id, segment_index, regulation_id, forward FROM edge_traffic_regulations WHERE place = :place"
-            f"{of_source} ORDER BY osm_way_id, segment_index, regulation_id"), {"place": RegulationPlace.EDGE.value, **source})).all()
+            f"SELECT osm_way_id, segment_index, regulation_id, forward FROM edge_traffic_regulations WHERE {of_source}"
+            " AND place = :place ORDER BY osm_way_id, segment_index, regulation_id"), {"place": RegulationPlace.EDGE.value, **source})).all()
         turns = (await self._session.execute(text(
             "SELECT osm_way_id, segment_index, forward, exit_osm_way_id, exit_segment_index, regulation_id"
-            f" FROM edge_traffic_regulations WHERE place = :place{of_source} ORDER BY regulation_id, osm_way_id, segment_index,"
+            f" FROM edge_traffic_regulations WHERE {of_source} AND place = :place ORDER BY regulation_id, osm_way_id, segment_index,"
             " exit_osm_way_id, exit_segment_index"), {"place": RegulationPlace.TURN.value, **source})).all()
         ends = (await self._session.execute(text(
-            "SELECT osm_way_id, segment_index, forward, regulation_id FROM edge_traffic_regulations WHERE place = :place"
-            f"{of_source} ORDER BY regulation_id, osm_way_id, segment_index"), {"place": RegulationPlace.EDGE_END.value, **source})).all()
+            f"SELECT osm_way_id, segment_index, forward, regulation_id FROM edge_traffic_regulations WHERE {of_source}"
+            " AND place = :place ORDER BY regulation_id, osm_way_id, segment_index"), {"place": RegulationPlace.EDGE_END.value, **source})).all()
         slots = (await self._session.execute(text(
-            f"SELECT regulation_id, {', '.join(SLOT_FIELDS)} FROM traffic_regulation_slots WHERE TRUE{of_source}"
+            f"SELECT regulation_id, {', '.join(SLOT_FIELDS)} FROM traffic_regulation_slots WHERE {of_source}"
             " ORDER BY regulation_id, slot"), source)).all()
         return NetworkRegulations(
             regulation_count=len(regulations),

@@ -22,15 +22,13 @@ from logging.handlers import BufferingHandler
 
 import pytest
 import pytest_asyncio
-import shapely
 from shapely.geometry import LineString, Point, Polygon
 
 from app.batch import derive_nodes, derive_topology, derive_traffic_regulations, derive_way_directions
 from app.batch.ingest import SourceRecord
-from app.domain.traffic_regulation import HOLIDAY_BIT, RegulationKind, RegulationPlace, RegulationShape, RegulationSlot, weekday_bits
+from app.domain.traffic_regulation import HOLIDAY_BIT, RegulationKind, RegulationPlace, RegulationSlot, weekday_bits
 from app.domain.tuning import REGULATION_EDGE_SHARE_ID
-from app.infrastructure.source_models import REGULATION_KIND_CODES, REGULATION_SHAPE_CODES
-from tests.source_ingest import ingest_records, point_record, stage_tuning, way_record
+from tests.source_ingest import ingest_records, jartic_regulation, point_record, stage_tuning, way_record
 from tests.tuning_fixture import TUNING
 
 # moduleスコープのroad_graph_engine（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
@@ -107,12 +105,8 @@ def _road(way_id: int) -> tuple[tuple[float, float], tuple[float, float]]:
 
 def _regulation(key: str, shape, kind: RegulationKind = RegulationKind.PEDESTRIAN_ROAD, code: str | None = None,
                 **attrs: str) -> SourceRecord:
-    """規制1件（既定は歩行者用道路）。`code`は種類の代わりに共通規制種別コードで書くとき、`attrs`は配布の列のうち値を持つもの
-    （ほかは空）。"""
-    return SourceRecord(natural_key=key, geom_wkb=shapely.to_wkb(shape), attrs={
-        "共通規制種別コード": code or next(c for c, known in REGULATION_KIND_CODES.items() if known is kind),
-        "点・線・面コード": next(code for code, known in REGULATION_SHAPE_CODES.items() if known == _shape(shape)),
-        "都道府県コード": PREFECTURE, **attrs})
+    """規制1件（既定は歩行者用道路。都道府県は`PREFECTURE`）。"""
+    return jartic_regulation(key, shape, kind, PREFECTURE, code=code, **attrs)
 
 
 def _middle(way_id: int) -> tuple[float, float]:
@@ -120,9 +114,6 @@ def _middle(way_id: int) -> tuple[float, float]:
     (lon0, lat), (lon1, _) = _road(way_id)
     return (lon0 + lon1) / 2, lat
 
-
-def _shape(shape) -> RegulationShape:
-    return RegulationShape.AREA if isinstance(shape, Polygon) else RegulationShape.POINT if isinstance(shape, Point) else RegulationShape.LINE
 
 
 def _along(way_id: int, start: float = 0.0, end: float = 1.0, beyond: float = 0.0) -> LineString:

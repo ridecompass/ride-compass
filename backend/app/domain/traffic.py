@@ -389,12 +389,12 @@ TRAFFIC_SIGNAL_SQL = (
 _DIRECTION_FORWARD = "forward"
 DIRECTION_BACKWARD = "backward"
 #: どの規則にも当たらない道は両方向。
-_DIRECTION_DEFAULT = "both"
+DIRECTION_BOTH = "both"
 
 _ONEWAY_DIRECTIONS: dict[str, str] = {
     **{value: _DIRECTION_FORWARD for value in sorted(_ONEWAY_FORWARD_ONLY)},
     **{value: DIRECTION_BACKWARD for value in sorted(_ONEWAY_BACKWARD_ONLY)},
-    **{value: _DIRECTION_DEFAULT for value in sorted(_ONEWAY_BIDIRECTIONAL)},
+    **{value: DIRECTION_BOTH for value in sorted(_ONEWAY_BIDIRECTIONAL)},
 }
 
 #: 引き当ての順。`oneway:bicycle`（自転車に限り一方通行規制の対象外、という例外タグ）を
@@ -413,13 +413,18 @@ DIRECTION_RULES: tuple[tuple[str, str, str, int], ...] = tuple(
     for value, direction in values.items()
 )
 
+def oneway_direction(value: str) -> str | None:
+    """`oneway`の値（前後の空白を落とした小文字）が表す通行方向。一方通行の値として読めなければNone。"""
+    return _ONEWAY_DIRECTIONS.get(value)
+
+
 #: 車両の通行方向（自転車の例外のタグを読まない）。
 VEHICLE_DIRECTION_RULES: tuple[tuple[str, str, str, int], ...] = tuple(
     rule for rule in DIRECTION_RULES if rule[0] != _BICYCLE_ONEWAY_KEY)
 
 #: `way_directions.direction`の語彙。表の検査制約もここから作る。
 DIRECTIONS: frozenset[str] = frozenset(
-    direction for _key, _value, direction, _priority in DIRECTION_RULES) | {_DIRECTION_DEFAULT}
+    direction for _key, _value, direction, _priority in DIRECTION_RULES) | {DIRECTION_BOTH}
 
 
 def _quote(value: str) -> str:
@@ -428,7 +433,7 @@ def _quote(value: str) -> str:
 
 def one_way_sql(direction: str) -> str:
     """通行方向の式`direction`の道が、片方向にだけ通れるかのSQL式。"""
-    return f"{direction} <> {_quote(_DIRECTION_DEFAULT)}"
+    return f"{direction} <> {_quote(DIRECTION_BOTH)}"
 
 
 def physical_direction_sql(tagged: str, highway: str, junction: str, divided: str) -> str:
@@ -437,7 +442,7 @@ def physical_direction_sql(tagged: str, highway: str, junction: str, divided: st
     junctions = ", ".join(map(_quote, sorted(_ONEWAY_JUNCTION_VALUES)))
     return (f"(CASE WHEN {divided} OR {highway} LIKE '%\\_link'"
             f" OR lower(btrim(coalesce({junction}, ''))) IN ({junctions}) THEN {tagged}"
-            f" ELSE {_quote(_DIRECTION_DEFAULT)} END)")
+            f" ELSE {_quote(DIRECTION_BOTH)} END)")
 
 
 def travel_allowed(direction: str) -> tuple[bool, bool]:
@@ -521,4 +526,4 @@ def vending_kind_sql(tags: str) -> str:
 
 def direction_or_default_sql(direction: str) -> str:
     """規則で決めた通行方向の式`direction`（どれにも当たらなければ NULL）を、当たらない道を両方向にして返すSQL式。"""
-    return f"coalesce({direction}, {_quote(_DIRECTION_DEFAULT)})"
+    return f"coalesce({direction}, {_quote(DIRECTION_BOTH)})"

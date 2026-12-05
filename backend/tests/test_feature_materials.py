@@ -25,7 +25,6 @@ from app.domain.material_catalog import (
     GRADIENT_PERCENT,
     HIGHWAY,
     ONEWAY,
-    TRAFFIC_CLOSURE,
 )
 from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_TILE_MAX_ZOOM
 from app.domain.road_features import (
@@ -119,7 +118,7 @@ def test_a_rule_on_a_part_of_a_road_is_drawn_only_on_that_part_at_every_zoom(z):
     """通行禁止は、当たる区間だけに付き、どのズームでも同じ範囲に出る（道1本にまとめると、1区間の通行止めが道全体の縞になる）。
     値の同じ続いた区間は1本につなぐ。"""
     network = road_network(_PARTIAL_COORDINATES, _PARTIAL_SEGMENTS, categorical={
-        TRAFFIC_CLOSURE: _by_edge({(30, 2): BICYCLE_PROHIBITED}), "bicycle": _by_edge({(30, 3): "no"})})
+        RegulationKind.TRAFFIC_CLOSURE.value: _by_edge({(30, 2): BICYCLE_PROHIBITED}), "bicycle": _by_edge({(30, 3): "no"})})
 
     features, values = road_surface_features(network, z, rows_in_bbox(network, *_ALL), road_classes({}), None)
 
@@ -153,7 +152,7 @@ def test_a_time_paints_the_roads_a_timed_regulation_reaches_by_the_regulations_a
         regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE)), hit_way=np.array([10]), hit_segment=np.array([1]), hit_regulation=np.array([0]), hit_forward=np.full(1, HIT_BOTH_WAYS),
         slot_regulation=np.array([0]), slot_values=np.array([daytime.as_values()], dtype=np.int16))
     network = road_network(_COORDINATES, _SEGMENTS, regulations=regulations)
-    definitions = road_classes({"k": classification({"closed": [fact_is(TRAFFIC_CLOSURE, BICYCLE_PROHIBITED)]})},
+    definitions = road_classes({"k": classification({"closed": [fact_is(RegulationKind.TRAFFIC_CLOSURE.value, BICYCLE_PROHIBITED)]})},
                                map_layers={"k": map_layer()})
 
     def painted(hour: int) -> tuple[tuple[str, ...], dict[str, dict[str, str]]]:

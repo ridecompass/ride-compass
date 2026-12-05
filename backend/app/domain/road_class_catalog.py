@@ -88,8 +88,6 @@ class AvoidanceRowView(StrictModel):
     label: str
     description: str
     default: AvoidanceLevel
-    #: 選べる段（並びは`RoadAvoidanceView.levels`の並び）。
-    levels: list[AvoidanceLevel]
     #: 選べない行（0次ハードフィルタ。いつも`default`の段で、要求の段を読まない）か。
     selectable: bool
 
@@ -156,7 +154,6 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             label=spec.label,
             description=spec.description,
             default="exclude",
-            levels=["exclude"],
             selectable=False,
         )
         for name, spec in ALWAYS_EXCLUDED_RULES.items()
@@ -170,7 +167,6 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             label=row.road_class.label,
             description=row.road_class.description,
             default=row.default_level,
-            levels=sorted(AVOIDANCE_LEVELS, key=multipliers.__getitem__),
             selectable=True,
         )
         for row in avoidance

@@ -14,7 +14,6 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from app.domain.material_catalog import TRAFFIC_CLOSURE
 from app.domain.road_avoidance import AvoidanceLevel, resolve_road_avoidance, road_avoidance_masks
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, RoadClassDefinitions, class_columns
 from app.domain.search_materials import ColumnsOrEmpty
@@ -66,7 +65,7 @@ def test_a_closure_excludes_its_edges_only_while_a_slot_for_bicycles_is_active(k
 def test_a_map_layer_reading_a_timed_fact_takes_the_value_of_the_interval():
     """管理DBの地図の線の層の区分が時刻で変わる事実を読むなら、規制の当たった区間の層の値はその時間帯の値になる（ルートの区間の帯が
     読む）。規制の当たらない区間は道路網の値のまま（None）。"""
-    closed = road_classes({"closed": classification({"closed": [fact_is(TRAFFIC_CLOSURE, BICYCLE_PROHIBITED)]})},
+    closed = road_classes({"closed": classification({"closed": [fact_is(RegulationKind.TRAFFIC_CLOSURE.value, BICYCLE_PROHIBITED)]})},
                           map_layers={"closed": map_layer()})
 
     judgement = _regulations(closed).judge(_at(9), _at(10))
