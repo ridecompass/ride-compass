@@ -50,8 +50,8 @@ import math
 import statistics
 import time
 from collections import defaultdict
-from collections.abc import Callable, Sequence
-from dataclasses import astuple
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import astuple, dataclass
 from typing import cast
 
 import asyncpg
@@ -95,8 +95,6 @@ _READ_SQL = (f"SELECT regulation_id, kind AS code, slots::text AS slots, shape, 
 
 #: 向きを持つ規制の走れる向きを OSM と比べた数の並び（`_OSM_COMPARE_SQL`の`same`が真なら0番、偽なら1番）。
 _OSM_DIRECTION_MEASURES = (MatchingMeasure.OSM_SAME_WAYS, MatchingMeasure.OSM_OPPOSITE_WAYS)
-#: 規制1件を写した結果（どこかへ写せたか, 形のずれ（m。線は写した線の形のずれ、点は区間までの距離。面には無い））。
-type _Found = tuple[bool, float | None]
 _APPROACH_MEASURES = (MatchingMeasure.NO_EDGE, MatchingMeasure.NO_JUNCTION, MatchingMeasure.NO_APPROACH)
 #: 交差点の手前の点の規制の、当たる場所ごとの履歴の数える物（写せない理由）。
 _JUNCTION_MEASURES: dict[RegulationPlace, tuple[MatchingMeasure, ...]] = {
@@ -104,11 +102,46 @@ _JUNCTION_MEASURES: dict[RegulationPlace, tuple[MatchingMeasure, ...]] = {
                            MatchingMeasure.NO_PROHIBITED_EXIT),
     RegulationPlace.EDGE_END: _APPROACH_MEASURES,
 }
-#: 交差点の手前の点の規制の当たり（入る区間の道・区間の番号, 規制, 入る区間を交差点へ向かって通る向きが形の向きか, 出る区間の
-#: 道・区間の番号（曲がる所だけ））。
-type _JunctionHit = tuple[int, int, str, bool, int | None, int | None]
-#: 交差点の手前の点の規制1件を写した結果（当たり（写せなければ空）, 履歴の数える物）。
-type _JunctionFound = tuple[list[_JunctionHit], list[MatchingMeasure]]
+#: 規制の当たりの行（`edge_traffic_regulations`の区間の道・区間の番号, 規制, 効く向き, 出る区間の道・区間の番号）。種類と当たる場所は
+#: 規制の種類の宣言から決まる。
+type _Hit = tuple[int, int, str, bool | None, int | None, int | None]
+type _Rows = Sequence[tuple[asyncpg.Record, RegulationKind]]
+
+
+@dataclass(frozen=True)
+class _Outcome:
+    """規制1件を写した結果。当たりが空なら、どこへも写せなかった。"""
+
+    hits: list[_Hit]
+    #: 写した線の形のずれ（m）。線のほかには無い。
+    deviation_m: float | None = None
+    #: 写せなかった理由（履歴の数える物）。
+    measures: tuple[MatchingMeasure, ...] = ()
+
+
+@dataclass(frozen=True)
+class _Context:
+    """写し方が共通に読むもの。"""
+
+    conn: asyncpg.Connection
+    params: MatchParams
+    edge_share: float
+    #: 規制地点に一番近い区間を引く写し方の規制 → 引けた区間（`_POINT_HITS_SQL`の行。引けなければ無い）。
+    nearest: dict[str, asyncpg.Record]
+
+
+@dataclass(frozen=True)
+class _Mapping:
+    """写し方（当たる場所と配布の形の組）。"""
+
+    #: 写し方の規制（行と種類）を、同じ並びの結果へ写す。
+    match: Callable[[_Context, _Rows], Awaitable[list[_Outcome]]]
+    #: 規制地点に一番近い区間を引いてから写すか。
+    nearest: bool
+    #: 両向きに効く当たりを、上下線の反対側の区間へも足すか。
+    opposite: bool
+    #: ログで当たりの行を数える名前。
+    name: str
 
 #: 前の作り直しまでの行を残す履歴の表。
 _HISTORY_TABLES = ("regulation_matching_runs", "regulation_matching_counts")
@@ -142,18 +175,17 @@ WHERE p.regulation_id = ANY($1::text[]) AND e.distance <= $2
                   WHERE w.geom && ST_Expand(p.geom, $3) AND ST_Distance(w.geom::geography, p.geom::geography) < e.distance)
 """
 
-#: 線・点の規制が当たる区間と効く向き（`edge_traffic_regulations.forward`）。上下線の反対側の区間もここへ足してから、当たりの表へ写す。
+#: 上下線の反対側へも足す写し方の当たる区間と効く向き（`edge_traffic_regulations.forward`）。反対側の区間もここへ足してから、
+#: 当たりの表へ写す。
 _LINE_HITS_TABLE = """
 CREATE TEMP TABLE _line_hits (osm_way_id bigint, segment_index smallint, regulation_id text, forward boolean,
                               PRIMARY KEY (osm_way_id, segment_index, regulation_id)) ON COMMIT DROP
 """
 
 #: 面の規制（`_area_regulations`）が当たる区間。`$1`は長さの割合。面と区間の長さは地上の m で比べる。
-_AREA_HITS_SQL = f"""
-INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place)
-SELECT DISTINCT e.osm_way_id, e.segment_index, a.regulation_id, t.kind, '{RegulationPlace.EDGE.value}'
+_AREA_HITS_SQL = """
+SELECT DISTINCT e.osm_way_id, e.segment_index, a.regulation_id
 FROM _area_regulations a
-JOIN traffic_regulations t USING (regulation_id)
 JOIN road_edges e ON e.geom && a.geom
 WHERE ST_Length(ST_Intersection(e.geom, a.geom)::geography) >= $1 * e.distance_m
 """
@@ -256,45 +288,106 @@ def _line_hits(match: Match, line_m: float, lengths: dict[tuple[int, int], float
     return {edge: forward for edge, forward in hit.items() if edge not in both}
 
 
-def _entry_hits(regulation_id: str, approach: Approach) -> list[_JunctionHit]:
+def _entry_hits(regulation_id: str, approach: Approach) -> list[_Hit]:
     return [(*cast(tuple[int, int], entry.segment.key), regulation_id, not entry.leaves_along, None, None) for entry in approach.entries]
 
 
-async def _match_junction_cell(conn: asyncpg.Connection, signs: Sequence[tuple[asyncpg.Record, RegulationPlace]],
-                               on_network: set[str]) -> list[_JunctionFound]:
-    """升目の交差点の手前の点の規制（行と当たる場所）ごとの、写した結果。`on_network`は一番近い道を引けた規制。"""
-    points = [shapely.from_wkb(row["wkb"]) for row, _ in signs]
-    segments, _, _, local = await _local_edges(conn, points, JUNCTION_SEARCH_M + _READ_PAD_M)
-    junctions = Junctions.of(segments)
-    found: list[_JunctionFound] = []
-    for (row, place), point in zip(signs, points, strict=True):
-        [location] = local(point)
-        if row["regulation_id"] not in on_network:
-            found.append(([], [MatchingMeasure.NO_EDGE]))
-            continue
-        aheads, exits = (local(shapely.MultiPoint(jartic_points(row[column]))) for column in ("approach", "exits"))
-        if place is RegulationPlace.EDGE_END:
-            approach = guarded_junction(location, aheads, junctions, behind=True)
-            found.append(([], [approach]) if isinstance(approach, MatchingMeasure) else
-                         (_entry_hits(row["regulation_id"], approach), []))
-            continue
-        turn = match_turn(location, aheads, exits, junctions)
-        if isinstance(turn, MatchingMeasure):
-            found.append(([], [turn]))
-            continue
-        [entry] = turn.approach.entries
-        hits = {(*cast(tuple[int, int], entry.segment.key), row["regulation_id"], not entry.leaves_along,
-                 *cast(tuple[int, int], arm.segment.key)) for arm in turn.prohibited}
-        found.append((sorted(hits), []))
-    return found
+async def _by_cell(rows: _Rows, geoms: dict[int, shapely.Geometry],
+                   match_cell: Callable[[list[int]], Awaitable[list[_Outcome]]]) -> list[_Outcome]:
+    """規制（`rows`の番号 → 形`geoms`）を升目ごとに`match_cell`で写した結果を、`rows`の並びにする。形の無い規制は写せない。"""
+    outcomes = [_Outcome([])] * len(rows)
+    for numbers in _cells(geoms).values():
+        for number, outcome in zip(numbers, await match_cell(numbers), strict=True):
+            outcomes[number] = outcome
+    return outcomes
 
 
-def _both_ways_closed(hits: Sequence[tuple[int, int, str, bool | None]],
-                      slots: dict[str, list[RegulationSlot]]) -> tuple[int, int]:
-    """当たり`hits`（区間・規制・効く向き）のうち、同じ区間の逆の向きに当たった規制の組で、条件の組`slots`（規制→組）が
+async def _match_lines(context: _Context, rows: _Rows) -> list[_Outcome]:
+    """線の規制を区間の並びへ写す。走れる向きの読めない向きを持つ線は写さない。"""
+    lines: dict[int, tuple[shapely.Geometry, bool]] = {}
+    for number, (row, kind) in enumerate(rows):
+        directed = kind in DIRECTED_REGULATION_KINDS
+        if directed and row["travel_along"] is None:
+            continue
+        geom = shapely.from_wkb(row["wkb"])
+        lines[number] = (shapely.reverse(geom) if directed and not row["travel_along"] else geom, directed)
+
+    async def match_cell(numbers: list[int]) -> list[_Outcome]:
+        found, lengths = await _match_cell(context.conn, [lines[n] for n in numbers], context.params)
+        outcomes = []
+        for number, (match, line_m) in zip(numbers, found, strict=True):
+            hit = _line_hits(match, line_m, lengths, context.edge_share)
+            outcomes.append(_Outcome([(*edge, rows[number][0]["regulation_id"], forward, None, None) for edge, forward in hit.items()],
+                                     match.deviation_m))
+        return outcomes
+
+    return await _by_cell(rows, {n: geom for n, (geom, _) in lines.items()}, match_cell)
+
+
+async def _match_points(context: _Context, rows: _Rows) -> list[_Outcome]:
+    """区間に当たる点の規制を、一番近い区間へ当てる。"""
+    return [_Outcome([(hit["osm_way_id"], hit["segment_index"], hit["regulation_id"], None, None, None)]
+                     if (hit := context.nearest.get(row["regulation_id"])) else [])
+            for row, _ in rows]
+
+
+async def _match_areas(context: _Context, rows: _Rows) -> list[_Outcome]:
+    """面の規制を、長さの割合以上が面の中にある区間へ当てる。"""
+    async with context.conn.transaction():
+        await context.conn.execute(
+            f"CREATE TEMP TABLE _area_regulations ON COMMIT DROP AS SELECT r.regulation_id, r.geom"
+            f" FROM {JARTIC_REGULATIONS_SOURCE_SQL} r WHERE r.regulation_id = ANY($1::text[])",
+            [row["regulation_id"] for row, _ in rows])
+        await context.conn.execute("CREATE INDEX ON _area_regulations USING GIST (geom)")
+        await context.conn.execute("ANALYZE _area_regulations")
+        hits: dict[str, list[_Hit]] = defaultdict(list)
+        for hit in await context.conn.fetch(_AREA_HITS_SQL, context.edge_share):
+            hits[hit["regulation_id"]].append((hit["osm_way_id"], hit["segment_index"], hit["regulation_id"], None, None, None))
+    return [_Outcome(hits[row["regulation_id"]]) for row, _ in rows]
+
+
+async def _match_junction_signs(context: _Context, rows: _Rows) -> list[_Outcome]:
+    """交差点の手前の点の規制を、規制地点の守る交差点へ写す。一番近い区間を引けなかった規制は写さない。"""
+    points = [shapely.from_wkb(row["wkb"]) for row, _ in rows]
+
+    async def match_cell(numbers: list[int]) -> list[_Outcome]:
+        segments, _, _, local = await _local_edges(context.conn, [points[n] for n in numbers], JUNCTION_SEARCH_M + _READ_PAD_M)
+        junctions = Junctions.of(segments)
+        return [_match_junction_sign(rows[n][0], rows[n][1], points[n], junctions, local, context.nearest) for n in numbers]
+
+    return await _by_cell(rows, dict(enumerate(points)), match_cell)
+
+
+def _match_junction_sign(row: asyncpg.Record, kind: RegulationKind, point: shapely.Geometry, junctions: Junctions,
+                         local: _Local, nearest: dict[str, asyncpg.Record]) -> _Outcome:
+    if row["regulation_id"] not in nearest:
+        return _Outcome([], measures=(MatchingMeasure.NO_EDGE,))
+    [location] = local(point)
+    aheads, exits = (local(shapely.MultiPoint(jartic_points(row[column]))) for column in ("approach", "exits"))
+    if REGULATION_SPECS[kind].place is RegulationPlace.EDGE_END:
+        approach = guarded_junction(location, aheads, junctions, behind=True)
+        return (_Outcome([], measures=(approach,)) if isinstance(approach, MatchingMeasure)
+                else _Outcome(_entry_hits(row["regulation_id"], approach)))
+    turn = match_turn(location, aheads, exits, junctions)
+    if isinstance(turn, MatchingMeasure):
+        return _Outcome([], measures=(turn,))
+    [entry] = turn.approach.entries
+    return _Outcome(sorted({(*cast(tuple[int, int], entry.segment.key), row["regulation_id"], not entry.leaves_along,
+                             *cast(tuple[int, int], arm.segment.key)) for arm in turn.prohibited}))
+
+
+_JUNCTION_SIGNS = _Mapping(_match_junction_signs, nearest=True, opposite=False, name="交差点の手前")
+#: 区間に当たる規制の、配布の形ごとの写し方。
+_EDGE_MAPPINGS = {RegulationShape.LINE: _Mapping(_match_lines, nearest=False, opposite=True, name="線"),
+                  RegulationShape.POINT: _Mapping(_match_points, nearest=True, opposite=True, name="点"),
+                  RegulationShape.AREA: _Mapping(_match_areas, nearest=False, opposite=False, name="面")}
+
+
+def _both_ways_closed(hits: Sequence[_Hit], slots: dict[str, list[RegulationSlot]]) -> tuple[int, int]:
+    """区間に当たる当たり`hits`のうち、同じ区間の逆の向きに当たった規制の組で、条件の組`slots`（規制→組）が
     どこかの同じ時刻にどちらも自転車に効くもの（`domain/traffic_regulation.py: bicycles_together`）の、区間の数と規制の組の数。"""
     by_edge: dict[tuple[int, int], tuple[set[str], set[str]]] = defaultdict(lambda: (set(), set()))
-    for way, segment, regulation_id, forward in hits:
+    for way, segment, regulation_id, forward, *_ in hits:
         if forward is not None:
             by_edge[(way, segment)][0 if forward else 1].add(regulation_id)
     together: dict[tuple[str, str], bool] = {}
@@ -318,23 +411,22 @@ def _quantiles(values: Sequence[float]) -> tuple[float | None, float | None]:
     return deciles[4], deciles[8]
 
 
-def _history_rows(revision: int, groups: dict[tuple[str, str], list[_Found]]) -> list[tuple]:
-    """都道府県・種類ごとの、写そうとした規制の数・写せなかった規制の数・線の形のずれの中央値と90%点（m）。"""
-    return [(revision, prefecture, kind, len(found), sum(not hit for hit, _ in found),
-             *_quantiles([deviation for hit, deviation in found if hit and deviation is not None]))
+def _history_rows(revision: int, groups: dict[tuple[str, str], list[_Outcome]]) -> list[tuple]:
+    """都道府県・種類ごとの、写そうとした規制の数・写せなかった規制の数・写せた線の形のずれの中央値と90%点（m）。"""
+    return [(revision, prefecture, kind, len(found), sum(not outcome.hits for outcome in found),
+             *_quantiles([outcome.deviation_m for outcome in found if outcome.hits and outcome.deviation_m is not None]))
             for (prefecture, kind), found in sorted(groups.items())]
 
 
-def _count_rows(revision: int, groups: dict[tuple[str, str], list[_Found]],
-                compared: dict[tuple[str, str], list[int]], measured: dict[tuple[str, str], list[MatchingMeasure]]
+def _count_rows(revision: int, groups: dict[tuple[str, str], list[_Outcome]], compared: dict[tuple[str, str], list[int]]
                 ) -> list[tuple]:
     """都道府県ごとの、区間の向きを持つ種類の走れる向きが OSM と同じ・逆の規制と道の組の数と、交差点の手前の点の種類の数える物
     （`_JUNCTION_MEASURES`）ごとの規制の数（無ければ0）。"""
     return [*((revision, prefecture, kind, measure.value, compared.get((prefecture, kind), [0, 0])[i])
               for prefecture, kind in sorted(groups) if kind in DIRECTED_REGULATION_KINDS
               for i, measure in enumerate(_OSM_DIRECTION_MEASURES)),
-            *((revision, prefecture, kind, measure.value, measured.get((prefecture, kind), []).count(measure))
-              for prefecture, kind in sorted(groups)
+            *((revision, prefecture, kind, measure.value, sum(outcome.measures.count(measure) for outcome in found))
+              for (prefecture, kind), found in sorted(groups.items())
               for measure in _JUNCTION_MEASURES.get(REGULATION_SPECS[RegulationKind(kind)].place, ()))]
 
 
@@ -352,56 +444,31 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
     regulations = [row for row in read if row["shape"] in REGULATION_SPECS[REGULATION_KIND_CODES[row["code"]]].shapes]
     if len(regulations) < len(read):
         logger.warning("種類の宣言の形に無い交通規制 %d件は写していません（取り直すと取込が採らない）", len(read) - len(regulations))
-    kinds = [REGULATION_KIND_CODES[row["code"]] for row in regulations]
+    rows = [(row, REGULATION_KIND_CODES[row["code"]]) for row in regulations]
+    kinds = [kind for _, kind in rows]
+    kind_of = {row["regulation_id"]: kind for row, kind in rows}
     regulation_slot_values = {row["regulation_id"]: regulation_slots(row["slots"]) for row in regulations}
     slots = [(regulation_id, number, *astuple(slot))
              for regulation_id, values in regulation_slot_values.items() for number, slot in enumerate(values, start=1)]
-    params = MatchParams(match_radius_m, match_step_m, match_sigma_m, match_beta_m)
-    groups: dict[tuple[str, str], list[_Found]] = defaultdict(list)
-    lines: dict[int, tuple[shapely.Geometry, bool]] = {}
-    signs: dict[int, shapely.Geometry] = {}
-    for number, (row, kind) in enumerate(zip(regulations, kinds, strict=True)):
-        if REGULATION_SPECS[kind].place in _JUNCTION_MEASURES:
-            signs[number] = shapely.from_wkb(row["wkb"])
-            continue
-        if row["shape"] != RegulationShape.LINE:
-            continue
-        directed = kind in DIRECTED_REGULATION_KINDS
-        if directed and row["travel_along"] is None:
-            groups[(row["prefecture"], kind.value)].append((False, None))
-            continue
-        geom = shapely.from_wkb(row["wkb"])
-        lines[number] = (shapely.reverse(geom) if directed and not row["travel_along"] else geom, directed)
-    hits: list[tuple[int, int, str, bool | None]] = []
-    for numbers in _cells({n: geom for n, (geom, _) in lines.items()}).values():
-        found, lengths = await _match_cell(conn, [lines[n] for n in numbers], params)
-        for number, (match, line_m) in zip(numbers, found, strict=True):
-            row = regulations[number]
-            hit = _line_hits(match, line_m, lengths, edge_share)
-            hits.extend((*edge, row["regulation_id"], forward) for edge, forward in hit.items())
-            groups[(row["prefecture"], kinds[number].value)].append((bool(hit), match.deviation_m if hit else None))
-    points = [(row, kind) for row, kind in zip(regulations, kinds, strict=True)
-              if row["shape"] == RegulationShape.POINT and REGULATION_SPECS[kind].place is RegulationPlace.EDGE]
-    signed = [row["regulation_id"] for row, kind in zip(regulations, kinds, strict=True)
-              if REGULATION_SPECS[kind].place in _JUNCTION_MEASURES]
+    # 交差点の手前に当たる種類は形によらず規制地点から写し、区間に当たる種類は配布の形で写し方を分ける。
+    mappings = [_JUNCTION_SIGNS if REGULATION_SPECS[kind].place in _JUNCTION_MEASURES else _EDGE_MAPPINGS[RegulationShape(row["shape"])]
+                for row, kind in rows]
     nearest = {hit["regulation_id"]: hit for hit in await conn.fetch(
-        _POINT_HITS_SQL, [*(row["regulation_id"] for row, _ in points), *signed], match_radius_m,
-        degrees_covering_m(match_radius_m))}
-    point_hits = {regulation_id: nearest[regulation_id] for regulation_id in (row["regulation_id"] for row, _ in points)
-                  if regulation_id in nearest}
-    on_network = {regulation_id for regulation_id in signed if regulation_id in nearest}
-    for row, kind in points:
-        groups[(row["prefecture"], kind.value)].append((row["regulation_id"] in point_hits, None))
-    hits.extend((hit["osm_way_id"], hit["segment_index"], hit["regulation_id"], None) for hit in point_hits.values())
-    junction_hits: list[_JunctionHit] = []
-    measured: dict[tuple[str, str], list[MatchingMeasure]] = defaultdict(list)
-    for numbers in _cells(signs).values():
-        cell = [(regulations[n], REGULATION_SPECS[kinds[n]].place) for n in numbers]
-        for number, (entries, measures) in zip(numbers, await _match_junction_cell(conn, cell, on_network), strict=True):
-            key = (regulations[number]["prefecture"], kinds[number].value)
-            groups[key].append((bool(entries), None))
-            measured[key].extend(measures)
-            junction_hits.extend(entries)
+        _POINT_HITS_SQL, [row["regulation_id"] for (row, _), mapping in zip(rows, mappings, strict=True) if mapping.nearest],
+        match_radius_m, degrees_covering_m(match_radius_m))}
+    context = _Context(conn, MatchParams(match_radius_m, match_step_m, match_sigma_m, match_beta_m), edge_share, nearest)
+    outcomes = [_Outcome([])] * len(rows)
+    hit_rows: dict[str, int] = {}
+    for mapping in dict.fromkeys(mappings):
+        numbers = [number for number, of in enumerate(mappings) if of is mapping]
+        for number, outcome in zip(numbers, await mapping.match(context, [rows[n] for n in numbers]), strict=True):
+            outcomes[number] = outcome
+        hit_rows[mapping.name] = sum(len(outcomes[n].hits) for n in numbers)
+    opposable = [hit for mapping, outcome in zip(mappings, outcomes, strict=True) if mapping.opposite for hit in outcome.hits]
+    others = [hit for mapping, outcome in zip(mappings, outcomes, strict=True) if not mapping.opposite for hit in outcome.hits]
+    groups: dict[tuple[str, str], list[_Outcome]] = defaultdict(list)
+    for (row, kind), outcome in zip(rows, outcomes, strict=True):
+        groups[(row["prefecture"], kind.value)].append(outcome)
     matched_at = time.perf_counter()
     revision = await conn.fetchval("SELECT revision FROM derived_data_meta") + 1
     async with conn.transaction():
@@ -421,15 +488,14 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
             logger.warning("交通規制が1件も取り込まれていません")
             return
         await conn.copy_records_to_table(
-            "traffic_regulations",
-            records=[(row["regulation_id"], kind.value, row["shape"]) for row, kind in zip(regulations, kinds)],
+            "traffic_regulations", records=[(row["regulation_id"], kind.value, row["shape"]) for row, kind in rows],
             columns=["regulation_id", "kind", "shape"])
         await conn.copy_records_to_table("traffic_regulation_slots", records=slots,
                                          columns=["regulation_id", "slot", *SLOT_FIELDS])
         await conn.execute(_LINE_HITS_TABLE)
-        await conn.copy_records_to_table("_line_hits", records=sorted(hits, key=lambda hit: (hit[0], hit[1], hit[2])),
+        await conn.copy_records_to_table("_line_hits", records=[hit[:4] for hit in sorted(opposable, key=lambda hit: (hit[0], hit[1], hit[2]))],
                                          columns=["osm_way_id", "segment_index", "regulation_id", "forward"])
-        prefecture_kind = {row["regulation_id"]: (row["prefecture"], kind.value) for row, kind in zip(regulations, kinds)}
+        prefecture_kind = {row["regulation_id"]: (row["prefecture"], kind.value) for row, kind in rows}
         compared: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
         for pair in await conn.fetch(_OSM_COMPARE_SQL):
             compared[prefecture_kind[pair["regulation_id"]]][0 if pair["same"] else 1] += 1  # `_OSM_DIRECTION_MEASURES`の並び
@@ -439,43 +505,31 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
         opposite = affected_rows(await conn.execute(_opposite_sql(named_gap_m, geometric_gap_m, bearing_tolerance_deg)))
         await conn.execute(
             "INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place, forward)"
-            f" SELECT h.osm_way_id, h.segment_index, h.regulation_id, t.kind, '{RegulationPlace.EDGE.value}', h.forward"
-            " FROM _line_hits h JOIN traffic_regulations t USING (regulation_id)")
+            " SELECT h.osm_way_id, h.segment_index, h.regulation_id, t.kind, k.place, h.forward"
+            " FROM _line_hits h JOIN traffic_regulations t USING (regulation_id) JOIN traffic_regulation_kinds k USING (kind)")
         await conn.copy_records_to_table(
             "edge_traffic_regulations",
-            records=[(way, segment, regulation_id, kind, REGULATION_SPECS[RegulationKind(kind)].place.value, forward,
-                      exit_way, exit_segment)
-                     for way, segment, regulation_id, forward, exit_way, exit_segment in junction_hits
-                     for kind in (prefecture_kind[regulation_id][1],)],
+            records=[(way, segment, regulation_id, kind_of[regulation_id].value, REGULATION_SPECS[kind_of[regulation_id]].place.value,
+                      forward, exit_way, exit_segment)
+                     for way, segment, regulation_id, forward, exit_way, exit_segment in others],
             columns=["osm_way_id", "segment_index", "regulation_id", "kind", "place", "forward", "exit_osm_way_id",
                      "exit_segment_index"])
-        await conn.execute(
-            f"CREATE TEMP TABLE _area_regulations ON COMMIT DROP AS SELECT r.regulation_id, r.geom"
-            f" FROM {JARTIC_REGULATIONS_SOURCE_SQL} r WHERE r.regulation_id = ANY($1::text[])",
-            [row["regulation_id"] for row in regulations if row["shape"] == RegulationShape.AREA])
-        await conn.execute("CREATE INDEX ON _area_regulations USING GIST (geom)")
-        await conn.execute("ANALYZE _area_regulations")
-        areas = affected_rows(await conn.execute(_AREA_HITS_SQL, edge_share))
-        area_hit = {row["regulation_id"] for row in await conn.fetch(
-            "SELECT DISTINCT regulation_id FROM edge_traffic_regulations WHERE regulation_id IN (SELECT regulation_id FROM _area_regulations)")}
-        for row, kind in zip(regulations, kinds):
-            if row["shape"] == RegulationShape.AREA:
-                groups[(row["prefecture"], kind.value)].append((row["regulation_id"] in area_hit, None))
         await conn.copy_records_to_table("regulation_matching_runs", records=_history_rows(revision, groups), columns=[
             "revision", "prefecture", "kind", "regulations", "unmatched", "deviation_p50_m", "deviation_p90_m"])
-        await conn.copy_records_to_table("regulation_matching_counts", records=_count_rows(revision, groups, compared, measured),
+        await conn.copy_records_to_table("regulation_matching_counts", records=_count_rows(revision, groups, compared),
                                          columns=["revision", "prefecture", "kind", "measure", "count"])
     reversed_prefectures = {key: counts for key, counts in sorted(compared.items()) if counts[1] > counts[0]}
     if reversed_prefectures:
         logger.warning("向きを持つ規制の走れる向きが、OSM の一方通行の向きと逆の道の方が多い都道府県・種類 %s"
                        "（[同じ, 逆]の規制と道の組の数）", reversed_prefectures)
-    closed_edges, closed_pairs = _both_ways_closed(hits, regulation_slot_values)
+    closed_edges, closed_pairs = _both_ways_closed(
+        [hit for hit, kind in ((hit, kind_of[hit[2]]) for outcome in outcomes for hit in outcome.hits)
+         if REGULATION_SPECS[kind].place is RegulationPlace.EDGE], regulation_slot_values)
     if closed_edges:
         logger.warning("同じ時刻に両向きとも自転車が通れなくなる区間 %d（逆の向きに当たった規制の組 %d）", closed_edges, closed_pairs)
     by_kind = {kind.value: kinds.count(kind) for kind in dict.fromkeys(REGULATION_KIND_CODES.values())}
-    logger.info("交通規制: %d件（種類ごと %s。条件の組 %d・うち自転車も対象 %d）。写そうとした %d件のうち写せなかった %d件。"
-                "区間へ当てた行: 線・点 %d（うち向きを持つ %d・上下線の反対側 %d）・面 %d・交差点の手前 %d / 照合 %.1f秒・計 %.1f秒",
+    logger.info("交通規制: %d件（種類ごと %s。条件の組 %d・うち自転車も対象 %d）。写せなかった %d件。"
+                "区間へ当てた行: 写し方ごと %s（ほかに上下線の反対側 %d。線・点のうち向きを持つ %d） / 照合 %.1f秒・計 %.1f秒",
                 len(regulations), by_kind, len(slots), sum(slot[2] for slot in slots),
-                sum(len(found) for found in groups.values()),
-                sum(not hit for found in groups.values() for hit, _ in found), len(hits) + opposite,
-                sum(hit[3] is not None for hit in hits), opposite, areas, len(junction_hits), matched_at - started, time.perf_counter() - started)
+                sum(not outcome.hits for outcome in outcomes), hit_rows, opposite,
+                sum(hit[3] is not None for hit in opposable), matched_at - started, time.perf_counter() - started)
