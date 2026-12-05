@@ -284,8 +284,8 @@ def _closure(tags: Mapping[str, str]) -> tuple[OsmRegulation | None, bool]:
     if closed_always:
         if not allowing:
             return OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, ()), False
-        slots = _excepting(allowing)
-        return OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, slots if slots is not None else ()), slots is None
+        excepted = _excepting(allowing)
+        return OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, excepted if excepted is not None else ()), excepted is None
     if not closing:
         return None, False
     if allowing:

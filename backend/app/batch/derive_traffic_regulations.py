@@ -458,7 +458,9 @@ FROM _osm_stops s JOIN traffic_regulations r ON r.regulation_id = 'osm-node-' ||
 
 async def _write_osm(conn: asyncpg.Connection) -> tuple[dict[str, int], int, int]:
     """OSM のタグから規制を作って書く。種類ごとの規制の数・読めなかった時間帯つきの値の数・当てなかった一時停止の点の数。"""
-    regulations, slots, way_hits = [], [], []
+    regulations: list[tuple[str, str, str, str]] = []
+    slots: list[tuple[object, ...]] = []
+    way_hits: list[tuple[str, int, str, bool | None]] = []
     unreadable = 0
     for row in await conn.fetch(_OSM_WAYS_SQL):
         built, failed = way_regulations(json.loads(row["tags"]), row["direction"])
