@@ -56,7 +56,7 @@ import logging
 import math
 import statistics
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import astuple, dataclass
 from typing import cast
@@ -71,7 +71,7 @@ from app.domain import divided_carriageway as dc
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m
 from app.domain.map_matching import LocalNetwork, Match, MatchParams, Segment
 from app.domain.turn_regulation_matching import JUNCTION_SEARCH_M, Approach, Junctions, guarded_junction, match_turn
-from app.domain.traffic import DIRECTION_BACKWARD, VEHICLE_DIRECTION_RULES, one_way_sql, travel_allowed
+from app.domain.traffic import DIRECTION_BACKWARD, VEHICLE_DIRECTION_RULES, highway_rank_sql, one_way_sql, travel_allowed
 from app.domain.osm_regulations import READ_KEYS, way_regulations
 from app.domain.traffic_regulation import (
     DIRECTED_REGULATION_KINDS,
@@ -93,6 +93,7 @@ from app.infrastructure.source_models import (
     WAYS_SOURCE_SQL,
     jartic_points,
     nodes_lookup_sql,
+    ways_lookup_sql,
     regulation_slots,
 )
 
@@ -413,66 +414,115 @@ def _both_ways_closed(hits: Sequence[_Hit], slots: dict[str, list[RegulationSlot
     return edges, sum(together.values())
 
 
-#: OSM の規制を作るかもしれない道（規制を作るタグのどれかを持つ道路網の道）と、物理の通行方向。
+_READ_KEYS_SQL = f"ARRAY[{', '.join(f"'{key}'" for key in READ_KEYS)}]"
+
+#: OSM の規制を作るかもしれない道（規制を作るタグのどれかを持つ道路網の道）と、物理の通行方向・タグの通行方向。タグは`READ_KEYS`の
+#: 値だけを、前後の空白を落とした小文字で渡す（タグの通行方向の引き当てと同じ正規化）。
 _OSM_WAYS_SQL = f"""
-SELECT w.osm_way_id, w.tags::text AS tags, d.direction
-FROM {WAYS_SOURCE_SQL} w JOIN way_directions d USING (osm_way_id)
-WHERE w.tags ?| ARRAY[{", ".join(f"'{key}'" for key in READ_KEYS)}]
+WITH o AS MATERIALIZED (
+  SELECT w.osm_way_id AS id, w.tags, d.direction AS physical
+  FROM {WAYS_SOURCE_SQL} w JOIN way_directions d USING (osm_way_id)
+  WHERE w.tags ?| {_READ_KEYS_SQL}
+)
+SELECT o.id AS osm_way_id, o.physical, t.direction AS tagged,
+       (SELECT jsonb_object_agg(key, lower(btrim(value))) FROM jsonb_each_text(o.tags)
+        WHERE key = ANY({_READ_KEYS_SQL}))::text AS tags
+FROM o JOIN ({direction_sql("SELECT id, tags FROM o")}) t USING (id)
 """
 
-#: OSM の道の規制を、道の全区間へ当てる（区間に当たる種類なので当たる場所は`edge`）。
-_OSM_WAY_HITS_SQL = f"""
+#: OSM の道の規制を、道の全区間へ当てる。
+_OSM_WAY_HITS_SQL = """
 INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place, forward)
-SELECT e.osm_way_id, e.segment_index, r.regulation_id, r.kind, '{RegulationPlace.EDGE.value}', r.forward
-FROM _osm_way_regulations r JOIN road_edges e USING (osm_way_id)
+SELECT e.osm_way_id, e.segment_index, r.regulation_id, r.kind, k.place, r.forward
+FROM _osm_way_regulations r JOIN road_edges e USING (osm_way_id) JOIN traffic_regulation_kinds k USING (kind)
 """
 
-#: 一時停止の点が乗る区間と、点に着く向き（`forward`。区間の形の向きに通って点に着くなら真）。区間の端に乗る点は`at_end`。
+#: 一時停止の点が乗る区間ごとに、その区間を点へ向かって通る向き（`forward`。区間の形の向きに通って点に着くなら真）と、止まる
+#: 入り口か（`kept`）。止まる入り口の決め方は OSM の定め（https://wiki.openstreetmap.org/wiki/Tag:highway%3Dstop・
+#: https://wiki.openstreetmap.org/wiki/Key:stop）に従う:
+#: - 区間の途中の点: その区間。向きは`direction`の向き（無ければ近い方の端へ向かう向き）。
+#: - 区間の端の点で、端が2つ以下（道のつなぎ目・行き止まり）: `direction`の向きに点へ着く区間がちょうど1つならそれ（2本の道の
+#:   描いた向きが逆なら、どちらの道の向きかが決まらない）。
+#: - 区間の端の点の`stop=all`: 点へ入る全部の区間。交差点の点の`stop=minor`: 点へ入る区間のうち、階級（`domain/traffic.py:
+#:   HIGHWAY_RANK`）が一番高い道より低い道の区間。
+#: - ほかの区間の端の点（交差点の点に入り口を書かない点等）: 止まる入り口が決まらないので当てない。
 _OSM_STOP_TOUCHES_SQL = f"""
 CREATE TEMP TABLE _osm_stops ON COMMIT DROP AS
 WITH s AS (
-    SELECT nk.osm_node_id, n.geom, lower(btrim(n.tags->>'direction')) AS direction
+    SELECT nk.osm_node_id, n.geom, lower(btrim(n.tags->>'direction')) AS direction, lower(btrim(n.tags->>'stop')) AS stop
     FROM node_kinds nk JOIN LATERAL {nodes_lookup_sql("nk.osm_node_id")} n ON true
     WHERE nk.kind = 'stop'
+),
+touch AS (
+    SELECT s.osm_node_id, s.direction, s.stop, e.osm_way_id, e.segment_index,
+           CASE s.osm_node_id WHEN e.to_node_id THEN true WHEN e.from_node_id THEN false END AS arrives_forward,
+           CASE s.direction WHEN 'forward' THEN true WHEN 'backward' THEN false
+                ELSE ST_LineLocatePoint(e.geom, s.geom) >= 0.5 END AS along
+    FROM s JOIN road_edges e ON e.geom && s.geom AND ST_Intersects(e.geom, s.geom)
+),
+ends AS (
+    SELECT t.osm_node_id, t.osm_way_id, t.segment_index, {highway_rank_sql("w.highway")} AS rank
+    FROM touch t JOIN LATERAL {ways_lookup_sql("t.osm_way_id")} w ON true
+    WHERE t.arrives_forward IS NOT NULL
+),
+node AS (
+    SELECT osm_node_id, count(*) AS ends, max(rank) AS top_rank FROM ends GROUP BY 1
+),
+chosen AS (
+    SELECT t.osm_node_id, t.osm_way_id, t.segment_index, coalesce(t.arrives_forward, t.along) AS forward,
+           n.ends <= 2 AND t.direction IN ('forward', 'backward') AS by_direction,
+           CASE
+             WHEN n.ends IS NULL THEN true
+             WHEN t.arrives_forward IS NULL THEN false
+             WHEN n.ends <= 2 AND t.direction IN ('forward', 'backward') THEN t.arrives_forward = (t.direction = 'forward')
+             WHEN t.stop = 'all' THEN true
+             WHEN t.stop = 'minor' AND n.ends > 2 THEN e.rank < n.top_rank
+             ELSE false
+           END AS approach
+    FROM touch t LEFT JOIN node n USING (osm_node_id) LEFT JOIN ends e USING (osm_node_id, osm_way_id, segment_index)
 )
-SELECT s.osm_node_id, e.osm_way_id, e.segment_index, s.osm_node_id IN (e.from_node_id, e.to_node_id) AS at_end,
-       CASE s.direction WHEN 'forward' THEN true WHEN 'backward' THEN false
-            ELSE ST_LineLocatePoint(e.geom, s.geom) >= 0.5 END AS forward
-FROM s JOIN road_edges e ON e.geom && s.geom AND ST_Intersects(e.geom, s.geom)
+SELECT 'osm-node-' || osm_node_id || '-{RegulationKind.STOP.value}' AS regulation_id, osm_way_id, segment_index, forward,
+       approach AND (NOT by_direction OR count(*) FILTER (WHERE approach) OVER (PARTITION BY osm_node_id) = 1) AS kept
+FROM chosen
 """
 
-#: 区間の端に乗らない一時停止の点の規制（区間の終わりに当たる種類）。
+#: 止まる入り口が決まった一時停止の点の規制と、入り口の区間の終わりへの当たり（区間の終わりに当たる種類）。
 _OSM_STOP_REGULATIONS_SQL = f"""
 INSERT INTO traffic_regulations (regulation_id, kind, shape, source)
-SELECT DISTINCT 'osm-node-' || osm_node_id || '-stop', '{RegulationKind.STOP.value}', '{RegulationShape.POINT.value}',
-       '{RegulationSource.OSM.value}'
-FROM _osm_stops s WHERE NOT EXISTS (SELECT 1 FROM _osm_stops t WHERE t.osm_node_id = s.osm_node_id AND t.at_end)
+SELECT DISTINCT regulation_id, '{RegulationKind.STOP.value}', '{RegulationShape.POINT.value}', '{RegulationSource.OSM.value}'
+FROM _osm_stops WHERE kept
 """
 
-_OSM_STOP_HITS_SQL = f"""
+_OSM_STOP_HITS_SQL = """
 INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place, forward)
-SELECT s.osm_way_id, s.segment_index, r.regulation_id, r.kind, '{RegulationPlace.EDGE_END.value}', s.forward
-FROM _osm_stops s JOIN traffic_regulations r ON r.regulation_id = 'osm-node-' || s.osm_node_id || '-stop'
+SELECT s.osm_way_id, s.segment_index, s.regulation_id, r.kind, k.place, s.forward
+FROM _osm_stops s JOIN traffic_regulations r USING (regulation_id) JOIN traffic_regulation_kinds k USING (kind)
+WHERE s.kept
 """
 
 
-async def _write_osm(conn: asyncpg.Connection) -> tuple[dict[str, int], int, int]:
+async def _copy_regulations(conn: asyncpg.Connection, regulations: list[tuple[str, str, str, str]],
+                            slots: list[tuple[object, ...]]) -> None:
+    """規制（ID・種類・形・出どころ）と時間帯の組（ID・組の番号・`SLOT_FIELDS`）を書く。"""
+    await conn.copy_records_to_table("traffic_regulations", records=regulations, columns=["regulation_id", "kind", "shape", "source"])
+    await conn.copy_records_to_table("traffic_regulation_slots", records=slots, columns=["regulation_id", "slot", *SLOT_FIELDS])
+
+
+async def _write_osm(conn: asyncpg.Connection) -> tuple[Counter[str], int, int]:
     """OSM のタグから規制を作って書く。種類ごとの規制の数・読めなかった時間帯つきの値の数・当てなかった一時停止の点の数。"""
     regulations: list[tuple[str, str, str, str]] = []
     slots: list[tuple[object, ...]] = []
     way_hits: list[tuple[str, int, str, bool | None]] = []
     unreadable = 0
     for row in await conn.fetch(_OSM_WAYS_SQL):
-        built, failed = way_regulations(json.loads(row["tags"]), row["direction"])
+        built, failed = way_regulations(json.loads(row["tags"]), row["physical"], row["tagged"])
         unreadable += failed
         for regulation in built:
             regulation_id = f"osm-way-{row['osm_way_id']}-{regulation.kind.value}"
             regulations.append((regulation_id, regulation.kind.value, RegulationShape.LINE.value, RegulationSource.OSM.value))
             slots.extend((regulation_id, number, *astuple(slot)) for number, slot in enumerate(regulation.slots, start=1))
             way_hits.append((regulation_id, row["osm_way_id"], regulation.kind.value, regulation.forward))
-    await conn.copy_records_to_table("traffic_regulations", records=regulations,
-                                     columns=["regulation_id", "kind", "shape", "source"])
-    await conn.copy_records_to_table("traffic_regulation_slots", records=slots, columns=["regulation_id", "slot", *SLOT_FIELDS])
+    await _copy_regulations(conn, regulations, slots)
     await conn.execute("CREATE TEMP TABLE _osm_way_regulations (regulation_id text, osm_way_id bigint, kind text, forward boolean)"
                        " ON COMMIT DROP")
     await conn.copy_records_to_table("_osm_way_regulations", records=way_hits,
@@ -481,9 +531,10 @@ async def _write_osm(conn: asyncpg.Connection) -> tuple[dict[str, int], int, int
     await conn.execute(_OSM_STOP_TOUCHES_SQL)
     stops = affected_rows(await conn.execute(_OSM_STOP_REGULATIONS_SQL))
     await conn.execute(_OSM_STOP_HITS_SQL)
-    skipped = await conn.fetchval("SELECT count(DISTINCT osm_node_id) FROM _osm_stops WHERE at_end")
-    by_kind = {kind: sum(1 for regulation in regulations if regulation[1] == kind) for kind in dict.fromkeys(r[1] for r in regulations)}
-    return {**by_kind, RegulationKind.STOP.value: stops}, unreadable, skipped
+    skipped = await conn.fetchval("SELECT count(*) FROM (SELECT FROM _osm_stops GROUP BY regulation_id HAVING NOT bool_or(kept)) x")
+    by_kind = Counter(kind for _, kind, _, _ in regulations)
+    by_kind[RegulationKind.STOP.value] = stops
+    return by_kind, unreadable, skipped
 
 
 def _quantiles(values: Sequence[float]) -> tuple[float | None, float | None]:
@@ -568,17 +619,13 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
             "traffic_regulation_kinds", records=[(kind.value, spec.place.value, spec.directed) for kind, spec in REGULATION_SPECS.items()],
             columns=["kind", "place", "directed"])
         osm_counts, unreadable, skipped_stops = await _write_osm(conn)
-        logger.info("OSM の交通規制: 種類ごと %s。読めなかった時間帯つきの値 %d。区間の端に乗るので当てなかった一時停止の点 %d",
+        logger.info("OSM の交通規制: 種類ごと %s。読めなかった時間帯つきの値 %d。止まる入り口が決まらず当てなかった一時停止の点 %d",
                     osm_counts, unreadable, skipped_stops)
         if not regulations:
             logger.warning("JARTIC の交通規制が1件も取り込まれていません")
             return
-        await conn.copy_records_to_table(
-            "traffic_regulations", records=[(row["regulation_id"], kind.value, row["shape"], RegulationSource.JARTIC.value)
-                                             for row, kind in rows],
-            columns=["regulation_id", "kind", "shape", "source"])
-        await conn.copy_records_to_table("traffic_regulation_slots", records=slots,
-                                         columns=["regulation_id", "slot", *SLOT_FIELDS])
+        await _copy_regulations(
+            conn, [(row["regulation_id"], kind.value, row["shape"], RegulationSource.JARTIC.value) for row, kind in rows], slots)
         await conn.execute(_LINE_HITS_TABLE)
         await conn.copy_records_to_table("_line_hits", records=[hit[:4] for hit in sorted(opposable, key=lambda hit: (hit[0], hit[1], hit[2]))],
                                          columns=["osm_way_id", "segment_index", "regulation_id", "forward"])

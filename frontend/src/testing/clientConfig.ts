@@ -60,7 +60,7 @@ export const AVOIDANCE_LEVELS: RoadAvoidanceView["levels"] = [
   { key: "exclude", label: "×∞", name: "通らない", color: "#aa0000", color_on_dark: "#ff0000" },
 ];
 
-/** 避け方の行1つ。既定は全部の段を選べる「通る」の行で、見出しは`section`。区分の鍵は`key`の`.`より後（無ければ`key`）。 */
+/** 避け方の行1つ。既定は選べる「通る」の行で、見出しは`section`。区分の鍵は`key`の`.`より後（無ければ`key`）。 */
 export function avoidanceRow(
   key: string,
   section: string,
@@ -74,7 +74,6 @@ export function avoidanceRow(
     label: key,
     description: "",
     default: "pass",
-    levels: ["prefer", "slight_prefer", "pass", "slight_avoid", "avoid", "exclude"],
     selectable: true,
     ...overrides,
   };

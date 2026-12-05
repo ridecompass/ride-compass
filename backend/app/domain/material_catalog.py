@@ -298,12 +298,6 @@ def _regulation_description(kind: RegulationKind, spec: RegulationSpec) -> str:
             + ("走れる向きの逆の向きに通るときだけ値を持ちます。" if spec.directed else ""))
 
 
-#: 交通規制の種類ごとの材料のid（種類と同じ名前）。
-PEDESTRIAN_ROAD = RegulationKind.PEDESTRIAN_ROAD.value
-TRAFFIC_CLOSURE = RegulationKind.TRAFFIC_CLOSURE.value
-ONE_WAY_REGULATION = RegulationKind.ONE_WAY.value
-RAILWAY_CROSSING_CLOSURE = RegulationKind.RAILWAY_CROSSING_CLOSURE.value
-SLOW_PLACE = RegulationKind.SLOW_PLACE.value
 #: 向きを持つ規制の種類の材料のid。値は区間の向きごとに違い、区間（地図のフィーチャー・書き出しの行）の1つの値にならない。
 DIRECTED_REGULATION_MATERIALS = frozenset(kind.value for kind in DIRECTED_REGULATION_KINDS)
 

@@ -108,7 +108,7 @@ export default function HardFilterPanel({
                   key={row.key}
                   label={row.label}
                   description={row.description}
-                  levels={levels.filter(({ key }) => row.levels.includes(key))}
+                  levels={levels}
                   level={levelOf(row)}
                   customized={levelOf(row) !== row.default}
                   onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
@@ -174,7 +174,7 @@ function AvoidanceLevelRow({
   customized: boolean;
   onLevelChange: (level: AvoidanceLevel) => void;
 }) {
-  // 好む側の段を持たない行は、指定なしの段（長い目盛り。色の無い段）が左端に来る。
+  // 左端の段が色を持てば、指定なしの段（長い目盛り。色の無い段）より左に好む側の段がある。
   const prefers = levels[0]?.color != null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1" data-customized={customized}>

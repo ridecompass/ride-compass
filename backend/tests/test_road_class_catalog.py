@@ -117,8 +117,8 @@ def test_legal_rows_lead_under_the_legal_restriction_heading() -> None:
         ), TUNED)
     rows = catalog.avoidance.rows
     prohibited = [row for row in rows if row.section == HARD_FILTER_PROPERTY]
-    assert {(row.class_key, row.default, row.selectable, tuple(row.levels)) for row in prohibited} == {
-        (name, "exclude", False, ("exclude",)) for name in [*PROHIBITED_RULES, *DIRECTED_PROHIBITED_RULES]}
+    assert {(row.class_key, row.default, row.selectable) for row in prohibited} == {
+        (name, "exclude", False) for name in [*PROHIBITED_RULES, *DIRECTED_PROHIBITED_RULES]}
     assert [row.heading for row in rows] == [*([LEGAL_RESTRICTION_LAYER_ID] * (len(rows) - 1)), "k"]
     assert [section.key for section in catalog.avoidance.sections] == [LEGAL_RESTRICTION_LAYER_ID, "k"]
 

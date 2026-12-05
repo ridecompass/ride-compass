@@ -3,10 +3,14 @@
 徐行場所）は作らない。
 
 - 一方通行: `oneway`（`oneway:bicycle`が自転車について上書きする）と`oneway:conditional`。上下線の片側・ランプ・環状交差点は物理の
-  通行方向（`way_directions.direction`）で既に片向きなので作らない。
+  通行方向（`way_directions.direction`）で既に片向きなので作らない。`oneway:bicycle`のある道は、自転車の向きがそれで決まるので、
+  車の時間帯（`oneway:conditional`）を読まない。
 - 通行止め: `access`・`vehicle`の`no`・`private`（私道も、ルートで案内する場面が無いので通行止めに含める）と、その`:conditional`・
-  `bicycle:conditional`。`bicycle`の`yes`等は自転車を許し、`bicycle=no`は法の決まりの自転車通行禁止が読むので作らない。
+  `bicycle:conditional`。自転車を許す値（`bicycle`の`yes`・`destination`等）はどちらも上書きし、`bicycle=no`は法の決まりの自転車通行禁止が
+  読むので作らない。
 - 一時停止: `highway=stop`の点（区間の終わりへの当て方は`batch/derive_traffic_regulations.py`）。
+
+タグの値は、前後の空白を落とした小文字で受け取る（読む側が道の向きの引き当てと同じ比べ方にそろえて渡す）。
 
 **時間帯つきの値（`<タグ>:conditional`）は、読める書き方だけを条件の組へ読み替え、読めない書き方の規制は作らない**——読めない値を
 いつでも効く規制にすると、時間外も塞ぐ（JARTIC の時間帯の欠けと同じ誤り）。書き方は OSM の定め
@@ -17,16 +21,18 @@ https://wiki.openstreetmap.org/wiki/Key:opening_hours/specification）。営業�
 
 import calendar
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from app.domain.traffic import BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_RULES, VEHICLE_DIRECTION_RULES
+from app.domain.traffic import BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_BOTH, oneway_direction
 from app.domain.traffic_regulation import DAYS_MAX, HOLIDAY_BIT, MINUTES_PER_DAY, RegulationKind, RegulationSlot, weekday_bits
 
 #: OSM のタグから作る、区間に当たる規制の種類。
 OSM_EDGE_REGULATION_KINDS = frozenset({RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY})
-#: 通行止めとして読む`access`・`vehicle`の値。
+#: 通行止めとして読む値。
 _CLOSED_VALUES = frozenset({"no", "private"})
+#: 自転車に通行を許す値（時間の無い`bicycle`も、時間帯つきの値も同じに読む）。
+_OPEN_VALUES = BICYCLE_ALLOWED_VALUES | {"permit", "destination"}
 #: 通行止めを読むタグ。後ろのタグほど自転車について先に効く（OSM はより狭い対象のタグが広い対象のタグを上書きする）。
 _CLOSURE_KEYS = ("access", "vehicle")
 _BICYCLE_KEY = "bicycle"
@@ -36,7 +42,7 @@ _BICYCLE_ONEWAY_KEY = "oneway:bicycle"
 
 #: 規制を作るときに読むタグ（どれも無い道は規制を持たない）。
 READ_KEYS: tuple[str, ...] = (
-    _ONEWAY_KEY, _BICYCLE_ONEWAY_KEY, _ONEWAY_KEY + _CONDITIONAL, *_CLOSURE_KEYS,
+    _ONEWAY_KEY, _BICYCLE_ONEWAY_KEY, _ONEWAY_KEY + _CONDITIONAL, _BICYCLE_ONEWAY_KEY + _CONDITIONAL, *_CLOSURE_KEYS,
     *(key + _CONDITIONAL for key in (*_CLOSURE_KEYS, _BICYCLE_KEY)))
 
 _WEEKDAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")
@@ -46,19 +52,8 @@ _DAY = r"(?:(?:mo|tu|we|th|fr|sa|su)(?:-(?:mo|tu|we|th|fr|sa|su))?|ph)"
 _DAYS = re.compile(rf"^{_DAY}(?:,{_DAY})*$")
 _MONTH_RANGE = re.compile(r"^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?:-(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))?:?$")
 
-
-def _tag_value(tags: Mapping[str, str], key: str) -> str | None:
-    """タグの値を、前後の空白を落として小文字にして返す（`domain/traffic.py: rule_match_sql`と同じ比べ方）。"""
-    value = tags.get(key)
-    return None if value is None else value.strip(" ").lower()
-
-
-def _tagged_direction(tags: Mapping[str, str], rules: tuple[tuple[str, str, str, int], ...] = DIRECTION_RULES) -> str:
-    """タグの通行方向（`domain/traffic.py: DIRECTION_RULES`の引き当て。`way_directions`の段が SQL で引くのと同じ表）。"""
-    for key, value, direction, _priority in sorted(rules, key=lambda rule: rule[3]):
-        if _tag_value(tags, key) == value:
-            return direction
-    return "both"
+#: 組の並び。
+Slots = tuple[RegulationSlot, ...]
 
 
 @dataclass(frozen=True)
@@ -69,6 +64,13 @@ class _Rule:
     period: tuple[int, int] | None
     hours: tuple[tuple[int, int], ...]
     off: bool
+
+    def slots(self, **excepted: int | None) -> Slots:
+        """規則が当たる時間の組（時間の並びごとに1つ。自転車も対象）。`excepted`は組の除外の欄。"""
+        return tuple(RegulationSlot(True, hours_from=start, hours_to=end, days=self.days,
+                                    period_from=self.period[0] if self.period else None,
+                                    period_to=self.period[1] if self.period else None, **excepted)
+                     for start, end in self.hours or ((None, None),))
 
 
 def _split_top(text: str, separator: str) -> list[str] | None:
@@ -90,7 +92,7 @@ def _split_top(text: str, separator: str) -> list[str] | None:
     return [part.strip() for part in parts if part.strip()]
 
 
-def _days(text: str) -> int | None:
+def _days(text: str) -> int:
     bits = 0
     for part in text.split(","):
         if part == "ph":
@@ -109,6 +111,7 @@ def _period(first: str, last: str | None) -> tuple[int, int]:
 
 
 def _hours(text: str) -> tuple[tuple[int, int], ...] | None:
+    """時間の並び（0:00からの分の始まりと終わり。終わりは1〜1440で、始まりより前なら日をまたぐ）。読めなければNone。"""
     spans = []
     for part in text.split(","):
         match = _TIME.match(part)
@@ -118,14 +121,18 @@ def _hours(text: str) -> tuple[tuple[int, int], ...] | None:
         start, end = h1 * 60 + m1, h2 * 60 + m2
         if start >= MINUTES_PER_DAY or end > 2 * MINUTES_PER_DAY or m1 >= 60 or m2 >= 60:
             return None
-        # 24:00 を超える終わり（26:00 等）は翌日の時刻。終わりが始まりより前なら日をまたぐ（組の時間の読み方）。
-        spans.append((start, end if end <= MINUTES_PER_DAY else end - MINUTES_PER_DAY))
+        # 24:00 を超える終わり（26:00 等）は翌日の時刻、終わりの 00:00 はその日の終わり（24:00）。
+        end = end - MINUTES_PER_DAY if end > MINUTES_PER_DAY else end or MINUTES_PER_DAY
+        # 始まりと終わりが同じ時間（08:00-08:00・06:00-30:00）は、一日中か0分かを書き方から決められない。
+        if end == start:
+            return None
+        spans.append((start, end))
     return tuple(spans)
 
 
 def _rule(text: str) -> _Rule | None:
     """`[月の範囲] [曜日] [時間] [off]`の1つの規則。読めなければNone。"""
-    tokens = text.lower().replace(", ", ",").split()
+    tokens = text.replace(", ", ",").split()
     off = bool(tokens) and tokens[-1] == "off"
     if off:
         tokens = tokens[:-1]
@@ -145,49 +152,6 @@ def _rule(text: str) -> _Rule | None:
     return _Rule(days, period, hours, off)
 
 
-def time_slots(condition: str) -> tuple[RegulationSlot, ...] | None:
-    """時間の条件`condition`（営業時間の書き方。外側の括弧は外してある）が当たる時間の、条件の組（自転車も対象の組）。読めない書き方は
-    None。読む書き方は、`;`で区切った規則（月の範囲・曜日と休日`PH`・時間の並び）と、そのあとに置いた`off`の規則（当たる時間からの
-    除外）。後の規則が前の規則の曜日を上書きする書き方（`Mo-Su 08:00-18:00; Su 10:00-16:00`等）・`AND`・学校の休み`SH`・日の出等は読まない。"""
-    if condition.strip() == "24/7":
-        return (RegulationSlot(True),)
-    parts = _split_top(condition, ";")
-    if not parts:
-        return None
-    rules = [_rule(part) for part in parts]
-    if any(rule is None for rule in rules):
-        return None
-    on = [rule for rule in rules if rule is not None and not rule.off]
-    off = [rule for rule in rules if rule is not None and rule.off]
-    if not on:
-        return None
-    for i, rule in enumerate(on):
-        if any(_overlaps(rule, earlier) for earlier in on[:i]):
-            return None
-    except_fields = {}
-    if len(off) > 1:
-        if any(rule.hours or rule.period for rule in off):
-            return None
-        except_fields = {"except_days": _or_days(rule.days for rule in off)}
-    elif off:
-        rule = off[0]
-        if len(rule.hours) > 1:
-            return None
-        except_fields = {"except_days": rule.days, "except_hours_from": rule.hours[0][0] if rule.hours else None,
-                         "except_hours_to": rule.hours[0][1] if rule.hours else None,
-                         "except_period_from": rule.period[0] if rule.period else None,
-                         "except_period_to": rule.period[1] if rule.period else None}
-    slots = []
-    for rule in on:
-        for start, end in rule.hours or ((None, None),):
-            slots.append(RegulationSlot(True, hours_from=start, hours_to=end, days=rule.days,
-                                        period_from=rule.period[0] if rule.period else None,
-                                        period_to=rule.period[1] if rule.period else None, **except_fields))
-    return tuple(slots)
-
-
-
-
 def _month_days(period: tuple[int, int] | None) -> set[int]:
     if period is None:
         return set(range(1, 13))
@@ -196,39 +160,67 @@ def _month_days(period: tuple[int, int] | None) -> set[int]:
 
 
 def _overlaps(first: _Rule, second: _Rule) -> bool:
-    """2つの規則の当たる日が重なりうるか（曜日と、月の範囲の月が両方重なる）。重なれば後の規則が前を上書きするので、組の和では表せない。"""
-    days_first = first.days if first.days is not None else DAYS_MAX
-    days_second = second.days if second.days is not None else DAYS_MAX
-    return bool(days_first & days_second) and bool(_month_days(first.period) & _month_days(second.period))
+    """2つの規則の当たる日が重なりうるか（曜日と、月の範囲の月が両方重なる）。重なれば後の規則が前を上書きするので、組の和では表せない。
+    休日（`PH`）はどの曜日にも来るので、休日を含む規則はどの曜日の規則とも重なる。"""
+    def reach(days: int | None) -> int:
+        return DAYS_MAX if days is None or days & HOLIDAY_BIT else days
+
+    return bool(reach(first.days) & reach(second.days)) and bool(_month_days(first.period) & _month_days(second.period))
 
 
-def _or_days(values) -> int | None:
-    bits = 0
-    for value in values:
-        if value is None:
-            return None
-        bits |= value
-    return bits
+def _except_fields(slot: RegulationSlot) -> dict[str, int | None]:
+    """組`slot`の当たる時間を、ほかの組の除外の欄にしたもの。"""
+    return {"except_hours_from": slot.hours_from, "except_hours_to": slot.hours_to, "except_days": slot.days,
+            "except_period_from": slot.period_from, "except_period_to": slot.period_to}
 
 
-def _conditional_rules(value: str) -> list[tuple[str, tuple[RegulationSlot, ...]]] | None:
-    """`<タグ>:conditional`の値を（値, 当たる時間の組）の並びにする。読めない書き方を1つでも含めばNone。"""
-    parts = _split_top(value, ";")
-    if not parts:
+def time_slots(condition: str) -> Slots | None:
+    """時間の条件`condition`（営業時間の書き方の小文字。外側の括弧は外してある）が当たる時間の、条件の組（自転車も対象の組）。読めない
+    書き方はNone。読む書き方は、`;`で区切った規則（月の範囲・曜日と休日`PH`・時間の並び）と、そのあとに置いた`off`の規則（当たる時間からの
+    除外）。後の規則が前の規則の日を上書きする書き方（`Mo-Su 08:00-18:00; Su 10:00-16:00`・`Mo-Fr 08:00-18:00; PH 10:00-12:00`等）・
+    `AND`・学校の休み`SH`・日の出等は読まない。"""
+    if condition.strip() == "24/7":
+        return (RegulationSlot(True),)
+    parts = _split_top(condition, ";")
+    rules = [_rule(part) for part in parts or ()]
+    if not rules or None in rules:
         return None
+    on = [rule for rule in rules if rule is not None and not rule.off]
+    off = [rule for rule in rules if rule is not None and rule.off]
+    if not on or any(_overlaps(rule, earlier) for i, rule in enumerate(on) for earlier in on[:i]):
+        return None
+    excepted: dict[str, int | None] = {}
+    if len(off) > 1:
+        # 除外の欄は組1つ分なので、いくつもの`off`は曜日だけのものを曜日の和にする。
+        if any(rule.hours or rule.period or rule.days is None for rule in off):
+            return None
+        except_days = 0
+        for rule in off:
+            except_days |= rule.days or 0
+        excepted = {"except_days": except_days}
+    elif off:
+        (off_slot, *more) = off[0].slots()
+        if more:
+            return None
+        excepted = _except_fields(off_slot)
+    return tuple(slot for rule in on for slot in rule.slots(**excepted))
+
+
+def _conditional_rules(value: str) -> list[tuple[str, Slots]] | None:
+    """`<タグ>:conditional`の値を（値, 当たる時間の組）の並びにする。読めない書き方を1つでも含めばNone。"""
     rules = []
-    for part in parts:
-        tag_value_text, at, condition = part.partition("@")
+    for part in _split_top(value, ";") or ():
+        tag_value, at, condition = part.partition("@")
         condition = condition.strip()
-        if not at or not tag_value_text.strip() or " and " in condition.lower():
+        if not at or not tag_value.strip() or " and " in condition:
             return None
         if condition.startswith("(") and condition.endswith(")"):
             condition = condition[1:-1]
         slots = time_slots(condition)
         if slots is None:
             return None
-        rules.append((tag_value_text.strip().lower(), slots))
-    return rules
+        rules.append((tag_value.strip(), slots))
+    return rules or None
 
 
 @dataclass(frozen=True)
@@ -239,93 +231,79 @@ class OsmRegulation:
     #: 効く向き（区間の形の向きに通るときに効くなら真。`edge_traffic_regulations.forward`）。向きを持たない規制はNone。
     forward: bool | None
     #: 条件の組。空ならいつでも自転車に効く。
-    slots: tuple[RegulationSlot, ...]
+    slots: Slots
 
 
-def _excepting(allowed: tuple[RegulationSlot, ...]) -> tuple[RegulationSlot, ...] | None:
-    """いつでも効く規制から、`allowed`の時間を除いた組。除く時間が組1つの除外の欄に収まらなければNone。"""
-    if len(allowed) != 1 or allowed[0].excludes:
-        return None
-    a = allowed[0]
-    return (RegulationSlot(True, except_hours_from=a.hours_from, except_hours_to=a.hours_to, except_days=a.days,
-                           except_period_from=a.period_from, except_period_to=a.period_to),)
+def _timed(always: bool, texts: list[str] | None, effect: Callable[[str], bool | None]) -> tuple[Slots | None, bool]:
+    """時間の無いタグでいつも効くか`always`と、時間帯つきの値`texts`（読まないと決めた値があればNone）から、規制の条件の組（作らなければNone。空ならいつでも効く）と、
+    読めない値があったか。`effect`は時間帯つきの値の値が、規制を効かせるか（真）・外すか（偽）・読めないか（None）。
+
+    いつも効く規制は、外す時間を除外の欄に持つ（組1つの除外に収まらなければ、いつでも効く規制にして読めないと数える）。いつもは効かない
+    規制は、効かせる時間の組になる。効かせる値と外す値が混ざれば、後の値が前の値の時間を上書きするので組の和では表せず、作らない。"""
+    rules: list[tuple[str, Slots]] | None = None if texts is None else []
+    for text in texts or ():
+        read = _conditional_rules(text)
+        rules = None if read is None or rules is None else rules + read
+    effects = None if rules is None else [(effect(value), slots) for value, slots in rules]
+    if effects is None or any(applies is None for applies, _ in effects):
+        return ((), True) if always else (None, True)
+    on = tuple(slot for applies, slots in effects if applies for slot in slots)
+    off = tuple(slot for applies, slots in effects if not applies for slot in slots)
+    if always:
+        if not off:
+            return (), False
+        if len(off) != 1 or off[0].excludes:
+            return (), True
+        return (RegulationSlot(True, **_except_fields(off[0])),), False
+    if not on:
+        return None, False
+    return (None, True) if off else (on, False)
 
 
 def _closure(tags: Mapping[str, str]) -> tuple[OsmRegulation | None, bool]:
     """通行止めの規制と、読めない時間帯つきの値があったか。"""
-    bicycle = _tag_value(tags, _BICYCLE_KEY)
-    bicycle_conditional = tags.get(_BICYCLE_KEY + _CONDITIONAL)
+    bicycle = tags.get(_BICYCLE_KEY)
     if bicycle == "no":
         return None, False
     # 自転車について一番狭い対象のタグ（`vehicle`が`access`を上書きする）の値と、それより狭いか同じ対象の一番狭い時間帯つきの値。
     # 自転車を許す`bicycle`は、どちらも上書きする。
-    narrowest = next((i for i in reversed(range(len(_CLOSURE_KEYS))) if _CLOSURE_KEYS[i] in tags), None)
-    conditional = next((_CLOSURE_KEYS[i] + _CONDITIONAL for i in reversed(range(narrowest or 0, len(_CLOSURE_KEYS)))
-                        if _CLOSURE_KEYS[i] + _CONDITIONAL in tags), None)
-    bicycle_allowed = bicycle in BICYCLE_ALLOWED_VALUES
-    closed_always = (narrowest is not None and _tag_value(tags, _CLOSURE_KEYS[narrowest]) in _CLOSED_VALUES
-                     and not bicycle_allowed)
-    closing: tuple[RegulationSlot, ...] = ()
-    allowing: tuple[RegulationSlot, ...] = ()
-    texts = [tags[conditional]] if conditional is not None and not bicycle_allowed else []
-    if bicycle_conditional is not None:
-        texts.append(bicycle_conditional)
-    for text in texts:
-        rules = _conditional_rules(text)
-        if rules is None:
-            return (OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, ()) if closed_always else None), True
-        for value, slots in rules:
-            if value in _CLOSED_VALUES:
-                closing += slots
-            elif value in BICYCLE_ALLOWED_VALUES or value in {"permit", "destination"}:
-                allowing += slots
-            else:
-                return (OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, ()) if closed_always else None), True
-    if closed_always:
-        if not allowing:
-            return OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, ()), False
-        excepted = _excepting(allowing)
-        return OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, excepted if excepted is not None else ()), excepted is None
-    if not closing:
+    present = [key for key in _CLOSURE_KEYS if key in tags]
+    narrower = _CLOSURE_KEYS[_CLOSURE_KEYS.index(present[-1]):] if present else _CLOSURE_KEYS
+    conditional = next((key + _CONDITIONAL for key in reversed(narrower) if key + _CONDITIONAL in tags), None)
+    bicycle_open = bicycle in _OPEN_VALUES
+    texts = [tags[key] for key in ((None if bicycle_open else conditional), _BICYCLE_KEY + _CONDITIONAL)
+             if key is not None and key in tags]
+    always = bool(present) and tags[present[-1]] in _CLOSED_VALUES and not bicycle_open
+    slots, unreadable = _timed(always, texts, lambda value: True if value in _CLOSED_VALUES else False if value in _OPEN_VALUES else None)
+    return (None if slots is None else OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, slots)), unreadable
+
+
+def _one_way(tags: Mapping[str, str], physical: str, tagged: str) -> tuple[OsmRegulation | None, bool]:
+    """一方通行の規制と、読めない時間帯つきの値があったか。`physical`は物理の通行方向、`tagged`はタグの通行方向
+    （`domain/traffic.py: DIRECTION_RULES`の引き当て。`oneway:bicycle`を先に読む）。"""
+    if physical != DIRECTION_BOTH:
         return None, False
-    if allowing:
-        return None, True
-    return OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, closing), False
+    texts: list[str] | None
+    if _BICYCLE_ONEWAY_KEY + _CONDITIONAL in tags:
+        texts = None  # 自転車の一方通行の時間帯は、`oneway:bicycle`の値とどちらが先に効くかを決めていないので読まない。
+    elif _BICYCLE_ONEWAY_KEY in tags or _ONEWAY_KEY + _CONDITIONAL not in tags:
+        texts = []
+    else:
+        texts = [tags[_ONEWAY_KEY + _CONDITIONAL]]
+    # 規制の向き。タグで一方通行でなければ、時間帯つきの値の向きがそろうときだけ決まる。
+    named = {oneway_direction(value) for text in texts or () for value, _ in _conditional_rules(text) or ()} - {DIRECTION_BOTH}
+    direction = tagged if tagged != DIRECTION_BOTH else next(iter(named)) if len(named) == 1 else None
+
+    def effect(value: str) -> bool | None:
+        value_direction = oneway_direction(value)
+        return False if value_direction == DIRECTION_BOTH else True if value_direction == direction else None
+
+    slots, unreadable = _timed(tagged != DIRECTION_BOTH, texts, effect)
+    return (None if slots is None else OsmRegulation(RegulationKind.ONE_WAY, direction == DIRECTION_BACKWARD, slots)), unreadable
 
 
-def _one_way(tags: Mapping[str, str], physical_direction: str) -> tuple[OsmRegulation | None, bool]:
-    """一方通行の規制と、読めない時間帯つきの値があったか。"""
-    if physical_direction != "both" or _tag_value(tags, _BICYCLE_ONEWAY_KEY) in {"no", "false", "0"}:
-        return None, False
-    direction = _tagged_direction(tags)
-    conditional = tags.get(_ONEWAY_KEY + _CONDITIONAL)
-    if conditional is None:
-        if direction == "both":
-            return None, False
-        return OsmRegulation(RegulationKind.ONE_WAY, direction == DIRECTION_BACKWARD, ()), False
-    rules = _conditional_rules(conditional)
-    if rules is None or _BICYCLE_ONEWAY_KEY + _CONDITIONAL in tags:
-        return (OsmRegulation(RegulationKind.ONE_WAY, direction == DIRECTION_BACKWARD, ()) if direction != "both" else None), True
-    conditional_directions = {_tagged_direction({_ONEWAY_KEY: value}, VEHICLE_DIRECTION_RULES) for value, _ in rules}
-    slots = tuple(slot for _, rule_slots in rules for slot in rule_slots)
-    if direction == "both" and len(conditional_directions) == 1 and "both" not in conditional_directions:
-        (only,) = conditional_directions
-        return OsmRegulation(RegulationKind.ONE_WAY, only == DIRECTION_BACKWARD, slots), False
-    if direction != "both" and conditional_directions == {"both"}:
-        excepted = _excepting(slots)
-        if excepted is not None:
-            return OsmRegulation(RegulationKind.ONE_WAY, direction == DIRECTION_BACKWARD, excepted), False
-    return (OsmRegulation(RegulationKind.ONE_WAY, direction == DIRECTION_BACKWARD, ()) if direction != "both" else None), True
-
-
-def way_regulations(tags: Mapping[str, str], physical_direction: str) -> tuple[list[OsmRegulation], int]:
-    """道のタグ`tags`（物理の通行方向は`physical_direction`）から作る規制と、読めなかった時間帯つきの値の数。読めない値があっても、時間の
-    無いタグで決まる規制（いつでも効く）は作る。"""
-    regulations, unreadable = [], 0
-    for build in (_closure, lambda t: _one_way(t, physical_direction)):
-        regulation, failed = build(tags)
-        unreadable += failed
-        if regulation is not None:
-            regulations.append(regulation)
-    return regulations, unreadable
-
+def way_regulations(tags: Mapping[str, str], physical: str, tagged: str) -> tuple[list[OsmRegulation], int]:
+    """道のタグ`tags`（`READ_KEYS`の値。物理の通行方向は`physical`、タグの通行方向は`tagged`）から作る規制と、読めなかった時間帯つきの
+    値の数。読めない値があっても、時間の無いタグで決まる規制（いつでも効く）は作る。"""
+    built = [_closure(tags), _one_way(tags, physical, tagged)]
+    return [regulation for regulation, _ in built if regulation is not None], sum(unreadable for _, unreadable in built)

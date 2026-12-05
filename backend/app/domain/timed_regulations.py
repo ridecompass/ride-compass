@@ -75,13 +75,14 @@ class TimedRegulations:
                  base_masks: RoadAvoidanceMasks, definitions: RoadClassDefinitions,
                  levels: Mapping[str, AvoidanceLevel], multipliers: Mapping[AvoidanceLevel, float]) -> None:
         """`network_rows`は切り出した区間の道路網の行、`facts`は材料の列（切り出した区間の順。区分の条件と0次ハードフィルタが
-        読む事実だけを引く）。"""
+        読む事実だけを引く。区間に当たる規制の種類の材料は、時間帯ごとに決め直すので引かない）。"""
         self._network = network
         counts = np.asarray(network.edge_regulation_count, dtype=np.int64)[np.asarray(network_rows, dtype=np.int64)]
         self.rows = np.flatnonzero(counts > 0)
         self._network_rows = np.asarray(network_rows, dtype=np.int64)[self.rows]
+        keys = {*fact_keys(definitions), *HARD_FILTER_FACT_KEYS} - {kind.value for kind in EDGE_REGULATION_KINDS}
         self._facts = {key: column.take(self.rows) if isinstance(column := facts[key], CategoricalColumn)
-                       else np.asarray(column)[self.rows] for key in {*fact_keys(definitions), *HARD_FILTER_FACT_KEYS}}
+                       else np.asarray(column)[self.rows] for key in keys}
         self._base_masks = base_masks
         self._definitions = definitions
         self._levels = levels

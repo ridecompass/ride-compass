@@ -38,9 +38,7 @@ from app.batch import derive_cli
 from app.domain import elevation_profile, road_network_build
 from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
 from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG, ONEWAY
-from app.batch.ingest import SourceRecord
 from app.domain.traffic_regulation import RegulationKind
-from app.infrastructure.source_models import REGULATION_KIND_CODES
 from app.domain.geo import COORDINATE_UNITS_PER_DEGREE, to_degrees
 from app.domain.road_network_build import per_km
 from app.domain.road_network import RoadNetwork, edge_row_of, edge_shape
@@ -48,7 +46,7 @@ from app.domain.traffic import highway_rank, poi_density_material_id
 from app.infrastructure import road_network_assembly, road_network_store
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from tests.conftest import on_test_db, postgis_database_url, raw_connection
-from tests.source_ingest import abr_prefecture_record, ingest_records, point_record, way_record, zigzag_point
+from tests.source_ingest import abr_prefecture_record, ingest_records, jartic_regulation, point_record, way_record, zigzag_point
 from tests.road_network_fixture import MemoryColumns, road_network
 
 @pytest.fixture(autouse=True)
@@ -235,13 +233,11 @@ _WAYS = (
 
 
 async def _derive(ways=_WAYS, regulations=(), extra_nodes: dict[int, dict[str, str]] | None = None) -> None:
-    """取込の入口から道とノード（`extra_nodes`はほかに取り込むノードとタグ）と JARTIC の交通規制`regulations`を入れ、派生の作り直しで
-    区間と材料まで作る。作り直しが置いた道路網は消す。"""
+    """取込の入口から道とノード（`extra_nodes`はほかに取り込むノードか、タグを置き換えるノードとタグ）と JARTIC の交通規制
+    `regulations`を入れ、派生の作り直しで区間と材料まで作る。作り直しが置いた道路網は消す。"""
+    nodes = {n: {"highway": "traffic_signals"} if n == _SIGNAL_NODE else None for n in _INGESTED_NODES} | (extra_nodes or {})
     async with raw_connection() as conn:
-        await ingest_records("osm_node", [
-            point_record(n, *_NODES[n], {"highway": "traffic_signals"} if n == _SIGNAL_NODE else None) for n in _INGESTED_NODES]
-            + [point_record(n, *_NODES[n], tags) for n, tags in (extra_nodes or {}).items()],
-            conn=conn)
+        await ingest_records("osm_node", [point_record(n, *_NODES[n], tags) for n, tags in nodes.items()], conn=conn)
         await ingest_records("osm_way", [
             way_record(way_id, [_NODES[n] for n in node_ids], node_ids, tags) for way_id, node_ids, tags in ways],
             conn=conn)
@@ -336,13 +332,6 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
     np.testing.assert_allclose(network.numeric_values[:, read], read_values, rtol=1e-6)
 
 
-def _jartic(kind: RegulationKind, shape, **attrs: str) -> SourceRecord:
-    """JARTIC の交通規制1件（東京都）。"""
-    return SourceRecord(natural_key=kind.value, geom_wkb=shapely.to_wkb(shape), attrs={
-        "共通規制種別コード": next(c for c, known in REGULATION_KIND_CODES.items() if known is kind),
-        "点・線・面コード": "1" if isinstance(shape, shapely.Point) else "2", "都道府県コード": "13", **attrs})
-
-
 def _with_way_500(tags: dict[str, str], node_ids=(2, 6)):
     return tuple((way_id, list(node_ids), tags) if way_id == 500 else (way_id, nodes, old) for way_id, nodes, old in _WAYS)
 
@@ -352,7 +341,8 @@ def _with_way_500(tags: dict[str, str], node_ids=(2, 6)):
     ({"oneway": "yes"}, (), 1.0),
     ({"oneway:conditional": "yes @ (08:00-20:00)"}, (), 0.0),
     # JARTIC の一方通行は、ルートと所要時間の道路網は読まない。
-    ({}, (_jartic(RegulationKind.ONE_WAY, LineString([_NODES[2], _NODES[6]]), **{"指定・禁止方向の別コード": "2"}),), 0.0),
+    ({}, (jartic_regulation("one_way", LineString([_NODES[2], _NODES[6]]), RegulationKind.ONE_WAY, "13",
+                            **{"指定・禁止方向の別コード": "2"}),), 0.0),
 ])
 async def test_only_an_osm_one_way_all_day_for_bicycles_makes_the_one_way_material(road_graph_engine, tags, regulations, one_way):
     """物理では両方向の道500が OSM で一日中の一方通行なら、地図の一方通行の材料はその区間の両向きの行で一方通行になる（地図は区間ごとに
@@ -376,8 +366,8 @@ async def test_only_an_osm_one_way_all_day_for_bicycles_makes_the_one_way_materi
     # 向きを書かない一時停止は、近い方の区間の端（ノード2）へ向かう向きに数える。
     ({"highway": "stop"}, (), False),
     # JARTIC の一時停止は、所要時間は数えない。
-    (None, (_jartic(RegulationKind.STOP, shapely.Point(_NODES[2][0] + 0.000166, _NODES[2][1]),
-                    **{"進入方向(座標)": f"{_NODES[2][0] + 0.000332} {_NODES[2][1]}"}),), None),
+    (None, (jartic_regulation("stop", shapely.Point(_NODES[2][0] + 0.000166, _NODES[2][1]), RegulationKind.STOP, "13",
+                              **{"進入方向(座標)": f"{_NODES[2][0] + 0.000332} {_NODES[2][1]}"}),), None),
 ])
 async def test_an_osm_stop_sign_counts_on_the_entry_toward_the_end_it_faces(road_graph_engine, stop_tags, regulations,
                                                                           counted_forward):
@@ -395,6 +385,28 @@ async def test_an_osm_stop_sign_counts_on_the_entry_toward_the_end_it_faces(road
         (100, 0, True): 0.0, (100, 0, False): 0.0, (100, 1, True): 0.0, (100, 1, False): 0.0,
         **{(500, 0, forward): pytest.approx(1000.0 / float(network.distance_m[edge_row_of(network, 500, 0, forward)]))
            if forward == counted_forward else 0.0 for forward in (True, False)}}
+
+
+@on_test_db
+@pytest.mark.parametrize(("node", "stop_tags", "counted"), [
+    # 交差点（ノード2。道100の2区間と道500が入る）の`stop=all`は全部の入り口、`stop=minor`は階級の低い道（道100）の入り口で止まる。
+    (2, {"highway": "stop", "stop": "all"}, {(100, 0, True), (100, 1, False), (500, 0, False)}),
+    (2, {"highway": "stop", "stop": "minor"}, {(100, 0, True), (100, 1, False)}),
+    # 交差点の点に入り口を書かない一時停止は、どの入り口で止まるかが決まらないので数えない。
+    (2, {"highway": "stop", "direction": "forward"}, set()),
+    # 道のつなぎ目（ノード3。道100が着き、道200が出る）は、`direction`の向きに点へ着く区間で止まる。
+    (3, {"highway": "stop", "direction": "forward"}, {(100, 1, True)}),
+])
+async def test_an_osm_stop_sign_at_a_section_end_counts_on_the_entries_its_tags_name(road_graph_engine, node, stop_tags, counted):
+    """区間の端に乗る一時停止は、タグが名指す入り口（点へ入る区間を点へ向かって通る行）の一時停止の密度にだけ数える。"""
+    await _derive(extra_nodes={node: stop_tags})
+
+    await road_network_store.ensure_current(async_sessionmaker(road_graph_engine))
+    network = road_network_store.current()
+
+    stops = network.numeric_values[:, network.numeric_ids.index(poi_density_material_id("stop"))]
+    assert {(int(way), int(segment), bool(forward)) for way, segment, forward, value
+            in zip(network.edge_way_id, network.edge_segment, network.edge_forward, stops) if value > 0} == counted
 
 
 def _units(degrees: float) -> int:

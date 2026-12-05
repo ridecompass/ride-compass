@@ -25,10 +25,9 @@ export function isPainted(level: AvoidanceLevelView): level is AvoidanceLevelVie
   return level.color !== null;
 }
 
-/** 画面に出す行の段。選べない行と、選んでいない行と、行で選べない段を選んだ行は既定の段。 */
+/** 画面に出す行の段。選べない行と、選んでいない行は既定の段。 */
 export function avoidanceLevelOf(row: AvoidanceRow, chosen: RoadAvoidanceOverride): AvoidanceLevel {
-  const level = row.selectable ? chosen[row.key] : undefined;
-  return level !== undefined && row.levels.includes(level) ? level : row.default;
+  return (row.selectable ? chosen[row.key] : undefined) ?? row.default;
 }
 
 /** 地図に塗る段（並びは画面の設定の`levels`の並びで、1つの道がいくつもの行に当たれば後ろの段が効く。`color`は地の明るさに
