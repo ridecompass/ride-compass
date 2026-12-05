@@ -765,7 +765,7 @@ export const mapDisplay = {
     "chevronStrokePx": 3.5,
     "bandOpacity": 0.5,
     "stripeLegend": {
-      "label": "高速道路・自動車専用道路・自転車通行禁止",
+      "label": "高速道路・自動車専用道路・自転車通行禁止・通行止め・私道",
       "description": "自転車が法律でいつも通れない道です。ルートは通りません。"
     },
     "regulationStripeDescription": "自転車が通れない道です。ルートが通るかは、道路タブの段に従います。",

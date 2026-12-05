@@ -285,6 +285,8 @@ def highway_rank(highway: str) -> int:
     return HIGHWAY_RANK.get(highway, 0)
 
 
+#: 自転車の通行を許す`bicycle`の値。
+BICYCLE_ALLOWED_VALUES = frozenset({"yes", "designated", "permissive"})
 #: 道路網（区間・ルート・地図の道の線）に入れる道。どの道を道路網に入れるかはこの表だけが決める。
 #: 1行は（`highway`の値, 許す`bicycle`の値。小文字にし前後の空白を除いて比べる。Noneなら問わない）で、
 #: どれか1行に当たる道を入れる。高速道路は探索では法の決まり（`legal_rules.py`）で外すが、自転車が走れないことを地図に
@@ -294,7 +296,7 @@ ROUTE_NETWORK_WAYS: tuple[tuple[frozenset[str], frozenset[str] | None], ...] = (
                 "secondary_link", "tertiary", "tertiary_link", "unclassified", "residential", "living_street",
                 "cycleway", "track"}), None),
     # 上の種別に入らないが、自転車が実際に走る道（河川敷のサイクリングロード等）。
-    (frozenset({"footway", "path"}), frozenset({"yes", "designated", "permissive"})),
+    (frozenset({"footway", "path"}), BICYCLE_ALLOWED_VALUES),
 )
 #: 道路網の外の道のうち、地上に別の道として無いものの`highway`の値（工事中・計画中・廃道、建物の中の通路・エレベーター、
 #: サーキット、乗り場・休憩所の面）。

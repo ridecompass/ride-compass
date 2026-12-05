@@ -70,9 +70,15 @@ def test_the_largest_multiplier_of_the_rows_of_a_road_decides_how_its_segments_a
     ({"highway": "trunk", "motorroad": "yes"}, True),
     ({"highway": "trunk"}, False),
     ({"highway": "secondary", "bicycle": "no"}, True),
-], ids=["高速道路", "自動車専用道路", "標識の無い国道", "自転車通行禁止"])
+    ({"highway": "residential", "access": "private"}, True),
+    ({"highway": "service", "vehicle": "no"}, True),
+    ({"highway": "residential", "access": "no", "bicycle": "designated"}, False),
+    ({"highway": "residential", "vehicle": "private", "bicycle": "dismount"}, True),
+    ({"highway": "residential", "access": "destination"}, False),
+], ids=["高速道路", "自動車専用道路", "標識の無い国道", "自転車通行禁止", "私道", "車両通行止め", "自転車を許す通行止め",
+        "押して通る私道", "目的地へ行くときだけ通れる道"])
 def test_only_the_roads_cyclists_may_not_ride_are_always_excluded(tags, excluded):
-    """自動車専用道路を通るルートを作ると走れず、標識の無い国道まで外すと遠回りになる。"""
+    """自動車専用道路・通行止め・私道を通るルートを作ると走れず、標識の無い国道や自転車を許す道まで外すと遠回りになる。"""
     matrix = build_search_materials(edge(facts=tags), {}, (), EMPTY_ROAD_CLASSES)
 
     assert compute_search_exclusion(matrix, {}, MULTIPLIERS).excluded.tolist() == [excluded]
