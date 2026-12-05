@@ -88,6 +88,10 @@ _TILE_KINDS: tuple[str, ...] = tuple(
 _ROAD_LAYER_DATA_SOURCE = "road_surface"
 #: 費用の軸のレンズのレイヤーの絵の出所（`/api/region/lens-tiles`。路面タイルと同じ道の形に道ごとの材料を載せたタイル）。
 _LENS_DATA_SOURCE = "lens"
+#: 参考の層（警察の台帳の交通規制）の絵の出所（`/api/region/regulation-reference-tiles`）。
+_REFERENCE_DATA_SOURCE = "regulation_reference"
+#: 参考の層を描き始めるズーム。規制は区間ごと・交差点ごとに細かく並ぶので、道路のタイルの一番寄ったズームからだけ配る。
+REGULATION_REFERENCE_MIN_ZOOM = ROAD_TILE_MAX_ZOOM
 
 #: レイヤーの絵がどこから来るか。取得状態（読み込み中・空・失敗）の判定はここから導く。
 #: 最小ズームは配信の性質なので情報源の側で持つ——レイヤーごとに書くと、同じタイルを
@@ -95,6 +99,7 @@ _LENS_DATA_SOURCE = "lens"
 MAP_LAYER_DATA_SOURCES: tuple[MapLayerDataSource, ...] = (
     MapLayerDataSource(_ROAD_LAYER_DATA_SOURCE, ROAD_SURFACE_TILE_MIN_ZOOM),
     MapLayerDataSource(_LENS_DATA_SOURCE, ROAD_TILE_MIN_ZOOM),
+    MapLayerDataSource(_REFERENCE_DATA_SOURCE, REGULATION_REFERENCE_MIN_ZOOM),
     *(MapLayerDataSource(kind, ROAD_TILE_MIN_ZOOM) for kind in _TILE_KINDS),
     MapLayerDataSource("gsiRelief"),
     MapLayerDataSource("landcoverRaster", LANDCOVER_TILE_MIN_ZOOM),
@@ -199,7 +204,6 @@ DERIVED_DATABASE_ATTRIBUTIONS: tuple[str, ...] = (
     ELEVATION_ATTRIBUTION,
     ACCIDENT_ATTRIBUTION,
     LANDCOVER_ATTRIBUTION,
-    TRAFFIC_REGULATION_ATTRIBUTION,
 )
 
 #: 地図へ常に出す出典（HTML）。路面の色・評価・ルートの計算・常設の表示（ヘッダーの天気・警戒度バッジ）へ常に使う
@@ -232,7 +236,6 @@ ALWAYS_SHOWN_ATTRIBUTIONS: tuple[str, ...] = (
     # ジャパンサーチのサイトポリシーの出典の記載例（編集・加工して使う場合）の形。
     '寺社: ジャパンサーチ「<a href="https://jpsearch.go.jp/database/bunka" target="_blank" rel="noreferrer">'
     "文化遺産オンライン[文化庁・国立情報学研究所]</a>」のメタデータを改変して利用[所有者で寺社ごとにまとめた]",
-    TRAFFIC_REGULATION_ATTRIBUTION,
 )
 
 
@@ -246,9 +249,13 @@ def _static_layer_ids() -> tuple[str, ...]:
 LEGAL_RESTRICTION_LAYER_ID = "legalRestriction"
 #: その層の名前。道路タブの法の決まりの行の見出しも同じ名前にする。
 LEGAL_RESTRICTION_LABEL = "自転車の通行規制"
+#: 警察の台帳（JARTIC）の写しの交通規制を参考に描く層。ルートと所要時間はこの規制を読まないので、ルートが守る規制の層
+#: （`LEGAL_RESTRICTION_LAYER_ID`）と別の層・別の描き方にする。描く値は`domain/regulation_reference.py`が作る。
+REGULATION_REFERENCE_LAYER_ID = "regulationReference"
 
 #: 地図に載るものの名前。費用の軸のレンズは実行時に決まるためここには現れない。
-_MAP_LAYER_IDS: tuple[str, ...] = (LEGAL_RESTRICTION_LAYER_ID, *_static_layer_ids(), *WEATHER_LAYER_GROUPS)
+_MAP_LAYER_IDS: tuple[str, ...] = (LEGAL_RESTRICTION_LAYER_ID, REGULATION_REFERENCE_LAYER_ID, *_static_layer_ids(),
+                                   *WEATHER_LAYER_GROUPS)
 
 
 #: 説明の文の差し込み口の名前。どれも実行時の応答（画面の設定・費用の軸の一覧）から来る値で、画面が埋める。
@@ -418,6 +425,20 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
             "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n"
             "・上下線が分かれた道の片側には、帯を出しません。\n"
             "・曲がれる向きの標識は、地図を寄せたときに、出発時刻の時点で効くものだけを出します。",
+        ),
+    ),
+    # 警察の台帳は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
+    REGULATION_REFERENCE_LAYER_ID: MapLayerSpec(
+        _REFERENCE_DATA_SOURCE,
+        "roadCondition",
+        initially_shown=False,
+        label="警察の台帳の交通規制（参考）",
+        description=("警察の交通規制の台帳（JARTIC の配布）に載る、自転車にも効く規制を参考に示します",),
+        panel_hint=(
+            f"・ルートと所要時間には使っていません。ルートが守る規制は「{LEGAL_RESTRICTION_LABEL}」の層です。\n"
+            "・台帳の記録は現地と食い違うことがあります。現地の標識に従ってください。\n"
+            "・時間を決めた規制も、時刻によらずいつも出します。線や印を押すと、効く時間が分かります。\n"
+            "・地図を寄せたときだけ出します。",
         ),
     ),
     "elevation": MapLayerSpec(
@@ -726,6 +747,22 @@ LEGAL_STRIPE_DESCRIPTION = "自転車がいつも通れない道です。ルー�
 REGULATION_STRIPE_DESCRIPTION = "自転車が通れない道です。ルートは通りません（時間を決めた規制は、その時間に通る見込みのとき）。"
 ONE_WAY_BAND_DESCRIPTION = "山形の向きにだけ走れます。ルートは逆向きに走りません（時間を決めた規制は、その時間に通る見込みのとき）。"
 TURN_SIGN_DESCRIPTION = "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。"
+
+#: 参考の層（`REGULATION_REFERENCE_LAYER_ID`）の線を、背景の地図が描く道の縁から離す幅と線の太さ（px。道の上に重なる通行禁止の縞・
+#: 一方通行の帯は道の太さで描くので、その外に出る）、いつも効く規制と時間を決めた規制の破線の刻み（線の太さを1とする長さ。いつもは点、
+#: 時間は長い破線）、一時停止の塗った丸と曲がる所の白抜きの丸の半径（px。同じ交差点の端に重なっても見分けられる大きさの差にする）。
+REGULATION_REFERENCE_GAP_PX = 2
+REGULATION_REFERENCE_LINE_WIDTH_PX = 2.5
+REGULATION_REFERENCE_ALWAYS_DASH: tuple[float, ...] = (1, 1.2)
+REGULATION_REFERENCE_TIMED_DASH: tuple[float, ...] = (3, 1.5)
+REGULATION_REFERENCE_STOP_RADIUS_PX = 3.5
+REGULATION_REFERENCE_TURN_RADIUS_PX = 6.5
+#: 参考の層の凡例と、押したときの小窓の頭に出す断り。
+REGULATION_REFERENCE_NOTICE = "警察の台帳（JARTIC）の写しで、参考です。ルートと所要時間には使っていません。現地の標識に従ってください。"
+#: 参考の層の凡例の、種類を描く絵（区間の線・一時停止の印・曲がる所の印）ごとの説明。
+REGULATION_REFERENCE_LINE_DESCRIPTION = "台帳で自転車にも効く規制がある道です。点線はいつも、破線は時間を決めた規制です。"
+REGULATION_REFERENCE_STOP_DESCRIPTION = "台帳で自転車も一時停止する所です（塗った丸の印）。"
+REGULATION_REFERENCE_TURN_DESCRIPTION = "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です（白抜きの丸の印）。"
 
 #: 値が無い（不明・データなし）線の破線の刻み（線の太さを1とする長さ）。道の線・レンズの線・ルートの線で共有する。
 #: 乗り換え帯の破線（`ROUTE_SPLICE_DASH`）より細かく刻み、操作の状態と見分けられるようにする。

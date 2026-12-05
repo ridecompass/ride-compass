@@ -184,6 +184,9 @@ SEMANTIC_COLORS: dict[str, str] = {
     "legal_stripe_gap": "#ffffff",
     "one_way_band": "#1d4ed8",
     "one_way_chevron": "#ffffff",
+    # 警察の台帳（JARTIC）の写しの交通規制（参考の層）。ルートが守る法規の赤・青と見分け、難所の緑〜赤・道の区分の色・選んだ区間の
+    # 紫（`selected_section`）・避ける道の桃色（`avoidance_avoided`）とも離した暗い赤紫。
+    "regulation_reference": "#86198f",
     # 地点の検索で探した候補の番号の点。地点のピン（白い台）と見分けるよう塗りの丸にし、選んでいる候補はピンの役割の色・
     # ルートの線の色のどれとも重ならない色で塗る。
     "place_candidate": "#334155",

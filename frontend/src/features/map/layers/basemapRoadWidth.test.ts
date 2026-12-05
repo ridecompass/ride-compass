@@ -59,14 +59,17 @@ describe("背景の地図の道の太さ", () => {
     }
   });
 
-  it("足す幅を、どの道の太さにも足す", () => {
+  it("太さから作る値を、どの道の太さにも当てる", () => {
     const zoom = 16;
     const properties = { [HIGHWAY]: "residential" };
 
-    expect(evaluateExpressionAtZoom(basemapRoadWidthExpression(LAYERS, 3), properties, zoom)).toBeCloseTo(
-      (evaluateExpressionAtZoom(MINOR, {}, zoom) as number) + 3,
-      6,
-    );
+    expect(
+      evaluateExpressionAtZoom(
+        basemapRoadWidthExpression(LAYERS, (widthPx) => widthPx + 3),
+        properties,
+        zoom,
+      ),
+    ).toBeCloseTo((evaluateExpressionAtZoom(MINOR, {}, zoom) as number) + 3, 6);
   });
 
   it("太さの式を読めない背景の地図は、太さを黙って変えずに投げる", () => {

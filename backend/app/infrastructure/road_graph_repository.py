@@ -30,6 +30,7 @@ from app.domain.material_catalog import (
     material_value_sql,
 )
 from app.domain.region import BoundingBox
+from app.domain.regulation_reference import ReferenceHit
 from app.domain.road_network_build import END_COLUMNS, HIT_BOTH_WAYS, TURN_COLUMNS, NetworkRegulations
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.traffic_regulation import (
@@ -44,7 +45,7 @@ from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, STEEPEST_MIN_INTERVAL_ID, 
 from app.infrastructure import derived_data_meta
 from app.infrastructure.material_joins import material_from_clause
 from app.infrastructure.orm_base import declared_metadata
-from app.infrastructure.road_tile_sql import ROAD_SURFACE_TILE_MVT_SQL, WAY_NAMES_SQL
+from app.infrastructure.road_tile_sql import REGULATION_REFERENCE_HITS_SQL, ROAD_SURFACE_TILE_MVT_SQL, WAY_NAMES_SQL
 from app.infrastructure.source_models import (
     INGESTED_BBOX_SQL,
     Source,
@@ -298,6 +299,22 @@ class RoadGraphRepository:
             turns=np.array([(*row[:5], index[row.regulation_id]) for row in turns], dtype=np.int64).reshape(-1, len(TURN_COLUMNS)),
             ends=np.array([(*row[:3], index[row.regulation_id]) for row in ends], dtype=np.int64).reshape(-1, len(END_COLUMNS)),
         )
+
+    async def get_reference_regulations(self, bbox: BoundingBox
+                                        ) -> tuple[list[ReferenceHit], dict[str, list[RegulationSlot]]]:
+        """地図の参考の層が描く、枠`bbox`に掛かる区間に当たった JARTIC の規制の当たりと、規制ごとの条件の組。"""
+        hits = [ReferenceHit(row.regulation_id, RegulationKind(row.kind), RegulationPlace(row.place), row.osm_way_id,
+                             row.segment_index, row.forward, row.highway, bytes(row.shape))
+                for row in await self._session.execute(
+                    REGULATION_REFERENCE_HITS_SQL, {**_bbox_params(bbox), "source": RegulationSource.JARTIC.value})]
+        slots: dict[str, list[RegulationSlot]] = {}
+        if hits:
+            for row in await self._session.execute(text(
+                    f"SELECT regulation_id, {', '.join(SLOT_FIELDS)} FROM traffic_regulation_slots"
+                    " WHERE regulation_id = ANY(:ids) ORDER BY regulation_id, slot"),
+                    {"ids": sorted({hit.regulation_id for hit in hits})}):
+                slots.setdefault(row.regulation_id, []).append(RegulationSlot(*row[1:]))
+        return hits, slots
 
     def stream_network_nodes(self, chunk_size: int) -> AsyncIterator[Sequence[Row]]:
         """区間の端点になりうるノード全件を`chunk_size`行ずつ流す（`osm_node_id`の昇順）。"""

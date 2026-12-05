@@ -3,6 +3,8 @@ import { ROAD_TILE_SOURCE_LAYER } from "@/features/map/scene/sceneInputs";
 import { POINT_TILE_SOURCES } from "@/features/map/scene/groups/points";
 import { AREA_SOURCE_ID } from "@/features/map/scene/groups/areaRasters";
 import { ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
+import { REGULATION_REFERENCE_SOURCE_ID } from "@/features/map/scene/groups/regulationReference";
+import regionTileConfig from "@/types/generated/region-tile-config.json";
 import { LENS_SOURCE_LAYER, lensSourceId } from "@/features/map/scene/groups/axisLines";
 import type { LayerDataSourceEntry } from "@/features/map/MapView/useLayerDataStatus";
 
@@ -21,6 +23,10 @@ const TILE_SOURCE_BY_DATA_SOURCE: Record<
   { sourceId: string; sourceLayer?: string }
 > = {
   road_surface: { sourceId: ROAD_LINE_SOURCE_ID, sourceLayer: ROAD_TILE_SOURCE_LAYER },
+  regulation_reference: {
+    sourceId: REGULATION_REFERENCE_SOURCE_ID,
+    sourceLayer: regionTileConfig.regulation_reference.layer_name,
+  },
   ...POINT_TILE_SOURCES,
   gsiRelief: { sourceId: AREA_SOURCE_ID.elevation },
   landcoverRaster: { sourceId: AREA_SOURCE_ID.landcover },

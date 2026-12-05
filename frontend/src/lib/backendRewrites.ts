@@ -12,6 +12,7 @@ interface Rewrite {
 // JMA のタイルは、ブラウザから JMA へ直接取りに行くと利用者の数だけ JMA への要求が増えるので、backend のキャッシュを通す。
 const TILE_PATHS = [
   "/api/region/road-surface-tiles",
+  "/api/region/regulation-reference-tiles",
   "/api/region/point-tiles",
   "/api/region/lens-tiles",
   "/api/region/landcover-tiles",

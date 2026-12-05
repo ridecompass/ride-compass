@@ -69,6 +69,23 @@ async def region_road_surface_tile(
     return tile_response(tile)
 
 
+@router.get("/api/region/regulation-reference-tiles/{z}/{x}/{y}.pbf")
+async def region_regulation_reference_tile(
+    z: RoadTileZoom,
+    x: TileIndex,
+    y: TileIndex,
+    request: Request,
+    region_service: RegionService = Depends(get_region_service),
+) -> Response:
+    """地図の参考の層のタイル: 警察の台帳（JARTIC）の写しの交通規制のうち、普通自転車も対象のものを、道路網の区間に当てたとおりに
+    描く。ルートと所要時間はこの規制を読まない。路面タイルと同じ歯止め・同時実行制御を使う。"""
+    check_tile_rate_limit(request, "regulation-reference-tile")
+    validate_tile_coords(z, x, y)
+    async with region_tile_semaphore:
+        tile = await region_service.get_regulation_reference_tile(z, x, y)
+    return tile_response(tile)
+
+
 @router.get("/api/region/point-tiles/{layer}/{z}/{x}/{y}.pbf")
 async def region_point_tile(
     layer: str,

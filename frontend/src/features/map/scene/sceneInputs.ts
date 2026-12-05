@@ -34,6 +34,7 @@ import {
   ROAD_TILE_MIN_ZOOM,
   landcoverTileUrl,
   pointTileUrl,
+  regulationReferenceTileUrl,
   roadSurfaceTileUrl,
 } from "@/features/map/regionApi";
 import type { PointTileLayer } from "@/lib/mapDisplay/pointLayers";
@@ -232,6 +233,16 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       inspectedShape: props.inspectedShape,
       legalShown: visible[mapDisplay.legalRestriction.layerId] === true,
       basemapRoadWidth: props.basemapRoadWidth,
+    },
+    regulationReference: {
+      tiles: {
+        urls: [regulationReferenceTileUrl()],
+        sourceLayer: regionTileConfig.regulation_reference.layer_name,
+        attribution: regionTileConfig.regulation_reference.attribution,
+      },
+      shown: visible[mapDisplay.regulationReference.layerId] === true,
+      hiddenKeys: hiddenKeys[mapDisplay.regulationReference.layerId] ?? [],
+      roadWidth: props.basemapRoadWidth,
     },
     axis: axisStateFrom(props),
     point: {

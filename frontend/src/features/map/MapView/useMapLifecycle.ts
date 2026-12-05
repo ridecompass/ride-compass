@@ -220,7 +220,7 @@ function reportBasemapRoadWidth(map: MapLibreMap, onBasemapRoadWidth: (width: Ba
   try {
     // 読めない背景の地図は、描くたびでなく読み込んだときに知らせる。
     basemapRoadWidthExpression(layers);
-    onBasemapRoadWidth((extraPx) => basemapRoadWidthExpression(layers, extraPx));
+    onBasemapRoadWidth((shape) => basemapRoadWidthExpression(layers, shape));
   } catch (error) {
     debugLog("map:error", "背景の地図の道の太さを読めない", { message: String(error) }, "error");
   }

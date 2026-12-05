@@ -13,7 +13,7 @@ import inspect
 from collections.abc import Awaitable, Callable, Mapping
 from types import MappingProxyType
 
-from app.domain import hard_filters, road_features, timed_regulations, traffic_regulation, turn_signs
+from app.domain import hard_filters, regulation_reference, road_features, timed_regulations, traffic_regulation, turn_signs
 from app.domain.map_display import TURN_SIGN_MIN_ZOOM
 from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES
 from app.domain.region import ROAD_SURFACE_TILE_HIGHWAYS
@@ -38,7 +38,7 @@ from app.infrastructure.cache_identity import (
 from app.infrastructure.debug_log import log_external_call
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.road_network_store import NETWORK_SHAPE
-from app.infrastructure.road_tile_sql import ROAD_SURFACE_TILE_SHAPE
+from app.infrastructure.road_tile_sql import REGULATION_REFERENCE_HITS_SQL, ROAD_SURFACE_TILE_SHAPE
 
 #: 土地被覆ラスタタイルの系統名。DBから焼かないので、DBから焼くタイルの系統（`TileKind`）の外にある。
 LANDCOVER_TILE_KIND = "landcover"
@@ -54,6 +54,9 @@ MVT_TILE_GENERATIONS: Mapping[TileKind, str] = MappingProxyType({
             range_positions, rows_in_bbox, positions_in, class_columns, layer_columns, conditions_match, ColumnsOrEmpty,
             blocked_one_way, key_row_ranges, key_rows, *(RoadNetwork.__dict__[name].func for name in (
                 "edge_first_rows", "turn_hit_rows"))))),
+    # 参考の層は、焼くSQLと、当たりを読むSQLと、当たりから描くフィーチャーと文を作るコードの全文。
+    "regulation_reference": shape_digest(ROAD_SURFACE_TILE_SHAPE, REGULATION_REFERENCE_HITS_SQL, *(
+        inspect.getsource(code) for code in (regulation_reference, traffic_regulation))),
     **{layer.name: layer.shape for layer in POINT_TILE_LAYERS.values()},
 })
 

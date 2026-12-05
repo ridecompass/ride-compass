@@ -269,7 +269,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
         avoided.length === 0
           ? palette.semantic.hidden
           : ["case", ...avoided.flatMap(([color, condition]) => [condition, color]), palette.semantic.hidden],
-      ...(width === null ? {} : { "line-width": width(tracksSpread) }),
+      ...(width === null ? {} : { "line-width": width((widthPx) => widthPx + tracksSpread) }),
       "line-opacity": 1,
     },
     filter: ["any", ...avoided.map(([, condition]) => condition)] as unknown as FilterSpecification,
@@ -283,7 +283,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     ...line,
     tier: "restriction",
     role,
-    paint: { "line-pattern": image, ...(width === null ? {} : { "line-width": width(0) }) },
+    paint: { "line-pattern": image, ...(width === null ? {} : { "line-width": width() }) },
     filter: filter as FilterSpecification,
     visible: state.legalShown && shown,
   });

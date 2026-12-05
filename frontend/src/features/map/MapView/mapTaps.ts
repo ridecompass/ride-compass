@@ -18,6 +18,7 @@ import {
 } from "@/features/map/scene/groups/routes";
 import { ROUTE_SEGMENT_INDEX_PROPERTY } from "@/features/map/scene/groups/routeSources";
 import { POINT_HIT_TARGET } from "@/features/map/scene/groups/points";
+import { REGULATION_REFERENCE_HIT_TARGET } from "@/features/map/scene/groups/regulationReference";
 import { shownRoadTrackOf } from "@/features/map/scene/groups/roadLines";
 import { withFreshFrames } from "@/features/map/useTimeFrames";
 import type { MapLook } from "@/features/map/view/mapLook";
@@ -27,7 +28,13 @@ import { pointMembers } from "@/lib/mapDisplay/pointLayers";
 import { projectOnEdge, type EdgeProjection } from "@/lib/localPlane";
 import { groundMetersPerPixel } from "@/lib/mapScale";
 import { MapGestures, type MapGestureAction } from "@/features/map/MapView/mapGestures";
-import { namedSpotOf, openableFeatureAmong, pointsAmong, type MapTapMode } from "@/features/map/MapView/mapTapHits";
+import {
+  namedSpotOf,
+  openableFeatureAmong,
+  pointsAmong,
+  referenceAmong,
+  type MapTapMode,
+} from "@/features/map/MapView/mapTapHits";
 
 /** 押した所から道を拾う幅（画素）。指の幅ほどずれても、その道を押したとみなす。 */
 const ROAD_REACH_PX = 20;
@@ -213,6 +220,13 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     );
   }
 
+  // 押した所に重なった参考の規制（線と印）を全部並べる。小窓は押した所へ出す。
+  function openReference(_feature: MapGeoJSONFeature, e: PointedAt, features: readonly MapGeoJSONFeature[]) {
+    const { texts, shape } = referenceAmong(latest.current.scene, features);
+    if (texts.length === 0) return;
+    popups.openReference({ lngLat: [e.lngLat.lng, e.lngLat.lat], texts, shape });
+  }
+
   /** 何度目の押しか。近い道の答えが、それを問うた押しのものかを見分ける。 */
   let roadAsk = 0;
 
@@ -269,6 +283,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     [ROUTE_HIT_TARGET_SEGMENT, openRouteSegment],
     [ROUTE_HIT_TARGET_CANDIDATE, openRouteCandidate],
     [POINT_HIT_TARGET, openPoint],
+    [REGULATION_REFERENCE_HIT_TARGET, openReference],
   ]);
 
   function handleMouseMove(e: MapMouseEvent) {

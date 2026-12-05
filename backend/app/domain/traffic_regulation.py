@@ -72,7 +72,8 @@ class RegulationPlace(StrEnum):
 class RegulationSource(StrEnum):
     """規制の出どころ（`traffic_regulations.source`）。ルートと所要時間は、誤りを直す道がある OSM の規制だけで決める。"""
 
-    #: 警察の交通規制データベースの写し（JARTIC の配布）。正しさの保証も直す窓口も無いので、表に残すだけで、今はルートも地図も読まない。
+    #: 警察の交通規制データベースの写し（JARTIC の配布）。正しさの保証も直す窓口も無いので、ルートと所要時間は読まず、地図の参考の層
+    #: （`domain/regulation_reference.py`）だけが読む。
     JARTIC = "jartic"
     #: OSM のタグ。
     OSM = "osm"
