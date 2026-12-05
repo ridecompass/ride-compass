@@ -19,13 +19,13 @@ import pytest
 from app.domain.attributes import CategoricalColumn
 from app.domain.feature_materials import FeatureMaterials
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
-from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, SLOW_RULES, SLOW_ZONE_KEY
+from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES
 from app.domain.material_catalog import (
     ELEVATION_GAIN_PER_KM,
     GRADIENT_PERCENT,
     HIGHWAY,
     ONEWAY,
-    PEDESTRIAN_ROAD,
+    TRAFFIC_CLOSURE,
 )
 from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_TILE_MAX_ZOOM
 from app.domain.road_features import (
@@ -44,7 +44,6 @@ from app.domain.road_network import rows_in_bbox
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
 from app.domain.time_zone import JST
 from app.domain.traffic_regulation import (
-    BICYCLE_EXCEPTED,
     BICYCLE_PROHIBITED,
     REGULATION_KINDS,
     RegulationKind,
@@ -110,22 +109,22 @@ def test_the_layer_values_of_a_road_surface_tile_are_served_per_feature_without_
     assert _painted(network, definitions) == {"10-0": {"k": "is_a"}, "20-0": {HARD_FILTER_PROPERTY: "no_bicycle"}}
 
 
-#: 道30は東へ4区間（どれも約91m）。区間2だけが自転車は徐行の歩行者用道路、区間3だけが自転車の通行禁止。
+#: 道30は東へ4区間（どれも約91m）。区間2だけが通行止め、区間3だけが自転車の通行禁止。
 _PARTIAL_COORDINATES = {30 + node: (35.0, 139.000 + node * 0.001) for node in range(5)}
 _PARTIAL_SEGMENTS = {(30, segment): (30 + segment, 31 + segment) for segment in range(4)}
 
 
 @pytest.mark.parametrize("z", range(ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_TILE_MAX_ZOOM + 1))
 def test_a_rule_on_a_part_of_a_road_is_drawn_only_on_that_part_at_every_zoom(z):
-    """徐行と通行禁止は、当たる区間だけに付き、どのズームでも同じ範囲に出る（道1本にまとめると、1区間の徐行が道全体の帯になる）。
+    """通行禁止は、当たる区間だけに付き、どのズームでも同じ範囲に出る（道1本にまとめると、1区間の通行止めが道全体の縞になる）。
     値の同じ続いた区間は1本につなぐ。"""
     network = road_network(_PARTIAL_COORDINATES, _PARTIAL_SEGMENTS, categorical={
-        PEDESTRIAN_ROAD: _by_edge({(30, 2): BICYCLE_EXCEPTED}), "bicycle": _by_edge({(30, 3): "no"})})
+        TRAFFIC_CLOSURE: _by_edge({(30, 2): BICYCLE_PROHIBITED}), "bicycle": _by_edge({(30, 3): "no"})})
 
     features, values = road_surface_features(network, z, rows_in_bbox(network, *_ALL), road_classes({}), None)
 
     assert features.keys == ("30-0-1", "30-2", "30-3")
-    assert values == {"30-2": {SLOW_ZONE_KEY: next(iter(SLOW_RULES))}, "30-3": {HARD_FILTER_PROPERTY: "no_bicycle"}}
+    assert values == {"30-2": {HARD_FILTER_PROPERTY: "closure"}, "30-3": {HARD_FILTER_PROPERTY: "no_bicycle"}}
 
 
 def test_a_network_without_segments_has_no_features():
@@ -151,10 +150,10 @@ def test_a_time_paints_the_roads_a_timed_regulation_reaches_by_the_regulations_a
     道10の区間がつながる。"""
     daytime = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
     regulations = NetworkRegulations(
-        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)), hit_way=np.array([10]), hit_segment=np.array([1]), hit_regulation=np.array([0]), hit_forward=np.full(1, HIT_BOTH_WAYS),
+        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE)), hit_way=np.array([10]), hit_segment=np.array([1]), hit_regulation=np.array([0]), hit_forward=np.full(1, HIT_BOTH_WAYS),
         slot_regulation=np.array([0]), slot_values=np.array([daytime.as_values()], dtype=np.int16))
     network = road_network(_COORDINATES, _SEGMENTS, regulations=regulations)
-    definitions = road_classes({"k": classification({"closed": [fact_is(PEDESTRIAN_ROAD, BICYCLE_PROHIBITED)]})},
+    definitions = road_classes({"k": classification({"closed": [fact_is(TRAFFIC_CLOSURE, BICYCLE_PROHIBITED)]})},
                                map_layers={"k": map_layer()})
 
     def painted(hour: int) -> tuple[tuple[str, ...], dict[str, dict[str, str]]]:
@@ -163,7 +162,7 @@ def test_a_time_paints_the_roads_a_timed_regulation_reaches_by_the_regulations_a
         return features.keys, values
 
     # 自転車も禁止の規制が効く道は、その時刻だけ0次ハードフィルタにも当たる（地図は縞で示す）。
-    closed = {"k": "closed", HARD_FILTER_PROPERTY: "pedestrian_bicycle"}
+    closed = {"k": "closed", HARD_FILTER_PROPERTY: "closure"}
     assert painted(9) == (("10-0", "10-1", "20-0"), {"10-1": closed})
     assert painted(21) == (("10-0-1", "20-0"), {})
 

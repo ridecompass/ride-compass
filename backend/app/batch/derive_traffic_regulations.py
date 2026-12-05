@@ -1,5 +1,11 @@
 """交通規制を、規制と条件の組（`traffic_regulations`・`traffic_regulation_slots`）にし、区間へ当てる
-（`edge_traffic_regulations`）。当て方の質は、作り直しのたびに履歴（`regulation_matching_runs`・`regulation_matching_counts`）へ足す。
+（`edge_traffic_regulations`）。規制は2つの出どころ（`domain/traffic_regulation.py: RegulationSource`）から作る——JARTIC の配布の規制は
+表に残すだけで、OSM のタグから作る規制（`domain/osm_regulations.py`）をルートと所要時間が読む。JARTIC の規制の当て方の質は、作り直しの
+たびに履歴（`regulation_matching_runs`・`regulation_matching_counts`）へ足す。
+
+**OSM の規制は、道のタグから作る規制を道の全区間へ当て、一時停止の点（`node_kinds`の`stop`）は点が乗る区間の、点の`direction`の向き
+（無ければ近い方の端へ向かう向き）に通って着く区間の終わりへ当てる**。点が区間の端（交差点・道のつなぎ目）にあれば、どの道のどの向きか
+決まらないので当てない。
 
 規制がいつ・誰に効くかは畳まずに組のまま持ち、通る時刻に効くかは読む側が`domain/traffic_regulation.py: active_between`で
 決める。
@@ -45,6 +51,7 @@
 最後まで済んだときだけ`public`へ入れ替わる（`derive_cli.py`）ので、写さないと前の行が消え、落ちた作り直しの行は残らない。
 """
 
+import json
 import logging
 import math
 import statistics
@@ -65,6 +72,7 @@ from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m
 from app.domain.map_matching import LocalNetwork, Match, MatchParams, Segment
 from app.domain.turn_regulation_matching import JUNCTION_SEARCH_M, Approach, Junctions, guarded_junction, match_turn
 from app.domain.traffic import DIRECTION_BACKWARD, VEHICLE_DIRECTION_RULES, one_way_sql, travel_allowed
+from app.domain.osm_regulations import READ_KEYS, way_regulations
 from app.domain.traffic_regulation import (
     DIRECTED_REGULATION_KINDS,
     REGULATION_SPECS,
@@ -74,6 +82,7 @@ from app.domain.traffic_regulation import (
     RegulationPlace,
     RegulationShape,
     RegulationSlot,
+    RegulationSource,
     bicycles_together,
 )
 from app.infrastructure.source_models import (
@@ -83,6 +92,7 @@ from app.infrastructure.source_models import (
     REGULATION_KIND_CODES,
     WAYS_SOURCE_SQL,
     jartic_points,
+    nodes_lookup_sql,
     regulation_slots,
 )
 
@@ -403,6 +413,79 @@ def _both_ways_closed(hits: Sequence[_Hit], slots: dict[str, list[RegulationSlot
     return edges, sum(together.values())
 
 
+#: OSM の規制を作るかもしれない道（規制を作るタグのどれかを持つ道路網の道）と、物理の通行方向。
+_OSM_WAYS_SQL = f"""
+SELECT w.osm_way_id, w.tags::text AS tags, d.direction
+FROM {WAYS_SOURCE_SQL} w JOIN way_directions d USING (osm_way_id)
+WHERE w.tags ?| ARRAY[{", ".join(f"'{key}'" for key in READ_KEYS)}]
+"""
+
+#: OSM の道の規制を、道の全区間へ当てる（区間に当たる種類なので当たる場所は`edge`）。
+_OSM_WAY_HITS_SQL = f"""
+INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place, forward)
+SELECT e.osm_way_id, e.segment_index, r.regulation_id, r.kind, '{RegulationPlace.EDGE.value}', r.forward
+FROM _osm_way_regulations r JOIN road_edges e USING (osm_way_id)
+"""
+
+#: 一時停止の点が乗る区間と、点に着く向き（`forward`。区間の形の向きに通って点に着くなら真）。区間の端に乗る点は`at_end`。
+_OSM_STOP_TOUCHES_SQL = f"""
+CREATE TEMP TABLE _osm_stops ON COMMIT DROP AS
+WITH s AS (
+    SELECT nk.osm_node_id, n.geom, lower(btrim(n.tags->>'direction')) AS direction
+    FROM node_kinds nk JOIN LATERAL {nodes_lookup_sql("nk.osm_node_id")} n ON true
+    WHERE nk.kind = 'stop'
+)
+SELECT s.osm_node_id, e.osm_way_id, e.segment_index, s.osm_node_id IN (e.from_node_id, e.to_node_id) AS at_end,
+       CASE s.direction WHEN 'forward' THEN true WHEN 'backward' THEN false
+            ELSE ST_LineLocatePoint(e.geom, s.geom) >= 0.5 END AS forward
+FROM s JOIN road_edges e ON e.geom && s.geom AND ST_Intersects(e.geom, s.geom)
+"""
+
+#: 区間の端に乗らない一時停止の点の規制（区間の終わりに当たる種類）。
+_OSM_STOP_REGULATIONS_SQL = f"""
+INSERT INTO traffic_regulations (regulation_id, kind, shape, source)
+SELECT DISTINCT 'osm-node-' || osm_node_id || '-stop', '{RegulationKind.STOP.value}', '{RegulationShape.POINT.value}',
+       '{RegulationSource.OSM.value}'
+FROM _osm_stops s WHERE NOT EXISTS (SELECT 1 FROM _osm_stops t WHERE t.osm_node_id = s.osm_node_id AND t.at_end)
+"""
+
+_OSM_STOP_HITS_SQL = f"""
+INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place, forward)
+SELECT s.osm_way_id, s.segment_index, r.regulation_id, r.kind, '{RegulationPlace.EDGE_END.value}', s.forward
+FROM _osm_stops s JOIN traffic_regulations r ON r.regulation_id = 'osm-node-' || s.osm_node_id || '-stop'
+"""
+
+
+async def _write_osm(conn: asyncpg.Connection) -> tuple[dict[str, int], int, int]:
+    """OSM のタグから規制を作って書く。種類ごとの規制の数・読めなかった時間帯つきの値の数・当てなかった一時停止の点の数。"""
+    regulations: list[tuple[str, str, str, str]] = []
+    slots: list[tuple[object, ...]] = []
+    way_hits: list[tuple[str, int, str, bool | None]] = []
+    unreadable = 0
+    for row in await conn.fetch(_OSM_WAYS_SQL):
+        built, failed = way_regulations(json.loads(row["tags"]), row["direction"])
+        unreadable += failed
+        for regulation in built:
+            regulation_id = f"osm-way-{row['osm_way_id']}-{regulation.kind.value}"
+            regulations.append((regulation_id, regulation.kind.value, RegulationShape.LINE.value, RegulationSource.OSM.value))
+            slots.extend((regulation_id, number, *astuple(slot)) for number, slot in enumerate(regulation.slots, start=1))
+            way_hits.append((regulation_id, row["osm_way_id"], regulation.kind.value, regulation.forward))
+    await conn.copy_records_to_table("traffic_regulations", records=regulations,
+                                     columns=["regulation_id", "kind", "shape", "source"])
+    await conn.copy_records_to_table("traffic_regulation_slots", records=slots, columns=["regulation_id", "slot", *SLOT_FIELDS])
+    await conn.execute("CREATE TEMP TABLE _osm_way_regulations (regulation_id text, osm_way_id bigint, kind text, forward boolean)"
+                       " ON COMMIT DROP")
+    await conn.copy_records_to_table("_osm_way_regulations", records=way_hits,
+                                     columns=["regulation_id", "osm_way_id", "kind", "forward"])
+    await conn.execute(_OSM_WAY_HITS_SQL)
+    await conn.execute(_OSM_STOP_TOUCHES_SQL)
+    stops = affected_rows(await conn.execute(_OSM_STOP_REGULATIONS_SQL))
+    await conn.execute(_OSM_STOP_HITS_SQL)
+    skipped = await conn.fetchval("SELECT count(DISTINCT osm_node_id) FROM _osm_stops WHERE at_end")
+    by_kind = {kind: sum(1 for regulation in regulations if regulation[1] == kind) for kind in dict.fromkeys(r[1] for r in regulations)}
+    return {**by_kind, RegulationKind.STOP.value: stops}, unreadable, skipped
+
+
 def _quantiles(values: Sequence[float]) -> tuple[float | None, float | None]:
     """中央値と90%点。"""
     if len(values) < 2:
@@ -484,12 +567,16 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
         await conn.copy_records_to_table(
             "traffic_regulation_kinds", records=[(kind.value, spec.place.value, spec.directed) for kind, spec in REGULATION_SPECS.items()],
             columns=["kind", "place", "directed"])
+        osm_counts, unreadable, skipped_stops = await _write_osm(conn)
+        logger.info("OSM の交通規制: 種類ごと %s。読めなかった時間帯つきの値 %d。区間の端に乗るので当てなかった一時停止の点 %d",
+                    osm_counts, unreadable, skipped_stops)
         if not regulations:
-            logger.warning("交通規制が1件も取り込まれていません")
+            logger.warning("JARTIC の交通規制が1件も取り込まれていません")
             return
         await conn.copy_records_to_table(
-            "traffic_regulations", records=[(row["regulation_id"], kind.value, row["shape"]) for row, kind in rows],
-            columns=["regulation_id", "kind", "shape"])
+            "traffic_regulations", records=[(row["regulation_id"], kind.value, row["shape"], RegulationSource.JARTIC.value)
+                                             for row, kind in rows],
+            columns=["regulation_id", "kind", "shape", "source"])
         await conn.copy_records_to_table("traffic_regulation_slots", records=slots,
                                          columns=["regulation_id", "slot", *SLOT_FIELDS])
         await conn.execute(_LINE_HITS_TABLE)
@@ -528,7 +615,7 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
     if closed_edges:
         logger.warning("同じ時刻に両向きとも自転車が通れなくなる区間 %d（逆の向きに当たった規制の組 %d）", closed_edges, closed_pairs)
     by_kind = {kind.value: kinds.count(kind) for kind in dict.fromkeys(REGULATION_KIND_CODES.values())}
-    logger.info("交通規制: %d件（種類ごと %s。条件の組 %d・うち自転車も対象 %d）。写せなかった %d件。"
+    logger.info("JARTIC の交通規制: %d件（種類ごと %s。条件の組 %d・うち自転車も対象 %d）。写せなかった %d件。"
                 "区間へ当てた行: 写し方ごと %s（ほかに上下線の反対側 %d。線・点のうち向きを持つ %d） / 照合 %.1f秒・計 %.1f秒",
                 len(regulations), by_kind, len(slots), sum(slot[2] for slot in slots),
                 sum(not outcome.hits for outcome in outcomes), hit_rows, opposite,

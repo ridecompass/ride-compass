@@ -24,12 +24,10 @@ from app.domain.feature_materials import FeatureMaterials
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, km_per_degree_longitude, to_degrees
 from app.domain.material_catalog import DIRECTED_REGULATION_MATERIALS, HIGHWAY, ONEWAY
 from app.domain.hard_filters import HARD_FILTER_PROPERTY, directed_filter_column, hard_filter_column
-from app.domain.legal_rules import SLOW_ZONE_KEY
 from app.domain.road_classes import (
     EMPTY_ROAD_CLASSES,
     RoadClassDefinitions,
     class_columns,
-    class_material_id,
     layer_columns,
 )
 from app.domain.region import ROAD_SURFACE_TILE_HIGHWAYS
@@ -365,7 +363,7 @@ def road_layer_columns(network: RoadNetwork, edges: MapFeatures, definitions: Ro
                        materials: FeatureMaterials, travel: TravelRows) -> dict[str, CategoricalColumn]:
     """区間ごとのフィーチャー`edges`（材料`materials`は`feature_materials`、辿れる行`travel`は`travel_rows`の時刻`at`のもの）の、
     地図の線の層のid（`domain/road_classes.py: layer_columns`）と当たる0次ハードフィルタの名前（`domain/hard_filters.py:
-    HARD_FILTER_PROPERTY`）と徐行の区分（`domain/legal_rules.py: SLOW_ZONE_KEY`）と生成が辿れる向き（`ONE_WAY_PROPERTY`）と
+    HARD_FILTER_PROPERTY`）と生成が辿れる向き（`ONE_WAY_PROPERTY`）と
     道の種別（`HIGHWAY_PROPERTY`）→区間ごとの値の列。時刻`at`を渡すと、規制の当たる区間の区分と0次ハードフィルタと辿れる向きは
     その時刻に効く規制で決める（渡さなければ、時刻で変わらない規制だけが効く）。区分は一方通行の材料の一日中の値で決め、時刻の値は
     辿れる向きにだけ使う。物理で辿れる向きを全部塞がれた区間は、塞ぐ向きの通行禁止を0次ハードフィルタの名前に
@@ -378,8 +376,6 @@ def road_layer_columns(network: RoadNetwork, edges: MapFeatures, definitions: Ro
     return {
         **layer_columns(definitions, classified),
         HARD_FILTER_PROPERTY: filters,
-        # 徐行の区分（`domain/road_classes.py: SLOW_ZONES`）の区分の鍵。
-        SLOW_ZONE_KEY: cast(CategoricalColumn, classified[class_material_id(SLOW_ZONE_KEY)]),
         # 材料`highway`は分類の材料（`domain/material_catalog.py: MATERIAL_CATALOG`）。
         HIGHWAY_PROPERTY: cast(CategoricalColumn, classified[HIGHWAY]),
         ONE_WAY_PROPERTY: _one_way(travel, ColumnsOrEmpty(materials_at(materials, travel).columns, n, definitions)[ONEWAY],

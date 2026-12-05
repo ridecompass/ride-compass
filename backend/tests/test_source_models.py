@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from app.domain.traffic_regulation import OTHER_DAYS, RegulationSlot
+from app.domain.traffic_regulation import HOLIDAY_BIT, RegulationSlot, weekday_bits
 from app.infrastructure.source_models import regulation_slots
 
 _NO_VEHICLES = ["", "", "", ""]
@@ -39,8 +39,12 @@ def test_regulation_hours_are_minutes_and_0_or_2400_is_the_start_or_the_end_of_t
         0, 5 * 60)
 
 
-def test_day_codes_read_9999_as_other_and_refuse_codes_the_manual_does_not_have():
-    assert _slot(days="9999").days == OTHER_DAYS
+def test_day_codes_become_weekday_and_holiday_bits_and_other_days_lean_to_the_regulation_applying():
+    """「その他（規制内容を参照）」の曜日は読めないので、対象の曜日なら毎日、除外の曜日なら除外の全部を無いものとみなす（規制が効く側）。"""
+    assert _slot(days="3").days == weekday_bits(6) | HOLIDAY_BIT
+    assert _slot(days="9999", hours_from="0800", hours_to="2000").days is None
+    excepted = _slot(hours_from="0800", hours_to="2000", except_hours_from="1200", except_hours_to="1300", except_days="9999")
+    assert (excepted.except_hours_from, excepted.except_days) == (None, None)
     with pytest.raises(ValueError, match="規制曜日コード"):
         _slot(days="7")
 

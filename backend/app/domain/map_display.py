@@ -413,7 +413,7 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         "roadCondition",
         initially_shown=True,
         label=LEGAL_RESTRICTION_LABEL,
-        description=("法律で自転車が通れない道と、一方通行の道で走れる向きと、徐行して通る道と、交差点で曲がれる向きを示します",),
+        description=("法律で自転車が通れない道と、一方通行の道で走れる向きと、交差点で曲がれる向きを示します",),
         panel_hint=(
             "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n"
             "・上下線が分かれた道の片側には、帯を出しません。\n"
@@ -713,10 +713,6 @@ LEGAL_STRIPE_PERIOD_PX = 10
 ONE_WAY_CHEVRON_SPACING_PX = 14
 ONE_WAY_CHEVRON_STROKE_PX = 3.5
 ONE_WAY_BAND_OPACITY = 0.5
-#: 徐行の道の帯の模様。道を横切る二本線の1組の間隔と線の太さ（px）と帯の濃さ。
-SLOW_ZONE_BAR_SPACING_PX = 14
-SLOW_ZONE_BAR_STROKE_PX = 2.5
-SLOW_ZONE_BAND_OPACITY = 0.8
 #: 曲がる所の禁止の通れる向きの標識（`LEGAL_RESTRICTION_LAYER_ID`の層）。路面タイルはこのズームから標識の点を載せる（交差点ごとの
 #: 標識は、引いた縮尺では道の線より混み合う）。標識の一辺と、交差点から入る道の手前へ離す距離（px）。
 TURN_SIGN_MIN_ZOOM = ROAD_TILE_MAX_ZOOM
@@ -724,20 +720,12 @@ TURN_SIGN_SIZE_PX = 18
 TURN_SIGN_SETBACK_PX = 22
 
 
-class LegendLine(NamedTuple):
-    """模様で描く線の凡例の1行（名前と、行の（i）の説明）。"""
-
-    label: str
-    description: str
-
-
-#: `LEGAL_RESTRICTION_LAYER_ID`の層の凡例の、規制の種類に当たらない通行禁止の縞の行の説明と、徐行の帯の行。
+#: `LEGAL_RESTRICTION_LAYER_ID`の層の凡例の、規制の種類に当たらない通行禁止の縞の行の説明。
 LEGAL_STRIPE_DESCRIPTION = "自転車がいつも通れない道です。ルートは通りません。"
-SLOW_ZONE_LEGEND = LegendLine("徐行", "自転車が徐行して通る道です。ルートが通るかは、道路タブの避け方に従います。")
 #: 同じ凡例の、規制の種類の行の説明。行の名前は種類の宣言が持ち、説明は種類を描く絵（縞・一方通行の帯・曲がる所の標識）ごとに持つ。
-REGULATION_STRIPE_DESCRIPTION = "自転車が通れない道です。ルートが通るかは、道路タブの段に従います。"
-ONE_WAY_BAND_DESCRIPTION = "山形の向きにだけ走れます。ルートが逆向きに走るかは、道路タブの段に従います。"
-TURN_SIGN_DESCRIPTION = "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートがほかの向きへ曲がるかは、道路タブの段に従います。"
+REGULATION_STRIPE_DESCRIPTION = "自転車が通れない道です。ルートは通りません（時間を決めた規制は、その時間に通る見込みのとき）。"
+ONE_WAY_BAND_DESCRIPTION = "山形の向きにだけ走れます。ルートは逆向きに走りません（時間を決めた規制は、その時間に通る見込みのとき）。"
+TURN_SIGN_DESCRIPTION = "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。"
 
 #: 値が無い（不明・データなし）線の破線の刻み（線の太さを1とする長さ）。道の線・レンズの線・ルートの線で共有する。
 #: 乗り換え帯の破線（`ROUTE_SPLICE_DASH`）より細かく刻み、操作の状態と見分けられるようにする。

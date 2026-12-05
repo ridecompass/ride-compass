@@ -27,16 +27,14 @@ from app.domain.registry import PrimaryAttributeSpec
 from app.domain.tuning import (
     LANDCOVER_RING_INNER_ID,
     LANDCOVER_RING_OUTER_ID,
-    REGULATION_EDGE_SHARE_ID,
-    REGULATION_MATCH_RADIUS_ID,
     TUNING_PARAMETERS_BY_ID,
 )
+from app.domain.osm_regulations import OSM_EDGE_REGULATION_KINDS
 from app.domain.traffic_regulation import (
     DIRECTED_REGULATION_KINDS,
     EDGE_REGULATION_KINDS,
     REGULATION_SPECS,
     RegulationKind,
-    RegulationShape,
     RegulationSpec,
 )
 from app.domain.primary_attributes import (
@@ -291,28 +289,16 @@ def _landcover_description(cls: LandcoverClass) -> str:
     )
 
 
-def _regulation_description(spec: RegulationSpec) -> str:
-    """交通規制の種類の材料の説明。区間への当て方を、取り込む形ごとに書く。"""
-    share = TUNING_PARAMETERS_BY_ID[REGULATION_EDGE_SHARE_ID].label
-    parts = [f"日本道路交通情報センターの交通規制情報から、{spec.label}の規制が当たった区間の、その時刻に効いている規制が普通自転車も"
-             "対象とするか。時間・曜日・期間を限る規制は、効いている時刻だけ値を持ちます。"]
-    if RegulationShape.LINE in spec.shapes:
-        parts.append(f"線の規制は、線を道路網の区間の並びへ写し、線が掛かる長さが区間の長さと線の長さの短い方の較正値の「{share}」以上の"
-                     "区間に当てます。")
-        if spec.directed:
-            parts.append("線の走れる向きに沿って区間を辿って写し、走れる向きの逆の向きに通るときだけ値を持ちます。")
-    if RegulationShape.POINT in spec.shapes:
-        parts.append(f"点の規制は、規制地点から較正値の「{TUNING_PARAMETERS_BY_ID[REGULATION_MATCH_RADIUS_ID].label}」の中で一番近い"
-                     "区間に当てます。")
-    if not spec.directed and spec.shapes & {RegulationShape.LINE, RegulationShape.POINT}:
-        written = "・".join(name for shape, name in ((RegulationShape.LINE, "線"), (RegulationShape.POINT, "点")) if shape in spec.shapes)
-        parts.append(f"{written}の規制を写した区間が上下線の分かれた道の片側なら、反対側の上下線の区間にも当てます。")
-    if RegulationShape.AREA in spec.shapes:
-        parts.append(f"面の規制は、区間の長さのうち較正値の「{share}」以上が面の中にある区間に当てます。")
-    return "".join(parts)
+def _regulation_description(kind: RegulationKind, spec: RegulationSpec) -> str:
+    """交通規制の種類の材料の説明。値は OSM のタグから作った規制（`domain/osm_regulations.py`）で決まる。"""
+    head = f"OSM のタグから作った{spec.label}の規制が当たった区間の、その時刻に効いている規制が普通自転車も対象とするか。"
+    if kind not in OSM_EDGE_REGULATION_KINDS:
+        return head + "OSM に書く方法の無い規制なので作らず、値はいつもありません。"
+    return (head + "時間・曜日・期間を限る規制は、効いている時刻だけ値を持ちます。規制は道の全区間に当てます。"
+            + ("走れる向きの逆の向きに通るときだけ値を持ちます。" if spec.directed else ""))
 
 
-#: 交通規制の種類ごとの材料のid（種類と同じ名前）。法の決まり（`domain/legal_rules.py`）が名指す。
+#: 交通規制の種類ごとの材料のid（種類と同じ名前）。
 PEDESTRIAN_ROAD = RegulationKind.PEDESTRIAN_ROAD.value
 TRAFFIC_CLOSURE = RegulationKind.TRAFFIC_CLOSURE.value
 ONE_WAY_REGULATION = RegulationKind.ONE_WAY.value
@@ -435,7 +421,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         material_id=ONEWAY,
         label="一方通行",
         description=f"自転車が片方向にしか辿れない一方通行の区間かどうか。物理で片向きにしか走れない道（ランプ・環状交差点）と、"
-                    "日本道路交通情報センターの交通規制情報の、普通自転車も対象とする一方通行の規制が片向きだけに当たる区間（時間帯のある規制は、"
+                    "OSM のタグ（`oneway`等）から作った、普通自転車も対象とする一方通行の規制が片向きだけに当たる区間（時間帯のある規制は、"
                     "時刻を選んだ地図ではその時刻に効く間だけ、選ばない地図では一日中効く規制だけを数える）。"
                     f"{DIVIDED_ROAD_NOTE}の片側は一方通行に数えない。",
         dtype="boolean",
@@ -557,7 +543,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         kind.value: MaterialSpec(
             material_id=kind.value,
             label=spec.label,
-            description=_regulation_description(spec),
+            description=_regulation_description(kind, spec),
             dtype="categorical",
             tile_property=None,
             value_labels=spec.values,
@@ -572,14 +558,6 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     "bicycle": _tag_fact_material(
         "bicycle", "自転車の通行", "自転車が通ってよいか（禁止・指定・許可等）。",
         ACCESS_VALUE_LABELS, ATTR_CYCLEWAY, "unknown",
-    ),
-    "access": _tag_fact_material(
-        "access", "一般の通行", "誰でも通ってよいか（禁止・関係者だけ等）。",
-        ACCESS_VALUE_LABELS, ATTR_HIGHWAY, "definite",
-    ),
-    "vehicle": _tag_fact_material(
-        "vehicle", "車両の通行", "自転車を含む車両が通ってよいか（禁止・関係者だけ等）。",
-        ACCESS_VALUE_LABELS, ATTR_HIGHWAY, "definite",
     ),
     "foot": _tag_fact_material(
         "foot", "歩行者の通行", "歩行者が通ってよいか（禁止・指定・許可等）。",

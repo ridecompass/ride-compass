@@ -109,7 +109,7 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": true,
       "description": [
-        "法律で自転車が通れない道と、一方通行の道で走れる向きと、徐行して通る道と、交差点で曲がれる向きを示します"
+        "法律で自転車が通れない道と、一方通行の道で走れる向きと、交差点で曲がれる向きを示します"
       ],
       "panelHint": [
         "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n・上下線が分かれた道の片側には、帯を出しません。\n・曲がれる向きの標識は、地図を寄せたときに、出発時刻の時点で効くものだけを出します。"
@@ -765,19 +765,11 @@ export const mapDisplay = {
     "chevronStrokePx": 3.5,
     "bandOpacity": 0.5,
     "stripeLegend": {
-      "label": "高速道路・自動車専用道路・自転車通行禁止・通行止め・私道",
+      "label": "高速道路・自動車専用道路・自転車通行禁止",
       "description": "自転車がいつも通れない道です。ルートは通りません。"
     },
-    "regulationStripeDescription": "自転車が通れない道です。ルートが通るかは、道路タブの段に従います。",
-    "bandDescription": "山形の向きにだけ走れます。ルートが逆向きに走るかは、道路タブの段に従います。",
-    "slowZoneProperty": "slow-zone",
-    "slowBarSpacingPx": 14,
-    "slowBarStrokePx": 2.5,
-    "slowBandOpacity": 0.8,
-    "slowLegend": {
-      "label": "徐行",
-      "description": "自転車が徐行して通る道です。ルートが通るかは、道路タブの避け方に従います。"
-    },
+    "regulationStripeDescription": "自転車が通れない道です。ルートは通りません（時間を決めた規制は、その時間に通る見込みのとき）。",
+    "bandDescription": "山形の向きにだけ走れます。ルートは逆向きに走りません（時間を決めた規制は、その時間に通る見込みのとき）。",
     "turnSignProperty": "turn-sign",
     "turnSignBearingProperty": "turn-sign-bearing",
     "turnSignValues": {
@@ -811,16 +803,8 @@ export const mapDisplay = {
     "turnSignMinZoom": 15,
     "turnSignSizePx": 18,
     "turnSignSetbackPx": 22,
-    "turnSignDescription": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートがほかの向きへ曲がるかは、道路タブの段に従います。",
+    "turnSignDescription": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。",
     "regulationKinds": {
-      "pedestrian_road": {
-        "label": "歩行者用道路",
-        "initiallyShown": true,
-        "hardFilterValues": [
-          "pedestrian_bicycle"
-        ],
-        "mark": "stripe"
-      },
       "traffic_closure": {
         "label": "通行止め",
         "initiallyShown": true,
@@ -836,14 +820,6 @@ export const mapDisplay = {
           "one_way"
         ],
         "mark": "band"
-      },
-      "railway_crossing_closure": {
-        "label": "踏切の車両通行禁止",
-        "initiallyShown": true,
-        "hardFilterValues": [
-          "railway_crossing_closure"
-        ],
-        "mark": "stripe"
       },
       "turn_prohibition": {
         "label": "指定方向外進行禁止",

@@ -42,7 +42,6 @@ const AVOIDANCE: RoadAvoidanceView = {
       default: "exclude",
       selectable: false,
     }),
-    avoidanceRow("slow.walk", "slow", { heading: "legal", label: "徐行の道", default: "avoid" }),
     avoidanceRow("gravel", "surface", { label: "砂利" }),
     avoidanceRow("unpaved", "surface", { label: "未舗装", default: "avoid" }),
     avoidanceRow("private", "access", { label: "私道", default: "exclude" }),
@@ -77,8 +76,8 @@ describe("HardFilterPanel", () => {
   it("選べない行は、見出しの中に鍵と既定の段の名前で出し、選び直す操作を持たず、見出しの変更の数と段の件数に数えない", async () => {
     renderPanel({ "fixed.motorway": "pass" });
 
-    // 見出しの要約は、同じ見出しの選べる行（既定の「避ける」）だけを数える。
-    expect(sectionTrigger("決まり")).toHaveTextContent(/^決まり×2 1件$/);
+    // 見出しの要約は選べる行だけを数えるので、選べない行だけの見出しは名前だけになる。
+    expect(sectionTrigger("決まり")).toHaveTextContent(/^決まり$/);
     await userEvent.click(sectionTrigger("決まり"));
     for (const label of ["高速道路", "自転車禁止"]) {
       expect(screen.getByRole("img", { name: `${label}はいつも経路から外れます（変えられません）` })).toHaveTextContent(

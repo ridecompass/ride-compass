@@ -1,9 +1,9 @@
 """交通規制の1件が、いつ・誰に効くかの判断。
 
 規制は条件の組をいくつか持ち、組ごとに対象の時間・曜日・期間と、除外の時間・曜日・期間と、普通自転車も対象かを持つ。
-組を持たない規制は、毎日いつでも全部の車両に効く。読み方は配布元の説明書（交通規制情報（拡張版_K_2.1）の説明書、別記2
-「共通コード表」）に従う。配布のコードの読み替えは`infrastructure/source_models.py: regulation_slots`が持ち、ここへは
-読み替えた値で届く。
+組を持たない規制は、毎日いつでも全部の車両に効く。組の欄は JARTIC の配布元の説明書（交通規制情報（拡張版_K_2.1）の説明書、
+別記2「共通コード表」）の欄に倣う。読み替えは、JARTIC の配布は`infrastructure/source_models.py: regulation_slots`、OSM の
+時間帯つきの値は`domain/osm_regulations.py: time_slots`が持ち、ここへは読み替えた値で届く。
 
 **通る時刻に効くかは、この判断（`active_between`）の1つで決める。**ルート生成はレグの時間帯で、地図は時刻で、この判断を読む。
 """
@@ -13,7 +13,6 @@ from dataclasses import astuple, dataclass, fields
 from enum import StrEnum
 from datetime import date, datetime, timedelta
 from functools import cache
-from typing import Literal, get_args
 
 import holidays
 import numpy as np
@@ -23,19 +22,17 @@ from app.domain.time_zone import JST, as_jst
 
 MINUTES_PER_DAY = 24 * 60
 
-#: 規制曜日コードの「その他（規制内容を参照）」。曜日の条件を読めないので、対象の曜日なら毎日効くとみなし、除外の曜日なら除外は
-#: 無いものとみなす（どちらも規制が効く側に倒す）。
-OTHER_DAYS = 99
-#: 規制曜日コード → (効く曜日（月曜が0）, 休日にも効くか)。休日は国民の祝日に関する法律の休日（祝日・振替休日・国民の休日）。
-_DAY_CODES: dict[int, tuple[frozenset[int], bool]] = {
-    1: (frozenset({5, 6}), False),  # 土曜・日曜
-    2: (frozenset({5, 6}), True),  # 土曜・日曜・休日
-    3: (frozenset({6}), True),  # 日曜・休日
-    4: (frozenset({5}), False),  # 土曜日
-    5: (frozenset({6}), False),  # 日曜日
-    6: (frozenset(), True),  # 休日
-}
-DAY_CODES: frozenset[int] = frozenset({*_DAY_CODES, OTHER_DAYS})
+#: 組の曜日（`RegulationSlot.days`・`except_days`）の印。月曜を0番目のビットとする曜日の7ビットと、休日のビット。曜日のビットの曜日か、
+#: 休日のビットがあれば休日（国民の祝日に関する法律の休日: 祝日・振替休日・国民の休日）に当たる。欄が無ければ毎日。
+WEEKDAY_BITS = 0b0111_1111
+HOLIDAY_BIT = 0b1000_0000
+DAYS_MAX = WEEKDAY_BITS | HOLIDAY_BIT
+
+
+def weekday_bits(*weekdays: int) -> int:
+    """曜日（月曜が0）の集まりの印。"""
+    return sum(1 << weekday for weekday in set(weekdays))
+
 
 class RegulationKind(StrEnum):
     """規制の種類。種類ごとに、その時刻に効いている組から、同じ名前の区分の材料の値を1つ決める。"""
@@ -72,18 +69,21 @@ class RegulationPlace(StrEnum):
     TURN = "turn"
 
 
+class RegulationSource(StrEnum):
+    """規制の出どころ（`traffic_regulations.source`）。ルートと所要時間は、誤りを直す道がある OSM の規制だけで決める。"""
+
+    #: 警察の交通規制データベースの写し（JARTIC の配布）。正しさの保証も直す窓口も無いので、表に残すだけで、今はルートも地図も読まない。
+    JARTIC = "jartic"
+    #: OSM のタグ。
+    OSM = "osm"
+
+
 class RegulationShape(StrEnum):
     """配布の規制の形（`traffic_regulations.shape`）。"""
 
     POINT = "point"
     LINE = "line"
     AREA = "area"
-
-
-#: 規制の種類の道路タブの行で選べる段（`domain/road_avoidance.py: AvoidanceLevel`のうち、好む側を除いた段）。規制のある道を好んで
-#: 通る理由は無いので、好む側の段は出さない。
-RegulationLevel = Literal["pass", "slight_avoid", "avoid", "exclude"]
-REGULATION_LEVELS: tuple[RegulationLevel, ...] = get_args(RegulationLevel)
 
 
 #: 区分の材料の値。その時刻に効いている規制が普通自転車も対象か。
@@ -108,10 +108,7 @@ class RegulationSpec:
     #: 当たりを数える止まる出来事の停止要因（`domain/stop_events.py: STOP_EVENT_KINDS`の名前）。区間の終わりに当たる種類だけが持ち、
     #: その停止要因は道の点ではなく、この種類の当たりで数える。
     stop_event: str | None = None
-    #: 道路タブの行の既定の段。Noneは行にしない種類（止まる回数や徐行として、所要時間と徐行の行の側で数える）。値は配布の精度で決め、
-    #: 精度の確かな種類は「通らない」、低い種類は「通る」にする（根拠の精度は docs/architecture/data-sources.md「規制の種類ごとの精度と既定」）。
-    default_level: RegulationLevel | None = None
-    #: 地図の法の決まりの層に、最初から出すか（利用者は凡例で切り替える）。既定の段と同じ精度で決める。
+    #: 地図の法の決まりの層に、最初から出すか（利用者は凡例で切り替える）。
     initially_shown: bool = True
 
     def __post_init__(self) -> None:
@@ -136,21 +133,19 @@ REGULATION_SPECS: dict[RegulationKind, RegulationSpec] = {
     RegulationKind.PEDESTRIAN_ROAD: RegulationSpec(
         "歩行者用道路",
         {BICYCLE_PROHIBITED: "規制中（自転車も通れない）", BICYCLE_EXCEPTED: "規制中（自転車は徐行で通れる）"},
-        RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA, default_level="exclude"),
+        RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.TRAFFIC_CLOSURE: RegulationSpec(
-        "通行止め", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA,
-        default_level="exclude"),
+        "通行止め", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.ONE_WAY: RegulationSpec(
         "一方通行", {BICYCLE_PROHIBITED: "規制中（自転車もこの向きに通れない）"}, RegulationPlace.EDGE, directed=True,
-        shapes=frozenset({RegulationShape.LINE}), default_level="exclude"),
+        shapes=frozenset({RegulationShape.LINE})),
     RegulationKind.RAILWAY_CROSSING_CLOSURE: RegulationSpec(
         "踏切の車両通行禁止", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False,
-        shapes=frozenset({RegulationShape.POINT, *_LINE_AREA}), default_level="exclude"),
+        shapes=frozenset({RegulationShape.POINT, *_LINE_AREA})),
     RegulationKind.SLOW_PLACE: RegulationSpec(
         "徐行場所", {BICYCLE_PROHIBITED: "規制中（自転車も徐行する）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.TURN_PROHIBITION: RegulationSpec(
-        "指定方向外進行禁止", {}, RegulationPlace.TURN, directed=True, shapes=frozenset({RegulationShape.POINT}),
-        default_level="pass", initially_shown=False),
+        "指定方向外進行禁止", {}, RegulationPlace.TURN, directed=True, shapes=frozenset({RegulationShape.POINT}), initially_shown=False),
     RegulationKind.STOP: RegulationSpec(
         "一時停止", {}, RegulationPlace.EDGE_END, directed=True, shapes=frozenset({RegulationShape.POINT}), stop_event="stop"),
 }
@@ -200,7 +195,8 @@ _NONE = -1
 @dataclass(frozen=True)
 class RegulationSlot:
     """規制の条件の組1つ。時間は0:00からの分（始まりは0〜1439、終わりは1〜1440で、始まりより前なら日をまたぐ）、期間は月日の
-    数（MMDD。毎年くり返し、両端を含み、終わりが始まりより前なら年をまたぐ）、曜日は規制曜日コード。欄が無ければNone。"""
+    数（MMDD。毎年くり返し、両端を含み、終わりが始まりより前なら年をまたぐ）、曜日は曜日の印（`WEEKDAY_BITS`・`HOLIDAY_BIT`）。欄が無ければ
+    None。除外は、除外の欄のどれかがあれば効く。"""
 
     applies_to_bicycles: bool
     hours_from: int | None = None
@@ -216,15 +212,15 @@ class RegulationSlot:
 
     @property
     def excludes(self) -> bool:
-        """除外が効くか（除外の欄のどれかがあり、除外の曜日が「その他」でない）。"""
-        has_any = any(v is not None for v in (self.except_hours_from, self.except_days, self.except_period_from))
-        return has_any and self.except_days != OTHER_DAYS
+        """除外が効くか（除外の欄のどれかがある）。"""
+        return any(v is not None for v in (self.except_hours_from, self.except_days, self.except_period_from))
 
     @property
     def time_invariant(self) -> bool:
-        """時刻で変わらない組か: 時間が無いか終日で、曜日（「その他」は毎日）・期間・効く除外を持たない。"""
+        """時刻で変わらない組か: 時間が無いか終日で、曜日が無いか毎日の曜日を全部持ち、期間・除外を持たない。"""
         return (self.hours_from in (None, 0) and self.hours_to in (None, MINUTES_PER_DAY)
-                and self.days in (None, OTHER_DAYS) and self.period_from is None and not self.excludes)
+                and (self.days is None or self.days & WEEKDAY_BITS == WEEKDAY_BITS) and self.period_from is None
+                and not self.excludes)
 
     def as_values(self) -> tuple[int, ...]:
         """道路網の配列の1行（`SLOT_FIELDS`の並び。真偽は0/1、欄の無いものは-1）。"""
@@ -252,11 +248,10 @@ def _holidays(year: int) -> frozenset[date]:
     return frozenset(holidays.country_holidays("JP", years=year))
 
 
-def _day_matches(code: int | None, day: date) -> bool:
-    if code is None or code == OTHER_DAYS:
+def _day_matches(days: int | None, day: date) -> bool:
+    if days is None:
         return True
-    weekdays, on_holidays = _DAY_CODES[code]
-    return day.weekday() in weekdays or (on_holidays and day in _holidays(day.year))
+    return bool(days & (1 << day.weekday())) or bool(days & HOLIDAY_BIT and day in _holidays(day.year))
 
 
 def _in_period(start: int | None, end: int | None, day: date) -> bool:
@@ -319,7 +314,7 @@ _TOGETHER_FROM = date(2026, 1, 1)
 def _yearly(slot: RegulationSlot) -> bool:
     """組の効き方が、曜日だけでなく期間か休日でも変わるか（変わらなければ1週で一巡する）。"""
     return (slot.period_from is not None or slot.except_period_from is not None
-            or any(code in _DAY_CODES and _DAY_CODES[code][1] for code in (slot.days, slot.except_days)))
+            or any(days is not None and days & HOLIDAY_BIT for days in (slot.days, slot.except_days)))
 
 
 @cache

@@ -10,11 +10,11 @@ import numpy as np
 import pytest
 
 from app.domain.attributes import CategoricalColumn, EdgeMaterialColumns
-from app.domain.search_materials import ColumnsOrEmpty, build_search_materials
+from app.domain.search_materials import build_search_materials
 from app.domain.hard_filters import compute_search_exclusion
 from app.domain.material_catalog import GRADIENT_PERCENT
-from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_columns, class_material_id
-from app.domain.road_avoidance import avoidance_rows, level_multipliers, resolve_road_avoidance
+from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_material_id
+from app.domain.road_avoidance import level_multipliers
 from app.domain.traffic_regulation import BICYCLE_PROHIBITED, RegulationKind
 from app.domain.wind_height import WindHeights
 from tests.profile_fixture import grade_spans
@@ -70,36 +70,13 @@ def test_the_largest_multiplier_of_the_rows_of_a_road_decides_how_its_segments_a
     ({"highway": "trunk", "motorroad": "yes"}, True),
     ({"highway": "trunk"}, False),
     ({"highway": "secondary", "bicycle": "no"}, True),
-    ({"highway": "residential", "access": "private"}, True),
-    ({"highway": "service", "vehicle": "no"}, True),
-    ({"highway": "residential", "access": "no", "bicycle": "designated"}, False),
-    ({"highway": "residential", "vehicle": "private", "bicycle": "dismount"}, True),
-    ({"highway": "residential", "access": "destination"}, False),
-], ids=["高速道路", "自動車専用道路", "標識の無い国道", "自転車通行禁止", "私道", "車両通行止め", "自転車を許す通行止め",
-        "押して通る私道", "目的地へ行くときだけ通れる道"])
+    # 通行止め・一方通行は、OSM のタグから作った交通規制の材料（自転車も対象の組が効く区間）で決まる。
+    ({RegulationKind.TRAFFIC_CLOSURE.value: BICYCLE_PROHIBITED}, True),
+    ({RegulationKind.ONE_WAY.value: BICYCLE_PROHIBITED}, True),
+], ids=["高速道路", "自動車専用道路", "標識の無い国道", "自転車通行禁止", "通行止め", "一方通行の逆向き"])
 def test_only_the_roads_cyclists_may_not_ride_are_always_excluded(tags, excluded):
-    """自動車専用道路・通行止め・私道を通るルートを作ると走れず、標識の無い国道や自転車を許す道まで外すと遠回りになる。"""
+    """自動車専用道路・通行止め・一方通行の逆向きを通るルートを作ると走れず、標識の無い国道まで外すと遠回りになる。法の決まりなので、
+    避け方の段では変わらない。"""
     matrix = build_search_materials(edge(facts=tags), {}, (), EMPTY_ROAD_CLASSES)
 
     assert compute_search_exclusion(matrix, {}, MULTIPLIERS).excluded.tolist() == [excluded]
-
-
-@pytest.mark.parametrize(("closure", "one_way", "excluded", "scaled_by"), [
-    ("avoid", "slight_avoid", False, "avoid"),
-    ("pass", "exclude", True, "pass"),
-    ("pass", "pass", False, "pass"),
-])
-def test_each_regulation_row_takes_effect_on_a_segment_under_two_regulations(closure, one_way, excluded, scaled_by):
-    """通行止めの道を一方通行の逆向きに通る区間のように2つの規制が当たる区間にも、どちらの規制の行の段も効く（効かないと、
-    「通らない」にした規制の道を通り、「通る」にした規制の道を通れない）。"""
-    rows = {row.class_key: row.key for row in avoidance_rows(EMPTY_ROAD_CLASSES)}
-    facts = {kind.value: CategoricalColumn.encode([BICYCLE_PROHIBITED])
-             for kind in (RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY)}
-    materials = edge()
-    materials.columns.update(class_columns(EMPTY_ROAD_CLASSES, ColumnsOrEmpty(facts, 1, EMPTY_ROAD_CLASSES), 1))
-    matrix = build_search_materials(materials, {}, (), EMPTY_ROAD_CLASSES)
-    levels = resolve_road_avoidance({rows["closure"]: closure, rows["one_way"]: one_way}, EMPTY_ROAD_CLASSES)
-
-    masks = compute_search_exclusion(matrix, levels, MULTIPLIERS)
-
-    assert (masks.excluded.tolist(), masks.cost_scale.tolist()) == ([excluded], [MULTIPLIERS[scaled_by]])

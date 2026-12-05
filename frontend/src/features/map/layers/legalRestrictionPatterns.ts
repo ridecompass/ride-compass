@@ -13,7 +13,6 @@ const PIXEL_RATIO = 2;
 export const LEGAL_STRIPE_IMAGE_ID = "legal-restriction-stripe";
 export const ONE_WAY_ALONG_IMAGE_ID = "legal-restriction-one-way-along";
 export const ONE_WAY_AGAINST_IMAGE_ID = "legal-restriction-one-way-against";
-export const SLOW_ZONE_IMAGE_ID = "legal-restriction-slow-zone";
 
 /** 赤白の斜めの縞の1周期（正方形）。 */
 function drawStripe(): ImageData {
@@ -62,30 +61,6 @@ function drawChevron(along: boolean): ImageData {
   });
 }
 
-/** 徐行の帯の、道を横切る二本線の横の位置（一辺1の正方形の中）。縦は帯の端から端の手前まで引く。 */
-const SLOW_BAR_XS = [0.3, 0.62] as const;
-const SLOW_BAR_INSET = 0.12;
-
-/** 黄の帯に、道を横切る濃い二本線を1組（正方形）。 */
-function drawSlowZone(): ImageData {
-  const size = LEGAL.slowBarSpacingPx * PIXEL_RATIO;
-  return drawCanvasIcon(size, (ctx) => {
-    ctx.globalAlpha = LEGAL.slowBandOpacity;
-    ctx.fillStyle = palette.semantic.slow_zone_band;
-    ctx.fillRect(0, 0, size, size);
-    ctx.globalAlpha = 1;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = palette.semantic.slow_zone_bar;
-    ctx.lineWidth = LEGAL.slowBarStrokePx * PIXEL_RATIO;
-    ctx.beginPath();
-    for (const x of SLOW_BAR_XS) {
-      ctx.moveTo(x * size, SLOW_BAR_INSET * size);
-      ctx.lineTo(x * size, (1 - SLOW_BAR_INSET) * size);
-    }
-    ctx.stroke();
-  });
-}
-
 /** 曲がる所の標識の通れる向き（左・直進・右）。 */
 type TurnArrow = (typeof LEGAL.turnSignValues)[keyof typeof LEGAL.turnSignValues][number];
 
@@ -127,7 +102,6 @@ export const LEGAL_RESTRICTION_IMAGES: readonly MapSceneImage[] = [
   { id: LEGAL_STRIPE_IMAGE_ID, draw: () => ({ data: drawStripe(), options: { pixelRatio: PIXEL_RATIO } }) },
   { id: ONE_WAY_ALONG_IMAGE_ID, draw: () => ({ data: drawChevron(true), options: { pixelRatio: PIXEL_RATIO } }) },
   { id: ONE_WAY_AGAINST_IMAGE_ID, draw: () => ({ data: drawChevron(false), options: { pixelRatio: PIXEL_RATIO } }) },
-  { id: SLOW_ZONE_IMAGE_ID, draw: () => ({ data: drawSlowZone(), options: { pixelRatio: PIXEL_RATIO } }) },
   ...Object.entries(LEGAL.turnSignValues).map(([value, kinds]) => ({
     id: `${TURN_SIGN_IMAGE_PREFIX}${value}`,
     draw: () => ({ data: drawTurnSign(kinds), options: { pixelRatio: PIXEL_RATIO } }),
@@ -157,15 +131,6 @@ export const ONE_WAY_BAND_SWATCH = bandSwatch(
     .join(" "),
   palette.semantic.one_way_chevron,
   LEGAL.chevronStrokePx,
-);
-
-export const SLOW_ZONE_SWATCH = bandSwatch(
-  LEGAL.slowBarSpacingPx,
-  palette.semantic.slow_zone_band,
-  LEGAL.slowBandOpacity,
-  SLOW_BAR_XS.map((x) => `M${x} ${SLOW_BAR_INSET} V${1 - SLOW_BAR_INSET}`).join(" "),
-  palette.semantic.slow_zone_bar,
-  LEGAL.slowBarStrokePx,
 );
 
 /** 曲がる所の標識の見本（CSS の`background`）。地図の標識と同じ青い丸と矢印を、直進だけを通す形で見せる。 */

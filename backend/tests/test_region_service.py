@@ -21,10 +21,11 @@ from app.infrastructure.region_tile_cache import discard_region_tiles
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import ROAD_SURFACE_LAYER_NAME, encode_empty_tile
 from app.services.region_service import RegionService
-from app.domain.legal_rules import SLOW_RULES, SLOW_ZONE_KEY
+from app.domain.material_catalog import ONEWAY
+from app.domain.road_features import ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.map_display import TURN_SIGN_MIN_ZOOM
 from app.domain.region import ROAD_AT_PROPERTIES, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM, tile_bounds_lonlat
-from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
+from app.domain.road_network_build import NetworkRegulations
 from app.domain.time_frames import StaleTimeFrameError
 from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.turn_signs import TURN_SIGN_PROPERTY
@@ -95,20 +96,22 @@ async def test_a_tile_of_a_frame_outside_the_current_frames_is_refused(road_netw
             await service.get_road_surface_tile(z, X >> (Z - z), Y >> (Z - z), "0-unknown", time_frames)
 
 
-#: タイル`Z/X/Y`の中を東へ2区間の道。区間0だけに、自転車は除外の昼（8〜20時）の歩行者用道路の規制が当たる。
-_SLOW_WAY = 900
-_SLOW_NODES = {9000 + i: (35.755, 139.730 + i * 0.001) for i in range(3)}
+#: タイル`Z/X/Y`の中を東へ2区間の道。
+_ONE_WAY = 900
+_ONE_WAY_NODES = {9000 + i: (35.755, 139.730 + i * 0.001) for i in range(3)}
 
 
-def _daytime_slow_network():
-    excepted = RegulationSlot(False, hours_from=8 * 60, hours_to=20 * 60)
+def _daytime_one_way_network():
+    """道900の区間0だけに、昼（8〜20時）だけ自転車も対象の一方通行（道の向きにだけ走れる）が当たる道路網。"""
+    daytime = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
     return road_network(
-        _SLOW_NODES, {(_SLOW_WAY, i): (9000 + i, 9001 + i) for i in range(2)},
+        _ONE_WAY_NODES, {(_ONE_WAY, i): (9000 + i, 9001 + i) for i in range(2)},
+        numeric={ONEWAY: lambda rows: [1.0] * len(rows.way)},
         regulations=NetworkRegulations(
-            regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.PEDESTRIAN_ROAD)),
-            hit_way=np.array([_SLOW_WAY]), hit_segment=np.array([0]), hit_regulation=np.array([0]),
-            hit_forward=np.full(1, HIT_BOTH_WAYS),
-            slot_regulation=np.array([0]), slot_values=np.array([excepted.as_values()], dtype=np.int16)))
+            regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.ONE_WAY)),
+            hit_way=np.array([_ONE_WAY]), hit_segment=np.array([0]), hit_regulation=np.array([0]),
+            hit_forward=np.zeros(1, dtype=np.int64),
+            slot_regulation=np.array([0]), slot_values=np.array([daytime.as_values()], dtype=np.int16)))
 
 
 class _BakedValues:
@@ -141,8 +144,8 @@ async def _day_and_night_frames(time_frames: TimeFrameService) -> tuple[str, str
 
 async def test_the_frames_of_the_departure_paint_a_timed_rule_only_where_it_is_active_then(road_network_root):
     """路面タイルは、タイルが描く区間に当たる規制の効き方でコマごとに焼き分け（夜に焼いたタイルを昼のコマへ返さない）、効く時刻だけ
-    当たる区間に徐行を付け、効かない時刻は区間をつなぐ。"""
-    serve_road_network(road_network_root, _daytime_slow_network())
+    当たる区間に一方通行の向きを付け、効かない時刻は区間をつなぐ。"""
+    serve_road_network(road_network_root, _daytime_one_way_network())
     service, time_frames = RegionService(repository=_BakedValues()), TimeFrameService(Weather(), new_frame_cache())
     day, night = await _day_and_night_frames(time_frames)
 
@@ -150,7 +153,7 @@ async def test_the_frames_of_the_departure_paint_a_timed_rule_only_where_it_is_a
     by_day = json.loads(await service.get_road_surface_tile(Z, X, Y, day, time_frames))
 
     assert at_night == {}
-    assert {key: values.get(SLOW_ZONE_KEY) for key, values in by_day.items()} == {"900-0": next(iter(SLOW_RULES))}
+    assert {key: values.get(ONE_WAY_PROPERTY) for key, values in by_day.items()} == {"900-0": ONE_WAY_ALONG}
 
 
 def _daytime_turn_network():
@@ -202,17 +205,17 @@ async def test_a_tile_too_far_out_for_turn_signs_is_baked_once_for_frames_differ
 
 async def test_a_pressed_road_carries_the_layer_values_of_the_frame_the_map_paints(road_network_root):
     """押した所に近い道は、地図が塗っているコマの時刻の層の値を載せ（小窓の層の行が地図の線の色と同じ値になる）、その値も同じ
-    区間をつなぐ。徐行の区間0を押すと、昼はその区間だけが徐行の線、夜は道の2区間がつながった線になる。"""
-    serve_road_network(road_network_root, _daytime_slow_network())
+    区間をつなぐ。一方通行の区間0を押すと、昼はその区間だけが片向きの線、夜は道の2区間がつながった両向きの線になる。"""
+    serve_road_network(road_network_root, _daytime_one_way_network())
     service, time_frames = RegionService(repository=_BakedValues()), TimeFrameService(Weather(), new_frame_cache())
     day, night = await _day_and_night_frames(time_frames)
-    lat, lon = _SLOW_NODES[9000]
+    lat, lon = _ONE_WAY_NODES[9000]
 
     pressed = {frame: (await service.roads_at(lon + 0.0005, lat, ROAD_TILE_MIN_ZOOM, 10.0, frame, time_frames))[0]
                for frame in (day, night)}
 
-    assert [(road.properties[ROAD_AT_PROPERTIES["feature_key"]], road.layers.get(SLOW_ZONE_KEY))
-            for road in (pressed[day], pressed[night])] == [("900-0", next(iter(SLOW_RULES))), ("900-0-1", None)]
+    assert [(road.properties[ROAD_AT_PROPERTIES["feature_key"]], road.travel_against)
+            for road in (pressed[day], pressed[night])] == [("900-0", False), ("900-0-1", True)]
 
 
 # --- 道の窓 ---

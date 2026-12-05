@@ -15,7 +15,7 @@ from types import MappingProxyType
 
 from app.domain import hard_filters, road_features, timed_regulations, traffic_regulation, turn_signs
 from app.domain.map_display import TURN_SIGN_MIN_ZOOM
-from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES, SLOW_RULES
+from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES
 from app.domain.region import ROAD_SURFACE_TILE_HIGHWAYS
 from app.domain.registry import TileKind
 from app.domain.road_classes import class_columns, layer_columns
@@ -48,7 +48,7 @@ LANDCOVER_TILE_KIND = "landcover"
 #: 種別の表と、標識を載せるズームと、タイルのフィーチャー（標識の点と通れる向きも）と形を配列から選び、値を引くコードの全文も
 #: 入れる。点のレイヤーはそれぞれ自分のSQLだけから署名を持つので、1つのSQLを変えても他のレイヤーの鍵は変わらない。
 MVT_TILE_GENERATIONS: Mapping[TileKind, str] = MappingProxyType({
-    "road_surface": shape_digest(ROAD_SURFACE_TILE_SHAPE, NETWORK_SHAPE, PROHIBITED_RULES, DIRECTED_PROHIBITED_RULES, SLOW_RULES, dict(ROAD_SURFACE_TILE_HIGHWAYS),
+    "road_surface": shape_digest(ROAD_SURFACE_TILE_SHAPE, NETWORK_SHAPE, PROHIBITED_RULES, DIRECTED_PROHIBITED_RULES, dict(ROAD_SURFACE_TILE_HIGHWAYS),
         TURN_SIGN_MIN_ZOOM, *(inspect.getsource(code) for code in (
             road_features, timed_regulations, traffic_regulation, hard_filters, turn_signs, turn_deg, to_degrees, edge_key,
             range_positions, rows_in_bbox, positions_in, class_columns, layer_columns, conditions_match, ColumnsOrEmpty,

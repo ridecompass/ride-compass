@@ -60,10 +60,10 @@ from app.domain.weather_elements import (
     weather_element_tile,
 )
 from app.domain.cycling_speed import CRUISE_SPEED_LABEL, TRAVEL_MODEL_WORDING
-from app.domain.legal_rules import EDGE_REGULATION_RULES, SLOW_ZONE_KEY
 from app.domain.traffic_regulation import REGULATION_SPECS, RegulationPlace
 from app.domain.road_classes import NO_DATA_VALUE
 from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
+from app.domain.legal_rules import TURN_PROHIBITED_RULES
 from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.turn_signs import TURN_SIGN_BEARING_PROPERTY, TURN_SIGN_PROPERTY, TURN_SIGN_VALUES
 from app.domain.map_display import (
@@ -118,10 +118,6 @@ from app.domain.map_display import (
     ONE_WAY_BAND_DESCRIPTION,
     ONE_WAY_CHEVRON_SPACING_PX,
     ONE_WAY_CHEVRON_STROKE_PX,
-    SLOW_ZONE_BAND_OPACITY,
-    SLOW_ZONE_BAR_SPACING_PX,
-    SLOW_ZONE_BAR_STROKE_PX,
-    SLOW_ZONE_LEGEND,
     REGULATION_STRIPE_DESCRIPTION,
     TURN_SIGN_DESCRIPTION,
     TURN_SIGN_MIN_ZOOM,
@@ -484,15 +480,10 @@ def main() -> None:
                 "chevronStrokePx": ONE_WAY_CHEVRON_STROKE_PX,
                 "bandOpacity": ONE_WAY_BAND_OPACITY,
                 # 規制の種類に当たらない通行禁止（いつも通れない道）の縞の行。名前は決まりの名前を並べる。
-                "stripeLegend": {"label": "・".join(rule.label for rule in ALWAYS_EXCLUDED_RULES.values()),
+                "stripeLegend": {"label": "・".join(rule.label for rule in ALWAYS_EXCLUDED_RULES.values() if rule.regulation is None),
                                  "description": LEGAL_STRIPE_DESCRIPTION},
                 "regulationStripeDescription": REGULATION_STRIPE_DESCRIPTION,
                 "bandDescription": ONE_WAY_BAND_DESCRIPTION,
-                "slowZoneProperty": SLOW_ZONE_KEY,
-                "slowBarSpacingPx": SLOW_ZONE_BAR_SPACING_PX,
-                "slowBarStrokePx": SLOW_ZONE_BAR_STROKE_PX,
-                "slowBandOpacity": SLOW_ZONE_BAND_OPACITY,
-                "slowLegend": SLOW_ZONE_LEGEND._asdict(),
                 # 曲がる所の禁止の通れる向きの標識（点）。値になりうる組の全部と、それぞれの通れる向き（`turnSignValues`）。
                 "turnSignProperty": TURN_SIGN_PROPERTY,
                 "turnSignBearingProperty": TURN_SIGN_BEARING_PROPERTY,
@@ -501,15 +492,15 @@ def main() -> None:
                 "turnSignSizePx": TURN_SIGN_SIZE_PX,
                 "turnSignSetbackPx": TURN_SIGN_SETBACK_PX,
                 "turnSignDescription": TURN_SIGN_DESCRIPTION,
-                # 道路タブの行か地図の印になる規制の種類の、地図に最初に出すかと、縞を引く`hardFilterProperty`の値（その種類の規制が
-                # 当たる通行禁止の名前。既定の段は道路タブの行が配る）と、種類を描く絵（曲がる所は標識、向きを持つ区間は一方通行の帯、
-                # ほかは縞）。
+                # 通行禁止の決まりが読む規制の種類の、地図に最初に出すかと、縞を引く`hardFilterProperty`の値（その種類の規制が
+                # 当たる通行禁止の名前）と、種類を描く絵（曲がる所は標識、向きを持つ区間は一方通行の帯、ほかは縞）。
                 "regulationKinds": {
                     kind.value: {"label": spec.label, "initiallyShown": spec.initially_shown,
-                                 "hardFilterValues": [name for name, rule in EDGE_REGULATION_RULES.items() if rule.regulation is kind],
+                                 "hardFilterValues": [name for name, rule in ALWAYS_EXCLUDED_RULES.items() if rule.regulation is kind],
                                  "mark": ("turnSign" if spec.place is RegulationPlace.TURN
                                           else "band" if spec.directed else "stripe")}
-                    for kind, spec in REGULATION_SPECS.items() if spec.default_level is not None},
+                    for kind, spec in REGULATION_SPECS.items()
+                    if kind in {rule.regulation for rule in (*ALWAYS_EXCLUDED_RULES.values(), *TURN_PROHIBITED_RULES.values())}},
             },
             "point": {
                 "radiusPx": POINT_RADIUS_PX,
