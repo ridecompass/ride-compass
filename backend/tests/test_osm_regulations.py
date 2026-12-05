@@ -29,6 +29,7 @@ CLOSURE, ONE_WAY = RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY
       RegulationSlot(True, hours_from=600, hours_to=960, period_from=1101, period_to=331))),
     # 後の規則が前の規則の日を上書きする書き方は、組の和で表せないので読まない。
     ("Mo-Su 08:00-18:00; Su 10:00-16:00", None),
+    ("PH off; Mo-Fr 07:00-09:00", None),
     ("sunrise-sunset", None),
     ("Mo-Fr 07:00-09:00 SH off", None),
     ("PH-Mo 08:00-09:00", None),

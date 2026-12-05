@@ -43,7 +43,7 @@ _BICYCLE_ONEWAY_KEY = "oneway:bicycle"
 #: 規制を作るときに読むタグ（どれも無い道は規制を持たない）。
 READ_KEYS: tuple[str, ...] = (
     _ONEWAY_KEY, _BICYCLE_ONEWAY_KEY, _ONEWAY_KEY + _CONDITIONAL, _BICYCLE_ONEWAY_KEY + _CONDITIONAL, *_CLOSURE_KEYS,
-    *(key + _CONDITIONAL for key in (*_CLOSURE_KEYS, _BICYCLE_KEY)))
+    _BICYCLE_KEY, *(key + _CONDITIONAL for key in (*_CLOSURE_KEYS, _BICYCLE_KEY)))
 
 _WEEKDAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
@@ -187,7 +187,8 @@ def time_slots(condition: str) -> Slots | None:
         return None
     on = [rule for rule in rules if rule is not None and not rule.off]
     off = [rule for rule in rules if rule is not None and rule.off]
-    if not on or any(_overlaps(rule, earlier) for i, rule in enumerate(on) for earlier in on[:i]):
+    if (not on or any(_overlaps(rule, earlier) for i, rule in enumerate(on) for earlier in on[:i])
+            or any(rule is not None and rule.off for rule in rules[:rules.index(on[-1])])):
         return None
     excepted: dict[str, int | None] = {}
     if len(off) > 1:
