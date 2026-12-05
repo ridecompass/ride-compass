@@ -22,6 +22,11 @@ export function pointTileUrl(layer: PointTileLayer): string {
   return `${tileBaseUrl()}${apiPath("/api/region/point-tiles/{layer}/{z}/{x}/{y}.pbf", { layer })}`;
 }
 
+// 警察の台帳の交通規制を参考に描く層のタイル。
+export function regulationReferenceTileUrl(): string {
+  return `${tileBaseUrl()}${apiPath("/api/region/regulation-reference-tiles/{z}/{x}/{y}.pbf")}`;
+}
+
 // 土地被覆のラスタタイル。世代はbackendが生成物で配る。オリジンの決め方は他のタイルと揃える。
 const LANDCOVER_TILE_PATH = apiPath("/api/region/landcover-tiles/{z}/{x}/{y}.png");
 const LANDCOVER_TILE_VERSION = regionTileConfig.landcover.tile_version;

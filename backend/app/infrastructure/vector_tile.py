@@ -10,6 +10,8 @@ TILE_BUFFER = 256
 ROAD_SURFACE_LAYER_NAME = "road_surface"
 #: 地図のレンズのタイル（`services/lens_service.py: LensService.lens_tile`）のレイヤー名。
 LENS_LAYER_NAME = "lens"
+#: 地図の参考の層（警察の台帳の交通規制）のタイルのレイヤー名。
+REGULATION_REFERENCE_LAYER_NAME = "regulation_reference"
 
 @cache
 def encode_empty_tile(layer_name: str) -> bytes:

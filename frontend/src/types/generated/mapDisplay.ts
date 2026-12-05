@@ -67,6 +67,10 @@ export const mapDisplay = {
       "minZoom": 12
     },
     {
+      "key": "regulation_reference",
+      "minZoom": 15
+    },
+    {
       "key": "poi",
       "minZoom": 12
     },
@@ -113,6 +117,23 @@ export const mapDisplay = {
       ],
       "panelHint": [
         "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n・上下線が分かれた道の片側には、帯を出しません。\n・曲がれる向きの標識は、地図を寄せたときに、出発時刻の時点で効くものだけを出します。"
+      ],
+      "hideMissingRows": false,
+      "segmentSeries": null
+    },
+    {
+      "id": "regulationReference",
+      "label": "警察の台帳の交通規制（参考）",
+      "dataSource": "regulation_reference",
+      "category": "roadCondition",
+      "dataNature": "raw",
+      "drawMinZoom": null,
+      "initiallyShown": false,
+      "description": [
+        "警察の交通規制の台帳（JARTIC の配布）に載る、自転車にも効く規制を参考に示します"
+      ],
+      "panelHint": [
+        "・ルートと所要時間には使っていません。ルートが守る規制は「自転車の通行規制」の層です。\n・台帳の記録は現地と食い違うことがあります。現地の標識に従ってください。\n・時間を決めた規制も、時刻によらずいつも出します。線や印を押すと、効く時間が分かります。\n・地図を寄せたときだけ出します。"
       ],
       "hideMissingRows": false,
       "segmentSeries": null
@@ -730,8 +751,7 @@ export const mapDisplay = {
     "住所の境界: 出典 <a href=\"https://www.e-stat.go.jp/\" target=\"_blank\" rel=\"noreferrer\">政府統計の総合窓口(e-Stat)</a>。「令和2年国勢調査 小地域(町丁・字等別)境界データ」[総務省統計局]を加工して作成",
     "住所の地番: 「<a href=\"https://nlftp.mlit.go.jp/isj/\" target=\"_blank\" rel=\"noreferrer\">街区レベル位置参照情報</a>」[国土交通省]を加工して作成",
     "地点: <a href=\"https://overturemaps.org/\" target=\"_blank\" rel=\"noreferrer\">Overture Maps Foundation</a>の名前のある地点を、種類で分け近くの同じ店をまとめて加工。Data from Meta, Microsoft, PinMeTo, Krick, RenderSEO, DAC, BrightQuery, Birdeye, Uberall, OpenTravel Alliance (<a href=\"https://cdla.dev/permissive-2-0/\" target=\"_blank\" rel=\"noreferrer\">CDLA Permissive 2.0</a>), Foursquare (Copyright 2024 Foursquare Labs, Inc. All rights reserved. Available under <a href=\"/licenses/apache-2.0.txt\" target=\"_blank\" rel=\"noreferrer\">Apache 2.0</a>. Foursquare data was transformed to the Overture schema. Changed: 2026-03-18. <a href=\"/licenses/foursquare-places-NOTICE.txt\" target=\"_blank\" rel=\"noreferrer\">NOTICE</a>), AllThePlaces (<a href=\"https://creativecommons.org/publicdomain/zero/1.0/\" target=\"_blank\" rel=\"noreferrer\">CC0 1.0</a>)",
-    "寺社: ジャパンサーチ「<a href=\"https://jpsearch.go.jp/database/bunka\" target=\"_blank\" rel=\"noreferrer\">文化遺産オンライン[文化庁・国立情報学研究所]</a>」のメタデータを改変して利用[所有者で寺社ごとにまとめた]",
-    "交通規制: 公益財団法人日本道路交通情報センター「<a href=\"https://www.jartic.or.jp/service/opendata/\" target=\"_blank\" rel=\"noreferrer\">交通規制情報</a>」を加工して作成"
+    "寺社: ジャパンサーチ「<a href=\"https://jpsearch.go.jp/database/bunka\" target=\"_blank\" rel=\"noreferrer\">文化遺産オンライン[文化庁・国立情報学研究所]</a>」のメタデータを改変して利用[所有者で寺社ごとにまとめた]"
   ],
   "noDataDash": [
     1,
@@ -826,6 +846,61 @@ export const mapDisplay = {
         "initiallyShown": false,
         "hardFilterValues": [],
         "mark": "turnSign"
+      }
+    }
+  },
+  "regulationReference": {
+    "layerId": "regulationReference",
+    "kindProperty": "reference-kind",
+    "textProperty": "reference-text",
+    "timedProperty": "reference-timed",
+    "minZoom": 15,
+    "gapPx": 2,
+    "lineWidthPx": 2.5,
+    "alwaysDash": [
+      1,
+      1.2
+    ],
+    "timedDash": [
+      3,
+      1.5
+    ],
+    "stopRadiusPx": 3.5,
+    "turnRadiusPx": 6.5,
+    "notice": "警察の台帳（JARTIC）の写しで、参考です。ルートと所要時間には使っていません。現地の標識に従ってください。",
+    "markDescriptions": {
+      "line": "台帳で自転車にも効く規制がある道です。点線はいつも、破線は時間を決めた規制です。",
+      "stop": "台帳で自転車も一時停止する所です（塗った丸の印）。",
+      "turn": "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です（白抜きの丸の印）。"
+    },
+    "kinds": {
+      "pedestrian_road": {
+        "label": "歩行者用道路",
+        "mark": "line"
+      },
+      "traffic_closure": {
+        "label": "通行止め",
+        "mark": "line"
+      },
+      "one_way": {
+        "label": "一方通行",
+        "mark": "line"
+      },
+      "railway_crossing_closure": {
+        "label": "踏切の車両通行禁止",
+        "mark": "line"
+      },
+      "slow_place": {
+        "label": "徐行場所",
+        "mark": "line"
+      },
+      "turn_prohibition": {
+        "label": "指定方向外進行禁止",
+        "mark": "turn"
+      },
+      "stop": {
+        "label": "一時停止",
+        "mark": "stop"
       }
     }
   },

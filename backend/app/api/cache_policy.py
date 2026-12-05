@@ -98,6 +98,7 @@ TILE_ROUTE_POLICIES: Final[tuple[tuple[str, CachePolicy], ...]] = (
     # 変換は決定的で、元のタイルと同じく配信元が更新しない。
     ("/api/gsi-terrain-tile/", PERMANENT),
     ("/api/region/road-surface-tiles/", BATCH_TILE),
+    ("/api/region/regulation-reference-tiles/", BATCH_TILE),
     ("/api/region/point-tiles/", BATCH_TILE),
     # 年次のラスタをそのまま塗ったもの。配色・クラス構成の変化はURLの世代が表すが、
     # **開いているラスタの構成は環境変数で決まりURLに現れない**。

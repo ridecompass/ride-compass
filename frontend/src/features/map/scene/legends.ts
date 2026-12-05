@@ -24,6 +24,11 @@ import {
   TURN_SIGN_SWATCH,
 } from "@/features/map/layers/legalRestrictionPatterns";
 import { hazardLegendSwatch } from "@/features/map/scene/groups/weatherDrawings";
+import {
+  REFERENCE_MARK_SWATCH,
+  type ReferenceKindKey,
+  type ReferenceMark,
+} from "@/features/map/scene/groups/regulationReference";
 import { POINT_LAYERS, pointIconScales, type PointAxis } from "@/lib/mapDisplay/pointLayers";
 import { DISASTER_ELEMENTS, DISASTER_LAYER_ID, type DisasterElement } from "@/features/map/layers/dynamicWeather";
 
@@ -84,6 +89,25 @@ export function legalRestrictionLegendAxis(): SceneLegendAxis {
       { key: LEGAL_ALWAYS_STRIPE_KEY, ...REGULATION_MARK_ENTRY.stripe, ...LEGAL.stripeLegend },
       ...kinds.map(([kind, { label, mark }]) => ({ key: kind, label, ...REGULATION_MARK_ENTRY[mark] })),
     ],
+  };
+}
+
+const REFERENCE = mapDisplay.regulationReference;
+
+/** 層「警察の台帳の交通規制（参考）」の凡例。規制の種類ごとの行（並びと名前は種類の宣言のまま）で、説明は種類を描く絵ごと。 */
+export function regulationReferenceLegendAxis(): SceneLegendAxis {
+  const kinds = Object.entries(REFERENCE.kinds) as [ReferenceKindKey, { label: string; mark: ReferenceMark }][];
+  return {
+    layerId: REFERENCE.layerId,
+    axisId: REFERENCE.layerId,
+    label: "",
+    entries: kinds.map(([kind, { label, mark }]) => ({
+      key: kind,
+      label,
+      color: palette.semantic.regulation_reference,
+      description: REFERENCE.markDescriptions[mark],
+      ...REFERENCE_MARK_SWATCH[mark],
+    })),
   };
 }
 

@@ -15,7 +15,14 @@ import {
   TrackGradeIcon,
   TunnelIcon,
 } from "@/components/ui/icons/layerIcons";
-import { BanIcon, BicycleIcon, RaindropIcon, ShieldIcon, WindIcon } from "@/components/ui/icons/lucideIcons";
+import {
+  BanIcon,
+  BicycleIcon,
+  RaindropIcon,
+  RegulationRegisterIcon,
+  ShieldIcon,
+  WindIcon,
+} from "@/components/ui/icons/lucideIcons";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 
 /** 源泉が宣言する、地図に載るものの名前。 */
@@ -24,6 +31,7 @@ export type StaticMapLayerId = (typeof mapDisplay.layers)[number]["id"];
 /** レイヤーのアイコン。省略できない（描く側の対応表で引く形だと、書き忘れても汎用のアイコンで見分けの付かないまま出続ける）。 */
 export const MAP_LAYER_ICONS: Record<StaticMapLayerId, MapIconComponent> = {
   legalRestriction: BanIcon,
+  regulationReference: RegulationRegisterIcon,
   elevation: ElevationIcon,
   landcover: LandcoverIcon,
   stop_poi: StopPoiIcon,

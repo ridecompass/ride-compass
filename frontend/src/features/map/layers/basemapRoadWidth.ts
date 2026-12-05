@@ -90,11 +90,11 @@ function valueAt({ base, stops }: Stops, zoom: number): number {
  * 背景の地図が道を描く太さ（縁取りを含む）を、路面タイルの道の種別で引く1つの式にする。道の種類ごとの層を分けずに1つの層で
  * 描くため（層の数が描く重さに効く）。背景の地図の太さの式はどれも同じ底の指数の補間なので、全部の区切りのズームで種類ごとの値を
  * 求めて並べた式は、元の式と同じ太さになる（同じ底の指数の補間は、区切りを足しても曲線が変わらない）。
- * `extraPx`は太さに足す幅（道路タブの段の線が、横に並べた道の線の層を覆う分）。
+ * `shape`は太さ（px）から式の値を作る（既定は太さそのもの。太さに幅を足す・半分にして脇へずらす量にする等）。
  */
 export function basemapRoadWidthExpression(
   layers: readonly LayerSpecification[],
-  extraPx = 0,
+  shape: RoadWidthShape = (widthPx) => widthPx,
 ): ExpressionSpecification {
   const classes = [...new Set([...Object.values(BASEMAP_CLASS_OF_HIGHWAY), FALLBACK_CLASS])];
   const curves = new Map(
@@ -111,7 +111,7 @@ export function basemapRoadWidthExpression(
   );
   const highwayOf = ["get", mapDisplay.legalRestriction.highwayProperty];
   const widthAt = (zoom: number) => {
-    const valueOf = (basemapClass: string) => valueAt(curves.get(basemapClass)!, zoom) + extraPx;
+    const valueOf = (basemapClass: string) => shape(valueAt(curves.get(basemapClass)!, zoom));
     const arms = Object.entries(BASEMAP_CLASS_OF_HIGHWAY).flatMap(([highway, basemapClass]) => [
       highway,
       valueOf(basemapClass),
@@ -126,5 +126,8 @@ export function basemapRoadWidthExpression(
   ] as unknown as ExpressionSpecification;
 }
 
-/** 背景の地図が道を描く太さの式（足す幅を受ける）。 */
-export type BasemapRoadWidth = (extraPx: number) => ExpressionSpecification;
+/** 背景の地図が道を描く太さ（px）から、式の値（数か、`["literal", [...]]`の数の並び）を作る。ズームの補間の区切りごとに当てる。 */
+export type RoadWidthShape = (widthPx: number) => unknown;
+
+/** 背景の地図が道を描く太さの式（太さから値を作る`shape`を受ける）。 */
+export type BasemapRoadWidth = (shape?: RoadWidthShape) => ExpressionSpecification;

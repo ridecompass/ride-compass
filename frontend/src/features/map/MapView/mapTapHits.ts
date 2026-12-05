@@ -8,6 +8,8 @@ import {
   ROUTE_HIT_TARGET_SPLICE_BAND,
 } from "@/features/map/scene/groups/routes";
 import { POINT_HIT_TARGET, pointLayerOfSceneLayer } from "@/features/map/scene/groups/points";
+import { REGULATION_REFERENCE_HIT_TARGET } from "@/features/map/scene/groups/regulationReference";
+import { mapDisplay } from "@/types/generated/mapDisplay";
 import { pointPlaceName } from "@/lib/mapDisplay/pointLayers";
 import { pointCandidate } from "@/lib/placeCandidate";
 
@@ -22,7 +24,12 @@ export type MapTapMode = "points" | "splice" | "open";
 const OPENABLE_TARGETS: Record<MapTapMode, ReadonlySet<string>> = {
   points: new Set(),
   splice: new Set([ROUTE_HIT_TARGET_SPLICE_BAND]),
-  open: new Set([ROUTE_HIT_TARGET_SEGMENT, POINT_HIT_TARGET, ROUTE_HIT_TARGET_CANDIDATE]),
+  open: new Set([
+    ROUTE_HIT_TARGET_SEGMENT,
+    POINT_HIT_TARGET,
+    ROUTE_HIT_TARGET_CANDIDATE,
+    REGULATION_REFERENCE_HIT_TARGET,
+  ]),
 };
 
 /**
@@ -36,6 +43,25 @@ export function openableFeatureAmong(scene: MapScene, tapMode: MapTapMode, featu
     if (target !== undefined) return { feature, target };
   }
   return null;
+}
+
+/** 押された地物のうち参考の層（警察の台帳の交通規制）の地物の、規制1件ずつの条件の文（重なりを除き、描かれた順）と、
+ * 先頭の地物の形（経度, 緯度の並び）。 */
+export function referenceAmong(scene: MapScene, features: readonly MapGeoJSONFeature[]) {
+  const hits = features.filter((feature) =>
+    sceneHitTargetsOfLayer(scene, feature.layer.id).includes(REGULATION_REFERENCE_HIT_TARGET),
+  );
+  const texts = hits.map((feature) => feature.properties[mapDisplay.regulationReference.textProperty]);
+  const geometry = hits[0]?.geometry;
+  const shape: [number, number][] =
+    geometry?.type === "LineString"
+      ? geometry.coordinates.map(([lng, lat]) => [lng, lat])
+      : geometry?.type === "MultiLineString"
+        ? geometry.coordinates.flat().map(([lng, lat]) => [lng, lat])
+        : geometry?.type === "Point"
+          ? [[geometry.coordinates[0], geometry.coordinates[1]]]
+          : [];
+  return { texts: [...new Set(texts.filter((text): text is string => typeof text === "string"))], shape };
 }
 
 /** 押された地物のうち点の層の地物を、点の宣言と点の位置と並べる（押した所に描かれている点の全部）。 */

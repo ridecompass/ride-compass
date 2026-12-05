@@ -37,6 +37,14 @@ export type MapPopup =
       shape: Shape;
       segment: null;
     }
+  /** 押した所に描かれている、警察の台帳の交通規制（参考）。`texts`は規制1件ずつの条件の文（重なりを除いた）。 */
+  | {
+      kind: "reference";
+      lngLat: [number, number];
+      texts: readonly string[];
+      shape: Shape;
+      segment: null;
+    }
   /** 選んでいる区間（中身はページが描く）。 */
   | { kind: "segment"; segment: SelectedRouteSegment };
 
@@ -49,6 +57,8 @@ export interface MapPopupControls {
   openPoint: (lngLat: [number, number], facilities: readonly Facility[], shape: Shape) => void;
   /** 道を開き、区間の選びを外す。 */
   openRoad: (road: Pick<Extract<MapPopup, { kind: "road" }>, "lngLat" | "properties" | "track" | "shape">) => void;
+  /** 参考の規制を開き、区間の選びを外す。 */
+  openReference: (reference: Pick<Extract<MapPopup, { kind: "reference" }>, "lngLat" | "texts" | "shape">) => void;
   /** 小窓を閉じ、区間の選びを外す。 */
   close: () => void;
 }
@@ -90,6 +100,10 @@ export function useMapPopups(
         setOpened({ kind: "point", lngLat, facilities, shape, segment: latest.current.selectedRouteSegment }),
       openRoad: (road) => {
         setOpened({ kind: "road", ...road, segment: null });
+        deselect();
+      },
+      openReference: (reference) => {
+        setOpened({ kind: "reference", ...reference, segment: null });
         deselect();
       },
       close: () => {

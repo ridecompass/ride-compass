@@ -8,7 +8,7 @@
 一時停止が規制地点の乗る道から交差点へ入る区間の、交差点へ向かう向きに当たり、道路網の外の道の方が近い一時停止・近くに交差点の
 無い一時停止は写さず、写せない理由ごとに数えること、
 点の規制が規制地点に一番近い区間に当たり（上下線の反対側にも）、道路網の外の道の方が近い点と離れた点は当たらないこと、
-規制の条件の組を畳まずに持つこと、履歴が前の行を残して都道府県・種類ごとの行を足し、一方通行の向きを OSM と比べた数を持ち、
+規制の条件の組を畳まずに持つこと、地図の参考の層が JARTIC の当たりを描く形（区間の線か、止まる区間の端の点）と組で読むこと、履歴が前の行を残して都道府県・種類ごとの行を足し、一方通行の向きを OSM と比べた数を持ち、
 逆の多い都道府県を警告すること。
 
 ここで見ないもの:
@@ -22,10 +22,14 @@ from logging.handlers import BufferingHandler
 
 import pytest
 import pytest_asyncio
+from sqlalchemy.ext.asyncio import AsyncSession
+import shapely
 from shapely.geometry import LineString, Point, Polygon
 
 from app.batch import derive_nodes, derive_topology, derive_traffic_regulations, derive_way_directions
 from app.batch.ingest import SourceRecord
+from app.domain.region import BoundingBox
+from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.domain.traffic_regulation import HOLIDAY_BIT, RegulationKind, RegulationPlace, RegulationSlot, weekday_bits
 from app.domain.tuning import REGULATION_EDGE_SHARE_ID
 from tests.source_ingest import ingest_records, jartic_regulation, point_record, stage_tuning, way_record
@@ -340,6 +344,23 @@ async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
         "around": RegulationSlot(False),
         "around_timed": RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60),
     }
+
+
+async def test_the_reference_layer_reads_jartic_hits_in_the_shapes_it_draws(derived, road_graph_engine):
+    """地図の参考の層は JARTIC の規制だけを読む（ルートが守る OSM の規制と重ねない）。区間に当たる規制は区間の線で、一時停止は止まる向きに
+    通って着く区間の端（十字路の道は交差点から外へ描くので、交差点の点）で描き、押したときの文のために条件の組も、地図が道の太さの外へ
+    ずらすために区間の道の種別も読む。"""
+    # 段を流した表をファイルのテストで分け合うので、後で全行を消す`road_graph_session`は使わない。
+    async with AsyncSession(road_graph_engine) as session:
+        hits, slots = await RoadGraphRepository(session).get_reference_regulations(BoundingBox(
+            min_latitude=LAT - 0.05, min_longitude=139.0, max_latitude=LAT + 0.05, max_longitude=141.0))
+    shapes = {(hit.regulation_id, hit.osm_way_id): (hit.place, hit.forward, shapely.from_wkb(hit.shape), hit.highway) for hit in hits}
+
+    assert ([key for key in shapes if key[0].startswith("osm-")], shapes[("along", ALONG)], shapes[("stop_south", TURN_SOUTH)],
+            slots["around_timed"]) == (
+        [], (RegulationPlace.EDGE, None, LineString(_road(ALONG)), "cycleway"),
+        (RegulationPlace.EDGE_END, False, Point(JUNCTION), "cycleway"),
+        [RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)])
 
 
 async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reached_no_edge(derived, derive_logs):

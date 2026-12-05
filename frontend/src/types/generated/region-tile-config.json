@@ -12,6 +12,10 @@
   "lens": {
     "layer_name": "lens"
   },
+  "regulation_reference": {
+    "layer_name": "regulation_reference",
+    "attribution": "交通規制: 公益財団法人日本道路交通情報センター「<a href=\"https://www.jartic.or.jp/service/opendata/\" target=\"_blank\" rel=\"noreferrer\">交通規制情報</a>」を加工して作成"
+  },
   "point_layers": {
     "poi": "stop_poi",
     "accident": "accidents",

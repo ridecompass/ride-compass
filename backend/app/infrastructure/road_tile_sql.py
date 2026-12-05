@@ -4,6 +4,7 @@ from sqlalchemy import text
 
 from app.domain.region import ROAD_TILE_MIN_ZOOM
 from app.domain.road_features import ONE_WAY_PROPERTY
+from app.domain.traffic_regulation import RegulationPlace
 from app.infrastructure.cache_identity import shape_digest
 from app.infrastructure.source_models import COVERAGE_SQL, ways_lookup_sql
 from app.infrastructure.vector_tile import TILE_BUFFER
@@ -71,3 +72,18 @@ WAY_NAMES_SQL = text(
 #: タイルのディスク／Redisキャッシュの鍵に入る**形の署名**。焼き込むSQLから導出するため、
 #: 列や分類タグを変えれば自動的に別の鍵になる。DBの中身が作り直されたことは署名では表せない。
 ROAD_SURFACE_TILE_SHAPE = shape_digest(ROAD_SURFACE_TILE_MVT_SQL)
+
+
+#: 枠（`:xmin`〜`:ymax`）に掛かる区間に当たった、出どころ`:source`の規制の当たりと描く形（区間の当たりは区間の線、区間の終わり・曲がる所の
+#: 当たりは、効く向きに通って着く端の点）と、区間の道の種別。
+REGULATION_REFERENCE_HITS_SQL = text(f"""
+SELECT h.regulation_id, h.kind, h.place, h.osm_way_id, h.segment_index, h.forward, w.highway,
+       ST_AsBinary(CASE WHEN h.place = '{RegulationPlace.EDGE.value}' THEN e.geom
+                        WHEN h.forward THEN ST_EndPoint(e.geom) ELSE ST_StartPoint(e.geom) END) AS shape
+FROM road_edges e
+JOIN edge_traffic_regulations h USING (osm_way_id, segment_index)
+JOIN traffic_regulations r USING (regulation_id)
+LEFT JOIN LATERAL {ways_lookup_sql("h.osm_way_id")} w ON true
+WHERE e.geom && ST_MakeEnvelope(:xmin, :ymin, :xmax, :ymax, 4326) AND r.source = :source
+ORDER BY h.regulation_id, h.osm_way_id, h.segment_index
+""")

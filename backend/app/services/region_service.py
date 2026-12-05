@@ -12,6 +12,8 @@ from app.domain.cost_preference import CostPreference
 from app.domain.lens_values import RoadInspection
 from app.domain.region import ROAD_AT_PROPERTIES, ROADS_AT_LIMIT, BoundingBox, RoadAt, tile_bounds_lonlat
 from app.domain.registry import TileKind
+from app.domain.map_display import REGULATION_REFERENCE_MIN_ZOOM
+from app.domain.regulation_reference import reference_features
 from app.domain.road_classes import RoadClassDefinitions
 from app.domain.geo import degrees_covering_m
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
@@ -41,7 +43,7 @@ from app.infrastructure.point_tile_layers import PointTileLayer
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.infrastructure import road_network_store
 from app.infrastructure.vector_tile import (
-    LENS_LAYER_NAME, ROAD_SURFACE_LAYER_NAME, encode_empty_tile,
+    LENS_LAYER_NAME, REGULATION_REFERENCE_LAYER_NAME, ROAD_SURFACE_LAYER_NAME, encode_empty_tile,
 )
 from app.infrastructure.media_types import MVT_CONTENT_TYPE
 from app.infrastructure.region_tile_cache import MVT_TILE_GENERATIONS, serve_region_tile
@@ -151,6 +153,25 @@ class RegionService:
             empty_tile=encode_empty_tile(ROAD_SURFACE_LAYER_NAME),
             external_call_name="region:road-surface-tile",
             z=z, x=x, y=y, variant=variant,
+        )
+
+    async def get_regulation_reference_tile(self, z: int, x: int, y: int) -> bytes:
+        """地図の参考の層（警察の台帳の交通規制）のタイル。`REGULATION_REFERENCE_MIN_ZOOM`より引いたズームは描かない（空のタイル）。"""
+
+        async def read_tile(z: int, x: int, y: int, bbox: BoundingBox) -> bytes | None:
+            if z < REGULATION_REFERENCE_MIN_ZOOM:
+                return b""
+            hits, slots = await self._repository.get_reference_regulations(bbox)
+            keys, shapes, values = reference_features(hits, slots)
+            return await self._repository.get_road_feature_tile_mvt(REGULATION_REFERENCE_LAYER_NAME, z, x, y, bbox, keys,
+                                                                    shapes, values)
+
+        return await self._get_tile(
+            read_tile=read_tile,
+            kind="regulation_reference",
+            empty_tile=encode_empty_tile(REGULATION_REFERENCE_LAYER_NAME),
+            external_call_name="region:regulation-reference-tile",
+            z=z, x=x, y=y,
         )
 
     async def encode_lens_tile(self, z: int, x: int, y: int, keys: Sequence[str], shapes: Sequence[bytes],

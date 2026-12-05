@@ -37,7 +37,7 @@ from app.api.routers.debug_admin import LogLevelName
 from app.api.routers.derived_database import DERIVED_DATABASE_PATH
 from app.infrastructure.source_models import SOURCE_RUN_STATUS_LABELS
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
-from app.infrastructure.vector_tile import LENS_LAYER_NAME, ROAD_SURFACE_LAYER_NAME
+from app.infrastructure.vector_tile import LENS_LAYER_NAME, REGULATION_REFERENCE_LAYER_NAME, ROAD_SURFACE_LAYER_NAME
 from app.main import app
 from app.domain.address_area import ADDRESS_AREA_LEVELS
 from app.domain.geo import COMPASS_LABELS, EARTH_RADIUS_KM
@@ -65,6 +65,7 @@ from app.domain.road_classes import NO_DATA_VALUE
 from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.legal_rules import TURN_PROHIBITED_RULES
 from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
+from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY, REFERENCE_TEXT_PROPERTY, REFERENCE_TIMED_PROPERTY
 from app.domain.turn_signs import TURN_SIGN_BEARING_PROPERTY, TURN_SIGN_PROPERTY, TURN_SIGN_VALUES
 from app.domain.map_display import (
     ALWAYS_SHOWN_ATTRIBUTIONS,
@@ -113,6 +114,19 @@ from app.domain.map_display import (
     AVOIDANCE_AVOIDED_DASH,
     LEGAL_RESTRICTION_LAYER_ID,
     LEGAL_STRIPE_DESCRIPTION,
+    REGULATION_REFERENCE_ALWAYS_DASH,
+    REGULATION_REFERENCE_GAP_PX,
+    REGULATION_REFERENCE_LAYER_ID,
+    REGULATION_REFERENCE_LINE_DESCRIPTION,
+    REGULATION_REFERENCE_LINE_WIDTH_PX,
+    REGULATION_REFERENCE_MIN_ZOOM,
+    REGULATION_REFERENCE_NOTICE,
+    REGULATION_REFERENCE_STOP_DESCRIPTION,
+    REGULATION_REFERENCE_STOP_RADIUS_PX,
+    REGULATION_REFERENCE_TIMED_DASH,
+    REGULATION_REFERENCE_TURN_DESCRIPTION,
+    REGULATION_REFERENCE_TURN_RADIUS_PX,
+    TRAFFIC_REGULATION_ATTRIBUTION,
     LEGAL_STRIPE_PERIOD_PX,
     ONE_WAY_BAND_OPACITY,
     ONE_WAY_BAND_DESCRIPTION,
@@ -346,6 +360,10 @@ def main() -> None:
             # 地図のレンズのタイル（`/api/region/lens-tiles`）のレイヤー名。材料の名前は
             # 式の木の`feature`の節の名前。
             "lens": {"layer_name": LENS_LAYER_NAME},
+            # 参考の層のタイル（`/api/region/regulation-reference-tiles`）のレイヤー名と、その層を出している間だけ出す出典
+            # （ルートと常設の表示には使わないので、常に出す出典に入れない）。
+            "regulation_reference": {"layer_name": REGULATION_REFERENCE_LAYER_NAME,
+                                     "attribution": TRAFFIC_REGULATION_ATTRIBUTION},
             # 点のレイヤーの名前→source-layer名。画面はタイルのURLをこの名前で組み、source-layerを写さない。
             "point_layers": {layer.name: layer.source_layer for layer in POINT_TILE_LAYERS.values()},
             # 道のタイルを要求するズーム範囲。frontendのMapLibreソース設定
@@ -501,6 +519,28 @@ def main() -> None:
                                           else "band" if spec.directed else "stripe")}
                     for kind, spec in REGULATION_SPECS.items()
                     if kind in {rule.regulation for rule in (*ALWAYS_EXCLUDED_RULES.values(), *TURN_PROHIBITED_RULES.values())}},
+            },
+            # 警察の台帳の交通規制の参考の層。タイルが焼くプロパティの名前と、線と印の寸法、凡例と小窓の文。
+            "regulationReference": {
+                "layerId": REGULATION_REFERENCE_LAYER_ID,
+                "kindProperty": REFERENCE_KIND_PROPERTY,
+                "textProperty": REFERENCE_TEXT_PROPERTY,
+                "timedProperty": REFERENCE_TIMED_PROPERTY,
+                "minZoom": REGULATION_REFERENCE_MIN_ZOOM,
+                "gapPx": REGULATION_REFERENCE_GAP_PX,
+                "lineWidthPx": REGULATION_REFERENCE_LINE_WIDTH_PX,
+                "alwaysDash": list(REGULATION_REFERENCE_ALWAYS_DASH),
+                "timedDash": list(REGULATION_REFERENCE_TIMED_DASH),
+                "stopRadiusPx": REGULATION_REFERENCE_STOP_RADIUS_PX,
+                "turnRadiusPx": REGULATION_REFERENCE_TURN_RADIUS_PX,
+                "notice": REGULATION_REFERENCE_NOTICE,
+                "markDescriptions": {"line": REGULATION_REFERENCE_LINE_DESCRIPTION, "stop": REGULATION_REFERENCE_STOP_DESCRIPTION,
+                                     "turn": REGULATION_REFERENCE_TURN_DESCRIPTION},
+                # 種類ごとの名前と描く絵（区間の線・区間の終わりの一時停止の印・曲がる所の印）。
+                "kinds": {kind.value: {"label": spec.label,
+                                       "mark": ("turn" if spec.place is RegulationPlace.TURN
+                                                else "stop" if spec.place is RegulationPlace.EDGE_END else "line")}
+                          for kind, spec in REGULATION_SPECS.items()},
             },
             "point": {
                 "radiusPx": POINT_RADIUS_PX,
