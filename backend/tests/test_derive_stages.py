@@ -222,8 +222,9 @@ async def test_a_partial_rebuild_runs_only_the_chosen_stages_and_records_only_wh
     await _ingest_landcover(world)
     await override_tuning(SIGNAL_RADIUS, 150.0)
     await override_tuning(LANDCOVER_RING_OUTER_ID, 50.0)
-    written = {"node_kinds", "signal_places", "signal_place_nodes", "edge_counts",
-               *next(stage.tables for stage in derive_cli.STAGES if stage.name == "traffic_regulations")}
+    regulation_tables = next(stage.tables for stage in derive_cli.STAGES if stage.name == "traffic_regulations")
+    assert regulation_tables
+    written = {"node_kinds", "signal_places", "signal_place_nodes", "edge_counts", *regulation_tables}
 
     assert await derive_cli.run(postgis_database_url(), ["nodes"]) == 0
 
