@@ -29,7 +29,6 @@ import {
   LEGAL_STRIPE_IMAGE_ID,
   ONE_WAY_AGAINST_IMAGE_ID,
   ONE_WAY_ALONG_IMAGE_ID,
-  SLOW_ZONE_IMAGE_ID,
   TURN_SIGN_IMAGE_PREFIX,
 } from "@/features/map/layers/legalRestrictionPatterns";
 import type { RoadMapLayerView } from "@/types/route";
@@ -82,7 +81,6 @@ export type RegulationMark = (typeof LEGAL.regulationKinds)[RegulationKindKey]["
 
 /** 層「自転車の通行規制」の凡例の、規制の種類に当たらない行の鍵（ほかの行の鍵は規制の種類）。 */
 export const LEGAL_ALWAYS_STRIPE_KEY = "stripe";
-export const LEGAL_SLOW_KEY = "slow";
 
 const REGULATION_KINDS = Object.keys(LEGAL.regulationKinds) as RegulationKindKey[];
 
@@ -278,8 +276,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     visible: state.avoidanceShown,
   });
 
-  // 徐行の道の帯と、通行禁止の道の縞と、一方通行の道の走れる向きの帯（帯の山形は、生成が辿れる向きを指す）。太さは背景の地図がその道を
-  // 描く太さ。一方通行の帯は、徐行の帯の上でも向きが読めるよう最後に描く。
+  // 通行禁止の道の縞と、一方通行の道の走れる向きの帯（帯の山形は、生成が辿れる向きを指す）。太さは背景の地図がその道を描く太さ。
   const legalHidden = state.hiddenKeys[LEGAL.layerId] ?? [];
   const bandShown = markShown("band", legalHidden);
   const restriction = (role: string, image: string, filter: unknown, shown: boolean): SceneLayerEntry => ({
@@ -291,12 +288,6 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     visible: state.legalShown && shown,
   });
   layers.push(
-    restriction(
-      `${LEGAL.layerId}-slow`,
-      SLOW_ZONE_IMAGE_ID,
-      ["has", LEGAL.slowZoneProperty],
-      !legalHidden.includes(LEGAL_SLOW_KEY),
-    ),
     restriction(`${LEGAL.layerId}-stripe`, LEGAL_STRIPE_IMAGE_ID, stripeFilter(legalHidden), true),
     restriction(
       `${LEGAL.layerId}-along`,

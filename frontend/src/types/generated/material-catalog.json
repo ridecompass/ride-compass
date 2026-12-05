@@ -285,38 +285,6 @@
     "tile_property": "bicycle"
   },
   {
-    "material_id": "access",
-    "label": "一般の通行 - access",
-    "name": "一般の通行",
-    "value_labels": {
-      "yes": "通ってよい",
-      "no": "通行禁止",
-      "designated": "通行を指定",
-      "permissive": "所有者の許しで通ってよい",
-      "dismount": "降りて押して通る",
-      "use_sidepath": "並ぶ専用の道を使う",
-      "destination": "目的地へ行くときだけ通ってよい",
-      "private": "関係者だけ"
-    },
-    "tile_property": "access"
-  },
-  {
-    "material_id": "vehicle",
-    "label": "車両の通行 - vehicle",
-    "name": "車両の通行",
-    "value_labels": {
-      "yes": "通ってよい",
-      "no": "通行禁止",
-      "designated": "通行を指定",
-      "permissive": "所有者の許しで通ってよい",
-      "dismount": "降りて押して通る",
-      "use_sidepath": "並ぶ専用の道を使う",
-      "destination": "目的地へ行くときだけ通ってよい",
-      "private": "関係者だけ"
-    },
-    "tile_property": "vehicle"
-  },
-  {
     "material_id": "foot",
     "label": "歩行者の通行 - foot",
     "name": "歩行者の通行",

@@ -15,14 +15,12 @@ import weatherScales from "@/types/generated/weather-scales.json";
 import { pointAxisKey } from "@/features/map/scene/groups/points";
 import {
   LEGAL_ALWAYS_STRIPE_KEY,
-  LEGAL_SLOW_KEY,
   type RegulationKindKey,
   type RegulationMark,
 } from "@/features/map/scene/groups/roadLines";
 import {
   LEGAL_STRIPE_SWATCH,
   ONE_WAY_BAND_SWATCH,
-  SLOW_ZONE_SWATCH,
   TURN_SIGN_SWATCH,
 } from "@/features/map/layers/legalRestrictionPatterns";
 import { hazardLegendSwatch } from "@/features/map/scene/groups/weatherDrawings";
@@ -75,7 +73,7 @@ const REGULATION_MARK_ENTRY: Record<RegulationMark, Omit<LegendEntry, "key" | "l
   },
 };
 
-/** 層「自転車の通行規制」の凡例。規制の種類ごとの行（並びと名前は種類の宣言のまま）を、いつも通れない道の縞の行と徐行の行で挟む。 */
+/** 層「自転車の通行規制」の凡例。いつも通れない道の縞の行と、規制の種類ごとの行（並びと名前は種類の宣言のまま）。 */
 export function legalRestrictionLegendAxis(): SceneLegendAxis {
   const kinds = Object.entries(LEGAL.regulationKinds) as [RegulationKindKey, { label: string; mark: RegulationMark }][];
   return {
@@ -85,13 +83,6 @@ export function legalRestrictionLegendAxis(): SceneLegendAxis {
     entries: [
       { key: LEGAL_ALWAYS_STRIPE_KEY, ...REGULATION_MARK_ENTRY.stripe, ...LEGAL.stripeLegend },
       ...kinds.map(([kind, { label, mark }]) => ({ key: kind, label, ...REGULATION_MARK_ENTRY[mark] })),
-      {
-        key: LEGAL_SLOW_KEY,
-        ...LEGAL.slowLegend,
-        color: palette.semantic.slow_zone_band,
-        line: true,
-        pattern: SLOW_ZONE_SWATCH,
-      },
     ],
   };
 }

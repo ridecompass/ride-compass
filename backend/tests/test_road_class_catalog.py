@@ -7,7 +7,7 @@
 """
 
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
-from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES, REGULATION_RULES, TURN_PROHIBITED_RULES
+from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES
 from app.domain.road_class_catalog import road_class_catalog
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.map_display import LEGAL_RESTRICTION_LAYER_ID
@@ -107,9 +107,8 @@ def test_levels_are_named_by_the_calibrated_avoid_and_prefer_multipliers():
 
 def test_legal_rows_lead_under_the_legal_restriction_heading() -> None:
     """法の決まりの行は、管理DBの分け方の行より先に、地図の層「自転車の通行規制」と同じ見出しに並ぶ。通行禁止の行は路面タイルが焼く
-    プロパティと名前で道を指す（食い違うと、通行禁止の道を地図が塗らない）。交通規制に依らない通行禁止は選べない「通らない」の行、
-    交通規制の種類に当たる行は避ける側の段だけを選べる（好む段を選べると、規制の道へ寄せられる）。既定は配布の精度で決まり、
-    精度の低い指定方向外進行禁止は「通る」、ほかは「通らない」。"""
+    プロパティと名前で道を指す（食い違うと、通行禁止の道を地図が塗らない）。法の決まりは直してはいけないので、交通規制の種類に
+    当たる行も、選べない「通らない」の行になる。"""
     catalog = road_class_catalog(
         road_classes(
             {"k": classification({"a": []})},
@@ -118,12 +117,8 @@ def test_legal_rows_lead_under_the_legal_restriction_heading() -> None:
         ), TUNED)
     rows = catalog.avoidance.rows
     prohibited = [row for row in rows if row.section == HARD_FILTER_PROPERTY]
-    every_rule = [*PROHIBITED_RULES, *DIRECTED_PROHIBITED_RULES, *TURN_PROHIBITED_RULES]
-    assert sorted(row.class_key for row in prohibited) == sorted(every_rule)
     assert {(row.class_key, row.default, row.selectable, tuple(row.levels)) for row in prohibited} == {
-        (name, "pass" if name == "turn_prohibition" else "exclude", True, ("pass", "slight_avoid", "avoid", "exclude"))
-        if name in REGULATION_RULES else (name, "exclude", False, ("exclude",))
-        for name in every_rule}
+        (name, "exclude", False, ("exclude",)) for name in [*PROHIBITED_RULES, *DIRECTED_PROHIBITED_RULES]}
     assert [row.heading for row in rows] == [*([LEGAL_RESTRICTION_LAYER_ID] * (len(rows) - 1)), "k"]
     assert [section.key for section in catalog.avoidance.sections] == [LEGAL_RESTRICTION_LAYER_ID, "k"]
 

@@ -32,7 +32,14 @@ from app.domain.material_catalog import (
 from app.domain.region import BoundingBox
 from app.domain.road_network_build import END_COLUMNS, HIT_BOTH_WAYS, TURN_COLUMNS, NetworkRegulations
 from app.domain.search_graph import EDGE_VALUE_DTYPE
-from app.domain.traffic_regulation import REGULATION_KINDS, SLOT_FIELDS, RegulationKind, RegulationPlace, RegulationSlot
+from app.domain.traffic_regulation import (
+    REGULATION_KINDS,
+    SLOT_FIELDS,
+    RegulationKind,
+    RegulationPlace,
+    RegulationSlot,
+    RegulationSource,
+)
 from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, STEEPEST_MIN_INTERVAL_ID, TURN_BEARING_DISTANCE_ID, require_tuning
 from app.infrastructure import derived_data_meta
 from app.infrastructure.material_joins import material_from_clause
@@ -258,22 +265,26 @@ class RoadGraphRepository:
         return self._stream(_NETWORK_EDGES_SQL.bindparams(bearing_distance_m=bearing_distance_m), chunk_size)
 
     async def get_network_regulations(self) -> NetworkRegulations:
-        """区間・曲がる所・区間の終わりに当たった交通規制と、規制ごとの条件の組（道路網の配列の規制の欄の元）。"""
+        """区間・曲がる所・区間の終わりに当たった交通規制と、規制ごとの条件の組（道路網の配列の規制の欄の元）。ルートと所要時間は、誤りを
+        直す道がある OSM の規制だけで決めるので、出どころが OSM の規制だけを読む（`domain/traffic_regulation.py: RegulationSource`）。"""
+        source = {"source": RegulationSource.OSM.value}
         regulations = (await self._session.execute(text(
-            "SELECT regulation_id, kind FROM traffic_regulations ORDER BY regulation_id"))).all()
+            "SELECT regulation_id, kind FROM traffic_regulations WHERE source = :source ORDER BY regulation_id"), source)).all()
         index = {row.regulation_id: i for i, row in enumerate(regulations)}
+        of_source = " AND regulation_id IN (SELECT regulation_id FROM traffic_regulations WHERE source = :source)"
         hits = (await self._session.execute(text(
             "SELECT osm_way_id, segment_index, regulation_id, forward FROM edge_traffic_regulations WHERE place = :place"
-            " ORDER BY osm_way_id, segment_index, regulation_id"), {"place": RegulationPlace.EDGE.value})).all()
+            f"{of_source} ORDER BY osm_way_id, segment_index, regulation_id"), {"place": RegulationPlace.EDGE.value, **source})).all()
         turns = (await self._session.execute(text(
             "SELECT osm_way_id, segment_index, forward, exit_osm_way_id, exit_segment_index, regulation_id"
-            " FROM edge_traffic_regulations WHERE place = :place ORDER BY regulation_id, osm_way_id, segment_index,"
-            " exit_osm_way_id, exit_segment_index"), {"place": RegulationPlace.TURN.value})).all()
+            f" FROM edge_traffic_regulations WHERE place = :place{of_source} ORDER BY regulation_id, osm_way_id, segment_index,"
+            " exit_osm_way_id, exit_segment_index"), {"place": RegulationPlace.TURN.value, **source})).all()
         ends = (await self._session.execute(text(
             "SELECT osm_way_id, segment_index, forward, regulation_id FROM edge_traffic_regulations WHERE place = :place"
-            " ORDER BY regulation_id, osm_way_id, segment_index"), {"place": RegulationPlace.EDGE_END.value})).all()
+            f"{of_source} ORDER BY regulation_id, osm_way_id, segment_index"), {"place": RegulationPlace.EDGE_END.value, **source})).all()
         slots = (await self._session.execute(text(
-            f"SELECT regulation_id, {', '.join(SLOT_FIELDS)} FROM traffic_regulation_slots ORDER BY regulation_id, slot"))).all()
+            f"SELECT regulation_id, {', '.join(SLOT_FIELDS)} FROM traffic_regulation_slots WHERE TRUE{of_source}"
+            " ORDER BY regulation_id, slot"), source)).all()
         return NetworkRegulations(
             regulation_count=len(regulations),
             regulation_kind=np.array([REGULATION_KINDS.index(RegulationKind(row.kind)) for row in regulations], dtype=np.int8),

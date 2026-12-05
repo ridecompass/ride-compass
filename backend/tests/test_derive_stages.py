@@ -81,9 +81,12 @@ async def _ingest_ways(conn: asyncpg.Connection) -> None:
         for way_id, nodes in WAYS], conn=conn)
 
 
+#: 信号のノードと、道の端の一時停止のノード（交通規制の段が、点を引きに OSM のノードを読む）。
+NODE_TAGS = {1: {"highway": "stop"}, 2: {"highway": "traffic_signals"}}
+
+
 async def _ingest_nodes(conn: asyncpg.Connection) -> int:
-    return await ingest_records("osm_node", [point_record(n, *_point(n), {"highway": "traffic_signals"} if n == 2 else None)
-                                      for n in range(1, 5)], conn=conn)
+    return await ingest_records("osm_node", [point_record(n, *_point(n), NODE_TAGS.get(n)) for n in range(1, 5)], conn=conn)
 
 
 def _store_elevations() -> None:
@@ -188,11 +191,11 @@ async def test_the_world_fills_every_derived_table_and_each_has_statistics(world
 @pytest.mark.parametrize(("chosen", "expected"), [
     (None, STAGE_NAMES),
     (["elevation"], ["elevation"]),
-    (["nodes"], ["nodes", "counts"]),
+    (["nodes"], ["nodes", "counts", "traffic_regulations"]),
     (["topology"], ["topology", "nodes", "counts", "elevation", "landcover", "directions", "traffic_regulations"]),
     (["places", "elevation"], ["elevation", "places"]),
     ([derive_cli.NETWORK], []),
-], ids=["選ばない", "後ろの段の無い段", "数の段が読む段", "区間を切る段", "2つの段", "道路網の配列だけ"])
+], ids=["選ばない", "後ろの段の無い段", "数の段と交通規制の段が読む段", "区間を切る段", "2つの段", "道路網の配列だけ"])
 async def test_choosing_stages_adds_the_stages_that_read_them(chosen, expected):
     """選んだ段に、その出力を読む後ろの段（たどった先も）を足して段の順に並べる。選ばなければ全部の段。"""
     assert [stage.name for stage in derive_cli.stages_to_run(chosen)] == expected
@@ -209,9 +212,9 @@ RECORDS = set(derived_data_meta.RECORD_TABLES)
 
 
 async def test_a_partial_rebuild_runs_only_the_chosen_stages_and_records_only_what_they_read(world):
-    """交差点の段を選ぶと、それを読む数の段と一緒に流し、作業用のスキーマにはその表と記録の表だけを作る。流さなかった段の表は
-    前の値のまま残り、道路網の配列は世代を進めて作る。記録は、使う段が全部流れた取込・較正値だけを今の値にする——取り直した
-    ノード（交差点と数の段が読む）と変えた信号の半径（交差点の段）は入り、取り直した土地被覆と変えた帯の幅（土地被覆の段）は
+    """交差点の段を選ぶと、それを読む数の段・交通規制の段と一緒に流し、作業用のスキーマにはその表と記録の表だけを作る。流さなかった段の
+    表は前の値のまま残り、道路網の配列は世代を進めて作る。記録は、使う段が全部流れた取込・較正値だけを今の値にする——取り直した
+    ノード（交差点・数・交通規制の段が読む）と変えた信号の半径（交差点の段）は入り、取り直した土地被覆と変えた帯の幅（土地被覆の段）は
     前回のまま（流さなかった段の表は前回の取込と較正値で作ったままで、記録が表と食い違わない）。"""
     values, revision, oids = await _values(world), await derived_revision(world), await _table_oids(world)
     before = await derived_data_meta.read_records(world)
@@ -219,7 +222,8 @@ async def test_a_partial_rebuild_runs_only_the_chosen_stages_and_records_only_wh
     await _ingest_landcover(world)
     await override_tuning(SIGNAL_RADIUS, 150.0)
     await override_tuning(LANDCOVER_RING_OUTER_ID, 50.0)
-    written = {"node_kinds", "signal_places", "signal_place_nodes", "edge_counts"}
+    written = {"node_kinds", "signal_places", "signal_place_nodes", "edge_counts",
+               *next(stage.tables for stage in derive_cli.STAGES if stage.name == "traffic_regulations")}
 
     assert await derive_cli.run(postgis_database_url(), ["nodes"]) == 0
 

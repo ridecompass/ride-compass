@@ -52,10 +52,11 @@ from app.domain.material_sql import sql_literals
 from app.domain.stop_place import BRAND_CHAIN_PREFIX, StopPlaceGroup
 from app.domain.traffic import DIRECTIONS, EDGE_COUNT_KINDS, NODE_KINDS, poi_count_column
 from app.domain.traffic_regulation import (
-    DAY_CODES,
+    DAYS_MAX,
     MINUTES_PER_DAY,
     RegulationPlace,
     RegulationShape,
+    RegulationSource,
 )
 
 #: 数えた値は負にならない。0は数えた結果の「1つも無い」。
@@ -282,12 +283,13 @@ class TrafficRegulationKindRow(Base):
 
 
 class TrafficRegulationRow(Base):
-    """区間に当てた交通規制1件。条件の組は`TrafficRegulationSlotRow`が持ち、組を持たない規制は毎日いつでも全部の車両に効く
+    """区間に当てた交通規制1件（JARTIC の配布の規制か、OSM のタグから作った規制）。条件の組は`TrafficRegulationSlotRow`が持ち、組を持たない規制は毎日いつでも全部の車両に効く
     （`domain/traffic_regulation.py`）。"""
 
     __tablename__ = "traffic_regulations"
     __table_args__ = (
         _vocabulary_check("traffic_regulations", "shape", frozenset(shape.value for shape in RegulationShape)),
+        _vocabulary_check("traffic_regulations", "source", frozenset(source.value for source in RegulationSource)),
         # 当たりの表が種類を写し、規制と種類の組を外部キーで指すための鍵。
         UniqueConstraint("regulation_id", "kind", name="traffic_regulations_regulation_id_kind_key"),
         {"info": DERIVED},
@@ -298,6 +300,8 @@ class TrafficRegulationRow(Base):
     kind: Mapped[str] = mapped_column(String, ForeignKey("traffic_regulation_kinds.kind"), nullable=False)
     #: 配布の形（`domain/traffic_regulation.py: RegulationShape`）。
     shape: Mapped[str] = mapped_column(String, nullable=False)
+    #: 出どころ（`domain/traffic_regulation.py: RegulationSource`）。ルートと所要時間は OSM の規制だけを読む。
+    source: Mapped[str] = mapped_column(String, nullable=False)
 
 
 class TrafficRegulationSlotRow(Base):
@@ -305,20 +309,19 @@ class TrafficRegulationSlotRow(Base):
 
     __tablename__ = "traffic_regulation_slots"
     __table_args__ = (
-        CheckConstraint("slot BETWEEN 1 AND 5", name="traffic_regulation_slots_slot_range"),
+        CheckConstraint("slot >= 1", name="traffic_regulation_slots_slot_range"),
         _minutes_check(__tablename__, "hours_from", "hours_to"),
         _minutes_check(__tablename__, "except_hours_from", "except_hours_to"),
         _month_day_check(__tablename__, "period_from", "period_to"),
         _month_day_check(__tablename__, "except_period_from", "except_period_to"),
-        CheckConstraint(f"days IN ({', '.join(map(str, sorted(DAY_CODES)))})", name="traffic_regulation_slots_days_known"),
-        CheckConstraint(f"except_days IN ({', '.join(map(str, sorted(DAY_CODES)))})",
-                        name="traffic_regulation_slots_except_days_known"),
+        CheckConstraint(f"days BETWEEN 1 AND {DAYS_MAX}", name="traffic_regulation_slots_days_known"),
+        CheckConstraint(f"except_days BETWEEN 1 AND {DAYS_MAX}", name="traffic_regulation_slots_except_days_known"),
         {"info": DERIVED},
     )
 
     regulation_id: Mapped[str] = mapped_column(
         String, ForeignKey("traffic_regulations.regulation_id", ondelete="CASCADE"), primary_key=True)
-    #: 配布の組の番号。
+    #: 組の番号（規制ごとに1から）。
     slot: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
     applies_to_bicycles: Mapped[bool] = mapped_column(Boolean, nullable=False)
     hours_from: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)

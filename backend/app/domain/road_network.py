@@ -342,7 +342,7 @@ def road_class_columns(
             for i, (material_id, vocab) in enumerate(zip(network.categorical_ids, network.categorical_vocab, strict=True))
         },
     }
-    # 道路網に無い材料は値の無い列で読む（区分の列はコードが持つ区分の事実もいつも読む。ほかの呼び手と同じ）。
+    # 道路網に無い材料は値の無い列で読む（ほかの呼び手と同じ）。
     known = ColumnsOrEmpty(facts, network.edge_count, definitions)
     classes = class_columns(definitions, known, network.edge_count)
     return classes, layer_columns(definitions, {**facts, **classes})

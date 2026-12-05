@@ -55,14 +55,14 @@ class RouteProfiles(StrictModel):
 EMPTY_ROUTE_PROFILES = RouteProfiles(profiles=[])
 
 
-def _row_levels(road_classes: RoadClassDefinitions) -> dict[str, tuple[AvoidanceLevel, ...]]:
-    """道の段の行の鍵 → 選べる段。"""
-    return {row.key: row.levels for row in avoidance_rows(road_classes)}
+def _row_keys(road_classes: RoadClassDefinitions) -> set[str]:
+    """道の段の行の鍵。"""
+    return {row.key for row in avoidance_rows(road_classes)}
 
 
-def _unknown_rows(road_avoidance: Mapping[str, AvoidanceLevel], rows: Mapping[str, tuple[AvoidanceLevel, ...]]) -> list[str]:
-    """`road_avoidance`のうち、行`rows`に無い鍵と、行の選べる段でない段の鍵。"""
-    return sorted(key for key, level in road_avoidance.items() if level not in rows.get(key, ()))
+def _unknown_rows(road_avoidance: Mapping[str, AvoidanceLevel], rows: set[str]) -> list[str]:
+    """`road_avoidance`のうち、行`rows`に無い鍵。"""
+    return sorted(set(road_avoidance) - rows)
 
 
 def missing_references(
@@ -70,7 +70,7 @@ def missing_references(
 ) -> list[str]:
     """今の費用の軸`cost_axes`と道の段の行（`road_classes`から導く）に無い名を指す設定を、ひな形の名前つきで並べる
     （無ければ空）。管理APIの書き込みと起動時の読み込みの両方が通す。"""
-    rows = _row_levels(road_classes)
+    rows = _row_keys(road_classes)
     problems = []
     for profile in profiles.profiles:
         try:
@@ -79,7 +79,7 @@ def missing_references(
             problems.append(f"{profile.name}: {error}")
         unknown_rows = _unknown_rows(profile.road_avoidance, rows)
         if unknown_rows:
-            problems.append(f"{profile.name}: 道の段の行に無い鍵か、行で選べない段 {unknown_rows}")
+            problems.append(f"{profile.name}: 道の段の行に無い鍵 {unknown_rows}")
     return problems
 
 
@@ -102,8 +102,8 @@ def without_missing_axes(profiles: RouteProfiles, cost_axes: CostAxisDefinitions
 
 
 def without_missing_rows(profiles: RouteProfiles, road_classes: RoadClassDefinitions) -> tuple[RouteProfiles, list[str]]:
-    """道の段の行（`road_classes`から導く）に無い鍵と、行で選べない段を外したひな形と、外した設定（ひな形の名前つき）。"""
-    rows = _row_levels(road_classes)
+    """道の段の行（`road_classes`から導く）に無い鍵を外したひな形と、外した設定（ひな形の名前つき）。"""
+    rows = _row_keys(road_classes)
     removed = []
     kept = []
     for profile in profiles.profiles:

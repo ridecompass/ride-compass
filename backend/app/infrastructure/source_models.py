@@ -34,7 +34,14 @@ from app.domain.accident import PartyType
 from app.domain.material_sql import sql_literals
 from app.domain.place_search import PlaceMatchLevel
 from app.domain.traffic import NOT_GROUND_LINE_TAGS, NOT_SEPARATE_GROUND_HIGHWAYS, ROAD_PART_FOOTWAYS, route_network_way_sql
-from app.domain.traffic_regulation import DAY_CODES, MINUTES_PER_DAY, OTHER_DAYS, RegulationKind, RegulationShape, RegulationSlot
+from app.domain.traffic_regulation import (
+    HOLIDAY_BIT,
+    MINUTES_PER_DAY,
+    RegulationKind,
+    RegulationShape,
+    RegulationSlot,
+    weekday_bits,
+)
 from app.infrastructure.orm_base import Base
 
 
@@ -539,18 +546,31 @@ def _minutes(hours: str, *, end: bool = False) -> int | None:
     return MINUTES_PER_DAY if end and minutes == 0 else minutes
 
 
-#: 配布が「その他」を書く綴り（説明書の共通コード表は99）。
-_OTHER_DAYS_WRITTEN = 9999
+#: 「その他（規制内容を参照）」の規制曜日コード（説明書の共通コード表の99と、配布が書く9999）。曜日の条件を読めないので、対象の
+#: 曜日なら毎日効くとみなし、除外の曜日なら除外は無いものとみなす（どちらも規制が効く側に倒す）。
+_OTHER_DAYS = frozenset({99, 9999})
+#: 規制曜日コード → 曜日の印（`domain/traffic_regulation.py: RegulationSlot.days`）。休日は国民の祝日に関する法律の休日。
+_DAY_CODES: dict[int, int] = {
+    1: weekday_bits(5, 6),  # 土曜・日曜
+    2: weekday_bits(5, 6) | HOLIDAY_BIT,  # 土曜・日曜・休日
+    3: weekday_bits(6) | HOLIDAY_BIT,  # 日曜・休日
+    4: weekday_bits(5),  # 土曜日
+    5: weekday_bits(6),  # 日曜日
+    6: HOLIDAY_BIT,  # 休日
+}
+
+
+def _other_days(code: str) -> bool:
+    return bool(code) and int(code) in _OTHER_DAYS
 
 
 def _days(code: str) -> int | None:
-    """規制曜日コード。空ならNone。説明書に無いコードは断る（効く日を読み違えたまま区間へ当てない）。"""
-    if not code:
+    """規制曜日コードの曜日の印。空か「その他」ならNone（毎日）。説明書に無いコードは断る（効く日を読み違えたまま区間へ当てない）。"""
+    if not code or _other_days(code):
         return None
-    value = OTHER_DAYS if int(code) == _OTHER_DAYS_WRITTEN else int(code)
-    if value not in DAY_CODES:
+    if int(code) not in _DAY_CODES:
         raise ValueError(f"説明書に無い規制曜日コード: {code}")
-    return value
+    return _DAY_CODES[int(code)]
 
 
 def _month_day(text: str) -> int | None:
@@ -579,14 +599,16 @@ def regulation_slots(slots_json: str) -> list[RegulationSlot]:
         if not any(slot[name] for name in _JARTIC_SLOT_COLUMNS) and not any(slot["vehicles"] + slot["except_vehicles"]):
             continue
         targets_bicycle = not any(slot["vehicles"]) or _includes_bicycle(slot["vehicles"])
+        # 除外の曜日が「その他」なら、除外は無いものとみなす。
+        excepts = not _other_days(slot["except_days"])
         slots.append(RegulationSlot(
             applies_to_bicycles=targets_bicycle and not _includes_bicycle(slot["except_vehicles"]),
             hours_from=_minutes(slot["hours_from"]), hours_to=_minutes(slot["hours_to"], end=True), days=_days(slot["days"]),
             period_from=_month_day(slot["period_from"]), period_to=_month_day(slot["period_to"]),
-            except_hours_from=_minutes(slot["except_hours_from"]),
-            except_hours_to=_minutes(slot["except_hours_to"], end=True), except_days=_days(slot["except_days"]),
-            except_period_from=_month_day(slot["except_period_from"]),
-            except_period_to=_month_day(slot["except_period_to"]),
+            **({"except_hours_from": _minutes(slot["except_hours_from"]),
+                "except_hours_to": _minutes(slot["except_hours_to"], end=True), "except_days": _days(slot["except_days"]),
+                "except_period_from": _month_day(slot["except_period_from"]),
+                "except_period_to": _month_day(slot["except_period_to"])} if excepts else {}),
         ))
     return slots
 

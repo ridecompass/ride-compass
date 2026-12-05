@@ -179,7 +179,6 @@ describe("自転車の通行規制の凡例", () => {
   /** 行の鍵ごとの、その行に入る地物のタイルのプロパティ。規制の種類の行は、種類の通行禁止の縞と、種類を描く絵。 */
   function samplesOf(key: string): Record<string, unknown>[] {
     if (key === axis.entries[0].key) return [{ [LEGAL.hardFilterProperty]: "no_bicycle" }];
-    if (kindSpec(key) === undefined) return [{ [LEGAL.slowZoneProperty]: "pedestrian_road" }];
     const stripes = kindSpec(key).hardFilterValues.map((name) => ({ [LEGAL.hardFilterProperty]: name }));
     const marks: Record<string, Record<string, unknown>[]> = {
       stripe: [],

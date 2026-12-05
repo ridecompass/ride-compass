@@ -25,12 +25,12 @@ import pytest_asyncio
 import shapely
 from shapely.geometry import LineString, Point, Polygon
 
-from app.batch import derive_topology, derive_traffic_regulations, derive_way_directions
+from app.batch import derive_nodes, derive_topology, derive_traffic_regulations, derive_way_directions
 from app.batch.ingest import SourceRecord
-from app.domain.traffic_regulation import RegulationKind, RegulationPlace, RegulationShape, RegulationSlot
+from app.domain.traffic_regulation import HOLIDAY_BIT, RegulationKind, RegulationPlace, RegulationShape, RegulationSlot, weekday_bits
 from app.domain.tuning import REGULATION_EDGE_SHARE_ID
 from app.infrastructure.source_models import REGULATION_KIND_CODES, REGULATION_SHAPE_CODES
-from tests.source_ingest import ingest_records, stage_tuning, way_record
+from tests.source_ingest import ingest_records, point_record, stage_tuning, way_record
 from tests.tuning_fixture import TUNING
 
 # moduleスコープのroad_graph_engine（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
@@ -115,6 +115,12 @@ def _regulation(key: str, shape, kind: RegulationKind = RegulationKind.PEDESTRIA
         "都道府県コード": PREFECTURE, **attrs})
 
 
+def _middle(way_id: int) -> tuple[float, float]:
+    """道`way_id`の真ん中。"""
+    (lon0, lat), (lon1, _) = _road(way_id)
+    return (lon0 + lon1) / 2, lat
+
+
 def _shape(shape) -> RegulationShape:
     return RegulationShape.AREA if isinstance(shape, Polygon) else RegulationShape.POINT if isinstance(shape, Point) else RegulationShape.LINE
 
@@ -161,6 +167,16 @@ def _across(way_id: int) -> LineString:
 
 #: どの道からも遠い線（道路網の外）。
 OUTSIDE = LineString([(139.0, 35.0), (139.001, 35.0)])
+#: 当たりの行のうち、JARTIC の規制の行だけを選ぶ条件。
+_JARTIC = " AND regulation_id IN (SELECT regulation_id FROM traffic_regulations WHERE source = 'jartic')"
+#: OSM のタグから規制を作る道。私道・平日の朝だけの通行止め（本番の書き方）・読めない時間帯つきの通行止め・一時停止の点を持つ道。
+OSM_PRIVATE, OSM_SCHOOL_ROAD, OSM_UNREADABLE, OSM_STOP_WAY = 20, 21, 22, 23
+OSM_WAY_TAGS = {OSM_PRIVATE: {"highway": "residential", "access": "private"},
+                OSM_SCHOOL_ROAD: {"highway": "residential", "access:conditional": "no @ (Mo-Fr 07:30-08:30; Sa,Su,PH off)"},
+                OSM_UNREADABLE: {"highway": "residential", "access:conditional": "no @ (sunrise-sunset)"},
+                OSM_STOP_WAY: {"highway": "residential"}}
+#: 道`OSM_STOP_WAY`の途中の、道の形の逆向きに通る車への一時停止の点と、道の東の端（区間の端）の一時停止の点。
+OSM_STOP_NODE, OSM_STOP_AT_END = OSM_STOP_WAY * 100 + 5, OSM_STOP_WAY * 10 + 1
 #: 前の作り直しが書いた履歴の行。
 PREVIOUS_RUN = (0, "01", RegulationKind.PEDESTRIAN_ROAD.value, 3, 1, 2.0, 4.0)
 PREVIOUS_COUNT = (0, "01", RegulationKind.ONE_WAY.value, "osm_same_ways", 5)
@@ -170,9 +186,13 @@ PREVIOUS_COUNT = (0, "01", RegulationKind.ONE_WAY.value, "osm_same_ways", 5)
 async def derive_logs():
     """段が出したログ（モジュールで1回だけ流す段の分を、テストをまたいで読む）。"""
     handler = BufferingHandler(capacity=1000)
-    derive_traffic_regulations.logger.addHandler(handler)
+    logger = derive_traffic_regulations.logger
+    level = logger.level
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
     yield handler.buffer
-    derive_traffic_regulations.logger.removeHandler(handler)
+    logger.setLevel(level)
+    logger.removeHandler(handler)
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
@@ -189,9 +209,16 @@ async def derived(derive_conn, derive_logs):
                                      {"highway": "footway", "footway": "sidewalk"}),
                           way_record(FOOTBRIDGE, _south_of(BESIDE_FOOTBRIDGE, SIDEWALK_GAP), [FOOTBRIDGE * 10, FOOTBRIDGE * 10 + 1],
                                      {"highway": "footway", "bridge": "yes"})]
-        + [way_record(w, _turn_arm(w), [JUNCTION_NODE, JUNCTION_NODE + w]) for w in (TURN_SOUTH, TURN_NORTH, TURN_EAST, TURN_WEST)],
+        + [way_record(w, _turn_arm(w), [JUNCTION_NODE, JUNCTION_NODE + w]) for w in (TURN_SOUTH, TURN_NORTH, TURN_EAST, TURN_WEST)]
+        + [way_record(w, _road(w), [w * 10, w * 10 + 1], tags) for w, tags in OSM_WAY_TAGS.items() if w != OSM_STOP_WAY]
+        + [way_record(OSM_STOP_WAY, [_road(OSM_STOP_WAY)[0], _middle(OSM_STOP_WAY), _road(OSM_STOP_WAY)[1]],
+                      [OSM_STOP_WAY * 10, OSM_STOP_NODE, OSM_STOP_AT_END], OSM_WAY_TAGS[OSM_STOP_WAY])],
         conn=derive_conn)
+    await ingest_records("osm_node", [
+        point_record(OSM_STOP_NODE, *_middle(OSM_STOP_WAY), {"highway": "stop", "direction": "backward"}),
+        point_record(OSM_STOP_AT_END, *_road(OSM_STOP_WAY)[1], {"highway": "stop"})], conn=derive_conn)
     await derive_topology.derive(derive_conn)
+    await derive_nodes.derive(derive_conn, **stage_tuning("nodes"))
     await derive_way_directions.derive(derive_conn, **stage_tuning("directions"))
     await ingest_records("jartic_regulation", [
         # 対象の車両が無い規制は、自転車も対象。
@@ -262,7 +289,7 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
     """向きを持たない規制は両向きに効き（`forward`が無い）、一方通行は走れる向きの逆にだけ効く（`forward`が真なら道の形の向き。線はどれも道の形の向きに引く）。
     上下線の片側に沿う一方通行は、反対の車線へは当たらない。"""
     rows = await derived.fetch(
-        f"SELECT osm_way_id, regulation_id, forward FROM edge_traffic_regulations WHERE place = '{RegulationPlace.EDGE.value}'")
+        f"SELECT osm_way_id, regulation_id, forward FROM edge_traffic_regulations WHERE place = '{RegulationPlace.EDGE.value}'{_JARTIC}")
 
     assert sorted(tuple(row) for row in rows) == sorted([
         (ALONG, "along", None), (INSIDE, "around", None), (INSIDE, "around_timed", None), (APART, "closed", None),
@@ -279,7 +306,7 @@ async def test_a_turn_regulation_reaches_turns_from_the_entry_into_the_prohibite
     """左折のみの規制は、南の道を交差点へ向かって（道の形の逆に）通って、北と東の道へ出る曲がりに当たる。"""
     rows = await derived.fetch(
         "SELECT osm_way_id, regulation_id, forward, exit_osm_way_id FROM edge_traffic_regulations"
-        f" WHERE place = '{RegulationPlace.TURN.value}'")
+        f" WHERE place = '{RegulationPlace.TURN.value}'{_JARTIC}")
 
     assert sorted(tuple(row) for row in rows) == [
         (TURN_SOUTH, "turn_left_only", False, TURN_NORTH), (TURN_SOUTH, "turn_left_only", False, TURN_EAST)]
@@ -290,7 +317,7 @@ async def test_a_stop_sign_reaches_the_entry_toward_the_junction_on_its_road(der
     にだけ当たる。道路網の外の道（歩道）の上の点は、近くの道路網の区間へ寄せない。"""
     rows = await derived.fetch(
         "SELECT osm_way_id, regulation_id, forward, exit_osm_way_id FROM edge_traffic_regulations"
-        f" WHERE place = '{RegulationPlace.EDGE_END.value}'")
+        f" WHERE place = '{RegulationPlace.EDGE_END.value}'{_JARTIC}")
 
     assert sorted(tuple(row) for row in rows) == [
         (TURN_SOUTH, "stop_south", False, None), (TURN_EAST, "stop_beside", False, None)]
@@ -370,3 +397,28 @@ async def test_a_segment_closed_both_ways_at_one_moment_is_warned(derived, deriv
               if record.levelno == logging.WARNING and record.msg.startswith("同じ時刻に両向きとも")]
 
     assert closed == [(1, 1)]
+
+
+async def test_osm_tags_become_regulations_on_the_edges_they_bind(derived, derive_logs):
+    """OSM の通行止め（時間帯つきは組に読み替える）・一方通行（物理で片向きの上下線を除く）・区間の途中の一時停止の点は、出どころ
+    OSM の規制として区間へ当たる。一時停止は点の`direction`の向きに通って着く区間の終わりに当たり、区間の端に乗る点は、どちらの
+    区間の終わりか決まらないので当てずに数える。読めない時間帯つきの値は規制にせず数える。"""
+    hits = await derived.fetch(
+        "SELECT h.osm_way_id, h.regulation_id, h.place, h.forward FROM edge_traffic_regulations h"
+        " JOIN traffic_regulations r USING (regulation_id) WHERE r.source = 'osm'")
+    slots = await derived.fetch(
+        "SELECT s.* FROM traffic_regulation_slots s JOIN traffic_regulations r USING (regulation_id) WHERE r.source = 'osm'")
+    [counted] = [record.args for record in derive_logs if record.msg.startswith("OSM の交通規制")]
+    closure, one_way, edge = RegulationKind.TRAFFIC_CLOSURE.value, RegulationKind.ONE_WAY.value, RegulationPlace.EDGE.value
+
+    assert (sorted(tuple(row) for row in hits), {row["regulation_id"]: RegulationSlot(
+        **{k: v for k, v in dict(row).items() if k not in ("regulation_id", "slot")}) for row in slots}, counted[1:]) == (sorted([
+            (OSM_PRIVATE, f"osm-way-{OSM_PRIVATE}-{closure}", edge, None),
+            (OSM_SCHOOL_ROAD, f"osm-way-{OSM_SCHOOL_ROAD}-{closure}", edge, None),
+            (ONE_WAY_ALONG, f"osm-way-{ONE_WAY_ALONG}-{one_way}", edge, False),
+            (ONE_WAY_AGAINST, f"osm-way-{ONE_WAY_AGAINST}-{one_way}", edge, False),
+            (OSM_STOP_WAY, f"osm-node-{OSM_STOP_NODE}-stop", RegulationPlace.EDGE_END.value, False)]),
+        {f"osm-way-{OSM_SCHOOL_ROAD}-{closure}": RegulationSlot(
+            True, hours_from=450, hours_to=510, days=weekday_bits(0, 1, 2, 3, 4),
+            except_days=weekday_bits(5, 6) | HOLIDAY_BIT)},
+        (1, 1))

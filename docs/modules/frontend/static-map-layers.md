@@ -291,20 +291,19 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 通らないにした区分の道を、道の線の層より上に不透明の線で塗り、下の基礎地図を灰色に薄める（`features/map/basemapTheme.ts: themedPaint`）。
 「表示」の一覧の行と凡例は持たず、段ごとには出し入れしない。段の名前・並び・色（明るい地と暗い地の別）は画面の設定の`road_classes.avoidance.levels`が配り、行の鍵は`<タイルのプロパティ>.<値>`なので、
 画面は段も行も名指さない。道の値に当たる行の段のうち並びの後ろのもの（費用と同じ決め方）の色を、後ろの段から順に当てる式で決め、色を
-持たない段（通る）の道は楽でも苦でもないので絞り込みで落として描かない。選べない行（交通規制に依らない0次ハードフィルタ。法律で通れない道）は塗らない
+持たない段（通る）の道は楽でも苦でもないので絞り込みで落として描かない。選べない行（0次ハードフィルタ。法律で通れない道）は塗らない
 （`lib/roadAvoidance.ts: avoidanceChoiceOf`。下の「自転車の通行規制」の縞が示し、利用者が決めた禁止と分ける）。
 太さは背景の地図がその道を描く太さに、横に並べた道の線の層を覆う幅を足す（下の「背景の地図の道の太さ」）。「地図で見る」は端末に覚え（既定はON）、道路タブを出していて
 「地図で見る」がONの間だけ塗って下の地図を薄める（`features/map/view/useMapView.ts`）。路面タイルの無い縮尺では、道路タブのスイッチの下に
 拡大を促す文を出す。
 
 **自転車の通行規制**（層`mapDisplay.legalRestriction.layerId`）: 路面タイルが焼く0次ハードフィルタの名前を持つ道に赤白の縞を、
-生成が辿れる向きを持つ道に薄い青の帯と、その向きを指す白の山形を、徐行の区分の道（路面タイルの`slow-zone`）に黄の帯と道を横切る
-濃い二本線を、道の線に沿って繰り返す絵（`line-pattern`）で重ねる
+生成が辿れる向きを持つ道に薄い青の帯と、その向きを指す白の山形を、道の線に沿って繰り返す絵（`line-pattern`）で重ねる
 （`features/map/scene/groups/roadLines.ts`・絵は`features/map/layers/legalRestrictionPatterns.ts`）。路面タイルが焼く曲がる所の禁止の標識の点
 （`mapDisplay.legalRestriction.turnSignProperty`の通れる向きの組と、`turnSignBearingProperty`の入る向き）には、組ごとの青い丸に白い矢印の絵（組の全部と通れる向きは`turnSignValues`から作る）を、入る向きに
 合わせて回し、交差点の手前の左へずらして置く（ずらしは絵と一緒に回る。寸法は宣言の`turnSignSizePx`・`turnSignSetbackPx`）。標識は寄せた縮尺
 （`turnSignMinZoom`）からだけ描く。道の線の層・レンズの線より上の段
-（`restriction`）に描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。凡例は絞り込める行で、いつも通れない道の縞の行・交通規制の種類ごとの行（`mapDisplay.legalRestriction.regulationKinds`）・徐行の行を
+（`restriction`）に描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。凡例は絞り込める行で、いつも通れない道の縞の行・交通規制の種類ごとの行（`mapDisplay.legalRestriction.regulationKinds`）を
 並べる（`scene/legends.ts: legalRestrictionLegendAxis`）。種類の行の名前は種類の宣言が持ち、見本と説明は種類を描く絵（縞・一方通行の帯・
 曲がる所の標識。どれで描くかは種類の宣言の`mark`）が持つ。見本は地図と同じ色と形の模様を見本の高さへ縮めて繰り返す
 （標識の行は、地図の標識と同じ丸と矢印を標識の大きさで見せる）。行を隠すと、縞は隠した種類の通行禁止の名前（`hardFilterValues`）を
