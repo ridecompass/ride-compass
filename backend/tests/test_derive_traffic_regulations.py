@@ -8,6 +8,7 @@
 一時停止が規制地点の乗る道から交差点へ入る区間の、交差点へ向かう向きに当たり、道路網の外の道の方が近い一時停止・近くに交差点の
 無い一時停止は写さず、写せない理由ごとに数えること、
 点の規制が規制地点に一番近い区間に当たり（上下線の反対側にも）、道路網の外の道の方が近い点と離れた点は当たらないこと、
+高架とその下のつながらない別の道へ重なって分かれた線は写さず、理由を数えること、
 規制の条件の組を畳まずに持つこと、地図の参考の層が JARTIC の当たりを描く形（区間の線か、止まる区間の端の点）と組で読むこと、履歴が前の行を残して都道府県・種類ごとの行を足し、一方通行の向きを OSM と比べた数を持ち、
 逆の多い都道府県を警告すること。
 
@@ -57,6 +58,11 @@ FOOTWAY, FOOTWAY_GAP = 1200, 0.0002
 SIDEWALK, SIDEWALK_GAP, NEAR_SIDEWALK = 1300, 0.000036, 0.000027
 #: 道`BESIDE_FOOTBRIDGE`の南に同じ間隔で平行に走る、車道に沿う歩道橋（`bridge=yes`の歩道）の id。
 FOOTBRIDGE = 1400
+#: 地面の道と、その東の端で南へ折れる道と、地面の道の東の半分の真上（北へ約6m）から東へ道の長さの2倍先まで続く、つながらない
+#: 別の道の高架。
+STACK_GROUND, STACK_SOUTH, STACK_BRIDGE, STACK_GAP = 24, 36, 35, 0.000054
+#: 線を道から離す幅（緯度の差。約2m）。
+NEAR = 0.000018
 #: 線が隣の区間へはみ出す長さ（経度の差。約5m）。
 SPILL_OVER = 0.000055
 #: 都道府県コード（配布の値）。
@@ -100,6 +106,12 @@ def _road(way_id: int) -> tuple[tuple[float, float], tuple[float, float]]:
     if way_id == SPILL_NEXT:
         (_, lat), (lon1, _) = _road(SPILL)
         return (lon1, lat), (lon1 + LENGTH, lat)
+    if way_id == STACK_BRIDGE:
+        (lon0, lat), _ = _road(STACK_GROUND)
+        return (lon0 + LENGTH / 2, lat + STACK_GAP), (lon0 + 3 * LENGTH, lat + STACK_GAP)
+    if way_id == STACK_SOUTH:
+        _, (lon1, lat) = _road(STACK_GROUND)
+        return (lon1, lat), (lon1, lat - LENGTH)
     if way_id == DIVIDED_OPPOSITE:
         (lon0, lat), (lon1, _) = _road(DIVIDED)
         return (lon1, lat + CARRIAGEWAY_GAP), (lon0, lat + CARRIAGEWAY_GAP)
@@ -140,6 +152,13 @@ def _beside(way_id: int, at: float) -> Point:
 
 def _footway() -> tuple[tuple[float, float], tuple[float, float]]:
     return _south_of(BESIDE_FOOTWAY, FOOTWAY_GAP)
+
+
+def _stacked() -> LineString:
+    """地面の道の脇を通り、地面の道が南へ折れる所から高架の脇を東へ続く線。地面の道が離れて高架だけが近い所で並びが切れ、
+    地面の道と高架の両方へ写る。"""
+    (lon0, lat), (lon1, _) = _road(STACK_GROUND)
+    return LineString([(lon0, lat - NEAR), (lon1, lat - NEAR), (lon0 + 3 * LENGTH, lat + STACK_GAP + NEAR)])
 
 
 def _bent(way_id: int) -> LineString:
@@ -203,7 +222,13 @@ async def derived(derive_conn, derive_logs):
                           way_record(SIDEWALK, _south_of(BESIDE_SIDEWALK, SIDEWALK_GAP), [SIDEWALK * 10, SIDEWALK * 10 + 1],
                                      {"highway": "footway", "footway": "sidewalk"}),
                           way_record(FOOTBRIDGE, _south_of(BESIDE_FOOTBRIDGE, SIDEWALK_GAP), [FOOTBRIDGE * 10, FOOTBRIDGE * 10 + 1],
-                                     {"highway": "footway", "bridge": "yes"})]
+                                     {"highway": "footway", "bridge": "yes"}),
+                          way_record(STACK_GROUND, _road(STACK_GROUND), [STACK_GROUND * 10, STACK_GROUND * 10 + 1],
+                                     {"highway": "primary", "name": "下の道"}),
+                          way_record(STACK_SOUTH, _road(STACK_SOUTH), [STACK_GROUND * 10 + 1, STACK_SOUTH * 10 + 1],
+                                     {"highway": "residential"}),
+                          way_record(STACK_BRIDGE, _road(STACK_BRIDGE), [STACK_BRIDGE * 10, STACK_BRIDGE * 10 + 1],
+                                     {"highway": "primary", "name": "高架の道", "bridge": "yes", "layer": "1"})]
         + [way_record(w, _turn_arm(w), [JUNCTION_NODE, JUNCTION_NODE + w]) for w in (TURN_SOUTH, TURN_NORTH, TURN_EAST, TURN_WEST)]
         + [way_record(w, _road(w), [w * 10, w * 10 + 1], tags) for w, tags in OSM_WAY_TAGS.items() if w != OSM_STOP_WAY]
         + [way_record(OSM_STOP_WAY, [_road(OSM_STOP_WAY)[0], _middle(OSM_STOP_WAY), _road(OSM_STOP_WAY)[1]],
@@ -250,6 +275,8 @@ async def derived(derive_conn, derive_logs):
         # 車道に沿う歩道橋の近くに引かれた通行止め。歩道橋は地上の別の道ではないので、車道に当たる。
         _regulation("near_footbridge", LineString(_south_of(BESIDE_FOOTBRIDGE, NEAR_SIDEWALK)), RegulationKind.TRAFFIC_CLOSURE),
         _regulation("outside", OUTSIDE),
+        # 地面の道と、その真上を並走する別の道の高架へ分かれて写る線。どちらの段の規制か決まらないので写さない。
+        _regulation("stacked", _stacked()),
         # 十字路の左折のみと、指定する方向の点がどの道の上にも無い北西にある（写せない）規制。
         _turn("turn_left_only", (JUNCTION[0] - EXIT_WEST, JUNCTION[1])),
         _turn("turn_nowhere", (JUNCTION[0] - 2 * EXIT_WEST, JUNCTION[1] + 4 * OFFSET)),
@@ -365,7 +392,8 @@ async def test_the_reference_layer_reads_jartic_hits_in_the_shapes_it_draws(deri
 
 async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reached_no_edge(derived, derive_logs):
     """規制を都道府県・種類ごとに数え、どの区間にも当たらなかった規制（横切るだけ・道路網の外・走れる向きの読めない
-    一方通行・歩道の方が近い点・曲がる所の読めない規制）を写せなかった規制に数え、曲がる所の規制は写せなかった理由ごとにも数える。
+    一方通行・歩道の方が近い点・曲がる所の読めない規制・高架と下の道へ分かれた線）を写せなかった規制に数え、曲がる所の規制と線の規制は
+    写せなかった理由ごとにも数える。
     一方通行は、物理で両方向の道で OSM と同じ向き・逆の向きの数を持ち、逆の方が多い
     都道府県を警告する（配布の向きの読み違いに気づく手がかり）。"""
     runs = await derived.fetch(
@@ -382,7 +410,7 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
         PREVIOUS_RUN[:5],
         (revision, REVERSED, one_way, 1, 0),
         (revision, PREFECTURE, one_way, 6, 1),
-        (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 9, 4),
+        (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, 10, 5),
         (revision, PREFECTURE, RegulationKind.RAILWAY_CROSSING_CLOSURE.value, 3, 2),
         (revision, PREFECTURE, RegulationKind.SLOW_PLACE.value, 1, 0),
         (revision, PREFECTURE, stop, 4, 2),
@@ -392,13 +420,20 @@ async def test_the_history_keeps_earlier_runs_and_counts_regulations_that_reache
     ], [
         PREVIOUS_COUNT,
         (revision, REVERSED, one_way, "osm_opposite_ways", 0), (revision, REVERSED, one_way, "osm_same_ways", 0),
+        (revision, REVERSED, one_way, "stacked_apart", 0),
         (revision, PREFECTURE, one_way, "osm_opposite_ways", 0), (revision, PREFECTURE, one_way, "osm_same_ways", 1),
+        (revision, PREFECTURE, one_way, "stacked_apart", 0),
+        (revision, PREFECTURE, RegulationKind.PEDESTRIAN_ROAD.value, "stacked_apart", 1),
+        (revision, PREFECTURE, RegulationKind.RAILWAY_CROSSING_CLOSURE.value, "stacked_apart", 0),
+        (revision, PREFECTURE, RegulationKind.SLOW_PLACE.value, "stacked_apart", 0),
         (revision, PREFECTURE, stop, "no_approach", 0), (revision, PREFECTURE, stop, "no_edge", 1),
         (revision, PREFECTURE, stop, "no_junction", 1),
+        (revision, PREFECTURE, RegulationKind.TRAFFIC_CLOSURE.value, "stacked_apart", 0),
         (revision, PREFECTURE, turn, "exits_off_arms", 1), (revision, PREFECTURE, turn, "no_allowed_exit", 0),
         (revision, PREFECTURE, turn, "no_approach", 0), (revision, PREFECTURE, turn, "no_edge", 0),
         (revision, PREFECTURE, turn, "no_junction", 0), (revision, PREFECTURE, turn, "no_prohibited_exit", 0),
         (revision, OTHER_PREFECTURE, one_way, "osm_opposite_ways", 1), (revision, OTHER_PREFECTURE, one_way, "osm_same_ways", 0),
+        (revision, OTHER_PREFECTURE, one_way, "stacked_apart", 0),
     ], 2, True, False)
 
 

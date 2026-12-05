@@ -9,19 +9,28 @@
 道路網の外の道（`LocalNetwork`の`others`。形だけを持ち、つながりは持たない）が、観測の点に一番近い道なら、その点は候補を
 持たないとして写さない——線がその道の上に描かれていても、照合は近くの道路網の道へ回り込ませて写してしまう。
 
+隣の点の候補どうしを結ぶ道筋（候補から道筋の端の頂点までの区間の部分も）は、線から探す半径の帯の中に収まる区間・部分だけ
+当てる——線が道路網の道から離れて描かれていたり
+2本の道の間に描かれていたりすると、候補が2本を行き来し、結ぶ道筋が街区を回って線から離れた道を通る。
+
 候補の無い点は飛ばす。隣の点のどの候補へも辿れない所では並びを切り、そこから先を別の並びとして写す（線の一部が道路網に
 無い道に沿うときも、前後を写す）。
+
+線の配布が段（高架・地上・地下）を持たないとき、線は真上・真下に重なる別の段の道の両方へ写りうる。写した区間に、橋・トンネルの
+区間と地面の区間が、区間どうしでつながらない別の塊の別の道として探す半径の中を並走していれば（`stacked_apart`）、どちらの段の線か
+決められない。
 
 座標は、局所の平面の m（経度・緯度を、局所の中心の周りで東西・南北の m へ直したもの）で受け取る。
 """
 
 import heapq
 import math
-from collections.abc import Hashable, Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
 import shapely
+from shapely.ops import substring
 
 #: 観測の点1つあたりの候補の数の上限。遠い候補は放射の点数がほぼ0で、並びを選ぶ計算だけを増やす。
 MAX_CANDIDATES = 5
@@ -204,6 +213,7 @@ class LocalNetwork:
         """線`xy`（局所の平面の m の頂点の並び）を写す。`directed`なら、向きを持つ線として点の並びの向きに辿る。"""
         points = _densify(xy, params.step_m)
         layers = self._candidates(points, params.radius_m, directed)
+        band = shapely.buffer(shapely.LineString(points) if len(points) > 1 else shapely.Point(points[0]), params.radius_m)
         kept = [i for i, layer in enumerate(layers) if layer]
         covered: dict[tuple[int, int], tuple[float, float]] = {}
         deviation: float | None = None
@@ -234,15 +244,17 @@ class LocalNetwork:
                 segment = self.segments[index]
                 ends = [pos]
                 for node in (links[k - 1][1] if k > 0 else None, links[k][0] if k < len(links) else None):
-                    if node is not None:
-                        ends.append(0.0 if node == segment.a else float(self.lengths[index]))
+                    end = None if node is None else 0.0 if node == segment.a else float(self.lengths[index])
+                    if end is not None and shapely.covers(band, substring(self.lines[index], min(pos, end), max(pos, end))):
+                        ends.append(end)
                 _cover(covered, (index, way), min(ends), max(ends))
             for k, (exit_node, entry_node) in enumerate(links):
                 if exit_node is None or entry_node is None or exit_node == entry_node:
                     continue
                 straight = float(np.hypot(*(points[piece[k + 1]] - points[piece[k]])))
                 for index, way in self._path(exit_node, entry_node, straight * _DETOUR_RATIO + _DETOUR_EXTRA_M, directed):
-                    _cover(covered, (index, way if directed else 0), 0.0, float(self.lengths[index]))
+                    if shapely.covers(band, self.lines[index]):
+                        _cover(covered, (index, way if directed else 0), 0.0, float(self.lengths[index]))
 
         for point in kept:
             layer = layers[point]
@@ -284,3 +296,44 @@ def _cover(covered: dict[tuple[int, int], tuple[float, float]], at: tuple[int, i
         old_lo, old_hi = covered[at]
         lo, hi = min(lo, old_lo), max(hi, old_hi)
     covered[at] = (lo, hi)
+
+
+@dataclass(frozen=True)
+class Level:
+    """区間の道の段と名前。"""
+
+    #: 橋かトンネルの上か（地面なら偽）。
+    on_structure: bool
+    name: str | None
+    ref: str | None
+
+
+def _same_road(a: Level, b: Level) -> bool:
+    """同じ道か。名前があれば名前で、両方に名前が無ければ路線番号で比べ、どちらも無ければ別の道とする（路線番号は道の種類ごとに
+    振られ、名前のある道どうしでは別の道が同じ番号を持つ）。"""
+    if a.name or b.name:
+        return a.name == b.name
+    return bool(a.ref) and a.ref == b.ref
+
+
+def stacked_apart(segments: Sequence[Segment], levels: Mapping[Hashable, Level], radius_m: float, share: float) -> bool:
+    """線を写した区間`segments`に、橋かトンネルの区間と地面の区間の組で、区間どうしの頂点でつながらない別の塊にあり、別の道で、
+    地面の区間の長さの`share`以上が橋かトンネルの区間から`radius_m`（照合の探す半径。この中の道は線の同じ点の候補になり、
+    照合は形で見分けない）の中にあるものがあるか。段の分からない区間（`levels`に無い）は組にしない。"""
+    # 線1本が写った区間を頂点で塊に分けるだけなので、グラフの依存を足さずに素集合で持つ。
+    parent: dict[int, int] = {}
+
+    def find(node: int) -> int:
+        while parent.setdefault(node, node) != node:
+            parent[node] = parent[parent[node]]
+            node = parent[node]
+        return node
+
+    for segment in segments:
+        parent[find(segment.a)] = find(segment.b)
+    known = [(segment, levels[segment.key]) for segment in segments if segment.key in levels]
+    raised = [(segment, level, shapely.buffer(shapely.LineString(segment.xy), radius_m)) for segment, level in known if level.on_structure]
+    grounds = [(segment, level, shapely.LineString(segment.xy)) for segment, level in known if not level.on_structure]
+    return any(find(ground.a) != find(segment.a) and not _same_road(level, up)
+               and shapely.length(shapely.intersection(line, area)) >= share * shapely.length(line)
+               for ground, level, line in grounds for segment, up, area in raised)
