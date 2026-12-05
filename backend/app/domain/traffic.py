@@ -285,6 +285,11 @@ def highway_rank(highway: str) -> int:
     return HIGHWAY_RANK.get(highway, 0)
 
 
+def highway_rank_sql(highway: str) -> str:
+    """`highway_rank`のSQL式（`highway`はタグ`highway`の値の式）。"""
+    return f"CASE {highway} {' '.join(f'WHEN {_quote(value)} THEN {rank}' for value, rank in HIGHWAY_RANK.items())} ELSE 0 END"
+
+
 #: 自転車の通行を許す`bicycle`の値。
 BICYCLE_ALLOWED_VALUES = frozenset({"yes", "designated", "permissive"})
 #: 道路網（区間・ルート・地図の道の線）に入れる道。どの道を道路網に入れるかはこの表だけが決める。

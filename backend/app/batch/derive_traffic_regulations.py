@@ -71,7 +71,7 @@ from app.domain import divided_carriageway as dc
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m
 from app.domain.map_matching import LocalNetwork, Match, MatchParams, Segment
 from app.domain.turn_regulation_matching import JUNCTION_SEARCH_M, Approach, Junctions, guarded_junction, match_turn
-from app.domain.traffic import DIRECTION_BACKWARD, VEHICLE_DIRECTION_RULES, one_way_sql, travel_allowed
+from app.domain.traffic import DIRECTION_BACKWARD, VEHICLE_DIRECTION_RULES, highway_rank_sql, one_way_sql, travel_allowed
 from app.domain.osm_regulations import READ_KEYS, way_regulations
 from app.domain.traffic_regulation import (
     DIRECTED_REGULATION_KINDS,
@@ -93,6 +93,7 @@ from app.infrastructure.source_models import (
     WAYS_SOURCE_SQL,
     jartic_points,
     nodes_lookup_sql,
+    ways_lookup_sql,
     regulation_slots,
 )
 
@@ -436,32 +437,67 @@ SELECT e.osm_way_id, e.segment_index, r.regulation_id, r.kind, k.place, r.forwar
 FROM _osm_way_regulations r JOIN road_edges e USING (osm_way_id) JOIN traffic_regulation_kinds k USING (kind)
 """
 
-#: 一時停止の点が乗る区間と、点に着く向き（`forward`。区間の形の向きに通って点に着くなら真）。どれかの区間の端に乗る点は`at_end`。
+#: 一時停止の点が乗る区間ごとに、その区間を点へ向かって通る向き（`forward`。区間の形の向きに通って点に着くなら真）と、止まる
+#: 入り口か（`kept`）。止まる入り口の決め方は OSM の定め（https://wiki.openstreetmap.org/wiki/Tag:highway%3Dstop・
+#: https://wiki.openstreetmap.org/wiki/Key:stop）に従う:
+#: - 区間の途中の点: その区間。向きは`direction`の向き（無ければ近い方の端へ向かう向き）。
+#: - 区間の端の点で、端が2つ以下（道のつなぎ目・行き止まり）: `direction`の向きに点へ着く区間がちょうど1つならそれ（2本の道の
+#:   描いた向きが逆なら、どちらの道の向きかが決まらない）。
+#: - 区間の端の点の`stop=all`: 点へ入る全部の区間。交差点の点の`stop=minor`: 点へ入る区間のうち、階級（`domain/traffic.py:
+#:   HIGHWAY_RANK`）が一番高い道より低い道の区間。
+#: - ほかの区間の端の点（交差点の点に入り口を書かない点等）: 止まる入り口が決まらないので当てない。
 _OSM_STOP_TOUCHES_SQL = f"""
 CREATE TEMP TABLE _osm_stops ON COMMIT DROP AS
 WITH s AS (
-    SELECT nk.osm_node_id, n.geom, lower(btrim(n.tags->>'direction')) AS direction
+    SELECT nk.osm_node_id, n.geom, lower(btrim(n.tags->>'direction')) AS direction, lower(btrim(n.tags->>'stop')) AS stop
     FROM node_kinds nk JOIN LATERAL {nodes_lookup_sql("nk.osm_node_id")} n ON true
     WHERE nk.kind = 'stop'
+),
+touch AS (
+    SELECT s.osm_node_id, s.direction, s.stop, e.osm_way_id, e.segment_index,
+           CASE s.osm_node_id WHEN e.to_node_id THEN true WHEN e.from_node_id THEN false END AS arrives_forward,
+           CASE s.direction WHEN 'forward' THEN true WHEN 'backward' THEN false
+                ELSE ST_LineLocatePoint(e.geom, s.geom) >= 0.5 END AS along
+    FROM s JOIN road_edges e ON e.geom && s.geom AND ST_Intersects(e.geom, s.geom)
+),
+ends AS (
+    SELECT t.osm_node_id, t.osm_way_id, t.segment_index, {highway_rank_sql("w.highway")} AS rank
+    FROM touch t JOIN LATERAL {ways_lookup_sql("t.osm_way_id")} w ON true
+    WHERE t.arrives_forward IS NOT NULL
+),
+node AS (
+    SELECT osm_node_id, count(*) AS ends, max(rank) AS top_rank FROM ends GROUP BY 1
+),
+chosen AS (
+    SELECT t.osm_node_id, t.osm_way_id, t.segment_index, coalesce(t.arrives_forward, t.along) AS forward,
+           n.ends <= 2 AND t.direction IN ('forward', 'backward') AS by_direction,
+           CASE
+             WHEN n.ends IS NULL THEN true
+             WHEN t.arrives_forward IS NULL THEN false
+             WHEN n.ends <= 2 AND t.direction IN ('forward', 'backward') THEN t.arrives_forward = (t.direction = 'forward')
+             WHEN t.stop = 'all' THEN true
+             WHEN t.stop = 'minor' AND n.ends > 2 THEN e.rank < n.top_rank
+             ELSE false
+           END AS approach
+    FROM touch t LEFT JOIN node n USING (osm_node_id) LEFT JOIN ends e USING (osm_node_id, osm_way_id, segment_index)
 )
-SELECT 'osm-node-' || s.osm_node_id || '-{RegulationKind.STOP.value}' AS regulation_id, e.osm_way_id, e.segment_index,
-       bool_or(s.osm_node_id IN (e.from_node_id, e.to_node_id)) OVER (PARTITION BY s.osm_node_id) AS at_end,
-       CASE s.direction WHEN 'forward' THEN true WHEN 'backward' THEN false
-            ELSE ST_LineLocatePoint(e.geom, s.geom) >= 0.5 END AS forward
-FROM s JOIN road_edges e ON e.geom && s.geom AND ST_Intersects(e.geom, s.geom)
+SELECT 'osm-node-' || osm_node_id || '-{RegulationKind.STOP.value}' AS regulation_id, osm_way_id, segment_index, forward,
+       approach AND (NOT by_direction OR count(*) FILTER (WHERE approach) OVER (PARTITION BY osm_node_id) = 1) AS kept
+FROM chosen
 """
 
-#: 区間の端に乗らない一時停止の点の規制と、乗る区間への当たり（区間の終わりに当たる種類）。
+#: 止まる入り口が決まった一時停止の点の規制と、入り口の区間の終わりへの当たり（区間の終わりに当たる種類）。
 _OSM_STOP_REGULATIONS_SQL = f"""
 INSERT INTO traffic_regulations (regulation_id, kind, shape, source)
 SELECT DISTINCT regulation_id, '{RegulationKind.STOP.value}', '{RegulationShape.POINT.value}', '{RegulationSource.OSM.value}'
-FROM _osm_stops WHERE NOT at_end
+FROM _osm_stops WHERE kept
 """
 
 _OSM_STOP_HITS_SQL = """
 INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place, forward)
 SELECT s.osm_way_id, s.segment_index, s.regulation_id, r.kind, k.place, s.forward
 FROM _osm_stops s JOIN traffic_regulations r USING (regulation_id) JOIN traffic_regulation_kinds k USING (kind)
+WHERE s.kept
 """
 
 
@@ -495,7 +531,7 @@ async def _write_osm(conn: asyncpg.Connection) -> tuple[Counter[str], int, int]:
     await conn.execute(_OSM_STOP_TOUCHES_SQL)
     stops = affected_rows(await conn.execute(_OSM_STOP_REGULATIONS_SQL))
     await conn.execute(_OSM_STOP_HITS_SQL)
-    skipped = await conn.fetchval("SELECT count(DISTINCT regulation_id) FROM _osm_stops WHERE at_end")
+    skipped = await conn.fetchval("SELECT count(*) FROM (SELECT FROM _osm_stops GROUP BY regulation_id HAVING NOT bool_or(kept)) x")
     by_kind = Counter(kind for _, kind, _, _ in regulations)
     by_kind[RegulationKind.STOP.value] = stops
     return by_kind, unreadable, skipped
@@ -583,7 +619,7 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
             "traffic_regulation_kinds", records=[(kind.value, spec.place.value, spec.directed) for kind, spec in REGULATION_SPECS.items()],
             columns=["kind", "place", "directed"])
         osm_counts, unreadable, skipped_stops = await _write_osm(conn)
-        logger.info("OSM の交通規制: 種類ごと %s。読めなかった時間帯つきの値 %d。区間の端に乗るので当てなかった一時停止の点 %d",
+        logger.info("OSM の交通規制: 種類ごと %s。読めなかった時間帯つきの値 %d。止まる入り口が決まらず当てなかった一時停止の点 %d",
                     osm_counts, unreadable, skipped_stops)
         if not regulations:
             logger.warning("JARTIC の交通規制が1件も取り込まれていません")
