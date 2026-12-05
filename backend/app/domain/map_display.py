@@ -204,7 +204,6 @@ DERIVED_DATABASE_ATTRIBUTIONS: tuple[str, ...] = (
     ELEVATION_ATTRIBUTION,
     ACCIDENT_ATTRIBUTION,
     LANDCOVER_ATTRIBUTION,
-    TRAFFIC_REGULATION_ATTRIBUTION,
 )
 
 #: 地図へ常に出す出典（HTML）。路面の色・評価・ルートの計算・常設の表示（ヘッダーの天気・警戒度バッジ）へ常に使う
