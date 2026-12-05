@@ -573,6 +573,14 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         "bicycle", "自転車の通行", "自転車が通ってよいか（禁止・指定・許可等）。",
         ACCESS_VALUE_LABELS, ATTR_CYCLEWAY, "unknown",
     ),
+    "access": _tag_fact_material(
+        "access", "一般の通行", "誰でも通ってよいか（禁止・関係者だけ等）。",
+        ACCESS_VALUE_LABELS, ATTR_HIGHWAY, "definite",
+    ),
+    "vehicle": _tag_fact_material(
+        "vehicle", "車両の通行", "自転車を含む車両が通ってよいか（禁止・関係者だけ等）。",
+        ACCESS_VALUE_LABELS, ATTR_HIGHWAY, "definite",
+    ),
     "foot": _tag_fact_material(
         "foot", "歩行者の通行", "歩行者が通ってよいか（禁止・指定・許可等）。",
         ACCESS_VALUE_LABELS, ATTR_CYCLEWAY, "unknown",

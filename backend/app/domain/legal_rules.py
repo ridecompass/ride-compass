@@ -24,6 +24,7 @@ from app.domain.material_catalog import (
     SLOW_PLACE,
 )
 from app.domain.road_conditions import Condition, ConditionTerm
+from app.domain.traffic import BICYCLE_ALLOWED_VALUES
 from app.domain.traffic_regulation import BICYCLE_EXCEPTED, BICYCLE_PROHIBITED, RegulationKind
 
 
@@ -64,6 +65,14 @@ PROHIBITED_RULES: dict[str, LegalRule] = {
         "自転車通行禁止",
         "自転車の通行が禁止された道。いつも経路から外します。",
         [_fact_is("bicycle", "no")],
+    ),
+    "no_access": LegalRule(
+        "通行止め・私道",
+        "通行が禁止された道と、関係者だけが通れる道[私道等]。自転車の通行を許す道を除き、いつも経路から外します。",
+        # 通行止め・私道でも、自転車を許すタグがあれば自転車は通れる。
+        [{**_fact_is(fact_key, "no", "private"),
+          "bicycle": ConditionTerm(fact_values=sorted(BICYCLE_ALLOWED_VALUES), negated=True, matches_absent=True)}
+         for fact_key in ("access", "vehicle")],
     ),
     "pedestrian_bicycle": _regulated(
         RegulationKind.PEDESTRIAN_ROAD,
