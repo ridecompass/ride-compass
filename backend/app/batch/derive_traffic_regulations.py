@@ -446,9 +446,11 @@ FROM _osm_way_regulations r JOIN road_edges e USING (osm_way_id) JOIN traffic_re
 #: - 区間の端の点の`stop=all`: 点へ入る全部の区間。交差点の点の`stop=minor`: 点へ入る区間のうち、階級（`domain/traffic.py:
 #:   HIGHWAY_RANK`）が一番高い道より低い道の区間。
 #: - ほかの区間の端の点（交差点の点に入り口を書かない点等）: 止まる入り口が決まらないので当てない。
+#: 一時停止の点は先に作り置き、点から区間を空間の索引で引く（作り置かないと、道の全区間に乗る点を先に拾う計画になる）。
+#: 点ごとの数え上げは窓関数で出し、途中の結果どうしを結合しない（結合すると行数の見積もりが外れ、計画が崩れる）。
 _OSM_STOP_TOUCHES_SQL = f"""
 CREATE TEMP TABLE _osm_stops ON COMMIT DROP AS
-WITH s AS (
+WITH s AS MATERIALIZED (
     SELECT nk.osm_node_id, n.geom, lower(btrim(n.tags->>'direction')) AS direction, lower(btrim(n.tags->>'stop')) AS stop
     FROM node_kinds nk JOIN LATERAL {nodes_lookup_sql("nk.osm_node_id")} n ON true
     WHERE nk.kind = 'stop'
@@ -460,26 +462,26 @@ touch AS (
                 ELSE ST_LineLocatePoint(e.geom, s.geom) >= 0.5 END AS along
     FROM s JOIN road_edges e ON e.geom && s.geom AND ST_Intersects(e.geom, s.geom)
 ),
-ends AS (
-    SELECT t.osm_node_id, t.osm_way_id, t.segment_index, {highway_rank_sql("w.highway")} AS rank
-    FROM touch t JOIN LATERAL {ways_lookup_sql("t.osm_way_id")} w ON true
-    WHERE t.arrives_forward IS NOT NULL
+ranked AS (
+    SELECT t.*, w.highway IS NOT NULL AS at_end, {highway_rank_sql("w.highway")} AS rank
+    FROM touch t LEFT JOIN LATERAL {ways_lookup_sql("t.osm_way_id")} w ON t.arrives_forward IS NOT NULL
 ),
 node AS (
-    SELECT osm_node_id, count(*) AS ends, max(rank) AS top_rank FROM ends GROUP BY 1
+    SELECT r.*, count(*) FILTER (WHERE at_end) OVER n AS ends, max(rank) FILTER (WHERE at_end) OVER n AS top_rank
+    FROM ranked r WINDOW n AS (PARTITION BY osm_node_id)
 ),
 chosen AS (
-    SELECT t.osm_node_id, t.osm_way_id, t.segment_index, coalesce(t.arrives_forward, t.along) AS forward,
-           n.ends <= 2 AND t.direction IN ('forward', 'backward') AS by_direction,
+    SELECT osm_node_id, osm_way_id, segment_index, coalesce(arrives_forward, along) AS forward,
+           ends <= 2 AND direction IN ('forward', 'backward') AS by_direction,
            CASE
-             WHEN n.ends IS NULL THEN true
-             WHEN t.arrives_forward IS NULL THEN false
-             WHEN n.ends <= 2 AND t.direction IN ('forward', 'backward') THEN t.arrives_forward = (t.direction = 'forward')
-             WHEN t.stop = 'all' THEN true
-             WHEN t.stop = 'minor' AND n.ends > 2 THEN e.rank < n.top_rank
+             WHEN ends = 0 THEN true
+             WHEN arrives_forward IS NULL THEN false
+             WHEN ends <= 2 AND direction IN ('forward', 'backward') THEN arrives_forward = (direction = 'forward')
+             WHEN stop = 'all' THEN true
+             WHEN stop = 'minor' AND ends > 2 THEN at_end AND rank < top_rank
              ELSE false
            END AS approach
-    FROM touch t LEFT JOIN node n USING (osm_node_id) LEFT JOIN ends e USING (osm_node_id, osm_way_id, segment_index)
+    FROM node
 )
 SELECT 'osm-node-' || osm_node_id || '-{RegulationKind.STOP.value}' AS regulation_id, osm_way_id, segment_index, forward,
        approach AND (NOT by_direction OR count(*) FILTER (WHERE approach) OVER (PARTITION BY osm_node_id) = 1) AS kept
