@@ -61,7 +61,7 @@ import math
 import statistics
 import time
 from collections import Counter, defaultdict
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Hashable, Sequence
 from dataclasses import astuple, dataclass
 from typing import cast
 
@@ -263,7 +263,7 @@ type _Local = Callable[[shapely.Geometry], list[tuple[float, float]]]
 
 
 async def _local_edges(conn: asyncpg.Connection, geoms: Sequence[shapely.Geometry], pad_m: float
-                       ) -> tuple[list[Segment], dict[tuple[int, int], float], dict[tuple[int, int], Level], tuple[float, ...], _Local]:
+                       ) -> tuple[list[Segment], dict[tuple[int, int], float], dict[Hashable, Level], tuple[float, ...], _Local]:
     """形`geoms`の外接矩形を`pad_m`広げた中の区間（局所の平面の m）と、区間の長さ（地上の m）と、区間の段と名前（道の生データの
     無い区間は無い）と、読んだ枠と、形を局所の平面へ直す関数。"""
     x0, y0, x1, y1 = shapely.total_bounds(geoms)
@@ -278,14 +278,14 @@ async def _local_edges(conn: asyncpg.Connection, geoms: Sequence[shapely.Geometr
 
     segments = [Segment((row["osm_way_id"], row["segment_index"]), local(shapely.from_wkb(row["wkb"])),
                         row["from_node_id"], row["to_node_id"], *travel_allowed(row["direction"])) for row in rows]
-    levels = {(row["osm_way_id"], row["segment_index"]): Level(row["on_structure"], row["name"], row["ref"])
-              for row in rows if row["on_structure"] is not None}
+    levels: dict[Hashable, Level] = {(row["osm_way_id"], row["segment_index"]): Level(row["on_structure"], row["name"], row["ref"])
+                                    for row in rows if row["on_structure"] is not None}
     return segments, {(row["osm_way_id"], row["segment_index"]): row["distance_m"] for row in rows}, levels, box, local
 
 
 async def _match_cell(conn: asyncpg.Connection, lines: Sequence[tuple[shapely.Geometry, bool]], params: MatchParams
                       ) -> tuple[list[tuple[Match, float]], dict[tuple[int, int], float], dict[tuple[int, int], Segment],
-                                 dict[tuple[int, int], Level]]:
+                                 dict[Hashable, Level]]:
     """升目の線（形と、向きを持つ線として写すか）を写した結果と線の長さ（m）の組と、読んだ区間の長さ（地上の m）・区間・段と名前。"""
     segments, lengths, levels, box, local = await _local_edges(conn, [geom for geom, _ in lines], params.radius_m + _READ_PAD_M)
     off_network = await conn.fetch(_OFF_NETWORK_IN_BOX_SQL, *box)
