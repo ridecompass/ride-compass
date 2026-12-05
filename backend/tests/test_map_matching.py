@@ -3,12 +3,13 @@
 道路網は、東西の道 A（0〜100m・100〜200m の2区間）と、A の100m の点から北へ伸びる道 B と、A から離れた東の道 C。
 見るのは、線が掛かる区間と長さ（区間の途中で始まる・終わる所は掛かる部分だけ）、曲がる線が交差点で曲がった先の区間を選ぶこと、
 つながらない所で並びを切って前後を写すこと、候補の無い線は何も写さないこと。向きを持つ線は、点の並びの向きに、区間を走れる向きにだけ
-辿ること。
+辿ること。候補どうしを結ぶ道筋のうち、線から探す半径の帯の外へ出る区間は当てないこと。写した区間が段の違う別の道へ重なって
+分かれたかの決め方（`stacked_apart`）。
 """
 
 import pytest
 
-from app.domain.map_matching import LocalNetwork, MatchParams, Segment
+from app.domain.map_matching import Level, LocalNetwork, MatchParams, Segment, stacked_apart
 
 NETWORK = LocalNetwork([
     Segment("A1", [(0, 0), (100, 0)], 1, 2),
@@ -51,3 +52,51 @@ def test_a_directed_line_follows_its_own_direction_along_ways_that_can_be_ridden
     match = network.match(line, PARAMS, directed=True)
 
     assert {at: round(length) for at, length in match.covered_m.items()} == covered
+
+
+#: 東西の道 P（0〜100m）と Q（110〜200m）は直にはつながらず、P の東の端から南へ45m下りて東へ10m行き、北へ45m上がって Q の西の端へ
+#: 着く遠回りの道（D1・D2・D3。計100m）でだけつながる。
+DETOUR = LocalNetwork([
+    Segment("P", [(0, 0), (100, 0)], 1, 2),
+    Segment("D1", [(100, 0), (100, -45)], 2, 3),
+    Segment("D2", [(100, -45), (110, -45)], 3, 4),
+    Segment("D3", [(110, -45), (110, 0)], 4, 5),
+    Segment("Q", [(110, 0), (200, 0)], 5, 6),
+])
+
+
+def test_the_path_between_candidates_is_not_hit_where_it_leaves_the_band_around_the_line():
+    """P と Q の上の線は、P から Q へ遠回りの道を辿って並びを続けるが、線から探す半径（40m）の帯の外へ出る遠回りの道には当たらない。"""
+    match = DETOUR.match([(10, 2), (190, 2)], PARAMS)
+
+    assert {key for (key, _), length in match.covered_m.items() if length > 1} == {"P", "Q"}
+
+
+GROUND, RAISED = Level(False, "下の道", None), Level(True, "高架の道", None)
+
+
+@pytest.mark.parametrize(("raised", "level", "expected"), [
+    pytest.param(Segment("U", [(0, 5), (100, 5)], 3, 4), RAISED, True, id="つながらない別の道の高架が真上を並走する"),
+    pytest.param(Segment("U", [(0, 5), (100, 5)], 3, 4), Level(True, "下の道", None), False, id="同じ名前の道の橋は同じ道の続き"),
+    pytest.param(Segment("U", [(0, 5), (100, 5)], 1, 4), RAISED, False, id="区間どうしでつながる高架は、線が道を上る所"),
+    pytest.param(Segment("U", [(0, 50), (100, 50)], 3, 4), RAISED, False, id="探す半径（40m）より離れた高架は重ならない"),
+    pytest.param(Segment("U", [(140, 5), (150, 5)], 3, 4), RAISED, False,
+                 id="地面の区間のうち探す半径の中にある長さが、当てる割合（半分）に届かない高架は重ならない"),
+    pytest.param(Segment("U", [(0, 5), (100, 5)], 3, 4), Level(True, None, None), True, id="名前の無い高架は別の道とみなす"),
+])
+def test_stacked_apart_finds_a_structure_and_another_road_on_the_ground_running_together(raised, level, expected):
+    ground = Segment("G", [(0, 0), (100, 0)], 1, 2)
+
+    assert stacked_apart([ground, raised], {"G": GROUND, "U": level}, 40, 0.5) is expected
+
+
+@pytest.mark.parametrize(("ground", "raised", "expected"), [
+    pytest.param(Level(False, None, "1"), Level(True, None, "2"), True, id="名前の無い道どうしは、路線番号が違えば別の道"),
+    pytest.param(Level(False, None, "1"), Level(True, None, "1"), False, id="名前の無い道どうしは、路線番号が同じなら同じ道"),
+    pytest.param(Level(False, "中原街道", "2"), Level(True, "首都高速2号目黒線", "2"), True,
+                 id="名前のある道どうしは、路線番号が同じでも名前が違えば別の道"),
+])
+def test_stacked_apart_tells_roads_apart_by_name_then_by_route_number(ground, raised, expected):
+    segments = [Segment("G", [(0, 0), (100, 0)], 1, 2), Segment("U", [(0, 5), (100, 5)], 3, 4)]
+
+    assert stacked_apart(segments, {"G": ground, "U": raised}, 40, 0.5) is expected

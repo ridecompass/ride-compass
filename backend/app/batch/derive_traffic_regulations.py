@@ -30,6 +30,10 @@
 引けなければ写さない（下の道路網の外の道の段落）。
 規制地点は線と同じ升目に分け、升目ごとに周りの区間を1回読む。自転車を除く規制も写し、効くかは読む側が時刻ごとに決める。
 
+**写した区間が段の違う別の道へ重なって分かれた線は写さない**——配布の線は段（高架・地上・地下）を持たず、首都高の高架とその下の
+一般道のように真上・真下に重なる道の両方へ写りうる。橋かトンネルの区間と、区間どうしでつながらない別の道の地面の区間が並走していれば
+（`domain/map_matching.py: stacked_apart`）、どちらの段の規制か決められないので、どちらへも当てず、理由を履歴に数える。
+
 **面の規制は、区間の長さのうち一定の割合以上が面の中にある区間へ当てる**。当たった規制は全部持つ。
 
 **点の規制は、規制地点から探す半径の中で一番近い区間へ当てる**（踏切の点は踏切を渡る区間に当たる）。区間に当たる点は向きを持たず（種類の宣言が
@@ -57,7 +61,7 @@ import math
 import statistics
 import time
 from collections import Counter, defaultdict
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Hashable, Sequence
 from dataclasses import astuple, dataclass
 from typing import cast
 
@@ -69,7 +73,8 @@ from app.batch.common import affected_rows
 from app.batch.derive_way_directions import DIVIDED_WAYS_SQL, direction_sql
 from app.domain import divided_carriageway as dc
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m
-from app.domain.map_matching import LocalNetwork, Match, MatchParams, Segment
+from app.domain.map_matching import Level, LocalNetwork, Match, MatchParams, Segment, stacked_apart
+from app.domain.material_sql import IS_BRIDGE_SQL, IS_TUNNEL_SQL
 from app.domain.turn_regulation_matching import JUNCTION_SEARCH_M, Approach, Junctions, guarded_junction, match_turn
 from app.domain.traffic import DIRECTION_BACKWARD, VEHICLE_DIRECTION_RULES, highway_rank_sql, one_way_sql, travel_allowed
 from app.domain.osm_regulations import READ_KEYS, way_regulations
@@ -163,9 +168,12 @@ _CELL_DEG = 0.02
 _READ_PAD_M = 100.0
 _M_PER_DEG_LAT = KM_PER_DEGREE_LATITUDE * 1000
 
-_EDGES_IN_BOX_SQL = """
-SELECT e.osm_way_id, e.segment_index, e.from_node_id, e.to_node_id, e.distance_m, d.direction, ST_AsBinary(e.geom) AS wkb
-FROM road_edges e JOIN way_directions d USING (osm_way_id) WHERE e.geom && ST_MakeEnvelope($1, $2, $3, $4, 4326)
+#: 枠の中の区間と、区間の道が橋かトンネルの上か（道の生データが無ければ NULL）・名前・路線番号。
+_EDGES_IN_BOX_SQL = f"""
+SELECT e.osm_way_id, e.segment_index, e.from_node_id, e.to_node_id, e.distance_m, d.direction, ST_AsBinary(e.geom) AS wkb,
+       ({IS_BRIDGE_SQL} OR {IS_TUNNEL_SQL}) AS on_structure, w.tags->>'name' AS name, w.tags->>'ref' AS ref
+FROM road_edges e JOIN way_directions d USING (osm_way_id) LEFT JOIN LATERAL {ways_lookup_sql("e.osm_way_id")} w ON true
+WHERE e.geom && ST_MakeEnvelope($1, $2, $3, $4, 4326)
 """
 _OFF_NETWORK_IN_BOX_SQL = f"""
 SELECT ST_AsBinary(w.geom) AS wkb
@@ -255,9 +263,9 @@ type _Local = Callable[[shapely.Geometry], list[tuple[float, float]]]
 
 
 async def _local_edges(conn: asyncpg.Connection, geoms: Sequence[shapely.Geometry], pad_m: float
-                       ) -> tuple[list[Segment], dict[tuple[int, int], float], tuple[float, ...], _Local]:
-    """形`geoms`の外接矩形を`pad_m`広げた中の区間（局所の平面の m）と、区間の長さ（地上の m）と、読んだ枠と、形を局所の平面へ
-    直す関数。"""
+                       ) -> tuple[list[Segment], dict[tuple[int, int], float], dict[Hashable, Level], tuple[float, ...], _Local]:
+    """形`geoms`の外接矩形を`pad_m`広げた中の区間（局所の平面の m）と、区間の長さ（地上の m）と、区間の段と名前（道の生データの
+    無い区間は無い）と、読んだ枠と、形を局所の平面へ直す関数。"""
     x0, y0, x1, y1 = shapely.total_bounds(geoms)
     pad = degrees_covering_m(pad_m)
     box = (x0 - pad, y0 - pad, x1 + pad, y1 + pad)
@@ -270,17 +278,21 @@ async def _local_edges(conn: asyncpg.Connection, geoms: Sequence[shapely.Geometr
 
     segments = [Segment((row["osm_way_id"], row["segment_index"]), local(shapely.from_wkb(row["wkb"])),
                         row["from_node_id"], row["to_node_id"], *travel_allowed(row["direction"])) for row in rows]
-    return segments, {(row["osm_way_id"], row["segment_index"]): row["distance_m"] for row in rows}, box, local
+    levels: dict[Hashable, Level] = {(row["osm_way_id"], row["segment_index"]): Level(row["on_structure"], row["name"], row["ref"])
+                                    for row in rows if row["on_structure"] is not None}
+    return segments, {(row["osm_way_id"], row["segment_index"]): row["distance_m"] for row in rows}, levels, box, local
 
 
 async def _match_cell(conn: asyncpg.Connection, lines: Sequence[tuple[shapely.Geometry, bool]], params: MatchParams
-                      ) -> tuple[list[tuple[Match, float]], dict[tuple[int, int], float]]:
-    """升目の線（形と、向きを持つ線として写すか）を写した結果と線の長さ（m）の組と、読んだ区間の長さ（地上の m）。"""
-    segments, lengths, box, local = await _local_edges(conn, [geom for geom, _ in lines], params.radius_m + _READ_PAD_M)
+                      ) -> tuple[list[tuple[Match, float]], dict[tuple[int, int], float], dict[tuple[int, int], Segment],
+                                 dict[Hashable, Level]]:
+    """升目の線（形と、向きを持つ線として写すか）を写した結果と線の長さ（m）の組と、読んだ区間の長さ（地上の m）・区間・段と名前。"""
+    segments, lengths, levels, box, local = await _local_edges(conn, [geom for geom, _ in lines], params.radius_m + _READ_PAD_M)
     off_network = await conn.fetch(_OFF_NETWORK_IN_BOX_SQL, *box)
     network = LocalNetwork(segments, [local(shapely.from_wkb(row["wkb"])) for row in off_network])
     return [(network.match(xy, params, directed=directed), shapely.length(shapely.LineString(xy)))
-            for xy, directed in ((local(geom), directed) for geom, directed in lines)], lengths
+            for xy, directed in ((local(geom), directed) for geom, directed in lines)], lengths, \
+        {cast(tuple[int, int], segment.key): segment for segment in segments}, levels
 
 
 def _line_hits(match: Match, line_m: float, lengths: dict[tuple[int, int], float], edge_share: float
@@ -314,7 +326,8 @@ async def _by_cell(rows: _Rows, geoms: dict[int, shapely.Geometry],
 
 
 async def _match_lines(context: _Context, rows: _Rows) -> list[_Outcome]:
-    """線の規制を区間の並びへ写す。走れる向きの読めない向きを持つ線は写さない。"""
+    """線の規制を区間の並びへ写す。走れる向きの読めない向きを持つ線と、写した区間が段の違う別の道へ重なって分かれた線
+    （`domain/map_matching.py: stacked_apart`）は写さない。"""
     lines: dict[int, tuple[shapely.Geometry, bool]] = {}
     for number, (row, kind) in enumerate(rows):
         directed = kind in DIRECTED_REGULATION_KINDS
@@ -324,10 +337,13 @@ async def _match_lines(context: _Context, rows: _Rows) -> list[_Outcome]:
         lines[number] = (shapely.reverse(geom) if directed and not row["travel_along"] else geom, directed)
 
     async def match_cell(numbers: list[int]) -> list[_Outcome]:
-        found, lengths = await _match_cell(context.conn, [lines[n] for n in numbers], context.params)
+        found, lengths, segments, levels = await _match_cell(context.conn, [lines[n] for n in numbers], context.params)
         outcomes = []
         for number, (match, line_m) in zip(numbers, found, strict=True):
             hit = _line_hits(match, line_m, lengths, context.edge_share)
+            if stacked_apart([segments[edge] for edge in hit], levels, context.params.radius_m, context.edge_share):
+                outcomes.append(_Outcome([], match.deviation_m, (MatchingMeasure.STACKED_APART,)))
+                continue
             outcomes.append(_Outcome([(*edge, rows[number][0]["regulation_id"], forward, None, None) for edge, forward in hit.items()],
                                      match.deviation_m))
         return outcomes
@@ -362,7 +378,7 @@ async def _match_junction_signs(context: _Context, rows: _Rows) -> list[_Outcome
     points = [shapely.from_wkb(row["wkb"]) for row, _ in rows]
 
     async def match_cell(numbers: list[int]) -> list[_Outcome]:
-        segments, _, _, local = await _local_edges(context.conn, [points[n] for n in numbers], JUNCTION_SEARCH_M + _READ_PAD_M)
+        segments, _, _, _, local = await _local_edges(context.conn, [points[n] for n in numbers], JUNCTION_SEARCH_M + _READ_PAD_M)
         junctions = Junctions.of(segments)
         return [_match_junction_sign(rows[n][0], rows[n][1], points[n], junctions, local, context.nearest) for n in numbers]
 
@@ -556,21 +572,30 @@ def _history_rows(revision: int, groups: dict[tuple[str, str], list[_Outcome]]) 
 
 def _count_rows(revision: int, groups: dict[tuple[str, str], list[_Outcome]], compared: dict[tuple[str, str], list[int]]
                 ) -> list[tuple]:
-    """都道府県ごとの、区間の向きを持つ種類の走れる向きが OSM と同じ・逆の規制と道の組の数と、交差点の手前の点の種類の数える物
-    （`_JUNCTION_MEASURES`）ごとの規制の数（無ければ0）。"""
+    """都道府県ごとの、区間の向きを持つ種類の走れる向きが OSM と同じ・逆の規制と道の組の数と、種類ごとの写せなかった理由
+    （`_measures`）ごとの規制の数（無ければ0）。"""
     return [*((revision, prefecture, kind, measure.value, compared.get((prefecture, kind), [0, 0])[i])
               for prefecture, kind in sorted(groups) if kind in DIRECTED_REGULATION_KINDS
               for i, measure in enumerate(_OSM_DIRECTION_MEASURES)),
             *((revision, prefecture, kind, measure.value, sum(outcome.measures.count(measure) for outcome in found))
-              for (prefecture, kind), found in sorted(groups.items())
-              for measure in _JUNCTION_MEASURES.get(REGULATION_SPECS[RegulationKind(kind)].place, ()))]
+              for (prefecture, kind), found in sorted(groups.items()) for measure in _measures(RegulationKind(kind)))]
+
+
+def _measures(kind: RegulationKind) -> tuple[MatchingMeasure, ...]:
+    """種類ごとに履歴へ数える、写せなかった理由。交差点の手前の点の種類は`_JUNCTION_MEASURES`、線で配る区間の種類は段の重なり。"""
+    spec = REGULATION_SPECS[kind]
+    if spec.place in _JUNCTION_MEASURES:
+        return _JUNCTION_MEASURES[spec.place]
+    return (MatchingMeasure.STACKED_APART,) if RegulationShape.LINE in spec.shapes else ()
 
 
 async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m: float, match_step_m: float,
                  match_sigma_m: float, match_beta_m: float, named_gap_m: float, geometric_gap_m: float,
                  bearing_tolerance_deg: float) -> None:
     """線の規制は、探す半径`match_radius_m`・点の間隔`match_step_m`・放射の`match_sigma_m`・遷移の`match_beta_m`で写し、
-    掛かる長さが区間の長さと線の長さの短い方の`edge_share`以上の区間へ当てる。面の規制は、長さの`edge_share`以上が面の中にある区間へ当てる。
+    掛かる長さが区間の長さと線の長さの短い方の`edge_share`以上の区間へ当てる。当てる区間に、橋かトンネルの区間と、つながらない
+    別の道の地面の区間があり、地面の区間の長さの`edge_share`以上が橋かトンネルの区間から`match_radius_m`の中にあれば、その線は
+    当てない。面の規制は、長さの`edge_share`以上が面の中にある区間へ当てる。
     区間に当たる点の規制は、探す半径`match_radius_m`の中の区間へ当てる。曲がる所・区間の終わりの規制は、探す半径`match_radius_m`の中に
     区間があるときだけ、規制地点の守る交差点へ写す。
     上下線の反対側は、上下線の判定と同じ相方の条件（距離と向きの差は較正値`divided.*`）で引く。"""

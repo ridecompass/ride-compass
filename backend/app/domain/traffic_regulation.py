@@ -187,6 +187,8 @@ class MatchingMeasure(StrEnum):
     NO_ALLOWED_EXIT = "no_allowed_exit"
     #: 同じく、通れる向きが入る区間のほかの、出る向きに走れる出る区間の全部に当たり、禁止する曲がりが無いため写さなかった数。
     NO_PROHIBITED_EXIT = "no_prohibited_exit"
+    #: 線の規制のうち、写した区間が段の違う別の道（橋かトンネルと地面）へ重なって分かれ、どちらの段の規制か決まらないため写さなかった数。
+    STACKED_APART = "stacked_apart"
 
 
 #: 組の値の欄の無いことを、数の配列で表す値（道路網の配列の`regulation_slot_values`）。
