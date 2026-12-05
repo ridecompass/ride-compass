@@ -141,8 +141,6 @@ REGULATION_MATCH_RADIUS_ID = "traffic_regulation.match_radius_m"
 REGULATION_MATCH_STEP_ID = "traffic_regulation.match_step_m"
 REGULATION_MATCH_SIGMA_ID = "traffic_regulation.match_sigma_m"
 REGULATION_MATCH_BETA_ID = "traffic_regulation.match_beta_m"
-#: ルート生成が読む、規制の時間帯を前後に広げる幅のid。
-REGULATION_MARGIN_MINUTES_ID = "regulation.margin_minutes"
 #: 上下線の分かれた道の片側かを決める距離と向きの差のid（`domain/divided_carriageway.py`）。
 DIVIDED_NAMED_GAP_ID = "divided.named_gap_m"
 DIVIDED_GEOMETRIC_GAP_ID = "divided.geometric_gap_m"
@@ -260,12 +258,6 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         "交通規制の線を区間へ写すときの、遠回りの尺度", "m", TuningEffect.DERIVE_REBUILD,
         "隣り合う点の候補どうしを道路網の上で辿る道のりが、点どうしの直線の距離よりこの値の何倍長いかで、その並びを選ぶ見込みを"
         "下げる。狭めるほど、規制の線に沿う道を外れて回り込む並びを選ばない。",
-    ),
-    TuningParameter(
-        REGULATION_MARGIN_MINUTES_ID,
-        "交通規制の時間帯を前後に広げる幅", "分", TuningEffect.IMMEDIATE,
-        "ルート生成は、区間を通る見込みの時間帯（レグの出発の見込みから到着の見込みまで）をこの幅だけ前後に広げた間に一度でも効く"
-        "規制を、そのレグの間ずっと効いているとみなす。通る時刻の見込みのずれ（休憩や道の事情で遅れる等）を、規制が効く側へ吸う。",
     ),
     # --- 上下線 ---
     TuningParameter(

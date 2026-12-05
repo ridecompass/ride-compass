@@ -501,15 +501,16 @@ def main() -> None:
                 "turnSignSizePx": TURN_SIGN_SIZE_PX,
                 "turnSignSetbackPx": TURN_SIGN_SETBACK_PX,
                 "turnSignDescription": TURN_SIGN_DESCRIPTION,
-                # 道路タブの行か地図の印になる規制の種類の、地図に最初に出すかと、縞を引く`hardFilterProperty`の値（その種類の規制が
-                # 当たる通行禁止の名前。既定の段は道路タブの行が配る）と、種類を描く絵（曲がる所は標識、向きを持つ区間は一方通行の帯、
-                # ほかは縞）。
+                # 地図の法の決まりの層に印を描く規制の種類（通行禁止の決まりに当たる種類と曲がる所の種類）の、地図に最初に出すかと、縞を
+                # 引く`hardFilterProperty`の値（その種類の規制が当たる通行禁止の名前）と、種類を描く絵（曲がる所は標識、向きを持つ区間は
+                # 一方通行の帯、ほかは縞）。
                 "regulationKinds": {
                     kind.value: {"label": spec.label, "initiallyShown": spec.initially_shown,
                                  "hardFilterValues": [name for name, rule in EDGE_REGULATION_RULES.items() if rule.regulation is kind],
                                  "mark": ("turnSign" if spec.place is RegulationPlace.TURN
                                           else "band" if spec.directed else "stripe")}
-                    for kind, spec in REGULATION_SPECS.items() if spec.default_level is not None},
+                    for kind, spec in REGULATION_SPECS.items()
+                    if spec.place is RegulationPlace.TURN or any(rule.regulation is kind for rule in EDGE_REGULATION_RULES.values())},
             },
             "point": {
                 "radiusPx": POINT_RADIUS_PX,

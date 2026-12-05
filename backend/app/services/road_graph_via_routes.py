@@ -31,10 +31,8 @@ from app.services.road_graph_context import (
     leg_name,
     backward_search,
     forward_search,
-    junction_transition_cost,
     leg_anchor,
     path_km,
-    LastStep,
     measured_detour_ratio,
     learn_detour_ratio,
     traveled_columns,
@@ -81,16 +79,13 @@ async def select_via_nodes(
     tree_started = start_timer()
     # 往路レグを、最後の固定点→終点の見込み所要時間ぶんの時刻ビンで組み直す。
     last_hours = straight_line_hours(start_point, destination, context.composer.speed_kmh, context.composer.detour_ratio)
-    # 最後の区間は往路のレグで探して帰りのレグで評価するので、交通規制は「最後の固定点〜終点の見込み」の時間帯で1回だけ判定し、
-    # 2つのレグに同じ判定を持たせる。
-    last_window = (fixed_hours, fixed_hours + last_hours)
     outbound = await asyncio.to_thread(
         context.composer.compose,
-        leg_name(leg_index), fixed_hours, +1, duration_hours=last_hours, regulation_hours=last_window,
+        leg_name(leg_index), fixed_hours, +1, duration_hours=last_hours,
     )
     context.legs = [*context.legs[:leg_index], outbound]
     forward_tree = await asyncio.to_thread(
-        lambda: forward_search(context, leg_index, start_node, fixed.last_step, traveled=traveled).tree(context)
+        lambda: forward_search(context, leg_index, start_node, traveled=traveled).tree(context)
     )
 
     # 迂回率は前向き木（走り出す点から`DETOUR_RATIO_MIN_ROAD_M`以上先の到達Node）の実測中央値を使い、学習値として保存する。
@@ -118,7 +113,7 @@ async def select_via_nodes(
     inbound = await asyncio.to_thread(
         context.composer.compose,
         "inbound", arrival_hours, -1,
-        passage_hours=reached_or_estimated_hours(forward_hours, fallback_hours), regulation_hours=last_window,
+        passage_hours=reached_or_estimated_hours(forward_hours, fallback_hours),
     )
     context.legs = [*context.legs[:leg_index + 1], inbound]
     backward_tree = await asyncio.to_thread(
@@ -131,7 +126,7 @@ async def select_via_nodes(
     junction = await asyncio.to_thread(
         combine_forward_backward_at_nodes,
         context.turn_structure, forward_tree, backward_tree, context.statics.csr.node_count,
-        transition_cost=junction_transition_cost(context, leg_index)
+        transition_cost=context.transition_cost
     )
     junction_ms = elapsed_ms(junction_started)
     # 終点そのものを経由Nodeとする経路（＝経由せず直行する経路）も候補に含める。
@@ -220,12 +215,8 @@ async def select_fastest_route(context: RoadGraphContext, fixed: FixedLegs) -> T
     waypoint_offsets: list[int] = []
     for leg_index, (from_node, to_node) in enumerate(zip(stops, stops[1:])):
         leg = context.legs[leg_index]
-        previous = LastStep(path[-1], leg_of_edge[-1]) if path else None
-        # 最後の区間は前向き・後ろ向きのレグへ割る。罰の曲がりは、所要時間で選ぶ経路も越えない。
         edges = await asyncio.to_thread(
-            lambda: forward_search(
-                context, leg_index, from_node, previous, split_with_next=to_node == destination_index, by_seconds=True,
-            ).shortest_path(context, to_node)
+            lambda: forward_search(context, leg_index, from_node, by_seconds=True).shortest_path(context, to_node)
         )
         if not edges:
             logger.debug("select_fastest_route to_node=%s", node_key_of(context.road, to_node))

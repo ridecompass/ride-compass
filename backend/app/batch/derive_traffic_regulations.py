@@ -12,7 +12,7 @@
   効く。写した区間が上下線の片側の道（`way_directions.divided`）なら、反対側の上下線の区間にも当てる——規制の線は
   上下線の片側だけに沿って描かれていても、規制は道路の両側に効く（片側だけに当てると、反対側を通れるままにする）。
 - **向きを持つ規制**（一方通行）は、線の走れる向き（`source_models.py: JARTIC_REGULATIONS_SOURCE_SQL`の`travel_along`）に沿って、
-  区間を物理の通行方向（`way_directions.direction`）に走れる向きにだけ辿って写し、走れる向きの逆の向きに効く。上下線の片側では、
+  区間を物理の通行方向（`domain/traffic.py: physical_direction_sql`）に走れる向きにだけ辿って写し、走れる向きの逆の向きに効く。上下線の片側では、
   線の走れる向きに走れる側にだけ写り、反対の車線へは写らない。走れる向きが読めない線は写さない。同じ区間を両向きに辿った線は、
   効く向きを決められないのでその区間へ当てない。
 
@@ -64,7 +64,13 @@ from app.domain import divided_carriageway as dc
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, degrees_covering_m
 from app.domain.map_matching import LocalNetwork, Match, MatchParams, Segment
 from app.domain.turn_regulation_matching import JUNCTION_SEARCH_M, Approach, Junctions, guarded_junction, match_turn
-from app.domain.traffic import DIRECTION_BACKWARD, VEHICLE_DIRECTION_RULES, one_way_sql, travel_allowed
+from app.domain.traffic import (
+    DIRECTION_BACKWARD,
+    VEHICLE_DIRECTION_RULES,
+    one_way_sql,
+    physical_direction_sql,
+    travel_allowed,
+)
 from app.domain.traffic_regulation import (
     DIRECTED_REGULATION_KINDS,
     REGULATION_SPECS,
@@ -119,9 +125,18 @@ _CELL_DEG = 0.02
 _READ_PAD_M = 100.0
 _M_PER_DEG_LAT = KM_PER_DEGREE_LATITUDE * 1000
 
+#: 道ごとの物理の通行方向（`domain/traffic.py: physical_direction_sql`）。一方通行の規制の線は、標識の一方通行を読まない向きで
+#: 辿って写す——タグの向き（`way_directions.direction`）で辿ると、OSM が規制と逆の向きに書いた道へ線が写らない。照合は
+#: transaction の外で升目ごとに読むので、セッションの一時表にし、照合の結果を書き終えたら消す。
+_PHYSICAL_DIRECTIONS_SQL = f"""
+CREATE TEMP TABLE _physical_directions AS
+SELECT d.osm_way_id, {physical_direction_sql("d.direction", "w.highway", "w.tags->>'junction'", "d.divided")} AS direction
+FROM way_directions d JOIN {WAYS_SOURCE_SQL} w ON w.osm_way_id = d.osm_way_id
+"""
+
 _EDGES_IN_BOX_SQL = """
 SELECT e.osm_way_id, e.segment_index, e.from_node_id, e.to_node_id, e.distance_m, d.direction, ST_AsBinary(e.geom) AS wkb
-FROM road_edges e JOIN way_directions d USING (osm_way_id) WHERE e.geom && ST_MakeEnvelope($1, $2, $3, $4, 4326)
+FROM road_edges e JOIN _physical_directions d USING (osm_way_id) WHERE e.geom && ST_MakeEnvelope($1, $2, $3, $4, 4326)
 """
 _OFF_NETWORK_IN_BOX_SQL = f"""
 SELECT ST_AsBinary(w.geom) AS wkb
@@ -166,7 +181,7 @@ WITH pair AS (
   FROM _line_hits h
   JOIN traffic_regulations t USING (regulation_id)
   JOIN road_edges e USING (osm_way_id, segment_index)
-  JOIN way_directions d USING (osm_way_id)
+  JOIN _physical_directions d USING (osm_way_id)
   WHERE h.forward IS NOT NULL AND t.shape = '{RegulationShape.LINE.value}' AND NOT {one_way_sql("d.direction")}
   GROUP BY h.regulation_id, h.osm_way_id)
 SELECT p.regulation_id, (p.along > 0) = (v.direction <> '{DIRECTION_BACKWARD}') AS same
@@ -357,6 +372,10 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
     slots = [(regulation_id, number, *astuple(slot))
              for regulation_id, values in regulation_slot_values.items() for number, slot in enumerate(values, start=1)]
     params = MatchParams(match_radius_m, match_step_m, match_sigma_m, match_beta_m)
+    await conn.execute("DROP TABLE IF EXISTS _physical_directions")
+    await conn.execute(_PHYSICAL_DIRECTIONS_SQL)
+    await conn.execute("ALTER TABLE _physical_directions ADD PRIMARY KEY (osm_way_id)")
+    await conn.execute("ANALYZE _physical_directions")
     groups: dict[tuple[str, str], list[_Found]] = defaultdict(list)
     lines: dict[int, tuple[shapely.Geometry, bool]] = {}
     signs: dict[int, shapely.Geometry] = {}
@@ -433,6 +452,7 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
         compared: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
         for pair in await conn.fetch(_OSM_COMPARE_SQL):
             compared[prefecture_kind[pair["regulation_id"]]][0 if pair["same"] else 1] += 1  # `_OSM_DIRECTION_MEASURES`の並び
+        await conn.execute("DROP TABLE _physical_directions")
         await conn.execute(f"CREATE TEMP TABLE _divided_ways ON COMMIT DROP AS {DIVIDED_WAYS_SQL}")
         await conn.execute("CREATE INDEX ON _divided_ways USING GIST (geom)")
         await conn.execute("ANALYZE _divided_ways")

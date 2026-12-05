@@ -1,10 +1,7 @@
 """道1本の性質（通行方向・上下線分離）を`way_directions`へ書く。区間粒度の対応物を持たない値。
 
-**通行方向は物理の造りで決める**（`domain/traffic.py: physical_direction_sql`）。片向きにしか走れない造りの道は OSM のタグの
-向き、ほかは両方向。標識の一方通行は法規なので、交通規制の段が区間の当たりとして持つ。タグの引き当ての表と式は
-`domain/traffic.py`が持ち、このバッチはそれを差し込んだSQL文を組むだけで、タグを読むために行を取り出さない。
-
-**上下線分離の判定は、タグの通行方向で行う**。
+**通行方向は OSM のタグで決める**（`domain/traffic.py: DIRECTION_RULES`）。上下線分離の判定も、この通行方向で行う。タグの引き当ての
+表と式は`domain/traffic.py`が持ち、このバッチはそれを差し込んだSQL文を組むだけで、タグを読むために行を取り出さない。
 
 **全部の道（`road_ways`）が行を持つ**——探索は区間の道の通行方向を読んで逆向きの枝を作るかを決め、行の無い道は
 通行方向を持たない。
@@ -22,7 +19,6 @@ from app.domain.traffic import (
     DIRECTION_RULES,
     direction_or_default_sql,
     first_rule_sql,
-    physical_direction_sql,
     rule_match_sql,
 )
 
@@ -44,7 +40,6 @@ FROM src s LEFT JOIN best b ON b.id = s.id
 _SOURCE_WAYS = f"SELECT osm_way_id AS id, tags FROM {WAYS_SOURCE_SQL} w"
 
 #: 上下線の片側の道（`way_directions.divided`）と、相方を引くのに要る値（`domain/divided_carriageway.py`の部品が読む列）。
-#: 上下線の片側の通行方向はタグの通行方向なので、上下線の判定と同じ向きで相方を見る。
 DIVIDED_WAYS_SQL = f"""
 SELECT w.osm_way_id, w.geom, x.direction, w.highway, {dc.facts_sql("w", "x.direction")}
 FROM way_directions x
@@ -56,7 +51,7 @@ WHERE x.divided
 #: `source_features`の全ソースが載る親表を毎回たどらせない。
 _WAY_FACTS = f"""
 CREATE TEMP TABLE _way_facts ON COMMIT DROP AS
-SELECT w.osm_way_id, w.geom, d.direction, w.highway, w.tags->>'junction' AS junction,
+SELECT w.osm_way_id, w.geom, d.direction, w.highway,
        {dc.facts_sql("w", "d.direction")}
 FROM road_ways r
 JOIN ({direction_sql(_SOURCE_WAYS)}) d ON d.id = r.osm_way_id
@@ -67,10 +62,9 @@ JOIN {WAYS_SOURCE_SQL} w ON w.osm_way_id = r.osm_way_id
 def _insert_sql(named_gap_m: float, geometric_gap_m: float, bearing_tolerance_deg: float) -> str:
     return f"""
 INSERT INTO way_directions (osm_way_id, direction, divided)
-SELECT x.osm_way_id, {physical_direction_sql("x.direction", "x.highway", "x.junction", "x.divided")}, x.divided
-FROM (SELECT t.osm_way_id, t.direction, t.highway, t.junction,
-             {dc.divided_sql("t", "_way_facts", named_gap_m, geometric_gap_m, bearing_tolerance_deg)} AS divided
-      FROM _way_facts t) x
+SELECT t.osm_way_id, t.direction,
+       {dc.divided_sql("t", "_way_facts", named_gap_m, geometric_gap_m, bearing_tolerance_deg)}
+FROM _way_facts t
 """
 
 

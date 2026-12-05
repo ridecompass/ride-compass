@@ -108,7 +108,7 @@ export default function HardFilterPanel({
                   key={row.key}
                   label={row.label}
                   description={row.description}
-                  levels={levels.filter(({ key }) => row.levels.includes(key))}
+                  levels={levels}
                   level={levelOf(row)}
                   customized={levelOf(row) !== row.default}
                   onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
@@ -174,8 +174,6 @@ function AvoidanceLevelRow({
   customized: boolean;
   onLevelChange: (level: AvoidanceLevel) => void;
 }) {
-  // 好む側の段を持たない行は、指定なしの段（長い目盛り。色の無い段）が左端に来る。
-  const prefers = levels[0]?.color != null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1" data-customized={customized}>
       <InfoPopover
@@ -187,7 +185,7 @@ function AvoidanceLevelRow({
       </InfoPopover>
       <LevelScale
         aria-label={`${label}の避け方`}
-        usage={`この行に当たる道の${routeGenerateConfig.avoidance_multiplier_wording}を、目盛りの点を押して選びます。\n・長い目盛りは指定なしです。${prefers ? "\n・左ほど好んで通ります[遠回りでも選びやすくなります]。" : ""}\n・右ほど避けます[遠回りが小さければ別の道を通ります]。\n・右端は経路から完全に外します。`}
+        usage={`この行に当たる道の${routeGenerateConfig.avoidance_multiplier_wording}を、目盛りの点を押して選びます。\n・長い目盛りは指定なしです。\n・左ほど好んで通ります[遠回りでも選びやすくなります]。\n・右ほど避けます[遠回りが小さければ別の道を通ります]。\n・右端は経路から完全に外します。`}
         levels={levels}
         value={level}
         onChange={onLevelChange}

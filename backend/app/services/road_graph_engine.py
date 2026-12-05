@@ -30,8 +30,7 @@ from app.domain.time_zone import as_series_time
 from app.domain.model_settings import ModelSettings
 from app.domain.tuning import SNAP_CORRECTION_ID
 from app.domain.errors import RoutingError
-from app.domain.search_materials import ColumnsOrEmpty, SearchMaterials, build_search_materials
-from app.domain.timed_regulations import TimedRegulations
+from app.domain.search_materials import SearchMaterials, build_search_materials
 from app.domain.hard_filters import compute_routable_nodes, compute_search_exclusion
 from app.domain.leg_costs import LegCostArrays, LegCostComposer
 from app.domain.cost_axes import burden_material_ids
@@ -78,7 +77,6 @@ from app.domain.route_diversity import overlap_ratio, physical_overlap_ratio, se
 from app.domain.wind import (
     cruise_hours,
     detour_ratio_or_default,
-    straight_line_hours,
 )
 from app.infrastructure import detour_ratio_cache
 from app.services.graph_service import GraphService, network_burden_fills
@@ -99,9 +97,6 @@ from app.services.road_graph_context import (
     forward_search,
     path_km,
     lazy_index_of,
-    last_step,
-    LastStep,
-    turn_costs_along,
     measured_detour_ratio,
     learn_detour_ratio,
     traveled_columns,
@@ -140,8 +135,8 @@ class _SearchGraph:
     outbound: LegCostArrays
     node_lat: np.ndarray
     node_lon: np.ndarray
-    # 往路の時間帯に探索から除く区間（`domain/hard_filters.py: compute_search_exclusion`に、その時間帯に効く交通規制の除外を
-    # 重ねたもの。切り出した区間の順。往路のcost_arrayをinfにするのに使ったのと同じ）。routable Node判定にこの配列を使い回す。
+    # 探索から除く区間（`domain/hard_filters.py: compute_search_exclusion`。切り出した区間の順。cost_arrayをinfにするのに
+    # 使ったのと同じ）。routable Node判定にこの配列を使い回す。
     excluded: np.ndarray
 
 
@@ -203,11 +198,10 @@ class RoadGraphEngine:
         return self._settings
 
     async def _build_search_graph(
-        self, bbox: BoundingBox, origin: Coordinates, now: datetime, first_point: Coordinates | None, radius_km: float,
+        self, bbox: BoundingBox, origin: Coordinates, now: datetime,
     ) -> _SearchGraph | None:
         """bboxに対する探索用グラフ（lazy_graph）＋bbox全体ぶんのコスト配列を構築する。
         風の時別予報が無いときの風（出発時点の値）は`origin`（起点）の地点で決める。時別予報は`bbox`を覆う格子点ごとに引く。
-        準備の往路の交通規制は、`first_point`（最初の置いた点。無ければ`radius_km`の先）へ着く見込みまでの時間帯で判定する。
 
         `GraphService.get_search_slice`が切り出した区間の材料から探索の材料の表（`SearchMaterials`）を組み、費目の帳簿の式
         （`domain/ledger_costs.py`）でコスト配列を**bbox全体ぶん1回だけ**numpyで合成する。探索本体へは合成済みのnumpy配列を
@@ -243,10 +237,6 @@ class RoadGraphEngine:
 
         def compose_outbound() -> tuple[np.ndarray, LegCostComposer, LegCostArrays]:
             search_masks = compute_search_exclusion(materials, self._road_avoidance, self._avoidance_multipliers)
-            regulations = TimedRegulations(
-                road.network, road.rows,
-                ColumnsOrEmpty(material_arrays_of(road, self._settings.tuning).columns, road.edge_count, self._settings.road_classes),
-                search_masks, self._settings.road_classes, self._road_avoidance, self._avoidance_multipliers)
             composer = LegCostComposer(
                 materials, search_masks,
                 weather_series, start, self._assumed_speed_kmh, lazy_graph.edge_rows,
@@ -255,15 +245,8 @@ class RoadGraphEngine:
                 burden_fills=network_burden_fills(road.network, self._settings),
                 settings=self._settings,
                 parameters=ledger_parameters(self._cost_preference, self._settings.tuning),
-                regulations=regulations,
             )
-            # 準備の往路は所要の見込みを持たない（届く先が決まらない）ので、規制は最初の置いた点（無ければ届く見込みの半径）までの
-            # 直線距離×迂回率÷巡航速度の時間帯で判定する。
-            reach_hours = (straight_line_hours(origin, first_point, composer.speed_kmh, composer.detour_ratio)
-                           if first_point is not None else cruise_hours(radius_km * composer.detour_ratio, composer.speed_kmh))
-            # 置いた点を寄せてよいノードは、この時間帯に除く区間（時刻で変わる交通規制を含む）から求める。
-            return (composer.excluded_during((0.0, reach_hours)), composer,
-                    composer.compose("outbound", 0.0, +1, regulation_hours=(0.0, reach_hours)))
+            return search_masks.excluded, composer, composer.compose("outbound", 0.0, +1)
 
         excluded, composer, outbound = await asyncio.to_thread(compose_outbound)
         cost_ms = elapsed_ms(cost_started)
@@ -353,7 +336,7 @@ class RoadGraphEngine:
         margin_km = max(_BBOX_MARGIN_MIN_KM, radius_km * _BBOX_MARGIN_RATIO)
         bbox = self._graph_service.bbox_covering([origin, *points], covering_edge_ids, radius_km + margin_km)
 
-        search = await self._build_search_graph(bbox, origin, now, points[0] if points else None, radius_km)
+        search = await self._build_search_graph(bbox, origin, now)
         if search is None:
             return None
         node_index, accessible, passable, statics, turn_structure = await self._build_search_structures(search)
@@ -390,17 +373,15 @@ class RoadGraphEngine:
 
     def _trace_leg(
         self, context: RoadGraphContext, leg_index: int, from_node: int, to_node: int, cumulative_m: float,
-        previous: LastStep | None,
     ) -> list[int] | None:
         """置いた点どうしを結ぶ区間を1本、A*で探す。区間0は`prepare`が合成済みの往路レグそのもので、
-        ほかは区間の起点を基準点に、それまでの実距離ぶんの経過時間に置いて合成し`context.legs`へ足す。前の区間の最後の区間
-        `previous`からの「通らない」の禁止の曲がりでは走り出さない。"""
+        ほかは区間の起点を基準点に、それまでの実距離ぶんの経過時間に置いて合成し`context.legs`へ足す。"""
         if leg_index == 0:
             leg = context.legs[0]
         else:
-            leg = _fixed_leg(context, leg_index, from_node, to_node, cumulative_m)
+            leg = _fixed_leg(context, leg_index, cumulative_m)
             context.legs.append(leg)
-        return forward_search(context, leg_index, from_node, previous).shortest_path(context, to_node)
+        return forward_search(context, leg_index, from_node).shortest_path(context, to_node)
 
     def resolve_end(self, context: RoadGraphContext, destination: Coordinates | None) -> ResolvedEnd | None:
         """仕上げの終点（`road_graph_context.py: resolve_end`）。前段と乗り換えの確かめへ渡す。"""
@@ -433,7 +414,7 @@ class RoadGraphEngine:
         cumulative_m = 0.0
         for leg_index, (from_node, to_node) in enumerate(zip(node_sequence, node_sequence[1:])):
             segment = await asyncio.to_thread(
-                self._trace_leg, context, leg_index, from_node, to_node, cumulative_m, last_step(segments))
+                self._trace_leg, context, leg_index, from_node, to_node, cumulative_m)
             if segment is None:
                 raise RoutingError("no path found between waypoints")
             segments.append(segment)
@@ -506,7 +487,7 @@ class RoadGraphEngine:
         tree_started = start_timer()
 
         def outbound_tree() -> TurnExpandedTree:
-            search = forward_search(context, leg_index, start_node, fixed.last_step, traveled=traveled)
+            search = forward_search(context, leg_index, start_node, traveled=traveled)
             cost_limit = tree_cost_bound(
                 context.turn_structure, search.edge_cost, statics.edge_length_m, outbound_upper_m, transition_cost=search.transition_cost,
             )
@@ -525,9 +506,8 @@ class RoadGraphEngine:
                 )
                 in_ring[end_node] = False
             in_ring[start_node] = False
-            # 通れるかは往路のレグで決める（時刻で変わる交通規制は、レグの時間帯で通れない区間がある）。
             in_ring &= nodes_reached_without_retracing(
-                statics.csr, np.isfinite(outbound.cost_lazy), context.accessible, [start_node, end_node],
+                statics.csr, context.passable, context.accessible, [start_node, end_node],
             )
             ring = np.flatnonzero(in_ring)
             if len(ring) == 0:
@@ -642,8 +622,7 @@ class RoadGraphEngine:
         # 帰りレグ（`select_loop_turnarounds`が合成済み）で探す。
         return_edge_index_list = await asyncio.to_thread(
             lambda: forward_search(
-                context, leg_index + 1, data.node, last_step([*fixed.segments, data.outbound_edge_indices]),
-                traveled=penalized_columns,
+                context, leg_index + 1, data.node, traveled=penalized_columns,
             ).shortest_path(context, fixed.end_node)
         )
         trace_wall_ms = elapsed_ms(trace_started)
@@ -679,9 +658,6 @@ class RoadGraphEngine:
         置いた経由地は生成と同じNodeへ寄せ、組んだ経路の中で置いた順に通る所を探す（`domain/loop_routing.py: waypoint_offsets_along`）。
 
         終点（`resolve_end`の結果）は生成と同じ所で決めるため、比べる相手は元の候補が実際に終わったNodeになる。
-
-        時刻で変わる交通規制は、区間を通るレグの時間帯で照らす。レグは生成と同じ形で、この経路自身の距離から作る
-        （`_spliced_legs`）。
         """
         resolved = [lazy_index_of(context, edge_id) for edge_id in edge_ids]
         unknown = [edge_id for edge_id, index in zip(edge_ids, resolved, strict=True) if index is None]
@@ -715,13 +691,6 @@ class RoadGraphEngine:
         snapped = [snap_point(context, point) for point in waypoints]
         waypoint_offsets = waypoint_offsets_along(nodes, [None if snap is None else snap[0] for snap in snapped])
         leg_of_edge = _spliced_legs(context, nodes, lengths, waypoint_offsets)
-        # 時刻で変わる交通規制は、区間を通るレグの時間帯で除くことがある（上の確かめは時刻で変わらない除外だけを見る）。
-        blocked = sum(not np.isfinite(context.legs[leg].cost_lazy[index]) for index, leg in zip(path, leg_of_edge, strict=True))
-        if blocked:
-            raise RoutingError(f"経路が、通る時間帯に探索から除く区間を通ります count={blocked}")
-        prohibited = int(np.count_nonzero(np.isinf(turn_costs_along(context, path, leg_of_edge))))
-        if prohibited:
-            raise RoutingError(f"経路が、通る時間帯に禁止の曲がりを通ります count={prohibited}")
         return TracedLoop(
             bearing=None, distance_km=round(total_m / 1000, DISTANCE_KM_DECIMALS), data=path, leg_of_edge=leg_of_edge,
             waypoint_offsets=waypoint_offsets, reversible=False,
@@ -766,15 +735,9 @@ class RoadGraphEngine:
         return await evaluate_routes(context, traced, start_time)
 
 
-def _fixed_leg(context: RoadGraphContext, leg_index: int, from_node: int, to_node: int, cumulative_m: float) -> LegCostArrays:
+def _fixed_leg(context: RoadGraphContext, leg_index: int, cumulative_m: float) -> LegCostArrays:
     """置いた点どうしの2つ目からの区間のレグ: 区間の起点を基準点に、それまでの実距離`cumulative_m`ぶんの経過時間に置く。"""
-    leg_start = cruise_hours(cumulative_m / 1000, context.composer.speed_kmh)
-    # 経由地のあいだのレグは所要の見込みを持たないので、規制は区間の両端の直線距離×迂回率÷巡航速度の時間帯で判定する。
-    reach_hours = straight_line_hours(node_coordinates(context, from_node), node_coordinates(context, to_node),
-                                      context.composer.speed_kmh, context.composer.detour_ratio)
-    return context.composer.compose(
-        leg_name(leg_index), leg_start, +1, regulation_hours=(leg_start, leg_start + reach_hours),
-    )
+    return context.composer.compose(leg_name(leg_index), cruise_hours(cumulative_m / 1000, context.composer.speed_kmh), +1)
 
 
 def _outbound_leg(context: RoadGraphContext, leg_index: int, fixed_m: float, remaining_km: float) -> LegCostArrays:
@@ -806,7 +769,7 @@ def _spliced_legs(
     fixed_m = 0.0
     for leg_index, (start, stop) in enumerate(zip(starts, starts[1:])):
         if leg_index > 0:
-            context.legs.append(_fixed_leg(context, leg_index, nodes[start], nodes[stop], fixed_m))
+            context.legs.append(_fixed_leg(context, leg_index, fixed_m))
         leg_of_edge.extend([leg_index] * (stop - start))
         fixed_m += sum(lengths[start:stop])
     leg_index = len(waypoint_offsets)

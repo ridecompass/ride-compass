@@ -278,7 +278,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     visible: state.avoidanceShown,
   });
 
-  // 徐行の道の帯と、通行禁止の道の縞と、一方通行の道の走れる向きの帯（帯の山形は、生成が辿れる向きを指す）。太さは背景の地図がその道を
+  // 徐行の道の帯と、通行禁止の道の縞と、一方通行の道の走れる向きの帯（帯の山形は、地図が辿れるとする向きを指す）。太さは背景の地図がその道を
   // 描く太さ。一方通行の帯は、徐行の帯の上でも向きが読めるよう最後に描く。
   const legalHidden = state.hiddenKeys[LEGAL.layerId] ?? [];
   const bandShown = markShown("band", legalHidden);

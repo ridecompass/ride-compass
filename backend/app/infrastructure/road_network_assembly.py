@@ -22,14 +22,13 @@ from app.domain.geo import to_coordinate_units
 from app.domain.road_network_build import (
     NetworkColumns,
     build_road_network,
-    end_stop_counts,
     one_way_rows,
     per_km,
     put,
     regulation_arrays,
 )
 from app.domain.search_graph import EDGE_VALUE_DTYPE, run_starts
-from app.domain.traffic import highway_rank, poi_density_material_id, travel_allowed
+from app.domain.traffic import highway_rank, travel_allowed
 from app.domain.traffic_regulation import REGULATION_VOCABS
 from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, STEEPEST_MIN_INTERVAL_ID
 from app.infrastructure.container_memory import memory_note
@@ -83,12 +82,10 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
         column = ids["categorical_ids"].index(kind.value)
         columns["categorical_codes"][:, column] = codes
         vocab[column] = REGULATION_VOCABS[kind]
-    # 時刻で変わらない向きの通行禁止が片向きだけを塞ぐ区間は、地図の一方通行の材料でも一方通行にする（物理の向きに法規を重ねる）。
+    # 時刻で変わらない向きの通行禁止が片向きだけを塞ぐ区間は、地図の一方通行の材料でも一方通行にする（タグの向きに交通規制を重ねる）。
     blocked = directed_filtered({kind.value: CategoricalColumn(codes, REGULATION_VOCABS[kind])
                                  for kind, codes in regulation_codes.items()}, len(way))
     columns["numeric_values"][one_way_rows(np.asarray(way), np.asarray(segment), blocked), ids["numeric_ids"].index(ONEWAY)] = 1
-    for stop_kind, count in end_stop_counts(np.asarray(way), np.asarray(segment), np.asarray(forward), regulations).items():
-        columns["numeric_values"][:, ids["numeric_ids"].index(poi_density_material_id(stop_kind))] = per_km(count, columns["distance_m"])
     network = build_road_network(columns, ordered, revision=revision, numeric_ids=ids["numeric_ids"],
                                  categorical_ids=ids["categorical_ids"], categorical_vocab=tuple(vocab),
                                  max_grade=tuning[MAX_PLAUSIBLE_GRADE_ID] / 100.0,

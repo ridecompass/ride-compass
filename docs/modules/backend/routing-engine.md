@@ -384,9 +384,8 @@ dataclassのフィールド既定値に置く）と、実行時に変えた値�
 ### 地点をNodeへ寄せる範囲（`domain/node_spatial_index.py: snap_to_accessible_node`）
 
 置いた点（出発地・経由地・目的地）は、どれも**出て戻れるNode**——0次フィルタの後に通れる区間だけで互いに行き来できる
-一番大きな集まり（`domain/connectivity.py: largest_strongly_connected_nodes`）のNode——へ寄せる。通れる区間は、往路の時間帯
-（出発から最初の置いた点まで）に除く区間で決める（`domain/leg_costs.py: LegCostComposer.excluded_during`。時刻で変わる交通規制の
-除外を含む——含めないと、その時間帯に自転車も通れない歩行者天国の中へ寄せ、出る区間が全部除かれて経路が出ない）。一番近いNodeが孤立した
+一番大きな集まり（`domain/connectivity.py: largest_strongly_connected_nodes`）のNode——へ寄せる。通れる区間は、0次フィルタと
+避け方の「通らない」で除いた区間の残り（`domain/hard_filters.py: compute_search_exclusion`）で、時刻では変わらない。一番近いNodeが孤立した
 小さな塊（歩道橋・私有地内通路等）や一方通行の袋にあると、そこへ寄せた点からは経路が出ない（出発地なら走り出せず、
 経由地・目的地なら着いても出られない）。置いた点がどれも同じ集まりにあるので、置いた点どうしは必ず行き来できる。
 
@@ -530,7 +529,7 @@ idの文字列や要求の形から決め直さない。
 選ばせないために置く秒で、時間には入れない。構造は罰の列を持たず、遷移の費用を組む所が曲がりの種類（`turn_kind`）から罰を足して
 探索の重みにする（`domain/turn_structure.py: turn_search_seconds`）。
 **費用**は区間の費用と同じく利用者ごとに変わりうるので構造に持たず、遷移ごとの配列として文脈（`RoadGraphContext.transition_cost`）
-が持ち、探索のカーネル・木の費用の上界・繋ぎ目へ値で渡す（探索の重みに漕ぎ出しの代償を足したもの。`domain/ledger_costs.py: LedgerCosts.transition_costs`）。レグの時間帯に自転車も対象で効いている曲がる所の規制（指定方向外進行禁止）が禁じる遷移は、そのレグで探すときだけ、道路タブの行の段の分を足した写しを使う（禁止の遷移の位置と段の倍率は判定の鍵ごとに文脈が持つ）。「通らない」なら費用を無限大にしてカーネルはその遷移を通らず、「通る」なら何も足さず、ほかの段は曲がった先の区間の所要時間に段の倍率から1を引いたものを掛けて足す（曲がった先の区間が、区間に当たる規制と同じく所要時間に段の倍率を掛けた費用になる）。所要時間で選ぶ探索（最速の候補）は区間の段と同じく「通らない」だけを効かせる。候補の費用（`road_graph_candidates.py`の経路の費用）にも、探索と同じ曲がりの段の分を足す（`road_graph_context.py: turn_costs_along`）。レグは別々に探すので、レグのつなぎ目（経由地・中継点）では、次のレグを前のレグの最後の区間から「通らない」の禁止の曲がりで入る区間からは走り出させず（走り出す区間には費用を置けないので、ほかの段はつなぎ目では効かせない）、探した経路を続くレグと割る所（基準線の最後の区間）と2つのレグの木を継ぐ所ではどちらのレグの禁止も効かせる。探索の呼び出しはどれも、レグの添字から作った探索の入力（`road_graph_context.py: LegSearch`。作る口は`road_graph_context.py: forward_search`・`road_graph_context.py: backward_search`、木の継ぎ目の遷移の費用は`road_graph_context.py: junction_transition_cost`）だけを受け取り、どのレグの禁止を効かせるかを呼ぶ側で選ばない。区間の乗り換えで組んだ経路も、継ぎ目を含む曲がりを通るレグの「通らない」の禁止と照らし、当たれば断る（`road_graph_context.py: turn_costs_along`）。禁止は入る区間×出る区間の対に付くので、上下線の分かれた交差点の中の区間を通って2度曲がる形は禁じられず、規制は最初の分かれ道の曲がりにだけ写す。到達の時刻と経路の所要時間は時間を足し、
+が持ち、探索のカーネル・木の費用の上界・繋ぎ目へ値で渡す（探索の重みに漕ぎ出しの代償を足したもの。`domain/ledger_costs.py: LedgerCosts.transition_costs`）。探索の呼び出しはどれも、レグの添字から作った探索の入力（`road_graph_context.py: LegSearch`。作る口は`road_graph_context.py: forward_search`・`road_graph_context.py: backward_search`）だけを受け取る。到達の時刻と経路の所要時間は時間を足し、
 最速の経路（`select_fastest_route`）は費用に探索の重みを渡す（罰は所要時間を優先する経路でも越えてよいものではない）。候補の内訳は、
 罰の秒を罰の欄（`PenaltyBreakdown.turn_penalty_seconds`）に入れ、所要時間と内訳の和が費用に合う。罰は道の難所でないので、候補の
 1kmあたりの代償の秒には入れない。方位差は、入る区間の交差点へ入る直前の向きと、出る区間の交差点を出てすぐの向きの差で測る
@@ -772,7 +771,7 @@ segments構築はEdge単位の軽量な計算のため並行化してよい）�
 反転し、既にhydrate済みのgeometryを再利用する（`_reverse_traced_edges`/
 `domain/attributes.py: ElevationAttribute.reversed_as`・`reverse_elevation_by_edge`）。向きは、両方向の経路の費用（区間の費用と曲がる所の費用の和、`domain/route_search.py: route_cost`）を
 先に求め、小さい方を採る（`domain/route_search.py: prefers_reverse`。曲がる所の右左折の違いも費用に入る）。
-逆回りは曲がる向きも逆になるので、通れない区間か、レグの時間帯に効く「通らない」の禁止の曲がり（`services/road_graph_context.py: turn_costs_along`）を含む逆回りは作らない。
+逆に通れない区間（一方通行）を含む逆回りは作らない。
 区間の形・材料・ビンの組み立ては、採った向きでだけ行う。経由地が2つ以上の経路・出発地と違う所で終わる経路ではこの逆回り合成をスキップする
 ——置いた順は利用者の意図（夕食のあと銭湯）なので崩さない。
 
@@ -963,8 +962,7 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
   lazy評価ではEdgeコストを事前計算しないため、Hard Constraintだけを軽量に評価する
   専用関数として0次フィルタのモジュール（`domain/hard_filters.py`）に置く
   （`domain/node_spatial_index.py`側には持たない）。
-  入力は区間の始点・終点と、往路の時間帯に除く区間の`excluded`配列（`compute_search_exclusion`に、その時間帯に効く交通規制の
-  除外を重ねたもの。`_build_search_graph`が往路のコスト配列を`inf`にするのに使うのと同じ配列）で、ノード番号順の真偽を返す。
+  入力は区間の始点・終点と、往路の時間帯に除く区間の`excluded`配列（`compute_search_exclusion`が求めたもの。`_build_search_graph`が往路のコスト配列を`inf`にするのに使うのと同じ配列）で、ノード番号順の真偽を返す。
 
 ### `domain/graph.py`
 
@@ -1050,7 +1048,7 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
 
 区間（`road_edges`）は**向きを持たない1本1行**で、有向の枝は道路網全体の配列を作るときに組む
 （`road_network_assembly.py`。物理で片向きの道は`way_directions.direction`を見て走れる向きの枝だけを
-作る。向きごとに通れるかは`domain/traffic.py: travel_allowed`が決める。標識の一方通行は交通規制の当たりとして、効く向きの枝にだけ付け（`domain/road_network_build.py: regulation_arrays`）、時刻で変わらず自転車も対象のものは一方通行の材料`oneway`にも重ねる（`domain/road_network_build.py: one_way_rows`）——材料は区間ごとに1つの値なので、物理の向きだけでは標識の一方通行が見えない。道の区分はこの一日中の値で決める。地図の一方通行の向きと押した道の小窓は、コマの時刻に効く一方通行も重ねた値を出す（`domain/road_features.py: materials_at`））。曲がる所の規制の当たりは、入る区間と出る区間の鍵の組で持ち（`domain/road_network_build.py: turn_fields`）、区間の行の並べ替えに依らないよう、道路網ごとに1回、道路網全体の行へ引いて持ち（`domain/road_network.py: RoadNetwork.turn_hit_rows`）、時刻で判定するとき・タイルに標識を焼くときは、範囲の行に当たるものだけを取る（`domain/timed_regulations.py: turn_rows`）。DBへ向きを伝えるのは`(osm_way_id, segment_index, forward)`の3つ組で、向きで変わる値の
+作る。向きごとに通れるかは`domain/traffic.py: travel_allowed`が決める。`way_directions.direction`は OSM のタグの向きで、探索が守る一方通行はこれだけ。標識の一方通行（JARTIC）は交通規制の当たりとして効く向きの枝に付け（`domain/road_network_build.py: regulation_arrays`）、地図に参考で出すだけで探索は読まない。時刻で変わらず自転車も対象のものは地図の一方通行の材料`oneway`にも重ねる（`domain/road_network_build.py: one_way_rows`）。地図の一方通行の向きと押した道の小窓は、コマの時刻に効く一方通行も重ねた値を出す（`domain/road_features.py: materials_at`））。曲がる所の規制の当たりは、入る区間と出る区間の鍵の組で持ち（`domain/road_network_build.py: turn_fields`）、区間の行の並べ替えに依らないよう、道路網ごとに1回、道路網全体の行へ引いて持ち（`domain/road_network.py: RoadNetwork.turn_hit_rows`）、時刻で判定するとき・タイルに標識を焼くときは、範囲の行に当たるものだけを取る（`domain/timed_regulations.py: turn_rows`）。DBへ向きを伝えるのは`(osm_way_id, segment_index, forward)`の3つ組で、向きで変わる値の
 うち方位はSQLが逆向きの行で180°回して返し（`road_graph_repository.py: _EXTRA_MATERIAL_ARRAY_COLUMNS`）、標高は断面を逆に辿る。材料の値の
 求め方は`domain/material_sql.py`・`domain/material_catalog.py`が持ち、リポジトリは式が前提に
 する別名（`w`/`re`/`em`/`wm`）のFROM句を組み立てるだけで式を書かない（`em`・`wm`は`material_joins.py: material_from_clause`）。

@@ -10,12 +10,11 @@ import numpy as np
 import pytest
 
 from app.domain.attributes import CategoricalColumn, EdgeMaterialColumns
-from app.domain.search_materials import ColumnsOrEmpty, build_search_materials
+from app.domain.search_materials import build_search_materials
 from app.domain.hard_filters import compute_search_exclusion
 from app.domain.material_catalog import GRADIENT_PERCENT
-from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_columns, class_material_id
-from app.domain.road_avoidance import avoidance_rows, level_multipliers, resolve_road_avoidance
-from app.domain.traffic_regulation import BICYCLE_PROHIBITED, RegulationKind
+from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_material_id
+from app.domain.road_avoidance import level_multipliers
 from app.domain.wind_height import WindHeights
 from tests.profile_fixture import grade_spans
 from tests.tuning_fixture import TUNED
@@ -76,24 +75,3 @@ def test_only_the_roads_cyclists_may_not_ride_are_always_excluded(tags, excluded
     matrix = build_search_materials(edge(facts=tags), {}, (), EMPTY_ROAD_CLASSES)
 
     assert compute_search_exclusion(matrix, {}, MULTIPLIERS).excluded.tolist() == [excluded]
-
-
-@pytest.mark.parametrize(("closure", "one_way", "excluded", "scaled_by"), [
-    ("avoid", "slight_avoid", False, "avoid"),
-    ("pass", "exclude", True, "pass"),
-    ("pass", "pass", False, "pass"),
-])
-def test_each_regulation_row_takes_effect_on_a_segment_under_two_regulations(closure, one_way, excluded, scaled_by):
-    """通行止めの道を一方通行の逆向きに通る区間のように2つの規制が当たる区間にも、どちらの規制の行の段も効く（効かないと、
-    「通らない」にした規制の道を通り、「通る」にした規制の道を通れない）。"""
-    rows = {row.class_key: row.key for row in avoidance_rows(EMPTY_ROAD_CLASSES)}
-    facts = {kind.value: CategoricalColumn.encode([BICYCLE_PROHIBITED])
-             for kind in (RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY)}
-    materials = edge()
-    materials.columns.update(class_columns(EMPTY_ROAD_CLASSES, ColumnsOrEmpty(facts, 1, EMPTY_ROAD_CLASSES), 1))
-    matrix = build_search_materials(materials, {}, (), EMPTY_ROAD_CLASSES)
-    levels = resolve_road_avoidance({rows["closure"]: closure, rows["one_way"]: one_way}, EMPTY_ROAD_CLASSES)
-
-    masks = compute_search_exclusion(matrix, levels, MULTIPLIERS)
-
-    assert (masks.excluded.tolist(), masks.cost_scale.tolist()) == ([excluded], [MULTIPLIERS[scaled_by]])

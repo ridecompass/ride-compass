@@ -133,7 +133,7 @@ async def region_lens_tile(
     既定の速度。どちらもレンズの`map_lens.material_conditions`に無ければ値を変えない）と利用者の値（つまみ`strength`と、軸id→倍率の
     JSONの`multipliers`と、無効の軸idのJSONの`disabled_axes`。ルート生成と同じ値）で決まり、探索と同じ部品で求める。値を載せる道は、
     路面タイルのコマの印`road_surface_frame`（`/api/region/time-frames`の`road_surface`。地図が路面タイルへ載せる印と同じ。省くと
-    時刻で変わらない規制だけ）の時刻に生成が通りうる道で、路面タイルが通れない道として描く道には載せない。今の一覧に無い印は409。
+    時刻で変わらない規制だけ）の時刻に地図が通れるとする道で、路面タイルが通れない道として描く道には載せない。今の一覧に無い印は409。
 
     材料の無い道は、プロパティを持たない道として載る。知らないレンズと、無効にした軸のレンズは404。
     """
@@ -159,7 +159,7 @@ class RoadInspectorRequest(CostPreferenceRequest):
     # 塗っていなければ省く（総合の塗り方で選ぶ）。
     lens_id: str | None = None
     frame: TimeFrameKey | None = None
-    # 地図が今塗っている路面タイルのコマの印（路面タイルの`frame`と同じ）。その時刻に生成が通らない区間を含む道は値を返さない
+    # 地図が今塗っている路面タイルのコマの印（路面タイルの`frame`と同じ）。その時刻に地図が通れないとする区間を含む道は値を返さない
     # （路面タイルが通れない道として描く道）。省くと時刻で変わらない規制だけで決める。
     road_surface_frame: TimeFrameKey | None = None
     # 偽なら風を読まずに求め、風で変わる軸と総合を返さない（出発時刻の風のコマが無いとき。今の風で求めない）。

@@ -1,9 +1,7 @@
 """道の区分ごとの避け方（好む・少し好む・通る・少し避ける・なるべく避ける・通らない）。
 
-選べる行は、コードが持つ徐行の区分（`domain/road_classes.py: SLOW_ZONES`）と交通規制の種類に当たる決まり
-（`domain/legal_rules.py: REGULATION_RULES`。段は「通る」から「通らない」の避ける側だけ）と、除外の設定
-（`domain/road_classes.py: RoadClassDefinitions.avoidance_classifications`）が指す公開した分け方の区分で、選べないとした区分を除く。鍵は`<分け方>.<区分>`で、行は分け方ごとの見出しにまとまる。区間が行に当たるかは、その分け方の区分の列から決める。
-曲がる所の決まりの行は区分の列を持たず、曲がりに当たる（`domain/timed_regulations.py: RegulationJudgement.turn_scale`）。
+選べる行は、除外の設定（`domain/road_classes.py: RoadClassDefinitions.avoidance_classifications`）が指す公開した分け方の区分で、
+選べないとした区分を除く。鍵は`<分け方>.<区分>`で、行は分け方ごとの見出しにまとまる。区間が行に当たるかは、その分け方の区分の列から決める。
 """
 
 import math
@@ -14,7 +12,6 @@ from typing import Literal, NamedTuple, cast, get_args
 import numpy as np
 
 from app.domain.attributes import CategoricalColumn
-from app.domain.legal_rules import REGULATION_RULES, SLOW_ZONE_KEY
 from app.domain.road_classes import (
     AvoidanceOverride,
     RoadClass,
@@ -22,12 +19,7 @@ from app.domain.road_classes import (
     by_sort_order,
     class_material_id,
     published_map_layers,
-    regulation_class,
-    regulation_zone_key,
-    SLOW_ZONE_AVOIDANCE,
-    SLOW_ZONES,
 )
-from app.domain.traffic_regulation import REGULATION_LEVELS, REGULATION_SPECS
 from app.domain.tuning import Tuning
 
 #: 避け方の段。1つの区間が複数の行に当たれば、倍率の大きい段を取る。「通る」は何も指定していない扱いで、ほかの行の段を
@@ -74,8 +66,6 @@ class AvoidanceRow(NamedTuple):
     class_key: str
     road_class: RoadClass
     override: AvoidanceOverride | None
-    #: 選べる段。
-    levels: tuple[AvoidanceLevel, ...] = AVOIDANCE_LEVELS
 
     @property
     def key(self) -> str:
@@ -88,16 +78,8 @@ class AvoidanceRow(NamedTuple):
 
 
 def avoidance_rows(definitions: RoadClassDefinitions) -> list[AvoidanceRow]:
-    """避け方を選べる行。コードが持つ徐行の区分（`domain/road_classes.py: SLOW_ZONES`）と交通規制の種類に当たる決まりの区分が先で、
-    管理DBの分け方が続く。並びは分け方の地図の線の層の並び（`domain/road_classes.py: published_map_layers`）、その中は区分の順。
-    交通規制の行の既定の段は、規制の種類の宣言（`domain/traffic_regulation.py: RegulationSpec.default_level`）が持つ。"""
-    rows = [AvoidanceRow(SLOW_ZONE_KEY, class_key, road_class, SLOW_ZONE_AVOIDANCE.overrides.get(class_key))
-            for class_key, road_class in by_sort_order(SLOW_ZONES.classes)]
-    for name, rule in REGULATION_RULES.items():
-        key = regulation_zone_key(name)
-        default = REGULATION_SPECS[rule.regulation].default_level if rule.regulation is not None else None
-        rows.append(AvoidanceRow(key, name, regulation_class(name),
-                                 AvoidanceOverride(default_level=default, selectable=True), REGULATION_LEVELS))
+    """避け方を選べる行。並びは分け方の地図の線の層の並び（`domain/road_classes.py: published_map_layers`）、その中は区分の順。"""
+    rows: list[AvoidanceRow] = []
     for key, _ in published_map_layers(definitions):
         avoidance = definitions.avoidance_classifications.get(key)
         if avoidance is None:
@@ -112,13 +94,9 @@ def avoidance_rows(definitions: RoadClassDefinitions) -> list[AvoidanceRow]:
 def resolve_road_avoidance(
     requested: Mapping[str, AvoidanceLevel], definitions: RoadClassDefinitions
 ) -> dict[str, AvoidanceLevel]:
-    """要求の段を、今の行の鍵へ揃える。要求に無い行と、行の選べる段でない段は既定の段を取り、今の行でない鍵は読まない（区分を直す前に
-    読み込んだ画面の要求も断らない）。"""
-    result: dict[str, AvoidanceLevel] = {}
-    for row in avoidance_rows(definitions):
-        level = requested.get(row.key, row.default_level)
-        result[row.key] = level if level in row.levels else row.default_level
-    return result
+    """要求の段を、今の行の鍵へ揃える。要求に無い行は既定の段を取り、今の行でない鍵は読まない（区分を直す前に読み込んだ画面の
+    要求も、保存した条件にある今は行でない鍵も断らない）。"""
+    return {row.key: requested.get(row.key, row.default_level) for row in avoidance_rows(definitions)}
 
 
 @dataclass(frozen=True)

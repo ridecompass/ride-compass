@@ -26,7 +26,6 @@ TUNING = {
     'stop.barrier_seconds': 8.0,
     'stop.slowed_speed_ratio': 0.5,
     'signal.match_radius_m': 25.0,
-    'regulation.margin_minutes': 30.0,
     'divided.named_gap_m': 40.0,
     'divided.geometric_gap_m': 15.0,
     'divided.bearing_tolerance_deg': 45.0,

@@ -15,7 +15,7 @@ from pydantic import Field
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.display_palette import NOMINAL_TONES
 from app.domain.map_display import MAP_LAYER_CATEGORIES
-from app.domain.legal_rules import EDGE_REGULATION_RULES, REGULATION_RULES, SLOW_RULES, SLOW_ZONE_KEY
+from app.domain.legal_rules import SLOW_RULES, SLOW_ZONE_KEY
 from app.domain.material_catalog import MATERIAL_CATALOG, MaterialSpec
 from app.domain.material_coverage_spec import CoverageExcluded
 from app.domain.strict_model import StrictModel
@@ -98,56 +98,21 @@ class RoadClassDefinitions(StrictModel):
     avoidance_classifications: dict[str, AvoidanceClassification]
 
 
-#: 法の決まりの徐行（`domain/legal_rules.py: SLOW_RULES`）の区分と既定の避け方。管理DBの分け方と同じ形で、区分の列と避け方を
-#: 選べる行に加わる。
+#: 法の決まりの徐行（`domain/legal_rules.py: SLOW_RULES`）の区分。管理DBの分け方と同じ形で区分の列を作り、地図の横棒が読む。
 SLOW_ZONES = RoadClassification(
     label="徐行",
     description="法の決まりで、自転車が徐行して通る道",
     is_published=True,
     classes={
-        key: RoadClass(label=slow.rule.label, description=slow.rule.description, sort_order=order,
-                       conditions=slow.rule.conditions)
-        for order, (key, slow) in enumerate(SLOW_RULES.items())
+        key: RoadClass(label=rule.label, description=rule.description, sort_order=order, conditions=rule.conditions)
+        for order, (key, rule) in enumerate(SLOW_RULES.items())
     },
 )
-SLOW_ZONE_AVOIDANCE = AvoidanceClassification(
-    overrides={key: AvoidanceOverride(default_level=slow.default_level, selectable=True) for key, slow in SLOW_RULES.items()})
-
-
-
-
-def regulation_zone_key(rule_name: str) -> str:
-    """交通規制の種類に当たる決まり`rule_name`（`domain/legal_rules.py: REGULATION_RULES`の名前）の分け方の鍵。地図の線の層のid
-    （管理DBの分け方の鍵。英小文字・数字・`_`の綴り）と重ならないよう`-`を含める。"""
-    return f"regulation-{rule_name}"
-
-
-def regulation_row_key(rule_name: str) -> str:
-    """交通規制の種類に当たる決まり`rule_name`の、道路タブの行の鍵（`<分け方>.<区分>`）。"""
-    return f"{regulation_zone_key(rule_name)}.{rule_name}"
-
-
-def regulation_class(rule_name: str) -> RoadClass:
-    """交通規制の種類に当たる決まり`rule_name`の区分（分け方に1つだけ）。"""
-    rule = REGULATION_RULES[rule_name]
-    return RoadClass(label=rule.label, description=rule.description, sort_order=0, conditions=rule.conditions)
-
-
-#: 交通規制の種類に当たる決まりの分け方の鍵。曲がる所の決まりも、道路タブの行はこの鍵の見出しに入る。
-REGULATION_ZONE_KEYS: frozenset[str] = frozenset(regulation_zone_key(name) for name in REGULATION_RULES)
-#: 道に当たる交通規制の決まりの区分（分け方の鍵は`regulation_zone_key`、区分の鍵は決まりの名前）。決まりごとに別の分け方にする
-#: ——1つの分け方にまとめると、2つの決まりに当たる区間（通行止めの道の一方通行の逆向き等）が区分の外になり、どちらの段も効かない。
-#: 曲がる所の決まりは道に当たらないので、区分の列を作らない。
-REGULATION_ZONES: dict[str, RoadClassification] = {
-    regulation_zone_key(name): RoadClassification(
-        label=rule.label, description=rule.description, is_published=False, classes={name: regulation_class(name)})
-    for name, rule in EDGE_REGULATION_RULES.items()
-}
 
 
 def _classifications(definitions: RoadClassDefinitions) -> dict[str, RoadClassification]:
-    """区分の列を作る分け方（コードが持つ`SLOW_ZONES`・`REGULATION_ZONES`と、管理DBの分け方）。"""
-    return {SLOW_ZONE_KEY: SLOW_ZONES, **REGULATION_ZONES, **definitions.classifications}
+    """区分の列を作る分け方（コードが持つ`SLOW_ZONES`と、管理DBの分け方）。"""
+    return {SLOW_ZONE_KEY: SLOW_ZONES, **definitions.classifications}
 
 
 EMPTY_ROAD_CLASSES = RoadClassDefinitions(
@@ -176,8 +141,8 @@ def undeclared_references(definitions: RoadClassDefinitions) -> list[str]:
         for fact_key in dict.fromkeys(fact for condition in road_class.conditions for fact in condition)
         if fact_key not in MATERIAL_CATALOG
     ]
-    problems += [f"分け方 {key} はコードが持つ区分の鍵なので、管理DBの分け方には使えません"
-                 for key in (SLOW_ZONE_KEY, *REGULATION_ZONES) if key in definitions.classifications]
+    if SLOW_ZONE_KEY in definitions.classifications:
+        problems.append(f"分け方 {SLOW_ZONE_KEY} はコードが持つ徐行の区分の鍵なので、管理DBの分け方には使えません")
     groups = {category.key for category in MAP_LAYER_CATEGORIES}
     for key, layer in definitions.map_layers.items():
         if layer.group_key not in groups:
@@ -247,7 +212,7 @@ def class_material_id(classification_key: str) -> str:
 def class_columns(
     definitions: RoadClassDefinitions, columns: Mapping[str, MaterialColumn], n: int
 ) -> dict[str, CategoricalColumn]:
-    """分け方（コードが持つ`SLOW_ZONES`・`REGULATION_ZONES`を含む）ごとの区分の列（鍵は`class_material_id`、値は区分の鍵）。どの区分にも当たらない道と、
+    """分け方（コードが持つ`SLOW_ZONES`を含む）ごとの区分の列（鍵は`class_material_id`、値は区分の鍵）。どの区分にも当たらない道と、
     2つ以上の区分に当たる道は値なし。"""
     result: dict[str, CategoricalColumn] = {}
     for key, classification in _classifications(definitions).items():

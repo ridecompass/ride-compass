@@ -1,8 +1,8 @@
-"""道の物理の通行方向と、上下線が分かれた道の片側か（`batch/derive_way_directions.py`が書く`way_directions`）。
+"""道の通行方向と、上下線が分かれた道の片側か（`batch/derive_way_directions.py`が書く`way_directions`）。
 
 上下線の判定の3条件（`carriageway`の申告・同じ名前の対向一方通行・寄り添う対向一方通行）それぞれに、
-当たる入力と、条件の外にある入力を1組ずつ置く。通行方向は、上下線の片側・ランプ・環状交差点だけがタグの向きの一方向で、
-ほかの一方通行のタグの道は両方向（法規の一方通行は交通規制の段が持つ）。生データから派生の段を本物のまま通す。
+当たる入力と、条件の外にある入力を1組ずつ置く。通行方向は、上下線の片側でない普通の道でも一方通行のタグの向き（ルートは
+この向きだけを守る）。生データから派生の段を本物のまま通す。
 
 ここで見ないもの:
 - 申告とみなす`carriageway`の値の一つずつ（`dual`のほか）——値の並び（`domain/divided_carriageway.py:
@@ -43,20 +43,20 @@ class Scene(NamedTuple):
     gap_m: float
     opposite: bool
     divided: bool
-    direction: str = "both"
+    direction: str = "forward"
 
 
 SCENES: dict[str, Scene] = {
     "carriageway を申告した一方通行": Scene(
-        {**ONEWAY, "carriageway": "dual"}, None, 0.0, False, True, "forward"),
+        {**ONEWAY, "carriageway": "dual"}, None, 0.0, False, True),
     "carriageway を申告した両方向の道": Scene(
-        {"highway": "primary", "carriageway": "dual"}, None, 0.0, False, False),
+        {"highway": "primary", "carriageway": "dual"}, None, 0.0, False, False, "both"),
     "同じ名前の対向一方通行が名前の距離の内側": Scene(
-        {**ONEWAY, "name": "A"}, {**ONEWAY, "name": "A"}, TUNING[DIVIDED_NAMED_GAP_ID] - 10, True, True, "forward"),
+        {**ONEWAY, "name": "A"}, {**ONEWAY, "name": "A"}, TUNING[DIVIDED_NAMED_GAP_ID] - 10, True, True),
     "同じ名前の対向一方通行が名前の距離の外側": Scene(
         {**ONEWAY, "name": "A"}, {**ONEWAY, "name": "A"}, TUNING[DIVIDED_NAMED_GAP_ID] + 10, True, False),
     "無名の対向一方通行が寄り添う": Scene(
-        ONEWAY, ONEWAY, TUNING[DIVIDED_GEOMETRIC_GAP_ID] - 5, True, True, "forward"),
+        ONEWAY, ONEWAY, TUNING[DIVIDED_GEOMETRIC_GAP_ID] - 5, True, True),
     "無名の対向一方通行が寄り添う距離の外側": Scene(
         ONEWAY, ONEWAY, TUNING[DIVIDED_GEOMETRIC_GAP_ID] + 10, True, False),
     "同じ向きの一方通行が寄り添う": Scene(
@@ -65,8 +65,6 @@ SCENES: dict[str, Scene] = {
         ONEWAY, {**ONEWAY, "highway": "secondary"}, TUNING[DIVIDED_GEOMETRIC_GAP_ID] - 5, True, False),
     "名前の違う対向一方通行が寄り添う": Scene(
         {**ONEWAY, "name": "A"}, {**ONEWAY, "name": "B"}, TUNING[DIVIDED_GEOMETRIC_GAP_ID] - 5, True, False),
-    "ランプの一方通行": Scene({**ONEWAY, "highway": "primary_link"}, None, 0.0, False, False, "forward"),
-    "環状交差点": Scene({"highway": "primary", "junction": "roundabout"}, None, 0.0, False, False, "forward"),
 }
 
 

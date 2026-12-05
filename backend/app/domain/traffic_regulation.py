@@ -5,7 +5,7 @@
 「共通コード表」）に従う。配布のコードの読み替えは`infrastructure/source_models.py: regulation_slots`が持ち、ここへは
 読み替えた値で届く。
 
-**通る時刻に効くかは、この判断（`active_between`）の1つで決める。**ルート生成はレグの時間帯で、地図は時刻で、この判断を読む。
+**通る時刻に効くかは、この判断（`active_between`）の1つで決める。**地図はこの判断を時刻で読む。
 """
 
 from collections.abc import Callable, Sequence
@@ -13,7 +13,6 @@ from dataclasses import astuple, dataclass, fields
 from enum import StrEnum
 from datetime import date, datetime, timedelta
 from functools import cache
-from typing import Literal, get_args
 
 import holidays
 import numpy as np
@@ -80,12 +79,6 @@ class RegulationShape(StrEnum):
     AREA = "area"
 
 
-#: 規制の種類の道路タブの行で選べる段（`domain/road_avoidance.py: AvoidanceLevel`のうち、好む側を除いた段）。規制のある道を好んで
-#: 通る理由は無いので、好む側の段は出さない。
-RegulationLevel = Literal["pass", "slight_avoid", "avoid", "exclude"]
-REGULATION_LEVELS: tuple[RegulationLevel, ...] = get_args(RegulationLevel)
-
-
 #: 区分の材料の値。その時刻に効いている規制が普通自転車も対象か。
 BICYCLE_PROHIBITED = "bicycle"
 BICYCLE_EXCEPTED = "not_bicycle"
@@ -97,7 +90,7 @@ class RegulationSpec:
 
     #: 材料の見出し（画面に出す、規制の種類の名前）。
     label: str
-    #: 材料の値の名前（値 → 名前）。材料を持つのは区間に当たる種類だけで、ほかの種類は探索だけが読む。
+    #: 材料の値の名前（値 → 名前）。材料を持つのは区間に当たる種類だけで、ほかの種類は地図の印と比べるためにだけ写す。
     values: dict[str, str]
     #: 当たる場所。
     place: RegulationPlace
@@ -105,13 +98,8 @@ class RegulationSpec:
     directed: bool
     #: 取り込んで写す配布の形。ほかの形の規制は取り込まない。
     shapes: frozenset[RegulationShape]
-    #: 当たりを数える止まる出来事の停止要因（`domain/stop_events.py: STOP_EVENT_KINDS`の名前）。区間の終わりに当たる種類だけが持ち、
-    #: その停止要因は道の点ではなく、この種類の当たりで数える。
-    stop_event: str | None = None
-    #: 道路タブの行の既定の段。Noneは行にしない種類（止まる回数や徐行として、所要時間と徐行の行の側で数える）。値は配布の精度で決め、
-    #: 精度の確かな種類は「通らない」、低い種類は「通る」にする（根拠の精度は docs/architecture/data-sources.md「規制の種類ごとの精度と既定」）。
-    default_level: RegulationLevel | None = None
-    #: 地図の法の決まりの層に、最初から出すか（利用者は凡例で切り替える）。既定の段と同じ精度で決める。
+    #: 地図の法の決まりの層に、最初から出すか（利用者は凡例で切り替える）。配布を道へ写した精度で決める（根拠の精度は
+    #: docs/architecture/data-sources.md「規制の種類ごとの精度と地図の既定」）。
     initially_shown: bool = True
 
     def __post_init__(self) -> None:
@@ -119,8 +107,6 @@ class RegulationSpec:
             raise ValueError(f"区間の終わり・曲がる所に当たる規制は向きを持つ: {self.label}")
         if bool(self.values) != (self.place is RegulationPlace.EDGE):
             raise ValueError(f"材料の値を持つのは区間に当たる規制だけ: {self.label}")
-        if (self.stop_event is not None) != (self.place is RegulationPlace.EDGE_END):
-            raise ValueError(f"止まる出来事として数えるのは区間の終わりに当たる規制だけで、区間の終わりの規制は必ず数える: {self.label}")
         if self.directed and RegulationShape.AREA in self.shapes:
             raise ValueError(f"面は向きを持たないので、向きを持つ規制の形にならない: {self.label}")
         if self.place is RegulationPlace.EDGE and self.directed and RegulationShape.POINT in self.shapes:
@@ -136,23 +122,22 @@ REGULATION_SPECS: dict[RegulationKind, RegulationSpec] = {
     RegulationKind.PEDESTRIAN_ROAD: RegulationSpec(
         "歩行者用道路",
         {BICYCLE_PROHIBITED: "規制中（自転車も通れない）", BICYCLE_EXCEPTED: "規制中（自転車は徐行で通れる）"},
-        RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA, default_level="exclude"),
+        RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.TRAFFIC_CLOSURE: RegulationSpec(
-        "通行止め", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA,
-        default_level="exclude"),
+        "通行止め", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.ONE_WAY: RegulationSpec(
         "一方通行", {BICYCLE_PROHIBITED: "規制中（自転車もこの向きに通れない）"}, RegulationPlace.EDGE, directed=True,
-        shapes=frozenset({RegulationShape.LINE}), default_level="exclude"),
+        shapes=frozenset({RegulationShape.LINE})),
     RegulationKind.RAILWAY_CROSSING_CLOSURE: RegulationSpec(
         "踏切の車両通行禁止", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False,
-        shapes=frozenset({RegulationShape.POINT, *_LINE_AREA}), default_level="exclude"),
+        shapes=frozenset({RegulationShape.POINT, *_LINE_AREA})),
     RegulationKind.SLOW_PLACE: RegulationSpec(
         "徐行場所", {BICYCLE_PROHIBITED: "規制中（自転車も徐行する）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.TURN_PROHIBITION: RegulationSpec(
         "指定方向外進行禁止", {}, RegulationPlace.TURN, directed=True, shapes=frozenset({RegulationShape.POINT}),
-        default_level="pass", initially_shown=False),
+        initially_shown=False),
     RegulationKind.STOP: RegulationSpec(
-        "一時停止", {}, RegulationPlace.EDGE_END, directed=True, shapes=frozenset({RegulationShape.POINT}), stop_event="stop"),
+        "一時停止", {}, RegulationPlace.EDGE_END, directed=True, shapes=frozenset({RegulationShape.POINT})),
 }
 #: 区間に当たり、区分の材料を持つ種類。
 EDGE_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(
@@ -160,12 +145,9 @@ EDGE_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(
 #: 区間に当たる種類のうち、区間の片方の向きにだけ効く種類。ほかの区間の種類は両向きに効く。
 DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset(
     kind for kind in EDGE_REGULATION_KINDS if REGULATION_SPECS[kind].directed)
-#: 曲がる所に当たる種類。区間の材料を持たず、探索がその曲がりを通らない。
+#: 曲がる所に当たる種類。区間の材料を持たず、地図は曲がる所の標識で描く。
 TURN_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(
     kind for kind, spec in REGULATION_SPECS.items() if spec.place is RegulationPlace.TURN)
-#: 区間の終わりに当たる種類 → 当たりを数える止まる出来事の停止要因。
-END_REGULATION_STOPS: dict[RegulationKind, str] = {
-    kind: spec.stop_event for kind, spec in REGULATION_SPECS.items() if spec.stop_event is not None}
 #: 道路網の配列が持つ、種類ごとの材料の語彙（0は値なし）。
 REGULATION_VOCABS: dict[RegulationKind, tuple[str | None, ...]] = {
     kind: (None, *REGULATION_SPECS[kind].values) for kind in EDGE_REGULATION_KINDS}

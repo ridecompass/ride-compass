@@ -20,7 +20,6 @@ from app.domain.stop_events import (
     event_seconds_parameter_id,
     event_share_parameter_id,
 )
-from app.domain.traffic_regulation import END_REGULATION_STOPS
 from app.domain.tuning import Tuning
 
 #: 交差点（分かれ道）とみなす、ノードに集まる道の本数（`road_nodes.branch_count`）の下限。
@@ -119,18 +118,12 @@ STOP_POI_KINDS: frozenset[str] = frozenset(get_args(_StopPoiKind))
 #   両方の書かれ方があり、どちらも同じ「止まる信号」のため`signal`へまとめる
 #   （分けずにまとめないと、押しボタン式・歩車分離の信号が横断歩道に紛れる）
 # - `crossing`のうち信号を伴わないものだけが`crossing`（ほぼ停止要因にならない）
-# - `give_way`は`stop`へ畳む（実データ上ほぼ存在せず、一時停止と重みを分ける意味が無い）。一時停止は規制の当たりで数えるので、
-#   どちらの点も数えない（`EDGE_COUNT_KINDS`）
+# - `give_way`は`stop`へ畳む（実データ上ほぼ存在せず、一時停止と重みを分ける意味が無い）
 # - 踏切は車道用（`level_crossing`）と歩道・自転車道用（`railway_crossing`）を`level_crossing`へ
 #   まとめる（自転車にとってはどちらも同じ「線路を渡る点」）
 # - 車止め（`barrier`）と減速構造（`traffic_calming`）は`barrier`へまとめる（どちらも
 #   「構造物のせいで止まる・大きく減速する」点で、重みを分ける根拠がまだ無い）
 POI_COUNT_KINDS: dict[str, str] = {kind.name: kind.label for kind in STOP_EVENT_KINDS if kind.group == "stop"}
-
-#: 道の点（`node_kinds`）で数える停止要因（`edge_counts`の件数列を持つ種別）。規制の当たりで数える停止要因
-#: （`domain/traffic_regulation.py: END_REGULATION_STOPS`）は法規の正本が規制にあるので、道の点では数えない。
-EDGE_COUNT_KINDS: dict[str, str] = {
-    kind: label for kind, label in POI_COUNT_KINDS.items() if kind not in END_REGULATION_STOPS.values()}
 
 #: 取込時の種別 → 数える種別（`POI_COUNT_KINDS`のキー）。畳み方は上の説明のとおり。
 #: 数える側・地図へ出す側とも、この表と信号の読み替えは`count_kind_sql`・`stop_kind_sql`
@@ -148,11 +141,11 @@ COUNT_KIND_OF: dict[_StopPoiKind, str] = {
 
 # 表に無い種別は数えられず、その種別の点は地図に出るのに停止回数へ入らない。
 _UNFOLDED_STOP_KINDS = sorted(STOP_POI_KINDS - COUNT_KIND_OF.keys())
-_UNKNOWN_COUNT_KINDS = sorted((set(COUNT_KIND_OF.values()) | set(END_REGULATION_STOPS.values())) - POI_COUNT_KINDS.keys())
+_UNKNOWN_COUNT_KINDS = sorted(set(COUNT_KIND_OF.values()) - POI_COUNT_KINDS.keys())
 if _UNFOLDED_STOP_KINDS or _UNKNOWN_COUNT_KINDS:
     raise RuntimeError(
         f"`COUNT_KIND_OF`の欠け: 畳み先の無い種別 {_UNFOLDED_STOP_KINDS}・"
-        f"`POI_COUNT_KINDS`に無い畳み先・規制で数える種別 {_UNKNOWN_COUNT_KINDS}")
+        f"`POI_COUNT_KINDS`に無い畳み先 {_UNKNOWN_COUNT_KINDS}")
 
 def stop_parameter_subjects() -> dict[str, tuple[str, ...]]:
     """停止要因の較正値（割合・待ち）のid → 数える種別の名前。管理画面が較正値の名前へ添える。"""
@@ -472,13 +465,11 @@ SIGNAL_COUNT_KIND = COUNT_KIND_OF[SIGNAL_KIND]
 
 
 def count_kind_sql(alias: str, signal_place: str) -> str:
-    """`node_kinds`の別名`alias`の行を、道の点で数える種別（`EDGE_COUNT_KINDS`のキー）へ畳むSQL式。`signal_place`は
-    `stop_kind_sql`と同じ。
+    """`node_kinds`の別名`alias`の行を、数える種別（`POI_COUNT_KINDS`のキー）へ畳むSQL式。`signal_place`は`stop_kind_sql`と同じ。
 
-    道の点で数えない行（補給休憩・ただの交差点・規制で数える停止要因の点）はNULL。
+    停止要因でない行（補給休憩・ただの交差点）はNULL。
     """
-    return kind_map_sql(stop_kind_sql(alias, signal_place),
-                        {kind: counted for kind, counted in COUNT_KIND_OF.items() if counted in EDGE_COUNT_KINDS})
+    return kind_map_sql(stop_kind_sql(alias, signal_place), COUNT_KIND_OF)
 
 
 def _values_clause(rules: tuple[tuple[str, str, str, int], ...]) -> str:

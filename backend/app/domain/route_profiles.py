@@ -7,8 +7,6 @@
 読む側（画面・生成）は、ひな形の名を今の軸と行に照らし直さない。
 """
 
-from collections.abc import Mapping
-
 from pydantic import Field, model_validator
 
 from app.domain.cost_axes import CostAxisDefinitions, cost_axis_ids
@@ -55,14 +53,8 @@ class RouteProfiles(StrictModel):
 EMPTY_ROUTE_PROFILES = RouteProfiles(profiles=[])
 
 
-def _row_levels(road_classes: RoadClassDefinitions) -> dict[str, tuple[AvoidanceLevel, ...]]:
-    """道の段の行の鍵 → 選べる段。"""
-    return {row.key: row.levels for row in avoidance_rows(road_classes)}
-
-
-def _unknown_rows(road_avoidance: Mapping[str, AvoidanceLevel], rows: Mapping[str, tuple[AvoidanceLevel, ...]]) -> list[str]:
-    """`road_avoidance`のうち、行`rows`に無い鍵と、行の選べる段でない段の鍵。"""
-    return sorted(key for key, level in road_avoidance.items() if level not in rows.get(key, ()))
+def _row_keys(road_classes: RoadClassDefinitions) -> set[str]:
+    return {row.key for row in avoidance_rows(road_classes)}
 
 
 def missing_references(
@@ -70,16 +62,16 @@ def missing_references(
 ) -> list[str]:
     """今の費用の軸`cost_axes`と道の段の行（`road_classes`から導く）に無い名を指す設定を、ひな形の名前つきで並べる
     （無ければ空）。管理APIの書き込みと起動時の読み込みの両方が通す。"""
-    rows = _row_levels(road_classes)
+    rows = _row_keys(road_classes)
     problems = []
     for profile in profiles.profiles:
         try:
             profile.cost_preference.check_cost_axis_ids(cost_axes)
         except ValueError as error:
             problems.append(f"{profile.name}: {error}")
-        unknown_rows = _unknown_rows(profile.road_avoidance, rows)
+        unknown_rows = sorted(set(profile.road_avoidance) - rows)
         if unknown_rows:
-            problems.append(f"{profile.name}: 道の段の行に無い鍵か、行で選べない段 {unknown_rows}")
+            problems.append(f"{profile.name}: 道の段の行に無い鍵 {unknown_rows}")
     return problems
 
 
@@ -102,16 +94,16 @@ def without_missing_axes(profiles: RouteProfiles, cost_axes: CostAxisDefinitions
 
 
 def without_missing_rows(profiles: RouteProfiles, road_classes: RoadClassDefinitions) -> tuple[RouteProfiles, list[str]]:
-    """道の段の行（`road_classes`から導く）に無い鍵と、行で選べない段を外したひな形と、外した設定（ひな形の名前つき）。"""
-    rows = _row_levels(road_classes)
+    """道の段の行（`road_classes`から導く）に無い鍵の段を外したひな形と、外した設定（ひな形の名前つき）。"""
+    rows = _row_keys(road_classes)
     removed = []
     kept = []
     for profile in profiles.profiles:
-        gone = _unknown_rows(profile.road_avoidance, rows)
+        gone = sorted(set(profile.road_avoidance) - rows)
         if gone:
             removed.append(f"{profile.name}: 道の段の行 {gone}")
         kept.append(profile.model_copy(update={
-            "road_avoidance": {key: level for key, level in profile.road_avoidance.items() if key not in gone}}))
+            "road_avoidance": {key: level for key, level in profile.road_avoidance.items() if key in rows}}))
     return RouteProfiles(profiles=kept), removed
 
 

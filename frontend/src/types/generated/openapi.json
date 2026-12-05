@@ -2482,21 +2482,6 @@
             ],
             "title": "Default"
           },
-          "levels": {
-            "items": {
-              "type": "string",
-              "enum": [
-                "pass",
-                "slight_prefer",
-                "prefer",
-                "slight_avoid",
-                "avoid",
-                "exclude"
-              ]
-            },
-            "type": "array",
-            "title": "Levels"
-          },
           "selectable": {
             "type": "boolean",
             "title": "Selectable"
@@ -2512,7 +2497,6 @@
           "label",
           "description",
           "default",
-          "levels",
           "selectable"
         ],
         "title": "AvoidanceRowView"
@@ -6824,10 +6808,6 @@
             "type": "array",
             "title": "Avoidance Stretches"
           },
-          "regulation_margin": {
-            "type": "boolean",
-            "title": "Regulation Margin"
-          },
           "lens_seconds_per_km": {
             "anyOf": [
               {
@@ -6860,7 +6840,6 @@
           "penalty",
           "road_classes",
           "avoidance_stretches",
-          "regulation_margin",
           "lens_seconds_per_km"
         ],
         "title": "RouteSegmentDetail"

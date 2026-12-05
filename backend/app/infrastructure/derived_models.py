@@ -50,7 +50,7 @@ from app.domain.address_area import ADDRESS_AREA_LEVELS, BLOCK_KINDS
 from app.domain.landcover import PERCENT_CLASSES, landcover_key
 from app.domain.material_sql import sql_literals
 from app.domain.stop_place import BRAND_CHAIN_PREFIX, StopPlaceGroup
-from app.domain.traffic import DIRECTIONS, EDGE_COUNT_KINDS, NODE_KINDS, poi_count_column
+from app.domain.traffic import DIRECTIONS, NODE_KINDS, POI_COUNT_KINDS, poi_count_column
 from app.domain.traffic_regulation import (
     DAY_CODES,
     MINUTES_PER_DAY,
@@ -61,7 +61,7 @@ from app.domain.traffic_regulation import (
 #: 数えた値は負にならない。0は数えた結果の「1つも無い」。
 #: 件数は小数を持つ——区間の端に乗るものは前後の区間が0.5ずつ持つ（`batch/derive_counts.py`）。
 _COUNT_COLUMNS = ("intersection_count",) + tuple(
-    poi_count_column(kind) for kind in sorted(EDGE_COUNT_KINDS))
+    poi_count_column(kind) for kind in sorted(POI_COUNT_KINDS))
 
 #: 土地被覆の割合の列。クラスが1つ増えてもここは変わらない。
 _LANDCOVER_COLUMNS = tuple(
@@ -123,6 +123,7 @@ class _Counts:
     intersection_count: Mapped[float] = mapped_column(REAL, nullable=False)
     poi_signal: Mapped[float] = mapped_column(REAL, nullable=False)
     poi_crossing: Mapped[float] = mapped_column(REAL, nullable=False)
+    poi_stop: Mapped[float] = mapped_column(REAL, nullable=False)
     poi_level_crossing: Mapped[float] = mapped_column(REAL, nullable=False)
     poi_barrier: Mapped[float] = mapped_column(REAL, nullable=False)
 

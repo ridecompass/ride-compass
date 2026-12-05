@@ -8,6 +8,9 @@
 
 材料は道の向き（形の始点から終点）に走った値にそろえる（`domain/road_network_build.py: along_way`）。区間の値は、区間の一番若い
 行（順方向の行。逆向きにしか走れない一方通行は逆向きの行）を読む。
+
+通れる道・辿れる向きは、OSM の決まりに交通規制（JARTIC）の決まりも重ねて決める。生成は交通規制を読まないので、地図が通れないとする
+道を通ることがある。
 """
 
 import re
@@ -42,7 +45,7 @@ from app.domain.turn_signs import draws_turn_signs, turn_sign_features
 from app.domain.traffic_regulation import REGULATION_VOCABS, RegulationKind
 
 
-#: 路面タイルが、一方通行の道に生成が辿れる向きを載せるプロパティと、その値（形の始点から終点の向きだけか、逆向きだけか）。
+#: 路面タイルが、一方通行の道に地図が辿れるとする向きを載せるプロパティと、その値（形の始点から終点の向きだけか、逆向きだけか）。
 #: 地図の線の層のid（英小文字・数字・`_`）と重ならないよう`-`を含める。
 ONE_WAY_PROPERTY = "one-way"
 ONE_WAY_ALONG = "along"
@@ -201,8 +204,8 @@ def feature_lines(network: RoadNetwork, features: MapFeatures) -> np.ndarray:
 
 
 def routable(network: RoadNetwork, edges: MapFeatures, at: datetime | None) -> np.ndarray:
-    """区間ごとのフィーチャー`edges`ごとに、時刻`at`（Noneは時刻で変わらない規制だけ）に生成が通りうるか——路面タイルが通れない道の
-    印を描かない（`road_layer_columns`の`HARD_FILTER_PROPERTY`が値を持たない）か。レンズと押した道は、生成が通らない区間の値を出さない
+    """区間ごとのフィーチャー`edges`ごとに、時刻`at`（Noneは時刻で変わらない規制だけ）に地図が通れるとするか——路面タイルが通れない道の
+    印を描かない（`road_layer_columns`の`HARD_FILTER_PROPERTY`が値を持たない）か。レンズと押した道は、地図が通れないとする区間の値を出さない
     （路面タイルは通れない道の印を描くので絞らない）。"""
     materials = feature_materials(network, edges.keys, edges.shape_rows)
     n = len(materials)
@@ -211,8 +214,8 @@ def routable(network: RoadNetwork, edges: MapFeatures, at: datetime | None) -> n
 
 
 def routable_feature_of(network: RoadNetwork, key: str, at: datetime | None) -> MapFeatures | None:
-    """鍵`key`（`feature_key_of`）の区間をつないだフィーチャー。鍵の形が違うか、範囲の区間が1つでも配列に無いか時刻`at`に生成が
-    通らない（`routable`）なら None（範囲の区間をつないで、鍵と同じ範囲のフィーチャー1つにならない）。"""
+    """鍵`key`（`feature_key_of`）の区間をつないだフィーチャー。鍵の形が違うか、範囲の区間が1つでも配列に無いか時刻`at`に地図が
+    通れないとする（`routable`）なら None（範囲の区間をつないで、鍵と同じ範囲のフィーチャー1つにならない）。"""
     parsed = parse_feature_key(key)
     if parsed is None:
         return None
@@ -276,8 +279,8 @@ def _regulation_at(network: RoadNetwork, rows: np.ndarray, columns: dict[Regulat
 
 @dataclass(frozen=True)
 class TravelRows:
-    """フィーチャーごとの、生成が辿れる有向の行の数え。道路網は物理で辿れる向きの行を持ち、そのうち向きの通行禁止が自転車も塞ぐ行は、
-    生成が辿らないので辿れる行に数えない（`travel_rows`）。"""
+    """フィーチャーごとの、地図が辿れるとする有向の行の数え。道路網は物理で辿れる向きの行を持ち、そのうち向きの通行禁止が自転車も塞ぐ行は、
+    地図が辿れないとするので辿れる行に数えない（`travel_rows`）。"""
 
     #: 辿れる行のうち順方向（形の始点から終点）の行の数。
     along: np.ndarray
@@ -290,7 +293,7 @@ class TravelRows:
     closed: np.ndarray
 
     def directions(self) -> tuple[np.ndarray, np.ndarray]:
-        """生成が形の順（始点から終点）に辿れるか・逆に辿れるか（どれかの区間がその向きに辿れれば真）。上下線の片側のように
+        """地図が形の順（始点から終点）に辿れるか・逆に辿れるか（どれかの区間がその向きに辿れれば真）。上下線の片側のように
         一方通行の材料が偽の道も、辿れる向きだけが真になる。"""
         return self.along > 0, self.along < self.open
 
@@ -333,8 +336,8 @@ def materials_at(materials: FeatureMaterials, travel: TravelRows) -> FeatureMate
 
 
 def _one_way(travel: TravelRows, oneway: MaterialColumn, filtered: np.ndarray) -> CategoricalColumn:
-    """区間ごとに、生成が辿れる向き（辿れる行が順方向の行だけなら`ONE_WAY_ALONG`、逆向きだけなら`ONE_WAY_AGAINST`）。
-    一方通行の材料`oneway`が真の区間だけに付け（上下線の片側は材料が偽）、0次ハードフィルタの区間（`filtered`。生成が辿らない）
+    """区間ごとに、地図が辿れるとする向き（辿れる行が順方向の行だけなら`ONE_WAY_ALONG`、逆向きだけなら`ONE_WAY_AGAINST`）。
+    一方通行の材料`oneway`が真の区間だけに付け（上下線の片側は材料が偽）、0次ハードフィルタの区間（`filtered`。地図が辿れないとする）
     には付けない。"""
     one_way = (np.asarray(oneway) == 1) & ~filtered & (travel.open > 0)
     codes = np.where(one_way & (travel.along == travel.open), 1,
@@ -365,7 +368,7 @@ def road_layer_columns(network: RoadNetwork, edges: MapFeatures, definitions: Ro
                        materials: FeatureMaterials, travel: TravelRows) -> dict[str, CategoricalColumn]:
     """区間ごとのフィーチャー`edges`（材料`materials`は`feature_materials`、辿れる行`travel`は`travel_rows`の時刻`at`のもの）の、
     地図の線の層のid（`domain/road_classes.py: layer_columns`）と当たる0次ハードフィルタの名前（`domain/hard_filters.py:
-    HARD_FILTER_PROPERTY`）と徐行の区分（`domain/legal_rules.py: SLOW_ZONE_KEY`）と生成が辿れる向き（`ONE_WAY_PROPERTY`）と
+    HARD_FILTER_PROPERTY`）と徐行の区分（`domain/legal_rules.py: SLOW_ZONE_KEY`）と地図が辿れるとする向き（`ONE_WAY_PROPERTY`）と
     道の種別（`HIGHWAY_PROPERTY`）→区間ごとの値の列。時刻`at`を渡すと、規制の当たる区間の区分と0次ハードフィルタと辿れる向きは
     その時刻に効く規制で決める（渡さなければ、時刻で変わらない規制だけが効く）。区分は一方通行の材料の一日中の値で決め、時刻の値は
     辿れる向きにだけ使う。物理で辿れる向きを全部塞がれた区間は、塞ぐ向きの通行禁止を0次ハードフィルタの名前に

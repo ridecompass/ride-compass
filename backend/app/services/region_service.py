@@ -121,7 +121,7 @@ class RegionService:
 
     async def get_road_surface_tile(self, z: int, x: int, y: int, frame: str | None, time_frames: TimeFrameService) -> bytes:
         """地図の道の線のタイル。フィーチャーごとの地図の線の層の値と曲がる所の禁止の標識（`domain/road_features.py: road_surface_tile`）を焼く。路面タイルのコマの印`frame`を
-        渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタと生成が辿れる向きをそのコマの始まりの時刻に効く規制で焼き、持ちはタイルが
+        渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタと地図が辿れるとする向きをそのコマの始まりの時刻に効く規制で焼き、持ちはタイルが
         描く道の規制の効き方（`domain/road_features.py: drawn_regulation_variant`）で分ける。今の一覧に無い印は投げる。"""
         definitions = current_model_settings().road_classes
         # 規制のコマ・規制の効き方・タイルの値が同じ世代を読むよう、道路網はここで1回だけ読む（ディスクの置き場なので、
@@ -237,7 +237,7 @@ class RegionService:
 
 def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: float, definitions: RoadClassDefinitions,
               at: datetime | None) -> list[tuple[int, RoadAt]]:
-    """押した所に近い、ズーム`z`の生成が通りうるフィーチャー（近い順、最大`ROADS_AT_LIMIT`本）の道の番号と、道の名前の無い答え。
+    """押した所に近い、ズーム`z`の地図が通れるとするフィーチャー（近い順、最大`ROADS_AT_LIMIT`本）の道の番号と、道の名前の無い答え。
     フィーチャーは、載せる材料と辿れる向きと地図の線の層の値（時刻`at`。路面タイルと同じ値）が全部同じ隣り合う区間をつなぐ。
     押した所によらず同じ線になるよう、道の全区間からつなぐ。線はタイルで切らない全体（経度, 緯度）。イベントループの外で呼ぶ。"""
     reach = degrees_covering_m(radius_m)
@@ -275,7 +275,7 @@ class RoadInspectorService:
         road_surface_frame: str | None, wind: bool, speed_kmh: float, cost_preference: CostPreference, settings: ModelSettings,
     ) -> RoadInspection | None:
         """押したフィーチャー`feature_key`の道が見つからないか、鍵の形が違う・区間が配列に無い・路面タイルのコマの印
-        `road_surface_frame`（省略すると時刻で変わらない規制だけ）の時刻に生成が通らない区間を含めば
+        `road_surface_frame`（省略すると時刻で変わらない規制だけ）の時刻に地図が通れないとする区間を含めば
         （`domain/road_features.py: routable_feature_of`）None。路面タイルのコマの印が今の一覧に無ければ投げる。"""
         parsed = parse_feature_key(feature_key)
         road = None if parsed is None else await self._region_service.inspected_road(parsed[0])

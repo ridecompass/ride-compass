@@ -14,20 +14,17 @@ from app.domain.display_palette import (
     ordered_ends_phrase,
 )
 from app.domain.cost_preference import multiplier_label
-from app.domain.hard_filters import HARD_FILTER_PROPERTY
-from app.domain.legal_rules import PROHIBITED_RULES, SLOW_ZONE_KEY
+from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.road_avoidance import (
     AVOIDANCE_LEVEL_NAMES,
     AVOIDANCE_LEVELS,
     AvoidanceLevel,
-    AvoidanceRow,
     avoidance_rows,
     level_multipliers,
 )
 from app.domain.tuning import Tuning
 from app.domain.map_display import LEGAL_RESTRICTION_LABEL, LEGAL_RESTRICTION_LAYER_ID
 from app.domain.road_classes import (
-    REGULATION_ZONE_KEYS,
     RoadClassDefinitions,
     by_sort_order,
     published_map_layers,
@@ -79,9 +76,8 @@ class AvoidanceSectionView(StrictModel):
 
 
 class AvoidanceRowView(StrictModel):
-    """道路タブの1行。`key`は要求の段の鍵（`domain/road_avoidance.py: AvoidanceRow.key`）。`section`・`class_key`は、行に当たる道を
-    路面タイルから引く鍵（プロパティ名とその値）で、管理DBの分け方の行では見出し（分け方）の鍵と区分の鍵（地図の線の層の値）、
-    法の決まりの行では決まりを載せるプロパティと決まりの名前。"""
+    """道路タブの1行。`key`は`<section>.<class_key>`。`section`・`class_key`は、行に当たる道を路面タイルから引く鍵（プロパティ名と
+    その値）で、選べる行では見出し（分け方）の鍵と区分の鍵（地図の線の層の値）。"""
 
     key: str
     section: str
@@ -91,8 +87,6 @@ class AvoidanceRowView(StrictModel):
     label: str
     description: str
     default: AvoidanceLevel
-    #: 選べる段（並びは`RoadAvoidanceView.levels`の並び）。
-    levels: list[AvoidanceLevel]
     #: 選べない行（0次ハードフィルタ。いつも`default`の段で、要求の段を読まない）か。
     selectable: bool
 
@@ -102,7 +96,7 @@ class RoadAvoidanceView(StrictModel):
     levels: list[AvoidanceLevelView]
     #: 行の見出し。並びは行の並び（法の決まりの行が先で、管理DBの分け方は地図の線の層の並び）。行の無い見出しは出さない。
     sections: list[AvoidanceSectionView]
-    #: 法の決まりの行（選べない0次ハードフィルタの行、徐行の行、交通規制の行）が先で、管理DBの分け方の行が続く。
+    #: 法の決まりの行（選べない0次ハードフィルタの行）が先で、管理DBの分け方の行が続く。
     rows: list[AvoidanceRowView]
 
 
@@ -149,17 +143,8 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
         )
     avoidance = avoidance_rows(definitions)
 
-    def heading(classification_key: str) -> str:
-        """行の見出し。徐行と交通規制の区分は法の決まりなので、0次ハードフィルタの行と同じ見出しに入る。"""
-        legal = classification_key == SLOW_ZONE_KEY or classification_key in REGULATION_ZONE_KEYS
-        return LEGAL_RESTRICTION_LAYER_ID if legal else classification_key
-
-    def section(row: AvoidanceRow) -> str:
-        """路面タイルで行に当たる道を引くプロパティ。路面タイルは道の当たる通行禁止の名前を`HARD_FILTER_PROPERTY`に焼く。"""
-        return HARD_FILTER_PROPERTY if row.classification_key in REGULATION_ZONE_KEYS else row.classification_key
-
     multipliers = level_multipliers(tuning)
-    # 0次ハードフィルタの行。
+    # 0次ハードフィルタの行。路面タイルは道の当たるフィルタの名前を`HARD_FILTER_PROPERTY`に焼く。
     fixed = [
         AvoidanceRowView(
             key=f"{HARD_FILTER_PROPERTY}.{name}",
@@ -169,22 +154,19 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             label=spec.label,
             description=spec.description,
             default="exclude",
-            levels=["exclude"],
             selectable=False,
         )
-        for name, spec in PROHIBITED_RULES.items()
-        if spec.regulation is None
+        for name, spec in ALWAYS_EXCLUDED_RULES.items()
     ]
     rows = fixed + [
         AvoidanceRowView(
             key=row.key,
-            section=section(row),
+            section=row.classification_key,
             class_key=row.class_key,
-            heading=heading(row.classification_key),
+            heading=row.classification_key,
             label=row.road_class.label,
             description=row.road_class.description,
             default=row.default_level,
-            levels=sorted(row.levels, key=multipliers.__getitem__),
             selectable=True,
         )
         for row in avoidance
@@ -206,8 +188,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             sections=[
                 AvoidanceSectionView(key=LEGAL_RESTRICTION_LAYER_ID, label=LEGAL_RESTRICTION_LABEL),
                 *(AvoidanceSectionView(key=key, label=definitions.classifications[key].label)
-                  for key in dict.fromkeys(heading(row.classification_key) for row in avoidance)
-                  if key != LEGAL_RESTRICTION_LAYER_ID),
+                  for key in dict.fromkeys(row.classification_key for row in avoidance)),
             ],
             rows=rows,
         ),

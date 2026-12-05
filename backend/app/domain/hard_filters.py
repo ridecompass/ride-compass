@@ -3,8 +3,8 @@
 費用の計算には登場させず、ルーティンググラフから除外する判定だけを担う。
 フィルタは法の決まりの通行禁止（`domain/legal_rules.py: PROHIBITED_RULES`）と向きの通行禁止
 （`domain/legal_rules.py: DIRECTED_PROHIBITED_RULES`）のうち、交通規制の種類に当たらない決まりで、いつも効き、要求で切れない。
-交通規制の種類に当たる決まりは、道路タブの段で効く（`domain/road_classes.py: REGULATION_ZONES`）。地図の縞と一方通行の山形は、
-全部の決まりを載せる（`hard_filter_column`・`directed_filter_column`）。
+交通規制の種類に当たる決まりは探索が読まず、地図の縞と一方通行の山形だけが全部の決まりを載せる（`hard_filter_column`・
+`directed_filter_column`）。
 判定（`compute_search_exclusion`）は宣言をループするため、決まりを足しても判定側は無変更で反映される。条件は道の区分と同じ形
 （`domain/road_conditions.py`）で事実の列に当てる。道の区分ごとの避け方（`domain/road_avoidance.py`）も同じ判定で、除く区間と
 避け方の倍率を掛ける区間に分ける。

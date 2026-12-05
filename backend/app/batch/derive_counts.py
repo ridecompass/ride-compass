@@ -18,7 +18,7 @@ from app.infrastructure.source_models import (
 from app.domain.traffic import (
     INTERSECTION_DEGREE_THRESHOLD,
     PLACE_SHARE_PER_END,
-    EDGE_COUNT_KINDS,
+    POI_COUNT_KINDS,
     SIGNAL_COUNT_KIND,
     count_kind_sql,
     place_count_sql,
@@ -57,9 +57,9 @@ JOIN {WAYS_SOURCE_SQL} w ON w.geom && s.geom AND ST_Intersects(w.geom, s.geom)
 JOIN road_edges e ON e.osm_way_id = w.osm_way_id AND ST_Intersects(e.geom, s.geom)
 """
 
-#: 停止要因の件数の列。種別は`EDGE_COUNT_KINDS`から導く——ここで並べると、種別を足したときに
+#: 停止要因の件数の列。種別は`POI_COUNT_KINDS`から導く——ここで並べると、種別を足したときに
 #: 材料とタイルの列は増えるのにこの段が数えず、新しい列が0のまま残る。
-_STOP_COLUMNS = {kind: poi_count_column(kind) for kind in EDGE_COUNT_KINDS}
+_STOP_COLUMNS = {kind: poi_count_column(kind) for kind in POI_COUNT_KINDS}
 
 #: 区間の両端のノード（区間1本につき2行）。
 _EDGE_ENDS = """ends AS (

@@ -298,7 +298,7 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 拡大を促す文を出す。
 
 **自転車の通行規制**（層`mapDisplay.legalRestriction.layerId`）: 路面タイルが焼く0次ハードフィルタの名前を持つ道に赤白の縞を、
-生成が辿れる向きを持つ道に薄い青の帯と、その向きを指す白の山形を、徐行の区分の道（路面タイルの`slow-zone`）に黄の帯と道を横切る
+地図が辿れるとする向きを持つ道に薄い青の帯と、その向きを指す白の山形を、徐行の区分の道（路面タイルの`slow-zone`）に黄の帯と道を横切る
 濃い二本線を、道の線に沿って繰り返す絵（`line-pattern`）で重ねる
 （`features/map/scene/groups/roadLines.ts`・絵は`features/map/layers/legalRestrictionPatterns.ts`）。路面タイルが焼く曲がる所の禁止の標識の点
 （`mapDisplay.legalRestriction.turnSignProperty`の通れる向きの組と、`turnSignBearingProperty`の入る向き）には、組ごとの青い丸に白い矢印の絵（組の全部と通れる向きは`turnSignValues`から作る）を、入る向きに

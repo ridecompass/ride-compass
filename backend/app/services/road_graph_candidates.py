@@ -59,7 +59,6 @@ from app.services.road_graph_context import (
     slice_row_of,
     network_row_of,
     lean_edge,
-    turn_costs_along,
     reverse_edge_index,
 )
 
@@ -106,7 +105,7 @@ def _row_reads(
     for (leg_index, time_bin), indices in groups.items():
         group_rows = np.array([rows[i] for i in indices], dtype=np.int64)
         leg = context.legs[leg_index]
-        values = context.composer.values_at_rows(group_rows, leg.bin_times[time_bin], leg.judgement)
+        values = context.composer.values_at_rows(group_rows, leg.bin_times[time_bin])
         reads.append(_RowRead(values, indices, group_rows))
     return reads
 
@@ -167,9 +166,7 @@ def _trace(
     turn_kickoffs = transition_values_along(context.turn_structure.turn_kickoffs, entries)
     passages = route_passages(context.legs, turn_waits, path, leg_of_edge)
     turn_search = [wait + penalty for wait, penalty in zip(turn_waits, penalties, strict=True)]
-    # 段を効かせる禁止の曲がりの分は、探索の遷移の費用と同じく曲がりの費用へ足す。
-    cost = route_cost(passages, turn_search, turn_kickoffs, context.composer) + float(
-        turn_costs_along(context, path, leg_of_edge).sum())
+    cost = route_cost(passages, turn_search, turn_kickoffs, context.composer)
     return _Traced(edges_in_path, path, leg_of_edge, waypoint_offsets, rows, entries, turn_kickoffs,
                    sum(penalties), passages, cost)
 
@@ -204,17 +201,10 @@ def _build_best_candidate(
     chosen = _trace(context, edges_in_path, path, traced.leg_of_edge, traced.waypoint_offsets)
     elevation_by_edge = _elevation_by_edge(context, edges_in_path, path)
     reversed_path = _reverse_traced_edges(path, context) if traced.reversible else None
-    # 逆回りはレグを振り直し、曲がる向きも逆になるので、順回りで通れる区間・曲がりが、逆回りでは交通規制で通れないことがある。
-    # 通れない区間（無限大の所要で時刻をたどれない）か「通らない」の禁止の曲がりを含む逆回りは作らない。
-    reverse_legs = reverse_leg_assignment(traced.leg_of_edge)
-    if reversed_path is not None and (not all(
-        np.isfinite(context.legs[leg].cost_lazy[index]) for index, leg in zip(reversed_path[1], reverse_legs, strict=True)
-    ) or np.isinf(turn_costs_along(context, reversed_path[1], reverse_legs)).any()):
-        reversed_path = None
     if reversed_path is not None:
         reverse_edges, reverse_path = reversed_path
         reverse = _trace(
-            context, reverse_edges, reverse_path, reverse_legs,
+            context, reverse_edges, reverse_path, reverse_leg_assignment(traced.leg_of_edge),
             # 逆に回ると、経由地より前の区間は経由地より後の区間になる。
             [len(path) - offset for offset in traced.waypoint_offsets],
         )
@@ -353,8 +343,7 @@ def _build_segment_details(
                 preferred_seconds=preferred_seconds,
                 avoided_seconds=avoided_seconds,
                 deciding_row=deciding_row,
-                road_classes=road_classes.values_at(row, judgement := context.legs[orientation.leg_of_edge[index]].judgement),
-                regulation_margin=judgement is not None and judgement.timed_at(row),
+                road_classes=road_classes.values_at(row),
             )
         )
 

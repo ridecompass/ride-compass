@@ -43,8 +43,8 @@ from app.domain.traffic_regulation import RegulationKind
 from app.infrastructure.source_models import REGULATION_KIND_CODES
 from app.domain.geo import COORDINATE_UNITS_PER_DEGREE, to_degrees
 from app.domain.road_network_build import per_km
-from app.domain.road_network import RoadNetwork, edge_row_of, edge_shape
-from app.domain.traffic import highway_rank, poi_density_material_id
+from app.domain.road_network import RoadNetwork, edge_shape
+from app.domain.traffic import highway_rank
 from app.infrastructure import road_network_assembly, road_network_store
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from tests.conftest import on_test_db, postgis_database_url, raw_connection
@@ -336,7 +336,7 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
 async def test_only_a_one_way_regulation_all_day_for_bicycles_makes_the_one_way_material(road_graph_engine, hours, one_way):
     """OSM では両方向の道500に、一日中普通自転車も対象の一方通行が当たると、地図の一方通行の材料はその区間の両向きの行で一方通行に
     なる（地図は区間ごとに1つの値を出す）。時間帯のある一方通行は、材料を変えない（時刻を選んだ地図が、効く時刻だけ一方通行にする）。
-    どちらも区間は両向きの行を持つ（探索は時間帯ごとに、規制が効く向きの行を外す）。規制の当たらない道は両方向のまま。"""
+    どちらも区間は両向きの行を持つ（探索は交通規制を読まず、両向きを通る）。規制の当たらない道は両方向のまま。"""
     await _derive(regulations=[SourceRecord(
         natural_key="one_way", geom_wkb=shapely.to_wkb(LineString([_NODES[2], _NODES[6]])),
         attrs={"共通規制種別コード": next(c for c, kind in REGULATION_KIND_CODES.items() if kind is RegulationKind.ONE_WAY),
@@ -349,36 +349,6 @@ async def test_only_a_one_way_regulation_all_day_for_bicycles_makes_the_one_way_
     assert {(int(way), bool(forward)): float(value) for way, forward, value
             in zip(network.edge_way_id, network.edge_forward, oneway) if way in (100, 500)} == {
         (100, True): 0.0, (100, False): 0.0, (500, True): one_way, (500, False): one_way}
-
-
-@on_test_db
-@pytest.mark.parametrize(("conditions", "signs", "counted"), [
-    ({}, 1, True),
-    # 同じ入口に2件当たっても、止まるのは1回。
-    ({}, 2, True),
-    # 時間帯のある一時停止も、止まる側に倒して数える。
-    ({"規制時間1_開始": "800", "規制時間1_終了": "2000"}, 1, True),
-    # 区分 D の自転車を除く一時停止は数えない。
-    ({"除外車両コード1_D": "100"}, 1, False),
-])
-async def test_a_stop_sign_regulation_counts_on_the_entry_toward_the_junction(road_graph_engine, conditions, signs, counted):
-    """道500の上の、ノード2（道100と交わる分かれ道）へ向かう一時停止は、道500をノード2へ向かう行の一時停止の密度にだけ、1回として
-    数える（ほかの行で数えると一時停止の無い向きの所要時間に、2回数えると止まらない分の待ちが足される）。"""
-    (lon, lat), east = _NODES[2], 0.000166
-    await _derive(regulations=[SourceRecord(
-        natural_key=f"stop{sign}", geom_wkb=shapely.to_wkb(shapely.Point(lon + east, lat)),
-        attrs={"共通規制種別コード": next(c for c, kind in REGULATION_KIND_CODES.items() if kind is RegulationKind.STOP),
-               "点・線・面コード": "1", "都道府県コード": "13", "進入方向(座標)": f"{lon + 2 * east} {lat}", **conditions})
-        for sign in range(signs)])
-
-    await road_network_store.ensure_current(async_sessionmaker(road_graph_engine))
-    network = road_network_store.current()
-
-    stops = network.numeric_values[:, network.numeric_ids.index(poi_density_material_id("stop"))]
-    assert {(int(way), int(segment), bool(forward)): float(value) for way, segment, forward, value
-            in zip(network.edge_way_id, network.edge_segment, network.edge_forward, stops) if way in (100, 500)} == {
-        (100, 0, True): 0.0, (100, 0, False): 0.0, (100, 1, True): 0.0, (100, 1, False): 0.0, (500, 0, True): 0.0,
-        (500, 0, False): pytest.approx(1000.0 / float(network.distance_m[edge_row_of(network, 500, 0, False)])) if counted else 0.0}
 
 
 def _units(degrees: float) -> int:

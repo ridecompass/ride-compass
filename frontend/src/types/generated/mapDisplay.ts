@@ -768,15 +768,15 @@ export const mapDisplay = {
       "label": "高速道路・自動車専用道路・自転車通行禁止",
       "description": "自転車が法律でいつも通れない道です。ルートは通りません。"
     },
-    "regulationStripeDescription": "自転車が通れない道です。ルートが通るかは、道路タブの段に従います。",
-    "bandDescription": "山形の向きにだけ走れます。ルートが逆向きに走るかは、道路タブの段に従います。",
+    "regulationStripeDescription": "自転車が通れない道です。警察の台帳（JARTIC）の写しで、参考です。ルートには使っていません。",
+    "bandDescription": "山形の向きにだけ走れます。警察の台帳（JARTIC）の写しも重ねた参考で、ルートは OSM の一方通行だけを守ります。",
     "slowZoneProperty": "slow-zone",
     "slowBarSpacingPx": 14,
     "slowBarStrokePx": 2.5,
     "slowBandOpacity": 0.8,
     "slowLegend": {
       "label": "徐行",
-      "description": "自転車が徐行して通る道です。ルートが通るかは、道路タブの避け方に従います。"
+      "description": "自転車が徐行して通る道です。警察の台帳（JARTIC）の写しで、参考です。ルートには使っていません。"
     },
     "turnSignProperty": "turn-sign",
     "turnSignBearingProperty": "turn-sign-bearing",
@@ -811,7 +811,7 @@ export const mapDisplay = {
     "turnSignMinZoom": 15,
     "turnSignSizePx": 18,
     "turnSignSetbackPx": 22,
-    "turnSignDescription": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートがほかの向きへ曲がるかは、道路タブの段に従います。",
+    "turnSignDescription": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。警察の台帳（JARTIC）の写しで、参考です。ルートには使っていません。",
     "regulationKinds": {
       "pedestrian_road": {
         "label": "歩行者用道路",

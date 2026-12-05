@@ -79,8 +79,8 @@ def new_response_cache() -> LRUCache[str, bytes]:
 
 @dataclass(frozen=True)
 class _TileEdges:
-    """タイルの区間ごとのフィーチャー（`domain/road_features.py: map_edges`）と、区間ごとにタイルに掛かるか・生成が通りうるか
-    （レンズの値の表の行は、生成が通りうる区間の順）。"""
+    """タイルの区間ごとのフィーチャー（`domain/road_features.py: map_edges`）と、区間ごとにタイルに掛かるか・地図が通れるとするか
+    （レンズの値の表の行は、地図が通れるとする区間の順）。"""
 
     edges: MapFeatures
     touched: np.ndarray
@@ -116,7 +116,7 @@ class LensService:
         """レンズ`lens_id`の、レンズのコマの印`frame`（省略すると今）の風と想定速度`speed_kmh`と利用者の値`preference`（つまみと倍率。
         ルート生成と同じ値で塗る）での地図のタイル: 路面タイルと同じ選び方の道の形に、フィーチャーごとの材料（`_painted_features`）を
         載せたもの（`encode`が組む）。載せる道は、路面タイルのコマの印`road_surface_frame`（省略すると時刻で変わらない規制だけ）の
-        時刻に生成が通りうる道（路面タイルが通れない道の印を描かない道）。知らないレンズか、利用者が無効にした軸のレンズ（表に無い）ならNone。風に依るレンズで、風を読めない・時刻が予報の範囲の外・
+        時刻に地図が通れるとする道（路面タイルが通れない道の印を描かない道）。知らないレンズか、利用者が無効にした軸のレンズ（表に無い）ならNone。風に依るレンズで、風を読めない・時刻が予報の範囲の外・
         今の一覧に無い印なら投げる（風に依らないレンズは`frame`を読まない）。路面タイルのコマの印が今の一覧に無くても投げる。
         較正値・区分・軸の定義は写し`settings`だけを読む。"""
         conditions = lens_conditions(settings.cost_axes).get(lens_id)
@@ -160,7 +160,7 @@ class LensService:
         None）でレンズ`lens_id`の地図と同じ木へ入れて選ぶ。塗っていない・知らないレンズなら総合の塗り方）。`wind`が偽か、風を読めない
         （予報が無い・時刻が予報の範囲の外）なら、風を読まずに求め、風で変わる軸と総合を載せない。そのときは塗る向きも風を読まない
         値で選ぶので、地図が風を読んだ値できつい向きを選んでいれば、向きが入れ替わりうる。鍵の形が違うか、区間が配列に無いか、路面タイルの
-        コマの印`road_surface_frame`（省略すると時刻で変わらない規制だけ）の時刻に生成が通らない区間を含めば
+        コマの印`road_surface_frame`（省略すると時刻で変わらない規制だけ）の時刻に地図が通れないとする区間を含めば
         （`domain/road_features.py: routable_feature_of`）None。路面タイルのコマの印が今の一覧に無ければ投げる。"""
         network = await asyncio.to_thread(road_network_store.current)
         regulated_at = await self._time_frames.road_surface_at(road_surface_frame, network)
@@ -221,7 +221,7 @@ def _lens_inputs(network: RoadNetwork, painted: MapFeatures, settings: ModelSett
 
 def _tile_inputs(network: RoadNetwork, z: int, rows: np.ndarray, at: datetime | None, settings: ModelSettings
                  ) -> tuple[_TileEdges, _LensInputs]:
-    """ズーム`z`のタイルに掛かる区間の行`rows`の区間と、そのうち時刻`at`に生成が通りうる区間ごとの入力（`_lens_inputs`）。レンズの
+    """ズーム`z`のタイルに掛かる区間の行`rows`の区間と、そのうち時刻`at`に地図が通れるとする区間ごとの入力（`_lens_inputs`）。レンズの
     タイルの鍵をタイルどうしで突き合わせる読み手は無いので、タイルに掛かる区間だけを読む。イベントループの外で呼ぶ。"""
     edges, touched = map_edges(network, z, rows, whole_ways=False)
     kept = routable(network, edges, at)
@@ -261,7 +261,7 @@ def _lens_leaves(table: LensTable, values: np.ndarray) -> np.ndarray:
 
 def _painted_features(network: RoadNetwork, tile: _TileEdges, table: LensTable, values: np.ndarray
                       ) -> tuple[tuple[str, ...], list[bytes], dict[str, dict[str, float]]]:
-    """タイルの生成が通りうる区間ごとのレンズの値`values`から、焼く材料（`_lens_leaves`。両向きの値と区間の道の向き）が全部同じ
+    """タイルの地図が通れるとする区間ごとのレンズの値`values`から、焼く材料（`_lens_leaves`。両向きの値と区間の道の向き）が全部同じ
     隣り合う区間をつないだフィーチャー（`domain/road_features.py: map_features`）の鍵と形（経度・緯度のWKB）と、鍵→材料（値の無い
     材料は載せない）。向きも同じ区間だけをつなぐので、つないだ線のどこでも地図が選ぶ辿る向きが同じになる。どちらの向きにも値の
     無いフィーチャーは材料を載せない——タイルは道の形でどのフィーチャーも持つので、材料の無い道が値の無い道になる。"""

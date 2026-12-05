@@ -41,8 +41,8 @@
 
 `domain/hard_filters.py: compute_search_exclusion`が、探索の材料の表の0次フィルタに当たる区間（`domain/search_materials.py: SearchMaterials.hard_filtered`）と区分の列（`domain/search_materials.py: SearchMaterials.road_classes`）と、
 リクエストが指定した行ごとの避け方の段から、Edgeごとに「探索から除く」と、費用に掛ける倍率の段（なるべく避ける・好む）を求める。
-0次フィルタは交通規制に依らない法の決まり（`domain/legal_rules.py: LegalRule.regulation`が無いもの）がいつも全部効き、リクエストでは
-切れない（要求の欄も持たない）。交通規制の種類に当たる決まりは、下の「交通規制の種類の行」で要求の段に従う。
+0次フィルタは交通規制に依らない法の決まり（`domain/hard_filters.py: ALWAYS_EXCLUDED_RULES`。OSM のタグだけで決まるもの）がいつも全部効き、
+リクエストでは切れない（要求の欄も持たない）。交通規制（JARTIC）に当たる決まりは探索が読まず、地図に参考で描くだけ。
 
 要求の行の鍵は断らない（`api/routers/routes.py: RoadAvoidanceOverride`）。区分は管理DBが持ち、デプロイを待たずに直せるので、
 直す前に読み込んだ画面が消えた行の鍵を送りうる。今の行へ揃えるのは`domain/road_avoidance.py: resolve_road_avoidance`で、
@@ -50,8 +50,7 @@
 
 - 0次フィルタは法的に自転車が通行できない道を外す（法の決まりは`domain/legal_rules.py: PROHIBITED_RULES`）。
   走れるが走りにくい道（国道等）は、0次フィルタではなく下の避け方で扱う。時刻で変わる事実（交通規制の種類ごとの材料。種類は`domain/traffic_regulation.py: REGULATION_SPECS`）を読むフィルタは、
-  ルートは区間を通るころの時間帯の事実へ当て直し（`domain/timed_regulations.py: TimedRegulations`。区分の段と同じ判定の中で）、
-  地図は出発時刻のコマの事実へ当てて焼く。
+  地図だけが出発時刻のコマの事実へ当てて焼く。
   法の決まりの通行禁止（`domain/legal_rules.py: PROHIBITED_RULES`）が名前・画面に出す名前と説明・該当する道の条件をまとめて持つ
   唯一の宣言で、法の決まりの徐行（`SLOW_RULES`）と同じ置き場・同じ型に並ぶ。条件は道の区分と同じ形
   （`domain/road_conditions.py: conditions_match`）で事実の列に当てる。`compute_search_exclusion`は
@@ -61,21 +60,12 @@
   「自転車の通行規制」のid）の下に並びの先頭で載せて配る。路面タイルは道の当たるフィルタの名前を焼き
   （`domain/hard_filters.py: HARD_FILTER_PROPERTY`。判定は探索と同じ`hard_filter_column`）、地図は縞で描く。
   区間を片方の向きに通ってはいけない一方通行の逆向きは、向きの通行禁止（`domain/legal_rules.py: DIRECTED_PROHIBITED_RULES`）が持ち、
-  事実は区間のその向きの行だけが持つ。路面タイルは縞でなく、生成が辿れる
+  事実は区間のその向きの行だけが持つ。探索が守る一方通行は OSM のタグの向きだけで、タグの向きに無い枝は道路網が作らない
+  （[ルーティングエンジン](routing-engine.md)の区間の向きの段落）。路面タイルは縞でなく、地図が辿れるとする
   向き（`domain/road_features.py: ONE_WAY_PROPERTY`）で示す。ただし、物理で辿れる向きを全部塞がれた区間（その時刻に両向きとも塞がる区間）は、
   塞ぐ向きの通行禁止の名前（例: `one_way`）を路面タイルの0次ハードフィルタの名前に載せ、縞で描く（`domain/road_features.py: TravelRows.closed`）。フィルタは区分の宣言とは別に持つ——区分は管理DBで直せるが、
   通れない道を外すことは直してはいけない。
   タグが無い道は除外しない（判断材料が無い区間まで一律に除外すると探索対象が過度に狭まるため、不明な場合は許可し費用の側へ委ねる）。
-- **交通規制の種類の行**: 道に当たる交通規制の種類の法の決まり（`domain/legal_rules.py: EDGE_REGULATION_RULES`）は、決まりごとに区分1つの分け方
-  （`domain/road_classes.py: REGULATION_ZONES`。鍵は`domain/road_classes.py: regulation_zone_key`）として区分の列と避け方を選べる行に加わり、
-  探索は要求の段の倍率を当たる区間に掛ける。決まりごとに分け方を別にするのは、2つの規制が当たる区間（通行止めの道を一方通行の逆向きに
-  通る等）でも、どちらの行の段も効かせるため（1つの分け方の区分が重なると値なしになる）。一方通行の事実は塞ぐ向きの行だけが持つので、
-  段は逆向きの行にだけ効く。選べる段は「通る」から「通らない」の避ける側（`domain/traffic_regulation.py: REGULATION_LEVELS`）で、
-  既定の段は種類の宣言（`domain/traffic_regulation.py: RegulationSpec.default_level`）が持つ。行の`section`は`HARD_FILTER_PROPERTY`、
-  `class_key`は決まりの名前で、路面タイルの0次ハードフィルタの名前（地図の縞）から道を引く。選べない段の要求は既定の段で読む。
-  曲がる所の決まり（指定方向外進行禁止。`domain/legal_rules.py: TURN_PROHIBITED_RULES`）は道に当たらないので区分の列を持たず、行だけが加わる。
-  探索は、自転車も対象で効いている禁止の曲がりの段を、曲がった先の区間の費用に効かせる（`domain/timed_regulations.py: RegulationJudgement.turn_scale`。
-  足し方は[ルーティングエンジン](routing-engine.md)の曲がる所の規制の段落）。
 - **道の区分ごとの避け方**: 除外の設定（管理DBの道の区分。`domain/road_classes.py: RoadClassDefinitions.avoidance_classifications`）が
   指す公開した分け方の区分ごとに、「好む」「少し好む」「通る」「少し避ける」「なるべく避ける」「通らない」を選ぶ（行の鍵は`<分け方>.<区分>`。選べないとした区分は行にならない）。
   区間が行に当たるかは、地図がその分け方の線を塗るのと同じ区分の列（`domain/road_classes.py: class_material_id`）から求める。
@@ -199,13 +189,13 @@
 - **道路タブの見出しは地図の層から作る**: 管理DBの見出しは除外に出す分け方ごとに1つで、名前は分け方の名前、並びは凡例の層の並び
   （`domain/road_classes.py: published_map_layers`）。見出しの名前・並びを別に持たないので、凡例と道路タブは食い違わない。
   除外に出す分け方は地図の線の層でなければならない（外部キー）——凡例に無い見出しを作らない。法の決まりの行（0次ハードフィルタの
-  行と交通規制の種類の行と徐行の行）は先頭の1つの見出しにまとめ、見出しは地図の層「自転車の通行規制」（`domain/map_display.py: LEGAL_RESTRICTION_LAYER_ID`・
+  行）は先頭の1つの見出しにまとめ、見出しは地図の層「自転車の通行規制」（`domain/map_display.py: LEGAL_RESTRICTION_LAYER_ID`・
   `LEGAL_RESTRICTION_LABEL`）と同じにする。行の`heading`が見出しを指し、`section`・`class_key`は路面タイルから道を引く鍵のまま。
-- **徐行の区分はコードが持つ**（宣言は`domain/legal_rules.py: SLOW_RULES`、区分の形は`domain/road_classes.py: SLOW_ZONES`・
-  `SLOW_ZONE_AVOIDANCE`）: 法の決まりで自転車が徐行して通る道（決まりは`domain/legal_rules.py: SLOW_RULES`）の区分で、利用者は避け方を選べる
-  （既定の段は決まりごとに宣言が持つ）。法の決まりなので管理DBには置かず、区分の列（`class_columns`）と避け方を選べる行（`domain/road_avoidance.py: avoidance_rows`）に、管理DBの分け方と同じ形で
-  加わる。鍵`SLOW_ZONE_KEY`と交通規制の種類の分け方の鍵は管理DBの分け方に使えない（`undeclared_references`が断る）。路面タイルは道の当たる区分を同じ鍵の
-  プロパティに焼き、地図の法の決まりの層の徐行の帯と、道路タブの「地図で見る」が読む。
+- **徐行の区分はコードが持つ**（宣言は`domain/legal_rules.py: SLOW_RULES`、区分の形は`domain/road_classes.py: SLOW_ZONES`）:
+  法の決まりで自転車が徐行して通る道（警察の台帳（JARTIC）の写し）の区分で、地図に参考で描くだけで、避け方を選べる行にはならない
+  （ルートは読まない）。法の決まりなので管理DBには置かず、区分の列（`class_columns`）に管理DBの分け方と同じ形で加わる。鍵`SLOW_ZONE_KEY`は
+  管理DBの分け方に使えない（`undeclared_references`が断る）。路面タイルは道の当たる区分を同じ鍵のプロパティに焼き、地図の法の決まりの層の
+  徐行の帯が読む。
 - **地図の線の層の値もbackendが決める**（`domain/road_classes.py: layer_columns`）。値は区分の鍵か「データなし」で、地図の線
   （路面タイルに焼く）とルートの区間の帯が同じ値を読む。地図は条件を当てない。
 - **本番へは管理APIで全体を入れる**（`PUT /api/admin/road-classes`・`PUT /api/admin/cost-axes`）。全体のJSONは本番の今の全体
