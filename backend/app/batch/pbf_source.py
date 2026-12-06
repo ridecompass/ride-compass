@@ -193,5 +193,5 @@ def stream_relations(
         if isinstance(node, osmium.osm.Node) and node.location.valid():
             batch.add(node.id, node.location)
     batch.flush()
-    for relation, node_id in taken:
-        sink(relation, positions.lookup([node_id]).get(node_id))
+    for raw, node_id in taken:
+        sink(raw, positions.lookup([node_id]).get(node_id))

@@ -362,7 +362,7 @@ def turn_restriction(tags: Mapping[str, str]) -> tuple[OsmTurnRestriction | None
         return None, None in read
     if len(kinds) != 1 or None in kinds:
         return None, True
-    (mandatory,) = kinds
+    mandatory = True in kinds
     slots, unreadable = _timed(always, texts, lambda value: (
         False if value == _NO_RESTRICTION else True if _mandatory(value) is mandatory else None))
     return (None if slots is None else OsmTurnRestriction(mandatory, slots)), unreadable
