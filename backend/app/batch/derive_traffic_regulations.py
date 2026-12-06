@@ -44,7 +44,7 @@ from app.batch.common import affected_rows, format_duration
 from app.batch.derive_way_directions import direction_sql
 from app.domain.divided_carriageway import ident_sql
 from app.domain.geo import bearing_sql, degrees_covering_m, turn_deg_sql
-from app.domain.material_sql import IS_BRIDGE_SQL, IS_TUNNEL_SQL
+from app.domain.material_sql import IS_BRIDGE_SQL, IS_TUNNEL_SQL, sql_literals
 from app.domain.osm_regulations import (
     OSM_TURN_REGULATION_KIND,
     READ_KEYS,
@@ -267,7 +267,7 @@ _UNMATCHED_SQL = f"""SELECT count(*) FROM traffic_regulations t WHERE t.source =
 
 
 def _keys_sql(keys: tuple[str, ...]) -> str:
-    return f"ARRAY[{', '.join(f"'{key}'" for key in keys)}]"
+    return f"ARRAY[{sql_literals(keys)}]"
 
 
 def _read_tags_sql(tags: str, keys: tuple[str, ...]) -> str:
