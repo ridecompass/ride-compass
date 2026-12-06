@@ -30,7 +30,6 @@ from dataclasses import fields
 
 import numpy as np
 import pytest
-import shapely
 from shapely.geometry import LineString
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -41,8 +40,8 @@ from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT,
 from app.domain.traffic_regulation import RegulationKind
 from app.domain.geo import COORDINATE_UNITS_PER_DEGREE, to_degrees
 from app.domain.road_network_build import per_km
-from app.domain.road_network import RoadNetwork, edge_row_of, edge_shape
-from app.domain.traffic import highway_rank, poi_density_material_id
+from app.domain.road_network import RoadNetwork, edge_shape
+from app.domain.traffic import highway_rank
 from app.infrastructure import road_network_assembly, road_network_store
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from tests.conftest import on_test_db, postgis_database_url, raw_connection
@@ -218,9 +217,6 @@ def test_batches_fill_consecutive_rows_and_share_one_vocabulary():
 _NODES = {n: zigzag_point(n) for n in (1, 2, 3, 4, 5, 6, 9)}
 _INGESTED_NODES = (1, 2, 3, 4, 5, 6)
 _SIGNAL_NODE = 3
-#: 道500のノード2寄り（4分の1）の点（一時停止を置くときだけ、道500の途中のノードとして取り込む）。
-_STOP_NODE = 7
-_NODES[_STOP_NODE] = ((3 * _NODES[2][0] + _NODES[6][0]) / 4, (3 * _NODES[2][1] + _NODES[6][1]) / 4)
 
 #: (道, 参照ノード列, タグ)。道500が道100とノード2で交わり、道100は2区間に切れる。
 _WAYS = (
@@ -232,12 +228,13 @@ _WAYS = (
 )
 
 
-async def _derive(ways=_WAYS, regulations=(), extra_nodes: dict[int, dict[str, str]] | None = None) -> None:
-    """取込の入口から道とノード（`extra_nodes`はほかに取り込むノードか、タグを置き換えるノードとタグ）と JARTIC の交通規制
-    `regulations`を入れ、派生の作り直しで区間と材料まで作る。作り直しが置いた道路網は消す。"""
-    nodes = {n: {"highway": "traffic_signals"} if n == _SIGNAL_NODE else None for n in _INGESTED_NODES} | (extra_nodes or {})
+async def _derive(ways=_WAYS, regulations=()) -> None:
+    """取込の入口から道とノードと JARTIC の交通規制`regulations`を入れ、派生の作り直しで区間と材料まで作る。作り直しが置いた道路網は
+    消す。"""
     async with raw_connection() as conn:
-        await ingest_records("osm_node", [point_record(n, *_NODES[n], tags) for n, tags in nodes.items()], conn=conn)
+        await ingest_records("osm_node", [
+            point_record(n, *_NODES[n], {"highway": "traffic_signals"} if n == _SIGNAL_NODE else None) for n in _INGESTED_NODES],
+            conn=conn)
         await ingest_records("osm_way", [
             way_record(way_id, [_NODES[n] for n in node_ids], node_ids, tags) for way_id, node_ids, tags in ways],
             conn=conn)
@@ -322,9 +319,8 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
     for name in ("mid_lat", "mid_lon"):
         np.testing.assert_allclose(to_degrees(getattr(network, f"{name}_e7")), getattr(materials, name), rtol=0,
                                    atol=0.5 / COORDINATE_UNITS_PER_DEGREE, err_msg=name)
-    # 1kmあたりにする材料（`MaterialSpec.per_km`）は、読み出した区間の量を配列が区間の長さで割る。規制の当たりから数える材料は読み出しの値を持たない。
-    read = [i for i, material_id in enumerate(network.numeric_ids) if material_id not in (GRADIENT_PERCENT, ELEVATION_GAIN_PER_KM)
-            and MATERIAL_CATALOG[material_id].source != "regulation"]
+    # 1kmあたりにする材料（`MaterialSpec.per_km`）は、読み出した区間の量を配列が区間の長さで割る。
+    read = [i for i, material_id in enumerate(network.numeric_ids) if material_id not in (GRADIENT_PERCENT, ELEVATION_GAIN_PER_KM)]
     read_values = materials.numeric_values[:, read].astype(np.float64)
     for position, column in enumerate(read):
         if MATERIAL_CATALOG[network.numeric_ids[column]].per_km:
@@ -332,8 +328,8 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
     np.testing.assert_allclose(network.numeric_values[:, read], read_values, rtol=1e-6)
 
 
-def _with_way_500(tags: dict[str, str], node_ids=(2, 6)):
-    return tuple((way_id, list(node_ids), tags) if way_id == 500 else (way_id, nodes, old) for way_id, nodes, old in _WAYS)
+def _with_way_500(tags: dict[str, str]):
+    return tuple((way_id, nodes, tags) if way_id == 500 else (way_id, nodes, old) for way_id, nodes, old in _WAYS)
 
 
 @on_test_db
@@ -357,56 +353,6 @@ async def test_only_an_osm_one_way_all_day_for_bicycles_makes_the_one_way_materi
     assert {(int(way), bool(forward)): float(value) for way, forward, value
             in zip(network.edge_way_id, network.edge_forward, oneway) if way in (100, 500)} == {
         (100, True): 0.0, (100, False): 0.0, (500, True): one_way, (500, False): one_way}
-
-
-@on_test_db
-@pytest.mark.parametrize(("stop_tags", "regulations", "counted_forward"), [
-    ({"highway": "stop", "direction": "backward"}, (), False),
-    ({"highway": "stop", "direction": "forward"}, (), True),
-    # 向きを書かない一時停止は、近い方の区間の端（ノード2）へ向かう向きに数える。
-    ({"highway": "stop"}, (), False),
-    # JARTIC の一時停止は、所要時間は数えない。
-    (None, (jartic_regulation("stop", shapely.Point(_NODES[2][0] + 0.000166, _NODES[2][1]), RegulationKind.STOP, "13",
-                              **{"進入方向(座標)": f"{_NODES[2][0] + 0.000332} {_NODES[2][1]}"}),), None),
-])
-async def test_an_osm_stop_sign_counts_on_the_entry_toward_the_end_it_faces(road_graph_engine, stop_tags, regulations,
-                                                                          counted_forward):
-    """道500の途中の一時停止は、`direction`の向き（道の形の向きが`forward`）に道500を通る行の一時停止の密度にだけ、1回として数える
-    （ほかの行で数えると一時停止の無い向きの所要時間に待ちが足される）。"""
-    stop = {} if stop_tags is None else {_STOP_NODE: stop_tags}
-    await _derive(_with_way_500({"highway": "tertiary"}, (2, _STOP_NODE, 6) if stop else (2, 6)), regulations, stop)
-
-    await road_network_store.ensure_current(async_sessionmaker(road_graph_engine))
-    network = road_network_store.current()
-
-    stops = network.numeric_values[:, network.numeric_ids.index(poi_density_material_id("stop"))]
-    assert {(int(way), int(segment), bool(forward)): float(value) for way, segment, forward, value
-            in zip(network.edge_way_id, network.edge_segment, network.edge_forward, stops) if way in (100, 500)} == {
-        (100, 0, True): 0.0, (100, 0, False): 0.0, (100, 1, True): 0.0, (100, 1, False): 0.0,
-        **{(500, 0, forward): pytest.approx(1000.0 / float(network.distance_m[edge_row_of(network, 500, 0, forward)]))
-           if forward == counted_forward else 0.0 for forward in (True, False)}}
-
-
-@on_test_db
-@pytest.mark.parametrize(("node", "stop_tags", "counted"), [
-    # 交差点（ノード2。道100の2区間と道500が入る）の`stop=all`は全部の入り口、`stop=minor`は階級の低い道（道100）の入り口で止まる。
-    (2, {"highway": "stop", "stop": "all"}, {(100, 0, True), (100, 1, False), (500, 0, False)}),
-    (2, {"highway": "stop", "stop": "minor"}, {(100, 0, True), (100, 1, False)}),
-    # 交差点の点に入り口を書かない一時停止は、どの入り口で止まるかが決まらないので数えない。
-    (2, {"highway": "stop", "direction": "forward"}, set()),
-    # 道のつなぎ目（ノード3。道100が着き、道200が出る）は、`direction`の向きに点へ着く区間で止まる。
-    (3, {"highway": "stop", "direction": "forward"}, {(100, 1, True)}),
-])
-async def test_an_osm_stop_sign_at_a_section_end_counts_on_the_entries_its_tags_name(road_graph_engine, node, stop_tags, counted):
-    """区間の端に乗る一時停止は、タグが名指す入り口（点へ入る区間を点へ向かって通る行）の一時停止の密度にだけ数える。"""
-    await _derive(extra_nodes={node: stop_tags})
-
-    await road_network_store.ensure_current(async_sessionmaker(road_graph_engine))
-    network = road_network_store.current()
-
-    stops = network.numeric_values[:, network.numeric_ids.index(poi_density_material_id("stop"))]
-    assert {(int(way), int(segment), bool(forward)) for way, segment, forward, value
-            in zip(network.edge_way_id, network.edge_segment, network.edge_forward, stops) if value > 0} == counted
 
 
 def _units(degrees: float) -> int:

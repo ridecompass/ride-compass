@@ -106,9 +106,6 @@ class RegulationSpec:
     directed: bool
     #: 取り込んで写す配布の形。ほかの形の規制は取り込まない。
     shapes: frozenset[RegulationShape]
-    #: 当たりを数える止まる出来事の停止要因（`domain/stop_events.py: STOP_EVENT_KINDS`の名前）。区間の終わりに当たる種類だけが持ち、
-    #: その停止要因は道の点ではなく、この種類の当たりで数える。
-    stop_event: str | None = None
     #: 地図の法の決まりの層に、最初から出すか（利用者は凡例で切り替える）。
     initially_shown: bool = True
 
@@ -117,8 +114,6 @@ class RegulationSpec:
             raise ValueError(f"区間の終わり・曲がる所に当たる規制は向きを持つ: {self.label}")
         if bool(self.values) != (self.place is RegulationPlace.EDGE):
             raise ValueError(f"材料の値を持つのは区間に当たる規制だけ: {self.label}")
-        if (self.stop_event is not None) != (self.place is RegulationPlace.EDGE_END):
-            raise ValueError(f"止まる出来事として数えるのは区間の終わりに当たる規制だけで、区間の終わりの規制は必ず数える: {self.label}")
         if self.directed and RegulationShape.AREA in self.shapes:
             raise ValueError(f"面は向きを持たないので、向きを持つ規制の形にならない: {self.label}")
         if self.place is RegulationPlace.EDGE and self.directed and RegulationShape.POINT in self.shapes:
@@ -148,7 +143,7 @@ REGULATION_SPECS: dict[RegulationKind, RegulationSpec] = {
     RegulationKind.TURN_PROHIBITION: RegulationSpec(
         "指定方向外進行禁止", {}, RegulationPlace.TURN, directed=True, shapes=frozenset({RegulationShape.POINT}), initially_shown=False),
     RegulationKind.STOP: RegulationSpec(
-        "一時停止", {}, RegulationPlace.EDGE_END, directed=True, shapes=frozenset({RegulationShape.POINT}), stop_event="stop"),
+        "一時停止", {}, RegulationPlace.EDGE_END, directed=True, shapes=frozenset({RegulationShape.POINT})),
 }
 #: 区間に当たり、区分の材料を持つ種類。
 EDGE_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(
@@ -159,9 +154,6 @@ DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset(
 #: 曲がる所に当たる種類。区間の材料を持たず、探索がその曲がりを通らない。
 TURN_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(
     kind for kind, spec in REGULATION_SPECS.items() if spec.place is RegulationPlace.TURN)
-#: 区間の終わりに当たる種類 → 当たりを数える止まる出来事の停止要因。
-END_REGULATION_STOPS: dict[RegulationKind, str] = {
-    kind: spec.stop_event for kind, spec in REGULATION_SPECS.items() if spec.stop_event is not None}
 #: 道路網の配列が持つ、種類ごとの材料の語彙（0は値なし）。
 REGULATION_VOCABS: dict[RegulationKind, tuple[str | None, ...]] = {
     kind: (None, *REGULATION_SPECS[kind].values) for kind in EDGE_REGULATION_KINDS}

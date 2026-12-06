@@ -88,7 +88,6 @@ from app.domain.material_sql import (
 )
 from app.domain.traffic import (
     INTERSECTION_DEGREE_THRESHOLD,
-    EDGE_COUNT_KINDS,
     POI_COUNT_KINDS,
     poi_density_material_id,
 )
@@ -157,9 +156,8 @@ MaterialDType = Literal["numeric", "boolean", "categorical"]
 
 #: 材料の値の出どころ。`db`はDBの値式（`MaterialSpec.value_sql`）で求める。`road_class`は道の区分から都度作る
 #: （`domain/road_classes.py: class_columns`）。`profile`は道路網の配列を作るときに区間の断面から求める
-#: （`domain/road_network_build.py`）。`regulation`は区間に当たった交通規制から求める。種類の材料は組から時刻を決めて求め
-#: （`domain/traffic_regulation.py`。配列の列の値は時刻で変わらない組だけで決めた値）、停止要因の密度は区間の終わりの当たりを時刻によらず数える
-#: （`domain/road_network_build.py: end_stop_counts`）。
+#: （`domain/road_network_build.py`）。`regulation`は区間に当たった交通規制の組から、時刻を決めて求める
+#: （`domain/traffic_regulation.py`。配列の列の値は時刻で変わらない組だけで決めた値）。
 _MaterialSource = Literal["db", "road_class", "profile", "regulation"]
 
 
@@ -613,13 +611,11 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
             dtype="numeric",
             unit="回/km",
             tile_property=None,
+            value_sql=poi_count_value_sql(kind),
+            per_km=True,
+            # 行があれば載っていないキーは0件と確定できる（欠損は行そのものの不在だけ）。
+            coverage=_EDGE_COUNTS_COVERAGE,
             primary_attribute=ATTR_STOP_POI,
-            **({"value_sql": poi_count_value_sql(kind), "per_km": True,
-                # 行があれば載っていないキーは0件と確定できる（欠損は行そのものの不在だけ）。
-                "coverage": _EDGE_COUNTS_COVERAGE} if kind in EDGE_COUNT_KINDS else
-               {"source": "regulation", "coverage": CoverageExcluded(
-                   reason="区間の終わりに当たった規制を数え、当たりが無いのはその停止要因が無いこと（データの欠けではない）",
-                   missing_semantics="definite")}),
         )
         for kind, label in POI_COUNT_KINDS.items()
     },
