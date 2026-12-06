@@ -1,10 +1,11 @@
 """交通規制の派生（`derive_traffic_regulations.derive`）が、規制を区間へ当てた値。
 
-見るのは、線に沿う区間（折れた線なら区間に沿う所。区間の途中だけの短い線も）と面の中の区間に当たり、規制を横切るだけの短い区間
-・長い線の端が少しはみ出しただけの隣の区間・道路網の外の道（歩道）の上の線の近くの道には当たらず、上下線の両側が帯に入れば両側に当たること、1つの区間に2つの
+見るのは、線に沿う区間（折れた線なら区間に沿う所。区間の途中だけの短い線も。曲がった区間の片腕だけに沿う線も）と面の中の区間に当たり、規制を横切るだけの短い区間
+・長い線の端が少しはみ出しただけの隣の区間・道路網の外の道（歩道）の上の線の近くの道には当たらず、上下線の両側が帯に入れば両側に当たること（上下線の間の歩道があっても）、1つの区間に2つの
 規制が当たれば両方を持つこと、普段は効かない通行止めの書き方を当てないこと、
 一方通行が走れる向きに沿って片向きに当たり（指定と禁止の書き分け・群馬の逆の読み方も）、物理で走れない上下線の反対側へは当たらないこと、
-交差点の手前の点の規制（曲がる所・一時停止）が規制地点に一番近い区間の、規制地点に近い端へ向かう向きに当たり、規制地点が交差点中央部
+交差点の手前の点の規制（曲がる所・一時停止）が規制地点に一番近い区間の、規制地点に近い端へ向かう向きに当たり（物理で片向きの道を
+走れない向きなら当たらず）、規制地点が交差点中央部
 なら進入方向の点に一番近い区間に当たること、
 点の規制が規制地点に一番近い区間に当たり、道路網の外の道の方が近い点は当たらないこと、
 高架とその下のつながらない別の道へ重なって分かれた線は当てず、当てる区間でつながれば当てること、
@@ -46,10 +47,12 @@ OFFSET = 0.000045
 #: 上下線の2本の間隔（緯度の差。約5m）。片側の南に沿う線の帯に、反対側も入る。
 CARRIAGEWAY_GAP = 0.000045
 (ALONG, INSIDE, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
- ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE) = range(1, 14)
+ ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, CORNER) = range(1, 15)
 #: 道`BESIDE_FOOTWAY`の南に平行に走る、道路網に入れない道（自転車の札の無い歩道）の id と、道からの間隔（緯度の差。約12m。
 #: 探す半径の中）と、道と歩道の間の、歩道の方が近い所（道から約8m）。
 FOOTWAY, FOOTWAY_GAP, BY_FOOTWAY = 1200, 0.000108, 0.000072
+#: 上下線の2本の間を走る歩道（道路網に入れない道）。上下線の片側の南に沿う線からは、反対側より近い。
+MEDIAN_FOOTWAY = 1201
 #: 地面の道と、その東の端で南へ折れる道と、地面の道の東の半分の真上（北へ約6m）から東へ道の長さの2倍先まで続く、つながらない
 #: 別の道の高架。
 STACK_GROUND, STACK_SOUTH, STACK_BRIDGE, STACK_GAP = 24, 36, 35, 0.000054
@@ -150,6 +153,16 @@ def _beside(way_id: int, at: float) -> Point:
     return Point(lon0 + (lon1 - lon0) * at, lat - OFFSET)
 
 
+def _corner() -> list[tuple[float, float]]:
+    """道`CORNER`の形: 東へ道の長さだけ進み、北へ道の長さの2倍だけ曲がる（区間の両端を結ぶ向きは、東の腕から大きくずれる）。"""
+    start, end = _road(CORNER)
+    return [start, end, (end[0], end[1] + 2 * LENGTH)]
+
+
+def _median() -> tuple[tuple[float, float], tuple[float, float]]:
+    return _south_of(DIVIDED, -CARRIAGEWAY_GAP / 2)
+
+
 def _footway() -> tuple[tuple[float, float], tuple[float, float]]:
     return _south_of(BESIDE_FOOTWAY, FOOTWAY_GAP)
 
@@ -216,6 +229,9 @@ async def derived(derive_conn, derive_logs):
                    CARRIAGEWAY if w in (DIVIDED, DIVIDED_OPPOSITE) else OSM_ONE_WAY if w in (ONE_WAY_ALONG, ONE_WAY_AGAINST)
                    else None)
         for w in ways] + [way_record(FOOTWAY, _footway(), [FOOTWAY * 10, FOOTWAY * 10 + 1], {"highway": "footway"}),
+                          way_record(MEDIAN_FOOTWAY, _median(), [MEDIAN_FOOTWAY * 10, MEDIAN_FOOTWAY * 10 + 1],
+                                     {"highway": "footway"}),
+                          way_record(CORNER, _corner(), [CORNER * 10, CORNER * 100 + 5, CORNER * 10 + 1]),
                           way_record(STACK_GROUND, _road(STACK_GROUND), [STACK_GROUND * 10, STACK_GROUND * 10 + 1],
                                      {"highway": "primary", "name": "下の道"}),
                           way_record(STACK_SOUTH, _road(STACK_SOUTH), [STACK_GROUND * 10 + 1, STACK_SOUTH * 10 + 1],
@@ -261,6 +277,8 @@ async def derived(derive_conn, derive_logs):
         # 上下線の片側（東へ走る側）に沿う、東へ走れる一方通行と通行止め。帯は西へ走る反対側にも掛かる。
         _regulation("divided_one_way", _along(DIVIDED), RegulationKind.ONE_WAY, **TRAVEL_ALONG),
         _regulation("divided", _along(DIVIDED), RegulationKind.TRAFFIC_CLOSURE),
+        # 曲がった区間の東の腕だけに沿う線。
+        _regulation("corner", _along(CORNER)),
         # 区間の長さの割合には届かないが、線の全部が区間の途中に乗る短い規制。
         _regulation("middle", _along(MIDDLE, 0.4, 0.4 + TUNING[REGULATION_EDGE_SHARE_ID] * 0.4)),
         _regulation("spill", _along(SPILL, beyond=SPILL_OVER)),
@@ -279,6 +297,8 @@ async def derived(derive_conn, derive_logs):
         _regulation("stop_far", Point(JUNCTION[0], JUNCTION[1] + LENGTH * 0.9), RegulationKind.STOP),
         _regulation("stop_center", Point(JUNCTION), RegulationKind.STOP,
                     **{"進入方向(座標)": _coordinates(JUNCTION, (JUNCTION[0] - APPROACH_WEST, JUNCTION[1]))}),
+        # 上下線の片側（東へだけ走れる）の西の端の近くの一時停止。近い端（西）へ向かう向きには走れないので当てない。
+        _regulation("stop_against_one_way", _beside(DIVIDED, 0.1), RegulationKind.STOP),
         # 上下線の片側の近くの踏切の点。
         _regulation("crossing_point", _beside(DIVIDED, 0.5), RegulationKind.RAILWAY_CROSSING_CLOSURE),
         # 道より歩道の方が近い踏切の点。探す半径の中に道路網の道があっても、そこへは当てない。
@@ -297,7 +317,7 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
     assert sorted(tuple(row) for row in rows) == sorted([
         (ALONG, "along", None), (INSIDE, "around", None), (INSIDE, "around_timed", None),
         (BENT, "bent", None), (DIVIDED, "divided", None), (DIVIDED_OPPOSITE, "divided", None), (DIVIDED, "divided_one_way", False),
-        (MIDDLE, "middle", None), (SPILL, "spill", None),
+        (MIDDLE, "middle", None), (SPILL, "spill", None), (CORNER, "corner", None),
         (JOINED_GROUND, "joined", None), (JOINED_RAMP, "joined", None), (JOINED_BRIDGE, "joined", None),
         (ONE_WAY_ALONG, "one_way_along", False), (ONE_WAY_AGAINST, "one_way_against", True),
         (REVERSED_PREFECTURE, "one_way_reversed", True), (DIVIDED, "crossing_point", None)])

@@ -13,6 +13,8 @@ from datetime import datetime
 from enum import StrEnum
 
 from geoalchemy2 import Geometry, Raster
+import shapely
+from shapely.geometry import MultiPoint
 from sqlalchemy import (
     DDL,
     BigInteger,
@@ -464,11 +466,12 @@ def jartic_points(text: str) -> list[tuple[float, float]]:
     return [(float(lon), float(lat)) for lon, lat in (point.split() for point in text.split(";") if point.strip())]
 
 
-def _jartic_points_sql(column: str) -> str:
-    """配布の座標の列`column`（書式は`jartic_points`）の点の集まり。経度と緯度の2つがそろわない点は持たない。"""
-    return ("ST_SetSRID(ST_Collect(ARRAY(SELECT ST_MakePoint(xy[1]::float8, xy[2]::float8)"
-            f" FROM unnest(string_to_array({_jartic_text(column)}, ';')) p,"
-            r" regexp_split_to_array(btrim(p), '\s+') xy WHERE btrim(p) <> '')), 4326)")
+def jartic_approach_wkb(attrs: dict[str, str]) -> bytes | None:
+    """配布の行`attrs`の進入方向の点の集まり（WKB。生データの`payload`に置き、段が形として読む）。点が無ければ値が無い。
+    読めない座標は`ValueError`。"""
+    points = jartic_points(attrs.get(JARTIC_TURN_COORDINATES["approach"]) or "")
+    return shapely.to_wkb(MultiPoint(points)) if points else None
+
 
 #: 「指定・禁止方向の別コード」を説明書の逆に読む都道府県（配布の CSV の列「都道府県コード」。警察の番号で、配布の一覧の ID の
 #: JIS の都道府県コードとは違う——群馬は 11、埼玉は 12）。説明書では 1（禁止）は点の並びの逆が走れる向き、
@@ -494,12 +497,11 @@ _JARTIC_VEHICLE_COLUMNS = {"vehicles": "対象車両コード{i}_{c}", "except_v
 _JARTIC_SLOTS = range(1, 6)
 
 
-#: 条件の組と座標の欄を、生データの行ごとに1回で引く（`jsonb_to_record`）。欄ごとに`attrs->>`で引くと、欄の数だけ JSON を
+#: 条件の組の欄を、生データの行ごとに1回で引く（`jsonb_to_record`）。欄ごとに`attrs->>`で引くと、欄の数だけ JSON を
 #: 引き直し、条件の組の90欄で1行ずつ重くなる（実測: 規制 198,471件で、欄ごとに引くと 74.6秒・1回で引くと 8.1秒。中身は同じ）。
 _JARTIC_RECORD_COLUMNS = (
     *(column.format(i=i) for i in _JARTIC_SLOTS for column in _JARTIC_SLOT_COLUMNS.values()),
     *(column.format(i=i, c=c) for i in _JARTIC_SLOTS for column in _JARTIC_VEHICLE_COLUMNS.values() for c in "ABCD"),
-    JARTIC_TURN_COORDINATES["approach"],
 )
 _JARTIC_RECORD = "jsonb_to_record(attrs) AS x({})".format(", ".join(f'"{column}" text' for column in _JARTIC_RECORD_COLUMNS))
 
@@ -519,10 +521,7 @@ def _jartic_slot_sql(i: int) -> str:
 #: 区分 D の車両のコードの「その他」（説明書の共通コード表の対象コード44）。
 _OTHER_VEHICLES_D = "100000000000000"
 _EXCEPT_D = [_JARTIC_VEHICLE_COLUMNS["except_vehicles"].format(i=i, c="D") for i in _JARTIC_SLOTS]
-_OTHER_SLOT_COLUMNS = [name for name in (
-    *(column.format(i=i) for i in _JARTIC_SLOTS for column in _JARTIC_SLOT_COLUMNS.values()),
-    *(column.format(i=i, c=c) for i in _JARTIC_SLOTS for column in _JARTIC_VEHICLE_COLUMNS.values() for c in "ABCD"),
-) if name not in _EXCEPT_D]
+_OTHER_SLOT_COLUMNS = [name for name in _JARTIC_RECORD_COLUMNS if name not in _EXCEPT_D]
 #: 普段は効かない通行止めの書き方か: 通行止めの種類で、どの組も対象・除外の時間・曜日・期間と、対象の車両と、区分 A〜C の
 #: 除外の車両を書かず、区分 D の除外の車両が「その他」だけ。
 _DORMANT_CLOSURE_SQL = " AND ".join([
@@ -537,8 +536,8 @@ _DORMANT_CLOSURE_SQL = " AND ".join([
 #: JARTIC の交通規制（1件=1つの規制の点・線・面）。`kind`は共通規制種別コード、`shape`は配布の形（`RegulationShape`の値）、`prefecture`は配布の都道府県コード、
 #: `travel_along`は向きを持つ規制の走れる向きが線の点の並びの向きか（逆なら偽、別コードが読めなければ値が無い）、`slots`は条件の組の
 #: jsonb の配列（組ごとに`_JARTIC_SLOT_COLUMNS`と`_JARTIC_VEHICLE_COLUMNS`の名前の欄を持ち、空の欄は空文字列。
-#: `regulation_slots`が値へ読み替える）、`approach`は交差点の手前の点の規制（曲がる所・一時停止）の進入方向の点の集まり（`JARTIC_TURN_COORDINATES`の
-#: 列の点。点が無ければ値が無い）。配布の CSV の列の名前はここだけが名指す。
+#: `regulation_slots`が値へ読み替える）、`approach`は交差点の手前の点の規制（曲がる所・一時停止）の進入方向の点の集まり（取込が`jartic_approach_wkb`で
+#: `payload`に置いたもの。点が無ければ値が無い）。配布の CSV の列の名前はここだけが名指す。
 #: 普段は効かない通行止めの書き方（`_DORMANT_CLOSURE_SQL`）の規制は出さない。
 JARTIC_REGULATIONS_SOURCE_SQL = (
     "(SELECT natural_key AS regulation_id, attrs->>'共通規制種別コード' AS kind,"
@@ -547,7 +546,7 @@ JARTIC_REGULATIONS_SOURCE_SQL = (
     " attrs->>'都道府県コード' AS prefecture,"
     f" {_TRAVEL_ALONG_SQL} AS travel_along,"
     f" jsonb_build_array({', '.join(_jartic_slot_sql(i) for i in _JARTIC_SLOTS)}) AS slots,"
-    f" {_jartic_points_sql(JARTIC_TURN_COORDINATES['approach'])} AS approach, geom"
+    " ST_GeomFromWKB(payload, 4326) AS approach, geom"
     f" FROM {_TABLE} CROSS JOIN LATERAL {_JARTIC_RECORD} WHERE source = '{Source.JARTIC_REGULATION}' AND NOT ({_DORMANT_CLOSURE_SQL}))"
 )
 

@@ -12,11 +12,12 @@
 **JARTIC の規制は、配布の形から SQL で区間へ当てる**（`_hit_lines`・`_AREA_HITS_SQL`・`_hit_points`）。配布は道の番号を
 持たず、形だけで道を指すので、形の近さで当てる。
 
-- **線の規制**は、線から探す半径の帯に、区間の長さと線の長さの短い方の一定の割合以上が入り、区間の向きが線のそばの向きと揃う
-  （同じ向きか逆向きの、較正値の向きの差の中）区間へ当てる——線を横切るだけの区間と、長い線の端が交差点の先へ少しはみ出しただけの
+- **線の規制**は、線から探す半径の帯に、区間の長さと線の長さの短い方の一定の割合以上が入り、区間のうち帯に入る部分の向きが線のそばの
+  向きと揃う（同じ向きか逆向きの、較正値の向きの差の中）区間へ当てる——線を横切るだけの区間と、長い線の端が交差点の先へ少しはみ出しただけの
   区間には当てない。向きを持つ規制（一方通行）は、線の走れる向き（`source_models.py: JARTIC_REGULATIONS_SOURCE_SQL`の
   `travel_along`）に区間を物理の通行方向（`way_directions.direction`）で走れる区間にだけ当て、走れる向きの逆に効く。走れる向きの
-  読めない線は当てない。区間の向かいの線の点に一番近い道が道路網の外の道なら、その区間には当てない（下の点の規制と同じ）。
+  読めない線は当てない。区間の向かいの線の点に一番近い道が道路網の外の道なら、その区間には当てない（下の点の規制と同じ）。点の規制は当てた区間にだけ効き、
+  上下線の反対側へは足さない（線の規制は、帯に入れば反対側にも当たる）。
 - **当てる区間が段の違う別の道へ重なって分かれた線は当てない**——配布の線は段（高架・地上・地下）を持たず、首都高の高架とその下の
   一般道のように真上・真下に重なる道の両方に掛かる。当てる区間に、橋かトンネルの区間と、当てる区間どうしでつながらない別の道（路線番号か、
   無ければ名前で比べる。どちらかに無ければ別の道と見る）の地面の区間があり、地面の区間の長さの割合以上が橋かトンネルの区間から探す半径の中にあれば、どちらの段の
@@ -24,7 +25,8 @@
 - **面の規制**は、区間の長さのうち割合以上が面の中にある区間へ当てる。
 - **点の規制と、交差点の手前の点の規制（曲がる所・区間の終わり）**は、規制地点から探す半径の中で一番近い区間へ当てる。一番近い道が
   道路網の外の道（駐車場の通路・構内の道・歩道等。`OFF_NETWORK_WAYS_SQL`）なら当てない——規制はそうした道の上にも掛かり、当てると
-  近くの道路網の道を塞ぐ。交差点の手前の点は、区間を規制地点に近い方の端へ向かって通る向きに当て、規制地点が分かれ道に重なる
+  近くの道路網の道を塞ぐ。交差点の手前の点は、区間を規制地点に近い方の端へ向かって通る向きに当て（物理で片向きの道では、走れる向きのときだけ。
+  線の規制と同じ）、規制地点が分かれ道に重なる
   （説明書の交差点中央部）なら、規制地点の代わりに、規制地点に重ならない進入方向の点ごとに一番近い区間へ当てる。曲がる所の規制は
   入る区間にだけ当て、出る区間を持たない。
 """
@@ -107,39 +109,44 @@ SELECT t.regulation_id, t.kind, k.place, k.directed, ST_Length(j.geom::geography
 FROM {_JARTIC} AND t.shape = '{RegulationShape.LINE.value}' AND k.place = '{RegulationPlace.EDGE.value}'
   AND ST_Length(j.geom) > 0 AND (NOT k.directed OR j.travel_along IS NOT NULL)
 """
-#: 線ごとに、帯に入る区間と、区間のうち帯に入る長さ。
+#: 線ごとに、帯に入る区間と、区間のうち帯に入る部分`covered`とその長さ。
 _LINE_COVERED = f"""CREATE TEMP TABLE _line_covered ON COMMIT DROP AS
-SELECT regulation_id, osm_way_id, segment_index, sum(covered_m) AS covered_m
-FROM (SELECT p.regulation_id, e.osm_way_id, e.segment_index, ST_Length(ST_Intersection(e.geom, p.piece)::geography) AS covered_m
+SELECT regulation_id, osm_way_id, segment_index, sum(ST_Length(part::geography)) AS covered_m, ST_Collect(part) AS covered
+FROM (SELECT p.regulation_id, e.osm_way_id, e.segment_index, ST_Intersection(e.geom, p.piece) AS part
       FROM (SELECT regulation_id, ST_Subdivide(band, {_BAND_PIECE_VERTICES}) AS piece FROM _lines) p
       JOIN road_edges e ON ST_Intersects(e.geom, p.piece)) x
 GROUP BY 1, 2, 3
 """
-#: 当たり（`$1`は長さの割合、`$2`は向きの差（度））。`turn_deg`は区間の向きから線のそばの向きへ回る角度（`turn_deg_sql`。線のそばの向きは、
-#: 区間の両端を線へ落とした2点を、線の頭に近い方から見た向き）で、`facing`は区間の向かいの線の点（区間の真ん中に一番近い線の点）、
+#: 当たり（`$1`は長さの割合、`$2`は向きの差（度））。`turn_deg`は区間の向きから線のそばの向きへ回る角度（`turn_deg_sql`）。区間の向きは、帯に入る部分の
+#: 区間の頭に近い端`cs`から尻に近い端`ce`を見た向きで（曲がった区間の片腕だけに沿う線も、沿う腕の向きで比べる）、線のそばの向きは、
+#: `cs`と`ce`を線へ落とした2点を、線の頭に近い方から見た向き。`facing`は区間の向かいの線の点（区間の真ん中に一番近い線の点）、
 #: `forward`は向きを持つ規制の効く向き（走れる向きが区間の形の向きの逆なら真）。
 _LINE_HITS = f"""CREATE TEMP TABLE _line_hits ON COMMIT DROP AS
 SELECT x.*, ({IS_BRIDGE_SQL} OR {IS_TUNNEL_SQL}) AS raised, {ident_sql('w')} AS ident
 FROM (
-  SELECT t.*, CASE WHEN t.directed THEN abs(t.turn_deg) > 180 - $2 END AS forward
+  SELECT t.*, CASE WHEN t.directed THEN abs(t.turn_deg) > 180 - $2::float8 END AS forward
   FROM (
     SELECT s.regulation_id, s.kind, s.place, s.directed, e.osm_way_id, e.segment_index, e.from_node_id, e.to_node_id, e.geom, e.distance_m,
            d.direction, ST_ClosestPoint(s.line, ST_LineInterpolatePoint(e.geom, 0.5)) AS facing,
-           {turn_deg_sql(bearing_sql("ST_StartPoint(e.geom)", "ST_EndPoint(e.geom)"),
+           {turn_deg_sql(bearing_sql("g.cs", "g.ce"),
                          bearing_sql("CASE WHEN f.a <= f.b THEN f.pa ELSE f.pb END", "CASE WHEN f.a <= f.b THEN f.pb ELSE f.pa END"))} AS turn_deg
     FROM _line_covered c JOIN _lines s USING (regulation_id) JOIN road_edges e USING (osm_way_id, segment_index)
     JOIN way_directions d USING (osm_way_id)
-    CROSS JOIN LATERAL (SELECT ST_LineLocatePoint(s.line, ST_StartPoint(e.geom)) AS a, ST_LineLocatePoint(s.line, ST_EndPoint(e.geom)) AS b,
-                               ST_ClosestPoint(s.line, ST_StartPoint(e.geom)) AS pa, ST_ClosestPoint(s.line, ST_EndPoint(e.geom)) AS pb) f
+    CROSS JOIN LATERAL (SELECT ST_ClosestPoint(c.covered, ST_StartPoint(e.geom)) AS cs, ST_ClosestPoint(c.covered, ST_EndPoint(e.geom)) AS ce) g
+    CROSS JOIN LATERAL (SELECT ST_LineLocatePoint(s.line, g.cs) AS a, ST_LineLocatePoint(s.line, g.ce) AS b,
+                               ST_ClosestPoint(s.line, g.cs) AS pa, ST_ClosestPoint(s.line, g.ce) AS pb) f
     WHERE c.covered_m >= $1 * least(e.distance_m, s.line_m)) t
-  WHERE abs(t.turn_deg) < $2 OR abs(t.turn_deg) > 180 - $2) x
+  WHERE abs(t.turn_deg) < $2::float8 OR abs(t.turn_deg) > 180 - $2::float8) x
 LEFT JOIN LATERAL {ways_lookup_sql("x.osm_way_id")} w ON true
 -- 向きを持つ規制は、物理で片向きの道では走れる向きに走れる区間にだけ当てる。
 WHERE NOT (x.directed AND {one_way_sql("x.direction")} AND (x.direction = '{DIRECTION_BACKWARD}') <> x.forward)
 """
-#: 区間の向かいの線の点に一番近い道が道路網の外の道なら、その区間の当たりを外す（`$1`は前置フィルタの度の幅）。
+#: 区間の向かいの線の点に一番近い道が道路網の外の道なら、その区間の当たりを外す（`$1`は前置フィルタの度の幅）。一番近い道路網の
+#: 道は、その線の帯に入る区間から引く（向かいの点は線の上にあり、探す半径の中の道路網の道はどれも帯に入る）。
 _LINE_OFF_NETWORK = f"""DELETE FROM _line_hits x
-WHERE {_off_network_nearer_sql("x.facing", "ST_Distance(x.geom::geography, x.facing::geography)", "$1")}"""
+WHERE {_off_network_nearer_sql("x.facing", """(SELECT min(ST_Distance(n.geom::geography, x.facing::geography))
+                                               FROM _line_covered c JOIN road_edges n USING (osm_way_id, segment_index)
+                                               WHERE c.regulation_id = x.regulation_id)""", "$1")}"""
 #: 段で分かれたかを見る組: 同じ規制の、橋かトンネルの区間`a`と、名乗り（`ident_sql`）が同じと言えない（どちらかに無ければ違うと見る）地面の区間`b`で、
 #: `b`の長さの割合以上が`a`から探す半径の中にあるもの（`$1`は探す半径（m）、`$2`は長さの割合、`$3`は`$1`を覆う度の幅）。
 _LINE_PAIRS = """CREATE TEMP TABLE _line_pairs ON COMMIT DROP AS
@@ -173,7 +180,7 @@ WHERE regulation_id NOT IN (SELECT regulation_id FROM _line_stacked)
 async def _hit_lines(conn: asyncpg.Connection, radius_m: float, edge_share: float, tolerance_deg: float, box: float) -> None:
     """線の規制の当たりを一時表`_line_hits`に作り、段で分かれた線を`_line_stacked`に置く（書き込みは呼び手）。"""
     await _step(conn, "線", (_LINES, radius_m), ("ANALYZE _lines",))
-    await _step(conn, "帯の区間", (_LINE_COVERED, ), ("ANALYZE _line_covered",))
+    await _step(conn, "帯の区間", (_LINE_COVERED, ), ("CREATE INDEX ON _line_covered (regulation_id)",), ("ANALYZE _line_covered",))
     await _step(conn, "向き", (_LINE_HITS, edge_share, tolerance_deg))
     await _step(conn, "道路網の外", (_LINE_OFF_NETWORK, box), ("CREATE INDEX ON _line_hits (regulation_id)",), ("ANALYZE _line_hits",))
     await _step(conn, "段の組", (_LINE_PAIRS, radius_m, edge_share, box), ("ANALYZE _line_pairs",))
@@ -228,12 +235,14 @@ JOIN _point_queries r USING (ref) JOIN road_edges e USING (osm_way_id, segment_i
 """
 #: 半径の外の区間と、一番近い道が道路網の外の道の点を外す（`$1`は探す半径、`$2`はそれを覆う度の幅）。
 _POINT_OFF_NETWORK = f"""DELETE FROM _point_near n WHERE n.distance > $1 OR {_off_network_nearer_sql("n.q", "n.distance", "$2")}"""
-#: 交差点の手前の点は、区間を規制地点に近い方の端へ向かって通る向きに当てる。
+#: 交差点の手前の点は、区間を規制地点に近い方の端へ向かって通る向きに当て、物理で片向きの道では走れる向きの当たりだけを残す。
 _POINT_WRITE = f"""{_INSERT_HITS}
-SELECT DISTINCT n.osm_way_id, n.segment_index, n.regulation_id, n.kind, n.place,
-       CASE WHEN n.directed THEN ST_Distance(ST_EndPoint(n.geom)::geography, n.p::geography)
-                                 < ST_Distance(ST_StartPoint(n.geom)::geography, n.p::geography) END
-FROM _point_near n
+SELECT DISTINCT x.osm_way_id, x.segment_index, x.regulation_id, x.kind, x.place, x.forward
+FROM (SELECT n.*, CASE WHEN n.directed THEN ST_Distance(ST_EndPoint(n.geom)::geography, n.p::geography)
+                                            < ST_Distance(ST_StartPoint(n.geom)::geography, n.p::geography) END AS forward
+      FROM _point_near n) x
+JOIN way_directions d USING (osm_way_id)
+WHERE NOT (x.directed AND {one_way_sql("d.direction")} AND (d.direction = '{DIRECTION_BACKWARD}') = x.forward)
 """
 
 
