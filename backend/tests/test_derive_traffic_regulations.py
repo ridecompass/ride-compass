@@ -9,7 +9,8 @@
 なら進入方向の点に一番近い区間に当たること、
 点の規制が規制地点に一番近い区間に当たり、道路網の外の道の方が近い点は当たらないこと、
 高架とその下のつながらない別の道へ重なって分かれた線は当てず、当てる区間でつながれば当てること、
-規制の条件の組を畳まずに持つこと、地図の参考の層が JARTIC の当たりを描く形（区間の線か、止まる区間の端の点）と組で読むこと、
+規制の条件の組を畳まずに持つこと、地図の参考の層が JARTIC の当たりを描く形（区間の線か、止まる区間の端の点）と組で読み、ルートと所要時間は
+OSM の規制の当たりだけを読むこと、
 OSM の曲がりの禁止の関係が経由の点で入る区間から出る区間への曲がりに当たること（`no_*`はその出口、`only_*`はほかの出口の全部）。
 
 ここで見ないもの:
@@ -30,7 +31,8 @@ from app.batch.ingest import SourceRecord
 from app.batch.source_adapters.osm_pbf import relation_payload
 from app.domain.region import BoundingBox
 from app.infrastructure.road_graph_repository import RoadGraphRepository
-from app.domain.traffic_regulation import HOLIDAY_BIT, RegulationKind, RegulationPlace, RegulationSlot, weekday_bits
+from app.domain.traffic_regulation import (HOLIDAY_BIT, REGULATION_KINDS, RegulationKind, RegulationPlace, RegulationSlot,
+                                          weekday_bits)
 from app.domain.tuning import REGULATION_EDGE_SHARE_ID
 from tests.source_ingest import ingest_records, jartic_regulation, stage_tuning, way_record
 from tests.tuning_fixture import TUNING
@@ -401,6 +403,20 @@ async def test_the_reference_layer_reads_jartic_hits_in_the_shapes_it_draws(deri
         (RegulationPlace.EDGE_END, False, Point(JUNCTION), "cycleway"),
         [RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)],
         sorted((hit.regulation_id, hit.osm_way_id) for hit in hits if hit.place is RegulationPlace.EDGE))
+
+
+async def test_routes_read_only_osm_regulations(derived, road_graph_engine):
+    """ルートと所要時間が読む規制（道路網の配列の元）は出どころ OSM の規制だけで、JARTIC の規制だけが当たる区間（沿う線・面の中・
+    一方通行）と曲がる所（左折のみ）は入らない。"""
+    async with AsyncSession(road_graph_engine) as session:
+        network = await RoadGraphRepository(session).get_network_regulations()
+    kinds = [REGULATION_KINDS[network.regulation_kind[r]] for r in network.hit_regulation]
+
+    assert (sorted(zip(network.hit_way.tolist(), kinds)), sorted({(int(t[0]), int(t[3])) for t in network.turns})) == (
+        sorted([(OSM_PRIVATE, RegulationKind.TRAFFIC_CLOSURE), (OSM_SCHOOL_ROAD, RegulationKind.TRAFFIC_CLOSURE),
+                (ONE_WAY_ALONG, RegulationKind.ONE_WAY), (ONE_WAY_AGAINST, RegulationKind.ONE_WAY)]),
+        sorted({(TURN_SOUTH, TURN_WEST), (TURN_EAST, TURN_SOUTH), (TURN_EAST, TURN_NORTH), (TURN_EAST, TURN_EAST),
+                (TURN_NORTH, TURN_WEST), (TURN_WEST, TURN_SOUTH), (TURN_WEST, TURN_WEST)}))
 
 
 async def test_osm_tags_become_regulations_on_the_edges_they_bind(derived, derive_logs):
