@@ -122,8 +122,7 @@ git grep -h -o -E "https?://[a-zA-Z0-9.-]+" -- backend/app backend/scripts front
 その規制が無いこととして扱う）。例外は、群馬の一方通行の向きの読み替え
 （`backend/app/infrastructure/source_models.py: _REVERSED_DIRECTION_PREFECTURES`）だけ。群馬の配布は一方通行の向きを説明書の逆に
 書いており（OSM の一方通行の向きと比べて 95% が逆）、配布どおりに読むと群馬の一方通行が全部逆に効いて走れる向きを塞ぐので、
-JARTIC が直すまで残す。照合の履歴の数える物`osm_same_ways`・`osm_opposite_ways`（`regulation_matching_counts`）で群馬の向きが
-OSM と同じ側に戻ったら外す。
+JARTIC が直すまで残す。
 
 #### ルートと所要時間には使わない
 

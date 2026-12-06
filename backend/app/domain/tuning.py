@@ -136,11 +136,9 @@ LANDCOVER_RING_OUTER_ID = "landcover.ring_outer_m"
 LANDCOVER_RING_INNER_ID = "landcover.ring_inner_m"
 #: 交通規制を区間へ当てる割合のid。区間の値の説明の文にも出る。
 REGULATION_EDGE_SHARE_ID = "traffic_regulation.edge_share"
-#: 交通規制の線を区間の並びへ写す照合の、探す半径・点の間隔・放射と遷移の尺度のid（`domain/map_matching.py: MatchParams`）。
+#: JARTIC の交通規制を区間へ当てるときに探す半径と、線の規制の区間の向きの差のid（`batch/derive_traffic_regulations.py`）。
 REGULATION_MATCH_RADIUS_ID = "traffic_regulation.match_radius_m"
-REGULATION_MATCH_STEP_ID = "traffic_regulation.match_step_m"
-REGULATION_MATCH_SIGMA_ID = "traffic_regulation.match_sigma_m"
-REGULATION_MATCH_BETA_ID = "traffic_regulation.match_beta_m"
+REGULATION_BEARING_TOLERANCE_ID = "traffic_regulation.bearing_tolerance_deg"
 #: ルート生成が読む、規制の時間帯を前後に広げる幅のid。
 REGULATION_MARGIN_MINUTES_ID = "regulation.margin_minutes"
 #: 上下線の分かれた道の片側かを決める距離と向きの差のid（`domain/divided_carriageway.py`）。
@@ -233,33 +231,22 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     TuningParameter(
         REGULATION_EDGE_SHARE_ID,
         "交通規制を区間へ当てる長さの割合", "", TuningEffect.DERIVE_REBUILD,
-        "線の規制は、区間の並びへ写した線が、区間の長さと線の長さの短い方のこの割合以上に掛かる区間へ当てる。"
+        "線の規制は、線から探す半径の帯に、区間の長さと線の長さの短い方のこの割合以上が入る区間へ当てる。"
         "面の規制は、区間の長さのうちこの割合以上が面の中にある区間へ当てる。0より大きく1以下。下げるほど規制の端を少しだけ越える"
         "区間や、規制の場所を横切るだけの区間にも当たり、上げるほど規制の端に掛かる区間が漏れる。",
     ),
     TuningParameter(
         REGULATION_MATCH_RADIUS_ID,
-        "交通規制を区間へ写すときに候補を探す半径", "m", TuningEffect.DERIVE_REBUILD,
-        "交通規制の線を、線の上に並べた点ごとにこの距離までの区間を候補にして、区間の並びへ写す。点の規制は、規制地点から"
-        "この距離までの一番近い区間へ当てる。広げるほど規制と地図の道のずれが大きい所も写せ、狭めるほど候補が減って写す時間が縮むが、"
-        "ずれの大きい規制が写せなくなる。",
+        "交通規制を区間へ当てるときに探す半径", "m", TuningEffect.DERIVE_REBUILD,
+        "JARTIC の線の規制は、線からこの距離までの帯に掛かる区間へ当てる。点の規制は、規制地点からこの距離までの一番近い区間へ"
+        "当てる。広げるほど規制と地図の道のずれが大きい所も当たり、狭めるほど並走する別の道（側道・上下線の反対側・高架の下の道）へ"
+        "当たりにくくなるが、ずれの大きい規制が当たらなくなる。",
     ),
     TuningParameter(
-        REGULATION_MATCH_STEP_ID,
-        "交通規制の線を区間へ写すときの点の間隔", "m", TuningEffect.DERIVE_REBUILD,
-        "交通規制の線の上に、この間隔で点を並べて区間の並びへ写す。狭めるほど短い区間を取りこぼしにくく、"
-        "写す時間が延びる。",
-    ),
-    TuningParameter(
-        REGULATION_MATCH_SIGMA_ID,
-        "交通規制の線を区間へ写すときの、点と区間の距離の尺度", "m", TuningEffect.DERIVE_REBUILD,
-        "線の点から区間までの距離がこの値の何倍かで、その区間を選ぶ見込みを下げる。広げるほど遠い区間でも、道筋がつながりよければ選ぶ。",
-    ),
-    TuningParameter(
-        REGULATION_MATCH_BETA_ID,
-        "交通規制の線を区間へ写すときの、遠回りの尺度", "m", TuningEffect.DERIVE_REBUILD,
-        "隣り合う点の候補どうしを道路網の上で辿る道のりが、点どうしの直線の距離よりこの値の何倍長いかで、その並びを選ぶ見込みを"
-        "下げる。狭めるほど、規制の線に沿う道を外れて回り込む並びを選ばない。",
+        REGULATION_BEARING_TOLERANCE_ID,
+        "交通規制の線を区間へ当てる向きの差", "度", TuningEffect.DERIVE_REBUILD,
+        "JARTIC の線の規制は、区間の向きが線のそばの向きと同じか逆向きの、この角度の中にある区間にだけ当てる。広げるほど曲がった"
+        "道に沿う線の区間にも当たり、狭めるほど線を横切る道へ当たりにくくなる。",
     ),
     TuningParameter(
         REGULATION_MARGIN_MINUTES_ID,

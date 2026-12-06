@@ -350,7 +350,7 @@ class EdgeTrafficRegulationRow(Base):
         ForeignKeyConstraint(["kind", "place", "directed"], ["traffic_regulation_kinds.kind", "traffic_regulation_kinds.place",
                                                              "traffic_regulation_kinds.directed"],
                              name="edge_traffic_regulations_kind_place_fkey"),
-        CheckConstraint(f"(place = '{RegulationPlace.TURN.value}') = (exit_osm_way_id IS NOT NULL)"
+        CheckConstraint(f"(place = '{RegulationPlace.TURN.value}' OR exit_osm_way_id IS NULL)"
                         " AND (exit_osm_way_id IS NULL) = (exit_segment_index IS NULL)",
                         name="edge_traffic_regulations_exit_only_for_turn"),
         UniqueConstraint("osm_way_id", "segment_index", "regulation_id", "place", "forward", "exit_osm_way_id",
@@ -371,57 +371,9 @@ class EdgeTrafficRegulationRow(Base):
     forward: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     #: 向きを持つ当たりか（`forward`から DB が計算する。種類の表への外部キーが、種類の向きを持つかと照らす）。
     directed: Mapped[bool] = mapped_column(Boolean, Computed("forward IS NOT NULL", persisted=True))
-    #: 出る区間。曲がる所（`place`が`turn`）だけが持つ。
+    #: 出る区間。曲がる所（`place`が`turn`）だけが持ち、持たない曲がる所の当たりは入る区間だけを指す。
     exit_osm_way_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     exit_segment_index: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
-
-
-class RegulationMatchingRunRow(Base):
-    """交通規制を道路網へ写した当て方の質の履歴（`batch/derive_traffic_regulations.py`）。作り直しの世代・都道府県・種類ごとに1行。
-    種類ごとに数える物は`RegulationMatchingCountRow`が持つ。
-
-    前の世代の行は導けないので、作り直すたびに前の行を残して今回の行を足す。種類は今の宣言から消えた種類の行も残るので、種類の表で
-    縛らない。
-    """
-
-    __tablename__ = "regulation_matching_runs"
-    __table_args__ = (
-        CheckConstraint("unmatched BETWEEN 0 AND regulations", name="regulation_matching_runs_unmatched_within_regulations"),
-        {"info": DERIVED},
-    )
-
-    #: この行を書いた作り直しが入れ替えたあとの、派生の世代（`derived_data_meta.revision`）。
-    revision: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
-    #: 配布の都道府県コード。
-    prefecture: Mapped[str] = mapped_column(String, primary_key=True)
-    #: 規制の種類（`domain/traffic_regulation.py: RegulationKind`）。
-    kind: Mapped[str] = mapped_column(String, primary_key=True)
-    #: 写そうとした規制の数。
-    regulations: Mapped[int] = mapped_column(Integer, nullable=False)
-    #: どこにも写せなかった規制の数。
-    unmatched: Mapped[int] = mapped_column(Integer, nullable=False)
-    #: 写した線の規制の、選んだ区間と線の点の距離の最大（形のずれ。m）の中央値と90%点。写した線が無ければ NULL。
-    deviation_p50_m: Mapped[float | None] = mapped_column(REAL, nullable=True)
-    deviation_p90_m: Mapped[float | None] = mapped_column(REAL, nullable=True)
-
-
-class RegulationMatchingCountRow(Base):
-    """照合の履歴の、種類ごとに数える物（`domain/traffic_regulation.py: MatchingMeasure`）の数。世代・都道府県・種類・数える物
-    ごとに1行で、その種類が数える物だけが行を持つ。前の世代の行の残し方と、種類・数える物を縛らないことは`RegulationMatchingRunRow`と
-    同じ（宣言から消えた数える物の行も残る）。"""
-
-    __tablename__ = "regulation_matching_counts"
-    __table_args__ = (
-        CheckConstraint("count >= 0", name="regulation_matching_counts_count_nonnegative"),
-        {"info": DERIVED},
-    )
-
-    revision: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
-    prefecture: Mapped[str] = mapped_column(String, primary_key=True)
-    kind: Mapped[str] = mapped_column(String, primary_key=True)
-    #: 数える物の名前（`domain/traffic_regulation.py: MatchingMeasure`）。
-    measure: Mapped[str] = mapped_column(String, primary_key=True)
-    count: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class WayDirectionRow(_WayKey, Base):

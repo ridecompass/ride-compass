@@ -26,7 +26,6 @@ from app.domain.region import BoundingBox
 from app.domain.tuning import LANDCOVER_RING_OUTER_ID
 from app.infrastructure import derived_data_meta, road_network_store
 from app.infrastructure.orm_base import derived_tables
-from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS
 from app.infrastructure.source_models import REGULATION_KIND_CODES, Source
 from tests.conftest import (
     empty_ingested_tables,
@@ -144,12 +143,7 @@ async def world(road_graph_engine, road_network_root, dem_tile_root):
                        "規制時間1_開始": "800", "規制時間1_終了": "2000", "都道府県コード": "13"}), SourceRecord(
                 natural_key="line_regulation", geom_wkb=shapely.to_wkb(LineString([_point(3), _point(4)])),
                 attrs={"共通規制種別コード": next(iter(REGULATION_KIND_CODES)), "点・線・面コード": "2",
-                       "都道府県コード": "13"}), SourceRecord(
-                # 向きを持つ種類の規制（照合の履歴の数える物の表に行ができる）。
-                natural_key="one_way_regulation", geom_wkb=shapely.to_wkb(LineString([_point(3), _point(4)])),
-                attrs={"共通規制種別コード": next(code for code, kind in REGULATION_KIND_CODES.items()
-                                               if kind in DIRECTED_REGULATION_KINDS),
-                       "点・線・面コード": "2", "都道府県コード": "13"})], conn=conn)
+                       "都道府県コード": "13"})], conn=conn)
             await ingest_records("bunka_heritage", [point_record("bunka-1", *_point(3), {"bunka-14-s": "宗教法人神田神社"})],
                                  conn=conn)
             assert await derive_cli.run(postgis_database_url()) == 0
