@@ -140,7 +140,7 @@ jobs:
             # メモリを使わないようにするため。
             sudo docker run --rm \
               --network=host \
-              --memory=4g --memory-swap=4g \
+              --memory=6g --memory-swap=6g \
               -v /home/ubuntu/ridecompass-cache-data:/app/data \
               --env-file /home/ubuntu/ridecompass-backend.env \
               ridecompass-backend:latest \
