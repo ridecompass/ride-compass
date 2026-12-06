@@ -40,7 +40,7 @@ git grep -h -o -E "https?://[a-zA-Z0-9.-]+" -- backend/app backend/scripts front
 
 | ソース | 取りに行く場所（アダプタは取得と取込の両方を持つ） | 利用条件 | 商用 | 表記の要件 | 公式ページ | 確認日 |
 |---|---|---|---|---|---|---|
-| OpenStreetMap（Geofabrikの抽出PBF） | アダプタ`osm_pbf_way`・`osm_pbf_node` | ODbL 1.0 | 可 | 「© OpenStreetMap contributors」と、ODbLで提供されている旨（`/copyright`へのリンクで可）。DBそのものを配布するなら同じライセンスで出す義務がある | [copyright](https://www.openstreetmap.org/copyright) | 2026-09-23 |
+| OpenStreetMap（Geofabrikの抽出PBF） | アダプタ`osm_pbf_way`・`osm_pbf_node`・`osm_pbf_restriction` | ODbL 1.0 | 可 | 「© OpenStreetMap contributors」と、ODbLで提供されている旨（`/copyright`へのリンクで可）。DBそのものを配布するなら同じライセンスで出す義務がある | [copyright](https://www.openstreetmap.org/copyright) | 2026-09-23 |
 | 地理院タイル（標高タイル・色別標高図） | アダプタ`gsi_dem_tile`（取得だけ）、`backend/app/infrastructure/dem_tile_store.py`、`backend/app/infrastructure/gsi_tile_client.py`（標高タイル）、`backend/app/domain/gsi_tiles.py: RELIEF_TILE_URL`（色別標高図。画面が直に読む） | 国土地理院コンテンツ利用規約（公共データ利用規約PDL1.0準拠）。加工したものの利用・再配布を、ライセンスを問わず認める（求めるのは出典と加工した旨・加工した主体の表示）ので、勾配へ加工して ODbL の派生データベースに含めて配れる（2026-10-19確認） | 可 | 出典（「地理院タイル」＋一覧ページへのリンク）。加工した場合は出典とは別に**加工した旨**。アプリからの実時間読み込みは申請不要 | [利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html)・[タイル一覧](https://maps.gsi.go.jp/development/ichiran.html) | 2026-09-23 |
 | 気象庁 予報区等GISデータ（「市町村等（気象警報等）」の区域の境界） | `backend/scripts/fetch_jma_area_boundaries.py`（取得・変換）、`backend/app/infrastructure/jma_area_boundaries.py`（警報・洪水予報の区域を引く） | 配布ページが「気象庁ホームページの利用規約を遵守」と明記し、その規約（PDL1.0準拠）に従う。GISデータについての別段の定めは規約に無い。境界は簡略化して使う（加工に当たる） | 可 | 出典＋**加工した旨**（規約の記載例: 「気象庁『図・写真等の名称』（当該ページのURL）を加工して作成」） | [予報区等GISデータ](https://www.data.jma.go.jp/developer/gis.html)・[利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html) | 2026-09-27 |
 | 交通事故統計オープンデータ（警察庁） | アダプタ`npa_honhyo` | 警察庁ウェブサイト利用規約（PDL1.0準拠）。取り込む年数・量の定めは無い（公開している全年を取り込む）。PDL1.0 のとおり、区間ごとの件数へ加工して ODbL の派生データベースに含めて配れる（2026-10-19確認） | 可 | 出典＋**加工した旨** | [利用規約](https://www.npa.go.jp/rules/index.html)・[オープンデータ](https://www.npa.go.jp/publications/statistics/koutsuu/opendata/index_opendata.html) | 2026-09-27 |
@@ -132,8 +132,11 @@ JARTIC が直すまで残す。
 あるデータ（OSM。誤りは誰でも直せる）だけで決める。JARTIC の配布は誤りを直す道が無く（配布元へ知らせても、警察の台帳が直るまで
 配布は変わらない）、道へ写すときの誤りもこちらで直せない。交通規制の段は JARTIC の規制を出どころ`jartic`として表に書き
 （`backend/app/domain/traffic_regulation.py: RegulationSource`）、ルートと所要時間の道路網は出どころ`osm`の規制だけを読む
-（`backend/app/infrastructure/road_graph_repository.py: get_network_regulations`）。OSM のタグから作る規制の種類と読み方は
-`backend/app/domain/osm_regulations.py`が持つ。
+（`backend/app/infrastructure/road_graph_repository.py: get_network_regulations`）。OSM のタグと曲がりの禁止の関係（`type=restriction`。経由が点1つのもの）から作る規制の
+種類と読み方は`backend/app/domain/osm_regulations.py`が持つ。曲がりの禁止の関係は自転車にも効くと読み、`except`に`bicycle`が
+あるものと、自動車向けの乗り物別の鍵（`restriction:hgv`等）だけを持つものは作らない。OSM の説明
+（[Relation:restriction](https://wiki.openstreetmap.org/wiki/Relation:restriction)）は既定の対象を書かず、`except`の値に`bicycle`を
+挙げる。日本の指定方向外進行禁止・転回禁止の標識は、補助標識で除かない限り軽車両にも効くので、この読みと合う。
 
 道へ写した精度（2026-12-03・04 に本番の配布と道路網で測った値。写せた割合は、配布の規制のうち道路網の区間・曲がる所へ写せたもの）:
 

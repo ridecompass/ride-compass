@@ -32,6 +32,14 @@ sources:
       # 道の頂点でなくても採る。面で描かれたものは面の内側の1点にする。
       standalone_supply_poi: true
 
+  # 曲がりの禁止の関係（type=restriction）のうち、経由（via）が点1つのもの。位置は経由の点で、範囲も経由の点で絞る。
+  # 自転車に効くかでは絞らない（取込はタグを絞らない。読み方を変えても取り直さずに済む）。
+  - name: osm_restriction
+    adapter: osm_pbf_restriction
+    rows:
+      # osm_way と同じ PBF を読む。
+      referenced_by: osm_way
+
   # --- 年次の統計 -----------------------------------------------------------
   # 絞りは target.bbox で行う。行政区画で絞ると採番の異なるコード表（警察庁独自 vs JIS）の
   # 変換が要るが、母集団の指定としてはbboxで足りる。

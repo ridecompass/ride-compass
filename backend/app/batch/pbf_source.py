@@ -20,6 +20,9 @@ from app.domain.geo import to_degrees
 #: way1件ぶんの生データ（id・タグ・参照ノードid列）と、要るノードの位置（参照ノードの座標は`NodePositions.lookup`で引く）。
 _WaySink = Callable[[dict, "NodePositions"], None]
 
+#: 関係1件ぶんの生データ（id・タグ・メンバーの並び（種類`n`・`w`・`r`, 役割, id））と、選んだ点の位置（緯度, 経度。PBFに無ければNone）。
+_RelationSink = Callable[[dict, tuple[float, float] | None], None]
+
 #: node1件ぶんの生データ（id・タグ・座標）と、要るノードの位置（tag_filterを通ったwayが参照するかは`NodePositions.wants`）。
 _NodeSink = Callable[[dict, "NodePositions"], None]
 
@@ -163,3 +166,31 @@ def stream_ways(
         sink({"id": entity.id, "tags": tags, "nodes": [n.ref for n in entity.nodes]}, positions)
     if not nodes_done:
         batch.flush()
+
+
+def stream_relations(
+    pbf_path: str | Path,
+    anchor: Callable[[dict[str, str], list[tuple[str, str, int]]], int | None],
+    sink: _RelationSink,
+) -> None:
+    """PBF内の関係のうち、`anchor`（タグとメンバーの並びから、位置を持たせる点のidを返す。採らない関係はNone）が点を選んだものを、
+    その点の位置と一緒にsinkへ流す（ブロッキング）。1回目で関係だけを読んで点を集め、2回目でnodeだけを読んでその点の位置を持つ。
+    """
+    path = str(pbf_path)
+    taken: list[tuple[dict, int]] = []
+    for relation in osmium.FileProcessor(path, osmium.osm.RELATION):
+        if not isinstance(relation, osmium.osm.Relation):
+            continue
+        tags = _tags(relation)
+        members = [(member.type, member.role, member.ref) for member in relation.members]
+        node_id = anchor(tags, members)
+        if node_id is not None:
+            taken.append(({"id": relation.id, "tags": tags, "members": members}, node_id))
+    positions = NodePositions(np.unique(np.array([node_id for _, node_id in taken], dtype=np.int64)))
+    batch = _PositionBatch(positions)
+    for node in osmium.FileProcessor(path, osmium.osm.NODE):
+        if isinstance(node, osmium.osm.Node) and node.location.valid():
+            batch.add(node.id, node.location)
+    batch.flush()
+    for relation, node_id in taken:
+        sink(relation, positions.lookup([node_id]).get(node_id))
