@@ -2,10 +2,9 @@
 
 規制が当たった区間について、時間帯（レグの見込みの時間帯を前後に較正値`regulation.margin_minutes`広げた間）に効く組から規制の
 種類ごとの区分の材料（`domain/traffic_regulation.py: RegulationKind`）の値を決め直し、その区間だけ区分の列・地図の線の層の値・避け方（探索から除くか・費用の倍率）・0次ハードフィルタを
-作り直す。曲がる所に当たった規制（`domain/traffic_regulation.py: RegulationPlace.TURN`）は、時間帯に自転車も対象の組が効けば、
-入る区間から出る区間への曲がりを通らない（決まりは`domain/legal_rules.py: TURN_PROHIBITED_RULES`）（自転車を除く組だけが効く
-曲がりには効かせない）。時間帯のどこかで一度でも効く組は、その時間帯の間ずっと効くとみなす（規制が効く側に倒す）。同じ区間で、普通自転車も対象の
-規制と除外の規制が両方効くときは、自転車も禁止とみなす（地図と同じ決まり。その道は0次ハードフィルタで除く）。
+作り直す。曲がる所に当たった規制（`domain/traffic_regulation.py: RegulationPlace.TURN`）は、時間帯に組が効けば、入る区間から
+出る区間への曲がりを通らない（決まりは`domain/legal_rules.py: TURN_PROHIBITED_RULES`）。時間帯のどこかで一度でも効く組は、
+その時間帯の間ずっと効くとみなす（規制が効く側に倒す）。
 """
 
 import hashlib
@@ -142,11 +141,11 @@ def turn_rows(network: RoadNetwork, network_rows: np.ndarray) -> tuple[np.ndarra
 
 def prohibited_turns(network: RoadNetwork, regulation: np.ndarray, between: tuple[datetime, datetime] | None) -> np.ndarray:
     """曲がる所の当たりの規制の番号`regulation`（`turn_rows`）ごとに、その曲がりを禁止するか。時間帯`between`（無ければ時刻で
-    変わらない組だけ）に自転車も対象の組が効けば禁止する（自転車を除く組だけが効く曲がりは禁止しない）。"""
+    変わらない組だけ）に組が効けば禁止する。"""
     regulations, inverse = np.unique(np.asarray(regulation, dtype=np.int64), return_inverse=True)
     slot_count, values = _regulation_slots(network, regulations)
     active = invariant_slots(values) if between is None else active_slots(values, *between)
-    return regulation_reach(slot_count, values, active, slotless_active=True)[inverse]
+    return regulation_reach(slot_count, active, slotless_active=True)[inverse]
 
 
 def _regulation_slots(network: RoadNetwork, regulations: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -176,8 +175,8 @@ def _codes(network: RoadNetwork, rows: np.ndarray, active: np.ndarray, *, slotle
            ) -> dict[RegulationKind, np.ndarray]:
     return regulation_codes(
         np.asarray(rows, dtype=np.int64), network.edge_regulation_start, network.edge_regulation_count,
-        network.regulation_index, network.regulation_kind, network.regulation_slot_count, network.regulation_slot_values,
-        active, slotless_active=slotless_active)
+        network.regulation_index, network.regulation_kind, network.regulation_slot_count, active,
+        slotless_active=slotless_active)
 
 
 def regulation_codes_at(network: RoadNetwork, rows: np.ndarray, at: datetime) -> dict[RegulationKind, np.ndarray]:

@@ -36,7 +36,7 @@ def _fact_is(fact_key: str, *values: str) -> Condition:
 
 
 def _regulated(kind: RegulationKind, label: str, description: str) -> LegalRule:
-    """交通規制の種類`kind`の、自転車も対象の組が効く道（向きを持つ種類は、効く向きの区間の行）。"""
+    """交通規制の種類`kind`の組が効く道（向きを持つ種類は、効く向きの区間の行）。"""
     return LegalRule(label, description, [_fact_is(kind.value, BICYCLE_PROHIBITED)], kind)
 
 

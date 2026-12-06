@@ -84,14 +84,11 @@ def test_a_slot_is_active_when_it_applies_anywhere_in_the_interval(slot, start, 
 
 
 def test_each_kind_decides_its_material_from_the_active_slots():
-    """規制0は一方通行で、自転車も対象の組と自転車を除く組を持つ。規制1は組を持たない通行止め（いつでも全部の車両に効く）、
-    規制2は自転車を除く組だけの通行止め。区間0〜2はそれぞれ規制0〜2、区間3は規制が無い。効いている組だけが値を決め、自転車を除く
-    組では値を持たない。"""
-    excepted = RegulationSlot(False, hours_from=8 * 60, hours_to=20 * 60)
-    slots = np.array([DAYTIME.as_values(), excepted.as_values(), excepted.as_values()], dtype=np.int16)
+    """規制0は組を2つ持つ一方通行、規制1は組を持たない通行止め（いつでも効く）、規制2は組を1つ持つ通行止め。区間0〜2はそれぞれ
+    規制0〜2、区間3は規制が無い。効いている組だけが値を決める。"""
     kind = np.array([REGULATION_KINDS.index(RegulationKind.ONE_WAY), REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE),
                      REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE)])
-    arrays = (np.array([0, 1, 2, 3]), np.array([1, 1, 1, 0]), np.array([0, 1, 2]), kind, np.array([2, 0, 1]), slots)
+    arrays = (np.array([0, 1, 2, 3]), np.array([1, 1, 1, 0]), np.array([0, 1, 2]), kind, np.array([2, 0, 1]))
 
     def values(slot_active):
         codes = regulation_codes(np.arange(4), *arrays, np.array(slot_active), slotless_active=True)
@@ -99,6 +96,6 @@ def test_each_kind_decides_its_material_from_the_active_slots():
 
     one_way, closure = RegulationKind.ONE_WAY.value, RegulationKind.TRAFFIC_CLOSURE.value
     assert values([False, False, False]) == {one_way: [None] * 4, closure: [None, BICYCLE_PROHIBITED, None, None]}
-    assert values([False, True, True]) == {one_way: [None] * 4, closure: [None, BICYCLE_PROHIBITED, None, None]}
-    assert values([True, True, True]) == {one_way: [BICYCLE_PROHIBITED, None, None, None],
-                                          closure: [None, BICYCLE_PROHIBITED, None, None]}
+    assert values([False, True, False]) == {one_way: [BICYCLE_PROHIBITED, None, None, None],
+                                            closure: [None, BICYCLE_PROHIBITED, None, None]}
+    assert values([False, False, True]) == {one_way: [None] * 4, closure: [None, BICYCLE_PROHIBITED, BICYCLE_PROHIBITED, None]}

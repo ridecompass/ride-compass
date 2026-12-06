@@ -26,18 +26,18 @@ DEFINITIONS = EMPTY_ROAD_CLASSES
 LEVELS: dict[str, AvoidanceLevel] = resolve_road_avoidance({}, DEFINITIONS)
 MULTIPLIERS: dict[AvoidanceLevel, float] = {"pass": 1.0, "slight_prefer": 1.0, "prefer": 1.0, "slight_avoid": 2.0, "avoid": 3.0, "exclude": np.inf}
 DAYTIME = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
-DAYTIME_EXCEPTED = RegulationSlot(False, hours_from=8 * 60, hours_to=20 * 60)
+MORNING = RegulationSlot(True, hours_from=6 * 60, hours_to=7 * 60)
 
 
 def _regulations(definitions: RoadClassDefinitions = DEFINITIONS,
                  kind: RegulationKind = RegulationKind.TRAFFIC_CLOSURE) -> TimedRegulations:
-    """区間0は自転車も対象の昼の規制、区間1は自転車は除外の昼の規制、区間2はその両方、区間3は規制が無い。区間4は組を持たない
+    """区間0は昼の規制、区間1は朝の規制、区間2はその両方、区間3は規制が無い。区間4は組を持たない
     規制（いつでも全部の車両に効く）。規制はどれも種類`kind`。"""
     network = SimpleNamespace(
         edge_regulation_count=np.array([1, 1, 2, 0, 1]), edge_regulation_start=np.array([0, 1, 2, 4, 4]),
         regulation_index=np.array([0, 1, 0, 1, 2]), regulation_slot_start=np.array([0, 1, 2]),
         regulation_slot_count=np.array([1, 1, 0]), regulation_kind=np.full(3, REGULATION_KINDS.index(kind)),
-        regulation_slot_values=np.array([DAYTIME.as_values(), DAYTIME_EXCEPTED.as_values()], dtype=np.int16),
+        regulation_slot_values=np.array([DAYTIME.as_values(), MORNING.as_values()], dtype=np.int16),
         turn_hit_rows=(np.zeros(0, dtype=np.int64),) * 3)
     facts = ColumnsOrEmpty({}, 5, definitions)
     base = road_avoidance_masks(class_columns(definitions, facts, 5), LEVELS, MULTIPLIERS, 5)
@@ -49,16 +49,16 @@ def _at(hour: int) -> datetime:
 
 
 @pytest.mark.parametrize("kind", [RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY])
-def test_a_closure_excludes_its_edges_only_while_a_slot_for_bicycles_is_active(kind):
-    """通行止め・一方通行（行は当たった向きの行）は法の決まりなので、自転車も対象の組が効く間だけ探索から除く（段は選べない）。
-    自転車を除く組だけの区間は、自転車に関わらないので除かない。組を持たない規制は、いつでも除く。"""
+def test_a_closure_excludes_its_edges_only_while_a_slot_is_active(kind):
+    """通行止め・一方通行（行は当たった向きの行）は法の決まりなので、組が効く間だけ探索から除く（段は選べない）。組を持たない
+    規制は、いつでも除く。"""
     daytime = _regulations(kind=kind).judge(_at(9), _at(10))
     night = _regulations(kind=kind).judge(_at(21), _at(22))
 
     assert daytime is not None and night is not None
     assert (daytime.masks.excluded.tolist(), daytime.masks.cost_scale.tolist()) == ([True, False, True, False, True], [1.0] * 5)
     assert (night.masks.excluded.tolist(), night.masks.cost_scale.tolist()) == ([False, False, False, False, True], [1.0] * 5)
-    # 応答の区間の`regulation_margin`は、時刻で変わる自転車も対象の組を効くとみなした区間（いつでも効く規制は、時刻で変わらない）。
+    # 応答の区間の`regulation_margin`は、時刻で変わる組を効くとみなした区間（いつでも効く規制は、時刻で変わらない）。
     assert [daytime.timed_at(row) for row in range(5)] == [True, False, True, False, False]
 
 

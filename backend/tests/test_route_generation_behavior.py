@@ -203,7 +203,6 @@ _STRAIGHT_THROUGH_THE_CENTER = (edge_id_of(MIDDLE_SOUTH, 0, True), edge_id_of(MI
 @pytest.mark.parametrize(("slot", "rides_straight"), [
     pytest.param(RegulationSlot(True), False, id="一日中自転車も対象なら、禁じた曲がりを通らない"),
     pytest.param(RegulationSlot(True, hours_from=12 * 60, hours_to=13 * 60), True, id="時間帯の外なら通る"),
-    pytest.param(RegulationSlot(False), True, id="自転車を除く規制なら通る"),
 ])
 async def test_a_turn_regulation_closes_the_prohibited_turn_while_it_applies_to_bicycles(
         engine_over, waypoints, slot, rides_straight):

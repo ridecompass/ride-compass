@@ -39,19 +39,17 @@ class RegulationKind(StrEnum):
 
     #: 歩行者用道路（歩行者天国等）。
     PEDESTRIAN_ROAD = "pedestrian_road"
-    #: 通行止め（通行禁止・車両通行止め・歩行者等通行止め）。自転車も対象の組が効けば自転車も禁止。自転車を除く組は自転車に関わらない。
+    #: 通行止め（通行禁止・車両通行止め・歩行者等通行止め）。
     TRAFFIC_CLOSURE = "traffic_closure"
-    #: 一方通行。走れる向きの逆の向きに通るときにだけ効く。自転車も対象の組が効けばその向きは自転車も禁止。自転車を除く組は
-    #: 自転車に関わらない。
+    #: 一方通行。走れる向きの逆の向きに通るときにだけ効く。
     ONE_WAY = "one_way"
-    #: 指定方向外進行禁止。交差点へ入る区間から、通れる向きでない出る区間へ曲がるときにだけ効く。自転車も対象の組が効けば、
-    #: その曲がりは自転車も禁止。自転車を除く組は自転車に関わらない。
+    #: 指定方向外進行禁止。交差点へ入る区間から、通れる向きでない出る区間へ曲がるときにだけ効く。
     TURN_PROHIBITION = "turn_prohibition"
-    #: 踏切道の車両通行禁止。自転車も対象の組が効けば自転車も禁止。
+    #: 踏切道の車両通行禁止。
     RAILWAY_CROSSING_CLOSURE = "railway_crossing_closure"
-    #: 徐行しなければならない場所。自転車も対象の組が効けば自転車も徐行する。
+    #: 徐行しなければならない場所。
     SLOW_PLACE = "slow_place"
-    #: 一時停止。交差点へ入る区間を、交差点へ向かって通り終えるときにだけ効く。自転車も対象の組が効けば自転車も止まる。
+    #: 一時停止。交差点へ入る区間を、交差点へ向かって通り終えるときにだけ効く。
     STOP = "stop"
 
 
@@ -87,7 +85,7 @@ class RegulationShape(StrEnum):
     AREA = "area"
 
 
-#: 区分の材料の値。その時刻に効いている規制が普通自転車も対象か。
+#: 区分の材料の値。その時刻に規制が効いている。
 BICYCLE_PROHIBITED = "bicycle"
 
 
@@ -290,30 +288,25 @@ def invariant_slots(slot_values: np.ndarray) -> np.ndarray:
     return _judge_slots(slot_values, lambda slot: slot.time_invariant)
 
 
-def regulation_reach(regulation_slot_count: np.ndarray, regulation_slot_values: np.ndarray, slot_active: np.ndarray, *,
-                     slotless_active: bool) -> np.ndarray:
-    """規制ごとに、効いている組（`slot_active`。組の行ごと）に普通自転車も対象の組があるか。組を持たない規制（いつでも全部の
-    車両に効く）は、`slotless_active`なら自転車も対象に数える。"""
+def regulation_reach(regulation_slot_count: np.ndarray, slot_active: np.ndarray, *, slotless_active: bool) -> np.ndarray:
+    """規制ごとに、組のどれかが効いているか（`slot_active`。組の行ごと）。組を持たない規制（いつでも効く）は、`slotless_active`なら
+    効いていると数える。ルートと所要時間は自転車に効く規制だけを読むので、組の`applies_to_bicycles`を見ない。"""
     slot_count = np.asarray(regulation_slot_count, dtype=np.int64)
-    slot_regulation = np.repeat(np.arange(len(slot_count)), slot_count)
-    bicycle = np.asarray(regulation_slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))[:, 0] == 1
-    active = np.asarray(slot_active, dtype=bool)
-    regulation_bicycle = np.zeros(len(slot_count), dtype=bool)
-    np.logical_or.at(regulation_bicycle, slot_regulation, active & bicycle)
+    regulation_active = np.zeros(len(slot_count), dtype=bool)
+    np.logical_or.at(regulation_active, np.repeat(np.arange(len(slot_count)), slot_count), np.asarray(slot_active, dtype=bool))
     if slotless_active:
-        regulation_bicycle |= slot_count == 0
-    return regulation_bicycle
+        regulation_active |= slot_count == 0
+    return regulation_active
 
 
 def regulation_codes(
     rows: np.ndarray, edge_regulation_start: np.ndarray, edge_regulation_count: np.ndarray, edge_regulations: np.ndarray,
-    regulation_kind: np.ndarray, regulation_slot_count: np.ndarray, regulation_slot_values: np.ndarray,
-    slot_active: np.ndarray, slotless_active: bool,
+    regulation_kind: np.ndarray, regulation_slot_count: np.ndarray, slot_active: np.ndarray, slotless_active: bool,
 ) -> dict[RegulationKind, np.ndarray]:
     """区間の行`rows`ごとの、区間に当たる規制の種類ごとの材料の番号（`REGULATION_VOCABS`）。組の効き方の読み方は
     `regulation_reach`。並びは道路網の配列の
     規制の欄（`domain/road_network.py: RoadNetwork`の`edge_regulation_*`・`regulation_*`）。"""
-    regulation_bicycle = regulation_reach(regulation_slot_count, regulation_slot_values, slot_active, slotless_active=slotless_active)
+    regulation_active = regulation_reach(regulation_slot_count, slot_active, slotless_active=slotless_active)
     rows = np.asarray(rows, dtype=np.int64)
     count = np.asarray(edge_regulation_count, dtype=np.int64)[rows]
     first = np.asarray(edge_regulation_start, dtype=np.int64)[rows]
@@ -323,7 +316,7 @@ def regulation_codes(
     codes = {}
     for kind in EDGE_REGULATION_KINDS:
         of_kind = kind_of_hit == REGULATION_KINDS.index(kind)
-        row_bicycle = np.zeros(len(rows), dtype=bool)
-        np.logical_or.at(row_bicycle, owner[of_kind], regulation_bicycle[regulation[of_kind]])
-        codes[kind] = np.where(row_bicycle, REGULATION_VOCABS[kind].index(BICYCLE_PROHIBITED), 0).astype(np.int16)
+        row_active = np.zeros(len(rows), dtype=bool)
+        np.logical_or.at(row_active, owner[of_kind], regulation_active[regulation[of_kind]])
+        codes[kind] = np.where(row_active, REGULATION_VOCABS[kind].index(BICYCLE_PROHIBITED), 0).astype(np.int16)
     return codes
