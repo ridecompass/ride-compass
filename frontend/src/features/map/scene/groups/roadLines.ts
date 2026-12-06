@@ -25,10 +25,8 @@ import { ROAD_OTHER_KEY, roadTrackRowOf, type RoadTrackRow } from "@/lib/mapDisp
 import type { AvoidanceChoice } from "@/lib/roadAvoidance";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import {
+  LEGAL_PATTERNS,
   LEGAL_RESTRICTION_IMAGES,
-  LEGAL_STRIPE_IMAGE_ID,
-  ONE_WAY_AGAINST_IMAGE_ID,
-  ONE_WAY_ALONG_IMAGE_ID,
   TURN_SIGN_IMAGE_PREFIX,
 } from "@/features/map/layers/legalRestrictionPatterns";
 import type { RoadMapLayerView } from "@/types/route";
@@ -288,16 +286,16 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     visible: state.legalShown && shown,
   });
   layers.push(
-    restriction(`${LEGAL.layerId}-stripe`, LEGAL_STRIPE_IMAGE_ID, stripeFilter(legalHidden), true),
+    restriction(`${LEGAL.layerId}-stripe`, LEGAL_PATTERNS.ids.stripe, stripeFilter(legalHidden), true),
     restriction(
       `${LEGAL.layerId}-along`,
-      ONE_WAY_ALONG_IMAGE_ID,
+      LEGAL_PATTERNS.ids.along,
       ["==", ["get", LEGAL.oneWayProperty], LEGAL.oneWayAlong],
       bandShown,
     ),
     restriction(
       `${LEGAL.layerId}-against`,
-      ONE_WAY_AGAINST_IMAGE_ID,
+      LEGAL_PATTERNS.ids.against,
       ["==", ["get", LEGAL.oneWayProperty], LEGAL.oneWayAgainst],
       bandShown,
     ),
@@ -321,7 +319,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
       "icon-ignore-placement": true,
     },
     filter: ["has", LEGAL.turnSignProperty],
-    visible: state.legalShown && markShown("turnSign", legalHidden),
+    visible: state.legalShown && markShown("turn", legalHidden),
   });
 
   layers.push(inspected);

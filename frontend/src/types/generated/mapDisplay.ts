@@ -68,7 +68,7 @@ export const mapDisplay = {
     },
     {
       "key": "regulation_reference",
-      "minZoom": 15
+      "minZoom": 12
     },
     {
       "key": "poi",
@@ -123,18 +123,16 @@ export const mapDisplay = {
     },
     {
       "id": "regulationReference",
-      "label": "警察の台帳の交通規制（参考）",
+      "label": "警察の交通規制（参考記録）",
       "dataSource": "regulation_reference",
       "category": "roadCondition",
       "dataNature": "raw",
       "drawMinZoom": null,
       "initiallyShown": false,
       "description": [
-        "警察の交通規制の台帳（JARTIC の配布）に載る、自転車にも効く規制を参考に示します"
+        "警察の交通規制の台帳（JARTIC の配布）に載る、自転車にも効く規制の参考記録です。ルートと所要時間には使っていません"
       ],
-      "panelHint": [
-        "・ルートと所要時間には使っていません。ルートが守る規制は「自転車の通行規制」の層です。\n・台帳の記録は現地と食い違うことがあります。現地の標識に従ってください。\n・時間を決めた規制も、時刻によらずいつも出します。線や印を押すと、効く時間が分かります。\n・地図を寄せたときだけ出します。"
-      ],
+      "panelHint": null,
       "hideMissingRows": false,
       "segmentSeries": null
     },
@@ -845,7 +843,7 @@ export const mapDisplay = {
         "label": "指定方向外進行禁止",
         "initiallyShown": false,
         "hardFilterValues": [],
-        "mark": "turnSign"
+        "mark": "turn"
       }
     }
   },
@@ -853,46 +851,34 @@ export const mapDisplay = {
     "layerId": "regulationReference",
     "kindProperty": "reference-kind",
     "textProperty": "reference-text",
-    "timedProperty": "reference-timed",
-    "minZoom": 15,
     "gapPx": 2,
-    "lineWidthPx": 2.5,
-    "alwaysDash": [
-      1,
-      1.2
-    ],
-    "timedDash": [
-      3,
-      1.5
-    ],
+    "bandWidthPx": 6,
+    "ringWidthPx": 2.5,
     "stopRadiusPx": 3.5,
     "turnRadiusPx": 6.5,
     "notice": "警察の台帳（JARTIC）の写しで、参考です。ルートと所要時間には使っていません。現地の標識に従ってください。",
     "markDescriptions": {
-      "line": "台帳で自転車にも効く規制がある道です。点線はいつも、破線は時間を決めた規制です。",
+      "stripe": "台帳で自転車が通れない道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。",
+      "band": "台帳で、山形の向きにだけ走れる道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。",
       "stop": "台帳で自転車も一時停止する所です（塗った丸の印）。",
       "turn": "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です（白抜きの丸の印）。"
     },
     "kinds": {
       "pedestrian_road": {
         "label": "歩行者用道路",
-        "mark": "line"
+        "mark": "stripe"
       },
       "traffic_closure": {
         "label": "通行止め",
-        "mark": "line"
+        "mark": "stripe"
       },
       "one_way": {
         "label": "一方通行",
-        "mark": "line"
+        "mark": "band"
       },
       "railway_crossing_closure": {
         "label": "踏切の車両通行禁止",
-        "mark": "line"
-      },
-      "slow_place": {
-        "label": "徐行場所",
-        "mark": "line"
+        "mark": "stripe"
       },
       "turn_prohibition": {
         "label": "指定方向外進行禁止",

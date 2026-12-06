@@ -10,7 +10,6 @@ import pytest
 from app.domain.regulation_reference import (
     REFERENCE_KIND_PROPERTY,
     REFERENCE_TEXT_PROPERTY,
-    REFERENCE_TIMED_PROPERTY,
     ReferenceHit,
     reference_features,
     reference_text,
@@ -47,13 +46,14 @@ def _hit(regulation_id: str, kind: RegulationKind, place: RegulationPlace, segme
 
 
 def test_the_features_draw_regulations_bicycles_are_bound_by():
-    """いつでも自転車を除く規制は描かない（参考の層は自転車に効く記録だけ）。時刻で変わる組を持つ規制には印を付け（地図は破線で描く）、
+    """いつでも自転車を除く規制と、徐行の場所（通れなくする規制でない）は描かない。時刻で変わる組を持つ規制も時刻によらず描き、
     一方通行の線には通れる向き（規制が効く向きの逆）を、道の種別の分かる区間にはその種別を載せる。曲がる所の規制は、出る区間ごとの当たりを
     入る区間の1つにまとめる。"""
     timed = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
     hits = [
         _hit("cars_only", CLOSURE, RegulationPlace.EDGE),
         _hit("timed", CLOSURE, RegulationPlace.EDGE, highway="residential"),
+        _hit("slow", RegulationKind.SLOW_PLACE, RegulationPlace.EDGE, segment=2),
         _hit("one_way_east", ONE_WAY, RegulationPlace.EDGE, forward=False),
         _hit("one_way_west", ONE_WAY, RegulationPlace.EDGE, segment=1, forward=True),
         _hit("stop", STOP, RegulationPlace.EDGE_END, forward=True),
@@ -67,7 +67,7 @@ def test_the_features_draw_regulations_bicycles_are_bound_by():
                            for key, properties in values.items()}) == (
         ["timed/7/0", "one_way_east/7/0", "one_way_west/7/1", "stop/7/0", "turn/7/0"],
         [b"timed", b"one_way_east", b"one_way_west", b"stop", b"turn"],
-        {"timed/7/0": {REFERENCE_KIND_PROPERTY: CLOSURE.value, REFERENCE_TIMED_PROPERTY: 1, HIGHWAY_PROPERTY: "residential"},
+        {"timed/7/0": {REFERENCE_KIND_PROPERTY: CLOSURE.value, HIGHWAY_PROPERTY: "residential"},
          "one_way_east/7/0": {REFERENCE_KIND_PROPERTY: ONE_WAY.value, ONE_WAY_PROPERTY: ONE_WAY_ALONG},
          "one_way_west/7/1": {REFERENCE_KIND_PROPERTY: ONE_WAY.value, ONE_WAY_PROPERTY: ONE_WAY_AGAINST},
          "stop/7/0": {REFERENCE_KIND_PROPERTY: STOP.value},

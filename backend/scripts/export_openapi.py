@@ -60,12 +60,12 @@ from app.domain.weather_elements import (
     weather_element_tile,
 )
 from app.domain.cycling_speed import CRUISE_SPEED_LABEL, TRAVEL_MODEL_WORDING
-from app.domain.traffic_regulation import REGULATION_SPECS, RegulationPlace
+from app.domain.traffic_regulation import REGULATION_SPECS
 from app.domain.road_classes import NO_DATA_VALUE
 from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.legal_rules import TURN_PROHIBITED_RULES
 from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
-from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY, REFERENCE_TEXT_PROPERTY, REFERENCE_TIMED_PROPERTY
+from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY, REFERENCE_TEXT_PROPERTY, REGULATION_REFERENCE_KINDS
 from app.domain.turn_signs import TURN_SIGN_BEARING_PROPERTY, TURN_SIGN_PROPERTY, TURN_SIGN_VALUES
 from app.domain.map_display import (
     ALWAYS_SHOWN_ATTRIBUTIONS,
@@ -114,16 +114,16 @@ from app.domain.map_display import (
     AVOIDANCE_AVOIDED_DASH,
     LEGAL_RESTRICTION_LAYER_ID,
     LEGAL_STRIPE_DESCRIPTION,
-    REGULATION_REFERENCE_ALWAYS_DASH,
+    REGULATION_REFERENCE_BAND_DESCRIPTION,
+    REGULATION_REFERENCE_BAND_WIDTH_PX,
+    REGULATION_MARKS,
     REGULATION_REFERENCE_GAP_PX,
     REGULATION_REFERENCE_LAYER_ID,
-    REGULATION_REFERENCE_LINE_DESCRIPTION,
-    REGULATION_REFERENCE_LINE_WIDTH_PX,
-    REGULATION_REFERENCE_MIN_ZOOM,
     REGULATION_REFERENCE_NOTICE,
+    REGULATION_REFERENCE_RING_WIDTH_PX,
     REGULATION_REFERENCE_STOP_DESCRIPTION,
     REGULATION_REFERENCE_STOP_RADIUS_PX,
-    REGULATION_REFERENCE_TIMED_DASH,
+    REGULATION_REFERENCE_STRIPE_DESCRIPTION,
     REGULATION_REFERENCE_TURN_DESCRIPTION,
     REGULATION_REFERENCE_TURN_RADIUS_PX,
     TRAFFIC_REGULATION_ATTRIBUTION,
@@ -515,32 +515,28 @@ def main() -> None:
                 "regulationKinds": {
                     kind.value: {"label": spec.label, "initiallyShown": spec.initially_shown,
                                  "hardFilterValues": [name for name, rule in ALWAYS_EXCLUDED_RULES.items() if rule.regulation is kind],
-                                 "mark": ("turnSign" if spec.place is RegulationPlace.TURN
-                                          else "band" if spec.directed else "stripe")}
+                                 "mark": REGULATION_MARKS[kind]}
                     for kind, spec in REGULATION_SPECS.items()
                     if kind in {rule.regulation for rule in (*ALWAYS_EXCLUDED_RULES.values(), *TURN_PROHIBITED_RULES.values())}},
             },
-            # 警察の台帳の交通規制の参考の層。タイルが焼くプロパティの名前と、線と印の寸法、凡例と小窓の文。
+            # 警察の台帳の交通規制の参考の層。タイルが焼くプロパティの名前と、縞・帯と印の寸法、凡例と小窓の文。
             "regulationReference": {
                 "layerId": REGULATION_REFERENCE_LAYER_ID,
                 "kindProperty": REFERENCE_KIND_PROPERTY,
                 "textProperty": REFERENCE_TEXT_PROPERTY,
-                "timedProperty": REFERENCE_TIMED_PROPERTY,
-                "minZoom": REGULATION_REFERENCE_MIN_ZOOM,
                 "gapPx": REGULATION_REFERENCE_GAP_PX,
-                "lineWidthPx": REGULATION_REFERENCE_LINE_WIDTH_PX,
-                "alwaysDash": list(REGULATION_REFERENCE_ALWAYS_DASH),
-                "timedDash": list(REGULATION_REFERENCE_TIMED_DASH),
+                "bandWidthPx": REGULATION_REFERENCE_BAND_WIDTH_PX,
+                "ringWidthPx": REGULATION_REFERENCE_RING_WIDTH_PX,
                 "stopRadiusPx": REGULATION_REFERENCE_STOP_RADIUS_PX,
                 "turnRadiusPx": REGULATION_REFERENCE_TURN_RADIUS_PX,
                 "notice": REGULATION_REFERENCE_NOTICE,
-                "markDescriptions": {"line": REGULATION_REFERENCE_LINE_DESCRIPTION, "stop": REGULATION_REFERENCE_STOP_DESCRIPTION,
+                "markDescriptions": {"stripe": REGULATION_REFERENCE_STRIPE_DESCRIPTION,
+                                     "band": REGULATION_REFERENCE_BAND_DESCRIPTION,
+                                     "stop": REGULATION_REFERENCE_STOP_DESCRIPTION,
                                      "turn": REGULATION_REFERENCE_TURN_DESCRIPTION},
-                # 種類ごとの名前と描く絵（区間の線・区間の終わりの一時停止の印・曲がる所の印）。
-                "kinds": {kind.value: {"label": spec.label,
-                                       "mark": ("turn" if spec.place is RegulationPlace.TURN
-                                                else "stop" if spec.place is RegulationPlace.EDGE_END else "line")}
-                          for kind, spec in REGULATION_SPECS.items()},
+                # 種類ごとの名前と描く絵（縞・帯・区間の終わりの一時停止の印・曲がる所の印）。
+                "kinds": {kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind]}
+                          for kind, spec in REGULATION_SPECS.items() if kind in REGULATION_REFERENCE_KINDS},
             },
             "point": {
                 "radiusPx": POINT_RADIUS_PX,
