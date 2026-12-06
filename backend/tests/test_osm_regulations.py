@@ -46,52 +46,55 @@ def test_only_conditions_that_slots_can_express_are_read(condition, slots):
     assert time_slots(condition.lower()) == slots
 
 
-# タグの通行方向（`tagged`）は、読む側が`domain/traffic.py: DIRECTION_RULES`で引いて渡す。
-@pytest.mark.parametrize(("tags", "physical", "tagged", "regulations", "unreadable"), [
-    ({"oneway": "yes"}, "both", "forward", [OsmRegulation(ONE_WAY, False, ())], 0),
-    ({"oneway": "-1"}, "both", "backward", [OsmRegulation(ONE_WAY, True, ())], 0),
+# 道の通行方向を決めたタグ（`decided_by`）は、読む側が`domain/traffic.py: DIRECTION_RULES`で引いて渡す。
+@pytest.mark.parametrize(("tags", "physical", "decided_by", "regulations", "unreadable"), [
+    ({"oneway": "yes"}, "both", "oneway", [OsmRegulation(ONE_WAY, False, ())], 0),
+    ({"oneway": "-1"}, "both", "oneway", [OsmRegulation(ONE_WAY, True, ())], 0),
     # 自転車を除く一方通行と、物理の通行方向で既に片向きの道（上下線の片側等）は作らない。
-    ({"oneway": "yes", "oneway:bicycle": "no"}, "both", "both", [], 0),
-    ({"oneway:bicycle": "yes"}, "both", "forward", [OsmRegulation(ONE_WAY, False, ())], 0),
-    ({"oneway": "yes"}, "forward", "forward", [], 0),
-    ({"oneway:conditional": "yes @ (07:00-09:00)"}, "both", "both",
+    ({"oneway": "yes", "oneway:bicycle": "no"}, "both", "oneway:bicycle", [], 0),
+    ({"oneway:bicycle": "yes"}, "both", "oneway:bicycle", [OsmRegulation(ONE_WAY, False, ())], 0),
+    ({"oneway": "yes"}, "forward", "oneway", [], 0),
+    ({"oneway:conditional": "yes @ (07:00-09:00)"}, "both", None,
      [OsmRegulation(ONE_WAY, False, (RegulationSlot(True, hours_from=420, hours_to=540),))], 0),
-    ({"oneway": "yes", "oneway:conditional": "no @ (22:00-06:00)"}, "both", "forward",
+    ({"oneway": "yes", "oneway:conditional": "no @ (22:00-06:00)"}, "both", "oneway",
      [OsmRegulation(ONE_WAY, False, (RegulationSlot(True, except_hours_from=1320, except_hours_to=360),))], 0),
     # 自転車の向きを`oneway:bicycle`が決める道は、車の時間帯を読まない。
-    ({"oneway": "yes", "oneway:bicycle": "yes", "oneway:conditional": "no @ (22:00-06:00)"}, "both", "forward",
+    ({"oneway": "yes", "oneway:bicycle": "yes", "oneway:conditional": "no @ (22:00-06:00)"}, "both", "oneway:bicycle",
      [OsmRegulation(ONE_WAY, False, ())], 0),
-    ({"oneway": "yes", "oneway:bicycle": "no", "oneway:conditional": "yes @ (07:00-09:00)"}, "both", "both", [], 0),
+    ({"oneway": "yes", "oneway:bicycle": "no", "oneway:conditional": "yes @ (07:00-09:00)"}, "both", "oneway:bicycle", [], 0),
+    # 自転車の時間帯は、`oneway`が決めた向きを上書きする。
+    ({"oneway": "yes", "oneway:bicycle:conditional": "no @ (22:00-06:00)"}, "both", "oneway",
+     [OsmRegulation(ONE_WAY, False, (RegulationSlot(True, except_hours_from=1320, except_hours_to=360),))], 0),
     # 時間帯の向きがタグの向きと違う値は読まない。
-    ({"oneway": "yes", "oneway:conditional": "-1 @ (07:00-09:00)"}, "both", "forward", [OsmRegulation(ONE_WAY, False, ())], 1),
-    ({"access": "private"}, "both", "both", [OsmRegulation(CLOSURE, None, ())], 0),
+    ({"oneway": "yes", "oneway:conditional": "-1 @ (07:00-09:00)"}, "both", "oneway", [OsmRegulation(ONE_WAY, False, ())], 1),
+    ({"access": "private"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     # 狭い対象のタグが広い対象のタグを上書きする。自転車の禁止は法の決まりの自転車通行禁止が読む。
-    ({"access": "no", "bicycle": "yes"}, "both", "both", [], 0),
-    ({"access": "no", "vehicle": "yes"}, "both", "both", [], 0),
-    ({"access": "yes", "vehicle": "no"}, "both", "both", [OsmRegulation(CLOSURE, None, ())], 0),
-    ({"access": "no", "bicycle": "no"}, "both", "both", [], 0),
-    ({"access": "no", "bicycle": "designated"}, "both", "both", [], 0),
+    ({"access": "no", "bicycle": "yes"}, "both", None, [], 0),
+    ({"access": "no", "vehicle": "yes"}, "both", None, [], 0),
+    ({"access": "yes", "vehicle": "no"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
+    ({"access": "no", "bicycle": "no"}, "both", None, [], 0),
+    ({"access": "no", "bicycle": "designated"}, "both", None, [], 0),
     # 自転車に許す値は、時間の無い`bicycle`でも時間帯つきの値でも同じに読む。
-    ({"access": "no", "bicycle": "destination"}, "both", "both", [], 0),
+    ({"access": "no", "bicycle": "destination"}, "both", None, [], 0),
     # 押して通る私道は、自転車に乗って通れない。目的地へ行くときだけ通れる道は通行止めにしない。
-    ({"vehicle": "private", "bicycle": "dismount"}, "both", "both", [OsmRegulation(CLOSURE, None, ())], 0),
-    ({"access": "destination"}, "both", "both", [], 0),
-    ({"access:conditional": "no @ (mo-fr 07:30-08:30; sa,su,ph off)"}, "both", "both", [OsmRegulation(CLOSURE, None, (
+    ({"vehicle": "private", "bicycle": "dismount"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
+    ({"access": "destination"}, "both", None, [], 0),
+    ({"access:conditional": "no @ (mo-fr 07:30-08:30; sa,su,ph off)"}, "both", None, [OsmRegulation(CLOSURE, None, (
         RegulationSlot(True, hours_from=450, hours_to=510, days=WEEKDAYS, except_days=WEEKEND | HOLIDAY_BIT),))], 0),
-    ({"access": "no", "access:conditional": "yes @ (mo-fr 08:00-18:00)"}, "both", "both", [OsmRegulation(CLOSURE, None, (
+    ({"access": "no", "access:conditional": "yes @ (mo-fr 08:00-18:00)"}, "both", None, [OsmRegulation(CLOSURE, None, (
         RegulationSlot(True, except_hours_from=480, except_hours_to=1080, except_days=WEEKDAYS),))], 0),
     # 時間帯つきの値だけを持つ狭いタグは、広いタグの時間の無い値を受け継ぐ。広いタグの時間帯つきの値は、狭いタグの値が上書きする。
-    ({"access": "no", "vehicle:conditional": "yes @ (mo-fr 08:00-18:00)"}, "both", "both", [OsmRegulation(CLOSURE, None, (
+    ({"access": "no", "vehicle:conditional": "yes @ (mo-fr 08:00-18:00)"}, "both", None, [OsmRegulation(CLOSURE, None, (
         RegulationSlot(True, except_hours_from=480, except_hours_to=1080, except_days=WEEKDAYS),))], 0),
-    ({"vehicle": "yes", "access:conditional": "no @ (07:00-09:00)"}, "both", "both", [], 0),
-    ({"bicycle": "dismount", "access:conditional": "no @ (07:00-09:00)"}, "both", "both",
+    ({"vehicle": "yes", "access:conditional": "no @ (07:00-09:00)"}, "both", None, [], 0),
+    ({"bicycle": "dismount", "access:conditional": "no @ (07:00-09:00)"}, "both", None,
      [OsmRegulation(CLOSURE, None, (RegulationSlot(True, hours_from=420, hours_to=540),))], 0),
     # 読めない時間帯つきの値は、時間外も塞がないよう規制にせず数える。時間の無いタグで決まる規制は作る。
-    ({"access:conditional": "no @ (mo-fr 07:00-09:00 and weight>5)"}, "both", "both", [], 1),
-    ({"access": "no", "access:conditional": "yes @ (sunrise-sunset)"}, "both", "both", [OsmRegulation(CLOSURE, None, ())], 1),
+    ({"access:conditional": "no @ (mo-fr 07:00-09:00 and weight>5)"}, "both", None, [], 1),
+    ({"access": "no", "access:conditional": "yes @ (sunrise-sunset)"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 1),
 ])
-def test_regulations_come_from_the_tags_that_bind_bicycles(tags, physical, tagged, regulations, unreadable):
-    assert way_regulations(tags, physical, tagged) == (regulations, unreadable)
+def test_regulations_come_from_the_tags_that_bind_bicycles(tags, physical, decided_by, regulations, unreadable):
+    assert way_regulations(tags, physical, decided_by) == (regulations, unreadable)
 
 
 MORNING = (RegulationSlot(True, hours_from=420, hours_to=540, days=WEEKDAYS),)

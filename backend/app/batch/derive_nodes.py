@@ -49,7 +49,7 @@ def tag_kind_sql(source: str) -> str:
 WITH src AS ({source}),
 matched AS ({rule_match_sql("src", TAG_KIND_RULES)}
     UNION ALL
-    SELECT v.id, v.result, {VENDING_PRIORITY}
+    SELECT v.id, v.result, NULL, {VENDING_PRIORITY}
     FROM (SELECT s.id, {vending_kind_sql("s.tags")} AS result FROM src s) v
     WHERE v.result IS NOT NULL)
 SELECT b.id, b.result AS kind FROM ({first_rule_sql("matched")}) b

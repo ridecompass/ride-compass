@@ -29,13 +29,14 @@ from app.domain.traffic import (
 logger = logging.getLogger("ridecompass.derive_way_directions")
 
 
-def direction_sql(source: str, rules: tuple[tuple[str, str, str, int], ...] = DIRECTION_RULES) -> str:
-    """`source`（`id`・`tags`を返す関係）の各行へ、表`rules`で通行方向を付ける。どれにも当たらない行も返る——道は必ずどちらかに通れる。"""
+def direction_sql(source: str) -> str:
+    """`source`（`id`・`tags`を返す関係）の各行へ、通行方向（`direction`）と、それを決めたタグの名前（`tag_key`。`DIRECTION_RULES`の
+    どれにも当たらなければNULL）を付ける。どれにも当たらない行も返る——道は必ずどちらかに通れる。"""
     return f"""
 WITH src AS ({source}),
-matched AS ({rule_match_sql("src", rules)}),
+matched AS ({rule_match_sql("src", DIRECTION_RULES)}),
 best AS ({first_rule_sql("matched")})
-SELECT s.id, {direction_or_default_sql("b.result")} AS direction
+SELECT s.id, {direction_or_default_sql("b.result")} AS direction, b.tag_key
 FROM src s LEFT JOIN best b ON b.id = s.id
 """
 

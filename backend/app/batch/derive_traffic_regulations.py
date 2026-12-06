@@ -276,7 +276,7 @@ def _read_tags_sql(tags: str, keys: tuple[str, ...]) -> str:
     return (f"(SELECT jsonb_object_agg(key, lower(btrim(value))) FROM jsonb_each_text({tags})"
             f" WHERE key = ANY({_keys_sql(keys)}))::text")
 
-#: OSM の規制を作るかもしれない道（規制を作るタグのどれかを持つ道路網の道）と、物理の通行方向・タグの通行方向。タグは`READ_KEYS`の
+#: OSM の規制を作るかもしれない道（規制を作るタグのどれかを持つ道路網の道）と、物理の通行方向・通行方向を決めたタグ。タグは`READ_KEYS`の
 #: 値だけを渡す。
 _OSM_WAYS_SQL = f"""
 WITH o AS MATERIALIZED (
@@ -284,7 +284,7 @@ WITH o AS MATERIALIZED (
   FROM {WAYS_SOURCE_SQL} w JOIN way_directions d USING (osm_way_id)
   WHERE w.tags ?| {_keys_sql(READ_KEYS)}
 )
-SELECT o.id AS osm_way_id, o.physical, t.direction AS tagged, {_read_tags_sql("o.tags", READ_KEYS)} AS tags
+SELECT o.id AS osm_way_id, o.physical, t.tag_key AS decided_by, {_read_tags_sql("o.tags", READ_KEYS)} AS tags
 FROM o JOIN ({direction_sql("SELECT id, tags FROM o")}) t USING (id)
 """
 
@@ -349,7 +349,7 @@ async def _write_osm(conn: asyncpg.Connection) -> tuple[Counter[str], int]:
     way_hits: list[tuple[str, int, str, bool | None]] = []
     unreadable = 0
     for row in await conn.fetch(_OSM_WAYS_SQL):
-        built, failed = way_regulations(json.loads(row["tags"]), row["physical"], row["tagged"])
+        built, failed = way_regulations(json.loads(row["tags"]), row["physical"], row["decided_by"])
         unreadable += failed
         for regulation in built:
             regulation_id = f"osm-way-{row['osm_way_id']}-{regulation.kind.value}"
