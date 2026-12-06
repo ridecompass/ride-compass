@@ -71,7 +71,6 @@ def test_exits_sharing_an_allowed_direction_still_show_it():
 
 
 @pytest.mark.parametrize(("slot", "at", "shown"), [
-    pytest.param(RegulationSlot(False), None, False, id="自転車を除く規制は探索が効かせないので出さない"),
     pytest.param(DAYTIME, datetime(2026, 11, 24, 12, tzinfo=JST), True, id="時刻に効けば出す"),
     pytest.param(DAYTIME, datetime(2026, 11, 24, 7, tzinfo=JST), False, id="時刻に効かなければ出さない"),
     pytest.param(DAYTIME, None, False, id="時刻が無ければ時刻で変わる規制を出さない"),

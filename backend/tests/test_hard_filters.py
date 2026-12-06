@@ -70,7 +70,7 @@ def test_the_largest_multiplier_of_the_rows_of_a_road_decides_how_its_segments_a
     ({"highway": "trunk", "motorroad": "yes"}, True),
     ({"highway": "trunk"}, False),
     ({"highway": "secondary", "bicycle": "no"}, True),
-    # 通行止め・一方通行は、OSM のタグから作った交通規制の材料（自転車も対象の組が効く区間）で決まる。
+    # 通行止め・一方通行は、OSM のタグから作った交通規制の材料（組が効く区間）で決まる。
     ({RegulationKind.TRAFFIC_CLOSURE.value: BICYCLE_PROHIBITED}, True),
     ({RegulationKind.ONE_WAY.value: BICYCLE_PROHIBITED}, True),
 ], ids=["高速道路", "自動車専用道路", "標識の無い国道", "自転車通行禁止", "通行止め", "一方通行の逆向き"])

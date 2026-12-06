@@ -223,16 +223,6 @@
     "tile_property": null
   },
   {
-    "material_id": "pedestrian_road",
-    "label": "歩行者用道路 - pedestrian_road",
-    "name": "歩行者用道路",
-    "value_labels": {
-      "bicycle": "規制中（自転車も通れない）",
-      "not_bicycle": "規制中（自転車は徐行で通れる）"
-    },
-    "tile_property": null
-  },
-  {
     "material_id": "traffic_closure",
     "label": "通行止め - traffic_closure",
     "name": "通行止め",
@@ -247,24 +237,6 @@
     "name": "一方通行",
     "value_labels": {
       "bicycle": "規制中（自転車もこの向きに通れない）"
-    },
-    "tile_property": null
-  },
-  {
-    "material_id": "railway_crossing_closure",
-    "label": "踏切の車両通行禁止 - railway_crossing_closure",
-    "name": "踏切の車両通行禁止",
-    "value_labels": {
-      "bicycle": "規制中（自転車も通れない）"
-    },
-    "tile_property": null
-  },
-  {
-    "material_id": "slow_place",
-    "label": "徐行場所 - slow_place",
-    "name": "徐行場所",
-    "value_labels": {
-      "bicycle": "規制中（自転車も徐行する）"
     },
     "tile_property": null
   },

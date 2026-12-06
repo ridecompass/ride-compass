@@ -102,8 +102,8 @@ def regulation_arrays(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_fo
         **turn_fields(regulations.turns),
     }
     return fields, regulation_codes(np.arange(len(row_key)), fields["edge_regulation_start"], count, regulation,
-                                    fields["regulation_kind"], slot_count, regulations.slot_values,
-                                    invariant_slots(regulations.slot_values), slotless_active=True)
+                                    fields["regulation_kind"], slot_count, invariant_slots(regulations.slot_values),
+                                    slotless_active=True)
 
 
 def turn_fields(turns: np.ndarray) -> dict[str, np.ndarray]:
