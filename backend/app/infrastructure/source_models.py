@@ -494,9 +494,19 @@ _JARTIC_VEHICLE_COLUMNS = {"vehicles": "対象車両コード{i}_{c}", "except_v
 _JARTIC_SLOTS = range(1, 6)
 
 
+#: 条件の組と座標の欄を、生データの行ごとに1回で引く（`jsonb_to_record`）。欄ごとに`attrs->>`で引くと、欄の数だけ JSON を
+#: 引き直し、条件の組の90欄で1行ずつ重くなる（実測: 規制 198,471件で、欄ごとに引くと 74.6秒・1回で引くと 8.1秒。中身は同じ）。
+_JARTIC_RECORD_COLUMNS = (
+    *(column.format(i=i) for i in _JARTIC_SLOTS for column in _JARTIC_SLOT_COLUMNS.values()),
+    *(column.format(i=i, c=c) for i in _JARTIC_SLOTS for column in _JARTIC_VEHICLE_COLUMNS.values() for c in "ABCD"),
+    JARTIC_TURN_COORDINATES["approach"],
+)
+_JARTIC_RECORD = "jsonb_to_record(attrs) AS x({})".format(", ".join(f'"{column}" text' for column in _JARTIC_RECORD_COLUMNS))
+
+
 def _jartic_text(column: str) -> str:
-    """配布の列の値（無ければ空文字列）。"""
-    return f"coalesce(attrs->>'{column}', '')"
+    """配布の列`column`（`_JARTIC_RECORD_COLUMNS`のどれか）の値（無ければ空文字列）。"""
+    return f"""coalesce(x."{column}", '')"""
 
 
 def _jartic_slot_sql(i: int) -> str:
@@ -538,7 +548,7 @@ JARTIC_REGULATIONS_SOURCE_SQL = (
     f" {_TRAVEL_ALONG_SQL} AS travel_along,"
     f" jsonb_build_array({', '.join(_jartic_slot_sql(i) for i in _JARTIC_SLOTS)}) AS slots,"
     f" {_jartic_points_sql(JARTIC_TURN_COORDINATES['approach'])} AS approach, geom"
-    f" FROM {_TABLE} WHERE source = '{Source.JARTIC_REGULATION}' AND NOT ({_DORMANT_CLOSURE_SQL}))"
+    f" FROM {_TABLE} CROSS JOIN LATERAL {_JARTIC_RECORD} WHERE source = '{Source.JARTIC_REGULATION}' AND NOT ({_DORMANT_CLOSURE_SQL}))"
 )
 
 

@@ -9,7 +9,7 @@
 規制がいつ・誰に効くかは畳まずに組のまま持ち、通る時刻に効くかは読む側が`domain/traffic_regulation.py: active_between`で
 決める。
 
-**JARTIC の規制は、配布の形から SQL で区間へ当てる**（`_LINE_HITS_SQL`・`_AREA_HITS_SQL`・`_NEAREST_HITS_SQL`）。配布は道の番号を
+**JARTIC の規制は、配布の形から SQL で区間へ当てる**（`_hit_lines`・`_AREA_HITS_SQL`・`_hit_points`）。配布は道の番号を
 持たず、形だけで道を指すので、形の近さで当てる。
 
 - **線の規制**は、線から探す半径の帯に、区間の長さと線の長さの短い方の一定の割合以上が入り、区間の向きが線のそばの向きと揃う
@@ -89,55 +89,98 @@ _JARTIC = f"""traffic_regulations t JOIN traffic_regulation_kinds k USING (kind)
   WHERE t.source = '{RegulationSource.JARTIC.value}'"""
 _INSERT_HITS = "INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place, forward)"
 
-#: 線の規制の当たり。`$1`は探す半径（m）、`$2`は長さの割合、`$3`は向きの差（度）、`$4`は`$1`を覆う度の幅（前置フィルタ）。
-#: `turn_deg`は区間の向きから見た線のそばの向き（0〜360度。線のそばの向きは、区間の両端を線へ落とした2点を、線の頭に近い方から
-#: 見た向き）で、`facing`は区間の向かいの線の点（区間の両端を線へ落とした2点の中ほど）、`forward`は向きを持つ規制の効く向き
-#: （走れる向きが区間の形の向きの逆なら真）。段で分かれたかは、橋かトンネルの区間`a`と地面の区間`b`の組ごとに、`a`の端から規制の
-#: 当てる区間を辿って`b`の端へ着くか（`walk`）で見る。
-_LINE_HITS_SQL = f"""{_INSERT_HITS}
-WITH RECURSIVE s AS MATERIALIZED (
-  SELECT t.regulation_id, t.kind, k.place, k.directed, ST_Length(j.geom::geography) AS line_m,
-         CASE WHEN k.directed AND NOT j.travel_along THEN ST_Reverse(j.geom) ELSE j.geom END AS line,
-         ST_Buffer(j.geom::geography, $1::float8)::geometry AS band
-  FROM {_JARTIC} AND t.shape = '{RegulationShape.LINE.value}' AND k.place = '{RegulationPlace.EDGE.value}'
-    AND ST_Length(j.geom) > 0 AND (NOT k.directed OR j.travel_along IS NOT NULL)),
-pieces AS (SELECT regulation_id, ST_Subdivide(band, {_BAND_PIECE_VERTICES}) AS piece FROM s),
-covered AS (
-  SELECT p.regulation_id, e.osm_way_id, e.segment_index, sum(ST_Length(ST_Intersection(e.geom, p.piece)::geography)) AS covered_m
-  FROM pieces p JOIN road_edges e ON ST_Intersects(e.geom, p.piece) GROUP BY 1, 2, 3),
-turned AS (
-  SELECT s.regulation_id, s.kind, s.place, s.directed, e.osm_way_id, e.segment_index, e.from_node_id, e.to_node_id, e.geom,
-         e.distance_m, d.direction, ST_LineInterpolatePoint(s.line, (f.a + f.b) / 2) AS facing,
-         (({bearing_sql("ST_LineInterpolatePoint(s.line, least(f.a, f.b))", "ST_LineInterpolatePoint(s.line, greatest(f.a, f.b))")}
-           - {bearing_sql("ST_StartPoint(e.geom)", "ST_EndPoint(e.geom)")})::numeric % 360 + 360) % 360 AS turn_deg
-  FROM covered c JOIN s USING (regulation_id) JOIN road_edges e USING (osm_way_id, segment_index) JOIN way_directions d USING (osm_way_id)
-  CROSS JOIN LATERAL (SELECT ST_LineLocatePoint(s.line, ST_StartPoint(e.geom)) AS a, ST_LineLocatePoint(s.line, ST_EndPoint(e.geom)) AS b) f
-  WHERE c.covered_m >= $2 * least(e.distance_m, s.line_m)),
-h AS MATERIALIZED (
-  SELECT x.*, ({IS_BRIDGE_SQL} OR {IS_TUNNEL_SQL}) AS raised, w.tags->>'name' AS name, w.tags->>'ref' AS ref
-  FROM (SELECT t.*, CASE WHEN t.directed THEN abs(t.turn_deg - 180) < $3 END AS forward FROM turned t
-        WHERE (least(t.turn_deg, 360 - t.turn_deg) < $3 OR abs(t.turn_deg - 180) < $3)) x
-  LEFT JOIN LATERAL {ways_lookup_sql("x.osm_way_id")} w ON true
-  -- 向きを持つ規制は、物理で片向きの道では走れる向きに走れる区間にだけ当てる。
-  WHERE NOT (x.directed AND {one_way_sql("x.direction")} AND (x.direction = '{DIRECTION_BACKWARD}') <> x.forward)
-    AND NOT {_off_network_nearer_sql("x.facing", "ST_Distance(x.geom::geography, x.facing::geography)", "$4")}),
-pairs AS MATERIALIZED (
-  SELECT row_number() OVER () AS pair, a.regulation_id, ARRAY[a.from_node_id, a.to_node_id] AS a_ends,
-         ARRAY[b.from_node_id, b.to_node_id] AS b_ends
-  FROM h a JOIN h b ON b.regulation_id = a.regulation_id AND ST_DWithin(b.geom, a.geom, $4)
-  WHERE a.raised AND NOT b.raised
-    AND NOT coalesce(CASE WHEN a.name IS NULL AND b.name IS NULL THEN a.ref = b.ref ELSE a.name = b.name END, false)
-    AND ST_Length(ST_Intersection(b.geom, ST_Buffer(a.geom::geography, $1::float8)::geometry)::geography) >= $2 * b.distance_m),
-walk (pair, node) AS (
-  SELECT pair, unnest(a_ends) FROM pairs
-  UNION
-  SELECT w.pair, CASE x.from_node_id WHEN w.node THEN x.to_node_id ELSE x.from_node_id END
-  FROM walk w JOIN pairs p USING (pair) JOIN h x ON x.regulation_id = p.regulation_id AND w.node IN (x.from_node_id, x.to_node_id)),
-stacked AS (
-  SELECT DISTINCT p.regulation_id FROM pairs p
-  WHERE NOT EXISTS (SELECT FROM walk w WHERE w.pair = p.pair AND w.node = ANY(p.b_ends)))
-SELECT osm_way_id, segment_index, regulation_id, kind, place, forward FROM h WHERE regulation_id NOT IN (SELECT regulation_id FROM stacked)
+async def _step(conn: asyncpg.Connection, seconds: dict[str, float], name: str, *statements: tuple) -> None:
+    """文`statements`（文と引数の組）を順に打ち、かかった秒を`seconds[name]`に置く。"""
+    started = time.perf_counter()
+    for sql, *args in statements:
+        await conn.execute(sql, *args)
+    seconds[name] = round(time.perf_counter() - started, 1)
+
+
+#: 線の規制を区間へ当てる段の一時表。段ごとに索引と統計を持たせ、所要を段ごとにログへ出す（`_hit_lines`）。
+#: 当てる線（`$1`は探す半径（m））。向きを持つ規制は、線を走れる向きに揃える。
+_LINES = f"""CREATE TEMP TABLE _lines ON COMMIT DROP AS
+SELECT t.regulation_id, t.kind, k.place, k.directed, ST_Length(j.geom::geography) AS line_m,
+       CASE WHEN k.directed AND NOT j.travel_along THEN ST_Reverse(j.geom) ELSE j.geom END AS line,
+       ST_Buffer(j.geom::geography, $1::float8)::geometry AS band
+FROM {_JARTIC} AND t.shape = '{RegulationShape.LINE.value}' AND k.place = '{RegulationPlace.EDGE.value}'
+  AND ST_Length(j.geom) > 0 AND (NOT k.directed OR j.travel_along IS NOT NULL)
 """
+#: 線ごとに、帯に入る区間と、区間のうち帯に入る長さ。
+_LINE_COVERED = f"""CREATE TEMP TABLE _line_covered ON COMMIT DROP AS
+SELECT regulation_id, osm_way_id, segment_index, sum(covered_m) AS covered_m
+FROM (SELECT p.regulation_id, e.osm_way_id, e.segment_index, ST_Length(ST_Intersection(e.geom, p.piece)::geography) AS covered_m
+      FROM (SELECT regulation_id, ST_Subdivide(band, {_BAND_PIECE_VERTICES}) AS piece FROM _lines) p
+      JOIN road_edges e ON ST_Intersects(e.geom, p.piece)) x
+GROUP BY 1, 2, 3
+"""
+#: 当たり（`$1`は長さの割合、`$2`は向きの差（度））。`turn_deg`は区間の向きから見た線のそばの向き（0〜360度。線のそばの向きは、
+#: 区間の両端を線へ落とした2点を、線の頭に近い方から見た向き）で、`facing`は区間の向かいの線の点（区間の真ん中に一番近い線の点）、
+#: `forward`は向きを持つ規制の効く向き（走れる向きが区間の形の向きの逆なら真）。
+_LINE_HITS = f"""CREATE TEMP TABLE _line_hits ON COMMIT DROP AS
+SELECT x.*, ({IS_BRIDGE_SQL} OR {IS_TUNNEL_SQL}) AS raised, w.tags->>'name' AS name, w.tags->>'ref' AS ref
+FROM (
+  SELECT t.*, CASE WHEN t.directed THEN abs(t.turn_deg - 180) < $2 END AS forward
+  FROM (
+    SELECT s.regulation_id, s.kind, s.place, s.directed, e.osm_way_id, e.segment_index, e.from_node_id, e.to_node_id, e.geom, e.distance_m,
+           d.direction, ST_ClosestPoint(s.line, ST_LineInterpolatePoint(e.geom, 0.5)) AS facing,
+           (({bearing_sql("CASE WHEN f.a <= f.b THEN f.pa ELSE f.pb END", "CASE WHEN f.a <= f.b THEN f.pb ELSE f.pa END")}
+             - {bearing_sql("ST_StartPoint(e.geom)", "ST_EndPoint(e.geom)")})::numeric % 360 + 360) % 360 AS turn_deg
+    FROM _line_covered c JOIN _lines s USING (regulation_id) JOIN road_edges e USING (osm_way_id, segment_index)
+    JOIN way_directions d USING (osm_way_id)
+    CROSS JOIN LATERAL (SELECT ST_LineLocatePoint(s.line, ST_StartPoint(e.geom)) AS a, ST_LineLocatePoint(s.line, ST_EndPoint(e.geom)) AS b,
+                               ST_ClosestPoint(s.line, ST_StartPoint(e.geom)) AS pa, ST_ClosestPoint(s.line, ST_EndPoint(e.geom)) AS pb) f
+    WHERE c.covered_m >= $1 * least(e.distance_m, s.line_m)) t
+  WHERE least(t.turn_deg, 360 - t.turn_deg) < $2 OR abs(t.turn_deg - 180) < $2) x
+LEFT JOIN LATERAL {ways_lookup_sql("x.osm_way_id")} w ON true
+-- 向きを持つ規制は、物理で片向きの道では走れる向きに走れる区間にだけ当てる。
+WHERE NOT (x.directed AND {one_way_sql("x.direction")} AND (x.direction = '{DIRECTION_BACKWARD}') <> x.forward)
+"""
+#: 区間の向かいの線の点に一番近い道が道路網の外の道なら、その区間の当たりを外す（`$1`は前置フィルタの度の幅）。
+_LINE_OFF_NETWORK = f"""DELETE FROM _line_hits x
+WHERE {_off_network_nearer_sql("x.facing", "ST_Distance(x.geom::geography, x.facing::geography)", "$1")}"""
+#: 段で分かれたかを見る組: 同じ規制の、橋かトンネルの区間`a`と、名前（両方に名前が無ければ路線番号）の違う地面の区間`b`で、
+#: `b`の長さの割合以上が`a`から探す半径の中にあるもの（`$1`は探す半径（m）、`$2`は長さの割合、`$3`は`$1`を覆う度の幅）。
+_LINE_PAIRS = """CREATE TEMP TABLE _line_pairs ON COMMIT DROP AS
+SELECT a.regulation_id, a.osm_way_id AS a_way, a.segment_index AS a_segment, b.osm_way_id AS b_way, b.segment_index AS b_segment
+FROM _line_hits a JOIN _line_hits b ON b.regulation_id = a.regulation_id AND ST_DWithin(b.geom, a.geom, $3)
+WHERE a.raised AND NOT b.raised
+  AND NOT coalesce(CASE WHEN a.name IS NULL AND b.name IS NULL THEN a.ref = b.ref ELSE a.name = b.name END, false)
+  AND ST_Length(ST_Intersection(b.geom, ST_Buffer(a.geom::geography, $1::float8)::geometry)::geography) >= $2 * b.distance_m
+"""
+#: 組を持つ規制の当てる区間を、規制ごとに区間の端の点を分け合うつながりへ分けた番号。区間の端は道のつなぎ目の点なので、端の点の
+#: 重なりで見れば、高架と下の道のように端を持たずに交差するだけの区間はつながらない。
+_LINE_PARTS = """CREATE TEMP TABLE _line_part ON COMMIT DROP AS
+SELECT regulation_id, osm_way_id, segment_index,
+       ST_ClusterDBSCAN(ST_Collect(ST_StartPoint(geom), ST_EndPoint(geom)), 0, 1) OVER (PARTITION BY regulation_id) AS part
+FROM _line_hits WHERE regulation_id IN (SELECT regulation_id FROM _line_pairs)
+"""
+#: 段で分かれた線: 組の`a`と`b`が当てる区間でつながらない規制。
+_LINE_STACKED = """CREATE TEMP TABLE _line_stacked ON COMMIT DROP AS
+SELECT DISTINCT p.regulation_id
+FROM _line_pairs p
+JOIN _line_part pa ON (pa.regulation_id, pa.osm_way_id, pa.segment_index) = (p.regulation_id, p.a_way, p.a_segment)
+JOIN _line_part pb ON (pb.regulation_id, pb.osm_way_id, pb.segment_index) = (p.regulation_id, p.b_way, p.b_segment)
+WHERE pa.part <> pb.part
+"""
+_LINE_WRITE = f"""{_INSERT_HITS}
+SELECT osm_way_id, segment_index, regulation_id, kind, place, forward FROM _line_hits
+WHERE regulation_id NOT IN (SELECT regulation_id FROM _line_stacked)
+"""
+
+
+async def _hit_lines(conn: asyncpg.Connection, radius_m: float, edge_share: float, tolerance_deg: float, box: float) -> dict[str, float]:
+    """線の規制の当たりを一時表`_line_hits`に作り、段で分かれた線を`_line_stacked`に置く（書き込みは呼び手）。段ごとの秒を返す。"""
+    seconds: dict[str, float] = {}
+    await _step(conn, seconds, "線", (_LINES, radius_m), ("ANALYZE _lines",))
+    await _step(conn, seconds, "帯の区間", (_LINE_COVERED, ), ("ANALYZE _line_covered",))
+    await _step(conn, seconds, "向き", (_LINE_HITS, edge_share, tolerance_deg))
+    await _step(conn, seconds, "道路網の外", (_LINE_OFF_NETWORK, box), ("CREATE INDEX ON _line_hits (regulation_id)",), ("ANALYZE _line_hits",))
+    await _step(conn, seconds, "段の組", (_LINE_PAIRS, radius_m, edge_share, box), ("ANALYZE _line_pairs",))
+    await _step(conn, seconds, "つながり", (_LINE_PARTS,), ("CREATE INDEX ON _line_part (regulation_id, osm_way_id, segment_index)",))
+    await _step(conn, seconds, "段で分かれた線", (_LINE_STACKED,))
+    return seconds
+
 
 #: 面の規制の当たり。`$1`は長さの割合。
 _AREA_HITS_SQL = f"""{_INSERT_HITS}
@@ -149,37 +192,62 @@ FROM a JOIN road_edges e ON e.geom && a.geom
 WHERE ST_Length(ST_Intersection(e.geom, a.geom)::geography) >= $1 * e.distance_m
 """
 
-#: 点の規制と交差点の手前の点の規制の当たり。`$1`は探す半径（m）、`$2`は`$1`を覆う度の幅（前置フィルタ）。引く点（`q`）は
-#: 規制地点か、交差点中央部の規制地点の進入方向の点。
-_NEAREST_HITS_SQL = f"""{_INSERT_HITS}
-WITH s AS MATERIALIZED (
-  SELECT t.regulation_id, t.kind, k.place, k.directed, j.geom AS p, j.approach
-  FROM {_JARTIC} AND ((t.shape = '{RegulationShape.POINT.value}' AND k.place = '{RegulationPlace.EDGE.value}')
-                      OR k.place <> '{RegulationPlace.EDGE.value}')),
-centers AS (
-  SELECT DISTINCT s.regulation_id
-  FROM s JOIN road_edges e ON ST_DWithin(e.geom, s.p, {degrees_covering_m(_JUNCTION_NEAR_M)!r})
-  JOIN road_nodes n ON n.osm_node_id IN (e.from_node_id, e.to_node_id)
-  WHERE s.place <> '{RegulationPlace.EDGE.value}' AND n.branch_count >= {INTERSECTION_DEGREE_THRESHOLD}
-    AND ST_DWithin((CASE n.osm_node_id WHEN e.from_node_id THEN ST_StartPoint(e.geom) ELSE ST_EndPoint(e.geom) END)::geography,
-                   s.p::geography, {_JUNCTION_NEAR_M!r})),
-r AS MATERIALIZED (
-  SELECT row_number() OVER () AS ref, x.* FROM (
-    SELECT s.regulation_id, s.kind, s.place, s.directed, s.p, a.geom AS q
-    FROM s JOIN centers USING (regulation_id) CROSS JOIN LATERAL ST_Dump(s.approach) a
-    WHERE NOT ST_DWithin(a.geom::geography, s.p::geography, {_POINT_NEAR_M!r})
-    UNION ALL
-    SELECT s.regulation_id, s.kind, s.place, s.directed, s.p, s.p FROM s WHERE s.regulation_id NOT IN (SELECT regulation_id FROM centers)) x),
-near AS (
-  SELECT DISTINCT ON (r.ref) r.*, e.osm_way_id, e.segment_index, e.geom, ST_Distance(e.geom::geography, r.q::geography) AS distance
-  FROM r JOIN road_edges e ON ST_DWithin(e.geom, r.q, $2)
-  ORDER BY r.ref, distance, e.osm_way_id, e.segment_index)
+#: 点の規制と交差点の手前の点の規制を区間へ当てる段の一時表（`_hit_points`）。
+#: 当てる点（規制地点`p`と、交差点中央部の規制地点の進入方向の点`approach`）。
+_POINTS = f"""CREATE TEMP TABLE _points ON COMMIT DROP AS
+SELECT t.regulation_id, t.kind, k.place, k.directed, j.geom AS p, j.approach
+FROM {_JARTIC} AND ((t.shape = '{RegulationShape.POINT.value}' AND k.place = '{RegulationPlace.EDGE.value}')
+                    OR k.place <> '{RegulationPlace.EDGE.value}')
+"""
+#: 規制地点が分かれ道に重なる（説明書の交差点中央部）交差点の手前の点の規制。
+_POINT_CENTERS = f"""CREATE TEMP TABLE _point_centers ON COMMIT DROP AS
+SELECT DISTINCT s.regulation_id
+FROM _points s JOIN road_edges e ON ST_DWithin(e.geom, s.p, {degrees_covering_m(_JUNCTION_NEAR_M)!r})
+JOIN road_nodes n ON n.osm_node_id IN (e.from_node_id, e.to_node_id)
+WHERE s.place <> '{RegulationPlace.EDGE.value}' AND n.branch_count >= {INTERSECTION_DEGREE_THRESHOLD}
+  AND ST_DWithin((CASE n.osm_node_id WHEN e.from_node_id THEN ST_StartPoint(e.geom) ELSE ST_EndPoint(e.geom) END)::geography,
+                 s.p::geography, {_JUNCTION_NEAR_M!r})
+"""
+#: 一番近い区間を引く点`q`: 規制地点か、交差点中央部なら規制地点に重ならない進入方向の点。
+_POINT_QUERIES = f"""CREATE TEMP TABLE _point_queries ON COMMIT DROP AS
+SELECT row_number() OVER () AS ref, x.* FROM (
+  SELECT s.regulation_id, s.kind, s.place, s.directed, s.p, a.geom AS q
+  FROM _points s JOIN _point_centers USING (regulation_id) CROSS JOIN LATERAL ST_Dump(s.approach) a
+  WHERE NOT ST_DWithin(a.geom::geography, s.p::geography, {_POINT_NEAR_M!r})
+  UNION ALL
+  SELECT s.regulation_id, s.kind, s.place, s.directed, s.p, s.p FROM _points s
+  WHERE s.regulation_id NOT IN (SELECT regulation_id FROM _point_centers)) x
+"""
+#: 点ごとに、探す半径を覆う度の幅（`$1`）の中で一番近い区間。一番近いものは区間の番号と距離だけで選び、形はあとから引く
+#: （形を持ったまま選ぶと、選ぶための並べ替えが作業メモリから溢れる）。
+_POINT_NEAR = """CREATE TEMP TABLE _point_near ON COMMIT DROP AS
+SELECT r.*, n.osm_way_id, n.segment_index, e.geom, n.distance
+FROM (SELECT DISTINCT ON (r.ref) r.ref, e.osm_way_id, e.segment_index, ST_Distance(e.geom::geography, r.q::geography) AS distance
+      FROM _point_queries r JOIN road_edges e ON ST_DWithin(e.geom, r.q, $1)
+      ORDER BY r.ref, distance, e.osm_way_id, e.segment_index) n
+JOIN _point_queries r USING (ref) JOIN road_edges e USING (osm_way_id, segment_index)
+"""
+#: 半径の外の区間と、一番近い道が道路網の外の道の点を外す（`$1`は探す半径、`$2`はそれを覆う度の幅）。
+_POINT_OFF_NETWORK = f"""DELETE FROM _point_near n WHERE n.distance > $1 OR {_off_network_nearer_sql("n.q", "n.distance", "$2")}"""
+#: 交差点の手前の点は、区間を規制地点に近い方の端へ向かって通る向きに当てる。
+_POINT_WRITE = f"""{_INSERT_HITS}
 SELECT DISTINCT n.osm_way_id, n.segment_index, n.regulation_id, n.kind, n.place,
        CASE WHEN n.directed THEN ST_Distance(ST_EndPoint(n.geom)::geography, n.p::geography)
                                  < ST_Distance(ST_StartPoint(n.geom)::geography, n.p::geography) END
-FROM near n
-WHERE n.distance <= $1 AND NOT {_off_network_nearer_sql("n.q", "n.distance", "$2")}
+FROM _point_near n
 """
+
+
+async def _hit_points(conn: asyncpg.Connection, radius_m: float, box: float) -> dict[str, float]:
+    """点の規制の当たりを一時表`_point_near`に作る（書き込みは呼び手）。段ごとの秒を返す。"""
+    seconds: dict[str, float] = {}
+    await _step(conn, seconds, "点", (_POINTS,), ("ANALYZE _points",))
+    await _step(conn, seconds, "交差点中央部", (_POINT_CENTERS,))
+    await _step(conn, seconds, "引く点", (_POINT_QUERIES,), ("ANALYZE _point_queries",))
+    await _step(conn, seconds, "一番近い区間", (_POINT_NEAR, box))
+    await _step(conn, seconds, "道路網の外", (_POINT_OFF_NETWORK, radius_m, box))
+    return seconds
+
 
 #: 当たりの無い JARTIC の規制の数。
 _UNMATCHED_SQL = f"""SELECT count(*) FROM traffic_regulations t WHERE t.source = '{RegulationSource.JARTIC.value}'
@@ -341,13 +409,15 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
         await _copy_regulations(
             conn, [(row["regulation_id"], kind.value, row["shape"], RegulationSource.JARTIC.value)
                    for row, kind in zip(regulations, kinds, strict=True)], slots)
+        line_seconds = await _hit_lines(conn, match_radius_m, edge_share, bearing_tolerance_deg, box)
+        point_seconds = await _hit_points(conn, match_radius_m, box)
         hit_rows = {
-            "線": affected_rows(await conn.execute(_LINE_HITS_SQL, match_radius_m, edge_share, bearing_tolerance_deg, box)),
+            "線": affected_rows(await conn.execute(_LINE_WRITE)),
             "面": affected_rows(await conn.execute(_AREA_HITS_SQL, edge_share)),
-            "点": affected_rows(await conn.execute(_NEAREST_HITS_SQL, match_radius_m, box)),
+            "点": affected_rows(await conn.execute(_POINT_WRITE)),
         }
         unmatched = await conn.fetchval(_UNMATCHED_SQL)
     logger.info("JARTIC の交通規制: %d件（種類ごと %s。条件の組 %d・うち自転車も対象 %d）。当たらなかった %d件。"
-                "区間へ当てた行: 形ごと %s / %.1f秒",
+                "区間へ当てた行: 形ごと %s（段ごとの秒 線 %s・点 %s） / %.1f秒",
                 len(regulations), dict(Counter(kind.value for kind in kinds)), len(slots), sum(slot[2] for slot in slots),
-                unmatched, hit_rows, time.perf_counter() - started)
+                unmatched, hit_rows, line_seconds, point_seconds, time.perf_counter() - started)
