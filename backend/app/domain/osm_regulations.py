@@ -8,6 +8,10 @@
 - 通行止め: `access`・`vehicle`の`no`・`private`（私道も、ルートで案内する場面が無いので通行止めに含める）と、その`:conditional`・
   `bicycle:conditional`。自転車を許す値（`bicycle`の`yes`・`destination`等）はどちらも上書きし、`bicycle=no`は法の決まりの自転車通行禁止が
   読むので作らない。
+- 曲がる所の禁止: 曲がりの禁止の関係（`type=restriction`。https://wiki.openstreetmap.org/wiki/Relation:restriction）の`restriction`は
+  自転車にも効くと読み（OSM の説明は既定の対象を書かない。日本の指定方向外進行禁止・転回禁止の標識は、補助標識で除かない限り
+  軽車両にも効く）、`except`に`bicycle`があれば作らない。乗り物別の鍵は`restriction:vehicle`と`restriction:bicycle`だけを読み
+  （狭い対象の鍵が先に効く）、自動車向けだけの関係は作らない。時間は`:conditional`で読み、非推奨の`day_on`・`hour_on`等の関係は作らない。
 
 タグの値は、前後の空白を落とした小文字で受け取る（読む側が道の向きの引き当てと同じ比べ方にそろえて渡す）。
 
@@ -38,6 +42,21 @@ _BICYCLE_KEY = "bicycle"
 _CONDITIONAL = ":conditional"
 _ONEWAY_KEY = "oneway"
 _BICYCLE_ONEWAY_KEY = "oneway:bicycle"
+
+_RESTRICTION_KEY = "restriction"
+#: 曲がりの禁止を読む鍵。後ろの鍵ほど自転車について狭い対象で、先に効く（`restriction:<乗り物>`は、その乗り物にだけ効く）。
+_RESTRICTION_KEYS = (_RESTRICTION_KEY, _RESTRICTION_KEY + ":vehicle", _RESTRICTION_KEY + ":" + _BICYCLE_KEY)
+_EXCEPT_KEY = "except"
+#: 時間の古い書き方の鍵（OSM の説明で 2013年から非推奨）。読まない。
+_OLD_TIME_KEYS = ("day_on", "day_off", "hour_on", "hour_off")
+#: どの出口も禁じない値。
+_NO_RESTRICTION = "none"
+#: 曲がりの禁止の関係から作る規制の種類。
+OSM_TURN_REGULATION_KIND = RegulationKind.TURN_PROHIBITION
+
+#: 曲がりの禁止の関係から規制を作るときに読むタグ。
+RESTRICTION_READ_KEYS: tuple[str, ...] = (
+    *_RESTRICTION_KEYS, *(key + _CONDITIONAL for key in _RESTRICTION_KEYS), _EXCEPT_KEY, *_OLD_TIME_KEYS)
 
 #: 規制を作るときに読むタグ（どれも無い道は規制を持たない）。
 READ_KEYS: tuple[str, ...] = (
@@ -307,3 +326,43 @@ def way_regulations(tags: Mapping[str, str], physical: str, tagged: str) -> tupl
     値の数。読めない値があっても、時間の無いタグで決まる規制（いつでも効く）は作る。"""
     built = [_closure(tags), _one_way(tags, physical, tagged)]
     return [regulation for regulation, _ in built if regulation is not None], sum(unreadable for _, unreadable in built)
+
+
+@dataclass(frozen=True)
+class OsmTurnRestriction:
+    """OSM の曲がりの禁止の関係1本から作る、自転車に効く曲がる所の禁止。"""
+
+    #: 真なら、経由の点から出る出口のうち`to`の道へ出るもののほかを全部禁じる（`only_*`）。偽なら`to`の道へ出る出口を禁じる（`no_*`）。
+    mandatory: bool
+    #: 条件の組。空ならいつでも自転車に効く。
+    slots: Slots
+
+
+def _mandatory(value: str) -> bool | None:
+    """曲がりの禁止の値が、ほかの出口を禁じる値（`only_*`）か、その出口を禁じる値（`no_*`）か。どちらでもなければNone。"""
+    return True if value.startswith("only_") else False if value.startswith("no_") else None
+
+
+def turn_restriction(tags: Mapping[str, str]) -> tuple[OsmTurnRestriction | None, bool]:
+    """曲がりの禁止の関係のタグ`tags`（`RESTRICTION_READ_KEYS`の値）から作る規制と、読めない値があったか（読み方はモジュールの説明）。"""
+    if _BICYCLE_KEY in (value.strip() for value in tags.get(_EXCEPT_KEY, "").split(";")):
+        return None, False
+    if any(key in tags for key in _OLD_TIME_KEYS):
+        return None, True
+    present = [key for key in _RESTRICTION_KEYS if key in tags]
+    narrower = _RESTRICTION_KEYS[_RESTRICTION_KEYS.index(present[-1]):] if present else _RESTRICTION_KEYS
+    conditional = next((key + _CONDITIONAL for key in reversed(narrower) if key + _CONDITIONAL in tags), None)
+    texts = [tags[conditional]] if conditional else []
+    always = bool(present) and tags[present[-1]] != _NO_RESTRICTION
+    values = [tags[present[-1]]] if always else []
+    read = [_conditional_rules(text) for text in texts]
+    values += [value for rules in read for value, _ in rules or () if value != _NO_RESTRICTION]
+    kinds = {_mandatory(value) for value in values}
+    if not kinds:
+        return None, None in read
+    if len(kinds) != 1 or None in kinds:
+        return None, True
+    mandatory = True in kinds
+    slots, unreadable = _timed(always, texts, lambda value: (
+        False if value == _NO_RESTRICTION else True if _mandatory(value) is mandatory else None))
+    return (None if slots is None else OsmTurnRestriction(mandatory, slots)), unreadable

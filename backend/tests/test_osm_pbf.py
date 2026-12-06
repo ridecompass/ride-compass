@@ -1,9 +1,10 @@
 """`batch/source_adapters/osm_pbf.py`——OSMのPBFのアダプタ。
 
-入口はwayとノードのソースの取込（`read_osm_ways`・`read_osm_nodes`）と、wayの条件の型（`OsmWayRows`）。取込は、本物の
+入口はwayとノードと曲がりの禁止の関係のソースの取込（`read_osm_ways`・`read_osm_nodes`・`read_osm_restrictions`）と、wayの条件の型
+（`OsmWayRows`）。取込は、本物の
 プロファイル（`source_profile.yaml`）で手で書いたOSMのファイルを読む。差し替えるのは読むファイルの置き場だけ。
 見るのは、wayのソースが出す行（形・参照ノードの並び・参照ノードの欠けた道を落とすこと）と、ノードのソースが採る点
-（道の頂点・道の外の補給・休憩の点と面）と、道の種別を含まない条件を断ること。
+（道の頂点・道の外の補給・休憩の点と面）と、関係のソースが採る関係（経由が点1つの曲がりの禁止）と、道の種別を含まない条件を断ること。
 補給・休憩かの判定（`domain/traffic.py: has_supply_poi_tag`）の空白・大文字の揃えと、何を売るかによらない自販機も、
 ほかに通すテストが無いのでここで通す。
 
@@ -60,6 +61,19 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
 }
 
 
+#: 関係 → (メンバーの並び（種類, 役割, id）, タグ)。
+RELATIONS: dict[int, tuple[list[tuple[str, str, int]], dict[str, str]]] = {
+    # 採る関係: 経由が点1つの曲がりの禁止。
+    100: ([("w", "from", 1), ("n", "via", 3), ("w", "to", 1)], {"type": "restriction", "restriction": "no_u_turn"}),
+    # 採らない関係: 経由が道・曲がりの禁止でない・経由の点がファイルに無い・経由の点が範囲の外。
+    101: ([("w", "from", 1), ("w", "via", 2), ("w", "to", 1)], {"type": "restriction", "restriction": "no_u_turn"}),
+    102: ([("w", "", 1), ("n", "stop", 3)], {"type": "route", "route": "bicycle"}),
+    103: ([("w", "from", 1), ("n", "via", 99), ("w", "to", 4)], {"type": "restriction", "restriction": "no_left_turn"}),
+    104: ([("w", "from", 1), ("n", "via", 14), ("w", "to", 1)], {"type": "restriction", "restriction": "no_u_turn"}),
+}
+_MEMBER_TYPES = {"n": "node", "w": "way", "r": "relation"}
+
+
 def _tags_xml(tags: dict[str, str]) -> str:
     return "".join(f"<tag k={quoteattr(k)} v={quoteattr(v)}/>" for k, v in tags.items())
 
@@ -75,7 +89,12 @@ def _write_osm(path: Path) -> None:
     ways = "".join(
         f'<way id="{way_id}" version="1">{_refs_xml(node_ids)}{_tags_xml(tags)}</way>'
         for way_id, (node_ids, tags) in WAYS.items())
-    path.write_text(f'<?xml version="1.0" encoding="UTF-8"?><osm version="0.6">{nodes}{ways}</osm>',
+    relations = "".join(
+        f'<relation id="{relation_id}" version="1">'
+        + "".join(f'<member type="{_MEMBER_TYPES[kind]}" ref="{ref}" role="{role}"/>' for kind, role, ref in members)
+        + f"{_tags_xml(tags)}</relation>"
+        for relation_id, (members, tags) in RELATIONS.items())
+    path.write_text(f'<?xml version="1.0" encoding="UTF-8"?><osm version="0.6">{nodes}{ways}{relations}</osm>',
                     encoding="utf-8")
 
 
@@ -94,7 +113,7 @@ async def _read(tmp_path: Path, monkeypatch) -> dict[str, tuple[shapely.Geometry
     profile = _profile(tmp_path, monkeypatch)
     node = profile.source("osm_node")
     records = [r async for r in osm_pbf.read_osm_nodes(
-        node, profile, osm_pbf.osm_node_inputs(node, profile), {})]
+        node, profile, osm_pbf.referenced_pbf_inputs(node, profile), {})]
     keys = [r.natural_key for r in records]
     assert len(keys) == len(set(keys))
     return {r.natural_key: (shapely.from_wkb(r.geom_wkb), r.attrs) for r in records}
@@ -141,6 +160,19 @@ async def test_supply_area_becomes_one_point_inside_it_keyed_by_the_negated_way_
     assert tags == WAYS[3][1]
 
 
+async def test_turn_restrictions_through_one_node_are_placed_at_that_node_with_their_members(tmp_path, monkeypatch):
+    """曲がりの禁止の関係のうち経由が点1つのものが、経由の点の位置に、全部のタグとメンバーの並びを持って入る。経由が道の関係・曲がりの
+    禁止でない関係・経由の点がファイルに無い関係・経由の点が範囲の外の関係は入らない。"""
+    profile = _profile(tmp_path, monkeypatch)
+    spec = profile.source("osm_restriction")
+    records = [r async for r in osm_pbf.read_osm_restrictions(
+        spec, profile, osm_pbf.referenced_pbf_inputs(spec, profile), {})]
+
+    members, tags = RELATIONS[100]
+    assert [(r.natural_key, shapely.from_wkb(r.geom_wkb), r.attrs, r.payload) for r in records] == [
+        ("100", Point(_position(3)), tags, osm_pbf.relation_payload(members))]
+
+
 def test_stopping_reading_partway_does_not_hang(tmp_path, monkeypatch):
     """取込の書き込みが途中で落ちて読むのをやめても、PBFを読む側が止まって終わる。終わらないと、取込は失敗を報告せずに
     止まったままになる。待ち行列があふれる数の頂点を持つ道を読み、1件目でやめる。止まった場合に備えて別のスレッドで流す。"""
@@ -159,7 +191,7 @@ def test_stopping_reading_partway_does_not_hang(tmp_path, monkeypatch):
     node = profile.source("osm_node")
 
     async def take_one() -> None:
-        records = osm_pbf.read_osm_nodes(node, profile, osm_pbf.osm_node_inputs(node, profile), {})
+        records = osm_pbf.read_osm_nodes(node, profile, osm_pbf.referenced_pbf_inputs(node, profile), {})
         await anext(records)
         await records.aclose()
 

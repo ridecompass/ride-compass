@@ -1,13 +1,14 @@
-"""OSM のタグから、自転車に効く交通規制を作る判断（`domain/osm_regulations.py`）。時間帯つきの値の例は、本番の OSM にある書き方。
+"""OSM のタグと曲がりの禁止の関係から、自転車に効く交通規制を作る判断（`domain/osm_regulations.py`）。時間帯つきの値の例は、
+本番の OSM にある書き方。
 
 ここで見ないもの:
-- 作った規制を区間へ当てること・一時停止の点の当て方 → `test_derive_traffic_regulations.py`
+- 作った規制を区間と曲がる所へ当てること・一時停止の点の当て方 → `test_derive_traffic_regulations.py`
 - 条件の組が時刻に効くかの判断 → `test_traffic_regulation.py`
 """
 
 import pytest
 
-from app.domain.osm_regulations import OsmRegulation, time_slots, way_regulations
+from app.domain.osm_regulations import OsmRegulation, OsmTurnRestriction, time_slots, turn_restriction, way_regulations
 from app.domain.traffic_regulation import HOLIDAY_BIT, RegulationKind, RegulationSlot, weekday_bits
 
 WEEKDAYS = weekday_bits(0, 1, 2, 3, 4)
@@ -91,3 +92,28 @@ def test_only_conditions_that_slots_can_express_are_read(condition, slots):
 ])
 def test_regulations_come_from_the_tags_that_bind_bicycles(tags, physical, tagged, regulations, unreadable):
     assert way_regulations(tags, physical, tagged) == (regulations, unreadable)
+
+
+MORNING = (RegulationSlot(True, hours_from=420, hours_to=540, days=WEEKDAYS),)
+
+
+@pytest.mark.parametrize(("tags", "restriction", "unreadable"), [
+    ({"restriction": "no_right_turn"}, OsmTurnRestriction(False, ()), False),
+    ({"restriction": "only_straight_on"}, OsmTurnRestriction(True, ()), False),
+    # 自転車を除く関係と、自動車向けだけの関係（乗り物別の鍵だけを持つ）は作らない。
+    ({"restriction": "no_left_turn", "except": "psv;bicycle"}, None, False),
+    ({}, None, False),
+    # 狭い対象の鍵が先に効く。
+    ({"restriction:bicycle": "no_left_turn"}, OsmTurnRestriction(False, ()), False),
+    ({"restriction": "no_left_turn", "restriction:bicycle": "none"}, None, False),
+    ({"restriction:conditional": "no_left_turn @ (mo-fr 07:00-09:00)"}, OsmTurnRestriction(False, MORNING), False),
+    ({"restriction": "only_left_turn", "restriction:conditional": "none @ (mo-fr 07:00-09:00)"}, OsmTurnRestriction(True, (
+        RegulationSlot(True, except_hours_from=420, except_hours_to=540, except_days=WEEKDAYS),)), False),
+    # 読めない値・非推奨の時間の書き方の関係は、時間外も塞がないよう作らずに数える。
+    ({"restriction": "no_left_turn", "hour_on": "07:00", "hour_off": "09:00"}, None, True),
+    ({"restriction": "charging_only"}, None, True),
+    ({"restriction:conditional": "no_left_turn @ (sunrise-sunset)"}, None, True),
+])
+def test_turn_restrictions_bind_bicycles_unless_excepted(tags, restriction, unreadable):
+    """曲がりの禁止の関係は自転車にも効く（`except`に`bicycle`があれば作らない）。`only_*`は`to`のほかの出口を、`no_*`は`to`への出口を禁じる。"""
+    assert turn_restriction(tags) == (restriction, unreadable)

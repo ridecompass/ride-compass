@@ -9,7 +9,8 @@
 なら進入方向の点に一番近い区間に当たること、
 点の規制が規制地点に一番近い区間に当たり、道路網の外の道の方が近い点は当たらないこと、
 高架とその下のつながらない別の道へ重なって分かれた線は当てず、当てる区間でつながれば当てること、
-規制の条件の組を畳まずに持つこと、地図の参考の層が JARTIC の当たりを描く形（区間の線か、止まる区間の端の点）と組で読むこと。
+規制の条件の組を畳まずに持つこと、地図の参考の層が JARTIC の当たりを描く形（区間の線か、止まる区間の端の点）と組で読むこと、
+OSM の曲がりの禁止の関係が経由の点で入る区間から出る区間への曲がりに当たること（`no_*`はその出口、`only_*`はほかの出口の全部）。
 
 ここで見ないもの:
 - 規制1件がいつ・誰に効くかの判断 → `test_traffic_regulation.py`
@@ -26,6 +27,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 from app.batch import derive_topology, derive_traffic_regulations, derive_way_directions
 from app.batch.ingest import SourceRecord
+from app.batch.source_adapters.osm_pbf import relation_payload
 from app.domain.region import BoundingBox
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.domain.traffic_regulation import HOLIDAY_BIT, RegulationKind, RegulationPlace, RegulationSlot, weekday_bits
@@ -194,6 +196,8 @@ def _across(way_id: int) -> LineString:
 
 #: 当たりの行のうち、JARTIC の規制の行だけを選ぶ条件。
 _JARTIC = " AND regulation_id IN (SELECT regulation_id FROM traffic_regulations WHERE source = 'jartic')"
+#: 規制のうち、OSM の道のタグから作った規制だけを選ぶ条件（規制の表を`r`で置く）。
+_OSM_WAYS = "r.source = 'osm' AND r.regulation_id LIKE 'osm-way-%'"
 #: OSM のタグから規制を作る道。私道・平日の朝だけの通行止め（本番の書き方）・読めない時間帯つきの通行止めと、
 #: 自転車を許す車両通行止め（規制を作らない）。
 OSM_PRIVATE, OSM_SCHOOL_ROAD, OSM_UNREADABLE, OSM_BICYCLE_OPEN = 20, 21, 22, 26
@@ -201,6 +205,31 @@ OSM_WAY_TAGS = {OSM_PRIVATE: {"highway": "residential", "access": "private"},
                 OSM_BICYCLE_OPEN: {"highway": "residential", "vehicle": "no", "bicycle": "yes"},
                 OSM_SCHOOL_ROAD: {"highway": "residential", "access:conditional": "no @ (Mo-Fr 07:30-08:30; Sa,Su,PH off)"},
                 OSM_UNREADABLE: {"highway": "residential", "access:conditional": "no @ (sunrise-sunset)"}}
+
+
+#: 十字路の OSM の曲がりの禁止の関係 → (from の道, to の道の並び, タグ)。経由はどれも交差点のノード。
+OSM_RESTRICTIONS = {
+    # 南から北へ入って西への左折の禁止。
+    9001: (TURN_SOUTH, (TURN_WEST,), {"restriction": "no_left_turn"}),
+    # 東から入って直進（西）のみ。南・北と、東の道への折り返しを禁じる。
+    9002: (TURN_EAST, (TURN_WEST,), {"restriction": "only_straight_on"}),
+    # 自転車を除く禁止は作らない。
+    9003: (TURN_SOUTH, (TURN_EAST,), {"restriction": "no_right_turn", "except": "bicycle"}),
+    # 経由の点を通らない道からの禁止は、作るが当たらない。
+    9004: (ALONG, (TURN_WEST,), {"restriction": "no_left_turn"}),
+    # 平日の朝だけの、北から入って西への右折の禁止。
+    9005: (TURN_NORTH, (TURN_WEST,), {"restriction:conditional": "no_right_turn @ (Mo-Fr 07:00-09:00)"}),
+    # 西から入って、東か北へ出るのみ（to が2本・同じ道が2回）。南と、西の道への折り返しを禁じる。
+    9006: (TURN_WEST, (TURN_EAST, TURN_NORTH, TURN_EAST), {"restriction": "only_straight_on"}),
+}
+
+
+def _restriction_record(relation_id: int) -> SourceRecord:
+    """十字路の OSM の曲がりの禁止の関係1本（`OSM_RESTRICTIONS`）。"""
+    from_way, to_ways, tags = OSM_RESTRICTIONS[relation_id]
+    members = [("w", "from", from_way), ("n", "via", JUNCTION_NODE), *(("w", "to", to_way) for to_way in to_ways)]
+    return SourceRecord(natural_key=str(relation_id), geom_wkb=shapely.to_wkb(Point(JUNCTION)),
+                        attrs={"type": "restriction", **tags}, payload=relation_payload(members))
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
@@ -295,6 +324,7 @@ async def derived(derive_conn, derive_logs):
         # 道より歩道の方が近い踏切の点。探す半径の中に道路網の道があっても、そこへは当てない。
         _regulation("point_by_footway", Point(_middle(BESIDE_FOOTWAY)[0], LAT - BY_FOOTWAY), RegulationKind.RAILWAY_CROSSING_CLOSURE),
     ], conn=derive_conn)
+    await ingest_records("osm_restriction", [_restriction_record(r) for r in OSM_RESTRICTIONS], conn=derive_conn)
     await derive_traffic_regulations.derive(derive_conn, **stage_tuning("traffic_regulations"))
     return derive_conn
 
@@ -379,9 +409,9 @@ async def test_osm_tags_become_regulations_on_the_edges_they_bind(derived, deriv
     区間へ当たる。読めない時間帯つきの値は規制にせず数える。"""
     hits = await derived.fetch(
         "SELECT h.osm_way_id, h.regulation_id, h.place, h.forward FROM edge_traffic_regulations h"
-        " JOIN traffic_regulations r USING (regulation_id) WHERE r.source = 'osm'")
+        f" JOIN traffic_regulations r USING (regulation_id) WHERE {_OSM_WAYS}")
     slots = await derived.fetch(
-        "SELECT s.* FROM traffic_regulation_slots s JOIN traffic_regulations r USING (regulation_id) WHERE r.source = 'osm'")
+        f"SELECT s.* FROM traffic_regulation_slots s JOIN traffic_regulations r USING (regulation_id) WHERE {_OSM_WAYS}")
     [counted] = [record.args for record in derive_logs if record.msg.startswith("OSM の交通規制")]
     closure, one_way, edge = RegulationKind.TRAFFIC_CLOSURE.value, RegulationKind.ONE_WAY.value, RegulationPlace.EDGE.value
 
@@ -395,3 +425,27 @@ async def test_osm_tags_become_regulations_on_the_edges_they_bind(derived, deriv
             True, hours_from=450, hours_to=510, days=weekday_bits(0, 1, 2, 3, 4),
             except_days=weekday_bits(5, 6) | HOLIDAY_BIT)},
         (1,))
+
+
+async def test_osm_turn_restrictions_bind_the_turns_through_their_node(derived, derive_logs):
+    """OSM の曲がりの禁止の関係は、経由の点へ向かう`from`の区間から、`no_*`は`to`の区間へ、`only_*`は`to`のどの区間でもない全部（折り返しを
+    含む）へ出る曲がりに当たる（十字路の道はどれも交差点から外へ描くので、入る向きは道の形の逆）。時間帯は組で持つ。自転車を除く関係は
+    作らず、経由の点を通らない道からの関係は作るが当たらない。"""
+    hits = await derived.fetch(
+        "SELECT h.regulation_id, h.osm_way_id, h.forward, h.exit_osm_way_id FROM edge_traffic_regulations h"
+        f" WHERE h.regulation_id LIKE 'osm-restriction-%' AND h.place = '{RegulationPlace.TURN.value}'")
+    made = {row["regulation_id"] for row in await derived.fetch(
+        "SELECT regulation_id FROM traffic_regulations WHERE regulation_id LIKE 'osm-restriction-%'")}
+    slots = await derived.fetch("SELECT * FROM traffic_regulation_slots WHERE regulation_id LIKE 'osm-restriction-%'")
+    [counted] = [record.args for record in derive_logs if record.msg.startswith("OSM の曲がりの禁止")]
+
+    assert (sorted(tuple(row) for row in hits), made, [(row["regulation_id"], RegulationSlot(
+        **{k: v for k, v in dict(row).items() if k not in ("regulation_id", "slot")})) for row in slots], counted) == (
+        sorted([("osm-restriction-9001", TURN_SOUTH, False, TURN_WEST),
+                *(("osm-restriction-9002", TURN_EAST, False, exit_way) for exit_way in (TURN_SOUTH, TURN_NORTH, TURN_EAST)),
+                ("osm-restriction-9005", TURN_NORTH, False, TURN_WEST),
+                *(("osm-restriction-9006", TURN_WEST, False, exit_way) for exit_way in (TURN_SOUTH, TURN_WEST))]),
+        {"osm-restriction-9001", "osm-restriction-9002", "osm-restriction-9004", "osm-restriction-9005",
+         "osm-restriction-9006"},
+        [("osm-restriction-9005", RegulationSlot(True, hours_from=420, hours_to=540, days=weekday_bits(0, 1, 2, 3, 4)))],
+        (5, 1, 0))

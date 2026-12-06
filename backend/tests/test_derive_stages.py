@@ -15,11 +15,12 @@ import asyncpg
 import pytest
 import pytest_asyncio
 import shapely
-from shapely.geometry import LineString, box
+from shapely.geometry import LineString, Point, box
 
 from app.batch import derive_cli
 from app.domain.gsi_tiles import PRODUCT_PRIORITY
 from app.batch.ingest import SourceRecord
+from app.batch.source_adapters.osm_pbf import relation_payload
 from app.batch.source_adapters.raster_wkb import tile_raster_wkb
 from app.domain.landcover import PERCENT_CLASSES
 from app.domain.region import BoundingBox
@@ -143,6 +144,10 @@ async def world(road_graph_engine, road_network_root, dem_tile_root):
                        "都道府県コード": "13"})], conn=conn)
             await ingest_records("bunka_heritage", [point_record("bunka-1", *_point(3), {"bunka-14-s": "宗教法人神田神社"})],
                                  conn=conn)
+            await ingest_records("osm_restriction", [SourceRecord(
+                natural_key="1", geom_wkb=shapely.to_wkb(Point(_point(3))),
+                attrs={"type": "restriction", "restriction": "no_left_turn"},
+                payload=relation_payload([("w", "from", 100), ("n", "via", 3), ("w", "to", DIVIDED_WAY)]))], conn=conn)
             assert await derive_cli.run(postgis_database_url()) == 0
             yield conn
         finally:

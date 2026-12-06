@@ -56,6 +56,7 @@ class Source(StrEnum):
 
     OSM_WAY = "osm_way"
     OSM_NODE = "osm_node"
+    OSM_RESTRICTION = "osm_restriction"
     ACCIDENT = "accident"
     OVERTURE_PLACE = "overture_place"
     BUNKA_HERITAGE = "bunka_heritage"
@@ -284,6 +285,12 @@ _NODES_SELECT = f"SELECT natural_key::bigint AS osm_node_id, geom, attrs AS tags
 #: キーで引くなら`nodes_lookup_sql`を使う——ここの`osm_node_id`で突き合わせると、
 #: `ways_lookup_sql`と同じ理由で主キーの索引が使えない。
 NODES_SOURCE_SQL = f"({_NODES_SELECT} WHERE source = '{Source.OSM_NODE}')"
+
+
+#: 曲がりの禁止の関係の生データの全行（関係の id・タグ・メンバーの並びの JSON の文字。並びは
+#: `batch/source_adapters/osm_pbf.py: relation_payload`の形）。
+OSM_RESTRICTIONS_SOURCE_SQL = (f"(SELECT natural_key::bigint AS relation_id, attrs AS tags, convert_from(payload, 'UTF8') AS members"
+                               f" FROM {_TABLE} WHERE source = '{Source.OSM_RESTRICTION}')")
 
 
 def nodes_lookup_sql(key_expr: str) -> str:

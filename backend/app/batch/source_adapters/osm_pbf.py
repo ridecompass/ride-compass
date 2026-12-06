@@ -1,4 +1,4 @@
-"""OSMのPBFのアダプタ（way・node）。
+"""OSMのPBFのアダプタ（way・node・曲がりの禁止の関係）。
 
 **タグは絞らない**。行（どのwayを取るか）だけをプロファイルが絞る。タグは容量のごく一部
 しか占めないうえ、捨てると後から解釈を変えられなくなる——分類（POIの種別・自転車が
@@ -12,12 +12,16 @@
 wayの`payload`は参照ノードidをint64で並べた配列。属性として読める値ではないが、区間へ
 切るときに「どのwayがどのノードを共有しているか」が要る。
 
+曲がりの禁止の関係（`type=restriction`）は、経由（`via`）が点1つのものを採り、経由の点の位置に置く。`payload`はメンバーの並び
+（種類・役割・id）で、どの道からどの道へ曲がるかを派生が読む。
+
 pyosmiumはコールバックで動く同期の仕組みなので、別スレッドで走らせて結果を非同期側へ
 渡す。1件ずつスレッドをまたぐと遅く、全件を溜めるとPBF1本ぶんがメモリに載るため、
 まとまりができ次第すぐ渡す。
 """
 
 import asyncio
+import json
 import logging
 import queue
 import struct
@@ -92,6 +96,18 @@ class OsmNodeRows:
     standalone_supply_poi: bool = False
 
 
+@dataclass(frozen=True)
+class OsmRestrictionRows:
+    """`osm_pbf_restriction`の`rows`。"""
+
+    #: 関係を読むPBFを持つwayのソース。そのソースのPBFを読む。
+    referenced_by: str
+
+
+#: 曲がりの禁止の関係の`type`の値。
+_RESTRICTION_TYPE = "restriction"
+
+
 def _matches(tags: dict[str, str], rule: dict[str, Any]) -> bool:
     """1つのルール（タグ名→許容値）に対するANDマッチ。"""
     for key, allowed in rule.items():
@@ -122,6 +138,11 @@ def _pbf_path(rows: OsmWayRows) -> Path:
 def way_payload(node_ids: Sequence[int]) -> bytes:
     """wayの`payload`。参照ノードidを、リトルエンディアンの符号付き64bit整数で並べる。"""
     return struct.pack(f"<{len(node_ids)}q", *node_ids)
+
+
+def relation_payload(members: Sequence[tuple[str, str, int]]) -> bytes:
+    """関係の`payload`。メンバーの並び（種類`n`・`w`・`r`, 役割, id）を、そのままの順でJSONの配列にしたUTF-8。"""
+    return json.dumps([list(member) for member in members], separators=(",", ":")).encode()
 
 
 def _area_point(node_ids: Sequence[int], coords: dict[int, tuple[float, float]]) -> Point | None:
@@ -273,11 +294,12 @@ def _referenced_way_rows(spec: SourceSpec, profile: SourceProfile) -> OsmWayRows
     return way_rows
 
 
-def osm_node_inputs(spec: SourceSpec, profile: SourceProfile) -> AdapterInputs:
+def referenced_pbf_inputs(spec: SourceSpec, profile: SourceProfile) -> AdapterInputs:
+    """`rows.referenced_by`が指すwayのソースのPBF。"""
     return AdapterInputs(files=(_pbf_path(_referenced_way_rows(spec, profile)),))
 
 
-@register_adapter("osm_pbf_node", rows=OsmNodeRows, inputs=osm_node_inputs)
+@register_adapter("osm_pbf_node", rows=OsmNodeRows, inputs=referenced_pbf_inputs)
 async def read_osm_nodes(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
                          origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
     """採ったwayが参照する頂点と、`standalone_supply_poi`なら補給・休憩の点を、タグ込みで返す。
@@ -352,3 +374,50 @@ async def read_osm_nodes(spec: SourceSpec, profile: SourceProfile, inputs: Adapt
 
     async for record in _Handoff().stream(work):
         yield record
+
+
+def _via_node(tags: dict[str, str], members: list[tuple[str, str, int]]) -> int | None:
+    """曲がりの禁止の関係のうち、経由（`via`）が点1つのものの、その点のid。ほかの関係はNone。"""
+    if tags.get("type") != _RESTRICTION_TYPE:
+        return None
+    vias = [(kind, ref) for kind, role, ref in members if role == "via"]
+    return vias[0][1] if len(vias) == 1 and vias[0][0] == "n" else None
+
+
+@register_adapter("osm_pbf_restriction", rows=OsmRestrictionRows, required=(SourceFeatureRow.payload,),
+                  inputs=referenced_pbf_inputs)
+async def read_osm_restrictions(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
+                                origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
+    """曲がりの禁止の関係のうち経由が点1つのものを、タグとメンバーの並び込みで、経由の点の位置に置いて返す。範囲も経由の点で絞る。
+    経由の点がPBFに無い関係は落として数える。"""
+    from app.batch.pbf_source import stream_relations
+
+    (path,) = inputs.files
+    _record_replication_timestamp(path, origin)
+    target = profile.target
+    logger.info("OSM の曲がりの禁止の関係: %s", path.name)
+
+    unplaced = 0
+
+    def work(handoff: _Handoff) -> None:
+        def sink(relation: dict, location: tuple[float, float] | None) -> None:
+            nonlocal unplaced
+            if location is None:
+                unplaced += 1
+                return
+            lat, lon = location
+            if not target.contains(lat, lon):
+                return
+            handoff.put(SourceRecord(
+                natural_key=str(relation["id"]),
+                geom_wkb=shapely.to_wkb(Point(lon, lat)),
+                attrs=relation["tags"],
+                payload=relation_payload(relation["members"]),
+            ))
+
+        stream_relations(path, _via_node, sink)
+
+    async for record in _Handoff().stream(work):
+        yield record
+    if unplaced:
+        logger.warning("経由の点の位置が PBF に無くて取り込まなかった曲がりの禁止の関係: %d件", unplaced)

@@ -6,8 +6,7 @@
   判定は`domain/hard_filters.py`）。道路タブは「通らない」に固定した行で示す。
 - 向きの通行禁止（`DIRECTED_PROHIBITED_RULES`）: 区間を片方の向きに通ってはいけない道。地図は縞でなく、走れる向きを指す一方通行の
   山形で示す。探索からは、通行禁止と同じくいつも除く。
-- 曲がる所の通行禁止（`TURN_PROHIBITED_RULES`）: 交差点で、ほかの向きへ曲がってはいけない曲がり。探索はその曲がりを通らない。OSM の
-  曲がりの禁止はまだ取り込んでいないので、当たる曲がりは無い。
+- 曲がる所の通行禁止（`TURN_PROHIBITED_RULES`）: 交差点で、ほかの向きへ曲がってはいけない曲がり。探索はその曲がりを通らない。
 
 交通規制の種類に当たる決まり（`LegalRule.regulation`）は、OSM のタグから作った規制（`domain/osm_regulations.py`）を時刻ごとに読む。
 時間帯つきの規制は、その時間帯に通る見込みのときだけ効く（`domain/timed_regulations.py`）。
@@ -73,7 +72,7 @@ DIRECTED_PROHIBITED_RULES: dict[str, LegalRule] = {
 }
 
 #: 曲がる所の通行禁止: 交差点へ入る区間から、ほかの区間へ曲がってはいけない曲がり。道ではなく曲がりに当たるので、該当する道は無い
-#: （条件は空）。OSM の曲がりの禁止はまだ取り込んでいないので、当たる曲がりは無い。
+#: （条件は空）。
 TURN_PROHIBITED_RULES: dict[str, LegalRule] = {
     "turn_prohibition": LegalRule(
         "指定方向外進行禁止",

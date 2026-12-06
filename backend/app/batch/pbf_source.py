@@ -20,6 +20,9 @@ from app.domain.geo import to_degrees
 #: way1件ぶんの生データ（id・タグ・参照ノードid列）と、要るノードの位置（参照ノードの座標は`NodePositions.lookup`で引く）。
 _WaySink = Callable[[dict, "NodePositions"], None]
 
+#: 関係1件ぶんの生データ（id・タグ・メンバーの並び（種類`n`・`w`・`r`, 役割, id））と、選んだ点の位置（緯度, 経度。PBFに無ければNone）。
+_RelationSink = Callable[[dict, tuple[float, float] | None], None]
+
 #: node1件ぶんの生データ（id・タグ・座標）と、要るノードの位置（tag_filterを通ったwayが参照するかは`NodePositions.wants`）。
 _NodeSink = Callable[[dict, "NodePositions"], None]
 
@@ -91,6 +94,26 @@ class NodePositions:
         return fresh
 
 
+class _PositionBatch:
+    """読んだノードの位置を`NODE_CHUNK`件まで溜め、溜まるたびに`NodePositions.keep`へ渡す（溜める配列のメモリを抑える）。"""
+
+    def __init__(self, positions: NodePositions):
+        self._positions = positions
+        self._ids, self._xs, self._ys = array("q"), array("i"), array("i")
+
+    def add(self, node_id: int, location) -> None:
+        self._ids.append(node_id)
+        self._xs.append(location.x)
+        self._ys.append(location.y)
+        if len(self._ids) >= NODE_CHUNK:
+            self.flush()
+
+    def flush(self) -> None:
+        self._positions.keep(np.frombuffer(self._ids, dtype=np.int64), np.frombuffer(self._xs, dtype=np.int32),
+                             np.frombuffer(self._ys, dtype=np.int32))
+        del self._ids[:], self._xs[:], self._ys[:]
+
+
 def _tags(entity) -> dict[str, str]:
     return {t.k: t.v for t in entity.tags}
 
@@ -117,13 +140,7 @@ def stream_ways(
     """
     path = str(pbf_path)
     positions = NodePositions(_referenced_node_ids(path, tag_filter))
-    ids, xs, ys = array("q"), array("i"), array("i")
-
-    def flush() -> None:
-        positions.keep(np.frombuffer(ids, dtype=np.int64), np.frombuffer(xs, dtype=np.int32),
-                       np.frombuffer(ys, dtype=np.int32))
-        del ids[:], xs[:], ys[:]
-
+    batch = _PositionBatch(positions)
     nodes_done = False
     for entity in osmium.FileProcessor(path, osmium.osm.NODE | osmium.osm.WAY):
         if isinstance(entity, osmium.osm.Node):
@@ -132,11 +149,7 @@ def stream_ways(
             location = entity.location
             if not location.valid():
                 continue
-            ids.append(entity.id)
-            xs.append(location.x)
-            ys.append(location.y)
-            if len(ids) >= NODE_CHUNK:
-                flush()
+            batch.add(entity.id, location)
             # タグ無しnode（大多数の形状点）はタグ辞書の構築自体を省略する。
             if node_sink is not None and entity.tags:
                 node_sink({"id": entity.id, "tags": _tags(entity), "lat": location.lat, "lon": location.lon},
@@ -145,11 +158,40 @@ def stream_ways(
         if not isinstance(entity, osmium.osm.Way):
             continue
         if not nodes_done:
-            flush()
+            batch.flush()
             nodes_done = True
         tags = _tags(entity)
         if not tag_filter(tags):
             continue
         sink({"id": entity.id, "tags": tags, "nodes": [n.ref for n in entity.nodes]}, positions)
     if not nodes_done:
-        flush()
+        batch.flush()
+
+
+def stream_relations(
+    pbf_path: str | Path,
+    anchor: Callable[[dict[str, str], list[tuple[str, str, int]]], int | None],
+    sink: _RelationSink,
+) -> None:
+    """PBF内の関係のうち、`anchor`（タグとメンバーの並びから、位置を持たせる点のidを返す。採らない関係はNone）が点を選んだものを、
+    その点の位置と一緒にsinkへ流す（ブロッキング）。1回目で関係だけを読んで点を集め、2回目でnodeだけを読んでその点の位置を持つ
+    （pyosmium の`FileProcessor.with_locations`は読んだノードの位置を全部メモリに持つので使わず、選んだ点の位置だけを持つ）。
+    """
+    path = str(pbf_path)
+    taken: list[tuple[dict, int]] = []
+    for relation in osmium.FileProcessor(path, osmium.osm.RELATION):
+        if not isinstance(relation, osmium.osm.Relation):
+            continue
+        tags = _tags(relation)
+        members = [(member.type, member.role, member.ref) for member in relation.members]
+        node_id = anchor(tags, members)
+        if node_id is not None:
+            taken.append(({"id": relation.id, "tags": tags, "members": members}, node_id))
+    positions = NodePositions(np.unique(np.array([node_id for _, node_id in taken], dtype=np.int64)))
+    batch = _PositionBatch(positions)
+    for node in osmium.FileProcessor(path, osmium.osm.NODE):
+        if isinstance(node, osmium.osm.Node) and node.location.valid():
+            batch.add(node.id, node.location)
+    batch.flush()
+    for raw, node_id in taken:
+        sink(raw, positions.lookup([node_id]).get(node_id))
