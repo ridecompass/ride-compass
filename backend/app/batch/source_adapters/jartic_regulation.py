@@ -31,7 +31,7 @@ from app.batch.source_adapters.abr import RangeInputs, range_inputs
 from app.batch.source_adapters.zip_csv import read_zip_csv
 from app.batch.source_profile import SourceProfile, SourceSpec
 from app.infrastructure import data_paths
-from app.domain.traffic_regulation import REGULATION_SPECS, RegulationPlace, RegulationShape
+from app.domain.traffic_regulation import REGULATION_SPECS, RegulationShape
 from app.infrastructure.source_models import (
     REGULATION_KIND_CODES, REGULATION_SHAPE_CODES, jartic_approach_wkb, jartic_points)
 
@@ -123,7 +123,7 @@ async def read_jartic_regulations(spec: SourceSpec, profile: SourceProfile, inpu
                 if shape is None or shape not in declared.shapes:
                     raise ValueError(f"形（点・線・面コード {row['点・線・面コード']}）が種類の宣言に無い")
                 geometry = _regulation_shape(shape, row["規制場所の経度緯度"])
-                approach = None if declared.place is RegulationPlace.EDGE else jartic_approach_wkb(row)
+                approach = jartic_approach_wkb(row)
             except (ValueError, shapely.errors.GEOSException) as exc:
                 unreadable.setdefault(f"{row['共通規制種別コード']}: {exc}", []).append(row[_KEY_COLUMN])
                 continue

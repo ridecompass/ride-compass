@@ -120,7 +120,7 @@ async def test_形の読めない規制は鍵を警告に出して飛ばし_ほ�
         ("line", PEDESTRIAN, "2", _coordinates((139.700, 35.680), (139.701, 35.681))),
         ("line_unreadable_approach", PEDESTRIAN, "2", _coordinates((139.700, 35.680), (139.701, 35.681)), "139.70", ""),
         ("turn_line", TURN, "2", _coordinates((139.700, 35.680), (139.701, 35.681)), *TURN_COORDINATES),
-        ("turn_without_exits", TURN, "1", _coordinates((139.70, 35.68)), TURN_COORDINATES[0], ""),
+        ("turn_unreadable_exits", TURN, "1", _coordinates((139.70, 35.68)), TURN_COORDINATES[0], "139.70"),
         ("turn_unreadable_approach", TURN, "1", _coordinates((139.70, 35.68)), "139.70", TURN_COORDINATES[1]),
     ])
 
@@ -128,6 +128,6 @@ async def test_形の読めない規制は鍵を警告に出して飛ばし_ほ�
 
     keys = {row["natural_key"] for row in await derive_conn.fetch(
         "SELECT natural_key FROM source_features WHERE source = $1", Source.JARTIC_REGULATION)}
-    assert keys == {"line", "line_unreadable_approach", "turn_without_exits"}
+    assert keys == {"line", "line_unreadable_approach", "turn_unreadable_exits"}
     warned = " ".join(record.getMessage() for record in caplog.records if record.levelname == "WARNING")
     assert all(key in warned for key in ("two_point_point", "one_point_line", "turn_line", "turn_unreadable_approach"))

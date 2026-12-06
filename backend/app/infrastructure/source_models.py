@@ -39,7 +39,9 @@ from app.domain.traffic import NOT_GROUND_LINE_TAGS, NOT_SEPARATE_GROUND_HIGHWAY
 from app.domain.traffic_regulation import (
     HOLIDAY_BIT,
     MINUTES_PER_DAY,
+    REGULATION_SPECS,
     RegulationKind,
+    RegulationPlace,
     RegulationShape,
     RegulationSlot,
     weekday_bits,
@@ -474,8 +476,11 @@ def jartic_points(text: str) -> list[tuple[float, float]]:
 
 
 def jartic_approach_wkb(attrs: dict[str, str]) -> bytes | None:
-    """配布の行`attrs`の進入方向の点の集まり（WKB。生データの`payload`に置き、段が形として読む）。点が無ければ値が無い。
-    読めない座標は`ValueError`。"""
+    """配布の行`attrs`の進入方向の点の集まり（WKB。生データの`payload`に置き、段が形として読む）。進入方向は交差点の手前の点の規制
+    （当たる場所が区間でない種類）だけが持ち、ほかの種類と点の無い行は値が無い。読めない座標は`ValueError`。"""
+    kind = REGULATION_KIND_CODES.get(attrs.get("共通規制種別コード", ""))
+    if kind is None or REGULATION_SPECS[kind].place is RegulationPlace.EDGE:
+        return None
     points = jartic_points(attrs.get(_APPROACH_COLUMN) or "")
     return shapely.to_wkb(MultiPoint(points)) if points else None
 
