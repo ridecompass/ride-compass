@@ -18,6 +18,9 @@ _Coordinate = TypeVar("_Coordinate", float, NDArray[np.float64])
 # 要求しないが、直接APIを叩かれた場合に備えてバックエンド側でもこの範囲外を拒否する。
 ROAD_TILE_MIN_ZOOM = 12
 ROAD_TILE_MAX_ZOOM = 15
+#: 交差点ごと・道沿いに密に並ぶ点（停止要因・事故・曲がる所の標識等）を地図に描き始めるズーム。引いた縮尺で描くと地図が点で埋まる。
+#: 線は道の線と同じズームから描く。
+DENSE_POINT_MIN_ZOOM = ROAD_TILE_MAX_ZOOM
 #: 路面タイル（地図の道の線）だけは、`ROAD_TILE_MIN_ZOOM`より引いたここから配る。ここから
 #: `ROAD_TILE_MIN_ZOOM`の手前までは、地図の線の層の値が同じ道をつないで焼く（フィーチャーごとの値を読むレンズ・
 #: 押した所の道・点は`ROAD_TILE_MIN_ZOOM`から）。下限の根拠は docs/modules/backend/static-road-attributes.md「路面タイルが焼くもの」。
@@ -35,6 +38,11 @@ ROAD_SURFACE_TILE_HIGHWAYS: Mapping[int, tuple[str, ...]] = MappingProxyType({
 assert max(ROAD_SURFACE_TILE_HIGHWAYS) < ROAD_TILE_MIN_ZOOM
 #: 路面タイルが全部の道を描く、いちばん引いたズーム。
 ROAD_SURFACE_ALL_WAYS_MIN_ZOOM = max(ROAD_SURFACE_TILE_HIGHWAYS) + 1
+
+
+def draws_dense_points(z: int) -> bool:
+    """ズーム`z`のタイルが、交差点ごと・道沿いに密に並ぶ点を載せるか。"""
+    return z >= DENSE_POINT_MIN_ZOOM
 
 
 # タイル座標の型。ズームはレイヤーごとに範囲が違うので、レイヤーの宣言の隣に置く（路面は`RoadSurfaceTileZoom`、点は`RoadTileZoom`、

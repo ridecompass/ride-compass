@@ -18,11 +18,7 @@ import {
   type RegulationKindKey,
   type RegulationMark,
 } from "@/features/map/scene/groups/roadLines";
-import {
-  LEGAL_STRIPE_SWATCH,
-  ONE_WAY_BAND_SWATCH,
-  TURN_SIGN_SWATCH,
-} from "@/features/map/layers/legalRestrictionPatterns";
+import { LEGAL_PATTERNS, TURN_SIGN_SWATCH } from "@/features/map/layers/legalRestrictionPatterns";
 import { hazardLegendSwatch } from "@/features/map/scene/groups/weatherDrawings";
 import {
   REFERENCE_MARK_SWATCH,
@@ -62,15 +58,15 @@ const REGULATION_MARK_ENTRY: Record<RegulationMark, Omit<LegendEntry, "key" | "l
     description: LEGAL.regulationStripeDescription,
     color: palette.semantic.legal_stripe,
     line: true,
-    pattern: LEGAL_STRIPE_SWATCH,
+    pattern: LEGAL_PATTERNS.swatches.stripe,
   },
   band: {
     description: LEGAL.bandDescription,
     color: palette.semantic.one_way_band,
     line: true,
-    pattern: ONE_WAY_BAND_SWATCH,
+    pattern: LEGAL_PATTERNS.swatches.band,
   },
-  turnSign: {
+  turn: {
     description: LEGAL.turnSignDescription,
     color: palette.semantic.one_way_band,
     diameterPx: LEGAL.turnSignSizePx,
@@ -94,7 +90,7 @@ export function legalRestrictionLegendAxis(): SceneLegendAxis {
 
 const REFERENCE = mapDisplay.regulationReference;
 
-/** 層「警察の台帳の交通規制（参考）」の凡例。規制の種類ごとの行（並びと名前は種類の宣言のまま）で、説明は種類を描く絵ごと。 */
+/** 層「警察の交通規制（参考記録）」の凡例。規制の種類ごとの行（並びと名前は種類の宣言のまま）で、説明は種類を描く絵ごと。 */
 export function regulationReferenceLegendAxis(): SceneLegendAxis {
   const kinds = Object.entries(REFERENCE.kinds) as [ReferenceKindKey, { label: string; mark: ReferenceMark }][];
   return {

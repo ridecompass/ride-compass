@@ -10,9 +10,8 @@ import shapely
 
 from app.domain.cost_preference import CostPreference
 from app.domain.lens_values import RoadInspection
-from app.domain.region import ROAD_AT_PROPERTIES, ROADS_AT_LIMIT, BoundingBox, RoadAt, tile_bounds_lonlat
+from app.domain.region import ROAD_AT_PROPERTIES, ROADS_AT_LIMIT, BoundingBox, RoadAt, draws_dense_points, tile_bounds_lonlat
 from app.domain.registry import TileKind
-from app.domain.map_display import REGULATION_REFERENCE_MIN_ZOOM
 from app.domain.regulation_reference import reference_features
 from app.domain.road_classes import RoadClassDefinitions
 from app.domain.geo import degrees_covering_m
@@ -156,12 +155,10 @@ class RegionService:
         )
 
     async def get_regulation_reference_tile(self, z: int, x: int, y: int) -> bytes:
-        """地図の参考の層（警察の台帳の交通規制）のタイル。`REGULATION_REFERENCE_MIN_ZOOM`より引いたズームは描かない（空のタイル）。"""
+        """地図の参考の層（警察の台帳の交通規制）のタイル。一時停止と曲がる所の点は、密な点を載せるズーム（`domain/region.py: draws_dense_points`）だけに載せる。"""
 
         async def read_tile(z: int, x: int, y: int, bbox: BoundingBox) -> bytes | None:
-            if z < REGULATION_REFERENCE_MIN_ZOOM:
-                return b""
-            hits, slots = await self._repository.get_reference_regulations(bbox)
+            hits, slots = await self._repository.get_reference_regulations(bbox, points=draws_dense_points(z))
             keys, shapes, values = reference_features(hits, slots)
             return await self._repository.get_road_feature_tile_mvt(REGULATION_REFERENCE_LAYER_NAME, z, x, y, bbox, keys,
                                                                     shapes, values)

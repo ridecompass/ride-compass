@@ -30,13 +30,13 @@ from app.domain.road_classes import (
     class_columns,
     layer_columns,
 )
-from app.domain.region import ROAD_SURFACE_TILE_HIGHWAYS
+from app.domain.region import ROAD_SURFACE_TILE_HIGHWAYS, draws_dense_points
 from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_key, key_row_ranges
 from app.domain.road_network_build import along_way, blocked_one_way
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import regulation_codes_at, regulation_variant
-from app.domain.turn_signs import draws_turn_signs, turn_sign_features
+from app.domain.turn_signs import turn_sign_features
 from app.domain.traffic_regulation import REGULATION_VOCABS, RegulationKind
 
 
@@ -129,7 +129,7 @@ def drawn_regulation_variant(network: RoadNetwork, z: int, rows: np.ndarray, at:
     """区間の行`rows`（タイルに掛かる区間）の、ズーム`z`のタイルの時刻`at`の規制の効き方の印（`domain/timed_regulations.py:
     regulation_variant`）。印はそのズームで描く区間（`drawn_rows`。タイルがつなぐ区間と同じ）の規制と、`turn_signs`（タイルが
     曲がる所の禁止の標識を載せる）ならその中の曲がる所の規制から作る（描かない細い道の規制や、描かない標識で持ちを分けない）。"""
-    return regulation_variant(network, drawn_rows(network, z, rows), at, turns=turn_signs and draws_turn_signs(z))
+    return regulation_variant(network, drawn_rows(network, z, rows), at, turns=turn_signs and draws_dense_points(z))
 
 
 def _range_edges(network: RoadNetwork, ways: np.ndarray, first_segments: np.ndarray,

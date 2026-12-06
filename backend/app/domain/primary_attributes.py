@@ -6,6 +6,7 @@
 from collections import Counter
 from collections.abc import Collection
 
+from app.domain.region import DENSE_POINT_MIN_ZOOM
 from app.domain.registry import (
     DisplayAxisSpec,
     DisplayCategorySpec,
@@ -92,7 +93,7 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
                 ),
             ),
         ),
-        point_min_zoom=15,
+        point_min_zoom=DENSE_POINT_MIN_ZOOM,
         # 点の印が重なると、停止要因 → 補給 → 立ち寄り先 → 事故の順に残す（走る前に知りたいのは、どこで止まるか）。
         point_priority=3,
     ),
@@ -153,7 +154,7 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
         point_facts=(PointFactSpec(property="occurred_year", label="発生年"),),
         # 事故は面的に多く、同じ濃さだと停止要因の点が埋もれる。
         point_opacity=0.75,
-        point_min_zoom=15,
+        point_min_zoom=DENSE_POINT_MIN_ZOOM,
         # 事故どうしが重なると、死亡事故を残し、その中で自転車の事故を残す。
         point_priority_axes=("severity", "party"),
     ),

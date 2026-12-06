@@ -183,7 +183,7 @@ describe("自転車の通行規制の凡例", () => {
     const marks: Record<string, Record<string, unknown>[]> = {
       stripe: [],
       band: [{ [LEGAL.oneWayProperty]: LEGAL.oneWayAlong }, { [LEGAL.oneWayProperty]: LEGAL.oneWayAgainst }],
-      turnSign: [{ [LEGAL.turnSignProperty]: "l", [LEGAL.turnSignBearingProperty]: 0 }],
+      turn: [{ [LEGAL.turnSignProperty]: "l", [LEGAL.turnSignBearingProperty]: 0 }],
     };
     return [...stripes, ...marks[kindSpec(key).mark]];
   }

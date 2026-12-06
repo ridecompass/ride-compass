@@ -37,7 +37,7 @@ export type MapPopup =
       shape: Shape;
       segment: null;
     }
-  /** 押した所に描かれている、警察の台帳の交通規制（参考）。`texts`は規制1件ずつの条件の文（重なりを除いた）。 */
+  /** 押した所に描かれている、警察の交通規制（参考記録）。`texts`は規制1件ずつの条件の文（重なりを除いた）。 */
   | {
       kind: "reference";
       lngLat: [number, number];
