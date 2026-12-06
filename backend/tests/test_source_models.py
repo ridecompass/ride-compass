@@ -31,12 +31,15 @@ def _slot(**fields) -> RegulationSlot:
 
 def test_regulation_hours_are_minutes_and_0_or_2400_is_the_start_or_the_end_of_the_day():
     """終わりの「0」「2400」を24:00と読めないと、終日の規制が効かない時間帯になる。始まりの「2400」を0:00と読めないと、
-    「2400〜0500」のような組が時刻の範囲を外れ、作り直しの段が条件の組の表へ書けずに落ちる。"""
+    「2400〜0500」のような組が時刻の範囲を外れ、作り直しの段が条件の組の表へ書けずに落ちる。始まりと終わりが同じ時刻（「0700〜0700」）は
+    効く時間を読めないので、時間の条件を外していつも効くとみなす（外さないと、同じく条件の組の表へ書けずに落ちる）。"""
     assert (_slot(hours_from="0730", hours_to="2400").hours_from, _slot(hours_from="0", hours_to="2400").hours_to) == (
         7 * 60 + 30, 24 * 60)
     assert _slot(hours_from="2200", hours_to="0").hours_to == 24 * 60
     assert (_slot(hours_from="2400", hours_to="0500").hours_from, _slot(hours_from="2400", hours_to="0500").hours_to) == (
         0, 5 * 60)
+    equal = _slot(hours_from="0700", hours_to="0700")
+    assert (equal.hours_from, equal.hours_to, equal.time_invariant) == (None, None, True)
 
 
 def test_day_codes_become_weekday_and_holiday_bits_and_other_days_lean_to_the_regulation_applying():

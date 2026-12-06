@@ -9,6 +9,7 @@
 """
 
 import json
+import logging
 from datetime import datetime
 from enum import StrEnum
 
@@ -562,6 +563,7 @@ JARTIC_REGULATIONS_SOURCE_SQL = (
     f" FROM {_TABLE} CROSS JOIN LATERAL {_JARTIC_RECORD} WHERE source = '{Source.JARTIC_REGULATION}' AND NOT ({_DORMANT_CLOSURE_SQL}))"
 )
 
+logger = logging.getLogger("ridecompass.source_models")
 
 def _minutes(hours: str, *, end: bool = False) -> int | None:
     """規制時間（時分をつないだ数字。先頭の0は書かれることも書かれないこともある。「800」「0730」「2400」）を0:00からの分へ。
@@ -571,6 +573,16 @@ def _minutes(hours: str, *, end: bool = False) -> int | None:
     minutes = (int(hours) // 100 * 60 + int(hours) % 100) % MINUTES_PER_DAY
     return MINUTES_PER_DAY if end and minutes == 0 else minutes
 
+
+
+def _hours(start: str, end: str) -> dict[str, int | None]:
+    """規制時間の組の欄。始まりと終わりが同じ時刻（「0700〜0700」）は効く時間を読めないので、時間の条件を外していつも効くとみなす
+    （規制が効く側に倒す）。"""
+    hours_from, hours_to = _minutes(start), _minutes(end, end=True)
+    if hours_from is not None and hours_from == hours_to:
+        logger.warning("規制時間の始まりと終わりが同じ（%s〜%s）なので、時間の条件を外していつも効くとみなした", start, end)
+        return {"hours_from": None, "hours_to": None}
+    return {"hours_from": hours_from, "hours_to": hours_to}
 
 #: 「その他（規制内容を参照）」の規制曜日コード（説明書の共通コード表の99と、配布が書く9999）。曜日の条件を読めないので、対象の
 #: 曜日なら毎日効くとみなし、除外の曜日なら除外は無いものとみなす（どちらも規制が効く側に倒す）。
@@ -629,7 +641,7 @@ def regulation_slots(slots_json: str) -> list[RegulationSlot]:
         excepts = not _other_days(slot["except_days"])
         slots.append(RegulationSlot(
             applies_to_bicycles=targets_bicycle and not _includes_bicycle(slot["except_vehicles"]),
-            hours_from=_minutes(slot["hours_from"]), hours_to=_minutes(slot["hours_to"], end=True), days=_days(slot["days"]),
+            **_hours(slot["hours_from"], slot["hours_to"]), days=_days(slot["days"]),
             period_from=_month_day(slot["period_from"]), period_to=_month_day(slot["period_to"]),
             **({"except_hours_from": _minutes(slot["except_hours_from"]),
                 "except_hours_to": _minutes(slot["except_hours_to"], end=True), "except_days": _days(slot["except_days"]),
