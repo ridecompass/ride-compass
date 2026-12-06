@@ -59,7 +59,9 @@ export interface MapPopupControls {
   /** 道を開き、区間の選びを外す。 */
   openRoad: (road: Pick<Extract<MapPopup, { kind: "road" }>, "lngLat" | "properties" | "track" | "shape">) => void;
   /** 押した規制の層（`layerId`）の規制を開き、区間の選びを外す。 */
-  openRegulation: (regulation: Pick<Extract<MapPopup, { kind: "regulation" }>, "layerId" | "lngLat" | "texts" | "shape">) => void;
+  openRegulation: (
+    regulation: Pick<Extract<MapPopup, { kind: "regulation" }>, "layerId" | "lngLat" | "texts" | "shape">,
+  ) => void;
   /** 小窓を閉じ、区間の選びを外す。 */
   close: () => void;
 }

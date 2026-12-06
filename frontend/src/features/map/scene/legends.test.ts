@@ -187,7 +187,8 @@ describe.each(REGULATION_LAYERS.map((layer, index) => [layer.id, layer, regulati
           { [REGULATION.oneWayProperty]: REGULATION.oneWayAlong },
           { [REGULATION.oneWayProperty]: REGULATION.oneWayAgainst },
         ],
-        turn: turn.style === "sign" ? [{ [turn.property]: Object.keys(turn.values)[0], [turn.bearingProperty]: 0 }] : [],
+        turn:
+          turn.style === "sign" ? [{ [turn.property]: Object.keys(turn.values)[0], [turn.bearingProperty]: 0 }] : [],
       };
       return [...kind.values.map((value) => ({ [layer.kindProperty]: value })), ...marks[kind.mark]!];
     }

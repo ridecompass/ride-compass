@@ -24,12 +24,7 @@ export type MapTapMode = "points" | "splice" | "open";
 const OPENABLE_TARGETS: Record<MapTapMode, ReadonlySet<string>> = {
   points: new Set(),
   splice: new Set([ROUTE_HIT_TARGET_SPLICE_BAND]),
-  open: new Set([
-    ROUTE_HIT_TARGET_SEGMENT,
-    POINT_HIT_TARGET,
-    ROUTE_HIT_TARGET_CANDIDATE,
-    ...REGULATION_TAP_TARGETS,
-  ]),
+  open: new Set([ROUTE_HIT_TARGET_SEGMENT, POINT_HIT_TARGET, ROUTE_HIT_TARGET_CANDIDATE, ...REGULATION_TAP_TARGETS]),
 };
 
 /**
