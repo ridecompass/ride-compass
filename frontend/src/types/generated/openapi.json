@@ -5688,6 +5688,17 @@
             "type": "object",
             "title": "Rolling Resistance Classes"
           },
+          "walking_classes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1
+            },
+            "type": "object",
+            "title": "Walking Classes"
+          },
           "avoidance_classifications": {
             "additionalProperties": {
               "$ref": "#/components/schemas/AvoidanceClassification"
@@ -5703,6 +5714,7 @@
           "map_layers",
           "rolling_resistance_classification",
           "rolling_resistance_classes",
+          "walking_classes",
           "avoidance_classifications"
         ],
         "title": "RoadClassDefinitions"

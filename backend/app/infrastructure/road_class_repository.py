@@ -23,6 +23,7 @@ from app.infrastructure.road_class_models import (
     RoadMapLayerRow,
     RoadRollingResistanceClassRow,
     RoadRollingResistanceRow,
+    RoadWalkingClassRow,
 )
 
 # 2つの入れ替えが重なると、後の取引が前の取引の入れた行を消せずに主キーで断られる。表ごとの読みの間に入れ替えが確定すると、
@@ -43,12 +44,16 @@ async def read_road_classes(session: AsyncSession) -> RoadClassDefinitions:
     rolling_classes: dict[str, dict[str, str]] = defaultdict(dict)
     for row in await session.scalars(select(RoadRollingResistanceClassRow).order_by(text("classification_key, class_key"))):
         rolling_classes[row.classification_key][row.class_key] = row.tuning_id
+    walking_classes: dict[str, list[str]] = defaultdict(list)
+    for walking in await session.scalars(select(RoadWalkingClassRow).order_by(text("classification_key, class_key"))):
+        walking_classes[walking.classification_key].append(walking.class_key)
     return RoadClassDefinitions.model_validate(
         {
             "classifications": await _keyed(session, RoadClassificationRow, "classification_key"),
             "map_layers": await _keyed(session, RoadMapLayerRow, "classification_key"),
             "rolling_resistance_classification": next(iter(rolling), None),
             "rolling_resistance_classes": rolling_classes,
+            "walking_classes": walking_classes,
             "avoidance_classifications": await _keyed(session, RoadAvoidanceClassificationRow, "classification_key"),
         },
         from_attributes=True,
@@ -65,7 +70,7 @@ async def replace_road_class_rows(session: AsyncSession, definitions: RoadClassD
     await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _WRITE_LOCK_KEY})
     for row_type in (
         RoadClassConditionTermRow, RoadClassConditionRow, RoadRollingResistanceClassRow, RoadRollingResistanceRow,
-        RoadAvoidanceOverrideRow, RoadAvoidanceClassificationRow, RoadMapLayerRow,
+        RoadWalkingClassRow, RoadAvoidanceOverrideRow, RoadAvoidanceClassificationRow, RoadMapLayerRow,
         RoadClassRow, RoadClassificationRow,
     ):
         await session.execute(delete(row_type))
@@ -87,6 +92,10 @@ async def replace_road_class_rows(session: AsyncSession, definitions: RoadClassD
     session.add_all(
         RoadRollingResistanceClassRow(classification_key=key, class_key=class_key, tuning_id=tuning_id)
         for key, by_class in definitions.rolling_resistance_classes.items() for class_key, tuning_id in by_class.items()
+    )
+    session.add_all(
+        RoadWalkingClassRow(classification_key=key, class_key=class_key)
+        for key, class_keys in definitions.walking_classes.items() for class_key in class_keys
     )
     session.add_all(
         _row(RoadAvoidanceClassificationRow, a, classification_key=key, overrides={

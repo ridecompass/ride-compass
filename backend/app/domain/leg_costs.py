@@ -27,6 +27,7 @@ from app.domain.cycling_speed import (
     SegmentSpeedModel,
     crr_for_surface,
     rolling_resistance_material_id,
+    walking_rows,
 )
 from app.domain.cost_axes import (
     EFFORT_AXES,
@@ -166,7 +167,7 @@ def _timed_leg_key(leg_start_hours: float, bin_count: int, duration_hours: float
 
 @dataclass(frozen=True)
 class TravelInputs:
-    """所要時間のうち風に依らない入力: 走行モデル（断面・路面・巡航速度・止まる出来事の回数の換算。区間の長さは
+    """所要時間のうち風に依らない入力: 走行モデル（断面・路面・押して歩く区間・巡航速度・止まる出来事の回数の換算。区間の長さは
     `model.distance_m`）と、区間にある停止要因で失う時間の期待値（秒。割合 × 待ち。`domain/traffic.py: StopEvent`）。"""
 
     model: SegmentSpeedModel
@@ -196,7 +197,7 @@ def travel_inputs(materials: Mapping[str, MaterialColumn], distance_m: np.ndarra
         kickoffs += count * event.kickoffs
     crr = crr_for_surface(surface, settings.road_classes, settings.tuning)
     model = SegmentSpeedModel(RiderProfile.standard(speed_kmh, settings.tuning), spans, distance_m, crr, kickoffs,
-                              settings.tuning)
+                              settings.tuning, walking_rows(materials, settings.road_classes, len(distance_m)))
     return TravelInputs(model, waits, kickoffs)
 
 

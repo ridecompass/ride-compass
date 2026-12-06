@@ -1,4 +1,4 @@
-"""道の区分の全体（区分・地図の線の層・転がり抵抗・除外の設定）と、区分に道を振り分ける式。
+"""道の区分の全体（区分・地図の線の層・転がり抵抗・押して歩く区分・除外の設定）と、区分に道を振り分ける式。
 
 正本は管理DBの表（`infrastructure/road_class_models.py`）で、コードは写しも既定も持たない——表が空なら区分は0件。
 型は表の行を写すだけで、表の制約が守る形（鍵の綴り・参照先の実在・並びの重なり）をもう一度確かめない。制約で表せない
@@ -94,6 +94,9 @@ class RoadClassDefinitions(StrictModel):
     rolling_resistance_classification: str | None
     #: 分け方 → 区分 → 転がり抵抗の較正値のid。空の分け方は表の行にならず読み戻せないので、型が断る。
     rolling_resistance_classes: dict[str, Annotated[dict[str, str], Field(min_length=1)]]
+    #: 分け方 → 押して歩く区分の鍵。どれかの分け方で押して歩く区分に当たる道は、走らずに較正値「押して歩く速度」で歩く
+    #: （`domain/cycling_speed.py: walking_rows`）。空の分け方は表の行にならず読み戻せないので、型が断る。
+    walking_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     avoidance_classifications: dict[str, AvoidanceClassification]
 
 
@@ -102,6 +105,7 @@ EMPTY_ROAD_CLASSES = RoadClassDefinitions(
     map_layers={},
     rolling_resistance_classification=None,
     rolling_resistance_classes={},
+    walking_classes={},
     avoidance_classifications={},
 )
 

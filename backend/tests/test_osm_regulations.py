@@ -78,6 +78,10 @@ def test_only_conditions_that_slots_can_express_are_read(condition, slots):
     ({"access": "yes", "vehicle": "no"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     ({"access": "no", "bicycle": "no"}, "both", None, [], 0),
     ({"access": "no", "bicycle": "designated"}, "both", None, [], 0),
+    # 自転車を閉じる`bicycle`も、広い対象のタグと時間帯つきの値を上書きする。
+    ({"access": "yes", "bicycle": "private"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
+    ({"bicycle": "private", "vehicle:conditional": "yes @ (mo-fr 08:00-18:00)"}, "both", None,
+     [OsmRegulation(CLOSURE, None, ())], 0),
     # 自転車に許す値は、時間の無い`bicycle`でも時間帯つきの値でも同じに読む。
     ({"access": "no", "bicycle": "destination"}, "both", None, [], 0),
     # 押して通る私道は、自転車に乗って通れない。目的地へ行くときだけ通れる道は通行止めにしない。

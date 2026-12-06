@@ -40,6 +40,7 @@ DEFINITIONS = road_classes(
     map_layers={"surface": map_layer().model_copy(update={"group_key": MAP_LAYER_CATEGORIES[0].key})},
     rolling_resistance_classification="surface",
     rolling_resistance_classes={"surface": {"paved": BASE_CRR_ID}},
+    walking_classes={"surface": ["unpaved"]},
     avoidance_classifications={
         "surface": AvoidanceClassification(
             # 既定は「通る」のほかのどの段にも置ける（好む側も）。

@@ -1744,6 +1744,10 @@ export interface components {
                     [key: string]: string;
                 };
             };
+            /** Walking Classes */
+            walking_classes: {
+                [key: string]: string[];
+            };
             /** Avoidance Classifications */
             avoidance_classifications: {
                 [key: string]: components["schemas"]["AvoidanceClassification"];
