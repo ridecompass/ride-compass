@@ -118,7 +118,7 @@ def road_tile_counter(api: str) -> Callable[[float, float], int]:
 
     def roads_in_tile(lat: float, lon: float) -> int:
         x, y = (int(v) for v in tile_position(lon, lat, z))
-        body = get(f"{api}/api/region/road-surface-tiles/{z}/{x}/{y}.pbf")
+        body = get(f"{api}/api/region/road-tiles/road_surface/{z}/{x}/{y}.pbf")
         if not body:
             return 0
         layer = mapbox_vector_tile.decode(body).get(ROAD_SURFACE_LAYER_NAME) or {}

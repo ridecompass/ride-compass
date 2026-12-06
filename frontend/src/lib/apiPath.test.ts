@@ -19,9 +19,7 @@ describe("apiPath", () => {
   });
 
   it("渡さなかった名前は`{名前}`のまま残す（タイルの座標は地図ライブラリが埋める）", () => {
-    expect(apiPath("/api/region/road-surface-tiles/{z}/{x}/{y}.pbf")).toBe(
-      "/api/region/road-surface-tiles/{z}/{x}/{y}.pbf",
-    );
+    expect(apiPath("/api/region/landcover-tiles/{z}/{x}/{y}.png")).toBe("/api/region/landcover-tiles/{z}/{x}/{y}.png");
   });
 
   it("値は区切りの`/`を含めてそのまま埋める", () => {

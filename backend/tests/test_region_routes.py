@@ -36,26 +36,33 @@ from app.infrastructure import rate_limiter
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.domain.cost_preference import CostPreference
 from app.main import app
+from app.services.region_service import ROAD_TILE_LAYERS
 from app.domain.landcover import LANDCOVER_TILE_MAX_ZOOM
 from tests.bound_fake import bound
 
 client = TestClient(app)
 
 POINT_LAYER = next(iter(POINT_TILE_LAYERS))
+#: コマの印を読む道のレイヤー（路面タイル）。
+ROAD_LAYER = next(name for name, layer in ROAD_TILE_LAYERS.items() if layer.timed)
 
 
 class FakeRegionService:
     def __init__(self, tile_bytes=b"\x00\x01\x02", roads: list[RoadAt] | None = None):
         self._tile_bytes = tile_bytes
         self._roads = roads or []
-        # 頼まれたタイル（点のレイヤーの名前・路面ならNone、z、x、y）
+        # 頼まれたタイル（レイヤーの名前、z、x、y）
         self.tile_request = None
         # 頼まれた近い道（経度、緯度、z、拾う距離）
         self.roads_request = None
 
-    async def get_road_surface_tile(self, z, x, y, frame, time_frames):
-        self.tile_request = (None, z, x, y)
+    async def get_road_surface_tile(self, layer, z, x, y, frame, time_frames):
+        self.tile_request = (layer.name, z, x, y)
         self.tile_frame = frame
+        return self._tile_bytes
+
+    async def get_regulation_reference_tile(self, layer, z, x, y):
+        self.tile_request = (layer.name, z, x, y)
         return self._tile_bytes
 
     async def get_point_tile(self, layer, z, x, y):
@@ -88,7 +95,7 @@ PRESSED = {"longitude": 139.70, "latitude": 35.68, "z": 14, "radius_m": 30.0, "f
 @pytest.mark.parametrize(
     ("path", "requested"),
     [
-        ("/api/region/road-surface-tiles/14/14551/6447.pbf", (None, 14, 14551, 6447)),
+        *((f"/api/region/road-tiles/{layer}/14/14551/6447.pbf", (layer, 14, 14551, 6447)) for layer in ROAD_TILE_LAYERS),
         (f"/api/region/point-tiles/{POINT_LAYER}/14/14551/6447.pbf", (POINT_LAYER, 14, 14551, 6447)),
     ],
 )
@@ -112,11 +119,13 @@ def test_region_tiles_hand_the_services_mvt_over(override_dependency, path, requ
 @pytest.mark.parametrize(
     ("path", "body"),
     [
-        (f"/api/region/road-surface-tiles/{ROAD_SURFACE_TILE_MIN_ZOOM - 1}/0/0.pbf", None),
-        (f"/api/region/road-surface-tiles/{ROAD_TILE_MAX_ZOOM + 1}/0/0.pbf", None),
-        ("/api/region/road-surface-tiles/14/-1/6447.pbf", None),
-        (f"/api/region/road-surface-tiles/14/{2**14}/6447.pbf", None),
-        (f"/api/region/road-surface-tiles/14/14551/{2**14}.pbf", None),
+        (f"/api/region/road-tiles/road_surface/{ROAD_SURFACE_TILE_MIN_ZOOM - 1}/0/0.pbf", None),
+        (f"/api/region/road-tiles/regulation_reference/{ROAD_TILE_MIN_ZOOM - 1}/0/0.pbf", None),
+        (f"/api/region/road-tiles/road_surface/{ROAD_TILE_MAX_ZOOM + 1}/0/0.pbf", None),
+        ("/api/region/road-tiles/road_surface/14/-1/6447.pbf", None),
+        (f"/api/region/road-tiles/road_surface/14/{2**14}/6447.pbf", None),
+        (f"/api/region/road-tiles/road_surface/14/14551/{2**14}.pbf", None),
+        ("/api/region/road-tiles/regulation_reference/14/14551/6447.pbf?frame=7-abc", None),
         (f"/api/region/point-tiles/{POINT_LAYER}/{ROAD_TILE_MIN_ZOOM - 1}/0/0.pbf", None),
         (f"/api/region/point-tiles/{POINT_LAYER}/14/{2**14}/6447.pbf", None),
         (f"/api/region/landcover-tiles/{LANDCOVER_TILE_MAX_ZOOM + 1}/1/1.png", None),
@@ -137,10 +146,11 @@ def test_region_requests_outside_each_quantitys_range_are_refused(override_depen
     assert response.status_code == 422
 
 
-def test_region_point_tile_rejects_an_undeclared_layer(override_dependency):
+@pytest.mark.parametrize("kind", ["point-tiles", "road-tiles"])
+def test_region_tiles_reject_an_undeclared_layer(override_dependency, kind):
     override_dependency(get_region_service, lambda: FakeRegionService())
 
-    response = client.get("/api/region/point-tiles/no-such-layer/14/14551/6447.pbf")
+    response = client.get(f"/api/region/{kind}/no-such-layer/14/14551/6447.pbf")
 
     assert response.status_code == 404
 
@@ -152,18 +162,20 @@ def test_each_kind_of_region_request_is_counted_on_its_own(override_dependency):
     """
     limit = settings.road_tile_rate_limit_per_minute
     exhausted_layer, *other_layers = POINT_TILE_LAYERS
-    road = "/api/region/road-surface-tiles/14/14551/6447.pbf"
+    road = f"/api/region/road-tiles/{ROAD_LAYER}/14/14551/6447.pbf"
     point = "/api/region/point-tiles/{}/14/14551/6447.pbf"
     override_dependency(get_region_service, lambda: FakeRegionService())
     override_dependency(get_road_inspector_service, lambda: FakeRoadInspector())
 
     # 上限-1件は実HTTPを経由せず記録を直接埋め、境界の1回だけ実リクエストで見る。
-    for key in ("road-tile", f"{exhausted_layer}-tile"):
+    for key in (f"{ROAD_LAYER}-tile", f"{exhausted_layer}-tile"):
         for _ in range(limit - 1):
             rate_limiter.check_rate_limit(f"{key}:testclient", limit)
     exhausted_point = point.format(exhausted_layer)
     exhausted = [client.get(path).status_code for path in (road, road, exhausted_point, exhausted_point)]
     others = [client.get(point.format(layer)).status_code for layer in other_layers]
+    others.extend(client.get(f"/api/region/road-tiles/{layer}/14/14551/6447.pbf").status_code
+                  for layer in ROAD_TILE_LAYERS if layer != ROAD_LAYER)
     others.append(client.post("/api/region/road-inspector", json=INSPECTED).status_code)
     others.append(client.post("/api/region/roads-at", json=PRESSED).status_code)
 
@@ -177,7 +189,7 @@ def test_the_road_tile_hands_the_frame_of_the_departure_over(override_dependency
     fake = FakeRegionService()
     override_dependency(get_region_service, lambda: fake)
 
-    response = client.get("/api/region/road-surface-tiles/14/14551/6447.pbf", params={"frame": "7-abc"})
+    response = client.get(f"/api/region/road-tiles/{ROAD_LAYER}/14/14551/6447.pbf", params={"frame": "7-abc"})
 
     assert response.status_code == 200
     assert fake.tile_frame == "7-abc"

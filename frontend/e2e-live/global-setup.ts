@@ -20,7 +20,7 @@ export default async function globalSetup(): Promise<void> {
   }
 
   const { z, x, y } = tileOf(regionTileConfig.road_tile_max_zoom, LIVE_POINT);
-  const tile = await fetch(`${LIVE_API}/api/region/road-surface-tiles/${z}/${x}/${y}.pbf`);
+  const tile = await fetch(`${LIVE_API}/api/region/road-tiles/road_surface/${z}/${x}/${y}.pbf`);
   const roads = tile.ok ? decodeRoadTile(Buffer.from(await tile.arrayBuffer())) : [];
   if (roads.length === 0) {
     throw new Unmet(

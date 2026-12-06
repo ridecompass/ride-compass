@@ -228,30 +228,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/region/road-surface-tiles/{z}/{x}/{y}.pbf": {
+    "/api/region/road-tiles/{layer}/{z}/{x}/{y}.pbf": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["region_road_surface_tile_api_region_road_surface_tiles__z___x___y__pbf_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/region/regulation-reference-tiles/{z}/{x}/{y}.pbf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["region_regulation_reference_tile_api_region_regulation_reference_tiles__z___x___y__pbf_get"];
+        get: operations["region_road_tile_api_region_road_tiles__layer___z___x___y__pbf_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2752,46 +2736,14 @@ export interface operations {
             };
         };
     };
-    region_road_surface_tile_api_region_road_surface_tiles__z___x___y__pbf_get: {
+    region_road_tile_api_region_road_tiles__layer___z___x___y__pbf_get: {
         parameters: {
             query?: {
                 frame?: string | null;
             };
             header?: never;
             path: {
-                z: number;
-                x: number;
-                y: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    region_regulation_reference_tile_api_region_regulation_reference_tiles__z___x___y__pbf_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
+                layer: string;
                 z: number;
                 x: number;
                 y: number;

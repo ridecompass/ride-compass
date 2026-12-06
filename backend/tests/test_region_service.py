@@ -20,7 +20,7 @@ import pytest
 from app.infrastructure.region_tile_cache import discard_region_tiles
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import ROAD_SURFACE_LAYER_NAME, encode_empty_tile
-from app.services.region_service import RegionService
+from app.services.region_service import ROAD_TILE_LAYERS, RegionService
 from app.domain.material_catalog import ONEWAY
 from app.domain.road_features import ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.region import (
@@ -52,7 +52,7 @@ class _TileRepository:
 
 
 def _road_surface_tile(service, frame=None):
-    return service.get_road_surface_tile(Z, X, Y, frame, TimeFrameService(Weather(), new_frame_cache()))
+    return service.get_road_surface_tile(ROAD_TILE_LAYERS["road_surface"], Z, X, Y, frame, TimeFrameService(Weather(), new_frame_cache()))
 
 
 def _point_tile(service):
@@ -93,7 +93,7 @@ async def test_a_tile_of_a_frame_outside_the_current_frames_is_refused(road_netw
 
     for z in (ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM):
         with pytest.raises(StaleTimeFrameError):
-            await service.get_road_surface_tile(z, X >> (Z - z), Y >> (Z - z), "0-unknown", time_frames)
+            await service.get_road_surface_tile(ROAD_TILE_LAYERS["road_surface"], z, X >> (Z - z), Y >> (Z - z), "0-unknown", time_frames)
 
 
 #: タイル`Z/X/Y`の中を東へ2区間の道。
@@ -149,8 +149,8 @@ async def test_the_frames_of_the_departure_paint_a_timed_rule_only_where_it_is_a
     service, time_frames = RegionService(repository=_BakedValues()), TimeFrameService(Weather(), new_frame_cache())
     day, night = await _day_and_night_frames(time_frames)
 
-    at_night = json.loads(await service.get_road_surface_tile(Z, X, Y, night, time_frames))
-    by_day = json.loads(await service.get_road_surface_tile(Z, X, Y, day, time_frames))
+    at_night = json.loads(await service.get_road_surface_tile(ROAD_TILE_LAYERS["road_surface"], Z, X, Y, night, time_frames))
+    by_day = json.loads(await service.get_road_surface_tile(ROAD_TILE_LAYERS["road_surface"], Z, X, Y, day, time_frames))
 
     assert at_night == {}
     assert {key: values.get(ONE_WAY_PROPERTY) for key, values in by_day.items()} == {"900-0": ONE_WAY_ALONG}
@@ -174,7 +174,7 @@ async def test_the_reference_tile_reads_its_marks_only_at_the_zoom_dense_points_
     service = RegionService(repository=repository)
 
     for z in (DENSE_POINT_MIN_ZOOM - 1, DENSE_POINT_MIN_ZOOM):
-        await service.get_regulation_reference_tile(z, X << (z - Z), Y << (z - Z))
+        await service.get_regulation_reference_tile(ROAD_TILE_LAYERS["regulation_reference"], z, X << (z - Z), Y << (z - Z))
 
     assert repository.points == [False, True]
 
@@ -207,7 +207,7 @@ async def test_a_close_tile_carries_the_turn_sign_only_in_the_frames_the_prohibi
     day, night = await _day_and_night_frames(time_frames)
 
     signs = {frame: [values[TURN_SIGN_PROPERTY] for values in json.loads(
-        await service.get_road_surface_tile(DENSE_POINT_MIN_ZOOM, x, y, frame, time_frames)).values() if TURN_SIGN_PROPERTY in values]
+        await service.get_road_surface_tile(ROAD_TILE_LAYERS["road_surface"], DENSE_POINT_MIN_ZOOM, x, y, frame, time_frames)).values() if TURN_SIGN_PROPERTY in values]
              for frame in (night, day)}
 
     assert signs == {night: [], day: ["s"]}
@@ -221,7 +221,7 @@ async def test_a_tile_too_far_out_for_turn_signs_is_baked_once_for_frames_differ
     service, time_frames = RegionService(repository=repository), TimeFrameService(Weather(), new_frame_cache())
 
     for frame in await _day_and_night_frames(time_frames):
-        await service.get_road_surface_tile(Z, X, Y, frame, time_frames)
+        await service.get_road_surface_tile(ROAD_TILE_LAYERS["road_surface"], Z, X, Y, frame, time_frames)
 
     assert repository.baked == 1
 

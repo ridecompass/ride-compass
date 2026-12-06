@@ -10,7 +10,16 @@ import shapely
 
 from app.domain.cost_preference import CostPreference
 from app.domain.lens_values import RoadInspection
-from app.domain.region import ROAD_AT_PROPERTIES, ROADS_AT_LIMIT, BoundingBox, RoadAt, draws_dense_points, tile_bounds_lonlat
+from app.domain.region import (
+    ROAD_AT_PROPERTIES,
+    ROAD_SURFACE_TILE_MIN_ZOOM,
+    ROAD_TILE_MIN_ZOOM,
+    ROADS_AT_LIMIT,
+    BoundingBox,
+    RoadAt,
+    draws_dense_points,
+    tile_bounds_lonlat,
+)
 from app.domain.registry import TileKind
 from app.domain.regulation_reference import reference_features
 from app.domain.road_classes import RoadClassDefinitions
@@ -53,6 +62,22 @@ logger = logging.getLogger("ridecompass.region_service")
 
 # z・x・yとその範囲（経度・緯度）から、PostGISが生成したタイル1枚を返す読み出し。
 _TileReader = Callable[[int, int, int, BoundingBox], Awaitable[bytes | None]]
+
+
+@dataclass(frozen=True)
+class RoadTileLayer:
+    """道の区間の線のタイル1つ（`/api/region/road-tiles/{name}`）。どの層も、区間の形と値を`get_road_feature_tile_mvt`で焼き、
+    同じキャッシュで配る。焼く関数`read`は、この宣言を受け取って名前とレイヤー名を読む。"""
+
+    #: 配信のパス・キャッシュのパスに入る名前。
+    name: TileKind
+    #: タイルの中のレイヤー名（MapLibreのsource-layer）。
+    source_layer: str
+    #: 配る一番引いたズーム。
+    min_zoom: int
+    #: 出発の時刻を含む路面タイルのコマの印`frame`を読むか。読まない層は時刻によらず焼き、印を付けた要求を断る。
+    timed: bool
+    read: Callable[["RegionService", "RoadTileLayer", int, int, int, str | None, TimeFrameService], Awaitable[bytes]]
 
 
 @dataclass(frozen=True)
@@ -120,7 +145,8 @@ class RegionService:
             variant=variant,
         )
 
-    async def get_road_surface_tile(self, z: int, x: int, y: int, frame: str | None, time_frames: TimeFrameService) -> bytes:
+    async def get_road_surface_tile(self, layer: RoadTileLayer, z: int, x: int, y: int, frame: str | None,
+                                    time_frames: TimeFrameService) -> bytes:
         """地図の道の線のタイル。フィーチャーごとの地図の線の層の値と曲がる所の禁止の標識（`domain/road_features.py: road_surface_tile`）を焼く。路面タイルのコマの印`frame`を
         渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタと生成が辿れる向きをそのコマの始まりの時刻に効く規制で焼き、持ちはタイルが
         描く道の規制の効き方（`domain/road_features.py: drawn_regulation_variant`）で分ける。今の一覧に無い印は投げる。"""
@@ -143,31 +169,30 @@ class RegionService:
             tile_rows = rows if rows is not None else await asyncio.to_thread(rows_in_bounds, network, bbox)
             keys, shapes, layer_values = await asyncio.to_thread(road_surface_tile, network, z, tile_rows, definitions,
                                                                  timed_at)
-            return await self._repository.get_road_feature_tile_mvt(ROAD_SURFACE_LAYER_NAME, z, x, y, bbox, keys, shapes,
+            return await self._repository.get_road_feature_tile_mvt(layer.source_layer, z, x, y, bbox, keys, shapes,
                                                                     layer_values)
 
         return await self._get_tile(
             read_tile=read_tile,
-            kind="road_surface",
-            empty_tile=encode_empty_tile(ROAD_SURFACE_LAYER_NAME),
-            external_call_name="region:road-surface-tile",
+            kind=layer.name,
+            empty_tile=encode_empty_tile(layer.source_layer),
+            external_call_name=f"region:{layer.name}-tile",
             z=z, x=x, y=y, variant=variant,
         )
 
-    async def get_regulation_reference_tile(self, z: int, x: int, y: int) -> bytes:
+    async def get_regulation_reference_tile(self, layer: RoadTileLayer, z: int, x: int, y: int) -> bytes:
         """地図の参考の層（警察の台帳の交通規制）のタイル。一時停止と曲がる所の点は、密な点を載せるズーム（`domain/region.py: draws_dense_points`）だけに載せる。"""
 
         async def read_tile(z: int, x: int, y: int, bbox: BoundingBox) -> bytes | None:
             hits, slots = await self._repository.get_reference_regulations(bbox, points=draws_dense_points(z))
             keys, shapes, values = reference_features(hits, slots)
-            return await self._repository.get_road_feature_tile_mvt(REGULATION_REFERENCE_LAYER_NAME, z, x, y, bbox, keys,
-                                                                    shapes, values)
+            return await self._repository.get_road_feature_tile_mvt(layer.source_layer, z, x, y, bbox, keys, shapes, values)
 
         return await self._get_tile(
             read_tile=read_tile,
-            kind="regulation_reference",
-            empty_tile=encode_empty_tile(REGULATION_REFERENCE_LAYER_NAME),
-            external_call_name="region:regulation-reference-tile",
+            kind=layer.name,
+            empty_tile=encode_empty_tile(layer.source_layer),
+            external_call_name=f"region:{layer.name}-tile",
             z=z, x=x, y=y,
         )
 
@@ -251,6 +276,20 @@ class RegionService:
             if area is None:
                 logger.warning("道路の取込が成功した記録が無く、対象範囲が決まらない")
             return area
+
+
+#: 名前→道の区間の線のタイル。
+ROAD_TILE_LAYERS: dict[str, RoadTileLayer] = {
+    layer.name: layer
+    for layer in (
+        RoadTileLayer(name="road_surface", source_layer=ROAD_SURFACE_LAYER_NAME, min_zoom=ROAD_SURFACE_TILE_MIN_ZOOM, timed=True,
+                      read=lambda service, layer, z, x, y, frame, time_frames: service.get_road_surface_tile(layer, z, x, y, frame,
+                                                                                                             time_frames)),
+        RoadTileLayer(name="regulation_reference", source_layer=REGULATION_REFERENCE_LAYER_NAME, min_zoom=ROAD_TILE_MIN_ZOOM,
+                      timed=False,
+                      read=lambda service, layer, z, x, y, _frame, _time_frames: service.get_regulation_reference_tile(layer, z, x, y)),
+    )
+}
 
 
 def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: float, definitions: RoadClassDefinitions,

@@ -6,25 +6,22 @@ import { backendApi, requestApi } from "@/lib/apiClient";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 import type { PointTileLayer } from "@/lib/mapDisplay/pointLayers";
 
-const ROAD_SURFACE_TILE_PATH = apiPath("/api/region/road-surface-tiles/{z}/{x}/{y}.pbf");
+/** 道の区間の線のタイルの名前（生成物の`road_layers`の鍵）。名前が配信のパスを兼ねる。 */
+export type RoadTileLayer = keyof typeof regionTileConfig.road_layers;
 
 // ベクタタイルのURL。MapLibreはWeb Workerの中で取るため相対パスでは解決できず、絶対URLが要る。`window`をSSRで
 // 読まないよう、呼んだとき（クライアントだけ）に組み立てる。
-// 出発の時刻を含む路面タイルのコマの印`frame`（`useTimeFrames`）を渡すと、時刻で変わる交通規制の道は、そのコマに効く規制で
-// 焼いたタイルになる（コマごとに別のURLで、コマが変わったときだけタイルを引き直す）。
-export function roadSurfaceTileUrl(frame?: string | null): string {
+// 道の区間の線のレイヤー（路面と参考の層）はどれも同じ1つの配信で、パスのレイヤー名だけが違う。出発の時刻を含む路面タイルの
+// コマの印`frame`（`useTimeFrames`）を渡すと、時刻で変わる交通規制の道は、そのコマに効く規制で焼いたタイルになる（コマごとに
+// 別のURLで、コマが変わったときだけタイルを引き直す）。印を読むのは路面タイルだけ。
+export function roadTileUrl(layer: RoadTileLayer, frame?: string | null): string {
   const query = frame ? `?frame=${encodeURIComponent(frame)}` : "";
-  return `${tileBaseUrl()}${ROAD_SURFACE_TILE_PATH}${query}`;
+  return `${tileBaseUrl()}${apiPath("/api/region/road-tiles/{layer}/{z}/{x}/{y}.pbf", { layer })}${query}`;
 }
 
 // 点のレイヤーはどれも同じ1つの配信で、パスのレイヤー名だけが違う。停止要因と補給の点は同じタイルを分け合う（種別の集合で分ける）。
 export function pointTileUrl(layer: PointTileLayer): string {
   return `${tileBaseUrl()}${apiPath("/api/region/point-tiles/{layer}/{z}/{x}/{y}.pbf", { layer })}`;
-}
-
-// 警察の台帳の交通規制を参考に描く層のタイル。
-export function regulationReferenceTileUrl(): string {
-  return `${tileBaseUrl()}${apiPath("/api/region/regulation-reference-tiles/{z}/{x}/{y}.pbf")}`;
 }
 
 // 土地被覆のラスタタイル。世代はbackendが生成物で配る。オリジンの決め方は他のタイルと揃える。

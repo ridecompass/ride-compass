@@ -34,8 +34,7 @@ import {
   ROAD_TILE_MIN_ZOOM,
   landcoverTileUrl,
   pointTileUrl,
-  regulationReferenceTileUrl,
-  roadSurfaceTileUrl,
+  roadTileUrl,
 } from "@/features/map/regionApi";
 import type { PointTileLayer } from "@/lib/mapDisplay/pointLayers";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
@@ -50,7 +49,7 @@ import { weatherElementKey, type WeatherState } from "./groups/weather";
 import type { SceneInputs } from "./buildScene";
 
 /** ベクタタイル内のレイヤー名。源泉が配る値をそのまま使う。 */
-export const ROAD_TILE_SOURCE_LAYER = regionTileConfig.road_surface.layer_name;
+export const ROAD_TILE_SOURCE_LAYER = regionTileConfig.road_layers.road_surface;
 
 /** 乗り換えられる区間1本ぶんの入力。`index`は押されたときに呼び出し側が見分ける値。 */
 export interface SpliceStretchInput {
@@ -209,7 +208,7 @@ function pointTileUrls(): Record<PointTileLayer, readonly string[]> {
 export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
   const pointZoom = { minZoom: ROAD_TILE_MIN_ZOOM, maxZoom: ROAD_TILE_MAX_ZOOM };
   const roadTiles = {
-    urls: [roadSurfaceTileUrl(props.look.roadSurfaceFrame)],
+    urls: [roadTileUrl("road_surface", props.look.roadSurfaceFrame)],
     sourceLayer: ROAD_TILE_SOURCE_LAYER,
     minZoom: ROAD_SURFACE_TILE_MIN_ZOOM,
     maxZoom: ROAD_TILE_MAX_ZOOM,
@@ -236,8 +235,8 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
     },
     regulationReference: {
       tiles: {
-        urls: [regulationReferenceTileUrl()],
-        sourceLayer: regionTileConfig.regulation_reference.layer_name,
+        urls: [roadTileUrl("regulation_reference")],
+        sourceLayer: regionTileConfig.road_layers.regulation_reference,
         attribution: regionTileConfig.regulation_reference.attribution,
       },
       shown: visible[mapDisplay.regulationReference.layerId] === true,

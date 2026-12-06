@@ -37,7 +37,8 @@ from app.api.routers.debug_admin import LogLevelName
 from app.api.routers.derived_database import DERIVED_DATABASE_PATH
 from app.infrastructure.source_models import SOURCE_RUN_STATUS_LABELS
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
-from app.infrastructure.vector_tile import LENS_LAYER_NAME, REGULATION_REFERENCE_LAYER_NAME, ROAD_SURFACE_LAYER_NAME
+from app.infrastructure.vector_tile import LENS_LAYER_NAME
+from app.services.region_service import ROAD_TILE_LAYERS
 from app.main import app
 from app.domain.address_area import ADDRESS_AREA_LEVELS
 from app.domain.geo import COMPASS_LABELS, EARTH_RADIUS_KM
@@ -353,17 +354,16 @@ def main() -> None:
             # 下の`landcover.tile_version`は、コードとクラス定義だけから決まる（DBを読まない）ためビルド時に確定する。
             # 実際に開いているラスタの構成はサーバー側のディスクキャッシュの鍵が持ち、URLには入らない
             # （環境ごとに違う値をビルド機の設定で固定してしまうため）。
-            # 路面タイルのレイヤー名。
-            "road_surface": {"layer_name": ROAD_SURFACE_LAYER_NAME},
+            # 道の区間の線のタイル（路面タイルと参考の層）の名前→source-layer名。画面はタイルのURLをこの名前で組み、source-layerを
+            # 写さない。
+            "road_layers": {layer.name: layer.source_layer for layer in ROAD_TILE_LAYERS.values()},
             # 押した所に近い道（`/api/region/roads-at`）のフィーチャーが材料の外に持つ列の名前。
             "roads_at": {"properties": ROAD_AT_PROPERTIES},
             # 地図のレンズのタイル（`/api/region/lens-tiles`）のレイヤー名。材料の名前は
             # 式の木の`feature`の節の名前。
             "lens": {"layer_name": LENS_LAYER_NAME},
-            # 参考の層のタイル（`/api/region/regulation-reference-tiles`）のレイヤー名と、その層を出している間だけ出す出典
-            # （ルートと常設の表示には使わないので、常に出す出典に入れない）。
-            "regulation_reference": {"layer_name": REGULATION_REFERENCE_LAYER_NAME,
-                                     "attribution": TRAFFIC_REGULATION_ATTRIBUTION},
+            # 参考の層を出している間だけ出す出典（ルートと常設の表示には使わないので、常に出す出典に入れない）。
+            "regulation_reference": {"attribution": TRAFFIC_REGULATION_ATTRIBUTION},
             # 点のレイヤーの名前→source-layer名。画面はタイルのURLをこの名前で組み、source-layerを写さない。
             "point_layers": {layer.name: layer.source_layer for layer in POINT_TILE_LAYERS.values()},
             # 道のタイルを要求するズーム範囲。frontendのMapLibreソース設定
