@@ -256,19 +256,24 @@ _UNMATCHED_SQL = f"""SELECT count(*) FROM traffic_regulations t WHERE t.source =
   AND NOT EXISTS (SELECT FROM edge_traffic_regulations h WHERE h.regulation_id = t.regulation_id)"""
 
 
-_READ_KEYS_SQL = f"ARRAY[{', '.join(f"'{key}'" for key in READ_KEYS)}]"
+def _keys_sql(keys: tuple[str, ...]) -> str:
+    return f"ARRAY[{', '.join(f"'{key}'" for key in keys)}]"
+
+
+def _read_tags_sql(tags: str, keys: tuple[str, ...]) -> str:
+    """タグの JSON`tags`のうち鍵`keys`の値だけを、前後の空白を落とした小文字にした JSON の文字（タグの通行方向の引き当てと同じ正規化）。"""
+    return (f"(SELECT jsonb_object_agg(key, lower(btrim(value))) FROM jsonb_each_text({tags})"
+            f" WHERE key = ANY({_keys_sql(keys)}))::text")
 
 #: OSM の規制を作るかもしれない道（規制を作るタグのどれかを持つ道路網の道）と、物理の通行方向・タグの通行方向。タグは`READ_KEYS`の
-#: 値だけを、前後の空白を落とした小文字で渡す（タグの通行方向の引き当てと同じ正規化）。
+#: 値だけを渡す。
 _OSM_WAYS_SQL = f"""
 WITH o AS MATERIALIZED (
   SELECT w.osm_way_id AS id, w.tags, d.direction AS physical
   FROM {WAYS_SOURCE_SQL} w JOIN way_directions d USING (osm_way_id)
-  WHERE w.tags ?| {_READ_KEYS_SQL}
+  WHERE w.tags ?| {_keys_sql(READ_KEYS)}
 )
-SELECT o.id AS osm_way_id, o.physical, t.direction AS tagged,
-       (SELECT jsonb_object_agg(key, lower(btrim(value))) FROM jsonb_each_text(o.tags)
-        WHERE key = ANY({_READ_KEYS_SQL}))::text AS tags
+SELECT o.id AS osm_way_id, o.physical, t.direction AS tagged, {_read_tags_sql("o.tags", READ_KEYS)} AS tags
 FROM o JOIN ({direction_sql("SELECT id, tags FROM o")}) t USING (id)
 """
 
