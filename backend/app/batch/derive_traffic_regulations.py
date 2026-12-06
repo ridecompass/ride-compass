@@ -18,8 +18,8 @@
   `travel_along`）に区間を物理の通行方向（`way_directions.direction`）で走れる区間にだけ当て、走れる向きの逆に効く。走れる向きの
   読めない線は当てない。区間の向かいの線の点に一番近い道が道路網の外の道なら、その区間には当てない（下の点の規制と同じ）。
 - **当てる区間が段の違う別の道へ重なって分かれた線は当てない**——配布の線は段（高架・地上・地下）を持たず、首都高の高架とその下の
-  一般道のように真上・真下に重なる道の両方に掛かる。当てる区間に、橋かトンネルの区間と、当てる区間どうしでつながらない別の道（名前か、
-  両方に名前が無ければ路線番号で比べる）の地面の区間があり、地面の区間の長さの割合以上が橋かトンネルの区間から探す半径の中にあれば、どちらの段の
+  一般道のように真上・真下に重なる道の両方に掛かる。当てる区間に、橋かトンネルの区間と、当てる区間どうしでつながらない別の道（路線番号か、
+  無ければ名前で比べる。どちらかに無ければ別の道と見る）の地面の区間があり、地面の区間の長さの割合以上が橋かトンネルの区間から探す半径の中にあれば、どちらの段の
   規制か決められない。
 - **面の規制**は、区間の長さのうち割合以上が面の中にある区間へ当てる。
 - **点の規制と、交差点の手前の点の規制（曲がる所・区間の終わり）**は、規制地点から探す半径の中で一番近い区間へ当てる。一番近い道が
@@ -37,9 +37,10 @@ from dataclasses import astuple
 
 import asyncpg
 
-from app.batch.common import affected_rows
+from app.batch.common import affected_rows, format_duration
 from app.batch.derive_way_directions import direction_sql
-from app.domain.geo import bearing_sql, degrees_covering_m
+from app.domain.divided_carriageway import ident_sql
+from app.domain.geo import bearing_sql, degrees_covering_m, turn_deg_sql
 from app.domain.material_sql import IS_BRIDGE_SQL, IS_TUNNEL_SQL
 from app.domain.osm_regulations import READ_KEYS, way_regulations
 from app.domain.traffic import DIRECTION_BACKWARD, INTERSECTION_DEGREE_THRESHOLD, highway_rank_sql, one_way_sql
@@ -89,15 +90,15 @@ _JARTIC = f"""traffic_regulations t JOIN traffic_regulation_kinds k USING (kind)
   WHERE t.source = '{RegulationSource.JARTIC.value}'"""
 _INSERT_HITS = "INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place, forward)"
 
-async def _step(conn: asyncpg.Connection, seconds: dict[str, float], name: str, *statements: tuple) -> None:
-    """文`statements`（文と引数の組）を順に打ち、かかった秒を`seconds[name]`に置く。"""
+async def _step(conn: asyncpg.Connection, name: str, *statements: tuple) -> None:
+    """当てる段の一歩`name`の文`statements`（文と引数の組）を順に打ち、かかった時間をログへ出す。"""
     started = time.perf_counter()
     for sql, *args in statements:
         await conn.execute(sql, *args)
-    seconds[name] = round(time.perf_counter() - started, 1)
+    logger.info("JARTIC の交通規制を当てる一歩 %s 完了 / %s", name, format_duration(time.perf_counter() - started))
 
 
-#: 線の規制を区間へ当てる段の一時表。段ごとに索引と統計を持たせ、所要を段ごとにログへ出す（`_hit_lines`）。
+#: 線の規制を区間へ当てる段の一時表。段ごとに索引と統計を持たせ、所要を一歩ごとにログへ出す（`_hit_lines`）。
 #: 当てる線（`$1`は探す半径（m））。向きを持つ規制は、線を走れる向きに揃える。
 _LINES = f"""CREATE TEMP TABLE _lines ON COMMIT DROP AS
 SELECT t.regulation_id, t.kind, k.place, k.directed, ST_Length(j.geom::geography) AS line_m,
@@ -114,24 +115,24 @@ FROM (SELECT p.regulation_id, e.osm_way_id, e.segment_index, ST_Length(ST_Inters
       JOIN road_edges e ON ST_Intersects(e.geom, p.piece)) x
 GROUP BY 1, 2, 3
 """
-#: 当たり（`$1`は長さの割合、`$2`は向きの差（度））。`turn_deg`は区間の向きから見た線のそばの向き（0〜360度。線のそばの向きは、
+#: 当たり（`$1`は長さの割合、`$2`は向きの差（度））。`turn_deg`は区間の向きから線のそばの向きへ回る角度（`turn_deg_sql`。線のそばの向きは、
 #: 区間の両端を線へ落とした2点を、線の頭に近い方から見た向き）で、`facing`は区間の向かいの線の点（区間の真ん中に一番近い線の点）、
 #: `forward`は向きを持つ規制の効く向き（走れる向きが区間の形の向きの逆なら真）。
 _LINE_HITS = f"""CREATE TEMP TABLE _line_hits ON COMMIT DROP AS
-SELECT x.*, ({IS_BRIDGE_SQL} OR {IS_TUNNEL_SQL}) AS raised, w.tags->>'name' AS name, w.tags->>'ref' AS ref
+SELECT x.*, ({IS_BRIDGE_SQL} OR {IS_TUNNEL_SQL}) AS raised, {ident_sql('w')} AS ident
 FROM (
-  SELECT t.*, CASE WHEN t.directed THEN abs(t.turn_deg - 180) < $2 END AS forward
+  SELECT t.*, CASE WHEN t.directed THEN abs(t.turn_deg) > 180 - $2 END AS forward
   FROM (
     SELECT s.regulation_id, s.kind, s.place, s.directed, e.osm_way_id, e.segment_index, e.from_node_id, e.to_node_id, e.geom, e.distance_m,
            d.direction, ST_ClosestPoint(s.line, ST_LineInterpolatePoint(e.geom, 0.5)) AS facing,
-           (({bearing_sql("CASE WHEN f.a <= f.b THEN f.pa ELSE f.pb END", "CASE WHEN f.a <= f.b THEN f.pb ELSE f.pa END")}
-             - {bearing_sql("ST_StartPoint(e.geom)", "ST_EndPoint(e.geom)")})::numeric % 360 + 360) % 360 AS turn_deg
+           {turn_deg_sql(bearing_sql("ST_StartPoint(e.geom)", "ST_EndPoint(e.geom)"),
+                         bearing_sql("CASE WHEN f.a <= f.b THEN f.pa ELSE f.pb END", "CASE WHEN f.a <= f.b THEN f.pb ELSE f.pa END"))} AS turn_deg
     FROM _line_covered c JOIN _lines s USING (regulation_id) JOIN road_edges e USING (osm_way_id, segment_index)
     JOIN way_directions d USING (osm_way_id)
     CROSS JOIN LATERAL (SELECT ST_LineLocatePoint(s.line, ST_StartPoint(e.geom)) AS a, ST_LineLocatePoint(s.line, ST_EndPoint(e.geom)) AS b,
                                ST_ClosestPoint(s.line, ST_StartPoint(e.geom)) AS pa, ST_ClosestPoint(s.line, ST_EndPoint(e.geom)) AS pb) f
     WHERE c.covered_m >= $1 * least(e.distance_m, s.line_m)) t
-  WHERE least(t.turn_deg, 360 - t.turn_deg) < $2 OR abs(t.turn_deg - 180) < $2) x
+  WHERE abs(t.turn_deg) < $2 OR abs(t.turn_deg) > 180 - $2) x
 LEFT JOIN LATERAL {ways_lookup_sql("x.osm_way_id")} w ON true
 -- 向きを持つ規制は、物理で片向きの道では走れる向きに走れる区間にだけ当てる。
 WHERE NOT (x.directed AND {one_way_sql("x.direction")} AND (x.direction = '{DIRECTION_BACKWARD}') <> x.forward)
@@ -139,13 +140,13 @@ WHERE NOT (x.directed AND {one_way_sql("x.direction")} AND (x.direction = '{DIRE
 #: 区間の向かいの線の点に一番近い道が道路網の外の道なら、その区間の当たりを外す（`$1`は前置フィルタの度の幅）。
 _LINE_OFF_NETWORK = f"""DELETE FROM _line_hits x
 WHERE {_off_network_nearer_sql("x.facing", "ST_Distance(x.geom::geography, x.facing::geography)", "$1")}"""
-#: 段で分かれたかを見る組: 同じ規制の、橋かトンネルの区間`a`と、名前（両方に名前が無ければ路線番号）の違う地面の区間`b`で、
+#: 段で分かれたかを見る組: 同じ規制の、橋かトンネルの区間`a`と、名乗り（`ident_sql`）が同じと言えない（どちらかに無ければ違うと見る）地面の区間`b`で、
 #: `b`の長さの割合以上が`a`から探す半径の中にあるもの（`$1`は探す半径（m）、`$2`は長さの割合、`$3`は`$1`を覆う度の幅）。
 _LINE_PAIRS = """CREATE TEMP TABLE _line_pairs ON COMMIT DROP AS
 SELECT a.regulation_id, a.osm_way_id AS a_way, a.segment_index AS a_segment, b.osm_way_id AS b_way, b.segment_index AS b_segment
 FROM _line_hits a JOIN _line_hits b ON b.regulation_id = a.regulation_id AND ST_DWithin(b.geom, a.geom, $3)
 WHERE a.raised AND NOT b.raised
-  AND NOT coalesce(CASE WHEN a.name IS NULL AND b.name IS NULL THEN a.ref = b.ref ELSE a.name = b.name END, false)
+  AND NOT coalesce(a.ident = b.ident, false)
   AND ST_Length(ST_Intersection(b.geom, ST_Buffer(a.geom::geography, $1::float8)::geometry)::geography) >= $2 * b.distance_m
 """
 #: 組を持つ規制の当てる区間を、規制ごとに区間の端の点を分け合うつながりへ分けた番号。区間の端は道のつなぎ目の点なので、端の点の
@@ -169,17 +170,15 @@ WHERE regulation_id NOT IN (SELECT regulation_id FROM _line_stacked)
 """
 
 
-async def _hit_lines(conn: asyncpg.Connection, radius_m: float, edge_share: float, tolerance_deg: float, box: float) -> dict[str, float]:
-    """線の規制の当たりを一時表`_line_hits`に作り、段で分かれた線を`_line_stacked`に置く（書き込みは呼び手）。段ごとの秒を返す。"""
-    seconds: dict[str, float] = {}
-    await _step(conn, seconds, "線", (_LINES, radius_m), ("ANALYZE _lines",))
-    await _step(conn, seconds, "帯の区間", (_LINE_COVERED, ), ("ANALYZE _line_covered",))
-    await _step(conn, seconds, "向き", (_LINE_HITS, edge_share, tolerance_deg))
-    await _step(conn, seconds, "道路網の外", (_LINE_OFF_NETWORK, box), ("CREATE INDEX ON _line_hits (regulation_id)",), ("ANALYZE _line_hits",))
-    await _step(conn, seconds, "段の組", (_LINE_PAIRS, radius_m, edge_share, box), ("ANALYZE _line_pairs",))
-    await _step(conn, seconds, "つながり", (_LINE_PARTS,), ("CREATE INDEX ON _line_part (regulation_id, osm_way_id, segment_index)",))
-    await _step(conn, seconds, "段で分かれた線", (_LINE_STACKED,))
-    return seconds
+async def _hit_lines(conn: asyncpg.Connection, radius_m: float, edge_share: float, tolerance_deg: float, box: float) -> None:
+    """線の規制の当たりを一時表`_line_hits`に作り、段で分かれた線を`_line_stacked`に置く（書き込みは呼び手）。"""
+    await _step(conn, "線", (_LINES, radius_m), ("ANALYZE _lines",))
+    await _step(conn, "帯の区間", (_LINE_COVERED, ), ("ANALYZE _line_covered",))
+    await _step(conn, "向き", (_LINE_HITS, edge_share, tolerance_deg))
+    await _step(conn, "道路網の外", (_LINE_OFF_NETWORK, box), ("CREATE INDEX ON _line_hits (regulation_id)",), ("ANALYZE _line_hits",))
+    await _step(conn, "段の組", (_LINE_PAIRS, radius_m, edge_share, box), ("ANALYZE _line_pairs",))
+    await _step(conn, "つながり", (_LINE_PARTS,), ("CREATE INDEX ON _line_part (regulation_id, osm_way_id, segment_index)",))
+    await _step(conn, "段で分かれた線", (_LINE_STACKED,))
 
 
 #: 面の規制の当たり。`$1`は長さの割合。
@@ -238,15 +237,13 @@ FROM _point_near n
 """
 
 
-async def _hit_points(conn: asyncpg.Connection, radius_m: float, box: float) -> dict[str, float]:
-    """点の規制の当たりを一時表`_point_near`に作る（書き込みは呼び手）。段ごとの秒を返す。"""
-    seconds: dict[str, float] = {}
-    await _step(conn, seconds, "点", (_POINTS,), ("ANALYZE _points",))
-    await _step(conn, seconds, "交差点中央部", (_POINT_CENTERS,))
-    await _step(conn, seconds, "引く点", (_POINT_QUERIES,), ("ANALYZE _point_queries",))
-    await _step(conn, seconds, "一番近い区間", (_POINT_NEAR, box))
-    await _step(conn, seconds, "道路網の外", (_POINT_OFF_NETWORK, radius_m, box))
-    return seconds
+async def _hit_points(conn: asyncpg.Connection, radius_m: float, box: float) -> None:
+    """点の規制の当たりを一時表`_point_near`に作る（書き込みは呼び手）。"""
+    await _step(conn, "点", (_POINTS,), ("ANALYZE _points",))
+    await _step(conn, "交差点中央部", (_POINT_CENTERS,))
+    await _step(conn, "引く点", (_POINT_QUERIES,), ("ANALYZE _point_queries",))
+    await _step(conn, "一番近い区間", (_POINT_NEAR, box))
+    await _step(conn, "道路網の外", (_POINT_OFF_NETWORK, radius_m, box))
 
 
 #: 当たりの無い JARTIC の規制の数。
@@ -409,8 +406,8 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
         await _copy_regulations(
             conn, [(row["regulation_id"], kind.value, row["shape"], RegulationSource.JARTIC.value)
                    for row, kind in zip(regulations, kinds, strict=True)], slots)
-        line_seconds = await _hit_lines(conn, match_radius_m, edge_share, bearing_tolerance_deg, box)
-        point_seconds = await _hit_points(conn, match_radius_m, box)
+        await _hit_lines(conn, match_radius_m, edge_share, bearing_tolerance_deg, box)
+        await _hit_points(conn, match_radius_m, box)
         hit_rows = {
             "線": affected_rows(await conn.execute(_LINE_WRITE)),
             "面": affected_rows(await conn.execute(_AREA_HITS_SQL, edge_share)),
@@ -418,6 +415,6 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
         }
         unmatched = await conn.fetchval(_UNMATCHED_SQL)
     logger.info("JARTIC の交通規制: %d件（種類ごと %s。条件の組 %d・うち自転車も対象 %d）。当たらなかった %d件。"
-                "区間へ当てた行: 形ごと %s（段ごとの秒 線 %s・点 %s） / %.1f秒",
+                "区間へ当てた行: 形ごと %s / %.1f秒",
                 len(regulations), dict(Counter(kind.value for kind in kinds)), len(slots), sum(slot[2] for slot in slots),
-                unmatched, hit_rows, line_seconds, point_seconds, time.perf_counter() - started)
+                unmatched, hit_rows, time.perf_counter() - started)

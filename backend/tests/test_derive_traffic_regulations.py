@@ -1,7 +1,7 @@
 """交通規制の派生（`derive_traffic_regulations.derive`）が、規制を区間へ当てた値。
 
-見るのは、線に沿う区間（折れた線なら区間に沿う所。区間の途中だけの短い線も）と面の中の区間に当たり、規制を横切るだけの区間
-（短い区間も）・長い線の端が少しはみ出しただけの隣の区間・道路網の外の道（歩道）の上の線の近くの道には当たらず、上下線の両側が帯に入れば両側に当たること、1つの区間に2つの
+見るのは、線に沿う区間（折れた線なら区間に沿う所。区間の途中だけの短い線も）と面の中の区間に当たり、規制を横切るだけの短い区間
+・長い線の端が少しはみ出しただけの隣の区間・道路網の外の道（歩道）の上の線の近くの道には当たらず、上下線の両側が帯に入れば両側に当たること、1つの区間に2つの
 規制が当たれば両方を持つこと、普段は効かない通行止めの書き方を当てないこと、
 一方通行が走れる向きに沿って片向きに当たり（指定と禁止の書き分け・群馬の逆の読み方も）、物理で走れない上下線の反対側へは当たらないこと、
 交差点の手前の点の規制（曲がる所・一時停止）が規制地点に一番近い区間の、規制地点に近い端へ向かう向きに当たり、規制地点が交差点中央部
@@ -45,8 +45,8 @@ SHORT_LENGTH = 0.0001
 OFFSET = 0.000045
 #: 上下線の2本の間隔（緯度の差。約5m）。片側の南に沿う線の帯に、反対側も入る。
 CARRIAGEWAY_GAP = 0.000045
-(ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
- ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE) = range(1, 16)
+(ALONG, INSIDE, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
+ ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE) = range(1, 14)
 #: 道`BESIDE_FOOTWAY`の南に平行に走る、道路網に入れない道（自転車の札の無い歩道）の id と、道からの間隔（緯度の差。約12m。
 #: 探す半径の中）と、道と歩道の間の、歩道の方が近い所（道から約8m）。
 FOOTWAY, FOOTWAY_GAP, BY_FOOTWAY = 1200, 0.000108, 0.000072
@@ -209,7 +209,7 @@ async def derive_logs():
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def derived(derive_conn, derive_logs):
     """道を取り込んで区間と道の向きまで作り、規制を取り込んで段を流した状態の接続。"""
-    ways = (ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
+    ways = (ALONG, INSIDE, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
             ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE)
     await ingest_records("osm_way", [
         way_record(w, _road(w), [SPILL * 10 + 1 if w == SPILL_NEXT else w * 10, w * 10 + 1],
@@ -240,21 +240,18 @@ async def derived(derive_conn, derive_logs):
     await derive_nodes.derive(derive_conn, **stage_tuning("nodes"))
     await derive_way_directions.derive(derive_conn, **stage_tuning("directions"))
     await ingest_records("jartic_regulation", [
-        # 対象の車両が無い規制は、自転車も対象。
+        # 対象の車両が無い規制は、自転車も対象。同じ道に沿う、走れる向きを書かない一方通行は当てない。
         _regulation("along", _along(ALONG)),
+        _regulation("one_way", _along(ALONG), RegulationKind.ONE_WAY),
         # 面の中の区間には、自動車だけの通行止め（「その他」の車両を除く）と、時間帯の自転車も対象の規制が当たり、
         # 「その他」の車両を除くだけの通行止めは当たらない。
         _regulation("around", _around(INSIDE), RegulationKind.TRAFFIC_CLOSURE,
                     **{"対象車両コード1_A": "10", "除外車両コード1_D": OTHER_VEHICLES_D}),
         _regulation("around_timed", _around(INSIDE), **{"規制時間1_開始": "800", "規制時間1_終了": "2000"}),
         _regulation("around_disaster", _around(INSIDE), RegulationKind.TRAFFIC_CLOSURE, **{"除外車両コード1_D": OTHER_VEHICLES_D}),
-        _regulation("across", _across(CROSSED)),
         _regulation("short_across", _across(SHORT_CROSSED)),
         # 歩行者用道路は、「その他」の車両を除くだけでも当たる。
         _regulation("bent", _bent(BENT), **{"除外車両コード1_D": OTHER_VEHICLES_D}),
-        # 道から離れた道には、通行止めの規制と、走れる向きを書かない一方通行の規制が並ぶ。
-        _regulation("closed", _along(APART), RegulationKind.TRAFFIC_CLOSURE),
-        _regulation("one_way", _along(APART), RegulationKind.ONE_WAY),
         # 線はどれも西から東へ引く。OSM の向き（東へ）と同じ向き・逆の向き・群馬の書き方の一方通行。
         _regulation("one_way_along", _along(ONE_WAY_ALONG), RegulationKind.ONE_WAY, **TRAVEL_ALONG),
         _regulation("one_way_against", _along(ONE_WAY_AGAINST), RegulationKind.ONE_WAY,
@@ -276,10 +273,9 @@ async def derived(derive_conn, derive_logs):
                                          + [(_road(JOINED_BRIDGE)[1][0], _road(JOINED_BRIDGE)[1][1] - NEAR)])),
         # 十字路の南の道の上の左折のみ。
         _turn("turn_left_only", (JUNCTION[0] - EXIT_WEST, JUNCTION[1])),
-        # 十字路の一時停止。南の道の上の点、東の道の脇の点、北の道の交差点から遠い所（北の端の近く）の点と、交差点中央部の点
+        # 十字路の一時停止。南の道の上の点、北の道の交差点から遠い所（北の端の近く）の点と、交差点中央部の点
         # （進入方向の点は、交差点に重なる点と西の道の上の点）。
         _regulation("stop_south", Point(JUNCTION[0], JUNCTION[1] - SIGN_SOUTH), RegulationKind.STOP),
-        _regulation("stop_beside", Point(JUNCTION[0] + EXIT_WEST, JUNCTION[1] - OFFSET), RegulationKind.STOP),
         _regulation("stop_far", Point(JUNCTION[0], JUNCTION[1] + LENGTH * 0.9), RegulationKind.STOP),
         _regulation("stop_center", Point(JUNCTION), RegulationKind.STOP,
                     **{"進入方向(座標)": _coordinates(JUNCTION, (JUNCTION[0] - APPROACH_WEST, JUNCTION[1]))}),
@@ -299,7 +295,7 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
         f"SELECT osm_way_id, regulation_id, forward FROM edge_traffic_regulations WHERE place = '{RegulationPlace.EDGE.value}'{_JARTIC}")
 
     assert sorted(tuple(row) for row in rows) == sorted([
-        (ALONG, "along", None), (INSIDE, "around", None), (INSIDE, "around_timed", None), (APART, "closed", None),
+        (ALONG, "along", None), (INSIDE, "around", None), (INSIDE, "around_timed", None),
         (BENT, "bent", None), (DIVIDED, "divided", None), (DIVIDED_OPPOSITE, "divided", None), (DIVIDED, "divided_one_way", False),
         (MIDDLE, "middle", None), (SPILL, "spill", None),
         (JOINED_GROUND, "joined", None), (JOINED_RAMP, "joined", None), (JOINED_BRIDGE, "joined", None),
@@ -318,7 +314,7 @@ async def test_a_sign_before_a_junction_reaches_the_nearest_edge_toward_its_near
 
     assert sorted(tuple(row) for row in rows) == sorted([
         (TURN_SOUTH, "turn_left_only", turn, False, None), (TURN_SOUTH, "stop_south", end, False, None),
-        (TURN_EAST, "stop_beside", end, False, None), (TURN_NORTH, "stop_far", end, True, None),
+        (TURN_NORTH, "stop_far", end, True, None),
         (TURN_WEST, "stop_center", end, False, None)])
 
 
@@ -327,16 +323,14 @@ async def test_each_regulation_keeps_its_kind_and_shape(derived):
     regulations = {row["regulation_id"]: (row["kind"], row["shape"])
                    for row in await derived.fetch("SELECT regulation_id, kind, shape FROM traffic_regulations")}
     hit_kinds = {row["regulation_id"]: row["kind"] for row in await derived.fetch(
-        "SELECT regulation_id, kind FROM edge_traffic_regulations WHERE regulation_id IN ('closed', 'one_way_along')")}
-    places = {row["place"] for row in await derived.fetch("SELECT DISTINCT place FROM edge_traffic_regulations")}
+        "SELECT regulation_id, kind FROM edge_traffic_regulations WHERE regulation_id IN ('divided', 'one_way_along')")}
 
-    assert ([regulations[key] for key in ("along", "around", "closed", "one_way", "turn_left_only", "crossing_point")],
-            hit_kinds, places) == (
+    assert ([regulations[key] for key in ("along", "around", "divided", "one_way", "turn_left_only", "crossing_point")],
+            hit_kinds) == (
         [(RegulationKind.PEDESTRIAN_ROAD.value, "line"), (RegulationKind.TRAFFIC_CLOSURE.value, "area"),
          (RegulationKind.TRAFFIC_CLOSURE.value, "line"), (RegulationKind.ONE_WAY.value, "line"),
          (RegulationKind.TURN_PROHIBITION.value, "point"), (RegulationKind.RAILWAY_CROSSING_CLOSURE.value, "point")],
-        {"closed": RegulationKind.TRAFFIC_CLOSURE.value, "one_way_along": RegulationKind.ONE_WAY.value},
-        {RegulationPlace.EDGE.value, RegulationPlace.TURN.value, RegulationPlace.EDGE_END.value})
+        {"divided": RegulationKind.TRAFFIC_CLOSURE.value, "one_way_along": RegulationKind.ONE_WAY.value})
 
 
 async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):

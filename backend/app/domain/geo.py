@@ -147,6 +147,11 @@ def turn_deg[T: (float, np.ndarray)](from_deg: T, to_deg: T) -> T:
     return (to_deg - from_deg + 180.0) % 360.0 - 180.0
 
 
+def turn_deg_sql(from_deg: str, to_deg: str) -> str:
+    """`turn_deg`のSQLの式。"""
+    return f"((({to_deg}) - ({from_deg}) + 180)::numeric % 360 + 360) % 360 - 180"
+
+
 def bearing_between(origin: LatLon, destination: LatLon) -> float:
     """originからdestinationを見た初期方位角（0=北、時計回り、0-360）を球面三角法で求める。
 
