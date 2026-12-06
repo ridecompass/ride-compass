@@ -449,7 +449,6 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         label="道路種別",
         description="OSMの道路種別タグ(highway)の生値（例: residential/primary/cycleway等）。道の区分の条件に値ごとに書けます。",
         dtype="categorical",
-        # 道路網に入れる道（`domain/traffic.py: ROUTE_NETWORK_WAYS`）の値のみ実際に現れる。
         # 正準の閉じた値集合はこのプロジェクトで管理していない（OSMタグの生値のため）。
         tile_property="highway",
         primary_attribute=ATTR_HIGHWAY,

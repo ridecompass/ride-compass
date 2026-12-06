@@ -33,7 +33,7 @@ NODES: dict[int, tuple[float, float, dict[str, str]]] = {
     # 採る道の頂点。タグの無い頂点も、補給・休憩のタグを持つ頂点も採る。
     1: (0.0, 0.0, {}),
     3: (0.0, 0.002, {"amenity": "drinking_water"}),
-    # 採らない道（自転車の通れない歩道）の頂点。
+    # 採らない道（建物の中の通路）の頂点。
     4: (0.001, 0.0, {}),
     5: (0.001, 0.001, {}),
     # 道の頂点でない点。
@@ -54,7 +54,7 @@ NODES: dict[int, tuple[float, float, dict[str, str]]] = {
 #: way → (ノードの並び, タグ)。
 WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
     1: ([1, 3], {"highway": "residential"}),
-    2: ([4, 5], {"highway": "footway"}),
+    2: ([4, 5], {"highway": "footway", "indoor": "yes"}),
     3: ([20, 21, 22, 23, 20], {"building": "yes", "amenity": "toilets", "name": "公衆便所"}),
     # ファイルに無いノード（99）を参照する道。抽出ファイルの境界で起きる。
     4: ([1, 99], {"highway": "residential"}),
@@ -126,7 +126,7 @@ def _position(node_id: int) -> tuple[float, float]:
 
 
 async def test_ways_become_lines_through_their_nodes_and_ways_missing_a_node_are_dropped(tmp_path, monkeypatch):
-    """道は種類を問わず（道路網に入れない歩道も）、参照ノードの座標を結んだ線と、参照ノードのidの並びと、全部のタグを
+    """道は種類を問わず（道路網に入れない建物の中の通路も）、参照ノードの座標を結んだ線と、参照ノードのidの並びと、全部のタグを
     持って入る。参照ノードが1つでもファイルに無い道は入らない——入れると、区間へ切るときにノードの並びと線の頂点がずれる。"""
     profile = _profile(tmp_path, monkeypatch)
     way = profile.source("osm_way")
@@ -142,7 +142,7 @@ async def test_ways_become_lines_through_their_nodes_and_ways_missing_a_node_are
 
 async def test_road_vertices_and_supply_points_off_the_road_are_taken(tmp_path, monkeypatch):
     """道路網に入れる道の頂点に加え、道から離れた補給・休憩の点を採る。範囲の外と、補給・休憩でない点と、道路網に入れない道
-    （歩道の道2）の頂点は採らない。"""
+    （建物の中の通路の道2）の頂点は採らない。"""
     taken = await _read(tmp_path, monkeypatch)
 
     assert set(taken) == {"1", "3", "10", "11", "13", "-3"}

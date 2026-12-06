@@ -31,7 +31,7 @@ WAYS: tuple[tuple[int, list[int]], ...] = (
     (200, [3, 5]),
     (300, [10, 11, 12, 10]),
 )
-#: 道100の中間のノード2を通る、道路網に入れない道（自転車の札の無い歩道）。
+#: 道100の中間のノード2を通る、道路網に入れない道（面で描いた広場の外周）。
 FOOTWAY = (500, [2, 6])
 
 
@@ -56,21 +56,21 @@ async def topology_conn(derive_conn):
     await ingest_records("osm_way", [
         *(way_record(way_id, [_point(n, i) for i, n in enumerate(node_ids)], node_ids) for way_id, node_ids in WAYS),
         way_record(parallel_id, [(lon, lat), (lon + d_lon, lat)], parallel_nodes),
-        way_record(FOOTWAY[0], [_point(n, i) for i, n in enumerate(FOOTWAY[1])], FOOTWAY[1], {"highway": "footway"}),
+        way_record(FOOTWAY[0], [_point(n, i) for i, n in enumerate(FOOTWAY[1])], FOOTWAY[1], {"highway": "footway", "area": "yes"}),
     ], conn=derive_conn)
     await derive_topology.derive(derive_conn)
     return derive_conn
 
 
 async def test_splits_where_two_ways_pass_the_same_node(topology_conn):
-    """2本の道が通るノードで切る。1回しか通らない中間のノードでは切らない。道路網に入れない道（歩道）は区間にならず、
+    """2本の道が通るノードで切る。1回しか通らない中間のノードでは切らない。道路網に入れない道（広場の外周）は区間にならず、
     それが通るノードでも切らない。"""
     rows = await topology_conn.fetch(
         "SELECT osm_way_id, segment_index, from_node_id, to_node_id FROM road_edges"
         " WHERE osm_way_id IN (100, 200, $1) ORDER BY osm_way_id, segment_index", FOOTWAY[0])
     assert [(r["osm_way_id"], r["segment_index"], r["from_node_id"], r["to_node_id"])
             for r in rows] == [
-        # ノード2は道路網の道では道100しか通らないので切らない（歩道の道500も通る）。
+        # ノード2は道路網の道では道100しか通らないので切らない（広場の外周の道500も通る）。
         (100, 0, 1, 3),
         (100, 1, 3, 4),
         (200, 0, 3, 5),

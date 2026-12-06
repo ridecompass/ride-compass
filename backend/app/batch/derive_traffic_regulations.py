@@ -18,16 +18,14 @@
   向きと揃う（同じ向きか逆向きの、較正値の向きの差の中）区間へ当てる——線を横切るだけの区間と、長い線の端が交差点の先へ少しはみ出しただけの
   区間には当てない。向きを持つ規制（一方通行）は、線の走れる向き（`source_models.py: JARTIC_REGULATIONS_SOURCE_SQL`の
   `travel_along`）に区間を物理の通行方向（`way_directions.direction`）で走れる区間にだけ当て、走れる向きの逆に効く。走れる向きの
-  読めない線は当てない。区間の向かいの線の点に一番近い道が道路網の外の道なら、その区間には当てない（下の点の規制と同じ）。帯に入れば
-  上下線の反対側の区間にも当たる。
+  読めない線は当てない。帯に入れば上下線の反対側の区間にも当たる。
 - **当てる区間が段の違う別の道へ重なって分かれた線は当てない**——配布の線は段（高架・地上・地下）を持たず、首都高の高架とその下の
   一般道のように真上・真下に重なる道の両方に掛かる。当てる区間に、橋かトンネルの区間と、当てる区間どうしでつながらない別の道（路線番号か、
   無ければ名前で比べる。どちらかに無ければ別の道と見る）の地面の区間があり、地面の区間の長さの割合以上が橋かトンネルの区間から探す半径の中にあれば、どちらの段の
   規制か決められない。
 - **面の規制**は、区間の長さのうち割合以上が面の中にある区間へ当てる。
-- **点の規制と、交差点の手前の点の規制（曲がる所・区間の終わり）**は、規制地点から探す半径の中で一番近い区間へ当てる。一番近い道が
-  道路網の外の道（駐車場の通路・構内の道・歩道等。`OFF_NETWORK_WAYS_SQL`）なら当てない——規制はそうした道の上にも掛かり、当てると
-  近くの道路網の道を塞ぐ。交差点の手前の点は、区間を規制地点に近い方の端へ向かって通る向きに当て（物理で片向きの道では、走れる向きのときだけ。
+- **点の規制と、交差点の手前の点の規制（曲がる所・区間の終わり）**は、規制地点から探す半径の中で一番近い区間へ当てる。
+  交差点の手前の点は、区間を規制地点に近い方の端へ向かって通る向きに当て（物理で片向きの道では、走れる向きのときだけ。
   線の規制と同じ）、規制地点が分かれ道に重なる
   （説明書の交差点中央部）なら、規制地点の代わりに、規制地点に重ならない進入方向の点ごとに一番近い区間へ当てる。曲がる所の規制は
   入る区間にだけ当て、出る区間を持たない。点の規制は当てた区間にだけ効き、上下線の反対側へは足さない。
@@ -64,7 +62,6 @@ from app.domain.traffic_regulation import (
 )
 from app.infrastructure.source_models import (
     JARTIC_REGULATIONS_SOURCE_SQL,
-    OFF_NETWORK_WAYS_SQL,
     OSM_RESTRICTIONS_SOURCE_SQL,
     REGULATION_KIND_CODES,
     WAYS_SOURCE_SQL,
@@ -85,17 +82,6 @@ _POINT_NEAR_M = 5.0
 #: 線の帯を切る片の頂点の数の上限。帯は長い線の周りの大きな多角形で、そのままでは索引で絞れず、重なりの計算も重いので、
 #: `ST_Subdivide`で小さな片に切ってから区間と重ねる。
 _BAND_PIECE_VERTICES = 32
-
-
-#: 道路網の外の道の形の一時表。空間の索引と統計を持たせ、道路網の外かを引く文が、道の表の統計によらず索引で近い道だけを引くように
-#: する（道のタグの条件を重ねた絞り込みは、残る行を少なく見積もられやすく、そう見積もられると道の全件と当たりの総当たりになる）。
-_OFF_NETWORK = f"CREATE TEMP TABLE _off_network ON COMMIT DROP AS SELECT geom FROM {OFF_NETWORK_WAYS_SQL} w"
-
-
-def _off_network_nearer_sql(point: str, distance: str, box: str) -> str:
-    """点`point`から道路網の区間までの距離`distance`より近い、道路網の外の道（一時表`_off_network`）があるか（`box`は前置フィルタの度の幅）。"""
-    return (f"EXISTS (SELECT FROM _off_network w WHERE ST_DWithin(w.geom, {point}, {box})"
-            f" AND ST_Distance(w.geom::geography, ({point})::geography) < {distance})")
 
 
 #: JARTIC の規制と、種類の当たる場所・向きを持つか・配布の形。
@@ -129,21 +115,17 @@ FROM (SELECT p.regulation_id, e.osm_way_id, e.segment_index, ST_Intersection(e.g
       JOIN road_edges e ON ST_Intersects(e.geom, p.piece)) x
 GROUP BY 1, 2, 3
 """
-#: 線ごとの、帯に入る区間の形をまとめたもの（線から一番近い道路網の道までの距離を、区間を1本ずつ引き直さずに1回で引く）。
-_LINE_NETWORK = """CREATE TEMP TABLE _line_network ON COMMIT DROP AS
-SELECT c.regulation_id, ST_Collect(e.geom) AS geom FROM _line_covered c JOIN road_edges e USING (osm_way_id, segment_index) GROUP BY c.regulation_id
-"""
 #: 当たり（`$1`は長さの割合、`$2`は向きの差（度））。`turn_deg`は区間の向きから線のそばの向きへ回る角度（`turn_deg_sql`）。区間の向きは、帯に入る部分の
 #: 区間の頭に近い端`cs`から尻に近い端`ce`を見た向きで（曲がった区間の片腕だけに沿う線も、沿う腕の向きで比べる）、線のそばの向きは、
-#: `cs`と`ce`を線へ落とした2点を、線の頭に近い方から見た向き。`facing`は区間の向かいの線の点（区間の真ん中に一番近い線の点）、
-#: `forward`は向きを持つ規制の効く向き（走れる向きが区間の形の向きの逆なら真）。
+#: `cs`と`ce`を線へ落とした2点を、線の頭に近い方から見た向き。`forward`は向きを持つ規制の効く向き（走れる向きが区間の形の向きの
+#: 逆なら真）。
 _LINE_HITS = f"""CREATE TEMP TABLE _line_hits ON COMMIT DROP AS
 SELECT x.*, ({IS_BRIDGE_SQL} OR {IS_TUNNEL_SQL}) AS raised, {ident_sql('w')} AS ident
 FROM (
   SELECT t.*, CASE WHEN t.directed THEN abs(t.turn_deg) > 180 - $2::float8 END AS forward
   FROM (
     SELECT s.regulation_id, s.kind, s.place, s.directed, e.osm_way_id, e.segment_index, e.from_node_id, e.to_node_id, e.geom, e.distance_m,
-           d.direction, ST_ClosestPoint(s.line, ST_LineInterpolatePoint(e.geom, 0.5)) AS facing,
+           d.direction,
            {turn_deg_sql(bearing_sql("g.cs", "g.ce"),
                          bearing_sql("CASE WHEN f.a <= f.b THEN f.pa ELSE f.pb END", "CASE WHEN f.a <= f.b THEN f.pb ELSE f.pa END"))} AS turn_deg
     FROM _line_covered c JOIN _lines s USING (regulation_id) JOIN road_edges e USING (osm_way_id, segment_index)
@@ -157,11 +139,6 @@ LEFT JOIN LATERAL {ways_lookup_sql("x.osm_way_id")} w ON true
 -- 向きを持つ規制は、物理で片向きの道では走れる向きに走れる区間にだけ当てる。
 WHERE NOT (x.directed AND {one_way_sql("x.direction")} AND (x.direction = '{DIRECTION_BACKWARD}') <> x.forward)
 """
-#: 区間の向かいの線の点に一番近い道が道路網の外の道なら、その区間の当たりを外す（`$1`は前置フィルタの度の幅）。一番近い道路網の
-#: 道は、その線の帯に入る区間（`_line_network`）から引く（向かいの点は線の上にあり、探す半径の中の道路網の道はどれも帯に入る）。
-_LINE_OFF_NETWORK = f"""DELETE FROM _line_hits x
-WHERE {_off_network_nearer_sql("x.facing", """(SELECT ST_Distance(r.geom::geography, x.facing::geography)
-                                               FROM _line_network r WHERE r.regulation_id = x.regulation_id)""", "$1")}"""
 #: 段で分かれたかを見る組: 同じ規制の、橋かトンネルの区間`a`と、名乗り（`ident_sql`）が同じと言えない（どちらかに無ければ違うと見る）地面の区間`b`で、
 #: `b`の長さの割合以上が`a`から探す半径の中にあるもの（`$1`は探す半径（m）、`$2`は長さの割合、`$3`は`$1`を覆う度の幅）。
 _LINE_PAIRS = """CREATE TEMP TABLE _line_pairs ON COMMIT DROP AS
@@ -195,10 +172,9 @@ WHERE regulation_id NOT IN (SELECT regulation_id FROM _line_stacked)
 async def _hit_lines(conn: asyncpg.Connection, radius_m: float, edge_share: float, tolerance_deg: float, box: float) -> None:
     """線の規制の当たりを一時表`_line_hits`に作り、段で分かれた線を`_line_stacked`に置く（書き込みは呼び手）。"""
     await _step(conn, "線", (_LINES, radius_m), ("ANALYZE _lines",))
-    await _step(conn, "帯の区間", (_LINE_COVERED, ), ("CREATE INDEX ON _line_covered (regulation_id)",), ("ANALYZE _line_covered",),
-                (_LINE_NETWORK,), ("CREATE UNIQUE INDEX ON _line_network (regulation_id)",))
-    await _step(conn, "向き", (_LINE_HITS, edge_share, tolerance_deg))
-    await _step(conn, "道路網の外", (_LINE_OFF_NETWORK, box), ("CREATE INDEX ON _line_hits (regulation_id)",), ("ANALYZE _line_hits",))
+    await _step(conn, "帯の区間", (_LINE_COVERED, ), ("CREATE INDEX ON _line_covered (regulation_id)",), ("ANALYZE _line_covered",))
+    await _step(conn, "向き", (_LINE_HITS, edge_share, tolerance_deg), ("CREATE INDEX ON _line_hits (regulation_id)",),
+                ("ANALYZE _line_hits",))
     await _step(conn, "段の組", (_LINE_PAIRS, radius_m, edge_share, box), ("ANALYZE _line_pairs",))
     await _step(conn, "つながり", (_LINE_PARTS,), ("CREATE INDEX ON _line_part (regulation_id, osm_way_id, segment_index)",))
     await _step(conn, "段で分かれた線", (_LINE_STACKED,))
@@ -240,17 +216,16 @@ SELECT row_number() OVER () AS ref, x.* FROM (
   SELECT s.regulation_id, s.kind, s.place, s.directed, s.p, s.p FROM _points s
   WHERE s.regulation_id NOT IN (SELECT regulation_id FROM _point_centers)) x
 """
-#: 点ごとに、探す半径を覆う度の幅（`$1`）の中で一番近い区間。一番近いものは区間の番号と距離だけで選び、形はあとから引く
-#: （形を持ったまま選ぶと、選ぶための並べ替えが作業メモリから溢れる）。
+#: 点ごとに、探す半径（`$2`）の中で一番近い区間（`$1`は探す半径を覆う度の幅）。一番近いものは区間の番号と距離だけで選び、形は
+#: あとから引く（形を持ったまま選ぶと、選ぶための並べ替えが作業メモリから溢れる）。
 _POINT_NEAR = """CREATE TEMP TABLE _point_near ON COMMIT DROP AS
-SELECT r.*, n.osm_way_id, n.segment_index, e.geom, n.distance
+SELECT r.*, n.osm_way_id, n.segment_index, e.geom
 FROM (SELECT DISTINCT ON (r.ref) r.ref, e.osm_way_id, e.segment_index, ST_Distance(e.geom::geography, r.q::geography) AS distance
       FROM _point_queries r JOIN road_edges e ON ST_DWithin(e.geom, r.q, $1)
       ORDER BY r.ref, distance, e.osm_way_id, e.segment_index) n
 JOIN _point_queries r USING (ref) JOIN road_edges e USING (osm_way_id, segment_index)
+WHERE n.distance <= $2
 """
-#: 半径の外の区間と、一番近い道が道路網の外の道の点を外す（`$1`は探す半径、`$2`はそれを覆う度の幅）。
-_POINT_OFF_NETWORK = f"""DELETE FROM _point_near n WHERE n.distance > $1 OR {_off_network_nearer_sql("n.q", "n.distance", "$2")}"""
 #: 交差点の手前の点は、区間を規制地点に近い方の端へ向かって通る向きに当て、物理で片向きの道では走れる向きの当たりだけを残す。
 _POINT_WRITE = f"""{_INSERT_HITS}
 SELECT DISTINCT x.osm_way_id, x.segment_index, x.regulation_id, x.kind, x.place, x.forward
@@ -267,8 +242,7 @@ async def _hit_points(conn: asyncpg.Connection, radius_m: float, box: float) -> 
     await _step(conn, "点", (_POINTS,), ("ANALYZE _points",))
     await _step(conn, "交差点中央部", (_POINT_CENTERS,))
     await _step(conn, "引く点", (_POINT_QUERIES,), ("ANALYZE _point_queries",))
-    await _step(conn, "一番近い区間", (_POINT_NEAR, box))
-    await _step(conn, "道路網の外", (_POINT_OFF_NETWORK, radius_m, box))
+    await _step(conn, "一番近い区間", (_POINT_NEAR, box, radius_m))
 
 
 #: 当たりの無い JARTIC の規制の数。
@@ -433,7 +407,6 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
         await _copy_regulations(
             conn, [(row["regulation_id"], kind.value, row["shape"], RegulationSource.JARTIC.value)
                    for row, kind in zip(regulations, kinds, strict=True)], slots)
-        await _step(conn, "道路網の外の道", (_OFF_NETWORK,), ("CREATE INDEX ON _off_network USING gist (geom)",), ("ANALYZE _off_network",))
         await _hit_lines(conn, match_radius_m, edge_share, bearing_tolerance_deg, box)
         await _hit_points(conn, match_radius_m, box)
         hit_rows = {

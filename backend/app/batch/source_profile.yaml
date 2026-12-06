@@ -18,7 +18,7 @@ sources:
     rows:
       # どれか1つの条件に合うwayを採る。1つの条件の中はAND。
       # 道は種類を問わず全部採る。道路網（区間・ルート・地図の道の線）に入れる種類は、取込でなく
-      # domain/traffic.py: ROUTE_NETWORK_WAYS が決める（変えたら、osm_node はその道の頂点を採るので取り直す）。
+      # domain/traffic.py: is_route_network_way が決める（変えたら、osm_node はその道の頂点を採るので取り直す）。
       any_of:
         - highway: "*"
 
@@ -26,7 +26,7 @@ sources:
   - name: osm_node
     adapter: osm_pbf_node
     rows:
-      # osm_way の道のうち、道路網に入れる道（domain/traffic.py: ROUTE_NETWORK_WAYS）の頂点を採る。
+      # osm_way の道のうち、道路網に入れる道（domain/traffic.py: is_route_network_way）の頂点を採る。
       referenced_by: osm_way
       # 補給・休憩の点（コンビニ・自販機・トイレ等）は道から離れて置かれることが多いので、
       # 道の頂点でなくても採る。面で描かれたものは面の内側の1点にする。
