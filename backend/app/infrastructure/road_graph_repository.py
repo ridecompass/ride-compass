@@ -31,7 +31,7 @@ from app.domain.material_catalog import (
 )
 from app.domain.region import BoundingBox
 from app.domain.regulation_reference import ReferenceHit
-from app.domain.road_network_build import END_COLUMNS, HIT_BOTH_WAYS, TURN_COLUMNS, NetworkRegulations
+from app.domain.road_network_build import HIT_BOTH_WAYS, TURN_COLUMNS, NetworkRegulations
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.traffic_regulation import (
     REGULATION_KINDS,
@@ -266,7 +266,7 @@ class RoadGraphRepository:
         return self._stream(_NETWORK_EDGES_SQL.bindparams(bearing_distance_m=bearing_distance_m), chunk_size)
 
     async def get_network_regulations(self) -> NetworkRegulations:
-        """区間・曲がる所・区間の終わりに当たった交通規制と、規制ごとの条件の組（道路網の配列の規制の欄の元）。ルートと所要時間は、誤りを
+        """区間と曲がる所に当たった交通規制と、規制ごとの条件の組（道路網の配列の規制の欄の元）。ルートと所要時間は、誤りを
         直す道がある OSM の規制だけで決めるので、出どころが OSM の規制だけを読む（`domain/traffic_regulation.py: RegulationSource`）。"""
         source = {"source": RegulationSource.OSM.value}
         regulations = (await self._session.execute(text(
@@ -280,9 +280,6 @@ class RoadGraphRepository:
             "SELECT osm_way_id, segment_index, forward, exit_osm_way_id, exit_segment_index, regulation_id"
             f" FROM edge_traffic_regulations WHERE {of_source} AND place = :place ORDER BY regulation_id, osm_way_id, segment_index,"
             " exit_osm_way_id, exit_segment_index"), {"place": RegulationPlace.TURN.value, **source})).all()
-        ends = (await self._session.execute(text(
-            f"SELECT osm_way_id, segment_index, forward, regulation_id FROM edge_traffic_regulations WHERE {of_source}"
-            " AND place = :place ORDER BY regulation_id, osm_way_id, segment_index"), {"place": RegulationPlace.EDGE_END.value, **source})).all()
         slots = (await self._session.execute(text(
             f"SELECT regulation_id, {', '.join(SLOT_FIELDS)} FROM traffic_regulation_slots WHERE {of_source}"
             " ORDER BY regulation_id, slot"), source)).all()
@@ -297,7 +294,6 @@ class RoadGraphRepository:
             slot_values=np.array([RegulationSlot(*row[1:]).as_values() for row in slots], dtype=np.int16).reshape(
                 -1, len(SLOT_FIELDS)),
             turns=np.array([(*row[:5], index[row.regulation_id]) for row in turns], dtype=np.int64).reshape(-1, len(TURN_COLUMNS)),
-            ends=np.array([(*row[:3], index[row.regulation_id]) for row in ends], dtype=np.int64).reshape(-1, len(END_COLUMNS)),
         )
 
     async def get_reference_regulations(self, bbox: BoundingBox

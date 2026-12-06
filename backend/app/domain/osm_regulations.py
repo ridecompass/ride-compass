@@ -1,6 +1,6 @@
 """OSM のタグから、自転車に効く交通規制（`domain/traffic_regulation.py`）を作る判断。ルートと所要時間は、誤りを直す道がある OSM の
 規制だけで決める（JARTIC の規制は表に出どころ`jartic`で残し、ルートと所要時間は読まない）。作る規制は次のとおりで、OSM に書く方法の無い規制（歩行者用道路・踏切の車両通行禁止・
-徐行場所）は作らない。
+徐行場所）は作らない。一時停止の点（`highway=stop`）も規制にしない（停止要因の点として数える）。
 
 - 一方通行: `oneway`（`oneway:bicycle`が自転車について上書きする）と`oneway:conditional`。上下線の片側・ランプ・環状交差点は物理の
   通行方向（`way_directions.direction`）で既に片向きなので作らない。`oneway:bicycle`のある道は、自転車の向きがそれで決まるので、
@@ -8,7 +8,6 @@
 - 通行止め: `access`・`vehicle`の`no`・`private`（私道も、ルートで案内する場面が無いので通行止めに含める）と、その`:conditional`・
   `bicycle:conditional`。自転車を許す値（`bicycle`の`yes`・`destination`等）はどちらも上書きし、`bicycle=no`は法の決まりの自転車通行禁止が
   読むので作らない。
-- 一時停止: `highway=stop`の点（区間の終わりへの当て方は`batch/derive_traffic_regulations.py`）。
 
 タグの値は、前後の空白を落とした小文字で受け取る（読む側が道の向きの引き当てと同じ比べ方にそろえて渡す）。
 

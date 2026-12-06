@@ -107,7 +107,7 @@ STOP_EVENT_KINDS: tuple[StopEventKind, ...] = (
         "信号のある交差点（と横断歩道の信号）を通るたびに、どう通っても失う時間（止まる前後の減速と加速を含む）。止まる割合は"
         "赤の割合。"),
     StopEventKind("stop", "crossing", "横断歩道(信号なし)", False, "歩行者に譲って止まったときの待ち。"),
-    StopEventKind("stop", "stop", "一時停止", False, "一時停止の規制で、交差点へ入る前に止まる時間。"),
+    StopEventKind("stop", "stop", "一時停止・徐行", False, "標識・標示で止まる（減速する）時間。"),
     StopEventKind("stop", "level_crossing", "踏切", False,
                   "踏切の直前で止まって（道路交通法第33条）、遮断機が上がるまで待つ時間。"),
     StopEventKind("stop", "barrier", "車止め・減速構造", True, "ボラード等で減速して失う時間（止まらず減速する出来事）。"),
