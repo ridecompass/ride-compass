@@ -123,7 +123,7 @@ export const mapDisplay = {
     },
     {
       "id": "regulationReference",
-      "label": "警察の交通規制（参考記録）",
+      "label": "規制の参考記録",
       "dataSource": "regulation_reference",
       "category": "roadCondition",
       "dataNature": "raw",

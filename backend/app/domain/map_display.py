@@ -431,7 +431,7 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         _REFERENCE_DATA_SOURCE,
         "roadCondition",
         initially_shown=False,
-        label="警察の交通規制（参考記録）",
+        label="規制の参考記録",
         description=("警察の交通規制の台帳（JARTIC の配布）に載る、自転車にも効く規制の参考記録です。ルートと所要時間には使っていません",),
     ),
     "elevation": MapLayerSpec(
