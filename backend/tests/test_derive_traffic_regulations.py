@@ -183,9 +183,11 @@ def _across(way_id: int) -> LineString:
 OUTSIDE = LineString([(139.0, 35.0), (139.001, 35.0)])
 #: 当たりの行のうち、JARTIC の規制の行だけを選ぶ条件。
 _JARTIC = " AND regulation_id IN (SELECT regulation_id FROM traffic_regulations WHERE source = 'jartic')"
-#: OSM のタグから規制を作る道。私道・平日の朝だけの通行止め（本番の書き方）・読めない時間帯つきの通行止め・一時停止の点を持つ道。
-OSM_PRIVATE, OSM_SCHOOL_ROAD, OSM_UNREADABLE, OSM_STOP_WAY = 20, 21, 22, 23
+#: OSM のタグから規制を作る道。私道・平日の朝だけの通行止め（本番の書き方）・読めない時間帯つきの通行止め・一時停止の点を持つ道と、
+#: 自転車を許す車両通行止め（規制を作らない）。
+OSM_PRIVATE, OSM_SCHOOL_ROAD, OSM_UNREADABLE, OSM_STOP_WAY, OSM_BICYCLE_OPEN = 20, 21, 22, 23, 26
 OSM_WAY_TAGS = {OSM_PRIVATE: {"highway": "residential", "access": "private"},
+                OSM_BICYCLE_OPEN: {"highway": "residential", "vehicle": "no", "bicycle": "yes"},
                 OSM_SCHOOL_ROAD: {"highway": "residential", "access:conditional": "no @ (Mo-Fr 07:30-08:30; Sa,Su,PH off)"},
                 OSM_UNREADABLE: {"highway": "residential", "access:conditional": "no @ (sunrise-sunset)"},
                 OSM_STOP_WAY: {"highway": "residential"}}
