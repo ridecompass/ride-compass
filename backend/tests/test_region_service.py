@@ -23,8 +23,8 @@ from app.infrastructure.vector_tile import ROAD_SURFACE_LAYER_NAME, encode_empty
 from app.services.region_service import RegionService
 from app.domain.material_catalog import ONEWAY
 from app.domain.road_features import ONE_WAY_ALONG, ONE_WAY_PROPERTY
-from app.domain.region import DENSE_POINT_MIN_ZOOM
-from app.domain.region import ROAD_AT_PROPERTIES, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM, tile_bounds_lonlat
+from app.domain.region import (
+    DENSE_POINT_MIN_ZOOM, ROAD_AT_PROPERTIES, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM, tile_bounds_lonlat)
 from app.domain.road_network_build import NetworkRegulations
 from app.domain.time_frames import StaleTimeFrameError
 from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
@@ -156,8 +156,31 @@ async def test_the_frames_of_the_departure_paint_a_timed_rule_only_where_it_is_a
     assert {key: values.get(ONE_WAY_PROPERTY) for key, values in by_day.items()} == {"900-0": ONE_WAY_ALONG}
 
 
+class _ReferenceReads(_TileRepository):
+    """参考の層の当たりを読む口が、点を読むかを覚えるフェイク。当たりは無い。"""
+
+    def __init__(self):
+        super().__init__(b"")
+        self.points: list[bool] = []
+
+    async def get_reference_regulations(self, bbox, *, points):
+        self.points.append(points)
+        return [], {}
+
+
+async def test_the_reference_tile_reads_its_marks_only_at_the_zoom_dense_points_are_drawn():
+    """参考の層のタイルは、一時停止と曲がる所の点を、密な点を描くズームのタイルでだけ読む（引いたタイルは縞・帯の区間だけ）。"""
+    repository = _ReferenceReads()
+    service = RegionService(repository=repository)
+
+    for z in (DENSE_POINT_MIN_ZOOM - 1, DENSE_POINT_MIN_ZOOM):
+        await service.get_regulation_reference_tile(z, X << (z - Z), Y << (z - Z))
+
+    assert repository.points == [False, True]
+
+
 def _daytime_turn_network():
-    """寄せた縮尺のタイル（`Z/X/Y`の中の`DENSE_POINT_MIN_ZOOM`のタイル。座標と一緒に返す）の中の十字路で、南から入って左右へ
+    """寄せた縮尺のタイル（`Z/X/Y`の中の`domain/region.py: DENSE_POINT_MIN_ZOOM`のタイル。座標と一緒に返す）の中の十字路で、南から入って左右へ
     曲がるのを、昼（8〜20時）だけ自転車も対象の規制1件で禁じた道路網。"""
     x, y = X << (DENSE_POINT_MIN_ZOOM - Z), Y << (DENSE_POINT_MIN_ZOOM - Z)
     bounds = tile_bounds_lonlat(DENSE_POINT_MIN_ZOOM, x, y)

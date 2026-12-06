@@ -371,7 +371,7 @@ async def test_the_reference_layer_reads_jartic_hits_in_the_shapes_it_draws(deri
         [], (RegulationPlace.EDGE, None, LineString(_road(ALONG)), "cycleway"),
         (RegulationPlace.EDGE_END, False, Point(JUNCTION), "cycleway"),
         [RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)],
-        sorted(key for key, (place, *_) in shapes.items() if place is RegulationPlace.EDGE))
+        sorted((hit.regulation_id, hit.osm_way_id) for hit in hits if hit.place is RegulationPlace.EDGE))
 
 
 async def test_osm_tags_become_regulations_on_the_edges_they_bind(derived, derive_logs):

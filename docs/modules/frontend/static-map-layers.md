@@ -17,7 +17,7 @@
 |---|---|
 | `lib/mapDisplay/roadTracks.ts` | 道の線の層（画面の設定が配る`road_classes.map_layers`）の凡例の行（区分・その他／該当なし・データなし）と、道の区分が入る行（`lib/mapDisplay/roadTracks.ts: roadTrackRowOf`）。地図の線・地図の凡例・道のりのグラフの帯が同じ行を読むので、同じ道が地図と帯で同じ色・呼び名になる |
 | `features/map/scene/groups/roadLines.ts` | 道路の線（例: 路面の種類・トンネル・自転車レーン）を、路面タイルに焼いた層の値と`roadTracks.ts`の行から式へ組んだ配色と、道路タブを地図で見ている間に道路タブの段を道に塗る線（下記「道路タブの段」）と、詳細を見ている1本の強調。**線レイヤーで分類を運ぶのは色だけで、太さは情報を持たず、線種が運ぶのは値が無いこと（タグが無い道＝「データなし」の破線）だけ**——1本の線へ複数の分類を載せると、色の意味が他方のON/OFFで入れ替わる。同時表示は横へ平行に割り付けて分ける |
-| `features/map/scene/groups/regulationReference.ts` | 層「警察の交通規制（参考記録）」。参考の層のタイル（`/api/region/regulation-reference-tiles`）を、ルートが守る規制の層と同じ縞（通れない道）・帯（一方通行の通れる向き）の模様（`layers/legalRestrictionPatterns.ts`）を別の色で、背景の地図が描く道の縁の外（区間の向きの左）へずらして描き、一時停止は塗った丸・曲がる所は白抜きの丸で、密な点なので寄せた縮尺（`DENSE_POINT_MIN_ZOOM`）から描く。時間を決めた規制も時刻によらず描き、押すと条件の文の小窓を開く。細い帯と印は押しにくいので、透明の太い線と大きな丸を当たりに重ねる。出典はこの層のソースに付け、層を出している間だけ出る。凡例の見本の塗りもここが持つ |
+| `features/map/scene/groups/regulationReference.ts` | 層「警察の交通規制（参考記録）」。参考の層のタイル（`/api/region/regulation-reference-tiles`）を、ルートが守る規制の層と同じ縞（通れない道）・帯（一方通行の通れる向き）の模様（`layers/legalRestrictionPatterns.ts`）を別の色で、背景の地図が描く道の縁の外（区間の向きの左）へずらして描き、一時停止は塗った丸・曲がる所は白抜きの丸で、密な点なので寄せた縮尺（`features/map/regionApi.ts: DENSE_POINT_MIN_ZOOM`）から描く。時間を決めた規制も時刻によらず描き、押すと条件の文の小窓を開く。細い帯と印は押しにくいので、透明の太い線と大きな丸を当たりに重ねる。出典はこの層のソースに付け、層を出している間だけ出る。凡例の見本の塗りもここが持つ |
 | `lib/mapDisplay/pointLayers.ts` | 点で描く属性（`lib/mapDisplay/pointLayers.ts: POINT_LAYERS`）と、点の値が入る行（`lib/mapDisplay/pointLayers.ts: pointCategoryOf`）・大きさの軸と行の半径・点の名前（`lib/mapDisplay/pointLayers.ts: pointPlaceName`）・束ねた代表点の中の名前のある点（`lib/mapDisplay/pointLayers.ts: pointMembers`）。地図の点・地図の凡例・点のポップアップ・道のりのグラフの印が同じ宣言を読むので、同じ点が地図とグラフで同じ色・呼び名になる |
 | `features/map/scene/groups/points.ts` | 停止要因POI・補給休憩POI・事故・立ち寄り先の分類・配色・点の絵と枠・描き始める縮尺と積む順・束ねた点の数の文字と、同じタイルを分け合う条件・ルートの近くだけに絞る条件（下記「ルートの近くの点」） |
 | `features/map/scene/groups/pointBasemapPois.ts` | 点の層の行が出ている間に基礎地図から隠す店・施設の種類 |
@@ -303,7 +303,7 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 （`features/map/scene/groups/roadLines.ts`・絵は`features/map/layers/legalRestrictionPatterns.ts`）。路面タイルが焼く曲がる所の禁止の標識の点
 （`mapDisplay.legalRestriction.turnSignProperty`の通れる向きの組と、`turnSignBearingProperty`の入る向き）には、組ごとの青い丸に白い矢印の絵（組の全部と通れる向きは`turnSignValues`から作る）を、入る向きに
 合わせて回し、交差点の手前の左へずらして置く（ずらしは絵と一緒に回る。寸法は宣言の`turnSignSizePx`・`turnSignSetbackPx`）。標識は密な点なので、寄せた縮尺
-（`DENSE_POINT_MIN_ZOOM`）からだけ描く。道の線の層・レンズの線より上の段
+（`features/map/regionApi.ts: DENSE_POINT_MIN_ZOOM`）からだけ描く。道の線の層・レンズの線より上の段
 （`restriction`）に描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。凡例は絞り込める行で、いつも通れない道の縞の行・交通規制の種類ごとの行（`mapDisplay.legalRestriction.regulationKinds`）を
 並べる（`scene/legends.ts: legalRestrictionLegendAxis`）。種類の行の名前は種類の宣言が持ち、見本と説明は種類を描く絵（縞・一方通行の帯・
 曲がる所の標識。どれで描くかは種類の宣言の`mark`）が持つ。見本は地図と同じ色と形の模様を見本の高さへ縮めて繰り返す

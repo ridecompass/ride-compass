@@ -155,7 +155,7 @@ class RegionService:
         )
 
     async def get_regulation_reference_tile(self, z: int, x: int, y: int) -> bytes:
-        """地図の参考の層（警察の台帳の交通規制）のタイル。一時停止と曲がる所の点は、密な点を載せるズーム（`draws_dense_points`）だけに載せる。"""
+        """地図の参考の層（警察の台帳の交通規制）のタイル。一時停止と曲がる所の点は、密な点を載せるズーム（`domain/region.py: draws_dense_points`）だけに載せる。"""
 
         async def read_tile(z: int, x: int, y: int, bbox: BoundingBox) -> bytes | None:
             hits, slots = await self._repository.get_reference_regulations(bbox, points=draws_dense_points(z))

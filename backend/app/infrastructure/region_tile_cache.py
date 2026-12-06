@@ -14,9 +14,8 @@ from collections.abc import Awaitable, Callable, Mapping
 from types import MappingProxyType
 
 from app.domain import hard_filters, regulation_reference, road_features, timed_regulations, traffic_regulation, turn_signs
-from app.domain.region import DENSE_POINT_MIN_ZOOM
 from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES
-from app.domain.region import ROAD_SURFACE_TILE_HIGHWAYS
+from app.domain.region import DENSE_POINT_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS, draws_dense_points
 from app.domain.registry import TileKind
 from app.domain.road_classes import class_columns, layer_columns
 from app.domain.road_conditions import conditions_match
@@ -50,13 +49,14 @@ LANDCOVER_TILE_KIND = "landcover"
 MVT_TILE_GENERATIONS: Mapping[TileKind, str] = MappingProxyType({
     "road_surface": shape_digest(ROAD_SURFACE_TILE_SHAPE, NETWORK_SHAPE, PROHIBITED_RULES, DIRECTED_PROHIBITED_RULES, dict(ROAD_SURFACE_TILE_HIGHWAYS),
         DENSE_POINT_MIN_ZOOM, *(inspect.getsource(code) for code in (
-            road_features, timed_regulations, traffic_regulation, hard_filters, turn_signs, turn_deg, to_degrees, edge_key,
+            road_features, timed_regulations, traffic_regulation, hard_filters, turn_signs, draws_dense_points, turn_deg,
+            to_degrees, edge_key,
             range_positions, rows_in_bbox, positions_in, class_columns, layer_columns, conditions_match, ColumnsOrEmpty,
             blocked_one_way, key_row_ranges, key_rows, *(RoadNetwork.__dict__[name].func for name in (
                 "edge_first_rows", "turn_hit_rows"))))),
-    # 参考の層は、焼くSQLと、当たりを読むSQLと、点を載せるズームと、当たりから描くフィーチャーと文を作るコードの全文。
+    # 参考の層は、焼くSQLと、当たりを読むSQLと、点を載せるズームとその判断と、当たりから描くフィーチャーと文を作るコードの全文。
     "regulation_reference": shape_digest(ROAD_SURFACE_TILE_SHAPE, REGULATION_REFERENCE_HITS_SQL, DENSE_POINT_MIN_ZOOM, *(
-        inspect.getsource(code) for code in (regulation_reference, traffic_regulation))),
+        inspect.getsource(code) for code in (regulation_reference, traffic_regulation, draws_dense_points))),
     **{layer.name: layer.shape for layer in POINT_TILE_LAYERS.values()},
 })
 
