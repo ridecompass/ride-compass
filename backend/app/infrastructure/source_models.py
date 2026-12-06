@@ -463,9 +463,9 @@ REGULATION_KIND_CODES: dict[str, RegulationKind] = {
 REGULATION_SHAPE_CODES: dict[str, RegulationShape] = {
     "1": RegulationShape.POINT, "2": RegulationShape.LINE, "3": RegulationShape.AREA}
 
-#: 交差点の手前の点の規制（曲がる所・一時停止）が持つ座標の列。中立の名前 → 配布の列の名前。進入方向の点は、配布によって規制地点の
-#: 先・手前・重なる点のどれでも書かれる。指定する方向は通れる退出方向の点の並び（点ごとに別々の向きで、順序に定めは無い）。
-JARTIC_TURN_COORDINATES = {"approach": "進入方向(座標)", "exits": "指定する方向(座標)"}
+#: 交差点の手前の点の規制（曲がる所・一時停止）の進入方向の座標の列。進入方向の点は、配布によって規制地点の先・手前・重なる点の
+#: どれでも書かれる。
+_APPROACH_COLUMN = "進入方向(座標)"
 
 
 def jartic_points(text: str) -> list[tuple[float, float]]:
@@ -476,7 +476,7 @@ def jartic_points(text: str) -> list[tuple[float, float]]:
 def jartic_approach_wkb(attrs: dict[str, str]) -> bytes | None:
     """配布の行`attrs`の進入方向の点の集まり（WKB。生データの`payload`に置き、段が形として読む）。点が無ければ値が無い。
     読めない座標は`ValueError`。"""
-    points = jartic_points(attrs.get(JARTIC_TURN_COORDINATES["approach"]) or "")
+    points = jartic_points(attrs.get(_APPROACH_COLUMN) or "")
     return shapely.to_wkb(MultiPoint(points)) if points else None
 
 
