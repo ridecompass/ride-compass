@@ -91,6 +91,26 @@ class NodePositions:
         return fresh
 
 
+class _PositionBatch:
+    """読んだノードの位置を`NODE_CHUNK`件まで溜め、溜まるたびに`NodePositions.keep`へ渡す（溜める配列のメモリを抑える）。"""
+
+    def __init__(self, positions: NodePositions):
+        self._positions = positions
+        self._ids, self._xs, self._ys = array("q"), array("i"), array("i")
+
+    def add(self, node_id: int, location) -> None:
+        self._ids.append(node_id)
+        self._xs.append(location.x)
+        self._ys.append(location.y)
+        if len(self._ids) >= NODE_CHUNK:
+            self.flush()
+
+    def flush(self) -> None:
+        self._positions.keep(np.frombuffer(self._ids, dtype=np.int64), np.frombuffer(self._xs, dtype=np.int32),
+                             np.frombuffer(self._ys, dtype=np.int32))
+        del self._ids[:], self._xs[:], self._ys[:]
+
+
 def _tags(entity) -> dict[str, str]:
     return {t.k: t.v for t in entity.tags}
 
@@ -117,13 +137,7 @@ def stream_ways(
     """
     path = str(pbf_path)
     positions = NodePositions(_referenced_node_ids(path, tag_filter))
-    ids, xs, ys = array("q"), array("i"), array("i")
-
-    def flush() -> None:
-        positions.keep(np.frombuffer(ids, dtype=np.int64), np.frombuffer(xs, dtype=np.int32),
-                       np.frombuffer(ys, dtype=np.int32))
-        del ids[:], xs[:], ys[:]
-
+    batch = _PositionBatch(positions)
     nodes_done = False
     for entity in osmium.FileProcessor(path, osmium.osm.NODE | osmium.osm.WAY):
         if isinstance(entity, osmium.osm.Node):
@@ -132,11 +146,7 @@ def stream_ways(
             location = entity.location
             if not location.valid():
                 continue
-            ids.append(entity.id)
-            xs.append(location.x)
-            ys.append(location.y)
-            if len(ids) >= NODE_CHUNK:
-                flush()
+            batch.add(entity.id, location)
             # タグ無しnode（大多数の形状点）はタグ辞書の構築自体を省略する。
             if node_sink is not None and entity.tags:
                 node_sink({"id": entity.id, "tags": _tags(entity), "lat": location.lat, "lon": location.lon},
@@ -145,11 +155,11 @@ def stream_ways(
         if not isinstance(entity, osmium.osm.Way):
             continue
         if not nodes_done:
-            flush()
+            batch.flush()
             nodes_done = True
         tags = _tags(entity)
         if not tag_filter(tags):
             continue
         sink({"id": entity.id, "tags": tags, "nodes": [n.ref for n in entity.nodes]}, positions)
     if not nodes_done:
-        flush()
+        batch.flush()
