@@ -465,7 +465,7 @@ def jartic_points(text: str) -> list[tuple[float, float]]:
 
 
 def _jartic_points_sql(column: str) -> str:
-    """配布の座標の列`column`の点の集まり（`jartic_points`の SQL の版）。"""
+    """配布の座標の列`column`（書式は`jartic_points`）の点の集まり。経度と緯度の2つがそろわない点は持たない。"""
     return ("ST_SetSRID(ST_Collect(ARRAY(SELECT ST_MakePoint(xy[1]::float8, xy[2]::float8)"
             f" FROM unnest(string_to_array({_jartic_text(column)}, ';')) p,"
             r" regexp_split_to_array(btrim(p), '\s+') xy WHERE btrim(p) <> '')), 4326)")
@@ -528,7 +528,7 @@ _DORMANT_CLOSURE_SQL = " AND ".join([
 #: `travel_along`は向きを持つ規制の走れる向きが線の点の並びの向きか（逆なら偽、別コードが読めなければ値が無い）、`slots`は条件の組の
 #: jsonb の配列（組ごとに`_JARTIC_SLOT_COLUMNS`と`_JARTIC_VEHICLE_COLUMNS`の名前の欄を持ち、空の欄は空文字列。
 #: `regulation_slots`が値へ読み替える）、`approach`は交差点の手前の点の規制（曲がる所・一時停止）の進入方向の点の集まり（`JARTIC_TURN_COORDINATES`の
-#: 列を`jartic_points`と同じに読む。点が無ければ値が無い）。配布の CSV の列の名前はここだけが名指す。
+#: 列の点。点が無ければ値が無い）。配布の CSV の列の名前はここだけが名指す。
 #: 普段は効かない通行止めの書き方（`_DORMANT_CLOSURE_SQL`）の規制は出さない。
 JARTIC_REGULATIONS_SOURCE_SQL = (
     "(SELECT natural_key AS regulation_id, attrs->>'共通規制種別コード' AS kind,"

@@ -16,10 +16,10 @@
   （同じ向きか逆向きの、較正値の向きの差の中）区間へ当てる——線を横切るだけの区間と、長い線の端が交差点の先へ少しはみ出しただけの
   区間には当てない。向きを持つ規制（一方通行）は、線の走れる向き（`source_models.py: JARTIC_REGULATIONS_SOURCE_SQL`の
   `travel_along`）に区間を物理の通行方向（`way_directions.direction`）で走れる区間にだけ当て、走れる向きの逆に効く。走れる向きの
-  読めない線は当てない。
+  読めない線は当てない。区間の向かいの線の点に一番近い道が道路網の外の道なら、その区間には当てない（下の点の規制と同じ）。
 - **当てる区間が段の違う別の道へ重なって分かれた線は当てない**——配布の線は段（高架・地上・地下）を持たず、首都高の高架とその下の
-  一般道のように真上・真下に重なる道の両方に掛かる。当てる区間に、橋かトンネルの区間と、端を分け合わない別の道（名前か、両方に名前が
-  無ければ路線番号で比べる）の地面の区間があり、地面の区間の長さの割合以上が橋かトンネルの区間から探す半径の中にあれば、どちらの段の
+  一般道のように真上・真下に重なる道の両方に掛かる。当てる区間に、橋かトンネルの区間と、当てる区間どうしでつながらない別の道（名前か、
+  両方に名前が無ければ路線番号で比べる）の地面の区間があり、地面の区間の長さの割合以上が橋かトンネルの区間から探す半径の中にあれば、どちらの段の
   規制か決められない。
 - **面の規制**は、区間の長さのうち割合以上が面の中にある区間へ当てる。
 - **点の規制と、交差点の手前の点の規制（曲がる所・区間の終わり）**は、規制地点から探す半径の中で一番近い区間へ当てる。一番近い道が
@@ -43,6 +43,7 @@ from app.domain.geo import bearing_sql, degrees_covering_m
 from app.domain.material_sql import IS_BRIDGE_SQL, IS_TUNNEL_SQL
 from app.domain.osm_regulations import READ_KEYS, way_regulations
 from app.domain.traffic import DIRECTION_BACKWARD, INTERSECTION_DEGREE_THRESHOLD, highway_rank_sql, one_way_sql
+from app.domain.tuning import REGULATION_BEARING_TOLERANCE_ID, require_tuning
 from app.domain.traffic_regulation import (
     REGULATION_SPECS,
     SLOT_FIELDS,
@@ -75,6 +76,14 @@ _POINT_NEAR_M = 5.0
 #: `ST_Subdivide`で小さな片に切ってから区間と重ねる。
 _BAND_PIECE_VERTICES = 32
 
+
+
+def _off_network_nearer_sql(point: str, distance: str, box: str) -> str:
+    """点`point`から道路網の区間までの距離`distance`より近い、道路網の外の道があるか（`box`は前置フィルタの度の幅）。"""
+    return (f"EXISTS (SELECT FROM {OFF_NETWORK_WAYS_SQL} w WHERE ST_DWithin(w.geom, {point}, {box})"
+            f" AND ST_Distance(w.geom::geography, ({point})::geography) < {distance})")
+
+
 #: JARTIC の規制と、種類の当たる場所・向きを持つか・配布の形。
 _JARTIC = f"""traffic_regulations t JOIN traffic_regulation_kinds k USING (kind) JOIN {JARTIC_REGULATIONS_SOURCE_SQL} j USING (regulation_id)
   WHERE t.source = '{RegulationSource.JARTIC.value}'"""
@@ -82,9 +91,11 @@ _INSERT_HITS = "INSERT INTO edge_traffic_regulations (osm_way_id, segment_index,
 
 #: 線の規制の当たり。`$1`は探す半径（m）、`$2`は長さの割合、`$3`は向きの差（度）、`$4`は`$1`を覆う度の幅（前置フィルタ）。
 #: `turn_deg`は区間の向きから見た線のそばの向き（0〜360度。線のそばの向きは、区間の両端を線へ落とした2点を、線の頭に近い方から
-#: 見た向き）で、`forward`は向きを持つ規制の効く向き（走れる向きが区間の形の向きの逆なら真）。
+#: 見た向き）で、`facing`は区間の向かいの線の点（区間の両端を線へ落とした2点の中ほど）、`forward`は向きを持つ規制の効く向き
+#: （走れる向きが区間の形の向きの逆なら真）。段で分かれたかは、橋かトンネルの区間`a`と地面の区間`b`の組ごとに、`a`の端から規制の
+#: 当てる区間を辿って`b`の端へ着くか（`walk`）で見る。
 _LINE_HITS_SQL = f"""{_INSERT_HITS}
-WITH s AS MATERIALIZED (
+WITH RECURSIVE s AS MATERIALIZED (
   SELECT t.regulation_id, t.kind, k.place, k.directed, ST_Length(j.geom::geography) AS line_m,
          CASE WHEN k.directed AND NOT j.travel_along THEN ST_Reverse(j.geom) ELSE j.geom END AS line,
          ST_Buffer(j.geom::geography, $1::float8)::geometry AS band
@@ -96,7 +107,7 @@ covered AS (
   FROM pieces p JOIN road_edges e ON ST_Intersects(e.geom, p.piece) GROUP BY 1, 2, 3),
 turned AS (
   SELECT s.regulation_id, s.kind, s.place, s.directed, e.osm_way_id, e.segment_index, e.from_node_id, e.to_node_id, e.geom,
-         e.distance_m, d.direction,
+         e.distance_m, d.direction, ST_LineInterpolatePoint(s.line, (f.a + f.b) / 2) AS facing,
          (({bearing_sql("ST_LineInterpolatePoint(s.line, least(f.a, f.b))", "ST_LineInterpolatePoint(s.line, greatest(f.a, f.b))")}
            - {bearing_sql("ST_StartPoint(e.geom)", "ST_EndPoint(e.geom)")})::numeric % 360 + 360) % 360 AS turn_deg
   FROM covered c JOIN s USING (regulation_id) JOIN road_edges e USING (osm_way_id, segment_index) JOIN way_directions d USING (osm_way_id)
@@ -108,14 +119,23 @@ h AS MATERIALIZED (
         WHERE (least(t.turn_deg, 360 - t.turn_deg) < $3 OR abs(t.turn_deg - 180) < $3)) x
   LEFT JOIN LATERAL {ways_lookup_sql("x.osm_way_id")} w ON true
   -- 向きを持つ規制は、物理で片向きの道では走れる向きに走れる区間にだけ当てる。
-  WHERE NOT (x.directed AND {one_way_sql("x.direction")} AND (x.direction = '{DIRECTION_BACKWARD}') <> x.forward)),
-stacked AS (
-  SELECT DISTINCT a.regulation_id
+  WHERE NOT (x.directed AND {one_way_sql("x.direction")} AND (x.direction = '{DIRECTION_BACKWARD}') <> x.forward)
+    AND NOT {_off_network_nearer_sql("x.facing", "ST_Distance(x.geom::geography, x.facing::geography)", "$4")}),
+pairs AS MATERIALIZED (
+  SELECT row_number() OVER () AS pair, a.regulation_id, ARRAY[a.from_node_id, a.to_node_id] AS a_ends,
+         ARRAY[b.from_node_id, b.to_node_id] AS b_ends
   FROM h a JOIN h b ON b.regulation_id = a.regulation_id AND ST_DWithin(b.geom, a.geom, $4)
   WHERE a.raised AND NOT b.raised
-    AND a.from_node_id NOT IN (b.from_node_id, b.to_node_id) AND a.to_node_id NOT IN (b.from_node_id, b.to_node_id)
     AND NOT coalesce(CASE WHEN a.name IS NULL AND b.name IS NULL THEN a.ref = b.ref ELSE a.name = b.name END, false)
-    AND ST_Length(ST_Intersection(b.geom, ST_Buffer(a.geom::geography, $1::float8)::geometry)::geography) >= $2 * b.distance_m)
+    AND ST_Length(ST_Intersection(b.geom, ST_Buffer(a.geom::geography, $1::float8)::geometry)::geography) >= $2 * b.distance_m),
+walk (pair, node) AS (
+  SELECT pair, unnest(a_ends) FROM pairs
+  UNION
+  SELECT w.pair, CASE x.from_node_id WHEN w.node THEN x.to_node_id ELSE x.from_node_id END
+  FROM walk w JOIN pairs p USING (pair) JOIN h x ON x.regulation_id = p.regulation_id AND w.node IN (x.from_node_id, x.to_node_id)),
+stacked AS (
+  SELECT DISTINCT p.regulation_id FROM pairs p
+  WHERE NOT EXISTS (SELECT FROM walk w WHERE w.pair = p.pair AND w.node = ANY(p.b_ends)))
 SELECT osm_way_id, segment_index, regulation_id, kind, place, forward FROM h WHERE regulation_id NOT IN (SELECT regulation_id FROM stacked)
 """
 
@@ -158,9 +178,7 @@ SELECT DISTINCT n.osm_way_id, n.segment_index, n.regulation_id, n.kind, n.place,
        CASE WHEN n.directed THEN ST_Distance(ST_EndPoint(n.geom)::geography, n.p::geography)
                                  < ST_Distance(ST_StartPoint(n.geom)::geography, n.p::geography) END
 FROM near n
-WHERE n.distance <= $1
-  AND NOT EXISTS (SELECT FROM {OFF_NETWORK_WAYS_SQL} w
-                  WHERE ST_DWithin(w.geom, n.q, $2) AND ST_Distance(w.geom::geography, n.q::geography) < n.distance)
+WHERE n.distance <= $1 AND NOT {_off_network_nearer_sql("n.q", "n.distance", "$2")}
 """
 
 #: 当たりの無い JARTIC の規制の数。
@@ -296,6 +314,8 @@ async def _write_osm(conn: asyncpg.Connection) -> tuple[Counter[str], int, int]:
 async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m: float, bearing_tolerance_deg: float) -> None:
     """JARTIC の規制を、探す半径`match_radius_m`・長さの割合`edge_share`・向きの差`bearing_tolerance_deg`で区間へ当てる
     （当て方はモジュールの説明）。"""
+    require_tuning({REGULATION_BEARING_TOLERANCE_ID: bearing_tolerance_deg}, 0 < bearing_tolerance_deg < 90,
+                   "0より大きく90より小さい（90以上では線を横切る区間にも当たり、向きが決まらない）")
     started = time.perf_counter()
     read = await conn.fetch(_READ_SQL, list(REGULATION_KIND_CODES))
     # 宣言の形に無い規制（宣言を変える前の取込が採った形）は当てない。当てると、種類の表に無い場所・向きの当たりができる。

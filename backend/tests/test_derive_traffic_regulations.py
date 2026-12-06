@@ -1,13 +1,13 @@
 """交通規制の派生（`derive_traffic_regulations.derive`）が、規制を区間へ当てた値。
 
 見るのは、線に沿う区間（折れた線なら区間に沿う所。区間の途中だけの短い線も）と面の中の区間に当たり、規制を横切るだけの区間
-（短い区間も）・長い線の端が少しはみ出しただけの隣の区間には当たらず、上下線の両側が帯に入れば両側に当たること、1つの区間に2つの
+（短い区間も）・長い線の端が少しはみ出しただけの隣の区間・道路網の外の道（歩道）の上の線の近くの道には当たらず、上下線の両側が帯に入れば両側に当たること、1つの区間に2つの
 規制が当たれば両方を持つこと、普段は効かない通行止めの書き方を当てないこと、
 一方通行が走れる向きに沿って片向きに当たり（指定と禁止の書き分け・群馬の逆の読み方も）、物理で走れない上下線の反対側へは当たらないこと、
 交差点の手前の点の規制（曲がる所・一時停止）が規制地点に一番近い区間の、規制地点に近い端へ向かう向きに当たり、規制地点が交差点中央部
 なら進入方向の点に一番近い区間に当たること、
 点の規制が規制地点に一番近い区間に当たり、道路網の外の道の方が近い点は当たらないこと、
-高架とその下のつながらない別の道へ重なって分かれた線は当てないこと、
+高架とその下のつながらない別の道へ重なって分かれた線は当てず、当てる区間でつながれば当てること、
 規制の条件の組を畳まずに持つこと、地図の参考の層が JARTIC の当たりを描く形（区間の線か、止まる区間の端の点）と組で読むこと。
 
 ここで見ないもの:
@@ -47,12 +47,14 @@ OFFSET = 0.000045
 CARRIAGEWAY_GAP = 0.000045
 (ALONG, INSIDE, CROSSED, APART, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
  ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE) = range(1, 16)
-#: 道`BESIDE_FOOTWAY`の南に平行に走る、道路網に入れない道（自転車の札の無い歩道）の id と、道からの間隔（緯度の差。約22m）と、
-#: 道と歩道の間の、探す半径の中に道がありながら歩道の方が近い所（道から約14m）。
-FOOTWAY, FOOTWAY_GAP, BY_FOOTWAY = 1200, 0.0002, 0.000126
+#: 道`BESIDE_FOOTWAY`の南に平行に走る、道路網に入れない道（自転車の札の無い歩道）の id と、道からの間隔（緯度の差。約12m。
+#: 探す半径の中）と、道と歩道の間の、歩道の方が近い所（道から約8m）。
+FOOTWAY, FOOTWAY_GAP, BY_FOOTWAY = 1200, 0.000108, 0.000072
 #: 地面の道と、その東の端で南へ折れる道と、地面の道の東の半分の真上（北へ約6m）から東へ道の長さの2倍先まで続く、つながらない
 #: 別の道の高架。
 STACK_GROUND, STACK_SOUTH, STACK_BRIDGE, STACK_GAP = 24, 36, 35, 0.000054
+#: 地面の道と、その西の端から斜めに上がる坂と、坂の上から地面の道の東の半分の真上を東へ続く高架（地面の道と坂でつながる）。
+JOINED_GROUND, JOINED_RAMP, JOINED_BRIDGE = 40, 41, 42
 #: 線を道から離す幅（緯度の差。約2m）。
 NEAR = 0.000018
 #: 線が隣の区間へはみ出す長さ（経度の差。約5m）。
@@ -103,6 +105,10 @@ def _road(way_id: int) -> tuple[tuple[float, float], tuple[float, float]]:
     if way_id == STACK_BRIDGE:
         (lon0, lat), _ = _road(STACK_GROUND)
         return (lon0 + LENGTH / 2, lat + STACK_GAP), (lon0 + 3 * LENGTH, lat + STACK_GAP)
+    if way_id in (JOINED_RAMP, JOINED_BRIDGE):
+        (lon0, lat), _ = _road(JOINED_GROUND)
+        top = (lon0 + LENGTH / 2, lat + STACK_GAP)
+        return ((lon0, lat), top) if way_id == JOINED_RAMP else (top, (lon0 + 3 * LENGTH, lat + STACK_GAP))
     if way_id == STACK_SOUTH:
         _, (lon1, lat) = _road(STACK_GROUND)
         return (lon1, lat), (lon1, lat - LENGTH)
@@ -215,6 +221,12 @@ async def derived(derive_conn, derive_logs):
                           way_record(STACK_SOUTH, _road(STACK_SOUTH), [STACK_GROUND * 10 + 1, STACK_SOUTH * 10 + 1],
                                      {"highway": "residential"}),
                           way_record(STACK_BRIDGE, _road(STACK_BRIDGE), [STACK_BRIDGE * 10, STACK_BRIDGE * 10 + 1],
+                                     {"highway": "primary", "name": "高架の道", "bridge": "yes", "layer": "1"}),
+                          way_record(JOINED_GROUND, _road(JOINED_GROUND), [JOINED_GROUND * 10, JOINED_GROUND * 10 + 1],
+                                     {"highway": "primary", "name": "下の道"}),
+                          way_record(JOINED_RAMP, _road(JOINED_RAMP), [JOINED_GROUND * 10, JOINED_BRIDGE * 10],
+                                     {"highway": "primary_link"}),
+                          way_record(JOINED_BRIDGE, _road(JOINED_BRIDGE), [JOINED_BRIDGE * 10, JOINED_BRIDGE * 10 + 1],
                                      {"highway": "primary", "name": "高架の道", "bridge": "yes", "layer": "1"})]
         + [way_record(w, _turn_arm(w), [JUNCTION_NODE, JUNCTION_NODE + w]) for w in (TURN_SOUTH, TURN_NORTH, TURN_EAST, TURN_WEST)]
         + [way_record(w, _road(w), [w * 10, w * 10 + 1], tags) for w, tags in OSM_WAY_TAGS.items() if w != OSM_STOP_WAY]
@@ -255,8 +267,13 @@ async def derived(derive_conn, derive_logs):
         # 区間の長さの割合には届かないが、線の全部が区間の途中に乗る短い規制。
         _regulation("middle", _along(MIDDLE, 0.4, 0.4 + TUNING[REGULATION_EDGE_SHARE_ID] * 0.4)),
         _regulation("spill", _along(SPILL, beyond=SPILL_OVER)),
+        # 歩道の上の歩行者用道路。探す半径の帯に道路網の道があっても、線の点に一番近いのは歩道なので、そこへは当てない。
+        _regulation("on_footway", LineString(_footway())),
         # 地面の道と、その真上を並走する別の道の高架へ分かれて写る線。どちらの段の規制か決まらないので写さない。
         _regulation("stacked", _stacked()),
+        # 坂を上って高架を東へ続く線。下の道にも重なるが、当てる区間（坂）で高架とつながるので、全部に当てる。
+        _regulation("joined", LineString([(lon - NEAR, lat - NEAR) for lon, lat in _road(JOINED_RAMP)]
+                                         + [(_road(JOINED_BRIDGE)[1][0], _road(JOINED_BRIDGE)[1][1] - NEAR)])),
         # 十字路の南の道の上の左折のみ。
         _turn("turn_left_only", (JUNCTION[0] - EXIT_WEST, JUNCTION[1])),
         # 十字路の一時停止。南の道の上の点、東の道の脇の点、北の道の交差点から遠い所（北の端の近く）の点と、交差点中央部の点
@@ -285,6 +302,7 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
         (ALONG, "along", None), (INSIDE, "around", None), (INSIDE, "around_timed", None), (APART, "closed", None),
         (BENT, "bent", None), (DIVIDED, "divided", None), (DIVIDED_OPPOSITE, "divided", None), (DIVIDED, "divided_one_way", False),
         (MIDDLE, "middle", None), (SPILL, "spill", None),
+        (JOINED_GROUND, "joined", None), (JOINED_RAMP, "joined", None), (JOINED_BRIDGE, "joined", None),
         (ONE_WAY_ALONG, "one_way_along", False), (ONE_WAY_AGAINST, "one_way_against", True),
         (REVERSED_PREFECTURE, "one_way_reversed", True), (DIVIDED, "crossing_point", None)])
 
