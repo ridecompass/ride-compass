@@ -70,7 +70,7 @@ export function tileOf(z: number, { latitude, longitude }: { latitude: number; l
 /** 路面タイル（MVT）の地物ごとのプロパティ。 */
 export function decodeRoadTile(
   body: Buffer,
-  layerName = regionTileConfig.road_surface.layer_name,
+  layerName = regionTileConfig.road_layers.road_surface,
 ): Record<string, unknown>[] {
   const tile = new VectorTile(new PbfReader(body));
   const layer = tile.layers[layerName];
@@ -93,7 +93,7 @@ export interface Watch {
   generated: { routes: unknown[]; no_candidates_reason: string | null }[];
 }
 
-const ROAD_TILE = /\/api\/region\/road-surface-tiles\/(\d+)\/(\d+)\/(\d+)\.pbf/;
+const ROAD_TILE = /\/api\/region\/road-tiles\/road_surface\/(\d+)\/(\d+)\/(\d+)\.pbf/;
 const LENS_TILE = /\/api\/region\/lens-tiles\/([^/]+)\/\d+\/\d+\/\d+\.pbf/;
 
 async function record(watch: Watch, response: Response): Promise<void> {

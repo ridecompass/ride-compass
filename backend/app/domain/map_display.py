@@ -89,7 +89,7 @@ _TILE_KINDS: tuple[str, ...] = tuple(
 _ROAD_LAYER_DATA_SOURCE = "road_surface"
 #: 費用の軸のレンズのレイヤーの絵の出所（`/api/region/lens-tiles`。路面タイルと同じ道の形に道ごとの材料を載せたタイル）。
 _LENS_DATA_SOURCE = "lens"
-#: 参考の層（警察の台帳の交通規制）の絵の出所（`/api/region/regulation-reference-tiles`）。
+#: 参考の層（警察の台帳の交通規制）の絵の出所（`/api/region/road-tiles/{layer}`の`regulation_reference`）。
 _REFERENCE_DATA_SOURCE = "regulation_reference"
 
 #: レイヤーの絵がどこから来るか。取得状態（読み込み中・空・失敗）の判定はここから導く。

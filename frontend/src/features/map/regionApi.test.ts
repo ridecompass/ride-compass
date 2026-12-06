@@ -23,8 +23,10 @@ import * as api from "./regionApi";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 
 describe("タイルのURL", () => {
-  it("路面のタイルは、オリジンと地図ライブラリが埋める{z}/{x}/{y}を持つ", () => {
-    expect(api.roadSurfaceTileUrl()).toBe("https://tiles.example/api/region/road-surface-tiles/{z}/{x}/{y}.pbf");
+  it("道の区間の線のタイルは、1つの配信のパスにレイヤー名と、地図ライブラリが埋める{z}/{x}/{y}を持つ", () => {
+    const [layer] = Object.keys(regionTileConfig.road_layers) as api.RoadTileLayer[];
+
+    expect(api.roadTileUrl(layer)).toBe(`https://tiles.example/api/region/road-tiles/${layer}/{z}/{x}/{y}.pbf`);
   });
 
   it("点のタイルは、1つの配信のパスにレイヤー名を持つ", () => {

@@ -1,6 +1,7 @@
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 
 from app.api.dependencies import (
     get_road_inspector_service,
@@ -36,7 +37,7 @@ from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.domain.time_frames import TimeFrameKey
 from app.services.lens_service import LensService
 from app.services.time_frame_service import TimeFrames, TimeFrameService
-from app.services.region_service import RegionService, RoadInspectorService
+from app.services.region_service import ROAD_TILE_LAYERS, RegionService, RoadInspectorService
 from app.domain.strict_model import StrictModel
 
 router = APIRouter()
@@ -48,8 +49,9 @@ router = APIRouter()
 _landcover_tile_semaphore = asyncio.Semaphore(settings.landcover_tile_max_concurrent)
 
 
-@router.get("/api/region/road-surface-tiles/{z}/{x}/{y}.pbf")
-async def region_road_surface_tile(
+@router.get("/api/region/road-tiles/{layer}/{z}/{x}/{y}.pbf")
+async def region_road_tile(
+    layer: str,
     z: RoadSurfaceTileZoom,
     x: TileIndex,
     y: TileIndex,
@@ -58,31 +60,28 @@ async def region_road_surface_tile(
     region_service: RegionService = Depends(get_region_service),
     time_frames: TimeFrameService = Depends(get_time_frame_service),
 ) -> Response:
-    """地図の道の線のタイル。出発の時刻を含む路面タイルのコマの印`frame`（`/api/region/time-frames`の`road_surface`。省くと
-    時刻で変わらない規制だけで焼く）を渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタをそのコマに効く規制で
-    焼く。今の一覧に無い印は409。"""
-    check_tile_rate_limit(request, "road-tile")
+    """道の区間の線のタイル（`services/region_service.py: ROAD_TILE_LAYERS`の名前。地図の道の線の路面タイルと、警察の台帳の
+    交通規制の参考の層）。宣言に無いレイヤーは404。ズームの型はどの層も配れる範囲で、レイヤーの一番引いたズームより手前は、型の検査と
+    同じ422で断る。レート制限のキーはレイヤーごとに分ける。
+
+    出発の時刻を含む路面タイルのコマの印`frame`（`/api/region/time-frames`の`road_surface`）は、時刻で変わる規制を焼く層
+    （`timed`）だけが読む: 渡すと、どのズームでも、規制の当たる道の区分と0次ハードフィルタをそのコマに効く規制で焼く（省くと時刻で
+    変わらない規制だけ。今の一覧に無い印は409）。読まない層へ渡すと422。
+    """
+    road_layer = ROAD_TILE_LAYERS.get(layer)
+    if road_layer is None:
+        raise HTTPException(status_code=404, detail="指定された道のレイヤーはありません。")
+    if z < road_layer.min_zoom:
+        raise RequestValidationError([{"type": "greater_than_equal", "loc": ("path", "z"), "input": z,
+                                       "msg": f"このレイヤーはズーム{road_layer.min_zoom}から配ります。"}])
+    if frame is not None and not road_layer.timed:
+        raise RequestValidationError([{"type": "extra_forbidden", "loc": ("query", "frame"), "input": frame,
+                                       "msg": "このレイヤーは時刻によらず焼くので、コマの印を受け付けません。"}])
+    check_tile_rate_limit(request, f"{layer}-tile")
     validate_tile_coords(z, x, y)
     # 上限を超えた分は429にせず待たせる。キャッシュヒットはすぐ解放するので、待ち行列を作るのはPostGIS問い合わせを伴う要求だけ。
     async with region_tile_semaphore:
-        tile = await region_service.get_road_surface_tile(z, x, y, frame, time_frames)
-    return tile_response(tile)
-
-
-@router.get("/api/region/regulation-reference-tiles/{z}/{x}/{y}.pbf")
-async def region_regulation_reference_tile(
-    z: RoadTileZoom,
-    x: TileIndex,
-    y: TileIndex,
-    request: Request,
-    region_service: RegionService = Depends(get_region_service),
-) -> Response:
-    """地図の参考の層のタイル: 警察の台帳（JARTIC）の写しの交通規制のうち、普通自転車も対象のものを、道路網の区間に当てたとおりに
-    描く。ルートと所要時間はこの規制を読まない。路面タイルと同じ歯止め・同時実行制御を使う。"""
-    check_tile_rate_limit(request, "regulation-reference-tile")
-    validate_tile_coords(z, x, y)
-    async with region_tile_semaphore:
-        tile = await region_service.get_regulation_reference_tile(z, x, y)
+        tile = await road_layer.read(region_service, road_layer, z, x, y, frame, time_frames)
     return tile_response(tile)
 
 
@@ -143,7 +142,7 @@ async def region_lens_tile(
     region_service: RegionService = Depends(get_region_service),
 ) -> Response:
     """ルートを出す前の地図がレンズ`lens_id`（総合`total`か費用の軸のid。`domain/lens_values.py`）で道を塗るタイル（MVT、レイヤー名は
-    生成物`region-tile-config.json`の`lens.layer_name`）: 路面タイル（`/api/region/road-surface-tiles`）の同じz/x/yと同じ道の形に、
+    生成物`region-tile-config.json`の`lens.layer_name`）: 路面タイル（`/api/region/road-tiles/{layer}`の`road_surface`）の同じz/x/yと同じ道の形に、
     道ごとの材料——道の向きに辿った・逆向きに辿った1kmあたりの代償の秒（辿れない向きは載せない）と道の向き——をプロパティで載せる。
     どちらの向きを塗るかは、`/api/cost-axes`のレンズの`map_lens.formula`が走行方位で選ぶ。値は出発の時刻を含むレンズのコマの印`frame`
     （`/api/region/time-frames`の`lens`。省略すると今。風。風に依るレンズで今の一覧に無い印は409）と想定速度`speed_kmh`（省略すると画面の

@@ -701,7 +701,7 @@ CSV を ZIP の中へ流し込むので、書く間に一時に使うディス�
 
 | エンドポイント | 内容 |
 |---|---|
-| `GET /api/region/road-surface-tiles/{z}/{x}/{y}.pbf` | 地図の道の線のMVTタイル（下の「路面タイルが焼くもの」） |
+| `GET /api/region/road-tiles/{layer}/{z}/{x}/{y}.pbf` | 道の区間の線のMVTタイル。`layer`は名簿（`services/region_service.py: ROAD_TILE_LAYERS`）の名前で、無ければ404: 地図の道の線の`road_surface`（下の「路面タイルが焼くもの」。コマの印`frame`を読む）と、警察の台帳の交通規制の参考の層の`regulation_reference`（時刻によらず焼き、`frame`を付けると422） |
 | `GET /api/region/point-tiles/{layer}/{z}/{x}/{y}.pbf` | 点のレイヤー（例: 停止要因・補給休憩のPOI`poi`、事故`accident`）のMVTタイル。`layer`はレジストリの名前で、無ければ404 |
 | `GET /api/region/landcover-tiles/{z}/{x}/{y}.png` | 土地被覆ラスタのPNGタイル |
 | `POST /api/region/roads-at` | 押した所に近い道のフィーチャー（近い順、上限は`domain/region.py: ROADS_AT_LIMIT`）。フィーチャーは、そのズームの路面タイルと同じ選び方の区間（`domain/road_features.py: map_edges`）の道の全区間のうち生成が通りうるもの（要求のコマの時刻に路面タイルが0次ハードフィルタの名前を焼かないもの）を、小窓が出す材料と辿れる向きと地図の線の層の値が同じ隣り合うものでつなぐ（`domain/road_features.py: map_features`・`nearest_features`）。層の値は、要求のコマの印`frame`（地図が今塗っている路面タイルのコマ。省くと時刻で変わらない規制だけ）の時刻で路面タイルと同じに求め、`layers`で返す（小窓の層の行はこれを読む。今の一覧に無い印は409）。一方通行の材料と辿れる向きも同じ時刻で求める（`domain/road_features.py: travel_rows`・`domain/road_features.py: materials_at`）。プロパティは小窓が読む列（識別子・道路名・材料）、線の形はタイルで切らない全体。生成がその道を線の順に辿れるか・逆に辿れるかを添える（`domain/road_features.py: TravelRows.directions`。上下線が分かれた道の片側は走る向きだけが真）。拾う距離は呼び手が送り、上限を`domain/region.py: ROADS_AT_MAX_RADIUS_M`が持つ。道が並ぶ所で選び直せるよう一覧で返す |

@@ -85,8 +85,8 @@ cookie（`HttpOnly`・`Secure`・`SameSite=Lax`）で持ち、画面の宛先は
 ## タイル系の共通規約
 
 - ズーム範囲外・タイル座標が範囲外（`0 <= x,y < 2**z`）は、ほかの要求の欄の外れと同じ422。ズームと列・行の
-  下限は経路の引数の型（`domain/region.py: RoadTileZoom`・`TileIndex`等）、列・行の上限は
-  `domain/region.py: check_tile_index`が見る。通常はMapLibreが要求しないため、直接叩かれた場合の安全弁。
+  下限は経路の引数の型（`domain/region.py: RoadTileZoom`・`TileIndex`等。名前で配る道の区間の線のタイルは、層ごとの
+  一番引いたズームを口が見る）、列・行の上限は`domain/region.py: check_tile_index`が見る。通常はMapLibreが要求しないため、直接叩かれた場合の安全弁。
 - 取込範囲外は**エラーではなく空タイル**を返す（恒久的にデータが無い）。DB障害は空へ倒さず503を返す——詳細は
   [静的道路属性・タイル配信](../modules/backend/static-road-attributes.md)。
 - 同時実行数の超過は429ではなく**待たせて全件処理**する（同じ理由）。

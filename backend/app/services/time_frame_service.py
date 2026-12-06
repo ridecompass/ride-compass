@@ -41,7 +41,7 @@ def new_frame_cache() -> FrameCache:
 
 
 class TimeFrames(StrictModel):
-    #: 路面タイル（`/api/region/road-surface-tiles`の`frame`）のコマ。時刻で変わる交通規制の効き方で変わる。道路網が読めなければ空。
+    #: 路面タイル（`/api/region/road-tiles/{layer}`の`road_surface`の`frame`）のコマ。時刻で変わる交通規制の効き方で変わる。道路網が読めなければ空。
     road_surface: list[TimeFrame]
     #: 風に依るレンズと道の窓（`/api/region/lens-tiles`・`/api/region/road-inspector`の`frame`）のコマ。予報が読めなければ空。
     lens: list[LensTimeFrame]

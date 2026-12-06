@@ -25,7 +25,7 @@ const TILE_SOURCE_BY_DATA_SOURCE: Record<
   road_surface: { sourceId: ROAD_LINE_SOURCE_ID, sourceLayer: ROAD_TILE_SOURCE_LAYER },
   regulation_reference: {
     sourceId: REGULATION_REFERENCE_SOURCE_ID,
-    sourceLayer: regionTileConfig.regulation_reference.layer_name,
+    sourceLayer: regionTileConfig.road_layers.regulation_reference,
   },
   ...POINT_TILE_SOURCES,
   gsiRelief: { sourceId: AREA_SOURCE_ID.elevation },

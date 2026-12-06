@@ -38,7 +38,7 @@ describe("backendRewrites", () => {
   it("本番のデータで開くときは、タイルと API をどれも本番の backend へ向ける", () => {
     const rewrites = backendRewrites(LOCAL, PROD);
     const target = (source: string) => rewrites.find((r) => r.source === source)?.destination;
-    expect(target("/api/region/road-surface-tiles/:path*")).toBe(`${PROD}/api/region/road-surface-tiles/:path*`);
+    expect(target("/api/region/road-tiles/:path*")).toBe(`${PROD}/api/region/road-tiles/:path*`);
     expect(target(`${PROD_DATA_API_PREFIX}/:path*`)).toBe(`${PROD}/:path*`);
     expect(rewrites.filter((r) => r.destination.startsWith(LOCAL))).toEqual([]);
   });
