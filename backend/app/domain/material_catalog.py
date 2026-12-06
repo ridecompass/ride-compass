@@ -287,7 +287,7 @@ def _landcover_description(cls: LandcoverClass) -> str:
 
 def _regulation_description(spec: RegulationSpec) -> str:
     """交通規制の種類の材料の説明。値は OSM のタグから作った規制（`domain/osm_regulations.py`）で決まる。"""
-    return (f"OSM のタグから作った{spec.label}の規制が当たった区間の、その時刻に効いている規制が普通自転車も対象とするか。"
+    return (f"OSM のタグから作った{spec.label}の規制（普通自転車も対象のものだけ）が当たった区間の、その時刻に規制が効いているか。"
             "時間・曜日・期間を限る規制は、効いている時刻だけ値を持ちます。規制は道の全区間に当てます。"
             + ("走れる向きの逆の向きに通るときだけ値を持ちます。" if spec.directed else ""))
 

@@ -161,7 +161,7 @@ async def test_oneway_road_is_never_driven_against_its_direction(engine_over):
 ])
 async def test_a_directed_regulation_closes_only_the_direction_it_applies_to(
         engine_over, kind, blocked_forward, rides_down_the_middle):
-    """OSM では両方向の中央の縦の道に、一日中自転車も対象の向きを持つ規制が片向きだけに当たる。北→南の目的地ルートは、塞がれた
+    """OSM では両方向の中央の縦の道に、一日中効く向きを持つ規制が片向きだけに当たる。北→南の目的地ルートは、塞がれた
     向きにだけ通らない——両向きを塞ぐと、規制の向きに走れる道まで経路から消える。"""
     middle = {201, 204}
     regulations = NetworkRegulations(
@@ -201,10 +201,10 @@ _STRAIGHT_THROUGH_THE_CENTER = (edge_id_of(MIDDLE_SOUTH, 0, True), edge_id_of(MI
     pytest.param([CENTER], id="禁止の交差点に経由地"),
 ])
 @pytest.mark.parametrize(("slot", "rides_straight"), [
-    pytest.param(RegulationSlot(True), False, id="一日中自転車も対象なら、禁じた曲がりを通らない"),
+    pytest.param(RegulationSlot(True), False, id="一日中効けば、禁じた曲がりを通らない"),
     pytest.param(RegulationSlot(True, hours_from=12 * 60, hours_to=13 * 60), True, id="時間帯の外なら通る"),
 ])
-async def test_a_turn_regulation_closes_the_prohibited_turn_while_it_applies_to_bicycles(
+async def test_a_turn_regulation_closes_the_prohibited_turn_while_it_applies(
         engine_over, waypoints, slot, rides_straight):
     """南→北の目的地ルートは、規制が効く間は中央の交差点を直進せず回り道をし、効かない間は一番短い直進を通る。"""
     generator = engine_over(_straight_through_the_center_prohibited(slot))
