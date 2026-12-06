@@ -174,7 +174,8 @@ def stream_relations(
     sink: _RelationSink,
 ) -> None:
     """PBF内の関係のうち、`anchor`（タグとメンバーの並びから、位置を持たせる点のidを返す。採らない関係はNone）が点を選んだものを、
-    その点の位置と一緒にsinkへ流す（ブロッキング）。1回目で関係だけを読んで点を集め、2回目でnodeだけを読んでその点の位置を持つ。
+    その点の位置と一緒にsinkへ流す（ブロッキング）。1回目で関係だけを読んで点を集め、2回目でnodeだけを読んでその点の位置を持つ
+    （pyosmium の`FileProcessor.with_locations`は読んだノードの位置を全部メモリに持つので使わず、選んだ点の位置だけを持つ）。
     """
     path = str(pbf_path)
     taken: list[tuple[dict, int]] = []
