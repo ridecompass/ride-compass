@@ -35,9 +35,9 @@ def weekday_bits(*weekdays: int) -> int:
 
 
 class RegulationKind(StrEnum):
-    """規制の種類。種類ごとに、その時刻に効いている組から、同じ名前の区分の材料の値を1つ決める。"""
+    """規制の種類。区分の材料を持つ種類（`EDGE_REGULATION_KINDS`）は、その時刻に効いている組から、同じ名前の材料の値を1つ決める。"""
 
-    #: 歩行者用道路（歩行者天国等）。自転車も対象の組が効けば自転車も禁止、自転車は除外の組だけが効けば自転車は除外。
+    #: 歩行者用道路（歩行者天国等）。
     PEDESTRIAN_ROAD = "pedestrian_road"
     #: 通行止め（通行禁止・車両通行止め・歩行者等通行止め）。自転車も対象の組が効けば自転車も禁止。自転車を除く組は自転車に関わらない。
     TRAFFIC_CLOSURE = "traffic_closure"
@@ -89,7 +89,6 @@ class RegulationShape(StrEnum):
 
 #: 区分の材料の値。その時刻に効いている規制が普通自転車も対象か。
 BICYCLE_PROHIBITED = "bicycle"
-BICYCLE_EXCEPTED = "not_bicycle"
 
 
 @dataclass(frozen=True)
@@ -98,7 +97,8 @@ class RegulationSpec:
 
     #: 材料の見出し（画面に出す、規制の種類の名前）。
     label: str
-    #: 材料の値の名前（値 → 名前）。材料を持つのは区間に当たる種類だけで、ほかの種類は探索だけが読む。
+    #: 材料の値の名前（値 → 名前）。ルートと所要時間が読む、区間に当たる種類だけが持つ（区間に当たらない種類は探索が読み、
+    #: ほかの区間の種類は地図の参考の層だけが読む）。
     values: dict[str, str]
     #: 当たる場所。
     place: RegulationPlace
@@ -112,7 +112,7 @@ class RegulationSpec:
     def __post_init__(self) -> None:
         if self.place is not RegulationPlace.EDGE and not self.directed:
             raise ValueError(f"区間の終わり・曲がる所に当たる規制は向きを持つ: {self.label}")
-        if bool(self.values) != (self.place is RegulationPlace.EDGE):
+        if self.values and self.place is not RegulationPlace.EDGE:
             raise ValueError(f"材料の値を持つのは区間に当たる規制だけ: {self.label}")
         if self.directed and RegulationShape.AREA in self.shapes:
             raise ValueError(f"面は向きを持たないので、向きを持つ規制の形にならない: {self.label}")
@@ -126,28 +126,22 @@ class RegulationSpec:
 _LINE_AREA = frozenset({RegulationShape.LINE, RegulationShape.AREA})
 #: 規制の種類の宣言（正本）。
 REGULATION_SPECS: dict[RegulationKind, RegulationSpec] = {
-    RegulationKind.PEDESTRIAN_ROAD: RegulationSpec(
-        "歩行者用道路",
-        {BICYCLE_PROHIBITED: "規制中（自転車も通れない）", BICYCLE_EXCEPTED: "規制中（自転車は徐行で通れる）"},
-        RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
+    RegulationKind.PEDESTRIAN_ROAD: RegulationSpec("歩行者用道路", {}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.TRAFFIC_CLOSURE: RegulationSpec(
         "通行止め", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.ONE_WAY: RegulationSpec(
         "一方通行", {BICYCLE_PROHIBITED: "規制中（自転車もこの向きに通れない）"}, RegulationPlace.EDGE, directed=True,
         shapes=frozenset({RegulationShape.LINE})),
     RegulationKind.RAILWAY_CROSSING_CLOSURE: RegulationSpec(
-        "踏切の車両通行禁止", {BICYCLE_PROHIBITED: "規制中（自転車も通れない）"}, RegulationPlace.EDGE, directed=False,
-        shapes=frozenset({RegulationShape.POINT, *_LINE_AREA})),
-    RegulationKind.SLOW_PLACE: RegulationSpec(
-        "徐行場所", {BICYCLE_PROHIBITED: "規制中（自転車も徐行する）"}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
+        "踏切の車両通行禁止", {}, RegulationPlace.EDGE, directed=False, shapes=frozenset({RegulationShape.POINT, *_LINE_AREA})),
+    RegulationKind.SLOW_PLACE: RegulationSpec("徐行場所", {}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.TURN_PROHIBITION: RegulationSpec(
         "指定方向外進行禁止", {}, RegulationPlace.TURN, directed=True, shapes=frozenset({RegulationShape.POINT}), initially_shown=False),
     RegulationKind.STOP: RegulationSpec(
         "一時停止", {}, RegulationPlace.EDGE_END, directed=True, shapes=frozenset({RegulationShape.POINT})),
 }
-#: 区間に当たり、区分の材料を持つ種類。
-EDGE_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(
-    kind for kind, spec in REGULATION_SPECS.items() if spec.place is RegulationPlace.EDGE)
+#: 区間に当たり、区分の材料を持つ種類（ルートと所要時間が読む）。
+EDGE_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(kind for kind, spec in REGULATION_SPECS.items() if spec.values)
 #: 区間に当たる種類のうち、区間の片方の向きにだけ効く種類。ほかの区間の種類は両向きに効く。
 DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset(
     kind for kind in EDGE_REGULATION_KINDS if REGULATION_SPECS[kind].directed)
@@ -297,20 +291,18 @@ def invariant_slots(slot_values: np.ndarray) -> np.ndarray:
 
 
 def regulation_reach(regulation_slot_count: np.ndarray, regulation_slot_values: np.ndarray, slot_active: np.ndarray, *,
-                     slotless_active: bool) -> tuple[np.ndarray, np.ndarray]:
-    """規制ごとに、効いている組（`slot_active`。組の行ごと）に普通自転車も対象の組があるか・自転車を除く組があるか。組を
-    持たない規制（いつでも全部の車両に効く）は、`slotless_active`なら自転車も対象に数える。"""
+                     slotless_active: bool) -> np.ndarray:
+    """規制ごとに、効いている組（`slot_active`。組の行ごと）に普通自転車も対象の組があるか。組を持たない規制（いつでも全部の
+    車両に効く）は、`slotless_active`なら自転車も対象に数える。"""
     slot_count = np.asarray(regulation_slot_count, dtype=np.int64)
     slot_regulation = np.repeat(np.arange(len(slot_count)), slot_count)
     bicycle = np.asarray(regulation_slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))[:, 0] == 1
     active = np.asarray(slot_active, dtype=bool)
     regulation_bicycle = np.zeros(len(slot_count), dtype=bool)
-    regulation_excepted = np.zeros(len(slot_count), dtype=bool)
     np.logical_or.at(regulation_bicycle, slot_regulation, active & bicycle)
-    np.logical_or.at(regulation_excepted, slot_regulation, active & ~bicycle)
     if slotless_active:
         regulation_bicycle |= slot_count == 0
-    return regulation_bicycle, regulation_excepted
+    return regulation_bicycle
 
 
 def regulation_codes(
@@ -319,10 +311,9 @@ def regulation_codes(
     slot_active: np.ndarray, slotless_active: bool,
 ) -> dict[RegulationKind, np.ndarray]:
     """区間の行`rows`ごとの、区間に当たる規制の種類ごとの材料の番号（`REGULATION_VOCABS`）。組の効き方の読み方は
-    `regulation_reach`。同じ種類で自転車も対象の組と除外の組が両方効く区間は、自転車も禁止にする（規制が効く側に倒す）。並びは道路網の配列の
+    `regulation_reach`。並びは道路網の配列の
     規制の欄（`domain/road_network.py: RoadNetwork`の`edge_regulation_*`・`regulation_*`）。"""
-    regulation_bicycle, regulation_excepted = regulation_reach(regulation_slot_count, regulation_slot_values, slot_active,
-                                                               slotless_active=slotless_active)
+    regulation_bicycle = regulation_reach(regulation_slot_count, regulation_slot_values, slot_active, slotless_active=slotless_active)
     rows = np.asarray(rows, dtype=np.int64)
     count = np.asarray(edge_regulation_count, dtype=np.int64)[rows]
     first = np.asarray(edge_regulation_start, dtype=np.int64)[rows]
@@ -333,10 +324,6 @@ def regulation_codes(
     for kind in EDGE_REGULATION_KINDS:
         of_kind = kind_of_hit == REGULATION_KINDS.index(kind)
         row_bicycle = np.zeros(len(rows), dtype=bool)
-        row_excepted = np.zeros(len(rows), dtype=bool)
         np.logical_or.at(row_bicycle, owner[of_kind], regulation_bicycle[regulation[of_kind]])
-        np.logical_or.at(row_excepted, owner[of_kind], regulation_excepted[regulation[of_kind]])
-        vocab = REGULATION_VOCABS[kind]
-        excepted_code = vocab.index(BICYCLE_EXCEPTED) if BICYCLE_EXCEPTED in vocab else 0
-        codes[kind] = np.where(row_bicycle, vocab.index(BICYCLE_PROHIBITED), np.where(row_excepted, excepted_code, 0)).astype(np.int16)
+        codes[kind] = np.where(row_bicycle, REGULATION_VOCABS[kind].index(BICYCLE_PROHIBITED), 0).astype(np.int16)
     return codes

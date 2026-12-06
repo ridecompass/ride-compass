@@ -146,8 +146,7 @@ def prohibited_turns(network: RoadNetwork, regulation: np.ndarray, between: tupl
     regulations, inverse = np.unique(np.asarray(regulation, dtype=np.int64), return_inverse=True)
     slot_count, values = _regulation_slots(network, regulations)
     active = invariant_slots(values) if between is None else active_slots(values, *between)
-    bicycle, _ = regulation_reach(slot_count, values, active, slotless_active=True)
-    return bicycle[inverse]
+    return regulation_reach(slot_count, values, active, slotless_active=True)[inverse]
 
 
 def _regulation_slots(network: RoadNetwork, regulations: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

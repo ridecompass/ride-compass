@@ -31,8 +31,6 @@ from app.domain.traffic import (
     BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_BOTH, DIRECTION_KEYS, ONEWAY_KEYS, tag_direction)
 from app.domain.traffic_regulation import DAYS_MAX, HOLIDAY_BIT, MINUTES_PER_DAY, RegulationKind, RegulationSlot, weekday_bits
 
-#: OSM のタグから作る、区間に当たる規制の種類。
-OSM_EDGE_REGULATION_KINDS = frozenset({RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY})
 #: 通行止めとして読む値。
 _CLOSED_VALUES = frozenset({"no", "private"})
 #: 自転車に通行を許す値（時間の無い`bicycle`も、時間帯つきの値も同じに読む）。

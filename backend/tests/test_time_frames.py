@@ -26,7 +26,7 @@ DAY = datetime(2026, 11, 24, tzinfo=JST)
 DAYTIME = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)
 
 
-def _network(*slots: RegulationSlot, kind: RegulationKind = RegulationKind.PEDESTRIAN_ROAD):
+def _network(*slots: RegulationSlot, kind: RegulationKind = RegulationKind.TRAFFIC_CLOSURE):
     """区間1本に、組`slots`を持つ種類`kind`の規制が1件当たった道路網（組が無ければ、規制はいつでも効く）。"""
     return road_network(
         {1: (35.0, 139.0), 2: (35.0, 139.001)}, {(1, 0): (1, 2)},
@@ -42,7 +42,7 @@ def _spans(frames) -> list[tuple[int, int, str]]:
             for frame in frames]
 
 
-@pytest.mark.parametrize("kind", [RegulationKind.PEDESTRIAN_ROAD, RegulationKind.TURN_PROHIBITION])
+@pytest.mark.parametrize("kind", [RegulationKind.TRAFFIC_CLOSURE, RegulationKind.TURN_PROHIBITION])
 def test_the_road_frames_split_where_the_timed_regulations_change_and_share_a_key_for_the_same_state(kind):
     """効き方の同じ間は日をまたいでも同じ印になり、同じ印のタイルを読み直さない。曲がる所の規制もタイルに標識で描かれるので、
     コマを分ける。"""
