@@ -27,7 +27,8 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from app.domain.traffic import BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_BOTH, DIRECTION_KEYS, tag_direction
+from app.domain.traffic import (
+    BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_BOTH, DIRECTION_KEYS, ONEWAY_KEYS, tag_direction)
 from app.domain.traffic_regulation import DAYS_MAX, HOLIDAY_BIT, MINUTES_PER_DAY, RegulationKind, RegulationSlot, weekday_bits
 
 #: OSM のタグから作る、区間に当たる規制の種類。
@@ -56,9 +57,9 @@ OSM_TURN_REGULATION_KIND = RegulationKind.TURN_PROHIBITION
 RESTRICTION_READ_KEYS: tuple[str, ...] = (
     *_RESTRICTION_KEYS, *(key + _CONDITIONAL for key in _RESTRICTION_KEYS), _EXCEPT_KEY, *_OLD_TIME_KEYS)
 
-_WAY_KEYS = (*DIRECTION_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY)
 #: 道から規制を作るときに読むタグ（どれも無い道は規制を持たない）。
-READ_KEYS: tuple[str, ...] = (*_WAY_KEYS, *(key + _CONDITIONAL for key in _WAY_KEYS))
+READ_KEYS: tuple[str, ...] = (
+    *DIRECTION_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY, *(key + _CONDITIONAL for key in (*ONEWAY_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY)))
 
 _WEEKDAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
@@ -296,20 +297,23 @@ def _closure(tags: Mapping[str, str]) -> tuple[OsmRegulation | None, bool]:
 
 def _one_way(tags: Mapping[str, str], physical: str, decided_by: str | None) -> tuple[OsmRegulation | None, bool]:
     """一方通行の規制と、読めない時間帯つきの値があったか。`physical`は物理の通行方向、`decided_by`は道の通行方向を決めたタグ
-    （`domain/traffic.py: DIRECTION_RULES`の引き当てで当たったタグ。当たらなければNone）。時間帯つきの値は、決めたタグとそれより
-    自転車について狭い対象のタグのうち、一番狭いタグのものを読む（`_closure`と同じく、狭い対象のタグが広い対象のタグを上書きする）。"""
+    （`domain/traffic.py: DIRECTION_RULES`の引き当てで当たったタグ。当たらなければNone）。時間帯つきの値は、値が一方通行の値の
+    タグ（`ONEWAY_KEYS`）のうち、決めたタグとそれより自転車について狭い対象のタグから、一番狭いタグのものを読む（`_closure`と同じく、
+    狭い対象のタグが広い対象のタグを上書きする）。"""
     if physical != DIRECTION_BOTH:
         return None, False
     tagged = DIRECTION_BOTH if decided_by is None else tag_direction(decided_by, tags[decided_by])
-    narrower = DIRECTION_KEYS if decided_by is None else DIRECTION_KEYS[:DIRECTION_KEYS.index(decided_by) + 1]
-    timed_key = next((key for key in narrower if key + _CONDITIONAL in tags), "")
+    rank = len(DIRECTION_KEYS) if decided_by is None else DIRECTION_KEYS.index(decided_by)
+    timed_key = next((key for key in ONEWAY_KEYS if DIRECTION_KEYS.index(key) <= rank and key + _CONDITIONAL in tags), "")
     texts = [tags[timed_key + _CONDITIONAL]] if timed_key else []
     # 規制の向き。タグで一方通行でなければ、時間帯つきの値の向きがそろうときだけ決まる。
-    named = {tag_direction(timed_key, value) for text in texts for value, _ in _conditional_rules(text) or ()} - {DIRECTION_BOTH}
+    named = {tag_direction(timed_key, value) for text in texts for value, _ in _conditional_rules(text) or ()} - {DIRECTION_BOTH, None}
     direction = tagged if tagged != DIRECTION_BOTH else next(iter(named)) if len(named) == 1 else None
 
     def effect(value: str) -> bool | None:
         value_direction = tag_direction(timed_key, value)
+        if value_direction is None:
+            return None
         return False if value_direction == DIRECTION_BOTH else True if value_direction == direction else None
 
     slots, unreadable = _timed(tagged != DIRECTION_BOTH, texts, effect)

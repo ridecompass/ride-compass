@@ -408,6 +408,8 @@ DIRECTION_RULES: tuple[tuple[str, str, str, int], ...] = tuple(
 )
 #: 通行方向を決めるタグの名前。引き当ての順（自転車について狭い対象のタグが先）。
 DIRECTION_KEYS: tuple[str, ...] = tuple(tag_key for tag_key, _values in _DIRECTION_GROUPS)
+#: そのうち、値が一方通行の値（`yes`・`-1`・`no`等）のタグ。引き当ての順。
+ONEWAY_KEYS: tuple[str, ...] = tuple(tag_key for tag_key, values in _DIRECTION_GROUPS if values is _ONEWAY_DIRECTIONS)
 _DIRECTION_OF = {(tag_key, value): direction for tag_key, value, direction, _priority in DIRECTION_RULES}
 
 

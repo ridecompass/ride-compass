@@ -67,6 +67,10 @@ def test_only_conditions_that_slots_can_express_are_read(condition, slots):
      [OsmRegulation(ONE_WAY, False, (RegulationSlot(True, except_hours_from=1320, except_hours_to=360),))], 0),
     # 時間帯の向きがタグの向きと違う値は読まない。
     ({"oneway": "yes", "oneway:conditional": "-1 @ (07:00-09:00)"}, "both", "oneway", [OsmRegulation(ONE_WAY, False, ())], 1),
+    # 向きの読めない時間帯つきの値と、値が一方通行の値でないタグの時間帯つきの値は、一方通行にしない。
+    ({"oneway:conditional": "unknown @ (07:00-09:00)"}, "both", None, [], 1),
+    ({"oneway": "yes", "oneway:conditional": "no @ (22:00-06:00)", "cycleway:conditional": "no @ (sa,su)"}, "both", "oneway",
+     [OsmRegulation(ONE_WAY, False, (RegulationSlot(True, except_hours_from=1320, except_hours_to=360),))], 0),
     ({"access": "private"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     # 狭い対象のタグが広い対象のタグを上書きする。自転車の禁止は法の決まりの自転車通行禁止が読む。
     ({"access": "no", "bicycle": "yes"}, "both", None, [], 0),
