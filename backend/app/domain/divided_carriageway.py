@@ -6,7 +6,7 @@ OSMは中央分離帯のある道路の上下線を別々のwayとして持ち�
 逆方向は数m隣にある）。判定は逆向きに並走する相方の有無で行う。
 """
 
-from app.domain.geo import bearing_sql, degrees_covering_m
+from app.domain.geo import bearing_sql, degrees_covering_m, turn_deg_sql
 from app.domain.material_sql import sql_literals
 from app.domain.traffic import DIRECTION_BACKWARD, one_way_sql
 from app.domain.tuning import DIVIDED_GEOMETRIC_GAP_ID, DIVIDED_NAMED_GAP_ID, TUNING_PARAMETERS_BY_ID
@@ -31,14 +31,19 @@ def facts_sql(way: str, direction: str) -> str:
     `way`は道の行（`tags`・`geom`を持つ）、`direction`はその道の通行方向の式。
     """
     return f"""lower(btrim(coalesce({way}.tags->>'carriageway', ''))) AS carriageway,
-       COALESCE(NULLIF(btrim({way}.tags->>'ref'), ''), NULLIF(btrim({way}.tags->>'name'), '')) AS ident,
+       {ident_sql(way)} AS ident,
        {bearing_sql(f"ST_StartPoint({way}.geom)", f"ST_EndPoint({way}.geom)")}
            + CASE WHEN {direction} = '{DIRECTION_BACKWARD}' THEN 180 ELSE 0 END AS travel_deg"""
 
 
+def ident_sql(way: str) -> str:
+    """道の行`way`（`tags`を持つ）が同じ道かを比べる名乗り（路線番号、無ければ名前。どちらも無ければ値が無い）。"""
+    return f"COALESCE(NULLIF(btrim({way}.tags->>'ref'), ''), NULLIF(btrim({way}.tags->>'name'), ''))"
+
+
 def _antiparallel_sql(row: str, b: str, bearing_tolerance_deg: float) -> str:
     """`row`と相方`b`が逆向き（180度から`bearing_tolerance_deg`以内）に並走しているか。"""
-    return f"abs((({b}.travel_deg - {row}.travel_deg)::numeric % 360 + 360) % 360 - 180) < {float(bearing_tolerance_deg)!r}"
+    return f"abs({turn_deg_sql(f'{row}.travel_deg', f'{b}.travel_deg')}) > {180 - float(bearing_tolerance_deg)!r}"
 
 
 def named_partner_sql(row: str, b: str, bearing_tolerance_deg: float) -> str:

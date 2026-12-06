@@ -87,11 +87,9 @@ from app.domain.tuning import (
     ELEVATION_PROFILE_TOLERANCE_ID,
     LANDCOVER_RING_INNER_ID,
     LANDCOVER_RING_OUTER_ID,
+    REGULATION_BEARING_TOLERANCE_ID,
     REGULATION_EDGE_SHARE_ID,
-    REGULATION_MATCH_BETA_ID,
     REGULATION_MATCH_RADIUS_ID,
-    REGULATION_MATCH_SIGMA_ID,
-    REGULATION_MATCH_STEP_ID,
     SIGNAL_MATCH_RADIUS_ID,
     STOP_CLUSTER_DISTANCE_ID,
 )
@@ -143,16 +141,13 @@ STAGES: tuple[DeriveStage, ...] = (
     DeriveStage("directions", derive_way_directions, frozenset({Source.OSM_WAY}), ("topology",), ("way_directions",),
                 {"named_gap_m": DIVIDED_NAMED_GAP_ID, "geometric_gap_m": DIVIDED_GEOMETRIC_GAP_ID,
                  "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID}),
-    # 交通規制の段は、写した区間が上下線の片側の道か・OSM の道の物理の通行方向を向きの段の表から、一時停止の点をノードの段の表から読む。
+    # 交通規制の段は、道の物理の通行方向を向きの段の表から、区間の端の分かれ道の数を道路網の段の表から、一時停止の点をノードの段の表から読む。
     DeriveStage("traffic_regulations", derive_traffic_regulations,
                 frozenset({Source.JARTIC_REGULATION, Source.OSM_WAY, Source.OSM_NODE}),
                 ("topology", "nodes", "directions"),
-                ("traffic_regulation_kinds", "traffic_regulations", "traffic_regulation_slots", "edge_traffic_regulations",
-                 "regulation_matching_runs", "regulation_matching_counts"),
+                ("traffic_regulation_kinds", "traffic_regulations", "traffic_regulation_slots", "edge_traffic_regulations"),
                 {"edge_share": REGULATION_EDGE_SHARE_ID, "match_radius_m": REGULATION_MATCH_RADIUS_ID,
-                 "match_step_m": REGULATION_MATCH_STEP_ID, "match_sigma_m": REGULATION_MATCH_SIGMA_ID,
-                 "match_beta_m": REGULATION_MATCH_BETA_ID, "named_gap_m": DIVIDED_NAMED_GAP_ID,
-                 "geometric_gap_m": DIVIDED_GEOMETRIC_GAP_ID, "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID}),
+                 "bearing_tolerance_deg": REGULATION_BEARING_TOLERANCE_ID}),
     # 住所の区画は、道路（`osm_way`）のパーティションを読まず、取込の記録から範囲だけを読む（読んだ数の見張りに出ないので、
     # 手で挙げる）。
     DeriveStage("addresses", derive_addresses, frozenset({Source.ABR, Source.ISJ_BLOCK, Source.OSM_WAY}), (),

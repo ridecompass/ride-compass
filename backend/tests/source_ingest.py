@@ -34,7 +34,7 @@ from app.domain.tuning import (
 from app.infrastructure import dem_tile_store
 from app.infrastructure.dem_elevation import DEM_TILE_SIZE
 from app.domain.traffic_regulation import RegulationKind, RegulationShape
-from app.infrastructure.source_models import REGULATION_KIND_CODES, REGULATION_SHAPE_CODES, WAY_KIND_TAG
+from app.infrastructure.source_models import REGULATION_KIND_CODES, REGULATION_SHAPE_CODES, WAY_KIND_TAG, jartic_approach_wkb
 from tests.conftest import raw_connection
 from tests.tile_images import encode
 from tests.tuning_fixture import TUNING
@@ -276,7 +276,7 @@ def jartic_regulation(key: str, shape: shapely.Geometry, kind: RegulationKind, p
     """JARTIC の交通規制1件。`code`は種類の代わりに共通規制種別コードで書くとき、`attrs`は配布の列のうち値を持つもの（ほかは空）。"""
     shape_kind = (RegulationShape.AREA if isinstance(shape, Polygon) else RegulationShape.POINT if isinstance(shape, Point)
                   else RegulationShape.LINE)
-    return SourceRecord(natural_key=key, geom_wkb=shapely.to_wkb(shape), attrs={
-        "共通規制種別コード": code or next(c for c, known in REGULATION_KIND_CODES.items() if known is kind),
-        "点・線・面コード": next(c for c, known in REGULATION_SHAPE_CODES.items() if known is shape_kind),
-        "都道府県コード": prefecture, **attrs})
+    row = {"共通規制種別コード": code or next(c for c, known in REGULATION_KIND_CODES.items() if known is kind),
+           "点・線・面コード": next(c for c, known in REGULATION_SHAPE_CODES.items() if known is shape_kind),
+           "都道府県コード": prefecture, **attrs}
+    return SourceRecord(natural_key=key, geom_wkb=shapely.to_wkb(shape), attrs=row, payload=jartic_approach_wkb(row))

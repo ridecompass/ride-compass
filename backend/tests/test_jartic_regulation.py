@@ -93,24 +93,26 @@ def city_positions(monkeypatch, tmp_path):
 @pytest.mark.usefixtures("city_positions")
 async def test_宣言の種別と形で範囲の枠に掛かる規制を点か線か直した面で配布の列のまま入れる(derive_conn):
     """枠をまたぐ線は入り、枠の外の線と宣言に無い種別・形は入らない。辺の交わる面は、空間の演算が通る面に直して入る。曲がる所の規制は
-    規制地点の点で入る。"""
+    規制地点の点で入り、進入方向の座標は点の集まりにして`payload`にも入る（段が形として読む）。"""
     _write_regulations(REGULATIONS)
 
     await ingest_source(derive_conn, PROFILE, Source.JARTIC_REGULATION)
 
     rows = {row["natural_key"]: row for row in await derive_conn.fetch(
         "SELECT natural_key, ST_GeometryType(geom) AS kind, ST_IsValid(geom) AS valid, ST_Area(geom) AS area,"
-        " attrs->>'規制時間1_開始' AS hours, attrs->>'県別規制種別名称' AS name"
+        " attrs->>'規制時間1_開始' AS hours, attrs->>'県別規制種別名称' AS name, ST_AsText(ST_GeomFromWKB(payload)) AS approach"
         " FROM source_features WHERE source = $1", Source.JARTIC_REGULATION)}
     assert {key: row["kind"] for key, row in rows.items()} == {
         "line": "ST_LineString", "crossing": "ST_LineString", "bowtie": "ST_MultiPolygon", "point": "ST_Point", "turn": "ST_Point"}
     assert rows["bowtie"]["valid"] and rows["bowtie"]["area"] > 0
-    assert (rows["line"]["name"], rows["line"]["hours"]) == ("通行禁止", "")
+    assert (rows["line"]["name"], rows["line"]["hours"], rows["line"]["approach"], rows["turn"]["approach"]) == (
+        "通行禁止", "", None, "MULTIPOINT((139.7001 35.6801))")
 
 
 @pytest.mark.usefixtures("city_positions")
 async def test_形の読めない規制は鍵を警告に出して飛ばし_ほかの規制は入れる(derive_conn, caplog):
-    """点が1つだけの線・点が2つある点と、指定する方向の座標の無い（欄の足りない行も）曲がる所の規制は道路網へ当てられない。取込を止めると読める規制まで
+    """点が1つだけの線・点が2つある点と、指定する方向の座標の無い（欄の足りない行も）曲がる所の規制と、読めない進入方向の座標を
+    持つ規制は道路網へ当てられない。取込を止めると読める規制まで
     全部入らないので、飛ばす。曲がる所の種類の線は宣言の形に無いので取り込まない。黙って抜けないよう、どちらも飛ばした規制の鍵を警告に出す。"""
     _write_regulations([
         ("two_point_point", POINT_KIND, "1", _coordinates((139.70, 35.68), (139.701, 35.681))),
@@ -118,6 +120,7 @@ async def test_形の読めない規制は鍵を警告に出して飛ばし_ほ�
         ("line", PEDESTRIAN, "2", _coordinates((139.700, 35.680), (139.701, 35.681))),
         ("turn_line", TURN, "2", _coordinates((139.700, 35.680), (139.701, 35.681)), *TURN_COORDINATES),
         ("turn_without_exits", TURN, "1", _coordinates((139.70, 35.68)), TURN_COORDINATES[0], ""),
+        ("turn_unreadable_approach", TURN, "1", _coordinates((139.70, 35.68)), "139.70", TURN_COORDINATES[1]),
         # 指定する方向の欄の無い（欄の足りない）行。
         ("turn_short_row", TURN, "1", _coordinates((139.70, 35.68)), TURN_COORDINATES[0]),
     ])
@@ -128,4 +131,5 @@ async def test_形の読めない規制は鍵を警告に出して飛ばし_ほ�
         "SELECT natural_key FROM source_features WHERE source = $1", Source.JARTIC_REGULATION)}
     assert keys == {"line"}
     warned = " ".join(record.getMessage() for record in caplog.records if record.levelname == "WARNING")
-    assert all(key in warned for key in ("two_point_point", "one_point_line", "turn_line", "turn_without_exits", "turn_short_row"))
+    assert all(key in warned for key in ("two_point_point", "one_point_line", "turn_line", "turn_without_exits", "turn_short_row",
+                                         "turn_unreadable_approach"))

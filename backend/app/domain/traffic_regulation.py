@@ -166,31 +166,6 @@ END_REGULATION_STOPS: dict[RegulationKind, str] = {
 REGULATION_VOCABS: dict[RegulationKind, tuple[str | None, ...]] = {
     kind: (None, *REGULATION_SPECS[kind].values) for kind in EDGE_REGULATION_KINDS}
 
-class MatchingMeasure(StrEnum):
-    """照合の履歴で、種類ごとに数える物（`regulation_matching_counts.measure`）。"""
-
-    #: 向きを持つ規制を写した、物理で両方向の道のうち OSM が一方通行と書く道で、走れる向きが OSM と同じ規制と道の組の数。
-    OSM_SAME_WAYS = "osm_same_ways"
-    #: 同じく、走れる向きが OSM と逆の規制と道の組の数。
-    OSM_OPPOSITE_WAYS = "osm_opposite_ways"
-    #: 交差点の手前の点の規制（区間の終わり・曲がる所）のうち、照合の半径の中に区間が無いか、一番近い道が道路網の外の道のため写さなかった数。
-    NO_EDGE = "no_edge"
-    #: 同じく、規制地点の近くに分かれ道が無く写さなかった数。
-    NO_JUNCTION = "no_junction"
-    #: 同じく、近くの分かれ道のどれも、規制地点が交差点へ向かって走れる腕の道の上に無いか、規制地点が分かれ道に重なり、進入方向の点が
-    #: 交差点へ向かって走れる腕の道の上に無い（曲がる所の規制は入る腕が1つに決まらない場合も）ため、守る交差点が決まらず写さなかった数。
-    NO_APPROACH = "no_approach"
-    #: 曲がる所の規制のうち、指定する方向の点のどれかが守る交差点のどの腕の道の上にも無い（入る腕の道の上でも規制地点の後ろにある）ため
-    #: 写さなかった数（違う交差点の点のおそれ）。
-    EXITS_OFF_ARMS = "exits_off_arms"
-    #: 同じく、指定する方向の点が直進を表すのに直進の腕が無いか、交差点から出られる通れる出る区間が1つも無いため写さなかった数。
-    NO_ALLOWED_EXIT = "no_allowed_exit"
-    #: 同じく、通れる向きが入る区間のほかの、出る向きに走れる出る区間の全部に当たり、禁止する曲がりが無いため写さなかった数。
-    NO_PROHIBITED_EXIT = "no_prohibited_exit"
-    #: 線の規制のうち、写した区間が段の違う別の道（橋かトンネルと地面）へ重なって分かれ、どちらの段の規制か決まらないため写さなかった数。
-    STACKED_APART = "stacked_apart"
-
-
 #: 組の値の欄の無いことを、数の配列で表す値（道路網の配列の`regulation_slot_values`）。
 _NONE = -1
 
@@ -307,36 +282,6 @@ def change_minutes(slots: Sequence[RegulationSlot]) -> list[int]:
     return sorted({0, *(minute for slot in slots for minute in (slot.hours_from, slot.hours_to, slot.except_hours_from,
                                                                 slot.except_hours_to)
                         if minute is not None and minute < MINUTES_PER_DAY)})
-
-
-#: 規制の組が同じ時刻にどちらも効くかを調べ始める日。調べる日を作り直しの日によらず決める（休日は年ごとに違うので、年に1度の
-#: 決まりを持つ組は、この日から1年の休日で調べる）。
-_TOGETHER_FROM = date(2026, 1, 1)
-
-
-def _yearly(slot: RegulationSlot) -> bool:
-    """組の効き方が、曜日だけでなく期間か休日でも変わるか（変わらなければ1週で一巡する）。"""
-    return (slot.period_from is not None or slot.except_period_from is not None
-            or any(days is not None and days & HOLIDAY_BIT for days in (slot.days, slot.except_days)))
-
-
-@cache
-def bicycles_together(first: tuple[RegulationSlot, ...], second: tuple[RegulationSlot, ...]) -> bool:
-    """条件の組`first`・`second`の2つの規制が、どこかの同じ時刻にどちらも普通自転車に効くか。組の効き方が一巡する日数
-    （1週か、期間か休日で変わる組があれば1年）を`_TOGETHER_FROM`から、効き方が変わりうる時刻（`change_minutes`）ごとに調べる。"""
-    slots = (*first, *second)
-    days = 366 if any(_yearly(slot) for slot in slots) else 7
-    values = np.array([slot.as_values() for slot in slots], dtype=np.int16).reshape(-1, len(SLOT_FIELDS))
-    slot_count = np.array([len(first), len(second)])
-    minutes = change_minutes(slots)
-    for offset in range(days):
-        day = _TOGETHER_FROM + timedelta(days=offset)
-        midnight = datetime(day.year, day.month, day.day, tzinfo=JST)
-        for moment in (midnight + timedelta(minutes=minute) for minute in minutes):
-            bicycle, _ = regulation_reach(slot_count, values, active_slots(values, moment, moment), slotless_active=True)
-            if bicycle.all():
-                return True
-    return False
 
 
 def _judge_slots(slot_values: np.ndarray, judge: Callable[[RegulationSlot], bool]) -> np.ndarray:
