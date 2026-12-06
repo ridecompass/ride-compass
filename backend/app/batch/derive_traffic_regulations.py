@@ -4,8 +4,9 @@
 
 **OSM の規制は、道のタグから作る規制を道の全区間へ当てる**。曲がりの禁止の関係から作る規制は、経由の点で入る区間から出る区間への
 曲がりに当てる: 入る区間は`from`の道の区間のうち経由の点を端に持つ区間（経由の点へ向かう向き）、出る区間は`to`の道の区間のうち経由の点を
-端に持つ区間で、`no_*`はその出口を、`only_*`は経由の点から出る区間のうちその出口のほか（`from`の道へ折り返す区間も）を禁じる。`from`か`to`が
-複数なら組を全部作る。道が経由の点で切れておらず入る区間か出る区間が2つになる関係と、道路網に無い道を指す関係は当てない。
+端に持つ区間で、`no_*`はその出口を、`only_*`は経由の点から出る区間のうち`to`のどの出口でもないもの（`from`の道へ折り返す区間も）を
+禁じる。`from`か`to`が複数なら、入る区間のどれからも同じに禁じる。`from`か`to`が無い関係と、メンバーの道のどれかが経由の点を端に持つ区間を
+ちょうど1つ持たない関係（道が経由の点で切れていない・道路網に無い道を指す）は当てない。
 
 規制がいつ・誰に効くかは畳まずに組のまま持ち、通る時刻に効くかは読む側が`domain/traffic_regulation.py: active_between`で
 決める。
@@ -301,27 +302,31 @@ SELECT r.relation_id, r.members, {_read_tags_sql("r.tags", RESTRICTION_READ_KEYS
 FROM {OSM_RESTRICTIONS_SOURCE_SQL} r
 """
 
-#: 曲がりの禁止を、入る区間（経由の点を端に持つ`from`の道の区間。経由の点へ向かう向き）から出る区間への曲がりへ当てる。入る区間か
-#: `to`の区間が1つに決まらない組は当てない。
+#: 曲がりの禁止を、入る区間（経由の点を端に持つ`from`の道の区間。経由の点へ向かう向き）から出る区間への曲がりへ当てる（当て方は
+#: モジュールの説明）。区間の端は経由の点ごとに等号で引く（端の2列のどちらかで結ぶと、区間の全部を入る区間ごとに読み直す）。
 _OSM_RESTRICTION_HITS_SQL = f"""
-WITH entry AS (
-  SELECT r.regulation_id, r.from_way, r.via, r.to_way, r.mandatory, e.osm_way_id, e.segment_index, e.to_node_id = r.via AS forward,
-         count(*) OVER (PARTITION BY r.regulation_id, r.from_way, r.to_way) AS n
-  FROM _osm_restrictions r JOIN road_edges e ON e.osm_way_id = r.from_way AND r.via IN (e.from_node_id, e.to_node_id)
-), target AS (
-  SELECT r.regulation_id, r.from_way, r.to_way, x.osm_way_id, x.segment_index,
-         count(*) OVER (PARTITION BY r.regulation_id, r.from_way, r.to_way) AS n
-  FROM _osm_restrictions r JOIN road_edges x ON x.osm_way_id = r.to_way AND r.via IN (x.from_node_id, x.to_node_id)
+WITH ends AS MATERIALIZED (
+  SELECT e.osm_way_id, e.segment_index, e.from_node_id AS node, false AS toward
+  FROM road_edges e WHERE e.from_node_id IN (SELECT via FROM _osm_restrictions)
+  UNION
+  SELECT e.osm_way_id, e.segment_index, e.to_node_id, true FROM road_edges e WHERE e.to_node_id IN (SELECT via FROM _osm_restrictions)
+), member AS (
+  SELECT r.regulation_id, r.is_from, r.mandatory, r.via, e.osm_way_id, e.segment_index, e.toward,
+         count(*) OVER (PARTITION BY r.regulation_id, r.is_from, r.way) AS n
+  FROM _osm_restrictions r JOIN ends e ON e.node = r.via AND e.osm_way_id = r.way
+), placed AS (
+  SELECT r.regulation_id FROM _osm_restrictions r
+  LEFT JOIN member m ON (m.regulation_id, m.is_from, m.osm_way_id) = (r.regulation_id, r.is_from, r.way)
+  GROUP BY r.regulation_id
+  HAVING bool_and(m.n IS NOT DISTINCT FROM 1) AND bool_or(r.is_from) AND bool_or(NOT r.is_from)
 )
 INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place, forward, exit_osm_way_id,
                                       exit_segment_index)
 SELECT DISTINCT en.osm_way_id, en.segment_index, en.regulation_id, '{OSM_TURN_REGULATION_KIND.value}', '{RegulationPlace.TURN.value}',
-       en.forward, x.osm_way_id, x.segment_index
-FROM entry en
-JOIN target t USING (regulation_id, from_way, to_way)
-JOIN road_edges x ON en.via IN (x.from_node_id, x.to_node_id)
-  AND ((x.osm_way_id, x.segment_index) = (t.osm_way_id, t.segment_index)) <> en.mandatory
-WHERE en.n = 1 AND t.n = 1
+       en.toward, x.osm_way_id, x.segment_index
+FROM member en JOIN placed USING (regulation_id) JOIN ends x ON x.node = en.via
+WHERE en.is_from AND EXISTS (SELECT FROM member t WHERE t.regulation_id = en.regulation_id AND NOT t.is_from
+                             AND (t.osm_way_id, t.segment_index) = (x.osm_way_id, x.segment_index)) <> en.mandatory
 """
 
 #: 曲がる所に1つも当たらなかった OSM の曲がりの禁止の数。
@@ -365,7 +370,7 @@ async def _write_osm_restrictions(conn: asyncpg.Connection) -> tuple[int, int, i
     値の数。"""
     regulations: list[tuple[str, str, str, str]] = []
     slots: list[tuple[object, ...]] = []
-    turns: list[tuple[str, int, int, int, bool]] = []
+    members_at_via: set[tuple[str, int, bool, bool, int]] = set()
     unreadable = 0
     for row in await conn.fetch(_OSM_RESTRICTIONS_SQL):
         built, failed = turn_restriction(json.loads(row["tags"] or "{}"))
@@ -377,14 +382,13 @@ async def _write_osm_restrictions(conn: asyncpg.Connection) -> tuple[int, int, i
         regulation_id = f"osm-restriction-{row['relation_id']}"
         regulations.append((regulation_id, OSM_TURN_REGULATION_KIND.value, RegulationShape.POINT.value, RegulationSource.OSM.value))
         slots.extend((regulation_id, number, *astuple(slot)) for number, slot in enumerate(built.slots, start=1))
-        turns.extend((regulation_id, from_way, via, to_way, built.mandatory)
-                      for kind, role, from_way in members if kind == "w" and role == "from"
-                      for to_kind, to_role, to_way in members if to_kind == "w" and to_role == "to")
+        members_at_via.update((regulation_id, via, built.mandatory, role == "from", ref)
+                              for kind, role, ref in members if kind == "w" and role in ("from", "to"))
     await _copy_regulations(conn, regulations, slots)
-    await conn.execute("CREATE TEMP TABLE _osm_restrictions (regulation_id text, from_way bigint, via bigint, to_way bigint,"
-                       " mandatory boolean) ON COMMIT DROP")
-    await conn.copy_records_to_table("_osm_restrictions", records=turns,
-                                     columns=["regulation_id", "from_way", "via", "to_way", "mandatory"])
+    await conn.execute("CREATE TEMP TABLE _osm_restrictions (regulation_id text, via bigint, mandatory boolean, is_from boolean,"
+                       " way bigint) ON COMMIT DROP")
+    await conn.copy_records_to_table("_osm_restrictions", records=members_at_via,
+                                     columns=["regulation_id", "via", "mandatory", "is_from", "way"])
     await conn.execute(_OSM_RESTRICTION_HITS_SQL)
     return len(regulations), await conn.fetchval(_OSM_UNHIT_RESTRICTIONS_SQL), unreadable
 
