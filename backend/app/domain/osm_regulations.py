@@ -27,7 +27,8 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from app.domain.traffic import BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_BOTH, oneway_direction
+from app.domain.traffic import (
+    BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_BOTH, DIRECTION_KEYS, ONEWAY_KEYS, tag_direction)
 from app.domain.traffic_regulation import DAYS_MAX, HOLIDAY_BIT, MINUTES_PER_DAY, RegulationKind, RegulationSlot, weekday_bits
 
 #: OSM のタグから作る、区間に当たる規制の種類。
@@ -40,8 +41,6 @@ _OPEN_VALUES = BICYCLE_ALLOWED_VALUES | {"permit", "destination"}
 _CLOSURE_KEYS = ("access", "vehicle")
 _BICYCLE_KEY = "bicycle"
 _CONDITIONAL = ":conditional"
-_ONEWAY_KEY = "oneway"
-_BICYCLE_ONEWAY_KEY = "oneway:bicycle"
 
 _RESTRICTION_KEY = "restriction"
 #: 曲がりの禁止を読む鍵。後ろの鍵ほど自転車について狭い対象で、先に効く（`restriction:<乗り物>`は、その乗り物にだけ効く）。
@@ -58,10 +57,9 @@ OSM_TURN_REGULATION_KIND = RegulationKind.TURN_PROHIBITION
 RESTRICTION_READ_KEYS: tuple[str, ...] = (
     *_RESTRICTION_KEYS, *(key + _CONDITIONAL for key in _RESTRICTION_KEYS), _EXCEPT_KEY, *_OLD_TIME_KEYS)
 
-#: 規制を作るときに読むタグ（どれも無い道は規制を持たない）。
+#: 道から規制を作るときに読むタグ（どれも無い道は規制を持たない）。
 READ_KEYS: tuple[str, ...] = (
-    _ONEWAY_KEY, _BICYCLE_ONEWAY_KEY, _ONEWAY_KEY + _CONDITIONAL, _BICYCLE_ONEWAY_KEY + _CONDITIONAL, *_CLOSURE_KEYS,
-    _BICYCLE_KEY, *(key + _CONDITIONAL for key in (*_CLOSURE_KEYS, _BICYCLE_KEY)))
+    *DIRECTION_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY, *(key + _CONDITIONAL for key in (*ONEWAY_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY)))
 
 _WEEKDAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
@@ -297,34 +295,35 @@ def _closure(tags: Mapping[str, str]) -> tuple[OsmRegulation | None, bool]:
     return (None if slots is None else OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, slots)), unreadable
 
 
-def _one_way(tags: Mapping[str, str], physical: str, tagged: str) -> tuple[OsmRegulation | None, bool]:
-    """一方通行の規制と、読めない時間帯つきの値があったか。`physical`は物理の通行方向、`tagged`はタグの通行方向
-    （`domain/traffic.py: DIRECTION_RULES`の引き当て。`oneway:bicycle`を先に読む）。"""
+def _one_way(tags: Mapping[str, str], physical: str, decided_by: str | None) -> tuple[OsmRegulation | None, bool]:
+    """一方通行の規制と、読めない時間帯つきの値があったか。`physical`は物理の通行方向、`decided_by`は道の通行方向を決めたタグ
+    （`domain/traffic.py: DIRECTION_RULES`の引き当てで当たったタグ。当たらなければNone）。時間帯つきの値は、値が一方通行の値の
+    タグ（`ONEWAY_KEYS`）のうち、決めたタグとそれより自転車について狭い対象のタグから、一番狭いタグのものを読む（`_closure`と同じく、
+    狭い対象のタグが広い対象のタグを上書きする）。"""
     if physical != DIRECTION_BOTH:
         return None, False
-    texts: list[str] | None
-    if _BICYCLE_ONEWAY_KEY + _CONDITIONAL in tags:
-        texts = None  # 自転車の一方通行の時間帯は、`oneway:bicycle`の値とどちらが先に効くかを決めていないので読まない。
-    elif _BICYCLE_ONEWAY_KEY in tags or _ONEWAY_KEY + _CONDITIONAL not in tags:
-        texts = []
-    else:
-        texts = [tags[_ONEWAY_KEY + _CONDITIONAL]]
+    tagged = DIRECTION_BOTH if decided_by is None else tag_direction(decided_by, tags[decided_by])
+    rank = len(DIRECTION_KEYS) if decided_by is None else DIRECTION_KEYS.index(decided_by)
+    timed_key = next((key for key in ONEWAY_KEYS if DIRECTION_KEYS.index(key) <= rank and key + _CONDITIONAL in tags), "")
+    texts = [tags[timed_key + _CONDITIONAL]] if timed_key else []
     # 規制の向き。タグで一方通行でなければ、時間帯つきの値の向きがそろうときだけ決まる。
-    named = {oneway_direction(value) for text in texts or () for value, _ in _conditional_rules(text) or ()} - {DIRECTION_BOTH}
+    named = {tag_direction(timed_key, value) for text in texts for value, _ in _conditional_rules(text) or ()} - {DIRECTION_BOTH, None}
     direction = tagged if tagged != DIRECTION_BOTH else next(iter(named)) if len(named) == 1 else None
 
     def effect(value: str) -> bool | None:
-        value_direction = oneway_direction(value)
+        value_direction = tag_direction(timed_key, value)
+        if value_direction is None:
+            return None
         return False if value_direction == DIRECTION_BOTH else True if value_direction == direction else None
 
     slots, unreadable = _timed(tagged != DIRECTION_BOTH, texts, effect)
     return (None if slots is None else OsmRegulation(RegulationKind.ONE_WAY, direction == DIRECTION_BACKWARD, slots)), unreadable
 
 
-def way_regulations(tags: Mapping[str, str], physical: str, tagged: str) -> tuple[list[OsmRegulation], int]:
-    """道のタグ`tags`（`READ_KEYS`の値。物理の通行方向は`physical`、タグの通行方向は`tagged`）から作る規制と、読めなかった時間帯つきの
+def way_regulations(tags: Mapping[str, str], physical: str, decided_by: str | None) -> tuple[list[OsmRegulation], int]:
+    """道のタグ`tags`（`READ_KEYS`の値。物理の通行方向は`physical`、通行方向を決めたタグは`decided_by`）から作る規制と、読めなかった時間帯つきの
     値の数。読めない値があっても、時間の無いタグで決まる規制（いつでも効く）は作る。"""
-    built = [_closure(tags), _one_way(tags, physical, tagged)]
+    built = [_closure(tags), _one_way(tags, physical, decided_by)]
     return [regulation for regulation, _ in built if regulation is not None], sum(unreadable for _, unreadable in built)
 
 

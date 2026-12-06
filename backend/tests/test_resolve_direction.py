@@ -37,6 +37,8 @@ async def _direction(engine, tags: dict[str, str]) -> str:
         ({"junction": "roundabout", "oneway": "no"}, "both"),
         # 自転車は一方通行の規制の対象外（逆走できる）。
         ({"oneway": "yes", "oneway:bicycle": "no"}, "both"),
+        # 同じ例外の古い書き方。
+        ({"oneway": "yes", "cycleway": "opposite_lane"}, "both"),
     ],
 )
 async def test_the_tags_decide_the_direction(road_graph_engine, tags, expected):

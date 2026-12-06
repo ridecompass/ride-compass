@@ -390,11 +390,12 @@ _ONEWAY_DIRECTIONS: dict[str, str] = {
     **{value: DIRECTION_BOTH for value in sorted(_ONEWAY_BIDIRECTIONAL)},
 }
 
-#: 引き当ての順。`oneway:bicycle`（自転車に限り一方通行規制の対象外、という例外タグ）を
-#: `oneway`より前へ、`junction`からの含意を最後へ置く。
-_BICYCLE_ONEWAY_KEY = "oneway:bicycle"
+#: 引き当ての順。自転車について狭い対象のタグを先に読む: `oneway:bicycle`（自転車に限り一方通行規制の対象外、という例外タグ）、
+#: `cycleway=opposite*`（同じ例外の古い書き方。OSM は非推奨にしたが、`oneway:bicycle`の無い道に残る）、`oneway`、最後に
+#: `junction`からの含意。
 _DIRECTION_GROUPS: tuple[tuple[str, dict[str, str]], ...] = (
-    (_BICYCLE_ONEWAY_KEY, _ONEWAY_DIRECTIONS),
+    ("oneway:bicycle", _ONEWAY_DIRECTIONS),
+    ("cycleway", {value: DIRECTION_BOTH for value in ("opposite", "opposite_lane", "opposite_share_busway", "opposite_track")}),
     ("oneway", _ONEWAY_DIRECTIONS),
     ("junction", {value: _DIRECTION_FORWARD for value in sorted(_ONEWAY_JUNCTION_VALUES)}),
 )
@@ -405,15 +406,17 @@ DIRECTION_RULES: tuple[tuple[str, str, str, int], ...] = tuple(
     for priority, (tag_key, values) in enumerate(_DIRECTION_GROUPS, start=1)
     for value, direction in values.items()
 )
+#: 通行方向を決めるタグの名前。引き当ての順（自転車について狭い対象のタグが先）。
+DIRECTION_KEYS: tuple[str, ...] = tuple(tag_key for tag_key, _values in _DIRECTION_GROUPS)
+#: そのうち、値が一方通行の値（`yes`・`-1`・`no`等）のタグ。引き当ての順。
+ONEWAY_KEYS: tuple[str, ...] = tuple(tag_key for tag_key, values in _DIRECTION_GROUPS if values is _ONEWAY_DIRECTIONS)
+_DIRECTION_OF = {(tag_key, value): direction for tag_key, value, direction, _priority in DIRECTION_RULES}
 
-def oneway_direction(value: str) -> str | None:
-    """`oneway`の値（前後の空白を落とした小文字）が表す通行方向。一方通行の値として読めなければNone。"""
-    return _ONEWAY_DIRECTIONS.get(value)
 
+def tag_direction(tag_key: str, value: str) -> str | None:
+    """タグ`tag_key`の値`value`（前後の空白を落とした小文字）が表す通行方向（`DIRECTION_RULES`）。表に無ければNone。"""
+    return _DIRECTION_OF.get((tag_key, value))
 
-#: 車両の通行方向（自転車の例外のタグを読まない）。
-VEHICLE_DIRECTION_RULES: tuple[tuple[str, str, str, int], ...] = tuple(
-    rule for rule in DIRECTION_RULES if rule[0] != _BICYCLE_ONEWAY_KEY)
 
 #: `way_directions.direction`の語彙。表の検査制約もここから作る。
 DIRECTIONS: frozenset[str] = frozenset(
@@ -486,20 +489,20 @@ def _values_clause(rules: tuple[tuple[str, str, str, int], ...]) -> str:
 
 
 def rule_match_sql(source: str, rules: tuple[tuple[str, str, str, int], ...]) -> str:
-    """`source`（`id`・`tags`を返す関係の名前）の行のうち、表の規則`rules`に当たったものを (id, result, priority) で返す断片。
+    """`source`（`id`・`tags`を返す関係の名前）の行のうち、表の規則`rules`に当たったものを (id, result, tag_key, priority) で返す断片。
 
     タグの値は前後の空白を落として小文字にしてから比べる。
     """
     return f"""
-    SELECT s.id, r.result, r.priority
+    SELECT s.id, r.result, r.tag_key, r.priority
     FROM {source} s JOIN (VALUES {_values_clause(rules)})
                  AS r(tag_key, tag_value, result, priority)
       ON lower(btrim(s.tags->>r.tag_key)) = r.tag_value"""
 
 
 def first_rule_sql(matched: str) -> str:
-    """当たった規則の行`matched`（`id`・`result`・`priority`を返す関係の名前）から、行ごとに優先順位の一番先の結果を選ぶ (id, result)。"""
-    return f"SELECT DISTINCT ON (id) id, result FROM {matched} ORDER BY id, priority"
+    """当たった規則の行`matched`（`rule_match_sql`の形の関係の名前）から、行ごとに優先順位の一番先の行を選ぶ。"""
+    return f"SELECT DISTINCT ON (id) * FROM {matched} ORDER BY id, priority"
 
 
 def vending_kind_sql(tags: str) -> str:
