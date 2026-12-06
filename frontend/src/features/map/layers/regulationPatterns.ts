@@ -98,7 +98,7 @@ function drawTurnSign(kinds: readonly TurnArrow[], sizePx: number, colors: Regul
 }
 
 /** 凡例の見本: 地図で描く色と塗り（CSS の`background`）と、線で見せるか丸の直径で見せるか。 */
-export type RegulationSwatch = { readonly color: string; readonly pattern: string } & (
+type RegulationSwatch = { readonly color: string; readonly pattern: string } & (
   { readonly line: true } | { readonly diameterPx: number }
 );
 

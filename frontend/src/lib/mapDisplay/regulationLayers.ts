@@ -13,7 +13,7 @@ export type RegulationMark = "stripe" | "band" | "turn" | "stop";
 export type TurnArrow = "left" | "straight" | "right";
 
 /** 曲がる所の描き方: 通れる向きの組を矢印にした標識（入る向きに回す）か、白抜きの丸。 */
-export type RegulationTurnStyle =
+type RegulationTurnStyle =
   | {
       readonly style: "sign";
       readonly property: string;
