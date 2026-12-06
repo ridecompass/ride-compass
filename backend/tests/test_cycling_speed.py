@@ -414,7 +414,8 @@ def test_the_rolling_resistance_of_a_road_follows_the_value_of_its_class_and_the
 
 
 def test_a_road_of_a_walking_class_is_walked_at_the_walking_speed_without_extra_effort():
-    """押して歩く区分の道は、坂と向かい風によらず較正値「押して歩く速度」で歩き、平地を越えて踏まない（体力の代償が0）。区分は
+    """押して歩く区分の道は、坂と向かい風によらず較正値「押して歩く速度」で歩き、平地を越えて踏まず、止まる出来事の漕ぎ出しも
+    数えない（体力の代償が0）。区分は
     分け方ごとに持ち、どれかの分け方で当たれば歩く。区間の行を選んで解いても、全部を解いたその行と同じ。"""
     definitions = road_classes(
         {"kind": classification({"steps": [], "road": []}), "access": classification({"push": [], "ride": []})},
@@ -424,7 +425,7 @@ def test_a_road_of_a_walking_class_is_walked_at_the_walking_speed_without_extra_
                "class:access": CategoricalColumn.encode([None, "push", "ride"])}
     walking = cycling_speed.walking_rows(columns, definitions, 3)
     model = SegmentSpeedModel(RIDER, profile_spans(road_profiles(*[[0.0, 40.0]] * 3), np.full(3, 500.0)), np.full(3, 500.0),
-                              np.full(3, RIDER.crr), np.zeros(3), TUNED, walking)
+                              np.full(3, RIDER.crr), np.ones(3), TUNED, walking)
     headwind = np.full(3, 5.0)
 
     ride = model.ride(headwind, np.zeros(3), _standard(3), 1.0)
@@ -432,6 +433,8 @@ def test_a_road_of_a_walking_class_is_walked_at_the_walking_speed_without_extra_
 
     assert walking.tolist() == [True, True, False]
     assert ride.seconds[:2].tolist() == pytest.approx([500.0 / _kmh("speed.walking_kmh")] * 2)
-    assert [float(ride.gravity_extra_j[1]), float(ride.air_extra_j[1]), float(ride.rolling_extra_j[1])] == [0.0, 0.0, 0.0]
+    assert [float(ride.gravity_extra_j[1]), float(ride.air_extra_j[1]), float(ride.rolling_extra_j[1]),
+            float(ride.inertia_extra_j[1])] == [0.0, 0.0, 0.0, 0.0]
     assert ride.gravity_extra_j[2] > 0
+    assert ride.inertia_extra_j[2] > 0
     assert picked.seconds[0] == pytest.approx(ride.seconds[0])

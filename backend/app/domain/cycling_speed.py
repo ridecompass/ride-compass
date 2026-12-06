@@ -28,7 +28,7 @@
 （探索は区間ごとに費用を前もって持つ）。
 
 **押して歩く区間**（道の区分の押して歩く区分に当たる区間。`walking_rows`）は、方程式を解かずに較正値「押して歩く速度」で歩き、
-平地の出力を越えて踏まない（体力の代償が0）。
+平地の出力を越えて踏まず、止まる出来事の漕ぎ出しも数えない（体力の代償が0）。
 """
 
 from collections.abc import Mapping
@@ -466,7 +466,7 @@ class SegmentSpeedModel:
         self._walking_rows = walking_rows
         span_walking = walking_rows[span_row]
         self._spans = _Spans(span_row, span_length, span_grade, carries & ~span_walking, constant_force, static_extra, crr,
-                             np.asarray(kickoffs, dtype=np.float64), pressure_kpa, len(distance_m),
+                             np.where(walking_rows, 0.0, np.asarray(kickoffs, dtype=np.float64)), pressure_kpa, len(distance_m),
                              np.flatnonzero(span_walking))
 
     def travel_seconds(self, headwind_ms: np.ndarray, crosswind_ms: np.ndarray, temperature_c: np.ndarray) -> np.ndarray:

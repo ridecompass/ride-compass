@@ -42,7 +42,7 @@ description: "本番の元を取り直す・派生データを作り直す・本
   コンテナごとOOM killされてサービス全体が止まる。`--memory`付きの別のコンテナなら止まるのはバッチだけ。上限は元の取り直し（`backend/ops/source_refresh.sh`）と同じにする）:
 
   ```
-  sudo docker run --rm --network=host --memory=6g --log-driver=journald \
+  sudo docker run --rm --network=host --memory=6g --memory-swap=6g --log-driver=journald \
     -v /home/ubuntu/ridecompass-cache-data:/app/data \
     --env-file /home/ubuntu/ridecompass-backend.env \
     ridecompass-backend:latest \
