@@ -12,10 +12,7 @@ import { areaRasterGroup, type AreaRasterState } from "@/features/map/scene/grou
 import { axisLineGroup, type AxisLineState } from "@/features/map/scene/groups/axisLines";
 import { rideTrackGroup, type RideTrackLines } from "@/features/map/scene/groups/rideTrack";
 import { pointGroup, type PointState } from "@/features/map/scene/groups/points";
-import {
-  regulationReferenceGroup,
-  type RegulationReferenceState,
-} from "@/features/map/scene/groups/regulationReference";
+import { regulationGroup, type RegulationState } from "@/features/map/scene/groups/regulationLayers";
 import { roadLineGroup, type RoadLineState } from "@/features/map/scene/groups/roadLines";
 import { routeGroup, type RouteState } from "@/features/map/scene/groups/routes";
 import { weatherGroup, type WeatherState } from "@/features/map/scene/groups/weather";
@@ -23,7 +20,7 @@ import { weatherGroup, type WeatherState } from "@/features/map/scene/groups/wea
 export type SceneInputs = {
   readonly area: AreaRasterState;
   readonly road: RoadLineState;
-  readonly regulationReference: RegulationReferenceState;
+  readonly regulation: RegulationState;
   readonly axis: AxisLineState;
   readonly point: PointState;
   readonly weather: WeatherState;
@@ -38,7 +35,7 @@ function selecting<Part>(group: SceneGroup<Part>, select: (inputs: SceneInputs) 
 const GROUPS: readonly SceneGroup<SceneInputs>[] = [
   selecting(areaRasterGroup, (inputs) => inputs.area),
   selecting(roadLineGroup, (inputs) => inputs.road),
-  selecting(regulationReferenceGroup, (inputs) => inputs.regulationReference),
+  selecting(regulationGroup, (inputs) => inputs.regulation),
   selecting(axisLineGroup, (inputs) => inputs.axis),
   selecting(weatherGroup, (inputs) => inputs.weather),
   selecting(routeGroup, (inputs) => inputs.route),

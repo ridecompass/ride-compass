@@ -25,7 +25,6 @@ function build(state: Partial<RoadLineState>) {
     avoidance: { levels: [], rows: [] },
     avoidanceShown: false,
     inspectedShape: null,
-    legalShown: false,
     basemapRoadWidth: null,
     ...state,
   });
@@ -140,58 +139,5 @@ describe("道路タブの段", () => {
     }
     expect(paintedColors({ levels: [], rows: [] })).toEqual([null, null, null, null, null]);
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light"), false)).toBeNull();
-  });
-});
-
-describe("自転車の通行規制", () => {
-  const LEGAL = mapDisplay.legalRestriction;
-  const roles = ["stripe", "along", "against"].map((part) => `${LEGAL.layerId}-${part}`);
-  // 0次ハードフィルタの道・道の向きにだけ走れる道・逆向きにだけ走れる道・どれでもない道。
-  const roads = [
-    { [LEGAL.hardFilterProperty]: "no_bicycle" },
-    { [LEGAL.oneWayProperty]: LEGAL.oneWayAlong },
-    { [LEGAL.oneWayProperty]: LEGAL.oneWayAgainst },
-    {},
-  ];
-
-  /** 縞・道の向きの帯・逆向きの帯の層ごとに、描く道の添字。出ていない層は null。 */
-  function drawn(state: Partial<RoadLineState>) {
-    const built = build({ legalShown: true, basemapRoadWidth: () => ["literal", 1], ...state });
-    return roles.map((role) => {
-      const layer = built.layers.find((candidate) => candidate.role === role)!;
-      return layer.visible
-        ? roads.flatMap((properties, index) => (matchesFilter(layer.filter, properties) ? [index] : []))
-        : null;
-    });
-  }
-
-  it("通行禁止の道に縞を、一方通行の道に走れる向きの帯を、それぞれ1つの層で描く", () => {
-    expect(drawn({})).toEqual([[0], [1], [2]]);
-  });
-
-  it("層を切っている間は描かず、背景の地図の道の太さが分からない間も描く（縞は安全の印なので消さない）", () => {
-    expect(drawn({ legalShown: false })).toEqual([null, null, null]);
-    expect(drawn({ basemapRoadWidth: null })).toEqual([[0], [1], [2]]);
-  });
-
-  it("曲がる所の標識は標識の点にだけ、通れる向きの組の絵を、入る向きに回して描く", () => {
-    const built = build({ legalShown: true });
-    const sign = built.layers.find((layer) => layer.role === `${LEGAL.layerId}-turn`)!;
-    const images = new Set(built.images?.map((image) => image.id));
-    const combos = Object.keys(LEGAL.turnSignValues);
-    const points = combos.map((combo) => ({ [LEGAL.turnSignProperty]: combo, [LEGAL.turnSignBearingProperty]: 90 }));
-
-    expect(points.map((properties) => images.has(evaluate(sign.layout!["icon-image"], properties) as string))).toEqual(
-      combos.map(() => true),
-    );
-    expect(evaluate(sign.layout!["icon-rotate"], points[0]!)).toBe(90);
-    expect([...roads, points[0]!].map((properties) => matchesFilter(sign.filter, properties, 1))).toEqual([
-      ...roads.map(() => false),
-      true,
-    ]);
-    expect([
-      sign.visible,
-      build({ legalShown: false }).layers.find((layer) => layer.role === sign.role)!.visible,
-    ]).toEqual([true, false]);
   });
 });

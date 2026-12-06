@@ -18,7 +18,7 @@ import {
 } from "@/features/map/scene/groups/routes";
 import { ROUTE_SEGMENT_INDEX_PROPERTY } from "@/features/map/scene/groups/routeSources";
 import { POINT_HIT_TARGET } from "@/features/map/scene/groups/points";
-import { REGULATION_REFERENCE_HIT_TARGET } from "@/features/map/scene/groups/regulationReference";
+import { REGULATION_TAP_TARGETS } from "@/features/map/scene/groups/regulationLayers";
 import { shownRoadTrackOf } from "@/features/map/scene/groups/roadLines";
 import { withFreshFrames } from "@/features/map/useTimeFrames";
 import type { MapLook } from "@/features/map/view/mapLook";
@@ -32,7 +32,7 @@ import {
   namedSpotOf,
   openableFeatureAmong,
   pointsAmong,
-  referenceAmong,
+  regulationAmong,
   type MapTapMode,
 } from "@/features/map/MapView/mapTapHits";
 
@@ -220,11 +220,11 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     );
   }
 
-  // 押した所に重なった参考の規制（線と印）を全部並べる。小窓は押した所へ出す。
-  function openReference(_feature: MapGeoJSONFeature, e: PointedAt, features: readonly MapGeoJSONFeature[]) {
-    const { texts, shape } = referenceAmong(latest.current.scene, features);
-    if (texts.length === 0) return;
-    popups.openReference({ lngLat: [e.lngLat.lng, e.lngLat.lat], texts, shape });
+  // 押した所に重なった、押した層の規制（線と印）を全部並べる。小窓は押した所へ出す。
+  function openRegulation(_feature: MapGeoJSONFeature, e: PointedAt, features: readonly MapGeoJSONFeature[]) {
+    const found = regulationAmong(latest.current.scene, features);
+    if (found === null || found.texts.length === 0) return;
+    popups.openRegulation({ lngLat: [e.lngLat.lng, e.lngLat.lat], ...found });
   }
 
   /** 何度目の押しか。近い道の答えが、それを問うた押しのものかを見分ける。 */
@@ -283,7 +283,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     [ROUTE_HIT_TARGET_SEGMENT, openRouteSegment],
     [ROUTE_HIT_TARGET_CANDIDATE, openRouteCandidate],
     [POINT_HIT_TARGET, openPoint],
-    [REGULATION_REFERENCE_HIT_TARGET, openReference],
+    ...REGULATION_TAP_TARGETS.map((target) => [target, openRegulation] as const),
   ]);
 
   function handleMouseMove(e: MapMouseEvent) {

@@ -184,7 +184,6 @@ from app.domain.region import (
     MAX_MERCATOR_LATITUDE,
     ROAD_AT_PROPERTIES,
     ROAD_SURFACE_ALL_WAYS_MIN_ZOOM,
-    ROAD_SURFACE_TILE_MIN_ZOOM,
     ROAD_TILE_MAX_ZOOM,
     DENSE_POINT_MIN_ZOOM,
     ROAD_TILE_MIN_ZOOM,
@@ -354,9 +353,11 @@ def main() -> None:
             # 下の`landcover.tile_version`は、コードとクラス定義だけから決まる（DBを読まない）ためビルド時に確定する。
             # 実際に開いているラスタの構成はサーバー側のディスクキャッシュの鍵が持ち、URLには入らない
             # （環境ごとに違う値をビルド機の設定で固定してしまうため）。
-            # 道の区間の線のタイル（路面タイルと参考の層）の名前→source-layer名。画面はタイルのURLをこの名前で組み、source-layerを
-            # 写さない。
-            "road_layers": {layer.name: layer.source_layer for layer in ROAD_TILE_LAYERS.values()},
+            # 道の区間の線のタイルの名前→source-layer名と、配り始めるズーム。画面はタイルのURLをこの名前で組み、source-layerと
+            # ズームを写さない。
+            "road_layers": {
+                layer.name: {"source_layer": layer.source_layer, "min_zoom": layer.min_zoom} for layer in ROAD_TILE_LAYERS.values()
+            },
             # 押した所に近い道（`/api/region/roads-at`）のフィーチャーが材料の外に持つ列の名前。
             "roads_at": {"properties": ROAD_AT_PROPERTIES},
             # 地図のレンズのタイル（`/api/region/lens-tiles`）のレイヤー名。材料の名前は
@@ -368,10 +369,9 @@ def main() -> None:
             "point_layers": {layer.name: layer.source_layer for layer in POINT_TILE_LAYERS.values()},
             # 道のタイルを要求するズーム範囲。frontendのMapLibreソース設定
             # （minzoom/maxzoom）とタイル要求のガードがこの値を使う。手書きで複製すると、
-            # backendだけ広げてもfrontendが要求せずレイヤーが黙って消える。路面タイルだけは
-            # `road_surface_tile_min_zoom`から配り、`road_tile_min_zoom`の手前までは層の値の同じ道をつなぐ。路面タイルが細い道まで全部描くのは
-            # `road_surface_all_ways_min_zoom`から。
-            "road_surface_tile_min_zoom": ROAD_SURFACE_TILE_MIN_ZOOM,
+            # backendだけ広げてもfrontendが要求せずレイヤーが黙って消える。道の区間の線のタイルが配り始めるズームは
+            # 上の`road_layers`が層ごとに持ち、路面タイルは`road_tile_min_zoom`の手前までは層の値の同じ道をつなぐ。路面タイルが
+            # 細い道まで全部描くのは`road_surface_all_ways_min_zoom`から。
             "road_surface_all_ways_min_zoom": ROAD_SURFACE_ALL_WAYS_MIN_ZOOM,
             "road_tile_min_zoom": ROAD_TILE_MIN_ZOOM,
             "road_tile_max_zoom": ROAD_TILE_MAX_ZOOM,
@@ -487,10 +487,9 @@ def main() -> None:
                 "gapPx": AVOIDANCE_RAIL_GAP_PX,
                 "avoidedDash": list(AVOIDANCE_AVOIDED_DASH),
             },
-            # 通れない道の縞と一方通行の帯（`LEGAL_RESTRICTION_LAYER_ID`の層）。路面タイルが焼くプロパティの名前と値と、模様の寸法。
-            "legalRestriction": {
-                "layerId": LEGAL_RESTRICTION_LAYER_ID,
-                "hardFilterProperty": HARD_FILTER_PROPERTY,
+            # 道に規制を描く層（ルートが守る規制の層と、警察の台帳の参考の層）。どの層も同じ形で、模様の寸法と通れる向きの
+            # プロパティは層の間で共有する。
+            "regulation": {
                 "oneWayProperty": ONE_WAY_PROPERTY,
                 "oneWayAlong": ONE_WAY_ALONG,
                 "oneWayAgainst": ONE_WAY_AGAINST,
@@ -499,45 +498,59 @@ def main() -> None:
                 "chevronSpacingPx": ONE_WAY_CHEVRON_SPACING_PX,
                 "chevronStrokePx": ONE_WAY_CHEVRON_STROKE_PX,
                 "bandOpacity": ONE_WAY_BAND_OPACITY,
-                # 規制の種類に当たらない通行禁止（いつも通れない道）の縞の行。名前は決まりの名前を並べる。
-                "stripeLegend": {"label": "・".join(rule.label for rule in ALWAYS_EXCLUDED_RULES.values() if rule.regulation is None),
+                # 層ごとの宣言（並びは地図の重なりと凡例の並び）。`roadLayer`は読む道の区間の線のタイルの名前
+                # （`services/region_service.py: ROAD_TILE_LAYERS`）、`kindProperty`は行（規制の種類）を引くプロパティで、種類の
+                # `values`はその値。`colors`は色の名前（`display_palette.py: SEMANTIC_COLORS`）、`beside`は道の脇へずらして細く
+                # 描く寸法（無ければ道の上に道の太さで描く）、`turn`は曲がる所の描き方、`stop`は一時停止の丸、`tap`は押したときの
+                # 小窓の文のプロパティと断り（無ければ押せない）、`rest`はどの種類の値でもない縞の行（無ければ描かない）。
+                "layers": {
+                    LEGAL_RESTRICTION_LAYER_ID: {
+                        "roadLayer": "road_surface",
+                        "kindProperty": HARD_FILTER_PROPERTY,
+                        "colors": {"stripe": "legal_stripe", "stripeGap": "legal_stripe_gap", "band": "one_way_band",
+                                   "chevron": "one_way_chevron"},
+                        "beside": None,
+                        # 曲がる所の禁止の通れる向きの標識。値になりうる組の全部と、それぞれの通れる向き（`values`）。
+                        "turn": {"style": "sign", "property": TURN_SIGN_PROPERTY,
+                                 "bearingProperty": TURN_SIGN_BEARING_PROPERTY,
+                                 "values": {value: list(kinds) for value, kinds in TURN_SIGN_VALUES.items()},
+                                 "sizePx": TURN_SIGN_SIZE_PX, "setbackPx": TURN_SIGN_SETBACK_PX},
+                        "stop": None,
+                        "tap": None,
+                        # 規制の種類に当たらない通行禁止（いつも通れない道）の縞の行。名前は決まりの名前を並べる。
+                        "rest": {"label": "・".join(rule.label for rule in ALWAYS_EXCLUDED_RULES.values() if rule.regulation is None),
                                  "description": LEGAL_STRIPE_DESCRIPTION},
-                "regulationStripeDescription": REGULATION_STRIPE_DESCRIPTION,
-                "bandDescription": ONE_WAY_BAND_DESCRIPTION,
-                # 曲がる所の禁止の通れる向きの標識（点）。値になりうる組の全部と、それぞれの通れる向き（`turnSignValues`）。
-                "turnSignProperty": TURN_SIGN_PROPERTY,
-                "turnSignBearingProperty": TURN_SIGN_BEARING_PROPERTY,
-                "turnSignValues": {value: list(kinds) for value, kinds in TURN_SIGN_VALUES.items()},
-                "turnSignSizePx": TURN_SIGN_SIZE_PX,
-                "turnSignSetbackPx": TURN_SIGN_SETBACK_PX,
-                "turnSignDescription": TURN_SIGN_DESCRIPTION,
-                # 通行禁止の決まりが読む規制の種類の、地図に最初に出すかと、縞を引く`hardFilterProperty`の値（その種類の規制が
-                # 当たる通行禁止の名前）と、種類を描く絵（曲がる所は標識、向きを持つ区間は一方通行の帯、ほかは縞）。
-                "regulationKinds": {
-                    kind.value: {"label": spec.label, "initiallyShown": spec.initially_shown,
-                                 "hardFilterValues": [name for name, rule in ALWAYS_EXCLUDED_RULES.items() if rule.regulation is kind],
-                                 "mark": REGULATION_MARKS[kind]}
-                    for kind, spec in REGULATION_SPECS.items()
-                    if kind in {rule.regulation for rule in (*ALWAYS_EXCLUDED_RULES.values(), *TURN_PROHIBITED_RULES.values())}},
-            },
-            # 警察の台帳の交通規制の参考の層。タイルが焼くプロパティの名前と、縞・帯と印の寸法、凡例と小窓の文。
-            "regulationReference": {
-                "layerId": REGULATION_REFERENCE_LAYER_ID,
-                "kindProperty": REFERENCE_KIND_PROPERTY,
-                "textProperty": REFERENCE_TEXT_PROPERTY,
-                "gapPx": REGULATION_REFERENCE_GAP_PX,
-                "bandWidthPx": REGULATION_REFERENCE_BAND_WIDTH_PX,
-                "ringWidthPx": REGULATION_REFERENCE_RING_WIDTH_PX,
-                "stopRadiusPx": REGULATION_REFERENCE_STOP_RADIUS_PX,
-                "turnRadiusPx": REGULATION_REFERENCE_TURN_RADIUS_PX,
-                "notice": REGULATION_REFERENCE_NOTICE,
-                "markDescriptions": {"stripe": REGULATION_REFERENCE_STRIPE_DESCRIPTION,
-                                     "band": REGULATION_REFERENCE_BAND_DESCRIPTION,
-                                     "stop": REGULATION_REFERENCE_STOP_DESCRIPTION,
-                                     "turn": REGULATION_REFERENCE_TURN_DESCRIPTION},
-                # 種類ごとの名前と描く絵（縞・帯・区間の終わりの一時停止の印・曲がる所の印）。
-                "kinds": {kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind]}
-                          for kind, spec in REGULATION_SPECS.items() if kind in REGULATION_REFERENCE_KINDS},
+                        "markDescriptions": {"stripe": REGULATION_STRIPE_DESCRIPTION, "band": ONE_WAY_BAND_DESCRIPTION,
+                                             "turn": TURN_SIGN_DESCRIPTION},
+                        # 通行禁止の決まりが読む規制の種類。`values`はその種類の規制が当たる通行禁止の名前。
+                        "kinds": {
+                            kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind],
+                                         "initiallyShown": spec.initially_shown,
+                                         "values": [name for name, rule in ALWAYS_EXCLUDED_RULES.items() if rule.regulation is kind]}
+                            for kind, spec in REGULATION_SPECS.items()
+                            if kind in {rule.regulation for rule in (*ALWAYS_EXCLUDED_RULES.values(), *TURN_PROHIBITED_RULES.values())}},
+                    },
+                    REGULATION_REFERENCE_LAYER_ID: {
+                        "roadLayer": "regulation_reference",
+                        "kindProperty": REFERENCE_KIND_PROPERTY,
+                        "colors": {"stripe": "regulation_reference", "stripeGap": "legal_stripe_gap",
+                                   "band": "regulation_reference", "chevron": "one_way_chevron"},
+                        "beside": {"gapPx": REGULATION_REFERENCE_GAP_PX, "bandWidthPx": REGULATION_REFERENCE_BAND_WIDTH_PX},
+                        "turn": {"style": "ring", "radiusPx": REGULATION_REFERENCE_TURN_RADIUS_PX,
+                                 "widthPx": REGULATION_REFERENCE_RING_WIDTH_PX},
+                        "stop": {"radiusPx": REGULATION_REFERENCE_STOP_RADIUS_PX},
+                        "tap": {"textProperty": REFERENCE_TEXT_PROPERTY, "notice": REGULATION_REFERENCE_NOTICE},
+                        "rest": None,
+                        "markDescriptions": {"stripe": REGULATION_REFERENCE_STRIPE_DESCRIPTION,
+                                             "band": REGULATION_REFERENCE_BAND_DESCRIPTION,
+                                             "stop": REGULATION_REFERENCE_STOP_DESCRIPTION,
+                                             "turn": REGULATION_REFERENCE_TURN_DESCRIPTION},
+                        # 種類の値はタイルが焼く種類の名前。時間を決めた規制も時刻によらず描くので、どの種類も最初から出す。
+                        "kinds": {kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind], "initiallyShown": True,
+                                               "values": [kind.value]}
+                                  for kind, spec in REGULATION_SPECS.items() if kind in REGULATION_REFERENCE_KINDS},
+                    },
+                },
             },
             "point": {
                 "radiusPx": POINT_RADIUS_PX,

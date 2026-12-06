@@ -35,7 +35,7 @@ const LAYERS = [
   road("road_service_track_casing", ["service", "track"], width(15, 1, 16, 4, 20, 11)),
   road("road_path_pedestrian", ["path", "pedestrian"], PATH),
 ];
-const HIGHWAY = mapDisplay.legalRestriction.highwayProperty;
+const HIGHWAY = mapDisplay.regulation.highwayProperty;
 
 describe("背景の地図の道の太さ", () => {
   it("路面タイルの道の種別ごとに、背景の地図がその種類の道を描く層の太さと、どのズームでも同じになる", () => {

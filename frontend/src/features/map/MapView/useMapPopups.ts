@@ -37,9 +37,10 @@ export type MapPopup =
       shape: Shape;
       segment: null;
     }
-  /** 押した所に描かれている、警察の交通規制（参考記録）。`texts`は規制1件ずつの条件の文（重なりを除いた）。 */
+  /** 押した所に描かれている、道に規制を描く層（`layerId`）の規制。`texts`は規制1件ずつの条件の文（重なりを除いた）。 */
   | {
-      kind: "reference";
+      kind: "regulation";
+      layerId: string;
       lngLat: [number, number];
       texts: readonly string[];
       shape: Shape;
@@ -57,8 +58,8 @@ export interface MapPopupControls {
   openPoint: (lngLat: [number, number], facilities: readonly Facility[], shape: Shape) => void;
   /** 道を開き、区間の選びを外す。 */
   openRoad: (road: Pick<Extract<MapPopup, { kind: "road" }>, "lngLat" | "properties" | "track" | "shape">) => void;
-  /** 参考の規制を開き、区間の選びを外す。 */
-  openReference: (reference: Pick<Extract<MapPopup, { kind: "reference" }>, "lngLat" | "texts" | "shape">) => void;
+  /** 押した規制の層（`layerId`）の規制を開き、区間の選びを外す。 */
+  openRegulation: (regulation: Pick<Extract<MapPopup, { kind: "regulation" }>, "layerId" | "lngLat" | "texts" | "shape">) => void;
   /** 小窓を閉じ、区間の選びを外す。 */
   close: () => void;
 }
@@ -102,8 +103,8 @@ export function useMapPopups(
         setOpened({ kind: "road", ...road, segment: null });
         deselect();
       },
-      openReference: (reference) => {
-        setOpened({ kind: "reference", ...reference, segment: null });
+      openRegulation: (regulation) => {
+        setOpened({ kind: "regulation", ...regulation, segment: null });
         deselect();
       },
       close: () => {

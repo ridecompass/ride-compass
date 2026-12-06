@@ -60,8 +60,7 @@ async def region_road_tile(
     region_service: RegionService = Depends(get_region_service),
     time_frames: TimeFrameService = Depends(get_time_frame_service),
 ) -> Response:
-    """道の区間の線のタイル（`services/region_service.py: ROAD_TILE_LAYERS`の名前。地図の道の線の路面タイルと、警察の台帳の
-    交通規制の参考の層）。宣言に無いレイヤーは404。ズームの型はどの層も配れる範囲で、レイヤーの一番引いたズームより手前は、型の検査と
+    """道の区間の線のタイル（`services/region_service.py: ROAD_TILE_LAYERS`の名前）。宣言に無いレイヤーは404。ズームの型はどの層も配れる範囲で、レイヤーの一番引いたズームより手前は、型の検査と
     同じ422で断る。レート制限のキーはレイヤーごとに分ける。
 
     出発の時刻を含む路面タイルのコマの印`frame`（`/api/region/time-frames`の`road_surface`）は、時刻で変わる規制を焼く層

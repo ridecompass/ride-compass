@@ -19,17 +19,12 @@ import type { FilterSpecification } from "maplibre-gl";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 
-import { sceneSourceId, valueInExpression } from "@/features/map/scene/sceneBuilders";
+import { sceneSourceId, valueInExpression, type SceneSourceId } from "@/features/map/scene/sceneBuilders";
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY, roadTrackRowOf, type RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
 import type { AvoidanceChoice } from "@/lib/roadAvoidance";
-import { DENSE_POINT_MIN_ZOOM } from "@/features/map/regionApi";
+import type { RoadTileLayer } from "@/features/map/regionApi";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
-import {
-  LEGAL_PATTERNS,
-  LEGAL_RESTRICTION_IMAGES,
-  TURN_SIGN_IMAGE_PREFIX,
-} from "@/features/map/layers/legalRestrictionPatterns";
 import type { RoadMapLayerView } from "@/types/route";
 
 import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
@@ -39,19 +34,43 @@ const ROAD = mapDisplay.road;
 /** 道路タブの段を地図の道に塗る線の役割。 */
 export const ROAD_AVOIDANCE_ROLE = "roadAvoidance";
 
-export const ROAD_LINE_SOURCE_ID = sceneSourceId("road-tiles");
+/** 道の区間の線のタイル（名前`layer`）のソース。同じタイルを読む部品は、このソースを分け合う。 */
+export function roadTileSourceId(layer: RoadTileLayer): SceneSourceId {
+  return sceneSourceId(`road-tiles-${layer}`);
+}
+
+/** 道の区間の線のタイル1つの配信先。 */
+export type RoadTiles = {
+  readonly urls: readonly string[];
+  readonly sourceLayer: string;
+  readonly minZoom: number;
+  readonly maxZoom: number;
+  /** そのタイルを読む層を出している間だけ、地図の出典の欄に出す出典。 */
+  readonly attribution?: string;
+};
+
+/** 道の区間の線のタイル（名前`layer`）のソースの宣言。 */
+export function roadTileSource(layer: RoadTileLayer, tiles: RoadTiles): SceneSourceEntry {
+  return {
+    id: roadTileSourceId(layer),
+    spec: {
+      type: "vector",
+      minzoom: tiles.minZoom,
+      maxzoom: tiles.maxZoom,
+      ...(tiles.attribution === undefined ? {} : { attribution: tiles.attribution }),
+    },
+    tiles: tiles.urls,
+  };
+}
+
+export const ROAD_LINE_SOURCE_ID = roadTileSourceId("road_surface");
 const ROAD_INSPECTED_SOURCE_ID = sceneSourceId("road-inspected");
 
 export type RoadLineState = {
   /** 道の線の層。**画面の設定が届くまでは空**。 */
   readonly layers: readonly RoadMapLayerView[];
   /** タイルの配信先。 */
-  readonly tiles: {
-    readonly urls: readonly string[];
-    readonly sourceLayer: string;
-    readonly minZoom: number;
-    readonly maxZoom: number;
-  };
+  readonly tiles: RoadTiles;
   /** 層の鍵ごとの表示ON/OFF。 */
   readonly visible: Readonly<Record<string, boolean>>;
   /** 層の鍵ごとの、凡例で隠した行の鍵。 */
@@ -62,44 +81,10 @@ export type RoadLineState = {
   readonly avoidanceShown: boolean;
   /** 詳細を見ている道の線の形（経度, 緯度）。開いていなければ null。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
-  /** 地図の層「自転車の通行規制」を出しているか。 */
-  readonly legalShown: boolean;
-  /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は縞・帯と道路タブの段の線を
-   * 地図のライブラリの既定の太さで描く（縞は安全の印なので、太さが分からなくても消さない）。 */
+  /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は道路タブの段の線を
+   * 地図のライブラリの既定の太さで描く。 */
   readonly basemapRoadWidth: BasemapRoadWidth | null;
 };
-
-const LEGAL = mapDisplay.legalRestriction;
-
-/** 凡例の行を持つ規制の種類。 */
-export type RegulationKindKey = keyof typeof LEGAL.regulationKinds;
-
-/** 規制の種類を描く絵。縞は種類の通行禁止の名前（`hardFilterValues`）で引くので、帯・標識で描く種類も、どの向きにも通れない道は
- * 縞で描かれる。 */
-export type RegulationMark = (typeof LEGAL.regulationKinds)[RegulationKindKey]["mark"];
-
-/** 層「自転車の通行規制」の凡例の、規制の種類に当たらない行の鍵（ほかの行の鍵は規制の種類）。 */
-export const LEGAL_ALWAYS_STRIPE_KEY = "stripe";
-
-const REGULATION_KINDS = Object.keys(LEGAL.regulationKinds) as RegulationKindKey[];
-
-/** 縞の層が描く道。凡例で隠した種類の通行禁止の名前と、規制の種類に当たらない行を隠していれば、どの種類の名前でもない道を落とす。 */
-function stripeFilter(hiddenKeys: readonly string[]): FilterSpecification {
-  const value = ["get", LEGAL.hardFilterProperty];
-  const namesOf = (kinds: readonly RegulationKindKey[]) =>
-    kinds.flatMap((kind) => LEGAL.regulationKinds[kind].hardFilterValues);
-  return [
-    "all",
-    ["has", LEGAL.hardFilterProperty],
-    ["!", valueInExpression(value, namesOf(REGULATION_KINDS.filter((kind) => hiddenKeys.includes(kind))))],
-    ...(hiddenKeys.includes(LEGAL_ALWAYS_STRIPE_KEY) ? [valueInExpression(value, namesOf(REGULATION_KINDS))] : []),
-  ] as unknown as FilterSpecification;
-}
-
-/** 絵`mark`で描く種類の行が1つでも出ているか。 */
-function markShown(mark: RegulationMark, hiddenKeys: readonly string[]): boolean {
-  return REGULATION_KINDS.some((kind) => LEGAL.regulationKinds[kind].mark === mark && !hiddenKeys.includes(kind));
-}
 
 const NO_DATA_VALUE = ROAD.noDataValue;
 
@@ -197,18 +182,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
   };
   const tiles = state.tiles;
 
-  const sources: readonly SceneSourceEntry[] = [
-    inspectedSource,
-    {
-      id: ROAD_LINE_SOURCE_ID,
-      spec: {
-        type: "vector",
-        minzoom: tiles.minZoom,
-        maxzoom: tiles.maxZoom,
-      },
-      tiles: tiles.urls,
-    },
-  ];
+  const sources: readonly SceneSourceEntry[] = [inspectedSource, roadTileSource("road_surface", tiles)];
 
   const shown = state.layers.filter((layer) => state.visible[layer.id] === true);
   const offsets = offsetsFor(shown.length);
@@ -275,55 +249,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     visible: state.avoidanceShown,
   });
 
-  // 通行禁止の道の縞と、一方通行の道の走れる向きの帯（帯の山形は、生成が辿れる向きを指す）。太さは背景の地図がその道を描く太さ。
-  const legalHidden = state.hiddenKeys[LEGAL.layerId] ?? [];
-  const bandShown = markShown("band", legalHidden);
-  const restriction = (role: string, image: string, filter: unknown, shown: boolean): SceneLayerEntry => ({
-    ...line,
-    tier: "restriction",
-    role,
-    paint: { "line-pattern": image, ...(width === null ? {} : { "line-width": width() }) },
-    filter: filter as FilterSpecification,
-    visible: state.legalShown && shown,
-  });
-  layers.push(
-    restriction(`${LEGAL.layerId}-stripe`, LEGAL_PATTERNS.ids.stripe, stripeFilter(legalHidden), true),
-    restriction(
-      `${LEGAL.layerId}-along`,
-      LEGAL_PATTERNS.ids.along,
-      ["==", ["get", LEGAL.oneWayProperty], LEGAL.oneWayAlong],
-      bandShown,
-    ),
-    restriction(
-      `${LEGAL.layerId}-against`,
-      LEGAL_PATTERNS.ids.against,
-      ["==", ["get", LEGAL.oneWayProperty], LEGAL.oneWayAgainst],
-      bandShown,
-    ),
-  );
-
-  // 曲がる所の禁止の標識。交差点に入る向きに合わせて回し、交差点の手前の左に置く（ずらしも絵と一緒に回る）。
-  layers.push({
-    role: `${LEGAL.layerId}-turn`,
-    tier: "restriction",
-    source: ROAD_LINE_SOURCE_ID,
-    sourceLayer: tiles.sourceLayer,
-    type: "symbol",
-    minzoom: DENSE_POINT_MIN_ZOOM,
-    paint: {},
-    layout: {
-      "icon-image": ["concat", TURN_SIGN_IMAGE_PREFIX, ["get", LEGAL.turnSignProperty]],
-      "icon-rotate": ["get", LEGAL.turnSignBearingProperty],
-      "icon-rotation-alignment": "map",
-      "icon-offset": ["literal", [-LEGAL.turnSignSizePx, LEGAL.turnSignSetbackPx]],
-      "icon-allow-overlap": true,
-      "icon-ignore-placement": true,
-    },
-    filter: ["has", LEGAL.turnSignProperty],
-    visible: state.legalShown && markShown("turn", legalHidden),
-  });
-
   layers.push(inspected);
 
-  return { sources, layers, images: LEGAL_RESTRICTION_IMAGES };
+  return { sources, layers };
 });
