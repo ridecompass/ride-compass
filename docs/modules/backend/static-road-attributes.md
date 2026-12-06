@@ -383,7 +383,8 @@ OpenStreetMapの寺社の分類は、伝統的な寺社と新しい宗教団体�
 
 ### 通行方向の解決（`batch/derive_way_directions.py: direction_sql`）
 
-`oneway:bicycle`が`oneway`本体より優先し（自転車だけ逆走可という表現があるため）、
+`oneway:bicycle`と`cycleway=opposite*`（同じ例外の古い書き方。[OSM の説明](https://wiki.openstreetmap.org/wiki/Key:cycleway)は
+`oneway:bicycle=no`へ置き換えて非推奨にした）が`oneway`本体より優先し（自転車だけ逆走可という表現があるため）、
 どちらも無い・解釈できないときだけ`junction`を見る——環状交差点は構造として一方向にしか
 通れないのに、OSMは個々のwayへ`oneway`を付けない慣行がある。明示された`oneway=no`はこの
 推定より優先する。

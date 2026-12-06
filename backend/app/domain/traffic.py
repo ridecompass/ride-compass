@@ -391,9 +391,11 @@ _ONEWAY_DIRECTIONS: dict[str, str] = {
 }
 
 #: 引き当ての順。自転車について狭い対象のタグを先に読む: `oneway:bicycle`（自転車に限り一方通行規制の対象外、という例外タグ）、
-#: `oneway`、最後に`junction`からの含意。
+#: `cycleway=opposite*`（同じ例外の古い書き方。OSM は非推奨にしたが、`oneway:bicycle`の無い道に残る）、`oneway`、最後に
+#: `junction`からの含意。
 _DIRECTION_GROUPS: tuple[tuple[str, dict[str, str]], ...] = (
     ("oneway:bicycle", _ONEWAY_DIRECTIONS),
+    ("cycleway", {value: DIRECTION_BOTH for value in ("opposite", "opposite_lane", "opposite_share_busway", "opposite_track")}),
     ("oneway", _ONEWAY_DIRECTIONS),
     ("junction", {value: _DIRECTION_FORWARD for value in sorted(_ONEWAY_JUNCTION_VALUES)}),
 )
