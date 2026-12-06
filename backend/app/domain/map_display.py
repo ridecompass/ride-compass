@@ -14,7 +14,7 @@ from app.domain.msm_grid import MSM_GRID_MIN_ZOOM
 from app.domain.place_search import ADDRESS_AREA_ATTRIBUTIONS
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES, PRIMARY_ATTRIBUTES_BY_ID
 from app.domain.registry import DisplayAxisSpec
-from app.domain.region import ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM
+from app.domain.region import ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
 from app.domain.traffic_regulation import REGULATION_SPECS, RegulationKind, RegulationPlace
 from app.domain.weather_elements import (
     MSM_FORECAST_HOURS,
@@ -727,9 +727,7 @@ LEGAL_STRIPE_PERIOD_PX = 10
 ONE_WAY_CHEVRON_SPACING_PX = 14
 ONE_WAY_CHEVRON_STROKE_PX = 3.5
 ONE_WAY_BAND_OPACITY = 0.5
-#: 曲がる所の禁止の通れる向きの標識（`LEGAL_RESTRICTION_LAYER_ID`の層）。路面タイルはこのズームから標識の点を載せる（交差点ごとの
-#: 標識は、引いた縮尺では道の線より混み合う）。標識の一辺と、交差点から入る道の手前へ離す距離（px）。
-TURN_SIGN_MIN_ZOOM = ROAD_TILE_MAX_ZOOM
+#: 曲がる所の禁止の通れる向きの標識（`LEGAL_RESTRICTION_LAYER_ID`の層）の一辺と、交差点から入る道の手前へ離す距離（px）。
 TURN_SIGN_SIZE_PX = 18
 TURN_SIGN_SETBACK_PX = 22
 

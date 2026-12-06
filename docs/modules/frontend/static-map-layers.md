@@ -302,8 +302,8 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 生成が辿れる向きを持つ道に薄い青の帯と、その向きを指す白の山形を、道の線に沿って繰り返す絵（`line-pattern`）で重ねる
 （`features/map/scene/groups/roadLines.ts`・絵は`features/map/layers/legalRestrictionPatterns.ts`）。路面タイルが焼く曲がる所の禁止の標識の点
 （`mapDisplay.legalRestriction.turnSignProperty`の通れる向きの組と、`turnSignBearingProperty`の入る向き）には、組ごとの青い丸に白い矢印の絵（組の全部と通れる向きは`turnSignValues`から作る）を、入る向きに
-合わせて回し、交差点の手前の左へずらして置く（ずらしは絵と一緒に回る。寸法は宣言の`turnSignSizePx`・`turnSignSetbackPx`）。標識は寄せた縮尺
-（`turnSignMinZoom`）からだけ描く。道の線の層・レンズの線より上の段
+合わせて回し、交差点の手前の左へずらして置く（ずらしは絵と一緒に回る。寸法は宣言の`turnSignSizePx`・`turnSignSetbackPx`）。標識は密な点なので、寄せた縮尺
+（`DENSE_POINT_MIN_ZOOM`）からだけ描く。道の線の層・レンズの線より上の段
 （`restriction`）に描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。凡例は絞り込める行で、いつも通れない道の縞の行・交通規制の種類ごとの行（`mapDisplay.legalRestriction.regulationKinds`）を
 並べる（`scene/legends.ts: legalRestrictionLegendAxis`）。種類の行の名前は種類の宣言が持ち、見本と説明は種類を描く絵（縞・一方通行の帯・
 曲がる所の標識。どれで描くかは種類の宣言の`mark`）が持つ。見本は地図と同じ色と形の模様を見本の高さへ縮めて繰り返す

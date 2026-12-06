@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from app.domain.road_network_build import NetworkRegulations
-from app.domain.map_display import TURN_SIGN_MIN_ZOOM
+from app.domain.region import DENSE_POINT_MIN_ZOOM
 from app.domain.time_zone import JST
 from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.turn_signs import turn_signs
@@ -38,7 +38,7 @@ def _crossroads(slot: RegulationSlot, *prohibited_exits: int, fifth_way: bool = 
         {(SOUTH, 0): (1, 5), (NORTH, 0): (5, 2), (WEST, 0): (5, 3), (EAST, 0): (5, 4), **fifth}, regulations=regulations)
 
 
-def _signs(network, at: datetime | None, z: int = TURN_SIGN_MIN_ZOOM) -> list[tuple[float, float, float, str]]:
+def _signs(network, at: datetime | None, z: int = DENSE_POINT_MIN_ZOOM) -> list[tuple[float, float, float, str]]:
     signs = turn_signs(network, z, np.arange(len(network.edge_from)), at)
     return [(round(float(lon), 6), round(float(lat), 6), round(float(bearing)) % 360, arrows)
             for lon, lat, bearing, arrows in zip(signs.lon, signs.lat, signs.bearing_deg, signs.arrows, strict=True)]
@@ -84,4 +84,4 @@ def test_the_sign_appears_only_from_the_close_zoom():
     """引いた縮尺では、交差点ごとの標識が道の線より混み合うので出さない。"""
     network = _crossroads(RegulationSlot(True), WEST, EAST)
 
-    assert [bool(_signs(network, None, z)) for z in (TURN_SIGN_MIN_ZOOM - 1, TURN_SIGN_MIN_ZOOM)] == [False, True]
+    assert [bool(_signs(network, None, z)) for z in (DENSE_POINT_MIN_ZOOM - 1, DENSE_POINT_MIN_ZOOM)] == [False, True]

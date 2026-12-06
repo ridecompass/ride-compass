@@ -134,7 +134,6 @@ from app.domain.map_display import (
     ONE_WAY_CHEVRON_STROKE_PX,
     REGULATION_STRIPE_DESCRIPTION,
     TURN_SIGN_DESCRIPTION,
-    TURN_SIGN_MIN_ZOOM,
     TURN_SIGN_SETBACK_PX,
     TURN_SIGN_SIZE_PX,
     ROAD_KNOWN_OPACITY,
@@ -186,6 +185,7 @@ from app.domain.region import (
     ROAD_SURFACE_ALL_WAYS_MIN_ZOOM,
     ROAD_SURFACE_TILE_MIN_ZOOM,
     ROAD_TILE_MAX_ZOOM,
+    DENSE_POINT_MIN_ZOOM,
     ROAD_TILE_MIN_ZOOM,
 )
 from app.domain.leg_costs import DURATION_ESTIMATE_WORDING, MISSING_TRAVEL_DATA_HEADING, MISSING_TRAVEL_DATA_WORDING
@@ -375,6 +375,8 @@ def main() -> None:
             "road_surface_all_ways_min_zoom": ROAD_SURFACE_ALL_WAYS_MIN_ZOOM,
             "road_tile_min_zoom": ROAD_TILE_MIN_ZOOM,
             "road_tile_max_zoom": ROAD_TILE_MAX_ZOOM,
+            # 交差点ごと・道沿いに密に並ぶ点を描き始めるズーム。
+            "dense_point_min_zoom": DENSE_POINT_MIN_ZOOM,
             # 画面が点からタイル座標を求めるときに緯度を挟む限界（`domain/region.py`と同じ式を使う）。
             "max_mercator_latitude": MAX_MERCATOR_LATITUDE,
             # 国土地理院タイル（色別標高図・標高）。配信元が実データを持つ範囲・画面が
@@ -506,7 +508,6 @@ def main() -> None:
                 "turnSignProperty": TURN_SIGN_PROPERTY,
                 "turnSignBearingProperty": TURN_SIGN_BEARING_PROPERTY,
                 "turnSignValues": {value: list(kinds) for value, kinds in TURN_SIGN_VALUES.items()},
-                "turnSignMinZoom": TURN_SIGN_MIN_ZOOM,
                 "turnSignSizePx": TURN_SIGN_SIZE_PX,
                 "turnSignSetbackPx": TURN_SIGN_SETBACK_PX,
                 "turnSignDescription": TURN_SIGN_DESCRIPTION,

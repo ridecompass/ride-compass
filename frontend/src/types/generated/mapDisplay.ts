@@ -818,7 +818,6 @@ export const mapDisplay = {
         "right"
       ]
     },
-    "turnSignMinZoom": 15,
     "turnSignSizePx": 18,
     "turnSignSetbackPx": 22,
     "turnSignDescription": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。",

@@ -17,7 +17,7 @@ import numpy as np
 import shapely
 
 from app.domain.geo import to_degrees, turn_deg
-from app.domain.map_display import TURN_SIGN_MIN_ZOOM
+from app.domain.region import DENSE_POINT_MIN_ZOOM
 from app.domain.road_network import RoadNetwork, edge_key
 from app.domain.timed_regulations import prohibited_turns, turn_rows
 
@@ -61,7 +61,7 @@ def _arrow_kinds(delta_deg: np.ndarray) -> list[str]:
 
 def draws_turn_signs(z: int) -> bool:
     """ズーム`z`の路面タイルが標識を載せるか（引いた縮尺では、交差点ごとの標識が道の線より混み合うので載せない）。"""
-    return z >= TURN_SIGN_MIN_ZOOM
+    return z >= DENSE_POINT_MIN_ZOOM
 
 
 def turn_signs(network: RoadNetwork, z: int, rows: np.ndarray, at: datetime | None) -> TurnSigns:

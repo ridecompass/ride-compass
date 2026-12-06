@@ -23,6 +23,7 @@ import { sceneSourceId, valueInExpression } from "@/features/map/scene/sceneBuil
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY, roadTrackRowOf, type RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
 import type { AvoidanceChoice } from "@/lib/roadAvoidance";
+import { DENSE_POINT_MIN_ZOOM } from "@/features/map/regionApi";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import {
   LEGAL_PATTERNS,
@@ -308,7 +309,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     source: ROAD_LINE_SOURCE_ID,
     sourceLayer: tiles.sourceLayer,
     type: "symbol",
-    minzoom: LEGAL.turnSignMinZoom,
+    minzoom: DENSE_POINT_MIN_ZOOM,
     paint: {},
     layout: {
       "icon-image": ["concat", TURN_SIGN_IMAGE_PREFIX, ["get", LEGAL.turnSignProperty]],
