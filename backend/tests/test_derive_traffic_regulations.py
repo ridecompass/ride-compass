@@ -78,8 +78,8 @@ OTHER_PREFECTURE, REVERSED = "14", "11"
 #: 十字路の4本の道（どれも交差点から外へ向けて描く）と、交差点のノード・交差点の位置。
 TURN_SOUTH, TURN_NORTH, TURN_EAST, TURN_WEST = 31, 32, 33, 34
 JUNCTION_NODE, JUNCTION = 3000, (139.95, LAT)
-#: 交差点から南へ約15m（規制地点）の緯度の差と、西へ約15mの経度の差。
-SIGN_SOUTH, EXIT_WEST = 0.000135, 0.000166
+#: 交差点から南へ約15m（規制地点）の緯度の差。
+SIGN_SOUTH = 0.000135
 #: 交差点中央部の規制地点の進入方向の点の、交差点から西への経度の差（約30m）。
 APPROACH_WEST = 0.00033
 
@@ -94,11 +94,10 @@ def _coordinates(*points: tuple[float, float]) -> str:
     return ";".join(f"{lon} {lat}" for lon, lat in points)
 
 
-def _turn(key: str, *exits: tuple[float, float]) -> SourceRecord:
-    """十字路の南の道の上の、北へ進む指定方向外進行禁止。`exits`は指定する方向の点。"""
+def _turn(key: str) -> SourceRecord:
+    """十字路の南の道の上の、北へ進む指定方向外進行禁止。"""
     lon, lat = JUNCTION
-    return _regulation(key, Point(lon, lat - SIGN_SOUTH), RegulationKind.TURN_PROHIBITION,
-                       **{"指定する方向(座標)": _coordinates(*exits)})
+    return _regulation(key, Point(lon, lat - SIGN_SOUTH), RegulationKind.TURN_PROHIBITION)
 
 
 def _road(way_id: int) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -310,7 +309,7 @@ async def derived(derive_conn, derive_logs):
         _regulation("joined", LineString([(lon - NEAR, lat - NEAR) for lon, lat in _road(JOINED_RAMP)]
                                          + [(_road(JOINED_BRIDGE)[1][0], _road(JOINED_BRIDGE)[1][1] - NEAR)])),
         # 十字路の南の道の上の左折のみ。
-        _turn("turn_left_only", (JUNCTION[0] - EXIT_WEST, JUNCTION[1])),
+        _turn("turn_left_only"),
         # 十字路の一時停止。南の道の上の点、北の道の交差点から遠い所（北の端の近く）の点と、交差点中央部の点
         # （進入方向の点は、交差点に重なる点と西の道の上の点）。
         _regulation("stop_south", Point(JUNCTION[0], JUNCTION[1] - SIGN_SOUTH), RegulationKind.STOP),
