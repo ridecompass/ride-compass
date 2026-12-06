@@ -74,7 +74,7 @@ function fromLucide(Icon: LucideIcon, defaultSize = 16): MapIconComponent {
 export const WarningTriangleIcon = fromLucide(TriangleAlert);
 export const WindIcon = fromLucide(Wind);
 export const BanIcon = fromLucide(Ban);
-/** 地図の層「警察の交通規制（参考記録）」（台帳の写し）。 */
+/** 地図の層「規制の参考記録」（台帳の写し）。 */
 export const RegulationRegisterIcon = fromLucide(ClipboardList);
 export const MountainIcon = fromLucide(Mountain);
 export const RoadIcon = fromLucide(Road);

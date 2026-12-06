@@ -299,7 +299,7 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 「地図で見る」がONの間だけ塗って下の地図を薄める（`features/map/view/useMapView.ts`）。路面タイルの無い縮尺では、道路タブのスイッチの下に
 拡大を促す文を出す。
 
-**道に規制を描く層**（地図の層「自転車の通行規制」と「警察の交通規制（参考記録）」。backend の宣言`mapDisplay.regulation.layers`）:
+**道に規制を描く層**（地図の層「自転車の通行規制」と「規制の参考記録」。backend の宣言`mapDisplay.regulation.layers`）:
 どの層も同じ形の宣言を持ち、同じ部品（`features/map/scene/groups/regulationLayers.ts`・絵は`features/map/layers/regulationPatterns.ts`）で
 描く。宣言は、読む道の区間の線のタイル（`roadLayer`。ルートが守る規制は路面タイル、参考の層は参考の層のタイル）と、行（規制の種類）を引く
 プロパティ（`kindProperty`。ルートが守る規制は路面タイルが焼く0次ハードフィルタの名前、参考の層は種類の名前）と、種類ごとの名前・描く絵
