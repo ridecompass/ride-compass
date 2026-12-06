@@ -296,13 +296,15 @@ class RoadGraphRepository:
             turns=np.array([(*row[:5], index[row.regulation_id]) for row in turns], dtype=np.int64).reshape(-1, len(TURN_COLUMNS)),
         )
 
-    async def get_reference_regulations(self, bbox: BoundingBox
+    async def get_reference_regulations(self, bbox: BoundingBox, *, points: bool
                                         ) -> tuple[list[ReferenceHit], dict[str, list[RegulationSlot]]]:
-        """地図の参考の層が描く、枠`bbox`に掛かる区間に当たった JARTIC の規制の当たりと、規制ごとの条件の組。"""
+        """地図の参考の層が描く、枠`bbox`に掛かる区間に当たった JARTIC の規制の当たりと、規制ごとの条件の組。`points`でなければ、区間の
+        終わり・曲がる所の当たり（点で描くもの）は読まない。"""
         hits = [ReferenceHit(row.regulation_id, RegulationKind(row.kind), RegulationPlace(row.place), row.osm_way_id,
                              row.segment_index, row.forward, row.highway, bytes(row.shape))
                 for row in await self._session.execute(
-                    REGULATION_REFERENCE_HITS_SQL, {**_bbox_params(bbox), "source": RegulationSource.JARTIC.value})]
+                    REGULATION_REFERENCE_HITS_SQL, {**_bbox_params(bbox), "source": RegulationSource.JARTIC.value,
+                                                    "points": points})]
         slots: dict[str, list[RegulationSlot]] = {}
         if hits:
             for row in await self._session.execute(text(

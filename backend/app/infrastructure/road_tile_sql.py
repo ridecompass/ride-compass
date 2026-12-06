@@ -75,7 +75,7 @@ ROAD_SURFACE_TILE_SHAPE = shape_digest(ROAD_SURFACE_TILE_MVT_SQL)
 
 
 #: 枠（`:xmin`〜`:ymax`）に掛かる区間に当たった、出どころ`:source`の規制の当たりと描く形（区間の当たりは区間の線、区間の終わり・曲がる所の
-#: 当たりは、効く向きに通って着く端の点）と、区間の道の種別。
+#: 当たりは、効く向きに通って着く端の点。点は`:points`のときだけ読む）と、区間の道の種別。
 REGULATION_REFERENCE_HITS_SQL = text(f"""
 SELECT h.regulation_id, h.kind, h.place, h.osm_way_id, h.segment_index, h.forward, w.highway,
        ST_AsBinary(CASE WHEN h.place = '{RegulationPlace.EDGE.value}' THEN e.geom
@@ -85,5 +85,6 @@ JOIN edge_traffic_regulations h USING (osm_way_id, segment_index)
 JOIN traffic_regulations r USING (regulation_id)
 LEFT JOIN LATERAL {ways_lookup_sql("h.osm_way_id")} w ON true
 WHERE e.geom && ST_MakeEnvelope(:xmin, :ymin, :xmax, :ymax, 4326) AND r.source = :source
+  AND (:points OR h.place = '{RegulationPlace.EDGE.value}')
 ORDER BY h.regulation_id, h.osm_way_id, h.segment_index
 """)

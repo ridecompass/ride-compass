@@ -54,8 +54,8 @@ MVT_TILE_GENERATIONS: Mapping[TileKind, str] = MappingProxyType({
             range_positions, rows_in_bbox, positions_in, class_columns, layer_columns, conditions_match, ColumnsOrEmpty,
             blocked_one_way, key_row_ranges, key_rows, *(RoadNetwork.__dict__[name].func for name in (
                 "edge_first_rows", "turn_hit_rows"))))),
-    # 参考の層は、焼くSQLと、当たりを読むSQLと、当たりから描くフィーチャーと文を作るコードの全文。
-    "regulation_reference": shape_digest(ROAD_SURFACE_TILE_SHAPE, REGULATION_REFERENCE_HITS_SQL, *(
+    # 参考の層は、焼くSQLと、当たりを読むSQLと、点を載せるズームと、当たりから描くフィーチャーと文を作るコードの全文。
+    "regulation_reference": shape_digest(ROAD_SURFACE_TILE_SHAPE, REGULATION_REFERENCE_HITS_SQL, DENSE_POINT_MIN_ZOOM, *(
         inspect.getsource(code) for code in (regulation_reference, traffic_regulation))),
     **{layer.name: layer.shape for layer in POINT_TILE_LAYERS.values()},
 })

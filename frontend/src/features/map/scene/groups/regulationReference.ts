@@ -1,6 +1,6 @@
 /** 地図の層「警察の交通規制（参考記録）」。警察の台帳（JARTIC）の写しの規制を、ルートが守る規制の層（`groups/roadLines.ts`）と
  * 同じ縞・帯の模様を別の色で、背景の地図が描く道の縁の外へずらして描く。一時停止は止まる端の塗った丸、曲がる所は入る区間の交差点の端の
- * 白抜きの丸。
+ * 白抜きの丸で、密な点なので`DENSE_POINT_MIN_ZOOM`から描く。
  *
  * 描く値（種類・押したときの文・一方通行の通れる向き）は backend が参考の層のタイルに焼き、ここは読んで描くだけにする。
  * 細い帯と小さな印は押しにくいので、透明の太い線と大きな丸を当たりにして重ねる。
@@ -12,7 +12,7 @@ import palette from "@/types/generated/palette.json";
 
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { restrictionPatterns } from "@/features/map/layers/legalRestrictionPatterns";
-import { ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM } from "@/features/map/regionApi";
+import { DENSE_POINT_MIN_ZOOM, ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM } from "@/features/map/regionApi";
 import { declareGroup, type SceneLayerEntry } from "@/features/map/scene/mapSceneGroups";
 import { sceneSourceId, valueInExpression } from "@/features/map/scene/sceneBuilders";
 
@@ -125,6 +125,7 @@ export const regulationReferenceGroup = declareGroup<RegulationReferenceState>((
       ...base,
       role: "stop",
       type: "circle",
+      minzoom: DENSE_POINT_MIN_ZOOM,
       paint: { "circle-radius": REFERENCE.stopRadiusPx, "circle-color": color },
       filter: kindFilter(stopKinds),
       visible: state.shown && stopKinds.length > 0,
@@ -133,6 +134,7 @@ export const regulationReferenceGroup = declareGroup<RegulationReferenceState>((
       ...base,
       role: "turn",
       type: "circle",
+      minzoom: DENSE_POINT_MIN_ZOOM,
       paint: {
         "circle-radius": REFERENCE.turnRadiusPx,
         "circle-color": color,
@@ -161,6 +163,7 @@ export const regulationReferenceGroup = declareGroup<RegulationReferenceState>((
       ...base,
       role: "mark-hit",
       type: "circle",
+      minzoom: DENSE_POINT_MIN_ZOOM,
       paint: { "circle-color": palette.semantic.hit, "circle-opacity": 0, "circle-radius": HIT_RADIUS_PX },
       filter: kindFilter([...stopKinds, ...turnKinds]),
       visible: state.shown && stopKinds.length + turnKinds.length > 0,

@@ -358,18 +358,20 @@ async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
 async def test_the_reference_layer_reads_jartic_hits_in_the_shapes_it_draws(derived, road_graph_engine):
     """地図の参考の層は JARTIC の規制だけを読む（ルートが守る OSM の規制と重ねない）。区間に当たる規制は区間の線で、一時停止は止まる向きに
     通って着く区間の端（十字路の道は交差点から外へ描くので、交差点の点）で描き、押したときの文のために条件の組も、地図が道の太さの外へ
-    ずらすために区間の道の種別も読む。"""
+    ずらすために区間の道の種別も読む。点を読まないとき（引いたズーム）は、区間に当たる規制だけを読む。"""
+    bbox = BoundingBox(min_latitude=LAT - 0.05, min_longitude=139.0, max_latitude=LAT + 0.05, max_longitude=141.0)
     # 段を流した表をファイルのテストで分け合うので、後で全行を消す`road_graph_session`は使わない。
     async with AsyncSession(road_graph_engine) as session:
-        hits, slots = await RoadGraphRepository(session).get_reference_regulations(BoundingBox(
-            min_latitude=LAT - 0.05, min_longitude=139.0, max_latitude=LAT + 0.05, max_longitude=141.0))
+        hits, slots = await RoadGraphRepository(session).get_reference_regulations(bbox, points=True)
+        lines, _ = await RoadGraphRepository(session).get_reference_regulations(bbox, points=False)
     shapes = {(hit.regulation_id, hit.osm_way_id): (hit.place, hit.forward, shapely.from_wkb(hit.shape), hit.highway) for hit in hits}
 
     assert ([key for key in shapes if key[0].startswith("osm-")], shapes[("along", ALONG)], shapes[("stop_south", TURN_SOUTH)],
-            slots["around_timed"]) == (
+            slots["around_timed"], sorted((hit.regulation_id, hit.osm_way_id) for hit in lines)) == (
         [], (RegulationPlace.EDGE, None, LineString(_road(ALONG)), "cycleway"),
         (RegulationPlace.EDGE_END, False, Point(JUNCTION), "cycleway"),
-        [RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)])
+        [RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60)],
+        sorted(key for key, (place, *_) in shapes.items() if place is RegulationPlace.EDGE))
 
 
 async def test_osm_tags_become_regulations_on_the_edges_they_bind(derived, derive_logs):

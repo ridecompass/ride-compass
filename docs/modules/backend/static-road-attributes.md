@@ -541,7 +541,7 @@ ONE_WAY_PROPERTY`。道路網の配列の有向の行のうち、コマの時刻
 （`domain/road_features.py: HIGHWAY_PROPERTY`。地図が背景の地図の道の幅を引く）を焼く。引いたズームで道をつなぐとき、走れる向きを
 持つ道は線の向きを保ってつなぐ（`infrastructure/road_tile_sql.py: ROAD_SURFACE_TILE_MVT_SQL`）。
 
-寄せたズーム（`domain/turn_signs.py: draws_turn_signs`）の路面タイルは、コマの時刻に効き自転車も対象の曲がる所の禁止（探索と同じ判断
+寄せたズーム（`domain/region.py: draws_dense_points`）の路面タイルは、コマの時刻に効き自転車も対象の曲がる所の禁止（探索と同じ判断
 `domain/timed_regulations.py: prohibited_turns`で決める。`domain/turn_signs.py: turn_signs`）を、禁止の曲がりを持つ入る区間ごとに1つの標識の点として、交差点の位置に焼く（点のフィーチャーに組むのは`domain/turn_signs.py: turn_sign_features`）。点は通れる向きの組
 （`domain/turn_signs.py: TURN_SIGN_PROPERTY`。交差点から出る行のうち禁止の出る行と入る道への折り返しを除いたものを、入る向きから見た左・直進・右に分けた文字。値になりうる組の全部は`domain/turn_signs.py: TURN_SIGN_VALUES`が持ち、生成物で画面へ配る）と
 入る向き（`domain/turn_signs.py: TURN_SIGN_BEARING_PROPERTY`）を持つ。出る行もタイルの区間の中から探す。通れる向きが残らない入る区間と、左・直進・右では禁止を表せない入る区間（禁止の出口と通れる出口が同じ向きに入る・禁止が折り返しだけ）には、誤った向きを示さないよう焼かない。
