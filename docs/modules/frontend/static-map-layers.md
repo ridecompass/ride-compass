@@ -17,7 +17,8 @@
 |---|---|
 | `lib/mapDisplay/roadTracks.ts` | 道の線の層（画面の設定が配る`road_classes.map_layers`）の凡例の行（区分・その他／該当なし・データなし）と、道の区分が入る行（`lib/mapDisplay/roadTracks.ts: roadTrackRowOf`）。地図の線・地図の凡例・道のりのグラフの帯が同じ行を読むので、同じ道が地図と帯で同じ色・呼び名になる |
 | `features/map/scene/groups/roadLines.ts` | 道路の線（例: 路面の種類・トンネル・自転車レーン）を、路面タイルに焼いた層の値と`roadTracks.ts`の行から式へ組んだ配色と、道路タブを地図で見ている間に道路タブの段を道に塗る線（下記「道路タブの段」）と、詳細を見ている1本の強調。**線レイヤーで分類を運ぶのは色だけで、太さは情報を持たず、線種が運ぶのは値が無いこと（タグが無い道＝「データなし」の破線）だけ**——1本の線へ複数の分類を載せると、色の意味が他方のON/OFFで入れ替わる。同時表示は横へ平行に割り付けて分ける |
-| `features/map/scene/groups/regulationReference.ts` | 層「警察の交通規制（参考記録）」。参考の層のタイル（`/api/region/road-tiles/{layer}`の`regulation_reference`）を、ルートが守る規制の層と同じ縞（通れない道）・帯（一方通行の通れる向き）の模様（`layers/legalRestrictionPatterns.ts`）を別の色で、背景の地図が描く道の縁の外（区間の向きの左）へずらして描き、一時停止は塗った丸・曲がる所は白抜きの丸で、密な点なので寄せた縮尺（`features/map/regionApi.ts: DENSE_POINT_MIN_ZOOM`）から描く。時間を決めた規制も時刻によらず描き、押すと条件の文の小窓を開く。細い帯と印は押しにくいので、透明の太い線と大きな丸を当たりに重ねる。出典はこの層のソースに付け、層を出している間だけ出る。凡例の見本の塗りもここが持つ |
+| `features/map/scene/groups/regulationLayers.ts` | 道に規制を描く層（下の「道に規制を描く層」）。どの層も宣言（`lib/mapDisplay/regulationLayers.ts: REGULATION_LAYERS`）を読む同じ部品で、縞（通れない道）・帯（一方通行の通れる向き）・曲がる所の印・一時停止の丸を描き、押せる層には透明の太い線と大きな丸を当たりに重ねる |
+| `lib/mapDisplay/regulationLayers.ts` | 道に規制を描く層の宣言（backend の`mapDisplay.regulation`）の形と並びと、宣言の行から描く値を引く判断。地図の描き方・凡例・押したときの小窓が同じ宣言を読む |
 | `lib/mapDisplay/pointLayers.ts` | 点で描く属性（`lib/mapDisplay/pointLayers.ts: POINT_LAYERS`）と、点の値が入る行（`lib/mapDisplay/pointLayers.ts: pointCategoryOf`）・大きさの軸と行の半径・点の名前（`lib/mapDisplay/pointLayers.ts: pointPlaceName`）・束ねた代表点の中の名前のある点（`lib/mapDisplay/pointLayers.ts: pointMembers`）。地図の点・地図の凡例・点のポップアップ・道のりのグラフの印が同じ宣言を読むので、同じ点が地図とグラフで同じ色・呼び名になる |
 | `features/map/scene/groups/points.ts` | 停止要因POI・補給休憩POI・事故・立ち寄り先の分類・配色・点の絵と枠・描き始める縮尺と積む順・束ねた点の数の文字と、同じタイルを分け合う条件・ルートの近くだけに絞る条件（下記「ルートの近くの点」） |
 | `features/map/scene/groups/pointBasemapPois.ts` | 点の層の行が出ている間に基礎地図から隠す店・施設の種類 |
@@ -60,14 +61,14 @@
 | `features/map/layers/routeArrowIcon.ts`・`components/ui/icons/icons.tsx`・`components/ui/icons/layerIcons.tsx`・`components/ui/icons/lucideIcons.tsx`・`components/ui/icons/mapLayerIcons.ts` | ルート矢印・アイコン集（下記「本モジュールとの関係」参照）。`icons.tsx`はアイコンの土台（大きさの受け口・線の様式）と、操作・地点の自前の形、`layerIcons.tsx`は地図のレイヤーと費用の軸の自前の形、`lucideIcons.tsx`はlucideの形の包み、`mapLayerIcons.ts`は源泉が宣言するレイヤーごとのアイコンの表（地図の「表示」の一覧と、区間の小窓の層の値のチップが同じ表を引く。レイヤーを足すと型が書き忘れを止める） |
 | `components/ui/icons/axisIconPalette.tsx` | 費用の軸のアイコンの固定のパレット（軸の定義が持つ`icon_id`→形。`components/ui/icons/axisIconPalette.tsx: axisIconFor`）。軸の定義はキーを選ぶだけで、形を足すにはここへ1件足す（任意のSVGの登録は意匠の揃いと無害化の費用が高い）。知らない・未設定の`icon_id`は汎用のアイコンにする。レンズの一覧の行・難所のタブの行・区間の小窓と道の小窓の難所・道のりのグラフの積む難所の一覧が引く（絵の部品は`components/ui/icons/axisIconPalette.tsx: AxisMark`） |
 | `features/map/layers/basemapRoadWidth.ts` | 背景の地図が道を描く太さ（道の種類ごとの式）を、路面タイルの道の種別で引く1つの式にまとめる（縞・帯と道路タブの段の線の太さと、参考の層を道の縁の外へずらす量）。背景の地図の道の種類の対応（背景の地図の決まりの写し）を持つ |
-| `features/map/layers/legalRestrictionPatterns.ts` | 通れない道の縞と、一方通行の帯の模様の絵（線に沿って繰り返す絵）とその凡例の見本（色を受けて作り、参考の層も同じ形を別の色で使う）と、曲がる所の禁止の標識の絵（通れる向きの組ごと）。**単体テストは持たない**（`sdfIcon.ts`と同じく、テスト環境のcanvasは2D描画を実装しない） |
+| `features/map/layers/regulationPatterns.ts` | 道に規制を描く層の絵: 通れない道の縞と、一方通行の帯の模様（線に沿って繰り返す絵）と、曲がる所の標識の絵（通れる向きの組ごと）と、種類を描く絵ごとの凡例の見本。色と寸法は層の宣言から作る。**単体テストは持たない**（`sdfIcon.ts`と同じく、テスト環境のcanvasは2D描画を実装しない） |
 | `features/map/layers/sdfIcon.ts` | 地図の記号に使う単色シルエット（例: ルート矢印・落雷の記号）の描画の土台。白で塗った絵を`sdf: true`で登録し、色はicon-colorで付ける。canvasの2D描画が使えなければ投げる——空の絵を黙って返すと記号が地図から消えるだけで誰も気づけない。**単体テストは持たない**（テスト環境のcanvasは2D描画を実装しない。絵の中身は座標の宣言そのもので、写してもなにも守らない） |
 | `components/MapPopup/MapPopupParts.tsx` | 地図の小窓（点・道・区間）を組む部品。どの小窓も「上の帯」（`components/MapPopup/MapPopupParts.tsx: PopupHeader`）と塊——施設の行（`components/MapPopup/MapPopupParts.tsx: FacilityRows`）・区間の小窓へ戻る「‹ 区間」（`components/MapPopup/MapPopupParts.tsx: BackToSegmentButton`）等——だけで組む。小窓ごとに別の組み方をすると、同じ値が小窓によって違う形に見える。上の帯は右端を寄せるアイコンと×の幅だけ空ける——×はMapLibreが本文の器の右上に置き、どの中身でも幅32px・高さ44pxの押す所を持つ（`app/globals.css`） |
 | `components/MapPopup/facilityRows.ts` | 点データ（事故・POI・立ち寄り先）を1施設1行で見せる行の中身（`components/MapPopup/facilityRows.ts: facilityOf`）。区分の名前を凡例と同じ点の宣言（`POINT_LAYERS`の`display_axes`）から引き、宣言（`point_facts`）が点に添える事実（事故の発生年等）を値のあるものだけ並べる。宣言（`point_name_property`）が名前のプロパティを持ち、その点に名前があれば（立ち寄り先と補給のコンビニ）、名前を外の地図（Google マップの検索）を別の画面で開くリンクにする——閉店にデータが追いついていないことがあるので、営業を外で確かめられるようにする。リンクの先は行が出たときに名前と点の位置で backend に引く（`services/placeLinkApi.ts: placeLinkQuery`。押してから引くと iPhone の Safari が新しい窓を止める。所在の決め方と形は[地点の検索（backend）](../backend/place-search.md)「地図の点の名前から開くリンク」）。引けるまで・引けなければ名前だけを出す。行の位置は、ルートの始点からの道のりでなく、基準の地点から見た前後（「300m先」「100m手前」。走行中は現在地からの「あと1.2km」）で出す（`components/MapPopup/facilityRows.ts: facilityPosition`）。基準の地点は、見るだけの間は区間で押した地点を区間の道なりに当てた所、走行中は現在地で、ページ（`app/HomeMapPane.tsx`）が1つ決めて地図の点の小窓と区分の一覧へ渡す。名前は`lib/mapDisplay/pointLayers.ts: pointPlaceName`が引き、地点を置く意味の間に名前のある点を押して地点を置くとき（`features/map/MapView/mapTaps.ts`）も同じ名前を使う。同じ場所に重なった同じ施設は1行にし、道のりの順（同じ位置なら道に近い順）に並べる（`components/MapPopup/facilityRows.ts: distinctFacilities`） |
 | `services/placeLinkApi.ts` | 地図の点の名前から開く外の地図のリンクを backend（`GET /api/place-link`）に引く口と、点ごとに取得を共有する問い合わせ（`services/placeLinkApi.ts: placeLinkQuery`） |
 | `features/map/MapView/RoadInspectorPopup.tsx`（上の帯と属性の箇所） | 道をクリックしたときの詳細（**Reactで描き、MapLibreのPopupへportalで差し込む**）。上の帯に、道の層を出していればその先頭の層の線と同じ見本（`features/map/scene/groups/roadLines.ts: shownRoadTrackOf`）・名前（名前の無い道は出さない）・事実の要約（路面等）を出し、属性（タイルの事実と、難所を取ったときに届くタグ。**同じ項目は1度だけ**で、日本語の値だけを出し、英語の生の値と登録外のタグはその中の「その他のタグ」にさらに畳む）は畳む——地図の上の小さな枠に収めるため。中身の高さには上限を付けて中でスクロールさせ、中身が伸び縮みしたら置く向きを決め直す（MapLibreのPopupは地図が動いたときにしか決め直さず、開いた後に伸びた中身が画面の外へはみ出す）。道のストレス（開いたら取りに行く、地図のレンズと同じ値と事実）は[地図: レンズ・ルート色分け](map-axis-coloring.md)の同じファイルの行。**デバッグログONのときだけフィーチャーの鍵を出す**——値がおかしい道を見つけたとき、地図で押した範囲をそのままbackendの調査へ渡せるようにする。一般の利用者には読めない値のため常時は出さない |
 | `features/map/MapView/roadFacts.ts` | クリックした道の「事実」（例: 道路名・路面の種類・農道・林道の等級・トンネル）を押した所に近い道の答えのプロパティから組み立てる純関数。項目名と値の呼び名、タイルのどの属性を読むか（`features/map/MapView/roadFacts.ts: tile_property`）は材料カタログ（生成物`material-catalog.json`）から引く。材料の外の列（識別子・道路名）の名前は生成物`region-tile-config.json`の`region-tile-config.json: roads_at.properties`から引き、フィーチャーの鍵（道の窓へ送り、デバッグで出す）もここの関数（`roadFeatureKey`）で読む。該当しない項目は行ごと出さない（「なし」が並ぶと該当する項目が埋もれる）。路面の種類（材料`surface`。区分ではなくタグの値の呼び名）だけは値が無くても「不明」として出す——どの道でも最初に見たい項目で、行ごと消すと「舗装されていない」と読める |
-| `features/map/regionApi.ts`（`features/map/regionApi.ts: roadTileUrl`/`features/map/regionApi.ts: pointTileUrl`） | ベクタタイルのURLテンプレート（路面タイルは出発時刻を含む路面タイルのコマの印を載せる。`features/map/regionApi.ts: lensTileUrl`は[地図: レンズ・ルート色分け](map-axis-coloring.md)の管轄）。道の区間の線のレイヤー（路面と参考の層）はどれも1つの配信（backend `GET /api/region/road-tiles/{layer}/...`）で、点のレイヤーもどれも1つの配信（backend `GET /api/region/point-tiles/{layer}/...`）。どちらもURLはレイヤー名（生成物`region-tile-config.json`の`region-tile-config.json: road_layers`・`region-tile-config.json: point_layers`の鍵）で組み、source-layer名も同じ一覧から読む |
+| `features/map/regionApi.ts`（`features/map/regionApi.ts: roadTileUrl`/`features/map/regionApi.ts: pointTileUrl`） | ベクタタイルのURLテンプレート（路面タイルは出発時刻を含む路面タイルのコマの印を載せる。`features/map/regionApi.ts: lensTileUrl`は[地図: レンズ・ルート色分け](map-axis-coloring.md)の管轄）。道の区間の線のレイヤー（路面と参考の層）はどれも1つの配信（backend `GET /api/region/road-tiles/{layer}/...`）で、点のレイヤーもどれも1つの配信（backend `GET /api/region/point-tiles/{layer}/...`）。どちらもURLはレイヤー名（生成物`region-tile-config.json`の`region-tile-config.json: road_layers`・`region-tile-config.json: point_layers`の鍵）で組み、source-layer名と（道の区間の線のレイヤーは）配り始めるズームも同じ一覧から読む |
 | `lib/tileBaseUrl.ts` | タイル配信元オリジンの決定（既定はフロント自身のオリジン＝rewrites経由、`lib/tileBaseUrl.ts: NEXT_PUBLIC_TILE_BASE_URL`設定時はbackend直接）。路面/POI/事故タイル・国土地理院の標高タイル（地形の陰影）・JMA動的タイル（[動的気象レイヤー](dynamic-weather-layers.md)）が共通に使う |
 | `features/map/MapOverlayControls/MapOverlayControls.tsx` | 地図の左上の「表示」のボタンと、押すと開く地図に出す情報の一覧（下記「最上位グルーピング」）。群への束ね方と並びはレイヤーカタログ（`features/map/MapOverlayControls/MapOverlayControls.tsx: mapOverlayGroupFor`・`mapLayers.ts: MAP_OVERLAY_GROUP_ORDER`）から導く。一覧は「重ねる情報」と「範囲と色」のタブに分ける。「重ねる情報」は群の見出しで中身をたため、群ごとに一覧に並べる項目を選べ、末尾にまとめて戻す操作（下記「まとめて戻す操作」）を並べる。「範囲と色」は`features/map/MapOverlayControls/MapLookSettings.tsx`が描く |
 | `features/map/MapOverlayControls/MapLookSettings.tsx` | 「表示」の「範囲と色」のタブ。表示する範囲（ルート沿い・地図全体。下記「ルートの近くの点」）と地図の色（明るい・暗い。下記「暗い地図」）を2択で選び、説明は見出しのⓘで行のすぐ下に開く |
@@ -280,7 +281,7 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 「道路情報」の各層（画面の設定の`road_classes.map_layers`。分け方1つが層1つ）は**それぞれ独立した線レイヤー**で、同じベクタソースを
 共有する。道ごとの層の値（区分の鍵か「データなし」）はbackendが決め、路面タイルに層のidのプロパティとして焼く（区分の外の道は
 持たない。ルートの区間の帯も同じ値を持つ）。地図はタイルの値を読んで塗るだけで、区分の条件を当てない。路面タイルは
-`features/map/regionApi.ts: ROAD_SURFACE_TILE_MIN_ZOOM`から読み、それより寄った`ROAD_TILE_MIN_ZOOM`の手前までは値の同じ道をつないだ
+生成物`region-tile-config.json`の`road_layers`の路面タイルの`min_zoom`から読み、それより寄った`ROAD_TILE_MIN_ZOOM`の手前までは値の同じ道をつないだ
 地物（フィーチャーごとの値を置くレンズ・押した道は`ROAD_TILE_MIN_ZOOM`から）。`scene/groups/roadLines.ts`は層ごとに色式・
 不透明度式を宣言する——**どちらの色の意味も、もう一方のON/OFFでは変わらない**。太さは全レイヤー共通で源泉が配る値
 （`mapDisplay.road.lineWidthPx`）を使い、線種は「データなし」の破線にだけ使う。凡例で隠した行は絞り込み（`filter`）で落とし、
@@ -293,25 +294,31 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 「表示」の一覧の行と凡例は持たず、段ごとには出し入れしない。段の名前・並び・色（明るい地と暗い地の別）は画面の設定の`road_classes.avoidance.levels`が配り、行の鍵は`<タイルのプロパティ>.<値>`なので、
 画面は段も行も名指さない。道の値に当たる行の段のうち並びの後ろのもの（費用と同じ決め方）の色を、後ろの段から順に当てる式で決め、色を
 持たない段（通る）の道は楽でも苦でもないので絞り込みで落として描かない。選べない行（0次ハードフィルタ。法律で通れない道）は塗らない
-（`lib/roadAvoidance.ts: avoidanceChoiceOf`。下の「自転車の通行規制」の縞が示し、利用者が決めた禁止と分ける）。
+（`lib/roadAvoidance.ts: avoidanceChoiceOf`。下の「道に規制を描く層」のルートが守る規制の縞が示し、利用者が決めた禁止と分ける）。
 太さは背景の地図がその道を描く太さに、横に並べた道の線の層を覆う幅を足す（下の「背景の地図の道の太さ」）。「地図で見る」は端末に覚え（既定はON）、道路タブを出していて
 「地図で見る」がONの間だけ塗って下の地図を薄める（`features/map/view/useMapView.ts`）。路面タイルの無い縮尺では、道路タブのスイッチの下に
 拡大を促す文を出す。
 
-**自転車の通行規制**（層`mapDisplay.legalRestriction.layerId`）: 路面タイルが焼く0次ハードフィルタの名前を持つ道に赤白の縞を、
-生成が辿れる向きを持つ道に薄い青の帯と、その向きを指す白の山形を、道の線に沿って繰り返す絵（`line-pattern`）で重ねる
-（`features/map/scene/groups/roadLines.ts`・絵は`features/map/layers/legalRestrictionPatterns.ts`）。路面タイルが焼く曲がる所の禁止の標識の点
-（`mapDisplay.legalRestriction.turnSignProperty`の通れる向きの組と、`turnSignBearingProperty`の入る向き）には、組ごとの青い丸に白い矢印の絵（組の全部と通れる向きは`turnSignValues`から作る）を、入る向きに
-合わせて回し、交差点の手前の左へずらして置く（ずらしは絵と一緒に回る。寸法は宣言の`turnSignSizePx`・`turnSignSetbackPx`）。標識は密な点なので、寄せた縮尺
-（`features/map/regionApi.ts: DENSE_POINT_MIN_ZOOM`）からだけ描く。道の線の層・レンズの線より上の段
-（`restriction`）に描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。凡例は絞り込める行で、いつも通れない道の縞の行・交通規制の種類ごとの行（`mapDisplay.legalRestriction.regulationKinds`）を
-並べる（`scene/legends.ts: legalRestrictionLegendAxis`）。種類の行の名前は種類の宣言が持ち、見本と説明は種類を描く絵（縞・一方通行の帯・
-曲がる所の標識。どれで描くかは種類の宣言の`mark`）が持つ。見本は地図と同じ色と形の模様を見本の高さへ縮めて繰り返す
-（標識の行は、地図の標識と同じ丸と矢印を標識の大きさで見せる）。行を隠すと、縞は隠した種類の通行禁止の名前（`hardFilterValues`）を
-絞り込みで落とし（いつも通れない道の行は、どの種類の名前でもない縞を落とす）、一方通行の帯と標識は、その絵で描く種類が全部隠れたときに
-層ごと出さない。絞り込みは表示だけを変え、ルートには効かない。この層は宣言で最初に
-出す（`domain/map_display.py: MapLayerSpec.initially_shown`）。表示の入り切りは、利用者が触った層の値だけを端末に覚え、触っていない層は
-宣言の値で出す（`features/map/layers/mapLayers.ts: INITIAL_LAYER_VISIBILITY`の上に重ねる）。
+**道に規制を描く層**（地図の層「自転車の通行規制」と「警察の交通規制（参考記録）」。backend の宣言`mapDisplay.regulation.layers`）:
+どの層も同じ形の宣言を持ち、同じ部品（`features/map/scene/groups/regulationLayers.ts`・絵は`features/map/layers/regulationPatterns.ts`）で
+描く。宣言は、読む道の区間の線のタイル（`roadLayer`。ルートが守る規制は路面タイル、参考の層は参考の層のタイル）と、行（規制の種類）を引く
+プロパティ（`kindProperty`。ルートが守る規制は路面タイルが焼く0次ハードフィルタの名前、参考の層は種類の名前）と、種類ごとの名前・描く絵
+（`mark`）・そのプロパティの値（`values`）と、層ごとの色・置き場所・曲がる所の描き方・押したときの文を持つ。行の値を持つ線には縞を、生成が
+辿れる向きを持つ線（`mapDisplay.regulation.oneWayProperty`）には薄い帯と、その向きを指す山形を、道の線に沿って繰り返す絵（`line-pattern`）で
+重ねる。辿れる向きを持つ道は通れるので、縞は描かない。置き場所は、ルートが守る規制は道の上に背景の地図の道の太さで、参考の層は道の縁の外
+（区間の向きの左）へずらして細く（宣言の`beside`）描く。曲がる所は、ルートが守る規制は路面タイルが焼く標識の点（`turn.property`の通れる
+向きの組と、`turn.bearingProperty`の入る向き）に、組ごとの丸に矢印の絵（組の全部と通れる向きは`turn.values`から作る）を入る向きに合わせて
+回し、交差点の手前の左へずらして置き（ずらしは絵と一緒に回る）、参考の層は白抜きの丸で描く。一時停止は塗った丸。曲がる所と一時停止は
+密な点なので、寄せた縮尺（`features/map/regionApi.ts: DENSE_POINT_MIN_ZOOM`）からだけ描く。道の線の層・レンズの線より上の段
+（`restriction`）に、宣言の並びで描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。
+押したときの文を持つ層（宣言の`tap`）は、時間を決めた規制も時刻によらず描き、押すと規制1件ずつの条件の文と宣言の断りの小窓を開く。
+出典はその層のタイルのソースに付け、層を出している間だけ出る。凡例は層ごとに絞り込める行で、どの種類の値でもない縞の行（宣言の`rest`。
+ルートが守る規制の、いつも通れない道）と、種類ごとの行を並べる（`scene/legends.ts: regulationLegendAxes`）。種類の行の名前は種類の
+宣言が持ち、見本と説明は種類を描く絵が持つ。見本は地図と同じ色と形の模様を見本の高さへ縮めて繰り返す（標識・丸の行は、地図と同じ形を
+地図と同じ大きさで見せる）。行を隠すと、縞と点の印は隠した種類の値を絞り込みで落とし（どの種類の値でもない縞の行は、どの種類の値でもない
+縞を落とす）、帯と標識は、その絵で描く種類が全部隠れたときに層ごと出さない。絞り込みは表示だけを変え、ルートには効かない。最初に出す層は
+宣言で決め（`domain/map_display.py: MapLayerSpec.initially_shown`）、最初に隠す行は種類の宣言の`initiallyShown`で決める。表示の入り切りは、
+利用者が触った層の値だけを端末に覚え、触っていない層は宣言の値で出す（`features/map/layers/mapLayers.ts: INITIAL_LAYER_VISIBILITY`の上に重ねる）。
 
 **背景の地図の道の太さ**: 縞・帯と道路タブの段の線は、背景の地図がその道を描く太さ（縁取りを含む）で描く。地図が背景の地図を読み込むと、
 道の種類ごとの太さの式を、路面タイルの道の種別で引く1つの式にまとめて状態に持つ（`features/map/layers/basemapRoadWidth.ts:
@@ -449,7 +456,7 @@ MSMを配るOpen-MeteoのCC BY 4.0も、リンク付きのクレジット・ラ�
 小窓を開いたうえで拡大する。長押しは MapLibre の`contextmenu`で受ける。マウスの右ボタンと、指1本を動かさずに置き続けた押し（MapLibre が地図をずらす幅と
 同じ幅・500ms で出す）で、流れている地図を止めた触れは長押しにしない。上に点や区間が描かれていても、押した所に近い道を開く（点の多い所でも道を開けるように）。走行中に地図への触れを受け付けないロックをしている間は、何を押しても開かず閉じない（[ページ構成](page-composition.md)「走行モード」の「ロック」）。
 
-**押せる物は、情報を足す物だけ。** 点（「表示」の層の点と、区間の付近に描いた点。どちらも同じ点）・道・選んでいるルートの区間・候補の線・参考の層の規制の線と印。
+**押せる物は、情報を足す物だけ。** 点（「表示」の層の点と、区間の付近に描いた点。どちらも同じ点）・道・選んでいるルートの区間・候補の線・押したときの文を持つ規制の層（宣言の`tap`）の線と印。
 道だけは地図の線で当たりを取らない: 長押しすると、押した所に近い道を backend に問い（`POST /api/region/roads-at`）、
 近い順の先頭の道の小窓を開く。道の層を出していなくても、凡例で隠した行の道でも押せ、道のタイルを読まない。拾う幅は指の幅（`features/map/MapView/mapTaps.ts: ROAD_REACH_PX`）を
 押した所の緯度と倍率で地面の m に直したもので、道のタイルの無い引いた縮尺（`features/map/regionApi.ts: ROAD_TILE_MIN_ZOOM`より前）では問わない。

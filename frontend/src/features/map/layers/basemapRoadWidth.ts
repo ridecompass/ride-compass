@@ -109,7 +109,7 @@ export function basemapRoadWidthExpression(
   const zooms = [...new Set([...curves.values()].flatMap((curve) => curve.stops.map(([zoom]) => zoom)))].sort(
     (a, b) => a - b,
   );
-  const highwayOf = ["get", mapDisplay.legalRestriction.highwayProperty];
+  const highwayOf = ["get", mapDisplay.regulation.highwayProperty];
   const widthAt = (zoom: number) => {
     const valueOf = (basemapClass: string) => shape(valueAt(curves.get(basemapClass)!, zoom));
     const arms = Object.entries(BASEMAP_CLASS_OF_HIGHWAY).flatMap(([highway, basemapClass]) => [

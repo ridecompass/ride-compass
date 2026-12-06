@@ -17,9 +17,8 @@ import type { LegendFilterSummaryAxis } from "@/features/map/MapOverlayControls/
 import type { OverlayLayerChip } from "@/features/map/MapOverlayControls/OverlayLayerRow";
 import {
   disasterSourceLegendAxis,
-  legalRestrictionLegendAxis,
   pointLegendAxes,
-  regulationReferenceLegendAxis,
+  regulationLegendAxes,
   roadLegendAxes,
 } from "@/features/map/scene/legends";
 
@@ -28,13 +27,8 @@ import type { HiddenLegendKeys } from "./mapLook";
 
 type ChipLegend = Omit<LegendFilterSummaryAxis, "hiddenKeys">;
 
-// 点・災害・通行規制・参考の規制の凡例は生成物の宣言だけから決まるので、一度だけ組む。
-const DECLARED_LEGEND_AXES = [
-  ...pointLegendAxes(),
-  disasterSourceLegendAxis(),
-  legalRestrictionLegendAxis(),
-  regulationReferenceLegendAxis(),
-];
+// 点・災害・道に規制を描く層の凡例は生成物の宣言だけから決まるので、一度だけ組む。
+const DECLARED_LEGEND_AXES = [...pointLegendAxes(), disasterSourceLegendAxis(), ...regulationLegendAxes()];
 
 function chipLegends(
   layer: ChipLayerDescriptor,

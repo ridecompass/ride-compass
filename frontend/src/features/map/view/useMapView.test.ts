@@ -10,7 +10,7 @@
 import { act, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { mapDisplay } from "@/types/generated/mapDisplay";
+import { REGULATION_LAYERS } from "@/lib/mapDisplay/regulationLayers";
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
 import { UNSELECTED_LENS_ID } from "@/lib/mapDisplay/routeStyleModes";
 import { MAP_FETCH_DEBOUNCE_MS } from "@/hooks/useDebouncedValue";
@@ -177,9 +177,9 @@ describe("useMapView", () => {
     serve();
     const { result } = renderMapView();
     await waitFor(() => expect(chip(result, "surface")).toBeDefined());
-    // 最初から出ていて最初に隠す行を持つチップ（災害・自転車の通行規制）を消し、最初に隠す行を持つチップをどれも出していない状態にする。
+    // 最初から出ていて最初に隠す行を持つチップ（災害・規制を描く層）を消し、最初に隠す行を持つチップをどれも出していない状態にする。
     act(() => result.current.overlayControls.onToggle("disaster", false));
-    act(() => result.current.overlayControls.onToggle(mapDisplay.legalRestriction.layerId, false));
+    for (const layer of REGULATION_LAYERS) act(() => result.current.overlayControls.onToggle(layer.id, false));
     expect(chip(result, "surface")).toMatchObject({ on: false, legendDetails: [{ hiddenKeys: [LEGEND_NO_DATA_KEY] }] });
     expect(result.current.overlayControls.anyLegendHidden).toBe(false);
 

@@ -25,6 +25,7 @@ import {
   signedInAndConsented,
 } from "@/testing/homePage";
 import { themedPaint } from "@/features/map/basemapTheme";
+import { ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
 import { LAYER_DATA_STATUS_LABELS } from "@/features/map/layers/mapLayers";
 import { LOADING_STATUS_DELAY_MS } from "@/features/map/useShownDataStatus";
 import { LIBERTY_POI_LAYERS } from "@/testing/libertyPoiLayers";
@@ -122,7 +123,7 @@ describe("画面の枠", () => {
     };
     const before = mapOnScreen().styles.length;
     await redraw();
-    act(() => mapOnScreen().emit("error", { error: new Error("タイル1枚の失敗"), sourceId: "road-tiles" }));
+    act(() => mapOnScreen().emit("error", { error: new Error("タイル1枚の失敗"), sourceId: ROAD_LINE_SOURCE_ID }));
     expect(failure()).toBeNull();
     // MapLibreは取り直しの要求の失敗を、取りに行ったURLを持つ出来事で知らせ、"style.load"は出さない。
     act(() => mapOnScreen().emit("error", { error: { url: mapOnScreen().styles.at(-1) } }));

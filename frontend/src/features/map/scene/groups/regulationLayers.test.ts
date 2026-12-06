@@ -1,0 +1,80 @@
+// @vitest-environment node
+/** 道に規制を描く層が、タイルの値（地物のプロパティ）から1本の道・1つの点をどう描くか（縞・帯・曲がる所の標識・層を切ったとき）。
+ * 凡例の行と地図の食い違いは `legends.test.ts` が見る。式は MapLibre と同じ評価器で評価する。 */
+import { describe, expect, it } from "vitest";
+
+import { REGULATION, REGULATION_LAYERS, type RegulationLayer } from "@/lib/mapDisplay/regulationLayers";
+import { evaluateExpression as evaluate, matchesFilter } from "@/testing/mapExpressions";
+
+import { regulationGroup, type RegulationState } from "./regulationLayers";
+
+const TILES = { urls: ["https://example.test/{z}/{x}/{y}"], sourceLayer: "road", minZoom: 10, maxZoom: 14 };
+
+function build(layer: RegulationLayer, state: Partial<RegulationState> = {}) {
+  return regulationGroup.build({
+    tiles: { road_surface: TILES, regulation_reference: TILES },
+    visible: { [layer.id]: true },
+    hiddenKeys: {},
+    roadWidth: () => ["literal", 1],
+    ...state,
+  });
+}
+
+/** 層`layer`の、絵`mark`で描く最初の種類の、`kindProperty`の最初の値。 */
+function valueOf(layer: RegulationLayer, mark: string): string {
+  return Object.values(layer.kinds).find((kind) => kind.mark === mark)!.values[0]!;
+}
+
+describe.each(REGULATION_LAYERS.map((layer) => [layer.id, layer] as const))("%s", (_id, layer) => {
+  const roles = ["stripe", "along", "against"].map((part) => `${layer.id}-${part}`);
+  // 縞の種類の道・道の向きにだけ走れる道（帯の種類の値も持つ）・逆向きにだけ走れる道・どれでもない道。
+  const roads = [
+    { [layer.kindProperty]: valueOf(layer, "stripe") },
+    { [REGULATION.oneWayProperty]: REGULATION.oneWayAlong, [layer.kindProperty]: valueOf(layer, "band") },
+    { [REGULATION.oneWayProperty]: REGULATION.oneWayAgainst },
+    {},
+  ];
+
+  /** 縞・道の向きの帯・逆向きの帯の層ごとに、描く道の添字。出ていない層は null。 */
+  function drawn(state: Partial<RegulationState> = {}) {
+    const built = build(layer, state);
+    return roles.map((role) => {
+      const line = built.layers.find((candidate) => candidate.role === role)!;
+      return line.visible
+        ? roads.flatMap((properties, index) => (matchesFilter(line.filter, properties) ? [index] : []))
+        : null;
+    });
+  }
+
+  it("通れない道に縞を、一方通行の道に走れる向きの帯をそれぞれ1つの層で描き、走れる向きを持つ道には縞を描かない", () => {
+    expect(drawn()).toEqual([[0], [1], [2]]);
+  });
+
+  it("層を切っている間は描かず、背景の地図の道の太さが分からない間も描く（縞は安全の印なので消さない）", () => {
+    expect(drawn({ visible: {} })).toEqual([null, null, null]);
+    expect(drawn({ roadWidth: null })).toEqual([[0], [1], [2]]);
+  });
+});
+
+describe.each(
+  REGULATION_LAYERS.flatMap((layer) => (layer.turn.style === "sign" ? [[layer.id, layer, layer.turn] as const] : [])),
+)("%s の曲がる所の標識", (_id, layer, turn) => {
+  it("標識の点にだけ、通れる向きの組の絵を、入る向きに回して描く", () => {
+    const built = build(layer);
+    const sign = built.layers.find((entry) => entry.role === `${layer.id}-turn`)!;
+    const images = new Set(built.images?.map((image) => image.id));
+    const combos = Object.keys(turn.values);
+    const points = combos.map((combo) => ({ [turn.property]: combo, [turn.bearingProperty]: 90 }));
+    const road = { [layer.kindProperty]: valueOf(layer, "stripe") };
+
+    expect(points.map((properties) => images.has(evaluate(sign.layout!["icon-image"], properties) as string))).toEqual(
+      combos.map(() => true),
+    );
+    expect(evaluate(sign.layout!["icon-rotate"], points[0]!)).toBe(90);
+    expect([road, points[0]!].map((properties) => matchesFilter(sign.filter, properties, 1))).toEqual([false, true]);
+    expect([
+      sign.visible,
+      build(layer, { visible: {} }).layers.find((entry) => entry.role === sign.role)!.visible,
+    ]).toEqual([true, false]);
+  });
+});

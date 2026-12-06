@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { ShowSectionOnMapIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
 import { mapDisplay } from "@/types/generated/mapDisplay";
+import { REGULATION_LAYERS } from "@/lib/mapDisplay/regulationLayers";
 import type { RideConditions } from "@/features/map/regionApi";
 import RoadInspectorPopup from "@/features/map/MapView/RoadInspectorPopup";
 import type { MapPopup, Shape } from "@/features/map/MapView/useMapPopups";
@@ -68,8 +69,8 @@ export default function MapPopupContent({
         />
       ) : popup.kind === "segment" ? (
         segmentDetail
-      ) : popup.kind === "reference" ? (
-        <ReferenceContent texts={popup.texts} />
+      ) : popup.kind === "regulation" ? (
+        <RegulationContent layerId={popup.layerId} texts={popup.texts} />
       ) : (
         <PointContent popup={popup} travelledKm={travelledKm} onBack={onBackToSegment} />
       )}
@@ -77,23 +78,21 @@ export default function MapPopupContent({
   );
 }
 
-const REFERENCE = mapDisplay.regulationReference;
-/** 参考の層の名前（チップの名前と同じ）。 */
-const REFERENCE_LABEL = mapDisplay.layers.find((layer) => layer.id === REFERENCE.layerId)?.label ?? "";
-
-/** 参考の規制の中身: 規制1件ずつの条件の文と、断り。 */
-function ReferenceContent({ texts }: { texts: readonly string[] }) {
+/** 規制の層`layerId`の小窓の中身: 層の名前（チップの名前と同じ）と、規制1件ずつの条件の文と、層の宣言の断り。 */
+function RegulationContent({ layerId, texts }: { layerId: string; texts: readonly string[] }) {
+  const label = mapDisplay.layers.find((layer) => layer.id === layerId)?.label ?? "";
+  const notice = REGULATION_LAYERS.find((layer) => layer.id === layerId)?.tap?.notice;
   return (
     <div className="flex flex-col gap-1">
-      <PopupHeader label="参考の規制の小窓の上の帯">
-        <span className={textVariants({ variant: "heading" })}>{REFERENCE_LABEL}</span>
+      <PopupHeader label="規制の小窓の上の帯">
+        <span className={textVariants({ variant: "heading" })}>{label}</span>
       </PopupHeader>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         {texts.map((text) => (
           <li key={text}>{text}</li>
         ))}
       </ul>
-      <p className={textVariants({ variant: "hint", className: "m-0" })}>{REFERENCE.notice}</p>
+      <p className={textVariants({ variant: "hint", className: "m-0" })}>{notice}</p>
     </div>
   );
 }

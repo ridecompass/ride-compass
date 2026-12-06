@@ -70,7 +70,7 @@ export function tileOf(z: number, { latitude, longitude }: { latitude: number; l
 /** 路面タイル（MVT）の地物ごとのプロパティ。 */
 export function decodeRoadTile(
   body: Buffer,
-  layerName = regionTileConfig.road_layers.road_surface,
+  layerName = regionTileConfig.road_layers.road_surface.source_layer,
 ): Record<string, unknown>[] {
   const tile = new VectorTile(new PbfReader(body));
   const layer = tile.layers[layerName];

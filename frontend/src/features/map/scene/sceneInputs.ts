@@ -20,7 +20,6 @@ import {
 import type { RoadMapLayerView, RouteCandidate, SelectedRouteSegment } from "@/types/route";
 import { valueBands } from "@/lib/mapDisplay/valueScale";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
-import { mapDisplay } from "@/types/generated/mapDisplay";
 import { routeStretches, segmentPath, splitSegmentAt } from "@/lib/routeDistance";
 import {
   ROUTE_SEGMENT_AVOIDED_PROPERTY,
@@ -29,7 +28,6 @@ import {
 } from "@/features/map/scene/groups/routeSources";
 import { tileBaseUrl } from "@/lib/tileBaseUrl";
 import {
-  ROAD_SURFACE_TILE_MIN_ZOOM,
   ROAD_TILE_MAX_ZOOM,
   ROAD_TILE_MIN_ZOOM,
   landcoverTileUrl,
@@ -49,7 +47,7 @@ import { weatherElementKey, type WeatherState } from "./groups/weather";
 import type { SceneInputs } from "./buildScene";
 
 /** ベクタタイル内のレイヤー名。源泉が配る値をそのまま使う。 */
-export const ROAD_TILE_SOURCE_LAYER = regionTileConfig.road_layers.road_surface;
+export const ROAD_TILE_SOURCE_LAYER = regionTileConfig.road_layers.road_surface.source_layer;
 
 /** 乗り換えられる区間1本ぶんの入力。`index`は押されたときに呼び出し側が見分ける値。 */
 export interface SpliceStretchInput {
@@ -207,11 +205,19 @@ function pointTileUrls(): Record<PointTileLayer, readonly string[]> {
 
 export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
   const pointZoom = { minZoom: ROAD_TILE_MIN_ZOOM, maxZoom: ROAD_TILE_MAX_ZOOM };
+  // 道の区間の線のタイル。路面タイルは道の線の層と規制の層が同じソースで読む。
   const roadTiles = {
     urls: [roadTileUrl("road_surface", props.look.roadSurfaceFrame)],
     sourceLayer: ROAD_TILE_SOURCE_LAYER,
-    minZoom: ROAD_SURFACE_TILE_MIN_ZOOM,
+    minZoom: regionTileConfig.road_layers.road_surface.min_zoom,
     maxZoom: ROAD_TILE_MAX_ZOOM,
+  };
+  const referenceTiles = {
+    urls: [roadTileUrl("regulation_reference")],
+    sourceLayer: regionTileConfig.road_layers.regulation_reference.source_layer,
+    minZoom: regionTileConfig.road_layers.regulation_reference.min_zoom,
+    maxZoom: ROAD_TILE_MAX_ZOOM,
+    attribution: regionTileConfig.regulation_reference.attribution,
   };
   // 家族はどれも自分の役割の鍵だけを読むため、状態をそのまま渡す。
   const visible = props.look.layerVisibility;
@@ -230,17 +236,12 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       avoidance: props.look.roadAvoidance,
       avoidanceShown: props.look.roadAvoidanceShown,
       inspectedShape: props.inspectedShape,
-      legalShown: visible[mapDisplay.legalRestriction.layerId] === true,
       basemapRoadWidth: props.basemapRoadWidth,
     },
-    regulationReference: {
-      tiles: {
-        urls: [roadTileUrl("regulation_reference")],
-        sourceLayer: regionTileConfig.road_layers.regulation_reference,
-        attribution: regionTileConfig.regulation_reference.attribution,
-      },
-      shown: visible[mapDisplay.regulationReference.layerId] === true,
-      hiddenKeys: hiddenKeys[mapDisplay.regulationReference.layerId] ?? [],
+    regulation: {
+      tiles: { road_surface: roadTiles, regulation_reference: referenceTiles },
+      visible,
+      hiddenKeys,
       roadWidth: props.basemapRoadWidth,
     },
     axis: axisStateFrom(props),

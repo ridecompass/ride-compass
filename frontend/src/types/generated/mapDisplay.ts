@@ -771,9 +771,7 @@ export const mapDisplay = {
       2
     ]
   },
-  "legalRestriction": {
-    "layerId": "legalRestriction",
-    "hardFilterProperty": "hard-filter",
+  "regulation": {
     "oneWayProperty": "one-way",
     "oneWayAlong": "along",
     "oneWayAgainst": "against",
@@ -782,110 +780,170 @@ export const mapDisplay = {
     "chevronSpacingPx": 14,
     "chevronStrokePx": 3.5,
     "bandOpacity": 0.5,
-    "stripeLegend": {
-      "label": "高速道路・自動車専用道路・自転車通行禁止",
-      "description": "自転車がいつも通れない道です。ルートは通りません。"
-    },
-    "regulationStripeDescription": "自転車が通れない道です。ルートは通りません（時間を決めた規制は、その時間に通る見込みのとき）。",
-    "bandDescription": "山形の向きにだけ走れます。ルートは逆向きに走りません（時間を決めた規制は、その時間に通る見込みのとき）。",
-    "turnSignProperty": "turn-sign",
-    "turnSignBearingProperty": "turn-sign-bearing",
-    "turnSignValues": {
-      "l": [
-        "left"
-      ],
-      "s": [
-        "straight"
-      ],
-      "r": [
-        "right"
-      ],
-      "ls": [
-        "left",
-        "straight"
-      ],
-      "lr": [
-        "left",
-        "right"
-      ],
-      "sr": [
-        "straight",
-        "right"
-      ],
-      "lsr": [
-        "left",
-        "straight",
-        "right"
-      ]
-    },
-    "turnSignSizePx": 18,
-    "turnSignSetbackPx": 22,
-    "turnSignDescription": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません（標識は地図を寄せたときに出ます）。",
-    "regulationKinds": {
-      "traffic_closure": {
-        "label": "通行止め",
-        "initiallyShown": true,
-        "hardFilterValues": [
-          "closure"
-        ],
-        "mark": "stripe"
+    "layers": {
+      "legalRestriction": {
+        "roadLayer": "road_surface",
+        "kindProperty": "hard-filter",
+        "colors": {
+          "stripe": "legal_stripe",
+          "stripeGap": "legal_stripe_gap",
+          "band": "one_way_band",
+          "chevron": "one_way_chevron"
+        },
+        "beside": null,
+        "turn": {
+          "style": "sign",
+          "property": "turn-sign",
+          "bearingProperty": "turn-sign-bearing",
+          "values": {
+            "l": [
+              "left"
+            ],
+            "s": [
+              "straight"
+            ],
+            "r": [
+              "right"
+            ],
+            "ls": [
+              "left",
+              "straight"
+            ],
+            "lr": [
+              "left",
+              "right"
+            ],
+            "sr": [
+              "straight",
+              "right"
+            ],
+            "lsr": [
+              "left",
+              "straight",
+              "right"
+            ]
+          },
+          "sizePx": 18,
+          "setbackPx": 22
+        },
+        "stop": null,
+        "tap": null,
+        "rest": {
+          "label": "高速道路・自動車専用道路・自転車通行禁止",
+          "description": "自転車がいつも通れない道です。ルートは通りません。"
+        },
+        "markDescriptions": {
+          "stripe": "自転車が通れない道です。ルートは通りません（時間を決めた規制は、その時間に通る見込みのとき）。",
+          "band": "山形の向きにだけ走れます。ルートは逆向きに走りません（時間を決めた規制は、その時間に通る見込みのとき）。",
+          "turn": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません（標識は地図を寄せたときに出ます）。"
+        },
+        "kinds": {
+          "traffic_closure": {
+            "label": "通行止め",
+            "mark": "stripe",
+            "initiallyShown": true,
+            "values": [
+              "closure"
+            ]
+          },
+          "one_way": {
+            "label": "一方通行",
+            "mark": "band",
+            "initiallyShown": true,
+            "values": [
+              "one_way"
+            ]
+          },
+          "turn_prohibition": {
+            "label": "指定方向外進行禁止",
+            "mark": "turn",
+            "initiallyShown": false,
+            "values": []
+          }
+        }
       },
-      "one_way": {
-        "label": "一方通行",
-        "initiallyShown": true,
-        "hardFilterValues": [
-          "one_way"
-        ],
-        "mark": "band"
-      },
-      "turn_prohibition": {
-        "label": "指定方向外進行禁止",
-        "initiallyShown": false,
-        "hardFilterValues": [],
-        "mark": "turn"
-      }
-    }
-  },
-  "regulationReference": {
-    "layerId": "regulationReference",
-    "kindProperty": "reference-kind",
-    "textProperty": "reference-text",
-    "gapPx": 2,
-    "bandWidthPx": 6,
-    "ringWidthPx": 2.5,
-    "stopRadiusPx": 3.5,
-    "turnRadiusPx": 6.5,
-    "notice": "警察の台帳（JARTIC）の写しで、参考です。ルートと所要時間には使っていません。現地の標識に従ってください。",
-    "markDescriptions": {
-      "stripe": "台帳で自転車が通れない道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。",
-      "band": "台帳で、山形の向きにだけ走れる道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。",
-      "stop": "台帳で自転車も一時停止する所です（塗った丸の印。地図を寄せたときに出ます）。",
-      "turn": "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です（白抜きの丸の印。地図を寄せたときに出ます）。"
-    },
-    "kinds": {
-      "pedestrian_road": {
-        "label": "歩行者用道路",
-        "mark": "stripe"
-      },
-      "traffic_closure": {
-        "label": "通行止め",
-        "mark": "stripe"
-      },
-      "one_way": {
-        "label": "一方通行",
-        "mark": "band"
-      },
-      "railway_crossing_closure": {
-        "label": "踏切の車両通行禁止",
-        "mark": "stripe"
-      },
-      "turn_prohibition": {
-        "label": "指定方向外進行禁止",
-        "mark": "turn"
-      },
-      "stop": {
-        "label": "一時停止",
-        "mark": "stop"
+      "regulationReference": {
+        "roadLayer": "regulation_reference",
+        "kindProperty": "reference-kind",
+        "colors": {
+          "stripe": "regulation_reference",
+          "stripeGap": "legal_stripe_gap",
+          "band": "regulation_reference",
+          "chevron": "one_way_chevron"
+        },
+        "beside": {
+          "gapPx": 2,
+          "bandWidthPx": 6
+        },
+        "turn": {
+          "style": "ring",
+          "radiusPx": 6.5,
+          "widthPx": 2.5
+        },
+        "stop": {
+          "radiusPx": 3.5
+        },
+        "tap": {
+          "textProperty": "reference-text",
+          "notice": "警察の台帳（JARTIC）の写しで、参考です。ルートと所要時間には使っていません。現地の標識に従ってください。"
+        },
+        "rest": null,
+        "markDescriptions": {
+          "stripe": "台帳で自転車が通れない道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。",
+          "band": "台帳で、山形の向きにだけ走れる道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。",
+          "stop": "台帳で自転車も一時停止する所です（塗った丸の印。地図を寄せたときに出ます）。",
+          "turn": "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です（白抜きの丸の印。地図を寄せたときに出ます）。"
+        },
+        "kinds": {
+          "pedestrian_road": {
+            "label": "歩行者用道路",
+            "mark": "stripe",
+            "initiallyShown": true,
+            "values": [
+              "pedestrian_road"
+            ]
+          },
+          "traffic_closure": {
+            "label": "通行止め",
+            "mark": "stripe",
+            "initiallyShown": true,
+            "values": [
+              "traffic_closure"
+            ]
+          },
+          "one_way": {
+            "label": "一方通行",
+            "mark": "band",
+            "initiallyShown": true,
+            "values": [
+              "one_way"
+            ]
+          },
+          "railway_crossing_closure": {
+            "label": "踏切の車両通行禁止",
+            "mark": "stripe",
+            "initiallyShown": true,
+            "values": [
+              "railway_crossing_closure"
+            ]
+          },
+          "turn_prohibition": {
+            "label": "指定方向外進行禁止",
+            "mark": "turn",
+            "initiallyShown": true,
+            "values": [
+              "turn_prohibition"
+            ]
+          },
+          "stop": {
+            "label": "一時停止",
+            "mark": "stop",
+            "initiallyShown": true,
+            "values": [
+              "stop"
+            ]
+          }
+        }
       }
     }
   },
