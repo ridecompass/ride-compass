@@ -14,7 +14,7 @@
 **JARTIC の規制は、配布の形から SQL で区間へ当てる**（`_hit_lines`・`_AREA_HITS_SQL`・`_hit_points`）。配布は道の番号を
 持たず、形だけで道を指すので、形の近さで当てる。
 
-- **線の規制**は、線から探す半径の帯に、区間の長さと線の長さの短い方の一定の割合以上が入り、区間のうち帯に入る部分の向きが線のそばの
+- **線の規制**は、線から探す半径の帯に、区間の長さの一定の割合以上が入り、区間のうち帯に入る部分の向きが線のそばの
   向きと揃う（同じ向きか逆向きの、較正値の向きの差の中）区間へ当てる——線を横切るだけの区間と、長い線の端が交差点の先へ少しはみ出しただけの
   区間には当てない。向きを持つ規制（一方通行）は、線の走れる向き（`source_models.py: JARTIC_REGULATIONS_SOURCE_SQL`の
   `travel_along`）に区間を物理の通行方向（`way_directions.direction`）で走れる区間にだけ当て、走れる向きの逆に効く。走れる向きの
@@ -115,7 +115,7 @@ async def _step(conn: asyncpg.Connection, name: str, *statements: tuple) -> None
 #: 線の規制を区間へ当てる段の一時表。段ごとに索引と統計を持たせ、所要を一歩ごとにログへ出す（`_hit_lines`）。
 #: 当てる線（`$1`は探す半径（m））。向きを持つ規制は、線を走れる向きに揃える。
 _LINES = f"""CREATE TEMP TABLE _lines ON COMMIT DROP AS
-SELECT t.regulation_id, t.kind, k.place, k.directed, ST_Length(j.geom::geography) AS line_m,
+SELECT t.regulation_id, t.kind, k.place, k.directed,
        CASE WHEN k.directed AND NOT j.travel_along THEN ST_Reverse(j.geom) ELSE j.geom END AS line,
        ST_Buffer(j.geom::geography, $1::float8)::geometry AS band
 FROM {_JARTIC} AND t.shape = '{RegulationShape.LINE.value}' AND k.place = '{RegulationPlace.EDGE.value}'
@@ -151,7 +151,7 @@ FROM (
     CROSS JOIN LATERAL (SELECT ST_ClosestPoint(c.covered, ST_StartPoint(e.geom)) AS cs, ST_ClosestPoint(c.covered, ST_EndPoint(e.geom)) AS ce) g
     CROSS JOIN LATERAL (SELECT ST_LineLocatePoint(s.line, g.cs) AS a, ST_LineLocatePoint(s.line, g.ce) AS b,
                                ST_ClosestPoint(s.line, g.cs) AS pa, ST_ClosestPoint(s.line, g.ce) AS pb) f
-    WHERE c.covered_m >= $1 * least(e.distance_m, s.line_m)) t
+    WHERE c.covered_m >= $1 * e.distance_m) t
   WHERE abs(t.turn_deg) < $2::float8 OR abs(t.turn_deg) > 180 - $2::float8) x
 LEFT JOIN LATERAL {ways_lookup_sql("x.osm_way_id")} w ON true
 -- 向きを持つ規制は、物理で片向きの道では走れる向きに走れる区間にだけ当てる。
