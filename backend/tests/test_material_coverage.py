@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 import pytest
 
 from app.batch import derive_topology
+from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.infrastructure.material_coverage import (
     MATERIAL_COVERAGE_SPECS,
     MaterialCoverageCounts,
@@ -28,7 +29,7 @@ from app.services.material_coverage_service import (
 from tests.conftest import raw_connection
 from tests.road_network_fixture import road_network
 from tests.route_world import serve_road_network
-from tests.source_ingest import ingest_records, parallel_way_record
+from tests.source_ingest import ingest_records, zigzag_way_record
 
 COMPUTED_AT = datetime(2026, 9, 4, tzinfo=timezone.utc)
 
@@ -77,12 +78,13 @@ def test_build_report_returns_none_ratio_when_population_is_empty():
 
 @pytest.mark.asyncio(loop_scope="module")
 async def test_the_report_counts_missing_values_per_population(road_graph_session, road_network_root):
-    # 道3本（路面のタグは1本だけ）を取り込んで区間へ切る。道路網の配列は区間4本で、標高は1本だけが持つ（その区間だけが勾配を持つ）。
+    # 三角の輪をつくる道3本（路面のタグは1本だけ）を取り込んで区間へ切る。道路網の配列は区間4本で、標高は1本だけが持つ
+    # （その区間だけが勾配を持つ）。
     await ingest_records("osm_way", [
-        parallel_way_record(way_id, tags)
-        for way_id, tags in {1: {"surface": "asphalt"}, 2: {}, 3: {}}.items()])
+        zigzag_way_record(way_id, nodes, tags)
+        for way_id, nodes, tags in ((1, [10, 11], {"surface": "asphalt"}), (2, [11, 12], {}), (3, [12, 10], {}))])
     async with raw_connection() as conn:
-        await derive_topology.derive(conn)
+        await derive_topology.derive(conn, road_classes=EMPTY_ROAD_CLASSES)
     serve_road_network(road_network_root, road_network(
         {1: (35.0, 139.0), 2: (35.0, 139.001), 3: (35.0, 139.002)},
         {(1, 0): (1, 2), (1, 1): (2, 3), (2, 0): (1, 2), (3, 0): (2, 3)}, elevation_of={(1, 0): (0.0, 1.0)}))

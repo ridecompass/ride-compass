@@ -9,6 +9,7 @@ import pytest
 import pytest_asyncio
 
 from app.batch import derive_topology
+from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from tests.conftest import empty_ingested_tables
 from tests.source_ingest import WAY_ORIGIN, derive_nodes_at_default_radius, ingest_records, point_record, way_record
 
@@ -55,7 +56,7 @@ async def node_conn(derive_conn):
     """テストごとに同じ生データから作り直す。生データのタグを書き換えるテストがあるため。"""
     await empty_ingested_tables(derive_conn)
     await _ingest(derive_conn)
-    await derive_topology.derive(derive_conn)
+    await derive_topology.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
     await derive_nodes_at_default_radius(derive_conn)
     return derive_conn
 

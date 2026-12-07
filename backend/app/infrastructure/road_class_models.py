@@ -192,7 +192,7 @@ class RoadWalkingClassRow(Base):
 
 
 class RoadAttachedClassRow(Base):
-    """車道に付く区分1つ。当たる道は、取り付く所（車道に付かない道が通り抜ける頂点）では交差点の道の本数に数えず、JARTIC の交通規制を当てない（次の派生の作り直しで効く）。"""
+    """車道に付く区分1つ。当たる道は道路網に入れない（区間を作る段からの派生の作り直しで効く）。"""
 
     __tablename__ = "road_attached_classes"
     __table_args__ = (_class_fk(),)

@@ -2,7 +2,8 @@
 
 区間は道路網の形の導出（`batch/derive_topology.py`）が切り、標高は派生の段（`batch/derive_elevation.py`）が出したものを、道路網の
 配列を組むとき（`infrastructure/road_network_assembly.py: build`）に区間の断面から1kmあたりの登りにする。道は東へ登って下る1本で、
-途中の頂点に別の道を付けると、そこで2区間に切れる。
+峠から北を回って東の端へ戻る別の道を付けると、峠で2区間に切れる（どちらの形でも、南を回って両端をつなぐ道と輪をつくる。
+区間を作る段は行き止まりの枝を道路網に入れない）。
 
 ここで見ないもの:
 - 区間の中の頂点から獲得標高を積むこと → `test_elevation_values.py`
@@ -11,7 +12,7 @@
 import numpy as np
 import pytest
 
-from app.batch import derive_classes, derive_topology
+from app.batch import derive_topology
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.gsi_tiles import PRODUCT_PRIORITY
 from app.domain.region import BoundingBox
@@ -31,7 +32,7 @@ CLIMB = "elevation_gain_m_per_km"
 LAT = 35.68
 #: 道1の頂点の経度。真ん中の頂点（ノード3）が峠。
 LONS = (139.700, 139.702, 139.704, 139.706, 139.708)
-#: 道1と、峠から北へ出る道2を囲む範囲。
+#: 道1と、峠から北を回る道2と、南を回る道3を囲む範囲。
 AREA = BoundingBox(min_latitude=LAT - 0.005, min_longitude=LONS[0] - 0.005,
                    max_latitude=LAT + 0.005, max_longitude=LONS[-1] + 0.005)
 BASE_M, PEAK_M, END_M = 100.0, 120.0, 110.0
@@ -49,16 +50,17 @@ def _elevation(lon: float, lat: float) -> float:
 
 
 async def _derive(*, cut_at_the_peak: bool) -> None:
-    ways = [way_record(1, [(lon, LAT) for lon in LONS], [1, 2, 3, 4, 5], {"highway": "secondary"})]
+    ways = [way_record(1, [(lon, LAT) for lon in LONS], [1, 2, 3, 4, 5], {"highway": "secondary"}),
+            way_record(3, [(LONS[-1], LAT), (LONS[2], LAT - 0.002), (LONS[0], LAT)], [5, 7, 1], {"highway": "residential"})]
     if cut_at_the_peak:
-        ways.append(way_record(2, [(LONS[2], LAT), (LONS[2], LAT + 0.002)], [3, 6], {"highway": "residential"}))
+        ways.append(way_record(2, [(LONS[2], LAT), (LONS[2], LAT + 0.002), (LONS[-1], LAT)], [3, 6, 5],
+                               {"highway": "residential"}))
     await ingest_records("osm_way", ways, bbox=AREA)
     await ingest_records("osm_node", [point_record(n, lon, LAT) for n, lon in enumerate(LONS, start=1)]
-                         + [point_record(6, LONS[2], LAT + 0.002)])
+                         + [point_record(6, LONS[2], LAT + 0.002), point_record(7, LONS[2], LAT - 0.002)])
     store_dem_tiles(PRODUCT_PRIORITY[0], 15, AREA, _elevation)
     async with raw_connection() as conn:
-        await derive_topology.derive(conn)
-        await derive_classes.derive(conn, road_classes=EMPTY_ROAD_CLASSES)
+        await derive_topology.derive(conn, road_classes=EMPTY_ROAD_CLASSES)
         await derive_nodes_at_default_radius(conn)
         await derive_elevation_at_default_step(conn, profile_step_m=PROFILE_STEP_M)
         await derived_data_meta.replace_tuning(conn, {param_id: TUNING[param_id] for param_id in NETWORK_TUNING})

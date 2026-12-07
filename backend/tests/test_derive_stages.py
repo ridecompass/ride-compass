@@ -63,9 +63,10 @@ pytestmark = pytest.mark.asyncio(loop_scope="module")
 BASE_LON, BASE_LAT = 139.688, 35.683
 STEP = 0.0005
 LULC_ZOOM, LULC_X, LULC_Y, LULC_SIZE = 14, 14549, 6451, 256
-WAYS = ((100, [1, 2, 3]), (200, [3, 4]))
-#: 車道に付く区分に当たる歩道。区分の段が書く表に行を作る。
-SIDEWALK = (300, [4, 5])
+#: 道400は輪を閉じる（区間を作る段は行き止まりの枝を道路網に入れない）。
+WAYS = ((100, [1, 2, 3]), (200, [3, 4]), (400, [4, 1]))
+#: 車道に付く区分に当たる歩道。輪の頂点4から生え、区間を作る段が道の区分を読んで外す。
+SIDEWALK = (300, [4, 2])
 #: 上下線の片側の道。交通規制の段が、写した区間の反対側を引くのに道の生データを読む。
 DIVIDED_WAY = 200
 SHINJUKU = ("東京都", "新宿区", "")
@@ -75,7 +76,7 @@ OVERRIDDEN = (SIGNAL_RADIUS, LANDCOVER_RING_OUTER_ID)
 STAGE_NAMES = list(derive_cli.STAGE_NAMES)
 
 
-#: 作り直しが読む道の区分。車道に付く区分を持ち、区分の段が道のタグを読む。
+#: 作り直しが読む道の区分。車道に付く区分を持ち、区間を作る段が道のタグを読む。
 ROAD_CLASSES = road_classes({"kind": classification({"walk": [fact_is("highway", "footway")]})},
                             attached_classes={"kind": ["walk"]})
 
@@ -209,13 +210,18 @@ async def test_the_world_fills_every_derived_table_and_each_has_statistics(world
     (None, STAGE_NAMES),
     (["elevation"], ["elevation"]),
     (["nodes"], ["nodes", "counts"]),
-    (["topology"], ["topology", "classes", "nodes", "counts", "elevation", "landcover", "directions", "traffic_regulations"]),
+    (["topology"], ["topology", "nodes", "counts", "elevation", "landcover", "directions", "traffic_regulations"]),
     (["places", "elevation"], ["elevation", "places"]),
     ([derive_cli.NETWORK], []),
 ], ids=["選ばない", "後ろの段の無い段", "数の段が読む段", "区間を切る段", "2つの段", "道路網の配列だけ"])
 async def test_choosing_stages_adds_the_stages_that_read_them(chosen, expected):
     """選んだ段に、その出力を読む後ろの段（たどった先も）を足して段の順に並べる。選ばなければ全部の段。"""
     assert [stage.name for stage in derive_cli.stages_to_run(chosen)] == expected
+
+
+async def test_the_rebuild_leaves_out_the_ways_of_the_attached_classes_stored_in_the_database(world):
+    """作り直しは、管理DBの道の区分で車道に付く区分に当たる歩道を道路網に入れない（輪をつくる歩道でも外す）。"""
+    assert await world.fetchval("SELECT count(*) FROM road_ways WHERE osm_way_id = $1", SIDEWALK[0]) == 0
 
 
 async def test_an_unknown_stage_is_refused():

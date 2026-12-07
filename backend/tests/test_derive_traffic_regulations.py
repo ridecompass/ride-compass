@@ -11,8 +11,7 @@
 高架とその下のつながらない別の道へ重なって分かれた線は当てず、当てる区間でつながれば当てること、
 規制の条件の組を畳まずに持つこと、地図の参考の層が JARTIC の当たりを描く形（区間の線か、止まる区間の端の点）と組で読み、ルートと所要時間は
 OSM の規制の当たりだけを読むこと、
-OSM の曲がりの禁止の関係が経由の点で入る区間から出る区間への曲がりに当たること（`no_*`はその出口、`only_*`はほかの出口の全部）、
-JARTIC の規制が車道に付く道（車道の脇の歩道）に当たらないこと。
+OSM の曲がりの禁止の関係が経由の点で入る区間から出る区間への曲がりに当たること（`no_*`はその出口、`only_*`はほかの出口の全部）。
 
 ここで見ないもの:
 - 規制1件がいつ・誰に効くかの判断 → `test_traffic_regulation.py`
@@ -27,14 +26,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import shapely
 from shapely.geometry import LineString, Point, Polygon
 
-from app.batch import derive_classes, derive_topology, derive_traffic_regulations, derive_way_directions
+from app.batch import derive_topology, derive_traffic_regulations, derive_way_directions
 from app.batch.ingest import SourceRecord
 from app.batch.source_adapters.osm_pbf import relation_payload
 from app.domain.region import BoundingBox
+from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.domain.traffic_regulation import (HOLIDAY_BIT, REGULATION_KINDS, RegulationKind, RegulationPlace, RegulationSlot,
                                           weekday_bits)
-from tests.road_class_fixture import classification, fact_is, road_classes
 from tests.source_ingest import ingest_records, jartic_regulation, stage_tuning, way_record
 
 # moduleスコープのroad_graph_engine（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
@@ -208,11 +207,61 @@ def _restriction_record(relation_id: int) -> SourceRecord:
                         attrs={"type": "restriction", **tags}, payload=relation_payload(members))
 
 
-#: 車道に付く道（歩道）→ 脇を並ぶ道。歩道は道の南の、線の規制と同じ所を通る（上下線の片側の歩道は、点の規制の真上も通る）。
-SIDEWALKS = {50: ALONG, 51: INSIDE, 52: DIVIDED}
-#: 歩道を車道に付く道にする道の区分。
-ROAD_CLASSES = road_classes({"kind": classification({"sidewalk": [fact_is("highway", "footway")]})},
-                            attached_classes={"kind": ["sidewalk"]})
+#: 戻りの道が道の端から離れる幅（経度の差。約180m）と高さ（緯度の差。約330m）。規制の線・面・点から十分に離れる。
+BACK_WIDTH, BACK_HEIGHT = 0.002, 0.003
+
+
+def _back(way_id: int, start: tuple[int, tuple[float, float]], via: list[tuple[float, float]],
+          end: tuple[int, tuple[float, float]]) -> SourceRecord:
+    """ノード`start`から`via`を回ってノード`end`へ戻る、規制の無い道（区間を作る段は行き止まりの枝を道路網に入れないので、
+    見本の道を輪にする）。(ノードid, 位置) で端を渡す。"""
+    back = way_id + 1000
+    return way_record(back, [start[1], *via, end[1]], [start[0], *(back * 10 + k for k in range(len(via))), end[0]])
+
+
+def _around_back(way_id: int, west: tuple[int, tuple[float, float]], east: tuple[int, tuple[float, float]],
+                 side: int = 1) -> SourceRecord:
+    """東の端から東へ、西の端から西へ`BACK_WIDTH`離れ、`side`の向き（1は北、-1は南）へ`BACK_HEIGHT`離れた所を回って戻る道。"""
+    (_, (west_lon, west_lat)), (_, (east_lon, east_lat)) = west, east
+    return _back(way_id, east, [(east_lon + BACK_WIDTH, east_lat + side * BACK_HEIGHT),
+                                (west_lon - BACK_WIDTH, west_lat + side * BACK_HEIGHT)], west)
+
+
+def _backs() -> list[SourceRecord]:
+    """見本の道ごとの戻りの道。曲がる線の規制（北へ折れる）を持つ道は南を回り、上下線は2本で、十字路は隣の腕の端どうしで、
+    高架は輪どうしがつながらないように閉じる。"""
+    def end(way_id: int, k: int, node: int) -> tuple[int, tuple[float, float]]:
+        return node, _road(way_id)[k]
+
+    plain = [_around_back(w, end(w, 0, w * 10), end(w, 1, w * 10 + 1), -1 if w == BENT else 1)
+             for w in (ALONG, INSIDE, SHORT_CROSSED, BENT, ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, *OSM_WAY_TAGS)]
+    corner = _corner()
+    (lon0, lat), (lon1, _) = _road(DIVIDED)
+    top = lat + CARRIAGEWAY_GAP + BACK_HEIGHT
+    (ground_west, ground_lat), (ground_east, _) = _road(STACK_GROUND)
+    bridge_west, bridge_east = _road(STACK_BRIDGE)
+    (joined_west, joined_lat), (joined_east, _) = _road(JOINED_GROUND)
+    joined_top = _road(JOINED_BRIDGE)[1]
+    lon, lat_j = JUNCTION
+    return [
+        *plain,
+        _around_back(CORNER, (CORNER * 10, corner[0]), (CORNER * 10 + 1, corner[-1])),
+        _around_back(SPILL, end(SPILL, 0, SPILL * 10), end(SPILL_NEXT, 1, SPILL_NEXT * 10 + 1)),
+        _back(DIVIDED, end(DIVIDED, 1, DIVIDED * 10 + 1), [(lon1 + BACK_WIDTH, top)], end(DIVIDED_OPPOSITE, 0, DIVIDED_OPPOSITE * 10)),
+        _back(DIVIDED_OPPOSITE, end(DIVIDED_OPPOSITE, 1, DIVIDED_OPPOSITE * 10 + 1), [(lon0 - BACK_WIDTH, top)],
+              end(DIVIDED, 0, DIVIDED * 10)),
+        _back(STACK_GROUND, end(STACK_SOUTH, 1, STACK_SOUTH * 10 + 1), [(ground_west, ground_lat - LENGTH)],
+              (STACK_GROUND * 10, (ground_west, ground_lat))),
+        _back(STACK_BRIDGE, (STACK_BRIDGE * 10 + 1, bridge_east),
+              [(bridge_east[0], bridge_east[1] + BACK_HEIGHT), (bridge_west[0], bridge_west[1] + BACK_HEIGHT)],
+              (STACK_BRIDGE * 10, bridge_west)),
+        _back(JOINED_GROUND, (JOINED_BRIDGE * 10 + 1, joined_top),
+              [(joined_top[0], joined_lat - LENGTH), (joined_east, joined_lat - LENGTH)], (JOINED_GROUND * 10 + 1, (joined_east, joined_lat))),
+        _back(TURN_SOUTH, (JUNCTION_NODE + TURN_SOUTH, _turn_arm(TURN_SOUTH)[1]), [(lon + LENGTH, lat_j - LENGTH)],
+              (JUNCTION_NODE + TURN_EAST, _turn_arm(TURN_EAST)[1])),
+        _back(TURN_NORTH, (JUNCTION_NODE + TURN_NORTH, _turn_arm(TURN_NORTH)[1]), [(lon - LENGTH, lat_j + LENGTH)],
+              (JUNCTION_NODE + TURN_WEST, _turn_arm(TURN_WEST)[1])),
+    ]
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
@@ -252,11 +301,9 @@ async def derived(derive_conn, derive_logs):
                                      {"highway": "primary", "name": "高架の道", "bridge": "yes", "layer": "1"})]
         + [way_record(w, _turn_arm(w), [JUNCTION_NODE, JUNCTION_NODE + w]) for w in (TURN_SOUTH, TURN_NORTH, TURN_EAST, TURN_WEST)]
         + [way_record(w, _road(w), [w * 10, w * 10 + 1], tags) for w, tags in OSM_WAY_TAGS.items()]
-        + [way_record(w, list(_along(road).coords), [w * 10, w * 10 + 1], {"highway": "footway", "footway": "sidewalk"})
-           for w, road in SIDEWALKS.items()],
+        + _backs(),
         conn=derive_conn)
-    await derive_topology.derive(derive_conn)
-    await derive_classes.derive(derive_conn, road_classes=ROAD_CLASSES)
+    await derive_topology.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
     await derive_way_directions.derive(derive_conn, **stage_tuning("directions"))
     await ingest_records("jartic_regulation", [
         # 対象の車両が無い規制は、自転車も対象。同じ道に沿う、走れる向きを書かない一方通行は当てない。
@@ -319,15 +366,6 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
         (JOINED_GROUND, "joined", None), (JOINED_RAMP, "joined", None), (JOINED_BRIDGE, "joined", None),
         (ONE_WAY_ALONG, "one_way_along", False), (ONE_WAY_AGAINST, "one_way_against", True),
         (REVERSED_PREFECTURE, "one_way_reversed", True), (DIVIDED, "crossing_point", None)])
-
-
-async def test_jartic_regulations_do_not_reach_attached_ways(derived):
-    """車道に付く道（車道の脇の歩道）には、脇の車道の線・面・点の JARTIC の規制が当たらない（車道にだけ当たる。上のテスト）。"""
-    rows = await derived.fetch(
-        f"SELECT osm_way_id, regulation_id FROM edge_traffic_regulations WHERE osm_way_id = ANY($1::bigint[]){_JARTIC}",
-        list(SIDEWALKS))
-
-    assert rows == []
 
 
 async def test_a_sign_before_a_junction_reaches_the_nearest_edge_toward_its_near_end(derived):

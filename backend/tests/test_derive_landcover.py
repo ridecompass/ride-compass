@@ -19,6 +19,7 @@ from app.domain.landcover import (
     landcover_key,
 )
 from app.domain.region import WEB_MERCATOR_HALF_M, tile_bounds_3857, tile_bounds_lonlat
+from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from tests.source_ingest import ingest_records, stage_tuning, tile_record, way_record
 
 # moduleスコープのroad_graph_engine（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
@@ -53,6 +54,8 @@ def _road() -> tuple[tuple[float, float], tuple[float, float]]:
 
 
 ROAD = _road()
+#: 道の両端を南へ回ってつなぎ、輪にする道（区間を作る段は行き止まりの枝を道路網に入れない）。値は見ない。
+RETURN = (200, [ROAD[1], ((ROAD[0][0] + ROAD[1][0]) / 2, ROAD[0][1] - 0.003), ROAD[0]], [2, 3, 1])
 
 #: 帯の境目からこれより近い画素は欠測にする。距離を平面で近似した誤差と、画素が帯に入るかを
 #: 段へ渡す帯の幅（較正値の宣言の既定）。
@@ -90,10 +93,10 @@ def _ring_raster(inside: int, ring: int, outside: int, inner_m: float, outer_m: 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def prepared_conn(derive_conn):
-    """道1本とタイル1枚を取り込み、区間まで作った状態。"""
-    await ingest_records("osm_way", [way_record(WAY_ID, ROAD, [1, 2])], conn=derive_conn)
+    """道1本（と輪を閉じる道）とタイル1枚を取り込み、区間まで作った状態。"""
+    await ingest_records("osm_way", [way_record(WAY_ID, ROAD, [1, 2]), way_record(*RETURN)], conn=derive_conn)
     await _ingest_tile(derive_conn, _raster(PERCENT_CLASSES[0][1]))
-    await derive_topology.derive(derive_conn)
+    await derive_topology.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
     return derive_conn
 
 
@@ -111,7 +114,8 @@ async def test_rerun_on_pixels_left_out_keeps_no_share_on_segments(landcover_con
     async def shares() -> list[float | None]:
         """区間ごとの、塗ったクラスの割合。"""
         return [r[f"lc_{first}"] for r in await landcover_conn.fetch(
-            f"SELECT lc_{first} FROM road_edges LEFT JOIN edge_landcover USING (osm_way_id, segment_index)")]
+            f"SELECT lc_{first} FROM road_edges LEFT JOIN edge_landcover USING (osm_way_id, segment_index)"
+            " WHERE osm_way_id = $1", WAY_ID)]
 
     await derive_landcover.derive(landcover_conn, **_DEFAULT_RING)
     before = await shares()
@@ -140,5 +144,5 @@ async def test_only_pixels_in_the_band_around_the_road_are_counted(landcover_con
 
     rows = await landcover_conn.fetch(
         f"SELECT lc_{inside} AS inside, lc_{ring} AS ring, lc_{outside} AS outside"
-        " FROM edge_landcover")
+        " FROM edge_landcover WHERE osm_way_id = $1", WAY_ID)
     assert [(r["inside"], r["ring"], r["outside"]) for r in rows] == [(0, 100, 0)]

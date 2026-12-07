@@ -11,7 +11,7 @@ import asyncpg
 import pytest
 import pytest_asyncio
 
-from app.batch import derive_classes, derive_topology
+from app.batch import derive_topology
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.geo import KM_PER_DEGREE_LATITUDE
 from app.domain.traffic import POI_COUNT_KINDS, poi_count_column
@@ -34,11 +34,14 @@ pytestmark = pytest.mark.asyncio(loop_scope="module")
 BASE_LON, BASE_LAT = WAY_ORIGIN
 
 
-#: (wayのid, 参照ノードid列)。3本ともノード3で接する。
+#: (wayのid, 参照ノードid列)。道100〜300はノード3で接し、道400・500が輪を閉じる（区間を作る段は行き止まりの枝を
+#: 道路網に入れない）。
 WAYS: tuple[tuple[int, list[int]], ...] = (
     (300, [1, 3]),
     (200, [3, 4]),
     (100, [5, 3]),
+    (400, [4, 5]),
+    (500, [4, 2, 0, 1]),
 )
 TIED_NODE = 3
 #: 道300（ノード1から3へ東西に延びる）の中ほど。ほかの道はここから約90m以上離れる。
@@ -76,8 +79,7 @@ async def counts_conn(derive_conn):
     """テストごとに同じ生データから作り直す。どのテストも生データと派生の表を書き換えるため。"""
     await empty_ingested_tables(derive_conn)
     await ingest_records("osm_way", [zigzag_way_record(*way) for way in WAYS], conn=derive_conn)
-    await derive_topology.derive(derive_conn)
-    await derive_classes.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
+    await derive_topology.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
     await derive_counts_at_default_tuning(derive_conn)
     return derive_conn
 
@@ -122,5 +124,5 @@ async def test_a_stop_point_on_no_segment_is_not_counted(counts_conn):
     持つ（行が無いと、その区間は材料の欠損に数えられ、地図では値の無い道に塗られる。どの道も区間は1本）。"""
     await _derive_with_nodes(counts_conn, {9: (_north_of_way(5.0), CROSSING)})
 
-    assert await _stop_counts(counts_conn) == {100: {}, 200: {}, 300: {}}
+    assert await _stop_counts(counts_conn) == {100: {}, 200: {}, 300: {}, 400: {}, 500: {}}
 

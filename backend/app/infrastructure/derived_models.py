@@ -198,20 +198,11 @@ class RoadNodeRow(Base):
     osm_node_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
 
 
-class AttachedWayRow(_WayKey, Base):
-    """車道に付く道（道の区分の車道に付く区分に当たる道）1本。当たる道だけが行を持つ。"""
-
-    __tablename__ = "attached_ways"
-    __table_args__ = ({"info": DERIVED},)
-
-
 class NodeBranchRow(Base):
     """頂点1つに集まる道の本数。頂点ごとに1行。
 
-    本数は頂点を端に持つ区間の端の数で、車道に付く道（`attached_ways`）の区間は、車道に付かない道が通り抜ける頂点（取り付く所）
-    では数えない。グラフの位相としての次数（隣接する
-    頂点の数）とは別物で、2本の枝が同じ次の交差点へ向かうと次数は1つに潰れる。交差点の密度と、曲がりの待ち・案内を足す
-    分かれ道の判定に要るのは枝の本数のほう。
+    本数は頂点を端に持つ区間の端の数。グラフの位相としての次数（隣接する頂点の数）とは別物で、2本の枝が同じ次の交差点へ
+    向かうと次数は1つに潰れる。交差点の密度と、曲がりの待ち・案内を足す分かれ道の判定に要るのは枝の本数のほう。
     """
 
     __tablename__ = "node_branches"

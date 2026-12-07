@@ -20,6 +20,7 @@ from app.batch import derive_topology, derive_way_directions
 from app.domain.tuning import DIVIDED_GEOMETRIC_GAP_ID, DIVIDED_NAMED_GAP_ID
 from tests.tuning_fixture import TUNING
 from app.domain.geo import KM_PER_DEGREE_LATITUDE
+from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from tests.source_ingest import WAY_ORIGIN, ingest_records, stage_tuning, way_record
 
 # moduleスコープのroad_graph_engine（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
@@ -88,13 +89,24 @@ def _ways() -> dict[str, list[tuple[int, dict[str, str], list[tuple[float, float
 WAYS = _ways()
 
 
+def _looped(way_id: int, tags: dict[str, str], points: list[tuple[float, float]], side: float):
+    """道と、その終わりから始まりへ、緯度で`side`ずらした所を回って戻る両方向の道（区間を作る段は行き止まりの枝を道路網に
+    入れないので、輪にする）。戻る道は一方通行でないので、上下線の判定に当たらない。"""
+    (lon0, lat0), (lon1, lat1) = points[0], points[-1]
+    nodes = [way_id * 10 + k for k in range(len(points))]
+    back = way_id + 1000
+    return [way_record(way_id, points, nodes, tags),
+            way_record(back, [points[-1], ((lon0 + lon1) / 2, (lat0 + lat1) / 2 + side), points[0]],
+                       [nodes[-1], back * 10, nodes[0]])]
+
+
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def divided_conn(derive_conn):
     """場面ごとの道を取り込み、区間と道の性質まで作った状態。"""
     await ingest_records("osm_way", [
-        way_record(way_id, points, [way_id * 10 + k for k in range(len(points))], tags)
-        for ways in WAYS.values() for way_id, tags, points in ways], conn=derive_conn)
-    await derive_topology.derive(derive_conn)
+        record for ways in WAYS.values() for k, (way_id, tags, points) in enumerate(ways)
+        for record in _looped(way_id, tags, points, -0.001 if k == 0 else 0.001)], conn=derive_conn)
+    await derive_topology.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
     await derive_way_directions.derive(derive_conn, **stage_tuning("directions"))
     return derive_conn
 
