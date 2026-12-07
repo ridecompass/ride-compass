@@ -444,31 +444,13 @@ def test_shortest_path_stays_exact_while_the_queue_grows():
     assert path == [states["OH"], states["HL0"], states["L0G"]]
 
 
-# --- cost_lower_bounds_to・bounds_through_landmark ---
+# --- cost_lower_bounds_to ---
 
 
-def _bound_to_goal(lazy, cost, goal):
-    return routing.cost_lower_bounds_to(lazy.graph.edge_from, lazy.graph.edge_to, cost, lazy.node_count, goal)
-
-
-def _bound_through_corner(lazy, cost, goal):
-    """行き先と別の目印（格子の隅）への・からの下界の三角不等式。"""
-    landmark = lazy.node_id_to_index["n0_4"]
-    return routing.bounds_through_landmark(
-        routing.cost_lower_bounds_to(lazy.graph.edge_from, lazy.graph.edge_to, cost, lazy.node_count, landmark),
-        routing.cost_lower_bounds_from(lazy.graph.edge_from, lazy.graph.edge_to, cost, lazy.node_count, landmark),
-        goal,
-    )
-
-
-LOWER_BOUNDS = pytest.mark.parametrize("lower_bound", [_bound_to_goal, _bound_through_corner], ids=["行き先から", "目印から"])
-
-
-@LOWER_BOUNDS
 @given(seed=st.integers(0, 2**32 - 1))
-def test_lower_bound_never_exceeds_the_cost_from_any_node_whichever_time_bin_it_rides(lower_bound, seed):
-    """どの区間の費用（時刻ビンで変わる・通れない区間）とターンの待ちでも、Nodeごとの下界は、そのNodeから出て行き先へ着く
-    探索の費用を超えない。超えると、帰り・中継点どうしの探索がその見込みで安い経路を後回しにし、最小でない経路を返す。"""
+def test_lower_bound_never_exceeds_the_cost_from_any_node_whichever_time_bin_it_rides(seed):
+    """どの区間の費用（時刻ビンで変わる・通れない区間）とターンの待ちでも、Nodeごとの下界は、そのNodeから出て終点へ着く
+    探索の費用を超えない。超えると、帰りの探索がその見込みで安い経路を後回しにし、最小でない帰りを返す。"""
     rng = np.random.default_rng(seed)
     lazy, statics, structure = build_all(make_grid(5), TURN_SPEC)
     states = structure.state_count
@@ -476,7 +458,7 @@ def test_lower_bound_never_exceeds_the_cost_from_any_node_whichever_time_bin_it_
     cost[rng.random((2, states)) < 0.1] = np.inf
     goal = lazy.node_id_to_index["n4_4"]
 
-    bound = lower_bound(lazy, cost, goal)
+    bound = routing.cost_lower_bounds_to(lazy.graph.edge_from, lazy.graph.edge_to, cost, lazy.node_count, goal)
 
     searched = {
         node_id: routing.build_turn_expanded_tree(
@@ -490,9 +472,8 @@ def test_lower_bound_never_exceeds_the_cost_from_any_node_whichever_time_bin_it_
     assert over == {}
 
 
-@LOWER_BOUNDS
 @given(seed=st.integers(0, 2**32 - 1))
-def test_a_search_guided_by_the_lower_bound_returns_a_cheapest_path(lower_bound, seed):
+def test_a_search_guided_by_the_lower_bound_returns_a_cheapest_path(seed):
     """下界を見込みにした2点間探索は、状態を開き直さないまま、一対全の木と同じ最小の費用の経路を返す（見込みが一貫する）。
     一貫しない見込みでは、先に閉じた状態へ後から安く着いても直さず、高い帰りを返す。"""
     rng = np.random.default_rng(seed)
@@ -504,7 +485,7 @@ def test_a_search_guided_by_the_lower_bound_returns_a_cheapest_path(lower_bound,
     seeds = out_states(lazy, "n0_0")
     goal = lazy.node_id_to_index["n4_4"]
 
-    bound = lower_bound(lazy, cost, goal)
+    bound = routing.cost_lower_bounds_to(lazy.graph.edge_from, lazy.graph.edge_to, cost, lazy.node_count, goal)
     path = routing.turn_expanded_shortest_path(
         structure, cost, bound, seeds, goal, edge_seconds=np.ones(states), transition_cost=transition_cost,
     )
