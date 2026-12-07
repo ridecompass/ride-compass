@@ -401,14 +401,11 @@ def slice_rows(
     """区間の行`rows`（全体の行番号の昇順）を、端点ごと取り出す。"""
     tail = np.asarray(network.edge_from[rows], dtype=np.int64)
     head = np.asarray(network.edge_to[rows], dtype=np.int64)
-    # 端点に印を付け、印の累積和で全体の行の昇順に番号を振る（並べ替えずに済む）。
-    touched = np.zeros(len(network.node_osm_id), dtype=bool)
-    touched[tail] = True
-    touched[head] = True
-    numbering = np.cumsum(touched, dtype=np.int64) - 1
+    nodes, inverse = np.unique(np.concatenate([tail, head]), return_inverse=True)
     return RoadSlice(
-        network=network, classes=classes[0], layers=classes[1], rows=rows, nodes=np.flatnonzero(touched),
-        edge_from=numbering[tail], edge_to=numbering[head],
+        network=network, classes=classes[0], layers=classes[1], rows=rows, nodes=nodes,
+        edge_from=inverse[: len(rows)].astype(np.int64, copy=False),
+        edge_to=inverse[len(rows):].astype(np.int64, copy=False),
     )
 
 
