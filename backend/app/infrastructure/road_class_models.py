@@ -1,6 +1,6 @@
 """道の区分のPostGISスキーマ（SQLAlchemy ORM）。
 
-区分・地図の線の層・転がり抵抗・押して歩く区分・除外の設定の正本はこの表で、コードは写しを持たない。**表の中で閉じる形は表の制約だけが守る**
+区分・地図の線の層・転がり抵抗・押して歩く区分・車道に付く区分・除外の設定の正本はこの表で、コードは写しを持たない。**表の中で閉じる形は表の制約だけが守る**
 （docs/architecture/design-principles.md 構造仕様15。コードの宣言と軸を名指す値は、書く側が確かめる）。外部キーは全部トランザクションの終わりまで遅らせ、全体を1回で
 入れ替える書き込み（`infrastructure/road_class_repository.py: replace_road_class_rows`）を、入れ替えた後の形で確かめる。
 """
@@ -192,7 +192,7 @@ class RoadWalkingClassRow(Base):
 
 
 class RoadAttachedClassRow(Base):
-    """車道に付く区分1つ。当たる道は、交差点の道の本数に数えず、JARTIC の交通規制を当てない（次の派生の作り直しで効く）。"""
+    """車道に付く区分1つ。当たる道は、取り付く所（車道に付かない道が通り抜ける頂点）では交差点の道の本数に数えず、JARTIC の交通規制を当てない（次の派生の作り直しで効く）。"""
 
     __tablename__ = "road_attached_classes"
     __table_args__ = (_class_fk(),)

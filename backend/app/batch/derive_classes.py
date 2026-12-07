@@ -21,14 +21,18 @@ from app.infrastructure.source_models import WAYS_SOURCE_SQL
 
 logger = logging.getLogger("ridecompass.derive_classes")
 
-#: 頂点ごとの本数: 頂点を端に持つ区間の端の数。車道に付く道の区間は数えず、端を持つ区間が無い頂点も0の行を持つ。
+#: 頂点ごとの本数: 頂点を端に持つ区間の端の数。車道に付く道の区間は、車道に付かない道が通り抜ける頂点（その道の端が2つ以上
+#: 集まる頂点。車道に付く道が取り付く所）では数えず、ほかの頂点（歩道と横断歩道の分かれ目等）では数える。端を持つ区間が無い
+#: 頂点も0の行を持つ。
 _INSERT_BRANCHES = """
 INSERT INTO node_branches (osm_node_id, branch_count)
-SELECT n.osm_node_id, count(x.node_id)
+SELECT n.osm_node_id,
+       CASE WHEN count(*) FILTER (WHERE NOT x.attached) >= 2 THEN count(*) FILTER (WHERE NOT x.attached)
+            ELSE count(x.node_id) END
 FROM road_nodes n
-LEFT JOIN (SELECT unnest(ARRAY[e.from_node_id, e.to_node_id]) AS node_id
-           FROM road_edges e
-           WHERE NOT EXISTS (SELECT FROM attached_ways a WHERE a.osm_way_id = e.osm_way_id)) x
+LEFT JOIN (SELECT unnest(ARRAY[e.from_node_id, e.to_node_id]) AS node_id,
+                  EXISTS (SELECT FROM attached_ways a WHERE a.osm_way_id = e.osm_way_id) AS attached
+           FROM road_edges e) x
        ON x.node_id = n.osm_node_id
 GROUP BY n.osm_node_id
 """
@@ -61,7 +65,7 @@ async def derive(conn: asyncpg.Connection, *, road_classes: RoadClassDefinitions
     started = time.perf_counter()
     async with conn.transaction():
         await conn.execute("TRUNCATE attached_ways, node_branches")
-        combos = await _insert_attached(conn, road_classes) if road_classes.attached_classes else 0
+        combos = await _insert_attached(conn, road_classes)
         await conn.execute("ANALYZE attached_ways")
         nodes = await conn.execute(_INSERT_BRANCHES)
         attached = await conn.fetchval("SELECT count(*) FROM attached_ways")
