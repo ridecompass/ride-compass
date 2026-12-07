@@ -27,18 +27,16 @@
 釣り合いの速さで走り、そこから先の勢いをその速さで始める。区間の最初の点の間は引き継がないので、区間をまたいでは持ち越さない
 （探索は区間ごとに費用を前もって持つ）。
 
-**押して歩く区間**（道の区分の押して歩く区分に当たる区間。`walking_rows`）は、方程式を解かずに較正値「押して歩く速度」で歩き、
+**押して歩く区間**（道の区分の押して歩く区分に当たる区間）は、方程式を解かずに較正値「押して歩く速度」で歩き、
 平地の出力を越えて踏まず、止まる出来事の漕ぎ出しも数えない（体力の代償が0）。
 """
 
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import cast
 
 import numpy as np
 from numba import njit
 
-from app.domain.attributes import CategoricalColumn, MaterialColumn
+from app.domain.attributes import CategoricalColumn
 from app.domain.elevation_profile import ProfileSpans
 from app.domain.road_classes import RoadClassDefinitions, class_material_id
 from app.domain.search_graph import kernel_array, range_positions
@@ -104,16 +102,6 @@ def travel_model_material_ids(road_classes: RoadClassDefinitions) -> tuple[str, 
     rolling = rolling_resistance_material_id(road_classes)
     walking = tuple(class_material_id(key) for key in road_classes.walking_classes)
     return (*((rolling,) if rolling is not None else ()), *walking, *stop_count_material_ids())
-
-
-def walking_rows(materials: Mapping[str, MaterialColumn], road_classes: RoadClassDefinitions, n: int) -> np.ndarray:
-    """区間ごとの、走らずに押して歩くか（どれかの分け方で、押して歩く区分に当たる道。`materials`は材料id→区間の列で、
-    押して歩く区分を持つ分け方の区分の列を持つ）。"""
-    walking = np.zeros(n, dtype=np.bool_)
-    for key, class_keys in road_classes.walking_classes.items():
-        column = cast(CategoricalColumn, materials[class_material_id(key)])
-        walking |= ~np.isnan(column.lookup(dict.fromkeys(class_keys, 1.0)))
-    return walking
 
 
 def crr_for_surface(rolling_classes: CategoricalColumn, road_classes: RoadClassDefinitions, tuning: Tuning) -> np.ndarray:
@@ -421,7 +409,7 @@ class SegmentSpeedModel:
                  crr: np.ndarray, kickoffs: np.ndarray, tuning: Tuning, walking: np.ndarray | None = None) -> None:
         """`spans`は区間の行ごとの点の間（`domain/elevation_profile.py: profile_spans`）、`distance_m`は区間の長さ、`crr`は
         区間ごとの転がり抵抗（`crr_for_surface`）、`kickoffs`は区間の止まる出来事の漕ぎ出しの回数（`domain/traffic.py: StopEvent.kickoffs`の和）、
-        `walking`は区間ごとの押して歩くか（`walking_rows`。Noneならどの区間も走る）。"""
+        `walking`は区間ごとの押して歩くか（Noneならどの区間も走る）。"""
         shape = np.shape(distance_m)
         walking_rows = np.zeros(shape, dtype=np.bool_) if walking is None else np.asarray(walking, dtype=np.bool_)
         mismatched = {name: np.shape(array) for name, array in (

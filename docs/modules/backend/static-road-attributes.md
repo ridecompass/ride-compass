@@ -124,7 +124,7 @@ OSMは**行だけを絞り、タグは絞らない**。タグは容量の1.9%し
 区分の列から引く（`domain/cycling_speed.py: crr_for_surface`。区分ごとの較正値のidは管理DBの転がり抵抗の表が持ち、値は較正値`speed.crr*`。
 表に無い区分と区分の外の道、表が分け方を指していないときは、基準の転がり抵抗）。
 押して歩く区分（管理DBの押して歩く区分の表。分け方ごとに区分を持つ。`domain/road_classes.py: RoadClassDefinitions.walking_classes`）は、
-どれかの分け方で当たる道を、走行方程式を解かずに較正値`speed.walking_kmh`で歩かせる（`domain/cycling_speed.py: walking_rows`）。
+どれかの分け方で当たる道を、走行方程式を解かずに較正値`speed.walking_kmh`で歩かせる（当たる道は`domain/road_classes.py: class_rows`、歩く速さは`domain/cycling_speed.py: SegmentSpeedModel`）。
 表が空なら、どの道も走る。押して通るしかない道（階段等）の所要を歩く速さで数えるための表で、どの道を当てるかは区分の条件が決める。
 路面を舗装／未舗装の2値へ束ねた材料は持たない——2値の材料を置くと、費用の軸と所要時間が同じ道を別の見なしで読む余地ができる。
 道のストレスの軸がどの区分にどれだけの重さを付けるかは、費用の軸の定義（本番DB）が持つ。

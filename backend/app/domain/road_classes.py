@@ -95,7 +95,7 @@ class RoadClassDefinitions(StrictModel):
     #: 分け方 → 区分 → 転がり抵抗の較正値のid。空の分け方は表の行にならず読み戻せないので、型が断る。
     rolling_resistance_classes: dict[str, Annotated[dict[str, str], Field(min_length=1)]]
     #: 分け方 → 押して歩く区分の鍵。どれかの分け方で押して歩く区分に当たる道は、走らずに較正値「押して歩く速度」で歩く
-    #: （`domain/cycling_speed.py: walking_rows`）。空の分け方は表の行にならず読み戻せないので、型が断る。
+    #: （`class_rows`）。空の分け方は表の行にならず読み戻せないので、型が断る。
     walking_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     avoidance_classifications: dict[str, AvoidanceClassification]
 
@@ -209,6 +209,16 @@ def class_columns(
         codes[hits != 1] = 0
         result[class_material_id(key)] = CategoricalColumn(codes, (None, *classification.classes))
     return result
+
+
+def class_rows(columns: Mapping[str, MaterialColumn], selection: Mapping[str, list[str]], n: int) -> np.ndarray:
+    """道ごとに、選んだ区分（分け方 → 区分の鍵の並び）のどれかに当たるか。どれかの分け方で当たれば当たる。`columns`は選んだ
+    分け方の区分の列（`class_columns`）を持つ。"""
+    rows = np.zeros(n, dtype=np.bool_)
+    for key, class_keys in selection.items():
+        column = cast(CategoricalColumn, columns[class_material_id(key)])
+        rows |= ~np.isnan(column.lookup(dict.fromkeys(class_keys, 1.0)))
+    return rows
 
 
 def layer_columns(

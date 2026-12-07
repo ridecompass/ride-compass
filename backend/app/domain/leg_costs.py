@@ -27,7 +27,6 @@ from app.domain.cycling_speed import (
     SegmentSpeedModel,
     crr_for_surface,
     rolling_resistance_material_id,
-    walking_rows,
 )
 from app.domain.cost_axes import (
     EFFORT_AXES,
@@ -39,7 +38,7 @@ from app.domain.cost_axes import (
 from app.domain.geo import length_weighted_mean
 from app.domain.material_catalog import MaterialSpec
 from app.domain.model_settings import ModelSettings
-from app.domain.road_classes import material_spec
+from app.domain.road_classes import class_rows, material_spec
 from app.domain.route import AxisFact
 from app.domain.elevation_profile import FLAT, NO_GRADE_LIMIT, ElevationProfiles, ProfileSpans, along_fractions, profile_spans
 from app.domain.search_materials import SearchMaterials
@@ -197,7 +196,7 @@ def travel_inputs(materials: Mapping[str, MaterialColumn], distance_m: np.ndarra
         kickoffs += count * event.kickoffs
     crr = crr_for_surface(surface, settings.road_classes, settings.tuning)
     model = SegmentSpeedModel(RiderProfile.standard(speed_kmh, settings.tuning), spans, distance_m, crr, kickoffs,
-                              settings.tuning, walking_rows(materials, settings.road_classes, len(distance_m)))
+                              settings.tuning, class_rows(materials, settings.road_classes.walking_classes, len(distance_m)))
     return TravelInputs(model, waits, kickoffs)
 
 

@@ -2,7 +2,7 @@
 区間の所要時間と、平地を越えて踏んだ体力の内訳にする走行モデル。空気抵抗の密度は区間の標高と気温から出す。
 
 入口は`RiderProfile`・`wheel_power_w`・`top_speed_kmh`・`SegmentSpeedModel`（`travel_seconds`・`ride`）・
-`crr_for_surface`・`walking_rows`。
+`crr_for_surface`。押して歩く区間は、押して歩く区分の判定（`domain/road_classes.py: class_rows`）を通して渡す。
 期待値は走行方程式（公開の物理）と、モデルが約束する性質（平地・無風なら巡航速度に戻る・向かい風で遅くなる・上下限で止まる）から書く。
 
 ここで見ないもの:
@@ -20,6 +20,7 @@ from app.domain import cycling_speed
 from app.domain.attributes import CategoricalColumn
 from app.domain.cycling_speed import STANDARD_TEMPERATURE_C, RiderProfile, SegmentSpeedModel
 from app.domain.elevation_profile import GradeDistribution, profile_spans
+from app.domain.road_classes import class_rows
 from app.domain.route_request import MAX_ASSUMED_SPEED_KMH, MIN_ASSUMED_SPEED_KMH
 from tests.profile_fixture import profiles as road_profiles
 from tests.road_class_fixture import classification, road_classes
@@ -423,7 +424,7 @@ def test_a_road_of_a_walking_class_is_walked_at_the_walking_speed_without_extra_
     )
     columns = {"class:kind": CategoricalColumn.encode(["steps", "road", "road"]),
                "class:access": CategoricalColumn.encode([None, "push", "ride"])}
-    walking = cycling_speed.walking_rows(columns, definitions, 3)
+    walking = class_rows(columns, definitions.walking_classes, 3)
     model = SegmentSpeedModel(RIDER, profile_spans(road_profiles(*[[0.0, 40.0]] * 3), np.full(3, 500.0)), np.full(3, 500.0),
                               np.full(3, RIDER.crr), np.ones(3), TUNED, walking)
     headwind = np.full(3, 5.0)
