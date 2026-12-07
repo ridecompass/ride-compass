@@ -1,3 +1,5 @@
+import { useTranslations } from "next-intl";
+
 import { textVariants } from "@/components/ui/Text/Text";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { reachesMinute } from "@/lib/duration";
@@ -36,10 +38,11 @@ function RailMark({ avoided }: { avoided: boolean }) {
  * 代わりに、避けた道か好んだ道かを読み上げにだけ添える。
  */
 export default function RailReason({ segment }: { segment: RouteSegmentDetail }) {
+  const t = useTranslations();
   const { rows, sections, levels } = useClientConfig().roadClasses.avoidance;
   if (segment.avoidance_stretches.length === 0) return null;
   return (
-    <ul aria-label="ルートの脇の線の理由" className="m-0 flex list-none flex-col gap-1 p-0">
+    <ul aria-label={t("route.segment.railReasons")} className="m-0 flex list-none flex-col gap-1 p-0">
       {segment.avoidance_stretches.map((stretch) => {
         const row = rows.find((candidate) => candidate.key === stretch.row_key);
         const section = sections.find((candidate) => candidate.key === row?.heading);
@@ -52,22 +55,20 @@ export default function RailReason({ segment }: { segment: RouteSegmentDetail })
               {reachesMinute(stretch.seconds) ? (
                 <span className="ml-auto pl-2 font-semibold">{formatPenalty(stretch.seconds)}</span>
               ) : (
-                <span className="sr-only">{stretch.seconds > 0 ? "避けた道" : "好んだ道"}</span>
+                <span className="sr-only">{t("route.segment.railKind", { avoided: String(stretch.seconds > 0) })}</span>
               )}
             </span>
             <span className={textVariants({ variant: "hint" })} style={{ paddingLeft: MARK_WIDTH_PX + 6 }}>
               {[section?.label, formatAlongDistance(stretch.distance_km * 1000), level?.label]
                 .filter(Boolean)
-                .join("・")}
+                .join(t("common.listSeparator"))}
             </span>
           </li>
         );
       })}
       {segment.regulation_margin && (
         // ルートは通る見込みの時間帯を前後に広げて交通規制を見込むので、地図（出発の時刻そのもので塗る）では規制の外に見える道もある。
-        <li className={textVariants({ variant: "hint" })}>
-          通る見込みの時間帯（前後に幅を持たせたもの）に、時間で変わる交通規制が効くとみなしました
-        </li>
+        <li className={textVariants({ variant: "hint" })}>{t("route.segment.regulationMargin")}</li>
       )}
     </ul>
   );

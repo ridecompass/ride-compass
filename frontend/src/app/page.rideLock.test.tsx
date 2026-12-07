@@ -25,6 +25,7 @@ import {
 import { UNLOCK_CHOICE_MS } from "@/features/ride/RideLockButton/RideLockButton";
 import { mapOnScreen } from "@/testing/maplibre";
 import { themedPaint } from "@/features/map/basemapTheme";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -52,7 +53,7 @@ describe("走行中のロック", () => {
     const lockButton = () => screen.getByRole("button", { name: "ロック" });
     const backToHere = () => screen.queryByRole("button", { name: "現在地へ戻る" });
     const unlockChoice = () => screen.queryByRole("button", { name: "ロックを外す" });
-    const segmentPopup = () => screen.queryByRole("group", { name: "区間の小窓の上の帯" });
+    const segmentPopup = () => screen.queryByRole("group", { name: translate("route.segment.header") });
     // 走っていない間は鍵を出さない。
     expect(screen.queryByRole("button", { name: "ロック" })).toBeNull();
     await user.click(rideButton());

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { Callout } from "@/components/ui/Callout/Callout";
 import { DialogContent, DialogDescription, DialogRoot } from "@/components/ui/Dialog/Dialog";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
@@ -17,6 +19,7 @@ interface GenerationNoticeProps {
 // 押した「生成」が候補を出せなかった理由（入力の誤りか失敗・候補0件の理由）を、パネルの外の窓で知らせる——パネルの中に
 // 出すと設定の本文を押し下げ、補足の文では見落とす。候補0件の理由と失敗は色で分ける（空と失敗を混ぜない）。
 export default function GenerationNotice({ notice, hasRoutes, onClose }: GenerationNoticeProps) {
+  const t = useTranslations();
   return (
     <DialogRoot
       open={notice !== null}
@@ -25,7 +28,7 @@ export default function GenerationNotice({ notice, hasRoutes, onClose }: Generat
       }}
     >
       {notice && (
-        <DialogContent title={noticeTitle(notice, hasRoutes)}>
+        <DialogContent title={t(`route.generation.noticeTitle.${noticeTitle(notice, hasRoutes)}`)}>
           <DialogDescription asChild>
             <Callout tone={notice.kind === "failed" ? "danger" : "warning"}>
               <GuideText text={notice.message} />
@@ -37,7 +40,7 @@ export default function GenerationNotice({ notice, hasRoutes, onClose }: Generat
   );
 }
 
-function noticeTitle(notice: Notice, hasRoutes: boolean): string {
-  if (notice.kind === "empty") return "候補が見つかりませんでした";
-  return hasRoutes ? "作り直せませんでした" : "ルートを作れませんでした";
+function noticeTitle(notice: Notice, hasRoutes: boolean): "empty" | "remade" | "failed" {
+  if (notice.kind === "empty") return "empty";
+  return hasRoutes ? "remade" : "failed";
 }

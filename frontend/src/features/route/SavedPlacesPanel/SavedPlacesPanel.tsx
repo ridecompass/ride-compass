@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
@@ -25,24 +26,23 @@ interface SavedPlacesPanelProps {
 // 「保存」タブの「地点」。保存した地点の一覧と、呼び出す・消すを置く（保存は地点を探す小窓・地点の行の☆で開く小窓のチップと、候補の☆）。行の「呼び出す」は
 // 「設定」の行と同じアイコンで、押すとどの役割に置くかを選ぶメニューを開く。
 export default function SavedPlacesPanel({ places, waypointsFull, loop, onRecall, onRemove }: SavedPlacesPanelProps) {
+  const t = useTranslations("route");
   // 「呼び出す」のメニューを開いている地点。
   const [recalling, setRecalling] = useState<string | null>(null);
 
   return (
     <SavedList
       items={places}
-      noun="地点"
-      howToSave={
-        "条件タブで地点の行の☆を押すと、名前を付けて保存できます。探した候補も、右の☆で保存できます。\n・保存した地点は、行の「呼び出す」を押すと出発地・経由地・目的地に使えます。"
-      }
+      noun={t("savedPlaces.noun")}
+      howToSave={t("savedPlaces.howToSave")}
       renderMain={(place) => <PlaceName place={place} className="font-semibold" />}
       renderActions={(place) => (
         <Popover open={recalling === place.name} onOpenChange={(open) => setRecalling(open ? place.name : null)}>
           <PopoverTrigger asChild>
             <Button
               size="panelIcon"
-              aria-label={`「${place.name}」を呼び出す`}
-              usage="この地点を、出発地・経由地・目的地のどれにするかを選んで置きます。置くと条件タブへ移ります。"
+              aria-label={t("savedList.recall", { name: place.name })}
+              usage={t("savedPlaces.recallUsage")}
             >
               <RecallSavedIcon size={18} />
             </Button>
@@ -51,11 +51,11 @@ export default function SavedPlacesPanel({ places, waypointsFull, loop, onRecall
             className="flex flex-col px-1 py-1"
             side="bottom"
             align="end"
-            aria-label={`「${place.name}」をどこに置くか`}
+            aria-label={t("savedPlaces.placeMenu", { name: place.name })}
           >
             {newPlacings({ waypointsFull, loop }).map(({ role, label, disabled }) => (
               <Button
-                usage="保存した地点を、この役割[出発地・経由地・目的地]で地図に置きます。"
+                usage={t("savedPlaces.placeUsage")}
                 key={role}
                 variant="menu"
                 size="sm"

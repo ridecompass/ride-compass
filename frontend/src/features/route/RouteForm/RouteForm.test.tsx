@@ -11,11 +11,12 @@
  *
  * 差し替えたもの: 辺りの口の応答（網の層）。テストが応答を渡さなければ辺り無しと答える。
  */
-import { act, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { translate } from "@/i18n/config";
 import { CLIENT_TUNING_IDS } from "@/lib/clientConfig";
 import { onBackend, serveClientConfig } from "@/testing/backendServer";
 import { clientConfigResponse } from "@/testing/clientConfig";
@@ -31,7 +32,7 @@ beforeEach(() => {
 
 /** 距離の目標のルーラー。 */
 function distanceRuler() {
-  return screen.getByRole("slider", { name: "距離の目標" });
+  return screen.getByRole("slider", { name: translate("route.routeForm.distance") });
 }
 
 describe("RouteForm 距離の目標", () => {
@@ -42,7 +43,7 @@ describe("RouteForm 距離の目標", () => {
     "決めているか（%s）を「距離を決める」の押した状態で出し、外している間はルーラーを動かせなくして、押すと反対を上げる",
     async (distanceTargeted, raised) => {
       const { setDistanceTargeted } = renderForm({ distanceTargeted });
-      const toggle = button("距離を決める");
+      const toggle = button(translate("route.routeForm.targetDistance"));
 
       expect(toggle).toHaveAttribute("aria-pressed", String(distanceTargeted));
       expect(distanceRuler()).toHaveAttribute("tabindex", distanceTargeted ? "0" : "-1");
@@ -52,25 +53,37 @@ describe("RouteForm 距離の目標", () => {
     },
   );
 
-  it.each([
-    [
-      { [CLIENT_TUNING_IDS.distanceToleranceRatio]: 0.15 },
-      "ルート全体の距離の目標です。・候補は、この長さの±15%[30kmなら±4.5km]に収まるものだけを作ります。",
-    ],
-    // 「距離を決める」は入り切りのボタンと同じアイコンに替わり、名前は読み上げにだけ残る。
-    [{}, "ルート全体の距離の目標です。・距離を決めるを外すと、距離を決めません。"],
-  ])("(i)の奥に、画面の設定が配る許容差（%o）を割合と今の目標での長さで書く", async (clientTuning, text) => {
+  /** 距離の目標の(i)を開き、奥の箇条書きの行を返す。 */
+  async function openDistanceGuide(clientTuning: Record<string, number>) {
     serveClientConfig(clientConfigResponse({ client_tuning: clientTuning }));
     renderForm({ distanceInput: "30" });
-    await userEvent.click(button("距離の目標の説明を表示"));
+    const info = translate("common.infoOf", { name: translate("route.routeForm.distance") });
+    // (i)の名前は、開いているかを表す語を後ろに足す。
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${info}`) }));
+    return within(await screen.findByRole("dialog")).getAllByRole("listitem");
+  }
 
-    expect(await screen.findByRole("dialog")).toHaveTextContent(text);
+  it("(i)の奥に、画面の設定が配る許容差を割合と今の目標での長さで書く", async () => {
+    const withTolerance = await openDistanceGuide({ [CLIENT_TUNING_IDS.distanceToleranceRatio]: 0.15 });
+    expect(withTolerance[0]).toHaveTextContent(
+      translate("route.routeForm.tolerance", { percent: "15", distance: "30", km: "4.5" }),
+    );
+  });
+
+  it("(i)の奥は、許容差が配られなければその行を出さない", async () => {
+    const withTolerance = await openDistanceGuide({ [CLIENT_TUNING_IDS.distanceToleranceRatio]: 0.15 });
+    const count = withTolerance.length;
+    cleanup();
+    expect(await openDistanceGuide({})).toHaveLength(count - 1);
   });
 
   it("ルーラーは5kmから上限まで5km刻みのコマを持ち、今の値のコマを選んでいる", () => {
     renderForm({ distanceInput: "30" });
 
-    expect(distanceRuler()).toHaveAttribute("aria-valuetext", "30km");
+    expect(distanceRuler()).toHaveAttribute(
+      "aria-valuetext",
+      translate("route.routeForm.distanceValue", { distance: "30" }),
+    );
     expect(distanceRuler()).toHaveAttribute("aria-valuemax", String(routeGenerateConfig.max_distance_km / 5 - 1));
   });
 
@@ -97,10 +110,12 @@ describe("RouteForm 文字の大きさ", () => {
   it("距離の目標の値と、地点の行の名前を同じ文字の大きさで出す", () => {
     renderForm({ destination: DESTINATION, distanceInput: "30" });
 
-    const points = within(screen.getByRole("list", { name: "通る順" }));
-    const tokens = [screen.getByText("30km"), points.getByText("現在地"), points.getByText("地図で選んだ地点")].map(
-      fontSizeToken,
-    );
+    const points = within(screen.getByRole("list", { name: translate("route.pointList.order") }));
+    const tokens = [
+      screen.getByText(translate("route.routeForm.distanceValue", { distance: "30" })),
+      points.getByText(translate("common.here")),
+      points.getByText(translate("route.points.mapPlaced")),
+    ].map(fontSizeToken);
     expect(tokens[0]).not.toBeNull();
     expect(new Set(tokens)).toEqual(new Set([tokens[0]]));
   });
@@ -109,15 +124,19 @@ describe("RouteForm 文字の大きさ", () => {
 describe("RouteForm 保存した地点を呼び出す", () => {
   /** 「保存」タブの「地点」で、保存した地点の「呼び出す」のメニューを開いて返す。 */
   async function openRecallMenu() {
-    await userEvent.click(screen.getByRole("button", { name: `「${FACILITY.name}」を呼び出す` }));
-    return screen.getByRole("dialog", { name: `「${FACILITY.name}」をどこに置くか` });
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("route.savedList.recall", { name: FACILITY.name }) }),
+    );
+    return screen.getByRole("dialog", { name: translate("route.savedPlaces.placeMenu", { name: FACILITY.name }) });
   }
   const savedPlaces = { places: [FACILITY], save: () => {}, remove: () => {} };
 
   it("経由地を上限まで置いたあとは「経由地に足す」を押せない", async () => {
     renderForm({ savedPlaces, waypoints: waypointsOf(routeGenerateConfig.max_waypoints) }, "saved");
 
-    expect(within(await openRecallMenu()).getByRole("button", { name: "経由地に足す" })).toBeDisabled();
+    expect(
+      within(await openRecallMenu()).getByRole("button", { name: translate("route.points.placing.waypoint.label") }),
+    ).toBeDisabled();
   });
 });
 

@@ -31,6 +31,7 @@ import {
   submit,
   used,
 } from "@/testing/routeGeneration";
+import { translate } from "@/i18n/config";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 
 let backend: ReturnType<typeof serveRouteGeneration>;
@@ -97,7 +98,7 @@ describe("入力の誤り", () => {
     act(() => rendered.result.current.conditions.setDistanceTargeted(false));
     await submit(rendered);
 
-    expect(rendered.result.current.generation.outcome?.message).toMatch(/^「距離を決める」をオンにするか/);
+    expect(rendered.result.current.generation.outcome?.message).toBe(translate("route.formSubmit.nothingToMake"));
   });
 });
 
@@ -114,11 +115,15 @@ describe("進み方", () => {
       done = rendered.result.current.generation.submit();
     });
     expect(rendered.result.current.generation.running).toBe(true);
-    expect(rendered.result.current.generation.progressLabel).toBe("生成中...(0秒経過)");
+    expect(rendered.result.current.generation.progressLabel).toBe(
+      translate("route.generation.running", { seconds: "0" }),
+    );
 
     // backendが終わるまで待って返さない間も、経過は進む。
     await act(() => vi.advanceTimersByTimeAsync(3000));
-    expect(rendered.result.current.generation.progressLabel).toBe("生成中...(3秒経過)");
+    expect(rendered.result.current.generation.progressLabel).toBe(
+      translate("route.generation.running", { seconds: "3" }),
+    );
 
     await job.answer(0, Response.json({ status: "queued" }));
     await flush();

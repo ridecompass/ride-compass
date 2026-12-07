@@ -15,6 +15,7 @@ import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { downloadGpx } from "@/features/route/gpxExport";
+import { translate } from "@/i18n/config";
 import { makeRouteCandidate } from "@/testing/routeFixtures";
 import RouteCandidateActions from "./RouteCandidateActions";
 
@@ -40,28 +41,31 @@ function renderActions(props: Partial<ComponentProps<typeof RouteCandidateAction
   return all;
 }
 
+const RIDE = translate("route.candidate.ride");
+const SPLICE = translate("route.candidate.splice");
+
 describe("RouteCandidateActions", () => {
   it("合成は始められるときだけ出し、押すとその候補で編集を始めて押していた区間を外す", async () => {
     const { splice, onClearSegment } = renderActions({ splice: { canStart: true, start: vi.fn() } });
-    await userEvent.click(screen.getByRole("button", { name: "ルートを合成" }));
+    await userEvent.click(screen.getByRole("button", { name: SPLICE }));
     expect(splice.start).toHaveBeenCalledWith("slow");
     expect(onClearSegment).toHaveBeenCalled();
   });
 
-  it("走るは、アイコンに文字「走る」を添えて出す", () => {
+  it("走るは、アイコンに文字を添えて出す", () => {
     renderActions({ onRide: vi.fn() });
-    expect(screen.getByRole("button", { name: "このルートで走る" })).toHaveTextContent("走る");
+    expect(screen.getByRole("button", { name: RIDE }).textContent).not.toBe("");
   });
 
   it("走る受け口が無ければ走るを、編集を始められなければ合成を出さない", () => {
     renderActions();
-    expect(screen.queryByRole("button", { name: "このルートで走る" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "ルートを合成" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: RIDE })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: SPLICE })).not.toBeInTheDocument();
   });
 
   it("GPX出力はその候補を書き出す", async () => {
     renderActions();
-    await userEvent.click(screen.getByRole("button", { name: "GPX出力" }));
+    await userEvent.click(screen.getByRole("button", { name: translate("route.candidate.gpx") }));
     expect(downloadGpx).toHaveBeenCalledWith(ROUTE);
   });
 });

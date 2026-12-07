@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Fragment } from "react";
 
 import {
@@ -23,6 +24,7 @@ export default function SpliceMetricGrid({
   /** 評価した、いまの組み合わせ。まだ見ていなければnull。 */
   preview: RouteCandidate | null;
 }) {
+  const t = useTranslations("route.figures");
   const metrics = metricDifferences(displayed, preview);
   const halves = [metrics.slice(0, 2), metrics.slice(2)];
   return (
@@ -37,8 +39,8 @@ export default function SpliceMetricGrid({
           {half.map((metric) => {
             const tone = deltaTone(metric);
             return (
-              <Fragment key={metric.label}>
-                <dt className={textVariants({ variant: "note" })}>{metric.label}</dt>
+              <Fragment key={metric.figure}>
+                <dt className={textVariants({ variant: "note" })}>{t(metric.figure)}</dt>
                 <dd className="m-0 text-right text-[var(--color-muted)]">
                   {metric.base === null ? "—" : formatMetric(metric, metric.base)}
                 </dd>

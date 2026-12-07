@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
@@ -75,6 +76,9 @@ export default function PointSearch({
   onClose,
   onCloseAutoFocus,
 }: PointSearchProps) {
+  const t = useTranslations("route.search");
+  const tSaved = useTranslations("route.savedPlaces");
+  const tCommon = useTranslations("common");
   const contentRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const history = usePlaceHistory();
@@ -106,7 +110,7 @@ export default function PointSearch({
       // スマホの目印（キーボードの上の線）は、見える範囲が変わると動くが、窓の大きさの変化としては届かないので、毎フレーム測り直す。
       updatePositionStrategy={isMobile ? "always" : "optimized"}
       sideOffset={8}
-      aria-label={savedOnly ? `${title}を保存した地点から選ぶ` : `${title}を探す`}
+      aria-label={t(savedOnly ? "findSaved" : "find", { title })}
       className={cn(
         "flex max-h-[var(--radix-popover-content-available-height)] flex-col gap-1 overflow-y-auto px-2 py-1.5",
         isMobile ? "w-[var(--radix-popover-trigger-width)]" : "w-[22rem]",
@@ -129,9 +133,9 @@ export default function PointSearch({
           variant="ghost"
           size="close"
           className="flex-none"
-          aria-label="検索を閉じる"
+          aria-label={t("close")}
           onClick={onClose}
-          usage="地点の検索を閉じます。"
+          usage={t("closeUsage")}
         >
           ✕
         </Button>
@@ -150,12 +154,12 @@ export default function PointSearch({
           <input
             ref={inputRef}
             type="search"
-            aria-label={`${title}を住所・施設で探す`}
-            placeholder="住所・施設で探す"
+            aria-label={t("input", { title })}
+            placeholder={t("placeholder")}
             enterKeyHint="search"
             className="min-w-0 flex-auto self-stretch bg-transparent text-[length:var(--font-size-md)] text-[var(--foreground)] outline-none placeholder:text-[var(--color-muted)] [&::-webkit-search-cancel-button]:appearance-none"
             {...lookup.inputProps()}
-            data-usage={`住所か施設の名前を入れて探します。${PREDICTION_MIN_LENGTH}文字以上入力して手を止めると、候補が出ます。候補を選ぶと${chooseResult}。`}
+            data-usage={t("inputUsage", { min: String(PREDICTION_MIN_LENGTH), result: chooseResult })}
           />
           {typed && (
             <Button
@@ -165,9 +169,9 @@ export default function PointSearch({
                 lookup.clear();
                 inputRef.current?.focus();
               }}
-              aria-label="入力を消す"
+              aria-label={t("clear")}
               className="size-6 flex-none text-[var(--foreground)]"
-              usage="入力した文字を消します。"
+              usage={t("clearUsage")}
             >
               ✕
             </Button>
@@ -184,25 +188,25 @@ export default function PointSearch({
                 onHere?.();
                 onClose();
               }}
-              usage={`現在地を${title}にします。`}
+              usage={t("hereUsage", { title })}
             >
               <LocateIcon size={14} />
-              現在地
+              {tCommon("here")}
             </Button>
           )}
           {placing && !savedOnly && (
-            <Button size="xs" onClick={onClose} usage={`小窓を閉じます。${placeOnMapUsage(title)}`}>
+            <Button size="xs" onClick={onClose} usage={t("onMapUsage", { placeOnMap: placeOnMapUsage(title) })}>
               <SelectedSpotIcon size={14} />
-              地図で置く
+              {t("onMap")}
             </Button>
           )}
           {placed !== null && (
             <Button
               size="xs"
-              aria-label={`「${placed.name}」を保存`}
+              aria-label={t("save", { name: placed.name })}
               aria-pressed={placedSaved !== null}
               onClick={() => (placedSaved !== null ? savedPlaces.remove(placedSaved) : savedPlaces.save(placed))}
-              usage={`いま${title}に置いている地点を、この端末に保存します（塗った☆は保存済みで、押すと保存をやめます）。保存した地点は、地点の行の☆と地点の検索から選べます。`}
+              usage={t("savePlacedUsage", { title })}
             >
               {placedSaved !== null ? <SavedPlaceIcon size={14} /> : <SavePlaceIcon size={14} />}
               <span className="max-w-[12em] truncate">{placed.name}</span>
@@ -211,32 +215,32 @@ export default function PointSearch({
         </div>
       )}
       <KnownPlaces
-        label="保存した地点"
+        label={tSaved("storedName")}
         icon={SavedPlaceIcon}
         places={savedMatches}
-        usage={`保存した地点です。選ぶと${chooseResult}。`}
+        usage={t("savedUsage", { result: chooseResult })}
         onChoose={choose}
         forget={{
-          name: (place) => `「${place.name}」の保存をやめる`,
-          usage: "この地点の保存をやめます。",
+          name: (place) => t("unsave", { name: place.name }),
+          usage: t("unsaveUsage"),
           onForget: savedPlaces.remove,
         }}
       />
       {savedOnly && savedPlaces.places.length === 0 && (
         <p role="status" className={cn(textVariants({ variant: "hint" }), "px-1")}>
-          保存した地点はありません。
+          {t("noSaved")}
         </p>
       )}
       {!savedOnly && (
         <KnownPlaces
-          label="検索の履歴"
+          label={t("historyName")}
           icon={PlaceHistoryIcon}
           places={historyMatches}
-          usage={`前に検索で選んだ地点です。選ぶと${chooseResult}。`}
+          usage={t("historyUsage", { result: chooseResult })}
           onChoose={chooseFound}
           forget={{
-            name: (place) => `「${place.name}」を履歴から消す`,
-            usage: "この地点を検索の履歴から消します。",
+            name: (place) => t("forgetHistory", { name: place.name }),
+            usage: t("forgetHistoryUsage"),
             onForget: history.forget,
           }}
         />
@@ -260,11 +264,12 @@ function Candidates({
   onChoose: (candidate: PlaceCandidate) => void;
   chooseResult: string;
 }) {
+  const t = useTranslations("route.search");
   const { search } = lookup;
   if (lookup.query === "" || (search.isFetching && !search.isPlaceholderData && search.data === undefined)) {
     return (
       <p role="status" className={cn(textVariants({ variant: "hint" }), "px-1")}>
-        {lookup.query === "" ? `${PREDICTION_MIN_LENGTH}文字以上入れると、候補が出ます。` : "探しています…"}
+        {lookup.query === "" ? t("minLength", { min: String(PREDICTION_MIN_LENGTH) }) : t("searching")}
       </p>
     );
   }
@@ -273,12 +278,12 @@ function Candidates({
   if (candidates.length === 0) {
     return (
       <p role="status" className={cn(textVariants({ variant: "hint" }), "px-1")}>
-        該当する住所・施設がありません。
+        {t("noCandidates")}
       </p>
     );
   }
   return (
-    <ul aria-label="地点の候補" className="flex flex-col gap-0.5">
+    <ul aria-label={t("candidates")} className="flex flex-col gap-0.5">
       {candidates.map((candidate) => {
         const saved = savedPlaceAt(savedPlaces.places, candidate);
         return (
@@ -286,11 +291,11 @@ function Candidates({
             key={`${candidate.name}:${candidate.latitude}:${candidate.longitude}`}
             place={candidate}
             icon={SelectedSpotIcon}
-            usage={`この候補を選ぶと${chooseResult}。`}
+            usage={t("candidateUsage", { result: chooseResult })}
             onChoose={onChoose}
             action={{
-              name: saved !== null ? `「${saved.name}」の保存をやめる` : `「${candidate.name}」を保存`,
-              usage: "この地点をこの端末に保存します。保存した地点は、地点の検索を開くと出ます。",
+              name: saved !== null ? t("unsave", { name: saved.name }) : t("save", { name: candidate.name }),
+              usage: t("saveCandidateUsage"),
               icon: saved !== null ? <SavedPlaceIcon size={16} /> : <SavePlaceIcon size={16} />,
               pressed: saved !== null,
               onClick: () => (saved !== null ? savedPlaces.remove(saved) : savedPlaces.save(candidate)),

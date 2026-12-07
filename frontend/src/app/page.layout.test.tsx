@@ -12,6 +12,7 @@
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { translate } from "@/i18n/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HOUR_MS } from "@/lib/duration";
@@ -220,7 +221,7 @@ describe("画面の枠", () => {
   it("区分の開閉は、次に開いたときも同じになる。「ルート設定」を畳んでもタブと生成の行は残る", async () => {
     const { user, unmount } = renderHome();
     await user.click(section("ルート設定"));
-    expect(screen.getByRole("tab", { name: "難所" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^ルート生成/ })).toBeInTheDocument();
     unmount();
 

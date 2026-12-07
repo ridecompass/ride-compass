@@ -5,6 +5,7 @@
 
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { MAP_LAYER_ICONS, roadLayerIcon } from "@/components/ui/icons/mapLayerIcons";
+import { translate } from "@/i18n/config";
 import { LANDCOVER_CLASSES } from "@/lib/mapDisplay/landcoverClasses";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { isUnclassifiedRow, roadTrackRowOf, roadTrackRows, type RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
@@ -74,7 +75,7 @@ function landcoverRowOf(value: RoadClassValue): RoadTrackRow {
 
 const ELEVATION_LAYER: LineLayer = {
   id: "elevation",
-  label: "標高",
+  label: translate("route.profile.elevation"),
   draw: {
     kind: "line",
     unit: "m",

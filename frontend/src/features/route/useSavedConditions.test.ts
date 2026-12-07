@@ -10,6 +10,7 @@
  *
  * 差し替えたもの: 費用の軸の一覧の応答（網の層）。保存はテスト環境の`localStorage`を本物のまま使う。
  */
+import { translate } from "@/i18n/config";
 import { serveCostAxisCatalog } from "@/testing/backendServer";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -102,7 +103,9 @@ describe("保存して呼び出す", () => {
     act(() => first.result.current.saved.save("  ", false));
     first.unmount();
 
-    expect(renderSaved().result.current.saved.saved.map((entry) => entry.name)).toEqual(["周回 30km"]);
+    expect(renderSaved().result.current.saved.saved.map((entry) => entry.name)).toEqual([
+      `${translate("route.shape.loop")} ${translate("route.savedConditions.distance", { distance: "30" })}`,
+    ]);
   });
 
   it("消すとその件だけが一覧から外れる", () => {

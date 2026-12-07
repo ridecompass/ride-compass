@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
 import ProfileChart from "@/features/route/ProfileChart/ProfileChart";
@@ -45,6 +46,7 @@ export default function DifficultyProfile({
   riding,
 }: DifficultyProfileProps) {
   // 塗る形はルートと横軸が変わったときだけ組む（なぞる間に動くのは、カーソルの線と選んだ区間の帯だけ）。
+  const t = useTranslations("route.difficulty");
   const paths = useMemo(() => {
     const byAxis = profileBoxes(scale.columns, axisOrder);
     return {
@@ -65,8 +67,8 @@ export default function DifficultyProfile({
   return (
     <ProfileChart
       scale={scale}
-      label="区間ごとの難所"
-      usage={`横は道のり、縦はその区間の${LENS_QUANTITY_LABEL}です。色ごとの面積は、その要因の難所をルート全体で合計した値を表します。`}
+      label={t("chart")}
+      usage={t("usage", { quantity: LENS_QUANTITY_LABEL })}
       selected={selected}
       onSelect={onSelect}
       progressKm={progressKm}

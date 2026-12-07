@@ -20,6 +20,7 @@ import { translate } from "@/i18n/config";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { pinMarkName } from "@/components/PinMark/PinMark";
 import { MINUTE_MS } from "@/lib/duration";
 import { formatJstHourMinute } from "@/lib/time";
 import { onBackend } from "@/testing/backendServer";
@@ -68,18 +69,22 @@ describe("走行モード", () => {
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     expect(screen.getByRole("group", { name: "走りの数字" })).toBeInTheDocument();
     expect(shownWhileIdle()).toEqual([null, null, null]);
-    const chart = within(rideProfile()!).getByRole("slider", { name: /^区間ごとの難所/ });
+    const chart = within(rideProfile()!).getByRole("slider", {
+      name: new RegExp(`^${translate("route.difficulty.chart")}`),
+    });
     expect(selectedSectionOnMap()).toEqual([]);
     fireEvent.keyDown(chart, { key: "Home" });
     expect(selectedSectionOnMap()).toEqual(linesOn("route-segments"));
-    expect(screen.getByRole("group", { name: "区間の小窓の上の帯" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
     // 何も無い所を押すと、小窓を閉じて選びを外す（走行中も押した物の小窓の決まりは同じ）。
     clickMap(HERE);
     expect(selectedSectionOnMap()).toEqual([]);
     // グラフに出す情報は、ページが持つ1つの選択（はじめは標高）を走行中の図にも渡す。
     await user.click(within(rideProfile()!).getByRole("tab", { name: translate("common.factDisplay") }));
-    await user.click(within(rideProfile()!).getByRole("button", { name: "グラフに出す情報" }));
-    expect(within(screen.getByRole("dialog")).getByRole("checkbox", { name: "標高" })).toBeChecked();
+    await user.click(within(rideProfile()!).getByRole("button", { name: translate("route.profile.layerPicker") }));
+    expect(
+      within(screen.getByRole("dialog")).getByRole("checkbox", { name: translate("route.profile.elevation") }),
+    ).toBeChecked();
     await user.keyboard("{Escape}");
 
     await user.click(screen.getByRole("button", { name: "走行モード" }));
@@ -175,11 +180,15 @@ describe("走行モード", () => {
     expect(drawn.map((feature) => feature.properties?.travelled ?? false)).toEqual([true, false]);
     // 走り終えた経由地には時刻を添えず、この先の経由地（残り0.25kmは計画で1分）は位置を受けた時刻から数える。
     const waypoints = within(profile)
-      .getAllByRole("img", { name: /^経由地/ })
+      .getAllByRole("img", { name: new RegExp(`^${pinMarkName("waypoint")}`) })
       .map((mark) => mark.getAttribute("aria-label"));
     expect(waypoints).toEqual([
-      "経由地1（0.2km地点）",
-      `経由地2（0.8km地点・${formatJstHourMinute(new Date(fixedAt + MINUTE_MS))}着）`,
+      translate("route.profileChart.waypoint", { name: pinMarkName("waypoint", "1"), km: "0.2" }),
+      translate("route.profileChart.waypointArrival", {
+        name: pinMarkName("waypoint", "2"),
+        km: "0.8",
+        arrival: translate("route.figures.arrival", { time: formatJstHourMinute(new Date(fixedAt + MINUTE_MS)) }),
+      }),
     ]);
   });
 

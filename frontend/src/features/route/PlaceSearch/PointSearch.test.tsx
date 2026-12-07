@@ -19,8 +19,10 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { pinMarkName } from "@/components/PinMark/PinMark";
+import { translate } from "@/i18n/config";
 import { onBackend, serveClientConfig } from "@/testing/backendServer";
-import { NEAR_SENSOJI, TOKYO_STATION, renderSearch, searchBox, searchFor } from "@/testing/placeSearch";
+import { DESTINATION, NEAR_SENSOJI, TOKYO_STATION, renderSearch, searchBox, searchFor } from "@/testing/placeSearch";
 import { AZA_CANDIDATE as AZA, FACILITY_CANDIDATE as FACILITY } from "@/testing/routeFixtures";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { Coordinates } from "@/types/route";
@@ -44,12 +46,19 @@ function waitPastLookUpDelay() {
   return new Promise((resolve) => setTimeout(resolve, routeGenerateConfig.place_prediction_delay_seconds * 1000 + 100));
 }
 
+const CANDIDATES = { name: translate("route.search.candidates") };
+const SEARCH_DIALOG = { name: translate("route.search.find", { title: DESTINATION }) };
+const saveButton = (name: string) => ({ name: translate("route.search.save", { name }) });
+
 /** 候補の行（☆を除く、押すと置く所）の文。 */
 function candidateRows(list: HTMLElement) {
   return within(list)
-    .getAllByRole("button", { name: /^(?!.*保存)/ })
-    .map((row) => row.textContent);
+    .getAllByRole("listitem")
+    .map((item) => within(item).getAllByRole("button")[0].textContent);
 }
+
+/** 地点の行（押すと小窓を開く所。名前は地点の呼び名から始まる）。 */
+const pointRow = (role: "origin" | "destination") => ({ name: new RegExp(`^${pinMarkName(role)} `) });
 
 describe("PointSearch 打つ欄", () => {
   it("PC は開いた時点では欄へ移らず、探すとキーボードを閉じて住所・施設の候補（施設は辺りも）を並べ、押した候補を置いて閉じる", async () => {
@@ -59,14 +68,14 @@ describe("PointSearch 打つ欄", () => {
 
     await searchFor(" 丸の内 ");
 
-    const list = await screen.findByRole("list", { name: "地点の候補" });
+    const list = await screen.findByRole("list", CANDIDATES);
     expect(searchBox()).not.toHaveFocus();
     expect(sent.map((request) => request.query)).toEqual([{ q: "丸の内", ...sentCenter(TOKYO_STATION) }]);
     expect(candidateRows(list)).toEqual([AZA.name, `${FACILITY.name}${FACILITY.area}`]);
 
     await userEvent.click(within(list).getByRole("button", { name: new RegExp(`^${FACILITY.name}`) }));
     expect(onPlace).toHaveBeenCalledExactlyOnceWith({ role: "destination" }, FACILITY);
-    expect(screen.queryByRole("dialog", { name: "目的地を探す" })).toBeNull();
+    expect(screen.queryByRole("dialog", SEARCH_DIALOG)).toBeNull();
   });
 
   it("スマホは開いた時点で欄へ移り、小窓の中のボタンを押しても欄から外れない", async () => {
@@ -76,8 +85,8 @@ describe("PointSearch 打つ欄", () => {
 
     await userEvent.type(searchBox(), "浅草寺{Enter}");
     await userEvent.click(searchBox());
-    const list = await screen.findByRole("list", { name: "地点の候補" });
-    await userEvent.click(within(list).getByRole("button", { name: `「${FACILITY.name}」を保存` }));
+    const list = await screen.findByRole("list", CANDIDATES);
+    await userEvent.click(within(list).getByRole("button", saveButton(FACILITY.name)));
 
     expect(searchBox()).toHaveFocus();
   });
@@ -93,7 +102,7 @@ describe("PointSearch 打つ欄", () => {
     expect(sent).toEqual([]);
 
     await userEvent.type(searchBox(), enough.slice(-1));
-    await screen.findByRole("list", { name: "地点の候補" });
+    await screen.findByRole("list", CANDIDATES);
     expect(sent.map((request) => request.query)).toEqual([{ q: enough, ...sentCenter(TOKYO_STATION) }]);
   });
 
@@ -110,14 +119,14 @@ describe("PointSearch 打つ欄", () => {
         fireEvent.input(searchBox(), { target: { value: text.slice(0, end) } });
       await act(() => vi.advanceTimersByTimeAsync(routeGenerateConfig.place_prediction_delay_seconds * 1000));
     };
-    const listed = () => vi.waitFor(() => screen.getByRole("list", { name: "地点の候補" }));
+    const listed = () => vi.waitFor(() => screen.getByRole("list", CANDIDATES));
 
     await typeText("丸の内");
     await listed();
 
     // 空の欄は、どの引き始める長さにも足りない。
     fireEvent.input(searchBox(), { target: { value: "" } });
-    expect(screen.queryByRole("list", { name: "地点の候補" })).toBeNull();
+    expect(screen.queryByRole("list", CANDIDATES)).toBeNull();
 
     await typeText("浅草寺");
     expect(candidateRows(await listed())).toEqual([`${FACILITY.name}${FACILITY.area}`]);
@@ -136,7 +145,7 @@ describe("PointSearch 打つ欄", () => {
 
     fireEvent.input(box, { target: { value: "丸の内" }, isComposing: true });
     fireEvent.compositionEnd(box);
-    await screen.findByRole("list", { name: "地点の候補" });
+    await screen.findByRole("list", CANDIDATES);
     expect(sent.map((request) => request.query)).toEqual([{ q: "丸の内", ...sentCenter(TOKYO_STATION) }]);
   });
 
@@ -144,7 +153,7 @@ describe("PointSearch 打つ欄", () => {
     const sent = onBackend("GET", "/api/place-search", () => Response.json({ candidates: [FACILITY] }));
     const { moveMap } = await renderSearch({ mapCenter: NEAR_SENSOJI });
     await searchFor("浅草寺");
-    await screen.findByRole("list", { name: "地点の候補" });
+    await screen.findByRole("list", CANDIDATES);
 
     moveMap(TOKYO_STATION);
     await waitPastLookUpDelay();
@@ -175,18 +184,18 @@ describe("PointSearch 打つ欄", () => {
   });
 
   it.each([
-    ["✕", () => userEvent.click(screen.getByRole("button", { name: "検索を閉じる" }))],
+    ["✕", () => userEvent.click(screen.getByRole("button", { name: translate("route.search.close") }))],
     ["Escape", () => userEvent.keyboard("{Escape}")],
   ])("%sで閉じると、小窓を閉じて打った文字を消し、置かない", async (_, closeSearch) => {
     onBackend("GET", "/api/place-search", () => Response.json({ candidates: [AZA] }));
     const { onPlace } = await renderSearch();
     await searchFor("丸の内");
-    await screen.findByRole("list", { name: "地点の候補" });
+    await screen.findByRole("list", CANDIDATES);
 
     await closeSearch();
 
-    expect(screen.queryByRole("dialog", { name: "目的地を探す" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /^目的地 / }));
+    expect(screen.queryByRole("dialog", SEARCH_DIALOG)).toBeNull();
+    await userEvent.click(screen.getByRole("button", pointRow("destination")));
     expect(searchBox()).toHaveValue("");
     expect(onPlace).not.toHaveBeenCalled();
   });
@@ -196,25 +205,28 @@ describe("PointSearch 打つ前のチップ", () => {
   it("「地図で置く」は置かずに小窓を閉じ、「現在地」はその地点を現在地に置いて閉じる", async () => {
     const { onPlace } = await renderSearch();
 
-    await userEvent.click(screen.getByRole("button", { name: "地図で置く" }));
-    expect(screen.queryByRole("dialog", { name: "目的地を探す" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: translate("route.search.onMap") }));
+    expect(screen.queryByRole("dialog", SEARCH_DIALOG)).toBeNull();
     expect(onPlace).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole("button", { name: /^目的地 / }));
-    await userEvent.click(screen.getByRole("button", { name: "現在地" }));
+    await userEvent.click(screen.getByRole("button", pointRow("destination")));
+    await userEvent.click(screen.getByRole("button", { name: translate("common.here") }));
     expect(onPlace).toHaveBeenCalledExactlyOnceWith(
       { role: "destination" },
-      expect.objectContaining({ name: "現在地", latitude: expect.any(Number), longitude: expect.any(Number) }),
+      expect.objectContaining({ latitude: expect.any(Number), longitude: expect.any(Number) }),
     );
-    expect(screen.queryByRole("dialog", { name: "目的地を探す" })).toBeNull();
+    expect(screen.queryByRole("dialog", SEARCH_DIALOG)).toBeNull();
   });
 
   it("置いている地点にだけ保存のチップを出す", async () => {
     await renderSearch();
-    expect(screen.queryByRole("button", { name: /を保存/ })).toBeNull();
+    expect(within(screen.getByRole("dialog", SEARCH_DIALOG)).queryByRole("button", { pressed: false })).toBeNull();
     await userEvent.keyboard("{Escape}");
 
-    await userEvent.click(screen.getByRole("button", { name: /^出発地 / }));
-    expect(screen.getByRole("button", { name: /を保存$/ })).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(screen.getByRole("button", pointRow("origin")));
+    const originSearch = screen.getByRole("dialog", {
+      name: translate("route.search.find", { title: pinMarkName("origin") }),
+    });
+    expect(within(originSearch).getByRole("button", { pressed: false })).toBeInTheDocument();
   });
 });

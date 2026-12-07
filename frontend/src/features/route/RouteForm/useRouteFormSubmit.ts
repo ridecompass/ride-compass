@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 
 interface UseRouteFormSubmitOptions {
@@ -28,15 +29,16 @@ export function useRouteFormSubmit({
   waypointCount,
   destinationSet,
 }: UseRouteFormSubmitOptions): UseRouteFormSubmitResult {
+  const t = useTranslations();
   const [error, setError] = useState<string | null>(null);
 
   function check() {
     if (loop && !distanceTargeted && waypointCount === 0) {
-      setError("「距離を決める」をオンにするか、経由地を置いてください。");
+      setError(t("route.formSubmit.nothingToMake"));
       return false;
     }
     if (!loop && !destinationSet) {
-      setError("目的地を置いてください[出発地へ戻るなら「周回」を押してください]。");
+      setError(t("route.formSubmit.noDestination"));
       return false;
     }
     setError(null);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { PopupHeader } from "@/components/MapPopup/MapPopupParts";
 import { Button } from "@/components/ui/Button/Button";
@@ -42,13 +43,14 @@ export interface SectionOnMap {
 }
 
 export function SectionOnMapButton({ onMap }: { onMap: SectionOnMap }) {
+  const t = useTranslations("route.segment");
   return (
     <Button
       variant={onMap.outside ? "primary" : "ghost"}
       size="icon"
-      aria-label="区間を地図で見る"
-      aria-description={onMap.outside ? "区間は地図の外です" : undefined}
-      usage="地図を、選んでいる区間へ寄せます。区間を選んだだけでは地図は動きません。"
+      aria-label={t("showOnMap")}
+      aria-description={onMap.outside ? t("outsideMap") : undefined}
+      usage={t("showOnMapUsage")}
       onClick={onMap.onShow}
     >
       <ShowSectionOnMapIcon size={18} />
@@ -67,6 +69,8 @@ export default function SegmentDetail({
   /** グラフで選んでいる層。 */
   layers: readonly ProfileLayer[];
 }) {
+  const t = useTranslations("route.segment");
+  const tFigures = useTranslations("route.figures");
   const costCatalog = useCostAxisCatalog();
   const { segment } = selection;
   // 区間の層の値。値の無い線の層は出さない。
@@ -88,26 +92,26 @@ export default function SegmentDetail({
   const arrival = formatSegmentArrivalTime(segment.estimated_arrival_time);
   return (
     <div className="flex flex-col gap-2 tabular-nums">
-      <PopupHeader label="区間の小窓の上の帯">
+      <PopupHeader label={t("header")}>
         {arrival !== null && (
           <span className={cn(textVariants({ variant: "hint" }), "whitespace-nowrap")}>
-            <span className="sr-only">到達予想 </span>
-            {arrival}着
+            <span className="sr-only">{t("arrivalPrefix")}</span>
+            {tFigures("arrival", { time: arrival })}
           </span>
         )}
       </PopupHeader>
       <RailReason segment={segment} />
       {(lines.length > 0 || bands.length > 0) && (
-        <div role="group" aria-label="グラフの層の値" className="flex flex-col gap-1">
+        <div role="group" aria-label={t("layerValues")} className="flex flex-col gap-1">
           {lines.map(({ layer, mean, sustained }) => (
             <span key={layer.id} className="inline-flex items-center gap-1.5">
               <span aria-hidden="true" className="inline-flex text-[var(--color-muted)]">
                 <GradientAxisIcon size={14} />
               </span>
-              <span className="sr-only">{layer.label}の勾配 </span>
-              <span className="font-semibold">平均 {formatGrade(mean)}</span>
+              <span className="sr-only">{t("layerGrade", { layer: layer.label })}</span>
+              <span className="font-semibold">{t("mean", { grade: formatGrade(mean) })}</span>
               {sustained !== null && (
-                <span className={textVariants({ variant: "hint" })}>最大 {formatGrade(sustained)}</span>
+                <span className={textVariants({ variant: "hint" })}>{t("max", { grade: formatGrade(sustained) })}</span>
               )}
             </span>
           ))}

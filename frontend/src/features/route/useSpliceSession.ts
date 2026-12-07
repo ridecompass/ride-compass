@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState, type ComponentProps } from "react";
 
 import { useClientConfig } from "@/hooks/useClientConfig";
+import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
@@ -16,9 +17,6 @@ import type { RouteCandidate } from "@/types/route";
 /** 区間の乗り換えの進み方。 */
 type SpliceTask = { status: "idle"; error: string | null } | { status: "previewing" } | { status: "applying" };
 const SPLICE_IDLE: SpliceTask = { status: "idle", error: null };
-
-/** backendが組み合わせたルートを0本で返し、理由も付けなかったときの文言。 */
-const NOT_EVALUATED = "組み合わせたルートを評価できませんでした";
 
 /** 区間の乗り換えの編集1回ぶん。 */
 interface SpliceSession {
@@ -156,7 +154,7 @@ export function useSpliceSession({
     splice !== null && editingRoute !== null && splicedShape !== null && appliedAlternatives.length > 0;
   const failTask = (token: symbol, error: unknown) => {
     if (isLive(token))
-      setSpliceTask({ status: "idle", error: errorMessage(error, "組み合わせたルートの評価に失敗しました") });
+      setSpliceTask({ status: "idle", error: errorMessage(error, translate("route.splice.evaluateFailed")) });
   };
 
   // 選んだ組み合わせをbackendで評価する（frontendは経路を組み立てるだけ）。差分の表示と「作る」で同じものを使い、
@@ -174,7 +172,7 @@ export function useSpliceSession({
     });
     if (!isLive(splice.token)) return "stale";
     const spliced = candidates[0];
-    if (!spliced) return { reason: noCandidatesReason ?? NOT_EVALUATED };
+    if (!spliced) return { reason: noCandidatesReason ?? translate("route.splice.notEvaluated") };
     updateSplice((current) => ({ ...current, previews: { ...current.previews, [spliceChoiceKey]: spliced } }));
     return { spliced };
   }

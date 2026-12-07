@@ -19,8 +19,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { SavedPlace } from "@/features/route/savedPlaces";
 import { SAVED_PLACES_STORAGE_KEY } from "@/features/route/useSavedPlaces";
 
+import { pinMarkName } from "@/components/PinMark/PinMark";
+import { translate } from "@/i18n/config";
 import { onBackend, serveClientConfig } from "@/testing/backendServer";
-import { NEAR_SENSOJI, renderSearch, searchBox, searchFor } from "@/testing/placeSearch";
+import { DESTINATION, NEAR_SENSOJI, renderSearch, searchBox, searchFor } from "@/testing/placeSearch";
 import { AZA_CANDIDATE as AZA, FACILITY_CANDIDATE as FACILITY } from "@/testing/routeFixtures";
 import { openPointSearch, renderForm, waypointsOf } from "@/testing/routeForm";
 
@@ -30,9 +32,20 @@ beforeEach(() => {
   serveClientConfig();
 });
 
-/** 一覧の地点の行（右の ✕ は名前を「」で囲むので除く）。 */
+const SAVED = { name: translate("route.savedPlaces.storedName") };
+const HISTORY = { name: translate("route.search.historyName") };
+const CANDIDATES = { name: translate("route.search.candidates") };
+const SEARCH_DIALOG = { name: translate("route.search.find", { title: DESTINATION }) };
+const WAYPOINT_1 = pinMarkName("waypoint", "1");
+const pickSaved = (title: string) => ({ name: translate("route.search.findSaved", { title }) });
+const saveButton = (name: string) => ({ name: translate("route.search.save", { name }) });
+const unsaveButton = (name: string) => ({ name: translate("route.search.unsave", { name }) });
+
+/** 一覧の地点の行（押すと選ぶ所。右の ✕ を除く）。 */
 function placeRows(list: HTMLElement) {
-  return within(list).getAllByRole("button", { name: /^(?!「)/ });
+  return within(list)
+    .getAllByRole("listitem")
+    .map((item) => within(item).getAllByRole("button")[0]);
 }
 
 /** 前に保存した地点を、この端末の保存へ置く。 */
@@ -48,7 +61,7 @@ describe("PointSearch 保存した地点", () => {
     storeSavedPlaces([CAFE, HOME]);
     const { onPlace } = await renderSearch();
 
-    const saved = () => screen.getByRole("list", { name: "保存した地点" });
+    const saved = () => screen.getByRole("list", SAVED);
     expect(placeRows(saved()).map((row) => row.textContent)).toEqual([`${CAFE.name}${CAFE.area}`, HOME.name]);
 
     await userEvent.type(searchBox(), "自");
@@ -56,18 +69,16 @@ describe("PointSearch 保存した地点", () => {
     await userEvent.click(within(saved()).getByRole("button", { name: HOME.name }));
 
     expect(onPlace).toHaveBeenCalledExactlyOnceWith({ role: "destination" }, HOME);
-    expect(screen.queryByRole("dialog", { name: "目的地を探す" })).toBeNull();
+    expect(screen.queryByRole("dialog", SEARCH_DIALOG)).toBeNull();
   });
 
   it("行の ✕ で、小窓を開いたままその地点の保存をやめる", async () => {
     storeSavedPlaces([CAFE, HOME]);
     const { onPlace } = await renderSearch();
 
-    await userEvent.click(screen.getByRole("button", { name: `「${CAFE.name}」の保存をやめる` }));
+    await userEvent.click(screen.getByRole("button", unsaveButton(CAFE.name)));
 
-    expect(placeRows(screen.getByRole("list", { name: "保存した地点" })).map((row) => row.textContent)).toEqual([
-      HOME.name,
-    ]);
+    expect(placeRows(screen.getByRole("list", SAVED)).map((row) => row.textContent)).toEqual([HOME.name]);
     expect(JSON.parse(window.localStorage.getItem(SAVED_PLACES_STORAGE_KEY) ?? "[]")).toEqual([HOME]);
     expect(onPlace).not.toHaveBeenCalled();
   });
@@ -76,33 +87,33 @@ describe("PointSearch 保存した地点", () => {
     storeSavedPlaces([CAFE, HOME]);
     const { onPlace } = renderForm({ waypoints: waypointsOf(1) });
 
-    await userEvent.click(screen.getByRole("button", { name: "経由地1を保存した地点から選ぶ" }));
-    const picker = screen.getByRole("dialog", { name: "経由地1を保存した地点から選ぶ" });
+    await userEvent.click(screen.getByRole("button", pickSaved(WAYPOINT_1)));
+    const picker = screen.getByRole("dialog", pickSaved(WAYPOINT_1));
     expect(within(picker).queryByRole("searchbox")).toBeNull();
-    expect(within(picker).queryByRole("list", { name: "検索の履歴" })).toBeNull();
+    expect(within(picker).queryByRole("list", HISTORY)).toBeNull();
     await userEvent.click(within(picker).getByRole("button", { name: HOME.name }));
 
     expect(onPlace).toHaveBeenCalledExactlyOnceWith({ role: "waypoint", index: 0 }, HOME);
-    expect(screen.queryByRole("dialog", { name: "経由地1を保存した地点から選ぶ" })).toBeNull();
+    expect(screen.queryByRole("dialog", pickSaved(WAYPOINT_1))).toBeNull();
   });
 
   it("地点の行の☆から開いた小窓を閉じると、フォーカスは押した☆へ戻る", async () => {
     storeSavedPlaces([HOME]);
     renderForm({ waypoints: waypointsOf(1) });
-    const star = screen.getByRole("button", { name: "経由地1を保存した地点から選ぶ" });
+    const star = screen.getByRole("button", pickSaved(WAYPOINT_1));
     star.focus();
 
     await userEvent.keyboard("{Enter}");
     await userEvent.keyboard("{Escape}");
 
-    expect(screen.queryByRole("dialog", { name: "経由地1を保存した地点から選ぶ" })).toBeNull();
+    expect(screen.queryByRole("dialog", pickSaved(WAYPOINT_1))).toBeNull();
     expect(star).toHaveFocus();
   });
 
   it("保存した地点が無く、地点も置いていない行の☆は押せない", () => {
     renderForm();
 
-    expect(screen.getByRole("button", { name: "目的地を保存した地点から選ぶ" })).toBeDisabled();
+    expect(screen.getByRole("button", pickSaved(DESTINATION))).toBeDisabled();
   });
 
   it("地点を置いた行の☆は保存した地点が無くても押せ、開いた小窓の☆と名前でその地点を保存し、もう一度押すと保存をやめる", async () => {
@@ -110,16 +121,16 @@ describe("PointSearch 保存した地点", () => {
       destination: FACILITY,
       foundAt: (point) => (point?.latitude === FACILITY.latitude ? FACILITY : null),
     });
-    await screen.findByRole("button", { name: `目的地 ${FACILITY.name}` });
+    await screen.findByRole("button", { name: `${DESTINATION} ${FACILITY.name}` });
 
-    await userEvent.click(screen.getByRole("button", { name: "目的地を保存した地点から選ぶ" }));
-    const picker = screen.getByRole("dialog", { name: "目的地を保存した地点から選ぶ" });
-    const save = within(picker).getByRole("button", { name: `「${FACILITY.name}」を保存` });
+    await userEvent.click(screen.getByRole("button", pickSaved(DESTINATION)));
+    const picker = screen.getByRole("dialog", pickSaved(DESTINATION));
+    const save = within(picker).getByRole("button", saveButton(FACILITY.name));
     await userEvent.click(save);
 
     expect(save).toHaveAttribute("aria-pressed", "true");
     expect(JSON.parse(window.localStorage.getItem(SAVED_PLACES_STORAGE_KEY) ?? "[]")).toEqual([FACILITY]);
-    expect(within(picker).getByRole("list", { name: "保存した地点" })).toBeInTheDocument();
+    expect(within(picker).getByRole("list", SAVED)).toBeInTheDocument();
 
     await userEvent.click(save);
     expect(save).toHaveAttribute("aria-pressed", "false");
@@ -130,21 +141,21 @@ describe("PointSearch 保存した地点", () => {
     onBackend("GET", "/api/place-search", () => Response.json({ candidates: [FACILITY] }));
     await renderSearch();
     await searchFor("浅草寺");
-    const list = await screen.findByRole("list", { name: "地点の候補" });
+    const list = await screen.findByRole("list", CANDIDATES);
 
-    await userEvent.click(within(list).getByRole("button", { name: `「${FACILITY.name}」を保存` }));
-    const unsave = within(list).getByRole("button", { name: `「${FACILITY.name}」の保存をやめる` });
+    await userEvent.click(within(list).getByRole("button", saveButton(FACILITY.name)));
+    const unsave = within(list).getByRole("button", unsaveButton(FACILITY.name));
     expect(unsave).toHaveAttribute("aria-pressed", "true");
     await userEvent.clear(searchBox());
-    expect(placeRows(screen.getByRole("list", { name: "保存した地点" })).map((row) => row.textContent)).toEqual([
+    expect(placeRows(screen.getByRole("list", SAVED)).map((row) => row.textContent)).toEqual([
       `${FACILITY.name}${FACILITY.area}`,
     ]);
 
     await searchFor("浅草寺");
-    const again = await screen.findByRole("list", { name: "地点の候補" });
-    await userEvent.click(within(again).getByRole("button", { name: `「${FACILITY.name}」の保存をやめる` }));
+    const again = await screen.findByRole("list", CANDIDATES);
+    await userEvent.click(within(again).getByRole("button", unsaveButton(FACILITY.name)));
     await userEvent.clear(searchBox());
-    expect(screen.queryByRole("list", { name: "保存した地点" })).toBeNull();
+    expect(screen.queryByRole("list", SAVED)).toBeNull();
   });
 
   it.each([
@@ -159,17 +170,17 @@ describe("PointSearch 保存した地点", () => {
     onBackend("GET", "/api/place-area", () => Response.json({ area }));
     const at = found ? FACILITY : NEAR_SENSOJI;
     renderForm({ destination: at, foundAt: (point) => (found && point?.latitude === at.latitude ? FACILITY : null) });
-    await screen.findByRole("button", { name: `目的地 ${saved.name}` });
-    await openPointSearch(`目的地 ${saved.name}`, "目的地");
+    await screen.findByRole("button", { name: `${DESTINATION} ${saved.name}` });
+    const search = await openPointSearch(`${DESTINATION} ${saved.name}`, DESTINATION);
 
-    await userEvent.click(screen.getByRole("button", { name: /を保存$/ }));
+    await userEvent.click(within(search).getByRole("button", { pressed: false }));
 
     expect(JSON.parse(window.localStorage.getItem(SAVED_PLACES_STORAGE_KEY) ?? "[]")).toEqual([saved]);
   });
 });
 
 describe("PointSearch 検索の履歴", () => {
-  const history = () => screen.getByRole("list", { name: "検索の履歴" });
+  const history = () => screen.getByRole("list", HISTORY);
   const rows = () => placeRows(history()).map((row) => row.textContent);
 
   it("選んだ候補を次に開いたとき新しい順に出し、選ぶとその地点を置き、打った文字で絞り、1件ずつ消せる", async () => {
@@ -181,24 +192,26 @@ describe("PointSearch 検索の履歴", () => {
       ["丸の内", AZA],
       ["浅草寺", FACILITY],
     ] as const) {
-      if (screen.queryByRole("dialog", { name: "目的地を探す" }) === null) await openPointSearch("目的地");
+      if (screen.queryByRole("dialog", SEARCH_DIALOG) === null) await openPointSearch(DESTINATION);
       await searchFor(text);
-      const list = await screen.findByRole("list", { name: "地点の候補" });
+      const list = await screen.findByRole("list", CANDIDATES);
       await userEvent.click(within(list).getByRole("button", { name: new RegExp(`^${place.name}`) }));
     }
 
-    await openPointSearch("目的地");
+    await openPointSearch(DESTINATION);
     expect(rows()).toEqual([`${FACILITY.name}${FACILITY.area}`, AZA.name]);
 
     await userEvent.click(within(history()).getByRole("button", { name: AZA.name }));
     expect(onPlace).toHaveBeenLastCalledWith({ role: "destination" }, AZA);
 
-    await openPointSearch("目的地");
+    await openPointSearch(DESTINATION);
     expect(rows()).toEqual([AZA.name, `${FACILITY.name}${FACILITY.area}`]);
     await userEvent.type(searchBox(), "浅草");
     expect(rows()).toEqual([`${FACILITY.name}${FACILITY.area}`]);
 
-    await userEvent.click(screen.getByRole("button", { name: `「${FACILITY.name}」を履歴から消す` }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("route.search.forgetHistory", { name: FACILITY.name }) }),
+    );
     await userEvent.clear(searchBox());
     expect(rows()).toEqual([AZA.name]);
   });
@@ -207,9 +220,9 @@ describe("PointSearch 検索の履歴", () => {
     storeSavedPlaces([{ ...FACILITY, name: "いつものカフェ" }]);
     await renderSearch();
 
-    await userEvent.click(placeRows(screen.getByRole("list", { name: "保存した地点" }))[0]);
-    await openPointSearch("目的地");
+    await userEvent.click(placeRows(screen.getByRole("list", SAVED))[0]);
+    await openPointSearch(DESTINATION);
 
-    expect(screen.queryByRole("list", { name: "検索の履歴" })).toBeNull();
+    expect(screen.queryByRole("list", HISTORY)).toBeNull();
   });
 });

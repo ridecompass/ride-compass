@@ -13,10 +13,12 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { translate } from "@/i18n/config";
+
 import { useRouteFormSubmit } from "./useRouteFormSubmit";
 
-const NOTHING_TO_MAKE = "「距離を決める」をオンにするか、経由地を置いてください。";
-const NO_DESTINATION = "目的地を置いてください[出発地へ戻るなら「周回」を押してください]。";
+const NOTHING_TO_MAKE = translate("route.formSubmit.nothingToMake");
+const NO_DESTINATION = translate("route.formSubmit.noDestination");
 
 interface Options {
   loop: boolean;

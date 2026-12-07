@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useRef, type CSSProperties } from "react";
 
 import { SHEET_FIT_END_ATTRIBUTE } from "@/components/BottomSheet/BottomSheet";
@@ -19,11 +20,7 @@ import { routeClock } from "@/lib/routeClock";
 import { formatPenaltyMinutes } from "@/lib/routePenalty";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
-import {
-  CANDIDATE_MARKS_WORDING,
-  CandidateFiguresInfo,
-  MissingTravelDataNotice,
-} from "@/features/route/RouteOutcome/CandidateFigureNotes";
+import { CandidateFiguresInfo, MissingTravelDataNotice } from "@/features/route/RouteOutcome/CandidateFigureNotes";
 import RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import { formatDurationShort, MINUTE_UNIT } from "@/lib/duration";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
@@ -34,13 +31,13 @@ import type { RouteResults } from "@/features/route/useRouteResults";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { RouteCandidate } from "@/types/route";
 
-const CANDIDATE_TAB_USAGE = `この候補を地図と内訳に出し、地図に全体を収めます。\n${CANDIDATE_MARKS_WORDING}\n・上の段: 距離\n・下の段: 所要時間と難所[コーンの印]\n・下の帯: ${LENS_QUANTITY_LABEL}[地図と同じ色]`;
+/** 名前の列で群を見分ける印（意味は辞書の`route.outcome.group`が、指を置いたときの吹き出しと読み上げの名前に持つ）。生成した候補は印を持たない。 */
+const GROUP_MARKS = {
+  fastest: FastestRouteIcon,
+  spliced: RouteSpliceIcon,
+} as const satisfies Partial<Record<RouteListGroup, typeof FastestRouteIcon>>;
 
-/** 名前の列で群を見分ける印と、その意味（指を置いたときの吹き出しと読み上げの名前）。生成した候補は印を持たない。 */
-const GROUP_MARKS: Partial<Record<RouteListGroup, { Icon: typeof FastestRouteIcon; meaning: string }>> = {
-  fastest: { Icon: FastestRouteIcon, meaning: "最速ルート" },
-  spliced: { Icon: RouteSpliceIcon, meaning: "合成ルート" },
-};
+const hasMark = (group: RouteListGroup): group is keyof typeof GROUP_MARKS => group in GROUP_MARKS;
 
 /** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの難所（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
  * 示す。値が無ければ値なしの色。 */
@@ -68,6 +65,7 @@ interface RouteOutcomeProps {
  * （`features/route/RouteCandidateActions/RouteCandidateActions.tsx`）。
  */
 export default function RouteOutcome({ results, generation, splice, profileLayers, mapTheme }: RouteOutcomeProps) {
+  const t = useTranslations("route");
   const costCatalog = useCostAxisCatalog();
   const { routes, selectedRouteId, selectedRouteSegment, reusedRouteId } = results;
   // 選んだカードを一覧の見える範囲へ送る（地図や「元を見る」で選び直したとき・乗り換えで作った経路と同じ道だったので
@@ -95,7 +93,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
     return (
       progress || (
         <p className={textVariants({ variant: "hint" })}>
-          <GuideText text="「ルート設定」の「ルート生成」を押すと候補がここに並びます" />
+          <GuideText text={t("outcome.empty")} />
         </p>
       )
     );
@@ -139,6 +137,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
   // 道のりのグラフの横軸の右端。候補どうしで同じ物差しにし、面積（負荷）を見比べられるようにする。
   const longestDistanceKm = Math.max(0, ...routes.map((route) => route.distance_km));
   const selectedValue = selectedRouteId ?? routes[0].id;
+  const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks"), lens: LENS_QUANTITY_LABEL });
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,
   );
@@ -147,40 +146,38 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
     <>
       {progress}
       {generation.conditionsDirty && !generation.running && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
-      {generation.destinationCorrected && (
-        <WarningText>指定した地点は自転車で行けない場所だったため、近くの自転車で行ける地点へ移しました。</WarningText>
-      )}
+      {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
       {windNotice !== null && <WarningText>{windNotice}</WarningText>}
       {reusedRouteId !== null && (
         <p className={cn(textVariants({ variant: "hint" }), "m-0")}>
-          作った組み合わせは既存の候補「{nameOf(reusedRouteId)}」と同じ道のため、その候補を選びました
+          {t("outcome.reused", { name: nameOf(reusedRouteId) })}
         </p>
       )}
       <Tabs className="flex flex-col gap-2" value={selectedValue} onValueChange={results.selectRoute}>
         {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
             シート・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
-        <TabsList ref={listRef} variant="cards" aria-label="ルート結果">
+        <TabsList ref={listRef} variant="cards" aria-label={t("outcome.list")}>
           {/* カードの数字の見方の見本。カードの中に語を足すとカードが広がるので、並びの先頭に同じ高さで置き、枠を点線にして
               候補と見分ける。タブではないので押しても候補は選ばれない。印の意味は、カードの印の名前と(i)の説明が持つ。 */}
           <div
             role="group"
-            aria-label="カードの数字の見方"
+            aria-label={t("outcome.figuresSample")}
             className="flex min-w-[5.25rem] flex-none flex-col whitespace-nowrap justify-start gap-0.5 rounded-sm border border-dashed border-[var(--color-border)] px-1.5 pt-1 text-[length:var(--font-size-xs)] text-[var(--color-muted-strong)]"
           >
             <span className="flex items-center justify-between gap-1">
               <CandidateFiguresInfo />
-              <span>距離</span>
+              <span>{t("figures.distance")}</span>
             </span>
             <span className="flex items-center justify-between gap-1">
-              <span>所要</span>
+              <span>{t("figures.duration")}</span>
               <span className="inline-flex items-center gap-0.5">
                 <BurdenIcon size={11} />
-                難所
+                {t("figures.burden")}
               </span>
             </span>
           </div>
           {entries.map(({ route, group, label }, index) => {
-            const mark = GROUP_MARKS[group];
+            const mark = hasMark(group) ? { Icon: GROUP_MARKS[group], meaning: t(`outcome.group.${group}`) } : null;
             return (
               <Fragment key={route.id}>
                 {index > 0 && group !== entries[index - 1].group && (
@@ -190,7 +187,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                 <TabsTrigger
                   ref={route.id === selectedValue ? selectedCardRef : undefined}
                   value={route.id}
-                  usage={CANDIDATE_TAB_USAGE}
+                  usage={tabUsage}
                   // 選びはタブが（変わったときだけ）知らせ、押したら選んでいたカードでも全体へ収める。
                   onClick={results.focusRoute}
                 >
@@ -215,10 +212,14 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                         : formatDurationShort(route.estimated_duration_seconds)}
                     </span>{" "}
                     <span className="inline-flex items-center gap-0.5">
-                      <span aria-hidden="true" title="難所" className="inline-flex text-[var(--color-muted)]">
+                      <span
+                        aria-hidden="true"
+                        title={t("figures.burden")}
+                        className="inline-flex text-[var(--color-muted)]"
+                      >
                         <BurdenIcon size={11} />
                       </span>
-                      <span className="sr-only">難所</span>
+                      <span className="sr-only">{t("figures.burden")}</span>
                       {formatPenaltyMinutes(route.penalty.total_seconds)}
                       <span className="sr-only">{MINUTE_UNIT}</span>
                     </span>

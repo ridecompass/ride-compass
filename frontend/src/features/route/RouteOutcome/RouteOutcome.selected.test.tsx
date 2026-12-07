@@ -13,6 +13,8 @@
  *
  * 差し替えたもの: 画面の設定と費用の軸の一覧の応答（網の層）。結果の状態は値で組む（`testing/routeOutcome.tsx`）。
  */
+import { translate } from "@/i18n/config";
+import { pinMarkName } from "@/components/PinMark/PinMark";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,10 +43,10 @@ describe("選んだ候補の中身", () => {
         selectedRouteId: edited.id,
       }),
     });
-    const difference = screen.getByRole("region", { name: "元との違い" });
-    expect(difference).toHaveTextContent("元: 2 20.0km");
-    expect(difference).toHaveTextContent("距離−8.0km");
-    await userEvent.click(within(difference).getByRole("button", { name: "元を見る" }));
+    const difference = screen.getByRole("region", { name: translate("route.editDiff.title") });
+    expect(difference).toHaveTextContent(translate("route.editDiff.origin", { name: "2", distance: "20.0" }));
+    expect(difference).toHaveTextContent(`${translate("route.figures.distance")}−8.0km`);
+    await userEvent.click(within(difference).getByRole("button", { name: translate("route.editDiff.showOrigin") }));
     expect(results.showRoute).toHaveBeenCalledWith("slow");
   });
 
@@ -57,7 +59,7 @@ describe("選んだ候補の中身", () => {
         selectedRouteId: orphan.id,
       }),
     });
-    expect(screen.queryByRole("region", { name: "元との違い" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: translate("route.editDiff.title") })).not.toBeInTheDocument();
   });
 
   it("区間のある候補に道のりのグラフを出し、横軸は一覧で最も長い候補の距離で、押した区間を示し、動かすとその区間を選ぶ", async () => {
@@ -69,8 +71,8 @@ describe("選んだ候補の中身", () => {
         selectedRouteSegment: { segment: second, latitude: 35, longitude: 139 },
       }),
     });
-    const graph = screen.getByRole("slider", { name: /^区間ごとの難所/ });
-    expect(graph).toHaveAttribute("aria-valuetext", "1.0 km地点");
+    const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.difficulty.chart")}`) });
+    expect(graph).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "1.0" }));
     expect(screen.getByText("20.0km")).toBeInTheDocument();
     graph.focus();
     await userEvent.keyboard("{Home}");
@@ -78,6 +80,7 @@ describe("選んだ候補の中身", () => {
   });
 
   it("道のりのグラフの経由地の印に、選んだ候補の区間の到着予想と所要時間から読んだ、着く見込みの時刻を添える", () => {
+    const arrival = translate("route.figures.arrival", { time: "09:20" });
     // 2つ目の区間は 09:10 に入り、所要時間の終わりの 09:30 に抜ける。経由地はその中ほど。
     renderOutcome({
       results: resultsOf({
@@ -94,14 +97,28 @@ describe("選んだ候補の中身", () => {
         ],
       }),
     });
-    expect(screen.getByRole("img", { name: "経由地1（1.5km地点・09:20着）" })).toBeInTheDocument();
-    expect(screen.getByText("09:20着")).toBeVisible();
+    expect(
+      screen.getByRole("img", {
+        name: translate("route.profileChart.waypointArrival", {
+          name: pinMarkName("waypoint", "1"),
+          km: "1.5",
+          arrival: arrival,
+        }),
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(arrival)).toBeVisible();
   });
 
   it.each([
     [null, null],
     [0.004, null],
-    [0.012, `1%の${routeGenerateConfig.missing_travel_data_heading}`],
+    [
+      0.012,
+      translate("route.outcome.missingTravelData", {
+        percent: "1",
+        heading: routeGenerateConfig.missing_travel_data_heading,
+      }),
+    ],
   ])(
     "選んだ候補の値の無い区間の割合が%sなら、注意は%s（百分率へ丸めて1以上のときだけ出し、どう推定したかは(i)の中に開く）",
     async (share, expected) => {
@@ -115,7 +132,9 @@ describe("選んだ候補の中身", () => {
       }
       const [wordingHead] = routeGenerateConfig.missing_travel_data_wording.split("\n");
       expect(screen.getByText(expected)).not.toHaveTextContent(wordingHead);
-      await userEvent.click(screen.getByRole("button", { name: "データが欠けた道のりの説明を表示" }));
+      await userEvent.click(
+        screen.getByRole("button", { name: new RegExp(`^${translate("route.outcome.missingTravelDataInfo")}`) }),
+      );
       expect(await screen.findByText(wordingHead)).toBeInTheDocument();
     },
   );
@@ -133,7 +152,7 @@ describe("選んだ候補の中身", () => {
       facts: { axes: { ascent: { label: "登り", value: 120, unit: "m" } } },
     });
     renderOutcome({ results: resultsOf({ generated: [candidate] }) });
-    await userEvent.click(screen.getByRole("button", { name: "グラフに積む要因" }));
+    await userEvent.click(screen.getByRole("button", { name: translate("route.profile.lensPicker") }));
     expect(await within(screen.getByRole("dialog")).findByText("登坂")).toBeInTheDocument();
     expect(screen.getByText("登り 120m")).toBeInTheDocument();
   });
@@ -158,8 +177,8 @@ describe("選んだ候補の中身", () => {
       results: resultsOf({ generated: [FAST, SLOW] }),
       splice: { panel },
     });
-    expect(screen.getByRole("region", { name: "区間の乗り換え" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: translate("route.splice.heading") })).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    expect(screen.getByText("この組み合わせは「2」と同じ道です")).toBeInTheDocument();
+    expect(screen.getByText(translate("route.splice.sameRoute", { name: "2" }))).toBeInTheDocument();
   });
 });

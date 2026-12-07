@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
@@ -36,14 +37,15 @@ export default function SavedList<T extends { name: string }>({
   onRemove,
   confirmRemove,
 }: SavedListProps<T>) {
+  const t = useTranslations("route.savedList");
   const [removing, setRemoving] = useState<T | null>(null);
 
   return (
     <>
       {items.length === 0 ? (
         <p className={textVariants({ variant: "hint" })}>
-          {`保存した${noun}はまだありません。`}
-          <InfoPopover triggerAriaLabel={`${noun}の保存の仕方`} triggerClassName="ml-1 align-middle">
+          {t("empty", { noun })}
+          <InfoPopover triggerAriaLabel={t("howToSave", { noun })} triggerClassName="ml-1 align-middle">
             <GuideText text={howToSave} />
           </InfoPopover>
         </p>
@@ -57,14 +59,10 @@ export default function SavedList<T extends { name: string }>({
               {renderMain(item)}
               {renderActions?.(item)}
               <Button
-                usage={
-                  confirmRemove
-                    ? "この項目をこの端末から消します。消す前に、確かめる窓を開きます。"
-                    : "この項目をこの端末から消します。"
-                }
+                usage={t("removeUsage", { confirm: String(confirmRemove) })}
                 variant="ghost"
                 size="panelIcon"
-                aria-label={`「${item.name}」を消す`}
+                aria-label={t("remove", { name: item.name })}
                 aria-haspopup={confirmRemove ? "dialog" : undefined}
                 aria-expanded={confirmRemove ? removing?.name === item.name : undefined}
                 onClick={() => (confirmRemove ? setRemoving(item) : onRemove(item))}
@@ -77,8 +75,8 @@ export default function SavedList<T extends { name: string }>({
       )}
       <ConfirmDialog
         open={removing !== null}
-        title={`「${removing?.name ?? ""}」を消します`}
-        confirmLabel="消す"
+        title={t("removeTitle", { name: removing?.name ?? "" })}
+        confirmLabel={t("removeConfirm")}
         onCancel={() => setRemoving(null)}
         onConfirm={() => {
           if (removing === null) return;
@@ -86,7 +84,7 @@ export default function SavedList<T extends { name: string }>({
           onRemove(removing);
         }}
       >
-        {`消した${noun}は元に戻せません。`}
+        {t("irreversible", { noun })}
       </ConfirmDialog>
     </>
   );

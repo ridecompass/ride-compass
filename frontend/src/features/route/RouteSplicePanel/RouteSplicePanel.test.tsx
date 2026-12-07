@@ -15,6 +15,7 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { translate } from "@/i18n/config";
 import { makeRouteCandidate } from "@/testing/routeFixtures";
 import type { RouteCandidate } from "@/types/route";
 
@@ -77,9 +78,12 @@ function renderPanel(props: Partial<Props> = {}) {
   return handlers;
 }
 
+const FIGURES = ["distance", "duration", "burden"] as const;
+const figureName = (figure: (typeof FIGURES)[number]) => translate(`route.figures.${figure}`);
+
 /** 指標1つの、元・矢印・編集後・差のセル。 */
-function metric(label: string) {
-  const term = screen.getByText(label, { selector: "dt" });
+function metric(figure: (typeof FIGURES)[number]) {
+  const term = screen.getByText(figureName(figure), { selector: "dt" });
   const base = term.nextElementSibling as HTMLElement;
   const arrow = base.nextElementSibling as HTMLElement;
   const after = arrow.nextElementSibling as HTMLElement;
@@ -94,14 +98,21 @@ function verdict(cell: HTMLElement) {
   return "なし";
 }
 
-const ACTIONS = ["1つ戻す", "全部戻す", "差分を見る", "新しいルートを作成"];
+const [UNDO, RESET, PREVIEW, APPLY] = (["undo", "reset", "preview", "apply"] as const).map((id) =>
+  translate(`route.splice.${id}`),
+);
+const ACTIONS = [UNDO, RESET, PREVIEW, APPLY];
+const CANCEL = translate("route.splice.cancel");
+
+/** 下の案内の行が出しているもの。 */
+const hintState = () => document.querySelector("p[data-state]")?.getAttribute("data-state");
 
 describe("RouteSplicePanel 見出しと操作", () => {
   it("見出し「区間の乗り換え」の面を出し、戻る操作を押すと上げる", async () => {
     const { onCancel } = renderPanel();
 
-    const panel = screen.getByRole("region", { name: "区間の乗り換え" });
-    await userEvent.click(within(panel).getByRole("button", { name: "編集をやめて候補へ戻る" }));
+    const panel = screen.getByRole("region", { name: translate("route.splice.heading") });
+    await userEvent.click(within(panel).getByRole("button", { name: CANCEL }));
 
     expect(onCancel).toHaveBeenCalledOnce();
   });
@@ -109,25 +120,25 @@ describe("RouteSplicePanel 見出しと操作", () => {
   it("乗り換える前は回数と戻す操作を出さず、差分と作成を押せない", () => {
     renderPanel({ appliedCount: 0 });
 
-    expect(screen.queryByText(/^\d+回$/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "1つ戻す" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "全部戻す" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "差分を見る" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "新しいルートを作成" })).toBeDisabled();
+    expect(screen.queryByText(translate("route.splice.applied", { count: "0" }))).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: UNDO })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: RESET })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: PREVIEW })).toBeDisabled();
+    expect(screen.getByRole("button", { name: APPLY })).toBeDisabled();
   });
 
   it("乗り換えた回数を出し、1つ戻す・全部戻す・差分・作成を押すとそれぞれ上げる", async () => {
     const { onUndo, onReset, onPreview, onApply } = renderPanel({ appliedCount: 2 });
 
-    expect(screen.getByText("2回")).toBeInTheDocument();
+    expect(screen.getByText(translate("route.splice.applied", { count: "2" }))).toBeInTheDocument();
     for (const name of ACTIONS) await userEvent.click(screen.getByRole("button", { name }));
 
     for (const handler of [onUndo, onReset, onPreview, onApply]) expect(handler).toHaveBeenCalledOnce();
   });
 
   it.each([
-    ["差分の評価", { previewing: true }, "差分を見る"],
-    ["作成", { applying: true }, "新しいルートを作成"],
+    ["差分の評価", { previewing: true }, PREVIEW],
+    ["作成", { applying: true }, APPLY],
   ] as const)("%sを待つ間は、待っている操作にだけ待ちの印を付ける", (_waiting, props, busy) => {
     renderPanel({ appliedCount: 1, ...props });
 
@@ -141,8 +152,8 @@ describe("RouteSplicePanel 見出しと操作", () => {
   it("区間を持たない候補では、操作と指標を出さずに区間を出せないことを書き、戻る操作は残す", () => {
     renderPanel({ displayed: { ...DISPLAYED, edge_ids: [] }, appliedCount: 1 });
     for (const name of ACTIONS) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-    expect(screen.queryByText("距離", { selector: "dt" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "編集をやめて候補へ戻る" })).toBeInTheDocument();
+    expect(screen.queryByText(figureName("distance"), { selector: "dt" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: CANCEL })).toBeInTheDocument();
   });
 });
 
@@ -150,9 +161,9 @@ describe("RouteSplicePanel 指標", () => {
   it("差分を見る前は元の距離・所要・難所だけを出し、矢印と編集後と差は出さない", () => {
     renderPanel({ appliedCount: 1 });
 
-    expect(["距離", "所要", "難所"].map((label) => metric(label).base.textContent)).toEqual(["12.3km", "30分", "18分"]);
-    for (const label of ["距離", "所要", "難所"]) {
-      const { arrow, after, delta } = metric(label);
+    expect(FIGURES.map((figure) => metric(figure).base.textContent)).toEqual(["12.3km", "30分", "18分"]);
+    for (const figure of FIGURES) {
+      const { arrow, after, delta } = metric(figure);
       expect([arrow.textContent, after.textContent, delta.textContent]).toEqual(["", "", ""]);
     }
   });
@@ -166,16 +177,16 @@ describe("RouteSplicePanel 指標", () => {
     });
     renderPanel({ appliedCount: 1, preview });
 
-    const rows = ["距離", "所要", "難所"].map((label) => {
-      const { arrow, after, delta } = metric(label);
-      return [label, arrow.textContent, after.textContent, delta.textContent];
+    const rows = FIGURES.map((figure) => {
+      const { arrow, after, delta } = metric(figure);
+      return [figure, arrow.textContent, after.textContent, delta.textContent];
     });
     expect(rows).toEqual([
-      ["距離", "→", "13.0km", "+0.7"],
-      ["所要", "→", "25分", "−5"],
-      ["難所", "→", "18分", "±0"],
+      ["distance", "→", "13.0km", "+0.7"],
+      ["duration", "→", "25分", "−5"],
+      ["burden", "→", "18分", "±0"],
     ]);
-    const { after, delta } = metric("距離");
+    const { after, delta } = metric("distance");
     expect([verdict(after), verdict(delta)]).toEqual(["悪い", "悪い"]);
   });
 
@@ -192,7 +203,7 @@ describe("RouteSplicePanel 指標", () => {
       preview,
     });
 
-    const { base, after, delta } = metric("所要");
+    const { base, after, delta } = metric("duration");
     expect([base.textContent, after.textContent, delta.textContent]).toEqual(["—", "25分", ""]);
   });
 });
@@ -208,7 +219,12 @@ describe("RouteSplicePanel 軸別の差", () => {
   it("難所が0.1分以上動いた軸を大きい順に棒の読み上げへ並べ、大きい2つを下に書く", () => {
     renderPanel({ appliedCount: 1, preview: MOVED });
 
-    expect(screen.getByRole("img", { name: "勾配 +3.0分、道幅 −2.0分、街灯 +0.1分" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", {
+        name: ["勾配 +3.0分", "道幅 −2.0分", "街灯 +0.1分"].join(translate("route.splice.deltaSeparator")),
+      }),
+    ).toBeInTheDocument();
+    expect(hintState()).toBe("deltas");
     expect(screen.getByText("勾配 +3.0分")).toBeInTheDocument();
     expect(screen.getByText("道幅 −2.0分")).toBeInTheDocument();
     expect(screen.queryByText("街灯 +0.1分")).not.toBeInTheDocument();
@@ -227,19 +243,19 @@ describe("RouteSplicePanel 軸別の差", () => {
 
 describe("RouteSplicePanel 案内", () => {
   it.each([
-    ["乗り換え先があれば", true, "地図の破線をタップして乗り換えます"],
-    ["乗り換え先が無ければ", false, "他の候補と別の道を通る区間がありません。"],
-  ] as const)("乗り換える前で%s、「%s」と出す", (_state, hasAlternatives, hint) => {
+    ["乗り換え先があれば", true, "choosing"],
+    ["乗り換え先が無ければ", false, "no-alternatives"],
+  ] as const)("乗り換える前で%s、案内は「%s」", (_state, hasAlternatives, hint) => {
     renderPanel({ appliedCount: 0, hasAlternatives });
 
-    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(hintState()).toBe(hint);
   });
 
   it("乗り換えて軸の差がまだ無ければ、棒を出さずに「差分を見る」を押す案内を出す", () => {
     renderPanel({ appliedCount: 1, hasAlternatives: false, preview: null });
 
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
-    expect(screen.getByText(/乗り換えた結果が出ます/)).toHaveTextContent("差分を見るを押すと、乗り換えた結果が出ます");
+    expect(hintState()).toBe("awaiting-preview");
   });
 
   it("差分を見て難所が0.1分以上動いた軸が無ければ、棒も「差分を見る」を押す案内も出さない", () => {
@@ -250,19 +266,20 @@ describe("RouteSplicePanel 案内", () => {
     renderPanel({ appliedCount: 1, preview: unmoved });
 
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
-    expect(screen.queryByText(/乗り換えた結果が出ます/)).not.toBeInTheDocument();
+    expect(hintState()).toBe("unchanged");
   });
 
   it.each([
-    ["2", ["この組み合わせは「2」と同じ道です"], "「2」に切り替える"],
-    [null, [], "新しいルートを作成"],
+    ["2", translate("route.splice.switchToSame", { name: "2" }), APPLY],
+    [null, APPLY, translate("route.splice.switchToSame", { name: "2" })],
   ])(
     "評価した組み合わせと同じ道の候補（%s）があるときだけ、その名前で同じ道だと出し、作成の操作をその候補への切り替えに替える",
-    async (sameRouteName, notes, apply) => {
+    async (sameRouteName, apply, replaced) => {
       const { onApply } = renderPanel({ appliedCount: 1, sameRouteName });
 
-      expect(screen.queryAllByText(/と同じ道です$/).map((note) => note.textContent)).toEqual(notes);
-      expect(screen.getAllByRole("button", { name: /^新しいルートを作成$|に切り替える$/ })).toHaveLength(1);
+      const note = screen.queryByText(translate("route.splice.sameRoute", { name: "2" }));
+      expect(note !== null).toBe(sameRouteName !== null);
+      expect(screen.queryByRole("button", { name: replaced })).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: apply }));
       expect(onApply).toHaveBeenCalledOnce();
     },

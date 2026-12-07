@@ -13,6 +13,7 @@
 import { fireEvent, render, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { translate } from "@/i18n/config";
 import { makeRouteSegment } from "@/testing/routeFixtures";
 import type { RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
 import ProfileChart from "./ProfileChart";
@@ -105,12 +106,12 @@ describe("ProfileChart", () => {
     expect(slider).toHaveAttribute("aria-valuemin", "0");
     expect(slider).toHaveAttribute("aria-valuemax", "2");
     expect(slider).toHaveAttribute("aria-valuenow", "0");
-    expect(slider).toHaveAttribute("aria-valuetext", "0.0 km地点");
+    expect(slider).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "0.0" }));
     expect(slider?.querySelector("rect")).toBeNull();
 
     rerender(<Chart {...chartProps({ selected: selection(MISSING) })} />);
     expect(slider).toHaveAttribute("aria-valuenow", "1");
-    expect(slider).toHaveAttribute("aria-valuetext", "1.0 km地点");
+    expect(slider).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "1.0" }));
     expect(slider?.querySelector("rect")).toHaveAttribute("x", "500");
     expect(slider?.querySelector("rect")).toHaveAttribute("width", "500");
   });

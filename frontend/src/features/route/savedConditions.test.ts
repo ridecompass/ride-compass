@@ -12,6 +12,7 @@ import type { CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { EMPTY_CLIENT_CONFIG } from "@/lib/clientConfig";
 import { AVOIDANCE_LEVELS, avoidanceRow, clientConfigOf, roadClassCatalog } from "@/testing/clientConfig";
 import { TWO_COST_AXES } from "@/testing/costAxes";
+import { translate } from "@/i18n/config";
 
 import { describeConditions, suggestedConditionName, withSavedCondition, type SavedCondition } from "./savedConditions";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
@@ -67,11 +68,19 @@ const SHAPES = {
   destinationOnly: { loop: false, distanceTargeted: false, waypoints: [], destination: POINT },
 } satisfies Record<string, Partial<SavedCondition>>;
 
+const LOOP = translate("route.shape.loop");
+const DESTINATION = translate("route.shape.destination");
+const KM30 = translate("route.savedConditions.distance", { distance: "30" });
+const VIA1 = translate("route.savedConditions.waypoints", { count: "1" });
+const MAX3 = translate("route.savedConditions.maxRoutes", { count: "3" });
+const SEP = translate("common.listSeparator");
+const NONE = translate("route.savedConditions.none");
+
 describe("suggestedConditionName", () => {
   it.each([
-    ["戻る周回は距離（覚えている目的地は出さない）", SHAPES.loop, "周回 30km"],
-    ["経由地は地点の数", SHAPES.loopVia, "周回 30km 経由1地点"],
-    ["目的地だけ", SHAPES.destinationOnly, "目的地"],
+    ["戻る周回は距離（覚えている目的地は出さない）", SHAPES.loop, `${LOOP} ${KM30}`],
+    ["経由地は地点の数", SHAPES.loopVia, `${LOOP} ${KM30} ${VIA1}`],
+    ["目的地だけ", SHAPES.destinationOnly, DESTINATION],
   ])("%s", (_, conditions, expected) => {
     expect(suggestedConditionName({ ...ENTRY, ...conditions })).toBe(expected);
   });
@@ -92,9 +101,9 @@ describe("describeConditions", () => {
   });
 
   it.each([
-    ["戻る周回は距離と候補数", SHAPES.loop, "周回 30km・候補 3件"],
-    ["経由地は地点の数", SHAPES.loopVia, "周回 30km・経由1地点・候補 3件"],
-    ["目的地だけ", SHAPES.destinationOnly, "目的地・候補 3件"],
+    ["戻る周回は距離と候補数", SHAPES.loop, [`${LOOP} ${KM30}`, MAX3].join(SEP)],
+    ["経由地は地点の数", SHAPES.loopVia, [`${LOOP} ${KM30}`, VIA1, MAX3].join(SEP)],
+    ["目的地だけ", SHAPES.destinationOnly, [DESTINATION, MAX3].join(SEP)],
   ])("条件: %s", (_, conditions, expected) => {
     expect(describeConditions({ ...ENTRY, ...conditions }, CATALOG, COST_CATALOG).route).toBe(expected);
   });
@@ -115,10 +124,10 @@ describe("describeConditions", () => {
       "選んだ段と、選んでいない行の既定の段を、倍率の大きい段から並べる",
       { gravel: "exclude", private: "prefer" },
       CATALOG,
-      "×∞ 砂利／×2 未舗装／×0.5 私道",
+      ["×∞ 砂利", "×2 未舗装", "×0.5 私道"].join(translate("route.savedConditions.levelSeparator")),
     ],
-    ["通る行しか無ければ無いと出す", { unpaved: "pass", private: "pass" }, CATALOG, "なし"],
-    ["画面の設定が届く前は、行が分からないので無いと出す", { gravel: "exclude" }, EMPTY_CLIENT_CONFIG, "なし"],
+    ["通る行しか無ければ無いと出す", { unpaved: "pass", private: "pass" }, CATALOG, NONE],
+    ["画面の設定が届く前は、行が分からないので無いと出す", { gravel: "exclude" }, EMPTY_CLIENT_CONFIG, NONE],
   ] as const)("除外: %s", (_, roadAvoidance, catalog, expected) => {
     expect(describeConditions({ ...ENTRY, roadAvoidance }, catalog, COST_CATALOG).exclusions).toBe(expected);
   });

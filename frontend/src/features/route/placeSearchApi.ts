@@ -1,3 +1,4 @@
+import { translate } from "@/i18n/config";
 import { backendApi, getOptions, requestApi } from "@/lib/apiClient";
 import type { Coordinates, PlaceCandidate } from "@/types/route";
 
@@ -9,7 +10,7 @@ export async function searchPlaces(query: string, near: Coordinates): Promise<Pl
         params: { query: { q: query, latitude: near.latitude, longitude: near.longitude } },
         ...init,
       }),
-    getOptions({ category: "api:placeSearch", errorLabel: "地点の検索" }),
+    getOptions({ category: "api:placeSearch", errorLabel: translate("route.search.errorLabel") }),
   );
   return data.candidates;
 }
@@ -22,7 +23,7 @@ export async function areaAt(point: Coordinates): Promise<string | null> {
         params: { query: { latitude: point.latitude, longitude: point.longitude } },
         ...init,
       }),
-    getOptions({ category: "api:placeArea", errorLabel: "地点の辺り" }),
+    getOptions({ category: "api:placeArea", errorLabel: translate("route.search.areaErrorLabel") }),
   );
   return data.area;
 }

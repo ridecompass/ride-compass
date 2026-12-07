@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Fragment, useMemo } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
@@ -24,36 +25,38 @@ interface EditDifferenceProps {
  * ルート結果と同じ指標の差、変えた区間（元の何km〜何km）ごとの長さの差。差の色は、減ったら楽になった側の色。
  */
 export default function EditDifference({ originName, origin, edited, onShowOrigin }: EditDifferenceProps) {
+  const t = useTranslations("route.editDiff");
+  const tFigures = useTranslations("route.figures");
   // 2本の累積距離（数千点）とEdge id列の差を求めるので、ルートが変わったときだけ作り直す（グラフをなぞる間も描き直される）。
   const difference = useMemo(() => editDifference(origin, edited), [origin, edited]);
 
   return (
     <section
       className={cn(cardVariants({ variant: "muted" }), "flex flex-col gap-1 text-[length:var(--font-size-md)]")}
-      aria-label="元との違い"
+      aria-label={t("title")}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <h3 className={cn(textVariants({ variant: "heading" }), "font-semibold whitespace-nowrap")}>元との違い</h3>
-        <Button size="panelIcon" aria-label="元を見る" onClick={onShowOrigin} usage="元にしたルートへ切り替えます。">
+        <h3 className={cn(textVariants({ variant: "heading" }), "font-semibold whitespace-nowrap")}>{t("title")}</h3>
+        <Button size="panelIcon" aria-label={t("showOrigin")} onClick={onShowOrigin} usage={t("showOriginUsage")}>
           <ShowOriginIcon />
         </Button>
       </div>
       <p className={cn(textVariants({ variant: "hint" }), "m-0")}>
         {/* 狭い幅では「から」の前で折り返す（数と単位の間で切れると読めない）。 */}
         <span className="whitespace-nowrap">
-          元: {originName} {origin.distance_km.toFixed(1)}km
+          {t("origin", { name: originName, distance: origin.distance_km.toFixed(1) })}
         </span>{" "}
-        <span className="whitespace-nowrap">
+        <span className="whitespace-nowrap" data-state={difference.stretches === null ? "unmatched" : "matched"}>
           {/* 対応づけられないときに数を出すと、変えたのに「0区間」と読める。 */}
           {difference.stretches === null
-            ? "[変えた区間を特定できません]"
-            : `から${difference.stretches.length}区間を変更`}
+            ? t("unknownStretches")
+            : t("changedStretches", { count: String(difference.stretches.length) })}
         </span>
       </p>
       <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-0.5">
         {difference.metrics.map((metric) => (
-          <Fragment key={metric.label}>
-            <dt className={textVariants({ variant: "note" })}>{metric.label}</dt>
+          <Fragment key={metric.figure}>
+            <dt className={textVariants({ variant: "note" })}>{tFigures(metric.figure)}</dt>
             <dd className={cn("m-0 text-right font-bold tabular-nums", DELTA_TONE_CLASS)} {...deltaTone(metric)}>
               {metric.delta === null ? "—" : `${formatDelta(metric.delta, metric.digits)}${metric.unit}`}
             </dd>
@@ -64,9 +67,7 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
         <ul className={cn(textVariants({ variant: "hint" }), "m-0 flex list-none flex-col gap-0.5 p-0")}>
           {difference.stretches.map((stretch) => (
             <li className="flex justify-between gap-2 whitespace-nowrap tabular-nums" key={stretch.startKm}>
-              <span>
-                {stretch.startKm.toFixed(1)}〜{stretch.endKm.toFixed(1)}km
-              </span>
+              <span>{t("stretchRange", { start: stretch.startKm.toFixed(1), end: stretch.endKm.toFixed(1) })}</span>
               <span>{formatDelta(stretch.lengthDiffKm, 1)}km</span>
             </li>
           ))}

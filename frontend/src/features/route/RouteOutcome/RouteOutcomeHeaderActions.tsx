@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
@@ -20,6 +21,7 @@ interface RouteOutcomeHeaderActionsProps {
  * なり、相手の候補が選べない）。
  */
 export default function RouteOutcomeHeaderActions({ planner, onRide }: RouteOutcomeHeaderActionsProps) {
+  const t = useTranslations("route.outcome");
   const { results, splice } = planner;
   // 「候補を全消去」を押したか。確認の窓で「消す」を押すまで消さない。
   const [confirmingClear, setConfirmingClear] = useState(false);
@@ -37,24 +39,24 @@ export default function RouteOutcomeHeaderActions({ planner, onRide }: RouteOutc
       <Button
         size="panelIcon"
         onClick={() => setConfirmingClear(true)}
-        aria-label="候補を全消去"
+        aria-label={t("clear")}
         aria-haspopup="dialog"
         aria-expanded={confirmingClear}
-        usage="作った候補をすべて消します。地図に置いた地点は残ります。"
+        usage={t("clearUsage")}
       >
         <ClearRoutesIcon size={18} />
       </Button>
       <ConfirmDialog
         open={confirmingClear}
-        title="候補をすべて消します"
-        confirmLabel="消す"
+        title={t("clearTitle")}
+        confirmLabel={t("clearConfirm")}
         onCancel={() => setConfirmingClear(false)}
         onConfirm={() => {
           setConfirmingClear(false);
           planner.clear();
         }}
       >
-        消した候補は元に戻せません。地図に置いた地点は残ります。
+        {t("clearWarning")}
       </ConfirmDialog>
     </>
   );

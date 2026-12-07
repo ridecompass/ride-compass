@@ -12,9 +12,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import UsageTooltip, { LONG_PRESS_MS } from "@/components/UsageGuide/UsageTooltip";
+import { translate } from "@/i18n/config";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import GenerateRouteActions from "./GenerateRouteActions";
 
+const CHOOSE_COUNT = { name: translate("route.generate.chooseCount") };
+const PROGRESS = translate("route.generation.running", { seconds: "3" });
 const IDLE = { conditionsDirty: false, running: false, progressLabel: "", submit: () => Promise.resolve() };
 
 describe("候補数", () => {
@@ -28,19 +31,21 @@ describe("候補数", () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "候補数（8件）" }));
-    const menu = within(screen.getByRole("dialog", { name: "候補数を選ぶ" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("route.generate.countWithValue", { count: "8" }) }),
+    );
+    const menu = within(screen.getByRole("dialog", CHOOSE_COUNT));
     const { min_routes: min, max_routes: max } = routeGenerateConfig;
     expect(menu.getAllByRole("radio").map((count) => count.textContent)).toEqual(
       Array.from({ length: max - min + 1 }, (_, i) => String(min + i)),
     );
     const chosen = menu.getByRole("radio", { checked: true });
-    expect(chosen).toHaveAccessibleName("8件");
+    expect(chosen).toHaveAccessibleName(translate("route.generate.countValue", { count: "8" }));
     expect(chosen).toHaveFocus();
-    await userEvent.click(menu.getByRole("radio", { name: "12件" }));
+    await userEvent.click(menu.getByRole("radio", { name: translate("route.generate.countValue", { count: "12" }) }));
 
     expect(setMaxRoutesInput).toHaveBeenCalledExactlyOnceWith("12");
-    expect(screen.queryByRole("dialog", { name: "候補数を選ぶ" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", CHOOSE_COUNT)).not.toBeInTheDocument();
   });
 });
 
@@ -58,21 +63,21 @@ describe("生成", () => {
     render(
       <>
         <GenerateRouteActions
-          generation={{ conditionsDirty: false, running: true, progressLabel: "生成中...(3秒経過)", submit }}
+          generation={{ conditionsDirty: false, running: true, progressLabel: PROGRESS, submit }}
           routeCount={{ maxRoutesInput: "8", setMaxRoutesInput: () => {} }}
           labeled
         />
         <UsageTooltip />
       </>,
     );
-    const button = screen.getByRole("button", { name: "生成中...(3秒経過)" });
-    expect(button).toHaveTextContent("生成");
+    const button = screen.getByRole("button", { name: PROGRESS });
+    expect(button).toHaveTextContent(translate("route.generate.short"));
 
     fireEvent.pointerDown(button, { pointerType: "touch", button: 0, clientX: 10, clientY: 10 });
     act(() => {
       vi.advanceTimersByTime(LONG_PRESS_MS);
     });
-    expect(screen.getByRole("tooltip")).toHaveTextContent("生成中...(3秒経過)");
+    expect(screen.getByRole("tooltip")).toHaveTextContent(PROGRESS);
     fireEvent.pointerUp(button, { pointerType: "touch", button: 0 });
     fireEvent.click(button);
     expect(submit).not.toHaveBeenCalled();

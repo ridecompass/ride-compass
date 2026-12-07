@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback } from "react";
 
 import { useStoredState } from "@/hooks/useStoredState";
@@ -10,7 +11,8 @@ export const SAVED_PLACES_STORAGE_KEY = "ridecompass:saved-places";
 
 /** 保存した地点の一覧と、保存・削除。 */
 export function useSavedPlaces() {
-  const [places, setPlaces] = useStoredState<SavedPlace[]>(SAVED_PLACES_STORAGE_KEY, "保存した地点", []);
+  const t = useTranslations("route.savedPlaces");
+  const [places, setPlaces] = useStoredState<SavedPlace[]>(SAVED_PLACES_STORAGE_KEY, t("storedName"), []);
 
   const save = useCallback((place: SavedPlace) => setPlaces((prev) => withSavedPlace(prev, place)), [setPlaces]);
 

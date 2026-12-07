@@ -36,6 +36,7 @@ import {
 } from "@/testing/homePage";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { makeGenerationConditions, makeRouteSegment } from "@/testing/routeFixtures";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -51,15 +52,17 @@ describe("地図で扱えること", () => {
     await selectDestination(user);
     clickMap(DESTINATION);
     expect(marksAt(DESTINATION)).toEqual([expect.objectContaining({ draggable: true })]);
-    expect(screen.getByRole("button", { name: "目的地を消す" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: translate("route.pointList.remove", { title: "目的地" }) }),
+    ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "＋ 経由地" }));
-    await user.click(screen.getByRole("tab", { name: "難所" }));
+    await user.click(screen.getByRole("button", { name: translate("route.pointList.addWaypoint") }));
+    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
     expect(marksAt(DESTINATION)).toEqual([expect.objectContaining({ draggable: false })]);
 
-    await user.click(screen.getByRole("tab", { name: "基本" }));
+    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.generate") }));
     await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
     expect(screen.queryByRole("button", { name: "ルート設定" })).toBeNull();
     clickMap(ELSEWHERE);
@@ -97,17 +100,17 @@ describe("地図で扱えること", () => {
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
 
     clickSegment(drawnSegment, HERE);
-    expect(screen.getByRole("group", { name: "区間の小窓の上の帯" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
     clickMap(ELSEWHERE);
 
     await user.click(screen.getByRole("button", { name: "出発地 現在地" }));
     await user.keyboard("{Escape}");
     clickSegment(drawnSegment, HERE);
-    expect(screen.queryByRole("group", { name: "区間の小窓の上の帯" })).toBeNull();
+    expect(screen.queryByRole("group", { name: translate("route.segment.header") })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
     clickSegment(drawnSegment, HERE);
-    expect(screen.getByRole("group", { name: "区間の小窓の上の帯" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
   });
 
   it("区間を選んでいる間は、地図にその区間の範囲の縁取りを出し、外すと消す。地図で区間を押すと、縁取りは候補の区間の道なりの形になる（地図の区間の線は形の外の中身を持たない）", async () => {
@@ -164,13 +167,13 @@ describe("地図で扱えること", () => {
 
     // 「ルート結果」で選んだ区間は、「ルート設定」の見るだけのタブへ移ると小窓に出ず、戻っても選ばれていない。
     clickSegment(drawnSegment, HERE);
-    await user.click(screen.getByRole("tab", { name: "難所" }));
-    expect(screen.queryByRole("group", { name: "区間の小窓の上の帯" })).toBeNull();
+    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
+    expect(screen.queryByRole("group", { name: translate("route.segment.header") })).toBeNull();
     await user.click(candidateTabs()[0]);
     expect(selectedSectionOnMap()).toEqual([]);
 
     // 見るだけのタブで開いた点の小窓は、「ルート結果」へ移ると消える。
-    await user.click(screen.getByRole("tab", { name: "難所" }));
+    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     clickMap(DESTINATION, [shop]);
     expect(await screen.findByRole("link", { name: "角の店" })).toBeInTheDocument();
     await user.click(candidateTabs()[0]);
@@ -179,7 +182,7 @@ describe("地図で扱えること", () => {
     // 閉じるだけなら、「ルート結果」で選んだ区間を地図の小窓で読める。
     clickSegment(drawnSegment, HERE);
     await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
-    expect(screen.getByRole("group", { name: "区間の小窓の上の帯" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
   });
 });
 
