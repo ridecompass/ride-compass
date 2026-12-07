@@ -444,24 +444,24 @@ def test_shortest_path_stays_exact_while_the_queue_grows():
     assert path == [states["OH"], states["HL0"], states["L0G"]]
 
 
-# --- cost_lower_bounds_to・bounds_through_landmark ---
+# --- cost_lower_bounds_to ---
 
 
 def _bound_to_goal(lazy, cost, goal):
-    return routing.cost_lower_bounds_to(lazy.graph.edge_from, lazy.graph.edge_to, cost, lazy.node_count, goal)
-
-
-def _bound_through_corner(lazy, cost, goal):
-    """行き先と別の目印（格子の隅）への・からの下界の三角不等式。"""
-    landmark = lazy.node_id_to_index["n0_4"]
-    return routing.bounds_through_landmark(
-        routing.cost_lower_bounds_to(lazy.graph.edge_from, lazy.graph.edge_to, cost, lazy.node_count, landmark),
-        routing.cost_lower_bounds_from(lazy.graph.edge_from, lazy.graph.edge_to, cost, lazy.node_count, landmark),
-        goal,
+    return routing.cost_lower_bounds_to(
+        routing.relaxed_graph(lazy.graph.edge_from, lazy.graph.edge_to, cost, lazy.node_count), goal,
     )
 
 
-LOWER_BOUNDS = pytest.mark.parametrize("lower_bound", [_bound_to_goal, _bound_through_corner], ids=["行き先から", "目印から"])
+def _bound_stopped_at_start(lazy, cost, goal):
+    """探索の出発（格子の隅 n0_0）を確定した所で打ち切った下界。"""
+    return routing.cost_lower_bounds_to(
+        routing.relaxed_graph(lazy.graph.edge_from, lazy.graph.edge_to, cost, lazy.node_count), goal,
+        lazy.node_id_to_index["n0_0"],
+    )
+
+
+LOWER_BOUNDS = pytest.mark.parametrize("lower_bound", [_bound_to_goal, _bound_stopped_at_start], ids=["全体", "出発で打ち切り"])
 
 
 @LOWER_BOUNDS

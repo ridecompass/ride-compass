@@ -106,7 +106,6 @@ from app.services.road_graph_context import (
     forward_search,
     path_km,
     cost_lower_bound_to,
-    heuristic_via_landmark,
     lazy_index_of,
     last_step,
     LastStep,
@@ -694,17 +693,20 @@ class RoadGraphEngine:
         ridden = [*fixed.edges, *data.outbound_edge_indices]
 
         trace_started = start_timer()
-        # 2つ目の中継点があれば、中継点からそこまでも走った道を避けて探す。行き先が候補ごとに違うので、下界は全候補で同じ終点を
-        # 目印にした三角不等式から求める（終点への下界は帰りの探索と同じもの）。真ん中も帰りレグで評価する。
+        # 2つ目の中継点があれば、中継点からそこまでも走った道を避けて探す。直線距離からの下界では広く探すので、2つ目の中継点への
+        # 締まった下界を、中継点から届く所まで候補ごとに求めて探す。真ん中も帰りレグで評価する。
         middle: list[int] = []
         second_node = data.second_node
         if second_node is not None:
+            bound_started = start_timer()
+            middle_bound = await asyncio.to_thread(cost_lower_bound_to, context, leg_index + 1, second_node, start=data.node)
+            add_elapsed_ms(context.trace_steps_ms, "pair_bound", bound_started)
             middle_started = start_timer()
             found = await asyncio.to_thread(
                 lambda: forward_search(
                     context, leg_index + 1, data.node, last_step([*fixed.segments, data.outbound_edge_indices]),
                     traveled=traveled_columns(context, ridden),
-                ).shortest_path(context, second_node, heuristic_via_landmark(context, leg_index + 1, fixed.end_node, second_node))
+                ).shortest_path(context, second_node, middle_bound)
             )
             add_elapsed_ms(context.trace_steps_ms, "pair_middle", middle_started)
             if not found:

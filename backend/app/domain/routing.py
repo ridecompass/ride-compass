@@ -22,6 +22,7 @@ Road Graphのトポロジーと、既に計算済みのEdge Costのみ。
 import logging
 import math
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 import numpy as np
 from numba import njit
@@ -551,71 +552,63 @@ def turn_expanded_shortest_path(
     return walk_from_source(predecessor, goal_state)
 
 
-def cost_lower_bounds_to(
-    edge_from: np.ndarray, edge_to: np.ndarray, edge_cost: np.ndarray, node_count: int, goal_node_index: int,
-) -> np.ndarray:
-    """Nodeごとの`goal_node_index`までの費用の下界（秒）。到達できないNodeはinf。
+class RelaxedGraph(NamedTuple):
+    """下界を求める緩めた道路網（`relaxed_graph`）。Nodeごとの入ってくる区間（`indptr`の範囲）の始点`tail`と重み`weight`。"""
 
-    `edge_cost`（1次元か`(時刻ビン, 区間)`）の区間ごとのビンの最小を重みにし、曲がる所の費用と禁止を除いた道路網で、
-    終点から後ろ向きにNodeのDijkstraを回す。遷移の費用は0以上で、禁止を除くと通れる経路が増えるだけなので、どの時刻に
-    通っても真の費用を上回らない。さらに区間`u→v`について下界(u) ≤ 区間の最小の費用＋下界(v)が成り立つ（一貫する）ので、
-    `turn_expanded_shortest_path`の`node_heuristic`に渡すと、状態を開き直さない探索のままで最小の経路を返す。
-    """
-    return _relaxed_node_dijkstra(edge_to, edge_from, edge_cost, node_count, goal_node_index)
+    indptr: np.ndarray
+    tail: np.ndarray
+    weight: np.ndarray
 
 
-def cost_lower_bounds_from(
-    edge_from: np.ndarray, edge_to: np.ndarray, edge_cost: np.ndarray, node_count: int, start_node_index: int,
-) -> np.ndarray:
-    """Nodeごとの`start_node_index`からの費用の下界（秒）。到達できないNodeはinf。`cost_lower_bounds_to`と同じ道路網を
-    前向きにたどる。"""
-    return _relaxed_node_dijkstra(edge_from, edge_to, edge_cost, node_count, start_node_index)
-
-
-def bounds_through_landmark(to_landmark: np.ndarray, from_landmark: np.ndarray, goal_node_index: int) -> np.ndarray:
-    """Nodeごとの`goal_node_index`までの費用の下界（秒）を、目印のNodeへの下界`to_landmark`と目印からの下界`from_landmark`
-    （`cost_lower_bounds_to`・`cost_lower_bounds_from`で、同じ費用から作ったもの）の三角不等式で求める。
-
-    下界を作る道路網の最短の費用を d とすると、d(n, 目印) ≤ d(n, 行き先) + d(行き先, 目印) と d(目印, 行き先) ≤ d(目印, n) + d(n, 行き先)
-    から、d(n, 行き先) はどちらの差も下回らない。どちらの差も一貫するので、大きい方を`turn_expanded_shortest_path`の
-    `node_heuristic`に渡せる。目印へ着けないNode（inf）は行き先へも着けない（着ければ行き先を経て目印へ着く）。
-    差が求まらないNode（inf同士）は0にする。
-    """
-    with np.errstate(invalid="ignore"):
-        bound = np.maximum(to_landmark - to_landmark[goal_node_index], from_landmark[goal_node_index] - from_landmark)
-    return np.where(np.isnan(bound), 0.0, np.maximum(bound, 0.0))
-
-
-def _relaxed_node_dijkstra(
-    head: np.ndarray, tail: np.ndarray, edge_cost: np.ndarray, node_count: int, source: int,
-) -> np.ndarray:
-    """区間ごとのビンの最小の費用で、`source`から区間を`head`→`tail`の向きにたどるNodeのDijkstra（曲がる所の費用と禁止を除く）。"""
+def relaxed_graph(edge_from: np.ndarray, edge_to: np.ndarray, edge_cost: np.ndarray, node_count: int) -> RelaxedGraph:
+    """`edge_cost`（1次元か`(時刻ビン, 区間)`）の区間ごとのビンの最小を重みにし、曲がる所の費用と禁止を除いた道路網を、
+    行き先から後ろ向きにたどれる形で組む。行き先に依らないので、同じ費用で何か所へ下界を求めても1回だけ組む。"""
     # 探索と同じ丸めの費用から作る——丸める前の値で作ると、丸めで下がった区間の分だけ下界が探索の費用を超えうる。
     cheapest = np.asarray(edge_cost, dtype=EDGE_VALUE_DTYPE)
     if cheapest.ndim == 2:
         cheapest = cheapest.min(axis=0)
-    order = np.argsort(head, kind="stable")
+    order = np.argsort(edge_to, kind="stable")
     indptr = np.zeros(node_count + 1, dtype=np.int64)
-    np.cumsum(np.bincount(head, minlength=node_count), out=indptr[1:])
-    return _node_dijkstra(indptr, kernel_array(tail[order], np.int64), kernel_array(cheapest[order], np.float64), int(source))
+    np.cumsum(np.bincount(edge_to, minlength=node_count), out=indptr[1:])
+    return RelaxedGraph(indptr, kernel_array(edge_from[order], np.int64), kernel_array(cheapest[order], np.float64))
+
+
+def cost_lower_bounds_to(graph: RelaxedGraph, goal_node_index: int, stop_node_index: int = -1) -> np.ndarray:
+    """Nodeごとの`goal_node_index`までの費用の下界（秒）。到達できないNodeはinf。
+
+    緩めた道路網（`relaxed_graph`）を終点から後ろ向きにたどるNodeのDijkstra。遷移の費用は0以上で、禁止を除くと通れる経路が
+    増えるだけなので、どの時刻に通っても真の費用を上回らない。さらに区間`u→v`について下界(u) ≤ 区間の最小の費用＋下界(v)が
+    成り立つ（一貫する）ので、`turn_expanded_shortest_path`の`node_heuristic`に渡すと、状態を開き直さない探索のままで
+    最小の経路を返す。
+
+    `stop_node_index`（探索の出発のNode）を渡すと、そこを確定した所で打ち切り、確定していないNodeを打ち切った所の値 B に
+    する。確定していないNodeの最短は B 以上なので下界のままで、確定したNode（値は B 以下）との区間でも一貫は崩れない。
+    出発から行き先への探索が開くのは、ほぼ下界が B より小さい所なので、道路網の全体をたどらずに済む。
+    """
+    return _backward_node_dijkstra(graph.indptr, graph.tail, graph.weight, int(goal_node_index), int(stop_node_index))
 
 
 @njit(cache=True, nogil=True)
-def _node_dijkstra(indptr: np.ndarray, neighbor: np.ndarray, weight: np.ndarray, source: int) -> np.ndarray:
-    """`source`から、Nodeごとの区間（`indptr`の範囲、向かう先`neighbor`・重み`weight`）をたどるDijkstra。"""
+def _backward_node_dijkstra(indptr: np.ndarray, tail: np.ndarray, weight: np.ndarray, goal: int, stop: int) -> np.ndarray:
+    """終点`goal`から入ってくる区間（Nodeごとに`indptr`の範囲、始点`tail`・重み`weight`）を逆にたどるDijkstra。`stop`
+    （0以上）を確定したら打ち切り、確定していないNodeをその値にする。"""
     best = np.full(indptr.shape[0] - 1, np.inf)
-    best[source] = 0.0
+    settled = np.zeros(indptr.shape[0] - 1, dtype=np.bool_)
+    best[goal] = 0.0
     heap = empty_heap(HEAP_INITIAL_SLACK, False)
-    heap, size = heap_push(heap, 0, 0.0, source)
+    heap, size = heap_push(heap, 0, 0.0, goal)
     while size > 0:
         g, node, size = heap_pop(heap, size)
         if g > best[node]:
             continue
+        settled[node] = True
+        if node == stop:
+            return np.where(settled, best, g)
         for entry in range(indptr[node], indptr[node + 1]):
             cost = weight[entry]
             if not np.isfinite(cost):
                 continue
-            nxt = neighbor[entry]
+            nxt = tail[entry]
             next_g = g + cost
             if next_g < best[nxt]:
                 best[nxt] = next_g
