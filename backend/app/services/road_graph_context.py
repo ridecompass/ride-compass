@@ -102,6 +102,9 @@ class RoadGraphContext:
     # 評価（`road_graph_candidates.py: evaluate_routes`と候補単位へのまとめ）の段ごとの所要時間（段の名前→ミリ秒、
     # 候補をまたいだ和）。生成器が評価の時間と一緒にログの行へ出す。
     evaluate_steps_ms: dict[str, int] = field(default_factory=dict)
+    # 周回の候補をたどる探索（`road_graph_engine.py: RoadGraphEngine.trace_loop_from_turnaround`）の段ごとの所要時間（段の名前→
+    # ミリ秒、候補をまたいだ和）。中継点1つの帰り・中継点どうし・中継点2つの帰りに分ける。生成器がたどる段の時間と一緒にログの行へ出す。
+    trace_steps_ms: dict[str, int] = field(default_factory=dict)
     # 交通規制の判定の鍵（`RegulationJudgement.key`）→ 通らない禁止の曲がりの遷移の位置。同じ判定のレグで使い回す。
     turn_transitions: dict[bytes, np.ndarray] = field(default_factory=dict)
 

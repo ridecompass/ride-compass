@@ -26,7 +26,7 @@ from datetime import datetime
 
 import numpy as np
 
-from app.domain.stopwatch import elapsed_ms, start_timer, steps_note
+from app.domain.stopwatch import add_elapsed_ms, elapsed_ms, start_timer, steps_note
 from app.domain.time_zone import as_series_time
 from app.domain.model_settings import ModelSettings
 from app.domain.tuning import SNAP_CORRECTION_ID
@@ -699,18 +699,21 @@ class RoadGraphEngine:
         middle: list[int] = []
         second_node = data.second_node
         if second_node is not None:
+            middle_started = start_timer()
             found = await asyncio.to_thread(
                 lambda: forward_search(
                     context, leg_index + 1, data.node, last_step([*fixed.segments, data.outbound_edge_indices]),
                     traveled=traveled_columns(context, ridden),
                 ).shortest_path(context, second_node, heuristic_via_landmark(context, leg_index + 1, fixed.end_node, second_node))
             )
+            add_elapsed_ms(context.trace_steps_ms, "pair_middle", middle_started)
             if not found:
                 raise RoutingError(f"turnaround bearing={turnaround.bearing}: no path between the relays")
             middle = found
             ridden = [*ridden, *middle]
         penalized_columns = traveled_columns(context, ridden)
         # 帰りレグ（`select_loop_turnarounds`が合成済み）で探す。
+        return_started = start_timer()
         return_edge_index_list = await asyncio.to_thread(
             lambda: forward_search(
                 context, leg_index + 1, data.node if second_node is None else second_node,
@@ -718,6 +721,7 @@ class RoadGraphEngine:
                 traveled=penalized_columns,
             ).shortest_path(context, fixed.end_node, cost_lower_bound_to(context, leg_index + 1, fixed.end_node))
         )
+        add_elapsed_ms(context.trace_steps_ms, "single_return" if second_node is None else "pair_return", return_started)
         trace_wall_ms = elapsed_ms(trace_started)
         if return_edge_index_list is None:
             raise RoutingError(f"turnaround bearing={turnaround.bearing}: no return path found")

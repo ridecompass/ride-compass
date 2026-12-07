@@ -10,8 +10,8 @@
 
 エンジンの代役は、各メソッドを`RoadGraphEngine`の同名メソッドの署名へ当ててから呼ぶ（`bound`）。応答を返すだけで、呼ばれ方を記録しない。
 代役が返す探索結果・経路は本物の型（`TracedLoop`・`LoopTurnaround`・`EvaluatedRoute`・`FixedLegs`・`ResolvedEnd`）で作る。
-探索の文脈（`context`）は戦略層にとって中身を読まない値で、読むのは評価の段ごとの所要時間（`evaluate_steps_ms`）だけの
-ため、その属性だけを持つ器で渡す。
+探索の文脈（`context`）は戦略層にとって中身を読まない値で、読むのは評価とたどる段の段ごとの所要時間（`evaluate_steps_ms`・
+`trace_steps_ms`）だけのため、その属性だけを持つ器で渡す。
 """
 
 import logging
@@ -87,7 +87,7 @@ class FakeEngine:
                  fixed_error=None, via=(), fastest=None, build_error=None, drop_evaluated=False, closes=None):
         self.settings = ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes())
         self.routes = routes or {}
-        self.context = SimpleNamespace(evaluate_steps_ms={}) if context is ... else context
+        self.context = SimpleNamespace(evaluate_steps_ms={}, trace_steps_ms={}) if context is ... else context
         self.prepare_error = prepare_error
         self.turnarounds = list(turnarounds)
         self.similar = set(similar)

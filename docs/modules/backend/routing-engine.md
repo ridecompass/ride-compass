@@ -202,7 +202,7 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）の1つ
 （`domain/route_search.py: retrace_penalized`、禁止ではない）を置いた写しで木・帰りを探す。前段の区間どうしは避けずに素直な道で結ぶ
 （遠回りすると置いた点の間が利用者の思う道でなくなる）。距離ありでも置いた点は型が運び、生成の入口`generate_loops`の`points`で渡る。
 1回の生成は、段ごとの所要時間（`prepare_ms`・`fixed_ms`・`finish_ms`・`evaluate_ms`・`total_ms`。評価の中は
-向きの選び・区間の組み立て・ビン・まとめ・区間の形の後付けに分けて`evaluate_ms`の後ろの括弧に並ぶ。`road_graph_context.py: RoadGraphContext.evaluate_steps_ms`）と戦略の中間結果の
+向きの選び・区間の組み立て・ビン・まとめ・区間の形の後付けに分けて`evaluate_ms`の後ろの括弧に並ぶ。`road_graph_context.py: RoadGraphContext.evaluate_steps_ms`。距離ありの周回の候補をたどる段`trace_ms`の中は、中継点1つの帰り・中継点どうし・中継点2つの帰りの探索に分けて後ろの括弧に並ぶ。`road_graph_context.py: RoadGraphContext.trace_steps_ms`）と戦略の中間結果の
 減り方、候補ごとの周回の形の測り（同じ道を2度目に走る距離の割合`repeated`・出発地から一番遠い所の直線距離÷全長`reach`・囲む面積÷全長²`enclosed`。`domain/loop_routing.py: loop_shape`）を持つ1行で残り、候補が0件ならWARNINGになる。
 
 候補の形は費用（所要時間と代償の秒。利用者のつまみと倍率で変わる）で決まる（フロンティア方式）:
