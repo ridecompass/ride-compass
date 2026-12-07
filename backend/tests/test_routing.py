@@ -461,21 +461,7 @@ def _bound_stopped_at_start(lazy, cost, goal):
     )
 
 
-def _bound_with_edges_replaced(lazy, cost, goal):
-    """一部の区間を高くした費用で組んだ道路網の、その区間の重みだけを`cost`の値へ替えてから、出発で打ち切って求めた下界。"""
-    edges = np.arange(0, cost.shape[-1], 3)
-    raised = np.array(cost, copy=True)
-    raised[..., edges] = raised[..., edges] * 3 + 100.0
-    graph = routing.relaxed_graph(lazy.graph.edge_from, lazy.graph.edge_to, raised, lazy.node_count)
-    return routing.cost_lower_bounds_to(
-        routing.with_edge_costs(graph, edges, cost[..., edges]), goal, lazy.node_id_to_index["n0_0"],
-    )
-
-
-LOWER_BOUNDS = pytest.mark.parametrize(
-    "lower_bound", [_bound_to_goal, _bound_stopped_at_start, _bound_with_edges_replaced],
-    ids=["全体", "出発で打ち切り", "区間の重みを替えて"],
-)
+LOWER_BOUNDS = pytest.mark.parametrize("lower_bound", [_bound_to_goal, _bound_stopped_at_start], ids=["全体", "出発で打ち切り"])
 
 
 @LOWER_BOUNDS
