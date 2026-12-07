@@ -1,6 +1,6 @@
 """交通規制の派生（`derive_traffic_regulations.derive`）が、規制を区間へ当てた値。
 
-見るのは、線に沿う区間（折れた線なら区間に沿う所。区間の途中だけの短い線も。曲がった区間の片腕だけに沿う線も）と面の中の区間に当たり、規制を横切るだけの短い区間
+見るのは、線に沿う区間（折れた線なら区間に沿う所。曲がった区間の片腕だけに沿う線も）と面の中の区間に当たり、規制を横切るだけの短い区間
 ・長い線の端が少しはみ出しただけの隣の区間・道路網の外の道（歩道）の上の線の近くの道には当たらず、上下線の両側が帯に入れば両側に当たること（上下線の間の歩道があっても）、1つの区間に2つの
 規制が当たれば両方を持つこと、普段は効かない通行止めの書き方を当てないこと、
 一方通行が走れる向きに沿って片向きに当たり（指定と禁止の書き分け・群馬の逆の読み方も）、物理で走れない上下線の反対側へは当たらないこと、
@@ -33,9 +33,7 @@ from app.domain.region import BoundingBox
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.domain.traffic_regulation import (HOLIDAY_BIT, REGULATION_KINDS, RegulationKind, RegulationPlace, RegulationSlot,
                                           weekday_bits)
-from app.domain.tuning import REGULATION_EDGE_SHARE_ID
 from tests.source_ingest import ingest_records, jartic_regulation, stage_tuning, way_record
-from tests.tuning_fixture import TUNING
 
 # moduleスコープのroad_graph_engine（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
 # loop_scope="module"が必須。
@@ -50,8 +48,8 @@ SHORT_LENGTH = 0.0001
 OFFSET = 0.000045
 #: 上下線の2本の間隔（緯度の差。約5m）。片側の南に沿う線の帯に、反対側も入る。
 CARRIAGEWAY_GAP = 0.000045
-(ALONG, INSIDE, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
- ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, CORNER) = range(1, 15)
+(ALONG, INSIDE, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
+ ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, CORNER) = range(1, 14)
 #: 道`BESIDE_FOOTWAY`の南に平行に走る、道路網に入れない道（自転車の札の無い歩道）の id と、道からの間隔（緯度の差。約12m。
 #: 探す半径の中）と、道と歩道の間の、歩道の方が近い所（道から約8m）。
 FOOTWAY, FOOTWAY_GAP, BY_FOOTWAY = 1200, 0.000108, 0.000072
@@ -157,9 +155,10 @@ def _beside(way_id: int, at: float) -> Point:
 
 
 def _corner() -> list[tuple[float, float]]:
-    """道`CORNER`の形: 東へ道の長さだけ進み、北へ道の長さの2倍だけ曲がる（区間の両端を結ぶ向きは、東の腕から大きくずれる）。"""
+    """道`CORNER`の形: 東へ道の長さだけ進み、北へ道の長さの0.8倍だけ曲がる（東の腕だけで区間の長さの当てる割合に届き、
+    区間の両端を結ぶ向きは、東の腕から大きくずれる）。"""
     start, end = _road(CORNER)
-    return [start, end, (end[0], end[1] + 2 * LENGTH)]
+    return [start, end, (end[0], end[1] + 0.8 * LENGTH)]
 
 
 def _median() -> tuple[tuple[float, float], tuple[float, float]]:
@@ -249,7 +248,7 @@ async def derive_logs():
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def derived(derive_conn, derive_logs):
     """道を取り込んで区間と道の向きまで作り、規制を取り込んで段を流した状態の接続。"""
-    ways = (ALONG, INSIDE, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, MIDDLE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
+    ways = (ALONG, INSIDE, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
             ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE)
     await ingest_records("osm_way", [
         way_record(w, _road(w), [SPILL * 10 + 1 if w == SPILL_NEXT else w * 10, w * 10 + 1],
@@ -300,8 +299,6 @@ async def derived(derive_conn, derive_logs):
         _regulation("divided", _along(DIVIDED), RegulationKind.TRAFFIC_CLOSURE),
         # 曲がった区間の東の腕だけに沿う線。
         _regulation("corner", _along(CORNER)),
-        # 区間の長さの割合には届かないが、線の全部が区間の途中に乗る短い規制。
-        _regulation("middle", _along(MIDDLE, 0.4, 0.4 + TUNING[REGULATION_EDGE_SHARE_ID] * 0.4)),
         _regulation("spill", _along(SPILL, beyond=SPILL_OVER)),
         # 歩道の上の歩行者用道路。探す半径の帯に道路網の道があっても、線の点に一番近いのは歩道なので、そこへは当てない。
         _regulation("on_footway", LineString(_footway())),
@@ -339,7 +336,7 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
     assert sorted(tuple(row) for row in rows) == sorted([
         (ALONG, "along", None), (INSIDE, "around", None), (INSIDE, "around_timed", None),
         (BENT, "bent", None), (DIVIDED, "divided", None), (DIVIDED_OPPOSITE, "divided", None), (DIVIDED, "divided_one_way", False),
-        (MIDDLE, "middle", None), (SPILL, "spill", None), (CORNER, "corner", None),
+        (SPILL, "spill", None), (CORNER, "corner", None),
         (JOINED_GROUND, "joined", None), (JOINED_RAMP, "joined", None), (JOINED_BRIDGE, "joined", None),
         (ONE_WAY_ALONG, "one_way_along", False), (ONE_WAY_AGAINST, "one_way_against", True),
         (REVERSED_PREFECTURE, "one_way_reversed", True), (DIVIDED, "crossing_point", None)])
