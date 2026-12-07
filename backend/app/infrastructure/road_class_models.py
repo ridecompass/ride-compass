@@ -201,6 +201,16 @@ class RoadAttachedClassRow(Base):
     class_key: Mapped[str] = mapped_column(String, primary_key=True)
 
 
+class RoadDetailClassRow(Base):
+    """引いた地図で描かない区分1つ。当たる道は、引いた地図の道の線・レンズ・押した道の小窓に出さない。"""
+
+    __tablename__ = "road_detail_classes"
+    __table_args__ = (_class_fk(),)
+
+    classification_key: Mapped[str] = mapped_column(String, primary_key=True)
+    class_key: Mapped[str] = mapped_column(String, primary_key=True)
+
+
 class RoadAvoidanceClassificationRow(Base):
     """道路タブに出す分け方（地図の線の層の分け方だけ。凡例に無い見出しを作らない）。区分は全部「通る」で出る（違うものだけ
     `road_avoidance_overrides`が持つ）。"""

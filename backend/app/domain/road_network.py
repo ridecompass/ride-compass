@@ -339,17 +339,22 @@ def network_material_column(network: RoadNetwork, classes: Mapping[str, Categori
     return classes.get(material_id)
 
 
+def edge_facts(network: RoadNetwork, rows: np.ndarray | slice = slice(None)) -> dict[str, MaterialColumn]:
+    """区間の行`rows`（省くと全部）の、道路網が持つ材料の列（材料id→列）。"""
+    return {
+        **{material_id: network.numeric_values[rows, i] for i, material_id in enumerate(network.numeric_ids)},
+        **{
+            material_id: CategoricalColumn(network.categorical_codes[rows, i], vocab)
+            for i, (material_id, vocab) in enumerate(zip(network.categorical_ids, network.categorical_vocab, strict=True))
+        },
+    }
+
+
 def road_class_columns(
     network: RoadNetwork, definitions: RoadClassDefinitions
 ) -> tuple[dict[str, CategoricalColumn], dict[str, CategoricalColumn]]:
     """取込範囲全体の区間ごとの区分の列と、地図の線の層ごとの値（`domain/road_classes.py: class_columns`・`layer_columns`）。"""
-    facts: dict[str, MaterialColumn] = {
-        **{material_id: network.numeric_values[:, i] for i, material_id in enumerate(network.numeric_ids)},
-        **{
-            material_id: CategoricalColumn(network.categorical_codes[:, i], vocab)
-            for i, (material_id, vocab) in enumerate(zip(network.categorical_ids, network.categorical_vocab, strict=True))
-        },
-    }
+    facts = edge_facts(network)
     # 道路網に無い材料は値の無い列で読む（ほかの呼び手と同じ）。
     known = ColumnsOrEmpty(facts, network.edge_count, definitions)
     classes = class_columns(definitions, known, network.edge_count)

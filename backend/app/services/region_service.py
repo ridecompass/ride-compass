@@ -160,7 +160,7 @@ class RegionService:
         variant = ""
         if timed_at is not None:
             rows = await asyncio.to_thread(rows_in_bounds, network, tile_bounds_lonlat(z, x, y))
-            variant = await asyncio.to_thread(drawn_regulation_variant, network, z, rows, timed_at, turn_signs=True)
+            variant = await asyncio.to_thread(drawn_regulation_variant, network, z, rows, definitions, timed_at, turn_signs=True)
             if not variant:
                 timed_at = None
 
@@ -299,7 +299,7 @@ def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: fl
     押した所によらず同じ線になるよう、道の全区間からつなぐ。線はタイルで切らない全体（経度, 緯度）。イベントループの外で呼ぶ。"""
     reach = degrees_covering_m(radius_m)
     edges, touched = map_edges(network, z, rows_in_bbox(network, lon - reach, lat - reach, lon + reach, lat + reach),
-                               whole_ways=True)
+                               definitions, whole_ways=True)
     all_day = feature_materials(network, edges.keys, edges.shape_rows)
     travel = travel_rows(network, edges, at)
     materials = materials_at(all_day, travel)

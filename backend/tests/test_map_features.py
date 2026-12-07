@@ -12,7 +12,7 @@ import pytest
 import shapely
 
 from app.domain.material_catalog import HIGHWAY
-from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_TILE_MAX_ZOOM
+from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM
 from app.domain.road_features import (
     feature_lines,
     map_edges,
@@ -21,7 +21,9 @@ from app.domain.road_features import (
     routable_feature_of,
     travel_rows,
 )
+from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, rows_in_bbox
+from tests.road_class_fixture import classification, fact_is, road_classes
 from tests.road_network_fixture import road_network
 
 #: 道1は東へ2区間（北緯35度の上）、道2はその約55m北に東へ1区間で、西へしか走れない一方通行。
@@ -42,8 +44,8 @@ def _lines(network, features) -> dict[str, list[tuple[float, float]]]:
             for key, line in zip(features.keys, feature_lines(network, features), strict=True)}
 
 
-def _edges(network, z=ROAD_TILE_MAX_ZOOM, box=_RANGE, whole_ways=True):
-    return map_edges(network, z, rows_in_bbox(network, *box), whole_ways=whole_ways)
+def _edges(network, z=ROAD_TILE_MAX_ZOOM, box=_RANGE, whole_ways=True, definitions=EMPTY_ROAD_CLASSES):
+    return map_edges(network, z, rows_in_bbox(network, *box), definitions, whole_ways=whole_ways)
 
 
 _ROAD_1_0 = [(139.000, 35.0), (139.001, 35.0)]
@@ -159,4 +161,24 @@ def test_a_zoomed_out_map_draws_only_the_main_roads_and_cycleways():
         {"primary", "cycleway"},
         {"primary", "cycleway", "tertiary"},
         {"primary", "cycleway", "tertiary", "residential"},
+    ]
+
+
+def test_a_zoomed_out_map_leaves_out_the_ways_of_the_detail_classes():
+    """引いた地図で描かない区分（管理データ）に当たる細い道は、全部の道を描くズームより引くと描かない（押しても小窓に出ず、レンズも
+    塗らない）。描くと、見分けられない細い道が都心のタイルを重くする。寄せれば描く。"""
+    kinds = {1: "residential", 2: "footway"}
+    network = road_network({way * 10 + end: (35.0 + way * 0.001, 139.0 + end * 0.001) for way in kinds for end in (0, 1)},
+                           {(way, 0): (way * 10, way * 10 + 1) for way in kinds},
+                           categorical={HIGHWAY: lambda rows: [kinds[way] for way in rows.way.tolist()]})
+    definitions = road_classes({"kind": classification({"road": [fact_is(HIGHWAY, "residential")],
+                                                        "walk": [fact_is(HIGHWAY, "footway")]})},
+                               detail_classes={"kind": ["walk"]})
+
+    def drawn(z: int) -> set[str]:
+        edges = _edges(network, z, (138.99, 34.99, 139.01, 35.01), definitions=definitions)[0]
+        return {kinds[way] for way in edges.way_ids.tolist()}
+
+    assert [drawn(z) for z in (ROAD_TILE_MIN_ZOOM, ROAD_SURFACE_ALL_WAYS_MIN_ZOOM - 1, ROAD_SURFACE_ALL_WAYS_MIN_ZOOM)] == [
+        {"residential"}, {"residential"}, {"residential", "footway"},
     ]

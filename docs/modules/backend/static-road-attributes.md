@@ -127,6 +127,7 @@ OSMは**行だけを絞り、タグは絞らない**。タグは容量の1.9%し
 どれかの分け方で当たる道を、走行方程式を解かずに較正値`speed.walking_kmh`で歩かせる（当たる道は`domain/road_classes.py: class_rows`、歩く速さは`domain/cycling_speed.py: SegmentSpeedModel`）。
 表が空なら、どの道も走る。押して通るしかない道（階段等）の所要を歩く速さで数えるための表で、どの道を当てるかは区分の条件が決める。
 車道に付く区分（管理DBの車道に付く区分の表。`domain/road_classes.py: RoadClassDefinitions.attached_classes`）は、どれかの分け方で当たる道を道路網に入れない（派生の区間を作る段。下の段の表）。車道に付けて描かれる歩道・横断歩道・駐車場の通路が、取り付く所を交差点に見せ、車道の規制を重ねて受けないための表。派生の作り直しで道ごとに決めるので、その分け方の条件は道のタグから読む事実（材料の値式が道の生データだけを読むもの）だけを読み、ほかを読めば管理APIの入れ替えが断る。
+引いた地図で描かない区分（管理DBの引いた地図で描かない区分の表。`domain/road_classes.py: RoadClassDefinitions.detail_classes`）は、どれかの分け方で当たる道を、全部の道を描くズーム（`domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`）より引いた地図の道の線・レンズ・押した道の小窓に出さない（下の「路面タイルが焼くもの」）。ルートの生成は読まない。道路網に入れた細い道（路地・札の無い遊歩道・階段等）が、見分けられない縮尺でタイルを重くしないための表で、どの道を当てるかは区分の条件が決める。書き換えるとすぐ効く（区分の書き換えで路面タイルを捨てる）。
 路面を舗装／未舗装の2値へ束ねた材料は持たない——2値の材料を置くと、費用の軸と所要時間が同じ道を別の見なしで読む余地ができる。
 道のストレスの軸がどの区分にどれだけの重さを付けるかは、費用の軸の定義（本番DB）が持つ。
 
@@ -530,9 +531,9 @@ OSMは中央分離帯のある道路の上下線を別々のwayとして持ち�
 （押した道の小窓は、層の値も`POST /api/region/roads-at`から読む）。
 
 `domain/region.py: ROAD_SURFACE_TILE_HIGHWAYS`に載るズームは、そこに書いた道の種別（材料`highway`）の道だけを描き
-（`domain/road_features.py: drawn_rows`。`domain/road_features.py: map_edges`が区間を選ぶときに絞る）、表に無いズーム（`domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`から）は
-全部の道を描く。引いた地図で細い道は見分けられないのに、都心のz10ではフィーチャーの大半（住宅地の道・名の無い道で約4分の3）を占め、
-持ちに当たらないタイルを焼く時間を決める。表は路面タイルの持ちの鍵（`infrastructure/region_tile_cache.py: MVT_TILE_GENERATIONS`）に入り、変えると焼き直す。
+（`domain/road_features.py: drawn_rows`。`domain/road_features.py: map_edges`が区間を選ぶときに絞る）、表に無いズームは、`domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`より引いていれば引いた地図で描かない区分
+（`domain/road_classes.py: RoadClassDefinitions.detail_classes`）に当たる道を除き、そこからは全部の道を描く。道を押した小窓とレンズも、同じズームでは同じ道だけを読む。引いた地図で細い道は見分けられないのに、都心のz10ではフィーチャーの大半（住宅地の道・名の無い道で約4分の3）を占め、
+持ちに当たらないタイルを焼く時間を決める。表と全部の道を描き始めるズームは路面タイルの持ちの鍵（`infrastructure/region_tile_cache.py: MVT_TILE_GENERATIONS`）に入り、変えると焼き直す。
 
 **時刻で変わる交通規制の区分と0次ハードフィルタと一方通行の向きは、どのズームでも、要求のコマの印`frame`（画面の出発の時刻を含む路面タイルのコマ。
 設計原則の構造仕様18）の始まりの時刻で焼く**（コマは取込範囲の全体で、時刻で変わる規制の組の効き方が同じ間で、印は道路網の世代と

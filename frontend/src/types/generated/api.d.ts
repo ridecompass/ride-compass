@@ -1752,6 +1752,10 @@ export interface components {
             attached_classes: {
                 [key: string]: string[];
             };
+            /** Detail Classes */
+            detail_classes: {
+                [key: string]: string[];
+            };
             /** Avoidance Classifications */
             avoidance_classifications: {
                 [key: string]: components["schemas"]["AvoidanceClassification"];

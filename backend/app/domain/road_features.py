@@ -29,9 +29,10 @@ from app.domain.road_classes import (
     RoadClassDefinitions,
     class_columns,
     layer_columns,
+    selected_rows,
 )
-from app.domain.region import ROAD_SURFACE_TILE_HIGHWAYS, draws_dense_points
-from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_key, key_row_ranges
+from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS, draws_dense_points
+from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_facts, edge_key, key_row_ranges
 from app.domain.road_network_build import along_way, blocked_one_way
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions
 from app.domain.search_materials import ColumnsOrEmpty
@@ -116,20 +117,27 @@ def edge_features(network: RoadNetwork, rows: np.ndarray) -> MapFeatures:
                      np.arange(len(rows), dtype=np.int64))
 
 
-def drawn_rows(network: RoadNetwork, z: int, rows: np.ndarray) -> np.ndarray:
-    """区間の行`rows`のうち、ズーム`z`の路面タイルが描く道の種別（`ROAD_SURFACE_TILE_HIGHWAYS`。材料`highway`）の行。"""
-    if (drawn := ROAD_SURFACE_TILE_HIGHWAYS.get(z)) is None:
+def drawn_rows(network: RoadNetwork, z: int, rows: np.ndarray, definitions: RoadClassDefinitions) -> np.ndarray:
+    """区間の行`rows`のうち、ズーム`z`の路面タイルが描く行。`ROAD_SURFACE_TILE_HIGHWAYS`に載るズームはそこに書いた道の種別
+    （材料`highway`）の行だけ、`ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`より引いたズームは引いた地図で描かない区分（区分の全体
+    `definitions`の`detail_classes`）に当たる行を除く。"""
+    if (drawn := ROAD_SURFACE_TILE_HIGHWAYS.get(z)) is not None:
+        column = network.categorical_ids.index(HIGHWAY)
+        picked = np.isin(np.asarray(network.categorical_vocab[column], dtype=object), drawn)
+        rows = rows[picked[np.asarray(network.categorical_codes[rows, column], dtype=np.int64)]]
+    if z >= ROAD_SURFACE_ALL_WAYS_MIN_ZOOM or not definitions.detail_classes:
         return rows
-    column = network.categorical_ids.index(HIGHWAY)
-    picked = np.isin(np.asarray(network.categorical_vocab[column], dtype=object), drawn)
-    return rows[picked[np.asarray(network.categorical_codes[rows, column], dtype=np.int64)]]
+    # 道路網に無い材料は値の無い列で読む。
+    facts = ColumnsOrEmpty(edge_facts(network, rows), len(rows), definitions)
+    return rows[~selected_rows(definitions, definitions.detail_classes, facts, len(rows))]
 
 
-def drawn_regulation_variant(network: RoadNetwork, z: int, rows: np.ndarray, at: datetime, *, turn_signs: bool) -> str:
+def drawn_regulation_variant(network: RoadNetwork, z: int, rows: np.ndarray, definitions: RoadClassDefinitions, at: datetime, *,
+                             turn_signs: bool) -> str:
     """区間の行`rows`（タイルに掛かる区間）の、ズーム`z`のタイルの時刻`at`の規制の効き方の印（`domain/timed_regulations.py:
     regulation_variant`）。印はそのズームで描く区間（`drawn_rows`。タイルがつなぐ区間と同じ）の規制と、`turn_signs`（タイルが
     曲がる所の禁止の標識を載せる）ならその中の曲がる所の規制から作る（描かない細い道の規制や、描かない標識で持ちを分けない）。"""
-    return regulation_variant(network, drawn_rows(network, z, rows), at, turns=turn_signs and draws_dense_points(z))
+    return regulation_variant(network, drawn_rows(network, z, rows, definitions), at, turns=turn_signs and draws_dense_points(z))
 
 
 def _range_edges(network: RoadNetwork, ways: np.ndarray, first_segments: np.ndarray,
@@ -142,11 +150,12 @@ def _range_edges(network: RoadNetwork, ways: np.ndarray, first_segments: np.ndar
     return first[range_positions(low, high - low)]
 
 
-def map_edges(network: RoadNetwork, z: int, rows: np.ndarray, *, whole_ways: bool) -> tuple[MapFeatures, np.ndarray]:
+def map_edges(network: RoadNetwork, z: int, rows: np.ndarray, definitions: RoadClassDefinitions, *,
+              whole_ways: bool) -> tuple[MapFeatures, np.ndarray]:
     """区間の行`rows`（どちらの向きの行でもよい。昇順）のうちズーム`z`で描く行（`drawn_rows`）の区間ごとのフィーチャー（同じ道の
     区間は続いて区間の順）と、区間ごとに`rows`の区間か。`whole_ways`ならその区間の道の全区間を選ぶ——つないだフィーチャー
     （`map_features`）の鍵と形が、どの範囲から選んでも同じになる。偽なら`rows`の区間だけで、範囲の端でフィーチャーが切れる。"""
-    rows = drawn_rows(network, z, np.asarray(rows, dtype=np.int64))
+    rows = drawn_rows(network, z, np.asarray(rows, dtype=np.int64), definitions)
     first = network.edge_first_rows
     touched_edges = np.unique(first[np.searchsorted(first, rows, side="right") - 1])
     if not whole_ways:
@@ -398,7 +407,7 @@ def road_surface_features(network: RoadNetwork, z: int, rows: np.ndarray, defini
     """区間の行`rows`の区間の、ズーム`z`の路面タイルのフィーチャー（地図の線の層の値（`road_layer_columns`。時刻`at`）が全部
     同じ隣り合う区間をつないだもの）と、鍵→層のid→値（値の無いフィーチャーは鍵ごと載せない）。タイルの地物の鍵をタイルどうしで
     突き合わせる読み手は無いので、タイルに掛かる区間だけでつなぐ（タイルの端で切れる）。"""
-    edges, touched = map_edges(network, z, rows, whole_ways=False)
+    edges, touched = map_edges(network, z, rows, definitions, whole_ways=False)
     layers = road_layer_columns(network, edges, definitions, at, feature_materials(network, edges.keys, edges.shape_rows),
                                 travel_rows(network, edges, at))
     features, first = map_features(edges, touched, layer_codes(layers))
@@ -412,6 +421,6 @@ def road_surface_tile(network: RoadNetwork, z: int, rows: np.ndarray, definition
     標識（`domain/turn_signs.py: turn_sign_features`。時刻`at`）の、鍵と形（線か点。経度・緯度の WKB）と、鍵→プロパティ→値。
     標識は、持ちの印（`drawn_regulation_variant`）と同じく、そのズームで描く区間の中から作る。"""
     features, layer_values = road_surface_features(network, z, rows, definitions, at)
-    sign_keys, sign_shapes, sign_values = turn_sign_features(network, z, drawn_rows(network, z, rows), at)
+    sign_keys, sign_shapes, sign_values = turn_sign_features(network, z, drawn_rows(network, z, rows, definitions), at)
     return ((*features.keys, *sign_keys), shapely.to_wkb(feature_lines(network, features)).tolist() + sign_shapes,
             {**layer_values, **sign_values})
