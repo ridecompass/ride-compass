@@ -72,6 +72,7 @@ TUNING = {
     'search.turnaround_relaxed_overlap_ratio': 0.85,
     'search.min_turnaround_separation_km': 1.5,
     'search.loop_max_overlap_ratio': 0.7,
+    'search.two_relay_pool_share': 0.5,
     'search.loop_to_outbound_ratio_min': 1.8,
     'search.loop_to_outbound_ratio_max': 2.2,
     'search.alternative_max_cost_stretch': 1.25,

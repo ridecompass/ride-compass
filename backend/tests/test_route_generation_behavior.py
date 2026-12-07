@@ -486,6 +486,48 @@ async def test_loop_never_drives_against_a_one_way_road(engine_over):
         assert not [way for way, _, forward in edges_of(candidate) if way in oneway and not forward]
 
 
+def _spider_web_network() -> tuple[RoadNetwork, dict[int, tuple[float, float]]]:
+    """出発地（ノード1）から32方向へ1km刻みの道を6kmまで延ばし、隣り合う道を1kmごとの環でつないだ道路網（蜘蛛の巣）と、
+    ノードの地点。どの道も同じ易しさで、出発地からどの点へも、まっすぐ外へ向かう道が一番近い。"""
+    origin = (BASE_LAT, BASE_LON)
+    km_lon = km_per_degree_longitude(BASE_LAT)
+    coordinates = {1: origin}
+    ways: dict[int, tuple[int, int]] = {}
+    spokes, rings = 32, 6
+
+    def node(spoke: int, ring: int) -> int:
+        return 100 + (spoke % spokes) * 10 + ring
+
+    for spoke in range(spokes):
+        angle = math.radians(spoke * 360 / spokes)
+        for ring in range(1, rings + 1):
+            coordinates[node(spoke, ring)] = (origin[0] + ring * math.cos(angle) / KM_PER_DEGREE_LATITUDE,
+                                              origin[1] + ring * math.sin(angle) / km_lon)
+            ways[len(ways) + 1] = (node(spoke, ring - 1) if ring > 1 else 1, node(spoke, ring))
+            ways[len(ways) + 1] = (node(spoke, ring), node(spoke + 1, ring))
+    return road_network(ways, coordinates), coordinates
+
+
+async def test_loops_include_one_that_goes_round_a_third_of_the_distance_away(engine_over):
+    """出発地からまっすぐ外へ向かう道が一番近い所でも、出発地から全長の約1/3の所を回る太い周回が候補に入る。1つの折返し点で
+    戻る周回だけでは、全長の約半分まで外へ出て隣の道で戻る細長い周回しか作れず、出発地の近くを回る道を通らない。"""
+    network, coordinates = _spider_web_network()
+
+    def point(node: int) -> Coordinates:
+        return Coordinates(latitude=coordinates[node][0], longitude=coordinates[node][1])
+
+    origin = point(1)
+    distance_km, tolerance_km = 12.0, 1.5
+
+    candidates = (await engine_over(network).generate_loops(
+        origin, distance_km, tolerance_km, max_routes=4, start_time=DEPARTURE, points=NO_POINTS)).candidates
+
+    def farthest_km(candidate) -> float:
+        return max(haversine_distance_km(origin, point(node)) for node in nodes_of(candidate))
+
+    assert [candidate for candidate in candidates if farthest_km(candidate) <= (distance_km + tolerance_km) / 3]
+
+
 #: `_dead_end_network`の袋小路のノード。東の1本道（途中の2点と行き止まり）・北の先に小さな輪のある1本道・西の1本道。
 EAST_SPUR = (3001, 3002, 3003)
 NORTH_POCKET = (3101, 3102, 3103)
