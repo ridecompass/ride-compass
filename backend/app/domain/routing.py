@@ -553,24 +553,42 @@ def turn_expanded_shortest_path(
 
 
 class RelaxedGraph(NamedTuple):
-    """下界を求める緩めた道路網（`relaxed_graph`）。Nodeごとの入ってくる区間（`indptr`の範囲）の始点`tail`と重み`weight`。"""
+    """下界を求める緩めた道路網（`relaxed_graph`）。Nodeごとの入ってくる区間（`indptr`の範囲）の始点`tail`と重み`weight`、
+    区間の番号ごとの並べた位置`position`。"""
 
     indptr: np.ndarray
     tail: np.ndarray
     weight: np.ndarray
+    position: np.ndarray
+
+
+def _cheapest_bins(edge_cost: np.ndarray) -> np.ndarray:
+    """区間ごとの費用（1次元か`(時刻ビン, 区間)`）のビンの最小。"""
+    # 探索と同じ丸めの費用から作る——丸める前の値で作ると、丸めで下がった区間の分だけ下界が探索の費用を超えうる。
+    cheapest = np.asarray(edge_cost, dtype=EDGE_VALUE_DTYPE)
+    return cheapest.min(axis=0) if cheapest.ndim == 2 else cheapest
 
 
 def relaxed_graph(edge_from: np.ndarray, edge_to: np.ndarray, edge_cost: np.ndarray, node_count: int) -> RelaxedGraph:
     """`edge_cost`（1次元か`(時刻ビン, 区間)`）の区間ごとのビンの最小を重みにし、曲がる所の費用と禁止を除いた道路網を、
     行き先から後ろ向きにたどれる形で組む。行き先に依らないので、同じ費用で何か所へ下界を求めても1回だけ組む。"""
-    # 探索と同じ丸めの費用から作る——丸める前の値で作ると、丸めで下がった区間の分だけ下界が探索の費用を超えうる。
-    cheapest = np.asarray(edge_cost, dtype=EDGE_VALUE_DTYPE)
-    if cheapest.ndim == 2:
-        cheapest = cheapest.min(axis=0)
     order = np.argsort(edge_to, kind="stable")
     indptr = np.zeros(node_count + 1, dtype=np.int64)
     np.cumsum(np.bincount(edge_to, minlength=node_count), out=indptr[1:])
-    return RelaxedGraph(indptr, kernel_array(edge_from[order], np.int64), kernel_array(cheapest[order], np.float64))
+    position = np.empty_like(order)
+    position[order] = np.arange(len(order))
+    return RelaxedGraph(
+        indptr, kernel_array(edge_from[order], np.int64), kernel_array(_cheapest_bins(edge_cost)[order], np.float64), position,
+    )
+
+
+def with_edge_costs(graph: RelaxedGraph, edges: np.ndarray, edge_cost: np.ndarray) -> RelaxedGraph:
+    """`edges`の区間の重みだけを、その列の費用`edge_cost`（1次元か`(時刻ビン, len(edges))`）のビンの最小に替えた写し。
+    探索がそれらの区間に高い費用（走った道の罰等）を置くとき、下界をそれに合わせて締める。替えた重みが探索の費用を超えなければ、
+    下界のままで一貫する。"""
+    weight = graph.weight.copy()
+    weight[graph.position[edges]] = _cheapest_bins(edge_cost)
+    return graph._replace(weight=weight)
 
 
 def cost_lower_bounds_to(graph: RelaxedGraph, goal_node_index: int, stop_node_index: int = -1) -> np.ndarray:
