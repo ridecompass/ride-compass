@@ -25,6 +25,8 @@ from app.domain.route import (
 from app.domain.routing import (
     TurnExpandedTree,
     build_turn_expanded_tree,
+    bounds_through_landmark,
+    cost_lower_bounds_from,
     cost_lower_bounds_to,
     turn_expanded_shortest_path,
 )
@@ -94,9 +96,9 @@ class RoadGraphContext:
     # 1回の生成で固定のため、向かう先と倍率（費用で探すか所要時間で探すか）ごとに初回だけ計算し、区間の探索・最速の経路・
     # 全候補の帰りの探索で共有する。
     heuristics: dict[tuple[int, float], np.ndarray] = field(default_factory=dict)
-    # 最後に求めたレグの費用の下界（`cost_lower_bound_to`。求めたレグ・向かうノード番号・各Nodeからの下界[秒]）。全候補の帰りの
-    # 探索が同じレグで同じ終点へ向かうので、レグか終点が替わったときだけ求め直す。
-    leg_lower_bound: tuple[LegCostArrays, int, np.ndarray] | None = None
+    # レグの費用の下界（(目印から求めたか, 目印のノード番号)→(求めたレグ, 各Nodeの下界[秒])。`cost_lower_bound_to`・
+    # `heuristic_via_landmark`）。全候補の帰りの探索と中継点どうしの探索が同じレグで同じ終点を使うので、レグが替わったときだけ求め直す。
+    leg_lower_bounds: dict[tuple[bool, int], tuple[LegCostArrays, np.ndarray]] = field(default_factory=dict)
     # 評価（`road_graph_candidates.py: evaluate_routes`と候補単位へのまとめ）の段ごとの所要時間（段の名前→ミリ秒、
     # 候補をまたいだ和）。生成器が評価の時間と一緒にログの行へ出す。
     evaluate_steps_ms: dict[str, int] = field(default_factory=dict)
@@ -333,14 +335,31 @@ def heuristic_to(context: RoadGraphContext, node: int) -> np.ndarray:
 def cost_lower_bound_to(context: RoadGraphContext, leg_index: int, node: int) -> np.ndarray:
     """`leg_index`番のレグの費用で`node`へ向かうA*のヒューリスティック（`domain/routing.py: cost_lower_bounds_to`）。
     直線距離からの下界（`heuristic_to`）より締まるが、道路網を1回たどるので、同じレグで同じ所へ何度も探すときに使う。"""
+    return _leg_lower_bound(context, leg_index, node, from_node=False)
+
+
+def _leg_lower_bound(context: RoadGraphContext, leg_index: int, node: int, *, from_node: bool) -> np.ndarray:
+    """`leg_index`番のレグの費用での、各Nodeの`node`への（`from_node`なら`node`からの）費用の下界。"""
     leg = context.legs[leg_index]
-    cached = context.leg_lower_bound
-    if cached is not None and cached[0] is leg and cached[1] == node:
-        return cached[2]
+    cached = context.leg_lower_bounds.get((from_node, node))
+    if cached is not None and cached[0] is leg:
+        return cached[1]
     lazy_graph = context.lazy_graph
-    bound = cost_lower_bounds_to(lazy_graph.edge_from, lazy_graph.edge_to, leg.cost_bins_lazy, lazy_graph.node_count, node)
-    context.leg_lower_bound = (leg, node, bound)
+    bounds = cost_lower_bounds_from if from_node else cost_lower_bounds_to
+    bound = bounds(lazy_graph.edge_from, lazy_graph.edge_to, leg.cost_bins_lazy, lazy_graph.node_count, node)
+    context.leg_lower_bounds[(from_node, node)] = (leg, bound)
     return bound
+
+
+def heuristic_via_landmark(context: RoadGraphContext, leg_index: int, landmark: int, goal: int) -> np.ndarray:
+    """`leg_index`番のレグの費用で`goal`へ向かうA*のヒューリスティック。直線距離からの下界（`heuristic_to`）と、`landmark`への・
+    からの下界の三角不等式（`domain/routing.py: bounds_through_landmark`）の大きい方。行き先が探すたびに違っても、目印が同じなら
+    道路網をたどる下界を使い回せる。"""
+    landmark_bound = bounds_through_landmark(
+        _leg_lower_bound(context, leg_index, landmark, from_node=False),
+        _leg_lower_bound(context, leg_index, landmark, from_node=True), goal,
+    )
+    return np.maximum(heuristic_to(context, goal), landmark_bound)
 
 
 _NO_TURNS = np.zeros(0, dtype=np.int64)
