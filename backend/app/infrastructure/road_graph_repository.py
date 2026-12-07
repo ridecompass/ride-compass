@@ -170,12 +170,13 @@ ORDER BY re.osm_way_id, re.segment_index
 #: 道路網全体の配列を作る読み出しが読む較正値。値は作り直しに使った値（`get_recorded_tuning`）で、文へ引数で渡る。
 NETWORK_TUNING = (TURN_BEARING_DISTANCE_ID, MAX_PLAUSIBLE_GRADE_ID, STEEPEST_MIN_INTERVAL_ID)
 
-#: 区間の端点全件（`road_edges`の端点は`road_nodes`に行を持つ）と、入る信号の交差点（入らなければ-1）。
+#: 区間の端点全件（`road_edges`の端点は`road_nodes`に行を持つ）と、入る信号の交差点（入らなければ-1）と、集まる道の本数。
 #: 座標はノードの生データから読み、生データが無いノードは現れない。
 _NETWORK_NODES_SQL = text(f"""
 SELECT rn.osm_node_id, ST_X(n.geom) AS longitude, ST_Y(n.geom) AS latitude,
-       coalesce(sp.place_id, -1) AS signal_place, rn.branch_count
+       coalesce(sp.place_id, -1) AS signal_place, nb.branch_count
 FROM road_nodes rn
+JOIN node_branches nb ON nb.osm_node_id = rn.osm_node_id
 LEFT JOIN signal_place_nodes sp ON sp.osm_node_id = rn.osm_node_id
 JOIN LATERAL {nodes_lookup_sql("rn.osm_node_id")} n ON true
 ORDER BY rn.osm_node_id

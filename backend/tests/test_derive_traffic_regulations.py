@@ -11,7 +11,8 @@
 高架とその下のつながらない別の道へ重なって分かれた線は当てず、当てる区間でつながれば当てること、
 規制の条件の組を畳まずに持つこと、地図の参考の層が JARTIC の当たりを描く形（区間の線か、止まる区間の端の点）と組で読み、ルートと所要時間は
 OSM の規制の当たりだけを読むこと、
-OSM の曲がりの禁止の関係が経由の点で入る区間から出る区間への曲がりに当たること（`no_*`はその出口、`only_*`はほかの出口の全部）。
+OSM の曲がりの禁止の関係が経由の点で入る区間から出る区間への曲がりに当たること（`no_*`はその出口、`only_*`はほかの出口の全部）、
+JARTIC の規制が車道に付く道（車道の脇の歩道）に当たらないこと。
 
 ここで見ないもの:
 - 規制1件がいつ・誰に効くかの判断 → `test_traffic_regulation.py`
@@ -26,13 +27,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import shapely
 from shapely.geometry import LineString, Point, Polygon
 
-from app.batch import derive_topology, derive_traffic_regulations, derive_way_directions
+from app.batch import derive_classes, derive_topology, derive_traffic_regulations, derive_way_directions
 from app.batch.ingest import SourceRecord
 from app.batch.source_adapters.osm_pbf import relation_payload
 from app.domain.region import BoundingBox
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.domain.traffic_regulation import (HOLIDAY_BIT, REGULATION_KINDS, RegulationKind, RegulationPlace, RegulationSlot,
                                           weekday_bits)
+from tests.road_class_fixture import classification, fact_is, road_classes
 from tests.source_ingest import ingest_records, jartic_regulation, stage_tuning, way_record
 
 # moduleスコープのroad_graph_engine（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
@@ -206,6 +208,13 @@ def _restriction_record(relation_id: int) -> SourceRecord:
                         attrs={"type": "restriction", **tags}, payload=relation_payload(members))
 
 
+#: 車道に付く道（歩道）→ 脇を並ぶ道。歩道は道の南の、線の規制と同じ所を通る（上下線の片側の歩道は、点の規制の真上も通る）。
+SIDEWALKS = {50: ALONG, 51: INSIDE, 52: DIVIDED}
+#: 歩道を車道に付く道にする道の区分。
+ROAD_CLASSES = road_classes({"kind": classification({"sidewalk": [fact_is("highway", "footway")]})},
+                            attached_classes={"kind": ["sidewalk"]})
+
+
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def derive_logs():
     """段が出したログ（モジュールで1回だけ流す段の分を、テストをまたいで読む）。"""
@@ -242,9 +251,12 @@ async def derived(derive_conn, derive_logs):
                           way_record(JOINED_BRIDGE, _road(JOINED_BRIDGE), [JOINED_BRIDGE * 10, JOINED_BRIDGE * 10 + 1],
                                      {"highway": "primary", "name": "高架の道", "bridge": "yes", "layer": "1"})]
         + [way_record(w, _turn_arm(w), [JUNCTION_NODE, JUNCTION_NODE + w]) for w in (TURN_SOUTH, TURN_NORTH, TURN_EAST, TURN_WEST)]
-        + [way_record(w, _road(w), [w * 10, w * 10 + 1], tags) for w, tags in OSM_WAY_TAGS.items()],
+        + [way_record(w, _road(w), [w * 10, w * 10 + 1], tags) for w, tags in OSM_WAY_TAGS.items()]
+        + [way_record(w, list(_along(road).coords), [w * 10, w * 10 + 1], {"highway": "footway", "footway": "sidewalk"})
+           for w, road in SIDEWALKS.items()],
         conn=derive_conn)
     await derive_topology.derive(derive_conn)
+    await derive_classes.derive(derive_conn, road_classes=ROAD_CLASSES)
     await derive_way_directions.derive(derive_conn, **stage_tuning("directions"))
     await ingest_records("jartic_regulation", [
         # 対象の車両が無い規制は、自転車も対象。同じ道に沿う、走れる向きを書かない一方通行は当てない。
@@ -307,6 +319,15 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
         (JOINED_GROUND, "joined", None), (JOINED_RAMP, "joined", None), (JOINED_BRIDGE, "joined", None),
         (ONE_WAY_ALONG, "one_way_along", False), (ONE_WAY_AGAINST, "one_way_against", True),
         (REVERSED_PREFECTURE, "one_way_reversed", True), (DIVIDED, "crossing_point", None)])
+
+
+async def test_jartic_regulations_do_not_reach_attached_ways(derived):
+    """車道に付く道（車道の脇の歩道）には、脇の車道の線・面・点の JARTIC の規制が当たらない（車道にだけ当たる。上のテスト）。"""
+    rows = await derived.fetch(
+        f"SELECT osm_way_id, regulation_id FROM edge_traffic_regulations WHERE osm_way_id = ANY($1::bigint[]){_JARTIC}",
+        list(SIDEWALKS))
+
+    assert rows == []
 
 
 async def test_a_sign_before_a_junction_reaches_the_nearest_edge_toward_its_near_end(derived):

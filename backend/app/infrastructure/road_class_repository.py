@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.road_classes import RoadClassDefinitions
 from app.infrastructure.road_class_models import (
+    RoadAttachedClassRow,
     RoadAvoidanceClassificationRow,
     RoadAvoidanceOverrideRow,
     RoadClassConditionRow,
@@ -37,6 +38,16 @@ async def _keyed[T](session: AsyncSession, row_type: type[T], key: str) -> dict[
     return {getattr(row, key): row for row in rows}
 
 
+async def _selection[T: (RoadWalkingClassRow, RoadAttachedClassRow)](
+    session: AsyncSession, row_type: type[T]
+) -> dict[str, list[str]]:
+    """区分を選ぶ表の行を、分け方 → 区分の鍵の並びへ。"""
+    selection: dict[str, list[str]] = defaultdict(list)
+    for row in await session.scalars(select(row_type).order_by(text("classification_key, class_key"))):
+        selection[row.classification_key].append(row.class_key)
+    return selection
+
+
 async def read_road_classes(session: AsyncSession) -> RoadClassDefinitions:
     """表の全部の行を全体の型へ読み込む。辞書は鍵の順に並ぶ。"""
     await session.execute(text("SELECT pg_advisory_xact_lock_shared(:key)"), {"key": _WRITE_LOCK_KEY})
@@ -44,16 +55,14 @@ async def read_road_classes(session: AsyncSession) -> RoadClassDefinitions:
     rolling_classes: dict[str, dict[str, str]] = defaultdict(dict)
     for row in await session.scalars(select(RoadRollingResistanceClassRow).order_by(text("classification_key, class_key"))):
         rolling_classes[row.classification_key][row.class_key] = row.tuning_id
-    walking_classes: dict[str, list[str]] = defaultdict(list)
-    for walking in await session.scalars(select(RoadWalkingClassRow).order_by(text("classification_key, class_key"))):
-        walking_classes[walking.classification_key].append(walking.class_key)
     return RoadClassDefinitions.model_validate(
         {
             "classifications": await _keyed(session, RoadClassificationRow, "classification_key"),
             "map_layers": await _keyed(session, RoadMapLayerRow, "classification_key"),
             "rolling_resistance_classification": next(iter(rolling), None),
             "rolling_resistance_classes": rolling_classes,
-            "walking_classes": walking_classes,
+            "walking_classes": await _selection(session, RoadWalkingClassRow),
+            "attached_classes": await _selection(session, RoadAttachedClassRow),
             "avoidance_classifications": await _keyed(session, RoadAvoidanceClassificationRow, "classification_key"),
         },
         from_attributes=True,
@@ -70,7 +79,7 @@ async def replace_road_class_rows(session: AsyncSession, definitions: RoadClassD
     await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _WRITE_LOCK_KEY})
     for row_type in (
         RoadClassConditionTermRow, RoadClassConditionRow, RoadRollingResistanceClassRow, RoadRollingResistanceRow,
-        RoadWalkingClassRow, RoadAvoidanceOverrideRow, RoadAvoidanceClassificationRow, RoadMapLayerRow,
+        RoadWalkingClassRow, RoadAttachedClassRow, RoadAvoidanceOverrideRow, RoadAvoidanceClassificationRow, RoadMapLayerRow,
         RoadClassRow, RoadClassificationRow,
     ):
         await session.execute(delete(row_type))
@@ -94,8 +103,10 @@ async def replace_road_class_rows(session: AsyncSession, definitions: RoadClassD
         for key, by_class in definitions.rolling_resistance_classes.items() for class_key, tuning_id in by_class.items()
     )
     session.add_all(
-        RoadWalkingClassRow(classification_key=key, class_key=class_key)
-        for key, class_keys in definitions.walking_classes.items() for class_key in class_keys
+        row_type(classification_key=key, class_key=class_key)
+        for row_type, selection in ((RoadWalkingClassRow, definitions.walking_classes),
+                                    (RoadAttachedClassRow, definitions.attached_classes))
+        for key, class_keys in selection.items() for class_key in class_keys
     )
     session.add_all(
         _row(RoadAvoidanceClassificationRow, a, classification_key=key, overrides={

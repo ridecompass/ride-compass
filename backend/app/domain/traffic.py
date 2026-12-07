@@ -22,7 +22,7 @@ from app.domain.stop_events import (
 )
 from app.domain.tuning import Tuning
 
-#: 交差点（分かれ道）とみなす、ノードに集まる道の本数（`road_nodes.branch_count`）の下限。
+#: 交差点（分かれ道）とみなす、ノードに集まる道の本数（`node_branches.branch_count`）の下限。
 INTERSECTION_DEGREE_THRESHOLD = 3
 
 _StopPoiKind = Literal[

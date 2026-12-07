@@ -88,6 +88,9 @@ _BAND_PIECE_VERTICES = 32
 _JARTIC = f"""traffic_regulations t JOIN traffic_regulation_kinds k USING (kind) JOIN {JARTIC_REGULATIONS_SOURCE_SQL} j USING (regulation_id)
   WHERE t.source = '{RegulationSource.JARTIC.value}'"""
 _INSERT_HITS = "INSERT INTO edge_traffic_regulations (osm_way_id, segment_index, regulation_id, kind, place, forward)"
+#: JARTIC の規制を当てる区間: 車道に付く道（歩道・横断歩道等）の区間を除く。規制は車道に付けて配られるので、そばを並ぶ付く道に
+#: 当てると、車道と同じ規制を別の道へ重ねる。
+_JARTIC_EDGES = "(SELECT * FROM road_edges e WHERE NOT EXISTS (SELECT FROM attached_ways a WHERE a.osm_way_id = e.osm_way_id))"
 
 
 async def _step(conn: asyncpg.Connection, name: str, *statements: tuple) -> None:
@@ -112,7 +115,7 @@ _LINE_COVERED = f"""CREATE TEMP TABLE _line_covered ON COMMIT DROP AS
 SELECT regulation_id, osm_way_id, segment_index, sum(ST_Length(part::geography)) AS covered_m, ST_Collect(part) AS covered
 FROM (SELECT p.regulation_id, e.osm_way_id, e.segment_index, ST_Intersection(e.geom, p.piece) AS part
       FROM (SELECT regulation_id, ST_Subdivide(band, {_BAND_PIECE_VERTICES}) AS piece FROM _lines) p
-      JOIN road_edges e ON ST_Intersects(e.geom, p.piece)) x
+      JOIN {_JARTIC_EDGES} e ON ST_Intersects(e.geom, p.piece)) x
 GROUP BY 1, 2, 3
 """
 #: 当たり（`$1`は長さの割合、`$2`は向きの差（度））。`turn_deg`は区間の向きから線のそばの向きへ回る角度（`turn_deg_sql`）。区間の向きは、帯に入る部分の
@@ -186,7 +189,7 @@ WITH a AS MATERIALIZED (
   SELECT t.regulation_id, t.kind, k.place, j.geom
   FROM {_JARTIC} AND t.shape = '{RegulationShape.AREA.value}' AND k.place = '{RegulationPlace.EDGE.value}')
 SELECT DISTINCT e.osm_way_id, e.segment_index, a.regulation_id, a.kind, a.place, NULL::boolean
-FROM a JOIN road_edges e ON e.geom && a.geom
+FROM a JOIN {_JARTIC_EDGES} e ON e.geom && a.geom
 WHERE ST_Length(ST_Intersection(e.geom, a.geom)::geography) >= $1 * e.distance_m
 """
 
@@ -201,7 +204,7 @@ FROM {_JARTIC} AND ((t.shape = '{RegulationShape.POINT.value}' AND k.place = '{R
 _POINT_CENTERS = f"""CREATE TEMP TABLE _point_centers ON COMMIT DROP AS
 SELECT DISTINCT s.regulation_id
 FROM _points s JOIN road_edges e ON ST_DWithin(e.geom, s.p, {degrees_covering_m(_JUNCTION_NEAR_M)!r})
-JOIN road_nodes n ON n.osm_node_id IN (e.from_node_id, e.to_node_id)
+JOIN node_branches n ON n.osm_node_id IN (e.from_node_id, e.to_node_id)
 WHERE s.place <> '{RegulationPlace.EDGE.value}' AND n.branch_count >= {INTERSECTION_DEGREE_THRESHOLD}
   AND ST_DWithin((CASE n.osm_node_id WHEN e.from_node_id THEN ST_StartPoint(e.geom) ELSE ST_EndPoint(e.geom) END)::geography,
                  s.p::geography, {_JUNCTION_NEAR_M!r})
@@ -218,10 +221,10 @@ SELECT row_number() OVER () AS ref, x.* FROM (
 """
 #: 点ごとに、探す半径（`$2`）の中で一番近い区間（`$1`は探す半径を覆う度の幅）。一番近いものは区間の番号と距離だけで選び、形は
 #: あとから引く（形を持ったまま選ぶと、選ぶための並べ替えが作業メモリから溢れる）。
-_POINT_NEAR = """CREATE TEMP TABLE _point_near ON COMMIT DROP AS
+_POINT_NEAR = f"""CREATE TEMP TABLE _point_near ON COMMIT DROP AS
 SELECT r.*, n.osm_way_id, n.segment_index, e.geom
 FROM (SELECT DISTINCT ON (r.ref) r.ref, e.osm_way_id, e.segment_index, ST_Distance(e.geom::geography, r.q::geography) AS distance
-      FROM _point_queries r JOIN road_edges e ON ST_DWithin(e.geom, r.q, $1)
+      FROM _point_queries r JOIN {_JARTIC_EDGES} e ON ST_DWithin(e.geom, r.q, $1)
       ORDER BY r.ref, distance, e.osm_way_id, e.segment_index) n
 JOIN _point_queries r USING (ref) JOIN road_edges e USING (osm_way_id, segment_index)
 WHERE n.distance <= $2

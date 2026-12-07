@@ -191,6 +191,16 @@ class RoadWalkingClassRow(Base):
     class_key: Mapped[str] = mapped_column(String, primary_key=True)
 
 
+class RoadAttachedClassRow(Base):
+    """車道に付く区分1つ。当たる道は、交差点の道の本数に数えず、JARTIC の交通規制を当てない（次の派生の作り直しで効く）。"""
+
+    __tablename__ = "road_attached_classes"
+    __table_args__ = (_class_fk(),)
+
+    classification_key: Mapped[str] = mapped_column(String, primary_key=True)
+    class_key: Mapped[str] = mapped_column(String, primary_key=True)
+
+
 class RoadAvoidanceClassificationRow(Base):
     """道路タブに出す分け方（地図の線の層の分け方だけ。凡例に無い見出しを作らない）。区分は全部「通る」で出る（違うものだけ
     `road_avoidance_overrides`が持つ）。"""

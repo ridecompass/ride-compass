@@ -18,9 +18,19 @@
 「タグが無い」は別で、道の行があれば非該当（false）になる（`tag_absent_is_false_sql`）。
 """
 
+import re
 from collections.abc import Iterable
 
 from app.domain.traffic import poi_count_column
+
+
+#: 式の中の別名の参照（`別名.`）。
+_ALIAS_REFERENCE = re.compile(r"(?<![\w.])([a-z_]+)\.(?=[a-z_])")
+
+
+def reads_way_only(expression: str) -> bool:
+    """式が別名`w`（道の生データ）のほかを読まないか。そうなら値は道1本ごとに決まり、派生の段の表を待たずに求められる。"""
+    return set(_ALIAS_REFERENCE.findall(expression)) <= {"w"}
 
 
 def normalized_tag_sql(tag: str) -> str:

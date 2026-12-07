@@ -1,5 +1,5 @@
 """区分に道を振り分ける式（`domain/road_classes.py: class_columns`）と、地図の線の層の値（`layer_columns`）と、
-コードの宣言に無い名指し（`undeclared_references`）を見る。
+コードの宣言に無い名指しと、車道に付く区分の条件が道のタグのほかを読むこと（`undeclared_references`）を見る。
 
 区分の型は表の行の写しで、表の制約が守る形はここで見ない（構造仕様15）。配る形は`test_road_class_catalog.py`、表との往復と
 書く側で断ること（の受け渡し）は`test_road_class_admin_routes.py`が持つ。振り分けの事実の材料のidは性質だけを表す架空の名前を使い、
@@ -13,6 +13,7 @@ from app.domain.attributes import CategoricalColumn
 from app.domain.tuning import BASE_CRR_ID
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.material_catalog import MATERIAL_CATALOG
+from app.domain.material_sql import reads_way_only
 from app.domain.road_conditions import Condition, ConditionTerm
 from app.domain.road_classes import (
     NO_DATA_VALUE,
@@ -90,16 +91,21 @@ def test_layer_values_split_roads_outside_classes_by_the_no_data_fact() -> None:
 
 DECLARED_FACT = next(iter(MATERIAL_CATALOG))
 UNKNOWN = "no_such_name"
+#: 道のタグから読む事実と、そうでない事実（派生の段の値を読む・値式を持たない）。
+WAY_TAG_FACT = next(m for m, spec in MATERIAL_CATALOG.items() if spec.value_sql is not None and reads_way_only(spec.value_sql))
+DERIVED_FACT = next(m for m, spec in MATERIAL_CATALOG.items() if spec.value_sql is not None and not reads_way_only(spec.value_sql))
+NO_SQL_FACT = next(m for m, spec in MATERIAL_CATALOG.items() if spec.value_sql is None)
 
 
 def _naming(*, fact: str = DECLARED_FACT, group: str = MAP_LAYER_CATEGORIES[0].key, tone: str | None = "dark",
-            no_data_fact: str | None = DECLARED_FACT, tuning_id: str = BASE_CRR_ID) -> RoadClassDefinitions:
-    """コードの宣言を名指す欄を全部持つ全体。既定はどれも宣言にある名。"""
+            no_data_fact: str | None = DECLARED_FACT, tuning_id: str = BASE_CRR_ID, attached: bool = False) -> RoadClassDefinitions:
+    """コードの宣言を名指す欄を全部持つ全体。既定はどれも宣言にある名。`attached`なら区分を車道に付く区分にする。"""
     return road_classes(
         {"k": classification({"c": [fact_is(fact, "a")]})},
         map_layers={"k": map_layer().model_copy(update={"group_key": group, "tone": tone, "no_data_fact_key": no_data_fact})},
         rolling_resistance_classification="k",
         rolling_resistance_classes={"k": {"c": tuning_id}},
+        attached_classes={"k": ["c"]} if attached else {},
     )
 
 
@@ -114,6 +120,10 @@ def _naming(*, fact: str = DECLARED_FACT, group: str = MAP_LAYER_CATEGORIES[0].k
         (_naming(tone=UNKNOWN), UNKNOWN),
         (_naming(no_data_fact=UNKNOWN), UNKNOWN),
         (_naming(tuning_id="speed.crr_pavd"), "speed.crr_pavd"),
+        # 車道に付く区分を持つ分け方の条件は、道のタグから読む事実だけを読む。
+        (_naming(fact=WAY_TAG_FACT, attached=True), None),
+        (_naming(fact=DERIVED_FACT, attached=True), DERIVED_FACT),
+        (_naming(fact=NO_SQL_FACT, attached=True), NO_SQL_FACT),
     ],
 )
 def test_names_missing_from_the_code_declarations(definitions: RoadClassDefinitions, undeclared: str | None) -> None:

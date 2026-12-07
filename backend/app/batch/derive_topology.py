@@ -1,13 +1,9 @@
-"""生データから道路網の形（`road_edges`）と、区間を持つ道の鍵（`road_ways`）と、区間の端点に集まる枝の数（`road_nodes`）を作る。
+"""生データから道路網の形（`road_edges`）と、区間を持つ道の鍵（`road_ways`）と、区間の端点（`road_nodes`）を作る。
 
 道を交差点で切って区間にする。**切る位置は「2本以上の道が通るノード」**で、これは
 `osm_way`の参照ノード列だけから決まる——道路網の形は他の派生に依存しない。
 
 **処理はDB内で完結する。**入力も出力もDBにあり、行をプロセスへ取り出さない。
-
-`branch_count`は**そこに集まる道の本数**で、グラフの位相としての次数とは別物。2本の枝が
-同じ次の交差点へ向かうと位相の次数は1つに潰れるが、自転車から見ればそこは分岐である。
-交差点の密度を測るのに要るのは枝の本数のほう。
 
 `road_nodes`と`road_ways`を先に入れる。`road_edges`の端点と親の道は、それぞれへの
 外部キーで縛られている。区間・道・頂点の値は後ろの段がそれぞれの表へ書く。
@@ -110,12 +106,10 @@ FROM _seg WHERE NOT ({_USABLE})
 """
 
 _INSERT_NODES = """
-INSERT INTO road_nodes (osm_node_id, branch_count)
-SELECT node_id, count(*)
-FROM (SELECT from_node_id AS node_id FROM _seg
-      UNION ALL
-      SELECT to_node_id FROM _seg) e
-GROUP BY node_id
+INSERT INTO road_nodes (osm_node_id)
+SELECT from_node_id FROM _seg
+UNION
+SELECT to_node_id FROM _seg
 """
 
 _INSERT_WAYS = """

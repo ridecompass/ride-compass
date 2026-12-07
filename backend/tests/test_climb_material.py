@@ -11,7 +11,8 @@
 import numpy as np
 import pytest
 
-from app.batch import derive_topology
+from app.batch import derive_classes, derive_topology
+from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.gsi_tiles import PRODUCT_PRIORITY
 from app.domain.region import BoundingBox
 from app.infrastructure import derived_data_meta, road_network_assembly
@@ -57,6 +58,7 @@ async def _derive(*, cut_at_the_peak: bool) -> None:
     store_dem_tiles(PRODUCT_PRIORITY[0], 15, AREA, _elevation)
     async with raw_connection() as conn:
         await derive_topology.derive(conn)
+        await derive_classes.derive(conn, road_classes=EMPTY_ROAD_CLASSES)
         await derive_nodes_at_default_radius(conn)
         await derive_elevation_at_default_step(conn, profile_step_m=PROFILE_STEP_M)
         await derived_data_meta.replace_tuning(conn, {param_id: TUNING[param_id] for param_id in NETWORK_TUNING})

@@ -8,7 +8,7 @@
 |---|---|---|
 | 線（細） | `road_edges`（交差点で切った区間の形） | 値を出す段ごとに1表。区間の鍵が主キーで、`road_edges`を指す |
 | 線（粗） | `road_ways`（区間を持つ道の鍵） | 値を出す段ごとに1表。道の鍵が主キーで、`road_ways`を指す |
-| 点 | `road_nodes`（区間の端点と、集まる道の本数） | 頂点の値は`road_nodes`を指す。種別は頂点でない点にも付くので指さない |
+| 点 | `road_nodes`（区間の端点） | 頂点の値は`road_nodes`を指す。種別は頂点でない点にも付くので指さない |
 | 地点 | `places` | 名前のある地点の全部（立ち寄り先は群を持つ行）。道の網とは別の点で、OpenStreetMap由来の値を持たない |
 | 住所の区画 | `address_areas` / `address_search_keys` / `address_blocks` | 区画と、区画を引く鍵と、区画の中の街区・地番 |
 
@@ -190,17 +190,34 @@ class RoadWayRow(Base):
 
 
 class RoadNodeRow(Base):
-    """区間の端点（グラフの頂点）1つ。ただの形状頂点は持たない。**生データのノードを覆わない**。
-
-    `branch_count`は**そこに集まる道の本数**。グラフの位相としての次数（隣接する頂点の
-    数）とは別物で、2本の枝が同じ次の交差点へ向かうと次数は1つに潰れる。交差点の密度と、
-    曲がりの待ち・案内を足す分かれ道の判定に要るのは枝の本数のほう。
-    """
+    """区間の端点（グラフの頂点）1つ。ただの形状頂点は持たない。**生データのノードを覆わない**。"""
 
     __tablename__ = "road_nodes"
     __table_args__ = ({"info": DERIVED},)
 
     osm_node_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+
+
+class AttachedWayRow(_WayKey, Base):
+    """車道に付く道（道の区分の車道に付く区分に当たる道）1本。当たる道だけが行を持つ。"""
+
+    __tablename__ = "attached_ways"
+    __table_args__ = ({"info": DERIVED},)
+
+
+class NodeBranchRow(Base):
+    """頂点1つに集まる道の本数。頂点ごとに1行。
+
+    本数は頂点を端に持つ区間の端の数で、車道に付く道（`attached_ways`）の区間は数えない。グラフの位相としての次数（隣接する
+    頂点の数）とは別物で、2本の枝が同じ次の交差点へ向かうと次数は1つに潰れる。交差点の密度と、曲がりの待ち・案内を足す
+    分かれ道の判定に要るのは枝の本数のほう。
+    """
+
+    __tablename__ = "node_branches"
+    __table_args__ = ({"info": DERIVED},)
+
+    osm_node_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("road_nodes.osm_node_id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
     branch_count: Mapped[int] = mapped_column(SmallInteger, nullable=False)
 
 
