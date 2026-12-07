@@ -284,7 +284,7 @@ BICYCLE_ALLOWED_VALUES = frozenset({"yes", "designated", "permissive"})
 #: 入れるかはこの決まり（`is_route_network_way`・`route_network_way_sql`）だけが決める。自転車が走れない道（高速道路・歩道等）も
 #: 入れ、走れるかはここでは決めない。橋・トンネル・`layer`は見ない（歩道橋・地下道も道として入れる）。
 #: 道でないものの`highway`の値（工事中・計画中・廃道、建物の中の通路・エレベーター、サーキット、乗り場・休憩所の面）。
-NOT_SEPARATE_GROUND_HIGHWAYS = frozenset({
+NOT_ROAD_HIGHWAYS = frozenset({
     "construction", "proposed", "planned", "abandoned", "disused", "razed", "demolished",
     "corridor", "elevator", "raceway", "platform", "services", "rest_area", "bus_stop"})
 #: `no`以外の値を持てば道でないとみなすタグ（小文字にし前後の空白を除いて比べる。除くのは SQL の`btrim`と同じく空白だけ）。`area`は面で描いた広場（外周は道ではない）、
@@ -295,14 +295,14 @@ NOT_ROAD_TAGS = ("area", "indoor")
 def is_route_network_way(tags: Mapping[str, str]) -> bool:
     """タグ`tags`の道を道路網に入れるか。"""
     highway = tags.get("highway")
-    return (highway is not None and highway not in NOT_SEPARATE_GROUND_HIGHWAYS
+    return (highway is not None and highway not in NOT_ROAD_HIGHWAYS
             and all(tags.get(key, "no").strip(" ").lower() == "no" for key in NOT_ROAD_TAGS))
 
 
 def route_network_way_sql(tags: str) -> str:
     """OSMのタグのjsonbの式`tags`の道を道路網に入れるかのSQL式（`is_route_network_way`と同じ判断）。タグが無いときは偽
     （NULLにすると、否定した式も偽になり、入れない道を読む側から漏れる）。"""
-    return (f"COALESCE(({tags}->>'highway') NOT IN ({', '.join(map(_quote, sorted(NOT_SEPARATE_GROUND_HIGHWAYS)))})"
+    return (f"COALESCE(({tags}->>'highway') NOT IN ({', '.join(map(_quote, sorted(NOT_ROAD_HIGHWAYS)))})"
             + "".join(f" AND lower(btrim(COALESCE({tags}->>{_quote(key)}, 'no'))) = 'no'" for key in NOT_ROAD_TAGS)
             + ", false)")
 

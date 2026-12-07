@@ -203,7 +203,7 @@ FROM {_JARTIC} AND ((t.shape = '{RegulationShape.POINT.value}' AND k.place = '{R
 #: 規制地点が分かれ道に重なる（説明書の交差点中央部）交差点の手前の点の規制。
 _POINT_CENTERS = f"""CREATE TEMP TABLE _point_centers ON COMMIT DROP AS
 SELECT DISTINCT s.regulation_id
-FROM _points s JOIN road_edges e ON ST_DWithin(e.geom, s.p, {degrees_covering_m(_JUNCTION_NEAR_M)!r})
+FROM _points s JOIN {_JARTIC_EDGES} e ON ST_DWithin(e.geom, s.p, {degrees_covering_m(_JUNCTION_NEAR_M)!r})
 JOIN node_branches n ON n.osm_node_id IN (e.from_node_id, e.to_node_id)
 WHERE s.place <> '{RegulationPlace.EDGE.value}' AND n.branch_count >= {INTERSECTION_DEGREE_THRESHOLD}
   AND ST_DWithin((CASE n.osm_node_id WHEN e.from_node_id THEN ST_StartPoint(e.geom) ELSE ST_EndPoint(e.geom) END)::geography,
