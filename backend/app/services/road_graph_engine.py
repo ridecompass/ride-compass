@@ -83,7 +83,7 @@ from app.domain.wind import (
 )
 from app.infrastructure import detour_ratio_cache
 from app.services.graph_service import GraphService, network_burden_fills
-from app.domain.loop_routing import LoopTurnaround, TracedLoop, waypoint_offsets_along
+from app.domain.loop_routing import LoopShape, LoopTurnaround, TracedLoop, loop_shape, waypoint_offsets_along
 from app.services.weather_service import WeatherService
 from app.services import road_graph_via_routes
 from app.services.road_graph_candidates import evaluate_routes
@@ -754,15 +754,17 @@ class RoadGraphEngine:
                 return True
         return False
 
-    def repeated_shares(self, context: RoadGraphContext, traced: list[TracedLoop]) -> list[float]:
-        """候補ごとの、同じ道（進行方向を問わない物理区間）を2度目以降に走る距離の割合（0〜1）。走った道を避けた
-        効き目を、常時のサマリで数えるために出す。"""
-        shares = []
+    def loop_shapes(self, context: RoadGraphContext, traced: list[TracedLoop]) -> list[LoopShape]:
+        """候補ごとの周回の形の測り（`domain/loop_routing.py: loop_shape`）。"""
+        shapes = []
+        lazy_graph = context.lazy_graph
         for candidate in traced:
             total_m = float(context.statics.edge_length_m[candidate.data].sum())
             once_m = sum(physical_segments(context, candidate.data).values())
-            shares.append(1.0 - once_m / total_m if total_m > 0 else 0.0)
-        return shares
+            nodes = np.append(lazy_graph.edge_from[candidate.data], lazy_graph.edge_to[candidate.data[-1]])
+            shapes.append(loop_shape(context.node_lat[nodes], context.node_lon[nodes], total_m,
+                                     1.0 - once_m / total_m if total_m > 0 else 0.0))
+        return shapes
 
     async def evaluate_loops(
         self, context: RoadGraphContext, traced: list[TracedLoop], start_time: datetime

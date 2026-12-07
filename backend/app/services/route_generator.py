@@ -468,12 +468,14 @@ class RouteGenerator:
         evaluate_started = start_timer()
         candidates = selection.arrange(await self._evaluate(context, selection.traced, start_time))
         evaluate_ms = elapsed_ms(evaluate_started)
-        # 候補ごとの同じ道を2度目に走る距離の割合（選んだ順。並べ直す前）。
-        repeated = ",".join(f"{share:.2f}" for share in self._engine.repeated_shares(context, selection.traced))
+        # 候補ごとの周回の形の測り（選んだ順。並べ直す前）。
+        shapes = self._engine.loop_shapes(context, selection.traced)
         logger.info(
-            "%s origin=%s %s -> candidates=%d %s repeated=%s "
+            "%s origin=%s %s -> candidates=%d %s repeated=%s reach=%s enclosed=%s "
             "prepare_ms=%d fixed_ms=%d finish_ms=%d evaluate_ms=%d (%s) total_ms=%d",
-            finish.log_label, origin_label, finish.log_detail, len(candidates), selection.summary, repeated,
+            finish.log_label, origin_label, finish.log_detail, len(candidates), selection.summary,
+            ",".join(f"{shape.repeated:.2f}" for shape in shapes), ",".join(f"{shape.reach:.2f}" for shape in shapes),
+            ",".join(f"{shape.enclosed:.3f}" for shape in shapes),
             prepare_ms, fixed_ms, finish_ms, evaluate_ms, steps_note(context.evaluate_steps_ms), elapsed_ms(started),
         )
         return _Generated(candidates, corrected_destination=corrected)

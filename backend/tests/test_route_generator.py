@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchMemoryBusyError
-from app.domain.loop_routing import LoopTurnaround, TracedLoop
+from app.domain.loop_routing import LoopShape, LoopTurnaround, TracedLoop
 from app.domain.model_settings import ModelSettings
 from app.domain.route import Coordinates, EvaluatedRoute, RouteCandidate
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
@@ -148,8 +148,8 @@ class FakeEngine:
             reversible=False)
 
     @_as_engine
-    def repeated_shares(self, context, traced):
-        return [0.0] * len(traced)
+    def loop_shapes(self, context, traced):
+        return [LoopShape(repeated=0.0, reach=0.0, enclosed=0.0)] * len(traced)
 
     @_as_engine
     async def evaluate_loops(self, context, traced, start_time):
