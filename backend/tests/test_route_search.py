@@ -48,6 +48,7 @@ from app.domain.route_search import (
     rank_by_pareto_layers,
     relay_band,
     retrace_penalized,
+    second_relay_fits,
     distance_tolerance_km,
     loop_to_outbound_ratios,
     reverse_leg_assignment,
@@ -55,11 +56,12 @@ from app.domain.route_search import (
     transition_values_along,
     turnaround_ring_m,
     turnaround_separation,
+    two_relay_band,
 )
 from app.domain.leg_costs import LegCostArrays
 from app.domain.routing import TurnExpandedTree, build_turn_expanded_tree
 from app.domain.tree_paths import NodeJunction, add_terminal_candidate
-from app.domain.geo import KM_PER_DEGREE_LATITUDE
+from app.domain.geo import KM_PER_DEGREE_LATITUDE, LatLonPoint
 from tests.tuning_fixture import TUNED, TUNING
 from tests.route_world import evaluated_route
 from tests.search_graph_world import LINE_EDGES, LINE_NODES, build_all, make_graph, state_index
@@ -429,3 +431,41 @@ def test_relay_band_ranks_relays_by_how_far_the_middle_of_the_estimate_is_from_t
     長すぎる経路も同じに扱う。"""
     _, closeness_m = relay_band(2000.0, np.array([1500.0, 3500.0]), np.array([5000.0, 5000.0]), 10.0, 1.0, TUNED)
     assert closeness_m == pytest.approx([1000.0, 1000.0])
+
+
+@pytest.mark.parametrize(
+    ("outbound_m", "in_band", "closeness_m"),
+    [
+        (5999.0, False, 1001.0),  # 目標21km±3kmの1/3（6〜8km）より短い
+        (6000.0, True, 1000.0),
+        (8000.0, True, 1000.0),
+        (8001.0, False, 1001.0),
+        (np.nan, False, np.nan),  # 木が届かない点
+    ],
+)
+def test_two_relay_band_takes_relays_a_third_of_the_target_away(outbound_m, in_band, closeness_m):
+    """中継点2つの周回の中継点は、往路が全長の約1/3の点。外れた点を選ぶと、3つの区間を継いだ全長が目標に届かないか越える。"""
+    (inside,), (closeness,) = two_relay_band(np.array([outbound_m]), 21.0, 3.0)
+    assert bool(inside) is in_band
+    assert closeness == pytest.approx(closeness_m, nan_ok=True)
+
+
+@pytest.mark.parametrize(
+    ("straight_km", "outbound_m", "fits"),
+    [
+        (5.5, 6000.0, False),  # 見込み 6 + 5.5×1.25 + 6 = 18.875km が目標20km±1kmより短い
+        (5.7, 6000.0, True),  # 19.125km
+        (7.1, 6000.0, True),  # 20.875km
+        (7.3, 6000.0, False),  # 21.125kmが長い
+        (6.0, np.nan, False),  # 木が届かない点
+    ],
+)
+def test_second_relay_fits_when_the_estimate_of_the_whole_loop_fits_the_distance(straight_km, outbound_m, fits):
+    """1つ目の中継点（往路6km）から真北へ`straight_km`の点を、迂回率1.25で見込む。見込みが外れる組を選ぶと、継いだ周回が
+    距離の足切りで落ち、探索が無駄になる。"""
+    first = LatLonPoint(35.0, 139.0)
+    (result,) = second_relay_fits(
+        6000.0, first, np.array([outbound_m]), np.array([35.0 + straight_km / KM_PER_DEGREE_LATITUDE]), np.array([139.0]),
+        1.25, 20.0, 1.0,
+    )
+    assert bool(result) is fits

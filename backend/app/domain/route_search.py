@@ -149,6 +149,49 @@ def turnaround_band(
     return in_band, np.abs(length_m - center_m)
 
 
+#: 中継点2つの周回（出発→P1→P2→出発）の区間の数。P1・P2は、往路の実距離が全長をこの数で等しく割った帯に置く
+#: （3辺がほぼ等しい三角を作る形の定義で、調整する値ではない）。
+TWO_RELAY_LEGS = 3
+
+
+def two_relay_band(
+    outbound_m: np.ndarray, distance_km: float, tolerance_km: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """中継点2つの周回の、中継点（P1・P2）の帯と並べる鍵（点ごと）。
+
+    往路の実距離`outbound_m`が目標±許容を`TWO_RELAY_LEGS`で割った範囲に入る点を帯に入れる。届かない（長さが有限でない）
+    点は帯に入らない。鍵は往路の実距離と帯の中心のずれ（m）で、`turnaround_band`と同じく短すぎる側も長すぎる側も対称に扱う。
+    """
+    band = LengthBand.from_km(distance_km, tolerance_km)
+    length_m = np.asarray(outbound_m, dtype=float)
+    with np.errstate(invalid="ignore"):
+        in_band = (length_m >= band.lower_m / TWO_RELAY_LEGS) & (length_m <= band.upper_m / TWO_RELAY_LEGS)
+    return in_band, np.abs(length_m - band.target_m / TWO_RELAY_LEGS)
+
+
+def second_relay_fits(
+    first_m: float, first: LatLon, outbound_m: np.ndarray, lat: np.ndarray, lon: np.ndarray, detour_ratio: float,
+    distance_km: float, tolerance_km: float,
+) -> np.ndarray:
+    """1つ目の中継点（往路の実距離`first_m`、位置`first`）に対して、2つ目の中継点の候補（往路の実距離`outbound_m`・位置
+    `lat`・`lon`）ごとに、周回の全長の見込みが目標±許容に入るか。
+
+    見込みは 往路(P1)＋P1からP2までの直線距離×迂回率`detour_ratio`＋往路(P2)。帰り（P2→出発）の長さを往路(P2)で見込むのは、
+    経由地の無い周回の折返し（`turnaround_ring_m`）が帰りを往路の長さで見込むのと同じ。
+    """
+    band = LengthBand.from_km(distance_km, tolerance_km)
+    middle_m = haversine_distance_km_array(lat, lon, first) * 1000.0 * detour_ratio
+    estimate_m = first_m + middle_m + np.asarray(outbound_m, dtype=float)
+    with np.errstate(invalid="ignore"):
+        return (estimate_m >= band.lower_m) & (estimate_m <= band.upper_m)
+
+
+def two_relay_pool_count(pool_size: int, tuning: Tuning) -> int:
+    """折返し点のプール`pool_size`件のうち、中継点2つの周回に割く件数。"""
+    share = tuning.checked("search.two_relay_pool_share", lambda v: 0.0 <= v <= 1.0, "0以上1以下")
+    return round(pool_size * share)
+
+
 def retrace_penalized(costs: np.ndarray, travel_seconds: np.ndarray, tuning: Tuning) -> np.ndarray:
     """復路探索の間に、往路の区間（と同じNode対の逆向きの区間）へ置くコスト。罰は区間の所要時間`travel_seconds`（`costs`と
     同じ形）に掛け、費用には掛けない——費用に掛けると、避け方の倍率で費用を下げた「好む」の道ほど罰が縮み、帰りが好む道を

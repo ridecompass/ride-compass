@@ -459,6 +459,13 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         f"往路だけを見る{_TURNAROUND_OVERLAP_ID}より緩い、最後の確かめ。",
     ),
     TuningParameter(
+        "search.two_relay_pool_share",
+        "中継点2つの周回の割合", "", TuningEffect.IMMEDIATE,
+        "経由地の無い周回で、折返し点の候補の枠のうち、中継点2つを回る周回（出発→1つ目→2つ目→出発）に割く割合。"
+        "残りは1つの折返し点で戻る周回に割き、2つの形を交互に試す。中継点2つの周回は出発地から全長の約1/3の所を回る太い周回で、"
+        "折返しの周回（全長の約半分まで出て戻る細長い周回）では通らない道を通る。0以上1以下。",
+    ),
+    TuningParameter(
         _LOOP_RATIO_MIN_ID,
         "周回の全長の見込みの下限", "倍", TuningEffect.IMMEDIATE,
         "周回の全長が往路の何倍になるかの見込みの下限。帰りは往路を避けて探すが、往路は費用の最も低い道で最短とは限らないので、"
