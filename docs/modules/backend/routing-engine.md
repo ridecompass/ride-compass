@@ -202,7 +202,7 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）の1つ
 （`domain/route_search.py: retrace_penalized`、禁止ではない）を置いた写しで木・帰りを探す。前段の区間どうしは避けずに素直な道で結ぶ
 （遠回りすると置いた点の間が利用者の思う道でなくなる）。距離ありでも置いた点は型が運び、生成の入口`generate_loops`の`points`で渡る。
 1回の生成は、段ごとの所要時間（`prepare_ms`・`fixed_ms`・`finish_ms`・`evaluate_ms`・`total_ms`。評価の中は
-向きの選び・区間の組み立て・ビン・まとめ・区間の形の後付けに分けて`evaluate_ms`の後ろの括弧に並ぶ。`road_graph_context.py: RoadGraphContext.evaluate_steps_ms`。距離ありの周回の候補をたどる段`trace_ms`の中は、中継点1つの帰り・中継点どうしの下界と探索・中継点2つの帰りの探索に分けて後ろの括弧に並ぶ。`road_graph_context.py: RoadGraphContext.trace_steps_ms`）と戦略の中間結果の
+向きの選び・区間の組み立て・ビン・まとめ・区間の形の後付けに分けて`evaluate_ms`の後ろの括弧に並ぶ。`road_graph_context.py: RoadGraphContext.evaluate_steps_ms`。距離ありの周回の候補をたどる段`trace_ms`の中は、中継点1つの帰りの下界と探索・中継点どうしの下界と探索・中継点2つの帰りの探索に分けて後ろの括弧に並ぶ。`road_graph_context.py: RoadGraphContext.trace_steps_ms`）と戦略の中間結果の
 減り方、候補ごとの周回の形の測り（同じ道を2度目に走る距離の割合`repeated`・出発地から一番遠い所の直線距離÷全長`reach`・囲む面積÷全長²`enclosed`。`domain/loop_routing.py: loop_shape`）を持つ1行で残り、候補が0件ならWARNINGになる。
 
 候補の形は費用（所要時間と代償の秒。利用者のつまみと倍率で変わる）で決まる（フロンティア方式）:
@@ -700,7 +700,7 @@ A*のヒューリスティックは、直線距離÷出せる最大速度（所�
 倍率ごとに1回だけ計算し、区間の探索・全候補の帰りの探索（費用で探す）と最速の経路（所要時間で探すので倍率1）がそれぞれ共有する
 （`road_graph_context.py: RoadGraphContext.heuristics`）。全候補の帰りの探索だけは、帰りのレグの費用から作る締まった下界を使う
 （`domain/routing.py: cost_lower_bounds_to`。区間ごとのビンの最小の費用で、曲がる所の費用と禁止を除いて終点から後ろ向きにたどる）。
-下界を求める緩めた道路網は行き先に依らないのでレグごとに1回だけ組み（`domain/routing.py: relaxed_graph`）、帰りの下界も全候補が同じレグで同じ終点へ向かうので1回で済み（`road_graph_context.py: cost_lower_bound_to`）、
+下界を求める緩めた道路網は行き先に依らないのでレグごとに1回だけ組み（`domain/routing.py: relaxed_graph`）、中継点2つの帰りの下界も全候補が同じレグで同じ終点へ向かうので1回で済む（`road_graph_context.py: cost_lower_bound_to`）。中継点1つの帰りは、罰の無い最短がちょうど往路を戻る道で、罰の無い下界はその道へ導くのに本当の帰りはその道を避けるので、下界がずれて広く探す。そこで走った区間の重みだけを罰を入れた値に替えた写し（`domain/routing.py: with_edge_costs`）から、中継点で打ち切って候補ごとに求める。どれも
 直線距離の下界より探索が開く状態が減る。下界は一貫する（区間の両端の下界の差が区間の最小の費用を超えない）ので、状態を開き直さない
 A*のままで最小の経路を返す。一対全の木（Dijkstra）と木の打ち切りの上界は見込みを使わず、費用が
 0以上であることだけに頼るので、好む道があっても変わらない。

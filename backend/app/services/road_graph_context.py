@@ -28,6 +28,7 @@ from app.domain.routing import (
     RelaxedGraph,
     cost_lower_bounds_to,
     relaxed_graph,
+    with_edge_costs,
     turn_expanded_shortest_path,
 )
 from app.domain.route_search import (
@@ -105,7 +106,7 @@ class RoadGraphContext:
     # 候補をまたいだ和）。生成器が評価の時間と一緒にログの行へ出す。
     evaluate_steps_ms: dict[str, int] = field(default_factory=dict)
     # 周回の候補をたどる探索（`road_graph_engine.py: RoadGraphEngine.trace_loop_from_turnaround`）の段ごとの所要時間（段の名前→
-    # ミリ秒、候補をまたいだ和）。中継点1つの帰り・中継点どうしの下界と探索・中継点2つの帰りに分ける。生成器がたどる段の時間と一緒にログの行へ出す。
+    # ミリ秒、候補をまたいだ和）。中継点1つの帰りの下界と探索・中継点どうしの下界と探索・中継点2つの帰りに分ける。生成器がたどる段の時間と一緒にログの行へ出す。
     trace_steps_ms: dict[str, int] = field(default_factory=dict)
     # 交通規制の判定の鍵（`RegulationJudgement.key`）→ 通らない禁止の曲がりの遷移の位置。同じ判定のレグで使い回す。
     turn_transitions: dict[bytes, np.ndarray] = field(default_factory=dict)
@@ -337,10 +338,14 @@ def heuristic_to(context: RoadGraphContext, node: int) -> np.ndarray:
     return heuristic
 
 
-def cost_lower_bound_to(context: RoadGraphContext, leg_index: int, node: int, *, start: int | None = None) -> np.ndarray:
+def cost_lower_bound_to(
+    context: RoadGraphContext, leg_index: int, node: int, *, start: int | None = None, traveled: np.ndarray | None = None,
+) -> np.ndarray:
     """`leg_index`番のレグの費用で`node`へ向かうA*のヒューリスティック（`domain/routing.py: cost_lower_bounds_to`）。
     直線距離からの下界（`heuristic_to`）より締まる。`start`（探索の出発）を渡すと、下界を求める探索をそこで打ち切り、求めた下界を
-    持たない（行き先と出発が探すたびに違うとき）。渡さなければ道路網の全体をたどって持ち、同じレグで同じ所へ向かう次の探索で使い回す。"""
+    持たない（行き先と出発が探すたびに違うとき）。渡さなければ道路網の全体をたどって持ち、同じレグで同じ所へ向かう次の探索で使い回す。
+    `traveled`（`start`と一緒に渡す）の区間には、探索（`forward_search`の`traveled`）と同じ走った道の罰を入れて求める——罰の無い
+    下界は走った道を戻る道へ導くので、その道を避ける帰りでは広く探す。"""
     leg = context.legs[leg_index]
     cached = context.leg_lower_bound
     if start is None and cached is not None and cached[0] is leg and cached[1] == node:
@@ -352,6 +357,11 @@ def cost_lower_bound_to(context: RoadGraphContext, leg_index: int, node: int, *,
         )
     graph = context.relaxed[1]
     if start is not None:
+        if traveled is not None and len(traveled) > 0:
+            graph = with_edge_costs(
+                graph, traveled,
+                retrace_penalized(leg.cost_bins_lazy[..., traveled], leg.travel_bins_lazy[..., traveled], context.tuning),
+            )
         return cost_lower_bounds_to(graph, node, start)
     bound = cost_lower_bounds_to(graph, node)
     context.leg_lower_bound = (leg, node, bound)
