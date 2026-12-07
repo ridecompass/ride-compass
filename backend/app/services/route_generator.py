@@ -234,7 +234,8 @@ class _DistanceFinish:
 
         summary = (
             f"turnarounds={len(turnarounds)} {_pool_note(len(turnarounds), pool_size)} examined={examined} trace_failed={failed} "
-            f"filtered_out={filtered_out} dedup_skipped={dedup_skipped} select_ms={select_ms} trace_ms={trace_ms}"
+            f"filtered_out={filtered_out} dedup_skipped={dedup_skipped} select_ms={select_ms} trace_ms={trace_ms} "
+            f"({steps_note(context.trace_steps_ms)})"
         )
         if not traced:
             return _Selection.empty(
