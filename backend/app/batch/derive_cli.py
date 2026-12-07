@@ -54,7 +54,6 @@ from sqlalchemy import text
 
 from app.batch import (
     derive_addresses,
-    derive_classes,
     derive_counts,
     derive_elevation,
     derive_landcover,
@@ -129,16 +128,15 @@ class DeriveStage:
 
 
 STAGES: tuple[DeriveStage, ...] = (
-    DeriveStage("topology", derive_topology, frozenset({Source.OSM_WAY}), (), ("road_edges", "road_ways", "road_nodes")),
-    # 区分の段は、道の区分のうち作り直しで決める性質を道のタグから当て、頂点に集まる道の本数を数える。区分の定義は取り込まない
-    # ので作り直しの記録に無く、書き換えは次の作り直しで効く。
-    DeriveStage("classes", derive_classes, frozenset({Source.OSM_WAY}), ("topology",), ("attached_ways", "node_branches"),
-                reads_road_classes=True),
+    # 区間を作る段は、道の区分の車道に付く区分に当たる道を外す。区分の定義は取り込まないので作り直しの記録に無く、書き換えは
+    # この段からの作り直しで効く。
+    DeriveStage("topology", derive_topology, frozenset({Source.OSM_WAY}), (),
+                ("road_edges", "road_ways", "road_nodes", "node_branches"), reads_road_classes=True),
     DeriveStage("nodes", derive_nodes, frozenset({Source.OSM_NODE}), ("topology",),
                 ("node_kinds", "signal_places", "signal_place_nodes"),
                 {"signal_radius_m": SIGNAL_MATCH_RADIUS_ID, "cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
     DeriveStage("counts", derive_counts, frozenset({Source.OSM_NODE, Source.OSM_WAY}),
-                ("topology", "classes", "nodes"), ("edge_counts",),
+                ("topology", "nodes"), ("edge_counts",),
                 {"cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
     # 標高の段は、道から区間が橋かトンネルかだけを読み、標高は置き場の標高タイル（取り込まないので作り直しの記録に無い）から引いて、
     # その値を区間ごとに表へ残す。
@@ -151,10 +149,10 @@ STAGES: tuple[DeriveStage, ...] = (
     DeriveStage("directions", derive_way_directions, frozenset({Source.OSM_WAY}), ("topology",), ("way_directions",),
                 {"named_gap_m": DIVIDED_NAMED_GAP_ID, "geometric_gap_m": DIVIDED_GEOMETRIC_GAP_ID,
                  "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID}),
-    # 交通規制の段は、道の物理の通行方向を向きの段の表から、区間の端の分かれ道の数と車道に付く道を区分の段の表から読む。
+    # 交通規制の段は、道の物理の通行方向を向きの段の表から読む。
     DeriveStage("traffic_regulations", derive_traffic_regulations,
                 frozenset({Source.JARTIC_REGULATION, Source.OSM_WAY, Source.OSM_RESTRICTION}),
-                ("topology", "classes", "directions"),
+                ("topology", "directions"),
                 ("traffic_regulation_kinds", "traffic_regulations", "traffic_regulation_slots", "edge_traffic_regulations"),
                 {"edge_share": REGULATION_EDGE_SHARE_ID, "match_radius_m": REGULATION_MATCH_RADIUS_ID,
                  "bearing_tolerance_deg": REGULATION_BEARING_TOLERANCE_ID}),

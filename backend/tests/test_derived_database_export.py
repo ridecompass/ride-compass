@@ -40,10 +40,12 @@ def export_root(monkeypatch, tmp_path):
 
 _BASE_LON, _BASE_LAT, _STEP = 139.70, 35.60, 0.001
 _NODES = {n: (_BASE_LON + _STEP * n, _BASE_LAT + _STEP * (n % 2)) for n in (1, 2, 3, 4)}
-#: 道100は道200とノード2で交わり、2区間に切れる。
+#: 道100は道200とノード2で交わり、2区間に切れる。道300・400は輪を閉じる（区間を作る段は行き止まりの枝を道路網に入れない）。
 _WAYS = (
     (100, [1, 2, 3], {"highway": "residential", "name": "桜通り", "surface": "asphalt"}),
     (200, [2, 4], {"highway": "primary", "ref": "1"}),
+    (300, [3, 4], {"highway": "residential"}),
+    (400, [4, 1], {"highway": "residential"}),
 )
 
 
@@ -89,7 +91,7 @@ async def test_the_export_hands_every_segment_with_its_values_under_the_odbl_not
         assert all(url in readme for url in re.findall(r'href="([^"]+)"', attribution))
     rows = list(csv.DictReader(io.TextIOWrapper(archive.open(derived_database_export.DATA_FILE), encoding="utf-8")))
     by_key = {(row["osm_way_id"], row["segment_index"]): row for row in rows}
-    assert sorted(by_key) == [("100", "0"), ("100", "1"), ("200", "0")]
+    assert sorted(by_key) == [("100", "0"), ("100", "1"), ("200", "0"), ("300", "0"), ("400", "0")]
     assert by_key[("100", "0")]["name"] == "桜通り"
     assert by_key[("100", "1")]["surface"] == "asphalt"
     assert by_key[("200", "0")]["highway"] == "primary"

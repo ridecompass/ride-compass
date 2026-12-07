@@ -98,8 +98,8 @@ class RoadClassDefinitions(StrictModel):
     #: 分け方 → 押して歩く区分の鍵。どれかの分け方で押して歩く区分に当たる道は、走らずに較正値「押して歩く速度」で歩く
     #: （`class_rows`）。空の分け方は表の行にならず読み戻せないので、型が断る。
     walking_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
-    #: 分け方 → 車道に付く区分の鍵。どれかの分け方で車道に付く区分に当たる道（歩道・横断歩道・駐車場の通路等）は、車道に付かない
-    #: 道が通り抜ける頂点（取り付く所）では交差点の道の本数に数えず、JARTIC の交通規制を当てない。道ごとに派生の作り直しで決まるので、条件は道のタグから読む事実だけを
+    #: 分け方 → 車道に付く区分の鍵。どれかの分け方で車道に付く区分に当たる道（車道の一部を別の線で描いた歩道・横断歩道等）は、
+    #: 道路網に入れない（`batch/derive_topology.py`）。道ごとに派生の作り直しで決まるので、条件は道のタグから読む事実だけを
     #: 読む（`undeclared_references`）。空の分け方は表の行にならず読み戻せないので、型が断る。
     attached_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     avoidance_classifications: dict[str, AvoidanceClassification]

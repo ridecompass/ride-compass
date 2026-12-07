@@ -33,6 +33,7 @@ from app.batch import derive_topology
 from app.batch.derive_elevation import CHUNK_POINTS
 from app.domain.region import tile_bounds_lonlat
 from app.infrastructure import dem_tile_store
+from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from tests.conftest import empty_ingested_tables
 from tests.profile_fixture import summarize_profile
 from tests.source_ingest import derive_elevation_at_default_step, gsi_dem_png, ingest_records, way_record
@@ -91,6 +92,16 @@ def _way(way_id: int, pixels, tags: dict[str, str] | None = None):
                       [way_id * 10 + i for i in range(len(pixels))], tags)
 
 
+def _looped(way_id: int, pixels, tags: dict[str, str] | None = None):
+    """`_way`の道と、その終わりから始まりへ、両端の中ほどから4画素下を回って戻る構造物でない道（区間を作る段は行き止まりの
+    枝を道路網に入れないので、輪にする）。戻る道の値は見ない。"""
+    (r0, c0), (r1, c1) = pixels[0], pixels[-1]
+    back = way_id + 1000
+    return [_way(way_id, pixels, tags),
+            way_record(back, [_pixel_center(*pixel) for pixel in (pixels[-1], ((r0 + r1) // 2 + 4, (c0 + c1) // 2), pixels[0])],
+                       [way_id * 10 + len(pixels) - 1, back * 10, way_id * 10])]
+
+
 async def _summaries(conn: asyncpg.Connection, way_ids) -> dict[int, dict[str, float | None]]:
     """道（区間1つ）ごとの表の断面を、道路網の配列と同じ要約にする。行の無い道は返らない。"""
     rows = await conn.fetch("SELECT osm_way_id, elevation_profile_m, elevation_profile_along_m FROM edge_elevation"
@@ -118,9 +129,9 @@ async def elevation_conn(derive_conn, dem_tile_root):
     for (product, zoom, x, y), value in TILES.items():
         dem_tile_store.write_tile(dem_tile_root, product, zoom, x, y, _tile_png(value))
     await empty_ingested_tables(derive_conn)
-    await ingest_records("osm_way", [_way(way_id, pixels) for way_id, pixels, _ in CASES], conn=derive_conn)
+    await ingest_records("osm_way", [r for way_id, pixels, _ in CASES for r in _looped(way_id, pixels)], conn=derive_conn)
     async with derive_conn.transaction():
-        await derive_topology.derive(derive_conn)
+        await derive_topology.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
         await derive_elevation_at_default_step(derive_conn)
     return derive_conn
 
@@ -165,10 +176,10 @@ VALLEY_PIXELS = ((40, 40), (40, 200), (40, 44))
 async def test_a_bridge_or_tunnel_does_not_climb_the_terrain_under_it(elevation_conn, structure):
     """浮いた橋・地中のトンネルの区間は、下の地表の起伏を上り下りに数えない。同じ形のタグの無い道は数える。"""
     await ingest_records("osm_way", [
-        *(_way(way_id, pixels) for way_id, pixels, _ in CASES),
-        _way(11, VALLEY_PIXELS), _way(12, VALLEY_PIXELS, structure)], conn=elevation_conn)
+        *(r for way_id, pixels, _ in CASES for r in _looped(way_id, pixels)),
+        *_looped(11, VALLEY_PIXELS), *_looped(12, VALLEY_PIXELS, structure)], conn=elevation_conn)
     async with elevation_conn.transaction():
-        await derive_topology.derive(elevation_conn)
+        await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
         await derive_elevation_at_default_step(elevation_conn)
 
     summaries = await _summaries(elevation_conn, [11, 12])
@@ -183,9 +194,9 @@ async def test_the_step_and_the_tolerance_decide_how_fine_a_rise_and_fall_is_cou
         elevation_conn, profile_step_m, profile_tolerance_m, climb):
     """谷を渡って戻る区間（約770m）の上り下りは、間隔で区間に沿って引いた点を閾値で間引いて数える。間隔が区間より長ければ
     両端の2点だけになり、閾値より低い起伏は揺れとして消える。残した点の位置は、標高と同じ並びで区間の始まりから終わりまで。"""
-    await ingest_records("osm_way", [_way(11, VALLEY_PIXELS)], conn=elevation_conn)
+    await ingest_records("osm_way", _looped(11, VALLEY_PIXELS), conn=elevation_conn)
     async with elevation_conn.transaction():
-        await derive_topology.derive(elevation_conn)
+        await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
         await derive_elevation_at_default_step(elevation_conn, profile_step_m=profile_step_m,
                                                profile_tolerance_m=profile_tolerance_m)
 
@@ -208,14 +219,16 @@ LOW_END = 126
 async def test_a_structure_end_takes_the_ground_along_the_road_beyond_it(elevation_conn, structure):
     """橋・トンネルの端の頂点は、構造物でない道に沿って50m以内の地面の標高で直り、続く道はその端から50m以内を直線に引き直す
     ——構造物の区間の端も続く道も直した値を採り、低い端から高い所へ上る偽の段が、続く道の断面に残らない。構造物に接しない
-    道は、同じ所に段が残る。"""
+    道は、同じ所に段が残る。道24は同じ種類の構造物で道21・22を輪にする（地面で戻すと、道21の始まりが地面に接して、道21の勾配が
+    ガードに入る）。"""
     end = _pixel_center(40, LOW_END)
     await ingest_records("osm_way", [
         way_record(21, [_pixel_center(40, 100), end], [210, 211], structure),
         way_record(22, [end, _pixel_center(40, 200)], [211, 221]),
-        _way(23, ((60, LOW_END), (60, 200)))], conn=elevation_conn)
+        way_record(24, [_pixel_center(40, 200), _pixel_center(80, 150), _pixel_center(40, 100)], [221, 240, 210], structure),
+        *_looped(23, ((60, LOW_END), (60, 200)))], conn=elevation_conn)
     async with elevation_conn.transaction():
-        await derive_topology.derive(elevation_conn)
+        await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
         await derive_elevation_at_default_step(elevation_conn, profile_step_m=5.0)
 
     rows = await elevation_conn.fetch(
@@ -226,28 +239,33 @@ async def test_a_structure_end_takes_the_ground_along_the_road_beyond_it(elevati
 
 async def test_a_structure_end_keeps_its_value_when_the_fix_would_steepen_a_road_it_touches(elevation_conn):
     """直した値で、端に接する道の勾配が前より急になるなら直さない。端から約8mの頂点（10m）と、50mで打ち切った所（20m）の
-    重み付きの平均は約10.2mで、平らな8mの道に坂を作る。"""
+    重み付きの平均は約10.2mで、平らな8mの道に坂を作る。道34は道31〜33を輪にする。"""
     near = (40, 122)
     await ingest_records("osm_way", [
         way_record(31, [_pixel_center(40, 100), _pixel_center(40, 120)], [310, 311], {"bridge": "yes"}),
         way_record(32, [_pixel_center(40, 120), _pixel_center(*near)], [311, 321]),
-        way_record(33, [_pixel_center(*near), _pixel_center(40, 160)], [321, 331])], conn=elevation_conn)
+        way_record(33, [_pixel_center(*near), _pixel_center(40, 160)], [321, 331]),
+        way_record(34, [_pixel_center(40, 160), _pixel_center(80, 130), _pixel_center(40, 100)], [331, 340, 310])],
+        conn=elevation_conn)
     async with elevation_conn.transaction():
-        await derive_topology.derive(elevation_conn)
+        await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
         await derive_elevation_at_default_step(elevation_conn)
 
     assert await _ends(elevation_conn, [32]) == {32: (10.0, 10.0)}
 
 
 async def test_an_inner_node_of_a_structure_is_interpolated_from_the_nodes_leading_outside(elevation_conn):
-    """途中の頂点で2本に分かれた橋の、その頂点（真下は 20m）は、外へつながる両端（10m・20m）の間を距離で直線に補う（15m）。"""
+    """途中の頂点で2本に分かれた橋の、その頂点（真下は 20m）は、外へつながる両端（10m・20m）の間を距離で直線に補う（15m）。
+    道45は道41〜44を輪にする。"""
     await ingest_records("osm_way", [
         way_record(41, [_pixel_center(40, 100), _pixel_center(40, 130)], [410, 411], {"bridge": "yes"}),
         way_record(42, [_pixel_center(40, 130), _pixel_center(40, 160)], [411, 421], {"bridge": "yes"}),
         way_record(43, [_pixel_center(40, 90), _pixel_center(40, 100)], [430, 410]),
-        way_record(44, [_pixel_center(40, 160), _pixel_center(40, 170)], [421, 440])], conn=elevation_conn)
+        way_record(44, [_pixel_center(40, 160), _pixel_center(40, 170)], [421, 440]),
+        way_record(45, [_pixel_center(40, 170), _pixel_center(80, 130), _pixel_center(40, 90)], [440, 450, 430])],
+        conn=elevation_conn)
     async with elevation_conn.transaction():
-        await derive_topology.derive(elevation_conn)
+        await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
         await derive_elevation_at_default_step(elevation_conn)
 
     assert await _ends(elevation_conn, [41, 42]) == {41: (10.0, 15.0), 42: (15.0, 20.0)}
@@ -258,14 +276,16 @@ async def test_splitting_the_roads_into_chunks_does_not_change_any_value(elevati
     共有する橋と続く道も別の塊になる——どちらも直した端の値を採る。"""
     end = _pixel_center(40, LOW_END)
     await ingest_records("osm_way", [
-        *(_way(way_id, pixels) for way_id, pixels, _ in CASES),
-        _way(11, VALLEY_PIXELS), _way(12, VALLEY_PIXELS, {"tunnel": "yes"}),
+        *(r for way_id, pixels, _ in CASES for r in _looped(way_id, pixels)),
+        *_looped(11, VALLEY_PIXELS), *_looped(12, VALLEY_PIXELS, {"tunnel": "yes"}),
         way_record(21, [_pixel_center(40, 100), end], [210, 211], {"bridge": "yes"}),
-        way_record(22, [end, _pixel_center(40, 200)], [211, 221])], conn=elevation_conn)
+        way_record(22, [end, _pixel_center(40, 200)], [211, 221]),
+        way_record(24, [_pixel_center(40, 200), _pixel_center(80, 150), _pixel_center(40, 100)], [221, 240, 210])],
+        conn=elevation_conn)
     tables = {}
     for chunk_points in (CHUNK_POINTS, 1):
         async with elevation_conn.transaction():
-            await derive_topology.derive(elevation_conn)
+            await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
             await derive_elevation_at_default_step(elevation_conn, chunk_points=chunk_points)
         tables[chunk_points] = [dict(r) for r in await elevation_conn.fetch(
             "SELECT * FROM edge_elevation ORDER BY osm_way_id, segment_index")]

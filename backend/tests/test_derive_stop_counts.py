@@ -9,7 +9,7 @@ import asyncpg
 import pytest
 import pytest_asyncio
 
-from app.batch import derive_classes, derive_topology
+from app.batch import derive_topology
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.geo import KM_PER_DEGREE_LATITUDE
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
@@ -53,6 +53,9 @@ NODES: dict[int, tuple[float, float, dict[str, str]]] = {
     93: (0.0, 0.0305 + 0.9 * _CLUSTER_DISTANCE_DEGREES, SIGNAL), 94: (0.0, 0.032, {}),
     101: (0.0, 0.04, {}), 102: (0.0, 0.0405, SIGNAL),
     103: (0.0, 0.0405 + 1.1 * _CLUSTER_DISTANCE_DEGREES, SIGNAL), 104: (0.0, 0.042, {}),
+    # 戻りの道の途中の点。どれも数える点から約90m以上離れる。
+    54: (0.0105, -0.001, {}), 64: (0.0005, 0.009, {}), 85: (0.0005, 0.019, {}),
+    95: (0.001, 0.031, {}), 105: (0.001, 0.041, {}),
 }
 
 WAYS: dict[int, list[int]] = {
@@ -61,6 +64,9 @@ WAYS: dict[int, list[int]] = {
     6: [61, 62], 7: [62, 63],
     8: [81, 82, 83, 84],
     9: [91, 92, 93, 94], 10: [101, 102, 103, 104],
+    # 輪を閉じる戻りの道（区間を作る段は行き止まりの枝を道路網に入れない）。
+    1001: [11, 31], 1002: [21, 41], 1005: [53, 54, 51], 1006: [63, 64, 61],
+    1008: [84, 85, 81], 1009: [94, 95, 91], 1010: [104, 105, 101],
 }
 
 #: 経路（通る道の並び）。どの道も区間1本になる（途中のノードはどれも2本以上の道が通らない）。
@@ -88,8 +94,7 @@ async def stop_conn(derive_conn):
     await ingest_records("osm_node", [
         point_record(node_id, *_point(node_id), tags)
         for node_id, (_, _, tags) in NODES.items()], conn=derive_conn)
-    await derive_topology.derive(derive_conn)
-    await derive_classes.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
+    await derive_topology.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
     await derive_nodes_at_default_radius(derive_conn)
     await derive_counts_at_default_tuning(derive_conn)
     return derive_conn

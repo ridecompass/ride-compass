@@ -39,10 +39,12 @@ from tests.source_ingest import (
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
 
-#: (道, 参照ノード列, タグ)。道100を一方通行にして取り直すと、作り直しで通行方向が変わる。
+#: (道, 参照ノード列, タグ)。道100を一方通行にして取り直すと、作り直しで通行方向が変わる。道300は輪を閉じる（区間を作る段は
+#: 行き止まりの枝を道路網に入れない）。
 WAYS = (
     (100, [1, 2, 3], {"highway": "residential"}),
     (200, [3, 4], {"highway": "residential"}),
+    (300, [4, 1], {"highway": "residential"}),
 )
 #: 物理で一方向に走る道（環状交差点）のタグ。
 ONEWAY = {"junction": "roundabout"}

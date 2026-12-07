@@ -45,9 +45,11 @@ def test_the_grid_shapes_each_direction_from_its_start_to_its_end():
 @pytest.mark.asyncio(loop_scope="module")
 async def test_a_network_built_from_the_database_shapes_each_direction_from_its_start_to_its_end(
         road_graph_session, road_network_root):
-    await ingest_records("osm_node", [point_record(n, COORDINATES[n][1], COORDINATES[n][0]) for n in (START, END)])
+    # 格子の道を全部入れる（区間を作る段は行き止まりの枝を道路網に入れないので、1本だけでは道路網に残らない）。
+    await ingest_records("osm_node", [point_record(n, lat, lon) for n, (lat, lon) in COORDINATES.items()])
     await ingest_records("osm_way", [way_record(
-        WAY, [(COORDINATES[n][1], COORDINATES[n][0]) for n in (START, END)], [START, END], {"highway": "residential"})])
+        way, [(COORDINATES[n][1], COORDINATES[n][0]) for n in ends], list(ends), {"highway": "residential"})
+        for way, ends in WAYS.items()])
     await ingest_records("abr", [abr_prefecture_record("130001", "東京都", COORDINATES[START][1], COORDINATES[START][0])])
     assert await derive_cli.run(postgis_database_url()) == 0
 

@@ -218,13 +218,16 @@ _NODES = {n: zigzag_point(n) for n in (1, 2, 3, 4, 5, 6, 9)}
 _INGESTED_NODES = (1, 2, 3, 4, 5, 6)
 _SIGNAL_NODE = 3
 
-#: (道, 参照ノード列, タグ)。道500が道100とノード2で交わり、道100は2区間に切れる。
+#: (道, 参照ノード列, タグ)。道100〜400と600が輪をつくり、道500と700がノード2から1へもう1つの輪をつくる（区間を作る段は
+#: 行き止まりの枝を道路網に入れない）。道500が道100とノード2で交わり、道100は2区間に切れる。
 _WAYS = (
     (100, [1, 2, 3], {"highway": "residential"}),
     (200, [3, 4], {"highway": "primary_link", "oneway": "yes"}),
     (300, [4, 5], {"highway": "secondary_link", "oneway": "-1"}),
     (400, [5, 9], {"highway": "residential"}),
+    (600, [9, 1], {"highway": "residential"}),
     (500, [2, 6], {"highway": "tertiary"}),
+    (700, [6, 1], {"highway": "residential"}),
 )
 
 
@@ -266,7 +269,7 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         assert network.node_lat_e7.tolist() == [_units(_NODES[n][1]) for n in _INGESTED_NODES]
         assert (network.node_signal_place >= 0).tolist() == [n == _SIGNAL_NODE for n in _INGESTED_NODES]
 
-        # 区間ごとに走れる向きだけ。端点のノードが無い道400の区間は落ちる。
+        # 区間ごとに走れる向きだけ。端点のノードが無い道400・600の区間は落ちる。
         osm = network.node_osm_id
         directed = [
             (int(w), int(s), bool(f), int(osm[a]), int(osm[b]))
@@ -279,13 +282,14 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
             (200, 0, True, 3, 4),
             (300, 0, False, 5, 4),
             (500, 0, True, 2, 6), (500, 0, False, 6, 2),
+            (700, 0, True, 6, 1), (700, 0, False, 1, 6),
         ]
-        assert "端点のノードが無く落とした有向の区間=2" in caplog.text
+        assert "端点のノードが無く落とした有向の区間=4" in caplog.text
 
         # 区間の階級は道の種別の階級、頂点の階級は集まる区間の一番高い階級（入る区間も出る区間も数える）。
         assert dict(zip(network.edge_way_id.tolist(), network.edge_rank.tolist())) == {
             100: highway_rank("residential"), 200: highway_rank("primary_link"), 300: highway_rank("secondary_link"),
-            500: highway_rank("tertiary")}
+            500: highway_rank("tertiary"), 700: highway_rank("residential")}
         assert dict(zip(network.node_osm_id.tolist(), network.node_max_rank.tolist())) == {
             1: highway_rank("residential"), 2: highway_rank("tertiary"), 3: highway_rank("primary_link"),
             4: highway_rank("primary_link"), 5: highway_rank("secondary_link"), 6: highway_rank("tertiary")}
@@ -370,17 +374,17 @@ def _bearing(a: int, b: int) -> float:
 @on_test_db
 async def test_each_directed_edge_carries_the_bearings_beside_the_node_it_leaves_and_the_node_it_enters(
         road_graph_engine):
-    """折れた1区間（ノード2で曲がり、分かれ道は無い）は、出る点のそばと入る点のそばで別の向きを持つ。
-    弦（端から端）の向きで交差点の曲がりを測ると、折れ目の向きの変わりが曲がりに混ざる。"""
-    await _derive(ways=((100, [1, 2, 3], {"highway": "residential"}),))
+    """折れた1区間（道100。ノード2で曲がり、分かれ道は無い）は、出る点のそばと入る点のそばで別の向きを持つ。
+    弦（端から端）の向きで交差点の曲がりを測ると、折れ目の向きの変わりが曲がりに混ざる。道200は道100と輪をつくるだけの道。"""
+    await _derive(ways=((100, [1, 2, 3], {"highway": "residential"}), (200, [3, 4, 1], {"highway": "residential"})))
     await road_network_store.ensure_current(async_sessionmaker(road_graph_engine))
     network = road_network_store.current()
 
     osm = network.node_osm_id
-    ends = [(int(osm[a]), int(osm[b])) for a, b in zip(network.edge_from, network.edge_to)]
-    assert ends == [(1, 3), (3, 1)]
-    assert network.edge_start_bearing_deg.tolist() == pytest.approx([_bearing(1, 2), _bearing(3, 2)], abs=0.5)
-    assert network.edge_end_bearing_deg.tolist() == pytest.approx([_bearing(2, 3), _bearing(2, 1)], abs=0.5)
+    rows = np.flatnonzero(network.edge_way_id == 100)
+    assert [(int(osm[network.edge_from[row]]), int(osm[network.edge_to[row]])) for row in rows] == [(1, 3), (3, 1)]
+    assert network.edge_start_bearing_deg[rows].tolist() == pytest.approx([_bearing(1, 2), _bearing(3, 2)], abs=0.5)
+    assert network.edge_end_bearing_deg[rows].tolist() == pytest.approx([_bearing(2, 3), _bearing(2, 1)], abs=0.5)
 
 
 @on_test_db
