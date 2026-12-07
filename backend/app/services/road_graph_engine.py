@@ -106,6 +106,7 @@ from app.services.road_graph_context import (
     forward_search,
     path_km,
     cost_lower_bound_to,
+    heuristic_via_landmark,
     lazy_index_of,
     last_step,
     LastStep,
@@ -693,8 +694,8 @@ class RoadGraphEngine:
         ridden = [*fixed.edges, *data.outbound_edge_indices]
 
         trace_started = start_timer()
-        # 2つ目の中継点があれば、中継点からそこまでも走った道を避けて探す。行き先が候補ごとに違うので、下界は直線距離から
-        # 求める（道路網をたどる下界は同じ行き先へ何度も探すときにだけ得になる）。真ん中も帰りレグで評価する。
+        # 2つ目の中継点があれば、中継点からそこまでも走った道を避けて探す。行き先が候補ごとに違うので、下界は全候補で同じ終点を
+        # 目印にした三角不等式から求める（終点への下界は帰りの探索と同じもの）。真ん中も帰りレグで評価する。
         middle: list[int] = []
         second_node = data.second_node
         if second_node is not None:
@@ -702,7 +703,7 @@ class RoadGraphEngine:
                 lambda: forward_search(
                     context, leg_index + 1, data.node, last_step([*fixed.segments, data.outbound_edge_indices]),
                     traveled=traveled_columns(context, ridden),
-                ).shortest_path(context, second_node)
+                ).shortest_path(context, second_node, heuristic_via_landmark(context, leg_index + 1, fixed.end_node, second_node))
             )
             if not found:
                 raise RoutingError(f"turnaround bearing={turnaround.bearing}: no path between the relays")
