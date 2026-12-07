@@ -1,6 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
+
+import { translate } from "@/i18n/config";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import type { PinRole, PlaceCandidate } from "@/types/route";
@@ -71,7 +74,7 @@ function KeptTabContent({ value, children }: { value: string; children: React.Re
 function toleranceSentence(ratio: number, distanceInput: string): string {
   const percent = Math.round(ratio * 1000) / 10;
   const km = Math.round(Number(distanceInput) * ratio * 10) / 10;
-  return `・候補は、この長さの±${percent}%[${distanceInput}kmなら±${km}km]に収まるものだけを作ります。`;
+  return translate("route.routeForm.tolerance", { percent: String(percent), distance: distanceInput, km: String(km) });
 }
 
 export default function RouteForm({
@@ -83,6 +86,7 @@ export default function RouteForm({
   savedConditionsPanel,
   ...points
 }: RouteFormProps) {
+  const t = useTranslations();
   const { distanceTargeted, setDistanceTargeted, distanceInput, setDistanceInput } = conditions;
   // 許容差は管理画面の較正値（目標の距離に対する割合）。引けない間は幅の文を出さない（較正したのとは別の数を出さない）。
   const distanceToleranceRatio = clientTuningValue(useClientConfig(), CLIENT_TUNING_IDS.distanceToleranceRatio);
@@ -97,8 +101,8 @@ export default function RouteForm({
             className="flex-none"
             value={conditions.loop ? "loop" : "destination"}
             onValueChange={(value) => value !== "" && conditions.setLoop(value === "loop")}
-            aria-label="作るルートの形"
-            usage="周回は出発地へ戻るルートを、目的地は目的地へ向かうルートを作ります。"
+            aria-label={t("route.routeForm.shape")}
+            usage={t("route.routeForm.shapeUsage")}
           >
             <ToggleGroupItem value="loop" className={ROUTE_SHAPE_ITEM_CLASS}>
               <LoopRouteIcon size={14} />
@@ -114,8 +118,8 @@ export default function RouteForm({
             className="flex-none"
             pressed={distanceTargeted}
             onClick={() => setDistanceTargeted(!distanceTargeted)}
-            aria-label="距離を決める"
-            usage="オンにすると、ルート全体の距離を目標に合わせます。オフにすると距離を決めません。"
+            aria-label={t("route.routeForm.targetDistance")}
+            usage={t("route.routeForm.targetDistanceUsage")}
           >
             <RulerIcon size={16} />
           </Toggle>
@@ -123,10 +127,10 @@ export default function RouteForm({
             frames={DISTANCE_FRAMES}
             index={Number(distanceInput) / DISTANCE_STEP_KM - 1}
             onIndexChange={(i) => setDistanceInput(String((i + 1) * DISTANCE_STEP_KM))}
-            ariaLabel="距離の目標"
+            ariaLabel={t("route.routeForm.distance")}
             disabled={!distanceTargeted}
             className="min-w-0 flex-1 touch-pan-y"
-            usage="ルート全体の距離の目標を、目盛りを横に滑らせて決めます。"
+            usage={t("route.routeForm.distanceUsage")}
           />
           <span
             className={cn(
@@ -135,17 +139,22 @@ export default function RouteForm({
               !distanceTargeted && "text-[var(--color-muted)]",
             )}
           >
-            {distanceTargeted ? `${distanceInput}km` : "指定なし"}
+            {distanceTargeted
+              ? t("route.routeForm.distanceValue", { distance: distanceInput })
+              : t("route.routeForm.noDistance")}
           </span>
-          <InfoPopover triggerAriaLabel="距離の目標の説明" triggerClassName="flex-none">
+          <InfoPopover
+            triggerAriaLabel={t("common.infoOf", { name: t("route.routeForm.distance") })}
+            triggerClassName="flex-none"
+          >
             <GuideText
               text={[
-                "ルート全体の距離の目標です。",
+                t("route.routeForm.distanceGuide"),
                 ...(distanceToleranceRatio === undefined
                   ? []
                   : [toleranceSentence(distanceToleranceRatio, distanceInput)]),
-                `・「距離を決める」を外すと、距離を決めません。${routeGenerateConfig.cost_wording}が小さい道で目的地へ向かいます[周回なら、経由地を回って出発地へ]。`,
-                `・${routeGenerateConfig.busy_safe_distance_km}kmより長い目標は、混み合っているときに作れないことがあります。`,
+                t("route.routeForm.distanceGuideOff", { costWording: routeGenerateConfig.cost_wording }),
+                t("route.routeForm.distanceGuideBusy", { km: String(routeGenerateConfig.busy_safe_distance_km) }),
               ].join("\n")}
             />
           </InfoPopover>
@@ -162,18 +171,12 @@ export default function RouteForm({
         {/* 保存したものは地点と設定の2つで、呼び出すと変わるものが違う（地点は選んだ1地点を置き、設定は各タブの値を入れ替える）。 */}
         <Tabs defaultValue="places">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <TabsList aria-label="保存したもの">
-              <TabsTrigger
-                value="places"
-                usage="地点を探す小窓で保存した地点の一覧です。呼び出すと、出発地・経由地・目的地に置きます。"
-              >
-                地点
+            <TabsList aria-label={t("route.routeForm.savedKinds")}>
+              <TabsTrigger value="places" usage={t("route.routeForm.savedPlacesUsage")}>
+                {t("route.routeForm.savedPlaces")}
               </TabsTrigger>
-              <TabsTrigger
-                value="conditions"
-                usage="右の「いまの設定を保存」で名前を付けて保存した設定の一覧です。呼び出すと、各タブの値を入れ替えます。"
-              >
-                設定
+              <TabsTrigger value="conditions" usage={t("route.routeForm.savedConditionsUsage")}>
+                {t("route.routeForm.savedConditions")}
               </TabsTrigger>
             </TabsList>
             {saveConditionsButton}

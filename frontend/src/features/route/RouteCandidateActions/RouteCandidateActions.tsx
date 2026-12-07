@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { Button, ButtonLabel } from "@/components/ui/Button/Button";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { DownloadIcon, RideModeIcon } from "@/components/ui/icons/lucideIcons";
@@ -19,6 +21,7 @@ interface RouteCandidateActionsProps {
 
 /** 選んでいる候補1本への操作（走る・合成・GPX出力）。「ルート結果」の見出しの行に、全消去の手前に並べる。 */
 export default function RouteCandidateActions({ route, splice, onClearSegment, onRide }: RouteCandidateActionsProps) {
+  const t = useTranslations("route.candidate");
   return (
     <div className="flex items-center gap-1.5">
       {onRide && (
@@ -26,11 +29,11 @@ export default function RouteCandidateActions({ route, splice, onClearSegment, o
           variant="primary"
           size="panelLabeled"
           onClick={() => onRide(route.id)}
-          aria-label="このルートで走る"
-          usage="選んでいる候補で走行モードを始め、現在地を追って地図を動かし続けます。地図の右の走行モードのボタンでも始められます。"
+          aria-label={t("ride")}
+          usage={t("rideUsage")}
         >
           <RideModeIcon size={18} />
-          <ButtonLabel>走る</ButtonLabel>
+          <ButtonLabel>{t("rideLabel")}</ButtonLabel>
         </Button>
       )}
       {/* 合成（区間の乗り換え）の入口。乗り換える相手が無い（候補1件）間は出さない。 */}
@@ -42,10 +45,8 @@ export default function RouteCandidateActions({ route, splice, onClearSegment, o
             // 区間の詳細の置き場は編集面に置き換わるため、選択を外す（地図に印だけが残らない）。
             onClearSegment();
           }}
-          aria-label="ルートを合成"
-          usage={
-            "選んでいる候補の一部の区間を、ほかの候補が通る道へ乗り換えて新しいルートを作ります。\n・押すと、乗り換えられる道が地図に破線で出ます。"
-          }
+          aria-label={t("splice")}
+          usage={t("spliceUsage")}
         >
           <RouteSpliceIcon size={18} />
         </Button>
@@ -53,8 +54,8 @@ export default function RouteCandidateActions({ route, splice, onClearSegment, o
       <Button
         size="panelIcon"
         onClick={() => downloadGpx(route)}
-        aria-label="GPX出力"
-        usage={`選んでいる候補をGPXファイルで書き出します。\n・サイクルコンピューターやほかの地図アプリに読み込めます。\n・点の数は${MAX_GPX_TRACK_POINTS}点に収まるように間引きます。`}
+        aria-label={t("gpx")}
+        usage={t("gpxUsage", { maxPoints: String(MAX_GPX_TRACK_POINTS) })}
       >
         <DownloadIcon size={18} />
       </Button>

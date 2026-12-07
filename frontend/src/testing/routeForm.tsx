@@ -12,6 +12,7 @@ import { Tabs } from "@/components/ui/Tabs/Tabs";
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
 import RouteForm, { type SettingsTab } from "@/features/route/RouteForm/RouteForm";
+import { translate } from "@/i18n/config";
 import type { Coordinates, PointTarget } from "@/types/route";
 
 type Props = ComponentProps<typeof RouteForm>;
@@ -173,7 +174,7 @@ export function button(name: string) {
 
 /** 地点の一覧（通る順）の行の、押すと検索の小窓を開く所の名前（「出発地 現在地」「目的地 未設定」等）。 */
 export function pointRows() {
-  return within(screen.getByRole("list", { name: "通る順" }))
+  return within(screen.getByRole("list", { name: translate("route.pointList.order") }))
     .getAllByRole("button")
     .filter((row) => row.hasAttribute("aria-pressed"))
     .map((row) => row.getAttribute("aria-label") ?? row.textContent);
@@ -182,5 +183,5 @@ export function pointRows() {
 /** 地点の行を押して、その地点を探す小窓を開いて返す。 */
 export async function openPointSearch(row: string, title = row.split(" ")[0]) {
   await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${row}( |$)`) }));
-  return screen.getByRole("dialog", { name: `${title}を探す` });
+  return screen.getByRole("dialog", { name: translate("route.search.find", { title }) });
 }

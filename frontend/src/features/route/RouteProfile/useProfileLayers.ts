@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useMemo } from "react";
 
 import { useClientConfig } from "@/hooks/useClientConfig";
@@ -20,9 +21,10 @@ export type ProfileLayerSelection = {
 /** 道のりのグラフに重ねるレイヤの選択。端末に覚える。道の層は画面の設定が届くまで分からないので、読むときには捨てず、今ある
  * レイヤで絞るのは使う側に任せる。 */
 export function useProfileLayers(): ProfileLayerSelection {
+  const t = useTranslations("route.profile");
   const [ids, setIds] = useStoredState<readonly string[]>(
     PROFILE_LAYERS_STORAGE_KEY,
-    "グラフに出す情報",
+    t("layerPicker"),
     DEFAULT_LAYER_IDS,
   );
   const toggle = useCallback(

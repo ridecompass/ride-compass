@@ -6,6 +6,8 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { pinMarkName } from "@/components/PinMark/PinMark";
+import { translate } from "@/i18n/config";
 import { openPointSearch, renderForm } from "@/testing/routeForm";
 import type { Coordinates } from "@/types/route";
 
@@ -14,15 +16,18 @@ export const TOKYO_STATION: Coordinates = { latitude: 35.681, longitude: 139.767
 /** 浅草寺のすぐ南（浅草寺まで直線で0.2km）。 */
 export const NEAR_SENSOJI: Coordinates = { latitude: 35.713, longitude: 139.7967 };
 
+/** 目的地の呼び名（行の名前の頭・小窓の名前に入る）。 */
+export const DESTINATION = pinMarkName("destination");
+
 /** 目的地の行を押して、目的地を探す小窓を開く。置いた地点は`onPlace`へ上がる。 */
 export async function renderSearch({ mapCenter = TOKYO_STATION, isMobile = false } = {}) {
   const form = renderForm({ isMobile }, "generate", mapCenter);
-  await openPointSearch("目的地");
+  await openPointSearch(DESTINATION);
   return form;
 }
 
 export function searchBox() {
-  return screen.getByRole("searchbox", { name: "目的地を住所・施設で探す" });
+  return screen.getByRole("searchbox", { name: translate("route.search.input", { title: DESTINATION }) });
 }
 
 export async function searchFor(text: string) {

@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { Fragment, useRef, useState, type CSSProperties } from "react";
 
 import { pinMarkName } from "@/components/PinMark/PinMark";
@@ -57,9 +58,14 @@ export default function ProfileMarks({
   valueTicks,
   riding,
 }: ProfileMarksProps) {
+  const t = useTranslations("route.profileChart");
+  const tc = useTranslations("common");
+  const tFigures = useTranslations("route.figures");
   const arrivals = waypoints.map(({ km, arrivalAt }) =>
     // 走り終えた経由地には時刻を添えない（見込みの時刻で、通った時刻ではない）。
-    arrivalAt === null || (travelledKm !== null && km <= travelledKm) ? null : `${formatJstHourMinute(arrivalAt)}着`,
+    arrivalAt === null || (travelledKm !== null && km <= travelledKm)
+      ? null
+      : tFigures("arrival", { time: formatJstHourMinute(arrivalAt) }),
   );
   const axisRef = useRef<HTMLDivElement>(null);
   // 札の大きさは文字と文字の大きさで決まり、描いてからでないと分からないので、描いたあとに測って置き直す。
@@ -112,7 +118,15 @@ export default function ProfileMarks({
           <Fragment key={index}>
             <span
               role="img"
-              aria-label={`${pinMarkName("waypoint", String(index + 1))}（${km.toFixed(1)}km地点${arrival === null ? "" : `・${arrival}`}）`}
+              aria-label={
+                arrival === null
+                  ? t("waypoint", { name: pinMarkName("waypoint", String(index + 1)), km: km.toFixed(1) })
+                  : t("waypointArrival", {
+                      name: pinMarkName("waypoint", String(index + 1)),
+                      km: km.toFixed(1),
+                      arrival,
+                    })
+              }
               className={cn(
                 "pointer-events-none absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2",
                 INSIDE_CHART_CLASS,
@@ -150,7 +164,7 @@ export default function ProfileMarks({
       {travelledKm !== null && (
         <span
           role="img"
-          aria-label="現在地"
+          aria-label={tc("here")}
           data-progress="mark"
           className={cn(
             "pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-[var(--color-accent)] shadow",

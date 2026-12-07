@@ -30,6 +30,7 @@ import {
 } from "@/testing/homePage";
 import { type PointedFeature } from "@/testing/maplibre";
 import type { Coordinates } from "@/types/route";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -48,13 +49,13 @@ const SENSOJI = {
 
 /** 「＋ 経由地」で足す行を出す（小窓は開かない）。 */
 async function addWaypointRow(user: User) {
-  await user.click(screen.getByRole("button", { name: "＋ 経由地" }));
+  await user.click(screen.getByRole("button", { name: translate("route.pointList.addWaypoint") }));
 }
 
 /** 小窓で浅草寺を探し、候補の一覧を返す。 */
 async function searchSensoji(user: User, title: string) {
-  await user.type(screen.getByRole("searchbox", { name: `${title}を住所・施設で探す` }), "浅草寺{Enter}");
-  return screen.findByRole("list", { name: "地点の候補" });
+  await user.type(screen.getByRole("searchbox", { name: translate("route.search.input", { title }) }), "浅草寺{Enter}");
+  return screen.findByRole("list", { name: translate("route.search.candidates") });
 }
 
 describe("地図に置く地点", () => {
@@ -165,7 +166,7 @@ describe("地図に置く地点", () => {
 
       expect(marksAt(SENSOJI)).toHaveLength(1);
       expect(screen.getByRole("button", { name: placed })).toBeInTheDocument();
-      expect(screen.queryByRole("dialog", { name: `${title}を探す` })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: translate("route.search.find", { title }) })).toBeNull();
     },
   );
 
@@ -178,10 +179,14 @@ describe("地図に置く地点", () => {
 
     act(() => window.history.back());
 
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "目的地を探す" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: translate("route.search.find", { title: "目的地" }) })).toBeNull(),
+    );
     expect(screen.getByRole("button", { name: "目的地 未設定" })).toHaveAttribute("aria-pressed", "true");
     await user.click(screen.getByRole("button", { name: "目的地 未設定" }));
-    expect(screen.getByRole("searchbox", { name: "目的地を住所・施設で探す" })).toHaveValue("");
+    expect(screen.getByRole("searchbox", { name: translate("route.search.input", { title: "目的地" }) })).toHaveValue(
+      "",
+    );
   });
 
   it("周回にすると置いた目的地を地図にも地点の行にも出さず、地図を押しても目的地にせず、周回を外すとその目的地が戻る", async () => {
@@ -207,24 +212,27 @@ describe("地図に置く地点", () => {
     await user.click(screen.getByRole("radio", { name: "目的地" }));
     await user.click(screen.getByRole("button", { name: "目的地 未設定" }));
     const list = await searchSensoji(user, "目的地");
-    await user.click(within(list).getByRole("button", { name: "「浅草寺」を保存" }));
+    await user.click(within(list).getByRole("button", { name: translate("route.search.save", { name: "浅草寺" }) }));
     await user.click(within(list).getByRole("button", { name: /^浅草寺/ }));
-    await user.click(screen.getByRole("button", { name: "目的地を消す" }));
+    await user.click(screen.getByRole("button", { name: translate("route.pointList.remove", { title: "目的地" }) }));
     expect(marksAt(SENSOJI)).toEqual([]);
 
     await user.click(screen.getByRole("button", { name: "目的地 未設定" }));
-    const saved = screen.getByRole("list", { name: "保存した地点" });
+    const saved = screen.getByRole("list", { name: translate("route.savedPlaces.storedName") });
     await user.click(within(saved).getByRole("button", { name: /^浅草寺/ }));
 
     expect(marksAt(SENSOJI)).toHaveLength(1);
     expect(screen.getByRole("button", { name: "目的地 浅草寺" })).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "保存" }));
-    await user.click(screen.getByRole("tab", { name: "地点" }));
-    await user.click(screen.getByRole("button", { name: "「浅草寺」を呼び出す" }));
-    const menu = screen.getByRole("dialog", { name: "「浅草寺」をどこに置くか" });
-    await user.click(within(menu).getByRole("button", { name: "経由地に足す" }));
+    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.saved") }));
+    await user.click(screen.getByRole("tab", { name: translate("route.routeForm.savedPlaces") }));
+    await user.click(screen.getByRole("button", { name: translate("route.savedList.recall", { name: "浅草寺" }) }));
+    const menu = screen.getByRole("dialog", { name: translate("route.savedPlaces.placeMenu", { name: "浅草寺" }) });
+    await user.click(within(menu).getByRole("button", { name: translate("route.points.placing.waypoint.label") }));
 
-    expect(screen.getByRole("tab", { name: "基本" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: translate("route.settingsTabs.generate") })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(screen.getByRole("button", { name: "経由地1 浅草寺" })).toBeInTheDocument();
     expect(marksAt(SENSOJI)).toHaveLength(2);
   });

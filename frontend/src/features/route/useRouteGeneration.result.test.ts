@@ -25,6 +25,7 @@ import {
   used,
 } from "@/testing/routeGeneration";
 import type { Coordinates } from "@/types/route";
+import { translate } from "@/i18n/config";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 
 let backend: ReturnType<typeof serveRouteGeneration>;
@@ -61,7 +62,7 @@ describe("生成の結果", () => {
     expect(rendered.onOutcome).toHaveBeenCalledWith("empty");
     expect(rendered.result.current.generation.outcome).toEqual({
       kind: "empty",
-      message: "条件に合うルート候補が見つかりませんでした。条件を変えて試してください。",
+      message: translate("route.generation.noCandidates"),
     });
   });
 

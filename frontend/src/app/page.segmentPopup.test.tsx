@@ -27,6 +27,7 @@ import {
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import { makeRouteSegment } from "@/testing/routeFixtures";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -67,12 +68,14 @@ describe("区間の小窓", () => {
 
     const fitsBefore = mapOnScreen().fits().length;
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[1], HERE);
-    expect(await screen.findByRole("group", { name: "区間の小窓の上の帯" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "難所の内訳" })).toBeNull();
 
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
 
-    expect(screen.getByRole("group", { name: "区間の小窓の上の帯" })).toHaveTextContent("到達予想 09:30着");
+    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toHaveTextContent(
+      translate("route.figures.arrival", { time: "09:30" }),
+    );
     // 軸は絵で出し、名前は読み上げに残す。分へ丸めて1分に満たない軸と合計は出さない。
     expect(screen.getByRole("group", { name: "難所の内訳" })).toHaveTextContent(/^登坂\+2分$/);
 
@@ -119,8 +122,10 @@ describe("区間の小窓", () => {
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
 
     // 行・まとまり・段の名前は道路タブと同じ画面の設定から引き、並びは応答のまま。
-    expect(await screen.findByRole("list", { name: "ルートの脇の線の理由" })).toHaveTextContent(
-      /^主要地方道\+1分道路の種類・300m・×1\.4自転車の道好んだ道道路の種類・100m・×0\.7$/,
+    expect(await screen.findByRole("list", { name: translate("route.segment.railReasons") })).toHaveTextContent(
+      new RegExp(
+        `^主要地方道\\+1分道路の種類・300m・×1\\.4自転車の道${translate("route.segment.railKind", { avoided: "false" })}道路の種類・100m・×0\\.7$`,
+      ),
     );
   });
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { formatDelta } from "@/features/route/routeEditDiff";
 import { MINUTE_UNIT } from "@/lib/duration";
 import { cn } from "@/lib/cn";
@@ -23,6 +25,7 @@ export default function SpliceDeltaBar({
   /** 動いた軸（空でない）。 */
   deltas: readonly AxisDelta[];
 }) {
+  const t = useTranslations("route.splice");
   const scale = deltas.reduce((max, item) => Math.max(max, Math.abs(item.delta)), 0);
 
   function renderDeltaHalf(side: "decrease" | "increase") {
@@ -49,7 +52,9 @@ export default function SpliceDeltaBar({
       <div
         className="flex h-3 min-w-0 flex-1 items-stretch"
         role="img"
-        aria-label={deltas.map((item) => `${item.label} ${formatDelta(item.delta, 1)}${MINUTE_UNIT}`).join("、")}
+        aria-label={deltas
+          .map((item) => `${item.label} ${formatDelta(item.delta, 1)}${MINUTE_UNIT}`)
+          .join(t("deltaSeparator"))}
       >
         {renderDeltaHalf("decrease")}
         <div className="-my-0.5 w-0.5 bg-[var(--foreground)]" />

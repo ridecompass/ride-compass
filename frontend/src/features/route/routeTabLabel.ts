@@ -1,3 +1,4 @@
+import { translate } from "@/i18n/config";
 import type { RouteCandidate } from "@/types/route";
 
 // 候補の一覧の並び・群・名前を組み立てる純関数。
@@ -20,7 +21,7 @@ interface RouteListEntry<T> {
 }
 
 /** 一覧の先頭に置く、backendが最速の印を付けた候補の名前。 */
-const FASTEST_ROUTE_NAME = "最速";
+const FASTEST_ROUTE_NAME = translate("route.tabLabel.fastest");
 
 type ListedRoute = Pick<RouteCandidate, "id" | "is_fastest">;
 
@@ -43,7 +44,7 @@ export function routeListEntries<T extends ListedRoute>(
   const spliced = edits.map(({ route, number }) => ({
     route,
     group: "spliced" as const,
-    name: `合成${number}`,
+    name: translate("route.tabLabel.spliced", { number: String(number) }),
     label: `${number}`,
   }));
   return [...fastest, ...numbered, ...spliced];

@@ -1,8 +1,9 @@
 import { pinMarkName } from "@/components/PinMark/PinMark";
+import { translate } from "@/i18n/config";
 import type { Coordinates, PinRole, PlaceCandidate, PointTarget } from "@/types/route";
 
 /** 地図で置いた地点の名前（探して置いた名前の無い地点）と、その出どころ。 */
-const MAP_PLACED = "地図で選んだ地点";
+const MAP_PLACED = translate("route.points.mapPlaced");
 
 interface PointNamesInputs {
   waypoints: readonly Coordinates[];
@@ -29,38 +30,39 @@ export function pointNames(inputs: PointNamesInputs): { origin: string; waypoint
   const areaOf = (at: Coordinates) => areas?.areaOf(at) ?? null;
   const placed = (at: Coordinates) => areaOf(at) ?? MAP_PLACED;
   const originArea = areas === undefined ? null : areaOf(areas.origin);
-  const current = originArea === null ? "現在地" : `現在地[${originArea}]`;
+  const current =
+    originArea === null ? translate("common.here") : translate("route.points.currentIn", { area: originArea });
   return {
     origin:
       originFound?.name ??
-      (originManual ? (originArea ?? MAP_PLACED) : originLocated ? current : "現在地を取得できていません"),
+      (originManual ? (originArea ?? MAP_PLACED) : originLocated ? current : translate("route.points.notLocated")),
     waypoints: waypoints.map((point) => foundAt(point)?.name ?? placed(point)),
-    destination: destination === null ? "未設定" : (foundAt(destination)?.name ?? placed(destination)),
+    destination:
+      destination === null ? translate("route.points.unset") : (foundAt(destination)?.name ?? placed(destination)),
   };
 }
 
 /** 地点の呼び名（出発地／経由地2／目的地／新しい経由地）。 */
 export function pointTitle(target: PointTarget): string {
   if (target.role !== "waypoint") return pinMarkName(target.role);
-  return target.index === null ? "新しい経由地" : pinMarkName("waypoint", String(target.index + 1));
+  return target.index === null
+    ? translate("route.points.newWaypoint")
+    : pinMarkName("waypoint", String(target.index + 1));
 }
 
-/** 見つけた地点を新しく置く操作の名前（メニューの項目）と、選んだときに何が起きるかの文。 */
-const PLACINGS: Record<PinRole, { label: string; result: string }> = {
-  origin: { label: "出発地にする", result: "出発地にします" },
-  waypoint: { label: "経由地に足す", result: "経由地に足します" },
-  destination: { label: "目的地にする", result: "目的地にします" },
-};
+/** 見つけた地点を新しく置ける役割（メニューの並び）。 */
+const PLACING_ROLES: readonly PinRole[] = ["origin", "waypoint", "destination"];
 
 /** 探した候補を選ぶと、その地点に何が起きるか。 */
 export function chooseResultOf(target: PointTarget): string {
-  if (target.role === "waypoint" && target.index !== null) return `${pointTitle(target)}を置き直します`;
-  return PLACINGS[target.role].result;
+  if (target.role === "waypoint" && target.index !== null)
+    return translate("route.points.replace", { title: pointTitle(target) });
+  return translate(`route.points.placing.${target.role}.result`);
 }
 
 /** 地図で置く操作（小窓のチップと地点の行）の、そのあとの置き方の文。 */
 export function placeOnMapUsage(title: string): string {
-  return `地図をタップすると、そこを${title}にします。`;
+  return translate("route.points.placeOnMapUsage", { title });
 }
 
 /** 見つけた地点（保存した地点）を新しく置ける先とその名前と、置けないか。経由地は上限まで置いてあれば、目的地は周回の間は置けない。 */
@@ -70,9 +72,9 @@ export function newPlacings({ waypointsFull, loop }: { waypointsFull: boolean; l
   disabled: boolean;
 }[] {
   const disabled: Record<PinRole, boolean> = { origin: false, waypoint: waypointsFull, destination: loop };
-  return (Object.keys(PLACINGS) as PinRole[]).map((role) => ({
+  return PLACING_ROLES.map((role) => ({
     role,
-    label: PLACINGS[role].label,
+    label: translate(`route.points.placing.${role}.label`),
     disabled: disabled[role],
   }));
 }

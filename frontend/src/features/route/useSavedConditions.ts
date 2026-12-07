@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback } from "react";
 
 import { useStoredState } from "@/hooks/useStoredState";
@@ -30,7 +31,8 @@ export function useSavedConditions({
   onOriginPlace,
   onOriginFollowCurrent,
 }: SavedConditionsInputs) {
-  const [saved, setSaved] = useStoredState<SavedCondition[]>(SAVED_CONDITIONS_STORAGE_KEY, "保存した条件", []);
+  const t = useTranslations("route.savedConditions");
+  const [saved, setSaved] = useStoredState<SavedCondition[]>(SAVED_CONDITIONS_STORAGE_KEY, t("storedName"), []);
   // 出発地は保存のときに固定するかを選ぶので、いまの条件には持たない。
   const { snapshot: current, restore } = conditions;
   const suggestedName = suggestedConditionName(current);

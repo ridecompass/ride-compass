@@ -1,8 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { debugLog } from "@/lib/debugLog";
+import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { SECOND_MS } from "@/lib/duration";
 import { useRouteFormSubmit } from "@/features/route/RouteForm/useRouteFormSubmit";
@@ -57,7 +59,7 @@ export interface RouteGenerationInputs {
 export type RouteOutcomeKind = "fresh" | "empty" | "failed";
 
 /** `conditionsDirty`のときに画面へ出す文。 */
-export const CONDITIONS_DIRTY_TEXT = "生成条件が変更されています";
+export const CONDITIONS_DIRTY_TEXT = translate("route.generation.conditionsDirty");
 
 /**
  * ルート生成: 検証と送信、実行中の進み方、直近の案内（候補0件の理由・失敗の文言）、表示中の候補を作った条件と
@@ -74,6 +76,7 @@ export function useRouteGeneration({
   onOutcome,
   onOriginMissing,
 }: RouteGenerationInputs) {
+  const t = useTranslations();
   // 実行中は順番待ちか実行中かと経過時間を出し（ボタンの名前と「ルート結果」欄）、終わった後は直近の案内を「ルート結果」欄に残す。
   const [generation, setGeneration] = useState<Generation>(GENERATION_IDLE);
   const [generatedConditions, setGeneratedConditions] = useState<GeneratedConditions | null>(null);
@@ -144,12 +147,12 @@ export function useRouteGeneration({
       if (candidates.length === 0) {
         notice = {
           kind: "empty",
-          message: noCandidatesReason ?? "条件に合うルート候補が見つかりませんでした。条件を変えて試してください。",
+          message: noCandidatesReason ?? t("route.generation.noCandidates"),
         };
       }
       onOutcome(candidates.length > 0 ? "fresh" : "empty");
     } catch (error) {
-      const message = errorMessage(error, "不明なエラーが発生しました");
+      const message = errorMessage(error, t("route.generation.unknownError"));
       notice = { kind: "failed", message };
       debugLog("api:route", "ルート生成ハンドラで例外", { error: message }, "error");
       onOutcome("failed");
@@ -208,8 +211,8 @@ export function useRouteGeneration({
       runningSince === null
         ? undefined
         : queued
-          ? "順番待ち..."
-          : `生成中...(${Math.round((now - runningSince) / SECOND_MS)}秒経過)`,
+          ? t("route.generation.queued")
+          : t("route.generation.running", { seconds: String(Math.round((now - runningSince) / SECOND_MS)) }),
     /** 押した「生成」の直近の案内（候補0件の理由・入力の誤りか失敗）。候補が出たとき・実行中・まだ押していないときはnull。 */
     outcome,
     conditionsDirty,

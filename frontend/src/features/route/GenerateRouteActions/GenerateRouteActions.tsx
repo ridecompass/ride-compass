@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button, ButtonLabel } from "@/components/ui/Button/Button";
@@ -29,6 +30,7 @@ interface GenerateRouteActionsProps {
 
 /** 「ルート設定」の見出し行の右端の操作。どのタブを見ていても押せるよう、タブの中身ではなく見出しに置く。 */
 export default function GenerateRouteActions({ generation, routeCount, labeled }: GenerateRouteActionsProps) {
+  const t = useTranslations();
   const [choosingCount, setChoosingCount] = useState(false);
   // 条件を変えている本人は設定の側を見ているので、押すべきボタンでも知らせる。作っている間は、押した新しい条件で作り直しているので知らせない。
   const showDirty = generation.conditionsDirty && !generation.running;
@@ -41,16 +43,21 @@ export default function GenerateRouteActions({ generation, routeCount, labeled }
           <Button
             size="panelLabeled"
             className="tabular-nums"
-            aria-label={`候補数（${routeCount.maxRoutesInput}件）`}
-            usage="一度に作る候補の数を選びます。"
+            aria-label={t("route.generate.countWithValue", { count: routeCount.maxRoutesInput })}
+            usage={t("route.generate.countUsage")}
           >
-            {routeCount.maxRoutesInput}件
+            {t("route.generate.countValue", { count: routeCount.maxRoutesInput })}
             <span aria-hidden="true" className="text-[0.7rem] text-[var(--color-muted)]">
               ▾
             </span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="px-1.5 py-1.5" side="bottom" align="end" aria-label="候補数を選ぶ">
+        <PopoverContent
+          className="px-1.5 py-1.5"
+          side="bottom"
+          align="end"
+          aria-label={t("route.generate.chooseCount")}
+        >
           <ToggleGroup
             variant="chips"
             className="grid w-max grid-cols-5"
@@ -59,15 +66,15 @@ export default function GenerateRouteActions({ generation, routeCount, labeled }
               routeCount.setMaxRoutesInput(count);
               setChoosingCount(false);
             }}
-            aria-label="候補数"
-            usage="一度に作る候補の数を選びます。選ぶと小窓を閉じます。"
+            aria-label={t("route.generate.count")}
+            usage={t("route.generate.chooseCountUsage")}
           >
             {ROUTE_COUNTS.map((count) => (
               <ToggleGroupItem
                 key={count}
                 value={String(count)}
                 className="justify-center tabular-nums"
-                aria-label={`${count}件`}
+                aria-label={t("route.generate.countValue", { count: String(count) })}
               >
                 {count}
               </ToggleGroupItem>
@@ -84,10 +91,14 @@ export default function GenerateRouteActions({ generation, routeCount, labeled }
           generation.running
             ? generation.progressLabel
             : showDirty
-              ? `ルート生成（${CONDITIONS_DIRTY_TEXT}）`
-              : "ルート生成"
+              ? t("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT })
+              : t("route.generate.name")
         }
-        usage={`${showDirty ? `${CONDITIONS_DIRTY_TEXT}。表示中の候補は変更前の条件で作ったものです。\n` : ""}いまの条件・難所の要因・${MAP_OVERLAY_GROUP_LABELS.road}でルートの候補を作ります。候補は「ルート結果」に並び、地図に線が出ます。`}
+        usage={t("route.generate.usage", {
+          dirty: String(showDirty),
+          dirtyText: CONDITIONS_DIRTY_TEXT,
+          road: MAP_OVERLAY_GROUP_LABELS.road,
+        })}
       >
         {showDirty && (
           <span
@@ -100,7 +111,7 @@ export default function GenerateRouteActions({ generation, routeCount, labeled }
         )}
         {/* 押したことが分かるよう、作っている間は形を回る輪に替える（結果は別の画面に出るので、押した所で知らせる）。文字は替えず、幅を動かさない。 */}
         {generation.running ? <Spinner size={18} /> : <GenerateRoutesIcon size={18} />}
-        {labeled && <ButtonLabel>生成</ButtonLabel>}
+        {labeled && <ButtonLabel>{t("route.generate.short")}</ButtonLabel>}
       </Button>
     </div>
   );

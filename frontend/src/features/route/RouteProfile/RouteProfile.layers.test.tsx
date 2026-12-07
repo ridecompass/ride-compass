@@ -12,6 +12,7 @@
  * `profileLayers.test.ts`。選んだレイヤを覚えること → `useProfileLayers.test.ts`。
  */
 import { screen, waitFor, within } from "@testing-library/react";
+import { translate } from "@/i18n/config";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -28,17 +29,23 @@ import type { RouteSegmentDetail } from "@/types/route";
 
 beforeEach(serveProfileCatalog);
 
+const CHART = translate("route.profile.layerChart");
+const ELEVATION = translate("route.profile.elevation");
+const LAYER_PICKER = translate("route.profile.layerPicker");
+
 describe("RouteProfile の「表示」の図", () => {
   it("「表示」のタブは選んだ情報の折れ線と最高・最低を出し、「グラフに出す情報」の一覧で重ねる・外す", async () => {
     const { toggle } = renderProfile();
     await openLayers();
-    const chart = screen.getByRole("img", { name: "道のりに沿った情報" });
+    const chart = screen.getByRole("img", { name: CHART });
     expect(chart.querySelectorAll("polyline")).toHaveLength(1);
-    expect(screen.getByText("標高 最高 32m・最低 12m")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "難所のグラフの見方を表示" })).toBeNull();
+    expect(
+      screen.getByText(translate("route.profile.range", { layer: ELEVATION, max: "32", min: "12", unit: "m" })),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: new RegExp(`^${translate("route.profile.lensGuide")}`) })).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: "グラフに出す情報" }));
-    const elevation = within(screen.getByRole("dialog")).getByRole("checkbox", { name: "標高" });
+    await userEvent.click(screen.getByRole("button", { name: LAYER_PICKER }));
+    const elevation = within(screen.getByRole("dialog")).getByRole("checkbox", { name: ELEVATION });
     expect(elevation).toBeChecked();
     await userEvent.click(elevation);
     expect(toggle).toHaveBeenCalledWith("elevation");
@@ -48,7 +55,7 @@ describe("RouteProfile の「表示」の図", () => {
     const { rerender } = renderProfile({ scaleKm: 2, progressKm: 0.25 });
     await openLayers();
     const mark = () => {
-      const { style } = screen.getByRole("img", { name: "現在地" });
+      const { style } = screen.getByRole("img", { name: translate("common.here") });
       return { left: style.getPropertyValue("--at"), top: style.top };
     };
     // 標高12〜31.6mの1/4の高さ（上下の余白8を除いた84の1/4だけ下端から上がる）。
@@ -69,7 +76,7 @@ describe("RouteProfile の「表示」の図", () => {
     };
     renderProfile({ segments: [paved, gravel], layers: { ids: ["surface", "tunnel"], toggle: vi.fn() } });
     await openLayers();
-    const chart = screen.getByRole("img", { name: "道のりに沿った情報" });
+    const chart = screen.getByRole("img", { name: CHART });
     // 道の層は画面の設定が届いてから出る。
     const surfaceBand = await waitFor(() => chart.querySelector('[data-layer="surface"]')!);
     expect([...surfaceBand.querySelectorAll("rect")].map((rect) => rect.getAttribute("fill"))).toEqual([
@@ -78,32 +85,37 @@ describe("RouteProfile の「表示」の図", () => {
     ]);
     expect(chart.querySelectorAll('[data-layer="tunnel"] rect')).toHaveLength(2);
 
-    await userEvent.click(screen.getByRole("button", { name: "グラフに出す情報" }));
+    await userEvent.click(screen.getByRole("button", { name: LAYER_PICKER }));
     expect(
-      within(screen.getByRole("list", { name: "路面の種類の凡例" }))
+      within(screen.getByRole("list", { name: translate("route.profile.legend", { layer: "路面の種類" }) }))
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual(["舗装", "砂利・未舗装"]);
   });
 
   it.each<{ why: string; ids: string[]; segments: RouteSegmentDetail[]; text: string }>([
-    { why: "出す情報を選んでいない", ids: [], segments: [CLIMB], text: "出す情報を選んでください。" },
-    { why: "選んだ情報の値が無い", ids: ["elevation"], segments: [UNKNOWN], text: "標高の値がありません。" },
+    { why: "出す情報を選んでいない", ids: [], segments: [CLIMB], text: translate("route.profile.chooseLayers") },
+    {
+      why: "選んだ情報の値が無い",
+      ids: ["elevation"],
+      segments: [UNKNOWN],
+      text: translate("route.profile.noValues", { layer: ELEVATION }),
+    },
   ])("$why ときは、折れ線の代わりに文で知らせる", async ({ ids, segments, text }) => {
     renderProfile({ segments, layers: { ids, toggle: vi.fn() } });
     await openLayers();
     expect(screen.getByText(text)).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "道のりに沿った情報" }).querySelector("polyline")).toBeNull();
+    expect(screen.getByRole("img", { name: CHART }).querySelector("polyline")).toBeNull();
   });
 
   it("走行中の「表示」の図は、最初の折れ線の最高と最低の高さに単位つきの標高の目盛りを出す（結果の図には出さない）", async () => {
     const { rerender } = renderProfile({ riding: true, progressKm: 0.25 });
     await openLayers();
     // 帯の無い図の上下の余白8の位置。
-    expect(screen.getByText("標高 32m").style.top).toBe("8%");
+    expect(screen.getByText(`${ELEVATION} 32m`).style.top).toBe("8%");
     expect(screen.getByText("12m").style.top).toBe("92%");
 
     rerender(profileElement());
-    expect(screen.queryByText("標高 32m")).toBeNull();
+    expect(screen.queryByText(`${ELEVATION} 32m`)).toBeNull();
   });
 });

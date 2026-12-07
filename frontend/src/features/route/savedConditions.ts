@@ -4,6 +4,7 @@ import type { CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { ClientConfig } from "@/lib/clientConfig";
 import type { Coordinates, CostPreference, RoadAvoidanceOverride } from "@/types/route";
 import { withEntryFirst } from "@/lib/storedList";
+import { translate } from "@/i18n/config";
 
 /** 生成の条件（「ルート設定」の入力）。いまの条件・保存・呼び出しが同じこの形を使う。出発地は位置の持ち主が持つので含まず、
  * その日の走行条件（出発時刻・想定速度）と、生成した候補も持たない。 */
@@ -37,14 +38,22 @@ export interface SavedCondition extends GenerationConditionsSnapshot {
 export const DISTANCE_STEP_KM = 5;
 
 /** 作るルートの形の名前（条件タブの2択と、保存した条件の名前・説明が同じ名前で呼ぶ）。 */
-export const ROUTE_SHAPE_NAMES = { loop: "周回", destination: "目的地" } as const;
+export const ROUTE_SHAPE_NAMES = {
+  loop: translate("route.shape.loop"),
+  destination: translate("route.shape.destination"),
+} as const;
 
 // 名前と説明が並べる、ルートの形。
 function routeShape(conditions: GenerationConditionsSnapshot) {
   return {
     shape: ROUTE_SHAPE_NAMES[conditions.loop ? "loop" : "destination"],
-    distance: conditions.distanceTargeted ? `${conditions.distance}km` : null,
-    waypoints: conditions.waypoints.length > 0 ? `経由${conditions.waypoints.length}地点` : null,
+    distance: conditions.distanceTargeted
+      ? translate("route.savedConditions.distance", { distance: conditions.distance })
+      : null,
+    waypoints:
+      conditions.waypoints.length > 0
+        ? translate("route.savedConditions.waypoints", { count: String(conditions.waypoints.length) })
+        : null,
   };
 }
 
@@ -66,9 +75,13 @@ interface ConditionsDescription {
 
 function routeDescription(conditions: GenerationConditionsSnapshot): string {
   const { shape, distance, waypoints } = routeShape(conditions);
-  return [distance === null ? shape : `${shape} ${distance}`, waypoints, `候補 ${conditions.maxRoutes}件`]
+  return [
+    distance === null ? shape : `${shape} ${distance}`,
+    waypoints,
+    translate("route.savedConditions.maxRoutes", { count: conditions.maxRoutes }),
+  ]
     .filter((part) => part !== null)
-    .join("・");
+    .join(translate("common.listSeparator"));
 }
 
 // 段ごとに「段の名前 行の名前・…」を、倍率の大きい段から並べる。行と段は画面の設定が配るもので、届く前は「なし」になる。
@@ -81,9 +94,11 @@ function exclusionsDescription(roadAvoidance: RoadAvoidanceOverride, catalog: Cl
       const labels = rows
         .filter((row) => row.selectable && avoidanceLevelOf(row, roadAvoidance) === level)
         .map(({ label }) => label);
-      return labels.length === 0 ? [] : [`${levelLabel} ${labels.join("・")}`];
+      return labels.length === 0 ? [] : [`${levelLabel} ${labels.join(translate("common.listSeparator"))}`];
     });
-  return parts.length === 0 ? "なし" : parts.join("／");
+  return parts.length === 0
+    ? translate("route.savedConditions.none")
+    : parts.join(translate("route.savedConditions.levelSeparator"));
 }
 
 export function describeConditions(
@@ -100,7 +115,7 @@ export function describeConditions(
 
 /** 出発地の扱いの名前（`fixed`は保存した地点から作る）。 */
 export function originDescription(fixed: boolean): string {
-  return fixed ? "保存した地点に固定" : "呼び出した時の現在地";
+  return translate("route.savedConditions.originKind", { fixed: String(fixed) });
 }
 
 /** 保存した一覧へ1件を入れる。同じ名前の件は上書きする。 */

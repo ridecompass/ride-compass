@@ -12,6 +12,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { translate } from "@/i18n/config";
 import { useProfileScale } from "@/features/route/ProfileChart/profileScale";
 import { makeRouteSegment, penaltyFields } from "@/testing/routeFixtures";
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -101,7 +102,7 @@ describe("DifficultyProfile", () => {
         return id === undefined ? null : container.querySelector(`[id="${id}"] rect`)?.getAttribute("width");
       };
       const filterId = travelled?.getAttribute("filter")?.match(/#([^)]+)/)?.[1];
-      const mark = screen.queryByRole("img", { name: "現在地" });
+      const mark = screen.queryByRole("img", { name: translate("common.here") });
       return {
         travelledWidth: clipWidth(travelled),
         travelledOpacity: travelled?.getAttribute("opacity") ?? null,

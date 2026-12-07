@@ -12,7 +12,7 @@ import { translate } from "@/i18n/config";
 import { describe, expect, it } from "vitest";
 
 import type { RouteProfile } from "@/features/admin/adminApi";
-import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
+import { DISABLED_LABEL, STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 import { onSameOrigin, inTurn, serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
 import { AVOIDANCE_LEVELS, avoidanceRow, clientConfigResponse, roadClassCatalog } from "@/testing/clientConfig";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
@@ -68,12 +68,16 @@ describe("AdminPage ひな形", () => {
     await user.type(added.getByRole("textbox", { name: translate("admin.routeProfiles.name") }), "雨");
     await user.click(added.getByRole("checkbox", { name: translate("admin.routeProfiles.publish", { name: "雨" }) }));
     await user.click(
-      within(await added.findByRole("radiogroup", { name: "振動の割合" })).getByRole("radio", { name: "無効" }),
+      within(
+        await added.findByRole("radiogroup", { name: translate("route.settings.axisScale", { axis: "振動" }) }),
+      ).getByRole("radio", { name: DISABLED_LABEL }),
     );
     await user.click(added.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road }));
     await user.click(added.getByRole("button", { name: /^路面/ }));
     await user.click(
-      within(added.getByRole("radiogroup", { name: "surface.gravelの避け方" })).getByRole("radio", { name: "×2" }),
+      within(
+        added.getByRole("radiogroup", { name: translate("route.hardFilter.scale", { label: "surface.gravel" }) }),
+      ).getByRole("radio", { name: "×2" }),
     );
     expect(panelState()).toBe("unsaved");
     await user.click(screen.getByRole("button", { name: SAVE }));

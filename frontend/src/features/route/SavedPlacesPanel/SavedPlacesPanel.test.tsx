@@ -13,6 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { SavedPlace } from "@/features/route/savedPlaces";
+import { translate } from "@/i18n/config";
 
 import SavedPlacesPanel from "./SavedPlacesPanel";
 
@@ -33,6 +34,10 @@ const HOME: SavedPlace = {
   longitude: 139.73,
 };
 
+const NOUN = translate("route.savedPlaces.noun");
+const RECALL_HOME = { name: translate("route.savedList.recall", { name: "自宅" }) };
+const HOME_MENU = { name: translate("route.savedPlaces.placeMenu", { name: "自宅" }) };
+
 function renderPanel({ waypointsFull = false, loop = false }: { waypointsFull?: boolean; loop?: boolean } = {}) {
   const handlers = { onRecall: vi.fn(), onRemove: vi.fn() };
   render(<SavedPlacesPanel places={[CAFE, HOME]} waypointsFull={waypointsFull} loop={loop} {...handlers} />);
@@ -43,7 +48,9 @@ describe("SavedPlacesPanel", () => {
   it("行の「消す」は、確認の窓を開かずにその地点を消す", async () => {
     const { onRemove } = renderPanel();
 
-    await userEvent.click(screen.getByRole("button", { name: `「${CAFE.name}」を消す` }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("route.savedList.remove", { name: CAFE.name }) }),
+    );
 
     expect(onRemove).toHaveBeenCalledExactlyOnceWith(CAFE);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -58,40 +65,43 @@ describe("SavedPlacesPanel", () => {
     ]);
 
     rerender(<SavedPlacesPanel places={[]} {...props} />);
-    expect(screen.getByText("保存した地点はまだありません。")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "地点の保存の仕方を表示" })).toBeInTheDocument();
+    expect(screen.getByText(translate("route.savedList.empty", { noun: NOUN }))).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: new RegExp(`^${translate("route.savedList.howToSave", { noun: NOUN })}`) }),
+    ).toBeInTheDocument();
   });
 
+  it.each(["origin", "waypoint", "destination"] as const)(
+    "「呼び出す」のメニューで%sの項目を押すと、その地点をその役割で置き、メニューを閉じる",
+    async (role) => {
+      const { onRecall, onRemove } = renderPanel();
+
+      await userEvent.click(screen.getByRole("button", RECALL_HOME));
+      const menu = screen.getByRole("dialog", HOME_MENU);
+      await userEvent.click(
+        within(menu).getByRole("button", { name: translate(`route.points.placing.${role}.label`) }),
+      );
+
+      expect(onRecall).toHaveBeenCalledExactlyOnceWith(role, HOME);
+      expect(onRemove).not.toHaveBeenCalled();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    },
+  );
+
   it.each([
-    ["出発地にする", "origin"],
-    ["経由地に足す", "waypoint"],
-    ["目的地にする", "destination"],
-  ])("「呼び出す」のメニューで「%s」を押すと、その地点をその役割で置き、メニューを閉じる", async (label, role) => {
-    const { onRecall, onRemove } = renderPanel();
-
-    await userEvent.click(screen.getByRole("button", { name: "「自宅」を呼び出す" }));
-    const menu = screen.getByRole("dialog", { name: "「自宅」をどこに置くか" });
-    await userEvent.click(within(menu).getByRole("button", { name: label }));
-
-    expect(onRecall).toHaveBeenCalledExactlyOnceWith(role, HOME);
-    expect(onRemove).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it.each([
-    [{ waypointsFull: true }, "経由地が上限まで", "経由地に足す"],
-    [{ loop: true }, "周回", "目的地にする"],
-  ])("%sなら「%s」だけを押せない", async (state, _, disabled) => {
+    [{ waypointsFull: true }, "経由地が上限まで", "waypoint"],
+    [{ loop: true }, "周回", "destination"],
+  ] as const)("%sなら%sの項目だけを押せない", async (state, _, disabled) => {
     renderPanel(state);
 
-    await userEvent.click(screen.getByRole("button", { name: "「自宅」を呼び出す" }));
-    const menu = screen.getByRole("dialog", { name: "「自宅」をどこに置くか" });
+    await userEvent.click(screen.getByRole("button", RECALL_HOME));
+    const menu = screen.getByRole("dialog", HOME_MENU);
 
     expect(
       within(menu)
         .getAllByRole("button")
         .filter((item) => item.hasAttribute("disabled"))
         .map((item) => item.textContent),
-    ).toEqual([disabled]);
+    ).toEqual([translate(`route.points.placing.${disabled}.label`)]);
   });
 });

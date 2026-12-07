@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ComponentProps, ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
@@ -50,6 +51,7 @@ export default function PointRow({
   ...rowProps
 }: PointRowProps) {
   // 地点を置いていない行で保存した地点も無ければ、☆で選ぶ地点も保存する地点も無い。
+  const t = useTranslations();
   const nothingToStar = noSaved && name === null;
   return (
     <li
@@ -63,14 +65,14 @@ export default function PointRow({
       <button
         type="button"
         className="flex min-h-8 min-w-0 flex-auto cursor-pointer items-center gap-1.5 bg-transparent py-0 pl-1.5 text-left"
-        aria-label={`${title} ${name ?? "未設定"}`}
+        aria-label={t("route.pointRow.name", { title, name: name ?? t("route.points.unset") })}
         aria-pressed={selected}
         onClick={() => onOpen("search", null)}
         data-usage={usage}
       >
         {mark}
         <span className={cn(textVariants({ variant: "note" }), "w-12 flex-none")}>
-          {target.role === "waypoint" ? "経由地" : title}
+          {target.role === "waypoint" ? t("route.pointRow.waypoint") : title}
         </span>
         <span
           className={cn(
@@ -87,9 +89,9 @@ export default function PointRow({
           variant="ghost"
           size="icon"
           className="flex-none"
-          aria-label={`${title}を地図で置く`}
+          aria-label={t("route.pointRow.placeOnMap", { title })}
           onClick={onPlaceOnMap}
-          usage={`${title}を選びます。${placeOnMapUsage(title)}`}
+          usage={t("route.pointRow.placeOnMapUsage", { title, howTo: placeOnMapUsage(title) })}
         >
           <SelectedSpotIcon size={18} />
         </Button>
@@ -98,13 +100,16 @@ export default function PointRow({
         variant="ghost"
         size="icon"
         className="flex-none"
-        aria-label={`${title}を保存した地点から選ぶ`}
+        aria-label={t("route.search.findSaved", { title })}
         disabled={nothingToStar}
         onClick={(event) => onOpen("saved", event.currentTarget)}
         usage={
           nothingToStar
-            ? "保存した地点がありません。地点を置くと、ここから保存できます。"
-            : `保存した地点の一覧を開きます。選ぶと${chooseResultOf(target)}。${name === null ? "" : "一覧の上の☆で、いま置いている地点を保存できます。"}`
+            ? t("route.pointRow.noSaved")
+            : t("route.pointRow.chooseSavedUsage", {
+                result: chooseResultOf(target),
+                placed: String(name !== null),
+              })
         }
       >
         <SavedPlaceIcon size={18} />

@@ -10,6 +10,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { translate } from "@/i18n/config";
 import { makeRouteCandidate } from "@/testing/routeFixtures";
 import type { RouteCandidate } from "@/types/route";
 
@@ -33,11 +34,11 @@ describe("routeListEntries", () => {
       { route: route("e1", 650), number: 1 },
     ];
     expect(entriesOf(routeListEntries(generated, edits))).toEqual([
-      "b:fastest:最速/",
+      `b:fastest:${translate("route.tabLabel.fastest")}/`,
       "a:generated:1/1",
       "c:generated:2/2",
-      "e2:spliced:合成2/2",
-      "e1:spliced:合成1/1",
+      `e2:spliced:${translate("route.tabLabel.spliced", { number: "2" })}/2`,
+      `e1:spliced:${translate("route.tabLabel.spliced", { number: "1" })}/1`,
     ]);
   });
 });

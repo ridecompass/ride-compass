@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { NewRouteIcon, RouteDiffIcon, UndoAllIcon, UndoIcon } from "@/components/ui/icons/icons";
@@ -81,9 +83,21 @@ export default function RouteSplicePanel({
   onCancel,
   catalog,
 }: RouteSplicePanelProps) {
+  const t = useTranslations("route.splice");
   // `edge_ids`が空の候補では区間を出せない。
   const unavailable = displayed.edge_ids.length === 0;
   const deltas = preview ? penaltyDeltas(displayed, preview, catalog) : [];
+  // 下の案内の行が出しているもの（大きい軸の差・動かない・差分を見る案内・乗り換える案内・乗り換え先が無い）。
+  const hintState =
+    deltas.length > 0
+      ? "deltas"
+      : preview
+        ? "unchanged"
+        : appliedCount > 0
+          ? "awaiting-preview"
+          : hasAlternatives
+            ? "choosing"
+            : "no-alternatives";
 
   return (
     <section
@@ -96,49 +110,36 @@ export default function RouteSplicePanel({
       {/* 狭いスマホの幅では、右の操作をまとめて次の行の右端へ折り返す。 */}
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5">
         <Button
-          usage="区間の乗り換えの編集をやめて、候補へ戻ります。"
+          usage={t("cancelUsage")}
           variant="ghost"
           size="bare"
           className="-ml-2 px-0.5 text-[15px]"
-          aria-label="編集をやめて候補へ戻る"
+          aria-label={t("cancel")}
           onClick={onCancel}
         >
           ‹
         </Button>
         <h3 className={cn(textVariants({ variant: "heading" }), "font-semibold whitespace-nowrap")} id="splice-heading">
-          区間の乗り換え
+          {t("heading")}
         </h3>
         {/* 使い方は画面へ書かずここへ置く（設計原則「冗長なものは削る」）。 */}
         {/* 押す所（24px四方）の余りを両脇の間に重ね、デスクトップのパネルの幅に1行で収める。「‹」は余りをカードの余白へ寄せる。 */}
-        <InfoPopover triggerAriaLabel="区間の乗り換えの説明" triggerClassName="-mx-1">
-          <GuideText
-            text={
-              "地図の破線は、いまの道から乗り換えられる道です。\n・破線をタップすると乗り換え、先に分かれ道があれば次の破線が出ます。" +
-              "\n・太い線は、いま作っているルートです。\n・難所の棒は真ん中が0で、左[−]ほど難所が減り、右[＋]ほど増えます。"
-            }
-          />
+        <InfoPopover triggerAriaLabel={t("info")} triggerClassName="-mx-1">
+          <GuideText text={t("guide")} />
         </InfoPopover>
         {appliedCount > 0 && (
-          <span className={cn(textVariants({ variant: "hint" }), "ml-1 whitespace-nowrap")}>{appliedCount}回</span>
+          <span className={cn(textVariants({ variant: "hint" }), "ml-1 whitespace-nowrap")}>
+            {t("applied", { count: String(appliedCount) })}
+          </span>
         )}
         {!unavailable && (
           <div className="ml-auto flex items-center gap-1.5">
             {appliedCount > 0 && (
               <>
-                <Button
-                  size="panelIcon"
-                  onClick={onUndo}
-                  aria-label="1つ戻す"
-                  usage="直前の乗り換えを1つ取り消します。"
-                >
+                <Button size="panelIcon" onClick={onUndo} aria-label={t("undo")} usage={t("undoUsage")}>
                   <UndoIcon size={18} />
                 </Button>
-                <Button
-                  size="panelIcon"
-                  onClick={onReset}
-                  aria-label="全部戻す"
-                  usage="乗り換えをすべて取り消して、元の候補に戻します。"
-                >
+                <Button size="panelIcon" onClick={onReset} aria-label={t("reset")} usage={t("resetUsage")}>
                   <UndoAllIcon size={18} />
                 </Button>
               </>
@@ -148,8 +149,8 @@ export default function RouteSplicePanel({
               onClick={onPreview}
               disabled={appliedCount === 0}
               aria-busy={previewing}
-              aria-label="差分を見る"
-              usage="いまの乗り換えで、距離・所要時間・難所が元の候補からどう変わるかを出します。"
+              aria-label={t("preview")}
+              usage={t("previewUsage")}
             >
               <RouteDiffIcon size={18} />
             </Button>
@@ -160,8 +161,8 @@ export default function RouteSplicePanel({
                 onClick={onApply}
                 disabled={appliedCount === 0}
                 aria-busy={applying}
-                aria-label="新しいルートを作成"
-                usage="いまの乗り換えで作ったルートを、合成ルートに加えます。元のルートは残ります。"
+                aria-label={t("apply")}
+                usage={t("applyUsage")}
               >
                 <NewRouteIcon size={18} />
               </Button>
@@ -171,9 +172,7 @@ export default function RouteSplicePanel({
       </div>
 
       {unavailable ? (
-        <p className={textVariants({ variant: "hint" })}>
-          この候補には通る道の情報が無いため、乗り換えられる区間を表示できません。
-        </p>
+        <p className={textVariants({ variant: "hint" })}>{t("unavailable")}</p>
       ) : (
         <>
           <SpliceMetricGrid displayed={displayed} preview={preview} />
@@ -183,37 +182,32 @@ export default function RouteSplicePanel({
 
           {sameRouteName !== null && (
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <p className={textVariants({ variant: "hint" })}>この組み合わせは「{sameRouteName}」と同じ道です</p>
-              <Button
-                size="xs"
-                onClick={onApply}
-                aria-busy={applying}
-                usage="編集を閉じて、この組み合わせと同じ道の候補を選びます。"
-              >
-                「{sameRouteName}」に切り替える
+              <p className={textVariants({ variant: "hint" })}>{t("sameRoute", { name: sameRouteName })}</p>
+              <Button size="xs" onClick={onApply} aria-busy={applying} usage={t("switchToSameUsage")}>
+                {t("switchToSame", { name: sameRouteName })}
               </Button>
             </div>
           )}
 
           {error && <ErrorText>{error}</ErrorText>}
 
-          <p className={textVariants({ variant: "hint" })}>
-            {deltas.length > 0 ? (
+          <p className={textVariants({ variant: "hint" })} data-state={hintState}>
+            {hintState === "deltas" ? (
               deltas.slice(0, LABELLED_DELTA_COUNT).map((item) => (
                 <span className="mr-2.5" key={item.axisId}>
                   {item.label} {formatDelta(item.delta, 1)}
                   {MINUTE_UNIT}
                 </span>
               ))
-            ) : preview ? (
-              // 評価済みで棒が空なのは、どの軸の差も棒に出す下限に届かないとき。押す案内を残すと押しても変わらない。
-              "どの要因の難所も、元のルートとほぼ変わりません"
-            ) : appliedCount > 0 ? (
-              <GuideText text="「差分を見る」を押すと、乗り換えた結果が出ます" />
-            ) : hasAlternatives ? (
-              "地図の破線をタップして乗り換えます"
+            ) : // 評価済みで棒が空なのは、どの軸の差も棒に出す下限に届かないとき。押す案内を残すと押しても変わらない。
+            hintState === "unchanged" ? (
+              t("noChange")
+            ) : hintState === "awaiting-preview" ? (
+              <GuideText text={t("previewHint")} />
+            ) : hintState === "choosing" ? (
+              t("tapHint")
             ) : (
-              "他の候補と別の道を通る区間がありません。"
+              t("noAlternatives")
             )}
           </p>
         </>

@@ -41,6 +41,7 @@ import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { inspectorResult } from "@/testing/roadInspector";
 import { settle } from "@/testing/settle";
 import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -76,7 +77,7 @@ describe("地図の小窓", () => {
     await waitFor(() => expect(candidateTabs()).toHaveLength(1));
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
     clickSegment(drawnSegment, HERE);
-    expect(header("区間の小窓の上の帯")).toBeInTheDocument();
+    expect(header(translate("route.segment.header"))).toBeInTheDocument();
     return user;
   }
 
@@ -91,7 +92,7 @@ describe("地図の小窓", () => {
     expect(screen.getByRole("link", { name: "角の店" })).toBeInTheDocument();
     expect(selectedSectionOnMap()).toHaveLength(1);
     await user.click(within(header("点の小窓の上の帯")!).getByRole("button", { name: "‹ 区間" }));
-    expect(header("区間の小窓の上の帯")).toBeInTheDocument();
+    expect(header(translate("route.segment.header"))).toBeInTheDocument();
 
     // 重なった点は全部並べ、名前の無い点は種類の名前で並べる（名前の無い点は外の地図のリンクを持たない）。
     clickMap(ELSEWHERE, [toilet, shop, cafe]);
@@ -125,7 +126,7 @@ describe("地図の小窓", () => {
 
     rightClickMap(ELSEWHERE, [toilet]);
     expect(await screen.findByRole("group", { name: "道の小窓の上の帯" })).toBeInTheDocument();
-    expect(header("区間の小窓の上の帯")).toBeNull();
+    expect(header(translate("route.segment.header"))).toBeNull();
     // 小窓の層の行（地図の線の色）は、地図が今塗っている路面タイルのコマの値で backend が求める。
     expect(asked.at(-1)?.body).toMatchObject({ frame: WIDE_TIME_FRAMES.road_surface[0].key });
     expect(

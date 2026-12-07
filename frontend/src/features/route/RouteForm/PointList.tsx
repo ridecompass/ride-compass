@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type RefObject, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
@@ -93,6 +94,7 @@ export default function PointList({
   isMobile,
   placing,
 }: PointListProps) {
+  const t = useTranslations();
   const { loop, waypoints, removeWaypoint, reorderPoints, destination, clearDestination, foundAt } = conditions;
   const selected = conditions.selectedPoint;
   // 開いている小窓（住所・施設で探すか、保存した地点から選ぶか）。閉じていれば null。
@@ -100,9 +102,10 @@ export default function PointList({
   const searching = opened !== null;
   // 置き方の文。見える文（出発地が仮の地点のままの間の出発地の行と、足そうとしている経由地の行の名前の所）と使い方の文が読み、
   // 地図で置けない間は地図を言わない。
-  const howToPlace = placing
-    ? { short: "か、地図をタップ", sentence: "住所・施設で探すか、地図をタップして置きます。" }
-    : { short: "", sentence: "住所・施設で探して置きます。" };
+  const howToPlace = {
+    short: t("route.pointList.howToPlaceShort", { placing: String(placing) }),
+    sentence: t("route.pointList.howToPlaceSentence", { placing: String(placing) }),
+  };
 
   function closeSearch() {
     lookup.clear();
@@ -196,21 +199,21 @@ export default function PointList({
     <PointRow
       key="new"
       {...rowOf(newWaypoint)}
-      title="新しい経由地"
+      title={t("route.points.newWaypoint")}
       name={null}
-      placeholder={`探す${howToPlace.short}`}
-      usage={`足す経由地を、${howToPlace.sentence}`}
+      placeholder={t("route.pointList.newWaypointPlaceholder", { howToPlace: howToPlace.short })}
+      usage={t("route.pointList.newWaypointUsage", { howToPlace: howToPlace.sentence })}
     >
       <Button
         variant="ghost"
         size="icon"
         className="flex-none"
-        aria-label="経由地を足すのをやめる"
+        aria-label={t("route.pointList.cancelAdding")}
         onClick={() => {
           setOpened(null);
           conditions.selectPoint({ role: "origin" });
         }}
-        usage="経由地を足すのをやめます。"
+        usage={t("route.pointList.cancelAddingUsage")}
       >
         ✕
       </Button>
@@ -228,21 +231,21 @@ export default function PointList({
       }}
     >
       <div className="mb-0.5 flex items-center justify-between gap-2">
-        <span className={textVariants({ variant: "note" })}>地点</span>
+        <span className={textVariants({ variant: "note" })}>{t("route.pointList.heading")}</span>
         <Button
           size="xs"
           disabled={full}
           onClick={() => conditions.selectPoint(newWaypoint)}
           usage={
             full
-              ? "経由地はこれ以上置けません。"
-              : `目的地の手前に経由地を足す行を出します。行を押して探すか、${placing ? "地図で置くか、" : ""}保存した地点から選びます。`
+              ? t("route.pointList.waypointsFull")
+              : t("route.pointList.addWaypointUsage", { placing: String(placing) })
           }
         >
-          ＋ 経由地
+          {t("route.pointList.addWaypoint")}
         </Button>
       </div>
-      <ol ref={listRef} aria-label="通る順" className="relative flex flex-col">
+      <ol ref={listRef} aria-label={t("route.pointList.order")} className="relative flex flex-col">
         {/* 地点の印をつなぐ点線（印の真ん中の縦の線）。 */}
         <span
           aria-hidden="true"
@@ -259,8 +262,8 @@ export default function PointList({
               {...rowOf(target)}
               title={title}
               name={name}
-              placeholder={isOrigin ? `押して探す${howToPlace.short}` : ""}
-              usage={`${title}を選び、${howToPlace.sentence}`}
+              placeholder={isOrigin ? t("route.pointList.originPlaceholder", { howToPlace: howToPlace.short }) : ""}
+              usage={t("route.pointList.rowUsage", { title, howToPlace: howToPlace.sentence })}
               ref={isOrigin ? originRowRef : undefined}
               tabIndex={asked ? -1 : undefined}
               data-point-row
@@ -278,10 +281,10 @@ export default function PointList({
                   variant="ghost"
                   size="icon"
                   className="flex-none"
-                  aria-label="出発地を現在地に戻す"
+                  aria-label={t("route.pointList.resetOrigin")}
                   disabled={originAtHere}
                   onClick={onOriginReset}
-                  usage="現在地を取得し直して、そこから出発します。"
+                  usage={t("route.pointList.resetOriginUsage")}
                 >
                   <LocateIcon size={18} />
                 </Button>
@@ -290,14 +293,13 @@ export default function PointList({
                   variant="ghost"
                   size="icon"
                   className="flex-none"
-                  aria-label={`${title}を消す`}
+                  aria-label={t("route.pointList.remove", { title })}
                   disabled={name === null}
                   onClick={() => (target.role === "destination" ? clearDestination() : removeWaypoint(index - 1))}
-                  usage={
-                    target.role === "waypoint"
-                      ? `置いた${title}を消します。ほかの経由地の番号は詰めます。`
-                      : `置いた${title}を消します。`
-                  }
+                  usage={t("route.pointList.removeUsage", {
+                    title,
+                    waypoint: String(target.role === "waypoint"),
+                  })}
                 >
                   ✕
                 </Button>
@@ -306,13 +308,13 @@ export default function PointList({
                 variant="ghost"
                 size="icon"
                 className="flex-none touch-none select-none [-webkit-touch-callout:none]"
-                aria-label={`${title}を動かす`}
+                aria-label={t("route.pointList.move", { title })}
                 disabled={!movable(index)}
                 onPointerDown={(event) => drag.press(index, event, rowRects())}
                 onPointerMove={drag.move}
                 onPointerUp={drag.release}
                 onPointerCancel={drag.cancel}
-                usage="押さえたまま上下へ動かすと、通る順を入れ替えます。"
+                usage={t("route.pointList.moveUsage")}
               >
                 <ReorderHandleIcon size={18} />
               </Button>
@@ -328,8 +330,10 @@ export default function PointList({
             <span className="relative inline-flex size-[22px] flex-none items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-muted)]">
               <LoopRouteIcon size={16} />
             </span>
-            <span className={cn(textVariants({ variant: "note" }), "w-12 flex-none")}>終点</span>
-            <span className={cn(textVariants({ variant: "body" }), "text-[var(--color-muted)]")}>出発地へ戻る</span>
+            <span className={cn(textVariants({ variant: "note" }), "w-12 flex-none")}>{t("route.pointList.end")}</span>
+            <span className={cn(textVariants({ variant: "body" }), "text-[var(--color-muted)]")}>
+              {t("route.pointList.backToOrigin")}
+            </span>
           </li>
         )}
       </ol>
@@ -353,7 +357,7 @@ export default function PointList({
                 : onOriginReset
               : here === null
                 ? null
-                : () => onPlace(selected, pointCandidate(here, "現在地"))
+                : () => onPlace(selected, pointCandidate(here, t("common.here")))
           }
           onClose={closeSearch}
           onCloseAutoFocus={focus.restore}

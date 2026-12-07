@@ -16,6 +16,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { translate } from "@/i18n/config";
 import { AVOIDANCE_LEVELS, avoidanceRow } from "@/testing/clientConfig";
 import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 
@@ -63,14 +64,19 @@ function renderPanel(roadAvoidance: RoadAvoidanceOverride = {}, avoidance: RoadA
 
 const sectionTrigger = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) });
 const checkedLevel = (row: string) =>
-  within(screen.getByRole("radiogroup", { name: `${row}の避け方` })).getByRole("radio", { checked: true });
+  within(screen.getByRole("radiogroup", { name: translate("route.hardFilter.scale", { label: row }) })).getByRole(
+    "radio",
+    { checked: true },
+  );
 
 describe("HardFilterPanel", () => {
   it("段の凡例は、地図に塗る段（色を持つ段）だけを並べる", () => {
     renderPanel();
 
     const painted = AVOIDANCE_LEVELS.filter(({ color }) => color !== null);
-    expect(screen.getByRole("group", { name: "段の凡例" }).childElementCount).toBe(painted.length);
+    expect(screen.getByRole("group", { name: translate("route.hardFilter.legend") }).childElementCount).toBe(
+      painted.length,
+    );
   });
 
   it("選べない行は、見出しの中に鍵と既定の段の名前で出し、選び直す操作を持たず、見出しの変更の数と段の件数に数えない", async () => {
@@ -80,10 +86,8 @@ describe("HardFilterPanel", () => {
     expect(sectionTrigger("決まり")).toHaveTextContent(/^決まり$/);
     await userEvent.click(sectionTrigger("決まり"));
     for (const label of ["高速道路", "自転車禁止"]) {
-      expect(screen.getByRole("img", { name: `${label}はいつも経路から外れます（変えられません）` })).toHaveTextContent(
-        "×∞",
-      );
-      expect(screen.queryByRole("radiogroup", { name: `${label}の避け方` })).toBeNull();
+      expect(screen.getByRole("img", { name: translate("route.hardFilter.fixed", { label }) })).toHaveTextContent("×∞");
+      expect(screen.queryByRole("radiogroup", { name: translate("route.hardFilter.scale", { label }) })).toBeNull();
     }
   });
 
@@ -96,7 +100,9 @@ describe("HardFilterPanel", () => {
     await userEvent.click(sectionTrigger("路面"));
     expect(checkedLevel("砂利")).toHaveAccessibleName("×1");
     await userEvent.click(
-      within(screen.getByRole("radiogroup", { name: "砂利の避け方" })).getByRole("radio", { name: "×∞" }),
+      within(
+        screen.getByRole("radiogroup", { name: translate("route.hardFilter.scale", { label: "砂利" }) }),
+      ).getByRole("radio", { name: "×∞" }),
     );
 
     expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({ private: "avoid", gravel: "exclude" });
@@ -105,7 +111,7 @@ describe("HardFilterPanel", () => {
   it("既定から変えた行がある節は、畳んだ見出しに変えた行の数を出す", () => {
     renderPanel({ gravel: "avoid", unpaved: "exclude", private: "exclude" });
 
-    expect(sectionTrigger("路面")).toHaveTextContent("既定から2件変更");
-    expect(sectionTrigger("通行")).not.toHaveTextContent("既定から");
+    expect(sectionTrigger("路面")).toHaveTextContent(translate("route.hardFilter.changed", { count: "2" }));
+    expect(sectionTrigger("通行")).not.toHaveTextContent(translate("route.hardFilter.changed", { count: "1" }));
   });
 });

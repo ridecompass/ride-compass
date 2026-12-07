@@ -22,7 +22,8 @@ interface ChangedStretch {
 
 /** 編集の前後で見比べる指標の1つ。`value`は表示の単位（所要は分）で、値が無ければnull。 */
 interface EditMetric {
-  label: string;
+  /** 名前の ID（辞書の`route.figures`）。 */
+  figure: "distance" | "duration" | "burden";
   /** 表示の桁。差を丸めて色を決めるのも同じ桁。 */
   digits: number;
   unit: string;
@@ -31,16 +32,16 @@ interface EditMetric {
 
 /** 見比べる指標（ルート結果と同じ項目）。編集面とできたルートの「元との違い」がこの1つの表を読む。 */
 const EDIT_METRICS: readonly EditMetric[] = [
-  { label: "距離", digits: 1, unit: "km", value: (route) => route.distance_km },
+  { figure: "distance", digits: 1, unit: "km", value: (route) => route.distance_km },
   {
-    label: "所要",
+    figure: "duration",
     digits: 0,
     unit: MINUTE_UNIT,
     value: (route) =>
       route.estimated_duration_seconds === null ? null : secondsToMinutes(route.estimated_duration_seconds),
   },
   {
-    label: "難所",
+    figure: "burden",
     digits: 0,
     unit: MINUTE_UNIT,
     value: (route) => secondsToMinutes(route.penalty.total_seconds),

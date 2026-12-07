@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 import { columnAtKm } from "@/features/route/DifficultyProfile/profileGeometry";
@@ -59,6 +60,7 @@ export default function ProfileChart({
   valueTicks = [],
   riding = false,
 }: ProfileChartProps) {
+  const t = useTranslations("route.profileChart");
   const clipId = `profile${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const pointerHandlers = useProfileGesture();
   const { columns, routeKm, widthKm, xOf } = scale;
@@ -125,12 +127,12 @@ export default function ProfileChart({
               : {
                   role: "slider",
                   tabIndex: 0,
-                  "aria-label": `${label}（動かすと、その地点を地図に出す）`,
-                  "data-usage": `${usage}なぞるか押して離すと、その地点の印と区間の小窓を地図に出します。`,
+                  "aria-label": t("slider", { label }),
+                  "data-usage": t("sliderUsage", { usage }),
                   "aria-valuemin": 0,
                   "aria-valuemax": roundToDigits(routeKm, 1),
                   "aria-valuenow": roundToDigits(positionKm, 1),
-                  "aria-valuetext": `${positionKm.toFixed(1)} km地点`,
+                  "aria-valuetext": t("position", { km: positionKm.toFixed(1) }),
                   ...pointerHandlers((event) => selectAt(kmAtPointer(event))),
                   onKeyDown: handleKeyDown,
                 })}

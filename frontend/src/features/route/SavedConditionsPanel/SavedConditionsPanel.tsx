@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
@@ -64,6 +65,8 @@ export function SaveConditionsButton({
   originLocated,
   onSave,
 }: SaveConditionsButtonProps) {
+  const t = useTranslations("route.savedConditions");
+  const tTabs = useTranslations("route.settingsTabs");
   const catalog = useClientConfig();
   const costCatalog = useCostAxisCatalog();
   // 手で書き換えるまでは、いまの条件から作る仮の名前を出す（条件を変えると名前の案も変わる）。
@@ -85,42 +88,38 @@ export function SaveConditionsButton({
     <>
       <Button
         size="panelIcon"
-        aria-label="いまの設定を保存"
+        aria-label={t("save")}
         aria-haspopup="dialog"
         aria-expanded={saving}
-        usage={`いまの設定[基本・出発地・難所・${MAP_OVERLAY_GROUP_LABELS.road}]を開いて確かめ、名前を付けてこの端末に保存します。\n・保存した設定は、「保存」タブの「設定」から呼び出せます。`}
+        usage={t("saveUsage", { road: MAP_OVERLAY_GROUP_LABELS.road })}
         onClick={() => setSaving(true)}
       >
         <SaveConditionsIcon size={18} />
       </Button>
       <DialogRoot open={saving} onOpenChange={setSaving}>
-        <DialogContent title="いまの設定を保存">
+        <DialogContent title={t("save")}>
           <div className="flex flex-col gap-2">
             <DescriptionRows
               rows={[
-                ["基本", currentDescription.route],
+                [tTabs("generate"), currentDescription.route],
                 [
-                  "出発地",
+                  t("origin"),
                   <ToggleGroup
-                    usage="保存する設定の出発地を、呼び出した時の現在地にするか、今の出発地に固定するかを選びます。"
+                    usage={t("originChoiceUsage")}
                     key="origin"
-                    aria-label="保存する出発地"
+                    aria-label={t("originChoice")}
                     value={fixOrigin ? "fixed" : "current"}
                     onValueChange={(value) => setFixOriginDraft(value === "fixed")}
                   >
-                    <ToggleGroupItem value="current" usage="呼び出すたびに、その時いる場所から作ります。">
-                      呼び出した時の現在地
+                    <ToggleGroupItem value="current" usage={t("originCurrentUsage")}>
+                      {originDescription(false)}
                     </ToggleGroupItem>
-                    <ToggleGroupItem
-                      value="fixed"
-                      disabled={!originLocated}
-                      usage="いまの出発地を保存して、いつもそこから作ります。"
-                    >
-                      今の出発地に固定
+                    <ToggleGroupItem value="fixed" disabled={!originLocated} usage={t("originFixUsage")}>
+                      {t("originFix")}
                     </ToggleGroupItem>
                   </ToggleGroup>,
                 ],
-                ["難所", currentDescription.costPreference],
+                [tTabs("weights"), currentDescription.costPreference],
                 [MAP_OVERLAY_GROUP_LABELS.road, currentDescription.exclusions],
               ]}
             />
@@ -135,19 +134,14 @@ export function SaveConditionsButton({
               }}
             >
               <Input
-                aria-label="保存する名前"
+                aria-label={t("name")}
                 className="min-w-0 flex-auto"
                 value={name}
                 onChange={(event) => setNameDraft(event.target.value)}
-                data-usage="いまの設定に付ける名前です。初めに入っている名前のままでも保存できます。"
+                data-usage={t("nameUsage")}
               />
-              <Button
-                type="submit"
-                size="sm"
-                className="flex-none"
-                usage="上に並べた設定を、この名前でこの端末に保存します。同じ名前があれば上書きします。"
-              >
-                {overwriting ? "上書き保存" : "保存"}
+              <Button type="submit" size="sm" className="flex-none" usage={t("submitUsage")}>
+                {t("submit", { overwriting: String(overwriting) })}
               </Button>
             </form>
           </div>
@@ -161,6 +155,8 @@ export function SaveConditionsButton({
 // 一覧の行は名前とアイコンの操作だけで、呼び出すと窓で中身を見せ、「反映する」で各タブの値と地図のピンが入れ替わる。
 // 生成はいつもの「ルート生成」で行う（入れ替えたあとに値を確かめたり少し変えたりできる）。
 export default function SavedConditionsPanel({ saved, onRecall, onRemove }: SavedConditionsPanelProps) {
+  const t = useTranslations("route");
+  const tCommon = useTranslations("common");
   const catalog = useClientConfig();
   const costCatalog = useCostAxisCatalog();
   // 呼び出すを押した設定。確認の窓で中身を見せ、「反映する」を押すまで入れ替えない。
@@ -173,24 +169,25 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
       {/* 知らせの行は読み上げが変化を拾えるよう常に置き、空のときは場所を取らない（一覧の上に空白を作らない）。 */}
       <p role="status" className={cn("empty:sr-only", textVariants({ variant: "hint" }))}>
         {recalled !== null && saved.some((entry) => entry.name === recalled.name)
-          ? `「${recalled.name}」を反映しました。`
+          ? t("savedConditions.recalled", { name: recalled.name })
           : null}
       </p>
 
       <SavedList
         items={saved}
-        noun="設定"
-        howToSave={`右上の「いまの設定を保存」で、いまの設定[基本・出発地・難所・${MAP_OVERLAY_GROUP_LABELS.road}]に名前を付けて保存します。\n・保存した設定は、行の「呼び出す」を押すと各タブに戻せます。`}
+        noun={t("savedConditions.noun")}
+        howToSave={t("savedConditions.howToSave", {
+          save: t("savedConditions.save"),
+          road: MAP_OVERLAY_GROUP_LABELS.road,
+        })}
         renderMain={(entry) => <span className="min-w-0 flex-auto truncate font-semibold">{entry.name}</span>}
         renderActions={(entry) => (
           <Button
             size="panelIcon"
-            aria-label={`「${entry.name}」を呼び出す`}
+            aria-label={t("savedList.recall", { name: entry.name })}
             aria-haspopup="dialog"
             aria-expanded={recalling?.name === entry.name}
-            usage={
-              "この設定の内容を確かめる窓を開きます。\n・「反映する」を押すと、各タブの値と地図の地点を置き換えます。\n・ルートは、その後に「ルート生成」で作ります。"
-            }
+            usage={t("savedConditions.recallUsage")}
             onClick={() => setRecalling(entry)}
           >
             <RecallSavedIcon size={18} />
@@ -206,21 +203,21 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
         }}
       >
         {recalling !== null && recallingDescription !== null && (
-          <DialogContent title={`「${recalling.name}」を反映します`}>
+          <DialogContent title={t("savedConditions.recallTitle", { name: recalling.name })}>
             <DescriptionRows
               rows={[
-                ["基本", recallingDescription.route],
-                ["出発地", originDescription(recalling.origin !== null)],
-                ["難所", recallingDescription.costPreference],
+                [t("settingsTabs.generate"), recallingDescription.route],
+                [t("savedConditions.origin"), originDescription(recalling.origin !== null)],
+                [t("settingsTabs.weights"), recallingDescription.costPreference],
                 [MAP_OVERLAY_GROUP_LABELS.road, recallingDescription.exclusions],
               ]}
             />
             <div className="mt-3 flex justify-end gap-2">
-              <Button usage="反映せずに、この窓を閉じます。" size="sm" onClick={() => setRecalling(null)}>
-                キャンセル
+              <Button usage={t("savedConditions.cancelUsage")} size="sm" onClick={() => setRecalling(null)}>
+                {tCommon("cancel")}
               </Button>
               <Button
-                usage="この設定の値で、各タブの値と地図の地点を入れ替えます。"
+                usage={t("savedConditions.applyUsage")}
                 variant="primary"
                 size="sm"
                 onClick={() => {
@@ -229,7 +226,7 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
                   setRecalling(null);
                 }}
               >
-                反映する
+                {t("savedConditions.apply")}
               </Button>
             </div>
           </DialogContent>

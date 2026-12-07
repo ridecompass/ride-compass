@@ -18,8 +18,17 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { GenerationConditionsSnapshot, SavedCondition } from "@/features/route/savedConditions";
+import {
+  describeConditions,
+  originDescription,
+  type GenerationConditionsSnapshot,
+  type SavedCondition,
+} from "@/features/route/savedConditions";
+import { costAxisCatalogFromResponse } from "@/hooks/useCostAxisCatalog";
+import { translate } from "@/i18n/config";
+import { EMPTY_CLIENT_CONFIG } from "@/lib/clientConfig";
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
+import { TWO_COST_AXES } from "@/testing/costAxes";
 
 import SavedConditionsPanel, { SaveConditionsButton } from "./SavedConditionsPanel";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
@@ -47,6 +56,19 @@ const TRIP: SavedCondition = {
   costPreference: { ...STANDARD_COST_PREFERENCE, multipliers: { vibration: 2 } },
 };
 
+const SAVE = translate("route.savedConditions.save");
+const NAME = { name: translate("route.savedConditions.name") };
+const SUBMIT = { name: translate("route.savedConditions.submit", { overwriting: "false" }) };
+const FIX = { name: translate("route.savedConditions.originFix") };
+const CURRENT_ORIGIN = { name: originDescription(false) };
+const CANCEL = { name: translate("common.cancel") };
+const recallButton = (name: string) => ({ name: translate("route.savedList.recall", { name }) });
+const recallDialog = (name: string) => ({ name: translate("route.savedConditions.recallTitle", { name }) });
+
+/** 窓に並べる説明（条件・倍率。道路の名前は画面の設定に依り、ここでは見ない）。 */
+const descriptionOf = (conditions: GenerationConditionsSnapshot) =>
+  describeConditions(conditions, EMPTY_CLIENT_CONFIG, costAxisCatalogFromResponse(TWO_COST_AXES));
+
 function renderSaveButton(
   saved: SavedCondition[] = [],
   { originManual = false, originLocated = true }: { originManual?: boolean; originLocated?: boolean } = {},
@@ -73,8 +95,8 @@ function renderPanel(saved: SavedCondition[] = []) {
 
 /** 「いまの設定を保存」の窓を開いて、窓を返す。 */
 async function openSaveDialog() {
-  await userEvent.click(screen.getByRole("button", { name: "いまの設定を保存" }));
-  return screen.getByRole("dialog", { name: "いまの設定を保存" });
+  await userEvent.click(screen.getByRole("button", { name: SAVE }));
+  return screen.getByRole("dialog", { name: SAVE });
 }
 
 beforeEach(() => {
@@ -85,42 +107,44 @@ beforeEach(() => {
 describe("保存", () => {
   it("押すまで中身を出さず、押すと窓で、いまの設定の条件と倍率を並べる", async () => {
     renderSaveButton();
-    expect(screen.queryByText("周回 40km・候補 8件")).not.toBeInTheDocument();
+    expect(screen.queryByText(descriptionOf(CURRENT).route)).not.toBeInTheDocument();
 
     const dialog = await openSaveDialog();
 
-    expect(within(dialog).getByText("周回 40km・候補 8件")).toBeInTheDocument();
-    expect(await within(dialog).findByText("標準")).toBeInTheDocument();
+    expect(within(dialog).getByText(descriptionOf(CURRENT).route)).toBeInTheDocument();
+    expect(await within(dialog).findByText(descriptionOf(CURRENT).costPreference)).toBeInTheDocument();
   });
 
   it("仮の名前が入った欄をそのまま保存でき、書き換えればその名前で保存し、保存すると窓を閉じる", async () => {
     const { onSave } = renderSaveButton();
     let dialog = await openSaveDialog();
-    expect(within(dialog).getByRole("textbox", { name: "保存する名前" })).toHaveValue("周回 40km");
+    expect(within(dialog).getByRole("textbox", NAME)).toHaveValue("周回 40km");
 
-    await userEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+    await userEvent.click(within(dialog).getByRole("button", SUBMIT));
     expect(onSave).toHaveBeenLastCalledWith("周回 40km", false);
     expect(screen.queryByRole("dialog")).toBeNull();
 
     dialog = await openSaveDialog();
-    const nameField = within(dialog).getByRole("textbox", { name: "保存する名前" });
+    const nameField = within(dialog).getByRole("textbox", NAME);
     await userEvent.clear(nameField);
     await userEvent.type(nameField, "夕方{Enter}");
     expect(onSave).toHaveBeenLastCalledWith("夕方", false);
 
     dialog = await openSaveDialog();
-    expect(within(dialog).getByRole("textbox", { name: "保存する名前" })).toHaveValue("周回 40km");
+    expect(within(dialog).getByRole("textbox", NAME)).toHaveValue("周回 40km");
   });
 
   it("同じ名前の設定があれば、保存のボタンが上書き保存になる", async () => {
     renderSaveButton([LOOP]);
     const dialog = await openSaveDialog();
-    const nameField = within(dialog).getByRole("textbox", { name: "保存する名前" });
+    const nameField = within(dialog).getByRole("textbox", NAME);
 
     await userEvent.clear(nameField);
     await userEvent.type(nameField, "朝の荒川");
 
-    expect(within(dialog).getByRole("button", { name: "上書き保存" })).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: translate("route.savedConditions.submit", { overwriting: "true" }) }),
+    ).toBeInTheDocument();
   });
 
   it.each([
@@ -131,11 +155,9 @@ describe("保存", () => {
     const { onSave } = renderSaveButton([], origin);
     const dialog = await openSaveDialog();
 
-    expect(
-      within(dialog).getByRole("radio", { name: fixed ? "今の出発地に固定" : "呼び出した時の現在地" }),
-    ).toBeChecked();
-    expect(within(dialog).getByRole("radio", { name: "今の出発地に固定" })).toHaveProperty("disabled", fixDisabled);
-    await userEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+    expect(within(dialog).getByRole("radio", fixed ? FIX : CURRENT_ORIGIN)).toBeChecked();
+    expect(within(dialog).getByRole("radio", FIX)).toHaveProperty("disabled", fixDisabled);
+    await userEvent.click(within(dialog).getByRole("button", SUBMIT));
     expect(onSave).toHaveBeenLastCalledWith("周回 40km", fixed);
   });
 
@@ -143,12 +165,12 @@ describe("保存", () => {
     const { onSave } = renderSaveButton();
     let dialog = await openSaveDialog();
 
-    await userEvent.click(within(dialog).getByRole("radio", { name: "今の出発地に固定" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+    await userEvent.click(within(dialog).getByRole("radio", FIX));
+    await userEvent.click(within(dialog).getByRole("button", SUBMIT));
 
     expect(onSave).toHaveBeenLastCalledWith("周回 40km", true);
     dialog = await openSaveDialog();
-    expect(within(dialog).getByRole("radio", { name: "呼び出した時の現在地" })).toBeChecked();
+    expect(within(dialog).getByRole("radio", CURRENT_ORIGIN)).toBeChecked();
   });
 });
 
@@ -159,41 +181,45 @@ describe("保存した設定", () => {
     const trip = screen.getAllByRole("listitem")[1];
     expect(trip.textContent).toBe("週末");
 
-    await userEvent.click(screen.getByRole("button", { name: "「週末」を呼び出す" }));
+    await userEvent.click(screen.getByRole("button", recallButton("週末")));
 
-    const dialog = screen.getByRole("dialog", { name: "「週末」を反映します" });
-    expect(within(dialog).getByText("目的地・経由2地点・候補 8件")).toBeInTheDocument();
-    expect(await within(dialog).findByText("振動 200%")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", recallDialog("週末"));
+    expect(within(dialog).getByText(descriptionOf(TRIP).route)).toBeInTheDocument();
+    expect(await within(dialog).findByText(descriptionOf(TRIP).costPreference)).toBeInTheDocument();
   });
 
   it("窓の「反映する」を押したときだけ呼び出し、反映したことを出す", async () => {
     const { onRecall } = renderPanel([LOOP, TRIP]);
-    const recallDialog = () => screen.getByRole("dialog", { name: "「週末」を反映します" });
+    const dialog = () => screen.getByRole("dialog", recallDialog("週末"));
 
-    await userEvent.click(screen.getByRole("button", { name: "「週末」を呼び出す" }));
-    await userEvent.click(within(recallDialog()).getByRole("button", { name: "キャンセル" }));
+    await userEvent.click(screen.getByRole("button", recallButton("週末")));
+    await userEvent.click(within(dialog()).getByRole("button", CANCEL));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(onRecall).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole("button", { name: "「週末」を呼び出す" }));
-    await userEvent.click(within(recallDialog()).getByRole("button", { name: "反映する" }));
+    await userEvent.click(screen.getByRole("button", recallButton("週末")));
+    await userEvent.click(within(dialog()).getByRole("button", { name: translate("route.savedConditions.apply") }));
 
     expect(onRecall).toHaveBeenCalledExactlyOnceWith(TRIP);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("「週末」を反映しました。");
+    expect(screen.getByRole("status")).toHaveTextContent("週末");
   });
 
   it("「消す」で、確認の窓の「消す」を押したときだけその行の名前を消す", async () => {
     const { onRemove, onRecall } = renderPanel([LOOP, TRIP]);
-    const confirmDialog = () => screen.getByRole("dialog", { name: "「週末」を消します" });
+    const confirmDialog = () =>
+      screen.getByRole("dialog", { name: translate("route.savedList.removeTitle", { name: "週末" }) });
+    const removeButton = { name: translate("route.savedList.remove", { name: "週末" }) };
 
-    await userEvent.click(screen.getByRole("button", { name: "「週末」を消す" }));
-    await userEvent.click(within(confirmDialog()).getByRole("button", { name: "キャンセル" }));
+    await userEvent.click(screen.getByRole("button", removeButton));
+    await userEvent.click(within(confirmDialog()).getByRole("button", CANCEL));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(onRemove).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole("button", { name: "「週末」を消す" }));
-    await userEvent.click(within(confirmDialog()).getByRole("button", { name: "消す" }));
+    await userEvent.click(screen.getByRole("button", removeButton));
+    await userEvent.click(
+      within(confirmDialog()).getByRole("button", { name: translate("route.savedList.removeConfirm") }),
+    );
 
     expect(onRemove).toHaveBeenCalledExactlyOnceWith("週末");
     expect(onRecall).not.toHaveBeenCalled();

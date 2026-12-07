@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
 
 import { samePosition } from "@/lib/geoDistance";
@@ -56,6 +57,7 @@ interface GenerationConditionsInputs {
  * 置く地点の選びと、保存した条件での入れ替え。
  */
 export function useGenerationConditions({ onOriginPlace }: GenerationConditionsInputs) {
+  const t = useTranslations();
   // 経由地（通る順）。
   const [waypoints, setWaypoints] = useState<Coordinates[]>([]);
   const moveWaypoint = useCallback((index: number, point: Coordinates) => {
@@ -66,7 +68,7 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
   }, []);
 
   // 周回か（終点を出発地にする）。周回の間も置いた目的地は消さずに覚えておき、生成にも画面にも使わない（外すと戻る）。
-  const [loop, setLoop] = useStoredState(LOOP_STORAGE_KEY, "周回か", true);
+  const [loop, setLoop] = useStoredState(LOOP_STORAGE_KEY, t("route.generation.stored.loop"), true);
 
   // 置いた目的地（周回の間は覚えておくだけ）。生成と画面が読むのは、周回の間を外した`destination`（下の返り値）。
   const [placedDestination, setDestination] = useState<Coordinates | null>(null);
@@ -171,14 +173,22 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
   );
 
   // 距離の目標を決めるか。外すと距離を送らず、置いた地点へ良い道で向かう。
-  const [distanceTargeted, setDistanceTargeted] = useStoredState(DISTANCE_TARGETED_STORAGE_KEY, "距離の目標", true);
+  const [distanceTargeted, setDistanceTargeted] = useStoredState(
+    DISTANCE_TARGETED_STORAGE_KEY,
+    t("route.generation.stored.distanceTargeted"),
+    true,
+  );
 
   // 距離の入力（文字列のまま）。表示中の候補を作った条件と比べて「生成条件が変更されています」を出すため、入力の形で持つ。
-  const [distanceInput, setDistanceInput] = useStoredState(DISTANCE_STORAGE_KEY, "距離", "30");
+  const [distanceInput, setDistanceInput] = useStoredState(
+    DISTANCE_STORAGE_KEY,
+    t("route.generation.stored.distance"),
+    "30",
+  );
   // 候補数（文字列のまま、送るときに数へ）。
   const [maxRoutesInput, setMaxRoutesInput] = useStoredState(
     MAX_ROUTES_STORAGE_KEY,
-    "候補数",
+    t("route.generation.stored.maxRoutes"),
     String(routeGenerateConfig.default_max_routes),
   );
 
@@ -186,7 +196,7 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
   // 無い軸を捨てた値。
   const [storedCostPreference, setCostPreference] = useStoredState<CostPreference>(
     COST_PREFERENCE_STORAGE_KEY,
-    "要因の割合",
+    t("route.generation.stored.costPreference"),
     STANDARD_COST_PREFERENCE,
   );
   const costAxisCatalog = useCostAxisCatalog();
@@ -197,7 +207,7 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
   // 道の区分の行ごとに選んだ避け方。選んだ段だけを覚え、常に送る。
   const [roadAvoidance, setRoadAvoidance] = useStoredState<RoadAvoidanceOverride>(
     ROAD_AVOIDANCE_STORAGE_KEY,
-    "避け方",
+    t("route.generation.stored.roadAvoidance"),
     STANDARD_ROAD_AVOIDANCE,
   );
 

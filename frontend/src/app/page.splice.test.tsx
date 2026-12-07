@@ -31,6 +31,7 @@ import {
 import { mapOnScreen } from "@/testing/maplibre";
 import { makeGenerationConditions, routeThrough, type Places } from "@/testing/routeFixtures";
 import type { RouteCandidate } from "@/types/route";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -75,7 +76,7 @@ describe("区間の乗り換え", () => {
 
   /** 先頭の候補で編集を始める。 */
   async function startEditing(user: User) {
-    await user.click(await screen.findByRole("button", { name: "ルートを合成" }));
+    await user.click(await screen.findByRole("button", { name: translate("route.candidate.splice") }));
     await waitFor(() => expect(mapOnScreen().sourceFeatures("route-splice-bands").length).toBeGreaterThan(0));
   }
 
@@ -83,7 +84,7 @@ describe("区間の乗り換え", () => {
     const { user } = renderHome();
     await generateTwo(user);
     await startEditing(user);
-    expect(screen.queryByRole("button", { name: "GPX出力" })).toBeNull();
+    expect(screen.queryByRole("button", { name: translate("route.candidate.gpx") })).toBeNull();
     expect(routeLinesOnMap()).toHaveLength(2);
     expect(routeLinesOnMap()).toEqual(expect.arrayContaining([BASE.geometry.coordinates, OTHER.geometry.coordinates]));
     clickMap(ELSEWHERE);
@@ -91,10 +92,10 @@ describe("区間の乗り換え", () => {
     expect(marksAt(DESTINATION)).toEqual([expect.objectContaining({ draggable: false })]);
 
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], ELSEWHERE);
-    await user.click(screen.getByRole("button", { name: "編集をやめて候補へ戻る" }));
+    await user.click(screen.getByRole("button", { name: translate("route.splice.cancel") }));
     expect(selectedSectionOnMap()).toEqual([]);
 
-    await user.click(screen.getByRole("button", { name: "ルートを合成" }));
+    await user.click(screen.getByRole("button", { name: translate("route.candidate.splice") }));
     jobs.respond([BASE, OTHER], DESTINATION_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(mapOnScreen().sourceFeatures("route-splice-bands")).toEqual([]));
@@ -113,9 +114,9 @@ describe("区間の乗り換え", () => {
       { layer: "route-segments-detailHit", properties: segment.properties ?? {}, geometry: segment.geometry },
     ]);
 
-    expect(await screen.findByRole("button", { name: "1つ戻す" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: translate("route.splice.undo") })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "道の小窓の上の帯" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "編集をやめて候補へ戻る" }));
+    await user.click(screen.getByRole("button", { name: translate("route.splice.cancel") }));
     expect(selectedSectionOnMap()).toEqual([]);
   });
 
@@ -137,7 +138,7 @@ describe("区間の乗り換え", () => {
       [route("evaluated", { edge_ids: ["P0-P1", "P1-Q", "Q-P2", "P2-P3", "P3-P4"] })],
       DESTINATION_CONDITIONS,
     );
-    await user.click(await screen.findByRole("button", { name: "新しいルートを作成" }));
+    await user.click(await screen.findByRole("button", { name: translate("route.splice.apply") }));
 
     await waitFor(() => expect(routeLinesOnMap()).toHaveLength(2));
     const [created] = linesOn("route-selected");

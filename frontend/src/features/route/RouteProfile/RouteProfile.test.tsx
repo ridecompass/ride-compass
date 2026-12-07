@@ -24,10 +24,14 @@ import {
   renderProfile,
   serveProfileCatalog,
 } from "@/testing/routeProfile";
+import { pinMarkName } from "@/components/PinMark/PinMark";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { SelectedRouteSegment } from "@/types/route";
 
 beforeEach(serveProfileCatalog);
+
+const LENS_CHART = translate("route.difficulty.chart");
+const LAYER_CHART = translate("route.profile.layerChart");
 
 describe("RouteProfile", () => {
   it.each([{ riding: false }, { riding: true }])(
@@ -71,13 +75,14 @@ describe("RouteProfile", () => {
         "aria-selected",
         "true",
       );
-      const openList = () => userEvent.click(screen.getByRole("button", { name: "グラフに積む要因" }));
+      const openList = () =>
+        userEvent.click(screen.getByRole("button", { name: translate("route.profile.lensPicker") }));
       const rows = () =>
         within(screen.getByRole("dialog"))
           .getAllByRole("listitem")
           .map((row) => [row.textContent, within(row).queryByRole("checkbox")?.getAttribute("aria-checked") ?? null]);
       const fills = () =>
-        [...screen.getByRole("img", { name: "区間ごとの難所" }).querySelectorAll("path[fill]")].map((path) =>
+        [...screen.getByRole("img", { name: LENS_CHART }).querySelectorAll("path[fill]")].map((path) =>
           path.getAttribute("fill"),
         );
 
@@ -103,7 +108,7 @@ describe("RouteProfile", () => {
   it("両方のタブで、経由地を通る所に縦の線と地図のピンと同じ番号の印を出し、走行中は走り終えた経由地を薄める", async () => {
     renderProfile({ waypointKms: [0.5, 1.5], progressKm: 1 });
     const marks = () =>
-      screen.getAllByRole("img", { name: /^経由地/ }).map((mark) => ({
+      screen.getAllByRole("img", { name: new RegExp(`^${pinMarkName("waypoint")}`) }).map((mark) => ({
         name: mark.getAttribute("aria-label"),
         number: mark.textContent,
         left: mark.style.getPropertyValue("--at"),
@@ -111,21 +116,26 @@ describe("RouteProfile", () => {
       }));
     const expected = [
       {
-        name: "経由地1（0.5km地点）",
+        name: translate("route.profileChart.waypoint", { name: pinMarkName("waypoint", "1"), km: "0.5" }),
         number: "1",
         left: "25%",
         opacity: String(mapDisplay.route.opacities.travelled),
       },
-      { name: "経由地2（1.5km地点）", number: "2", left: "75%", opacity: "" },
+      {
+        name: translate("route.profileChart.waypoint", { name: pinMarkName("waypoint", "2"), km: "1.5" }),
+        number: "2",
+        left: "75%",
+        opacity: "",
+      },
     ];
     const lines = (name: string) =>
       [...screen.getByRole("img", { name }).querySelectorAll("[data-waypoint]")].map((line) => line.getAttribute("x1"));
 
     expect(marks()).toEqual(expected);
-    expect(lines("区間ごとの難所")).toEqual(["250", "750"]);
+    expect(lines(LENS_CHART)).toEqual(["250", "750"]);
     await openLayers();
     expect(marks()).toEqual(expected);
-    expect(lines("道のりに沿った情報")).toEqual(["250", "750"]);
+    expect(lines(LAYER_CHART)).toEqual(["250", "750"]);
   });
 
   it.each([
@@ -141,13 +151,23 @@ describe("RouteProfile", () => {
         expect(within(tab).getByText(name)).toHaveClass("sr-only");
       }
       await openLayers();
-      expect(screen.getByRole("img", { name: "道のりに沿った情報" })).toBeInTheDocument();
-      expect(screen.queryByRole("img", { name: "区間ごとの難所" })).toBeNull();
-      for (const text of [screen.getByText("2.0km"), screen.getByText("標高 最高 32m・最低 12m")])
+      expect(screen.getByRole("img", { name: LAYER_CHART })).toBeInTheDocument();
+      expect(screen.queryByRole("img", { name: LENS_CHART })).toBeNull();
+      for (const text of [
+        screen.getByText("2.0km"),
+        screen.getByText(
+          translate("route.profile.range", {
+            layer: translate("route.profile.elevation"),
+            max: "32",
+            min: "12",
+            unit: "m",
+          }),
+        ),
+      ])
         expect(text.closest(".text-base") !== null).toBe(large);
 
       await userEvent.click(screen.getByRole("tab", { name: translate("common.burdenPaint") }));
-      expect(screen.getByRole("img", { name: "区間ごとの難所" })).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: LENS_CHART })).toBeInTheDocument();
     },
   );
 
@@ -171,14 +191,14 @@ describe("RouteProfile", () => {
       }
       render(<Profile />);
       await userEvent.click(screen.getByRole("tab", { name: tab }));
-      expect(screen.queryByRole("button", { name: "区間を地図で見る" })).toBeNull();
+      expect(screen.queryByRole("button", { name: translate("route.segment.showOnMap") })).toBeNull();
       const slider = screen.getByRole("slider");
       vi.spyOn(slider, "getBoundingClientRect").mockReturnValue({ left: 0, width: 200 } as DOMRect);
       // 横幅200pxのうち25px＝2kmの物差しで0.25km地点。
       fireEvent.pointerDown(slider, { pointerId: 1, clientX: 25, buttons: 1 });
       fireEvent.pointerUp(slider, { pointerId: 1, clientX: 25 });
 
-      expect(screen.getByRole("button", { name: "区間を地図で見る" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: translate("route.segment.showOnMap") })).toBeInTheDocument();
     },
   );
 });

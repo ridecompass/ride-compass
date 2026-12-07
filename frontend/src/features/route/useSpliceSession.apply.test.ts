@@ -30,6 +30,7 @@ import {
   startEditing,
   tapStretch,
 } from "@/testing/spliceSession";
+import { translate } from "@/i18n/config";
 
 let evaluations: ReturnType<typeof serveSpliceEvaluations>;
 
@@ -131,7 +132,7 @@ describe("作成", () => {
     {
       label: "評価が空で返る",
       outcome: () => evaluations.respond([]),
-      message: "組み合わせたルートを評価できませんでした",
+      message: translate("route.splice.notEvaluated"),
     },
     { label: "評価に失敗する", outcome: () => evaluations.fail(), message: "リクエストに失敗しました" },
   ])("「$label」と、編集を続けたまま理由を出し、もう一度作れる", async ({ outcome, message }) => {

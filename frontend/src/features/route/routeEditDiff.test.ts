@@ -39,7 +39,7 @@ function route(names: string, overrides: Partial<RouteCandidate> = {}, segmentKm
 
 /** 指標の名前 → 差。 */
 function deltasOf(metrics: MetricDifference[]): Record<string, number | null> {
-  return Object.fromEntries(metrics.map((metric) => [metric.label, metric.delta]));
+  return Object.fromEntries(metrics.map((metric) => [metric.figure, metric.delta]));
 }
 
 describe("editDifference", () => {
@@ -66,7 +66,7 @@ describe("editDifference", () => {
         total_seconds: 180,
       },
     });
-    expect(deltasOf(editDifference(origin, edited).metrics)).toEqual({ 距離: 1.5, 所要: -5, 難所: -4 });
+    expect(deltasOf(editDifference(origin, edited).metrics)).toEqual({ distance: 1.5, duration: -5, burden: -4 });
   });
 
   it("どちらかに所要時間が無ければ、その差はnull", () => {
@@ -85,7 +85,7 @@ describe("editDifference", () => {
       [withValues, withoutValues],
       [withoutValues, withValues],
     ]) {
-      expect(deltasOf(editDifference(origin, edited).metrics)).toMatchObject({ 所要: null });
+      expect(deltasOf(editDifference(origin, edited).metrics)).toMatchObject({ duration: null });
     }
   });
 

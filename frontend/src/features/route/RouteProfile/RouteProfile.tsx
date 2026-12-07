@@ -78,6 +78,7 @@ export default function RouteProfile({
   riding = false,
 }: RouteProfileProps) {
   const t = useTranslations("common");
+  const tp = useTranslations("route.profile");
   const [tab, setTab] = useState("lens");
   const { axes } = catalog;
   const axisOrder = useMemo(() => axes.map((axis) => axis.axisId), [axes]);
@@ -90,7 +91,7 @@ export default function RouteProfile({
   // 積む軸の選び（端末に覚える）。選んでいなければ（null）、このルートで難所の大きい軸から積む。
   const [chosenAxes, setChosenAxes] = useStoredState<readonly string[] | null>(
     PROFILE_AXES_STORAGE_KEY,
-    "グラフに積む要因",
+    tp("lensPicker"),
     null,
   );
   const shownAxes = useMemo(() => {
@@ -130,45 +131,33 @@ export default function RouteProfile({
           図に重なる（低い高さで図を大きく見せる）。図の左上は値の目盛りに空けておく。重ねた部品の外では、図をなぞって地点を選べる。切り替えは地図の「表示」の
           ボタンと「難所を色で見る」のピルと同じ絵だけで出し、名前は読み上げに残す。 */}
       <div className="pointer-events-none absolute top-0.5 right-1 z-10 flex items-start gap-1 [&>*]:pointer-events-auto">
-        <TabsList aria-label="道のりのグラフ" variant="overlay">
-          <TabsTrigger value="layer" usage="選んだ情報[標高・道の区分等]を、道のりに沿って出します。">
+        <TabsList aria-label={tp("tabs")} variant="overlay">
+          <TabsTrigger value="layer" usage={tp("layerTabUsage")}>
             <LayersStackIcon size={14} />
             <span className="sr-only">{t("factDisplay")}</span>
           </TabsTrigger>
-          <TabsTrigger
-            value="lens"
-            usage={`区間ごとの${LENS_QUANTITY_LABEL}を、要因の色で積んで道のりに沿って出します。`}
-          >
+          <TabsTrigger value="lens" usage={tp("lensTabUsage", { quantity: LENS_QUANTITY_LABEL })}>
             <BurdenPaintIcon size={14} />
             <span className="sr-only">{t("burdenPaint")}</span>
           </TabsTrigger>
         </TabsList>
         {tab === "lens" && (
           <InfoPopover
-            triggerAriaLabel="難所のグラフの見方"
+            triggerAriaLabel={tp("lensGuide")}
             triggerClassName="rounded-full bg-[color-mix(in_srgb,var(--background)_85%,transparent)]"
           >
             <p>
-              <GuideText
-                text={`チェックした種類だけを積み上げます。\n・高さは、区間ごとの${LENS_QUANTITY_LABEL}です。\n・上端は、このルートで最大の区間の値です[曲がる所の難所と、好む道・避ける道の増減は含みません]。\n・色ごとの面積は、その要因の難所の合計です。\n・横軸の右端は、最も長い候補の距離です。`}
-              />
+              <GuideText text={tp("lensGuideText", { quantity: LENS_QUANTITY_LABEL })} />
             </p>
           </InfoPopover>
         )}
         {tab === "lens" && (
-          <ProfileLayerPicker
-            title="グラフに積む要因"
-            usage="グラフに積む要因を選ぶ一覧を開きます。数字は今積んでいる数です。"
-            count={shownOrder.length}
-          >
+          <ProfileLayerPicker title={tp("lensPicker")} usage={tp("lensPickerUsage")} count={shownOrder.length}>
             {burdenRows.map((row) => {
               const on = shownAxes.includes(row.id);
               const fact = facts[row.id];
               return (
-                <li
-                  key={row.id}
-                  data-usage="チェックした要因の難所を、グラフに積みます。選んだ要因はこの端末に保存します。"
-                >
+                <li key={row.id} data-usage={tp("lensRowUsage")}>
                   <label className="flex cursor-pointer items-center gap-1.5">
                     <Checkbox
                       checked={on}
@@ -191,15 +180,15 @@ export default function RouteProfile({
         )}
         {tab === "layer" && (
           <ProfileLayerPicker
-            title="グラフに出す情報"
-            usage="グラフに重ねる情報[標高・道の区分等]を選ぶ一覧を開きます。数字は今重ねている数です。"
+            title={tp("layerPicker")}
+            usage={tp("layerPickerUsage")}
             // 覚えた選択には今は無いレイヤも残るので、数は今重ねているものだけで数える。
             count={shownLayers.lines.length + shownLayers.bands.length}
           >
             {available.map((layer) => {
               const band = shownLayers.bands.find((shown) => shown.layer.id === layer.id);
               return (
-                <li key={layer.id} data-usage="チェックした情報を、グラフに重ねて出します。">
+                <li key={layer.id} data-usage={tp("layerRowUsage")}>
                   <label className="flex cursor-pointer items-center gap-1.5">
                     <Checkbox
                       checked={layers.ids.includes(layer.id)}
@@ -210,7 +199,7 @@ export default function RouteProfile({
                   </label>
                   {band !== undefined && band.pieces.length > 0 && (
                     <ul
-                      aria-label={`${layer.label}の凡例`}
+                      aria-label={tp("legend", { layer: layer.label })}
                       className="ml-6 flex flex-wrap gap-x-2 text-[length:var(--font-size-xs)] text-[var(--color-muted)]"
                     >
                       {bandLegendRows(band.layer, band.pieces).map((legend) => (

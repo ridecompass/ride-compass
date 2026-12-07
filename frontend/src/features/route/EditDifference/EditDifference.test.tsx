@@ -11,6 +11,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { translate } from "@/i18n/config";
 import { makeRouteCandidate, routeThrough, type Places } from "@/testing/routeFixtures";
 import type { RouteCandidate } from "@/types/route";
 import EditDifference from "./EditDifference";
@@ -65,39 +66,42 @@ function renderDifference(props: Partial<React.ComponentProps<typeof EditDiffere
   render(<EditDifference originName="2" origin={origin()} edited={edited()} onShowOrigin={() => {}} {...props} />);
 }
 
+const region = () => screen.getByRole("region", { name: translate("route.editDiff.title") });
+
 /** 指標の見出し（`dt`）の隣の値（`dd`）。 */
-function metric(label: string): HTMLElement {
-  const term = within(screen.getByRole("region", { name: "元との違い" })).getByText(label, { selector: "dt" });
+function metric(figure: "distance" | "duration" | "burden"): HTMLElement {
+  const term = within(region()).getByText(translate(`route.figures.${figure}`), { selector: "dt" });
   return term.nextElementSibling as HTMLElement;
 }
 
 describe("EditDifference", () => {
   it("差は指標ごとの桁と単位で符号付きに書き、差の増減の印を付ける", () => {
     renderDifference();
-    expect(metric("距離")).toHaveTextContent("+2.3km");
-    expect(metric("距離")).toHaveAttribute("data-worse", "true");
-    expect(metric("所要")).toHaveTextContent("−10分");
-    expect(metric("難所")).toHaveTextContent("±0分");
+    expect(metric("distance")).toHaveTextContent("+2.3km");
+    expect(metric("distance")).toHaveAttribute("data-worse", "true");
+    expect(metric("duration")).toHaveTextContent("−10分");
+    expect(metric("burden")).toHaveTextContent("±0分");
   });
 
   it("どちらかが値を持たない指標は「—」", () => {
     renderDifference({ origin: origin({ estimated_duration_seconds: null }) });
-    expect(metric("所要")).toHaveTextContent("—");
+    expect(metric("duration")).toHaveTextContent("—");
   });
 
   it("変えた区間の数と、区間ごとに元の何km〜何kmかと長さの差を出す", () => {
     renderDifference();
-    expect(screen.getByText("から1区間を変更")).toBeInTheDocument();
+    expect(region().querySelector('[data-state="matched"]')).toHaveTextContent(/\D1\D/);
     const item = screen.getByRole("listitem");
-    expect(item).toHaveTextContent("1.1〜2.2km");
+    expect(item).toHaveTextContent(/1\.1\D+2\.2/);
     expect(item).toHaveTextContent("+2.2km");
   });
 
   it("変えた区間を元と編集後で対応づけられなければ、数（「0区間」）と区間の並びを出さずに対応づけられないと言う", () => {
     // 寄り道（B→P→B）を足しただけの編集は、編集後にだけ別の道を通る区間があり、元の側には無い。
     renderDifference({ edited: edited(routeThrough(PLACES, [..."ABPBCD"])) });
-    expect(screen.queryByText(/区間$/)).not.toBeInTheDocument();
+    expect(region().querySelector("[data-state]")).toHaveAttribute("data-state", "unmatched");
+    expect(region().querySelector('[data-state="unmatched"]')).not.toHaveTextContent(/\d/);
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
-    expect(metric("距離")).toHaveTextContent("+2.3km");
+    expect(metric("distance")).toHaveTextContent("+2.3km");
   });
 });

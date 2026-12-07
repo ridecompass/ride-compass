@@ -37,6 +37,7 @@ import {
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import { makeRouteSegment } from "@/testing/routeFixtures";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -199,7 +200,7 @@ describe("走行モードの操作", () => {
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
     clickSegment(drawnSegment, HERE);
-    expect(screen.getByRole("group", { name: "区間の小窓の上の帯" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
     const [originPin] = marksAt(HERE);
     expect(originPin.draggable).toBe(false);
     expect(originPin.element.style.cursor).toBe("default");
@@ -225,7 +226,7 @@ describe("走行モードの操作", () => {
     expect(rideButton()).toHaveAttribute("data-ride", "following");
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore);
 
-    await user.click(screen.getAllByRole("button", { name: "区間を地図で見る" })[0]);
+    await user.click(screen.getAllByRole("button", { name: translate("route.segment.showOnMap") })[0]);
     expect(rideButton()).toHaveAttribute("data-ride", "paused");
     expect(mapOnScreen().fits().at(-1)?.bounds).toEqual([
       [139.7, 35.7],
@@ -246,7 +247,7 @@ describe("走行モードの操作", () => {
     await waitFor(() => expect(candidateTabs()).toHaveLength(2));
     await user.click(candidateTabs()[1]);
 
-    await user.click(screen.getByRole("button", { name: "このルートで走る" }));
+    await user.click(screen.getByRole("button", { name: translate("route.candidate.ride") }));
     expect(screen.getByRole("group", { name: "走りの数字" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(linesOn("route-selected")).toEqual([SECOND.geometry.coordinates]);

@@ -30,6 +30,7 @@ import {
   startEditing,
   tapStretch,
 } from "@/testing/spliceSession";
+import { translate } from "@/i18n/config";
 
 let evaluations: ReturnType<typeof serveSpliceEvaluations>;
 
@@ -113,7 +114,7 @@ describe("差分を見る", () => {
     {
       label: "評価が理由を付けずに空で返る",
       outcome: () => evaluations.respond([]),
-      message: "組み合わせたルートを評価できませんでした",
+      message: translate("route.splice.notEvaluated"),
     },
     { label: "評価に失敗する", outcome: () => evaluations.fail(), message: "リクエストに失敗しました" },
   ])("「$label」と、理由を編集面に出す。次に乗り換え先を選ぶ・戻すと消す", async ({ outcome, message }) => {

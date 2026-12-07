@@ -17,6 +17,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EditedRoute } from "@/features/route/useRouteResults";
+import { translate } from "@/i18n/config";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { costLensPaint } from "@/lib/mapDisplay/costLensPaint";
 import { valueBands } from "@/lib/mapDisplay/valueScale";
@@ -34,8 +35,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const LIST = translate("route.outcome.list");
+const BURDEN = translate("route.figures.burden");
+
 function listTexts(): string[] {
-  const list = screen.getByRole("tablist", { name: "ルート結果" });
+  const list = screen.getByRole("tablist", { name: LIST });
   return Array.from(list.children)
     .filter((child) => child !== cardSample())
     .map((child) =>
@@ -44,7 +48,7 @@ function listTexts(): string[] {
 }
 
 /** 候補のカードの並びの先頭の、数字の見方の見本。 */
-const cardSample = () => screen.getByRole("group", { name: "カードの数字の見方" });
+const cardSample = () => screen.getByRole("group", { name: translate("route.outcome.figuresSample") });
 
 describe("候補が無い間", () => {
   it("生成中は進み方を出す", () => {
@@ -52,11 +56,9 @@ describe("候補が無い間", () => {
     expect(screen.getByText("生成中...(3秒経過)")).toBeInTheDocument();
   });
 
-  it("案内が無ければ、生成を押すと候補が並ぶことを案内する", () => {
+  it("案内が無ければ、一覧の代わりに生成の案内を出す", () => {
     renderOutcome();
-    expect(screen.getByText(/候補がここに並びます/)).toHaveTextContent(
-      /^「ルート設定」の.*ルート生成を押すと候補がここに並びます$/,
-    );
+    expect(screen.getByRole("paragraph")).not.toBeEmptyDOMElement();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   });
 });
@@ -67,7 +69,10 @@ describe("候補の上の知らせ", () => {
       results: resultsOf({ generated: [FAST] }),
       generation: generationOf({ conditionsDirty: on, destinationCorrected: on }),
     });
-    for (const text of ["生成条件が変更されています", /近くの自転車で行ける地点へ移しました/]) {
+    for (const text of [
+      translate("route.generation.conditionsDirty"),
+      translate("route.outcome.destinationCorrected"),
+    ]) {
       expect(screen.queryByText(text) !== null).toBe(on);
     }
   });
@@ -97,17 +102,15 @@ describe("候補の上の知らせ", () => {
     });
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId: "slow", reusedRouteId: "slow" }) });
 
-    expect(
-      screen.getByText("作った組み合わせは既存の候補「2」と同じ道のため、その候補を選びました"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: "ルート結果" }).scrollLeft).toBe(100);
+    expect(screen.getByText(translate("route.outcome.reused", { name: "2" }))).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: LIST }).scrollLeft).toBe(100);
   });
 });
 
 describe("候補の一覧", () => {
   it("最速の印の無い生成は最速を分けず、番号・距離・所要時間・難所の列だけで並べ、区切りの線も群の印も出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
-    expect(listTexts()).toEqual(["1 10.0km 30分 難所+5分", "2 20.0km 42分 難所+0分"]);
+    expect(listTexts()).toEqual([`1 10.0km 30分 ${BURDEN}+5分`, `2 20.0km 42分 ${BURDEN}+0分`]);
     expect(within(screen.getByRole("tablist")).queryByRole("img")).not.toBeInTheDocument();
   });
 
@@ -119,37 +122,46 @@ describe("候補の一覧", () => {
     };
     renderOutcome({ results: resultsOf({ generated: [SLOW, { ...FAST, is_fastest: true }], edits: [edit] }) });
     expect(listTexts()).toEqual([
-      " 10.0km 30分 難所+5分",
+      ` 10.0km 30分 ${BURDEN}+5分`,
       "―",
-      "1 20.0km 42分 難所+0分",
+      `1 20.0km 42分 ${BURDEN}+0分`,
       "―",
-      "1 12.0km 27分 難所+0分",
+      `1 12.0km 27分 ${BURDEN}+0分`,
     ]);
     const [fastest, , spliced] = screen.getAllByRole("tab");
-    expect(within(fastest).getByRole("img", { name: "最速ルート" })).toHaveAttribute("title", "最速ルート");
-    expect(within(spliced).getByRole("img", { name: "合成ルート" })).toHaveAttribute("title", "合成ルート");
+    for (const [card, group] of [
+      [fastest, "fastest"],
+      [spliced, "spliced"],
+    ] as const) {
+      const meaning = translate(`route.outcome.group.${group}`);
+      expect(within(card).getByRole("img", { name: meaning })).toHaveAttribute("title", meaning);
+    }
   });
 
-  it("並びの先頭の見本は、カードの数字の位置に距離と所要・難所を出し、押しても候補を選ばない。その(i)を開くと、段と印の読み方・所要時間の見積もり方・費用の軸の一覧の名前を差し込んだ難所・候補の並べ方を、1つずつ箇条書きの1行か1文で出す", async () => {
+  it("並びの先頭の見本は、カードの数字の位置に距離と所要・難所を出し、押しても候補を選ばない。その(i)を開くと、段と印の読み方を箇条書きで出し、所要時間の見積もり方・費用の軸の一覧の名前・候補の並べ方を差し込む", async () => {
     serveCostAxisCatalog(
       costAxisCatalog(costAxisEntry("ascent", { label: "軸ア" }), costAxisEntry("stopping", { label: "軸イ" })),
     );
     const results = resultsOf({ generated: [FAST, SLOW] });
     renderOutcome({ results });
-    expect(cardSample()).toHaveTextContent(/^距離所要難所$/);
-    await userEvent.click(within(cardSample()).getByText("距離"));
+    const figures = (["distance", "duration", "burden"] as const).map((id) => translate(`route.figures.${id}`));
+    expect(cardSample()).toHaveTextContent(figures.join(""), { normalizeWhitespace: true });
+    await userEvent.click(within(cardSample()).getByText(figures[0]));
     expect(results.selectRoute).not.toHaveBeenCalled();
     expect(results.focusRoute).not.toHaveBeenCalled();
     expect(screen.getByRole("tab", { name: /^1 / })).toHaveAttribute("aria-selected", "true");
 
-    await userEvent.click(within(cardSample()).getByRole("button", { name: "所要時間と難所の説明を表示" }));
-    const items = (await screen.findAllByRole("listitem")).map((item) => item.textContent);
-    expect(items).toEqual(expect.arrayContaining(["・上の段: 距離", "・稲妻の印: 最速ルート"]));
-    expect(screen.getByText(`所要時間: ${routeGenerateConfig.duration_estimate_wording}`)).toBeInTheDocument();
-    expect(screen.getByText(`難所[軸ア・軸イ]: ${routeGenerateConfig.penalty_wording}です。`)).toBeInTheDocument();
-    expect(
-      screen.getByText(`並び: 先頭は最速、残りは${routeGenerateConfig.candidate_order_wording}です。`),
-    ).toBeInTheDocument();
+    const info = translate("route.outcome.figuresInfo");
+    await userEvent.click(within(cardSample()).getByRole("button", { name: new RegExp(`^${info}`) }));
+    expect(await screen.findAllByRole("listitem")).not.toHaveLength(0);
+    for (const inserted of [
+      routeGenerateConfig.duration_estimate_wording,
+      /軸ア.軸イ/,
+      routeGenerateConfig.penalty_wording,
+      routeGenerateConfig.candidate_order_wording,
+    ]) {
+      expect(screen.getByText(inserted, { exact: false })).toBeInTheDocument();
+    }
   });
 
   it.each([

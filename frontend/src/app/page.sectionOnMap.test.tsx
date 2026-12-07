@@ -10,6 +10,7 @@
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  * 地図の見えている範囲は代役へテストが置く（`moveTo`）。
  */
+import { translate } from "@/i18n/config";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -41,7 +42,7 @@ const EASTWARD = route("eastward", {
   distance_km: 2,
 });
 
-const showOnMap = () => screen.getByRole("button", { name: "区間を地図で見る" });
+const showOnMap = () => screen.getByRole("button", { name: translate("route.segment.showOnMap") });
 
 describe("選んだ区間を地図で見る", () => {
   it("区間を地図の線で押してもグラフで選んでも地図は動かず、「区間を地図で見る」を押したときだけその区間へ寄せる", async () => {
@@ -65,9 +66,11 @@ describe("選んだ区間を地図で見る", () => {
 
     // 何も無い所を押して選びを外し、グラフで選び直す。グラフで選んでも地図は動かず、地図にその区間の小窓が出る。
     clickMap(HERE);
-    fireEvent.keyDown(screen.getByRole("slider", { name: /^区間ごとの難所/ }), { key: "Home" });
+    fireEvent.keyDown(screen.getByRole("slider", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }), {
+      key: "Home",
+    });
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore + 1);
-    expect(screen.getByRole("group", { name: "区間の小窓の上の帯" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
     await user.click(showOnMap());
     expect(mapOnScreen().fits().at(-1)).toEqual({
       bounds: [

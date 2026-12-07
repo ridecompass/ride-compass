@@ -7,6 +7,7 @@ import type {
 import { backendApi, getOptions, requestApi } from "@/lib/apiClient";
 import { errorMessage } from "@/lib/apiError";
 import { debugLog } from "@/lib/debugLog";
+import { translate } from "@/i18n/config";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 interface GenerateRoutesResult {
@@ -40,7 +41,7 @@ async function pollGenerationJob(jobId: string): Promise<RouteGenerateJobStatusR
         params: { path: { job_id: jobId }, query: { wait_seconds: JOB_WAIT_SECONDS } },
         ...init,
       }),
-    getOptions({ category: "api:route", errorLabel: "ルート生成の状態" }),
+    getOptions({ category: "api:route", errorLabel: translate("route.generation.statusErrorLabel") }),
   );
 }
 
@@ -58,8 +59,8 @@ export async function generateRoutes(
     {
       category: "api:route",
       messages: {
-        failure: "リクエストに失敗しました。時間をおいて再度お試しください",
-        parseFailure: "ルート生成の応答の解析に失敗しました",
+        failure: translate("route.generation.requestFailed"),
+        parseFailure: translate("route.generation.parseFailed"),
       },
       requestMeta: { body: request },
     },

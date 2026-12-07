@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
@@ -16,6 +18,7 @@ import {
   type AvoidanceRow,
   type RoadTabMap,
 } from "@/lib/roadAvoidance";
+import { translate } from "@/i18n/config";
 import { cn } from "@/lib/cn";
 import LevelScale from "./LevelScale";
 import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
@@ -43,6 +46,7 @@ export default function HardFilterPanel({
   onRoadAvoidanceChange,
   roadTabMap,
 }: HardFilterPanelProps) {
+  const t = useTranslations();
   const { levels } = avoidance;
   const levelOf = (row: AvoidanceRow) => avoidanceLevelOf(row, roadAvoidance);
   // 行を見出しごとにまとめる（並びは見出しの並び、その中は行の並び）。
@@ -59,14 +63,18 @@ export default function HardFilterPanel({
         {roadTabMap !== undefined && (
           <label
             className="flex items-center gap-1.5 text-[length:var(--font-size-sm)]"
-            data-usage="このタブを出している間、選んだ段の色で地図の道を塗り、下の地図を灰色に薄めます。選んだものはこの端末に保存します。"
+            data-usage={t("route.hardFilter.mapUsage")}
           >
-            <Checkbox checked={roadTabMap.on} onCheckedChange={roadTabMap.onChange} aria-label="地図で見る" />
-            地図で見る
+            <Checkbox
+              checked={roadTabMap.on}
+              onCheckedChange={roadTabMap.onChange}
+              aria-label={t("route.hardFilter.map")}
+            />
+            {t("route.hardFilter.map")}
           </label>
         )}
         {/* 地図の色が段のどれかを、行と見出しに出る段の名前（倍率）だけで見せる。段の向きの名前は読み上げにだけ渡す。 */}
-        <MarkLegend role="group" aria-label="段の凡例">
+        <MarkLegend role="group" aria-label={t("route.hardFilter.legend")}>
           {levels.filter(isPainted).map(({ key, name, label, color }) => (
             <MarkLegendItem key={key}>
               <Dot tone="none" style={{ backgroundColor: color }} />
@@ -90,12 +98,14 @@ export default function HardFilterPanel({
             className="border-t border-[var(--color-border-muted)] py-0.5"
             triggerClassName="group flex items-center gap-1.5 py-1 text-[length:var(--font-size-sm)] font-semibold"
             bodyClassName="flex flex-col gap-1 pb-1.5"
-            usage="このまとまりの行ごとの避け方を開きます。"
+            usage={t("route.hardFilter.sectionUsage")}
             summary={
               <>
                 <DisclosureChevron />
                 <span>{label}</span>
-                {changed > 0 && <Badge variant="outline">{`既定から${changed}件変更`}</Badge>}
+                {changed > 0 && (
+                  <Badge variant="outline">{t("route.hardFilter.changed", { count: String(changed) })}</Badge>
+                )}
                 <span className="ml-auto truncate font-normal text-[var(--color-muted)]">
                   {avoidedSummary(levels, selectable.map(levelOf))}
                 </span>
@@ -126,19 +136,20 @@ export default function HardFilterPanel({
 
 // 選べない行（0次ハードフィルタ）。いつも既定の段で、段を選ぶ目盛りの代わりに錠の印と段の名前を出す。
 function FixedRow({ row, levels }: { row: AvoidanceRow; levels: RoadAvoidanceView["levels"] }) {
+  const t = useTranslations();
   return (
     <div className="flex items-center justify-between gap-2">
       <InfoPopover
         label={row.label}
         labelClassName="text-[length:var(--font-size-sm)]"
-        triggerAriaLabel={`${row.label}の説明`}
+        triggerAriaLabel={t("common.infoOf", { name: row.label })}
       >
         <GuideText text={row.description} />
       </InfoPopover>
       <span
         role="img"
-        aria-label={`${row.label}はいつも経路から外れます（変えられません）`}
-        data-usage="いつも経路から外れます。変えられません。"
+        aria-label={t("route.hardFilter.fixed", { label: row.label })}
+        data-usage={t("route.hardFilter.fixedUsage")}
         className="flex flex-shrink-0 items-center gap-1 text-[length:var(--font-size-xs)] text-[var(--color-muted)]"
       >
         <LockedIcon size={14} />
@@ -155,8 +166,8 @@ function avoidedSummary(levels: RoadAvoidanceView["levels"], rowLevels: readonly
     .filter(isPainted)
     .map(({ key: level, label }) => ({ label, count: rowLevels.filter((rowLevel) => rowLevel === level).length }))
     .filter(({ count }) => count > 0)
-    .map(({ label, count }) => `${label} ${count}件`)
-    .join("・");
+    .map(({ label, count }) => translate("route.hardFilter.summaryItem", { label, count: String(count) }))
+    .join(translate("common.listSeparator"));
 }
 
 function AvoidanceLevelRow({
@@ -175,19 +186,23 @@ function AvoidanceLevelRow({
   onLevelChange: (level: AvoidanceLevel) => void;
 }) {
   // 左端の段が色を持てば、指定なしの段（長い目盛り。色の無い段）より左に好む側の段がある。
+  const t = useTranslations();
   const prefers = levels[0]?.color != null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1" data-customized={customized}>
       <InfoPopover
         label={label}
         labelClassName={cn("text-[length:var(--font-size-sm)]", customized && "font-semibold")}
-        triggerAriaLabel={`${label}の説明`}
+        triggerAriaLabel={t("common.infoOf", { name: label })}
       >
         <GuideText text={description} />
       </InfoPopover>
       <LevelScale
-        aria-label={`${label}の避け方`}
-        usage={`この行に当たる道の${routeGenerateConfig.avoidance_multiplier_wording}を、目盛りの点を押して選びます。\n・長い目盛りは指定なしです。${prefers ? "\n・左ほど好んで通ります[遠回りでも選びやすくなります]。" : ""}\n・右ほど避けます[遠回りが小さければ別の道を通ります]。\n・右端は経路から完全に外します。`}
+        aria-label={t("route.hardFilter.scale", { label })}
+        usage={t("route.hardFilter.scaleUsage", {
+          wording: routeGenerateConfig.avoidance_multiplier_wording,
+          prefers: String(prefers),
+        })}
         levels={levels}
         value={level}
         onChange={onLevelChange}

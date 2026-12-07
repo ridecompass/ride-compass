@@ -1,5 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
+import { translate } from "@/i18n/config";
 import { TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { costAxisNamesNote, useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
@@ -10,27 +13,30 @@ import type { SettingsTab } from "./RouteForm";
 const settingsTabs = (axisNames: string): readonly { value: SettingsTab; label: string; usage: string }[] => [
   {
     value: "generate",
-    label: "基本",
-    usage: "ルートの形・距離の目標と、通る地点を決めます。",
+    label: translate("route.settingsTabs.generate"),
+    usage: translate("route.settingsTabs.generateUsage"),
   },
   {
     value: "weights",
-    label: "難所",
-    usage: `難所を、総合と要因${axisNames}ごとに、どれだけの割合で数えるかを決めます。`,
+    label: translate("route.settingsTabs.weights"),
+    usage: translate("route.settingsTabs.weightsUsage", { axisNames }),
   },
   {
     value: "exclusions",
     label: MAP_OVERLAY_GROUP_LABELS.road,
-    usage: `道路の種類ごとに、区間の${routeGenerateConfig.avoidance_multiplier_wording}を選びます。`,
+    usage: translate("route.settingsTabs.exclusionsUsage", {
+      wording: routeGenerateConfig.avoidance_multiplier_wording,
+    }),
   },
-  { value: "saved", label: "保存", usage: "保存した地点と、名前を付けて保存した設定を並べ、呼び出します。" },
+  { value: "saved", label: translate("route.settingsTabs.saved"), usage: translate("route.settingsTabs.savedUsage") },
 ];
 
 /** 「ルート設定」のタブ列。候補数・生成と同じ1行に置く（本文の縦を空ける）。 */
 export default function SettingsTabsList() {
+  const t = useTranslations();
   const tabs = settingsTabs(costAxisNamesNote(useCostAxisCatalog()));
   return (
-    <TabsList variant="segmented" aria-label="ルート設定">
+    <TabsList variant="segmented" aria-label={t("route.settingsTabs.label")}>
       {tabs.map(({ value, label, usage }) => (
         <TabsTrigger key={value} value={value} usage={usage}>
           {label}

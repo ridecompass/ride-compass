@@ -1,4 +1,5 @@
 import type { CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
+import { translate } from "@/i18n/config";
 import { AXIS_OFF, axisSettingOf, countsCosts, DISABLED_LABEL, STANDARD_COST_FACTOR } from "@/lib/costPreference";
 import type { CostPreference } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
@@ -25,15 +26,21 @@ function levelLabel(levels: readonly CostLevel[], value: number): string {
 export function costPreferenceDescription(preference: CostPreference, catalog: CostAxisCatalog): string {
   const parts = [
     ...(preference.strength !== STANDARD_COST_FACTOR
-      ? [`総合 ${levelLabel(COST_STRENGTH_LEVELS, preference.strength)}`]
+      ? [describeLevel(translate("route.settings.total"), levelLabel(COST_STRENGTH_LEVELS, preference.strength))]
       : []),
     ...(countsCosts(preference) ? catalog.axes : []).flatMap((axis) => {
       const setting = axisSettingOf(preference, axis.axisId);
-      if (setting === AXIS_OFF) return [`${axis.label} ${DISABLED_LABEL}`];
-      return setting !== STANDARD_COST_FACTOR ? [`${axis.label} ${levelLabel(COST_MULTIPLIER_LEVELS, setting)}`] : [];
+      if (setting === AXIS_OFF) return [describeLevel(axis.label, DISABLED_LABEL)];
+      return setting !== STANDARD_COST_FACTOR
+        ? [describeLevel(axis.label, levelLabel(COST_MULTIPLIER_LEVELS, setting))]
+        : [];
     }),
   ];
-  return parts.length > 0 ? parts.join("・") : "標準";
+  return parts.length > 0 ? parts.join(translate("common.listSeparator")) : translate("route.settings.standard");
+}
+
+function describeLevel(name: string, level: string): string {
+  return translate("route.settings.describeLevel", { name, level });
 }
 
 /** 今の費用の軸の一覧`catalog`に無い軸の倍率と無効を捨てた好み（管理で軸を消しても、端末や保存した条件に残った値は消えず、

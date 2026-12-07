@@ -31,6 +31,7 @@ import { onBackend } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { routeThrough } from "@/testing/routeFixtures";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -189,7 +190,7 @@ describe("ルートの近くの点", () => {
     await user.click(
       within(screen.getByRole("group", { name: "点の小窓の上の帯" })).getByRole("button", { name: "‹ 区間" }),
     );
-    expect(screen.getByRole("group", { name: "区間の小窓の上の帯" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
 
     clickMap(ELSEWHERE, [drawn(undefined)]);
     const popup = screen.getByRole("group", { name: "点の小窓の上の帯" }).parentElement!;

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import ProfileChart from "@/features/route/ProfileChart/ProfileChart";
 import type { ProfileWaypoint } from "@/features/route/ProfileChart/ProfileMarks";
 import { PROFILE_VIEW_HEIGHT, profileTextClass, type ProfileScale } from "@/features/route/ProfileChart/profileScale";
@@ -44,6 +46,7 @@ export default function LayerProfile({
   waypoints,
   riding,
 }: LayerProfileProps) {
+  const t = useTranslations("route.profile");
   const rowCount = shown.bands.length;
   const lineBottom = PROFILE_VIEW_HEIGHT - rowCount * (BAND_HEIGHT + BAND_GAP);
   const rowTop = (row: number) => lineBottom + BAND_GAP + row * (BAND_HEIGHT + BAND_GAP);
@@ -77,8 +80,8 @@ export default function LayerProfile({
   return (
     <ProfileChart
       scale={scale}
-      label="道のりに沿った情報"
-      usage="横が道のり、縦が選んだ情報の値、下の帯が選んだ道の区分の色です。"
+      label={t("layerChart")}
+      usage={t("layerChartUsage")}
       selected={selected}
       onSelect={onSelect}
       progressKm={progressKm}
@@ -90,16 +93,21 @@ export default function LayerProfile({
       // 帯は値が無いときだけ文で言う（その地点の区分は、区間の小窓のチップが出す）。
       caption={
         <div className={cn(profileTextClass(riding), "text-[var(--color-muted)] tabular-nums")}>
-          {shown.lines.length + rowCount === 0 && <p>出す情報を選んでください。</p>}
+          {shown.lines.length + rowCount === 0 && <p>{t("chooseLayers")}</p>}
           {shown.lines.map(({ layer, range }) => (
             <p key={layer.id}>
               {range === null
-                ? `${layer.label}の値がありません。`
-                : `${layer.label} 最高 ${Math.round(range.max)}${layer.draw.unit}・最低 ${Math.round(range.min)}${layer.draw.unit}`}
+                ? t("noValues", { layer: layer.label })
+                : t("range", {
+                    layer: layer.label,
+                    max: String(Math.round(range.max)),
+                    min: String(Math.round(range.min)),
+                    unit: layer.draw.unit,
+                  })}
             </p>
           ))}
           {shown.bands.map(
-            ({ layer, pieces }) => pieces.length === 0 && <p key={layer.id}>{layer.label}の値がありません。</p>,
+            ({ layer, pieces }) => pieces.length === 0 && <p key={layer.id}>{t("noValues", { layer: layer.label })}</p>,
           )}
         </div>
       }

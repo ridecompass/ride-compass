@@ -11,6 +11,7 @@
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
 import { act, screen, within } from "@testing-library/react";
+import { translate } from "@/i18n/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { heldReplies, onBackend } from "@/testing/backendServer";
@@ -52,22 +53,25 @@ describe("スマホのシート", () => {
     await user.click(settingsTab());
     const settingsSheet = screen.getByRole("dialog", { name: "ルート設定" });
     // 出発地が仮の地点のまま押すと、窓も失敗の合図も出さず、別のタブを開いていても条件タブの出発地の行へ寄せ、置き方を言う。
-    await user.click(within(settingsSheet).getByRole("tab", { name: "難所" }));
-    await user.click(within(settingsSheet).getByRole("button", { name: "ルート生成" }));
+    await user.click(within(settingsSheet).getByRole("tab", { name: translate("route.settingsTabs.weights") }));
+    await user.click(within(settingsSheet).getByRole("button", { name: translate("route.generate.name") }));
     expect(screen.queryByRole("dialog", { name: "ルートを作れませんでした" })).toBeNull();
     expect(outcomeTab).not.toHaveAccessibleDescription();
-    expect(within(settingsSheet).getByRole("tab", { name: "基本" })).toHaveAttribute("aria-selected", "true");
+    expect(within(settingsSheet).getByRole("tab", { name: translate("route.settingsTabs.generate") })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     const originRow = within(settingsSheet).getByRole("button", { name: "出発地 未設定" }).closest("li");
     expect(originRow).toHaveFocus();
     expect(originRow).toHaveAttribute("data-asked", "true");
 
     expect(originMark().draggable).toBe(true);
-    await user.click(within(settingsSheet).getByRole("tab", { name: "難所" }));
+    await user.click(within(settingsSheet).getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     expect(originMark().draggable).toBe(false);
-    await user.click(within(settingsSheet).getByRole("tab", { name: "基本" }));
+    await user.click(within(settingsSheet).getByRole("tab", { name: translate("route.settingsTabs.generate") }));
     // 出発地へフォーカスを移すのは押したときだけで、ほかの地点から出発地を選び直しただけでは移さない。
     // 小窓は閉じてから地図を押す（開いている間に地図を押すと、閉じるだけで置かない）。
-    await user.click(within(settingsSheet).getByRole("button", { name: "＋ 経由地" }));
+    await user.click(within(settingsSheet).getByRole("button", { name: translate("route.pointList.addWaypoint") }));
     await user.click(within(settingsSheet).getByRole("button", { name: /^出発地 / }));
     await user.keyboard("{Escape}");
     expect(within(settingsSheet).getByRole("button", { name: /^出発地 / })).toHaveFocus();
@@ -82,7 +86,7 @@ describe("スマホのシート", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 
     await user.click(settingsTab());
-    act(() => screen.getByRole("slider", { name: "距離の目標" }).focus());
+    act(() => screen.getByRole("slider", { name: translate("route.routeForm.distance") }).focus());
     await user.keyboard("{ArrowRight}");
     jobs.respond([], LOOP_CONDITIONS, "起点の近くに道路データがありません");
     await generate(user);
