@@ -438,4 +438,5 @@ def test_a_road_of_a_walking_class_is_walked_at_the_walking_speed_without_extra_
             float(ride.inertia_extra_j[1])] == [0.0, 0.0, 0.0, 0.0]
     assert ride.gravity_extra_j[2] > 0
     assert ride.inertia_extra_j[2] > 0
+    assert model.kickoffs.tolist() == [0.0, 0.0, 1.0]
     assert picked.seconds[0] == pytest.approx(ride.seconds[0])

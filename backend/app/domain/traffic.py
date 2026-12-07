@@ -287,7 +287,7 @@ BICYCLE_ALLOWED_VALUES = frozenset({"yes", "designated", "permissive"})
 NOT_SEPARATE_GROUND_HIGHWAYS = frozenset({
     "construction", "proposed", "planned", "abandoned", "disused", "razed", "demolished",
     "corridor", "elevator", "raceway", "platform", "services", "rest_area", "bus_stop"})
-#: `no`以外の値を持てば道でないとみなすタグ（小文字にし前後の空白を除いて比べる）。`area`は面で描いた広場（外周は道ではない）、
+#: `no`以外の値を持てば道でないとみなすタグ（小文字にし前後の空白を除いて比べる。除くのは SQL の`btrim`と同じく空白だけ）。`area`は面で描いた広場（外周は道ではない）、
 #: `indoor`は建物の中の通路。
 NOT_ROAD_TAGS = ("area", "indoor")
 
@@ -296,7 +296,7 @@ def is_route_network_way(tags: Mapping[str, str]) -> bool:
     """タグ`tags`の道を道路網に入れるか。"""
     highway = tags.get("highway")
     return (highway is not None and highway not in NOT_SEPARATE_GROUND_HIGHWAYS
-            and all(tags.get(key, "no").strip().lower() == "no" for key in NOT_ROAD_TAGS))
+            and all(tags.get(key, "no").strip(" ").lower() == "no" for key in NOT_ROAD_TAGS))
 
 
 def route_network_way_sql(tags: str) -> str:

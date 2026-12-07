@@ -452,9 +452,11 @@ class SegmentSpeedModel:
         self._rider = rider
         constant_force, static_extra = _span_static(span_row, span_grade, crr, rider)
         self._walking_rows = walking_rows
+        #: 区間の行ごとの、数える止まる出来事の漕ぎ出しの回数（押して歩く区間は0）。
+        self.kickoffs = np.where(walking_rows, 0.0, np.asarray(kickoffs, dtype=np.float64))
         span_walking = walking_rows[span_row]
         self._spans = _Spans(span_row, span_length, span_grade, carries & ~span_walking, constant_force, static_extra, crr,
-                             np.where(walking_rows, 0.0, np.asarray(kickoffs, dtype=np.float64)), pressure_kpa, len(distance_m),
+                             self.kickoffs, pressure_kpa, len(distance_m),
                              np.flatnonzero(span_walking))
 
     def travel_seconds(self, headwind_ms: np.ndarray, crosswind_ms: np.ndarray, temperature_c: np.ndarray) -> np.ndarray:

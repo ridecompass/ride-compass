@@ -43,6 +43,7 @@ def test_a_stop_event_takes_its_share_of_the_wait_and_of_the_kickoff_and_a_slowd
     ({"highway": "footway"}, True),
     ({"highway": "footway", "bridge": "yes", "layer": "1"}, True),
     ({"highway": "pedestrian", "area": " No "}, True),
+    ({"highway": "pedestrian", "area": "no	"}, False),
     # 道でないもの: 工事中の道・面で描いた広場・建物の中の通路・種別の無い線。
     ({"highway": "construction"}, False),
     ({"highway": "pedestrian", "area": "yes"}, False),
