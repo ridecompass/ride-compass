@@ -132,7 +132,8 @@ class LensService:
         variant = ""
         if regulated_at is not None:
             rows = await asyncio.to_thread(rows_in_bounds, network, tile_bounds_lonlat(z, x, y))
-            variant = await asyncio.to_thread(drawn_regulation_variant, network, z, rows, regulated_at, turn_signs=False)
+            variant = await asyncio.to_thread(drawn_regulation_variant, network, z, rows, settings.road_classes,
+                                            regulated_at, turn_signs=False)
         with log_external_call(_CATEGORY, z=z, x=x, y=y) as fields:
             key = dynamic_tile_key("lens", road_network_store.directory_name(network.revision), model_settings_signature(settings),
                                    lens_id, z, x, y, _response_inputs(conditions, at, speed_kmh, preference,
@@ -223,7 +224,7 @@ def _tile_inputs(network: RoadNetwork, z: int, rows: np.ndarray, at: datetime | 
                  ) -> tuple[_TileEdges, _LensInputs]:
     """ズーム`z`のタイルに掛かる区間の行`rows`の区間と、そのうち時刻`at`に生成が通りうる区間ごとの入力（`_lens_inputs`）。レンズの
     タイルの鍵をタイルどうしで突き合わせる読み手は無いので、タイルに掛かる区間だけを読む。イベントループの外で呼ぶ。"""
-    edges, touched = map_edges(network, z, rows, whole_ways=False)
+    edges, touched = map_edges(network, z, rows, settings.road_classes, whole_ways=False)
     kept = routable(network, edges, at)
     return _TileEdges(edges, touched, kept), _lens_inputs(network, edges.take(np.flatnonzero(kept)), settings)
 

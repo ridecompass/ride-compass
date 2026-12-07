@@ -37,8 +37,11 @@ ROAD_SURFACE_TILE_HIGHWAYS: Mapping[int, tuple[str, ...]] = MappingProxyType({
     11: (*_ARTERIAL_HIGHWAYS, "tertiary", "tertiary_link"),
 })
 assert max(ROAD_SURFACE_TILE_HIGHWAYS) < ROAD_TILE_MIN_ZOOM
-#: 路面タイルが全部の道を描く、いちばん引いたズーム。
-ROAD_SURFACE_ALL_WAYS_MIN_ZOOM = max(ROAD_SURFACE_TILE_HIGHWAYS) + 1
+#: 路面タイルが全部の道を描く、いちばん引いたズーム。ここより引いた地図は、引いた地図で描かない区分の道（路地・札の無い
+#: 遊歩道・階段等。`domain/road_classes.py: RoadClassDefinitions.detail_classes`）を描かない——ズーム12で細い道は見分けられない
+#: のに、都心の道のタイルの区間の約4分の1を占め、タイルを重くする。道を押した小窓・レンズも同じ道だけを読む。
+ROAD_SURFACE_ALL_WAYS_MIN_ZOOM = 14
+assert ROAD_TILE_MIN_ZOOM <= ROAD_SURFACE_ALL_WAYS_MIN_ZOOM <= ROAD_TILE_MAX_ZOOM
 
 
 def draws_dense_points(z: int) -> bool:

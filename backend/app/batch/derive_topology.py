@@ -4,7 +4,7 @@
 道を交差点で切って区間にする。**切る位置は「2本以上の道が通るノード」**で、これは道路網に入れる道の参照ノード列だけから
 決まる——道路網の形は他の派生に依存しない。道路網に入れないのは、次の2つ:
 - 道の区分の車道に付く区分に当たる道（車道の一部を別の線で描いた歩道・横断歩道等）。区分は道のタグの事実で当てる
-  （`domain/road_classes.py: attached_rows`）。区分の定義は作り直しを始めるときに読むので、車道に付く区分と、
+  （`domain/road_classes.py: selected_rows`）。区分の定義は作り直しを始めるときに読むので、車道に付く区分と、
   それを持つ分け方の条件の書き換えは、この段からの作り直しで効く。
 - 行き止まりの枝。端が1つの頂点を繰り返し外して消える区間で、周回は通らない。道の種類は見ない。外したあとに道が1本だけ
   通る頂点では切らない（外した枝が取り付いていた所は、交差点でなくなる）。
@@ -28,7 +28,7 @@ from app.batch.common import affected_rows
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.geo import bearing_sql
 from app.domain.material_catalog import MATERIAL_CATALOG
-from app.domain.road_classes import RoadClassDefinitions, attached_fact_keys, attached_rows
+from app.domain.road_classes import RoadClassDefinitions, attached_fact_keys, selected_rows
 from app.infrastructure.road_graph_repository import float_array
 from app.infrastructure.source_models import ways_source_sql
 
@@ -219,7 +219,7 @@ async def _drop_attached(conn: asyncpg.Connection, road_classes: RoadClassDefini
     combos = [row["facts"] for row in await conn.fetch("SELECT DISTINCT facts FROM _way")]
     values = [json.loads(combo) for combo in combos]
     facts = {key: _column(key, [row[i] for row in values]) for i, key in enumerate(keys)}
-    attached = attached_rows(road_classes, facts, len(combos))
+    attached = selected_rows(road_classes, road_classes.attached_classes, facts, len(combos))
     dropped = await conn.execute("DELETE FROM _way WHERE facts = ANY($1::text[])",
                                  [combo for combo, hit in zip(combos, attached, strict=True) if hit])
     return affected_rows(dropped), len(combos)

@@ -38,6 +38,7 @@ from app.domain.road_features import (
     road_surface_features,
     travel_rows,
 )
+from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.road_conditions import TRUE_FACT_VALUE
 from app.domain.road_network import rows_in_bbox
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
@@ -63,7 +64,7 @@ def _by_edge(values: dict[tuple[int, int], object]):
 
 
 def _materials(network) -> FeatureMaterials:
-    edges, _ = map_edges(network, ROAD_TILE_MAX_ZOOM, rows_in_bbox(network, *_ALL), whole_ways=False)
+    edges, _ = map_edges(network, ROAD_TILE_MAX_ZOOM, rows_in_bbox(network, *_ALL), EMPTY_ROAD_CLASSES, whole_ways=False)
     return feature_materials(network, edges.keys, edges.shape_rows)
 
 
@@ -220,7 +221,7 @@ def _timed_one_ways(*hit_forward: int) -> NetworkRegulations:
 
 def _seen_at(network, definitions, at: datetime | None) -> tuple[dict[str, dict[str, str]], list[float], list[bool]]:
     """時刻`at`の地図の層の値と、押した道の小窓が出す一方通行の材料と、区間ごとの辿れる向き（順・逆の順に並べる）。"""
-    edges, _ = map_edges(network, ROAD_TILE_MAX_ZOOM, rows_in_bbox(network, *_ALL), whole_ways=False)
+    edges, _ = map_edges(network, ROAD_TILE_MAX_ZOOM, rows_in_bbox(network, *_ALL), definitions, whole_ways=False)
     travel = travel_rows(network, edges, at)
     along, against = travel.directions()
     materials = materials_at(feature_materials(network, edges.keys, edges.shape_rows), travel)

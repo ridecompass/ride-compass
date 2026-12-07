@@ -1,4 +1,4 @@
-"""道の区分の全体（区分・地図の線の層・転がり抵抗・押して歩く区分・車道に付く区分・除外の設定）と、区分に道を振り分ける式。
+"""道の区分の全体（区分・地図の線の層・転がり抵抗・押して歩く区分・車道に付く区分・引いた地図で描かない区分・除外の設定）と、区分に道を振り分ける式。
 
 正本は管理DBの表（`infrastructure/road_class_models.py`）で、コードは写しも既定も持たない——表が空なら区分は0件。
 型は表の行を写すだけで、表の制約が守る形（鍵の綴り・参照先の実在・並びの重なり）をもう一度確かめない。制約で表せない
@@ -102,6 +102,10 @@ class RoadClassDefinitions(StrictModel):
     #: 道路網に入れない（`batch/derive_topology.py`）。道ごとに派生の作り直しで決まるので、条件は道のタグから読む事実だけを
     #: 読む（`undeclared_references`）。空の分け方は表の行にならず読み戻せないので、型が断る。
     attached_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
+    #: 分け方 → 引いた地図で描かない区分の鍵。どれかの分け方で当たる道（路地・札の無い遊歩道・階段等の細い道）は、
+    #: `domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`より引いた地図の道の線・レンズ・押した道の小窓に出さない
+    #: （`domain/road_features.py: drawn_rows`）。ルートの生成は読まない。空の分け方は表の行にならず読み戻せないので、型が断る。
+    detail_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     avoidance_classifications: dict[str, AvoidanceClassification]
 
 
@@ -112,6 +116,7 @@ EMPTY_ROAD_CLASSES = RoadClassDefinitions(
     rolling_resistance_classes={},
     walking_classes={},
     attached_classes={},
+    detail_classes={},
     avoidance_classifications={},
 )
 
@@ -129,7 +134,7 @@ def fact_keys(definitions: RoadClassDefinitions) -> list[str]:
 
 
 def attached_fact_keys(definitions: RoadClassDefinitions) -> list[str]:
-    """車道に付く区分を持つ分け方の条件が読む事実の材料のid（`attached_rows`に要る列）。"""
+    """車道に付く区分を持つ分け方の条件が読む事実の材料のid（`selected_rows`で車道に付く区分を当てるのに要る列）。"""
     return sorted({fact for key in definitions.attached_classes for fact in _condition_facts(definitions.classifications[key])})
 
 
@@ -235,11 +240,12 @@ def _class_column(classification: RoadClassification, columns: Mapping[str, Mate
     return CategoricalColumn(codes, (None, *classification.classes))
 
 
-def attached_rows(definitions: RoadClassDefinitions, facts: Mapping[str, MaterialColumn], n: int) -> np.ndarray:
-    """道ごとに、車道に付く道か（どれかの分け方で車道に付く区分に当たる）。`facts`は`attached_fact_keys`の事実の列を持つ。"""
-    classes = {class_material_id(key): _class_column(definitions.classifications[key], facts, n)
-               for key in definitions.attached_classes}
-    return class_rows(classes, definitions.attached_classes, n)
+def selected_rows(definitions: RoadClassDefinitions, selection: Mapping[str, list[str]], facts: Mapping[str, MaterialColumn],
+                  n: int) -> np.ndarray:
+    """道ごとに、選んだ区分（分け方 → 区分の鍵の並び）のどれかに当たるか（`class_rows`）。区分の列は選んだ分け方の分だけ作る。
+    `facts`は選んだ分け方の条件が読む事実の列を持つ。"""
+    classes = {class_material_id(key): _class_column(definitions.classifications[key], facts, n) for key in selection}
+    return class_rows(classes, selection, n)
 
 
 def class_rows(columns: Mapping[str, MaterialColumn], selection: Mapping[str, list[str]], n: int) -> np.ndarray:

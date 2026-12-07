@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.road_classes import RoadClassDefinitions
 from app.infrastructure.road_class_models import (
     RoadAttachedClassRow,
+    RoadDetailClassRow,
     RoadAvoidanceClassificationRow,
     RoadAvoidanceOverrideRow,
     RoadClassConditionRow,
@@ -38,7 +39,7 @@ async def _keyed[T](session: AsyncSession, row_type: type[T], key: str) -> dict[
     return {getattr(row, key): row for row in rows}
 
 
-async def _selection[T: (RoadWalkingClassRow, RoadAttachedClassRow)](
+async def _selection[T: (RoadWalkingClassRow, RoadAttachedClassRow, RoadDetailClassRow)](
     session: AsyncSession, row_type: type[T]
 ) -> dict[str, list[str]]:
     """区分を選ぶ表の行を、分け方 → 区分の鍵の並びへ。"""
@@ -63,6 +64,7 @@ async def read_road_classes(session: AsyncSession) -> RoadClassDefinitions:
             "rolling_resistance_classes": rolling_classes,
             "walking_classes": await _selection(session, RoadWalkingClassRow),
             "attached_classes": await _selection(session, RoadAttachedClassRow),
+            "detail_classes": await _selection(session, RoadDetailClassRow),
             "avoidance_classifications": await _keyed(session, RoadAvoidanceClassificationRow, "classification_key"),
         },
         from_attributes=True,
@@ -79,7 +81,7 @@ async def replace_road_class_rows(session: AsyncSession, definitions: RoadClassD
     await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _WRITE_LOCK_KEY})
     for row_type in (
         RoadClassConditionTermRow, RoadClassConditionRow, RoadRollingResistanceClassRow, RoadRollingResistanceRow,
-        RoadWalkingClassRow, RoadAttachedClassRow, RoadAvoidanceOverrideRow, RoadAvoidanceClassificationRow, RoadMapLayerRow,
+        RoadWalkingClassRow, RoadAttachedClassRow, RoadDetailClassRow, RoadAvoidanceOverrideRow, RoadAvoidanceClassificationRow, RoadMapLayerRow,
         RoadClassRow, RoadClassificationRow,
     ):
         await session.execute(delete(row_type))
@@ -105,7 +107,8 @@ async def replace_road_class_rows(session: AsyncSession, definitions: RoadClassD
     session.add_all(
         row_type(classification_key=key, class_key=class_key)
         for row_type, selection in ((RoadWalkingClassRow, definitions.walking_classes),
-                                    (RoadAttachedClassRow, definitions.attached_classes))
+                                    (RoadAttachedClassRow, definitions.attached_classes),
+                                    (RoadDetailClassRow, definitions.detail_classes))
         for key, class_keys in selection.items() for class_key in class_keys
     )
     session.add_all(
