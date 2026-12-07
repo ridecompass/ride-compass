@@ -20,6 +20,7 @@ from dataclasses import dataclass, fields
 from functools import cached_property
 
 import numpy as np
+from numba import njit
 from numpy.typing import NDArray
 
 from app.domain.attributes import (
@@ -29,11 +30,18 @@ from app.domain.attributes import (
     MaterialColumn,
 )
 from app.domain.elevation_profile import ProfileSpans
-from app.domain.geo import COORDINATE_UNITS_PER_DEGREE, LatLon, LatLonPoint, to_degrees
+from app.domain.geo import (
+    COORDINATE_UNITS_PER_DEGREE,
+    KM_PER_DEGREE_LATITUDE,
+    LatLon,
+    LatLonPoint,
+    km_per_degree_longitude,
+    to_degrees,
+)
 from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.msm import MsmGrid
 from app.domain.place_cells import covering_cell_ranges
-from app.domain.region import BoundingBox, bbox_covering_points
+from app.domain.region import BoundingBox, SearchDisc, bbox_covering_points
 from app.domain.road_classes import RoadClassDefinitions, class_columns, layer_columns
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.search_graph import EdgeValues, range_positions, run_starts
@@ -348,15 +356,6 @@ def road_class_columns(
     return classes, layer_columns(definitions, {**facts, **classes})
 
 
-def slice_network(
-    network: RoadNetwork,
-    classes: tuple[Mapping[str, CategoricalColumn], Mapping[str, CategoricalColumn]],
-    min_lon: float, min_lat: float, max_lon: float, max_lat: float,
-) -> RoadSlice:
-    """区間の形の外接矩形が範囲に重なる区間を取り出す。範囲の外へはみ出す区間も、端点ごと含む。"""
-    return slice_rows(network, classes, rows_in_bbox(network, min_lon, min_lat, max_lon, max_lat))
-
-
 def rows_in_bbox(network: RoadNetwork, min_lon: float, min_lat: float, max_lon: float, max_lat: float) -> np.ndarray:
     """区間の形の外接矩形が範囲に重なる区間の行（昇順）。範囲に掛かりうる場所の升目の行だけを読む——全区間の列を読まない。
     範囲は座標の単位の整数へ直して比べる（範囲の端は、単位の刻みの間に入る外接矩形を落とさない向きへ丸める）。"""
@@ -376,6 +375,18 @@ def rows_in_bounds(network: RoadNetwork, bbox: BoundingBox) -> np.ndarray:
     return rows_in_bbox(network, bbox.min_longitude, bbox.min_latitude, bbox.max_longitude, bbox.max_latitude)
 
 
+def rows_in_disc(network: RoadNetwork, disc: SearchDisc) -> np.ndarray:
+    """区間の形の外接矩形が円`disc`に掛かる区間の行（昇順）。円に外接する矩形に重なる区間（`rows_in_bounds`）のうち、外接矩形の
+    中で円の中心に一番近い点が円に入るものに絞る。円の外へはみ出す区間も、端点ごと含む。"""
+    rows = rows_in_bounds(network, disc.bbox)
+    center = disc.center
+    nearest_lat = np.clip(center.latitude, to_degrees(network.edge_min_lat_e7[rows]), to_degrees(network.edge_max_lat_e7[rows]))
+    nearest_lon = np.clip(center.longitude, to_degrees(network.edge_min_lon_e7[rows]), to_degrees(network.edge_max_lon_e7[rows]))
+    north_km = (nearest_lat - center.latitude) * KM_PER_DEGREE_LATITUDE
+    east_km = (nearest_lon - center.longitude) * km_per_degree_longitude(center.latitude)
+    return rows[north_km**2 + east_km**2 <= disc.radius_km**2]
+
+
 def _units_bound(rounding: Callable[[float], float], degrees: float) -> np.int32:
     """範囲の端`degrees`を、座標の単位の int32 に収まる整数へ`rounding`で丸めたもの。"""
     limit = np.iinfo(np.int32)
@@ -390,12 +401,34 @@ def slice_rows(
     """区間の行`rows`（全体の行番号の昇順）を、端点ごと取り出す。"""
     tail = np.asarray(network.edge_from[rows], dtype=np.int64)
     head = np.asarray(network.edge_to[rows], dtype=np.int64)
-    nodes, inverse = np.unique(np.concatenate([tail, head]), return_inverse=True)
+    # 端点に印を付け、印の累積和で全体の行の昇順に番号を振る（並べ替えずに済む）。
+    touched = np.zeros(len(network.node_osm_id), dtype=bool)
+    touched[tail] = True
+    touched[head] = True
+    numbering = np.cumsum(touched, dtype=np.int64) - 1
     return RoadSlice(
-        network=network, classes=classes[0], layers=classes[1], rows=rows, nodes=nodes,
-        edge_from=inverse[: len(rows)].astype(np.int64, copy=False),
-        edge_to=inverse[len(rows):].astype(np.int64, copy=False),
+        network=network, classes=classes[0], layers=classes[1], rows=rows, nodes=np.flatnonzero(touched),
+        edge_from=numbering[tail], edge_to=numbering[head],
     )
+
+
+def transposed_rows(matrix: np.ndarray, rows: np.ndarray) -> np.ndarray:
+    """区間×列の行列`matrix`から行`rows`を取り出して転置した「列×区間」の行列（`_gather_transposed`）。"""
+    out = np.empty((matrix.shape[1], len(rows)), dtype=matrix.dtype)
+    _gather_transposed(matrix, np.asarray(rows, dtype=np.int64), out)
+    return out
+
+
+@njit(cache=True)
+def _gather_transposed(matrix: np.ndarray, rows: np.ndarray, out: np.ndarray) -> None:
+    """`out[c, i] = matrix[rows[i], c]`を1回の走査で書く。行を区切りごとに読み、区切りの中で列ごとに書く——取り出してから
+    転置すると区間×列の行列をもう1つ作り、行ごとに全部の列へ書くと書く先が列の数だけ飛ぶ。"""
+    block = 64
+    for start in range(0, len(rows), block):
+        stop = min(start + block, len(rows))
+        for column in range(matrix.shape[1]):
+            for i in range(start, stop):
+                out[column, i] = matrix[rows[i], column]
 
 
 class _SliceMaterials(Mapping[str, MaterialColumn]):
@@ -436,7 +469,7 @@ class _SliceMaterials(Mapping[str, MaterialColumn]):
     def _gathered_column(self, name: str, matrix: np.ndarray, column: int) -> np.ndarray:
         """道路網の区間×列の行列`matrix`（名前`name`）の列`column`を、切り出した区間の順の連続した配列で。"""
         if (gathered := self._gathered.get(name)) is None:
-            gathered = self._gathered[name] = np.ascontiguousarray(np.asarray(matrix[self._road.rows]).T)
+            gathered = self._gathered[name] = transposed_rows(matrix, self._road.rows)
         return gathered[column]
 
     def _load(self, material_id: str) -> MaterialColumn | None:

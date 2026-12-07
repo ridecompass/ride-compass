@@ -2,7 +2,8 @@
 
 入口は次のとおり。
 - `RoadNetwork`: 組み立てた時点で行数・列数の食い違いと長さ0の区間を断る
-- `slice_network`: 範囲に掛かる区間と、その両端のノードを取り出す
+- `rows_in_bbox`・`rows_in_disc`・`slice_rows`: 矩形・円に掛かる区間を選び、その両端のノードとともに取り出す
+- `transposed_rows`: 材料の行列から切り出した区間の行を取り出す
 - `bbox_covering_edges`: 探索の範囲を、送られた区間を取りこぼさずに組む
 - `road_class_columns`・`material_arrays_of`: 区分の列と、切り出した区間の材料
 - `RoadNetwork.numeric_means`: 欠けた数値の材料を埋める、取込範囲全体の平均（組むときに`domain/road_network_build.py`が求める）
@@ -28,7 +29,7 @@ from hypothesis import strategies as st
 from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.road_classes import class_material_id
 from app.domain.road_network_build import filled_bearings
-from app.domain.geo import LatLonPoint, to_degrees
+from app.domain.geo import KM_PER_DEGREE_LATITUDE, LatLonPoint, km_per_degree_longitude, to_degrees
 from app.domain.road_network import (
     bbox_covering_edges,
     edge_profile,
@@ -37,8 +38,12 @@ from app.domain.road_network import (
     elevation_attribute,
     material_arrays_of,
     road_class_columns,
-    slice_network,
+    rows_in_bbox,
+    rows_in_disc,
+    slice_rows,
+    transposed_rows,
 )
+from app.domain.region import SearchDisc
 from tests.east_west_network import EDGES, NODES, network
 from tests.road_class_fixture import classification, fact_is, road_classes
 from tests.tuning_fixture import TUNED
@@ -71,7 +76,7 @@ def test_a_slice_keeps_the_edges_and_their_ends_of_the_whole_network(lon_a, lon_
     min_lon, max_lon = sorted((lon_a, lon_b))
     min_lat, max_lat = sorted((lat_a, lat_b))
 
-    road = slice_network(whole, ({}, {}), min_lon, min_lat, max_lon, max_lat)
+    road = slice_rows(whole, ({}, {}), rows_in_bbox(whole, min_lon, min_lat, max_lon, max_lat))
 
     expected = [
         edge
@@ -87,6 +92,45 @@ def test_a_slice_keeps_the_edges_and_their_ends_of_the_whole_network(lon_a, lon_
         assert road.node_lon[road.edge_to[position]] == to_degrees(whole.node_lon_e7[whole.edge_to[global_row]])
 
 
+@given(lon=lons, lat=lats, radius_km=st.floats(min_value=0.1, max_value=8.0))
+@example(lon=139.06, lat=35.0, radius_km=3.6)  # 道20と道30の間に中心があり、どちらにも届かない
+def test_a_disc_takes_every_edge_reaching_into_it_and_none_far_outside(lon, lat, radius_km):
+    """円で選ぶ区間は、形の上の点が円に入る区間を必ず含み、形のどの点からも円に届かない区間は含まない。取りこぼすと、
+    起点の近くの道が探索に入らず、周回が組めない。形を細かく刻んだ点で中心からの距離を測り、刻みの幅ぶんだけ許す。"""
+    whole = network()
+    rows = set(rows_in_disc(whole, SearchDisc(LatLonPoint(lat, lon), radius_km)).tolist())
+
+    steps = np.linspace(0.0, 1.0, 2001)
+    reaching, far = set(), set()
+    for row in range(whole.edge_count):
+        lon_a, lon_b = (to_degrees(whole.node_lon_e7[end[row]]) for end in (whole.edge_from, whole.edge_to))
+        east_km = (lon_a + (lon_b - lon_a) * steps - lon) * km_per_degree_longitude(lat)
+        nearest_km = np.hypot(east_km, (35.0 - lat) * KM_PER_DEGREE_LATITUDE).min()
+        step_km = abs(lon_b - lon_a) * km_per_degree_longitude(lat) / (len(steps) - 1)
+        if nearest_km <= radius_km - step_km:
+            reaching.add(row)
+        if nearest_km > radius_km + step_km:
+            far.add(row)
+    assert reaching <= rows
+    assert not far & rows
+
+
+@given(
+    matrix=st.integers(1, 200).flatmap(
+        lambda count: st.lists(st.lists(st.floats(-1e6, 1e6), min_size=3, max_size=3), min_size=count, max_size=count),
+    ),
+    data=st.data(),
+)
+def test_the_rows_taken_from_a_material_matrix_are_the_rows_in_the_order_asked(matrix, data):
+    """材料の行列から取り出す区間の行は、どの行の並び（飛び飛び・区切りをまたぐ数）でも、求めた順の行そのもの。ずれると、
+    区間が別の区間の材料（勾配・路面）で費用を払う。"""
+    values = np.array(matrix, dtype=np.float32)
+    values.setflags(write=False)
+    rows = np.array(sorted(data.draw(st.sets(st.integers(0, len(values) - 1)))), dtype=np.int64)
+
+    np.testing.assert_array_equal(transposed_rows(values, rows), values[rows].T)
+
+
 def _direction(whole, row):
     return int(whole.edge_way_id[row]), int(whole.edge_segment[row]), bool(whole.edge_forward[row])
 
@@ -100,7 +144,9 @@ def test_the_search_area_built_around_sent_edges_slices_every_one_of_them(lon, l
     sent = [(way, segment, forward) for way, segment, forward, *_ in edges]
 
     bbox = bbox_covering_edges(whole, [LatLonPoint(lat, lon)], [*sent, (999, 0, True)], 0.01)
-    road = slice_network(whole, ({}, {}), bbox.min_longitude, bbox.min_latitude, bbox.max_longitude, bbox.max_latitude)
+    road = slice_rows(
+        whole, ({}, {}), rows_in_bbox(whole, bbox.min_longitude, bbox.min_latitude, bbox.max_longitude, bbox.max_latitude),
+    )
 
     assert {edge_row_of(whole, *edge) for edge in sent} <= set(road.rows.tolist())
 
@@ -109,7 +155,7 @@ def test_the_materials_and_road_classes_of_a_slice_follow_its_rows():
     """区分は取込範囲全体の事実から決め、切り出した区間の材料へ同じ行で足す。"""
     whole = network()
     classes = road_class_columns(whole, road_classes({"k": classification({"is_y": [fact_is("cat_a", "y")]})}))
-    road = slice_network(whole, classes, 139.015, 34.99, 139.11, 35.01)
+    road = slice_rows(whole, classes, rows_in_bbox(whole, 139.015, 34.99, 139.11, 35.01))
 
     columns = material_arrays_of(road, TUNED).columns
 
