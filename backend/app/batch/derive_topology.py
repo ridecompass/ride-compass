@@ -117,7 +117,7 @@ ANALYZE _end, _degree;
 
 #: 端が1つの頂点に端を持つ区間を外し、外した区間の端の数だけ頂点の端の数を減らし、端が1つになった頂点を次の`_leaf`にする。
 #: 1回で外れるのは枝の先の1区間ずつなので、`_leaf`が空になるまで繰り返す。外す区間を毎回全部の区間から探さず、前の回で
-#: 端の数が減った頂点からだけ探す。
+#: 端の数が減った頂点からだけ探す。枝を刈る操作は PostGIS に無く、pgRouting は入れていないので、ここで繰り返す。
 _PRUNE_STEP = """
 CREATE TEMP TABLE _drop ON COMMIT DROP AS SELECT DISTINCT e.way_id, e.start_ord FROM _end e JOIN _leaf l USING (node_id);
 CREATE TEMP TABLE _touched ON COMMIT DROP AS
