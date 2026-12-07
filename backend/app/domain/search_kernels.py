@@ -4,7 +4,7 @@ from app.domain.connectivity import largest_strongly_connected_nodes, nodes_reac
 from app.domain.leg_costs import compile_leg_cost_kernels
 from app.domain.road_network import transposed_rows
 from app.domain.route_diversity import EdgeSetOverlap
-from app.domain.routing import build_turn_expanded_tree, cost_lower_bounds_to, turn_expanded_shortest_path
+from app.domain.routing import build_turn_expanded_tree, cost_lower_bounds_to, relaxed_graph, turn_expanded_shortest_path
 from app.domain.search_graph import build_lazy_road_graph, build_search_graph_statics
 from app.domain.tree_paths import JunctionPaths, TreePathOverlap, combine_forward_backward_at_nodes
 from app.domain.tuning import TUNING_PARAMETERS_BY_ID, Tuning
@@ -51,7 +51,7 @@ def compile_search_kernels() -> None:
     edge_overlap.max_ratio(0)
     turn_expanded_shortest_path(structure, cost, np.zeros(2), origin_states, 0, edge_seconds=cost,
                                 transition_cost=structure.turn_seconds)
-    cost_lower_bounds_to(lazy_graph.edge_from, lazy_graph.edge_to, cost, lazy_graph.node_count, 0)
+    cost_lower_bounds_to(relaxed_graph(lazy_graph.edge_from, lazy_graph.edge_to, cost, lazy_graph.node_count), 0)
     # 道路網の材料の行列は読むだけのメモリマップで、JITは読むだけの配列を別の型として焼く。
     for dtype in (np.float32, np.int16):
         matrix = np.zeros((2, 1), dtype=dtype)
