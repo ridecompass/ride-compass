@@ -1,17 +1,18 @@
 """交通規制の派生（`derive_traffic_regulations.derive`）が、規制を区間へ当てた値。
 
 見るのは、線に沿う区間（折れた線なら区間に沿う所。曲がった区間の片腕だけに沿う線も）と面の中の区間に当たり、規制を横切るだけの短い区間
-・長い線の端が少しはみ出しただけの隣の区間・道路網の外の道（歩道）の上の線の近くの道には当たらず、上下線の両側が帯に入れば両側に当たること（上下線の間の歩道があっても）、1つの区間に2つの
+・長い線の端が少しはみ出しただけの隣の区間には当たらず、上下線の両側が帯に入れば両側に当たること、1つの区間に2つの
 規制が当たれば両方を持つこと、普段は効かない通行止めの書き方を当てないこと、
 一方通行が走れる向きに沿って片向きに当たり（指定と禁止の書き分け・群馬の逆の読み方も）、物理で走れない上下線の反対側へは当たらないこと、
 交差点の手前の点の規制（曲がる所・一時停止）が規制地点に一番近い区間の、規制地点に近い端へ向かう向きに当たり（物理で片向きの道を
 走れない向きなら当たらず）、規制地点が交差点中央部
 なら進入方向の点に一番近い区間に当たること、
-点の規制が規制地点に一番近い区間に当たり、道路網の外の道の方が近い点は当たらないこと、
+点の規制が規制地点に一番近い区間に当たること、
 高架とその下のつながらない別の道へ重なって分かれた線は当てず、当てる区間でつながれば当てること、
 規制の条件の組を畳まずに持つこと、地図の参考の層が JARTIC の当たりを描く形（区間の線か、止まる区間の端の点）と組で読み、ルートと所要時間は
 OSM の規制の当たりだけを読むこと、
-OSM の曲がりの禁止の関係が経由の点で入る区間から出る区間への曲がりに当たること（`no_*`はその出口、`only_*`はほかの出口の全部）。
+OSM の曲がりの禁止の関係が経由の点で入る区間から出る区間への曲がりに当たること（`no_*`はその出口、`only_*`はほかの出口の全部）、
+JARTIC の規制が車道に付く道（車道の脇の歩道）に当たらないこと。
 
 ここで見ないもの:
 - 規制1件がいつ・誰に効くかの判断 → `test_traffic_regulation.py`
@@ -26,13 +27,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import shapely
 from shapely.geometry import LineString, Point, Polygon
 
-from app.batch import derive_topology, derive_traffic_regulations, derive_way_directions
+from app.batch import derive_classes, derive_topology, derive_traffic_regulations, derive_way_directions
 from app.batch.ingest import SourceRecord
 from app.batch.source_adapters.osm_pbf import relation_payload
 from app.domain.region import BoundingBox
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.domain.traffic_regulation import (HOLIDAY_BIT, REGULATION_KINDS, RegulationKind, RegulationPlace, RegulationSlot,
                                           weekday_bits)
+from tests.road_class_fixture import classification, fact_is, road_classes
 from tests.source_ingest import ingest_records, jartic_regulation, stage_tuning, way_record
 
 # moduleスコープのroad_graph_engine（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
@@ -48,13 +50,8 @@ SHORT_LENGTH = 0.0001
 OFFSET = 0.000045
 #: 上下線の2本の間隔（緯度の差。約5m）。片側の南に沿う線の帯に、反対側も入る。
 CARRIAGEWAY_GAP = 0.000045
-(ALONG, INSIDE, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
- ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, CORNER) = range(1, 14)
-#: 道`BESIDE_FOOTWAY`の南に平行に走る、道路網に入れない道（自転車の札の無い歩道）の id と、道からの間隔（緯度の差。約12m。
-#: 探す半径の中）と、道と歩道の間の、歩道の方が近い所（道から約8m）。
-FOOTWAY, FOOTWAY_GAP, BY_FOOTWAY = 1200, 0.000108, 0.000072
-#: 上下線の2本の間を走る歩道（道路網に入れない道）。上下線の片側の南に沿う線からは、反対側より近い。
-MEDIAN_FOOTWAY = 1201
+(ALONG, INSIDE, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, SPILL, SPILL_NEXT,
+ ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE, CORNER) = range(1, 13)
 #: 地面の道と、その東の端で南へ折れる道と、地面の道の東の半分の真上（北へ約6m）から東へ道の長さの2倍先まで続く、つながらない
 #: 別の道の高架。
 STACK_GROUND, STACK_SOUTH, STACK_BRIDGE, STACK_GAP = 24, 36, 35, 0.000054
@@ -129,23 +126,10 @@ def _regulation(key: str, shape, kind: RegulationKind = RegulationKind.PEDESTRIA
     return jartic_regulation(key, shape, kind, PREFECTURE, code=code, **attrs)
 
 
-def _middle(way_id: int) -> tuple[float, float]:
-    """道`way_id`の真ん中。"""
-    (lon0, lat), (lon1, _) = _road(way_id)
-    return (lon0 + lon1) / 2, lat
-
-
-
 def _along(way_id: int, start: float = 0.0, end: float = 1.0, beyond: float = 0.0) -> LineString:
     """道の南に沿う線。道の長さの`start`から`end`まで（西の端が0）で、東の端の先へ経度`beyond`だけ延ばす。"""
     (lon0, lat), (lon1, _) = _road(way_id)
     return LineString([(lon0 + (lon1 - lon0) * start, lat - OFFSET), (lon0 + (lon1 - lon0) * end + beyond, lat - OFFSET)])
-
-
-def _south_of(way_id: int, gap: float) -> tuple[tuple[float, float], tuple[float, float]]:
-    """道`way_id`の南に緯度の差`gap`だけ離れて、同じ長さで平行に走る線の両端。"""
-    (lon0, lat), (lon1, _) = _road(way_id)
-    return (lon0, lat - gap), (lon1, lat - gap)
 
 
 def _beside(way_id: int, at: float) -> Point:
@@ -159,14 +143,6 @@ def _corner() -> list[tuple[float, float]]:
     区間の両端を結ぶ向きは、東の腕から大きくずれる）。"""
     start, end = _road(CORNER)
     return [start, end, (end[0], end[1] + 0.8 * LENGTH)]
-
-
-def _median() -> tuple[tuple[float, float], tuple[float, float]]:
-    return _south_of(DIVIDED, -CARRIAGEWAY_GAP / 2)
-
-
-def _footway() -> tuple[tuple[float, float], tuple[float, float]]:
-    return _south_of(BESIDE_FOOTWAY, FOOTWAY_GAP)
 
 
 def _stacked() -> LineString:
@@ -232,6 +208,13 @@ def _restriction_record(relation_id: int) -> SourceRecord:
                         attrs={"type": "restriction", **tags}, payload=relation_payload(members))
 
 
+#: 車道に付く道（歩道）→ 脇を並ぶ道。歩道は道の南の、線の規制と同じ所を通る（上下線の片側の歩道は、点の規制の真上も通る）。
+SIDEWALKS = {50: ALONG, 51: INSIDE, 52: DIVIDED}
+#: 歩道を車道に付く道にする道の区分。
+ROAD_CLASSES = road_classes({"kind": classification({"sidewalk": [fact_is("highway", "footway")]})},
+                            attached_classes={"kind": ["sidewalk"]})
+
+
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def derive_logs():
     """段が出したログ（モジュールで1回だけ流す段の分を、テストをまたいで読む）。"""
@@ -248,16 +231,13 @@ async def derive_logs():
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def derived(derive_conn, derive_logs):
     """道を取り込んで区間と道の向きまで作り、規制を取り込んで段を流した状態の接続。"""
-    ways = (ALONG, INSIDE, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, SPILL, SPILL_NEXT, BESIDE_FOOTWAY,
+    ways = (ALONG, INSIDE, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, SPILL, SPILL_NEXT,
             ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE)
     await ingest_records("osm_way", [
         way_record(w, _road(w), [SPILL * 10 + 1 if w == SPILL_NEXT else w * 10, w * 10 + 1],
                    CARRIAGEWAY if w in (DIVIDED, DIVIDED_OPPOSITE) else OSM_ONE_WAY if w in (ONE_WAY_ALONG, ONE_WAY_AGAINST)
                    else None)
-        for w in ways] + [way_record(FOOTWAY, _footway(), [FOOTWAY * 10, FOOTWAY * 10 + 1], {"highway": "footway"}),
-                          way_record(MEDIAN_FOOTWAY, _median(), [MEDIAN_FOOTWAY * 10, MEDIAN_FOOTWAY * 10 + 1],
-                                     {"highway": "footway"}),
-                          way_record(CORNER, _corner(), [CORNER * 10, CORNER * 100 + 5, CORNER * 10 + 1]),
+        for w in ways] + [way_record(CORNER, _corner(), [CORNER * 10, CORNER * 100 + 5, CORNER * 10 + 1]),
                           way_record(STACK_GROUND, _road(STACK_GROUND), [STACK_GROUND * 10, STACK_GROUND * 10 + 1],
                                      {"highway": "primary", "name": "下の道"}),
                           way_record(STACK_SOUTH, _road(STACK_SOUTH), [STACK_GROUND * 10 + 1, STACK_SOUTH * 10 + 1],
@@ -271,9 +251,12 @@ async def derived(derive_conn, derive_logs):
                           way_record(JOINED_BRIDGE, _road(JOINED_BRIDGE), [JOINED_BRIDGE * 10, JOINED_BRIDGE * 10 + 1],
                                      {"highway": "primary", "name": "高架の道", "bridge": "yes", "layer": "1"})]
         + [way_record(w, _turn_arm(w), [JUNCTION_NODE, JUNCTION_NODE + w]) for w in (TURN_SOUTH, TURN_NORTH, TURN_EAST, TURN_WEST)]
-        + [way_record(w, _road(w), [w * 10, w * 10 + 1], tags) for w, tags in OSM_WAY_TAGS.items()],
+        + [way_record(w, _road(w), [w * 10, w * 10 + 1], tags) for w, tags in OSM_WAY_TAGS.items()]
+        + [way_record(w, list(_along(road).coords), [w * 10, w * 10 + 1], {"highway": "footway", "footway": "sidewalk"})
+           for w, road in SIDEWALKS.items()],
         conn=derive_conn)
     await derive_topology.derive(derive_conn)
+    await derive_classes.derive(derive_conn, road_classes=ROAD_CLASSES)
     await derive_way_directions.derive(derive_conn, **stage_tuning("directions"))
     await ingest_records("jartic_regulation", [
         # 対象の車両が無い規制は、自転車も対象。同じ道に沿う、走れる向きを書かない一方通行は当てない。
@@ -300,8 +283,6 @@ async def derived(derive_conn, derive_logs):
         # 曲がった区間の東の腕だけに沿う線。
         _regulation("corner", _along(CORNER)),
         _regulation("spill", _along(SPILL, beyond=SPILL_OVER)),
-        # 歩道の上の歩行者用道路。探す半径の帯に道路網の道があっても、線の点に一番近いのは歩道なので、そこへは当てない。
-        _regulation("on_footway", LineString(_footway())),
         # 地面の道と、その真上を並走する別の道の高架へ分かれて写る線。どちらの段の規制か決まらないので写さない。
         _regulation("stacked", _stacked()),
         # 坂を上って高架を東へ続く線。下の道にも重なるが、当てる区間（坂）で高架とつながるので、全部に当てる。
@@ -319,8 +300,6 @@ async def derived(derive_conn, derive_logs):
         _regulation("stop_against_one_way", _beside(DIVIDED, 0.1), RegulationKind.STOP),
         # 上下線の片側の近くの踏切の点。
         _regulation("crossing_point", _beside(DIVIDED, 0.5), RegulationKind.RAILWAY_CROSSING_CLOSURE),
-        # 道より歩道の方が近い踏切の点。探す半径の中に道路網の道があっても、そこへは当てない。
-        _regulation("point_by_footway", Point(_middle(BESIDE_FOOTWAY)[0], LAT - BY_FOOTWAY), RegulationKind.RAILWAY_CROSSING_CLOSURE),
     ], conn=derive_conn)
     await ingest_records("osm_restriction", [_restriction_record(r) for r in OSM_RESTRICTIONS], conn=derive_conn)
     await derive_traffic_regulations.derive(derive_conn, **stage_tuning("traffic_regulations"))
@@ -340,6 +319,15 @@ async def test_regulations_reach_edges_along_lines_and_inside_areas(derived):
         (JOINED_GROUND, "joined", None), (JOINED_RAMP, "joined", None), (JOINED_BRIDGE, "joined", None),
         (ONE_WAY_ALONG, "one_way_along", False), (ONE_WAY_AGAINST, "one_way_against", True),
         (REVERSED_PREFECTURE, "one_way_reversed", True), (DIVIDED, "crossing_point", None)])
+
+
+async def test_jartic_regulations_do_not_reach_attached_ways(derived):
+    """車道に付く道（車道の脇の歩道）には、脇の車道の線・面・点の JARTIC の規制が当たらない（車道にだけ当たる。上のテスト）。"""
+    rows = await derived.fetch(
+        f"SELECT osm_way_id, regulation_id FROM edge_traffic_regulations WHERE osm_way_id = ANY($1::bigint[]){_JARTIC}",
+        list(SIDEWALKS))
+
+    assert rows == []
 
 
 async def test_a_sign_before_a_junction_reaches_the_nearest_edge_toward_its_near_end(derived):

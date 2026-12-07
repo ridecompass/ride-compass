@@ -28,10 +28,10 @@
 段のSQLは表の名前をスキーマを付けずに書く——接続の`search_path`が作業用のスキーマを先に探し、
 流さない段の表と生データは`public`から読む。
 
-**段が読む較正値は、作り直しを始めるときに1度だけDBの表から読み、段の関数へ値で渡す**。
-バッチはwebアプリと別のプロセスで、プロセス内の較正値（`domain/tuning.py: TUNING_VALUES`）へは
+**段が読む較正値と道の区分は、作り直しを始めるときに1度だけDBの表から読み、段の関数へ値で渡す**。
+バッチはwebアプリと別のプロセスで、プロセス内の較正値（`domain/tuning.py: TUNING_VALUES`）と道の区分へは
 何も読み込まれていない。
-段へ渡るのは`STAGES`が宣言した較正値だけである。
+段へ渡るのは`STAGES`が宣言した較正値と、宣言した段への道の区分だけである。
 
 **作り直しの記録（作った取込・使った較正値。`derived_data_meta.py`）は、鍵（取込のソース・較正値）ごとに、
 それを使う段が全部流れたときだけ今の値にし、ほかは前回の記録を残す**（`_carried_over`）——流さなかった段の表は前回の取込・
@@ -54,6 +54,7 @@ from sqlalchemy import text
 
 from app.batch import (
     derive_addresses,
+    derive_classes,
     derive_counts,
     derive_elevation,
     derive_landcover,
@@ -70,8 +71,10 @@ from app.batch.common import (
     format_duration,
     run_batch_cli,
 )
+from app.infrastructure.road_class_repository import read_road_classes
 from app.infrastructure.tuning_overrides import load_tuning_values
 from app.infrastructure import derived_data_meta, derived_database_export, region_tile_cache, road_network_store
+from app.domain.road_classes import RoadClassDefinitions
 from app.domain.stop_place import CONTACT_MERGE_GROUPS
 from app.domain.tuning import (
     DIVIDED_BEARING_TOLERANCE_ID,
@@ -114,9 +117,12 @@ class DeriveStage:
     tables: tuple[str, ...]
     #: `derive`の引数の名前 → 渡す較正値のid。
     tuning: Mapping[str, str] = field(default_factory=dict)
+    #: 道の区分の全体を`derive`の引数`road_classes`で受けるか。
+    reads_road_classes: bool = False
 
-    async def run(self, conn: asyncpg.Connection, tuning: Mapping[str, float]) -> None:
-        await self.module.derive(conn, **{argument: tuning[param] for argument, param in self.tuning.items()})
+    async def run(self, conn: asyncpg.Connection, tuning: Mapping[str, float], road_classes: RoadClassDefinitions) -> None:
+        await self.module.derive(conn, **{argument: tuning[param] for argument, param in self.tuning.items()},
+                                 **({"road_classes": road_classes} if self.reads_road_classes else {}))
         # 後ろの段と配信はこれらの表を読む。autovacuumは既定60秒周期の背景処理で、派生は数秒で走り切るため、
         # 統計が付くのを待てない。無いまま読まれると実行計画が桁で外れる。
         await conn.execute(f"ANALYZE {', '.join(self.tables)}")
@@ -124,11 +130,15 @@ class DeriveStage:
 
 STAGES: tuple[DeriveStage, ...] = (
     DeriveStage("topology", derive_topology, frozenset({Source.OSM_WAY}), (), ("road_edges", "road_ways", "road_nodes")),
+    # 区分の段は、道の区分のうち作り直しで決める性質を道のタグから当て、頂点に集まる道の本数を数える。区分の定義は取り込まない
+    # ので作り直しの記録に無く、書き換えは次の作り直しで効く。
+    DeriveStage("classes", derive_classes, frozenset({Source.OSM_WAY}), ("topology",), ("attached_ways", "node_branches"),
+                reads_road_classes=True),
     DeriveStage("nodes", derive_nodes, frozenset({Source.OSM_NODE}), ("topology",),
                 ("node_kinds", "signal_places", "signal_place_nodes"),
                 {"signal_radius_m": SIGNAL_MATCH_RADIUS_ID, "cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
     DeriveStage("counts", derive_counts, frozenset({Source.OSM_NODE, Source.OSM_WAY}),
-                ("topology", "nodes"), ("edge_counts",),
+                ("topology", "classes", "nodes"), ("edge_counts",),
                 {"cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
     # 標高の段は、道から区間が橋かトンネルかだけを読み、標高は置き場の標高タイル（取り込まないので作り直しの記録に無い）から引いて、
     # その値を区間ごとに表へ残す。
@@ -141,10 +151,10 @@ STAGES: tuple[DeriveStage, ...] = (
     DeriveStage("directions", derive_way_directions, frozenset({Source.OSM_WAY}), ("topology",), ("way_directions",),
                 {"named_gap_m": DIVIDED_NAMED_GAP_ID, "geometric_gap_m": DIVIDED_GEOMETRIC_GAP_ID,
                  "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID}),
-    # 交通規制の段は、道の物理の通行方向を向きの段の表から、区間の端の分かれ道の数を道路網の段の表から読む。
+    # 交通規制の段は、道の物理の通行方向を向きの段の表から、区間の端の分かれ道の数と車道に付く道を区分の段の表から読む。
     DeriveStage("traffic_regulations", derive_traffic_regulations,
                 frozenset({Source.JARTIC_REGULATION, Source.OSM_WAY, Source.OSM_RESTRICTION}),
-                ("topology", "directions"),
+                ("topology", "classes", "directions"),
                 ("traffic_regulation_kinds", "traffic_regulations", "traffic_regulation_slots", "edge_traffic_regulations"),
                 {"edge_share": REGULATION_EDGE_SHARE_ID, "match_radius_m": REGULATION_MATCH_RADIUS_ID,
                  "bearing_tolerance_deg": REGULATION_BEARING_TOLERANCE_ID}),
@@ -297,17 +307,17 @@ async def _swap(conn: asyncpg.Connection, tables: list[str]) -> None:
     logger.info("派生の表を入れ替えた / 表の排他ロック（待ちを含む）=%.1fs", time.perf_counter() - started)
 
 
-async def _read_tuning(database_url: str) -> dict[str, float]:
-    """いま効くべき較正値（webアプリが起動時に読むのと同じ値）。"""
+async def _read_definitions(database_url: str) -> tuple[dict[str, float], RoadClassDefinitions]:
+    """いま効くべき較正値と道の区分（webアプリが起動時に読むのと同じ値）。"""
     async with batch_session_factory(database_url) as session_factory:
         async with session_factory() as session:
-            return await load_tuning_values(session)
+            return await load_tuning_values(session), await read_road_classes(session)
 
 
 async def run(database_url: str, stages: Sequence[str] | None = None) -> int:
     """`stages`の段（Noneか空なら全部の段）と、その出力を読む後ろの段を作り直し、道路網の配列を作って入れ替える。"""
     ran = stages_to_run(stages)
-    tuning = await _read_tuning(database_url)
+    tuning, road_classes = await _read_definitions(database_url)
     conn = await asyncpg.connect(asyncpg_dsn(database_url))
     if not await conn.fetchval("SELECT pg_try_advisory_lock(hashtext($1))", SOURCE_DATA_LOCK):
         await conn.close()
@@ -327,7 +337,7 @@ async def run(database_url: str, stages: Sequence[str] | None = None) -> int:
         for index, stage in enumerate(ran, 1):
             stage_started = time.perf_counter()
             logger.info("段 %s を開始（%d/%d）", stage.name, index, len(ran))
-            await stage.run(conn, tuning)
+            await stage.run(conn, tuning, road_classes)
             logger.info("段 %s 完了 / %s", stage.name, format_duration(time.perf_counter() - stage_started))
         revision = await conn.fetchval("SELECT revision FROM derived_data_meta") + 1
         pending = await _build_road_network(database_url, revision)

@@ -380,7 +380,7 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     TuningParameter(
         "speed.walking_kmh",
         "押して歩く速度", "km/h", TuningEffect.IMMEDIATE,
-        "登りでこれ以下になったら押して歩くとみなす。" + _UNSOURCED,
+        "登りでこれ以下になったら押して歩くとみなす。道の区分で押して歩くとした道も、この速度で歩く。" + _UNSOURCED,
     ),
     TuningParameter(
         "cost.effort_alpha",

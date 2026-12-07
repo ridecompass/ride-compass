@@ -26,6 +26,9 @@
 勢いを引き継がない点の間（`ProfileSpans.carries`が偽。どれがそうかは`domain/elevation_profile.py: flatten_spans`が決める）は、
 釣り合いの速さで走り、そこから先の勢いをその速さで始める。区間の最初の点の間は引き継がないので、区間をまたいでは持ち越さない
 （探索は区間ごとに費用を前もって持つ）。
+
+**押して歩く区間**（道の区分の押して歩く区分に当たる区間）は、方程式を解かずに較正値「押して歩く速度」で歩き、
+平地の出力を越えて踏まず、止まる出来事の漕ぎ出しも数えない（体力の代償が0）。
 """
 
 from dataclasses import dataclass
@@ -89,7 +92,7 @@ def rolling_resistance_material_id(road_classes: RoadClassDefinitions) -> str | 
 
 
 def travel_model_material_ids(road_classes: RoadClassDefinitions) -> tuple[str, ...]:
-    """所要時間（走行方程式の路面と、停止の待ち）が区間ごとに読む材料id。勾配は材料ではなく区間の断面の点から読む
+    """所要時間（走行方程式の路面と、押して歩く区分と、停止の待ち）が区間ごとに読む材料id。勾配は材料ではなく区間の断面の点から読む
     （`domain/elevation_profile.py`）。
 
     探索の材料の表はこれらを**費用の軸の構成と無関係に**列として運び、欠けた表は組み立てで断る
@@ -97,7 +100,8 @@ def travel_model_material_ids(road_classes: RoadClassDefinitions) -> tuple[str, 
     非公開にした瞬間に所要時間から路面・停止の待ちが静かに消える。
     """
     rolling = rolling_resistance_material_id(road_classes)
-    return (*((rolling,) if rolling is not None else ()), *stop_count_material_ids())
+    walking = tuple(class_material_id(key) for key in road_classes.walking_classes)
+    return (*((rolling,) if rolling is not None else ()), *walking, *stop_count_material_ids())
 
 
 def crr_for_surface(rolling_classes: CategoricalColumn, road_classes: RoadClassDefinitions, tuning: Tuning) -> np.ndarray:
@@ -402,13 +406,15 @@ class SegmentSpeedModel:
     """
 
     def __init__(self, profile: RiderProfile, spans: ProfileSpans, distance_m: np.ndarray,
-                 crr: np.ndarray, kickoffs: np.ndarray, tuning: Tuning) -> None:
+                 crr: np.ndarray, kickoffs: np.ndarray, tuning: Tuning, walking: np.ndarray | None = None) -> None:
         """`spans`は区間の行ごとの点の間（`domain/elevation_profile.py: profile_spans`）、`distance_m`は区間の長さ、`crr`は
-        区間ごとの転がり抵抗（`crr_for_surface`）、`kickoffs`は区間の止まる出来事の漕ぎ出しの回数（`domain/traffic.py: StopEvent.kickoffs`の和）。"""
+        区間ごとの転がり抵抗（`crr_for_surface`）、`kickoffs`は区間の止まる出来事の漕ぎ出しの回数（`domain/traffic.py: StopEvent.kickoffs`の和）、
+        `walking`は区間ごとの押して歩くか（Noneならどの区間も走る）。"""
         shape = np.shape(distance_m)
+        walking_rows = np.zeros(shape, dtype=np.bool_) if walking is None else np.asarray(walking, dtype=np.bool_)
         mismatched = {name: np.shape(array) for name, array in (
-            ("crr", crr), ("kickoffs", kickoffs), ("spans.start", spans.start), ("spans.count", spans.count),
-            ("spans.unknown_m", spans.unknown_m)) if np.shape(array) != shape}
+            ("crr", crr), ("kickoffs", kickoffs), ("walking", walking_rows), ("spans.start", spans.start),
+            ("spans.count", spans.count), ("spans.unknown_m", spans.unknown_m)) if np.shape(array) != shape}
         if mismatched:
             raise ValueError(f"区間の配列の長さが揃っていません distance_m={shape} {mismatched}")
         distance = kernel_array(distance_m, np.float64)
@@ -445,8 +451,13 @@ class SegmentSpeedModel:
         rider[_RIDER_CRUISE] = profile.cruise_speed_ms
         self._rider = rider
         constant_force, static_extra = _span_static(span_row, span_grade, crr, rider)
-        self._spans = _Spans(span_row, span_length, span_grade, carries, constant_force, static_extra, crr,
-                             np.asarray(kickoffs, dtype=np.float64), pressure_kpa, len(distance_m))
+        self._walking_rows = walking_rows
+        #: 区間の行ごとの、数える止まる出来事の漕ぎ出しの回数（押して歩く区間は0）。
+        self.kickoffs = np.where(walking_rows, 0.0, np.asarray(kickoffs, dtype=np.float64))
+        span_walking = walking_rows[span_row]
+        self._spans = _Spans(span_row, span_length, span_grade, carries & ~span_walking, constant_force, static_extra, crr,
+                             self.kickoffs, pressure_kpa, len(distance_m),
+                             np.flatnonzero(span_walking))
 
     def travel_seconds(self, headwind_ms: np.ndarray, crosswind_ms: np.ndarray, temperature_c: np.ndarray) -> np.ndarray:
         """区間ごとの走行時間（秒、float64）。`headwind_ms`は進行方向への向かい風成分（正が向かい風）、`crosswind_ms`は横成分、
@@ -480,7 +491,8 @@ class SegmentSpeedModel:
         position = np.repeat(np.arange(len(rows), dtype=np.int32), counts)
         taken = range_positions(first, counts)
         return _Spans(position, spans.length[taken], spans.grade[taken], spans.carries[taken], spans.constant_force[taken],
-                      spans.static_extra[taken], spans.crr[rows], spans.kickoffs[rows], spans.pressure_kpa[rows], len(rows))
+                      spans.static_extra[taken], spans.crr[rows], spans.kickoffs[rows], spans.pressure_kpa[rows], len(rows),
+                      np.flatnonzero(self._walking_rows[rows][position]))
 
     def kickoff_effort_j(self, weight_exponent: float) -> float:
         """止まる出来事1回の漕ぎ出しの体力（J）に、上限の出力と平地の出力の比の`weight_exponent`乗の重みを掛けたもの（曲がる所の
@@ -503,6 +515,9 @@ class SegmentSpeedModel:
         air_extra_n = kernel_array(drag * drag_increases_m2_s2(headwind, cross, self._rider[_RIDER_CRUISE]), np.float32)
         speeds, powers = _span_speeds(spans.row, spans.constant_force, spans.static_extra, air_extra_n, headwind, cross,
                                       drag, self._rider)
+        # 押して歩く点の間は、勢いを引き継がずに（`carries`が偽）歩く速さで進み、平地の出力のまま。
+        speeds[spans.walking] = self._rider[_RIDER_LOWEST]
+        powers[spans.walking] = self._rider[_RIDER_FLAT_POWER]
         seconds, pushed = _carried_spans(spans.row, spans.length, spans.carries, spans.constant_force, speeds, powers,
                                          headwind, cross, drag, self._rider, spans.rows)
         return seconds, pushed, powers, air_extra_n
@@ -510,15 +525,17 @@ class SegmentSpeedModel:
 
 @dataclass(frozen=True)
 class _Spans:
-    """解く点の間の並び（`row`は点の間ごとの、結果の配列の位置。昇順）と、結果の配列の位置ごとの路面・漕ぎ出しの回数・気圧（kPa）。"""
+    """解く点の間の並び（`row`は点の間ごとの、結果の配列の位置。昇順）と、結果の配列の位置ごとの路面・漕ぎ出しの回数・気圧（kPa）と、
+    押して歩く点の間の位置。"""
 
     row: np.ndarray
     length: np.ndarray
     grade: np.ndarray
-    carries: np.ndarray  # bool、前の点の間から勢いを引き継ぐか（`ProfileSpans.carries`）
+    carries: np.ndarray  # bool、前の点の間から勢いを引き継ぐか（`ProfileSpans.carries`。押して歩く点の間は偽）
     constant_force: np.ndarray
     static_extra: np.ndarray
     crr: np.ndarray
     kickoffs: np.ndarray
     pressure_kpa: np.ndarray
     rows: int
+    walking: np.ndarray  # 押して歩く点の間の位置

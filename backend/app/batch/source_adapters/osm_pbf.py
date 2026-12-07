@@ -89,7 +89,7 @@ class OsmNodeRows:
     """`osm_pbf_node`の`rows`。"""
 
     #: 頂点を採るwayのソース。そのソースの条件とPBFを受け継ぎ、そのうち道路網に入れる道
-    #: （`domain/traffic.py: ROUTE_NETWORK_WAYS`）の頂点を採る。
+    #: （`domain/traffic.py: is_route_network_way`）の頂点を採る。
     referenced_by: str
     #: 道の頂点でない補給・休憩の点（点と面）も採るか。どのタグが補給・休憩かは
     #: `domain/traffic.py: SUPPLY_POI_TAGS`が決める。

@@ -158,7 +158,7 @@ class LensFactInputs:
     total: np.ndarray
     #: 行の向きの登り（m、NaNは標高が無い）。
     elevation_gain_m: np.ndarray
-    #: 止まってから漕ぎ出す回数（探索・停止の軸と同じ量。`domain/leg_costs.py: TravelInputs.stops`）。
+    #: 止まってから漕ぎ出す回数（探索・停止の軸と同じ量。`domain/cycling_speed.py: SegmentSpeedModel.kickoffs`）。
     stops: np.ndarray
     #: 風を読んで求めたか。偽なら、風で変わる軸と総合の秒は無風・標準の気温のもので、道の窓は載せない。
     wind: bool
@@ -188,7 +188,7 @@ def lens_table(features: LensFeatures, materials: Mapping[str, MaterialColumn], 
         per_km = {axis_id: _summed_by_direction(features, seconds) / km for axis_id, seconds in penalties.items()}
         total_per_km = _summed_by_direction(features, total) / km
     return (LensTable(features=features, values={TOTAL_LENS_ID: total_per_km, **per_km}),
-            LensFactInputs(settings, materials, travel.model.distance_m, penalties, total, elevation_gain_m, travel.stops,
+            LensFactInputs(settings, materials, travel.model.distance_m, penalties, total, elevation_gain_m, travel.model.kickoffs,
                            wind=weather is not None))
 
 

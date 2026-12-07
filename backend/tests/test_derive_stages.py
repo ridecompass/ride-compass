@@ -15,6 +15,7 @@ import asyncpg
 import pytest
 import pytest_asyncio
 import shapely
+from sqlalchemy.ext.asyncio import AsyncSession
 from shapely.geometry import LineString, Point, box
 
 from app.batch import derive_cli
@@ -24,9 +25,11 @@ from app.batch.source_adapters.osm_pbf import relation_payload
 from app.batch.source_adapters.raster_wkb import tile_raster_wkb
 from app.domain.landcover import PERCENT_CLASSES
 from app.domain.region import BoundingBox
+from app.domain.road_classes import EMPTY_ROAD_CLASSES, RoadClassDefinitions
 from app.domain.tuning import LANDCOVER_RING_OUTER_ID
 from app.infrastructure import derived_data_meta, road_network_store
 from app.infrastructure.orm_base import derived_tables
+from app.infrastructure.road_class_repository import replace_road_class_rows
 from app.infrastructure.source_models import REGULATION_KIND_CODES, Source
 from tests.conftest import (
     empty_ingested_tables,
@@ -36,6 +39,7 @@ from tests.conftest import (
     derived_revision,
     reset_derived_revision,
 )
+from tests.road_class_fixture import classification, fact_is, road_classes
 from tests.tuning_fixture import TUNING
 from tests.source_ingest import (
     abr_block_record,
@@ -60,6 +64,8 @@ BASE_LON, BASE_LAT = 139.688, 35.683
 STEP = 0.0005
 LULC_ZOOM, LULC_X, LULC_Y, LULC_SIZE = 14, 14549, 6451, 256
 WAYS = ((100, [1, 2, 3]), (200, [3, 4]))
+#: 車道に付く区分に当たる歩道。区分の段が書く表に行を作る。
+SIDEWALK = (300, [4, 5])
 #: 上下線の片側の道。交通規制の段が、写した区間の反対側を引くのに道の生データを読む。
 DIVIDED_WAY = 200
 SHINJUKU = ("東京都", "新宿区", "")
@@ -67,6 +73,11 @@ SIGNAL_RADIUS = "signal.match_radius_m"
 #: テストが上書きする較正値。`world`の片付けで上書きを消す。
 OVERRIDDEN = (SIGNAL_RADIUS, LANDCOVER_RING_OUTER_ID)
 STAGE_NAMES = list(derive_cli.STAGE_NAMES)
+
+
+#: 作り直しが読む道の区分。車道に付く区分を持ち、区分の段が道のタグを読む。
+ROAD_CLASSES = road_classes({"kind": classification({"walk": [fact_is("highway", "footway")]})},
+                            attached_classes={"kind": ["walk"]})
 
 
 def _point(node_id: int) -> tuple[float, float]:
@@ -78,7 +89,15 @@ async def _ingest_ways(conn: asyncpg.Connection) -> None:
         zigzag_way_record(way_id, nodes, {"highway": "residential",
                                           **({"oneway": "yes", "carriageway": "dual"} if way_id == DIVIDED_WAY else {})},
                           origin=(BASE_LON, BASE_LAT), step=STEP)
-        for way_id, nodes in WAYS], conn=conn)
+        for way_id, nodes in WAYS] + [
+        zigzag_way_record(SIDEWALK[0], SIDEWALK[1], {"highway": "footway"}, origin=(BASE_LON, BASE_LAT), step=STEP)],
+        conn=conn)
+
+
+async def _store_road_classes(engine, definitions: RoadClassDefinitions) -> None:
+    async with AsyncSession(engine) as session:
+        await replace_road_class_rows(session, definitions)
+        await session.commit()
 
 
 async def _ingest_nodes(conn: asyncpg.Connection) -> int:
@@ -125,6 +144,7 @@ async def world(road_graph_engine, road_network_root, dem_tile_root):
     async with raw_connection() as conn:
         await empty_ingested_tables(conn)
         try:
+            await _store_road_classes(road_graph_engine, ROAD_CLASSES)
             await _ingest_ways(conn)
             await _ingest_nodes(conn)
             _store_elevations()
@@ -153,6 +173,7 @@ async def world(road_graph_engine, road_network_root, dem_tile_root):
         finally:
             for param_id in OVERRIDDEN:
                 await override_tuning(param_id, TUNING[param_id])
+            await _store_road_classes(road_graph_engine, EMPTY_ROAD_CLASSES)
             await empty_ingested_tables(conn)
             await reset_derived_revision(conn)
 
@@ -188,7 +209,7 @@ async def test_the_world_fills_every_derived_table_and_each_has_statistics(world
     (None, STAGE_NAMES),
     (["elevation"], ["elevation"]),
     (["nodes"], ["nodes", "counts"]),
-    (["topology"], ["topology", "nodes", "counts", "elevation", "landcover", "directions", "traffic_regulations"]),
+    (["topology"], ["topology", "classes", "nodes", "counts", "elevation", "landcover", "directions", "traffic_regulations"]),
     (["places", "elevation"], ["elevation", "places"]),
     ([derive_cli.NETWORK], []),
 ], ids=["選ばない", "後ろの段の無い段", "数の段が読む段", "区間を切る段", "2つの段", "道路網の配列だけ"])
@@ -295,7 +316,7 @@ async def test_each_stage_declares_what_it_reads_and_writes(world):
         try:
             await world.execute(f"TRUNCATE {', '.join(stage.tables)} CASCADE")  # 宣言のみ
             before = await _counts(world)
-            await stage.run(world, TUNING)
+            await stage.run(world, TUNING, ROAD_CLASSES)
             after = await _counts(world)
         finally:
             await transaction.rollback()

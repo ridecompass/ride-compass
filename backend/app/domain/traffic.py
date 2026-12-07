@@ -22,7 +22,7 @@ from app.domain.stop_events import (
 )
 from app.domain.tuning import Tuning
 
-#: 交差点（分かれ道）とみなす、ノードに集まる道の本数（`road_nodes.branch_count`）の下限。
+#: 交差点（分かれ道）とみなす、ノードに集まる道の本数（`node_branches.branch_count`）の下限。
 INTERSECTION_DEGREE_THRESHOLD = 3
 
 _StopPoiKind = Literal[
@@ -280,43 +280,31 @@ def highway_rank(highway: str) -> int:
 
 #: 自転車の通行を許す`bicycle`の値。
 BICYCLE_ALLOWED_VALUES = frozenset({"yes", "designated", "permissive"})
-#: 道路網（区間・ルート・地図の道の線）に入れる道。どの道を道路網に入れるかはこの表だけが決める。
-#: 1行は（`highway`の値, 許す`bicycle`の値。小文字にし前後の空白を除いて比べる。Noneなら問わない）で、
-#: どれか1行に当たる道を入れる。高速道路は探索では法の決まり（`legal_rules.py`）で外すが、自転車が走れないことを地図に
-#: 示すために入れる。
-ROUTE_NETWORK_WAYS: tuple[tuple[frozenset[str], frozenset[str] | None], ...] = (
-    (frozenset({"motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary",
-                "secondary_link", "tertiary", "tertiary_link", "unclassified", "residential", "living_street",
-                "cycleway", "track"}), None),
-    # 上の種別に入らないが、自転車が実際に走る道（河川敷のサイクリングロード等）。
-    (frozenset({"footway", "path"}), BICYCLE_ALLOWED_VALUES),
-)
-#: 道路網の外の道のうち、地上に別の道として無いものの`highway`の値（工事中・計画中・廃道、建物の中の通路・エレベーター、
-#: サーキット、乗り場・休憩所の面）。
+#: 道路網（区間・ルート・地図の道の線）に入れる道は、`highway`を持つ道のうち、道でないものを除いた全部。どの道を道路網に
+#: 入れるかはこの決まり（`is_route_network_way`・`route_network_way_sql`）だけが決める。自転車が走れない道（高速道路・歩道等）も
+#: 入れ、走れるかはここでは決めない。橋・トンネル・`layer`は見ない（歩道橋・地下道も道として入れる）。
+#: 道でないものの`highway`の値（工事中・計画中・廃道、建物の中の通路・エレベーター、サーキット、乗り場・休憩所の面）。
 NOT_SEPARATE_GROUND_HIGHWAYS = frozenset({
     "construction", "proposed", "planned", "abandoned", "disused", "razed", "demolished",
     "corridor", "elevator", "raceway", "platform", "services", "rest_area", "bus_stop"})
-#: 車道の一部を別の線で描いた道の`footway`の値（車道沿いの歩道・横断歩道）。その車道とは別の道ではない。
-ROAD_PART_FOOTWAYS = frozenset({"sidewalk", "crossing"})
-#: `no`以外の値を持てば、地上にない（橋・トンネル・建物の中・地上と別の階）か、線でなく面で描かれたことを示すタグ。道路網の
-#: 外の道のうちこれを持つものは、平面で重なる地上の道とは別の段にあるか、外周が道ではない。
-NOT_GROUND_LINE_TAGS = ("bridge", "tunnel", "indoor", "level", "area")
+#: `no`以外の値を持てば道でないとみなすタグ（小文字にし前後の空白を除いて比べる。除くのは SQL の`btrim`と同じく空白だけ）。`area`は面で描いた広場（外周は道ではない）、
+#: `indoor`は建物の中の通路。
+NOT_ROAD_TAGS = ("area", "indoor")
 
 
 def is_route_network_way(tags: Mapping[str, str]) -> bool:
-    """タグ`tags`の道を道路網に入れるか（`ROUTE_NETWORK_WAYS`）。"""
-    bicycle_value = tags.get("bicycle", "").strip().lower()
-    return any(tags.get("highway") in highways and (bicycle is None or bicycle_value in bicycle)
-               for highways, bicycle in ROUTE_NETWORK_WAYS)
+    """タグ`tags`の道を道路網に入れるか。"""
+    highway = tags.get("highway")
+    return (highway is not None and highway not in NOT_SEPARATE_GROUND_HIGHWAYS
+            and all(tags.get(key, "no").strip(" ").lower() == "no" for key in NOT_ROAD_TAGS))
 
 
 def route_network_way_sql(tags: str) -> str:
     """OSMのタグのjsonbの式`tags`の道を道路網に入れるかのSQL式（`is_route_network_way`と同じ判断）。タグが無いときは偽
     （NULLにすると、否定した式も偽になり、入れない道を読む側から漏れる）。"""
-    return "COALESCE(" + " OR ".join(
-        f"(({tags}->>'highway') IN ({', '.join(map(_quote, sorted(highways)))})"
-        + ("" if bicycle is None else f" AND lower(btrim({tags}->>'bicycle')) IN ({', '.join(map(_quote, sorted(bicycle)))})") + ")"
-        for highways, bicycle in ROUTE_NETWORK_WAYS) + ", false)"
+    return (f"COALESCE(({tags}->>'highway') NOT IN ({', '.join(map(_quote, sorted(NOT_SEPARATE_GROUND_HIGHWAYS)))})"
+            + "".join(f" AND lower(btrim(COALESCE({tags}->>{_quote(key)}, 'no'))) = 'no'" for key in NOT_ROAD_TAGS)
+            + ", false)")
 
 
 # OSMのoneway値のうち「逆方向への通行不可」を意味するもの。

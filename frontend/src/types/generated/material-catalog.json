@@ -293,6 +293,31 @@
     "tile_property": "motorroad"
   },
   {
+    "material_id": "footway",
+    "label": "歩道の種類 - footway",
+    "name": "歩道の種類",
+    "value_labels": {
+      "sidewalk": "車道沿いの歩道",
+      "crossing": "横断歩道",
+      "traffic_island": "横断歩道の中の島",
+      "lane": "車道に塗った歩行者の帯"
+    },
+    "tile_property": "footway"
+  },
+  {
+    "material_id": "service",
+    "label": "施設内通路の種類 - service",
+    "name": "施設内通路の種類",
+    "value_labels": {
+      "alley": "路地",
+      "driveway": "私道の出入り",
+      "parking_aisle": "駐車場の通路",
+      "drive-through": "ドライブスルーの通路",
+      "emergency_access": "緊急車両の通路"
+    },
+    "tile_property": "service"
+  },
+  {
     "material_id": "cycleway",
     "label": "自転車の通り道[cycleway] - cycleway",
     "name": "自転車の通り道[cycleway]",

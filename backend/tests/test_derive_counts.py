@@ -11,7 +11,8 @@ import asyncpg
 import pytest
 import pytest_asyncio
 
-from app.batch import derive_topology
+from app.batch import derive_classes, derive_topology
+from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.geo import KM_PER_DEGREE_LATITUDE
 from app.domain.traffic import POI_COUNT_KINDS, poi_count_column
 from tests.conftest import empty_ingested_tables
@@ -76,6 +77,7 @@ async def counts_conn(derive_conn):
     await empty_ingested_tables(derive_conn)
     await ingest_records("osm_way", [zigzag_way_record(*way) for way in WAYS], conn=derive_conn)
     await derive_topology.derive(derive_conn)
+    await derive_classes.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
     await derive_counts_at_default_tuning(derive_conn)
     return derive_conn
 

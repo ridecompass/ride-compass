@@ -39,10 +39,10 @@ description: "本番の元を取り直す・派生データを作り直す・本
   1コマンド。`app/batch/derive_cli.py`が段の順に作り直す単一の入口）。
 - ルール: **本番VM（SSHで入る）で、稼働中のbackendコンテナではなく別のコンテナをメモリ上限付きで立てて**
   打つ（手元の端末から打つと開発DBに効き、本番は古いまま。稼働中のコンテナで打つと、メモリ上限まで使い切ったときに
-  コンテナごとOOM killされてサービス全体が止まる。`--memory`付きの別のコンテナなら止まるのはバッチだけ）:
+  コンテナごとOOM killされてサービス全体が止まる。`--memory`付きの別のコンテナなら止まるのはバッチだけ。上限は元の取り直し（`backend/ops/source_refresh.sh`）と同じにする）:
 
   ```
-  sudo docker run --rm --network=host --memory=4g --log-driver=journald \
+  sudo docker run --rm --network=host --memory=6g --memory-swap=6g --log-driver=journald \
     -v /home/ubuntu/ridecompass-cache-data:/app/data \
     --env-file /home/ubuntu/ridecompass-backend.env \
     ridecompass-backend:latest \

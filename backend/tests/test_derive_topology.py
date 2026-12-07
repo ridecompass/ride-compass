@@ -1,6 +1,6 @@
 """道路網の形の導出（`batch/derive_topology.py`）が、意図した形の派生を作ること。
 
-見るのは、切る位置（道路網に入れない道は区間にならず、切る位置も作らない）・閉じた区間の切り直し・枝数・区間の形と、長さと方位の測り方。
+見るのは、切る位置（道路網に入れない道は区間にならず、切る位置も作らない）・閉じた区間の切り直し・頂点・区間の形と、長さと方位の測り方。
 長さと方位は、緯線に沿って東へ延びる道（`PARALLEL_WAY`）の、座標から手で出せる値と比べる。
 
 ここで見ないもの:
@@ -31,7 +31,7 @@ WAYS: tuple[tuple[int, list[int]], ...] = (
     (200, [3, 5]),
     (300, [10, 11, 12, 10]),
 )
-#: 道100の中間のノード2を通る、道路網に入れない道（自転車の札の無い歩道）。
+#: 道100の中間のノード2を通る、道路網に入れない道（面で描いた広場の外周）。
 FOOTWAY = (500, [2, 6])
 
 
@@ -56,21 +56,21 @@ async def topology_conn(derive_conn):
     await ingest_records("osm_way", [
         *(way_record(way_id, [_point(n, i) for i, n in enumerate(node_ids)], node_ids) for way_id, node_ids in WAYS),
         way_record(parallel_id, [(lon, lat), (lon + d_lon, lat)], parallel_nodes),
-        way_record(FOOTWAY[0], [_point(n, i) for i, n in enumerate(FOOTWAY[1])], FOOTWAY[1], {"highway": "footway"}),
+        way_record(FOOTWAY[0], [_point(n, i) for i, n in enumerate(FOOTWAY[1])], FOOTWAY[1], {"highway": "footway", "area": "yes"}),
     ], conn=derive_conn)
     await derive_topology.derive(derive_conn)
     return derive_conn
 
 
 async def test_splits_where_two_ways_pass_the_same_node(topology_conn):
-    """2本の道が通るノードで切る。1回しか通らない中間のノードでは切らない。道路網に入れない道（歩道）は区間にならず、
+    """2本の道が通るノードで切る。1回しか通らない中間のノードでは切らない。道路網に入れない道（広場の外周）は区間にならず、
     それが通るノードでも切らない。"""
     rows = await topology_conn.fetch(
         "SELECT osm_way_id, segment_index, from_node_id, to_node_id FROM road_edges"
         " WHERE osm_way_id IN (100, 200, $1) ORDER BY osm_way_id, segment_index", FOOTWAY[0])
     assert [(r["osm_way_id"], r["segment_index"], r["from_node_id"], r["to_node_id"])
             for r in rows] == [
-        # ノード2は道路網の道では道100しか通らないので切らない（歩道の道500も通る）。
+        # ノード2は道路網の道では道100しか通らないので切らない（広場の外周の道500も通る）。
         (100, 0, 1, 3),
         (100, 1, 3, 4),
         (200, 0, 3, 5),
@@ -85,21 +85,10 @@ async def test_closed_segment_is_split_again_so_no_self_loop_remains(topology_co
     assert [(r["from_node_id"], r["to_node_id"]) for r in rows] == [(10, 11), (11, 10)]
 
 
-async def test_branch_count_is_the_number_of_segment_ends_at_the_node(topology_conn):
-    """枝数は「そこに集まる道の本数」＝区間の端点としての出現回数。"""
-    rows = await topology_conn.fetch(
-        "SELECT osm_node_id, branch_count FROM road_nodes ORDER BY osm_node_id")
-    assert {r["osm_node_id"]: r["branch_count"] for r in rows} == {
-        1: 1,   # 道100の始端
-        3: 3,   # 道100の2区間が接し、道200が出る
-        4: 1,
-        5: 1,
-        10: 2,  # 閉じた道の両端
-        11: 2,  # 切り直しで生まれた端点
-        20: 1,  # 緯線に沿う道の両端
-        21: 1,
-        # ノード2・12は区間の端にならないので行が無い。
-    }
+async def test_the_nodes_are_the_segment_ends(topology_conn):
+    """頂点は区間の端点で、閉じた道の切り直しで生まれた端点も入る。区間の端にならないノード（2・12）は頂点にならない。"""
+    rows = await topology_conn.fetch("SELECT osm_node_id FROM road_nodes")
+    assert {r["osm_node_id"] for r in rows} == {1, 3, 4, 5, 10, 11, 20, 21}
 
 
 async def _parallel_edge(conn):

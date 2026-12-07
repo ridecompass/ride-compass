@@ -101,9 +101,11 @@ from app.domain.material_coverage_spec import (
 from app.domain.material_value_labels import (
     ACCESS_VALUE_LABELS,
     CYCLEWAY_VALUE_LABELS,
+    FOOTWAY_VALUE_LABELS,
     HIGHWAY_VALUE_LABELS,
     MOTORROAD_VALUE_LABELS,
     SEGREGATED_VALUE_LABELS,
+    SERVICE_VALUE_LABELS,
     SMOOTHNESS_VALUE_LABELS,
     SURFACE_VALUE_LABELS,
     TRACKTYPE_VALUE_LABELS,
@@ -447,7 +449,6 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         label="道路種別",
         description="OSMの道路種別タグ(highway)の生値（例: residential/primary/cycleway等）。道の区分の条件に値ごとに書けます。",
         dtype="categorical",
-        # 道路網に入れる道（`domain/traffic.py: ROUTE_NETWORK_WAYS`）の値のみ実際に現れる。
         # 正準の閉じた値集合はこのプロジェクトで管理していない（OSMタグの生値のため）。
         tile_property="highway",
         primary_attribute=ATTR_HIGHWAY,
@@ -558,6 +559,14 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     "motorroad": _tag_fact_material(
         "motorroad", "自動車専用道路", "高速道路でない道が、自動車専用の標識を持つか。",
         MOTORROAD_VALUE_LABELS, ATTR_HIGHWAY, "definite",
+    ),
+    "footway": _tag_fact_material(
+        "footway", "歩道の種類", "歩道（highway=footway）の種類（車道沿いの歩道・横断歩道等）。",
+        FOOTWAY_VALUE_LABELS, ATTR_HIGHWAY, "definite",
+    ),
+    "service": _tag_fact_material(
+        "service", "施設内通路の種類", "施設内通路（highway=service）の種類（路地・駐車場の通路・私道の出入り等）。",
+        SERVICE_VALUE_LABELS, ATTR_HIGHWAY, "definite",
     ),
     **{
         tag.replace(":", "_"): _tag_fact_material(

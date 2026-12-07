@@ -1,4 +1,4 @@
-"""道の区分の全体（区分・地図の線の層・転がり抵抗・除外の設定）と、区分に道を振り分ける式。
+"""道の区分の全体（区分・地図の線の層・転がり抵抗・押して歩く区分・除外の設定）と、区分に道を振り分ける式。
 
 正本は管理DBの表（`infrastructure/road_class_models.py`）で、コードは写しも既定も持たない——表が空なら区分は0件。
 型は表の行を写すだけで、表の制約が守る形（鍵の綴り・参照先の実在・並びの重なり）をもう一度確かめない。制約で表せない
@@ -17,6 +17,7 @@ from app.domain.display_palette import NOMINAL_TONES
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.material_catalog import MATERIAL_CATALOG, MaterialSpec
 from app.domain.material_coverage_spec import CoverageExcluded
+from app.domain.material_sql import reads_way_only
 from app.domain.strict_model import StrictModel
 from app.domain.road_conditions import Condition, conditions_match, fact_present
 from app.domain.tuning import TUNING_PARAMETERS_BY_ID
@@ -94,6 +95,13 @@ class RoadClassDefinitions(StrictModel):
     rolling_resistance_classification: str | None
     #: 分け方 → 区分 → 転がり抵抗の較正値のid。空の分け方は表の行にならず読み戻せないので、型が断る。
     rolling_resistance_classes: dict[str, Annotated[dict[str, str], Field(min_length=1)]]
+    #: 分け方 → 押して歩く区分の鍵。どれかの分け方で押して歩く区分に当たる道は、走らずに較正値「押して歩く速度」で歩く
+    #: （`class_rows`）。空の分け方は表の行にならず読み戻せないので、型が断る。
+    walking_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
+    #: 分け方 → 車道に付く区分の鍵。どれかの分け方で車道に付く区分に当たる道（歩道・横断歩道・駐車場の通路等）は、交差点の
+    #: 道の本数に数えず、JARTIC の交通規制を当てない。道ごとに派生の作り直しで決まるので、条件は道のタグから読む事実だけを
+    #: 読む（`undeclared_references`）。空の分け方は表の行にならず読み戻せないので、型が断る。
+    attached_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     avoidance_classifications: dict[str, AvoidanceClassification]
 
 
@@ -102,15 +110,27 @@ EMPTY_ROAD_CLASSES = RoadClassDefinitions(
     map_layers={},
     rolling_resistance_classification=None,
     rolling_resistance_classes={},
+    walking_classes={},
+    attached_classes={},
     avoidance_classifications={},
 )
 
+def _condition_facts(classification: RoadClassification) -> dict[str, None]:
+    """分け方の区分の条件が読む事実の材料のid（現れた順）。"""
+    return dict.fromkeys(fact for road_class in classification.classes.values()
+                         for condition in road_class.conditions for fact in condition)
+
+
 def fact_keys(definitions: RoadClassDefinitions) -> list[str]:
     """区分の条件と地図の線の層の「データなし」が読む事実の材料のid（区分の列と層の値を作るのに要る列）。"""
-    keys = {fact for classification in definitions.classifications.values() for road_class in classification.classes.values()
-            for condition in road_class.conditions for fact in condition}
+    keys = {fact for classification in definitions.classifications.values() for fact in _condition_facts(classification)}
     keys |= {layer.no_data_fact_key for layer in definitions.map_layers.values() if layer.no_data_fact_key is not None}
     return sorted(keys)
+
+
+def attached_fact_keys(definitions: RoadClassDefinitions) -> list[str]:
+    """車道に付く区分を持つ分け方の条件が読む事実の材料のid（`attached_rows`に要る列）。"""
+    return sorted({fact for key in definitions.attached_classes for fact in _condition_facts(definitions.classifications[key])})
 
 
 def undeclared_references(definitions: RoadClassDefinitions) -> list[str]:
@@ -122,6 +142,12 @@ def undeclared_references(definitions: RoadClassDefinitions) -> list[str]:
         for class_key, road_class in classification.classes.items()
         for fact_key in dict.fromkeys(fact for condition in road_class.conditions for fact in condition)
         if fact_key not in MATERIAL_CATALOG
+    ]
+    problems += [
+        f"車道に付く区分を持つ分け方 {key} の条件の事実 {fact_key} は道のタグから読む事実ではありません"
+        for key, classification in definitions.classifications.items() if key in definitions.attached_classes
+        for fact_key in _condition_facts(classification)
+        if (spec := MATERIAL_CATALOG.get(fact_key)) is not None and (spec.value_sql is None or not reads_way_only(spec.value_sql))
     ]
     groups = {category.key for category in MAP_LAYER_CATEGORIES}
     for key, layer in definitions.map_layers.items():
@@ -194,17 +220,36 @@ def class_columns(
 ) -> dict[str, CategoricalColumn]:
     """分け方ごとの区分の列（鍵は`class_material_id`、値は区分の鍵）。どの区分にも当たらない道と、
     2つ以上の区分に当たる道は値なし。"""
-    result: dict[str, CategoricalColumn] = {}
-    for key, classification in definitions.classifications.items():
-        hits = np.zeros(n, dtype=np.int16)
-        codes = np.zeros(n, dtype=np.int16)
-        for code, road_class in enumerate(classification.classes.values(), start=1):
-            matched = conditions_match(road_class.conditions, columns, n)
-            hits += matched
-            codes[matched] = code
-        codes[hits != 1] = 0
-        result[class_material_id(key)] = CategoricalColumn(codes, (None, *classification.classes))
-    return result
+    return {class_material_id(key): _class_column(classification, columns, n)
+            for key, classification in definitions.classifications.items()}
+
+
+def _class_column(classification: RoadClassification, columns: Mapping[str, MaterialColumn], n: int) -> CategoricalColumn:
+    hits = np.zeros(n, dtype=np.int16)
+    codes = np.zeros(n, dtype=np.int16)
+    for code, road_class in enumerate(classification.classes.values(), start=1):
+        matched = conditions_match(road_class.conditions, columns, n)
+        hits += matched
+        codes[matched] = code
+    codes[hits != 1] = 0
+    return CategoricalColumn(codes, (None, *classification.classes))
+
+
+def attached_rows(definitions: RoadClassDefinitions, facts: Mapping[str, MaterialColumn], n: int) -> np.ndarray:
+    """道ごとに、車道に付く道か（どれかの分け方で車道に付く区分に当たる）。`facts`は`attached_fact_keys`の事実の列を持つ。"""
+    classes = {class_material_id(key): _class_column(definitions.classifications[key], facts, n)
+               for key in definitions.attached_classes}
+    return class_rows(classes, definitions.attached_classes, n)
+
+
+def class_rows(columns: Mapping[str, MaterialColumn], selection: Mapping[str, list[str]], n: int) -> np.ndarray:
+    """道ごとに、選んだ区分（分け方 → 区分の鍵の並び）のどれかに当たるか。どれかの分け方で当たれば当たる。`columns`は選んだ
+    分け方の区分の列（`class_columns`）を持つ。"""
+    rows = np.zeros(n, dtype=np.bool_)
+    for key, class_keys in selection.items():
+        column = cast(CategoricalColumn, columns[class_material_id(key)])
+        rows |= ~np.isnan(column.lookup(dict.fromkeys(class_keys, 1.0)))
+    return rows
 
 
 def layer_columns(

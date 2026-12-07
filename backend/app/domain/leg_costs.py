@@ -38,7 +38,7 @@ from app.domain.cost_axes import (
 from app.domain.geo import length_weighted_mean
 from app.domain.material_catalog import MaterialSpec
 from app.domain.model_settings import ModelSettings
-from app.domain.road_classes import material_spec
+from app.domain.road_classes import class_rows, material_spec
 from app.domain.route import AxisFact
 from app.domain.elevation_profile import FLAT, NO_GRADE_LIMIT, ElevationProfiles, ProfileSpans, along_fractions, profile_spans
 from app.domain.search_materials import SearchMaterials
@@ -166,13 +166,11 @@ def _timed_leg_key(leg_start_hours: float, bin_count: int, duration_hours: float
 
 @dataclass(frozen=True)
 class TravelInputs:
-    """所要時間のうち風に依らない入力: 走行モデル（断面・路面・巡航速度・止まる出来事の回数の換算。区間の長さは
+    """所要時間のうち風に依らない入力: 走行モデル（断面・路面・押して歩く区間・巡航速度・止まる出来事の回数の換算。区間の長さは
     `model.distance_m`）と、区間にある停止要因で失う時間の期待値（秒。割合 × 待ち。`domain/traffic.py: StopEvent`）。"""
 
     model: SegmentSpeedModel
     wait_seconds: np.ndarray
-    # 止まる出来事の漕ぎ出しの回数（`StopEvent.kickoffs`の和）。
-    stops: np.ndarray
 
 
 def travel_inputs(materials: Mapping[str, MaterialColumn], distance_m: np.ndarray, spans: ProfileSpans,
@@ -196,8 +194,8 @@ def travel_inputs(materials: Mapping[str, MaterialColumn], distance_m: np.ndarra
         kickoffs += count * event.kickoffs
     crr = crr_for_surface(surface, settings.road_classes, settings.tuning)
     model = SegmentSpeedModel(RiderProfile.standard(speed_kmh, settings.tuning), spans, distance_m, crr, kickoffs,
-                              settings.tuning)
-    return TravelInputs(model, waits, kickoffs)
+                              settings.tuning, class_rows(materials, settings.road_classes.walking_classes, len(distance_m)))
+    return TravelInputs(model, waits)
 
 
 def burden_fills(burdens: Mapping[str, Burden], columns: Mapping[str, MaterialColumn | None],
@@ -627,7 +625,7 @@ class LegCostComposer:
         """切り出した区間の順の行`rows`を通る経路の、軸ごとの事実（`axis_facts`）。`penalty_by_axis`は`rows`の並び。止まる回数には、
         曲がる所の漕ぎ出し`turn_kickoffs`回を足す。"""
         return axis_facts(self._settings, self._materials, rows, self.distance_m[rows], penalty_by_axis,
-                          ascent_m, float(self._travel_inputs.stops[rows].sum()) + turn_kickoffs)
+                          ascent_m, float(self._travel_inputs.model.kickoffs[rows].sum()) + turn_kickoffs)
 
     def turn_penalty_by_axis(self, kickoffs: float) -> dict[str, float]:
         """曲がる所の漕ぎ出し`kickoffs`回の代償の秒（軸id → 秒。`LedgerCosts.turn_penalty_by_axis`）。"""

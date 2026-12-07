@@ -9,7 +9,8 @@ import asyncpg
 import pytest
 import pytest_asyncio
 
-from app.batch import derive_topology
+from app.batch import derive_classes, derive_topology
+from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.geo import KM_PER_DEGREE_LATITUDE
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
 from tests.source_ingest import (
@@ -88,6 +89,7 @@ async def stop_conn(derive_conn):
         point_record(node_id, *_point(node_id), tags)
         for node_id, (_, _, tags) in NODES.items()], conn=derive_conn)
     await derive_topology.derive(derive_conn)
+    await derive_classes.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
     await derive_nodes_at_default_radius(derive_conn)
     await derive_counts_at_default_tuning(derive_conn)
     return derive_conn

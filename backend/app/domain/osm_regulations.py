@@ -5,9 +5,9 @@
 - 一方通行: `oneway`（`oneway:bicycle`が自転車について上書きする）と`oneway:conditional`。上下線の片側・ランプ・環状交差点は物理の
   通行方向（`way_directions.direction`）で既に片向きなので作らない。`oneway:bicycle`のある道は、自転車の向きがそれで決まるので、
   車の時間帯（`oneway:conditional`）を読まない。
-- 通行止め: `access`・`vehicle`の`no`・`private`（私道も、ルートで案内する場面が無いので通行止めに含める）と、その`:conditional`・
-  `bicycle:conditional`。自転車を許す値（`bicycle`の`yes`・`destination`等）はどちらも上書きし、`bicycle=no`は法の決まりの自転車通行禁止が
-  読むので作らない。
+- 通行止め: `access`・`vehicle`・`bicycle`の`no`・`private`（私道も、ルートで案内する場面が無いので通行止めに含める）と、その
+  `:conditional`。`bicycle`は自転車について一番狭い対象で、許す値（`yes`・`destination`等）も閉じる値も広い対象のタグを上書きする。
+  `bicycle=no`は法の決まりの自転車通行禁止が読むので作らない。
 - 曲がる所の禁止: 曲がりの禁止の関係（`type=restriction`。https://wiki.openstreetmap.org/wiki/Relation:restriction）の`restriction`は
   自転車にも効くと読み（OSM の説明は既定の対象を書かない。日本の指定方向外進行禁止・転回禁止の標識は、補助標識で除かない限り
   軽車両にも効く）、`except`に`bicycle`があれば作らない。乗り物別の鍵は`restriction:vehicle`と`restriction:bicycle`だけを読み
@@ -281,14 +281,15 @@ def _closure(tags: Mapping[str, str]) -> tuple[OsmRegulation | None, bool]:
     if bicycle == "no":
         return None, False
     # 自転車について一番狭い対象のタグ（`vehicle`が`access`を上書きする）の値と、それより狭いか同じ対象の一番狭い時間帯つきの値。
-    # 自転車を許す`bicycle`は、どちらも上書きする。
+    # 自転車を許す・閉じる`bicycle`は、どちらも上書きする。
     present = [key for key in _CLOSURE_KEYS if key in tags]
     narrower = _CLOSURE_KEYS[_CLOSURE_KEYS.index(present[-1]):] if present else _CLOSURE_KEYS
     conditional = next((key + _CONDITIONAL for key in reversed(narrower) if key + _CONDITIONAL in tags), None)
     bicycle_open = bicycle in _OPEN_VALUES
-    texts = [tags[key] for key in ((None if bicycle_open else conditional), _BICYCLE_KEY + _CONDITIONAL)
+    bicycle_closed = bicycle in _CLOSED_VALUES
+    texts = [tags[key] for key in ((None if bicycle_open or bicycle_closed else conditional), _BICYCLE_KEY + _CONDITIONAL)
              if key is not None and key in tags]
-    always = bool(present) and tags[present[-1]] in _CLOSED_VALUES and not bicycle_open
+    always = bicycle_closed or bool(present) and tags[present[-1]] in _CLOSED_VALUES and not bicycle_open
     slots, unreadable = _timed(always, texts, lambda value: True if value in _CLOSED_VALUES else False if value in _OPEN_VALUES else None)
     return (None if slots is None else OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, slots)), unreadable
 

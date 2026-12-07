@@ -1,4 +1,5 @@
-"""`domain/traffic.py`のうち、Pythonで値を返す入口の道の階級（`highway_rank`）。
+"""`domain/traffic.py`のうち、Pythonで値を返す入口の道の階級（`highway_rank`）と、道路網に入れる道の決まり（Python と SQL の両方。
+SQL は DB で実行して答えを見る）。
 
 ここで見ないもの:
 - 点のタグから停止要因・補給休憩の種別を引き当てるSQLと、数える種別へ畳むSQL → `test_tag_classification.py`
@@ -9,7 +10,10 @@
 - 停止要因の種別を地図の凡例の行へ写すこと → `test_primary_attributes.py`
 """
 
+import json
+
 import pytest
+from sqlalchemy import text
 
 from app.domain import traffic
 from tests.tuning_fixture import TUNED
@@ -32,3 +36,25 @@ def test_a_stop_event_takes_its_share_of_the_wait_and_of_the_kickoff_and_a_slowd
     assert (signal.expected_seconds, signal.kickoffs) == pytest.approx((21.0, 0.5))
     assert (barrier.expected_seconds, barrier.kickoffs) == pytest.approx((8.0, 0.75))
     assert left.kickoffs == pytest.approx(0.75)
+
+
+@pytest.mark.parametrize(("tags", "expected"), [
+    # 自転車の札の無い歩道も、歩道橋も道路網に入る（走れるかは探索が決める）。
+    ({"highway": "footway"}, True),
+    ({"highway": "footway", "bridge": "yes", "layer": "1"}, True),
+    ({"highway": "pedestrian", "area": " No "}, True),
+    ({"highway": "pedestrian", "area": "no	"}, False),
+    # 道でないもの: 工事中の道・面で描いた広場・建物の中の通路・種別の無い線。
+    ({"highway": "construction"}, False),
+    ({"highway": "pedestrian", "area": "yes"}, False),
+    ({"highway": "footway", "indoor": "yes"}, False),
+    ({"building": "yes"}, False),
+])
+@pytest.mark.asyncio(loop_scope="module")
+async def test_every_way_but_non_roads_enters_the_network_alike_in_python_and_sql(road_graph_engine, tags, expected):
+    """取込が頂点を採る道（Python）と、派生が区間にする道（SQL）が食い違うと、区間の端のノードが無くなる。"""
+    async with road_graph_engine.connect() as conn:
+        in_sql = (await conn.execute(text(f"SELECT {traffic.route_network_way_sql('CAST(:tags AS jsonb)')}"),
+                                     {"tags": json.dumps(tags)})).scalar_one()
+
+    assert (traffic.is_route_network_way(tags), in_sql) == (expected, expected)

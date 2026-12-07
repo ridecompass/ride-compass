@@ -152,7 +152,7 @@
 - **費用を述べる文**: 費用の式と難所が何を数えるかを利用者に言う名詞句（`domain/ledger_costs.py: COST_WORDING`・
   `domain/ledger_costs.py: PENALTY_WORDING`）と、避け方の倍率が何に掛かるかの名詞句（`domain/road_avoidance.py: AVOIDANCE_MULTIPLIER_WORDING`）は
   式の横に置き、生成物`route-generate-config.json`で配る。式を変えるときは、同じファイルの文を直す。
-- **組み立ての部品**: 走行の模型の入力（転がり抵抗・止まる出来事の待ちと漕ぎ出し・断面。`domain/leg_costs.py: travel_inputs`）と
+- **組み立ての部品**: 走行の模型の入力（転がり抵抗・押して歩く区間・止まる出来事の待ちと漕ぎ出し・断面。`domain/leg_costs.py: travel_inputs`）と
   道のストレスの1kmあたりの重さ（`domain/leg_costs.py: burden_weights`）は、材料の列（材料id→区間の列）から組む関数で、探索の合成と
   地図のレンズ（[レンズ・フィーチャー値配信](dynamic-way-values.md)「費用の軸のレンズ」）が同じものを呼ぶ。代償の秒は軸ごとの内訳
   （`domain/ledger_costs.py: LedgerCosts.penalty_by_axis`）を持ち、その和が区間の代償の秒（`LedgerCosts.penalty_seconds`）になる。
@@ -176,7 +176,7 @@
 
 ## 管理DBの定義（道の区分・費用の軸）
 
-道の分け方と区分（条件）・地図の線の層・転がり抵抗の較正値の割り当て・道路タブに出す分け方と区分ごとの既定は、管理DBの表
+道の分け方と区分（条件）・地図の線の層・転がり抵抗の較正値の割り当て・押して歩く区分・道路タブに出す分け方と区分ごとの既定は、管理DBの表
 （`infrastructure/road_class_models.py`）が、費用の軸は上の表`cost_axis_definitions`が正本で、コードは写しも既定も持たない。
 
 - **形の良し悪しは表の制約だけが決める**（[設計原則](../../architecture/design-principles.md)構造仕様15）。鍵の綴り・参照先の実在・
@@ -261,7 +261,7 @@
 
 | エイリアス | 元データ | ここから生える材料 |
 |---|---|---|
-| `w` | 生の道（`source_features`の`source='osm_way'`のうち道路網に入れる道［`domain/traffic.py: ROUTE_NETWORK_WAYS`］を、よく引くタグを列へ出した副問い合わせ。`infrastructure/source_models.py: ways_source_sql`） | `surface`・`lit`・`maxspeed_kmh`・`bridge`・`smoothness`等 |
+| `w` | 生の道（`source_features`の`source='osm_way'`のうち道路網に入れる道［`domain/traffic.py: route_network_way_sql`］を、よく引くタグを列へ出した副問い合わせ。`infrastructure/source_models.py: ways_source_sql`） | `surface`・`lit`・`maxspeed_kmh`・`bridge`・`smoothness`等 |
 | `re` | 区間の行（`road_edges`） | `highway`・距離（密度の分母） |
 | `em` | 区間に付く値（主キーが区間の鍵の派生の表） | 標高・件数の密度・区間単位の土地被覆 |
 | `wm` | 道1本に付く値（主キーが道の鍵の派生の表） | way単位の土地被覆・道の曲がり具合等 |

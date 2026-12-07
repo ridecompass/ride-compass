@@ -17,6 +17,7 @@ import pytest_asyncio
 from app.domain.tuning import BASE_CRR_ID
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.material_catalog import MATERIAL_CATALOG
+from app.domain.material_sql import reads_way_only
 from app.domain.road_classes import (
     EMPTY_ROAD_CLASSES,
     AvoidanceClassification,
@@ -32,7 +33,8 @@ from tests.road_class_fixture import classification, fact_is, map_layer, road_cl
 pytestmark = pytest.mark.asyncio(loop_scope="module")
 
 PATH = "/api/admin/road-classes"
-FACT_A, FACT_B = list(MATERIAL_CATALOG)[:2]
+#: 区分の条件の事実。車道に付く区分の条件は道のタグから読む事実だけを読むので、そこから選ぶ。
+FACT_A, FACT_B = [m for m, spec in MATERIAL_CATALOG.items() if spec.value_sql is not None and reads_way_only(spec.value_sql)][:2]
 
 #: 子の行（区分・条件・項・除外の上書き）を持つ表にも行がある全体。
 DEFINITIONS = road_classes(
@@ -40,6 +42,8 @@ DEFINITIONS = road_classes(
     map_layers={"surface": map_layer().model_copy(update={"group_key": MAP_LAYER_CATEGORIES[0].key})},
     rolling_resistance_classification="surface",
     rolling_resistance_classes={"surface": {"paved": BASE_CRR_ID}},
+    walking_classes={"surface": ["unpaved"]},
+    attached_classes={"surface": ["paved"]},
     avoidance_classifications={
         "surface": AvoidanceClassification(
             # 既定は「通る」のほかのどの段にも置ける（好む側も）。
