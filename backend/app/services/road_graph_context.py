@@ -25,6 +25,7 @@ from app.domain.route import (
 from app.domain.routing import (
     TurnExpandedTree,
     build_turn_expanded_tree,
+    cost_lower_bounds_to,
     turn_expanded_shortest_path,
 )
 from app.domain.route_search import (
@@ -93,6 +94,9 @@ class RoadGraphContext:
     # 1回の生成で固定のため、向かう先と倍率（費用で探すか所要時間で探すか）ごとに初回だけ計算し、区間の探索・最速の経路・
     # 全候補の帰りの探索で共有する。
     heuristics: dict[tuple[int, float], np.ndarray] = field(default_factory=dict)
+    # 最後に求めたレグの費用の下界（`cost_lower_bound_to`。求めたレグ・向かうノード番号・各Nodeからの下界[秒]）。全候補の帰りの
+    # 探索が同じレグで同じ終点へ向かうので、レグか終点が替わったときだけ求め直す。
+    leg_lower_bound: tuple[LegCostArrays, int, np.ndarray] | None = None
     # 評価（`road_graph_candidates.py: evaluate_routes`と候補単位へのまとめ）の段ごとの所要時間（段の名前→ミリ秒、
     # 候補をまたいだ和）。生成器が評価の時間と一緒にログの行へ出す。
     evaluate_steps_ms: dict[str, int] = field(default_factory=dict)
@@ -326,6 +330,19 @@ def heuristic_to(context: RoadGraphContext, node: int) -> np.ndarray:
     return heuristic
 
 
+def cost_lower_bound_to(context: RoadGraphContext, leg_index: int, node: int) -> np.ndarray:
+    """`leg_index`番のレグの費用で`node`へ向かうA*のヒューリスティック（`domain/routing.py: cost_lower_bounds_to`）。
+    直線距離からの下界（`heuristic_to`）より締まるが、道路網を1回たどるので、同じレグで同じ所へ何度も探すときに使う。"""
+    leg = context.legs[leg_index]
+    cached = context.leg_lower_bound
+    if cached is not None and cached[0] is leg and cached[1] == node:
+        return cached[2]
+    lazy_graph = context.lazy_graph
+    bound = cost_lower_bounds_to(lazy_graph.edge_from, lazy_graph.edge_to, leg.cost_bins_lazy, lazy_graph.node_count, node)
+    context.leg_lower_bound = (leg, node, bound)
+    return bound
+
+
 _NO_TURNS = np.zeros(0, dtype=np.int64)
 
 
@@ -418,12 +435,17 @@ class LegSearch:
             edge_seconds=self.edge_seconds, bin_seconds=self.bin_seconds, transition_cost=self.transition_cost,
         )
 
-    def shortest_path(self, context: RoadGraphContext, goal_node: int) -> list[int] | None:
-        """走り出す区間から`goal_node`までのA*の経路（`turn_expanded_shortest_path`）。前向きの入力だけが使える。"""
+    def shortest_path(
+        self, context: RoadGraphContext, goal_node: int, heuristic: np.ndarray | None = None,
+    ) -> list[int] | None:
+        """走り出す区間から`goal_node`までのA*の経路（`turn_expanded_shortest_path`）。前向きの入力だけが使える。
+        見込み`heuristic`はこの入力の費用の下界で、無ければ直線距離からの下界（`heuristic_to`）を使う。"""
         if self.reverse:
             raise ValueError("shortest_path needs a forward LegSearch")
+        if heuristic is None:
+            heuristic = heuristic_to(context, goal_node)
         return turn_expanded_shortest_path(
-            context.turn_structure, self.edge_cost, heuristic_to(context, goal_node), self.start_states, goal_node,
+            context.turn_structure, self.edge_cost, heuristic, self.start_states, goal_node,
             self.edge_seconds, self.bin_seconds, transition_cost=self.transition_cost,
         )
 

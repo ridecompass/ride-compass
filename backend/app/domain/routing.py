@@ -549,3 +549,48 @@ def turn_expanded_shortest_path(
     if goal_state < 0:
         return None
     return walk_from_source(predecessor, goal_state)
+
+
+def cost_lower_bounds_to(
+    edge_from: np.ndarray, edge_to: np.ndarray, edge_cost: np.ndarray, node_count: int, goal_node_index: int,
+) -> np.ndarray:
+    """Nodeごとの`goal_node_index`までの費用の下界（秒）。到達できないNodeはinf。
+
+    `edge_cost`（1次元か`(時刻ビン, 区間)`）の区間ごとのビンの最小を重みにし、曲がる所の費用と禁止を除いた道路網で、
+    終点から後ろ向きにNodeのDijkstraを回す。遷移の費用は0以上で、禁止を除くと通れる経路が増えるだけなので、どの時刻に
+    通っても真の費用を上回らない。さらに区間`u→v`について下界(u) ≤ 区間の最小の費用＋下界(v)が成り立つ（一貫する）ので、
+    `turn_expanded_shortest_path`の`node_heuristic`に渡すと、状態を開き直さない探索のままで最小の経路を返す。
+    """
+    # 探索と同じ丸めの費用から作る——丸める前の値で作ると、丸めで下がった区間の分だけ下界が探索の費用を超えうる。
+    cheapest = np.asarray(edge_cost, dtype=EDGE_VALUE_DTYPE)
+    if cheapest.ndim == 2:
+        cheapest = cheapest.min(axis=0)
+    order = np.argsort(edge_to, kind="stable")
+    indptr = np.zeros(node_count + 1, dtype=np.int64)
+    np.cumsum(np.bincount(edge_to, minlength=node_count), out=indptr[1:])
+    return _backward_node_dijkstra(
+        indptr, kernel_array(edge_from[order], np.int64), kernel_array(cheapest[order], np.float64), int(goal_node_index),
+    )
+
+
+@njit(cache=True, nogil=True)
+def _backward_node_dijkstra(indptr: np.ndarray, tail: np.ndarray, weight: np.ndarray, goal: int) -> np.ndarray:
+    """終点`goal`から入ってくる区間（Nodeごとに`indptr`の範囲、始点`tail`・重み`weight`）を逆にたどるDijkstra。"""
+    best = np.full(indptr.shape[0] - 1, np.inf)
+    best[goal] = 0.0
+    heap = empty_heap(HEAP_INITIAL_SLACK, False)
+    heap, size = heap_push(heap, 0, 0.0, goal)
+    while size > 0:
+        g, node, size = heap_pop(heap, size)
+        if g > best[node]:
+            continue
+        for entry in range(indptr[node], indptr[node + 1]):
+            cost = weight[entry]
+            if not np.isfinite(cost):
+                continue
+            nxt = tail[entry]
+            next_g = g + cost
+            if next_g < best[nxt]:
+                best[nxt] = next_g
+                heap, size = heap_push(heap, size, next_g, nxt)
+    return best

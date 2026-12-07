@@ -6,7 +6,7 @@ from app.domain.stopwatch import elapsed_ms, start_timer
 from app.domain.errors import SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.geo import LatLon
 from app.domain.graph import parse_edge_id
-from app.domain.region import BoundingBox, tiles_covering_bbox
+from app.domain.region import BoundingBox, SearchDisc, tiles_covering_bbox
 from app.domain.attributes import CategoricalColumn
 from app.domain.cost_axes import Burden
 from app.domain.leg_costs import burden_fills
@@ -17,7 +17,9 @@ from app.domain.road_network import (
     bbox_covering_edges,
     network_material_column,
     road_class_columns,
-    slice_network,
+    rows_in_bounds,
+    rows_in_disc,
+    slice_rows,
 )
 from app.domain.model_settings import ModelSettings, current_model_settings
 from app.domain.route_search import DETOUR_RATIO_SHARING_ZOOM
@@ -113,11 +115,9 @@ def warm_road_network() -> None:
     network_burden_fills(road_network_store.current(), current_model_settings())
 
 
-def _slice(network: RoadNetwork, bbox: BoundingBox, road_classes: RoadClassDefinitions) -> RoadSlice:
-    return slice_network(
-        network, network_classes(network, road_classes),
-        bbox.min_longitude, bbox.min_latitude, bbox.max_longitude, bbox.max_latitude,
-    )
+def _slice(network: RoadNetwork, bbox: BoundingBox, disc: SearchDisc | None, road_classes: RoadClassDefinitions) -> RoadSlice:
+    rows = rows_in_bounds(network, bbox) if disc is None else rows_in_disc(network, disc)
+    return slice_rows(network, network_classes(network, road_classes), rows)
 
 
 class GraphService:
@@ -139,16 +139,18 @@ class GraphService:
         self._memory.release(self._reserved)
         self._reserved = 0
 
-    async def get_search_slice(self, bbox: BoundingBox, road_classes: RoadClassDefinitions) -> tuple[RoadSlice, TileSet]:
+    async def get_search_slice(
+        self, bbox: BoundingBox, disc: SearchDisc | None, road_classes: RoadClassDefinitions,
+    ) -> tuple[RoadSlice, TileSet]:
         """探索範囲の区間を、区分`road_classes`の列とともに返す。返したら、その区間の数に比例する生成のメモリを`release_search_memory`まで取っておく。
 
-        切り出すのはbboxそのもの。あわせて返すbboxを覆うz12タイルの集合は、近い範囲をまとめて
+        切り出すのは、円`disc`があれば円（`bbox`はその円に外接する矩形を渡す）、無ければbboxそのもの。あわせて返すbboxを覆うz12タイルの集合は、近い範囲をまとめて
         指す鍵として使う（学習した迂回率の鍵）。
         """
         started = start_timer()
         tiles = tiles_covering_bbox(bbox, DETOUR_RATIO_SHARING_ZOOM)
         # 全区間を走査するので、イベントループの外で切り出す。
-        road = await asyncio.to_thread(_slice, self._network, bbox, road_classes)
+        road = await asyncio.to_thread(_slice, self._network, bbox, disc, road_classes)
         try:
             self._reserved += self._memory.reserve(road.edge_count)
         except (SearchAreaTooLargeError, SearchMemoryBusyError) as exc:

@@ -30,6 +30,7 @@ from app.domain.time_zone import as_series_time
 from app.domain.model_settings import ModelSettings
 from app.domain.tuning import SNAP_CORRECTION_ID
 from app.domain.errors import RoutingError
+from app.domain.attributes import EdgeMaterialColumns
 from app.domain.search_materials import ColumnsOrEmpty, SearchMaterials, build_search_materials
 from app.domain.timed_regulations import TimedRegulations
 from app.domain.hard_filters import compute_routable_nodes, compute_search_exclusion
@@ -43,7 +44,7 @@ from app.domain.geo import (
     bearing_between_array,
     compass_degrees,
 )
-from app.domain.region import BoundingBox
+from app.domain.region import BoundingBox, SearchDisc
 from app.domain.road_network import MaterialFills, RoadSlice, material_arrays_of
 from app.domain.route import (
     Coordinates,
@@ -98,6 +99,7 @@ from app.services.road_graph_context import (
     backward_search,
     forward_search,
     path_km,
+    cost_lower_bound_to,
     lazy_index_of,
     last_step,
     LastStep,
@@ -116,12 +118,6 @@ _BBOX_MARGIN_RATIO = 0.3
 _BBOX_MARGIN_MIN_KM = 2.0
 
 logger = logging.getLogger("ridecompass.graph")
-
-
-def _search_materials(road: RoadSlice, steps_ms: dict[str, int], cost_material_ids: tuple[str, ...],
-                      settings: ModelSettings) -> SearchMaterials:
-    """切り出した区間の材料から探索の材料の表を組む。段ごとの時間を`steps_ms`へ足す。"""
-    return build_search_materials(material_arrays_of(road, settings.tuning), steps_ms, cost_material_ids, settings.road_classes)
 
 
 @dataclass
@@ -203,9 +199,10 @@ class RoadGraphEngine:
         return self._settings
 
     async def _build_search_graph(
-        self, bbox: BoundingBox, origin: Coordinates, now: datetime, first_point: Coordinates | None, radius_km: float,
+        self, bbox: BoundingBox, disc: SearchDisc | None, origin: Coordinates, now: datetime, first_point: Coordinates | None,
+        radius_km: float,
     ) -> _SearchGraph | None:
-        """bboxに対する探索用グラフ（lazy_graph）＋bbox全体ぶんのコスト配列を構築する。
+        """bboxに対する探索用グラフ（lazy_graph）＋bbox全体ぶんのコスト配列を構築する。円`disc`があれば、区間はその円で切り出す。
         風の時別予報が無いときの風（出発時点の値）は`origin`（起点）の地点で決める。時別予報は`bbox`を覆う格子点ごとに引く。
         準備の往路の交通規制は、`first_point`（最初の置いた点。無ければ`radius_km`の先）へ着く見込みまでの時間帯で判定する。
 
@@ -214,7 +211,7 @@ class RoadGraphEngine:
         そのまま渡すだけにする。
         """
         stage_started = start_timer()
-        road, tile_set = await self._graph_service.get_search_slice(bbox, self._settings.road_classes)
+        road, tile_set = await self._graph_service.get_search_slice(bbox, disc, self._settings.road_classes)
         slice_ms = elapsed_ms(stage_started)
         if road.edge_count == 0:
             return None
@@ -226,8 +223,14 @@ class RoadGraphEngine:
 
         materials_started = start_timer()
         materials_steps_ms: dict[str, int] = {}
-        materials = await asyncio.to_thread(_search_materials, road, materials_steps_ms,
-                                               burden_material_ids(self._cost_axes), self._settings)
+        cost_material_ids = burden_material_ids(self._cost_axes)
+
+        def search_materials() -> tuple[EdgeMaterialColumns, SearchMaterials]:
+            # 切り出した区間の材料は、探索の材料の表と時刻で変わる交通規制の両方が読む（列の切り出しを1回で済ませる）。
+            arrays = material_arrays_of(road, self._settings.tuning)
+            return arrays, build_search_materials(arrays, materials_steps_ms, cost_material_ids, self._settings.road_classes)
+
+        material_arrays, materials = await asyncio.to_thread(search_materials)
         materials_ms = elapsed_ms(materials_started)
         # 通過予定時刻の基準（出発時刻）。
         start = as_series_time(now)
@@ -245,7 +248,7 @@ class RoadGraphEngine:
             search_masks = compute_search_exclusion(materials, self._road_avoidance, self._avoidance_multipliers)
             regulations = TimedRegulations(
                 road.network, road.rows,
-                ColumnsOrEmpty(material_arrays_of(road, self._settings.tuning).columns, road.edge_count, self._settings.road_classes),
+                ColumnsOrEmpty(material_arrays.columns, road.edge_count, self._settings.road_classes),
                 search_masks, self._settings.road_classes, self._road_avoidance, self._avoidance_multipliers)
             composer = LegCostComposer(
                 materials, search_masks,
@@ -352,8 +355,10 @@ class RoadGraphEngine:
         # nowは出発時刻。区間ごとの通過時刻（風・昼夜）はここからの経過で決まる。
         margin_km = max(_BBOX_MARGIN_MIN_KM, radius_km * _BBOX_MARGIN_RATIO)
         bbox = self._graph_service.bbox_covering([origin, *points], covering_edge_ids, radius_km + margin_km)
+        # 置いた点も範囲に入れる区間も無ければ、届く先は出発地からどの方位にも同じ半径なので、矩形の隅を切り出さない。
+        disc = SearchDisc(origin, radius_km + margin_km) if not points and not covering_edge_ids else None
 
-        search = await self._build_search_graph(bbox, origin, now, points[0] if points else None, radius_km)
+        search = await self._build_search_graph(bbox, disc, origin, now, points[0] if points else None, radius_km)
         if search is None:
             return None
         node_index, accessible, passable, statics, turn_structure = await self._build_search_structures(search)
@@ -644,7 +649,7 @@ class RoadGraphEngine:
             lambda: forward_search(
                 context, leg_index + 1, data.node, last_step([*fixed.segments, data.outbound_edge_indices]),
                 traveled=penalized_columns,
-            ).shortest_path(context, fixed.end_node)
+            ).shortest_path(context, fixed.end_node, cost_lower_bound_to(context, leg_index + 1, fixed.end_node))
         )
         trace_wall_ms = elapsed_ms(trace_started)
         if return_edge_index_list is None:

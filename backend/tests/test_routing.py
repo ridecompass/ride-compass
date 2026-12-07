@@ -442,3 +442,60 @@ def test_shortest_path_stays_exact_while_the_queue_grows():
         edge_seconds=np.ones(structure.state_count), transition_cost=structure.turn_seconds
     )
     assert path == [states["OH"], states["HL0"], states["L0G"]]
+
+
+# --- cost_lower_bounds_to ---
+
+
+@given(seed=st.integers(0, 2**32 - 1))
+def test_lower_bound_never_exceeds_the_cost_from_any_node_whichever_time_bin_it_rides(seed):
+    """どの区間の費用（時刻ビンで変わる・通れない区間）とターンの待ちでも、Nodeごとの下界は、そのNodeから出て終点へ着く
+    探索の費用を超えない。超えると、帰りの探索がその見込みで安い経路を後回しにし、最小でない帰りを返す。"""
+    rng = np.random.default_rng(seed)
+    lazy, statics, structure = build_all(make_grid(5), TURN_SPEC)
+    states = structure.state_count
+    cost = rng.uniform(0.0, 50.0, (2, states))
+    cost[rng.random((2, states)) < 0.1] = np.inf
+    goal = lazy.node_id_to_index["n4_4"]
+
+    bound = routing.cost_lower_bounds_to(lazy.graph.edge_from, lazy.graph.edge_to, cost, lazy.node_count, goal)
+
+    searched = {
+        node_id: routing.build_turn_expanded_tree(
+            structure, cost, statics.edge_length_m, out_states(lazy, node_id), lazy.node_count,
+            edge_seconds=np.full((2, states), 20.0), bin_seconds=60.0, transition_cost=structure.turn_seconds,
+        ).node_cost[goal]
+        for node_id, node_index in lazy.node_id_to_index.items() if node_index != goal
+    }
+    assert bound[goal] == 0.0
+    over = {node_id: cost for node_id, cost in searched.items() if bound[lazy.node_id_to_index[node_id]] > cost * (1 + 1e-12)}
+    assert over == {}
+
+
+@given(seed=st.integers(0, 2**32 - 1))
+def test_a_search_guided_by_the_lower_bound_returns_a_cheapest_path(seed):
+    """下界を見込みにした2点間探索は、状態を開き直さないまま、一対全の木と同じ最小の費用の経路を返す（見込みが一貫する）。
+    一貫しない見込みでは、先に閉じた状態へ後から安く着いても直さず、高い帰りを返す。"""
+    rng = np.random.default_rng(seed)
+    lazy, statics, structure = build_all(make_grid(5), TURN_SPEC)
+    states = structure.state_count
+    cost = rng.uniform(0.0, 50.0, states)
+    cost[rng.random(states) < 0.1] = np.inf
+    transition_cost = structure.turn_seconds + rng.uniform(0.0, 30.0, len(structure.turn_seconds))
+    seeds = out_states(lazy, "n0_0")
+    goal = lazy.node_id_to_index["n4_4"]
+
+    bound = routing.cost_lower_bounds_to(lazy.graph.edge_from, lazy.graph.edge_to, cost, lazy.node_count, goal)
+    path = routing.turn_expanded_shortest_path(
+        structure, cost, bound, seeds, goal, edge_seconds=np.ones(states), transition_cost=transition_cost,
+    )
+    tree = routing.build_turn_expanded_tree(
+        structure, cost, statics.edge_length_m, seeds, lazy.node_count,
+        edge_seconds=np.ones(states), transition_cost=transition_cost,
+    )
+
+    if not np.isfinite(tree.node_cost[goal]):
+        assert path is None
+        return
+    path_cost = cost[path].sum() + transition_cost[structure.transitions_between(path[:-1], path[1:])].sum()
+    assert path_cost == pytest.approx(tree.node_cost[goal])

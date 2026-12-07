@@ -9,6 +9,8 @@ from enum import IntEnum
 from itertools import product
 
 import numpy as np
+from numba import njit
+from numba.extending import register_jitable
 
 from app.domain.geo import turn_deg
 from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, CsrGraphStructure, LazyRoadGraph, range_positions
@@ -136,15 +138,6 @@ class TurnKind(IntEnum):
     UTURN = 3
 
 
-def _turn_kinds(delta: np.ndarray, is_uturn: np.ndarray, branch: np.ndarray, spec: TurnCostSpec) -> np.ndarray:
-    """遷移ごとの曲がりの種類（待ちの分け方）。分かれ道でない点を通る遷移は直進。分かれ道では、方位差`delta`が
-    直進とみなす幅の内なら直進、外なら符号で左右を分ける（負＝反時計回り＝左折）。始点へ戻る遷移はUターン。"""
-    turning = np.where(delta < 0, TurnKind.LEFT, TurnKind.RIGHT)
-    kinds = np.where(np.abs(delta) <= spec.straight_max_deg, TurnKind.STRAIGHT, turning)
-    kinds = np.where(branch, kinds, TurnKind.STRAIGHT)
-    return np.where(is_uturn, TurnKind.UTURN, kinds).astype(np.int8)
-
-
 def build_turn_expanded_structure(
     csr: CsrGraphStructure,
     lazy_graph: LazyRoadGraph,
@@ -180,56 +173,88 @@ def build_turn_expanded_structure(
     黙って作る（例外もログも出ない）。
     """
     state_count = len(lazy_graph.edge_rows)
-    edge_from = lazy_graph.edge_from
-    edge_to = lazy_graph.edge_to
-
-    indptr64 = csr.indptr.astype(np.int64)
-    out_start = indptr64[edge_to]
-    out_count = indptr64[edge_to + 1] - out_start
-    total = int(out_count.sum())
-    new_indptr = np.zeros(state_count + 1, dtype=np.int64)
-    np.cumsum(out_count, out=new_indptr[1:])
-
-    source = np.repeat(np.arange(state_count, dtype=np.int64), out_count)
-    entry_index = np.repeat(out_start, out_count) + (
-        np.arange(total, dtype=np.int64) - np.repeat(new_indptr[:state_count], out_count)
-    )
-    target_state = csr.entry_edge_index[entry_index].astype(np.int64)
-    is_uturn = csr.indices[entry_index].astype(np.int64) == edge_from[source]
-    delta = turn_deg(end_bearing_deg[source], start_bearing_deg[target_state])
-    branch = node_branch_count[edge_to[source]] >= INTERSECTION_DEGREE_THRESHOLD
-    wait_kind = _turn_kinds(delta, is_uturn, branch, spec)
-
-    via_node = edge_to[source]
-    target_node_rank = node_rank[via_node]
-    # 交差点の事実（地図だけで決まる）と、通り方の事実（入る区間で決まる）。
-    place = np.asarray(node_signal_place)[via_node]
-    signal = place >= 0
-    large = target_node_rank >= MAJOR_CROSSING_MIN_RANK
-    below = branch & ~is_uturn & (target_node_rank > edge_rank[source])
-    # 同じ信号の交差点の中を進む遷移: 入る区間の始点も同じ信号の交差点の分かれ道。
-    from_node = edge_from[source]
-    in_place = (signal & (np.asarray(node_signal_place)[from_node] == place)
-                & (node_branch_count[from_node] >= INTERSECTION_DEGREE_THRESHOLD))
-    group = np.ravel_multi_index(
-        (np.where(signal, _SIGNAL_KEYS.index("signal"), _SIGNAL_KEYS.index("unsignalized")),
-         np.where(large, _SIZE_KEYS.index("large"), _SIZE_KEYS.index("small")),
-         np.where(below, _STANDING_KEYS.index("yield"), _STANDING_KEYS.index("priority"))),
-        _GROUP_SHAPE)
-    group = np.where(in_place, _INSIDE, group)
-    # 遷移の時間と漕ぎ出しは、曲がり方（`TurnKind`）× 事実の組の表から引く——遷移の数（探索の範囲で約200万）の配列を
-    # 組み直さない。
+    edge_from = np.asarray(lazy_graph.edge_from, dtype=np.int64)
+    edge_to = np.asarray(lazy_graph.edge_to, dtype=np.int64)
+    indptr = np.empty(state_count + 1, dtype=np.int64)
+    indptr[0] = 0
+    out_start = np.asarray(csr.indptr, dtype=np.int64)
+    np.cumsum(out_start[edge_to + 1] - out_start[edge_to], out=indptr[1:])
+    total = int(indptr[-1])
+    target_state = np.empty(total, dtype=SEARCH_INDEX_DTYPE)
+    turn_seconds = np.empty(total, dtype=EDGE_VALUE_DTYPE)
+    turn_kickoffs = np.empty(total, dtype=EDGE_VALUE_DTYPE)
+    turn_kind = np.empty(total, dtype=np.int8)
     seconds_table, kickoffs_table = _turn_tables(spec)
-    code = (wait_kind + len(TurnKind) * group).astype(np.intp)
-
+    _expand_turns(
+        out_start, np.asarray(csr.indices, dtype=np.int64), np.asarray(csr.entry_edge_index, dtype=np.int64),
+        edge_from, edge_to,
+        np.asarray(start_bearing_deg, dtype=np.float64), np.asarray(end_bearing_deg, dtype=np.float64),
+        np.asarray(edge_rank, dtype=np.int64), np.asarray(node_signal_place, dtype=np.int64),
+        np.asarray(node_rank, dtype=np.int64), np.asarray(node_branch_count, dtype=np.int64),
+        float(spec.straight_max_deg), INTERSECTION_DEGREE_THRESHOLD, MAJOR_CROSSING_MIN_RANK,
+        _GROUP_OF_FACTS, _INSIDE, seconds_table, kickoffs_table,
+        indptr, target_state, turn_seconds, turn_kickoffs, turn_kind,
+    )
     return TurnExpandedStructure(
-        state_count=state_count, indptr=new_indptr.astype(SEARCH_INDEX_DTYPE),
-        target_state=target_state.astype(SEARCH_INDEX_DTYPE),
-        turn_seconds=seconds_table[code], turn_kickoffs=kickoffs_table[code],
-        turn_kind=_guided_turn_kinds(wait_kind, delta, is_uturn, branch, source, state_count),
-        edge_from=edge_from, edge_to=edge_to,
+        state_count=state_count, indptr=indptr.astype(SEARCH_INDEX_DTYPE), target_state=target_state,
+        turn_seconds=turn_seconds, turn_kickoffs=turn_kickoffs, turn_kind=turn_kind,
+        edge_from=lazy_graph.edge_from, edge_to=lazy_graph.edge_to,
         start_bearing_deg=start_bearing_deg, end_bearing_deg=end_bearing_deg,
     )
+
+
+_turn_deg = register_jitable(turn_deg)
+_STRAIGHT, _LEFT, _RIGHT, _UTURN = (int(kind) for kind in (TurnKind.STRAIGHT, TurnKind.LEFT, TurnKind.RIGHT, TurnKind.UTURN))
+_KIND_COUNT = len(TurnKind)
+
+
+@njit(cache=True)
+def _expand_turns(
+    out_start, out_node, out_state, edge_from, edge_to, start_bearing_deg, end_bearing_deg, edge_rank,
+    node_signal_place, node_rank, node_branch_count, straight_max_deg, branch_threshold, major_rank,
+    group_of_facts, inside, seconds_table, kickoffs_table,
+    indptr, target_state, turn_seconds, turn_kickoffs, turn_kind,
+):
+    """状態ごとに、終点から出る区間への遷移の行き先・時間・漕ぎ出し・案内する曲がりを1回の走査で書く
+    （引数の意味は`build_turn_expanded_structure`）。
+
+    待ちの分け方: 始点へ戻る遷移はUターン、分かれ道でない点を通る遷移は直進、分かれ道では方位差が直進とみなす幅の内なら
+    直進、外なら符号で左右（負＝反時計回り＝左折）。案内する曲がりは、待ちの分け方が直進でも、同じ状態からよりまっすぐに
+    近い道へ進める遷移（浅いY字で道なりでない方へ入る所）を方位差の符号で左右にする。方位差が決まらない（NaN）遷移は、
+    比べがすべて偽になる向きで右へ倒し、よりまっすぐな道の比べでは状態のすべての遷移を道なりとみなす。
+    """
+    for state in range(len(edge_to)):
+        via, before = edge_to[state], edge_from[state]
+        first, count, position = out_start[via], out_start[via + 1] - out_start[via], indptr[state]
+        branch = node_branch_count[via] >= branch_threshold
+        place = node_signal_place[via]
+        signal = place >= 0
+        large = node_rank[via] >= major_rank
+        # 同じ信号の交差点の中を進む遷移: 入る区間の始点も同じ信号の交差点の分かれ道。
+        in_place = signal and node_signal_place[before] == place and node_branch_count[before] >= branch_threshold
+        straightest = np.inf
+        for k in range(count):
+            if out_node[first + k] != before:
+                gap = abs(_turn_deg(end_bearing_deg[state], start_bearing_deg[out_state[first + k]]))
+                straightest = np.nan if np.isnan(gap) or np.isnan(straightest) else min(straightest, gap)
+        for k in range(count):
+            target = out_state[first + k]
+            uturn = out_node[first + k] == before
+            delta = _turn_deg(end_bearing_deg[state], start_bearing_deg[target])
+            side = _LEFT if delta < 0 else _RIGHT
+            if uturn:
+                kind = _UTURN
+            elif not branch or abs(delta) <= straight_max_deg:
+                kind = _STRAIGHT
+            else:
+                kind = side
+            below = branch and not uturn and node_rank[via] > edge_rank[state]
+            group = inside if in_place else group_of_facts[int(signal), int(large), int(below)]
+            code = kind + _KIND_COUNT * group
+            target_state[position + k] = target
+            turn_seconds[position + k] = seconds_table[code]
+            turn_kickoffs[position + k] = kickoffs_table[code]
+            turn_kind[position + k] = side if branch and kind == _STRAIGHT and abs(delta) > straightest else kind
 
 
 #: 実際に時間を失う出来事ではなく、選ばせないための罰の曲がり。秒は探索の重みにだけ足し、予想の所要時間には入れない
@@ -257,6 +282,11 @@ _GROUPS = tuple(product(_SIGNAL_KEYS, _SIZE_KEYS, _STANDING_KEYS))
 #: 組の添字を（信号, 大きさ, 立場）の位置から出す形（`product`と同じく、後ろの鍵ほど速く回る並び）。
 _GROUP_SHAPE = (len(_SIGNAL_KEYS), len(_SIZE_KEYS), len(_STANDING_KEYS))
 _INSIDE = len(_GROUPS)
+#: （信号があるか, 大きな交差点か, 上位の道を渡る・入るか）の真偽を添字にした、組の添字。
+_GROUP_OF_FACTS = np.array([[[np.ravel_multi_index(
+    (_SIGNAL_KEYS.index("signal" if signal else "unsignalized"), _SIZE_KEYS.index("large" if large else "small"),
+     _STANDING_KEYS.index("yield" if below else "priority")), _GROUP_SHAPE)
+    for below in (False, True)] for large in (False, True)] for signal in (False, True)], dtype=np.int64)
 
 
 def _turn_tables(spec: TurnCostSpec) -> tuple[np.ndarray, np.ndarray]:
@@ -285,20 +315,6 @@ def turn_penalties_along(structure: TurnExpandedStructure, entries: Sequence[int
     """経路に沿った遷移ごとの罰の秒（`entries`は`TurnExpandedStructure.entries_along`。遷移が無ければ0）。"""
     penalties = _penalty_table(spec)
     return [0.0 if entry is None else float(penalties[structure.turn_kind[entry]]) for entry in entries]
-
-
-def _guided_turn_kinds(
-    wait_kind: np.ndarray, delta: np.ndarray, is_uturn: np.ndarray, branch: np.ndarray, source: np.ndarray,
-    state_count: int,
-) -> np.ndarray:
-    """遷移ごとの、案内する曲がりの種類。待ちの分け方に加え、分かれ道で直進とみなす幅の内側でも、同じ所から
-    よりまっすぐに近い道へ進める遷移（浅いY字で道なりでない方へ入る所）は、方位差の符号で左右を出す。"""
-    straightest = np.full(state_count, np.inf)
-    np.minimum.at(straightest, source[~is_uturn], np.abs(delta[~is_uturn]))
-    off_straightest = branch & (wait_kind == TurnKind.STRAIGHT) & (np.abs(delta) > straightest[source])
-    return np.where(
-        off_straightest, np.where(delta < 0, TurnKind.LEFT, TurnKind.RIGHT), wait_kind
-    ).astype(np.int8)
 
 
 @dataclass(frozen=True)

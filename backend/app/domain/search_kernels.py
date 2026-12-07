@@ -2,8 +2,9 @@
 import numpy as np
 from app.domain.connectivity import largest_strongly_connected_nodes, nodes_reached_without_retracing
 from app.domain.leg_costs import compile_leg_cost_kernels
+from app.domain.road_network import transposed_rows
 from app.domain.route_diversity import EdgeSetOverlap
-from app.domain.routing import build_turn_expanded_tree, turn_expanded_shortest_path
+from app.domain.routing import build_turn_expanded_tree, cost_lower_bounds_to, turn_expanded_shortest_path
 from app.domain.search_graph import build_lazy_road_graph, build_search_graph_statics
 from app.domain.tree_paths import JunctionPaths, TreePathOverlap, combine_forward_backward_at_nodes
 from app.domain.tuning import TUNING_PARAMETERS_BY_ID, Tuning
@@ -11,7 +12,7 @@ from app.domain.turn_structure import build_turn_expanded_structure, turn_cost
 
 
 def compile_search_kernels() -> None:
-    """探索のJIT（出て戻れるNodeの集まり・来た道を戻らずに行き来できるNode・一対全木・木の繋ぎ目・木の経路どうしの重複率・木を継いだ経路の取り出しと重複率・2点間探索）を、最小の道路網で1回ずつ呼んでコンパイルする。
+    """探索のJIT（出て戻れるNodeの集まり・来た道を戻らずに行き来できるNode・一対全木・木の繋ぎ目・木の経路どうしの重複率・木を継いだ経路の取り出しと重複率・2点間探索・2点間探索の費用の下界・切り出した区間の材料の行列の取り出し）を、最小の道路網で1回ずつ呼んでコンパイルする。
     探索が読む費用を組み立てるJIT（`domain/leg_costs.py: compile_leg_cost_kernels`）も併せて焼く。
 
     `@njit(cache=True)`の結果はJITを定義したファイルの隣の`__pycache__`に残り、別のプロセスはそこから読む。
@@ -50,4 +51,10 @@ def compile_search_kernels() -> None:
     edge_overlap.max_ratio(0)
     turn_expanded_shortest_path(structure, cost, np.zeros(2), origin_states, 0, edge_seconds=cost,
                                 transition_cost=structure.turn_seconds)
+    cost_lower_bounds_to(lazy_graph.edge_from, lazy_graph.edge_to, cost, lazy_graph.node_count, 0)
+    # 道路網の材料の行列は読むだけのメモリマップで、JITは読むだけの配列を別の型として焼く。
+    for dtype in (np.float32, np.int16):
+        matrix = np.zeros((2, 1), dtype=dtype)
+        matrix.setflags(write=False)
+        transposed_rows(matrix, np.array([0]))
     compile_leg_cost_kernels(tuning)

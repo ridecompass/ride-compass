@@ -1,5 +1,6 @@
 import math
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Annotated, TypeVar
 
@@ -140,6 +141,18 @@ def bbox_covering_points(points: Sequence[LatLon], margin_km: float) -> Bounding
         max_longitude=max(p.longitude for p in points) + lon_margin_deg,
     )
 
+
+
+@dataclass(frozen=True)
+class SearchDisc:
+    """中心`center`から半径`radius_km`の円。経度方向の距離は中心の緯度で度へ換算し、`bbox`はこの円に外接する矩形。"""
+
+    center: LatLon
+    radius_km: float
+
+    @property
+    def bbox(self) -> BoundingBox:
+        return bbox_covering_points([self.center], self.radius_km)
 
 
 def _tile_lonlat(x: float, y: float, z: int) -> tuple[float, float]:
