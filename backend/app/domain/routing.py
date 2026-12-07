@@ -561,52 +561,25 @@ def cost_lower_bounds_to(
     通っても真の費用を上回らない。さらに区間`u→v`について下界(u) ≤ 区間の最小の費用＋下界(v)が成り立つ（一貫する）ので、
     `turn_expanded_shortest_path`の`node_heuristic`に渡すと、状態を開き直さない探索のままで最小の経路を返す。
     """
-    return _relaxed_node_dijkstra(edge_to, edge_from, edge_cost, node_count, goal_node_index)
-
-
-def cost_lower_bounds_from(
-    edge_from: np.ndarray, edge_to: np.ndarray, edge_cost: np.ndarray, node_count: int, start_node_index: int,
-) -> np.ndarray:
-    """Nodeごとの`start_node_index`からの費用の下界（秒）。到達できないNodeはinf。`cost_lower_bounds_to`と同じ道路網を
-    前向きにたどる。"""
-    return _relaxed_node_dijkstra(edge_from, edge_to, edge_cost, node_count, start_node_index)
-
-
-def bounds_through_landmark(to_landmark: np.ndarray, from_landmark: np.ndarray, goal_node_index: int) -> np.ndarray:
-    """Nodeごとの`goal_node_index`までの費用の下界（秒）を、目印のNodeへの下界`to_landmark`と目印からの下界`from_landmark`
-    （`cost_lower_bounds_to`・`cost_lower_bounds_from`で、同じ費用から作ったもの）の三角不等式で求める。
-
-    下界を作る道路網の最短の費用を d とすると、d(n, 目印) ≤ d(n, 行き先) + d(行き先, 目印) と d(目印, 行き先) ≤ d(目印, n) + d(n, 行き先)
-    から、d(n, 行き先) はどちらの差も下回らない。どちらの差も一貫するので、大きい方を`turn_expanded_shortest_path`の
-    `node_heuristic`に渡せる。目印へ着けないNode（inf）は行き先へも着けない（着ければ行き先を経て目印へ着く）。
-    差が求まらないNode（inf同士）は0にする。
-    """
-    with np.errstate(invalid="ignore"):
-        bound = np.maximum(to_landmark - to_landmark[goal_node_index], from_landmark[goal_node_index] - from_landmark)
-    return np.where(np.isnan(bound), 0.0, np.maximum(bound, 0.0))
-
-
-def _relaxed_node_dijkstra(
-    head: np.ndarray, tail: np.ndarray, edge_cost: np.ndarray, node_count: int, source: int,
-) -> np.ndarray:
-    """区間ごとのビンの最小の費用で、`source`から区間を`head`→`tail`の向きにたどるNodeのDijkstra（曲がる所の費用と禁止を除く）。"""
     # 探索と同じ丸めの費用から作る——丸める前の値で作ると、丸めで下がった区間の分だけ下界が探索の費用を超えうる。
     cheapest = np.asarray(edge_cost, dtype=EDGE_VALUE_DTYPE)
     if cheapest.ndim == 2:
         cheapest = cheapest.min(axis=0)
-    order = np.argsort(head, kind="stable")
+    order = np.argsort(edge_to, kind="stable")
     indptr = np.zeros(node_count + 1, dtype=np.int64)
-    np.cumsum(np.bincount(head, minlength=node_count), out=indptr[1:])
-    return _node_dijkstra(indptr, kernel_array(tail[order], np.int64), kernel_array(cheapest[order], np.float64), int(source))
+    np.cumsum(np.bincount(edge_to, minlength=node_count), out=indptr[1:])
+    return _backward_node_dijkstra(
+        indptr, kernel_array(edge_from[order], np.int64), kernel_array(cheapest[order], np.float64), int(goal_node_index),
+    )
 
 
 @njit(cache=True, nogil=True)
-def _node_dijkstra(indptr: np.ndarray, neighbor: np.ndarray, weight: np.ndarray, source: int) -> np.ndarray:
-    """`source`から、Nodeごとの区間（`indptr`の範囲、向かう先`neighbor`・重み`weight`）をたどるDijkstra。"""
+def _backward_node_dijkstra(indptr: np.ndarray, tail: np.ndarray, weight: np.ndarray, goal: int) -> np.ndarray:
+    """終点`goal`から入ってくる区間（Nodeごとに`indptr`の範囲、始点`tail`・重み`weight`）を逆にたどるDijkstra。"""
     best = np.full(indptr.shape[0] - 1, np.inf)
-    best[source] = 0.0
+    best[goal] = 0.0
     heap = empty_heap(HEAP_INITIAL_SLACK, False)
-    heap, size = heap_push(heap, 0, 0.0, source)
+    heap, size = heap_push(heap, 0, 0.0, goal)
     while size > 0:
         g, node, size = heap_pop(heap, size)
         if g > best[node]:
@@ -615,7 +588,7 @@ def _node_dijkstra(indptr: np.ndarray, neighbor: np.ndarray, weight: np.ndarray,
             cost = weight[entry]
             if not np.isfinite(cost):
                 continue
-            nxt = neighbor[entry]
+            nxt = tail[entry]
             next_g = g + cost
             if next_g < best[nxt]:
                 best[nxt] = next_g
