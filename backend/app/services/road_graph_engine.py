@@ -714,25 +714,14 @@ class RoadGraphEngine:
             middle = found
             ridden = [*ridden, *middle]
         penalized_columns = traveled_columns(context, ridden)
-        # 帰りレグ（`select_loop_turnarounds`が合成済み）で探す。中継点1つの帰りは、罰の無い最短が往路を戻る道なので、走った道の
-        # 罰を入れた下界を候補ごとに求める。中継点2つの帰りは往路の上を戻らないので、全候補で同じ罰の無い下界を使い回す。
-        single_bound: np.ndarray | None = None
-        if second_node is None:
-            bound_started = start_timer()
-            single_bound = await asyncio.to_thread(
-                cost_lower_bound_to, context, leg_index + 1, fixed.end_node, start=data.node, traveled=penalized_columns,
-            )
-            add_elapsed_ms(context.trace_steps_ms, "single_bound", bound_started)
+        # 帰りレグ（`select_loop_turnarounds`が合成済み）で探す。
         return_started = start_timer()
         return_edge_index_list = await asyncio.to_thread(
             lambda: forward_search(
                 context, leg_index + 1, data.node if second_node is None else second_node,
                 last_step([*fixed.segments, data.outbound_edge_indices, middle]),
                 traveled=penalized_columns,
-            ).shortest_path(
-                context, fixed.end_node,
-                cost_lower_bound_to(context, leg_index + 1, fixed.end_node) if single_bound is None else single_bound,
-            )
+            ).shortest_path(context, fixed.end_node, cost_lower_bound_to(context, leg_index + 1, fixed.end_node))
         )
         add_elapsed_ms(context.trace_steps_ms, "single_return" if second_node is None else "pair_return", return_started)
         trace_wall_ms = elapsed_ms(trace_started)
