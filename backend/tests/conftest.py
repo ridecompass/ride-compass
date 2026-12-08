@@ -47,13 +47,10 @@ from app.infrastructure.road_graph_repository import (
     create_tables,
 )
 from app.config import settings
-from app.domain.cost_axes import replace_cost_axes
-from app.domain.road_classes import EMPTY_ROAD_CLASSES, replace_road_classes
-from app.domain.route_profiles import EMPTY_ROUTE_PROFILES, replace_route_profiles
 from app.domain.tuning import TUNING_VALUES
 from scripts.schema_gap import collect_gaps
 from tests.admin_auth import ADMIN_PASSWORD, ADMIN_USERNAME
-from tests.cost_axes_fixture import cost_axes
+from tests.standard_definitions import place_standard_definitions
 from tests.tuning_fixture import TUNING
 from tests.database_names import (
     SHARED_TEST_DATABASE,
@@ -234,11 +231,8 @@ def monotonic_clock(_monotonic_clock_for_the_session) -> MonotonicClock:
 
 @pytest.fixture(autouse=True)
 def _standard_definitions():
-    """テストごとに、体力の4軸だけの費用の軸の定義と空の道の区分と0件のひな形を置く（本番は起動で表から読み、無ければ起動
-    しない）。前のテストが差し替えた定義を持ち越さない。"""
-    replace_cost_axes(cost_axes())
-    replace_road_classes(EMPTY_ROAD_CLASSES)
-    replace_route_profiles(EMPTY_ROUTE_PROFILES)
+    """テストごとに、テストが置く宣言を置き直す。前のテストが差し替えた定義を持ち越さない。"""
+    place_standard_definitions()
 
 
 #: テストの較正値（`tests/tuning_fixture.py`）を置く（本番は起動で表から読む）。テストのモジュールの先頭で読む所があるので、

@@ -2,28 +2,15 @@
 
 見るもの: 焼いた後の探索がコンパイルしないことと、生成の経路がPythonから呼ぶJITが焼いたものに限られること。
 """
+import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import numpy as np
 import pytest
 from numba.core import event
-from numba.core.registry import CPUDispatcher
 
 from app.domain import routing, search_kernels
-from app.domain.msm import MsmBlock, MsmGrid
-from tests.weather_forecast import weather_forecast
-from tests.route_world import (
-    BASE_LAT,
-    BASE_LON,
-    CENTER,
-    NO_POINTS,
-    NORTH_EAST,
-    SOUTH_WEST,
-    at,
-    generator_for,
-    grid_network,
-)
 from tests.search_graph_world import build_all, make_grid, out_states
 
 
@@ -65,37 +52,15 @@ def test_searches_compile_nothing_after_baking_whatever_arrays_the_caller_passes
 
 
 @pytest.mark.jit
-async def test_route_generation_calls_from_python_only_the_jit_that_the_image_bakes(monkeypatch, road_network_root):
-    """イメージに焼くのは`compile_search_kernels`がPythonから呼ぶJITだけ。生成の経路がPythonからそれ以外のJIT
-    （探索の中へ展開する部品等）を呼ぶと、コンテナの最初の生成がそのコンパイルを払う。
+def test_route_generation_calls_from_python_only_the_jit_that_the_image_bakes(tmp_path):
+    """イメージに焼くのは`compile_search_kernels`がPythonから呼ぶJITの型だけ。生成の経路がPythonからそれ以外のJIT
+    （探索の中へ展開する部品等）や別の型を呼ぶと、コンテナの最初の生成がそのコンパイルを払う。
 
-    `app`の全モジュールが持つJITの関数を、Pythonからの呼び出しを記録する包みへ差し替えて数える。探索の中から
-    の呼び出しはコンパイル済みの本体どうしで結ばれ、包みを通らない。"""
-    search_kernels.compile_search_kernels()  # 包む前に本体を用意する（包んだ後にコンパイルすると、部品の代わりに包みを読む）
-    network = grid_network()  # 道路網を組むのは派生の作り直しで、生成の経路ではないので、数える前に組む
-    called: set[str] = set()
-
-    def recording(name, dispatcher):
-        def call(*args, **kwargs):
-            called.add(name)
-            return dispatcher(*args, **kwargs)
-        return call
-
-    for module in [m for name, m in sys.modules.items() if name == "app" or name.startswith("app.")]:
-        for attr, value in list(vars(module).items()):
-            if isinstance(value, CPUDispatcher):
-                monkeypatch.setattr(module, attr, recording(value.py_func.__qualname__, value))
+    焼いた型をディスクのキャッシュに置いてから、新しいプロセスで最初の生成を流し（`tests/first_generation_after_baking.py`）、
+    生成が新しく読み込んだ・コンパイルした型が無いことを見る。"""
     search_kernels.compile_search_kernels()
-    baked, called = called, set()
-
-    wind = weather_forecast(datetime(2026, 9, 22), np.full((4, 24), 3.0), lattice=MsmBlock(
-        grid=MsmGrid(lat_min=BASE_LAT, lon_min=BASE_LON, d_lat=0.018, d_lon=0.022, n_lat=2, n_lon=2), row0=0, col0=0, rows=2, cols=2,
-    ))
-    generator = generator_for(road_network_root, network, wind)
-    departure = datetime(2026, 9, 22, 8, tzinfo=timezone(timedelta(hours=9)))
-    assert (await generator.generate_loops(
-            at(CENTER), 4.0, 1.5, points=NO_POINTS, max_routes=3, start_time=departure)).candidates
-    assert (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=departure)).candidates
-
-    assert called and called <= baked
+    result = subprocess.run(
+        [sys.executable, "-m", "tests.first_generation_after_baking", str(tmp_path / "road_network")],
+        cwd=Path(__file__).parent.parent, capture_output=True, text=True, check=True,
+    )
+    assert result.stdout == ""
