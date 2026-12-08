@@ -40,6 +40,7 @@ export function clientTuningValue(config: Pick<ClientConfig, "clientTuning">, id
 const EMPTY_ROAD_CLASSES: RoadClassCatalog = {
   map_layers: [],
   avoidance: { levels: [], sections: [], rows: [] },
+  detail_classes_min_zoom: null,
 };
 
 // 取得できるまでは較正値も区分も無い状態で、呼び出し側は`loaded`で区別する（ビルド時の写しを持たない——持つと、APIが

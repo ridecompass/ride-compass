@@ -28,7 +28,6 @@
     "accident": "accidents",
     "stop_place": "stop_places"
   },
-  "road_surface_all_ways_min_zoom": 14,
   "road_tile_min_zoom": 12,
   "road_tile_max_zoom": 15,
   "dense_point_min_zoom": 15,

@@ -42,6 +42,7 @@ from app.domain.road_features import (
     road_layer_columns,
     road_surface_tile,
     travel_rows,
+    undrawn_edges,
 )
 from app.domain.model_settings import ModelSettings, current_model_settings
 from app.domain.road_class_catalog import RoadClassCatalog, road_class_catalog
@@ -185,10 +186,16 @@ class RegionService:
         )
 
     async def get_regulation_reference_tile(self, layer: RoadTileLayer, z: int, x: int, y: int) -> bytes:
-        """地図の参考の層（警察の台帳の交通規制）のタイル。一時停止と曲がる所の点は、密な点を載せるズーム（`domain/region.py: draws_dense_points`）だけに載せる。"""
+        """地図の参考の層（警察の台帳の交通規制）のタイル。一時停止と曲がる所の点は、密な点を載せるズーム（`domain/region.py: draws_dense_points`）だけに載せる。
+        そのズームの路面タイルが描かない区間（`domain/road_features.py: undrawn_edges`）の規制は載せない（自転車の通行規制の層と同じ道に描く）。"""
 
         async def read_tile(z: int, x: int, y: int, bbox: BoundingBox) -> bytes | None:
             hits, slots = await self._repository.get_reference_regulations(bbox, points=draws_dense_points(z))
+            if hits:
+                network = await asyncio.to_thread(road_network_store.current)
+                undrawn = undrawn_edges(network, z, np.array([hit.osm_way_id for hit in hits]),
+                                        np.array([hit.segment_index for hit in hits]), current_model_settings().road_classes)
+                hits = [hit for hit, left_out in zip(hits, undrawn.tolist(), strict=True) if not left_out]
             keys, shapes, values = reference_features(hits, slots)
             return await self._repository.get_road_feature_tile_mvt(layer.source_layer, z, x, y, bbox, keys, shapes, values)
 

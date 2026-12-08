@@ -6,11 +6,14 @@
 - 表との往復と、応答のどこへ出るか → `test_road_class_admin_routes.py`
 """
 
+import pytest
+
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
 from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES
 from app.domain.road_class_catalog import road_class_catalog
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.map_display import LEGAL_RESTRICTION_LAYER_ID
+from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification, AvoidanceOverride
 from tests.road_class_fixture import classification, fact_is, map_layer, road_classes
 from tests.tuning_fixture import TUNED
@@ -122,3 +125,12 @@ def test_legal_rows_lead_under_the_legal_restriction_heading() -> None:
     assert [row.heading for row in rows] == [*([LEGAL_RESTRICTION_LAYER_ID] * (len(rows) - 1)), "k"]
     assert [section.key for section in catalog.avoidance.sections] == [LEGAL_RESTRICTION_LAYER_ID, "k"]
 
+
+
+@pytest.mark.parametrize(("detail_classes", "min_zoom"), [({"k": ["a"]}, ROAD_SURFACE_ALL_WAYS_MIN_ZOOM), ({}, None)])
+def test_the_zoom_the_detail_classes_start_to_be_drawn_is_published_only_while_some_are_left_out(detail_classes, min_zoom) -> None:
+    """引いた地図で描かない区分があれば、その道を描き始めるズームを配り、無ければ配らない（引いた地図も全部の道を描くのに、細い道を
+    省く案内が出続けない）。"""
+    catalog = road_class_catalog(road_classes({"k": classification({"a": []})}, detail_classes=detail_classes), TUNED)
+
+    assert catalog.detail_classes_min_zoom == min_zoom
