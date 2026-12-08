@@ -231,6 +231,10 @@ class EdgeSegment:
 #: 候補の種類。周回（出発地へ戻る経路。経由地の有無を問わない）・目的地（目的地で終わる経路。経由地の有無を問わない）・
 #: 合成（区間を乗り換えて組み立てた経路）。
 RouteKind = Literal["loop", "destination", "spliced"]
+#: 方位で名付けない候補の名前（`RouteCandidate.direction_label`）。
+DESTINATION_ROUTE_NAME = "目的地ルート"
+WAYPOINT_LOOP_NAME = "経由地ルート"
+SPLICED_ROUTE_NAME = "組み合わせたルート"
 
 
 class RouteTurn(StrictModel):
