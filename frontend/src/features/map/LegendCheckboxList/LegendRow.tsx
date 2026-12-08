@@ -8,6 +8,7 @@ import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
 import { cn } from "@/lib/cn";
 import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
+import { typeRole } from "@/components/ui/Text/Text";
 
 /** 行の右端の（i）（`toggle`）と、押すと行のすぐ下に開く`label`の説明（`text`）。説明が無ければどちらも出さない。
  * `indented`は、説明をチェックの幅だけ字下げして行の名前にそろえるか（チェックの無い行では偽）。 */
@@ -33,10 +34,7 @@ export function useRowDescription(label: string, description: string | undefined
     text: open && (
       <p
         id={id}
-        className={cn(
-          "mb-1 text-[length:var(--font-size-xs)] whitespace-normal text-[var(--color-neutral)]",
-          indented && "pl-6",
-        )}
+        className={cn(typeRole.caption, "mb-1 whitespace-normal text-[var(--color-neutral)]", indented && "pl-6")}
       >
         <GuideText text={description} />
       </p>
@@ -53,7 +51,12 @@ export function RowMarksNote() {
     <MarkLegend className="mb-1">
       <MarkLegendItem>
         {/* 行の▶と同じ丸い枠で書く（群の見出しの開け閉めの▶と見分ける）。 */}
-        <span className="inline-flex size-4 items-center justify-center rounded-full border border-[var(--color-border)] text-[0.5rem] leading-none">
+        <span
+          className={cn(
+            typeRole.caption,
+            "inline-flex size-4 items-center justify-center rounded-full border border-[var(--color-border)] leading-none",
+          )}
+        >
           {PANEL_TOGGLE_MARK}
         </span>
         凡例を開く
@@ -71,7 +74,8 @@ export function useRowPanel(label: string, panel: ReactNode) {
     toggle: (
       <Button
         variant="float"
-        size="iconRound"
+        size="icon"
+        shape="pill"
         className="group text-[var(--color-neutral)] shadow-none aria-expanded:border-[var(--color-accent)] aria-expanded:text-[var(--foreground)]"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -82,7 +86,10 @@ export function useRowPanel(label: string, panel: ReactNode) {
       >
         <span
           aria-hidden="true"
-          className="inline-block text-[0.6rem] leading-none transition-transform duration-150 group-aria-expanded:rotate-90"
+          className={cn(
+            typeRole.caption,
+            "inline-block leading-none transition-transform duration-150 group-aria-expanded:rotate-90",
+          )}
         >
           {PANEL_TOGGLE_MARK}
         </span>

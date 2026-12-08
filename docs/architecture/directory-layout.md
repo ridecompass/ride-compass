@@ -190,8 +190,9 @@ VMはデプロイのたびに作業コピー（`~/ridecompass-repo`）をその�
 
 上から順に層になっている。**上の層は下の層を読み、下の層は上の層を読まない。機能同士も互いを
 読まない**——2つの機能が同じものを要るなら、それは下の層の持ち物である。共有の層の中の向きは
-`components/` → `hooks/` → `services/` → `lib/`（`lib/`が一番下で、どの層も読まない）。
-この3つの向きは`frontend/eslint.config.mjs`の`import/no-restricted-paths`が持ち、破るとCIのeslintで落ちる
+`components/` → `hooks/` → `services/` → `lib/`（`lib/`が一番下で、どの層も読まない）。`components/`の中では、
+`components/ui/`はそれを組み合わせた部品（`components/`の残り）を読まない。
+この4つの向きは`frontend/eslint.config.mjs`の`import/no-restricted-paths`が持ち、破るとCIのeslintで落ちる
 （機能の境界は`features/`の下のディレクトリから導くので、機能を足しても設定は書き足さない）。テストも同じ向きに従い、
 機能と`app/`の両方を読むテストは`app/`に置く。
 

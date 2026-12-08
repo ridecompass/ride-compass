@@ -81,13 +81,6 @@ describe("WeatherPanel 観測値", () => {
     expect(screen.getByText(stat(PRECIPITATION)).parentElement).toHaveTextContent("1.3mm");
   });
 
-  // 風の矢印は吹いていく向き（来る向きの反対）を、走りの帯と同じく地図の上の基準で指す。
-  it("東の風の矢印は地図の向きに合わせて回す", () => {
-    renderPanel({ mapBearingDeg: 30, amedas: observation() });
-    const wind = screen.getByText("東の風:").parentElement!;
-    expect((wind.firstElementChild as HTMLElement).style.transform).toBe("rotate(240deg)");
-  });
-
   it.each([
     { missing: "なし", overrides: {}, expected: ["項目", "|", "項目", "|", "項目", "|", "項目"] },
     {

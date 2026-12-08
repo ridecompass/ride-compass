@@ -6,7 +6,7 @@ import { Fragment, useMemo } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { ShowOriginIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { DELTA_TONE_CLASS, deltaTone, editDifference, formatDelta } from "@/features/route/routeEditDiff";
 import { cn } from "@/lib/cn";
 import type { RouteCandidate } from "@/types/route";
@@ -32,7 +32,7 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
 
   return (
     <section
-      className={cn(cardVariants({ variant: "muted" }), "flex flex-col gap-1 text-[length:var(--font-size-md)]")}
+      className={cn(cardVariants({ variant: "muted" }), typeRole.body, "flex flex-col gap-1")}
       aria-label={t("title")}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">

@@ -7,7 +7,7 @@ import { useCramped } from "@/hooks/useCramped";
 
 import SettingsTabsList from "./SettingsTabsList";
 
-/** 「ルート設定」のタブ・候補数・「生成」の1行。収まりきらない間（`hooks/useCramped.ts: useCramped`）は、タブと「生成」の文字を詰める。 */
+/** 「ルート設定」のタブ・候補数・「生成」の1行。収まりきらない間（`hooks/useCramped.ts: useCramped`）は、タブと「生成」の横の余白を詰め、「生成」の文字を隠す。 */
 export default function SettingsHeaderRow(props: Omit<ComponentProps<typeof GenerateRouteActions>, "labeled">) {
   const crampedRef = useCramped<HTMLDivElement>();
   return (

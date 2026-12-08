@@ -1,22 +1,27 @@
 /**
  * `features/route/ProfileChart/ProfileChart.tsx`——道のりに沿った図の枠（難所の図と「表示」の図が中身を差し込む）。
  *
- * 見るもの: 選ばれた区間の帯とスライダーとしての値、キーボード（矢印・Home・End）と1本の指（マウス）で横になぞる・
+ * 見るもの: 長さのある区間が無ければ何も描かないこと、走行中の現在地の印（横の位置）と、始点からそこまで中身の色を抜いた薄め（候補の終わりより先は
+ * 終わりに寄せる）、経由地の縦の線と番号の印（走り終えた経由地は薄める）、選ばれた区間の帯とスライダーとしての値、キーボード（矢印・Home・End）と1本の指（マウス）で横になぞる・
  * 押して離す操作で選ぶ区間と地点、押しただけ・ボタンを押していない動き・縦に動き出した操作・2本目の指が加わった操作では
  * 選ばないこと、選んだ地点の線（図で選んでも地図で押しても、選んだ地点を区間の道なりに当てた所）、選ぶ受け口が無ければ見るだけの図にすること、結果の図だけに図の名前の帯を出すこと（帯が切り替えに重なり、中身が帯の下に描かれることは実寸で決まるので `frontend/e2e/mobile-route-result.spec.ts` が見る）。
  *
- * ここで見ないもの: 図の中身（難所の塗り・現在地の印の高さ） → `DifficultyProfile.test.tsx`・`RouteProfile.test.tsx`。
+ * ここで見ないもの: 図の中身（難所の塗り・現在地の印の高さ） → `DifficultyProfile.test.tsx`・`RouteProfile.layers.test.tsx`。
  * 区間の中の割合から地点を引く計算（道なりの形の上） → `lib/routeDistance.ts`。
  *
  * 差し替えたもの: グラフの実寸（`getBoundingClientRect`。テスト環境は実寸を返さない）。
  */
-import { fireEvent, render, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
+import { pinMarkName } from "@/components/PinMark/PinMark";
 import { makeRouteSegment } from "@/testing/routeFixtures";
+import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
 import ProfileChart from "./ProfileChart";
+import type { ProfileWaypoint } from "./ProfileMarks";
 import { useProfileScale } from "./profileScale";
 
 // 北緯35度の上を東へ1kmずつ進む2区間（道なりの形は持たず、始点と終点を結ぶ直線の上で地点を引く）。
@@ -42,10 +47,22 @@ type Props = {
   selected: SelectedRouteSegment | null;
   onSelect?: (selection: SelectedRouteSegment) => void;
   riding?: boolean;
+  progressKm?: number | null;
+  waypoints?: readonly ProfileWaypoint[];
+  children?: ReactNode;
 };
 
-/** 物差しを`useProfileScale`で組んで、中身の無い枠を描く。 */
-function Chart({ segments, scaleKm, selected, onSelect, riding }: Props) {
+/** 物差しを`useProfileScale`で組んで、枠を描く（中身は渡したものだけ）。 */
+function Chart({
+  segments,
+  scaleKm,
+  selected,
+  onSelect,
+  riding,
+  progressKm = null,
+  waypoints = [],
+  children = null,
+}: Props) {
   const scale = useProfileScale(segments, scaleKm);
   return (
     <ProfileChart
@@ -54,10 +71,11 @@ function Chart({ segments, scaleKm, selected, onSelect, riding }: Props) {
       usage="なぞると地点を選ぶ"
       selected={selected}
       onSelect={onSelect}
-      waypoints={[]}
+      progressKm={progressKm}
+      waypoints={waypoints}
       riding={riding}
     >
-      {null}
+      {children}
     </ProfileChart>
   );
 }
@@ -93,6 +111,88 @@ function layOut(slider: HTMLElement) {
 }
 
 describe("ProfileChart", () => {
+  it("長さのある区間が無ければ何も描かない", () => {
+    expect(renderProfile({ segments: [] }).container).toBeEmptyDOMElement();
+  });
+
+  it("走行中は、始点から現在地まで中身の色を抜いて薄め、残りは元の色で描き、現在地の距離に印を置く。候補の終わりより先は終わりに寄せ、無ければ描かない", () => {
+    const content = <path d="M0 0H1000V100H0Z" />;
+    const { container, rerender } = renderProfile({ scaleKm: 4, progressKm: 0.5, children: content });
+    const progress = () => {
+      const travelled = container.querySelector('[data-progress="travelled"]');
+      const ahead = container.querySelector('[data-progress="ahead"]');
+      const clipWidth = (group: Element | null) => {
+        const id = group?.getAttribute("clip-path")?.match(/#([^)]+)/)?.[1];
+        return id === undefined ? null : container.querySelector(`[id="${id}"] rect`)?.getAttribute("width");
+      };
+      const filterId = travelled?.getAttribute("filter")?.match(/#([^)]+)/)?.[1];
+      const mark = screen.queryByRole("img", { name: translate("common.here") });
+      return {
+        travelledWidth: clipWidth(travelled),
+        travelledOpacity: travelled?.getAttribute("opacity") ?? null,
+        travelledSaturate:
+          filterId === undefined
+            ? null
+            : (container.querySelector(`[id="${filterId}"] feColorMatrix`)?.getAttribute("values") ?? null),
+        travelledPaths: travelled?.querySelectorAll("path").length ?? 0,
+        aheadPaths: ahead?.querySelectorAll("path").length ?? 0,
+        aheadFilter: ahead?.getAttribute("filter") ?? null,
+        markLeft: mark === null ? null : mark.style.getPropertyValue("--at"),
+      };
+    };
+    expect(progress()).toEqual({
+      travelledWidth: "125",
+      travelledOpacity: String(mapDisplay.route.opacities.travelled),
+      travelledSaturate: "0",
+      travelledPaths: 1,
+      aheadPaths: 1,
+      aheadFilter: null,
+      markLeft: "12.5%",
+    });
+
+    rerender(<Chart {...chartProps({ scaleKm: 4, progressKm: 3, children: content })} />);
+    expect(progress()).toMatchObject({ travelledWidth: "500", markLeft: "50%" });
+
+    rerender(<Chart {...chartProps({ scaleKm: 4, progressKm: null, children: content })} />);
+    expect(progress()).toMatchObject({ travelledWidth: null, aheadPaths: 0, markLeft: null });
+    expect(container.querySelectorAll("path")).toHaveLength(1);
+  });
+
+  it("経由地を通る所に縦の線と地図のピンと同じ番号の印を出し、走行中は走り終えた経由地を薄める", () => {
+    const { container } = renderProfile({
+      waypoints: [
+        { km: 0.5, arrivalAt: null },
+        { km: 1.5, arrivalAt: null },
+      ],
+      progressKm: 1,
+    });
+    const marks = screen.getAllByRole("img", { name: new RegExp(`^${pinMarkName("waypoint")}`) }).map((mark) => ({
+      name: mark.getAttribute("aria-label"),
+      number: mark.textContent,
+      left: mark.style.getPropertyValue("--at"),
+      opacity: mark.style.opacity,
+    }));
+
+    expect(marks).toEqual([
+      {
+        name: translate("route.profileChart.waypoint", { name: pinMarkName("waypoint", "1"), km: "0.5" }),
+        number: "1",
+        left: "25%",
+        opacity: String(mapDisplay.route.opacities.travelled),
+      },
+      {
+        name: translate("route.profileChart.waypoint", { name: pinMarkName("waypoint", "2"), km: "1.5" }),
+        number: "2",
+        left: "75%",
+        opacity: "",
+      },
+    ]);
+    expect([...container.querySelectorAll("[data-waypoint]")].map((line) => line.getAttribute("x1"))).toEqual([
+      "250",
+      "750",
+    ]);
+  });
+
   it.each([
     [false, [LABEL]],
     [true, []],

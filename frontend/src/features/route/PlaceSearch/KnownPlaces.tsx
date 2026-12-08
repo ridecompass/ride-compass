@@ -10,7 +10,7 @@ import type { PlaceCandidate } from "@/types/route";
 /** 地点の名前と、あれば辺り（同じ名前のチェーンの店を見分ける。名前より控えめにする）。長い名前は折り返す。 */
 export function PlaceName({ place, className }: { place: PlaceCandidate; className?: string }) {
   return (
-    <span className={cn("min-w-0 flex-auto [overflow-wrap:anywhere]", className)}>
+    <span className={cn("min-w-0 flex-auto wrap-anywhere", className)}>
       {place.name}
       {place.area !== null && (
         <span className={cn("ml-1.5 font-normal", textVariants({ variant: "note" }))}>{place.area}</span>
@@ -42,7 +42,6 @@ export function PlaceRow({ place, icon: Icon, usage, onChoose, action }: PlaceRo
     <li className="flex items-center gap-0.5">
       <Button
         variant="menu"
-        size="sm"
         className="min-w-0 flex-auto whitespace-normal"
         onClick={() => onChoose(place)}
         usage={usage}
@@ -53,7 +52,7 @@ export function PlaceRow({ place, icon: Icon, usage, onChoose, action }: PlaceRo
       <Button
         variant="ghost"
         size="icon"
-        className="size-7 flex-none"
+        className="flex-none"
         aria-label={action.name}
         aria-pressed={action.pressed}
         onClick={action.onClick}

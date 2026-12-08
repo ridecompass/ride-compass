@@ -34,6 +34,7 @@ import OverlayLayerRow, {
 import ItemChooser from "./ItemChooser";
 import MapLookSettings, { type MapLookSettingsProps } from "./MapLookSettings";
 import { useOverlayGroupChoices } from "./useOverlayGroupChoices";
+import { typeRole } from "@/components/ui/Text/Text";
 
 interface MapOverlayControlsProps extends LegendHandlers, MapLookSettingsProps {
   layers: readonly OverlayLayerChip[];
@@ -109,7 +110,7 @@ export default function MapOverlayControls({
     return [
       <section key={group} aria-label={label} className="flex flex-col">
         <div className="mt-1.5 flex items-center gap-1">
-          <h3 className="m-0 min-w-0 flex-1 text-[length:var(--font-size-xs)] font-bold" style={GROUP_COLORS[group]}>
+          <h3 className={cn(typeRole.caption, "m-0 min-w-0 flex-1 font-bold")} style={GROUP_COLORS[group]}>
             <Button
               variant="ghost"
               size="bare"
@@ -124,7 +125,7 @@ export default function MapOverlayControls({
               {collapsed && members.some(isLegendFiltered) && <FilteredMark />}
               <span
                 aria-hidden="true"
-                className={cn("text-[0.6rem] transition-transform duration-150", !collapsed && "rotate-90")}
+                className={cn(typeRole.caption, "transition-transform duration-150", !collapsed && "rotate-90")}
               >
                 ▶
               </span>
@@ -149,7 +150,6 @@ export default function MapOverlayControls({
               </ul>
               <Button
                 variant="ghost"
-                size="xs"
                 className="self-start text-[var(--color-accent-text)]"
                 onClick={() => setChoosingGroup(group)}
                 usage="この群の一覧に並べる項目を選びます。"
@@ -186,7 +186,10 @@ export default function MapOverlayControls({
           {shownCount > 0 && (
             <span
               aria-hidden="true"
-              className="absolute top-0 right-0.5 h-3.5 min-w-3.5 rounded-full bg-[var(--color-accent)] px-0.5 text-center text-[0.55rem] leading-3.5 text-white"
+              className={cn(
+                typeRole.caption,
+                "absolute top-0 right-0.5 h-3.5 min-w-3.5 rounded-full bg-[var(--color-accent)] px-0.5 text-center leading-3.5 text-white",
+              )}
             >
               {shownCount}
             </span>

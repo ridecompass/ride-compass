@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/Card/Card";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Input } from "@/components/ui/Input/Input";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import {
   getRouteProfiles,
   replaceRouteProfiles,
@@ -108,7 +108,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
         <p className={cn(textVariants({ variant: "error" }), "flex flex-wrap items-center gap-2")}>
           {error}
           {saved === null && (
-            <Button usage={null} className="flex-none" size="sm" onClick={() => void query.refetch()}>
+            <Button usage={null} className="flex-none" onClick={() => void query.refetch()}>
               {t("reload")}
             </Button>
           )}
@@ -133,7 +133,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
                 value={profile.name}
                 onChange={(event) => update(index, { name: event.target.value })}
               />
-              <label className="flex items-center gap-1 text-[length:var(--font-size-sm)]">
+              <label className={cn(typeRole.body, "flex items-center gap-1")}>
                 <Checkbox
                   checked={profile.published}
                   onCheckedChange={(published) => update(index, { published })}
@@ -143,14 +143,13 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
               </label>
               <Button
                 usage={null}
-                size="sm"
                 variant="secondary"
                 aria-expanded={opened === index}
                 onClick={() => setOpened(opened === index ? null : index)}
               >
                 {opened === index ? t("routeProfiles.closeSettings") : t("routeProfiles.openSettings")}
               </Button>
-              <Button usage={null} size="sm" variant="secondary" onClick={() => remove(index)}>
+              <Button usage={null} variant="secondary" onClick={() => remove(index)}>
                 {t("routeProfiles.remove")}
               </Button>
             </div>

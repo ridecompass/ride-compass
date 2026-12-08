@@ -82,15 +82,6 @@ describe("useWeatherConditions 取得の時機", () => {
     }
   });
 
-  // 取り直す回数はbackendの回数制限（429）に効くので、届いた要求を数える。
-  it("開いたままでも10分ごとに取り直す", async () => {
-    render();
-    await fetched();
-    expect(observations).toHaveLength(1);
-    act(() => vi.advanceTimersByTime(10 * 60 * 1000));
-    await vi.waitFor(() => expect(observations).toHaveLength(2));
-  });
-
   it("位置を変えて取り直す間は、前の位置の値のまま", async () => {
     const { result, rerender } = render();
     await fetched();

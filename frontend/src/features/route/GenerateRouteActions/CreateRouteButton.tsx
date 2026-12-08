@@ -32,7 +32,7 @@ export default function CreateRouteButton({ generation }: CreateRouteButtonProps
     <div className="flex min-w-0 flex-1 flex-col items-stretch gap-1">
       <Button
         variant="primary"
-        className="relative min-h-11 w-full rounded-full text-[15px] font-bold whitespace-nowrap"
+        className="relative w-full rounded-full font-bold whitespace-nowrap"
         disabled={blocked !== null && !running}
         aria-describedby={blocked === null ? undefined : reasonId}
         aria-label={
@@ -54,7 +54,7 @@ export default function CreateRouteButton({ generation }: CreateRouteButtonProps
         {label}
       </Button>
       {blocked !== null && !running && (
-        <p id={reasonId} className={cn(textVariants({ variant: "note" }), "text-center text-[12px]")}>
+        <p id={reasonId} className={cn(textVariants({ variant: "note" }), "text-center")}>
           {t(`route.createRoute.blocked.${blocked}`)}
         </p>
       )}

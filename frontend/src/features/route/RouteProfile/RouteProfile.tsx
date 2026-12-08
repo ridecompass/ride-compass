@@ -7,7 +7,6 @@ import { useStoredState } from "@/hooks/useStoredState";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
-import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { BurdenPaintIcon, LayersStackIcon } from "@/components/ui/icons/lucideIcons";
 import { AxisMark } from "@/components/ui/icons/axisIconPalette";
@@ -29,6 +28,8 @@ import ProfileLayerPicker from "./ProfileLayerPicker";
 import { SectionOnMapButton, type SectionOnMap } from "@/features/route/SegmentDetail/SegmentDetail";
 
 import { useChosenProfileLayers, type ProfileLayerSelection } from "./useProfileLayers";
+import { typeRole } from "@/components/ui/Text/Text";
+import { cn } from "@/lib/cn";
 
 const PROFILE_AXES_STORAGE_KEY = "ridecompass:profile-axes";
 /** 選んでいない間に積む軸の数（このルートで難所の大きい順）。全部を積むと色が混ざって、どの軸の難所かが読めない。 */
@@ -127,7 +128,7 @@ export default function RouteProfile({
   }));
   return (
     <Tabs value={tab} onValueChange={setTab} className="relative flex flex-col gap-1">
-      {/* 切り替えと見方・出す情報のボタンは右上に重ねる。結果の図では図の上の端の名前の帯に載って中身に掛からず、帯の無い走行中の図では
+      {/* 切り替えと出す情報のボタンは右上に重ねる（図の見方の文は、出す情報の一覧の頭に置く）。結果の図では図の上の端の名前の帯に載って中身に掛からず、帯の無い走行中の図では
           図に重なる（低い高さで図を大きく見せる）。図の左上は値の目盛りに空けておく。重ねた部品の外では、図をなぞって地点を選べる。切り替えは地図の「表示」の
           ボタンと「難所を色で見る」のピルと同じ絵だけで出し、名前は読み上げに残す。 */}
       <div className="pointer-events-none absolute top-0.5 right-1 z-10 flex items-start gap-1 [&>*]:pointer-events-auto">
@@ -142,17 +143,12 @@ export default function RouteProfile({
           </TabsTrigger>
         </TabsList>
         {tab === "lens" && (
-          <InfoPopover
-            triggerAriaLabel={tp("lensGuide")}
-            triggerClassName="rounded-full bg-[color-mix(in_srgb,var(--background)_85%,transparent)]"
+          <ProfileLayerPicker
+            title={tp("lensPicker")}
+            usage={tp("lensPickerUsage")}
+            count={shownOrder.length}
+            guide={<GuideText text={tp("lensGuideText", { quantity: LENS_QUANTITY_LABEL })} />}
           >
-            <p>
-              <GuideText text={tp("lensGuideText", { quantity: LENS_QUANTITY_LABEL })} />
-            </p>
-          </InfoPopover>
-        )}
-        {tab === "lens" && (
-          <ProfileLayerPicker title={tp("lensPicker")} usage={tp("lensPickerUsage")} count={shownOrder.length}>
             {burdenRows.map((row) => {
               const on = shownAxes.includes(row.id);
               const fact = facts[row.id];
@@ -200,7 +196,7 @@ export default function RouteProfile({
                   {band !== undefined && band.pieces.length > 0 && (
                     <ul
                       aria-label={tp("legend", { layer: layer.label })}
-                      className="ml-6 flex flex-wrap gap-x-2 text-[length:var(--font-size-xs)] text-[var(--color-muted)]"
+                      className={cn(typeRole.caption, "ml-6 flex flex-wrap gap-x-2 text-[var(--color-muted)]")}
                     >
                       {bandLegendRows(band.layer, band.pieces).map((legend) => (
                         <li key={legend.key} className="flex items-center gap-1">

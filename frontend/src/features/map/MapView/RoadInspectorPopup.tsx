@@ -88,7 +88,7 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
             style={{ background: legendSwatchBackground(track) }}
           />
         )}
-        <span className="min-w-0 [overflow-wrap:anywhere]">
+        <span className="min-w-0 wrap-anywhere">
           {name !== null && <span className="font-semibold">{name}</span>}
           {summary.length > 0 && <span className={cn(hintClass, "ml-1.5")}>{summary.join("・")}</span>}
         </span>
@@ -182,7 +182,7 @@ function FactList({ rows }: { rows: readonly RoadFactRow[] }) {
       {rows.map((row) => (
         <div key={row.label} className="grid grid-cols-[5.5rem_1fr] gap-1.5">
           <dt className={hintClass}>{row.label}</dt>
-          <dd className="m-0 [overflow-wrap:anywhere]">{row.value}</dd>
+          <dd className="m-0 wrap-anywhere">{row.value}</dd>
         </div>
       ))}
     </dl>

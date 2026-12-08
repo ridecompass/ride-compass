@@ -13,7 +13,7 @@
 import { describe, expect, it } from "vitest";
 
 import geoExpectations from "@/types/generated/geo-expectations.json";
-import { cardinalLabel, downwindDeg } from "@/lib/cardinalLabel";
+import { cardinalLabel, downwindDeg, downwindOnMapDeg } from "@/lib/cardinalLabel";
 
 describe("cardinalLabel", () => {
   it("backendが出す表の全行で、backendと同じ呼び名になる", () => {
@@ -31,5 +31,14 @@ describe("downwindDeg", () => {
     [270, 90],
   ])("吹いてくる向き%s度の風は、%s度へ吹いていく（一周を超えたら畳む）", (from, to) => {
     expect(downwindDeg(from)).toBe(to);
+  });
+});
+
+describe("downwindOnMapDeg", () => {
+  it.each([
+    [90, 30, 240],
+    [90, 300, 330],
+  ])("吹いてくる向き%s度の風は、%s度回った地図の上では%s度へ吹いていく（負になったら畳む）", (from, bearing, onMap) => {
+    expect(downwindOnMapDeg(from, bearing)).toBe(onMap);
   });
 });

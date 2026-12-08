@@ -4,7 +4,10 @@
  *
  * パスはbackendの契約（生成物`paths`のキー）しか受け付けないので、契約にあるパスを入力に使う。
  *
+ * 見るもの: backendの宣言に無いパス・名前が型検査で落ちること。
+ *
  * ここで見ないもの:
+ * - `{名前}`の埋め方 → `lib/urlTemplate.test.ts`（この関数はそこへ渡すだけ）
  * - 埋めたパスにオリジンを付けて地図ライブラリへ渡すこと → 使う側（`features/map/layers/jmaDelivery.test.ts`等）
  */
 import { describe, expect, it } from "vitest";
@@ -12,20 +15,6 @@ import { describe, expect, it } from "vitest";
 import { apiPath } from "@/lib/apiPath";
 
 describe("apiPath", () => {
-  it("渡した名前を値で埋め、数値は文字列にする", () => {
-    expect(apiPath("/api/region/lens-tiles/{lens_id}/{z}/{x}/{y}.pbf", { lens_id: "ascent", z: 14, x: 1, y: 2 })).toBe(
-      "/api/region/lens-tiles/ascent/14/1/2.pbf",
-    );
-  });
-
-  it("渡さなかった名前は`{名前}`のまま残す（タイルの座標は地図ライブラリが埋める）", () => {
-    expect(apiPath("/api/region/landcover-tiles/{z}/{x}/{y}.png")).toBe("/api/region/landcover-tiles/{z}/{x}/{y}.png");
-  });
-
-  it("値は区切りの`/`を含めてそのまま埋める", () => {
-    expect(apiPath("/api/jma-tile/{path}", { path: "hrpns/1/2/3.png" })).toBe("/api/jma-tile/hrpns/1/2/3.png");
-  });
-
   // 落ちることは型検査（`tsc --noEmit`）が`@ts-expect-error`の行で見る（型が緩むと、使われない印として落ちる）。
   it("backendの宣言に無いパス・名前は型検査で落ちる", () => {
     const neverCalled = () => {

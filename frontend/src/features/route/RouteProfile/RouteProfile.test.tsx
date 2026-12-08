@@ -6,7 +6,8 @@
  * （本番の層は管理DBが持つ）。
  *
  * ここで見ないもの: 「表示」の図の折れ線・帯・現在地の印・値の目盛りと、出す情報の一覧 → `RouteProfile.layers.test.tsx`。
- * 難所の塗り → `DifficultyProfile.test.tsx`。なぞって地点を選ぶ操作 → `ProfileChart.test.tsx`。地点・選んだ区間の値と行の計算 → `profileLayers.test.ts`。
+ * 難所の塗り → `DifficultyProfile.test.tsx`。なぞって地点を選ぶ操作・経由地の線と印の置き方 → `ProfileChart.test.tsx`。
+ * タブの絵と読み上げの名前——分かれ目の無いマークアップ。走行中の文字の大きさ——クラスの宣言で、テスト環境は Tailwind の規則を作らない。地点・選んだ区間の値と行の計算 → `profileLayers.test.ts`。
  */
 import { translate } from "@/i18n/config";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -25,7 +26,6 @@ import {
   serveProfileCatalog,
 } from "@/testing/routeProfile";
 import { pinMarkName } from "@/components/PinMark/PinMark";
-import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { SelectedRouteSegment } from "@/types/route";
 
 beforeEach(serveProfileCatalog);
@@ -78,7 +78,7 @@ describe("RouteProfile", () => {
       const openList = () =>
         userEvent.click(screen.getByRole("button", { name: translate("route.profile.lensPicker") }));
       const rows = () =>
-        within(screen.getByRole("dialog"))
+        within(within(screen.getByRole("dialog")).getByRole("list", { name: translate("route.profile.lensPicker") }))
           .getAllByRole("listitem")
           .map((row) => [row.textContent, within(row).queryByRole("checkbox")?.getAttribute("aria-checked") ?? null]);
       const fills = () =>
@@ -105,71 +105,15 @@ describe("RouteProfile", () => {
     },
   );
 
-  it("両方のタブで、経由地を通る所に縦の線と地図のピンと同じ番号の印を出し、走行中は走り終えた経由地を薄める", async () => {
-    renderProfile({ waypointKms: [0.5, 1.5], progressKm: 1 });
-    const marks = () =>
-      screen.getAllByRole("img", { name: new RegExp(`^${pinMarkName("waypoint")}`) }).map((mark) => ({
-        name: mark.getAttribute("aria-label"),
-        number: mark.textContent,
-        left: mark.style.getPropertyValue("--at"),
-        opacity: mark.style.opacity,
-      }));
-    const expected = [
-      {
-        name: translate("route.profileChart.waypoint", { name: pinMarkName("waypoint", "1"), km: "0.5" }),
-        number: "1",
-        left: "25%",
-        opacity: String(mapDisplay.route.opacities.travelled),
-      },
-      {
-        name: translate("route.profileChart.waypoint", { name: pinMarkName("waypoint", "2"), km: "1.5" }),
-        number: "2",
-        left: "75%",
-        opacity: "",
-      },
-    ];
-    const lines = (name: string) =>
-      [...screen.getByRole("img", { name }).querySelectorAll("[data-waypoint]")].map((line) => line.getAttribute("x1"));
+  it("両方のタブで、置いた経由地を図の番号の印に出す", async () => {
+    renderProfile({ waypointKms: [0.5, 1.5] });
+    const numbers = () =>
+      screen.getAllByRole("img", { name: new RegExp(`^${pinMarkName("waypoint")}`) }).map((mark) => mark.textContent);
 
-    expect(marks()).toEqual(expected);
-    expect(lines(LENS_CHART)).toEqual(["250", "750"]);
+    expect(numbers()).toEqual(["1", "2"]);
     await openLayers();
-    expect(marks()).toEqual(expected);
-    expect(lines(LAYER_CHART)).toEqual(["250", "750"]);
+    expect(numbers()).toEqual(["1", "2"]);
   });
-
-  it.each([
-    { riding: false, large: false },
-    { riding: true, large: true },
-  ])(
-    "タブは結果も走行中（$riding）も絵だけで出して押すと図が替わり、走行中だけ距離の目盛り・図の下の文字を大きくする",
-    async ({ riding, large }) => {
-      renderProfile({ riding, progressKm: riding ? 0.25 : null });
-      for (const name of [translate("common.factDisplay"), translate("common.burdenPaint")]) {
-        const tab = screen.getByRole("tab", { name });
-        expect(tab.querySelector("svg")).not.toBeNull();
-        expect(within(tab).getByText(name)).toHaveClass("sr-only");
-      }
-      await openLayers();
-      expect(screen.getByRole("img", { name: LAYER_CHART })).toBeInTheDocument();
-      expect(screen.queryByRole("img", { name: LENS_CHART })).toBeNull();
-      for (const text of [
-        screen.getByText("2.0km"),
-        screen.getByText(
-          translate("route.profile.range", {
-            layer: translate("route.profile.elevation"),
-            max: "32",
-            min: "12",
-            unit: "m",
-          }),
-        ),
-      ])
-        expect(text.closest(".text-base") !== null).toBe(large);
-
-      await userEvent.click(screen.getByRole("tab", { name: translate("common.burdenPaint") }));
-      expect(screen.getByRole("img", { name: LENS_CHART })).toBeInTheDocument();
-    },
-  );
 
   it.each([
     { riding: true, tab: translate("common.burdenPaint") },

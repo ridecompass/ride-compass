@@ -13,7 +13,7 @@ import {
   SelectedSpotIcon,
 } from "@/components/ui/icons/lucideIcons";
 import { PopoverArrow, PopoverContent } from "@/components/ui/Popover/Popover";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import KnownPlaces, { PlaceRow } from "@/features/route/PlaceSearch/KnownPlaces";
 import { PREDICTION_MIN_LENGTH, type usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
@@ -157,7 +157,10 @@ export default function PointSearch({
             aria-label={t("input", { title })}
             placeholder={t("placeholder")}
             enterKeyHint="search"
-            className="min-w-0 flex-auto self-stretch bg-transparent text-[length:var(--font-size-md)] text-[var(--foreground)] outline-none placeholder:text-[var(--color-muted)] [&::-webkit-search-cancel-button]:appearance-none"
+            className={cn(
+              typeRole.body,
+              "min-w-0 flex-auto self-stretch bg-transparent text-[var(--foreground)] outline-none placeholder:text-[var(--color-muted)] [&::-webkit-search-cancel-button]:appearance-none",
+            )}
             {...lookup.inputProps()}
             data-usage={t("inputUsage", { min: String(PREDICTION_MIN_LENGTH), result: chooseResult })}
           />
@@ -170,7 +173,7 @@ export default function PointSearch({
                 inputRef.current?.focus();
               }}
               aria-label={t("clear")}
-              className="size-6 flex-none text-[var(--foreground)]"
+              className="flex-none text-[var(--foreground)]"
               usage={t("clearUsage")}
             >
               ✕
@@ -182,7 +185,6 @@ export default function PointSearch({
         <div className="flex flex-wrap gap-1">
           {!savedOnly && (
             <Button
-              size="xs"
               disabled={onHere === null}
               onClick={() => {
                 onHere?.();
@@ -195,14 +197,13 @@ export default function PointSearch({
             </Button>
           )}
           {placing && !savedOnly && (
-            <Button size="xs" onClick={onClose} usage={t("onMapUsage", { placeOnMap: placeOnMapUsage(title) })}>
+            <Button onClick={onClose} usage={t("onMapUsage", { placeOnMap: placeOnMapUsage(title) })}>
               <SelectedSpotIcon size={14} />
               {t("onMap")}
             </Button>
           )}
           {placed !== null && (
             <Button
-              size="xs"
               aria-label={t("save", { name: placed.name })}
               aria-pressed={placedSaved !== null}
               onClick={() => (placedSaved !== null ? savedPlaces.remove(placedSaved) : savedPlaces.save(placed))}

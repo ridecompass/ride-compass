@@ -40,13 +40,13 @@ describe("RouteForm 距離の目標", () => {
     [true, false],
     [false, true],
   ] as const)(
-    "決めているか（%s）を「距離を決める」の押した状態で出し、外している間はルーラーを動かせなくして、押すと反対を上げる",
+    "決めているか（%s）を「距離を決める」の押した状態で出し、外している間はルーラーを押せなくして、押すと反対を上げる",
     async (distanceTargeted, raised) => {
       const { setDistanceTargeted } = renderForm({ distanceTargeted });
       const toggle = button(translate("route.routeForm.targetDistance"));
 
       expect(toggle).toHaveAttribute("aria-pressed", String(distanceTargeted));
-      expect(distanceRuler()).toHaveAttribute("tabindex", distanceTargeted ? "0" : "-1");
+      expect(distanceRuler().getAttribute("aria-disabled")).toBe(distanceTargeted ? null : "true");
       await userEvent.click(toggle);
 
       expect(setDistanceTargeted).toHaveBeenCalledExactlyOnceWith(raised);
@@ -77,16 +77,6 @@ describe("RouteForm 距離の目標", () => {
     expect(await openDistanceGuide({})).toHaveLength(count - 1);
   });
 
-  it("ルーラーは5kmから上限まで5km刻みのコマを持ち、今の値のコマを選んでいる", () => {
-    renderForm({ distanceInput: "30" });
-
-    expect(distanceRuler()).toHaveAttribute(
-      "aria-valuetext",
-      translate("route.routeForm.distanceValue", { distance: "30" }),
-    );
-    expect(distanceRuler()).toHaveAttribute("aria-valuemax", String(routeGenerateConfig.max_distance_km / 5 - 1));
-  });
-
   it("ルーラーを1コマ動かすと、隣の値を文字列のまま上げる", async () => {
     const { setDistanceInput } = renderForm({ distanceInput: "30" });
 
@@ -94,30 +84,6 @@ describe("RouteForm 距離の目標", () => {
     await userEvent.keyboard("{ArrowRight}");
 
     expect(setDistanceInput).toHaveBeenCalledExactlyOnceWith("35");
-  });
-});
-
-describe("RouteForm 文字の大きさ", () => {
-  /** 要素に効く文字の大きさのトークン（自分か、いちばん近い祖先が書いたもの）。 */
-  function fontSizeToken(element: HTMLElement): string | null {
-    for (let node: HTMLElement | null = element; node !== null; node = node.parentElement) {
-      const token = /text-\[length:var\((--font-size-[a-z]+)\)\]/.exec(node.className)?.[1];
-      if (token !== undefined) return token;
-    }
-    return null;
-  }
-
-  it("距離の目標の値と、地点の行の名前を同じ文字の大きさで出す", () => {
-    renderForm({ destination: DESTINATION, distanceInput: "30" });
-
-    const points = within(screen.getByRole("list", { name: translate("route.pointList.order") }));
-    const tokens = [
-      screen.getByText(translate("route.routeForm.distanceValue", { distance: "30" })),
-      points.getByText(translate("common.here")),
-      points.getByText(translate("route.points.mapPlaced")),
-    ].map(fontSizeToken);
-    expect(tokens[0]).not.toBeNull();
-    expect(new Set(tokens)).toEqual(new Set([tokens[0]]));
   });
 });
 

@@ -3,6 +3,8 @@
 import { Button } from "@/components/ui/Button/Button";
 import { ListedIcon, UnlistedIcon } from "@/components/ui/icons/lucideIcons";
 import type { OverlayLayerChip } from "./OverlayLayerRow";
+import { typeRole } from "@/components/ui/Text/Text";
+import { cn } from "@/lib/cn";
 
 /** 群の中で一覧に並べる項目を選ぶ。地図に出すチェックと見分けるため、チェックではなく目の絵で並べる・外すを切り替える。 */
 export default function ItemChooser({
@@ -18,7 +20,7 @@ export default function ItemChooser({
 }) {
   return (
     <div className="my-0.5 rounded-sm bg-[var(--color-surface-hover)] px-2 py-1">
-      <p className="m-0 text-[length:var(--font-size-xs)] text-[var(--color-muted)]">
+      <p className={cn(typeRole.caption, "m-0 text-[var(--color-muted)]")}>
         一覧に並べる項目を選びます。地図には出しません。
       </p>
       <ul className="m-0 flex list-none flex-col p-0">
@@ -26,7 +28,7 @@ export default function ItemChooser({
           const listed = isListed(member);
           const Icon = listed ? ListedIcon : UnlistedIcon;
           return (
-            <li key={member.id} className="flex items-center gap-1.5 py-0.5 text-[length:var(--font-size-sm)]">
+            <li key={member.id} className={cn(typeRole.body, "flex items-center gap-1.5 py-0.5")}>
               <Button
                 variant="ghost"
                 size="bare"
@@ -49,7 +51,7 @@ export default function ItemChooser({
         })}
       </ul>
       <div className="flex justify-end">
-        <Button size="xs" onClick={onDone} usage="選んだ項目で、ふだんの一覧に戻ります。">
+        <Button onClick={onDone} usage="選んだ項目で、ふだんの一覧に戻ります。">
           完了
         </Button>
       </div>

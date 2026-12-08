@@ -8,7 +8,7 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { vocabulary } from "@/types/generated/vocabulary";
 import { cn } from "@/lib/cn";
 import { useTranslations } from "next-intl";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import type { FetchFailure } from "@/types/fetchFailure";
 
 // 警告の出所をまたいで共有するバッジ。段階は出所をまたいで共通で、呼び名は出所ごと。
@@ -75,7 +75,7 @@ function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          size="headerIcon"
+          size="icon"
           aria-label={t("conditions.warning.notFetchedLabel", { labels })}
           usage={t("conditions.warning.notFetchedUsage")}
         >
@@ -83,7 +83,7 @@ function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure
         </Button>
       </PopoverTrigger>
       <PopoverContent {...DETAIL_PANEL_PROPS}>
-        <p className={cn(textVariants({ variant: "heading" }), "mb-1 text-[length:var(--font-size-sm)]")}>
+        <p className={cn(textVariants({ variant: "heading" }), typeRole.body, "mb-1")}>
           {t("conditions.warning.notFetched", { labels })}
         </p>
         <ul className="mt-1 mb-0 flex flex-col gap-1 pl-4">
@@ -123,7 +123,7 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          size="headerIcon"
+          size="icon"
           style={{ color: top.color }}
           aria-label={t("summaryLabel", { summary: summaryLabel })}
           usage={t("summaryUsage")}
@@ -136,7 +136,10 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
           {items.map((item) => (
             <div key={item.id} role="listitem" className="flex flex-col gap-1">
               <span
-                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[length:var(--font-size-md)] font-bold text-white"
+                className={cn(
+                  typeRole.body,
+                  "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 font-bold text-white",
+                )}
                 style={{ backgroundColor: levelDisplay(item).color }}
               >
                 {item.label}

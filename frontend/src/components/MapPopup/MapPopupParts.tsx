@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { PointIconSwatch } from "@/components/PointIconSwatch/PointIconSwatch";
 import { Button } from "@/components/ui/Button/Button";
 import { OffRoadDistanceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import type { PointGlyph } from "@/lib/mapDisplay/legendFilter";
 import { getQueryClient } from "@/lib/queryClient";
@@ -32,7 +32,10 @@ export function PopupHeader({ label, children }: { label: string; children: Reac
       role="group"
       aria-label={label}
       {...{ [POPUP_HANDLE_ATTRIBUTE]: "" }}
-      className="flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 pr-24 text-[length:var(--font-size-md)] tabular-nums select-none"
+      className={cn(
+        typeRole.body,
+        "flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 pr-24 tabular-nums select-none",
+      )}
     >
       {children}
     </div>
@@ -44,8 +47,7 @@ export function BackToSegmentButton({ onBack }: { onBack: () => void }) {
   return (
     <Button
       variant="ghost"
-      size="xs"
-      className="-ml-1.5 min-h-7 flex-none text-[length:var(--font-size-sm)]"
+      className={cn(typeRole.body, "-ml-1.5 min-h-7 flex-none")}
       onClick={onBack}
       usage="選んでいる区間の小窓へ戻ります。"
     >
@@ -110,7 +112,7 @@ export function FacilityRows({
         <li key={facility.key} className="flex items-center gap-1.5 py-1 first:pt-0 last:pb-0">
           <KindSwatch color={facility.color} glyph={facility.glyph} label={facility.kindLabel} />
           {/* 名前は空白（「吉野家 ボートレース戸田店」の間）で折り、語の途中では1語が行に収まらないときだけ折る。 */}
-          <span className="min-w-0 flex-1 break-keep [overflow-wrap:anywhere]">
+          <span className="min-w-0 flex-1 break-keep wrap-anywhere">
             {facility.name !== null ? (
               <FacilityName name={facility.name} lngLat={facility.lngLat} />
             ) : (

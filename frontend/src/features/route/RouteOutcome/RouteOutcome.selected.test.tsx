@@ -2,7 +2,7 @@
  * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルート結果」の中身のうち、選んだ候補の中身。
  *
  * 見るもの: 編集で作ったルートの「元との違い」の元と名前、道のりのグラフ（横軸・押した区間・動かして選ぶこと）、経由地の着く見込みの時刻、
- * データが欠けた道のりの注意、候補の内訳、編集中は編集面だけを出し、
+ * データが欠けた道のりの注意、編集中は編集面だけを出し、
  * 同じ道の候補を一覧の名前で渡すこと。
  *
  * ここで見ないもの: 候補が無い間の案内・候補の上の知らせ・候補の一覧 → `RouteOutcome.test.tsx`。選んだ区間の中身
@@ -138,24 +138,6 @@ describe("選んだ候補の中身", () => {
       expect(await screen.findByText(wordingHead)).toBeInTheDocument();
     },
   );
-
-  it("道のりのグラフの「グラフに積む要因」の一覧に軸の名前（費用の軸の一覧）の付いた内訳と事実を出す", async () => {
-    const candidate = route("fast", {
-      segments: [makeRouteSegment({ distance_km: 1 })],
-      penalty: {
-        axis_seconds: { ascent: 240 },
-        preferred_seconds: 0,
-        avoided_seconds: 0,
-        turn_penalty_seconds: 0,
-        total_seconds: 240,
-      },
-      facts: { axes: { ascent: { label: "登り", value: 120, unit: "m" } } },
-    });
-    renderOutcome({ results: resultsOf({ generated: [candidate] }) });
-    await userEvent.click(screen.getByRole("button", { name: translate("route.profile.lensPicker") }));
-    expect(await within(screen.getByRole("dialog")).findByText("登坂")).toBeInTheDocument();
-    expect(screen.getByText("登り 120m")).toBeInTheDocument();
-  });
 
   it("編集している間は、一覧の代わりに編集面だけを出し、同じ道の候補は一覧の名前で渡す", () => {
     const panel: Splice["panel"] = {

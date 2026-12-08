@@ -14,7 +14,7 @@ import SavedPlacesPanel from "@/features/route/SavedPlacesPanel/SavedPlacesPanel
 import PointMark from "@/components/PinMark/PointMark";
 import { Button } from "@/components/ui/Button/Button";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { pointNames } from "@/features/route/pointNames";
 import { usePlaceAreas } from "@/features/route/usePlaceAreas";
 import PointList, { type OpenPointSearch } from "./PointList";
@@ -146,7 +146,8 @@ export default function RouteForm({
               <span
                 className={cn(
                   // 値の桁が変わってもルーラーの幅を変えない（滑らせている途中に幅が変わると、ルーラーが測り直して指から外れる）。
-                  "min-w-[3.5em] flex-none text-right text-[length:var(--font-size-sm)] tabular-nums",
+                  typeRole.body,
+                  "min-w-[3.5em] flex-none text-right tabular-nums",
                   !distanceTargeted && "text-[var(--color-muted)]",
                 )}
               >
@@ -240,7 +241,7 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
     <div>
       <div className="flex items-center justify-between gap-2">
         <label
-          className="flex min-h-11 items-center gap-2 text-[15px]"
+          className={cn(typeRole.body, "flex items-center gap-2")}
           data-usage={t("route.routeForm.targetLengthUsage")}
         >
           <Checkbox
@@ -250,7 +251,7 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
           />
           {lengthName}
         </label>
-        <span className={cn("text-[15px] font-bold tabular-nums", !distanceTargeted && "text-[var(--color-muted)]")}>
+        <span className={cn(typeRole.body, "font-bold tabular-nums", !distanceTargeted && "text-[var(--color-muted)]")}>
           {distanceTargeted
             ? t("route.routeForm.distanceValue", { distance: distanceInput })
             : t("route.routeForm.noDistance")}
@@ -273,7 +274,10 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
       <span className={textVariants({ variant: "label" })}>{t("route.routeForm.destination")}</span>
       <Button
         size="bare"
-        className="min-h-11 w-full justify-start gap-2 rounded-sm border border-[var(--color-border-strong)] px-3 text-left text-[15px] whitespace-normal"
+        className={cn(
+          typeRole.body,
+          "w-full justify-start gap-2 rounded-sm border border-[var(--color-border-strong)] px-3 text-left whitespace-normal",
+        )}
         onClick={(event) => openSearchRef.current?.({ role: "destination" }, event.currentTarget)}
         usage={t("route.routeForm.destinationSearchUsage")}
       >
@@ -282,12 +286,12 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
         ) : (
           <>
             <PointMark role="destination" originLocated={originLocated} size={20} />
-            <span className="min-w-0 [overflow-wrap:anywhere]">{names.destination}</span>
+            <span className="min-w-0 wrap-anywhere">{names.destination}</span>
           </>
         )}
       </Button>
       {points.placing && (
-        <span className={cn(textVariants({ variant: "note" }), "text-[12px]")}>
+        <span className={cn(textVariants({ variant: "note" }), typeRole.caption)}>
           {t("route.routeForm.destinationOnMap")}
         </span>
       )}
@@ -303,38 +307,38 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
         aria-label={t("route.routeForm.shape")}
         usage={t("route.routeForm.shapeUsage")}
       >
-        <ToggleGroupItem value="loop" className="min-h-11 px-4 text-[15px]">
-          {ROUTE_SHAPE_NAMES.loop}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="destination" className="min-h-11 px-4 text-[15px]">
-          {ROUTE_SHAPE_NAMES.destination}
-        </ToggleGroupItem>
+        <ToggleGroupItem value="loop">{ROUTE_SHAPE_NAMES.loop}</ToggleGroupItem>
+        <ToggleGroupItem value="destination">{ROUTE_SHAPE_NAMES.destination}</ToggleGroupItem>
       </ToggleGroup>
       {loop ? length : destinationSearch}
-      <PointList conditions={conditions} {...points} openSearchRef={openSearchRef} />
-      {!loop && length}
-      <Button
-        variant="ghost"
-        size="bare"
-        className="min-h-11 w-full justify-between border-t border-[var(--color-border)] px-1 text-[15px]"
-        onClick={onOpenDetails}
-        usage={t("route.routeForm.detailsUsage")}
-      >
-        {t("route.routeForm.details")}
-        <span aria-hidden="true" className="text-[var(--color-muted)]">
-          ›
-        </span>
-      </Button>
+      {/* 地点の一覧と「詳しい条件」は中の段でだけ出す（板の高さは出した中身に合うので、小の段は形・長さ・出発・「ルートを作る」に収まる）。 */}
+      <div className="flex flex-col gap-2 group-data-[level=small]/sheet:hidden">
+        <PointList conditions={conditions} {...points} openSearchRef={openSearchRef} />
+        {!loop && length}
+        <Button
+          variant="ghost"
+          size="bare"
+          className={cn(typeRole.body, "w-full justify-between border-t border-[var(--color-border)] px-1")}
+          onClick={onOpenDetails}
+          usage={t("route.routeForm.detailsUsage")}
+        >
+          {t("route.routeForm.details")}
+          <span aria-hidden="true" className="text-[var(--color-muted)]">
+            ›
+          </span>
+        </Button>
+      </div>
       <div className="sticky bottom-0 z-10 flex items-start gap-2 bg-[var(--background)] pt-1">
         <Button
-          className="min-h-11 max-w-[50%] min-w-0 flex-none gap-1.5 rounded-full text-left text-[15px] leading-tight whitespace-normal group-data-[level=medium]/sheet:hidden"
+          className={cn(
+            typeRole.body,
+            "max-w-[50%] min-w-0 flex-none gap-1.5 rounded-full text-left leading-tight whitespace-normal group-data-[level=medium]/sheet:hidden",
+          )}
           onClick={(event) => openSearchRef.current?.({ role: "origin" }, event.currentTarget)}
           usage={t("route.routeForm.departureUsage")}
         >
           <PointMark role="origin" originLocated={originLocated} size={20} />
-          <span className="min-w-0 [overflow-wrap:anywhere]">
-            {t("route.routeForm.departure", { name: names.origin })}
-          </span>
+          <span className="min-w-0 wrap-anywhere">{t("route.routeForm.departure", { name: names.origin })}</span>
         </Button>
         {createRoute}
       </div>

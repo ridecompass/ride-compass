@@ -14,6 +14,16 @@ const layerZones = LAYERS.slice(1).map((layer, index) => ({
   message: `${layer}/は上の層を読まない（${LAYOUT_DOC}）`,
 }));
 
+// 共有の部品（components/ui）は、それを組み合わせた部品（components/の残り）を読まない
+// （docs/modules/frontend/frontend-design-system.md「部品の層」）。
+const partZone = {
+  target: "./src/components/ui",
+  from: "./src/components",
+  except: ["./ui"],
+  message:
+    "components/ui/は、それを組み合わせた部品を読まない（docs/modules/frontend/frontend-design-system.md「部品の層」）",
+};
+
 // 機能の一覧はディレクトリから取り、機能を足しても設定を書き足さずに境界が効く。
 const featureZones = readdirSync(new URL("./src/features", import.meta.url), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
@@ -32,7 +42,7 @@ const eslintConfig = defineConfig([
     rules: {
       "import/no-restricted-paths": [
         "error",
-        { basePath: fileURLToPath(new URL(".", import.meta.url)), zones: [...layerZones, ...featureZones] },
+        { basePath: fileURLToPath(new URL(".", import.meta.url)), zones: [...layerZones, partZone, ...featureZones] },
       ],
     },
   },

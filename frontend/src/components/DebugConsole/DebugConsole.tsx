@@ -9,7 +9,7 @@ import FloatingPanel from "@/components/FloatingPanel/FloatingPanel";
 import { Button } from "@/components/ui/Button/Button";
 import { Select } from "@/components/ui/Input/Input";
 import { LogLine } from "@/components/ui/LogLine/LogLine";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 interface DebugConsoleProps {
@@ -66,7 +66,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
           <Select
             value={minLevel}
             onChange={(e) => setMinLevel(e.target.value as DebugLogLevel)}
-            className="px-1 py-0.5 text-[length:var(--font-size-xs)]"
+            className={cn(typeRole.caption, "px-1 py-0.5")}
             aria-label="表示するログレベルの下限"
             data-usage="出すログの重要度の下限を選びます。下限より低いログは隠れます。"
           >
@@ -76,7 +76,6 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
           </Select>
           <Button
             usage="絞り込んで出ている行を、文字としてコピーします。"
-            size="xs"
             // コピーするのは絞り込んで画面に出ている行だけ（絞って見つけた数行を渡せるように）。
             onClick={() => copy(visibleEntries.map(entryText).join("\n"))}
             disabled={visibleEntries.length === 0}
@@ -84,14 +83,14 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
           >
             <CopyIcon size={14} />
           </Button>
-          <Button usage="これまでのログをすべて消します。" size="xs" onClick={clearDebugLog}>
+          <Button usage="これまでのログをすべて消します。" onClick={clearDebugLog}>
             クリア
           </Button>
         </>
       }
     >
       {copyError !== null && <p className={cn(textVariants({ variant: "error" }), "mb-1")}>{copyError}</p>}
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-2 py-1 [overflow-wrap:anywhere]">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-2 py-1 wrap-anywhere">
         {entries.length === 0 && (
           <p className={textVariants({ variant: "hint" })}>
             イベント待機中...[地図を操作するかAPIを呼び出してください]

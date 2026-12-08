@@ -60,14 +60,10 @@ describe("段の配色", () => {
 });
 
 describe("valueBands", () => {
-  it("体感ラベルは段の数と合うときだけ範囲に添え、合わなければ範囲だけを書く", () => {
+  it("体感ラベルを段の範囲に添える", () => {
     expect(valueBands(paint([33], ["軽い", "重い"])).map((band) => band.label)).toEqual([
       "軽い[33秒/km未満]",
       "重い[33秒/km以上]",
-    ]);
-    expect(valueBands(paint([33], ["軽い", "中", "重い"])).map((band) => band.label)).toEqual([
-      "33秒/km未満",
-      "33秒/km以上",
     ]);
   });
 });

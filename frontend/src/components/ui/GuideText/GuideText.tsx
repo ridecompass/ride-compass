@@ -54,7 +54,8 @@ function MarkedLine({ text }: { text: string }) {
         title={name}
         className={cn(
           buttonVariants({ variant: mark.variant, size: "bare" }),
-          "mx-0.5 cursor-default px-1 py-0.5 align-middle",
+          // 押せない絵なので、押せる所の下限を外して文の行の高さに収める。
+          "mx-0.5 min-h-0 min-w-0 cursor-default px-1 py-0.5 align-middle",
         )}
       >
         <mark.Icon size={14} />

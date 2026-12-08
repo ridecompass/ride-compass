@@ -119,7 +119,7 @@ export default function AdminPage() {
               <Toggle
                 usage={null}
                 variant="plain"
-                className={buttonVariants({ size: "sm" })}
+                className={buttonVariants()}
                 pressed={systemStatusOpen}
                 onClick={() => setSystemStatusOpen((v) => !v)}
               >

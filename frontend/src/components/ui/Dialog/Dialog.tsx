@@ -3,7 +3,7 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 // ドラッグしない単純なモーダル。titleを必須にして、アクセシブルな名前を型で強いる。
@@ -30,7 +30,7 @@ export function DialogContent({ title, children, className }: DialogContentProps
           className,
         )}
       >
-        <RadixDialog.Title className="text-[length:var(--font-size-md)] font-semibold">{title}</RadixDialog.Title>
+        <RadixDialog.Title className={cn(typeRole.body, "font-semibold")}>{title}</RadixDialog.Title>
         <div className="mt-3">{children}</div>
         <RadixDialog.Close asChild>
           <Button
@@ -72,10 +72,10 @@ export function ConfirmDialog({ open, title, confirmLabel, onConfirm, onCancel, 
       <DialogContent title={title}>
         <p className={textVariants({ variant: "hint" })}>{children}</p>
         <div className="mt-3 flex justify-end gap-2">
-          <Button usage="何もせずに、この窓を閉じます。" size="sm" onClick={onCancel}>
+          <Button usage="何もせずに、この窓を閉じます。" onClick={onCancel}>
             キャンセル
           </Button>
-          <Button usage="窓に書いた操作をします。" variant="danger" size="sm" onClick={onConfirm}>
+          <Button usage="窓に書いた操作をします。" variant="danger" onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>

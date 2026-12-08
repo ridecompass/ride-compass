@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import { WindDirectionArrowIcon } from "@/components/ui/icons/lucideIcons";
 import { downwindOnMapDeg } from "@/lib/cardinalLabel";
+import { typeRole } from "@/components/ui/Text/Text";
+import { cn } from "@/lib/cn";
 
 // 画面の上の1行の数字（天気の帯と、走行モードの間に代わりに出る走りの帯）。**2つの帯は同じ枠に入れ替わって出る**ので、
 // 数字の見た目と風の出し方をここで1つにし、入れ替わっても同じに読めるようにする。
@@ -18,7 +20,7 @@ export interface HeaderWind {
 /** 帯の数字1つ（アイコン+数値）。 */
 export function HeaderStat({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex flex-shrink-0 items-center gap-1 whitespace-nowrap text-[length:var(--font-size-md)] font-semibold">
+    <span className={cn(typeRole.body, "inline-flex flex-shrink-0 items-center gap-1 whitespace-nowrap font-semibold")}>
       {children}
     </span>
   );
@@ -30,7 +32,7 @@ export function StatValue({ unit, children }: { unit: string; children: ReactNod
   return (
     <span>
       {children}
-      <span className="text-[0.8em] font-normal text-[var(--color-muted)]">{unit}</span>
+      <span className={cn(typeRole.caption, "font-normal text-[var(--color-muted)]")}>{unit}</span>
     </span>
   );
 }

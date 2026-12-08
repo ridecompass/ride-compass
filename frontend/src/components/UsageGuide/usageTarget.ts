@@ -1,18 +1,8 @@
 import { useEffect, useState } from "react";
+import { USAGE_OPENS_ATTRIBUTE } from "@/components/ui/usageMarks";
 
 /** 使い方の文を持たせる印。共有部品は`usage`の値をここへ書き、素の要素は置く箇所でこの属性を直に付ける。 */
 const USAGE_ATTRIBUTE = "data-usage";
-
-/** 説明を見る状態の自分の部品（案内・説明の面）に付ける印。ここを押した操作は止めない。 */
-export const USAGE_GUIDE_ATTRIBUTE = "data-usage-guide";
-
-/** 説明を見る状態の自分の部品（案内・説明の面）の中か。 */
-export function isInUsageGuide(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(`[${USAGE_GUIDE_ATTRIBUTE}]`) !== null;
-}
-
-/** 押すと浮きパネルを開く部品の印（`components/ui/Popover/Popover.tsx: PopoverTrigger`が付ける）。 */
-export const USAGE_OPENS_ATTRIBUTE = "data-usage-opens";
 
 /** 選ばれていないタブか。Radix のタブは click でなく mousedown で切り替わる。 */
 export function isUnselectedTab(element: Element): boolean {

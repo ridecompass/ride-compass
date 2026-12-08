@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { DialogContent, DialogRoot } from "@/components/ui/Dialog/Dialog";
 import { RecallSavedIcon, SaveConditionsIcon } from "@/components/ui/icons/lucideIcons";
 import { Input } from "@/components/ui/Input/Input";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
@@ -44,7 +44,7 @@ interface SavedConditionsPanelProps {
 
 function DescriptionRows({ rows }: { rows: [term: string, detail: React.ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[length:var(--font-size-sm)]">
+    <dl className={cn(typeRole.body, "grid grid-cols-[auto_1fr] gap-x-3 gap-y-1")}>
       {rows.map(([term, detail]) => (
         <div key={term} className="contents">
           <dt className="text-[var(--color-muted)]">{term}</dt>
@@ -140,7 +140,7 @@ export function SaveConditionsButton({
                 onChange={(event) => setNameDraft(event.target.value)}
                 data-usage={t("nameUsage")}
               />
-              <Button type="submit" size="sm" className="flex-none" usage={t("submitUsage")}>
+              <Button type="submit" className="flex-none" usage={t("submitUsage")}>
                 {t("submit", { overwriting: String(overwriting) })}
               </Button>
             </form>
@@ -213,13 +213,12 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
               ]}
             />
             <div className="mt-3 flex justify-end gap-2">
-              <Button usage={t("savedConditions.cancelUsage")} size="sm" onClick={() => setRecalling(null)}>
+              <Button usage={t("savedConditions.cancelUsage")} onClick={() => setRecalling(null)}>
                 {tCommon("cancel")}
               </Button>
               <Button
                 usage={t("savedConditions.applyUsage")}
                 variant="primary"
-                size="sm"
                 onClick={() => {
                   onRecall(recalling);
                   setRecalled(recalling);

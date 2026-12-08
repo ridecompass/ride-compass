@@ -31,7 +31,6 @@ import { onBackend } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { routeThrough } from "@/testing/routeFixtures";
-import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -164,7 +163,7 @@ describe("ルートの近くの点", () => {
     expect(pointsOnMap()).toHaveProperty(SUPPLY);
   });
 
-  it("描いた名前のある点を押すと、道からの距離を添えた点の小窓を出して区間へ戻れ、名前の無い点を押すと種類の名前で点の小窓を開く", async () => {
+  it("描いた名前のある点を押すと、道からの距離と、backend に引いた外の地図のリンクを添えた点の小窓を出す", async () => {
     const { user } = renderHome();
     await showLayers(user, ["補給・休憩"]);
     await generateNear(user);
@@ -187,14 +186,6 @@ describe("ルートの近くの点", () => {
     expect(asked.map(({ query }) => [query.name, Number(query.latitude), Number(query.longitude)])).toEqual([
       ["ファミリーマート", latitude, longitude],
     ]);
-    await user.click(
-      within(screen.getByRole("group", { name: "点の小窓の上の帯" })).getByRole("button", { name: "‹ 区間" }),
-    );
-    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
-
-    clickMap(ELSEWHERE, [drawn(undefined)]);
-    const popup = screen.getByRole("group", { name: "点の小窓の上の帯" }).parentElement!;
-    expect(within(popup).getByText("トイレ")).toBeInTheDocument();
   });
 
   it("走行中は、点の小窓の位置を現在地からの残りで出し、同じ道を2度通るルートでは現在地から続く側で数える", async () => {

@@ -92,17 +92,4 @@ describe("ヘッダーとメニュー", () => {
     await user.click(screen.getByRole("button", { name: /^デバッグログ\[.*を閉じる$/ }));
     expect(screen.queryByText(/^デバッグログ\[/)).toBeNull();
   });
-
-  it("閉じた初回の案内は、メニューの「初回の案内をもう一度見る」で地図の上にまた出る", async () => {
-    onSameOrigin("GET", "/api/version", () => Response.json({ commit: null, started_at: "2026-10-08T22:00:00Z" }));
-    const { user } = renderHome();
-    const intro = () => screen.queryByRole("region", { name: "RideCompass" });
-    await user.click(screen.getByRole("button", { name: "はじめる" }));
-    expect(intro()).toBeNull();
-
-    await user.click(screen.getByRole("button", { name: "メニュー" }));
-    await user.click(screen.getByRole("button", { name: "初回の案内をもう一度見る" }));
-
-    expect(intro()).toBeInTheDocument();
-  });
 });

@@ -113,7 +113,6 @@ function Welcome({
           <Button
             usage={t("account.welcome.retryUsage")}
             variant="primary"
-            size="sm"
             className="self-start"
             disabled={account.isFetching}
             onClick={() => void account.refetch()}
@@ -178,7 +177,6 @@ function ConsentCard({ status }: { status: AccountStatus }) {
       <Button
         usage={t("account.consent.agreeUsage", { terms: t("common.terms"), privacy: t("common.privacy") })}
         variant="primary"
-        size="sm"
         className="self-end"
         disabled={consent.isPending}
         onClick={() => consent.mutate()}

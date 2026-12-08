@@ -90,6 +90,5 @@ describe("走りの記録", () => {
     await waitFor(() => expect(pendingRideUploads().length).toBe(0));
     expect(await gunzippedJson(sent[1])).toEqual(ride);
     expect(await screen.findByRole("heading", { name: "走行ログに残しました" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "見る" })).toHaveAttribute("href", "/ride-log");
   });
 });

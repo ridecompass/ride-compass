@@ -16,6 +16,22 @@
   --radius-md: 10px;
   --radius-lg: 16px;
   --shadow-float: 0 1px 4px rgba(0, 0, 0, 0.3);
+
+  /* 文字の大きさの段。アプリの文字の大きさはこの段だけで持ち、幅で詰めない（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
+   * Tailwindの既定の段を消して置き直すので、`text-xs`等はこの値を指す。名前を既定のまま使うのは、クラスの後勝ちを解く
+   * tailwind-mergeが既定の名前だけを文字の大きさと知っていて、独自の名前は文字の色と取り違えて消すため。
+   * xs: 補足（単位・件数・注記）、sm: 補いの説明、base: 本文、lg: 入力欄（16px未満だとiOS Safariが入れるときに拡大する）、
+   * xl: 見出し、2xl: ページの見出し、3xl〜5xl: 走行中に離れて読む字。 */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1rem;
+  --text-xl: 1.0625rem;
+  --text-2xl: 1.375rem;
+  --text-3xl: 1.5rem;
+  --text-4xl: 2rem;
+  --text-5xl: 2.75rem;
 }
 
 :root {
@@ -60,10 +76,6 @@
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
-
-  --font-size-xs: 0.75rem;
-  --font-size-sm: 0.8rem;
-  --font-size-md: 0.85rem;
 
   /* 重なり順の共通スケール。**画面全体で重なり合う層はここにあるものだけ**——部品ごとに素の数値を
    * 持つと、新しい層がどれより上か下かを確かめる手立てが無くなる（Radix Portalでbody直下へ出る
@@ -132,19 +144,9 @@
   }
 }
 
-/* スマホ幅では共通トークンの余白・文字の大きさを全体に詰める。タップ領域（チェックボックスの1.4rem・
-   主要な導線の44px）とiOSの自動ズーム防止（入力欄の16px）はトークンを読まない値なので、ここを
-   詰めても変わらない。 */
 @media (width < theme(--breakpoint-mobile)) {
   :root {
     --is-mobile: 1;
-    --space-1: 0.2rem;
-    --space-2: 0.4rem;
-    --space-3: 0.55rem;
-
-    --font-size-xs: 0.7rem;
-    --font-size-sm: 0.75rem;
-    --font-size-md: 0.8rem;
   }
 }
 
@@ -212,12 +214,12 @@ html[data-consented] [data-account-gate="loading"] {
     outline-offset: 2px;
   }
 
-  /* 余白はトークンで持ち、スマホ幅の詰めに追従させる。地図の下の板の中の入力欄は、下の規則が
-     文字の大きさを16pxへ上書きする（iOSの自動ズーム防止）。 */
+  /* 入力欄は、文字を入力欄の段（16px。iOS Safariが入れるときに拡大しない大きさ）にし、押せる所の下限の高さを持つ。 */
   input[type="text"],
   input[type="number"] {
+    min-height: 44px;
     font-family: inherit;
-    font-size: var(--font-size-md);
+    font-size: var(--text-lg);
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border-strong);
     background: var(--color-surface);
@@ -298,7 +300,7 @@ html[data-consented] [data-account-gate="loading"] {
   height: 2.75rem;
   padding: 0;
   color: var(--foreground);
-  font-size: 1.375rem;
+  font-size: var(--text-2xl);
   line-height: 1;
 }
 
@@ -335,32 +337,8 @@ html[data-consented] [data-account-gate="loading"] {
   border-radius: var(--radius-md);
 }
 
-@media (width < theme(--breakpoint-mobile)) {
-  /* 全<button>へ一律に44pxを掛けない（部品が意図して持つ大きさを詳細度で潰す）。44pxが要る主要な導線は、
-     その部品自身が持つ（docs/modules/frontend/frontend-design-system.md 8節）。 */
-
-  /* 地図の下の板の中のチェックボックスは見た目の四角を1.4rem角にする（ラベルを含む行全体がタップ領域になる。下の
-     labelの規則）。押す所の大きさ・余白と最小の高さはCheckbox自身が持つので、ここは中の四角の大きさだけを持つ。 */
-  .app-bottom-sheet input[type="checkbox"],
-  .app-bottom-sheet [role="checkbox"] > span {
-    width: 1.4rem;
-    height: 1.4rem;
-  }
-
-  .app-bottom-sheet input[type="text"],
-  .app-bottom-sheet input[type="number"] {
-    min-height: 44px;
-    font-size: 16px; /* iOS Safariでフォーカス時に自動ズームされるのを防ぐ */
-  }
-
-  .app-bottom-sheet label {
-    min-height: 44px;
-    align-items: center;
-  }
-}
-
 /* MapLibreの帰属表示（ライセンス上必須）は地図の下の隅に絶対配置され、スマホ幅では地図の下の板に
-   隠れる。重なり順で競わせず、板の高さ（`app/page.tsx`が`--mobile-sheet-height`に置く）ぶん底上げする。
+   隠れる。重なり順で競わせず、板の高さ（`components/BottomSheet/BottomSheet.tsx`が`--mobile-sheet-height`に置く）ぶん底上げする。
    `.app-map-pane`は地図の外の同名の要素を巻き込まないための限定子。 */
 @media (width < theme(--breakpoint-mobile)) {
   .app-map-pane .maplibregl-ctrl-bottom-left,

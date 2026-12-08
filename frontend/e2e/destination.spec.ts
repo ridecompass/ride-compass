@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { KEYBOARD_HEIGHT, openMapApp, openMobileApp, openMobileSheet } from "./fixtures";
+import { expandMobileSheet, KEYBOARD_HEIGHT, openMapApp, openMobileApp, openMobileSheet } from "./fixtures";
 
 // 地点を探して置く操作の、実ブラウザでしか出ない挙動（パターン4 観点1・2）。
 
@@ -122,6 +122,7 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
   });
   const settings = await openMobileSheet(page, "ルート設定");
   await settings.getByRole("radio", { name: "目的地" }).click();
+  await expandMobileSheet(settings);
   await settings.getByRole("button", { name: "目的地 未設定", exact: true }).click();
   const searchBox = page.getByRole("searchbox", { name: "目的地を住所・施設で探す" });
   await expect(searchBox).toBeFocused();
@@ -164,6 +165,7 @@ test("モバイル: 小窓を開いている間の「戻る」は小窓だけを
   const appUrl = page.url();
   const settings = await openMobileSheet(page, "ルート設定");
   await settings.getByRole("radio", { name: "目的地" }).click();
+  await expandMobileSheet(settings);
   const searchButton = settings.getByRole("button", { name: "目的地 未設定", exact: true });
   const closeButton = page.getByRole("button", { name: "検索を閉じる" });
 

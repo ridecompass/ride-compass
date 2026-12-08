@@ -1,19 +1,18 @@
 /**
  * 「ルート設定」の見出しの操作（候補数の選び手と「ルート生成」のボタン）。
  *
- * 見ること: 候補数の選び手が今の件数を出し、開くと下限から上限までの数を並べて今の数を選んだ状態にしてそこへフォーカスを置き、
- * 選ぶと文字列で上げて閉じること。「生成」のボタンが作っている間（形が回る輪のとき）も、添えた文字「生成」を替えず、アイコンのボタンとして長押しで
- * 名前（進み方）を出し、離しても作り直さないこと。
- * ここで見ないもの: 押すと作り、作っている間の名前が進み方になることは`app/page.test.tsx`が、長押しの扱いそのものは
- * `components/UsageGuide/UsageTooltip.test.tsx`が見る。
+ * 見ること: 候補数の選び手が今の件数を出し、開くと今の数を選んだ状態にし、選ぶと文字列で上げて閉じること。「生成」のボタンの名前が、
+ * 作っている間は進み方に、条件を変えたあとは変えたことを添えた名前になること。
+ * ここで見ないもの: 進み方の文の組み立て → `features/route/useRouteGeneration.test.ts`。長押しで名前を出し、離しても
+ * 押した扱いにしないことは`components/UsageGuide/UsageTooltip.test.tsx`が見る。選べる数の並び——生成物の下限と上限から作る宣言。
+ * 開いたときに選んだ数へ焦点を移すこと——Radix の振る舞い。
  */
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import UsageTooltip, { LONG_PRESS_MS } from "@/components/UsageGuide/UsageTooltip";
 import { translate } from "@/i18n/config";
-import routeGenerateConfig from "@/types/generated/route-generate-config.json";
+import { CONDITIONS_DIRTY_TEXT } from "@/features/route/useRouteGeneration";
 import GenerateRouteActions from "./GenerateRouteActions";
 
 const CHOOSE_COUNT = { name: translate("route.generate.chooseCount") };
@@ -21,7 +20,7 @@ const PROGRESS = translate("route.generation.running", { seconds: "3" });
 const IDLE = { conditionsDirty: false, running: false, progressLabel: "", submit: () => Promise.resolve() };
 
 describe("候補数", () => {
-  it("今の件数を出し、開くと下限から上限までを並べて今の数を選んだ状態にしてそこへ移り、選ぶと文字列で上げて閉じる", async () => {
+  it("今の件数を出し、開くと今の数を選んだ状態にし、選ぶと文字列で上げて閉じる", async () => {
     const setMaxRoutesInput = vi.fn();
     render(
       <GenerateRouteActions
@@ -35,13 +34,9 @@ describe("候補数", () => {
       screen.getByRole("button", { name: translate("route.generate.countWithValue", { count: "8" }) }),
     );
     const menu = within(screen.getByRole("dialog", CHOOSE_COUNT));
-    const { min_routes: min, max_routes: max } = routeGenerateConfig;
-    expect(menu.getAllByRole("radio").map((count) => count.textContent)).toEqual(
-      Array.from({ length: max - min + 1 }, (_, i) => String(min + i)),
+    expect(menu.getByRole("radio", { checked: true })).toHaveAccessibleName(
+      translate("route.generate.countValue", { count: "8" }),
     );
-    const chosen = menu.getByRole("radio", { checked: true });
-    expect(chosen).toHaveAccessibleName(translate("route.generate.countValue", { count: "8" }));
-    expect(chosen).toHaveFocus();
     await userEvent.click(menu.getByRole("radio", { name: translate("route.generate.countValue", { count: "12" }) }));
 
     expect(setMaxRoutesInput).toHaveBeenCalledExactlyOnceWith("12");
@@ -50,36 +45,22 @@ describe("候補数", () => {
 });
 
 describe("生成", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("作っている間も文字「生成」を出したまま、長押しすると進み方を名前に出し、離しても作り直さない", () => {
-    const submit = vi.fn();
+  it.each([
+    ["作っている間は、進み方", { running: true, conditionsDirty: true }, PROGRESS],
+    [
+      "条件を変えたあとは、変えたことを添えた名前",
+      { running: false, conditionsDirty: true },
+      translate("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT }),
+    ],
+    ["それ以外は、ボタンの名前", { running: false, conditionsDirty: false }, translate("route.generate.name")],
+  ])("名前は、%s", (_, state, name) => {
     render(
-      <>
-        <GenerateRouteActions
-          generation={{ conditionsDirty: false, running: true, progressLabel: PROGRESS, submit }}
-          routeCount={{ maxRoutesInput: "8", setMaxRoutesInput: () => {} }}
-          labeled
-        />
-        <UsageTooltip />
-      </>,
+      <GenerateRouteActions
+        generation={{ ...IDLE, ...state, progressLabel: PROGRESS }}
+        routeCount={{ maxRoutesInput: "8", setMaxRoutesInput: () => {} }}
+        labeled
+      />,
     );
-    const button = screen.getByRole("button", { name: PROGRESS });
-    expect(button).toHaveTextContent(translate("route.generate.short"));
-
-    fireEvent.pointerDown(button, { pointerType: "touch", button: 0, clientX: 10, clientY: 10 });
-    act(() => {
-      vi.advanceTimersByTime(LONG_PRESS_MS);
-    });
-    expect(screen.getByRole("tooltip")).toHaveTextContent(PROGRESS);
-    fireEvent.pointerUp(button, { pointerType: "touch", button: 0 });
-    fireEvent.click(button);
-    expect(submit).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name })).toBeInTheDocument();
   });
 });

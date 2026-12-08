@@ -1,6 +1,5 @@
 /**
- * `LensControl.tsx`——「難所を色で見る」のピルが今のレンズと色の帯を示して帯の右に一番濃い段の名前を出し、開いた一覧でレンズを1つ選び・外し、
- * 一覧の頭で但し書きを読ませること。
+ * `LensControl.tsx`——「難所を色で見る」のピルが今のレンズと色の帯を示して帯の右に一番濃い段の名前を出し、開いた一覧でレンズを1つ選び・外すこと。
  *
  * ここで見ないもの:
  * - 選択肢・凡例の中身を費用の軸の一覧から組むこと → `features/map/view/lens.test.ts`
@@ -84,11 +83,10 @@ describe("LensControl", () => {
   it.each([
     ["used", false],
     [UNSELECTED_LENS_ID, true],
-  ])("「選択を外す」は文字の無いアイコンで、レンズを選んでいる（%s）間だけ押せる", async (lens, disabled) => {
+  ])("「選択を外す」は、レンズを選んでいる（%s）間だけ押せる", async (lens, disabled) => {
     const { onLensChange } = renderLens({ lens });
     await open();
     const clear = screen.getByRole("button", { name: "選択を外す" });
-    expect(clear).toHaveTextContent(/^$/);
     if (disabled) {
       expect(clear).toBeDisabled();
       return;
@@ -102,11 +100,5 @@ describe("LensControl", () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "idleの軸の説明を表示" }));
     expect(screen.getByText("idleの説明")).toBeInTheDocument();
-  });
-
-  it("塗りの値の但し書きは、一覧の頭に出す", async () => {
-    renderLens({ caveat: "但し書きの文" });
-    await open();
-    expect(screen.getByText("但し書きの文")).toBeInTheDocument();
   });
 });

@@ -50,7 +50,7 @@ function VersionCard({
       {error && <span className="text-[var(--color-danger-text)]">{t("failed", { message: error })}</span>}
       {version && (
         <>
-          <span className="font-semibold [overflow-wrap:anywhere]">{version.commit ?? t("localCommit")}</span>
+          <span className="font-semibold wrap-anywhere">{version.commit ?? t("localCommit")}</span>
           <span className="text-[var(--color-muted)]">{t("startedAt", { at: formatIsoJst(version.started_at) })}</span>
           {children}
         </>
@@ -95,7 +95,7 @@ export default function SystemStatusPanel({ open, onClose }: SystemStatusPanelPr
       widthRem={24}
       maxHeightPx={480}
       headerButtons={
-        <Button usage={null} size="xs" onClick={fetchAll}>
+        <Button usage={null} onClick={fetchAll}>
           {loading ? t("refreshing") : t("refresh")}
         </Button>
       }

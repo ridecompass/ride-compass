@@ -9,11 +9,8 @@
  * `lib/mapDisplay/valueScale.ts: bandAt`。
  *
  * 差し替えたもの: 画面の設定と費用の軸の一覧の応答（網の層）。結果の状態は値で組む（`testing/routeOutcome.tsx`）。
- *
- * 軸は架空のもの（`axis_a`等）を`testing/costAxes.ts: costAxisEntry`の雛形から作る。
  */
 import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EditedRoute } from "@/features/route/useRouteResults";
@@ -22,8 +19,7 @@ import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { costLensPaint } from "@/lib/mapDisplay/costLensPaint";
 import { valueBands } from "@/lib/mapDisplay/valueScale";
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
-import { costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
-import routeGenerateConfig from "@/types/generated/route-generate-config.json";
+import { costAxisCatalog } from "@/testing/costAxes";
 import { FAST, SLOW, generationOf, renderOutcome, resultsOf, route } from "@/testing/routeOutcome";
 
 beforeEach(() => {
@@ -135,32 +131,6 @@ describe("候補の一覧", () => {
     ] as const) {
       const meaning = translate(`route.outcome.group.${group}`);
       expect(within(card).getByRole("img", { name: meaning })).toHaveAttribute("title", meaning);
-    }
-  });
-
-  it("並びの先頭の見本は、カードの数字の位置に距離と所要・難所を出し、押しても候補を選ばない。その(i)を開くと、段と印の読み方を箇条書きで出し、所要時間の見積もり方・費用の軸の一覧の名前・候補の並べ方を差し込む", async () => {
-    serveCostAxisCatalog(
-      costAxisCatalog(costAxisEntry("ascent", { label: "軸ア" }), costAxisEntry("stopping", { label: "軸イ" })),
-    );
-    const results = resultsOf({ generated: [FAST, SLOW] });
-    renderOutcome({ results });
-    const figures = (["distance", "duration", "burden"] as const).map((id) => translate(`route.figures.${id}`));
-    expect(cardSample()).toHaveTextContent(figures.join(""), { normalizeWhitespace: true });
-    await userEvent.click(within(cardSample()).getByText(figures[0]));
-    expect(results.selectRoute).not.toHaveBeenCalled();
-    expect(results.focusRoute).not.toHaveBeenCalled();
-    expect(screen.getByRole("tab", { name: /^1 / })).toHaveAttribute("aria-selected", "true");
-
-    const info = translate("route.outcome.figuresInfo");
-    await userEvent.click(within(cardSample()).getByRole("button", { name: new RegExp(`^${info}`) }));
-    expect(await screen.findAllByRole("listitem")).not.toHaveLength(0);
-    for (const inserted of [
-      routeGenerateConfig.duration_estimate_wording,
-      /軸ア.軸イ/,
-      routeGenerateConfig.penalty_wording,
-      routeGenerateConfig.candidate_order_wording,
-    ]) {
-      expect(screen.getByText(inserted, { exact: false })).toBeInTheDocument();
     }
   });
 

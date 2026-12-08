@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/Card/Card";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { listTuningParameters, updateTuningParameter, type TuningParameter } from "@/features/admin/adminApi";
 import { NumberInput } from "@/components/ui/NumberInput/NumberInput";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/apiError";
 import { getQueryClient } from "@/lib/queryClient";
@@ -37,14 +37,15 @@ function TuningRow({
       <InfoPopover
         triggerAriaLabel={t("infoLabel", { name: parameter.label })}
         label={parameter.label}
-        labelClassName={cn(textVariants({ variant: "body" }), "min-w-0 flex-auto [overflow-wrap:anywhere]")}
+        labelClassName={cn(textVariants({ variant: "body" }), "min-w-0 flex-auto wrap-anywhere")}
       >
         <p>{parameter.description}</p>
       </InfoPopover>
       <NumberInput
         commitOn="input"
         className={cn(
-          "w-18 flex-none px-1 py-0.5 text-[length:var(--font-size-sm)] tabular-nums",
+          typeRole.body,
+          "w-18 flex-none px-1 py-0.5 tabular-nums",
           edited && "border-[var(--color-accent)]",
         )}
         // 刻みを決めない（既定の1だと転がり抵抗0.005のような値が「刻みに合わない」扱いになる）。
@@ -155,7 +156,7 @@ export default function TuningPanel() {
         <p className={cn(textVariants({ variant: "error" }), "flex flex-wrap items-center gap-2")}>
           {error}
           {parameters === null && (
-            <Button usage={null} className="flex-none" size="sm" onClick={() => void query.refetch()}>
+            <Button usage={null} className="flex-none" onClick={() => void query.refetch()}>
               {t("reload")}
             </Button>
           )}

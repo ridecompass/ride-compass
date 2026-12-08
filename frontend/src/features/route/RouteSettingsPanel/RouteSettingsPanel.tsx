@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { RetryIcon } from "@/components/ui/icons/lucideIcons";
 import LevelScale, { type ScaleLevel } from "./LevelScale";
 import { cn } from "@/lib/cn";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { calloutVariants } from "@/components/ui/Callout/Callout";
 import { COST_AXIS_CATALOG_LABEL } from "@/services/costAxisCatalogApi";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
@@ -69,10 +69,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
       {/* 倍率を触っている人へ、何が起きるかと再試行を見せる。 */}
       {catalogFailure !== null && (
         <p
-          className={cn(
-            calloutVariants({ tone: "warning" }),
-            "flex flex-wrap items-center gap-2 text-[length:var(--font-size-xs)]",
-          )}
+          className={cn(calloutVariants({ tone: "warning" }), typeRole.caption, "flex flex-wrap items-center gap-2")}
           role="status"
         >
           <span>{t("route.settings.fetchFailed", { label: catalogFailure.label, effect: catalogFailure.effect })}</span>
@@ -92,15 +89,16 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           {t("route.settings.loading", { label: COST_AXIS_CATALOG_LABEL })}
         </p>
       )}
-      <div className="flex items-center gap-2 border-b border-[var(--color-border-muted)] pb-1.5">
-        <span className="flex min-w-0 flex-1 items-center gap-1">
+      {/* 割合の選び手が収まらない幅では、見出しの文字を縮めずに、選び手を次の段の右へ下げる。 */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border-muted)] pb-1.5">
+        <span className="flex flex-1 items-center gap-1">
           {/* 地図のレンズの総合と同じ絵（一覧が届くまでは出さない）。 */}
           {catalog.lenses !== null && (
             <span aria-hidden="true" className="inline-flex">
               {renderIcon(catalog.lenses.totalLens.iconId)}
             </span>
           )}
-          <span className="truncate font-semibold">{t("route.settings.total")}</span>
+          <span className="font-semibold">{t("route.settings.total")}</span>
           <InfoPopover triggerAriaLabel={t("common.infoOf", { name: t("route.settings.total") })}>
             <GuideText
               text={[
@@ -164,7 +162,6 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
         <Button
           usage={t("route.settings.resetUsage", { standard: STANDARD_LABEL ?? "" })}
           variant="secondary"
-          size="xs"
           className="self-end"
           disabled={standard}
           onClick={() => onCostPreferenceChange({ ...STANDARD_COST_PREFERENCE, strength: costPreference.strength })}

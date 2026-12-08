@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
+  expandMobileSheet,
   openMobileApp,
   openMobileSheet,
   routeGenerateResponseFixture,
@@ -98,6 +99,7 @@ test("モバイル: 「保存」の「設定」の一覧は、「地点」の一
     },
   });
   const sheet = await openMobileSheet(page, "ルート設定");
+  await expandMobileSheet(sheet);
   await sheet.getByRole("button", { name: "詳しい条件" }).click();
   await sheet.getByRole("tab", { name: "保存" }).click();
 

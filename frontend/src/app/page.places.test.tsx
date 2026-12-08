@@ -101,15 +101,11 @@ describe("地図に置く地点", () => {
     await selectDestination(user);
     clickMap(shop, pointed);
     expect(marksAt(shop)).toHaveLength(2);
-    // 地図の印は役割の名前で見分けられ、地点の行の印と同じ記号を描く。
+    // 地図の印は役割の名前で見分けられる。
     const [waypointMark, destinationMark] = marksAt(shop).map(({ element }) => element);
     expect(waypointMark).toHaveAccessibleName("経由地1");
     expect(destinationMark).toHaveAccessibleName("目的地");
     expect(screen.getByRole("img", { name: "出発地" })).toBeInTheDocument();
-    const listedDestination = screen.getByRole("button", { name: "目的地 角の店" }).closest("li")?.querySelector("svg");
-    // 大きさは置き場ごとに違うので、記号の中身で比べる。
-    expect(listedDestination?.innerHTML).toBeTruthy();
-    expect(destinationMark.querySelector("svg")?.innerHTML).toBe(listedDestination?.innerHTML);
 
     await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
     clickMap(ELSEWHERE, pointed);

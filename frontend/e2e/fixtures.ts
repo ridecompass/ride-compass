@@ -213,6 +213,13 @@ export async function openMobileSheet(page: Page, name: MobileSheetName) {
   return sheet;
 }
 
+/** 開いている地図の下の板を中の段へ広げる（地点の一覧・「詳しい条件」は中の段でだけ出る）。 */
+export async function expandMobileSheet(sheet: Locator) {
+  const grip = sheet.getByRole("button", { name: "パネルを広げる" });
+  if ((await grip.getAttribute("aria-expanded")) !== "true") await grip.click();
+  await expect(grip).toHaveAttribute("aria-expanded", "true");
+}
+
 /**
  * 「ルート設定」の板から距離の目標を指定してルートを生成し、候補が出て移った「ルート結果」の板を返す。
  * @public 撮影の脚本が口（`capture/context.ts`の`fixtures`）越しに呼ぶ。knipは口越しの呼び出しを辿れない。
