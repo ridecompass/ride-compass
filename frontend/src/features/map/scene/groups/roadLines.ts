@@ -23,7 +23,7 @@ import { sceneSourceId, valueInExpression, type SceneSourceId } from "@/features
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY, roadTrackRowOf, type RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
 import type { AvoidanceChoice } from "@/lib/roadAvoidance";
-import type { RoadTileLayer } from "@/features/map/regionApi";
+import { ROAD_TILE_MAX_ZOOM, roadTileUrl } from "@/features/map/regionApi";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import type { RoadMapLayerView } from "@/types/route";
 
@@ -35,7 +35,7 @@ const ROAD = mapDisplay.road;
 export const ROAD_AVOIDANCE_ROLE = "roadAvoidance";
 
 /** 道の区間の線のタイル（名前`layer`）のソース。同じタイルを読む部品は、このソースを分け合う。 */
-export function roadTileSourceId(layer: RoadTileLayer): SceneSourceId {
+export function roadTileSourceId(layer: string): SceneSourceId {
   return sceneSourceId(`road-tiles-${layer}`);
 }
 
@@ -49,8 +49,47 @@ export type RoadTiles = {
   readonly attribution?: string;
 };
 
+/** 道の区間の線のタイル1つの宣言（生成物の`road_layers`の値）。 */
+export type RoadTileDeclaration = {
+  readonly source_layer: string;
+  readonly min_zoom: number;
+  /** 時刻で変わる交通規制で焼くか。焼く層だけが路面タイルのコマの印を読む。 */
+  readonly timed: boolean;
+  readonly attribution: string | null;
+};
+
+/** 道の区間の線のタイルの宣言ごとの配信先。路面タイルのコマの印`frame`は、時刻で変わる層のURLにだけ付ける
+ * （読まない層へ付けると、コマが変わるたびに同じタイルを引き直す）。 */
+export function roadTilesFrom<L extends string>(
+  layers: Readonly<Record<L, RoadTileDeclaration>>,
+  frame: string | null | undefined,
+): Record<L, RoadTiles> {
+  const tiles = Object.entries<RoadTileDeclaration>(layers).map(([name, layer]) => [
+    name,
+    {
+      urls: [roadTileUrl(name, layer.timed ? frame : null)],
+      sourceLayer: layer.source_layer,
+      minZoom: layer.min_zoom,
+      maxZoom: ROAD_TILE_MAX_ZOOM,
+      ...(layer.attribution === null ? {} : { attribution: layer.attribution }),
+    },
+  ]);
+  return Object.fromEntries(tiles) as Record<L, RoadTiles>;
+}
+
+/** 道の区間の線のタイルの宣言ごとの、地図のソースとsource-layer。 */
+export function roadTileSources<L extends string>(
+  layers: Readonly<Record<L, RoadTileDeclaration>>,
+): Record<L, { readonly sourceId: SceneSourceId; readonly sourceLayer: string }> {
+  const sources = Object.entries<RoadTileDeclaration>(layers).map(([name, layer]) => [
+    name,
+    { sourceId: roadTileSourceId(name), sourceLayer: layer.source_layer },
+  ]);
+  return Object.fromEntries(sources) as Record<L, { readonly sourceId: SceneSourceId; readonly sourceLayer: string }>;
+}
+
 /** 道の区間の線のタイル（名前`layer`）のソースの宣言。 */
-export function roadTileSource(layer: RoadTileLayer, tiles: RoadTiles): SceneSourceEntry {
+export function roadTileSource(layer: string, tiles: RoadTiles): SceneSourceEntry {
   return {
     id: roadTileSourceId(layer),
     spec: {
@@ -63,7 +102,9 @@ export function roadTileSource(layer: RoadTileLayer, tiles: RoadTiles): SceneSou
   };
 }
 
-export const ROAD_LINE_SOURCE_ID = roadTileSourceId("road_surface");
+/** 道の線の層が読む道の区間の線のタイル。 */
+export const ROAD_LINE_TILE_LAYER = mapDisplay.axisLayers.road.dataSource;
+export const ROAD_LINE_SOURCE_ID = roadTileSourceId(ROAD_LINE_TILE_LAYER);
 const ROAD_INSPECTED_SOURCE_ID = sceneSourceId("road-inspected");
 
 export type RoadLineState = {
@@ -182,7 +223,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
   };
   const tiles = state.tiles;
 
-  const sources: readonly SceneSourceEntry[] = [inspectedSource, roadTileSource("road_surface", tiles)];
+  const sources: readonly SceneSourceEntry[] = [inspectedSource, roadTileSource(ROAD_LINE_TILE_LAYER, tiles)];
 
   const shown = state.layers.filter((layer) => state.visible[layer.id] === true);
   const offsets = offsetsFor(shown.length);

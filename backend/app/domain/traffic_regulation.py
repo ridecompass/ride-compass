@@ -2,14 +2,15 @@
 
 規制は条件の組をいくつか持ち、組ごとに対象の時間・曜日・期間と、除外の時間・曜日・期間と、普通自転車も対象かを持つ。
 組を持たない規制は、毎日いつでも全部の車両に効く。組の欄は JARTIC の配布元の説明書（交通規制情報（拡張版_K_2.1）の説明書、
-別記2「共通コード表」）の欄に倣う。読み替えは、JARTIC の配布は`infrastructure/source_models.py: regulation_slots`、OSM の
-時間帯つきの値は`domain/osm_regulations.py: time_slots`が持ち、ここへは読み替えた値で届く。
+別記2「共通コード表」）の欄に倣う。書式の読み替えは、JARTIC の配布は`infrastructure/source_models.py: jartic_slots`、OSM の
+時間帯つきの値は`infrastructure/osm_conditional.py: time_slots`が持ち、読み替えた値から組にする判断は`domain/jartic_acceptance.py`と
+`domain/osm_regulations.py`が持つ。
 
 **通る時刻に効くかは、この判断（`active_between`）の1つで決める。**ルート生成はレグの時間帯で、地図は時刻で、この判断を読む。
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import astuple, dataclass, fields
+from dataclasses import asdict, astuple, dataclass, fields
 from enum import StrEnum
 from datetime import date, datetime, timedelta
 from functools import cache
@@ -188,6 +189,17 @@ class RegulationSlot:
         """`as_values`の逆。"""
         bicycle, *rest = (int(v) for v in values)
         return cls(bool(bicycle), *(None if v == _NONE else v for v in rest))
+
+
+def except_fields(slot: RegulationSlot) -> dict[str, int | None]:
+    """組`slot`の当たる時間を、ほかの組の除外の欄にしたもの。"""
+    return {"except_hours_from": slot.hours_from, "except_hours_to": slot.hours_to, "except_days": slot.days,
+            "except_period_from": slot.period_from, "except_period_to": slot.period_to}
+
+
+def excepting(slot: RegulationSlot, other: RegulationSlot) -> RegulationSlot:
+    """組`slot`に、組`other`の当たる時間を除外として持たせたもの。"""
+    return RegulationSlot(**{**asdict(slot), **except_fields(other)})
 
 
 def excepts_bicycles(slots: Sequence[RegulationSlot]) -> bool:

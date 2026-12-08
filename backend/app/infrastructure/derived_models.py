@@ -45,9 +45,9 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.orm_base import DERIVED, Base
-from app.infrastructure.source_models import Source
+from app.infrastructure.source_models import LULC_CLASS_PIXELS, Source
 from app.domain.address_area import ADDRESS_AREA_LEVELS, BLOCK_KINDS
-from app.domain.landcover import PERCENT_CLASSES, landcover_key
+from app.domain.landcover import landcover_key
 from app.domain.material_sql import sql_literals
 from app.domain.stop_place import BRAND_CHAIN_PREFIX, StopPlaceGroup
 from app.domain.traffic import DIRECTIONS, NODE_KINDS, POI_COUNT_KINDS, poi_count_column
@@ -66,7 +66,7 @@ _COUNT_COLUMNS = ("intersection_count",) + tuple(
 
 #: 土地被覆の割合の列。クラスが1つ増えてもここは変わらない。
 _LANDCOVER_COLUMNS = tuple(
-    "lc_" + landcover_key(name) for name, _ in PERCENT_CLASSES)
+    "lc_" + landcover_key(name) for name in LULC_CLASS_PIXELS)
 
 #: 割合の合計が100からずれてよい幅。REALの丸めだけを吸収する幅で、実際の値はちょうど
 #: 100になる。

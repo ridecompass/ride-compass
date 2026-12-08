@@ -9,7 +9,6 @@
 """
 
 import json
-import logging
 from datetime import datetime
 from enum import StrEnum
 
@@ -34,6 +33,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.accident import PartyType
+from app.domain.jartic_acceptance import JarticDays, JarticSlot, JarticVehicles
+from app.domain.landcover import PERCENT_FIELDS
 from app.domain.material_sql import sql_literals
 from app.domain.place_search import PlaceMatchLevel
 from app.domain.traffic import route_network_way_sql
@@ -44,7 +45,6 @@ from app.domain.traffic_regulation import (
     RegulationKind,
     RegulationPlace,
     RegulationShape,
-    RegulationSlot,
     weekday_bits,
 )
 from app.infrastructure.orm_base import Base
@@ -521,25 +521,13 @@ def _jartic_slot_sql(i: int) -> str:
 
 #: 区分 D の車両のコードの「その他」（説明書の共通コード表の対象コード44）。
 _OTHER_VEHICLES_D = "100000000000000"
-_EXCEPT_D = [_JARTIC_VEHICLE_COLUMNS["except_vehicles"].format(i=i, c="D") for i in _JARTIC_SLOTS]
-_OTHER_SLOT_COLUMNS = [name for name in _JARTIC_RECORD_COLUMNS if name not in _EXCEPT_D]
-#: 普段は効かない通行止めの書き方か: 通行止めの種類で、どの組も対象・除外の時間・曜日・期間と、対象の車両と、区分 A〜C の
-#: 除外の車両を書かず、区分 D の除外の車両が「その他」だけ。
-_DORMANT_CLOSURE_SQL = " AND ".join([
-    "attrs->>'共通規制種別コード' IN ({})".format(", ".join(
-        repr(code) for code, kind in REGULATION_KIND_CODES.items() if kind is RegulationKind.TRAFFIC_CLOSURE)),
-    f"concat({', '.join(map(_jartic_text, _OTHER_SLOT_COLUMNS))}) = ''",
-    *(f"{_jartic_text(column)} IN ('', '{_OTHER_VEHICLES_D}')" for column in _EXCEPT_D),
-    f"concat({', '.join(map(_jartic_text, _EXCEPT_D))}) <> ''",
-])
 
 
 #: JARTIC の交通規制（1件=1つの規制の点・線・面）。`kind`は共通規制種別コード、`shape`は配布の形（`RegulationShape`の値）、`prefecture`は配布の都道府県コード、
 #: `travel_along`は向きを持つ規制の走れる向きが線の点の並びの向きか（逆なら偽、別コードが読めなければ値が無い）、`slots`は条件の組の
 #: jsonb の配列（組ごとに`_JARTIC_SLOT_COLUMNS`と`_JARTIC_VEHICLE_COLUMNS`の名前の欄を持ち、空の欄は空文字列。
-#: `regulation_slots`が値へ読み替える）、`approach`は交差点の手前の点の規制（曲がる所・一時停止）の進入方向の点の集まり（取込が`jartic_approach_wkb`で
+#: `jartic_slots`が値へ読み替える）、`approach`は交差点の手前の点の規制（曲がる所・一時停止）の進入方向の点の集まり（取込が`jartic_approach_wkb`で
 #: `payload`に置いたもの。点が無ければ値が無い）。配布の CSV の列の名前はここだけが名指す。
-#: 普段は効かない通行止めの書き方（`_DORMANT_CLOSURE_SQL`）の規制は出さない。
 JARTIC_REGULATIONS_SOURCE_SQL = (
     "(SELECT natural_key AS regulation_id, attrs->>'共通規制種別コード' AS kind,"
     " (CASE attrs->>'点・線・面コード' {} END) AS shape,".format(
@@ -548,10 +536,8 @@ JARTIC_REGULATIONS_SOURCE_SQL = (
     f" {_TRAVEL_ALONG_SQL} AS travel_along,"
     f" jsonb_build_array({', '.join(_jartic_slot_sql(i) for i in _JARTIC_SLOTS)}) AS slots,"
     " ST_GeomFromWKB(payload, 4326) AS approach, geom"
-    f" FROM {_TABLE} CROSS JOIN LATERAL {_JARTIC_RECORD} WHERE source = '{Source.JARTIC_REGULATION}' AND NOT ({_DORMANT_CLOSURE_SQL}))"
+    f" FROM {_TABLE} CROSS JOIN LATERAL {_JARTIC_RECORD} WHERE source = '{Source.JARTIC_REGULATION}')"
 )
-
-logger = logging.getLogger("ridecompass.source_models")
 
 def _minutes(hours: str, *, end: bool = False) -> int | None:
     """規制時間（時分をつないだ数字。先頭の0は書かれることも書かれないこともある。「800」「0730」「2400」）を0:00からの分へ。
@@ -562,18 +548,7 @@ def _minutes(hours: str, *, end: bool = False) -> int | None:
     return MINUTES_PER_DAY if end and minutes == 0 else minutes
 
 
-
-def _hours(start: str, end: str) -> dict[str, int | None]:
-    """規制時間の組の欄。始まりと終わりが同じ時刻（「0700〜0700」）は効く時間を読めないので、時間の条件を外していつも効くとみなす
-    （規制が効く側に倒す）。"""
-    hours_from, hours_to = _minutes(start), _minutes(end, end=True)
-    if hours_from is not None and hours_from == hours_to:
-        logger.warning("規制時間の始まりと終わりが同じ（%s〜%s）なので、時間の条件を外していつも効くとみなした", start, end)
-        return {"hours_from": None, "hours_to": None}
-    return {"hours_from": hours_from, "hours_to": hours_to}
-
-#: 「その他（規制内容を参照）」の規制曜日コード（説明書の共通コード表の99と、配布が書く9999）。曜日の条件を読めないので、対象の
-#: 曜日なら毎日効くとみなし、除外の曜日なら除外は無いものとみなす（どちらも規制が効く側に倒す）。
+#: 「その他（規制内容を参照）」の規制曜日コード（説明書の共通コード表の99と、配布が書く9999）。
 _OTHER_DAYS = frozenset({99, 9999})
 #: 規制曜日コード → 曜日の印（`domain/traffic_regulation.py: RegulationSlot.days`）。休日は国民の祝日に関する法律の休日。
 _DAY_CODES: dict[int, int] = {
@@ -586,17 +561,15 @@ _DAY_CODES: dict[int, int] = {
 }
 
 
-def _other_days(code: str) -> bool:
-    return bool(code) and int(code) in _OTHER_DAYS
-
-
-def _days(code: str) -> int | None:
-    """規制曜日コードの曜日の印。空か「その他」ならNone（毎日）。説明書に無いコードは断る（効く日を読み違えたまま区間へ当てない）。"""
-    if not code or _other_days(code):
-        return None
+def _days(code: str) -> JarticDays:
+    """規制曜日コード。説明書に無いコードは断る（効く日を読み違えたまま区間へ当てない）。"""
+    if not code:
+        return JarticDays()
+    if int(code) in _OTHER_DAYS:
+        return JarticDays(other=True)
     if int(code) not in _DAY_CODES:
         raise ValueError(f"説明書に無い規制曜日コード: {code}")
-    return _DAY_CODES[int(code)]
+    return JarticDays(_DAY_CODES[int(code)])
 
 
 def _month_day(text: str) -> int | None:
@@ -610,33 +583,24 @@ def _has_digit(code: str, place: int) -> bool:
     return len(code) >= place and code[-place] != "0"
 
 
-def _includes_bicycle(vehicles: list[str]) -> bool:
-    """区分 A〜D の車両のコードが普通自転車を含むか。区分 A の車両（自動車・原付・軽車両の全部）、区分 D の自転車、
-    区分 D の軽車両のどれかに当たれば含む。"""
-    a, _b, _c, d = vehicles
-    return _has_digit(a, 1) or _has_digit(d, 3) or _has_digit(d, 6)
+def _vehicles(codes: list[str]) -> JarticVehicles:
+    """区分 A〜D の車両のコード。普通自転車を含むのは、区分 A の車両（自動車・原付・軽車両の全部）、区分 D の自転車、
+    区分 D の軽車両のどれかに当たるとき。"""
+    a, b, c, d = codes
+    return JarticVehicles(written=any(codes), bicycle=_has_digit(a, 1) or _has_digit(d, 3) or _has_digit(d, 6),
+                          other_only=not (a or b or c) and d == _OTHER_VEHICLES_D)
 
 
-def regulation_slots(slots_json: str) -> list[RegulationSlot]:
-    """`JARTIC_REGULATIONS_SOURCE_SQL`の`slots`（JSON の文字列）を、条件の組の値へ読み替える。欄が1つも書かれていない組は
-    組に数えない。対象の車両を書かない組は、車両の全部を対象とする。"""
-    slots = []
-    for slot in json.loads(slots_json):
-        if not any(slot[name] for name in _JARTIC_SLOT_COLUMNS) and not any(slot["vehicles"] + slot["except_vehicles"]):
-            continue
-        targets_bicycle = not any(slot["vehicles"]) or _includes_bicycle(slot["vehicles"])
-        # 除外の曜日が「その他」なら、除外は無いものとみなす。
-        excepts = not _other_days(slot["except_days"])
-        slots.append(RegulationSlot(
-            applies_to_bicycles=targets_bicycle and not _includes_bicycle(slot["except_vehicles"]),
-            **_hours(slot["hours_from"], slot["hours_to"]), days=_days(slot["days"]),
-            period_from=_month_day(slot["period_from"]), period_to=_month_day(slot["period_to"]),
-            **({"except_hours_from": _minutes(slot["except_hours_from"]),
-                "except_hours_to": _minutes(slot["except_hours_to"], end=True), "except_days": _days(slot["except_days"]),
-                "except_period_from": _month_day(slot["except_period_from"]),
-                "except_period_to": _month_day(slot["except_period_to"])} if excepts else {}),
-        ))
-    return slots
+def jartic_slots(slots_json: str) -> list[JarticSlot]:
+    """`JARTIC_REGULATIONS_SOURCE_SQL`の`slots`（JSON の文字列）を、配布の番号を読み替えた組へ。"""
+    return [JarticSlot(
+        hours_from=_minutes(slot["hours_from"]), hours_to=_minutes(slot["hours_to"], end=True), days=_days(slot["days"]),
+        period_from=_month_day(slot["period_from"]), period_to=_month_day(slot["period_to"]),
+        except_hours_from=_minutes(slot["except_hours_from"]), except_hours_to=_minutes(slot["except_hours_to"], end=True),
+        except_days=_days(slot["except_days"]), except_period_from=_month_day(slot["except_period_from"]),
+        except_period_to=_month_day(slot["except_period_to"]),
+        vehicles=_vehicles(slot["vehicles"]), except_vehicles=_vehicles(slot["except_vehicles"]),
+    ) for slot in json.loads(slots_json)]
 
 
 def _raster_tiles_sql(source: Source) -> str:
@@ -645,6 +609,25 @@ def _raster_tiles_sql(source: Source) -> str:
 
 #: 土地被覆タイル（1枚=1行）。
 LANDCOVER_TILES_SQL = _raster_tiles_sql(Source.LULC)
+
+#: 土地被覆のクラスの割合列の名前（`domain/landcover.py: LandcoverClass.percent_field`）→ 配布の画素値（画素値の順）。画素値とクラスの
+#: 対応は配布元が決めたもの。出典は配布元のSTACの各ラスタの`file:values`
+#: （https://api.impactobservatory.com/stac-aws/collections/io-10m-annual-lulc/items）。
+LULC_CLASS_PIXELS: dict[str, int] = {
+    "water_percent": 1, "trees_percent": 2, "flooded_veg_percent": 4, "crops_percent": 5, "built_percent": 7,
+    "bare_percent": 8, "snow_ice_percent": 9, "rangeland_percent": 11,
+}
+#: どのクラスでもなく、割合の分母（有効画素数）から外す画素値（No Data・Clouds）。
+_LULC_INVALID_PIXELS = frozenset({0, 10})
+if set(LULC_CLASS_PIXELS) != set(PERCENT_FIELDS):
+    raise ValueError("土地被覆の画素値の表が、クラスの宣言の割合列とそろわない")
+if len(set(LULC_CLASS_PIXELS.values())) != len(LULC_CLASS_PIXELS) or set(LULC_CLASS_PIXELS.values()) & _LULC_INVALID_PIXELS:
+    raise ValueError("土地被覆の画素値が重なるか、どのクラスでもない画素値（No Data・Clouds）を持つ")
+
+
+def valid_pixel_sql(cls: str) -> str:
+    """画素値の式`cls`の画素が、割合の分母（有効画素数）に入るかのSQL式。"""
+    return f"{cls} NOT IN ({", ".join(str(v) for v in sorted(_LULC_INVALID_PIXELS))})"
 
 
 # 圧縮しない指定は型では表せないので、表を作った直後に当てる。親へ当てれば以後の

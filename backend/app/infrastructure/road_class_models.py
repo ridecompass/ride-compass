@@ -1,6 +1,6 @@
 """道の区分のPostGISスキーマ（SQLAlchemy ORM）。
 
-区分・地図の線の層・転がり抵抗・押して歩く区分・車道に付く区分・除外の設定の正本はこの表で、コードは写しを持たない。**表の中で閉じる形は表の制約だけが守る**
+区分・地図の線の層・転がり抵抗・区分の役割・除外の設定の正本はこの表で、コードは写しを持たない。**表の中で閉じる形は表の制約だけが守る**
 （docs/architecture/design-principles.md 構造仕様15。コードの宣言と軸を名指す値は、書く側が確かめる）。外部キーは全部トランザクションの終わりまで遅らせ、全体を1回で
 入れ替える書き込み（`infrastructure/road_class_repository.py: replace_road_class_rows`）を、入れ替えた後の形で確かめる。
 """
@@ -181,34 +181,22 @@ class RoadRollingResistanceClassRow(Base):
     tuning_id: Mapped[str] = mapped_column(String, ForeignKey(TuningOverrideRow.param_id, **_DEFERRED), nullable=False)
 
 
-class RoadWalkingClassRow(Base):
-    """押して歩く区分1つ。当たる道は、走らずに較正値「押して歩く速度」で歩く。"""
-
-    __tablename__ = "road_walking_classes"
-    __table_args__ = (_class_fk(),)
-
-    classification_key: Mapped[str] = mapped_column(String, primary_key=True)
-    class_key: Mapped[str] = mapped_column(String, primary_key=True)
+#: 区分の役割。役割`<role>`の区分は`domain/road_classes.py: RoadClassDefinitions`の欄`<role>_classes`へ読む。
+ROAD_CLASS_ROLES = ("walking", "attached", "detail")
 
 
-class RoadAttachedClassRow(Base):
-    """車道に付く区分1つ。当たる道は道路網に入れない（区間を作る段からの派生の作り直しで効く）。"""
+class RoadClassRoleRow(Base):
+    """区分が持つ役割1つ。"""
 
-    __tablename__ = "road_attached_classes"
-    __table_args__ = (_class_fk(),)
+    __tablename__ = "road_class_roles"
+    __table_args__ = (
+        _class_fk(),
+        CheckConstraint(f"role IN ({sql_literals(ROAD_CLASS_ROLES)})", name="road_class_roles_role_check"),
+    )
 
     classification_key: Mapped[str] = mapped_column(String, primary_key=True)
     class_key: Mapped[str] = mapped_column(String, primary_key=True)
-
-
-class RoadDetailClassRow(Base):
-    """引いた地図で描かない区分1つ。当たる道は、引いた地図の道の線・レンズ・押した道の小窓に出さない。"""
-
-    __tablename__ = "road_detail_classes"
-    __table_args__ = (_class_fk(),)
-
-    classification_key: Mapped[str] = mapped_column(String, primary_key=True)
-    class_key: Mapped[str] = mapped_column(String, primary_key=True)
+    role: Mapped[str] = mapped_column(String, primary_key=True)
 
 
 class RoadAvoidanceClassificationRow(Base):

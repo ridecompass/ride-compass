@@ -15,6 +15,8 @@ import { roadClass, roadMapLayer } from "@/testing/clientConfig";
 import type { RoadMapLayerView } from "@/types/route";
 
 import { regulationGroup } from "./groups/regulationLayers";
+import { roadTilesFrom } from "./groups/roadLines";
+import regionTileConfig from "@/types/generated/region-tile-config.json";
 import { REGULATION, REGULATION_LAYERS, REGULATION_REST_KEY } from "@/lib/mapDisplay/regulationLayers";
 import { initiallyHiddenLegendKeys, pointLegendAxes, regulationLegendAxes, roadLegendAxes } from "./legends";
 
@@ -195,9 +197,8 @@ describe.each(REGULATION_LAYERS.map((layer, index) => [layer.id, layer, regulati
 
     /** 凡例で`hidden`の行を隠した地図に、地物`properties`が描かれるか。 */
     function drawn(hidden: readonly string[], properties: Record<string, unknown>): boolean {
-      const tiles = { urls: ["https://example.test/{z}/{x}/{y}"], sourceLayer: "road", minZoom: 10, maxZoom: 14 };
       const { layers } = regulationGroup.build({
-        tiles: { road_surface: tiles, regulation_reference: tiles },
+        tiles: roadTilesFrom(regionTileConfig.road_layers, null),
         visible: { [layer.id]: true },
         hiddenKeys: { [layer.id]: hidden },
         roadWidth: null,

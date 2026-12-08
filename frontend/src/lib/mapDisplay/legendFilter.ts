@@ -1,5 +1,4 @@
-// 凡例の1行。道路の線の分類とルートの色分けのモード（routeStyleModes.ts）が同じ凡例UI・
-// 絞り込みの仕組みを共有するため、両方が読むこの層に置く。
+// 凡例の1行。道路の線の分類とルートの色分けのモード（routeStyleModes.ts）が同じ凡例UIを共有するため、両方が読むこの層に置く。
 
 import type { primaryAttributes } from "@/types/generated/primaryAttributes";
 import type { HazardBadge, WeatherMark } from "./weatherMarks";
@@ -29,9 +28,6 @@ export interface LegendEntry {
   mark?: WeatherMark;
   /** 災害の範囲の印の背景（注意報・警報）。持つ行は、行の色で背景を塗り、`mark`があれば中に載せた印で見せる。 */
   badge?: HazardBadge;
-  /** この地物がカテゴリに属するときtrueになるMapLibre式（凡例フィルタ用の述語）。
-   * 絞り込みを自分で持つレイヤー（scene のグループが宣言するもの）は持たない。 */
-  filter?: unknown[];
   /** 値が無いものの受け皿（不明・データなし）の行か。段の並びには数えない。 */
   isFallback?: boolean;
 }

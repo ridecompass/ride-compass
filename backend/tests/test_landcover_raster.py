@@ -125,8 +125,9 @@ def test_the_image_paints_painted_classes_in_their_colour_and_leaves_the_rest_cl
     unpainted = [c for c in classes if not c.painted]
     assert painted, "塗るクラスが1つも無い"
     assert unpainted, "塗らないクラスが1つも無い"
-    unknown = next(v for v in range(1, 256) if v not in {c.value for c in classes})
-    over_tile(raster_store / "a.tif", stripes(painted[0].value, unpainted[0].value, unknown), *TOKYO)
+    pixels = landcover_raster.LULC_CLASS_PIXELS
+    unknown = next(v for v in range(1, 256) if v not in pixels.values())
+    over_tile(raster_store / "a.tif", stripes(pixels[painted[0].percent_field], pixels[unpainted[0].percent_field], unknown), *TOKYO)
 
     image = decoded(landcover_raster.render_tile(landcover_raster.open_rasters(), *TOKYO))
 

@@ -10,6 +10,7 @@ import shapely
 
 from app.domain.cost_preference import CostPreference
 from app.domain.lens_values import RoadInspection
+from app.domain.map_display import TRAFFIC_REGULATION_ATTRIBUTION
 from app.domain.region import (
     ROAD_AT_PROPERTIES,
     ROAD_SURFACE_TILE_MIN_ZOOM,
@@ -20,6 +21,7 @@ from app.domain.region import (
     draws_dense_points,
     tile_bounds_lonlat,
 )
+from app.domain.primary_attributes import PRIMARY_ATTRIBUTES
 from app.domain.registry import TileKind
 from app.domain.regulation_reference import reference_features
 from app.domain.road_classes import RoadClassDefinitions
@@ -40,6 +42,7 @@ from app.domain.road_features import (
     road_layer_columns,
     road_surface_tile,
     travel_rows,
+    undrawn_edges,
 )
 from app.domain.model_settings import ModelSettings, current_model_settings
 from app.domain.road_class_catalog import RoadClassCatalog, road_class_catalog
@@ -47,7 +50,7 @@ from app.domain.route_profiles import PublishedRouteProfile, current_route_profi
 from app.domain.strict_model import StrictModel
 from app.domain.tuning import REBUILT_CLIENT_TUNING_IDS, client_tuning_values
 from app.infrastructure.debug_log import log_external_call
-from app.infrastructure.point_tile_layers import PointTileLayer
+from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS, PointTileLayer, check_point_tile_layers
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.infrastructure import road_network_store
 from app.infrastructure.vector_tile import (
@@ -78,6 +81,8 @@ class RoadTileLayer:
     #: 出発の時刻を含む路面タイルのコマの印`frame`を読むか。読まない層は時刻によらず焼き、印を付けた要求を断る。
     timed: bool
     read: Callable[["RegionService", "RoadTileLayer", int, int, int, str | None, TimeFrameService], Awaitable[bytes]]
+    #: その層を地図に出している間だけ出す出典（ルートと常設の表示には使わない出典）。無ければNone。
+    attribution: str | None = None
 
 
 @dataclass(frozen=True)
@@ -181,10 +186,16 @@ class RegionService:
         )
 
     async def get_regulation_reference_tile(self, layer: RoadTileLayer, z: int, x: int, y: int) -> bytes:
-        """地図の参考の層（警察の台帳の交通規制）のタイル。一時停止と曲がる所の点は、密な点を載せるズーム（`domain/region.py: draws_dense_points`）だけに載せる。"""
+        """地図の参考の層（警察の台帳の交通規制）のタイル。一時停止と曲がる所の点は、密な点を載せるズーム（`domain/region.py: draws_dense_points`）だけに載せる。
+        そのズームの路面タイルが描かない区間（`domain/road_features.py: undrawn_edges`）の規制は載せない（自転車の通行規制の層と同じ道に描く）。"""
 
         async def read_tile(z: int, x: int, y: int, bbox: BoundingBox) -> bytes | None:
             hits, slots = await self._repository.get_reference_regulations(bbox, points=draws_dense_points(z))
+            if hits:
+                network = await asyncio.to_thread(road_network_store.current)
+                undrawn = undrawn_edges(network, z, np.array([hit.osm_way_id for hit in hits]),
+                                        np.array([hit.segment_index for hit in hits]), current_model_settings().road_classes)
+                hits = [hit for hit, left_out in zip(hits, undrawn.tolist(), strict=True) if not left_out]
             keys, shapes, values = reference_features(hits, slots)
             return await self._repository.get_road_feature_tile_mvt(layer.source_layer, z, x, y, bbox, keys, shapes, values)
 
@@ -287,9 +298,12 @@ ROAD_TILE_LAYERS: dict[str, RoadTileLayer] = {
                                                                                                              time_frames)),
         RoadTileLayer(name="regulation_reference", source_layer=REGULATION_REFERENCE_LAYER_NAME, min_zoom=ROAD_TILE_MIN_ZOOM,
                       timed=False,
-                      read=lambda service, layer, z, x, y, _frame, _time_frames: service.get_regulation_reference_tile(layer, z, x, y)),
+                      read=lambda service, layer, z, x, y, _frame, _time_frames: service.get_regulation_reference_tile(layer, z, x, y),
+                      attribution=TRAFFIC_REGULATION_ATTRIBUTION),
     )
 }
+
+check_point_tile_layers(POINT_TILE_LAYERS, PRIMARY_ATTRIBUTES, [layer.source_layer for layer in ROAD_TILE_LAYERS.values()])
 
 
 def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: float, definitions: RoadClassDefinitions,

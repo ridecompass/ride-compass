@@ -2,7 +2,7 @@
 /**
  * `lib/mapDisplay/routeStyleModes.ts`——ルートの線の色分けのモード（レンズ）の一覧と、モードごとの色・凡例・破線の式。
  * 入口は段で塗るモードの組み立て`buildRangeSteppedMode`。式はMapLibreと同じ評価器で区間1本へ当て（`testing/mapExpressions.ts`）、
- * その区間が何色に塗られ、凡例のどの行に入り、破線になるかを見る。
+ * その区間が何色に塗られ、凡例のどの段の色か、破線になるかを見る。
  *
  * ここで見ないもの:
  * - 段の色・範囲の文字・体感ラベルの決め方 → `valueScale.test.ts`・`mapColorLegend.test.ts`
@@ -15,18 +15,17 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { evaluateExpression, matchesFilter } from "@/testing/mapExpressions";
+import { evaluateExpression } from "@/testing/mapExpressions";
 import palette from "@/types/generated/palette.json";
 
 import { LEGEND_NO_DATA_KEY } from "./mapColorLegend";
 import { costLensPaint } from "./costLensPaint";
 import { buildRangeSteppedMode, ROUTE_LENS_SECONDS_PROPERTY, type RouteStyleMode } from "./routeStyleModes";
 
-/** 区間1本の描かれ方: 塗る色・当てはまる凡例の行の鍵・破線か。 */
+/** 区間1本の描かれ方: 塗る色・破線か。 */
 function drawn(mode: RouteStyleMode, segment: Record<string, unknown>) {
   return {
     color: evaluateExpression(mode.colorExpression, segment),
-    rows: mode.legend.filter((row) => matchesFilter(row.filter, segment)).map((row) => row.key),
     dashed: evaluateExpression(mode.noDataExpression, segment),
   };
 }
@@ -37,7 +36,7 @@ function probeValues(boundaries: readonly number[]): number[] {
   return [boundaries[0] - 1000, ...boundaries.flatMap((b) => [b - 0.01, b, b + 0.01]), boundaries.at(-1)! + 1000];
 }
 
-/** どの値の区間も、塗った色の凡例の行1つだけに当てはまり、境界ちょうどの値は上の段に入る。 */
+/** どの値の区間も、値の入る凡例の段の色で塗り、境界ちょうどの値は上の段に入る。 */
 function expectColorsMatchLegend(
   mode: RouteStyleMode,
   boundaries: readonly number[],
@@ -46,11 +45,10 @@ function expectColorsMatchLegend(
   const bandRows = mode.legend.filter((row) => row.key !== LEGEND_NO_DATA_KEY);
   expect(bandRows).toHaveLength(boundaries.length + 1);
   for (const value of probeValues(boundaries)) {
-    const { color, rows, dashed } = drawn(mode, segmentOf(value) as Record<string, unknown>);
+    const { color, dashed } = drawn(mode, segmentOf(value) as Record<string, unknown>);
     const band = boundaries.filter((boundary) => value >= boundary).length;
-    expect({ value, rows, color, dashed }).toEqual({
+    expect({ value, color, dashed }).toEqual({
       value,
-      rows: [bandRows[band].key],
       color: bandRows[band].color,
       dashed: false,
     });
@@ -67,16 +65,15 @@ describe("段で塗るモード（費用のレンズの1kmあたりの難所）"
     [ROUTE_LENS_SECONDS_PROPERTY]: value === null ? {} : { ax: value, other: 99 },
   });
 
-  it("区間のその軸の値で塗り、塗った色の行だけに当てはまる", () => {
+  it("区間のその軸の値の入る段の色で塗る", () => {
     expectColorsMatchLegend(mode, [20, 50], segmentOf);
   });
 
   it("値0の区間は最も軽い段で、値が無い区間だけが「データなし」の色の破線になる", () => {
     const lowest = mode.legend[0];
-    expect(drawn(mode, segmentOf(0))).toEqual({ color: lowest.color, rows: [lowest.key], dashed: false });
+    expect(drawn(mode, segmentOf(0))).toEqual({ color: lowest.color, dashed: false });
     expect(drawn(mode, segmentOf(null))).toEqual({
       color: palette.semantic.no_data,
-      rows: [LEGEND_NO_DATA_KEY],
       dashed: true,
     });
   });
