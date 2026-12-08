@@ -57,7 +57,7 @@ describe("useMapView のチップの取得の状態", () => {
 
       act(() => result.current.look.onViewportChange({ ...VIEWPORT, zoom }));
 
-      const caveats = ["surface", "legalRestriction", "regulationReference", "elevation"].map(
+      const caveats = ["surface", "bicycleRestriction", "regulationReference", "elevation"].map(
         (id) => chip(result, id)?.caveat,
       );
       expect(caveats).toEqual([notice ?? undefined, notice ?? undefined, notice ?? undefined, undefined]);

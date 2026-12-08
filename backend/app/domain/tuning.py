@@ -136,7 +136,7 @@ LANDCOVER_RING_OUTER_ID = "landcover.ring_outer_m"
 LANDCOVER_RING_INNER_ID = "landcover.ring_inner_m"
 #: 交通規制を区間へ当てる割合のid。区間の値の説明の文にも出る。
 REGULATION_EDGE_SHARE_ID = "traffic_regulation.edge_share"
-#: JARTIC の交通規制を区間へ当てるときに探す半径と、線の規制の区間の向きの差のid（`batch/derive_traffic_regulations.py`）。
+#: JARTIC の交通規制を区間へ当てるときに探す半径と、線の規制の区間の向きの差のid（`batch/jartic_regulation_hits.py`）。
 REGULATION_MATCH_RADIUS_ID = "traffic_regulation.match_radius_m"
 REGULATION_BEARING_TOLERANCE_ID = "traffic_regulation.bearing_tolerance_deg"
 #: ルート生成が読む、規制の時間帯を前後に広げる幅のid。

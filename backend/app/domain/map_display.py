@@ -246,15 +246,15 @@ def _static_layer_ids() -> tuple[str, ...]:
 
 #: 自転車の通行の決まり（通れない道の縞と、一方通行の走れる向きの帯）を描く層。路面タイルが焼く0次ハードフィルタの名前と走れる向きを
 #: 描く（どの一次属性・気象のグループにも属さない）。
-LEGAL_RESTRICTION_LAYER_ID = "legalRestriction"
+BICYCLE_RESTRICTION_LAYER_ID = "bicycleRestriction"
 #: その層の名前。道路タブの法の決まりの行の見出しも同じ名前にする。
-LEGAL_RESTRICTION_LABEL = "自転車の通行規制"
+BICYCLE_RESTRICTION_LABEL = "自転車の通行規制"
 #: 警察の台帳（JARTIC）の写しの交通規制を参考に描く層。ルートと所要時間はこの規制を読まないので、ルートが守る規制の層
-#: （`LEGAL_RESTRICTION_LAYER_ID`）と別の層・別の描き方にする。描く値は`domain/regulation_reference.py`が作る。
+#: （`BICYCLE_RESTRICTION_LAYER_ID`）と別の層・別の描き方にする。描く値は`domain/regulation_reference.py`が作る。
 REGULATION_REFERENCE_LAYER_ID = "regulationReference"
 
 #: 地図に載るものの名前。費用の軸のレンズは実行時に決まるためここには現れない。
-_MAP_LAYER_IDS: tuple[str, ...] = (LEGAL_RESTRICTION_LAYER_ID, REGULATION_REFERENCE_LAYER_ID, *_static_layer_ids(),
+_MAP_LAYER_IDS: tuple[str, ...] = (BICYCLE_RESTRICTION_LAYER_ID, REGULATION_REFERENCE_LAYER_ID, *_static_layer_ids(),
                                    *WEATHER_LAYER_GROUPS)
 
 
@@ -415,11 +415,11 @@ _DISASTER_BY_FRAME_RULE = _disaster_by_frame_rule()
 #: `_MAP_LAYER_IDS`の1つずつの宣言。並びが一覧の行の並び（種別の中の順）になる。**過不足は生成の時点で落ちる**（`MAP_LAYERS`）。
 _LAYER_SPECS: dict[str, MapLayerSpec] = {
     # いつも通れない道と、一方通行の走れる向きは、背景の地図が道を描く限りいつも示す（最初に出す。切れば覚える）。
-    LEGAL_RESTRICTION_LAYER_ID: MapLayerSpec(
+    BICYCLE_RESTRICTION_LAYER_ID: MapLayerSpec(
         _ROAD_LAYER_DATA_SOURCE,
         "roadCondition",
         initially_shown=True,
-        label=LEGAL_RESTRICTION_LABEL,
+        label=BICYCLE_RESTRICTION_LABEL,
         description=("自転車が通れない道と、一方通行の道で走れる向きと、交差点で曲がれる向きを示します",),
         panel_hint=(
             "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n"

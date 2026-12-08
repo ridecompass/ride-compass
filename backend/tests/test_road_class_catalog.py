@@ -12,7 +12,7 @@ from app.domain.hard_filters import HARD_FILTER_PROPERTY
 from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES
 from app.domain.road_class_catalog import road_class_catalog
 from app.domain.map_display import MAP_LAYER_CATEGORIES
-from app.domain.map_display import LEGAL_RESTRICTION_LAYER_ID
+from app.domain.map_display import BICYCLE_RESTRICTION_LAYER_ID
 from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification, AvoidanceOverride
 from tests.road_class_fixture import classification, fact_is, map_layer, road_classes
@@ -88,7 +88,7 @@ def test_avoidance_rows_are_grouped_under_their_map_layers() -> None:
     sections = catalog.avoidance.sections
     assert [(section.key, section.label) for section in sections[1:]] == [("y", "分け方Y"), ("x", "分け方X")]
     assert [(row.key, row.heading, row.default) for row in catalog.avoidance.rows
-            if row.heading != LEGAL_RESTRICTION_LAYER_ID] == [
+            if row.heading != BICYCLE_RESTRICTION_LAYER_ID] == [
         ("y.plain", "y", "pass"),
         ("y.avoided", "y", "pass"),
         ("y.hidden", "y", "pass"),
@@ -108,7 +108,7 @@ def test_levels_are_named_by_the_calibrated_avoid_and_prefer_multipliers():
     ]
 
 
-def test_legal_rows_lead_under_the_legal_restriction_heading() -> None:
+def test_legal_rows_lead_under_the_bicycle_restriction_heading() -> None:
     """法の決まりの行は、管理DBの分け方の行より先に、地図の層「自転車の通行規制」と同じ見出しに並ぶ。通行禁止の行は路面タイルが焼く
     プロパティと名前で道を指す（食い違うと、通行禁止の道を地図が塗らない）。法の決まりは直してはいけないので、交通規制の種類に
     当たる行も、選べない「通らない」の行になる。"""
@@ -122,8 +122,8 @@ def test_legal_rows_lead_under_the_legal_restriction_heading() -> None:
     prohibited = [row for row in rows if row.section == HARD_FILTER_PROPERTY]
     assert {(row.class_key, row.default, row.selectable) for row in prohibited} == {
         (name, "exclude", False) for name in [*PROHIBITED_RULES, *DIRECTED_PROHIBITED_RULES]}
-    assert [row.heading for row in rows] == [*([LEGAL_RESTRICTION_LAYER_ID] * (len(rows) - 1)), "k"]
-    assert [section.key for section in catalog.avoidance.sections] == [LEGAL_RESTRICTION_LAYER_ID, "k"]
+    assert [row.heading for row in rows] == [*([BICYCLE_RESTRICTION_LAYER_ID] * (len(rows) - 1)), "k"]
+    assert [section.key for section in catalog.avoidance.sections] == [BICYCLE_RESTRICTION_LAYER_ID, "k"]
 
 
 

@@ -115,7 +115,7 @@ export const mapDisplay = {
   ],
   "layers": [
     {
-      "id": "legalRestriction",
+      "id": "bicycleRestriction",
       "label": "自転車の通行規制",
       "dataSource": "road_surface",
       "category": "roadCondition",
@@ -791,7 +791,7 @@ export const mapDisplay = {
     "chevronStrokePx": 3.5,
     "bandOpacity": 0.5,
     "layers": {
-      "legalRestriction": {
+      "bicycleRestriction": {
         "roadLayer": "road_surface",
         "kindProperty": "hard-filter",
         "colors": {
