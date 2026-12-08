@@ -3,11 +3,9 @@
 node_modules
 .next
 .env*
-# テストと変異テストの出力。ビルドは読まない。
+# テストの出力。ビルドは読まない。
 coverage
 playwright-report
 test-results
 blob-report
-reports
-.stryker-tmp
 *.tsbuildinfo
