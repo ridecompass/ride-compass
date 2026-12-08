@@ -1,6 +1,6 @@
 ---
 name: run-checks
-description: "検査とテストを手元・作業ブランチのCI・masterのCIのどこでどう回すか、CIの結論の読み方、開発機でのbackendテスト、変異テスト、E2Eと画面の撮影の走らせ方、テストDBの準備。検査やテストを回す前・CIの結果を読む前に使う。"
+description: "検査とテストを手元・作業ブランチのCI・masterのCIのどこでどう回すか、CIの結論の読み方、開発機でのbackendテスト、E2Eと画面の撮影の走らせ方、テストDBの準備。検査やテストを回す前・CIの結果を読む前に使う。"
 ---
 
 # テストと検査の回し方
@@ -145,8 +145,9 @@ PYTHONUTF8=1 backend/.venv/Scripts/python.exe -m pytest backend/tests/<テスト
 
 入っているだけで働き、モジュールの並びと、モジュールの中の並びを混ぜ、各テストの前に`random`（とnumpyの旧い乱数）の種を決まった値へ戻す
 （違うモジュールのテストを交ぜ合わせはしないので、ファイル単位でエンジンを共有する[testing-backend.md](../../rules/testing-backend.md)パターン2の前提は崩れない）。
-**並びが変わった回にだけ落ちる失敗は、実装の欠陥ではなく、テストの隠れた順序依存として直す**（直す向きは
-[testing-review.md](../../rules/testing-review.md)「テストを変異テストで見直す」の隔離）。
+**並びが変わった回にだけ落ちる失敗は、実装の欠陥ではなく、テストの隠れた順序依存として直す**。落ちたテスト（汚される側）を消したり、
+その前に同じプロセスで走って状態を残したテスト（汚す側）を戻したりして隠さず、汚す側を状態を残さない形（フィクスチャの片付け・
+プロセスに残る記録を使わない）に直す。
 
 - CIで落ちた並びは、手元で`--randomly-seed=<runのID>`を付けると同じ並びになる（CIはrunのIDを種に渡す。
   `.github/workflows/ci.yml`）。`-n`を付けずに流すと、ワーカーの中の順まではCIと揃わない。
@@ -194,52 +195,6 @@ PYTHONUTF8=1 backend/.venv/Scripts/python.exe -m pytest backend/tests/<テスト
 **`-m postgis`はCIが通し**、完了条件には含めない（手元で回すかは上の「手元の検査の回し方」）。作業ツリー専用のDBを
 作れない環境では共有のDB（`backend/tests/database_names.py: SHARED_TEST_DATABASE`）へ退避するため、並行セッションと衝突しうる
 （変更と無関係なテストが落ち、そのファイルを単独で回すと通る形で出る）。
-
-## 変異テストでテストの効きを測る
-
-今のテストが、実装の1か所の書き換え（`<` を `<=` に・`+` を `-` に等）を見つけられるかを測り、テストを消す・足す判断の
-材料にする（結果から何を足す・消す・直すかは [testing-review.md](../../rules/testing-review.md)「テストを変異テストで見直す」）。台本は `backend/scripts/mutation/`（各ファイルの先頭に使い方）、回すのは
-`.github/workflows/mutation.yml`（毎月1日 02:23（日本時間）の定時と手で起きる形で、全部の測り・当て直し・見直しを1回の起こしでつなぐ。段の中身は先頭のコメント。定時の起こしも手の起こしも、ワークフローを無効にして止めてある。回すときは先に `gh workflow enable <ワークフロー> -R ridecompass/ride-compass` で戻す）。
-3つの層（backend・frontend の単体テストと e2e）でテストを見直す1回の進め方（起こす・待つ・読む・候補を問う・行き先を決める）は [test-review/SKILL.md](../test-review/SKILL.md)。
-
-```bash
-gh workflow run mutation.yml -R ridecompass/ride-compass --ref master -f ref=<測る版> -f issue=<測りを持つ issue の番号> -f count=0 -f stop_after=120
-```
-
-- **測る版と台本は `ref` から読む**。台本を直した作業ブランチを `ref` に渡せば、ワークフローを変えずに直した台本で回る。
-  最初のジョブ（`version`）が `ref` をコミットの SHA に1度だけ決め、全部の段がその SHA を測る（途中で `ref` が進んでも段どうしの版がずれない）。
-  `count` は1本あたりの件数（`0` で全部。通しで動くかの試しは `5`）。
-- **定時の測り**（今は止めてある）: 入力を持たず、master の最新を全部の件数で測る。どの issue にも属さない専用のレーン（鍵 `mutation`。
-  [tech-stack.md](../../../docs/architecture/tech-stack.md)「CIの実行枠」）で回り、全部を測り終えて重なりの候補があれば、
-  消すタスク（種類は保守）を起こす（[test-review/SKILL.md](../test-review/SKILL.md)「定期の測りから起きた消すタスク」）。
-- **一覧の口**: 測る版の `backend/scripts/mutation/` に一覧を置くと、その変異だけを回す（当て直しはせず、見直しの段は走らない）。
-  - `only.txt`: 記録のテスト（その関数を通るテスト）で回す。テストを消したあと、消したテストが見つけていた変異を残る側が
-    落とすかを確かめるときに使う。
-  - `recheck.txt`: テスト全体を当てる（読み込みのときに呼ばれる関数の変異は、mutmut の記録からテストが漏れて生き残りに見えるため）。全部の測りでは本体の各ランナーが回し終えたあとに `importtime.py` で拾って自分で書くので、手で置くのは
-    決まった変異だけを当て直したいときだけ。
-  - `baseline.txt`: 変異を入れずに、関数ごとに同じテストの組み合わせを同じ並びで2回回す（基準。行は関数の名前か、全部なら `*`）。
-    基準で落ちるテストは、テストどうしの依存や揺れで落ちていて、変異の回で落ちても見つけたとは言えない。全部の測りでは
-    基準を変異と一緒に回す（`plan.py` の `MUT_WITH_BASELINE`）ので、手で置くのは基準だけを回したいときだけ。
-  - どれも master へ入れない。
-- **結果は成果物**: 見直しの `mutation-review`（90日。`summary.md`・`candidates.md`・`review.json`・`report.json`。読み方は test-review スキルの3）と、
-  元の記録の `mutation-<番号>`・`recheck-<番号>`（14日）。元の記録から表と候補を出し直すときは、`gh run download <実行の id> -R ridecompass/ride-compass -D <場所>` で取り、
-  測った版のチェックアウトの `backend/` で `python scripts/mutation/report.py <場所> <当て直しの成果物の場所> <表のファイル>` と
-  `python scripts/mutation/review.py <表のファイル> <前回の見直しの場所> <書き出す場所>` を打つ。残したい数字は issue に書く。
-- **1本のランナーが「The runner has received a shutdown signal」で止まったら**、`gh run rerun <実行の id> -R ridecompass/ride-compass --failed`
-  で、その本と続く段だけを同じ入力でやり直す。同じ所で止まり続けるなら、ジョブの記録の「始め」の行で走っていた変異を見る。
-- **frontend の単体テスト**: `.github/workflows/mutation-frontend.yml`（毎月2日 02:23（日本時間）の定時と手で起きる形。版の決め方と定時の測り・止めてあることは backend と同じ。段の中身は先頭のコメント）が Stryker で測り、
-  backend と同じ表の形にして同じ `review.py` で候補を出す（成果物 `mutation-frontend-review`）。台本は `frontend/scripts/mutation/`
-  （Stryker の版と vitest の口の直しは `install.sh` の1か所。クラス名の値にしか届かない書き換えは `ignore-class-names.mjs` が外す）。
-  範囲を絞って測るときは `-f mutate=<frontend からのパス,...>`（1本で回し、見直しは次の前回に残さない）。
-  口の直しを外す・版を上げるときは、`-f compare=<frontend からのファイルのパス>` で、書き換えごとにテスト全体を回す口と判定が合うかを見る。
-
-  ```bash
-  gh workflow run mutation-frontend.yml -R ridecompass/ride-compass --ref master -f ref=<測る版> -f issue=<記録する issue の番号>
-  ```
-- **開発機では回さない**（mutmut 3.8.0 は Windows を断り、回せても1件あたり約9秒で、Actions の約1.1秒の8倍かかる）。
-- **測れない形**: 関数の外（モジュールの直下の表・定数・既定値）、JITを持つ探索のファイル（`app/domain/routing.py`等）とログ・警告の行（`setup.cfg`で外している）、
-  部分どうしのつなぎの食い違い（1つの関数の中の書き換えではないもの）。そこを確かめるテストは、変異を見つけないように
-  見えても要らないとは言えない。
 
 ## E2E・画面の撮影の走らせ方
 

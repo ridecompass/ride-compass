@@ -4,7 +4,6 @@
     "scripts/capture.mjs",
     "scripts/image.mjs",
     "scripts/structure-population.mjs",
-    "scripts/mutation/*.{mjs,mts}",
     "capture/examples/*.ts",
     "capture/ride-simulation.ts"
   ],
