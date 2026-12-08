@@ -114,7 +114,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
     return () => listening.abort();
   }, [setTarget]);
 
-  // 説明している部品を枠で示す。下部シートの中をスクロールしても部品に付いていくよう、測り直す。描く前に測る。
+  // 説明している部品を枠で示す。地図の下の板の中をスクロールしても部品に付いていくよう、測り直す。描く前に測る。
   useLayoutEffect(() => {
     if (target === null) return;
     const { element } = target;

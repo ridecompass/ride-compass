@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useRef, type CSSProperties } from "react";
 
-import { SHEET_FIT_END_ATTRIBUTE } from "@/components/BottomSheet/BottomSheet";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { BurdenIcon, FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
@@ -60,7 +59,7 @@ interface RouteOutcomeProps {
 }
 
 /**
- * 「ルート結果」の中身（デスクトップの区分・モバイルのシートの両方）: 生成前・生成中の案内、候補の一覧（横に並ぶカード）と
+ * 「ルート結果」の中身（デスクトップの区分・モバイルの板の両方）: 生成前・生成中の案内、候補の一覧（横に並ぶカード）と
  * 選んだ候補の中身・地図で押した区間の詳細、編集中は区間の乗り換えの編集面。候補1本への操作は見出しの行が持つ
  * （`features/route/RouteCandidateActions/RouteCandidateActions.tsx`）。
  */
@@ -69,7 +68,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
   const costCatalog = useCostAxisCatalog();
   const { routes, selectedRouteId, selectedRouteSegment, reusedRouteId } = results;
   // 選んだカードを一覧の見える範囲へ送る（地図や「元を見る」で選び直したとき・乗り換えで作った経路と同じ道だったので
-  // 選んだとき）。送るのは一覧の横だけで、シートやパネルを縦に動かさない（下の中身を読んでいる最中に上へ飛ばない）。
+  // 選んだとき）。送るのは一覧の横だけで、板やパネルを縦に動かさない（下の中身を読んでいる最中に上へ飛ばない）。
   const listRef = useRef<HTMLDivElement>(null);
   const selectedCardRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -155,7 +154,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
       )}
       <Tabs className="flex flex-col gap-2" value={selectedValue} onValueChange={results.selectRoute}>
         {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
-            シート・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
+            板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
         <TabsList ref={listRef} variant="cards" aria-label={t("outcome.list")}>
           {/* カードの数字の見方の見本。カードの中に語を足すとカードが広がるので、並びの先頭に同じ高さで置き、枠を点線にして
               候補と見分ける。タブではないので押しても候補は選ばれない。印の意味は、カードの印の名前と(i)の説明が持つ。 */}
@@ -237,30 +236,28 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
         {routes.map((route) => (
           <TabsContent
             key={route.id}
-            // 結果の中の道のりのグラフ（図の名前の帯の下に描く高さ）は、シートを低く保つため走行中の地図の下の図より低くする。
+            // 結果の中の道のりのグラフ（図の名前の帯の下に描く高さ）は、板を低く保つため走行中の地図の下の図より低くする。
             className="flex flex-col gap-2 data-[state=inactive]:hidden"
             style={{ "--profile-chart-height": "4.25rem" } as CSSProperties}
             value={route.id}
           >
             <MissingTravelDataNotice share={route.missing_travel_data_share} />
             {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。選んでいる間は、その地点の
-                詳しくをグラフが自分の下に出す。シートは、高さを決めていなければ、開いたときにここの下端までの高さに合わせる。 */}
+                詳しくをグラフが自分の下に出す。 */}
             {route.segments.length > 0 && (
-              <div {...{ [SHEET_FIT_END_ATTRIBUTE]: "" }}>
-                <RouteProfile
-                  segments={route.segments}
-                  catalog={costCatalog}
-                  penalty={route.penalty}
-                  facts={route.facts.axes}
-                  scaleKm={longestDistanceKm}
-                  waypointKms={route.waypoint_distances_km}
-                  arrivalClock={routeClock(route)}
-                  selected={selectedRouteSegment}
-                  onSelect={results.selectSegment}
-                  segmentOnMap={results.segmentOnMap}
-                  layers={profileLayers}
-                />
-              </div>
+              <RouteProfile
+                segments={route.segments}
+                catalog={costCatalog}
+                penalty={route.penalty}
+                facts={route.facts.axes}
+                scaleKm={longestDistanceKm}
+                waypointKms={route.waypoint_distances_km}
+                arrivalClock={routeClock(route)}
+                selected={selectedRouteSegment}
+                onSelect={results.selectSegment}
+                segmentOnMap={results.segmentOnMap}
+                layers={profileLayers}
+              />
             )}
             {renderEditDifference(route)}
           </TabsContent>

@@ -56,8 +56,8 @@ interface HomeMapPaneProps {
   focusPoint: Coordinates | null;
   onFocusPoint: (point: Coordinates) => void;
   isMobile: boolean;
-  /** スマホで下のシートを開いているか。 */
-  sheetOpen: boolean;
+  /** スマホで地図の下の板を中の段へ広げているか。 */
+  sheetExpanded: boolean;
   usageGuideActive: boolean;
   onUsageGuideEnd: () => void;
   firstVisitIntro: ReturnType<typeof useFirstVisitIntro>;
@@ -80,7 +80,7 @@ export default function HomeMapPane({
   focusPoint,
   onFocusPoint,
   isMobile,
-  sheetOpen,
+  sheetExpanded,
   usageGuideActive,
   onUsageGuideEnd,
   firstVisitIntro,
@@ -109,7 +109,11 @@ export default function HomeMapPane({
   const { viewport } = mapView;
   const overview =
     viewport !== null &&
-    overviewShown({ weatherShown: anyWeatherShown(mapView.look.dynamicWeather), zoom: viewport.zoom, sheetOpen }) ? (
+    overviewShown({
+      weatherShown: anyWeatherShown(mapView.look.dynamicWeather),
+      zoom: viewport.zoom,
+      sheetExpanded,
+    }) ? (
       <MapOverview
         viewport={viewport}
         dynamicWeather={mapView.look.dynamicWeather}
@@ -187,13 +191,13 @@ export default function HomeMapPane({
           <LensControl {...mapView.lensControl} />
         </div>
       </div>
-      {/* 俯瞰図は左下に置く。スマホでは下のタブの上へ上げる。走行中は、下の道のりのグラフ等の上へ積む。 */}
+      {/* 俯瞰図は左下に置く。スマホでは地図の下の板の上へ上げる。走行中は、下の道のりのグラフ等の上へ積む。 */}
       {!navigating && overview !== null && (
         <div
           {...mapOverlayEdge("bottom")}
           className={cn(
             "pointer-events-none absolute left-3 z-[var(--z-map-control)]",
-            isMobile ? "bottom-[calc(var(--mobile-tabbar-height)_+_0.75rem)]" : "bottom-3",
+            isMobile ? "bottom-[calc(var(--mobile-sheet-height,0px)_+_0.75rem)]" : "bottom-3",
           )}
         >
           {overview}

@@ -24,7 +24,7 @@ type RouteSettingsFormProps = Omit<
 };
 
 /**
- * 「ルート設定」の中身（デスクトップの区分・モバイルのシートの両方）。生成の結果・誤りはここに出さない（ボタンは本文を
+ * 「ルート設定」の中身（デスクトップの区分・モバイルの板の両方）。生成の結果・誤りはここに出さない（ボタンは本文を
  * 畳んだままでも押せるため）。候補は「ルート結果」に並び、候補を出せなかった理由は窓で知らせる。
  */
 export default function RouteSettingsForm({ savedConditions, roadTabMap, ...props }: RouteSettingsFormProps) {

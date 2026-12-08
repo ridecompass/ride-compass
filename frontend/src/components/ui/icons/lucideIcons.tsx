@@ -46,7 +46,6 @@ import {
   Search,
   Shield,
   ShieldCheck,
-  SlidersHorizontal,
   Snowflake,
   Star,
   Sun,
@@ -123,7 +122,6 @@ export const UnlistedIcon = fromLucide(EyeOff);
 export const BurdenPaintIcon = fromLucide(Paintbrush);
 /** 難所（所要時間に足す代償）の量。 */
 export const BurdenIcon = fromLucide(TrafficCone);
-export const RouteSettingsIcon = fromLucide(SlidersHorizontal);
 export const ShieldIcon = fromLucide(Shield);
 export const TargetIcon = fromLucide(Target);
 export const ClockIcon = fromLucide(Clock);
