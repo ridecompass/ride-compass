@@ -2,8 +2,8 @@
 `infrastructure/road_graph_repository.py: RoadGraphRepository`から流す）が返すもの。道は取込の入口（`tests/source_ingest.py`）から
 入れ（タイルを焼く取込範囲と、道の名前の元）、本物のSQLを流す。
 
-確かめるのは、路面タイルが渡したフィーチャーを地図の線の層の値で焼くこと（鍵は焼かない。フィーチャーごとに焼くズームと、値の同じ道を
-つなぐ引いたズーム）と、地図のレンズのタイルが同じ焼き方で道ごとの材料を数で載せることと、道の名前を道の番号で引くこと。
+確かめるのは、路面タイルが渡したフィーチャーを地図の線の層の値で焼くこと（鍵は焼かない。どのズームも値が同じでつながる道をつなぎ、
+点はつながない）と、地図のレンズのタイルが同じ焼き方で道ごとの材料を数で載せることと、道の名前を道の番号で引くこと。
 
 ここで見ないもの:
 - どのフィーチャーを焼くか・押した所に近い道 → `test_map_features.py`
@@ -16,7 +16,7 @@ import mapbox_vector_tile
 import pytest
 import shapely
 
-from app.domain.region import ROAD_TILE_MIN_ZOOM, tile_bounds_lonlat, tile_position
+from app.domain.region import ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MAX_ZOOM, tile_bounds_lonlat, tile_position
 from app.domain.road_features import ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.infrastructure.vector_tile import LENS_LAYER_NAME, ROAD_SURFACE_LAYER_NAME
 from tests.source_ingest import WAY_ORIGIN, WAY_STEP, ingest_records, parallel_way_record
@@ -26,26 +26,30 @@ pytestmark = pytest.mark.asyncio(loop_scope="module")
 #: 道1と道2（東西に引いた、交わらない2本）の間のあたり。
 LON = WAY_ORIGIN[0] + WAY_STEP / 2
 LAT = WAY_ORIGIN[1] + WAY_STEP * 1.5
-#: 道を1本で焼くズーム。
+#: 焼き方を確かめないテストのズーム。
 Z = 13
 
 
-def _line(way_id: int) -> bytes:
-    """`parallel_way_record`の道の形（WKB）。"""
+def _line(way_id: int) -> shapely.LineString:
+    """`parallel_way_record`の道の形。"""
     lat = WAY_ORIGIN[1] + WAY_STEP * way_id
-    return shapely.to_wkb(shapely.LineString([(WAY_ORIGIN[0], lat), (WAY_ORIGIN[0] + WAY_STEP, lat)]))
+    return shapely.LineString([(WAY_ORIGIN[0], lat), (WAY_ORIGIN[0] + WAY_STEP, lat)])
 
 
 async def _ingest_two_ways() -> None:
     await ingest_records("osm_way", [parallel_way_record(1, {"name": "一番通り"}), parallel_way_record(2)])
 
 
-async def _tile(road_graph_repository, z: int, layer_values: dict[str, dict[str, str | float]],
-                layer_name: str = ROAD_SURFACE_LAYER_NAME) -> list[dict]:
+async def _tile(road_graph_repository, z: int, shapes: list[shapely.Geometry],
+                layer_values: dict[str, dict[str, str | float]],
+                layer_name: str = ROAD_SURFACE_LAYER_NAME) -> list[tuple[str, dict]]:
+    """`shapes`を鍵`"1"`・`"2"`…で焼いたタイルの、地物ごとの形の種類とプロパティ。"""
     x, y = (int(v) for v in tile_position(LON, LAT, z))
+    keys = [str(i) for i in range(1, len(shapes) + 1)]
     tile = await road_graph_repository.get_road_feature_tile_mvt(
-        layer_name, z, x, y, tile_bounds_lonlat(z, x, y), ["1", "2"], [_line(1), _line(2)], layer_values)
-    return [feature["properties"] for feature in mapbox_vector_tile.decode(tile)[layer_name]["features"]]
+        layer_name, z, x, y, tile_bounds_lonlat(z, x, y), keys, [shapely.to_wkb(shape) for shape in shapes], layer_values)
+    return [(feature["geometry"]["type"], feature["properties"])
+            for feature in mapbox_vector_tile.decode(tile)[layer_name]["features"]]
 
 
 async def test_the_tile_has_each_roads_layer_values_without_its_key(road_graph_repository):
@@ -53,63 +57,62 @@ async def test_the_tile_has_each_roads_layer_values_without_its_key(road_graph_r
     読み手が無く、タイルを重くする）。"""
     await _ingest_two_ways()
 
-    tile = await _tile(road_graph_repository, Z, {"1": {"layer_a": "class_a", "layer_b": "-"}})
+    tile = await _tile(road_graph_repository, Z, [_line(1), _line(2)], {"1": {"layer_a": "class_a", "layer_b": "-"}})
 
-    assert sorted(tile, key=len) == [{}, {"layer_a": "class_a", "layer_b": "-"}]
+    assert sorted((properties for _, properties in tile), key=len) == [{}, {"layer_a": "class_a", "layer_b": "-"}]
 
 
 async def test_the_lens_tile_carries_each_roads_materials_as_numbers(road_graph_repository):
     """地図のレンズは、タイルの材料を地図の式で数として読む（文字で載ると、どの道も値の無い道になる）。材料の無い道は何も持たない。"""
     await _ingest_two_ways()
 
-    tile = await _tile(road_graph_repository, Z, {"1": {"lens_along": 12.3, "road_bearing_deg": 90.0}}, LENS_LAYER_NAME)
+    tile = await _tile(road_graph_repository, Z, [_line(1), _line(2)],
+                       {"1": {"lens_along": 12.3, "road_bearing_deg": 90.0}}, LENS_LAYER_NAME)
 
-    assert sorted(tile, key=len) == [{}, {"lens_along": pytest.approx(12.3), "road_bearing_deg": pytest.approx(90.0)}]
+    assert sorted((properties for _, properties in tile), key=len) == [{}, {"lens_along": pytest.approx(12.3), "road_bearing_deg": pytest.approx(90.0)}]
 
 
-@pytest.mark.parametrize(("way_2_values", "expected"), [
-    ({"layer_a": "class_a"}, [{"layer_a": "class_a"}]),
-    ({"layer_a": "class_b"}, [{"layer_a": "class_a"}, {"layer_a": "class_b"}]),
-], ids=["同じ値", "違う値"])
-async def test_zoomed_out_roads_with_the_same_values_are_one_feature(
-    road_graph_repository, way_2_values, expected
+#: 道1の高さの東西の線の点（西の端・真ん中・東の端）と、道1と交わらない道2の高さの線。
+_WEST, _MIDDLE, _EAST = WAY_ORIGIN[0], WAY_ORIGIN[0] + WAY_STEP / 2, WAY_ORIGIN[0] + WAY_STEP
+_LAT_1, _LAT_2 = WAY_ORIGIN[1] + WAY_STEP, WAY_ORIGIN[1] + WAY_STEP * 2
+_WEST_HALF = shapely.LineString([(_WEST, _LAT_1), (_MIDDLE, _LAT_1)])
+_EAST_HALF = shapely.LineString([(_MIDDLE, _LAT_1), (_EAST, _LAT_1)])
+_EAST_HALF_DRAWN_WESTWARD = shapely.LineString([(_EAST, _LAT_1), (_MIDDLE, _LAT_1)])
+_APART = shapely.LineString([(_WEST, _LAT_2), (_EAST, _LAT_2)])
+_SAME: dict[str, str | float] = {"layer_a": "class_a"}
+_ONE_WAY: dict[str, str | float] = {"layer_a": "class_a", ONE_WAY_PROPERTY: ONE_WAY_ALONG}
+
+
+@pytest.mark.parametrize("z", [ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MAX_ZOOM])
+@pytest.mark.parametrize(("second", "values_2", "values", "expected"), [
+    (_EAST_HALF, _SAME, _SAME, [("LineString", _SAME)]),
+    (_EAST_HALF, {"layer_a": "class_b"}, _SAME, [("LineString", _SAME), ("LineString", {"layer_a": "class_b"})]),
+    (_APART, _SAME, _SAME, [("LineString", _SAME), ("LineString", _SAME)]),
+    (_EAST_HALF_DRAWN_WESTWARD, _SAME, _SAME, [("LineString", _SAME)]),
+    (_EAST_HALF_DRAWN_WESTWARD, _ONE_WAY, _ONE_WAY, [("LineString", _ONE_WAY), ("LineString", _ONE_WAY)]),
+], ids=["つながる同じ値", "つながる違う値", "離れた同じ値", "逆に描いた同じ値", "逆に描いた一方通行"])
+async def test_roads_with_the_same_values_are_joined_while_they_connect(
+    road_graph_repository, z, second, values_2, values, expected
 ):
-    """引いた縮尺では、層の値が同じ道をつなぎ、線の数を減らしてタイルを軽くする。"""
+    """どのズームでも、層の値が同じでつながる道を1本の地物につなぎ、線の数を減らしてタイルを軽くする。離れた道は値が同じでも別の
+    地物のままにする（規制の参考の層は押した地物を光らせるので、1つにすると押した道とつながらない同じ規制まで光る）。生成が辿れる
+    向きを持つ道は線の向きを保つ——互いに逆に描いた2本を裏返してつなぐと、地図の山形が片方で逆を指す。"""
     await _ingest_two_ways()
 
-    tile = await _tile(road_graph_repository, ROAD_TILE_MIN_ZOOM - 1, {"1": {"layer_a": "class_a"}, "2": way_2_values})
+    tile = await _tile(road_graph_repository, z, [_WEST_HALF, second], {"1": values, "2": values_2})
 
-    assert sorted(tile, key=lambda properties: properties["layer_a"]) == expected
+    assert sorted(tile, key=str) == sorted(expected, key=str)
 
 
-@pytest.mark.parametrize(
-    ("values", "lines"),
-    [
-        ({"layer_a": "class_a", ONE_WAY_PROPERTY: ONE_WAY_ALONG}, 2),
-        ({"layer_a": "class_a"}, 1),
-    ],
-)
-async def test_zoomed_out_one_way_roads_are_joined_keeping_their_direction(
-    road_graph_repository, values, lines
-):
-    """引いた縮尺で道をつなぐとき、生成が辿れる向きを持つ道は線の向きを保つ——互いに逆に描いた2本を裏返してつなぐと、地図の山形が
-    片方で逆を指す。向きを持たない道は、描いた向きに構わず1本につなぐ。"""
+@pytest.mark.parametrize("z", [ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MAX_ZOOM])
+async def test_points_stay_points_beside_the_joined_lines(road_graph_repository, z):
+    """曲がる所の標識・一時停止の点は、線と同じ値でも点のまま1つずつ載る（つなぐと消え、地図から標識が無くなる）。"""
     await _ingest_two_ways()
-    lat, west = WAY_ORIGIN[1] + WAY_STEP, WAY_ORIGIN[0]
-    middle = west + WAY_STEP / 2
-    shapes = [
-        shapely.to_wkb(shapely.LineString([(west, lat), (middle, lat)])),
-        shapely.to_wkb(shapely.LineString([(west + WAY_STEP, lat), (middle, lat)])),
-    ]
-    z = ROAD_TILE_MIN_ZOOM - 1
-    x, y = (int(v) for v in tile_position(LON, LAT, z))
+    points = [shapely.Point(_MIDDLE, _LAT_1), shapely.Point(_EAST, _LAT_1)]
 
-    tile = await road_graph_repository.get_road_feature_tile_mvt(
-        ROAD_SURFACE_LAYER_NAME, z, x, y, tile_bounds_lonlat(z, x, y), ["1", "2"], shapes, {"1": values, "2": values}
-    )
+    tile = await _tile(road_graph_repository, z, [_WEST_HALF, *points], {"1": _SAME, "2": _SAME, "3": _SAME})
 
-    geometry = mapbox_vector_tile.decode(tile)[ROAD_SURFACE_LAYER_NAME]["features"][0]["geometry"]
-    assert (1 if geometry["type"] == "LineString" else len(geometry["coordinates"])) == lines
+    assert sorted(tile, key=str) == [("LineString", _SAME), ("Point", _SAME), ("Point", _SAME)]
 
 
 async def test_the_names_of_the_roads_are_read_by_way(road_graph_repository):

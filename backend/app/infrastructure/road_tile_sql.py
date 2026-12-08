@@ -2,7 +2,6 @@
 
 from sqlalchemy import text
 
-from app.domain.region import ROAD_TILE_MIN_ZOOM
 from app.domain.road_features import ONE_WAY_PROPERTY
 from app.domain.traffic_regulation import RegulationPlace
 from app.infrastructure.cache_identity import shape_digest
@@ -19,9 +18,11 @@ _REF_SQL = "NULLIF(btrim(w.tags->>'ref'), '')"
 # フィーチャーは鍵（`:keys`）と形（`:shapes`。道の線か、曲がる所の標識の点。経度・緯度の WKB）を同じ並びの配列で受ける。焼くのは地図が塗るものだけ: 形と、
 # 地図の線の層の値と当たる0次ハードフィルタ（`:layer_values`。`feature_key`→層のid→値のJSON。値の無い道は形だけで載る）。層の値は
 # jsonbの列のまま渡し、ST_AsMVTが層のidごとのプロパティに広げる。鍵は層の値を結ぶためだけに使い、タイルへは焼かない。
-# `ROAD_TILE_MIN_ZOOM`より引いたズームは、層の値が同じフィーチャーを1つにつなぐ（線の本数と点が減る）。つなぐのはタイルの
+# どのズームも、層の値が同じでつながる線を1つの地物につなぐ（線の本数と点が減る）。つないだ形はつながりごとの地物に分け、
+# 離れた線を1つの地物にしない（押した線を強調する層で、押した線とつながっていない同じ値の線まで光らせない）。つなぐのはタイルの
 # 座標へ写した後の形で、タイルの外へ出た所は切れたまま。生成が辿れる向き（`ONE_WAY_PROPERTY`。線の向きに対する向き）を持つ道は、
-# 線の向きを保ってつなぐ（保たないと、逆に描いた線を裏返してつなぎ、載せた向きと線の向きが食い違う）。
+# 線の向きを保ってつなぐ（保たないと、逆に描いた線を裏返してつなぎ、載せた向きと線の向きが食い違う）。曲がる所の標識等の点は
+# つながずにそのまま載せる（線をつなぐ関数は点を落とす）。
 #
 # カバレッジ判定も同じクエリへ畳み込み、1タイルあたりのDB往復を1回にする。CASE式は条件が
 # falseの分岐を評価しないため、カバレッジ外ではMVT生成のサブクエリ自体が実行されない。
@@ -45,12 +46,16 @@ ROAD_SURFACE_TILE_MVT_SQL = text(
             SELECT ST_AsMVT(mvt.*, :layer_name, :extent, 'geom') FROM (
                 SELECT geom, layers
                 FROM features
-                WHERE :z >= {ROAD_TILE_MIN_ZOOM} AND geom IS NOT NULL
+                WHERE ST_Dimension(geom) = 0
                 UNION ALL
-                SELECT ST_LineMerge(ST_Collect(geom), COALESCE(layers ? '{ONE_WAY_PROPERTY}', false)), layers
-                FROM features
-                WHERE :z < {ROAD_TILE_MIN_ZOOM} AND geom IS NOT NULL
-                GROUP BY layers
+                SELECT part.geom, merged.layers
+                FROM (
+                    SELECT ST_LineMerge(ST_Collect(geom), COALESCE(layers ? '{ONE_WAY_PROPERTY}', false)) AS geom, layers
+                    FROM features
+                    WHERE ST_Dimension(geom) = 1
+                    GROUP BY layers
+                ) merged
+                CROSS JOIN LATERAL ST_Dump(merged.geom) part
             ) mvt
         ) END AS tile
     FROM coverage

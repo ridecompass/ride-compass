@@ -526,10 +526,9 @@ OSMは中央分離帯のある道路の上下線を別々のwayとして持ち�
 枠で切って焼くだけ）は、地図が塗るものだけを焼く: 線の形と、地図の線の層の値
 （層のid→区分の鍵か「データなし」。区分の外の道は持たない。`domain/road_features.py: road_surface_features`。材料は道路網の配列から引く）と、
 道の当たる0次ハードフィルタの名前（`domain/hard_filters.py: HARD_FILTER_PROPERTY`）。
-`domain/region.py: ROAD_TILE_MIN_ZOOM`以上はフィーチャーごとに焼き（鍵は焼かない）、それより引いた
-`domain/region.py: ROAD_SURFACE_TILE_MIN_ZOOM`からは層の値が同じ道を1つの地物につなぐ。寄ったズームでつながないのは、同じSQLで焼く
-規制の参考の層が押した地物の線の形を強調し（`frontend/src/features/map/MapView/mapTapHits.ts: regulationAmong`）、つなぐと押した区間でなく
-同じ値でつながる線の全体が光るため（本番のz12〜14でつなぐと、送る大きさは gzip で25〜29%減るが、押した区間が分かる方を取った）。道路名・材料の列は焼かない
+どのズームも、層の値が同じでつながる道を1つの地物につなぎ（鍵は焼かない）、離れた道は値が同じでも別の地物にする。同じSQLで焼く
+規制の参考の層は押した地物の線の形を強調するので、押した区間を含んで同じ規制がつながって続く範囲（タイルの境で切れる）が光る。
+曲がる所の標識等の点はつながずに1つずつ載る。道路名・材料の列は焼かない
 （押した道の小窓は、層の値も`POST /api/region/roads-at`から読む）。
 
 `domain/region.py: ROAD_SURFACE_TILE_HIGHWAYS`に載るズームは、そこに書いた道の種別（材料`highway`）の道だけを描き
@@ -547,7 +546,7 @@ OSMは中央分離帯のある道路の上下線を別々のwayとして持ち�
 
 路面タイルは、地図の線の層の値と0次ハードフィルタの名前のほかに、一方通行の道に生成が辿れる向き（`domain/road_features.py:
 ONE_WAY_PROPERTY`。道路網の配列の有向の行のうち、コマの時刻に効き自転車も対象の一方通行が塞ぐ行を除いた行から決め、一方通行の材料が偽の道（上下線の片側）と0次ハードフィルタの道には載せない。一方通行の材料は時刻で変わらない規制だけを読むので、コマの時刻に効く規制が区間の両向きの行の片方だけを塞げば、その時刻の材料を真にする（`domain/road_features.py: materials_at`）。道の区分の判定には時刻の値を入れず、一日中の材料に規制の種類の列だけをコマの時刻で重ねる（ルートの生成と同じ区分にする）。コマの時刻に区間の両向きの行が全部塞がれる道は、塞ぐ向きの通行禁止の名前を0次ハードフィルタの名前として焼き、通れない道に描かせる（`domain/road_features.py: TravelRows.closed`））と、道の種別
-（`domain/road_features.py: HIGHWAY_PROPERTY`。地図が背景の地図の道の幅を引く）を焼く。引いたズームで道をつなぐとき、走れる向きを
+（`domain/road_features.py: HIGHWAY_PROPERTY`。地図が背景の地図の道の幅を引く）を焼く。道をつなぐとき、走れる向きを
 持つ道は線の向きを保ってつなぐ（`infrastructure/road_tile_sql.py: ROAD_SURFACE_TILE_MVT_SQL`）。
 
 寄せたズーム（`domain/region.py: draws_dense_points`）の路面タイルは、コマの時刻に効き自転車も対象の曲がる所の禁止（探索と同じ判断
