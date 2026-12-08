@@ -45,7 +45,7 @@ async function settle(page: Page): Promise<string> {
   return settled.fp;
 }
 
-/** 画面を開き、基本の状態（シート・パネルを開いていない）で落ち着くまで待つ。 */
+/** 画面を開き、基本の状態（開いたものが無い）で落ち着くまで待つ。 */
 export async function openApp(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "メニュー" })).toBeVisible({ timeout: 30_000 });
@@ -53,12 +53,10 @@ export async function openApp(page: Page): Promise<void> {
   await settle(page);
 }
 
-/** ルートを1回生成し、基本の状態へ戻して落ち着くまで待つ。 */
+/** ルートを1回生成して落ち着くまで待つ。スマホ幅の板は候補の顔になる。 */
 export async function generate(page: Page, width: WidthName): Promise<void> {
   if (width === "mobile") {
-    const outcome = await generateInMobileSheet(page, await openMobileSheet(page, "ルート設定"));
-    await page.getByRole("button", { name: "ルート結果", exact: true }).click();
-    await expect(outcome).toBeHidden();
+    await generateInMobileSheet(page, await openMobileSheet(page, "ルート設定"));
   } else {
     await runGeneration(page);
   }
@@ -93,7 +91,7 @@ export async function installScanMocks(page: Page): Promise<void> {
 }
 
 /**
- * 地図が見えている点（浮いた部品・シート・案内に覆われていない点）のうち真ん中に近い所へ、経度・緯度の点を寄せてから押す
+ * 地図が見えている点（浮いた部品・板・案内に覆われていない点）のうち真ん中に近い所へ、経度・緯度の点を寄せてから押す
  * （地図は生成した候補へ寄るので、そのままでは点が画面の外や部品の下に来うる）。
  */
 export async function clickVisible(page: Page, lngLat: readonly [number, number]): Promise<void> {
@@ -143,14 +141,12 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   await scope.getByRole("radio", { name: "目的地" }).click();
   await scope.getByRole("button", { name: "目的地 未設定", exact: true }).click();
   await page.getByRole("button", { name: "地図で置く" }).click();
-  // スマホ幅は、シートを閉じると地図で地点を置けなくなるので、開いたまま見えている地図を押す。
+  // スマホ幅は、条件の顔の間だけ地図で地点を置けるので、板の上の見えている地図を押す。
   await clickVisible(page, SPLICE_PLACES.D);
   await expect(scope.getByRole("button", { name: "目的地を消す" })).toBeEnabled();
   if (settings) {
     const sheet = await generateInMobileSheet(page, settings);
     await sheet.getByRole("button", { name: "ルートを合成" }).first().click();
-    await page.getByRole("button", { name: "ルート結果", exact: true }).click();
-    await expect(sheet).toBeHidden();
   } else {
     await runGeneration(page);
     await page.getByRole("button", { name: "ルートを合成" }).first().click();
@@ -161,8 +157,6 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   if (width === "mobile") {
     const sheet = await openMobileSheet(page, "ルート結果");
     await expect(sheet.getByText("1回")).toBeVisible();
-    await page.getByRole("button", { name: "ルート結果", exact: true }).click();
-    await expect(sheet).toBeHidden();
   } else {
     await expect(page.getByText("1回")).toBeVisible();
   }

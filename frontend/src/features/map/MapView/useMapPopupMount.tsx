@@ -160,7 +160,7 @@ export function useMapPopupMount(
       const current = latest.current.onMap;
       if (current === null) return;
       let { lngLat } = targetOf(current, latest.current.segmentPath);
-      // 地図の上に重ねた部品（シート等）は開いた後に大きさが変わるので、置き直すたびに測り直す。
+      // 地図の上に重ねた部品（板等）は開いた後に大きさが変わるので、置き直すたびに測り直す。
       const padding = visiblePadding(shownMap.getCanvas());
       popup.options.padding = padding;
       const visible = visibleScreenBox(shownMap, padding);

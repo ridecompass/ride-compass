@@ -42,19 +42,19 @@ describe("overviewZoom", () => {
 
 describe("overviewShown", () => {
   it.each([
-    { name: "気象の層を出していない", weatherShown: false, zoom: 14, sheetOpen: false, shown: false },
-    { name: "引いている", weatherShown: true, zoom: OVERVIEW_MIN_ZOOM - 0.01, sheetOpen: false, shown: false },
-    { name: "範囲がまだ無い", weatherShown: true, zoom: null, sheetOpen: false, shown: false },
+    { name: "気象の層を出していない", weatherShown: false, zoom: 14, sheetExpanded: false, shown: false },
+    { name: "引いている", weatherShown: true, zoom: OVERVIEW_MIN_ZOOM - 0.01, sheetExpanded: false, shown: false },
+    { name: "範囲がまだ無い", weatherShown: true, zoom: null, sheetExpanded: false, shown: false },
     {
       name: "寄せていて気象の層を出している",
       weatherShown: true,
       zoom: OVERVIEW_MIN_ZOOM,
-      sheetOpen: false,
+      sheetExpanded: false,
       shown: true,
     },
-    { name: "スマホで下のシートを開いている", weatherShown: true, zoom: 14, sheetOpen: true, shown: false },
-  ])("$name", ({ weatherShown, zoom, sheetOpen, shown }) => {
-    expect(overviewShown({ weatherShown, zoom, sheetOpen })).toBe(shown);
+    { name: "スマホで地図の下の板を広げている", weatherShown: true, zoom: 14, sheetExpanded: true, shown: false },
+  ])("$name", ({ weatherShown, zoom, sheetExpanded, shown }) => {
+    expect(overviewShown({ weatherShown, zoom, sheetExpanded })).toBe(shown);
   });
 });
 

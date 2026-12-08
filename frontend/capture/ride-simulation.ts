@@ -61,9 +61,6 @@ const script: CaptureScript = async ({ page, fixtures, open, shot, expect }) => 
   // 地図の明るさは、「表示」の「範囲と色」の地図の色が端末に残す値を開く前に置いて選ぶ（`view/useMapView.ts: mapTheme`）。
   await open({ layers, storedState: { "ridecompass:map-theme": JSON.stringify(mapTheme) } });
   await fixtures.generateRoutes(page, { distanceKm: 10 });
-  // 結果のシートが地図の上の走行モードのボタンを覆うので閉じる。
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "ルート結果" })).toBeHidden();
 
   const line: Point[] = await page.evaluate(async () => {
     const source = window.__liveMap().getSource("route-selected") as unknown as {

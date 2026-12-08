@@ -72,7 +72,7 @@ export default function FirstVisitIntro({ shown, onClose, originLocateFailed }: 
           {originLocateFailed ? HOW_TO_PLACE_ORIGIN : "出発地を決める[はじめは現在地。つかんで動かせます]"}
         </li>
         <li>
-          <GuideText text="「ルート設定」で距離を決めて「ルート生成」" />
+          <GuideText text="距離を決めて「ルート生成」" />
         </li>
         <li>
           分からない所は

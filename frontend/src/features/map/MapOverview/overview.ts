@@ -53,17 +53,17 @@ export function anyWeatherShown(dynamicWeather: SceneLook["dynamicWeather"]): bo
   );
 }
 
-/** 俯瞰図を出すか。気象の層を1つも出していない・本体の地図が引いている・スマホで下のシートを開いている間は出さない。 */
+/** 俯瞰図を出すか。気象の層を1つも出していない・本体の地図が引いている・スマホで地図の下の板を中の段へ広げている間は出さない。 */
 export function overviewShown({
   weatherShown,
   zoom,
-  sheetOpen,
+  sheetExpanded,
 }: {
   weatherShown: boolean;
   zoom: number | null;
-  sheetOpen: boolean;
+  sheetExpanded: boolean;
 }): boolean {
-  return weatherShown && zoom !== null && zoom >= OVERVIEW_MIN_ZOOM && !sheetOpen;
+  return weatherShown && zoom !== null && zoom >= OVERVIEW_MIN_ZOOM && !sheetExpanded;
 }
 
 /** 格子点の番号`index`が`stride`の倍数か。番号は緯度・経度0から数えるので、範囲を動かしても同じ格子点が当たる。 */

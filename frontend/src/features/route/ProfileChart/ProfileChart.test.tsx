@@ -189,7 +189,7 @@ describe("ProfileChart", () => {
     expect(lastSelection(onSelect).longitude).toBeCloseTo(139.015, 9);
   });
 
-  it("縦に動き出した操作（シートのスクロール）は、そのあと横へ動かしても離しても選ばない", () => {
+  it("縦に動き出した操作（板のスクロール）は、そのあと横へ動かしても離しても選ばない", () => {
     const { slider, onSelect } = renderProfile();
     layOut(slider!);
     fireEvent.pointerDown(slider!, { pointerId: 1, clientX: 150, clientY: 10, buttons: 1 });

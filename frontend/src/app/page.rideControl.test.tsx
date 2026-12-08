@@ -1,17 +1,17 @@
 /**
  * `app/page.tsx`——トップページの走行モードのうち、走っている間の操作。
  *
- * 見ること: スマホで走行中は下部タブを隠すこと・休んでいる間は位置を受けずにルートと進み具合を残し、「続きから走る」で続けること・地図を指で動かした間だけ
+ * 見ること: スマホで走行中は地図の下の板を下げること・休んでいる間は位置を受けずにルートと進み具合を残し、「続きから走る」で続けること・地図を指で動かした間だけ
  * 「現在地へ戻る」を出すこと、走行中に帯の「ルート」で開いたパネルで選び直す・作り直すと走行モードが新しい候補を追い（地図をその候補へ収め直さない）、
- * パネルを出していない間は地図で何も変えも開きもしないこと、「このルートで走る」でその候補で走り始めてシートを閉じ、
- * 止めると走る前のシートへ戻ること。パネルの中で区間を選んでも追い続けて地図を動かさず、「区間を地図で見る」で追うのを休んでその区間へ寄せ、選びを外すと追い直すこと。
+ * パネルを出していない間は地図で何も変えも開きもしないこと、「このルートで走る」でその候補で走り始めて板を下げ、
+ * 止めると走る前の板へ戻ること。パネルの中で区間を選んでも追い続けて地図を動かさず、「区間を地図で見る」で追うのを休んでその区間へ寄せ、選びを外すと追い直すこと。
  *
  * ここで見ないもの: 走っている間に見えるもの（帯・プロファイル・進み具合）は`app/page.ride.test.tsx`、次に曲がる所の案内は
  * `app/page.rideGuidance.test.tsx`、走りの記録は`app/page.rideTrack.test.tsx`、ロックは`app/page.rideLock.test.tsx`が見る。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stopRideTrack } from "@/lib/rideTrack";
@@ -161,20 +161,24 @@ describe("走行モードの操作", () => {
     expect(screen.queryByRole("button", { name: "ルート結果" })).toBeNull();
   });
 
-  it("スマホでは、走行中に帯の「ルート」で「ルート結果」のシートを開き、下部タブで「ルート設定」へ移れ、閉じると地図だけに戻る", async () => {
+  it("スマホでは、走行中に帯の「ルート」で候補の板を出し、「条件を変える」で条件へ移れ、もう一度押すと地図だけに戻る", async () => {
     useMobileLayout();
     const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await screen.findByRole("region", { name: "ルート結果" });
     await user.click(screen.getByRole("button", { name: "走行モード" }));
+    expect(screen.queryByRole("region", { name: /^ルート/ })).toBeNull();
     const routePanel = screen.getByRole("button", { name: "ルート" });
 
     await user.click(routePanel);
-    expect(screen.getByRole("dialog", { name: "ルート結果" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "ルート設定" }));
-    expect(screen.getByRole("dialog", { name: "ルート設定" })).toBeInTheDocument();
+    await user.click(
+      within(screen.getByRole("region", { name: "ルート結果" })).getByRole("button", { name: "条件を変える" }),
+    );
+    expect(screen.getByRole("region", { name: "ルート設定" })).toBeInTheDocument();
 
     await user.click(routePanel);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "パネル切り替え" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /^ルート/ })).toBeNull();
     expect(screen.getByRole("group", { name: "走りの数字" })).toBeInTheDocument();
   });
 
@@ -238,22 +242,21 @@ describe("走行モードの操作", () => {
     expect(rideButton()).toHaveAttribute("data-ride", "following");
   });
 
-  it("「このルートで走る」を押すと、その候補を選んで走行モードを始め、スマホはシートを閉じる。止めると走る前のシートへ戻る", async () => {
+  it("「このルートで走る」を押すと、その候補を選んで走行モードを始め、スマホは板を下げる。止めると走る前の板へ戻る", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
-    await user.click(screen.getByRole("button", { name: "ルート設定" }));
     await generate(user);
     await waitFor(() => expect(candidateTabs()).toHaveLength(2));
     await user.click(candidateTabs()[1]);
 
     await user.click(screen.getByRole("button", { name: translate("route.candidate.ride") }));
     expect(screen.getByRole("group", { name: "走りの数字" })).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("region", { name: /^ルート/ })).toBeNull();
     expect(linesOn("route-selected")).toEqual([SECOND.geometry.coordinates]);
 
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     await user.click(screen.getByRole("button", { name: "案内を終える" }));
-    expect(screen.getByRole("dialog", { name: "ルート結果" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "ルート結果" })).toBeInTheDocument();
   });
 });

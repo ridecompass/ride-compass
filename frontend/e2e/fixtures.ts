@@ -129,18 +129,18 @@ async function rewriteRules(): Promise<{ source: string }[]> {
 }
 
 // ここから下は「UIを見たい場所まで進める」導線のヘルパー。テストごとに書き直すと、
-// UIの中身とは無関係な段取り（シートを開く・生成の完了を待つ）で落ちて時間を使うため、
+// UIの中身とは無関係な段取り（板の顔を移す・生成の完了を待つ）で落ちて時間を使うため、
 // 1箇所へ集約する。
 
 /** スマホ縦持ち相当。useIsMobile（CSSの`--breakpoint-mobile`より狭い幅で立つ`--is-mobile`の旗）のモバイル分岐に入る幅。 */
 export const MOBILE_VIEWPORT = { width: 390, height: 812 };
 
-/** モバイルの下部タブバーが持つシート。値はタブのラベル兼シートのアクセシブル名。 */
+/** モバイルの地図の下の板の顔。値は板のアクセシブル名。 */
 export type MobileSheetName = "ルート設定" | "ルート結果";
 
 /**
  * localStorageの初期値を流し込む（goto前に呼ぶ）。保存される画面状態（レイヤーのON/OFF・
- * シートの高さ・重みづけ等、page.tsxのStorage key定数）は、クリックで作らずここで与える。
+ * 重みづけ等、page.tsxのStorage key定数）は、クリックで作らずここで与える。
  * 値はuseStoredStateのserializeが書く形式そのもの（キーによって生文字列とJSONがある）。
  */
 export async function seedStoredState(page: Page, entries: Record<string, string>): Promise<void> {
@@ -195,16 +195,18 @@ export async function openMobileApp(page: Page, options: OpenOptions = {}): Prom
   await openMapApp(page, options);
 }
 
+/** 板の顔ごとの、もう一方の顔からその顔へ移るボタン。 */
+const MOBILE_FACE_SWITCH: Record<MobileSheetName, string> = { ルート設定: "条件を変える", ルート結果: "‹ 候補へ戻る" };
+
 /**
- * 下部シートを開く（既に開いていれば何もしない）。タブの再タップは閉じる操作なので、
- * 開閉状態を見てから押す。ハイドレーション前のクリックは画面に何も起こさないため、
- * 「押して開くまで」を再試行する（固定のwaitForTimeoutを置かない）。
+ * 地図の下の板を`name`の顔にして返す（既にその顔なら何もしない）。もう一方の顔の見出しの行のボタンで移る。
+ * ハイドレーション前のクリックは画面に何も起こさないため、「押して移るまで」を再試行する（固定のwaitForTimeoutを置かない）。
  */
 export async function openMobileSheet(page: Page, name: MobileSheetName) {
-  const sheet = page.getByRole("dialog", { name });
+  const sheet = page.getByRole("region", { name });
   await expect(async () => {
     if (!(await sheet.isVisible())) {
-      await page.getByRole("button", { name, exact: true }).click();
+      await page.getByRole("button", { name: MOBILE_FACE_SWITCH[name], exact: true }).click();
     }
     await expect(sheet).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 30_000 });
@@ -212,7 +214,7 @@ export async function openMobileSheet(page: Page, name: MobileSheetName) {
 }
 
 /**
- * 「ルート設定」シートから距離の目標を指定してルートを生成し、候補が出て移った「ルート結果」シートを返す。
+ * 「ルート設定」の板から距離の目標を指定してルートを生成し、候補が出て移った「ルート結果」の板を返す。
  * @public 撮影の脚本が口（`capture/context.ts`の`fixtures`）越しに呼ぶ。knipは口越しの呼び出しを辿れない。
  */
 export async function generateRoutes(page: Page, { distanceKm = 20 }: { distanceKm?: number } = {}) {
@@ -221,7 +223,7 @@ export async function generateRoutes(page: Page, { distanceKm = 20 }: { distance
   return generateInMobileSheet(page, sheet);
 }
 
-/** 開いている「ルート設定」シートの距離の目標のルーラーを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。 */
+/** 開いている「ルート設定」の板の距離の目標のルーラーを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。 */
 export async function setDistance(sheet: Locator, distanceKm: number) {
   const ruler = sheet.getByRole("slider", { name: "距離の目標", exact: true });
   await ruler.focus();
@@ -230,7 +232,7 @@ export async function setDistance(sheet: Locator, distanceKm: number) {
   await expect(ruler).toHaveAttribute("aria-valuetext", `${distanceKm}km`);
 }
 
-/** 開いている「ルート設定」シートで「ルート生成」を押し、候補が出て「ルート結果」シートへ移るまで待って、そのシートを返す。
+/** 開いている「ルート設定」の板で「ルート生成」を押し、候補が出て「ルート結果」の板へ移るまで待って、その板を返す。
  * 候補が出ない応答では移らないので、候補0件・失敗を見るテストは使わない。 */
 export async function generateInMobileSheet(
   page: Page,
@@ -238,7 +240,7 @@ export async function generateInMobileSheet(
   { timeout = 60_000 }: { timeout?: number } = {},
 ): Promise<Locator> {
   await settings.getByRole("button", { name: "ルート生成" }).click();
-  const outcome = page.getByRole("dialog", { name: "ルート結果" });
+  const outcome = page.getByRole("region", { name: "ルート結果" });
   await expect(outcome, "候補が出ず「ルート結果」へ移らなかった（候補0件・失敗は窓で知らせる）").toBeVisible({
     timeout,
   });
@@ -246,7 +248,7 @@ export async function generateInMobileSheet(
 }
 
 /** 「ルート生成」を押し、生成が終わってボタンの名前が「ルート生成」へ戻るまで待つ（実行中は進み方の名前になる）。`scope`はボタンを含む範囲
- * （スマホ幅はシート、それ以外は画面）。スマホ幅で候補が出ると「ルート設定」シートを離れるので、そのときは
+ * （スマホ幅は板、それ以外は画面）。スマホ幅で候補が出ると「ルート設定」の板を離れるので、そのときは
  * `generateInMobileSheet`を使う。 */
 export async function runGeneration(
   scope: Page | Locator,

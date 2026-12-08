@@ -27,7 +27,6 @@ const script: CaptureScript = async ({ page, fixtures, costAxes, open, shot }) =
   const sheet = await fixtures.openMobileSheet(page, "ルート設定");
   await sheet.getByRole("tab", { name: "難所" }).click();
   await shot("ルート設定の難所の倍率", sheet);
-  await page.getByRole("button", { name: "ルート設定", exact: true }).click();
   await page.getByRole("button", { name: /^想定速度: / }).click();
   await page.getByRole("button", { name: "想定速度の説明" }).click();
   await shot("想定速度の説明");
