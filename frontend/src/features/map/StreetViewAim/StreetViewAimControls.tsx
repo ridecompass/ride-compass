@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, buttonVariants } from "@/components/ui/Button/Button";
+import { Button, buttonVariants, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { StreetViewIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
@@ -21,7 +21,7 @@ export function StreetViewAimButton({
     <Button
       variant="mapCtrl"
       size="mapCtrl"
-      aria-label="ストリートビューの地点と向きを決める"
+      aria-label="街並み（ストリートビューの地点と向きを決める）"
       aria-pressed={aiming}
       usage="地図の真ん中に矢印を出します。点をつまんで地点を、輪の白い丸を回して向きを決め、その地点と向きでストリートビューを開けます。もう一度押すとしまいます。"
       className={cn(aiming && "shadow-[inset_0_0_0_2px_var(--color-accent)]")}
@@ -29,6 +29,7 @@ export function StreetViewAimButton({
       onClick={onToggle}
     >
       <StreetViewIcon />
+      <MapCtrlLabel>街並み</MapCtrlLabel>
     </Button>
   );
 }

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { Button } from "@/components/ui/Button/Button";
+import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
 import { MapLockedIcon, MapUnlockedIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -46,6 +46,7 @@ export default function RideLockButton({ locked, onLock, onUnlock }: RideLockBut
           className={cn(locked && "bg-[var(--color-accent)] text-white")}
         >
           {locked ? <MapLockedIcon /> : <MapUnlockedIcon />}
+          <MapCtrlLabel>{t("label")}</MapCtrlLabel>
         </Button>
       </PopoverAnchor>
       <PopoverContent side="left" align="start" aria-label={t("unlockChoice")} className="flex flex-col gap-1.5">

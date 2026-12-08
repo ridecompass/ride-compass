@@ -18,7 +18,7 @@ import {
 import { RoadIcon } from "@/components/ui/icons/layerIcons";
 import { LayersStackIcon } from "@/components/ui/icons/lucideIcons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
-import { Button } from "@/components/ui/Button/Button";
+import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
@@ -170,8 +170,8 @@ export default function MapOverlayControls({
           variant="float"
           size="bare"
           shape="pill"
-          // アイコンだけの、右の縦の列と同じ幅で「難所を色で見る」のピルと同じ高さ（文字1行＋上下の余白）のボタン。件数と絞り込みの印は角に置く。
-          className="pointer-events-auto relative w-[var(--map-ctrl-column-width)] flex-none justify-center border-0 py-1 text-[length:var(--font-size-sm)]"
+          // 右の縦の列の1段と同じ大きさで、アイコンの下に名前を添える。件数と絞り込みの印は角に置く。
+          className="pointer-events-auto relative h-[var(--map-ctrl-button-size)] w-[var(--map-ctrl-column-width)] flex-none flex-col justify-center gap-0.5 border-[var(--color-muted)]"
           aria-label={LIST_SCREEN_NAME}
           aria-description={[
             `${t("factDisplay")}[${LIST_SCREEN_NAME}][${shownCount}件を表示中]`,
@@ -181,9 +181,8 @@ export default function MapOverlayControls({
             .join("・")}
           usage="地図に重ねる情報[路面・雨雲・補給の店など]と、表示する範囲・地図の色を選ぶ一覧を開きます。数字は今地図に出している件数です。"
         >
-          <span className="inline-flex h-[1lh] items-center">
-            <LayersStackIcon size={16} />
-          </span>
+          <LayersStackIcon size={16} />
+          <MapCtrlLabel>情報</MapCtrlLabel>
           {shownCount > 0 && (
             <span
               aria-hidden="true"

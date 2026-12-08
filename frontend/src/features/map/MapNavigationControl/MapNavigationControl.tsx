@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/Button/Button";
+import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { RideZoomIcon } from "@/components/ui/icons/icons";
 import { ZoomInIcon, ZoomOutIcon } from "@/components/ui/icons/lucideIcons";
@@ -59,11 +59,16 @@ export default function MapNavigationControl({
       linked && LENS_LINK_CLASS,
     ),
     "aria-description": linked ? LENS_LINK_DESCRIPTION : undefined,
-    children: <Needle bearing={bearing} />,
+    children: (
+      <>
+        <Needle bearing={bearing} />
+        <MapCtrlLabel>向き</MapCtrlLabel>
+      </>
+    ),
   } as const;
   return (
     <div
-      className="absolute top-[var(--map-ctrl-margin)] right-[var(--map-ctrl-margin)] z-[var(--z-map-control)] flex flex-col rounded-[4px] shadow-[0_0_0_2px_rgba(0,0,0,0.1)]"
+      className="absolute top-[var(--map-ctrl-margin)] right-[var(--map-ctrl-margin)] z-[var(--z-map-control)] flex flex-col rounded-[4px] shadow-[0_0_0_1px_var(--color-muted)]"
       {...mapOverlayEdge("right")}
     >
       {ride !== null ? (
@@ -122,10 +127,10 @@ export default function MapNavigationControl({
   );
 }
 
-/** 走行中の方位磁針のボタンの名前。追っていない間は、押すと北が上に戻る。 */
+/** 走行中の方位磁針のボタンの名前。見えている「向き」を含める。追っていない間は、押すと北が上に戻る。 */
 function rideCompassLabel({ headingUp, following }: { headingUp: boolean; following: boolean }): string {
   if (headingUp) return "北を上にする（いまは進む向きが上）";
-  return following ? "進む向きを上にする（いまは北が上）" : "北を上にする";
+  return following ? "進む向きを上にする（いまは北が上）" : "北を上にする（地図の向きを戻す）";
 }
 
 /** 走行モードの倍率のボタン: 押すたびに基準の倍率を中→遠→近と回す。絵は基準の倍率にいちばん近い段。 */
@@ -143,6 +148,7 @@ function RideZoomButton({ zoomBase, onNextZoom }: { zoomBase: number; onNextZoom
       onClick={onNextZoom}
     >
       <RideZoomIcon reach={step.reach} />
+      <MapCtrlLabel>縮尺</MapCtrlLabel>
     </Button>
   );
 }

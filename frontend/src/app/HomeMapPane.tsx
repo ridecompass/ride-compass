@@ -181,7 +181,7 @@ export default function HomeMapPane({
         className="group/fit pointer-events-none absolute inset-x-0 top-3 z-[var(--z-map-control)] flex justify-center px-[calc(var(--map-ctrl-margin)_+_var(--map-ctrl-column-width)_+_var(--space-2))]"
       >
         <div
-          className="flex min-w-0 justify-center group-data-[cramped=true]/fit:mt-9 group-data-[cramped=true]/fit:mr-auto group-data-[cramped=true]/fit:-ml-[calc(var(--map-ctrl-margin)_+_var(--map-ctrl-column-width)_+_var(--space-2)_-_0.75rem)]"
+          className="flex min-w-0 justify-center group-data-[cramped=true]/fit:mt-[calc(var(--map-ctrl-button-size)_+_0.5rem)] group-data-[cramped=true]/fit:mr-auto group-data-[cramped=true]/fit:-ml-[calc(var(--map-ctrl-margin)_+_var(--map-ctrl-column-width)_+_var(--space-2)_-_0.75rem)]"
           {...{ [FIT_NATURAL_ATTRIBUTE]: "" }}
         >
           <LensControl {...mapView.lensControl} />
