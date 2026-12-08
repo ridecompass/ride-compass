@@ -6,7 +6,7 @@
 // 担当の実行は、状態か約束のどちらかを動かして終わる。どちらも動かさずに終わったらイレギュラーとしてユーザーに渡す。
 // 返すのは、ゲートが保つ値の全部（ステータス・欄「実行の status」・開き閉じ・種類・担当者・本文・問いのラベル・PR をレビュー可能にするか・出す問い・
 // 取り消す実行）。ゲートは今の値と違う所だけを書くので、同じ事実からは何度決めても同じになる。
-import { confirmConditions, splitBody, unfilled, withButton } from "./body.js";
+import { adoptedOf, confirmConditions, splitBody, unfilled, withButton } from "./body.js";
 import { APPLIED, confirmRows, droppedOf, questionLabel } from "./questions.js";
 
 // 読むのに要求の要る事実（src/facts.js: readFacts の later）は、決め方が使うときだけ読む。まだ読んでいなければ Need を投げ、src/gate.js: settle が
@@ -106,8 +106,9 @@ const unboundText = (names) => `本文の ${names.join("・")} が行き先を�
 const hollowText = (conds) => `完了の条件 ${conds.map((c) => `「${c.text.slice(0, 20)}」`).join("・")} の見る所と要点に、埋めていない印が残る`;
 
 // 入口で採否を問う issue: Claude が起こした issue は、例外なく問う。Claude の裁量（分けるか・分割元を付けるか・開発機で持つか）では外れない。
-// 外れるのは、親か分割元でユーザーが「分割」の問いに続けると答え、その問いに並べた題名で起こした子・切り出しだけ（splitApproved）。
-export const adoptable = (f, config) => f.author === config.claude;
+// 外れるのは、親か分割元でユーザーが「分割」の問いに続けると答え、その問いに並べた題名で起こした子・切り出し（splitApproved）と、
+// 起こす前にユーザーがチャットで着手を決め、その言葉を本文の「採否の答え」の行に持つ issue（adoptedOf）だけ。
+export const adoptable = (f, config) => f.author === config.claude && !adoptedOf(f.body);
 
 function status(f, config) {
   // 完了は、完成（完了の条件が全部済んだ）か見送りでだけ受ける。条件が残ったまま完成で閉じたら、誰が閉じても開き直して決め直す。

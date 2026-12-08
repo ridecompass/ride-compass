@@ -5,7 +5,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.ride_track import RideSummary, RideUpload, track_distance_m
+from app.domain.ride_track import RideUpload, ride_summary
 from app.infrastructure.dem_elevation import ground_elevations_m
 from app.infrastructure.ride_gpx import read_ride_lines, ride_gpx
 from app.infrastructure.ride_track_models import insert_ride_track, ride_track_exists
@@ -26,11 +26,5 @@ class RideTrackService:
             return
         ground = await asyncio.to_thread(ground_elevations_m, [(lat / 1e6, lon / 1e6) for _, lat, lon, *_ in upload.points])
         gpx = ride_gpx(upload, server_commit=self._server_commit, ground_elevation_m=ground)
-        summary = RideSummary(
-            id=upload.id,
-            started_at=upload.started_at,
-            distance_m=round(track_distance_m(read_ride_lines(gpx))),
-            duration_s=round(upload.points[-1][0] / 1000) if upload.points else 0,
-        )
-        await insert_ride_track(self._session, upload, gpx=gpx, summary=summary, account_id=account_id)
+        await insert_ride_track(self._session, upload, gpx=gpx, summary=ride_summary(upload, read_ride_lines(gpx)), account_id=account_id)
         await self._session.commit()

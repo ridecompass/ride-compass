@@ -14,10 +14,10 @@ import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/fea
  * ——下限・上限の両方に根拠がある。 */
 const AREA = mapDisplay.area;
 
-/** 土地被覆タイルが実データを持つ範囲（正本は配信側。生成物から受け取る）。 */
-const LANDCOVER_ZOOM = { min: regionTileConfig.landcover.min_zoom, max: regionTileConfig.landcover.max_zoom };
+/** 土地被覆タイル（実データを持つ範囲・タイルの一辺。正本は配信側で、生成物から受け取る）。 */
+const LANDCOVER = regionTileConfig.landcover;
 
-/** 国土地理院タイル（実データを持つ上限・要求するURL・出典表記）。色別標高図のURLは配信元の住所で、画面が直に読む。 */
+/** 国土地理院タイル（実データを持つ上限・タイルの一辺・要求するURL・出典表記）。色別標高図のURLは配信元の住所で、画面が直に読む。 */
 const GSI = regionTileConfig.gsi;
 
 /** 標高(m) = 原点 + (R*65536 + G*256 + B) * 刻み。**係数は詰め方から決まる**ので、
@@ -50,19 +50,29 @@ function sourcesFor(state: AreaRasterState): readonly SceneSourceEntry[] {
   return [
     {
       id: AREA_SOURCE_ID.elevation,
-      spec: { type: "raster", tileSize: 256, maxzoom: GSI.relief.max_zoom, attribution: GSI.relief.attribution },
+      spec: {
+        type: "raster",
+        tileSize: GSI.relief.tile_size_px,
+        maxzoom: GSI.relief.max_zoom,
+        attribution: GSI.relief.attribution,
+      },
       tiles: [GSI.relief.tile_url],
     },
     {
       id: AREA_SOURCE_ID.landcover,
-      spec: { type: "raster", tileSize: 256, minzoom: LANDCOVER_ZOOM.min, maxzoom: LANDCOVER_ZOOM.max },
+      spec: {
+        type: "raster",
+        tileSize: LANDCOVER.tile_size_px,
+        minzoom: LANDCOVER.min_zoom,
+        maxzoom: LANDCOVER.max_zoom,
+      },
       tiles: [state.landcoverTileUrl],
     },
     {
       id: AREA_SOURCE_ID.hillshade,
       spec: {
         type: "raster-dem",
-        tileSize: 256,
+        tileSize: GSI.terrain.tile_size_px,
         maxzoom: GSI.terrain.max_zoom,
         // backendが配信元の独自エンコードをTerrain-RGBへ移して返す。係数へ強調倍率を
         // 掛けるためcustomにする。

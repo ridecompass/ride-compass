@@ -31,7 +31,7 @@ LEGAL_STRIPE_DESCRIPTION = "自転車がいつも通れない道です。ルー�
 #: 同じ凡例の、規制の種類の行の説明。行の名前は種類の宣言が持ち、説明は種類を描く絵（縞・一方通行の帯・曲がる所の標識）ごとに持つ。
 REGULATION_STRIPE_DESCRIPTION = "自転車が通れない道です。ルートは通りません（時間を決めた規制は、その時間に通る見込みのとき）。"
 ONE_WAY_BAND_DESCRIPTION = "山形の向きにだけ走れます。ルートは逆向きに走りません（時間を決めた規制は、その時間に通る見込みのとき）。"
-TURN_SIGN_DESCRIPTION = "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません（標識は地図を寄せたときに出ます）。"
+TURN_SIGN_DESCRIPTION = "交差点の手前の標識の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません（標識は地図を寄せたときに出ます）。"
 
 #: 規制の種類を地図に描く絵。区間の規制は、向きを持つ種類は一方通行の帯（`band`）、ほかは通れない道の縞（`stripe`）。曲がる所は
 #: 標識か印（`turn`）、区間の終わり（一時停止）は印（`stop`）。
@@ -52,8 +52,8 @@ REGULATION_REFERENCE_NOTICE = "警察の台帳（JARTIC）の写しで、参考�
 #: 参考の層の凡例の、種類を描く絵（縞・帯・一時停止の印・曲がる所の印）ごとの説明。時間を決めた規制も時刻によらず描く。
 REGULATION_REFERENCE_STRIPE_DESCRIPTION = "台帳で自転車が通れない道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。"
 REGULATION_REFERENCE_BAND_DESCRIPTION = "台帳で、山形の向きにだけ走れる道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。"
-REGULATION_REFERENCE_STOP_DESCRIPTION = "台帳で自転車も一時停止する所です（塗った丸の印。地図を寄せたときに出ます）。"
-REGULATION_REFERENCE_TURN_DESCRIPTION = "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です（白抜きの丸の印。地図を寄せたときに出ます）。"
+REGULATION_REFERENCE_STOP_DESCRIPTION = "台帳で自転車も一時停止する所です（印は地図を寄せたときに出ます）。"
+REGULATION_REFERENCE_TURN_DESCRIPTION = "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です（印は地図を寄せたときに出ます）。"
 
 _DATA_SOURCES = {layer_id: spec.data_source for layer_id, spec in MAP_LAYERS}
 

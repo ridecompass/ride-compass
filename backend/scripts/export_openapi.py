@@ -139,12 +139,19 @@ from app.domain.display_palette import (
     resolved_display_axes,
 )
 from app.api.routers.gsi_tile import TERRAIN_TILE_URL
-from app.domain.gsi_tiles import RELIEF_ATTRIBUTION, RELIEF_MAX_ZOOM, RELIEF_TILE_URL, TERRAIN_MAX_ZOOM
+from app.domain.gsi_tiles import (
+    GSI_TILE_SIZE_PX,
+    RELIEF_ATTRIBUTION,
+    RELIEF_MAX_ZOOM,
+    RELIEF_TILE_URL,
+    TERRAIN_MAX_ZOOM,
+)
 from app.domain.terrain_rgb import TERRAIN_RGB_BASE_M, TERRAIN_RGB_UNIT_M
 from app.domain.landcover import (
     LANDCOVER_CLASSES,
     LANDCOVER_TILE_MAX_ZOOM,
     LANDCOVER_TILE_MIN_ZOOM,
+    LANDCOVER_TILE_SIZE_PX,
 )
 from app.infrastructure.cache_identity import LANDCOVER_TILE_VERSION
 from app.domain.jma_tile_specs import JMA_ELEMENTS, JMA_RASTER_TILE_SIZE_PX, JMA_TILE_MIN_ZOOM, effective_max_zoom
@@ -351,29 +358,33 @@ def main() -> None:
             # 画面が点からタイル座標を求めるときに緯度を挟む限界（`domain/region.py`と同じ式を使う）。
             "max_mercator_latitude": MAX_MERCATOR_LATITUDE,
             # 国土地理院タイル（色別標高図・標高）。配信元が実データを持つ範囲・画面が
-            # 要求するURL（色別標高図は配信元の住所、標高はbackendの口）・出典表記・標高の読み戻し係数は、すべてbackendが正本を持つ
+            # 要求するURL（色別標高図は配信元の住所、標高はbackendの口）・タイルの一辺の画素数・出典表記・標高の読み戻し係数は、すべてbackendが正本を持つ
             # （domain/gsi_tiles.py・domain/terrain_rgb.py）。**画面はこれを写さない**。
             "gsi": {
                 "relief": {
                     "tile_url": RELIEF_TILE_URL,
                     "max_zoom": RELIEF_MAX_ZOOM,
+                    "tile_size_px": GSI_TILE_SIZE_PX,
                     "attribution": RELIEF_ATTRIBUTION,
                 },
                 "terrain": {
                     "tile_url": TERRAIN_TILE_URL,
                     "max_zoom": TERRAIN_MAX_ZOOM,
+                    # 陰影の口は、元の標高タイルを同じ一辺のまま Terrain-RGB へ移して返す。
+                    "tile_size_px": GSI_TILE_SIZE_PX,
                     # 標高(m) = base + (R*65536 + G*256 + B) * unit。画面は係数を持たず、
                     # この2つから組み立てる。
                     "rgb_unit_m": TERRAIN_RGB_UNIT_M,
                     "rgb_base_m": TERRAIN_RGB_BASE_M,
                 },
             },
-            # 土地被覆ラスタタイル。ズーム範囲は元データの分解能と読み取り量から
+            # 土地被覆ラスタタイル。ズーム範囲は元データの分解能と読み取り量から、タイルの一辺の画素数とともに
             # backendが決める（domain/landcover.py）。
             "landcover": {
                 "tile_version": LANDCOVER_TILE_VERSION,
                 "min_zoom": LANDCOVER_TILE_MIN_ZOOM,
                 "max_zoom": LANDCOVER_TILE_MAX_ZOOM,
+                "tile_size_px": LANDCOVER_TILE_SIZE_PX,
             },
         },
     )

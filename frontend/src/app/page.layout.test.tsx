@@ -103,7 +103,6 @@ describe("画面の枠", () => {
     const { user } = renderHome();
     await showRoadSurface(user);
     act(() => mapOnScreen().emit("idle"));
-    // 待ちの印を出すまでの長さを、偽の時計で進める（実時間で待つと、この画面のテストはメモリを使い切る）。
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       fireEvent.click(screen.getByRole("button", { name: "地図に出す情報" }));

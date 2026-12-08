@@ -2,6 +2,7 @@
 // 画素の段は地図が取ったタイルから読んだもの（`jmaTileMasks.ts`）で、配信元へ取りに行き直さない。
 
 import { tileKey, type TileMask } from "@/features/map/layers/jmaTileMasks";
+import { MAPLIBRE_TILE_PX } from "@/lib/mapScale";
 
 export interface LngLatBounds {
   readonly west: number;
@@ -17,16 +18,16 @@ export interface HazardMarkPoint {
   readonly level: number;
 }
 
-/** 地図の倍率0での世界の一辺（画面のpx）。地図の倍率は512pxのタイルで数える。 */
-const WORLD_PX = 512;
-
 /** ズームの範囲と一辺（px）が`tile`の配信元のタイルを、倍率`zoom`の地図が取るズーム（範囲に収める）。512pxより小さいタイルは、
  * 倍率より大きいズームで取られる。 */
 export function jmaTileZoomAt(
   zoom: number,
   tile: { readonly minZoom: number; readonly maxZoom: number; readonly rasterSizePx: number },
 ): number {
-  return Math.max(tile.minZoom, Math.min(tile.maxZoom, Math.round(zoom + Math.log2(WORLD_PX / tile.rasterSizePx))));
+  return Math.max(
+    tile.minZoom,
+    Math.min(tile.maxZoom, Math.round(zoom + Math.log2(MAPLIBRE_TILE_PX / tile.rasterSizePx))),
+  );
 }
 
 /**
@@ -41,7 +42,7 @@ export function hazardMarkPoints(
   spacingPx: number,
   offsetPx: number,
 ): HazardMarkPoint[] {
-  const world = WORLD_PX * 2 ** zoom;
+  const world = MAPLIBRE_TILE_PX * 2 ** zoom;
   const n = 2 ** z;
   const x0 = lngToX(bounds.west) * world;
   const x1 = lngToX(bounds.east) * world;
