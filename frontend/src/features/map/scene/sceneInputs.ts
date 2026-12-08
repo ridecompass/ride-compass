@@ -123,7 +123,7 @@ function routeStateFrom(props: SceneWiringProps): RouteState {
     })),
     selectedRouteId: props.selectedRouteId,
     segments: routeStretches(segments).flatMap(({ segment, startKm, endKm }, index) => {
-      // 地物の属性は、区間の番号と線を塗る値（色分けのモードの式と凡例の絞り込みが読む値）だけ。押した区間の中身は、
+      // 地物の属性は、区間の番号と線を塗る値（色分けのモードの式が読む値）だけ。押した区間の中身は、
       // 選んでいる候補の同じ番号の区間から引く（`docs/architecture/data-model.md`の、押したときにしか使わない詳しさは載せない決まり）。
       const properties = {
         [ROUTE_SEGMENT_INDEX_PROPERTY]: index,

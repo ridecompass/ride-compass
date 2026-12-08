@@ -30,6 +30,12 @@ export function lensTileUrlOf(
   return lensTileUrl(lens.lensId, query);
 }
 
+/** コマの印`frame`の変化を少し待ってから返す。一覧が届く前（undefined）から初めて印が決まったときは待たない。 */
+function useDebouncedFrame(frame: string | null | undefined): string | null | undefined {
+  const debounced = useDebouncedValue(frame, MAP_FETCH_DEBOUNCE_MS);
+  return debounced === undefined ? frame : debounced;
+}
+
 /** 塗っているレンズ`lens`（塗っていなければundefined）のタイルのURL（`lensTileUrlOf`）。条件と利用者の値は、続けて変えても
  * 変えるたびに見えている全部のタイルを取り直さないよう、少し待ってから載せる（利用者の値は中身で比べる——送る形は描くたびに作り直される）。 */
 export function useLensTileUrl(
@@ -38,8 +44,8 @@ export function useLensTileUrl(
   preference: CostPreference,
   totalLensId: string | null,
 ): string | null | undefined {
-  const frame = useDebouncedValue(conditions.lensFrame, MAP_FETCH_DEBOUNCE_MS);
-  const roadSurfaceFrame = useDebouncedValue(conditions.roadSurfaceFrame, MAP_FETCH_DEBOUNCE_MS);
+  const frame = useDebouncedFrame(conditions.lensFrame);
+  const roadSurfaceFrame = useDebouncedFrame(conditions.roadSurfaceFrame);
   const speedKmh = useDebouncedValue(conditions.speedKmh, MAP_FETCH_DEBOUNCE_MS);
   const preferenceKey = useDebouncedValue(JSON.stringify(preference), MAP_FETCH_DEBOUNCE_MS);
   return useMemo(

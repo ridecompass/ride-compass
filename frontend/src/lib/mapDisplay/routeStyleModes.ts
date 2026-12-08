@@ -1,5 +1,5 @@
 // ルートの線の色分けのモード（レンズ）。値はルートを作ったときに計算済みの区間（segments）が持ち、切り替えは
-// MapLibreの色の式・絞り込みの式を差し替えるだけ。モードは費用の軸の一覧（`features/map/costLens.ts: costRouteStyleModes`）から作る。
+// MapLibreの色の式を差し替えるだけ。モードは費用の軸の一覧（`features/map/costLens.ts: costRouteStyleModes`）から作る。
 
 import palette from "@/types/generated/palette.json";
 import type { LegendEntry } from "./legendFilter";
@@ -35,19 +35,15 @@ export function buildRangeSteppedMode(options: {
   const bands = valueBands(paint);
   const value: unknown[] = ["to-number", valueExpression];
   const noData: unknown[] = ["==", valueExpression, null];
-  const hasData: unknown[] = ["!=", valueExpression, null];
 
   const colorExpression: unknown[] = ["case", noData, NO_DATA_LEGEND_BAND.color];
   bands.forEach((band, i) => colorExpression.push(bandCondition(bands, i, value), band.color));
   colorExpression.push(NO_DATA_LEGEND_BAND.color);
 
-  const legendEntries: LegendEntry[] = bands.map(({ key, label: bandLabel, color }, i) => ({
-    key,
-    label: bandLabel,
-    color,
-    filter: ["all", hasData, bandCondition(bands, i, value)],
-  }));
-  legendEntries.push({ ...NO_DATA_LEGEND_BAND, filter: noData });
+  const legendEntries: LegendEntry[] = [
+    ...bands.map(({ key, label: bandLabel, color }) => ({ key, label: bandLabel, color })),
+    NO_DATA_LEGEND_BAND,
+  ];
 
   return { id, legend: legendEntries, colorExpression, noDataExpression: noData };
 }
