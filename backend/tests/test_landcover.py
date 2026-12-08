@@ -19,6 +19,7 @@ from sqlalchemy import text
 from app.batch.derive_landcover import class_percentages_sql
 from app.domain import landcover
 from app.domain.tuning import LANDCOVER_MIN_VALID_PIXELS_ID
+from app.infrastructure.source_models import LULC_CLASS_PIXELS
 from tests.tuning_fixture import TUNING
 
 #: 割合を出す有効な画素の下限（テストの較正値）。
@@ -33,12 +34,12 @@ on_postgis = pytest.mark.asyncio(loop_scope="module")
 NO_DATA = 0
 CLOUDS = 10
 
-CLASS_VALUES = [value for _, value in landcover.PERCENT_CLASSES]
+CLASS_VALUES = list(LULC_CLASS_PIXELS.values())
 FIRST, SECOND = CLASS_VALUES[0], CLASS_VALUES[1]
 
 
 def field_of(value: int) -> str:
-    return next(cls.percent_field for cls in landcover.LANDCOVER_CLASSES if cls.value == value)
+    return next(field for field, pixel in LULC_CLASS_PIXELS.items() if pixel == value)
 
 
 async def percentages(session, counts: list[tuple[int, int, int, int]]) -> list[dict]:
@@ -98,22 +99,20 @@ async def test_every_class_in_the_declaration_is_counted_and_the_row_fits_the_mo
     )
 
     for cls in landcover.LANDCOVER_CLASSES:
-        assert getattr(percentages_row, cls.percent_field) == pytest.approx(100.0 * counts.get(cls.value, 0) / total)
+        assert getattr(percentages_row, cls.percent_field) == pytest.approx(100.0 * counts.get(LULC_CLASS_PIXELS[cls.percent_field], 0) / total)
 
 
-def _class(value=1, field="a_percent", label="甲", color="#000001", description="d") -> landcover.LandcoverClass:
-    return landcover.LandcoverClass(value, field, label, color, description)
+def _class(field="a_percent", label="甲", color="#000001", description="d") -> landcover.LandcoverClass:
+    return landcover.LandcoverClass(field, label, color, description)
 
 
 @pytest.mark.parametrize(
     "classes",
     [
-        pytest.param((_class(), _class(field="b_percent", label="乙", color="#000002")), id="画素値が重なる"),
-        pytest.param((_class(), _class(value=2, label="乙", color="#000002")), id="割合列が重なる"),
-        pytest.param((_class(), _class(value=2, field="b_percent", color="#000002")), id="表示名が重なる"),
-        pytest.param((_class(), _class(value=2, field="b_percent", label="乙")), id="色が重なる"),
+        pytest.param((_class(), _class(label="乙", color="#000002")), id="割合列が重なる"),
+        pytest.param((_class(), _class(field="b_percent", color="#000002")), id="表示名が重なる"),
+        pytest.param((_class(), _class(field="b_percent", label="乙")), id="色が重なる"),
         pytest.param((_class(field="a"),), id="割合列が接尾辞で終わらない"),
-        pytest.param((_class(value=CLOUDS),), id="どのクラスでもない画素値"),
         pytest.param((_class(description=" "),), id="説明が空"),
     ],
 )

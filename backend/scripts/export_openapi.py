@@ -573,13 +573,12 @@ def main() -> None:
             "msm_seconds": MSM_UPDATE_INTERVAL_SECONDS,
         },
     )
-    # 土地被覆のクラス（画素値・割合列・表示名・色）。地図タイルの塗りと同じレジストリから
+    # 土地被覆のクラス（割合列・表示名・色）。地図タイルの塗りと同じレジストリから
     # 書き出し、frontendの凡例・道の窓の表示名がこれを読む。
     _write_json(
         LANDCOVER_CLASSES_PATH,
         [
             {
-                "value": cls.value,
                 "percent_field": cls.percent_field,
                 "label": cls.label,
                 "color": cls.color,

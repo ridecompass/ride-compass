@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.model_settings import ModelSettings
+from app.infrastructure.source_models import LULC_CLASS_PIXELS
 
 # 土地被覆ラスタタイル。同じ配色のまま、元のGeoTIFFを別の年次・別の版へ差し替えたときと、
 # ラスタの読み方・描き方（`landcover_raster.py`）を変えたときに上げる（画素が変わるのに
@@ -59,7 +60,7 @@ def cache_identity(revision: str, *shape_sources: object) -> str:
     return f"{revision}-{shape_digest(*shape_sources)}"
 
 
-#: 土地被覆ラスタタイルのURLへ入る世代（配色・クラス構成と手書きリビジョンから決まる）。
+#: 土地被覆ラスタタイルのURLへ入る世代（配色・クラス構成・画素値との対応と手書きリビジョンから決まる）。
 #:
 #: **どのラスタを開いているかはここへ入れられない**。この値は生成物
 #: （`region-tile-config.json`）を通してフロントのURLへ焼き込まれ、生成はビルド機で行う
@@ -67,7 +68,7 @@ def cache_identity(revision: str, *shape_sources: object) -> str:
 #: 生成物がビルド機の置き場で決まり、本番の実際の構成とずれる。**実際に開けている**ラスタ
 #: 構成への追随はサーバー側のディスクの鍵（`region_tile_cache.py: landcover_generation`）で行い、
 #: ブラウザ側は`cache_policy.py`が`immutable`を付けないことで再検証できるようにしてある。
-LANDCOVER_TILE_VERSION = cache_identity(LANDCOVER_REVISION, LANDCOVER_CLASSES)
+LANDCOVER_TILE_VERSION = cache_identity(LANDCOVER_REVISION, LANDCOVER_CLASSES, LULC_CLASS_PIXELS)
 
 
 def raster_set_fingerprint(raster_paths: list[str]) -> str:

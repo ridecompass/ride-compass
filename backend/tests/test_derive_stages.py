@@ -23,14 +23,13 @@ from app.domain.gsi_tiles import PRODUCT_PRIORITY
 from app.batch.ingest import SourceRecord
 from app.batch.source_adapters.osm_pbf import relation_payload
 from app.batch.source_adapters.raster_wkb import tile_raster_wkb
-from app.domain.landcover import PERCENT_CLASSES
 from app.domain.region import BoundingBox
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, RoadClassDefinitions
 from app.domain.tuning import LANDCOVER_RING_OUTER_ID
 from app.infrastructure import derived_data_meta, road_network_store
 from app.infrastructure.orm_base import derived_tables
 from app.infrastructure.road_class_repository import replace_road_class_rows
-from app.infrastructure.source_models import REGULATION_KIND_CODES, Source
+from app.infrastructure.source_models import LULC_CLASS_PIXELS, REGULATION_KIND_CODES, Source
 from tests.conftest import (
     empty_ingested_tables,
     override_tuning,
@@ -115,7 +114,7 @@ def _store_elevations() -> None:
 async def _ingest_landcover(conn: asyncpg.Connection) -> int:
     return await ingest_records("lulc", [tile_record(
         "tile", LULC_ZOOM, LULC_X, LULC_Y,
-        tile_raster_wkb(bytes([PERCENT_CLASSES[0][1]]) * LULC_SIZE ** 2, zoom=LULC_ZOOM, x=LULC_X, y=LULC_Y,
+        tile_raster_wkb(bytes([next(iter(LULC_CLASS_PIXELS.values()))]) * LULC_SIZE ** 2, zoom=LULC_ZOOM, x=LULC_X, y=LULC_Y,
                         width=LULC_SIZE, height=LULC_SIZE, nodata=0),
         {"z": LULC_ZOOM, "x": LULC_X, "y": LULC_Y, "width": LULC_SIZE})], conn=conn)
 

@@ -15,33 +15,17 @@ from pydantic import Field, create_model
 
 from app.domain.strict_model import StrictModel
 
-# 画素値とクラスの対応は配布元が決めたもの。出典は配布元のSTACの各ラスタの`file:values`
-# （https://api.impactobservatory.com/stac-aws/collections/io-10m-annual-lulc/items）。
-_LULC_WATER = 1
-_LULC_TREES = 2
-_LULC_FLOODED_VEG = 4
-_LULC_CROPS = 5
-_LULC_BUILT = 7
-_LULC_BARE = 8
-_LULC_SNOW_ICE = 9
-_LULC_CLOUDS = 10
-_LULC_RANGELAND = 11
-
-# No Data(0)・Clouds(10)は分母（有効画素数）から除外する。
-_LULC_INVALID_VALUES = frozenset({0, _LULC_CLOUDS})
-
 @dataclass(frozen=True)
 class LandcoverClass:
     """土地被覆1クラスの表示上の定義。
 
-    ラスタの画素値・`LandcoverPercentages`の割合列・表示名・色を1組で持つ。地図タイルの
+    `LandcoverPercentages`の割合列・表示名・色を1組で持つ（配布の画素値との対応は取り込む側の
+    `infrastructure/source_models.py: LULC_CLASS_PIXELS`が持つ）。地図タイルの
     塗り（`infrastructure/landcover_raster.py`）も、凡例と道の窓の表示名
     （frontendへは`scripts/export_openapi.py`が`landcover-classes.json`として書き出す）も、
     このレジストリだけを見る。
     """
 
-    #: ラスタの画素値。
-    value: int
     #: `LandcoverPercentages`の対応する割合列の名前。
     percent_field: str
     label: str
@@ -59,44 +43,44 @@ class LandcoverClass:
     painted: bool = True
 
 
-#: 表示順。割合の大きくなりやすいクラスから並べ、同率のときの並びもこれで決まる。
-#: `_LULC_INVALID_VALUES`（No Data・Clouds）は表示対象を持たないため含まない。
+#: 表示順。割合の大きくなりやすいクラスから並べ、同率のときの並びもこれで決まる。どのクラスでもない画素（No Data・Clouds）は
+#: 表示対象を持たないため含まない。
 LANDCOVER_CLASSES: tuple[LandcoverClass, ...] = (
     # 建物は塗らない。既定の現在地（都心）では画素の85〜95%がこのクラスで、塗ると画面
     # 全体が単色で覆われ基礎地図が濁るだけになる（関東本土全体では中央値3%で、都心だけが
     # 極端に偏る）。建物があることは基礎地図から分かる。塗らなくても色は配り、他のクラスの色と並べたときに
     # 「地」として読ませるため無彩色にする。
     LandcoverClass(
-        _LULC_BUILT, "built_percent", "建物", "#9AA0A6",
+        "built_percent", "建物", "#9AA0A6",
         "建物・大きな道路や線路・駐車場など、人が作った固い地面。",
         painted=False,
     ),
     LandcoverClass(
-        _LULC_TREES, "trees_percent", "樹木", "#4C8C4A",
+        "trees_percent", "樹木", "#4C8C4A",
         "背の高い木がまとまって茂る所[森林・林など]。",
     ),
     LandcoverClass(
-        _LULC_CROPS, "crops_percent", "農地", "#E0C066",
+        "crops_percent", "農地", "#E0C066",
         "人が植えた作物の畑[木の高さにならないもの。休耕地を含む]。",
     ),
     LandcoverClass(
-        _LULC_RANGELAND, "rangeland_percent", "草地", "#C3B78F",
+        "rangeland_percent", "草地", "#C3B78F",
         "高い木がほとんど無く、草に覆われた開けた所。",
     ),
     LandcoverClass(
-        _LULC_WATER, "water_percent", "水面", "#4A7FB5",
+        "water_percent", "水面", "#4A7FB5",
         "一年の大半に水がある所[川・湖・海など]。",
     ),
     LandcoverClass(
-        _LULC_FLOODED_VEG, "flooded_veg_percent", "湿地", "#7FB99B",
+        "flooded_veg_percent", "湿地", "#7FB99B",
         "一年の大半、植物と水が混じっている所[冠水した草地など]。",
     ),
     LandcoverClass(
-        _LULC_BARE, "bare_percent", "裸地", "#C4B4A3",
+        "bare_percent", "裸地", "#C4B4A3",
         "一年を通して植物がほとんど無い岩や土・砂の所[河川敷・造成地など]。",
     ),
     LandcoverClass(
-        _LULC_SNOW_ICE, "snow_ice_percent", "雪氷", "#D8E6F0",
+        "snow_ice_percent", "雪氷", "#D8E6F0",
         "一年中、雪か氷に覆われた所。",
     ),
 )
@@ -104,12 +88,12 @@ LANDCOVER_CLASSES: tuple[LandcoverClass, ...] = (
 
 
 def check_landcover_classes(classes: Sequence[LandcoverClass]) -> None:
-    """クラスの宣言が、画素・割合列・凡例のどこで読んでも1つのクラスに決まらなければ断る。
+    """クラスの宣言が、割合列・凡例のどこで読んでも1つのクラスに決まらなければ断る。
 
-    画素値が重なると1つの画素が2クラスに数えられ、割合列の名前が重なると材料の列がぶつかる。表示名・色が重なると
+    割合列の名前が重なると材料の列がぶつかる。表示名・色が重なると
     凡例と道の窓で見分けられない。割合列の名前は材料の列の名前を導く接尾辞で終わる。凡例の行は（i）から説明を開く。
     """
-    for attribute in ("value", "percent_field", "label", "color"):
+    for attribute in ("percent_field", "label", "color"):
         values = [getattr(cls, attribute) for cls in classes]
         if len(set(values)) != len(values):
             raise ValueError(f"土地被覆のクラスの{attribute}が重なる")
@@ -117,18 +101,12 @@ def check_landcover_classes(classes: Sequence[LandcoverClass]) -> None:
         raise ValueError("土地被覆の割合列の名前が`_percent`で終わらない")
     if not all(cls.description.strip() for cls in classes):
         raise ValueError("土地被覆のクラスに、凡例の行が開く説明が無い")
-    if {cls.value for cls in classes} & _LULC_INVALID_VALUES:
-        raise ValueError("土地被覆のクラスが、どのクラスでもない画素値（No Data・Clouds）を持つ")
 
 
 check_landcover_classes(LANDCOVER_CLASSES)
 
-#: (割合列の名前, クラス値)。割合を出す対象は`LANDCOVER_CLASSES`が決め、ここはそれを
-#: SQLの列順（クラス値の昇順）へ並べ替えただけのもの。並びを表示順から切り離すのは、
-#: 表示順を変えただけで焼き込み済みの列順が動かないようにするため。
-PERCENT_CLASSES: tuple[tuple[str, int], ...] = tuple(
-    sorted(((cls.percent_field, cls.value) for cls in LANDCOVER_CLASSES), key=lambda pair: pair[1])
-)
+#: 割合列の名前（名前の順）。
+PERCENT_FIELDS: tuple[str, ...] = tuple(sorted(cls.percent_field for cls in LANDCOVER_CLASSES))
 
 
 def landcover_key(percent_field: str) -> str:
@@ -139,7 +117,7 @@ def landcover_key(percent_field: str) -> str:
 #: 材料の割合列（`lc_*`）と1対1のモデル。**クラスの宣言から作る**
 #: ——手で並べると、宣言したクラスに対応する項目が無いまま集計だけが走り、その列の
 #: 割合がどこへも入らない（SQLは列を吐き、読む側はその名前を知らない）。
-_PERCENT_FIELDS: dict[str, Any] = {name: (float, ...) for name, _ in PERCENT_CLASSES}
+_PERCENT_FIELDS: dict[str, Any] = {name: (float, ...) for name in PERCENT_FIELDS}
 
 LandcoverPercentages = create_model(
     "LandcoverPercentages",
@@ -161,7 +139,3 @@ LANDCOVER_TILE_MAX_ZOOM = 14
 LANDCOVER_TILE_SIZE_PX = 256
 LandcoverTileZoom = Annotated[int, Field(ge=LANDCOVER_TILE_MIN_ZOOM, le=LANDCOVER_TILE_MAX_ZOOM)]
 
-
-def valid_pixel_sql(cls: str) -> str:
-    """画素値の式`cls`の画素が、割合の分母（有効画素数）に入るかのSQL式。"""
-    return f"{cls} NOT IN ({", ".join(str(v) for v in sorted(_LULC_INVALID_VALUES))})"

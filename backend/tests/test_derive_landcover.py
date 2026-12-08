@@ -14,12 +14,10 @@ import pytest_asyncio
 
 from app.batch import derive_landcover, derive_topology
 from app.batch.source_adapters.raster_wkb import tile_raster_wkb
-from app.domain.landcover import (
-    PERCENT_CLASSES,
-    landcover_key,
-)
+from app.domain.landcover import landcover_key
 from app.domain.region import WEB_MERCATOR_HALF_M, tile_bounds_3857, tile_bounds_lonlat
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
+from app.infrastructure.source_models import LULC_CLASS_PIXELS
 from tests.source_ingest import ingest_records, stage_tuning, tile_record, way_record
 
 # moduleスコープのroad_graph_engine（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
@@ -95,7 +93,7 @@ def _ring_raster(inside: int, ring: int, outside: int, inner_m: float, outer_m: 
 async def prepared_conn(derive_conn):
     """道1本（と輪を閉じる道）とタイル1枚を取り込み、区間まで作った状態。"""
     await ingest_records("osm_way", [way_record(WAY_ID, ROAD, [1, 2]), way_record(*RETURN)], conn=derive_conn)
-    await _ingest_tile(derive_conn, _raster(PERCENT_CLASSES[0][1]))
+    await _ingest_tile(derive_conn, _raster(next(iter(LULC_CLASS_PIXELS.values()))))
     await derive_topology.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
     return derive_conn
 
@@ -103,13 +101,13 @@ async def prepared_conn(derive_conn):
 @pytest_asyncio.fixture(loop_scope="module")
 async def landcover_conn(prepared_conn):
     """テストごとにタイルを1クラス一色へ戻す。画素を変えて取り込み直すテストがあるため。"""
-    await _ingest_tile(prepared_conn, _raster(PERCENT_CLASSES[0][1]))
+    await _ingest_tile(prepared_conn, _raster(next(iter(LULC_CLASS_PIXELS.values()))))
     return prepared_conn
 
 
 async def test_rerun_on_pixels_left_out_keeps_no_share_on_segments(landcover_conn):
     """画素が欠測になって流し直すと、区間は割合を持たない（有効画素が足りない）。"""
-    first = landcover_key(PERCENT_CLASSES[0][0])
+    first = landcover_key(next(iter(LULC_CLASS_PIXELS)))
 
     async def shares() -> list[float | None]:
         """区間ごとの、塗ったクラスの割合。"""
@@ -135,7 +133,7 @@ _RINGS = [_DEFAULT_RING, stage_tuning("landcover", ring_inner_m=30.0, ring_outer
 async def test_only_pixels_in_the_band_around_the_road_are_counted(landcover_conn, band):
     """数えるのは中心線から渡した帯の内径〜外径の画素だけ。路面そのもの（内径より内側）と、
     外径より外側の画素は、区間の割合に入らない。"""
-    classes = PERCENT_CLASSES[:3]
+    classes = list(LULC_CLASS_PIXELS.items())[:3]
     await _ingest_tile(landcover_conn, _ring_raster(*(value for _, value in classes),
                                                     inner_m=band["ring_inner_m"], outer_m=band["ring_outer_m"]))
     inside, ring, outside = (landcover_key(name) for name, _ in classes)

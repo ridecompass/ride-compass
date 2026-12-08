@@ -49,7 +49,7 @@
     }
   },
   "landcover": {
-    "tile_version": "2-e30a2b1df328",
+    "tile_version": "2-a41c4e79c9b7",
     "min_zoom": 6,
     "max_zoom": 14,
     "tile_size_px": 256
