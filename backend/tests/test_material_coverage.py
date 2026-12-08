@@ -12,9 +12,11 @@
 
 from datetime import datetime, timezone
 
+import numpy as np
 import pytest
 
 from app.batch import derive_topology
+from app.domain.material_coverage_spec import NetworkMaterialCoverageSpec
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.infrastructure.material_coverage import (
     MATERIAL_COVERAGE_SPECS,
@@ -79,7 +81,7 @@ def test_build_report_returns_none_ratio_when_population_is_empty():
 @pytest.mark.asyncio(loop_scope="module")
 async def test_the_report_counts_missing_values_per_population(road_graph_session, road_network_root):
     # 三角の輪をつくる道3本（路面のタグは1本だけ）を取り込んで区間へ切る。道路網の配列は区間4本で、標高は1本だけが持つ
-    # （その区間だけが勾配を持つ）。
+    # （その区間だけが勾配を持つ）。本番の配列と同じく、配列を作るときに求める材料の列を全部持つ。
     await ingest_records("osm_way", [
         zigzag_way_record(way_id, nodes, tags)
         for way_id, nodes, tags in ((1, [10, 11], {"surface": "asphalt"}), (2, [11, 12], {}), (3, [12, 10], {}))])
@@ -87,7 +89,9 @@ async def test_the_report_counts_missing_values_per_population(road_graph_sessio
         await derive_topology.derive(conn, road_classes=EMPTY_ROAD_CLASSES)
     serve_road_network(road_network_root, road_network(
         {1: (35.0, 139.0), 2: (35.0, 139.001), 3: (35.0, 139.002)},
-        {(1, 0): (1, 2), (1, 1): (2, 3), (2, 0): (1, 2), (3, 0): (2, 3)}, elevation_of={(1, 0): (0.0, 1.0)}))
+        {(1, 0): (1, 2), (1, 1): (2, 3), (2, 0): (1, 2), (3, 0): (2, 3)}, elevation_of={(1, 0): (0.0, 1.0)},
+        numeric={material_id: lambda rows: np.full(len(rows.way), np.nan) for material_id, spec in MATERIAL_COVERAGE_SPECS.items()
+                 if isinstance(spec, NetworkMaterialCoverageSpec)}))
 
     report = await MaterialCoverageService(MaterialCoverageQuery(road_graph_session)).get_material_coverage()
     by_id = {e.material_id: e for e in report.materials}

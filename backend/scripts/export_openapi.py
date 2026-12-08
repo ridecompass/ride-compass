@@ -35,7 +35,7 @@ from app.domain.route_request import (
 )
 from app.api.routers.debug_admin import LogLevelName
 from app.api.routers.derived_database import DERIVED_DATABASE_PATH
-from app.infrastructure.source_models import SOURCE_RUN_STATUS_LABELS
+from app.infrastructure.source_models import REGULATION_KIND_CODES, SOURCE_RUN_STATUS_LABELS
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import LENS_LAYER_NAME
 from app.services.region_service import ROAD_TILE_LAYERS
@@ -66,7 +66,7 @@ from app.domain.road_classes import NO_DATA_VALUE
 from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.legal_rules import TURN_PROHIBITED_RULES
 from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
-from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY, REFERENCE_TEXT_PROPERTY, REGULATION_REFERENCE_KINDS
+from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY, REFERENCE_TEXT_PROPERTY
 from app.domain.turn_signs import TURN_SIGN_BEARING_PROPERTY, TURN_SIGN_PROPERTY, TURN_SIGN_VALUES
 from app.domain.map_display import (
     ALWAYS_SHOWN_ATTRIBUTIONS,
@@ -545,10 +545,11 @@ def main() -> None:
                                              "band": REGULATION_REFERENCE_BAND_DESCRIPTION,
                                              "stop": REGULATION_REFERENCE_STOP_DESCRIPTION,
                                              "turn": REGULATION_REFERENCE_TURN_DESCRIPTION},
-                        # 種類の値はタイルが焼く種類の名前。時間を決めた規制も時刻によらず描くので、どの種類も最初から出す。
+                        # 種類の値はタイルが焼く種類の名前で、JARTIC から取り込む種類を並べる。時間を決めた規制も時刻によらず描くので、
+                        # どの種類も最初から出す。
                         "kinds": {kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind], "initiallyShown": True,
                                                "values": [kind.value]}
-                                  for kind, spec in REGULATION_SPECS.items() if kind in REGULATION_REFERENCE_KINDS},
+                                  for kind, spec in REGULATION_SPECS.items() if kind in REGULATION_KIND_CODES.values()},
                     },
                 },
             },

@@ -44,15 +44,6 @@ FROM src s LEFT JOIN best b ON b.id = s.id
 #: 引き当てる側が期待する形（`id`・`tags`）へ生データを写す。
 _SOURCE_WAYS = f"SELECT osm_way_id AS id, tags FROM {WAYS_SOURCE_SQL} w"
 
-#: 上下線の片側の道（`way_directions.divided`）と、相方を引くのに要る値（`domain/divided_carriageway.py`の部品が読む列）。
-#: 上下線の片側の通行方向はタグの通行方向なので、上下線の判定と同じ向きで相方を見る。
-DIVIDED_WAYS_SQL = f"""
-SELECT w.osm_way_id, w.geom, x.direction, w.highway, {dc.facts_sql("w", "x.direction")}
-FROM way_directions x
-JOIN {WAYS_SOURCE_SQL} w ON w.osm_way_id = x.osm_way_id
-WHERE x.divided
-"""
-
 #: 道ごとのタグの通行方向と、上下線の判定に要るものを1つの表へまとめ、索引を張る。相方探しは自分自身を何度も引くため、
 #: `source_features`の全ソースが載る親表を毎回たどらせない。
 _WAY_FACTS = f"""

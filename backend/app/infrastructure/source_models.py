@@ -439,7 +439,7 @@ ISJ_BLOCKS_SOURCE_SQL = (
 
 #: 交通規制の共通規制種別コード（配布元の説明書「拡張版標準フォーマット k_2.1」の共通コード表）→ 区間へ当てて時刻で効き方を決める
 #: 規制の種類。4・5・8 は通行止め（配布の「県別規制種別名称」では、4 は通行禁止、5 は大型自動車等通行止め・車両通行止め、8 は
-#: 歩行者等通行止めの名前で出る）。7 は踏切道の車両通行禁止、12 は指定方向外進行禁止、61 は徐行しなければならない場所、63 は一時停止。どれも、自転車が対象かは組ごとの対象車両で決まる。
+#: 歩行者等通行止めの名前で出る）。7 は踏切道の車両通行禁止、12 は指定方向外進行禁止、63 は一時停止。どれも、自転車が対象かは組ごとの対象車両で決まる。
 REGULATION_KIND_CODES: dict[str, RegulationKind] = {
     "1": RegulationKind.PEDESTRIAN_ROAD,
     "4": RegulationKind.TRAFFIC_CLOSURE,
@@ -448,7 +448,6 @@ REGULATION_KIND_CODES: dict[str, RegulationKind] = {
     "11": RegulationKind.ONE_WAY,
     "12": RegulationKind.TURN_PROHIBITION,
     "7": RegulationKind.RAILWAY_CROSSING_CLOSURE,
-    "61": RegulationKind.SLOW_PLACE,
     "63": RegulationKind.STOP,
 }
 #: 交通規制の点・線・面コード → 配布の形。
