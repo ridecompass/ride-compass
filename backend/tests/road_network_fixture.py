@@ -6,6 +6,7 @@
 """
 
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from dataclasses import dataclass
 from typing import Any
 
@@ -20,6 +21,7 @@ from app.domain.road_network_build import NetworkRegulations, build_road_network
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.traffic import highway_rank
 from app.domain.traffic_regulation import REGULATION_VOCABS
+from app.infrastructure import road_network_store
 
 
 @dataclass(frozen=True)
@@ -118,6 +120,21 @@ def road_network(
         steepest_min_interval_m=STEEPEST_MIN_INTERVAL_M,
     )
 
+
+
+async def pending_road_network(network: RoadNetwork) -> Path:
+    """組んだ`network`を、派生の作り直しと同じ口（`infrastructure/road_network_store.py: build_pending`）で、読み手がまだ拾わない
+    名前のディレクトリへ書く。"""
+
+    async def assemble(columns, ordered) -> RoadNetwork:
+        return network
+
+    return await road_network_store.build_pending(network.revision, assemble)
+
+
+async def place_road_network(network: RoadNetwork) -> None:
+    """組んだ`network`を書いて世代の名前にし（`infrastructure/road_network_store.py: publish`）、読み手に読ませる。"""
+    road_network_store.publish(await pending_road_network(network))
 
 class MemoryColumns:
     """道路網の列の書き先（`domain/road_network_build.py: NetworkColumns`）の、置き場のディスクの代わりにメモリへ置く代役。"""

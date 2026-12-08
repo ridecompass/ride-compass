@@ -31,7 +31,7 @@ from tests.weather_forecast import weather_forecast
 from app.infrastructure import road_network_store
 from app.services.graph_service import GraphService, SearchMemory
 from app.domain.road_network_build import NetworkRegulations
-from tests.road_network_fixture import road_network as build_road_network
+from tests.road_network_fixture import place_road_network, road_network as build_road_network
 
 #: 道の区分の条件と0次ハードフィルタが読む事実の列。
 HIGHWAY, TUNNEL = "highway", "has_tunnel"
@@ -182,21 +182,21 @@ class Weather:
 _REVISIONS = itertools.count(1)
 
 
-def serve_road_network(root: Path, network: RoadNetwork | None) -> None:
-    """道路網全体の配列を、本番と同じ置き場（`road_network_store.save`）へ新しい世代として置く。`root`は
+async def serve_road_network(root: Path, network: RoadNetwork | None) -> None:
+    """道路網全体の配列を、本番と同じ置き場へ新しい世代として置く（`place_road_network`）。`root`は
     `backend/tests/conftest.py: road_network_root`の置き場。`network`がNoneなら置き場を空にする（道路網が無い本番の状態）。"""
     if network is None:
         shutil.rmtree(root, ignore_errors=True)
     else:
-        road_network_store.save(replace(network, revision=next(_REVISIONS)))
+        await place_road_network(replace(network, revision=next(_REVISIONS)))
 
 
-def generator_for(
+async def generator_for(
     root: Path, network: RoadNetwork, wind: WeatherForecastSeries = CALM,
     *, assumed_speed_kmh: float = 20.0, road_avoidance: dict[str, AvoidanceLevel] | None = None,
 ):
     """道路網を全体の配列として置き場へ置き、本物の`GraphService`とエンジンの上に戦略層（`RouteGenerator`）を組む。"""
-    serve_road_network(root, network)
+    await serve_road_network(root, network)
     return assemble_route_generation_setup(
         GraphService(SearchMemory(), road_network_store.current()), Weather(wind),
         RequestedConditions(

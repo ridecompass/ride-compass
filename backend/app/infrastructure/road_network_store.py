@@ -19,9 +19,10 @@ import logging
 import os
 import re
 import shutil
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import fields
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,7 @@ import app.domain.place_cells
 import app.domain.road_network_build
 import app.domain.traffic_regulation
 import app.infrastructure.road_network_columns
+from app.domain.road_network_build import NetworkColumns
 from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
 from app.domain.geo import bearings_between, to_coordinate_units, to_degrees
 from app.domain.material_catalog import MATERIAL_CATALOG, material_array_columns
@@ -80,34 +82,24 @@ def _latest_directory() -> Path:
     return max(candidates, key=lambda candidate: candidate[0])[1]
 
 
-def save(network: RoadNetwork) -> Path:
-    """置き場を作って書き、同じ形で世代の古い置き場を消す。同じ世代の置き場が既にあれば書かずにそれを返す。"""
-    return placed(network.revision) or publish(write_pending(network))
-
-
 def placed(revision: int) -> Path | None:
     """今の形で`revision`の世代の置き場。無ければNone。"""
     target = ROOT / directory_name(revision)
     return target if target.exists() else None
 
 
-def write_pending(network: RoadNetwork) -> Path:
-    """読み手（`_latest_directory`）が拾わない名前で書き、そのディレクトリを返す。`publish`で世代の名前にする。"""
-    with _new_pending(network.revision) as temporary:
-        _write_network(temporary, network)
-    return temporary
-
-
-async def build_pending(repository: RoadGraphRepository, revision: int) -> Path:
-    """DBから組みながら（`infrastructure/road_network_assembly.py: build`）、読み手の拾わない名前のディレクトリへ書き、
-    そのディレクトリを返す。組む途中の列も置き場のファイルへ書く——道路網を丸ごとメモリに置かない。場所の順に並べ替える前の
-    列は、ディレクトリの中の作業用の置き場に書き、組み終えたら消す。"""
+async def build_pending(
+        revision: int, assemble: Callable[[NetworkColumns, NetworkColumns], Awaitable[RoadNetwork]]) -> Path:
+    """`revision`の世代の道路網を`assemble`（並べ替える前の列を書く置き場と、場所の順の列を書く置き場を受け取る）で
+    組みながら、読み手（`_latest_directory`）の拾わない名前のディレクトリへ書き、そのディレクトリを返す。`publish`で世代の
+    名前にする。組む途中の列も置き場のファイルへ書く——道路網を丸ごとメモリに置かない。場所の順に並べ替える前の列は、
+    ディレクトリの中の作業用の置き場に書き、組み終えたら消す。"""
     with _new_pending(revision) as temporary:
         work = temporary / _UNORDERED
         work.mkdir()
         columns, ordered = FileColumns(work), FileColumns(temporary)
         try:
-            _write_network(temporary, await road_network_assembly.build(repository, revision, columns, ordered))
+            _write_network(temporary, await assemble(columns, ordered))
         finally:
             columns.close()
             ordered.close()
@@ -152,7 +144,7 @@ def _read_manifest(directory: Path) -> dict[str, Any]:
 
 
 def publish(pending: Path) -> Path:
-    """`write_pending`が書いたものを世代の名前へ付け替え、同じ形で世代の古い置き場を消す。"""
+    """`build_pending`が書いたものを世代の名前へ付け替え、同じ形で世代の古い置き場を消す。"""
     revision = _read_manifest(pending)["revision"]
     target = ROOT / directory_name(revision)
     pending.rename(target)
@@ -238,7 +230,7 @@ async def ensure_current(session_factory: async_sessionmaker[AsyncSession]) -> P
         if target is not None:
             logger.info("道路網の置き場は作成済みです %s", target.name)
             return target
-        return publish(await build_pending(repository, revision))
+        return publish(await build_pending(revision, partial(road_network_assembly.build, repository, revision)))
 
 
 #: 署名には、配列の中身を決めるコードの全文を入れる——組み方を直したのに署名が変わらないと、直す前のコードで組んだ置き場を
@@ -257,5 +249,5 @@ NETWORK_SHAPE = shape_digest(
             highway_rank, travel_allowed, positions_in, EdgeMaterialArrays, CategoricalColumn.encode, float_array,
             RoadGraphRepository.stream_network_nodes, RoadGraphRepository.stream_network_edges,
             RoadGraphRepository.get_network_tuning, RoadGraphRepository.get_edge_material_arrays,
-            RoadGraphRepository.get_edge_elevation_profiles, to_coordinate_units, to_degrees, write_pending,
+            RoadGraphRepository.get_edge_elevation_profiles, to_coordinate_units, to_degrees,
             build_pending, _write_network, load, _as_tuples)))

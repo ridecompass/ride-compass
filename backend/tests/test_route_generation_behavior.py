@@ -88,11 +88,11 @@ def engine_over(road_network_root):
     1kmあたり`avoid_weight × BAD_PER_KM_PER_WEIGHT`の重さと数える道のストレスの軸を置く。"""
     with ExitStack() as declared:
 
-        def build(network: RoadNetwork, *, avoid_weight: float = 0.0, wind: WeatherForecastSeries = CALM,
+        async def build(network: RoadNetwork, *, avoid_weight: float = 0.0, wind: WeatherForecastSeries = CALM,
                   **conditions):
             if avoid_weight:
                 declared.enter_context(cost_axes_declared(cost_axes(BAD_MATERIAL, avoid_weight * BAD_PER_KM_PER_WEIGHT)))
-            return generator_for(road_network_root, network, wind, **conditions)
+            return await generator_for(road_network_root, network, wind, **conditions)
 
         yield build
 
@@ -114,7 +114,7 @@ def assert_connected(candidate, start: int, end: int) -> None:
 
 
 async def test_destination_route_runs_from_origin_to_destination(engine_over):
-    generator = engine_over(grid_network())
+    generator = await engine_over(grid_network())
 
     candidates = (await generator.generate_via_waypoints(at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
 
@@ -131,7 +131,7 @@ async def test_destination_route_runs_from_origin_to_destination(engine_over):
 async def test_weight_on_an_axis_steers_the_route_away_from_what_it_scores_badly(engine_over):
     """南の道と東の道（南西→南東→北東）だけが避けたい材料を持つ。重みを掛けると、費用の最も小さい候補はそこを通らない。"""
     bad = {100, 101, 202, 205}  # 南の横の道2本と東の縦の道2本
-    generator = engine_over(grid_network(bad_ways=bad), avoid_weight=1.0)
+    generator = await engine_over(grid_network(bad_ways=bad), avoid_weight=1.0)
 
     candidates = (await generator.generate_via_waypoints(at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
 
@@ -143,7 +143,7 @@ async def test_weight_on_an_axis_steers_the_route_away_from_what_it_scores_badly
 async def test_oneway_road_is_never_driven_against_its_direction(engine_over):
     """中央の縦の道（南→北だけ走れる）を、北→南の目的地ルートで逆走しない。"""
     oneway = {201, 204}
-    generator = engine_over(grid_network(oneway_ways=oneway))
+    generator = await engine_over(grid_network(oneway_ways=oneway))
 
     candidates = (await generator.generate_via_waypoints(
         at(NODE_OF[2, 1]), [], destination=at(NODE_OF[0, 1]), max_routes=3, start_time=DEPARTURE)).candidates
@@ -169,7 +169,7 @@ async def test_a_directed_regulation_closes_only_the_direction_it_applies_to(
         hit_way=np.array(sorted(middle)), hit_segment=np.zeros(2, dtype=int), hit_regulation=np.zeros(2, dtype=int),
         hit_forward=np.full(2, int(blocked_forward)), slot_regulation=np.array([0]),
         slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16))
-    generator = engine_over(grid_network(regulations=regulations))
+    generator = await engine_over(grid_network(regulations=regulations))
 
     candidates = (await generator.generate_via_waypoints(
         at(NODE_OF[2, 1]), [], destination=at(NODE_OF[0, 1]), max_routes=3, start_time=DEPARTURE)).candidates
@@ -207,7 +207,7 @@ _STRAIGHT_THROUGH_THE_CENTER = (edge_id_of(MIDDLE_SOUTH, 0, True), edge_id_of(MI
 async def test_a_turn_regulation_closes_the_prohibited_turn_while_it_applies(
         engine_over, waypoints, slot, rides_straight):
     """南→北の目的地ルートは、規制が効く間は中央の交差点を直進せず回り道をし、効かない間は一番短い直進を通る。"""
-    generator = engine_over(_straight_through_the_center_prohibited(slot))
+    generator = await engine_over(_straight_through_the_center_prohibited(slot))
 
     candidates = (await generator.generate_via_waypoints(
         at(NODE_OF[0, 1]), [at(node) for node in waypoints], destination=at(NODE_OF[2, 1]), max_routes=3,
@@ -222,7 +222,7 @@ async def test_a_turn_regulation_closes_the_prohibited_turn_while_it_applies(
 
 async def test_a_spliced_route_through_a_prohibited_turn_is_refused(engine_over):
     """乗り換えでつないだ経路の継ぎ目が禁止の曲がりなら、通れる経路として所要時間を付けて返さない。"""
-    generator = engine_over(_straight_through_the_center_prohibited(RegulationSlot(True)))
+    generator = await engine_over(_straight_through_the_center_prohibited(RegulationSlot(True)))
 
     assert (await generator.generate_spliced_route(
         at(NODE_OF[0, 1]), FixedPoints(waypoints=[], destination=at(NODE_OF[2, 1])), _STRAIGHT_THROUGH_THE_CENTER,
@@ -238,7 +238,7 @@ async def test_a_spliced_route_through_a_prohibited_turn_is_refused(engine_over)
 async def test_a_spliced_route_with_waypoints_checks_each_turn_at_the_hours_it_is_ridden(engine_over, slot, refused):
     """時速1kmで、南西→南の中央（経由地）→北の中央（経由地）→北東→東の中央と走る。中央の交差点の直進は出発（8:10）から
     2時間ほどあとに通る。出発の頃の時間帯で照らすと、通れる経路を断る。"""
-    generator = engine_over(_straight_through_the_center_prohibited(slot), assumed_speed_kmh=1.0)
+    generator = await engine_over(_straight_through_the_center_prohibited(slot), assumed_speed_kmh=1.0)
     edge_ids = (edge_id_of(100, 0, True), *_STRAIGHT_THROUGH_THE_CENTER, edge_id_of(105, 0, True),
                 edge_id_of(205, 0, False))
 
@@ -252,7 +252,7 @@ async def test_a_spliced_route_with_waypoints_checks_each_turn_at_the_hours_it_i
 async def test_motorway_is_never_used_even_when_short(engine_over):
     """南の横の道（近道）の西が高速道路で、近道でも通らない。"""
     motorway = {100}
-    generator = engine_over(grid_network(motorway_ways=motorway))
+    generator = await engine_over(grid_network(motorway_ways=motorway))
 
     candidates = (await generator.generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(NODE_OF[0, 2]), max_routes=3, start_time=DEPARTURE)).candidates
@@ -264,7 +264,7 @@ async def test_motorway_is_never_used_even_when_short(engine_over):
 
 
 async def test_spliced_route_is_evaluated_as_sent(engine_over):
-    generator = engine_over(grid_network())
+    generator = await engine_over(grid_network())
     (candidate, *_) = (await generator.generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=1, start_time=DEPARTURE)).candidates
 
@@ -287,7 +287,7 @@ async def test_spliced_route_is_evaluated_as_sent(engine_over):
 async def test_a_spliced_route_the_road_network_cannot_trace_is_refused(
         engine_over, caplog, origin, destination, edges):
     """断った理由は常時のログに残すが、ノード・区間のOSMのidは詳しい記録（DEBUG）にだけ載せる（公開の地図で場所をそのまま引けるため）。"""
-    generator = engine_over(grid_network())
+    generator = await engine_over(grid_network())
     (candidate, *_) = (await generator.generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=1, start_time=DEPARTURE)).candidates
 
@@ -303,7 +303,7 @@ async def test_a_spliced_route_the_road_network_cannot_trace_is_refused(
 
 async def test_a_spliced_route_through_a_road_the_search_excludes_is_refused(engine_over):
     """管理APIで区分を書き換えた直後等に、通れない道を含む経路を送られても、普通の道として所要時間を付けて返さない。"""
-    generator = engine_over(grid_network(motorway_ways={100}))
+    generator = await engine_over(grid_network(motorway_ways={100}))
     through_motorway = (edge_id_of(100, 0, True), edge_id_of(101, 0, True), edge_id_of(202, 0, True), edge_id_of(205, 0, True))
 
     assert (await generator.generate_spliced_route(
@@ -313,7 +313,7 @@ async def test_a_spliced_route_through_a_road_the_search_excludes_is_refused(eng
 
 async def test_a_spliced_route_is_refused_when_the_destination_cannot_be_snapped(engine_over):
     """終点を寄せられない目的地で照合を飛ばすと、目的地へ着かない経路がそのまま評価されて候補に並ぶ。"""
-    generator = engine_over(grid_network())
+    generator = await engine_over(grid_network())
     (candidate, *_) = (await generator.generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=1, start_time=DEPARTURE)).candidates
     corner = at(NORTH_EAST)
@@ -329,7 +329,7 @@ async def test_a_spliced_route_is_refused_when_the_destination_cannot_be_snapped
 
 async def test_fastest_route_ignores_the_penalties(engine_over):
     """基準線は代償を一切使わない。避けたい道が最短でも、基準線はそこを通る（対価として比べる相手のため）。"""
-    generator = engine_over(grid_network(bad_ways={100}), avoid_weight=5.0)
+    generator = await engine_over(grid_network(bad_ways={100}), avoid_weight=5.0)
 
     candidates = (await generator.generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
@@ -340,7 +340,7 @@ async def test_fastest_route_ignores_the_penalties(engine_over):
 
 async def test_destination_candidates_never_ride_a_road_there_and_back(engine_over):
     """前向きと後ろ向きの探索が同じ道を通る経路は、行って戻る形になり経路として成立しない。"""
-    generator = engine_over(grid_network(bad_ways={100, 101, 202, 205}), avoid_weight=1.0)
+    generator = await engine_over(grid_network(bad_ways={100, 101, 202, 205}), avoid_weight=1.0)
 
     candidates = (await generator.generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=5, start_time=DEPARTURE)).candidates
@@ -352,9 +352,9 @@ async def test_destination_candidates_never_ride_a_road_there_and_back(engine_ov
 
 async def test_the_same_request_returns_the_same_routes(engine_over):
     """同点の候補も毎回同じ順で返す。変わると、区間の乗り換えで送り返すidが指す先が変わる。"""
-    first = (await engine_over(grid_network()).generate_via_waypoints(
+    first = (await (await engine_over(grid_network())).generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=5, start_time=DEPARTURE)).candidates
-    second = (await engine_over(grid_network()).generate_via_waypoints(
+    second = (await (await engine_over(grid_network())).generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=5, start_time=DEPARTURE)).candidates
 
     assert [c.edge_ids for c in first] == [c.edge_ids for c in second]
@@ -370,7 +370,7 @@ async def test_a_slow_cruise_on_roads_to_avoid_still_turns_at_the_far_side_of_th
     )
     network = lattice_network(6, bad_ways=lattice_ways(6))
     with replaced_road_classes(definitions):
-        generator = engine_over(
+        generator = await engine_over(
             network, avoid_weight=1.0, assumed_speed_kmh=5.0, road_avoidance={"kind.local": "avoid"})
         candidates = (await generator.generate_loops(
             lattice_at(0, 0), 12.0, 0.5, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
@@ -397,10 +397,10 @@ async def test_a_detour_on_preferred_roads_is_taken_when_it_costs_less_than_the_
         avoidance_classifications={"tunnel": AvoidanceClassification(overrides={})},
     )
     with replaced_road_classes(definitions):
-        candidates = (await engine_over(
+        candidates = (await (await engine_over(
             grid_network(tunnel_ways=set(THROUGH_THE_MIDDLE)), road_avoidance={"tunnel.yes": "prefer", "tunnel.no": "avoid"},
             assumed_speed_kmh=TUNING["speed.max_descent_kmh"],
-        ).generate_via_waypoints(at(SOUTH_WEST), [at(SOUTH_EAST)], destination=at(CENTER), max_routes=3,
+        )).generate_via_waypoints(at(SOUTH_WEST), [at(SOUTH_EAST)], destination=at(CENTER), max_routes=3,
                                  start_time=DEPARTURE)).candidates
 
     fastest = fastest_of(candidates)
@@ -465,7 +465,7 @@ async def test_loops_come_in_the_requested_number_even_when_the_easiest_turnarou
     """易しい折返し点が1か所に数千点固まっていても、その外の折返し点で補い、頼んだ数の周回が出る。上位の決まった数だけを
     間引きにかけると、固まった点どうしが近すぎで捨てられて折返し点が数点しか残らず、候補が頼んだ数に届かない。"""
     network, origin = _clustered_ring_network()
-    generator = engine_over(network, avoid_weight=1.0)
+    generator = await engine_over(network, avoid_weight=1.0)
 
     with caplog.at_level(logging.INFO, logger="ridecompass.generate"):
         candidates = (await generator.generate_loops(origin, 12.0, 3.0, max_routes=4, start_time=DEPARTURE, points=NO_POINTS)).candidates
@@ -476,7 +476,7 @@ async def test_loops_come_in_the_requested_number_even_when_the_easiest_turnarou
 
 async def test_loop_never_drives_against_a_one_way_road(engine_over):
     oneway = {101, 103, 105, 202, 205}  # 東側の横の道（西→東だけ）と東の縦の道（南→北だけ）
-    generator = engine_over(grid_network(oneway_ways=oneway))
+    generator = await engine_over(grid_network(oneway_ways=oneway))
 
     candidates = (await generator.generate_loops(at(CENTER), 4.0, 1.5, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
 
@@ -519,7 +519,7 @@ async def test_loops_include_one_that_goes_round_a_third_of_the_distance_away(en
     origin = point(1)
     distance_km, tolerance_km = 12.0, 1.5
 
-    candidates = (await engine_over(network).generate_loops(
+    candidates = (await (await engine_over(network)).generate_loops(
         origin, distance_km, tolerance_km, max_routes=4, start_time=DEPARTURE, points=NO_POINTS)).candidates
 
     def farthest_km(candidate) -> float:
@@ -570,7 +570,7 @@ async def test_loops_never_turn_back_in_a_dead_end(engine_over, origin, distance
     来た道を数km戻る周回が候補に混ざる。起点が袋小路の奥にあれば、起点から出る道を戻るのは避けられないので、
     それでも周回は出る。"""
     network = _dead_end_network()
-    generator = engine_over(network, avoid_weight=1.0)
+    generator = await engine_over(network, avoid_weight=1.0)
 
     candidates = (await generator.generate_loops(
         node_point(network, origin), distance_km, 3.0, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
@@ -601,7 +601,7 @@ async def test_routes_through_placed_points_keep_their_order_come_in_several_and
     """経由地は置いた順に通り（夕食のあと銭湯、の順は利用者の意図）、終点は目的地か出発地。候補は1本に限らず
     求めた数まで出て、距離を決めたときは全長が目標±許容に入る。最速の印はどの形でもちょうど1本に付く（目的地へ距離を
     決めずに向かうときは所要時間だけで選んだ基準線、ほかは返す候補のうち所要時間がいちばん短い1本）。"""
-    generator = engine_over(LATTICE)
+    generator = await engine_over(LATTICE)
     start, stops = lattice_node(*origin), [lattice_node(*point) for point in waypoints]
     end = start if destination is None else lattice_node(*destination)
     end_point = None if destination is None else lattice_at(*destination)
@@ -651,7 +651,7 @@ async def test_the_freely_chosen_part_avoids_every_road_already_ridden_but_the_p
 ):
     """自由に選ぶ部分（最後の経由地から先）は、置いた点どうしの区間を含め、それまでに走った道を避ける。置いた点どうしの
     区間は避けずに素直な道で結ぶ（遠回りすると、置いた点の間が利用者の思う道でなくなる）。"""
-    generator = engine_over(network, avoid_weight=avoid_weight)
+    generator = await engine_over(network, avoid_weight=avoid_weight)
     origin = lattice_node(2, 1)
     points = FixedPoints(waypoints=[lattice_at(*point) for point in waypoints], destination=None)
 
@@ -704,7 +704,7 @@ async def test_a_loop_is_ridden_the_easier_way_round_only_when_that_keeps_the_pl
 ):
     """O→A→Wは避けたい道で、W→A→Oはそうでない。Wだけを置いた周回は、逆に回ってもWを通るので易しい向き
     （O→南西→W→A→O）で出す。A・Wの順に置いた周回は、逆に回るとWがAより先になるので、難しくても置いた順で出す。"""
-    generator = engine_over(RING, avoid_weight=1.0)
+    generator = await engine_over(RING, avoid_weight=1.0)
 
     candidates = (await generator.generate_via_waypoints(
         node_point(RING, 1), [node_point(RING, point) for point in waypoints], destination=None, max_routes=1, start_time=DEPARTURE)).candidates
@@ -724,7 +724,7 @@ async def test_a_loop_is_not_ridden_the_other_way_round_through_a_prohibited_tur
         {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6), 6: (6, 1)}, RING_COORDINATES, bad_forward_ways={1, 2},
         regulations=regulations,
     )
-    generator = engine_over(ring, avoid_weight=1.0)
+    generator = await engine_over(ring, avoid_weight=1.0)
 
     candidates = (await generator.generate_via_waypoints(
         node_point(ring, 1), [node_point(ring, 3)], destination=None, max_routes=1, start_time=DEPARTURE)).candidates
@@ -739,7 +739,7 @@ async def test_a_loop_ridden_the_other_way_round_keeps_the_elevation_of_its_line
         {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6), 6: (6, 1)}, RING_COORDINATES, bad_forward_ways={1, 2},
         elevation_of={way: (10.0 + way, 11.0 + way) for way in range(1, 7)},
     )
-    generator = engine_over(ring, avoid_weight=1.0)
+    generator = await engine_over(ring, avoid_weight=1.0)
 
     (candidate,) = (await generator.generate_via_waypoints(
         node_point(ring, 1), [node_point(ring, 3)], destination=None, max_routes=1, start_time=DEPARTURE)).candidates
@@ -768,7 +768,7 @@ async def test_a_destination_on_the_origin_makes_the_same_loops_as_no_destinatio
 ):
     """目的地を出発地に置いても、目的地を置かない周回と同じ候補（種類・方位の名前・逆回り・最速の印なし）を作る。
     違うと、同じ周回を頼んだのに、目的地の置き方で名前・回る向き・候補が変わる。"""
-    generator = engine_over(network, avoid_weight=1.0)
+    generator = await engine_over(network, avoid_weight=1.0)
     start = node_point(network, origin)
     stops = [node_point(network, point) for point in waypoints]
 
@@ -791,7 +791,7 @@ async def test_a_destination_on_the_origin_makes_the_same_loops_as_no_destinatio
 async def test_a_destination_that_snaps_to_the_origin_without_a_distance_or_waypoints_is_refused(engine_over):
     """出発地のすぐ近く（同じ道路のノードへ寄る所）に置いた目的地へ距離を決めずに向かう要求は、出発地のすぐ隣で折り返す
     だけの経路や空の経路を出さずに断る（理由の文は`test_route_generator.py`）。"""
-    generator = engine_over(grid_network())
+    generator = await engine_over(grid_network())
     near_origin = Coordinates(latitude=at(CENTER).latitude + LAT_STEP / 30, longitude=at(CENTER).longitude)
 
     generated = await generator.generate_via_waypoints(
@@ -815,7 +815,7 @@ def _spliced_at_a_shared_node(candidates) -> list[str]:
 
 async def test_loops_spliced_together_are_evaluated_as_one_route_back_to_the_origin(engine_over):
     """周回の候補どうしを途中で乗り換えた経路も、出発地から出て出発地へ戻る1本として、送ったとおりに評価する。"""
-    generator = engine_over(grid_network())
+    generator = await engine_over(grid_network())
     candidates = (await generator.generate_loops(
         at(CENTER), 4.0, 1.5, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
     edges = _spliced_at_a_shared_node(candidates)
@@ -829,7 +829,7 @@ async def test_loops_spliced_together_are_evaluated_as_one_route_back_to_the_ori
 async def test_a_spliced_loop_running_far_from_the_origin_is_evaluated(engine_over):
     """経由地を置かない周回の乗り換えでも、出発地から探索の最小の余白（約2km）より遠くを走る経路を評価する。範囲を
     出発地のまわりだけで作ると、遠い区間が未知として断られ、評価が出ない。"""
-    generator = engine_over(LATTICE)
+    generator = await engine_over(LATTICE)
     edges = lattice_ring_edges(4)
 
     (spliced,) = (await generator.generate_spliced_route(lattice_at(0, 0), NO_POINTS, tuple(edges), start_time=DEPARTURE)).candidates
@@ -850,7 +850,7 @@ async def test_each_placed_point_is_listed_at_the_distance_where_the_route_passe
 ):
     """経由地ごとの道のりは、置いた順に、経路がその経由地を通るまでの道の長さ——違う距離だと、道のりのグラフの
     経由地の印が地図のピンと別の所に出る。"""
-    generator = engine_over(network, avoid_weight=1.0)
+    generator = await engine_over(network, avoid_weight=1.0)
 
     candidates = (await generator.generate_via_waypoints(
         node_point(network, origin), [node_point(network, point) for point in waypoints], destination=None,
@@ -871,7 +871,7 @@ async def test_each_placed_point_is_listed_at_the_distance_where_the_route_passe
 
 async def test_a_destination_on_an_isolated_road_is_moved_to_the_nearest_reachable_node(engine_over):
     """指した先が本線とつながらない小塊だと、そこへ着く経路は無い。すぐ近くの本線へ移して、移したことを返す。"""
-    generator = engine_over(grid_network(island=True))
+    generator = await engine_over(grid_network(island=True))
 
     generated = await generator.generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(91), max_routes=3, start_time=DEPARTURE)
@@ -890,7 +890,7 @@ async def test_a_point_on_roads_closed_to_bicycles_at_the_time_is_moved_to_a_roa
     regulations = NetworkRegulations(
         regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE)), hit_way=np.array([100, 200]), hit_segment=np.array([0, 0]), hit_regulation=np.array([0, 0]), hit_forward=np.full(2, HIT_BOTH_WAYS),
         slot_regulation=np.array([0]), slot_values=np.array([morning.as_values()], dtype=np.int16))
-    generator = engine_over(grid_network(regulations=regulations))
+    generator = await engine_over(grid_network(regulations=regulations))
 
     generated = await generator.generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)
@@ -912,7 +912,7 @@ def _stuck_by_north_east(east_deg: float) -> tuple[RoadNetwork, Coordinates]:
 async def test_a_point_whose_nearest_road_cannot_be_left_is_moved_to_the_nearest_road_that_can(engine_over, placed):
     """出発地・経由地の一番近い道から格子へ出入りできないと、そこを通る経路は無い。すぐ近くの出入りできる道へ寄せて出す。"""
     network, point = _stuck_by_north_east(0.008)
-    generator = engine_over(network)
+    generator = await engine_over(network)
 
     if placed == "origin_of_distance_loop":
         candidates = (await generator.generate_loops(point, 6.0, 1.5, max_routes=3, start_time=DEPARTURE, points=NO_POINTS)).candidates  # 角から回れる長さ
@@ -942,7 +942,7 @@ async def test_a_point_with_no_road_it_can_ride_nearby_is_refused(engine_over, n
     else:
         network = grid_network()
         point = Coordinates(latitude=COORDINATES[NORTH_EAST][0], longitude=COORDINATES[NORTH_EAST][1] + 0.015)  # 約1.4km
-    generator = engine_over(network)
+    generator = await engine_over(network)
 
     if placed == "origin":
         generated = await generator.generate_loops(point, 6.0, 1.5, max_routes=3, start_time=DEPARTURE, points=NO_POINTS)  # 角から回れる長さ

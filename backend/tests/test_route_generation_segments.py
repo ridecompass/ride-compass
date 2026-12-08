@@ -67,7 +67,7 @@ def engine_over(road_network_root):
 async def test_a_route_ridden_on_the_wind_of_a_previous_run_is_marked(engine_over, latest_run_end, expected):
     """配信元が新しいrunを出さない間も前に出たrunの風で作り、画面が但し書きを出せるよう候補に印を付ける。08:10に出て
     数分で着くので、08:00の風を引く。"""
-    candidates = (await engine_over(grid_network(), wind=replace(CALM, latest_run_end=latest_run_end)).generate_via_waypoints(
+    candidates = (await (await engine_over(grid_network(), wind=replace(CALM, latest_run_end=latest_run_end))).generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
@@ -82,7 +82,7 @@ async def test_the_route_rides_the_forecast_wind_lowered_to_the_rider_by_the_rou
     async def ride_north(cover: str):
         landcover = {cls.percent_field: 100.0 if cls.percent_field == cover else 0.0 for cls in LANDCOVER_CLASSES}
         network = grid_network(landcover_of=dict.fromkeys(WAYS, landcover))
-        candidates = (await engine_over(network, wind=wind).generate_via_waypoints(
+        candidates = (await (await engine_over(network, wind=wind)).generate_via_waypoints(
             at(NODE_OF[0, 1]), [], destination=at(CENTER), max_routes=1, start_time=DEPARTURE)).candidates
         fastest = fastest_of(candidates)
         assert ways_of(fastest) == [201]
@@ -95,7 +95,7 @@ async def test_the_route_rides_the_forecast_wind_lowered_to_the_rider_by_the_rou
 
 async def test_segment_arrival_times_run_from_the_departure_within_the_duration(engine_over):
     """到達予想は探索と同じ時計で積む。最初の区間は出発時刻に始まり、どの区間も所要時間の内に入る。"""
-    generator = engine_over(grid_network())
+    generator = await engine_over(grid_network())
 
     (candidate, *_) = (await generator.generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=1, start_time=DEPARTURE)).candidates
@@ -110,7 +110,7 @@ async def test_turns_are_listed_where_the_route_changes_direction_at_a_branch(en
     """曲がる所は、経路が分かれ道（3本以上の道が集まる点）で向きを変える点にだけ、経路の順に並ぶ。左右は進む向きの
     変わり方で決まり、距離は始点からの道のり。分かれ道の無い角（格子の四隅）で曲がっても案内しない——案内すると、道なりに
     進むだけの所で「曲がる」と言ってしまう。"""
-    generator = engine_over(grid_network())
+    generator = await engine_over(grid_network())
     degree = Counter(node for ends in WAYS.values() for node in ends)
 
     candidates = (await generator.generate_via_waypoints(
@@ -146,7 +146,7 @@ async def test_a_turn_lists_the_other_roads_of_its_crossing_by_the_direction_the
     west, north_west = (BASE_LAT + LAT_STEP, BASE_LON - LON_STEP), (BASE_LAT + 2 * LAT_STEP, BASE_LON - LON_STEP / 2)
     points = {1: south, 2: crossing, 3: east, 4: west, 5: north_west}
     ways = {1: (1, 2), 2: (2, 3), 3: (4, 2), 4: (2, 5)}
-    generator = engine_over(road_network(ways, points, oneway_ways=oneway_ways))
+    generator = await engine_over(road_network(ways, points, oneway_ways=oneway_ways))
 
     (candidate, *_) = (await generator.generate_via_waypoints(
         Coordinates(latitude=south[0], longitude=south[1]), [],
@@ -162,7 +162,7 @@ async def test_a_segment_and_a_turn_sit_where_the_line_points_say(engine_over):
     """曲がる所の道のりは、その地点の線の点の道のり（`point_distances_m`）に載る——別の物差しだと、同じ地点の距離が
     「km地点」・道のりのグラフ・曲がる所までの残りで食い違う。格子の1辺は区間のまとめる幅より長いので、区間は辺ごとに分かれ、
     曲がる所は線のどれかの点に来る。線の終わりの道のりは経路の全長になる。"""
-    generator = engine_over(grid_network())
+    generator = await engine_over(grid_network())
 
     candidates = (await generator.generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
@@ -181,7 +181,7 @@ async def test_the_distance_along_the_route_is_the_length_of_the_roads_behind(en
     """区間の始まりの道のりは、手前の道の長さ——違う長さだと「km地点」が地図の上の場所とずれる。道の長さの換算の誤りは
     約1kmの道では応答の桁の丸めに埋もれるので、約20kmの道を通る。"""
     start, far, east = (BASE_LAT, BASE_LON), (BASE_LAT + 20 * LAT_STEP, BASE_LON), (BASE_LAT + 20 * LAT_STEP, BASE_LON + LON_STEP)
-    generator = engine_over(road_network({1: (1, 2), 2: (2, 3)}, {1: start, 2: far, 3: east}))
+    generator = await engine_over(road_network({1: (1, 2), 2: (2, 3)}, {1: start, 2: far, 3: east}))
 
     (candidate, *_) = (await generator.generate_via_waypoints(
         Coordinates(latitude=start[0], longitude=start[1]), [],
@@ -196,7 +196,7 @@ async def test_each_segment_line_carries_the_elevation_of_its_road_in_the_direct
     """画面は区間の線の点の標高（RFC 7946 の3つ目）を距離に沿って結んで描き、区間の小窓に平均勾配を出す。逆向きに走る道で
     標高の並びと勾配の符号を入れ替えないと、登りが下りに描かれる。南東→南西の最速は道101（標高が無いので点は標高を持たない）と、
     西→東に引いた道100を東→西へ走る区間。"""
-    generator = engine_over(grid_network(elevation_of={100: (10.0, 12.0)}, no_gradient_ways={101}))
+    generator = await engine_over(grid_network(elevation_of={100: (10.0, 12.0)}, no_gradient_ways={101}))
 
     candidates = (await generator.generate_via_waypoints(
         at(SOUTH_EAST), [], destination=at(SOUTH_WEST), max_routes=3, start_time=DEPARTURE)).candidates
@@ -225,7 +225,7 @@ async def test_each_segment_carries_its_road_classes(engine_over):
         map_layers={"kind": map_layer(0), "tunnel": map_layer(1)},
     )
     with replaced_road_classes(definitions):
-        generator = engine_over(grid_network(tunnel_ways={101}, landcover_of=landcover))
+        generator = await engine_over(grid_network(tunnel_ways={101}, landcover_of=landcover))
         candidates = (await generator.generate_via_waypoints(
             at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
 
@@ -257,7 +257,7 @@ _COVERED = {way: {c.percent_field: 100.0 if c.percent_field == "built_percent" e
 async def test_the_share_of_the_route_timed_without_data_is_reported(engine_over, missing):
     """値が欠けて埋めて所要時間を出した道の距離の割合を候補が持ち、画面が利用者へ知らせる。南西→南東の最速は同じ長さの
     2本の道で、1本目だけ値が無い。"""
-    generator = engine_over(grid_network(**missing))
+    generator = await engine_over(grid_network(**missing))
 
     candidates = (await generator.generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
@@ -265,7 +265,7 @@ async def test_the_share_of_the_route_timed_without_data_is_reported(engine_over
     fastest = fastest_of(candidates)
     assert ways_of(fastest)[0] == 100
     assert fastest.missing_travel_data_share == pytest.approx(0.5, abs=0.01)
-    complete = (await engine_over(grid_network(landcover_of=_COVERED)).generate_via_waypoints(
+    complete = (await (await engine_over(grid_network(landcover_of=_COVERED))).generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
     assert fastest_of(complete).missing_travel_data_share == 0.0
 
@@ -290,10 +290,10 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
         rolling_resistance_classes={"kind": {"local": BASE_CRR_ID}},
     )
     with replaced_road_classes(definitions), cost_axes_declared(cost_axes(BAD_MATERIAL)):
-        candidates = (await engine_over(
+        candidates = (await (await engine_over(
             grid_network(bad_ways={100}, stop_density_of={101: 3.0}, tunnel_ways={101}),
             road_avoidance={"tunnel.yes": "prefer", "bad.yes": "avoid"},
-        ).generate_via_waypoints(at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+        )).generate_via_waypoints(at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
     for candidate in candidates:
@@ -333,7 +333,7 @@ async def test_a_u_turn_penalty_goes_into_the_cost_and_its_own_row_but_not_into_
     network = road_network({**WAYS, DEAD_END_WAY: (SOUTH_EAST, DEAD_END_NODE)},
                            {**COORDINATES, DEAD_END_NODE: (end_lat, end_lon + LON_STEP)})
 
-    candidates = (await engine_over(network).generate_via_waypoints(
+    candidates = (await (await engine_over(network)).generate_via_waypoints(
         at(SOUTH_WEST), [node_point(network, DEAD_END_NODE)], destination=at(NORTH_EAST), max_routes=3,
         start_time=DEPARTURE)).candidates
 

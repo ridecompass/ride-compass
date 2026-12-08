@@ -27,7 +27,6 @@ type RegulationTurnStyle =
 export type RegulationKind = {
   readonly label: string;
   readonly mark: RegulationMark;
-  readonly initiallyShown: boolean;
   /** 行に入る地物の、層の`kindProperty`の値。 */
   readonly values: readonly string[];
 };

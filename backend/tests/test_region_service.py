@@ -65,7 +65,7 @@ def _point_tile(service):
     (_point_tile, encode_empty_tile(POINT_LAYER.source_layer)),
 ], ids=["範囲外", "点のレイヤー"])
 async def test_a_tile_outside_the_coverage_is_the_empty_tile_of_its_layer(serve, empty_tile, road_network_root):
-    serve_road_network(road_network_root, grid_network())
+    await serve_road_network(road_network_root, grid_network())
     service = RegionService(repository=_TileRepository(tile=None))
 
     assert await serve(service) == empty_tile
@@ -73,7 +73,7 @@ async def test_a_tile_outside_the_coverage_is_the_empty_tile_of_its_layer(serve,
 
 async def test_a_baked_tile_is_served_from_disk_until_the_region_tiles_are_discarded(road_network_root):
     """焼いたタイルはDBが変わってもディスクから配り続け、作り直しの終わりに捨てると焼き直す。"""
-    serve_road_network(road_network_root, grid_network())
+    await serve_road_network(road_network_root, grid_network())
     repository = _TileRepository(tile=b"first")
     service = RegionService(repository=repository)
     await _road_surface_tile(service)
@@ -87,7 +87,7 @@ async def test_a_baked_tile_is_served_from_disk_until_the_region_tiles_are_disca
 
 async def test_a_tile_of_a_frame_outside_the_current_frames_is_refused(road_network_root):
     """終わったコマ・作り直す前の道路網のコマの印では、どのズームでも焼かない（前の効き方で焼いたタイルを今のものとして配らない）。"""
-    serve_road_network(road_network_root, grid_network())
+    await serve_road_network(road_network_root, grid_network())
     service = RegionService(repository=_TileRepository(tile=b"tile"))
     time_frames = TimeFrameService(Weather(), new_frame_cache())
 
@@ -145,7 +145,7 @@ async def _day_and_night_frames(time_frames: TimeFrameService) -> tuple[str, str
 async def test_the_frames_of_the_departure_paint_a_timed_rule_only_where_it_is_active_then(road_network_root):
     """路面タイルは、タイルが描く区間に当たる規制の効き方でコマごとに焼き分け（夜に焼いたタイルを昼のコマへ返さない）、効く時刻だけ
     当たる区間に一方通行の向きを付け、効かない時刻は区間をつなぐ。"""
-    serve_road_network(road_network_root, _daytime_one_way_network())
+    await serve_road_network(road_network_root, _daytime_one_way_network())
     service, time_frames = RegionService(repository=_BakedValues()), TimeFrameService(Weather(), new_frame_cache())
     day, night = await _day_and_night_frames(time_frames)
 
@@ -202,7 +202,7 @@ async def test_a_close_tile_carries_the_turn_sign_only_in_the_frames_the_prohibi
     """寄せた縮尺の路面タイルは、昼（8〜20時）だけ自転車も対象の曲がる所の禁止の標識を、効くコマにだけ載せる（夜に焼いたタイルを
     昼のコマへ返さない）。十字路で南から入って左右を禁じると、標識は直進だけを通す。"""
     network, x, y = _daytime_turn_network()
-    serve_road_network(road_network_root, network)
+    await serve_road_network(road_network_root, network)
     service, time_frames = RegionService(repository=_BakedValues()), TimeFrameService(Weather(), new_frame_cache())
     day, night = await _day_and_night_frames(time_frames)
 
@@ -216,7 +216,7 @@ async def test_a_close_tile_carries_the_turn_sign_only_in_the_frames_the_prohibi
 async def test_a_tile_too_far_out_for_turn_signs_is_baked_once_for_frames_differing_only_in_the_prohibition(road_network_root):
     """標識を載せない引いた縮尺のタイルは、曲がる所の禁止の効き方だけが違うコマどうしで焼き分けない（同じ中身を焼き直さない）。"""
     network, _, _ = _daytime_turn_network()
-    serve_road_network(road_network_root, network)
+    await serve_road_network(road_network_root, network)
     repository = _CountingBakedValues()
     service, time_frames = RegionService(repository=repository), TimeFrameService(Weather(), new_frame_cache())
 
@@ -229,7 +229,7 @@ async def test_a_tile_too_far_out_for_turn_signs_is_baked_once_for_frames_differ
 async def test_a_pressed_road_carries_the_layer_values_of_the_frame_the_map_paints(road_network_root):
     """押した所に近い道は、地図が塗っているコマの時刻の層の値を載せ（小窓の層の行が地図の線の色と同じ値になる）、その値も同じ
     区間をつなぐ。一方通行の区間0を押すと、昼はその区間だけが片向きの線、夜は道の2区間がつながった両向きの線になる。"""
-    serve_road_network(road_network_root, _daytime_one_way_network())
+    await serve_road_network(road_network_root, _daytime_one_way_network())
     service, time_frames = RegionService(repository=_BakedValues()), TimeFrameService(Weather(), new_frame_cache())
     day, night = await _day_and_night_frames(time_frames)
     lat, lon = _ONE_WAY_NODES[9000]

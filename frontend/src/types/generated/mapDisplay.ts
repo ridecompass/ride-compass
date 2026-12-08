@@ -841,7 +841,6 @@ export const mapDisplay = {
           "traffic_closure": {
             "label": "通行止め",
             "mark": "stripe",
-            "initiallyShown": true,
             "values": [
               "closure"
             ]
@@ -849,7 +848,6 @@ export const mapDisplay = {
           "one_way": {
             "label": "一方通行",
             "mark": "band",
-            "initiallyShown": true,
             "values": [
               "one_way"
             ]
@@ -857,7 +855,6 @@ export const mapDisplay = {
           "turn_prohibition": {
             "label": "指定方向外進行禁止",
             "mark": "turn",
-            "initiallyShown": false,
             "values": []
           }
         }
@@ -898,7 +895,6 @@ export const mapDisplay = {
           "pedestrian_road": {
             "label": "歩行者用道路",
             "mark": "stripe",
-            "initiallyShown": true,
             "values": [
               "pedestrian_road"
             ]
@@ -906,7 +902,6 @@ export const mapDisplay = {
           "traffic_closure": {
             "label": "通行止め",
             "mark": "stripe",
-            "initiallyShown": true,
             "values": [
               "traffic_closure"
             ]
@@ -914,7 +909,6 @@ export const mapDisplay = {
           "one_way": {
             "label": "一方通行",
             "mark": "band",
-            "initiallyShown": true,
             "values": [
               "one_way"
             ]
@@ -922,7 +916,6 @@ export const mapDisplay = {
           "railway_crossing_closure": {
             "label": "踏切の車両通行禁止",
             "mark": "stripe",
-            "initiallyShown": true,
             "values": [
               "railway_crossing_closure"
             ]
@@ -930,7 +923,6 @@ export const mapDisplay = {
           "turn_prohibition": {
             "label": "指定方向外進行禁止",
             "mark": "turn",
-            "initiallyShown": true,
             "values": [
               "turn_prohibition"
             ]
@@ -938,7 +930,6 @@ export const mapDisplay = {
           "stop": {
             "label": "一時停止",
             "mark": "stop",
-            "initiallyShown": true,
             "values": [
               "stop"
             ]
