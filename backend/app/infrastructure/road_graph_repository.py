@@ -50,7 +50,6 @@ from app.infrastructure.source_models import (
     INGESTED_BBOX_SQL,
     Source,
     latest_succeeded_run_by_column_sql,
-    nodes_lookup_sql,
     ways_lookup_sql,
 )
 from app.infrastructure.vector_tile import TILE_EXTENT
@@ -113,8 +112,8 @@ LEFT JOIN road_edges re
 LEFT JOIN LATERAL {ways_lookup_sql('ids.osm_way_id')} w ON true
 {material_from_clause([*material_value_sql().values(), *_EXTRA_MATERIAL_ARRAY_COLUMNS.values()],
                       'ids.osm_way_id', 'ids.segment_index')}
-LEFT JOIN LATERAL {nodes_lookup_sql('re.from_node_id')} nf ON true
-LEFT JOIN LATERAL {nodes_lookup_sql('re.to_node_id')} nt ON true
+LEFT JOIN road_nodes nf ON nf.osm_node_id = re.from_node_id
+LEFT JOIN road_nodes nt ON nt.osm_node_id = re.to_node_id
 """
 
 # 列の並びとSQLを1つの辞書から導く（別々に並べると、並びがずれても気付けない）。
@@ -147,8 +146,8 @@ ORDER BY ids.ord
 # （`infrastructure/road_network_assembly.py`）に作る。道の通行方向（`way_directions.direction`）が逆向きの枝を
 # 作ってよいかを決める。
 
-#: 取込範囲全体の区間（向きを持たない1行）と形。どの道も通行方向の行を持つ（通行方向の段が道ごとに1行を書く）ので、
-#: どの区間も通行方向を持つ。並びは`domain/road_network.py`の行順の前提。端のそばの向きは、
+#: 取込範囲全体の区間（向きを持たない1行）と形。どの道も通行方向の行を持つ（作り直しが、向きの行の無い道があれば入れ替えずに
+#: 止める。`batch/derive_cli.py: run`）ので、どの区間も通行方向を持つ。並びは`domain/road_network.py`の行順の前提。端のそばの向きは、
 #: 折れ線の向き（始点→終点）に進むときと逆に進むときの両方を持ち、端から`:bearing_distance_m`の道のりの点までで測る
 #: （区間がそれより短ければ端から端を見る）。
 _NEAR_START = "ST_LineInterpolatePoint(re.geom, LEAST(1.0, :bearing_distance_m / re.distance_m))"
@@ -170,15 +169,12 @@ ORDER BY re.osm_way_id, re.segment_index
 #: 道路網全体の配列を作る読み出しが読む較正値。値は作り直しに使った値（`get_recorded_tuning`）で、文へ引数で渡る。
 NETWORK_TUNING = (TURN_BEARING_DISTANCE_ID, MAX_PLAUSIBLE_GRADE_ID, STEEPEST_MIN_INTERVAL_ID)
 
-#: 区間の端点全件（`road_edges`の端点は`road_nodes`に行を持つ）と、入る信号の交差点（入らなければ-1）と、集まる道の本数。
-#: 座標はノードの生データから読み、生データが無いノードは現れない。
-_NETWORK_NODES_SQL = text(f"""
-SELECT rn.osm_node_id, ST_X(n.geom) AS longitude, ST_Y(n.geom) AS latitude,
-       coalesce(sp.place_id, -1) AS signal_place, nb.branch_count
+#: 区間の端点全件（`road_edges`の端点は外部キーで`road_nodes`に行を持つ）と、入る信号の交差点（入らなければ-1）と、集まる道の本数。
+_NETWORK_NODES_SQL = text("""
+SELECT rn.osm_node_id, ST_X(rn.geom) AS longitude, ST_Y(rn.geom) AS latitude,
+       coalesce(sp.place_id, -1) AS signal_place, rn.branch_count
 FROM road_nodes rn
-JOIN node_branches nb ON nb.osm_node_id = rn.osm_node_id
 LEFT JOIN signal_place_nodes sp ON sp.osm_node_id = rn.osm_node_id
-JOIN LATERAL {nodes_lookup_sql("rn.osm_node_id")} n ON true
 ORDER BY rn.osm_node_id
 """)
 

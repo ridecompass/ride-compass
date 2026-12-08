@@ -120,7 +120,7 @@ UPDATE edge_counts m SET intersection_count = c.n
 FROM (
     SELECT e.osm_way_id, e.segment_index,
            count(*) FILTER (WHERE nm.branch_count >= $1) * {PLACE_SHARE_PER_END} AS n
-    FROM ends e JOIN node_branches nm ON nm.osm_node_id = e.node_id
+    FROM ends e JOIN road_nodes nm ON nm.osm_node_id = e.node_id
     GROUP BY e.osm_way_id, e.segment_index
 ) c
 WHERE c.osm_way_id = m.osm_way_id AND c.segment_index = m.segment_index

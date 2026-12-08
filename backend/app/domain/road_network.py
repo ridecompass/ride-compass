@@ -91,7 +91,7 @@ class RoadNetwork:
     node_signal_place: np.ndarray  # int32
     # そこに集まる区間の一番高い階級（`edge_rank`の最大。道路網全体で数える）。
     node_max_rank: np.ndarray  # int8
-    # そこに集まる道の本数（`node_branches.branch_count`）。3本以上なら分かれ道。
+    # そこに集まる道の本数（`road_nodes.branch_count`）。3本以上なら分かれ道。
     node_branch_count: np.ndarray  # int16
 
     edge_way_id: np.ndarray  # int64

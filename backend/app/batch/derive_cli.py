@@ -133,7 +133,7 @@ STAGES: tuple[DeriveStage, ...] = (
     # 区間を作る段は、道の区分の車道に付く区分に当たる道を外す。区分の定義は取り込まないので作り直しの記録に無く、書き換えは
     # この段からの作り直しで効く。
     DeriveStage("topology", derive_topology, frozenset({Source.OSM_WAY}), (),
-                ("road_edges", "road_ways", "road_nodes", "node_branches"), reads_road_classes=True),
+                ("road_edges", "road_ways", "road_nodes"), reads_road_classes=True),
     DeriveStage("nodes", derive_nodes, frozenset({Source.OSM_NODE}), ("topology",),
                 ("node_kinds", "signal_places", "signal_place_nodes"),
                 {"signal_radius_m": SIGNAL_MATCH_RADIUS_ID, "cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
@@ -286,6 +286,14 @@ async def _create_work_tables(conn: asyncpg.Connection, tables: list[str]) -> No
     logger.info("作業用のスキーマ %s に表を作った: %s", _WORK_SCHEMA, ", ".join(tables))
 
 
+#: 向きの行が無い道の数。1本でもあれば入れ替えずに止める——道路網の組み立てと配信は、どの道も向きを持つとして読む。向きは
+#: 道の行と別の段が書くので、「どの道にも向きの行がある」は外部キーでもNOT NULLでも表せない。
+_WAYS_WITHOUT_DIRECTION_SQL = """
+SELECT count(*) FROM road_ways w
+WHERE NOT EXISTS (SELECT FROM way_directions d WHERE d.osm_way_id = w.osm_way_id)
+"""
+
+
 async def _build_road_network(database_url: str, revision: int) -> Path:
     """作業用のスキーマ（流さなかった段の表は`public`）の表から道路網の配列を作り、読み手がまだ拾わない名前で置く。"""
     started = time.perf_counter()
@@ -340,6 +348,8 @@ async def run(database_url: str, stages: Sequence[str] | None = None) -> int:
             logger.info("段 %s を開始（%d/%d）", stage.name, index, len(ran))
             await stage.run(conn, tuning, road_classes)
             logger.info("段 %s 完了 / %s", stage.name, format_duration(time.perf_counter() - stage_started))
+        if missing := await conn.fetchval(_WAYS_WITHOUT_DIRECTION_SQL):
+            raise RuntimeError(f"向きの行が無い道が{missing}本ある。入れ替えずに止める")
         revision = await conn.fetchval("SELECT revision FROM derived_data_meta") + 1
         pending = await _build_road_network(database_url, revision)
         await _swap(conn, tables)

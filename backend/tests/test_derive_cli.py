@@ -184,6 +184,24 @@ async def test_a_failed_rebuild_changes_nothing_readers_see(derived_before, sche
     assert await _schemas(derived_before) == schemas_at_start
 
 
+async def test_a_rebuild_with_a_way_left_without_a_direction_is_not_swapped_in(derived_before, monkeypatch):
+    """向きの行が無い道が残れば、入れ替えずに止める——組み立てがその道を両向きと読めば、一方通行を逆に走るルートが出る。"""
+    module = next(stage.module for stage in derive_cli.STAGES if stage.name == "directions")
+    real = module.derive
+
+    async def derive_then_lose_a_direction(conn, **tuning):
+        await real(conn, **tuning)
+        await conn.execute("DELETE FROM way_directions WHERE osm_way_id = 100")
+
+    monkeypatch.setattr(module, "derive", derive_then_lose_a_direction)
+
+    with pytest.raises(RuntimeError, match="向きの行が無い道が1本"):
+        await derive_cli.run(postgis_database_url())
+
+    assert await derived_before.fetchval("SELECT count(*) FROM way_directions WHERE osm_way_id = 100") == 1
+    assert await derived_revision(derived_before) == 1
+
+
 async def test_rerunning_after_a_crash_between_the_swap_and_the_publish_places_the_network_of_the_db_revision(
         derived_before, monkeypatch):
     """表を入れ替えたあと道路網を付け替える前に落ちると、世代だけが進んで道路網は前の世代のまま残る。流し直せば

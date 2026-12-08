@@ -1,7 +1,7 @@
 """道路網の形の導出（`batch/derive_topology.py`）が、意図した形の派生を作ること。
 
 見るのは、道路網に入れる道（車道に付く区分の道と行き止まりの枝を外す）・切る位置（道路網に入れない道は区間にならず、切る位置も
-作らない）・閉じた区間の切り直し・頂点・頂点に集まる道の本数・区間の形と、長さと方位の測り方。
+作らない）・閉じた区間の切り直し・頂点とその位置・頂点に集まる道の本数・区間の形と、長さと方位の測り方。
 長さと方位は、緯線に沿って東へ延びる道（`PARALLEL_WAY`）の、座標から手で出せる値と比べる。
 
 ここで見ないもの:
@@ -109,7 +109,7 @@ async def test_the_network_keeps_the_loops_without_attached_ways_and_dead_end_br
     try:
         rows = await topology_conn.fetch(
             "SELECT osm_way_id, segment_index, from_node_id, to_node_id FROM road_edges ORDER BY 1, 2")
-        counts = await topology_conn.fetch("SELECT osm_node_id, branch_count FROM node_branches")
+        counts = await topology_conn.fetch("SELECT osm_node_id, branch_count FROM road_nodes")
     finally:
         await derive_topology.derive(topology_conn, road_classes=ATTACHED)
 
@@ -117,11 +117,12 @@ async def test_the_network_keeps_the_loops_without_attached_ways_and_dead_end_br
     assert {r["osm_node_id"]: r["branch_count"] for r in counts} == branches
 
 
-async def test_the_nodes_are_the_segment_ends(topology_conn):
+async def test_the_nodes_are_the_segment_ends_at_their_positions(topology_conn):
     """頂点は区間の端点で、閉じた道の切り直しで生まれた端点（31）も入る。区間の端にならないノード（外した枝の5・9、
-    形の途中の7・14・22・32）は頂点にならない。"""
-    rows = await topology_conn.fetch("SELECT osm_node_id FROM road_nodes")
-    assert {r["osm_node_id"] for r in rows} == set(BRANCHES)
+    形の途中の7・14・22・32）は頂点にならない。ここはノードの生データを取り込まない——取込範囲の外の端点も、道の形から
+    位置を持ち、道路網から抜けない。"""
+    rows = await topology_conn.fetch("SELECT osm_node_id, ST_X(geom) AS lon, ST_Y(geom) AS lat FROM road_nodes")
+    assert {r["osm_node_id"]: (r["lon"], r["lat"]) for r in rows} == {n: _point(n) for n in BRANCHES}
 
 
 async def _parallel_edge(conn):

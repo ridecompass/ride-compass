@@ -51,13 +51,13 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
     _return_large_buffers_at_once()
     await _read_nodes(repository, columns)
     tuning = await repository.get_network_tuning()
-    dropped_without_endpoint = await _read_directed_edges(repository, columns, tuning)
+    await _read_directed_edges(repository, columns, tuning)
     _release_freed_memory()
     topology_s = time.monotonic() - started
     way, segment, forward = columns["edge_way_id"], columns["edge_segment"], columns["edge_forward"]
     logger.info(
-        "道路網のつながりを読みました ノード=%d 有向の区間=%d 端点のノードが無く落とした有向の区間=%d %.0f秒 %s",
-        len(columns["node_osm_id"]), len(way), dropped_without_endpoint, topology_s, memory_note(),
+        "道路網のつながりを読みました ノード=%d 有向の区間=%d %.0f秒 %s",
+        len(columns["node_osm_id"]), len(way), topology_s, memory_note(),
     )
 
     materials = MaterialColumns(columns, len(way))
@@ -137,12 +137,11 @@ async def _read_nodes(repository: RoadGraphRepository, columns: NetworkColumns) 
 
 async def _read_directed_edges(
     repository: RoadGraphRepository, columns: NetworkColumns, tuning: Mapping[str, float]
-) -> int:
-    """区間を有向の行へ広げ、有向の区間の欄と区間の形（`shape_lon_e7`・`shape_lat_e7`）を`columns`へ書き、端点のノードが無く
-    落とした有向の行の数を返す。一方通行は走れる向きだけを持つ（道の値の行は、区間が持つ外部キーが保証する）。形は有向の行が
-    残った区間の分だけ、区間の順に隙間なく並べる。"""
+) -> None:
+    """区間を有向の行へ広げ、有向の区間の欄と区間の形（`shape_lon_e7`・`shape_lat_e7`）を`columns`へ書く。一方通行は走れる向き
+    だけを持つ（道の値の行と端点の頂点の行は、区間が持つ外部キーが保証する）。形は有向の行が残った区間の分だけ、区間の順に
+    隙間なく並べる。"""
     node_osm_id = columns["node_osm_id"]
-    dropped_without_endpoint = 0
     shape_count = 0
     out = {name: columns.growing(name, dtype) for name, dtype in _EDGE_DTYPES.items()}
     async for rows in repository.stream_network_edges(_STREAM_CHUNK, tuning):
@@ -164,9 +163,6 @@ async def _read_directed_edges(
         tail = np.where(is_forward, from_osm[source], to_osm[source])
         head = np.where(is_forward, to_osm[source], from_osm[source])
         tail_row, head_row = positions_in(node_osm_id, tail), positions_in(node_osm_id, head)
-        found = (tail_row >= 0) & (head_row >= 0)
-        dropped_without_endpoint += int((~found).sum())
-        source, is_forward = source[found], is_forward[found]
 
         coordinates, owner = shapely.get_coordinates(shapely.from_wkb([bytes(r.wkb) for r in rows]), return_index=True)
         used = np.zeros(n, dtype=bool)
@@ -179,8 +175,8 @@ async def _read_directed_edges(
         out["edge_way_id"].append(way[source])
         out["edge_segment"].append(segment[source])
         out["edge_forward"].append(is_forward)
-        out["edge_from"].append(tail_row[found])
-        out["edge_to"].append(head_row[found])
+        out["edge_from"].append(tail_row)
+        out["edge_to"].append(head_row)
         out["edge_rank"].append(rank[source])
         for end in ("start", "end"):
             out[f"edge_{end}_bearing_deg"].append(np.where(
@@ -191,7 +187,6 @@ async def _read_directed_edges(
         out["shape_lat_e7"].append(to_coordinate_units(coordinates[kept_points, 1]))
     for column in out.values():
         column.close()
-    return dropped_without_endpoint
 
 
 async def _read_profiles(repository: RoadGraphRepository, columns: NetworkColumns) -> None:

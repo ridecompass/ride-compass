@@ -1,5 +1,5 @@
-"""生データから道路網の形（`road_edges`）と、区間を持つ道の鍵（`road_ways`）と、区間の端点（`road_nodes`）と、頂点に集まる
-道の本数（`node_branches`）を作る。
+"""生データから道路網の形（`road_edges`）と、区間を持つ道の鍵（`road_ways`）と、区間の端点（`road_nodes`。位置と、頂点に集まる
+道の本数も）を作る。
 
 道を交差点で切って区間にする。**切る位置は「2本以上の道が通るノード」**で、これは道路網に入れる道の参照ノード列だけから
 決まる——道路網の形は他の派生に依存しない。道路網に入れないのは、次の2つ:
@@ -8,8 +8,6 @@
   それを持つ分け方の条件の書き換えは、この段からの作り直しで効く。
 - 行き止まりの枝。端が1つの頂点を繰り返し外して消える区間で、周回は通らない。道の種類は見ない。外したあとに道が1本だけ
   通る頂点では切らない（外した枝が取り付いていた所は、交差点でなくなる）。
-
-頂点に集まる道の本数は、頂点を端に持つ区間の端の数。
 
 **処理はDB内で完結する。**入力も出力もDBにあり、道ごと・区間ごとの行をプロセスへ取り出さない（区分の判定には、道の事実の値の
 組だけを取り出す）。
@@ -176,11 +174,15 @@ SELECT count(*) FILTER (WHERE bearing_deg IS NULL)                        AS no_
 FROM _seg WHERE NOT ({_USABLE})
 """
 
+#: 頂点ごとに、区間の形の端の点を位置にし、頂点を端に持つ区間の端の数を本数にする。同じ頂点を端に持つ区間の端の点は、どれも
+#: 同じノードの位置。
 _INSERT_NODES = """
-INSERT INTO road_nodes (osm_node_id)
-SELECT from_node_id FROM _seg
-UNION
-SELECT to_node_id FROM _seg
+INSERT INTO road_nodes (osm_node_id, geom, branch_count)
+SELECT node_id, any_value(pt), count(*)
+FROM (SELECT from_node_id AS node_id, ST_StartPoint(geom) AS pt FROM _seg
+      UNION ALL
+      SELECT to_node_id, ST_EndPoint(geom) FROM _seg) e
+GROUP BY node_id
 """
 
 _INSERT_WAYS = """
@@ -195,15 +197,6 @@ SELECT osm_way_id, segment_index, from_node_id, to_node_id,
        geom, distance_m, bearing_deg
 FROM _seg
 """
-
-#: 頂点ごとの本数: 頂点を端に持つ区間の端の数。どの頂点も区間の端なので、どの頂点も行を持つ。
-_INSERT_BRANCHES = """
-INSERT INTO node_branches (osm_node_id, branch_count)
-SELECT node_id, count(*)
-FROM (SELECT from_node_id AS node_id FROM road_edges UNION ALL SELECT to_node_id FROM road_edges) e
-GROUP BY node_id
-"""
-
 
 def _column(material_id: str, values: list) -> MaterialColumn:
     """事実の値の並びを、区分の判定が読む列にする（分類は語彙の番号、ほかは数。真偽は1.0/0.0、値なしはNaN）。"""
@@ -274,7 +267,6 @@ async def derive(conn: asyncpg.Connection, *, road_classes: RoadClassDefinitions
         nodes = await conn.execute(_INSERT_NODES)
         await conn.execute(_INSERT_WAYS)
         edges = await conn.execute(_INSERT_EDGES)
-        await conn.execute(_INSERT_BRANCHES)
 
     logger.info("導出完了: way %d本 → 区間 %d本 / ノード %d点 / %.1f秒",
                 ways, affected_rows(edges), affected_rows(nodes), time.perf_counter() - started)
