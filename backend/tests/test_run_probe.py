@@ -14,6 +14,7 @@ import asyncio
 
 import asyncpg
 import pytest
+from sqlalchemy import make_url
 
 import _prod_env
 import run_probe
@@ -64,10 +65,19 @@ def test_a_probe_connects_with_plain_asyncpg_when_the_url_carries_the_sqlalchemy
     assert capfd.readouterr().out.strip() == "1"
 
 
-@pytest.mark.parametrize(("take", "refused"), [("pg_advisory_lock", True), ("pg_advisory_lock_shared", False)])
-async def test_a_probe_runs_only_while_no_rebuild_or_backup_holds_the_source_data_lock(probe, capfd, take, refused):
+@pytest.mark.parametrize(("take", "database", "refused"), [
+    ("pg_advisory_lock", None, True),
+    ("pg_advisory_lock_shared", None, False),
+    # 同じサーバーの別のDB（並べて走るテストのワーカーのDB等）の作り直しは、繋ぐDBの表を入れ替えない。
+    ("pg_advisory_lock", "postgres", False),
+])
+async def test_a_probe_runs_only_while_no_rebuild_or_backup_holds_the_source_data_lock(
+        probe, capfd, take, database, refused):
     # 作り直し・バックアップは排他で、取込は共有で持つ（`app/batch/derive_cli.py`・`app/batch/ingest.py`と同じ取り方）。
-    holder = await asyncpg.connect(asyncpg_dsn(postgis_database_url()))
+    holder_url = make_url(postgis_database_url())
+    if database is not None:
+        holder_url = holder_url.set(database=database)
+    holder = await asyncpg.connect(asyncpg_dsn(holder_url.render_as_string(hide_password=False)))
     try:
         await holder.execute(f"SELECT {take}(hashtext($1))", SOURCE_DATA_LOCK)
         if refused:
