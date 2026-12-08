@@ -121,10 +121,6 @@ description: "タスクを実装担当・検証担当として進める手順（
    `gh pr merge <番号> -R ridecompass/ride-compass --squash`（鍵は付けない。冒頭の「置き場の issue」）でマージし、`MERGED` になるまで打ち直す。マージのコミットの
    master の CI が始まったことを `gh run list -R ridecompass/ride-compass --commit <マージのコミット>` で確かめる（行が1つ以上出るまで打ち直す。
    2分出なければ、出ないことを報告する。検査が1つも無ければ合格していないので、ゲートが実装担当へ渡す）。CI の結果は待たない。
-   マージのあとの残り（マージのあとの条件・ユーザーの確かめ）で issue が開いたまま残るなら、この issue を前提にしている後の issue
-   （`--json blocking`）を1件ずつ見て、後が依っていた中身（後に書かれた張った理由）がこの Pull Request で master に入り、残りに依らなければ
-   前提を外し（`GH_TOKEN=$FLOW_BOT_TOKEN gh issue edit <後> -R ridecompass/ride-compass-tasks --remove-blocked-by <番号>`）、外した理由を後の issue に書く
-   （外さないと、後は残りが済んで閉じるまで待機のまま）。
    最後に、確かめた条件に `check.mjs`（冒頭の「完了の条件のチェック」）でチェックを付けて終える（確かめの行・マージのあとの条件・3 で足した行は
    付けない。子の作業も同じく、子の本文の行に付ける）。ゲートは条件が全部済むとその場で issue を閉じて動いている実行を取り消すので、
    チェックはマージのあとの最後の手にする（先に付けると、マージの前に取り消されうる）。

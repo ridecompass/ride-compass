@@ -64,7 +64,7 @@ const checkRuns = (config, commit) => (commit?.checkSuites.nodes ?? []).filter((
 const query = () => `query($to:String!,$tn:String!,$n:Int!,$co:String!,$cn:String!,$head:String!){
  t:repository(owner:$to,name:$tn){issueTypes(first:20){nodes{id name}} labels(first:100){nodes{id name}}
   issue(number:$n){id title state stateReason closedAt body author{login} issueType{name} assignees(first:10){nodes{login}} labels(first:20){nodes{name}}
-  comments(last:40){totalCount nodes{body createdAt author{login}}} ${FIELDS} ${relationsOf(true)} blocking(first:20){nodes{number state}}
+  comments(last:40){totalCount nodes{body createdAt author{login}}} ${FIELDS} ${relationsOf(true)} blocking(first:20){nodes{id number state}}
   timelineItems(first:50,itemTypes:[ISSUE_TYPE_CHANGED_EVENT]){nodes{...on IssueTypeChangedEvent{prevIssueType{name} issueType{name}}}}}}
  c:repository(owner:$co,name:$cn){pullRequests(headRefName:$head,first:5,orderBy:{field:CREATED_AT,direction:DESC}){nodes{
   id state isDraft mergeable merged createdAt mergedAt commits(last:1){nodes{commit{committedDate ${SUITES}}}}
@@ -227,7 +227,8 @@ export async function readFacts(gh, config, number, runs) {
       const from = p?.number ?? originOf(norm(i.body));
       return Boolean(from) && approvedSplitTitles(await allComments(gh, config, from)).includes(i.title.trim());
     }, ranMoved: async () => handed > Date.parse(ended.from) || (await blockedDuring(gh, config, number, ended.from)) || movedOf(gh, config, number, ended, conds) };
-  return { ...task, later, author: i.author?.login, parent: p && { number: p.number }, origin: originOf(norm(i.body)), blocks: i.blocking.nodes.length > 0, unread, answerRead, answerApplied, number,
+  return { ...task, later, author: i.author?.login, parent: p && { number: p.number }, origin: originOf(norm(i.body)), merged: Boolean(merged),
+    blocking: i.blocking.nodes.filter((x) => x.state === "OPEN"), unread, answerRead, answerApplied, number,
     id: i.id, closedAs: i.stateReason, body: i.body, remaining: conds.filter((x) => !x.done), unbound: unboundSteps(i.body, number), question, dead, types, dialog,
     ids: { types: byName(t.issueTypes), labels: byName(t.labels) }, handed, ended: ended && { kind: ended.kind }, runs: held,
     // 閉じた・開き直したときに決め直す、矢印1本でつながる開いた issue（後・親・子）。
