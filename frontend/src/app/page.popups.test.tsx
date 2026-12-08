@@ -20,6 +20,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POINT_TILE_SOURCES } from "@/features/map/scene/groups/points";
 import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
 import { mapDisplay } from "@/types/generated/mapDisplay";
+import regionTileConfig from "@/types/generated/region-tile-config.json";
 import { onBackend } from "@/testing/backendServer";
 import {
   ELSEWHERE,
@@ -154,6 +155,25 @@ describe("地図の小窓", () => {
     await settle();
     expect(header("道の小窓の上の帯")).toBeNull();
     expect(mapOnScreen().sourceFeatures("road-inspected")).toEqual([]);
+  });
+
+  it("道のタイルより寄せた倍率で押すと、道のタイルがあるいちばん寄ったズームで近くの道を問う", async () => {
+    const { user } = renderHome();
+    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await settle();
+    const asked = onBackend("POST", "/api/region/roads-at", () => Response.json([]));
+    const around = {
+      west: ELSEWHERE.longitude - 0.001,
+      south: ELSEWHERE.latitude - 0.001,
+      east: ELSEWHERE.longitude + 0.001,
+      north: ELSEWHERE.latitude + 0.001,
+    };
+
+    act(() => mapOnScreen().moveTo(around, regionTileConfig.road_tile_max_zoom + 2.7));
+    rightClickMap(ELSEWHERE);
+    await waitFor(() => expect(asked).toHaveLength(1));
+
+    expect((asked[0].body as { z: number }).z).toBe(regionTileConfig.road_tile_max_zoom);
   });
 
   it("押した道を問うたコマの印が古いと断られたら、道の小窓は開かず、コマの一覧を読み直す（次に押すと新しい印で問う）", async () => {
