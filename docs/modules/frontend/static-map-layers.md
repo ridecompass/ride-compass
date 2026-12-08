@@ -593,9 +593,11 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 
 ## 「細い道は、拡大すると色が付きます」の案内
 
-路面タイルは、細い道まで全部描くズーム（`features/map/regionApi.ts: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`。backendの宣言を生成物で受け取る）より
-引いたズームでは、細い道の一部を描かない（どの道を省くかは backend が決める）。地図に出ない細い道を「区分の外」「データなし」と読ませないよう、そのズームの間は
-道の線の層のチップへ、凡例の上の但し書きとして`mapLayers.ts: THIN_ROADS_OMITTED_NOTICE`を出す（`useMapView.ts`）。道は描かれているので、上の「ズームインすると表示されます」と違い凡例を隠さない。
+引いた地図で描かない区分（管理データ）の道は、画面の設定の`road_classes.detail_classes_min_zoom`より引いたズームでは、それを省くと宣言した
+情報源（生成物`mapDisplay.ts`の`layerDataSources`の`leavesOutDetailClasses`）の絵に出ない。省く区分が無ければその値はnullで、どのズームでも省かない。
+地図に出ない細い道を「区分の外」「データなし」「難所でない」と読ませないよう、省いている間は、その情報源を読む層のチップへ凡例の上の但し書きとして
+`mapLayers.ts: THIN_ROADS_OMITTED_NOTICE`を出し（どの層が当たるかは`mapLayers.ts: omitsThinRoads`が情報源から決め、層を名指さない）、塗っているレンズの
+但し書きにも添える（`useMapView.ts`）。道は描かれているので、上の「ズームインすると表示されます」と違い凡例を隠さない。
 道路タブで段を地図に塗っている間は、同じ文を道路タブの拡大の案内の置き場（`useMapView.ts`の`roadTabMap.notice`）にも出す。
 
 ## 最上位グルーピング（道路/環境/スポット）

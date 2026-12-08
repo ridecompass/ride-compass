@@ -32,7 +32,9 @@ from app.domain.road_classes import (
     selected_rows,
 )
 from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS, draws_dense_points
-from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_facts, edge_key, key_row_ranges
+from app.domain.road_network import (
+    MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_facts, edge_key, key_row_ranges, key_rows,
+)
 from app.domain.road_network_build import along_way, blocked_one_way
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions
 from app.domain.search_materials import ColumnsOrEmpty
@@ -130,6 +132,17 @@ def drawn_rows(network: RoadNetwork, z: int, rows: np.ndarray, definitions: Road
     # 道路網に無い材料は値の無い列で読む。
     facts = ColumnsOrEmpty(edge_facts(network, rows), len(rows), definitions)
     return rows[~selected_rows(definitions, definitions.detail_classes, facts, len(rows))]
+
+
+def undrawn_edges(network: RoadNetwork, z: int, way_ids: np.ndarray, segments: np.ndarray,
+                  definitions: RoadClassDefinitions) -> np.ndarray:
+    """区間`(道, 区間番号)`ごとの、道路網にあってズーム`z`の路面タイルが描かない（`drawn_rows`が除く）か。道路網に無い区間は偽。"""
+    positions, rows = key_rows(network, edge_key(way_ids, segments))
+    drawn = np.isin(rows, drawn_rows(network, z, rows, definitions))
+    undrawn = np.zeros(len(way_ids), dtype=bool)
+    undrawn[positions] = True
+    undrawn[positions[drawn]] = False
+    return undrawn
 
 
 def drawn_regulation_variant(network: RoadNetwork, z: int, rows: np.ndarray, definitions: RoadClassDefinitions, at: datetime, *,

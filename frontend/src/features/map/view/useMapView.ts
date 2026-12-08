@@ -11,12 +11,15 @@ import { useMemo, useState, type ComponentProps } from "react";
 import type LensControl from "@/features/map/LensControl/LensControl";
 import {
   INITIAL_LAYER_VISIBILITY,
+  isLensLayer,
   lensMapLayerId,
+  omitsThinRoads,
   ROAD_LINE_MIN_ZOOM,
   TILE_ZOOM_TOO_WIDE_NOTICE,
   THIN_ROADS_OMITTED_NOTICE,
   tileZoomTooWideLayerIds,
   type LayerDataStatusByLayer,
+  type MapLayerDataSource,
   type MapLayerVisibility,
 } from "@/features/map/layers/mapLayers";
 import { UNSELECTED_LENS_ID, type LensId } from "@/lib/mapDisplay/routeStyleModes";
@@ -35,7 +38,7 @@ import { useStoredState } from "@/hooks/useStoredState";
 import type { Coordinates, RoadAvoidanceOverride } from "@/types/route";
 import { avoidanceChoiceOf, type RoadTabMap } from "@/lib/roadAvoidance";
 import type { MapTheme } from "@/lib/mapTheme";
-import { ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, type RideConditions } from "@/features/map/regionApi";
+import type { RideConditions } from "@/features/map/regionApi";
 import { useTimeFrames } from "@/features/map/useTimeFrames";
 import { snapDeg } from "@/lib/cardinalLabel";
 import { countsAxis, DISABLED_LABEL, STANDARD_COST_FACTOR } from "@/lib/costPreference";
@@ -204,8 +207,9 @@ export function useMapView({
     () => avoidanceChoiceOf(config.roadClasses.avoidance, roadAvoidance, mapTheme),
     [config.roadClasses.avoidance, roadAvoidance, mapTheme],
   );
-  // 引いた地図では、路面タイルが細い道を描かない（地図に出ない道を「区分の外」と読ませない）。
-  const thinRoadsOmitted = viewport !== null && viewport.zoom < ROAD_SURFACE_ALL_WAYS_MIN_ZOOM;
+  // 引いた地図では、細い道を描かない層がある（地図に出ない道を「区分の外」・「難所でない」と読ませない）。
+  const thinRoadsOmitted = (dataSource: MapLayerDataSource) =>
+    viewport !== null && omitsThinRoads(dataSource, viewport.zoom, config.roadClasses.detail_classes_min_zoom);
   // 道路タブで塗っている間は、拡大が足りず塗れないこと・細い道を塗らないことを道路タブに出す（道の層を出していないと、地図の上の
   // 行の状態の印が無い）。
   const roadTabMapNotice =
@@ -213,7 +217,7 @@ export function useMapView({
       ? null
       : ROAD_LINE_MIN_ZOOM !== undefined && viewport.zoom < ROAD_LINE_MIN_ZOOM
         ? TILE_ZOOM_TOO_WIDE_NOTICE
-        : thinRoadsOmitted
+        : thinRoadsOmitted(mapDisplay.axisLayers.road.dataSource)
           ? THIN_ROADS_OMITTED_NOTICE
           : null;
   // 式の木の条件の名前（`bearing_deg`・`speed_kmh`）で地図へ渡す。向きが無い・速度が数でない間は値の無いことにする。
@@ -272,9 +276,11 @@ export function useMapView({
     hidden,
     dataStatus: { ...mapLayerStatus, ...weather.dynamicWeatherDataStatus },
     caveats: {
-      ...(thinRoadsOmitted
-        ? Object.fromEntries(mapCatalog.roadLayers.map((layer) => [layer.id, THIN_ROADS_OMITTED_NOTICE]))
-        : {}),
+      ...Object.fromEntries(
+        mapCatalog.layers
+          .filter((layer) => !isLensLayer(layer) && thinRoadsOmitted(layer.dataSource))
+          .map((layer) => [layer.id, THIN_ROADS_OMITTED_NOTICE]),
+      ),
       ...weather.dynamicWeatherNotices,
     },
     zoomTooWideLayerIds: viewport ? tileZoomTooWideLayerIds(mapCatalog.layers, viewport.zoom) : [],
@@ -305,6 +311,9 @@ export function useMapView({
             ? "凡例の事実は標準の割合での値です。いまは「難所」タブで割合を変えているので、色はその割合で塗っています。"
             : null,
           windPreviousRunNotice(paintedLens?.materialConditions.includes("at") ? frames.lensWindPreviousRunFrom : null),
+          paintedLens && thinRoadsOmitted(mapDisplay.axisLayers.dedicated.dataSource)
+            ? THIN_ROADS_OMITTED_NOTICE
+            : null,
         ]
           .filter((line) => line !== null)
           .join(" ") || null,

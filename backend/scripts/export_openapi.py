@@ -161,7 +161,6 @@ from app.domain.primary_attributes import PRIMARY_ATTRIBUTES
 from app.domain.region import (
     MAX_MERCATOR_LATITUDE,
     ROAD_AT_PROPERTIES,
-    ROAD_SURFACE_ALL_WAYS_MIN_ZOOM,
     ROAD_TILE_MAX_ZOOM,
     DENSE_POINT_MIN_ZOOM,
     ROAD_TILE_MIN_ZOOM,
@@ -348,9 +347,7 @@ def main() -> None:
             # 道のタイルを要求するズーム範囲。frontendのMapLibreソース設定
             # （minzoom/maxzoom）とタイル要求のガードがこの値を使う。手書きで複製すると、
             # backendだけ広げてもfrontendが要求せずレイヤーが黙って消える。道の区間の線のタイルが配り始めるズームは
-            # 上の`road_layers`が層ごとに持ち、路面タイルは`road_tile_min_zoom`の手前までは層の値の同じ道をつなぐ。路面タイルが
-            # 細い道まで全部描くのは`road_surface_all_ways_min_zoom`から。
-            "road_surface_all_ways_min_zoom": ROAD_SURFACE_ALL_WAYS_MIN_ZOOM,
+            # 上の`road_layers`が層ごとに持ち、路面タイルは`road_tile_min_zoom`の手前までは層の値の同じ道をつなぐ。
             "road_tile_min_zoom": ROAD_TILE_MIN_ZOOM,
             "road_tile_max_zoom": ROAD_TILE_MAX_ZOOM,
             # 交差点ごと・道沿いに密に並ぶ点を描き始めるズーム。
@@ -424,7 +421,8 @@ def main() -> None:
             "legendSharedRows": {key: row._asdict() for key, row in LEGEND_SHARED_ROWS.items()},
             "layerCategories": [c._asdict() for c in MAP_LAYER_CATEGORIES],
             "layerDataSources": [
-                {"key": source.key, "minZoom": source.min_zoom} for source in MAP_LAYER_DATA_SOURCES
+                {"key": source.key, "minZoom": source.min_zoom, "leavesOutDetailClasses": source.leaves_out_detail_classes}
+                for source in MAP_LAYER_DATA_SOURCES
             ],
             "layerDataNatures": list(MAP_LAYER_DATA_NATURES),
             # 地図に載るものの、描き方以外の宣言（種別・情報源・性質・最初に隠す行）。

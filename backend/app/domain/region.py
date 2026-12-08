@@ -31,9 +31,8 @@ _ARTERIAL_HIGHWAYS = (
     CYCLEWAY_HIGHWAY)
 #: 路面タイルが、ズームごとに描く道の種別（OSMの`highway`の値）。表に無いズームは、`ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`より
 #: 引いていれば引いた地図で描かない区分の道を除いて描き、そこからは全部の道を描く。引いた地図では細い道が見分けられない
-#: 一方、細い道がフィーチャーの大半を占めてタイルを焼く時間を決める。
-#: `ROAD_TILE_MIN_ZOOM`からは道を押した小窓・レンズがタイルと同じ道を`highway`の値で絞らずに読むので、表に置けるのは
-#: その手前のズームだけ。
+#: 一方、細い道がフィーチャーの大半を占めてタイルを焼く時間を決める。道を押した小窓・レンズ・参考の層の規制も、
+#: そのズームのタイルが描く道だけを読む（`domain/road_features.py: drawn_rows`）。
 ROAD_SURFACE_TILE_HIGHWAYS: Mapping[int, tuple[str, ...]] = MappingProxyType({
     10: _ARTERIAL_HIGHWAYS,
     11: (*_ARTERIAL_HIGHWAYS, "tertiary", "tertiary_link"),
