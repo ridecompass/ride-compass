@@ -197,8 +197,8 @@
 - **道路タブの見出しは地図の層から作る**: 管理DBの見出しは除外に出す分け方ごとに1つで、名前は分け方の名前、並びは凡例の層の並び
   （`domain/road_classes.py: published_map_layers`）。見出しの名前・並びを別に持たないので、凡例と道路タブは食い違わない。
   除外に出す分け方は地図の線の層でなければならない（外部キー）——凡例に無い見出しを作らない。法の決まりの行（0次ハードフィルタの
-  行）は先頭の1つの見出しにまとめ、見出しは地図の層「自転車の通行規制」（`domain/map_display.py: LEGAL_RESTRICTION_LAYER_ID`・
-  `LEGAL_RESTRICTION_LABEL`）と同じにする。行の`heading`が見出しを指し、`section`・`class_key`は路面タイルから道を引く鍵のまま。
+  行）は先頭の1つの見出しにまとめ、見出しは地図の層「自転車の通行規制」（`domain/map_display.py: BICYCLE_RESTRICTION_LAYER_ID`・
+  `BICYCLE_RESTRICTION_LABEL`）と同じにする。行の`heading`が見出しを指し、`section`・`class_key`は路面タイルから道を引く鍵のまま。
 - **地図の線の層の値もbackendが決める**（`domain/road_classes.py: layer_columns`）。値は区分の鍵か「データなし」で、地図の線
   （路面タイルに焼く）とルートの区間の帯が同じ値を読む。地図は条件を当てない。
 - **本番へは管理APIで全体を入れる**（`PUT /api/admin/road-classes`・`PUT /api/admin/cost-axes`）。全体のJSONは本番の今の全体

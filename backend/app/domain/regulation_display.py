@@ -9,13 +9,13 @@ from typing import Any
 
 from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.legal_rules import TURN_PROHIBITED_RULES
-from app.domain.map_display import LEGAL_RESTRICTION_LAYER_ID, MAP_LAYERS, REGULATION_REFERENCE_LAYER_ID
+from app.domain.map_display import BICYCLE_RESTRICTION_LAYER_ID, MAP_LAYERS, REGULATION_REFERENCE_LAYER_ID
 from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY, REFERENCE_TEXT_PROPERTY
 from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.traffic_regulation import REGULATION_SPECS, RegulationKind, RegulationPlace
 from app.domain.turn_signs import TURN_SIGN_BEARING_PROPERTY, TURN_SIGN_PROPERTY, TURN_SIGN_VALUES
 
-#: 通れない道の縞と、一方通行の帯の模様（`domain/map_display.py: LEGAL_RESTRICTION_LAYER_ID`の層）。線の太さは背景の地図がその道を
+#: 通れない道の縞と、一方通行の帯の模様（`domain/map_display.py: BICYCLE_RESTRICTION_LAYER_ID`の層）。線の太さは背景の地図がその道を
 #: 描く太さに合わせる（道路タブを地図で見ている間の段の線も同じ太さ）。縞は1周期の幅（px）、帯は山形の間隔と線の太さ（px）と帯の濃さ。
 LEGAL_STRIPE_PERIOD_PX = 10
 ONE_WAY_CHEVRON_SPACING_PX = 14
@@ -76,8 +76,8 @@ def regulation_display(reference_kinds: Collection[RegulationKind]) -> dict[str,
         "chevronStrokePx": ONE_WAY_CHEVRON_STROKE_PX,
         "bandOpacity": ONE_WAY_BAND_OPACITY,
         "layers": {
-            LEGAL_RESTRICTION_LAYER_ID: {
-                "roadLayer": _DATA_SOURCES[LEGAL_RESTRICTION_LAYER_ID],
+            BICYCLE_RESTRICTION_LAYER_ID: {
+                "roadLayer": _DATA_SOURCES[BICYCLE_RESTRICTION_LAYER_ID],
                 "kindProperty": HARD_FILTER_PROPERTY,
                 "colors": {"stripe": "legal_stripe", "stripeGap": "legal_stripe_gap", "band": "one_way_band",
                            "chevron": "one_way_chevron"},

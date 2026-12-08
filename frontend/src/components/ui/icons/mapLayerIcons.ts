@@ -30,7 +30,7 @@ export type StaticMapLayerId = (typeof mapDisplay.layers)[number]["id"];
 
 /** レイヤーのアイコン。省略できない（描く側の対応表で引く形だと、書き忘れても汎用のアイコンで見分けの付かないまま出続ける）。 */
 export const MAP_LAYER_ICONS: Record<StaticMapLayerId, MapIconComponent> = {
-  legalRestriction: BanIcon,
+  bicycleRestriction: BanIcon,
   regulationReference: RegulationRegisterIcon,
   elevation: ElevationIcon,
   landcover: LandcoverIcon,
