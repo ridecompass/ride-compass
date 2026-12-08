@@ -77,7 +77,7 @@ CI・フック・開発環境の用意のスクリプト）・`tools/`（アプ�
   - **管理データ（較正値・道の区分・費用の軸の定義）と道路網の置き場は、1回の要求・生成の入口で1回だけ読み、その写しを
     渡す**。管理APIと派生の作り直しは、要求の途中でもプロセス内の全体・置き場を差し替えるので、途中で読み直すと、検めた値と
     計算する値、規制のコマとタイルの中身が別の世代になる。管理データの写しを取ってよい口は`domain/model_settings.py: current_model_settings`
-    だけ（利用者の値を受ける要求では、要求のモデルが受け取るときに取る`api/routers/cost_axis_catalog.py: CostPreferenceRequest`）、
+    だけ（利用者の値を受ける要求では、要求のモデルが受け取るときに取る`api/cost_preference_request.py: CostPreferenceRequest`）、
     道路網は`infrastructure/road_network_store.py: current`で、どちらも受け取った側は引数で回す。
 - **`batch/`**: 外部ソースの取込（`ingest*`・`source_adapters/`）と派生の生成
   （`derive_*`）。**実行順は`derive_cli.py`だけが持つ**。派生の作り直しは作り直した表を

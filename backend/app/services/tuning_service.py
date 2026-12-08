@@ -11,7 +11,9 @@ DBへ書いただけでは次のリクエストが古い値を読むため、書
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.tuning import TUNING_VALUES
+from app.domain.model_settings import current_model_settings
+from app.domain.tuning import TUNING_VALUES, TuningParameter
+from app.domain.tuning_labels import TuningParameterView, tuning_parameter_view
 from app.infrastructure.tuning_overrides import TuningOverrideStore, load_tuning_values
 
 
@@ -32,8 +34,10 @@ class TuningService:
         self._session = session
         self._overrides = overrides
 
-    async def save_value(self, param_id: str, value: float) -> None:
-        """1件を書き、確定したらプロセスの値を差し替える（確定の前に失敗すれば、セッションを閉じるときに巻き戻る）。"""
-        await self._overrides.set_value(param_id, value)
+    async def save_value(self, parameter: TuningParameter, value: float) -> TuningParameterView:
+        """1件を書き、確定したらプロセスの値を差し替え、差し替えた後の写しで見せ方を返す（確定の前に失敗すれば、
+        セッションを閉じるときに巻き戻る）。"""
+        await self._overrides.set_value(parameter.id, value)
         await self._session.commit()
-        TUNING_VALUES[param_id] = value
+        TUNING_VALUES[parameter.id] = value
+        return tuning_parameter_view(parameter, current_model_settings())
