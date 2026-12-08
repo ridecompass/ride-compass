@@ -14,18 +14,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.road_classes import RoadClassDefinitions
 from app.infrastructure.road_class_models import (
-    RoadAttachedClassRow,
-    RoadDetailClassRow,
+    ROAD_CLASS_ROLES,
     RoadAvoidanceClassificationRow,
     RoadAvoidanceOverrideRow,
     RoadClassConditionRow,
     RoadClassConditionTermRow,
     RoadClassificationRow,
+    RoadClassRoleRow,
     RoadClassRow,
     RoadMapLayerRow,
     RoadRollingResistanceClassRow,
     RoadRollingResistanceRow,
-    RoadWalkingClassRow,
 )
 
 # 2つの入れ替えが重なると、後の取引が前の取引の入れた行を消せずに主キーで断られる。表ごとの読みの間に入れ替えが確定すると、
@@ -39,14 +38,12 @@ async def _keyed[T](session: AsyncSession, row_type: type[T], key: str) -> dict[
     return {getattr(row, key): row for row in rows}
 
 
-async def _selection[T: (RoadWalkingClassRow, RoadAttachedClassRow, RoadDetailClassRow)](
-    session: AsyncSession, row_type: type[T]
-) -> dict[str, list[str]]:
-    """区分を選ぶ表の行を、分け方 → 区分の鍵の並びへ。"""
-    selection: dict[str, list[str]] = defaultdict(list)
-    for row in await session.scalars(select(row_type).order_by(text("classification_key, class_key"))):
-        selection[row.classification_key].append(row.class_key)
-    return selection
+async def _roles(session: AsyncSession) -> dict[str, dict[str, list[str]]]:
+    """区分の役割の行を、全体の欄`<役割>_classes` → 分け方 → 区分の鍵の並びへ。"""
+    selections: dict[str, dict[str, list[str]]] = {f"{role}_classes": defaultdict(list) for role in ROAD_CLASS_ROLES}
+    for row in await session.scalars(select(RoadClassRoleRow).order_by(text("classification_key, class_key"))):
+        selections[f"{row.role}_classes"][row.classification_key].append(row.class_key)
+    return selections
 
 
 async def read_road_classes(session: AsyncSession) -> RoadClassDefinitions:
@@ -62,9 +59,7 @@ async def read_road_classes(session: AsyncSession) -> RoadClassDefinitions:
             "map_layers": await _keyed(session, RoadMapLayerRow, "classification_key"),
             "rolling_resistance_classification": next(iter(rolling), None),
             "rolling_resistance_classes": rolling_classes,
-            "walking_classes": await _selection(session, RoadWalkingClassRow),
-            "attached_classes": await _selection(session, RoadAttachedClassRow),
-            "detail_classes": await _selection(session, RoadDetailClassRow),
+            **await _roles(session),
             "avoidance_classifications": await _keyed(session, RoadAvoidanceClassificationRow, "classification_key"),
         },
         from_attributes=True,
@@ -81,7 +76,7 @@ async def replace_road_class_rows(session: AsyncSession, definitions: RoadClassD
     await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _WRITE_LOCK_KEY})
     for row_type in (
         RoadClassConditionTermRow, RoadClassConditionRow, RoadRollingResistanceClassRow, RoadRollingResistanceRow,
-        RoadWalkingClassRow, RoadAttachedClassRow, RoadDetailClassRow, RoadAvoidanceOverrideRow, RoadAvoidanceClassificationRow, RoadMapLayerRow,
+        RoadClassRoleRow, RoadAvoidanceOverrideRow, RoadAvoidanceClassificationRow, RoadMapLayerRow,
         RoadClassRow, RoadClassificationRow,
     ):
         await session.execute(delete(row_type))
@@ -105,11 +100,9 @@ async def replace_road_class_rows(session: AsyncSession, definitions: RoadClassD
         for key, by_class in definitions.rolling_resistance_classes.items() for class_key, tuning_id in by_class.items()
     )
     session.add_all(
-        row_type(classification_key=key, class_key=class_key)
-        for row_type, selection in ((RoadWalkingClassRow, definitions.walking_classes),
-                                    (RoadAttachedClassRow, definitions.attached_classes),
-                                    (RoadDetailClassRow, definitions.detail_classes))
-        for key, class_keys in selection.items() for class_key in class_keys
+        RoadClassRoleRow(classification_key=key, class_key=class_key, role=role)
+        for role in ROAD_CLASS_ROLES
+        for key, class_keys in getattr(definitions, f"{role}_classes").items() for class_key in class_keys
     )
     session.add_all(
         _row(RoadAvoidanceClassificationRow, a, classification_key=key, overrides={
