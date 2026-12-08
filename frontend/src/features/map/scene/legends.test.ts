@@ -174,48 +174,47 @@ describe("凡例の行ごとの絞り込み", () => {
   });
 });
 
-describe.each(REGULATION_LAYERS.map((layer, index) => [layer.id, layer, regulationLegendAxes()[index]!] as const))(
-  "%s の凡例",
-  (_id, layer, axis) => {
-    /** 行の鍵ごとの、その行に入る地物のタイルのプロパティ。種類の行は、種類の値の地物と、種類を描く絵の地物。 */
-    function samplesOf(key: string): Record<string, unknown>[] {
-      if (key === REGULATION_REST_KEY) return [{ [layer.kindProperty]: "どの種類の値でもない名前" }];
-      const kind = layer.kinds[key]!;
-      const turn = layer.turn;
-      const marks: Record<string, Record<string, unknown>[]> = {
-        stripe: [],
-        stop: [],
-        band: [
-          { [REGULATION.oneWayProperty]: REGULATION.oneWayAlong },
-          { [REGULATION.oneWayProperty]: REGULATION.oneWayAgainst },
-        ],
-        turn:
-          turn.style === "sign" ? [{ [turn.property]: Object.keys(turn.values)[0], [turn.bearingProperty]: 0 }] : [],
-      };
-      return [...kind.values.map((value) => ({ [layer.kindProperty]: value })), ...marks[kind.mark]!];
-    }
+describe.each(
+  REGULATION_LAYERS.map((layer, index) => [layer.id, layer, regulationLegendAxes("light")[index]!] as const),
+)("%s の凡例", (_id, layer, axis) => {
+  /** 行の鍵ごとの、その行に入る地物のタイルのプロパティ。種類の行は、種類の値の地物と、種類を描く絵の地物。 */
+  function samplesOf(key: string): Record<string, unknown>[] {
+    if (key === REGULATION_REST_KEY) return [{ [layer.kindProperty]: "どの種類の値でもない名前" }];
+    const kind = layer.kinds[key]!;
+    const turn = layer.turn;
+    const marks: Record<string, Record<string, unknown>[]> = {
+      stripe: [],
+      stop: [],
+      band: [
+        { [REGULATION.oneWayProperty]: REGULATION.oneWayAlong },
+        { [REGULATION.oneWayProperty]: REGULATION.oneWayAgainst },
+      ],
+      turn: turn.style === "sign" ? [{ [turn.property]: Object.keys(turn.values)[0], [turn.bearingProperty]: 0 }] : [],
+    };
+    return [...kind.values.map((value) => ({ [layer.kindProperty]: value })), ...marks[kind.mark]!];
+  }
 
-    /** 凡例で`hidden`の行を隠した地図に、地物`properties`が描かれるか。 */
-    function drawn(hidden: readonly string[], properties: Record<string, unknown>): boolean {
-      const { layers } = regulationGroup.build({
-        tiles: roadTilesFrom(regionTileConfig.road_layers, null),
-        visible: { [layer.id]: true },
-        hiddenKeys: { [layer.id]: hidden },
-        roadWidth: null,
-      });
-      return layers.some(
-        (entry) => entry.role.startsWith(`${layer.id}-`) && entry.visible && matchesFilter(entry.filter, properties),
-      );
-    }
-
-    // チェックを外した行の地物だけが消えないと、凡例のチェックと地図が食い違う。
-    it.each(axis.entries.map((entry) => entry.key))("「%s」を隠すと、その行の地物だけが消える", (key) => {
-      const own = samplesOf(key);
-      expect(own.length).toBeGreaterThan(0);
-      for (const properties of own) expect(drawn([key], properties), JSON.stringify(properties)).toBe(false);
-      const others = axis.entries.filter((entry) => entry.key !== key).flatMap((entry) => samplesOf(entry.key));
-      expect(others.length).toBeGreaterThan(0);
-      for (const properties of others) expect(drawn([key], properties), JSON.stringify(properties)).toBe(true);
+  /** 凡例で`hidden`の行を隠した地図に、地物`properties`が描かれるか。 */
+  function drawn(hidden: readonly string[], properties: Record<string, unknown>): boolean {
+    const { layers } = regulationGroup.build({
+      tiles: roadTilesFrom(regionTileConfig.road_layers, null),
+      visible: { [layer.id]: true },
+      hiddenKeys: { [layer.id]: hidden },
+      roadWidth: null,
+      theme: "light",
     });
-  },
-);
+    return layers.some(
+      (entry) => entry.role.startsWith(`${layer.id}-`) && entry.visible && matchesFilter(entry.filter, properties),
+    );
+  }
+
+  // チェックを外した行の地物だけが消えないと、凡例のチェックと地図が食い違う。
+  it.each(axis.entries.map((entry) => entry.key))("「%s」を隠すと、その行の地物だけが消える", (key) => {
+    const own = samplesOf(key);
+    expect(own.length).toBeGreaterThan(0);
+    for (const properties of own) expect(drawn([key], properties), JSON.stringify(properties)).toBe(false);
+    const others = axis.entries.filter((entry) => entry.key !== key).flatMap((entry) => samplesOf(entry.key));
+    expect(others.length).toBeGreaterThan(0);
+    for (const properties of others) expect(drawn([key], properties), JSON.stringify(properties)).toBe(true);
+  });
+});

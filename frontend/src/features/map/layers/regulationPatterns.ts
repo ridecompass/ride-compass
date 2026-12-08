@@ -1,12 +1,12 @@
 import type { MapSceneImage } from "@/features/map/scene/mapScene";
 import { drawCanvasIcon, ICON_PIXEL_RATIO } from "@/features/map/layers/sdfIcon";
-import palette from "@/types/generated/palette.json";
 import {
   REGULATION,
   type RegulationLayer,
   type RegulationMark,
   type TurnArrow,
 } from "@/lib/mapDisplay/regulationLayers";
+import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";
 
 // 道に規制を描く層の絵: 通れない道の縞と、一方通行の帯の模様（線に沿って繰り返す絵。`line-pattern`）と、曲がる所の標識。模様の線は
 // 絵の高さを線の太さへ縮めて描くので、縞と帯は線の幅いっぱいに出る。寸法と色の名前は層の宣言（`lib/mapDisplay/regulationLayers.ts`）が持つ。
@@ -100,17 +100,20 @@ type RegulationSwatch = { readonly color: string; readonly pattern: string } & (
   { readonly line: true } | { readonly diameterPx: number }
 );
 
-/** 層`layer`の絵（id は層の id から作る）と、縞・帯の向きごとの絵の id と、曲がる所の標識の絵の id の頭（続けて標識の値を書く）と、
- * 種類を描く絵ごとの凡例の見本（地図と同じ色と形。宣言に描き方の無い絵は持たない）。 */
-export function regulationPatterns(layer: RegulationLayer) {
+/** 地の明るさ`theme`の地図に描く、層`layer`の絵（id は層の id と地の明るさから作る。地図は同じ id の絵を描き直さない）と、縞・帯の
+ * 向きごとの絵の id と、曲がる所の標識の絵の id の頭（続けて標識の値を書く）と、種類を描く絵ごとの凡例の見本（地図と同じ色と形。
+ * 宣言に描き方の無い絵は持たない）と、点の色。 */
+export function regulationPatterns(layer: RegulationLayer, theme: MapTheme) {
+  const semantic = semanticColorsOn(theme);
   const colors = Object.fromEntries(
-    Object.entries(layer.colors).map(([part, name]) => [part, palette.semantic[name]]),
+    Object.entries(layer.colors).map(([part, name]) => [part, semantic[name]]),
   ) as RegulationColors;
+  const head = `${layer.id}-${theme}`;
   const ids = {
-    stripe: `${layer.id}-stripe`,
-    along: `${layer.id}-one-way-along`,
-    against: `${layer.id}-one-way-against`,
-    turnSign: `${layer.id}-turn-sign-`,
+    stripe: `${head}-stripe`,
+    along: `${head}-one-way-along`,
+    against: `${head}-one-way-against`,
+    turnSign: `${head}-turn-sign-`,
   };
   const turn = layer.turn;
   const images: readonly MapSceneImage[] = [
@@ -145,7 +148,7 @@ export function regulationPatterns(layer: RegulationLayer) {
           },
         }),
   };
-  return { ids, images, swatches };
+  return { ids, images, swatches, color: colors.band };
 }
 
 /** 凡例の見本の塗り（CSS の`background`）。地図の模様と同じ色と形を、見本の高さへ縮めて繰り返す。 */

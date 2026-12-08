@@ -26,6 +26,7 @@ function chips(options: Partial<Options> = {}) {
     dataStatus: {},
     caveats: {},
     zoomTooWideLayerIds: [],
+    mapTheme: "light",
     ...options,
   });
 }

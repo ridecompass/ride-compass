@@ -235,6 +235,7 @@ export function useMapView({
   );
 
   const chips = overlayChips({
+    mapTheme,
     layers: mapCatalog.layers,
     roadLayers: mapCatalog.roadLayers,
     visibility: layerVisibility,

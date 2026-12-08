@@ -8,6 +8,7 @@
 """
 
 import math
+from typing import Literal, NamedTuple
 
 from app.domain.registry import PrimaryAttributeSpec
 
@@ -223,13 +224,65 @@ BASEMAP_MUTED_SATURATION_SCALE = 0.1
 BASEMAP_MUTED_GROUND_PULL = 0.5
 BASEMAP_MUTED_ICON_OPACITY_SCALE = 0.4
 
-#: 暗い地図の上の役割の色。暗い地に対してコントラスト比3:1を割る色だけを差し替える。白い縁取りで地から浮く印（点の四角・
-#: 地点の検索の候補）の塗りと、地の上で読ませない色（当たり判定・標識の絵・矢印の縁）は差し替えない。
+#: 暗い地図の上の役割の色。暗い地に対してコントラスト比3:1を割る色だけを差し替える（差し替えない色は`GROUND_CONTRAST_EXEMPTIONS`）。
 SEMANTIC_COLORS_ON_DARK: dict[str, str] = {
     **SEMANTIC_COLORS,
     # 暗い地では明るいほど目に立つので、最も悪い側は暗くせず明るいローズへ寄せる。
     "evaluation_extreme": "#fb7185",
     "route_selected_halo": "#93c5fd",
+    # 帯の中の白い山形とも見分けられる明るさに留める。
+    "one_way_band": "#3b82f6",
+    # 縞の隙間の白・曲がる所の白抜きの丸とも見分けられる明るさに留める。
+    "regulation_reference": "#d946ef",
+}
+
+MapGround = Literal["light", "dark"]
+_BOTH_GROUNDS: tuple[MapGround, ...] = ("light", "dark")
+
+
+class GroundContrastExemption(NamedTuple):
+    """役割の色を、地図の地に対する下限から外す地（`grounds`）と、その理由（`reason`）。"""
+
+    grounds: tuple[MapGround, ...]
+    reason: str
+
+
+#: 地図の地に対する下限から外す役割。ここに無い役割は、縁取りを持たずに地図の地へ直に塗る色として、明るい地図の地
+#: （`basemap_ground`）に`SEMANTIC_COLORS`の色が、暗い地図の地（`BASEMAP_DARK_*`で作った地色）に`SEMANTIC_COLORS_ON_DARK`の色が、
+#: コントラスト比3:1を割らない。外す理由は、地に直に塗らないか、その地図に描かないか、利用者が選んだ見え方を下限より優先するかの
+#: どれかで、役割を足すときは下限に届く色を選ぶか、ここへ理由を書く。
+GROUND_CONTRAST_EXEMPTIONS: dict[str, GroundContrastExemption] = {
+    # 意味を明るさで示す色。濃くして下限に届かせると、黄がからし色・茶色になり、「少し」の段が隣の段の色に寄る。
+    "evaluation_mid": GroundContrastExemption(("light",), "評価の中ほどの黄は、濃くすると良い側・悪い側と見分けにくくなる"),
+    "inspected": GroundContrastExemption(("light",), "詳細を見ている道の黄は、濃くすると道路タブの避けるの橙に寄る"),
+    "road_avoidance_slight_prefer": GroundContrastExemption(("light",), "「少し好む」は好むの緑の薄い色で段を示す"),
+    "road_avoidance_slight_avoid": GroundContrastExemption(("light",), "「少し避ける」は避けるの橙の薄い色で段を示す"),
+    # 地に直に塗らない色。
+    "no_data": GroundContrastExemption(("light",), "値が無い道は薄く描き、線が見える下限を別に持つ"),
+    "neutral": GroundContrastExemption(("light",), "ルートの線の色で、暗い縁取りの上に描く"),
+    "ride_track": GroundContrastExemption(("dark",), "走行ログの地図は明るい地図だけで描く"),
+    "loading": GroundContrastExemption(_BOTH_GROUNDS, "地図に塗る所が無い"),
+    "hidden": GroundContrastExemption(_BOTH_GROUNDS, "透明で、何も描かない"),
+    "hit": GroundContrastExemption(_BOTH_GROUNDS, "不透明度0で塗る当たり"),
+    "basemap_ground": GroundContrastExemption(_BOTH_GROUNDS, "地そのものの色"),
+    "route_casing": GroundContrastExemption(_BOTH_GROUNDS, "線の外の縁取りで、地との差は中の線との明暗が持つ"),
+    "route_arrow_halo": GroundContrastExemption(_BOTH_GROUNDS, "白い矢印の縁取り"),
+    "mark_halo": GroundContrastExemption(_BOTH_GROUNDS, "白い縁の外の暗い細線"),
+    "mark_stroke": GroundContrastExemption(_BOTH_GROUNDS, "印の線の外の白い縁で、外に暗い細線を引く"),
+    "mark_ink": GroundContrastExemption(_BOTH_GROUNDS, "白い縁と暗い細線の内側に塗る印の線"),
+    "route_arrow": GroundContrastExemption(_BOTH_GROUNDS, "ルートの線の上に描く矢印"),
+    "mark_glyph": GroundContrastExemption(_BOTH_GROUNDS, "点の角丸四角の上に載る絵記号"),
+    "pin_face": GroundContrastExemption(_BOTH_GROUNDS, "地点のピンの台で、影で地から浮く"),
+    "pin_origin_unresolved": GroundContrastExemption(_BOTH_GROUNDS, "地点のピンの白い台の上の記号"),
+    "place_candidate": GroundContrastExemption(_BOTH_GROUNDS, "白い縁取りで地から浮く候補の丸の塗り"),
+    "place_candidate_picked": GroundContrastExemption(_BOTH_GROUNDS, "白い縁取りで地から浮く候補の丸の塗り"),
+    "legal_stripe_gap": GroundContrastExemption(_BOTH_GROUNDS, "縞の模様の中で、対の色と交互に塗る"),
+    "one_way_chevron": GroundContrastExemption(_BOTH_GROUNDS, "帯の模様の中で、帯の色の上に描く山形"),
+    **{
+        role: GroundContrastExemption(_BOTH_GROUNDS, "点の絵の中で、絵の台の上に載る色")
+        for role in ("sign_regulatory_text", "sign_warning", "sign_ink", "sign_face", "sign_post", "signal_go",
+                     "signal_caution", "crash")
+    },
 }
 
 #: 費用の軸の識別色。費用の軸の一覧の順に当てる。

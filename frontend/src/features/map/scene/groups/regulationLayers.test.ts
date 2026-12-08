@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import { REGULATION, REGULATION_LAYERS, type RegulationLayer } from "@/lib/mapDisplay/regulationLayers";
 import { evaluateExpression as evaluate, matchesFilter } from "@/testing/mapExpressions";
+import type { MapTheme } from "@/lib/mapTheme";
+import palette from "@/types/generated/palette.json";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
 import { regulationGroup, type RegulationState } from "./regulationLayers";
@@ -18,6 +20,7 @@ function build(layer: RegulationLayer, state: Partial<RegulationState> = {}) {
     visible: { [layer.id]: true },
     hiddenKeys: {},
     roadWidth: () => ["literal", 1],
+    theme: "light",
     ...state,
   });
 }
@@ -78,5 +81,34 @@ describe.each(
       sign.visible,
       build(layer, { visible: {} }).layers.find((entry) => entry.role === sign.role)!.visible,
     ]).toEqual([true, false]);
+  });
+});
+
+describe.each(REGULATION_LAYERS.map((layer) => [layer.id, layer] as const))("%s の地の明るさ", (_id, layer) => {
+  /** 地の明るさ`theme`の地図の、この層の縞・帯の絵の id と、点（一時停止・白抜きの丸）の色。 */
+  function look(theme: MapTheme) {
+    const own = build(layer, { theme }).layers.filter(
+      (entry) => entry.role.startsWith(`${layer.id}-`) && !entry.hitTargets,
+    );
+    return {
+      patterns: own.flatMap((entry) => (entry.type === "line" ? [entry.paint["line-pattern"]] : [])),
+      colors: new Set(
+        own.flatMap((entry) =>
+          entry.type === "circle"
+            ? [entry.paint["circle-color"], entry.paint["circle-stroke-color"] ?? entry.paint["circle-color"]]
+            : [],
+        ),
+      ),
+    };
+  }
+
+  // 地図は同じ id の絵を描き直さないので、暗い地図の絵が明るい地図と同じ id だと、明るい地図の色のまま残る。
+  it("暗い地図では、点を暗い地用の色で、縞・帯を明るい地図と別の絵で描く", () => {
+    const light = look("light");
+    const dark = look("dark");
+    const points = layer.stop !== null || layer.turn.style === "ring";
+
+    expect(dark.colors).toEqual(new Set(points ? [palette.semantic_on_dark[layer.colors.band]] : []));
+    expect(dark.patterns.filter((id) => light.patterns.includes(id))).toEqual([]);
   });
 });

@@ -20,20 +20,23 @@ import {
   pointLegendAxes,
   regulationLegendAxes,
   roadLegendAxes,
+  type SceneLegendAxis,
 } from "@/features/map/scene/legends";
+import type { MapTheme } from "@/lib/mapTheme";
 
 import { hiddenKeysOf, presentHiddenKeys } from "./legendFilters";
 import type { HiddenLegendKeys } from "./mapLook";
 
 type ChipLegend = Omit<LegendFilterSummaryAxis, "hiddenKeys">;
 
-// 点・災害・道に規制を描く層の凡例は生成物の宣言だけから決まるので、一度だけ組む。
-const DECLARED_LEGEND_AXES = [...pointLegendAxes(), disasterSourceLegendAxis(), ...regulationLegendAxes()];
+// 点・災害・道に規制を描く層の凡例は生成物の宣言と地の明るさ（規制の見本は地図と同じ色で描く）だけから決まるので、地の明るさごとに
+// 一度だけ組む。
+const DECLARED_LEGEND_AXES_ON: Readonly<Record<MapTheme, readonly SceneLegendAxis[]>> = {
+  light: [...pointLegendAxes(), disasterSourceLegendAxis(), ...regulationLegendAxes("light")],
+  dark: [...pointLegendAxes(), disasterSourceLegendAxis(), ...regulationLegendAxes("dark")],
+};
 
-function chipLegends(
-  layer: ChipLayerDescriptor,
-  legendAxes: readonly (typeof DECLARED_LEGEND_AXES)[number][],
-): ChipLegend[] {
+function chipLegends(layer: ChipLayerDescriptor, legendAxes: readonly SceneLegendAxis[]): ChipLegend[] {
   return [
     ...legendAxes
       .filter((axis) => axis.layerId === layer.id)
@@ -57,9 +60,11 @@ export function overlayChips(options: {
   /** レイヤーごとの、描いている値の扱いの但し書き。 */
   caveats: Partial<Record<MapLayerId, string>>;
   zoomTooWideLayerIds: readonly MapLayerId[];
+  /** 地図の地の明るさ。凡例の見本を地図と同じ色にする。 */
+  mapTheme: MapTheme;
 }): OverlayLayerChip[] {
   const { hidden } = options;
-  const legendAxes = [...roadLegendAxes(options.roadLayers), ...DECLARED_LEGEND_AXES];
+  const legendAxes = [...roadLegendAxes(options.roadLayers), ...DECLARED_LEGEND_AXES_ON[options.mapTheme]];
   return options.layers
     .filter((layer): layer is ChipLayerDescriptor => !isLensLayer(layer))
     .map((layer) => ({
