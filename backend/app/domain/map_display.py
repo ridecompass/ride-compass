@@ -76,6 +76,8 @@ class MapLayerDataSource(NamedTuple):
     key: str
     #: このズーム未満では配信されない（ONにしても地図には何も出ない）。無いものはNone。
     min_zoom: int | None = None
+    #: 引いた地図で描かない区分（`domain/road_classes.py: RoadClassDefinitions.detail_classes`）の道を、路面タイルと同じズームまで省くか。
+    leaves_out_detail_classes: bool = False
 
 
 #: タイルで配る一次属性の系統（`domain/registry.py: TileKind`の名前）。道の線の層の情報源は`_ROAD_LAYER_DATA_SOURCE`。
@@ -95,9 +97,9 @@ _REFERENCE_DATA_SOURCE = "regulation_reference"
 #: 最小ズームは配信の性質なので情報源の側で持つ——レイヤーごとに書くと、同じタイルを
 #: 読むレイヤーの1つだけ書き忘れても型が通り、その行だけ案内が出ない。
 MAP_LAYER_DATA_SOURCES: tuple[MapLayerDataSource, ...] = (
-    MapLayerDataSource(_ROAD_LAYER_DATA_SOURCE, ROAD_SURFACE_TILE_MIN_ZOOM),
-    MapLayerDataSource(_LENS_DATA_SOURCE, ROAD_TILE_MIN_ZOOM),
-    MapLayerDataSource(_REFERENCE_DATA_SOURCE, ROAD_TILE_MIN_ZOOM),
+    MapLayerDataSource(_ROAD_LAYER_DATA_SOURCE, ROAD_SURFACE_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
+    MapLayerDataSource(_LENS_DATA_SOURCE, ROAD_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
+    MapLayerDataSource(_REFERENCE_DATA_SOURCE, ROAD_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
     *(MapLayerDataSource(kind, ROAD_TILE_MIN_ZOOM) for kind in _TILE_KINDS),
     MapLayerDataSource("gsiRelief"),
     MapLayerDataSource("landcoverRaster", LANDCOVER_TILE_MIN_ZOOM),

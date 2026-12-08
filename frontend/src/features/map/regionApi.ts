@@ -34,8 +34,6 @@ export function landcoverTileUrl(): string {
 
 // 道のタイルを要求するズーム範囲。正はbackendで、生成物で受け取る。点のタイルとレンズのタイルと押した所の道は
 // `ROAD_TILE_MIN_ZOOM`から、道の区間の線のタイルは層ごとに生成物の`road_layers`の`min_zoom`から。
-/** 路面タイルが細い道まで全部描く、いちばん引いたズーム。 */
-export const ROAD_SURFACE_ALL_WAYS_MIN_ZOOM = regionTileConfig.road_surface_all_ways_min_zoom;
 export const ROAD_TILE_MIN_ZOOM = regionTileConfig.road_tile_min_zoom;
 export const ROAD_TILE_MAX_ZOOM = regionTileConfig.road_tile_max_zoom;
 /** 交差点ごと・道沿いに密に並ぶ点を描き始めるズーム。 */

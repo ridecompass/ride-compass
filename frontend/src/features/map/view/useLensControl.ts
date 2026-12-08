@@ -4,7 +4,11 @@
 import { useMemo, type ComponentProps } from "react";
 
 import type LensControl from "@/features/map/LensControl/LensControl";
-import { lensMapLayerId, type LayerDataStatusByLayer } from "@/features/map/layers/mapLayers";
+import {
+  lensMapLayerId,
+  THIN_ROADS_OMITTED_NOTICE,
+  type LayerDataStatusByLayer,
+} from "@/features/map/layers/mapLayers";
 import { UNSELECTED_LENS_ID, type LensId } from "@/lib/mapDisplay/routeStyleModes";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { costLensOptions } from "@/features/map/costLens";
@@ -34,6 +38,8 @@ interface LensControlInputs {
   speedKmh: number;
   /** 地図から上がる、レイヤーごとの取得の状態。 */
   mapLayerStatus: LayerDataStatusByLayer;
+  /** レンズのタイルが、今のズームで細い道を省いているか。 */
+  thinRoadsOmitted: boolean;
 }
 
 interface LensControlState {
@@ -69,6 +75,7 @@ export function useLensControl({
   bearingDeg,
   speedKmh,
   mapLayerStatus,
+  thinRoadsOmitted,
 }: LensControlInputs): LensControlState {
   const costCatalog = useCostAxisCatalog();
   const lenses = mapCatalog.lenses;
@@ -130,6 +137,7 @@ export function useLensControl({
             ? "凡例の事実は標準の割合での値です。いまは「難所」タブで割合を変えているので、色はその割合で塗っています。"
             : null,
           windPreviousRunNotice(paintedLens?.materialConditions.includes("at") ? frames.lensWindPreviousRunFrom : null),
+          paintedLens && thinRoadsOmitted ? THIN_ROADS_OMITTED_NOTICE : null,
         ]
           .filter((line) => line !== null)
           .join(" ") || null,
