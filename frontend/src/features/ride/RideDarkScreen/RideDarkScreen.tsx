@@ -1,6 +1,6 @@
 import { TurnArrow, turnLabel } from "@/components/TurnArrow/TurnArrow";
 import type { TurnShape } from "@/components/TurnArrow/turnShape";
-import { Button } from "@/components/ui/Button/Button";
+import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { GoalFlagIcon, OffRouteIcon } from "@/components/ui/icons/icons";
 import { DarkScreenIcon, VoiceOffIcon, VoiceOnIcon } from "@/components/ui/icons/lucideIcons";
 import { formatAlongDistance } from "@/lib/geoDistance";
@@ -17,6 +17,7 @@ export function RideDarkScreenButton({ onEnter }: { onEnter: () => void }) {
   return (
     <Button variant="mapCtrl" size="mapCtrl" onClick={onEnter} aria-label={t("label")} usage={t("enterUsage")}>
       <DarkScreenIcon />
+      <MapCtrlLabel>{t("label")}</MapCtrlLabel>
     </Button>
   );
 }

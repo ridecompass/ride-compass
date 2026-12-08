@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/Button/Button";
+import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { VoiceOffIcon, VoiceOnIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
 import { useTranslations } from "next-intl";
@@ -22,6 +22,7 @@ export default function RideVoiceButton({ on, onToggle }: RideVoiceButtonProps) 
       className={cn(on && "bg-[var(--color-accent)] text-white")}
     >
       {on ? <VoiceOnIcon /> : <VoiceOffIcon />}
+      <MapCtrlLabel>{t("short")}</MapCtrlLabel>
     </Button>
   );
 }

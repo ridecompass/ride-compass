@@ -27,7 +27,7 @@ beforeEach(() => {
 const VIEW = { west: 139.69, south: 35.69, east: 139.71, north: 35.71 };
 
 describe("Street View の矢印", () => {
-  const aimButton = () => screen.getByRole("button", { name: "ストリートビューの地点と向きを決める" });
+  const aimButton = () => screen.getByRole("button", { name: "街並み（ストリートビューの地点と向きを決める）" });
   const bar = () => screen.queryByRole("group", { name: "ストリートビューの地点と向き" });
   const handle = () => screen.getByRole("slider", { name: "ストリートビューの向き" });
   const aimMark = () => {

@@ -132,7 +132,7 @@ describe("走行モード", () => {
     expect(mapOnScreen().bearing()).toBe(0);
 
     act(() => mapOnScreen().rotateByHand(70));
-    await user.click(screen.getByRole("button", { name: "北を上にする" }));
+    await user.click(screen.getByRole("button", { name: "北を上にする（地図の向きを戻す）" }));
     expect(mapOnScreen().bearing()).toBe(0);
 
     await user.click(screen.getByRole("button", { name: "現在地へ戻る" }));

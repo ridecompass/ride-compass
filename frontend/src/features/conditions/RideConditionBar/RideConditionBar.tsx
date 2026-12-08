@@ -72,7 +72,7 @@ function ConditionTrigger({
       title={name}
     >
       {icon}
-      <span className="flex flex-col items-center text-[10px] leading-[1.1] font-semibold whitespace-nowrap">
+      <span className="flex flex-col items-center text-[12px] leading-[1.1] font-semibold whitespace-nowrap">
         {children}
       </span>
     </Button>

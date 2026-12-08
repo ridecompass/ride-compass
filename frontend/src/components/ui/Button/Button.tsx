@@ -30,9 +30,10 @@ export const buttonVariants = cva(
          * 消えるのが遅れ、押した後も枠が青く見えるため消す。 */
         float:
           "pointer-events-auto touch-none border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--foreground)] shadow-float [-webkit-tap-highlight-color:transparent] hover:enabled:border-[var(--color-accent)]",
-        /** 地図右上の操作の列に並ぶボタン。寸法はglobals.cssの--map-ctrl-*（縦積みの位置計算と共有）。 */
+        /** 地図右上の操作の列に並ぶボタン。寸法はglobals.cssの--map-ctrl-*（縦積みの位置計算と共有）。縁の線は、地図の色と3:1以上で
+         * 見分けられる濃さにする（白い面は明るい地図に溶ける）。 */
         mapCtrl:
-          "pointer-events-auto touch-none rounded-[4px] border-0 bg-[var(--color-surface)] text-[var(--foreground)] shadow-[0_0_0_2px_rgba(0,0,0,0.1)] data-[state=open]:shadow-[0_0_2px_2px_#0096ff] [&_svg]:size-[var(--map-ctrl-icon-size)]",
+          "pointer-events-auto touch-none rounded-[4px] border-0 bg-[var(--color-surface)] text-[var(--foreground)] shadow-[0_0_0_1px_var(--color-muted)] data-[state=open]:shadow-[0_0_2px_2px_#0096ff] [&_svg]:size-[var(--map-ctrl-icon-size)]",
         /** メニューの1行（押すと1回動く。切り替えの行は`Toggle`の`menu`）。 */
         menu: "justify-start gap-2 border-0 bg-transparent text-left text-[var(--foreground)] hover:enabled:bg-[var(--color-surface-2)]",
         /** 見出し脇の(i)。開いている間はアクセント色。 */
@@ -58,7 +59,7 @@ export const buttonVariants = cva(
         /** 小さい丸のアイコンボタン。 */
         iconRound: "size-6.5 rounded-full",
         /** 地図右上の列の1段。 */
-        mapCtrl: "h-[var(--map-ctrl-button-size)] w-[var(--map-ctrl-column-width)]",
+        mapCtrl: "h-[var(--map-ctrl-button-size)] w-[var(--map-ctrl-column-width)] flex-col gap-0.5",
         /** 大きさを中身と呼び出し側に任せる（infoの(i)等）。余白は既定の0のまま。 */
         bare: "",
       },
@@ -90,6 +91,14 @@ export function ButtonLabel({ children }: { children: string }) {
       {children}
     </span>
   );
+}
+
+/**
+ * 地図の上のボタン（`mapCtrl`等）のアイコンの下に添える短い名前（誰でも分かる記号でないアイコンに添える）。読み上げの名前（`aria-label`）は、この文字を
+ * そのまま含める（docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。
+ */
+export function MapCtrlLabel({ children }: { children: string }) {
+  return <span className="text-[12px] leading-none font-semibold">{children}</span>;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
