@@ -202,6 +202,7 @@ jobs:
           # docs-consistency・doc-reading-tests・repo-wide は if を持たずいつも走るので、ci-ok が突き合わせる組でもいつも true にする。
           # 定義が変わったジョブは、置き場が変わっていなくても走らせる（デプロイは master の push だけ）。
           # deploy-frontend はこの実行の frontend-image が置き場へ置いた像を引くので、出すなら像も作る（像は出力で渡らず、feeds は拾わない）。
+          # frontend が変わらずに像を作るのは定義が変わったときで、その像はどの実行の e2e も試していないので、e2e も走らせる（本番へ出す像は試したものにする）。
           run=$(jq -nc --argjson b "$backend" --argjson f "$frontend" --argjson s "$scripts" --argjson push "$push" --argjson t "$tested" \
             --argjson jobs "$jobs" \
             '($t | not) as $check
@@ -211,7 +212,8 @@ jobs:
                 "docs-consistency": true, "doc-reading-tests": true, "repo-wide": true, "flow-gate": true}
               | reduce ($jobs[] | select(IN("deploy-backend", "deploy-frontend") | not)) as $j (.; if has($j) then .[$j] = true else . end)
               | reduce ($jobs[] | select(IN("deploy-backend", "deploy-frontend"))) as $j (.; .[$j] = $push)
-              | .["frontend-image"] = (.["frontend-image"] or .["deploy-frontend"])')
+              | .["frontend-image"] = (.["frontend-image"] or .["deploy-frontend"])
+              | .e2e = (.e2e or (.["frontend-image"] and ($f | not)))')
           echo "$run"
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
