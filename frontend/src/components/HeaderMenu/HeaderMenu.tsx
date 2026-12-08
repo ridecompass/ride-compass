@@ -7,7 +7,16 @@ import { useQuery } from "@tanstack/react-query";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { Button, buttonVariants } from "@/components/ui/Button/Button";
 import { LogIcon } from "@/components/ui/icons/icons";
-import { CopyIcon, HelpIcon, IntroIcon, MenuIcon, RedrawMapIcon, RideLogIcon } from "@/components/ui/icons/lucideIcons";
+import {
+  CopyIcon,
+  HelpIcon,
+  IntroIcon,
+  MenuIcon,
+  PrivacyIcon,
+  RedrawMapIcon,
+  RideLogIcon,
+  TermsIcon,
+} from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
 import { Toggle } from "@/components/ui/Toggle/Toggle";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
@@ -104,10 +113,26 @@ export default function HeaderMenu({
         <Link
           href="/ride-log"
           className={buttonVariants({ variant: "menu", size: "sm" })}
-          data-usage="Google でログインして残した自分の走りを、一覧と地図で見返して消せるページを開きます。"
+          data-usage="Google でログインして残した自分の走りを一覧と地図で見返して消し、アカウントを扱うページを開きます。"
         >
           <RideLogIcon size={15} />
-          走行ログ
+          走行ログとアカウント
+        </Link>
+        <Link
+          href="/terms"
+          className={buttonVariants({ variant: "menu", size: "sm" })}
+          data-usage="利用規約のページを開きます。"
+        >
+          <TermsIcon size={15} />
+          利用規約
+        </Link>
+        <Link
+          href="/privacy"
+          className={buttonVariants({ variant: "menu", size: "sm" })}
+          data-usage="プライバシーポリシーのページを開きます。"
+        >
+          <PrivacyIcon size={15} />
+          プライバシーポリシー
         </Link>
         {rideMetrics !== null && (
           // 写したことはメニューの中の名前で見せるので、押しても閉じない。
