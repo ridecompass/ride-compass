@@ -1,14 +1,13 @@
 // @vitest-environment node
 /**
  * `features/map/layers/webMercatorTile.ts`——点を含むタイル（順）と、タイルが覆う範囲（逆）が食い違わないこと。
- * 順と逆がずれると、道路タイルの値を引くタイルと、気象のタイルの在否を判定する範囲が別の場所を指す。
+ * 順と逆がずれると、実backendへ向けるe2eが道路タイルを引くタイルと、気象のタイルの在否を判定する範囲が別の場所を指す。
  *
  * 順と逆の答えはbackendが出す表（生成物`region-expectations.json`の`tile_position`・`tile_bounds_lonlat`）が持つ
  * （testing-frontend.md「パターン11」）。
  *
  * ここで見ないもの:
  * - 表の答えが正しいこと → backendのテスト（`domain/region.py`）
- * - 点を含むタイルの番号・ズームの丸め → `dynamicWayValues.test.ts`
  * - 在否インデックスの網羅範囲との交差 → `jmaTileIndex.test.ts`
  */
 import { describe, expect, it } from "vitest";

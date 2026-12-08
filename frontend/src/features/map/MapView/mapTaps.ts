@@ -9,7 +9,6 @@ import type {
 } from "@/types/route";
 import { segmentPath } from "@/lib/routeDistance";
 import { fetchRoadsAt, ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM } from "@/features/map/regionApi";
-import { tileContainingLonLat } from "@/features/map/layers/dynamicWayValues";
 import type { MapScene } from "@/features/map/scene/mapScene";
 import {
   ROUTE_HIT_TARGET_CANDIDATE,
@@ -42,11 +41,11 @@ const ROAD_REACH_PX = 20;
 /**
  * 地点`lngLat`から指の幅（`ROAD_REACH_PX`を地点の緯度と今の倍率で地面の m に直したもの）以内の道（近い順）。
  * 道の地図の線の層の値は、路面タイルのコマの印`frame`（地図が今塗っているコマ）の値。
- * 道のタイルの無い引いた縮尺では問わずにnull。取れなければ投げる（内訳は`requestApi`が記録する）。
+ * 問うズームは地図の倍率を切り捨て、道のタイルがあるいちばん寄ったズームで頭打ちにする。道のタイルの無い引いた縮尺では問わずにnull。取れなければ投げる（内訳は`requestApi`が記録する）。
  */
 export async function fetchRoadsNear(map: MapLibreMap, lngLat: readonly [number, number], frame?: string | null) {
   if (map.getZoom() < ROAD_TILE_MIN_ZOOM) return null;
-  const { z } = tileContainingLonLat(lngLat[0], lngLat[1], map.getZoom(), ROAD_TILE_MIN_ZOOM, ROAD_TILE_MAX_ZOOM);
+  const z = Math.min(ROAD_TILE_MAX_ZOOM, Math.floor(map.getZoom()));
   const reachM = ROAD_REACH_PX * groundMetersPerPixel(lngLat[1], map.getZoom());
   return fetchRoadsAt(lngLat, z, reachM, frame);
 }
