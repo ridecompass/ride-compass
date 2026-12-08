@@ -49,7 +49,7 @@ export const buttonVariants = cva(
         panelIcon: "rounded-sm px-1.5 py-1",
         /** パネルの主役の操作（ルート生成・このルートで走る）。`panelIcon`と同じ高さで、アイコンに短い文字（`ButtonLabel`）を添える。
          * 置いた行が収まりきらない間（`hooks/useCramped.ts: useCramped`）は文字を隠し、余白も`panelIcon`と同じに詰める
-         * （docs/modules/frontend/frontend-design-system.md「5-1. パネルの操作ボタンの形」）。 */
+         * （docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」の「今の部品が持つ形」）。 */
         panelLabeled: "rounded-sm px-2 py-1 text-[length:var(--font-size-sm)] group-data-[cramped=true]/fit:px-1.5",
         /** 窓・シート・小窓・案内を閉じる✕（`ghost`と組む）。✕は細い字形なので、控えめな色にせず文字の色で描く。 */
         close: "size-7 rounded-sm text-[length:var(--font-size-md)] text-[var(--foreground)]",
