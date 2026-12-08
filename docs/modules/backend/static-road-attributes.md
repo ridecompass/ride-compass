@@ -19,7 +19,7 @@ OSM由来の道路データ（PBF取込）・警察庁事故データ・土地�
 
 `api/routers/region.py`のうちレンズ・道の窓のエンドポイントは
 [レンズ・道ごとの値の配信](dynamic-way-values.md)の管轄、`infrastructure/road_graph_repository.py`の
-`RoadGraphRepository`本体は[ルート生成エンジン](routing-engine.md)の
+`RoadGraphRepository`本体は[道路網の配列と切り出し](road-network.md)の
 管轄。本モジュールは同じ`region.py`ファイル内の路面/点のタイル部分と、
 `vector_tile.py`・`tile_cache.py`等の周辺インフラを扱う。
 
@@ -170,7 +170,7 @@ OSMは**行だけを絞り、タグは絞らない**。タグは容量の1.9%し
 （`derived_source_runs`・`derived_tuning`。下）を空で作業用のスキーマ（`derive_cli.py: _WORK_SCHEMA`）に作り、段はそこを書く。接続の`search_path`を
 作業用のスキーマ→`public`にするので、段のSQLは表の名前をそのまま書き、流さない段の表と生データは`public`から読む
 ——段のSQLへ`public.`を書くと、作り直しの途中の値がそのまま配られる。流す段が終わったら、作業用の
-表と生データから道路網の配列（[ルート生成エンジン](routing-engine.md)「道路網全体の配列」）を作り、
+表と生データから道路網の配列（[道路網の配列と切り出し](road-network.md)「道路網全体の配列」）を作り、
 1つのトランザクションで作業用のスキーマにある表の`public`の表を消して作業用の表を移し、派生データの世代を進め、直後に配列を
 読み手の拾う名前へ付け替える。それまでbackendは作り直す前の表・世代・配列を読み続け、途中で落ちれば
 何も入れ替わらない。段ごとに`public`へコミットすると、区間を切り直す段から値を埋める段までの間

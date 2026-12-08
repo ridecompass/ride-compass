@@ -1,6 +1,6 @@
 # ルート生成の全体像
 
-実装の正本は[ルート生成エンジン・経路探索](../modules/backend/routing-engine.md)。
+実装の正本は[ルート生成エンジン・経路探索](../modules/backend/routing-engine.md)・[戦略層・候補の並び](../modules/backend/route-strategy.md)・[道路網の配列と切り出し](../modules/backend/road-network.md)。
 ここには**全体の形と、外から見た制約**だけを置く。
 
 ## 単一構成であること
