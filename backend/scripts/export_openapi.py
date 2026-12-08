@@ -35,7 +35,7 @@ from app.domain.route_request import (
 )
 from app.api.routers.debug_admin import LogLevelName
 from app.api.routers.derived_database import DERIVED_DATABASE_PATH
-from app.infrastructure.source_models import SOURCE_RUN_STATUS_LABELS
+from app.infrastructure.source_models import REGULATION_KIND_CODES, SOURCE_RUN_STATUS_LABELS
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import LENS_LAYER_NAME
 from app.services.region_service import ROAD_TILE_LAYERS
@@ -116,7 +116,7 @@ from app.domain.map_display import (
     MAP_LAYER_DATA_SOURCES,
     MAP_OVERLAY_GROUPS,
 )
-from app.domain.regulation_display import REGULATION_DISPLAY
+from app.domain.regulation_display import regulation_display
 from app.domain.warning_display import WARNING_BADGE_DISPLAY
 from app.domain.weather_display import (
     WEATHER_CATEGORIES,
@@ -459,7 +459,7 @@ def main() -> None:
                 "avoidedDash": list(AVOIDANCE_AVOIDED_DASH),
             },
             # 道に規制を描く層の描き方。
-            "regulation": REGULATION_DISPLAY,
+            "regulation": regulation_display(set(REGULATION_KIND_CODES.values())),
             "point": {
                 "radiusPx": POINT_RADIUS_PX,
                 "strokeWidthPx": POINT_STROKE_WIDTH_PX,

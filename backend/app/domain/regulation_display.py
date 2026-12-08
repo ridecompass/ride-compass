@@ -4,12 +4,13 @@
 読むので、それらに読まれる`domain/map_display.py`とは別のファイルに置く（同じファイルに置くと import が循環する）。
 """
 
+from collections.abc import Collection
 from typing import Any
 
 from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.legal_rules import TURN_PROHIBITED_RULES
 from app.domain.map_display import LEGAL_RESTRICTION_LAYER_ID, MAP_LAYERS, REGULATION_REFERENCE_LAYER_ID
-from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY, REFERENCE_TEXT_PROPERTY, REGULATION_REFERENCE_KINDS
+from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY, REFERENCE_TEXT_PROPERTY
 from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.traffic_regulation import REGULATION_SPECS, RegulationKind, RegulationPlace
 from app.domain.turn_signs import TURN_SIGN_BEARING_PROPERTY, TURN_SIGN_PROPERTY, TURN_SIGN_VALUES
@@ -63,61 +64,63 @@ _DATA_SOURCES = {layer_id: spec.data_source for layer_id, spec in MAP_LAYERS}
 #: `colors`は色の名前（`domain/display_palette.py: SEMANTIC_COLORS`）、`beside`は道の脇へずらして細く描く寸法（無ければ道の上に道の
 #: 太さで描く）、`turn`は曲がる所の描き方、`stop`は一時停止の丸、`tap`は押したときの小窓の文のプロパティと断り（無ければ押せない）、
 #: `rest`はどの種類の値でもない縞の行（無ければ描かない）。
-REGULATION_DISPLAY: dict[str, Any] = {
-    "oneWayProperty": ONE_WAY_PROPERTY,
-    "oneWayAlong": ONE_WAY_ALONG,
-    "oneWayAgainst": ONE_WAY_AGAINST,
-    "highwayProperty": HIGHWAY_PROPERTY,
-    "stripePeriodPx": LEGAL_STRIPE_PERIOD_PX,
-    "chevronSpacingPx": ONE_WAY_CHEVRON_SPACING_PX,
-    "chevronStrokePx": ONE_WAY_CHEVRON_STROKE_PX,
-    "bandOpacity": ONE_WAY_BAND_OPACITY,
-    "layers": {
-        LEGAL_RESTRICTION_LAYER_ID: {
-            "roadLayer": _DATA_SOURCES[LEGAL_RESTRICTION_LAYER_ID],
-            "kindProperty": HARD_FILTER_PROPERTY,
-            "colors": {"stripe": "legal_stripe", "stripeGap": "legal_stripe_gap", "band": "one_way_band",
-                       "chevron": "one_way_chevron"},
-            "beside": None,
-            # 曲がる所の禁止の通れる向きの標識。値になりうる組の全部と、それぞれの通れる向き（`values`）。
-            "turn": {"style": "sign", "property": TURN_SIGN_PROPERTY,
-                     "bearingProperty": TURN_SIGN_BEARING_PROPERTY,
-                     "values": {value: list(kinds) for value, kinds in TURN_SIGN_VALUES.items()},
-                     "sizePx": TURN_SIGN_SIZE_PX, "setbackPx": TURN_SIGN_SETBACK_PX},
-            "stop": None,
-            "tap": None,
-            # 規制の種類に当たらない通行禁止（いつも通れない道）の縞の行。名前は決まりの名前を並べる。
-            "rest": {"label": "・".join(rule.label for rule in ALWAYS_EXCLUDED_RULES.values() if rule.regulation is None),
-                     "description": LEGAL_STRIPE_DESCRIPTION},
-            "markDescriptions": {"stripe": REGULATION_STRIPE_DESCRIPTION, "band": ONE_WAY_BAND_DESCRIPTION,
-                                 "turn": TURN_SIGN_DESCRIPTION},
-            # 通行禁止の決まりが読む規制の種類。`values`はその種類の規制が当たる通行禁止の名前。
-            "kinds": {
-                kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind],
-                             "initiallyShown": spec.initially_shown,
-                             "values": [name for name, rule in ALWAYS_EXCLUDED_RULES.items() if rule.regulation is kind]}
-                for kind, spec in REGULATION_SPECS.items()
-                if kind in {rule.regulation for rule in (*ALWAYS_EXCLUDED_RULES.values(), *TURN_PROHIBITED_RULES.values())}},
+def regulation_display(reference_kinds: Collection[RegulationKind]) -> dict[str, Any]:
+    """道に規制を描く層の描き方。`reference_kinds`は参考の層に描く規制の種類（警察の台帳から取り込む種類）。"""
+    return {
+        "oneWayProperty": ONE_WAY_PROPERTY,
+        "oneWayAlong": ONE_WAY_ALONG,
+        "oneWayAgainst": ONE_WAY_AGAINST,
+        "highwayProperty": HIGHWAY_PROPERTY,
+        "stripePeriodPx": LEGAL_STRIPE_PERIOD_PX,
+        "chevronSpacingPx": ONE_WAY_CHEVRON_SPACING_PX,
+        "chevronStrokePx": ONE_WAY_CHEVRON_STROKE_PX,
+        "bandOpacity": ONE_WAY_BAND_OPACITY,
+        "layers": {
+            LEGAL_RESTRICTION_LAYER_ID: {
+                "roadLayer": _DATA_SOURCES[LEGAL_RESTRICTION_LAYER_ID],
+                "kindProperty": HARD_FILTER_PROPERTY,
+                "colors": {"stripe": "legal_stripe", "stripeGap": "legal_stripe_gap", "band": "one_way_band",
+                           "chevron": "one_way_chevron"},
+                "beside": None,
+                # 曲がる所の禁止の通れる向きの標識。値になりうる組の全部と、それぞれの通れる向き（`values`）。
+                "turn": {"style": "sign", "property": TURN_SIGN_PROPERTY,
+                         "bearingProperty": TURN_SIGN_BEARING_PROPERTY,
+                         "values": {value: list(kinds) for value, kinds in TURN_SIGN_VALUES.items()},
+                         "sizePx": TURN_SIGN_SIZE_PX, "setbackPx": TURN_SIGN_SETBACK_PX},
+                "stop": None,
+                "tap": None,
+                # 規制の種類に当たらない通行禁止（いつも通れない道）の縞の行。名前は決まりの名前を並べる。
+                "rest": {"label": "・".join(rule.label for rule in ALWAYS_EXCLUDED_RULES.values() if rule.regulation is None),
+                         "description": LEGAL_STRIPE_DESCRIPTION},
+                "markDescriptions": {"stripe": REGULATION_STRIPE_DESCRIPTION, "band": ONE_WAY_BAND_DESCRIPTION,
+                                     "turn": TURN_SIGN_DESCRIPTION},
+                # 通行禁止の決まりが読む規制の種類。`values`はその種類の規制が当たる通行禁止の名前。
+                "kinds": {
+                    kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind],
+                                 "initiallyShown": spec.initially_shown,
+                                 "values": [name for name, rule in ALWAYS_EXCLUDED_RULES.items() if rule.regulation is kind]}
+                    for kind, spec in REGULATION_SPECS.items()
+                    if kind in {rule.regulation for rule in (*ALWAYS_EXCLUDED_RULES.values(), *TURN_PROHIBITED_RULES.values())}},
+            },
+            REGULATION_REFERENCE_LAYER_ID: {
+                "roadLayer": _DATA_SOURCES[REGULATION_REFERENCE_LAYER_ID],
+                "kindProperty": REFERENCE_KIND_PROPERTY,
+                "colors": {"stripe": "regulation_reference", "stripeGap": "legal_stripe_gap",
+                           "band": "regulation_reference", "chevron": "one_way_chevron"},
+                "beside": {"gapPx": REGULATION_REFERENCE_GAP_PX, "bandWidthPx": REGULATION_REFERENCE_BAND_WIDTH_PX},
+                "turn": {"style": "ring", "radiusPx": REGULATION_REFERENCE_TURN_RADIUS_PX,
+                         "widthPx": REGULATION_REFERENCE_RING_WIDTH_PX},
+                "stop": {"radiusPx": REGULATION_REFERENCE_STOP_RADIUS_PX},
+                "tap": {"textProperty": REFERENCE_TEXT_PROPERTY, "notice": REGULATION_REFERENCE_NOTICE},
+                "rest": None,
+                "markDescriptions": {"stripe": REGULATION_REFERENCE_STRIPE_DESCRIPTION,
+                                     "band": REGULATION_REFERENCE_BAND_DESCRIPTION,
+                                     "stop": REGULATION_REFERENCE_STOP_DESCRIPTION,
+                                     "turn": REGULATION_REFERENCE_TURN_DESCRIPTION},
+                # 種類の値はタイルが焼く種類の名前。時間を決めた規制も時刻によらず描くので、どの種類も最初から出す。
+                "kinds": {kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind], "initiallyShown": True,
+                                       "values": [kind.value]}
+                          for kind, spec in REGULATION_SPECS.items() if kind in reference_kinds},
+            },
         },
-        REGULATION_REFERENCE_LAYER_ID: {
-            "roadLayer": _DATA_SOURCES[REGULATION_REFERENCE_LAYER_ID],
-            "kindProperty": REFERENCE_KIND_PROPERTY,
-            "colors": {"stripe": "regulation_reference", "stripeGap": "legal_stripe_gap",
-                       "band": "regulation_reference", "chevron": "one_way_chevron"},
-            "beside": {"gapPx": REGULATION_REFERENCE_GAP_PX, "bandWidthPx": REGULATION_REFERENCE_BAND_WIDTH_PX},
-            "turn": {"style": "ring", "radiusPx": REGULATION_REFERENCE_TURN_RADIUS_PX,
-                     "widthPx": REGULATION_REFERENCE_RING_WIDTH_PX},
-            "stop": {"radiusPx": REGULATION_REFERENCE_STOP_RADIUS_PX},
-            "tap": {"textProperty": REFERENCE_TEXT_PROPERTY, "notice": REGULATION_REFERENCE_NOTICE},
-            "rest": None,
-            "markDescriptions": {"stripe": REGULATION_REFERENCE_STRIPE_DESCRIPTION,
-                                 "band": REGULATION_REFERENCE_BAND_DESCRIPTION,
-                                 "stop": REGULATION_REFERENCE_STOP_DESCRIPTION,
-                                 "turn": REGULATION_REFERENCE_TURN_DESCRIPTION},
-            # 種類の値はタイルが焼く種類の名前。時間を決めた規制も時刻によらず描くので、どの種類も最初から出す。
-            "kinds": {kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind], "initiallyShown": True,
-                                   "values": [kind.value]}
-                      for kind, spec in REGULATION_SPECS.items() if kind in REGULATION_REFERENCE_KINDS},
-        },
-    },
-}
+    }

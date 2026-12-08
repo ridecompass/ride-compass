@@ -119,10 +119,8 @@ class MaterialCoverageQuery:
         network = await asyncio.to_thread(read_network)
         first = network.edge_first_rows
         for material_id in _NETWORK_SPECS:
-            # 配列に無い材料（テストの道路網）は、値の無い列として数える。
-            missing_by_material[material_id] = (
-                int(np.isnan(network.numeric_values[first, network.numeric_ids.index(material_id)]).sum())
-                if material_id in network.numeric_ids else len(first))
+            missing_by_material[material_id] = int(
+                np.isnan(network.numeric_values[first, network.numeric_ids.index(material_id)]).sum())
 
         return MaterialCoverageCounts(
             way_total=way_total, edge_total=edge_total, network_edge_total=len(first),

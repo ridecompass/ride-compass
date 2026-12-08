@@ -47,7 +47,7 @@ class RegulationKind(StrEnum):
     TURN_PROHIBITION = "turn_prohibition"
     #: 踏切道の車両通行禁止。
     RAILWAY_CROSSING_CLOSURE = "railway_crossing_closure"
-    #: 徐行しなければならない場所。
+    #: 徐行しなければならない場所。取り込まないが、道路網の配列が種類を`REGULATION_KINDS`の番号で持つので、並びから外さない。
     SLOW_PLACE = "slow_place"
     #: 一時停止。交差点へ入る区間を、交差点へ向かって通り終えるときにだけ効く。
     STOP = "stop"
@@ -143,9 +143,6 @@ EDGE_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(kind for kind, spec in
 #: 区間に当たる種類のうち、区間の片方の向きにだけ効く種類。ほかの区間の種類は両向きに効く。
 DIRECTED_REGULATION_KINDS: frozenset[RegulationKind] = frozenset(
     kind for kind in EDGE_REGULATION_KINDS if REGULATION_SPECS[kind].directed)
-#: 曲がる所に当たる種類。区間の材料を持たず、探索がその曲がりを通らない。
-TURN_REGULATION_KINDS: tuple[RegulationKind, ...] = tuple(
-    kind for kind, spec in REGULATION_SPECS.items() if spec.place is RegulationPlace.TURN)
 #: 道路網の配列が持つ、種類ごとの材料の語彙（0は値なし）。
 REGULATION_VOCABS: dict[RegulationKind, tuple[str | None, ...]] = {
     kind: (None, *REGULATION_SPECS[kind].values) for kind in EDGE_REGULATION_KINDS}

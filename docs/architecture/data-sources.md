@@ -161,6 +161,22 @@ JARTIC が直すまで残す。
    [利用規約](https://www.e-stat.go.jp/terms-of-use)を読み、出典の求めが変わっていれば`ADDRESS_AREA_ATTRIBUTIONS`を合わせる。街区レベル位置参照情報は[利用約款](https://nlftp.mlit.go.jp/isj/agreement.html)を読む
    （生成物`mapDisplay.ts`を作り直す）。
 
+### コードに版を固定した元（気象庁の予報区等GIS・WBGT の地点マスタ）
+
+backend が配布元の URL を直に持ち、版の日付がファイル名に入っている元。週1回の元の取り直しの外にあり、新しい版はコードの URL を
+書き換えるまで入らない。配布元は古い版を置き続けるとは限らず、取り残すと新しい環境で作れなくなる。
+
+| 元 | コードの版 | 最新の版を見る所 |
+|---|---|---|
+| 気象庁の予報区等GIS（市町村等（気象警報等）） | `backend/app/infrastructure/jma_area_boundaries.py: SOURCE_URL` | [予報区等GISデータの一覧](https://www.data.jma.go.jp/developer/gis.html)の「市町村等（気象警報等）」のリンクと更新履歴 |
+| WBGT の情報提供地点マスタ | `backend/app/infrastructure/wbgt_client.py: WBGT_POINT_MASTER_URL` | [API仕様書](https://www.wbgt.env.go.jp/man15NH/wbgt_data_api_service_manual.pdf)の「情報提供地点マスタ」の URL |
+
+版ごとに人が見るもの:
+
+1. 見る所の最新の版がコードの版と違えば、コードの URL を最新へ上げる起票案にする。予報区等GISは版を上げたデプロイが境界を作り直す
+   （[weather-dynamic-layers.md](../modules/backend/weather-dynamic-layers.md)「警報の区域の境界」）。区域の名前は地域マスタ
+   （area.json）から出し、GIS の名前は読まないので、上げる前に新しい版の区域のコードが地域マスタの`class20s`のキーと揃うかを見る。
+
 ## 気象業務法の予報業務許可
 
 データの利用条件とは別に、気象庁以外の者が気象・地象の予報の業務を行うには気象庁長官の許可が要る

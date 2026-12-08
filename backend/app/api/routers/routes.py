@@ -12,7 +12,7 @@ from app.api.dependencies import (
     get_route_generation_setup_opener,
 )
 from app.api.failure_replies import failure_reply
-from app.api.routers.cost_axis_catalog import CostPreferenceRequest
+from app.api.cost_preference_request import CostPreferenceRequest
 from app.api.rate_limit import client_id, enforce_rate_limit
 from app.config import settings
 from app.domain.route_request import (
