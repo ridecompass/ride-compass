@@ -223,6 +223,7 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       visible,
       hiddenKeys,
       roadWidth: props.basemapRoadWidth,
+      theme: props.look.mapTheme,
     },
     axis: axisStateFrom(props),
     point: {

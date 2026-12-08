@@ -15,12 +15,13 @@ import weatherScales from "@/types/generated/weather-scales.json";
 import { pointAxisKey } from "@/features/map/scene/groups/points";
 import { regulationPatterns } from "@/features/map/layers/regulationPatterns";
 import { REGULATION_LAYERS, REGULATION_REST_KEY, type RegulationMark } from "@/lib/mapDisplay/regulationLayers";
+import type { MapTheme } from "@/lib/mapTheme";
 import { hazardLegendSwatch } from "@/features/map/scene/groups/weatherDrawings";
 import { POINT_LAYERS, pointIconScales, type PointAxis } from "@/lib/mapDisplay/pointLayers";
 import { DISASTER_ELEMENTS, DISASTER_LAYER_ID, type DisasterElement } from "@/features/map/layers/dynamicWeather";
 
 /** 凡例1本ぶん。1つのチップが複数の軸を持つことがある（事故は当事者と重大度）。 */
-type SceneLegendAxis = {
+export type SceneLegendAxis = {
   /** 地図チップのid（＝レイヤーの役割）。 */
   readonly layerId: string;
   /** 隠した行を覚えておく鍵。 */
@@ -43,9 +44,9 @@ export function roadLegendAxes(layers: readonly RoadMapLayerView[]): readonly Sc
 
 /** 道に規制を描く層ごとの凡例。どの種類にも当たらない縞の行（宣言にあれば先頭）と、規制の種類ごとの行（並びと名前は種類の
  * 宣言のまま）で、見本は地図と同じ色と形（標識・丸は地図と同じ大きさ）、説明は種類を描く絵ごと。 */
-export function regulationLegendAxes(): SceneLegendAxis[] {
+export function regulationLegendAxes(theme: MapTheme): SceneLegendAxis[] {
   return REGULATION_LAYERS.map((layer) => {
-    const { swatches } = regulationPatterns(layer);
+    const { swatches } = regulationPatterns(layer, theme);
     const entryOf = (mark: RegulationMark): Omit<LegendEntry, "key" | "label"> => {
       const swatch = swatches[mark];
       if (swatch === undefined) throw new Error(`層${layer.id}は絵${mark}の描き方を宣言していない`);

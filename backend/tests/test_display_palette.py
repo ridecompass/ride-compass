@@ -26,6 +26,7 @@ from app.domain import display_palette
 from app.domain.display_palette import (
     BASEMAP_DARK_LIGHTNESS_RANGE,
     BASEMAP_DARK_SATURATION_SCALE,
+    GROUND_CONTRAST_EXEMPTIONS,
     SEMANTIC_COLORS,
     SEMANTIC_COLORS_ON_DARK,
     cost_series_colors,
@@ -196,10 +197,35 @@ def test_cost_axis_colors_keep_neighbours_apart_however_many_axes(count):
         assert min(delta_e(color, e) for e in EVALUATION_COLORS) >= NOMINAL_DELTA_E, (count, color)
 
 
-@pytest.mark.parametrize("key", ["evaluation_good", "evaluation_mid", "evaluation_bad", "evaluation_extreme"])
-def test_evaluation_colors_stand_out_from_the_dark_ground(key):
-    """評価の配色は道とルートの線を地の上で塗る。暗い地図で最も悪い側が地へ沈むと、悪い道ほど見えなくなる。"""
-    assert contrast(SEMANTIC_COLORS_ON_DARK[key], DARK_GROUND) >= CLASS_COLOR_CONTRAST
+def on_ground(color: str, ground: str) -> str:
+    """`rgba(...)`の色は地に重ねた色にする。"""
+    if not color.startswith("rgba("):
+        return color
+    *channels, alpha = (float(v) for v in color[5:-1].split(","))
+    return "#" + "".join(
+        f"{round(alpha * c + (1 - alpha) * g * 255):02x}" for c, g in zip(channels, rgb(ground), strict=True)
+    )
+
+
+@pytest.mark.parametrize(("ground", "on_dark"), GROUNDS)
+def test_role_colors_painted_on_the_ground_stand_out_from_it(ground, on_dark):
+    """縁取りを持たずに地へ直に塗る役割の色が地へ沈むと、暗い地図の参考の交通規制の点のように、出ているのに見つからない。
+    下限から外す役割は宣言が理由つきで持ち、ここでは役割を名指さない（足した役割は、外す理由を書かない限り下限を当てられる）。"""
+    colors, ground_name = (SEMANTIC_COLORS_ON_DARK, "dark") if on_dark else (SEMANTIC_COLORS, "light")
+    held = [
+        role
+        for role in colors
+        if ground_name not in getattr(GROUND_CONTRAST_EXEMPTIONS.get(role), "grounds", ())
+    ]
+
+    sunk = {
+        role: round(ratio, 2)
+        for role in held
+        if (ratio := contrast(on_ground(colors[role], ground), ground)) < CLASS_COLOR_CONTRAST
+    }
+
+    assert sunk == {}
+    assert set(GROUND_CONTRAST_EXEMPTIONS) <= set(SEMANTIC_COLORS)
 
 
 # --- 本番の宣言 -------------------------------------------------------------------

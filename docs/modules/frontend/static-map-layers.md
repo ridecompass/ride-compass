@@ -376,8 +376,11 @@ MSMを配るOpen-MeteoのCC BY 4.0も、リンク付きのクレジット・ラ�
 
 **土地被覆と災害はほかの面より濃い**（`domain/map_display.py: LANDCOVER_OPACITY`・`domain/map_display.py: HAZARD_OPACITY`）。
 土地被覆は分類を色で読む層で、草地・湿地のような地に近い色の分類は、ほかの面の濃さでは下限を割る（雪氷・裸地は分類の
-色そのものが地に近く、この濃さでも下限に届かないので測らない）。災害は、すぐ身を守る
-行動を求める段だけを塗る層で、雨より目立たせる。
+色そのものが地に近く、この濃さでも下限に届かないので測らない。雪氷は白に近いことが分類の意味で、届くまで明度を下げると
+青みの灰になり雪に読めない。裸地は明度を少し下げれば届くが、見分けにくいのは隣り合いやすい草地との差（ΔE 7前後）で、
+地との差を上げてもそこは離れない）。災害は、すぐ身を守る
+行動を求める段だけを塗る層で、雨より目立たせる。災害の段は配信元のタイルの画素の色のまま塗り、色は段の意味として
+公表された配色なので、暗い地図で最も濃い段（黒）が地に沈んでも色を替えない。
 
 **色別標高図は彩度も下げる**（`domain/map_display.py: ELEVATION_SATURATION`を生成物で受け、MapLibreの`raster-saturation`へ渡す）。
 配信元の色は彩度が高く、濃さを下げても面の上の道と地名より目立つ。
@@ -701,7 +704,8 @@ ONにしても何も塗られない。「データが無い地域」と区別で
   道の区分の色は画面の設定の`road_classes`の各区分が`color`と`color_on_dark`で持ち（暗い地用は`domain/display_palette.py`の
   分類色を明度の下限を上げて作る）、役割の色（レンズの段・ルートの縁取り等）は`palette.json`の`semantic`と`semantic_on_dark`で届く。
   選ぶのは`features/map/mapCatalog.ts: mapConfigFromResponse`（道の区分）・`features/map/costLens.ts: costLenses`（レンズの段）と、`features/map/scene/sceneInputs.ts: routeStateFrom`
-  （`lib/mapTheme.ts: semanticColorsOn`。ルートの線）。点の色・候補地の印は白い縁取りで地から浮くので、明るい地用の1組のまま。
+  （`lib/mapTheme.ts: semanticColorsOn`。ルートの線）と、`features/map/scene/groups/regulationLayers.ts`（規制の参考の層の縞・帯・点。地図の絵は地の明るさごとに別のidで作る——同じidの絵は描き直されない）。
+  縁取りを持たずに地へ直に塗る役割の色は、どちらの地に対してもコントラスト比3:1を割らない。割ってよい役割と地は、理由とともに`domain/display_palette.py: GROUND_CONTRAST_EXEMPTIONS`が持つ（縁取り・白い縁の上に描く印、絵の台の上の色、片方の地でだけ描く色等）。
   道のりのグラフ等、地図の外の部品はパネルの上にあるので、明るい地用の色を使う。
 - **道路タブの段を塗っている間は、基礎地図を灰色に薄める**（`features/map/scene/sceneInputs.ts: basemapLookOf`）。地の明るさで作った塗りの色の
   彩度を落とし、明るさを地色（`basemap_ground`を同じ地の明るさで作った色）の明るさへ寄せ、絵の印をさらに透かす。規則の値は
