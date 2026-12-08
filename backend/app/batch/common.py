@@ -174,6 +174,11 @@ def place_file(
                 destination.stat().st_size / (1024 * 1024), format_duration(time.perf_counter() - started))
 
 
+#: 配布元のファイル1つを取りに行く回数の上限（初めの1回を含む）と、落ちてから取り直すまでの秒数。
+FETCH_ATTEMPTS = 3
+FETCH_RETRY_SECONDS = 30.0
+
+
 def fetch_file(
     url: str,
     destination: Path,
@@ -183,9 +188,10 @@ def fetch_file(
 ) -> None:
     """配布元のURLのファイルを、`place_file`の手順で手元の所定の名前へ写す。
 
-    `read_timeout`は`fetch_timeout`へ渡す。通信の失敗は例外のまま呼び出し側へ出す。
+    `read_timeout`は`fetch_timeout`へ渡す。通信の一時の失敗（接続を切られた・黙った）はファイルを初めから取り直し、
+    `FETCH_ATTEMPTS`回目も落ちたら例外のまま呼び出し側へ出す。HTTPの失敗の応答（`raise_for_status`）は取り直さない。
     """
-    def write(temporary: Path) -> None:
+    def download(temporary: Path) -> None:
         started = time.perf_counter()
         last_report = started
         written = 0
@@ -204,5 +210,18 @@ def fetch_file(
                         written // (1024 * 1024),
                         total // (1024 * 1024) if total else None,
                         now - started, "MB"))
+
+    # httpxの`HTTPTransport(retries=…)`は接続を張るところだけを打ち直し、本文の途中で切られたものは拾わないので、
+    # ここでファイルを初めから取り直す（一時ファイルは開き直すたびに空にする）。
+    def write(temporary: Path) -> None:
+        for attempt in range(1, FETCH_ATTEMPTS + 1):
+            try:
+                download(temporary)
+                return
+            except httpx.TransportError as error:
+                if attempt == FETCH_ATTEMPTS:
+                    raise
+                logger.warning("取り直す %s error=%r（%d/%d回目が落ちた）", url, error, attempt, FETCH_ATTEMPTS)
+                time.sleep(FETCH_RETRY_SECONDS)
 
     place_file(destination, write, source=url, logger=logger)

@@ -27,6 +27,8 @@ description: "タスクを実装担当・検証担当として進める手順（
   （落ちたと出ても書けていることがあり、打ち直すと二重になる）。打ち直しは10回まで（間を含めて20分強）で、使い切ったらpush していない変更とコミットの ID・落ちたコマンドと最後の文言を
   報告に書いて終える（push していない変更は後始末が `wip/` の枝へ残す）。GitHub の公式の文書は打ち直しの間と回数を決めていないので、この手順が持つ。
 - **置き場の issue**（`ridecompass/ride-compass-tasks`）を gh で読む・書くときは `GH_TOKEN=$FLOW_BOT_TOKEN` を付ける（担当の既定の鍵は置き場を読めず、`gh issue view` が「見つからない」と返す）。
+  コードのリポジトリ（`ridecompass/ride-compass`）の gh（`gh pr`・`gh run` 等）には付けず、既定の鍵のまま打つ（置き場の鍵はコードのリポジトリを書けず、
+  `gh pr merge` が `Resource not accessible by personal access token` で落ちる）。既定の鍵を外す・差し替える（`unset GH_TOKEN` 等）こともしない（自動モードの判定に断られる）。
 - **完了の条件のチェック**は `node .claude/skills/task-work/scripts/check.mjs <番号> <条件の文の頭> [...]` で付ける（本文を手で書き換えない）。
 - **測った値を書く**（所要・件数・本番で読んだ値を issue か Pull Request に書く）ときは、使った脚本の全文と打った引数を、値と同じコメントに
   `<details>` で畳んで貼る（測り直す人が同じ条件にそろえられるように。脚本を作業ツリーの外に置いたときも全文を貼る）。
@@ -116,7 +118,7 @@ description: "タスクを実装担当・検証担当として進める手順（
 5. 満たしていれば、完了の条件に本番での前後の比べがあり、今の本番の前の値が issue に無ければ、本番を読むだけの口
    （`backend/scripts/prod_route_check.py` と同じ口）で取って書いてからマージする。読むだけの口で取れないなら、4 のとおり戻し、前の値を取る
    対話作業の issue を起こして前提に張る。
-   `gh pr merge <番号> -R ridecompass/ride-compass --squash` でマージし、`MERGED` になるまで打ち直す。マージのコミットの
+   `gh pr merge <番号> -R ridecompass/ride-compass --squash`（鍵は付けない。冒頭の「置き場の issue」）でマージし、`MERGED` になるまで打ち直す。マージのコミットの
    master の CI が始まったことを `gh run list -R ridecompass/ride-compass --commit <マージのコミット>` で確かめる（行が1つ以上出るまで打ち直す。
    2分出なければ、出ないことを報告する。検査が1つも無ければ合格していないので、ゲートが実装担当へ渡す）。CI の結果は待たない。
    マージのあとの残り（マージのあとの条件・ユーザーの確かめ）で issue が開いたまま残るなら、この issue を前提にしている後の issue

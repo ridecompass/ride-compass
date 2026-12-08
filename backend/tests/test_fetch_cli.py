@@ -1,7 +1,7 @@
 """`batch/fetch_cli.py`——取得の入口。
 
 入口は`fetch_sources`と`main`。見るのは、アダプタの登録に取得を足したソースを入口が書き換えなしに宣言の並び順で取り、
-取得を持たないソースを飛ばすことと、取込の前の回と後の回で取るソースを分けることと、上流から取り直してから今回置かなかった前のものを消すことと、取れなければ落ちずに失敗の終了コードを返すこと。
+取得を持たないソースを飛ばすことと、取込の前の回と後の回で取るソースを分けることと、上流から取り直してから今回置かなかった前のものを消すことと、配布元に接続を切られたファイルを取り直すことと、取れなければ落ちずに失敗の終了コードを返すこと。
 取り直しは本物のアダプタ（警察庁の本票CSV）で、配布元の応答（`respx_mock`）と置き場だけを差し替えて見る。
 
 ここで見ないもの:
@@ -11,6 +11,7 @@
 
 import os
 import sys
+import time
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,7 @@ import httpx
 import pytest
 import yaml
 
-from app.batch.common import FETCH_RECORD_NAME, FetchError
+from app.batch.common import FETCH_ATTEMPTS, FETCH_RECORD_NAME, FetchError
 from app.batch.fetch_cli import fetch_sources, main
 from app.batch.ingest import ADAPTERS, AdapterInputs, Fetcher, RegisteredAdapter, SourceRecord
 from app.batch.source_adapters import npa_honhyo
@@ -117,6 +118,28 @@ def test_refetches_from_the_upstream_even_when_a_previous_file_is_in_the_store(t
 
     assert previous.read_bytes() == whole
     assert sorted(p.name for p in tmp_path.iterdir()) == sorted([previous.name, FETCH_RECORD_NAME])
+
+
+@pytest.mark.parametrize(("cuts", "placed"), [
+    pytest.param(FETCH_ATTEMPTS - 1, True, id="上限の1回前まで切られても置く"),
+    pytest.param(FETCH_ATTEMPTS, False, id="上限まで切られたら落ちる"),
+])
+def test_a_file_cut_off_by_the_upstream_is_fetched_again(tmp_path: Path, monkeypatch, respx_mock, cuts, placed):
+    """配布元が接続を1回切っただけで、元の取り直しの全体を落とさない。"""
+    monkeypatch.setattr(npa_honhyo, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)
+    respx_mock.get(npa_honhyo.LISTING_URL).respond(
+        text='<a href="/publications/statistics/koutsuu/opendata/2024/opendata_2024.html">2024</a>')
+    whole = "資料区分,都道府県コード,本票番号\n1,25,0001\n".encode(npa_honhyo.ENCODING)
+    respx_mock.get(npa_honhyo.HONHYO_URL_TEMPLATE.format(year=2024)).side_effect = [
+        *[httpx.ConnectError("[Errno 104] Connection reset by peer")] * cuts, httpx.Response(200, content=whole)]
+
+    if placed:
+        fetch_sources(load_source_profile(None), ["accident"])
+        assert npa_honhyo.honhyo_path(2024).read_bytes() == whole
+    else:
+        with pytest.raises(httpx.ConnectError):
+            fetch_sources(load_source_profile(None), ["accident"])
 
 
 @pytest.mark.parametrize(("flag", "fetched"), [("--all", ["before"]), ("--after-ingest", ["after"])])

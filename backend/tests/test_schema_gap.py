@@ -81,6 +81,10 @@ async def test_only_the_differences_that_can_break_new_code_fail_and_what_produc
                 "CREATE INDEX left_plain ON road_edges (distance_m)",
                 "CREATE UNIQUE INDEX left_unique ON road_edges (distance_m, osm_way_id, segment_index)",
                 "ALTER TABLE road_edges DROP COLUMN bearing_deg",
+                # 宣言から消して既定値つきで本番に残した列と、その列だけを見るCHECK（新しいコードは値を渡さない）。
+                "ALTER TABLE road_edges ADD COLUMN left_counted integer NOT NULL DEFAULT 0",
+                "ALTER TABLE road_edges ADD CONSTRAINT left_counted_not_negative CHECK (left_counted >= 0)",
+                "ALTER TABLE road_edges ADD CONSTRAINT left_counted_within CHECK (left_counted <= distance_m)",
             ):
                 await conn.execute(text(ddl))
             after = await conn.run_sync(collect_gaps)
@@ -91,12 +95,15 @@ async def test_only_the_differences_that_can_break_new_code_fail_and_what_produc
     breaking = sorted(set(after.breaking) - set(before.breaking))
     assert [line.split("（")[0] for line in surplus] == [
         "road_edges.distance_m: 既定値が違う",
+        "road_edges.left_counted: 実DBにあるがORMが宣言していない列",
         "road_edges.left_nullable: 実DBにあるがORMが宣言していない列",
+        "road_edges: 実DBにあるがORMが宣言していないCHECK CHECK ((left_counted >= 0))",
         "road_edges: 実DBにあるがORMが宣言していない索引 USING btree (distance_m)",
     ], surplus
     assert breaking == [
         "road_edges.bearing_deg: ORMが宣言しているが実DBに無い列",
         "road_edges.left_required: 実DBにあるがORMが宣言していない列",
+        "road_edges: 実DBにあるがORMが宣言していないCHECK CHECK (((left_counted)::double precision <= distance_m))",
         "road_edges: 実DBにあるがORMが宣言していない索引 UNIQUE USING btree (distance_m, osm_way_id, segment_index)",
     ], breaking
 

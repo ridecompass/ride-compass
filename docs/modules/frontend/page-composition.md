@@ -187,7 +187,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 
 同じ印には、**画面の前提になるデータの取得失敗**も並べる。例: 画面の設定（`hooks/useClientConfig.ts: clientConfigFetchFailure`が
 `failed`の間だけ項目を返す）は、取れないと地図は道の線とタイルの層を描けず、合成は区間を割れない。費用の軸の一覧
-（`hooks/useCostAxisCatalog.ts: costAxisCatalogFetchFailure`。要因タブの告知も同じ項目の文を出す）は、取れないと生成は軸ごとの倍率を
+（`hooks/useCostAxisCatalog.ts: costAxisCatalogFetchFailure`。難所タブの告知も同じ項目の文を出す）は、取れないと生成は軸ごとの倍率を
 送れず、地図はレンズで塗れない——どれも画面の中では「無い」ように見えるだけで、既定で開く条件タブ・
 地図のどこにも理由が出ない。ポップオーバーの項目に再試行（`onRetry`）を持たせ、ここから取り直せる。
 この印に並べるのは「取れていないと、画面が正常に見えたまま中身が違う」データで、取れない間の
