@@ -527,7 +527,9 @@ OSMは中央分離帯のある道路の上下線を別々のwayとして持ち�
 （層のid→区分の鍵か「データなし」。区分の外の道は持たない。`domain/road_features.py: road_surface_features`。材料は道路網の配列から引く）と、
 道の当たる0次ハードフィルタの名前（`domain/hard_filters.py: HARD_FILTER_PROPERTY`）。
 `domain/region.py: ROAD_TILE_MIN_ZOOM`以上はフィーチャーごとに焼き（鍵は焼かない）、それより引いた
-`domain/region.py: ROAD_SURFACE_TILE_MIN_ZOOM`からは層の値が同じ道を1つの地物につなぐ。道路名・材料の列は焼かない
+`domain/region.py: ROAD_SURFACE_TILE_MIN_ZOOM`からは層の値が同じ道を1つの地物につなぐ。寄ったズームでつながないのは、同じSQLで焼く
+規制の参考の層が押した地物の線の形を強調し（`frontend/src/features/map/MapView/mapTapHits.ts: regulationAmong`）、つなぐと押した区間でなく
+同じ値でつながる線の全体が光るため（本番のz12〜14でつなぐと、送る大きさは gzip で25〜29%減るが、押した区間が分かる方を取った）。道路名・材料の列は焼かない
 （押した道の小窓は、層の値も`POST /api/region/roads-at`から読む）。
 
 `domain/region.py: ROAD_SURFACE_TILE_HIGHWAYS`に載るズームは、そこに書いた道の種別（材料`highway`）の道だけを描き
