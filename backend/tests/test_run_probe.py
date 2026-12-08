@@ -64,10 +64,20 @@ def test_a_probe_connects_with_plain_asyncpg_when_the_url_carries_the_sqlalchemy
     assert capfd.readouterr().out.strip() == "1"
 
 
-@pytest.mark.parametrize(("take", "refused"), [("pg_advisory_lock", True), ("pg_advisory_lock_shared", False)])
-async def test_a_probe_runs_only_while_no_rebuild_or_backup_holds_the_source_data_lock(probe, capfd, take, refused):
+def _other_database_url() -> str:
+    return f"{postgis_database_url().rsplit('/', 1)[0]}/postgres"
+
+
+@pytest.mark.parametrize(("database_url", "take", "refused"), [
+    (postgis_database_url, "pg_advisory_lock", True),
+    (postgis_database_url, "pg_advisory_lock_shared", False),
+    # 同じサーバーの別のDBの錠は、プローブの読むDBの作り直しとは取り合わない（xdistのワーカーは別々のDBで錠を取る）。
+    (_other_database_url, "pg_advisory_lock", False),
+])
+async def test_a_probe_runs_only_while_no_rebuild_or_backup_holds_the_source_data_lock(
+        probe, capfd, database_url, take, refused):
     # 作り直し・バックアップは排他で、取込は共有で持つ（`app/batch/derive_cli.py`・`app/batch/ingest.py`と同じ取り方）。
-    holder = await asyncpg.connect(asyncpg_dsn(postgis_database_url()))
+    holder = await asyncpg.connect(asyncpg_dsn(database_url()))
     try:
         await holder.execute(f"SELECT {take}(hashtext($1))", SOURCE_DATA_LOCK)
         if refused:
