@@ -164,7 +164,7 @@ export const SearchPlaceIcon = fromLucide(Search);
 export const RulerIcon = fromLucide(RulerDimensionLine);
 /** 選んだ区間へ地図を寄せる。 */
 export const ShowSectionOnMapIcon = fromLucide(ZoomIn);
-/** 小窓の地点の Street View を開く（Google マップの Street View の人の形）。 */
+/** Street View を開く地点と向きの矢印を出す（Google マップの Street View の人の形）。 */
 export const StreetViewIcon = fromLucide(PersonStanding);
 /** 編集で作ったルートの元にしたルートを見る。 */
 export const ShowOriginIcon = fromLucide(CornerUpLeft);

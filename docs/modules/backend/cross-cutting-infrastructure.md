@@ -45,7 +45,7 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | infrastructure | `ride_track_models.py` | 走りの記録の表`ride_tracks`（走り1回を1行。GPX と、推したルート（候補を受けたまま）、生成の条件と予報（`context`）を受けたまま）。同じ走りの id は先の行のまま書かない。行は送った人（`accounts`）に結び、本人の分だけを読んで消す口を持つ。一覧に出す走り始めの時刻・距離・かかった時間は列に持ち（利用者のある行は表の制約で空にできない）、一覧は GPX を読まない。利用者の無い行はログインを入れる前の走りで、本人の口からは読まれない。開発機の較正の道具（`run_probe.py`）は全部を読む |
 | infrastructure | `account_models.py` | 利用者（ログインの方法とその方法での番号で1行）・ログインの札（乱数は持たず hash だけ）・同意（版ごとに1行、やめたら時刻を書いて残す）の表と読み書き |
 | infrastructure | `google_identity.py` | Google の ID トークンを公式のライブラリで確かめて`sub`を取り出す。クライアント ID が無ければログインを断り、証明書を取れない失敗はトークンの誤りと分けて送り出す |
-| services | `account_service.py` | ログイン（札を作る）・ログアウト・状態・同意・同意のやめ・自分の走りの一覧と1件と消す取引。一覧の距離とかかった時間は GPX から求める |
+| services | `account_service.py` | ログイン（札を作る）・ログアウト・状態・同意・同意のやめ・自分の走りの一覧と1件を読み、消す取引（走りを書くのは`ride_track_service.py`）。一覧は表の列を読み、1件は GPX から走った線を組む |
 | api | `account_auth.py` | 利用者の札（cookie）の書き方・消し方と、札から利用者を引く注入（札が無ければ401・同意が無ければ403） |
 | api | `routers/account.py` | 自分の口`/api/me`（ログイン・ログアウト・状態・同意）と`/api/me/rides` |
 | services | `ride_track_service.py` | 走り1回を書く取引。送り直し（同じ id の行がある）なら地形の標高を引かずに終え、無ければ標高を置き場の標高タイルから引いて（`infrastructure/dem_elevation.py: ground_elevations_m`。道から離れた点は値を持たない）GPX に直し、一覧に出す距離とかかった時間を1回だけ求めて書く。接続は1本を長く持つ工場のもの |

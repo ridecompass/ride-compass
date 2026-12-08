@@ -18,8 +18,8 @@
 
 ## 地図へ配る式の木（`domain/way_value_formula.py`）
 
-地図の値のうち走行方位で変わる部分を、地図のライブラリに依らない演算の木（`WayValueFormula`。値の木と、値の決まらない道の
-木の組）で配る。地図は道ごとの材料を向きに依らずに1回取り、地図を回すたびに木で値を求め直せる。木の型はAPIの応答
+地図の値のうち走行方位で変わる部分を、地図のライブラリに依らない演算の木（`WayValueFormula`。値の木1つで、値がNaNの道は値が無い）
+で配る。地図は道ごとの材料を向きに依らずに1回取り、地図を回すたびに木で値を求め直せる。木の型はAPIの応答
 （`GET /api/cost-axes`の`map_lens.formula`）に載り、OpenAPIから画面の生成型へ流れる。値の約束（欠けた値・真偽・剰余・丸め）は
 `domain/way_value_formula.py`のモジュールのdocstringが持つ。
 
@@ -70,7 +70,7 @@ SQLと式の木の材料では作れない体力（走行の模型）を、backe
   押し出す。鍵は`infrastructure/cache_identity.py: dynamic_tile_key`が組み、応答が読んだ道路網の置き場の名前（`road_network_store.py: directory_name`）・
   較正値と費用の軸・道の区分の定義の署名（`cache_identity.py: model_settings_signature`。管理APIで差し替えると変わる）・レンズ・タイル・
   値を変える入力（利用者の値と、載せる道を決める規制の効き方と、レンズが依るときだけ想定速度と風）を入れる。規制の効き方は、路面タイルと
-  同じくタイルが描く区間に当たる規制の効き方の印（`domain/road_features.py: drawn_regulation_variant`）で表す。風は予報のファイルの版（`msm_client.py: forecast_version`）と、
+  同じくタイルが描く区間に当たる規制の効き方の印（`domain/road_features.py: drawn_regulation_variant`）で表す。風は予報の版（注入した天気の`services/weather_service.py: WeatherService.forecast_version`）と、
   時刻に最も近い予報の1時間のコマと、今の正時（予報を読む範囲の始まり。範囲の外へ出た時刻に前の持ちを返さない）で表す。
   形（コードの版）は鍵に入れない——持ちはデプロイで空になる。欠けを埋める道のストレスの重さの平均は全区間を数えるので、道の網・
   区分の列・道のストレスの軸の費目の組ごとにプロセスに1つ持つ（`services/graph_service.py: network_burden_fills`）。段の目安は

@@ -96,7 +96,7 @@ const COST_AXIS_CATALOG_FETCH_FAILURE: FetchFailure = {
   onRetry: retryCostAxisCatalogFetch,
 };
 
-/** 費用の軸の一覧が取れていないことの項目（取れていれば・取得中なら無い）。常設ヘッダーの印と、要因タブの告知が読む。 */
+/** 費用の軸の一覧が取れていないことの項目（取れていれば・取得中なら無い）。常設ヘッダーの印と、難所タブの告知が読む。 */
 export function costAxisCatalogFetchFailure(catalog: CostAxisCatalog): FetchFailure | null {
   return catalog.failed ? COST_AXIS_CATALOG_FETCH_FAILURE : null;
 }
