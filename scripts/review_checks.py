@@ -264,12 +264,11 @@ def volume_totals(counts: dict[str, int]) -> dict[str, int]:
 
 
 def cmd_size(args: argparse.Namespace) -> int:
-    counts = volume_counts(tracked_files())
+    # 生成物は書き手が分けられず、行数で発火しても判断に使えないので数えない（増減は metrics の「うち生成物」に出る）。
+    counts = {f: n for f, n in volume_counts(tracked_files()).items() if not f.startswith(GENERATED_PREFIXES)}
     decided = json.loads(read_text(SIZE_THRESHOLDS)) if SIZE_THRESHOLDS.exists() else {}
     # 指示の文書とコードは種類ごとの上限だけで見て、ファイルごとに置いた閾値は上書きする。
-    # 生成物は書き手が分けられないので、コードの上限に当てずファイルごとの閾値で見る。
-    code_limits = {f: limit for f in counts if not f.startswith(GENERATED_PREFIXES)
-                   and (limit := kind_limit(f, decided.get("code_limits", {}))) is not None}
+    code_limits = {f: limit for f in counts if (limit := kind_limit(f, decided.get("code_limits", {}))) is not None}
     kind_limits = {f: limit for f in counts
                    if (limit := kind_limit(f, decided.get("instruction_limits", {}))) is not None}
     kind_limits.update(code_limits)
