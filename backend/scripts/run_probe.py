@@ -47,8 +47,8 @@ from app.batch.common import SOURCE_DATA_LOCK, asyncpg_dsn
 
 _CONTAINER = "ridecompass-backend"
 
-#: 鍵（`pg_advisory_lock(hashtext(名前))`の64ビット）を排他で持つ者がいるか。pg_locksは64ビットの鍵を上と下の32ビット
-#: （classid・objid）に分けて見せる。勧告的な錠はDBごとに別だが、pg_locksはサーバーの全部のDBの錠を見せるので、繋いだDBに絞る。
+#: つないだDBで鍵（`pg_advisory_lock(hashtext(名前))`の64ビット）を排他で持つ者がいるか。pg_locksは64ビットの鍵を
+#: 上と下の32ビット（classid・objid）に分けて見せ、同じサーバーのほかのDBの鍵も見せる（advisory lockはDBごとに別の鍵）。
 _SOURCE_DATA_LOCKED_SQL = """
 SELECT EXISTS (
     SELECT 1 FROM pg_locks, (SELECT hashtext($1)::bigint AS key) AS k
