@@ -47,6 +47,7 @@ from app.domain.road_features import (
     map_features,
     routable,
     routable_feature_of,
+    travel_rows,
 )
 from app.domain.road_network import MaterialFills, RoadNetwork, material_arrays_of, rows_in_bounds, slice_rows
 from app.domain.attributes import EdgeMaterialColumns
@@ -209,10 +210,10 @@ class LensService:
         return series, target
 
 
-def _lens_inputs(network: RoadNetwork, painted: MapFeatures, settings: ModelSettings) -> _LensInputs:
-    """フィーチャー`painted`のレンズの値を求める、風に依らない入力。道路網ごとの初回に取込範囲全体の区分の列と平均を求めるのを
-    含むので、イベントループの外で呼ぶ。"""
-    features = lens_features(network, painted)
+def _lens_inputs(network: RoadNetwork, painted: MapFeatures, at: datetime | None, settings: ModelSettings) -> _LensInputs:
+    """フィーチャー`painted`の、時刻`at`に生成が辿れる向きのレンズの値を求める、風に依らない入力。道路網ごとの初回に取込範囲全体の
+    区分の列と平均を求めるのを含むので、イベントループの外で呼ぶ。"""
+    features = lens_features(network, painted, travel_rows(network, painted, at))
     materials = material_arrays_of(slice_rows(network, network_classes(network, settings.road_classes), features.rows), settings.tuning)
     return _LensInputs(features, materials, MaterialFills(numeric_means=network.numeric_means),
                        network_burden_fills(network, settings), network.elevation_gain_m[features.rows])
@@ -224,14 +225,14 @@ def _tile_inputs(network: RoadNetwork, z: int, rows: np.ndarray, at: datetime | 
     タイルの鍵をタイルどうしで突き合わせる読み手は無いので、タイルに掛かる区間だけを読む。イベントループの外で呼ぶ。"""
     edges, touched = map_edges(network, z, rows, settings.road_classes, whole_ways=False)
     kept = routable(network, edges, at)
-    return _TileEdges(edges, touched, kept), _lens_inputs(network, edges.take(np.flatnonzero(kept)), settings)
+    return _TileEdges(edges, touched, kept), _lens_inputs(network, edges.take(np.flatnonzero(kept)), at, settings)
 
 
 def _pressed_inputs(network: RoadNetwork, key: str, at: datetime | None, settings: ModelSettings) -> _LensInputs | None:
     """押したフィーチャーの鍵`key`の区間をつないだフィーチャー1つの入力（`_lens_inputs`）。時刻`at`に求められなければ
     （`domain/road_features.py: routable_feature_of`）None。イベントループの外で呼ぶ。"""
     pressed = routable_feature_of(network, key, at)
-    return None if pressed is None else _lens_inputs(network, pressed, settings)
+    return None if pressed is None else _lens_inputs(network, pressed, at, settings)
 
 
 def _lens_table(inputs: _LensInputs, settings: ModelSettings, speed_kmh: float, preference: CostPreference,

@@ -413,16 +413,27 @@ async def test_a_road_is_joined_only_where_its_colour_and_direction_stay_the_sam
         {"70-0": 90.0, "70-1-2": 0.0}, abs=0.1)
 
 
-def _closed_by_day_network():
-    """格子の真ん中から東へ2区間の平らな道60。区間0だけに、昼（8〜20時）だけ効く自転車も対象の一方通行が両方の向きに1件ずつ当たる。"""
+def _closed_by_day_network(hit_segment=(0, 0), hit_forward=(0, 1)):
+    """格子の真ん中から東へ2区間の平らな道60。区間`hit_segment`の向き`hit_forward`（1は道の向き、0は逆向き）に1件ずつ、
+    昼（8〜20時）だけ効く自転車も対象の一方通行が当たる。既定は区間0の両方の向き。"""
     lat, lon = COORDINATES[CENTER]
     daytime = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60).as_values()
+    n = len(hit_forward)
     return _flat_network(
         {600 + i: (lat, round(lon + i * 0.001, 7)) for i in range(3)}, {(60, i): (600 + i, 601 + i) for i in range(2)},
         regulations=NetworkRegulations(
-            regulation_count=2, regulation_kind=np.full(2, REGULATION_KINDS.index(RegulationKind.ONE_WAY)),
-            hit_way=np.full(2, 60), hit_segment=np.zeros(2, dtype=np.int64), hit_regulation=np.arange(2),
-            hit_forward=np.array([0, 1]), slot_regulation=np.arange(2), slot_values=np.array([daytime] * 2, dtype=np.int16)))
+            regulation_count=n, regulation_kind=np.full(n, REGULATION_KINDS.index(RegulationKind.ONE_WAY)),
+            hit_way=np.full(n, 60), hit_segment=np.array(hit_segment, dtype=np.int64), hit_regulation=np.arange(n),
+            hit_forward=np.array(hit_forward), slot_regulation=np.arange(n), slot_values=np.array([daytime] * n, dtype=np.int16)))
+
+
+async def _day_and_night(client) -> tuple[str, str]:
+    """路面タイルのコマのうち、昼（8〜20時）のものと夜のものの印。"""
+    response = await client.get("/api/region/time-frames")
+    assert response.status_code == 200, response.text
+    hours = {frame["key"]: datetime.fromisoformat(frame["start"]).hour for frame in response.json()["road_surface"]}
+    return (next(key for key, hour in hours.items() if 8 <= hour < 20),
+            next(key for key, hour in hours.items() if not 8 <= hour < 20))
 
 
 async def test_a_road_closed_both_ways_is_left_unpainted_in_the_frames_the_map_draws_it_impassable(
@@ -432,11 +443,7 @@ async def test_a_road_closed_both_ways_is_left_unpainted_in_the_frames_the_map_d
     コマごとに同じタイルを引き、前のコマの持ちを返さないことも見る。"""
     service = _serve_weather(override_dependency, Weather())
     serve_road_network(road_network_root, _closed_by_day_network())
-    response = await client.get("/api/region/time-frames")
-    assert response.status_code == 200, response.text
-    hours = {frame["key"]: datetime.fromisoformat(frame["start"]).hour for frame in response.json()["road_surface"]}
-    day = next(key for key, hour in hours.items() if 8 <= hour < 20)
-    night = next(key for key, hour in hours.items() if not 8 <= hour < 20)
+    day, night = await _day_and_night(client)
 
     async def seen(frame: str | None) -> tuple[set[str], bool]:
         painted = await _lens(client, "rough", **({} if frame is None else {"road_surface_frame": frame}))
@@ -445,6 +452,25 @@ async def test_a_road_closed_both_ways_is_left_unpainted_in_the_frames_the_map_d
         return {key for key, values in painted.items() if values}, inspection is not None
 
     assert [await seen(frame) for frame in (None, night, day)] == [({"60-0-1"}, True), ({"60-0-1"}, True), ({"60-1"}, False)]
+
+
+async def test_a_road_closed_one_way_shows_only_the_direction_the_route_takes_in_the_frames_it_is_closed(
+        client, override_dependency, cost_axes, road_network_root):
+    """片向きだけ規制で塞がる道は、塞がるコマでは、レンズも道の窓も塞がれた向きの値を出さない（出すと、ルートが辿らない向きを
+    通れる向きと同じ色・秒で示す）。道の向き（東へ）だけが昼に塞がる道を、昼・夜・コマを選ばない地図で見る。"""
+    service = _serve_weather(override_dependency, Weather())
+    serve_road_network(road_network_root, _closed_by_day_network(hit_segment=(0, 1), hit_forward=(1, 1)))
+    day, night = await _day_and_night(client)
+
+    async def seen(frame: str | None) -> tuple[set[str], tuple[bool, bool]]:
+        painted = await _lens(client, "rough", **({} if frame is None else {"road_surface_frame": frame}))
+        inspection = await service.inspect("60-0-1", None, "rough", None, frame, False, ASSUMED_SPEED_KMH, CostPreference(),
+                                           current_model_settings())
+        assert inspection is not None
+        return set(painted["60-0-1"]) - {ROAD_BEARING_LEAF}, (inspection.along is not None, inspection.against is not None)
+
+    both = ({LENS_ALONG_LEAF, LENS_AGAINST_LEAF}, (True, True))
+    assert [await seen(frame) for frame in (None, night, day)] == [both, both, ({LENS_AGAINST_LEAF}, (False, True))]
 
 
 @pytest.mark.parametrize(("bearing_deg", "painted"), [(90.0, "along"), (270.0, "against")], ids=["東へ走る", "西へ走る"])
