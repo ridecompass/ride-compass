@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { SHEET_LEVEL_VH } from "@/components/BottomSheet/BottomSheet";
 import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice";
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
@@ -81,15 +82,17 @@ function HomeMap({ open }: { open: boolean }) {
 
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("generate");
 
-  // スマホで下のシートを開いているか。
-  const sheetOpen = isMobile && panels.mobileSheet !== null;
+  // スマホで地図の下の板を中の段へ広げているか。
+  const sheetExpanded = isMobile && panels.panelsShown && panels.sheetLevel === "medium";
+  // スマホで地図の下の板が覆う高さ。地図の下の隅に置く物（俯瞰図・地図の帰属表示）はその上へ上げる。
+  const mobileSheetHeight = isMobile && panels.panelsShown ? `${SHEET_LEVEL_VH[panels.sheetLevel]}vh` : "0px";
   function openConditions() {
     setSettingsTab("generate");
     panels.showRouteSettings();
   }
-  // スマホで閉じているシートは開かない（探す・置くとき、パネルの開き閉じは利用者に任せる）。
+  // スマホで走行中に隠している板は出さない（探す・置くとき、パネルの出し入れは利用者に任せる）。
   function showConditions() {
-    if (isMobile && !sheetOpen) return;
+    if (isMobile && !panels.panelsShown) return;
     openConditions();
   }
   // 探した・保存した地点を置いたら、置いた地点を選んで「ルート設定」の条件タブにその行を見せる（ピンを地図でつかんで直す
@@ -130,6 +133,8 @@ function HomeMap({ open }: { open: boolean }) {
     onOriginMissing: askOrigin,
   });
   const { results } = route;
+  // 候補が無くなったら（全部消した・作り直して0件だった）、スマホの板を条件の顔へ戻す。
+  if (panels.mobileFace === "routeOutcome" && results.routes.length === 0) panels.setMobileFace("routeSettings");
   const guidance = useRideGuidance({ riding, results, appliedConditions: route.generation.appliedConditions });
   const generatedPreference = route.generation.generatedInput?.costPreference;
   // ルートを出している間は、そのルートを生成したときの値で地図も塗る（ルートの線と周りの道を同じ量にする）。
@@ -168,7 +173,6 @@ function HomeMap({ open }: { open: boolean }) {
     mapTheme: mapView.look.mapTheme,
     settingsTab,
     onSettingsTabChange: setSettingsTab,
-    settingsShape: `${conditions.loop}:${conditions.waypoints.length}:${conditions.selectedPoint.role === "waypoint" && conditions.selectedPoint.index === null}`,
     settingsBody: (
       <RouteSettingsForm
         conditions={conditions}
@@ -191,7 +195,7 @@ function HomeMap({ open }: { open: boolean }) {
         placing={tapMode === "points"}
       />
     ),
-    // 「このルートで走る」は、その候補を選んで走行モードを始める（走り始めると作業台のシートは閉じる）。もう走っている間は
+    // 「このルートで走る」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は
     // 出さない（選び直すと走行モードはそのまま新しい候補を追う）。
     onRide: navigating
       ? undefined
@@ -213,7 +217,7 @@ function HomeMap({ open }: { open: boolean }) {
   }, [plan, progressKm, riding.fixedAtMs]);
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-dvh flex-col" style={{ "--mobile-sheet-height": mobileSheetHeight } as CSSProperties}>
       <HomeHeader
         ride={
           navigating
@@ -251,7 +255,7 @@ function HomeMap({ open }: { open: boolean }) {
             focusPoint={focusPoint}
             onFocusPoint={setFocusPoint}
             isMobile={isMobile}
-            sheetOpen={sheetOpen}
+            sheetExpanded={sheetExpanded}
             usageGuideActive={usageGuideActive}
             onUsageGuideEnd={() => setUsageGuideActive(false)}
             // 最初の画面の後ろでは、初回の案内を出さない（済んでから地図の上に出す）。

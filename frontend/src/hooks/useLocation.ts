@@ -6,7 +6,7 @@ import type { FetchFailure } from "@/types/fetchFailure";
 import type { Coordinates, LocationSource } from "@/types/route";
 
 /** 位置が分からない間に、出発地の置き方を言う文（初回の案内と、位置が分からないことの印が同じ言い方をする）。 */
-export const HOW_TO_PLACE_ORIGIN = "「ルート設定」で出発地の行を押して探すか、地図をタップして置く";
+export const HOW_TO_PLACE_ORIGIN = "出発地の行を押して探すか、地図をタップして置く";
 
 // 位置が取れないときの初期地点（東京都北区・王子駅付近）。ここからはルートを生成せず、天候・警報も取らない。
 const DEFAULT_LOCATION: Coordinates = { latitude: 35.7597, longitude: 139.7387 };

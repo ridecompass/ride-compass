@@ -33,7 +33,7 @@ const contentVariants = cva(
   ],
   {
     variants: {
-      /** 重なり順（globals.cssの--z-*）。`top`は開いた時点で必ず見えるべきもの（下部シート・ダイアログより上）、
+      /** 重なり順（globals.cssの--z-*）。`top`は開いた時点で必ず見えるべきもの（地図の下の板・ダイアログより上）、
        * `header`はヘッダーから開くもの（開発者向けの浮きパネルより下）。 */
       layer: {
         top: "z-[var(--z-top-popover)]",

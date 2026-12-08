@@ -61,7 +61,7 @@ async function expectColumnSound(
   expect(seams.filter(({ gap }) => Math.abs(gap - stackGap) > 0.5)).toEqual([]);
 }
 
-test("スマホ: ルート設定のシートを開いても、地図の右の列のボタンはほかの部品の下に潜らず、継ぎ目の間隔が揃う", async ({
+test("スマホ: 地図の下に「ルート設定」の板を出していても、地図の右の列のボタンはほかの部品の下に潜らず、継ぎ目の間隔が揃う", async ({
   page,
 }) => {
   await openMobileApp(page);
@@ -83,16 +83,16 @@ test("スマホ: 走行モードの間も、地図の右の列のボタンはほ
   await expectColumnSound(page, { head: [], compass: "進む向きを上にする（いまは北が上）", stacked: 1 });
 });
 
-// 「表示」の一覧は画面の下端まで伸びるので、スマホではシート・タブバーと重なる。重なった所でも一覧が上にあり、末尾まで押せること
-// （重なりの順番で決まり、単体テストでは見えない）。末尾がシートの上端より下にあることを先に見て、重なっていない配置で素通りさせない。
-test("スマホ: ルート設定のシートを開いたまま「表示」の一覧を末尾まで送っても、末尾の操作がシートの下に潜らず押せる", async ({
+// 「表示」の一覧は画面の下端まで伸びるので、スマホでは地図の下の板と重なる。重なった所でも一覧が上にあり、末尾まで押せること
+// （重なりの順番で決まり、単体テストでは見えない）。末尾が板の上端より下にあることを先に見て、重なっていない配置で素通りさせない。
+test("スマホ: 「ルート設定」の板を出したまま「表示」の一覧を末尾まで送っても、末尾の操作が板の下に潜らず押せる", async ({
   page,
 }) => {
   await openMobileApp(page);
   const sheet = await openMobileSheet(page, "ルート設定");
   await page.getByRole("button", { name: "地図に出す情報", exact: true }).click();
   const list = page.getByRole("dialog", { name: "地図に出す情報", exact: true });
-  // 最初に並ぶ項目だけでは一覧が短く、シートと重ならない。ⓘを全部開いて、一覧を画面の下端まで伸ばす。
+  // 最初に並ぶ項目だけでは一覧が短く、板と重ならない。ⓘを全部開いて、一覧を画面の下端まで伸ばす。
   const info = list.getByRole("button", { name: /の説明を表示$/ });
   while ((await info.count()) > 0) await info.first().click();
   const last = list.getByRole("button", { name: "絞り込みをすべて解除" });

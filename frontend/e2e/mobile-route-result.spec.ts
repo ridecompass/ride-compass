@@ -9,8 +9,8 @@ import {
 
 // 生成した「ルート結果」の、地図とグラフの置き方（パターン4 観点1〜3）。地図で押した区間の小窓は`e2e/segment-popup.spec.ts`が見る。
 
-// 観点1（収まる）: 生成したルートを地図へ収めると、開いた「ルート結果」のシートに隠れず、その上の見えている所に描かれる。
-// 地図がどこまで覆われているかは実寸でしか決まらない（シートの高さは中身に合わせて決まる）。
+// 観点1（収まる）: 生成したルートを地図へ収めると、地図の下の「ルート結果」の板に隠れず、その上の見えている所に描かれる。
+// 地図がどこまで覆われているかは実寸でしか決まらない（板の高さは画面の高さの割合で決まる）。
 // ルートは南北に長くする。東西に長いと幅で倍率が決まり、覆う物を避けなくても地図の中ほどの細い帯に収まってしまう。
 const NORTH_SOUTH_ROUTE: [number, number][] = [
   [139.7387, 35.74],
@@ -18,9 +18,7 @@ const NORTH_SOUTH_ROUTE: [number, number][] = [
   [139.7387, 35.74],
 ];
 
-test("モバイル: 生成したルートを地図へ収めると、開いた「ルート結果」のシートの上の空きを埋めて描かれる", async ({
-  page,
-}) => {
+test("モバイル: 生成したルートを地図へ収めると、「ルート結果」の板の上の空きを埋めて描かれる", async ({ page }) => {
   const generated = routeGenerateResponseFixture();
   const routes = generated.routes.map((route) => ({
     ...route,
@@ -50,7 +48,7 @@ test("モバイル: 生成したルートを地図へ収めると、開いた「
   }, NORTH_SOUTH_ROUTE);
   const sheetTop = sheetBox?.y ?? 0;
   expect(onScreen.filter(({ x, y }) => x < 0 || x > MOBILE_VIEWPORT.width || y < 0 || y > sheetTop)).toEqual([]);
-  // 空き（上の部品の下端からシートの上端まで）を埋めていること。中身へ合わせる前のシートの高さで収めると、空きの上の方に小さく残る。
+  // 空き（上の部品の下端から板の上端まで）を埋めていること。板を避けずに収めると、ルートの下が板に隠れる。
   const freeTop = await page.evaluate(() =>
     Math.max(
       0,
@@ -61,8 +59,8 @@ test("モバイル: 生成したルートを地図へ収めると、開いた「
   expect((Math.max(...ys) - Math.min(...ys)) / (sheetTop - freeTop)).toBeGreaterThan(0.7);
 });
 
-// 観点1（収まる）: 道のりのグラフの切り替えは、結果のシートの図では図の枠の上の端の名前の帯に図の名前と並んで載り、中身（棒）は
-// 帯の下から描く。帯の無い走行中の地図の下の図では、図の右上に重ねる。走行中の図は結果のシートの図より高く描いて画面に収める。
+// 観点1（収まる）: 道のりのグラフの切り替えは、結果の板の図では図の枠の上の端の名前の帯に図の名前と並んで載り、中身（棒）は
+// 帯の下から描く。帯の無い走行中の地図の下の図では、図の右上に重ねる。走行中の図は結果の板の図より高く描いて画面に収める。
 // 重なりと高さは実寸でしか決まらない。
 test("モバイル: 道のりのグラフの切り替えは、結果では図の上の帯に名前と並んで載って中身に掛からず、走行中は図の右上に重ね、走行中の図は結果の図より高く画面に収まる", async ({
   page,
@@ -107,20 +105,15 @@ test("モバイル: 道のりのグラフの切り替えは、結果では図の
   expect(rideGraph.y + rideGraph.height).toBeLessThanOrEqual(MOBILE_VIEWPORT.height);
 });
 
-// 「ルート結果」のシート。高さを決めていなければ、開いたときに見出し・候補・道のりのグラフの下端までが入る高さに合わせ、グラフは
-// シートの幅いっぱいに描く（パターン4 観点1）。カードの数字の見方は、並びの上に行を取らず、並びの先頭にカードと同じ高さの見本で示す。
-test("モバイル: 「ルート結果」のシートは開くと、カードの並びとグラフの下端までがスクロールせずに入り、数字の見方の見本はカードと同じ段に並ぶ", async ({
+// 「ルート結果」の板。グラフは板の幅いっぱいに描く（パターン4 観点1）。カードの数字の見方は、並びの上に行を取らず、並びの先頭に
+// カードと同じ高さの見本で示す。
+test("モバイル: 「ルート結果」の板のグラフは板の幅いっぱいに描き、数字の見方の見本はカードと同じ段に並ぶ", async ({
   page,
 }) => {
   await openMobileApp(page);
   const sheet = await generateRoutes(page);
   const sheetBox = (await sheet.boundingBox())!;
   const graphBox = (await sheet.getByRole("slider", { name: /^区間ごとの難所/ }).boundingBox())!;
-  const sheetBottom = sheetBox.y + sheetBox.height;
-  const graphBottom = graphBox.y + graphBox.height;
-  // グラフの下には距離の目盛りの1行と本文の下の余白だけが残る。
-  expect(graphBottom).toBeLessThanOrEqual(sheetBottom);
-  expect(sheetBottom - graphBottom).toBeLessThan(48);
   // 本文の左右の余白を除いた幅いっぱい。
   expect(graphBox.width).toBeGreaterThan(sheetBox.width - 48);
   // 見本は並びの先頭で、候補のカードと同じ段・同じ高さに並ぶ。その(i)は見本の中にある。
@@ -134,8 +127,7 @@ test("モバイル: 「ルート結果」のシートは開くと、カードの
   expect(infoBox.y + infoBox.height).toBeLessThanOrEqual(sampleBox.y + sampleBox.height);
 });
 
-// グラフの上から縦になぞるとシートの本文が動き、横になぞると地点を選ぶ（観点2）。本文に送る分があるのは、利用者が
-// シートを中身より低く決めたときなので、決めた高さを最も低くして開く。
+// グラフの上から縦になぞると板の本文が動き、横になぞると地点を選ぶ（観点2）。小の段では中身が収まらず、本文に送る分がある。
 // touch-actionはタッチの始点の要素と祖先で決まり、計算後のCSSの値を読むだけでは効いているかが分からないので、
 // 実際に1本指のタッチを送って見る。
 test.describe("タッチ端末", () => {
@@ -146,7 +138,7 @@ test.describe("タッチ端末", () => {
     browserName,
   }) => {
     test.skip(browserName !== "chromium", "1本指のタッチの列はCDP（Chromiumだけの口）でしか送れない");
-    await openMobileApp(page, { storedState: { "ridecompass:mobile-sheet-height-vh": "20" } });
+    await openMobileApp(page);
     const sheet = await generateRoutes(page);
     const graph = sheet.getByRole("slider", { name: /^区間ごとの難所/ });
 

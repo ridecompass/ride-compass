@@ -65,9 +65,6 @@
   --font-size-sm: 0.8rem;
   --font-size-md: 0.85rem;
 
-  /* モバイルの下部タブバーの高さ。下部シートはこの高さぶん上に置き、タブバーの上に乗せる。 */
-  --mobile-tabbar-height: 3.5rem;
-
   /* 重なり順の共通スケール。**画面全体で重なり合う層はここにあるものだけ**——部品ごとに素の数値を
    * 持つと、新しい層がどれより上か下かを確かめる手立てが無くなる（Radix Portalでbody直下へ出る
    * 要素同士は、記述順ではなくこの値だけで前後が決まる）。1つの部品の内側だけで重なる要素
@@ -215,7 +212,7 @@ html[data-consented] [data-account-gate="loading"] {
     outline-offset: 2px;
   }
 
-  /* 余白はトークンで持ち、スマホ幅の詰めに追従させる。下部シートの中の入力欄は、下の規則が
+  /* 余白はトークンで持ち、スマホ幅の詰めに追従させる。地図の下の板の中の入力欄は、下の規則が
      文字の大きさを16pxへ上書きする（iOSの自動ズーム防止）。 */
   input[type="text"],
   input[type="number"] {
@@ -244,7 +241,7 @@ html[data-consented] [data-account-gate="loading"] {
 }
 
 .app-sidebar {
-  /* デスクトップ専用（スマホ幅は下部タブバー＋下部シート）。ルート結果が「左に候補一覧・右に
+  /* デスクトップ専用（スマホ幅は地図の下の板）。ルート結果が「左に候補一覧・右に
      その中身」の2列になるので、狭くすると右の中身が1語ずつ折り返す。「ルート設定」の見出しの行（題・タブ・
      操作）も1行に収まる幅が要り、狭くすると題が折れて操作が縁を越える。 */
   width: 400px;
@@ -342,7 +339,7 @@ html[data-consented] [data-account-gate="loading"] {
   /* 全<button>へ一律に44pxを掛けない（部品が意図して持つ大きさを詳細度で潰す）。44pxが要る主要な導線は、
      その部品自身が持つ（docs/modules/frontend/frontend-design-system.md 8節）。 */
 
-  /* 下部シートの中のチェックボックスは見た目の四角を1.4rem角にする（ラベルを含む行全体がタップ領域になる。下の
+  /* 地図の下の板の中のチェックボックスは見た目の四角を1.4rem角にする（ラベルを含む行全体がタップ領域になる。下の
      labelの規則）。押す所の大きさ・余白と最小の高さはCheckbox自身が持つので、ここは中の四角の大きさだけを持つ。 */
   .app-bottom-sheet input[type="checkbox"],
   .app-bottom-sheet [role="checkbox"] > span {
@@ -362,13 +359,13 @@ html[data-consented] [data-account-gate="loading"] {
   }
 }
 
-/* MapLibreの帰属表示（ライセンス上必須）は地図の下の隅に絶対配置され、スマホ幅では下部タブバーに
-   隠れる。重なり順で競わせず、タブバーの高さぶん底上げする。`.app-map-pane`は地図の外の同名の要素を
-   巻き込まないための限定子。 */
+/* MapLibreの帰属表示（ライセンス上必須）は地図の下の隅に絶対配置され、スマホ幅では地図の下の板に
+   隠れる。重なり順で競わせず、板の高さ（`app/page.tsx`が`--mobile-sheet-height`に置く）ぶん底上げする。
+   `.app-map-pane`は地図の外の同名の要素を巻き込まないための限定子。 */
 @media (width < theme(--breakpoint-mobile)) {
   .app-map-pane .maplibregl-ctrl-bottom-left,
   .app-map-pane .maplibregl-ctrl-bottom-right {
-    margin-bottom: var(--mobile-tabbar-height);
+    margin-bottom: var(--mobile-sheet-height, 0px);
   }
 }
 

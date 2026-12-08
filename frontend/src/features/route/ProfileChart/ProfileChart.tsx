@@ -104,7 +104,7 @@ export default function ProfileChart({
     <div className="flex flex-col gap-0.5">
       {/* 図の枠。結果の図は上の端に図の名前の帯を持ち（読み上げは図の名前が持つ）、帯の右は置き場が重ねる
           部品に空けておく。中身は帯の下から描き、帯に重ねた物に隠さない。走行中の図は低い高さで図を大きく見せるので帯を持たない。
-          距離の目盛りは図の中の下の角に重ね、図の下に段を取らない（スマホのシートの低い高さで図を大きく見せる）。 */}
+          距離の目盛りは図の中の下の角に重ね、図の下に段を取らない（スマホの地図の下の板の低い高さで図を大きく見せる）。 */}
       <div className="rounded-sm bg-[var(--color-surface-2)]">
         {!riding && (
           <p
@@ -118,7 +118,7 @@ export default function ProfileChart({
           <svg
             viewBox={`0 0 ${PROFILE_VIEW_WIDTH} ${PROFILE_VIEW_HEIGHT}`}
             preserveAspectRatio="none"
-            // 押せる図は縦のなぞりだけをブラウザ（シート・パネルのスクロール）へ渡し、横の動きは地点を選ぶ操作に使う。見るだけの図は
+            // 押せる図は縦のなぞりだけをブラウザ（板・パネルのスクロール）へ渡し、横の動きは地点を選ぶ操作に使う。見るだけの図は
             // どの動きもブラウザへ渡さない。
             className="block h-[var(--profile-chart-height,7rem)] w-full touch-none rounded-sm data-[pickable=true]:touch-pan-y outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] data-[pickable=true]:cursor-crosshair"
             data-pickable={onSelect !== undefined}

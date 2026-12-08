@@ -51,7 +51,7 @@ export const buttonVariants = cva(
          * 置いた行が収まりきらない間（`hooks/useCramped.ts: useCramped`）は文字を隠し、余白も`panelIcon`と同じに詰める
          * （docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」の「今の部品が持つ形」）。 */
         panelLabeled: "rounded-sm px-2 py-1 text-[length:var(--font-size-sm)] group-data-[cramped=true]/fit:px-1.5",
-        /** 窓・シート・小窓・案内を閉じる✕（`ghost`と組む）。✕は細い字形なので、控えめな色にせず文字の色で描く。 */
+        /** 窓・小窓・案内を閉じる✕（`ghost`と組む）。✕は細い字形なので、控えめな色にせず文字の色で描く。 */
         close: "size-7 rounded-sm text-[length:var(--font-size-md)] text-[var(--foreground)]",
         /** 上部の帯の印（警報）。値の並びに混ざるので、枠の無い`ghost`と組む。 */
         headerIcon: "size-7 rounded-sm",

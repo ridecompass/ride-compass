@@ -8,9 +8,7 @@ import { clickFeature, doneJobFixture, generateRoutes, openMobileApp, routeGener
 test("モバイル: 地図で押した区間の小窓の×は、幅32px・高さ44pxの押す所を持つ", async ({ page }) => {
   await openMobileApp(page);
   await generateRoutes(page);
-  // 「ルート結果」を閉じて見るだけの間にすると、押した区間の中身を小窓に出す。
-  await page.getByRole("button", { name: "ルート結果", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "ルート結果" })).toBeHidden();
+  // 板が候補の顔の間は、押した区間の中身を小窓に出す。
   await expect
     .poll(() => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded()), { timeout: 15_000 })
     .toBe(true);
@@ -62,8 +60,6 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
       ),
   });
   await generateRoutes(page);
-  await page.getByRole("button", { name: "ルート結果", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "ルート結果" })).toBeHidden();
   const settled = () => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded());
   const camera = () =>
     page.evaluate(() => {
@@ -95,7 +91,9 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
       return inside;
     }, NORTH_SOUTH_SEGMENT);
 
-  // 生成で収めた区間は、下か上に小窓が入るので、地図は動かない。
+  // 区間の下か上に小窓が入るなら、地図は動かない。生成で収めた区間は板の上の空きいっぱいに映り小窓の入る所が無いので、1段引いて作る。
+  await expect.poll(settled, { timeout: 15_000 }).toBe(true);
+  await page.evaluate(() => window.__liveMap().jumpTo({ zoom: window.__liveMap().getZoom() - 1 }));
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
   const fitted = await camera();
   await clickFeature(page, "routeSegment");
@@ -108,7 +106,7 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
   await popup.locator(".maplibregl-popup-close-button").click();
   await expect(popup).toBeHidden();
   await page.evaluate(
-    (at) => window.__liveMap().jumpTo({ center: at, zoom: window.__liveMap().getZoom() + 3 }),
+    (at) => window.__liveMap().jumpTo({ center: at, zoom: window.__liveMap().getZoom() + 4 }),
     NORTH_SOUTH_SEGMENT[1],
   );
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);

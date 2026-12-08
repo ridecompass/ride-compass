@@ -42,7 +42,7 @@ afterEach(() => {
 describe("FirstVisitIntro", () => {
   it.each([
     [false, "出発地を決める[はじめは現在地。つかんで動かせます]"],
-    [true, "「ルート設定」で出発地の行を押して探すか、地図をタップして置く"],
+    [true, "出発地の行を押して探すか、地図をタップして置く"],
   ])("位置が分からないと分かったか（%s）で、出発地の手順を言い分ける", (originLocateFailed, originStep) => {
     render(<Intro originLocateFailed={originLocateFailed} />);
 

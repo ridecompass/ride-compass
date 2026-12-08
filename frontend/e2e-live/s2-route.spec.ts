@@ -24,10 +24,8 @@ test("S2 ルート生成（生成後）", async ({ page }) => {
   await setDistance(settings, distanceKm);
   const started = Date.now();
   // 生成は探索範囲の区間の数に比例して数秒〜数十秒かかる。
-  const outcome = await generateInMobileSheet(page, settings, { timeout: 240_000 });
+  await generateInMobileSheet(page, settings, { timeout: 240_000 });
   console.log(`[e2e-live] 生成（${distanceKm}km） ${((Date.now() - started) / 1000).toFixed(1)}秒`);
-  await page.getByRole("button", { name: "ルート結果", exact: true }).click();
-  await expect(outcome).toBeHidden();
   await settleMap(page);
 
   // C: 候補が1件以上、エラー表示が無い。
@@ -48,7 +46,7 @@ test("S2 ルート生成（生成後）", async ({ page }) => {
       page,
       "ルート線の区間を押す",
       async () => {
-        // 区間の形の点のうち、いま地図そのものが押される（シート・部品に覆われていない）最初の点を押す。
+        // 区間の形の点のうち、いま地図そのものが押される（板・部品に覆われていない）最初の点を押す。
         const coordinates = segments.flatMap((segment) => segment.geometry!.coordinates);
         const point = await page.evaluate((targets) => {
           const map = window.__liveMap();
@@ -72,9 +70,9 @@ test("S2 ルート生成（生成後）", async ({ page }) => {
         expect.soft(watch.pageErrors.slice(errorsBefore), "区間を押したあとのページの例外").toEqual([]);
       },
       async () => {
-        const opened = page.getByRole("dialog", { name: "ルート結果" });
-        if (await opened.isVisible()) await page.getByRole("button", { name: "ルート結果", exact: true }).click();
-        await expect(opened).toBeHidden();
+        const close = page.locator(".maplibregl-popup-close-button");
+        if (await close.isVisible()) await close.click();
+        await expect(close).toBeHidden();
       },
     );
   }
