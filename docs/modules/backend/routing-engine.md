@@ -629,7 +629,7 @@ segments構築はEdge単位の軽量な計算のため並行化してよい）�
 
 ### `domain/routing.py`
 
-numbaでJITする探索と、探索の中へ展開する部品を置く。JITの中から呼ぶJITは呼ぶ側と同じファイルに置く（`cache=True`のキャッシュは別のファイルにある呼び先の変更に気づかない）。JITを持つ探索のファイルは、変異テストの設定`backend/scripts/mutation/setup.cfg`が丸ごと外す。
+numbaでJITする探索と、探索の中へ展開する部品を置く。JITの中から呼ぶJITは呼ぶ側と同じファイルに置く（`cache=True`のキャッシュは別のファイルにある呼び先の変更に気づかない）。
 
 - **`TurnExpandedTree`/`build_turn_expanded_tree`**: 起点からの一対全Dijkstra
   （numba、前任者付き、`cost_limit`で打ち切り可能。帯の中を打ち切らない値は`tree_cost_bound`が求める）。実距離と素の所要時間は緩和のたびに
