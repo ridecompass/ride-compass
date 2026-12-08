@@ -28,7 +28,7 @@ logger = logging.getLogger("ridecompass.jma_area_boundaries")
 
 #: 配布元（気象庁「予報区等GISデータ」）の版。版の一覧と更新の履歴は
 #: https://www.data.jma.go.jp/developer/gis.html にある。
-SOURCE_URL = "https://www.data.jma.go.jp/developer/gis/20260226_AreaInformationCity_weather_GIS.zip"
+SOURCE_URL = "https://www.data.jma.go.jp/developer/gis/20261202_AreaInformationCity_weather_GIS.zip"
 
 BOUNDARY_PATH = DATA_DIR / "jma_area" / (SOURCE_URL.rsplit("/", 1)[1].removesuffix(".zip") + ".json")
 
