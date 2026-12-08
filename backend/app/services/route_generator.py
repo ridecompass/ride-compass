@@ -204,9 +204,8 @@ class _DistanceFinish:
                 f"turnarounds=0 {_pool_note(0, pool_size)} select_ms={select_ms}",
             )
 
-        # 候補はランク順に逐次処理し、距離フィルタ合格がmax_routes件に達した時点で停止する
-        # （復路探索は共有のコスト配列を書き換えるため並べられず[`road_graph_engine.py: RoadGraphEngine.trace_loop_from_turnaround`]、
-        # 逐次ループの方が無駄な探索を省ける）。
+        # 候補はランク順に逐次処理し、距離フィルタ合格がmax_routes件に達した時点で停止する（並べると、止めたあとの候補の
+        # 探索が無駄になる）。
         trace_started = start_timer()
         traced: list[TracedLoop] = []
         examined = 0
