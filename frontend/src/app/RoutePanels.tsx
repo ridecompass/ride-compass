@@ -6,8 +6,10 @@ import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure"
 import { Button } from "@/components/ui/Button/Button";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
 import type GenerateRouteActions from "@/features/route/GenerateRouteActions/GenerateRouteActions";
+import { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import SettingsHeaderRow from "@/features/route/RouteForm/SettingsHeaderRow";
+import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
 import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
@@ -128,28 +130,33 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   if (!isMobile || !panels.panelsShown) return null;
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   if (panels.mobileFace === "routeSettings") {
+    const backToOutcome = route.results.routes.length > 0 && (
+      <Button
+        usage="作った候補の一覧へ戻ります。"
+        variant="ghost"
+        size="sm"
+        className="min-h-11 self-start"
+        onClick={() => panels.setMobileFace("routeOutcome")}
+      >
+        ‹ 候補へ戻る
+      </Button>
+    );
+    // 条件の顔（基本のタブ）は「ルートを作る」を本文の下に貼り付けるので、見出しには戻る口だけを置く。ほかのタブは「詳しい条件」から開く。
+    const header =
+      settingsTab === "generate" ? (
+        backToOutcome || null
+      ) : (
+        <>
+          {backToOutcome}
+          <div className="flex min-w-0 items-center justify-between gap-1">
+            <SettingsTabsList />
+            <RouteCountPicker routeCount={props.routeCount} className="min-h-11" />
+          </div>
+        </>
+      );
     return (
       <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
-        <BottomSheet
-          {...sheetProps}
-          title="ルート設定"
-          header={
-            <>
-              {route.results.routes.length > 0 && (
-                <Button
-                  usage="作った候補の一覧へ戻ります。"
-                  variant="ghost"
-                  size="sm"
-                  className="min-h-11 self-start"
-                  onClick={() => panels.setMobileFace("routeOutcome")}
-                >
-                  ‹ 候補へ戻る
-                </Button>
-              )}
-              <SettingsHeaderRow generation={route.generation} routeCount={props.routeCount} />
-            </>
-          }
-        >
+        <BottomSheet {...sheetProps} title="ルート設定" header={header}>
           {settingsBody}
         </BottomSheet>
       </Tabs>

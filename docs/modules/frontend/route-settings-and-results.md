@@ -9,14 +9,15 @@
 
 | ファイル | 責務 |
 |---|---|
-| `features/route/RouteForm/RouteForm.tsx` | 「基本」タブの中身: 上から、周回か目的地かの2択（アイコンの下に文字を置く縦並びで、行の高さを変えずに幅を詰め、空いた幅をルーラーへ回す）と距離の目標（「距離を決める」の入り切り・ルーラー・値・(i)）の1行・地点の一覧（`RouteForm/PointList.tsx`）。「ルート設定」区分の各タブの中身を`Tabs.Content`として並べ（タブ列と選択状態は外、下記参照）、「保存」タブでは「地点」「設定」の切り替えの右に「いまの設定を保存」を置く |
+| `features/route/RouteForm/RouteForm.tsx` | 「基本」タブの中身: 上から、周回か目的地かの2択（アイコンの下に文字を置く縦並びで、行の高さを変えずに幅を詰め、空いた幅をルーラーへ回す）と距離の目標（「距離を決める」の入り切り・ルーラー・値・(i)）の1行・地点の一覧（`RouteForm/PointList.tsx`）。スマホの板では`mobile`を受けて別の並び（`features/route/RouteForm/RouteForm.tsx: MobileGenerateTab`。下記「スマホの条件の顔」）で描く。「ルート設定」区分の各タブの中身を`Tabs.Content`として並べ（タブ列と選択状態は外、下記参照）、「保存」タブでは「地点」「設定」の切り替えの右に「いまの設定を保存」を置く |
 | `features/route/RouteSettingsPanel/LevelScale.tsx` | 段を1本の目盛りの上の点から選び、選んでいる段の名前を右に小さく出す行の選び手（道路タブの行と難所タブの行）。選んだ段は段の色の丸（色の無い段は目立たない色）、選んでいない段は目盛りの線（色の無い段は長い線）か、数えない段は「–」の印 |
 | `lib/costPreference.ts` | 利用者の費用の好み（つまみと倍率と無効の軸）そのものの決まり: 標準・軸を数えるか・軸の倍率の引き方・地図のレンズの要求へ載せる書き方（ルートと地図の両方が読む） |
-| `features/route/RouteForm/SettingsTabsList.tsx` | 「ルート設定」のタブ列（基本・難所・道路・保存）。道路のタブの名前は、地図の道路のまとまりの名前（`lib/mapDisplay/overlayGroups.ts: MAP_OVERLAY_GROUP_LABELS`の`road`）。候補数・「ルート生成」と1行に並べ（`features/route/RouteForm/SettingsHeaderRow.tsx: SettingsHeaderRow`）、選ぶ状態は囲む`Tabs.Root`から読む |
+| `features/route/RouteForm/SettingsTabsList.tsx` | 「ルート設定」のタブ列（基本・難所・道路・保存）。道路のタブの名前は、地図の道路のまとまりの名前（`lib/mapDisplay/overlayGroups.ts: MAP_OVERLAY_GROUP_LABELS`の`road`）。PC は候補数・「ルート生成」と1行に並べ（`features/route/RouteForm/SettingsHeaderRow.tsx: SettingsHeaderRow`）、スマホの板は詳しい条件の見出しに候補数と並べる。選ぶ状態は囲む`Tabs.Root`から読む |
 | `features/route/RouteForm/RouteSettingsForm.tsx` | `RouteForm`へ、難所・道路・保存のタブの中身（保存のタブは条件を保存するボタンと保存した条件の一覧）を、生成の条件と保存した条件から組んで渡す |
-| `features/route/GenerateRouteActions/GenerateRouteActions.tsx` | 「ルート設定」の見出し行の右端: 候補数の選び手（「8件▾」。押すと件数を並べた小窓を開き、選ぶと閉じる）・「ルート生成」のボタン（スマホの板ではアイコンに文字「生成」を添え、PC のパネルはアイコンだけ。[デザインシステム](frontend-design-system.md)「5-1. 押せる所とボタンの形」の「今の部品が持つ形」）。候補を作ったあとに条件を変えると、「生成」の右上の角に印を重ね（行の幅を取らないので、どの幅でも見出しの行に収まる）、その意味をボタンの名前と長押しの説明に足す。印そのものは押せない |
-| `features/route/RouteForm/PointList.tsx` | 出発地 → 経由地 → 終点［周回の間は押せない「出発地へ戻る」、目的地なら目的地］を通る順に並べる縦の一覧と、見出しの右の「＋ 経由地」。行を押すとその地点を選び、その行に付く探す小窓（`PlaceSearch/PointSearch.tsx`）を開く。行の「地図で置く」は小窓を開かずにその地点を選び、☆は保存した地点といまの地点の保存だけの小窓を開く。行の✕で消し、つまみで並べ替える。名前は生成の条件と、置いた位置から引いた辺りから引く（下記「地点の指定」「住所・施設で探す」） |
-| `features/route/RouteForm/PointRow.tsx` | 地点の一覧の1行の形: 印・呼び名・名前のボタン（押すと探す小窓を開く）と、右の「地図で置く」・☆（保存した地点といまの地点の保存だけの小窓）。行ごとに違う右の残りの操作（消す・現在地に戻す・つまみ・足すのをやめる）は一覧が渡す |
+| `features/route/GenerateRouteActions/CreateRouteButton.tsx` | スマホの条件の顔の主役「ルートを作る」。今の条件で作れない間（`features/route/RouteForm/useRouteFormSubmit.ts: blocked`）は押せなくし、理由をボタンの下の一行に出して読み上げの説明に結ぶ（ボタンの文字は変えない）。作っている間は文字を進み方に替え、条件を変えた印は角に重ねる |
+| `features/route/GenerateRouteActions/GenerateRouteActions.tsx` | PC の「ルート設定」の見出し行の右端: 候補数の選び手（`features/route/GenerateRouteActions/GenerateRouteActions.tsx: RouteCountPicker`。「8件▾」。押すと件数を並べた小窓を開き、選ぶと閉じる。スマホの板の詳しい条件の見出しも使う）・「ルート生成」のボタン（アイコンに文字「生成」を添え、収まらない間はアイコンだけ。[デザインシステム](frontend-design-system.md)「5-1. 押せる所とボタンの形」の「今の部品が持つ形」）。候補を作ったあとに条件を変えると、「生成」の右上の角に印を重ね（行の幅を取らないので、どの幅でも見出しの行に収まる）、その意味をボタンの名前と長押しの説明に足す。印そのものは押せない |
+| `features/route/RouteForm/PointList.tsx` | 出発地 → 経由地 → 終点［周回の間は押せない「出発地へ戻る」、目的地なら目的地］を通る順に並べる縦の一覧と、見出しの右の「＋ 経由地」。行を押すとその地点を選び、その行に付く探す小窓（`PlaceSearch/PointSearch.tsx`）を開く。行の「地図で置く」は小窓を開かずにその地点を選び、☆は保存した地点といまの地点の保存だけの小窓を開く。行の✕で消し、つまみで並べ替える。外から行の小窓を開く口（`openSearchRef`。スマホの目的地の探す欄と出発の札が使う）を持つ。名前は生成の条件と、置いた位置から引いた辺りから引く（下記「地点の指定」「住所・施設で探す」） |
+| `features/route/RouteForm/PointRow.tsx` | 地点の一覧の1行の形: 印・呼び名・名前のボタン（押すと探す小窓を開く）と、右の「地図で置く」・☆（保存した地点といまの地点の保存だけの小窓）。スマホでは押す所を44px四方にし、「地図で置く」・☆は出さず行を押して開く小窓に任せる（並べると名前の幅が残らない）。行ごとに違う右の残りの操作（消す・現在地に戻す・つまみ・足すのをやめる）は一覧が渡す |
 | `features/route/RouteForm/PointPopoverPlacement.tsx` | 地点の小窓の目印（選んでいる行。スマホの探す小窓はキーボードのすぐ上の線）と、閉じたあとのフォーカスの戻し（開いた☆、無ければ選んでいる行の名前のボタン） |
 | `features/route/RouteForm/useReorderDrag.ts` | 縦に並ぶ高さの揃わない行を、掴む所を押さえたまま上下へ動かす並べ替え（指に付ける・入る所を空ける・離した所を決める）。入る所は押さえた時の各行の中ほどで決める |
 | `features/route/usePlaceAreas.ts` | 地点の一覧が、置いた位置から引いた辺り（`GET /api/place-area`）を位置ごとの問い合わせで引く。同じ位置に置いた地点は1回だけ引く |
@@ -24,7 +25,7 @@
 | `features/route/PlaceSearch/KnownPlaces.tsx` | 地点を探す小窓に出す、保存した地点・検索の履歴の一覧（行のごみ箱で1件ずつ消せる。下記「保存した地点」）と、小窓の一覧の1行（`features/route/PlaceSearch/KnownPlaces.tsx: PlaceRow`。保存した地点・履歴・住所と施設の候補が同じ行を使い、右に置く操作だけを渡す）と、候補の名前に辺りを控えめに添える書き方（`features/route/PlaceSearch/KnownPlaces.tsx: PlaceName`。「保存」タブの地点の名前も使う） |
 | `hooks/useCloseOnBack.ts` | 開いている間、履歴に印を付けた項目を URL を変えずに1つ積み、ブラウザの「戻る」で閉じる。「戻る」以外で閉じたら積んだ項目を戻す（下記「住所・施設で探す」） |
 | `components/PinMark/PointMark.tsx` | 地点の一覧・探す小窓・道のりのグラフの経由地の印に出す、地図のピンと同じ図形の丸（`components/PinMark/PinMark.tsx`の中身に背景色を付けたもの。ルートの機能と地図の機能の両方が描くので共有の層に置く） |
-| `features/route/RouteForm/useRouteFormSubmit.ts` | 上記の検証（`{error, check}`。`features/route/RouteForm/useRouteFormSubmit.ts: check`は通ったかを返す）。「ルート生成」ボタン自体は`RouteForm`の外（`GenerateRouteActions.tsx`。見出し行）にあるため分離している（下記参照） |
+| `features/route/RouteForm/useRouteFormSubmit.ts` | 上記の検証（`{blocked, error, check}`。`blocked`は今の条件で作れない理由で、押す前から出す。`features/route/RouteForm/useRouteFormSubmit.ts: check`は通ったかを返す）。「ルート生成」ボタン自体は`RouteForm`の外（`GenerateRouteActions.tsx`。見出し行）にあるため分離している（下記参照） |
 | `features/route/RouteProfilePicker/RouteProfilePicker.tsx` | 「難所」「道路」タブの頭の、運営が配るひな形（画面の設定の`route_profiles`）と「標準」の札。選ぶと負担と道の段をまとめて入れ替える。押した状態は、いまの設定と一致する札から導く（選んだひな形を別に覚えないので、タブで1つ変えるとどの札も押していない状態になる）。配るひな形が無ければ出さない |
 | `features/route/routeProfiles.ts` | ひな形が入れ替える設定の形と標準、2つの設定が今の軸と行の上で同じ選び方か（`features/route/routeProfiles.ts: sameProfileSettings`。書いていない軸・行は標準として比べる） |
 | `features/route/RouteSettingsPanel/RouteSettingsPanel.tsx` | 「難所」タブの中身: 一番上の「総合」で総合のつまみの段を、その下で費用の軸ごとに倍率の段か無効を選ぶ（下記参照）。無効の軸も行として残す（無効から戻す所） |
@@ -323,6 +324,14 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 緯度経度をm単位の平面へ落とす変換と、上限に収まるまで許容を広げる繰り返しは使う側に残る。残るRDPそのものは
 数十行なので、依存を1つ増やす理由にならない。
 
+### スマホの条件の顔
+
+スマホの板の「基本」は、小の段（板の頭）に形の切り替え・長さ（目的地へなら目的地の探す欄）を、その続き（中の段で見える所）に地点の一覧・
+「詳しい条件 ›」の行を並べ、出発の札と「ルートを作る」（`CreateRouteButton.tsx`）を本文の下に貼り付ける。小と中で中身を入れ替えず、
+中は小の続きにする（段を変えても押す所が動かない）。出発の札は、出発地の行が見える中の段では隠す。目的地の探す欄と出発の札は、
+地点の一覧の行の小窓を開く（同じ地点の探し方を2つ持たない）。難所・道路・保存のタブは「詳しい条件」から開き、そのときだけ見出しに
+タブ列（「基本」で条件へ戻る）と候補数を出す。条件の顔の見出しは、候補がある間の「‹ 候補へ戻る」だけ。
+
 ## RouteForm.tsx・useRouteFormSubmit.ts
 
 「基本」タブの入力欄一式（`RouteForm.tsx`）と、その検証・送信ロジック（`useRouteFormSubmit.ts`）を分離する。
@@ -348,7 +357,7 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 （「基本」タブの地点の小窓の開き閉じと、「保存」タブの名前の下書きがローカルstateを持つため、タブ切替のたびに
 アンマウントすると失われる。ルート結果のタブと同じ方式。`features/route/RouteForm/RouteForm.tsx: KeptTabContent`）。
 「ルート生成」ボタンも同じ1行の**右端**に置く（デスクトップは「ルート設定」の見出しの下の、畳んでも出したままの行〔`Disclosure`の
-`subheader`〕、モバイルは板の条件の顔の見出しの行へ、同じ`SettingsHeaderRow`を渡す）。中身を切り替えるタブと、押して生成を走らせるボタンは
+`subheader`〕に`SettingsHeaderRow`を渡す。スマホの板は下の「スマホの条件の顔」）。中身を切り替えるタブと、押して生成を走らせるボタンは
 役割が違うため、行の中でも離し、タブは帯の上の札・ボタンは塗りと見た目でも分ける（「ルート結果」見出し行の
 `RouteOutcomeHeaderActions.tsx`と
 同じ場所）にあり、どのタブを見ていても押せる（`features/route/GenerateRouteActions/GenerateRouteActions.tsx: GenerateRouteActions`）。検証エラーは本文でもボタンの隣でもなく

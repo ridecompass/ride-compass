@@ -215,6 +215,8 @@ export function useRouteGeneration({
           : t("route.generation.running", { seconds: String(Math.round((now - runningSince) / SECOND_MS)) }),
     /** 押した「生成」の直近の案内（候補0件の理由・入力の誤りか失敗）。候補が出たとき・実行中・まだ押していないときはnull。 */
     outcome,
+    /** 今の条件で作れない理由（作れるならnull）。 */
+    blocked: routeFormSubmit.blocked,
     conditionsDirty,
     destinationCorrected: generatedConditions?.destinationCorrected ?? false,
     /** 表示中の候補を作った生成の入力（生成していなければnull）。 */

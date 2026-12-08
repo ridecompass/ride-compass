@@ -3,6 +3,7 @@
  *
  * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件を変える」「‹ 候補へ戻る」で顔が移ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
+ * 目的地へは上の探す欄から小窓を開け、決まるまで「ルートを作る」を押せず理由を添えること・
  * つまみ（押す・引く）と見出しの行の払いで段が変わること・中の段の間は地図の左下の俯瞰図を出さないこと。
  *
  * ここで見ないもの: ルートを収めるときに板を避けることは実寸が要るので`e2e/mobile-route-result.spec.ts`が見る。走行中のスマホの板は
@@ -54,19 +55,16 @@ describe("スマホの板", () => {
     // 候補が無い間は、候補へ戻る口を出さない。
     expect(within(settingsBoard()).queryByRole("button", { name: "‹ 候補へ戻る" })).toBeNull();
 
-    // 出発地が仮の地点のまま押すと、窓も出さず、別のタブを開いていても条件タブの出発地の行へ寄せ、置き方を言う。
-    await user.click(within(settingsBoard()).getByRole("tab", { name: translate("route.settingsTabs.weights") }));
-    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.generate.name") }));
+    // 出発地が仮の地点のまま押すと、窓も出さず、出発地の行へ寄せ、置き方を言う。
+    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.createRoute.name") }));
     expect(screen.queryByRole("dialog", { name: "ルートを作れませんでした" })).toBeNull();
-    expect(
-      within(settingsBoard()).getByRole("tab", { name: translate("route.settingsTabs.generate") }),
-    ).toHaveAttribute("aria-selected", "true");
     const originRow = within(settingsBoard()).getByRole("button", { name: "出発地 未設定" }).closest("li");
     expect(originRow).toHaveFocus();
     expect(originRow).toHaveAttribute("data-asked", "true");
 
+    // ほかのタブは「詳しい条件」から開き、開いている間は地図で地点を扱わない。「基本」で条件へ戻る。
     expect(originMark().draggable).toBe(true);
-    await user.click(within(settingsBoard()).getByRole("tab", { name: translate("route.settingsTabs.weights") }));
+    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
     expect(originMark().draggable).toBe(false);
     await user.click(within(settingsBoard()).getByRole("tab", { name: translate("route.settingsTabs.generate") }));
     // 出発地へフォーカスを移すのは押したときだけで、ほかの地点から出発地を選び直しただけでは移さない。
@@ -89,7 +87,7 @@ describe("スマホの板", () => {
     await confirmClear(user);
     expect(within(settingsBoard()).queryByRole("button", { name: "‹ 候補へ戻る" })).toBeNull();
 
-    act(() => screen.getByRole("slider", { name: translate("route.routeForm.distance") }).focus());
+    act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());
     await user.keyboard("{ArrowRight}");
     jobs.respond([], LOOP_CONDITIONS, "起点の近くに道路データがありません");
     await generate(user);
@@ -97,6 +95,27 @@ describe("スマホの板", () => {
     expect(empty).toHaveAccessibleDescription("起点の近くに道路データがありません");
     await user.click(within(empty).getByRole("button", { name: "閉じる" }));
     expect(settingsBoard()).toBeInTheDocument();
+  });
+
+  it("目的地へ切り替えると、上の探す欄から目的地の小窓を開け、目的地が決まるまで「ルートを作る」を押せず、理由を添える", async () => {
+    useMobileLayout();
+    const { user } = renderHome();
+    const createRoute = () =>
+      within(settingsBoard()).getByRole("button", { name: translate("route.createRoute.name") });
+    expect(createRoute()).toBeEnabled();
+
+    await user.click(within(settingsBoard()).getByRole("radio", { name: "目的地" }));
+    expect(createRoute()).toBeDisabled();
+    expect(createRoute()).toHaveAttribute("aria-describedby");
+
+    await user.click(
+      within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.destinationSearch") }),
+    );
+    expect(screen.getByRole("searchbox", { name: translate("route.search.input", { title: "目的地" }) })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "地図で置く" }));
+    clickMap(ELSEWHERE);
+    expect(createRoute()).toBeEnabled();
+    expect(createRoute()).not.toHaveAttribute("aria-describedby");
   });
 
   it("つまみは押すと小と中が入れ替わり、引くと引いた向きの段へ決まって、引いたあとに届く押す出来事では変わらない。見出しの行を下へ払うと小へ戻る", async () => {
@@ -115,7 +134,8 @@ describe("スマホの板", () => {
     fireEvent.click(grip());
     expect(grip()).toHaveAttribute("aria-expanded", "true");
 
-    const headerRow = within(settingsBoard()).getByRole("button", { name: translate("route.generate.name") });
+    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
+    const headerRow = within(settingsBoard()).getByRole("tablist", { name: translate("route.settingsTabs.label") });
     fireEvent.touchStart(headerRow, { touches: [{ clientX: 100, clientY: 100 }] });
     fireEvent.touchEnd(headerRow, { changedTouches: [{ clientX: 100, clientY: 200 }] });
     expect(grip()).toHaveAttribute("aria-expanded", "false");

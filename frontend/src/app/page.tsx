@@ -6,6 +6,7 @@ import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import RouteSettingsForm from "@/features/route/RouteForm/RouteSettingsForm";
+import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedConditions } from "@/features/route/useSavedConditions";
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
@@ -193,6 +194,14 @@ function HomeMap({ open }: { open: boolean }) {
         savedPlaces={savedPlaces}
         isMobile={isMobile}
         placing={tapMode === "points"}
+        mobile={
+          isMobile
+            ? {
+                createRoute: <CreateRouteButton generation={route.generation} />,
+                onOpenDetails: () => setSettingsTab("weights"),
+              }
+            : undefined
+        }
       />
     ),
     // 「このルートで走る」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は

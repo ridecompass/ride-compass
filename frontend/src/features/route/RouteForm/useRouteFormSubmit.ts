@@ -11,7 +11,12 @@ interface UseRouteFormSubmitOptions {
   destinationSet: boolean;
 }
 
+/** 今の条件では作れない理由（作るものが無い・目的地が無い）。作れるならnull。 */
+type GenerationBlocked = "nothingToMake" | "noDestination" | null;
+
 interface UseRouteFormSubmitResult {
+  /** 今の条件で作れない理由（押す前に分かる。スマホの「ルートを作る」はこれで押せなくし、理由を下に出す）。 */
+  blocked: GenerationBlocked;
   /** 生成できない理由（周回で距離の目標も経由地も無く作るものが無い・周回を外して目的地が無い）。生成結果の
    * 失敗と同じ窓で出す——押した場所とは別のどこかに出ると見落とすため。 */
   error: string | null;
@@ -32,20 +37,19 @@ export function useRouteFormSubmit({
   const t = useTranslations();
   const [error, setError] = useState<string | null>(null);
 
+  const blocked: GenerationBlocked =
+    loop && !distanceTargeted && waypointCount === 0
+      ? "nothingToMake"
+      : !loop && !destinationSet
+        ? "noDestination"
+        : null;
+
   function check() {
-    if (loop && !distanceTargeted && waypointCount === 0) {
-      setError(t("route.formSubmit.nothingToMake"));
-      return false;
-    }
-    if (!loop && !destinationSet) {
-      setError(t("route.formSubmit.noDestination"));
-      return false;
-    }
-    setError(null);
-    return true;
+    setError(blocked === null ? null : t(`route.formSubmit.${blocked}`));
+    return blocked === null;
   }
 
   const clear = useCallback(() => setError(null), []);
 
-  return { error, check, clear };
+  return { blocked, error, check, clear };
 }

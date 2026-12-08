@@ -18,8 +18,8 @@ interface BottomSheetProps {
   title: string;
   level: SheetLevel;
   onLevelChange: (level: SheetLevel) => void;
-  /** つまみの下の見出しの行に置くもの。 */
-  header: React.ReactNode;
+  /** つまみの下の見出しの行に置くもの（無ければ見出しの行を出さない）。 */
+  header: React.ReactNode | null;
   children: React.ReactNode;
 }
 
@@ -102,9 +102,10 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
   }
 
   return (
-    // app-bottom-sheetはglobals.cssのモバイル向けの規則（板の中の入力欄・チェックボックスを大きくする）の目印。
+    // app-bottom-sheetはglobals.cssのモバイル向けの規則（板の中の入力欄・チェックボックスを大きくする）の目印。中身は段を
+    // `group-data-[level=…]/sheet:`で読む。
     <section
-      className="app-bottom-sheet fixed right-0 bottom-0 left-0 z-[var(--z-bottom-sheet)] flex flex-col rounded-t-lg bg-[var(--background)] shadow-[0_-2px_16px_rgba(0,0,0,0.3)]"
+      className="app-bottom-sheet group/sheet fixed right-0 bottom-0 left-0 z-[var(--z-bottom-sheet)] flex flex-col rounded-t-lg bg-[var(--background)] shadow-[0_-2px_16px_rgba(0,0,0,0.3)]"
       aria-labelledby={titleId}
       data-level={level}
       {...mapOverlayEdge("bottom")}
@@ -126,13 +127,15 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
         onPointerCancel={handlePointerCancel}
         onClick={handleClick}
       />
-      <div
-        className="flex flex-shrink-0 flex-col gap-1 border-b border-[var(--color-border)] px-3 pb-1"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        {header}
-      </div>
+      {header !== null && (
+        <div
+          className="flex flex-shrink-0 flex-col gap-1 border-b border-[var(--color-border)] px-3 pb-1"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
+          {header}
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pt-2 pb-3">{children}</div>
     </section>
   );
