@@ -14,7 +14,7 @@ test("使い方の説明のツールチップが出ていても、その面の�
   await seedStoredState(page, INTRO_CLOSED);
   await openApp(page);
 
-  await page.getByRole("button", { name: "走行モード" }).hover();
+  await page.getByRole("button", { name: "拡大", exact: true }).hover();
   const tooltip = page.getByRole("tooltip");
   await expect(tooltip).toBeVisible();
   const box = (await tooltip.boundingBox())!;
