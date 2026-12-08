@@ -30,10 +30,15 @@ from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaT
 from app.domain.geo import haversine_distance_km
 from app.domain.loop_routing import TracedLoop
 from app.domain.no_route_reasons import (
+    NO_ROAD_DATA_FOR_SPLICED_REASON,
+    NO_ROAD_DATA_REASON,
+    ORIGIN_OFF_ROAD_REASON,
+    SEARCH_AREA_TOO_LARGE_REASON,
     UNREACHABLE_DESTINATION_REASON,
     UNREACHABLE_POINTS_REASON,
     no_traced_reason,
     no_turnaround_reason,
+    UNSPLICEABLE_REASON,
 )
 from app.domain.route_request import NOTHING_TO_GENERATE, FixedPoints
 from app.domain.tuning import Tuning
@@ -50,6 +55,9 @@ if TYPE_CHECKING:
     from app.services.road_graph_context import FixedLegs, RoadGraphContext
     from app.services.road_graph_engine import RoadGraphEngine
 from app.domain.route import (
+    DESTINATION_ROUTE_NAME,
+    SPLICED_ROUTE_NAME,
+    WAYPOINT_LOOP_NAME,
     Coordinates,
     EvaluatedRoute,
     RouteCandidate,
@@ -247,7 +255,7 @@ class _DistanceFinish:
             ordered = sorted(drafts, key=lambda draft: candidate_order(draft, loop=fixed.closes))
             if fixed.closes:
                 return _label(ordered, "loop")
-            return _label(ordered, "destination", "目的地ルート")
+            return _label(ordered, "destination", DESTINATION_ROUTE_NAME)
 
         return _Selection(by_closeness_to_target(traced, self.distance_km), arrange, summary)
 
@@ -297,7 +305,7 @@ class _NoDistanceFinish:
             return _Selection.empty(reason, f"no via-node candidates select_ms={select_ms}")
         if fixed.closes:
             def arrange_loops(drafts: list[EvaluatedRoute]) -> list[RouteCandidate]:
-                return _label(keep_routes_with_baseline(drafts, None, self.max_routes, loop=True), "loop", "経由地ルート")
+                return _label(keep_routes_with_baseline(drafts, None, self.max_routes, loop=True), "loop", WAYPOINT_LOOP_NAME)
 
             return _Selection(traced, arrange_loops, f"select_ms={select_ms}")
 
@@ -315,7 +323,7 @@ class _NoDistanceFinish:
             # 件数を切るときに残すために、基準線をオブジェクトの同一性で覚えておく。
             baseline = drafts[fastest_index] if fastest_index is not None else None
             kept = keep_routes_with_baseline(drafts, baseline, self.max_routes, loop=False)
-            return _label(kept, "destination", "目的地ルート")
+            return _label(kept, "destination", DESTINATION_ROUTE_NAME)
 
         return _Selection(traced, arrange, f"select_ms={select_ms}")
 
@@ -353,7 +361,7 @@ class RouteGenerator:
         covering_edge_ids: tuple[str, ...] = (),
         log_label: str,
         log_detail: str,
-        failure_phrase: str,
+        no_road_data_reason: str,
     ) -> "RoadGraphContext | str":
         """探索の土台を作る。作れなければ、ログを残して利用者向けの理由を返す。
 
@@ -371,9 +379,7 @@ class RouteGenerator:
                 log_label, origin_label, log_detail, exc.edges, exc.limit,
                 elapsed_ms(started),
             )
-            return (
-                "探索範囲の道路が多すぎるため、ルートを生成できませんでした。"
-                "距離を短くするか、経由地・目的地を出発地に近づけてお試しください。")
+            return SEARCH_AREA_TOO_LARGE_REASON
         except SearchMemoryBusyError as exc:
             logger.warning(
                 "%s origin=%s %s -> search memory busy edges=%d available=%d prepare_ms=%d",
@@ -386,14 +392,13 @@ class RouteGenerator:
                 "%s origin=%s %s -> origin not snapped: %s prepare_ms=%d",
                 log_label, origin_label, log_detail, exc, elapsed_ms(started),
             )
-            return (
-                "出発地から走り出せる道が見つかりませんでした。出発地を道路沿いへ動かしてお試しください。")
+            return ORIGIN_OFF_ROAD_REASON
         if context is None:
             logger.warning(
                 "%s origin=%s %s -> no context (road data unavailable) prepare_ms=%d",
                 log_label, origin_label, log_detail, elapsed_ms(started),
             )
-            return f"出発地付近の道路データが未整備のため、{failure_phrase}"
+            return no_road_data_reason
         return context
 
     async def generate_loops(
@@ -440,7 +445,7 @@ class RouteGenerator:
         context = await self._prepare(
             origin, points.placed, finish.search_radius_km(origin, self._engine.settings.tuning), start_time,
             log_label=finish.log_label, log_detail=finish.log_detail,
-            failure_phrase="候補を生成できませんでした。対応エリア外の可能性があります。")
+            no_road_data_reason=NO_ROAD_DATA_REASON)
         prepare_ms = elapsed_ms(started)
         if isinstance(context, str):
             return _Generated([], no_candidates_reason=context)
@@ -502,7 +507,7 @@ class RouteGenerator:
         context = await self._prepare(
             origin, points.placed, 0.0, start_time, covering_edge_ids=edge_ids,
             log_label="generate(spliced)", log_detail=f"edges={len(edge_ids)}",
-            failure_phrase="ルートを組み立てられませんでした。")
+            no_road_data_reason=NO_ROAD_DATA_FOR_SPLICED_REASON)
         prepare_ms = elapsed_ms(started)
         if isinstance(context, str):
             return _Generated([], no_candidates_reason=context)
@@ -522,16 +527,11 @@ class RouteGenerator:
                 "generate(spliced) origin=%s edges=%d -> 経路の形が受け取れない: %s",
                 origin_label, len(edge_ids), exc,
             )
-            return _Generated(
-                [],
-                "組み合わせた経路がつながっていないか、今の条件で通らない道を含むため評価できませんでした。"
-                "区間の選び直しか、ルートの再生成をお試しください。",
-                corrected,
-            )
+            return _Generated([], UNSPLICEABLE_REASON, corrected)
 
         evaluate_started = start_timer()
         drafts = await self._evaluate(context, [traced], start_time)
-        candidates = _label(drafts, "spliced", "組み合わせたルート")
+        candidates = _label(drafts, "spliced", SPLICED_ROUTE_NAME)
         evaluate_ms = elapsed_ms(evaluate_started)
         logger.info(
             "generate(spliced) origin=%s edges=%d -> distance_km=%.1f "

@@ -80,6 +80,12 @@ def wind_components(wind_speed_ms, wind_direction_deg, travel_bearing_deg) -> tu
 
 
 
+def nearest_hour(hours: float | np.ndarray) -> np.ndarray:
+    """時間`hours`に最も近い整数の時間。ちょうど2つの時の中間は後の時へ倒す（`np.rint`の偶数丸めだと、中間が前後どちらへ倒れるかが
+    時の偶奇で変わる）。予報の1時間のコマはこれで選ぶ。"""
+    return np.floor(np.asarray(hours, dtype=float) + 0.5).astype(np.int64)
+
+
 def previous_run_from(read_time: datetime, latest_run_end: datetime) -> datetime | None:
     """予報の時刻`read_time`（系列の時刻の形）の風を引くとき、それが最新のrunの終わり`latest_run_end`から先の（前に出たrunの）
     ものなら、その終わりの時刻。そうでなければNone。"""
@@ -121,10 +127,9 @@ class WeatherForecastSeries:
             raise ValueError(f"WeatherForecastSeries: expected hourly steps, got {step_hours}h")
 
     def _sample_index(self, start: datetime, passage_hours: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """`start`から`passage_hours`時間後に最も近い時刻の添字と、系列の範囲の外で端へ寄せたか。
-        ちょうど2つの時刻の中間は後の時刻へ倒す（`np.rint`の偶数丸めだと、中間が前後どちらへ倒れるかが時刻の偶奇で変わる）。"""
+        """`start`から`passage_hours`時間後に最も近い時刻（`nearest_hour`）の添字と、系列の範囲の外で端へ寄せたか。"""
         start_offset_hours = (start - self.times[0]).total_seconds() / 3600
-        raw = np.floor(start_offset_hours + np.asarray(passage_hours, dtype=float) + 0.5).astype(np.int64)
+        raw = nearest_hour(start_offset_hours + np.asarray(passage_hours, dtype=float))
         index = np.clip(raw, 0, len(self.times) - 1)
         return index, index != raw
 

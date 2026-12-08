@@ -75,12 +75,18 @@ class RideDetail(RideSummary):
     track: MultiLineStringGeometry
 
 
-def track_distance_m(lines: Sequence[Sequence[tuple[float, float]]]) -> float:
-    """線（点は緯度, 経度）ごとの、隣り合う点の間の球面距離の和（m）。線と線の間はつながない。"""
+def ride_summary(upload: RideUpload, lines: Sequence[Sequence[tuple[float, float]]]) -> RideSummary:
+    """走り`upload`の、一覧に出す要約。距離は走った線`lines`（休むごとに分けた線。点は緯度, 経度）の隣り合う点の間の球面距離の和で、
+    線と線の間はつながない。かかった時間は走り始めから最後の点まで。どちらも保存する整数（m・秒）へ丸める。"""
     total_km = 0.0
     for line in lines:
         if len(line) < 2:
             continue
         lat, lon = np.asarray(line, dtype=float).T
         total_km += float(haversine_distance_km_pairs(lat[:-1], lon[:-1], lat[1:], lon[1:]).sum())
-    return total_km * 1000
+    return RideSummary(
+        id=upload.id,
+        started_at=upload.started_at,
+        distance_m=round(total_km * 1000),
+        duration_s=round(upload.points[-1][0] / 1000) if upload.points else 0,
+    )
