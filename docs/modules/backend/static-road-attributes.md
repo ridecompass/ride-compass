@@ -123,11 +123,11 @@ OSMは**行だけを絞り、タグは絞らない**。タグは容量の1.9%し
 走行モデルの転がり抵抗は、転がり抵抗の表が指す分け方（`domain/road_classes.py: RoadClassDefinitions.rolling_resistance_classification`）の
 区分の列から引く（`domain/cycling_speed.py: crr_for_surface`。区分ごとの較正値のidは管理DBの転がり抵抗の表が持ち、値は較正値`speed.crr*`。
 表に無い区分と区分の外の道、表が分け方を指していないときは、基準の転がり抵抗）。
-押して歩く区分（管理DBの押して歩く区分の表。分け方ごとに区分を持つ。`domain/road_classes.py: RoadClassDefinitions.walking_classes`）は、
+押して歩く区分（管理DBの区分の役割の表（`infrastructure/road_class_models.py: RoadClassRoleRow`）で役割「押して歩く」を持つ区分。分け方ごとに区分を持つ。`domain/road_classes.py: RoadClassDefinitions.walking_classes`）は、
 どれかの分け方で当たる道を、走行方程式を解かずに較正値`speed.walking_kmh`で歩かせる（当たる道は`domain/road_classes.py: class_rows`、歩く速さは`domain/cycling_speed.py: SegmentSpeedModel`）。
 表が空なら、どの道も走る。押して通るしかない道（階段等）の所要を歩く速さで数えるための表で、どの道を当てるかは区分の条件が決める。
-車道に付く区分（管理DBの車道に付く区分の表。`domain/road_classes.py: RoadClassDefinitions.attached_classes`）は、どれかの分け方で当たる道を道路網に入れない（派生の区間を作る段。下の段の表）。車道に付けて描かれる歩道・横断歩道・駐車場の通路が、取り付く所を交差点に見せ、車道の規制を重ねて受けないための表。派生の作り直しで道ごとに決めるので、その分け方の条件は道のタグから読む事実（材料の値式が道の生データだけを読むもの）だけを読み、ほかを読めば管理APIの入れ替えが断る。
-引いた地図で描かない区分（管理DBの引いた地図で描かない区分の表。`domain/road_classes.py: RoadClassDefinitions.detail_classes`）は、どれかの分け方で当たる道を、全部の道を描くズーム（`domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`）より引いた地図の道の線・レンズ・押した道の小窓に出さない（下の「路面タイルが焼くもの」）。ルートの生成は読まない。道路網に入れた細い道（路地・札の無い遊歩道・階段等）が、見分けられない縮尺でタイルを重くしないための表で、どの道を当てるかは区分の条件が決める。書き換えるとすぐ効く（区分の書き換えで路面タイルを捨てる）。
+車道に付く区分（区分の役割の表で役割「車道に付く」を持つ区分。`domain/road_classes.py: RoadClassDefinitions.attached_classes`）は、どれかの分け方で当たる道を道路網に入れない（派生の区間を作る段。下の段の表）。車道に付けて描かれる歩道・横断歩道・駐車場の通路が、取り付く所を交差点に見せ、車道の規制を重ねて受けないための表。派生の作り直しで道ごとに決めるので、その分け方の条件は道のタグから読む事実（材料の値式が道の生データだけを読むもの）だけを読み、ほかを読めば管理APIの入れ替えが断る。
+引いた地図で描かない区分（区分の役割の表で役割「引いた地図で描かない」を持つ区分。`domain/road_classes.py: RoadClassDefinitions.detail_classes`）は、どれかの分け方で当たる道を、全部の道を描くズーム（`domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`）より引いた地図の道の線・レンズ・押した道の小窓に出さない（下の「路面タイルが焼くもの」）。ルートの生成は読まない。道路網に入れた細い道（路地・札の無い遊歩道・階段等）が、見分けられない縮尺でタイルを重くしないための表で、どの道を当てるかは区分の条件が決める。書き換えるとすぐ効く（区分の書き換えで路面タイルを捨てる）。
 路面を舗装／未舗装の2値へ束ねた材料は持たない——2値の材料を置くと、費用の軸と所要時間が同じ道を別の見なしで読む余地ができる。
 道のストレスの軸がどの区分にどれだけの重さを付けるかは、費用の軸の定義（本番DB）が持つ。
 
