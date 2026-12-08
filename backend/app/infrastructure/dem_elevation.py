@@ -18,13 +18,10 @@ import asyncpg
 import numpy as np
 from numpy.typing import NDArray
 
-from app.domain.gsi_tiles import DEM_PRODUCT_MAX_ZOOM, PRODUCT_PRIORITY
+from app.domain.gsi_tiles import DEM_PRODUCT_MAX_ZOOM, GSI_TILE_SIZE_PX, PRODUCT_PRIORITY
 from app.domain.region import MAX_MERCATOR_LATITUDE, tile_position
 from app.infrastructure import dem_tile_store
 from app.infrastructure.gsi_dem_png import GSI_UNIT_M, read_gsi_dem_png
-
-#: 1枚の一辺の画素数。配信元の仕様（https://maps.gsi.go.jp/development/demtile.html）。
-DEM_TILE_SIZE = 256
 
 
 def _tile_elevations(product: str, zoom: int, x: int, y: int) -> NDArray[np.float64] | None:
@@ -39,14 +36,14 @@ def _tile_elevations(product: str, zoom: int, x: int, y: int) -> NDArray[np.floa
 def _bilinear(product: str, zoom: int, lon: NDArray[np.float64], lat: NDArray[np.float64]) -> NDArray[np.float64]:
     """点の標高を製品`product`のタイルだけで引く（値が無ければ NaN）。"""
     fx, fy = tile_position(lon, lat, zoom)
-    gx, gy = fx * DEM_TILE_SIZE - 0.5, fy * DEM_TILE_SIZE - 0.5
+    gx, gy = fx * GSI_TILE_SIZE_PX - 0.5, fy * GSI_TILE_SIZE_PX - 0.5
     x0, y0 = np.floor(gx), np.floor(gy)
     rx, ry = gx - x0, gy - y0
     corners = [(dx, dy) for dy in (0, 1) for dx in (0, 1)]
     px = np.stack([x0 + dx for dx, _ in corners]).astype(np.int64)
     py = np.stack([y0 + dy for _, dy in corners]).astype(np.int64)
     w = np.stack([(rx if dx else 1 - rx) * (ry if dy else 1 - ry) for dx, dy in corners])
-    tx, ty = px // DEM_TILE_SIZE, py // DEM_TILE_SIZE
+    tx, ty = px // GSI_TILE_SIZE_PX, py // GSI_TILE_SIZE_PX
     values = np.full(w.shape, np.nan)
     used = np.flatnonzero(w > 0)
     # 列と行を1つの数にまとめて、画素をタイルごとに分ける（行は 2**31 より小さい）。
@@ -56,7 +53,7 @@ def _bilinear(product: str, zoom: int, lon: NDArray[np.float64], lat: NDArray[np
         x, y = int(tx.flat[used[i]]), int(ty.flat[used[i]])
         grid = _tile_elevations(product, zoom, x, y)
         if grid is not None:
-            values.flat[at] = grid[py.flat[at] - y * DEM_TILE_SIZE, px.flat[at] - x * DEM_TILE_SIZE]
+            values.flat[at] = grid[py.flat[at] - y * GSI_TILE_SIZE_PX, px.flat[at] - x * GSI_TILE_SIZE_PX]
     present = ~np.isnan(values)
     weight = np.where(present, w, 0.0).sum(axis=0)
     total = np.where(present, w * values, 0.0).sum(axis=0)

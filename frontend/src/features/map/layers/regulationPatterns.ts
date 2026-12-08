@@ -1,5 +1,5 @@
 import type { MapSceneImage } from "@/features/map/scene/mapScene";
-import { drawCanvasIcon } from "@/features/map/layers/sdfIcon";
+import { drawCanvasIcon, ICON_PIXEL_RATIO } from "@/features/map/layers/sdfIcon";
 import palette from "@/types/generated/palette.json";
 import {
   REGULATION,
@@ -11,8 +11,6 @@ import {
 // 道に規制を描く層の絵: 通れない道の縞と、一方通行の帯の模様（線に沿って繰り返す絵。`line-pattern`）と、曲がる所の標識。模様の線は
 // 絵の高さを線の太さへ縮めて描くので、縞と帯は線の幅いっぱいに出る。寸法と色の名前は層の宣言（`lib/mapDisplay/regulationLayers.ts`）が持つ。
 
-/** 絵を細かく描くための画素の倍率（地図へは同じ倍率で登録する）。 */
-const PIXEL_RATIO = 2;
 /** 縞の1周期の半分（px。縞の色と間の色の幅）。 */
 const STRIPE_HALF = REGULATION.stripePeriodPx / 2;
 
@@ -21,7 +19,7 @@ type RegulationColors = Readonly<Record<keyof RegulationLayer["colors"], string>
 
 /** 斜めの縞の1周期（正方形）。 */
 function drawStripe(colors: RegulationColors): ImageData {
-  const size = REGULATION.stripePeriodPx * PIXEL_RATIO;
+  const size = REGULATION.stripePeriodPx * ICON_PIXEL_RATIO;
   return drawCanvasIcon(size, (ctx) => {
     ctx.fillStyle = colors.stripeGap;
     ctx.fillRect(0, 0, size, size);
@@ -50,7 +48,7 @@ function chevronPoints(along: boolean): readonly (readonly [number, number])[] {
 
 /** 薄い帯に山形を1つ（正方形）。 */
 function drawChevron(along: boolean, colors: RegulationColors): ImageData {
-  const size = REGULATION.chevronSpacingPx * PIXEL_RATIO;
+  const size = REGULATION.chevronSpacingPx * ICON_PIXEL_RATIO;
   return drawCanvasIcon(size, (ctx) => {
     ctx.globalAlpha = REGULATION.bandOpacity;
     ctx.fillStyle = colors.band;
@@ -59,7 +57,7 @@ function drawChevron(along: boolean, colors: RegulationColors): ImageData {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = colors.chevron;
-    ctx.lineWidth = REGULATION.chevronStrokePx * PIXEL_RATIO;
+    ctx.lineWidth = REGULATION.chevronStrokePx * ICON_PIXEL_RATIO;
     ctx.beginPath();
     for (const [x, y] of chevronPoints(along)) ctx.lineTo(x * size, y * size);
     ctx.stroke();
@@ -82,7 +80,7 @@ function turnArrowPath(kinds: readonly TurnArrow[]): string {
 
 /** 帯の色の丸に、通れる向き`kinds`の山形の色の矢印（一辺`sizePx`の正方形）。 */
 function drawTurnSign(kinds: readonly TurnArrow[], sizePx: number, colors: RegulationColors): ImageData {
-  const size = sizePx * PIXEL_RATIO;
+  const size = sizePx * ICON_PIXEL_RATIO;
   return drawCanvasIcon(size, (ctx) => {
     ctx.scale(size, size);
     ctx.fillStyle = colors.band;
@@ -116,13 +114,13 @@ export function regulationPatterns(layer: RegulationLayer) {
   };
   const turn = layer.turn;
   const images: readonly MapSceneImage[] = [
-    { id: ids.stripe, draw: () => ({ data: drawStripe(colors), options: { pixelRatio: PIXEL_RATIO } }) },
-    { id: ids.along, draw: () => ({ data: drawChevron(true, colors), options: { pixelRatio: PIXEL_RATIO } }) },
-    { id: ids.against, draw: () => ({ data: drawChevron(false, colors), options: { pixelRatio: PIXEL_RATIO } }) },
+    { id: ids.stripe, draw: () => ({ data: drawStripe(colors), options: { pixelRatio: ICON_PIXEL_RATIO } }) },
+    { id: ids.along, draw: () => ({ data: drawChevron(true, colors), options: { pixelRatio: ICON_PIXEL_RATIO } }) },
+    { id: ids.against, draw: () => ({ data: drawChevron(false, colors), options: { pixelRatio: ICON_PIXEL_RATIO } }) },
     ...(turn.style === "sign"
       ? Object.entries(turn.values).map(([value, kinds]) => ({
           id: `${ids.turnSign}${value}`,
-          draw: () => ({ data: drawTurnSign(kinds, turn.sizePx, colors), options: { pixelRatio: PIXEL_RATIO } }),
+          draw: () => ({ data: drawTurnSign(kinds, turn.sizePx, colors), options: { pixelRatio: ICON_PIXEL_RATIO } }),
         }))
       : []),
   ];

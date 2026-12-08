@@ -157,6 +157,8 @@ LandcoverPercentages = create_model(
 # UTMゾーン1枚ぶんで、これより広い表示では面が画面の一部を塗るだけになり読み取れない。
 LANDCOVER_TILE_MIN_ZOOM = 6
 LANDCOVER_TILE_MAX_ZOOM = 14
+#: 配信するタイルの一辺の画素数。取込（`tile_classes`の配列）もこの幅で読む。
+LANDCOVER_TILE_SIZE_PX = 256
 LandcoverTileZoom = Annotated[int, Field(ge=LANDCOVER_TILE_MIN_ZOOM, le=LANDCOVER_TILE_MAX_ZOOM)]
 
 

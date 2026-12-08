@@ -642,8 +642,8 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
   （`rasterio`のDatasetReaderは同時読み取りに耐えないためロックで直列化する）。
   タイル1枚ぶんのクラス番号を返す`tile_classes`は、地図の塗りだけでなく取込（`io_lulc_tile.py`）も
   通る——ここでの読み方が、DBへ入る土地被覆のタイルの画素と、そこから数える道の周りのクラス別の割合を決める。
-  タイルの一辺の画素数（`TILE_SIZE`）もここだけが持ち、取込は返った配列の形から幅を読む。標高タイルの画素数
-  （`dem_elevation.py: DEM_TILE_SIZE`）は配信元の仕様で、こちらを変えても変わらないため別に持つ。
+  タイルの一辺の画素数は`domain/landcover.py: LANDCOVER_TILE_SIZE_PX`が持ち、生成物`region-tile-config.json`で配る。取込は返った配列の
+  形から幅を読む。地理院タイルの画素数（`domain/gsi_tiles.py: GSI_TILE_SIZE_PX`）は配信元の仕様で、こちらを変えても変わらないため別に持つ。
 - 読み出しを`rio-tiler`（`Reader.tile`と`mosaic_reader`）へ置き換えない理由: 同じこと（タイルの範囲の
   読み出し・縮小画像の選択・最近傍での再投影・複数枚の重ね合わせで先に値が入った側を残す）はできるが、
   ここにあるのは`rasterio`の窓読みと`rasterio.warp.reproject`を並べた薄い層で、再投影そのもの

@@ -22,11 +22,12 @@ from PIL import Image
 from rasterio.transform import from_origin
 from rasterio.warp import transform as transform_points
 
+from app.domain.landcover import LANDCOVER_TILE_SIZE_PX
 from app.infrastructure import landcover_raster
 
 HALF_WORLD_M = 20037508.342789244
 TOKYO = (14, 14552, 6451)
-SIZE = landcover_raster.TILE_SIZE
+SIZE = LANDCOVER_TILE_SIZE_PX
 
 
 def tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:

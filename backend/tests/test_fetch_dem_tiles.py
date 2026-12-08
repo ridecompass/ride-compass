@@ -22,7 +22,7 @@ from app.batch.source_adapters.gsi_dem_tile import DemGrid
 from app.batch.source_profile import SourceProfileError, load_source_profile
 from app.domain.region import tile_bounds_lonlat
 from app.infrastructure import dem_tile_store
-from app.infrastructure.dem_elevation import DEM_TILE_SIZE
+from app.domain.gsi_tiles import GSI_TILE_SIZE_PX
 from tests.source_ingest import ingest_records, way_record
 
 #: 道を置くz15のタイルT（東京）。x・yとも偶数なので、z14の親タイルの左上の4分の1に当たる。
@@ -42,7 +42,7 @@ def _body(product: str, zoom: int, x: int, y: int) -> bytes:
 
 def _pixel_center(r: int, c: int) -> tuple[float, float]:
     """Tの画素 (r, c) の中心の (経度, 緯度)。z23のタイル1枚がちょうどz15の1画素に当たる。"""
-    b = tile_bounds_lonlat(ZOOM + 8, X * DEM_TILE_SIZE + c, Y * DEM_TILE_SIZE + r)
+    b = tile_bounds_lonlat(ZOOM + 8, X * GSI_TILE_SIZE_PX + c, Y * GSI_TILE_SIZE_PX + r)
     return ((b.min_longitude + b.max_longitude) / 2, (b.min_latitude + b.max_latitude) / 2)
 
 
