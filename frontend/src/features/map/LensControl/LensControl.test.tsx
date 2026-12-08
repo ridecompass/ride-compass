@@ -25,8 +25,8 @@ const option = (id: string, overrides: Partial<LensOption> = {}): LensOption => 
 });
 const OPTIONS = [option("idle"), option("used")];
 const LEGEND = [
-  { key: "step-0", label: "低い", color: "#00ff00", filter: [] },
-  { key: "step-1", label: "高い", color: "#ff0000", filter: [] },
+  { key: "step-0", label: "低い", color: "#00ff00" },
+  { key: "step-1", label: "高い", color: "#ff0000" },
 ];
 
 function renderLens(props: Partial<Parameters<typeof LensControl>[0]> = {}) {

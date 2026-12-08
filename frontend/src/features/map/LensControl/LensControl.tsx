@@ -96,7 +96,7 @@ export default function LensControl({
             {/* 段の数に依らず固定の幅で等分し、段の多い軸でもピルを横に伸ばさない。地図が狭いときは名前より先に縮める。 */}
             {bands.length > 0 && (
               <span
-                className="flex min-w-0 shrink-[8] items-center gap-0.5 overflow-hidden text-[0.65rem] text-[var(--color-muted-strong)]"
+                className="flex min-w-0 shrink-[8] items-center gap-0.5 overflow-hidden text-[0.65rem] text-[var(--foreground)]"
                 aria-hidden="true"
               >
                 <span className="flex h-1.5 w-12 min-w-0 shrink overflow-hidden rounded-[1px]">

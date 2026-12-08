@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from app.domain.cost_axes import (
     EFFORT_AXES, CostAxisDefinitions, replace_cost_axes,
 )
+from app.domain.cost_preference import STANDARD_COST_FACTOR
 from app.domain.display_palette import cost_series_colors
 from app.main import app
 
@@ -64,3 +65,15 @@ def test_each_lens_carries_only_the_ride_conditions_that_change_its_value(cost_a
     lens = lenses[lens_id]["map_lens"]
     assert lens["material_conditions"] == material_conditions
     assert ('"bearing_deg"' in json.dumps(lens["formula"])) is reads_bearing
+
+
+def test_the_catalog_carries_the_user_values_the_lens_band_names_are_facts_at(cost_axes):
+    """画面は利用者の値をこれと比べ、割合を変えた軸のレンズに、凡例の事実と色の割合が違うことを添える。比べる軸の倍率が欠けると、
+    画面はその軸の割合を変えたかを言えない。"""
+    body = TestClient(app).get("/api/cost-axes").json()
+
+    assert body["lens_facts_preference"] == {
+        "strength": STANDARD_COST_FACTOR,
+        "multipliers": {axis["axis_id"]: STANDARD_COST_FACTOR for axis in body["axes"]},
+        "disabled_axes": [],
+    }

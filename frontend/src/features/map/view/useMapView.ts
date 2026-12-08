@@ -11,7 +11,6 @@ import { useMemo, useState, type ComponentProps } from "react";
 import type LensControl from "@/features/map/LensControl/LensControl";
 import {
   INITIAL_LAYER_VISIBILITY,
-  lensMapLayerId,
   ROAD_LINE_MIN_ZOOM,
   TILE_ZOOM_TOO_WIDE_NOTICE,
   THIN_ROADS_OMITTED_NOTICE,
@@ -19,18 +18,13 @@ import {
   type LayerDataStatusByLayer,
   type MapLayerVisibility,
 } from "@/features/map/layers/mapLayers";
-import { UNSELECTED_LENS_ID, type LensId } from "@/lib/mapDisplay/routeStyleModes";
 import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
 import type MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
 import { isLegendFiltered } from "@/features/map/MapOverlayControls/OverlayLayerRow";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import { useClientConfig } from "@/hooks/useClientConfig";
-import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
-import { costLensOptions } from "@/features/map/costLens";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useLensTileUrl } from "@/features/map/lensTiles";
 import { useDynamicWeatherLayers } from "@/features/map/useDynamicWeatherLayers";
-import { windPreviousRunNotice } from "@/lib/previousRun";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { Coordinates, RoadAvoidanceOverride } from "@/types/route";
 import { avoidanceChoiceOf, type RoadTabMap } from "@/lib/roadAvoidance";
@@ -38,16 +32,15 @@ import type { MapTheme } from "@/lib/mapTheme";
 import { ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, type RideConditions } from "@/features/map/regionApi";
 import { useTimeFrames } from "@/features/map/useTimeFrames";
 import { snapDeg } from "@/lib/cardinalLabel";
-import { countsAxis, DISABLED_LABEL, STANDARD_COST_FACTOR } from "@/lib/costPreference";
 import type { WayValueCondition } from "@/lib/mapDisplay/mapLens";
 import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { initiallyHiddenLegendKeys } from "@/features/map/scene/legends";
 import { WAY_BEARING_STEP_DEG } from "@/features/map/mapHeading";
 
 import { hiddenKeysOf, toggleHiddenKey, withHiddenKeys } from "./legendFilters";
-import { lensLegend } from "./lens";
 import type { HiddenLegendKeys, MapLook } from "./mapLook";
 import { overlayChips } from "./overlayChips";
+import { useLensControl } from "./useLensControl";
 import type { CostPreference } from "@/types/route";
 import { useHazardRanges } from "@/features/map/useHazardRanges";
 import { DISASTER_LAYER_ID } from "@/features/map/layers/dynamicWeather";
@@ -97,16 +90,6 @@ interface MapViewState {
   costPreference: CostPreference;
 }
 
-/** レンズ`lensId`が数える難所を塗るか。総合は数える軸が1つでもあるとき（`totalCounted`）、軸はその軸を数えるとき。 */
-function lensCounted(
-  lensId: string,
-  preference: CostPreference,
-  totalLensId: string | undefined,
-  totalCounted: boolean,
-): boolean {
-  return lensId === totalLensId ? totalCounted : countsAxis(preference, lensId);
-}
-
 export function useMapView({
   hasDetail,
   ride,
@@ -120,8 +103,6 @@ export function useMapView({
   // 暗い地図は利用者がメニューで選ぶ（いつ暗くするかを自動では決めない）。
   const [mapTheme, setMapTheme] = useStoredState<MapTheme>("ridecompass:map-theme", "地図の明暗", "light");
   const mapCatalog = useMapCatalog(mapTheme);
-  const costCatalog = useCostAxisCatalog();
-  const lenses = mapCatalog.lenses;
   // 保存するのは触った層の真偽だけで、触っていない層は宣言の「最初に出すか」に従う（保存値を宣言の上に重ねる）。
   const [storedVisibility, setLayerVisibility] = useStoredState<MapLayerVisibility>(
     "ridecompass:layer-visibility",
@@ -129,18 +110,6 @@ export function useMapView({
     NO_STORED_VALUES,
   );
   const layerVisibility = useMemo(() => ({ ...INITIAL_LAYER_VISIBILITY, ...storedVisibility }), [storedVisibility]);
-  const totalLens = costCatalog.lenses?.totalLens ?? null;
-  // 数える軸が1つも無い間は総合も数えないので、総合を選べず、総合の名前と凡例を出さず、ルートの線も難所で塗らず、選べる難所が
-  // 無いことを添える。
-  const totalCounted = useMemo(
-    () => costCatalog.axes.some((axis) => countsAxis(costPreference, axis.axisId)),
-    [costCatalog.axes, costPreference],
-  );
-  const [storedLens, setLens] = useStoredState<LensId>("ridecompass:route-style-mode", "塗る要因", UNSELECTED_LENS_ID);
-  // 選んでいたレンズの軸をあとから数えなくしたら、選んでいない状態として扱う（選びは残し、数え直せばまた塗る）。
-  const lens = lensCounted(storedLens, costPreference, totalLens?.axisId, totalCounted)
-    ? storedLens
-    : UNSELECTED_LENS_ID;
   const [keepSurroundings, setKeepSurroundings] = useStoredState(
     "ridecompass:route-keep-surroundings",
     "ルートの後も周りを出すか",
@@ -177,26 +146,22 @@ export function useMapView({
   const hazardRanges = useHazardRanges(weather.dynamicWeather[DISASTER_LAYER_ID], viewport);
   // ルートを選んでいる間は、地図全体に出す設定のときだけ道に付く層（周りの道の塗り・点の層）を地図全体に出す。
   const surroundingsShown = !hasDetail || keepSurroundings;
-  const painted = surroundingsShown ? lens : null;
-  // タイルは、全道路を塗っているレンズの分だけ取る（塗っていないレンズの値は地図に出ない）。
-  const paintedLens = lenses.find((candidate) => candidate.lensId === painted);
   // 走る向きは走行中の進む向きだけ。ルートの前はどちら向きに走るか決まらないので渡さない（式の木はどの道も両向きのきつい方で
   // 塗る）。向きを段に丸めるのは、走行中の細かな向きの揺れのたびに式の木を解き直さないため。式の木と道の窓は同じ丸めた向きで
   // 値を求める。
   const bearingDeg = riding === null ? null : snapDeg(riding.bearingDeg, WAY_BEARING_STEP_DEG);
   const speedKmh = riding?.speedKmh ?? ride.speedKmh;
   const frames = useTimeFrames(ride.at);
-  const wayConditions = useMemo(
-    () => ({
-      bearingDeg,
-      lensFrame: frames.lens,
-      roadSurfaceFrame: frames.roadSurface,
-      speedKmh,
-      paintedLensId: painted,
-    }),
-    [bearingDeg, frames.lens, frames.roadSurface, speedKmh, painted],
-  );
-  const lensTileUrl = useLensTileUrl(paintedLens, wayConditions, costPreference, totalLens?.axisId ?? null);
+  const { lens, totalCounted, lensTileUrl, wayConditions, lensConditions, control } = useLensControl({
+    hasDetail,
+    costPreference,
+    surroundingsShown,
+    mapCatalog,
+    frames,
+    bearingDeg,
+    speedKmh,
+    mapLayerStatus,
+  });
   const [roadTabOnMap, setRoadTabOnMap] = useStoredState("ridecompass:road-tab-on-map", "道路タブを地図で見るか", true);
   // 道路タブを出していて「地図で見る」がONの間だけ、段を地図の道に塗る。段の値は出し入れで作り直さない。
   const roadAvoidanceShown = roadTabShown && roadTabOnMap;
@@ -264,7 +229,6 @@ export function useMapView({
     ],
   );
 
-  const legend = totalCounted ? lensLegend(lens, hasDetail, mapCatalog) : [];
   const chips = overlayChips({
     layers: mapCatalog.layers,
     roadLayers: mapCatalog.roadLayers,
@@ -285,45 +249,7 @@ export function useMapView({
 
   return {
     look,
-    lensControl: {
-      lens,
-      onLensChange: setLens,
-      // 選べるレンズは、総合と、数える軸（無効の軸は地図のどこにも出さない）。
-      axisOptions: costLensOptions(
-        lenses.filter((candidate) => lensCounted(candidate.lensId, costPreference, totalLens?.axisId, totalCounted)),
-      ),
-      totalLabel: totalCounted ? (totalLens?.label ?? null) : null,
-      legend,
-      hasDetail,
-      caveat:
-        [
-          // 段の名前の事実は、標準の難所の割合で求めたもの。軸のレンズは割合を変えると同じ事実の道が別の段で塗られる。
-          painted !== null &&
-          painted !== totalLens?.axisId &&
-          (costPreference.strength !== STANDARD_COST_FACTOR ||
-            (costPreference.multipliers[painted] ?? STANDARD_COST_FACTOR) !== STANDARD_COST_FACTOR)
-            ? "凡例の事実は標準の割合での値です。いまは「難所」タブで割合を変えているので、色はその割合で塗っています。"
-            : null,
-          windPreviousRunNotice(paintedLens?.materialConditions.includes("at") ? frames.lensWindPreviousRunFrom : null),
-        ]
-          .filter((line) => line !== null)
-          .join(" ") || null,
-      catalogNotice: !costCatalog.loaded
-        ? costCatalog.failed
-          ? "要因の一覧を取得できないため、塗る要因を選べません。"
-          : "要因の一覧を読み込んでいます。"
-        : totalCounted
-          ? null
-          : `「難所」タブの総合か全部の要因が${DISABLED_LABEL}のため、塗れる難所はありません。`,
-      // タイルを取れない（出発時刻の風のコマが無い）間は失敗、コマの一覧を待つ間は読み込み中、それ以外は地図のソースの状態。
-      dataStatus: paintedLens
-        ? lensTileUrl === null
-          ? "error"
-          : lensTileUrl === undefined
-            ? "loading"
-            : mapLayerStatus[lensMapLayerId(paintedLens.lensId)]
-        : undefined,
-    },
+    lensControl: control,
     overlayControls: {
       layers: chips,
       range: {
@@ -344,10 +270,7 @@ export function useMapView({
       // 最初に隠す行を持つ層も、空の並びで「出す」と覚える。
       onShowAllLegendRows: () => setHidden((prev) => Object.fromEntries(Object.keys(prev).map((key) => [key, []]))),
     },
-    // 走る向きで塗りが変わるのは、走る向きを渡している走行中だけ。
-    lensConditions: (lenses.find((candidate) => candidate.lensId === painted)?.conditions ?? []).filter(
-      (condition) => condition !== "bearing_deg" || bearingDeg !== null,
-    ),
+    lensConditions,
     redrawMap: () => setRefreshToken((token) => token + 1),
     roadTabMap: { on: roadTabOnMap, onChange: setRoadTabOnMap, notice: roadTabMapNotice },
     center,
