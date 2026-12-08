@@ -3347,13 +3347,17 @@
           },
           "total_lens": {
             "$ref": "#/components/schemas/TotalLens"
+          },
+          "lens_facts_preference": {
+            "$ref": "#/components/schemas/CostPreference-Output"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "axes",
-          "total_lens"
+          "total_lens",
+          "lens_facts_preference"
         ],
         "title": "CostAxisCatalogResponse"
       },

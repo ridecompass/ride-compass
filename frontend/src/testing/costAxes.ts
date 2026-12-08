@@ -1,5 +1,6 @@
 // 費用の軸の一覧（`GET /api/cost-axes`）を、テストが自分で組むための雛形。型はbackendの契約から生成したもの。
 // 網の層（msw）を読まないので、e2e の模擬応答も同じ雛形を使う。網の層で返すのは`testing/backendServer.ts: serveCostAxisCatalog`。
+import { STANDARD_COST_FACTOR } from "@/lib/costPreference";
 import type { CostAxisCatalogResponse } from "@/types/route";
 
 type CostAxisEntry = CostAxisCatalogResponse["axes"][number];
@@ -54,6 +55,11 @@ export function costAxisCatalog(...axes: CostAxisEntry[]): CostAxisCatalogRespon
       icon_id: "",
       lens: { thresholds: [10], band_labels: ["軽い", "重い"] },
       map_lens: ALL_CONDITIONS_LENS,
+    },
+    lens_facts_preference: {
+      strength: STANDARD_COST_FACTOR,
+      multipliers: Object.fromEntries(axes.map((axis) => [axis.axis_id, STANDARD_COST_FACTOR])),
+      disabled_axes: [],
     },
   };
 }
