@@ -23,10 +23,9 @@ from app.batch.common import PROGRESS_INTERVAL_SECONDS, asyncpg_dsn, format_prog
 from app.batch.ingest import Fetcher, register_fetch_only
 from app.batch.source_profile import SourceProfile, SourceProfileError, SourceSpec
 from app.config import settings
-from app.domain.gsi_tiles import DEM_PRODUCT_MAX_ZOOM, GSI_TILE_ORIGIN, PRODUCT_PRIORITY
+from app.domain.gsi_tiles import DEM_PRODUCT_MAX_ZOOM, GSI_TILE_ORIGIN, GSI_TILE_SIZE_PX, PRODUCT_PRIORITY
 from app.domain.region import WEB_MERCATOR_HALF_M
 from app.infrastructure import dem_tile_store
-from app.infrastructure.dem_elevation import DEM_TILE_SIZE
 from app.infrastructure.gsi_dem_png import gsi_dem_png_path
 from app.infrastructure.source_models import WAYS_SOURCE_SQL
 
@@ -117,7 +116,7 @@ ORDER BY x, y
 
 async def _road_tiles(conn: asyncpg.Connection, zoom: int) -> list[tuple[int, int]]:
     side = 2 * WEB_MERCATOR_HALF_M / 2**zoom
-    return [(r["x"], r["y"]) for r in await conn.fetch(_ROAD_TILES_SQL, zoom, side / DEM_TILE_SIZE, side)]
+    return [(r["x"], r["y"]) for r in await conn.fetch(_ROAD_TILES_SQL, zoom, side / GSI_TILE_SIZE_PX, side)]
 
 
 async def _fetch_products(spec: SourceSpec) -> None:

@@ -6,6 +6,8 @@ import ts from "typescript";
 export const KEY_NAME =
   /^(key|id|kind|role|source|group|property|level|type|tier|category|layerId|axisId|attrId)$|(Id|Key|_id|_key|_kind)$/;
 const LIMIT_NAME = /weight|threshold|min|max|limit|ratio|share|bound|floor|ceil|cap|tolerance|eps|default/i;
+/** MapLibre の spec の大きさの欄（ソースのタイルの一辺）。値は配信側の事実で、名前が限度を表さなくても写しになる。 */
+const SPEC_SIZE_NAME = /^tileSize$/;
 export const EQUALITY = new Set([
   ts.SyntaxKind.EqualsEqualsEqualsToken,
   ts.SyntaxKind.ExclamationEqualsEqualsToken,
@@ -144,6 +146,8 @@ export function typedContexts(checker, generatedRoot, generatedLiterals) {
       return "名前の付いた値";
     if (ts.isPropertyAssignment(parent) && parent.initializer === node && LIMIT_NAME.test(parent.name.getText()))
       return "名前の付いた値";
+    if (ts.isPropertyAssignment(parent) && parent.initializer === node && SPEC_SIZE_NAME.test(parent.name.getText()))
+      return "地図の spec の大きさ";
     if (ts.isPropertyAssignment(parent) && parent.initializer === node && isGeneratedProperty(parent))
       return "生成物の欄の値";
     if (isTopLevelConstValue(node)) return "画面自身の定数";

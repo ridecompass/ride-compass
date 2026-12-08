@@ -4,7 +4,7 @@
 import { METERS_PER_DEGREE, longitudeScale } from "@/lib/localPlane";
 
 /** MapLibre が世界を描く1枚のタイルの画素（ズーム0で経度360度がこの幅になる）。 */
-const MAPLIBRE_TILE_PX = 512;
+export const MAPLIBRE_TILE_PX = 512;
 
 /** ズーム`zoom`の地図で、経度1度が何画素か。 */
 export function pixelsPerLongitudeDegree(zoom: number): number {

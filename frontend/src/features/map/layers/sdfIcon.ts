@@ -1,6 +1,9 @@
 // 地図の記号に使う単色シルエットのCanvas 2D描画。どの絵も`sdf: true`で登録し、色は
 // icon-colorで付けるため、塗りは白で固定する。
 
+/** 地図へ登録する絵の画素の細かさ（画面の1pxあたり）。絵はこの倍率で描き、地図へも同じ倍率で登録する——高精細の画面でも絵がにじまない。 */
+export const ICON_PIXEL_RATIO = 2;
+
 /** 1辺`sizePx`の正方形に`draw`で描いた絵を、MapLibreへ渡す画素にする。canvasの2D描画が使えなければ投げる。 */
 export function drawCanvasIcon(sizePx: number, draw: (ctx: CanvasRenderingContext2D) => void): ImageData {
   const canvas = document.createElement("canvas");

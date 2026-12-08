@@ -36,11 +36,13 @@
     "relief": {
       "tile_url": "https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png",
       "max_zoom": 15,
+      "tile_size_px": 256,
       "attribution": "<a href=\"https://maps.gsi.go.jp/development/ichiran.html\" target=\"_blank\" rel=\"noreferrer\">地理院タイル(色別標高図)</a>"
     },
     "terrain": {
       "tile_url": "/api/gsi-terrain-tile/{z}/{x}/{y}.png",
       "max_zoom": 15,
+      "tile_size_px": 256,
       "rgb_unit_m": 0.1,
       "rgb_base_m": -10000.0
     }
@@ -48,6 +50,7 @@
   "landcover": {
     "tile_version": "2-e30a2b1df328",
     "min_zoom": 6,
-    "max_zoom": 14
+    "max_zoom": 14,
+    "tile_size_px": 256
   }
 }

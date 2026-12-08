@@ -32,7 +32,7 @@ from app.domain.tuning import (
     STOP_CLUSTER_DISTANCE_ID,
 )
 from app.infrastructure import dem_tile_store
-from app.infrastructure.dem_elevation import DEM_TILE_SIZE
+from app.domain.gsi_tiles import GSI_TILE_SIZE_PX
 from app.domain.traffic_regulation import RegulationKind, RegulationShape
 from app.infrastructure.source_models import REGULATION_KIND_CODES, REGULATION_SHAPE_CODES, WAY_KIND_TAG, jartic_approach_wkb
 from tests.conftest import raw_connection
@@ -192,7 +192,7 @@ def store_dem_tiles(product: str, zoom: int, bbox: BoundingBox,
                     elevation: Callable[[float, float], float | None]) -> None:
     """標高の置き場（`dem_tile_store.TILE_ROOT`。テストは`backend/tests/conftest.py: dem_tile_root`で移してから呼ぶ）へ、`product`の、`bbox`を覆う
     ズーム`zoom`のタイルを配信元のPNG形式で置く。画素の値は、画素の中心の (経度, 緯度) を`elevation`へ渡して決める（Noneは欠測）。"""
-    size = DEM_TILE_SIZE
+    size = GSI_TILE_SIZE_PX
     for x, y in tiles_covering_bbox(bbox, zoom):
         # z+8のタイル1枚が、ちょうどzのタイルの1画素に当たる。
         centers = [tile_bounds_lonlat(zoom + 8, x * size + i, y * size + i) for i in range(size)]
