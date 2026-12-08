@@ -69,7 +69,7 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | scripts | `drop_orphan_test_databases.py` | 作業ツリーごとに作られるPostGIS統合テストのDBのうち、作業ツリーが無くなったものを出し、`--drop`で落とす。どの作業ツリーのものかはDB自身のコメントから読む（名前から推測しない） |
 | scripts | `serve_e2e_live.py` | e2e-live（`frontend/e2e-live/`）のために、この作業ツリーのbackendを開発DBへ向けて空いたポートで起動し、路面タイルに道が出る起点を開発DBの区間から選んで、ビルドと実行のコマンドを出す（手順の正本は[run-checks/SKILL.md](../../../.claude/skills/run-checks/SKILL.md)「E2E・画面の撮影の走らせ方」） |
 | scripts | `serve_without_db.py` | この作業ツリーのbackendを、起動の段（DBの定義の読み込み・定期ジョブ）を外して起こす（`serve_without_db.py: serve`）。ルーターとミドルウェアは`main.py: app`のまま。定義に依る口とDBを読む口は失敗する。撮影の道具（`frontend/scripts/capture.mjs`の`--backend`）が起こす |
-| scripts | `build_road_network.py` | 取込範囲全体の道路網の配列を作り、ディスクへ置く（[経路探索エンジン](routing-engine.md)）。今の派生データの世代とコードの形の置き場が既にあれば何もしない。デプロイの前処理が旧コンテナを止める前に打つ |
+| scripts | `build_road_network.py` | 取込範囲全体の道路網の配列を作り、ディスクへ置く（[道路網の配列と切り出し](road-network.md)）。今の派生データの世代とコードの形の置き場が既にあれば何もしない。デプロイの前処理が旧コンテナを止める前に打つ |
 | scripts | `cross_language_expectations.py` | backendと画面が同じ計算を持つところの「入力→答え」の表（`cross_language_expectations.py: EXPECTATIONS`）。答えはbackendの関数が出し、`export_openapi.py`が組ごとに生成物へ書き出す |
 | scripts | `deploy_gate.py` | 本番へ出すかを決める（デプロイのワークフローが呼ぶ）。本番がそのコミットか、より新しいコミットで動いていれば出さない |
 
@@ -480,7 +480,7 @@ push型更新と同じ前提）。`JobRecord`は状態ごとの型の共用体�
 | 同時に動く上限（2件）まで重ねる | 都心60km×2で29秒・都心80km×2で35秒 |
 | デプロイ直後の最初の生成（JITのコンパイル込み） | 都心60kmで21秒・都心80kmで24秒 |
 
-生成は探索範囲の区間数に比例して長くなり、区間数は読み込む量の上限（[ルート生成エンジン](routing-engine.md)
+生成は探索範囲の区間数に比例して長くなり、区間数は読み込む量の上限（[道路網の配列と切り出し](road-network.md)
 「取得の入口」）で抑えられている。開発機の所要は根拠にしない（取込範囲が本番と違い、並行する処理で振れる）。
 
 終わるまで待つ問い合わせ（`wait_until_finished`）は、まだ終わっていないジョブごとの`asyncio.Event`を待ち、
@@ -494,7 +494,7 @@ push型更新と同じ前提）。`JobRecord`は状態ごとの型の共用体�
   管理APIの書き込みで読み直す）。別プロセスのワーカーはそれを共有できず、同じものを別に持って別に
   読み直すことになる——上の「1プロセスの境界」が止めている形そのもの。
 - Redisは失っても困らないキャッシュだけを置く層で、ルート生成はRedisを読まない
-  （[ルート生成エンジン](routing-engine.md)「キャッシュ」）。ジョブの列をRedisへ置くと、
+  （[道路網の配列と切り出し](road-network.md)「キャッシュ」）。ジョブの列をRedisへ置くと、
   Redisの障害が生成の失敗になる。
 
 代わりに失うもの: ジョブはプロセスの再起動（デプロイ）で消える。

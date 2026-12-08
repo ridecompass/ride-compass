@@ -74,7 +74,9 @@
 
 | モジュール | 内容 |
 |---|---|
-| [ルート生成エンジン・経路探索](backend/routing-engine.md) | road_graphエンジン、周回生成戦略 |
+| [ルート生成エンジン・経路探索](backend/routing-engine.md) | road_graphエンジン（探索の土台・前段・仕上げの探索・候補の評価）・レグ別コスト配列・較正値・生成のAPI |
+| [戦略層・候補の並び](backend/route-strategy.md) | 生成の骨組みと距離の有無で分かれる仕上げの戦略、候補の並び順・id・種類・最速の印 |
+| [道路網の配列と切り出し](backend/road-network.md) | 道路網全体の配列の組み立てと置き場・探索範囲の切り出しと読み込む量の上限・読み出し専用のリポジトリ |
 | [費用・材料](backend/evaluation-scoring.md) | 0次フィルタ・費目の帳簿の式・道の区分と費用の軸の管理DB・材料カタログ |
 | [レンズ・道ごとの値の配信](backend/dynamic-way-values.md) | 地図のレンズ・道の窓を路面タイルのフィーチャーの鍵で配り、路面タイルが焼く地図の線の層の値を求める層 |
 | [静的道路属性・タイル配信](backend/static-road-attributes.md) | OSM取込・MVTタイル配信 |
