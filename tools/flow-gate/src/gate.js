@@ -30,6 +30,10 @@ function writesOf(f, d, config) {
     (value ? { fieldName: config.fields[key].name, operation: "SET", value } : { fieldName: config.fields[key].name, operation: "CLEAR" }));
   if (Object.keys(issue).length) ops.push(["updateIssue", "UpdateIssueInput", { id: f.id, ...issue }]);
   for (const body of [d.ask && askBody(d.ask, config, d.body), d.notice]) if (body) ops.push(["addComment", "AddCommentInput", { subjectId: f.id, body }]);
+  for (const b of d.unblock) {
+    ops.push(["removeBlockedBy", "RemoveBlockedByInput", { issueId: b.id, blockingIssueId: f.id }], ["addComment", "AddCommentInput", { subjectId: b.id,
+      body: `#${f.number} の変更が master に入り、#${f.number} に残るのはユーザーの確かめだけなので、前提（blocked by #${f.number}）を外しました。` }]);
+  }
   if (d.closePr) ops.push(["closePullRequest", "ClosePullRequestInput", { pullRequestId: d.closePr }]);
   if (d.ready) ops.push(["markPullRequestReadyForReview", "MarkPullRequestReadyForReviewInput", { pullRequestId: f.pr.id }]);
   if (!d.open && f.open) ops.push(["closeIssue", "CloseIssueInput", { issueId: f.id, stateReason: d.closeAs }]);

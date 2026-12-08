@@ -57,10 +57,16 @@ export function decide(f, config) {
   const asking = s.status === "回答" || (s.status !== "完了" && question && !question.answer);
   const kind = s.ask ? (s.ask.dropped ? "続行" : s.ask) : question?.kind;
   return { type, status: s.status, run: runStatus(f, s.status), open: s.status !== "完了", closeAs: s.closeAs, ask: s.ask ?? null, cancel: s.cancel ?? [],
+    unblock: unblocked(f, s.status),
     closePr: dropping && f.pr ? f.pr.id : null, notice: [notice(f, s.status, s.hollow), s.told].filter(Boolean).join("\n\n") || null,
     ready: s.status === "検証" && Boolean(f.pr?.draft), assignees: owner(s.status, f, config),
     questionLabel: asking && kind ? questionLabel(kind) : null, body: asking ? withButton(body, config, f.number) : body };
 }
+
+// 前提を外す後の issue: 自分の変更が master に入り、残る約束がユーザーの確かめだけなら、後が依る中身はもう master にあるので、開いた後の
+// issue の前提から自分を外す（確かめを待たせない）。Claude の残り（本番への書き込み・測り等）があれば、後がそれに依りうるので外さない。
+// マージより前に済ませる本番への書き込みは、それを持つ対話作業の issue（Pull Request を持たないので、閉じるまで外れない）を前提に張って渡す。
+const unblocked = (f, status) => (status !== "完了" && f.merged && f.remaining.every((c) => c.verify === "ユーザー") ? f.blocking : []);
 
 // 欄「実行の status」: ステータスが指す種類の、動いている実行の status（GitHub の値のまま。無ければ null）。検査は、最も新しい検査の実行の status。
 function runStatus(f, status) {
