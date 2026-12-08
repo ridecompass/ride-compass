@@ -4,7 +4,7 @@
 `domain/tuning.py`は値を使う側の宣言を読めない（循環する）ので、両方を読めるここで添える。
 """
 
-from app.domain.model_settings import current_model_settings
+from app.domain.model_settings import ModelSettings
 from app.domain.road_classes import RoadClassDefinitions, by_sort_order
 from app.domain.strict_model import StrictModel
 from app.domain.traffic import stop_parameter_subjects
@@ -62,14 +62,12 @@ def _view(parameter: TuningParameter, subjects_by_id: dict[str, tuple[str, ...]]
     )
 
 
-def tuning_parameter_views() -> list[TuningParameterView]:
-    """較正値を効き方の順（`domain/tuning.py: tuning_parameters_by_effect`）に、いま効いている区分と値で。"""
-    settings = current_model_settings()
+def tuning_parameter_views(settings: ModelSettings) -> list[TuningParameterView]:
+    """較正値を効き方の順（`domain/tuning.py: tuning_parameters_by_effect`）に、写しの区分と値で。"""
     subjects_by_id = tuning_subjects(settings.road_classes)
     return [_view(parameter, subjects_by_id, settings.tuning) for parameter in tuning_parameters_by_effect()]
 
 
-def tuning_parameter_view(parameter: TuningParameter) -> TuningParameterView:
-    """較正値1件の、いま効いている区分と値での見せ方。"""
-    settings = current_model_settings()
+def tuning_parameter_view(parameter: TuningParameter, settings: ModelSettings) -> TuningParameterView:
+    """較正値1件の、写しの区分と値での見せ方。"""
     return _view(parameter, tuning_subjects(settings.road_classes), settings.tuning)

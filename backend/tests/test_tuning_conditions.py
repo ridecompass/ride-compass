@@ -99,7 +99,8 @@ _UNUSABLE = [
 @_ON_DATABASE
 @pytest.mark.parametrize(("param_id", "value", "use"), _UNUSABLE, ids=[row[0] for row in _UNUSABLE])
 async def test_a_search_stops_naming_a_value_it_cannot_compute_with(road_graph_session: AsyncSession, param_id, value, use):
-    await TuningService(road_graph_session, TuningOverrideStore(road_graph_session)).save_value(param_id, value)
+    await TuningService(road_graph_session, TuningOverrideStore(road_graph_session)).save_value(
+        TUNING_PARAMETERS_BY_ID[param_id], value)
 
     with pytest.raises(TuningValueError, match=param_id):
         use()
