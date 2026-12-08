@@ -5,14 +5,16 @@ import { describe, expect, it } from "vitest";
 
 import { REGULATION, REGULATION_LAYERS, type RegulationLayer } from "@/lib/mapDisplay/regulationLayers";
 import { evaluateExpression as evaluate, matchesFilter } from "@/testing/mapExpressions";
+import regionTileConfig from "@/types/generated/region-tile-config.json";
 
 import { regulationGroup, type RegulationState } from "./regulationLayers";
+import { roadTilesFrom } from "./roadLines";
 
-const TILES = { urls: ["https://example.test/{z}/{x}/{y}"], sourceLayer: "road", minZoom: 10, maxZoom: 14 };
+const TILES = roadTilesFrom(regionTileConfig.road_layers, null);
 
 function build(layer: RegulationLayer, state: Partial<RegulationState> = {}) {
   return regulationGroup.build({
-    tiles: { road_surface: TILES, regulation_reference: TILES },
+    tiles: TILES,
     visible: { [layer.id]: true },
     hiddenKeys: {},
     roadWidth: () => ["literal", 1],

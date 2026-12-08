@@ -11,10 +11,10 @@ export type RoadTileLayer = keyof typeof regionTileConfig.road_layers;
 
 // ベクタタイルのURL。MapLibreはWeb Workerの中で取るため相対パスでは解決できず、絶対URLが要る。`window`をSSRで
 // 読まないよう、呼んだとき（クライアントだけ）に組み立てる。
-// 道の区間の線のレイヤー（路面と参考の層）はどれも同じ1つの配信で、パスのレイヤー名だけが違う。出発の時刻を含む路面タイルの
+// 道の区間の線のレイヤーはどれも同じ1つの配信で、パスのレイヤー名だけが違う。出発の時刻を含む路面タイルの
 // コマの印`frame`（`useTimeFrames`）を渡すと、時刻で変わる交通規制の道は、そのコマに効く規制で焼いたタイルになる（コマごとに
-// 別のURLで、コマが変わったときだけタイルを引き直す）。印を読むのは路面タイルだけ。
-export function roadTileUrl(layer: RoadTileLayer, frame?: string | null): string {
+// 別のURLで、コマが変わったときだけタイルを引き直す）。
+export function roadTileUrl(layer: string, frame?: string | null): string {
   const query = frame ? `?frame=${encodeURIComponent(frame)}` : "";
   return `${tileBaseUrl()}${apiPath("/api/region/road-tiles/{layer}/{z}/{x}/{y}.pbf", { layer })}${query}`;
 }

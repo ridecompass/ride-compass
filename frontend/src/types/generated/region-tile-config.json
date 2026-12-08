@@ -2,11 +2,15 @@
   "road_layers": {
     "road_surface": {
       "source_layer": "road_surface",
-      "min_zoom": 10
+      "min_zoom": 10,
+      "timed": true,
+      "attribution": null
     },
     "regulation_reference": {
       "source_layer": "regulation_reference",
-      "min_zoom": 12
+      "min_zoom": 12,
+      "timed": false,
+      "attribution": "交通規制: 公益財団法人日本道路交通情報センター「<a href=\"https://www.jartic.or.jp/service/opendata/\" target=\"_blank\" rel=\"noreferrer\">交通規制情報</a>」を加工して作成"
     }
   },
   "roads_at": {
@@ -18,9 +22,6 @@
   },
   "lens": {
     "layer_name": "lens"
-  },
-  "regulation_reference": {
-    "attribution": "交通規制: 公益財団法人日本道路交通情報センター「<a href=\"https://www.jartic.or.jp/service/opendata/\" target=\"_blank\" rel=\"noreferrer\">交通規制情報</a>」を加工して作成"
   },
   "point_layers": {
     "poi": "stop_poi",

@@ -27,27 +27,19 @@ import {
   ROUTE_SEGMENT_PREFERRED_PROPERTY,
 } from "@/features/map/scene/groups/routeSources";
 import { tileBaseUrl } from "@/lib/tileBaseUrl";
-import {
-  ROAD_TILE_MAX_ZOOM,
-  ROAD_TILE_MIN_ZOOM,
-  landcoverTileUrl,
-  pointTileUrl,
-  roadTileUrl,
-} from "@/features/map/regionApi";
+import { ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM, landcoverTileUrl, pointTileUrl } from "@/features/map/regionApi";
 import type { PointTileLayer } from "@/lib/mapDisplay/pointLayers";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
 import type { AxisLineState } from "./groups/axisLines";
 import type { WayConditions } from "./wayValueFormula";
 import { POINT_TILE_LAYERS } from "./groups/points";
+import { ROAD_LINE_TILE_LAYER, roadTilesFrom } from "./groups/roadLines";
 import type { BasemapLook } from "@/features/map/basemapTheme";
 import type { AvoidanceChoice } from "@/lib/roadAvoidance";
 import type { RouteState } from "./groups/routes";
 import { weatherElementKey, type WeatherState } from "./groups/weather";
 import type { SceneInputs } from "./buildScene";
-
-/** ベクタタイル内のレイヤー名。源泉が配る値をそのまま使う。 */
-export const ROAD_TILE_SOURCE_LAYER = regionTileConfig.road_layers.road_surface.source_layer;
 
 /** 乗り換えられる区間1本ぶんの入力。`index`は押されたときに呼び出し側が見分ける値。 */
 export interface SpliceStretchInput {
@@ -205,20 +197,8 @@ function pointTileUrls(): Record<PointTileLayer, readonly string[]> {
 
 export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
   const pointZoom = { minZoom: ROAD_TILE_MIN_ZOOM, maxZoom: ROAD_TILE_MAX_ZOOM };
-  // 道の区間の線のタイル。路面タイルは道の線の層と規制の層が同じソースで読む。
-  const roadTiles = {
-    urls: [roadTileUrl("road_surface", props.look.roadSurfaceFrame)],
-    sourceLayer: ROAD_TILE_SOURCE_LAYER,
-    minZoom: regionTileConfig.road_layers.road_surface.min_zoom,
-    maxZoom: ROAD_TILE_MAX_ZOOM,
-  };
-  const referenceTiles = {
-    urls: [roadTileUrl("regulation_reference")],
-    sourceLayer: regionTileConfig.road_layers.regulation_reference.source_layer,
-    minZoom: regionTileConfig.road_layers.regulation_reference.min_zoom,
-    maxZoom: ROAD_TILE_MAX_ZOOM,
-    attribution: regionTileConfig.regulation_reference.attribution,
-  };
+  // 道の区間の線のタイル。同じタイルを道の線の層と規制の層が同じソースで読む。
+  const roadTiles = roadTilesFrom(regionTileConfig.road_layers, props.look.roadSurfaceFrame);
   // 家族はどれも自分の役割の鍵だけを読むため、状態をそのまま渡す。
   const visible = props.look.layerVisibility;
   const hiddenKeys = props.look.hiddenLegendKeys;
@@ -230,7 +210,7 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
     },
     road: {
       layers: props.catalog.roadLayers,
-      tiles: roadTiles,
+      tiles: roadTiles[ROAD_LINE_TILE_LAYER],
       visible,
       hiddenKeys,
       avoidance: props.look.roadAvoidance,
@@ -239,7 +219,7 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       basemapRoadWidth: props.basemapRoadWidth,
     },
     regulation: {
-      tiles: { road_surface: roadTiles, regulation_reference: referenceTiles },
+      tiles: roadTiles,
       visible,
       hiddenKeys,
       roadWidth: props.basemapRoadWidth,
