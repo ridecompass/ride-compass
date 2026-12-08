@@ -13,7 +13,7 @@ export function Checkbox({ checked, onCheckedChange, ...props }: CheckboxProps) 
       checked={checked}
       onCheckedChange={(state) => onCheckedChange(state === true)}
       // p-0・min-h-0とsize-6は、docs/modules/frontend/frontend-design-system.mdの「`components/ui/`コンポーネント
-      // 自身の自己防衛」「タップ領域（44px）は、主要な導線だけが自前で持つ」。見た目の四角は24px四方の中に小さく描く。
+      // 自身の自己防衛」「押せる所の広さは、部品が自分で持つ」。見た目の四角は24px四方の中に小さく描く。
       className="group flex size-6 min-h-0 shrink-0 items-center justify-center border-0 bg-transparent p-0 disabled:opacity-40"
       {...props}
     >

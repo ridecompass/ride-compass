@@ -125,30 +125,79 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
   開くボタンには`aria-haspopup="dialog"`と、窓が開いている間`true`の`aria-expanded`を付ける（全状態の走査がこれで窓を辿る。
   [testing-e2e.md](../../../.claude/rules/testing-e2e.md)パターン4「走査する画面の状態は、画面から辿る」）。
 
-## 5-1. パネルの操作ボタンの形
+## 5-1. 押せる所とボタンの形
 
-- **パネル（ルート設定・ルート結果・編集面）の操作は、どの幅でもアイコンだけの形にそろえる**
-  （`Button`の`size="panelIcon"`）。名前は`aria-label`で渡し、長押し（PCはマウスを重ねる）で名前と使い方の文がツールチップに出る
-  （[ページ全体構成](page-composition.md)「長押しのツールチップ」。アイコンだけの部品に`title`を付けると、PCでブラウザの吹き出しと
-  二重に出るので付けない）。名前を並べると、操作が増える見出しの行（区間の乗り換えの見出しと4つの操作）が
-  パネルの幅に収まらないため。一覧の末尾のまとめての操作（「表示」と「難所を色で見る」の一覧の「すべて非表示」「絞り込みをすべて解除」等）・
-  時刻の送りの「現在」も同じ形にする。縦に積まないのは、下部シートの高さを取らないため（地図のチップは縦に積むが、パネルの操作は
-  シートの中で候補一覧と高さを取り合う）。消す・戻す・再試行のような小さな操作も同じ形にする——同じパネルに文字のボタンと
-  アイコンのボタンが混ざると、どれが同じ種類の操作かを形で読めない。パネルと同じ操作をパネルの外（常設ヘッダーの印の中の
-  再試行等）に置くときも同じ形にする。この形にしないのは、✕（閉じる・選択の解除。窓・シート・小窓・案内を閉じる✕は`Button`の`size="close"`）と、画面の値を名前に含む操作
-  （「「◯」に切り替える」）、窓の中の確かめるボタン（「保存」「消す」等）、メニューの項目、初回の案内の「はじめる」、
-  画面全体の失敗の「再試行」と、主役の2つ（「ルート生成」「このルートで走る」）だけ。主役の2つは、初見で最初と最後に押す操作で、
-  案内を閉じたあとにアイコンだけでは何をするボタンかが読めないため、アイコンに短い文字（「生成」「走る」）を添える
-  （`Button`の`size="panelLabeled"`に`Button/Button.tsx: ButtonLabel`を添える）。添えた文字は読み上げから隠し、名前は`aria-label`のまま持つので、長押しのツールチップも
-  ほかのアイコンと同じに出る。文字を付けるのはこの2つに限り、スマホのシートは見出しの文字を出さずに空いた幅へ置くので、
-  見出しの行の高さは増えない。置いた行が収まりきらない間（`hooks/useCramped.ts: useCramped`。中身を詰めない形で実際に測って決め、画面の幅の境目は持たない。境目にすると、名前や部品が変わるたびに見直すことになる）は、2つとも文字を隠してアイコンだけの形（`panelIcon`と同じ余白）に縮む。この決まりは`panelLabeled`と`ButtonLabel`だけが持つ。案内の文の印（下の`GuideText`）は、ボタンを説明する文なので行の中に置かず、いつも文字を添えた形で出す。PC のパネルの「ルート設定」は、スマホのシートの頭と同じ並び（タブ・候補数・「生成」）の行を見出しの下に置く。見出しの行の候補数の選び手（「8件▾」）は今の数を出す操作で、アイコンにせず数を文字で出す（上の「画面の値を名前に含む操作」と同じ扱い）。主役と並ぶので同じ`panelLabeled`の大きさにし、収まりきらない間は同じ決まりで余白を詰める（数の文字は隠さない）。タブの段は、アイコンに短い文字を添える。パネルの本文の中に置く文字のボタン（「＋ 経由地」「標準に戻す」等）は、見出しの行の主役より一段小さい`xs`にそろえる（狭い幅で、本文の1つのボタンだけが行の高さと余白を取らないように）。窓（ダイアログ）の中のボタンと、入力欄の横に並べて欄の高さにそろえるボタンは`sm`。
-- **常設ヘッダーの帯は値とアイコンだけにする**: 帯の入口（警報）と印（観測値を取れない等）は文字を出さず、
-  `Button`の`size="headerIcon"`（帯の文字1行に収まる大きさ）のアイコンにする。警報はいちばん重い段の色のアイコン1つで示し、
-  呼び名と件数は名前に出す。取れない理由のような長い文は、印の使い方の文（`data-usage`）に入れてツールチップで出す。
+画面は、公開のアプリの設計の目安（Apple Human Interface Guidelines・Material Design 3・WCAG 2.2）に合わせる。各項の根拠は
+節の末尾の「根拠」の表にある。新しく作る画面と作り直す画面はこの節に従う。今の画面にはこの節より前の形が残っている
+（下の「今の部品が持つ形」）。
+
+- **押せる所は44px四方以上**: 見た目は小さくてよく、押せる範囲を余白（padding・透明な広がり）で広げる。例外は文中のリンクと、
+  地図の上の印（ルートの点・スポット等）だけ。画面の全状態の走査（`frontend/e2e/scans.ts: scanLayout`）が今落とすのは、
+  WCAG 2.2 の達成基準 2.5.8 の下限の24px四方に満たない押す所。
+- **アイコンだけのボタンは、誰でも分かる記号に限る**: 閉じる（✕）・戻る・拡大縮小・現在地・その他（…）・共有。ほかの操作は
+  文字のボタンにし、文字の左にアイコンを添えてよい。アイコンの意味は、初めての人には伝わらない。
+- **長押しの説明に頼らない**: 名前と使い方は、画面に見えている文字で伝える。PC でマウスを重ねたときに出す説明は補いで、
+  そこにしか無いことを置かない（スマホに重ねる操作は無く、長押しで説明が出ることは知られていない）。
+- **目立つ青のボタン（`Button`の`primary`）は1画面に1つ**: ほかの操作との差は、大きさでなく見た目の強さ（塗り・枠・文字だけ）で付ける
+  （大きさの違うボタンが並ぶと乱れて見え、同じ大きさで並べれば1組の選択肢と読める）。消す操作は青にしない
+  （目立つボタンは、読まずに押されやすい）。
+- **ボタンの文字は短い動詞**: 「保存」「走る」のように言い切り、折り返さず、「…」で切らない。入らない幅では、文字を
+  縮めずに置き場（行・段）を変える。
+- **下のタブは画面の行き来にだけ使う**: 手順の段（設定する・作る・選ぶ）や、今の画面に効く操作には使わない。
+- **地図の上の板（下部シート）**: 上につまみを付け（引いて高さを変え、押すと段を送る）、止まる高さは小と中の2段にする。
+  下へ払うと小へ戻る。込み入った設定は板に詰めず、専用の画面に出す。地図に重ねる板は同時に1つ。
+- **文字の大きさ**: 板の本文は15px、補足（単位・注記）は12px以上。
+- **コントラスト**: 文字は背景と4.5:1以上（大きな文字は3:1）。アイコン・押せる部品の輪郭・地図の上に置く部品は、隣の色
+  （地図の上では地図の色）と3:1以上。ライトとダークの両方で満たす。
+- **色だけで伝えない**: 状態・区分は、色に加えて形・文字・模様でも示す（読み上げの側は「5-3」）。
+- **読み上げの名前は、見えている文字を含める**: 文字のボタンの`aria-label`は、見えている文字をそのまま含める
+  （音声で操作する人は、見えている文字を言って押す）。
+- **画面を小さく保つには、物を小さくせず、見せる物を減らす**: 押せる所と文字を縮めて詰めない。先に要るものだけを出し、
+  残りは開く・次の画面へ送る（段を踏んで見せる）。
+- **説明の文は2行まで**: 越えるなら言うことを減らすか、開いて読む形にする。
+- **スマホと PC は窓の幅で組み立てを分け、できること・中身の部品・語は共通にする**: 分けるのは並べ方（下部シートか横の
+  パネルか）だけで、URL は分けない（同じ URL を開けば、どちらの幅でも同じものが出る）。幅の境目は`globals.css`の
+  `--breakpoint-mobile`が持つ。
+
+### 根拠
+
+Material Design 3 のページは画面を描くのにスクリプトが要り、本文を機械で読めないので、同じ値を Google の Android の
+公式の文書（Material の部品の実装の文書）で確かめた。
+
+| 決まり | 根拠 |
+|---|---|
+| 押せる所は44px四方以上 | Apple [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)・[Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（押せる範囲は44×44pt以上。見た目の部品より広くてよい）／Material 3 [Icon buttons](https://m3.material.io/components/icon-buttons)（押せる範囲は48×48dp以上。Android の[Make apps more accessible](https://developer.android.com/guide/topics/ui/accessibility/apps)「Use large, simple controls」）／WCAG 2.2 [2.5.5](https://www.w3.org/TR/WCAG22/#target-size-enhanced)（AAA。44px）・[2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)（AA。24px。文中のリンクを例外にする） |
+| アイコンだけのボタンを限る・長押しに頼らない | Apple [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)（タブにも文字の名前を付ける）／Material 3 [Buttons](https://m3.material.io/components/buttons)・[Icon buttons](https://m3.material.io/components/icon-buttons) |
+| 目立つボタンは1つ・差は見た目の強さ・消す操作を青にしない | Apple [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)（目立つ形は最もありそうな操作に使い、数を少なく保つ。選ばせたいものは大きさでなく形で示す。消す操作に主の役割を与えない）／Material 3 [Buttons](https://m3.material.io/components/buttons) |
+| 下のタブは画面の行き来だけ | Apple [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)（操作を置かず、行き来に使う）／Material 3 [Navigation bar](https://m3.material.io/components/navigation-bar)（行き先は3〜5。[実装の文書](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomNavigation.md)） |
+| 板のつまみ・2段・払って戻る・板は1つ | Apple [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)（高さを変えられる板にはつまみを付ける。止まる高さは中と大。中の段で段を踏んで見せる）／Material 3 [Bottom sheets](https://m3.material.io/components/bottom-sheets)（つまみは押せる範囲48dpを取る。[実装の文書](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomSheet.md)）／Apple [Maps](https://developer.apple.com/design/human-interface-guidelines/maps) |
+| 文字の大きさ | 本アプリの値。Apple [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（iOS の本文の既定は17pt、最小は11pt）の間で、板に一覧が収まる大きさにした |
+| コントラスト・色だけで伝えない | WCAG 2.2 [1.4.3](https://www.w3.org/TR/WCAG22/#contrast-minimum)（文字4.5:1、大きな文字は3:1。大きな文字は18pt以上か太字の14pt以上）・[1.4.11](https://www.w3.org/TR/WCAG22/#non-text-contrast)（部品と図の要る部分は3:1）・[1.4.1](https://www.w3.org/TR/WCAG22/#use-of-color)／Apple [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（4.5:1。ライトとダークの両方）・[Maps](https://developer.apple.com/design/human-interface-guidelines/maps)（地図の上の部品と地図の色の差） |
+| 読み上げの名前に見えている文字 | WCAG 2.2 [2.5.3](https://www.w3.org/TR/WCAG22/#label-in-name) |
+| 見せる物を減らす・説明を短く | Apple [Layout](https://developer.apple.com/design/human-interface-guidelines/layout)（大事なものから並べる）・[Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（いくつもの段の手順は、1画面に1つの操作へ分ける） |
+| スマホと PC を窓の幅で分ける | Apple [Layout](https://developer.apple.com/design/human-interface-guidelines/layout)（窓の大きさの区分に合わせて組み立てを変える）／Material 3 [Breakpoints](https://m3.material.io/foundations/layout/applying-layout/window-size-classes)（縦のスマホはほぼ全部が600dp未満の区分に入る。Android の[Use window size classes](https://developer.android.com/develop/ui/compose/layouts/adaptive/use-window-size-classes)） |
+
+### 今の部品が持つ形
+
+上の決まりより前に作った形で、画面がこの節に合わせて作り直されるまで残る。
+
+- **パネルの操作はアイコンだけ**（`Button`の`size="panelIcon"`）。名前は`aria-label`で渡し、長押し（PC はマウスを重ねる）で名前と
+  使い方の文がツールチップに出る（[ページ全体構成](page-composition.md)「長押しのツールチップ」。アイコンだけの部品に`title`を付けると、
+  PC でブラウザの吹き出しと二重に出るので付けない）。主役の2つ（「ルート生成」「このルートで走る」）はアイコンに短い文字
+  （「生成」「走る」）を添える（`Button`の`size="panelLabeled"`に`Button/Button.tsx: ButtonLabel`）。添えた文字は読み上げから隠し、
+  名前は`aria-label`のまま持つ。置いた行が収まりきらない間（`hooks/useCramped.ts: useCramped`。中身を詰めない形で実際に測って決め、
+  画面の幅の境目は持たない）は、文字を隠してアイコンだけの形に縮む。見出しの行の候補数の選び手（「8件▾」）は今の数を文字で出し、
+  同じ大きさにそろえる。PC のパネルの「ルート設定」は、スマホのシートの頭と同じ並び（タブ・候補数・「生成」）の行を見出しの下に置く。
+  タブの段は、アイコンに短い文字を添える。
+- **パネルの本文の中に置く文字のボタン**（「＋ 経由地」「標準に戻す」等）は`xs`、窓（ダイアログ）の中のボタンと、入力欄の横に並べて
+  欄の高さにそろえるボタンは`sm`。窓・シート・小窓・案内を閉じる✕は`Button`の`size="close"`。✕は閉じる・選択の解除の印で、
+  保存したもの・履歴を消す印はごみ箱にする（「5」）。
+- **常設ヘッダーの帯の入口（警報）と印（観測値を取れない等）は文字を出さず**、`Button`の`size="headerIcon"`のアイコンにする。
+  呼び名と件数は名前に、長い理由は使い方の文（`data-usage`）に入れてツールチップで出す。
 - **案内の文（初回の案内・空の案内・使い方の説明・失敗の文等）でアイコンだけの操作を指すときは、文の中にそのボタンと同じ見た目の
-  アイコンを置く**。名前の文字では、画面のどのアイコンを押すのかが結びつかないため。文は`aria-label`の名前をかぎ括弧で書き
-  （例: 「ルート生成」を押すと…）、`GuideText`が知っている名前をアイコンに替える（文字を添えるボタン（「生成」）は、印にも同じ文字を添える）。名前は読み上げとツールチップに残る（音声で操作する人も
-  この名前で押す）。`GuideText`に無い名前（「ルート設定」等）は文字のまま出るので、新しい操作を案内で指すときは`GuideText`に足す。
+  アイコンを置く**。文は`aria-label`の名前をかぎ括弧で書き（例: 「ルート生成」を押すと…）、`GuideText`が知っている名前をアイコンに
+  替える（文字を添えるボタンは、印にも同じ文字を添える）。`GuideText`に無い名前は文字のまま出るので、新しい操作を案内で指すときは
+  `GuideText`に足す。
 - **置き場は効く範囲で決める**: 候補すべてに効く操作は見出しの行、候補1本に効く操作はその候補のタブの中。
 
 ## 5-2. レイアウトが動かないための決まり
@@ -245,22 +294,18 @@ styleでは`@media`が書けないための必然）・サードパーティ（M
 ボタンの見た目の規則も置かない——全ボタン共通の見た目を置くと、部品の側で打ち消し忘れたプロパティが
 そのまま素通しされる。キーボードのフォーカスの輪だけは、どの押せる要素にも同じものを出す。
 
-### タップ領域（44px）は、主要な導線だけが自前で持つ
+### 押せる所の広さは、部品が自分で持つ
 
 コンテナ配下の全`<button>`へ一律に`min-height`を掛けるようなブランケットルールは置かない。
 一律適用は、既に自前の意図したサイズを持つ部品（`Toggle`のチップ・`components/ui/Checkbox`
 等）を詳細度で潰す。
 
-**「本当にメインの導線」だけが個別に44pxを持つ**（例: モバイル下部タブ〔`app/RoutePanels.tsx`〕のように、
-画面の切り替えそのものを担う操作）。補助的な
-ボタン（一括操作リンク・情報アイコン・開発者向けボタン等）は44pxへ揃えず自然なサイズのまま
-にする。ただし**どの押す所も24px四方を下回らない**（WCAG 2.2 達成基準 2.5.8）。押す部品の土台
-（`Button`・`ToggleGroup`の選択肢の`min-h-6 min-w-6`、`Checkbox`の`size-6`、`Disclosure`の見出しの`min-h-6`）が持ち、
-見た目が小さい部品（(i)・チェックボックスの四角）は24pxの箱の中に小さく描く。土台の外で押す所を作るもの
-（シートの高さを変える帯・速度のスライダー・距離や時刻のルーラー）は自分のクラスで24px以上を持つ。
-画面の全状態の走査（`frontend/e2e/scans.ts: scanLayout`）が、24px四方に満たない押す所を落とす。**新しく「主要な導線」を追加する際は、globals.cssへブランケットルールを足すのでは
-なく、そのコンポーネント自身のクラス（Tailwindの`min-h-11`等。狭い幅だけなら`max-mobile:`）で
-明示すること**。
+押せる所の広さ（「5-1」の44px四方）は、押す部品の土台（`Button`・`ToggleGroup`の選択肢・`Checkbox`・`Disclosure`の見出し）と、
+土台の外で押す所を作るもの（シートの高さを変える帯・速度のスライダー・距離や時刻のルーラー）が、自分のクラス（Tailwindの`min-h-11`等。
+狭い幅だけなら`max-mobile:`）で持つ。見た目が小さい部品（(i)・チェックボックスの四角）は、押せる箱の中に小さく描く。
+今の土台が持つ下限は24px四方（`Button`・`ToggleGroup`の選択肢の`min-h-6 min-w-6`、`Checkbox`の`size-6`、`Disclosure`の見出しの`min-h-6`）で、
+画面の全状態の走査（`frontend/e2e/scans.ts: scanLayout`）がこれに満たない押す所を落とす。44pxを持つのは、今は画面の切り替えを担う
+モバイル下部タブ（`app/RoutePanels.tsx`）等。
 
 `globals.css`に置いてよいモバイル向けルールは、特定の要素カテゴリ全体に共通し、
 コンポーネント個別の意図が入り込む余地の無いものだけ（例: `.app-bottom-sheet`スコープの
