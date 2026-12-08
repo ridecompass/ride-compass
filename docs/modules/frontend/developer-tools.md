@@ -18,7 +18,7 @@
 | `features/admin/AdminPanels/RouteProfilesPanel.tsx` | 運営が配るひな形（難所と道路の設定の組。backend `/api/admin/route-profiles`）を足し・名前と説明と公開を直し・消す画面。設定は利用者の画面と同じ「難所」「道路」の部品で選び（部品はページが`features/admin/AdminPanels/RouteProfilesPanel.tsx: RouteProfilesPanel`へ渡す。管理の機能はルートの機能を読まない）、全体を手元で直してから「DBへ保存」で1回に送る。今の軸・道の段の行に無い名を指す全体はbackendが断り、その文を出す | `/admin`「ひな形」タブ |
 | `features/admin/AdminPanels/DbStatusPanel.tsx` | 本番DBの土台（取込のrunの失敗・行の有無・プランナの統計・放置されたトランザクション）を、ほかのパネルと同じ1行の形で見せる | `/admin`「データ保守」タブ |
 | `features/admin/AdminPanels/ReportCard.tsx`・`features/admin/AdminPanels/StatusRowList.tsx` | 「材料」「データ保守」の集計のカード（DB全体の走査を伴うので、開いたときには取らず「集計する」を押したときだけ取る。説明はⓘの奥）と、点検の行の一覧（名前の右に規模、開くと中身。手当ての要否を丸の色と読み上げの文の両方で持つ）。件数・時点の書き方（`features/admin/AdminPanels/ReportCard.tsx: formatCount`・`features/admin/AdminPanels/ReportCard.tsx: formatMoment`）も持つ | 上記のパネル |
-| `components/HeaderMenu/HeaderMenu.tsx` | 頭のアプリの名前と版・使い方の説明の入口（「使い方を見る」。[ページ全体構成](page-composition.md)「使い方の説明」）・初回の案内を出し直す入口（[ページ全体構成](page-composition.md)「初回の案内」）・走行ログのページ（下記「走りの記録」）へのリンク・走行の記録のコピー（下記「走行の計測」。記録があるときだけ）・デバッグログ表示と、区切りの下の地図を描き直す（[地図: 静的レイヤー](static-map-layers.md)「まとめて戻す操作」）を1個のメニューアイコンへ集約したRadix Popover。頭の版は動いている版（コミットの頭8文字）で、確かめ待ちの変更が本番に出たかを利用者が画面から見分けられるようにする | `app/HomeHeader.tsx`（`/`のヘッダー） |
+| `components/HeaderMenu/HeaderMenu.tsx` | 頭のアプリの名前と版・使い方の説明の入口（「使い方を見る」。[ページ全体構成](page-composition.md)「使い方の説明」）・初回の案内を出し直す入口（[ページ全体構成](page-composition.md)「初回の案内」）・走行ログのページ（下記「走りの記録」。ログアウトと記録をやめるもここにあるので、項目の名は「走行ログとアカウント」）と利用規約・プライバシーポリシーへのリンク（同意した人がそれらへ戻る道はここだけ）・走行の記録のコピー（下記「走行の計測」。記録があるときだけ）・デバッグログ表示と、区切りの下の地図を描き直す（[地図: 静的レイヤー](static-map-layers.md)「まとめて戻す操作」）を1個のメニューアイコンへ集約したRadix Popover。頭の版は動いている版（コミットの頭8文字）で、確かめ待ちの変更が本番に出たかを利用者が画面から見分けられるようにする | `app/HomeHeader.tsx`（`/`のヘッダー） |
 | `features/admin/DebugPanel/DebugPanel.tsx` | デバッグログ表示のON/OFFトグル | `/admin`「開発者」タブ |
 | `components/DebugConsole/DebugConsole.tsx` | 地図イベント・外部API呼び出しの詳細ログを時系列表示するフローティングパネル。**表示中の行をそのままの形でコピーできる**（絞り込みを無視して全件にすると、絞って見つけた数行を渡したいときに関係ない行まで混ざる） | `app/HomeHeader.tsx`（`/`のヘッダーの下）、`HeaderMenu.tsx: HeaderMenu`から開閉 |
 | `features/admin/SystemStatusPanel/SystemStatusPanel.tsx` | backend `/api/debug/stats`の集計・フロントバージョン・予報（MSM）の同期鮮度を表示するフローティングパネル | `/admin`「開発者」タブ |
@@ -42,9 +42,9 @@
 | `features/ride/useRideKeep.ts` | 案内を終えた走りを、聞かずに送る（送っていない走りがあるときだけ）。送っている・送れた・送れなかったを結果のカードへ渡す（下記「走りの記録」） | 案内を終えたとき（`useRideMode.ts`の終えたときの知らせを`app/page.tsx`が渡す） |
 | `features/ride/RideKeepCard/RideKeepCard.tsx` | 送った結果の地図の上のカード（残している・残した〔走行ログを「見る」〕・残せなかった） | `app/HomeMapPane.tsx`が、走行モードでない間に初回の案内と同じ所へ出す |
 | `components/GoogleSignInButton/GoogleSignInButton.tsx` | Google Identity Services の公式のログインのボタン（スクリプトを1回だけ読み、初期化を1回だけ呼ぶ） | 最初の画面（`features/account/AccountGate/AccountGate.tsx`）と走行ログ（`features/ride/RideLog/RideLog.tsx`） |
-| `app/ride-log/page.tsx`・`app/ride-log/RideLogWithMap.tsx`・`features/ride/RideLog/RideLog.tsx` | 走行ログのページ（下記「走りの記録」）: ログインした人の走りの一覧（始めた日時・距離・かかった時間）と、押した1件の走った線の地図と消す操作、記録をやめる・ログアウト。ログインしていなければ Google のログインのボタンを出す（地図の画面を通らずに直に開いたとき）。地図は機能をまたぐので、ページが走行ログの部品へ地図を描く関数を渡す | ヘッダーのメニュー（`components/HeaderMenu/HeaderMenu.tsx`）の「走行ログ」と、残したときのカードの「見る」が開く |
+| `app/ride-log/page.tsx`・`app/ride-log/RideLogWithMap.tsx`・`features/ride/RideLog/RideLog.tsx` | 走行ログのページ（下記「走りの記録」）: ログインした人の走りの一覧（始めた日時・距離・かかった時間）と、押した1件の走った線の地図と消す操作、記録をやめる・ログアウト。ログインしていなければ Google のログインのボタンを出す（地図の画面を通らずに直に開いたとき）。地図は機能をまたぐので、ページが走行ログの部品へ地図を描く関数を渡す | ヘッダーのメニュー（`components/HeaderMenu/HeaderMenu.tsx`）の「走行ログとアカウント」と、残したときのカードの「見る」が開く |
 | `features/map/RideTrackMap/RideTrackMap.tsx`・`features/map/scene/groups/rideTrack.ts` | 走行ログで1件の走った線を描く地図（線の範囲へ寄せる）と、その場面の群（休むごとに分かれた線を、つながずに予定の線と違う色で描く） | `app/ride-log/RideLogWithMap.tsx` |
-| `app/terms/page.tsx`・`app/privacy/page.tsx`・`components/LegalPage/LegalPage.tsx` | 利用規約とプライバシーポリシーのページと、その骨組み・運営者と問い合わせの節 | ログインしなくても開ける。最初の画面・同意のカードと規約のページどうしがリンクする |
+| `app/terms/page.tsx`・`app/privacy/page.tsx`・`components/LegalPage/LegalPage.tsx` | 利用規約とプライバシーポリシーのページと、その骨組み・運営者と問い合わせの節 | ログインしなくても開ける。最初の画面・同意のカード・ヘッダーのメニューと規約のページどうしがリンクする |
 | `components/AppPage/AppPage.tsx` | 地図の画面の外に開くページ（規約のページ・走行ログ）の骨組み: トップへ戻るリンクと見出し | `components/LegalPage/LegalPage.tsx`・`app/ride-log/page.tsx` |
 | `app/api/version/route.ts`・`services/versionApi.ts` | フロントエンドの動いている版（コミット・起動時刻）を返すNext.js route handlerと、それを読む口（`SystemStatusPanel`と`HeaderMenu`の頭の版が読む） | |
 
@@ -77,7 +77,7 @@ app/admin/page.tsx（独立URL、Basic認証保護下）
   └─ タブ「開発者」　　: DebugPanel + BackendStatus + SystemStatusPanel + BackendLogsPanel
 
 app/page.tsx（メインページ、地図を持つ、認証なし）
-  └─ header: HeaderMenu（頭のアプリの名前と版・使い方を見る・初回の案内・デバッグログ表示・地図を描き直す）
+  └─ header: HeaderMenu（頭のアプリの名前と版・使い方を見る・初回の案内・走行ログとアカウント・利用規約・プライバシーポリシー・デバッグログ表示・地図を描き直す）
        └─ DebugConsole（debugEnabled時のみHeaderMenuに項目表示、開閉はheader直下で管理）
 ```
 
@@ -146,7 +146,7 @@ Chrome にだけある口で、無い端末ではその項目を null・0 のま
 - 位置ごとに書き直す走りの見出しは小さく保ち、ルートの線・生成の条件・予報は別の鍵に、変わったときだけ書く。
 - 画面のエラーの境目の「端末に保存した値を消して再試行」は、走りの記録（鍵の頭`lib/rideTrackStore.ts: RIDE_TRACK_KEY_PREFIX`）を消さない。
   記録の読みは、読めない値を無いものとして扱って画面を落とさず、送るまでほかに写しが無いため。
-- 残した走りは、ヘッダーのメニューの「走行ログ」から開く走行ログのページで見返し、1件ずつ消せる（消すと戻せないので、確かめてから消す）。
+- 残した走りは、ヘッダーのメニューの「走行ログとアカウント」から開く走行ログのページで見返し、1件ずつ消せる（消すと戻せないので、確かめてから消す）。
   同意をやめる（記録をやめる）のもこのページで、やめても残した走りは消えず、地図の画面を開くと最初の画面に戻って同意を聞き直す。
 - 受けた走りは backend が GPX にして表に残す（[横断的なインフラ](../backend/cross-cutting-infrastructure.md)の`ride_tracks`の行）。
 
