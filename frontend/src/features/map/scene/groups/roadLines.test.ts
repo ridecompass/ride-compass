@@ -125,7 +125,7 @@ describe("道路タブの段", () => {
     return theme === "dark" ? level.color_on_dark : level.color;
   };
 
-  it("道路タブの段（選んでいなければ既定）のうち後ろの段の色で、地の明るさに合わせて塗り、選べない行（法律で通れない道。縞が示す）とどの行にも当たらない道（色の無い段）は描かず、見ていなければ線を出さない", () => {
+  it("道路タブの段（選んでいなければ既定）のうち後ろの段の色で、地の明るさに合わせて塗り、選べない行（いつも通れない道。縞が示す）とどの行にも当たらない道（色の無い段）は描かず、見ていなければ線を出さない", () => {
     const chosen = { "surface.gravel": "prefer", "surface.dirt": "exclude", "fixed.closed": "pass" } as const;
     for (const theme of ["light", "dark"] as const) {
       const [prefer, avoid, exclude] = (["prefer", "avoid", "exclude"] as const).map((key) => colorOf(key, theme));
