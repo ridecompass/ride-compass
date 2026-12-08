@@ -105,8 +105,6 @@ class RegulationSpec:
     directed: bool
     #: 取り込んで写す配布の形。ほかの形の規制は取り込まない。
     shapes: frozenset[RegulationShape]
-    #: 地図の法の決まりの層に、最初から出すか（利用者は凡例で切り替える）。
-    initially_shown: bool = True
 
     def __post_init__(self) -> None:
         if self.place is not RegulationPlace.EDGE and not self.directed:
@@ -135,7 +133,7 @@ REGULATION_SPECS: dict[RegulationKind, RegulationSpec] = {
         "踏切の車両通行禁止", {}, RegulationPlace.EDGE, directed=False, shapes=frozenset({RegulationShape.POINT, *_LINE_AREA})),
     RegulationKind.SLOW_PLACE: RegulationSpec("徐行場所", {}, RegulationPlace.EDGE, directed=False, shapes=_LINE_AREA),
     RegulationKind.TURN_PROHIBITION: RegulationSpec(
-        "指定方向外進行禁止", {}, RegulationPlace.TURN, directed=True, shapes=frozenset({RegulationShape.POINT}), initially_shown=False),
+        "指定方向外進行禁止", {}, RegulationPlace.TURN, directed=True, shapes=frozenset({RegulationShape.POINT})),
     RegulationKind.STOP: RegulationSpec(
         "一時停止", {}, RegulationPlace.EDGE_END, directed=True, shapes=frozenset({RegulationShape.POINT})),
 }

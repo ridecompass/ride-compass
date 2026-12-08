@@ -1,12 +1,12 @@
 """`infrastructure/road_network_store.py`と`infrastructure/road_network_assembly.py`——取込範囲全体の道路網をDBから組み、
 ディスクの置き場へ置き、読む。
 
-入口は`ensure_current`（DBから組んで置く）・`build_pending`と`publish`（派生の作り直しが置く2段）・`write_pending`・`save`・
+入口は`ensure_current`（DBから組んで置く）・`build_pending`と`publish`（派生の作り直しが置く2段）・
 `current`（読む）・`prune_other_shapes`（起動後の片付け）。置き場（`ROOT`）はテストごとの一時ディレクトリ（`backend/tests/conftest.py: road_network_root`）。
 
 DBから組むテストは、道とノードを取込の入口から入れ、派生の作り直し（`batch/derive_cli.py: run`）で区間と材料まで
 作ってから組む（本番で作れる行だけを使う。.claude/rules/testing-backend.md パターン8）。置き場を読み書きするテストは、
-形だけを持つ小さな`RoadNetwork`を組んで渡す。
+形だけを持つ小さな`RoadNetwork`を組み、派生の作り直しと同じ2段で置く（`tests/road_network_fixture.py: place_road_network`）。
 
 ここで見ないもの:
 - 区間の切り方・通行方向・信号の導出（派生の段） → `test_derive_topology.py`・`test_resolve_direction.py`・
@@ -46,7 +46,7 @@ from app.infrastructure import road_network_assembly, road_network_store
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from tests.conftest import on_test_db, postgis_database_url, raw_connection
 from tests.source_ingest import abr_prefecture_record, ingest_records, jartic_regulation, point_record, way_record, zigzag_point
-from tests.road_network_fixture import MemoryColumns, road_network
+from tests.road_network_fixture import MemoryColumns, pending_road_network, place_road_network, road_network
 
 @pytest.fixture(autouse=True)
 def store(road_network_root):
@@ -88,8 +88,8 @@ def _place(store, name: str, size: int = 0) -> None:
     (store / name / "a.npy").write_bytes(b"\0" * size)
 
 
-def test_a_published_network_reads_back_as_it_was_built():
-    road_network_store.publish(road_network_store.write_pending(_network(revision=4)))
+async def test_a_published_network_reads_back_as_it_was_built():
+    await place_road_network(_network(revision=4))
 
     network = road_network_store.current()
 
@@ -98,20 +98,20 @@ def test_a_published_network_reads_back_as_it_was_built():
     assert isinstance(network.distance_m, np.memmap)
 
 
-def test_a_network_being_written_is_not_read_until_it_is_published(store):
-    road_network_store.publish(road_network_store.write_pending(_network(revision=3)))
-    pending = road_network_store.write_pending(_network(revision=4))
+async def test_a_network_being_written_is_not_read_until_it_is_published(store):
+    await place_road_network(_network(revision=3))
+    pending = await pending_road_network(_network(revision=4))
 
     assert road_network_store.current().revision == 3
     road_network_store.publish(pending)
     assert road_network_store.current().revision == 4
 
 
-def test_publishing_removes_the_older_revisions_of_the_same_shape(store):
+async def test_publishing_removes_the_older_revisions_of_the_same_shape(store):
     """古い世代を消さないと、作り直しのたびに道路網1つぶんのディスクが残り続ける。古い世代を読まずに公開する——このプロセスが
     メモリマップで開いた置き場は、Windowsの開発機では消せない（本番のLinuxでは、読む側が開いたままでも消える）。"""
-    road_network_store.publish(road_network_store.write_pending(_network(revision=3)))
-    road_network_store.publish(road_network_store.write_pending(_network(revision=4)))
+    await place_road_network(_network(revision=3))
+    await place_road_network(_network(revision=4))
 
     assert [path.name for path in store.iterdir()] == [road_network_store.directory_name(4)]
 
@@ -120,24 +120,24 @@ def _disk_full(*args, **kwargs):
     raise OSError(28, "No space left on device")
 
 
-def test_a_network_that_fails_while_being_placed_leaves_nothing_behind(store, monkeypatch):
+async def test_a_network_that_fails_while_being_placed_leaves_nothing_behind(store, monkeypatch):
     """置く途中で落ちると、呼び手は書きかけのディレクトリを受け取れず消せない。書きかけは名前の形に合わず、
     片付け（`prune`・`prune_other_shapes`）にも拾われないので、残せば道路網1つぶんのディスクを持ち続ける。"""
-    road_network_store.publish(road_network_store.write_pending(_network(revision=3)))
+    await place_road_network(_network(revision=3))
     monkeypatch.setattr(os, "fsync", _disk_full)  # 溜めた書き込みが入りきらないと、書き戻しで落ちる
 
     with pytest.raises(OSError):
-        road_network_store.write_pending(_network(revision=4))
+        await pending_road_network(_network(revision=4))
 
     assert [path.name for path in store.iterdir()] == [road_network_store.directory_name(3)]
 
 
-def test_the_newest_revision_of_the_current_shape_is_read(store):
+async def test_the_newest_revision_of_the_current_shape_is_read(store):
     """付け替えたあと古い世代を消す前に落ちた置き場が残っていても、最も新しい世代を読む。
     世代が読めなかったDBで作ったもの（None）は、世代のあるものより古い。"""
     store.mkdir()
     for revision in (2, None, 1):
-        road_network_store.write_pending(_network(revision)).rename(store / road_network_store.directory_name(revision))
+        (await pending_road_network(_network(revision))).rename(store / road_network_store.directory_name(revision))
     _place(store, _other_shape(9))
     (store / "not-a-network").mkdir()
     (store / f"{road_network_store.NETWORK_SHAPE}-r99").write_text("ディレクトリではない")
@@ -145,18 +145,18 @@ def test_the_newest_revision_of_the_current_shape_is_read(store):
     assert road_network_store.current().revision == 2
 
 
-def test_a_newer_revision_placed_by_the_batch_is_read_on_the_next_call():
-    road_network_store.save(_network(revision=2))
+async def test_a_newer_revision_placed_by_the_batch_is_read_on_the_next_call():
+    await place_road_network(_network(revision=2))
     first = road_network_store.current()
     assert road_network_store.current() is first
 
-    road_network_store.save(_network(revision=3, east_lon=139.002))
+    await place_road_network(_network(revision=3, east_lon=139.002))
 
     assert road_network_store.current().revision == 3
 
 
-def test_cleaning_up_after_start_removes_only_networks_of_other_shapes(store):
-    road_network_store.save(_network(revision=2))
+async def test_cleaning_up_after_start_removes_only_networks_of_other_shapes(store):
+    await place_road_network(_network(revision=2))
     _place(store, _other_shape(1), size=10)
     _place(store, _other_shape(2), size=5)
     (store / "not-a-network").mkdir()

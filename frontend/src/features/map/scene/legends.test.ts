@@ -217,18 +217,5 @@ describe.each(REGULATION_LAYERS.map((layer, index) => [layer.id, layer, regulati
       expect(others.length).toBeGreaterThan(0);
       for (const properties of others) expect(drawn([key], properties), JSON.stringify(properties)).toBe(true);
     });
-
-    // 宣言が地図に最初は出さないとした種類（精度の低い規制）の印は、利用者が凡例で出すまで描かれない。
-    it("最初は、宣言が地図に出さないとした種類の地物だけを描かない", () => {
-      const hidden = initiallyHiddenLegendKeys([])[layer.id] ?? [];
-      for (const entry of axis.entries) {
-        const shown = layer.kinds[entry.key]?.initiallyShown ?? true;
-        for (const properties of samplesOf(entry.key)) expect(drawn(hidden, properties), entry.key).toBe(shown);
-      }
-    });
   },
 );
-
-it("規制を描く層のどれかが、最初は地図に出さない種類を持つ", () => {
-  expect(REGULATION_LAYERS.some((layer) => Object.values(layer.kinds).some((kind) => !kind.initiallyShown))).toBe(true);
-});

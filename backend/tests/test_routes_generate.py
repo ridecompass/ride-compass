@@ -25,6 +25,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import pytest_asyncio
 
 from app.api import dependencies
 from app.services.generation_slots import GenerationSlots
@@ -86,12 +87,9 @@ class World:
     def __init__(self, root: Path):
         self._root = root
         self.weather = Weather()
-        self.serve(grid_network())
 
-    def serve(self, network: RoadNetwork | None) -> None:
-        if network is not None:
-            self.network = network
-        serve_road_network(self._root, network)
+    async def serve(self, network: RoadNetwork | None) -> None:
+        await serve_road_network(self._root, network)
 
 
 class GatedWeather(Weather):
@@ -106,10 +104,11 @@ class GatedWeather(Weather):
         return await super().get_weather_forecast_lattice(bbox)
 
 
-@pytest.fixture
-def world(override_dependency, road_network_root):
+@pytest_asyncio.fixture
+async def world(override_dependency, road_network_root):
     """格子の道路網と天気の代役。"""
     world = World(road_network_root)
+    await world.serve(grid_network())
 
     @asynccontextmanager
     async def open_setup(requested, network):
@@ -184,7 +183,7 @@ async def test_a_loop_is_generated_when_neither_destination_nor_waypoints_are_gi
 
 async def test_the_candidates_carry_the_revision_of_the_road_network_they_were_searched_on(client, world):
     """候補には、生成が切り出した道路網の世代が付く（区間の鍵がどの版の道路網のものかを、後から照らすときに分ける）。"""
-    world.serve(grid_network())
+    await world.serve(grid_network())
 
     routes = (await _generate(client))["result"]["routes"]
 
@@ -256,7 +255,7 @@ async def test_a_spliced_route_with_a_road_the_network_does_not_have_says_why(cl
 async def test_a_distance_with_placed_points_is_the_length_of_the_whole_route(client, world):
     """経由地を置いても、距離は全長の目標として効く（夕食と銭湯に寄って30kmの周回）。
     探索は置いた点の近くに限らず、全長の目標に足りる広さで探す。"""
-    world.serve(LATTICE)
+    await world.serve(LATTICE)
     tolerance_ratio = TUNING["search.distance_tolerance_ratio"]
     origin, waypoint, target = (1, 1), (1, 2), 12.0
 
@@ -323,7 +322,7 @@ async def test_the_strength_and_the_multipliers_weigh_the_cost_of_the_roads(clie
     """南の道（南西→南東の最短2km）だけが避けたい材料を持つ。代償を数えるなら北へ回る道（4km）を選び、数えなければ南の道を選ぶ。
     候補は代償の最も小さい1本（と、それと違えば最速の1本）。"""
     bad = {100, 101}
-    world.serve(grid_network(bad_ways=bad))
+    await world.serve(grid_network(bad_ways=bad))
 
     routes = (await _generate(
         client, destination=_point(SOUTH_EAST), distance_km=None, max_routes=1, cost_preference=cost_preference,
@@ -335,7 +334,7 @@ async def test_the_strength_and_the_multipliers_weigh_the_cost_of_the_roads(clie
 async def test_a_disabled_axis_appears_nowhere_in_the_routes(client, world, bad_axis):
     """無効にした軸（道のストレスの軸と停止）は、候補の内訳・区間の内訳と1kmあたり・事実のどこにも出ない。停止を無効にすると、
     曲がる所の漕ぎ出しも数えないので、内訳の和は費用に合ったまま。"""
-    world.serve(grid_network(bad_ways={100, 101}, stop_density_of={101: 3.0}))
+    await world.serve(grid_network(bad_ways={100, 101}, stop_density_of={101: 3.0}))
     disabled = {BAD_AXIS, "stopping"}
 
     routes = (await _generate(
@@ -366,7 +365,7 @@ async def test_the_departure_time_is_read_in_japan_time(client, sent, applied):
 
 
 async def test_a_destination_moved_to_the_nearest_reachable_road_is_echoed(client, world):
-    world.serve(grid_network(island=True))
+    await world.serve(grid_network(island=True))
 
     conditions = (await _generate(
         client, **_point(SOUTH_WEST), destination=_point(91), distance_km=None,
@@ -378,7 +377,7 @@ async def test_a_destination_moved_to_the_nearest_reachable_road_is_echoed(clien
 
 async def test_a_spliced_route_to_a_destination_moved_to_the_nearest_reachable_road_echoes_the_move(client, world):
     """乗り換えでも寄せ直した終点を返す——返さないと、画面の目的地のピンが経路の終わりから離れたままになる。"""
-    world.serve(grid_network(island=True))
+    await world.serve(grid_network(island=True))
     body = {**_point(SOUTH_WEST), "destination": _point(91), "distance_km": None}
     (route, *_) = (await _generate(client, **body, max_routes=1))["result"]["routes"]
 
@@ -446,7 +445,7 @@ async def test_a_poll_that_may_wait_returns_when_the_job_finishes_or_at_the_limi
 
 async def test_a_failed_job_says_so_without_leaking_its_internals(client, world):
     """例外の中身（接続先・SQL）はログだけに残す。失敗しても同時実行の枠は返る（上限より多く続けて投げても受け付ける）。"""
-    world.serve(None)
+    await world.serve(None)
 
     statuses = [await _generate(client) for _ in range(settings.generate_max_concurrent + 1)]
 

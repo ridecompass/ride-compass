@@ -46,12 +46,12 @@ class FakeCoverageQuery:
         return self._counts
 
 
-def test_coverage_returns_the_report_of_counted_and_excluded_materials(admin_credentials, override, road_network_root):
+async def test_coverage_returns_the_report_of_counted_and_excluded_materials(admin_credentials, override, road_network_root):
     counted, excluded = next(iter(MATERIAL_COVERAGE_SPECS)), next(iter(MATERIAL_COVERAGE_EXCLUSIONS))
     missing = dict.fromkeys(MATERIAL_COVERAGE_SPECS, 0) | {counted: 1}
     counts = MaterialCoverageCounts(way_total=4, edge_total=4, network_edge_total=4, missing_by_material=missing)
     override(get_material_coverage_service, MaterialCoverageService(FakeCoverageQuery(counts)))
-    serve_road_network(road_network_root, grid_network())
+    await serve_road_network(road_network_root, grid_network())
 
     response = client.get("/api/admin/material-catalog/coverage", headers=AUTH_HEADERS)
 

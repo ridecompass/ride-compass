@@ -87,7 +87,7 @@ async def test_the_report_counts_missing_values_per_population(road_graph_sessio
         for way_id, nodes, tags in ((1, [10, 11], {"surface": "asphalt"}), (2, [11, 12], {}), (3, [12, 10], {}))])
     async with raw_connection() as conn:
         await derive_topology.derive(conn, road_classes=EMPTY_ROAD_CLASSES)
-    serve_road_network(road_network_root, road_network(
+    await serve_road_network(road_network_root, road_network(
         {1: (35.0, 139.0), 2: (35.0, 139.001), 3: (35.0, 139.002)},
         {(1, 0): (1, 2), (1, 1): (2, 3), (2, 0): (1, 2), (3, 0): (2, 3)}, elevation_of={(1, 0): (0.0, 1.0)},
         numeric={material_id: lambda rows: np.full(len(rows.way), np.nan) for material_id, spec in MATERIAL_COVERAGE_SPECS.items()

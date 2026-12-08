@@ -64,8 +64,7 @@ export function regulationLegendAxes(): SceneLegendAxis[] {
 }
 
 /** 最初に凡例で隠しておく行。区分の外の道を隠す層（`hide_missing_rows`）の、値の無い道の行（データなしを分ける層では
- * データなし、分けない層では該当なし）と、源泉が最初は隠すとした天気の要素の行（チップidの軸の、名前付きソースの行）と、
- * 宣言が地図に最初は出さないとした規制の種類の行。 */
+ * データなし、分けない層では該当なし）と、源泉が最初は隠すとした天気の要素の行（チップidの軸の、名前付きソースの行）。 */
 export function initiallyHiddenLegendKeys(
   layers: readonly RoadMapLayerView[],
 ): Readonly<Record<string, readonly string[]>> {
@@ -79,10 +78,6 @@ export function initiallyHiddenLegendKeys(
       .filter((layer) => layer.hide_missing_rows)
       .map((layer) => [layer.id, [layer.has_no_data ? NO_DATA_LEGEND_BAND.key : ROAD_OTHER_KEY]]),
     ...[...weatherSources].map(([group, sources]) => [group, [...sources]]),
-    ...REGULATION_LAYERS.map((layer) => [
-      layer.id,
-      Object.entries(layer.kinds).flatMap(([key, kind]) => (kind.initiallyShown ? [] : [key])),
-    ]),
   ]);
 }
 

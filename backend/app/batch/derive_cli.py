@@ -45,6 +45,7 @@ import shutil
 import time
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from types import ModuleType
 from typing import TypeVar
@@ -72,7 +73,8 @@ from app.batch.common import (
 )
 from app.infrastructure.road_class_repository import read_road_classes
 from app.infrastructure.tuning_overrides import load_tuning_values
-from app.infrastructure import derived_data_meta, derived_database_export, region_tile_cache, road_network_store
+from app.infrastructure import (
+    derived_data_meta, derived_database_export, region_tile_cache, road_network_assembly, road_network_store)
 from app.domain.road_classes import RoadClassDefinitions
 from app.domain.stop_place import CONTACT_MERGE_GROUPS
 from app.domain.tuning import (
@@ -289,7 +291,8 @@ async def _build_road_network(database_url: str, revision: int) -> Path:
     started = time.perf_counter()
     async with batch_session_factory(database_url, schema=_WORK_SCHEMA) as session_factory:
         async with session_factory() as session:
-            pending = await road_network_store.build_pending(RoadGraphRepository(session), revision)
+            pending = await road_network_store.build_pending(
+                revision, partial(road_network_assembly.build, RoadGraphRepository(session), revision))
     logger.info("道路網の配列を作った / %s", format_duration(time.perf_counter() - started))
     return pending
 

@@ -183,7 +183,7 @@ async def test_each_axis_lens_paints_its_own_penalty_seconds_per_km_and_the_tota
         client, cost_axes, road_network_root):
     """軸ごとのレンズはその軸の分だけの1kmあたりの代償の秒、総合はその和。平らな道は体力の代償が0なので、道のストレスの秒だけ。
     登りは辿る向きでだけ登坂の秒がかかる。"""
-    serve_road_network(road_network_root, road_network(
+    await serve_road_network(road_network_root, road_network(
         WAYS, COORDINATES, bad_ways=(FLAT_ROUGH_WAY,), gradient_of={CLIMBING_WAY: 6.0}))
 
     total = await _lens(client, "total")
@@ -206,7 +206,7 @@ async def test_the_route_and_the_map_lens_count_the_same_seconds_on_the_same_roa
     来た道と曲がる向きで決まる曲がる所の漕ぎ出しを停止の軸の秒に含め、ほかの軸は区間の和のまま、和は費用に合う。"""
     network = road_network(WAYS, COORDINATES, bad_ways=(FLAT_ROUGH_WAY,), gradient_of={CLIMBING_WAY: 6.0},
                            stop_density_of={STOPPING_WAY: 3.0})
-    candidates = (await generator_for(road_network_root, network).generate_via_waypoints(
+    candidates = (await (await generator_for(road_network_root, network)).generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=datetime(2026, 5, 1, 9, tzinfo=JST))).candidates
     # 格子はタイルの端をまたぐので、格子のノードを含むタイルを全部取って重ねる（またぐ道は両方のタイルに同じ値で載る）。
     tiles = {tuple(int(v) for v in tile_position(lon, lat, Z)) for lat, lon in COORDINATES.values()}
@@ -242,7 +242,7 @@ async def test_the_map_paints_a_climb_alike_at_any_hour_and_the_total_in_the_air
     同じ時刻の予報の空気で解き、暑い日のルートが坂の道を登る区間の秒の和は、暑い日の総合のレンズの値に道の長さを掛けたものと同じ
     （違えば、ルートの線と周りの道が総合で違う色になる）。"""
     network = road_network(WAYS, COORDINATES, gradient_of={CLIMBING_WAY: 6.0})
-    candidates = (await generator_for(road_network_root, network, HOT).generate_via_waypoints(
+    candidates = (await (await generator_for(road_network_root, network, HOT)).generate_via_waypoints(
         at(NODE_OF[0, 1]), [], destination=at(CENTER), max_routes=3, start_time=datetime(2026, 5, 1, 9, tzinfo=JST))).candidates
     standard = {lens_id: (await _lens(client, lens_id))[_key(CLIMBING_WAY)][LENS_ALONG_LEAF] for lens_id in ("ascent", "total")}
     override_dependency(dependencies.get_lens_service, lambda: _lens_service(Weather(HOT)))
@@ -270,7 +270,7 @@ async def test_the_route_and_the_map_lens_lower_the_forecast_wind_to_the_rider_b
     network = road_network(WAYS, COORDINATES, landcover_of={
         way: cover("trees_percent" if way == CLIMBING_WAY else "water_percent") for way in WAYS})
     departure = datetime.now(JST).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
-    candidates = (await generator_for(road_network_root, network, NORTH_WIND).generate_via_waypoints(
+    candidates = (await (await generator_for(road_network_root, network, NORTH_WIND)).generate_via_waypoints(
         at(NODE_OF[0, 1]), [], destination=at(CENTER), max_routes=3, start_time=departure)).candidates
     time_frames = TimeFrameService(Weather(NORTH_WIND), new_frame_cache())
     service = LensService(Weather(NORTH_WIND), new_response_cache(), time_frames)
@@ -289,7 +289,7 @@ async def test_the_route_and_the_map_lens_lower_the_forecast_wind_to_the_rider_b
 async def test_the_lens_paints_with_the_users_strength_and_multipliers_like_the_route(client, cost_axes, road_network_root):
     """レンズはルート生成と同じ利用者の値で塗る（ルートの線と周りの道が同じ段で同じ量になる）。つまみ×2は代償を2倍にし、
     無効の軸は総合から外れ、その軸のレンズは無い（404）。"""
-    serve_road_network(road_network_root, road_network(
+    await serve_road_network(road_network_root, road_network(
         WAYS, COORDINATES, bad_ways=(FLAT_ROUGH_WAY,), gradient_of={CLIMBING_WAY: 6.0}))
 
     standard = await _lens(client, "total")
@@ -320,7 +320,7 @@ async def test_an_axis_with_a_scale_paints_bands_cut_by_its_fact_from_green_to_r
     }}))
     catalog = (await client.get("/api/cost-axes")).json()
     lens = {axis["axis_id"]: axis["lens"] for axis in catalog["axes"]}
-    serve_road_network(road_network_root, road_network(
+    await serve_road_network(road_network_root, road_network(
         WAYS, COORDINATES, gradient_of={CLIMBING_WAY: 1.0}, stop_density_of={STOPPING_WAY: 1.0}))
 
     ascent = await _lens(client, "ascent")
@@ -342,7 +342,7 @@ def _kickoffs_per_stop() -> float:
 async def test_a_value_on_a_part_of_a_road_is_painted_on_that_part_alone_at_any_zoom(z, cost_axes, road_network_root):
     """道の一部の区間だけが避けたい道なら、どのズームでもその区間だけをその値で塗り、ほかの区間へ薄めない（道1本にまとめると、
     区間の長さで均した値で道全体を塗る）。値の同じ続いた区間は1本につなぐ。"""
-    serve_road_network(road_network_root, _partly_rough_network())
+    await serve_road_network(road_network_root, _partly_rough_network())
     x, y = (int(v) for v in tile_position(*_middle_of_rough_segment(), z))
 
     body = await _lens_service(Weather()).lens_tile("rough", z, x, y, None, None, ASSUMED_SPEED_KMH, CostPreference(),
@@ -368,7 +368,7 @@ async def test_the_pressed_line_and_the_seconds_of_the_inspector_cover_the_same_
     """押した所に近い道は、小窓が出す値（路面等）が同じ続いた区間の線で、道の窓はその鍵の区間だけの秒を出す（押した線と同じ範囲）。
     路面が砂利の区間2を押すと、その区間の線と、その区間の長さぶんの避けたい道の秒が出る。"""
     network = _partly_rough_network()
-    serve_road_network(road_network_root, network)
+    await serve_road_network(road_network_root, network)
     lon, lat = _middle_of_rough_segment()
 
     [road, *_] = await RegionService(_Names()).roads_at(lon, lat, Z, 10.0, None, TimeFrameService(Weather(), new_frame_cache()))
@@ -399,7 +399,7 @@ async def test_a_road_is_joined_only_where_its_colour_and_direction_stay_the_sam
     """レンズのタイルは、色の元の値も道の向きも同じ区間だけをつなぐ——向きの違う区間までつなぐと、つづら折りで地図が走行方位で
     選ぶ辿る向きが区間の向きと食い違う。東へ1区間、北へ2区間の平らな道は、東の区間と北の2区間に分かれ、それぞれの向きを持つ。"""
     lat, lon = COORDINATES[CENTER]
-    serve_road_network(road_network_root, _flat_network(
+    await serve_road_network(road_network_root, _flat_network(
         {700 + i: point for i, point in enumerate(
             [(lat, lon), (lat, round(lon + 0.001, 7)), (round(lat + 0.001, 7), round(lon + 0.001, 7)),
              (round(lat + 0.002, 7), round(lon + 0.001, 7))])},
@@ -442,7 +442,7 @@ async def test_a_road_closed_both_ways_is_left_unpainted_in_the_frames_the_map_d
     （塗ると、生成が通らない道を通れる道の色で示す）。規制の効かない夜のコマと、コマを選ばない地図では、道の2区間をつないで塗る。
     コマごとに同じタイルを引き、前のコマの持ちを返さないことも見る。"""
     service = _serve_weather(override_dependency, Weather())
-    serve_road_network(road_network_root, _closed_by_day_network())
+    await serve_road_network(road_network_root, _closed_by_day_network())
     day, night = await _day_and_night(client)
 
     async def seen(frame: str | None) -> tuple[set[str], bool]:
@@ -459,7 +459,7 @@ async def test_a_road_closed_one_way_shows_only_the_direction_the_route_takes_in
     """片向きだけ規制で塞がる道は、塞がるコマでは、レンズも道の窓も塞がれた向きの値を出さない（出すと、ルートが辿らない向きを
     通れる向きと同じ色・秒で示す）。道の向き（東へ）だけが昼に塞がる道を、昼・夜・コマを選ばない地図で見る。"""
     service = _serve_weather(override_dependency, Weather())
-    serve_road_network(road_network_root, _closed_by_day_network(hit_segment=(0, 1), hit_forward=(1, 1)))
+    await serve_road_network(road_network_root, _closed_by_day_network(hit_segment=(0, 1), hit_forward=(1, 1)))
     day, night = await _day_and_night(client)
 
     async def seen(frame: str | None) -> tuple[set[str], tuple[bool, bool]]:
@@ -479,7 +479,7 @@ async def test_the_inspector_paints_a_pressed_loop_by_the_direction_of_its_first
     """押した範囲が環状（始まりと終わりが同じ点）で両端から向きが出ないときは、始まりの区間の向きで塗る向きを選ぶ（向きが無いと、
     走行方位に依らずきつい向きを示す）。東・北西・南西へ回る道で、道の向きに走るときだけ避けたい道。"""
     lat, lon = COORDINATES[CENTER]
-    serve_road_network(road_network_root, _flat_network(
+    await serve_road_network(road_network_root, _flat_network(
         {800: (lat, lon), 801: (lat, round(lon + 0.002, 7)), 802: (round(lat + 0.002, 7), round(lon + 0.001, 7))},
         {(80, 0): (800, 801), (80, 1): (801, 802), (80, 2): (802, 800)}, forward_rough=True))
 
@@ -493,7 +493,7 @@ async def test_the_inspector_gives_both_directions_and_the_facts_behind_them(cos
     """道の窓は、地図と同じ1kmあたりの秒を押した区間の長さぶん足して両方の向きで返し、地図が塗っている向きと、その秒の元の事実を
     出す。北へ走る地図では、南から北へ向く道を道の向きで塗る。登坂の事実は辿る向きの登り、数の材料の軸はその材料の値。"""
     network = road_network(WAYS, COORDINATES, bad_ways=(CLIMBING_WAY,), elevation_of={CLIMBING_WAY: (10.0, 70.0)})
-    serve_road_network(road_network_root, network)
+    await serve_road_network(road_network_root, network)
     service = _lens_service(Weather())
 
     inspection = await service.inspect(_key(CLIMBING_WAY), 0.0, None, None, None, True, ASSUMED_SPEED_KMH, CostPreference(),
@@ -533,7 +533,7 @@ async def test_the_inspector_without_the_wind_gives_the_seconds_that_do_not_depe
     """風を読めない・読まないときも、道の窓は風に依らない軸の秒と事実を、風を読めるときと同じ値で出し、風で変わる向かい風と
     総合は出さない（窓が開けないと、予報が止まっている間は坂や停止の難所も見られない。無風で埋めると風の日の値とずれる）。"""
     network = road_network(WAYS, COORDINATES, bad_ways=(CLIMBING_WAY,), elevation_of={CLIMBING_WAY: (10.0, 70.0)})
-    serve_road_network(road_network_root, network)
+    await serve_road_network(road_network_root, network)
 
     windless = await _lens_service(weather).inspect(_key(CLIMBING_WAY), 0.0, None, None, None, wind,
                                                     ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
@@ -557,7 +557,7 @@ async def test_the_inspector_tells_the_direction_the_map_paints_with_the_painted
     """道の窓の向きは、地図が塗っているレンズの木で選ぶ。南から北へ向いて下る道を、走行方位で選ぶレンズ（総合）は、走行方位が
     無ければ（ルートの前）と直角（東へ走る）ならきつい向き（登る逆向き）で、北へ走るなら道の向きで塗る。選ばないレンズ（停止）は
     道の向きで塗る。両向きが同じ値の平らな道も、南へ走れば逆向き（値で向きを見分けない）。"""
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES, elevation_of={CLIMBING_WAY: elevation}))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES, elevation_of={CLIMBING_WAY: elevation}))
 
     inspection = await _lens_service(Weather()).inspect(_key(CLIMBING_WAY), bearing_deg, lens_id, None, None, True,
                                                         ASSUMED_SPEED_KMH, CostPreference(), current_model_settings())
@@ -570,7 +570,7 @@ async def test_a_one_way_road_ridden_against_its_direction_is_painted_by_the_dir
 ):
     """一方通行の道へ走れない向きに地図を向けても、地図は値の無い道として描かず、辿れる向きの値で塗る（走れない向きは一方通行の
     帯が示す）。南から北へだけ走れる道を、南へ走る。"""
-    serve_road_network(
+    await serve_road_network(
         road_network_root,
         road_network(WAYS, COORDINATES, elevation_of={CLIMBING_WAY: (70.0, 10.0)}, oneway_ways=[CLIMBING_WAY]),
     )
@@ -594,7 +594,7 @@ async def test_without_the_forecast_the_map_paints_only_the_lenses_that_do_not_d
         lens_id, status_code, client, override_dependency, cost_axes, road_network_root):
     """予報を読めなくても、風に依らないレンズ（坂）は塗り、風に依るレンズは無風で塗らずに断る。"""
     _serve_weather(override_dependency, _NoForecast())
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
 
     response = await client.get(f"/api/region/lens-tiles/{lens_id}/{Z}/{X}/{Y}.pbf", params={"speed_kmh": ASSUMED_SPEED_KMH})
 
@@ -606,10 +606,10 @@ async def test_a_new_road_network_generation_paints_its_own_roads(client, cost_a
     塗られない。増やす道は番号が一番大きく、網の行の末尾に載る（前の網の行の範囲の外）。"""
     new_way, new_node = max(WAYS) + 1, max(COORDINATES) + 1
     lat, lon = COORDINATES[CENTER]
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
     assert _key(new_way) not in await _lens(client, "total")
 
-    serve_road_network(road_network_root, road_network(
+    await serve_road_network(road_network_root, road_network(
         {**WAYS, new_way: (CENTER, new_node)}, {**COORDINATES, new_node: (lat, lon + 0.001)}))
 
     assert _key(new_way) in await _lens(client, "total")
@@ -633,7 +633,7 @@ async def test_the_lens_frame_tells_that_it_paints_the_wind_of_a_previous_run(
 
 async def test_each_road_carries_the_direction_from_its_start_to_its_end(client, cost_axes, road_network_root):
     """地図の向きで辿る向きを選ぶ値（道の向き）は、道の始点から終点を見た向き。201は南から北へ、103は西から東へ向く。"""
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
 
     total = await _lens(client, "total")
 
@@ -643,17 +643,17 @@ async def test_each_road_carries_the_direction_from_its_start_to_its_end(client,
 
 async def test_the_lens_does_not_paint_a_road_the_route_never_takes(client, cost_axes, road_network_root):
     """生成が通らない道（0次ハードフィルタ。ここでは高速道路）はレンズのタイルに載せない——載せると、走れない道を難所の色で塗る。"""
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
     way = min(int(key.split("-")[0]) for key in await _lens(client, "total"))
 
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES, motorway_ways=[way]))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES, motorway_ways=[way]))
 
     assert _key(way) not in await _lens(client, "total")
 
 
 async def test_a_tile_without_roads_paints_nothing(client, cost_axes, road_network_root):
     """道の無いタイル（取込範囲の中の海・道の無い山）は、値の無い応答を返す。落ちると、地図がその場所の要求を失敗として扱う。"""
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
     lat, lon = COORDINATES[NORTH_EAST]
     x, y = (int(v) for v in tile_position(lon + 0.05, lat + 0.05, 14))
 
@@ -664,7 +664,7 @@ async def test_a_tile_without_roads_paints_nothing(client, cost_axes, road_netwo
 
 
 async def test_an_unknown_lens_has_nothing_to_paint(client, road_network_root, cost_axes):
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
 
     unknown = await client.get(f"/api/region/lens-tiles/nothing/{Z}/{X}/{Y}.pbf", params={"speed_kmh": ASSUMED_SPEED_KMH})
 
@@ -677,7 +677,7 @@ async def test_the_same_request_is_answered_from_the_kept_response_until_an_inpu
     返すと、管理APIで直した重さが地図に出ない。"""
     responses = new_response_cache()
     override_dependency(dependencies.get_lens_service, lambda: _lens_service(Weather(), responses))
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES, bad_ways=(FLAT_ROUGH_WAY,)))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES, bad_ways=(FLAT_ROUGH_WAY,)))
     calls = record_external_calls(monkeypatch, lens_service)
 
     first = await _lens(client, "rough")
@@ -698,7 +698,7 @@ async def test_the_same_frame_of_the_forecast_shares_the_kept_response(
         client, override_dependency, monkeypatch, cost_axes, road_network_root):
     """風に依るレンズは、予報の同じコマの要求どうしで持ちを分け合い、別のコマでは求め直す。"""
     _serve_weather(override_dependency, Weather(NORTH_WIND))
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
     frames = [await _lens_frame(client, hours) for hours in (1, 1, 2)]
     calls = record_external_calls(monkeypatch, lens_service)
 
@@ -718,7 +718,7 @@ async def test_a_frame_starting_halfway_between_two_hours_paints_and_keeps_the_l
     clock.move_to(now.replace(tzinfo=JST))
     blowing = np.array(CALM.times) >= now.replace(minute=0) + timedelta(hours=1)
     _serve_weather(override_dependency, Weather(replace(CALM, speed_ms=np.where(blowing, 6.0, 0.0) * np.ones_like(CALM.speed_ms))))
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
     halfway = await _lens_frame(client, 1)
     calls = record_external_calls(monkeypatch, lens_service)
 
@@ -738,7 +738,7 @@ async def test_a_replaced_forecast_paints_the_wind_anew(
     """同期が予報を入れ替えたら、風に依るレンズは前の予報で塗った持ちを返さずに求め直す。"""
     weather = Weather(NORTH_WIND)
     _serve_weather(override_dependency, weather)
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
     calls = record_external_calls(monkeypatch, lens_service)
 
     for version in ("fake", "fake", "replaced"):
@@ -752,7 +752,7 @@ async def test_a_replaced_forecast_paints_the_wind_anew(
 async def test_a_frame_of_a_replaced_forecast_is_refused(client, override_dependency, cost_axes, road_network_root):
     """予報が入れ替わる前のコマの印は断り、画面はコマの一覧を読み直してから求め直す（前の予報の版の風で塗らない）。"""
     _serve_weather(override_dependency, Weather(NORTH_WIND))
-    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
     replaced = (await _lens_frame(client, 1)).replace("fake-", "replaced-")
 
     response = await client.get(f"/api/region/lens-tiles/headwind/{Z}/{X}/{Y}.pbf",

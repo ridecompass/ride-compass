@@ -46,7 +46,7 @@ async def generate(root: Path) -> set[tuple[str, tuple]]:
     wind = weather_forecast(datetime(2026, 9, 22), np.full((4, 24), 3.0), lattice=MsmBlock(
         grid=MsmGrid(lat_min=BASE_LAT, lon_min=BASE_LON, d_lat=0.018, d_lon=0.022, n_lat=2, n_lon=2), row0=0, col0=0, rows=2, cols=2,
     ))
-    generator = generator_for(root, network, wind)
+    generator = await generator_for(root, network, wind)
     departure = datetime(2026, 9, 22, 8, tzinfo=timezone(timedelta(hours=9)))
     assert (await generator.generate_loops(
         at(CENTER), 4.0, 1.5, points=NO_POINTS, max_routes=3, start_time=departure)).candidates

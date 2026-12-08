@@ -97,7 +97,6 @@ def regulation_display(reference_kinds: Collection[RegulationKind]) -> dict[str,
                 # 通行禁止の決まりが読む規制の種類。`values`はその種類の規制が当たる通行禁止の名前。
                 "kinds": {
                     kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind],
-                                 "initiallyShown": spec.initially_shown,
                                  "values": [name for name, rule in ALWAYS_EXCLUDED_RULES.items() if rule.regulation is kind]}
                     for kind, spec in REGULATION_SPECS.items()
                     if kind in {rule.regulation for rule in (*ALWAYS_EXCLUDED_RULES.values(), *TURN_PROHIBITED_RULES.values())}},
@@ -117,8 +116,8 @@ def regulation_display(reference_kinds: Collection[RegulationKind]) -> dict[str,
                                      "band": REGULATION_REFERENCE_BAND_DESCRIPTION,
                                      "stop": REGULATION_REFERENCE_STOP_DESCRIPTION,
                                      "turn": REGULATION_REFERENCE_TURN_DESCRIPTION},
-                # 種類の値はタイルが焼く種類の名前。時間を決めた規制も時刻によらず描くので、どの種類も最初から出す。
-                "kinds": {kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind], "initiallyShown": True,
+                # 種類の値はタイルが焼く種類の名前。
+                "kinds": {kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind],
                                        "values": [kind.value]}
                           for kind, spec in REGULATION_SPECS.items() if kind in reference_kinds},
             },
