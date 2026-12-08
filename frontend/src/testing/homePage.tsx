@@ -7,6 +7,7 @@ import { expect, onTestFinished, vi } from "vitest";
 
 import Home from "@/app/page";
 import { ACCOUNT_KEY } from "@/hooks/useAccountStatus";
+import { translate } from "@/i18n/config";
 import { getQueryClient } from "@/lib/queryClient";
 import { CLIENT_TUNING_IDS } from "@/lib/clientConfig";
 import { accountStatus } from "@/testing/accountStatus";
@@ -280,10 +281,11 @@ export async function showRoadSurface(user: User) {
   await user.keyboard("{Escape}");
 }
 
-/** 「ルート生成」を押し、出した要求を返す。条件を変えた後は名前に変えた印の文が続くので、頭で当てる。 */
+/** 作るボタン（PC の見出しの「ルート生成」か、スマホの板の「ルートを作る」）を押し、出した要求を返す。条件を変えた後は名前に変えた印の文が続くので、頭で当てる。 */
 export async function generate(user: User) {
   const before = jobs.submitted.length;
-  await user.click(screen.getByRole("button", { name: /^ルート生成/ }));
+  const names = [translate("route.generate.name"), translate("route.createRoute.name")];
+  await user.click(screen.getByRole("button", { name: new RegExp(`^(${names.join("|")})`) }));
   await waitFor(() => expect(jobs.submitted).toHaveLength(before + 1));
   return jobs.submitted[before].body as Record<string, unknown>;
 }

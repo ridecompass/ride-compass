@@ -304,7 +304,19 @@
       "savedPlaces": "地点",
       "savedPlacesUsage": "地点を探す小窓で保存した地点の一覧です。呼び出すと、出発地・経由地・目的地に置きます。",
       "savedConditions": "設定",
-      "savedConditionsUsage": "右の「いまの設定を保存」で名前を付けて保存した設定の一覧です。呼び出すと、各タブの値を入れ替えます。"
+      "savedConditionsUsage": "右の「いまの設定を保存」で名前を付けて保存した設定の一覧です。呼び出すと、各タブの値を入れ替えます。",
+      "loopLength": "1周の長さ",
+      "routeLength": "全体の長さ",
+      "targetLength": "{length}を決める",
+      "targetLengthUsage": "印を入れると、長さを目盛りの値に合わせて作ります。外すと長さを決めずに作ります。",
+      "destination": "目的地",
+      "destinationSearch": "住所・施設の名前で探す",
+      "destinationSearchUsage": "目的地を住所・施設の名前で探して置きます。",
+      "destinationOnMap": "または、地図をタップして置く",
+      "departure": "出発: {name}",
+      "departureUsage": "出発地を探して置き直します。",
+      "details": "詳しい条件",
+      "detailsUsage": "難所・道路の避け方と候補の数を決め、保存した地点・条件を呼び出します。"
     },
     "settings": {
       "fetchFailed": "{label}を取得できませんでした。{effect}",
@@ -384,6 +396,15 @@
       "nameDirty": "ルート生成（{dirty}）",
       "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・難所の要因・{road}でルートの候補を作ります。候補は「ルート結果」に並び、地図に線が出ます。",
       "short": "生成"
+    },
+    "createRoute": {
+      "name": "ルートを作る",
+      "nameDirty": "{name}（{dirty}）",
+      "usage": "いまの条件でルートの候補を作ります。候補は板に並び、地図に線が出ます。",
+      "blocked": {
+        "nothingToMake": "長さを決めるか、経由地を置くと押せます",
+        "noDestination": "目的地を決めると押せます"
+      }
     }
   },
   "ride": {

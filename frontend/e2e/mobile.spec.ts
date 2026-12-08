@@ -53,7 +53,7 @@ test("モバイル: 候補0件の理由の窓が、開いている「ルート�
   });
   const sheet = await openMobileSheet(page, "ルート設定");
   await setDistance(sheet, 20);
-  await sheet.getByRole("button", { name: "ルート生成" }).click();
+  await sheet.getByRole("button", { name: "ルートを作る" }).click();
   const notice = page.getByRole("dialog", { name: "候補が見つかりませんでした" });
   const reason = notice.getByText(LONG_NO_CANDIDATES_REASON);
   await expect(reason).toBeVisible();
@@ -98,6 +98,7 @@ test("モバイル: 「保存」の「設定」の一覧は、「地点」の一
     },
   });
   const sheet = await openMobileSheet(page, "ルート設定");
+  await sheet.getByRole("button", { name: "詳しい条件" }).click();
   await sheet.getByRole("tab", { name: "保存" }).click();
 
   const firstRowTop = async (tab: string) => {

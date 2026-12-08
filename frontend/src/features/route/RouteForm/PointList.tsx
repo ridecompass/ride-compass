@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useImperativeHandle, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
 import { LocateIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
@@ -19,7 +19,7 @@ import { cn } from "@/lib/cn";
 import { pointCandidate } from "@/lib/placeCandidate";
 import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 
-import PointRow from "./PointRow";
+import PointRow, { ROW_ICON_CLASS } from "./PointRow";
 import { PointPopoverAnchor, usePointPopoverFocus } from "./PointPopoverPlacement";
 import { useReorderDrag } from "./useReorderDrag";
 
@@ -67,7 +67,12 @@ export interface PointListProps {
   isMobile: boolean;
   /** 地図をタップすると選んでいる地点を置けるか（置けない間は、置き方の文と小窓の「地図で置く」から地図を外す）。 */
   placing: boolean;
+  /** 一覧の外の操作から、地点を選んでその探す小窓を開くための口（閉じたら`opener`へフォーカスを戻す）。 */
+  openSearchRef?: RefObject<OpenPointSearch | null>;
 }
+
+/** 地点を選び、その探す小窓を開く。 */
+export type OpenPointSearch = (target: PointTarget, opener: HTMLElement | null) => void;
 
 /**
  * 地点の縦の一覧: 見出し「地点」の右に「＋ 経由地」を置き、その下に出発地 → 経由地 → 終点（目的地なら目的地、周回なら押せない
@@ -93,6 +98,7 @@ export default function PointList({
   savedPlaces,
   isMobile,
   placing,
+  openSearchRef,
 }: PointListProps) {
   const t = useTranslations();
   const { loop, waypoints, removeWaypoint, reorderPoints, destination, clearDestination, foundAt } = conditions;
@@ -177,6 +183,13 @@ export default function PointList({
     return pointCandidate(at, area ?? name, area);
   })();
 
+  const openSearch = (kind: "search" | "saved", target: PointTarget, opener: HTMLElement | null) => {
+    focus.remember(opener);
+    conditions.selectPoint(target);
+    setOpened(kind);
+  };
+  useImperativeHandle(openSearchRef, () => (target, opener) => openSearch("search", target, opener));
+
   // 行の共通の操作（名前のボタン・地図で置く・☆）に渡すもの。
   const rowOf = (target: PointTarget) => ({
     target,
@@ -184,11 +197,7 @@ export default function PointList({
     mark: markOf(target, 22),
     placing,
     noSaved: savedPlaces.places.length === 0,
-    onOpen: (kind: "search" | "saved", opener: HTMLElement | null) => {
-      focus.remember(opener);
-      conditions.selectPoint(target);
-      setOpened(kind);
-    },
+    onOpen: (kind: "search" | "saved", opener: HTMLElement | null) => openSearch(kind, target, opener),
     onPlaceOnMap: () => {
       conditions.selectPoint(target);
       setOpened(null);
@@ -207,7 +216,7 @@ export default function PointList({
       <Button
         variant="ghost"
         size="icon"
-        className="flex-none"
+        className={ROW_ICON_CLASS}
         aria-label={t("route.pointList.cancelAdding")}
         onClick={() => {
           setOpened(null);
@@ -217,7 +226,7 @@ export default function PointList({
       >
         ✕
       </Button>
-      <span className="size-8 flex-none" />
+      <span className="size-8 flex-none max-mobile:size-11" />
     </PointRow>
   );
 
@@ -234,6 +243,7 @@ export default function PointList({
         <span className={textVariants({ variant: "note" })}>{t("route.pointList.heading")}</span>
         <Button
           size="xs"
+          className="max-mobile:min-h-11"
           disabled={full}
           onClick={() => conditions.selectPoint(newWaypoint)}
           usage={
@@ -280,7 +290,7 @@ export default function PointList({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="flex-none"
+                  className={ROW_ICON_CLASS}
                   aria-label={t("route.pointList.resetOrigin")}
                   disabled={originAtHere}
                   onClick={onOriginReset}
@@ -292,7 +302,7 @@ export default function PointList({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="flex-none"
+                  className={ROW_ICON_CLASS}
                   aria-label={t("route.pointList.remove", { title })}
                   disabled={name === null}
                   onClick={() => (target.role === "destination" ? clearDestination() : removeWaypoint(index - 1))}
@@ -307,7 +317,7 @@ export default function PointList({
               <Button
                 variant="ghost"
                 size="icon"
-                className="flex-none touch-none select-none [-webkit-touch-callout:none]"
+                className={cn(ROW_ICON_CLASS, "touch-none select-none [-webkit-touch-callout:none]")}
                 aria-label={t("route.pointList.move", { title })}
                 disabled={!movable(index)}
                 onPointerDown={(event) => drag.press(index, event, rowRects())}
@@ -326,7 +336,7 @@ export default function PointList({
           return rows;
         })}
         {loop && (
-          <li className="relative flex min-h-8 items-center gap-1.5 pl-1.5">
+          <li className="relative flex min-h-8 items-center gap-1.5 pl-1.5 max-mobile:min-h-11">
             <span className="relative inline-flex size-[22px] flex-none items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-muted)]">
               <LoopRouteIcon size={16} />
             </span>

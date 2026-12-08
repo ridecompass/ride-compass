@@ -223,23 +223,23 @@ export async function generateRoutes(page: Page, { distanceKm = 20 }: { distance
   return generateInMobileSheet(page, sheet);
 }
 
-/** 開いている「ルート設定」の板の距離の目標のルーラーを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。 */
+/** 開いている「ルート設定」の板（周回）の1周の長さのルーラーを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。 */
 export async function setDistance(sheet: Locator, distanceKm: number) {
-  const ruler = sheet.getByRole("slider", { name: "距離の目標", exact: true });
+  const ruler = sheet.getByRole("slider", { name: "1周の長さ", exact: true });
   await ruler.focus();
   await ruler.press("Home");
   for (let km = 5; km < distanceKm; km += 5) await ruler.press("ArrowRight");
   await expect(ruler).toHaveAttribute("aria-valuetext", `${distanceKm}km`);
 }
 
-/** 開いている「ルート設定」の板で「ルート生成」を押し、候補が出て「ルート結果」の板へ移るまで待って、その板を返す。
+/** 開いている「ルート設定」の板で「ルートを作る」を押し、候補が出て「ルート結果」の板へ移るまで待って、その板を返す。
  * 候補が出ない応答では移らないので、候補0件・失敗を見るテストは使わない。 */
 export async function generateInMobileSheet(
   page: Page,
   settings: Locator,
   { timeout = 60_000 }: { timeout?: number } = {},
 ): Promise<Locator> {
-  await settings.getByRole("button", { name: "ルート生成" }).click();
+  await settings.getByRole("button", { name: "ルートを作る" }).click();
   const outcome = page.getByRole("region", { name: "ルート結果" });
   await expect(outcome, "候補が出ず「ルート結果」へ移らなかった（候補0件・失敗は窓で知らせる）").toBeVisible({
     timeout,

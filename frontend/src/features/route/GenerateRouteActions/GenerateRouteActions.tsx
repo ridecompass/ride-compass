@@ -28,60 +28,66 @@ interface GenerateRouteActionsProps {
   labeled: boolean;
 }
 
+/** 一度に作る候補の数の選び手（「8件▾」。押すと件数を並べた小窓を開き、選ぶと閉じる）。 */
+export function RouteCountPicker({
+  routeCount,
+  className,
+}: Pick<GenerateRouteActionsProps, "routeCount"> & { className?: string }) {
+  const t = useTranslations();
+  const [choosingCount, setChoosingCount] = useState(false);
+  return (
+    <Popover open={choosingCount} onOpenChange={setChoosingCount}>
+      <PopoverTrigger asChild>
+        {/* 今の数を出す選び手なので、アイコンにせず数を文字で出す（5-1 の「画面の値を名前に含む操作」）。主役と並ぶ行で同じ高さにし、
+            狭い幅では同じ決まりで余白を詰める。 */}
+        <Button
+          size="panelLabeled"
+          className={cn("tabular-nums", className)}
+          aria-label={t("route.generate.countWithValue", { count: routeCount.maxRoutesInput })}
+          usage={t("route.generate.countUsage")}
+        >
+          {t("route.generate.countValue", { count: routeCount.maxRoutesInput })}
+          <span aria-hidden="true" className="text-[0.7rem] text-[var(--color-muted)]">
+            ▾
+          </span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="px-1.5 py-1.5" side="bottom" align="end" aria-label={t("route.generate.chooseCount")}>
+        <ToggleGroup
+          variant="chips"
+          className="grid w-max grid-cols-5"
+          value={routeCount.maxRoutesInput}
+          onValueChange={(count) => {
+            routeCount.setMaxRoutesInput(count);
+            setChoosingCount(false);
+          }}
+          aria-label={t("route.generate.count")}
+          usage={t("route.generate.chooseCountUsage")}
+        >
+          {ROUTE_COUNTS.map((count) => (
+            <ToggleGroupItem
+              key={count}
+              value={String(count)}
+              className="justify-center tabular-nums"
+              aria-label={t("route.generate.countValue", { count: String(count) })}
+            >
+              {count}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** 「ルート設定」の見出し行の右端の操作。どのタブを見ていても押せるよう、タブの中身ではなく見出しに置く。 */
 export default function GenerateRouteActions({ generation, routeCount, labeled }: GenerateRouteActionsProps) {
   const t = useTranslations();
-  const [choosingCount, setChoosingCount] = useState(false);
   // 条件を変えている本人は設定の側を見ているので、押すべきボタンでも知らせる。作っている間は、押した新しい条件で作り直しているので知らせない。
   const showDirty = generation.conditionsDirty && !generation.running;
   return (
     <div className="flex items-center gap-1">
-      <Popover open={choosingCount} onOpenChange={setChoosingCount}>
-        <PopoverTrigger asChild>
-          {/* 今の数を出す選び手なので、アイコンにせず数を文字で出す（5-1 の「画面の値を名前に含む操作」）。主役と並ぶ行で同じ高さにし、
-              狭い幅では同じ決まりで余白を詰める。 */}
-          <Button
-            size="panelLabeled"
-            className="tabular-nums"
-            aria-label={t("route.generate.countWithValue", { count: routeCount.maxRoutesInput })}
-            usage={t("route.generate.countUsage")}
-          >
-            {t("route.generate.countValue", { count: routeCount.maxRoutesInput })}
-            <span aria-hidden="true" className="text-[0.7rem] text-[var(--color-muted)]">
-              ▾
-            </span>
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          className="px-1.5 py-1.5"
-          side="bottom"
-          align="end"
-          aria-label={t("route.generate.chooseCount")}
-        >
-          <ToggleGroup
-            variant="chips"
-            className="grid w-max grid-cols-5"
-            value={routeCount.maxRoutesInput}
-            onValueChange={(count) => {
-              routeCount.setMaxRoutesInput(count);
-              setChoosingCount(false);
-            }}
-            aria-label={t("route.generate.count")}
-            usage={t("route.generate.chooseCountUsage")}
-          >
-            {ROUTE_COUNTS.map((count) => (
-              <ToggleGroupItem
-                key={count}
-                value={String(count)}
-                className="justify-center tabular-nums"
-                aria-label={t("route.generate.countValue", { count: String(count) })}
-              >
-                {count}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </PopoverContent>
-      </Popover>
+      <RouteCountPicker routeCount={routeCount} />
       <Button
         variant="primary"
         size={labeled ? "panelLabeled" : "panelIcon"}
