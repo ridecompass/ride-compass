@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import shapely
 from shapely.geometry import LineString, Point, Polygon
 
-from app.batch import derive_topology, derive_traffic_regulations, derive_way_directions
+from app.batch import derive_topology, derive_traffic_regulations, derive_way_directions, osm_regulation_hits
 from app.batch.ingest import SourceRecord
 from app.batch.source_adapters.osm_pbf import relation_payload
 from app.domain.region import BoundingBox
@@ -268,7 +268,7 @@ def _backs() -> list[SourceRecord]:
 async def derive_logs():
     """段が出したログ（モジュールで1回だけ流す段の分を、テストをまたいで読む）。"""
     handler = BufferingHandler(capacity=1000)
-    logger = derive_traffic_regulations.logger
+    logger = osm_regulation_hits.logger
     level = logger.level
     logger.addHandler(handler)
     logger.setLevel(logging.INFO)
