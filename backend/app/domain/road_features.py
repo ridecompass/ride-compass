@@ -308,6 +308,8 @@ class TravelRows:
     #: 物理で辿れる行が全部塞がれたフィーチャーの、塞ぐ向きの通行禁止の名前の番号（`domain/hard_filters.py: HARD_FILTER_VOCAB`）。
     #: 塞がれていなければ0。
     closed: np.ndarray
+    #: 物理で辿れる行（`feature_row_ranges`の範囲を順につないだ並び）ごとの、生成が辿れるか。
+    open_rows: np.ndarray
 
     def directions(self) -> tuple[np.ndarray, np.ndarray]:
         """生成が形の順（始点から終点）に辿れるか・逆に辿れるか（どれかの区間がその向きに辿れれば真）。上下線の片側のように
@@ -338,7 +340,7 @@ def travel_rows(network: RoadNetwork, features: MapFeatures, at: datetime | None
     return TravelRows(along=np.bincount(owner[open_rows], weights=np.asarray(network.edge_forward)[rows[open_rows]],
                                         minlength=len(start)),
                       open=open_count, physical=physical,
-                      closed=np.where((open_count == 0) & (physical > 0), closed, 0).astype(np.int16))
+                      closed=np.where((open_count == 0) & (physical > 0), closed, 0).astype(np.int16), open_rows=open_rows)
 
 
 def materials_at(materials: FeatureMaterials, travel: TravelRows) -> FeatureMaterials:

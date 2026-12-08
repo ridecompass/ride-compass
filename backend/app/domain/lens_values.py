@@ -29,7 +29,7 @@ from app.domain.ledger_costs import LedgerCosts, LedgerParameters
 from app.domain.leg_costs import axis_facts, burden_weights, travel_inputs
 from app.domain.model_settings import ModelSettings
 from app.domain.geo import bearings_between, to_degrees
-from app.domain.road_features import MapFeatures, feature_row_ranges
+from app.domain.road_features import MapFeatures, TravelRows, feature_row_ranges
 from app.domain.search_graph import range_positions
 from app.domain.road_network import MaterialFills, RoadNetwork
 from app.domain.strict_model import StrictModel
@@ -116,12 +116,13 @@ class LensFeatures:
         return len(self.keys)
 
 
-def lens_features(network: RoadNetwork, features: MapFeatures) -> LensFeatures:
-    """地図のフィーチャー`features`ごとの、その区間の両向きの行（どのフィーチャーも網に行を持つ）と道の向き。道の向きは、1区間なら
+def lens_features(network: RoadNetwork, features: MapFeatures, travel: TravelRows) -> LensFeatures:
+    """地図のフィーチャー`features`ごとの、その区間の行のうち生成が辿れる行（`travel`は`domain/road_features.py: travel_rows`の
+    同じフィーチャーのもの。辿らない向きは値を出さない）と道の向き。道の向きは、1区間なら
     その区間の道の向きの方位、区間をつないだ範囲ならその両端から見た方位（両端が同じ点の環状の範囲は、始まりの区間の方位）。"""
     start, stop = feature_row_ranges(network, features)
     counts = stop - start
-    rows = range_positions(start, counts)
+    rows = range_positions(start, counts)[travel.open_rows]
     # 範囲の始まりは始まりの区間の一番若い行（区間の順方向の行は逆向きの行より前にある）、終わりは終わりの区間の一番若い行。
     end = features.shape_rows[np.searchsorted(features.shape_owner, np.arange(len(features)), side="right") - 1]
     forward = np.asarray(network.edge_forward)
@@ -133,7 +134,7 @@ def lens_features(network: RoadNetwork, features: MapFeatures) -> LensFeatures:
     span_bearing = bearings_between(lat[:len(begin)], lon[:len(begin)], lat[len(begin):], lon[len(begin):])
     bearing = np.where((features.first_segments == features.last_segments) | (begin == finish), first_bearing, span_bearing)
     return LensFeatures(keys=features.keys, bearing_deg=bearing, rows=rows,
-                        feature=np.repeat(np.arange(len(features), dtype=np.int64), counts),
+                        feature=np.repeat(np.arange(len(features), dtype=np.int64), counts)[travel.open_rows],
                         direction=np.where(np.asarray(network.edge_forward[rows], dtype=bool), ALONG, AGAINST))
 
 
