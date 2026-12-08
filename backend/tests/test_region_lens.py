@@ -26,7 +26,7 @@ from app.domain.region import tile_position
 from app.domain.route_request import ASSUMED_SPEED_KMH
 from app.domain.traffic import POI_COUNT_KINDS, stop_event
 from app.domain.gradient import ROAD_BEARING_LEAF
-from app.domain.lens_values import LENS_AGAINST_LEAF, LENS_ALONG_LEAF
+from app.domain.lens_values import LENS_AGAINST_LEAF, LENS_ALONG_LEAF, LENS_MATERIAL_DECIMALS
 from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.road_features import feature_key_of
 from app.domain.route import AxisFact
@@ -36,7 +36,7 @@ from app.services import lens_service
 from app.services.region_service import RegionService
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.infrastructure.vector_tile import LENS_LAYER_NAME
-from app.services.lens_service import LENS_MATERIAL_DECIMALS, LensService, new_response_cache
+from app.services.lens_service import LensService, new_response_cache
 from app.services.time_frame_service import TimeFrameService, new_frame_cache
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -682,6 +682,29 @@ async def test_the_same_frame_of_the_forecast_shares_the_kept_response(
         assert response.status_code == 200, response.text
 
     assert [call.fields["cache"] for call in calls] == ["miss", "hit", "miss"]
+
+
+async def test_a_frame_starting_halfway_between_two_hours_paints_and_keeps_the_later_hour(
+        client, override_dependency, monkeypatch, clock, cost_axes, road_network_root):
+    """ちょうど2つの正時の中間に始まるコマは、後の正時の風で塗り、今の正時のコマとは持ちを分ける。持ちの鍵が塗る風と違う正時へ
+    寄せると、そのコマに今の風で塗った持ちを返す。"""
+    now = datetime(2026, 12, 8, 9, 10)
+    clock.move_to(now.replace(tzinfo=JST))
+    blowing = np.array(CALM.times) >= now.replace(minute=0) + timedelta(hours=1)
+    _serve_weather(override_dependency, Weather(replace(CALM, speed_ms=np.where(blowing, 6.0, 0.0) * np.ones_like(CALM.speed_ms))))
+    serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    halfway = await _lens_frame(client, 1)
+    calls = record_external_calls(monkeypatch, lens_service)
+
+    tiles = []
+    for frame in (None, halfway):
+        response = await client.get(f"/api/region/lens-tiles/headwind/{Z}/{X}/{Y}.pbf",
+                                    params={"speed_kmh": ASSUMED_SPEED_KMH, **({"frame": frame} if frame else {})})
+        assert response.status_code == 200, response.text
+        tiles.append(_decoded(response.content))
+
+    assert [call.fields["cache"] for call in calls] == ["miss", "miss"]
+    assert tiles[0] != tiles[1]
 
 
 async def test_a_replaced_forecast_paints_the_wind_anew(

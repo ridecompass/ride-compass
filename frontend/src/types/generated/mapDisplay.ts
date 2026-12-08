@@ -60,43 +60,53 @@ export const mapDisplay = {
   "layerDataSources": [
     {
       "key": "road_surface",
-      "minZoom": 10
+      "minZoom": 10,
+      "leavesOutDetailClasses": true
     },
     {
       "key": "lens",
-      "minZoom": 12
+      "minZoom": 12,
+      "leavesOutDetailClasses": true
     },
     {
       "key": "regulation_reference",
-      "minZoom": 12
+      "minZoom": 12,
+      "leavesOutDetailClasses": true
     },
     {
       "key": "poi",
-      "minZoom": 12
+      "minZoom": 12,
+      "leavesOutDetailClasses": false
     },
     {
       "key": "accident",
-      "minZoom": 12
+      "minZoom": 12,
+      "leavesOutDetailClasses": false
     },
     {
       "key": "stop_place",
-      "minZoom": 12
+      "minZoom": 12,
+      "leavesOutDetailClasses": false
     },
     {
       "key": "gsiRelief",
-      "minZoom": null
+      "minZoom": null,
+      "leavesOutDetailClasses": false
     },
     {
       "key": "landcoverRaster",
-      "minZoom": 6
+      "minZoom": 6,
+      "leavesOutDetailClasses": false
     },
     {
       "key": "ownFetch",
-      "minZoom": null
+      "minZoom": null,
+      "leavesOutDetailClasses": false
     },
     {
       "key": "msmGrid",
-      "minZoom": 8
+      "minZoom": 8,
+      "leavesOutDetailClasses": false
     }
   ],
   "layerDataNatures": [
@@ -105,7 +115,7 @@ export const mapDisplay = {
   ],
   "layers": [
     {
-      "id": "legalRestriction",
+      "id": "bicycleRestriction",
       "label": "自転車の通行規制",
       "dataSource": "road_surface",
       "category": "roadCondition",
@@ -113,7 +123,7 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": true,
       "description": [
-        "法律で自転車が通れない道と、一方通行の道で走れる向きと、交差点で曲がれる向きを示します"
+        "自転車が通れない道と、一方通行の道で走れる向きと、交差点で曲がれる向きを示します"
       ],
       "panelHint": [
         "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n・上下線が分かれた道の片側には、帯を出しません。\n・曲がれる向きの標識は、地図を寄せたときに、出発時刻の時点で効くものだけを出します。"
@@ -781,7 +791,7 @@ export const mapDisplay = {
     "chevronStrokePx": 3.5,
     "bandOpacity": 0.5,
     "layers": {
-      "legalRestriction": {
+      "bicycleRestriction": {
         "roadLayer": "road_surface",
         "kindProperty": "hard-filter",
         "colors": {
@@ -835,7 +845,7 @@ export const mapDisplay = {
         "markDescriptions": {
           "stripe": "自転車が通れない道です。ルートは通りません（時間を決めた規制は、その時間に通る見込みのとき）。",
           "band": "山形の向きにだけ走れます。ルートは逆向きに走りません（時間を決めた規制は、その時間に通る見込みのとき）。",
-          "turn": "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません（標識は地図を寄せたときに出ます）。"
+          "turn": "交差点の手前の標識の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません（標識は地図を寄せたときに出ます）。"
         },
         "kinds": {
           "traffic_closure": {
@@ -891,8 +901,8 @@ export const mapDisplay = {
         "markDescriptions": {
           "stripe": "台帳で自転車が通れない道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。",
           "band": "台帳で、山形の向きにだけ走れる道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。",
-          "stop": "台帳で自転車も一時停止する所です（塗った丸の印。地図を寄せたときに出ます）。",
-          "turn": "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です（白抜きの丸の印。地図を寄せたときに出ます）。"
+          "stop": "台帳で自転車も一時停止する所です（印は地図を寄せたときに出ます）。",
+          "turn": "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です（印は地図を寄せたときに出ます）。"
         },
         "kinds": {
           "pedestrian_road": {

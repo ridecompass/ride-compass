@@ -9,10 +9,10 @@
 
 | レイヤー | ファイル |
 |---|---|
-| domain | `hard_filters.py`（0次フィルタ）・`road_avoidance.py`（道の行ごとの避け方）・`cost_preference.py`（費用の式の利用者の値: 全体のつまみと費用の軸ごとの倍率と、その範囲）・`cost_axes.py`（費用の軸の定義の型・検証と、プロセス内の定義。体力の費目ごとの決まり［走りの内訳の欄・事実・地図のレンズの物差し・値が変わる走る条件・漕ぎ出し］の1つの表`cost_axes.py: EFFORT_ITEM_RULES`も持ち、費目を足すとそこへ1行足す。道のストレスの軸が材料の列から引く区間ごとの重さ［`cost_axes.py: CategoricalBurden.weights`・`cost_axes.py: LinearBurden.weights`］、画面へ配る軸の一覧［見せ方と識別色を軸の順で］`cost_axes.py: cost_axis_catalog`も持つ）・`axis_catalog.py`（`GET /api/cost-axes`が配る軸の一覧・総合のレンズ・レンズの段を、今の費用の軸の定義から1つに組む`axis_catalog.py: current_cost_axis_catalog`）・`ledger_costs.py`（費目の帳簿の式。代償の秒と、その較正値の束）・`axis_templates.py`（道のストレスの重さを材料から引く折れ線と表引き）・`search_materials.py`（探索の材料の表）・`material_catalog.py`・`material_coverage_spec.py`（材料の欠損率の測り方の型と、欠損率の見出し）・`material_value_labels.py`（材料のタグの値ごとの日本語の対訳表）・`material_sql.py`（材料の値をSQLで導出する式。道・ノードの生データを読む副問い合わせは`infrastructure/source_models.py`。SQLの値の綴り［`material_sql.py: sql_literals`］と、`LIKE`の型の中で文字として当てる式［`material_sql.py: like_escaped_sql`］も持つ）・`road_classes.py`（道の区分の全体の型と、区分に道を振り分ける式）・`road_class_catalog.py`（道の区分を画面の設定で配る形）・`route_profiles.py`（ひな形の全体の型と、今の軸・道の段の行に無い名指しを見つける・外す式と、プロセス内の全体） |
+| domain | `hard_filters.py`（0次フィルタ）・`road_avoidance.py`（道の行ごとの避け方）・`cost_preference.py`（費用の式の利用者の値: 全体のつまみと費用の軸ごとの倍率と、その範囲）・`cost_axes.py`（費用の軸の定義の型・検証と、プロセス内の定義。体力の費目ごとの決まり［走りの内訳の欄・事実・地図のレンズの物差し・値が変わる走る条件・漕ぎ出し］の1つの表`cost_axes.py: EFFORT_ITEM_RULES`も持ち、費目を足すとそこへ1行足す。道のストレスの軸が材料の列から引く区間ごとの重さ［`cost_axes.py: CategoricalBurden.weights`・`cost_axes.py: LinearBurden.weights`］、画面へ配る軸の一覧［見せ方と識別色を軸の順で］`cost_axes.py: cost_axis_catalog`も持つ）・`axis_catalog.py`（`GET /api/cost-axes`が配る軸の一覧・総合のレンズ・レンズの段を、渡された写しの定義から1つに組む`axis_catalog.py: cost_axis_catalog_response`）・`ledger_costs.py`（費目の帳簿の式。代償の秒と、その較正値の束）・`axis_templates.py`（道のストレスの重さを材料から引く折れ線と表引き）・`search_materials.py`（探索の材料の表）・`material_catalog.py`・`material_coverage_spec.py`（材料の欠損率の測り方の型と、欠損率の見出し）・`material_value_labels.py`（材料のタグの値ごとの日本語の対訳表）・`material_sql.py`（材料の値をSQLで導出する式。道・ノードの生データを読む副問い合わせは`infrastructure/source_models.py`。SQLの値の綴り［`material_sql.py: sql_literals`］と、`LIKE`の型の中で文字として当てる式［`material_sql.py: like_escaped_sql`］も持つ）・`road_classes.py`（道の区分の全体の型と、区分に道を振り分ける式）・`road_class_catalog.py`（道の区分を画面の設定で配る形）・`route_profiles.py`（ひな形の全体の型と、今の軸・道の段の行に無い名指しを見つける・外す式と、プロセス内の全体） |
 | services | `material_coverage_service.py`・`cost_axis_service.py`（費用の軸の定義の読み込みと管理APIの入れ替え）・`road_class_service.py`（道の区分の読み込みと管理APIの入れ替え）・`route_profile_service.py`（ひな形の読み込みと管理APIの入れ替え。軸・区分の入れ替えが同じ取引でひな形から外す口`services/route_profile_service.py: write_pruned_route_profiles`も持つ） |
 | infrastructure | `material_coverage.py`（材料ごとの欠損割合の集計。DBの集計クエリと、道路網の配列の値の数え上げ）・`cost_axis_models.py`・`cost_axis_repository.py`・`road_class_models.py`・`road_class_repository.py`・`route_profile_models.py`・`route_profile_repository.py` |
-| api | `material_catalog.py`（材料の欠損割合のエンドポイント）・`cost_axis_catalog.py`（`GET /api/cost-axes`で費用の軸の見せ方・総合のレンズ・色の物差しから刻んだ段を画面へ配る。地図のレンズの要求の利用者の値の受け口`cost_preference_query`も持つ）・`cost_axis_admin.py`・`road_class_admin.py`・`route_profile_admin.py`（どれも全体の読みと入れ替えの管理API）・`client_config.py`（`GET /api/client-config`。較正値・事故の収録年・道の区分・公開のひな形を画面へ配る） |
+| api | `material_catalog.py`（材料の欠損割合のエンドポイント）・`cost_axis_catalog.py`（`GET /api/cost-axes`で費用の軸の見せ方・総合のレンズ・色の物差しから刻んだ段を画面へ配る）・`cost_preference_request.py`（利用者の値を受ける要求の型`api/cost_preference_request.py: CostPreferenceRequest`と、地図のレンズのタイルがクエリで受ける口`api/cost_preference_request.py: cost_preference_query`）・`cost_axis_admin.py`・`road_class_admin.py`・`route_profile_admin.py`（どれも全体の読みと入れ替えの管理API）・`client_config.py`（`GET /api/client-config`。較正値・事故の収録年・道の区分・公開のひな形を画面へ配る） |
 
 `material_sql.py`が**domainにある**のは、材料が何から導かれるかがdomainの知識だから。
 道路網の配列を作る読み出し（`road_graph_repository.py: get_edge_material_arrays`）と本モジュールの
@@ -48,7 +48,7 @@
 直す前に読み込んだ画面が消えた行の鍵を送りうる。今の行へ揃えるのは`domain/road_avoidance.py: resolve_road_avoidance`で、
 応答には揃えた後の今の行を全部返す。
 
-- 0次フィルタは法的に自転車が通行できない道を外す（法の決まりは`domain/legal_rules.py: PROHIBITED_RULES`）。
+- 0次フィルタは自転車がいつも通れない道（法の決まりの通行禁止と、OSM で通行止め・私道と書かれた道）を外す（法の決まりは`domain/legal_rules.py: PROHIBITED_RULES`）。
   走れるが走りにくい道（国道等）は、0次フィルタではなく下の避け方で扱う。時刻で変わる事実（交通規制の種類ごとの材料。種類は`domain/traffic_regulation.py: REGULATION_SPECS`）を読むフィルタは、
   ルートは区間を通るころの時間帯の事実へ当て直し（`domain/timed_regulations.py: TimedRegulations`。区分の段と同じ判定の中で）、
   地図は出発時刻のコマの事実へ当てて焼く。
@@ -192,12 +192,13 @@
   503で返す（`api/failure_replies.py: install_failure_replies`）。
 - **画面の設定は解決した形で配る**（`GET /api/client-config`の`road_classes`の欄。`domain/road_class_catalog.py`）。公開した分け方
   だけを出し、色・層の説明のうち区分から組む部分をbackendが決める。区分の説明は意味の文だけで、条件は管理の経路
-  （`/api/admin/road-classes`）でだけ見せる。
+  （`/api/admin/road-classes`）でだけ見せる。引いた地図で描かない区分の道を地図が描き始めるズームも同じ欄で配り
+  （`domain/road_class_catalog.py: RoadClassCatalog.detail_classes_min_zoom`）、省く区分が無ければnullにする（引いた地図も全部の道を描く）。
 - **道路タブの見出しは地図の層から作る**: 管理DBの見出しは除外に出す分け方ごとに1つで、名前は分け方の名前、並びは凡例の層の並び
   （`domain/road_classes.py: published_map_layers`）。見出しの名前・並びを別に持たないので、凡例と道路タブは食い違わない。
   除外に出す分け方は地図の線の層でなければならない（外部キー）——凡例に無い見出しを作らない。法の決まりの行（0次ハードフィルタの
-  行）は先頭の1つの見出しにまとめ、見出しは地図の層「自転車の通行規制」（`domain/map_display.py: LEGAL_RESTRICTION_LAYER_ID`・
-  `LEGAL_RESTRICTION_LABEL`）と同じにする。行の`heading`が見出しを指し、`section`・`class_key`は路面タイルから道を引く鍵のまま。
+  行）は先頭の1つの見出しにまとめ、見出しは地図の層「自転車の通行規制」（`domain/map_display.py: BICYCLE_RESTRICTION_LAYER_ID`・
+  `BICYCLE_RESTRICTION_LABEL`）と同じにする。行の`heading`が見出しを指し、`section`・`class_key`は路面タイルから道を引く鍵のまま。
 - **地図の線の層の値もbackendが決める**（`domain/road_classes.py: layer_columns`）。値は区分の鍵か「データなし」で、地図の線
   （路面タイルに焼く）とルートの区間の帯が同じ値を読む。地図は条件を当てない。
 - **本番へは管理APIで全体を入れる**（`PUT /api/admin/road-classes`・`PUT /api/admin/cost-axes`）。全体のJSONは本番の今の全体

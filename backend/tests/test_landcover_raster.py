@@ -22,11 +22,12 @@ from PIL import Image
 from rasterio.transform import from_origin
 from rasterio.warp import transform as transform_points
 
+from app.domain.landcover import LANDCOVER_TILE_SIZE_PX
 from app.infrastructure import landcover_raster
 
 HALF_WORLD_M = 20037508.342789244
 TOKYO = (14, 14552, 6451)
-SIZE = landcover_raster.TILE_SIZE
+SIZE = LANDCOVER_TILE_SIZE_PX
 
 
 def tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:
@@ -124,8 +125,9 @@ def test_the_image_paints_painted_classes_in_their_colour_and_leaves_the_rest_cl
     unpainted = [c for c in classes if not c.painted]
     assert painted, "塗るクラスが1つも無い"
     assert unpainted, "塗らないクラスが1つも無い"
-    unknown = next(v for v in range(1, 256) if v not in {c.value for c in classes})
-    over_tile(raster_store / "a.tif", stripes(painted[0].value, unpainted[0].value, unknown), *TOKYO)
+    pixels = landcover_raster.LULC_CLASS_PIXELS
+    unknown = next(v for v in range(1, 256) if v not in pixels.values())
+    over_tile(raster_store / "a.tif", stripes(pixels[painted[0].percent_field], pixels[unpainted[0].percent_field], unknown), *TOKYO)
 
     image = decoded(landcover_raster.render_tile(landcover_raster.open_rasters(), *TOKYO))
 

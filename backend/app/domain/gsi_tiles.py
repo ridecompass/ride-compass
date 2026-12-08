@@ -11,6 +11,10 @@ from pydantic import Field
 #: 地理院タイルの配信元。
 GSI_TILE_ORIGIN = "https://cyberjapandata.gsi.go.jp"
 
+#: 地理院タイル（色別標高図・標高タイル）の1枚の一辺の画素数。配信元の仕様（https://maps.gsi.go.jp/development/siyou.html・
+#: https://maps.gsi.go.jp/development/demtile.html）。
+GSI_TILE_SIZE_PX = 256
+
 #: 色別標高図。画面が配信元から直に読む住所と、配信元が実データを持つ上限。
 RELIEF_TILE_URL = f"{GSI_TILE_ORIGIN}/xyz/relief/{{z}}/{{x}}/{{y}}.png"
 RELIEF_MAX_ZOOM = 15

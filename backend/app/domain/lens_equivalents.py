@@ -31,6 +31,9 @@ from app.domain.tuning import BASE_CRR_ID, LENS_SCALE_STEPS_ID
 
 _ROAD_M = 1000.0
 
+#: 段の名前の事実を求める利用者の値（標準のつまみと倍率）。利用者の値がこれと違うと、同じ事実の道が別の段の色で塗られる。
+LENS_FACTS_PREFERENCE = CostPreference()
+
 #: 物差し → 段。
 _Facts = Callable[[LensScale], LensBands]
 
@@ -38,7 +41,7 @@ _Facts = Callable[[LensScale], LensBands]
 def lens_bands(settings: ModelSettings) -> dict[str, LensBands]:
     """レンズid（総合と軸id）→ 地図のレンズの段。"""
     axes, road_classes = settings.cost_axes, settings.road_classes
-    parameters = ledger_parameters(CostPreference(), settings.tuning)
+    parameters = ledger_parameters(LENS_FACTS_PREFERENCE, settings.tuning)
     steps = int(settings.tuning.value(LENS_SCALE_STEPS_ID))
 
     def seconds_of(axis_id: str) -> Callable[..., np.ndarray]:

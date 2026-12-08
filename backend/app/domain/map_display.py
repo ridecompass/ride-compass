@@ -15,7 +15,6 @@ from app.domain.place_search import ADDRESS_AREA_ATTRIBUTIONS
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES, PRIMARY_ATTRIBUTES_BY_ID
 from app.domain.registry import DisplayAxisSpec
 from app.domain.region import ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
-from app.domain.traffic_regulation import REGULATION_SPECS, RegulationKind, RegulationPlace
 from app.domain.weather_elements import (
     MSM_FORECAST_HOURS,
     WEATHER_ELEMENTS,
@@ -77,6 +76,8 @@ class MapLayerDataSource(NamedTuple):
     key: str
     #: このズーム未満では配信されない（ONにしても地図には何も出ない）。無いものはNone。
     min_zoom: int | None = None
+    #: 引いた地図で描かない区分（`domain/road_classes.py: RoadClassDefinitions.detail_classes`）の道を、路面タイルと同じズームまで省くか。
+    leaves_out_detail_classes: bool = False
 
 
 #: タイルで配る一次属性の系統（`domain/registry.py: TileKind`の名前）。道の線の層の情報源は`_ROAD_LAYER_DATA_SOURCE`。
@@ -96,9 +97,9 @@ _REFERENCE_DATA_SOURCE = "regulation_reference"
 #: 最小ズームは配信の性質なので情報源の側で持つ——レイヤーごとに書くと、同じタイルを
 #: 読むレイヤーの1つだけ書き忘れても型が通り、その行だけ案内が出ない。
 MAP_LAYER_DATA_SOURCES: tuple[MapLayerDataSource, ...] = (
-    MapLayerDataSource(_ROAD_LAYER_DATA_SOURCE, ROAD_SURFACE_TILE_MIN_ZOOM),
-    MapLayerDataSource(_LENS_DATA_SOURCE, ROAD_TILE_MIN_ZOOM),
-    MapLayerDataSource(_REFERENCE_DATA_SOURCE, ROAD_TILE_MIN_ZOOM),
+    MapLayerDataSource(_ROAD_LAYER_DATA_SOURCE, ROAD_SURFACE_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
+    MapLayerDataSource(_LENS_DATA_SOURCE, ROAD_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
+    MapLayerDataSource(_REFERENCE_DATA_SOURCE, ROAD_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
     *(MapLayerDataSource(kind, ROAD_TILE_MIN_ZOOM) for kind in _TILE_KINDS),
     MapLayerDataSource("gsiRelief"),
     MapLayerDataSource("landcoverRaster", LANDCOVER_TILE_MIN_ZOOM),
@@ -245,15 +246,15 @@ def _static_layer_ids() -> tuple[str, ...]:
 
 #: 自転車の通行の決まり（通れない道の縞と、一方通行の走れる向きの帯）を描く層。路面タイルが焼く0次ハードフィルタの名前と走れる向きを
 #: 描く（どの一次属性・気象のグループにも属さない）。
-LEGAL_RESTRICTION_LAYER_ID = "legalRestriction"
+BICYCLE_RESTRICTION_LAYER_ID = "bicycleRestriction"
 #: その層の名前。道路タブの法の決まりの行の見出しも同じ名前にする。
-LEGAL_RESTRICTION_LABEL = "自転車の通行規制"
+BICYCLE_RESTRICTION_LABEL = "自転車の通行規制"
 #: 警察の台帳（JARTIC）の写しの交通規制を参考に描く層。ルートと所要時間はこの規制を読まないので、ルートが守る規制の層
-#: （`LEGAL_RESTRICTION_LAYER_ID`）と別の層・別の描き方にする。描く値は`domain/regulation_reference.py`が作る。
+#: （`BICYCLE_RESTRICTION_LAYER_ID`）と別の層・別の描き方にする。描く値は`domain/regulation_reference.py`が作る。
 REGULATION_REFERENCE_LAYER_ID = "regulationReference"
 
 #: 地図に載るものの名前。費用の軸のレンズは実行時に決まるためここには現れない。
-_MAP_LAYER_IDS: tuple[str, ...] = (LEGAL_RESTRICTION_LAYER_ID, REGULATION_REFERENCE_LAYER_ID, *_static_layer_ids(),
+_MAP_LAYER_IDS: tuple[str, ...] = (BICYCLE_RESTRICTION_LAYER_ID, REGULATION_REFERENCE_LAYER_ID, *_static_layer_ids(),
                                    *WEATHER_LAYER_GROUPS)
 
 
@@ -413,13 +414,13 @@ _DISASTER_BY_FRAME_RULE = _disaster_by_frame_rule()
 
 #: `_MAP_LAYER_IDS`の1つずつの宣言。並びが一覧の行の並び（種別の中の順）になる。**過不足は生成の時点で落ちる**（`MAP_LAYERS`）。
 _LAYER_SPECS: dict[str, MapLayerSpec] = {
-    # 法で走れない道と、一方通行の走れる向きは、背景の地図が道を描く限りいつも示す（最初に出す。切れば覚える）。
-    LEGAL_RESTRICTION_LAYER_ID: MapLayerSpec(
+    # いつも通れない道と、一方通行の走れる向きは、背景の地図が道を描く限りいつも示す（最初に出す。切れば覚える）。
+    BICYCLE_RESTRICTION_LAYER_ID: MapLayerSpec(
         _ROAD_LAYER_DATA_SOURCE,
         "roadCondition",
         initially_shown=True,
-        label=LEGAL_RESTRICTION_LABEL,
-        description=("法律で自転車が通れない道と、一方通行の道で走れる向きと、交差点で曲がれる向きを示します",),
+        label=BICYCLE_RESTRICTION_LABEL,
+        description=("自転車が通れない道と、一方通行の道で走れる向きと、交差点で曲がれる向きを示します",),
         panel_hint=(
             "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n"
             "・上下線が分かれた道の片側には、帯を出しません。\n"
@@ -721,45 +722,6 @@ ROAD_INSPECTED_WIDTH_PX = 8
 AVOIDANCE_RAIL_WIDTH_PX = 2
 AVOIDANCE_RAIL_GAP_PX = 2
 AVOIDANCE_AVOIDED_DASH: tuple[float, ...] = (3, 2)
-#: 通れない道の縞と、一方通行の帯の模様（`LEGAL_RESTRICTION_LAYER_ID`の層）。線の太さは背景の地図がその道を描く太さに合わせる
-#: （道路タブを地図で見ている間の段の線も同じ太さ）。縞は1周期の幅（px）、帯は山形の間隔と線の太さ（px）と帯の濃さ。
-LEGAL_STRIPE_PERIOD_PX = 10
-ONE_WAY_CHEVRON_SPACING_PX = 14
-ONE_WAY_CHEVRON_STROKE_PX = 3.5
-ONE_WAY_BAND_OPACITY = 0.5
-#: 曲がる所の禁止の通れる向きの標識（`LEGAL_RESTRICTION_LAYER_ID`の層）の一辺と、交差点から入る道の手前へ離す距離（px）。
-TURN_SIGN_SIZE_PX = 18
-TURN_SIGN_SETBACK_PX = 22
-
-
-#: `LEGAL_RESTRICTION_LAYER_ID`の層の凡例の、規制の種類に当たらない通行禁止の縞の行の説明。
-LEGAL_STRIPE_DESCRIPTION = "自転車がいつも通れない道です。ルートは通りません。"
-#: 同じ凡例の、規制の種類の行の説明。行の名前は種類の宣言が持ち、説明は種類を描く絵（縞・一方通行の帯・曲がる所の標識）ごとに持つ。
-REGULATION_STRIPE_DESCRIPTION = "自転車が通れない道です。ルートは通りません（時間を決めた規制は、その時間に通る見込みのとき）。"
-ONE_WAY_BAND_DESCRIPTION = "山形の向きにだけ走れます。ルートは逆向きに走りません（時間を決めた規制は、その時間に通る見込みのとき）。"
-TURN_SIGN_DESCRIPTION = "交差点の手前の青い丸の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません（標識は地図を寄せたときに出ます）。"
-
-#: 規制の種類を地図に描く絵。区間の規制は、向きを持つ種類は一方通行の帯（`band`）、ほかは通れない道の縞（`stripe`）。曲がる所は
-#: 標識か印（`turn`）、区間の終わり（一時停止）は印（`stop`）。
-REGULATION_MARKS: dict[RegulationKind, str] = {
-    kind: ("turn" if spec.place is RegulationPlace.TURN else "stop" if spec.place is RegulationPlace.EDGE_END
-           else "band" if spec.directed else "stripe")
-    for kind, spec in REGULATION_SPECS.items()}
-#: 参考の層（`REGULATION_REFERENCE_LAYER_ID`）の縞と帯を、背景の地図が描く道の縁から離す幅と、縞と帯の太さ（px。ルートが守る規制の
-#: 縞・帯は道の太さで道の上に描くので、その外に出る）、曲がる所の白抜きの丸の線の太さ、一時停止の塗った丸と曲がる所の白抜きの丸の
-#: 半径（px。同じ交差点の端に重なっても見分けられる大きさの差にする）。
-REGULATION_REFERENCE_GAP_PX = 2
-REGULATION_REFERENCE_BAND_WIDTH_PX = 6
-REGULATION_REFERENCE_RING_WIDTH_PX = 2.5
-REGULATION_REFERENCE_STOP_RADIUS_PX = 3.5
-REGULATION_REFERENCE_TURN_RADIUS_PX = 6.5
-#: 参考の層を押したときの小窓の頭に出す断り。
-REGULATION_REFERENCE_NOTICE = "警察の台帳（JARTIC）の写しで、参考です。ルートと所要時間には使っていません。現地の標識に従ってください。"
-#: 参考の層の凡例の、種類を描く絵（縞・帯・一時停止の印・曲がる所の印）ごとの説明。時間を決めた規制も時刻によらず描く。
-REGULATION_REFERENCE_STRIPE_DESCRIPTION = "台帳で自転車が通れない道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。"
-REGULATION_REFERENCE_BAND_DESCRIPTION = "台帳で、山形の向きにだけ走れる道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。"
-REGULATION_REFERENCE_STOP_DESCRIPTION = "台帳で自転車も一時停止する所です（塗った丸の印。地図を寄せたときに出ます）。"
-REGULATION_REFERENCE_TURN_DESCRIPTION = "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です（白抜きの丸の印。地図を寄せたときに出ます）。"
 
 #: 値が無い（不明・データなし）線の破線の刻み（線の太さを1とする長さ）。道の線・レンズの線・ルートの線で共有する。
 #: 乗り換え帯の破線（`ROUTE_SPLICE_DASH`）より細かく刻み、操作の状態と見分けられるようにする。

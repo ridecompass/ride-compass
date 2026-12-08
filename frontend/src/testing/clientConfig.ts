@@ -81,10 +81,15 @@ export function avoidanceRow(
 
 /** 応答の`road_classes`。 */
 export function roadClassCatalog(
-  overrides: { map_layers?: RoadMapLayerView[]; avoidance?: Partial<RoadAvoidanceView> } = {},
+  overrides: {
+    map_layers?: RoadMapLayerView[];
+    avoidance?: Partial<RoadAvoidanceView>;
+    detail_classes_min_zoom?: number | null;
+  } = {},
 ): RoadClassCatalog {
   return {
     map_layers: overrides.map_layers ?? [],
     avoidance: { levels: [], sections: [], rows: [], ...overrides.avoidance },
+    detail_classes_min_zoom: overrides.detail_classes_min_zoom ?? null,
   };
 }

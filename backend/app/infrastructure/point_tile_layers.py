@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from app.domain.accident import BICYCLE_SQL, FATAL_SQL
 from app.domain.geo import degrees_covering_m
 from app.domain.map_display import POINT_CLUSTER_CELLS_PER_TILE, point_cluster_sql
-from app.domain.primary_attributes import PRIMARY_ATTRIBUTES, SUPPLY_PLACE_GROUPS, stop_poi_map_group_sql
+from app.domain.primary_attributes import SUPPLY_PLACE_GROUPS, stop_poi_map_group_sql
 from app.domain.registry import PrimaryAttributeSpec, TileKind
 from app.domain.stop_place import StopPlaceGroup
 from app.domain.traffic import SIGNAL_KIND, STOP_CLUSTER_REACH_STEPS, STOP_POI_KINDS, stop_cluster_sql, stop_kind_sql
@@ -30,7 +30,7 @@ from app.infrastructure.cache_identity import shape_digest
 from app.infrastructure.derived_data_meta import recorded_tuning_sql
 from app.infrastructure.derived_models import grouped_place_sql
 from app.infrastructure.source_models import COVERAGE_SQL, NODES_SOURCE_SQL, accidents_within_sql
-from app.infrastructure.vector_tile import ROAD_SURFACE_LAYER_NAME, TILE_BUFFER
+from app.infrastructure.vector_tile import TILE_BUFFER
 
 
 @dataclass(frozen=True)
@@ -196,10 +196,12 @@ POINT_TILE_LAYERS: dict[str, PointTileLayer] = {
 }
 
 
-def check_point_tile_layers(layers: Mapping[str, PointTileLayer], attributes: Iterable[PrimaryAttributeSpec]) -> None:
-    """点の一次属性を配らない・タイルの中のレイヤーを取り違える宣言を断る。
+def check_point_tile_layers(layers: Mapping[str, PointTileLayer], attributes: Iterable[PrimaryAttributeSpec],
+                            road_source_layers: Iterable[str]) -> None:
+    """点の一次属性を配らない・タイルの中のレイヤーを取り違える宣言を断る。`road_source_layers`は道の区間の線のタイルの
+    source-layer名の全部。
 
-    地図に点として出す一次属性が指す系統が宣言に無いと、画面はその点のタイルを要求できない。source-layer名を道路の
+    地図に点として出す一次属性が指す系統が宣言に無いと、画面はその点のタイルを要求できない。source-layer名を道の区間の線の
     タイルや別のレイヤーと同じにすると、画面がタイルの中のレイヤーを取り違える。
     """
     unserved = {
@@ -207,9 +209,6 @@ def check_point_tile_layers(layers: Mapping[str, PointTileLayer], attributes: It
     }
     if unserved:
         raise ValueError(f"点の一次属性が指す系統{unserved}を配るレイヤーが無い")
-    names = [ROAD_SURFACE_LAYER_NAME, *(layer.source_layer for layer in layers.values())]
+    names = [*road_source_layers, *(layer.source_layer for layer in layers.values())]
     if len(set(names)) != len(names):
         raise ValueError(f"source-layer名が重なる: {names}")
-
-
-check_point_tile_layers(POINT_TILE_LAYERS, PRIMARY_ATTRIBUTES)

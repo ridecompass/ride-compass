@@ -57,9 +57,12 @@ def validate_tile_coords(z: int, x: int, y: int) -> None:
     try:
         check_tile_index(z, x, y)
     except PydanticCustomError as error:
-        raise RequestValidationError(
-            [{"type": error.type, "loc": ("path",), "msg": error.message(), "input": {"z": z, "x": x, "y": y}}]
-        ) from None
+        raise invalid_tile_request(error.type, ("path",), {"z": z, "x": x, "y": y}, error.message()) from None
+
+
+def invalid_tile_request(error_type: str, loc: tuple[str, ...], value: object, message: str) -> RequestValidationError:
+    """タイルの要求を、型の検査と同じ形の422で断る例外。経路の引数の型で表せない断り（レイヤーごとの条件）が使う。"""
+    return RequestValidationError([{"type": error_type, "loc": loc, "msg": message, "input": value}])
 
 
 def tile_response(content: bytes, media_type: str = MVT_CONTENT_TYPE) -> Response:

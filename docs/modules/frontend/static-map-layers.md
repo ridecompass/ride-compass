@@ -68,7 +68,7 @@
 | `services/placeLinkApi.ts` | 地図の点の名前から開く外の地図のリンクを backend（`GET /api/place-link`）に引く口と、点ごとに取得を共有する問い合わせ（`services/placeLinkApi.ts: placeLinkQuery`） |
 | `features/map/MapView/RoadInspectorPopup.tsx`（上の帯と属性の箇所） | 道をクリックしたときの詳細（**Reactで描き、MapLibreのPopupへportalで差し込む**）。上の帯に、道の層を出していればその先頭の層の線と同じ見本（`features/map/scene/groups/roadLines.ts: shownRoadTrackOf`）・名前（名前の無い道は出さない）・事実の要約（路面等）を出し、属性（タイルの事実と、難所を取ったときに届くタグ。**同じ項目は1度だけ**で、日本語の値だけを出し、英語の生の値と登録外のタグはその中の「その他のタグ」にさらに畳む）は畳む——地図の上の小さな枠に収めるため。中身の高さには上限を付けて中でスクロールさせ、中身が伸び縮みしたら置く向きを決め直す（MapLibreのPopupは地図が動いたときにしか決め直さず、開いた後に伸びた中身が画面の外へはみ出す）。道のストレス（開いたら取りに行く、地図のレンズと同じ値と事実）は[地図: レンズ・ルート色分け](map-axis-coloring.md)の同じファイルの行。**デバッグログONのときだけフィーチャーの鍵を出す**——値がおかしい道を見つけたとき、地図で押した範囲をそのままbackendの調査へ渡せるようにする。一般の利用者には読めない値のため常時は出さない |
 | `features/map/MapView/roadFacts.ts` | クリックした道の「事実」（例: 道路名・路面の種類・農道・林道の等級・トンネル）を押した所に近い道の答えのプロパティから組み立てる純関数。項目名と値の呼び名、タイルのどの属性を読むか（`features/map/MapView/roadFacts.ts: tile_property`）は材料カタログ（生成物`material-catalog.json`）から引く。材料の外の列（識別子・道路名）の名前は生成物`region-tile-config.json`の`region-tile-config.json: roads_at.properties`から引き、フィーチャーの鍵（道の窓へ送り、デバッグで出す）もここの関数（`roadFeatureKey`）で読む。該当しない項目は行ごと出さない（「なし」が並ぶと該当する項目が埋もれる）。路面の種類（材料`surface`。区分ではなくタグの値の呼び名）だけは値が無くても「不明」として出す——どの道でも最初に見たい項目で、行ごと消すと「舗装されていない」と読める |
-| `features/map/regionApi.ts`（`features/map/regionApi.ts: roadTileUrl`/`features/map/regionApi.ts: pointTileUrl`） | ベクタタイルのURLテンプレート（路面タイルは出発時刻を含む路面タイルのコマの印を載せる。`features/map/regionApi.ts: lensTileUrl`は[地図: レンズ・ルート色分け](map-axis-coloring.md)の管轄）。道の区間の線のレイヤー（路面と参考の層）はどれも1つの配信（backend `GET /api/region/road-tiles/{layer}/...`）で、点のレイヤーもどれも1つの配信（backend `GET /api/region/point-tiles/{layer}/...`）。どちらもURLはレイヤー名（生成物`region-tile-config.json`の`region-tile-config.json: road_layers`・`region-tile-config.json: point_layers`の鍵）で組み、source-layer名と（道の区間の線のレイヤーは）配り始めるズームも同じ一覧から読む |
+| `features/map/regionApi.ts`（`features/map/regionApi.ts: roadTileUrl`/`features/map/regionApi.ts: pointTileUrl`） | ベクタタイルのURLテンプレート（`features/map/regionApi.ts: lensTileUrl`は[地図: レンズ・ルート色分け](map-axis-coloring.md)の管轄）。道の区間の線のレイヤーはどれも1つの配信（backend `GET /api/region/road-tiles/{layer}/...`）で、点のレイヤーもどれも1つの配信（backend `GET /api/region/point-tiles/{layer}/...`）。どちらもURLはレイヤー名（生成物`region-tile-config.json`の`region-tile-config.json: road_layers`・`region-tile-config.json: point_layers`の鍵）で組み、source-layer名も同じ一覧から読む。道の区間の線のレイヤーは一覧の値ごとに配り始めるズーム・出典・時刻で変わるかを持ち、`features/map/scene/groups/roadLines.ts: roadTilesFrom`が一覧を回して配信先を作る（出発時刻を含む路面タイルのコマの印は、時刻で変わるレイヤーのURLにだけ載せる）。層を足しても frontend の手書きは要らない |
 | `lib/tileBaseUrl.ts` | タイル配信元オリジンの決定（既定はフロント自身のオリジン＝rewrites経由、`lib/tileBaseUrl.ts: NEXT_PUBLIC_TILE_BASE_URL`設定時はbackend直接）。路面/POI/事故タイル・国土地理院の標高タイル（地形の陰影）・JMA動的タイル（[動的気象レイヤー](dynamic-weather-layers.md)）が共通に使う |
 | `features/map/MapOverlayControls/MapOverlayControls.tsx` | 地図の左上の「表示」のボタンと、押すと開く地図に出す情報の一覧（下記「最上位グルーピング」）。群への束ね方と並びはレイヤーカタログ（`features/map/MapOverlayControls/MapOverlayControls.tsx: mapOverlayGroupFor`・`mapLayers.ts: MAP_OVERLAY_GROUP_ORDER`）から導く。一覧は「重ねる情報」と「範囲と色」のタブに分ける。「重ねる情報」は群の見出しで中身をたため、群ごとに一覧に並べる項目を選べ、末尾にまとめて戻す操作（下記「まとめて戻す操作」）を並べる。「範囲と色」は`features/map/MapOverlayControls/MapLookSettings.tsx`が描く |
 | `features/map/MapOverlayControls/MapLookSettings.tsx` | 「表示」の「範囲と色」のタブ。表示する範囲（ルート沿い・地図全体。下記「ルートの近くの点」）と地図の色（明るい・暗い。下記「暗い地図」）を2択で選び、説明は見出しのⓘで行のすぐ下に開く |
@@ -239,7 +239,7 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 **暗黙の前提**: 建物を道路の手前へ動かすと、面レイヤーを1枚も出していないときの基礎地図も
 「建物の上に道路」へ変わる。この地図はpitchを持たないため影響は小さい。
 
-**基礎地図の細い道の縁取りは、面の有無に関わらずいつも濃い灰で描く**（`palette.json: semantic.basemap_minor_road_casing`。
+**基礎地図の細い道の縁取りは、面の有無に関わらずいつも、配信元より濃く主要な道より目立たない灰で描く**（`palette.json: semantic.basemap_minor_road_casing`。
 `prepareBasemap`がスタイルごとに1度、`mapStyleOps.ts: MINOR_ROAD_CASING_LAYER_ID`に当たる層の`line-color`を描き替える）。libertyは
 引いた縮尺（z13.5より手前）の細い道を白い線を描かずに縁取りの線だけで描き、配信元の縁取りの薄い灰は、雨・色別標高図の面を
 重ねた地とほぼ同じ明るさになる（面は道路網の下に入るので、縁取りは面を重ねた地に載る）。描き替えた色は、面なしの地と雨の各段を
@@ -293,7 +293,7 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 通らないにした区分の道を、道の線の層より上に不透明の線で塗り、下の基礎地図を灰色に薄める（`features/map/basemapTheme.ts: themedPaint`）。
 「表示」の一覧の行と凡例は持たず、段ごとには出し入れしない。段の名前・並び・色（明るい地と暗い地の別）は画面の設定の`road_classes.avoidance.levels`が配り、行の鍵は`<タイルのプロパティ>.<値>`なので、
 画面は段も行も名指さない。道の値に当たる行の段のうち並びの後ろのもの（費用と同じ決め方）の色を、後ろの段から順に当てる式で決め、色を
-持たない段（通る）の道は楽でも苦でもないので絞り込みで落として描かない。選べない行（0次ハードフィルタ。法律で通れない道）は塗らない
+持たない段（通る）の道は楽でも苦でもないので絞り込みで落として描かない。選べない行（0次ハードフィルタ。いつも通れない道）は塗らない
 （`lib/roadAvoidance.ts: avoidanceChoiceOf`。下の「道に規制を描く層」のルートが守る規制の縞が示し、利用者が決めた禁止と分ける）。
 太さは背景の地図がその道を描く太さに、横に並べた道の線の層を覆う幅を足す（下の「背景の地図の道の太さ」）。「地図で見る」は端末に覚え（既定はON）、道路タブを出していて
 「地図で見る」がONの間だけ塗って下の地図を薄める（`features/map/view/useMapView.ts`）。路面タイルの無い縮尺では、道路タブのスイッチの下に
@@ -470,7 +470,7 @@ MSMを配るOpen-MeteoのCC BY 4.0も、リンク付きのクレジット・ラ�
 - 点: 押した所に描かれている点を1施設1行で並べる。束ねた代表点は、中の名前のある点を全部並べ、名前の無い残りを数を添えた1行にする（`lib/mapDisplay/pointLayers.ts: pointMembers`。印は中の点ごとの位置に置く）。見本・名前（Googleマップを開くリンク。名前の無い点は種類の名前）・道からの距離、区間を選んでいる間はその地点から見た前後。
 - 参考の規制: 上の帯に層の名前、押した所に描かれている規制を1件1行の条件の文（重なりを除く）で並べ、最後に、警察の台帳の写しで参考であり、ルートと所要時間には使っていない断りを出す。
 - 道: 上の帯に線の見本・名前・事実の要約、難所（開いたら取りに行く。区間の小窓と同じ1行で、合計と難所のある軸ごとの秒、「換算前」に切り替えると軸ごとの元の事実）・畳んだ属性。
-- 区間: 地図の区間の線は、区間の番号（`features/map/scene/groups/routeSources.ts: ROUTE_SEGMENT_INDEX_PROPERTY`）と線を塗る値（色分けのモードの式と凡例の絞り込みが読む値）だけを持ち、押すと選んでいる候補の同じ番号の区間を引く（押したときにしか使わない詳しさを地物に載せない。[データモデル](../../architecture/data-model.md)）。中身は道のりのグラフの表示の断面。上の帯に到達予想、グラフで選んでいる層のその地点の値（線の層の値と勾配・帯の層の区分）、区間の難所の内訳（`components/MapPopup/PenaltyBreakdown.tsx: PenaltyBreakdown`）。風は難所の内訳に入っているので、値を別に出さない。
+- 区間: 地図の区間の線は、区間の番号（`features/map/scene/groups/routeSources.ts: ROUTE_SEGMENT_INDEX_PROPERTY`）と線を塗る値（色分けのモードの式が読む値）だけを持ち、押すと選んでいる候補の同じ番号の区間を引く（押したときにしか使わない詳しさを地物に載せない。[データモデル](../../architecture/data-model.md)）。中身は道のりのグラフの表示の断面。上の帯に到達予想、グラフで選んでいる層のその地点の値（線の層の値と勾配・帯の層の区分）、区間の難所の内訳（`components/MapPopup/PenaltyBreakdown.tsx: PenaltyBreakdown`）。風は難所の内訳に入っているので、値を別に出さない。
 
 **区間を選んだとき。** 区間は地図で押しても、道のりのグラフで選んでも（押す・なぞる）同じに選ばれ、押した区間を強調し、区間に重ねずに区間の小窓を出す（上の段落）。点の出方は変えない（下の「ルートの近くの点」）。地図は動かさない（地図で押した区間の小窓が区間の上にも下にも入らないときを除く。上の段落）。グラフの下には地点の詳しくを出さず、区間の中身は地図の区間の小窓だけが出す。選んだ地点が地図の見えている所の外にあれば、グラフの右上の寄せるボタンを色で目立たせて知らせる。
 
@@ -593,9 +593,11 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 
 ## 「細い道は、拡大すると色が付きます」の案内
 
-路面タイルは、細い道まで全部描くズーム（`features/map/regionApi.ts: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`。backendの宣言を生成物で受け取る）より
-引いたズームでは、細い道の一部を描かない（どの道を省くかは backend が決める）。地図に出ない細い道を「区分の外」「データなし」と読ませないよう、そのズームの間は
-道の線の層のチップへ、凡例の上の但し書きとして`mapLayers.ts: THIN_ROADS_OMITTED_NOTICE`を出す（`useMapView.ts`）。道は描かれているので、上の「ズームインすると表示されます」と違い凡例を隠さない。
+引いた地図で描かない区分（管理データ）の道は、画面の設定の`road_classes.detail_classes_min_zoom`より引いたズームでは、それを省くと宣言した
+情報源（生成物`mapDisplay.ts`の`layerDataSources`の`leavesOutDetailClasses`）の絵に出ない。省く区分が無ければその値はnullで、どのズームでも省かない。
+地図に出ない細い道を「区分の外」「データなし」「難所でない」と読ませないよう、省いている間は、その情報源を読む層のチップへ凡例の上の但し書きとして
+`mapLayers.ts: THIN_ROADS_OMITTED_NOTICE`を出し（どの層が当たるかは`mapLayers.ts: omitsThinRoads`が情報源から決め、層を名指さない）、塗っているレンズの
+但し書きにも添える（`useLensControl.ts`）。道は描かれているので、上の「ズームインすると表示されます」と違い凡例を隠さない。
 道路タブで段を地図に塗っている間は、同じ文を道路タブの拡大の案内の置き場（`useMapView.ts`の`roadTabMap.notice`）にも出す。
 
 ## 最上位グルーピング（道路/環境/スポット）

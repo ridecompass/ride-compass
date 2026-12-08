@@ -35,7 +35,7 @@ from app.domain.route_request import (
 )
 from app.api.routers.debug_admin import LogLevelName
 from app.api.routers.derived_database import DERIVED_DATABASE_PATH
-from app.infrastructure.source_models import SOURCE_RUN_STATUS_LABELS
+from app.infrastructure.source_models import REGULATION_KIND_CODES, SOURCE_RUN_STATUS_LABELS
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import LENS_LAYER_NAME
 from app.services.region_service import ROAD_TILE_LAYERS
@@ -61,13 +61,7 @@ from app.domain.weather_elements import (
     weather_element_tile,
 )
 from app.domain.cycling_speed import CRUISE_SPEED_LABEL, TRAVEL_MODEL_WORDING
-from app.domain.traffic_regulation import REGULATION_SPECS
 from app.domain.road_classes import NO_DATA_VALUE
-from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
-from app.domain.legal_rules import TURN_PROHIBITED_RULES
-from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
-from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY, REFERENCE_TEXT_PROPERTY, REGULATION_REFERENCE_KINDS
-from app.domain.turn_signs import TURN_SIGN_BEARING_PROPERTY, TURN_SIGN_PROPERTY, TURN_SIGN_VALUES
 from app.domain.map_display import (
     ALWAYS_SHOWN_ATTRIBUTIONS,
     MODEL_VALUE_DISCLAIMER,
@@ -113,30 +107,6 @@ from app.domain.map_display import (
     AVOIDANCE_RAIL_WIDTH_PX,
     AVOIDANCE_RAIL_GAP_PX,
     AVOIDANCE_AVOIDED_DASH,
-    LEGAL_RESTRICTION_LAYER_ID,
-    LEGAL_STRIPE_DESCRIPTION,
-    REGULATION_REFERENCE_BAND_DESCRIPTION,
-    REGULATION_REFERENCE_BAND_WIDTH_PX,
-    REGULATION_MARKS,
-    REGULATION_REFERENCE_GAP_PX,
-    REGULATION_REFERENCE_LAYER_ID,
-    REGULATION_REFERENCE_NOTICE,
-    REGULATION_REFERENCE_RING_WIDTH_PX,
-    REGULATION_REFERENCE_STOP_DESCRIPTION,
-    REGULATION_REFERENCE_STOP_RADIUS_PX,
-    REGULATION_REFERENCE_STRIPE_DESCRIPTION,
-    REGULATION_REFERENCE_TURN_DESCRIPTION,
-    REGULATION_REFERENCE_TURN_RADIUS_PX,
-    TRAFFIC_REGULATION_ATTRIBUTION,
-    LEGAL_STRIPE_PERIOD_PX,
-    ONE_WAY_BAND_OPACITY,
-    ONE_WAY_BAND_DESCRIPTION,
-    ONE_WAY_CHEVRON_SPACING_PX,
-    ONE_WAY_CHEVRON_STROKE_PX,
-    REGULATION_STRIPE_DESCRIPTION,
-    TURN_SIGN_DESCRIPTION,
-    TURN_SIGN_SETBACK_PX,
-    TURN_SIGN_SIZE_PX,
     ROAD_KNOWN_OPACITY,
     ROAD_LINE_WIDTH_PX,
     ROAD_TRACK_OFFSET_STEP_PX,
@@ -146,6 +116,7 @@ from app.domain.map_display import (
     MAP_LAYER_DATA_SOURCES,
     MAP_OVERLAY_GROUPS,
 )
+from app.domain.regulation_display import regulation_display
 from app.domain.warning_display import WARNING_BADGE_DISPLAY
 from app.domain.weather_display import (
     WEATHER_CATEGORIES,
@@ -168,12 +139,19 @@ from app.domain.display_palette import (
     resolved_display_axes,
 )
 from app.api.routers.gsi_tile import TERRAIN_TILE_URL
-from app.domain.gsi_tiles import RELIEF_ATTRIBUTION, RELIEF_MAX_ZOOM, RELIEF_TILE_URL, TERRAIN_MAX_ZOOM
+from app.domain.gsi_tiles import (
+    GSI_TILE_SIZE_PX,
+    RELIEF_ATTRIBUTION,
+    RELIEF_MAX_ZOOM,
+    RELIEF_TILE_URL,
+    TERRAIN_MAX_ZOOM,
+)
 from app.domain.terrain_rgb import TERRAIN_RGB_BASE_M, TERRAIN_RGB_UNIT_M
 from app.domain.landcover import (
     LANDCOVER_CLASSES,
     LANDCOVER_TILE_MAX_ZOOM,
     LANDCOVER_TILE_MIN_ZOOM,
+    LANDCOVER_TILE_SIZE_PX,
 )
 from app.infrastructure.cache_identity import LANDCOVER_TILE_VERSION
 from app.domain.jma_tile_specs import JMA_ELEMENTS, JMA_RASTER_TILE_SIZE_PX, JMA_TILE_MIN_ZOOM, effective_max_zoom
@@ -183,7 +161,6 @@ from app.domain.primary_attributes import PRIMARY_ATTRIBUTES
 from app.domain.region import (
     MAX_MERCATOR_LATITUDE,
     ROAD_AT_PROPERTIES,
-    ROAD_SURFACE_ALL_WAYS_MIN_ZOOM,
     ROAD_TILE_MAX_ZOOM,
     DENSE_POINT_MIN_ZOOM,
     ROAD_TILE_MIN_ZOOM,
@@ -353,26 +330,24 @@ def main() -> None:
             # 下の`landcover.tile_version`は、コードとクラス定義だけから決まる（DBを読まない）ためビルド時に確定する。
             # 実際に開いているラスタの構成はサーバー側のディスクキャッシュの鍵が持ち、URLには入らない
             # （環境ごとに違う値をビルド機の設定で固定してしまうため）。
-            # 道の区間の線のタイルの名前→source-layer名と、配り始めるズーム。画面はタイルのURLをこの名前で組み、source-layerと
-            # ズームを写さない。
+            # 道の区間の線のタイルの名前→source-layer名・配り始めるズーム・路面タイルのコマの印を読むか・その層を出している間だけ
+            # 出す出典。画面はタイルのURLをこの名前で組み、source-layerとズームを写さない。
             "road_layers": {
-                layer.name: {"source_layer": layer.source_layer, "min_zoom": layer.min_zoom} for layer in ROAD_TILE_LAYERS.values()
+                layer.name: {"source_layer": layer.source_layer, "min_zoom": layer.min_zoom, "timed": layer.timed,
+                             "attribution": layer.attribution}
+                for layer in ROAD_TILE_LAYERS.values()
             },
             # 押した所に近い道（`/api/region/roads-at`）のフィーチャーが材料の外に持つ列の名前。
             "roads_at": {"properties": ROAD_AT_PROPERTIES},
             # 地図のレンズのタイル（`/api/region/lens-tiles`）のレイヤー名。材料の名前は
             # 式の木の`feature`の節の名前。
             "lens": {"layer_name": LENS_LAYER_NAME},
-            # 参考の層を出している間だけ出す出典（ルートと常設の表示には使わないので、常に出す出典に入れない）。
-            "regulation_reference": {"attribution": TRAFFIC_REGULATION_ATTRIBUTION},
             # 点のレイヤーの名前→source-layer名。画面はタイルのURLをこの名前で組み、source-layerを写さない。
             "point_layers": {layer.name: layer.source_layer for layer in POINT_TILE_LAYERS.values()},
             # 道のタイルを要求するズーム範囲。frontendのMapLibreソース設定
             # （minzoom/maxzoom）とタイル要求のガードがこの値を使う。手書きで複製すると、
             # backendだけ広げてもfrontendが要求せずレイヤーが黙って消える。道の区間の線のタイルが配り始めるズームは
-            # 上の`road_layers`が層ごとに持ち、路面タイルは`road_tile_min_zoom`の手前までは層の値の同じ道をつなぐ。路面タイルが
-            # 細い道まで全部描くのは`road_surface_all_ways_min_zoom`から。
-            "road_surface_all_ways_min_zoom": ROAD_SURFACE_ALL_WAYS_MIN_ZOOM,
+            # 上の`road_layers`が層ごとに持ち、路面タイルは`road_tile_min_zoom`の手前までは層の値の同じ道をつなぐ。
             "road_tile_min_zoom": ROAD_TILE_MIN_ZOOM,
             "road_tile_max_zoom": ROAD_TILE_MAX_ZOOM,
             # 交差点ごと・道沿いに密に並ぶ点を描き始めるズーム。
@@ -380,29 +355,33 @@ def main() -> None:
             # 画面が点からタイル座標を求めるときに緯度を挟む限界（`domain/region.py`と同じ式を使う）。
             "max_mercator_latitude": MAX_MERCATOR_LATITUDE,
             # 国土地理院タイル（色別標高図・標高）。配信元が実データを持つ範囲・画面が
-            # 要求するURL（色別標高図は配信元の住所、標高はbackendの口）・出典表記・標高の読み戻し係数は、すべてbackendが正本を持つ
+            # 要求するURL（色別標高図は配信元の住所、標高はbackendの口）・タイルの一辺の画素数・出典表記・標高の読み戻し係数は、すべてbackendが正本を持つ
             # （domain/gsi_tiles.py・domain/terrain_rgb.py）。**画面はこれを写さない**。
             "gsi": {
                 "relief": {
                     "tile_url": RELIEF_TILE_URL,
                     "max_zoom": RELIEF_MAX_ZOOM,
+                    "tile_size_px": GSI_TILE_SIZE_PX,
                     "attribution": RELIEF_ATTRIBUTION,
                 },
                 "terrain": {
                     "tile_url": TERRAIN_TILE_URL,
                     "max_zoom": TERRAIN_MAX_ZOOM,
+                    # 陰影の口は、元の標高タイルを同じ一辺のまま Terrain-RGB へ移して返す。
+                    "tile_size_px": GSI_TILE_SIZE_PX,
                     # 標高(m) = base + (R*65536 + G*256 + B) * unit。画面は係数を持たず、
                     # この2つから組み立てる。
                     "rgb_unit_m": TERRAIN_RGB_UNIT_M,
                     "rgb_base_m": TERRAIN_RGB_BASE_M,
                 },
             },
-            # 土地被覆ラスタタイル。ズーム範囲は元データの分解能と読み取り量から
+            # 土地被覆ラスタタイル。ズーム範囲は元データの分解能と読み取り量から、タイルの一辺の画素数とともに
             # backendが決める（domain/landcover.py）。
             "landcover": {
                 "tile_version": LANDCOVER_TILE_VERSION,
                 "min_zoom": LANDCOVER_TILE_MIN_ZOOM,
                 "max_zoom": LANDCOVER_TILE_MAX_ZOOM,
+                "tile_size_px": LANDCOVER_TILE_SIZE_PX,
             },
         },
     )
@@ -442,7 +421,8 @@ def main() -> None:
             "legendSharedRows": {key: row._asdict() for key, row in LEGEND_SHARED_ROWS.items()},
             "layerCategories": [c._asdict() for c in MAP_LAYER_CATEGORIES],
             "layerDataSources": [
-                {"key": source.key, "minZoom": source.min_zoom} for source in MAP_LAYER_DATA_SOURCES
+                {"key": source.key, "minZoom": source.min_zoom, "leavesOutDetailClasses": source.leaves_out_detail_classes}
+                for source in MAP_LAYER_DATA_SOURCES
             ],
             "layerDataNatures": list(MAP_LAYER_DATA_NATURES),
             # 地図に載るものの、描き方以外の宣言（種別・情報源・性質・最初に隠す行）。
@@ -487,71 +467,8 @@ def main() -> None:
                 "gapPx": AVOIDANCE_RAIL_GAP_PX,
                 "avoidedDash": list(AVOIDANCE_AVOIDED_DASH),
             },
-            # 道に規制を描く層（ルートが守る規制の層と、警察の台帳の参考の層）。どの層も同じ形で、模様の寸法と通れる向きの
-            # プロパティは層の間で共有する。
-            "regulation": {
-                "oneWayProperty": ONE_WAY_PROPERTY,
-                "oneWayAlong": ONE_WAY_ALONG,
-                "oneWayAgainst": ONE_WAY_AGAINST,
-                "highwayProperty": HIGHWAY_PROPERTY,
-                "stripePeriodPx": LEGAL_STRIPE_PERIOD_PX,
-                "chevronSpacingPx": ONE_WAY_CHEVRON_SPACING_PX,
-                "chevronStrokePx": ONE_WAY_CHEVRON_STROKE_PX,
-                "bandOpacity": ONE_WAY_BAND_OPACITY,
-                # 層ごとの宣言（並びは地図の重なりと凡例の並び）。`roadLayer`は読む道の区間の線のタイルの名前
-                # （`services/region_service.py: ROAD_TILE_LAYERS`）、`kindProperty`は行（規制の種類）を引くプロパティで、種類の
-                # `values`はその値。`colors`は色の名前（`display_palette.py: SEMANTIC_COLORS`）、`beside`は道の脇へずらして細く
-                # 描く寸法（無ければ道の上に道の太さで描く）、`turn`は曲がる所の描き方、`stop`は一時停止の丸、`tap`は押したときの
-                # 小窓の文のプロパティと断り（無ければ押せない）、`rest`はどの種類の値でもない縞の行（無ければ描かない）。
-                "layers": {
-                    LEGAL_RESTRICTION_LAYER_ID: {
-                        "roadLayer": "road_surface",
-                        "kindProperty": HARD_FILTER_PROPERTY,
-                        "colors": {"stripe": "legal_stripe", "stripeGap": "legal_stripe_gap", "band": "one_way_band",
-                                   "chevron": "one_way_chevron"},
-                        "beside": None,
-                        # 曲がる所の禁止の通れる向きの標識。値になりうる組の全部と、それぞれの通れる向き（`values`）。
-                        "turn": {"style": "sign", "property": TURN_SIGN_PROPERTY,
-                                 "bearingProperty": TURN_SIGN_BEARING_PROPERTY,
-                                 "values": {value: list(kinds) for value, kinds in TURN_SIGN_VALUES.items()},
-                                 "sizePx": TURN_SIGN_SIZE_PX, "setbackPx": TURN_SIGN_SETBACK_PX},
-                        "stop": None,
-                        "tap": None,
-                        # 規制の種類に当たらない通行禁止（いつも通れない道）の縞の行。名前は決まりの名前を並べる。
-                        "rest": {"label": "・".join(rule.label for rule in ALWAYS_EXCLUDED_RULES.values() if rule.regulation is None),
-                                 "description": LEGAL_STRIPE_DESCRIPTION},
-                        "markDescriptions": {"stripe": REGULATION_STRIPE_DESCRIPTION, "band": ONE_WAY_BAND_DESCRIPTION,
-                                             "turn": TURN_SIGN_DESCRIPTION},
-                        # 通行禁止の決まりが読む規制の種類。`values`はその種類の規制が当たる通行禁止の名前。
-                        "kinds": {
-                            kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind],
-                                         "initiallyShown": spec.initially_shown,
-                                         "values": [name for name, rule in ALWAYS_EXCLUDED_RULES.items() if rule.regulation is kind]}
-                            for kind, spec in REGULATION_SPECS.items()
-                            if kind in {rule.regulation for rule in (*ALWAYS_EXCLUDED_RULES.values(), *TURN_PROHIBITED_RULES.values())}},
-                    },
-                    REGULATION_REFERENCE_LAYER_ID: {
-                        "roadLayer": "regulation_reference",
-                        "kindProperty": REFERENCE_KIND_PROPERTY,
-                        "colors": {"stripe": "regulation_reference", "stripeGap": "legal_stripe_gap",
-                                   "band": "regulation_reference", "chevron": "one_way_chevron"},
-                        "beside": {"gapPx": REGULATION_REFERENCE_GAP_PX, "bandWidthPx": REGULATION_REFERENCE_BAND_WIDTH_PX},
-                        "turn": {"style": "ring", "radiusPx": REGULATION_REFERENCE_TURN_RADIUS_PX,
-                                 "widthPx": REGULATION_REFERENCE_RING_WIDTH_PX},
-                        "stop": {"radiusPx": REGULATION_REFERENCE_STOP_RADIUS_PX},
-                        "tap": {"textProperty": REFERENCE_TEXT_PROPERTY, "notice": REGULATION_REFERENCE_NOTICE},
-                        "rest": None,
-                        "markDescriptions": {"stripe": REGULATION_REFERENCE_STRIPE_DESCRIPTION,
-                                             "band": REGULATION_REFERENCE_BAND_DESCRIPTION,
-                                             "stop": REGULATION_REFERENCE_STOP_DESCRIPTION,
-                                             "turn": REGULATION_REFERENCE_TURN_DESCRIPTION},
-                        # 種類の値はタイルが焼く種類の名前。時間を決めた規制も時刻によらず描くので、どの種類も最初から出す。
-                        "kinds": {kind.value: {"label": spec.label, "mark": REGULATION_MARKS[kind], "initiallyShown": True,
-                                               "values": [kind.value]}
-                                  for kind, spec in REGULATION_SPECS.items() if kind in REGULATION_REFERENCE_KINDS},
-                    },
-                },
-            },
+            # 道に規制を描く層の描き方。
+            "regulation": regulation_display(set(REGULATION_KIND_CODES.values())),
             "point": {
                 "radiusPx": POINT_RADIUS_PX,
                 "strokeWidthPx": POINT_STROKE_WIDTH_PX,
@@ -654,13 +571,12 @@ def main() -> None:
             "msm_seconds": MSM_UPDATE_INTERVAL_SECONDS,
         },
     )
-    # 土地被覆のクラス（画素値・割合列・表示名・色）。地図タイルの塗りと同じレジストリから
+    # 土地被覆のクラス（割合列・表示名・色）。地図タイルの塗りと同じレジストリから
     # 書き出し、frontendの凡例・道の窓の表示名がこれを読む。
     _write_json(
         LANDCOVER_CLASSES_PATH,
         [
             {
-                "value": cls.value,
                 "percent_field": cls.percent_field,
                 "label": cls.label,
                 "color": cls.color,

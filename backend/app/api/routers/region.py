@@ -1,7 +1,6 @@
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.exceptions import RequestValidationError
 
 from app.api.dependencies import (
     get_road_inspector_service,
@@ -14,11 +13,12 @@ from app.api.dependencies import (
 from app.api.rate_limit import enforce_rate_limit
 from app.api.routers._tile_http import (
     check_tile_rate_limit,
+    invalid_tile_request,
     region_tile_semaphore,
     tile_response,
     validate_tile_coords,
 )
-from app.api.routers.cost_axis_catalog import CostPreferenceRequest, cost_preference_query
+from app.api.cost_preference_request import CostPreferenceRequest, cost_preference_query
 from app.config import settings
 from app.domain.lens_values import RoadInspection
 from app.domain.geo import BearingDeg
@@ -71,11 +71,10 @@ async def region_road_tile(
     if road_layer is None:
         raise HTTPException(status_code=404, detail="指定された道のレイヤーはありません。")
     if z < road_layer.min_zoom:
-        raise RequestValidationError([{"type": "greater_than_equal", "loc": ("path", "z"), "input": z,
-                                       "msg": f"このレイヤーはズーム{road_layer.min_zoom}から配ります。"}])
+        raise invalid_tile_request("greater_than_equal", ("path", "z"), z, f"このレイヤーはズーム{road_layer.min_zoom}から配ります。")
     if frame is not None and not road_layer.timed:
-        raise RequestValidationError([{"type": "extra_forbidden", "loc": ("query", "frame"), "input": frame,
-                                       "msg": "このレイヤーは時刻によらず焼くので、コマの印を受け付けません。"}])
+        raise invalid_tile_request("extra_forbidden", ("query", "frame"), frame,
+                                   "このレイヤーは時刻によらず焼くので、コマの印を受け付けません。")
     check_tile_rate_limit(request, f"{layer}-tile")
     validate_tile_coords(z, x, y)
     # 上限を超えた分は429にせず待たせる。キャッシュヒットはすぐ解放するので、待ち行列を作るのはPostGIS問い合わせを伴う要求だけ。

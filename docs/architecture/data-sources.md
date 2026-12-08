@@ -121,7 +121,7 @@ git grep -h -o -E "https?://[a-zA-Z0-9.-]+" -- backend/app backend/scripts front
 読み方は説明書の1通りだけにし、県ごとの読み替え・欠けを他のソースで埋める処理・県ごとの効かせ方の違いを持たない（欠けはその県で
 その規制が無いこととして扱う）。例外は、群馬の一方通行の向きの読み替え
 （`backend/app/infrastructure/source_models.py: _REVERSED_DIRECTION_PREFECTURES`）だけ。群馬の配布は一方通行の向きを説明書の逆に
-書いており（OSM の一方通行の向きと比べて 95% が逆）、配布どおりに読むと群馬の一方通行が全部逆に効いて走れる向きを塞ぐので、
+書いており（OSM の一方通行の向きと比べて 95% が逆）、配布どおりに読むと、参考の層が群馬の一方通行を全部逆の向きに描くので、
 JARTIC が直すまで残す。
 
 #### ルートと所要時間には使わない
@@ -138,14 +138,7 @@ JARTIC が直すまで残す。
 （[Relation:restriction](https://wiki.openstreetmap.org/wiki/Relation:restriction)）は既定の対象を書かず、`except`の値に`bicycle`を
 挙げる。日本の指定方向外進行禁止・転回禁止の標識は、補助標識で除かない限り軽車両にも効くので、この読みと合う。
 
-道へ写した精度（2026-12-03・04 に本番の配布と道路網で測った値。写せた割合は、配布の規制のうち道路網の区間・曲がる所へ写せたもの）:
-
-| 種類 | 写せた割合と誤り |
-|---|---|
-| 指定方向外進行禁止 | 55.6%。正解の標本で誤って塞ぐ写しは0件・疑い6件。東京の配布は時間帯をほぼ落としている（60,507件のうち時間帯の欄があるのは3,446件・5.7%）ので、時間帯つきの標識が一日中効く |
-| 一方通行 | 90.3%。向きが OSM の一方通行と96.1%一致 |
-| 通行止め・歩行者用道路 | 約93%。誤りの割合は未計測 |
-| 踏切の車両通行禁止 | 未計測 |
+東京の配布は指定方向外進行禁止の時間帯をほぼ落としている（2026-12-03 に本番の配布で数えた値: 60,507件のうち時間帯の欄があるのは3,446件・5.7%）ので、参考の層は東京の指定方向外進行禁止の多くを、時間帯つきの標識でも時間帯の条件を添えずに描く。
 
 ### 住所の区画の元データ（アドレス・ベース・レジストリ・e-Stat の小地域の境界・街区レベル位置参照情報）
 
@@ -160,6 +153,22 @@ JARTIC が直すまで残す。
 1. アドレス・ベース・レジストリは[利用規約](https://www.digital.go.jp/policies/base_registry_address_tos/)、e-Stat は
    [利用規約](https://www.e-stat.go.jp/terms-of-use)を読み、出典の求めが変わっていれば`ADDRESS_AREA_ATTRIBUTIONS`を合わせる。街区レベル位置参照情報は[利用約款](https://nlftp.mlit.go.jp/isj/agreement.html)を読む
    （生成物`mapDisplay.ts`を作り直す）。
+
+### コードに版を固定した元（気象庁の予報区等GIS・WBGT の地点マスタ）
+
+backend が配布元の URL を直に持ち、版の日付がファイル名に入っている元。週1回の元の取り直しの外にあり、新しい版はコードの URL を
+書き換えるまで入らない。配布元は古い版を置き続けるとは限らず、取り残すと新しい環境で作れなくなる。
+
+| 元 | コードの版 | 最新の版を見る所 |
+|---|---|---|
+| 気象庁の予報区等GIS（市町村等（気象警報等）） | `backend/app/infrastructure/jma_area_boundaries.py: SOURCE_URL` | [予報区等GISデータの一覧](https://www.data.jma.go.jp/developer/gis.html)の「市町村等（気象警報等）」のリンクと更新履歴 |
+| WBGT の情報提供地点マスタ | `backend/app/infrastructure/wbgt_client.py: WBGT_POINT_MASTER_URL` | [API仕様書](https://www.wbgt.env.go.jp/man15NH/wbgt_data_api_service_manual.pdf)の「情報提供地点マスタ」の URL |
+
+版ごとに人が見るもの:
+
+1. 見る所の最新の版がコードの版と違えば、コードの URL を最新へ上げる起票案にする。予報区等GISは版を上げたデプロイが境界を作り直す
+   （[weather-dynamic-layers.md](../modules/backend/weather-dynamic-layers.md)「警報の区域の境界」）。区域の名前は地域マスタ
+   （area.json）から出し、GIS の名前は読まないので、上げる前に新しい版の区域のコードが地域マスタの`class20s`のキーと揃うかを見る。
 
 ## 気象業務法の予報業務許可
 

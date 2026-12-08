@@ -1,14 +1,15 @@
 """画面が読む費用の軸の一覧（軸ごとの見せ方・レンズの段と、地図がその軸のレンズで道を塗る決まり）と、総合のレンズ。
 
-プロセス内の定義（`domain/model_settings.py: current_model_settings`）の1つの写しから組むので、軸の並び・段・塗る決まりが
+呼び手が渡す1つの写し（`domain/model_settings.py: ModelSettings`）から組むので、軸の並び・段・塗る決まりが
 同じ版の定義から出る。
 """
 
 from app.domain.cost_axes import CostAxisCatalogEntry, LensBands, cost_axis_catalog
-from app.domain.lens_equivalents import lens_bands
+from app.domain.cost_preference import CostPreference
+from app.domain.lens_equivalents import LENS_FACTS_PREFERENCE, lens_bands
 from app.domain.lens_total import TOTAL_LENS_ID
 from app.domain.lens_values import MapLens, lens_conditions, map_lens
-from app.domain.model_settings import current_model_settings
+from app.domain.model_settings import ModelSettings
 from app.domain.strict_model import StrictModel
 
 
@@ -32,11 +33,13 @@ class TotalLens(StrictModel):
 class CostAxisCatalogResponse(StrictModel):
     axes: list[CostAxisCatalogItem]
     total_lens: TotalLens
+    # レンズの段の名前の事実を求めた利用者の値（全部の軸の倍率を書いた形）。利用者の値のつまみか軸の倍率がこれと違えば、その軸の
+    # レンズは同じ事実の道を別の段の色で塗る。
+    lens_facts_preference: CostPreference
 
 
-def current_cost_axis_catalog() -> CostAxisCatalogResponse:
-    """いま効いている定義の費用の軸の一覧と総合のレンズ。段は合成の道で走行の模型を解くので、イベントループの外で呼ぶ。"""
-    settings = current_model_settings()
+def cost_axis_catalog_response(settings: ModelSettings) -> CostAxisCatalogResponse:
+    """写しの定義の費用の軸の一覧と総合のレンズ。段は合成の道で走行の模型を解くので、イベントループの外で呼ぶ。"""
     definitions = settings.cost_axes
     conditions = lens_conditions(definitions)
     bands = lens_bands(settings)
@@ -47,4 +50,5 @@ def current_cost_axis_catalog() -> CostAxisCatalogResponse:
         total_lens=TotalLens(lens_id=TOTAL_LENS_ID, label=total.label, description=total.description,
                              icon_id=total.icon_id, lens=bands[TOTAL_LENS_ID],
                              map_lens=map_lens(conditions[TOTAL_LENS_ID], settings.tuning)),
+        lens_facts_preference=LENS_FACTS_PREFERENCE.resolved(definitions),
     )

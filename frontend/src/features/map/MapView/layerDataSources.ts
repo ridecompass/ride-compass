@@ -1,8 +1,7 @@
 import { isLensLayer, type MapLayerDataSource, type MapLayerDescriptor } from "@/features/map/layers/mapLayers";
-import { ROAD_TILE_SOURCE_LAYER } from "@/features/map/scene/sceneInputs";
 import { POINT_TILE_SOURCES } from "@/features/map/scene/groups/points";
 import { AREA_SOURCE_ID } from "@/features/map/scene/groups/areaRasters";
-import { ROAD_LINE_SOURCE_ID, roadTileSourceId } from "@/features/map/scene/groups/roadLines";
+import { roadTileSources } from "@/features/map/scene/groups/roadLines";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 import { LENS_SOURCE_LAYER, lensSourceId } from "@/features/map/scene/groups/axisLines";
 import type { LayerDataSourceEntry } from "@/features/map/MapView/useLayerDataStatus";
@@ -15,17 +14,13 @@ function isSelfFetched(dataSource: MapLayerDataSource): dataSource is SelfFetche
 }
 
 /** 情報源の名前→MapLibreの(source, source-layer)。レイヤーごとではなく情報源ごとの表で、配信元を増やしたときだけ
- * 伸びる。点のタイルの情報源は点のタイルと同じ名前で、行はその一覧から来る。source-layerを持たないラスタは
+ * 伸びる。道の区間の線のタイルと点のタイルの情報源はタイルと同じ名前で、行はそれぞれの一覧から来る。source-layerを持たないラスタは
  * 取得失敗だけを見て、空かどうかは判定しない。レンズのタイルはレンズごとのソースなので、表に置かずレンズの層から引く。 */
 const TILE_SOURCE_BY_DATA_SOURCE: Record<
   Exclude<MapLayerDataSource, SelfFetchedDataSource | "lens">,
   { sourceId: string; sourceLayer?: string }
 > = {
-  road_surface: { sourceId: ROAD_LINE_SOURCE_ID, sourceLayer: ROAD_TILE_SOURCE_LAYER },
-  regulation_reference: {
-    sourceId: roadTileSourceId("regulation_reference"),
-    sourceLayer: regionTileConfig.road_layers.regulation_reference.source_layer,
-  },
+  ...roadTileSources(regionTileConfig.road_layers),
   ...POINT_TILE_SOURCES,
   gsiRelief: { sourceId: AREA_SOURCE_ID.elevation },
   landcoverRaster: { sourceId: AREA_SOURCE_ID.landcover },

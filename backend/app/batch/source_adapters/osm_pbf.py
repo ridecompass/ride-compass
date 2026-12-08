@@ -305,8 +305,8 @@ async def read_osm_nodes(spec: SourceSpec, profile: SourceProfile, inputs: Adapt
     """採ったwayが参照する頂点と、`standalone_supply_poi`なら補給・休憩の点を、タグ込みで返す。
 
     頂点はタグの有無で分けない——POIかどうかは派生側の判定で、生データの側では決めない。
-    採るのは、`referenced_by`が指すソースの道のうち道路網に入れる道の頂点——入れない道（歩道・駐車場の通路等）だけが
-    参照する点（横断歩道・車止め等）は、道路網の点ではない。
+    採るのは、`referenced_by`が指すソースの道のうち道路網に入れる道の頂点——入れない道（工事中・廃道・建物の中の通路等。
+    `domain/traffic.py: is_route_network_way`）だけが参照する点は、道路網の点ではない。
     """
     from app.batch.pbf_source import stream_ways
 

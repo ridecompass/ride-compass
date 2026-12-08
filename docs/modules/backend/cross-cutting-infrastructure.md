@@ -39,13 +39,13 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | infrastructure | `debug_control.py` | `debug_control.py: debug_mode`のランタイム切替・直近ログの保持 |
 | infrastructure | `host_markers.py` | 本番VMのホストの定期の仕組み（`ops/`）が最後に通ってからの時間（`/health`が返す）。下の「本番DBのバックアップ」「元の取り直し」 |
 | infrastructure | `job_registry.py` | 汎用の非同期ジョブレジストリ（プロセス内メモリのみ） |
-| domain | `ride_track.py` | 端末が送る走り（`POST /api/rides`の本文）の型と、自分の走りの一覧・1件の応答の型。走った線の長さ（休んで途切れた線の間は数えない） |
+| domain | `ride_track.py` | 端末が送る走り（`POST /api/rides`の本文）の型と、自分の走りの一覧・1件の応答の型。一覧に出す要約（走った線の長さ（休んで途切れた線の間は数えない）とかかった時間を、保存する整数へ丸める） |
 | domain | `account.py` | 規約の今の版（`domain/account.py: TERMS_VERSION`）・札の期限・自分の状態の応答の型 |
 | infrastructure | `ride_gpx.py` | 走りを GPX 1.1 に直す処理。時刻・緯度経度・標高（走った地点の地形の標高。無い点は端末の高さ）は標準の欄、速さと進む向きは Garmin の`TrackPointExtension` v2、端末の高さ・位置と標高の誤差・出来事・画面とサーバーの版・端末の名前は自前の名前空間。休むごとに`trkseg`を分ける。書いた GPX から線を読み戻す（`infrastructure/ride_gpx.py: read_ride_lines`。走りを受けたときの距離と、1件の口が使う） |
 | infrastructure | `ride_track_models.py` | 走りの記録の表`ride_tracks`（走り1回を1行。GPX と、推したルート（候補を受けたまま）、生成の条件と予報（`context`）を受けたまま）。同じ走りの id は先の行のまま書かない。行は送った人（`accounts`）に結び、本人の分だけを読んで消す口を持つ。一覧に出す走り始めの時刻・距離・かかった時間は列に持ち（利用者のある行は表の制約で空にできない）、一覧は GPX を読まない。利用者の無い行はログインを入れる前の走りで、本人の口からは読まれない。開発機の較正の道具（`run_probe.py`）は全部を読む |
 | infrastructure | `account_models.py` | 利用者（ログインの方法とその方法での番号で1行）・ログインの札（乱数は持たず hash だけ）・同意（版ごとに1行、やめたら時刻を書いて残す）の表と読み書き |
 | infrastructure | `google_identity.py` | Google の ID トークンを公式のライブラリで確かめて`sub`を取り出す。クライアント ID が無ければログインを断り、証明書を取れない失敗はトークンの誤りと分けて送り出す |
-| services | `account_service.py` | ログイン（札を作る）・ログアウト・状態・同意・同意のやめ・自分の走りの一覧と1件と消す取引。一覧の距離とかかった時間は GPX から求める |
+| services | `account_service.py` | ログイン（札を作る）・ログアウト・状態・同意・同意のやめ・自分の走りの一覧と1件を読み、消す取引（走りを書くのは`ride_track_service.py`）。一覧は表の列を読み、1件は GPX から走った線を組む |
 | api | `account_auth.py` | 利用者の札（cookie）の書き方・消し方と、札から利用者を引く注入（札が無ければ401・同意が無ければ403） |
 | api | `routers/account.py` | 自分の口`/api/me`（ログイン・ログアウト・状態・同意）と`/api/me/rides` |
 | services | `ride_track_service.py` | 走り1回を書く取引。送り直し（同じ id の行がある）なら地形の標高を引かずに終え、無ければ標高を置き場の標高タイルから引いて（`infrastructure/dem_elevation.py: ground_elevations_m`。道から離れた点は値を持たない）GPX に直し、一覧に出す距離とかかった時間を1回だけ求めて書く。接続は1本を長く持つ工場のもの |
@@ -61,7 +61,7 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | scripts | `schema_gap.py` | 実DBのスキーマとORMの宣言（`orm_base.declared_metadata`）の差を出す。宣言どおりの表を同じ接続の一時スキーマへ作ってから巻き戻すまでの間に、`public`とカタログを突き合わせる——制約・既定値・索引の式をPostgreSQLが正規化した形で比べるので、CHECKの式・主キー・一意も比べられる。名前は比べない。取込が作る子パーティション（生データの区画）は、列のNULL許容だけをアダプタの宣言（`batch/ingest.py: partition_required_columns`）と比べ（取り込まないソースの区画は比べずに、本番が多く持つだけの差として出す）、カタログの値だけを読む（取込が入れ直している最中でも、そのロックを待たずに測れる）。本番DBへは、backendのデプロイがコンテナを入れ替えたあとに毎回当てる（新しいコードの読み書きを壊しうる差があればデプロイが失敗で終わり、本番が宣言より多く持つだけの差は出すだけ。docs/architecture/tech-stack.md「デプロイの反映確認」）ほか、手で`run_probe.py`から当てる |
 | scripts | `mutation/` | 変異テストの台本。mutmut 3.8.0（測るときだけ入れる）には`app`の関数の中の変異の生成と、関数ごとに通るテストの記録だけをさせ（`gen.py`）、変異ごとに別のプロセスでそのテストを最後まで回して、落ちたテストを記録する（`runner.py`・`mutkill.py`）。回す変異と基準の並べ方と一覧の口（`plan.py`）・記録を層や道具に依らない表（Stryker の結果の JSON の形）にする（`report.py`）・生き残りの振り分け（`classify.py`・`importtime.py`）・その表からテストの見直しの候補を出し、前回と比べる（`review.py`）。定時の測りで重なりの候補を消すタスクの本文を書く（`cleanup_issue.py`）・テストを消す前とあとの検知率を出す（`score.py`）。台本どうしが同じに読むもの（変異と基準の名前・記録・一覧の口）と生き残りの判断は`_shared.py`が持ち、全部の測りの表と Pull Request の知らせは同じ判断で数える。回し方は[run-checks/SKILL.md](../../../.claude/skills/run-checks/SKILL.md)「変異テストでテストの効きを測る」、見直しの1回の進め方は[test-review/SKILL.md](../../../.claude/skills/test-review/SKILL.md) |
 | scripts | `_stdio.py` | `scripts/`の実行口と、リポジトリの根の`scripts/`の道具・フックが共通で使う、標準の入出力のUTF-8化。backendの像の中の実行口も読むので、根の側ではなくここに置く |
-| scripts | `run_probe.py` | 調査用のスクリプトを本番DBに対して走らせる（手元のPythonから本番DBを引くか、本番のbackendコンテナの中で走らせる）。手元実行では接続文字列をSQLAlchemy用と素のasyncpg用の両方の形で環境変数へ渡す。プローブの後ろに書いた引数はそのままプローブへ渡す |
+| scripts | `run_probe.py` | 調査用のスクリプトを本番DBに対して走らせる（手元のPythonから本番DBを引くか、本番のbackendコンテナの中で走らせる）。手元実行では接続文字列をSQLAlchemy用と素のasyncpg用の両方の形で環境変数へ渡す。プローブの後ろに書いた引数はそのままプローブへ渡す。取込・作り直しの錠を排他で持つ者（派生の作り直し・DBのバックアップ）がいる間は、走らせずに断る |
 | scripts | `_prod_env.py` | 本番へつなぐ道具（`run_probe.py`・`prod_route_check.py`等）が共有する、手元の接続情報（`backend/.env.oracle.local`）の読み方。worktreeから打ったときは本体のチェックアウト側のファイルを読む（gitignore対象のファイルはworktreeへ写らない）。接続情報を渡す前に、このチェックアウトがorigin/masterより遅れていれば止まる（[setup.md](../../architecture/setup.md)「開発機の本体のチェックアウトの遅れ」） |
 | scripts | `_probe_env.py` | 調査のスクリプト（`schema_gap.py`等）が接続先を決める口。引数で渡された接続先、無ければ`run_probe.py`が環境変数で渡した本番の接続先、無ければ設定値を使う。DBへ書くバッチはこれを読まない——調査のつもりの環境から本番へ書かないため。本番のコンテナの中でも読めるよう、`.env.oracle.local`もリポジトリの根の`scripts/`も読まない |
 | scripts | `prod_marker_check.py` | 本番の`/health`からホストの定期の仕組みの経過時間を、指定した欄だけ読み、止まっていれば失敗で終わる。下の「本番DBのバックアップ」「元の取り直し」 |
@@ -69,7 +69,7 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | scripts | `drop_orphan_test_databases.py` | 作業ツリーごとに作られるPostGIS統合テストのDBのうち、作業ツリーが無くなったものを出し、`--drop`で落とす。どの作業ツリーのものかはDB自身のコメントから読む（名前から推測しない） |
 | scripts | `serve_e2e_live.py` | e2e-live（`frontend/e2e-live/`）のために、この作業ツリーのbackendを開発DBへ向けて空いたポートで起動し、路面タイルに道が出る起点を開発DBの区間から選んで、ビルドと実行のコマンドを出す（手順の正本は[run-checks/SKILL.md](../../../.claude/skills/run-checks/SKILL.md)「E2E・画面の撮影の走らせ方」） |
 | scripts | `serve_without_db.py` | この作業ツリーのbackendを、起動の段（DBの定義の読み込み・定期ジョブ）を外して起こす（`serve_without_db.py: serve`）。ルーターとミドルウェアは`main.py: app`のまま。定義に依る口とDBを読む口は失敗する。撮影の道具（`frontend/scripts/capture.mjs`の`--backend`）が起こす |
-| scripts | `build_road_network.py` | 取込範囲全体の道路網の配列を作り、ディスクへ置く（[経路探索エンジン](routing-engine.md)）。今の派生データの世代とコードの形の置き場が既にあれば何もしない。デプロイの前処理が旧コンテナを止める前に打つ |
+| scripts | `build_road_network.py` | 取込範囲全体の道路網の配列を作り、ディスクへ置く（[道路網の配列と切り出し](road-network.md)）。今の派生データの世代とコードの形の置き場が既にあれば何もしない。デプロイの前処理が旧コンテナを止める前に打つ |
 | scripts | `cross_language_expectations.py` | backendと画面が同じ計算を持つところの「入力→答え」の表（`cross_language_expectations.py: EXPECTATIONS`）。答えはbackendの関数が出し、`export_openapi.py`が組ごとに生成物へ書き出す |
 | scripts | `deploy_gate.py` | 本番へ出すかを決める（デプロイのワークフローが呼ぶ）。本番がそのコミットか、より新しいコミットで動いていれば出さない |
 
@@ -480,7 +480,7 @@ push型更新と同じ前提）。`JobRecord`は状態ごとの型の共用体�
 | 同時に動く上限（2件）まで重ねる | 都心60km×2で29秒・都心80km×2で35秒 |
 | デプロイ直後の最初の生成（JITのコンパイル込み） | 都心60kmで21秒・都心80kmで24秒 |
 
-生成は探索範囲の区間数に比例して長くなり、区間数は読み込む量の上限（[ルート生成エンジン](routing-engine.md)
+生成は探索範囲の区間数に比例して長くなり、区間数は読み込む量の上限（[道路網の配列と切り出し](road-network.md)
 「取得の入口」）で抑えられている。開発機の所要は根拠にしない（取込範囲が本番と違い、並行する処理で振れる）。
 
 終わるまで待つ問い合わせ（`wait_until_finished`）は、まだ終わっていないジョブごとの`asyncio.Event`を待ち、
@@ -494,7 +494,7 @@ push型更新と同じ前提）。`JobRecord`は状態ごとの型の共用体�
   管理APIの書き込みで読み直す）。別プロセスのワーカーはそれを共有できず、同じものを別に持って別に
   読み直すことになる——上の「1プロセスの境界」が止めている形そのもの。
 - Redisは失っても困らないキャッシュだけを置く層で、ルート生成はRedisを読まない
-  （[ルート生成エンジン](routing-engine.md)「キャッシュ」）。ジョブの列をRedisへ置くと、
+  （[道路網の配列と切り出し](road-network.md)「キャッシュ」）。ジョブの列をRedisへ置くと、
   Redisの障害が生成の失敗になる。
 
 代わりに失うもの: ジョブはプロセスの再起動（デプロイ）で消える。

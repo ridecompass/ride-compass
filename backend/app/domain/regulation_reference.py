@@ -23,8 +23,6 @@ from app.domain.traffic_regulation import (
 REFERENCE_KIND_PROPERTY = "reference-kind"
 #: 押したときに出す、規制1件の条件の文を載せるプロパティ。
 REFERENCE_TEXT_PROPERTY = "reference-text"
-#: 参考の層が描く種類。徐行場所は、縞だと通れない道と読めるので描かない。
-REGULATION_REFERENCE_KINDS = frozenset(REGULATION_SPECS) - {RegulationKind.SLOW_PLACE}
 
 _WEEKDAY_NAMES = "月火水木金土日"
 
@@ -95,7 +93,7 @@ def reference_text(kind: RegulationKind, slots: Sequence[RegulationSlot]) -> str
 def reference_features(hits: Iterable[ReferenceHit], slots: Mapping[str, Sequence[RegulationSlot]]
                        ) -> tuple[list[str], list[bytes], dict[str, dict[str, str | float]]]:
     """参考の層のタイルのフィーチャーの鍵・形・プロパティ（`infrastructure/road_graph_repository.py: get_road_feature_tile_mvt`の引数）。
-    いつでも普通自転車を対象にしない規制（`excepts_bicycles`）と、`REGULATION_REFERENCE_KINDS`の外の種類は描かない。曲がる所の規制は、
+    いつでも普通自転車を対象にしない規制（`excepts_bicycles`）は描かない。曲がる所の規制は、
     出る区間ごとの当たりを入る区間の1つにまとめる。"""
     keys: list[str] = []
     shapes: list[bytes] = []
@@ -103,7 +101,7 @@ def reference_features(hits: Iterable[ReferenceHit], slots: Mapping[str, Sequenc
     for hit in hits:
         regulation_slots = slots.get(hit.regulation_id, ())
         key = f"{hit.regulation_id}/{hit.osm_way_id}/{hit.segment_index}"
-        if hit.kind not in REGULATION_REFERENCE_KINDS or excepts_bicycles(regulation_slots) or key in values:
+        if excepts_bicycles(regulation_slots) or key in values:
             continue
         properties: dict[str, str | float] = {
             REFERENCE_KIND_PROPERTY: hit.kind.value, REFERENCE_TEXT_PROPERTY: reference_text(hit.kind, regulation_slots)}

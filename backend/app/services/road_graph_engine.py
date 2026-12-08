@@ -8,8 +8,8 @@ docs/modules/backend/routing-engine.mdが持つ。ここには、このファイ
   `prepare`が取った1つのグラフを全候補で共有する。
 - **Edgeコストはbbox全体ぶんを1回だけnumpyで合成し、探索へは配列のまま渡す。**
   探索中にPythonのコールバックもEdgeごとのオブジェクトも作らない。
-- **候補ごとの探索は直列に実行する。** `trace_loop_from_turnaround`が共有のコスト配列を
-  一時的に書き換えるため、並列化と両立しない。
+- **候補ごとの探索は直列に実行する。** 候補の帰りの探索は、帰りの下界（`road_graph_context.py: cost_lower_bound_to`）を
+  `RoadGraphContext`の欄へ書いて候補どうしで使い回す。
 
 割り切り: 同一Node間の並行Edgeは`build_lazy_road_graph`が元の行の小さい1本へ解消する
 （トポロジはリクエストごとに変わるコストに依らず決める）。そのため並行Edgeの一方だけが0次
@@ -19,7 +19,6 @@ docs/modules/backend/routing-engine.mdが持つ。ここには、このファイ
 
 import asyncio
 import logging
-from itertools import zip_longest
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -40,12 +39,7 @@ from app.domain.cost_axes import burden_material_ids
 from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import ledger_parameters
 from app.domain.road_avoidance import AvoidanceLevel, level_multipliers
-from app.domain.geo import (
-    bearing_between,
-    LatLonPoint,
-    bearing_between_array,
-    compass_degrees,
-)
+from app.domain.geo import bearing_between_array
 from app.domain.region import BoundingBox, SearchDisc
 from app.domain.road_network import MaterialFills, RoadSlice, material_arrays_of
 from app.domain.route import (
@@ -56,13 +50,16 @@ from app.domain.route import (
 from app.domain.route_search import (
     LengthBand,
     corridor_overlap_ratios,
+    detour_sample_nodes,
+    interleave_loop_families,
     leg_duration_hours,
     leg_of_edge_by_half,
+    loop_bearing,
     loop_max_overlap_ratio,
     order_by_bearing_spread,
+    pair_relays,
     rank_by_pareto_layers,
     relay_band,
-    second_relay_fits,
     turnaround_band,
     turnaround_ring_m,
     turnaround_separation,
@@ -485,8 +482,8 @@ class RoadGraphEngine:
            埋まらなければ閾値を緩めた上限へ上げてやり直す。上位の決まった数で切らず、帯の全Nodeを間引きにかける。
         5. 経由地の無い周回では、プールのうち較正値の割合（`domain/route_search.py: two_relay_pool_count`）を、中継点2つの
            周回（出発→1つ目→2つ目→出発）に割く。1つ目は往路の実距離が全長の約1/3の帯（`domain/route_search.py: two_relay_band`）の
-           点を2〜4と同じ順位と間引きで採り、2つ目は1つ目ごとに同じ帯から選ぶ（`_pair_relays`）。同じ木から選ぶので、探索は増えない。
-           2つの形は交互に並べる。
+           点を2〜4と同じ順位と間引きで採り、2つ目は1つ目ごとに同じ帯から選ぶ（`domain/route_search.py: pair_relays`）。
+           同じ木から選ぶので、探索は増えない。2つの形は交互に並べる（`domain/route_search.py: interleave_loop_families`）。
 
         `context.legs`は前段のレグのあとに、往路（最後の固定点から離れるレグ）と帰り（終点へ向かうレグ）を置く。
         """
@@ -563,7 +560,7 @@ class RoadGraphEngine:
             if len(ring) == 0 and len(pair_band) == 0:
                 return _TurnaroundSelection(0, 0, float("nan"), [], int(np.isfinite(tree.node_cost).sum()), 0)
 
-            sampled = ring if len(ring) else pair_band
+            sampled = detour_sample_nodes(ring, pair_band)
             detour_ratio_median = measured_detour_ratio(context, start_node, sampled, length[sampled])
             origin_node = node_coordinates(context, context.origin_node)
 
@@ -608,14 +605,9 @@ class RoadGraphEngine:
                 edges = turn_expanded_path_edge_indices(tree, node_index)
                 if not edges:
                     return None
-                far_lat, far_lon = context.node_lat[node_index], context.node_lon[node_index]
-                if second_node is not None:
-                    # 2つの中継点の真ん中の方位を、周回の向きにする。
-                    far_lat = (far_lat + context.node_lat[second_node]) / 2
-                    far_lon = (far_lon + context.node_lon[second_node]) / 2
-                bearing = compass_degrees(bearing_between(origin_node, LatLonPoint(float(far_lat), float(far_lon))))
+                second = None if second_node is None else node_coordinates(context, second_node)
                 return LoopTurnaround(
-                    bearing=bearing,
+                    bearing=loop_bearing(origin_node, node_coordinates(context, node_index), second),
                     data=_TurnaroundData(
                         node=node_index, outbound_edge_indices=edges, outbound_length_m=float(length[node_index]),
                         second_node=second_node,
@@ -625,15 +617,13 @@ class RoadGraphEngine:
             singles = [turnaround_at(node_index, None) for node_index in pick(ring, closeness_m, pool_size - pair_count)]
             pairs = [
                 turnaround_at(first, second)
-                for first, second in _pair_relays(
-                    context, tree, pick(pair_band, pair_closeness_m, pair_count), pair_band,
+                for first, second in pair_relays(
+                    tree, pick(pair_band, pair_closeness_m, pair_count), pair_band, context.node_lat, context.node_lon,
                     detour_ratio_median if is_usable_detour_ratio(detour_ratio_median) else context.composer.detour_ratio,
-                    distance_km, distance_tolerance_km,
+                    distance_km, distance_tolerance_km, context.tuning,
                 )
             ]
-            # 2つの形を交互に並べる（合格の数で止めるので、片方の形だけで候補が埋まらないように）。
-            interleaved = [item for both in zip_longest(singles, pairs) for item in both]
-            turnarounds = [turnaround for turnaround in interleaved if turnaround is not None]
+            turnarounds = interleave_loop_families(singles, pairs)
             return _TurnaroundSelection(
                 len(ring) + len(pair_band), len(ring) + len(pair_band), detour_ratio_median, turnarounds, 0,
                 sum(1 for pair in pairs if pair is not None),
@@ -845,42 +835,6 @@ class RoadGraphEngine:
     ) -> list[EvaluatedRoute]:
         """選んだ経路を応答の候補へ組み立てる（`road_graph_candidates.py: evaluate_routes`）。"""
         return await evaluate_routes(context, traced, start_time)
-
-
-def _pair_relays(
-    context: RoadGraphContext, tree: TurnExpandedTree, firsts: list[int], band: np.ndarray, detour_ratio: float,
-    distance_km: float, tolerance_km: float,
-) -> list[tuple[int, int]]:
-    """1つ目の中継点`firsts`ごとに、2つ目の中継点を帯`band`の点から1つ選んだ組（選べなければその1つ目は落とす）。
-
-    2つ目は、往路が1つ目の往路と重なりの上限（`corridor_overlap_ratios`の厳しい側）以下で重なり、周回の全長の見込み
-    （`domain/route_search.py: second_relay_fits`）が目標±許容に入る点のうち、往路の1kmあたりの費用が一番小さい点。探索はせず、
-    木の値の配列だけで決める。
-    """
-    if not firsts or len(band) == 0:
-        return []
-    length = tree.node_length_m[band]
-    with np.errstate(invalid="ignore", divide="ignore"):
-        per_km = tree.node_cost[band] / length
-    order = np.lexsort((band, per_km))
-    band, length = band[order], length[order]
-    lat, lon = context.node_lat[band], context.node_lon[band]
-    overlap_limit = corridor_overlap_ratios(context.tuning)[0]
-    pairs = []
-    for first in firsts:
-        fits = second_relay_fits(
-            float(tree.node_length_m[first]), node_coordinates(context, first), length, lat, lon, detour_ratio,
-            distance_km, tolerance_km,
-        )
-        fits &= band != first
-        overlap = TreePathOverlap(tree)
-        overlap.accept(first)
-        for second in band[fits].tolist():
-            ratio = overlap.max_ratio(second)
-            if ratio is not None and ratio <= overlap_limit:
-                pairs.append((first, second))
-                break
-    return pairs
 
 
 def _fixed_leg(context: RoadGraphContext, leg_index: int, from_node: int, to_node: int, cumulative_m: float) -> LegCostArrays:

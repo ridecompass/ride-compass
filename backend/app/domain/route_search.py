@@ -2,6 +2,8 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import zip_longest
+from typing import TypeVar
 
 import numpy as np
 
@@ -11,6 +13,8 @@ from app.domain.geo import (
     KM_PER_DEGREE_LATITUDE,
     LatLon,
     LatLonPoint,
+    bearing_between,
+    compass_degrees,
     haversine_distance_km_array,
     km_per_degree_longitude,
 )
@@ -18,7 +22,8 @@ from app.domain.leg_costs import LegCostArrays, LegCostComposer
 from app.domain.ledger_costs import COST_WORDING
 from app.domain.route import COST_SECONDS_DECIMALS, EvaluatedRoute, seconds_per_km
 from app.domain.route_diversity import pareto_layer_index
-from app.domain.routing import time_bin_of
+from app.domain.routing import TurnExpandedTree, time_bin_of
+from app.domain.tree_paths import TreePathOverlap
 from app.domain.tuning import Tuning
 from app.domain.wind import cruise_hours, kmh_to_ms
 
@@ -43,10 +48,18 @@ def loop_max_overlap_ratio(tuning: Tuning) -> float:
     return tuning.value("search.loop_max_overlap_ratio")
 
 
-def loop_to_outbound_ratios(tuning: Tuning) -> tuple[float, float]:
-    """周回全長／往路実距離の比の見込みの下限・上限。往路は軸コスト最適経路、帰りはその往路を避けて探すため、
-    帰りは往路と同程度以上に長くなる。上下限は解析的には決まらず、実分布から置く。"""
-    return tuning.value("search.loop_to_outbound_ratio_min"), tuning.value("search.loop_to_outbound_ratio_max")
+def return_length_ratios(tuning: Tuning) -> tuple[float, float]:
+    """帰りの長さの見込み: 帰り÷見込みの基にする長さ（周回の往路・帰りの最短）の下限・上限。
+
+    較正値は周回全長／往路実距離の比の見込みで持ち、帰りの比はそれから1を引いたもの。往路は軸コスト最適経路、帰りは
+    その往路を避けて探すため、帰りは往路と同程度以上に長くなる。上下限は解析的には決まらず、実分布から置く。
+    周回のリング・置いた点を通る中継点の帯・中継点2つの周回の2つ目は、どれも帰りをこの比で見込む——別々に持つと、
+    比を変えたときに見込みが食い違う。
+    """
+    return (
+        tuning.value("search.loop_to_outbound_ratio_min") - 1.0,
+        tuning.value("search.loop_to_outbound_ratio_max") - 1.0,
+    )
 
 
 def distance_tolerance_km(distance_km: float, tuning: Tuning) -> float:
@@ -92,7 +105,8 @@ def turnaround_ring_m(distance_km: float, tolerance_km: float, tuning: Tuning) -
     中心（並べ方の「リング中心に近い順」の基準）は上下限の平均ではなく、目標を比の見込みの中央で割った値にする——
     許容が目標以上のとき下限が0で頭打ちになり、上下限の平均だと中心が0付近まで下がって極端に短い往路が上位に来る。
     """
-    ratio_min, ratio_max = loop_to_outbound_ratios(tuning)
+    return_min, return_max = return_length_ratios(tuning)
+    ratio_min, ratio_max = 1.0 + return_min, 1.0 + return_max
     band = LengthBand.from_km(distance_km, tolerance_km)
     lower_m = max(0.0, band.lower_m / ratio_min)
     upper_m = band.upper_m / ratio_max
@@ -103,34 +117,41 @@ def turnaround_ring_m(distance_km: float, tolerance_km: float, tuning: Tuning) -
     return lower_m, upper_m, band.target_m / ratio_mid
 
 
-def relay_band(
-    fixed_m: float, outbound_m: np.ndarray, return_shortest_m: np.ndarray, distance_km: float, tolerance_km: float,
-    tuning: Tuning,
+def _estimate_in_band(
+    head_m: np.ndarray, return_basis_m: np.ndarray, distance_km: float, tolerance_km: float, tuning: Tuning,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """距離ありで、置いた点を通るか目的地で終わるときの、中継点の帯と並べる鍵（中継点ごと）。
+    """全長の見込み（ここまでの長さ`head_m`＋帰り）が目標±許容に入るかと、見込みの中央と目標のずれ（m）。
 
-    中継点ごとの全長の見込み（前段`fixed_m`＋往路`outbound_m`＋帰りの最短`return_shortest_m`×帰りの比）が目標±許容に
-    収まる中継点を帯に入れる。帰りの比は周回の比の見込み（`loop_to_outbound_ratios`）から1を引いたもので、周回の帰り
-    （≈往路×(比−1)）と同じ見込みを置く（別に持つと、周回と目的地で帰りの見込みが食い違う）。ただし1を下回らせない——周回の
-    帰りは費用で選んだ往路より短くもなりうるが、ここで掛ける相手は帰りの最短そのもので、帰りがそれより短くなることは無い。
-    見込みの幅が許容の幅より広い中継点は、全長を見込みの中央の1点として見る。
-    届かない（長さが有限でない）中継点は帯に入らない。鍵は全長の見込みの中央と目標のずれ（m）で、目標より短すぎる経路も
-    長すぎる経路も対称に扱う。
+    帰りは`return_basis_m`に帰りの比（`return_length_ratios`）を掛けた幅で見込む。見込みの幅が許容の幅より広いものは、
+    全長を見込みの中央の1点として見る。長さが有限でないものは入らない。
     """
-    loop_min, loop_max = loop_to_outbound_ratios(tuning)
-    return_min, return_max = max(1.0, loop_min - 1.0), max(1.0, loop_max - 1.0)
+    return_min, return_max = return_length_ratios(tuning)
     band = LengthBand.from_km(distance_km, tolerance_km)
-    head_m = fixed_m + np.asarray(outbound_m, dtype=float)
-    shortest_m = np.asarray(return_shortest_m, dtype=float)
-    low_m = head_m + shortest_m * return_min
-    high_m = head_m + shortest_m * return_max
-    center_m = head_m + shortest_m * (return_min + return_max) / 2.0
+    head_m = np.asarray(head_m, dtype=float)
+    basis_m = np.asarray(return_basis_m, dtype=float)
+    low_m = head_m + basis_m * return_min
+    high_m = head_m + basis_m * return_max
+    center_m = head_m + basis_m * (return_min + return_max) / 2.0
     too_wide = high_m - low_m > 2.0 * band.tolerance_m
     low_m = np.where(too_wide, center_m, low_m)
     high_m = np.where(too_wide, center_m, high_m)
     with np.errstate(invalid="ignore"):
         in_band = (low_m >= band.lower_m) & (high_m <= band.upper_m)
     return in_band, np.abs(center_m - band.target_m)
+
+
+def relay_band(
+    fixed_m: float, outbound_m: np.ndarray, return_shortest_m: np.ndarray, distance_km: float, tolerance_km: float,
+    tuning: Tuning,
+) -> tuple[np.ndarray, np.ndarray]:
+    """距離ありで、置いた点を通るか目的地で終わるときの、中継点の帯と並べる鍵（中継点ごと）。
+
+    前段`fixed_m`＋往路`outbound_m`のあとの帰りを、帰りの最短`return_shortest_m`から見込み、全長の見込みが目標±許容に
+    収まる中継点を帯に入れる。鍵は全長の見込みの中央と目標のずれ（m）で、目標より短すぎる経路も長すぎる経路も対称に扱う。
+    """
+    return _estimate_in_band(
+        fixed_m + np.asarray(outbound_m, dtype=float), return_shortest_m, distance_km, tolerance_km, tuning,
+    )
 
 
 def turnaround_band(
@@ -171,19 +192,79 @@ def two_relay_band(
 
 def second_relay_fits(
     first_m: float, first: LatLon, outbound_m: np.ndarray, lat: np.ndarray, lon: np.ndarray, detour_ratio: float,
-    distance_km: float, tolerance_km: float,
+    distance_km: float, tolerance_km: float, tuning: Tuning,
 ) -> np.ndarray:
     """1つ目の中継点（往路の実距離`first_m`、位置`first`）に対して、2つ目の中継点の候補（往路の実距離`outbound_m`・位置
     `lat`・`lon`）ごとに、周回の全長の見込みが目標±許容に入るか。
 
-    見込みは 往路(P1)＋P1からP2までの直線距離×迂回率`detour_ratio`＋往路(P2)。帰り（P2→出発）の長さを往路(P2)で見込むのは、
-    経由地の無い周回の折返し（`turnaround_ring_m`）が帰りを往路の長さで見込むのと同じ。
+    見込みは 往路(P1)＋P1からP2までの直線距離×迂回率`detour_ratio`＋帰り（P2→出発）で、帰りは往路(P2)から見込む。
     """
-    band = LengthBand.from_km(distance_km, tolerance_km)
     middle_m = haversine_distance_km_array(lat, lon, first) * 1000.0 * detour_ratio
-    estimate_m = first_m + middle_m + np.asarray(outbound_m, dtype=float)
-    with np.errstate(invalid="ignore"):
-        return (estimate_m >= band.lower_m) & (estimate_m <= band.upper_m)
+    in_band, _ = _estimate_in_band(first_m + middle_m, outbound_m, distance_km, tolerance_km, tuning)
+    return in_band
+
+
+def order_by_cost_per_km(ids: np.ndarray, cost: np.ndarray, length_m: np.ndarray) -> np.ndarray:
+    """候補`ids`（`cost`・`length_m`は同じ並び）を、1kmあたりの費用の昇順に並べる位置。`PER_KM_QUANTUM`の刻みで同点とみなし、
+    同点は`ids`の昇順。"""
+    return np.lexsort((np.asarray(ids), _per_km_key(seconds_per_km(cost, length_m))))
+
+
+def pair_relays(
+    tree: TurnExpandedTree, firsts: Sequence[int], band: np.ndarray, node_lat: np.ndarray, node_lon: np.ndarray,
+    detour_ratio: float, distance_km: float, tolerance_km: float, tuning: Tuning,
+) -> list[tuple[int, int]]:
+    """1つ目の中継点`firsts`ごとに、2つ目の中継点を帯`band`の点から1つ選んだ組（選べなければその1つ目は落とす）。
+
+    2つ目は、木`tree`の往路が1つ目の往路と重なりの上限（`corridor_overlap_ratios`の厳しい側）以下で重なり、周回の全長の
+    見込み（`second_relay_fits`）が目標±許容に入る点のうち、往路の1kmあたりの費用が一番小さい点（`order_by_cost_per_km`）。
+    探索はせず、木の値の配列だけで決める。
+    """
+    if not firsts or len(band) == 0:
+        return []
+    band = band[order_by_cost_per_km(band, tree.node_cost[band], tree.node_length_m[band])]
+    length = tree.node_length_m[band]
+    lat, lon = node_lat[band], node_lon[band]
+    overlap_limit = corridor_overlap_ratios(tuning)[0]
+    pairs = []
+    for first in firsts:
+        fits = second_relay_fits(
+            float(tree.node_length_m[first]), LatLonPoint(float(node_lat[first]), float(node_lon[first])), length, lat, lon,
+            detour_ratio, distance_km, tolerance_km, tuning,
+        )
+        fits &= band != first
+        overlap = TreePathOverlap(tree)
+        overlap.accept(first)
+        for second in band[fits].tolist():
+            ratio = overlap.max_ratio(second)
+            if ratio is not None and ratio <= overlap_limit:
+                pairs.append((first, second))
+                break
+    return pairs
+
+
+def loop_bearing(origin: LatLon, relay: LatLon, second_relay: LatLon | None) -> int:
+    """周回の向き（出発地から見た方位、度）。中継点2つの周回は、2つの中継点の緯度経度の真ん中の方位にする。"""
+    far = relay
+    if second_relay is not None:
+        far = LatLonPoint(
+            (relay.latitude + second_relay.latitude) / 2, (relay.longitude + second_relay.longitude) / 2,
+        )
+    return compass_degrees(bearing_between(origin, far))
+
+
+def detour_sample_nodes(ring: np.ndarray, pair_band: np.ndarray) -> np.ndarray:
+    """迂回率を測る点。折返しの帯の点で測り、それが空なら中継点2つの帯の点で測る。"""
+    return ring if len(ring) else pair_band
+
+
+_Shape = TypeVar("_Shape")
+
+
+def interleave_loop_families(singles: Sequence[_Shape | None], pairs: Sequence[_Shape | None]) -> list[_Shape]:
+    """折返し1つの周回と中継点2つの周回の候補を、交互に並べる（余った側は後ろへ続け、作れなかった候補`None`は除く）。
+    合格の数で止めるので、並べなければ先の形だけで候補が埋まる。"""
+    return [item for both in zip_longest(singles, pairs) for item in both if item is not None]
 
 
 def two_relay_pool_count(pool_size: int, tuning: Tuning) -> int:

@@ -23,7 +23,8 @@ from app.domain.road_avoidance import (
     level_multipliers,
 )
 from app.domain.tuning import Tuning
-from app.domain.map_display import LEGAL_RESTRICTION_LABEL, LEGAL_RESTRICTION_LAYER_ID
+from app.domain.map_display import BICYCLE_RESTRICTION_LABEL, BICYCLE_RESTRICTION_LAYER_ID
+from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM
 from app.domain.road_classes import (
     RoadClassDefinitions,
     by_sort_order,
@@ -69,7 +70,7 @@ class AvoidanceLevelView(StrictModel):
 
 class AvoidanceSectionView(StrictModel):
     """道路タブの見出し1つ。鍵・名前は地図の層の id・名前と揃う（管理DBの分け方の見出しは地図の線の層（`RoadMapLayerView`）、
-    法の決まりの行の見出しは層`domain/map_display.py: LEGAL_RESTRICTION_LAYER_ID`）。"""
+    法の決まりの行の見出しは層`domain/map_display.py: BICYCLE_RESTRICTION_LAYER_ID`）。"""
 
     key: str
     label: str
@@ -104,6 +105,9 @@ class RoadAvoidanceView(StrictModel):
 class RoadClassCatalog(StrictModel):
     map_layers: list[RoadMapLayerView]
     avoidance: RoadAvoidanceView
+    #: 引いた地図で描かない区分（`domain/road_classes.py: RoadClassDefinitions.detail_classes`）の道を、地図のタイル・レンズ・
+    #: 押した道の小窓が描き始めるズーム。これより引いた地図はその道を省く。省く区分が無ければNone。
+    detail_classes_min_zoom: int | None
 
 
 def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> RoadClassCatalog:
@@ -150,7 +154,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             key=f"{HARD_FILTER_PROPERTY}.{name}",
             section=HARD_FILTER_PROPERTY,
             class_key=name,
-            heading=LEGAL_RESTRICTION_LAYER_ID,
+            heading=BICYCLE_RESTRICTION_LAYER_ID,
             label=spec.label,
             description=spec.description,
             default="exclude",
@@ -186,10 +190,11 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
                 for level in sorted(AVOIDANCE_LEVELS, key=multipliers.__getitem__)
             ],
             sections=[
-                AvoidanceSectionView(key=LEGAL_RESTRICTION_LAYER_ID, label=LEGAL_RESTRICTION_LABEL),
+                AvoidanceSectionView(key=BICYCLE_RESTRICTION_LAYER_ID, label=BICYCLE_RESTRICTION_LABEL),
                 *(AvoidanceSectionView(key=key, label=definitions.classifications[key].label)
                   for key in dict.fromkeys(row.classification_key for row in avoidance)),
             ],
             rows=rows,
         ),
+        detail_classes_min_zoom=ROAD_SURFACE_ALL_WAYS_MIN_ZOOM if definitions.detail_classes else None,
     )

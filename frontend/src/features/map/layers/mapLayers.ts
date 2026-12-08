@@ -184,6 +184,20 @@ export function tileZoomTooWideLayerIds(layers: readonly MapLayerDescriptor[], z
     .map((layer) => layer.id);
 }
 
+/** 情報源`dataSource`の絵が、いまのズーム`zoom`で引いた地図で描かない区分の道を省いているか。`detailClassesMinZoom`は画面の設定の
+ * `road_classes.detail_classes_min_zoom`（その道を描き始めるズーム。省く区分が無ければnull）。 */
+export function omitsThinRoads(
+  dataSource: MapLayerDataSource,
+  zoom: number,
+  detailClassesMinZoom: number | null,
+): boolean {
+  return (
+    detailClassesMinZoom !== null &&
+    zoom < detailClassesMinZoom &&
+    mapDisplay.layerDataSources.find((source) => source.key === dataSource)!.leavesOutDetailClasses
+  );
+}
+
 // レイヤーごとの取得の状態。正常なときはキー自体を持たない。
 export type LayerDataStatus = "loading" | "empty" | "error";
 export type LayerDataStatusByLayer = Partial<Record<MapLayerId, LayerDataStatus>>;

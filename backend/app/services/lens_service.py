@@ -25,6 +25,7 @@ from app.domain.lens_values import (
     LensFactInputs,
     LENS_AGAINST_LEAF,
     LENS_ALONG_LEAF,
+    LENS_MATERIAL_DECIMALS,
     LensFeatures,
     LensInspection,
     LensTable,
@@ -50,7 +51,7 @@ from app.domain.road_features import (
 from app.domain.road_network import MaterialFills, RoadNetwork, material_arrays_of, rows_in_bounds, slice_rows
 from app.domain.attributes import EdgeMaterialColumns
 from app.domain.time_zone import JST, as_series_time
-from app.domain.wind import WeatherForecastSeries
+from app.domain.wind import WeatherForecastSeries, nearest_hour
 from app.infrastructure import road_network_store
 from app.infrastructure.cache_identity import canonical_json, dynamic_tile_key, model_settings_signature
 from app.infrastructure.debug_log import log_external_call, mark_failed
@@ -60,9 +61,6 @@ from app.services.weather_service import WeatherService
 from app.services.time_frame_service import TimeFrameService
 
 _CATEGORY = "region:lens"
-
-#: タイルへ焼く材料の小数の桁。いちばん細かい段の幅（数秒/km）に対して色が変わらない桁にとどめ、タイルを小さくする。
-LENS_MATERIAL_DECIMALS = 1
 
 #: タイルのズーム・x・yと、道の鍵と、同じ並びの道の形（経度・緯度のWKB）と、鍵→材料の名前→値から、地図のレンズのタイル（MVT）を組む。
 LensTileEncoder = Callable[[int, int, int, Sequence[str], Sequence[bytes], Mapping[str, Mapping[str, float]]], Awaitable[bytes]]
@@ -282,15 +280,17 @@ def _response_inputs(conditions: Sequence[str], at: datetime | None, speed_kmh: 
     """地図の応答の値を変える入力。走る条件はレンズが依るものだけを入れる。利用者の値は受けたものを全部入れる。載せる道を決める
     規制の効き方の印`regulation_variant`（路面タイルのコマの印を省いた要求と、描く道の無いタイルは空）はどのレンズも入れる。
 
-    時刻は、引く予報の版`forecast_version`と、時刻に最も近い予報の1時間のコマへ読み替える（同じコマの時刻は同じ風を引く。中間を後の時刻へ倒すのは
-    `domain/wind.py: WeatherForecastSeries.time_index`の決まり）。予報を読む範囲は今の正時から始まるので、その正時も入れる——
+    時刻は、引く予報の版`forecast_version`と、時刻に最も近い予報の1時間のコマへ読み替える（同じコマの時刻は同じ風を引く。寄せ方は
+    `domain/wind.py: nearest_hour`）。予報を読む範囲は今の正時から始まるので、その正時も入れる——
     入れないと、範囲の外へ出た時刻（断るべき要求）に前の正時の持ちを返す。"""
     inputs = [canonical_json(preference), f"regulation={regulation_variant}"]
     if "speed_kmh" in conditions:
         inputs.append(f"speed={speed_kmh!r}")
     if "at" in conditions:
-        now = as_series_time(datetime.now(JST))
-        slot = as_series_time(at or datetime.now(JST)) + timedelta(minutes=30)
         hour = timedelta(hours=1)
-        inputs.append(f"wind={forecast_version}/{(now - datetime.min) // hour}/{(slot - datetime.min) // hour}")
+        now = as_series_time(datetime.now(JST))
+        now_hour = now.replace(minute=0, second=0, microsecond=0)
+        # コマは今の正時から数える（`datetime.min`から数えた時間を浮動小数にすると、µsの桁が落ちる）。
+        slot = int(nearest_hour(((now if at is None else as_series_time(at)) - now_hour) / hour))
+        inputs.append(f"wind={forecast_version}/{(now_hour - datetime.min) // hour}/{slot}")
     return tuple(inputs)

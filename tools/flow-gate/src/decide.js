@@ -6,7 +6,7 @@
 // 担当の実行は、状態か約束のどちらかを動かして終わる。どちらも動かさずに終わったらイレギュラーとしてユーザーに渡す。
 // 返すのは、ゲートが保つ値の全部（ステータス・欄「実行の status」・開き閉じ・種類・担当者・本文・問いのラベル・PR をレビュー可能にするか・出す問い・
 // 取り消す実行）。ゲートは今の値と違う所だけを書くので、同じ事実からは何度決めても同じになる。
-import { confirmConditions, splitBody, unfilled, withButton } from "./body.js";
+import { adoptedOf, confirmConditions, splitBody, unfilled, withButton } from "./body.js";
 import { APPLIED, confirmRows, droppedOf, questionLabel } from "./questions.js";
 
 // 読むのに要求の要る事実（src/facts.js: readFacts の later）は、決め方が使うときだけ読む。まだ読んでいなければ Need を投げ、src/gate.js: settle が
@@ -57,10 +57,16 @@ export function decide(f, config) {
   const asking = s.status === "回答" || (s.status !== "完了" && question && !question.answer);
   const kind = s.ask ? (s.ask.dropped ? "続行" : s.ask) : question?.kind;
   return { type, status: s.status, run: runStatus(f, s.status), open: s.status !== "完了", closeAs: s.closeAs, ask: s.ask ?? null, cancel: s.cancel ?? [],
+    unblock: unblocked(f, s.status),
     closePr: dropping && f.pr ? f.pr.id : null, notice: [notice(f, s.status, s.hollow), s.told].filter(Boolean).join("\n\n") || null,
     ready: s.status === "検証" && Boolean(f.pr?.draft), assignees: owner(s.status, f, config),
     questionLabel: asking && kind ? questionLabel(kind) : null, body: asking ? withButton(body, config, f.number) : body };
 }
+
+// 前提を外す後の issue: 自分の変更が master に入り、残る約束がユーザーの確かめだけなら、後が依る中身はもう master にあるので、開いた後の
+// issue の前提から自分を外す（確かめを待たせない）。Claude の残り（本番への書き込み・測り等）があれば、後がそれに依りうるので外さない。
+// マージより前に済ませる本番への書き込みは、それを持つ対話作業の issue（Pull Request を持たないので、閉じるまで外れない）を前提に張って渡す。
+const unblocked = (f, status) => (status !== "完了" && f.merged && f.remaining.every((c) => c.verify === "ユーザー") ? f.blocking : []);
 
 // 欄「実行の status」: ステータスが指す種類の、動いている実行の status（GitHub の値のまま。無ければ null）。検査は、最も新しい検査の実行の status。
 function runStatus(f, status) {
@@ -106,8 +112,9 @@ const unboundText = (names) => `本文の ${names.join("・")} が行き先を�
 const hollowText = (conds) => `完了の条件 ${conds.map((c) => `「${c.text.slice(0, 20)}」`).join("・")} の見る所と要点に、埋めていない印が残る`;
 
 // 入口で採否を問う issue: Claude が起こした issue は、例外なく問う。Claude の裁量（分けるか・分割元を付けるか・開発機で持つか）では外れない。
-// 外れるのは、親か分割元でユーザーが「分割」の問いに続けると答え、その問いに並べた題名で起こした子・切り出しだけ（splitApproved）。
-export const adoptable = (f, config) => f.author === config.claude;
+// 外れるのは、親か分割元でユーザーが「分割」の問いに続けると答え、その問いに並べた題名で起こした子・切り出し（splitApproved）と、
+// 起こす前にユーザーがチャットで着手を決め、その言葉を本文の「採否の答え」の行に持つ issue（adoptedOf）だけ。
+export const adoptable = (f, config) => f.author === config.claude && !adoptedOf(f.body);
 
 function status(f, config) {
   // 完了は、完成（完了の条件が全部済んだ）か見送りでだけ受ける。条件が残ったまま完成で閉じたら、誰が閉じても開き直して決め直す。

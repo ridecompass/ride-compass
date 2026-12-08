@@ -2,11 +2,15 @@
   "road_layers": {
     "road_surface": {
       "source_layer": "road_surface",
-      "min_zoom": 10
+      "min_zoom": 10,
+      "timed": true,
+      "attribution": null
     },
     "regulation_reference": {
       "source_layer": "regulation_reference",
-      "min_zoom": 12
+      "min_zoom": 12,
+      "timed": false,
+      "attribution": "交通規制: 公益財団法人日本道路交通情報センター「<a href=\"https://www.jartic.or.jp/service/opendata/\" target=\"_blank\" rel=\"noreferrer\">交通規制情報</a>」を加工して作成"
     }
   },
   "roads_at": {
@@ -19,15 +23,11 @@
   "lens": {
     "layer_name": "lens"
   },
-  "regulation_reference": {
-    "attribution": "交通規制: 公益財団法人日本道路交通情報センター「<a href=\"https://www.jartic.or.jp/service/opendata/\" target=\"_blank\" rel=\"noreferrer\">交通規制情報</a>」を加工して作成"
-  },
   "point_layers": {
     "poi": "stop_poi",
     "accident": "accidents",
     "stop_place": "stop_places"
   },
-  "road_surface_all_ways_min_zoom": 14,
   "road_tile_min_zoom": 12,
   "road_tile_max_zoom": 15,
   "dense_point_min_zoom": 15,
@@ -36,18 +36,21 @@
     "relief": {
       "tile_url": "https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png",
       "max_zoom": 15,
+      "tile_size_px": 256,
       "attribution": "<a href=\"https://maps.gsi.go.jp/development/ichiran.html\" target=\"_blank\" rel=\"noreferrer\">地理院タイル(色別標高図)</a>"
     },
     "terrain": {
       "tile_url": "/api/gsi-terrain-tile/{z}/{x}/{y}.png",
       "max_zoom": 15,
+      "tile_size_px": 256,
       "rgb_unit_m": 0.1,
       "rgb_base_m": -10000.0
     }
   },
   "landcover": {
-    "tile_version": "2-e30a2b1df328",
+    "tile_version": "2-a41c4e79c9b7",
     "min_zoom": 6,
-    "max_zoom": 14
+    "max_zoom": 14,
+    "tile_size_px": 256
   }
 }

@@ -29,8 +29,8 @@
     .venv\\Scripts\\python.exe scripts\\run_probe.py scripts\\schema_gap.py   # 本番
 
 差は2つに分ける。新しいコードの読み書きを壊しうる差（本番に足りない表・列・制約・索引、型・NULL許容・既定値の値の違い、
-本番だけが持つ制約・一意の索引、本番だけが持つNOT NULLで既定値の無い列）は落とす差で、1件でもあれば終了コード1。本番が宣言より
-多く持つだけで、新しいコードが読みも書きもしない差（宣言に無い表、NULLを許すか既定値のある宣言に無い列、宣言に無い既定値、一意でない索引、取り込まないソースの区画）は
+本番だけが持つ制約（宣言に無い列だけを見るCHECKを除く）・一意の索引、本番だけが持つNOT NULLで既定値の無い列）は落とす差で、1件でもあれば終了コード1。本番が宣言より
+多く持つだけで、新しいコードが読みも書きもしない差（宣言に無い表、NULLを許すか既定値のある宣言に無い列、宣言に無い列だけを見るCHECK、宣言に無い既定値、一意でない索引、取り込まないソースの区画）は
 出すだけで落とさない——古いコードが読む列を消すのは出したあとなので、出してから本番で消すまでの間も差は残る。それを消すのは、その差を持つ
 本番の作業の issue の約束で、デプロイの約束ではない。
 """
@@ -75,9 +75,11 @@ WHERE n.nspname = :schema AND c.relkind IN ('r', 'p') AND NOT c.relispartition
   AND a.attnum > 0 AND NOT a.attisdropped
 """
 
-#: NOT NULLは列の側で比べる（PostgreSQL 18からは制約の表にも載る）。
+#: NOT NULLは列の側で比べる（PostgreSQL 18からは制約の表にも載る）。`columns`は制約が見る列（CHECKなら式が読む列）。
 _CONSTRAINTS = """
-SELECT c.relname AS table, con.contype::text AS kind, pg_get_constraintdef(con.oid) AS definition
+SELECT c.relname AS table, con.contype::text AS kind, pg_get_constraintdef(con.oid) AS definition,
+       array(SELECT a.attname::text FROM pg_attribute a
+             WHERE a.attrelid = con.conrelid AND a.attnum = ANY(con.conkey)) AS columns
 FROM pg_constraint con
 JOIN pg_class c ON c.oid = con.conrelid
 JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -129,7 +131,8 @@ class _Catalog:
         self.tables = {r["table"]: r["partition"] for r in rows(_TABLES)}
         self.columns = {(r["table"], r["column"]): {f: _plain(r[f]) for f in _COLUMN_FIELDS}
                         for r in rows(_COLUMNS) if r["table"] in self.tables}
-        self.constraints = {(r["table"], _KIND.get(r["kind"], r["kind"]), _plain(r["definition"]))
+        #: 制約（表・種類・定義）→ 見る列。
+        self.constraints = {(r["table"], _KIND.get(r["kind"], r["kind"]), _plain(r["definition"])): frozenset(r["columns"])
                             for r in rows(_CONSTRAINTS) if r["table"] in self.tables}
         self.indexes = {(r["table"], "索引", _INDEX_HEAD.sub(r"\1", _plain(r["definition"])))
                         for r in rows(_INDEXES) if r["table"] in self.tables}
@@ -168,10 +171,18 @@ def _differences(actual: _Catalog, declared: _Catalog) -> Gaps:
                 # 宣言に無い既定値は、どの書き手も値を省かない列にだけ残る（省く書き手の要る既定値は宣言が持つ）。
                 (surplus if f == "default" and not declared.columns[key][f] else breaking).append(line)
 
-    for side, only in (("ORMが宣言しているが実DBに無い", declared.constraints - actual.constraints),
-                       ("実DBにあるがORMが宣言していない", actual.constraints - declared.constraints),
+    for side, only in (("ORMが宣言しているが実DBに無い", declared.constraints.keys() - actual.constraints.keys()),
                        ("ORMが宣言しているが実DBに無い", declared.indexes - actual.indexes)):
         breaking += [f"{table}: {side}{kind} {definition}" for table, kind, definition in only if table in both]
+    # 本番だけが持つCHECKは、見る列が全部宣言に無ければ（宣言から消して本番に残る列だけを見るなら）、新しいコードは
+    # その列へ値を渡さないので書き込みを断らない。
+    for constraint in actual.constraints.keys() - declared.constraints.keys():
+        table, kind, definition = constraint
+        if table not in both:
+            continue
+        columns = actual.constraints[constraint]
+        unread = kind == "CHECK" and bool(columns) and all((table, column) not in declared.columns for column in columns)
+        (surplus if unread else breaking).append(f"{table}: 実DBにあるがORMが宣言していない{kind} {definition}")
     # 本番だけが持つ索引は、一意なら新しいコードの書き込みを断りうるが、一意でなければ読み書きに効かない。
     for table, kind, definition in actual.indexes - declared.indexes:
         if table in both:

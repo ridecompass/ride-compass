@@ -18,8 +18,8 @@
 
 ## 地図へ配る式の木（`domain/way_value_formula.py`）
 
-地図の値のうち走行方位で変わる部分を、地図のライブラリに依らない演算の木（`WayValueFormula`。値の木と、値の決まらない道の
-木の組）で配る。地図は道ごとの材料を向きに依らずに1回取り、地図を回すたびに木で値を求め直せる。木の型はAPIの応答
+地図の値のうち走行方位で変わる部分を、地図のライブラリに依らない演算の木（`WayValueFormula`。値の木1つで、値がNaNの道は値が無い）
+で配る。地図は道ごとの材料を向きに依らずに1回取り、地図を回すたびに木で値を求め直せる。木の型はAPIの応答
 （`GET /api/cost-axes`の`map_lens.formula`）に載り、OpenAPIから画面の生成型へ流れる。値の約束（欠けた値・真偽・剰余・丸め）は
 `domain/way_value_formula.py`のモジュールのdocstringが持つ。
 
@@ -63,14 +63,15 @@ SQLと式の木の材料では作れない体力（走行の模型）を、backe
 - **段**（`domain/lens_equivalents.py: lens_bands`）: 軸の定義は、色の物差し（緑の端と一番濃い赤の端を軸の事実の値で。
   `domain/cost_axes.py: LensScale`）を持つ。端の値は較正で、本番の定義が持つ。`GET /api/cost-axes`は、緑から赤までを事実の値で較正値の数に刻んだ所に
   境目を置いた段（境目は標準の人・標準の利用者の値・無風の1kmの道の秒、名前は数で言える事実の値の範囲だけで、区分の軸と総合には付けない。地図は色で大小を見せ、色の理由を文で言わない）を配る。事実の値の道を同じ費用の式へ
-  通して秒を求める——別の換算の式を持たない。物差しを書く前の定義は、定義の段のまま配る。レンズの量の名前と単位
+  通して秒を求める——別の換算の式を持たない。物差しを書く前の定義は、定義の段のまま配る。段の名前の事実を求めた利用者の値（`domain/lens_equivalents.py: LENS_FACTS_PREFERENCE`）も、
+  全部の軸の倍率を書いた形で`lens_facts_preference`に配る（利用者の値がこれと違う軸のレンズは、同じ事実の道を別の段の色で塗る）。レンズの量の名前と単位
   （`domain/cost_axes.py: LENS_QUANTITY_LABEL`・`domain/cost_axes.py: LENS_UNIT`）は、生成物`route-generate-config.json`で画面へ配る。
 - **応答はプロセスの中で持つ**（`services/lens_service.py: new_response_cache`）: 応答のタイルのバイト列を、バイト数の上限つき
   （`services/lens_service.py: RESPONSE_CACHE_BYTES`。生成以外のために取り置くメモリ（`services/graph_service.py: RESERVED_BYTES`）の内側）で持ち、使われていないものから
   押し出す。鍵は`infrastructure/cache_identity.py: dynamic_tile_key`が組み、応答が読んだ道路網の置き場の名前（`road_network_store.py: directory_name`）・
   較正値と費用の軸・道の区分の定義の署名（`cache_identity.py: model_settings_signature`。管理APIで差し替えると変わる）・レンズ・タイル・
   値を変える入力（利用者の値と、載せる道を決める規制の効き方と、レンズが依るときだけ想定速度と風）を入れる。規制の効き方は、路面タイルと
-  同じくタイルが描く区間に当たる規制の効き方の印（`domain/road_features.py: drawn_regulation_variant`）で表す。風は予報のファイルの版（`msm_client.py: forecast_version`）と、
+  同じくタイルが描く区間に当たる規制の効き方の印（`domain/road_features.py: drawn_regulation_variant`）で表す。風は予報の版（注入した天気の`services/weather_service.py: WeatherService.forecast_version`）と、
   時刻に最も近い予報の1時間のコマと、今の正時（予報を読む範囲の始まり。範囲の外へ出た時刻に前の持ちを返さない）で表す。
   形（コードの版）は鍵に入れない——持ちはデプロイで空になる。欠けを埋める道のストレスの重さの平均は全区間を数えるので、道の網・
   区分の列・道のストレスの軸の費目の組ごとにプロセスに1つ持つ（`services/graph_service.py: network_burden_fills`）。段の目安は
@@ -79,7 +80,7 @@ SQLと式の木の材料では作れない体力（走行の模型）を、backe
   （画面の出発の時刻を含む路面タイルのコマ。省くと時刻で変わらない規制だけ）の時刻に、路面タイルが0次ハードフィルタの名前を焼かないか
   （両向きとも規制で塞がる区間も焼く）で決め（`domain/road_features.py: routable`）、焼く区間は載せない——載せると、地図が通れない道と
   描く道を難所の色で塗る。今の一覧に無い印は断る（口は409）。どちらの向きにも値の無いフィーチャーは鍵だけを持つ道として載り、地図はそれを値の無い
-  道として描く。材料は`services/lens_service.py: LENS_MATERIAL_DECIMALS`の桁に丸める——
+  道として描く。材料は`domain/lens_values.py: LENS_MATERIAL_DECIMALS`の桁に丸める——
   いちばん細かい段の幅（数秒/km）に対して色が変わらない桁にとどめ、タイルを小さくする。
 
 ## 道の窓（`services/region_service.py: RoadInspectorService`）

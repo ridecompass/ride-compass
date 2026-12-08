@@ -59,6 +59,25 @@ describe("useMapView", () => {
     expect(result.current.lensControl.dataStatus).toBe("error");
   });
 
+  it("コマの一覧が初めて届いたときは、塗っているレンズのタイルを待たずに取る", async () => {
+    serve();
+    let deliverFrames: () => void = () => {};
+    const held = new Promise<void>((resolve) => (deliverFrames = resolve));
+    onBackend("GET", "/api/region/time-frames", async () => {
+      await held;
+      return Response.json(WIDE_TIME_FRAMES);
+    });
+    const { result } = renderMapView();
+    await waitFor(() => expect(result.current.lensControl.axisOptions).toHaveLength(LENS_COUNT));
+    act(() => result.current.lensControl.onLensChange("ascent"));
+    expect(result.current.look.lensTileUrl).toBeUndefined();
+
+    deliverFrames();
+
+    await waitFor(() => expect(result.current.look.roadSurfaceFrame).toBeDefined());
+    expect(result.current.look.lensTileUrl).toBeTypeOf("string");
+  });
+
   it.each([
     [null, null],
     ["2026-10-07T12:00", "10/7 12:00から先の風は、前の予報の値です。"],
@@ -79,6 +98,31 @@ describe("useMapView", () => {
       await waitFor(() => expect(result.current.look.lensTileUrl).toBeTypeOf("string"));
       if (notice === null) expect(result.current.lensControl.caveat).toBeNull();
       else expect(result.current.lensControl.caveat).toContain(notice);
+    },
+  );
+
+  it.each([
+    { case: "つまみを変えた", costPreference: { ...STANDARD_COST_PREFERENCE, strength: 2 }, noted: true },
+    {
+      case: "塗る軸の倍率を変えた",
+      costPreference: { ...STANDARD_COST_PREFERENCE, multipliers: { ascent: 2 } },
+      noted: true,
+    },
+    {
+      case: "ほかの軸の倍率だけを変えた",
+      costPreference: { ...STANDARD_COST_PREFERENCE, multipliers: { vibration: 2 } },
+      noted: false,
+    },
+  ])(
+    "軸のレンズは、$case 間だけ、段の名前の事実と違う割合で塗っていることを凡例に添える",
+    async ({ costPreference, noted }) => {
+      serve();
+      const { result } = renderMapView({ costPreference });
+      await waitFor(() => expect(result.current.lensControl.axisOptions).toHaveLength(LENS_COUNT));
+
+      act(() => result.current.lensControl.onLensChange("ascent"));
+
+      expect(result.current.lensControl.caveat !== null).toBe(noted);
     },
   );
 

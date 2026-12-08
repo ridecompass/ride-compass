@@ -21,10 +21,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageColor
 
-from app.domain.landcover import LANDCOVER_CLASSES
+from app.domain.landcover import LANDCOVER_CLASSES, LANDCOVER_TILE_SIZE_PX
 from app.domain.region import tile_bounds_3857
 from app.infrastructure import data_paths
 from app.infrastructure.proj_data import pin_bundled_proj_data
+from app.infrastructure.source_models import LULC_CLASS_PIXELS
 
 pin_bundled_proj_data()
 
@@ -36,12 +37,11 @@ from rasterio.warp import reproject, transform_bounds  # noqa: E402
 from rasterio.windows import Window, transform as window_transform  # noqa: E402
 
 
-TILE_SIZE = 256
 _TILE_CRS = "EPSG:3857"
 
 # 1回の読み取りで扱う元画素の上限（1辺）。低ズームのタイルほど元画素を多く覆うため、
 # これを超える場合は間引いて読む（GDAL側で間引かれ、メモリは常にこの辺長の2乗で収まる）。
-# 出力が`TILE_SIZE`画素である以上、これ以上細かく読んでも結果は変わらない。
+# 出力が`LANDCOVER_TILE_SIZE_PX`画素である以上、これ以上細かく読んでも結果は変わらない。
 _MAX_SOURCE_READ_SIDE = 1024
 
 
@@ -74,11 +74,11 @@ _opened: Rasters | None = None
 _sources_lock = threading.Lock()
 
 
-#: 画素値→RGBA。`LANDCOVER_CLASSES`に無い値（No Data・Clouds）と、塗らないと宣言した
+#: 画素値→RGBA。`LULC_CLASS_PIXELS`に無い値（No Data・Clouds）と、塗らないと宣言した
 #: クラスは透明のまま残る。
 _PALETTE = np.zeros((256, 4), dtype=np.uint8)
 for _cls in (c for c in LANDCOVER_CLASSES if c.painted):
-    _PALETTE[_cls.value] = (*ImageColor.getrgb(_cls.color), 255)
+    _PALETTE[LULC_CLASS_PIXELS[_cls.percent_field]] = (*ImageColor.getrgb(_cls.color), 255)
 
 
 def raster_paths() -> list[str]:
@@ -145,7 +145,7 @@ def _read_decimated(source: _RasterSource, bounds: tuple[float, float, float, fl
 
 def empty_tile_png() -> bytes:
     """全面透明のPNG（ラスタが覆わない範囲へ返す空タイル）。"""
-    return _png(Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (0, 0, 0, 0)))
+    return _png(Image.new("RGBA", (LANDCOVER_TILE_SIZE_PX, LANDCOVER_TILE_SIZE_PX), (0, 0, 0, 0)))
 
 
 def _png(image: Image.Image) -> bytes:
@@ -155,14 +155,14 @@ def _png(image: Image.Image) -> bytes:
 
 
 def tile_classes(rasters: Rasters, z: int, x: int, y: int) -> "np.ndarray | None":
-    """1タイルぶんのクラス番号（uint8、`TILE_SIZE`四方）を返す。
+    """1タイルぶんのクラス番号（uint8、`LANDCOVER_TILE_SIZE_PX`四方）を返す。
 
     どのラスタも覆っていない範囲ではNone——ラスタの外側は「土地被覆が無い」のではなく
     このデータが何も言えない場所である。
     """
     bounds = tile_bounds_3857(z, x, y)
-    dst_transform = from_bounds(*bounds, TILE_SIZE, TILE_SIZE)
-    classes = np.zeros((TILE_SIZE, TILE_SIZE), dtype=np.uint8)
+    dst_transform = from_bounds(*bounds, LANDCOVER_TILE_SIZE_PX, LANDCOVER_TILE_SIZE_PX)
+    classes = np.zeros((LANDCOVER_TILE_SIZE_PX, LANDCOVER_TILE_SIZE_PX), dtype=np.uint8)
 
     for source in rasters.sources:
         dataset = source.dataset
@@ -173,7 +173,7 @@ def tile_classes(rasters: Rasters, z: int, x: int, y: int) -> "np.ndarray | None
         if read is None:
             continue
         data, src_transform = read
-        patch = np.zeros((TILE_SIZE, TILE_SIZE), dtype=np.uint8)
+        patch = np.zeros((LANDCOVER_TILE_SIZE_PX, LANDCOVER_TILE_SIZE_PX), dtype=np.uint8)
         reproject(
             source=data,
             destination=patch,
@@ -193,7 +193,7 @@ def tile_classes(rasters: Rasters, z: int, x: int, y: int) -> "np.ndarray | None
 
 
 def render_tile(rasters: Rasters, z: int, x: int, y: int) -> bytes | None:
-    """1タイルぶんのPNG（RGBA、`TILE_SIZE`四方）を返す。覆っていない範囲ではNone。
+    """1タイルぶんのPNG（RGBA、`LANDCOVER_TILE_SIZE_PX`四方）を返す。覆っていない範囲ではNone。
 
     呼び出し側は覆っていない範囲を空タイルとして扱う（後からラスタを足せば値を
     持ちうるため、キャッシュへは残さない）。

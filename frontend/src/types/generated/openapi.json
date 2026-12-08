@@ -3347,13 +3347,17 @@
           },
           "total_lens": {
             "$ref": "#/components/schemas/TotalLens"
+          },
+          "lens_facts_preference": {
+            "$ref": "#/components/schemas/CostPreference-Output"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "axes",
-          "total_lens"
+          "total_lens",
+          "lens_facts_preference"
         ],
         "title": "CostAxisCatalogResponse"
       },
@@ -5626,13 +5630,25 @@
           },
           "avoidance": {
             "$ref": "#/components/schemas/RoadAvoidanceView"
+          },
+          "detail_classes_min_zoom": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Classes Min Zoom"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "map_layers",
-          "avoidance"
+          "avoidance",
+          "detail_classes_min_zoom"
         ],
         "title": "RoadClassCatalog"
       },

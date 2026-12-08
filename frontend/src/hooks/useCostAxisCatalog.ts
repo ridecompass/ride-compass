@@ -3,7 +3,7 @@
 import { COST_AXIS_CATALOG_LABEL, getCostAxisCatalog } from "@/services/costAxisCatalogApi";
 import { retrySharedCatalogFetch, useSharedCatalog } from "@/hooks/useSharedCatalog";
 import type { FetchFailure } from "@/types/fetchFailure";
-import type { CostAxisCatalogResponse } from "@/types/route";
+import type { CostAxisCatalogResponse, CostPreference } from "@/types/route";
 
 const COST_AXIS_CATALOG_QUERY_KEY = ["cost-axis-catalog"] as const;
 
@@ -27,6 +27,9 @@ interface CostAxis {
 /** 地図のレンズのうち、軸に属さないもの（総合のレンズ）。総合は軸と同じ見せ方の欄と塗る決まりを持つ。 */
 export interface CostLensCatalog {
   totalLens: Pick<CostAxis, "axisId" | "label" | "description" | "iconId" | "lens" | "mapLens">;
+  /** 段の名前の事実を求めた利用者の値（全部の軸の倍率を書いた形）。つまみか軸の倍率がこれと違えば、その軸のレンズは同じ事実の道を
+   * 別の段の色で塗る。 */
+  factsPreference: CostPreference;
 }
 
 export interface CostAxisCatalog {
@@ -73,6 +76,7 @@ export function costAxisCatalogFromResponse(response: CostAxisCatalogResponse): 
         lens: response.total_lens.lens,
         mapLens: response.total_lens.map_lens,
       },
+      factsPreference: response.lens_facts_preference,
     },
     loaded: true,
     failed: false,
@@ -96,7 +100,7 @@ const COST_AXIS_CATALOG_FETCH_FAILURE: FetchFailure = {
   onRetry: retryCostAxisCatalogFetch,
 };
 
-/** 費用の軸の一覧が取れていないことの項目（取れていれば・取得中なら無い）。常設ヘッダーの印と、要因タブの告知が読む。 */
+/** 費用の軸の一覧が取れていないことの項目（取れていれば・取得中なら無い）。常設ヘッダーの印と、難所タブの告知が読む。 */
 export function costAxisCatalogFetchFailure(catalog: CostAxisCatalog): FetchFailure | null {
   return catalog.failed ? COST_AXIS_CATALOG_FETCH_FAILURE : null;
 }
