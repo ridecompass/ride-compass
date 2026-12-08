@@ -25,6 +25,7 @@ from app.domain.landcover import LANDCOVER_CLASSES, LANDCOVER_TILE_SIZE_PX
 from app.domain.region import tile_bounds_3857
 from app.infrastructure import data_paths
 from app.infrastructure.proj_data import pin_bundled_proj_data
+from app.infrastructure.source_models import LULC_CLASS_PIXELS
 
 pin_bundled_proj_data()
 
@@ -73,11 +74,11 @@ _opened: Rasters | None = None
 _sources_lock = threading.Lock()
 
 
-#: 画素値→RGBA。`LANDCOVER_CLASSES`に無い値（No Data・Clouds）と、塗らないと宣言した
+#: 画素値→RGBA。`LULC_CLASS_PIXELS`に無い値（No Data・Clouds）と、塗らないと宣言した
 #: クラスは透明のまま残る。
 _PALETTE = np.zeros((256, 4), dtype=np.uint8)
 for _cls in (c for c in LANDCOVER_CLASSES if c.painted):
-    _PALETTE[_cls.value] = (*ImageColor.getrgb(_cls.color), 255)
+    _PALETTE[LULC_CLASS_PIXELS[_cls.percent_field]] = (*ImageColor.getrgb(_cls.color), 255)
 
 
 def raster_paths() -> list[str]:

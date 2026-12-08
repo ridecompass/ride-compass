@@ -18,8 +18,8 @@ import time
 import asyncpg
 
 from app.batch.common import affected_rows
-from app.domain.landcover import PERCENT_CLASSES, landcover_key, valid_pixel_sql
-from app.infrastructure.source_models import LANDCOVER_TILES_SQL
+from app.domain.landcover import landcover_key
+from app.infrastructure.source_models import LANDCOVER_TILES_SQL, LULC_CLASS_PIXELS, valid_pixel_sql
 
 logger = logging.getLogger("ridecompass.derive_landcover")
 
@@ -55,10 +55,10 @@ def class_percentages_sql(counts: str, min_valid_pixels: float) -> str:
     """
     tally = ",\n           ".join(
         f"sum(n) FILTER (WHERE cls = {value}) AS {landcover_key(name)}"
-        for name, value in PERCENT_CLASSES)
+        for name, value in LULC_CLASS_PIXELS.items())
     percents = ",\n       ".join(
         f"100.0 * coalesce({landcover_key(name)}, 0) / valid_pixels AS {name}"
-        for name, _ in PERCENT_CLASSES)
+        for name in LULC_CLASS_PIXELS)
     return f"""
 WITH counted AS ({counts}),
 agg AS (
@@ -73,7 +73,7 @@ FROM agg WHERE valid_pixels >= {float(min_valid_pixels)!r}
 
 
 #: (割合の項目名, 表の列名) の対応。
-_LANDCOVER_COLUMNS = [(name, "lc_" + landcover_key(name)) for name, _ in PERCENT_CLASSES]
+_LANDCOVER_COLUMNS = [(name, "lc_" + landcover_key(name)) for name in LULC_CLASS_PIXELS]
 _VALUE_COLUMNS = [column for _, column in _LANDCOVER_COLUMNS]
 
 def _insert_sql(min_valid_pixels: float) -> str:

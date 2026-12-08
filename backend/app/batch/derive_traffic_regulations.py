@@ -44,6 +44,7 @@ from app.batch.derive_way_directions import direction_sql
 from app.domain.divided_carriageway import ident_sql
 from app.domain.geo import bearing_sql, degrees_covering_m, turn_deg_sql
 from app.domain.material_sql import IS_BRIDGE_SQL, IS_TUNNEL_SQL, sql_literals
+from app.domain.jartic_acceptance import JarticRefusal, jartic_regulation
 from app.domain.osm_regulations import (
     OSM_TURN_REGULATION_KIND,
     READ_KEYS,
@@ -60,13 +61,14 @@ from app.domain.traffic_regulation import (
     RegulationShape,
     RegulationSource,
 )
+from app.infrastructure.osm_conditional import read_conditionals
 from app.infrastructure.source_models import (
     JARTIC_REGULATIONS_SOURCE_SQL,
     OSM_RESTRICTIONS_SOURCE_SQL,
     REGULATION_KIND_CODES,
     WAYS_SOURCE_SQL,
     ways_lookup_sql,
-    regulation_slots,
+    jartic_slots,
 )
 
 logger = logging.getLogger("ridecompass.derive_traffic_regulations")
@@ -332,7 +334,7 @@ async def _write_osm(conn: asyncpg.Connection) -> tuple[Counter[str], int]:
     way_hits: list[tuple[str, int, str, bool | None]] = []
     unreadable = 0
     for row in await conn.fetch(_OSM_WAYS_SQL):
-        built, failed = way_regulations(json.loads(row["tags"]), row["physical"], row["decided_by"])
+        built, failed = way_regulations(*read_conditionals(json.loads(row["tags"])), row["physical"], row["decided_by"])
         unreadable += failed
         for regulation in built:
             regulation_id = f"osm-way-{row['osm_way_id']}-{regulation.kind.value}"
@@ -356,7 +358,7 @@ async def _write_osm_restrictions(conn: asyncpg.Connection) -> tuple[int, int, i
     members_at_via: set[tuple[str, int, bool, bool, int]] = set()
     unreadable = 0
     for row in await conn.fetch(_OSM_RESTRICTIONS_SQL):
-        built, failed = turn_restriction(json.loads(row["tags"] or "{}"))
+        built, failed = turn_restriction(*read_conditionals(json.loads(row["tags"] or "{}")))
         unreadable += failed
         if built is None:
             continue
@@ -382,14 +384,18 @@ async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m:
     require_tuning({REGULATION_BEARING_TOLERANCE_ID: bearing_tolerance_deg}, 0 < bearing_tolerance_deg < 90,
                    "0より大きく90より小さい（90以上では線を横切る区間にも当たり、向きが決まらない）")
     started = time.perf_counter()
-    read = await conn.fetch(_READ_SQL, list(REGULATION_KIND_CODES))
-    # 宣言の形に無い規制（宣言を変える前の取込が採った形）は当てない。当てると、種類の表に無い場所・向きの当たりができる。
-    regulations = [row for row in read if row["shape"] in REGULATION_SPECS[REGULATION_KIND_CODES[row["code"]]].shapes]
-    if len(regulations) < len(read):
-        logger.warning("種類の宣言の形に無い交通規制 %d件は当てていません（取り直すと取込が採らない）", len(read) - len(regulations))
-    kinds = [REGULATION_KIND_CODES[row["code"]] for row in regulations]
-    slots = [(row["regulation_id"], number, *astuple(slot))
-             for row in regulations for number, slot in enumerate(regulation_slots(row["slots"]), start=1)]
+    regulations, slots, kinds, refused = [], [], [], Counter[JarticRefusal]()
+    for row in await conn.fetch(_READ_SQL, list(REGULATION_KIND_CODES)):
+        kind = REGULATION_KIND_CODES[row["code"]]
+        accepted = jartic_regulation(kind, row["shape"] and RegulationShape(row["shape"]), jartic_slots(row["slots"]))
+        if isinstance(accepted, JarticRefusal):
+            refused[accepted] += 1
+            continue
+        regulations.append(row)
+        kinds.append(kind)
+        slots += [(row["regulation_id"], number, *astuple(slot)) for number, slot in enumerate(accepted, start=1)]
+    if refused[JarticRefusal.SHAPE]:
+        logger.warning("種類の宣言の形に無い交通規制 %d件は当てていません（取り直すと取込が採らない）", refused[JarticRefusal.SHAPE])
     box = degrees_covering_m(match_radius_m)
     async with conn.transaction():
         await conn.execute("TRUNCATE edge_traffic_regulations, traffic_regulation_slots, traffic_regulations, traffic_regulation_kinds")
