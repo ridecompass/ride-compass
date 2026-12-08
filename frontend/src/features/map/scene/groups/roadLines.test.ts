@@ -1,8 +1,10 @@
 // @vitest-environment node
 /** 道の線の層と道路タブの段の線が、backendが路面タイルに焼く層の値（地物のプロパティ）から1本の道をどう描くか（色・濃淡・
  * データなしの破線・道路タブの段の色・凡例で隠した行）。いつ段を塗るか（道路タブを出していて「地図で見る」がONの間）は `app/page.test.tsx` が見る。
- * 式はMapLibreと同じ評価器で評価する。値の決め方（区分の条件）は backend の `test_road_classes.py` が見る。 */
-import { describe, expect, it } from "vitest";
+ * 式はMapLibreと同じ評価器で評価する。値の決め方（区分の条件）は backend の `test_road_classes.py` が見る。
+ * 道の区間の線のタイルの宣言（生成物の`road_layers`）から、層ごとの配信先と地図のソースを作ること。差し替えるのはタイルのオリジンの
+ * 読み取り口（`lib/tileBaseUrl.ts: tileBaseUrl`）だけ。 */
+import { describe, expect, it, vi } from "vitest";
 
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY } from "@/lib/mapDisplay/roadTracks";
@@ -11,8 +13,19 @@ import { avoidanceChoiceOf, type AvoidanceChoice } from "@/lib/roadAvoidance";
 import { AVOIDANCE_LEVELS, avoidanceRow, roadClass, roadClassCatalog, roadMapLayer } from "@/testing/clientConfig";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
+import regionTileConfig from "@/types/generated/region-tile-config.json";
+import { ROAD_TILE_MAX_ZOOM } from "@/features/map/regionApi";
 
-import { ROAD_AVOIDANCE_ROLE, roadLineGroup, type RoadLineState } from "./roadLines";
+vi.mock("@/lib/tileBaseUrl", () => ({ tileBaseUrl: () => "https://tiles.example" }));
+
+import {
+  ROAD_AVOIDANCE_ROLE,
+  roadLineGroup,
+  roadTileSource,
+  roadTileSources,
+  roadTilesFrom,
+  type RoadLineState,
+} from "./roadLines";
 
 const LAYER = roadMapLayer("surface", { has_no_data: true, classes: [roadClass("paved", { color: "#123456" })] });
 
@@ -139,5 +152,40 @@ describe("道路タブの段", () => {
     }
     expect(paintedColors({ levels: [], rows: [] })).toEqual([null, null, null, null, null]);
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light"), false)).toBeNull();
+  });
+});
+
+describe("道の区間の線のタイルの宣言から作る配信先", () => {
+  // 名簿へ層を足しても、frontend を変えずにその層の配信先とソースが出来る。
+  const declarations = {
+    ...regionTileConfig.road_layers,
+    trial: { source_layer: "trial_lines", min_zoom: 9, timed: false, attribution: "試しの出典" },
+    trial_timed: { source_layer: "trial_timed_lines", min_zoom: 11, timed: true, attribution: null },
+  };
+
+  it("層ごとに、名前の配信のURL・source-layer・ズーム・出典を持ち、路面タイルのコマの印は時刻で変わる層にだけ付ける", () => {
+    const tiles = roadTilesFrom(declarations, "7-abc");
+
+    expect(Object.keys(tiles)).toEqual(Object.keys(declarations));
+    expect(tiles.trial).toEqual({
+      urls: ["https://tiles.example/api/region/road-tiles/trial/{z}/{x}/{y}.pbf"],
+      sourceLayer: "trial_lines",
+      minZoom: 9,
+      maxZoom: ROAD_TILE_MAX_ZOOM,
+      attribution: "試しの出典",
+    });
+    expect(tiles.trial_timed).toEqual({
+      urls: ["https://tiles.example/api/region/road-tiles/trial_timed/{z}/{x}/{y}.pbf?frame=7-abc"],
+      sourceLayer: "trial_timed_lines",
+      minZoom: 11,
+      maxZoom: ROAD_TILE_MAX_ZOOM,
+    });
+  });
+
+  it("データの取得状態を見るソースとsource-layerは、地図に載せるその層のソースと同じ", () => {
+    const tiles = roadTilesFrom(declarations, null);
+    const sources = roadTileSources(declarations);
+
+    expect(sources.trial).toEqual({ sourceId: roadTileSource("trial", tiles.trial).id, sourceLayer: "trial_lines" });
   });
 });
