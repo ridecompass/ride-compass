@@ -136,6 +136,11 @@ export function confirmConditions(body) {
   };
   return remaining(body).filter((c) => c.verify === "ユーザー").map((c) => ({ ...c, words: words.filter((w) => w.to.some(names(c))).map((w) => w.text) }));
 }
+// 起こす前にユーザーがチャットで着手を決めた issue の本文の行「採否の答え: 「<ユーザーの言葉>」（<出典>）」。ゲートはこの行のある issue に
+// 採否を問わない（src/decide.js: adoptable）。行を置くのは起票のスクリプトで、担当の実行の中では置かない（.claude/skills/file-issue/scripts/new-issue.mjs）。
+const ADOPTED = /^採否の答え: 「[^」\n]+」（[^）\n]+）\s*$/m;
+export const adoptedOf = (body) => ADOPTED.test(norm(body));
+export const adoptedLine = (said) => `採否の答え: ${said.trim()}`;
 // 見る所と要点に、書く者が埋める印（「<…>」・「（…で埋める）」）が残るか。ゲートは、残る条件があれば確かめを問わない。
 // 自動のリンク（<https://…>）は印に数えない。
 export const unfilled = (c) => /<(?!https?:)[^<>\n]+>|（[^）\n]*で埋める）/.test(c.look ?? "");
