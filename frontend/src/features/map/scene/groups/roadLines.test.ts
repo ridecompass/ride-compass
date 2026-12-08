@@ -18,12 +18,7 @@ import { ROAD_TILE_MAX_ZOOM } from "@/features/map/regionApi";
 
 vi.mock("@/lib/tileBaseUrl", () => ({ tileBaseUrl: () => "https://tiles.example" }));
 
-import {
-  ROAD_AVOIDANCE_ROLE,
-  roadLineGroup,
-  roadTilesFrom,
-  type RoadLineState,
-} from "./roadLines";
+import { ROAD_AVOIDANCE_ROLE, roadLineGroup, roadTilesFrom, type RoadLineState } from "./roadLines";
 
 const LAYER = roadMapLayer("surface", { has_no_data: true, classes: [roadClass("paved", { color: "#123456" })] });
 
