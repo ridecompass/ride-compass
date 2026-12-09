@@ -20,6 +20,7 @@
 import asyncio
 import re
 import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -157,7 +158,9 @@ async def _post_as(rider, **body):
 
 
 async def _wait(client, job_id):
-    for _ in range(1000):
+    # 回数でなく時刻で切る（遅い機械では、問い合わせ1回の重さで回数の上限が先に尽きる）。
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
         status = (await client.get(f"/api/routes/generate/{job_id}")).json()
         if status["status"] in ("done", "failed"):
             return status
