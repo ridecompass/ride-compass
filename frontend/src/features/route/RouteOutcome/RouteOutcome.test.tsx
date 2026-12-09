@@ -29,6 +29,7 @@ afterEach(() => {
 
 const LIST = translate("route.outcome.list");
 const burden = (amount: string) => translate("route.outcome.burden", { amount });
+const LEAST = translate("route.outcome.leastBurden");
 const nameOf = (number: number) => translate("route.tabLabel.generated", { number: String(number) });
 
 function listTexts(): string[] {
@@ -96,9 +97,12 @@ describe("候補の上の知らせ", () => {
 });
 
 describe("候補の一覧", () => {
-  it("最速の印の無い生成は最速を分けず、名前と所要時間だけで並べ、区切りの線も群の印も出さない", () => {
+  it("最速の印の無い生成は最速を分けず、名前・所要時間・距離・難所の負担で並べ、難所がほかより小さい1件に印を添え、区切りの線も群の印も出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
-    expect(listTexts()).toEqual([`${nameOf(1)} 30分`, `${nameOf(2)} 42分`]);
+    expect(listTexts()).toEqual([
+      `${nameOf(1)} 30分 10.0km・${burden("+5分")}`,
+      `${nameOf(2)} ${LEAST} 42分 20.0km・${burden("+0分")}`,
+    ]);
     expect(within(screen.getByRole("list", { name: LIST })).queryByRole("img")).not.toBeInTheDocument();
   });
 
@@ -109,7 +113,7 @@ describe("候補の一覧", () => {
       number: 1,
     };
     renderOutcome({ results: resultsOf({ generated: [SLOW, { ...FAST, is_fastest: true }], edits: [edit] }) });
-    expect(listTexts()).toEqual([
+    expect(listTexts().map((text) => text.split(" ").slice(0, 2).join(" "))).toEqual([
       `${translate("route.tabLabel.fastest")} 30分`,
       "―",
       `${nameOf(1)} 42分`,
@@ -130,7 +134,7 @@ describe("候補の一覧", () => {
     ["slow", 2],
     [null, 1],
   ])(
-    "選んだ候補（%s。無ければ先頭）のカードが押された形になり、一覧の下にその候補の距離・難所の負担と走るを出し、押すとその候補で走る",
+    "選んだ候補（%s。無ければ先頭）のカードが押された形になり、一覧の下の走るを押すとその候補で走る",
     async (selectedRouteId, number) => {
       const onRide = vi.fn();
       renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId }), onRide });
@@ -139,13 +143,17 @@ describe("候補の一覧", () => {
         "aria-pressed",
         "true",
       );
-      const [distance, amount] = number === 2 ? ["20.0km", "+0分"] : ["10.0km", "+5分"];
-      expect(screen.getByText(distance)).toBeInTheDocument();
-      expect(screen.getByText(burden(amount))).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: ride }));
       expect(onRide).toHaveBeenCalledWith(number === 2 ? "slow" : "fast");
     },
   );
+
+  it("詳細を開く受け口があれば（スマホ）、一覧の下の「区間ごとの難所」の入口で開く", async () => {
+    const onOpenDetail = vi.fn();
+    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }), onOpenDetail });
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }));
+    expect(onOpenDetail).toHaveBeenCalledOnce();
+  });
 
   it("走る受け口が無ければ（走っている間）、選んだ候補にも走るを出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });

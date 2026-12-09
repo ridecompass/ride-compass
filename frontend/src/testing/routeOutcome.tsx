@@ -44,6 +44,7 @@ export function resultsOf(
     selectedRouteId,
     reusedRouteId: state.reusedRouteId ?? null,
     selectedCandidate,
+    shownCandidate: selectedCandidate ?? routes[0] ?? null,
     selectedEdit: edit ? { ...edit, origin: routes.find((candidate) => candidate.id === edit.originId) ?? null } : null,
     hasDetail: (selectedCandidate?.segments.length ?? 0) > 0,
     selectedRouteSegment: state.selectedRouteSegment ?? null,
@@ -83,11 +84,13 @@ export function renderOutcome({
   generation = generationOf(),
   splice = { panel: null },
   onRide,
+  onOpenDetail,
 }: {
   results?: RouteResults;
   generation?: Generation;
   splice?: Splice;
   onRide?: (routeId: string) => void;
+  onOpenDetail?: () => void;
 } = {}) {
   render(
     <RouteOutcome
@@ -97,6 +100,7 @@ export function renderOutcome({
       profileLayers={{ ids: ["elevation"], toggle: vi.fn() }}
       mapTheme="light"
       onRide={onRide}
+      onOpenDetail={onOpenDetail}
     />,
   );
   return { results, splice };

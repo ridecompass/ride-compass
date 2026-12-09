@@ -10,7 +10,7 @@ import type { MapTheme } from "@/lib/mapTheme";
 import GenerateRouteActions, { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
-import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
+import RouteOutcome, { RouteOutcomeDetail } from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import PreviousCandidatesBar from "@/features/route/RouteOutcome/PreviousCandidatesBar";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
@@ -49,6 +49,14 @@ function outcomeParts({ route, profileLayers, mapTheme, onRide, panels, isMobile
         onRide={onRide}
         closed={isMobile && panels.sheetLevel === "closed"}
         mapTheme={mapTheme}
+        onOpenDetail={
+          isMobile
+            ? () => {
+                panels.setOutcomeDetail(true);
+                panels.setSheetLevel("medium");
+              }
+            : undefined
+        }
       />
     ),
     actions: results.routes.length > 0 ? <RouteOutcomeHeaderActions planner={route} /> : null,
@@ -172,6 +180,43 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
           {settingsBody}
         </BottomSheet>
       </Tabs>
+    );
+  }
+  const { results } = route;
+  // 選んだ候補の詳細の顔。地図で区間を押したときも開く（その区間を、区間ごとの難所で選んだ形で見せる）。地図は見えたままで、
+  // 区間ごとの難所と地図は連動する。編集の間は出さない（候補の顔が編集面になる）。
+  if ((panels.outcomeDetail || results.selectedRouteSegment !== null) && !route.splice.panel) {
+    return (
+      <BottomSheet
+        {...sheetProps}
+        title="ルート結果"
+        header={
+          <SplitRow
+            start={
+              <Button
+                variant="text"
+                size="sm"
+                // 文字の左端を板の端にそろえる（文字のボタンの内の余白を外へ出す）。
+                className="-ml-1.5"
+                usage="作った候補の一覧へ戻ります。"
+                onClick={() => {
+                  panels.setOutcomeDetail(false);
+                  results.selectSegment(null);
+                }}
+              >
+                ‹ 候補へ戻る
+              </Button>
+            }
+            end={
+              results.shownCandidate && (
+                <span className="text-body font-bold">{results.nameOf(results.shownCandidate.id)}</span>
+              )
+            }
+          />
+        }
+      >
+        <RouteOutcomeDetail results={results} profileLayers={props.profileLayers} />
+      </BottomSheet>
     );
   }
   const outcome = outcomeParts(props);

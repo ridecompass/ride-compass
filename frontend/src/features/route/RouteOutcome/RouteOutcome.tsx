@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useRef, type CSSProperties } from "react";
 
+import { Button } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
@@ -54,6 +55,17 @@ interface RouteOutcomeProps {
   closed?: boolean;
   /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
+  /** 選んだ候補の詳細（道のりのグラフ・注意・元との違い）を開く（スマホ）。あれば詳細をここに出さず入口（「区間ごとの難所 ›」）を置き、
+   * 無ければ（PC）詳細をカードの下に続けて出す。 */
+  onOpenDetail?: () => void;
+}
+
+/** ほかの候補より難所の負担がはっきり小さい候補（1件だけのとき）。候補が1件なら比べる相手が無いので null。 */
+function leastBurdenId(routes: readonly RouteCandidate[]): string | null {
+  if (routes.length < 2) return null;
+  const least = Math.min(...routes.map((route) => route.penalty.total_seconds));
+  const at = routes.filter((route) => route.penalty.total_seconds === least);
+  return at.length === 1 ? at[0].id : null;
 }
 
 /** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの難所（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
@@ -79,10 +91,11 @@ export default function RouteOutcome({
   onRide,
   closed = false,
   mapTheme,
+  onOpenDetail,
 }: RouteOutcomeProps) {
   const t = useTranslations("route");
   const costCatalog = useCostAxisCatalog();
-  const { routes, selectedRouteId, selectedRouteSegment, reusedRouteId } = results;
+  const { routes, selectedRouteId, reusedRouteId } = results;
   // 選んだカードを一覧の見える範囲へ送る（地図や「元を見る」で選び直したとき・乗り換えで作った経路と同じ道だったので
   // 選んだとき）。送るのは一覧の横だけで、板やパネルを縦に動かさない（下の中身を読んでいる最中に上へ飛ばない）。
   const listRef = useRef<HTMLUListElement>(null);
@@ -115,8 +128,7 @@ export default function RouteOutcome({
   }
 
   const { entries, nameOf } = results;
-  const selectedValue = selectedRouteId ?? routes[0].id;
-  const selectedRoute = routes.find((route) => route.id === selectedValue);
+  const selectedRoute = results.shownCandidate;
   // 閉じた板は、作っている間の進み方と、選んだ候補の「走行開始」だけ（編集中も編集面を出さない）。
   if (closed)
     return (
@@ -141,25 +153,9 @@ export default function RouteOutcome({
     );
   }
 
-  // 編集で作ったルートの中身に、元との違いを出す。
-  function renderEditDifference(route: RouteCandidate) {
-    const edit = results.edits.find((item) => item.route.id === route.id);
-    const origin = edit && routes.find((candidate) => candidate.id === edit.originId);
-    if (!edit || !origin) return null;
-    return (
-      <EditDifference
-        originName={nameOf(origin.id)}
-        origin={origin}
-        edited={route}
-        onShowOrigin={() => results.showRoute(origin.id)}
-      />
-    );
-  }
-
-  // 候補のカードの1段で、カードを押すと候補を選ぶ。中身は上から、候補の一覧（カードは名前と所要時間）・選んだ候補の1行（距離・
-  // 難所の負担・走る）・推定の注意・道のりのグラフ・元との違いの順で、狭い高さでも候補の切り替えと選んだ候補の数が先に見える。
-  // 道のりのグラフの横軸の右端。候補どうしで同じ物差しにし、面積（負荷）を見比べられるようにする。
-  const longestDistanceKm = Math.max(0, ...routes.map((route) => route.distance_km));
+  // 候補のカードの1段で、カードを押すと候補を選ぶ。カードは所要時間・距離・難所の負担を持ち、開かずに見比べられる。カードの下に
+  // 詳細の入口（スマホ）と「走行開始」を置き、PC は詳細を続けて出す。
+  const leastBurden = leastBurdenId(routes);
   const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
   const windNotice = windPreviousRunNotice(
@@ -183,7 +179,7 @@ export default function RouteOutcome({
         <ChoiceCards ref={listRef} aria-label={t("outcome.list")}>
           {entries.map(({ route, group, name }, index) => {
             const mark = hasMark(group) ? { Icon: GROUP_MARKS[group], meaning: t(`outcome.group.${group}`) } : null;
-            const selected = route.id === selectedValue;
+            const selected = route.id === selectedRoute?.id;
             return (
               <Fragment key={route.id}>
                 {index > 0 && group !== entries[index - 1].group && <ChoiceCardsDivider />}
@@ -199,19 +195,29 @@ export default function RouteOutcome({
                   }}
                   bandColor={penaltyColor(route)}
                 >
-                  <span className="flex items-baseline justify-center gap-1.5 whitespace-nowrap">
-                    <span className={cn("text-caption", "text-accent-text", "inline-flex items-center gap-0.5")}>
+                  <span className="flex flex-col items-start whitespace-nowrap">
+                    <span className={cn("text-caption", "inline-flex items-center gap-1 font-normal")}>
                       {mark && (
                         <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
                           <mark.Icon />
                         </span>
                       )}
                       {name}
+                      {route.id === leastBurden && (
+                        <>
+                          {" "}
+                          <span className="text-accent-text">{t("outcome.leastBurden")}</span>
+                        </>
+                      )}
                     </span>{" "}
                     <span>
                       {route.estimated_duration_seconds === null
                         ? "—"
                         : formatDurationShort(route.estimated_duration_seconds)}
+                    </span>{" "}
+                    <span className={cn("text-caption", "font-normal text-muted")}>
+                      {route.distance_km.toFixed(1)}km・
+                      {t("outcome.burden", { amount: formatPenalty(route.penalty.total_seconds) })}
                     </span>
                   </span>
                 </ChoiceCard>
@@ -219,13 +225,22 @@ export default function RouteOutcome({
             );
           })}
         </ChoiceCards>
-        {selectedRoute && (
-          // 選んだ候補の1行。走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
-          <div className="flex min-h-11 items-center gap-3 tabular-nums">
-            <span className="text-body">{selectedRoute.distance_km.toFixed(1)}km</span>
-            <span className={cn("text-caption", "text-muted")}>
-              {t("outcome.burden", { amount: formatPenalty(selectedRoute.penalty.total_seconds) })}
-            </span>
+        {selectedRoute && (onOpenDetail || onRide) && (
+          // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
+          <div className="flex min-h-11 items-center gap-3">
+            {onOpenDetail && (
+              // 文字の左端を板の端にそろえる（文字のボタンの内の余白を外へ出す）。
+              <Button
+                variant="text"
+                size="sm"
+                className="-ml-1.5"
+                onClick={onOpenDetail}
+                usage={t("outcome.detailUsage")}
+              >
+                {t("difficulty.chart")}
+                <span aria-hidden="true">›</span>
+              </Button>
+            )}
             {onRide && (
               <span className="ml-auto flex">
                 <RideRouteButton route={selectedRoute} onRide={onRide} />
@@ -233,37 +248,58 @@ export default function RouteOutcome({
             )}
           </div>
         )}
-        {selectedRoute && (
-          <div
-            // 候補を選び直したら、中身を新しく組む（前の候補のグラフの状態を持ち越さない）。
-            key={selectedRoute.id}
-            // 結果の中の道のりのグラフ（図の名前の帯の下に描く高さ）は、板を低く保つため走行中の地図の下の図より低くする。
-            // スマホの地図の下の板の小の段では、候補のカードと選んだ候補の1行までを出し、選んだ候補の中身は中の段で出す。
-            className="flex flex-col gap-2 group-data-[level=small]/sheet:hidden"
-            style={{ "--profile-chart-height": "6rem" } as CSSProperties}
-          >
-            <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
-            {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。選んでいる間は、その地点の
-                詳しくをグラフが自分の下に出す。 */}
-            {selectedRoute.segments.length > 0 && (
-              <RouteProfile
-                segments={selectedRoute.segments}
-                catalog={costCatalog}
-                penalty={selectedRoute.penalty}
-                facts={selectedRoute.facts.axes}
-                scaleKm={longestDistanceKm}
-                waypointKms={selectedRoute.waypoint_distances_km}
-                arrivalClock={routeClock(selectedRoute)}
-                selected={selectedRouteSegment}
-                onSelect={results.selectSegment}
-                segmentOnMap={results.segmentOnMap}
-                layers={profileLayers}
-              />
-            )}
-            {renderEditDifference(selectedRoute)}
-          </div>
-        )}
+        {!onOpenDetail && <RouteOutcomeDetail results={results} profileLayers={profileLayers} />}
       </div>
     </>
+  );
+}
+
+/**
+ * 選んだ候補の詳細: 推定の注意・道のりのグラフ・元との違い（編集で作ったルート）。グラフは地図と連動する（なぞると地図に地点と
+ * 区間を出し、地図で押した区間をグラフで選ぶ）。
+ */
+export function RouteOutcomeDetail({ results, profileLayers }: Pick<RouteOutcomeProps, "results" | "profileLayers">) {
+  const costCatalog = useCostAxisCatalog();
+  const { routes, shownCandidate: selectedRoute, selectedEdit, selectedRouteSegment, nameOf } = results;
+  if (!selectedRoute) return null;
+  // 先頭を出している間（まだ選んでいない）は、先頭が生成した候補なので元との違いは無い。
+  const origin = selectedEdit?.origin;
+  // 道のりのグラフの横軸の右端。候補どうしで同じ物差しにし、面積（負荷）を見比べられるようにする。
+  const longestDistanceKm = Math.max(0, ...routes.map((route) => route.distance_km));
+  return (
+    <div
+      // 候補を選び直したら、中身を新しく組む（前の候補のグラフの状態を持ち越さない）。
+      key={selectedRoute.id}
+      // 結果の中の道のりのグラフ（図の名前の帯の下に描く高さ）は、板を低く保つため走行中の地図の下の図より低くする。
+      className="flex flex-col gap-2"
+      style={{ "--profile-chart-height": "6rem" } as CSSProperties}
+    >
+      <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
+      {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。選んでいる間は、その地点の
+          詳しくをグラフが自分の下に出す。 */}
+      {selectedRoute.segments.length > 0 && (
+        <RouteProfile
+          segments={selectedRoute.segments}
+          catalog={costCatalog}
+          penalty={selectedRoute.penalty}
+          facts={selectedRoute.facts.axes}
+          scaleKm={longestDistanceKm}
+          waypointKms={selectedRoute.waypoint_distances_km}
+          arrivalClock={routeClock(selectedRoute)}
+          selected={selectedRouteSegment}
+          onSelect={results.selectSegment}
+          segmentOnMap={results.segmentOnMap}
+          layers={profileLayers}
+        />
+      )}
+      {origin && (
+        <EditDifference
+          originName={nameOf(origin.id)}
+          origin={origin}
+          edited={selectedRoute}
+          onShowOrigin={() => results.showRoute(origin.id)}
+        />
+      )}
+    </div>
   );
 }

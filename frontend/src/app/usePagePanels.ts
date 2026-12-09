@@ -39,6 +39,8 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
   const [lastTouchedPanel, setLastTouchedPanel] = useState<Panel>("routeSettings");
   // モバイルの板が見せている顔（条件か候補）と段。段は最後に使ったものを覚え、開き直したときもその段で出す。
   const [mobileFace, setMobileFace] = useState<Panel>("routeSettings");
+  // 候補の顔で、選んだ候補の詳細（区間ごとの難所・注意）を出しているか。新しい候補が届いたら、候補のカードへ戻す。
+  const [outcomeDetail, setOutcomeDetail] = useState(false);
   const [sheetLevel, setSheetLevel] = useStoredState<SheetLevel>(SHEET_LEVEL_STORAGE_KEY, "パネルの高さ", "small");
   // 走行中に帯の「ルート」でパネルを出しているか。走り始めと止めたときに閉じる。
   const [ridePanelOpen, setRidePanelOpen] = useState(false);
@@ -56,6 +58,7 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
   );
   const showMobileOutcome = useCallback(() => {
     setMobileFace("routeOutcome");
+    setOutcomeDetail(false);
     openClosedSheet();
   }, [openClosedSheet]);
 
@@ -136,6 +139,8 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
     toggleSidebar: () => setSidebarCollapsed((v) => !v),
     mobileFace,
     setMobileFace,
+    outcomeDetail,
+    setOutcomeDetail,
     sheetLevel,
     setSheetLevel,
     toggleRidePanel,

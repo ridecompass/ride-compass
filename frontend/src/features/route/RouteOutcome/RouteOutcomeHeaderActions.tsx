@@ -23,7 +23,7 @@ export default function RouteOutcomeHeaderActions({ planner }: RouteOutcomeHeade
   const { results, splice } = planner;
   // 「候補を全消去」を押したか。確認の窓で「消す」を押すまで消さない。
   const [confirmingClear, setConfirmingClear] = useState(false);
-  const target = results.selectedCandidate ?? results.routes[0];
+  const target = results.shownCandidate;
   const clearItem = (
     <MoreMenuItem afterClose onSelect={() => setConfirmingClear(true)} aria-haspopup="dialog" usage={t("clearUsage")}>
       <ClearRoutesIcon />
