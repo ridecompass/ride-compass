@@ -45,7 +45,14 @@ export function PopupHeader({ label, children }: { label: string; children: Reac
 /** 上の帯の左の「‹ 区間」。押すと区間の小窓へ戻る。 */
 export function BackToSegmentButton({ onBack }: { onBack: () => void }) {
   return (
-    <Button variant="ghost" className="-ml-1.5 flex-none" onClick={onBack} usage="選んでいる区間の小窓へ戻ります。">
+    <Button
+      variant="text"
+      size="sm"
+      edge="start"
+      className="flex-none"
+      onClick={onBack}
+      usage="選んでいる区間の小窓へ戻ります。"
+    >
       ‹ 区間
     </Button>
   );

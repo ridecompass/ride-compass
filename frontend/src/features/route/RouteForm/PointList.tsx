@@ -253,9 +253,8 @@ export default function PointList({
           </Button>
         </div>
       )}
-      {/* 一覧を左右へ 8px 広げ、行の内の余白で文字を板の端にそろえる（選んだ行の塗りが板の端の外へ出る。広げる所を行でなく一覧に持たせ、
-          行が一覧の箱からはみ出さないようにする）。 */}
-      <ol ref={listRef} aria-label={t("route.pointList.order")} className="relative -mx-2 flex flex-col">
+      {/* 選んだ行の塗りは板の端の線にそろえ、行の文字は塗りの内の余白の分だけ下げる。 */}
+      <ol ref={listRef} aria-label={t("route.pointList.order")} className="relative flex flex-col">
         {/* 地点の印をつなぐ点線（印の真ん中の縦の線）。スマホは引かない。 */}
         {!isMobile && (
           <span
@@ -358,9 +357,8 @@ export default function PointList({
         )}
       </ol>
       {isMobile && (
-        // 文字の左右の端を板の端にそろえる（文字のボタンの内の余白の分だけ、行を左右へ広げる）。
-        <div className="-mx-1.5 flex min-h-9 items-center justify-between gap-2 group-data-[level=small]/sheet:hidden">
-          <Button variant="text" size="sm" {...addWaypoint}>
+        <div className="flex min-h-9 items-center justify-between gap-2 group-data-[level=small]/sheet:hidden">
+          <Button variant="text" size="sm" edge="start" {...addWaypoint}>
             {t("route.pointList.addWaypoint")}
           </Button>
           {footer}

@@ -147,7 +147,9 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
         start={
           <Button
             usage="作った候補の一覧へ戻ります。"
-            variant="ghost"
+            variant="text"
+            size="sm"
+            edge="start"
             onClick={() => panels.setMobileFace("routeOutcome")}
           >
             ‹ 候補へ戻る {route.results.routes.length}件
@@ -190,6 +192,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               <Button
                 variant="text"
                 size="sm"
+                edge="start"
                 usage="ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。"
                 onClick={() => panels.setMobileFace("routeSettings")}
               >
