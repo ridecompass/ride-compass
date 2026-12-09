@@ -49,8 +49,13 @@ const contentVariants = cva(
         /** 中身が自分で面を持つとき（時刻のスライダー等）。面を二重にしない。 */
         bare: "border-0 bg-transparent p-0 shadow-none",
       },
+      /** 中身が長くなりうる小窓。開いた向きに空いている高さ（Radix が測る変数）で止め、中を縦へ送る。 */
+      scroll: {
+        true: "max-h-(--radix-popover-content-available-height) overflow-y-auto",
+        false: "",
+      },
     },
-    defaultVariants: { layer: "top", tone: "panel" },
+    defaultVariants: { layer: "top", tone: "panel", scroll: false },
   },
 );
 
@@ -58,7 +63,7 @@ interface PopoverContentProps
   extends React.ComponentPropsWithoutRef<typeof RadixPopover.Content>, VariantProps<typeof contentVariants> {}
 
 export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(function PopoverContent(
-  { className, layer, tone, sideOffset = 6, onInteractOutside, ...props },
+  { className, layer, tone, scroll, sideOffset = 6, onInteractOutside, ...props },
   ref,
 ) {
   return (
@@ -67,7 +72,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(fu
         ref={ref}
         sideOffset={sideOffset}
         collisionPadding={POPOVER_COLLISION_PADDING_PX}
-        className={cn(contentVariants({ layer, tone }), className)}
+        className={cn(contentVariants({ layer, tone, scroll }), className)}
         onInteractOutside={(event) => {
           // 説明を見る状態の案内・説明の面を押しても、そこへフォーカスが移っても閉じない（開いたまま、中の部品の説明を見られる）。
           // 呼ぶ側の受け口へも、外の操作として渡さない。

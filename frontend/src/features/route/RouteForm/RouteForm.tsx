@@ -151,7 +151,7 @@ export default function RouteForm({
                 className={cn(
                   // 値の桁が変わってもルーラーの幅を変えない（滑らせている途中に幅が変わると、ルーラーが測り直して指から外れる）。
                   typeRole.body,
-                  "min-w-[3.5em] flex-none text-right tabular-nums",
+                  "min-w-13 flex-none text-right tabular-nums",
                   !distanceTargeted && `${tone.muted}`,
                 )}
               >

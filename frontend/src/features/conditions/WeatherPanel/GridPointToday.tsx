@@ -7,7 +7,7 @@ import {
   WindDirectionArrowIcon,
   WindIcon,
 } from "@/components/ui/icons/lucideIcons";
-import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { inlineGlyph, textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
 import { cardinalLabel, downwindOnMapDeg } from "@/lib/cardinalLabel";
 import { cn } from "@/lib/cn";
 import { isPreviousRunTime, previousRunNotice } from "@/lib/previousRun";
@@ -131,7 +131,7 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
                   <td key={today.times[index]} className="whitespace-nowrap">
                     {from != null && (
                       <span
-                        className="inline-flex align-[-2px]"
+                        className={inlineGlyph}
                         style={{ transform: `rotate(${downwindOnMapDeg(from, mapBearingDeg)}deg)` }}
                       >
                         <WindDirectionArrowIcon size={12} />
