@@ -31,10 +31,15 @@ const settingsTabs = (axisNames: string): readonly { value: SettingsTab; label: 
   { value: "saved", label: translate("route.settingsTabs.saved"), usage: translate("route.settingsTabs.savedUsage") },
 ];
 
-/** 「ルート設定」のタブ列。候補数・生成と同じ1行に置く（本文の縦を空ける）。 */
-export default function SettingsTabsList() {
+/**
+ * 「ルート設定」のタブ列。候補数・生成と同じ1行に置く（本文の縦を空ける）。`detailsOnly` は「基本」を除く（スマホの詳しい条件の顔は、
+ * 「基本」へはタブでなく戻る口で戻る）。
+ */
+export default function SettingsTabsList({ detailsOnly = false }: { detailsOnly?: boolean }) {
   const t = useTranslations();
-  const tabs = settingsTabs(costAxisNamesNote(useCostAxisCatalog()));
+  const tabs = settingsTabs(costAxisNamesNote(useCostAxisCatalog())).filter(
+    ({ value }) => !detailsOnly || value !== "generate",
+  );
   return (
     <TabsList variant="segmented" aria-label={t("route.settingsTabs.label")}>
       {tabs.map(({ value, label, usage }) => (
