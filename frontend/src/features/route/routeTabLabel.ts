@@ -9,7 +9,7 @@ import type { RouteCandidate } from "@/types/route";
 /** 一覧の群。並びは最速 → 生成した候補 → 合成で、群が変わる所に区切りの線を引く。 */
 export type RouteListGroup = "fastest" | "generated" | "spliced";
 
-/** 一覧の1行。`name`はそのルートを指す名前（カードと地図の札に出し、「元との違い」の元の名前にも使う）。 */
+/** 一覧の1行。`name`はそのルートを指す名前（カードと地図の札に出し、「元のルートとの差分」の元の名前にも使う）。 */
 interface RouteListEntry<T> {
   route: T;
   group: RouteListGroup;
@@ -22,7 +22,7 @@ const FASTEST_ROUTE_NAME = translate("route.tabLabel.fastest");
 type ListedRoute = Pick<RouteCandidate, "id" | "is_fastest">;
 
 /**
- * 「ルート結果」の一覧の並びと名前。
+ * 「ルートの候補」の一覧の並びと名前。
  *
  * 最速の印の付いた1本を「最速」として先頭に置き、残りの生成候補に1から「候補N」と番号を振り、合成で作ったルートを作った順に
  * 「合成N」で続ける。比べる基準の1本を、合成の前後で動かさずに一番上へ置くため。

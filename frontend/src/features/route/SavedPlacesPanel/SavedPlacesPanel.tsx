@@ -14,20 +14,20 @@ import type { PinRole } from "@/types/route";
 
 interface SavedPlacesPanelProps {
   places: SavedPlace[];
-  /** 経由地を上限まで置いてあるか（置いてあれば「経由地に足す」を押せない）。 */
+  /** 経由地を上限まで置いてあるか（置いてあれば「経由地に追加」を押せない）。 */
   waypointsFull: boolean;
-  /** 周回か（周回の間は目的地を使わないので「目的地にする」を押せない）。 */
+  /** 周回か（周回の間は目的地を使わないので「目的地に設定」を押せない）。 */
   loop: boolean;
   /** 保存した地点を、選んだ役割の地点として置く（経由地は足す）。 */
   onRecall: (role: PinRole, place: SavedPlace) => void;
   onRemove: (place: SavedPlace) => void;
 }
 
-// 「保存」タブの「地点」。保存した地点の一覧と、呼び出す・消すを置く（保存は地点を探す小窓・地点の行の☆で開く小窓のチップと、候補の☆）。行の「呼び出す」は
+// 「保存済み」タブの「地点」。保存した地点の一覧と、呼び出す・消すを置く（保存は地点を探す小窓・地点の行の☆で開く小窓のチップと、候補の☆）。行の「適用」は
 // 「設定」の行と同じアイコンで、押すとどの役割に置くかを選ぶメニューを開く。
 export default function SavedPlacesPanel({ places, waypointsFull, loop, onRecall, onRemove }: SavedPlacesPanelProps) {
   const t = useTranslations("route");
-  // 「呼び出す」のメニューを開いている地点。
+  // 「適用」のメニューを開いている地点。
   const [recalling, setRecalling] = useState<string | null>(null);
 
   return (

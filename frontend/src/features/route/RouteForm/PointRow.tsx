@@ -21,7 +21,7 @@ interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   usage: string;
   selected: boolean;
   mark: ReactNode;
-  /** 地図で置けるか（置けない間は「地図で置く」を出さない）。 */
+  /** 地図で置けるか（置けない間は「地図で指定」を出さない）。 */
   placing: boolean;
   /** 保存した地点が無いか（地点を置いていない行なら☆を押せない）。 */
   noSaved: boolean;
@@ -34,7 +34,7 @@ interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
 }
 
 /**
- * 地点の一覧の1行: 印・名前のボタンと、右の行ごとの操作（✕・現在地・並べ替え）。選んでいる行だけ、名前の下に「地図で置く」・☆
+ * 地点の一覧の1行: 印・名前のボタンと、右の行ごとの操作（✕・現在地・並べ替え）。選んでいる行だけ、名前の下に「地図で指定」・☆
  * （保存した地点から選ぶ・いまの地点を保存する）を出す（選んでいない行は押すと選ばれ、探す小窓にも同じ操作がある）。
  * 何の地点かは印が示すので、呼び名の文字は出さず、読み上げの名前にだけ含める。
  */

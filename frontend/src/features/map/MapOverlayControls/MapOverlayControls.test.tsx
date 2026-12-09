@@ -1,5 +1,5 @@
 /**
- * `MapOverlayControls.tsx`——「表示」のボタンが開く一覧が、先頭のルートの行で選んだ候補の線を出し入れし、行のチェックでON/OFFし、
+ * `MapOverlayControls.tsx`——「レイヤ」のボタンが開く一覧が、先頭のルートの行で選んだ候補の線を出し入れし、行のチェックでON/OFFし、
  * 行の▾で説明と内訳・案内・取得状態を行のすぐ下に開いて読ませ、内訳から凡例を絞り込めること。末尾のまとめての操作が、押せるときだけ押せること。
  *
  * ここで見ないもの:
@@ -150,7 +150,7 @@ describe("行の印", () => {
     expect(rowTitle("unfiltered")).toBeNull();
   });
 
-  it("「表示」のボタンは、地図に出している件数と、どれかの行が凡例を絞り込んでいれば「絞り込み中」を説明に添える", () => {
+  it("「レイヤ」のボタンは、地図に出している件数と、どれかの行が凡例を絞り込んでいれば「絞り込み中」を説明に添える", () => {
     const { rerender } = render(<MapOverlayControls {...propsOf([chip("on", { on: true }), chip("off")])} />);
     const unfiltered = screen.getByRole("button", { name: LIST_NAME }).getAttribute("aria-description")!;
     expect(unfiltered).toContain("1件");

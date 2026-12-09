@@ -1,6 +1,6 @@
 /**
  * `app/page.tsx`——トップページの走行モードのうち、ロック。鍵のボタンでロックすると追い直して地図の手ぶりと押しを受けず、
- * 2か所を順に押すと外れること、ロックしていても「表示」で地図の色を暗くできること。
+ * 2か所を順に押すと外れること、ロックしていても「レイヤ」で地図の色を暗くできること。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe("走行中のロック", () => {
-  it("走行中に鍵のボタンでロックすると、地図を指で動かして休んでいれば追い直し、地図の手ぶりの操作を止め、地図を押しても何も開かず閉じない。鍵を押して横に出る「ロックを外す」を押すと外れ、選ばずにいると時間で閉じ、案内を終えるとロックも外れる", async () => {
+  it("走行中に鍵のボタンでロックすると、地図を指で動かして休んでいれば追い直し、地図の手ぶりの操作を止め、地図を押しても何も開かず閉じない。鍵を押して横に出る「ロックを解除」を押すと外れ、選ばずにいると時間で閉じ、案内を終了とロックも外れる", async () => {
     const geolocation = installGeolocation(HERE);
     const { user } = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
@@ -51,7 +51,7 @@ describe("走行中のロック", () => {
     const rideButton = () => screen.getByRole("button", { name: "走行モード" });
     const lockButton = () => screen.getByRole("button", { name: "ロック" });
     const backToHere = () => screen.queryByRole("button", { name: "現在地へ戻る" });
-    const unlockChoice = () => screen.queryByRole("button", { name: "ロックを外す" });
+    const unlockChoice = () => screen.queryByRole("button", { name: "ロックを解除" });
     const segmentPopup = () => screen.queryByRole("group", { name: translate("route.segment.header") });
     // 走っていない間は鍵を出さない。
     expect(screen.queryByRole("button", { name: "ロック" })).toBeNull();
@@ -94,7 +94,7 @@ describe("走行中のロック", () => {
     // ロックして案内を終え、また始めるとロックしていない。
     await user.click(lockButton());
     await user.click(rideButton());
-    await user.click(screen.getByRole("button", { name: "案内を終える" }));
+    await user.click(screen.getByRole("button", { name: "案内を終了" }));
     expect(mapOnScreen().stoppedGestures()).toEqual([]);
     await user.click(rideButton());
     expect(lockButton()).toHaveAttribute("aria-pressed", "false");

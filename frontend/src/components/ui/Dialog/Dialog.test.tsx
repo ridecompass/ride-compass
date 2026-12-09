@@ -17,11 +17,17 @@ describe("ConfirmDialog", () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
     render(
-      <ConfirmDialog open title="候補をすべて消します" confirmLabel="消す" onConfirm={onConfirm} onCancel={onCancel}>
+      <ConfirmDialog
+        open
+        title="候補をすべて削除しますか?"
+        confirmLabel="消す"
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      >
         消した候補は元に戻せません。
       </ConfirmDialog>,
     );
-    return { onConfirm, onCancel, dialog: screen.getByRole("dialog", { name: "候補をすべて消します" }) };
+    return { onConfirm, onCancel, dialog: screen.getByRole("dialog", { name: "候補をすべて削除しますか?" }) };
   }
 
   it("確かめるボタンを押すと、確かめた知らせだけが上がる", async () => {

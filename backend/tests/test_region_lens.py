@@ -531,7 +531,7 @@ class _NoForecast(Weather):
 async def test_the_inspector_without_the_wind_gives_the_seconds_that_do_not_depend_on_it(
         weather, wind, cost_axes, road_network_root):
     """風を読めない・読まないときも、道の窓は風に依らない軸の秒と事実を、風を読めるときと同じ値で出し、風で変わる向かい風と
-    総合は出さない（窓が開けないと、予報が止まっている間は坂や停止の難所も見られない。無風で埋めると風の日の値とずれる）。"""
+    総合は出さない（窓が開けないと、予報が止まっている間は坂や停止の負荷も見られない。無風で埋めると風の日の値とずれる）。"""
     network = road_network(WAYS, COORDINATES, bad_ways=(CLIMBING_WAY,), elevation_of={CLIMBING_WAY: (10.0, 70.0)})
     await serve_road_network(road_network_root, network)
 
@@ -642,7 +642,7 @@ async def test_each_road_carries_the_direction_from_its_start_to_its_end(client,
 
 
 async def test_the_lens_does_not_paint_a_road_the_route_never_takes(client, cost_axes, road_network_root):
-    """生成が通らない道（0次ハードフィルタ。ここでは高速道路）はレンズのタイルに載せない——載せると、走れない道を難所の色で塗る。"""
+    """生成が通らない道（0次ハードフィルタ。ここでは高速道路）はレンズのタイルに載せない——載せると、走れない道を負荷の色で塗る。"""
     await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
     way = min(int(key.split("-")[0]) for key in await _lens(client, "total"))
 

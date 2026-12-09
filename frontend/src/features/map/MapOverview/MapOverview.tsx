@@ -183,7 +183,7 @@ function OverviewMap({
         variant="float"
         size="icon"
         className={cn("text-caption", "absolute top-0 right-0")}
-        aria-label="俯瞰図を畳む"
+        aria-label="俯瞰図を閉じる"
         usage="俯瞰図を小さなボタンに畳みます。押すと戻ります。"
         onClick={onCollapse}
       >

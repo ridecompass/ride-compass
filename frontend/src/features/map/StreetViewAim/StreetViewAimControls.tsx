@@ -21,7 +21,7 @@ export function StreetViewAimButton({
     <Button
       variant="mapCtrl"
       size="mapCtrl"
-      aria-label="街並み（ストリートビューの地点と向きを決める）"
+      aria-label="街並み（ストリートビューの地点と向きを指定）"
       aria-pressed={aiming}
       usage="地図の真ん中に矢印を出します。点をつまんで地点を、輪の白い丸を回して向きを決め、その地点と向きでストリートビューを開けます。もう一度押すとしまいます。"
       className={cn(aiming && "inset-ring-2 inset-ring-accent")}
@@ -52,7 +52,7 @@ export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: ()
       <p>青い点で場所、白い丸で向きを決めます。</p>
       <div className="flex justify-between gap-2">
         <Button variant="secondary" usage="矢印をしまいます。" onClick={onEnd}>
-          やめる
+          キャンセル
         </Button>
         {/* 押す前に決まったリンクにする（押してから開くと、iPhone の Safari が新しい窓を止め、Android の Chrome がアプリを開かない）。 */}
         <a

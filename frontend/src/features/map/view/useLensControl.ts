@@ -56,7 +56,7 @@ interface LensControlState {
   control: ComponentProps<typeof LensControl>;
 }
 
-/** レンズ`lensId`が数える難所を塗るか。総合は数える軸が1つでもあるとき（`totalCounted`）、軸はその軸を数えるとき。 */
+/** レンズ`lensId`が数える負荷を塗るか。総合は数える軸が1つでもあるとき（`totalCounted`）、軸はその軸を数えるとき。 */
 function lensCounted(
   lensId: string,
   preference: CostPreference,
@@ -80,7 +80,7 @@ export function useLensControl({
   const costCatalog = useCostAxisCatalog();
   const lenses = mapCatalog.lenses;
   const totalLens = costCatalog.lenses?.totalLens ?? null;
-  // 数える軸が1つも無い間は総合も数えないので、総合を選べず、総合の名前と凡例を出さず、ルートの線も難所で塗らず、選べる難所が
+  // 数える軸が1つも無い間は総合も数えないので、総合を選べず、総合の名前と凡例を出さず、ルートの線も負荷で塗らず、選べる負荷が
   // 無いことを添える。
   const totalCounted = useMemo(
     () => costCatalog.axes.some((axis) => countsAxis(costPreference, axis.axisId)),
@@ -142,7 +142,7 @@ export function useLensControl({
           : "要因の一覧を読み込んでいます。"
         : totalCounted
           ? null
-          : `「難所」タブの総合か全部の要因が${DISABLED_LABEL}のため、色分けできる難所はありません。`,
+          : `「負荷」タブの総合か全部の要因が${DISABLED_LABEL}のため、色分けできる負荷はありません。`,
       // タイルを取れない（出発時刻の風のコマが無い）間は失敗、コマの一覧を待つ間は読み込み中、それ以外は地図のソースの状態。
       dataStatus: paintedLens
         ? lensTileUrl === null

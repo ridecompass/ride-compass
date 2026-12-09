@@ -84,12 +84,12 @@ export function penaltyRows(axisSeconds: Readonly<Record<string, number>>, catal
     }));
 }
 
-/** 難所の秒の前に置く符号。好む道で下がった負は「−」、ほかは「+」（0も「+0分」として効かなかったことを見せる）。 */
+/** 負荷の秒の前に置く符号。好む道で下がった負は「−」、ほかは「+」（0も「+0分」として効かなかったことを見せる）。 */
 function penaltySign(seconds: number): string {
   return signMark(seconds) || "+";
 }
 
-/** 難所の秒を「+12分」「−3分」の形にする（所要時間に上乗せした分・好む道で下げた分として読む）。0は「+0分」（効かなかった軸を
+/** 負荷の秒を「+12分」「−3分」の形にする（所要時間に上乗せした分・好む道で下げた分として読む）。0は「+0分」（効かなかった軸を
  * 「1分未満」と見せない）。 */
 export function formatPenalty(seconds: number): string {
   return `${penaltySign(seconds)}${seconds === 0 ? formatMinutes(0) : formatDurationShort(Math.abs(seconds))}`;

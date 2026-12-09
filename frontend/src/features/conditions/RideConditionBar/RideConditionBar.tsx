@@ -44,7 +44,7 @@ interface RideConditionBarProps {
   /** 想定速度（km/h）。 */
   speedKmh: number;
   onSpeedKmhChange: (speedKmh: number) => void;
-  /** いまの「難所を色で見る」の周りの道の塗りが、出発時刻・想定速度で決まっている。 */
+  /** いまの「負荷の色分け」の周りの道の塗りが、出発時刻・想定速度で決まっている。 */
   linkedDeparture: boolean;
   linkedSpeed: boolean;
 }

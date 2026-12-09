@@ -32,7 +32,7 @@ export function LegalList({ items }: { items: React.ReactNode[] }) {
 /** 運営者と問い合わせ先の節。 */
 export function ContactSection() {
   return (
-    <LegalSection title="運営者と問い合わせ">
+    <LegalSection title="運営者とお問い合わせ先">
       <p className="m-0">
         運営者は{OPERATOR}です。問い合わせは{" "}
         <a href={`mailto:${CONTACT_EMAIL}`} className="underline">

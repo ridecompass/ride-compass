@@ -1,6 +1,6 @@
 /**
  * `app/page.tsx`——トップページの走行モードのうち、走りの記録。走行モードの間の位置・候補と生成の条件・見せた予報・休むが1つの走りとして
- * 溜まり、案内を終えると何も聞かずに送られ、送れなければ端末に残して次に一緒に送ること。地図の画面はログインして同意した人にだけ開くので、
+ * 溜まり、案内を終了と何も聞かずに送られ、送れなければ端末に残して次に一緒に送ること。地図の画面はログインして同意した人にだけ開くので、
  * ログインして同意した人として開く（最初の画面は`app/page.account.test.tsx`が見る）。
  *
  * ここで見ないもの: 読み込み直したときに走りの記録が同じ走りを続けること——記録中の走りはモジュールが持ち、テストの中で描き直してもモジュールは
@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe("走りの記録", () => {
-  it("走行モードの間の位置・候補と生成の条件・見せた予報・休むを1つの走りとして溜め、案内を終えると何も聞かずにその走りを送り「走行ログに残しました」と「見る」を出す。送れなければ端末に残して次に案内を終えたときに一緒に送り、送れたら端末から消す", async () => {
+  it("走行モードの間の位置・候補と生成の条件・見せた予報・休むを1つの走りとして溜め、案内を終了と何も聞かずにその走りを送り「走行ログを保存しました」と「表示」を出す。送れなければ端末に残して次に案内を終えたときに一緒に送り、送れたら端末から消す", async () => {
     onSameOrigin("GET", "/api/version", () => Response.json({ commit: "abc1234", started_at: "2026-11-16T00:00:00Z" }));
     const sent = onUrl(
       "*/api/rides",
@@ -64,10 +64,10 @@ describe("走りの記録", () => {
     geolocation.deliver({ ...RIDDEN_MIDDLE, altitude: 12.4, speed: 4, heading: 90, timestamp: Date.now() + 1_000 });
     const { user } = first;
     await user.click(rideButton());
-    await user.click(screen.getByRole("button", { name: "休む" }));
-    await user.click(screen.getByRole("button", { name: "続きから走る" }));
+    await user.click(screen.getByRole("button", { name: "一時停止" }));
+    await user.click(screen.getByRole("button", { name: "再開" }));
     await user.click(rideButton());
-    await user.click(screen.getByRole("button", { name: "案内を終える" }));
+    await user.click(screen.getByRole("button", { name: "案内を終了" }));
 
     await waitFor(() => expect(sent).toHaveLength(1));
     const ride = (await gunzippedJson(sent[0])) as RideUploadBody;
@@ -82,13 +82,13 @@ describe("走りの記録", () => {
     expect((ride.forecasts as { kind: string }[]).map(({ kind }) => kind)).toContain("gridPointToday");
     expect(ride.app_version).toBe("abc1234");
     expect(pendingRideUploads().length).toBe(1);
-    expect(await screen.findByRole("heading", { name: "走りを残せませんでした" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "走行ログを保存できませんでした" })).toBeInTheDocument();
 
     await user.click(rideButton());
     await user.click(rideButton());
-    await user.click(screen.getByRole("button", { name: "案内を終える" }));
+    await user.click(screen.getByRole("button", { name: "案内を終了" }));
     await waitFor(() => expect(pendingRideUploads().length).toBe(0));
     expect(await gunzippedJson(sent[1])).toEqual(ride);
-    expect(await screen.findByRole("heading", { name: "走行ログに残しました" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "走行ログを保存しました" })).toBeInTheDocument();
   });
 });

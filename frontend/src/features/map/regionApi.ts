@@ -90,7 +90,7 @@ export async function fetchRoadInspection(
     ...(conditions.paintedLensId !== null ? { lens_id: conditions.paintedLensId } : {}),
     ...(conditions.lensFrame ? { frame: conditions.lensFrame } : {}),
     ...(conditions.roadSurfaceFrame ? { road_surface_frame: conditions.roadSurfaceFrame } : {}),
-    // 出発時刻の風のコマが無ければ（予報の範囲の外・予報を読めない）、今の風で求めずに風に依らない難所だけを取る。
+    // 出発時刻の風のコマが無ければ（予報の範囲の外・予報を読めない）、今の風で求めずに風に依らない負荷だけを取る。
     wind: conditions.lensFrame !== null,
     speed_kmh: conditions.speedKmh,
   };

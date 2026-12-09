@@ -1,5 +1,5 @@
 /**
- * `features/route/DifficultyProfile/DifficultyProfile.tsx`——候補の中身の先頭に出す、区間ごとの難所のグラフ。
+ * `features/route/DifficultyProfile/DifficultyProfile.tsx`——候補の中身の先頭に出す、区間ごとの負荷のグラフ。
  *
  * 見るもの: 横軸の右端（候補の距離と渡された物差しの長い方）と目盛り、軸の色、走行中の現在地の印の縦の位置（その距離の柱の上端）。
  *
@@ -17,7 +17,7 @@ import { makeRouteSegment, penaltyFields } from "@/testing/routeFixtures";
 import type { RouteSegmentDetail } from "@/types/route";
 import DifficultyProfile from "./DifficultyProfile";
 
-// 1kmずつの2区間。前の区間の1kmあたりの難所（100秒）が図の上端になる。
+// 1kmずつの2区間。前の区間の1kmあたりの負荷（100秒）が図の上端になる。
 const FIRST = makeRouteSegment({
   distance_km: 1,
   ...penaltyFields({ axis_a: 60, axis_b: 40 }, 1),

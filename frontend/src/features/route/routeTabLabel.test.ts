@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * `features/route/routeTabLabel.ts`——「ルート結果」の一覧の並び・群・名前。
+ * `features/route/routeTabLabel.ts`——「ルートの候補」の一覧の並び・群・名前。
  * - `routeListEntries`: 最速の印の1本・残りの生成候補（1からの番号）・合成で作ったルート
  *   （「合成N」）の順に、群を付けて置く
  *

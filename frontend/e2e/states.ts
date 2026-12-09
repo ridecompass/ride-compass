@@ -78,7 +78,7 @@ const SPLICE_PLACES: Places = {
 const SCAN_BURDEN_AXES = 25;
 
 /**
- * 走査の模擬応答。アプリを開く前に入れる。費用の軸は既定の2本に道のストレスの軸を`SCAN_BURDEN_AXES`本足す（倍率のタブ・難所の
+ * 走査の模擬応答。アプリを開く前に入れる。費用の軸は既定の2本に道のストレスの軸を`SCAN_BURDEN_AXES`本足す（倍率のタブ・負荷の
  * 内訳・レンズの一覧が軸の数だけ伸びる）。乗り換えの入口が出るように、画面の設定は区間を割る下限の較正値を持つ。
  */
 export async function installScanMocks(page: Page): Promise<void> {
@@ -142,11 +142,11 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   if (settings) await expandMobileSheet(settings);
   await scope.getByRole("radio", { name: "目的地" }).click();
   await scope.getByRole("button", { name: "目的地 未設定", exact: true }).click();
-  await page.getByRole("button", { name: "地図で置く" }).click();
+  await page.getByRole("button", { name: "地図で指定" }).click();
   // スマホ幅は、条件の顔の間だけ地図で地点を置けるので、板の上の見えている地図を押す。
   await clickVisible(page, SPLICE_PLACES.D);
-  await expect(scope.getByRole("button", { name: "目的地を消す" })).toBeEnabled();
-  // 合成は「ルート結果」の見出しの「その他」の奥にある（中身は body の直下へ開く）。
+  await expect(scope.getByRole("button", { name: "目的地を削除" })).toBeEnabled();
+  // 合成は「ルートの候補」の見出しの「その他」の奥にある（中身は body の直下へ開く）。
   if (settings) {
     const sheet = await generateInMobileSheet(page, settings);
     await sheet.getByRole("button", { name: "その他" }).click();
@@ -159,7 +159,7 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   await clickVisible(page, SPLICE_PLACES.VIA);
   await settle(page);
   if (width === "mobile") {
-    const sheet = await openMobileSheet(page, "ルート結果");
+    const sheet = await openMobileSheet(page, "ルートの候補");
     await expect(sheet.getByText("1回")).toBeVisible();
   } else {
     await expect(page.getByText("1回")).toBeVisible();

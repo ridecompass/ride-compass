@@ -136,7 +136,7 @@ async function rewriteRules(): Promise<{ source: string }[]> {
 export const MOBILE_VIEWPORT = { width: 390, height: 812 };
 
 /** モバイルの地図の下の板の顔。値は板のアクセシブル名。 */
-export type MobileSheetName = "ルート設定" | "ルート結果";
+export type MobileSheetName = "ルート設定" | "ルートの候補";
 
 /**
  * localStorageの初期値を流し込む（goto前に呼ぶ）。保存される画面状態（レイヤーのON/OFF・
@@ -199,7 +199,7 @@ export async function openMobileApp(page: Page, options: OpenOptions = {}): Prom
  * 「‹ 候補へ戻る」は候補の件数が続く）。 */
 const MOBILE_FACE_SWITCH: Record<MobileSheetName, RegExp> = {
   ルート設定: /^条件を変える/,
-  ルート結果: /^‹ 候補へ戻る \d+件$/,
+  ルートの候補: /^‹ 候補へ戻る \d+件$/,
 };
 
 /** 作るボタンの名前（条件を変えた印の文が後ろに続くことがあるので頭で合わせる）。 */
@@ -228,7 +228,7 @@ export async function expandMobileSheet(sheet: Locator) {
 }
 
 /**
- * 「ルート設定」の板から距離の目標を指定してルートを生成し、候補が出て移った「ルート結果」の板を返す。
+ * 「ルート設定」の板から距離の目標を指定してルートを生成し、候補が出て移った「ルートの候補」の板を返す。
  */
 export async function generateRoutes(page: Page, { distanceKm = 20 }: { distanceKm?: number } = {}) {
   const sheet = await openMobileSheet(page, "ルート設定");
@@ -238,7 +238,7 @@ export async function generateRoutes(page: Page, { distanceKm = 20 }: { distance
 
 /** 開いている「ルート設定」の板（周回）の距離のチップで目盛りを開き、1周の長さを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。 */
 export async function setDistance(sheet: Locator, distanceKm: number) {
-  const ruler = sheet.getByRole("slider", { name: "1周の長さ", exact: true });
+  const ruler = sheet.getByRole("slider", { name: "1周の距離", exact: true });
   if (!(await ruler.isVisible())) await sheet.getByRole("button", { name: /^1周 / }).click();
   await ruler.focus();
   await ruler.press("Home");
@@ -246,7 +246,7 @@ export async function setDistance(sheet: Locator, distanceKm: number) {
   await expect(ruler).toHaveAttribute("aria-valuetext", `${distanceKm}km`);
 }
 
-/** 開いている「ルート設定」の板で「ルート生成」を押し、候補が出て「ルート結果」の板へ移るまで待って、その板を返す。
+/** 開いている「ルート設定」の板で「ルート生成」を押し、候補が出て「ルートの候補」の板へ移るまで待って、その板を返す。
  * 候補が出ない応答では移らないので、候補0件・失敗を見るテストは使わない。 */
 export async function generateInMobileSheet(
   page: Page,
@@ -254,8 +254,8 @@ export async function generateInMobileSheet(
   { timeout = 60_000 }: { timeout?: number } = {},
 ): Promise<Locator> {
   await settings.getByRole("button", { name: GENERATE_BUTTON }).click();
-  const outcome = page.getByRole("region", { name: "ルート結果" });
-  await expect(outcome, "候補が出ず「ルート結果」へ移らなかった（候補0件・失敗は窓で知らせる）").toBeVisible({
+  const outcome = page.getByRole("region", { name: "ルートの候補" });
+  await expect(outcome, "候補が出ず「ルートの候補」へ移らなかった（候補0件・失敗は窓で知らせる）").toBeVisible({
     timeout,
   });
   return outcome;

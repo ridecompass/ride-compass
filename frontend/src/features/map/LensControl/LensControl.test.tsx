@@ -1,5 +1,5 @@
 /**
- * `LensControl.tsx`——「難所を色で見る」のピルが今のレンズと色の帯を示し、開いた一覧でレンズを1つ選び・外すこと。
+ * `LensControl.tsx`——「負荷の色分け」のピルが今のレンズと色の帯を示し、開いた一覧でレンズを1つ選び・外すこと。
  *
  * ここで見ないもの:
  * - 選択肢・凡例の中身を費用の軸の一覧から組むこと → `features/map/view/lens.test.ts`
@@ -45,15 +45,15 @@ function renderLens(props: Partial<Parameters<typeof LensControl>[0]> = {}) {
   );
   return handlers;
 }
-const pill = () => screen.getByRole("button", { name: /^難所を色で見る/ });
+const pill = () => screen.getByRole("button", { name: /^負荷の色分け/ });
 const open = () => userEvent.click(pill());
-const list = () => screen.getByRole("radiogroup", { name: "難所を色で見る" });
+const list = () => screen.getByRole("radiogroup", { name: "負荷の色分け" });
 
 describe("LensControl", () => {
   it.each([
-    ["used", false, "難所を色で見る: usedの軸（タップで変更）"],
-    [UNSELECTED_LENS_ID, false, "難所を色で見る（タップで変更）"],
-    [UNSELECTED_LENS_ID, true, "難所を色で見る: 総合（タップで変更）"],
+    ["used", false, "負荷の色分け: usedの軸（タップで変更）"],
+    [UNSELECTED_LENS_ID, false, "負荷の色分け（タップで変更）"],
+    [UNSELECTED_LENS_ID, true, "負荷の色分け: 総合（タップで変更）"],
   ])(
     "ピルは選んでいるレンズ（%s・ルートの確定後 %s）の名前を出し、選んでいなければ塗り方を出す",
     (lens, hasDetail, name) => {
@@ -83,10 +83,10 @@ describe("LensControl", () => {
   it.each([
     ["used", false],
     [UNSELECTED_LENS_ID, true],
-  ])("「選択を外す」は、レンズを選んでいる（%s）間だけ押せる", async (lens, disabled) => {
+  ])("「選択を解除」は、レンズを選んでいる（%s）間だけ押せる", async (lens, disabled) => {
     const { onLensChange } = renderLens({ lens });
     await open();
-    const clear = screen.getByRole("button", { name: "選択を外す" });
+    const clear = screen.getByRole("button", { name: "選択を解除" });
     if (disabled) {
       expect(clear).toBeDisabled();
       return;

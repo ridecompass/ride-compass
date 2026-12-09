@@ -1,11 +1,11 @@
 /**
  * `app/page.tsx`——トップページのうち、地図で押した区間の小窓の中身。
  *
- * 見ること: 区間の小窓が上の帯に到達予想を、その下に難所の内訳を出し、寄せるアイコンで区間へ寄せること。ルートの脇の線のある区間では、
+ * 見ること: 区間の小窓が上の帯に到達予想を、その下に負荷の内訳を出し、寄せるアイコンで区間へ寄せること。ルートの脇の線のある区間では、
  * 避け方の倍率を決めた道ごとに脇の線の理由を出すこと。
  *
  * ここで見ないもの: 小窓がいつも1つで最後に押した物の中身を出すことは`app/page.popups.test.tsx`が、
- * 区間を押したときにどのパネルが小窓を出すかは`app/page.map.test.tsx`が、「区間を地図で見る」で寄せることは`app/page.sectionOnMap.test.tsx`が、
+ * 区間を押したときにどのパネルが小窓を出すかは`app/page.map.test.tsx`が、「区間を地図に表示」で寄せることは`app/page.sectionOnMap.test.tsx`が、
  * 小窓の×の大きさと区間に重ならない置き方は実寸が要るので`e2e/segment-popup.spec.ts`が見る。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 
 describe("区間の小窓", () => {
-  it("区間の小窓は、上の帯に到達予想、その下に分へ丸めて1分以上の軸の難所だけを出し、押しただけでは地図は動かず、寄せるアイコンで区間へ寄せる", async () => {
+  it("区間の小窓は、上の帯に到達予想、その下に分へ丸めて1分以上の軸の負荷だけを出し、押しただけでは地図は動かず、寄せるアイコンで区間へ寄せる", async () => {
     serveCostAxisCatalog();
     const segment = makeRouteSegment({
       estimated_arrival_time: "2026-10-05T00:30:00Z",
@@ -69,7 +69,7 @@ describe("区間の小窓", () => {
     const fitsBefore = mapOnScreen().fits().length;
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[1], HERE);
     expect(await screen.findByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "難所の内訳" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "負荷の内訳" })).toBeNull();
 
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
 
@@ -77,10 +77,10 @@ describe("区間の小窓", () => {
       translate("route.figures.arrival", { time: "09:30" }),
     );
     // 軸は絵で出し、名前は読み上げに残す。分へ丸めて1分に満たない軸と合計は出さない。
-    expect(screen.getByRole("group", { name: "難所の内訳" })).toHaveTextContent(/^登坂\+2分$/);
+    expect(screen.getByRole("group", { name: "負荷の内訳" })).toHaveTextContent(/^登坂\+2分$/);
 
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore);
-    await user.click(screen.getByRole("button", { name: "地図をここへ寄せる" }));
+    await user.click(screen.getByRole("button", { name: "この地点を地図の中心に表示" }));
     await waitFor(() => expect(mapOnScreen().fits()).toHaveLength(fitsBefore + 1));
   });
 

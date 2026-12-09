@@ -1,12 +1,12 @@
 /**
- * 「保存」タブの「地点」（`SavedPlacesPanel.tsx`）——保存した地点を名前と辺りで並べ、「呼び出す」で選んだ役割の地点として置く。
+ * 「保存済み」タブの「地点」（`SavedPlacesPanel.tsx`）——保存した地点を名前と辺りで並べ、「適用」で選んだ役割の地点として置く。
  * 無ければ無いと出し、保存の仕方を(i)の奥に置く。
  *
  * ここで見ないもの:
  * - 地点の保存 → `PlaceSearch/PointSearch.saved.test.tsx`
  * - 呼び出した地点が条件に置かれ、条件タブへ移ること → `RouteForm/RouteForm.test.tsx`・`app/page.places.test.tsx`
  * - (i)の奥の文（書いた文をそのまま出す）
- * - 「消す」で確認の窓を開く形（一覧の部品 `SavedList/SavedList.tsx` が持つ。保存した設定が使う） → `SavedConditionsPanel/SavedConditionsPanel.test.tsx`
+ * - 「削除」で確認の窓を開く形（一覧の部品 `SavedList/SavedList.tsx` が持つ。保存した設定が使う） → `SavedConditionsPanel/SavedConditionsPanel.test.tsx`
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -45,7 +45,7 @@ function renderPanel({ waypointsFull = false, loop = false }: { waypointsFull?: 
 }
 
 describe("SavedPlacesPanel", () => {
-  it("行の「消す」は、確認の窓を開かずにその地点を消す", async () => {
+  it("行の「削除」は、確認の窓を開かずにその地点を消す", async () => {
     const { onRemove } = renderPanel();
 
     await userEvent.click(
@@ -73,7 +73,7 @@ describe("SavedPlacesPanel", () => {
   });
 
   it.each(["origin", "waypoint", "destination"] as const)(
-    "「呼び出す」のメニューで%sの項目を押すと、その地点をその役割で置き、メニューを閉じる",
+    "「適用」のメニューで%sの項目を押すと、その地点をその役割で置き、メニューを閉じる",
     async (role) => {
       const { onRecall, onRemove } = renderPanel();
 

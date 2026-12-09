@@ -79,7 +79,7 @@ describe("RideConditionBar 出発時刻", () => {
     expect([...button.lastElementChild!.children].map((line) => line.textContent)).toEqual(lines);
   });
 
-  it("開くと、見出し「出発の時刻」と日時の入力欄に日本時間で今の出発時刻を入れて出し、直接指定した日時を日本時間として渡す", async () => {
+  it("開くと、見出し「出発時刻」と日時の入力欄に日本時間で今の出発時刻を入れて出し、直接指定した日時を日本時間として渡す", async () => {
     const props = renderBar();
     await userEvent.click(conditionButton(DEPARTURE));
     const input = await screen.findByLabelText(translate("conditions.departure.input"));

@@ -29,7 +29,7 @@ describe("右上の方位磁針と拡大・縮小", () => {
       axes: [{ ...ascent, map_lens: { ...ascent.map_lens, formula: BEARING_FORMULA } }, ...TWO_COST_AXES.axes.slice(1)],
     });
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: /^難所を色で見る/ }));
+    await user.click(screen.getByRole("button", { name: /^負荷の色分け/ }));
     await user.click(await screen.findByRole("radio", { name: /登坂/ }));
 
     expect(screen.getByRole("button", { name: "地図の向き" }).getAttribute("aria-description")).toBeNull();

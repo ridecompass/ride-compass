@@ -35,11 +35,11 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
   const [generateOpen, setGenerateOpen] = useStoredState(GENERATE_OPEN_STORAGE_KEY, "ルート設定の開閉", true);
   const [outcomeOpen, setOutcomeOpen] = useStoredState(OUTCOME_OPEN_STORAGE_KEY, "ルート結果の開閉", true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  // デスクトップで2つの区分を開いているとき、地図で効く区分（最後に触った区分。結果が届いたら「ルート結果」）。
+  // デスクトップで2つの区分を開いているとき、地図で効く区分（最後に触った区分。結果が届いたら「ルートの候補」）。
   const [lastTouchedPanel, setLastTouchedPanel] = useState<Panel>("routeSettings");
   // モバイルの板が見せている顔（条件か候補）と段。段は最後に使ったものを覚え、開き直したときもその段で出す。
   const [mobileFace, setMobileFace] = useState<Panel>("routeSettings");
-  // 候補の顔で、選んだ候補の詳細（区間ごとの難所・注意）を出しているか。新しい候補が届いたら、候補のカードへ戻す。
+  // 候補の顔で、選んだ候補の詳細（区間ごとの負荷・注意）を出しているか。新しい候補が届いたら、候補のカードへ戻す。
   const [outcomeDetail, setOutcomeDetail] = useState(false);
   const [sheetLevel, setSheetLevel] = useStoredState<SheetLevel>(SHEET_LEVEL_STORAGE_KEY, "パネルの高さ", "small");
   // 走行中に帯の「ルート」でパネルを出しているか。走り始めと止めたときに閉じる。
@@ -62,7 +62,7 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
     openClosedSheet();
   }, [openClosedSheet]);
 
-  // 生成と乗り換えの結果（候補も失敗も）は「ルート結果」でしか中身が見えないので、デスクトップは区分を開き、モバイルは候補が
+  // 生成と乗り換えの結果（候補も失敗も）は「ルートの候補」でしか中身が見えないので、デスクトップは区分を開き、モバイルは候補が
   // 出たら板を候補の顔で見せる。候補0件と失敗は窓で知らせるので、板は条件の顔のまま（直す条件をそのまま見せる）。
   // 作るのをやめたら、出していた候補へ戻す（候補が無ければ、画面が条件の顔へ戻す）。
   const notifyRouteOutcome = useCallback(

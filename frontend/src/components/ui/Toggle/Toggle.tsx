@@ -26,7 +26,7 @@ const toggleVariants = cva(cn(pressable, "justify-center gap-1 border disabled:t
         "text-body",
         "min-h-9 justify-start gap-2 rounded-sm border-0 bg-transparent px-1 text-left text-foreground hover:bg-surface-2 data-[state=on]:text-accent-text",
       ),
-      /** 枠の付いた文字の入り切り（条件タブの「距離を決める」）。ONの間は薄いアクセントの地と枠。 */
+      /** 枠の付いた文字の入り切り（条件タブの「距離を指定」）。ONの間は薄いアクセントの地と枠。 */
       outline: cn(
         "text-body",
         "min-h-9 rounded-sm border-border-strong bg-transparent px-3.5 text-inherit data-[state=on]:border-accent data-[state=on]:bg-accent-bg data-[state=on]:text-accent-text",

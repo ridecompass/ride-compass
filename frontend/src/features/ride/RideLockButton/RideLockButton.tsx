@@ -9,7 +9,7 @@ import { MapLockedIcon, MapUnlockedIcon } from "@/components/ui/icons/lucideIcon
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
-/** ロックの間に鍵を押して出した「ロックを外す」を、選ばなければ閉じるまでの時間（ms）。 */
+/** ロックの間に鍵を押して出した「ロックを解除」を、選ばなければ閉じるまでの時間（ms）。 */
 export const UNLOCK_CHOICE_MS = 5_000;
 
 interface RideLockButtonProps {
@@ -19,7 +19,7 @@ interface RideLockButtonProps {
 }
 
 /** 走行モードの間、地図の右の列の走行モードのボタンの下に置く鍵のボタン。外れている間に押すと、地図への触れを受け付けないロックにする。
- * ロックの間は面の色と鍵の絵だけで示し、横に札を出さない（ロックの間ずっと地図を覆うため）。ロックの間に押すと横に「ロックを外す」を
+ * ロックの間は面の色と鍵の絵だけで示し、横に札を出さない（ロックの間ずっと地図を覆うため）。ロックの間に押すと横に「ロックを解除」を
  * 出し、それを押すと外す——離れた2か所を順に押させ、雨粒が続けて当たっても外れないようにする。選ばなければ時間で閉じる。 */
 export default function RideLockButton({ locked, onLock, onUnlock }: RideLockButtonProps) {
   const t = useTranslations("ride.lock");

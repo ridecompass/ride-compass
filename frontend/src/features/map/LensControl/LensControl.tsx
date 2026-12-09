@@ -83,9 +83,9 @@ export default function LensControl({
             )}
             aria-label={`${namesLensOnly ? lensScreenName : `${lensScreenName}: ${pillLabel}`}（タップで変更）`}
             title={statusLabel}
-            usage={`地図の道路[ルートを作った後はルートの線]を、選んだ要因の${LENS_QUANTITY_LABEL}で色分けします。\n・横の帯は左ほど小さく、右ほど大きい難所です。\n・道を押すと、その道の値が出ます。`}
+            usage={`地図の道路[ルートを作った後はルートの線]を、選んだ要因の${LENS_QUANTITY_LABEL}で色分けします。\n・横の帯は左ほど小さく、右ほど大きい負荷です。\n・道を押すと、その道の値が出ます。`}
           >
-            {/* 道のりのグラフの「難所を色で見る」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
+            {/* 道のりのグラフの「負荷の色分け」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
             <BurdenPaintIcon size={14} />
             <span
               aria-hidden="true"
@@ -156,7 +156,7 @@ export default function LensControl({
               usage={`選んでいる要因を外します。外すと、ルートを作る前は道路を色分けせず、作った後は${totalLabel ?? "1色"}で表示します。`}
             >
               <ClearLensIcon />
-              選択を外す
+              選択を解除
             </Button>
           </div>
         </PopoverContent>

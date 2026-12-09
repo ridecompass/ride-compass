@@ -1,7 +1,7 @@
 /**
- * `app/page.tsx`——トップページのうち、「ルート結果」で候補の区間を乗り換えて新しいルートを作る編集と地図の受け渡し。
+ * `app/page.tsx`——トップページのうち、「ルートの候補」で候補の区間を乗り換えて新しいルートを作る編集と地図の受け渡し。
  *
- * 見ること: 編集の間は地図で地点も区間も扱わず全部の候補を重ね、「ルート結果」の見出しに候補1本への操作を出さず、
+ * 見ること: 編集の間は地図で地点も区間も扱わず全部の候補を重ね、「ルートの候補」の見出しに候補1本への操作を出さず、
  * 作り直すと編集が終わること、乗り換えの帯を押すと帯だけを選ぶこと、作り直しの失敗を窓で知らせること、
  * 合成ルートを選んでいる間は元のルートだけを重ねること。
  *
@@ -42,7 +42,7 @@ beforeEach(() => {
   jobs = serveHome();
 });
 
-describe("区間の乗り換え", () => {
+describe("区間の差し替え", () => {
   // 地点（[経度, 緯度]）。元の候補は P0→P1→P2→P3→P4 を進み、もう1本は P1 と P2 の間を Q、P3 と P4 の間を R を通って進む
   // （片方の分かれ道だけを乗り換えると、どちらの候補とも違う道になる）。
   const PLACES: Places = {
@@ -118,7 +118,7 @@ describe("区間の乗り換え", () => {
     ]);
 
     expect(await screen.findByRole("button", { name: translate("route.splice.undo") })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "道の小窓の上の帯" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "道の詳細の見出し" })).toBeNull();
     await user.click(screen.getByRole("button", { name: translate("route.splice.cancel") }));
     expect(selectedSectionOnMap()).toEqual([]);
   });
@@ -128,7 +128,7 @@ describe("区間の乗り換え", () => {
     await generateTwo(user);
     jobs.fail("混雑しています");
     await generate(user);
-    const notice = await screen.findByRole("dialog", { name: "作り直せませんでした" });
+    const notice = await screen.findByRole("dialog", { name: "再生成できませんでした" });
     expect(notice).toHaveAccessibleDescription("混雑しています");
     await user.click(within(notice).getByRole("button", { name: "閉じる" }));
     expect(routeLinesOnMap()).toHaveLength(2);

@@ -28,7 +28,7 @@ export type RouteProfileSettings = Pick<RouteProfile, "cost_preference" | "road_
 interface RouteProfilesPanelProps {
   /** 足したひな形の設定（標準）。 */
   standard: RouteProfileSettings;
-  /** ひな形1つの設定を編集する部品（利用者の画面の「難所」「道路」タブと同じ並びで選ぶ）。 */
+  /** ひな形1つの設定を編集する部品（利用者の画面の「負荷」「道路」タブと同じ並びで選ぶ）。 */
   renderSettingsEditor: (
     settings: RouteProfileSettings,
     onChange: (next: RouteProfileSettings) => void,

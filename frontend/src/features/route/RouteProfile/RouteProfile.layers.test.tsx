@@ -1,8 +1,8 @@
 /**
- * `features/route/RouteProfile/LayerProfile.tsx`・`features/route/RouteProfile/ProfileLayerPicker.tsx`——道のりのグラフの「表示」の図と、
- * そこに重ねる情報を選ぶ一覧。図は道のりのグラフ（`features/route/RouteProfile/RouteProfile.tsx`）を描いて「表示」のタブを開いて見る。
+ * `features/route/RouteProfile/LayerProfile.tsx`・`features/route/RouteProfile/ProfileLayerPicker.tsx`——道のりのグラフの「レイヤ」の図と、
+ * そこに重ねる情報を選ぶ一覧。図は道のりのグラフ（`features/route/RouteProfile/RouteProfile.tsx`）を描いて「レイヤ」のタブを開いて見る。
  *
- * 見るもの: 標高の折れ線と最高・最低、「グラフに出す情報」の一覧のチップが選んだ情報を重ね・外す知らせを上げること、
+ * 見るもの: 標高の折れ線と最高・最低、「グラフに表示する情報」の一覧のチップが選んだ情報を重ね・外す知らせを上げること、
  * 走行中の現在地の印を最初の折れ線のその地点の高さに置くこと（値が無ければ中ほど）、出す情報が無いときと値が無いときの文、
  * 道の区分のレイヤの帯をレイヤごとに地図と同じ色で出し、その凡例を出すこと、走行中の図に標高の目盛りを出すこと。
  *
@@ -33,8 +33,8 @@ const CHART = translate("route.profile.layerChart");
 const ELEVATION = translate("route.profile.elevation");
 const LAYER_PICKER = translate("route.profile.layerPicker");
 
-describe("RouteProfile の「表示」の図", () => {
-  it("「表示」のタブは選んだ情報の折れ線と最高・最低を出し、「グラフに出す情報」の一覧で重ねる・外す", async () => {
+describe("RouteProfile の「レイヤ」の図", () => {
+  it("「レイヤ」のタブは選んだ情報の折れ線と最高・最低を出し、「グラフに表示する情報」の一覧で重ねる・外す", async () => {
     const { toggle } = renderProfile();
     await openLayers();
     const chart = screen.getByRole("img", { name: CHART });
@@ -50,7 +50,7 @@ describe("RouteProfile の「表示」の図", () => {
     expect(toggle).toHaveBeenCalledWith("elevation");
   });
 
-  it("「表示」のタブの現在地の印は、最初の折れ線のその地点の値の高さに置き、その地点に値が無ければ図の中ほどに置く", async () => {
+  it("「レイヤ」のタブの現在地の印は、最初の折れ線のその地点の値の高さに置き、その地点に値が無ければ図の中ほどに置く", async () => {
     const { rerender } = renderProfile({ scaleKm: 2, progressKm: 0.25 });
     await openLayers();
     const mark = () => {
@@ -64,7 +64,7 @@ describe("RouteProfile の「表示」の図", () => {
     expect(mark()).toEqual({ left: "75%", top: "50%" });
   });
 
-  it("道の区分のレイヤは、レイヤごとに地図と同じ色の帯を出し、帯に現れた区分の凡例を「グラフに出す情報」の一覧の行に出す", async () => {
+  it("道の区分のレイヤは、レイヤごとに地図と同じ色の帯を出し、帯に現れた区分の凡例を「グラフに表示する情報」の一覧の行に出す", async () => {
     const paved = {
       ...CLIMB,
       road_classes: { surface: [{ distance_km: 1, value: "paved" }], tunnel: [{ distance_km: 1, value: "tunnel" }] },
@@ -107,7 +107,7 @@ describe("RouteProfile の「表示」の図", () => {
     expect(screen.getByRole("img", { name: CHART }).querySelector("polyline")).toBeNull();
   });
 
-  it("走行中の「表示」の図は、最初の折れ線の最高と最低の高さに単位つきの標高の目盛りを出す（結果の図には出さない）", async () => {
+  it("走行中の「レイヤ」の図は、最初の折れ線の最高と最低の高さに単位つきの標高の目盛りを出す（結果の図には出さない）", async () => {
     const { rerender } = renderProfile({ riding: true, progressKm: 0.25 });
     await openLayers();
     // 帯の無い図の上下の余白8の位置。

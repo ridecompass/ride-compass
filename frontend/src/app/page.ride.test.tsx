@@ -2,7 +2,7 @@
  * `app/page.tsx`——トップページの走行モードのうち、走っている間に見えるもの。
  *
  * 見ること: 走行モードの間の配置（上の帯を走りの数字に替え、パネルと「現在地に移動」を隠し、選んだ候補のプロファイルを
- * 見るだけで地図の下に出すこと・「表示」と「難所を色で見る」は走っていないときと同じに出し、走行中に効かない操作は出さないこと・
+ * 見るだけで地図の下に出すこと・「レイヤ」と「負荷の色分け」は走っていないときと同じに出し、走行中に効かない操作は出さないこと・
  * 方位磁針で北が上と進む向きが上を切り替え、地図を指で動かして休んでいる間はその場で北が上に戻すこと）と、
  * 届いた現在地がプロファイルの印と地図のルート線の薄めと走りの帯の残りへ同じ距離で渡り、到着予想が位置を受けた時刻と選んだ候補の計画から出ること、この先の経由地の印に同じ見込みの時刻が添わること、
  * ルートを外れた・戻ったことが走りの帯に出ること、読み込み直しても走行モードが続くこと、
@@ -56,7 +56,7 @@ describe("走行モード", () => {
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    const rideProfile = () => screen.queryByRole("region", { name: "予定ルートのプロファイル" });
+    const rideProfile = () => screen.queryByRole("region", { name: "標高グラフ" });
     const shownWhileIdle = () => [
       screen.queryByText(/^気温:/),
       screen.queryByRole("button", { name: "ルート設定" }),
@@ -67,7 +67,7 @@ describe("走行モード", () => {
     expect(rideProfile()).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "走行モード" }));
-    expect(screen.getByRole("group", { name: "走りの数字" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "走行データ" })).toBeInTheDocument();
     expect(shownWhileIdle()).toEqual([null, null, null]);
     const chart = within(rideProfile()!).getByRole("slider", {
       name: new RegExp(`^${translate("route.difficulty.chart")}`),
@@ -79,7 +79,7 @@ describe("走行モード", () => {
     // 何も無い所を押すと、小窓を閉じて選びを外す（走行中も押した物の小窓の決まりは同じ）。
     clickMap(HERE);
     expect(selectedSectionOnMap()).toEqual([]);
-    // グラフに出す情報は、ページが持つ1つの選択（はじめは標高）を走行中の図にも渡す。
+    // グラフに表示する情報は、ページが持つ1つの選択（はじめは標高）を走行中の図にも渡す。
     await user.click(within(rideProfile()!).getByRole("tab", { name: translate("common.factDisplay") }));
     await user.click(within(rideProfile()!).getByRole("button", { name: translate("route.profile.layerPicker") }));
     expect(
@@ -88,13 +88,13 @@ describe("走行モード", () => {
     await user.keyboard("{Escape}");
 
     await user.click(screen.getByRole("button", { name: "走行モード" }));
-    await user.click(screen.getByRole("button", { name: "案内を終える" }));
-    expect(screen.queryByRole("group", { name: "走りの数字" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "案内を終了" }));
+    expect(screen.queryByRole("group", { name: "走行データ" })).toBeNull();
     expect(shownWhileIdle().every((element) => element !== null)).toBe(true);
     expect(rideProfile()).toBeNull();
   });
 
-  it("走行中も「表示」と「難所を色で見る」を出してピルから一覧を開け、出したまま現在地を追い、方位磁針で北が上と進む向きが上を切り替え、走行条件・「現在地に移動」は出さない", async () => {
+  it("走行中も「レイヤ」と「負荷の色分け」を出してピルから一覧を開け、出したまま現在地を追い、方位磁針で北が上と進む向きが上を切り替え、走行条件・「現在地に移動」は出さない", async () => {
     const geolocation = installGeolocation(HERE);
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -104,8 +104,8 @@ describe("走行モード", () => {
     geolocation.deliver(RIDDEN_MIDDLE);
 
     expect(screen.getByRole("button", { name: "地図に出す情報" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^難所を色で見る/ }));
-    expect(await screen.findByRole("radiogroup", { name: "難所を色で見る" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^負荷の色分け/ }));
+    expect(await screen.findByRole("radiogroup", { name: "負荷の色分け" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "進む向きを上にする（いまは北が上）" }));
     expect(screen.getByRole("button", { name: "北を上にする（いまは進む向きが上）" })).toBeInTheDocument();
@@ -171,10 +171,10 @@ describe("走行モード", () => {
 
     // 残りの0.5kmは、計画では2分。計画の時刻（出発）ではなく、位置を受けた時刻から数える。
     const arrival = new Date(fixedAt + 2 * MINUTE_MS);
-    const rideBar = screen.getByRole("group", { name: "走りの数字" });
+    const rideBar = screen.getByRole("group", { name: "走行データ" });
     expect(rideBar).toHaveTextContent("残り: 0.5km");
-    expect(rideBar).toHaveTextContent(`到着予想: ${formatJstHourMinute(arrival)}`);
-    const profile = screen.getByRole("region", { name: "予定ルートのプロファイル" });
+    expect(rideBar).toHaveTextContent(`到着予定: ${formatJstHourMinute(arrival)}`);
+    const profile = screen.getByRole("region", { name: "標高グラフ" });
     expect(profile.querySelector('[data-progress="position"]')).not.toBeNull();
     const drawn = mapOnScreen().sourceFeatures("route-segments");
     expect(drawn.map((feature) => feature.properties?.travelled ?? false)).toEqual([true, false]);
@@ -222,7 +222,7 @@ describe("走行モード", () => {
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "走行モード" }));
-    const rideBar = screen.getByRole("group", { name: "走りの数字" });
+    const rideBar = screen.getByRole("group", { name: "走行データ" });
 
     geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
     expect(rideBar).toHaveTextContent("残り: 0.5km");
@@ -248,15 +248,15 @@ describe("走行モード", () => {
     first.unmount();
 
     renderHome();
-    const rideBar = await screen.findByRole("group", { name: "走りの数字" });
-    expect(screen.getByRole("region", { name: "予定ルートのプロファイル" })).toBeInTheDocument();
+    const rideBar = await screen.findByRole("group", { name: "走行データ" });
+    expect(screen.getByRole("region", { name: "標高グラフ" })).toBeInTheDocument();
     const fixedAt = Date.parse("2026-10-13T05:00:00Z");
     geolocation.deliver({ ...RIDDEN_MIDDLE, timestamp: fixedAt });
     const arrival = new Date(fixedAt + 2 * MINUTE_MS);
-    expect(rideBar).toHaveTextContent(`到着予想: ${formatJstHourMinute(arrival)}`);
+    expect(rideBar).toHaveTextContent(`到着予定: ${formatJstHourMinute(arrival)}`);
   });
 
-  it("iPhone で読み込み直して向きを読む許しを聞けなかったら、ボタンの横に許しが要ることを出し、「向きを出す」で許すと現在地の印に向きを出して札を消す", async () => {
+  it("iPhone で読み込み直して向きを読む許しを聞けなかったら、ボタンの横に許しが要ることを出し、「向きを表示」で許すと現在地の印に向きを出して札を消す", async () => {
     const geolocation = installGeolocation(HERE);
     const first = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
@@ -287,7 +287,7 @@ describe("走行モード", () => {
       expect(facingCone()).toHaveAttribute("visibility", "hidden");
 
       answer = "granted";
-      await user.click(screen.getByRole("button", { name: "向きを出す" }));
+      await user.click(screen.getByRole("button", { name: "向きを表示" }));
       await waitFor(() => expect(screen.queryByText(HEADING_NOTICE)).toBeNull());
       turnPhone();
       expect(facingCone()).toHaveAttribute("visibility", "visible");

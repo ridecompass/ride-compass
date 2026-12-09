@@ -29,7 +29,7 @@ interface RouteSplicePanelProps {
   onUndo: () => void;
   /** 乗り換えをすべて取り消して元のルートへ戻す。 */
   onReset: () => void;
-  /** 「差分を見る」で評価した、いまの組み合わせの候補。まだ見ていなければnull。 */
+  /** 「プレビュー」で評価した、いまの組み合わせの候補。まだ見ていなければnull。 */
   preview: RouteCandidate | null;
   /** 評価した組み合わせと同じ道を通る、一覧の候補の名前。無ければnull（あれば作成の操作は、新しく足さずにこの候補を選ぶ切り替えになる）。 */
   sameRouteName: string | null;
@@ -48,12 +48,12 @@ interface RouteSplicePanelProps {
   catalog: PenaltyCatalog;
 }
 
-/** 難所の差（分）がこれ未満の軸は差分バーへ出さない（1pxの破片が並ぶと読めない）。 */
+/** 負荷の差（分）がこれ未満の軸は差分バーへ出さない（1pxの破片が並ぶと読めない）。 */
 const MIN_PENALTY_DELTA_MINUTES = 0.1;
 /** 差分バーの下へ数値を書く軸の数。大きい順。 */
 const LABELLED_DELTA_COUNT = 2;
 
-/** 元→編集後で難所（分）が動いた軸（大きい順）。減った軸は負、増えた軸は正。片側にしか無い軸は、無い側を0と数える。 */
+/** 元→編集後で負荷（分）が動いた軸（大きい順）。減った軸は負、増えた軸は正。片側にしか無い軸は、無い側を0と数える。 */
 function penaltyDeltas(base: RouteCandidate, after: RouteCandidate, catalog: PenaltyCatalog): AxisDelta[] {
   const seconds = (route: RouteCandidate, axisId: string) => route.penalty.axis_seconds[axisId] ?? 0;
   const axisIds = new Set([...Object.keys(base.penalty.axis_seconds), ...Object.keys(after.penalty.axis_seconds)]);

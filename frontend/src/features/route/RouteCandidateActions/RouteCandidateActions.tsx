@@ -12,7 +12,7 @@ import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { RouteCandidate } from "@/types/route";
 
 interface RouteCandidateActionsProps {
-  /** 操作の相手（「ルート結果」で選んでいる候補）。 */
+  /** 操作の相手（「ルートの候補」で選んでいる候補）。 */
   route: RouteCandidate;
   splice: Pick<SpliceSessionView, "canStart" | "start">;
   /** 地図で押した区間の選択を外す。 */

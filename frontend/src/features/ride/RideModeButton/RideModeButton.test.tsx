@@ -30,7 +30,7 @@ function props(overrides: Partial<Props> = {}): Props {
 }
 
 describe("RideModeButton", () => {
-  it("休んでいる間は、押すと「続きから走る」か案内を終えるかを選ばせ、選んだ方だけを知らせて閉じる", async () => {
+  it("休んでいる間は、押すと「再開」か案内を終えるかを選ばせ、選んだ方だけを知らせて閉じる", async () => {
     const handlers = { onPress: vi.fn(), onRest: vi.fn(), onResume: vi.fn() };
     render(<RideModeButton {...props({ status: "resting", ...handlers })} />);
     const button = screen.getByRole("button");

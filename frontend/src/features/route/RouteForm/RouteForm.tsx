@@ -39,13 +39,13 @@ interface RouteFormProps extends Omit<PointListProps, "conditions"> {
     >;
   /** 保存した候補を、その役割の地点として置き、置いた地点を選ぶ（経由地は足す）。 */
   onPlaceFound: (role: PinRole, candidate: PlaceCandidate, waypointIndex: number | null) => void;
-  /** 「難所」タブの中身。 */
+  /** 「負荷」タブの中身。 */
   weightsPanel: React.ReactNode;
   /** 「道路」タブの中身。 */
   exclusionsPanel: React.ReactNode;
-  /** 「保存」タブの「設定」の頭に置く、いまの設定を保存するボタン。 */
+  /** 「保存済み」タブの「設定」の頭に置く、いまの設定を保存するボタン。 */
   saveConditionsButton: React.ReactNode;
-  /** 「保存」タブの「設定」の中身（保存した設定の一覧）。 */
+  /** 「保存済み」タブの「設定」の中身（保存した設定の一覧）。 */
   savedConditionsPanel: React.ReactNode;
   /**
    * スマホの板の条件の顔として描くときの操作。無ければ PC の形で描く。`createRoute`は主役のボタンを、右につなぐ距離の操作（`option`）と
@@ -67,7 +67,7 @@ const DISTANCE_FRAMES: RulerFrame[] = Array.from({ length: Math.floor(MAX_DISTAN
 
 // forceMount+data-stateでの表示切替。
 // 距離等は`features/route/useGenerationConditions.ts`の制御stateのため非表示中も値は失われないが、
-// 「基本」タブの地点の編集・場所の検索と、「保存」タブの名前の下書きはローカルstateで持つため、
+// 「基本」タブの地点の編集・場所の検索と、「保存済み」タブの名前の下書きはローカルstateで持つため、
 // タブ切替のたびにアンマウントすると失われる。
 function KeptTabContent({ value, label, children }: { value: string; label?: string; children: React.ReactNode }) {
   return (
@@ -110,7 +110,7 @@ export default function RouteForm({
       <KeptTabContent value="generate" label={mobile === undefined ? undefined : t("route.settingsTabs.generate")}>
         {mobile === undefined ? (
           <>
-            {/* 上から「何を作るか（形と距離の縛り）」→「地点」の順に並べる。形と「距離を決める」（目的地へ向かうときだけ。周回はいつも
+            {/* 上から「何を作るか（形と距離の縛り）」→「地点」の順に並べる。形と「距離を指定」（目的地へ向かうときだけ。周回はいつも
                 長さを決める）を1行に、ルーラーと値を次の行に置く。外している間もルーラーは出したまま薄くする（入れ直すと前の値に戻ることが見える）。 */}
             <div className="mb-1 flex flex-wrap items-center gap-1">
               <ShapeToggle conditions={conditions} className="flex-none" />
@@ -236,7 +236,7 @@ function ShapeToggle({ conditions, className }: Pick<RouteFormProps, "conditions
 
 /**
  * スマホの板の条件の顔。形の切り替えの下に出発地から終点までの地点の行を並べる。小の段は出発地と終点の行だけで、
- * 行の右の操作・経由地・「＋ 経由地」と「詳しい条件」の行は中の段で出す。「ルート生成」は板の下に貼り付けてどの段でも見せ、作り方の選択である
+ * 行の右の操作・経由地・「経由地を追加」と「詳しい条件」の行は中の段で出す。「ルート生成」は板の下に貼り付けてどの段でも見せ、作り方の選択である
  * 距離をその右につなぐ。
  */
 function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: MobileGenerateTabProps) {

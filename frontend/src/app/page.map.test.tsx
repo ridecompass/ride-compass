@@ -3,7 +3,7 @@
  *
  * 見ること: 地図を押したときに効いているパネルが何を選び・出すかと、地図の選択・収め方がパネルの選択に従うこと。選んでいる候補の名前の札（カードと同じ名前）。
  *
- * ここで見ないもの: 地図に置く地点（ピン・名前のある点・目的地・保存した地点）は`app/page.places.test.tsx`が、小窓がいつも1つで
+ * ここで見ないもの: 地図に置く地点（ピン・名前のある点・目的地・保存済みの地点）は`app/page.places.test.tsx`が、小窓がいつも1つで
  * 最後に押した物の中身を出すことと道の小窓は`app/page.popups.test.tsx`が、ルートの近くの点の描き方と点の小窓は
  * `app/page.routePoints.test.tsx`が見る。
  *
@@ -72,12 +72,12 @@ describe("地図で扱えること", () => {
     await user.click(screen.getByRole("button", { name: "パネルを開く" }));
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([expect.objectContaining({ draggable: true })]);
-    expect(screen.getByRole("button", { name: "経由地1 地図で選んだ地点" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "経由地1 地図で指定した地点" })).toBeInTheDocument();
   });
 
   it("PC で2つの区分を開いているときは最後に触った区分が効いてその題に添える", async () => {
     const { user } = renderHome();
-    expect(section("ルート結果")).not.toHaveAccessibleDescription();
+    expect(section("ルートの候補")).not.toHaveAccessibleDescription();
 
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
@@ -92,7 +92,7 @@ describe("地図で扱えること", () => {
     expect(marksAt(ELSEWHERE)).toHaveLength(1);
   });
 
-  it("区間を押すと、「ルート結果」が効いている間も閉じている間も地図の小窓に中身を出し、「ルート設定」が効いている間は出さない", async () => {
+  it("区間を押すと、「ルートの候補」が効いている間も閉じている間も地図の小窓に中身を出し、「ルート設定」が効いている間は出さない", async () => {
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
@@ -165,21 +165,21 @@ describe("地図で扱えること", () => {
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
 
-    // 「ルート結果」で選んだ区間は、「ルート設定」の見るだけのタブへ移ると小窓に出ず、戻っても選ばれていない。
+    // 「ルートの候補」で選んだ区間は、「ルート設定」の見るだけのタブへ移ると小窓に出ず、戻っても選ばれていない。
     clickSegment(drawnSegment, HERE);
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     expect(screen.queryByRole("group", { name: translate("route.segment.header") })).toBeNull();
     await user.click(candidateCards()[0]);
     expect(selectedSectionOnMap()).toEqual([]);
 
-    // 見るだけのタブで開いた点の小窓は、「ルート結果」へ移ると消える。
+    // 見るだけのタブで開いた点の小窓は、「ルートの候補」へ移ると消える。
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     clickMap(DESTINATION, [shop]);
     expect(await screen.findByRole("link", { name: "角の店" })).toBeInTheDocument();
     await user.click(candidateCards()[0]);
     expect(screen.queryByRole("link", { name: "角の店" })).toBeNull();
 
-    // 閉じるだけなら、「ルート結果」で選んだ区間を地図の小窓で読める。
+    // 閉じるだけなら、「ルートの候補」で選んだ区間を地図の小窓で読める。
     clickSegment(drawnSegment, HERE);
     await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
     expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();

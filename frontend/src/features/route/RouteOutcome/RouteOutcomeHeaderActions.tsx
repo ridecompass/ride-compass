@@ -15,13 +15,13 @@ interface RouteOutcomeHeaderActionsProps {
 }
 
 /**
- * 「ルート結果」の見出しの右。数字の見方の ⓘ の後に、選んでいる候補1本への操作（合成・GPX）と、候補すべてに効く全消去を
+ * 「ルートの候補」の見出しの右。数字の見方の ⓘ の後に、選んでいる候補1本への操作（合成・GPX）と、候補すべてに効く全消去を
  * 「その他」の奥に並べる。候補1本への操作は、編集の間は出さない（中身が編集面になり、相手の候補が選べない）。
  */
 export default function RouteOutcomeHeaderActions({ planner }: RouteOutcomeHeaderActionsProps) {
   const t = useTranslations("route.outcome");
   const { results, splice } = planner;
-  // 「候補を全消去」を押したか。確認の窓で「消す」を押すまで消さない。
+  // 「候補をすべて削除」を押したか。確認の窓で「削除」を押すまで消さない。
   const [confirmingClear, setConfirmingClear] = useState(false);
   const target = results.shownCandidate;
   const clearItem = (

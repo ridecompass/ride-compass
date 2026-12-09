@@ -20,7 +20,7 @@ export default function TermsPage() {
         に同意してもらいます。アプリを使うことは、走行モードで走った走りを送って走行ログに残すことへの同意になります。
       </p>
 
-      <LegalSection title="走りを走行ログに残すこと">
+      <LegalSection title="走行ログの記録">
         <LegalList
           items={[
             "アプリを使うには、Google でログインします。ログインすることが、今の版のこの規約とプライバシーポリシーへの同意になります。同意しないで使うことはできません。",
@@ -41,7 +41,7 @@ export default function TermsPage() {
         />
       </LegalSection>
 
-      <LegalSection title="してはいけないこと">
+      <LegalSection title="禁止事項">
         <LegalList
           items={[
             "アプリやサーバーに大量の要求を送る等、運営を妨げること",
@@ -57,7 +57,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="規約を変えるとき">
+      <LegalSection title="規約の変更">
         <p className="m-0">
           運営者はこの規約とプライバシーポリシーを変えることがあります。走りの扱いに関わる変更は版を上げ、次にアプリを開いたときに同意を聞き直します。
         </p>

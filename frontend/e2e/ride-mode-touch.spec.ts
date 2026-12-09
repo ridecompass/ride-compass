@@ -93,7 +93,7 @@ test.describe("タッチ端末", () => {
 
   // ロックで地図の手ぶりを止めたとき、指のタッチが地図を動かさず倍率も変えないかは、実ブラウザの MapLibre に指を送ってしか
   // 出ない（パターン4 観点2）。押しを受けないことと鍵の入切は app/page.rideControl.test.tsx が見る。
-  test("走行モードでロックしている間は、1本指で動かしても2本指でつまんでも2回たたいても地図は動かず倍率も変わらずに追い続け、ロックを外すと1本指で動かして休める", async ({
+  test("走行モードでロックしている間は、1本指で動かしても2本指でつまんでも2回たたいても地図は動かず倍率も変わらずに追い続け、ロックを解除と1本指で動かして休める", async ({
     page,
     context,
     browserName,
@@ -126,7 +126,7 @@ test.describe("タッチ端末", () => {
     await expect(backToHere).toBeHidden();
 
     await page.getByRole("button", { name: "ロック" }).click();
-    await page.getByRole("button", { name: "ロックを外す" }).click();
+    await page.getByRole("button", { name: "ロックを解除" }).click();
     await dragOneFinger();
     await expect(backToHere).toBeVisible();
   });

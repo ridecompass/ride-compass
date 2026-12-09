@@ -31,7 +31,7 @@ export function usePlaceLookup(mapCenter: Coordinates) {
       queryKey: ["place-search", query, near.latitude, near.longitude],
       queryFn: () => searchPlaces(query, near),
       enabled: query !== "",
-      // 打ちかけで引き直す間も、前の候補を出しておく（一覧が「探しています…」と入れ替わってちらつかない）。
+      // 打ちかけで引き直す間も、前の候補を出しておく（一覧が「検索中…」と入れ替わってちらつかない）。
       placeholderData: keepPreviousData,
     },
     getQueryClient(),

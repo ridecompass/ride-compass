@@ -332,7 +332,7 @@ def rank_by_pareto_layers(
     そこまでの道のり`length_m`で割ったもの。候補を並べる`candidate_order`と同じく時間も入れて比べる）の2指標で非優越ソートし、
     パレート層の順に並べる。
 
-    費用だけで並べると、1kmあたりの「平均」であるために遠回りして難所を避けた候補が常に上位を占めるため、層の順を
+    費用だけで並べると、1kmあたりの「平均」であるために遠回りして負荷を避けた候補が常に上位を占めるため、層の順を
     主キーにする。第1層だけでは2〜3件にしかならないので、`max_items`件が埋まるまで層を重ねる
     （`pareto_layer_index`）。層の中は刻んだ費用の昇順、`tie_by_distance`なら次に距離の鍵の
     昇順、最後に`ids`の昇順で決定的にする。打ち切りは**並べてから**行う——番号順で先に切ると、
@@ -541,7 +541,7 @@ def prefers_reverse(forward_cost: float, reverse_cost: float) -> bool:
     return reverse_cost < forward_cost
 
 
-#: `candidate_order`の並べ方を、利用者に言う文（代償を利用者には難所と呼ぶ）。並べ方を変えたら、ここも変える。
+#: `candidate_order`の並べ方を、利用者に言う文（代償を利用者には負荷と呼ぶ）。並べ方を変えたら、ここも変える。
 CANDIDATE_ORDER_WORDING = f"{COST_WORDING}が小さい順[周回は1kmあたりの和が小さい順]"
 
 

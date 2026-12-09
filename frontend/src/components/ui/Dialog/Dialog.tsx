@@ -51,7 +51,7 @@ export function DialogContent({ title, children, className }: DialogContentProps
 interface ConfirmDialogProps {
   open: boolean;
   title: string;
-  /** 確かめるボタンの文言（「消す」等）。 */
+  /** 確かめるボタンの文言（「削除」等）。 */
   confirmLabel: string;
   onConfirm: () => void;
   /** キャンセル・✕・Esc・外側の押下のどれで閉じても呼ばれる。 */

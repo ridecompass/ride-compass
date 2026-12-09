@@ -30,7 +30,7 @@ interface EditMetric {
   value: (route: RouteCandidate) => number | null;
 }
 
-/** 見比べる指標（ルート結果と同じ項目）。編集面とできたルートの「元との違い」がこの1つの表を読む。 */
+/** 見比べる指標（ルート結果と同じ項目）。編集面とできたルートの「元のルートとの差分」がこの1つの表を読む。 */
 const EDIT_METRICS: readonly EditMetric[] = [
   { figure: "distance", digits: 1, unit: "km", value: (route) => route.distance_km },
   {

@@ -1,5 +1,5 @@
 // 道のりのグラフ（`features/route/RouteProfile/RouteProfile.tsx`）を描く足場。画面の設定（路面の種類・トンネルの道の層）の
-// 応答を置き、東へ1kmずつ進む区間と、既定の受け口を渡した図を組む。`RouteProfile.test.tsx`と、「表示」の図を見る
+// 応答を置き、東へ1kmずつ進む区間と、既定の受け口を渡した図を組む。`RouteProfile.test.tsx`と、「レイヤ」の図を見る
 // `RouteProfile.layers.test.tsx`が使う。
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -29,7 +29,7 @@ export function serveProfileCatalog() {
   serveClientConfig(clientConfigResponse({ road_classes: roadClassCatalog({ map_layers: ROAD_LAYERS }) }));
 }
 
-/** 道のりのグラフが難所を積む費用の軸。 */
+/** 道のりのグラフが負荷を積む費用の軸。 */
 export const PROFILE_COST_CATALOG = {
   axes: [
     { axisId: "ascent", label: "登坂", iconId: "" },
@@ -40,7 +40,7 @@ export const PROFILE_COST_CATALOG = {
   failed: false,
 };
 
-/** ルート全体の代償の内訳（積む難所の一覧の行）。 */
+/** ルート全体の代償の内訳（積む負荷の一覧の行）。 */
 const PROFILE_PENALTY = {
   axis_seconds: { ascent: 40, vibration: 0 },
   preferred_seconds: 0,
@@ -49,7 +49,7 @@ const PROFILE_PENALTY = {
   total_seconds: 40,
 };
 
-// 北緯35度の上を東へ1kmずつ進む2区間。前は登坂だけが効き、標高を持つ。後ろは難所の内訳も標高も無い。
+// 北緯35度の上を東へ1kmずつ進む2区間。前は登坂だけが効き、標高を持つ。後ろは負荷の内訳も標高も無い。
 export const CLIMB = makeRouteSegment({
   distance_km: 1,
   ...penaltyFields({ ascent: 40 }, 1),

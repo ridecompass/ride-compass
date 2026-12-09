@@ -65,12 +65,12 @@ export default function MapPopupContent({
         <div className="flex justify-end">
           <Button
             variant="ghost"
-            aria-label="地図をここへ寄せる"
+            aria-label="この地点を地図の中心に表示"
             usage="地図を動かして、この小窓の道や地点を画面に収めます。道や地点を押して小窓を開いただけでは、地図は動きません。"
             onClick={() => onFocus(shape)}
           >
             <ShowSectionOnMapIcon />
-            ここへ寄せる
+            この地点を中心に表示
           </Button>
         </div>
       )}
@@ -84,7 +84,7 @@ function RegulationContent({ layerId, texts }: { layerId: string; texts: readonl
   const notice = REGULATION_LAYERS.find((layer) => layer.id === layerId)?.tap?.notice;
   return (
     <div className="flex flex-col gap-1">
-      <PopupHeader label="規制の小窓の上の帯">
+      <PopupHeader label="規制の詳細の見出し">
         <span className={textVariants({ variant: "heading" })}>{label}</span>
       </PopupHeader>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
@@ -109,7 +109,7 @@ function PointContent({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <PopupHeader label="点の小窓の上の帯">
+      <PopupHeader label="地点の詳細の見出し">
         {popup.segment !== null && <BackToSegmentButton onBack={onBack} />}
       </PopupHeader>
       <FacilityRows facilities={popup.facilities} travelledKm={travelledKm} />

@@ -55,7 +55,7 @@ function expectColorsMatchLegend(
   }
 }
 
-describe("段で塗るモード（費用のレンズの1kmあたりの難所）", () => {
+describe("段で塗るモード（費用のレンズの1kmあたりの負荷）", () => {
   const mode = buildRangeSteppedMode({
     id: "ax",
     valueExpression: ["get", "ax", ["get", ROUTE_LENS_SECONDS_PROPERTY]],

@@ -8,9 +8,9 @@ import {
   routeGenerateResponseFixture,
 } from "./fixtures";
 
-// 生成した「ルート結果」の、地図とグラフの置き方（パターン4 観点1〜3）。地図で押した区間の小窓は`e2e/segment-popup.spec.ts`が見る。
+// 生成した「ルートの候補」の、地図とグラフの置き方（パターン4 観点1〜3）。地図で押した区間の小窓は`e2e/segment-popup.spec.ts`が見る。
 
-// 観点1（収まる）: 生成したルートを地図へ収めると、地図の下の「ルート結果」の板に隠れず、その上の見えている所に描かれる。
+// 観点1（収まる）: 生成したルートを地図へ収めると、地図の下の「ルートの候補」の板に隠れず、その上の見えている所に描かれる。
 // 地図がどこまで覆われているかは実寸でしか決まらない（板の高さは画面の高さの割合で決まる）。
 // ルートは南北に長くする。東西に長いと幅で倍率が決まり、覆う物を避けなくても地図の中ほどの細い帯に収まってしまう。
 const NORTH_SOUTH_ROUTE: [number, number][] = [
@@ -19,7 +19,9 @@ const NORTH_SOUTH_ROUTE: [number, number][] = [
   [139.7387, 35.74],
 ];
 
-test("モバイル: 生成したルートを地図へ収めると、「ルート結果」の板にも画面の外にも出ずに描かれる", async ({ page }) => {
+test("モバイル: 生成したルートを地図へ収めると、「ルートの候補」の板にも画面の外にも出ずに描かれる", async ({
+  page,
+}) => {
   const generated = routeGenerateResponseFixture();
   const routes = generated.routes.map((route) => ({
     ...route,
@@ -51,18 +53,18 @@ test("モバイル: 生成したルートを地図へ収めると、「ルート
   expect(onScreen.filter(({ x, y }) => x < 0 || x > MOBILE_VIEWPORT.width || y < 0 || y > sheetTop)).toEqual([]);
 });
 
-// 観点1（収まる）: 道のりのグラフの中身（棒）は、結果の板では図の名前と切り替えに隠れず、走行中の図は画面に収まる。
+// 観点1（収まる）: 標高グラフの中身（棒）は、結果の板では図の名前と切り替えに隠れず、走行中の図は画面に収まる。
 // 「走行開始」は板からはみ出さない。重なりと収まりは実寸でしか決まらない。
-test("モバイル: 道のりのグラフの中身は名前と切り替えに隠れず、走るボタンは板に収まり、走行中の図は画面に収まる", async ({
+test("モバイル: 標高グラフの中身は名前と切り替えに隠れず、走るボタンは板に収まり、走行中の図は画面に収まる", async ({
   page,
 }) => {
   await openMobileApp(page);
   const sheet = await generateRoutes(page);
   await expandMobileSheet(sheet);
   const sheetBox = (await sheet.boundingBox())!;
-  const resultGraph = (await sheet.getByRole("slider", { name: /^区間ごとの難所/ }).boundingBox())!;
-  const resultTabs = (await sheet.getByRole("tablist", { name: "道のりのグラフ" }).boundingBox())!;
-  const band = sheet.getByText("区間ごとの難所", { exact: true });
+  const resultGraph = (await sheet.getByRole("slider", { name: /^区間ごとの負荷/ }).boundingBox())!;
+  const resultTabs = (await sheet.getByRole("tablist", { name: "標高グラフ" }).boundingBox())!;
+  const band = sheet.getByText("区間ごとの負荷", { exact: true });
   const bandBox = (await band.boundingBox())!;
   const name = (await band.evaluate((el) => {
     const range = document.createRange();
@@ -81,8 +83,8 @@ test("モバイル: 道のりのグラフの中身は名前と切り替えに隠
 
   await ride.click();
   const rideGraph = (await page
-    .getByRole("region", { name: "予定ルートのプロファイル" })
-    .getByRole("slider", { name: /^区間ごとの難所/ })
+    .getByRole("region", { name: "標高グラフ" })
+    .getByRole("slider", { name: /^区間ごとの負荷/ })
     .boundingBox())!;
   expect(rideGraph.y + rideGraph.height).toBeLessThanOrEqual(MOBILE_VIEWPORT.height);
 });
@@ -94,7 +96,7 @@ test("モバイル: 道のりのグラフの中身は名前と切り替えに隠
 test.describe("タッチ端末", () => {
   test.use({ viewport: MOBILE_VIEWPORT, isMobile: true, hasTouch: true });
 
-  test("モバイル: 「ルート結果」のグラフの上の縦のなぞりで本文が動き、横のなぞりで地点を選ぶ", async ({
+  test("モバイル: 「ルートの候補」のグラフの上の縦のなぞりで本文が動き、横のなぞりで地点を選ぶ", async ({
     page,
     browserName,
   }) => {
@@ -103,7 +105,7 @@ test.describe("タッチ端末", () => {
     await page.setViewportSize({ ...MOBILE_VIEWPORT, height: 440 });
     const sheet = await generateRoutes(page);
     await expandMobileSheet(sheet);
-    const graph = sheet.getByRole("slider", { name: /^区間ごとの難所/ });
+    const graph = sheet.getByRole("slider", { name: /^区間ごとの負荷/ });
 
     const scrollBody = (to?: number) =>
       sheet.evaluate((root, to) => {
@@ -133,12 +135,12 @@ test.describe("タッチ端末", () => {
 
     await drag(center, { x: center.x, y: center.y + 120 });
     await expect.poll(scrollTopOfBody).toBeLessThan(scrolled);
-    await expect(sheet.getByRole("button", { name: "区間を地図で見る" })).toHaveCount(0);
+    await expect(sheet.getByRole("button", { name: "区間を地図に表示" })).toHaveCount(0);
 
     await graph.scrollIntoViewIfNeeded();
     const moved = (await graph.boundingBox())!;
     const row = moved.y + moved.height / 2;
     await drag({ x: moved.x + moved.width * 0.2, y: row }, { x: moved.x + moved.width * 0.6, y: row });
-    await expect(sheet.getByRole("button", { name: "区間を地図で見る" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "区間を地図に表示" })).toBeVisible();
   });
 });

@@ -52,7 +52,7 @@ const MAP_OVERLAY_GROUP_ICONS: Record<MapOverlayGroup, (props: { size?: number }
   spot: SpotDataIcon,
 };
 
-/** 画面の名前（「表示」のボタンが開く一覧の見出し）。 */
+/** 画面の名前（「レイヤ」のボタンが開く一覧の見出し）。 */
 const LIST_SCREEN_NAME = "地図に出す情報";
 
 const LIST_USAGE =
@@ -66,7 +66,7 @@ const FLOATING_PANEL_CLASS = cn(
   "max-w-[min(calc(100vw-2*var(--space-3)),var(--radix-popover-content-available-width))] px-3 py-2",
 );
 
-// 地図に重ねる情報の出し入れの入口（「表示」のボタン）と、押すと開く一覧（重ねる情報と、範囲と色のタブ）。レイヤー固有の知識を持たない描画係で、
+// 地図に重ねる情報の出し入れの入口（「レイヤ」のボタン）と、押すと開く一覧（重ねる情報と、範囲と色のタブ）。レイヤー固有の知識を持たない描画係で、
 // レイヤーが増えてもここは変わらない（群の分け方と並びはレイヤーカタログから導く）。置き場は呼び出し側が決める。
 export default function MapOverlayControls({
   layers,

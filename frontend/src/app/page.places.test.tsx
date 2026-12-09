@@ -4,7 +4,7 @@
  * 見ること: ピンを押しても消えずルート設定ではその地点を選ぶこと、閉じている間は地点の名前のあるピンだけが小窓を開き押せる見た目を
  * 持つこと、名前のある点を押して置いた地点が地図に立ち、行にその名前が出ること、地点の行を押して開く小窓で探した候補をその役割で
  * 地図に立てること、小窓を開いている間のブラウザの「戻る」で小窓だけを閉じること、周回の間は置いた目的地を地図にも行にも出さず
- * 地図を押しても目的地にしないで、外すと戻すこと、保存した地点を小窓から選び直せ、「保存」の「地点」から呼び出すと条件タブへ
+ * 地図を押しても目的地にしないで、外すと戻すこと、保存済みの地点を小窓から選び直せ、「保存済み」の「地点」から呼び出すと条件タブへ
  * 移って置くこと。
  *
  * ここで見ないもの: 地図を押したときの意味をどのパネルが決めるか・区間を押したときは`app/page.map.test.tsx`が見る。小窓を開いたまま
@@ -47,7 +47,7 @@ const SENSOJI = {
   longitude: 139.7967,
 } as const;
 
-/** 「＋ 経由地」で足す行を出す（小窓は開かない）。 */
+/** 「経由地を追加」で足す行を出す（小窓は開かない）。 */
 async function addWaypointRow(user: User) {
   await user.click(screen.getByRole("button", { name: translate("route.pointList.addWaypoint") }));
 }
@@ -69,7 +69,7 @@ describe("地図に置く地点", () => {
     const [destinationPin] = marksAt(DESTINATION);
     await user.click(destinationPin.element);
     expect(marksAt(DESTINATION)).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "目的地 地図で選んだ地点" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "目的地 地図で指定した地点" })).toHaveAttribute("aria-pressed", "true");
 
     await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
     await user.click(destinationPin.element);
@@ -112,7 +112,7 @@ describe("地図に置く地点", () => {
     expect(marksAt(shop)).toHaveLength(2);
 
     // 閉じている間、名前のある点は小窓を開く（地点は置かない）。ピンは押せる物に数えない（呼び名と名前は、ピンの形と地点の行で分かる）。
-    expect(screen.getByRole("group", { name: "点の小窓の上の帯" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "地点の詳細の見出し" })).toBeInTheDocument();
     clickMap(ELSEWHERE);
     expect(destinationMark.style.cursor).toBe("default");
     await user.click(destinationMark);
@@ -138,7 +138,7 @@ describe("地図に置く地点", () => {
       async (user: User) => {
         await addWaypointRow(user);
         clickMap(ELSEWHERE);
-        await user.click(screen.getByRole("button", { name: "経由地1 地図で選んだ地点" }));
+        await user.click(screen.getByRole("button", { name: "経由地1 地図で指定した地点" }));
       },
       "経由地1 浅草寺",
     ],
@@ -194,15 +194,15 @@ describe("地図に置く地点", () => {
     expect(marksAt(DESTINATION)).toEqual([]);
     expect(screen.queryByRole("button", { name: /^目的地 / })).toBeNull();
     clickMap(ELSEWHERE);
-    expect(screen.getByRole("button", { name: "出発地 地図で選んだ地点" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "出発地 地図で指定した地点" })).toBeInTheDocument();
     expect(marksAt(DESTINATION)).toEqual([]);
 
     await user.click(screen.getByRole("radio", { name: "目的地" }));
     expect(marksAt(DESTINATION)).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "目的地 地図で選んだ地点" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "目的地 地図で指定した地点" })).toBeInTheDocument();
   });
 
-  it("候補の☆で保存した地点は、目的地を消したあとも小窓から選び直せ、「保存」の「地点」から呼び出すと条件タブへ移って置く", async () => {
+  it("候補の☆で保存済みの地点は、目的地を消したあとも小窓から選び直せ、「保存済み」の「地点」から呼び出すと条件タブへ移って置く", async () => {
     onBackend("GET", "/api/place-search", () => Response.json({ candidates: [SENSOJI] }));
     const { user } = renderHome();
     await user.click(screen.getByRole("radio", { name: "目的地" }));

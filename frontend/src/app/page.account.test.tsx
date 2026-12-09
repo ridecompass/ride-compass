@@ -68,7 +68,7 @@ describe("最初の画面", () => {
     expect(signIn.clientId).toBe(accountStatus().google_client_id);
 
     expect(await screen.findByRole("button", { name: "走行モード" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "走りの記録への同意" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "走行ログの記録への同意" })).not.toBeInTheDocument();
     expect(login.map(({ body }) => body)).toEqual([{ credential: "id-token" }]);
     expect(locate).toHaveBeenCalledTimes(1);
     expect(consent.map(({ body }) => body)).toEqual([{ terms_version: 3 }]);
@@ -87,22 +87,22 @@ describe("最初の画面", () => {
     });
     const user = renderHome();
 
-    await user.click(await screen.findByRole("button", { name: "同意してはじめる" }));
+    await user.click(await screen.findByRole("button", { name: "同意して開始" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("規約の版が変わりました");
-    await user.click(screen.getByRole("button", { name: "同意してはじめる" }));
+    await user.click(screen.getByRole("button", { name: "同意して開始" }));
 
     expect(await screen.findByRole("button", { name: "走行モード" })).toBeInTheDocument();
     expect(consent.map(({ body }) => body)).toEqual([{ terms_version: 1 }, { terms_version: 2 }]);
   });
 
-  it("ログインの状態を読めなければ、その文と「もう一度読む」を出し、読めたら進む", async () => {
+  it("ログインの状態を読めなければ、その文と「再試行」を出し、読めたら進む", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     let fail = true;
     onBackend("GET", "/api/me", () => (fail ? new Response(null, { status: 503 }) : Response.json(accountStatus())));
     const user = renderHome();
     await screen.findByRole("alert");
     fail = false;
-    await user.click(screen.getByRole("button", { name: "もう一度読む" }));
+    await user.click(screen.getByRole("button", { name: "再試行" }));
 
     expect(await screen.findByRole("button", { name: "走行モード" })).toBeInTheDocument();
   });

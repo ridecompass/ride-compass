@@ -3,7 +3,7 @@
  *
  * 見ること: 右の列のボタンで画面の真ん中に矢印を出し、向きは真ん中の近くを通るルートの進む向き、通らなければ画面の上にすること。
  * 点をつまんで地点を、つまみを回して（鍵盤でも）向きを変えると、帯の「ストリートビューを開く」がその地点と向きを開くこと（Android では
- * アプリへ向きが届く`intent:`）。離すと近くの道へ寄り、寄せた道を地図に太く出すこと。「やめる」とボタンの押し直しでしまうこと。
+ * アプリへ向きが届く`intent:`）。離すと近くの道へ寄り、寄せた道を地図に太く出すこと。「キャンセル」とボタンの押し直しでしまうこと。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
@@ -27,7 +27,7 @@ beforeEach(() => {
 const VIEW = { west: 139.69, south: 35.69, east: 139.71, north: 35.71 };
 
 describe("Street View の矢印", () => {
-  const aimButton = () => screen.getByRole("button", { name: "街並み（ストリートビューの地点と向きを決める）" });
+  const aimButton = () => screen.getByRole("button", { name: "街並み（ストリートビューの地点と向きを指定）" });
   const bar = () => screen.queryByRole("group", { name: "ストリートビューの地点と向き" });
   const handle = () => screen.getByRole("slider", { name: "ストリートビューの向き" });
   const aimMark = () => {
@@ -87,7 +87,7 @@ describe("Street View の矢印", () => {
         `S.browser_fallback_url=${encodeURIComponent(mapsUrl.replace("heading=180", "heading=195"))};end`,
     );
 
-    await user.click(within(bar()!).getByRole("button", { name: "やめる" }));
+    await user.click(within(bar()!).getByRole("button", { name: "キャンセル" }));
     expect(aimMark()).toBeNull();
     expect(bar()).toBeNull();
   });

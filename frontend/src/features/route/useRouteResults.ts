@@ -27,8 +27,8 @@ export interface EditedRoute {
 }
 
 /**
- * 「ルート結果」の状態: 生成した候補・編集で作ったルート・選んだルート・地図で押した区間。
- * 生成と区間の乗り換えが結果を入れ、「ルート結果」の部品と地図が読む。
+ * 「ルートの候補」の状態: 生成した候補・編集で作ったルート・選んだルート・地図で押した区間。
+ * 生成と区間の乗り換えが結果を入れ、「ルートの候補」の部品と地図が読む。
  */
 export function useRouteResults() {
   const [generated, setGenerated] = useState<RouteCandidate[]>([]);
@@ -134,7 +134,7 @@ export function useRouteResults() {
     edits,
     /** 一覧の並び・群・名前（`routeListEntries`）。 */
     entries,
-    /** そのルートを指す名前。カード・地図の札・「元との違い」が同じ名前を出す。 */
+    /** そのルートを指す名前。カード・地図の札・「元のルートとの差分」が同じ名前を出す。 */
     nameOf,
     selectedRouteId,
     /** 選んだ候補が、乗り換えで作った経路と同じ道だったために選んだものならそのid。 */
@@ -154,7 +154,7 @@ export function useRouteResults() {
     segmentFocus,
     /** 地図が、押した区間が見えている所の外にあるかを知らせる口。 */
     setSegmentOutsideMap,
-    /** 区間の詳しくの「区間を地図で見る」へ渡す値。 */
+    /** 区間の詳しくの「区間を地図に表示」へ渡す値。 */
     segmentOnMap,
     /** いまの一覧の中身（`restore`で戻せる）。 */
     saved,

@@ -24,7 +24,7 @@ interface CreateRouteButtonProps {
 /**
  * スマホの条件の板の主役「ルート生成」。今の条件で作れない間は押せなくし、つないだ距離ごと塗りの無い形にする（片方だけ薄い青だと
  * 1つのボタンに見えない。距離は押せないときも選べる）。理由は書かない（見れば分かる）。
- * 作っている間は、文字を進み方に替え、隣に「やめる」を出す。
+ * 作っている間は、文字を進み方に替え、隣に「キャンセル」を出す。
  */
 export default function CreateRouteButton({ generation, option }: CreateRouteButtonProps) {
   const t = useTranslations();
