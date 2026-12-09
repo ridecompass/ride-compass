@@ -195,11 +195,15 @@ export async function openMobileApp(page: Page, options: OpenOptions = {}): Prom
   await openMapApp(page, options);
 }
 
-/** 板の顔ごとの、もう一方の顔からその顔へ移るボタン（「条件変更」は後ろに、並んでいる候補を作った条件の要約が続く）。 */
+/** 板の顔ごとの、もう一方の顔からその顔へ移るボタン（「条件を変える」は後ろに並んでいる候補を作った条件の要約が、
+ * 「‹ 候補へ戻る」は候補の件数が続く）。 */
 const MOBILE_FACE_SWITCH: Record<MobileSheetName, RegExp> = {
-  ルート設定: /条件変更/,
-  ルート結果: /^‹ 候補へ戻る$/,
+  ルート設定: /^条件を変える/,
+  ルート結果: /^‹ 候補へ戻る \d+件$/,
 };
+
+/** 作るボタンの名前（スマホ幅で候補を出している間は「作り直す」。条件を変えた印の文が後ろに続くことがあるので頭で合わせる）。 */
+const GENERATE_BUTTON = /^(ルート生成|作り直す)/;
 
 /**
  * 地図の下の板を`name`の顔にして返す（既にその顔なら何もしない）。もう一方の顔の見出しの行のボタンで移る。
@@ -249,7 +253,7 @@ export async function generateInMobileSheet(
   settings: Locator,
   { timeout = 60_000 }: { timeout?: number } = {},
 ): Promise<Locator> {
-  await settings.getByRole("button", { name: "ルート生成" }).click();
+  await settings.getByRole("button", { name: GENERATE_BUTTON }).click();
   const outcome = page.getByRole("region", { name: "ルート結果" });
   await expect(outcome, "候補が出ず「ルート結果」へ移らなかった（候補0件・失敗は窓で知らせる）").toBeVisible({
     timeout,
@@ -257,13 +261,13 @@ export async function generateInMobileSheet(
   return outcome;
 }
 
-/** 「ルート生成」を押し、生成が終わってボタンの名前が「ルート生成」へ戻るまで待つ（実行中は進み方の名前になる）。`scope`はボタンを含む範囲
+/** 「ルート生成」を押し、生成が終わってボタンの名前が「ルート生成」（作り直しなら「作り直す」）へ戻るまで待つ（実行中は進み方の名前になる）。`scope`はボタンを含む範囲
  * （スマホ幅は板、それ以外は画面）。スマホ幅で候補が出ると「ルート設定」の板を離れるので、そのときは
  * `generateInMobileSheet`を使う。 */
 export async function runGeneration(
   scope: Page | Locator,
   { timeout = 60_000 }: { timeout?: number } = {},
 ): Promise<void> {
-  await scope.getByRole("button", { name: "ルート生成" }).click();
-  await expect(scope.getByRole("button", { name: "ルート生成" })).toBeVisible({ timeout });
+  await scope.getByRole("button", { name: GENERATE_BUTTON }).click();
+  await expect(scope.getByRole("button", { name: GENERATE_BUTTON })).toBeVisible({ timeout });
 }

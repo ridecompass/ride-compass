@@ -8,13 +8,10 @@ import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { SECOND_MS } from "@/lib/duration";
 import { useRouteFormSubmit } from "@/features/route/RouteForm/useRouteFormSubmit";
-import {
-  buildGenerateRequest,
-  generationConditionsKey,
-  type GenerationInput,
-} from "@/features/route/generationRequest";
+import { buildGenerateRequest, conditionChanges, type GenerationInput } from "@/features/route/generationRequest";
 import { generateRoutes, type GenerationProgress } from "@/features/route/routeApi";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
+import type { GenerationConditionsSnapshot } from "@/features/route/savedConditions";
 import type { Coordinates, GenerationConditions, RouteCandidate } from "@/types/route";
 
 /** 押した「生成」の直近の結果。失敗は前の候補を残したまま出すため、候補0件の理由と分けて持つ。 */
@@ -26,10 +23,10 @@ type Generation =
   | { status: "running"; progress: GenerationProgress | null; startedAt: number };
 const GENERATION_IDLE: Generation = { status: "idle", notice: null };
 
-/** 表示中の候補を作ったときの条件。 */
-interface GeneratedConditions {
-  /** 送った入力から導いた比較のキー。いまのフォームから同じ関数で作ったキーと比べる。 */
-  key: string;
+/** 表示中の候補を作ったときの条件。取っておいて`restore`で戻せる。 */
+export interface GeneratedConditions {
+  /** 押したときの条件の入力（目的地は補正後の地点）。前の候補へ戻すとき、条件の入力もこれへ戻す。 */
+  snapshot: GenerationConditionsSnapshot;
   /** 目的地が道路網から外れていて、backendが最寄りの行ける地点へ補正したか。 */
   destinationCorrected: boolean;
   /** 送った入力そのもの。乗り換えで合成した経路も同じ条件で評価する。 */
@@ -55,8 +52,8 @@ export interface RouteGenerationInputs {
   onOriginMissing: () => void;
 }
 
-/** 押した「生成」・「作成」の結果の種類。候補0件と失敗を、候補が出たことと見分ける。 */
-export type RouteOutcomeKind = "fresh" | "empty" | "failed";
+/** 押した「生成」・「作成」の結果の種類。候補0件・失敗・やめたことを、候補が出たことと見分ける。 */
+export type RouteOutcomeKind = "fresh" | "empty" | "failed" | "cancelled";
 
 /** `conditionsDirty`のときに画面へ出す文。 */
 export const CONDITIONS_DIRTY_TEXT = translate("route.generation.conditionsDirty");
@@ -109,11 +106,11 @@ export function useRouteGeneration({
     destination: destinationOverride ?? destination,
   });
 
-  // 表示中の候補を作った条件と、いまのフォームがずれているか（変えただけでは何も起きないことを知らせる）。
-  const conditionsDirty =
-    generatedConditions != null &&
-    hasRoutes &&
-    generationConditionsKey(buildCurrentGenerationInput()) !== generatedConditions.key;
+  // 表示中の候補を作った条件から変えた所（候補が無ければnull）。変えただけでは何も起きないことを知らせる。
+  const changes =
+    generatedConditions != null && hasRoutes
+      ? conditionChanges(generatedConditions.input, buildCurrentGenerationInput())
+      : null;
 
   async function generate() {
     const startedAt = performance.now();
@@ -124,6 +121,7 @@ export function useRouteGeneration({
     const abort = new AbortController();
     runningAbort.current = abort;
     let notice: GenerationNotice | null = null;
+    const snapshot = conditions.snapshot;
     try {
       const generationInput = buildCurrentGenerationInput();
       const {
@@ -146,7 +144,7 @@ export function useRouteGeneration({
       // 補正があったら補正後の地点で入力を組み直す（ピンも動かしたので、直後に「条件が変わった」にならない）。
       const generatedInput = corrected ? buildCurrentGenerationInput(corrected) : generationInput;
       setGeneratedConditions({
-        key: generationConditionsKey(generatedInput),
+        snapshot: corrected ? { ...snapshot, destination: corrected } : snapshot,
         destinationCorrected: Boolean(corrected),
         input: generatedInput,
         applied: used,
@@ -181,7 +179,8 @@ export function useRouteGeneration({
     runningAbort.current = null;
     abort.abort();
     setGeneration({ status: "idle", notice: null });
-  }, []);
+    onOutcome("cancelled");
+  }, [onOutcome]);
 
   const routeFormSubmit = useRouteFormSubmit({ loop, destinationSet: destination !== null });
 
@@ -203,6 +202,15 @@ export function useRouteGeneration({
     clearFormError();
     setGeneration((current) => (current.status === "idle" ? GENERATION_IDLE : current));
   }, [clearFormError]);
+
+  /** 取っておいた作った条件へ戻す（案内は消す）。 */
+  const restore = useCallback(
+    (generated: GeneratedConditions | null) => {
+      setGeneratedConditions(generated);
+      clearNotice();
+    },
+    [clearNotice],
+  );
 
   /** 生成の結果（作った条件・案内）を消す。 */
   const clear = useCallback(() => {
@@ -235,13 +243,18 @@ export function useRouteGeneration({
     outcome,
     /** 今の条件で作れない理由（作れるならnull）。 */
     blocked: routeFormSubmit.blocked,
-    conditionsDirty,
+    /** 表示中の候補を作った条件から変えた所の言葉（`conditionChanges`）。候補が無ければnull。 */
+    changes,
+    conditionsDirty: changes !== null && changes.length > 0,
+    /** 表示中の候補を作った条件（生成していなければnull。`restore`で戻せる）。 */
+    generated: generatedConditions,
     destinationCorrected: generatedConditions?.destinationCorrected ?? false,
     /** 表示中の候補を作った生成の入力（生成していなければnull）。 */
     generatedInput: generatedConditions?.input ?? null,
     /** 表示中の候補を作った生成で、backendが実際に使った条件（生成していなければnull）。 */
     appliedConditions: generatedConditions?.applied ?? null,
     clearNotice,
+    restore,
     clear,
   };
 }

@@ -1,7 +1,8 @@
 /**
  * `app/page.tsx`——トップページのスマホの地図の下の板。
  *
- * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件変更」「‹ 候補へ戻る」で顔が移ること・
+ * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件を変える」「‹ 候補へ戻る」で顔が移ること・
+ * 候補を出している間は条件を変えるまで作り直せず、作り直すと前の候補と条件へ戻れ、作り直しをやめると前の候補の板へ戻ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は「ルート生成」の右の距離のボタンから選ぶこと・目的地が決まるまで「ルート生成」を押せないこと・
  * 中の段の間は地図の左下の俯瞰図を出さないこと。板を閉じると候補の板は「走行開始」だけになり、閉じている間に候補が出たら
@@ -22,6 +23,8 @@ import {
   ELSEWHERE,
   FIRST,
   HERE,
+  SECOND,
+  candidateCards,
   LOOP_CONDITIONS,
   clickMap,
   clearAll,
@@ -43,6 +46,8 @@ beforeEach(() => {
 
 const settingsBoard = () => screen.getByRole("region", { name: "ルート設定" });
 const outcomeBoard = () => screen.getByRole("region", { name: "ルート結果" });
+const CHANGE_CONDITIONS = /^条件を変える/;
+const BACK_TO_OUTCOME = /^‹ 候補へ戻る/;
 const grip = () => screen.getByRole("button", { name: "パネルを広げる" });
 const boardLevel = (board: HTMLElement) => board.getAttribute("data-level");
 /** つまみを下へ引いて、板を1段下げる。 */
@@ -53,7 +58,7 @@ function pullGripDown() {
 }
 
 describe("スマホの板", () => {
-  it("スマホでは板1枚に、生成の前は条件、候補が出たら候補を出し、「条件変更」「‹ 候補へ戻る」で移る。地図で地点を扱えるのは条件の顔の条件タブの間だけ。全消去で条件の顔へ戻り、候補を出せなかった理由は窓で出して条件の顔のまま。出発地が仮の地点のまま押すと、窓を出さずに出発地の行へ導く", async () => {
+  it("スマホでは板1枚に、生成の前は条件、候補が出たら候補を出し、「条件を変える」「‹ 候補へ戻る」で移る。地図で地点を扱えるのは条件の顔の条件タブの間だけ。全消去で条件の顔へ戻り、候補を出せなかった理由は窓で出して条件の顔のまま。出発地が仮の地点のまま押すと、窓を出さずに出発地の行へ導く", async () => {
     installGeolocation(null);
     useMobileLayout();
     const { user } = renderHome();
@@ -61,7 +66,7 @@ describe("スマホの板", () => {
     const originMark = () => mapOnScreen().markers()[0];
     expect(screen.queryByRole("region", { name: "ルート結果" })).toBeNull();
     // 候補が無い間は、候補へ戻る口を出さない。
-    expect(within(settingsBoard()).queryByRole("button", { name: "‹ 候補へ戻る" })).toBeNull();
+    expect(within(settingsBoard()).queryByRole("button", { name: BACK_TO_OUTCOME })).toBeNull();
 
     // 出発地が仮の地点のまま押すと、窓も出さず、出発地の行へ寄せ、置き方を言う（閉じた板からなら小の段まで開く）。
     pullGripDown();
@@ -92,10 +97,10 @@ describe("スマホの板", () => {
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
 
-    await user.click(within(outcomeBoard()).getByRole("button", { name: /条件変更/ }));
-    await user.click(within(settingsBoard()).getByRole("button", { name: "‹ 候補へ戻る" }));
+    await user.click(within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS }));
+    await user.click(within(settingsBoard()).getByRole("button", { name: BACK_TO_OUTCOME }));
     await clearAll(user, outcomeBoard());
-    expect(within(settingsBoard()).queryByRole("button", { name: "‹ 候補へ戻る" })).toBeNull();
+    expect(within(settingsBoard()).queryByRole("button", { name: BACK_TO_OUTCOME })).toBeNull();
 
     await user.click(within(settingsBoard()).getByRole("button", { name: /^1周 [0-9]+km$/ }));
     act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());
@@ -150,6 +155,58 @@ describe("スマホの板", () => {
     expect(within(settingsBoard()).queryByRole("button", cancel)).not.toBeInTheDocument();
     expect(within(settingsBoard()).getByRole("button", { name: translate("route.generate.name") })).toBeEnabled();
     expect(screen.queryByRole("region", { name: "ルート結果" })).not.toBeInTheDocument();
+  });
+
+  it("候補を出している間は条件を変えるまで「作り直す」を押せず、作り直すと前の候補と条件へ戻れ、作り直しをやめると前の候補の板へ戻る", async () => {
+    useMobileLayout();
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await user.click(
+      await within(await screen.findByRole("region", { name: "ルート結果" })).findByRole("button", {
+        name: CHANGE_CONDITIONS,
+      }),
+    );
+    const board = () => within(settingsBoard());
+    const remake = () => board().getByRole("button", { name: translate("route.createRoute.remake") });
+    const distanceChip = () => board().getByRole("button", { name: /^1周 / });
+    const longerLoop = async () => {
+      await user.click(distanceChip());
+      act(() =>
+        board()
+          .getByRole("slider", { name: translate("route.routeForm.loopLength") })
+          .focus(),
+      );
+      await user.keyboard("{ArrowRight}");
+    };
+    expect(remake()).toBeDisabled();
+    expect(remake()).toHaveAttribute("aria-describedby");
+    const usedDistance = distanceChip().textContent;
+
+    await longerLoop();
+    expect(remake()).toBeEnabled();
+    jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
+    await user.click(remake());
+    await screen.findByRole("region", { name: "ルート結果" });
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
+
+    await user.click(
+      within(outcomeBoard()).getByRole("button", { name: translate("route.previousCandidates.restore") }),
+    );
+    expect(candidateCards()).toHaveLength(1);
+    expect(
+      within(outcomeBoard()).queryByRole("button", { name: translate("route.previousCandidates.restore") }),
+    ).toBeNull();
+    await user.click(within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS }));
+    expect(distanceChip().textContent).toBe(usedDistance);
+    expect(remake()).toBeDisabled();
+
+    await longerLoop();
+    jobs.keepRunning();
+    await user.click(remake());
+    await user.click(board().getByRole("button", { name: translate("route.generation.cancel") }));
+    await screen.findByRole("region", { name: "ルート結果" });
+    expect(candidateCards()).toHaveLength(1);
   });
 
   it("スマホで板を中の段へ広げている間は、地図の左下の俯瞰図を出さず、小へ戻すと出す", async () => {
