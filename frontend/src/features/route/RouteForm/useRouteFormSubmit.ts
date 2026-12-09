@@ -12,7 +12,7 @@ interface UseRouteFormSubmitOptions {
 type GenerationBlocked = "noDestination" | null;
 
 interface UseRouteFormSubmitResult {
-  /** 今の条件で作れない理由（押す前に分かる。スマホの「ルートを作る」はこれで押せなくし、理由を下に出す）。 */
+  /** 今の条件で作れない理由（押す前に分かる。スマホの「ルートを作る」はこれで押せなくする）。 */
   blocked: GenerationBlocked;
   /** 生成できない理由（目的地へ向かうのに目的地が無い）。生成結果の
    * 失敗と同じ窓で出す——押した場所とは別のどこかに出ると見落とすため。 */

@@ -49,10 +49,15 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
   }
 
   // モバイルの板を候補の顔で見せる。閉じていれば小へ開く（閉じた候補の板は走るボタンだけで、候補のカードが見えない）。
+  // 閉じた板を、顔を出すときに小の段まで開く（閉じた段は主役の1行しか出さない）。
+  const openClosedSheet = useCallback(
+    () => setSheetLevel((level) => (level === "closed" ? "small" : level)),
+    [setSheetLevel],
+  );
   const showMobileOutcome = useCallback(() => {
     setMobileFace("routeOutcome");
-    setSheetLevel((level) => (level === "closed" ? "small" : level));
-  }, [setSheetLevel]);
+    openClosedSheet();
+  }, [openClosedSheet]);
 
   // 生成と乗り換えの結果（候補も失敗も）は「ルート結果」でしか中身が見えないので、デスクトップは区分を開き、モバイルは候補が
   // 出たら板を候補の顔で見せる。候補0件と失敗は窓で知らせるので、板は条件の顔のまま（直す条件をそのまま見せる）。
@@ -109,6 +114,7 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
   // パネルを出す。
   const showRouteSettings = () => {
     setMobileFace("routeSettings");
+    openClosedSheet();
     setGenerateOpen(true);
     setLastTouchedPanel("routeSettings");
     setSidebarCollapsed(false);

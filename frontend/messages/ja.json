@@ -308,7 +308,6 @@
       "distanceUsage": "ルート全体の距離の目標を、目盛りを横に滑らせて決めます。",
       "distanceValue": "{distance}km",
       "noDistance": "指定なし",
-      "noDistanceUsage": "距離を決めずに作ります。",
       "distanceChip": "{loop, select, true {1周} other {距離}} {value}",
       "distanceGuide": "ルート全体の距離の目標です。",
       "distanceGuideOff": "・目的地へ向かうときは「距離を決める」を外せます。外すと距離を決めず、{costWording}が小さい道で目的地へ向かいます。周回はいつも距離を決めます。",

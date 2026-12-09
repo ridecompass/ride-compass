@@ -206,6 +206,7 @@ export default function PointList({
     <PointRow
       key="new"
       {...rowOf(newWaypoint)}
+      className="group-data-[level=small]/sheet:hidden"
       title={t("route.points.newWaypoint")}
       name={null}
       placeholder={t("route.pointList.newWaypointPlaceholder", { howToPlace: howToPlace.short })}

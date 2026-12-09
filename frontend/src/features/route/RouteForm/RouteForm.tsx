@@ -264,8 +264,8 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
 }
 
 /**
- * 終点の行の距離のチップ。押すと、行の下に目盛りを開く。決めるかといくつにするかを1つの選択にし、目盛りを動かせば決め、
- * 目的地へ向かうときは「指定なし」を押せば決めない（周回はいつも長さを決めるので「指定なし」を出さない）。
+ * 終点の行の距離のチップ。押すと、行の下に目盛りを開く。決めるかといくつにするかを1つの選択にし、目的地へ向かうときは目盛りの
+ * 左端のコマを「指定なし」にする（周回はいつも長さを決めるので持たない）。
  */
 function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
   const t = useTranslations();
@@ -273,9 +273,8 @@ function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const lengthName = t(loop ? "route.routeForm.loopLength" : "route.routeForm.routeLength");
-  const value = distanceTargeted
-    ? t("route.routeForm.distanceValue", { distance: distanceInput })
-    : t("route.routeForm.noDistance");
+  const noDistance = t("route.routeForm.noDistance");
+  const value = distanceTargeted ? t("route.routeForm.distanceValue", { distance: distanceInput }) : noDistance;
   return (
     <>
       <Button
@@ -291,29 +290,29 @@ function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
         <span aria-hidden="true">{open ? "▴" : "▾"}</span>
       </Button>
       {open && (
-        <div id={panelId} className="order-last flex basis-full items-center gap-2 pb-2">
-          {!loop && (
-            <Button
-              className="flex-none"
-              aria-pressed={!distanceTargeted}
-              data-state={distanceTargeted ? "closed" : "open"}
-              onClick={() => setDistanceTargeted(false)}
-              usage={t("route.routeForm.noDistanceUsage")}
-            >
-              {t("route.routeForm.noDistance")}
-            </Button>
+        <div id={panelId} className="order-last flex basis-full pb-2">
+          {loop ? (
+            <Ruler
+              frames={DISTANCE_FRAMES}
+              index={Number(distanceInput) / DISTANCE_STEP_KM - 1}
+              onIndexChange={(i) => setDistanceInput(String((i + 1) * DISTANCE_STEP_KM))}
+              ariaLabel={lengthName}
+              className="min-w-0 flex-1 touch-pan-y"
+              usage={t("route.routeForm.distanceUsage")}
+            />
+          ) : (
+            <Ruler
+              frames={[{ label: noDistance, major: true, tickLabel: noDistance }, ...DISTANCE_FRAMES]}
+              index={distanceTargeted ? Number(distanceInput) / DISTANCE_STEP_KM : 0}
+              onIndexChange={(i) => {
+                if (i > 0) setDistanceInput(String(i * DISTANCE_STEP_KM));
+                setDistanceTargeted(i > 0);
+              }}
+              ariaLabel={lengthName}
+              className="min-w-0 flex-1 touch-pan-y"
+              usage={t("route.routeForm.distanceUsage")}
+            />
           )}
-          <Ruler
-            frames={DISTANCE_FRAMES}
-            index={Number(distanceInput) / DISTANCE_STEP_KM - 1}
-            onIndexChange={(i) => {
-              setDistanceInput(String((i + 1) * DISTANCE_STEP_KM));
-              setDistanceTargeted(true);
-            }}
-            ariaLabel={lengthName}
-            className="min-w-0 flex-1 touch-pan-y"
-            usage={t("route.routeForm.distanceUsage")}
-          />
         </div>
       )}
     </>

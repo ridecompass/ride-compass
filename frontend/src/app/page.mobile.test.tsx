@@ -63,12 +63,15 @@ describe("スマホの板", () => {
     // 候補が無い間は、候補へ戻る口を出さない。
     expect(within(settingsBoard()).queryByRole("button", { name: "‹ 候補へ戻る" })).toBeNull();
 
-    // 出発地が仮の地点のまま押すと、窓も出さず、出発地の行へ寄せ、置き方を言う。
+    // 出発地が仮の地点のまま押すと、窓も出さず、出発地の行へ寄せ、置き方を言う（閉じた板からなら小の段まで開く）。
+    pullGripDown();
+    expect(boardLevel(settingsBoard())).toBe("closed");
     await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.createRoute.name") }));
     expect(screen.queryByRole("dialog", { name: "ルートを作れませんでした" })).toBeNull();
     const originRow = within(settingsBoard()).getByRole("button", { name: "出発地 未設定" }).closest("li");
     expect(originRow).toHaveFocus();
     expect(originRow).toHaveAttribute("data-asked", "true");
+    expect(boardLevel(settingsBoard())).toBe("small");
 
     // ほかのタブは「詳しい条件」から開き、開いている間は地図で地点を扱わない。「基本」で条件へ戻る。
     expect(originMark().draggable).toBe(true);
@@ -105,30 +108,31 @@ describe("スマホの板", () => {
     expect(settingsBoard()).toBeInTheDocument();
   });
 
-  it("距離は終点の行のチップで目盛りを開いて選ぶ。周回は「指定なし」を出さず、目的地は「指定なし」から始め、目盛りを動かすと距離を決め、「指定なし」で外す。目的地が決まるまで「ルートを作る」を押せず、地図を押すと目的地が置かれる", async () => {
+  it("距離は終点の行のチップで目盛りを開いて選ぶ。周回の目盛りは「指定なし」を持たず、目的地は左端の「指定なし」から始め、目盛りを動かすと距離を決め、左端へ戻すと外す。目的地が決まるまで「ルートを作る」を押せず、地図を押すと目的地が置かれる", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const board = () => within(settingsBoard());
     const createRoute = () => board().getByRole("button", { name: translate("route.createRoute.name") });
-    const noDistance = () => board().queryByRole("button", { name: translate("route.routeForm.noDistance") });
+    const noDistance = translate("route.routeForm.noDistance");
     const chip = (lead: string) => board().getByRole("button", { name: new RegExp(`^${lead} `) });
     const loopLength = translate("route.routeForm.loopLength");
     const routeLength = translate("route.routeForm.routeLength");
 
     await user.click(chip("1周"));
-    expect(board().getByRole("slider", { name: loopLength })).toBeInTheDocument();
-    expect(noDistance()).toBeNull();
+    act(() => board().getByRole("slider", { name: loopLength }).focus());
+    await user.keyboard("{Home}");
+    expect(board().getByRole("slider", { name: loopLength })).not.toHaveAttribute("aria-valuetext", noDistance);
     expect(createRoute()).toBeEnabled();
 
     await user.click(board().getByRole("radio", { name: "目的地" }));
     expect(createRoute()).toBeDisabled();
-    expect(chip("距離")).toHaveAccessibleName(`距離 ${translate("route.routeForm.noDistance")}`);
+    expect(chip("距離")).toHaveAccessibleName(`距離 ${noDistance}`);
     await user.click(chip("距離"));
     act(() => board().getByRole("slider", { name: routeLength }).focus());
     await user.keyboard("{ArrowRight}");
     expect(chip("距離")).toHaveAccessibleName(/^距離 [0-9]+km$/);
-    await user.click(noDistance()!);
-    expect(chip("距離")).toHaveAccessibleName(`距離 ${translate("route.routeForm.noDistance")}`);
+    await user.keyboard("{Home}");
+    expect(chip("距離")).toHaveAccessibleName(`距離 ${noDistance}`);
 
     clickMap(ELSEWHERE);
     expect(createRoute()).toBeEnabled();

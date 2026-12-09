@@ -57,10 +57,13 @@ interface RouteOutcomeProps {
 }
 
 /** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの難所（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
- * 示す。値が無ければ値なしの色。 */
-function penaltyColor(route: RouteCandidate, catalog: CostAxisCatalog, ground: MapTheme): string {
-  if (catalog.lenses === null || route.penalty_seconds_per_km === null) return NO_DATA_LEGEND_BAND.color;
-  return bandAt(valueBands(costLensPaint(catalog.lenses.totalLens, ground)), route.penalty_seconds_per_km).color;
+ * 示す。値が無ければ値なしの色。段の表は候補ごとに作り直さず、1度作って候補ごとに引く。 */
+function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: RouteCandidate) => string {
+  const bands = catalog.lenses === null ? null : valueBands(costLensPaint(catalog.lenses.totalLens, ground));
+  return (route) =>
+    bands === null || route.penalty_seconds_per_km === null
+      ? NO_DATA_LEGEND_BAND.color
+      : bandAt(bands, route.penalty_seconds_per_km).color;
 }
 
 /**
@@ -112,6 +115,16 @@ export default function RouteOutcome({
   }
 
   const { entries, nameOf } = results;
+  const selectedValue = selectedRouteId ?? routes[0].id;
+  const selectedRoute = routes.find((route) => route.id === selectedValue);
+  // 閉じた板は、作っている間の進み方と、選んだ候補の「このルートで走る」だけ（編集中も編集面を出さない）。
+  if (closed)
+    return (
+      <>
+        {progress}
+        {selectedRoute && onRide && <RideRouteButton route={selectedRoute} onRide={onRide} />}
+      </>
+    );
   // 編集中は同じ場所が編集面になる（「ルート編集」という別の置き場を持たない）。元は1本に固定で、相手を
   // 選び直しても変わらない。
   if (splice.panel) {
@@ -147,9 +160,7 @@ export default function RouteOutcome({
   // 推定の注意・道のりのグラフ・元との違いの順で、狭い高さでも候補の切り替えと所要・難所が先に見える。
   // 道のりのグラフの横軸の右端。候補どうしで同じ物差しにし、面積（負荷）を見比べられるようにする。
   const longestDistanceKm = Math.max(0, ...routes.map((route) => route.distance_km));
-  const selectedValue = selectedRouteId ?? routes[0].id;
-  const selectedRoute = routes.find((route) => route.id === selectedValue);
-  if (closed) return selectedRoute && onRide ? <RideRouteButton route={selectedRoute} onRide={onRide} /> : null;
+  const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,
@@ -188,7 +199,7 @@ export default function RouteOutcome({
                   }}
                   // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
                   action={selected && onRide && <RideRouteButton route={route} onRide={onRide} />}
-                  bandColor={penaltyColor(route, costCatalog, mapTheme)}
+                  bandColor={penaltyColor(route)}
                 >
                   <span className={cn(typeRole.caption, tone.accent, "inline-flex items-center gap-0.5")}>
                     {mark && (
