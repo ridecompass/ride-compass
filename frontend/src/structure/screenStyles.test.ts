@@ -34,7 +34,7 @@ const STYLE = new RegExp(
       String.raw`leading-(?:none|tight|snug|normal|relaxed|loose|\d+|\[[^\]]+\])`,
       String.raw`rounded(?:-(?:none|sm|md|lg|xl|2xl|3xl|full|[trblse]{1,2}(?:-[a-z0-9]+)?|\[[^\]]+\]))?`,
       String.raw`shadow(?:-(?:none|sm|md|lg|xl|2xl|inner|float|\[[^\]]+\]))?`,
-      String.raw`(?:w|h|size|min-w|min-h|max-w|max-h|basis|align)-\[-?[\d.]+(?:px|rem|em|vh|vw|svh|dvh|lvh)\]`,
+      String.raw`(?:w|h|size|min-w|min-h|max-w|max-h|basis|align)-\[-?[\d.]+(?:px|rem|em|ch|vh|vw|svh|dvh|lvh|svw|dvw|lvw)\]`,
     ].join("|") +
     String.raw`)(?![\w-])`,
   "g",
@@ -69,7 +69,7 @@ describe("画面の層の見た目", () => {
     it("画面の層の色・太さ・行の高さ・角・影・長さを直に書いた大きさを前置きごと拾い、並べ方・部品の層・テスト・文字列の外は拾わない", () => {
       root = writeTree({
         "features/a/A.tsx": `export const A = () => <p className="flex gap-2 w-[min(3rem,50%)] max-w-45 h-[44px] text-muted hover:bg-black/40 bg-surface-2/75 inset-ring-accent text-sm border-2 font-semibold leading-none rounded-full shadow-float data-[on=true]:border-[#444]" style={{ color }} />;`,
-        "app/b.ts": "export const b = `rounded-sm text-white md:max-h-[70vh]`;",
+        "app/b.ts": "export const b = `rounded-sm text-white md:max-h-[70vh] w-[30ch] max-w-[90dvw]`;",
         "components/ui/C.tsx": 'export const c = "text-muted rounded-sm";',
         "features/a/A.test.tsx": 'const d = "font-bold";',
       });
@@ -86,7 +86,7 @@ describe("画面の層の見た目", () => {
           "shadow-float",
           "data-[on=true]:border-[#444]",
         ],
-        "app/b.ts": ["rounded-sm", "text-white", "md:max-h-[70vh]"],
+        "app/b.ts": ["rounded-sm", "text-white", "md:max-h-[70vh]", "w-[30ch]", "max-w-[90dvw]"],
       });
     });
   });
