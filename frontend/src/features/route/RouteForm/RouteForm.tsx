@@ -117,11 +117,11 @@ export default function RouteForm({
                 usage={t("route.routeForm.shapeUsage")}
               >
                 <ToggleGroupItem value="loop" className={ROUTE_SHAPE_ITEM_CLASS}>
-                  <LoopRouteIcon size={14} />
+                  <LoopRouteIcon />
                   {ROUTE_SHAPE_NAMES.loop}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="destination" className={ROUTE_SHAPE_ITEM_CLASS}>
-                  <GoalFlagIcon size={14} />
+                  <GoalFlagIcon />
                   {ROUTE_SHAPE_NAMES.destination}
                 </ToggleGroupItem>
               </ToggleGroup>
@@ -132,7 +132,7 @@ export default function RouteForm({
                 onClick={() => setDistanceTargeted(!distanceTargeted)}
                 usage={t("route.routeForm.targetDistanceUsage")}
               >
-                <RulerIcon size={16} />
+                <RulerIcon />
                 {t("route.routeForm.targetDistance")}
               </Toggle>
             </div>

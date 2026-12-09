@@ -102,7 +102,7 @@ export default function BackendLogsPanel() {
               まとめてクリップボードへコピーするボタンを用意する。 */}
           <div className="flex justify-end">
             <Button usage={null} variant="secondary" onClick={() => copy(lines.join("\n"))}>
-              <CopyIcon size={14} />
+              <CopyIcon />
               {copied ? t("copied") : t("copy")}
             </Button>
           </div>

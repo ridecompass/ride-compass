@@ -5,6 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { createContext, useContext } from "react";
 import { cn } from "@/lib/cn";
 import { typeRole } from "@/components/ui/Text/Text";
+import { pressable } from "@/components/ui/Button/Button";
 
 // 並んだ選択肢から1つを選ぶ。選択状態（role="radio"・aria-checked・data-state）と矢印キーでの
 // 移動はRadix ToggleGroupが持つ。
@@ -23,23 +24,20 @@ const groupVariants = cva("inline-flex", {
   defaultVariants: { variant: "segmented" },
 });
 
-const itemVariants = cva(
-  "inline-flex min-h-11 min-w-11 cursor-pointer items-center border-0 transition-colors disabled:cursor-default disabled:opacity-50",
-  {
-    variants: {
-      variant: {
-        segmented: cn(
-          typeRole.body,
-          "justify-center bg-transparent px-3 text-center text-[var(--foreground)] data-[state=on]:bg-[var(--color-accent)] data-[state=on]:text-white",
-        ),
-        chips:
-          "gap-1 whitespace-nowrap rounded-sm border border-[var(--color-border)] bg-transparent px-3 text-inherit hover:bg-[var(--color-surface-hover)] data-[state=on]:border-[var(--color-accent)] data-[state=on]:bg-[var(--color-accent-soft)] data-[state=on]:font-semibold",
-        scale: "relative justify-center bg-transparent p-0",
-      },
+const itemVariants = cva(cn(pressable, "border-0 disabled:opacity-50"), {
+  variants: {
+    variant: {
+      segmented: cn(
+        typeRole.body,
+        "justify-center bg-transparent px-3 text-center text-[var(--foreground)] data-[state=on]:bg-[var(--color-accent)] data-[state=on]:text-white",
+      ),
+      chips:
+        "gap-1 whitespace-nowrap rounded-sm border border-[var(--color-border)] bg-transparent px-3 text-inherit hover:bg-[var(--color-surface-hover)] data-[state=on]:border-[var(--color-accent)] data-[state=on]:bg-[var(--color-accent-soft)] data-[state=on]:font-semibold",
+      scale: "relative justify-center bg-transparent p-0 [&_svg]:size-auto",
     },
-    defaultVariants: { variant: "segmented" },
   },
-);
+  defaultVariants: { variant: "segmented" },
+});
 
 type Variant = NonNullable<VariantProps<typeof groupVariants>["variant"]>;
 const VariantContext = createContext<Variant>("segmented");

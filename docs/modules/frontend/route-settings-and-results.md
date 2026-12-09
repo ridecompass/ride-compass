@@ -12,7 +12,6 @@
 | `features/route/RouteForm/RouteForm.tsx` | 「基本」タブの中身: 上から、周回か目的地かの2択（アイコンの下に文字を置く縦並びで、行の高さを変えずに幅を詰め、空いた幅をルーラーへ回す）と距離の目標（「距離を決める」の入り切り・ルーラー・値・(i)）の1行・地点の一覧（`RouteForm/PointList.tsx`）。スマホの板では`mobile`を受けて別の並び（`features/route/RouteForm/RouteForm.tsx: MobileGenerateTab`。下記「スマホの条件の顔」）で描く。「ルート設定」区分の各タブの中身を`Tabs.Content`として並べ（タブ列と選択状態は外、下記参照）、「保存」タブでは「地点」「設定」の切り替えの右に「いまの設定を保存」を置く |
 | `features/route/RouteSettingsPanel/LevelScale.tsx` | 段を1本の目盛りの上の点から選び、選んでいる段の名前を右に小さく出す行の選び手（道路タブの行と難所タブの行）。選んだ段は段の色の丸（色の無い段は目立たない色）、選んでいない段は目盛りの線（色の無い段は長い線）か、数えない段は「–」の印 |
 | `lib/costPreference.ts` | 利用者の費用の好み（つまみと倍率と無効の軸）そのものの決まり: 標準・軸を数えるか・軸の倍率の引き方・地図のレンズの要求へ載せる書き方（ルートと地図の両方が読む） |
-| `features/route/RouteForm/SettingsTabsList.tsx` | 「ルート設定」のタブ列（基本・難所・道路・保存）。道路のタブの名前は、地図の道路のまとまりの名前（`lib/mapDisplay/overlayGroups.ts: MAP_OVERLAY_GROUP_LABELS`の`road`）。PC は候補数・「ルート生成」と1行に並べ（`features/route/RouteForm/SettingsHeaderRow.tsx: SettingsHeaderRow`）、スマホの板は詳しい条件の見出しに候補数と並べる。選ぶ状態は囲む`Tabs.Root`から読む |
 | `features/route/RouteForm/RouteSettingsForm.tsx` | `RouteForm`へ、難所・道路・保存のタブの中身（保存のタブは条件を保存するボタンと保存した条件の一覧）を、生成の条件と保存した条件から組んで渡す |
 | `features/route/GenerateRouteActions/CreateRouteButton.tsx` | スマホの条件の顔の主役「ルートを作る」。今の条件で作れない間（`features/route/RouteForm/useRouteFormSubmit.ts: blocked`）は押せなくし、理由をボタンの下の一行に出して読み上げの説明に結ぶ（ボタンの文字は変えない）。作っている間は文字を進み方に替え、条件を変えた印は角に重ねる |
 | `features/route/GenerateRouteActions/GenerateRouteActions.tsx` | PC の「ルート設定」の見出し行の右端: 候補数の選び手（`features/route/GenerateRouteActions/GenerateRouteActions.tsx: RouteCountPicker`。「8件▾」。押すと件数を並べた小窓を開き、選ぶと閉じる。スマホの板の詳しい条件の見出しも使う）・「ルート生成」のボタン（アイコンを添えた文字のボタン。作っている間は文字を進み方に替える）。見出しの下のタブと同じ行に置き、入らない幅では操作を次の段の右へ下げる。候補を作ったあとに条件を変えると、「ルート生成」の右上の角に印を重ね（行の幅を取らない）、その意味をボタンの読み上げの名前と使い方の文に足す。印そのものは押せない |
@@ -362,7 +361,7 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 （「基本」タブの地点の小窓の開き閉じと、「保存」タブの名前の下書きがローカルstateを持つため、タブ切替のたびに
 アンマウントすると失われる。ルート結果のタブと同じ方式。`features/route/RouteForm/RouteForm.tsx: KeptTabContent`）。
 「ルート生成」ボタンも同じ1行の**右端**に置く（デスクトップは「ルート設定」の見出しの下の、畳んでも出したままの行〔`Disclosure`の
-`subheader`〕に`SettingsHeaderRow`を渡す。スマホの板は下の「スマホの条件の顔」）。中身を切り替えるタブと、押して生成を走らせるボタンは
+`subheader`〕に、タブ列と生成の操作を`components/ui/SplitRow/SplitRow.tsx`で組んで渡す。スマホの板は下の「スマホの条件の顔」）。中身を切り替えるタブと、押して生成を走らせるボタンは
 役割が違うため、行の中でも離し、タブは帯の上の札・ボタンは塗りと見た目でも分ける（「ルート結果」見出し行の
 `RouteOutcomeHeaderActions.tsx`と
 同じ場所）にあり、どのタブを見ていても押せる（`features/route/GenerateRouteActions/GenerateRouteActions.tsx: GenerateRouteActions`）。検証エラーは本文でもボタンの隣でもなく

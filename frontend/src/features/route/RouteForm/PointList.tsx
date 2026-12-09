@@ -300,7 +300,7 @@ export default function PointList({
                   onClick={onOriginReset}
                   usage={t("route.pointList.resetOriginUsage")}
                 >
-                  <LocateIcon size={18} />
+                  <LocateIcon />
                 </Button>
               ) : (
                 <Button
@@ -330,7 +330,7 @@ export default function PointList({
                 onPointerCancel={drag.cancel}
                 usage={t("route.pointList.moveUsage")}
               >
-                <ReorderHandleIcon size={18} />
+                <ReorderHandleIcon />
               </Button>
             </PointRow>
           );

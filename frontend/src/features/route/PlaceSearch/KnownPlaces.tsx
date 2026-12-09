@@ -49,7 +49,7 @@ export function PlaceRow({ place, icon: Icon, usage, onChoose, action }: PlaceRo
         onClick={() => onChoose(place)}
         usage={usage}
       >
-        <Icon size={14} />
+        <Icon />
         <PlaceName place={place} />
       </Button>
       <Button
@@ -102,7 +102,7 @@ export default function KnownPlaces({ label, icon, places, usage, onChoose, forg
               name: forget.name(place),
               label: forget.label,
               usage: forget.usage,
-              icon: <DeleteSavedIcon size={16} />,
+              icon: <DeleteSavedIcon />,
               onClick: () => forget.onForget(place),
             }}
           />

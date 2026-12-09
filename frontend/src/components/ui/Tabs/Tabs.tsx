@@ -5,6 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { createContext, forwardRef, useContext } from "react";
 import { cn } from "@/lib/cn";
 import { typeRole } from "@/components/ui/Text/Text";
+import { pressable } from "@/components/ui/Button/Button";
 
 // タブ。選択状態・矢印キーでの移動・パネルの出し分けはRadix Tabsが持つ。Root・Contentは
 // 見た目を持たないのでRadixのものをそのまま使い、見た目を持つ列とタブだけをここに置く。
@@ -39,7 +40,8 @@ const listVariants = cva("flex", {
 const triggerVariants = cva(
   cn(
     typeRole.body,
-    "flex min-h-11 cursor-pointer items-center whitespace-nowrap border-0 bg-transparent font-bold text-[var(--color-muted)] transition-colors data-[state=active]:text-[var(--color-accent-text)] disabled:cursor-not-allowed disabled:text-[var(--color-border)]",
+    pressable,
+    "border-0 bg-transparent font-bold text-[var(--color-muted)] data-[state=active]:text-[var(--color-accent-text)] disabled:text-[var(--color-border)]",
   ),
   {
     variants: {

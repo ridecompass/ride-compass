@@ -68,7 +68,7 @@ export default function WeatherPanel({ amedas, error, today, todayError, mapBear
               aria-label={t("failedLabel", { mark })}
               usage={t("failedMarkUsage")}
             >
-              <NotFetchedIcon size={18} />
+              <NotFetchedIcon />
               {mark}
             </Button>
           </PopoverTrigger>

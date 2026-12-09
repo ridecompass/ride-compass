@@ -150,7 +150,7 @@ export default function PointSearch({
             inputRef.current?.blur();
           }}
         >
-          <SearchPlaceIcon size={16} />
+          <SearchPlaceIcon />
           <input
             ref={inputRef}
             type="search"
@@ -192,13 +192,13 @@ export default function PointSearch({
               }}
               usage={t("hereUsage", { title })}
             >
-              <LocateIcon size={14} />
+              <LocateIcon />
               {tCommon("here")}
             </Button>
           )}
           {placing && !savedOnly && (
             <Button onClick={onClose} usage={t("onMapUsage", { placeOnMap: placeOnMapUsage(title) })}>
-              <SelectedSpotIcon size={14} />
+              <SelectedSpotIcon />
               {t("onMap")}
             </Button>
           )}
@@ -209,7 +209,7 @@ export default function PointSearch({
               onClick={() => (placedSaved !== null ? savedPlaces.remove(placedSaved) : savedPlaces.save(placed))}
               usage={t("savePlacedUsage", { title })}
             >
-              {placedSaved !== null ? <SavedPlaceIcon size={14} /> : <SavePlaceIcon size={14} />}
+              {placedSaved !== null ? <SavedPlaceIcon /> : <SavePlaceIcon />}
               <span className="max-w-[12em] truncate">{placed.name}</span>
             </Button>
           )}
@@ -300,7 +300,7 @@ function Candidates({
               name: saved !== null ? t("unsave", { name: saved.name }) : t("save", { name: candidate.name }),
               label: saved !== null ? t("unsaveLabel") : t("saveLabel"),
               usage: t("saveCandidateUsage"),
-              icon: saved !== null ? <SavedPlaceIcon size={16} /> : <SavePlaceIcon size={16} />,
+              icon: saved !== null ? <SavedPlaceIcon /> : <SavePlaceIcon />,
               pressed: saved !== null,
               onClick: () => (saved !== null ? savedPlaces.remove(saved) : savedPlaces.save(candidate)),
             }}

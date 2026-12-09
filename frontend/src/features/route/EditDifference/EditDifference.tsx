@@ -6,6 +6,7 @@ import { Fragment, useMemo } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { ShowOriginIcon } from "@/components/ui/icons/lucideIcons";
+import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { DELTA_TONE_CLASS, deltaTone, editDifference, formatDelta } from "@/features/route/routeEditDiff";
 import { cn } from "@/lib/cn";
@@ -35,13 +36,17 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
       className={cn(cardVariants({ variant: "muted" }), typeRole.body, "flex flex-col gap-1")}
       aria-label={t("title")}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <h3 className={cn(textVariants({ variant: "heading" }), "font-semibold whitespace-nowrap")}>{t("title")}</h3>
-        <Button onClick={onShowOrigin} usage={t("showOriginUsage")}>
-          <ShowOriginIcon />
-          {t("showOrigin")}
-        </Button>
-      </div>
+      <SplitRow
+        start={
+          <h3 className={cn(textVariants({ variant: "heading" }), "font-semibold whitespace-nowrap")}>{t("title")}</h3>
+        }
+        end={
+          <Button onClick={onShowOrigin} usage={t("showOriginUsage")}>
+            <ShowOriginIcon />
+            {t("showOrigin")}
+          </Button>
+        }
+      />
       <p className={cn(textVariants({ variant: "hint" }), "m-0")}>
         {/* 狭い幅では「から」の前で折り返す（数と単位の間で切れると読めない）。 */}
         <span className="whitespace-nowrap">

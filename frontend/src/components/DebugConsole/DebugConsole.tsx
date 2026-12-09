@@ -81,7 +81,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
             disabled={visibleEntries.length === 0}
             aria-label={copied ? "表示中のログをコピーしました" : "表示中のログをコピー"}
           >
-            <CopyIcon size={14} />
+            <CopyIcon />
           </Button>
           <Button usage="これまでのログをすべて消します。" onClick={clearDebugLog}>
             クリア

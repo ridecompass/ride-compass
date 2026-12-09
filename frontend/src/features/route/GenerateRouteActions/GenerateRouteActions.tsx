@@ -107,7 +107,7 @@ export default function GenerateRouteActions({ generation, routeCount }: Generat
           />
         )}
         {/* 押したことが分かるよう、作っている間は形を回る輪に、文字を進み方に替える（結果は別の画面に出るので、押した所で知らせる）。 */}
-        {generation.running ? <Spinner size={18} /> : <GenerateRoutesIcon size={18} />}
+        {generation.running ? <Spinner size={18} /> : <GenerateRoutesIcon />}
         {label}
       </Button>
     </div>

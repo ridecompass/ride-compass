@@ -78,7 +78,7 @@ function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure
           aria-label={t("conditions.warning.notFetchedLabel", { mark: t("conditions.warning.notFetchedMark"), labels })}
           usage={t("conditions.warning.notFetchedUsage")}
         >
-          <NotFetchedIcon size={18} />
+          <NotFetchedIcon />
           {t("conditions.warning.notFetchedMark")}
         </Button>
       </PopoverTrigger>
@@ -123,7 +123,7 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
         <Button variant="ghost" aria-label={t("summaryLabel", { summary: summaryLabel })} usage={t("summaryUsage")}>
           {/* 段階の色はアイコンだけに付ける（明るい段階の色の文字は地の上で読めない）。 */}
           <span className="inline-flex" style={{ color: top.color }}>
-            <WarningTriangleIcon size={18} />
+            <WarningTriangleIcon />
           </span>
           {summaryLabel}
         </Button>

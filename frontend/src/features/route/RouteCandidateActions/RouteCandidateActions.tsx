@@ -36,7 +36,7 @@ export default function RouteCandidateActions({
     <>
       {onRide && (
         <Button variant="primary" onClick={() => onRide(route.id)} usage={t("rideUsage")}>
-          <RideModeIcon size={18} />
+          <RideModeIcon />
           {t("ride")}
         </Button>
       )}
@@ -51,7 +51,7 @@ export default function RouteCandidateActions({
             }}
             usage={t("spliceUsage")}
           >
-            <RouteSpliceIcon size={18} />
+            <RouteSpliceIcon />
             {t("splice")}
           </MoreMenuItem>
         )}
@@ -59,7 +59,7 @@ export default function RouteCandidateActions({
           onSelect={() => downloadGpx(route)}
           usage={t("gpxUsage", { maxPoints: String(MAX_GPX_TRACK_POINTS) })}
         >
-          <DownloadIcon size={18} />
+          <DownloadIcon />
           {t("gpx")}
         </MoreMenuItem>
         {children}

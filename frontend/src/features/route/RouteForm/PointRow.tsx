@@ -100,7 +100,7 @@ export default function PointRow({
             onClick={onPlaceOnMap}
             usage={t("route.pointRow.placeOnMapUsage", { title, howTo: placeOnMapUsage(title) })}
           >
-            <SelectedSpotIcon size={18} />
+            <SelectedSpotIcon />
             {t("route.pointRow.placeOnMapLabel")}
           </Button>
         )}
@@ -119,7 +119,7 @@ export default function PointRow({
                 })
           }
         >
-          <SavedPlaceIcon size={18} />
+          <SavedPlaceIcon />
           {t("route.search.findSavedLabel")}
         </Button>
         {children}

@@ -4,12 +4,10 @@ import type { ComponentProps, ReactNode } from "react";
 import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure";
 import { Button } from "@/components/ui/Button/Button";
-import { SheetHeaderRow } from "@/components/ui/SheetHeaderRow/SheetHeaderRow";
+import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
-import type GenerateRouteActions from "@/features/route/GenerateRouteActions/GenerateRouteActions";
-import { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
+import GenerateRouteActions, { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
-import SettingsHeaderRow from "@/features/route/RouteForm/SettingsHeaderRow";
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
 import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
@@ -87,7 +85,13 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
                 title="ルート設定"
                 active={panels.activePanel === "routeSettings"}
                 trailing={sidebarToggle}
-                subheader={<SettingsHeaderRow generation={route.generation} routeCount={props.routeCount} />}
+                subheader={
+                  <SplitRow
+                    className="flex-1"
+                    start={<SettingsTabsList />}
+                    end={<GenerateRouteActions generation={route.generation} routeCount={props.routeCount} />}
+                  />
+                }
                 open={panels.generateOpen}
                 onOpenChange={panels.setGenerateOpen}
                 usage="押すと開いたり畳んだりします。ルートを作る条件をここで決め、下の「生成」で作ります。"
@@ -129,17 +133,14 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   if (panels.mobileFace === "routeSettings") {
     const backToOutcome = route.results.routes.length > 0 && (
-      <SheetHeaderRow
-        start={
-          <Button
-            usage="作った候補の一覧へ戻ります。"
-            variant="ghost"
-            onClick={() => panels.setMobileFace("routeOutcome")}
-          >
-            ‹ 候補へ戻る
-          </Button>
-        }
-      />
+      <Button
+        usage="作った候補の一覧へ戻ります。"
+        variant="ghost"
+        className="self-start"
+        onClick={() => panels.setMobileFace("routeOutcome")}
+      >
+        ‹ 候補へ戻る
+      </Button>
     );
     // 条件の顔（基本のタブ）は「ルートを作る」を本文の下に貼り付けるので、見出しには戻る口だけを置く。ほかのタブは「詳しい条件」から開く。
     const header =
@@ -148,10 +149,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       ) : (
         <>
           {backToOutcome}
-          <div className="flex min-w-0 items-center justify-between gap-1">
-            <SettingsTabsList />
-            <RouteCountPicker routeCount={props.routeCount} />
-          </div>
+          <SplitRow start={<SettingsTabsList />} end={<RouteCountPicker routeCount={props.routeCount} />} />
         </>
       );
     return (
@@ -168,7 +166,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       {...sheetProps}
       title="ルート結果"
       header={
-        <SheetHeaderRow
+        <SplitRow
           start={
             <Button
               usage="ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。"

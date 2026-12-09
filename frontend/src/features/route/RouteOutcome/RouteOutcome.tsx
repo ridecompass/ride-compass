@@ -219,7 +219,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                         title={t("figures.burden")}
                         className="inline-flex text-[var(--color-muted)]"
                       >
-                        <BurdenIcon size={11} />
+                        <BurdenIcon />
                       </span>
                       <span className="sr-only">{t("figures.burden")}</span>
                       {formatPenaltyMinutes(route.penalty.total_seconds)}
