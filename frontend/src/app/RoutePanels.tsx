@@ -6,7 +6,6 @@ import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure"
 import { Button } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
-import { cn } from "@/lib/cn";
 import type { MapTheme } from "@/lib/mapTheme";
 import GenerateRouteActions, { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
@@ -16,7 +15,6 @@ import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcom
 import PreviousCandidatesBar from "@/features/route/RouteOutcome/PreviousCandidatesBar";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
-import { suggestedConditionName } from "@/features/route/savedConditions";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
 
 interface RoutePanelsProps {
@@ -177,9 +175,6 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   const outcome = outcomeParts(props);
-  // 並んでいる候補を作った条件の要約（周回か目的地か・距離・経由地）。「条件を変える」に添え、何を変えるのかを見せる。
-  const generated = route.generation.generated;
-  const usedSummary = generated === null ? null : suggestedConditionName(generated.snapshot);
   return (
     <BottomSheet
       {...sheetProps}
@@ -197,7 +192,6 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
                 onClick={() => panels.setMobileFace("routeSettings")}
               >
                 条件を変える
-                {usedSummary !== null && <span className={cn("text-caption", "text-muted")}>{usedSummary}</span>}
               </Button>
             }
             end={outcome.actions}
