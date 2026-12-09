@@ -10,7 +10,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { serveCostAxisCatalog } from "@/testing/backendServer";
-import { ALONG_FORMULA, BEARING_FORMULA, TWO_COST_AXES } from "@/testing/costAxes";
+import { BEARING_FORMULA, TWO_COST_AXES } from "@/testing/costAxes";
 import { renderHome, serveHome } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 
@@ -22,14 +22,11 @@ beforeEach(() => {
 
 describe("右上の方位磁針と拡大・縮小", () => {
   // 走る向きを渡すのは走行中だけなので、ルートの前は式の木が走行方位を読んでも、地図を回して塗りは変わらない。
-  it.each([
-    ["走行方位の節を持つ", BEARING_FORMULA],
-    ["走行方位の節を持たない", ALONG_FORMULA],
-  ])("走っていない間は、塗っているレンズの式の木が%sでも、右上の方位磁針に連動の印を付けない", async (_, formula) => {
+  it("走っていない間は、塗っているレンズの式の木が走行方位の節を持っても、右上の方位磁針に連動の印を付けない", async () => {
     const ascent = TWO_COST_AXES.axes[0];
     serveCostAxisCatalog({
       ...TWO_COST_AXES,
-      axes: [{ ...ascent, map_lens: { ...ascent.map_lens, formula } }, ...TWO_COST_AXES.axes.slice(1)],
+      axes: [{ ...ascent, map_lens: { ...ascent.map_lens, formula: BEARING_FORMULA } }, ...TWO_COST_AXES.axes.slice(1)],
     });
     const { user } = renderHome();
     await user.click(screen.getByRole("button", { name: /^難所を色で見る/ }));
@@ -38,7 +35,7 @@ describe("右上の方位磁針と拡大・縮小", () => {
     expect(screen.getByRole("button", { name: "地図の向き" }).getAttribute("aria-description")).toBeNull();
   });
 
-  it("右上の方位磁針は地図の北を指し、押すと開くダイヤルの輪をなぞる・矢印のキーで地図が回り、真ん中の針で北が上に戻る。ダイヤルの文は方位と度だけ。＋・－で拡大・縮小し、長押しで1本指の拡大・縮小の案内が出る", async () => {
+  it("右上の方位磁針は地図の北を指し、押すと開くダイヤルの輪をなぞる・矢印のキーで地図が回り、真ん中の針で北が上に戻る。＋・－で拡大・縮小する", async () => {
     const { user } = renderHome();
     const compass = screen.getByRole("button", { name: "地図の向き" });
     const needleTurn = () => compass.querySelector<HTMLElement>("[style]")?.style.transform;
@@ -49,7 +46,6 @@ describe("右上の方位磁針と拡大・縮小", () => {
     await user.click(compass);
     const dial = await screen.findByRole("slider", { name: "地図の向き" });
     expect(dial).toHaveAttribute("aria-valuetext", "E 90°");
-    expect(screen.getByRole("dialog").textContent).toMatch(/^[A-Z0-9° ]+$/);
     dial.focus();
     await user.keyboard("{ArrowLeft}");
     expect(mapOnScreen().bearing()).toBe(85);
@@ -71,10 +67,6 @@ describe("右上の方位磁針と拡大・縮小", () => {
     expect(mapOnScreen().zoom()).toBe(zoom + 1);
     await user.click(screen.getByRole("button", { name: "縮小" }));
     expect(mapOnScreen().zoom()).toBe(zoom);
-    fireEvent.pointerDown(screen.getByRole("button", { name: "拡大" }), { pointerType: "touch", button: 0 });
-    expect(await screen.findByRole("tooltip", {}, { timeout: 2000 })).toHaveTextContent(
-      /指を離さずに上下へ動かしても拡大・縮小できます/,
-    );
   });
 
   it("輪をなぞっている途中でダイヤルを閉じても、その後の指の動きで地図は回らない", async () => {

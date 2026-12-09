@@ -58,7 +58,6 @@ export default function SavedPlacesPanel({ places, waypointsFull, loop, onRecall
                 usage={t("savedPlaces.placeUsage")}
                 key={role}
                 variant="menu"
-                size="sm"
                 disabled={disabled}
                 onClick={() => {
                   setRecalling(null);

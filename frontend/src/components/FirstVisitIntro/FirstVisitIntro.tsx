@@ -82,13 +82,7 @@ export default function FirstVisitIntro({ shown, onClose, originLocateFailed }: 
           の「使い方を見る」
         </li>
       </ol>
-      <Button
-        usage="案内を閉じて、地図を使い始めます。"
-        variant="primary"
-        size="sm"
-        className="self-end"
-        onClick={onClose}
-      >
+      <Button usage="案内を閉じて、地図を使い始めます。" variant="primary" className="self-end" onClick={onClose}>
         はじめる
       </Button>
     </section>

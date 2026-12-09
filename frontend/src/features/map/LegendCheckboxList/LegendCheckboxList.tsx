@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
 
 import LegendRow from "./LegendRow";
+import { typeRole } from "@/components/ui/Text/Text";
 
 interface LegendCheckboxListProps {
   legend: readonly LegendEntry[];
@@ -31,7 +32,8 @@ function legendSwatchStyle(entry: LegendEntry): CSSProperties {
   return { background, width: entry.diameterPx, height: entry.diameterPx };
 }
 
-/** 凡例をチェックボックスの縦の一覧として描く。行の中身はチェックボックス+見本+ラベルと、行の説明の（i）（`LegendRow`）。 */
+/** 凡例をチェックボックスの縦の一覧として描く。行の中身はチェックボックス+見本+ラベルと、行の説明の（i）（`LegendRow`）。
+ * ラベルは句が行より長いときだけ句の中でも折る（狭い凡例の箱から横にはみ出さない）。 */
 export default function LegendCheckboxList({
   legend,
   hiddenKeys,
@@ -50,15 +52,13 @@ export default function LegendCheckboxList({
             onCheckedChange={() => onSetHidden(hiddenAfterToggleAll(legend, hiddenKeys))}
             aria-label={heading ? `${heading}をまとめて表示/非表示` : "凡例の全段階をまとめて表示/非表示"}
           />
-          <span className="text-[length:var(--font-size-xs)] font-bold text-[var(--color-neutral)]">
-            {heading || "凡例"}
-          </span>
+          <span className={cn(typeRole.caption, "font-bold text-[var(--color-neutral)]")}>{heading || "凡例"}</span>
         </label>
       )}
       <div className="m-0 flex list-none flex-col gap-0.5 p-0">
         {legend.map((entry) => (
           <LegendRow key={entry.key} entry={entry} className={entry.isFallback ? rowFallbackClassName : undefined}>
-            <label className="flex items-center gap-1.5 text-[length:var(--font-size-sm)]">
+            <label className={cn(typeRole.body, "flex items-center gap-1.5 wrap-anywhere")}>
               <Checkbox
                 checked={!hiddenKeys.includes(entry.key)}
                 onCheckedChange={() => onToggle(entry.key)}

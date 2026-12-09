@@ -2,6 +2,7 @@
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
+import { typeRole } from "@/components/ui/Text/Text";
 
 /** 目盛りの段。`color`の無い段は長い目盛りで、選ぶと目立たない色の丸になる（標準の段）。`off`の段は目盛りの代わりに「–」の印を出す
  * （数えない段）。 */
@@ -42,10 +43,7 @@ export default function LevelScale<K extends string>({ levels, value, onChange, 
                 style={{ background: option.color ?? "var(--color-muted)" }}
               />
             ) : option.off ? (
-              <span
-                aria-hidden="true"
-                className="text-[length:var(--font-size-xs)] leading-none text-[var(--color-muted)]"
-              >
+              <span aria-hidden="true" className={cn(typeRole.caption, "leading-none text-[var(--color-muted)]")}>
                 –
               </span>
             ) : (
@@ -58,7 +56,7 @@ export default function LevelScale<K extends string>({ levels, value, onChange, 
         ))}
       </ToggleGroup>
       {/* 選んでいる段の名前。色はつまみが持つ（薄い色の文字は明るい画面で読めない）。 */}
-      <span className="w-9 text-right text-[length:var(--font-size-xs)] tabular-nums">
+      <span className={cn(typeRole.caption, "w-9 text-right tabular-nums")}>
         {levels.find(({ key }) => key === value)?.label}
       </span>
     </span>

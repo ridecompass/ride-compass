@@ -61,7 +61,6 @@ export default function HeaderMenu({
       <PopoverTrigger asChild ref={trigger}>
         <Button
           variant="ghost"
-          size="sm"
           aria-label="メニュー"
           className="shrink-0"
           usage="使い方の説明・地図の描き直しなどを開きます。"
@@ -88,7 +87,6 @@ export default function HeaderMenu({
         {/* メニューを閉じてから入る（開いたままだと、次に押す部品の上にメニューが残る）。 */}
         <Button
           variant="menu"
-          size="sm"
           usage="押した所の使い方を表示するモードに切り替えます。"
           onClick={() => {
             afterClose.current = true;
@@ -100,7 +98,6 @@ export default function HeaderMenu({
         </Button>
         <Button
           variant="menu"
-          size="sm"
           usage="初めて開いたときに出る、使い始めの案内をもう一度出します。"
           onClick={() => {
             onShowIntro();
@@ -112,23 +109,19 @@ export default function HeaderMenu({
         </Button>
         <Link
           href="/ride-log"
-          className={buttonVariants({ variant: "menu", size: "sm" })}
+          className={buttonVariants({ variant: "menu" })}
           data-usage="Google でログインして残した自分の走りを一覧と地図で見返して消し、アカウントを扱うページを開きます。"
         >
           <RideLogIcon size={15} />
           走行ログとアカウント
         </Link>
-        <Link
-          href="/terms"
-          className={buttonVariants({ variant: "menu", size: "sm" })}
-          data-usage="利用規約のページを開きます。"
-        >
+        <Link href="/terms" className={buttonVariants({ variant: "menu" })} data-usage="利用規約のページを開きます。">
           <TermsIcon size={15} />
           利用規約
         </Link>
         <Link
           href="/privacy"
-          className={buttonVariants({ variant: "menu", size: "sm" })}
+          className={buttonVariants({ variant: "menu" })}
           data-usage="プライバシーポリシーのページを開きます。"
         >
           <PrivacyIcon size={15} />
@@ -138,7 +131,6 @@ export default function HeaderMenu({
           // 写したことはメニューの中の名前で見せるので、押しても閉じない。
           <Button
             variant="menu"
-            size="sm"
             usage="直近の走行の記録[電池・位置・地図の描き直しの回数などを1分ごとに集計したもの]を、クリップボードにコピーします。"
             onClick={() => copy(formatRideMetrics(rideMetrics))}
           >
@@ -162,7 +154,6 @@ export default function HeaderMenu({
         <hr className="my-0.5 border-[var(--color-border)]" />
         <Button
           variant="menu"
-          size="sm"
           usage="地図の表示が欠けたときに、地図だけを描き直します。作ったルートは消えません。"
           onClick={() => {
             onRedrawMap();

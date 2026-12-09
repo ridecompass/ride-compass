@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
+  expandMobileSheet,
   openMobileApp,
   openMobileSheet,
   routeGenerateResponseFixture,
@@ -60,11 +61,18 @@ test("モバイル: 候補0件の理由の窓が、開いている「ルート�
 
   const placement = await reason.evaluate((el) => {
     const box = el.getBoundingClientRect();
-    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    // 文は行ごとの箱に分かれ、行の間の余白は文に当たらないので、字のある箱（幅0の改行の位置を除く）ごとの中央で重なりを見る。
+    const lines = [...el.getClientRects()].filter((line) => line.width > 0);
+    const onTop =
+      lines.length > 0 &&
+      lines.every((line) => {
+        const hit = document.elementFromPoint(line.left + line.width / 2, line.top + line.height / 2);
+        return hit !== null && el.contains(hit);
+      });
     return {
       withinWidth: box.left >= 0 && box.right <= window.innerWidth && el.scrollWidth <= el.clientWidth,
       withinHeight: box.top >= 0 && box.bottom <= window.innerHeight,
-      onTop: hit !== null && el.contains(hit),
+      onTop,
     };
   });
   expect(placement).toEqual({ withinWidth: true, withinHeight: true, onTop: true });
@@ -98,6 +106,7 @@ test("モバイル: 「保存」の「設定」の一覧は、「地点」の一
     },
   });
   const sheet = await openMobileSheet(page, "ルート設定");
+  await expandMobileSheet(sheet);
   await sheet.getByRole("button", { name: "詳しい条件" }).click();
   await sheet.getByRole("tab", { name: "保存" }).click();
 

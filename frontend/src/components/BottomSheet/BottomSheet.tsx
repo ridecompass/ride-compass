@@ -1,15 +1,15 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
 
-/** 板の止まる段。小は見出しの行と中身の頭、中はその続きまでを見せる。 */
+/** 板の止まる段。小は見出しの行と中身の頭、中はその続きまでを見せる。段ごとに何を出すかは中身が決め、板の高さは出した中身に合う。 */
 export type SheetLevel = "small" | "medium";
 
-/** 段ごとの高さ（画面の高さに対する割合、vh）。中も地図を半分近く残す。 */
-export const SHEET_LEVEL_VH: Record<SheetLevel, number> = { small: 30, medium: 60 };
+/** 板の高さの上限（画面の高さに対する割合）。中の段でも地図を4割残し、越える中身は板の中で送る。 */
+const MAX_HEIGHT_RATIO = 0.6;
 
 const SWIPE_THRESHOLD_PX = 60;
 
@@ -23,11 +23,16 @@ interface BottomSheetProps {
   children: React.ReactNode;
 }
 
-/** つまんだ指が`clientY`にあるときの高さ（vh）。小と中の間に留める。 */
-function draggedHeightVh(startHeightVh: number, startClientY: number, clientY: number): number {
-  const vh = startHeightVh + ((startClientY - clientY) / window.innerHeight) * 100;
-  return Math.min(SHEET_LEVEL_VH.medium, Math.max(SHEET_LEVEL_VH.small, vh));
+/** つまんだ指が`clientY`にあるときの高さ（px）。小からは上へだけ（上限まで）、中からは下へだけ伸び縮みする。 */
+function draggedHeightPx(level: SheetLevel, startHeightPx: number, startClientY: number, clientY: number): number {
+  const px = startHeightPx + startClientY - clientY;
+  return level === "small"
+    ? Math.min(window.innerHeight * MAX_HEIGHT_RATIO, Math.max(startHeightPx, px))
+    : Math.min(startHeightPx, Math.max(0, px));
 }
+
+/** 地図の下の隅に置く物（俯瞰図・地図の帰属表示）を板の上へ上げるための、板が覆う高さ。板が出ている間だけ置く。 */
+const COVERED_HEIGHT_PROPERTY = "--mobile-sheet-height";
 
 /**
  * モバイルの地図の下に置く板。いつも出ていて閉じず、小と中の2段で止まる。暗幕を敷かず、板の外を押しても何も変えない
@@ -35,17 +40,33 @@ function draggedHeightVh(startHeightVh: number, startClientY: number, clientY: n
  */
 export default function BottomSheet({ title, level, onLevelChange, header, children }: BottomSheetProps) {
   const titleId = useId();
+  const sectionRef = useRef<HTMLElement>(null);
   // つまんで引いている間の高さ。持ち主へ上げないので、動かす間に持ち主は描き直されない。
-  const [draggingVh, setDraggingVh] = useState<number | null>(null);
-  const heightVh = draggingVh ?? SHEET_LEVEL_VH[level];
+  const [draggingPx, setDraggingPx] = useState<number | null>(null);
   // つまみのドラッグ。始めた指（pointerId）の動きだけを見る。
-  const dragRef = useRef<{ pointerId: number; startClientY: number } | null>(null);
+  const dragRef = useRef<{ pointerId: number; startClientY: number; startHeightPx: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const root = document.documentElement.style;
+    const observer = new ResizeObserver(() => root.setProperty(COVERED_HEIGHT_PROPERTY, `${section.offsetHeight}px`));
+    observer.observe(section);
+    return () => {
+      observer.disconnect();
+      root.removeProperty(COVERED_HEIGHT_PROPERTY);
+    };
+  }, []);
   // 引いて段を決めたあとに届く押す出来事（指を離した所がつまみの上だと、ブラウザが続けて押したとして送る）を、段の送りに数えない。
   const draggedRef = useRef(false);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   function handlePointerDown(e: React.PointerEvent<HTMLButtonElement>) {
-    dragRef.current = { pointerId: e.pointerId, startClientY: e.clientY };
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startClientY: e.clientY,
+      startHeightPx: sectionRef.current?.offsetHeight ?? 0,
+    };
     draggedRef.current = false;
     e.currentTarget.setPointerCapture(e.pointerId);
   }
@@ -54,7 +75,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
     const drag = dragRef.current;
     if (!drag || e.pointerId !== drag.pointerId) return;
     if (Math.abs(e.clientY - drag.startClientY) <= TAP_SLOP_PX) return;
-    setDraggingVh(draggedHeightVh(SHEET_LEVEL_VH[level], drag.startClientY, e.clientY));
+    setDraggingPx(draggedHeightPx(level, drag.startHeightPx, drag.startClientY, e.clientY));
   }
 
   // 離した位置から、引いた向きの段へ決める（最後の動きの描き直しが済む前に離しが届くことがある）。動かさずに離したなら、押した
@@ -63,7 +84,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
     const drag = dragRef.current;
     if (!drag || e.pointerId !== drag.pointerId) return;
     dragRef.current = null;
-    setDraggingVh(null);
+    setDraggingPx(null);
     const dy = e.clientY - drag.startClientY;
     if (Math.abs(dy) <= TAP_SLOP_PX) return;
     draggedRef.current = true;
@@ -74,7 +95,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
   function handlePointerCancel(e: React.PointerEvent<HTMLButtonElement>) {
     if (dragRef.current?.pointerId !== e.pointerId) return;
     dragRef.current = null;
-    setDraggingVh(null);
+    setDraggingPx(null);
   }
 
   function handleClick() {
@@ -102,14 +123,14 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
   }
 
   return (
-    // app-bottom-sheetはglobals.cssのモバイル向けの規則（板の中の入力欄・チェックボックスを大きくする）の目印。中身は段を
-    // `group-data-[level=…]/sheet:`で読む。
+    // 中身は段を`group-data-[level=…]/sheet:`で読む。
     <section
-      className="app-bottom-sheet group/sheet fixed right-0 bottom-0 left-0 z-[var(--z-bottom-sheet)] flex flex-col rounded-t-lg bg-[var(--background)] shadow-[0_-2px_16px_rgba(0,0,0,0.3)]"
+      ref={sectionRef}
+      className="group/sheet fixed right-0 bottom-0 left-0 z-[var(--z-bottom-sheet)] flex flex-col rounded-t-lg bg-[var(--background)] shadow-[0_-2px_16px_rgba(0,0,0,0.3)]"
       aria-labelledby={titleId}
       data-level={level}
       {...mapOverlayEdge("bottom")}
-      style={{ height: `${heightVh}vh` }}
+      style={{ maxHeight: `${MAX_HEIGHT_RATIO * 100}vh`, height: draggingPx === null ? undefined : `${draggingPx}px` }}
     >
       <h2 id={titleId} className="sr-only">
         {title}
@@ -118,7 +139,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
         usage="引くか押すと、パネルの高さが小と中の間で変わります。下へ払うと小へ戻ります。"
         variant="ghost"
         size="bare"
-        className="h-11 w-full flex-shrink-0 cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-[var(--color-border-strong)] before:content-['']"
+        className="w-full flex-shrink-0 cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-[var(--color-border-strong)] before:content-['']"
         aria-label="パネルを広げる"
         aria-expanded={level === "medium"}
         onPointerDown={handlePointerDown}

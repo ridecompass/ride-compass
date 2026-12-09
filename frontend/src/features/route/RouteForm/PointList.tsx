@@ -19,7 +19,7 @@ import { cn } from "@/lib/cn";
 import { pointCandidate } from "@/lib/placeCandidate";
 import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 
-import PointRow, { ROW_ICON_CLASS } from "./PointRow";
+import PointRow from "./PointRow";
 import { PointPopoverAnchor, usePointPopoverFocus } from "./PointPopoverPlacement";
 import { useReorderDrag } from "./useReorderDrag";
 
@@ -216,7 +216,7 @@ export default function PointList({
       <Button
         variant="ghost"
         size="icon"
-        className={ROW_ICON_CLASS}
+        className="flex-none"
         aria-label={t("route.pointList.cancelAdding")}
         onClick={() => {
           setOpened(null);
@@ -226,7 +226,7 @@ export default function PointList({
       >
         ✕
       </Button>
-      <span className="size-8 flex-none max-mobile:size-11" />
+      <span className="size-11 flex-none" />
     </PointRow>
   );
 
@@ -242,8 +242,6 @@ export default function PointList({
       <div className="mb-0.5 flex items-center justify-between gap-2">
         <span className={textVariants({ variant: "note" })}>{t("route.pointList.heading")}</span>
         <Button
-          size="xs"
-          className="max-mobile:min-h-11"
           disabled={full}
           onClick={() => conditions.selectPoint(newWaypoint)}
           usage={
@@ -290,7 +288,7 @@ export default function PointList({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={ROW_ICON_CLASS}
+                  className="flex-none"
                   aria-label={t("route.pointList.resetOrigin")}
                   disabled={originAtHere}
                   onClick={onOriginReset}
@@ -302,7 +300,7 @@ export default function PointList({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={ROW_ICON_CLASS}
+                  className="flex-none"
                   aria-label={t("route.pointList.remove", { title })}
                   disabled={name === null}
                   onClick={() => (target.role === "destination" ? clearDestination() : removeWaypoint(index - 1))}
@@ -317,7 +315,7 @@ export default function PointList({
               <Button
                 variant="ghost"
                 size="icon"
-                className={cn(ROW_ICON_CLASS, "touch-none select-none [-webkit-touch-callout:none]")}
+                className="flex-none touch-none select-none [-webkit-touch-callout:none]"
                 aria-label={t("route.pointList.move", { title })}
                 disabled={!movable(index)}
                 onPointerDown={(event) => drag.press(index, event, rowRects())}
@@ -336,7 +334,7 @@ export default function PointList({
           return rows;
         })}
         {loop && (
-          <li className="relative flex min-h-8 items-center gap-1.5 pl-1.5 max-mobile:min-h-11">
+          <li className="relative flex min-h-11 items-center gap-1.5 pl-1.5">
             <span className="relative inline-flex size-[22px] flex-none items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-muted)]">
               <LoopRouteIcon size={16} />
             </span>

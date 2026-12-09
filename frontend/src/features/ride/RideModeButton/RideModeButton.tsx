@@ -83,7 +83,7 @@ export default function RideModeButton({
         )}
       >
         <p className={textVariants({ variant: "hint" })}>{t("ride.mode.headingNeedsGesture")}</p>
-        <Button variant="primary" size="sm" onClick={onRequestHeading} usage={t("ride.mode.requestHeadingUsage")}>
+        <Button variant="primary" onClick={onRequestHeading} usage={t("ride.mode.requestHeadingUsage")}>
           {t("ride.mode.requestHeading")}
         </Button>
       </div>

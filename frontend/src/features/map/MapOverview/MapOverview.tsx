@@ -25,6 +25,8 @@ import { weatherStateFrom, type SceneLook } from "@/features/map/scene/sceneInpu
 import { buildOverviewScene } from "@/features/map/scene/buildScene";
 import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
 import { useStoredState } from "@/hooks/useStoredState";
+import { typeRole } from "@/components/ui/Text/Text";
+import { cn } from "@/lib/cn";
 
 const COLLAPSED_STORAGE_KEY = "ridecompass:map-overview-collapsed";
 /** 俯瞰図に残す高速道路の線の幅（px）。気象の色を覆わない細さにする。 */
@@ -47,7 +49,8 @@ export default function MapOverview(props: MapOverviewProps) {
     return (
       <Button
         variant="float"
-        size="iconRound"
+        size="icon"
+        shape="pill"
         className="size-9"
         aria-label="俯瞰図を開く"
         usage="今の画面のまわりの気象を、広く映した小さな地図で見ます。"
@@ -169,8 +172,9 @@ function OverviewMap({
       {/* 地図の上で俯瞰図の角に重ねるので、地図の上の操作の形（`float`）にし、俯瞰図を覆う所を小さくするため丸く小さくする。 */}
       <Button
         variant="float"
-        size="iconRound"
-        className="absolute top-0 right-0 text-[length:var(--font-size-xs)]"
+        size="icon"
+        shape="pill"
+        className={cn(typeRole.caption, "absolute top-0 right-0")}
         aria-label="俯瞰図を畳む"
         usage="俯瞰図を小さな丸いボタンに畳みます。押すと戻ります。"
         onClick={onCollapse}

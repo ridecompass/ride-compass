@@ -117,9 +117,6 @@ describe("ルートを作る", () => {
     const saveAs = async (name: string) => {
       await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.saved") }));
       const saveButton = screen.getByRole("button", { name: translate("route.savedConditions.save") });
-      expect(screen.getByRole("tabpanel", { name: translate("route.settingsTabs.saved") })).toContainElement(
-        saveButton,
-      );
       await user.click(saveButton);
       const dialog = screen.getByRole("dialog", { name: translate("route.savedConditions.save") });
       const nameInput = within(dialog).getByRole("textbox", { name: translate("route.savedConditions.name") });

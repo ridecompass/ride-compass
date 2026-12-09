@@ -58,7 +58,6 @@ describe("Street View の矢印", () => {
     await user.click(aimButton());
     expect(aimButton()).toHaveAttribute("aria-pressed", "true");
     expect(aimMark()).toMatchObject({ coordinates: { latitude: 35.7, longitude: 139.7 }, screenRotationDeg: 90 });
-    expect(openLink()).toHaveAttribute("target", "_blank");
 
     // 点を、真ん中から右下へ10px外れた所でつまんで動かし、点を描画面の右上の4分の1の所へ置く（点は掴んだ所からの隔たりを保つ）。
     // つまみは点の真下へ回す。

@@ -5,6 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { createContext, forwardRef, useContext } from "react";
 import { FIT_SCROLL_ATTRIBUTE } from "@/hooks/useCramped";
 import { cn } from "@/lib/cn";
+import { typeRole } from "@/components/ui/Text/Text";
 
 // タブ。選択状態・矢印キーでの移動・パネルの出し分けはRadix Tabsが持つ。Root・Contentは
 // 見た目を持たないのでRadixのものをそのまま使い、見た目を持つ列とタブだけをここに置く。
@@ -24,8 +25,8 @@ const listVariants = cva("flex", {
       cards:
         "gap-1.5 overflow-x-auto pr-6 [mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)] [scrollbar-width:none]",
       /** 見出しの行に並べる、幅を取らないタブ。薄い地の帯の上に並べ、選んだタブだけを札として浮かせる（下線だけでは、詰めた
-       * 間隔のタブが1続きの語に読める）。置いた行が収まりきらない間（`hooks/useCramped.ts: useCramped`）は文字を一回り小さくし、
-       * それでも収まらなければ帯の中だけを横へ流す（隣の操作に重ねない）。 */
+       * 間隔のタブが1続きの語に読める）。置いた行が収まりきらない間（`hooks/useCramped.ts: useCramped`）はタブの横の余白を詰め、
+       * それでも収まらなければ帯の中だけを横へ流す（隣の操作に重ねない）。文字は小さくしない。 */
       segmented:
         "min-w-0 gap-0.5 overflow-x-auto rounded-md bg-[var(--color-surface-hover)] p-0.5 [scrollbar-width:none]",
       /** 図の上の角に重ねる小さな切り替え（道のりのグラフ）。下の図が透けすぎないよう、地を少しだけ透かす。 */
@@ -37,20 +38,25 @@ const listVariants = cva("flex", {
 });
 
 const triggerVariants = cva(
-  "flex cursor-pointer items-center whitespace-nowrap border-0 bg-transparent font-bold text-[length:var(--font-size-sm)] text-[var(--color-muted)] transition-colors data-[state=active]:text-[var(--color-accent-text)] disabled:cursor-not-allowed disabled:text-[var(--color-border)]",
+  cn(
+    typeRole.body,
+    "flex min-h-11 cursor-pointer items-center whitespace-nowrap border-0 bg-transparent font-bold text-[var(--color-muted)] transition-colors data-[state=active]:text-[var(--color-accent-text)] disabled:cursor-not-allowed disabled:text-[var(--color-border)]",
+  ),
   {
     variants: {
       variant: {
         underline:
-          "-mb-px flex-none rounded-t-sm border-b-2 border-transparent px-2 py-1.5 data-[state=active]:border-[var(--color-accent-strong)] data-[state=active]:bg-[var(--color-accent-bg)]",
+          "-mb-px flex-none rounded-t-sm border-b-2 border-transparent px-3 data-[state=active]:border-[var(--color-accent-strong)] data-[state=active]:bg-[var(--color-accent-bg)]",
         // 選んだカードは枠の代わりに内側の線と地の色で示す（枠の太さを変えると、選ぶたびに中身が動く）。
         cards:
           "w-[5.25rem] flex-none flex-col items-stretch overflow-hidden rounded-sm border border-[var(--color-border)] px-1.5 pt-1 text-left tabular-nums data-[state=active]:border-transparent data-[state=active]:bg-[var(--color-accent-bg)] data-[state=active]:shadow-[inset_0_0_0_2px_var(--color-accent-strong)]",
         segmented:
-          "flex-none rounded-sm px-1.5 py-1 data-[state=active]:bg-[var(--color-accent-bg)] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,0.18)] group-data-[cramped=true]/fit:px-0.5 group-data-[cramped=true]/fit:text-[length:var(--font-size-xs)]",
+          "flex-none rounded-sm px-2 data-[state=active]:bg-[var(--color-accent-bg)] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,0.18)] group-data-[cramped=true]/fit:px-0.5",
         // 1つを選ぶ切り替え（`ToggleGroup`の`segmented`）と同じく、選んだ方を地の色で示す。
-        overlay:
-          "min-h-6 flex-none px-2 py-0.5 font-normal text-[length:var(--font-size-xs)] text-[var(--foreground)] data-[state=active]:bg-[var(--color-accent)] data-[state=active]:text-white",
+        overlay: cn(
+          typeRole.hint,
+          "flex-none px-3 font-normal text-[var(--foreground)] data-[state=active]:bg-[var(--color-accent)] data-[state=active]:text-white",
+        ),
       },
     },
     defaultVariants: { variant: "underline" },

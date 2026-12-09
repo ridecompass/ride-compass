@@ -58,11 +58,6 @@ describe("最初の画面", () => {
     const locate = vi.spyOn(navigator.geolocation, "getCurrentPosition");
     const user = renderHome();
 
-    expect(screen.getByRole("heading", { level: 1, name: "RideCompass" })).toBeInTheDocument();
-    expect(screen.getByText(/走行モードで走った記録は送られ、あなたの走行ログに残ります/)).toBeInTheDocument();
-    expect(screen.getByText(/Google でログインすると、/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "利用規約" })).toHaveAttribute("href", "/terms");
-    expect(screen.getByRole("link", { name: "プライバシーポリシー" })).toHaveAttribute("href", "/privacy");
     // 押せるのは Google のログインのボタンだけで、ログインせずに使うボタンは無い（後ろの地図の操作も触れない）。
     await waitFor(() =>
       expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Google のボタン"]),

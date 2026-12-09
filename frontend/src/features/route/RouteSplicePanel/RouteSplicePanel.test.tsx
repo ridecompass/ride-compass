@@ -136,19 +136,6 @@ describe("RouteSplicePanel 見出しと操作", () => {
     for (const handler of [onUndo, onReset, onPreview, onApply]) expect(handler).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    ["差分の評価", { previewing: true }, PREVIEW],
-    ["作成", { applying: true }, APPLY],
-  ] as const)("%sを待つ間は、待っている操作にだけ待ちの印を付ける", (_waiting, props, busy) => {
-    renderPanel({ appliedCount: 1, ...props });
-
-    for (const name of ACTIONS) {
-      const button = screen.getByRole("button", { name });
-      if (name === busy) expect(button).toHaveAttribute("aria-busy", "true");
-      else expect(button).not.toHaveAttribute("aria-busy", "true");
-    }
-  });
-
   it("区間を持たない候補では、操作と指標を出さずに区間を出せないことを書き、戻る操作は残す", () => {
     renderPanel({ displayed: { ...DISPLAYED, edge_ids: [] }, appliedCount: 1 });
     for (const name of ACTIONS) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
+  expandMobileSheet,
   generateRoutes,
   openMobileApp,
   routeGenerateResponseFixture,
@@ -73,6 +74,7 @@ test("モバイル: 道のりのグラフの切り替えは、結果では図の
   };
   await openMobileApp(page);
   const sheet = await generateRoutes(page);
+  await expandMobileSheet(sheet);
   const resultGraph = (await sheet.getByRole("slider", { name: /^区間ごとの難所/ }).boundingBox())!;
   const resultTabs = (await sheet.getByRole("tablist", { name: "道のりのグラフ" }).boundingBox())!;
   const band = sheet.getByText("区間ごとの難所", { exact: true });
@@ -112,6 +114,7 @@ test("モバイル: 「ルート結果」の板のグラフは板の幅いっぱ
 }) => {
   await openMobileApp(page);
   const sheet = await generateRoutes(page);
+  await expandMobileSheet(sheet);
   const sheetBox = (await sheet.boundingBox())!;
   const graphBox = (await sheet.getByRole("slider", { name: /^区間ごとの難所/ }).boundingBox())!;
   // 本文の左右の余白を除いた幅いっぱい。
@@ -127,7 +130,8 @@ test("モバイル: 「ルート結果」の板のグラフは板の幅いっぱ
   expect(infoBox.y + infoBox.height).toBeLessThanOrEqual(sampleBox.y + sampleBox.height);
 });
 
-// グラフの上から縦になぞると板の本文が動き、横になぞると地点を選ぶ（観点2）。小の段では中身が収まらず、本文に送る分がある。
+// グラフの上から縦になぞると板の本文が動き、横になぞると地点を選ぶ（観点2）。板は中身の高さで画面の6割まで伸び、試しの中身は
+// それより低いので、上限が中身より低くなる低さの画面で開き、本文に送る分を作る。
 // touch-actionはタッチの始点の要素と祖先で決まり、計算後のCSSの値を読むだけでは効いているかが分からないので、
 // 実際に1本指のタッチを送って見る。
 test.describe("タッチ端末", () => {
@@ -139,19 +143,23 @@ test.describe("タッチ端末", () => {
   }) => {
     test.skip(browserName !== "chromium", "1本指のタッチの列はCDP（Chromiumだけの口）でしか送れない");
     await openMobileApp(page);
+    await page.setViewportSize({ ...MOBILE_VIEWPORT, height: 440 });
     const sheet = await generateRoutes(page);
+    await expandMobileSheet(sheet);
     const graph = sheet.getByRole("slider", { name: /^区間ごとの難所/ });
 
-    const scrollTopOfBody = () =>
-      sheet.evaluate((root) => {
+    const scrollBody = (to?: number) =>
+      sheet.evaluate((root, to) => {
         const body = Array.from(root.querySelectorAll<HTMLElement>("*")).find(
           (el) => getComputedStyle(el).overflowY === "auto",
         );
+        if (body && to !== undefined) body.scrollTop = to;
         return body?.scrollTop ?? -1;
-      });
-    // グラフを本文の見える所まで送る（本文は下端まで送られる）。
-    await graph.scrollIntoViewIfNeeded();
-    const scrolled = await scrollTopOfBody();
+      }, to);
+    const scrollTopOfBody = () => scrollBody();
+    // 本文を下端まで送る（グラフは見えたまま）。
+    const scrolled = await scrollBody(Number.MAX_SAFE_INTEGER);
+    await expect(graph).toBeInViewport();
     expect(scrolled).toBeGreaterThan(0);
 
     const client = await page.context().newCDPSession(page);

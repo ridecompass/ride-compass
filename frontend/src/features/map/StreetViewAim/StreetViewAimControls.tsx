@@ -5,6 +5,7 @@ import { cardVariants } from "@/components/ui/Card/Card";
 import { StreetViewIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
 import { onAndroid, streetViewUrl, type StreetViewAim } from "@/lib/streetViewUrl";
+import { typeRole } from "@/components/ui/Text/Text";
 
 /** 地図の右の列の、Street View の矢印を出す・しまうボタン。 */
 export function StreetViewAimButton({
@@ -42,12 +43,15 @@ export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: ()
       aria-label="ストリートビューの地点と向き"
       className={cn(
         cardVariants({ variant: "float" }),
-        "pointer-events-auto flex w-[min(20rem,calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width)))] flex-col gap-2 rounded-lg p-3 text-[length:var(--font-size-sm)]",
+        cn(
+          typeRole.body,
+          "pointer-events-auto flex w-[min(20rem,calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width)))] flex-col gap-2 rounded-lg p-3",
+        ),
       )}
     >
       <p>青い点で場所、白い丸で向きを決めます。</p>
       <div className="flex justify-between gap-2">
-        <Button variant="secondary" size="sm" usage="矢印をしまいます。" onClick={onEnd}>
+        <Button variant="secondary" usage="矢印をしまいます。" onClick={onEnd}>
           やめる
         </Button>
         {/* 押す前に決まったリンクにする（押してから開くと、iPhone の Safari が新しい窓を止め、Android の Chrome がアプリを開かない）。 */}
@@ -56,7 +60,7 @@ export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: ()
           target="_blank"
           rel="noopener noreferrer"
           data-usage="矢印の地点と向きの Street View を、別のタブ（スマホでは Google マップのアプリ）で開きます。"
-          className={buttonVariants({ variant: "primary", size: "sm" })}
+          className={buttonVariants({ variant: "primary" })}
         >
           ストリートビューを開く
         </a>

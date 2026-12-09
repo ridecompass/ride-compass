@@ -1,6 +1,6 @@
 import { Callout } from "@/components/ui/Callout/Callout";
 import { Dot } from "@/components/ui/Dot/Dot";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 /** 点検の1行。名前の右に規模を出し、開くと中身（項目と値）を読む。 */
@@ -52,12 +52,7 @@ export function StatusRowList({
             <details className="border-b border-[var(--color-border)]">
               <summary className="flex cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
                 <Dot tone={row.flagged ? "error" : "neutral"} aria-hidden="true" />
-                <span
-                  className={cn(
-                    textVariants({ variant: "code" }),
-                    "min-w-0 flex-auto text-[length:var(--font-size-sm)]",
-                  )}
-                >
+                <span className={cn(textVariants({ variant: "code" }), typeRole.body, "min-w-0 flex-auto")}>
                   {row.name}
                 </span>
                 <span className={cn(textVariants({ variant: "note" }), "flex-none tabular-nums")}>{row.scale}</span>
@@ -65,9 +60,9 @@ export function StatusRowList({
               </summary>
               <dl className="mb-2 flex flex-col gap-0.5 pl-4">
                 {row.detail.map((item) => (
-                  <div key={item.label} className="flex flex-wrap gap-2 text-[length:var(--font-size-sm)]">
+                  <div key={item.label} className={cn(typeRole.body, "flex flex-wrap gap-2")}>
                     <dt className="m-0 min-w-20 flex-none text-[var(--color-muted)]">{item.label}</dt>
-                    <dd className="m-0 min-w-0 flex-auto tabular-nums [overflow-wrap:anywhere]">{item.value}</dd>
+                    <dd className="m-0 min-w-0 flex-auto tabular-nums wrap-anywhere">{item.value}</dd>
                   </div>
                 ))}
               </dl>

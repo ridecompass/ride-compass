@@ -78,6 +78,8 @@ async function pressPoint(
     const canvas = map.getCanvas();
     const box = canvas.getBoundingClientRect();
     const features = map.queryRenderedFeatures({ layers: [...own] });
+    // 押せなかった点ごとの理由（押せる点が無いときに出す）。
+    const misses: string[] = [];
     for (const feature of features) {
       const geometry = feature.geometry;
       const vertices: number[][] =
@@ -88,26 +90,46 @@ async function pressPoint(
             : geometry.type === "MultiLineString"
               ? geometry.coordinates.flat()
               : [];
-      // 線の端は別の道と接するので、真ん中の頂点から外へ向かって試す。
-      const middle = Math.floor(vertices.length / 2);
-      const order = vertices.map((_, i) => middle + (i % 2 === 0 ? i / 2 : -(i + 1) / 2));
+      // 寄せると頂点が画面の外へ出て、残る所も印に覆われうるので、辺を4つに分けた点も線の上の点として試す（道のりの順に並べる）。
+      const along = vertices.flatMap((vertex, i) =>
+        i === 0
+          ? [vertex]
+          : [1, 2, 3]
+              .map((quarter) =>
+                [0, 1].map((axis) => vertices[i - 1][axis] + ((vertex[axis] - vertices[i - 1][axis]) * quarter) / 4),
+              )
+              .concat([vertex]),
+      );
+      // 線の端は別の道と接するので、真ん中の点から外へ向かって試す。
+      const middle = Math.floor(along.length / 2);
+      const order = along.map((_, i) => middle + (i % 2 === 0 ? i / 2 : -(i + 1) / 2));
       for (const index of order) {
-        const vertex = vertices[index];
+        const vertex = along[index];
         if (!vertex) continue;
         const { x, y } = map.project([vertex[0], vertex[1]]);
         const client = { x: box.left + x, y: box.top + y };
-        if (client.x < 0 || client.y < 0 || client.x >= window.innerWidth || client.y >= window.innerHeight) continue;
-        if (document.elementFromPoint(client.x, client.y) !== canvas) continue;
+        const at = `(${Math.round(client.x)},${Math.round(client.y)})`;
+        if (client.x < 0 || client.y < 0 || client.x >= window.innerWidth || client.y >= window.innerHeight) {
+          misses.push(`${at} 画面の外`);
+          continue;
+        }
+        const cover = document.elementFromPoint(client.x, client.y);
+        if (cover !== canvas) {
+          const name = cover?.getAttribute("aria-label") ?? cover?.textContent?.slice(0, 20) ?? "";
+          misses.push(`${at} ${cover?.tagName.toLowerCase() ?? "何も無い"}「${name}」に覆われる`);
+          continue;
+        }
         const top =
           interactive.length === 0 ? undefined : map.queryRenderedFeatures([x, y], { layers: interactive })[0];
         if ("target" in wanted ? top && own.has(top.layer.id) : top === undefined) return { point: client };
+        misses.push(`${at} 一番上は ${top?.layer.id ?? "押せる地物が無い"}`);
       }
     }
     return {
       error:
         features.length === 0
           ? "画面に描かれていない（位置・倍率を変える）"
-          : `描かれた ${features.length} 件のどれも、地図の見えている所で押せる所に無い（位置・倍率を変える）`,
+          : `描かれた ${features.length} 件のどれも、地図の見えている所で押せる所に無い（位置・倍率を変える）: ${misses.slice(0, 6).join(" / ")}`,
     };
   }, wanted);
 }

@@ -4,14 +4,14 @@
  * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件を変える」「‹ 候補へ戻る」で顔が移ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 目的地へは上の探す欄から小窓を開け、決まるまで「ルートを作る」を押せず理由を添えること・
- * つまみ（押す・引く）と見出しの行の払いで段が変わること・中の段の間は地図の左下の俯瞰図を出さないこと。
+ * 中の段の間は地図の左下の俯瞰図を出さないこと。
  *
- * ここで見ないもの: ルートを収めるときに板を避けることは実寸が要るので`e2e/mobile-route-result.spec.ts`が見る。走行中のスマホの板は
+ * ここで見ないもの: つまみと見出しの行の払いで段が変わること → `components/BottomSheet/BottomSheet.test.tsx`。ルートを収めるときに板を避けることは実寸が要るので`e2e/mobile-route-result.spec.ts`が見る。走行中のスマホの板は
  * `app/page.rideControl.test.tsx`が見る。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { translate } from "@/i18n/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -116,29 +116,6 @@ describe("スマホの板", () => {
     clickMap(ELSEWHERE);
     expect(createRoute()).toBeEnabled();
     expect(createRoute()).not.toHaveAttribute("aria-describedby");
-  });
-
-  it("つまみは押すと小と中が入れ替わり、引くと引いた向きの段へ決まって、引いたあとに届く押す出来事では変わらない。見出しの行を下へ払うと小へ戻る", async () => {
-    useMobileLayout();
-    const { user } = renderHome();
-    expect(grip()).toHaveAttribute("aria-expanded", "false");
-
-    await user.click(grip());
-    expect(grip()).toHaveAttribute("aria-expanded", "true");
-    await user.click(grip());
-    expect(grip()).toHaveAttribute("aria-expanded", "false");
-
-    fireEvent.pointerDown(grip(), { pointerId: 1, clientY: 500 });
-    fireEvent.pointerMove(grip(), { pointerId: 1, clientY: 300 });
-    fireEvent.pointerUp(grip(), { pointerId: 1, clientY: 300 });
-    fireEvent.click(grip());
-    expect(grip()).toHaveAttribute("aria-expanded", "true");
-
-    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
-    const headerRow = within(settingsBoard()).getByRole("tablist", { name: translate("route.settingsTabs.label") });
-    fireEvent.touchStart(headerRow, { touches: [{ clientX: 100, clientY: 100 }] });
-    fireEvent.touchEnd(headerRow, { changedTouches: [{ clientX: 100, clientY: 200 }] });
-    expect(grip()).toHaveAttribute("aria-expanded", "false");
   });
 
   it("スマホで板を中の段へ広げている間は、地図の左下の俯瞰図を出さず、小へ戻すと出す", async () => {

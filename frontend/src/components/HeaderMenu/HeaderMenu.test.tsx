@@ -2,7 +2,7 @@
  * `components/HeaderMenu/HeaderMenu.tsx`——ヘッダーのメニュー（頭のアプリの名前と版・使い方を見る・初回の案内・走行ログとアカウント・利用規約・プライバシーポリシー・地図を描き直す・デバッグログの開閉）。
  *
  * 見るもの: メニューを開くと頭にアプリの名前と、フロントの版の口（`/api/version`）が返した版が出ること、「使い方を見る」を押すとメニューが閉じ、フォーカスが開くボタンへ戻ってから説明を見る状態に入る操作が上がること、
- * 「初回の案内をもう一度見る」を押すと案内を出す操作が上がってメニューが閉じること、「走行ログとアカウント」「利用規約」「プライバシーポリシー」がそれぞれのページを開くこと、「地図を描き直す」を押すと描き直しの操作が上がってメニューが閉じること、
+ * 「初回の案内をもう一度見る」を押すと案内を出す操作が上がってメニューが閉じること、「地図を描き直す」を押すと描き直しの操作が上がってメニューが閉じること、
  * デバッグログの項目がデバッグモードの間だけ出て、開閉の状態を名前で出し、押すと開閉の操作が上がること、
  * 走行の記録が端末にあるときだけ「走行の記録をコピー」が出て、押すと記録を写すこと。
  *
@@ -10,7 +10,7 @@
  *
  * ここで見ないもの: デバッグモードそのもののON/OFF → `features/admin/DebugPanel/DebugPanel.tsx`（このメニューは呼び出し側から受け取るだけ）。
  * 説明を見る状態で部品の使い方が出ること → `components/UsageGuide/UsageGuide.test.tsx`（メニューのボタンの使い方の文は宣言）。
- * 押下の状態（`aria-pressed`）——`components/ui/Toggle`へそのまま渡すだけ。
+ * 押下の状態（`aria-pressed`）——`components/ui/Toggle`へそのまま渡すだけ。「走行ログとアカウント」「利用規約」「プライバシーポリシー」の行き先——固定のリンクの宣言。
  * 版をどこから読むか → `app/api/version/route.test.ts`。走行の記録の中身 → `lib/rideMetrics.test.ts`。
  */
 import { render, screen, waitFor } from "@testing-library/react";
@@ -72,16 +72,6 @@ describe("HeaderMenu", () => {
 
     expect(handlers[handler]).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-  });
-
-  it.each([
-    ["走行ログとアカウント", "/ride-log"],
-    ["利用規約", "/terms"],
-    ["プライバシーポリシー", "/privacy"],
-  ])("「%s」は %s のページを開く", async (name, href) => {
-    await openMenu();
-
-    expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
   });
 
   describe("デバッグログ", () => {

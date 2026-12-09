@@ -5,6 +5,7 @@ import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { cn } from "@/lib/cn";
+import { typeRole } from "@/components/ui/Text/Text";
 
 interface FloatingPanelProps {
   open: boolean;
@@ -81,10 +82,7 @@ export default function FloatingPanel({
     >
       <div
         ref={panelRef}
-        className={cn(
-          cardVariants({ variant: "float" }),
-          "flex flex-col text-[length:var(--font-size-xs)] text-[var(--foreground)]",
-        )}
+        className={cn(cardVariants({ variant: "float" }), typeRole.caption, "flex flex-col text-[var(--foreground)]")}
         style={{
           width: `min(${widthRem}rem, calc(100vw - 2 * var(--space-3)))`,
           maxHeight: maxHeightPx,
@@ -108,7 +106,7 @@ export default function FloatingPanel({
           <div className="flex items-center gap-2">
             {headerButtons}
             {closeLabel ? (
-              <Button usage="このパネルを閉じます。" size="xs" onClick={onClose}>
+              <Button usage="このパネルを閉じます。" onClick={onClose}>
                 {closeLabel}
               </Button>
             ) : (

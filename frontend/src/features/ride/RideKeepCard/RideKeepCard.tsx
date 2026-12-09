@@ -41,7 +41,7 @@ export default function RideKeepCard({ rideKeep }: { rideKeep: RideKeep }) {
       {step === "kept" && (
         <Link
           href="/ride-log"
-          className={cn(buttonVariants({ variant: "primary", size: "sm" }), "self-end")}
+          className={cn(buttonVariants({ variant: "primary" }), "self-end")}
           data-usage={t("ride.keepCard.viewUsage")}
         >
           {t("ride.keepCard.view")}

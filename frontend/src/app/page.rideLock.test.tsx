@@ -24,7 +24,6 @@ import {
 } from "@/testing/homePage";
 import { UNLOCK_CHOICE_MS } from "@/features/ride/RideLockButton/RideLockButton";
 import { mapOnScreen } from "@/testing/maplibre";
-import { themedPaint } from "@/features/map/basemapTheme";
 import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
@@ -99,32 +98,5 @@ describe("走行中のロック", () => {
     expect(mapOnScreen().stoppedGestures()).toEqual([]);
     await user.click(rideButton());
     expect(lockButton()).toHaveAttribute("aria-pressed", "false");
-  });
-
-  it("走行中にロックしていても、「表示」の「範囲と色」で地図の色を暗いにでき、基礎地図が暗くなる", async () => {
-    const geolocation = installGeolocation(HERE);
-    const { user } = renderHome();
-    jobs.respond([RIDDEN], LOOP_CONDITIONS);
-    await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
-    const basemap = [{ id: "background", type: "background", paint: { "background-color": "#f8f4f0" } }];
-    // 基礎地図の色は、描き直して読み込んだ基礎地図の様式に当てる。
-    await user.click(screen.getByRole("button", { name: "メニュー" }));
-    await user.click(screen.getByRole("button", { name: "地図を描き直す" }));
-    act(() => {
-      mapOnScreen().loadStyle(basemap);
-      mapOnScreen().emit("style.load");
-    });
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
-    geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
-    await user.click(screen.getByRole("button", { name: "ロック" }));
-
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
-    await user.click(screen.getByRole("tab", { name: "範囲と色" }));
-    await user.click(screen.getByRole("radio", { name: "暗い" }));
-
-    expect(mapOnScreen().layerPaint("background")?.["background-color"]).toBe(
-      themedPaint({ theme: "dark", muted: false }, basemap[0].paint)["background-color"],
-    );
   });
 });

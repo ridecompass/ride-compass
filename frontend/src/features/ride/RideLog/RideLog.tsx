@@ -149,15 +149,15 @@ function RideOpened({
       {confirming ? (
         <div className="flex items-center justify-end gap-2">
           <span className={textVariants({ variant: "body" })}>{t("deleteWarning")}</span>
-          <Button usage={null} variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+          <Button usage={null} variant="ghost" onClick={() => setConfirming(false)}>
             {t("deleteCancel")}
           </Button>
-          <Button usage={null} variant="danger" size="sm" disabled={remove.isPending} onClick={() => remove.mutate()}>
+          <Button usage={null} variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("deleteConfirm")}
           </Button>
         </div>
       ) : (
-        <Button usage={null} variant="ghost" size="sm" className="self-end" onClick={() => setConfirming(true)}>
+        <Button usage={null} variant="ghost" className="self-end" onClick={() => setConfirming(true)}>
           {t("delete")}
         </Button>
       )}
@@ -184,7 +184,6 @@ function AccountSection({ consented }: { consented: boolean }) {
           <Button
             usage={null}
             variant="ghost"
-            size="sm"
             className="self-start"
             disabled={withdraw.isPending}
             onClick={() => withdraw.mutate()}
@@ -198,7 +197,6 @@ function AccountSection({ consented }: { consented: boolean }) {
       <Button
         usage={null}
         variant="ghost"
-        size="sm"
         className="self-start"
         disabled={logout.isPending}
         onClick={() => logout.mutate()}

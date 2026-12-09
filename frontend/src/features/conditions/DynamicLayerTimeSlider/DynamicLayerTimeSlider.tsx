@@ -74,7 +74,6 @@ export default function DynamicLayerTimeSlider({
           <Button
             usage={t("previousUsage")}
             variant="stepper"
-            size="sm"
             className="pointer-events-auto touch-none"
             onClick={() => stepIndex(-1)}
             disabled={index <= 0}
@@ -94,7 +93,6 @@ export default function DynamicLayerTimeSlider({
           <Button
             usage={t("nextUsage")}
             variant="stepper"
-            size="sm"
             className="pointer-events-auto touch-none"
             onClick={() => stepIndex(1)}
             disabled={index >= frames.length - 1}
@@ -105,7 +103,6 @@ export default function DynamicLayerTimeSlider({
           </Button>
           <Button
             variant="stepper"
-            size="sm"
             className="pointer-events-auto touch-none"
             onClick={onNow}
             disabled={index === currentIndex}

@@ -32,8 +32,9 @@ describe("penaltyRows", () => {
 });
 
 describe("costAxisColor", () => {
-  it("一覧が届くまでは中立の色で、届いた一覧に無い軸は既定の色で塗らずに投げる", () => {
+  it("一覧が届くまでは中立の色、届いたら一覧が配るその軸の色で、届いた一覧に無い軸は既定の色で塗らずに投げる", () => {
     expect(costAxisColor(NOT_LOADED, "stopping")).toBe(palette.semantic.neutral);
+    expect(costAxisColor({ axisColors: { stopping: "#000007" }, loaded: true }, "stopping")).toBe("#000007");
     expect(() => costAxisColor({ axisColors: { other: "red" }, loaded: true }, "stopping")).toThrow();
   });
 });

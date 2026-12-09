@@ -12,7 +12,7 @@ import type { AmedasObservation, GridPointToday as GridPointTodayValues } from "
 import { observedWind } from "../observedWind";
 import { getAmedasWeatherDisplay } from "./amedasWeatherIcon";
 import GridPointToday from "./GridPointToday";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 
 interface WeatherPanelProps {
   amedas: AmedasObservation | null;
@@ -152,11 +152,11 @@ export default function WeatherPanel({ amedas, error, today, todayError, mapBear
       </PopoverTrigger>
       <PopoverContent layer="header" className="w-72 max-w-[calc(100vw-2*var(--space-3))]" side="bottom" align="start">
         <p className={cn(textVariants({ variant: "note" }), "font-bold tracking-wide")}>{t("amedas")}</p>
-        <p className="text-[length:var(--font-size-md)] font-semibold">
+        <p className={cn(typeRole.body, "font-semibold")}>
           {amedas.station_name}
           <span className="ml-2 tabular-nums">{formatJstHourMinute(new Date(amedas.observed_at))}</span>
         </p>
-        <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-[length:var(--font-size-sm)]">
+        <dl className={cn(typeRole.body, "mt-1 grid grid-cols-[auto_1fr] gap-x-3")}>
           {items.map(({ term, value }) => (
             <div key={term} className="contents">
               <dt className="text-[var(--color-muted)]">{term}</dt>
@@ -166,7 +166,12 @@ export default function WeatherPanel({ amedas, error, today, todayError, mapBear
         </dl>
         <p className={cn(textVariants({ variant: "note" }), "mt-1")}>{t("amedasNote")}</p>
         {amedas.twilight !== null && (
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 border-t border-[var(--color-border)] pt-2 text-[length:var(--font-size-sm)]">
+          <dl
+            className={cn(
+              typeRole.body,
+              "mt-2 grid grid-cols-[auto_1fr] gap-x-3 border-t border-[var(--color-border)] pt-2",
+            )}
+          >
             <dt className="text-[var(--color-muted)]">{t("twilight")}</dt>
             <dd className="m-0 tabular-nums">
               {formatClockTime(amedas.twilight.sunrise)}〜{formatClockTime(amedas.twilight.sunset)}

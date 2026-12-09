@@ -1,13 +1,12 @@
 /**
  * `features/route/DifficultyProfile/DifficultyProfile.tsx`——候補の中身の先頭に出す、区間ごとの難所のグラフ。
  *
- * 見るもの: 長さのある区間が無ければ何も描かないこと、横軸の右端（候補の距離と渡された物差しの長い方）と目盛り、
- * 軸の色、走行中の現在地の印（その距離の柱の上端）と、始点からそこまでの色を抜いた薄め（候補の終わりより先は
- * 終わりに寄せる）。
+ * 見るもの: 横軸の右端（候補の距離と渡された物差しの長い方）と目盛り、軸の色、走行中の現在地の印の縦の位置（その距離の柱の上端）。
  *
  * ここで見ないもの: 区間の柱と積み上げの長方形の組み方（`axisOrder`の順に下から積むこと・秒の無い軸を積まないこと・
  * 内訳の無い区間を塗らないことを含む） → `features/route/DifficultyProfile/profileGeometry.ts`。
- * 選ばれた区間の帯・スライダーとしての値・キーボードと指で選ぶ操作・見るだけの図 → `ProfileChart.test.tsx`。
+ * 長さのある区間が無いとき・現在地の印の横の位置と走り終えた所の薄め・選ばれた区間の帯・スライダーとしての値・キーボードと指で選ぶ操作・
+ * 見るだけの図 → `ProfileChart.test.tsx`（図の枠が持つ）。
  */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -15,7 +14,6 @@ import { describe, expect, it, vi } from "vitest";
 import { translate } from "@/i18n/config";
 import { useProfileScale } from "@/features/route/ProfileChart/profileScale";
 import { makeRouteSegment, penaltyFields } from "@/testing/routeFixtures";
-import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { RouteSegmentDetail } from "@/types/route";
 import DifficultyProfile from "./DifficultyProfile";
 
@@ -77,10 +75,6 @@ function paths(container: HTMLElement): { fill: string | null; d: string | null;
 }
 
 describe("DifficultyProfile", () => {
-  it("長さのある区間が無ければ何も描かない", () => {
-    expect(renderProfile({ segments: [] }).container).toBeEmptyDOMElement();
-  });
-
   it("横軸の右端は、候補の距離と渡された物差しの長い方で、目盛りにその距離を出す", () => {
     const { container, unmount } = renderProfile({ scaleKm: 4 });
     expect(screen.getByText("4.0km")).toBeInTheDocument();
@@ -92,47 +86,13 @@ describe("DifficultyProfile", () => {
     expect(screen.getByText("2.0km")).toBeInTheDocument();
   });
 
-  it("現在地の距離に印を、その距離の柱の上端に置き、始点からそこまでは色を抜いて薄め、残りは元の色で描く。候補の終わりより先は終わりに寄せ、無ければ描かない", () => {
-    const { container, rerender } = renderProfile({ scaleKm: 4, progressKm: 0.5 });
-    const progress = () => {
-      const travelled = container.querySelector('[data-progress="travelled"]');
-      const ahead = container.querySelector('[data-progress="ahead"]');
-      const clipWidth = (group: Element | null) => {
-        const id = group?.getAttribute("clip-path")?.match(/#([^)]+)/)?.[1];
-        return id === undefined ? null : container.querySelector(`[id="${id}"] rect`)?.getAttribute("width");
-      };
-      const filterId = travelled?.getAttribute("filter")?.match(/#([^)]+)/)?.[1];
-      const mark = screen.queryByRole("img", { name: translate("common.here") });
-      return {
-        travelledWidth: clipWidth(travelled),
-        travelledOpacity: travelled?.getAttribute("opacity") ?? null,
-        travelledSaturate:
-          filterId === undefined
-            ? null
-            : (container.querySelector(`[id="${filterId}"] feColorMatrix`)?.getAttribute("values") ?? null),
-        travelledPaths: travelled?.querySelectorAll("path").length ?? 0,
-        aheadPaths: ahead?.querySelectorAll("path").length ?? 0,
-        aheadFilter: ahead?.getAttribute("filter") ?? null,
-        mark: mark === null ? null : { left: mark.style.getPropertyValue("--at"), top: mark.style.top },
-      };
-    };
-    const drawnPaths = 2;
-    expect(progress()).toEqual({
-      travelledWidth: "125",
-      travelledOpacity: String(mapDisplay.route.opacities.travelled),
-      travelledSaturate: "0",
-      travelledPaths: drawnPaths,
-      aheadPaths: drawnPaths,
-      aheadFilter: null,
-      // 0.5kmの柱は2軸を積んだ上端まで、後ろの柱は1kmあたり30秒まで。
-      mark: { left: "12.5%", top: "0%" },
-    });
+  it("走行中の現在地の印を、その距離の柱の上端に置く", () => {
+    const { rerender } = renderProfile({ scaleKm: 4, progressKm: 0.5 });
+    const top = () => screen.getByRole("img", { name: translate("common.here") }).style.top;
+    // 0.5kmの柱は2軸を積んだ上端まで、後ろの柱（候補の終わりより先は終わりの柱）は1kmあたり30秒まで。
+    expect(top()).toBe("0%");
 
     rerender(<Profile {...profileProps({ scaleKm: 4, progressKm: 3 })} />);
-    expect(progress()).toMatchObject({ travelledWidth: "500", mark: { left: "50%", top: "70%" } });
-
-    rerender(<Profile {...profileProps({ scaleKm: 4, progressKm: null })} />);
-    expect(progress()).toMatchObject({ travelledWidth: null, aheadPaths: 0, mark: null });
-    expect(container.querySelectorAll("path")).toHaveLength(drawnPaths);
+    expect(top()).toBe("70%");
   });
 });

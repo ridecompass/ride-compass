@@ -14,6 +14,7 @@ import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route
 import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
+import { typeRole } from "@/components/ui/Text/Text";
 
 const ROUTE_COUNTS = Array.from(
   { length: routeGenerateConfig.max_routes - routeGenerateConfig.min_routes + 1 },
@@ -47,7 +48,7 @@ export function RouteCountPicker({
           usage={t("route.generate.countUsage")}
         >
           {t("route.generate.countValue", { count: routeCount.maxRoutesInput })}
-          <span aria-hidden="true" className="text-[0.7rem] text-[var(--color-muted)]">
+          <span aria-hidden="true" className={cn(typeRole.caption, "text-[var(--color-muted)]")}>
             ▾
           </span>
         </Button>

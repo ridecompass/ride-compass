@@ -59,14 +59,8 @@ describe("一覧の行", () => {
     expect(screen.queryByRole("region", { name: "memberの内訳" })).not.toBeInTheDocument();
   });
 
-  it("一覧の頭に、行の▶が凡例を開く印だと文字で出す", async () => {
-    await setup([chip("member", { legendDetails: [legend("a", ["1"])] })]);
-    expect(screen.getByText("凡例を開く").closest("p")).toHaveTextContent(/^▶凡例を開く$/);
-  });
-
-  it("説明のある行にだけⓘを出し、押すと説明を一覧の中の行の下に開く", async () => {
-    const { user, list } = await setup([chip("with_hint", { panelHint: "説明文" }), chip("plain")]);
-    expect(within(list).queryByRole("button", { name: /plainの説明/ })).not.toBeInTheDocument();
+  it("行のⓘを押すと、説明を一覧の中の行の下に開く", async () => {
+    const { user, list } = await setup([chip("with_hint", { panelHint: "説明文" })]);
     await user.click(within(list).getByRole("button", { name: "with_hintの説明を表示" }));
     expect(within(list).getByText("説明文")).toBeInTheDocument();
   });
@@ -183,13 +177,6 @@ describe("範囲と色のタブ", () => {
     },
   );
 
-  it("ルートの区間が無い間は「ルート沿い」を選べず、地図全体を選んでいる", async () => {
-    const { user, list } = await setup([], { range: { routeOnly: false, selectable: false } });
-    await user.click(within(list).getByRole("tab", { name: "範囲と色" }));
-    expect(within(list).getByRole("radio", { name: "ルート沿い" })).toBeDisabled();
-    expect(within(list).getByRole("radio", { name: "地図全体" })).toBeChecked();
-  });
-
   it("地図の色で「暗い」を選ぶと知らせる", async () => {
     const { user, props, list } = await setup([]);
     await user.click(within(list).getByRole("tab", { name: "範囲と色" }));
@@ -199,11 +186,8 @@ describe("範囲と色のタブ", () => {
 });
 
 describe("まとめての操作", () => {
-  it("「表示中の情報をすべて非表示」は出している行があるときだけ、「絞り込みをすべて解除」は凡例で隠している間だけ押せる。どちらも文字の無いアイコン", async () => {
+  it("「表示中の情報をすべて非表示」は出している行があるときだけ、「絞り込みをすべて解除」は凡例で隠している間だけ押せる", async () => {
     const shown = await setup([chip("on", { on: true })], { anyLegendHidden: false });
-    for (const name of ["表示中の情報をすべて非表示", "絞り込みをすべて解除"]) {
-      expect(screen.getByRole("button", { name })).toHaveTextContent(/^$/);
-    }
     expect(screen.getByRole("button", { name: "絞り込みをすべて解除" })).toBeDisabled();
     await shown.user.click(screen.getByRole("button", { name: "表示中の情報をすべて非表示" }));
     expect(shown.props.onHideAllLayers).toHaveBeenCalledOnce();

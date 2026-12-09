@@ -14,7 +14,7 @@ import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { cn } from "@/lib/cn";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import LegendDetails, { type LegendFilterSummaryAxis } from "./LegendDetails";
 
 export interface OverlayLayerChip {
@@ -67,8 +67,7 @@ export function isLegendFiltered(layer: OverlayLayerChip): boolean {
 
 /** ▶の中身。無ければ▶自体を出さない（開いても空になる）。 */
 function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): ReactNode {
-  if (layer.notice)
-    return <p className="m-0 text-[length:var(--font-size-sm)] text-[var(--foreground)]">{layer.notice}</p>;
+  if (layer.notice) return <p className={cn(typeRole.body, "m-0 text-[var(--foreground)]")}>{layer.notice}</p>;
   // 状態のドットの意味を文で読ませる置き場は▶の中（`title`はスマホでは出ない）。
   const status = layer.on ? layerDataStatusNotice(layer.dataStatus) : null;
   const caveat = layer.on ? layer.caveat : undefined;
@@ -77,7 +76,7 @@ function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): Rea
   return (
     <>
       {status && (
-        <p className="mb-2 text-[length:var(--font-size-sm)] text-[var(--foreground)]" role="status">
+        <p className={cn(typeRole.body, "mb-2 text-[var(--foreground)]")} role="status">
           {status}
         </p>
       )}
@@ -115,7 +114,7 @@ export default function OverlayLayerRow({
     .join("・");
   const title = notes ? (layer.title ? `${layer.title}[${notes}]` : notes) : layer.title;
   return (
-    <li className="flex flex-col text-[length:var(--font-size-sm)]">
+    <li className={cn(typeRole.body, "flex flex-col")}>
       <div className="flex items-center gap-1">
         <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-0.5" title={title}>
           <Checkbox checked={layer.on} onCheckedChange={() => onToggle(layer.id, !layer.on)} aria-label={layer.label} />

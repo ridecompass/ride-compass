@@ -59,9 +59,7 @@ function CoverageTable({ entries }: { entries: readonly CountedEntry[] }) {
           >
             <TableCell>
               {entry.label}
-              <span className={cn(textVariants({ variant: "note" }), "block [overflow-wrap:anywhere]")}>
-                {entry.source}
-              </span>
+              <span className={cn(textVariants({ variant: "note" }), "block wrap-anywhere")}>{entry.source}</span>
             </TableCell>
             <TableCell>{POPULATION_LABELS[entry.population]}</TableCell>
             <TableCell>

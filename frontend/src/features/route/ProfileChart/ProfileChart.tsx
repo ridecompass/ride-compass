@@ -13,6 +13,8 @@ import type { SelectedRouteSegment } from "@/types/route";
 import ProfileMarks, { type ProfileWaypoint, type ValueTick } from "./ProfileMarks";
 import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, type ProfileScale } from "./profileScale";
 import { useProfileGesture } from "./useProfileGesture";
+import { typeRole } from "@/components/ui/Text/Text";
+import { cn } from "@/lib/cn";
 
 /** 矢印キー1回で動く距離（全長に対する割合）。 */
 const KEY_STEP_RATIO = 0.01;
@@ -103,13 +105,13 @@ export default function ProfileChart({
   return (
     <div className="flex flex-col gap-0.5">
       {/* 図の枠。結果の図は上の端に図の名前の帯を持ち（読み上げは図の名前が持つ）、帯の右は置き場が重ねる
-          部品に空けておく。中身は帯の下から描き、帯に重ねた物に隠さない。走行中の図は低い高さで図を大きく見せるので帯を持たない。
+          部品に空けておく（帯の高さは、重ねる部品の押せる所の44pxが収まる高さ）。中身は帯の下から描き、帯に重ねた物に隠さない。走行中の図は低い高さで図を大きく見せるので帯を持たない。
           距離の目盛りは図の中の下の角に重ね、図の下に段を取らない（スマホの地図の下の板の低い高さで図を大きく見せる）。 */}
       <div className="rounded-sm bg-[var(--color-surface-2)]">
         {!riding && (
           <p
             aria-hidden="true"
-            className="m-0 flex h-7 items-center px-1.5 text-[length:var(--font-size-xs)] text-[var(--color-muted-strong)]"
+            className={cn(typeRole.caption, "m-0 flex h-12 items-center px-1.5 text-[var(--color-muted-strong)]")}
           >
             {label}
           </p>

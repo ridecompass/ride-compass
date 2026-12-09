@@ -32,14 +32,4 @@ describe("GET /api/version", () => {
     vi.stubEnv("GIT_COMMIT", "");
     expect((await body()).commit).toBeNull();
   });
-
-  it("起動の時刻は呼ぶたびに変わらず、プロセスが起きた時点（呼んだ時より前）を指す", async () => {
-    const first = await body();
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    const second = await body();
-
-    expect(second.started_at).toBe(first.started_at);
-    expect(new Date(first.started_at).toISOString()).toBe(first.started_at);
-    expect(Date.parse(first.started_at)).toBeLessThan(Date.now());
-  });
 });

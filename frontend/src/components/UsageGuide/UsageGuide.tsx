@@ -8,7 +8,8 @@ import { textVariants } from "@/components/ui/Text/Text";
 import FloatingPanel from "@/components/FloatingPanel/FloatingPanel";
 import { cn } from "@/lib/cn";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
-import { USAGE_GUIDE_ATTRIBUTE, isInUsageGuide, isUnselectedTab, usageTargetOf, useLiveTarget } from "./usageTarget";
+import { USAGE_GUIDE_ATTRIBUTE, isInUsageGuide } from "@/components/ui/usageMarks";
+import { isUnselectedTab, usageTargetOf, useLiveTarget } from "./usageTarget";
 
 /** 値を動かすキー。説明を見る状態では、フォーカスのある部品の値を変えさせない。 */
 const VALUE_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
@@ -203,7 +204,6 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
           {target?.opens && (
             <Button
               usage={null}
-              size="xs"
               className="self-start"
               // 中を展開して説明だけを閉じ、中の部品を選ぶ続きへ戻る。開いた先は、終えたあとも開いたまま残る。
               onClick={() => {

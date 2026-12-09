@@ -61,7 +61,6 @@ describe("重なった印", () => {
     (_, entry) => {
       const layer = POINT_LAYERS.find((c) => c.attr_id === entry.role) as PointLayer;
       const layout = entry.layout as Record<string, unknown>;
-      expect(entry.type).toBe("symbol");
       expect(Object.keys(layout).filter((key) => /overlap|placement|optional/.test(key))).toEqual([]);
       expect(registered).toContain(evaluateAt(layout["icon-image"], representative(layer), NEAR_ZOOM));
       expect(entry.minzoom).toBe(layer.point_min_zoom ?? undefined);

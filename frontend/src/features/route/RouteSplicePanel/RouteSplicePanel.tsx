@@ -13,7 +13,7 @@ import { costAxisColor, costAxisLabel, type PenaltyCatalog } from "@/lib/routePe
 import type { RouteCandidate } from "@/types/route";
 import { Button } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { cardVariants } from "@/components/ui/Card/Card";
 
@@ -113,7 +113,7 @@ export default function RouteSplicePanel({
           usage={t("cancelUsage")}
           variant="ghost"
           size="bare"
-          className="-ml-2 px-0.5 text-[15px]"
+          className={cn(typeRole.body, "-ml-2 px-0.5")}
           aria-label={t("cancel")}
           onClick={onCancel}
         >
@@ -183,7 +183,7 @@ export default function RouteSplicePanel({
           {sameRouteName !== null && (
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
               <p className={textVariants({ variant: "hint" })}>{t("sameRoute", { name: sameRouteName })}</p>
-              <Button size="xs" onClick={onApply} aria-busy={applying} usage={t("switchToSameUsage")}>
+              <Button onClick={onApply} aria-busy={applying} usage={t("switchToSameUsage")}>
                 {t("switchToSame", { name: sameRouteName })}
               </Button>
             </div>

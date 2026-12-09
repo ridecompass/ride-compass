@@ -64,7 +64,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
   const sidebarToggle = navigating ? undefined : (
     <Button
       variant={panels.sidebarCollapsed ? undefined : "ghost"}
-      size={panels.sidebarCollapsed ? "sm" : "close"}
+      size={panels.sidebarCollapsed ? "md" : "close"}
       onClick={panels.toggleSidebar}
       aria-label={panels.sidebarCollapsed ? "パネルを開く" : "パネルを閉じる"}
       className="self-start"
@@ -134,8 +134,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       <Button
         usage="作った候補の一覧へ戻ります。"
         variant="ghost"
-        size="sm"
-        className="min-h-11 self-start"
+        className="self-start"
         onClick={() => panels.setMobileFace("routeOutcome")}
       >
         ‹ 候補へ戻る
@@ -150,7 +149,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
           {backToOutcome}
           <div className="flex min-w-0 items-center justify-between gap-1">
             <SettingsTabsList />
-            <RouteCountPicker routeCount={props.routeCount} className="min-h-11" />
+            <RouteCountPicker routeCount={props.routeCount} />
           </div>
         </>
       );
@@ -168,16 +167,18 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       {...sheetProps}
       title="ルート結果"
       header={
-        <div ref={crampedRef} className="group/fit flex min-w-0 items-center justify-between gap-2">
+        // 操作の組が「条件を変える」の横に入らない間は、組ごと次の段の右へ下げる（ボタンは押せる大きさのまま）。
+        <div ref={crampedRef} className="group/fit flex min-w-0 flex-wrap items-center justify-between gap-2">
           <Button
             usage="ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。"
-            size="sm"
-            className="min-h-11 flex-shrink-0 whitespace-nowrap"
+            className="flex-shrink-0 whitespace-nowrap"
             onClick={() => panels.setMobileFace("routeSettings")}
           >
             条件を変える
           </Button>
-          {outcome.actions !== null && <div className="flex flex-shrink-0 items-center gap-2">{outcome.actions}</div>}
+          {outcome.actions !== null && (
+            <div className="ml-auto flex flex-shrink-0 items-center gap-2">{outcome.actions}</div>
+          )}
         </div>
       }
     >

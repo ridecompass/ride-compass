@@ -1,11 +1,13 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { forwardRef } from "react";
 import { cn } from "@/lib/cn";
+import { typeRole } from "@/components/ui/Text/Text";
 
 // 押すと1回動く操作のボタン。画面のボタンはすべてこれか、押して切り替える`Toggle`・
-// 1つを選ぶ`ToggleGroup`・`Tabs`を使う（見た目はここだけが決める）。
+// 1つを選ぶ`ToggleGroup`・`Tabs`を使う（見た目はここだけが決める）。押せる所の下限（44px四方）は、どの大きさでもここが持つ
+// （docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。
 export const buttonVariants = cva(
-  "inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap border font-normal leading-none transition-colors disabled:cursor-default disabled:opacity-50 [&_svg]:shrink-0",
+  "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap border font-normal leading-none transition-colors disabled:cursor-default disabled:opacity-50 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -40,24 +42,19 @@ export const buttonVariants = cva(
         info: "border-0 bg-transparent text-[var(--color-muted)] aria-expanded:text-[var(--color-accent-text)]",
       },
       size: {
-        xs: "rounded-sm px-1.5 py-0.5 text-[length:var(--font-size-xs)]",
-        sm: "rounded-sm px-2 py-1 text-[length:var(--font-size-sm)]",
-        md: "rounded-sm px-3.5 py-2 text-[length:var(--font-size-md)]",
-        /** 四角のアイコンボタン。 */
-        icon: "size-8 rounded-sm",
+        /** 文字のボタン。文字のボタンの大きさはこれ1つ。 */
+        md: cn(typeRole.body, "rounded-sm px-3.5"),
+        /** 四角のアイコンボタン。丸くするときは`shape: "pill"`と組む。 */
+        icon: "size-11 rounded-sm",
         /** パネルの操作のボタン。アイコンだけを置き、名前は`aria-label`で渡す（長押し・マウスを重ねると、名前と使い方が
          * `components/UsageGuide/UsageTooltip.tsx`のツールチップに出る）。 */
         panelIcon: "rounded-sm px-1.5 py-1",
         /** パネルの主役の操作（ルート生成・このルートで走る）。`panelIcon`と同じ高さで、アイコンに短い文字（`ButtonLabel`）を添える。
          * 置いた行が収まりきらない間（`hooks/useCramped.ts: useCramped`）は文字を隠し、余白も`panelIcon`と同じに詰める
          * （docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」の「今の部品が持つ形」）。 */
-        panelLabeled: "rounded-sm px-2 py-1 text-[length:var(--font-size-sm)] group-data-[cramped=true]/fit:px-1.5",
+        panelLabeled: cn(typeRole.body, "rounded-sm px-2 py-1 group-data-[cramped=true]/fit:px-1.5"),
         /** 窓・小窓・案内を閉じる✕（`ghost`と組む）。✕は細い字形なので、控えめな色にせず文字の色で描く。 */
-        close: "size-7 rounded-sm text-[length:var(--font-size-md)] text-[var(--foreground)]",
-        /** 上部の帯の印（警報）。値の並びに混ざるので、枠の無い`ghost`と組む。 */
-        headerIcon: "size-7 rounded-sm",
-        /** 小さい丸のアイコンボタン。 */
-        iconRound: "size-6.5 rounded-full",
+        close: cn(typeRole.heading, "size-11 rounded-sm text-[var(--foreground)]"),
         /** 地図右上の列の1段。 */
         mapCtrl: "h-[var(--map-ctrl-button-size)] w-[var(--map-ctrl-column-width)] flex-col gap-0.5",
         /** 大きさを中身と呼び出し側に任せる（infoの(i)等）。余白は既定の0のまま。 */
@@ -98,7 +95,7 @@ export function ButtonLabel({ children }: { children: string }) {
  * そのまま含める（docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。
  */
 export function MapCtrlLabel({ children }: { children: string }) {
-  return <span className="text-[12px] leading-none font-semibold">{children}</span>;
+  return <span className={cn(typeRole.caption, "leading-none font-semibold")}>{children}</span>;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(

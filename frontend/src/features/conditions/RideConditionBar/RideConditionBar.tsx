@@ -23,7 +23,7 @@ import {
 import { Button } from "@/components/ui/Button/Button";
 import { NumberInput } from "@/components/ui/NumberInput/NumberInput";
 import { Input } from "@/components/ui/Input/Input";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 
@@ -66,13 +66,15 @@ function ConditionTrigger({
       {...buttonProps}
       variant="mapCtrl"
       size="mapCtrl"
-      className={cn("h-auto min-h-[var(--map-ctrl-button-size)] flex-col gap-px py-[3px]", linked && LENS_LINK_CLASS)}
+      className={cn("h-auto min-h-[var(--map-ctrl-button-size)] flex-col gap-px py-0.5", linked && LENS_LINK_CLASS)}
       aria-description={linked ? LENS_LINK_DESCRIPTION : undefined}
       aria-label={t("trigger", { name })}
       title={name}
     >
       {icon}
-      <span className="flex flex-col items-center text-[12px] leading-[1.1] font-semibold whitespace-nowrap">
+      <span
+        className={cn(typeRole.caption, "flex flex-col items-center leading-[1.1] font-semibold whitespace-nowrap")}
+      >
         {children}
       </span>
     </Button>

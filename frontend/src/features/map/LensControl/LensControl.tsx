@@ -12,7 +12,7 @@ import { Dot } from "@/components/ui/Dot/Dot";
 import { ClearLensIcon } from "@/components/ui/icons/icons";
 import { BurdenPaintIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
 import { LensRow, type LensOption } from "./LensRow";
@@ -79,7 +79,10 @@ export default function LensControl({
             variant="float"
             size="bare"
             shape="pill"
-            className="min-h-[var(--map-ctrl-button-size)] max-w-full flex-row items-center gap-1 border-[var(--color-muted)] px-2.5 py-1 text-[length:var(--font-size-sm)] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent-strong)]"
+            className={cn(
+              typeRole.body,
+              "min-h-[var(--map-ctrl-button-size)] max-w-full flex-row items-center gap-1 border-[var(--color-muted)] px-2.5 py-1 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent-strong)]",
+            )}
             aria-label={`${namesLensOnly ? lensScreenName : `${lensScreenName}: ${pillLabel}`}（タップで変更）`}
             title={statusLabel}
             usage={`選んだ要因の${LENS_QUANTITY_LABEL}で、地図の道路[ルートを作った後はルートの線]を塗ります。\n・横の帯は左ほど小さく、右ほど大きい難所です（右に値があれば、その値から一番濃い色）。\n・道を押すと、その道の値が出ます。`}
@@ -96,7 +99,10 @@ export default function LensControl({
             {/* 段の数に依らず固定の幅で等分し、段の多い軸でもピルを横に伸ばさない。地図が狭いときは名前より先に縮める。 */}
             {bands.length > 0 && (
               <span
-                className="flex min-w-0 shrink-[8] items-center gap-0.5 overflow-hidden text-[0.65rem] text-[var(--foreground)]"
+                className={cn(
+                  typeRole.caption,
+                  "flex min-w-0 shrink-[8] items-center gap-0.5 overflow-hidden text-[var(--foreground)]",
+                )}
                 aria-hidden="true"
               >
                 <span className="flex h-1.5 w-12 min-w-0 shrink overflow-hidden rounded-[1px]">
@@ -107,7 +113,7 @@ export default function LensControl({
                 {reddest !== null && <span className="flex-shrink-0">{reddest}</span>}
               </span>
             )}
-            <span aria-hidden="true" className="text-[0.7rem] text-[var(--color-muted)]">
+            <span aria-hidden="true" className={cn(typeRole.caption, "text-[var(--color-muted)]")}>
               ▾
             </span>
           </Button>
@@ -120,13 +126,13 @@ export default function LensControl({
           <p className="mb-1.5 font-semibold">{lensScreenName}</p>
           {/* ピルの状態ドットの意味。titleはスマホでは出ないため、開いた先で文として読ませる。 */}
           {statusNotice && (
-            <p className="mb-1.5 text-[length:var(--font-size-sm)]" role="status">
+            <p className={cn(typeRole.body, "mb-1.5")} role="status">
               {statusNotice}
             </p>
           )}
           {caveat && <p className={cn(textVariants({ variant: "warning" }), "mb-1.5")}>{caveat}</p>}
           {catalogNotice !== null && (
-            <p className="mb-1.5 text-[length:var(--font-size-sm)]" role="status">
+            <p className={cn(typeRole.body, "mb-1.5")} role="status">
               {catalogNotice}
             </p>
           )}

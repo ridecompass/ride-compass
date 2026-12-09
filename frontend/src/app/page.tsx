@@ -1,7 +1,6 @@
 "use client";
 
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { SHEET_LEVEL_VH } from "@/components/BottomSheet/BottomSheet";
+import { useEffect, useMemo, useRef, useState } from "react";
 import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice";
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
@@ -85,8 +84,6 @@ function HomeMap({ open }: { open: boolean }) {
 
   // スマホで地図の下の板を中の段へ広げているか。
   const sheetExpanded = isMobile && panels.panelsShown && panels.sheetLevel === "medium";
-  // スマホで地図の下の板が覆う高さ。地図の下の隅に置く物（俯瞰図・地図の帰属表示）はその上へ上げる。
-  const mobileSheetHeight = isMobile && panels.panelsShown ? `${SHEET_LEVEL_VH[panels.sheetLevel]}vh` : "0px";
   function openConditions() {
     setSettingsTab("generate");
     panels.showRouteSettings();
@@ -226,7 +223,7 @@ function HomeMap({ open }: { open: boolean }) {
   }, [plan, progressKm, riding.fixedAtMs]);
 
   return (
-    <div className="flex h-dvh flex-col" style={{ "--mobile-sheet-height": mobileSheetHeight } as CSSProperties}>
+    <div className="flex h-dvh flex-col">
       <HomeHeader
         ride={
           navigating

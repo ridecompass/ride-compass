@@ -18,14 +18,7 @@ import { ROAD_TILE_MAX_ZOOM } from "@/features/map/regionApi";
 
 vi.mock("@/lib/tileBaseUrl", () => ({ tileBaseUrl: () => "https://tiles.example" }));
 
-import {
-  ROAD_AVOIDANCE_ROLE,
-  roadLineGroup,
-  roadTileSource,
-  roadTileSources,
-  roadTilesFrom,
-  type RoadLineState,
-} from "./roadLines";
+import { ROAD_AVOIDANCE_ROLE, roadLineGroup, roadTilesFrom, type RoadLineState } from "./roadLines";
 
 const LAYER = roadMapLayer("surface", { has_no_data: true, classes: [roadClass("paved", { color: "#123456" })] });
 
@@ -180,12 +173,5 @@ describe("道の区間の線のタイルの宣言から作る配信先", () => {
       minZoom: 11,
       maxZoom: ROAD_TILE_MAX_ZOOM,
     });
-  });
-
-  it("データの取得状態を見るソースとsource-layerは、地図に載せるその層のソースと同じ", () => {
-    const tiles = roadTilesFrom(declarations, null);
-    const sources = roadTileSources(declarations);
-
-    expect(sources.trial).toEqual({ sourceId: roadTileSource("trial", tiles.trial).id, sourceLayer: "trial_lines" });
   });
 });

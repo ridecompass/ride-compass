@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { GuideText } from "./GuideText";
 
 describe("GuideText", () => {
-  it("文の字は変えず、字の間では折らずに、言葉のまとまりの間にだけ折り返せる印を置く", () => {
+  it("文の字は変えず、言葉のまとまりの間にだけ折り返せる印を置く", () => {
     const text = "雨の降っている所と、この先の雨雲を、時刻を動かして見られます。";
     render(
       <p data-testid="guide">
@@ -22,7 +22,6 @@ describe("GuideText", () => {
     const guide = screen.getByTestId("guide");
     expect(guide).toHaveTextContent(text);
     expect(guide.querySelectorAll("wbr").length).toBeGreaterThan(0);
-    expect(guide.firstElementChild).toHaveClass("break-keep");
   });
 
   it("知っているボタンの名前だけをアイコン（と、ボタンが添える文字）に替え、名前は読み上げと吹き出しに残す", () => {

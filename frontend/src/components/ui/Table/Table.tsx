@@ -1,10 +1,11 @@
 import { cn } from "@/lib/cn";
+import { typeRole } from "@/components/ui/Text/Text";
 
 // 一覧表。表だけが横にはみ出すことがあるため、外枠が横スクロールを持つ（ページ全体は横に動かさない）。
 export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
     <div className="overflow-x-auto rounded-sm border border-[var(--color-border-muted)]">
-      <table className={cn("w-full border-collapse text-[length:var(--font-size-sm)]", className)} {...props} />
+      <table className={cn(typeRole.body, "w-full border-collapse", className)} {...props} />
     </div>
   );
 }

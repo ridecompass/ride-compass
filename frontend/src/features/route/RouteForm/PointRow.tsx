@@ -10,8 +10,6 @@ import { chooseResultOf, placeOnMapUsage } from "@/features/route/pointNames";
 import { cn } from "@/lib/cn";
 import type { PointTarget } from "@/types/route";
 
-/** 行の右に並べるアイコンのボタンの形（スマホは押せる所を44px四方にする）。 */
-export const ROW_ICON_CLASS = "flex-none max-mobile:size-11";
 // スマホでは、44px 四方のボタンを並べると名前の幅が残らないので、行を押して開く小窓（地図で置く・保存した地点を持つ）に任せる。
 const MOBILE_HIDDEN = "max-mobile:hidden";
 
@@ -62,18 +60,20 @@ export default function PointRow({
     <li
       {...rowProps}
       className={cn(
-        "relative flex min-h-8 items-center gap-0.5 rounded-sm border border-transparent max-mobile:min-h-11",
+        "relative flex items-center gap-0.5 rounded-sm border border-transparent",
         selected && "border-[var(--color-accent)] bg-[var(--color-accent-bg)]",
         className,
       )}
     >
-      <button
-        type="button"
-        className="flex min-h-8 min-w-0 flex-auto cursor-pointer max-mobile:min-h-11 items-center gap-1.5 bg-transparent py-0 pl-1.5 text-left"
+      {/* 行の全体を押す。中の名前を「…」で省いて縮めるので、部品の縮まない形を外し、行の高さを文字に合わせる（省いた字の下を欠かない）。 */}
+      <Button
+        variant="menu"
+        size="bare"
+        className="min-w-0 flex-auto shrink gap-1.5 pl-1.5 leading-normal"
         aria-label={t("route.pointRow.name", { title, name: name ?? t("route.points.unset") })}
         aria-pressed={selected}
         onClick={() => onOpen("search", null)}
-        data-usage={usage}
+        usage={usage}
       >
         {mark}
         <span className={cn(textVariants({ variant: "note" }), "w-12 flex-none")}>
@@ -82,18 +82,18 @@ export default function PointRow({
         <span
           className={cn(
             textVariants({ variant: "body" }),
-            "min-w-0 flex-auto truncate max-mobile:text-[15px]",
+            "min-w-0 flex-auto truncate",
             name === null && "text-[var(--color-muted)]",
           )}
         >
           {name ?? placeholder}
         </span>
-      </button>
+      </Button>
       {placing && (
         <Button
           variant="ghost"
           size="icon"
-          className={cn(ROW_ICON_CLASS, MOBILE_HIDDEN)}
+          className={cn("flex-none", MOBILE_HIDDEN)}
           aria-label={t("route.pointRow.placeOnMap", { title })}
           onClick={onPlaceOnMap}
           usage={t("route.pointRow.placeOnMapUsage", { title, howTo: placeOnMapUsage(title) })}
@@ -104,7 +104,7 @@ export default function PointRow({
       <Button
         variant="ghost"
         size="icon"
-        className={cn(ROW_ICON_CLASS, MOBILE_HIDDEN)}
+        className={cn("flex-none", MOBILE_HIDDEN)}
         aria-label={t("route.search.findSaved", { title })}
         disabled={nothingToStar}
         onClick={(event) => onOpen("saved", event.currentTarget)}

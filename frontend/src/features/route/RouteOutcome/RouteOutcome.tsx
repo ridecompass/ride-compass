@@ -7,7 +7,7 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { BurdenIcon, FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
@@ -161,7 +161,10 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
           <div
             role="group"
             aria-label={t("outcome.figuresSample")}
-            className="flex min-w-[5.25rem] flex-none flex-col whitespace-nowrap justify-start gap-0.5 rounded-sm border border-dashed border-[var(--color-border)] px-1.5 pt-1 text-[length:var(--font-size-xs)] text-[var(--color-muted-strong)]"
+            className={cn(
+              typeRole.caption,
+              "flex min-w-[5.25rem] flex-none flex-col whitespace-nowrap justify-start gap-0.5 rounded-sm border border-dashed border-[var(--color-border)] px-1.5 pt-1 text-[var(--color-muted-strong)]",
+            )}
           >
             <span className="flex items-center justify-between gap-1">
               <CandidateFiguresInfo />
@@ -201,7 +204,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                     </span>{" "}
                     <span>
                       {route.distance_km.toFixed(1)}
-                      <span className="text-[length:var(--font-size-xs)] font-normal">km</span>
+                      <span className={cn(typeRole.caption, "font-normal")}>km</span>
                     </span>
                   </span>{" "}
                   <span className="flex items-center justify-between gap-1 font-normal text-[var(--color-muted-strong)]">
@@ -237,7 +240,8 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
           <TabsContent
             key={route.id}
             // 結果の中の道のりのグラフ（図の名前の帯の下に描く高さ）は、板を低く保つため走行中の地図の下の図より低くする。
-            className="flex flex-col gap-2 data-[state=inactive]:hidden"
+            // スマホの地図の下の板の小の段では、候補のカードまでを出し、選んだ候補の中身は中の段で出す。
+            className="flex flex-col gap-2 data-[state=inactive]:hidden group-data-[level=small]/sheet:hidden"
             style={{ "--profile-chart-height": "4.25rem" } as CSSProperties}
             value={route.id}
           >

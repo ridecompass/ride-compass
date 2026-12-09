@@ -8,7 +8,7 @@
  *
  * 差し替えたもの: 道の区分の層は画面の設定の応答としてテストが組む（本番の層は管理DBが持つ）。
  *
- * ここで見ないもの: タブ・難所のグラフの見方・経由地の印 → `RouteProfile.test.tsx`。折れ線の点・帯の切れ目・地点の値・行の計算 →
+ * ここで見ないもの: タブ・経由地の印 → `RouteProfile.test.tsx`。折れ線の点・帯の切れ目・地点の値・行の計算 →
  * `profileLayers.test.ts`。選んだレイヤを覚えること → `useProfileLayers.test.ts`。
  */
 import { screen, waitFor, within } from "@testing-library/react";
@@ -42,7 +42,6 @@ describe("RouteProfile の「表示」の図", () => {
     expect(
       screen.getByText(translate("route.profile.range", { layer: ELEVATION, max: "32", min: "12", unit: "m" })),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: new RegExp(`^${translate("route.profile.lensGuide")}`) })).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: LAYER_PICKER }));
     const elevation = within(screen.getByRole("dialog")).getByRole("checkbox", { name: ELEVATION });
