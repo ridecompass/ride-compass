@@ -13,7 +13,7 @@ import type { SelectedRouteSegment } from "@/types/route";
 import ProfileMarks, { type ProfileWaypoint, type ValueTick } from "./ProfileMarks";
 import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, type ProfileScale } from "./profileScale";
 import { useProfileGesture } from "./useProfileGesture";
-import { tone, typeRole } from "@/components/ui/Text/Text";
+import { tone } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { shape, surface } from "@/components/ui/surface";
 
@@ -110,7 +110,7 @@ export default function ProfileChart({
           距離の目盛りは図の中の下の角に重ね、図の下に段を取らない（スマホの地図の下の板の低い高さで図を大きく見せる）。 */}
       <div className={cn(shape.box, surface.sunken)}>
         {!riding && (
-          <p aria-hidden="true" className={cn(typeRole.caption, "m-0 flex h-12 items-center px-1.5", tone.faint)}>
+          <p aria-hidden="true" className={cn("text-caption", "m-0 flex h-12 items-center px-1.5", tone.faint)}>
             {label}
           </p>
         )}

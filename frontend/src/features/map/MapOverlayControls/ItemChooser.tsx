@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/Button/Button";
 import { ListedIcon, UnlistedIcon } from "@/components/ui/icons/lucideIcons";
 import type { OverlayLayerChip } from "./OverlayLayerRow";
-import { tone, typeRole } from "@/components/ui/Text/Text";
+import { tone } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { shape, surface } from "@/components/ui/surface";
 
@@ -21,13 +21,13 @@ export default function ItemChooser({
 }) {
   return (
     <div className={cn("my-0.5 px-2 py-1", surface.hover, shape.box)}>
-      <p className={cn(typeRole.caption, "m-0", tone.muted)}>一覧に並べる項目を選びます。地図には出しません。</p>
+      <p className={cn("text-caption", "m-0", tone.muted)}>一覧に並べる項目を選びます。地図には出しません。</p>
       <ul className="m-0 flex list-none flex-col p-0">
         {members.map((member) => {
           const listed = isListed(member);
           const Icon = listed ? ListedIcon : UnlistedIcon;
           return (
-            <li key={member.id} className={cn(typeRole.body, "flex items-center gap-1.5 py-0.5")}>
+            <li key={member.id} className={cn("text-body", "flex items-center gap-1.5 py-0.5")}>
               <Button
                 variant="ghost"
                 size="bare"

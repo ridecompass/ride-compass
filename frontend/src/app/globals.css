@@ -19,21 +19,20 @@
   /* 地図の下の板の上の縁の影（板を地図から浮かせる）。 */
   --shadow-sheet: 0 -2px 16px rgba(0, 0, 0, 0.3);
 
-  /* 文字の大きさの段。アプリの文字の大きさはこの段だけで持ち、幅で詰めない（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
-   * Tailwindの既定の段を消して置き直すので、`text-xs`等はこの値を指す。名前を既定のまま使うのは、クラスの後勝ちを解く
-   * tailwind-mergeが既定の名前だけを文字の大きさと知っていて、独自の名前は文字の色と取り違えて消すため。
-   * xs: 補足（単位・件数・注記）、sm: 補いの説明、base: 本文、lg: 入力欄（16px未満だとiOS Safariが入れるときに拡大する）、
-   * xl: 見出し、2xl: ページの見出し、3xl〜5xl: 走行中に離れて読む字。 */
+  /* 文字の役割と大きさ。アプリの文字の大きさはこの段だけで持ち、幅で詰めない（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
+   * Tailwindの既定の段は消し、画面は`text-caption`等の役割の名前で選ぶ。名前は lib/cn.ts の THEME_TEXT にも書く（tailwind-merge が
+   * 文字の大きさと知る名前）。caption: 補足（単位・件数・注記）、hint: 補いの説明、body: 本文とボタン、input: 入力欄（16px未満だと
+   * iOS Safariが入れるときに拡大する）、heading: 見出し、title: ページの見出し、glance-*: 走行中に離れて読む字。 */
   --text-*: initial;
-  --text-xs: 0.75rem;
-  --text-sm: 0.8125rem;
-  --text-base: 0.9375rem;
-  --text-lg: 1rem;
-  --text-xl: 1.0625rem;
-  --text-2xl: 1.375rem;
-  --text-3xl: 1.5rem;
-  --text-4xl: 2rem;
-  --text-5xl: 2.75rem;
+  --text-caption: 0.75rem;
+  --text-hint: 0.8125rem;
+  --text-body: 0.9375rem;
+  --text-input: 1rem;
+  --text-heading: 1.0625rem;
+  --text-title: 1.375rem;
+  --text-glance-sm: 1.5rem;
+  --text-glance: 2rem;
+  --text-glance-lg: 2.75rem;
 }
 
 /* 色の名前。値はこの下のroot要素の宣言（ライト）とダークの再定義が持ち、ここでは名前だけを付ける。
@@ -250,7 +249,7 @@ html[data-consented] [data-account-gate="loading"] {
   input[type="number"] {
     min-height: 36px;
     font-family: inherit;
-    font-size: var(--text-lg);
+    font-size: var(--text-input);
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border-strong);
     background: var(--color-surface);
@@ -331,7 +330,7 @@ html[data-consented] [data-account-gate="loading"] {
   height: 2rem;
   padding: 0;
   color: var(--foreground);
-  font-size: var(--text-2xl);
+  font-size: var(--text-title);
   line-height: 1;
 }
 

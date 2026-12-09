@@ -7,7 +7,7 @@ import {
   WindDirectionArrowIcon,
   WindIcon,
 } from "@/components/ui/icons/lucideIcons";
-import { inlineGlyph, textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { inlineGlyph, textVariants, tone, weight } from "@/components/ui/Text/Text";
 import { cardinalLabel, downwindOnMapDeg } from "@/lib/cardinalLabel";
 import { cn } from "@/lib/cn";
 import { isPreviousRunTime, previousRunNotice } from "@/lib/previousRun";
@@ -88,7 +88,7 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
       <div className="mt-2 overflow-x-auto [scrollbar-width:thin]">
         <table className="border-separate border-spacing-x-1.5 border-spacing-y-0.5 text-center tabular-nums">
           <thead>
-            <tr className={cn(typeRole.caption, tone.muted)}>
+            <tr className={cn("text-caption", tone.muted)}>
               <th scope="col" className={cn("sticky left-0", surface.base)}>
                 <span className="sr-only">{t("time")}</span>
               </th>

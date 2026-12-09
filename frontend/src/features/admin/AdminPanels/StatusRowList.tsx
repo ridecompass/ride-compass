@@ -1,6 +1,6 @@
 import { Callout } from "@/components/ui/Callout/Callout";
 import { Dot } from "@/components/ui/Dot/Dot";
-import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants, tone, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { line } from "@/components/ui/surface";
 
@@ -50,7 +50,7 @@ export function StatusRowList({
             <details className={line.bottom}>
               <summary className="flex cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
                 <Dot tone={row.flagged ? "error" : "neutral"} aria-hidden="true" />
-                <span className={cn(textVariants({ variant: "code" }), typeRole.body, "min-w-0 flex-auto")}>
+                <span className={cn(textVariants({ variant: "code" }), "text-body", "min-w-0 flex-auto")}>
                   {row.name}
                 </span>
                 <span className={cn(textVariants({ variant: "note" }), "flex-none tabular-nums")}>{row.scale}</span>
@@ -58,7 +58,7 @@ export function StatusRowList({
               </summary>
               <dl className="mb-2 flex flex-col gap-0.5 pl-4">
                 {row.detail.map((item) => (
-                  <div key={item.label} className={cn(typeRole.body, "flex flex-wrap gap-2")}>
+                  <div key={item.label} className={cn("text-body", "flex flex-wrap gap-2")}>
                     <dt className={cn("m-0 min-w-20 flex-none", tone.muted)}>{item.label}</dt>
                     <dd className="m-0 min-w-0 flex-auto tabular-nums wrap-anywhere">{item.value}</dd>
                   </div>

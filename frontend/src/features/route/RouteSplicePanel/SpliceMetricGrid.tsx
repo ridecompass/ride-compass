@@ -10,7 +10,7 @@ import {
   formatMetric,
   metricDifferences,
 } from "@/features/route/routeEditDiff";
-import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants, tone, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import type { RouteCandidate } from "@/types/route";
 
@@ -28,7 +28,7 @@ export default function SpliceMetricGrid({
   const metrics = metricDifferences(displayed, preview);
   const halves = [metrics.slice(0, 2), metrics.slice(2)];
   return (
-    <div className={cn(typeRole.body, "grid grid-cols-2 gap-x-3 gap-y-0.5")}>
+    <div className={cn("text-body", "grid grid-cols-2 gap-x-3 gap-y-0.5")}>
       {halves.map((half, index) => (
         // 5つの要素をこのgridの直接の子にする（行のラッパを挟むと列が行ごとに独立し、
         // 「所要」と「28分」のように縦位置が揃わない）。
@@ -51,7 +51,7 @@ export default function SpliceMetricGrid({
                 <dd className={cn("m-0", weight.bold, deltaToneClass(deltaAttrs))} {...deltaAttrs}>
                   {metric.after !== null ? formatMetric(metric, metric.after) : ""}
                 </dd>
-                <dd className={cn(typeRole.caption, "m-0", deltaToneClass(deltaAttrs))} {...deltaAttrs}>
+                <dd className={cn("text-caption", "m-0", deltaToneClass(deltaAttrs))} {...deltaAttrs}>
                   {metric.delta !== null ? formatDelta(metric.delta, metric.digits) : ""}
                 </dd>
               </Fragment>

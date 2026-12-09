@@ -1,7 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { forwardRef } from "react";
 import { cn } from "@/lib/cn";
-import { typeRole } from "@/components/ui/Text/Text";
 
 // 押すと1回動く操作のボタン。画面のボタンはすべてこれか、押して切り替える`Toggle`・
 // 1つを選ぶ`ToggleGroup`・`Tabs`を使う（見た目はここだけが決める）。見た目の高さは重要度と主従の段（主役の操作 40px・
@@ -55,20 +54,20 @@ export const buttonVariants = cva(
       size: {
         /** 主役の操作（ルート生成・走行開始）。画面に1つだけ置く。見た目 40px で、押せる範囲は見えない縁で上下に広げる。 */
         lg: cn(
-          typeRole.body,
+          "text-body",
           "relative min-h-10 rounded-sm px-4 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
         ),
         /** 文字のボタン（文字の左にアイコンを添えてよい）。 */
-        md: cn(typeRole.body, "min-h-9 rounded-sm px-3"),
+        md: cn("text-body", "min-h-9 rounded-sm px-3"),
         /** 脇の操作と移る口（条件を変える・標準に戻す・＋経由地）。枠を持たない`ghost`・`text`と組む。 */
-        sm: cn(typeRole.hint, "min-h-7 rounded-sm px-1.5"),
+        sm: cn("text-hint", "min-h-7 rounded-sm px-1.5"),
         /** 四角のアイコンボタン。誰でも分かる記号（閉じる・戻る・拡大縮小・現在地・その他・共有）だけに使い、名前は`aria-label`で渡す
          * （docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。丸くするときは`shape: "pill"`と組む。 */
-        icon: cn(typeRole.body, "size-9 rounded-sm"),
+        icon: cn("text-body", "size-9 rounded-sm"),
         /** 脇の四角のアイコンボタン（⋮・ⓘ・行の中の操作）。 */
-        iconSm: cn(typeRole.body, "size-7 rounded-sm"),
+        iconSm: cn("text-body", "size-7 rounded-sm"),
         /** 窓・小窓・案内を閉じる✕（`ghost`と組む）。✕は細い字形なので、控えめな色にせず文字の色で描く。 */
-        close: cn(typeRole.heading, "size-8 rounded-sm text-foreground"),
+        close: cn("text-heading", "size-8 rounded-sm text-foreground"),
         /** 地図右上の列の1段。 */
         mapCtrl: "h-(--map-ctrl-button-size) w-(--map-ctrl-column-width) flex-col gap-0.5",
         /** 大きさを中身と呼び出し側に任せる（infoの(i)等）。余白は既定の0のまま。 */
@@ -100,7 +99,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, Var
  * そのまま含める（docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。
  */
 export function MapCtrlLabel({ children }: { children: string }) {
-  return <span className={cn(typeRole.caption, "leading-none font-semibold")}>{children}</span>;
+  return <span className={cn("text-caption", "leading-none font-semibold")}>{children}</span>;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(

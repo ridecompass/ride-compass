@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { DialogContent, DialogRoot } from "@/components/ui/Dialog/Dialog";
 import { RecallSavedIcon, SaveConditionsIcon } from "@/components/ui/icons/lucideIcons";
 import { Input } from "@/components/ui/Input/Input";
-import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants, tone, weight } from "@/components/ui/Text/Text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
@@ -44,7 +44,7 @@ interface SavedConditionsPanelProps {
 
 function DescriptionRows({ rows }: { rows: [term: string, detail: React.ReactNode][] }) {
   return (
-    <dl className={cn(typeRole.body, "grid grid-cols-[auto_1fr] gap-x-3 gap-y-1")}>
+    <dl className={cn("text-body", "grid grid-cols-[auto_1fr] gap-x-3 gap-y-1")}>
       {rows.map(([term, detail]) => (
         <div key={term} className="contents">
           <dt className={tone.muted}>{term}</dt>

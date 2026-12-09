@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
-import { typeRole } from "@/components/ui/Text/Text";
+
 import { cn } from "@/lib/cn";
 
 /**
@@ -27,7 +27,7 @@ export function RowButton({ label, next = false, className, ...props }: RowButto
     <Button
       variant="ghost"
       size="bare"
-      className={cn(rowClass, typeRole.body, "w-full justify-between gap-2 px-1.5 text-left", className)}
+      className={cn(rowClass, "text-body", "w-full justify-between gap-2 px-1.5 text-left", className)}
       {...props}
     >
       <span className="min-w-0">{label}</span>

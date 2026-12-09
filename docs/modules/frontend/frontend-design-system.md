@@ -26,7 +26,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | 層 | 置き場 | 持つもの |
 |---|---|---|
 | 0 値 | `app/globals.css` | 文字の段（`@theme`の`--text-*`）・色（`--color-*`）・余白（Tailwindのスペーシングと`--space-*`）・角丸・影・重なり順（「3」） |
-| 1 役割 | `ui/Text/Text.tsx: typeRole`・`tone`・`weight`・`leading`、`ui/surface.ts` | 文字の役割（補足・補い・本文・入力・見出し・走行中の字）を段の名前へ当てる。段の名前（`text-xs`等）を書くのは`typeRole`だけにする。文字の色・太さ・行の高さ（`Text.tsx`）と、線・面・角・影（`surface.ts`）も、値を使いどころの名前へ当てる。余白は「5-1」の2段 |
+| 1 役割 | `ui/Text/Text.tsx: tone`・`weight`・`leading`、`ui/surface.ts` | 文字の色・太さ・行の高さ（`Text.tsx`）と、線・面・角・影（`surface.ts`）も、値を使いどころの名前へ当てる。余白は「5-1」の2段 |
 | 2 部品 | `components/ui/` | 役割と値から、押せる所の広さ・枠・面・状態の見た目を持つ（「4」）。部品が付ける説明の印（`ui/usageMarks.ts`）もこの層 |
 | 3 組み合わせた部品 | `components/`の`ui/`の外 | 部品を組んだ、機能をまたぐ形（地図の下の板・説明を見る状態・初回の案内等）。部品の役割を選び、並べ方を書く |
 | 4 画面 | `features/`・`app/` | 部品と組み合わせた部品を置き、並べ方（flex・grid・gap・位置・幅）だけを書く。文字の大きさ・押せる所の大きさを値で書かない。色・字の太さ・行の高さ・角・影は層1の役割か部品の`variant`を選び、幅・高さは段の値（`max-w-45`等）かほかの値から計算する形（`calc`・`min()`・変数）で書く。大きさを角括弧の長さ（`h-[44px]`等）で直に書かない（状態で変わる見た目も、前置き〔`data-[…]:`等〕で書かず、状態から役割を選ぶ）。どれも検査では縛らず、レビューで見る |
@@ -71,7 +71,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | spacing | Tailwind既定のスペーシングスケール（0.25rem単位）を使う。`--space-*`（`var()`で読む所のための値）はそれと数値が一致し、幅で詰めない。使い方は「5-1」の余白の2段 |
 | radius | `--radius-xs/sm/md/lg`（4・6・10・16px）を`globals.css`の`@theme`へ登録済み。`rounded-xs/sm/md/lg`で使える |
 | shadow | `--shadow-float`（浮いた面）・`--shadow-sheet`（地図の下の板の上の縁）・`--shadow-edge`（地図のボタンの1pxの縁）を`@theme`へ登録済み。`shadow-float`等で使える。`lib/cn.ts`の`tailwind-merge`は既定の名前しか影と知らないので、足した名前を`THEME_SHADOWS`で教える（`globals.css`と揃っていることは`structure/classNames.test.ts`が見る） |
-| font-size | `globals.css`の`@theme`で、Tailwind既定の`--text-*`を消して置き直した1つの段（xs 12px・sm 13px・base 15px・lg 16px・xl 17px・2xl 22px・3xl〜5xl は走行中に離れて読む字）。幅で詰めない。`text-xs`等の既定の名前で使い、役割ごとの組み合わせは`ui/Text`の`textVariants`が持つ。各段の役割は`globals.css`の段の上の注記が持つ。任意値の文字の大きさ（角括弧に長さを書く形）は使わない。名前を既定のまま使うのは、`lib/cn.ts`の`tailwind-merge`が独自の名前を文字の色と取り違えて消すため |
+| font-size | `globals.css`の`@theme`で、Tailwind既定の`--text-*`を消して置き直した1つの段で、名前は役割（caption 12px・hint 13px・body 15px・input 16px・heading 17px・title 22px・glance-sm〜glance-lg は走行中に離れて読む字）。幅で詰めない。画面も部品も`text-caption`等の役割の名前で選び、役割ごとの組み合わせ（太さ・色と組む）は`ui/Text`の`textVariants`が持つ。任意値の文字の大きさ（角括弧に長さを書く形）は使わない。足した名前は`lib/cn.ts`の`THEME_TEXT`にも書く（`tailwind-merge`が知らない名前を文字の色と取り違えて消すため） |
 | **color** | **`globals.css`の`@theme inline`で名前を付け、`text-muted`・`bg-surface`・`hover:bg-surface-hover`・`bg-surface/80`のようにTailwindの標準の色のクラスで使う。** 値は`:root`とダークの再定義が持ち、`@theme inline`は`--color-x: var(--color-x)`の形で名前だけを付ける（ユーティリティは`var(--color-x)`を読むので、ダークの再定義と配信の色〔`--color-route-splice`〕に従う。`@theme inline`へ値そのものを書くとユーティリティへ焼き込まれ、ダークが効かない）。Tailwind既定の色は`--color-*: initial`で消してあり、白と黒だけを置き直す。**綴り違い（`bg-surfce`）や既定の色（`text-red-500`）は、Tailwindが何も言わずにクラスを作らない**ので、`structure/classNames.test.ts`が`globals.css`をTailwindに読ませて、`frontend/src`の色・枠・輪・影のクラスがどれも作られることを見る。`style`で色を渡すところ（図・地図）は`var(--color-*)`で読む。**文字・アイコンの青と赤は`text-accent-text`・`text-danger-text`で塗る**——地に塗る`accent`・`danger`は白い文字を載せるためにダークでも濃いままで、文字・アイコンに使うとダークの暗い面に沈む |
 
 ### 重なり順（z-index）
@@ -166,8 +166,8 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
   閉じても見出しの行と主役の1行は残し、地図だけにしても開き直す口と主役の操作を失わない。払うと1段ずつ上下する。段の高さは出した中身に合わせ（決め打ちの高さにすると、中身が短いと下が空く）、中の段は画面の高さの
   6割を上限にして、越える中身は板の中で送る。小の段も上限（画面の4割と17.5remの大きい方）を持ち、小で隠す中身を持たない顔でも小は中より低く止まる（`components/BottomSheet/BottomSheet.tsx: SMALL_MAX_HEIGHT`）。込み入った設定は板に詰めず、専用の画面に出す。地図に重ねる板は同時に1つ。
 - **文字の大きさ**: 本文は15px、補足（単位・注記）は12px以上、入力欄は16px（iOS Safari が入れるときに拡大しない大きさ）。
-  アプリ全体で1つの段（「3. Design Token」）から選び、スマホの幅で詰めない。画面（`components/ui`の外）は段の名前（`text-xs`等）か
-  文字の役割（`ui/Text`）を選ぶだけで、大きさを値で書かない。
+  アプリ全体で1つの段（「3. Design Token」）から選び、スマホの幅で詰めない。画面（`components/ui`の外）は文字の役割の名前（`text-caption`等）を
+  選ぶだけで、大きさを値で書かない。
 - **余白は2段**: まとまりの中は4・8px（`gap-1`・`gap-2`）、まとまりの間は16px（`gap-4`）。間を広く中を狭くして、まとまりを
   枠で囲まずに見せる。押せる所の大きさは部品が持ち、画面の側で書かない（「8」）。
 - **コントラスト**: 文字は背景と4.5:1以上（大きな文字は3:1）。アイコン・押せる部品の輪郭・地図の上に置く部品は、隣の色

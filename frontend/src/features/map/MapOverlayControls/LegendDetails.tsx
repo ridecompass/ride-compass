@@ -11,7 +11,7 @@ import {
   WeatherMarkSwatch,
   weatherMarkParts,
 } from "@/components/WeatherMarkSwatch/WeatherMarkSwatch";
-import { tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { tone, weight } from "@/components/ui/Text/Text";
 import { line, shape } from "@/components/ui/surface";
 
 /** 色見本の点の直径と、線の見本の長さと太さ（px）。点は色が読める大きさにする。 */
@@ -100,14 +100,14 @@ export default function LegendDetails({
             />
           ) : (
             <>
-              {axis.label && <div className={cn(typeRole.caption, weight.bold, tone.neutral)}>{axis.label}</div>}
+              {axis.label && <div className={cn("text-caption", weight.bold, tone.neutral)}>{axis.label}</div>}
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {axis.legend.map((entry) => {
                   const hidden = axis.hiddenKeys.includes(entry.key);
                   return (
                     <li key={entry.key} className={cn(entry.isFallback && FALLBACK_ROW_CLASS)}>
                       <LegendRow entry={entry}>
-                        <div className={cn(typeRole.body, "flex items-center gap-1.5", hidden && "opacity-50")}>
+                        <div className={cn("text-body", "flex items-center gap-1.5", hidden && "opacity-50")}>
                           {renderSwatch(entry)}
                           <span className="min-w-0 flex-1">{entry.label}</span>
                           {hidden && <span className={badgeVariants({ variant: "outline" })}>非表示</span>}

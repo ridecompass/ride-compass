@@ -4,7 +4,7 @@ import * as RadixToggleGroup from "@radix-ui/react-toggle-group";
 import { cva, type VariantProps } from "class-variance-authority";
 import { createContext, useContext } from "react";
 import { cn } from "@/lib/cn";
-import { typeRole } from "@/components/ui/Text/Text";
+
 import { pressable } from "@/components/ui/Button/Button";
 
 // 並んだ選択肢から1つを選ぶ。選択状態（role="radio"・aria-checked・data-state）と矢印キーでの
@@ -32,11 +32,11 @@ const itemVariants = cva(cn(pressable, "border-0 disabled:opacity-50"), {
   variants: {
     variant: {
       segmented: cn(
-        typeRole.body,
+        "text-body",
         "min-h-9 justify-center bg-transparent px-3 text-center text-foreground data-[state=on]:bg-accent data-[state=on]:text-white",
       ),
       compact: cn(
-        typeRole.hint,
+        "text-hint",
         "min-h-7 justify-center bg-transparent px-2.5 text-center text-foreground data-[state=on]:bg-accent data-[state=on]:text-white",
       ),
       chips:

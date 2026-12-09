@@ -6,7 +6,6 @@ import { forwardRef } from "react";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { cn } from "@/lib/cn";
 import { USAGE_OPENS_ATTRIBUTE, isInUsageGuide } from "@/components/ui/usageMarks";
-import { typeRole } from "@/components/ui/Text/Text";
 
 // 押すと開く浮きパネル。開閉・位置取り・外側を押したら閉じる・Escで閉じるはRadix Popoverが持つ。
 // 中身はdocument.body直下へ描く（呼び出し側がoverflowで切り取る容器の中にあっても欠けない）。
@@ -31,7 +30,7 @@ export function PopoverArrow({ className, ...props }: React.ComponentProps<typeo
 const POPOVER_COLLISION_PADDING_PX = 8;
 
 const contentVariants = cva(
-  [cardVariants({ variant: "float" }), cn(typeRole.body, "px-3 py-2 leading-snug text-foreground")],
+  [cardVariants({ variant: "float" }), cn("text-body", "px-3 py-2 leading-snug text-foreground")],
   {
     variants: {
       /** 重なり順（globals.cssの--z-*）。`top`は開いた時点で必ず見えるべきもの（地図の下の板・ダイアログより上）、

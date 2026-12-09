@@ -13,7 +13,7 @@ import type { AmedasObservation, GridPointToday as GridPointTodayValues } from "
 import { observedWind } from "../observedWind";
 import { getAmedasWeatherDisplay } from "./amedasWeatherIcon";
 import GridPointToday from "./GridPointToday";
-import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants, tone, weight } from "@/components/ui/Text/Text";
 import { line, shape } from "@/components/ui/surface";
 
 interface WeatherPanelProps {
@@ -61,7 +61,7 @@ export default function WeatherPanel({ amedas, error, today, todayError, mapBear
     if (error) {
       return (
         <NotFetchedMark label={(mark) => t("failedLabel", { mark })} usage={t("failedMarkUsage")}>
-          <p className={typeRole.body}>{t("failedUsage", { error })}</p>
+          <p className={"text-body"}>{t("failedUsage", { error })}</p>
         </NotFetchedMark>
       );
     }
@@ -155,11 +155,11 @@ export default function WeatherPanel({ amedas, error, today, todayError, mapBear
       </PopoverTrigger>
       <PopoverContent layer="header" className="w-72 max-w-[calc(100vw-2*var(--space-3))]" side="bottom" align="start">
         <p className={cn(textVariants({ variant: "note" }), "tracking-wide", weight.bold)}>{t("amedas")}</p>
-        <p className={cn(typeRole.body, weight.strong)}>
+        <p className={cn("text-body", weight.strong)}>
           {amedas.station_name}
           <span className="ml-2 tabular-nums">{formatJstHourMinute(new Date(amedas.observed_at))}</span>
         </p>
-        <dl className={cn(typeRole.body, "mt-1 grid grid-cols-[auto_1fr] gap-x-3")}>
+        <dl className={cn("text-body", "mt-1 grid grid-cols-[auto_1fr] gap-x-3")}>
           {items.map(({ term, value }) => (
             <div key={term} className="contents">
               <dt className={tone.muted}>{term}</dt>
@@ -169,7 +169,7 @@ export default function WeatherPanel({ amedas, error, today, todayError, mapBear
         </dl>
         <p className={cn(textVariants({ variant: "note" }), "mt-1")}>{t("amedasNote")}</p>
         {amedas.twilight !== null && (
-          <dl className={cn(typeRole.body, "mt-2 grid grid-cols-[auto_1fr] gap-x-3 pt-2", line.top)}>
+          <dl className={cn("text-body", "mt-2 grid grid-cols-[auto_1fr] gap-x-3 pt-2", line.top)}>
             <dt className={tone.muted}>{t("twilight")}</dt>
             <dd className="m-0 tabular-nums">
               {formatClockTime(amedas.twilight.sunrise)}〜{formatClockTime(amedas.twilight.sunset)}

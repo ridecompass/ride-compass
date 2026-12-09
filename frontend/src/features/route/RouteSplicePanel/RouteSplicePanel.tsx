@@ -14,7 +14,7 @@ import type { RouteCandidate } from "@/types/route";
 import { Button } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
-import { textVariants, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { shape, surface } from "@/components/ui/surface";
@@ -113,7 +113,7 @@ export default function RouteSplicePanel({
               usage={t("cancelUsage")}
               variant="ghost"
               size="bare"
-              className={cn(typeRole.body, "-ml-2 px-0.5")}
+              className={cn("text-body", "-ml-2 px-0.5")}
               aria-label={t("cancel")}
               onClick={onCancel}
             >

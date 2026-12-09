@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { ShowOriginIcon } from "@/components/ui/icons/lucideIcons";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
-import { textVariants, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants, weight } from "@/components/ui/Text/Text";
 import { deltaTone, deltaToneClass, editDifference, formatDelta } from "@/features/route/routeEditDiff";
 import { cn } from "@/lib/cn";
 import type { RouteCandidate } from "@/types/route";
@@ -33,7 +33,7 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
 
   return (
     <section
-      className={cn(cardVariants({ variant: "muted" }), typeRole.body, "flex flex-col gap-1")}
+      className={cn(cardVariants({ variant: "muted" }), "text-body", "flex flex-col gap-1")}
       aria-label={t("title")}
     >
       <SplitRow

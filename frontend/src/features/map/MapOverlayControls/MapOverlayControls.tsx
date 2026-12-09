@@ -34,7 +34,7 @@ import OverlayLayerRow, {
 import ItemChooser from "./ItemChooser";
 import MapLookSettings, { type MapLookSettingsProps } from "./MapLookSettings";
 import { useOverlayGroupChoices } from "./useOverlayGroupChoices";
-import { tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { tone, weight } from "@/components/ui/Text/Text";
 import { line } from "@/components/ui/surface";
 
 interface MapOverlayControlsProps extends LegendHandlers, MapLookSettingsProps {
@@ -104,7 +104,7 @@ export default function MapOverlayControls({
     return [
       <section key={group} aria-label={label} className="flex flex-col">
         <div className="mt-1.5 flex items-center gap-1">
-          <h3 className={cn(typeRole.caption, "m-0 min-w-0 flex-1", weight.bold, tone.muted)}>
+          <h3 className={cn("text-caption", "m-0 min-w-0 flex-1", weight.bold, tone.muted)}>
             <Button
               variant="ghost"
               size="bare"
@@ -122,7 +122,7 @@ export default function MapOverlayControls({
               {collapsed && members.some(isLegendFiltered) && <FilteredMark />}
               <span
                 aria-hidden="true"
-                className={cn(typeRole.caption, "transition-transform duration-150", !collapsed && "rotate-180")}
+                className={cn("text-caption", "transition-transform duration-150", !collapsed && "rotate-180")}
               >
                 ▾
               </span>

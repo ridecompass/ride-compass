@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { GradientAxisIcon } from "@/components/ui/icons/layerIcons";
 import { ShowSectionOnMapIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants, tone, weight } from "@/components/ui/Text/Text";
 import {
   segmentBandShares,
   segmentGrades,
@@ -117,7 +117,7 @@ export default function SegmentDetail({
           ))}
           {bands.length > 0 && (
             // 難所の内訳の行と同じ形の行で並べる。札にして横へ並べると、小窓の幅が札の行で決まって広がる。
-            <ul className={cn(typeRole.body, "m-0 flex list-none flex-col gap-0.5 p-0")}>
+            <ul className={cn("text-body", "m-0 flex list-none flex-col gap-0.5 p-0")}>
               {bands.map(({ layer, row, share }) => (
                 <li key={`${layer.id}-${row.key}`} className="flex items-baseline gap-1.5">
                   <Dot tone="none" style={{ backgroundColor: row.color }} />

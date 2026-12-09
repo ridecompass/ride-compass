@@ -4,7 +4,7 @@ import * as RadixTabs from "@radix-ui/react-tabs";
 import { cva, type VariantProps } from "class-variance-authority";
 import { createContext, forwardRef, useContext } from "react";
 import { cn } from "@/lib/cn";
-import { typeRole } from "@/components/ui/Text/Text";
+
 import { pressable } from "@/components/ui/Button/Button";
 
 // タブ。選択状態・矢印キーでの移動・パネルの出し分けはRadix Tabsが持つ。Root・Contentは
@@ -32,7 +32,7 @@ const listVariants = cva("flex", {
 
 const triggerVariants = cva(
   cn(
-    typeRole.body,
+    "text-body",
     pressable,
     "min-h-9 border-0 bg-transparent font-bold text-muted data-[state=active]:text-accent-text disabled:text-border",
   ),
@@ -44,7 +44,7 @@ const triggerVariants = cva(
         segmented: "flex-none rounded-sm px-2 data-[state=active]:bg-accent-bg data-[state=active]:shadow-sm",
         // 1つを選ぶ切り替え（`ToggleGroup`の`segmented`）と同じく、選んだ方を地の色で示す。
         overlay: cn(
-          typeRole.hint,
+          "text-hint",
           "flex-none px-3 font-normal text-foreground data-[state=active]:bg-accent data-[state=active]:text-white",
         ),
       },

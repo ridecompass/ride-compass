@@ -5,7 +5,7 @@ import { useRowDescription } from "@/features/map/LegendCheckboxList/LegendRow";
 import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import { RadioMark, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { axisIconFor } from "@/components/ui/icons/axisIconPalette";
-import { typeRole } from "@/components/ui/Text/Text";
+
 import { cn } from "@/lib/cn";
 
 export interface LensOption {
@@ -28,7 +28,7 @@ function AxisIcon({ iconId }: { iconId?: string }) {
 export function LensRow({ option }: { option: LensOption }) {
   const hint = useRowDescription(option.label, option.description, "この要因の説明を、行のすぐ下に開きます。");
   return (
-    <div className={cn(typeRole.body, "flex w-full flex-col")}>
+    <div className={cn("text-body", "flex w-full flex-col")}>
       <div className="flex items-center gap-1">
         <ToggleGroupItem value={option.id} className="min-w-0 flex-1">
           <RadioMark />

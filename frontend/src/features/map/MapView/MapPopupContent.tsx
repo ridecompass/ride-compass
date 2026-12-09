@@ -6,7 +6,7 @@ import type { CostPreference } from "@/types/route";
 import { BackToSegmentButton, FacilityRows, PopupHeader } from "@/components/MapPopup/MapPopupParts";
 import { Button } from "@/components/ui/Button/Button";
 import { ShowSectionOnMapIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import { REGULATION_LAYERS } from "@/lib/mapDisplay/regulationLayers";
 import type { RideConditions } from "@/features/map/regionApi";
@@ -45,7 +45,7 @@ export default function MapPopupContent({
   return (
     // 高さに上限を付け、あふれたら中でスクロールする——地図の上の枠は、中身が伸びても画面の外へ出てはいけない。縦をスクロールに
     // すると横も切り取られるので、端に接する見本の枠（箱の1px外に描く`ring`）が欠けないよう、四辺に1pxの余白を置く。
-    <div className={cn(typeRole.body, "max-h-[min(24rem,50vh)] overflow-y-auto p-px")}>
+    <div className={cn("text-body", "max-h-[min(24rem,50vh)] overflow-y-auto p-px")}>
       {popup.kind === "road" ? (
         <RoadInspectorPopup
           properties={popup.properties}

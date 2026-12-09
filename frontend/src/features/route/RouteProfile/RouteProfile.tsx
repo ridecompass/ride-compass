@@ -28,7 +28,7 @@ import ProfileLayerPicker from "./ProfileLayerPicker";
 import { SectionOnMapButton, type SectionOnMap } from "@/features/route/SegmentDetail/SegmentDetail";
 
 import { useChosenProfileLayers, type ProfileLayerSelection } from "./useProfileLayers";
-import { tone, typeRole } from "@/components/ui/Text/Text";
+import { tone } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 const PROFILE_AXES_STORAGE_KEY = "ridecompass:profile-axes";
@@ -200,7 +200,7 @@ export default function RouteProfile({
                   {band !== undefined && band.pieces.length > 0 && (
                     <ul
                       aria-label={tp("legend", { layer: layer.label })}
-                      className={cn(typeRole.caption, "ml-6 flex flex-wrap gap-x-2", tone.muted)}
+                      className={cn("text-caption", "ml-6 flex flex-wrap gap-x-2", tone.muted)}
                     >
                       {bandLegendRows(band.layer, band.pieces).map((legend) => (
                         <li key={legend.key} className="flex items-center gap-1">

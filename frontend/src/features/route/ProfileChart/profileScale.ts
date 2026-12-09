@@ -3,7 +3,6 @@ import { useMemo } from "react";
 import { roundToDigits } from "@/lib/numberFormat";
 import { routeStretches, type RouteStretch } from "@/lib/routeDistance";
 import type { RouteSegmentDetail } from "@/types/route";
-import { typeRole } from "@/components/ui/Text/Text";
 
 /** 描画の座標。横は距離を`PROFILE_VIEW_WIDTH`へ、縦は`PROFILE_VIEW_HEIGHT`の中へ描き、枠いっぱいへ伸ばす。 */
 export const PROFILE_VIEW_WIDTH = 1000;
@@ -11,7 +10,7 @@ export const PROFILE_VIEW_HEIGHT = 100;
 
 /** 図の目盛りと図の下の文字の大きさ。走行中は走りながら読めるよう、結果の図より大きくする。 */
 export function profileTextClass(riding: boolean): string {
-  return riding ? typeRole.body : typeRole.caption;
+  return riding ? "text-body" : "text-caption";
 }
 
 export type ProfileScale = {

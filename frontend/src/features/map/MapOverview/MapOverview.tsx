@@ -25,7 +25,7 @@ import { weatherStateFrom, type SceneLook } from "@/features/map/scene/sceneInpu
 import { buildOverviewScene } from "@/features/map/scene/buildScene";
 import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
 import { useStoredState } from "@/hooks/useStoredState";
-import { typeRole } from "@/components/ui/Text/Text";
+
 import { cn } from "@/lib/cn";
 import { elevation, line, shape } from "@/components/ui/surface";
 
@@ -183,7 +183,7 @@ function OverviewMap({
       <Button
         variant="float"
         size="icon"
-        className={cn(typeRole.caption, "absolute top-0 right-0")}
+        className={cn("text-caption", "absolute top-0 right-0")}
         aria-label="俯瞰図を畳む"
         usage="俯瞰図を小さなボタンに畳みます。押すと戻ります。"
         onClick={onCollapse}

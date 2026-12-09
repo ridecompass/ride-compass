@@ -13,7 +13,7 @@ import { DISTANCE_STEP_KM, ROUTE_SHAPE_NAMES } from "@/features/route/savedCondi
 import SavedPlacesPanel from "@/features/route/SavedPlacesPanel/SavedPlacesPanel";
 import { Button } from "@/components/ui/Button/Button";
 import { RowButton, RowList } from "@/components/ui/Row/Row";
-import { tone, typeRole } from "@/components/ui/Text/Text";
+import { tone } from "@/components/ui/Text/Text";
 import PointList from "./PointList";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { RulerIcon } from "@/components/ui/icons/lucideIcons";
@@ -157,7 +157,7 @@ export default function RouteForm({
               <span
                 className={cn(
                   // 値の桁が変わってもルーラーの幅を変えない（滑らせている途中に幅が変わると、ルーラーが測り直して指から外れる）。
-                  typeRole.body,
+                  "text-body",
                   "min-w-13 flex-none text-right tabular-nums",
                   !distanceTargeted && `${tone.muted}`,
                 )}

@@ -3,7 +3,7 @@ import { formatAlongDistance } from "@/lib/geoDistance";
 import type { TurnShape } from "@/components/TurnArrow/turnShape";
 import type { RouteTurn } from "@/types/route";
 import { useTranslations } from "next-intl";
-import { leading, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { leading, tone, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { elevation, shape as corner, surface } from "@/components/ui/surface";
 
@@ -25,7 +25,7 @@ export default function TurnCard({ direction, distanceM, shape }: TurnCardProps)
       className={cn("flex items-center gap-2 px-3 py-2", surface.accent, corner.panel, elevation.float, tone.onAccent)}
     >
       <TurnArrow shape={shape} size={52} />
-      <span className={cn(typeRole.glanceSmall, "tabular-nums", leading.none, weight.bold)}>{distance}</span>
+      <span className={cn("text-glance-sm", "tabular-nums", leading.none, weight.bold)}>{distance}</span>
     </div>
   );
 }

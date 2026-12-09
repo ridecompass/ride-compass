@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
 
 import LegendRow from "./LegendRow";
-import { tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { tone, weight } from "@/components/ui/Text/Text";
 import { shape } from "@/components/ui/surface";
 
 interface LegendCheckboxListProps {
@@ -53,13 +53,13 @@ export default function LegendCheckboxList({
             onCheckedChange={() => onSetHidden(hiddenAfterToggleAll(legend, hiddenKeys))}
             aria-label={heading ? `${heading}をまとめて表示/非表示` : "凡例の全段階をまとめて表示/非表示"}
           />
-          <span className={cn(typeRole.caption, weight.bold, tone.neutral)}>{heading || "凡例"}</span>
+          <span className={cn("text-caption", weight.bold, tone.neutral)}>{heading || "凡例"}</span>
         </label>
       )}
       <div className="m-0 flex list-none flex-col gap-0.5 p-0">
         {legend.map((entry) => (
           <LegendRow key={entry.key} entry={entry} className={entry.isFallback ? rowFallbackClassName : undefined}>
-            <label className={cn(typeRole.body, "flex items-center gap-1.5 wrap-anywhere")}>
+            <label className={cn("text-body", "flex items-center gap-1.5 wrap-anywhere")}>
               <Checkbox
                 checked={!hiddenKeys.includes(entry.key)}
                 onCheckedChange={() => onToggle(entry.key)}

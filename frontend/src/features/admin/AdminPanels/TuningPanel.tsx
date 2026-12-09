@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/Card/Card";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { listTuningParameters, updateTuningParameter, type TuningParameter } from "@/features/admin/adminApi";
 import { NumberInput } from "@/components/ui/NumberInput/NumberInput";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/apiError";
 import { getQueryClient } from "@/lib/queryClient";
@@ -44,7 +44,7 @@ function TuningRow({
       </InfoPopover>
       <NumberInput
         commitOn="input"
-        className={cn(typeRole.body, "w-18 flex-none px-1 py-0.5 tabular-nums", edited && line.accent)}
+        className={cn("text-body", "w-18 flex-none px-1 py-0.5 tabular-nums", edited && line.accent)}
         // 刻みを決めない（既定の1だと転がり抵抗0.005のような値が「刻みに合わない」扱いになる）。
         step="any"
         inputMode="decimal"

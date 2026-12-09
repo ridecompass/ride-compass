@@ -12,7 +12,7 @@ import { Dot } from "@/components/ui/Dot/Dot";
 import { ClearLensIcon } from "@/components/ui/icons/icons";
 import { BurdenPaintIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
-import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants, tone, weight } from "@/components/ui/Text/Text";
 import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
 import { LensRow, type LensOption } from "./LensRow";
@@ -79,7 +79,7 @@ export default function LensControl({
             variant="float"
             size="bare"
             className={cn(
-              typeRole.body,
+              "text-body",
               "min-h-(--map-ctrl-button-size) max-w-full flex-row rounded-sm items-center gap-1 px-2.5 py-1 whitespace-nowrap",
             )}
             aria-label={`${namesLensOnly ? lensScreenName : `${lensScreenName}: ${pillLabel}`}（タップで変更）`}
@@ -98,11 +98,7 @@ export default function LensControl({
             {/* 段の数に依らず固定の幅で等分し、段の多い軸でもピルを横に伸ばさない。地図が狭いときは名前より先に縮める。 */}
             {bands.length > 0 && (
               <span
-                className={cn(
-                  typeRole.caption,
-                  "flex min-w-0 shrink-8 items-center gap-0.5 overflow-hidden",
-                  tone.base,
-                )}
+                className={cn("text-caption", "flex min-w-0 shrink-8 items-center gap-0.5 overflow-hidden", tone.base)}
                 aria-hidden="true"
               >
                 <span className={cn("flex h-1.5 w-12 min-w-0 shrink overflow-hidden", shape.box)}>
@@ -112,7 +108,7 @@ export default function LensControl({
                 </span>
               </span>
             )}
-            <span aria-hidden="true" className={cn(typeRole.caption, tone.muted)}>
+            <span aria-hidden="true" className={cn("text-caption", tone.muted)}>
               ▾
             </span>
           </Button>
@@ -126,13 +122,13 @@ export default function LensControl({
           <p className={cn("mb-1.5", weight.strong)}>{lensScreenName}</p>
           {/* ピルの状態ドットの意味。titleはスマホでは出ないため、開いた先で文として読ませる。 */}
           {statusNotice && (
-            <p className={cn(typeRole.body, "mb-1.5")} role="status">
+            <p className={cn("text-body", "mb-1.5")} role="status">
               {statusNotice}
             </p>
           )}
           {caveat && <p className={cn(textVariants({ variant: "warning" }), "mb-1.5")}>{caveat}</p>}
           {catalogNotice !== null && (
-            <p className={cn(typeRole.body, "mb-1.5")} role="status">
+            <p className={cn("text-body", "mb-1.5")} role="status">
               {catalogNotice}
             </p>
           )}

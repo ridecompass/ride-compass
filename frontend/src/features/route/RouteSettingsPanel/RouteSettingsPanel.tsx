@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { RetryIcon } from "@/components/ui/icons/lucideIcons";
 import LevelScale, { type ScaleLevel } from "./LevelScale";
 import { cn } from "@/lib/cn";
-import { textVariants, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants, weight } from "@/components/ui/Text/Text";
 import { calloutVariants } from "@/components/ui/Callout/Callout";
 import { COST_AXIS_CATALOG_LABEL } from "@/services/costAxisCatalogApi";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
@@ -70,7 +70,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
       {/* 倍率を触っている人へ、何が起きるかと再試行を見せる。 */}
       {catalogFailure !== null && (
         <p
-          className={cn(calloutVariants({ tone: "warning" }), typeRole.caption, "flex flex-wrap items-center gap-2")}
+          className={cn(calloutVariants({ tone: "warning" }), "text-caption", "flex flex-wrap items-center gap-2")}
           role="status"
         >
           <span>{t("route.settings.fetchFailed", { label: catalogFailure.label, effect: catalogFailure.effect })}</span>

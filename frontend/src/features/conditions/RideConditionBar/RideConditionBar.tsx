@@ -23,7 +23,7 @@ import {
 import { Button } from "@/components/ui/Button/Button";
 import { NumberInput } from "@/components/ui/NumberInput/NumberInput";
 import { Input } from "@/components/ui/Input/Input";
-import { leading, textVariants, typeRole, weight } from "@/components/ui/Text/Text";
+import { leading, textVariants, weight } from "@/components/ui/Text/Text";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { elevation, shape, surface } from "@/components/ui/surface";
@@ -73,9 +73,7 @@ function ConditionTrigger({
       title={name}
     >
       {icon}
-      <span
-        className={cn(typeRole.caption, "flex flex-col items-center whitespace-nowrap", leading.none, weight.strong)}
-      >
+      <span className={cn("text-caption", "flex flex-col items-center whitespace-nowrap", leading.none, weight.strong)}>
         {children}
       </span>
     </Button>

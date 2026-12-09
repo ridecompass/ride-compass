@@ -9,7 +9,7 @@ import { CompassNeedleIcon } from "@/components/ui/icons/icons";
 import { normalizeDeg } from "@/lib/cardinalLabel";
 
 import { HEADING_LABELS } from "../mapHeading";
-import { tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { tone, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { shape } from "@/components/ui/surface";
 
@@ -98,8 +98,8 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
           />
         </InfoPopover>
         <span className="tabular-nums">
-          <span className={cn(typeRole.body, weight.strong, tone.accent)}>{heading.label}</span>{" "}
-          <span className={cn(typeRole.body, tone.muted)}>{heading.degrees}°</span>
+          <span className={cn("text-body", weight.strong, tone.accent)}>{heading.label}</span>{" "}
+          <span className={cn("text-body", tone.muted)}>{heading.degrees}°</span>
         </span>
       </div>
       <div

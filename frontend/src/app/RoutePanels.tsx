@@ -6,7 +6,7 @@ import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure"
 import { Button } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
-import { tone, typeRole } from "@/components/ui/Text/Text";
+import { tone } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import type { MapTheme } from "@/lib/mapTheme";
 import GenerateRouteActions, { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
@@ -191,7 +191,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               onClick={() => panels.setMobileFace("routeSettings")}
             >
               ‹ 条件変更
-              {usedSummary !== null && <span className={cn(typeRole.caption, tone.muted)}>{usedSummary}</span>}
+              {usedSummary !== null && <span className={cn("text-caption", tone.muted)}>{usedSummary}</span>}
             </Button>
           }
           end={outcome.actions}

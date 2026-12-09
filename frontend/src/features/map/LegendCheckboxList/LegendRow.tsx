@@ -7,7 +7,7 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
 import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
-import { leading, tone, typeRole } from "@/components/ui/Text/Text";
+import { leading, tone } from "@/components/ui/Text/Text";
 import { line } from "@/components/ui/surface";
 
 /** 行の右端の（i）（`toggle`）と、押すと行のすぐ下に開く`label`の説明（`text`）。説明が無ければどちらも出さない。
@@ -32,7 +32,7 @@ export function useRowDescription(label: string, description: string | undefined
       </Button>
     ),
     text: open && (
-      <p id={id} className={cn(typeRole.caption, "mb-1 whitespace-normal", tone.neutral, indented && "pl-6")}>
+      <p id={id} className={cn("text-caption", "mb-1 whitespace-normal", tone.neutral, indented && "pl-6")}>
         <GuideText text={description} />
       </p>
     ),
@@ -60,7 +60,7 @@ export function useRowDetails(label: string, description: string | undefined, pa
         <span
           aria-hidden="true"
           className={cn(
-            typeRole.caption,
+            "text-caption",
             "inline-block transition-transform duration-150 group-aria-expanded:rotate-180",
             leading.none,
           )}
@@ -77,7 +77,7 @@ export function useRowDetails(label: string, description: string | undefined, pa
         className={cn("mt-0.5 mb-1.5 ml-9 pl-2", line.start)}
       >
         {description && (
-          <p className={cn(typeRole.caption, "mb-1.5 whitespace-normal", tone.neutral)}>
+          <p className={cn("text-caption", "mb-1.5 whitespace-normal", tone.neutral)}>
             <GuideText text={description} />
           </p>
         )}

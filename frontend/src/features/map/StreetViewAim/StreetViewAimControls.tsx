@@ -5,7 +5,7 @@ import { cardVariants } from "@/components/ui/Card/Card";
 import { StreetViewIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
 import { onAndroid, streetViewUrl, type StreetViewAim } from "@/lib/streetViewUrl";
-import { typeRole } from "@/components/ui/Text/Text";
+
 import { line, shape } from "@/components/ui/surface";
 
 /** 地図の右の列の、Street View の矢印を出す・しまうボタン。 */
@@ -45,7 +45,7 @@ export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: ()
       className={cn(
         cardVariants({ variant: "float" }),
         cn(
-          typeRole.body,
+          "text-body",
           "pointer-events-auto flex w-[min(20rem,calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width)))] flex-col gap-2 p-3",
           shape.panel,
         ),

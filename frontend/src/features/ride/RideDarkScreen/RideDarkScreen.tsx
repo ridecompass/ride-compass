@@ -7,7 +7,7 @@ import { formatAlongDistance } from "@/lib/geoDistance";
 import { useTranslations } from "next-intl";
 
 import type { UpcomingTurn } from "../nextTurn";
-import { leading, typeRole, weight } from "@/components/ui/Text/Text";
+import { leading, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { dark, shape } from "@/components/ui/surface";
 
@@ -68,12 +68,12 @@ export default function RideDarkScreen({
         {offRoute ? (
           <>
             <OffRouteIcon size={120} />
-            <p className={cn(typeRole.glance, "px-4 text-center", leading.tight, weight.bold)}>{t("offRoute")}</p>
+            <p className={cn("text-glance", "px-4 text-center", leading.tight, weight.bold)}>{t("offRoute")}</p>
           </>
         ) : turn !== null ? (
           <>
             <TurnArrow shape={turn.shape} size={120} />
-            <p className={cn(typeRole.glanceLarge, "tabular-nums", leading.none, weight.bold)}>
+            <p className={cn("text-glance-lg", "tabular-nums", leading.none, weight.bold)}>
               {formatAlongDistance(turn.distanceM)} {turnLabel(turn.direction)}
             </p>
           </>
@@ -81,7 +81,7 @@ export default function RideDarkScreen({
           remainingKm !== null && (
             <>
               <GoalFlagIcon size={120} />
-              <p className={cn(typeRole.glanceLarge, "tabular-nums", leading.none, weight.bold)}>
+              <p className={cn("text-glance-lg", "tabular-nums", leading.none, weight.bold)}>
                 {t("darkScreen.remaining", { distance: formatAlongDistance(remainingKm * 1000) })}
               </p>
             </>
@@ -96,7 +96,7 @@ export default function RideDarkScreen({
           usage={t("darkScreen.voiceUsage")}
           className={cn(
             "pointer-events-auto mt-12 gap-2 border-2 px-7 py-3.5",
-            typeRole.title,
+            "text-title",
             dark.screen,
             dark.dim,
             shape.pill,

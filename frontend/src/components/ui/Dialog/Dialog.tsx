@@ -3,7 +3,7 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { surface } from "@/components/ui/surface";
 
@@ -31,7 +31,7 @@ export function DialogContent({ title, children, className }: DialogContentProps
           className,
         )}
       >
-        <RadixDialog.Title className={cn(typeRole.body, "font-semibold")}>{title}</RadixDialog.Title>
+        <RadixDialog.Title className={cn("text-body", "font-semibold")}>{title}</RadixDialog.Title>
         <div className="mt-3">{children}</div>
         <RadixDialog.Close asChild>
           <Button

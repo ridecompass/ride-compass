@@ -9,7 +9,7 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { vocabulary } from "@/types/generated/vocabulary";
 import { cn } from "@/lib/cn";
 import { useTranslations } from "next-intl";
-import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants, tone, weight } from "@/components/ui/Text/Text";
 import type { FetchFailure } from "@/types/fetchFailure";
 import { shape } from "@/components/ui/surface";
 
@@ -70,7 +70,7 @@ function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure
       label={(mark) => t("conditions.warning.notFetchedLabel", { mark, labels })}
       usage={t("conditions.warning.notFetchedUsage")}
     >
-      <p className={cn(textVariants({ variant: "heading" }), typeRole.body, "mb-1")}>
+      <p className={cn(textVariants({ variant: "heading" }), "text-body", "mb-1")}>
         {t("conditions.warning.notFetched", { labels })}
       </p>
       <ul className="mt-1 mb-0 flex flex-col gap-1 pl-4">
@@ -125,7 +125,7 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
             <div key={item.id} role="listitem" className="flex flex-col gap-1">
               <span
                 className={cn(
-                  typeRole.body,
+                  "text-body",
                   "inline-flex shrink-0 items-center whitespace-nowrap px-2 py-0.5",
                   shape.pill,
                   weight.bold,

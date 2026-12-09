@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/Card/Card";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Input } from "@/components/ui/Input/Input";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import {
   getRouteProfiles,
   replaceRouteProfiles,
@@ -134,7 +134,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
                 value={profile.name}
                 onChange={(event) => update(index, { name: event.target.value })}
               />
-              <label className={cn(typeRole.body, "flex items-center gap-1")}>
+              <label className={cn("text-body", "flex items-center gap-1")}>
                 <Checkbox
                   checked={profile.published}
                   onCheckedChange={(published) => update(index, { published })}

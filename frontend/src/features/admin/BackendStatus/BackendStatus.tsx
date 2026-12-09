@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { checkBackendHealth } from "@/features/admin/adminApi";
 import { cn } from "@/lib/cn";
 import { getQueryClient } from "@/lib/queryClient";
-import { tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { tone, weight } from "@/components/ui/Text/Text";
 
 export default function BackendStatus() {
   const t = useTranslations("admin.backendStatus");
@@ -25,7 +25,7 @@ export default function BackendStatus() {
   }[status];
 
   return (
-    <span role="status" data-state={status} className={cn(typeRole.body, statusClass)}>
+    <span role="status" data-state={status} className={cn("text-body", statusClass)}>
       {label}
     </span>
   );

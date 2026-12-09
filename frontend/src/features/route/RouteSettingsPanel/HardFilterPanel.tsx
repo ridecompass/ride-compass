@@ -11,7 +11,7 @@ import { LockedIcon } from "@/components/ui/icons/lucideIcons";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
-import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants, tone, weight } from "@/components/ui/Text/Text";
 import {
   avoidanceLevelOf,
   isPainted,
@@ -63,7 +63,7 @@ export default function HardFilterPanel({
       {/* 「地図で見る」と段の凡例を1行に並べ、収まらない幅でだけ凡例を折り返す。 */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1">
         {roadTabMap !== undefined && (
-          <label className={cn(typeRole.body, "flex items-center gap-1.5")} data-usage={t("route.hardFilter.mapUsage")}>
+          <label className={cn("text-body", "flex items-center gap-1.5")} data-usage={t("route.hardFilter.mapUsage")}>
             <Checkbox
               checked={roadTabMap.on}
               onCheckedChange={roadTabMap.onChange}
@@ -95,7 +95,7 @@ export default function HardFilterPanel({
           <Disclosure
             key={key}
             className={cn("py-0.5", line.top)}
-            triggerClassName={cn(typeRole.body, "group flex items-center gap-1.5 py-1", weight.strong)}
+            triggerClassName={cn("text-body", "group flex items-center gap-1.5 py-1", weight.strong)}
             bodyClassName="flex flex-col gap-1 pb-1.5"
             usage={t("route.hardFilter.sectionUsage")}
             summary={
@@ -140,7 +140,7 @@ function FixedRow({ row, levels }: { row: AvoidanceRow; levels: RoadAvoidanceVie
     <div className="flex items-center justify-between gap-2">
       <InfoPopover
         label={row.label}
-        labelClassName={typeRole.body}
+        labelClassName={"text-body"}
         triggerAriaLabel={t("common.infoOf", { name: row.label })}
       >
         <GuideText text={row.description} />
@@ -149,7 +149,7 @@ function FixedRow({ row, levels }: { row: AvoidanceRow; levels: RoadAvoidanceVie
         role="img"
         aria-label={t("route.hardFilter.fixed", { label: row.label })}
         data-usage={t("route.hardFilter.fixedUsage")}
-        className={cn(typeRole.caption, "flex flex-shrink-0 items-center gap-1", tone.muted)}
+        className={cn("text-caption", "flex flex-shrink-0 items-center gap-1", tone.muted)}
       >
         <LockedIcon size={14} />
         <span aria-hidden="true">{levels.find(({ key }) => key === row.default)?.label}</span>
@@ -192,7 +192,7 @@ function AvoidanceLevelRow({
       start={
         <InfoPopover
           label={label}
-          labelClassName={cn(typeRole.body, customized && `${weight.strong}`)}
+          labelClassName={cn("text-body", customized && `${weight.strong}`)}
           triggerAriaLabel={t("common.infoOf", { name: label })}
         >
           <GuideText text={description} />
