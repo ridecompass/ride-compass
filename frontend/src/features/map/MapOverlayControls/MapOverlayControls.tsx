@@ -122,9 +122,9 @@ export default function MapOverlayControls({
               {collapsed && members.some(isLegendFiltered) && <FilteredMark />}
               <span
                 aria-hidden="true"
-                className={cn(typeRole.caption, "transition-transform duration-150", !collapsed && "rotate-90")}
+                className={cn(typeRole.caption, "transition-transform duration-150", !collapsed && "rotate-180")}
               >
-                ▶
+                ▾
               </span>
             </Button>
           </h3>

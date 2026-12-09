@@ -13,7 +13,7 @@ import { DISTANCE_STEP_KM, ROUTE_SHAPE_NAMES } from "@/features/route/savedCondi
 import SavedPlacesPanel from "@/features/route/SavedPlacesPanel/SavedPlacesPanel";
 import { Button } from "@/components/ui/Button/Button";
 import { RowButton, RowList } from "@/components/ui/Row/Row";
-import { leading, tone, typeRole } from "@/components/ui/Text/Text";
+import { tone, typeRole } from "@/components/ui/Text/Text";
 import PointList from "./PointList";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { RulerIcon } from "@/components/ui/icons/lucideIcons";
@@ -52,12 +52,13 @@ interface RouteFormProps extends Omit<PointListProps, "conditions"> {
   savedConditionsPanel: React.ReactNode;
   /** スマホの板の条件の顔として描くときの、下に貼り付く主役のボタンと、「詳しい条件」を開く操作。無ければ PC の形で描く。 */
   /** スマホの板の顔。`createRoute`は主役のボタンを、右につなぐ距離の操作（`option`）と組んで返す。 */
-  mobile?: { createRoute: (option: ReactNode) => ReactNode; onOpenDetails: () => void };
+  mobile?: {
+    createRoute: (option: (variant: "primary" | "secondary") => ReactNode) => ReactNode;
+    onOpenDetails: () => void;
+  };
 }
 
 const MAX_DISTANCE_KM = routeGenerateConfig.max_distance_km;
-const ROUTE_SHAPE_ITEM_CLASS = `flex-col gap-px px-1.5 py-0.5 ${leading.none}`;
-
 /** 距離の目標のルーラーのコマ。止まる刻みごとに1コマで（下限は1刻み分）、10kmごとに太い目盛りと数を付ける。 */
 const DISTANCE_FRAMES: RulerFrame[] = Array.from({ length: Math.floor(MAX_DISTANCE_KM / DISTANCE_STEP_KM) }, (_, i) => {
   const km = (i + 1) * DISTANCE_STEP_KM;
@@ -114,17 +115,18 @@ export default function RouteForm({
                 長さを決める）を1行に、ルーラーと値を次の行に置く。外している間もルーラーは出したまま薄くする（入れ直すと前の値に戻ることが見える）。 */}
             <div className="mb-1 flex flex-wrap items-center gap-1">
               <ToggleGroup
+                variant="compact"
                 className="flex-none"
                 value={conditions.loop ? "loop" : "destination"}
                 onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
                 aria-label={t("route.routeForm.shape")}
                 usage={t("route.routeForm.shapeUsage")}
               >
-                <ToggleGroupItem value="loop" className={ROUTE_SHAPE_ITEM_CLASS}>
+                <ToggleGroupItem value="loop">
                   <LoopRouteIcon />
                   {ROUTE_SHAPE_NAMES.loop}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="destination" className={ROUTE_SHAPE_ITEM_CLASS}>
+                <ToggleGroupItem value="destination">
                   <GoalFlagIcon />
                   {ROUTE_SHAPE_NAMES.destination}
                 </ToggleGroupItem>
@@ -261,7 +263,9 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
         />
       </RowList>
       <div className={cn("sticky bottom-0 z-10 flex pt-1", surface.page)}>
-        {createRoute(<DistanceChip conditions={conditions} />)}
+        {createRoute((variant) => (
+          <DistanceChip conditions={conditions} variant={variant} />
+        ))}
       </div>
     </div>
   );
@@ -271,7 +275,10 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
  * 「ルート生成」の右につなぐ距離の操作。押すと、ボタンの上に目盛りを開く。決めるかといくつにするかを1つの選択にし、目的地へ向かうときは目盛りの
  * 左端のコマを「指定なし」にする（周回はいつも長さを決めるので持たない）。
  */
-function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
+function DistanceChip({
+  conditions,
+  variant,
+}: Pick<RouteFormProps, "conditions"> & { variant: "primary" | "secondary" }) {
   const t = useTranslations();
   const { loop, distanceTargeted, setDistanceTargeted, distanceInput, setDistanceInput } = conditions;
   const [open, setOpen] = useState(false);
@@ -282,9 +289,12 @@ function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
   return (
     <>
       <Button
-        variant="primary"
+        variant={variant}
         size="lg"
-        className="flex-none gap-1 rounded-l-none border-l-white/40 px-3 tabular-nums"
+        className={cn(
+          "flex-none gap-1 rounded-l-none px-3 tabular-nums",
+          variant === "primary" ? "border-l-white/40" : "border-l-0",
+        )}
         aria-expanded={open}
         aria-controls={panelId}
         data-state={open ? "open" : "closed"}
