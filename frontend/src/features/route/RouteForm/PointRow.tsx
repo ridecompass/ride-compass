@@ -93,9 +93,9 @@ export default function PointRow({
         </span>
       </Button>
       {aside}
-      {/* 右の操作は1つの組で、入らなければ組ごと次の段の右へ下げる（スマホの幅では名前の下の段に並ぶ）。スマホの小の段では隠し、
-          行を押して開く小窓と中の段に任せる。 */}
-      <div className="ml-auto flex flex-none items-center gap-0.5 group-data-[level=small]/sheet:hidden">
+      {/* 右の操作は1つの組で、入らなければ組ごと次の段の右へ下げ（スマホの幅では名前の下の段に並ぶ）、1段にも入らなければ組の中で
+          折り返す。スマホの小の段では隠し、行を押して開く小窓と中の段に任せる。 */}
+      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5 group-data-[level=small]/sheet:hidden">
         {placing && (
           <Button
             variant="ghost"

@@ -290,7 +290,7 @@ function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
         <span aria-hidden="true">{open ? "▴" : "▾"}</span>
       </Button>
       {open && (
-        <div id={panelId} className="order-last flex basis-full pb-2">
+        <div id={panelId} className="order-last flex min-w-0 basis-full pb-2">
           {loop ? (
             <Ruler
               frames={DISTANCE_FRAMES}
