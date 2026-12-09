@@ -3,7 +3,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure";
-import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
@@ -18,7 +17,6 @@ import PreviousCandidatesBar from "@/features/route/RouteOutcome/PreviousCandida
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { suggestedConditionName } from "@/features/route/savedConditions";
-import { translate } from "@/i18n/config";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
 
 interface RoutePanelsProps {
@@ -144,8 +142,6 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   const previousBar = <PreviousCandidatesBar previous={route.previous} />;
   if (panels.mobileFace === "routeSettings") {
-    const { changes } = route.generation;
-    // 並んでいる候補を作ったときから変えた所を、戻る口の右に添える（作り直す前に、何が変わるのかを見せる）。
     const backToOutcome = route.results.routes.length > 0 && (
       <SplitRow
         start={
@@ -156,14 +152,6 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
           >
             ‹ 候補へ戻る {route.results.routes.length}件
           </Button>
-        }
-        end={
-          changes !== null &&
-          changes.length > 0 && (
-            <Badge variant="warning" className="whitespace-normal">
-              {translate("route.conditionChanges.label", { changes: changes.join("・") })}
-            </Badge>
-          )
         }
       />
     );

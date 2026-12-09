@@ -2,7 +2,7 @@
  * `app/page.tsx`——トップページのスマホの地図の下の板。
  *
  * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件を変える」「‹ 候補へ戻る」で顔が移ること・
- * 候補を出している間は条件を変えるまで作り直せず、作り直すと前の候補と条件へ戻れ、作り直しをやめると前の候補の板へ戻ること・
+ * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと前の候補と条件へ戻れ、作り直しをやめると前の候補の板へ戻ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は「ルート生成」の右の距離のボタンから選ぶこと・目的地が決まるまで「ルート生成」を押せないこと・
  * 中の段の間は地図の左下の俯瞰図を出さないこと。板を閉じると候補の板は「走行開始」だけになり、閉じている間に候補が出たら
@@ -157,7 +157,7 @@ describe("スマホの板", () => {
     expect(screen.queryByRole("region", { name: "ルート結果" })).not.toBeInTheDocument();
   });
 
-  it("候補を出している間は条件を変えるまで「作り直す」を押せず、作り直すと前の候補と条件へ戻れ、作り直しをやめると前の候補の板へ戻る", async () => {
+  it("候補を出したあと条件を変えると作るボタンに印が付き、作り直すと前の候補と条件へ戻れ、作り直しをやめると前の候補の板へ戻る", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -168,7 +168,11 @@ describe("スマホの板", () => {
       }),
     );
     const board = () => within(settingsBoard());
-    const remake = () => board().getByRole("button", { name: translate("route.createRoute.remake") });
+    const remake = () => board().getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) });
+    const dirtyName = translate("route.createRoute.nameDirty", {
+      name: translate("route.generate.name"),
+      dirty: translate("route.generation.conditionsDirty"),
+    });
     const distanceChip = () => board().getByRole("button", { name: /^1周 / });
     const longerLoop = async () => {
       await user.click(distanceChip());
@@ -179,12 +183,11 @@ describe("スマホの板", () => {
       );
       await user.keyboard("{ArrowRight}");
     };
-    expect(remake()).toBeDisabled();
-    expect(remake()).toHaveAttribute("aria-describedby");
+    expect(remake()).not.toHaveAccessibleName(dirtyName);
     const usedDistance = distanceChip().textContent;
 
     await longerLoop();
-    expect(remake()).toBeEnabled();
+    expect(remake()).toHaveAccessibleName(dirtyName);
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await user.click(remake());
     await screen.findByRole("region", { name: "ルート結果" });
@@ -199,7 +202,7 @@ describe("スマホの板", () => {
     ).toBeNull();
     await user.click(within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS }));
     expect(distanceChip().textContent).toBe(usedDistance);
-    expect(remake()).toBeDisabled();
+    expect(remake()).not.toHaveAccessibleName(dirtyName);
 
     await longerLoop();
     jobs.keepRunning();

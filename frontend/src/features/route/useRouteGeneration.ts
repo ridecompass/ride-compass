@@ -8,7 +8,7 @@ import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { SECOND_MS } from "@/lib/duration";
 import { useRouteFormSubmit } from "@/features/route/RouteForm/useRouteFormSubmit";
-import { buildGenerateRequest, conditionChanges, type GenerationInput } from "@/features/route/generationRequest";
+import { buildGenerateRequest, conditionsChanged, type GenerationInput } from "@/features/route/generationRequest";
 import { generateRoutes, type GenerationProgress } from "@/features/route/routeApi";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { GenerationConditionsSnapshot } from "@/features/route/savedConditions";
@@ -106,11 +106,11 @@ export function useRouteGeneration({
     destination: destinationOverride ?? destination,
   });
 
-  // 表示中の候補を作った条件から変えた所（候補が無ければnull）。変えただけでは何も起きないことを知らせる。
-  const changes =
-    generatedConditions != null && hasRoutes
-      ? conditionChanges(generatedConditions.input, buildCurrentGenerationInput())
-      : null;
+  // 表示中の候補を作った条件から、条件を変えたか（候補が無ければ変えていない）。変えただけでは何も起きないことを知らせる。
+  const conditionsDirty =
+    generatedConditions != null &&
+    hasRoutes &&
+    conditionsChanged(generatedConditions.input, buildCurrentGenerationInput());
 
   async function generate() {
     const startedAt = performance.now();
@@ -243,9 +243,8 @@ export function useRouteGeneration({
     outcome,
     /** 今の条件で作れない理由（作れるならnull）。 */
     blocked: routeFormSubmit.blocked,
-    /** 表示中の候補を作った条件から変えた所の言葉（`conditionChanges`）。候補が無ければnull。 */
-    changes,
-    conditionsDirty: changes !== null && changes.length > 0,
+    /** 表示中の候補を作った条件から、条件を変えたか。 */
+    conditionsDirty,
     /** 表示中の候補を作った条件（生成していなければnull。`restore`で戻せる）。 */
     generated: generatedConditions,
     destinationCorrected: generatedConditions?.destinationCorrected ?? false,
