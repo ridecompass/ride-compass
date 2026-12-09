@@ -29,7 +29,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | 1 役割 | `ui/Text/Text.tsx: typeRole`・`tone`・`weight`・`leading`、`ui/surface.ts` | 文字の役割（補足・補い・本文・入力・見出し・走行中の字）を段の名前へ当てる。段の名前（`text-xs`等）を書くのは`typeRole`だけで、`structure/fontSizes.test.ts`が落とす。文字の色・太さ・行の高さ（`Text.tsx`）と、線・面・角・影（`surface.ts`）も、値を使いどころの名前へ当てる。余白は「5-1」の2段 |
 | 2 部品 | `components/ui/` | 役割と値から、押せる所の広さ・枠・面・状態の見た目を持つ（「4」）。部品が付ける説明の印（`ui/usageMarks.ts`）もこの層 |
 | 3 組み合わせた部品 | `components/`の`ui/`の外 | 部品を組んだ、機能をまたぐ形（地図の下の板・説明を見る状態・初回の案内等）。部品の役割を選び、並べ方を書く |
-| 4 画面 | `features/`・`app/` | 部品と組み合わせた部品を置き、並べ方（flex・grid・gap・位置・幅）だけを書く。文字の大きさ・押せる所の大きさを値で書かない。色・字の太さ・行の高さ・角・影は層1の役割か部品の`variant`を選び、直に書くと`structure/screenStyles.test.ts`が落とす（状態で変わる見た目も、前置き〔`data-[…]:`等〕で書かず、状態から役割を選ぶ） |
+| 4 画面 | `features/`・`app/` | 部品と組み合わせた部品を置き、並べ方（flex・grid・gap・位置・幅）だけを書く。文字の大きさ・押せる所の大きさを値で書かない。色・字の太さ・行の高さ・角・影は層1の役割か部品の`variant`を選び、幅・高さは段の値（`max-w-45`等）かほかの値から計算する形（`calc`・`min()`・変数）で書く。直に書くと（大きさは角括弧の長さ〔`h-[44px]`等〕で書くと）`structure/screenStyles.test.ts`が落とす（状態で変わる見た目も、前置き〔`data-[…]:`等〕で書かず、状態から役割を選ぶ） |
 
 層2が層3を読まないことは`frontend/eslint.config.mjs`の`import/no-restricted-paths`が落とす（ほかの層の向きは
 [directory-layout.md](../../architecture/directory-layout.md)「frontend」）。

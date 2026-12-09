@@ -1,11 +1,12 @@
 // @vitest-environment node
 /**
- * 画面の層（`features/`・`app/`）が、見た目（色・字の太さ・行の高さ・角・影）を直に書かず、部品の役割を選ぶかを見る
+ * 画面の層（`features/`・`app/`）が、見た目（色・字の太さ・行の高さ・角・影・長さを直に書いた大きさ）を直に書かず、部品の役割を選ぶかを見る
  * （層の決まりは docs/modules/frontend/frontend-design-system.md「1」の層の表。画面は並べ方〔flex・grid・gap・位置・幅〕だけを書く）。
  *
  * 見るもの: 画面の層の `.ts`・`.tsx`（テストを除く）の文字列の中の、Tailwind の色（`app/globals.css`の`@theme inline`が名前を
  * 付けた色・角括弧の色の変数と色の値）・字の太さ・
- * 行の高さ・角・影のクラス。前置き（`hover:`・`data-[…]:`等）が付いても拾う。
+ * 行の高さ・角・影のクラスと、幅・高さ・縦の位置を角括弧の長さ（`h-[44px]`・`max-w-[12em]`・`max-h-[70vh]`）で書いたクラス。
+ * 前置き（`hover:`・`data-[…]:`等）が付いても拾う。ほかの値から計算する形（`calc`・`min()`・変数）と段の値（`max-w-45`）は並べ方として拾わない。
  * 見ないもの: 部品の層（`components/`）。`style`で渡すデータの色（図・地図・段階の色。値がデータから決まる）。
  */
 import { readFileSync } from "node:fs";
@@ -33,6 +34,7 @@ const STYLE = new RegExp(
       String.raw`leading-(?:none|tight|snug|normal|relaxed|loose|\d+|\[[^\]]+\])`,
       String.raw`rounded(?:-(?:none|sm|md|lg|xl|2xl|3xl|full|[trblse]{1,2}(?:-[a-z0-9]+)?|\[[^\]]+\]))?`,
       String.raw`shadow(?:-(?:none|sm|md|lg|xl|2xl|inner|float|\[[^\]]+\]))?`,
+      String.raw`(?:w|h|size|min-w|min-h|max-w|max-h|basis|align)-\[-?[\d.]+(?:px|rem|em|ch|vh|vw|svh|dvh|lvh|svw|dvw|lvw)\]`,
     ].join("|") +
     String.raw`)(?![\w-])`,
   "g",
@@ -64,15 +66,16 @@ describe("画面の層の見た目", () => {
     let root = "";
     afterEach(() => removeTree(root));
 
-    it("画面の層の色・太さ・行の高さ・角・影を前置きごと拾い、並べ方・部品の層・テスト・文字列の外は拾わない", () => {
+    it("画面の層の色・太さ・行の高さ・角・影・長さを直に書いた大きさを前置きごと拾い、並べ方・部品の層・テスト・文字列の外は拾わない", () => {
       root = writeTree({
-        "features/a/A.tsx": `export const A = () => <p className="flex gap-2 w-[3rem] text-muted hover:bg-black/40 bg-surface-2/75 inset-ring-accent text-sm border-2 font-semibold leading-none rounded-full shadow-float data-[on=true]:border-[#444]" style={{ color }} />;`,
-        "app/b.ts": "export const b = `rounded-sm text-white`;",
+        "features/a/A.tsx": `export const A = () => <p className="flex gap-2 w-[min(3rem,50%)] max-w-45 h-[44px] text-muted hover:bg-black/40 bg-surface-2/75 inset-ring-accent text-sm border-2 font-semibold leading-none rounded-full shadow-float data-[on=true]:border-[#444]" style={{ color }} />;`,
+        "app/b.ts": "export const b = `rounded-sm text-white md:max-h-[70vh] w-[30ch] max-w-[90dvw]`;",
         "components/ui/C.tsx": 'export const c = "text-muted rounded-sm";',
         "features/a/A.test.tsx": 'const d = "font-bold";',
       });
       expect(Object.fromEntries(screenStyles(root))).toEqual({
         "features/a/A.tsx": [
+          "h-[44px]",
           "text-muted",
           "hover:bg-black/40",
           "bg-surface-2/75",
@@ -83,7 +86,7 @@ describe("画面の層の見た目", () => {
           "shadow-float",
           "data-[on=true]:border-[#444]",
         ],
-        "app/b.ts": ["rounded-sm", "text-white"],
+        "app/b.ts": ["rounded-sm", "text-white", "md:max-h-[70vh]", "w-[30ch]", "max-w-[90dvw]"],
       });
     });
   });

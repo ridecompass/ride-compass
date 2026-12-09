@@ -121,7 +121,8 @@ export default function LensControl({
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          className={cn("max-h-[70vh] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto px-3 py-2.5", shape.box)}
+          scroll
+          className={cn("w-[min(24rem,calc(100vw-1.5rem))] px-3 py-2.5", shape.box)}
           side="bottom"
           align="start"
         >

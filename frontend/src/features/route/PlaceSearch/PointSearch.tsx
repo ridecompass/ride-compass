@@ -113,10 +113,8 @@ export default function PointSearch({
       updatePositionStrategy={isMobile ? "always" : "optimized"}
       sideOffset={8}
       aria-label={t(savedOnly ? "findSaved" : "find", { title })}
-      className={cn(
-        "flex max-h-(--radix-popover-content-available-height) flex-col gap-1 overflow-y-auto px-2 py-1.5",
-        isMobile ? "w-(--radix-popover-trigger-width)" : "w-88",
-      )}
+      scroll
+      className={cn("flex flex-col gap-1 px-2 py-1.5", isMobile ? "w-(--radix-popover-trigger-width)" : "w-88")}
       onOpenAutoFocus={(event) => {
         event.preventDefault();
         (typing ? inputRef : contentRef).current?.focus();
@@ -209,7 +207,7 @@ export default function PointSearch({
               usage={t("savePlacedUsage", { title })}
             >
               {placedSaved !== null ? <SavedPlaceIcon /> : <SavePlaceIcon />}
-              <span className="max-w-[12em] truncate">{placed.name}</span>
+              <span className="max-w-45 truncate">{placed.name}</span>
             </Button>
           )}
         </div>

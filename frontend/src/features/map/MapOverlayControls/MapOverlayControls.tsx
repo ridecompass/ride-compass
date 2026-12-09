@@ -73,7 +73,7 @@ const LIST_USAGE =
  * まま——下端まで伸びた一覧がスマホの地図の下の板の下へ潜ると、潜った行を押せない。 */
 const FLOATING_PANEL_CLASS = cn(
   cardVariants({ variant: "glass" }),
-  "max-w-[min(calc(100vw-2*var(--space-3)),var(--radix-popover-content-available-width))] overflow-y-auto px-3 py-2",
+  "max-w-[min(calc(100vw-2*var(--space-3)),var(--radix-popover-content-available-width))] px-3 py-2",
 );
 
 // 地図に重ねる情報の出し入れの入口（「表示」のボタン）と、押すと開く一覧（重ねる情報と、範囲と色のタブ）。レイヤー固有の知識を持たない描画係で、
@@ -200,7 +200,8 @@ export default function MapOverlayControls({
         side="bottom"
         align="start"
         aria-label={LIST_SCREEN_NAME}
-        className={cn(FLOATING_PANEL_CLASS, "max-h-(--radix-popover-content-available-height) w-72")}
+        scroll
+        className={cn(FLOATING_PANEL_CLASS, "w-72")}
       >
         <p className={cn("m-0", weight.strong)}>{LIST_SCREEN_NAME}</p>
         <Tabs value={tab} onValueChange={setTab}>

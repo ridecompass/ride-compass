@@ -49,6 +49,9 @@ export const tone = {
 /** 字の太さの役割。見出し・名前は `bold`、値の強めは `strong`、親の太さを戻すのは `normal`。 */
 export const weight = { normal: "font-normal", strong: "font-semibold", bold: "font-bold" } as const;
 
+/** 文の行に並べる小さな印（12〜14pxのアイコン）を、文字の並びの下端にそろえる。 */
+export const inlineGlyph = "inline-flex align-[-2px]";
+
 /** 行の高さの役割。1行の数字・記号は `none`、折り返す短い名前は `tight`、本文は既定（書かない）。 */
 export const leading = { none: "leading-none", tight: "leading-tight", normal: "leading-normal" } as const;
 
