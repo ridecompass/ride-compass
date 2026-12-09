@@ -8,9 +8,13 @@ import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
 import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
-import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
+import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
+import { costLensPaint } from "@/lib/mapDisplay/costLensPaint";
+import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
+import { bandAt, valueBands } from "@/lib/mapDisplay/valueScale";
+import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
 import { formatBurden } from "@/lib/routePenalty";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
@@ -48,6 +52,15 @@ interface RouteOutcomeProps {
   onRide?: (routeId: string) => void;
   /** スマホの板を閉じているか。閉じている間は、選んだ候補の「このルートで走る」だけを出す。 */
   closed?: boolean;
+  /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
+  mapTheme: MapTheme;
+}
+
+/** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの難所（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
+ * 示す。値が無ければ値なしの色。 */
+function penaltyColor(route: RouteCandidate, catalog: CostAxisCatalog, ground: MapTheme): string {
+  if (catalog.lenses === null || route.penalty_seconds_per_km === null) return NO_DATA_LEGEND_BAND.color;
+  return bandAt(valueBands(costLensPaint(catalog.lenses.totalLens, ground)), route.penalty_seconds_per_km).color;
 }
 
 /**
@@ -62,6 +75,7 @@ export default function RouteOutcome({
   profileLayers,
   onRide,
   closed = false,
+  mapTheme,
 }: RouteOutcomeProps) {
   const t = useTranslations("route");
   const costCatalog = useCostAxisCatalog();
@@ -174,6 +188,7 @@ export default function RouteOutcome({
                   }}
                   // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
                   action={selected && onRide && <RideRouteButton route={route} onRide={onRide} />}
+                  bandColor={penaltyColor(route, costCatalog, mapTheme)}
                 >
                   <span className={cn(typeRole.caption, tone.accent, "inline-flex items-center gap-0.5")}>
                     {mark && (

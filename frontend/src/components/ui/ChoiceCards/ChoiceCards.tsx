@@ -40,11 +40,13 @@ interface ChoiceCardProps extends Omit<ComponentPropsWithoutRef<"button">, "chil
   children: ReactNode;
   /** カードの中、選ぶボタンの下に置く操作（選んだカードにだけ出す操作等）。 */
   action?: ReactNode;
+  /** カードのいちばん下に引く細い帯の色（無ければ引かない）。帯は見た目だけで、同じことを数字でも出しておく。 */
+  bandColor?: string;
 }
 
 /** 1枚のカード。選んだカードは、枠の代わりに内側の太い線と地の色で示す（枠の太さを変えると、選ぶたびに中身が動く）。`ref`は選ぶボタン。 */
 export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(function ChoiceCard(
-  { selected, usage, action, className, children, ...props },
+  { selected, usage, action, bandColor, className, children, ...props },
   ref,
 ) {
   return (
@@ -71,6 +73,7 @@ export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(functio
         {children}
       </button>
       {action && <div className="flex flex-col px-2 pb-2">{action}</div>}
+      {bandColor && <span aria-hidden className="mt-auto h-1 flex-none" style={{ backgroundColor: bandColor }} />}
     </li>
   );
 });

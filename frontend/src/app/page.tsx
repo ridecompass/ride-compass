@@ -168,6 +168,7 @@ function HomeMap({ open }: { open: boolean }) {
     route,
     routeCount: conditions,
     profileLayers,
+    mapTheme: mapView.look.mapTheme,
     settingsTab,
     onSettingsTabChange: setSettingsTab,
     settingsBody: (
