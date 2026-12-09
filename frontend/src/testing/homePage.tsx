@@ -290,8 +290,11 @@ export async function generate(user: User) {
   return jobs.submitted[before].body as Record<string, unknown>;
 }
 
-export function candidateTabs() {
-  return within(screen.getByRole("tablist", { name: "ルート結果" })).getAllByRole("tab");
+/** 「ルート結果」の候補のカードの選ぶボタン（並び順）。 */
+export function candidateCards() {
+  return within(screen.getByRole("list", { name: "ルート結果" }))
+    .getAllByRole("button")
+    .filter((button) => button.hasAttribute("aria-pressed"));
 }
 
 /** 「その他（⋮）」を開き、その奥の項目を押す。`scope`はその他のボタンを探す所（いくつも出ている画面で絞る）。 */

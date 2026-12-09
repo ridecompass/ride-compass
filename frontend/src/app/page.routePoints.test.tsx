@@ -19,7 +19,7 @@ import {
   ELSEWHERE,
   HERE,
   LOOP_CONDITIONS,
-  candidateTabs,
+  candidateCards,
   clickMap,
   clickSegment,
   generate,
@@ -102,7 +102,7 @@ describe("ルートの近くの点", () => {
   async function generateNear(user: Parameters<typeof generate>[0]) {
     jobs.respond([NEAR], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     placeTiles();
     act(() => mapOnScreen().moveTo(ROUTE_VIEW, 14));
   }
@@ -199,7 +199,7 @@ describe("ルートの近くの点", () => {
     await showLayers(user, ["補給・休憩"]);
     jobs.respond([OUT_AND_BACK], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     mapOnScreen().placeTileFeatures(POINT_TILE_SOURCES.poi.sourceId, [
       point([139.705, 35.7001], { kind: "convenience", name: "ファミリーマート" }),
     ]);

@@ -28,12 +28,14 @@ afterEach(() => {
 });
 
 const LIST = translate("route.outcome.list");
-const burden = (minutes: string) => translate("route.outcome.burden", { minutes });
+const burden = (amount: string) => translate("route.outcome.burden", { amount });
 const nameOf = (number: number) => translate("route.tabLabel.generated", { number: String(number) });
 
 function listTexts(): string[] {
-  const list = screen.getByRole("tablist", { name: LIST });
-  return Array.from(list.children).map((child) => (child.tagName === "HR" ? "―" : (child.textContent ?? "")));
+  const list = screen.getByRole("list", { name: LIST });
+  return Array.from(list.children).map((child) =>
+    child.getAttribute("aria-hidden") === "true" ? "―" : (child.textContent ?? ""),
+  );
 }
 
 describe("候補が無い間", () => {
@@ -82,14 +84,14 @@ describe("候補の上の知らせ", () => {
   it("乗り換えで作った経路と同じ道だったので選んだ候補は、一覧の名前で知らせ、そのカードを一覧の横の見える範囲へ送る", () => {
     // 一覧は幅300pxで、選んだ2枚目のカードは右へ100pxはみ出している。
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      if (this.getAttribute("role") === "tablist") return new DOMRect(0, 0, 300, 44);
-      if (this.getAttribute("aria-selected") === "true") return new DOMRect(322, 0, 78, 44);
+      if (this.tagName === "UL") return new DOMRect(0, 0, 300, 44);
+      if (this.getAttribute("aria-pressed") === "true") return new DOMRect(322, 0, 78, 44);
       return new DOMRect(0, 0, 0, 0);
     });
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId: "slow", reusedRouteId: "slow" }) });
 
     expect(screen.getByText(translate("route.outcome.reused", { name: nameOf(2) }))).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: LIST }).scrollLeft).toBe(100);
+    expect(screen.getByRole("list", { name: LIST }).scrollLeft).toBe(100);
   });
 });
 
@@ -97,10 +99,10 @@ describe("候補の一覧", () => {
   it("最速の印の無い生成は最速を分けず、名前・所要時間・距離・難所の負担だけで並べ、区切りの線も群の印も出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
     expect(listTexts()).toEqual([
-      `${nameOf(1)} 30分 10.0km ${burden("5分")}`,
+      `${nameOf(1)} 30分 10.0km ${burden("5分ぶん")}`,
       `${nameOf(2)} 42分 20.0km ${burden("0分")}`,
     ]);
-    expect(within(screen.getByRole("tablist")).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: LIST })).queryByRole("img")).not.toBeInTheDocument();
   });
 
   it("最速・生成した候補・合成がそろうと、その順に並べて群の間に線を引き、最速と合成は名前の列の印に意味を持ち、どのカードも自分の所要時間を出す", () => {
@@ -111,13 +113,13 @@ describe("候補の一覧", () => {
     };
     renderOutcome({ results: resultsOf({ generated: [SLOW, { ...FAST, is_fastest: true }], edits: [edit] }) });
     expect(listTexts()).toEqual([
-      `${translate("route.tabLabel.fastest")} 30分 10.0km ${burden("5分")}`,
+      `${translate("route.tabLabel.fastest")} 30分 10.0km ${burden("5分ぶん")}`,
       "―",
       `${nameOf(1)} 42分 20.0km ${burden("0分")}`,
       "―",
       `${translate("route.tabLabel.spliced", { number: "1" })} 27分 12.0km ${burden("0分")}`,
     ]);
-    const [fastest, , spliced] = screen.getAllByRole("tab");
+    const [fastest, , spliced] = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));
     for (const [card, group] of [
       [fastest, "fastest"],
       [spliced, "spliced"],
@@ -131,13 +133,13 @@ describe("候補の一覧", () => {
     ["slow", 2],
     [null, 1],
   ])(
-    "選んだ候補（%s。無ければ先頭）のカードが選ばれ、そのカードにだけ走るを出し、押すとその候補で走る",
+    "選んだ候補（%s。無ければ先頭）のカードが押された形になり、そのカードにだけ走るを出し、押すとその候補で走る",
     async (selectedRouteId, number) => {
       const onRide = vi.fn();
       renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId }), onRide });
       const ride = translate("route.candidate.ride");
-      expect(screen.getByRole("tab", { name: new RegExp(`^${nameOf(number)} `) })).toHaveAttribute(
-        "aria-selected",
+      expect(screen.getByRole("button", { name: new RegExp(`^${nameOf(number)} `) })).toHaveAttribute(
+        "aria-pressed",
         "true",
       );
       await userEvent.click(screen.getByRole("button", { name: ride }));

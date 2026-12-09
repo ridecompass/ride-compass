@@ -79,7 +79,7 @@ describe("選んだ候補の中身", () => {
     const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.difficulty.chart")}`) });
     expect(graph).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "1.0" }));
     // 横軸の右端（カードの距離とは別に、グラフの目盛りに出す）。
-    const axisEnd = screen.getAllByText("20.0km").filter((element) => !element.closest("[role=tablist]"));
+    const axisEnd = screen.getAllByText("20.0km").filter((element) => !element.closest("ul"));
     expect(axisEnd).toHaveLength(1);
     graph.focus();
     await userEvent.keyboard("{Home}");

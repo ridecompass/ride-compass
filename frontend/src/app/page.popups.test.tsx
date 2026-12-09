@@ -27,7 +27,7 @@ import {
   FIRST,
   HERE,
   LOOP_CONDITIONS,
-  candidateTabs,
+  candidateCards,
   clickMap,
   clickSegment,
   doubleClickMap,
@@ -75,7 +75,7 @@ describe("地図の小窓", () => {
     await user.keyboard("{Escape}");
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
     clickSegment(drawnSegment, HERE);
     expect(header(translate("route.segment.header"))).toBeInTheDocument();

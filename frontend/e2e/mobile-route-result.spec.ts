@@ -118,7 +118,7 @@ test("モバイル: 「ルート結果」の板のグラフは板の幅いっぱ
   const graphBox = (await sheet.getByRole("slider", { name: /^区間ごとの難所/ }).boundingBox())!;
   // 本文の左右の余白を除いた幅いっぱい。
   expect(graphBox.width).toBeGreaterThan(sheetBox.width - 48);
-  const selected = (await sheet.getByRole("tab", { selected: true }).boundingBox())!;
+  const selected = (await sheet.getByRole("button", { pressed: true }).boundingBox())!;
   const ride = (await sheet.getByRole("button", { name: /このルートで走る/ }).boundingBox())!;
   expect(ride.y).toBeGreaterThanOrEqual(selected.y + selected.height);
   expect(ride.x).toBeGreaterThanOrEqual(selected.x);

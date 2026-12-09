@@ -15,6 +15,7 @@ import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
+import { suggestedConditionName } from "@/features/route/savedConditions";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
 
 interface RoutePanelsProps {
@@ -160,12 +161,17 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   const outcome = outcomeParts(props);
-  // 並んでいる候補を作った条件の要約（周回か目的地か・距離）。「条件を変える」に添え、何を変えるのかを見せる。
+  // 並んでいる候補を作った条件の要約（周回か目的地か・距離・経由地）。「条件を変える」に添え、何を変えるのかを見せる。
   const used = route.generation.generatedInput;
   const usedSummary =
     used === null
       ? null
-      : `${used.destination === null ? "周回" : "目的地へ"}${used.distanceKm === null ? "" : ` ${used.distanceKm}km`}`;
+      : suggestedConditionName({
+          loop: used.destination === null,
+          distanceTargeted: used.distanceKm !== null,
+          distance: String(used.distanceKm),
+          waypoints: used.waypoints,
+        });
   return (
     <BottomSheet
       {...sheetProps}

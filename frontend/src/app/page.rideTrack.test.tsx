@@ -20,7 +20,7 @@ import {
   LOOP_CONDITIONS,
   RIDDEN,
   RIDDEN_MIDDLE,
-  candidateTabs,
+  candidateCards,
   generate,
   renderHome,
   serveHome,
@@ -57,7 +57,7 @@ describe("走りの記録", () => {
     const first = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(first.user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const rideButton = () => screen.getByRole("button", { name: "走行モード" });
 
     await first.user.click(rideButton());

@@ -1,7 +1,8 @@
 // ルートの応答の代償の内訳（`penalty`。軸ごとの秒と、避け方の倍率が好む道で下げた秒・避ける道で上乗せした秒と、曲がる所の罰の秒と、
 // その和）を、画面が読む形にする。候補・区間・編集の差が同じ形を読む。
 
-import { formatDurationShort, formatMinutes } from "@/lib/duration";
+import { formatDurationShort, formatMinutes, reachesMinute } from "@/lib/duration";
+import { translate } from "@/i18n/config";
 import { formatLensNumber } from "@/lib/mapDisplay/costLensPaint";
 import { signMark } from "@/lib/numberFormat";
 import palette from "@/types/generated/palette.json";
@@ -95,8 +96,12 @@ export function formatPenalty(seconds: number): string {
   return `${penaltySign(seconds)}${seconds === 0 ? formatMinutes(0) : formatDurationShort(Math.abs(seconds))}`;
 }
 
-/** 候補のカードの「難所の負担 ○ぶん」の○。所要時間に足したものとして読む語の中に置くので、正の値に「+」を付けず、好む道で下げた負だけ
- * 「−」を付ける（「11分」「−3分」）。 */
+/** 候補のカードの「難所の負担 ○」の○。所要時間に足したものとして読むので、正の値に「+」を付けず、好む道で下げた負だけ「−」を付けて
+ * 「11分ぶん」「−3分ぶん」と書く。0は「0分」、1分に丸まらない負担は「1分未満」。 */
 export function formatBurden(seconds: number): string {
-  return `${seconds < 0 ? signMark(seconds) : ""}${seconds === 0 ? formatMinutes(0) : formatDurationShort(Math.abs(seconds))}`;
+  if (seconds === 0) return formatMinutes(0);
+  if (!reachesMinute(seconds)) return formatDurationShort(Math.abs(seconds));
+  return translate("route.outcome.burdenAmount", {
+    minutes: `${seconds < 0 ? signMark(seconds) : ""}${formatDurationShort(Math.abs(seconds))}`,
+  });
 }

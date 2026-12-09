@@ -6,7 +6,7 @@ import { Fragment, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
-import { Tabs, TabsCard, TabsContent, TabsList } from "@/components/ui/Tabs/Tabs";
+import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
 import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
@@ -26,7 +26,6 @@ import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route
 import type { RouteResults } from "@/features/route/useRouteResults";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { RouteCandidate } from "@/types/route";
-import { line } from "@/components/ui/surface";
 
 /** 名前の列で群を見分ける印（意味は辞書の`route.outcome.group`が、指を置いたときの吹き出しと読み上げの名前に持つ）。生成した候補は印を持たない。 */
 const GROUP_MARKS = {
@@ -60,7 +59,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
   const { routes, selectedRouteId, selectedRouteSegment, reusedRouteId } = results;
   // 選んだカードを一覧の見える範囲へ送る（地図や「元を見る」で選び直したとき・乗り換えで作った経路と同じ道だったので
   // 選んだとき）。送るのは一覧の横だけで、板やパネルを縦に動かさない（下の中身を読んでいる最中に上へ飛ばない）。
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const selectedCardRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -121,11 +120,12 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
     );
   }
 
-  // 候補ごとのタブの1段で、タブの切り替えが候補の切り替えを兼ねる。中身は上から、候補の一覧（所要と難所はカードが出す）・
+  // 候補のカードの1段で、カードを押すと候補を選ぶ。中身は上から、候補の一覧（所要と難所はカードが出す）・選んだ候補の
   // 推定の注意・道のりのグラフ・元との違いの順で、狭い高さでも候補の切り替えと所要・難所が先に見える。
   // 道のりのグラフの横軸の右端。候補どうしで同じ物差しにし、面積（負荷）を見比べられるようにする。
   const longestDistanceKm = Math.max(0, ...routes.map((route) => route.distance_km));
   const selectedValue = selectedRouteId ?? routes[0].id;
+  const selectedRoute = routes.find((route) => route.id === selectedValue);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,
@@ -142,25 +142,26 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
           {t("outcome.reused", { name: nameOf(reusedRouteId) })}
         </p>
       )}
-      <Tabs className="flex flex-col gap-2" value={selectedValue} onValueChange={results.selectRoute}>
+      <div className="flex flex-col gap-2">
         {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
             板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
-        <TabsList ref={listRef} variant="cards" aria-label={t("outcome.list")}>
+        <ChoiceCards ref={listRef} aria-label={t("outcome.list")}>
           {entries.map(({ route, group, name }, index) => {
             const mark = hasMark(group) ? { Icon: GROUP_MARKS[group], meaning: t(`outcome.group.${group}`) } : null;
             const selected = route.id === selectedValue;
             return (
               <Fragment key={route.id}>
-                {index > 0 && group !== entries[index - 1].group && (
-                  <hr className={cn("m-0 w-px flex-none self-stretch border-0", line.rule)} />
-                )}
+                {index > 0 && group !== entries[index - 1].group && <ChoiceCardsDivider />}
                 {/* 段の中の空白は見た目には出ず、読み上げの名前でだけ項目を区切る。 */}
-                <TabsCard
+                <ChoiceCard
                   ref={selected ? selectedCardRef : undefined}
-                  value={route.id}
+                  selected={selected}
                   usage={tabUsage}
-                  // 選びはタブが（変わったときだけ）知らせ、押したら選んでいたカードでも全体へ収める。
-                  onClick={results.focusRoute}
+                  // 選び直し、選んでいたカードでも押したらそのルートの全体へ収める。
+                  onClick={() => {
+                    if (!selected) results.selectRoute(route.id);
+                    results.focusRoute();
+                  }}
                   // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
                   action={selected && onRide && <RideRouteButton route={route} onRide={onRide} />}
                 >
@@ -183,44 +184,44 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                     </span>
                   </span>{" "}
                   <span className={cn(typeRole.caption, weight.normal, tone.muted)}>
-                    {t("outcome.burden", { minutes: formatBurden(route.penalty.total_seconds) })}
+                    {t("outcome.burden", { amount: formatBurden(route.penalty.total_seconds) })}
                   </span>
-                </TabsCard>
+                </ChoiceCard>
               </Fragment>
             );
           })}
-        </TabsList>
-        {routes.map((route) => (
-          <TabsContent
-            key={route.id}
+        </ChoiceCards>
+        {selectedRoute && (
+          <div
+            // 候補を選び直したら、中身を新しく組む（前の候補のグラフの状態を持ち越さない）。
+            key={selectedRoute.id}
             // 結果の中の道のりのグラフ（図の名前の帯の下に描く高さ）は、板を低く保つため走行中の地図の下の図より低くする。
             // スマホの地図の下の板の小の段では、候補のカードまでを出し、選んだ候補の中身は中の段で出す。
-            className="flex flex-col gap-2 data-[state=inactive]:hidden group-data-[level=small]/sheet:hidden"
+            className="flex flex-col gap-2 group-data-[level=small]/sheet:hidden"
             style={{ "--profile-chart-height": "4.25rem" } as CSSProperties}
-            value={route.id}
           >
-            <MissingTravelDataNotice share={route.missing_travel_data_share} />
+            <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
             {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。選んでいる間は、その地点の
                 詳しくをグラフが自分の下に出す。 */}
-            {route.segments.length > 0 && (
+            {selectedRoute.segments.length > 0 && (
               <RouteProfile
-                segments={route.segments}
+                segments={selectedRoute.segments}
                 catalog={costCatalog}
-                penalty={route.penalty}
-                facts={route.facts.axes}
+                penalty={selectedRoute.penalty}
+                facts={selectedRoute.facts.axes}
                 scaleKm={longestDistanceKm}
-                waypointKms={route.waypoint_distances_km}
-                arrivalClock={routeClock(route)}
+                waypointKms={selectedRoute.waypoint_distances_km}
+                arrivalClock={routeClock(selectedRoute)}
                 selected={selectedRouteSegment}
                 onSelect={results.selectSegment}
                 segmentOnMap={results.segmentOnMap}
                 layers={profileLayers}
               />
             )}
-            {renderEditDifference(route)}
-          </TabsContent>
-        ))}
-      </Tabs>
+            {renderEditDifference(selectedRoute)}
+          </div>
+        )}
+      </div>
     </>
   );
 }

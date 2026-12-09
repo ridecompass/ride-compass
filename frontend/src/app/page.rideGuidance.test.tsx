@@ -21,7 +21,7 @@ import {
   LOOP_CONDITIONS,
   RIDDEN,
   RIDDEN_MIDDLE,
-  candidateTabs,
+  candidateCards,
   generate,
   marksAt,
   renderHome,
@@ -66,7 +66,7 @@ describe("走行モードの案内", () => {
       LOOP_CONDITIONS,
     );
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "走行モード" }));
 
     geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
@@ -119,7 +119,7 @@ describe("走行モードの案内", () => {
     ];
     jobs.respond([{ ...RIDDEN, segments: [segment], distance_km: 2, turns }], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     const voice = screen.getByRole("button", { name: "音声案内" });
     expect(voice).toHaveAttribute("aria-pressed", "false");
@@ -177,7 +177,7 @@ describe("走行モードの案内", () => {
     const turns = [{ distance_km: 0.6, direction: "right" as const, other_road_bearings_deg: [0], ...along(0.6) }];
     jobs.respond([{ ...RIDDEN, segments: [segment], distance_km: 2, turns }], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     geolocation.deliver(along(0));
     expect(screen.queryByRole("button", { name: "黒画面" })).toBeNull();
@@ -220,7 +220,7 @@ describe("走行モードの案内", () => {
     const { user } = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     expect(screen.getByRole("button", { name: "ロック" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "音声案内" })).toBeNull();

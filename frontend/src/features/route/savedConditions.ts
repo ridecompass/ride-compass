@@ -43,8 +43,13 @@ export const ROUTE_SHAPE_NAMES = {
   destination: translate("route.shape.destination"),
 } as const;
 
+/** 名前と説明が読む、ルートの形の条件。 */
+type RouteShapeConditions = Pick<GenerationConditionsSnapshot, "loop" | "distanceTargeted" | "distance"> & {
+  waypoints: readonly Coordinates[];
+};
+
 // 名前と説明が並べる、ルートの形。
-function routeShape(conditions: GenerationConditionsSnapshot) {
+function routeShape(conditions: RouteShapeConditions) {
   return {
     shape: ROUTE_SHAPE_NAMES[conditions.loop ? "loop" : "destination"],
     distance: conditions.distanceTargeted
@@ -57,8 +62,8 @@ function routeShape(conditions: GenerationConditionsSnapshot) {
   };
 }
 
-/** 名前の欄に最初から入れておく仮の名前。 */
-export function suggestedConditionName(conditions: GenerationConditionsSnapshot): string {
+/** 名前の欄に最初から入れておく仮の名前（周回か目的地か・距離の目標・経由地の数。並んでいる候補を作った条件の要約にも使う）。 */
+export function suggestedConditionName(conditions: RouteShapeConditions): string {
   const { shape, distance, waypoints } = routeShape(conditions);
   return [shape, distance, waypoints].filter((part) => part !== null).join(" ");
 }
