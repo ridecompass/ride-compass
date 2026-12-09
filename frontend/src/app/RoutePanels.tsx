@@ -201,8 +201,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     return (
       <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
         <BottomSheet {...sheetProps} title="ルート設定" header={header}>
-          {/* 閉じた段は見出しの行だけにする（基本のタブは、形の切り替えと地点の行を自分で隠し、「ルート生成」を残す）。 */}
-          <div className={settingsTab === "generate" ? "contents" : CLOSED_HIDDEN}>{settingsBody}</div>
+          {settingsBody}
         </BottomSheet>
       </Tabs>
     );

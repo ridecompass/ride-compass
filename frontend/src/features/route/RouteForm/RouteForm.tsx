@@ -65,16 +65,29 @@ const DISTANCE_FRAMES: RulerFrame[] = Array.from({ length: Math.floor(MAX_DISTAN
   return { label: `${km}km`, major, tickLabel: major ? String(km) : undefined };
 });
 
+/** スマホの板（`components/BottomSheet`）を閉じた段で隠す。板の外（PC）では効かない。 */
+const SHEET_CLOSED_HIDDEN = "group-data-[level=closed]/sheet:hidden";
+
 // forceMount+data-stateでの表示切替。
 // 距離等は`features/route/useGenerationConditions.ts`の制御stateのため非表示中も値は失われないが、
 // 「基本」タブの地点の編集・場所の検索と、「保存済み」タブの名前の下書きはローカルstateで持つため、
 // タブ切替のたびにアンマウントすると失われる。
-function KeptTabContent({ value, label, children }: { value: string; label?: string; children: React.ReactNode }) {
+function KeptTabContent({
+  value,
+  label,
+  className,
+  children,
+}: {
+  value: string;
+  label?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
     <TabsContent
       value={value}
       forceMount
-      className="data-[state=inactive]:hidden"
+      className={cn("data-[state=inactive]:hidden", className)}
       {...(label === undefined ? {} : { "aria-labelledby": undefined, "aria-label": label })}
     >
       {children}
@@ -173,11 +186,16 @@ export default function RouteForm({
         )}
       </KeptTabContent>
 
-      <KeptTabContent value="weights">{weightsPanel}</KeptTabContent>
+      {/* 詳しい条件のタブは、スマホの板を閉じた段では隠す（板の見出しと、下の「ルート生成」だけを残す）。 */}
+      <KeptTabContent value="weights" className={SHEET_CLOSED_HIDDEN}>
+        {weightsPanel}
+      </KeptTabContent>
 
-      <KeptTabContent value="exclusions">{exclusionsPanel}</KeptTabContent>
+      <KeptTabContent value="exclusions" className={SHEET_CLOSED_HIDDEN}>
+        {exclusionsPanel}
+      </KeptTabContent>
 
-      <KeptTabContent value="saved">
+      <KeptTabContent value="saved" className={SHEET_CLOSED_HIDDEN}>
         {/* 保存したものは地点と設定の2つで、呼び出すと変わるものが違う（地点は選んだ1地点を置き、設定は各タブの値を入れ替える）。 */}
         <Tabs defaultValue="places">
           <div className="mb-2 flex items-center justify-between gap-2">
@@ -203,6 +221,15 @@ export default function RouteForm({
           <KeptTabContent value="conditions">{savedConditionsPanel}</KeptTabContent>
         </Tabs>
       </KeptTabContent>
+
+      {/* スマホは「ルート生成」をどのタブでも板の下に貼り付け、どの段でも見せる。作り方の選択である距離をその右につなぐ。 */}
+      {mobile && (
+        <div className={cn("sticky bottom-0 z-10 mt-2 flex pt-1", "bg-background")}>
+          {mobile.createRoute((variant) => (
+            <DistanceChip conditions={conditions} variant={variant} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -236,10 +263,9 @@ function ShapeToggle({ conditions, className }: Pick<RouteFormProps, "conditions
 
 /**
  * スマホの板の条件の顔。形の切り替えの下に出発地から終点までの地点の行を並べる。小の段は出発地と終点の行だけで、
- * 行の右の操作・経由地・「経由地を追加」と「詳しい条件」の行は中の段で出す。「ルート生成」は板の下に貼り付けてどの段でも見せ、作り方の選択である
- * 距離をその右につなぐ。
+ * 行の右の操作・経由地・「経由地を追加」と「詳しい条件」の行は中の段で出す。
  */
-function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: MobileGenerateTabProps) {
+function MobileGenerateTab({ conditions, points, onOpenDetails }: MobileGenerateTabProps) {
   const t = useTranslations();
   return (
     <div className="flex flex-col gap-2">
@@ -255,11 +281,6 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
             </Button>
           }
         />
-      </div>
-      <div className={cn("sticky bottom-0 z-10 flex pt-1", "bg-background")}>
-        {createRoute((variant) => (
-          <DistanceChip conditions={conditions} variant={variant} />
-        ))}
       </div>
     </div>
   );
