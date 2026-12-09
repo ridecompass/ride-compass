@@ -83,7 +83,6 @@
       "list": "ルート結果",
       "count": "候補 {count}件",
       "burden": "難所の負担 {amount}",
-      "burdenAmount": "{minutes}ぶん",
       "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n{marks}",
       "marks": "・稲妻の印: 最速ルート\n・合成の印: 区間を乗り換えた合成ルート\n・印なし: 生成した候補",
       "group": {

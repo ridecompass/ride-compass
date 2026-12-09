@@ -103,8 +103,8 @@ describe("候補の一覧", () => {
   it("最速の印の無い生成は最速を分けず、名前・所要時間・距離・難所の負担だけで並べ、区切りの線も群の印も出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
     expect(listTexts()).toEqual([
-      `${nameOf(1)} 30分 10.0km ${burden("5分ぶん")}`,
-      `${nameOf(2)} 42分 20.0km ${burden("0分")}`,
+      `${nameOf(1)} 30分 10.0km ${burden("+5分")}`,
+      `${nameOf(2)} 42分 20.0km ${burden("+0分")}`,
     ]);
     expect(within(screen.getByRole("list", { name: LIST })).queryByRole("img")).not.toBeInTheDocument();
   });
@@ -117,11 +117,11 @@ describe("候補の一覧", () => {
     };
     renderOutcome({ results: resultsOf({ generated: [SLOW, { ...FAST, is_fastest: true }], edits: [edit] }) });
     expect(listTexts()).toEqual([
-      `${translate("route.tabLabel.fastest")} 30分 10.0km ${burden("5分ぶん")}`,
+      `${translate("route.tabLabel.fastest")} 30分 10.0km ${burden("+5分")}`,
       "―",
-      `${nameOf(1)} 42分 20.0km ${burden("0分")}`,
+      `${nameOf(1)} 42分 20.0km ${burden("+0分")}`,
       "―",
-      `${translate("route.tabLabel.spliced", { number: "1" })} 27分 12.0km ${burden("0分")}`,
+      `${translate("route.tabLabel.spliced", { number: "1" })} 27分 12.0km ${burden("+0分")}`,
     ]);
     const [fastest, , spliced] = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));
     for (const [card, group] of [

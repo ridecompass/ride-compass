@@ -16,7 +16,7 @@ import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { bandAt, valueBands } from "@/lib/mapDisplay/valueScale";
 import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
-import { formatBurden } from "@/lib/routePenalty";
+import { formatPenalty } from "@/lib/routePenalty";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import { MissingTravelDataNotice } from "@/features/route/RouteOutcome/CandidateFigureNotes";
@@ -220,7 +220,7 @@ export default function RouteOutcome({
                     </span>
                   </span>{" "}
                   <span className={cn(typeRole.caption, weight.normal, tone.muted)}>
-                    {t("outcome.burden", { amount: formatBurden(route.penalty.total_seconds) })}
+                    {t("outcome.burden", { amount: formatPenalty(route.penalty.total_seconds) })}
                   </span>
                 </ChoiceCard>
               </Fragment>

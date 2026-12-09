@@ -67,12 +67,12 @@ export default function PointRow({
         selected && `${surface.selected}`,
       )}
     >
-      {/* 行の全体を押す。中の名前を「…」で省いて縮めるので、部品の縮まない形を外し、行の高さを文字に合わせる（省いた字の下を欠かない）。
+      {/* 行の全体を押す。長い名前は省かずに折り返すので、部品の縮まない形と1行の形を外し、行の高さを文字に合わせる。
           名前が読める幅を下限に持つ。 */}
       <Button
         variant="menu"
         size="bare"
-        className={cn("min-w-0 flex-[1_1_12rem] shrink gap-1.5 pl-1.5", leading.normal)}
+        className={cn("min-w-0 flex-[1_1_12rem] shrink gap-1.5 pl-1.5 text-left whitespace-normal", leading.normal)}
         aria-label={t("route.pointRow.name", { title, name: name ?? t("route.points.unset") })}
         aria-pressed={selected}
         onClick={() => onOpen("search", null)}
@@ -85,7 +85,7 @@ export default function PointRow({
         <span
           className={cn(
             textVariants({ variant: "body" }),
-            "min-w-0 flex-auto truncate",
+            "min-w-0 flex-auto wrap-anywhere",
             name === null && `${tone.muted}`,
           )}
         >

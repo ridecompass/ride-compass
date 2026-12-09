@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import palette from "@/types/generated/palette.json";
 
-import { costAxisColor, formatBurden, formatPenalty, penaltyRows, type PenaltyCatalog } from "./routePenalty";
+import { costAxisColor, formatPenalty, penaltyRows, type PenaltyCatalog } from "./routePenalty";
 
 const AXIS_SECONDS = { stopping: 30 };
 const NOT_LOADED: Omit<PenaltyCatalog, "failed"> = {
@@ -27,14 +27,7 @@ describe("penaltyRows", () => {
   });
 
   it("好む道で下げた分が上乗せを上回った難所は「−」で書く", () => {
-    expect([
-      formatPenalty(-180),
-      formatBurden(-180),
-      formatBurden(660),
-      formatBurden(20),
-      formatBurden(-20),
-      formatBurden(0),
-    ]).toEqual(["−3分", "−3分ぶん", "11分ぶん", "1分未満", "−1分未満", "0分"]);
+    expect([formatPenalty(-180), formatPenalty(660), formatPenalty(0)]).toEqual(["−3分", "+11分", "+0分"]);
   });
 });
 

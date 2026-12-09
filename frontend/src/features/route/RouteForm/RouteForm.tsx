@@ -302,7 +302,7 @@ function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
             />
           ) : (
             <Ruler
-              frames={[{ label: noDistance, major: true, tickLabel: noDistance }, ...DISTANCE_FRAMES]}
+              frames={[{ label: noDistance, major: true }, ...DISTANCE_FRAMES]}
               index={distanceTargeted ? Number(distanceInput) / DISTANCE_STEP_KM : 0}
               onIndexChange={(i) => {
                 if (i > 0) setDistanceInput(String(i * DISTANCE_STEP_KM));
