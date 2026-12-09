@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { Button, ButtonLabel } from "@/components/ui/Button/Button";
+import { Button } from "@/components/ui/Button/Button";
 import { dotVariants } from "@/components/ui/Dot/Dot";
 import { GenerateRoutesIcon } from "@/components/ui/icons/lucideIcons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
@@ -25,8 +25,6 @@ interface GenerateRouteActionsProps {
   generation: Pick<ReturnType<typeof useRouteGeneration>, "conditionsDirty" | "running" | "progressLabel" | "submit">;
   /** 一度に作る候補の数。入力のままの文字列で受け取り、文字列で上げる。 */
   routeCount: Pick<GenerationConditionsState, "maxRoutesInput" | "setMaxRoutesInput">;
-  /** 「生成」に文字を添えるか（添えない置き場はアイコンだけの`panelIcon`にする）。 */
-  labeled: boolean;
 }
 
 /** 一度に作る候補の数の選び手（「8件▾」。押すと件数を並べた小窓を開き、選ぶと閉じる）。 */
@@ -39,10 +37,8 @@ export function RouteCountPicker({
   return (
     <Popover open={choosingCount} onOpenChange={setChoosingCount}>
       <PopoverTrigger asChild>
-        {/* 今の数を出す選び手なので、アイコンにせず数を文字で出す（5-1 の「画面の値を名前に含む操作」）。主役と並ぶ行で同じ高さにし、
-            狭い幅では同じ決まりで余白を詰める。 */}
+        {/* 今の数を出す選び手なので、数を文字で出す（5-1 の「画面の値を名前に含む操作」）。 */}
         <Button
-          size="panelLabeled"
           className={cn("tabular-nums", className)}
           aria-label={t("route.generate.countWithValue", { count: routeCount.maxRoutesInput })}
           usage={t("route.generate.countUsage")}
@@ -82,25 +78,19 @@ export function RouteCountPicker({
 }
 
 /** 「ルート設定」の見出し行の右端の操作。どのタブを見ていても押せるよう、タブの中身ではなく見出しに置く。 */
-export default function GenerateRouteActions({ generation, routeCount, labeled }: GenerateRouteActionsProps) {
+export default function GenerateRouteActions({ generation, routeCount }: GenerateRouteActionsProps) {
   const t = useTranslations();
   // 条件を変えている本人は設定の側を見ているので、押すべきボタンでも知らせる。作っている間は、押した新しい条件で作り直しているので知らせない。
   const showDirty = generation.conditionsDirty && !generation.running;
+  const label = generation.running ? generation.progressLabel : t("route.generate.name");
   return (
     <div className="flex items-center gap-1">
       <RouteCountPicker routeCount={routeCount} />
       <Button
         variant="primary"
-        size={labeled ? "panelLabeled" : "panelIcon"}
         className="relative"
         onClick={() => void generation.submit()}
-        aria-label={
-          generation.running
-            ? generation.progressLabel
-            : showDirty
-              ? t("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT })
-              : t("route.generate.name")
-        }
+        aria-label={showDirty ? t("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT }) : undefined}
         usage={t("route.generate.usage", {
           dirty: String(showDirty),
           dirtyText: CONDITIONS_DIRTY_TEXT,
@@ -116,9 +106,9 @@ export default function GenerateRouteActions({ generation, routeCount, labeled }
             )}
           />
         )}
-        {/* 押したことが分かるよう、作っている間は形を回る輪に替える（結果は別の画面に出るので、押した所で知らせる）。文字は替えず、幅を動かさない。 */}
+        {/* 押したことが分かるよう、作っている間は形を回る輪に、文字を進み方に替える（結果は別の画面に出るので、押した所で知らせる）。 */}
         {generation.running ? <Spinner size={18} /> : <GenerateRoutesIcon size={18} />}
-        {labeled && <ButtonLabel>{t("route.generate.short")}</ButtonLabel>}
+        {label}
       </Button>
     </div>
   );

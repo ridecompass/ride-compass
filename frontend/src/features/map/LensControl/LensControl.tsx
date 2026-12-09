@@ -151,13 +151,12 @@ export default function LensControl({
           </ToggleGroup>
           <div className="mt-1.5 flex justify-end gap-1 border-t border-[var(--color-border)] pt-1.5">
             <Button
-              size="panelIcon"
-              aria-label="選択を外す"
               onClick={() => onLensChange(UNSELECTED_LENS_ID)}
               disabled={unselected}
               usage={`選んでいる要因を外します。外すと、ルートを作る前は道路を塗らず、作った後は${totalLabel ?? "1色"}で塗ります。`}
             >
               <ClearLensIcon />
+              選択を外す
             </Button>
           </div>
         </PopoverContent>

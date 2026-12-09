@@ -130,21 +130,26 @@ export default function RouteProfile({
     <Tabs value={tab} onValueChange={setTab} className="relative flex flex-col gap-1">
       {/* 切り替えと出す情報のボタンは右上に重ねる（図の見方の文は、出す情報の一覧の頭に置く）。結果の図では図の上の端の名前の帯に載って中身に掛からず、帯の無い走行中の図では
           図に重なる（低い高さで図を大きく見せる）。図の左上は値の目盛りに空けておく。重ねた部品の外では、図をなぞって地点を選べる。切り替えは地図の「表示」の
-          ボタンと「難所を色で見る」のピルと同じ絵だけで出し、名前は読み上げに残す。 */}
+          ボタンと「難所を色で見る」のピルと同じ絵と名前で出す（難所の方は、ピルと同じ短い名前を見せる）。 */}
       <div className="pointer-events-none absolute top-0.5 right-1 z-10 flex items-start gap-1 [&>*]:pointer-events-auto">
         <TabsList aria-label={tp("tabs")} variant="overlay">
           <TabsTrigger value="layer" usage={tp("layerTabUsage")}>
             <LayersStackIcon size={14} />
-            <span className="sr-only">{t("factDisplay")}</span>
+            {t("factDisplay")}
           </TabsTrigger>
-          <TabsTrigger value="lens" usage={tp("lensTabUsage", { quantity: LENS_QUANTITY_LABEL })}>
+          <TabsTrigger
+            value="lens"
+            aria-label={t("burdenPaint")}
+            usage={tp("lensTabUsage", { quantity: LENS_QUANTITY_LABEL })}
+          >
             <BurdenPaintIcon size={14} />
-            <span className="sr-only">{t("burdenPaint")}</span>
+            {t("burdenPaintShort")}
           </TabsTrigger>
         </TabsList>
         {tab === "lens" && (
           <ProfileLayerPicker
             title={tp("lensPicker")}
+            label={tp("lensPickerLabel")}
             usage={tp("lensPickerUsage")}
             count={shownOrder.length}
             guide={<GuideText text={tp("lensGuideText", { quantity: LENS_QUANTITY_LABEL })} />}
@@ -177,6 +182,7 @@ export default function RouteProfile({
         {tab === "layer" && (
           <ProfileLayerPicker
             title={tp("layerPicker")}
+            label={tp("layerPickerLabel")}
             usage={tp("layerPickerUsage")}
             // 覚えた選択には今は無いレイヤも残るので、数は今重ねているものだけで数える。
             count={shownLayers.lines.length + shownLayers.bands.length}

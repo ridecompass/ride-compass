@@ -99,15 +99,14 @@ export default function HomeHeader({
           <WarningBadgeList items={warningBadgeItems} failures={headerFetchFailures} />
           {ride !== null ? (
             <Button
-              size="panelIcon"
               onClick={onToggleRidePanel}
-              aria-label="ルート"
               aria-expanded={panelsShown}
               usage={
                 "走行モードのまま「ルート設定」と「ルート結果」を開きます。\n・候補を選び直したり作り直したりすると、走行モードはその候補に切り替わります。\n・もう一度押すと閉じます。"
               }
             >
               <RouteIcon size={18} />
+              ルート
             </Button>
           ) : (
             <div className="right-0 flex items-center sticky z-1 bg-[var(--color-surface)]">

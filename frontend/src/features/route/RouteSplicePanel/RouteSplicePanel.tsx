@@ -133,38 +133,28 @@ export default function RouteSplicePanel({
           </span>
         )}
         {!unavailable && (
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
             {appliedCount > 0 && (
               <>
-                <Button size="panelIcon" onClick={onUndo} aria-label={t("undo")} usage={t("undoUsage")}>
+                <Button onClick={onUndo} usage={t("undoUsage")}>
                   <UndoIcon size={18} />
+                  {t("undo")}
                 </Button>
-                <Button size="panelIcon" onClick={onReset} aria-label={t("reset")} usage={t("resetUsage")}>
+                <Button onClick={onReset} usage={t("resetUsage")}>
                   <UndoAllIcon size={18} />
+                  {t("reset")}
                 </Button>
               </>
             )}
-            <Button
-              size="panelIcon"
-              onClick={onPreview}
-              disabled={appliedCount === 0}
-              aria-busy={previewing}
-              aria-label={t("preview")}
-              usage={t("previewUsage")}
-            >
+            <Button onClick={onPreview} disabled={appliedCount === 0} aria-busy={previewing} usage={t("previewUsage")}>
               <RouteDiffIcon size={18} />
+              {t("preview")}
             </Button>
             {/* 同じ道なら押しても新しく足さずにその候補を選ぶので、作成を出さず、知らせの行の切り替えに替える。 */}
             {sameRouteName === null && (
-              <Button
-                size="panelIcon"
-                onClick={onApply}
-                disabled={appliedCount === 0}
-                aria-busy={applying}
-                aria-label={t("apply")}
-                usage={t("applyUsage")}
-              >
+              <Button onClick={onApply} disabled={appliedCount === 0} aria-busy={applying} usage={t("applyUsage")}>
                 <NewRouteIcon size={18} />
+                {t("apply")}
               </Button>
             )}
           </div>

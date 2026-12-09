@@ -14,7 +14,6 @@ import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
-import { useCramped } from "@/hooks/useCramped";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
 import type { MapTheme } from "@/lib/mapTheme";
 
@@ -125,8 +124,6 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
   const { panels, isMobile, route, settingsTab, onSettingsTabChange, settingsBody } = props;
-  // 候補の顔の見出しの行が収まりきらない間は、中の文字を添えたボタンを詰める。
-  const crampedRef = useCramped<HTMLDivElement>();
   if (!isMobile || !panels.panelsShown) return null;
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   if (panels.mobileFace === "routeSettings") {
@@ -168,7 +165,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       title="ルート結果"
       header={
         // 操作の組が「条件を変える」の横に入らない間は、組ごと次の段の右へ下げる（ボタンは押せる大きさのまま）。
-        <div ref={crampedRef} className="group/fit flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <Button
             usage="ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。"
             className="flex-shrink-0 whitespace-nowrap"

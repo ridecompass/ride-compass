@@ -39,12 +39,9 @@ export default function SavedPlacesPanel({ places, waypointsFull, loop, onRecall
       renderActions={(place) => (
         <Popover open={recalling === place.name} onOpenChange={(open) => setRecalling(open ? place.name : null)}>
           <PopoverTrigger asChild>
-            <Button
-              size="panelIcon"
-              aria-label={t("savedList.recall", { name: place.name })}
-              usage={t("savedPlaces.recallUsage")}
-            >
+            <Button aria-label={t("savedList.recall", { name: place.name })} usage={t("savedPlaces.recallUsage")}>
               <RecallSavedIcon size={18} />
+              {t("savedList.recallLabel")}
             </Button>
           </PopoverTrigger>
           <PopoverContent

@@ -34,15 +34,17 @@ describe("WarningBadgeList", () => {
       "flood",
       ["3"],
     ],
-  ] as const)("文字を出さず最も重い段階の色のアイコン1つにし、名前に出す: %s", (_, items, topSource, counts) => {
-    render(<WarningBadgeList items={[...items]} failures={[]} />);
-    const button = screen.getByRole("button");
-    const name = button.getAttribute("aria-label")!;
-    for (const part of [display(topSource, "warning").label, ...counts]) expect(name).toContain(part);
-    expect(button).toHaveTextContent(/^$/);
-    expect(button.querySelector("svg")).not.toBeNull();
-    expect(button).toHaveStyle({ color: display(topSource, "warning").color });
-  });
+  ] as const)(
+    "最も重い段階の呼び名を文字で出し、その段階の色はアイコンだけに付ける: %s",
+    (_, items, topSource, counts) => {
+      render(<WarningBadgeList items={[...items]} failures={[]} />);
+      const button = screen.getByRole("button");
+      for (const part of [display(topSource, "warning").label, ...counts]) expect(button).toHaveTextContent(part);
+      expect(button.getAttribute("aria-label")).toContain(button.textContent);
+      expect(button.querySelector("svg")!.parentElement).toHaveStyle({ color: display(topSource, "warning").color });
+      expect(button).not.toHaveStyle({ color: display(topSource, "warning").color });
+    },
+  );
 
   it("押すと全件を、補足と一緒に出す", async () => {
     render(
@@ -57,7 +59,7 @@ describe("WarningBadgeList", () => {
     expect(entries.map((entry) => entry.textContent)).toEqual(["aの名前付随事項: 土砂災害", "bの名前"]);
   });
 
-  it("取得に失敗した出所があれば、文字の無い「未取得」の印を出し、押すと出所ごとの理由を出す（警告なしと読ませない）", async () => {
+  it("取得に失敗した出所があれば「未取得」の印を出し、押すと出所ごとの理由を出す（警告なしと読ませない）", async () => {
     render(
       <WarningBadgeList
         items={[]}
@@ -68,9 +70,9 @@ describe("WarningBadgeList", () => {
       />,
     );
     const mark = screen.getByRole("button");
-    for (const label of ["警報・注意報", "河川氾濫予報"]) expect(mark.getAttribute("aria-label")).toContain(label);
-    expect(mark).toHaveTextContent(/^$/);
-    expect(mark.querySelector("svg")).not.toBeNull();
+    expect(mark).toHaveTextContent(translate("conditions.warning.notFetchedMark"));
+    for (const label of [mark.textContent!, "警報・注意報", "河川氾濫予報"])
+      expect(mark.getAttribute("aria-label")).toContain(label);
     await userEvent.click(mark);
     expect(await screen.findByText("警報・注意報: [通信エラー]")).toBeInTheDocument();
     expect(screen.getByText("警報のバッジは出ません。")).toBeInTheDocument();

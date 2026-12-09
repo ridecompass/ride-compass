@@ -146,13 +146,15 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   // スマホ幅は、条件の顔の間だけ地図で地点を置けるので、板の上の見えている地図を押す。
   await clickVisible(page, SPLICE_PLACES.D);
   await expect(scope.getByRole("button", { name: "目的地を消す" })).toBeEnabled();
+  // 合成は「ルート結果」の見出しの「その他」の奥にある（中身は body の直下へ開く）。
   if (settings) {
     const sheet = await generateInMobileSheet(page, settings);
-    await sheet.getByRole("button", { name: "ルートを合成" }).first().click();
+    await sheet.getByRole("button", { name: "その他" }).click();
   } else {
     await runGeneration(page);
-    await page.getByRole("button", { name: "ルートを合成" }).first().click();
+    await page.getByRole("button", { name: "その他" }).click();
   }
+  await page.getByRole("button", { name: "ルートを合成" }).click();
   await settle(page);
   await clickVisible(page, SPLICE_PLACES.VIA);
   await settle(page);

@@ -11,7 +11,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 
 | レイヤー | ファイル |
 |---|---|
-| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。アイコンだけの操作の名前をアイコンにして描き（5-1）、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。消す前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`も持つ）・`Checkbox/Checkbox.tsx`・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、左端の目印に合わせたコマを選ぶ。目印より右だけを見せ、残りは滑らせて出す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ） |
+| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。消す前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`も持つ）・`Checkbox/Checkbox.tsx`・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、左端の目印に合わせたコマを選ぶ。目印より右だけを見せ、残りは滑らせて出す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ） |
 | lib | `cn.ts`（`cn.ts: clsx`で条件付きclassNameをまとめ、`tailwind-merge`で同じプロパティを指すクラスの後勝ちを解決する）・`paletteCssVariables.ts`（backendが配る色のうちCSSから参照するものを、CSS変数として流す） |
 | 画面の文の辞書 | `frontend/messages/ja.json`（画面の文を名前空間ごとの ID で持つ。部品は`next-intl`の`useTranslations`、非同期の Server の部品は`getTranslations`で引く。backend が配る文は写さない）・`i18n/config.ts`（辞書と言語の設定。部品の外で引く口`i18n/config.ts: translate`）・`i18n/request.ts`（Server の部品へ辞書を渡す`next-intl`の口）・`i18n/appConfig.d.ts`（辞書の形を`next-intl`の型へ渡し、誤った ID・足りない差し込みの値を型で止める）。差し込みの値の型の宣言`messages/ja.d.json.ts`は`next dev`・`next build`・`next typegen`が書き出す生成物で、リポジトリに持たない |
 | app | `globals.css`（デザイントークン・`@theme`登録・リセット・レスポンシブレイアウト・MapLibreのDOM上書き。下記8節） |
@@ -143,21 +143,20 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 ## 5-1. 押せる所とボタンの形
 
 画面は、公開のアプリの設計の目安（Apple Human Interface Guidelines・Material Design 3・WCAG 2.2）に合わせる。各項の根拠は
-節の末尾の「根拠」の表にある。新しく作る画面と作り直す画面はこの節に従う。今の画面にはこの節より前の形が残っている
-（下の「今の部品が持つ形」）。
+節の末尾の「根拠」の表にある。部品がこの節の決まりをどう持つかは、末尾の「部品の形」にある。
 
 - **押せる所は44px四方以上**: 見た目は小さくてよく、押せる範囲を余白（padding・透明な広がり）で広げる。例外は文中のリンクと、
   地図の上の印（ルートの点・スポット等）だけ。画面の全状態の走査（`frontend/e2e/scans.ts: scanLayout`）が今落とすのは、
   WCAG 2.2 の達成基準 2.5.8 の下限の24px四方に満たない押す所。
-- **アイコンだけのボタンは、誰でも分かる記号に限る**: 閉じる（✕）・戻る・拡大縮小・現在地・その他（…）・共有。ほかの操作は
-  文字のボタンにし、文字の左にアイコンを添えてよい。アイコンの意味は、初めての人には伝わらない。
+- **アイコンだけのボタンは、誰でも分かる記号に限る**: 閉じる（✕）・戻る・拡大縮小・現在地・その他（⋮）・共有・開け閉めの三角（▸）・
+  並べ替えのつまみ。ほかの操作は文字のボタンにし、文字の左にアイコンを添えてよい。アイコンの意味は、初めての人には伝わらない。
 - **長押しの説明に頼らない**: 名前と使い方は、画面に見えている文字で伝える。PC でマウスを重ねたときに出す説明は補いで、
   そこにしか無いことを置かない（スマホに重ねる操作は無く、長押しで説明が出ることは知られていない）。
 - **目立つ青のボタン（`Button`の`primary`）は1画面に1つ**: ほかの操作との差は、大きさでなく見た目の強さ（塗り・枠・文字だけ）で付ける
   （大きさの違うボタンが並ぶと乱れて見え、同じ大きさで並べれば1組の選択肢と読める）。消す操作は青にしない
   （目立つボタンは、読まずに押されやすい）。
 - **ボタンの文字は短い動詞**: 「保存」「走る」のように言い切り、折り返さず、「…」で切らない。入らない幅では、文字を
-  縮めずに置き場（行・段）を変える。
+  縮めずに置き場（行・段・「その他」の奥）を変える。
 - **下のタブは画面の行き来にだけ使う**: 手順の段（設定する・作る・選ぶ）や、今の画面に効く操作には使わない。
 - **地図の上の板**: 上につまみを付け（引いて高さを変え、押すと段を送る）、止まる高さは小と中の2段にする。
   下へ払うと小へ戻る。込み入った設定は板に詰めず、専用の画面に出す。地図に重ねる板は同時に1つ。
@@ -196,26 +195,15 @@ Material Design 3 のページは画面を描くのにスクリプトが要り�
 | 見せる物を減らす・説明を短く | Apple [Layout](https://developer.apple.com/design/human-interface-guidelines/layout)（大事なものから並べる）・[Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（いくつもの段の手順は、1画面に1つの操作へ分ける） |
 | スマホと PC を窓の幅で分ける | Apple [Layout](https://developer.apple.com/design/human-interface-guidelines/layout)（窓の大きさの区分に合わせて組み立てを変える）／Material 3 [Breakpoints](https://m3.material.io/foundations/layout/applying-layout/window-size-classes)（縦のスマホはほぼ全部が600dp未満の区分に入る。Android の[Use window size classes](https://developer.android.com/develop/ui/compose/layouts/adaptive/use-window-size-classes)） |
 
-### 今の部品が持つ形
+### 部品の形
 
-上の決まりより前に作った形で、画面がこの節に合わせて作り直されるまで残る。
-
-- **パネルの操作はアイコンだけ**（`Button`の`size="panelIcon"`）。名前は`aria-label`で渡し、長押し（PC はマウスを重ねる）で名前と
-  使い方の文がツールチップに出る（[ページ全体構成](page-composition.md)「長押しのツールチップ」。アイコンだけの部品に`title`を付けると、
-  PC でブラウザの吹き出しと二重に出るので付けない）。スマホの条件の顔の主役「ルートを作る」は板の下の幅いっぱいの文字のボタンにする（アイコンを付けない）。「ルート生成」（PC）と「このルートで走る」はアイコンに短い文字
-  （「生成」「走る」）を添える（`Button`の`size="panelLabeled"`に`Button/Button.tsx: ButtonLabel`）。添えた文字は読み上げから隠し、
-  名前は`aria-label`のまま持つ。置いた行が収まりきらない間（`hooks/useCramped.ts: useCramped`。中身を詰めない形で実際に測って決め、
-  画面の幅の境目は持たない）は、文字を隠してアイコンだけの形に縮む。見出しの行の候補数の選び手（「8件▾」）は今の数を文字で出し、
-  同じ大きさにそろえる。PC のパネルの「ルート設定」は、タブ・候補数・「生成」の行を見出しの下に置く。
-  タブの段は、アイコンに短い文字を添える。
-- **文字のボタンの大きさは1つ**（`Button`の`size="md"`。既定）。置き場ごとに大きさを変えない。窓・小窓・案内を閉じる✕は
-  `Button`の`size="close"`。✕は閉じる・選択の解除の印で、保存したもの・履歴を消す印はごみ箱にする（「5」）。
-- **常設ヘッダーの帯の入口（警報）と印（観測値を取れない等）は文字を出さず**、`Button`の`size="icon"`のアイコンにする。
-  呼び名と件数は名前に、長い理由は使い方の文（`data-usage`）に入れてツールチップで出す。
-- **案内の文（初回の案内・空の案内・使い方の説明・失敗の文等）でアイコンだけの操作を指すときは、文の中にそのボタンと同じ見た目の
-  アイコンを置く**。文は`aria-label`の名前をかぎ括弧で書き（例: 「ルート生成」を押すと…）、`GuideText`が知っている名前をアイコンに
-  替える（文字を添えるボタンは、印にも同じ文字を添える）。`GuideText`に無い名前は文字のまま出るので、新しい操作を案内で指すときは
-  `GuideText`に足す。
+- **文字のボタンの大きさは1つ**（`Button`の`size="md"`。既定）。置き場ごとに大きさを変えない。アイコンだけのボタンは`size="icon"`で、
+  名前は`aria-label`で渡す。窓・小窓・案内を閉じる✕は`Button`の`size="close"`。✕は閉じる・選択の解除の印で、保存したもの・履歴を
+  消す印はごみ箱にする（「5」）。
+- **名前に対象を含む操作**（一覧の行の「呼び出す」「消す」等）は、見える文字を動詞にし、読み上げの名前（`aria-label`）にどの項目かを
+  含める（例: 「「自宅」を消す」）。読み上げの名前は見える文字を含める（上の「読み上げの名前は、見えている文字を含める」）。
+- **置き場に入らない操作は「その他（⋮）」の奥へ**（`components/MoreMenu/MoreMenu.tsx`。項目は`components/MoreMenu/MoreMenu.tsx: MoreMenuItem`で、
+  押すとメニューを閉じてから動く）。主役の操作は奥へ入れずに見せる。
 - **置き場は効く範囲で決める**: 候補すべてに効く操作は見出しの行、候補1本に効く操作はその候補のタブの中。
 
 ## 5-2. レイアウトが動かないための決まり
@@ -253,7 +241,7 @@ backendのdomainの宣言が持つ名前（ハードフィルタ・凡例の行�
 | 難所の要因を数えないこと（「難所」タブで倍率の段と並べて選ぶ。総合の無効は、全部の要因を数えない） | 無効 | ×0・無視・未使用 |
 | 道の区分ごとに費用に掛ける数（「道路」タブ。好む・少し好む・通る・少し避ける・なるべく避ける・通らない。タブの名前は地図の道路のまとまりの名前（`lib/mapDisplay/overlayGroups.ts: MAP_OVERLAY_GROUP_LABELS`の`road`）） | 段の名前は掛ける数そのもの（「×0.5」「×1」「×2」「×∞」等）。段の凡例は「地図で見る」と同じ行に並べ（収まらない幅でだけ折り返す）、倍率だけを出し、向きの名前（好む・少し好む・少し避ける・なるべく避ける・通らない。`backend/app/domain/road_avoidance.py: AVOIDANCE_LEVEL_NAMES`）を添える。行ごとの選ぶ口は1本の目盛り（`components/ui/ToggleGroup/ToggleGroup.tsx`の`scale`）で、真ん中の長い目盛りが×1。ルートの線では好む・避けるの道を通った区間の両脇の線（好む＝実線・避ける＝破線）。道路タブを出している間（タブの上の「地図で見る」がON）は、地図の道を段の色（好む＝緑・避ける＝橙・通らない＝赤、「少し」の段は同じ色相の薄い色）で塗り分ける | 回避・回避指定 |
 | 全部の要因の難所を合わせたもの（ルートの後に何も選んでいないときの塗り） | 総合の難所 | 合計・合成 |
-| 1つの要因の難所か総合の難所で、地図の道・ルートの線・道のりのグラフに色を付けること（地図の上の入口と、道のりのグラフのタブの名前。辞書`frontend/messages/ja.json`の`common.burdenPaint`） | 難所を色で見る（色を付けることは「塗る」。選ぶものは「塗る要因」。地図の上の入口は、何も塗っていない間は短い形「色で見る」〔辞書の`common.burdenPaintShort`〕を出し、読み上げはこの名前） | 色分け・レンズ |
+| 1つの要因の難所か総合の難所で、地図の道・ルートの線・道のりのグラフに色を付けること（地図の上の入口と、道のりのグラフのタブの名前。辞書`frontend/messages/ja.json`の`common.burdenPaint`） | 難所を色で見る（色を付けることは「塗る」。選ぶものは「塗る要因」。地図の上の入口は何も塗っていない間、道のりのグラフのタブはいつも、短い形「色で見る」〔辞書の`common.burdenPaintShort`〕を出し、読み上げはこの名前） | 色分け・レンズ |
 | 走行モードで地図をどれだけ広く見せるかの段（地図の右上のボタンで中・遠・近と回す） | 縮尺 | 倍率 |
 | 場所の事実（標高・道路の種類・スポット等）を地図・道のりのグラフに重ねること（地図の左上の入口と、道のりのグラフのタブの名前。辞書の`common.factDisplay`） | 表示（重ねる1つずつは「情報」） | レイヤ |
 | 候補の区間をほかの候補の道へ乗り換えて作ったルート | 合成ルート（作る操作は「ルートを合成」） | 難所を合わせる意味では「合成」を使わない |

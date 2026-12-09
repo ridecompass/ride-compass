@@ -22,13 +22,7 @@ const IDLE = { conditionsDirty: false, running: false, progressLabel: "", submit
 describe("候補数", () => {
   it("今の件数を出し、開くと今の数を選んだ状態にし、選ぶと文字列で上げて閉じる", async () => {
     const setMaxRoutesInput = vi.fn();
-    render(
-      <GenerateRouteActions
-        generation={IDLE}
-        routeCount={{ maxRoutesInput: "8", setMaxRoutesInput }}
-        labeled={false}
-      />,
-    );
+    render(<GenerateRouteActions generation={IDLE} routeCount={{ maxRoutesInput: "8", setMaxRoutesInput }} />);
 
     await userEvent.click(
       screen.getByRole("button", { name: translate("route.generate.countWithValue", { count: "8" }) }),
@@ -58,7 +52,6 @@ describe("生成", () => {
       <GenerateRouteActions
         generation={{ ...IDLE, ...state, progressLabel: PROGRESS }}
         routeCount={{ maxRoutesInput: "8", setMaxRoutesInput: () => {} }}
-        labeled
       />,
     );
     expect(screen.getByRole("button", { name })).toBeInTheDocument();

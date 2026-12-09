@@ -294,8 +294,15 @@ export function candidateTabs() {
   return within(screen.getByRole("tablist", { name: "ルート結果" })).getAllByRole("tab");
 }
 
-/** 全消去の確認の窓で「消す」を押す。 */
-export async function confirmClear(user: User) {
+/** 「その他（⋮）」を開き、その奥の項目を押す。`scope`はその他のボタンを探す所（いくつも出ている画面で絞る）。 */
+export async function chooseMore(user: User, name: string, scope: HTMLElement = document.body) {
+  await user.click(within(scope).getByRole("button", { name: "その他" }));
+  await user.click(await screen.findByRole("button", { name }));
+}
+
+/** 「その他」の奥の全消去を押し、確認の窓で「消す」を押す。 */
+export async function clearAll(user: User, scope?: HTMLElement) {
+  await chooseMore(user, translate("route.outcome.clear"), scope);
   const dialog = screen.getByRole("dialog", { name: "候補をすべて消します" });
   await user.click(within(dialog).getByRole("button", { name: "消す" }));
 }

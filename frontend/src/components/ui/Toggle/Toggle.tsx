@@ -27,8 +27,11 @@ const toggleVariants = cva(
           typeRole.body,
           "justify-start gap-2 rounded-sm border-0 bg-transparent px-1 text-left text-[var(--foreground)] hover:bg-[var(--color-surface-2)] data-[state=on]:text-[var(--color-accent-text)]",
         ),
-        /** アイコンだけの四角の入り切り（条件タブの「距離を決める」）。ONの間は薄いアクセントの地と枠。 */
-        icon: "size-11 rounded-sm border-[var(--color-border-strong)] bg-transparent text-inherit data-[state=on]:border-[var(--color-accent)] data-[state=on]:bg-[var(--color-accent-bg)] data-[state=on]:text-[var(--color-accent-text)]",
+        /** 枠の付いた文字の入り切り（条件タブの「距離を決める」）。ONの間は薄いアクセントの地と枠。 */
+        outline: cn(
+          typeRole.body,
+          "rounded-sm border-[var(--color-border-strong)] bg-transparent px-3.5 text-inherit data-[state=on]:border-[var(--color-accent)] data-[state=on]:bg-[var(--color-accent-bg)] data-[state=on]:text-[var(--color-accent-text)]",
+        ),
         /** 形を中身と呼び出し側に任せる（アイコン＋ラベルの地図チップ等）。 */
         plain: "border-0 bg-transparent text-inherit",
       },

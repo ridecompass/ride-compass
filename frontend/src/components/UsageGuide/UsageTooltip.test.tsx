@@ -21,10 +21,10 @@ function renderScreen() {
   const onSave = vi.fn();
   render(
     <div>
-      <Button size="panelIcon" aria-label="ルート生成" onClick={onGenerate} usage="いまの条件で候補を作ります。">
+      <Button size="icon" aria-label="ルート生成" onClick={onGenerate} usage="いまの条件で候補を作ります。">
         <svg aria-hidden="true" />
       </Button>
-      <Button size="panelIcon" aria-label="グラフに出す情報" usage="グラフに重ねる情報を選びます。">
+      <Button size="icon" aria-label="グラフに出す情報" usage="グラフに重ねる情報を選びます。">
         <svg aria-hidden="true" />
         <span aria-hidden="true">3</span>
       </Button>
@@ -173,7 +173,7 @@ describe("UsageTooltip", () => {
   it("出している間に部品の名前が変わると、今の名前を出す", async () => {
     const screenWith = (label: string) => (
       <div>
-        <Button size="panelIcon" aria-label={label} usage="いまの条件で候補を作ります。">
+        <Button size="icon" aria-label={label} usage="いまの条件で候補を作ります。">
           <svg aria-hidden="true" />
         </Button>
         <UsageTooltip />

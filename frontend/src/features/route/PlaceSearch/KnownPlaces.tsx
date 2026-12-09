@@ -27,7 +27,10 @@ interface PlaceRowProps {
   onChoose: (place: PlaceCandidate) => void;
   /** 行の右に置く、その地点への操作。 */
   action: {
+    /** 読み上げの名前（どの地点への操作かを含める）。 */
     name: string;
+    /** 見える文字。読み上げの名前に含まれる言葉にする。 */
+    label: string;
     usage: string;
     icon: React.ReactNode;
     /** 渡すと押して切り替える形（保存したか）にする。 */
@@ -51,7 +54,6 @@ export function PlaceRow({ place, icon: Icon, usage, onChoose, action }: PlaceRo
       </Button>
       <Button
         variant="ghost"
-        size="icon"
         className="flex-none"
         aria-label={action.name}
         aria-pressed={action.pressed}
@@ -59,6 +61,7 @@ export function PlaceRow({ place, icon: Icon, usage, onChoose, action }: PlaceRo
         usage={action.usage}
       >
         {action.icon}
+        {action.label}
       </Button>
     </li>
   );
@@ -73,7 +76,12 @@ interface KnownPlacesProps {
   usage: string;
   onChoose: (place: PlaceCandidate) => void;
   /** 行ごとに置く、一覧から消すごみ箱の名前・使い方と、消す操作。 */
-  forget: { name: (place: PlaceCandidate) => string; usage: string; onForget: (place: PlaceCandidate) => void };
+  forget: {
+    name: (place: PlaceCandidate) => string;
+    label: string;
+    usage: string;
+    onForget: (place: PlaceCandidate) => void;
+  };
 }
 
 /** 前に知った地点（保存した地点・検索の履歴）の見出しと一覧。行を押すと選び、右のごみ箱で消す。空なら見出しも出さない。 */
@@ -92,6 +100,7 @@ export default function KnownPlaces({ label, icon, places, usage, onChoose, forg
             onChoose={onChoose}
             action={{
               name: forget.name(place),
+              label: forget.label,
               usage: forget.usage,
               icon: <DeleteSavedIcon size={16} />,
               onClick: () => forget.onForget(place),

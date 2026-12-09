@@ -1,8 +1,8 @@
 /**
  * `features/route/RouteCandidateActions/RouteCandidateActions.tsx`——選んでいる候補1本への操作（走る・合成・GPX出力）。
  *
- * 見るもの: 走るの受け口が無ければ走るを出さないこと、合成は始められる
- * ときだけ出し、押すとその候補で編集を始めて押していた区間を外すこと、GPX出力はその候補を書き出すこと。
+ * 見るもの: 走るの受け口が無ければ走るを出さないこと、「その他」の奥の合成は始められるときだけ出し、押すとその候補で編集を始めて
+ * 押していた区間を外すこと、GPX出力はその候補を書き出すこと。
  *
  * ここで見ないもの: どの候補が相手か・走るを押すとその候補で走り始めること・編集中に出さないこと・走ったあと板を下げること
  * → `app/page.tsx`（見出しの行に置く`RouteOutcomeHeaderActions.tsx`ごと見る）。使い方の文——受け取った値を文へそのまま入れるだけ。
@@ -44,22 +44,29 @@ function renderActions(props: Partial<ComponentProps<typeof RouteCandidateAction
 const RIDE = translate("route.candidate.ride");
 const SPLICE = translate("route.candidate.splice");
 
+async function openMore() {
+  await userEvent.click(screen.getByRole("button", { name: "その他" }));
+}
+
 describe("RouteCandidateActions", () => {
   it("合成は始められるときだけ出し、押すとその候補で編集を始めて押していた区間を外す", async () => {
     const { splice, onClearSegment } = renderActions({ splice: { canStart: true, start: vi.fn() } });
+    await openMore();
     await userEvent.click(screen.getByRole("button", { name: SPLICE }));
     expect(splice.start).toHaveBeenCalledWith("slow");
     expect(onClearSegment).toHaveBeenCalled();
   });
 
-  it("走る受け口が無ければ走るを、編集を始められなければ合成を出さない", () => {
+  it("走る受け口が無ければ走るを、編集を始められなければ合成を出さない", async () => {
     renderActions();
+    await openMore();
     expect(screen.queryByRole("button", { name: RIDE })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: SPLICE })).not.toBeInTheDocument();
   });
 
   it("GPX出力はその候補を書き出す", async () => {
     renderActions();
+    await openMore();
     await userEvent.click(screen.getByRole("button", { name: translate("route.candidate.gpx") }));
     expect(downloadGpx).toHaveBeenCalledWith(ROUTE);
   });

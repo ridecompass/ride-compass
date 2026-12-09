@@ -22,7 +22,6 @@ import { onBackend, serveClientConfig, serveCostAxisCatalog } from "@/testing/ba
 import { AVOIDANCE_LEVELS, avoidanceRow, clientConfigResponse, roadClassCatalog } from "@/testing/clientConfig";
 import { ROAD_AVOIDANCE_ROLE, ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
 import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
-import { lensSourceId } from "@/features/map/scene/groups/axisLines";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { translate } from "@/i18n/config";
 import { DISABLED_LABEL } from "@/lib/costPreference";
@@ -32,7 +31,7 @@ import {
   LOOP_CONDITIONS,
   candidateTabs,
   clickMap,
-  confirmClear,
+  clearAll,
   generate,
   renderHome,
   serveHome,
@@ -64,8 +63,7 @@ describe("ルートを作る", () => {
     act(() => screen.getByRole("slider", { name: translate("route.routeForm.distance") }).focus());
     await user.keyboard("{ArrowRight}");
     expect(dirtyGenerate()).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: translate("route.outcome.clear") }));
-    await confirmClear(user);
+    await clearAll(user);
     expect(dirtyGenerate()).toBeNull();
     expect(screen.getByRole("button", { name: translate("route.generate.name") })).toBeInTheDocument();
   });
