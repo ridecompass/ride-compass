@@ -13,6 +13,7 @@ import { costAxisColor, costAxisLabel, type PenaltyCatalog } from "@/lib/routePe
 import type { RouteCandidate } from "@/types/route";
 import { Button } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
+import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { cardVariants } from "@/components/ui/Card/Card";
@@ -107,59 +108,72 @@ export default function RouteSplicePanel({
       )}
       aria-labelledby="splice-heading"
     >
-      {/* 狭いスマホの幅では、右の操作をまとめて次の行の右端へ折り返す。 */}
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5">
-        <Button
-          usage={t("cancelUsage")}
-          variant="ghost"
-          size="bare"
-          className={cn(typeRole.body, "-ml-2 px-0.5")}
-          aria-label={t("cancel")}
-          onClick={onCancel}
-        >
-          ‹
-        </Button>
-        <h3 className={cn(textVariants({ variant: "heading" }), "font-semibold whitespace-nowrap")} id="splice-heading">
-          {t("heading")}
-        </h3>
-        {/* 使い方は画面へ書かずここへ置く（設計原則「冗長なものは削る」）。 */}
-        {/* 押す所（24px四方）の余りを両脇の間に重ね、デスクトップのパネルの幅に1行で収める。「‹」は余りをカードの余白へ寄せる。 */}
-        <InfoPopover triggerAriaLabel={t("info")} triggerClassName="-mx-1">
-          <GuideText text={t("guide")} />
-        </InfoPopover>
-        {appliedCount > 0 && (
-          <span className={cn(textVariants({ variant: "hint" }), "ml-1 whitespace-nowrap")}>
-            {t("applied", { count: String(appliedCount) })}
-          </span>
-        )}
-        {!unavailable && (
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-            {appliedCount > 0 && (
-              <>
-                <Button onClick={onUndo} usage={t("undoUsage")}>
-                  <UndoIcon size={18} />
-                  {t("undo")}
-                </Button>
-                <Button onClick={onReset} usage={t("resetUsage")}>
-                  <UndoAllIcon size={18} />
-                  {t("reset")}
-                </Button>
-              </>
-            )}
-            <Button onClick={onPreview} disabled={appliedCount === 0} aria-busy={previewing} usage={t("previewUsage")}>
-              <RouteDiffIcon size={18} />
-              {t("preview")}
+      <SplitRow
+        start={
+          <>
+            <Button
+              usage={t("cancelUsage")}
+              variant="ghost"
+              size="bare"
+              className={cn(typeRole.body, "-ml-2 px-0.5")}
+              aria-label={t("cancel")}
+              onClick={onCancel}
+            >
+              ‹
             </Button>
-            {/* 同じ道なら押しても新しく足さずにその候補を選ぶので、作成を出さず、知らせの行の切り替えに替える。 */}
-            {sameRouteName === null && (
-              <Button onClick={onApply} disabled={appliedCount === 0} aria-busy={applying} usage={t("applyUsage")}>
-                <NewRouteIcon size={18} />
-                {t("apply")}
-              </Button>
+            <h3
+              className={cn(textVariants({ variant: "heading" }), "font-semibold whitespace-nowrap")}
+              id="splice-heading"
+            >
+              {t("heading")}
+            </h3>
+            {/* 使い方は画面へ書かずここへ置く（設計原則「冗長なものは削る」）。 */}
+            {/* 押す所（24px四方）の余りを両脇の間に重ね、デスクトップのパネルの幅に1行で収める。「‹」は余りをカードの余白へ寄せる。 */}
+            <InfoPopover triggerAriaLabel={t("info")} triggerClassName="-mx-1">
+              <GuideText text={t("guide")} />
+            </InfoPopover>
+            {appliedCount > 0 && (
+              <span className={cn(textVariants({ variant: "hint" }), "ml-1 whitespace-nowrap")}>
+                {t("applied", { count: String(appliedCount) })}
+              </span>
             )}
-          </div>
-        )}
-      </div>
+          </>
+        }
+        end={
+          !unavailable && (
+            <>
+              {appliedCount > 0 && (
+                <>
+                  <Button onClick={onUndo} usage={t("undoUsage")}>
+                    <UndoIcon />
+                    {t("undo")}
+                  </Button>
+                  <Button onClick={onReset} usage={t("resetUsage")}>
+                    <UndoAllIcon />
+                    {t("reset")}
+                  </Button>
+                </>
+              )}
+              <Button
+                onClick={onPreview}
+                disabled={appliedCount === 0}
+                aria-busy={previewing}
+                usage={t("previewUsage")}
+              >
+                <RouteDiffIcon />
+                {t("preview")}
+              </Button>
+              {/* 同じ道なら押しても新しく足さずにその候補を選ぶので、作成を出さず、知らせの行の切り替えに替える。 */}
+              {sameRouteName === null && (
+                <Button onClick={onApply} disabled={appliedCount === 0} aria-busy={applying} usage={t("applyUsage")}>
+                  <NewRouteIcon />
+                  {t("apply")}
+                </Button>
+              )}
+            </>
+          )
+        }
+      />
 
       {unavailable ? (
         <p className={textVariants({ variant: "hint" })}>{t("unavailable")}</p>
@@ -171,12 +185,14 @@ export default function RouteSplicePanel({
           {deltas.length > 0 && <SpliceDeltaBar deltas={deltas} />}
 
           {sameRouteName !== null && (
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <p className={textVariants({ variant: "hint" })}>{t("sameRoute", { name: sameRouteName })}</p>
-              <Button onClick={onApply} aria-busy={applying} usage={t("switchToSameUsage")}>
-                {t("switchToSame", { name: sameRouteName })}
-              </Button>
-            </div>
+            <SplitRow
+              start={<p className={textVariants({ variant: "hint" })}>{t("sameRoute", { name: sameRouteName })}</p>}
+              end={
+                <Button onClick={onApply} aria-busy={applying} usage={t("switchToSameUsage")}>
+                  {t("switchToSame", { name: sameRouteName })}
+                </Button>
+              }
+            />
           )}
 
           {error && <ErrorText>{error}</ErrorText>}

@@ -13,6 +13,7 @@ import { DISTANCE_STEP_KM, ROUTE_SHAPE_NAMES } from "@/features/route/savedCondi
 import SavedPlacesPanel from "@/features/route/SavedPlacesPanel/SavedPlacesPanel";
 import PointMark from "@/components/PinMark/PointMark";
 import { Button } from "@/components/ui/Button/Button";
+import { RowButton, RowList } from "@/components/ui/Row/Row";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { pointNames } from "@/features/route/pointNames";
@@ -116,11 +117,11 @@ export default function RouteForm({
                 usage={t("route.routeForm.shapeUsage")}
               >
                 <ToggleGroupItem value="loop" className={ROUTE_SHAPE_ITEM_CLASS}>
-                  <LoopRouteIcon size={14} />
+                  <LoopRouteIcon />
                   {ROUTE_SHAPE_NAMES.loop}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="destination" className={ROUTE_SHAPE_ITEM_CLASS}>
-                  <GoalFlagIcon size={14} />
+                  <GoalFlagIcon />
                   {ROUTE_SHAPE_NAMES.destination}
                 </ToggleGroupItem>
               </ToggleGroup>
@@ -131,7 +132,7 @@ export default function RouteForm({
                 onClick={() => setDistanceTargeted(!distanceTargeted)}
                 usage={t("route.routeForm.targetDistanceUsage")}
               >
-                <RulerIcon size={16} />
+                <RulerIcon />
                 {t("route.routeForm.targetDistance")}
               </Toggle>
             </div>
@@ -239,9 +240,10 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
   });
   const lengthName = t(loop ? "route.routeForm.loopLength" : "route.routeForm.routeLength");
 
+  // 見出しと値は寄せて1組に読ませる。
   const length = (
     <div>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-3">
         <label
           className={cn(typeRole.body, "flex items-center gap-2")}
           data-usage={t("route.routeForm.targetLengthUsage")}
@@ -271,9 +273,9 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
     </div>
   );
 
+  // 見出しを持たないので、何の欄かは薄い文字（置く前）と読み上げの名前（置いたあと）が言う。
   const destinationSearch = (
     <div className="flex flex-col gap-1">
-      <span className={textVariants({ variant: "label" })}>{t("route.routeForm.destination")}</span>
       <Button
         size="bare"
         className={cn(
@@ -281,6 +283,9 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
           "w-full justify-start gap-2 rounded-sm border border-[var(--color-border-strong)] px-3 text-left whitespace-normal",
         )}
         onClick={(event) => openSearchRef.current?.({ role: "destination" }, event.currentTarget)}
+        aria-label={
+          destination === null ? undefined : t("route.routeForm.destinationChange", { name: names.destination })
+        }
         usage={t("route.routeForm.destinationSearchUsage")}
       >
         {destination === null ? (
@@ -300,35 +305,36 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
     </div>
   );
 
+  // 余白は2段: まとまり（切り替え・長さか目的地・地点と入口の行）の間を広く、まとまりの中を狭くする。
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-4">
       <ToggleGroup
-        className="self-start"
+        className="w-full"
         value={loop ? "loop" : "destination"}
         onValueChange={(value) => value !== "" && conditions.setLoop(value === "loop")}
         aria-label={t("route.routeForm.shape")}
         usage={t("route.routeForm.shapeUsage")}
       >
-        <ToggleGroupItem value="loop">{ROUTE_SHAPE_NAMES.loop}</ToggleGroupItem>
-        <ToggleGroupItem value="destination">{ROUTE_SHAPE_NAMES.destination}</ToggleGroupItem>
+        <ToggleGroupItem value="loop" className="flex-1">
+          {ROUTE_SHAPE_NAMES.loop}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="destination" className="flex-1">
+          {ROUTE_SHAPE_NAMES.destination}
+        </ToggleGroupItem>
       </ToggleGroup>
       {loop ? length : destinationSearch}
-      {/* 地点の一覧と「詳しい条件」は中の段でだけ出す（板の高さは出した中身に合うので、小の段は形・長さ・出発・「ルートを作る」に収まる）。 */}
-      <div className="flex flex-col gap-2 group-data-[level=small]/sheet:hidden">
-        <PointList conditions={conditions} {...points} openSearchRef={openSearchRef} />
+      {/* 地点の行と「詳しい条件」の行は中の段でだけ出す（板の高さは出した中身に合うので、小の段は形・長さ・出発・「ルートを作る」に収まる）。 */}
+      <div className="flex flex-col gap-4 group-data-[level=small]/sheet:hidden">
+        <RowList>
+          <PointList conditions={conditions} {...points} openSearchRef={openSearchRef} />
+          <RowButton
+            label={t("route.routeForm.details")}
+            next
+            onClick={onOpenDetails}
+            usage={t("route.routeForm.detailsUsage")}
+          />
+        </RowList>
         {!loop && length}
-        <Button
-          variant="ghost"
-          size="bare"
-          className={cn(typeRole.body, "w-full justify-between border-t border-[var(--color-border)] px-1")}
-          onClick={onOpenDetails}
-          usage={t("route.routeForm.detailsUsage")}
-        >
-          {t("route.routeForm.details")}
-          <span aria-hidden="true" className="text-[var(--color-muted)]">
-            ›
-          </span>
-        </Button>
       </div>
       <div className="sticky bottom-0 z-10 flex items-start gap-2 bg-[var(--background)] pt-1">
         <Button

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { GoalFlagIcon, StartFlagIcon } from "@/components/ui/icons/icons";
 import palette from "@/types/generated/palette.json";
 import type { PinRole } from "@/types/route";
@@ -45,9 +46,10 @@ interface PinMarkProps {
 export function PinMark({ role, label, size, originColor = PIN_MARK_COLOR.origin }: PinMarkProps) {
   const color = role === "origin" ? originColor : PIN_MARK_COLOR[role];
   return (
+    // 印の大きさは印が持つ（押せる所の中でも、記号を字の大きさに合わせる土台に従わない）。
     <span
-      className="inline-flex items-center justify-center leading-none font-bold"
-      style={{ color, fontSize: `${Math.round(size * 0.8)}px` }}
+      className="inline-flex items-center justify-center leading-none font-bold [&_svg]:size-[var(--pin-size)]!"
+      style={{ color, fontSize: `${Math.round(size * 0.8)}px`, "--pin-size": `${size}px` } as CSSProperties}
     >
       {role === "origin" ? (
         <StartFlagIcon size={size} />

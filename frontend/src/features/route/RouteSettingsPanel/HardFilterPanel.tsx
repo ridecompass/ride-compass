@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { LockedIcon } from "@/components/ui/icons/lucideIcons";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
+import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import {
   avoidanceLevelOf,
@@ -186,24 +187,28 @@ function AvoidanceLevelRow({
   const t = useTranslations();
   const prefers = levels[0]?.color != null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1" data-customized={customized}>
-      <InfoPopover
-        label={label}
-        labelClassName={cn(typeRole.body, customized && "font-semibold")}
-        triggerAriaLabel={t("common.infoOf", { name: label })}
-      >
-        <GuideText text={description} />
-      </InfoPopover>
-      <LevelScale
-        aria-label={t("route.hardFilter.scale", { label })}
-        usage={t("route.hardFilter.scaleUsage", {
-          wording: routeGenerateConfig.avoidance_multiplier_wording,
-          prefers: String(prefers),
-        })}
-        levels={levels}
-        value={level}
-        onChange={onLevelChange}
-      />
-    </div>
+    <SplitRow
+      start={
+        <InfoPopover
+          label={label}
+          labelClassName={cn(typeRole.body, customized && "font-semibold")}
+          triggerAriaLabel={t("common.infoOf", { name: label })}
+        >
+          <GuideText text={description} />
+        </InfoPopover>
+      }
+      end={
+        <LevelScale
+          aria-label={t("route.hardFilter.scale", { label })}
+          usage={t("route.hardFilter.scaleUsage", {
+            wording: routeGenerateConfig.avoidance_multiplier_wording,
+            prefers: String(prefers),
+          })}
+          levels={levels}
+          value={level}
+          onChange={onLevelChange}
+        />
+      }
+    />
   );
 }

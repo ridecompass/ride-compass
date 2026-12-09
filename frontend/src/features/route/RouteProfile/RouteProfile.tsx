@@ -134,7 +134,7 @@ export default function RouteProfile({
       <div className="pointer-events-none absolute top-0.5 right-1 z-10 flex items-start gap-1 [&>*]:pointer-events-auto">
         <TabsList aria-label={tp("tabs")} variant="overlay">
           <TabsTrigger value="layer" usage={tp("layerTabUsage")}>
-            <LayersStackIcon size={14} />
+            <LayersStackIcon />
             {t("factDisplay")}
           </TabsTrigger>
           <TabsTrigger
@@ -142,7 +142,7 @@ export default function RouteProfile({
             aria-label={t("burdenPaint")}
             usage={tp("lensTabUsage", { quantity: LENS_QUANTITY_LABEL })}
           >
-            <BurdenPaintIcon size={14} />
+            <BurdenPaintIcon />
             {t("burdenPaintShort")}
           </TabsTrigger>
         </TabsList>

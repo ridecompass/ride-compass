@@ -10,6 +10,8 @@ export type SheetLevel = "small" | "medium";
 
 /** 板の高さの上限（画面の高さに対する割合）。中の段でも地図を4割残し、越える中身は板の中で送る。 */
 const MAX_HEIGHT_RATIO = 0.6;
+/** 小の段の高さの上限。小で隠す中身を持たない顔（詳しい条件・区間の合成）でも、小は中より低く止まり、越える中身は板の中で送る。 */
+const SMALL_MAX_HEIGHT = "max(40vh, 17.5rem)";
 
 const SWIPE_THRESHOLD_PX = 60;
 
@@ -50,6 +52,8 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
     const section = sectionRef.current;
     if (!section) return;
     const root = document.documentElement.style;
+    // 顔を移ると板が作り直される。観測の知らせを待たずに今の高さを置き、隅の物が板の下へ一瞬もぐらないようにする。
+    root.setProperty(COVERED_HEIGHT_PROPERTY, `${section.offsetHeight}px`);
     const observer = new ResizeObserver(() => root.setProperty(COVERED_HEIGHT_PROPERTY, `${section.offsetHeight}px`));
     observer.observe(section);
     return () => {
@@ -130,7 +134,10 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
       aria-labelledby={titleId}
       data-level={level}
       {...mapOverlayEdge("bottom")}
-      style={{ maxHeight: `${MAX_HEIGHT_RATIO * 100}vh`, height: draggingPx === null ? undefined : `${draggingPx}px` }}
+      style={{
+        maxHeight: level === "small" && draggingPx === null ? SMALL_MAX_HEIGHT : `${MAX_HEIGHT_RATIO * 100}vh`,
+        height: draggingPx === null ? undefined : `${draggingPx}px`,
+      }}
     >
       <h2 id={titleId} className="sr-only">
         {title}

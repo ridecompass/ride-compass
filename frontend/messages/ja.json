@@ -36,7 +36,8 @@
       "move": "{title}を動かす",
       "moveUsage": "押さえたまま上下へ動かすと、通る順を入れ替えます。",
       "end": "終点",
-      "backToOrigin": "出発地へ戻る"
+      "backToOrigin": "出発地へ戻る",
+      "goalSameAsOrigin": "ゴールも同じ所"
     },
     "profile": {
       "tabs": "道のりのグラフ",
@@ -319,8 +320,8 @@
       "routeLength": "全体の長さ",
       "targetLength": "{length}を決める",
       "targetLengthUsage": "印を入れると、長さを目盛りの値に合わせて作ります。外すと長さを決めずに作ります。",
-      "destination": "目的地",
-      "destinationSearch": "住所・施設の名前で探す",
+      "destinationSearch": "目的地を住所・施設の名前で探す",
+      "destinationChange": "目的地を変える: {name}",
       "destinationSearchUsage": "目的地を住所・施設の名前で探して置きます。",
       "destinationOnMap": "または、地図をタップして置く",
       "departure": "出発: {name}",

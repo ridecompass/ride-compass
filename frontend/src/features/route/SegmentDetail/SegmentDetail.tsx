@@ -52,7 +52,7 @@ export function SectionOnMapButton({ onMap }: { onMap: SectionOnMap }) {
       usage={t("showOnMapUsage")}
       onClick={onMap.onShow}
     >
-      <ShowSectionOnMapIcon size={18} />
+      <ShowSectionOnMapIcon />
       {t("showOnMapLabel")}
     </Button>
   );

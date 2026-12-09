@@ -197,7 +197,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                     <span className="inline-flex items-center gap-0.5">
                       {mark && (
                         <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
-                          <mark.Icon size={12} />
+                          <mark.Icon />
                         </span>
                       )}
                       {label}
@@ -219,7 +219,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                         title={t("figures.burden")}
                         className="inline-flex text-[var(--color-muted)]"
                       >
-                        <BurdenIcon size={11} />
+                        <BurdenIcon />
                       </span>
                       <span className="sr-only">{t("figures.burden")}</span>
                       {formatPenaltyMinutes(route.penalty.total_seconds)}

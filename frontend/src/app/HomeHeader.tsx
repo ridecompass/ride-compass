@@ -105,7 +105,7 @@ export default function HomeHeader({
                 "走行モードのまま「ルート設定」と「ルート結果」を開きます。\n・候補を選び直したり作り直したりすると、走行モードはその候補に切り替わります。\n・もう一度押すと閉じます。"
               }
             >
-              <RouteIcon size={18} />
+              <RouteIcon />
               ルート
             </Button>
           ) : (

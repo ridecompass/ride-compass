@@ -92,7 +92,7 @@ export function SaveConditionsButton({
         usage={t("saveUsage", { road: MAP_OVERLAY_GROUP_LABELS.road })}
         onClick={() => setSaving(true)}
       >
-        <SaveConditionsIcon size={18} />
+        <SaveConditionsIcon />
         {t("save")}
       </Button>
       <DialogRoot open={saving} onOpenChange={setSaving}>
@@ -188,7 +188,7 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
             usage={t("savedConditions.recallUsage")}
             onClick={() => setRecalling(entry)}
           >
-            <RecallSavedIcon size={18} />
+            <RecallSavedIcon />
             {t("savedList.recallLabel")}
           </Button>
         )}

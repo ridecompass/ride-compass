@@ -17,6 +17,8 @@ interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   /** 置いた地点の名前（置いていなければ null で、`placeholder`を淡く出す）。 */
   name: string | null;
   placeholder: string;
+  /** 名前の下に添える補足（スマホの周回の出発の行の「ゴールも同じ所」）。 */
+  note?: string;
   /** 名前のボタンの使い方の文。 */
   usage: string;
   selected: boolean;
@@ -39,6 +41,7 @@ export default function PointRow({
   title,
   name,
   placeholder,
+  note,
   usage,
   selected,
   mark,
@@ -58,8 +61,8 @@ export default function PointRow({
       {...rowProps}
       className={cn(
         "relative flex flex-wrap items-center gap-0.5 rounded-sm border border-transparent",
-        selected && "border-[var(--color-accent)] bg-[var(--color-accent-bg)]",
         className,
+        selected && "border-[var(--color-accent)] bg-[var(--color-accent-bg)]",
       )}
     >
       {/* 行の全体を押す。中の名前を「…」で省いて縮めるので、部品の縮まない形を外し、行の高さを文字に合わせる（省いた字の下を欠かない）。
@@ -77,14 +80,13 @@ export default function PointRow({
         <span className={cn(textVariants({ variant: "note" }), "w-12 flex-none")}>
           {target.role === "waypoint" ? t("route.pointRow.waypoint") : title}
         </span>
-        <span
-          className={cn(
-            textVariants({ variant: "body" }),
-            "min-w-0 flex-auto truncate",
-            name === null && "text-[var(--color-muted)]",
-          )}
-        >
-          {name ?? placeholder}
+        <span className="flex min-w-0 flex-auto flex-col">
+          <span
+            className={cn(textVariants({ variant: "body" }), "truncate", name === null && "text-[var(--color-muted)]")}
+          >
+            {name ?? placeholder}
+          </span>
+          {note && <span className={cn(textVariants({ variant: "note" }), "truncate")}>{note}</span>}
         </span>
       </Button>
       {/* 右の操作は1つの組で、入らなければ組ごと次の段の右へ下げる。「地図で置く」「保存した地点」はスマホでは名前の幅が残らないので
@@ -98,7 +100,7 @@ export default function PointRow({
             onClick={onPlaceOnMap}
             usage={t("route.pointRow.placeOnMapUsage", { title, howTo: placeOnMapUsage(title) })}
           >
-            <SelectedSpotIcon size={18} />
+            <SelectedSpotIcon />
             {t("route.pointRow.placeOnMapLabel")}
           </Button>
         )}
@@ -117,7 +119,7 @@ export default function PointRow({
                 })
           }
         >
-          <SavedPlaceIcon size={18} />
+          <SavedPlaceIcon />
           {t("route.search.findSavedLabel")}
         </Button>
         {children}
