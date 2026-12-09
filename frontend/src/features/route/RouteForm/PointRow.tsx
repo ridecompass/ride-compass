@@ -14,7 +14,7 @@ interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   target: PointTarget;
   /** 読み上げと操作の名前に使う地点の呼び名（「出発地」「経由地2」「新しい経由地」等）。 */
   title: string;
-  /** 置いた地点の名前（置いていなければ null で、`placeholder`を淡く出す）。 */
+  /** 置いた地点の名前（置いていなければ null で、`placeholder`を淡く出し、`placeholder`も空なら呼び名を淡く出す）。 */
   name: string | null;
   placeholder: string;
   /** 名前のボタンの使い方の文。 */
@@ -33,7 +33,11 @@ interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   children: ReactNode;
 }
 
-/** 地点の一覧の1行: 印・呼び名・名前のボタンと、右の「地図で置く」・☆（保存した地点から選ぶ・いまの地点を保存する）と、行ごとの残りの操作。 */
+/**
+ * 地点の一覧の1行: 印・名前のボタンと、右の行ごとの操作（✕・現在地・並べ替え）。選んでいる行だけ、名前の下に「地図で置く」・☆
+ * （保存した地点から選ぶ・いまの地点を保存する）を出す（選んでいない行は押すと選ばれ、探す小窓にも同じ操作がある）。
+ * 何の地点かは印が示すので、呼び名の文字は出さず、読み上げの名前にだけ含める。
+ */
 export default function PointRow({
   target,
   title,
@@ -57,10 +61,11 @@ export default function PointRow({
     <li
       {...rowProps}
       className={cn(
-        "relative flex flex-wrap items-center gap-0.5 border border-transparent",
+        // 選んだ行の塗りは、印と名前の左端を動かさずに板の端の側へはみ出す。
+        "relative -mx-2 flex flex-wrap items-center gap-0.5 border border-transparent px-2",
         "rounded-sm",
         className,
-        selected && `border-accent bg-accent-bg`,
+        selected && `bg-accent-bg`,
       )}
     >
       {/* 行の全体を押す。長い名前は省かずに折り返すので、部品の縮まない形と1行の形を外し、行の高さを文字に合わせる。
@@ -68,16 +73,13 @@ export default function PointRow({
       <Button
         variant="menu"
         size="bare"
-        className={cn("min-w-0 flex-[1_1_12rem] shrink gap-1.5 pl-1.5 text-left whitespace-normal", "leading-normal")}
+        className={cn("min-w-0 flex-[1_1_12rem] shrink gap-2 text-left whitespace-normal", "leading-normal")}
         aria-label={t("route.pointRow.name", { title, name: name ?? t("route.points.unset") })}
         aria-pressed={selected}
         onClick={() => onOpen("search", null)}
         usage={usage}
       >
         {mark}
-        <span className={cn(textVariants({ variant: "note" }), "w-12 flex-none")}>
-          {target.role === "waypoint" ? t("route.pointRow.waypoint") : title}
-        </span>
         <span
           className={cn(
             textVariants({ variant: "body" }),
@@ -85,42 +87,47 @@ export default function PointRow({
             name === null && `text-muted`,
           )}
         >
-          {name ?? placeholder}
+          {name ?? (placeholder || title)}
         </span>
       </Button>
-      {/* 右の操作は1つの組で、入らなければ組ごと次の段の右へ下げ（スマホの幅では名前の下の段に並ぶ）、1段にも入らなければ組の中で
-          折り返す。スマホの小の段では隠し、行を押して開く小窓と中の段に任せる。 */}
-      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5 group-data-[level=small]/sheet:hidden">
-        {placing && (
-          <Button
-            variant="ghost"
-            aria-label={t("route.pointRow.placeOnMap", { title })}
-            onClick={onPlaceOnMap}
-            usage={t("route.pointRow.placeOnMapUsage", { title, howTo: placeOnMapUsage(title) })}
-          >
-            <SelectedSpotIcon />
-            {t("route.pointRow.placeOnMapLabel")}
-          </Button>
-        )}
-        <Button
-          variant="ghost"
-          aria-label={t("route.search.findSaved", { title })}
-          disabled={nothingToStar}
-          onClick={(event) => onOpen("saved", event.currentTarget)}
-          usage={
-            nothingToStar
-              ? t("route.pointRow.noSaved")
-              : t("route.pointRow.chooseSavedUsage", {
-                  result: chooseResultOf(target),
-                  placed: String(name !== null),
-                })
-          }
-        >
-          <SavedPlaceIcon />
-          {t("route.search.findSavedLabel")}
-        </Button>
+      {/* 行ごとの操作は名前と同じ段の右に置く。スマホの小の段では隠し、行を押して開く小窓と中の段に任せる。 */}
+      <div className="ml-auto flex flex-none items-center gap-0.5 group-data-[level=small]/sheet:hidden">
         {children}
       </div>
+      {selected && (
+        <div className="flex basis-full items-center gap-2 pl-6 group-data-[level=small]/sheet:hidden">
+          {placing && (
+            <Button
+              variant="text"
+              size="sm"
+              aria-label={t("route.pointRow.placeOnMap", { title })}
+              onClick={onPlaceOnMap}
+              usage={t("route.pointRow.placeOnMapUsage", { title, howTo: placeOnMapUsage(title) })}
+            >
+              <SelectedSpotIcon />
+              {t("route.pointRow.placeOnMapLabel")}
+            </Button>
+          )}
+          <Button
+            variant="text"
+            size="sm"
+            aria-label={t("route.search.findSaved", { title })}
+            disabled={nothingToStar}
+            onClick={(event) => onOpen("saved", event.currentTarget)}
+            usage={
+              nothingToStar
+                ? t("route.pointRow.noSaved")
+                : t("route.pointRow.chooseSavedUsage", {
+                    result: chooseResultOf(target),
+                    placed: String(name !== null),
+                  })
+            }
+          >
+            <SavedPlaceIcon />
+            {t("route.search.findSavedLabel")}
+          </Button>
+        </div>
+      )}
     </li>
   );
 }

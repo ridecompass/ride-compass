@@ -146,11 +146,9 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
         ‹ 候補へ戻る
       </Button>
     );
-    // 条件の顔（基本のタブ）は「ルート生成」を本文の下に貼り付けるので、見出しには戻る口だけを置く。ほかのタブは「詳しい条件」から開く。
+    // 条件の顔（基本のタブ）は戻る口を形の切り替えと同じ行に置くので、見出しを持たない。ほかのタブは「詳しい条件」から開く。
     const header =
-      settingsTab === "generate" ? (
-        backToOutcome || null
-      ) : (
+      settingsTab === "generate" ? null : (
         <>
           {backToOutcome}
           <SplitRow start={<SettingsTabsList />} end={<RouteCountPicker routeCount={props.routeCount} />} />

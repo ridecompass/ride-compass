@@ -196,6 +196,7 @@ function HomeMap({ open }: { open: boolean }) {
             ? {
                 createRoute: (option) => <CreateRouteButton generation={route.generation} option={option} />,
                 onOpenDetails: () => setSettingsTab("weights"),
+                onBack: route.results.routes.length > 0 ? () => panels.setMobileFace("routeOutcome") : null,
               }
             : undefined
         }
