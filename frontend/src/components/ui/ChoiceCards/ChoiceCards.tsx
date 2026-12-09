@@ -49,8 +49,9 @@ export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(functio
 ) {
   return (
     <li
+      // 幅は、中の操作（「このルートで走る」の1行）がどのフォントでも収まる幅。スマホの幅に2枚と次の端が見える。
       className={cn(
-        "flex w-36 flex-none flex-col overflow-hidden rounded-sm border",
+        "flex w-40 flex-none flex-col overflow-hidden rounded-sm border",
         selected ? "border-transparent bg-accent-bg inset-ring-2 inset-ring-accent-strong" : "border-border",
       )}
     >
