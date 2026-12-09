@@ -8,7 +8,7 @@ import {
   type MapLayerCategory,
   type MapLayerId,
 } from "@/features/map/layers/mapLayers";
-import { useRowDescription, useRowPanel } from "@/features/map/LegendCheckboxList/LegendRow";
+import { useRowDetails } from "@/features/map/LegendCheckboxList/LegendRow";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { cn } from "@/lib/cn";
@@ -24,24 +24,24 @@ export interface OverlayLayerChip {
   on: boolean;
   /** 行のtitle（ONにすると何が出るか）。 */
   title?: string;
-  /** ▶を開いたとき**凡例の代わりに**出す案内（例:「ズームインすると表示されます」）。案内が出るのは
+  /** ▾を開いたとき**凡例の代わりに**出す案内（例:「ズームインすると表示されます」）。案内が出るのは
    * 「ONにしても何も出ない」状態だけで、そのときの凡例は地図に無い色見本の表になるため。 */
   notice?: string | null;
-  /** ▶を開いたときの、軸ごとの全カテゴリの内訳（表示中・非表示のどちらも含む）。 */
+  /** ▾を開いたときの、軸ごとの全カテゴリの内訳（表示中・非表示のどちらも含む）。 */
   legendDetails?: readonly LegendFilterSummaryAxis[];
   category?: MapLayerCategory;
-  /** 行のⓘから開く説明（短い説明を頭の文に、補足を次の行からつないだ文）。 */
+  /** 行の▾から開く説明（短い説明を頭の文に、補足を次の行からつないだ文）。 */
   panelHint?: string;
-  /** データの取得状態。ONの間だけ状態のドットと▶の中の一文で出す。 */
+  /** データの取得状態。ONの間だけ状態のドットと▾の中の一文で出す。 */
   dataStatus?: LayerDataStatus;
-  /** 描いている値の扱いの但し書き（前に出た予報の値を描いている等）。ONの間だけ▶の中の凡例の上に出す。 */
+  /** 描いている値の扱いの但し書き（前に出た予報の値を描いている等）。ONの間だけ▾の中の凡例の上に出す。 */
   caveat?: string;
 }
 
 export interface LegendHandlers {
-  /** ▶の中の1行の表示/非表示を切り替える（`axisId`を持つ軸だけ）。保存先はレンズの凡例と同じ。 */
+  /** ▾の中の1行の表示/非表示を切り替える（`axisId`を持つ軸だけ）。保存先はレンズの凡例と同じ。 */
   onLegendEntryToggle: (axisId: string, key: string) => void;
-  /** ▶の中の1軸をまとめて表示/非表示にする。 */
+  /** ▾の中の1軸をまとめて表示/非表示にする。 */
   onLegendAxisSetHidden: (axisId: string, hiddenKeys: string[]) => void;
 }
 
@@ -65,10 +65,10 @@ export function isLegendFiltered(layer: OverlayLayerChip): boolean {
   return layer.on && (layer.legendDetails ?? []).some((axis) => axis.hiddenKeys.length > 0);
 }
 
-/** ▶の中身。無ければ▶自体を出さない（開いても空になる）。 */
+/** ▾で開く凡例の中身。説明も無ければ▾自体を出さない（開いても空になる）。 */
 function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): ReactNode {
   if (layer.notice) return <p className={cn(typeRole.body, "m-0", tone.base)}>{layer.notice}</p>;
-  // 状態のドットの意味を文で読ませる置き場は▶の中（`title`はスマホでは出ない）。
+  // 状態のドットの意味を文で読ませる置き場は▾の中（`title`はスマホでは出ない）。
   const status = layer.on ? layerDataStatusNotice(layer.dataStatus) : null;
   const caveat = layer.on ? layer.caveat : undefined;
   const axes = layer.legendDetails ?? [];
@@ -90,7 +90,7 @@ function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): Rea
   );
 }
 
-/** 一覧の1行。チェックで地図に出し入れし、ⓘで説明を、▶で凡例を行のすぐ下に開く。ⓘ・▶はチェックの`label`の外に
+/** 一覧の1行。チェックで地図に出し入れし、▾で説明と凡例を行のすぐ下に開く。▾はチェックの`label`の外に
  * 置く——中に置くと、押したときに出し入れまで切り替わる。 */
 export default function OverlayLayerRow({
   layer,
@@ -101,9 +101,8 @@ export default function OverlayLayerRow({
   handlers: LegendHandlers;
   onToggle: (id: MapLayerId, on: boolean) => void;
 }) {
-  const hint = useRowDescription(layer.label, layer.panelHint, "この情報の説明を、行のすぐ下に開きます。");
   const dataStatus = useShownDataStatus(layer.dataStatus);
-  const panel = useRowPanel(layer.label, panelContentFor({ ...layer, dataStatus }, handlers));
+  const details = useRowDetails(layer.label, layer.panelHint, panelContentFor({ ...layer, dataStatus }, handlers));
   const showStatusDot = layer.on && dataStatus != null;
   const filtered = isLegendFiltered(layer);
   const notes = [
@@ -125,11 +124,9 @@ export default function OverlayLayerRow({
           {showStatusDot && <Dot aria-hidden="true" tone={dataStatus} />}
           {filtered && <FilteredMark />}
         </label>
-        {hint.toggle}
-        {panel.toggle}
+        {details.toggle}
       </div>
-      {hint.text}
-      {panel.region}
+      {details.region}
     </li>
   );
 }

@@ -12,12 +12,12 @@ export function Checkbox({ checked, onCheckedChange, ...props }: CheckboxProps) 
     <RadixCheckbox.Root
       checked={checked}
       onCheckedChange={(state) => onCheckedChange(state === true)}
-      // p-0・min-h-0とsize-11は、docs/modules/frontend/frontend-design-system.mdの「`components/ui/`コンポーネント
-      // 自身の自己防衛」「押せる所の広さは、部品が自分で持つ」。見た目の四角は44px四方の中に小さく描く。
-      className="group flex size-11 min-h-0 shrink-0 items-center justify-center border-0 bg-transparent p-0 disabled:opacity-40"
+      // p-0・min-h-0とsize-9は、docs/modules/frontend/frontend-design-system.mdの「`components/ui/`コンポーネント
+      // 自身の自己防衛」「押せる所の広さは、部品が自分で持つ」。見た目の四角は行の高さ（36px）の四方の中に小さく描く。
+      className="group flex size-9 min-h-0 shrink-0 items-center justify-center border-0 bg-transparent p-0 disabled:opacity-40"
       {...props}
     >
-      <span className="flex size-5.5 items-center justify-center rounded-sm border border-border-strong bg-surface group-data-[state=checked]:border-accent group-data-[state=checked]:bg-accent">
+      <span className="flex size-4.5 items-center justify-center rounded-sm border border-border-strong bg-surface group-data-[state=checked]:border-accent group-data-[state=checked]:bg-accent">
         <RadixCheckbox.Indicator>
           <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
             <path d="M1 4L3.5 6.5L9 1" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />

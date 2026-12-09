@@ -8,7 +8,7 @@ import {
 } from "@/features/map/layers/mapLayers";
 import type { OverlayLayerChip } from "./OverlayLayerRow";
 
-// たたんだ群と、群ごとに一覧から外した項目は次の訪問でも保つ。ⓘ・▶の開閉は一時の確かめなので保たない。
+// たたんだ群と、群ごとに一覧から外した項目は次の訪問でも保つ。▾の開閉は一時の確かめなので保たない。
 const COLLAPSED_GROUPS_STORAGE_KEY = "ridecompass:map-overlay-collapsed-groups";
 const HIDDEN_BY_GROUP_STORAGE_KEY = "ridecompass:map-overlay-hidden-by-group";
 

@@ -4,10 +4,11 @@ import { cn } from "@/lib/cn";
 import { typeRole } from "@/components/ui/Text/Text";
 
 // 押すと1回動く操作のボタン。画面のボタンはすべてこれか、押して切り替える`Toggle`・
-// 1つを選ぶ`ToggleGroup`・`Tabs`を使う（見た目はここだけが決める）。押せる所の下限（44px四方）は、どの大きさでもここが持つ
+// 1つを選ぶ`ToggleGroup`・`Tabs`を使う（見た目はここだけが決める）。見た目の高さは重要度と主従の段（主役の操作 40px・
+// 主な選択と行 36px・脇の操作 28px）で大きさが決め、押せる所の下限（24px四方）はどの大きさでもここが持つ
 // （docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。
 /**
- * 押せる所の土台。`Button`・`Toggle`・`ToggleGroup`・`Tabs`が共有する: 44px四方以上・文字を縮めない・中の記号は字の1.2倍
+ * 押せる所の土台。`Button`・`Toggle`・`ToggleGroup`・`Tabs`が共有する: 24px四方以上（WCAG 2.2 SC 2.5.8）・文字を縮めない・中の記号は字の1.2倍
  * （本文15pxで18px。Material 3 のボタンの記号と同じ大きさ。記号の大きさを画面で決めない）。大きさを呼び出し側に任せる型だけが
  * 記号を`[&_svg]:size-auto`（指定どおり）に戻す。
  */
@@ -15,7 +16,7 @@ import { typeRole } from "@/components/ui/Text/Text";
 export const mapCtrlEdge = "shadow-edge";
 
 export const pressable =
-  "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center whitespace-nowrap transition-colors disabled:cursor-default [&_svg]:size-[1.2em] [&_svg]:shrink-0";
+  "inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center whitespace-nowrap transition-colors disabled:cursor-default [&_svg]:size-[1.2em] [&_svg]:shrink-0";
 
 export const buttonVariants = cva(
   cn(pressable, "justify-center gap-1 border font-normal leading-none disabled:opacity-50"),
@@ -30,6 +31,8 @@ export const buttonVariants = cva(
         /** 枠の無い控えめな操作（閉じる・消す・戻る）。 */
         ghost:
           "border-transparent bg-transparent text-muted hover:enabled:text-foreground hover:enabled:bg-surface-hover",
+        /** 枠の無い移る口（条件を変える・＋経由地）。アクセントの文字だけで押せると分かるようにする。 */
+        text: "border-transparent bg-transparent font-semibold text-accent-text hover:enabled:bg-surface-hover",
         danger: "border-danger bg-surface text-danger-text hover:enabled:bg-danger-muted",
         warning: "border-warning-strong bg-transparent text-warning-strong hover:enabled:bg-warning-soft",
         /** 値を1段ずつ動かす（−／＋、◀／▶）。隣の主役の入力より目立たせないよう枠線だけにする。 */
@@ -45,18 +48,27 @@ export const buttonVariants = cva(
          * 見分けられる濃さにする（白い面は明るい地図に溶ける）。 */
         mapCtrl: `pointer-events-auto touch-none rounded-xs border-0 bg-surface text-foreground ${mapCtrlEdge} data-[state=open]:ring-2 data-[state=open]:ring-accent [&_svg]:size-(--map-ctrl-icon-size)`,
         /** メニューの1行（押すと1回動く。切り替えの行は`Toggle`の`menu`）。 */
-        menu: "justify-start gap-2 border-0 bg-transparent text-left text-foreground hover:enabled:bg-surface-2",
+        menu: "min-h-9 justify-start gap-2 border-0 bg-transparent text-left text-foreground hover:enabled:bg-surface-2",
         /** 見出し脇の(i)。開いている間はアクセント色。 */
         info: "border-0 bg-transparent text-muted aria-expanded:text-accent-text",
       },
       size: {
-        /** 文字のボタン（文字の左にアイコンを添えてよい）。文字のボタンの大きさはこれ1つ。 */
-        md: cn(typeRole.body, "rounded-sm px-3.5"),
+        /** 主役の操作（ルート生成・走行開始）。画面に1つだけ置く。見た目 40px で、押せる範囲は見えない縁で上下に広げる。 */
+        lg: cn(
+          typeRole.body,
+          "relative min-h-10 rounded-sm px-4 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+        ),
+        /** 文字のボタン（文字の左にアイコンを添えてよい）。 */
+        md: cn(typeRole.body, "min-h-9 rounded-sm px-3"),
+        /** 脇の操作と移る口（条件を変える・標準に戻す・＋経由地）。枠を持たない`ghost`・`text`と組む。 */
+        sm: cn(typeRole.hint, "min-h-7 rounded-sm px-1.5"),
         /** 四角のアイコンボタン。誰でも分かる記号（閉じる・戻る・拡大縮小・現在地・その他・共有）だけに使い、名前は`aria-label`で渡す
          * （docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。丸くするときは`shape: "pill"`と組む。 */
-        icon: cn(typeRole.body, "size-11 rounded-sm"),
+        icon: cn(typeRole.body, "size-9 rounded-sm"),
+        /** 脇の四角のアイコンボタン（⋮・ⓘ・行の中の操作）。 */
+        iconSm: cn(typeRole.body, "size-7 rounded-sm"),
         /** 窓・小窓・案内を閉じる✕（`ghost`と組む）。✕は細い字形なので、控えめな色にせず文字の色で描く。 */
-        close: cn(typeRole.heading, "size-11 rounded-sm text-foreground"),
+        close: cn(typeRole.heading, "size-8 rounded-sm text-foreground"),
         /** 地図右上の列の1段。 */
         mapCtrl: "h-(--map-ctrl-button-size) w-(--map-ctrl-column-width) flex-col gap-0.5",
         /** 大きさを中身と呼び出し側に任せる（infoの(i)等）。余白は既定の0のまま。 */

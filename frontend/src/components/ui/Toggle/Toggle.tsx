@@ -19,17 +19,17 @@ const toggleVariants = cva(cn(pressable, "justify-center gap-1 border disabled:t
       /** レイヤーのON/OFFのような、1つの対象を出す・隠すチップ。 */
       chip: cn(
         typeRole.body,
-        "rounded-full border-border-strong bg-surface px-3.5 text-foreground shadow-float data-[state=on]:border-accent data-[state=on]:bg-accent data-[state=on]:text-white",
+        "min-h-9 rounded-full border-border-strong bg-surface px-3.5 text-foreground shadow-float data-[state=on]:border-accent data-[state=on]:bg-accent data-[state=on]:text-white",
       ),
       /** メニューの1行。ONの間はアクセント色の文字。 */
       menu: cn(
         typeRole.body,
-        "justify-start gap-2 rounded-sm border-0 bg-transparent px-1 text-left text-foreground hover:bg-surface-2 data-[state=on]:text-accent-text",
+        "min-h-9 justify-start gap-2 rounded-sm border-0 bg-transparent px-1 text-left text-foreground hover:bg-surface-2 data-[state=on]:text-accent-text",
       ),
       /** 枠の付いた文字の入り切り（条件タブの「距離を決める」）。ONの間は薄いアクセントの地と枠。 */
       outline: cn(
         typeRole.body,
-        "rounded-sm border-border-strong bg-transparent px-3.5 text-inherit data-[state=on]:border-accent data-[state=on]:bg-accent-bg data-[state=on]:text-accent-text",
+        "min-h-9 rounded-sm border-border-strong bg-transparent px-3.5 text-inherit data-[state=on]:border-accent data-[state=on]:bg-accent-bg data-[state=on]:text-accent-text",
       ),
       /** 形を中身と呼び出し側に任せる（アイコン＋ラベルの地図チップ等）。 */
       plain: "border-0 bg-transparent text-inherit [&_svg]:size-auto",

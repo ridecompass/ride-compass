@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
 import { RowButton, rowClass } from "@/components/ui/Row/Row";
@@ -69,8 +69,6 @@ export interface PointListProps {
   isMobile: boolean;
   /** 地図をタップすると選んでいる地点を置けるか（置けない間は、置き方の文と小窓の「地図で置く」から地図を外す）。 */
   placing: boolean;
-  /** 終点の行（目的地か、周回の「出発地へ戻る」）の名前の右に置く操作。 */
-  endAside?: ReactNode;
 }
 
 /**
@@ -97,7 +95,6 @@ export default function PointList({
   savedPlaces,
   isMobile,
   placing,
-  endAside,
 }: PointListProps) {
   const t = useTranslations();
   const { loop, waypoints, removeWaypoint, reorderPoints, destination, clearDestination, foundAt } = conditions;
@@ -214,7 +211,7 @@ export default function PointList({
     >
       <Button
         variant="ghost"
-        size="icon"
+        size="iconSm"
         className="flex-none"
         aria-label={t("route.pointList.cancelAdding")}
         onClick={() => {
@@ -225,7 +222,7 @@ export default function PointList({
       >
         ✕
       </Button>
-      <span className="size-11 flex-none" />
+      <span className="size-7 flex-none" />
     </PointRow>
   );
 
@@ -250,7 +247,9 @@ export default function PointList({
       {!isMobile && (
         <div className="mb-0.5 flex items-center justify-between gap-2">
           <span className={textVariants({ variant: "note" })}>{t("route.pointList.heading")}</span>
-          <Button {...addWaypoint}>{t("route.pointList.addWaypoint")}</Button>
+          <Button variant="text" size="sm" {...addWaypoint}>
+            {t("route.pointList.addWaypoint")}
+          </Button>
         </div>
       )}
       <ol ref={listRef} aria-label={t("route.pointList.order")} className="relative flex flex-col">
@@ -270,7 +269,6 @@ export default function PointList({
               title={title}
               name={name}
               placeholder={isOrigin ? t("route.pointList.originPlaceholder", { howToPlace: howToPlace.short }) : ""}
-              aside={target.role === "destination" ? endAside : undefined}
               usage={t("route.pointList.rowUsage", { title, howToPlace: howToPlace.sentence })}
               ref={isOrigin ? originRowRef : undefined}
               tabIndex={asked ? -1 : undefined}
@@ -290,7 +288,7 @@ export default function PointList({
               {isOrigin ? (
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="iconSm"
                   className="flex-none"
                   aria-label={t("route.pointList.resetOrigin")}
                   disabled={originAtHere}
@@ -302,7 +300,7 @@ export default function PointList({
               ) : (
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="iconSm"
                   className="flex-none"
                   aria-label={t("route.pointList.remove", { title })}
                   disabled={name === null}
@@ -317,7 +315,7 @@ export default function PointList({
               )}
               <Button
                 variant="ghost"
-                size="icon"
+                size="iconSm"
                 className="flex-none touch-none select-none [-webkit-touch-callout:none]"
                 aria-label={t("route.pointList.move", { title })}
                 disabled={!movable(index)}
@@ -352,7 +350,6 @@ export default function PointList({
             <span className={cn(textVariants({ variant: "body" }), tone.muted, "min-w-0 flex-auto truncate")}>
               {t("route.pointList.backToOrigin")}
             </span>
-            {endAside}
           </li>
         )}
       </ol>

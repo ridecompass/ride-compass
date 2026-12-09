@@ -78,7 +78,7 @@ export default function HomeHeader({
     <>
       <header
         className={cn(
-          "flex flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          "flex flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           line.bottom,
           surface.base,
         )}
@@ -107,6 +107,7 @@ export default function HomeHeader({
           <WarningBadgeList items={warningBadgeItems} failures={headerFetchFailures} />
           {ride !== null ? (
             <Button
+              size="sm"
               onClick={onToggleRidePanel}
               aria-expanded={panelsShown}
               usage={

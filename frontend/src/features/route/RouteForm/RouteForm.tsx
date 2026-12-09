@@ -51,7 +51,8 @@ interface RouteFormProps extends Omit<PointListProps, "conditions"> {
   /** 「保存」タブの「設定」の中身（保存した設定の一覧）。 */
   savedConditionsPanel: React.ReactNode;
   /** スマホの板の条件の顔として描くときの、下に貼り付く主役のボタンと、「詳しい条件」を開く操作。無ければ PC の形で描く。 */
-  mobile?: { createRoute: ReactNode; onOpenDetails: () => void };
+  /** スマホの板の顔。`createRoute`は主役のボタンを、右につなぐ距離の操作（`option`）と組んで返す。 */
+  mobile?: { createRoute: (option: ReactNode) => ReactNode; onOpenDetails: () => void };
 }
 
 const MAX_DISTANCE_KM = routeGenerateConfig.max_distance_km;
@@ -225,14 +226,15 @@ type MobileGenerateTabProps = Pick<RouteFormProps, "conditions"> &
   NonNullable<RouteFormProps["mobile"]> & { points: Omit<PointListProps, "conditions"> };
 
 /**
- * スマホの板の条件の顔。形の切り替えと、出発地から終点までの地点の行を並べ、終点の行の右に距離のチップを置く。小の段は出発地と
- * 終点の行だけで、行の右の操作・経由地・「詳しい条件」は中の段で出す。「ルートを作る」は板の下に貼り付け、どの段でも見せる。
+ * スマホの板の条件の顔。形の切り替えと、出発地から終点までの地点の行を並べる。小の段は出発地と終点の行だけで、行の右の操作・
+ * 経由地・「詳しい条件」は中の段で出す。「ルート生成」は板の下に貼り付けてどの段でも見せ、作り方の選択である距離をその右につなぐ。
  */
 function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: MobileGenerateTabProps) {
   const t = useTranslations();
   return (
     <div className="flex flex-col gap-2">
       <ToggleGroup
+        variant="compact"
         className="self-start group-data-[level=closed]/sheet:hidden"
         value={conditions.loop ? "loop" : "destination"}
         onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
@@ -249,7 +251,7 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
         </ToggleGroupItem>
       </ToggleGroup>
       <RowList className="group-data-[level=closed]/sheet:hidden">
-        <PointList conditions={conditions} {...points} endAside={<DistanceChip conditions={conditions} />} />
+        <PointList conditions={conditions} {...points} />
         <RowButton
           label={t("route.routeForm.details")}
           next
@@ -258,13 +260,15 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
           usage={t("route.routeForm.detailsUsage")}
         />
       </RowList>
-      <div className={cn("sticky bottom-0 z-10 flex pt-1", surface.page)}>{createRoute}</div>
+      <div className={cn("sticky bottom-0 z-10 flex pt-1", surface.page)}>
+        {createRoute(<DistanceChip conditions={conditions} />)}
+      </div>
     </div>
   );
 }
 
 /**
- * 終点の行の距離のチップ。押すと、行の下に目盛りを開く。決めるかといくつにするかを1つの選択にし、目的地へ向かうときは目盛りの
+ * 「ルート生成」の右につなぐ距離の操作。押すと、ボタンの上に目盛りを開く。決めるかといくつにするかを1つの選択にし、目的地へ向かうときは目盛りの
  * 左端のコマを「指定なし」にする（周回はいつも長さを決めるので持たない）。
  */
 function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
@@ -278,8 +282,9 @@ function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
   return (
     <>
       <Button
-        variant="secondary"
-        className="flex-none gap-1 tabular-nums"
+        variant="primary"
+        size="lg"
+        className="flex-none gap-1 rounded-l-none border-l-white/40 px-3 tabular-nums"
         aria-expanded={open}
         aria-controls={panelId}
         data-state={open ? "open" : "closed"}
@@ -290,7 +295,7 @@ function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
         <span aria-hidden="true">{open ? "▴" : "▾"}</span>
       </Button>
       {open && (
-        <div id={panelId} className="order-last flex min-w-0 basis-full pb-2">
+        <div id={panelId} className="order-first flex min-w-0 basis-full pb-2">
           {loop ? (
             <Ruler
               frames={DISTANCE_FRAMES}

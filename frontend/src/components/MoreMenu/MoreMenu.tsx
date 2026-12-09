@@ -38,7 +38,7 @@ export function MoreMenu({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild ref={trigger}>
-        <Button variant="ghost" size="icon" aria-label={label} usage={usage}>
+        <Button variant="ghost" size="iconSm" aria-label={label} usage={usage}>
           <MenuIcon />
         </Button>
       </PopoverTrigger>

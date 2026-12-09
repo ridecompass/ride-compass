@@ -1,4 +1,4 @@
-// 地図レイヤーのカタログ。地図のチップとその▶パネルがこの並びを列挙して描く。種別・情報源・性質・既定の表示・名前・
+// 地図レイヤーのカタログ。地図のチップとその▾パネルがこの並びを列挙して描く。種別・情報源・性質・既定の表示・名前・
 // 説明は源泉（backendの`domain/map_display.py`と、道の線の層は画面の設定の`road_classes.map_layers`）が宣言し、ここは
 // アイコンと表示専用の凡例（`layers/readOnlyLegends.ts`）だけを足す。
 // 地図に描く宣言（`scene/groups/`、絞り込める凡例は`scene/legends.ts`）は別に要る——書き忘れるとチップはONになり
@@ -15,7 +15,7 @@ import { coverageYearsLabel, fillLayerText } from "./layerText";
 /** 地図に載るものの名前。静的な一覧は源泉が持ち、道の線の層（鍵は層のデータが決める）とレンズの層は実行時に決まる。 */
 export type MapLayerId = StaticMapLayerId | string;
 
-// 地域に固定のレイヤーの中分類（▶パネルの見出し）。ルートは持たない。
+// 地域に固定のレイヤーの中分類（▾パネルの見出し）。ルートは持たない。
 export type MapLayerCategory = (typeof mapDisplay.layerCategories)[number]["key"];
 
 export const MAP_LAYER_CATEGORY_ORDER: readonly MapLayerCategory[] = mapDisplay.layerCategories.map(
@@ -63,7 +63,7 @@ export interface ChipLayerDescriptor {
   icon: MapIconComponent;
   /** 省略できない（書き忘れたレイヤーは取得状態を持たず、チップの状態の印が出ない）。 */
   dataSource: MapLayerDataSource;
-  /** ▶を開いたときの表示専用の凡例。無いレイヤーは絞り込める凡例か、画面の状態から組む凡例を持つ。 */
+  /** ▾を開いたときの表示専用の凡例。無いレイヤーは絞り込める凡例か、画面の状態から組む凡例を持つ。 */
   readOnlyLegend?: readonly ReadOnlyLegendBlock[];
   lensLayer?: never;
   /** 中分類（グループの判定・グループ内の並び・小見出し）。ルートは持たない。 */

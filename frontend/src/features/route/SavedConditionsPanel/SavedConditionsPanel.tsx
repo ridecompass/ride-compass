@@ -87,6 +87,7 @@ export function SaveConditionsButton({
   return (
     <>
       <Button
+        size="sm"
         aria-haspopup="dialog"
         aria-expanded={saving}
         usage={t("saveUsage", { road: MAP_OVERLAY_GROUP_LABELS.road })}

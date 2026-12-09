@@ -7,13 +7,13 @@ import { textVariants, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import type { PlaceCandidate } from "@/types/route";
 
-/** 地点の名前と、あれば辺り（同じ名前のチェーンの店を見分ける。名前より控えめにする）。長い名前は折り返す。 */
+/** 地点の名前と、あれば次の行に辺り（同じ名前のチェーンの店を見分ける。名前より控えめにする）。長い名前は折り返す。 */
 export function PlaceName({ place, className }: { place: PlaceCandidate; className?: string }) {
   return (
-    <span className={cn("min-w-0 flex-auto wrap-anywhere", className)}>
-      {place.name}
+    <span className={cn("flex min-w-0 flex-auto flex-col", className)}>
+      <span className="break-words">{place.name}</span>
       {place.area !== null && (
-        <span className={cn("ml-1.5", weight.normal, textVariants({ variant: "note" }))}>{place.area}</span>
+        <span className={cn(weight.normal, textVariants({ variant: "note" }))}>{place.area}</span>
       )}
     </span>
   );
@@ -27,10 +27,8 @@ interface PlaceRowProps {
   onChoose: (place: PlaceCandidate) => void;
   /** 行の右に置く、その地点への操作。 */
   action: {
-    /** 読み上げの名前（どの地点への操作かを含める）。 */
+    /** 読み上げの名前（どの地点への操作かを含める）。見えるのは絵だけ。 */
     name: string;
-    /** 見える文字。読み上げの名前に含まれる言葉にする。 */
-    label: string;
     usage: string;
     icon: React.ReactNode;
     /** 渡すと押して切り替える形（保存したか）にする。 */
@@ -45,7 +43,7 @@ export function PlaceRow({ place, icon: Icon, usage, onChoose, action }: PlaceRo
     <li className="flex items-center gap-0.5">
       <Button
         variant="menu"
-        className="min-w-0 flex-auto whitespace-normal"
+        className="min-w-0 flex-auto py-1 whitespace-normal"
         onClick={() => onChoose(place)}
         usage={usage}
       >
@@ -54,6 +52,7 @@ export function PlaceRow({ place, icon: Icon, usage, onChoose, action }: PlaceRo
       </Button>
       <Button
         variant="ghost"
+        size="iconSm"
         className="flex-none"
         aria-label={action.name}
         aria-pressed={action.pressed}
@@ -61,7 +60,6 @@ export function PlaceRow({ place, icon: Icon, usage, onChoose, action }: PlaceRo
         usage={action.usage}
       >
         {action.icon}
-        {action.label}
       </Button>
     </li>
   );
@@ -78,7 +76,6 @@ interface KnownPlacesProps {
   /** 行ごとに置く、一覧から消すごみ箱の名前・使い方と、消す操作。 */
   forget: {
     name: (place: PlaceCandidate) => string;
-    label: string;
     usage: string;
     onForget: (place: PlaceCandidate) => void;
   };
@@ -100,7 +97,6 @@ export default function KnownPlaces({ label, icon, places, usage, onChoose, forg
             onChoose={onChoose}
             action={{
               name: forget.name(place),
-              label: forget.label,
               usage: forget.usage,
               icon: <DeleteSavedIcon />,
               onClick: () => forget.onForget(place),

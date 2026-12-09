@@ -79,14 +79,13 @@ export default function LensControl({
           <Button
             variant="float"
             size="bare"
-            shape="pill"
             className={cn(
               typeRole.body,
-              "min-h-(--map-ctrl-button-size) max-w-full flex-row items-center gap-1 px-2.5 py-1 whitespace-nowrap",
+              "min-h-(--map-ctrl-button-size) max-w-full flex-row rounded-sm items-center gap-1 px-2.5 py-1 whitespace-nowrap",
             )}
             aria-label={`${namesLensOnly ? lensScreenName : `${lensScreenName}: ${pillLabel}`}（タップで変更）`}
             title={statusLabel}
-            usage={`選んだ要因の${LENS_QUANTITY_LABEL}で、地図の道路[ルートを作った後はルートの線]を塗ります。\n・横の帯は左ほど小さく、右ほど大きい難所です（右に値があれば、その値から一番濃い色）。\n・道を押すと、その道の値が出ます。`}
+            usage={`地図の道路[ルートを作った後はルートの線]を、選んだ要因の${LENS_QUANTITY_LABEL}で色分けします。\n・横の帯は左ほど小さく、右ほど大きい難所です（右に値があれば、その値から一番濃い色）。\n・道を押すと、その道の値が出ます。`}
           >
             {/* 道のりのグラフの「難所を色で見る」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
             <BurdenPaintIcon size={14} />
@@ -145,7 +144,7 @@ export default function LensControl({
             value={unselected ? "" : lens}
             onValueChange={(id) => onLensChange(id === "" ? UNSELECTED_LENS_ID : id)}
             aria-label={lensScreenName}
-            usage={`押した要因の${LENS_QUANTITY_LABEL}で、地図の道路[ルートを作った後はルートの線]を塗ります。選んでいる行をもう一度押すと外れます。`}
+            usage={`地図の道路[ルートを作った後はルートの線]を、押した要因の${LENS_QUANTITY_LABEL}で色分けします。選んでいる行をもう一度押すと外れます。`}
           >
             {axisOptions.map((option) => (
               <LensRow key={option.id} option={option} />
@@ -153,9 +152,11 @@ export default function LensControl({
           </ToggleGroup>
           <div className={cn("mt-1.5 flex justify-end gap-1 pt-1.5", line.top)}>
             <Button
+              variant="text"
+              size="sm"
               onClick={() => onLensChange(UNSELECTED_LENS_ID)}
               disabled={unselected}
-              usage={`選んでいる要因を外します。外すと、ルートを作る前は道路を塗らず、作った後は${totalLabel ?? "1色"}で塗ります。`}
+              usage={`選んでいる要因を外します。外すと、ルートを作る前は道路を色分けせず、作った後は${totalLabel ?? "1色"}で表示します。`}
             >
               <ClearLensIcon />
               選択を外す

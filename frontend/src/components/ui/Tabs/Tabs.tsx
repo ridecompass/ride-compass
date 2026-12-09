@@ -34,7 +34,7 @@ const triggerVariants = cva(
   cn(
     typeRole.body,
     pressable,
-    "border-0 bg-transparent font-bold text-muted data-[state=active]:text-accent-text disabled:text-border",
+    "min-h-9 border-0 bg-transparent font-bold text-muted data-[state=active]:text-accent-text disabled:text-border",
   ),
   {
     variants: {

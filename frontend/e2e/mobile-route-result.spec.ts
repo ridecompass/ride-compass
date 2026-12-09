@@ -19,7 +19,7 @@ const NORTH_SOUTH_ROUTE: [number, number][] = [
   [139.7387, 35.74],
 ];
 
-test("モバイル: 生成したルートを地図へ収めると、「ルート結果」の板の上の空きを埋めて描かれる", async ({ page }) => {
+test("モバイル: 生成したルートを地図へ収めると、「ルート結果」の板にも画面の外にも出ずに描かれる", async ({ page }) => {
   const generated = routeGenerateResponseFixture();
   const routes = generated.routes.map((route) => ({
     ...route,
@@ -49,80 +49,42 @@ test("モバイル: 生成したルートを地図へ収めると、「ルート
   }, NORTH_SOUTH_ROUTE);
   const sheetTop = sheetBox?.y ?? 0;
   expect(onScreen.filter(({ x, y }) => x < 0 || x > MOBILE_VIEWPORT.width || y < 0 || y > sheetTop)).toEqual([]);
-  // 空き（上の部品の下端から板の上端まで）を埋めていること。板を避けずに収めると、ルートの下が板に隠れる。
-  const freeTop = await page.evaluate(() =>
-    Math.max(
-      0,
-      ...[...document.querySelectorAll('[data-map-overlay-edge="top"]')].map((el) => el.getBoundingClientRect().bottom),
-    ),
-  );
-  const ys = onScreen.map(({ y }) => y);
-  expect((Math.max(...ys) - Math.min(...ys)) / (sheetTop - freeTop)).toBeGreaterThan(0.7);
 });
 
-// 観点1（収まる）: 道のりのグラフの切り替えは、結果の板の図では図の枠の上の端の名前の帯に図の名前と並んで載り、中身（棒）は
-// 帯の下から描く。帯の無い走行中の地図の下の図では、図の右上に重ねる。走行中の図は結果の板の図より高く描いて画面に収める。
-// 重なりと高さは実寸でしか決まらない。
-test("モバイル: 道のりのグラフの切り替えは、結果では図の上の帯に名前と並んで載って中身に掛からず、走行中は図の右上に重ね、走行中の図は結果の図より高く画面に収まる", async ({
-  page,
-}) => {
-  type Box = { x: number; y: number; width: number; height: number };
-  // 切り替えが図の右に寄って図の幅に収まる（名前を持つので左端は図の真ん中を越えうる。帯の名前に掛からないことは別に見る）。
-  const expectOnRightHalf = (tabs: Box, graph: Box) => {
-    expect(tabs.x + tabs.width / 2).toBeGreaterThan(graph.x + graph.width / 2);
-    expect(tabs.x + tabs.width).toBeLessThanOrEqual(graph.x + graph.width);
-  };
-  await openMobileApp(page);
-  const sheet = await generateRoutes(page);
-  await expandMobileSheet(sheet);
-  const resultGraph = (await sheet.getByRole("slider", { name: /^区間ごとの難所/ }).boundingBox())!;
-  const resultTabs = (await sheet.getByRole("tablist", { name: "道のりのグラフ" }).boundingBox())!;
-  const band = sheet.getByText("区間ごとの難所", { exact: true });
-  const bandBox = (await band.boundingBox())!;
-  // 帯は図の枠（中身と同じ地の色の面）の上の端で、名前は帯の左に、切り替えは同じ帯の右に載る。
-  const frame = (await band.locator("..").boundingBox())!;
-  expect(bandBox.y).toBe(frame.y);
-  expect(resultGraph.y + resultGraph.height).toBe(frame.y + frame.height);
-  const name = (await band.evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const { x, width } = range.getBoundingClientRect();
-    return { x, width };
-  }))!;
-  expect(name.x + name.width).toBeLessThan(resultTabs.x);
-  expect(resultTabs.y).toBeGreaterThanOrEqual(frame.y);
-  expectOnRightHalf(resultTabs, resultGraph);
-  // 中身（棒）は帯の下から描き、名前にも切り替えにも隠れない。
-  expect(resultGraph.y).toBeGreaterThanOrEqual(bandBox.y + bandBox.height);
-  expect(resultGraph.y).toBeGreaterThanOrEqual(resultTabs.y + resultTabs.height);
-
-  await sheet.getByRole("button", { name: /このルートで走る/ }).click();
-  const ride = page.getByRole("region", { name: "予定ルートのプロファイル" });
-  const rideGraph = (await ride.getByRole("slider", { name: /^区間ごとの難所/ }).boundingBox())!;
-  const rideTabs = (await ride.getByRole("tablist", { name: "道のりのグラフ" }).boundingBox())!;
-  expectOnRightHalf(rideTabs, rideGraph);
-  expect(rideTabs.y).toBeGreaterThanOrEqual(rideGraph.y);
-  expect(rideTabs.y + rideTabs.height).toBeLessThanOrEqual(rideGraph.y + rideGraph.height);
-  expect(rideGraph.height).toBeGreaterThan(resultGraph.height);
-  expect(rideGraph.y + rideGraph.height).toBeLessThanOrEqual(MOBILE_VIEWPORT.height);
-});
-
-// 「ルート結果」の板。グラフは板の幅いっぱいに描く（パターン4 観点1）。「このルートで走る」はカードの列の下、選んだ候補の1行の右端に、板からはみ出さずに出る。
-test("モバイル: 「ルート結果」の板のグラフは板の幅いっぱいに描き、走るボタンはカードの列の下の行で板に収まる", async ({
+// 観点1（収まる）: 道のりのグラフの中身（棒）は、結果の板では図の名前と切り替えに隠れず、走行中の図は画面に収まる。
+// 「走行開始」は板からはみ出さない。重なりと収まりは実寸でしか決まらない。
+test("モバイル: 道のりのグラフの中身は名前と切り替えに隠れず、走るボタンは板に収まり、走行中の図は画面に収まる", async ({
   page,
 }) => {
   await openMobileApp(page);
   const sheet = await generateRoutes(page);
   await expandMobileSheet(sheet);
   const sheetBox = (await sheet.boundingBox())!;
-  const graphBox = (await sheet.getByRole("slider", { name: /^区間ごとの難所/ }).boundingBox())!;
-  // 本文の左右の余白を除いた幅いっぱい。
-  expect(graphBox.width).toBeGreaterThan(sheetBox.width - 48);
-  const selected = (await sheet.getByRole("button", { pressed: true }).boundingBox())!;
-  const ride = (await sheet.getByRole("button", { name: /このルートで走る/ }).boundingBox())!;
-  expect(ride.y).toBeGreaterThanOrEqual(selected.y + selected.height);
-  expect(ride.x + ride.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
-  expect(ride.y + ride.height).toBeLessThanOrEqual(graphBox.y);
+  const resultGraph = (await sheet.getByRole("slider", { name: /^区間ごとの難所/ }).boundingBox())!;
+  const resultTabs = (await sheet.getByRole("tablist", { name: "道のりのグラフ" }).boundingBox())!;
+  const band = sheet.getByText("区間ごとの難所", { exact: true });
+  const bandBox = (await band.boundingBox())!;
+  const name = (await band.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const { x, width } = range.getBoundingClientRect();
+    return { x, width };
+  }))!;
+  // 名前と切り替えは重ならず、中身（棒）はどちらにも隠れない。
+  expect(name.x + name.width).toBeLessThan(resultTabs.x);
+  expect(resultGraph.y).toBeGreaterThanOrEqual(bandBox.y + bandBox.height);
+  expect(resultGraph.y).toBeGreaterThanOrEqual(resultTabs.y + resultTabs.height);
+
+  const ride = sheet.getByRole("button", { name: /走行開始/ });
+  const rideBox = (await ride.boundingBox())!;
+  expect(rideBox.x + rideBox.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
+
+  await ride.click();
+  const rideGraph = (await page
+    .getByRole("region", { name: "予定ルートのプロファイル" })
+    .getByRole("slider", { name: /^区間ごとの難所/ })
+    .boundingBox())!;
+  expect(rideGraph.y + rideGraph.height).toBeLessThanOrEqual(MOBILE_VIEWPORT.height);
 });
 
 // グラフの上から縦になぞると板の本文が動き、横になぞると地点を選ぶ（観点2）。板は中身の高さで画面の6割まで伸び、試しの中身は

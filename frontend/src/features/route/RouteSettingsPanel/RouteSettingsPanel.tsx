@@ -161,7 +161,8 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
       {catalog.axes.length > 0 && (
         <Button
           usage={t("route.settings.resetUsage", { standard: STANDARD_LABEL ?? "" })}
-          variant="secondary"
+          variant="text"
+          size="sm"
           className="self-end"
           disabled={standard}
           onClick={() => onCostPreferenceChange({ ...STANDARD_COST_PREFERENCE, strength: costPreference.strength })}

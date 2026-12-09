@@ -42,6 +42,7 @@ export function RouteCountPicker({
       <PopoverTrigger asChild>
         {/* 今の数を出す選び手なので、数を文字で出す（5-1 の「画面の値を名前に含む操作」）。 */}
         <Button
+          size="sm"
           className={cn("tabular-nums", className)}
           aria-label={t("route.generate.countWithValue", { count: routeCount.maxRoutesInput })}
           usage={t("route.generate.countUsage")}
@@ -106,6 +107,7 @@ export default function GenerateRouteActions({ generation, routeCount }: Generat
       <RouteCountPicker routeCount={routeCount} />
       <Button
         variant="primary"
+        size="lg"
         className="relative"
         onClick={() => void generation.submit()}
         aria-label={showDirty ? t("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT }) : undefined}

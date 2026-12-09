@@ -71,7 +71,7 @@ function renderSwatch(entry: LegendEntry) {
 // 「不明・他」等の受け皿は他の項目と同列の判定値ではないため区切る。
 const FALLBACK_ROW_CLASS = `mt-1 border-dashed pt-1 ${line.top}`;
 
-/** ▶の中の内訳。軸の全カテゴリを並べ、`axisId`を持つ軸はその場で絞り込める。持たない軸は非表示分を薄く見せる。 */
+/** ▾の中の内訳。軸の全カテゴリを並べ、`axisId`を持つ軸はその場で絞り込める。持たない軸は非表示分を薄く見せる。 */
 export default function LegendDetails({
   axes,
   onEntryToggle,

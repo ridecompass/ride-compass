@@ -106,7 +106,12 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" aria-label={t("summaryLabel", { summary: summaryLabel })} usage={t("summaryUsage")}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("summaryLabel", { summary: summaryLabel })}
+          usage={t("summaryUsage")}
+        >
           {/* 段階の色はアイコンだけに付ける（明るい段階の色の文字は地の上で読めない）。 */}
           <span className="inline-flex" style={{ color: top.color }}>
             <WarningTriangleIcon />

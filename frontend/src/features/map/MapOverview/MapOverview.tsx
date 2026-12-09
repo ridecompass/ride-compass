@@ -43,7 +43,7 @@ interface MapOverviewProps {
 }
 
 /** 本体の地図の左下に添える、今の画面より広い範囲を丸く映す俯瞰図。本体の地図で出している気象の層を同じ色で描き、今の画面の範囲を枠で
- * 示す。初めて開いた端末では丸いボタンに畳んだ状態から始め、開け閉めは端末に覚える。出すかどうかは呼ぶ側が`overview.ts: overviewShown`で決める。 */
+ * 示す。初めて開いた端末ではボタンに畳んだ状態から始め、開け閉めは端末に覚える。出すかどうかは呼ぶ側が`overview.ts: overviewShown`で決める。 */
 export default function MapOverview(props: MapOverviewProps) {
   const [collapsed, setCollapsed] = useStoredState(COLLAPSED_STORAGE_KEY, "俯瞰図の開閉", true);
   if (collapsed)
@@ -51,7 +51,6 @@ export default function MapOverview(props: MapOverviewProps) {
       <Button
         variant="float"
         size="icon"
-        shape="pill"
         className="size-9"
         aria-label="俯瞰図を開く"
         usage="今の画面のまわりの気象を、広く映した小さな地図で見ます。"
@@ -180,14 +179,13 @@ function OverviewMap({
           />
         )}
       </div>
-      {/* 地図の上で俯瞰図の角に重ねるので、地図の上の操作の形（`float`）にし、俯瞰図を覆う所を小さくするため丸く小さくする。 */}
+      {/* 地図の上で俯瞰図の角に重ねるので、地図の上の操作の形（`float`）にし、俯瞰図を覆う所を小さくするため小さくする。 */}
       <Button
         variant="float"
         size="icon"
-        shape="pill"
         className={cn(typeRole.caption, "absolute top-0 right-0")}
         aria-label="俯瞰図を畳む"
-        usage="俯瞰図を小さな丸いボタンに畳みます。押すと戻ります。"
+        usage="俯瞰図を小さなボタンに畳みます。押すと戻ります。"
         onClick={onCollapse}
       >
         ✕

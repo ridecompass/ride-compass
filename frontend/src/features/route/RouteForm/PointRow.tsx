@@ -18,8 +18,6 @@ interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   /** 置いた地点の名前（置いていなければ null で、`placeholder`を淡く出す）。 */
   name: string | null;
   placeholder: string;
-  /** 名前のボタンの右に置く、行の値を変える操作（終点の行の距離）。スマホの小の段でも隠さない。 */
-  aside?: ReactNode;
   /** 名前のボタンの使い方の文。 */
   usage: string;
   selected: boolean;
@@ -42,7 +40,6 @@ export default function PointRow({
   title,
   name,
   placeholder,
-  aside,
   usage,
   selected,
   mark,
@@ -92,7 +89,6 @@ export default function PointRow({
           {name ?? placeholder}
         </span>
       </Button>
-      {aside}
       {/* 右の操作は1つの組で、入らなければ組ごと次の段の右へ下げ（スマホの幅では名前の下の段に並ぶ）、1段にも入らなければ組の中で
           折り返す。スマホの小の段では隠し、行を押して開く小窓と中の段に任せる。 */}
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5 group-data-[level=small]/sheet:hidden">

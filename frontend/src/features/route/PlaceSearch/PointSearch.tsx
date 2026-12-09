@@ -164,7 +164,7 @@ export default function PointSearch({
           {typed && (
             <Button
               variant="ghost"
-              size="icon"
+              size="iconSm"
               onClick={() => {
                 lookup.clear();
                 inputRef.current?.focus();
@@ -220,7 +220,6 @@ export default function PointSearch({
         onChoose={choose}
         forget={{
           name: (place) => t("unsave", { name: place.name }),
-          label: t("unsaveLabel"),
           usage: t("unsaveUsage"),
           onForget: savedPlaces.remove,
         }}
@@ -239,7 +238,6 @@ export default function PointSearch({
           onChoose={chooseFound}
           forget={{
             name: (place) => t("forgetHistory", { name: place.name }),
-            label: t("forgetHistoryLabel"),
             usage: t("forgetHistoryUsage"),
             onForget: history.forget,
           }}
@@ -295,7 +293,6 @@ function Candidates({
             onChoose={onChoose}
             action={{
               name: saved !== null ? t("unsave", { name: saved.name }) : t("save", { name: candidate.name }),
-              label: saved !== null ? t("unsaveLabel") : t("saveLabel"),
               usage: t("saveCandidateUsage"),
               icon: saved !== null ? <SavedPlaceIcon /> : <SavePlaceIcon />,
               pressed: saved !== null,

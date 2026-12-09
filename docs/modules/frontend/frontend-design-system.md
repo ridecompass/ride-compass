@@ -26,10 +26,10 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | 層 | 置き場 | 持つもの |
 |---|---|---|
 | 0 値 | `app/globals.css` | 文字の段（`@theme`の`--text-*`）・色（`--color-*`）・余白（Tailwindのスペーシングと`--space-*`）・角丸・影・重なり順（「3」） |
-| 1 役割 | `ui/Text/Text.tsx: typeRole`・`tone`・`weight`・`leading`、`ui/surface.ts` | 文字の役割（補足・補い・本文・入力・見出し・走行中の字）を段の名前へ当てる。段の名前（`text-xs`等）を書くのは`typeRole`だけで、`structure/fontSizes.test.ts`が落とす。文字の色・太さ・行の高さ（`Text.tsx`）と、線・面・角・影（`surface.ts`）も、値を使いどころの名前へ当てる。余白は「5-1」の2段 |
+| 1 役割 | `ui/Text/Text.tsx: typeRole`・`tone`・`weight`・`leading`、`ui/surface.ts` | 文字の役割（補足・補い・本文・入力・見出し・走行中の字）を段の名前へ当てる。段の名前（`text-xs`等）を書くのは`typeRole`だけにする。文字の色・太さ・行の高さ（`Text.tsx`）と、線・面・角・影（`surface.ts`）も、値を使いどころの名前へ当てる。余白は「5-1」の2段 |
 | 2 部品 | `components/ui/` | 役割と値から、押せる所の広さ・枠・面・状態の見た目を持つ（「4」）。部品が付ける説明の印（`ui/usageMarks.ts`）もこの層 |
 | 3 組み合わせた部品 | `components/`の`ui/`の外 | 部品を組んだ、機能をまたぐ形（地図の下の板・説明を見る状態・初回の案内等）。部品の役割を選び、並べ方を書く |
-| 4 画面 | `features/`・`app/` | 部品と組み合わせた部品を置き、並べ方（flex・grid・gap・位置・幅）だけを書く。文字の大きさ・押せる所の大きさを値で書かない。色・字の太さ・行の高さ・角・影は層1の役割か部品の`variant`を選び、幅・高さは段の値（`max-w-45`等）かほかの値から計算する形（`calc`・`min()`・変数）で書く。直に書くと（大きさは角括弧の長さ〔`h-[44px]`等〕で書くと）`structure/screenStyles.test.ts`が落とす（状態で変わる見た目も、前置き〔`data-[…]:`等〕で書かず、状態から役割を選ぶ） |
+| 4 画面 | `features/`・`app/` | 部品と組み合わせた部品を置き、並べ方（flex・grid・gap・位置・幅）だけを書く。文字の大きさ・押せる所の大きさを値で書かない。色・字の太さ・行の高さ・角・影は層1の役割か部品の`variant`を選び、幅・高さは段の値（`max-w-45`等）かほかの値から計算する形（`calc`・`min()`・変数）で書く。大きさを角括弧の長さ（`h-[44px]`等）で直に書かない（状態で変わる見た目も、前置き〔`data-[…]:`等〕で書かず、状態から役割を選ぶ）。どれも検査では縛らず、レビューで見る |
 
 層2が層3を読まないことは`frontend/eslint.config.mjs`の`import/no-restricted-paths`が落とす（ほかの層の向きは
 [directory-layout.md](../../architecture/directory-layout.md)「frontend」）。
@@ -71,7 +71,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | spacing | Tailwind既定のスペーシングスケール（0.25rem単位）を使う。`--space-*`（`var()`で読む所のための値）はそれと数値が一致し、幅で詰めない。使い方は「5-1」の余白の2段 |
 | radius | `--radius-xs/sm/md/lg`（4・6・10・16px）を`globals.css`の`@theme`へ登録済み。`rounded-xs/sm/md/lg`で使える |
 | shadow | `--shadow-float`（浮いた面）・`--shadow-sheet`（地図の下の板の上の縁）・`--shadow-edge`（地図のボタンの1pxの縁）を`@theme`へ登録済み。`shadow-float`等で使える。`lib/cn.ts`の`tailwind-merge`は既定の名前しか影と知らないので、足した名前を`THEME_SHADOWS`で教える（`globals.css`と揃っていることは`structure/classNames.test.ts`が見る） |
-| font-size | `globals.css`の`@theme`で、Tailwind既定の`--text-*`を消して置き直した1つの段（xs 12px・sm 13px・base 15px・lg 16px・xl 17px・2xl 22px・3xl〜5xl は走行中に離れて読む字）。幅で詰めない。`text-xs`等の既定の名前で使い、役割ごとの組み合わせは`ui/Text`の`textVariants`が持つ。各段の役割は`globals.css`の段の上の注記が持つ。任意値の文字の大きさ（角括弧に長さを書く形）は`structure/fontSizes.test.ts`が落とす。名前を既定のまま使うのは、`lib/cn.ts`の`tailwind-merge`が独自の名前を文字の色と取り違えて消すため |
+| font-size | `globals.css`の`@theme`で、Tailwind既定の`--text-*`を消して置き直した1つの段（xs 12px・sm 13px・base 15px・lg 16px・xl 17px・2xl 22px・3xl〜5xl は走行中に離れて読む字）。幅で詰めない。`text-xs`等の既定の名前で使い、役割ごとの組み合わせは`ui/Text`の`textVariants`が持つ。各段の役割は`globals.css`の段の上の注記が持つ。任意値の文字の大きさ（角括弧に長さを書く形）は使わない。名前を既定のまま使うのは、`lib/cn.ts`の`tailwind-merge`が独自の名前を文字の色と取り違えて消すため |
 | **color** | **`globals.css`の`@theme inline`で名前を付け、`text-muted`・`bg-surface`・`hover:bg-surface-hover`・`bg-surface/80`のようにTailwindの標準の色のクラスで使う。** 値は`:root`とダークの再定義が持ち、`@theme inline`は`--color-x: var(--color-x)`の形で名前だけを付ける（ユーティリティは`var(--color-x)`を読むので、ダークの再定義と配信の色〔`--color-route-splice`〕に従う。`@theme inline`へ値そのものを書くとユーティリティへ焼き込まれ、ダークが効かない）。Tailwind既定の色は`--color-*: initial`で消してあり、白と黒だけを置き直す。**綴り違い（`bg-surfce`）や既定の色（`text-red-500`）は、Tailwindが何も言わずにクラスを作らない**ので、`structure/classNames.test.ts`が`globals.css`をTailwindに読ませて、`frontend/src`の色・枠・輪・影のクラスがどれも作られることを見る。`style`で色を渡すところ（図・地図）は`var(--color-*)`で読む。**文字・アイコンの青と赤は`text-accent-text`・`text-danger-text`で塗る**——地に塗る`accent`・`danger`は白い文字を載せるためにダークでも濃いままで、文字・アイコンに使うとダークの暗い面に沈む |
 
 ### 重なり順（z-index）
@@ -143,9 +143,13 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 画面は、公開のアプリの設計の目安（Apple Human Interface Guidelines・Material Design 3・WCAG 2.2）に合わせる。各項の根拠は
 節の末尾の「根拠」の表にある。部品がこの節の決まりをどう持つかは、末尾の「部品の形」にある。
 
-- **押せる所は44px四方以上**: 見た目は小さくてよく、押せる範囲を余白（padding・透明な広がり）で広げる。例外は文中のリンクと、
-  地図の上の印（ルートの点・スポット等）だけ。画面の全状態の走査（`frontend/e2e/scans.ts: scanLayout`）が今落とすのは、
-  WCAG 2.2 の達成基準 2.5.8 の下限の24px四方に満たない押す所。
+- **見た目の高さは、重要度と主従の4段で分ける**: 主役の操作（ルート生成・走行開始。塗り）40px／主な選択（候補・タブ・選ぶ行）と
+  行（地点の行・一覧の行）36px／脇の操作と移る口（条件変更・＋経由地・⋮・ⓘ・周回か目的地かの切り替え・距離）28px。全部を同じ高さに
+  そろえると、どれが主役かが見えず、板が積み上がって間延びする。行ごとの箱で囲まず、余白で区切る。
+- **押せる範囲は24px四方以上**（WCAG 2.2 の達成基準 2.5.8、AA）: 見た目の段の下限が押せる範囲の下限を満たす。主役だけは、
+  見た目を変えずに見えない縁で押せる範囲を広げる。例外は文中のリンクと、地図の上の印（ルートの点・スポット等）だけ。
+  画面の全状態の走査（`frontend/e2e/scans.ts: scanLayout`）は、24px四方に満たない押す所を落とす。大きさ・置き方・主従は
+  検査で縛らず、モックと撮った画面を並べて人が決める（組み合わせ・動線・主従が絡み、1つの値では正しさを言えない）。
 - **アイコンだけのボタンは、誰でも分かる記号に限る**: 閉じる（✕）・戻る・拡大縮小・現在地・その他（⋮）・共有・開け閉めの三角（▸）・
   並べ替えのつまみ。ほかの操作は文字のボタンにし、文字の左にアイコンを添えてよい。アイコンの意味は、初めての人には伝わらない。
 - **押せる所の中の記号は、字の1.2倍**（本文15pxで18px。Material 3 のボタンの記号と同じ）: 押せる所の土台
@@ -153,9 +157,8 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
   大きさを呼び出し側に任せる型（`Button`の`bare`等）と、印の大きさを自分で持つ地点の印（`components/PinMark/PinMark.tsx`）だけが外れる。
 - **長押しの説明に頼らない**: 名前と使い方は、画面に見えている文字で伝える。PC でマウスを重ねたときに出す説明は補いで、
   そこにしか無いことを置かない（スマホに重ねる操作は無く、長押しで説明が出ることは知られていない）。
-- **目立つ青のボタン（`Button`の`primary`）は1画面に1つ**: ほかの操作との差は、大きさでなく見た目の強さ（塗り・枠・文字だけ）で付ける
-  （大きさの違うボタンが並ぶと乱れて見え、同じ大きさで並べれば1組の選択肢と読める）。消す操作は青にしない
-  （目立つボタンは、読まずに押されやすい）。
+- **目立つ青のボタン（`Button`の`primary`）は1画面に1つ**: ほかの操作との差は、上の段（高さ）と見た目の強さ（塗り・枠・文字だけ）で
+  付ける。同じ1組の選択肢（タブ・切り替え）は同じ段にそろえる。消す操作は青にしない（目立つボタンは、読まずに押されやすい）。
 - **ボタンの文字は短い動詞**: 「保存」「走る」のように言い切り、折り返さず、「…」で切らない。入らない幅では、文字を
   縮めずに置き場（行・段・「その他」の奥）を変える。
 - **下のタブは画面の行き来にだけ使う**: 手順の段（設定する・作る・選ぶ）や、今の画面に効く操作には使わない。
@@ -189,7 +192,7 @@ Material Design 3 のページは画面を描くのにスクリプトが要り�
 
 | 決まり | 根拠 |
 |---|---|
-| 押せる所は44px四方以上 | Apple [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)・[Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（押せる範囲は44×44pt以上。見た目の部品より広くてよい）／Material 3 [Icon buttons](https://m3.material.io/components/icon-buttons)（押せる範囲は48×48dp以上。Android の[Make apps more accessible](https://developer.android.com/guide/topics/ui/accessibility/apps)「Use large, simple controls」）／WCAG 2.2 [2.5.5](https://www.w3.org/TR/WCAG22/#target-size-enhanced)（AAA。44px）・[2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)（AA。24px。文中のリンクを例外にする） |
+| 見た目の段・押せる範囲は24px四方以上 | WCAG 2.2 [2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)（AA。24px。文中のリンクを例外にする。解説は、見た目を変えずに押せる範囲を広げるのは有益とする）。参考（この決まりの値にはしない）: Apple [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)・[Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（押せる範囲は44×44pt以上。見た目の部品より広くてよい）／Material 3 [Icon buttons](https://m3.material.io/components/icon-buttons)（押せる範囲は48×48dp以上。Android の[Make apps more accessible](https://developer.android.com/guide/topics/ui/accessibility/apps)「Use large, simple controls」）／WCAG 2.2 [2.5.5](https://www.w3.org/TR/WCAG22/#target-size-enhanced)（AAA。44px） |
 | アイコンだけのボタンを限る・長押しに頼らない | Apple [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)（タブにも文字の名前を付ける）／Material 3 [Buttons](https://m3.material.io/components/buttons)・[Icon buttons](https://m3.material.io/components/icon-buttons) |
 | 目立つボタンは1つ・差は見た目の強さ・消す操作を青にしない | Apple [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)（目立つ形は最もありそうな操作に使い、数を少なく保つ。選ばせたいものは大きさでなく形で示す。消す操作に主の役割を与えない）／Material 3 [Buttons](https://m3.material.io/components/buttons) |
 | 下のタブは画面の行き来だけ | Apple [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)（操作を置かず、行き来に使う）／Material 3 [Navigation bar](https://m3.material.io/components/navigation-bar)（行き先は3〜5。[実装の文書](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomNavigation.md)） |
@@ -316,14 +319,14 @@ styleでは`@media`が書けないための必然）・サードパーティ（M
 一律適用は、既に自前の意図したサイズを持つ部品（`Toggle`のチップ・`components/ui/Checkbox`
 等）を詳細度で潰す。
 
-押せる所の広さ（「5-1」の44px四方）は、押す部品の土台（`Button`・`Toggle`・`ToggleGroup`の選択肢・`Tabs`のタブ・`Checkbox`・
-`Disclosure`の見出し・`Input`）が、どの大きさ・どの幅でも自分のクラス（`min-h-11 min-w-11`・`size-11`）で持つ。画面の側では
-押せる所の大きさを書かない。土台の外で押す所を作るもの（板の段を変えるつまみ・速度のスライダー・距離や時刻のルーラー）も、
+見た目の段と押せる範囲の下限（「5-1」の4段と24px四方）は、押す部品の土台（`Button`・`Toggle`・`ToggleGroup`の選択肢・`Tabs`のタブ・
+`Checkbox`・`Disclosure`の見出し・`Input`）が持つ: 下限は`pressable`の`min-h-6 min-w-6`、段は`Button`の`size`（`lg` 40・`md` 36・
+`sm` 28・`icon` 36・`iconSm` 28）と、選択の部品の`min-h-9`（`ToggleGroup`の`compact`は28）。画面の側では押せる所の大きさを書かず、段を選ぶ。土台の外で押す所を作るもの（板の段を変えるつまみ・速度のスライダー・距離や時刻のルーラー）も、
 自分のクラスで持つ。見た目が小さい部品（(i)・チェックボックスの四角）は、押せる箱の中に小さく描く。画面の全状態の走査
-（`frontend/e2e/scans.ts: scanLayout`）が今落とすのは、24px四方に満たない押す所。
+（`frontend/e2e/scans.ts: scanLayout`）は、24px四方に満たない押す所を落とす。
 
 `globals.css`に置いてよい要素の種類ごとのルールは、その種類の全体に共通し、部品ごとの意図が入り込む余地の無いものだけ
-（例: text/number inputの文字を入力欄の段（16px）にし、高さを44pxにする）。とくにinputの16pxはiOS Safariの自動ズーム防止という
+（例: text/number inputの文字を入力欄の段（16px）にし、高さを行の段の36pxにする）。とくにinputの16pxはiOS Safariの自動ズーム防止という
 OSの挙動の抑止で、例外を許すと同じ不具合が再発しうるため、グローバルであることに必然性がある。
 
 ### ページはピンチで拡大させない（2本指は地図の拡大に使う）

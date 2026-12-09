@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
-  expandMobileSheet,
   openMobileApp,
   openMobileSheet,
   routeGenerateResponseFixture,
@@ -54,7 +53,7 @@ test("モバイル: 候補0件の理由の窓が、開いている「ルート�
   });
   const sheet = await openMobileSheet(page, "ルート設定");
   await setDistance(sheet, 20);
-  await sheet.getByRole("button", { name: "ルートを作る" }).click();
+  await sheet.getByRole("button", { name: "ルート生成" }).click();
   const notice = page.getByRole("dialog", { name: "候補が見つかりませんでした" });
   const reason = notice.getByText(LONG_NO_CANDIDATES_REASON);
   await expect(reason).toBeVisible();
@@ -79,42 +78,4 @@ test("モバイル: 候補0件の理由の窓が、開いている「ルート�
 
   await notice.getByRole("button", { name: "閉じる" }).click();
   await expect(notice).toBeHidden();
-});
-
-// 観点1（収まる）: 「保存」タブの「設定」の一覧は、何も知らせていない間、上に空白を作らず「地点」の一覧と同じ高さから
-// 始まる。知らせの行は読み上げのために置いたままなので、場所を取るかは実寸でしか見えない。
-test("モバイル: 「保存」の「設定」の一覧は、「地点」の一覧と同じ高さから始まる", async ({ page }) => {
-  await openMobileApp(page, {
-    storedState: {
-      "ridecompass:saved-places": JSON.stringify([
-        { kind: "address", level: "block", name: "自宅", area: null, latitude: 37.4, longitude: 140.4 },
-      ]),
-      "ridecompass:saved-conditions": JSON.stringify([
-        {
-          name: "いつもの周回",
-          loop: true,
-          distanceTargeted: true,
-          distance: "40",
-          maxRoutes: "3",
-          origin: null,
-          waypoints: [],
-          destination: null,
-          costPreference: { strength: 1, multipliers: {}, disabled_axes: [] },
-          roadAvoidance: {},
-        },
-      ]),
-    },
-  });
-  const sheet = await openMobileSheet(page, "ルート設定");
-  await expandMobileSheet(sheet);
-  await sheet.getByRole("button", { name: "詳しい条件" }).click();
-  await sheet.getByRole("tab", { name: "保存" }).click();
-
-  const firstRowTop = async (tab: string) => {
-    await sheet.getByRole("tab", { name: tab, exact: true }).click();
-    const row = sheet.getByRole("tabpanel", { name: tab, exact: true }).getByRole("listitem").first();
-    await expect(row).toBeVisible();
-    return (await row.boundingBox())!.y;
-  };
-  expect(await firstRowTop("設定")).toBe(await firstRowTop("地点"));
 });

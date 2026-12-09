@@ -25,7 +25,7 @@ export const typeRole = {
 
 // 文の種類ごとの見た目。文字の役割に、太さと色の役割を組み合わせる。
 /**
- * 文字の色の役割。色の値は globals.css の色の変数で、画面は役割を選ぶ（画面の層の見た目は `structure/screenStyles.test.ts` が落とす）。
+ * 文字の色の役割。色の値は globals.css の色の変数で、画面は役割を選ぶ。
  */
 export const tone = {
   /** 地の上の本文の色（親の色を戻す）。 */

@@ -194,14 +194,14 @@ function HomeMap({ open }: { open: boolean }) {
         mobile={
           isMobile
             ? {
-                createRoute: <CreateRouteButton generation={route.generation} />,
+                createRoute: (option) => <CreateRouteButton generation={route.generation} option={option} />,
                 onOpenDetails: () => setSettingsTab("weights"),
               }
             : undefined
         }
       />
     ),
-    // 「このルートで走る」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は
+    // 「走行開始」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は
     // 出さない（選び直すと走行モードはそのまま新しい候補を追う）。
     onRide: navigating
       ? undefined

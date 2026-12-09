@@ -86,7 +86,11 @@ export function useLensControl({
     () => costCatalog.axes.some((axis) => countsAxis(costPreference, axis.axisId)),
     [costCatalog.axes, costPreference],
   );
-  const [storedLens, setLens] = useStoredState<LensId>("ridecompass:route-style-mode", "塗る要因", UNSELECTED_LENS_ID);
+  const [storedLens, setLens] = useStoredState<LensId>(
+    "ridecompass:route-style-mode",
+    "色分けする要因",
+    UNSELECTED_LENS_ID,
+  );
   // 選んでいたレンズの軸をあとから数えなくしたら、選んでいない状態として扱う（選びは残し、数え直せばまた塗る）。
   const lens = lensCounted(storedLens, costPreference, totalLens?.axisId, totalCounted)
     ? storedLens
@@ -134,7 +138,7 @@ export function useLensControl({
           factsPreference !== undefined &&
           (costPreference.strength !== factsPreference.strength ||
             axisSettingOf(costPreference, painted) !== factsPreference.multipliers[painted])
-            ? "凡例の事実は標準の割合での値です。いまは「難所」タブで割合を変えているので、色はその割合で塗っています。"
+            ? "難所の重みを変えているため、地図の色と凡例の数値は一致しません。"
             : null,
           windPreviousRunNotice(paintedLens?.materialConditions.includes("at") ? frames.lensWindPreviousRunFrom : null),
           paintedLens && thinRoadsOmitted ? THIN_ROADS_OMITTED_NOTICE : null,
@@ -143,11 +147,11 @@ export function useLensControl({
           .join(" ") || null,
       catalogNotice: !costCatalog.loaded
         ? costCatalog.failed
-          ? "要因の一覧を取得できないため、塗る要因を選べません。"
+          ? "要因の一覧を取得できないため、色分けする要因を選べません。"
           : "要因の一覧を読み込んでいます。"
         : totalCounted
           ? null
-          : `「難所」タブの総合か全部の要因が${DISABLED_LABEL}のため、塗れる難所はありません。`,
+          : `「難所」タブの総合か全部の要因が${DISABLED_LABEL}のため、色分けできる難所はありません。`,
       // タイルを取れない（出発時刻の風のコマが無い）間は失敗、コマの一覧を待つ間は読み込み中、それ以外は地図のソースの状態。
       dataStatus: paintedLens
         ? lensTileUrl === null

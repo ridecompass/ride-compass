@@ -48,9 +48,9 @@ interface RouteOutcomeProps {
   splice: Pick<SpliceSessionView, "panel">;
   /** 道のりのグラフに重ねるレイヤの選択（走行中の図と共有する）。 */
   profileLayers: ProfileLayerSelection;
-  /** 「このルートで走る」を押した。無ければボタンを出さない（もう走っている間）。 */
+  /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
-  /** スマホの板を閉じているか。閉じている間は、選んだ候補の「このルートで走る」だけを出す。 */
+  /** スマホの板を閉じているか。閉じている間は、選んだ候補の「走行開始」だけを出す。 */
   closed?: boolean;
   /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
@@ -117,7 +117,7 @@ export default function RouteOutcome({
   const { entries, nameOf } = results;
   const selectedValue = selectedRouteId ?? routes[0].id;
   const selectedRoute = routes.find((route) => route.id === selectedValue);
-  // 閉じた板は、作っている間の進み方と、選んだ候補の「このルートで走る」だけ（編集中も編集面を出さない）。
+  // 閉じた板は、作っている間の進み方と、選んだ候補の「走行開始」だけ（編集中も編集面を出さない）。
   if (closed)
     return (
       <>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, type CSSProperties, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import {
   MAP_LAYER_CATEGORY_ORDER,
   MAP_OVERLAY_GROUP_ORDER,
@@ -24,7 +24,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover
 import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { cardVariants } from "@/components/ui/Card/Card";
-import { RowMarksNote } from "@/features/map/LegendCheckboxList/LegendRow";
 import OverlayLayerRow, {
   FILTERED_LABEL,
   FilteredMark,
@@ -55,20 +54,13 @@ const MAP_OVERLAY_GROUP_ICONS: Record<MapOverlayGroup, (props: { size?: number }
   spot: SpotDataIcon,
 };
 
-/** 群の見出しの色。どの群の行かを一覧の中で見分ける。 */
-const GROUP_COLORS = {
-  road: { color: "var(--color-group-road)" },
-  environment: { color: "var(--color-group-environment)" },
-  spot: { color: "var(--color-group-spot)" },
-} satisfies Record<MapOverlayGroup, CSSProperties>;
-
 /** 画面の名前（「表示」のボタンが開く一覧の見出し）。 */
 const LIST_SCREEN_NAME = "地図に出す情報";
 
 const LIST_USAGE =
-  "チェックを入れた情報を地図に重ね、外すと消します。\n・▶で凡例を開くと、段階ごとに隠せます。\n・漏斗の印は、一部を隠していることを示します。";
+  "チェックを入れた情報を地図に重ね、外すと消します。\n・▾で説明と凡例を開くと、段階ごとに隠せます。\n・漏斗の印は、一部を隠していることを示します。";
 
-/** 地図の上に浮かせる一覧。画面の端・下端に収まる大きさはRadixが測り、ⓘと▶は一覧の中の行の下に開く——一覧の上に
+/** 地図の上に浮かせる一覧。画面の端・下端に収まる大きさはRadixが測り、▾は一覧の中の行の下に開く——一覧の上に
  * 別の浮きパネルを重ねると、スマホの幅では行そのものを覆い、下端で切れる。重なり順は`Popover`の既定（地図の下の板より上）の
  * まま——下端まで伸びた一覧がスマホの地図の下の板の下へ潜ると、潜った行を押せない。 */
 const FLOATING_PANEL_CLASS = cn(
@@ -112,7 +104,7 @@ export default function MapOverlayControls({
     return [
       <section key={group} aria-label={label} className="flex flex-col">
         <div className="mt-1.5 flex items-center gap-1">
-          <h3 className={cn(typeRole.caption, "m-0 min-w-0 flex-1", weight.bold)} style={GROUP_COLORS[group]}>
+          <h3 className={cn(typeRole.caption, "m-0 min-w-0 flex-1", weight.bold, tone.muted)}>
             <Button
               variant="ghost"
               size="bare"
@@ -136,6 +128,16 @@ export default function MapOverlayControls({
               </span>
             </Button>
           </h3>
+          {!choosing && (
+            <Button
+              variant="text"
+              size="sm"
+              onClick={() => setChoosingGroup(group)}
+              usage="この群の一覧に並べる項目を選びます。"
+            >
+              {unlistedCount > 0 ? `＋ 項目（ほかに${unlistedCount}件）` : "＋ 項目"}
+            </Button>
+          )}
         </div>
         {choosing ? (
           <ItemChooser
@@ -146,22 +148,12 @@ export default function MapOverlayControls({
           />
         ) : (
           !collapsed && (
-            <>
-              <ul className="m-0 flex list-none flex-col p-0" data-usage={LIST_USAGE}>
-                {listed.map((member) => (
-                  // 凡例はON/OFFに関わらず開ける（OFFの間に「ONにすると何が出るか」を先に確かめられる）。
-                  <OverlayLayerRow key={member.id} layer={member} handlers={handlers} onToggle={onToggle} />
-                ))}
-              </ul>
-              <Button
-                variant="ghost"
-                className={cn("self-start", tone.accent)}
-                onClick={() => setChoosingGroup(group)}
-                usage="この群の一覧に並べる項目を選びます。"
-              >
-                {unlistedCount > 0 ? `項目を選ぶ（ほかに ${unlistedCount} 件）` : "項目を選ぶ"}
-              </Button>
-            </>
+            <ul className="m-0 flex list-none flex-col p-0" data-usage={LIST_USAGE}>
+              {listed.map((member) => (
+                // 凡例はON/OFFに関わらず開ける（OFFの間に「ONにすると何が出るか」を先に確かめられる）。
+                <OverlayLayerRow key={member.id} layer={member} handlers={handlers} onToggle={onToggle} />
+              ))}
+            </ul>
           )
         )}
       </section>,
@@ -174,9 +166,8 @@ export default function MapOverlayControls({
         <Button
           variant="float"
           size="mapCtrl"
-          shape="pill"
           // 右の縦の列の1段と同じ大きさで、アイコンの下に名前を添える。件数と絞り込みの印は角に置く。
-          className="relative flex-none"
+          className="relative flex-none rounded-sm"
           aria-label={LIST_SCREEN_NAME}
           aria-description={[
             `${t("factDisplay")}[${LIST_SCREEN_NAME}][${shownCount}件を表示中]`,
@@ -217,10 +208,10 @@ export default function MapOverlayControls({
             <MapLookSettings range={range} mapTheme={mapTheme} />
           </TabsContent>
           <TabsContent value="layers">
-            <RowMarksNote />
             {groups}
             <div className={cn("mt-1.5 flex flex-wrap justify-end gap-1 pt-1.5", line.top)}>
               <Button
+                size="sm"
                 onClick={onHideAllLayers}
                 disabled={shownCount === 0}
                 usage="この一覧でONにした情報を、まとめてOFFにします。"
@@ -229,6 +220,7 @@ export default function MapOverlayControls({
                 表示中の情報をすべて非表示
               </Button>
               <Button
+                size="sm"
                 onClick={onShowAllLegendRows}
                 disabled={!anyLegendHidden}
                 usage="この一覧の凡例のチェックを外して隠した段階を、まとめて地図に戻します。"

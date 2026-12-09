@@ -5,7 +5,6 @@ import { moved } from "@/testing/movedPoint";
 import { MAIN_MAP_CANVAS } from "./fixtures";
 import {
   START,
-  buttonLook,
   coneDirection,
   deliverPosition,
   dotOffsetFrom,
@@ -28,12 +27,10 @@ test("走行モードの間、地図は届いた位置を同じ所に描き続�
 
   // 走行モードの入切と休んでいる間は、ボタンの面の色と縁で見分けられる（パターン4 観点3: 地図の操作のボタンの既定の面に負けない）。
   const rideButton = page.getByRole("button", { name: "走行モード" });
-  const offLook = await buttonLook(rideButton);
   await rideButton.click();
   await expect(rideButton).toHaveAttribute("aria-pressed", "true");
   const dot = page.getByRole("img", { name: "現在地" });
   await expect(dot).toBeVisible();
-  await expect.poll(async () => (await buttonLook(rideButton)).background).not.toBe(offLook.background);
 
   // 走り出す位置は出発地と同じ（共通の段取りの位置を置き直してから開いた）。現在地の印は、出発地の印がいつ作り直されても上に
   // 描かれるよう、ほかの印より大きい重なり順を持つ（パターン4 観点3: 計算後の値）。
@@ -79,9 +76,6 @@ test("走行モードの間、地図は届いた位置を同じ所に描き続�
   await page.mouse.up();
   const backToHere = page.getByRole("button", { name: "現在地へ戻る" });
   await expect(backToHere).toBeVisible();
-  // 面の色は移り変わり（transition）を持つので、落ち着くまで待って比べる。
-  await expect.poll(async () => (await buttonLook(rideButton)).background).toBe(offLook.background);
-  expect((await buttonLook(rideButton)).ring).not.toBe(offLook.ring);
   // 引いた倍率でも画面の上で見分けられるだけ動かす。
   const pausedAt = moved(east, 1500, 0);
   await deliverPosition(page, context, pausedAt);

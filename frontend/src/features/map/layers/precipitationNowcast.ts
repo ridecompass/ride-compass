@@ -19,7 +19,7 @@ export const PRECIPITATION_COLOR_STOPS: readonly { mmPerHour: number; color: str
 export const PRECIPITATION_PAINTED_FROM_MM = PRECIPITATION_COLOR_STOPS[0].mmPerHour;
 
 /** 降水強度の凡例（地図チップ）の見出し。塗らない弱い雨は行を持たないので、見出しで断る。 */
-export const PRECIPITATION_LEGEND_HEADING = `${PRECIPITATION_PAINTED_FROM_MM}mm/h未満は塗らない`;
+export const PRECIPITATION_LEGEND_HEADING = `${PRECIPITATION_PAINTED_FROM_MM}mm/h未満は表示しない`;
 
 /** 降水強度の凡例（地図チップ）。色の段1つにつき1行。 */
 export const PRECIPITATION_INTENSITY_LEVELS: readonly MapColorLegendBand[] = buildRangeLegendBands(

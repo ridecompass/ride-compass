@@ -1,4 +1,4 @@
-import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 
 import { openMapApp } from "./fixtures";
 
@@ -129,13 +129,6 @@ export async function dotOffsetFrom(page: Page, at: { latitude: number; longitud
   if (box === null || point === null) return Infinity;
   return Math.hypot(box.x + box.width / 2 - point.x, box.y + box.height / 2 - point.y);
 }
-
-/** ボタンの計算後の面の色と縁の影。 */
-export const buttonLook = (button: Locator) =>
-  button.evaluate((el) => {
-    const style = getComputedStyle(el);
-    return { background: style.backgroundColor, ring: style.boxShadow };
-  });
 
 /** 現在地の印の扇形の中心が、点の中心からどちらにあるか（画面の上が0・時計回りの度）。扇形が出ていなければnull。 */
 export const coneDirection = (page: Page) =>

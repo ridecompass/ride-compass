@@ -5,11 +5,10 @@ import { useId, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
-import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
 import { cn } from "@/lib/cn";
 import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import { leading, tone, typeRole } from "@/components/ui/Text/Text";
-import { elevation, line, shape } from "@/components/ui/surface";
+import { line } from "@/components/ui/surface";
 
 /** 行の右端の（i）（`toggle`）と、押すと行のすぐ下に開く`label`の説明（`text`）。説明が無ければどちらも出さない。
  * `indented`は、説明をチェックの幅だけ字下げして行の名前にそろえるか（チェックの無い行では偽）。 */
@@ -40,65 +39,48 @@ export function useRowDescription(label: string, description: string | undefined
   };
 }
 
-/** 行の右端の凡例を開く印。一覧の頭の印の凡例（`RowMarksNote`）も同じ印で書く。 */
-const PANEL_TOGGLE_MARK = "▶";
-
-/** 一覧の行に並ぶ凡例を開く印の意味を、一覧の頭に1行で読ませる（行の印は名前を持たず、`title`はスマホで出ない）。 */
-export function RowMarksNote() {
-  return (
-    <MarkLegend className="mb-1">
-      <MarkLegendItem>
-        {/* 行の▶と同じ丸い枠で書く（群の見出しの開け閉めの▶と見分ける）。 */}
-        <span
-          className={cn(
-            typeRole.caption,
-            "inline-flex size-4 items-center justify-center",
-            line.box,
-            shape.pill,
-            leading.none,
-          )}
-        >
-          {PANEL_TOGGLE_MARK}
-        </span>
-        凡例を開く
-      </MarkLegendItem>
-    </MarkLegend>
-  );
-}
-
-/** 行の右端の▶（`toggle`）と、押すと行のすぐ下に開く`label`の凡例（`region`）。中身が無ければどちらも出さない。 */
-export function useRowPanel(label: string, panel: ReactNode) {
+/** 行の右端の▾（`toggle`）と、押すと行のすぐ下に開く`label`の説明（`description`）と凡例（`panel`）の置き場（`region`）。
+ * どちらも無ければ▾を出さない。説明は凡例の上に置き、行の名前にそろえて字下げする。 */
+export function useRowDetails(label: string, description: string | undefined, panel: ReactNode) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  if (!panel) return { toggle: null, region: null };
+  if (!description && !panel) return { toggle: null, region: null };
   return {
     toggle: (
       <Button
-        variant="float"
-        size="icon"
-        shape="pill"
-        className={cn("group", open ? cn(line.accent, tone.base) : tone.neutral, elevation.none)}
+        variant="ghost"
+        size="iconSm"
+        className="group"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={`${label}の凡例`}
-        title="凡例"
+        aria-label={`${label}の説明と凡例`}
         onClick={() => setOpen((current) => !current)}
-        usage="凡例を行のすぐ下に開きます。チェックを外した段階は地図から隠れます。"
+        usage="この情報の説明と凡例を、行のすぐ下に開きます。凡例のチェックを外した段階は地図から隠れます。"
       >
         <span
           aria-hidden="true"
           className={cn(
             typeRole.caption,
-            "inline-block transition-transform duration-150 group-aria-expanded:rotate-90",
+            "inline-block transition-transform duration-150 group-aria-expanded:rotate-180",
             leading.none,
           )}
         >
-          {PANEL_TOGGLE_MARK}
+          ▾
         </span>
       </Button>
     ),
     region: open && (
-      <div id={id} role="region" aria-label={`${label}の内訳`} className={cn("mt-0.5 mb-1.5 ml-6 pl-2", line.start)}>
+      <div
+        id={id}
+        role="region"
+        aria-label={`${label}の説明と凡例`}
+        className={cn("mt-0.5 mb-1.5 ml-9 pl-2", line.start)}
+      >
+        {description && (
+          <p className={cn(typeRole.caption, "mb-1.5 whitespace-normal", tone.neutral)}>
+            <GuideText text={description} />
+          </p>
+        )}
         {panel}
       </div>
     ),
@@ -106,7 +88,7 @@ export function useRowPanel(label: string, panel: ReactNode) {
 }
 
 /** 凡例の1行と、行の右端の（i）から行のすぐ下に開く説明（`LegendEntry.description`）。浮きパネルにしないのは、凡例そのものが
- * ▶の浮きパネルの中にあり、重ねると外を押したときにどちらが閉じるかが読めなくなるため。（i）は行の中身（`children`）の外に
+ * 行の▾で開く置き場の中にあり、重ねると外を押したときにどちらが閉じるかが読めなくなるため。（i）は行の中身（`children`）の外に
  * 置く——チェックボックスの`label`の中に置くと、押したときに絞り込みまで切り替わる。 */
 export default function LegendRow({
   entry,

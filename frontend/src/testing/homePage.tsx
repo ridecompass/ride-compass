@@ -281,11 +281,10 @@ export async function showRoadSurface(user: User) {
   await user.keyboard("{Escape}");
 }
 
-/** 作るボタン（PC の見出しの「ルート生成」か、スマホの板の「ルートを作る」）を押し、出した要求を返す。条件を変えた後は名前に変えた印の文が続くので、頭で当てる。 */
+/** 作るボタン「ルート生成」（PC は見出し、スマホは板の下）を押し、出した要求を返す。条件を変えた後は名前に変えた印の文が続くので、頭で当てる。 */
 export async function generate(user: User) {
   const before = jobs.submitted.length;
-  const names = [translate("route.generate.name"), translate("route.createRoute.name")];
-  await user.click(screen.getByRole("button", { name: new RegExp(`^(${names.join("|")})`) }));
+  await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }));
   await waitFor(() => expect(jobs.submitted).toHaveLength(before + 1));
   return jobs.submitted[before].body as Record<string, unknown>;
 }

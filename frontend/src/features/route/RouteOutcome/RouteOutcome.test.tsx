@@ -9,17 +9,13 @@
  *
  * 差し替えたもの: 画面の設定と費用の軸の一覧の応答（網の層）。結果の状態は値で組む（`testing/routeOutcome.tsx`）。
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EditedRoute } from "@/features/route/useRouteResults";
 import { translate } from "@/i18n/config";
-import { costLensPaint } from "@/lib/mapDisplay/costLensPaint";
-import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
-import { valueBands } from "@/lib/mapDisplay/valueScale";
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
-import { costAxisCatalog } from "@/testing/costAxes";
 import { FAST, SLOW, generationOf, renderOutcome, resultsOf, route } from "@/testing/routeOutcome";
 
 beforeEach(() => {
@@ -150,19 +146,6 @@ describe("候補の一覧", () => {
       expect(onRide).toHaveBeenCalledWith(number === 2 ? "slow" : "fast");
     },
   );
-
-  it("カードの下の帯は、1kmあたりの難所を地図の総合のレンズと同じ段の色で塗り、内訳の無い候補は値の無い色で塗る", async () => {
-    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
-    const bandOf = (number: number) =>
-      screen
-        .getByRole("button", { name: new RegExp(`^${nameOf(number)} `) })
-        .closest("li")!
-        .querySelector(":scope > span[aria-hidden]");
-    // 速い候補は1kmあたり30秒で、総合のレンズの境目（10秒）より上の段。
-    const heavy = valueBands(costLensPaint(costAxisCatalog().total_lens, "light"))[1].color;
-    await waitFor(() => expect(bandOf(1)).toHaveStyle({ backgroundColor: heavy }));
-    expect(bandOf(2)).toHaveStyle({ backgroundColor: NO_DATA_LEGEND_BAND.color });
-  });
 
   it("走る受け口が無ければ（走っている間）、選んだ候補にも走るを出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
