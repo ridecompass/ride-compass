@@ -42,7 +42,7 @@ interface RouteFormProps extends Omit<PointListProps, "conditions"> {
   conditions: PointListProps["conditions"] &
     Pick<
       GenerationConditionsState,
-      "distanceInput" | "setDistanceInput" | "distanceTargeted" | "setDistanceTargeted" | "setLoop"
+      "distanceInput" | "setDistanceInput" | "distanceTargeted" | "setDistanceTargeted" | "switchShape"
     >;
   /** 保存した候補を、その役割の地点として置き、置いた地点を選ぶ（経由地は足す）。 */
   onPlaceFound: (role: PinRole, candidate: PlaceCandidate, waypointIndex: number | null) => void;
@@ -72,9 +72,14 @@ const DISTANCE_FRAMES: RulerFrame[] = Array.from({ length: Math.floor(MAX_DISTAN
 // 距離等は`features/route/useGenerationConditions.ts`の制御stateのため非表示中も値は失われないが、
 // 「基本」タブの地点の編集・場所の検索と、「保存」タブの名前の下書きはローカルstateで持つため、
 // タブ切替のたびにアンマウントすると失われる。
-function KeptTabContent({ value, children }: { value: string; children: React.ReactNode }) {
+function KeptTabContent({ value, label, children }: { value: string; label?: string; children: React.ReactNode }) {
   return (
-    <TabsContent value={value} forceMount className="data-[state=inactive]:hidden">
+    <TabsContent
+      value={value}
+      forceMount
+      className="data-[state=inactive]:hidden"
+      {...(label === undefined ? {} : { "aria-labelledby": undefined, "aria-label": label })}
+    >
       {children}
     </TabsContent>
   );
@@ -104,7 +109,8 @@ export default function RouteForm({
 
   return (
     <div>
-      <KeptTabContent value="generate">
+      {/* スマホの条件の顔はタブ列を出さないので、タブの名前を中身が自分で持つ。 */}
+      <KeptTabContent value="generate" label={mobile === undefined ? undefined : t("route.settingsTabs.generate")}>
         {mobile === undefined ? (
           <>
             {/* 上から「何を作るか（形と距離の縛り）」→「地点」の順に並べる。形と「距離を決める」を1行に、ルーラーと値を次の行に置く。外している間も
@@ -113,7 +119,7 @@ export default function RouteForm({
               <ToggleGroup
                 className="flex-none"
                 value={conditions.loop ? "loop" : "destination"}
-                onValueChange={(value) => value !== "" && conditions.setLoop(value === "loop")}
+                onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
                 aria-label={t("route.routeForm.shape")}
                 usage={t("route.routeForm.shapeUsage")}
               >
@@ -310,7 +316,7 @@ function MobileGenerateTab({ conditions, points, createRoute, running, onOpenDet
       <ToggleGroup
         className="w-full"
         value={loop ? "loop" : "destination"}
-        onValueChange={(value) => value !== "" && conditions.setLoop(value === "loop")}
+        onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
         aria-label={t("route.routeForm.shape")}
         usage={t("route.routeForm.shapeUsage")}
       >
