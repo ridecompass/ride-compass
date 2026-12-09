@@ -8,6 +8,7 @@ import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { SECOND_MS } from "@/lib/duration";
 import { useRouteFormSubmit } from "@/features/route/RouteForm/useRouteFormSubmit";
+import { targetsDistance } from "@/features/route/savedConditions";
 import {
   buildGenerateRequest,
   generationConditionsKey,
@@ -94,11 +95,11 @@ export function useRouteGeneration({
 
   // 目的地は周回の間を外した値（覚えている目的地は送らない）。
   const { costPreference, destination } = conditions;
-  const { loop, distanceTargeted, distance, waypoints, maxRoutes, roadAvoidance } = conditions.snapshot;
+  const { loop, distance, waypoints, maxRoutes, roadAvoidance } = conditions.snapshot;
   // いまの条件から生成の入力を組み立てる。`destinationOverride`はbackendが補正した目的地。
   const buildCurrentGenerationInput = (destinationOverride?: Coordinates): GenerationInput => ({
     origin,
-    distanceKm: distanceTargeted ? Number(distance) : null,
+    distanceKm: targetsDistance(conditions.snapshot) ? Number(distance) : null,
     maxRoutes: Number(maxRoutes),
     assumedSpeedKmh,
     startTime: departure.at,
@@ -183,12 +184,7 @@ export function useRouteGeneration({
     setGeneration({ status: "idle", notice: null });
   }, []);
 
-  const routeFormSubmit = useRouteFormSubmit({
-    loop,
-    distanceTargeted,
-    waypointCount: waypoints.length,
-    destinationSet: destination !== null,
-  });
+  const routeFormSubmit = useRouteFormSubmit({ loop, destinationSet: destination !== null });
 
   /** 検証して生成する。入力の誤りも押した結果として知らせる。出発地が仮の地点のままなら、誤りの窓を出さずに出発地を求める
    * （仮の地点から作ったルートは利用者のいる場所と関係が無く、直すのは窓ではなく出発地の行でする）。 */

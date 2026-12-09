@@ -96,14 +96,20 @@ describe("スマホの板", () => {
     expect(settingsBoard()).toBeInTheDocument();
   });
 
-  it("目的地へ切り替えると、目的地が決まるまで「ルートを作る」を押せず理由を添え、地図を押すと目的地が置かれ、探す欄から目的地の小窓を開ける", async () => {
+  it("周回は長さを決めるかの印を出さず、目的地へ切り替えると「全体の長さを決める」の印を出す。目的地が決まるまで「ルートを作る」を押せず理由を添え、地図を押すと目的地が置かれ、探す欄から目的地の小窓を開ける", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const createRoute = () =>
       within(settingsBoard()).getByRole("button", { name: translate("route.createRoute.name") });
+    const lengthCheck = (length: "route.routeForm.loopLength" | "route.routeForm.routeLength") =>
+      within(settingsBoard()).queryByRole("checkbox", {
+        name: translate("route.routeForm.targetLength", { length: translate(length) }),
+      });
     expect(createRoute()).toBeEnabled();
+    expect(lengthCheck("route.routeForm.loopLength")).toBeNull();
 
     await user.click(within(settingsBoard()).getByRole("radio", { name: "目的地" }));
+    expect(lengthCheck("route.routeForm.routeLength")).toBeInTheDocument();
     expect(createRoute()).toBeDisabled();
     expect(createRoute()).toHaveAttribute("aria-describedby");
     // 目的地へ切り替えたら、案内のとおり地図を押すと目的地が置かれる（出発地は動かない）。

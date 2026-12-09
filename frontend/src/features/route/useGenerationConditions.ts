@@ -9,7 +9,7 @@ import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 import { STANDARD_ROAD_AVOIDANCE } from "@/lib/roadAvoidance";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { costPreferenceForAxes } from "@/features/route/costPreference";
-import { type GenerationConditionsSnapshot } from "@/features/route/savedConditions";
+import { targetsDistance, type GenerationConditionsSnapshot } from "@/features/route/savedConditions";
 import type {
   Coordinates,
   CostPreference,
@@ -180,8 +180,8 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
     [found],
   );
 
-  // 距離の目標を決めるか。外すと距離を送らず、置いた地点へ良い道で向かう。
-  const [distanceTargeted, setDistanceTargeted] = useStoredState(
+  // 目的地へ向かうとき、距離の目標を決めるか。外すと距離を送らず、置いた地点へ良い道で向かう。周回の間は覚えておくだけで使わない。
+  const [chosenDistanceTargeted, setDistanceTargeted] = useStoredState(
     DISTANCE_TARGETED_STORAGE_KEY,
     t("route.generation.stored.distanceTargeted"),
     true,
@@ -223,7 +223,7 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
   const snapshot: GenerationConditionsSnapshot = useMemo(
     () => ({
       loop,
-      distanceTargeted,
+      distanceTargeted: chosenDistanceTargeted,
       distance: distanceInput,
       maxRoutes: maxRoutesInput,
       waypoints,
@@ -233,7 +233,7 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
     }),
     [
       loop,
-      distanceTargeted,
+      chosenDistanceTargeted,
       distanceInput,
       maxRoutesInput,
       waypoints,
@@ -271,7 +271,8 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
     loop,
     setLoop,
     switchShape,
-    distanceTargeted,
+    /** 距離の目標を送るか（周回の間はいつも送る）。 */
+    distanceTargeted: targetsDistance({ loop, distanceTargeted: chosenDistanceTargeted }),
     setDistanceTargeted,
     distanceInput,
     setDistanceInput,

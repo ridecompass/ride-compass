@@ -4,7 +4,7 @@
  *
  * ここで見ないもの:
  * - 結果の並べ方と知らせ方・候補0件の理由・失敗の文言・目的地の補正 → `useRouteGeneration.result.test.ts`
- * - 検証の文言の中身と、作るものが無いときの検証 → `RouteForm/useRouteFormSubmit.test.ts`
+ * - 検証の文言の中身と、目的地が無いときの検証 → `RouteForm/useRouteFormSubmit.test.ts`
  * - 条件の値の持ち方（保存・地点の置き方・倍率の送り方） → `useGenerationConditions.test.ts`
  * - 入力から要求の形を組む細部（どの項目を比べないか・選んでいない出発時刻・キーの並びに依らない比較） →
  *   `generationRequest.test.ts`
@@ -76,7 +76,7 @@ describe("送る要求", () => {
     });
   });
 
-  it("距離の目標を外すと距離を送らず、置いた地点は同じに送る", async () => {
+  it("目的地へ向かうとき距離の目標を外すと距離を送らず、置いた地点は同じに送る。周回は外したままでも距離を送る", async () => {
     const rendered = renderGeneration();
     act(() => rendered.result.current.conditions.setDistanceTargeted(false));
     placeDestination(rendered, A);
@@ -86,6 +86,12 @@ describe("送る要求", () => {
 
     expect(backend.sentRequest()).not.toHaveProperty("distance_km");
     expect(backend.sentRequest()).toMatchObject({ destination: A });
+
+    act(() => rendered.result.current.conditions.switchShape(true));
+    backend.respond([route("r2")]);
+    await submit(rendered);
+
+    expect(backend.sentRequest()).toHaveProperty("distance_km");
   });
 });
 
@@ -95,10 +101,10 @@ describe("入力の誤り", () => {
     backend.jobs.fail("リクエストに失敗しました");
     await submit(rendered);
 
-    act(() => rendered.result.current.conditions.setDistanceTargeted(false));
+    act(() => rendered.result.current.conditions.switchShape(false));
     await submit(rendered);
 
-    expect(rendered.result.current.generation.outcome?.message).toBe(translate("route.formSubmit.nothingToMake"));
+    expect(rendered.result.current.generation.outcome?.message).toBe(translate("route.formSubmit.noDestination"));
   });
 });
 

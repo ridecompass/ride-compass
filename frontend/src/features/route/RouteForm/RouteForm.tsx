@@ -113,8 +113,8 @@ export default function RouteForm({
       <KeptTabContent value="generate" label={mobile === undefined ? undefined : t("route.settingsTabs.generate")}>
         {mobile === undefined ? (
           <>
-            {/* 上から「何を作るか（形と距離の縛り）」→「地点」の順に並べる。形と「距離を決める」を1行に、ルーラーと値を次の行に置く。外している間も
-                ルーラーは出したまま薄くする（入れ直すと前の値に戻ることが見える）。 */}
+            {/* 上から「何を作るか（形と距離の縛り）」→「地点」の順に並べる。形と「距離を決める」（目的地へ向かうときだけ。周回はいつも
+                長さを決める）を1行に、ルーラーと値を次の行に置く。外している間もルーラーは出したまま薄くする（入れ直すと前の値に戻ることが見える）。 */}
             <div className="mb-1 flex flex-wrap items-center gap-1">
               <ToggleGroup
                 className="flex-none"
@@ -132,16 +132,18 @@ export default function RouteForm({
                   {ROUTE_SHAPE_NAMES.destination}
                 </ToggleGroupItem>
               </ToggleGroup>
-              <Toggle
-                variant="outline"
-                className="flex-none"
-                pressed={distanceTargeted}
-                onClick={() => setDistanceTargeted(!distanceTargeted)}
-                usage={t("route.routeForm.targetDistanceUsage")}
-              >
-                <RulerIcon />
-                {t("route.routeForm.targetDistance")}
-              </Toggle>
+              {!conditions.loop && (
+                <Toggle
+                  variant="outline"
+                  className="flex-none"
+                  pressed={distanceTargeted}
+                  onClick={() => setDistanceTargeted(!distanceTargeted)}
+                  usage={t("route.routeForm.targetDistanceUsage")}
+                >
+                  <RulerIcon />
+                  {t("route.routeForm.targetDistance")}
+                </Toggle>
+              )}
             </div>
             <div className="mb-2 flex items-center gap-1">
               <Ruler
@@ -248,21 +250,25 @@ function MobileGenerateTab({ conditions, points, createRoute, running, onOpenDet
   });
   const lengthName = t(loop ? "route.routeForm.loopLength" : "route.routeForm.routeLength");
 
-  // 見出しと値は寄せて1組に読ませる。
+  // 見出しと値は寄せて1組に読ませる。周回はいつも長さを決めるので印を出さず、目的地へ向かうときだけ決めるかを印で選ぶ。
   const length = (
     <div>
       <div className="flex items-center gap-3">
-        <label
-          className={cn(typeRole.body, "flex items-center gap-2")}
-          data-usage={t("route.routeForm.targetLengthUsage")}
-        >
-          <Checkbox
-            checked={distanceTargeted}
-            onCheckedChange={setDistanceTargeted}
-            aria-label={t("route.routeForm.targetLength", { length: lengthName })}
-          />
-          {lengthName}
-        </label>
+        {loop ? (
+          <span className={cn(typeRole.body, tone.muted)}>{lengthName}</span>
+        ) : (
+          <label
+            className={cn(typeRole.body, "flex items-center gap-2")}
+            data-usage={t("route.routeForm.targetLengthUsage")}
+          >
+            <Checkbox
+              checked={distanceTargeted}
+              onCheckedChange={setDistanceTargeted}
+              aria-label={t("route.routeForm.targetLength", { length: lengthName })}
+            />
+            {lengthName}
+          </label>
+        )}
         <span className={cn(typeRole.body, "tabular-nums", weight.bold, !distanceTargeted && `${tone.muted}`)}>
           {distanceTargeted
             ? t("route.routeForm.distanceValue", { distance: distanceInput })
@@ -310,7 +316,7 @@ function MobileGenerateTab({ conditions, points, createRoute, running, onOpenDet
     </div>
   );
 
-  // 余白は2段: まとまり（切り替え・長さか目的地・地点と入口の行）の間を広く、まとまりの中を狭くする。
+  // 余白は2段: まとまり（切り替え・長さか目的地と長さ・地点と入口の行）の間を広く、まとまりの中を狭くする。
   return (
     <div className="flex flex-col gap-4">
       <ToggleGroup
@@ -327,7 +333,14 @@ function MobileGenerateTab({ conditions, points, createRoute, running, onOpenDet
           {ROUTE_SHAPE_NAMES.destination}
         </ToggleGroupItem>
       </ToggleGroup>
-      {loop ? length : destinationSearch}
+      {loop ? (
+        length
+      ) : (
+        <div className="flex flex-col gap-4">
+          {destinationSearch}
+          {length}
+        </div>
+      )}
       {/* 地点の行と「詳しい条件」の行は中の段でだけ出す（板の高さは出した中身に合うので、小の段は形・長さ・出発・「ルートを作る」に収まる）。 */}
       <div className="flex flex-col gap-4 group-data-[level=small]/sheet:hidden">
         <RowList>
@@ -339,7 +352,6 @@ function MobileGenerateTab({ conditions, points, createRoute, running, onOpenDet
             usage={t("route.routeForm.detailsUsage")}
           />
         </RowList>
-        {!loop && length}
       </div>
       <div className={cn("sticky bottom-0 z-10 flex items-start gap-2 pt-1", surface.page)}>
         {!running && (

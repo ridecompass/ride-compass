@@ -185,7 +185,6 @@
       "savedUsage": "保存した地点と、名前を付けて保存した設定を並べ、呼び出します。"
     },
     "formSubmit": {
-      "nothingToMake": "「距離を決める」をオンにするか、経由地を置いてください。",
       "noDestination": "目的地を置いてください[出発地へ戻るなら「周回」を押してください]。"
     },
     "shape": {
@@ -311,7 +310,7 @@
       "distanceValue": "{distance}km",
       "noDistance": "指定なし",
       "distanceGuide": "ルート全体の距離の目標です。",
-      "distanceGuideOff": "・「距離を決める」を外すと、距離を決めません。{costWording}が小さい道で目的地へ向かいます[周回なら、経由地を回って出発地へ]。",
+      "distanceGuideOff": "・目的地へ向かうときは「距離を決める」を外せます。外すと距離を決めず、{costWording}が小さい道で目的地へ向かいます。周回はいつも距離を決めます。",
       "distanceGuideBusy": "・{km}kmより長い目標は、混み合っているときに作れないことがあります。",
       "savedKinds": "保存したもの",
       "savedPlaces": "地点",
@@ -418,7 +417,6 @@
       "nameDirty": "{name}（{dirty}）",
       "usage": "いまの条件でルートの候補を作ります。候補は板に並び、地図に線が出ます。",
       "blocked": {
-        "nothingToMake": "長さを決めるか、経由地を置くと押せます",
         "noDestination": "目的地を決めると押せます"
       }
     }
