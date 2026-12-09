@@ -85,7 +85,7 @@ describe("PointSearch 保存した地点", () => {
 
   it("地点の行の☆は、欄と履歴を出さずに保存した地点だけの小窓を開き、選んだ地点をその行に置いて閉じる", async () => {
     storeSavedPlaces([CAFE, HOME]);
-    const { onPlace } = renderForm({ waypoints: waypointsOf(1) });
+    const { onPlace } = renderForm({ waypoints: waypointsOf(1), selectedPoint: { role: "waypoint", index: 0 } });
 
     await userEvent.click(screen.getByRole("button", pickSaved(WAYPOINT_1)));
     const picker = screen.getByRole("dialog", pickSaved(WAYPOINT_1));
@@ -99,7 +99,7 @@ describe("PointSearch 保存した地点", () => {
 
   it("地点の行の☆から開いた小窓を閉じると、フォーカスは押した☆へ戻る", async () => {
     storeSavedPlaces([HOME]);
-    renderForm({ waypoints: waypointsOf(1) });
+    renderForm({ waypoints: waypointsOf(1), selectedPoint: { role: "waypoint", index: 0 } });
     const star = screen.getByRole("button", pickSaved(WAYPOINT_1));
     star.focus();
 
@@ -111,7 +111,7 @@ describe("PointSearch 保存した地点", () => {
   });
 
   it("保存した地点が無く、地点も置いていない行の☆は押せない", () => {
-    renderForm();
+    renderForm({ selectedPoint: { role: "destination" } });
 
     expect(screen.getByRole("button", pickSaved(DESTINATION))).toBeDisabled();
   });
@@ -120,6 +120,7 @@ describe("PointSearch 保存した地点", () => {
     renderForm({
       destination: FACILITY,
       foundAt: (point) => (point?.latitude === FACILITY.latitude ? FACILITY : null),
+      selectedPoint: { role: "destination" },
     });
     await screen.findByRole("button", { name: `${DESTINATION} ${FACILITY.name}` });
 
