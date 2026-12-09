@@ -83,9 +83,7 @@ export const buttonVariants = cva(
         start: "",
       },
     },
-    compoundVariants: [
-      { edge: "start", size: "sm", className: "-ml-1.5" },
-    ],
+    compoundVariants: [{ edge: "start", size: "sm", className: "-ml-1.5" }],
     defaultVariants: {
       variant: "secondary",
       size: "md",
