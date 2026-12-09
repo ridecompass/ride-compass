@@ -520,9 +520,10 @@ async def test_a_cancelled_job_stops_only_after_the_step_running_in_a_thread_end
 
     job = asyncio.create_task(run_step(step))
     await asyncio.to_thread(started.wait, 5)
-    job.cancel()
-    await asyncio.sleep(0.05)
-    assert not job.done()
+    for _ in range(2):  # 重ねて取り消されても待ち続ける
+        job.cancel()
+        await asyncio.sleep(0.05)
+        assert not job.done()
 
     release.set()
     with pytest.raises(asyncio.CancelledError):

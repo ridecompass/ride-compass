@@ -29,18 +29,16 @@ const POLL_INTERVAL_MS = 1500;
 // （docs/modules/frontend/route-settings-and-results.md「生成を待つ時間・投げる回数の根拠」）。
 const JOB_WAIT_SECONDS = routeGenerateConfig.job_wait_seconds;
 
-/** `ms`だけ待つ。やめたら（`signal`）待たずに戻る。 */
+/** `ms`だけ待つ。やめたら（`signal`）待たずに戻る（ブラウザには`signal`で止められる待ちの標準が無い）。 */
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener("abort", done, { once: true });
   });
 }
 

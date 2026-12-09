@@ -1,6 +1,7 @@
 """ルート生成の同時実行の枠と、枠を待つ待ち行列、受け付けた生成の取り消し。"""
 
 import asyncio
+import contextlib
 from collections.abc import Callable, Coroutine
 from typing import Any
 
@@ -48,7 +49,7 @@ class GenerationSlots:
 
 async def run_step[T](step: Callable[..., T], /, *args: Any, **kwargs: Any) -> T:
     """生成の重い計算の段を1つ、スレッドで走らせる（`asyncio.to_thread`と同じ）。ジョブが取り消されても段は最後まで走らせ、
-    終わってから取り消しを伝える。
+    終わってから取り消しを伝える（待つ間に重ねて取り消されても、待ち続ける）。段がそのあと投げた例外は、取り消しに代わるので捨てる。
 
     `asyncio.to_thread`のまま取り消すと、待つ側だけが止まってスレッドは計算を続け、ジョブは枠とメモリの取り置きを返して
     しまう。次のジョブがその枠で走り出すと、同時に走る計算が上限を超える。"""
@@ -56,5 +57,8 @@ async def run_step[T](step: Callable[..., T], /, *args: Any, **kwargs: Any) -> T
     try:
         return await asyncio.shield(running)
     except asyncio.CancelledError:
-        await asyncio.wait([running])
+        while not running.done():
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.wait([running])
+        running.exception()
         raise

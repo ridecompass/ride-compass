@@ -87,6 +87,7 @@ HTTPステータスが`message`に入るのは、応答に`detail`が無い（JS
 日本語の`Error`へ包み直し、ブラウザ由来の英語の文言（`Failed to fetch`）は
 `cause`とdebugLogにだけ残す——呼び出し元の多くが`error.message`をそのまま画面へ出すため、
 包むかどうかを呼び出し元に選ばせると、選び忘れた経路から英語が本文へ漏れる。
+呼び出し元が`signal`でやめた要求だけは失敗ではないので、記録も包み直しもせずに`AbortError`のまま投げる。
 
 ## データ取得の骨格（TanStack Query）
 

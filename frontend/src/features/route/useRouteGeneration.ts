@@ -174,8 +174,14 @@ export function useRouteGeneration({
     }
   }
 
-  /** 作っている生成をやめ、作る前の画面へ戻す（作っていなければ何もしない）。 */
-  const cancel = useCallback(() => runningAbort.current?.abort(), []);
+  /** 作っている生成をやめ、すぐ作る前の画面へ戻す（作っていなければ何もしない）。生成の投稿が返るのは待たない。 */
+  const cancel = useCallback(() => {
+    const abort = runningAbort.current;
+    if (abort === null) return;
+    runningAbort.current = null;
+    abort.abort();
+    setGeneration({ status: "idle", notice: null });
+  }, []);
 
   const routeFormSubmit = useRouteFormSubmit({
     loop,

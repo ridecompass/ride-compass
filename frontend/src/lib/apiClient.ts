@@ -92,6 +92,9 @@ export async function requestApi<R extends ApiResult>(
   const elapsedMs = () => Math.round(performance.now() - startedAt);
   const seen = { url: "", responded: false };
 
+  // 呼び出し側がやめた要求（`signal`）は失敗ではないので、記録も包み直しもせずに投げる。
+  const aborted = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
+
   function transportFailure(error: unknown): Error {
     // CORS・CSP・拡張機能による遮断の理由はfetchの仕様でJSへ渡らず、ブラウザのコンソールにだけ出る。
     const cause = typeof error === "object" && error !== null && "cause" in error ? error.cause : undefined;
@@ -118,7 +121,7 @@ export async function requestApi<R extends ApiResult>(
       seen.responded = true;
     },
     onError({ error }) {
-      return transportFailure(error);
+      if (!aborted(error)) return transportFailure(error);
     },
   };
 
@@ -128,7 +131,7 @@ export async function requestApi<R extends ApiResult>(
   } catch (error) {
     // 応答が届く前の失敗は`onError`が包み直してある。届いた後は、本文が読めた上での解析の失敗（SyntaxError）と、
     // 本文を読む途中の通信の切断がある（`onError`は本文の読み取りを見ない）。
-    if (!seen.responded) throw error;
+    if (!seen.responded || aborted(error)) throw error;
     if (!(error instanceof SyntaxError)) throw transportFailure(error);
     debugLog(category, "失敗 (不正なレスポンス)", { url: seen.url, durationMs: elapsedMs() }, "error");
     throw new Error(messages.parseFailure, { cause: error });
