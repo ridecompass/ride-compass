@@ -15,6 +15,7 @@ import {
   ELSEWHERE,
   HERE,
   type User,
+  chooseMore,
   clickMap,
   clickSegment,
   generate,
@@ -76,7 +77,7 @@ describe("区間の乗り換え", () => {
 
   /** 先頭の候補で編集を始める。 */
   async function startEditing(user: User) {
-    await user.click(await screen.findByRole("button", { name: translate("route.candidate.splice") }));
+    await chooseMore(user, translate("route.candidate.splice"));
     await waitFor(() => expect(mapOnScreen().sourceFeatures("route-splice-bands").length).toBeGreaterThan(0));
   }
 
@@ -84,7 +85,9 @@ describe("区間の乗り換え", () => {
     const { user } = renderHome();
     await generateTwo(user);
     await startEditing(user);
+    await user.click(screen.getByRole("button", { name: "その他" }));
     expect(screen.queryByRole("button", { name: translate("route.candidate.gpx") })).toBeNull();
+    await user.keyboard("{Escape}");
     expect(routeLinesOnMap()).toHaveLength(2);
     expect(routeLinesOnMap()).toEqual(expect.arrayContaining([BASE.geometry.coordinates, OTHER.geometry.coordinates]));
     clickMap(ELSEWHERE);
@@ -95,7 +98,7 @@ describe("区間の乗り換え", () => {
     await user.click(screen.getByRole("button", { name: translate("route.splice.cancel") }));
     expect(selectedSectionOnMap()).toEqual([]);
 
-    await user.click(screen.getByRole("button", { name: translate("route.candidate.splice") }));
+    await chooseMore(user, translate("route.candidate.splice"));
     jobs.respond([BASE, OTHER], DESTINATION_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(mapOnScreen().sourceFeatures("route-splice-bands")).toEqual([]));

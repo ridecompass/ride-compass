@@ -105,9 +105,9 @@ export default function RouteForm({
       <KeptTabContent value="generate">
         {mobile === undefined ? (
           <>
-            {/* 上から「何を作るか（形と距離の縛り）」→「地点」の順に並べる。形と距離は1行に詰め、ルーラーは行の残りを占める。外している間も
+            {/* 上から「何を作るか（形と距離の縛り）」→「地点」の順に並べる。形と「距離を決める」を1行に、ルーラーと値を次の行に置く。外している間も
                 ルーラーは出したまま薄くする（入れ直すと前の値に戻ることが見える）。 */}
-            <div className="mb-2 flex items-center gap-1">
+            <div className="mb-1 flex flex-wrap items-center gap-1">
               <ToggleGroup
                 className="flex-none"
                 value={conditions.loop ? "loop" : "destination"}
@@ -125,15 +125,17 @@ export default function RouteForm({
                 </ToggleGroupItem>
               </ToggleGroup>
               <Toggle
-                variant="icon"
+                variant="outline"
                 className="flex-none"
                 pressed={distanceTargeted}
                 onClick={() => setDistanceTargeted(!distanceTargeted)}
-                aria-label={t("route.routeForm.targetDistance")}
                 usage={t("route.routeForm.targetDistanceUsage")}
               >
                 <RulerIcon size={16} />
+                {t("route.routeForm.targetDistance")}
               </Toggle>
+            </div>
+            <div className="mb-2 flex items-center gap-1">
               <Ruler
                 frames={DISTANCE_FRAMES}
                 index={Number(distanceInput) / DISTANCE_STEP_KM - 1}

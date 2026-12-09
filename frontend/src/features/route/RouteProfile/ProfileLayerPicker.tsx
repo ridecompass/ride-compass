@@ -11,6 +11,8 @@ import { cn } from "@/lib/cn";
 interface ProfileLayerPickerProps {
   /** 一覧の見出し。ボタンの読み上げの名前も兼ねる。 */
   title: string;
+  /** ボタンに出す短い名前（`title`に含まれる言葉）。 */
+  label: string;
   /** ボタンの使い方の文。 */
   usage: string;
   /** 今図に出している数（ボタンの印）。 */
@@ -22,19 +24,13 @@ interface ProfileLayerPickerProps {
 }
 
 /** 道のりのグラフの右上の、図に出すものを選ぶ一覧（「表示」の重ねる情報と、「難所を色で見る」の積む難所）。ボタンに今出している数を出す。 */
-export default function ProfileLayerPicker({ title, usage, count, guide, children }: ProfileLayerPickerProps) {
+export default function ProfileLayerPicker({ title, label, usage, count, guide, children }: ProfileLayerPickerProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant="float"
-          size="icon"
-          shape="pill"
-          className="relative shadow-none"
-          aria-label={title}
-          usage={usage}
-        >
+        <Button variant="float" shape="pill" className="relative shadow-none" aria-label={title} usage={usage}>
           <ChooseItemsIcon size={16} />
+          {label}
           {count > 0 && (
             <span
               aria-hidden="true"

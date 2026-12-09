@@ -6,9 +6,6 @@ import { useCallback } from "react";
  * `group-data-[cramped=true]/fit:`（行に`group/fit`を付ける）で詰めた形を持つ。 */
 const CRAMPED_ATTRIBUTE = "data-cramped";
 
-/** はみ出す代わりに中で横へ流す子に付ける印。この子も、詰めない形で中身が収まらなければ行を詰める。 */
-export const FIT_SCROLL_ATTRIBUTE = "data-fit-scroll";
-
 /** 中を縮めて行に収まってしまう子に付ける印（中の帯を細らせる等）。縮めない本来の幅（`max-width`は守る）が親の中身の幅を
  * 越えれば、行を詰める。 */
 export const FIT_NATURAL_ATTRIBUTE = "data-fit-natural";
@@ -43,9 +40,7 @@ function naturallyOverflows(element: HTMLElement): boolean {
 function measure(row: HTMLElement): void {
   row.removeAttribute(CRAMPED_ATTRIBUTE);
   const cramped =
-    overflows(row) ||
-    [...row.querySelectorAll(`[${FIT_SCROLL_ATTRIBUTE}]`)].some(overflows) ||
-    [...row.querySelectorAll<HTMLElement>(`[${FIT_NATURAL_ATTRIBUTE}]`)].some(naturallyOverflows);
+    overflows(row) || [...row.querySelectorAll<HTMLElement>(`[${FIT_NATURAL_ATTRIBUTE}]`)].some(naturallyOverflows);
   if (cramped) row.setAttribute(CRAMPED_ATTRIBUTE, "true");
 }
 

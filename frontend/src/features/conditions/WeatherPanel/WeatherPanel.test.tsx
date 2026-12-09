@@ -55,11 +55,14 @@ afterEach(() => {
 });
 
 describe("WeatherPanel 取得の状態", () => {
-  it("観測値が無く失敗したら、取得できないことを文字の無い印で出し、理由は使い方の文に回す", () => {
+  it("観測値が無く失敗したら「未取得」の印を出し、押すと理由を出す", async () => {
+    vi.useRealTimers();
     renderPanel({ error: "混雑しています" });
-    const mark = screen.getByRole("img");
-    expect(mark).toHaveTextContent(/^$/);
-    expect(mark).toHaveAttribute("data-usage", expect.stringContaining("混雑しています"));
+    const mark = screen.getByRole("button");
+    expect(mark).toHaveTextContent(translate("conditions.warning.notFetchedMark"));
+    expect(mark.getAttribute("aria-label")).toContain(mark.textContent);
+    await userEvent.click(mark);
+    expect(await screen.findByText(/混雑しています/)).toBeInTheDocument();
   });
 
   it("観測値があれば、直近の失敗でも観測値を出す", () => {

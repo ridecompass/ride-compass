@@ -49,7 +49,7 @@ describe("ヘッダーとメニュー", () => {
     try {
       onBackend("GET", "/api/weather/amedas", () => Response.json({ detail: "失敗" }, { status: 502 }));
       renderHome();
-      const mark = () => screen.queryByRole("img", { name: "観測値を取得できません" });
+      const mark = () => screen.queryByRole("button", { name: /観測値を取得できていません/ });
       await waitFor(() => expect(mark()).not.toBeNull());
 
       const held = heldReplies();

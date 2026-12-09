@@ -20,7 +20,7 @@ test("モバイル: 観測値の取得に失敗してもヘッダーが幅に収
       ),
   });
 
-  await expect(page.getByRole("img", { name: "観測値を取得できません" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /観測値を取得できていません/ })).toBeVisible();
 
   const header = page.locator("header").first();
   const size = await header.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));

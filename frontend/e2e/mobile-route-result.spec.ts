@@ -67,9 +67,9 @@ test("モバイル: 道のりのグラフの切り替えは、結果では図の
   page,
 }) => {
   type Box = { x: number; y: number; width: number; height: number };
-  // 切り替えが図の右半分の幅に収まる（左の図の名前・値の目盛りに掛からない）。
+  // 切り替えが図の右に寄って図の幅に収まる（名前を持つので左端は図の真ん中を越えうる。帯の名前に掛からないことは別に見る）。
   const expectOnRightHalf = (tabs: Box, graph: Box) => {
-    expect(tabs.x).toBeGreaterThan(graph.x + graph.width / 2);
+    expect(tabs.x + tabs.width / 2).toBeGreaterThan(graph.x + graph.width / 2);
     expect(tabs.x + tabs.width).toBeLessThanOrEqual(graph.x + graph.width);
   };
   await openMobileApp(page);

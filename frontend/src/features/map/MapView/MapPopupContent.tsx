@@ -51,12 +51,12 @@ export default function MapPopupContent({
         {shape !== null && shape.length > 0 && (
           <Button
             variant="ghost"
-            size="icon"
             aria-label="地図をここへ寄せる"
             usage="地図を動かして、この小窓の道や地点を画面に収めます。道や地点を押して小窓を開いただけでは、地図は動きません。"
             onClick={() => onFocus(shape)}
           >
             <ShowSectionOnMapIcon size={18} />
+            ここへ寄せる
           </Button>
         )}
       </div>

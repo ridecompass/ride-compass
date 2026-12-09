@@ -44,9 +44,11 @@
       "lensTabUsage": "区間ごとの{quantity}を、要因の色で積んで道のりに沿って出します。",
       "lensGuideText": "チェックした種類だけを積み上げます。\n・高さは、区間ごとの{quantity}です。\n・上端は、このルートで最大の区間の値です[曲がる所の難所と、好む道・避ける道の増減は含みません]。\n・色ごとの面積は、その要因の難所の合計です。\n・横軸の右端は、最も長い候補の距離です。",
       "lensPicker": "グラフに積む要因",
+      "lensPickerLabel": "要因",
       "lensPickerUsage": "グラフに積む要因を選ぶ一覧を開きます。数字は今積んでいる数です。",
       "lensRowUsage": "チェックした要因の難所を、グラフに積みます。選んだ要因はこの端末に保存します。",
       "layerPicker": "グラフに出す情報",
+      "layerPickerLabel": "情報",
       "layerPickerUsage": "グラフに重ねる情報[標高・道の区分等]を選ぶ一覧を開きます。数字は今重ねている数です。",
       "layerRowUsage": "チェックした情報を、グラフに重ねて出します。",
       "legend": "{layer}の凡例",
@@ -97,16 +99,17 @@
       "clearUsage": "作った候補をすべて消します。地図に置いた地点は残ります。",
       "clearTitle": "候補をすべて消します",
       "clearConfirm": "消す",
-      "clearWarning": "消した候補は元に戻せません。地図に置いた地点は残ります。"
+      "clearWarning": "消した候補は元に戻せません。地図に置いた地点は残ります。",
+      "moreUsage": "候補すべてへのほかの操作を開きます。"
     },
     "candidate": {
       "ride": "このルートで走る",
       "rideUsage": "選んでいる候補で走行モードを始め、現在地を追って地図を動かし続けます。地図の右の走行モードのボタンでも始められます。",
-      "rideLabel": "走る",
       "splice": "ルートを合成",
       "spliceUsage": "選んでいる候補の一部の区間を、ほかの候補が通る道へ乗り換えて新しいルートを作ります。\n・押すと、乗り換えられる道が地図に破線で出ます。",
       "gpx": "GPX出力",
-      "gpxUsage": "選んでいる候補をGPXファイルで書き出します。\n・サイクルコンピューターやほかの地図アプリに読み込めます。\n・点の数は{maxPoints}点に収まるように間引きます。"
+      "gpxUsage": "選んでいる候補をGPXファイルで書き出します。\n・サイクルコンピューターやほかの地図アプリに読み込めます。\n・点の数は{maxPoints}点に収まるように間引きます。",
+      "moreUsage": "選んでいる候補と、候補すべてへのほかの操作を開きます。"
     },
     "editDiff": {
       "title": "元との違い",
@@ -146,6 +149,7 @@
     },
     "segment": {
       "showOnMap": "区間を地図で見る",
+      "showOnMapLabel": "地図で見る",
       "showOnMapUsage": "地図を、選んでいる区間へ寄せます。区間を選んだだけでは地図は動きません。",
       "outsideMap": "区間は地図の外です",
       "header": "区間の小窓の上の帯",
@@ -162,6 +166,7 @@
       "name": "{title} {name}",
       "waypoint": "経由地",
       "placeOnMap": "{title}を地図で置く",
+      "placeOnMapLabel": "地図で置く",
       "placeOnMapUsage": "{title}を選びます。{howTo}",
       "noSaved": "保存した地点がありません。地点を置くと、ここから保存できます。",
       "chooseSavedUsage": "保存した地点の一覧を開きます。選ぶと{result}。{placed, select, true {一覧の上の☆で、いま置いている地点を保存できます。} other {}}"
@@ -212,10 +217,12 @@
       "howToSave": "{noun}の保存の仕方",
       "removeUsage": "{confirm, select, true {この項目をこの端末から消します。消す前に、確かめる窓を開きます。} other {この項目をこの端末から消します。}}",
       "remove": "「{name}」を消す",
+      "removeLabel": "消す",
       "removeTitle": "「{name}」を消します",
       "removeConfirm": "消す",
       "irreversible": "消した{noun}は元に戻せません。",
-      "recall": "「{name}」を呼び出す"
+      "recall": "「{name}」を呼び出す",
+      "recallLabel": "呼び出す"
     },
     "savedConditions": {
       "storedName": "保存した条件",
@@ -260,6 +267,7 @@
       "historyName": "検索の履歴",
       "find": "{title}を探す",
       "findSaved": "{title}を保存した地点から選ぶ",
+      "findSavedLabel": "保存した地点",
       "close": "検索を閉じる",
       "closeUsage": "地点の検索を閉じます。",
       "input": "{title}を住所・施設で探す",
@@ -271,13 +279,16 @@
       "onMap": "地図で置く",
       "onMapUsage": "小窓を閉じます。{placeOnMap}",
       "save": "「{name}」を保存",
+      "saveLabel": "保存",
       "savePlacedUsage": "いま{title}に置いている地点を、この端末に保存します（塗った☆は保存済みで、押すと保存をやめます）。保存した地点は、地点の行の☆と地点の検索から選べます。",
       "savedUsage": "保存した地点です。選ぶと{result}。",
       "unsave": "「{name}」の保存をやめる",
+      "unsaveLabel": "保存をやめる",
       "unsaveUsage": "この地点の保存をやめます。",
       "noSaved": "保存した地点はありません。",
       "historyUsage": "前に検索で選んだ地点です。選ぶと{result}。",
       "forgetHistory": "「{name}」を履歴から消す",
+      "forgetHistoryLabel": "消す",
       "forgetHistoryUsage": "この地点を検索の履歴から消します。",
       "minLength": "{min}文字以上入れると、候補が出ます。",
       "searching": "探しています…",
@@ -393,8 +404,7 @@
       "chooseCountUsage": "一度に作る候補の数を選びます。選ぶと小窓を閉じます。",
       "name": "ルート生成",
       "nameDirty": "ルート生成（{dirty}）",
-      "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・難所の要因・{road}でルートの候補を作ります。候補は「ルート結果」に並び、地図に線が出ます。",
-      "short": "生成"
+      "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・難所の要因・{road}でルートの候補を作ります。候補は「ルート結果」に並び、地図に線が出ます。"
     },
     "createRoute": {
       "name": "ルートを作る",
@@ -566,7 +576,8 @@
     },
     "warning": {
       "notFetched": "{labels}を取得できていません",
-      "notFetchedLabel": "{labels}を取得できていません。押すと詳細を表示",
+      "notFetchedLabel": "{mark}: {labels}を取得できていません。押すと詳細を表示",
+      "notFetchedMark": "未取得",
       "notFetchedUsage": "取得できていない情報と、その影響で画面に出ないものを開きます。そこから取得し直せます。",
       "retry": "再試行",
       "retryUsage": "この情報を取得し直します。",
@@ -588,7 +599,8 @@
       }
     },
     "weather": {
-      "failedLabel": "観測値を取得できません",
+      "failedLabel": "{mark}: 観測値を取得できていません。押すと詳細を表示",
+      "failedMarkUsage": "観測値を取得できていない理由を開きます。",
       "failedUsage": "現在地の観測値を取得できていません[{error}]。取得は自動で続けており、取得できればここに表示します。",
       "stat": "{term}: ",
       "temperature": "気温",

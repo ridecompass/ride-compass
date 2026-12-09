@@ -37,8 +37,9 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
     >
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <h3 className={cn(textVariants({ variant: "heading" }), "font-semibold whitespace-nowrap")}>{t("title")}</h3>
-        <Button size="panelIcon" aria-label={t("showOrigin")} onClick={onShowOrigin} usage={t("showOriginUsage")}>
+        <Button onClick={onShowOrigin} usage={t("showOriginUsage")}>
           <ShowOriginIcon />
+          {t("showOrigin")}
         </Button>
       </div>
       <p className={cn(textVariants({ variant: "hint" }), "m-0")}>

@@ -61,13 +61,13 @@ export default function SavedList<T extends { name: string }>({
               <Button
                 usage={t("removeUsage", { confirm: String(confirmRemove) })}
                 variant="ghost"
-                size="panelIcon"
                 aria-label={t("remove", { name: item.name })}
                 aria-haspopup={confirmRemove ? "dialog" : undefined}
                 aria-expanded={confirmRemove ? removing?.name === item.name : undefined}
                 onClick={() => (confirmRemove ? setRemoving(item) : onRemove(item))}
               >
                 <DeleteSavedIcon size={18} />
+                {t("removeLabel")}
               </Button>
             </li>
           ))}

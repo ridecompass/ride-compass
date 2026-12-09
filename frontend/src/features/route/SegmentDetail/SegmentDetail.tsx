@@ -47,13 +47,13 @@ export function SectionOnMapButton({ onMap }: { onMap: SectionOnMap }) {
   return (
     <Button
       variant={onMap.outside ? "primary" : "ghost"}
-      size="icon"
       aria-label={t("showOnMap")}
       aria-description={onMap.outside ? t("outsideMap") : undefined}
       usage={t("showOnMapUsage")}
       onClick={onMap.onShow}
     >
       <ShowSectionOnMapIcon size={18} />
+      {t("showOnMapLabel")}
     </Button>
   );
 }

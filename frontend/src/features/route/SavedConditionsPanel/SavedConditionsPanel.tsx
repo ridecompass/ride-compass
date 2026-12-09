@@ -87,14 +87,13 @@ export function SaveConditionsButton({
   return (
     <>
       <Button
-        size="panelIcon"
-        aria-label={t("save")}
         aria-haspopup="dialog"
         aria-expanded={saving}
         usage={t("saveUsage", { road: MAP_OVERLAY_GROUP_LABELS.road })}
         onClick={() => setSaving(true)}
       >
         <SaveConditionsIcon size={18} />
+        {t("save")}
       </Button>
       <DialogRoot open={saving} onOpenChange={setSaving}>
         <DialogContent title={t("save")}>
@@ -183,7 +182,6 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
         renderMain={(entry) => <span className="min-w-0 flex-auto truncate font-semibold">{entry.name}</span>}
         renderActions={(entry) => (
           <Button
-            size="panelIcon"
             aria-label={t("savedList.recall", { name: entry.name })}
             aria-haspopup="dialog"
             aria-expanded={recalling?.name === entry.name}
@@ -191,6 +189,7 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
             onClick={() => setRecalling(entry)}
           >
             <RecallSavedIcon size={18} />
+            {t("savedList.recallLabel")}
           </Button>
         )}
         onRemove={(entry) => onRemove(entry.name)}

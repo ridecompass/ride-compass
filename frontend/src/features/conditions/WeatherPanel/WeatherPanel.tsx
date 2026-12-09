@@ -51,22 +51,38 @@ function Divider() {
 
 export default function WeatherPanel({ amedas, error, today, todayError, mapBearingDeg }: WeatherPanelProps) {
   const t = useTranslations("conditions.weather");
+  const tAll = useTranslations();
   // 手元に観測値があるなら、直近の取り直しが失敗していてもそちらを出す（失敗の文言で
   // 値を置き換えない）。取得は一定間隔で続くため、回復すれば表示も戻る。
   if (!amedas) {
     // 値も失敗もまだ無い間（最初の読み込み中）は、何も出さずに値を待つ（上部の帯には値とアイコンだけを置く）。
-    // 失敗は「無い」と断定せず取得できなかったことだけを印で出し、原因の詳細は使い方の文へ回す。
-    if (error)
+    // 失敗は「無い」と断定せず取得できなかったことだけを短い文字の印で出し、原因の詳細はタップで開く（警報の「未取得」の印と同じ形）。
+    if (error) {
+      const mark = tAll("conditions.warning.notFetchedMark");
       return (
-        <span
-          role="img"
-          aria-label={t("failedLabel")}
-          data-usage={t("failedUsage", { error })}
-          className="inline-flex size-7 items-center justify-center text-[var(--color-danger-text)]"
-        >
-          <NotFetchedIcon size={18} />
-        </span>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              className="text-[var(--color-danger-text)]"
+              aria-label={t("failedLabel", { mark })}
+              usage={t("failedMarkUsage")}
+            >
+              <NotFetchedIcon size={18} />
+              {mark}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            layer="header"
+            className="w-72 max-w-[calc(100vw-2*var(--space-3))]"
+            side="bottom"
+            align="start"
+          >
+            <p className={typeRole.body}>{t("failedUsage", { error })}</p>
+          </PopoverContent>
+        </Popover>
       );
+    }
     return null;
   }
 

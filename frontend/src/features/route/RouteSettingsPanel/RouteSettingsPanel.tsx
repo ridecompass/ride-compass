@@ -76,11 +76,10 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           <Button
             usage={t("route.settings.retryUsage", { label: COST_AXIS_CATALOG_LABEL })}
             variant="warning"
-            size="panelIcon"
-            aria-label={t("common.retry")}
             onClick={retryCostAxisCatalogFetch}
           >
             <RetryIcon />
+            {t("common.retry")}
           </Button>
         </p>
       )}

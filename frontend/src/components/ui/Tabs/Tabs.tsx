@@ -3,7 +3,6 @@
 import * as RadixTabs from "@radix-ui/react-tabs";
 import { cva, type VariantProps } from "class-variance-authority";
 import { createContext, forwardRef, useContext } from "react";
-import { FIT_SCROLL_ATTRIBUTE } from "@/hooks/useCramped";
 import { cn } from "@/lib/cn";
 import { typeRole } from "@/components/ui/Text/Text";
 
@@ -51,7 +50,7 @@ const triggerVariants = cva(
         cards:
           "w-[5.25rem] flex-none flex-col items-stretch overflow-hidden rounded-sm border border-[var(--color-border)] px-1.5 pt-1 text-left tabular-nums data-[state=active]:border-transparent data-[state=active]:bg-[var(--color-accent-bg)] data-[state=active]:shadow-[inset_0_0_0_2px_var(--color-accent-strong)]",
         segmented:
-          "flex-none rounded-sm px-2 data-[state=active]:bg-[var(--color-accent-bg)] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,0.18)] group-data-[cramped=true]/fit:px-0.5",
+          "flex-none rounded-sm px-2 data-[state=active]:bg-[var(--color-accent-bg)] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,0.18)]",
         // 1つを選ぶ切り替え（`ToggleGroup`の`segmented`）と同じく、選んだ方を地の色で示す。
         overlay: cn(
           typeRole.hint,
@@ -76,12 +75,7 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(function TabsL
   const v = variant ?? "underline";
   return (
     <VariantContext.Provider value={v}>
-      <RadixTabs.List
-        ref={ref}
-        className={cn(listVariants({ variant: v }), className)}
-        {...(v === "segmented" ? { [FIT_SCROLL_ATTRIBUTE]: "" } : {})}
-        {...props}
-      />
+      <RadixTabs.List ref={ref} className={cn(listVariants({ variant: v }), className)} {...props} />
     </VariantContext.Provider>
   );
 });

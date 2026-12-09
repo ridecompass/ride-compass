@@ -23,7 +23,7 @@ import {
   HERE,
   LOOP_CONDITIONS,
   clickMap,
-  confirmClear,
+  clearAll,
   generate,
   marksAt,
   renderHome,
@@ -83,8 +83,7 @@ describe("スマホの板", () => {
 
     await user.click(within(outcomeBoard()).getByRole("button", { name: "条件を変える" }));
     await user.click(within(settingsBoard()).getByRole("button", { name: "‹ 候補へ戻る" }));
-    await user.click(within(outcomeBoard()).getByRole("button", { name: translate("route.outcome.clear") }));
-    await confirmClear(user);
+    await clearAll(user, outcomeBoard());
     expect(within(settingsBoard()).queryByRole("button", { name: "‹ 候補へ戻る" })).toBeNull();
 
     act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());

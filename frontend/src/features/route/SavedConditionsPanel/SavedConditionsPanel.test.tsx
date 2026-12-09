@@ -175,11 +175,13 @@ describe("保存", () => {
 });
 
 describe("保存した設定", () => {
-  it("行は名前だけを出し、条件・出発地・倍率・除外は呼び出しの窓で読める", async () => {
+  it("行は名前と操作だけを出し、条件・出発地・倍率・除外は呼び出しの窓で読める", async () => {
     renderPanel([LOOP, TRIP]);
 
     const trip = screen.getAllByRole("listitem")[1];
-    expect(trip.textContent).toBe("週末");
+    expect(trip.textContent).toBe(
+      `週末${translate("route.savedList.recallLabel")}${translate("route.savedList.removeLabel")}`,
+    );
 
     await userEvent.click(screen.getByRole("button", recallButton("週末")));
 

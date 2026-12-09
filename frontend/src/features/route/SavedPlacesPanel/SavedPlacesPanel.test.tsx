@@ -59,9 +59,10 @@ describe("SavedPlacesPanel", () => {
   it("保存した地点を名前と辺りで並べ、無ければ無いと出して保存の仕方を(i)に置く", () => {
     const props = { waypointsFull: false, loop: false, onRecall: () => {}, onRemove: () => {} };
     const { rerender } = render(<SavedPlacesPanel places={[CAFE, HOME]} {...props} />);
+    const actions = `${translate("route.savedList.recallLabel")}${translate("route.savedList.removeLabel")}`;
     expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
-      `${CAFE.name}${CAFE.area}`,
-      HOME.name,
+      `${CAFE.name}${CAFE.area}${actions}`,
+      `${HOME.name}${actions}`,
     ]);
 
     rerender(<SavedPlacesPanel places={[]} {...props} />);

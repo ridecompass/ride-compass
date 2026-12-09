@@ -100,11 +100,10 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
           <Button
             usage="取得できなかったこの道の値を、もう一度取得します。"
             variant="ghost"
-            size="panelIcon"
-            aria-label="再試行"
             onClick={() => void inspector.refetch()}
           >
             <RetryIcon />
+            再試行
           </Button>
         </p>
       )}

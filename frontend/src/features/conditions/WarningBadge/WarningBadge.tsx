@@ -53,7 +53,7 @@ function highestLevelItem(items: readonly WarningBadgeItem[]): WarningBadgeItem 
   );
 }
 
-// 最も警戒度が高い段階の色のアイコン1つを常時出し、呼び名と件数は名前に、全件はタップで開く詳細に出す
+// 最も警戒度が高い段階の呼び名と件数を、その段階の色のアイコンを添えて常時出し、全件はタップで開く詳細に出す
 // （警報の存在に気づけないことを避けつつ、ヘッダーの幅に収める）。
 export default function WarningBadgeList({ items, failures }: WarningBadgeListProps) {
   return (
@@ -65,7 +65,7 @@ export default function WarningBadgeList({ items, failures }: WarningBadgeListPr
 }
 
 // 取得に失敗している間だけ出す印。バッジが0件のときに「警告なし」と読ませず、取れていないデータを当てにした
-// 画面（地図・生成）を正常と読ませないためのもので、成功している間は何も出さない。常時は小さな印だけにし、
+// 画面（地図・生成）を正常と読ませないためのもので、成功している間は何も出さない。常時は短い文字の印だけにし、
 // 何が取れていないか・何が起きているか・再試行はタップで開く。
 function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure[] }) {
   const t = useTranslations();
@@ -75,11 +75,11 @@ function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          size="icon"
-          aria-label={t("conditions.warning.notFetchedLabel", { labels })}
+          aria-label={t("conditions.warning.notFetchedLabel", { mark: t("conditions.warning.notFetchedMark"), labels })}
           usage={t("conditions.warning.notFetchedUsage")}
         >
           <NotFetchedIcon size={18} />
+          {t("conditions.warning.notFetchedMark")}
         </Button>
       </PopoverTrigger>
       <PopoverContent {...DETAIL_PANEL_PROPS}>
@@ -96,13 +96,12 @@ function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure
               {failure.onRetry && (
                 <Button
                   variant="warning"
-                  size="panelIcon"
                   className="mt-0.5"
-                  aria-label={t("conditions.warning.retry")}
                   onClick={failure.onRetry}
                   usage={t("conditions.warning.retryUsage")}
                 >
                   <RetryIcon />
+                  {t("conditions.warning.retry")}
                 </Button>
               )}
             </li>
@@ -121,14 +120,12 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          style={{ color: top.color }}
-          aria-label={t("summaryLabel", { summary: summaryLabel })}
-          usage={t("summaryUsage")}
-        >
-          <WarningTriangleIcon size={18} />
+        <Button variant="ghost" aria-label={t("summaryLabel", { summary: summaryLabel })} usage={t("summaryUsage")}>
+          {/* 段階の色はアイコンだけに付ける（明るい段階の色の文字は地の上で読めない）。 */}
+          <span className="inline-flex" style={{ color: top.color }}>
+            <WarningTriangleIcon size={18} />
+          </span>
+          {summaryLabel}
         </Button>
       </PopoverTrigger>
       <PopoverContent {...DETAIL_PANEL_PROPS}>

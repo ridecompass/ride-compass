@@ -219,24 +219,22 @@ export default function MapOverlayControls({
           <TabsContent value="layers">
             <RowMarksNote />
             {groups}
-            <div className="mt-1.5 flex justify-end gap-1 border-t border-[var(--color-border)] pt-1.5">
+            <div className="mt-1.5 flex flex-wrap justify-end gap-1 border-t border-[var(--color-border)] pt-1.5">
               <Button
-                size="panelIcon"
-                aria-label="表示中の情報をすべて非表示"
                 onClick={onHideAllLayers}
                 disabled={shownCount === 0}
                 usage="この一覧でONにした情報を、まとめてOFFにします。"
               >
                 <ClearAllLayersIcon />
+                表示中の情報をすべて非表示
               </Button>
               <Button
-                size="panelIcon"
-                aria-label="絞り込みをすべて解除"
                 onClick={onShowAllLegendRows}
                 disabled={!anyLegendHidden}
                 usage="この一覧の凡例のチェックを外して隠した段階を、まとめて地図に戻します。"
               >
                 <ClearAllFiltersIcon />
+                絞り込みをすべて解除
               </Button>
             </div>
           </TabsContent>
