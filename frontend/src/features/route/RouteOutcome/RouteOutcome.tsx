@@ -157,9 +157,9 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                   ref={selected ? selectedCardRef : undefined}
                   selected={selected}
                   usage={tabUsage}
-                  // 選び直し、選んでいたカードでも押したらそのルートの全体へ収める。
+                  // 選び直し（まだ選んでいない先頭のカードも選ぶ）、選んでいたカードでも押したらそのルートの全体へ収める。
                   onClick={() => {
-                    if (!selected) results.selectRoute(route.id);
+                    if (route.id !== selectedRouteId) results.selectRoute(route.id);
                     results.focusRoute();
                   }}
                   // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。

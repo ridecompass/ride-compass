@@ -97,11 +97,9 @@ export function formatPenalty(seconds: number): string {
 }
 
 /** 候補のカードの「難所の負担 ○」の○。所要時間に足したものとして読むので、正の値に「+」を付けず、好む道で下げた負だけ「−」を付けて
- * 「11分ぶん」「−3分ぶん」と書く。0は「0分」、1分に丸まらない負担は「1分未満」。 */
+ * 「11分ぶん」「−3分ぶん」と書く。0は「0分」、1分に丸まらない負担は「1分未満」「−1分未満」。 */
 export function formatBurden(seconds: number): string {
   if (seconds === 0) return formatMinutes(0);
-  if (!reachesMinute(seconds)) return formatDurationShort(Math.abs(seconds));
-  return translate("route.outcome.burdenAmount", {
-    minutes: `${seconds < 0 ? signMark(seconds) : ""}${formatDurationShort(Math.abs(seconds))}`,
-  });
+  const amount = `${seconds < 0 ? signMark(seconds) : ""}${formatDurationShort(Math.abs(seconds))}`;
+  return reachesMinute(seconds) ? translate("route.outcome.burdenAmount", { minutes: amount }) : amount;
 }

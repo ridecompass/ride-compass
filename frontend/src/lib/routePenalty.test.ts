@@ -27,13 +27,14 @@ describe("penaltyRows", () => {
   });
 
   it("好む道で下げた分が上乗せを上回った難所は「−」で書く", () => {
-    expect([formatPenalty(-180), formatBurden(-180), formatBurden(660), formatBurden(20), formatBurden(0)]).toEqual([
-      "−3分",
-      "−3分ぶん",
-      "11分ぶん",
-      "1分未満",
-      "0分",
-    ]);
+    expect([
+      formatPenalty(-180),
+      formatBurden(-180),
+      formatBurden(660),
+      formatBurden(20),
+      formatBurden(-20),
+      formatBurden(0),
+    ]).toEqual(["−3分", "−3分ぶん", "11分ぶん", "1分未満", "−1分未満", "0分"]);
   });
 });
 
