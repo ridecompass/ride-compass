@@ -1,22 +1,13 @@
 "use client";
 
 import { type RefObject, useMemo, useRef } from "react";
-import { createPortal } from "react-dom";
 
 import { PopoverAnchor } from "@/components/ui/Popover/Popover";
-import { useVisualViewport } from "@/hooks/useVisualViewport";
 
 const SELECTED_ROW_BUTTON = 'button[aria-pressed="true"]';
 
-/** 地点の小窓の目印。`aboveKeyboard`の間は見えている範囲の下端（キーボードのすぐ上）の線を、ほかは選んでいる行を目印にする。 */
-export function PointPopoverAnchor({
-  listRef,
-  aboveKeyboard,
-}: {
-  listRef: RefObject<HTMLOListElement | null>;
-  aboveKeyboard: boolean;
-}) {
-  const visible = useVisualViewport(aboveKeyboard);
+/** 地点の小窓の目印（選んでいる行）。 */
+export function PointPopoverAnchor({ listRef }: { listRef: RefObject<HTMLOListElement | null> }) {
   // 行を目印の部品で包むと、選び直すたびに行が作り直されて押したボタンのフォーカスが外れるので、位置だけを指す。
   const selectedRow = useMemo(
     () => ({
@@ -28,17 +19,7 @@ export function PointPopoverAnchor({
     [listRef],
   );
 
-  if (!aboveKeyboard) return <PopoverAnchor virtualRef={selectedRow} />;
-  return createPortal(
-    <PopoverAnchor asChild>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-2 bottom-0 h-0"
-        style={visible === null ? undefined : { top: visible.top + visible.height, bottom: "auto" }}
-      />
-    </PopoverAnchor>,
-    document.body,
-  );
+  return <PopoverAnchor virtualRef={selectedRow} />;
 }
 
 /**

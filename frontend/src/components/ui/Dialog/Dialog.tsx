@@ -1,9 +1,12 @@
 "use client";
 
 import * as RadixDialog from "@radix-ui/react-dialog";
+import type { ComponentProps } from "react";
+
 import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { textVariants } from "@/components/ui/Text/Text";
+import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { cn } from "@/lib/cn";
 
 // ドラッグしない単純なモーダル。titleを必須にして、アクセシブルな名前を型で強いる。
@@ -43,6 +46,31 @@ export function DialogContent({ title, children, className }: DialogContentProps
             ✕
           </Button>
         </RadixDialog.Close>
+      </RadixDialog.Content>
+    </RadixDialog.Portal>
+  );
+}
+
+type ScreenDialogContentProps = Omit<ComponentProps<typeof RadixDialog.Content>, "title"> & {
+  /** 読み上げの名前（見出しは画面に出さず、中身の頭の行が何の画面かを示す）。 */
+  title: string;
+};
+
+/**
+ * 画面いっぱいの窓。いま見えている範囲に合わせて置き（キーボードが出ると、その上までに縮む）、中は呼ぶ側が並べる。
+ */
+export function ScreenDialogContent({ title, children, className, style, ...props }: ScreenDialogContentProps) {
+  const visible = useVisualViewport(true);
+  return (
+    <RadixDialog.Portal>
+      <RadixDialog.Content
+        aria-describedby={undefined}
+        {...props}
+        className={cn("fixed inset-0 z-(--z-floating-panel) flex flex-col", "bg-surface text-foreground", className)}
+        style={visible === null ? style : { ...style, top: visible.top, bottom: "auto", height: visible.height }}
+      >
+        <RadixDialog.Title className="sr-only">{title}</RadixDialog.Title>
+        {children}
       </RadixDialog.Content>
     </RadixDialog.Portal>
   );

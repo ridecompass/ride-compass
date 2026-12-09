@@ -79,15 +79,17 @@ interface KnownPlacesProps {
     usage: string;
     onForget: (place: PlaceCandidate) => void;
   };
+  /** 一覧（行の並び）に足す並べ方（行の内の余白を外へ出し、印を見出しの左端にそろえる等）。 */
+  listClassName?: string;
 }
 
 /** 前に知った地点（保存した地点・検索の履歴）の見出しと一覧。行を押すと選び、右のごみ箱で消す。空なら見出しも出さない。 */
-export default function KnownPlaces({ label, icon, places, usage, onChoose, forget }: KnownPlacesProps) {
+export default function KnownPlaces({ label, icon, places, usage, onChoose, forget, listClassName }: KnownPlacesProps) {
   if (places.length === 0) return null;
   return (
-    <>
+    <div className="flex flex-col gap-1">
       <p className={cn(textVariants({ variant: "note" }), "px-1")}>{label}</p>
-      <ul aria-label={label} className="flex flex-col gap-0.5">
+      <ul aria-label={label} className={cn("flex flex-col gap-0.5", listClassName)}>
         {places.map((place) => (
           <PlaceRow
             key={`${place.latitude},${place.longitude}`}
@@ -104,6 +106,6 @@ export default function KnownPlaces({ label, icon, places, usage, onChoose, forg
           />
         ))}
       </ul>
-    </>
+    </div>
   );
 }
