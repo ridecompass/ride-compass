@@ -1,12 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
-import { Dot } from "@/components/ui/Dot/Dot";
 import { Spinner } from "@/components/ui/Spinner/Spinner";
-import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route/useRouteGeneration";
+import type { useRouteGeneration } from "@/features/route/useRouteGeneration";
 import { cn } from "@/lib/cn";
 
 import { CancelGenerationButton } from "./GenerateRouteActions";
@@ -17,37 +16,36 @@ interface CreateRouteButtonProps {
   option?: (variant: "primary" | "secondary") => ReactNode;
   generation: Pick<
     ReturnType<typeof useRouteGeneration>,
-    "blocked" | "conditionsDirty" | "running" | "progressLabel" | "submit" | "cancel"
+    "blocked" | "changes" | "running" | "progressLabel" | "submit" | "cancel"
   >;
 }
 
 /**
  * スマホの条件の板の主役「ルート生成」。今の条件で作れない間は押せなくし、つないだ距離ごと塗りの無い形にする（片方だけ薄い青だと
- * 1つのボタンに見えない。距離は押せないときも選べる）。理由は書かない（見れば分かる）。
- * 作っている間は、文字を進み方に替え、隣に「やめる」を出す。
+ * 1つのボタンに見えない。距離は押せないときも選べる）。作れない理由は書かない（見れば分かる）。
+ * 候補を出している間は「作り直す」になり、作ったときから条件を変えるまでは押せない（同じ条件で作っても同じ候補になる）。
+ * その理由は見ても分からないので下に書く。作っている間は、文字を進み方に替え、隣に「やめる」を出す。
  */
 export default function CreateRouteButton({ generation, option }: CreateRouteButtonProps) {
   const t = useTranslations();
-  const { blocked, running } = generation;
-  // 作っている間は、押した新しい条件で作り直しているので、変えたことを知らせない。
-  const showDirty = generation.conditionsDirty && !running;
-  const label = running ? (generation.progressLabel ?? t("route.generate.name")) : t("route.generate.name");
-  const disabled = blocked !== null && !running;
+  const { blocked, changes, running } = generation;
+  const hintId = useId();
+  const unchanged = changes !== null && changes.length === 0 && !running;
+  const name = changes === null ? t("route.generate.name") : t("route.createRoute.remake");
+  const label = running ? (generation.progressLabel ?? name) : name;
+  const disabled = (blocked !== null || unchanged) && !running;
   const variant = disabled ? "secondary" : "primary";
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end">
       <Button
         variant={variant}
         size="lg"
-        className={cn("relative min-w-0 whitespace-nowrap", "font-bold", option && !running && "rounded-r-none")}
+        className={cn("min-w-0 whitespace-nowrap", "font-bold", option && !running && "rounded-r-none")}
         disabled={disabled}
-        aria-label={
-          showDirty ? t("route.createRoute.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT, name: label }) : undefined
-        }
+        aria-describedby={unchanged ? hintId : undefined}
         onClick={() => void generation.submit()}
         usage={t("route.createRoute.usage")}
       >
-        {showDirty && <Dot tone="warning" placement="corner" aria-hidden="true" />}
         {running && <Spinner size={18} />}
         {label}
       </Button>
@@ -55,6 +53,11 @@ export default function CreateRouteButton({ generation, option }: CreateRouteBut
       <span className="ml-2 flex empty:hidden">
         <CancelGenerationButton generation={generation} />
       </span>
+      {unchanged && (
+        <p id={hintId} className={cn("text-hint", "basis-full pt-1 text-right text-muted")}>
+          {t("route.createRoute.remakeBlocked")}
+        </p>
+      )}
     </div>
   );
 }

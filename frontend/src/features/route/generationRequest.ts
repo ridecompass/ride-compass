@@ -1,11 +1,9 @@
+import { translate } from "@/i18n/config";
+import { ROUTE_SHAPE_NAMES } from "@/features/route/savedConditions";
 import type { Coordinates, CostPreference, RoadAvoidanceOverride, RouteGenerateRequest } from "@/types/route";
 
-// 生成リクエストのpayloadと、「生成条件が変更されています」（conditionsDirty）の比較キーを
-// **同じ入力から**組み立てる。
-//
-// payloadと比較対象を別々に並べると、送る値を足したときに比較側へ足し忘れても何も壊れず、
-// 「変えたのにバッジが出ない」形でしか現れない。送る値をここで1度だけ決め、比較キーは
-// そこから導出することで「送るのに比較しないフィールド」を作れなくする。
+// 生成リクエストのpayloadと、前に作ったときからの「変えた所」（`conditionChanges`）を**同じ入力から**決める。
+// 変えた所の言葉は入力の欄ごとの表で持ち、欄を足すと表の型が落ちるので、送るのに比べない値を作れない。
 
 /** 生成リクエストを決める入力一式（画面の状態から実効値へ解決済み）。 */
 export interface GenerationInput {
@@ -23,7 +21,7 @@ export interface GenerationInput {
   waypoints: readonly Coordinates[];
   destination: Coordinates | null;
   /** 利用者が出発時刻を明示的に選んだか。falseの間の`startTime`は「今」へ張り付いて
-   * 5分ごとに勝手に進むため、条件の比較には使えない（下記`generationConditionsKey`）。 */
+   * 5分ごとに勝手に進むため、条件の比較には使えない（下記`conditionChanges`）。 */
   startTimePinned: boolean;
 }
 
@@ -58,15 +56,45 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/**
- * `conditionsDirty`の比較キー。payloadと同じ入力から作るため、送る値の変更は
- * 下の出発時刻を除いてすべてが差分として現れる。
- *
- * `startTimePinned=false`（利用者が出発時刻を選んでいない）のときは`start_time`を外す
- * ——共有時刻は「今」へ5分刻みで追従するので、放置するだけで値が変わる。利用者が何も
- * していないのに「生成条件が変更されています」が点くと、印そのものが合図として機能しなくなる。
- */
-export function generationConditionsKey(input: GenerationInput): string {
-  const { start_time: startTime, ...rest } = buildGenerateRequest(input);
-  return stableStringify(input.startTimePinned ? { ...rest, start_time: startTime } : rest);
+type ComparedField = Exclude<keyof GenerationInput, "startTimePinned">;
+
+const distanceText = (km: number | null) =>
+  km === null
+    ? translate("route.routeForm.noDistance")
+    : translate("route.routeForm.distanceValue", { distance: String(km) });
+
+const shapeName = (input: GenerationInput) => ROUTE_SHAPE_NAMES[input.destination === null ? "loop" : "destination"];
+
+const fromTo = (before: string, after: string) => translate("route.conditionChanges.fromTo", { before, after });
+
+/** 欄ごとの、変わったときに出す言葉。 */
+const CHANGE_WORDING: Record<ComparedField, (before: GenerationInput, after: GenerationInput) => string> = {
+  origin: () => translate("route.conditionChanges.origin"),
+  distanceKm: (before, after) => fromTo(distanceText(before.distanceKm), distanceText(after.distanceKm)),
+  maxRoutes: (before, after) =>
+    translate("route.conditionChanges.maxRoutes", { before: String(before.maxRoutes), after: String(after.maxRoutes) }),
+  assumedSpeedKmh: () => translate("route.conditionChanges.speed"),
+  startTime: () => translate("route.conditionChanges.startTime"),
+  roadAvoidance: () => translate("route.conditionChanges.details"),
+  costPreference: () => translate("route.conditionChanges.details"),
+  waypoints: () => translate("route.conditionChanges.waypoints"),
+  destination: (before, after) =>
+    shapeName(before) === shapeName(after)
+      ? translate("route.conditionChanges.destination")
+      : fromTo(shapeName(before), shapeName(after)),
+};
+
+/** 比べる値。出発時刻は、利用者が選んだときだけ比べる——選んでいない間は「今」へ5分刻みで追従するので、
+ * 放置するだけで値が変わり、何もしていないのに「変えた所」が出てしまう。 */
+function comparedValue(input: GenerationInput, field: ComparedField): unknown {
+  if (field === "startTime") return input.startTimePinned ? input.startTime.toISOString() : null;
+  return input[field];
+}
+
+/** 前に作ったときの入力から変えた所を、利用者へ見せる言葉で返す（同じ言葉は1つにまとめる。変えていなければ空）。 */
+export function conditionChanges(before: GenerationInput, after: GenerationInput): string[] {
+  const changed = (Object.keys(CHANGE_WORDING) as ComparedField[]).filter(
+    (field) => stableStringify(comparedValue(before, field)) !== stableStringify(comparedValue(after, field)),
+  );
+  return [...new Set(changed.map((field) => CHANGE_WORDING[field](before, after)))];
 }
