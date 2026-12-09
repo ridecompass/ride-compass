@@ -13,7 +13,7 @@ export function secondsToMinutes(seconds: number): number {
 }
 
 /** 秒を、分へ丸めた数にする。 */
-export function roundedMinutes(seconds: number): number {
+function roundedMinutes(seconds: number): number {
   return Math.round(secondsToMinutes(seconds));
 }
 

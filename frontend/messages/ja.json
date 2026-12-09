@@ -82,15 +82,17 @@
       "destinationCorrected": "指定した地点は自転車で行けない場所だったため、近くの自転車で行ける地点へ移しました。",
       "reused": "作った組み合わせは既存の候補「{name}」と同じ道のため、その候補を選びました",
       "list": "ルート結果",
-      "figuresSample": "カードの数字の見方",
-      "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n{marks}\n・上の段: 距離\n・下の段: 所要時間と難所[コーンの印]\n・下の帯: {lens}[地図と同じ色]",
-      "marks": "・稲妻の印: 最速ルート\n・合成の印: 区間を乗り換えた合成ルート\n・番号だけ: 生成した候補",
+      "count": "候補 {count}件",
+      "burden": "難所の負担 {amount}",
+      "burdenAmount": "{minutes}ぶん",
+      "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n{marks}",
+      "marks": "・稲妻の印: 最速ルート\n・合成の印: 区間を乗り換えた合成ルート\n・印なし: 生成した候補",
       "group": {
         "fastest": "最速ルート",
         "spliced": "合成ルート"
       },
       "figuresInfo": "所要時間と難所の説明",
-      "figuresGuide": "・上の段: 距離\n・下の段: 所要時間と難所\n{marks}",
+      "figuresGuide": "・大きな数字: 所要時間\n・右: 距離\n・難所の負担: 走りにくい所を、所要時間に足した分に直したもの\n{marks}",
       "durationNote": "所要時間: {wording}",
       "burdenNote": "難所{axes}: {wording}です。",
       "orderNote": "並び: 先頭は最速、残りは{wording}です。",
@@ -394,6 +396,7 @@
     },
     "tabLabel": {
       "fastest": "最速",
+      "generated": "候補{number}",
       "spliced": "合成{number}"
     },
     "generate": {

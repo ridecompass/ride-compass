@@ -34,6 +34,7 @@ import { useRideFollow, type RideFollow } from "@/features/map/MapView/useRideFo
 import { useSectionFocus } from "@/features/map/MapView/useSectionFocus";
 import { useStreetViewAim } from "@/features/map/MapView/useStreetViewAim";
 import { type TurnMarkPoint, useTurnMark } from "@/features/map/MapView/useTurnMark";
+import { useRouteNameTag } from "@/features/map/MapView/useRouteNameTag";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { observeMapFrameTimes } from "@/lib/mapFrameLog";
 import { routeSide } from "@/lib/mapDisplay/sidePoints";
@@ -44,6 +45,8 @@ import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 interface MapViewProps {
   routes: RouteCandidate[];
   selectedRouteId: string | null;
+  /** 選んでいる候補の名前（カードと同じ語）。ルートの線の中ほどに札で出す。走っている間は出さない。 */
+  selectedRouteName: string | null;
   // 比較相手が別の道を通る区間。空なら帯を出さない。
   spliceStretches: readonly SpliceStretchInput[];
   /** 編集中に「いま作っているルート」として描く座標列（編集していなければnull）。 */
@@ -124,6 +127,7 @@ function shadedTravelledKm(km: number): number {
 export default function MapView({
   routes,
   selectedRouteId,
+  selectedRouteName,
   spliceStretches,
   splicedRoute,
   onSpliceStretchSelect,
@@ -269,6 +273,7 @@ export default function MapView({
 
   const rideControls = useRideFollow(mapRef, ride, here);
   const turnMarkContent = useTurnMark(mapRef, turnPoint);
+  const routeNameTag = useRouteNameTag(mapRef, ride === null ? (side?.middle ?? null) : null, selectedRouteName);
   useStreetViewAim(mapRef, streetViewAim, onStreetViewAimChange);
   const focus = useSectionFocus(mapRef, {
     sectionPath: selectedSectionPath,
@@ -343,6 +348,7 @@ export default function MapView({
       {popupContent}
       {markerContents}
       {turnMarkContent}
+      {routeNameTag}
     </div>
   );
 }

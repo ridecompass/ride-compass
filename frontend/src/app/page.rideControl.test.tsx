@@ -24,7 +24,7 @@ import {
   RIDDEN,
   RIDDEN_MIDDLE,
   SECOND,
-  candidateTabs,
+  candidateCards,
   clickMap,
   clickSegment,
   generate,
@@ -59,7 +59,7 @@ describe("走行モードの操作", () => {
     const first = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(first.user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const backToHere = () => screen.queryByRole("button", { name: "現在地へ戻る" });
     const moveMapByHand = () =>
       act(() => mapOnScreen().emit("movestart", { originalEvent: new MouseEvent("mousedown") }));
@@ -134,7 +134,7 @@ describe("走行モードの操作", () => {
     });
     jobs.respond([RIDDEN, longer], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(2));
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
     const rideBar = screen.getByRole("group", { name: "走りの数字" });
@@ -146,13 +146,13 @@ describe("走行モードの操作", () => {
     expect(routePanel).toHaveAttribute("aria-expanded", "true");
     // 追っている間は追う側が地図を動かすので、選び直しても作り直しても収め直さない。
     const fitted = mapOnScreen().fits().length;
-    await user.click(candidateTabs()[1]);
+    await user.click(candidateCards()[1]);
     geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
     expect(rideBar).toHaveTextContent("残り: 1.5km");
 
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
     expect(screen.getByRole("group", { name: "走りの数字" })).toHaveTextContent("残り: 0.5km");
     expect(mapOnScreen().fits()).toHaveLength(fitted);
@@ -173,7 +173,7 @@ describe("走行モードの操作", () => {
 
     await user.click(routePanel);
     await user.click(
-      within(screen.getByRole("region", { name: "ルート結果" })).getByRole("button", { name: "条件を変える" }),
+      within(screen.getByRole("region", { name: "ルート結果" })).getByRole("button", { name: /^条件を変える/ }),
     );
     expect(screen.getByRole("region", { name: "ルート設定" })).toBeInTheDocument();
 
@@ -186,7 +186,7 @@ describe("走行モードの操作", () => {
     const { user } = renderHome();
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(2));
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
     const [secondLine] = mapOnScreen()
       .sourceFeatures("route-candidates")
       .filter((line) => line.properties?.routeId === SECOND.id);
@@ -217,7 +217,7 @@ describe("走行モードの操作", () => {
     const { user } = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const rideButton = () => screen.getByRole("button", { name: "走行モード" });
     await user.click(rideButton());
     geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
@@ -247,8 +247,8 @@ describe("走行モードの操作", () => {
     const { user } = renderHome();
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(2));
-    await user.click(candidateTabs()[1]);
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
+    await user.click(candidateCards()[1]);
 
     await user.click(screen.getByRole("button", { name: translate("route.candidate.ride") }));
     expect(screen.getByRole("group", { name: "走りの数字" })).toBeInTheDocument();

@@ -29,7 +29,7 @@ import {
   FIRST,
   HERE,
   LOOP_CONDITIONS,
-  candidateTabs,
+  candidateCards,
   clickMap,
   clearAll,
   generate,
@@ -57,7 +57,7 @@ describe("ルートを作る", () => {
     const dirtyGenerate = () => screen.queryByRole("button", { name: "ルート生成（生成条件が変更されています）" });
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     expect(dirtyGenerate()).toBeNull();
 
     act(() => screen.getByRole("slider", { name: translate("route.routeForm.distance") }).focus());

@@ -17,7 +17,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   HERE,
   LOOP_CONDITIONS,
-  candidateTabs,
+  candidateCards,
   clickMap,
   clickSegment,
   generate,
@@ -49,7 +49,7 @@ describe("選んだ区間を地図で見る", () => {
     const { user } = renderHome();
     jobs.respond([EASTWARD], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const fitsBefore = mapOnScreen().fits().length;
 
     const [, second] = mapOnScreen().sourceFeatures("route-segments");
@@ -85,7 +85,7 @@ describe("選んだ区間を地図で見る", () => {
     const { user } = renderHome();
     jobs.respond([EASTWARD], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     act(() => mapOnScreen().moveTo({ west: 139.69, south: 35.69, east: 139.73, north: 35.71 }, 14));
 
     const [, second] = mapOnScreen().sourceFeatures("route-segments");

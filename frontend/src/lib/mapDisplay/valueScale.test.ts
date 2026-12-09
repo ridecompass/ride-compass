@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * `lib/mapDisplay/valueScale.ts`——地図がレンズを塗る段の並び（下限・鍵・範囲の文字・体感ラベル・色）。
- * 入口は`valueBands`・`bandCondition`・`bandStep`・`bandAt`で、確かめるのは戻り値（段の式はMapLibreと同じ評価器で値へ当てる）。
+ * 入口は`valueBands`・`bandCondition`・`bandStep`で、確かめるのは戻り値（段の式はMapLibreと同じ評価器で値へ当てる）。
  * 配色の中継点は生成物の`palette.json`から引く（色の値はbackendの宣言が持ち、ここは並べ方を見る）。
  *
  * ここで見ないもの:
@@ -17,7 +17,7 @@ import { hexToRgb, rgbToHsl } from "@/lib/rgbHsl";
 import { evaluateExpression } from "@/testing/mapExpressions";
 import palette from "@/types/generated/palette.json";
 
-import { bandAt, bandCondition, bandStep, valueBands, type MapPaintDeclaration } from "./valueScale";
+import { bandCondition, bandStep, valueBands, type MapPaintDeclaration } from "./valueScale";
 
 const { evaluation_good: GOOD, evaluation_mid: MID, evaluation_extreme: EXTREME } = palette.semantic;
 
@@ -80,13 +80,9 @@ describe("bandCondition", () => {
     [30, 1],
     [69.99, 1],
     [70, 2],
-  ])(
-    "値%sはちょうど1つの段%sに入り、境界ちょうどの値は上の段に入る。数の値から引く段（bandAt）も同じ段",
-    (value, band) => {
-      expect(bandsOf(value)).toEqual([band]);
-      expect(bandAt(bands, value)).toBe(bands[band]);
-    },
-  );
+  ])("値%sはちょうど1つの段%sに入り、境界ちょうどの値は上の段に入る", (value, band) => {
+    expect(bandsOf(value)).toEqual([band]);
+  });
 
   it("段が1つなら、どの値もその段に入る", () => {
     const single = valueBands(paint([]));
@@ -101,14 +97,17 @@ describe("bandStep", () => {
       { v: value },
     );
 
-  // 後ろの段に覆われる段（下限が後ろの段以上）は選ばれない。
-  it.each([29.99, 30, 49.99, 50, 70])(
-    "境界が昇順でない（[70,30,30,50]）の値%sに、数の値から引く段（bandAt）と同じ段を選ぶ",
-    (value) => {
-      const bands = valueBands(paint([70, 30, 30, 50]));
-      expect(bandOf(bands, value)).toBe(bandAt(bands, value).key);
-    },
-  );
+  // 後ろの段に覆われる段（下限が後ろの段以上）は選ばれない: 段の下限は[-∞,70,30,30,50]で、値の入る最後の段を選ぶ。
+  it.each([
+    [29.99, 0],
+    [30, 3],
+    [49.99, 3],
+    [50, 4],
+    [70, 4],
+  ])("境界が昇順でない（[70,30,30,50]）の値%sに、下限を満たす最後の段%sを選ぶ", (value, index) => {
+    const bands = valueBands(paint([70, 30, 30, 50]));
+    expect(bandOf(bands, value)).toBe(bands[index].key);
+  });
 
   it("段が1つなら、どの値もその段になる", () => {
     const single = valueBands(paint([]));

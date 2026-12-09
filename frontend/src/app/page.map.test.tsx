@@ -1,7 +1,7 @@
 /**
  * `app/page.tsx`——トップページのうち、地図を押したときに起きること。
  *
- * 見ること: 地図を押したときに効いているパネルが何を選び・出すかと、地図の選択・収め方がパネルの選択に従うこと。
+ * 見ること: 地図を押したときに効いているパネルが何を選び・出すかと、地図の選択・収め方がパネルの選択に従うこと。選んでいる候補の名前の札（カードと同じ名前）。
  *
  * ここで見ないもの: 地図に置く地点（ピン・名前のある点・目的地・保存した地点）は`app/page.places.test.tsx`が、小窓がいつも1つで
  * 最後に押した物の中身を出すことと道の小窓は`app/page.popups.test.tsx`が、ルートの近くの点の描き方と点の小窓は
@@ -21,7 +21,7 @@ import {
   HERE,
   LOOP_CONDITIONS,
   SECOND,
-  candidateTabs,
+  candidateCards,
   clickMap,
   clickSegment,
   generate,
@@ -81,7 +81,7 @@ describe("地図で扱えること", () => {
 
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(2));
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
     expect(section("ルート設定")).not.toHaveAccessibleDescription();
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
@@ -96,7 +96,7 @@ describe("地図で扱えること", () => {
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
 
     clickSegment(drawnSegment, HERE);
@@ -134,7 +134,7 @@ describe("地図で扱えること", () => {
     const { user } = renderHome();
     jobs.respond([route("curved", { segments: [curved], geometry: curved.geometry! })], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     expect(selectedSectionOnMap()).toEqual([]);
 
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
@@ -162,21 +162,21 @@ describe("地図で扱えること", () => {
       makeGenerationConditions({ latitude: HERE.latitude, longitude: HERE.longitude, destination: DESTINATION }),
     );
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
 
     // 「ルート結果」で選んだ区間は、「ルート設定」の見るだけのタブへ移ると小窓に出ず、戻っても選ばれていない。
     clickSegment(drawnSegment, HERE);
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     expect(screen.queryByRole("group", { name: translate("route.segment.header") })).toBeNull();
-    await user.click(candidateTabs()[0]);
+    await user.click(candidateCards()[0]);
     expect(selectedSectionOnMap()).toEqual([]);
 
     // 見るだけのタブで開いた点の小窓は、「ルート結果」へ移ると消える。
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     clickMap(DESTINATION, [shop]);
     expect(await screen.findByRole("link", { name: "角の店" })).toBeInTheDocument();
-    await user.click(candidateTabs()[0]);
+    await user.click(candidateCards()[0]);
     expect(screen.queryByRole("link", { name: "角の店" })).toBeNull();
 
     // 閉じるだけなら、「ルート結果」で選んだ区間を地図の小窓で読める。
@@ -191,7 +191,7 @@ describe("ルートを収める", () => {
     const { user } = renderHome();
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(2));
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
     // 先頭の1本は東へ、2本目は北へ伸びるので、全部の候補を収めると両方を含む四角になる。
     await waitFor(() =>
       expect(mapOnScreen().fits().at(-1)?.bounds).toEqual([
@@ -200,16 +200,16 @@ describe("ルートを収める", () => {
       ]),
     );
 
-    await user.click(candidateTabs()[1]);
+    await user.click(candidateCards()[1]);
     expect(mapOnScreen().fits().at(-1)?.bounds).toEqual([
       [139.7, 35.7],
       [139.7, 35.71],
     ]);
 
-    await user.click(candidateTabs()[0]);
+    await user.click(candidateCards()[0]);
     // 今選んでいるカードを押しても、そのルートの全体へ収め直す。
     const beforeSameCard = mapOnScreen().fits().length;
-    await user.click(candidateTabs()[0]);
+    await user.click(candidateCards()[0]);
     expect(mapOnScreen().fits()).toHaveLength(beforeSameCard + 1);
     const fitted = mapOnScreen().fits().length;
     const [secondLine] = mapOnScreen()
@@ -224,5 +224,24 @@ describe("ルートを収める", () => {
     ]);
     expect(linesOn("route-selected")).toEqual([SECOND.geometry.coordinates]);
     expect(mapOnScreen().fits()).toHaveLength(fitted);
+  });
+});
+
+describe("候補の名前の札", () => {
+  it("選んでいる候補のルートの上に、カードと同じ名前の札を出し、走り始めたら出さない", async () => {
+    const { user } = renderHome();
+    jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
+    const name = translate("route.tabLabel.generated", { number: "1" });
+    const tags = () =>
+      mapOnScreen()
+        .markers()
+        .filter((mark) => mark.element.textContent === name);
+    expect(candidateCards()[0]).toHaveTextContent(name);
+    await waitFor(() => expect(tags()).toHaveLength(1));
+
+    await user.click(screen.getByRole("button", { name: translate("route.candidate.ride") }));
+    expect(tags()).toEqual([]);
   });
 });

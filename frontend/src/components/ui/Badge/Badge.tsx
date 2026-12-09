@@ -14,6 +14,8 @@ export const badgeVariants = cva(
         outline: "rounded-full border border-border-strong px-1.5 text-neutral",
         /** 補足の区別（合成・最速等）。 */
         muted: "bg-surface-2 text-muted",
+        /** 地図の上に浮かべる名前の札（選んでいる候補の名前）。地図のどの色の上でも読めるよう、地の色の面に縁と影を付ける。 */
+        mapTag: "rounded-full border border-accent-strong bg-background px-2 font-bold text-accent-text shadow-float",
         /** ボタンの角に置く件数。 */
         count: "h-3.5 min-w-3.5 justify-center rounded-full bg-accent px-0.5 leading-3.5 text-white",
       },

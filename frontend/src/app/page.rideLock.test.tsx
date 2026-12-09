@@ -15,7 +15,7 @@ import {
   LOOP_CONDITIONS,
   RIDDEN,
   RIDDEN_MIDDLE,
-  candidateTabs,
+  candidateCards,
   clickMap,
   clickSegment,
   generate,
@@ -46,7 +46,7 @@ describe("走行中のロック", () => {
     const { user } = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
     const rideButton = () => screen.getByRole("button", { name: "走行モード" });
     const lockButton = () => screen.getByRole("button", { name: "ロック" });

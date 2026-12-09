@@ -77,7 +77,7 @@ export function RouteCountPicker({
   );
 }
 
-/** 「ルート設定」の見出し行の右端の操作。どのタブを見ていても押せるよう、タブの中身ではなく見出しに置く。 */
+/** PC の「ルート設定」の見出し行の右端の操作。どのタブを見ていても押せるよう、タブの中身ではなく見出しに置く（スマホの主役は`CreateRouteButton`）。 */
 export default function GenerateRouteActions({ generation, routeCount }: GenerateRouteActionsProps) {
   const t = useTranslations();
   // 条件を変えている本人は設定の側を見ているので、押すべきボタンでも知らせる。作っている間は、押した新しい条件で作り直しているので知らせない。

@@ -18,7 +18,7 @@ import { AVOIDANCE_LEVELS, avoidanceRow, clientConfigResponse, roadClassCatalog 
 import {
   HERE,
   LOOP_CONDITIONS,
-  candidateTabs,
+  candidateCards,
   clickSegment,
   generate,
   renderHome,
@@ -63,7 +63,7 @@ describe("区間の小窓", () => {
     });
     jobs.respond([route("one", { segments: [segment, slight] })], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
 
     const fitsBefore = mapOnScreen().fits().length;
@@ -116,7 +116,7 @@ describe("区間の小窓", () => {
     const { user } = renderHome();
     jobs.respond([route("one", { segments: [segment] })], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
 
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);

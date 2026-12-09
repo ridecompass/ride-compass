@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { RouteCandidate, SelectedRouteSegment } from "@/types/route";
+import { routeListEntries } from "@/features/route/routeTabLabel";
 
 const NO_SELECTION = { routeId: null, reused: false };
 
@@ -98,6 +99,11 @@ export function useRouteResults() {
   const selectReused = useCallback((routeId: string) => selectAndFocus(routeId, true), [selectAndFocus]);
 
   const routes = useMemo(() => [...generated, ...edits.map((edit) => edit.route)], [generated, edits]);
+  const entries = useMemo(() => routeListEntries(generated, edits), [generated, edits]);
+  const nameOf = useCallback(
+    (routeId: string) => entries.find((entry) => entry.route.id === routeId)?.name ?? "",
+    [entries],
+  );
   const selectedCandidate = routes.find((route) => route.id === selectedRouteId) ?? null;
   const selectedEdit = useMemo(() => {
     const edit = edits.find((item) => item.route.id === selectedRouteId);
@@ -109,6 +115,10 @@ export function useRouteResults() {
     routes,
     generated,
     edits,
+    /** 一覧の並び・群・名前（`routeListEntries`）。 */
+    entries,
+    /** そのルートを指す名前。カード・地図の札・「元との違い」が同じ名前を出す。 */
+    nameOf,
     selectedRouteId,
     /** 選んだ候補が、乗り換えで作った経路と同じ道だったために選んだものならそのid。 */
     reusedRouteId: selection.reused ? selectedRouteId : null,

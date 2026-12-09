@@ -32,7 +32,7 @@ import {
   LOOP_CONDITIONS,
   RIDDEN,
   RIDDEN_MIDDLE,
-  candidateTabs,
+  candidateCards,
   clickMap,
   generate,
   linesOn,
@@ -55,7 +55,7 @@ describe("走行モード", () => {
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const rideProfile = () => screen.queryByRole("region", { name: "予定ルートのプロファイル" });
     const shownWhileIdle = () => [
       screen.queryByText(/^気温:/),
@@ -163,7 +163,7 @@ describe("走行モード", () => {
     const { user } = renderHome();
     jobs.respond([{ ...RIDDEN, waypoint_distances_km: [0.2, 0.75] }], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
 
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     const fixedAt = Date.parse("2026-10-13T05:00:00Z");
@@ -197,7 +197,7 @@ describe("走行モード", () => {
     const { user } = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     // 東へ1kmのルートの上で0.51km・0.52km・0.56km。誤差を小さくし、どの位置も走行の値へ流れる動きにする。
     const shadedEnd = () => {
@@ -220,7 +220,7 @@ describe("走行モード", () => {
     const { user } = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     const rideBar = screen.getByRole("group", { name: "走りの数字" });
 
@@ -243,7 +243,7 @@ describe("走行モード", () => {
     const first = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(first.user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await first.user.click(screen.getByRole("button", { name: "走行モード" }));
     first.unmount();
 
@@ -261,7 +261,7 @@ describe("走行モード", () => {
     const first = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(first.user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await first.user.click(screen.getByRole("button", { name: "走行モード" }));
     first.unmount();
 

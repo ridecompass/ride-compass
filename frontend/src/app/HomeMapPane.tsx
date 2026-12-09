@@ -128,6 +128,7 @@ export default function HomeMapPane({
         routes={route.mapRoutes}
         {...splice.map}
         selectedRouteId={results.selectedRouteId}
+        selectedRouteName={results.selectedRouteId === null ? null : results.nameOf(results.selectedRouteId)}
         location={place.location}
         locationSource={place.locationSource}
         look={mapView.look}

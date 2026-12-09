@@ -81,7 +81,7 @@ describe("スマホの板", () => {
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
 
-    await user.click(within(outcomeBoard()).getByRole("button", { name: "条件を変える" }));
+    await user.click(within(outcomeBoard()).getByRole("button", { name: /^条件を変える/ }));
     await user.click(within(settingsBoard()).getByRole("button", { name: "‹ 候補へ戻る" }));
     await clearAll(user, outcomeBoard());
     expect(within(settingsBoard()).queryByRole("button", { name: "‹ 候補へ戻る" })).toBeNull();

@@ -8,7 +8,7 @@ import WarningText from "@/features/route/WarningText/WarningText";
 import { costAxisNamesNote, useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
-/** カードの数字と印の説明（カードの並びの先頭の見本の(i)）。読み方だけを、項目ごとに箇条書きの1行か1文で言う。 */
+/** カードの数字と印の説明の(i)（見出しの行の候補の件数の隣に置く）。読み方だけを、項目ごとに箇条書きの1行か1文で言う。 */
 export function CandidateFiguresInfo() {
   const t = useTranslations("route.outcome");
   const costAxes = useCostAxisCatalog();

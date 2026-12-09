@@ -11,7 +11,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { onBackend } from "@/testing/backendServer";
-import { LOOP_CONDITIONS, candidateTabs, generate, renderHome, route, serveHome } from "@/testing/homePage";
+import { LOOP_CONDITIONS, candidateCards, generate, renderHome, route, serveHome } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import { routeThrough } from "@/testing/routeFixtures";
 
@@ -53,7 +53,7 @@ describe("Street View の矢印", () => {
       LOOP_CONDITIONS,
     );
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
 
     await user.click(aimButton());
     expect(aimButton()).toHaveAttribute("aria-pressed", "true");

@@ -7,6 +7,7 @@ import type { ComponentProps } from "react";
 import { vi } from "vitest";
 
 import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
+import { routeListEntries } from "@/features/route/routeTabLabel";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import { candidatePenaltyFields, makeRouteCandidate } from "@/testing/routeFixtures";
 import type { RouteCandidate } from "@/types/route";
@@ -33,10 +34,13 @@ export function resultsOf(
   const selectedRouteId = state.selectedRouteId ?? null;
   const selectedCandidate = routes.find((candidate) => candidate.id === selectedRouteId) ?? null;
   const edit = edits.find((item) => item.route.id === selectedRouteId);
+  const entries = routeListEntries(generated, edits);
   return {
     routes,
     generated,
     edits,
+    entries,
+    nameOf: (routeId) => entries.find((entry) => entry.route.id === routeId)?.name ?? "",
     selectedRouteId,
     reusedRouteId: state.reusedRouteId ?? null,
     selectedCandidate,
@@ -76,10 +80,12 @@ export function renderOutcome({
   results = resultsOf(),
   generation = generationOf(),
   splice = { panel: null },
+  onRide,
 }: {
   results?: RouteResults;
   generation?: Generation;
   splice?: Splice;
+  onRide?: (routeId: string) => void;
 } = {}) {
   render(
     <RouteOutcome
@@ -87,7 +93,7 @@ export function renderOutcome({
       generation={generation}
       splice={splice}
       profileLayers={{ ids: ["elevation"], toggle: vi.fn() }}
-      mapTheme="light"
+      onRide={onRide}
     />,
   );
   return { results, splice };
