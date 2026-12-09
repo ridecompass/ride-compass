@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { ShowOriginIcon } from "@/components/ui/icons/lucideIcons";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
-import { DELTA_TONE_CLASS, deltaTone, editDifference, formatDelta } from "@/features/route/routeEditDiff";
+import { textVariants, typeRole, weight } from "@/components/ui/Text/Text";
+import { deltaTone, deltaToneClass, editDifference, formatDelta } from "@/features/route/routeEditDiff";
 import { cn } from "@/lib/cn";
 import type { RouteCandidate } from "@/types/route";
 
@@ -38,7 +38,7 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
     >
       <SplitRow
         start={
-          <h3 className={cn(textVariants({ variant: "heading" }), "font-semibold whitespace-nowrap")}>{t("title")}</h3>
+          <h3 className={cn(textVariants({ variant: "heading" }), "whitespace-nowrap", weight.strong)}>{t("title")}</h3>
         }
         end={
           <Button onClick={onShowOrigin} usage={t("showOriginUsage")}>
@@ -60,14 +60,20 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
         </span>
       </p>
       <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-0.5">
-        {difference.metrics.map((metric) => (
-          <Fragment key={metric.figure}>
-            <dt className={textVariants({ variant: "note" })}>{tFigures(metric.figure)}</dt>
-            <dd className={cn("m-0 text-right font-bold tabular-nums", DELTA_TONE_CLASS)} {...deltaTone(metric)}>
-              {metric.delta === null ? "—" : `${formatDelta(metric.delta, metric.digits)}${metric.unit}`}
-            </dd>
-          </Fragment>
-        ))}
+        {difference.metrics.map((metric) => {
+          const deltaAttrs = deltaTone(metric);
+          return (
+            <Fragment key={metric.figure}>
+              <dt className={textVariants({ variant: "note" })}>{tFigures(metric.figure)}</dt>
+              <dd
+                className={cn("m-0 text-right tabular-nums", weight.bold, deltaToneClass(deltaAttrs))}
+                {...deltaAttrs}
+              >
+                {metric.delta === null ? "—" : `${formatDelta(metric.delta, metric.digits)}${metric.unit}`}
+              </dd>
+            </Fragment>
+          );
+        })}
       </dl>
       {difference.stretches !== null && difference.stretches.length > 0 && (
         <ul className={cn(textVariants({ variant: "hint" }), "m-0 flex list-none flex-col gap-0.5 p-0")}>

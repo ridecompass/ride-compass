@@ -17,6 +17,8 @@ import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { observeLongFrames } from "@/lib/longFrameLog";
 import type { Coordinates } from "@/types/route";
 import type { FetchFailure } from "@/types/fetchFailure";
+import { line, surface } from "@/components/ui/surface";
+import { cn } from "@/lib/cn";
 
 interface HomeHeaderProps {
   /** 走行モードの間の走りの数字。走っていなければ null（観測のバーとメニューを出す）。 */
@@ -74,7 +76,13 @@ export default function HomeHeader({
 
   return (
     <>
-      <header className="flex flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <header
+        className={cn(
+          "flex flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          line.bottom,
+          surface.base,
+        )}
+      >
         {ride !== null ? (
           <RideBar
             remaining={ride.remaining}
@@ -85,7 +93,7 @@ export default function HomeHeader({
           />
         ) : (
           // 観測のバーは左端に固定して常に見せる。入り切らないときに隠れるのは警報の側。
-          <div className="left-0 flex flex-shrink-0 items-center gap-2 sticky z-1 bg-[var(--color-surface)]">
+          <div className={cn("left-0 flex flex-shrink-0 items-center gap-2 sticky z-1", surface.base)}>
             <WeatherPanel
               amedas={amedas}
               error={amedasError}
@@ -109,7 +117,7 @@ export default function HomeHeader({
               ルート
             </Button>
           ) : (
-            <div className="right-0 flex items-center sticky z-1 bg-[var(--color-surface)]">
+            <div className={cn("right-0 flex items-center sticky z-1", surface.base)}>
               <HeaderMenu
                 debugEnabled={debugEnabled}
                 debugConsoleOpen={debugConsoleOpen}

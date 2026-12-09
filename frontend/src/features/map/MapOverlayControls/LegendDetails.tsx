@@ -11,7 +11,8 @@ import {
   WeatherMarkSwatch,
   weatherMarkParts,
 } from "@/components/WeatherMarkSwatch/WeatherMarkSwatch";
-import { typeRole } from "@/components/ui/Text/Text";
+import { tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { line, shape } from "@/components/ui/surface";
 
 /** 色見本の点の直径と、線の見本の長さと太さ（px）。点は色が読める大きさにする。 */
 const SWATCH_DOT_PX = 12;
@@ -60,7 +61,7 @@ function renderSwatch(entry: LegendEntry) {
   return (
     <span aria-hidden="true" className="inline-flex w-6 flex-shrink-0 items-center justify-center">
       <span
-        className={cn("rounded-full", LEGEND_SWATCH_RING_CLASS)}
+        className={cn(shape.pill, LEGEND_SWATCH_RING_CLASS)}
         style={{ background: legendSwatchBackground(entry), ...size }}
       />
     </span>
@@ -68,7 +69,7 @@ function renderSwatch(entry: LegendEntry) {
 }
 
 // 「不明・他」等の受け皿は他の項目と同列の判定値ではないため区切る。
-const FALLBACK_ROW_CLASS = "mt-1 border-t border-dashed border-[var(--color-border)] pt-1";
+const FALLBACK_ROW_CLASS = `mt-1 border-dashed pt-1 ${line.top}`;
 
 /** ▶の中の内訳。軸の全カテゴリを並べ、`axisId`を持つ軸はその場で絞り込める。持たない軸は非表示分を薄く見せる。 */
 export default function LegendDetails({
@@ -99,9 +100,7 @@ export default function LegendDetails({
             />
           ) : (
             <>
-              {axis.label && (
-                <div className={cn(typeRole.caption, "font-bold text-[var(--color-neutral)]")}>{axis.label}</div>
-              )}
+              {axis.label && <div className={cn(typeRole.caption, weight.bold, tone.neutral)}>{axis.label}</div>}
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {axis.legend.map((entry) => {
                   const hidden = axis.hiddenKeys.includes(entry.key);

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
+import { surface } from "@/components/ui/surface";
 
 // ドラッグしない単純なモーダル。titleを必須にして、アクセシブルな名前を型で強いる。
 
@@ -21,7 +22,7 @@ interface DialogContentProps {
 export function DialogContent({ title, children, className }: DialogContentProps) {
   return (
     <RadixDialog.Portal>
-      <RadixDialog.Overlay className="fixed inset-0 z-[var(--z-floating-panel)] bg-black/40" />
+      <RadixDialog.Overlay className={cn("fixed inset-0 z-[var(--z-floating-panel)]", surface.scrim)} />
       <RadixDialog.Content
         className={cn(
           "fixed left-1/2 top-1/2 z-[var(--z-floating-panel)] w-[min(90vw,28rem)] -translate-x-1/2 -translate-y-1/2",

@@ -10,6 +10,16 @@ export const controlClass = cn(
   "read-only:bg-[var(--color-surface-2)] read-only:text-[var(--color-muted)] disabled:opacity-50",
 );
 
+/** 記号と入力欄を1つの枠に収める欄の枠（中の入力欄は`fieldInputClass`）。入れている間は枠をアクセントの色にする。 */
+export const fieldBoxClass =
+  "rounded-sm border border-[var(--color-border-strong)] bg-[var(--color-surface)] focus-within:border-[var(--color-accent)]";
+
+/** `fieldBoxClass`の中の入力欄。枠と輪は外の枠が持つ。 */
+export const fieldInputClass = cn(
+  typeRole.input,
+  "min-w-0 bg-transparent text-[var(--foreground)] outline-none placeholder:text-[var(--color-muted)]",
+);
+
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
   ref,

@@ -16,6 +16,8 @@ const groupVariants = cva("inline-flex", {
       segmented: "max-w-full overflow-hidden rounded-sm border border-[var(--color-border)]",
       /** 札を並べて選ぶ（レンズの軸・候補数）。札の角はパネルのほかのボタン（`Button`）と同じ角丸。 */
       chips: "w-full flex-wrap gap-1",
+      /** 縦に並ぶ行から1つ選ぶ（行の頭に`RadioMark`を置く）。 */
+      radioList: "w-full flex-col",
       /** 1本の目盛りの上の点から選ぶ（並びに大小の向きがある段）。目盛りの線を項目の後ろに引き、項目の中身は呼ぶ側が描く。 */
       scale:
         "relative items-center before:absolute before:inset-x-3 before:top-1/2 before:h-px before:-translate-y-1/2 before:bg-[var(--color-muted)]",
@@ -34,6 +36,8 @@ const itemVariants = cva(cn(pressable, "border-0 disabled:opacity-50"), {
       chips:
         "gap-1 whitespace-nowrap rounded-sm border border-[var(--color-border)] bg-transparent px-3 text-inherit hover:bg-[var(--color-surface-hover)] data-[state=on]:border-[var(--color-accent)] data-[state=on]:bg-[var(--color-accent-soft)] data-[state=on]:font-semibold",
       scale: "relative justify-center bg-transparent p-0 [&_svg]:size-auto",
+      radioList:
+        "group justify-start gap-1.5 bg-transparent px-1 py-1 text-left whitespace-normal hover:bg-[var(--color-surface-hover)] data-[state=on]:bg-[var(--color-accent-bg)] data-[state=on]:font-semibold",
     },
   },
   defaultVariants: { variant: "segmented" },
@@ -88,6 +92,16 @@ interface ToggleGroupItemProps extends React.ComponentPropsWithoutRef<typeof Rad
   value: string;
   /** 使い方の文（`Button`の`usage`と同じ）。 */
   usage?: string;
+}
+
+/** `radioList`の行の頭の、1つだけ選ぶ印。選ぶと太い縁の丸になる。 */
+export function RadioMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="size-3.5 flex-shrink-0 rounded-full border-2 border-[var(--color-border-strong)] group-data-[state=on]:border-[5px] group-data-[state=on]:border-[var(--color-accent)]"
+    />
+  );
 }
 
 export function ToggleGroupItem({ className, usage, ...props }: ToggleGroupItemProps) {

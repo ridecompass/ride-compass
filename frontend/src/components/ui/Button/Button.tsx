@@ -11,6 +11,9 @@ import { typeRole } from "@/components/ui/Text/Text";
  * （本文15pxで18px。Material 3 のボタンの記号と同じ大きさ。記号の大きさを画面で決めない）。大きさを呼び出し側に任せる型だけが
  * 記号を`[&_svg]:size-auto`（指定どおり）に戻す。
  */
+/** 地図の右の列の縁。地図の色と3:1以上で見分けられる濃さにする（白い面は明るい地図に溶ける）。列の囲みとボタンが共有する。 */
+export const mapCtrlEdge = "shadow-[0_0_0_1px_var(--color-muted)]";
+
 export const pressable =
   "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center whitespace-nowrap transition-colors disabled:cursor-default [&_svg]:size-[1.2em] [&_svg]:shrink-0";
 
@@ -37,13 +40,12 @@ export const buttonVariants = cva(
         /** 地図の上に浮かせる操作。親が`pointer-events: none`で地図の操作を通すため自分だけ戻す。
          * `touch-action: none`は、2本指のピンチの片方がボタンに乗ったときにブラウザがページの
          * ジェスチャーとして扱い、地図のピンチが効かなくなるのを止める。タップの既定ハイライトは、端末によって
-         * 消えるのが遅れ、押した後も枠が青く見えるため消す。 */
+         * 消えるのが遅れ、押した後も枠が青く見えるため消す。縁は`mapCtrl`と同じく、地図の色と見分けられる濃さにする。 */
         float:
-          "pointer-events-auto touch-none border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--foreground)] shadow-float [-webkit-tap-highlight-color:transparent] hover:enabled:border-[var(--color-accent)]",
+          "pointer-events-auto touch-none border-[var(--color-muted)] bg-[var(--color-surface)] text-[var(--foreground)] shadow-float [-webkit-tap-highlight-color:transparent] hover:enabled:border-[var(--color-accent)]",
         /** 地図右上の操作の列に並ぶボタン。寸法はglobals.cssの--map-ctrl-*（縦積みの位置計算と共有）。縁の線は、地図の色と3:1以上で
          * 見分けられる濃さにする（白い面は明るい地図に溶ける）。 */
-        mapCtrl:
-          "pointer-events-auto touch-none rounded-[4px] border-0 bg-[var(--color-surface)] text-[var(--foreground)] shadow-[0_0_0_1px_var(--color-muted)] data-[state=open]:shadow-[0_0_2px_2px_#0096ff] [&_svg]:size-[var(--map-ctrl-icon-size)]",
+        mapCtrl: `pointer-events-auto touch-none rounded-[4px] border-0 bg-[var(--color-surface)] text-[var(--foreground)] ${mapCtrlEdge} data-[state=open]:shadow-[0_0_2px_2px_#0096ff] [&_svg]:size-[var(--map-ctrl-icon-size)]`,
         /** メニューの1行（押すと1回動く。切り替えの行は`Toggle`の`menu`）。 */
         menu: "justify-start gap-2 border-0 bg-transparent text-left text-[var(--foreground)] hover:enabled:bg-[var(--color-surface-2)]",
         /** 見出し脇の(i)。開いている間はアクセント色。 */

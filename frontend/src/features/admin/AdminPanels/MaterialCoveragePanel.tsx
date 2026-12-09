@@ -6,8 +6,9 @@ import { getMaterialCoverage } from "@/features/admin/adminApi";
 import { formatCount, ReportCard } from "./ReportCard";
 import type { MaterialCoverageEntry, MaterialCoverageResponse } from "@/types/route";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table/Table";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, tone, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
+import { shape, surface } from "@/components/ui/surface";
 
 type CountedEntry = Extract<MaterialCoverageEntry, { kind: "counted" }>;
 type ExcludedEntry = Extract<MaterialCoverageEntry, { kind: "excluded" }>;
@@ -69,7 +70,13 @@ function CoverageTable({ entries }: { entries: readonly CountedEntry[] }) {
                     {formatPercent(entry.missing_ratio)}
                   </span>
                   <span
-                    className="block h-1.5 max-w-full rounded-full bg-[var(--color-accent)] in-data-[affects-evaluation=false]:bg-[var(--color-border-strong)]"
+                    className={cn(
+                      "block h-1.5 max-w-full",
+                      shape.pill,
+                      GROUP_BY_SEMANTICS[entry.missing_semantics]?.affectsEvaluation === false
+                        ? surface.inactive
+                        : surface.accent,
+                    )}
                     role="presentation"
                     style={{ width: `${Math.round((entry.missing_ratio ?? 0) * 100)}%` }}
                   />
@@ -117,7 +124,7 @@ export default function MaterialCoveragePanel() {
 function CoverageSection({ title, hint, entries }: { title: string; hint: string; entries: readonly CountedEntry[] }) {
   return (
     <section className="mt-2 flex flex-col gap-1" aria-label={title}>
-      <div className={cn(textVariants({ variant: "body" }), "font-bold")}>{title}</div>
+      <div className={cn(textVariants({ variant: "body" }), weight.bold)}>{title}</div>
       <p className={textVariants({ variant: "hint" })}>{hint}</p>
       <CoverageTable entries={entries} />
     </section>
@@ -156,7 +163,7 @@ function CoverageReport({ report }: { report: MaterialCoverageResponse }) {
                 {t.rich("excludedEntry", {
                   label: entry.label,
                   reason: entry.excluded_reason,
-                  name: (chunks) => <span className="text-[var(--foreground)]">{chunks}</span>,
+                  name: (chunks) => <span className={tone.base}>{chunks}</span>,
                 })}
               </li>
             ))}

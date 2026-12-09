@@ -26,10 +26,11 @@ import { Button } from "@/components/ui/Button/Button";
 import { RetryIcon } from "@/components/ui/icons/lucideIcons";
 import LevelScale, { type ScaleLevel } from "./LevelScale";
 import { cn } from "@/lib/cn";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants, typeRole, weight } from "@/components/ui/Text/Text";
 import { calloutVariants } from "@/components/ui/Callout/Callout";
 import { COST_AXIS_CATALOG_LABEL } from "@/services/costAxisCatalogApi";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
+import { line } from "@/components/ui/surface";
 
 // 部品にせず関数で描く。部品の本体で`axisIconFor`の戻りを描くとreact-hooks/static-componentsが誤検知し、
 // パネルの本体の中で部品を定義すると、描き直しのたびにアイコンが作り直される。
@@ -89,7 +90,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
         </p>
       )}
       {/* 割合の選び手が収まらない幅では、見出しの文字を縮めずに、選び手を次の段の右へ下げる。 */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border-muted)] pb-1.5">
+      <div className={cn("flex flex-wrap items-center gap-2 pb-1.5", line.bottom)}>
         <span className="flex flex-1 items-center gap-1">
           {/* 地図のレンズの総合と同じ絵（一覧が届くまでは出さない）。 */}
           {catalog.lenses !== null && (
@@ -97,7 +98,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
               {renderIcon(catalog.lenses.totalLens.iconId)}
             </span>
           )}
-          <span className="font-semibold">{t("route.settings.total")}</span>
+          <span className={weight.strong}>{t("route.settings.total")}</span>
           <InfoPopover triggerAriaLabel={t("common.infoOf", { name: t("route.settings.total") })}>
             <GuideText
               text={[

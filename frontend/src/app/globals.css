@@ -207,9 +207,10 @@ html[data-consented] [data-account-gate="loading"] {
 
   /* ボタンの見た目はcomponents/ui/の部品（Button・Toggle・ToggleGroup・Tabs）だけが決める。ここに
      全ボタン共通の見た目を置くと、部品の側で打ち消し忘れたプロパティがそのまま素通しされる。
-     キーボードのフォーカスの輪だけは、どの押せる要素にも同じものを出す。 */
+     キーボードのフォーカスの輪だけは、どの押せる要素（`tabindex`で押せるようにした図・ダイヤルを含む）にも同じものを出す。 */
   button:focus-visible,
-  input:focus-visible {
+  input:focus-visible,
+  [tabindex]:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }

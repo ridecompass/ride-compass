@@ -8,7 +8,8 @@ import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
 import { cn } from "@/lib/cn";
 import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
-import { typeRole } from "@/components/ui/Text/Text";
+import { leading, tone, typeRole } from "@/components/ui/Text/Text";
+import { elevation, line, shape } from "@/components/ui/surface";
 
 /** 行の右端の（i）（`toggle`）と、押すと行のすぐ下に開く`label`の説明（`text`）。説明が無ければどちらも出さない。
  * `indented`は、説明をチェックの幅だけ字下げして行の名前にそろえるか（チェックの無い行では偽）。 */
@@ -32,10 +33,7 @@ export function useRowDescription(label: string, description: string | undefined
       </Button>
     ),
     text: open && (
-      <p
-        id={id}
-        className={cn(typeRole.caption, "mb-1 whitespace-normal text-[var(--color-neutral)]", indented && "pl-6")}
-      >
+      <p id={id} className={cn(typeRole.caption, "mb-1 whitespace-normal", tone.neutral, indented && "pl-6")}>
         <GuideText text={description} />
       </p>
     ),
@@ -54,7 +52,10 @@ export function RowMarksNote() {
         <span
           className={cn(
             typeRole.caption,
-            "inline-flex size-4 items-center justify-center rounded-full border border-[var(--color-border)] leading-none",
+            "inline-flex size-4 items-center justify-center",
+            line.box,
+            shape.pill,
+            leading.none,
           )}
         >
           {PANEL_TOGGLE_MARK}
@@ -76,7 +77,7 @@ export function useRowPanel(label: string, panel: ReactNode) {
         variant="float"
         size="icon"
         shape="pill"
-        className="group text-[var(--color-neutral)] shadow-none aria-expanded:border-[var(--color-accent)] aria-expanded:text-[var(--foreground)]"
+        className={cn("group", open ? cn(line.accent, tone.base) : tone.neutral, elevation.none)}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         aria-label={`${label}の凡例`}
@@ -88,7 +89,8 @@ export function useRowPanel(label: string, panel: ReactNode) {
           aria-hidden="true"
           className={cn(
             typeRole.caption,
-            "inline-block leading-none transition-transform duration-150 group-aria-expanded:rotate-90",
+            "inline-block transition-transform duration-150 group-aria-expanded:rotate-90",
+            leading.none,
           )}
         >
           {PANEL_TOGGLE_MARK}
@@ -96,12 +98,7 @@ export function useRowPanel(label: string, panel: ReactNode) {
       </Button>
     ),
     region: open && (
-      <div
-        id={id}
-        role="region"
-        aria-label={`${label}の内訳`}
-        className="mt-0.5 mb-1.5 ml-6 border-l-2 border-[var(--color-border)] pl-2"
-      >
+      <div id={id} role="region" aria-label={`${label}の内訳`} className={cn("mt-0.5 mb-1.5 ml-6 pl-2", line.start)}>
         {panel}
       </div>
     ),

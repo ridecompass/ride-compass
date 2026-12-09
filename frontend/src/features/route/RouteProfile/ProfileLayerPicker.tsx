@@ -2,11 +2,13 @@
 
 import type { ReactNode } from "react";
 
+import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { ChooseItemsIcon } from "@/components/ui/icons/lucideIcons";
-import { typeRole } from "@/components/ui/Text/Text";
+import { tone, typeRole, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
+import { elevation, shape } from "@/components/ui/surface";
 
 interface ProfileLayerPickerProps {
   /** 一覧の見出し。ボタンの読み上げの名前も兼ねる。 */
@@ -28,29 +30,32 @@ export default function ProfileLayerPicker({ title, label, usage, count, guide, 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="float" shape="pill" className="relative shadow-none" aria-label={title} usage={usage}>
+        <Button
+          variant="float"
+          shape="pill"
+          className={cn("relative", elevation.none)}
+          aria-label={title}
+          usage={usage}
+        >
           <ChooseItemsIcon />
           {label}
           {count > 0 && (
-            <span
-              aria-hidden="true"
-              className={cn(
-                typeRole.caption,
-                "absolute -top-1 right-0 h-3.5 min-w-3.5 rounded-full bg-[var(--color-accent)] px-0.5 text-center leading-3.5 text-white",
-              )}
-            >
+            <Badge variant="count" aria-hidden="true" className="absolute -top-1 right-0">
               {count}
-            </span>
+            </Badge>
           )}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         side="bottom"
         align="end"
-        className="max-h-[var(--radix-popover-content-available-height)] w-72 overflow-y-auto rounded-sm px-3 py-2.5"
+        className={cn(
+          "max-h-[var(--radix-popover-content-available-height)] w-72 overflow-y-auto px-3 py-2.5",
+          shape.box,
+        )}
       >
-        <p className="mb-1 font-semibold">{title}</p>
-        {guide && <div className={cn(typeRole.hint, "mb-2 text-[var(--color-muted)]")}>{guide}</div>}
+        <p className={cn("mb-1", weight.strong)}>{title}</p>
+        {guide && <div className={cn(typeRole.hint, "mb-2", tone.muted)}>{guide}</div>}
         <ul aria-label={title} className={cn(typeRole.body, "flex flex-col gap-1")}>
           {children}
         </ul>

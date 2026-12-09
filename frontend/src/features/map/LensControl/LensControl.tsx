@@ -12,10 +12,11 @@ import { Dot } from "@/components/ui/Dot/Dot";
 import { ClearLensIcon } from "@/components/ui/icons/icons";
 import { BurdenPaintIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
 import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
 import { LensRow, type LensOption } from "./LensRow";
+import { line, shape } from "@/components/ui/surface";
 
 interface LensControlProps {
   lens: LensId;
@@ -81,7 +82,7 @@ export default function LensControl({
             shape="pill"
             className={cn(
               typeRole.body,
-              "min-h-[var(--map-ctrl-button-size)] max-w-full flex-row items-center gap-1 border-[var(--color-muted)] px-2.5 py-1 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent-strong)]",
+              "min-h-[var(--map-ctrl-button-size)] max-w-full flex-row items-center gap-1 px-2.5 py-1 whitespace-nowrap",
             )}
             aria-label={`${namesLensOnly ? lensScreenName : `${lensScreenName}: ${pillLabel}`}（タップで変更）`}
             title={statusLabel}
@@ -91,21 +92,22 @@ export default function LensControl({
             <BurdenPaintIcon size={14} />
             <span
               aria-hidden="true"
-              className={cn("size-2.5 flex-shrink-0 rounded-full", LEGEND_SWATCH_RING_CLASS)}
+              className={cn("size-2.5 flex-shrink-0", shape.pill, LEGEND_SWATCH_RING_CLASS)}
               style={{ background: pillColor }}
             />
-            <span className="flex-shrink-0 font-semibold">{pillLabel}</span>
+            <span className={cn("flex-shrink-0", weight.strong)}>{pillLabel}</span>
             {dataStatus && <Dot aria-hidden="true" tone={dataStatus} />}
             {/* 段の数に依らず固定の幅で等分し、段の多い軸でもピルを横に伸ばさない。地図が狭いときは名前より先に縮める。 */}
             {bands.length > 0 && (
               <span
                 className={cn(
                   typeRole.caption,
-                  "flex min-w-0 shrink-[8] items-center gap-0.5 overflow-hidden text-[var(--foreground)]",
+                  "flex min-w-0 shrink-[8] items-center gap-0.5 overflow-hidden",
+                  tone.base,
                 )}
                 aria-hidden="true"
               >
-                <span className="flex h-1.5 w-12 min-w-0 shrink overflow-hidden rounded-[1px]">
+                <span className={cn("flex h-1.5 w-12 min-w-0 shrink overflow-hidden", shape.box)}>
                   {bands.map((entry) => (
                     <span key={entry.key} className="flex-1" style={{ background: legendSwatchBackground(entry) }} />
                   ))}
@@ -113,17 +115,17 @@ export default function LensControl({
                 {reddest !== null && <span className="flex-shrink-0">{reddest}</span>}
               </span>
             )}
-            <span aria-hidden="true" className={cn(typeRole.caption, "text-[var(--color-muted)]")}>
+            <span aria-hidden="true" className={cn(typeRole.caption, tone.muted)}>
               ▾
             </span>
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          className="max-h-[70vh] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto rounded-sm px-3 py-2.5"
+          className={cn("max-h-[70vh] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto px-3 py-2.5", shape.box)}
           side="bottom"
           align="start"
         >
-          <p className="mb-1.5 font-semibold">{lensScreenName}</p>
+          <p className={cn("mb-1.5", weight.strong)}>{lensScreenName}</p>
           {/* ピルの状態ドットの意味。titleはスマホでは出ないため、開いた先で文として読ませる。 */}
           {statusNotice && (
             <p className={cn(typeRole.body, "mb-1.5")} role="status">
@@ -137,8 +139,7 @@ export default function LensControl({
             </p>
           )}
           <ToggleGroup
-            variant="chips"
-            className="flex-col flex-nowrap gap-0"
+            variant="radioList"
             deselectable
             value={unselected ? "" : lens}
             onValueChange={(id) => onLensChange(id === "" ? UNSELECTED_LENS_ID : id)}
@@ -149,7 +150,7 @@ export default function LensControl({
               <LensRow key={option.id} option={option} />
             ))}
           </ToggleGroup>
-          <div className="mt-1.5 flex justify-end gap-1 border-t border-[var(--color-border)] pt-1.5">
+          <div className={cn("mt-1.5 flex justify-end gap-1 pt-1.5", line.top)}>
             <Button
               onClick={() => onLensChange(UNSELECTED_LENS_ID)}
               disabled={unselected}

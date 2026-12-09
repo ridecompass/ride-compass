@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, weight } from "@/components/ui/Text/Text";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { reachesMinute } from "@/lib/duration";
 import { formatAlongDistance } from "@/lib/geoDistance";
@@ -8,6 +8,7 @@ import { formatPenalty } from "@/lib/routePenalty";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 import type { RouteSegmentDetail } from "@/types/route";
+import { cn } from "@/lib/cn";
 
 const RAIL = mapDisplay.avoidanceRail;
 const MARK_WIDTH_PX = 22;
@@ -53,7 +54,7 @@ export default function RailReason({ segment }: { segment: RouteSegmentDetail })
               <RailMark avoided={stretch.seconds > 0} />
               <span>{row?.label ?? stretch.row_key}</span>
               {reachesMinute(stretch.seconds) ? (
-                <span className="ml-auto pl-2 font-semibold">{formatPenalty(stretch.seconds)}</span>
+                <span className={cn("ml-auto pl-2", weight.strong)}>{formatPenalty(stretch.seconds)}</span>
               ) : (
                 <span className="sr-only">{t("route.segment.railKind", { avoided: String(stretch.seconds > 0) })}</span>
               )}

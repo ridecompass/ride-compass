@@ -14,6 +14,8 @@ export const badgeVariants = cva(
         outline: "rounded-full border border-[var(--color-border-strong)] px-1.5 text-[var(--color-neutral)]",
         /** 補足の区別（合成・最速等）。 */
         muted: "bg-[var(--color-surface-2)] text-[var(--color-muted)]",
+        /** ボタンの角に置く件数。 */
+        count: "h-3.5 min-w-3.5 justify-center rounded-full bg-[var(--color-accent)] px-0.5 leading-3.5 text-white",
       },
     },
     defaultVariants: { variant: "muted" },

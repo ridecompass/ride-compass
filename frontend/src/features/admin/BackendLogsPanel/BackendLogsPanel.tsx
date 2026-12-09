@@ -14,6 +14,8 @@ import { LogLine } from "@/components/ui/LogLine/LogLine";
 import { textVariants } from "@/components/ui/Text/Text";
 import { errorMessage } from "@/lib/apiError";
 import { getQueryClient } from "@/lib/queryClient";
+import { line, surface } from "@/components/ui/surface";
+import { cn } from "@/lib/cn";
 
 const DEFAULT_LIMIT = 200;
 /** 選べるレベル（軽い順）。**backendの宣言の並びそのもの**（生成物`vocabulary.ts: logLevels`）。キーの過不足は
@@ -108,7 +110,7 @@ export default function BackendLogsPanel() {
           </div>
           {/* ログ取得の失敗（error）とは原因も対処も別なので、同じ行へ混ぜない。 */}
           {copyError && <p className={textVariants({ variant: "error" })}>{copyError}</p>}
-          <div className="max-h-96 overflow-auto rounded-sm border border-[var(--color-border-muted)] bg-[var(--color-surface)] p-2">
+          <div className={cn("max-h-96 overflow-auto p-2", line.box, surface.base)}>
             {lines.map((line, i) => (
               <LogLine key={i} tone={logTone(levels[i])} data-level={levels[i]}>
                 {line}

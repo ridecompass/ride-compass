@@ -13,7 +13,8 @@ import type { AmedasObservation, GridPointToday as GridPointTodayValues } from "
 import { observedWind } from "../observedWind";
 import { getAmedasWeatherDisplay } from "./amedasWeatherIcon";
 import GridPointToday from "./GridPointToday";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { line, shape } from "@/components/ui/surface";
 
 interface WeatherPanelProps {
   amedas: AmedasObservation | null;
@@ -47,7 +48,7 @@ function isCurrentlyDay(twilight: AmedasObservation["twilight"]): boolean {
 }
 
 function Divider() {
-  return <span className="w-px flex-shrink-0 self-stretch bg-[var(--color-border)]" aria-hidden="true" />;
+  return <span className={cn("w-px flex-shrink-0 self-stretch", line.rule)} aria-hidden="true" />;
 }
 
 export default function WeatherPanel({ amedas, error, today, todayError, mapBearingDeg }: WeatherPanelProps) {
@@ -134,10 +135,15 @@ export default function WeatherPanel({ amedas, error, today, todayError, mapBear
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="bare" className="min-w-0 rounded-sm" usage={t("usage")}>
+        <Button variant="ghost" size="bare" className={cn("min-w-0", shape.box)} usage={t("usage")}>
           {/* 気温・風向風速・降水量・天気アイコンをアイコン+数値だけの統計チップとして1行に並べる
               （はみ出した分は横へ流し、ヘッダーを2行にしない）。ボタンの中に置くのでdivでなくspan。 */}
-          <span className="flex flex-nowrap items-center gap-2 overflow-x-auto text-[var(--foreground)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <span
+            className={cn(
+              "flex flex-nowrap items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+              tone.base,
+            )}
+          >
             {items.map(({ term, stat }, index) => (
               <Fragment key={term}>
                 {index > 0 && <Divider />}
@@ -148,28 +154,23 @@ export default function WeatherPanel({ amedas, error, today, todayError, mapBear
         </Button>
       </PopoverTrigger>
       <PopoverContent layer="header" className="w-72 max-w-[calc(100vw-2*var(--space-3))]" side="bottom" align="start">
-        <p className={cn(textVariants({ variant: "note" }), "font-bold tracking-wide")}>{t("amedas")}</p>
-        <p className={cn(typeRole.body, "font-semibold")}>
+        <p className={cn(textVariants({ variant: "note" }), "tracking-wide", weight.bold)}>{t("amedas")}</p>
+        <p className={cn(typeRole.body, weight.strong)}>
           {amedas.station_name}
           <span className="ml-2 tabular-nums">{formatJstHourMinute(new Date(amedas.observed_at))}</span>
         </p>
         <dl className={cn(typeRole.body, "mt-1 grid grid-cols-[auto_1fr] gap-x-3")}>
           {items.map(({ term, value }) => (
             <div key={term} className="contents">
-              <dt className="text-[var(--color-muted)]">{term}</dt>
+              <dt className={tone.muted}>{term}</dt>
               <dd className="m-0 tabular-nums">{value}</dd>
             </div>
           ))}
         </dl>
         <p className={cn(textVariants({ variant: "note" }), "mt-1")}>{t("amedasNote")}</p>
         {amedas.twilight !== null && (
-          <dl
-            className={cn(
-              typeRole.body,
-              "mt-2 grid grid-cols-[auto_1fr] gap-x-3 border-t border-[var(--color-border)] pt-2",
-            )}
-          >
-            <dt className="text-[var(--color-muted)]">{t("twilight")}</dt>
+          <dl className={cn(typeRole.body, "mt-2 grid grid-cols-[auto_1fr] gap-x-3 pt-2", line.top)}>
+            <dt className={tone.muted}>{t("twilight")}</dt>
             <dd className="m-0 tabular-nums">
               {formatClockTime(amedas.twilight.sunrise)}〜{formatClockTime(amedas.twilight.sunset)}
             </dd>

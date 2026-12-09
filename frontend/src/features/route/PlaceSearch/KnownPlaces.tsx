@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/Button/Button";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { DeleteSavedIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import type { PlaceCandidate } from "@/types/route";
 
@@ -13,7 +13,7 @@ export function PlaceName({ place, className }: { place: PlaceCandidate; classNa
     <span className={cn("min-w-0 flex-auto wrap-anywhere", className)}>
       {place.name}
       {place.area !== null && (
-        <span className={cn("ml-1.5 font-normal", textVariants({ variant: "note" }))}>{place.area}</span>
+        <span className={cn("ml-1.5", weight.normal, textVariants({ variant: "note" }))}>{place.area}</span>
       )}
     </span>
   );

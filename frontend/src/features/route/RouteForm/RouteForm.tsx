@@ -15,7 +15,7 @@ import PointMark from "@/components/PinMark/PointMark";
 import { Button } from "@/components/ui/Button/Button";
 import { RowButton, RowList } from "@/components/ui/Row/Row";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { leading, textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
 import { pointNames } from "@/features/route/pointNames";
 import { usePlaceAreas } from "@/features/route/usePlaceAreas";
 import PointList, { type OpenPointSearch } from "./PointList";
@@ -29,6 +29,7 @@ import Ruler, { type RulerFrame } from "@/components/ui/Ruler/Ruler";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { cn } from "@/lib/cn";
+import { line, shape, surface } from "@/components/ui/surface";
 
 /** 「ルート設定」区分のタブ。タブ列（`SettingsTabsList.tsx`）と選択状態は外が持ち（見出し行に置くため）、
  * ここは各タブの中身だけを描く。 */
@@ -58,7 +59,7 @@ interface RouteFormProps extends Omit<PointListProps, "conditions"> {
 }
 
 const MAX_DISTANCE_KM = routeGenerateConfig.max_distance_km;
-const ROUTE_SHAPE_ITEM_CLASS = "flex-col gap-px px-1.5 py-0.5 leading-none";
+const ROUTE_SHAPE_ITEM_CLASS = `flex-col gap-px px-1.5 py-0.5 ${leading.none}`;
 
 /** 距離の目標のルーラーのコマ。止まる刻みごとに1コマで（下限は1刻み分）、10kmごとに太い目盛りと数を付ける。 */
 const DISTANCE_FRAMES: RulerFrame[] = Array.from({ length: Math.floor(MAX_DISTANCE_KM / DISTANCE_STEP_KM) }, (_, i) => {
@@ -151,7 +152,7 @@ export default function RouteForm({
                   // 値の桁が変わってもルーラーの幅を変えない（滑らせている途中に幅が変わると、ルーラーが測り直して指から外れる）。
                   typeRole.body,
                   "min-w-[3.5em] flex-none text-right tabular-nums",
-                  !distanceTargeted && "text-[var(--color-muted)]",
+                  !distanceTargeted && `${tone.muted}`,
                 )}
               >
                 {distanceTargeted
@@ -255,7 +256,7 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
           />
           {lengthName}
         </label>
-        <span className={cn(typeRole.body, "font-bold tabular-nums", !distanceTargeted && "text-[var(--color-muted)]")}>
+        <span className={cn(typeRole.body, "tabular-nums", weight.bold, !distanceTargeted && `${tone.muted}`)}>
           {distanceTargeted
             ? t("route.routeForm.distanceValue", { distance: distanceInput })
             : t("route.routeForm.noDistance")}
@@ -278,10 +279,7 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
     <div className="flex flex-col gap-1">
       <Button
         size="bare"
-        className={cn(
-          typeRole.body,
-          "w-full justify-start gap-2 rounded-sm border border-[var(--color-border-strong)] px-3 text-left whitespace-normal",
-        )}
+        className={cn(typeRole.body, "w-full justify-start gap-2 px-3 text-left whitespace-normal", line.control)}
         onClick={(event) => openSearchRef.current?.({ role: "destination" }, event.currentTarget)}
         aria-label={
           destination === null ? undefined : t("route.routeForm.destinationChange", { name: names.destination })
@@ -289,7 +287,7 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
         usage={t("route.routeForm.destinationSearchUsage")}
       >
         {destination === null ? (
-          <span className="text-[var(--color-muted)]">{t("route.routeForm.destinationSearch")}</span>
+          <span className={tone.muted}>{t("route.routeForm.destinationSearch")}</span>
         ) : (
           <>
             <PointMark role="destination" originLocated={originLocated} size={20} />
@@ -336,11 +334,13 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
         </RowList>
         {!loop && length}
       </div>
-      <div className="sticky bottom-0 z-10 flex items-start gap-2 bg-[var(--background)] pt-1">
+      <div className={cn("sticky bottom-0 z-10 flex items-start gap-2 pt-1", surface.page)}>
         <Button
           className={cn(
             typeRole.body,
-            "max-w-[50%] min-w-0 flex-none gap-1.5 rounded-full text-left leading-tight whitespace-normal group-data-[level=medium]/sheet:hidden",
+            "max-w-[50%] min-w-0 flex-none gap-1.5 text-left whitespace-normal group-data-[level=medium]/sheet:hidden",
+            shape.pill,
+            leading.tight,
           )}
           onClick={(event) => openSearchRef.current?.({ role: "origin" }, event.currentTarget)}
           usage={t("route.routeForm.departureUsage")}

@@ -17,12 +17,17 @@ export const dotVariants = cva("inline-block size-2 shrink-0 rounded-full", {
       /** 場所だけ取って何も描かない（行の頭をそろえる）。 */
       none: "bg-transparent",
     },
+    placement: {
+      inline: "",
+      /** 押せる所の右上の角に重ねる（地の色の縁で、下の枠から切り離す）。 */
+      corner: "absolute -top-0.5 -right-0.5 ring-2 ring-[var(--color-surface)]",
+    },
   },
-  defaultVariants: { tone: "neutral" },
+  defaultVariants: { tone: "neutral", placement: "inline" },
 });
 
 interface DotProps extends React.HTMLAttributes<HTMLSpanElement>, VariantProps<typeof dotVariants> {}
 
-export function Dot({ className, tone, ...props }: DotProps) {
-  return <span className={cn(dotVariants({ tone }), className)} {...props} />;
+export function Dot({ className, tone, placement, ...props }: DotProps) {
+  return <span className={cn(dotVariants({ tone, placement }), className)} {...props} />;
 }

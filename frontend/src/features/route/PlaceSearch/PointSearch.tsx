@@ -13,7 +13,7 @@ import {
   SelectedSpotIcon,
 } from "@/components/ui/icons/lucideIcons";
 import { PopoverArrow, PopoverContent } from "@/components/ui/Popover/Popover";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants, tone } from "@/components/ui/Text/Text";
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import KnownPlaces, { PlaceRow } from "@/features/route/PlaceSearch/KnownPlaces";
 import { PREDICTION_MIN_LENGTH, type usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
@@ -24,6 +24,8 @@ import type { SavedPlacesState } from "@/features/route/useSavedPlaces";
 import { useCloseOnBack } from "@/hooks/useCloseOnBack";
 import { cn } from "@/lib/cn";
 import type { PlaceCandidate } from "@/types/route";
+
+import { fieldBoxClass, fieldInputClass } from "@/components/ui/Input/Input";
 
 interface PointSearchProps {
   /** 置く地点の呼び名（見出しと欄の読み上げに出す）。 */
@@ -125,7 +127,7 @@ export default function PointSearch({
         if (typing && event.target !== inputRef.current) event.preventDefault();
       }}
     >
-      {!isMobile && <PopoverArrow className="fill-[var(--color-surface)]" width={14} height={7} />}
+      {!isMobile && <PopoverArrow width={14} height={7} />}
       <div className="flex items-center gap-2">
         {mark}
         <span className={cn(textVariants({ variant: "note" }), "flex-auto")}>{title}</span>
@@ -143,7 +145,7 @@ export default function PointSearch({
       {!savedOnly && (
         <form
           role="search"
-          className="flex h-8 flex-none items-center gap-1.5 rounded-sm border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2 focus-within:border-[var(--color-accent)]"
+          className={cn("flex h-8 flex-none items-center gap-1.5 px-2", fieldBoxClass)}
           onSubmit={(event) => {
             event.preventDefault();
             lookup.submit();
@@ -157,10 +159,7 @@ export default function PointSearch({
             aria-label={t("input", { title })}
             placeholder={t("placeholder")}
             enterKeyHint="search"
-            className={cn(
-              typeRole.input,
-              "min-w-0 flex-auto self-stretch bg-transparent text-[var(--foreground)] outline-none placeholder:text-[var(--color-muted)] [&::-webkit-search-cancel-button]:appearance-none",
-            )}
+            className={cn(fieldInputClass, "flex-auto self-stretch [&::-webkit-search-cancel-button]:appearance-none")}
             {...lookup.inputProps()}
             data-usage={t("inputUsage", { min: String(PREDICTION_MIN_LENGTH), result: chooseResult })}
           />
@@ -173,7 +172,7 @@ export default function PointSearch({
                 inputRef.current?.focus();
               }}
               aria-label={t("clear")}
-              className="flex-none text-[var(--foreground)]"
+              className={cn("flex-none", tone.base)}
               usage={t("clearUsage")}
             >
               ✕

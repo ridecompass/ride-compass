@@ -11,6 +11,7 @@ import { MINUTE_UNIT, secondsToMinutes } from "@/lib/duration";
 import { roundToDigits, signMark } from "@/lib/numberFormat";
 import { routeEdgeKms } from "@/lib/routeDistance";
 import type { RouteCandidate } from "@/types/route";
+import { tone } from "@/components/ui/Text/Text";
 
 /** 変えた区間1つ。位置は元のルートの始点からの距離。 */
 interface ChangedStretch {
@@ -100,9 +101,10 @@ export function deltaTone({ delta, digits }: Pick<MetricDifference, "delta" | "d
   return { "data-worse": shown > 0, "data-better": shown < 0 };
 }
 
-/** 差の色（`deltaTone`の属性を読む）。 */
-export const DELTA_TONE_CLASS =
-  "data-[better=true]:text-[var(--color-accent-text)] data-[worse=true]:text-[var(--color-route-splice)]";
+/** 差の色（良くなればアクセント、悪くなれば合成の色）。 */
+export function deltaToneClass(attrs: ReturnType<typeof deltaTone>): string {
+  return attrs["data-better"] ? tone.accent : attrs["data-worse"] ? tone.splice : "";
+}
 
 /** 差の表記（例: `+0.4`・`−2`・`±0`）。 */
 export function formatDelta(value: number, digits: number): string {

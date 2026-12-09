@@ -23,9 +23,10 @@ import {
 import { Button } from "@/components/ui/Button/Button";
 import { NumberInput } from "@/components/ui/NumberInput/NumberInput";
 import { Input } from "@/components/ui/Input/Input";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { leading, textVariants, typeRole, weight } from "@/components/ui/Text/Text";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
+import { elevation, shape, surface } from "@/components/ui/surface";
 
 /** 想定速度が何の速さか（backendの走行モデルが逆算に使う条件）。 */
 const CRUISE_SPEED_LABEL = routeGenerateConfig.cruise_speed_label;
@@ -73,7 +74,7 @@ function ConditionTrigger({
     >
       {icon}
       <span
-        className={cn(typeRole.caption, "flex flex-col items-center leading-[1.1] font-semibold whitespace-nowrap")}
+        className={cn(typeRole.caption, "flex flex-col items-center whitespace-nowrap", leading.none, weight.strong)}
       >
         {children}
       </span>
@@ -178,7 +179,10 @@ export default function RideConditionBar({
             <h2
               className={cn(
                 textVariants({ variant: "heading" }),
-                "rounded-sm bg-[var(--color-surface)] px-2 py-1 shadow-float",
+                "px-2 py-1",
+                shape.box,
+                surface.base,
+                elevation.float,
               )}
             >
               {t("departure.heading")}

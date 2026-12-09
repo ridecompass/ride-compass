@@ -22,7 +22,10 @@ export const PopoverTrigger = forwardRef<
 /** 押した部品以外の位置へ開くときの目印（`virtualRef`で要素を指す）。 */
 export const PopoverAnchor = RadixPopover.Anchor;
 /** 浮きパネルから目印を指す三角。 */
-export const PopoverArrow = RadixPopover.Arrow;
+/** 浮きパネルから指す先への三角。面と同じ地の色で塗る。 */
+export function PopoverArrow({ className, ...props }: React.ComponentProps<typeof RadixPopover.Arrow>) {
+  return <RadixPopover.Arrow className={cn("fill-[var(--color-surface)]", className)} {...props} />;
+}
 
 /** 画面の端へ寄せて開くとき、端との間に空ける幅（px。どの浮きパネルも同じ）。 */
 const POPOVER_COLLISION_PADDING_PX = 8;
