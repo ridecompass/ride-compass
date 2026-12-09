@@ -14,7 +14,6 @@ import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route
 import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
-import { tone, typeRole } from "@/components/ui/Text/Text";
 
 const ROUTE_COUNTS = Array.from(
   { length: routeGenerateConfig.max_routes - routeGenerateConfig.min_routes + 1 },
@@ -42,12 +41,13 @@ export function RouteCountPicker({
       <PopoverTrigger asChild>
         {/* 今の数を出す選び手なので、数を文字で出す（5-1 の「画面の値を名前に含む操作」）。 */}
         <Button
+          size="sm"
           className={cn("tabular-nums", className)}
           aria-label={t("route.generate.countWithValue", { count: routeCount.maxRoutesInput })}
           usage={t("route.generate.countUsage")}
         >
           {t("route.generate.countValue", { count: routeCount.maxRoutesInput })}
-          <span aria-hidden="true" className={cn(typeRole.caption, tone.muted)}>
+          <span aria-hidden="true" className={cn("text-caption", "text-muted")}>
             ▾
           </span>
         </Button>
@@ -106,6 +106,7 @@ export default function GenerateRouteActions({ generation, routeCount }: Generat
       <RouteCountPicker routeCount={routeCount} />
       <Button
         variant="primary"
+        size="lg"
         className="relative"
         onClick={() => void generation.submit()}
         aria-label={showDirty ? t("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT }) : undefined}

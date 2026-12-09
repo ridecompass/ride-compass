@@ -11,7 +11,6 @@ import SavedList from "@/features/route/SavedList/SavedList";
 import { newPlacings } from "@/features/route/pointNames";
 import type { SavedPlace } from "@/features/route/savedPlaces";
 import type { PinRole } from "@/types/route";
-import { weight } from "@/components/ui/Text/Text";
 
 interface SavedPlacesPanelProps {
   places: SavedPlace[];
@@ -36,7 +35,7 @@ export default function SavedPlacesPanel({ places, waypointsFull, loop, onRecall
       items={places}
       noun={t("savedPlaces.noun")}
       howToSave={t("savedPlaces.howToSave")}
-      renderMain={(place) => <PlaceName place={place} className={weight.strong} />}
+      renderMain={(place) => <PlaceName place={place} className="font-semibold" />}
       renderActions={(place) => (
         <Popover open={recalling === place.name} onOpenChange={(open) => setRecalling(open ? place.name : null)}>
           <PopoverTrigger asChild>

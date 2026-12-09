@@ -6,7 +6,6 @@ import { useState } from "react";
 import { MoreMenu, MoreMenuItem } from "@/components/MoreMenu/MoreMenu";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import { ClearRoutesIcon } from "@/components/ui/icons/lucideIcons";
-import { tone, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import RouteCandidateActions from "@/features/route/RouteCandidateActions/RouteCandidateActions";
 import { CandidateFiguresInfo } from "@/features/route/RouteOutcome/CandidateFigureNotes";
@@ -34,7 +33,7 @@ export default function RouteOutcomeHeaderActions({ planner }: RouteOutcomeHeade
   );
   return (
     <>
-      <span className={cn(typeRole.hint, tone.muted, "inline-flex items-center gap-0.5 whitespace-nowrap")}>
+      <span className={cn("text-hint", "text-muted", "inline-flex items-center gap-0.5 whitespace-nowrap")}>
         {t("count", { count: String(results.routes.length) })}
         <CandidateFiguresInfo />
       </span>

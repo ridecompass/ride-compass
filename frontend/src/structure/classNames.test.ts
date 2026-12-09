@@ -16,7 +16,7 @@ import { expressions, latest } from "@maplibre/maplibre-gl-style-spec";
 import { compile } from "tailwindcss";
 import { describe, expect, it } from "vitest";
 
-import { THEME_SHADOWS } from "@/lib/cn";
+import { THEME_SHADOWS, THEME_TEXT } from "@/lib/cn";
 
 import { SRC_ROOT, walkTree } from "./sourceTree";
 
@@ -76,9 +76,12 @@ describe("色・枠・影のクラス", () => {
     expect(await notGenerated(utilityWords(SRC_ROOT))).toEqual([]);
   });
 
-  it("lib/cn が影と知る名前は、globals.css の @theme の影の名前と同じ", () => {
-    const names = [...GLOBALS_CSS.matchAll(/^\s*--shadow-([a-z0-9-]+):/gm)].map((m) => m[1]);
-    expect([...THEME_SHADOWS].sort()).toEqual([...new Set(names)].sort());
+  it.each([
+    { kind: "shadow", known: THEME_SHADOWS },
+    { kind: "text", known: THEME_TEXT },
+  ])("lib/cn が知る $kind の名前は、globals.css の @theme の名前と同じ", ({ kind, known }) => {
+    const names = [...GLOBALS_CSS.matchAll(new RegExp(`^\\s*--${kind}-([a-z0-9-]+):`, "gm"))].map((m) => m[1]);
+    expect([...known].sort()).toEqual([...new Set(names)].sort());
   });
 
   it("テーマの色・前置き付き・透明度付きは作られ、綴り違いと既定の色は作られない", async () => {

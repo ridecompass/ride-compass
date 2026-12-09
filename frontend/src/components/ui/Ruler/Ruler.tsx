@@ -4,7 +4,6 @@ import { useEffect, useEffectEvent, useMemo, useRef } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
 import { cn } from "@/lib/cn";
-import { typeRole } from "@/components/ui/Text/Text";
 
 /** ルーラーの1コマ。`label`は読み上げと選んだ値の文。`major`は目盛りを太く、コマを広くする。
  * `tickLabel`は目盛りの下の短い文字（重ならないよう呼ぶ側が間引く）。 */
@@ -136,7 +135,7 @@ export default function Ruler({
               aria-hidden="true"
             />
             {/* 文字の無いコマも高さを確保する（縦の位置が揃うように）。 */}
-            <span className={cn(typeRole.caption, "mt-1 block h-3 max-w-9 truncate leading-3 text-muted tabular-nums")}>
+            <span className={cn("text-caption", "mt-1 block h-3 max-w-9 truncate leading-3 text-muted tabular-nums")}>
               {f.tickLabel ?? ""}
             </span>
           </div>

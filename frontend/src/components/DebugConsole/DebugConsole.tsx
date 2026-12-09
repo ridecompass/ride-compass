@@ -9,7 +9,7 @@ import FloatingPanel from "@/components/FloatingPanel/FloatingPanel";
 import { Button } from "@/components/ui/Button/Button";
 import { Select } from "@/components/ui/Input/Input";
 import { LogLine } from "@/components/ui/LogLine/LogLine";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 interface DebugConsoleProps {
@@ -66,7 +66,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
           <Select
             value={minLevel}
             onChange={(e) => setMinLevel(e.target.value as DebugLogLevel)}
-            className={cn(typeRole.caption, "px-1 py-0.5")}
+            className={cn("text-caption", "px-1 py-0.5")}
             aria-label="表示するログレベルの下限"
             data-usage="出すログの重要度の下限を選びます。下限より低いログは隠れます。"
           >

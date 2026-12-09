@@ -4,7 +4,7 @@
  *
  * 群・カテゴリの名前と並びはbackendの宣言（生成物）から導き、テストでも書き写さない。
  *
- * ここで見ないもの: 行・▶の内訳・行の印・ルートの行・まとめての操作 → `MapOverlayControls.test.tsx`
+ * ここで見ないもの: 行・▾の内訳・行の印・ルートの行・まとめての操作 → `MapOverlayControls.test.tsx`
  */
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 
 const ROAD_LABEL = MAP_OVERLAY_GROUP_LABELS[ROAD];
 const INITIAL = MAP_OVERLAY_GROUP_INITIAL_ITEMS[ROAD];
-const chooser = () => screen.getByRole("button", { name: /^項目を選ぶ/ });
+const chooser = () => screen.getByRole("button", { name: /^＋ 項目/ });
 
 afterEach(() => {
   window.localStorage.clear();
@@ -60,15 +60,15 @@ describe("群", () => {
     expect(rowNames(second.list)).toEqual(["member"]);
   });
 
-  it("項目を選んだことの無い群は、並びの先頭から宣言の数だけを並べ、並べていない数を「項目を選ぶ」に出す。地図に出している項目は先頭でなくても並べる", async () => {
+  it("項目を選んだことの無い群は、並びの先頭から宣言の数だけを並べ、並べていない数を「＋ 項目」に出す。地図に出している項目は先頭でなくても並べる", async () => {
     const names = Array.from({ length: INITIAL + 2 }, (_, i) => `m${i}`);
     const { list } = await setup(names.map((name, i) => chip(name, { on: i === INITIAL + 1 })));
 
     expect(rowNames(list)).toEqual([...names.slice(0, INITIAL), names[INITIAL + 1]]);
-    expect(chooser()).toHaveAccessibleName("項目を選ぶ（ほかに 1 件）");
+    expect(chooser()).toHaveAccessibleName("＋ 項目（ほかに1件）");
   });
 
-  it("「項目を選ぶ」で外した項目は一覧に並べず（地図に出していればOFFにする）、次の訪問でも保ち、並べ直してもONにはしない", async () => {
+  it("「＋ 項目」で外した項目は一覧に並べず（地図に出していればOFFにする）、次の訪問でも保ち、並べ直してもONにはしない", async () => {
     const first = await setup([chip("kept"), chip("dropped", { on: true })]);
 
     await first.user.click(chooser());

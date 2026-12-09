@@ -451,7 +451,7 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         panel_hint=(
             f"・ルートの結果の「{PRIMARY_ATTRIBUTES_BY_ID['landcover'].label}」は道の周り",
             LayerTextSlot("landcoverRingOuterM", after="m"),
-            "の割合で、この塗りとは別です。",
+            "の割合で、この地図の色とは別に求めています。",
         ),
     ),
     "stop_poi": _tile_layer(

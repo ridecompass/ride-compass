@@ -179,7 +179,7 @@ export const mapDisplay = {
           "before": "",
           "after": "m"
         },
-        "の割合で、この塗りとは別です。"
+        "の割合で、この地図の色とは別に求めています。"
       ],
       "hideMissingRows": false,
       "segmentSeries": "landcoverClass"

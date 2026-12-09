@@ -19,7 +19,6 @@ import { rememberConsent } from "@/lib/consentMark";
 import { getQueryClient } from "@/lib/queryClient";
 import { endedRideIds, removeRideTrack } from "@/lib/rideTrackStore";
 import { consentToTerms, signInWithGoogle, type AccountStatus } from "@/services/accountApi";
-import { surface } from "@/components/ui/surface";
 
 /**
  * Google でログインして今の規約の版に同意するまで、地図の画面の上に最初の画面を重ね、後ろの地図は触れなくする。最初の画面の
@@ -47,7 +46,7 @@ export default function AccountGate({ children }: { children: (open: boolean) =>
           data-account-gate={known || account.error ? "shown" : "loading"}
           className={cn(
             "fixed inset-0 z-(--z-floating-panel) flex items-center justify-center overflow-y-auto p-4",
-            surface.scrim,
+            "bg-black/40",
           )}
         >
           {status?.signed_in ? <ConsentCard status={status} /> : <Welcome status={status} account={account} />}

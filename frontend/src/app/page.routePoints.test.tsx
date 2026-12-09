@@ -155,8 +155,8 @@ describe("ルートの近くの点", () => {
     await showLayers(user, ["信号・一時停止", "補給・休憩"]);
     await waitFor(() => expect(pointsOnMap()).toHaveProperty(STOP));
     await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
-    await user.click(screen.getByRole("button", { name: "信号・一時停止の凡例" }));
-    const details = screen.getByRole("region", { name: "信号・一時停止の内訳" });
+    await user.click(screen.getByRole("button", { name: "信号・一時停止の説明と凡例" }));
+    const details = screen.getByRole("region", { name: "信号・一時停止の説明と凡例" });
     await user.click(within(details).getByRole("checkbox", { name: /^信号/ }));
 
     await waitFor(() => expect(pointsOnMap()).not.toHaveProperty(STOP));

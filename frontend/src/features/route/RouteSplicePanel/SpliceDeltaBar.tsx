@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { formatDelta } from "@/features/route/routeEditDiff";
 import { MINUTE_UNIT } from "@/lib/duration";
 import { cn } from "@/lib/cn";
-import { leading, tone, typeRole, weight } from "@/components/ui/Text/Text";
 
 /** 1つの軸の難所の差（分、編集後−元）。 */
 export interface AxisDelta {
@@ -47,7 +46,7 @@ export default function SpliceDeltaBar({
 
   return (
     <div className="mt-0.5 flex items-center gap-1.5">
-      <span className={cn(typeRole.body, leading.none, weight.bold, tone.accent)}>−</span>
+      <span className={cn("text-body", "leading-none", "font-bold", "text-accent-text")}>−</span>
       <div
         className="flex h-3 min-w-0 flex-1 items-stretch"
         role="img"
@@ -56,10 +55,10 @@ export default function SpliceDeltaBar({
           .join(t("deltaSeparator"))}
       >
         {renderDeltaHalf("decrease")}
-        <div className={cn("-my-0.5 w-0.5 bg-current", tone.base)} />
+        <div className={cn("-my-0.5 w-0.5 bg-current", "text-foreground")} />
         {renderDeltaHalf("increase")}
       </div>
-      <span className={cn(typeRole.body, tone.splice, leading.none, weight.bold)}>＋</span>
+      <span className={cn("text-body", "text-route-splice", "leading-none", "font-bold")}>＋</span>
     </div>
   );
 }

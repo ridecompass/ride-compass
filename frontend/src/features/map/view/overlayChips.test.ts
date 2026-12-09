@@ -57,7 +57,7 @@ describe("overlayChips（地図上チップの状態）", () => {
     expect(chipOf(list, "tunnel")).toMatchObject({ notice: null, dataStatus: undefined });
   });
 
-  it("▶パネルの凡例は、絞り込める凡例（いまの凡例にある隠した行つき）と表示専用の凡例", () => {
+  it("▾で開く凡例は、絞り込める凡例（いまの凡例にある隠した行つき）と表示専用の凡例", () => {
     const [road] = roadLegendAxes(ROAD_LAYERS);
     const [, second] = road.entries;
     const list = chips({ hidden: { [road.axisId]: [second.key, "gone"] } });

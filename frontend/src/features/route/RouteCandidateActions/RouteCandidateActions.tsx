@@ -25,7 +25,7 @@ interface RouteCandidateActionsProps {
 export function RideRouteButton({ route, onRide }: { route: RouteCandidate; onRide: (routeId: string) => void }) {
   const t = useTranslations("route.candidate");
   return (
-    <Button variant="primary" onClick={() => onRide(route.id)} usage={t("rideUsage")}>
+    <Button variant="primary" size="lg" onClick={() => onRide(route.id)} usage={t("rideUsage")}>
       <RideModeIcon />
       {t("ride")}
     </Button>

@@ -1,11 +1,10 @@
 import { forwardRef } from "react";
 import { cn } from "@/lib/cn";
-import { typeRole } from "@/components/ui/Text/Text";
 
 // 入力欄（1行・選択）の見た目。どちらも同じ枠・大きさ・フォーカスの輪を持つ。
 export const controlClass = cn(
-  "min-h-11 rounded-sm border border-border-strong bg-surface px-3",
-  cn(typeRole.input, "text-foreground"),
+  "min-h-9 rounded-sm border border-border-strong bg-surface px-3",
+  cn("text-input", "text-foreground"),
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
   "read-only:bg-surface-2 read-only:text-muted disabled:opacity-50",
 );
@@ -15,7 +14,7 @@ export const fieldBoxClass = "rounded-sm border border-border-strong bg-surface 
 
 /** `fieldBoxClass`の中の入力欄。枠と輪は外の枠が持つ。 */
 export const fieldInputClass = cn(
-  typeRole.input,
+  "text-input",
   "min-w-0 bg-transparent text-foreground outline-none placeholder:text-muted",
 );
 

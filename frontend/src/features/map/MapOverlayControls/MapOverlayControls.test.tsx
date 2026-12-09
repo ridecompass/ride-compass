@@ -1,6 +1,6 @@
 /**
  * `MapOverlayControls.tsx`——「表示」のボタンが開く一覧が、先頭のルートの行で選んだ候補の線を出し入れし、行のチェックでON/OFFし、
- * ⓘ・▶を行のすぐ下に開いて説明・内訳・案内・取得状態を読ませ、内訳から凡例を絞り込めること。末尾のまとめての操作が、押せるときだけ押せること。
+ * 行の▾で説明と内訳・案内・取得状態を行のすぐ下に開いて読ませ、内訳から凡例を絞り込めること。末尾のまとめての操作が、押せるときだけ押せること。
  *
  * ここで見ないもの:
  * - 浮かせた一覧の位置取り・画面端での縮み・外を押すと閉じること → Radix Popover
@@ -46,31 +46,31 @@ describe("一覧の行", () => {
     ]);
   });
 
-  it("▶は、凡例があればOFFでも出し（ONにすると何が出るかを先に確かめられる）、中身が無ければ出さない。押すと内訳を一覧の中の行の下に開き、もう一度押すと閉じる", async () => {
+  it("▾は、凡例があればOFFでも出し（ONにすると何が出るかを先に確かめられる）、説明も凡例も無ければ出さない。押すと内訳を一覧の中の行の下に開き、もう一度押すと閉じる", async () => {
     const { user, list } = await setup([
       chip("member", { legendDetails: [legend("a", ["1"])] }),
       chip("empty", { on: true }),
     ]);
-    expect(screen.queryByRole("button", { name: "emptyの凡例" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "emptyの説明と凡例" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "memberの凡例" }));
-    expect(within(list).getByRole("region", { name: "memberの内訳" })).toHaveTextContent("項目1");
-    await user.click(screen.getByRole("button", { name: "memberの凡例" }));
-    expect(screen.queryByRole("region", { name: "memberの内訳" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "memberの説明と凡例" }));
+    expect(within(list).getByRole("region", { name: "memberの説明と凡例" })).toHaveTextContent("項目1");
+    await user.click(screen.getByRole("button", { name: "memberの説明と凡例" }));
+    expect(screen.queryByRole("region", { name: "memberの説明と凡例" })).not.toBeInTheDocument();
   });
 
-  it("行のⓘを押すと、説明を一覧の中の行の下に開く", async () => {
+  it("凡例が無くても説明があれば▾を出し、押すと説明を一覧の中の行の下に開く", async () => {
     const { user, list } = await setup([chip("with_hint", { panelHint: "説明文" })]);
-    await user.click(within(list).getByRole("button", { name: "with_hintの説明を表示" }));
-    expect(within(list).getByText("説明文")).toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: "with_hintの説明と凡例" }));
+    expect(within(list).getByRole("region", { name: "with_hintの説明と凡例" })).toHaveTextContent("説明文");
   });
 });
 
-describe("▶の内訳", () => {
+describe("▾の説明と凡例", () => {
   async function openDetails(layer: OverlayLayerChip) {
     const view = await setup([layer]);
-    await view.user.click(screen.getByRole("button", { name: `${layer.label}の凡例` }));
-    return { ...view, panel: screen.getByRole("region", { name: `${layer.label}の内訳` }) };
+    await view.user.click(screen.getByRole("button", { name: `${layer.label}の説明と凡例` }));
+    return { ...view, panel: screen.getByRole("region", { name: `${layer.label}の説明と凡例` }) };
   }
 
   it("絞り込める軸は、軸の名前の見出しを持ち、1行ずつと見出しでまとめて切り替えられる", async () => {
@@ -102,7 +102,7 @@ describe("▶の内訳", () => {
     expect(within(panel).queryByText("項目1")).not.toBeInTheDocument();
   });
 
-  it("取得状態があれば、凡例の上へ同じ文言を出す（凡例が無くても▶を出す）", async () => {
+  it("取得状態があれば、凡例の上へ同じ文言を出す（凡例が無くても▾を出す）", async () => {
     const { panel, unmount } = await openDetails(
       chip("layer", { on: true, dataStatus: "error", legendDetails: [legend("a", ["1"])] }),
     );
@@ -111,7 +111,7 @@ describe("▶の内訳", () => {
     unmount();
 
     await setup([chip("status_only", { on: true, dataStatus: "empty" })]);
-    expect(screen.getByRole("button", { name: "status_onlyの凡例" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "status_onlyの説明と凡例" })).toBeInTheDocument();
   });
 
   it("値の但し書きは、ONの間だけ凡例と並べて出す（OFFでは出さない）", async () => {

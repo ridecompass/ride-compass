@@ -13,7 +13,6 @@ import { DISTANCE_STEP_KM, ROUTE_SHAPE_NAMES } from "@/features/route/savedCondi
 import SavedPlacesPanel from "@/features/route/SavedPlacesPanel/SavedPlacesPanel";
 import { Button } from "@/components/ui/Button/Button";
 import { RowButton, RowList } from "@/components/ui/Row/Row";
-import { leading, tone, typeRole } from "@/components/ui/Text/Text";
 import PointList from "./PointList";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { RulerIcon } from "@/components/ui/icons/lucideIcons";
@@ -25,7 +24,6 @@ import Ruler, { type RulerFrame } from "@/components/ui/Ruler/Ruler";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { cn } from "@/lib/cn";
-import { surface } from "@/components/ui/surface";
 
 /** 「ルート設定」区分のタブ。タブ列（`SettingsTabsList.tsx`）と選択状態は外が持ち（見出し行に置くため）、
  * ここは各タブの中身だけを描く。 */
@@ -51,12 +49,14 @@ interface RouteFormProps extends Omit<PointListProps, "conditions"> {
   /** 「保存」タブの「設定」の中身（保存した設定の一覧）。 */
   savedConditionsPanel: React.ReactNode;
   /** スマホの板の条件の顔として描くときの、下に貼り付く主役のボタンと、「詳しい条件」を開く操作。無ければ PC の形で描く。 */
-  mobile?: { createRoute: ReactNode; onOpenDetails: () => void };
+  /** スマホの板の顔。`createRoute`は主役のボタンを、右につなぐ距離の操作（`option`）と組んで返す。 */
+  mobile?: {
+    createRoute: (option: (variant: "primary" | "secondary") => ReactNode) => ReactNode;
+    onOpenDetails: () => void;
+  };
 }
 
 const MAX_DISTANCE_KM = routeGenerateConfig.max_distance_km;
-const ROUTE_SHAPE_ITEM_CLASS = `flex-col gap-px px-1.5 py-0.5 ${leading.none}`;
-
 /** 距離の目標のルーラーのコマ。止まる刻みごとに1コマで（下限は1刻み分）、10kmごとに太い目盛りと数を付ける。 */
 const DISTANCE_FRAMES: RulerFrame[] = Array.from({ length: Math.floor(MAX_DISTANCE_KM / DISTANCE_STEP_KM) }, (_, i) => {
   const km = (i + 1) * DISTANCE_STEP_KM;
@@ -112,22 +112,7 @@ export default function RouteForm({
             {/* 上から「何を作るか（形と距離の縛り）」→「地点」の順に並べる。形と「距離を決める」（目的地へ向かうときだけ。周回はいつも
                 長さを決める）を1行に、ルーラーと値を次の行に置く。外している間もルーラーは出したまま薄くする（入れ直すと前の値に戻ることが見える）。 */}
             <div className="mb-1 flex flex-wrap items-center gap-1">
-              <ToggleGroup
-                className="flex-none"
-                value={conditions.loop ? "loop" : "destination"}
-                onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
-                aria-label={t("route.routeForm.shape")}
-                usage={t("route.routeForm.shapeUsage")}
-              >
-                <ToggleGroupItem value="loop" className={ROUTE_SHAPE_ITEM_CLASS}>
-                  <LoopRouteIcon />
-                  {ROUTE_SHAPE_NAMES.loop}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="destination" className={ROUTE_SHAPE_ITEM_CLASS}>
-                  <GoalFlagIcon />
-                  {ROUTE_SHAPE_NAMES.destination}
-                </ToggleGroupItem>
-              </ToggleGroup>
+              <ShapeToggle conditions={conditions} className="flex-none" />
               {!conditions.loop && (
                 <Toggle
                   variant="outline"
@@ -154,9 +139,9 @@ export default function RouteForm({
               <span
                 className={cn(
                   // 値の桁が変わってもルーラーの幅を変えない（滑らせている途中に幅が変わると、ルーラーが測り直して指から外れる）。
-                  typeRole.body,
+                  "text-body",
                   "min-w-13 flex-none text-right tabular-nums",
-                  !distanceTargeted && `${tone.muted}`,
+                  !distanceTargeted && `text-muted`,
                 )}
               >
                 {distanceTargeted
@@ -224,32 +209,41 @@ export default function RouteForm({
 type MobileGenerateTabProps = Pick<RouteFormProps, "conditions"> &
   NonNullable<RouteFormProps["mobile"]> & { points: Omit<PointListProps, "conditions"> };
 
+/** 周回と目的地の切り替え（PC とスマホで同じ形）。 */
+function ShapeToggle({ conditions, className }: Pick<RouteFormProps, "conditions"> & { className: string }) {
+  const t = useTranslations();
+  return (
+    <ToggleGroup
+      variant="compact"
+      className={className}
+      value={conditions.loop ? "loop" : "destination"}
+      onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
+      aria-label={t("route.routeForm.shape")}
+      usage={t("route.routeForm.shapeUsage")}
+    >
+      <ToggleGroupItem value="loop">
+        <LoopRouteIcon />
+        {ROUTE_SHAPE_NAMES.loop}
+      </ToggleGroupItem>
+      <ToggleGroupItem value="destination">
+        <GoalFlagIcon />
+        {ROUTE_SHAPE_NAMES.destination}
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+}
+
 /**
- * スマホの板の条件の顔。形の切り替えと、出発地から終点までの地点の行を並べ、終点の行の右に距離のチップを置く。小の段は出発地と
- * 終点の行だけで、行の右の操作・経由地・「詳しい条件」は中の段で出す。「ルートを作る」は板の下に貼り付け、どの段でも見せる。
+ * スマホの板の条件の顔。形の切り替えと、出発地から終点までの地点の行を並べる。小の段は出発地と終点の行だけで、行の右の操作・
+ * 経由地・「詳しい条件」は中の段で出す。「ルート生成」は板の下に貼り付けてどの段でも見せ、作り方の選択である距離をその右につなぐ。
  */
 function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: MobileGenerateTabProps) {
   const t = useTranslations();
   return (
     <div className="flex flex-col gap-2">
-      <ToggleGroup
-        className="self-start group-data-[level=closed]/sheet:hidden"
-        value={conditions.loop ? "loop" : "destination"}
-        onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
-        aria-label={t("route.routeForm.shape")}
-        usage={t("route.routeForm.shapeUsage")}
-      >
-        <ToggleGroupItem value="loop">
-          <LoopRouteIcon />
-          {ROUTE_SHAPE_NAMES.loop}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="destination">
-          <GoalFlagIcon />
-          {ROUTE_SHAPE_NAMES.destination}
-        </ToggleGroupItem>
-      </ToggleGroup>
+      <ShapeToggle conditions={conditions} className="self-start group-data-[level=closed]/sheet:hidden" />
       <RowList className="group-data-[level=closed]/sheet:hidden">
-        <PointList conditions={conditions} {...points} endAside={<DistanceChip conditions={conditions} />} />
+        <PointList conditions={conditions} {...points} />
         <RowButton
           label={t("route.routeForm.details")}
           next
@@ -258,16 +252,23 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
           usage={t("route.routeForm.detailsUsage")}
         />
       </RowList>
-      <div className={cn("sticky bottom-0 z-10 flex pt-1", surface.page)}>{createRoute}</div>
+      <div className={cn("sticky bottom-0 z-10 flex pt-1", "bg-background")}>
+        {createRoute((variant) => (
+          <DistanceChip conditions={conditions} variant={variant} />
+        ))}
+      </div>
     </div>
   );
 }
 
 /**
- * 終点の行の距離のチップ。押すと、行の下に目盛りを開く。決めるかといくつにするかを1つの選択にし、目的地へ向かうときは目盛りの
+ * 「ルート生成」の右につなぐ距離の操作。押すと、ボタンの上に目盛りを開く。決めるかといくつにするかを1つの選択にし、目的地へ向かうときは目盛りの
  * 左端のコマを「指定なし」にする（周回はいつも長さを決めるので持たない）。
  */
-function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
+function DistanceChip({
+  conditions,
+  variant,
+}: Pick<RouteFormProps, "conditions"> & { variant: "primary" | "secondary" }) {
   const t = useTranslations();
   const { loop, distanceTargeted, setDistanceTargeted, distanceInput, setDistanceInput } = conditions;
   const [open, setOpen] = useState(false);
@@ -278,8 +279,12 @@ function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
   return (
     <>
       <Button
-        variant="secondary"
-        className="flex-none gap-1 tabular-nums"
+        variant={variant}
+        size="lg"
+        className={cn(
+          "flex-none gap-1 rounded-l-none px-3 tabular-nums",
+          variant === "primary" ? "border-l-white/40" : "border-l-0",
+        )}
         aria-expanded={open}
         aria-controls={panelId}
         data-state={open ? "open" : "closed"}
@@ -290,7 +295,7 @@ function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
         <span aria-hidden="true">{open ? "▴" : "▾"}</span>
       </Button>
       {open && (
-        <div id={panelId} className="order-last flex min-w-0 basis-full pb-2">
+        <div id={panelId} className="order-first flex min-w-0 basis-full pb-2">
           {loop ? (
             <Ruler
               frames={DISTANCE_FRAMES}

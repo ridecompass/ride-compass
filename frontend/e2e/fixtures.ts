@@ -195,9 +195,9 @@ export async function openMobileApp(page: Page, options: OpenOptions = {}): Prom
   await openMapApp(page, options);
 }
 
-/** 板の顔ごとの、もう一方の顔からその顔へ移るボタン（「条件を変える」は後ろに、並んでいる候補を作った条件の要約が続く）。 */
+/** 板の顔ごとの、もう一方の顔からその顔へ移るボタン（「条件変更」は後ろに、並んでいる候補を作った条件の要約が続く）。 */
 const MOBILE_FACE_SWITCH: Record<MobileSheetName, RegExp> = {
-  ルート設定: /^条件を変える/,
+  ルート設定: /条件変更/,
   ルート結果: /^‹ 候補へ戻る$/,
 };
 
@@ -243,14 +243,14 @@ export async function setDistance(sheet: Locator, distanceKm: number) {
   await expect(ruler).toHaveAttribute("aria-valuetext", `${distanceKm}km`);
 }
 
-/** 開いている「ルート設定」の板で「ルートを作る」を押し、候補が出て「ルート結果」の板へ移るまで待って、その板を返す。
+/** 開いている「ルート設定」の板で「ルート生成」を押し、候補が出て「ルート結果」の板へ移るまで待って、その板を返す。
  * 候補が出ない応答では移らないので、候補0件・失敗を見るテストは使わない。 */
 export async function generateInMobileSheet(
   page: Page,
   settings: Locator,
   { timeout = 60_000 }: { timeout?: number } = {},
 ): Promise<Locator> {
-  await settings.getByRole("button", { name: "ルートを作る" }).click();
+  await settings.getByRole("button", { name: "ルート生成" }).click();
   const outcome = page.getByRole("region", { name: "ルート結果" });
   await expect(outcome, "候補が出ず「ルート結果」へ移らなかった（候補0件・失敗は窓で知らせる）").toBeVisible({
     timeout,

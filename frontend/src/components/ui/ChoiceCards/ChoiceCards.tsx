@@ -1,8 +1,7 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
 import { pressable } from "@/components/ui/Button/Button";
-import { line } from "@/components/ui/surface";
-import { typeRole } from "@/components/ui/Text/Text";
+
 import { cn } from "@/lib/cn";
 
 // 1つを選ぶカードの横の並び（候補の一覧）。一覧の項目ごとに「選ぶ」ボタン（`aria-pressed`）を置き、群の区切りの線と、カードの下の帯を
@@ -28,7 +27,7 @@ export const ChoiceCards = forwardRef<HTMLUListElement, ComponentPropsWithoutRef
 
 /** 並びの中の群の区切りの細い線（読み上げには出さない）。 */
 export function ChoiceCardsDivider() {
-  return <li aria-hidden className={cn("w-px flex-none self-stretch", line.rule)} />;
+  return <li aria-hidden className={cn("w-px flex-none self-stretch", "bg-border")} />;
 }
 
 interface ChoiceCardProps extends Omit<ComponentPropsWithoutRef<"button">, "children"> {
@@ -60,7 +59,7 @@ export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(functio
         aria-pressed={selected}
         data-usage={usage}
         className={cn(
-          typeRole.body,
+          "text-body",
           pressable,
           "flex-col items-stretch border-0 bg-transparent px-2 py-1 text-left font-bold text-muted tabular-nums aria-pressed:text-accent-text",
           className,

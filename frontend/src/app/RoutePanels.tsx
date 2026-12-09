@@ -6,7 +6,6 @@ import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure"
 import { Button } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
-import { tone, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import type { MapTheme } from "@/lib/mapTheme";
 import GenerateRouteActions, { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
@@ -34,7 +33,7 @@ interface RoutePanelsProps {
   onSettingsTabChange: (tab: SettingsTab) => void;
   /** 「ルート設定」の中身。 */
   settingsBody: ReactNode;
-  /** 「このルートで走る」を押した。無ければボタンを出さない（もう走っている間）。 */
+  /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
 }
 
@@ -130,7 +129,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
 
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルート結果」の顔で出し、顔の間は見出しの行の
- * 「条件を変える」「‹ 候補へ戻る」で移る。走行中は、帯の「ルート」で出している間だけ出す。
+ * 「条件変更」「‹ 候補へ戻る」で移る。走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
   const { panels, isMobile, route, settingsTab, onSettingsTabChange, settingsBody } = props;
@@ -147,7 +146,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
         ‹ 候補へ戻る
       </Button>
     );
-    // 条件の顔（基本のタブ）は「ルートを作る」を本文の下に貼り付けるので、見出しには戻る口だけを置く。ほかのタブは「詳しい条件」から開く。
+    // 条件の顔（基本のタブ）は「ルート生成」を本文の下に貼り付けるので、見出しには戻る口だけを置く。ほかのタブは「詳しい条件」から開く。
     const header =
       settingsTab === "generate" ? (
         backToOutcome || null
@@ -166,7 +165,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   const outcome = outcomeParts(props);
-  // 並んでいる候補を作った条件の要約（周回か目的地か・距離・経由地）。「条件を変える」に添え、何を変えるのかを見せる。
+  // 並んでいる候補を作った条件の要約（周回か目的地か・距離・経由地）。「条件変更」に添え、何を変えるのかを見せる。
   const used = route.generation.generatedInput;
   const usedSummary =
     used === null
@@ -185,11 +184,13 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
         <SplitRow
           start={
             <Button
+              variant="text"
+              size="sm"
               usage="ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。"
               onClick={() => panels.setMobileFace("routeSettings")}
             >
-              条件を変える
-              {usedSummary !== null && <span className={cn(typeRole.caption, tone.muted)}>{usedSummary}</span>}
+              ‹ 条件変更
+              {usedSummary !== null && <span className={cn("text-caption", "text-muted")}>{usedSummary}</span>}
             </Button>
           }
           end={outcome.actions}

@@ -7,7 +7,7 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
-import { textVariants, tone, typeRole } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
@@ -48,9 +48,9 @@ interface RouteOutcomeProps {
   splice: Pick<SpliceSessionView, "panel">;
   /** 道のりのグラフに重ねるレイヤの選択（走行中の図と共有する）。 */
   profileLayers: ProfileLayerSelection;
-  /** 「このルートで走る」を押した。無ければボタンを出さない（もう走っている間）。 */
+  /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
-  /** スマホの板を閉じているか。閉じている間は、選んだ候補の「このルートで走る」だけを出す。 */
+  /** スマホの板を閉じているか。閉じている間は、選んだ候補の「走行開始」だけを出す。 */
   closed?: boolean;
   /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
@@ -117,7 +117,7 @@ export default function RouteOutcome({
   const { entries, nameOf } = results;
   const selectedValue = selectedRouteId ?? routes[0].id;
   const selectedRoute = routes.find((route) => route.id === selectedValue);
-  // 閉じた板は、作っている間の進み方と、選んだ候補の「このルートで走る」だけ（編集中も編集面を出さない）。
+  // 閉じた板は、作っている間の進み方と、選んだ候補の「走行開始」だけ（編集中も編集面を出さない）。
   if (closed)
     return (
       <>
@@ -200,7 +200,7 @@ export default function RouteOutcome({
                   bandColor={penaltyColor(route)}
                 >
                   <span className="flex items-baseline justify-center gap-1.5 whitespace-nowrap">
-                    <span className={cn(typeRole.caption, tone.accent, "inline-flex items-center gap-0.5")}>
+                    <span className={cn("text-caption", "text-accent-text", "inline-flex items-center gap-0.5")}>
                       {mark && (
                         <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
                           <mark.Icon />
@@ -222,8 +222,8 @@ export default function RouteOutcome({
         {selectedRoute && (
           // 選んだ候補の1行。走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
           <div className="flex min-h-11 items-center gap-3 tabular-nums">
-            <span className={typeRole.body}>{selectedRoute.distance_km.toFixed(1)}km</span>
-            <span className={cn(typeRole.caption, tone.muted)}>
+            <span className="text-body">{selectedRoute.distance_km.toFixed(1)}km</span>
+            <span className={cn("text-caption", "text-muted")}>
               {t("outcome.burden", { amount: formatPenalty(selectedRoute.penalty.total_seconds) })}
             </span>
             {onRide && (

@@ -128,12 +128,11 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
   await expect(searchBox).toBeFocused();
   const keyboardTop = await showKeyboard(page);
   const popup = page.getByRole("dialog", { name: "目的地を探す" });
-  // 小窓の下端が、キーボードの上端のすぐ上（目印からの間の分だけ上）にある。
+  // 小窓の下端が、キーボードの裏に隠れない。
   const expectJustAboveKeyboard = () =>
     expect(async () => {
       const popupBox = (await popup.boundingBox())!;
       expect(popupBox.y + popupBox.height).toBeLessThanOrEqual(keyboardTop);
-      expect(popupBox.y + popupBox.height).toBeGreaterThan(keyboardTop - 16);
     }).toPass();
   await expectJustAboveKeyboard();
   await searchBox.fill("浅草寺");

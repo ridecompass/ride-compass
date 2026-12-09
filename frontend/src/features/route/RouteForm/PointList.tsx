@@ -1,14 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
 import { RowButton, rowClass } from "@/components/ui/Row/Row";
 import { LocateIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ReorderHandleIcon } from "@/components/ui/icons/lucideIcons";
 import { Popover } from "@/components/ui/Popover/Popover";
-import { textVariants, tone } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import PointMark from "@/components/PinMark/PointMark";
 import PointSearch from "@/features/route/PlaceSearch/PointSearch";
 import type { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
@@ -23,7 +23,6 @@ import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 import PointRow from "./PointRow";
 import { PointPopoverAnchor, usePointPopoverFocus } from "./PointPopoverPlacement";
 import { useReorderDrag } from "./useReorderDrag";
-import { elevation, line, shape, surface } from "@/components/ui/surface";
 
 type PointListConditions = Pick<
   GenerationConditionsState,
@@ -69,8 +68,6 @@ export interface PointListProps {
   isMobile: boolean;
   /** 地図をタップすると選んでいる地点を置けるか（置けない間は、置き方の文と小窓の「地図で置く」から地図を外す）。 */
   placing: boolean;
-  /** 終点の行（目的地か、周回の「出発地へ戻る」）の名前の右に置く操作。 */
-  endAside?: ReactNode;
 }
 
 /**
@@ -97,7 +94,6 @@ export default function PointList({
   savedPlaces,
   isMobile,
   placing,
-  endAside,
 }: PointListProps) {
   const t = useTranslations();
   const { loop, waypoints, removeWaypoint, reorderPoints, destination, clearDestination, foundAt } = conditions;
@@ -214,7 +210,7 @@ export default function PointList({
     >
       <Button
         variant="ghost"
-        size="icon"
+        size="iconSm"
         className="flex-none"
         aria-label={t("route.pointList.cancelAdding")}
         onClick={() => {
@@ -225,7 +221,7 @@ export default function PointList({
       >
         ✕
       </Button>
-      <span className="size-11 flex-none" />
+      <span className="size-7 flex-none" />
     </PointRow>
   );
 
@@ -250,13 +246,18 @@ export default function PointList({
       {!isMobile && (
         <div className="mb-0.5 flex items-center justify-between gap-2">
           <span className={textVariants({ variant: "note" })}>{t("route.pointList.heading")}</span>
-          <Button {...addWaypoint}>{t("route.pointList.addWaypoint")}</Button>
+          <Button variant="text" size="sm" {...addWaypoint}>
+            {t("route.pointList.addWaypoint")}
+          </Button>
         </div>
       )}
       <ol ref={listRef} aria-label={t("route.pointList.order")} className="relative flex flex-col">
         {/* 地点の印をつなぐ点線（印の真ん中の縦の線）。スマホは区切り線で行を分けるので引かない。 */}
         {!isMobile && (
-          <span aria-hidden="true" className={cn("absolute top-4.5 bottom-4.5 left-4.75", line.connector)} />
+          <span
+            aria-hidden="true"
+            className={cn("absolute top-4.5 bottom-4.5 left-4.75", "border-l-2 border-dotted border-border-strong")}
+          />
         )}
         {targets.map((target, index) => {
           const title = pointTitle(target);
@@ -270,7 +271,6 @@ export default function PointList({
               title={title}
               name={name}
               placeholder={isOrigin ? t("route.pointList.originPlaceholder", { howToPlace: howToPlace.short }) : ""}
-              aside={target.role === "destination" ? endAside : undefined}
               usage={t("route.pointList.rowUsage", { title, howToPlace: howToPlace.sentence })}
               ref={isOrigin ? originRowRef : undefined}
               tabIndex={asked ? -1 : undefined}
@@ -280,9 +280,9 @@ export default function PointList({
                 isMobile && rowClass,
                 // 経由地はスマホの小の段では出さない（出発地と終点だけを見せ、足すのも中の段）。
                 target.role === "waypoint" && "group-data-[level=small]/sheet:hidden",
-                asked && line.attention,
+                asked && "border-warning! inset-ring inset-ring-warning",
                 drag.dragging === index
-                  ? `z-10 ${surface.base} ${elevation.float}`
+                  ? `z-10 bg-surface shadow-float`
                   : drag.dragging !== null && "transition-transform",
               )}
               style={{ translate: `0 ${drag.offsetOf(index)}px` }}
@@ -290,7 +290,7 @@ export default function PointList({
               {isOrigin ? (
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="iconSm"
                   className="flex-none"
                   aria-label={t("route.pointList.resetOrigin")}
                   disabled={originAtHere}
@@ -302,7 +302,7 @@ export default function PointList({
               ) : (
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="iconSm"
                   className="flex-none"
                   aria-label={t("route.pointList.remove", { title })}
                   disabled={name === null}
@@ -317,7 +317,7 @@ export default function PointList({
               )}
               <Button
                 variant="ghost"
-                size="icon"
+                size="iconSm"
                 className="flex-none touch-none select-none [-webkit-touch-callout:none]"
                 aria-label={t("route.pointList.move", { title })}
                 disabled={!movable(index)}
@@ -341,18 +341,17 @@ export default function PointList({
             <span
               className={cn(
                 "relative inline-flex size-5.5 flex-none items-center justify-center",
-                shape.pill,
-                surface.base,
-                tone.muted,
+                "rounded-full",
+                "bg-surface",
+                "text-muted",
               )}
             >
               <LoopRouteIcon size={16} />
             </span>
             <span className={cn(textVariants({ variant: "note" }), "w-12 flex-none")}>{t("route.pointList.end")}</span>
-            <span className={cn(textVariants({ variant: "body" }), tone.muted, "min-w-0 flex-auto truncate")}>
+            <span className={cn(textVariants({ variant: "body" }), "text-muted", "min-w-0 flex-auto truncate")}>
               {t("route.pointList.backToOrigin")}
             </span>
-            {endAside}
           </li>
         )}
       </ol>

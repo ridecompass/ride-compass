@@ -10,14 +10,12 @@ import { mapDisplay } from "@/types/generated/mapDisplay";
 
 import { placeArrivalLabels, type Box, type LabelShift } from "./arrivalLabels";
 import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, profileTextClass } from "./profileScale";
-import { tone } from "@/components/ui/Text/Text";
-import { elevation, line, shape, surface } from "@/components/ui/surface";
 
 /** 置いた経由地を通る所のルートの上の距離と、そこへ着く見込みの時刻（計画の時刻が欠けていればnull）。 */
 export type ProfileWaypoint = { readonly km: number; readonly arrivalAt: Date | null };
 
 /** 図の上に重ねる札。 */
-const LABEL_CLASS = `px-0.5 tabular-nums ${surface.veil} ${tone.base} ${shape.box}`;
+const LABEL_CLASS = `px-0.5 tabular-nums bg-surface-2/75 text-foreground rounded-sm`;
 
 /** 経由地の印の径（px）。着く時刻の札はその下に置く。 */
 const WAYPOINT_MARK_PX = 18;
@@ -169,10 +167,10 @@ export default function ProfileMarks({
           data-progress="mark"
           className={cn(
             "pointer-events-none absolute -translate-x-1/2 -translate-y-1/2",
-            line.halo,
-            shape.pill,
-            surface.accent,
-            elevation.float,
+            "border-3 border-white",
+            "rounded-full",
+            "bg-accent",
+            "shadow-float",
             INSIDE_CHART_CLASS,
           )}
           style={{
@@ -193,7 +191,10 @@ export default function ProfileMarks({
       ))}
       <div
         ref={axisRef}
-        className={cn("pointer-events-none absolute inset-x-1 bottom-0 flex justify-between tabular-nums", tone.muted)}
+        className={cn(
+          "pointer-events-none absolute inset-x-1 bottom-0 flex justify-between tabular-nums",
+          "text-muted",
+        )}
       >
         <span data-profile-text className={profileTextClass(riding)}>
           0

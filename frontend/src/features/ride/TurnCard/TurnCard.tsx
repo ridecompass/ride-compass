@@ -3,9 +3,7 @@ import { formatAlongDistance } from "@/lib/geoDistance";
 import type { TurnShape } from "@/components/TurnArrow/turnShape";
 import type { RouteTurn } from "@/types/route";
 import { useTranslations } from "next-intl";
-import { leading, tone, typeRole, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
-import { elevation, shape as corner, surface } from "@/components/ui/surface";
 
 interface TurnCardProps {
   direction: RouteTurn["direction"];
@@ -22,10 +20,10 @@ export default function TurnCard({ direction, distanceM, shape }: TurnCardProps)
     <div
       role="status"
       aria-label={t("turnCard", { distance, label })}
-      className={cn("flex items-center gap-2 px-3 py-2", surface.accent, corner.panel, elevation.float, tone.onAccent)}
+      className={cn("flex items-center gap-2 px-3 py-2", "bg-accent", "rounded-lg", "shadow-float", "text-white")}
     >
       <TurnArrow shape={shape} size={52} />
-      <span className={cn(typeRole.glanceSmall, "tabular-nums", leading.none, weight.bold)}>{distance}</span>
+      <span className={cn("text-glance-sm", "tabular-nums", "leading-none", "font-bold")}>{distance}</span>
     </div>
   );
 }

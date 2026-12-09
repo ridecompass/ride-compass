@@ -17,7 +17,6 @@ import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { observeLongFrames } from "@/lib/longFrameLog";
 import type { Coordinates } from "@/types/route";
 import type { FetchFailure } from "@/types/fetchFailure";
-import { line, surface } from "@/components/ui/surface";
 import { cn } from "@/lib/cn";
 
 interface HomeHeaderProps {
@@ -78,9 +77,9 @@ export default function HomeHeader({
     <>
       <header
         className={cn(
-          "flex flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          line.bottom,
-          surface.base,
+          "flex flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          "border-b border-border",
+          "bg-surface",
         )}
       >
         {ride !== null ? (
@@ -93,7 +92,7 @@ export default function HomeHeader({
           />
         ) : (
           // 観測のバーは左端に固定して常に見せる。入り切らないときに隠れるのは警報の側。
-          <div className={cn("left-0 flex flex-shrink-0 items-center gap-2 sticky z-1", surface.base)}>
+          <div className={cn("left-0 flex flex-shrink-0 items-center gap-2 sticky z-1", "bg-surface")}>
             <WeatherPanel
               amedas={amedas}
               error={amedasError}
@@ -107,6 +106,7 @@ export default function HomeHeader({
           <WarningBadgeList items={warningBadgeItems} failures={headerFetchFailures} />
           {ride !== null ? (
             <Button
+              size="sm"
               onClick={onToggleRidePanel}
               aria-expanded={panelsShown}
               usage={
@@ -117,7 +117,7 @@ export default function HomeHeader({
               ルート
             </Button>
           ) : (
-            <div className={cn("right-0 flex items-center sticky z-1", surface.base)}>
+            <div className={cn("right-0 flex items-center sticky z-1", "bg-surface")}>
               <HeaderMenu
                 debugEnabled={debugEnabled}
                 debugConsoleOpen={debugConsoleOpen}

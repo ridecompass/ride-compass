@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 
-import { textVariants, weight } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { reachesMinute } from "@/lib/duration";
 import { formatAlongDistance } from "@/lib/geoDistance";
@@ -54,7 +54,7 @@ export default function RailReason({ segment }: { segment: RouteSegmentDetail })
               <RailMark avoided={stretch.seconds > 0} />
               <span>{row?.label ?? stretch.row_key}</span>
               {reachesMinute(stretch.seconds) ? (
-                <span className={cn("ml-auto pl-2", weight.strong)}>{formatPenalty(stretch.seconds)}</span>
+                <span className={cn("ml-auto pl-2", "font-semibold")}>{formatPenalty(stretch.seconds)}</span>
               ) : (
                 <span className="sr-only">{t("route.segment.railKind", { avoided: String(stretch.seconds > 0) })}</span>
               )}

@@ -63,7 +63,7 @@ interface UseDynamicWeatherLayersOptions {
    * 変わらない**（`MapView`が受け取る`look.layerVisibility`と同じ形、
    * docs/modules/frontend/static-map-layers.md「表示状態の渡し方」）。 */
   visibility: MapLayerVisibility;
-  /** チップ配下で非表示に選ばれている名前付きソース（▶パネルの「表示する情報」）。面同士が重なると
+  /** チップ配下で非表示に選ばれている名前付きソース（▾の中の「表示する情報」）。面同士が重なると
    * 混色して危険度を読み取れないため、要素単位で間引けるようにしている。非表示のソースが読む配信は、
    * 同じ配信を読む表示中のソースが無ければ取りに行かない（「表示中のものだけ叩く」方針）。 */
   hiddenSources: Partial<Record<DynamicWeatherLayerId, readonly string[]>>;

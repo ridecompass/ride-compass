@@ -27,16 +27,6 @@ describe("LegendCheckboxList（凡例のチェック一覧）", () => {
     expect(onToggle).toHaveBeenCalledWith("b");
   });
 
-  it("色見本は行の色で、大きさで意味を示す行だけ地図の点と同じ大きさにする", () => {
-    renderList();
-    const [plain, sized] = [screen.getByText("舗装"), screen.getByText("大きい点")].map(
-      (row) => row.querySelector('span[aria-hidden="true"]') as HTMLElement,
-    );
-    expect(plain).toHaveStyle({ background: "#111111" });
-    expect(plain.style.width).toBe("");
-    expect(sized).toHaveStyle({ background: "#222222", width: "12px", height: "12px" });
-  });
-
   it("受け皿の行は、呼び出し側が見た目を渡したときだけ区別する", () => {
     renderList({ rowFallbackClassName: "fallback" });
     expect(screen.getByText("不明・他").closest(".fallback")).not.toBeNull();

@@ -63,7 +63,7 @@
 | `features/map/layers/basemapRoadWidth.ts` | 背景の地図が道を描く太さ（道の種類ごとの式）を、路面タイルの道の種別で引く1つの式にまとめる（縞・帯と道路タブの段の線の太さと、参考の層を道の縁の外へずらす量）。背景の地図の道の種類の対応（背景の地図の決まりの写し）を持つ |
 | `features/map/layers/regulationPatterns.ts` | 道に規制を描く層の絵: 通れない道の縞と、一方通行の帯の模様（線に沿って繰り返す絵）と、曲がる所の標識の絵（通れる向きの組ごと）と、種類を描く絵ごとの凡例の見本。色と寸法は層の宣言から作る。**単体テストは持たない**（`sdfIcon.ts`と同じく、テスト環境のcanvasは2D描画を実装しない） |
 | `features/map/layers/sdfIcon.ts` | 地図の記号に使う単色シルエット（例: ルート矢印・落雷の記号）の描画の土台。白で塗った絵を`sdf: true`で登録し、色はicon-colorで付ける。canvasの2D描画が使えなければ投げる——空の絵を黙って返すと記号が地図から消えるだけで誰も気づけない。**単体テストは持たない**（テスト環境のcanvasは2D描画を実装しない。絵の中身は座標の宣言そのもので、写してもなにも守らない） |
-| `components/MapPopup/MapPopupParts.tsx` | 地図の小窓（点・道・区間）を組む部品。どの小窓も「上の帯」（`components/MapPopup/MapPopupParts.tsx: PopupHeader`）と塊——施設の行（`components/MapPopup/MapPopupParts.tsx: FacilityRows`）・区間の小窓へ戻る「‹ 区間」（`components/MapPopup/MapPopupParts.tsx: BackToSegmentButton`）等——だけで組む。小窓ごとに別の組み方をすると、同じ値が小窓によって違う形に見える。上の帯は右端を寄せるアイコンと×の幅だけ空ける——×はMapLibreが本文の器の右上に置き、どの中身でも幅32px・高さ44pxの押す所を持つ（`app/globals.css`） |
+| `components/MapPopup/MapPopupParts.tsx` | 地図の小窓（点・道・区間）を組む部品。どの小窓も「上の帯」（`components/MapPopup/MapPopupParts.tsx: PopupHeader`）と塊——施設の行（`components/MapPopup/MapPopupParts.tsx: FacilityRows`）・区間の小窓へ戻る「‹ 区間」（`components/MapPopup/MapPopupParts.tsx: BackToSegmentButton`）等——だけで組む。小窓ごとに別の組み方をすると、同じ値が小窓によって違う形に見える。上の帯は右端を寄せるアイコンと×の幅だけ空ける——×はMapLibreが本文の器の右上に置き、どの中身でも押せる範囲の下限（24px四方）以上の押す所を持つ（`app/globals.css`） |
 | `components/MapPopup/facilityRows.ts` | 点データ（事故・POI・立ち寄り先）を1施設1行で見せる行の中身（`components/MapPopup/facilityRows.ts: facilityOf`）。区分の名前を凡例と同じ点の宣言（`POINT_LAYERS`の`display_axes`）から引き、宣言（`point_facts`）が点に添える事実（事故の発生年等）を値のあるものだけ並べる。宣言（`point_name_property`）が名前のプロパティを持ち、その点に名前があれば（立ち寄り先と補給のコンビニ）、名前を外の地図（Google マップの検索）を別の画面で開くリンクにする——閉店にデータが追いついていないことがあるので、営業を外で確かめられるようにする。リンクの先は行が出たときに名前と点の位置で backend に引く（`services/placeLinkApi.ts: placeLinkQuery`。押してから引くと iPhone の Safari が新しい窓を止める。所在の決め方と形は[地点の検索（backend）](../backend/place-search.md)「地図の点の名前から開くリンク」）。引けるまで・引けなければ名前だけを出す。行の位置は、ルートの始点からの道のりでなく、基準の地点から見た前後（「300m先」「100m手前」。走行中は現在地からの「あと1.2km」）で出す（`components/MapPopup/facilityRows.ts: facilityPosition`）。基準の地点は、見るだけの間は区間で押した地点を区間の道なりに当てた所、走行中は現在地で、ページ（`app/HomeMapPane.tsx`）が1つ決めて地図の点の小窓と区分の一覧へ渡す。名前は`lib/mapDisplay/pointLayers.ts: pointPlaceName`が引き、地点を置く意味の間に名前のある点を押して地点を置くとき（`features/map/MapView/mapTaps.ts`）も同じ名前を使う。同じ場所に重なった同じ施設は1行にし、道のりの順（同じ位置なら道に近い順）に並べる（`components/MapPopup/facilityRows.ts: distinctFacilities`） |
 | `services/placeLinkApi.ts` | 地図の点の名前から開く外の地図のリンクを backend（`GET /api/place-link`）に引く口と、点ごとに取得を共有する問い合わせ（`services/placeLinkApi.ts: placeLinkQuery`） |
 | `features/map/MapView/RoadInspectorPopup.tsx`（上の帯と属性の箇所） | 道をクリックしたときの詳細（**Reactで描き、MapLibreのPopupへportalで差し込む**）。上の帯に、道の層を出していればその先頭の層の線と同じ見本（`features/map/scene/groups/roadLines.ts: shownRoadTrackOf`）・名前（名前の無い道は出さない）・事実の要約（路面等）を出し、属性（タイルの事実と、難所を取ったときに届くタグ。**同じ項目は1度だけ**で、日本語の値だけを出し、英語の生の値と登録外のタグはその中の「その他のタグ」にさらに畳む）は畳む——地図の上の小さな枠に収めるため。中身の高さには上限を付けて中でスクロールさせ、中身が伸び縮みしたら置く向きを決め直す（MapLibreのPopupは地図が動いたときにしか決め直さず、開いた後に伸びた中身が画面の外へはみ出す）。道のストレス（開いたら取りに行く、地図のレンズと同じ値と事実）は[地図: レンズ・ルート色分け](map-axis-coloring.md)の同じファイルの行。**デバッグログONのときだけフィーチャーの鍵を出す**——値がおかしい道を見つけたとき、地図で押した範囲をそのままbackendの調査へ渡せるようにする。一般の利用者には読めない値のため常時は出さない |
@@ -72,15 +72,15 @@
 | `lib/tileBaseUrl.ts` | タイル配信元オリジンの決定（既定はフロント自身のオリジン＝rewrites経由、`lib/tileBaseUrl.ts: NEXT_PUBLIC_TILE_BASE_URL`設定時はbackend直接）。路面/POI/事故タイル・国土地理院の標高タイル（地形の陰影）・JMA動的タイル（[動的気象レイヤー](dynamic-weather-layers.md)）が共通に使う |
 | `features/map/MapOverlayControls/MapOverlayControls.tsx` | 地図の左上の「表示」のボタンと、押すと開く地図に出す情報の一覧（下記「最上位グルーピング」）。群への束ね方と並びはレイヤーカタログ（`features/map/MapOverlayControls/MapOverlayControls.tsx: mapOverlayGroupFor`・`mapLayers.ts: MAP_OVERLAY_GROUP_ORDER`）から導く。一覧は「重ねる情報」と「範囲と色」のタブに分ける。「重ねる情報」は群の見出しで中身をたため、群ごとに一覧に並べる項目を選べ、末尾にまとめて戻す操作（下記「まとめて戻す操作」）を並べる。「範囲と色」は`features/map/MapOverlayControls/MapLookSettings.tsx`が描く |
 | `features/map/MapOverlayControls/MapLookSettings.tsx` | 「表示」の「範囲と色」のタブ。表示する範囲（ルート沿い・地図全体。下記「ルートの近くの点」）と地図の色（明るい・暗い。下記「暗い地図」）を2択で選び、説明は見出しのⓘで行のすぐ下に開く |
-| `features/map/MapOverlayControls/OverlayLayerRow.tsx` | 一覧の1行（`features/map/MapOverlayControls/OverlayLayerRow.tsx: OverlayLayerChip`）。行のチェックでON/OFFし、ⓘで説明を、▶で凡例の内訳か案内・取得状態を行のすぐ下に開く。絞り込みの合図（漏斗の印と`features/map/MapOverlayControls/OverlayLayerRow.tsx: isLegendFiltered`）も持つ |
+| `features/map/MapOverlayControls/OverlayLayerRow.tsx` | 一覧の1行（`features/map/MapOverlayControls/OverlayLayerRow.tsx: OverlayLayerChip`）。行のチェックでON/OFFし、行の右端の▾で説明と、凡例の内訳か案内・取得状態を行のすぐ下に開く。絞り込みの合図（漏斗の印と`features/map/MapOverlayControls/OverlayLayerRow.tsx: isLegendFiltered`）も持つ |
 | `features/map/useShownDataStatus.ts` | 一覧の行とレンズのピルが描く取得の状態。待ちは少し続いてから出す（下記「レイヤーのデータ取得状態（地図上チップの状態ドット）」） |
-| `features/map/MapOverlayControls/LegendDetails.tsx` | ▶の中の凡例の内訳（`features/map/MapOverlayControls/LegendDetails.tsx: LegendFilterSummaryAxis`）と、地図と同じ形の色見本。`features/map/MapOverlayControls/LegendDetails.tsx: axisId`を持つ軸はその場で絞り込める |
+| `features/map/MapOverlayControls/LegendDetails.tsx` | ▾の中の凡例の内訳（`features/map/MapOverlayControls/LegendDetails.tsx: LegendFilterSummaryAxis`）と、地図と同じ形の色見本。`features/map/MapOverlayControls/LegendDetails.tsx: axisId`を持つ軸はその場で絞り込める |
 | `features/map/MapOverlayControls/ItemChooser.tsx`・`useOverlayGroupChoices.ts` | 群ごとに一覧へ並べる項目を選ぶ一覧と、群のたたみ・外した項目の保存（下記「最上位グルーピング」の保存の鍵） |
 | `lib/backendRewrites.ts` | rewritesの向け先の組み立て（タイル類は`BACKEND_INTERNAL_URL`へ）と、開発機の画面を本番のデータで開く切り替えの判断（切り替えが入った開発サーバーのときだけ、タイルとAPIの`/prod/…`を本番のbackendへ向ける）・同じ Wi-Fi の端末から開くときの開発機の LAN の住所 |
 | `next.config.ts`（`frontend/`直下） | フロント自身のオリジンへ来たタイル類（路面・POI・事故等）の要求をbackendへ転送するrewrites（向け先は`lib/backendRewrites.ts`）と、その転送を打ち切るまでの時間（`experimental.proxyTimeout`）。開発機の画面を本番のデータで開く切り替え（[setup.md](../../architecture/setup.md)「開発機の画面を本番のデータで開く」）も読む。e2eのビルドで型の検査を外す設定（`typescript`）も持つ（[run-checks/SKILL.md](../../../.claude/skills/run-checks/SKILL.md)「E2E・画面の撮影の走らせ方」） |
 | `components/ui/InfoPopover/InfoPopover.tsx` | 見出し脇の(i)アイコン→ポップオーバーという外枠の共通部品（開閉state・開閉に追随するアクセシブル名「◯◯を表示/隠す」・任意の見出し文言を含む）。中身はchildrenで呼び出し側が渡す。(i)→Popoverを出す箇所（例: `RouteSettingsPanel`・管理画面の集計のカード`features/admin/AdminPanels/ReportCard.tsx`）はこれを使い、組み立てを自前で持たない |
-| `features/map/LegendCheckboxList/LegendCheckboxList.tsx` | 凡例のチェックボックスの縦の一覧（チェックボックス+色見本+ラベル）と、渡されたときは先頭の全段階をまとめて切り替える見出しのチェックの共通部品（`LensControl`・`MapOverlayControls`の▶の内訳で共用）。見本は呼び出し側が描き替えられる |
-| `features/map/LegendCheckboxList/LegendRow.tsx` | 凡例の1行と、行の右端の（i）から行のすぐ下に開く説明（`legendFilter.ts: LegendEntry.description`）。絞り込める凡例（`LegendCheckboxList`）と表示専用の凡例（▶の内訳）が同じ部品を通る。浮きパネルにしないのは、凡例が浮きパネル（「表示」の一覧・「難所を色で見る」の一覧）の中にあるため。行の（i）と説明の開閉（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDescription`）と、▶と凡例の開閉（`features/map/LegendCheckboxList/LegendRow.tsx: useRowPanel`）も持ち、「表示」の一覧の行と「難所を色で見る」の一覧の行が同じ形で使う。一覧の頭に置く印の意味の文（`features/map/LegendCheckboxList/LegendRow.tsx: RowMarksNote`）は、行が凡例を持つ一覧で▶を最後に並べ（「難所を色で見る」の一覧は凡例を持たないので並べない）、群の見出しの▶と見分けるため丸い枠で書く |
+| `features/map/LegendCheckboxList/LegendCheckboxList.tsx` | 凡例のチェックボックスの縦の一覧（チェックボックス+色見本+ラベル）と、渡されたときは先頭の全段階をまとめて切り替える見出しのチェックの共通部品（`LensControl`・`MapOverlayControls`の▾の内訳で共用）。見本は呼び出し側が描き替えられる |
+| `features/map/LegendCheckboxList/LegendRow.tsx` | 凡例の1行と、行の右端の（i）から行のすぐ下に開く説明（`legendFilter.ts: LegendEntry.description`）。絞り込める凡例（`LegendCheckboxList`）と表示専用の凡例（▾の内訳）が同じ部品を通る。浮きパネルにしないのは、凡例が浮きパネル（「表示」の一覧・「難所を色で見る」の一覧）の中にあるため。行の（i）と説明の開閉（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDescription`。「難所を色で見る」の一覧の行が使う）と、▾で説明と凡例をまとめて開く開閉（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDetails`。「表示」の一覧の行が使う）も持つ。印を1つにするのは、行の右端に（i）と▾を並べると、どちらを押すと何が開くかを覚えさせることになるため |
 
 ## タイルの配信元（`lib/tileBaseUrl.ts`）
 
@@ -143,9 +143,9 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 
 ## 説明文に実行時の名前を書き込まない
 
-レイヤーの説明は、何が分かるかの短い説明（`description`。行のtitle）と、それに続ける補足（`panelHint`）に分けて持ち、ⓘは
+レイヤーの説明は、何が分かるかの短い説明（`description`。行のtitle）と、それに続ける補足（`panelHint`）に分けて持ち、行の▾は
 短い説明を頭の文に、補足（1文ずつ「・」の行）を次の行からつないで出す（`features/map/view/overlayChips.ts: overlayChips`）。補足は短い説明を繰り返さない。データの出どころの名前は
-ⓘに書かず、地図の出典の表示に任せる。説明は源泉（`domain/map_display.py: MapLayerSpec`。道の線の層は道の区分の定義の要約と補足）が文として持ち、実行時の応答（画面の設定・
+▾の説明に書かず、地図の出典の表示に任せる。説明は源泉（`domain/map_display.py: MapLayerSpec`。道の線の層は道の区分の定義の要約と補足）が文として持ち、実行時の応答（画面の設定・
 費用の軸の一覧）から来る値だけを差し込み口（`domain/map_display.py: LayerTextSlot`。例: 事故の収録年・ルートの線を塗れるもの）にする
 （[設計原則](../../architecture/design-principles.md)「1つの値の中で混ざるときは、部分ごとに問う」）。口を埋めるのは画面（`features/map/layers/mapLayers.ts: buildMapLayers`）で、値が空の口は前後の文ごと出さない。
 ルートの説明が並べる塗れるものは、レンズの選択肢と同じ並び（総合と費用の軸のレンズ）の名前から作る——費用の軸は管理APIで
@@ -158,7 +158,7 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 
 ## 表示専用の凡例（`MapLayerDescriptor.readOnlyLegend`）
 
-配信元が色を焼き込み済みでカテゴリ単位に選べないレイヤー（土地被覆・降水ナウキャスト等）は、▶パネルに出す凡例を`readOnlyLegends.ts: READ_ONLY_LEGENDS`が宣言する。絞り込める凡例は`hiddenKeys`と保存先の
+配信元が色を焼き込み済みでカテゴリ単位に選べないレイヤー（土地被覆・降水ナウキャスト等）は、▾パネルに出す凡例を`readOnlyLegends.ts: READ_ONLY_LEGENDS`が宣言する。絞り込める凡例は`hiddenKeys`と保存先の
 `axisId`を持ち、`scene/legends.ts`が出す——**型の上で分けてあるので、ここへ絞り込める
 つもりの凡例を書いても黙って読み取り専用にはならない**。
 
@@ -465,7 +465,7 @@ MSMを配るOpen-MeteoのCC BY 4.0も、リンク付きのクレジット・ラ�
 小窓は押した直後に閉じ、道が返ってから開く（問うている間に押し直したら、前の答えは捨てる）。押した道の強調は、返った道の線の形で描く——
 値の同じ続いた区間が光り、小窓の値と同じ範囲になる。地点のピンは押せる物に数えない——上を押すと、下にある物がそのまま開く。点は名前の有無に関わらず押すと点の小窓を開き、名前の無い点は種類の名前で並べる。束ねた代表点は、名前のある点を1か所ずつ、名前の無い残りを種類の名前と数（「3か所」）の1行で並べる。
 
-**小窓はいつも1つで、作りは同じ。** 最後に押した物の中身を出す。どの小窓も上の帯と塊で組み、右上に×（幅32px・高さ44px）を置き、地図を寄せる「ここへ寄せる」は中身の下の行の右に置く（文字のボタンを上の帯に重ねると名前を隠す）。点と道の小窓は押した所を指し、向き（地点の上・下・左・右のどちらに出すか）は MapLibre の Popup が地図の枠に収まる側を選ぶ（`anchor`を指定しない）。区間の小窓は区間に重ねない——Popup は点を指すだけで線を避けないので、区間の一番下の点を指して下へ出し、下に入らなければ一番上の点を指して上へ出す（`MapView/popupPlacement.ts: popupBesideLine`）。どちらにも入らず、区間を地図で押した直後なら、区間の下に小窓の高さを空けて地図を区間へ寄せ（今より寄らず、向きも変えない）、寄せ終えると置き直す。寄せるのは押した直後の1回だけで、寄せても入らないときと、押したあとに利用者が地図を動かして入らなくなったときは、下の押し込めで重ねる。グラフで選んだ区間では寄せない（なぞるたびに地図が跳ぶ）。押した物に小窓がかぶったら、利用者が上の帯をつまんでずらす（`components/MapPopup/MapPopupParts.tsx: PopupHeader`。どの小窓も同じ）。ずらした小窓は、閉じるまで押した所からのずれを保ち、地図を動かすと一緒に動き、押した所を指さないので矢印を出さず、四隅を同じに丸める。ずらす前は、見えている所からはみ出す分を内側へ押し込める（`MapView/popupPlacement.ts: popupInsideVisible`）——Popup は向きを選ぶだけで中へはずらさないので、上にも下にも収まらない背の高い小窓や、端の近くで開いた小窓が画面の外へ出る。ずらした後は、上の帯の一部（`MapView/useMapPopupMount.tsx: DRAGGED_POPUP_KEEP_PX`）が見えている所に残る分だけ押し込め、左・右・下へは外へ出てよい——全体を押し込めると、地図の幅いっぱいの小窓は横へずらせない。地図が動き終えたときと中身の大きさが変わったときに置き直す。幅を中身に合わせること（`maxWidth`）と、地図の上に重ねた部品を避けること（`padding`）は Popup の標準の設定で済ませる。名前は折り返さず、小窓の幅を中身に合わせて広げ、地図の幅を超えるときだけ空白で折る。高さには上限があり、あふれたら中でスクロールする。×・何も無い所を押す・パネルを切り替えると閉じる。区間の小窓を出している間に点を押すと、区間の選びを残し、点の小窓の上の帯に「‹ 区間」を置いて戻れるようにする。点のほかの物を押すと、区間の選びを外す。
+**小窓はいつも1つで、作りは同じ。** 最後に押した物の中身を出す。どの小窓も上の帯と塊で組み、右上に×を置き、地図を寄せる「ここへ寄せる」は中身の下の行の右に置く（文字のボタンを上の帯に重ねると名前を隠す）。点と道の小窓は押した所を指し、向き（地点の上・下・左・右のどちらに出すか）は MapLibre の Popup が地図の枠に収まる側を選ぶ（`anchor`を指定しない）。区間の小窓は区間に重ねない——Popup は点を指すだけで線を避けないので、区間の一番下の点を指して下へ出し、下に入らなければ一番上の点を指して上へ出す（`MapView/popupPlacement.ts: popupBesideLine`）。どちらにも入らず、区間を地図で押した直後なら、区間の下に小窓の高さを空けて地図を区間へ寄せ（今より寄らず、向きも変えない）、寄せ終えると置き直す。寄せるのは押した直後の1回だけで、寄せても入らないときと、押したあとに利用者が地図を動かして入らなくなったときは、下の押し込めで重ねる。グラフで選んだ区間では寄せない（なぞるたびに地図が跳ぶ）。押した物に小窓がかぶったら、利用者が上の帯をつまんでずらす（`components/MapPopup/MapPopupParts.tsx: PopupHeader`。どの小窓も同じ）。ずらした小窓は、閉じるまで押した所からのずれを保ち、地図を動かすと一緒に動き、押した所を指さないので矢印を出さず、四隅を同じに丸める。ずらす前は、見えている所からはみ出す分を内側へ押し込める（`MapView/popupPlacement.ts: popupInsideVisible`）——Popup は向きを選ぶだけで中へはずらさないので、上にも下にも収まらない背の高い小窓や、端の近くで開いた小窓が画面の外へ出る。ずらした後は、上の帯の一部（`MapView/useMapPopupMount.tsx: DRAGGED_POPUP_KEEP_PX`）が見えている所に残る分だけ押し込め、左・右・下へは外へ出てよい——全体を押し込めると、地図の幅いっぱいの小窓は横へずらせない。地図が動き終えたときと中身の大きさが変わったときに置き直す。幅を中身に合わせること（`maxWidth`）と、地図の上に重ねた部品を避けること（`padding`）は Popup の標準の設定で済ませる。名前は折り返さず、小窓の幅を中身に合わせて広げ、地図の幅を超えるときだけ空白で折る。高さには上限があり、あふれたら中でスクロールする。×・何も無い所を押す・パネルを切り替えると閉じる。区間の小窓を出している間に点を押すと、区間の選びを残し、点の小窓の上の帯に「‹ 区間」を置いて戻れるようにする。点のほかの物を押すと、区間の選びを外す。
 
 **小窓の中身。**
 
@@ -537,8 +537,8 @@ MSMを配るOpen-MeteoのCC BY 4.0も、リンク付きのクレジット・ラ�
 「表示ON かつ dataStatus が設定されている」間だけ行の名前の右へ小さな状態ドット（`ui/Dot`。`tone`が
 `LayerDataStatus`の値そのもの）を描画する（`on`/`active`がfalseの間は出さない）。
 
-ドットの意味（`mapLayers.ts: LAYER_DATA_STATUS_LABELS`）は、待ち以外の間▶パネルの
-凡例の上へ文として出す。凡例を持たないチップも、待ち以外の間は▶を出す——`title`だけでは
+ドットの意味（`mapLayers.ts: LAYER_DATA_STATUS_LABELS`）は、待ち以外の間▾パネルの
+凡例の上へ文として出す。凡例を持たないチップも、待ち以外の間は▾を出す——`title`だけでは
 スマホで読めない（規約は[ページ全体構成](page-composition.md)「失敗・空・待ちの伝え方」）。
 待ち（loading）は文にしない（`layerDataStatusNotice`）——凡例の絞り込みやON/OFFのたびに
 タイルが取り直され、開いたパネルの先頭に文が一瞬出ては消えて凡例が上下に揺れるため。
@@ -583,7 +583,7 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 （`domain/map_display.py: MapLayerSpec.draw_min_zoom`。記述子の`minZoom`は配信の縮尺と描き始める縮尺の寄った方）。`features/map/view/useMapView.ts`が、地図から届く表示範囲（パン・ズームが確定する
 たびに届く）の`zoom`で`mapLayers.ts: tileZoomTooWideLayerIds(zoom)`を引き、そのチップへ
 `TILE_ZOOM_TOO_WIDE_NOTICE`を出す——ズームは表示範囲の通知に含まれているため、地図から別の
-通知として上げない。▶の中身は**案内文があれば案内文、無ければ凡例**
+通知として上げない。▾の中身は**案内文があれば案内文、無ければ凡例**
 の順で決まるため、呼ぶ側が凡例を空へ揃える必要はない（揃える形だと、揃え忘れたレイヤーで
 案内が黙って落ちる）。
 
@@ -616,7 +616,7 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 レイヤーを束ねる場所を作るなら、同じ除外を先に通す。
 
 グループは表示上のまとまりだけを表し、**どのレイヤーも複数同時にONにできる**。重なって
-読みにくくなった場合は、各行の▶パネルで要素・カテゴリ単位に絞り込む（下記「凡例
+読みにくくなった場合は、各行の▾パネルで要素・カテゴリ単位に絞り込む（下記「凡例
 カテゴリの絞り込み」節）。道路グループの線同士は`line-offset`による並行トラック
 （`scene/groups/roadLines.ts`の横位置の割り付け）で重ならずに並ぶ。
 
@@ -632,16 +632,16 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 そこから導かれるため。ルートの線は「表示」で出し入れせず、いつも出す（作った結果の線で、場所の情報の層ではない）。
 線の色と、その凡例の絞り込みは「難所を色で見る」（`LensControl`）が持つ。
 
-行のⓘ（説明）と▶（凡例の内訳）は、行のすぐ下に開いて一覧の中で送る。一覧の上へ別の浮きパネルを重ねると、スマホの幅では
+行の▾（説明と凡例の内訳）は、行のすぐ下に開いて一覧の中で送る。一覧の上へ別の浮きパネルを重ねると、スマホの幅では
 一覧の右に出す余地が無く、重ねた窓が行そのものを覆い、下端で切れる。一覧は地図の下の板より上に重ねる（`ui/Popover`の既定の層）
 ——画面の下端まで伸びた一覧がその下へ潜ると、潜った行を押せない。
 
-群の見出しを押すと中身をたため、群の終わりの「項目を選ぶ」で、その群の一覧に並べる項目を選べる（外した項目は
+群の見出しを押すと中身をたため、見出しの右の「＋ 項目」で、その群の一覧に並べる項目を選べる（外した項目は
 たたみを開いても並べず、地図に出していればOFFにする。並べ直してもONにはしない）。項目を選んだことの無い群は、並びの先頭から
-群の宣言の数（`backend/app/domain/map_display.py: OverlayGroup.initial_items`）だけを並べ、並べていない数を「項目を選ぶ」に添える。並べるかは
+群の宣言の数（`backend/app/domain/map_display.py: OverlayGroup.initial_items`）だけを並べ、並べていない数を「＋ 項目」に添える。並べるかは
 チェックではなく目の絵で切り替える——地図に出すチェックと同じ形にすると、選んだ項目を地図に出したように見える。地図に出している
 項目は、外していても並べる（並べないと消す手段が無くなる）。たたんだ群と外した項目は次の訪問でも保つ
-（`useOverlayGroupChoices.ts`の保存の鍵。外した項目は群ごとのレイヤーidの並び）。ⓘ・▶の開閉は一時の確かめなので保たない。
+（`useOverlayGroupChoices.ts`の保存の鍵。外した項目は群ごとのレイヤーidの並び）。▾の開閉は一時の確かめなので保たない。
 
 レンズの層（`isLensLayer`、レンズの線）は一覧に
 現れず、`layerVisibility`の対象外——表示ON/OFFはレンズ（`LensControl`）が
@@ -653,7 +653,7 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 
 `LegendFilterSummaryAxis.axisId`（`features/map/MapOverlayControls/LegendDetails.tsx`）を持つ軸だけがユーザー操作で
 絞り込める。`axisId`は隠した行の保存先（`features/map/view/useMapView.ts`が持つ1つの表）の
-鍵を指す。書き換える場所は▶パネル（`MapOverlayControls`）だけではない——レンズの凡例
+鍵を指す。書き換える場所は▾パネル（`MapOverlayControls`）だけではない——レンズの凡例
 （`LensControl`）も同じキーの状態を書き換える（保存先が1つなので、片方で隠した段は
 もう片方でも隠れたままになる。[地図: レンズ・ルート色分け](map-axis-coloring.md)参照）。
 描画にはどちらも`LegendCheckboxList`を使い、全段階をまとめて切り替える見出しのチェックもそこが持つ。軸の名前を持たない凡例（ルートの線）の、全段階をまとめて切り替える行の名前は、
@@ -801,12 +801,12 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 色が読める大きさにする。明るい地色の台に載せる形は取らない——ダークモードの暗いパネルの上では台の白が色より
 目立ち、明るい色（弱い雨の水色等）が台に溶ける。**暗黙の前提**: 地図は明るいままで分類色はその明るい地から
 浮くように作ってあるため、濃い色（道路の種類の幹線等）はダークモードのパネルでは地図より沈んで見える。
-**見本は文字の色の細い輪で囲む**（`legendFilter.ts: LEGEND_SWATCH_RING_CLASS`。チップの▶・レンズの凡例・ピルの帯・
+**見本は文字の色の細い輪で囲む**（`legendFilter.ts: LEGEND_SWATCH_RING_CLASS`。チップの▾・レンズの凡例・ピルの帯・
 レンズの選択肢の丸が同じ値を使う）。見本の色は地図と同じ値なので、面に溶ける色が面ごとに必ず残る——ダークの暗い面
-では濃い色が、▶の内訳（半透明の面に明るい地図が透けて中間の灰になる）では中間の明るさの色が、ライトの白い面では
+では濃い色が、▾の内訳（半透明の面に明るい地図が透けて中間の灰になる）では中間の明るさの色が、ライトの白い面では
 白に近い色が溶ける。見本の色だけをダーク用に差し替えると凡例と地図の色が食い違うので、色は変えずに輪で場所と形を示す。
 値が無い行（凡例の行の`isFallback`。どの凡例でも`mapColorLegend.ts: NO_DATA_LEGEND_BAND`の「データなし」）は、地図の破線と同じく途切れた見本にする
-（`legendFilter.ts: legendSwatchBackground`。チップの▶・レンズの凡例とピルが同じ関数を通る）。
+（`legendFilter.ts: legendSwatchBackground`。チップの▾・レンズの凡例とピルが同じ関数を通る）。
 
 **色だけでなく、描くときの寸法も宣言しない。** 線の太さ・点の半径・面の濃さ・不透明度・
 アイコンの拡大率・標高の強調倍率は、backendの`domain/map_display.py`等が宣言し、生成物

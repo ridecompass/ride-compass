@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { PointIconSwatch } from "@/components/PointIconSwatch/PointIconSwatch";
 import { Button } from "@/components/ui/Button/Button";
 import { OffRoadDistanceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import type { PointGlyph } from "@/lib/mapDisplay/legendFilter";
 import { getQueryClient } from "@/lib/queryClient";
@@ -33,7 +33,7 @@ export function PopupHeader({ label, children }: { label: string; children: Reac
       aria-label={label}
       {...{ [POPUP_HANDLE_ATTRIBUTE]: "" }}
       className={cn(
-        typeRole.body,
+        "text-body",
         "flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 pr-8 tabular-nums select-none",
       )}
     >

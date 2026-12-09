@@ -1,14 +1,14 @@
 import type { ComponentProps, ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
-import { typeRole } from "@/components/ui/Text/Text";
+
 import { cn } from "@/lib/cn";
 
 /**
- * 区切り線で分けた行の形（高さ 48px 以上）。並べる行は枠の箱で囲まず、行が下の線を持ち、並びの上の線は`RowList`が引く。
+ * 区切り線で分けた行の形（高さ 36px 以上）。並べる行は枠の箱で囲まず、行が下の線を持ち、並びの上の線は`RowList`が引く。
  * 行を自分で組む所（中に操作を並べる行）は、この形を付ける。
  */
-export const rowClass = "min-h-12 rounded-none border-0 border-b border-border";
+export const rowClass = "min-h-9 rounded-none border-0 border-b border-border";
 
 /** 区切り線で分けた行の並び。中の行は`RowButton`か、`rowClass`を付けた行。 */
 export function RowList({ className, ...props }: ComponentProps<"div">) {
@@ -27,7 +27,7 @@ export function RowButton({ label, next = false, className, ...props }: RowButto
     <Button
       variant="ghost"
       size="bare"
-      className={cn(rowClass, typeRole.body, "w-full justify-between gap-2 px-1.5 text-left", className)}
+      className={cn(rowClass, "text-body", "w-full justify-between gap-2 px-1.5 text-left", className)}
       {...props}
     >
       <span className="min-w-0">{label}</span>

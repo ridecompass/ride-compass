@@ -7,7 +7,6 @@ import { formatJstHourMinute } from "@/lib/time";
 import { useTranslations } from "next-intl";
 
 import type { RideRemaining } from "../rideRemaining";
-import { tone } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 interface RideBarProps {
@@ -33,7 +32,7 @@ export default function RideBar({ remaining, offRoute, mapBearingDeg, speedKmh, 
               role="status"
               aria-label={t("offRoute")}
               title={t("offRoute")}
-              className={cn("inline-flex flex-shrink-0 items-center", tone.warning)}
+              className={cn("inline-flex flex-shrink-0 items-center", "text-warning-strong")}
             >
               <OffRouteIcon size={18} />
             </span>

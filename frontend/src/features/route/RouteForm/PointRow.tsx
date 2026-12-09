@@ -5,11 +5,10 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
 import { SavedPlaceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
-import { leading, textVariants, tone } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { chooseResultOf, placeOnMapUsage } from "@/features/route/pointNames";
 import { cn } from "@/lib/cn";
 import type { PointTarget } from "@/types/route";
-import { shape, surface } from "@/components/ui/surface";
 
 interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   target: PointTarget;
@@ -18,8 +17,6 @@ interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   /** 置いた地点の名前（置いていなければ null で、`placeholder`を淡く出す）。 */
   name: string | null;
   placeholder: string;
-  /** 名前のボタンの右に置く、行の値を変える操作（終点の行の距離）。スマホの小の段でも隠さない。 */
-  aside?: ReactNode;
   /** 名前のボタンの使い方の文。 */
   usage: string;
   selected: boolean;
@@ -42,7 +39,6 @@ export default function PointRow({
   title,
   name,
   placeholder,
-  aside,
   usage,
   selected,
   mark,
@@ -62,9 +58,9 @@ export default function PointRow({
       {...rowProps}
       className={cn(
         "relative flex flex-wrap items-center gap-0.5 border border-transparent",
-        shape.box,
+        "rounded-sm",
         className,
-        selected && `${surface.selected}`,
+        selected && `border-accent bg-accent-bg`,
       )}
     >
       {/* 行の全体を押す。長い名前は省かずに折り返すので、部品の縮まない形と1行の形を外し、行の高さを文字に合わせる。
@@ -72,7 +68,7 @@ export default function PointRow({
       <Button
         variant="menu"
         size="bare"
-        className={cn("min-w-0 flex-[1_1_12rem] shrink gap-1.5 pl-1.5 text-left whitespace-normal", leading.normal)}
+        className={cn("min-w-0 flex-[1_1_12rem] shrink gap-1.5 pl-1.5 text-left whitespace-normal", "leading-normal")}
         aria-label={t("route.pointRow.name", { title, name: name ?? t("route.points.unset") })}
         aria-pressed={selected}
         onClick={() => onOpen("search", null)}
@@ -86,13 +82,12 @@ export default function PointRow({
           className={cn(
             textVariants({ variant: "body" }),
             "min-w-0 flex-auto wrap-anywhere",
-            name === null && `${tone.muted}`,
+            name === null && `text-muted`,
           )}
         >
           {name ?? placeholder}
         </span>
       </Button>
-      {aside}
       {/* 右の操作は1つの組で、入らなければ組ごと次の段の右へ下げ（スマホの幅では名前の下の段に並ぶ）、1段にも入らなければ組の中で
           折り返す。スマホの小の段では隠し、行を押して開く小窓と中の段に任せる。 */}
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5 group-data-[level=small]/sheet:hidden">

@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { checkBackendHealth } from "@/features/admin/adminApi";
 import { cn } from "@/lib/cn";
 import { getQueryClient } from "@/lib/queryClient";
-import { tone, typeRole, weight } from "@/components/ui/Text/Text";
 
 export default function BackendStatus() {
   const t = useTranslations("admin.backendStatus");
@@ -19,13 +18,13 @@ export default function BackendStatus() {
   // ユーザーが気にすべきは「使えない理由」があるときだけという考え方。
   const label = { checking: t("checking"), ok: t("ok"), ng: error?.message }[status];
   const statusClass = {
-    checking: `${tone.faint}`,
-    ok: `${tone.muted}`,
-    ng: `${weight.strong} ${tone.danger}`,
+    checking: `text-muted-strong`,
+    ok: `text-muted`,
+    ng: `font-semibold text-danger-text`,
   }[status];
 
   return (
-    <span role="status" data-state={status} className={cn(typeRole.body, statusClass)}>
+    <span role="status" data-state={status} className={cn("text-body", statusClass)}>
       {label}
     </span>
   );

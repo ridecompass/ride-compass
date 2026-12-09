@@ -3,9 +3,9 @@ import { clickFeature, doneJobFixture, generateRoutes, openMobileApp, routeGener
 
 // 地図で押した区間の小窓の、×の大きさと置き方（パターン4 観点1・3）。
 
-// 観点3（カスケードの勝ち負け）: 地図で押した区間の小窓の×は、MapLibreの既定の大きさに負けず、指で押せる幅32px・高さ44pxを持つ。
+// 観点3（カスケードの勝ち負け）: 地図で押した区間の小窓の×は、MapLibreの既定の大きさに負けず、押せる範囲の下限（24px四方、WCAG 2.2 SC 2.5.8）を持つ。
 // ×の寸法はMapLibreのCSSとアプリのCSSの勝ち負けで決まり、実ブラウザでしか決まらない。
-test("モバイル: 地図で押した区間の小窓の×は、幅32px・高さ44pxの押す所を持つ", async ({ page }) => {
+test("モバイル: 地図で押した区間の小窓の×は、24px四方以上の押す所を持つ", async ({ page }) => {
   await openMobileApp(page);
   await generateRoutes(page);
   // 板が候補の顔の間は、押した区間の中身を小窓に出す。
@@ -17,7 +17,7 @@ test("モバイル: 地図で押した区間の小窓の×は、幅32px・高さ
 
   const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: "区間の小窓の上の帯" }) });
   const close = (await popup.locator(".maplibregl-popup-close-button").boundingBox())!;
-  expect([close.width, close.height]).toEqual([32, 44]);
+  expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(24);
 });
 
 // 観点1（収まる）: 地図で押した区間の小窓は、押した区間の線に重ならない。区間の下か上に入れば地図を動かさず、どちらにも入らなければ

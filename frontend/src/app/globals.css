@@ -19,21 +19,20 @@
   /* 地図の下の板の上の縁の影（板を地図から浮かせる）。 */
   --shadow-sheet: 0 -2px 16px rgba(0, 0, 0, 0.3);
 
-  /* 文字の大きさの段。アプリの文字の大きさはこの段だけで持ち、幅で詰めない（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
-   * Tailwindの既定の段を消して置き直すので、`text-xs`等はこの値を指す。名前を既定のまま使うのは、クラスの後勝ちを解く
-   * tailwind-mergeが既定の名前だけを文字の大きさと知っていて、独自の名前は文字の色と取り違えて消すため。
-   * xs: 補足（単位・件数・注記）、sm: 補いの説明、base: 本文、lg: 入力欄（16px未満だとiOS Safariが入れるときに拡大する）、
-   * xl: 見出し、2xl: ページの見出し、3xl〜5xl: 走行中に離れて読む字。 */
+  /* 文字の役割と大きさ。アプリの文字の大きさはこの段だけで持ち、幅で詰めない（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
+   * Tailwindの既定の段は消し、画面は`text-caption`等の役割の名前で選ぶ。名前は lib/cn.ts の THEME_TEXT にも書く（tailwind-merge が
+   * 文字の大きさと知る名前）。caption: 補足（単位・件数・注記）、hint: 補いの説明、body: 本文とボタン、input: 入力欄（16px未満だと
+   * iOS Safariが入れるときに拡大する）、heading: 見出し、title: ページの見出し、glance-*: 走行中に離れて読む字。 */
   --text-*: initial;
-  --text-xs: 0.75rem;
-  --text-sm: 0.8125rem;
-  --text-base: 0.9375rem;
-  --text-lg: 1rem;
-  --text-xl: 1.0625rem;
-  --text-2xl: 1.375rem;
-  --text-3xl: 1.5rem;
-  --text-4xl: 2rem;
-  --text-5xl: 2.75rem;
+  --text-caption: 0.75rem;
+  --text-hint: 0.8125rem;
+  --text-body: 0.9375rem;
+  --text-input: 1rem;
+  --text-heading: 1.0625rem;
+  --text-title: 1.375rem;
+  --text-glance-sm: 1.5rem;
+  --text-glance: 2rem;
+  --text-glance-lg: 2.75rem;
 }
 
 /* 色の名前。値はこの下のroot要素の宣言（ライト）とダークの再定義が持ち、ここでは名前だけを付ける。
@@ -68,9 +67,6 @@
   --color-accent-strong: var(--color-accent-strong);
   --color-accent-text: var(--color-accent-text);
   --color-danger-text: var(--color-danger-text);
-  --color-group-road: var(--color-group-road);
-  --color-group-environment: var(--color-group-environment);
-  --color-group-spot: var(--color-group-spot);
   --color-route-splice: var(--color-route-splice);
 }
 :root {
@@ -108,9 +104,6 @@
 
   /* 「表示」の一覧で、群（道路・環境・スポット）の見出しを見分ける色。ONのチェックの青（--color-accent）と
    * 別の意味で使うので、それと被らない色相にする。 */
-  --color-group-road: #0d9488;
-  --color-group-environment: #b45309;
-  --color-group-spot: #db2777;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -131,14 +124,14 @@
   --z-usage-guide: 70;
 
   /* 地図の右上の列のボタン（components/ui/ButtonのmapCtrl）の実寸。拡大・縮小と方位磁針も、その下に積むボタンも
-   * これに揃えて1本の列に見せる。高さは押せる所の下限（docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。 */
-  --map-ctrl-button-size: 44px;
+   * これに揃えて1本の列に見せる。高さは主な選択の段（docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。 */
+  --map-ctrl-button-size: 36px;
   --map-ctrl-margin: 10px;
   --map-ctrl-stack-gap: 4px;
   /* 右上の列（拡大・縮小と方位磁針と、その下に積むボタン）の共通の幅。
    * 値を中に出すボタン（走行条件）の「20km/h」と、アイコンの下に添える名前（3文字）を収められる幅にそろえる。 */
-  --map-ctrl-column-width: 48px;
-  --map-ctrl-icon-size: 18px;
+  --map-ctrl-column-width: 44px;
+  --map-ctrl-icon-size: 16px;
   /* 走行条件のボタンを積み始める位置。拡大・縮小・方位磁針の3つを1まとまりに縦へ並べた
    * （features/map/MapNavigationControl/MapNavigationControl.tsx）下端から、同じ間隔で続ける。走行モードの間は、
    * 拡大・縮小の代わりの倍率のボタンと方位磁針の2つの下端から続ける。 */
@@ -177,9 +170,6 @@
     --color-neutral: #98989d;
     --color-accent-text: #60a5fa;
     --color-danger-text: #f87171;
-    --color-group-road: #2dd4bf;
-    --color-group-environment: #fbbf24;
-    --color-group-spot: #f472b6;
   }
 }
 
@@ -254,12 +244,12 @@ html[data-consented] [data-account-gate="loading"] {
     outline-offset: 2px;
   }
 
-  /* 入力欄は、文字を入力欄の段（16px。iOS Safariが入れるときに拡大しない大きさ）にし、押せる所の下限の高さを持つ。 */
+  /* 入力欄は、文字を入力欄の段（16px。iOS Safariが入れるときに拡大しない大きさ）にし、行の段の高さ（36px）を持つ。 */
   input[type="text"],
   input[type="number"] {
-    min-height: 44px;
+    min-height: 36px;
     font-family: inherit;
-    font-size: var(--text-lg);
+    font-size: var(--text-input);
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border-strong);
     background: var(--color-surface);
@@ -332,15 +322,15 @@ html[data-consented] [data-account-gate="loading"] {
   z-index: var(--z-map-popup);
 }
 
-/* 地図ポップアップの×に、高さ44pxの押す所を持たせる（セレクタの詳細度の理由は上と同じ）。幅は左に並ぶ寄せるアイコンと
+/* 地図ポップアップの×に、32px四方の押す所を持たせる（セレクタの詳細度の理由は上と同じ）。幅は左に並ぶ寄せるアイコンと
    同じに詰め、上の帯のつまめる所を広く残す。MapLibreは×を本文の器（.maplibregl-popup-content）の中の右上に置くので、
    本文の上の帯は×の幅だけ右を空ける。 */
 .maplibregl-popup-content > .maplibregl-popup-close-button {
   width: 2rem;
-  height: 2.75rem;
+  height: 2rem;
   padding: 0;
   color: var(--foreground);
-  font-size: var(--text-2xl);
+  font-size: var(--text-title);
   line-height: 1;
 }
 

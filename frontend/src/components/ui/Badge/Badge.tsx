@@ -1,10 +1,9 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
-import { typeRole } from "@/components/ui/Text/Text";
 
 // 行や名前の横に添える短い札（「未使用」「非表示」「合成」等）。
 export const badgeVariants = cva(
-  cn(typeRole.caption, "inline-flex shrink-0 items-center whitespace-nowrap rounded-sm px-1 leading-snug"),
+  cn("text-caption", "inline-flex shrink-0 items-center whitespace-nowrap rounded-sm px-1 leading-snug"),
   {
     variants: {
       variant: {

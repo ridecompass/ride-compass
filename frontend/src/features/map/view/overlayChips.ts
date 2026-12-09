@@ -1,6 +1,6 @@
 /** 地図上チップ（`MapOverlayControls`）へ渡す1枚ずつの状態と、レイヤーのON/OFFの保存形式。
  *
- * チップも▶パネルの中身も宣言から作る——チップはレイヤーカタログ（`buildMapLayers`）、絞り込める
+ * チップも▾の中の中身も宣言から作る——チップはレイヤーカタログ（`buildMapLayers`）、絞り込める
  * 凡例は`scene/legends.ts`、表示専用の凡例は記述子の`readOnlyLegend`。
  */
 import {

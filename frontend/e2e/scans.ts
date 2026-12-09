@@ -167,29 +167,6 @@ export async function scanLayout(
 }
 
 /**
- * 観点1（配置の検査）: 省略記号で切られている文字が無いこと。対象は見えている要素のうち、計算後の
- * `text-overflow`が`ellipsis`で、中身が箱より広い（`scrollWidth > clientWidth`）もの。切られた文字は
- * 画面のどこにも出ないので、値でも題名でも読めなくなる。
- */
-export async function scanTruncatedText(page: Page): Promise<{ checked: number; problems: string[] }> {
-  return page.evaluate(() => {
-    let checked = 0;
-    const problems: string[] = [];
-    for (const element of document.querySelectorAll<HTMLElement>("body *")) {
-      if (getComputedStyle(element).textOverflow !== "ellipsis") continue;
-      if (element.clientWidth === 0 || !element.checkVisibility({ visibilityProperty: true })) continue;
-      checked += 1;
-      if (element.scrollWidth <= element.clientWidth) continue;
-      const text = (element.textContent ?? "").trim().slice(0, 30);
-      problems.push(
-        `${element.tagName.toLowerCase()} "${text}" が省略されている（中身${element.scrollWidth}px > 箱${element.clientWidth}px）`,
-      );
-    }
-    return { checked, problems };
-  });
-}
-
-/**
  * 観点1（配置の検査）: 中身が箱から横にはみ出して、親の縁の外へ漏れている要素が無いこと。対象は見えている要素のうち、
  * 自分と親の計算後の`overflow-x`がどちらも`visible`（はみ出しを切りもスクロールもしない）で、中身が箱より広い
  * （`scrollWidth > clientWidth`）もの。親がはみ出しを切るかスクロールする（横に流す帯等）なら、見せ方は親が決めているので見ない。

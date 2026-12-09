@@ -3,7 +3,7 @@
  *
  * 見ること: スマホで走行中は地図の下の板を下げること・休んでいる間は位置を受けずにルートと進み具合を残し、「続きから走る」で続けること・地図を指で動かした間だけ
  * 「現在地へ戻る」を出すこと、走行中に帯の「ルート」で開いたパネルで選び直す・作り直すと走行モードが新しい候補を追い（地図をその候補へ収め直さない）、
- * パネルを出していない間は地図で何も変えも開きもしないこと、「このルートで走る」でその候補で走り始めて板を下げ、
+ * パネルを出していない間は地図で何も変えも開きもしないこと、「走行開始」でその候補で走り始めて板を下げ、
  * 止めると走る前の板へ戻ること。パネルの中で区間を選んでも追い続けて地図を動かさず、「区間を地図で見る」で追うのを休んでその区間へ寄せ、選びを外すと追い直すこと。
  *
  * ここで見ないもの: 走っている間に見えるもの（帯・プロファイル・進み具合）は`app/page.ride.test.tsx`、次に曲がる所の案内は
@@ -161,7 +161,7 @@ describe("走行モードの操作", () => {
     expect(screen.queryByRole("button", { name: "ルート結果" })).toBeNull();
   });
 
-  it("スマホでは、走行中に帯の「ルート」で候補の板を出し、「条件を変える」で条件へ移れ、もう一度押すと地図だけに戻る", async () => {
+  it("スマホでは、走行中に帯の「ルート」で候補の板を出し、「条件変更」で条件へ移れ、もう一度押すと地図だけに戻る", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -173,7 +173,7 @@ describe("走行モードの操作", () => {
 
     await user.click(routePanel);
     await user.click(
-      within(screen.getByRole("region", { name: "ルート結果" })).getByRole("button", { name: /^条件を変える/ }),
+      within(screen.getByRole("region", { name: "ルート結果" })).getByRole("button", { name: /条件変更/ }),
     );
     expect(screen.getByRole("region", { name: "ルート設定" })).toBeInTheDocument();
 
@@ -242,7 +242,7 @@ describe("走行モードの操作", () => {
     expect(rideButton()).toHaveAttribute("data-ride", "following");
   });
 
-  it("「このルートで走る」を押すと、その候補を選んで走行モードを始め、スマホは板を下げる。止めると走る前の板へ戻る", async () => {
+  it("「走行開始」を押すと、その候補を選んで走行モードを始め、スマホは板を下げる。止めると走る前の板へ戻る", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);

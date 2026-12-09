@@ -14,10 +14,9 @@ import type { RouteCandidate } from "@/types/route";
 import { Button } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
-import { textVariants, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { cardVariants } from "@/components/ui/Card/Card";
-import { shape, surface } from "@/components/ui/surface";
 
 interface RouteSplicePanelProps {
   /** 編集の元。1本に固定で、地図で他候補を押しても変わらない。 */
@@ -103,7 +102,7 @@ export default function RouteSplicePanel({
 
   return (
     <section
-      className={cn(cardVariants({ variant: "outline" }), "flex flex-col gap-1.5", shape.panel, surface.sunken)}
+      className={cn(cardVariants({ variant: "outline" }), "flex flex-col gap-1.5", "rounded-lg", "bg-surface-2")}
       aria-labelledby="splice-heading"
     >
       <SplitRow
@@ -113,14 +112,14 @@ export default function RouteSplicePanel({
               usage={t("cancelUsage")}
               variant="ghost"
               size="bare"
-              className={cn(typeRole.body, "-ml-2 px-0.5")}
+              className={cn("text-body", "-ml-2 px-0.5")}
               aria-label={t("cancel")}
               onClick={onCancel}
             >
               ‹
             </Button>
             <h3
-              className={cn(textVariants({ variant: "heading" }), "whitespace-nowrap", weight.strong)}
+              className={cn(textVariants({ variant: "heading" }), "whitespace-nowrap", "font-semibold")}
               id="splice-heading"
             >
               {t("heading")}

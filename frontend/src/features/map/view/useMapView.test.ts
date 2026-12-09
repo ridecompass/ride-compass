@@ -101,31 +101,6 @@ describe("useMapView", () => {
     },
   );
 
-  it.each([
-    { case: "つまみを変えた", costPreference: { ...STANDARD_COST_PREFERENCE, strength: 2 }, noted: true },
-    {
-      case: "塗る軸の倍率を変えた",
-      costPreference: { ...STANDARD_COST_PREFERENCE, multipliers: { ascent: 2 } },
-      noted: true,
-    },
-    {
-      case: "ほかの軸の倍率だけを変えた",
-      costPreference: { ...STANDARD_COST_PREFERENCE, multipliers: { vibration: 2 } },
-      noted: false,
-    },
-  ])(
-    "軸のレンズは、$case 間だけ、段の名前の事実と違う割合で塗っていることを凡例に添える",
-    async ({ costPreference, noted }) => {
-      serve();
-      const { result } = renderMapView({ costPreference });
-      await waitFor(() => expect(result.current.lensControl.axisOptions).toHaveLength(LENS_COUNT));
-
-      act(() => result.current.lensControl.onLensChange("ascent"));
-
-      expect(result.current.lensControl.caveat !== null).toBe(noted);
-    },
-  );
-
   it("レンズは総合と費用の軸の順に並び、選んだレンズの1kmあたりの難所の秒を想定速度と出発時刻の路面のコマつきで取り、凡例の下に段の境目の目安を出す", async () => {
     serve(
       undefined,

@@ -3,9 +3,8 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
-import { surface } from "@/components/ui/surface";
 
 // ドラッグしない単純なモーダル。titleを必須にして、アクセシブルな名前を型で強いる。
 
@@ -22,7 +21,7 @@ interface DialogContentProps {
 export function DialogContent({ title, children, className }: DialogContentProps) {
   return (
     <RadixDialog.Portal>
-      <RadixDialog.Overlay className={cn("fixed inset-0 z-(--z-floating-panel)", surface.scrim)} />
+      <RadixDialog.Overlay className={cn("fixed inset-0 z-(--z-floating-panel)", "bg-black/40")} />
       <RadixDialog.Content
         className={cn(
           "fixed left-1/2 top-1/2 z-(--z-floating-panel) w-[min(90vw,28rem)] -translate-x-1/2 -translate-y-1/2",
@@ -31,7 +30,7 @@ export function DialogContent({ title, children, className }: DialogContentProps
           className,
         )}
       >
-        <RadixDialog.Title className={cn(typeRole.body, "font-semibold")}>{title}</RadixDialog.Title>
+        <RadixDialog.Title className={cn("text-body", "font-semibold")}>{title}</RadixDialog.Title>
         <div className="mt-3">{children}</div>
         <RadixDialog.Close asChild>
           <Button

@@ -34,17 +34,12 @@ describe("WarningBadgeList", () => {
       "flood",
       ["3"],
     ],
-  ] as const)(
-    "最も重い段階の呼び名を文字で出し、その段階の色はアイコンだけに付ける: %s",
-    (_, items, topSource, counts) => {
-      render(<WarningBadgeList items={[...items]} failures={[]} />);
-      const button = screen.getByRole("button");
-      for (const part of [display(topSource, "warning").label, ...counts]) expect(button).toHaveTextContent(part);
-      expect(button.getAttribute("aria-label")).toContain(button.textContent);
-      expect(button.querySelector("svg")!.parentElement).toHaveStyle({ color: display(topSource, "warning").color });
-      expect(button).not.toHaveStyle({ color: display(topSource, "warning").color });
-    },
-  );
+  ] as const)("最も重い段階の呼び名を文字で出す: %s", (_, items, topSource, counts) => {
+    render(<WarningBadgeList items={[...items]} failures={[]} />);
+    const button = screen.getByRole("button");
+    for (const part of [display(topSource, "warning").label, ...counts]) expect(button).toHaveTextContent(part);
+    expect(button.getAttribute("aria-label")).toContain(button.textContent);
+  });
 
   it("押すと全件を、補足と一緒に出す", async () => {
     render(

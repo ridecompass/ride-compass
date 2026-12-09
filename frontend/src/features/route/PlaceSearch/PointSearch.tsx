@@ -13,7 +13,7 @@ import {
   SelectedSpotIcon,
 } from "@/components/ui/icons/lucideIcons";
 import { PopoverArrow, PopoverContent } from "@/components/ui/Popover/Popover";
-import { textVariants, tone } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import KnownPlaces, { PlaceRow } from "@/features/route/PlaceSearch/KnownPlaces";
 import { PREDICTION_MIN_LENGTH, type usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
@@ -164,13 +164,13 @@ export default function PointSearch({
           {typed && (
             <Button
               variant="ghost"
-              size="icon"
+              size="iconSm"
               onClick={() => {
                 lookup.clear();
                 inputRef.current?.focus();
               }}
               aria-label={t("clear")}
-              className={cn("flex-none", tone.base)}
+              className={cn("flex-none", "text-foreground")}
               usage={t("clearUsage")}
             >
               ✕
@@ -220,7 +220,6 @@ export default function PointSearch({
         onChoose={choose}
         forget={{
           name: (place) => t("unsave", { name: place.name }),
-          label: t("unsaveLabel"),
           usage: t("unsaveUsage"),
           onForget: savedPlaces.remove,
         }}
@@ -239,7 +238,6 @@ export default function PointSearch({
           onChoose={chooseFound}
           forget={{
             name: (place) => t("forgetHistory", { name: place.name }),
-            label: t("forgetHistoryLabel"),
             usage: t("forgetHistoryUsage"),
             onForget: history.forget,
           }}
@@ -295,7 +293,6 @@ function Candidates({
             onChoose={onChoose}
             action={{
               name: saved !== null ? t("unsave", { name: saved.name }) : t("save", { name: candidate.name }),
-              label: saved !== null ? t("unsaveLabel") : t("saveLabel"),
               usage: t("saveCandidateUsage"),
               icon: saved !== null ? <SavedPlaceIcon /> : <SavePlaceIcon />,
               pressed: saved !== null,

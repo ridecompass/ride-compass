@@ -12,11 +12,10 @@ import { Dot } from "@/components/ui/Dot/Dot";
 import { ClearLensIcon } from "@/components/ui/icons/icons";
 import { BurdenPaintIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
-import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
 import { LensRow, type LensOption } from "./LensRow";
-import { line, shape } from "@/components/ui/surface";
 
 interface LensControlProps {
   lens: LensId;
@@ -67,10 +66,9 @@ export default function LensControl({
   const pillLabel = unselected ? (totalPill ?? t("burdenPaintShort")) : (selected?.label ?? lens);
   const namesLensOnly = unselected && totalPill === null;
   const pillColor = selected?.color ?? LENS_NEUTRAL_COLOR;
-  // 帯は色の段だけを並べ（受け皿の「データなし」等は除く）、右端の段の名前（一番濃い色の値）を帯の右に添える。
+  // 帯は色の段だけを並べ（受け皿の「データなし」等は除く）、数を添えない。色は今の重みで決まり、段の境目を道の事実の値で書くと
+  // 重みを変えたときに色と食い違う。道ごとの値は、道を押した小窓が出す。
   const bands = legend.filter((entry) => !entry.isFallback);
-  // 名前の無い段（区分の軸と総合）は値を出さない。
-  const reddest = bands.length > 0 && bands[bands.length - 1].label !== "" ? bands[bands.length - 1].label : null;
 
   return (
     <div className="pointer-events-auto min-w-0 max-w-56">
@@ -79,63 +77,61 @@ export default function LensControl({
           <Button
             variant="float"
             size="bare"
-            shape="pill"
             className={cn(
-              typeRole.body,
-              "min-h-(--map-ctrl-button-size) max-w-full flex-row items-center gap-1 px-2.5 py-1 whitespace-nowrap",
+              "text-body",
+              "min-h-(--map-ctrl-button-size) max-w-full flex-row rounded-sm items-center gap-1 px-2.5 py-1 whitespace-nowrap",
             )}
             aria-label={`${namesLensOnly ? lensScreenName : `${lensScreenName}: ${pillLabel}`}（タップで変更）`}
             title={statusLabel}
-            usage={`選んだ要因の${LENS_QUANTITY_LABEL}で、地図の道路[ルートを作った後はルートの線]を塗ります。\n・横の帯は左ほど小さく、右ほど大きい難所です（右に値があれば、その値から一番濃い色）。\n・道を押すと、その道の値が出ます。`}
+            usage={`地図の道路[ルートを作った後はルートの線]を、選んだ要因の${LENS_QUANTITY_LABEL}で色分けします。\n・横の帯は左ほど小さく、右ほど大きい難所です。\n・道を押すと、その道の値が出ます。`}
           >
             {/* 道のりのグラフの「難所を色で見る」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
             <BurdenPaintIcon size={14} />
             <span
               aria-hidden="true"
-              className={cn("size-2.5 flex-shrink-0", shape.pill, LEGEND_SWATCH_RING_CLASS)}
+              className={cn("size-2.5 flex-shrink-0", "rounded-full", LEGEND_SWATCH_RING_CLASS)}
               style={{ background: pillColor }}
             />
-            <span className={cn("flex-shrink-0", weight.strong)}>{pillLabel}</span>
+            <span className={cn("flex-shrink-0", "font-semibold")}>{pillLabel}</span>
             {dataStatus && <Dot aria-hidden="true" tone={dataStatus} />}
             {/* 段の数に依らず固定の幅で等分し、段の多い軸でもピルを横に伸ばさない。地図が狭いときは名前より先に縮める。 */}
             {bands.length > 0 && (
               <span
                 className={cn(
-                  typeRole.caption,
+                  "text-caption",
                   "flex min-w-0 shrink-8 items-center gap-0.5 overflow-hidden",
-                  tone.base,
+                  "text-foreground",
                 )}
                 aria-hidden="true"
               >
-                <span className={cn("flex h-1.5 w-12 min-w-0 shrink overflow-hidden", shape.box)}>
+                <span className={cn("flex h-1.5 w-12 min-w-0 shrink overflow-hidden", "rounded-sm")}>
                   {bands.map((entry) => (
                     <span key={entry.key} className="flex-1" style={{ background: legendSwatchBackground(entry) }} />
                   ))}
                 </span>
-                {reddest !== null && <span className="flex-shrink-0">{reddest}</span>}
               </span>
             )}
-            <span aria-hidden="true" className={cn(typeRole.caption, tone.muted)}>
+            <span aria-hidden="true" className={cn("text-caption", "text-muted")}>
               ▾
             </span>
           </Button>
         </PopoverTrigger>
         <PopoverContent
           scroll
-          className={cn("w-[min(24rem,calc(100vw-1.5rem))] px-3 py-2.5", shape.box)}
+          className={cn("w-[min(24rem,calc(100vw-1.5rem))] px-3 py-2.5", "rounded-sm")}
           side="bottom"
           align="start"
         >
-          <p className={cn("mb-1.5", weight.strong)}>{lensScreenName}</p>
+          <p className={cn("mb-1.5", "font-semibold")}>{lensScreenName}</p>
           {/* ピルの状態ドットの意味。titleはスマホでは出ないため、開いた先で文として読ませる。 */}
           {statusNotice && (
-            <p className={cn(typeRole.body, "mb-1.5")} role="status">
+            <p className={cn("text-body", "mb-1.5")} role="status">
               {statusNotice}
             </p>
           )}
           {caveat && <p className={cn(textVariants({ variant: "warning" }), "mb-1.5")}>{caveat}</p>}
           {catalogNotice !== null && (
-            <p className={cn(typeRole.body, "mb-1.5")} role="status">
+            <p className={cn("text-body", "mb-1.5")} role="status">
               {catalogNotice}
             </p>
           )}
@@ -145,17 +141,19 @@ export default function LensControl({
             value={unselected ? "" : lens}
             onValueChange={(id) => onLensChange(id === "" ? UNSELECTED_LENS_ID : id)}
             aria-label={lensScreenName}
-            usage={`押した要因の${LENS_QUANTITY_LABEL}で、地図の道路[ルートを作った後はルートの線]を塗ります。選んでいる行をもう一度押すと外れます。`}
+            usage={`地図の道路[ルートを作った後はルートの線]を、押した要因の${LENS_QUANTITY_LABEL}で色分けします。選んでいる行をもう一度押すと外れます。`}
           >
             {axisOptions.map((option) => (
               <LensRow key={option.id} option={option} />
             ))}
           </ToggleGroup>
-          <div className={cn("mt-1.5 flex justify-end gap-1 pt-1.5", line.top)}>
+          <div className={cn("mt-1.5 flex justify-end gap-1 pt-1.5", "border-t border-border")}>
             <Button
+              variant="text"
+              size="sm"
               onClick={() => onLensChange(UNSELECTED_LENS_ID)}
               disabled={unselected}
-              usage={`選んでいる要因を外します。外すと、ルートを作る前は道路を塗らず、作った後は${totalLabel ?? "1色"}で塗ります。`}
+              usage={`選んでいる要因を外します。外すと、ルートを作る前は道路を色分けせず、作った後は${totalLabel ?? "1色"}で表示します。`}
             >
               <ClearLensIcon />
               選択を外す

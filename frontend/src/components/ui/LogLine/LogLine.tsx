@@ -1,10 +1,9 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
-import { typeRole } from "@/components/ui/Text/Text";
 
 // ログの1行。重大度（エラー・警告）の行だけを、左の線と色で目立たせる。
 const logLineVariants = cva(
-  cn(typeRole.caption, "border-l-2 border-transparent px-1 py-px font-mono leading-snug whitespace-pre-wrap break-all"),
+  cn("text-caption", "border-l-2 border-transparent px-1 py-px font-mono leading-snug whitespace-pre-wrap break-all"),
   {
     variants: {
       tone: {

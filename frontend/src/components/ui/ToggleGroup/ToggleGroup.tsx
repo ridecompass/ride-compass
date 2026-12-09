@@ -4,7 +4,7 @@ import * as RadixToggleGroup from "@radix-ui/react-toggle-group";
 import { cva, type VariantProps } from "class-variance-authority";
 import { createContext, useContext } from "react";
 import { cn } from "@/lib/cn";
-import { typeRole } from "@/components/ui/Text/Text";
+
 import { pressable } from "@/components/ui/Button/Button";
 
 // 並んだ選択肢から1つを選ぶ。選択状態（role="radio"・aria-checked・data-state）と矢印キーでの
@@ -14,6 +14,8 @@ const groupVariants = cva("inline-flex", {
     variant: {
       /** 横に並ぶ切り替え。置き場より広ければ、各項目の文字を折り返して置き場の幅に収める。 */
       segmented: "max-w-full overflow-hidden rounded-sm border border-border",
+      /** 脇の段の切り替え（周回か目的地か等、主役の前に決める形）。`segmented`を 28px にしたもの。 */
+      compact: "max-w-full overflow-hidden rounded-sm border border-border",
       /** 札を並べて選ぶ（レンズの軸・候補数）。札の角はパネルのほかのボタン（`Button`）と同じ角丸。 */
       chips: "w-full flex-wrap gap-1",
       /** 縦に並ぶ行から1つ選ぶ（行の頭に`RadioMark`を置く）。 */
@@ -30,14 +32,18 @@ const itemVariants = cva(cn(pressable, "border-0 disabled:opacity-50"), {
   variants: {
     variant: {
       segmented: cn(
-        typeRole.body,
-        "justify-center bg-transparent px-3 text-center text-foreground data-[state=on]:bg-accent data-[state=on]:text-white",
+        "text-body",
+        "min-h-9 justify-center bg-transparent px-3 text-center text-foreground data-[state=on]:bg-accent data-[state=on]:text-white",
+      ),
+      compact: cn(
+        "text-hint",
+        "min-h-7 justify-center bg-transparent px-2.5 text-center text-foreground data-[state=on]:bg-accent data-[state=on]:text-white",
       ),
       chips:
-        "gap-1 whitespace-nowrap rounded-sm border border-border bg-transparent px-3 text-inherit hover:bg-surface-hover data-[state=on]:border-accent data-[state=on]:bg-accent-soft data-[state=on]:font-semibold",
+        "min-h-9 gap-1 whitespace-nowrap rounded-sm border border-border bg-transparent px-3 text-inherit hover:bg-surface-hover data-[state=on]:border-accent data-[state=on]:bg-accent-soft data-[state=on]:font-semibold",
       scale: "relative justify-center bg-transparent p-0 [&_svg]:size-auto",
       radioList:
-        "group justify-start gap-1.5 bg-transparent px-1 py-1 text-left whitespace-normal hover:bg-surface-hover data-[state=on]:bg-accent-bg data-[state=on]:font-semibold",
+        "group min-h-9 justify-start gap-1.5 bg-transparent px-1 py-1 text-left whitespace-normal hover:bg-surface-hover data-[state=on]:bg-accent-bg data-[state=on]:font-semibold",
     },
   },
   defaultVariants: { variant: "segmented" },

@@ -25,9 +25,8 @@ import { weatherStateFrom, type SceneLook } from "@/features/map/scene/sceneInpu
 import { buildOverviewScene } from "@/features/map/scene/buildScene";
 import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
 import { useStoredState } from "@/hooks/useStoredState";
-import { typeRole } from "@/components/ui/Text/Text";
+
 import { cn } from "@/lib/cn";
-import { elevation, line, shape } from "@/components/ui/surface";
 
 const COLLAPSED_STORAGE_KEY = "ridecompass:map-overview-collapsed";
 /** 俯瞰図に残す高速道路の線の幅（px）。気象の色を覆わない細さにする。 */
@@ -43,7 +42,7 @@ interface MapOverviewProps {
 }
 
 /** 本体の地図の左下に添える、今の画面より広い範囲を丸く映す俯瞰図。本体の地図で出している気象の層を同じ色で描き、今の画面の範囲を枠で
- * 示す。初めて開いた端末では丸いボタンに畳んだ状態から始め、開け閉めは端末に覚える。出すかどうかは呼ぶ側が`overview.ts: overviewShown`で決める。 */
+ * 示す。初めて開いた端末ではボタンに畳んだ状態から始め、開け閉めは端末に覚える。出すかどうかは呼ぶ側が`overview.ts: overviewShown`で決める。 */
 export default function MapOverview(props: MapOverviewProps) {
   const [collapsed, setCollapsed] = useStoredState(COLLAPSED_STORAGE_KEY, "俯瞰図の開閉", true);
   if (collapsed)
@@ -51,7 +50,6 @@ export default function MapOverview(props: MapOverviewProps) {
       <Button
         variant="float"
         size="icon"
-        shape="pill"
         className="size-9"
         aria-label="俯瞰図を開く"
         usage="今の画面のまわりの気象を、広く映した小さな地図で見ます。"
@@ -152,9 +150,9 @@ function OverviewMap({
       <div
         className={cn(
           "pointer-events-auto relative size-full overflow-hidden",
-          line.control,
-          shape.pill,
-          elevation.float,
+          "rounded-sm border border-border-strong",
+          "rounded-full",
+          "shadow-float",
         )}
       >
         {/* 地図は倍の大きさで描いて縮める（`overview.ts: OVERVIEW_RENDER_SCALE`）。 */}
@@ -174,20 +172,19 @@ function OverviewMap({
             data-testid="map-overview-frame"
             className={cn(
               "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
-              line.frame,
+              "border-2 border-accent-strong ring-1 ring-white",
             )}
             style={{ width: frame.width, height: frame.height }}
           />
         )}
       </div>
-      {/* 地図の上で俯瞰図の角に重ねるので、地図の上の操作の形（`float`）にし、俯瞰図を覆う所を小さくするため丸く小さくする。 */}
+      {/* 地図の上で俯瞰図の角に重ねるので、地図の上の操作の形（`float`）にし、俯瞰図を覆う所を小さくするため小さくする。 */}
       <Button
         variant="float"
         size="icon"
-        shape="pill"
-        className={cn(typeRole.caption, "absolute top-0 right-0")}
+        className={cn("text-caption", "absolute top-0 right-0")}
         aria-label="俯瞰図を畳む"
-        usage="俯瞰図を小さな丸いボタンに畳みます。押すと戻ります。"
+        usage="俯瞰図を小さなボタンに畳みます。押すと戻ります。"
         onClick={onCollapse}
       >
         ✕
