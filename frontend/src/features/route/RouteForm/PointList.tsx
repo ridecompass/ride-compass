@@ -8,7 +8,7 @@ import { RowButton, rowClass } from "@/components/ui/Row/Row";
 import { LocateIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ReorderHandleIcon } from "@/components/ui/icons/lucideIcons";
 import { Popover } from "@/components/ui/Popover/Popover";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, tone } from "@/components/ui/Text/Text";
 import PointMark from "@/components/PinMark/PointMark";
 import PointSearch from "@/features/route/PlaceSearch/PointSearch";
 import type { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
@@ -23,6 +23,7 @@ import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 import PointRow from "./PointRow";
 import { PointPopoverAnchor, usePointPopoverFocus } from "./PointPopoverPlacement";
 import { useReorderDrag } from "./useReorderDrag";
+import { elevation, line, shape, surface } from "@/components/ui/surface";
 
 type PointListConditions = Pick<
   GenerationConditionsState,
@@ -258,10 +259,7 @@ export default function PointList({
       <ol ref={listRef} aria-label={t("route.pointList.order")} className="relative flex flex-col">
         {/* 地点の印をつなぐ点線（印の真ん中の縦の線）。スマホは区切り線で行を分けるので引かない。 */}
         {!isMobile && (
-          <span
-            aria-hidden="true"
-            className="absolute top-[1.125rem] bottom-[1.125rem] left-[1.1875rem] border-l-2 border-dotted border-[var(--color-border-strong)]"
-          />
+          <span aria-hidden="true" className={cn("absolute top-4.5 bottom-4.5 left-4.75", line.connector)} />
         )}
         {targets.map((target, index) => {
           const title = pointTitle(target);
@@ -283,9 +281,9 @@ export default function PointList({
               data-asked={asked}
               className={cn(
                 isMobile && rowClass,
-                "data-[asked=true]:border-[var(--color-warning)]! data-[asked=true]:shadow-[inset_0_0_0_1px_var(--color-warning)]",
+                asked && line.attention,
                 drag.dragging === index
-                  ? "z-10 bg-[var(--color-surface)] shadow-md"
+                  ? `z-10 ${surface.base} ${elevation.float}`
                   : drag.dragging !== null && "transition-transform",
               )}
               style={{ translate: `0 ${drag.offsetOf(index)}px` }}
@@ -342,11 +340,18 @@ export default function PointList({
         {/* スマホは終点の行を持たず、出発の行の補足で言う。 */}
         {loop && !isMobile && (
           <li className="relative flex min-h-11 items-center gap-1.5 pl-1.5">
-            <span className="relative inline-flex size-[22px] flex-none items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-muted)]">
+            <span
+              className={cn(
+                "relative inline-flex size-5.5 flex-none items-center justify-center",
+                shape.pill,
+                surface.base,
+                tone.muted,
+              )}
+            >
               <LoopRouteIcon size={16} />
             </span>
             <span className={cn(textVariants({ variant: "note" }), "w-12 flex-none")}>{t("route.pointList.end")}</span>
-            <span className={cn(textVariants({ variant: "body" }), "text-[var(--color-muted)]")}>
+            <span className={cn(textVariants({ variant: "body" }), tone.muted)}>
               {t("route.pointList.backToOrigin")}
             </span>
           </li>

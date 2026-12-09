@@ -2,7 +2,8 @@
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
-import { typeRole } from "@/components/ui/Text/Text";
+import { leading, tone, typeRole } from "@/components/ui/Text/Text";
+import { line, shape, surface } from "@/components/ui/surface";
 
 /** 目盛りの段。`color`の無い段は長い目盛りで、選ぶと目立たない色の丸になる（標準の段）。`off`の段は目盛りの代わりに「–」の印を出す
  * （数えない段）。 */
@@ -33,23 +34,23 @@ export default function LevelScale<K extends string>({ levels, value, onChange, 
             value={option.key}
             aria-label={option.label}
             // 数えない段は目盛りの外に置く（項目の地で目盛りの線を隠す。線の上の「–」は線と見分けられない）。
-            className={cn(option.off && "bg-[var(--background)]")}
+            className={cn(option.off && `${surface.page}`)}
           >
             {option.key === value ? (
               <span
                 aria-hidden="true"
-                className="block size-3.5 rounded-full border-2 border-[var(--background)]"
+                className={cn("block size-3.5 border-2", line.cutout, shape.pill)}
                 // 塗らない段は目立たない色。
                 style={{ background: option.color ?? "var(--color-muted)" }}
               />
             ) : option.off ? (
-              <span aria-hidden="true" className={cn(typeRole.caption, "leading-none text-[var(--color-muted)]")}>
+              <span aria-hidden="true" className={cn(typeRole.caption, leading.none, tone.muted)}>
                 –
               </span>
             ) : (
               <span
                 aria-hidden="true"
-                className={cn("block w-px bg-[var(--color-muted)]", option.color === null ? "h-3.5" : "h-2.5")}
+                className={cn("block w-px bg-current", tone.muted, option.color === null ? "h-3.5" : "h-2.5")}
               />
             )}
           </ToggleGroupItem>

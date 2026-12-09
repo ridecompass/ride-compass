@@ -18,10 +18,7 @@ export default function PointMark({ role, label, originLocated, size = 18, class
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        "inline-flex flex-none items-center justify-center rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.35)]",
-        className,
-      )}
+      className={cn("inline-flex flex-none items-center justify-center rounded-full shadow-float", className)}
       style={{ background: PIN_MARK_BACKGROUND, width: size, height: size }}
     >
       <PinMark role={role} label={label} size={Math.round(size * 0.72)} originColor={originMarkColor(originLocated)} />

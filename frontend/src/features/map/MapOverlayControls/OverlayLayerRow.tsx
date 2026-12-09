@@ -14,7 +14,7 @@ import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { cn } from "@/lib/cn";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants, tone, typeRole } from "@/components/ui/Text/Text";
 import LegendDetails, { type LegendFilterSummaryAxis } from "./LegendDetails";
 
 export interface OverlayLayerChip {
@@ -67,7 +67,7 @@ export function isLegendFiltered(layer: OverlayLayerChip): boolean {
 
 /** ▶の中身。無ければ▶自体を出さない（開いても空になる）。 */
 function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): ReactNode {
-  if (layer.notice) return <p className={cn(typeRole.body, "m-0 text-[var(--foreground)]")}>{layer.notice}</p>;
+  if (layer.notice) return <p className={cn(typeRole.body, "m-0", tone.base)}>{layer.notice}</p>;
   // 状態のドットの意味を文で読ませる置き場は▶の中（`title`はスマホでは出ない）。
   const status = layer.on ? layerDataStatusNotice(layer.dataStatus) : null;
   const caveat = layer.on ? layer.caveat : undefined;
@@ -76,7 +76,7 @@ function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): Rea
   return (
     <>
       {status && (
-        <p className={cn(typeRole.body, "mb-2 text-[var(--foreground)]")} role="status">
+        <p className={cn(typeRole.body, "mb-2", tone.base)} role="status">
           {status}
         </p>
       )}

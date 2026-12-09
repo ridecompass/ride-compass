@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
+import { Button, MapCtrlLabel, mapCtrlEdge } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { RideZoomIcon } from "@/components/ui/icons/icons";
 import { ZoomInIcon, ZoomOutIcon } from "@/components/ui/icons/lucideIcons";
@@ -11,6 +11,7 @@ import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
 import { headingOf } from "../mapHeading";
 import { nearestRideZoomStep } from "../MapView/rideZoom";
 import HeadingDial, { Needle } from "./HeadingDial";
+import { elevation, line, shape } from "@/components/ui/surface";
 
 interface MapNavigationControlProps {
   /** 地図の向き（地図の上が真北から時計回りに何度か）。 */
@@ -53,11 +54,7 @@ export default function MapNavigationControl({
   const compassProps = {
     variant: "mapCtrl",
     size: "mapCtrl",
-    className: cn(
-      "rounded-t-none border-t border-[var(--color-border)] shadow-none",
-      turned && "shadow-[inset_0_0_0_2px_var(--color-accent)]",
-      linked && LENS_LINK_CLASS,
-    ),
+    className: cn(shape.stackBottom, line.top, elevation.none, turned && line.active, linked && LENS_LINK_CLASS),
     "aria-description": linked ? LENS_LINK_DESCRIPTION : undefined,
     children: (
       <>
@@ -68,7 +65,11 @@ export default function MapNavigationControl({
   } as const;
   return (
     <div
-      className="absolute top-[var(--map-ctrl-margin)] right-[var(--map-ctrl-margin)] z-[var(--z-map-control)] flex flex-col rounded-[4px] shadow-[0_0_0_1px_var(--color-muted)]"
+      className={cn(
+        "absolute top-(--map-ctrl-margin) right-(--map-ctrl-margin) z-(--z-map-control) flex flex-col",
+        shape.box,
+        mapCtrlEdge,
+      )}
       {...mapOverlayEdge("right")}
     >
       {ride !== null ? (
@@ -78,7 +79,7 @@ export default function MapNavigationControl({
           <Button
             variant="mapCtrl"
             size="mapCtrl"
-            className="rounded-b-none shadow-none"
+            className={cn(shape.stackTop, elevation.none)}
             aria-label="拡大"
             usage={`地図を拡大します。${ZOOM_GESTURE_USAGE}`}
             onClick={onZoomIn}
@@ -88,7 +89,7 @@ export default function MapNavigationControl({
           <Button
             variant="mapCtrl"
             size="mapCtrl"
-            className="rounded-none border-t border-[var(--color-border)] shadow-none"
+            className={cn(line.top, shape.square, elevation.none)}
             aria-label="縮小"
             usage={`地図を縮小します。${ZOOM_GESTURE_USAGE}`}
             onClick={onZoomOut}
@@ -140,7 +141,7 @@ function RideZoomButton({ zoomBase, onNextZoom }: { zoomBase: number; onNextZoom
     <Button
       variant="mapCtrl"
       size="mapCtrl"
-      className="rounded-b-none shadow-none"
+      className={cn(shape.stackTop, elevation.none)}
       aria-label={`縮尺（いまは${step.label}）`}
       usage={
         "押すたびに、走行中の地図の縮尺を中・遠・近の順に切り替えます。\n・2本指でつまんでも変えられます。\n・速く走るほど、選んだ縮尺より広い範囲を表示します。"

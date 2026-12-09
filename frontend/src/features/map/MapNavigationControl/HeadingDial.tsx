@@ -9,8 +9,9 @@ import { CompassNeedleIcon } from "@/components/ui/icons/icons";
 import { normalizeDeg } from "@/lib/cardinalLabel";
 
 import { HEADING_LABELS } from "../mapHeading";
-import { typeRole } from "@/components/ui/Text/Text";
+import { tone, typeRole, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
+import { shape } from "@/components/ui/surface";
 
 const DIAL_SIZE_PX = 176;
 const KEY_STEP_DEG = 5;
@@ -97,13 +98,13 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
           />
         </InfoPopover>
         <span className="tabular-nums">
-          <span className={cn(typeRole.body, "font-semibold text-[var(--color-accent-text)]")}>{heading.label}</span>{" "}
-          <span className={cn(typeRole.body, "text-[var(--color-muted)]")}>{heading.degrees}°</span>
+          <span className={cn(typeRole.body, weight.strong, tone.accent)}>{heading.label}</span>{" "}
+          <span className={cn(typeRole.body, tone.muted)}>{heading.degrees}°</span>
         </span>
       </div>
       <div
         ref={dialRef}
-        className="relative cursor-grab touch-none rounded-full active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+        className={cn("relative cursor-grab touch-none active:cursor-grabbing", shape.pill)}
         style={{ width: DIAL_SIZE_PX, height: DIAL_SIZE_PX }}
         role="slider"
         aria-label="地図の向き"

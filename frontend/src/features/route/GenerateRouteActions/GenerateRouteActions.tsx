@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
-import { dotVariants } from "@/components/ui/Dot/Dot";
+import { Dot } from "@/components/ui/Dot/Dot";
 import { GenerateRoutesIcon } from "@/components/ui/icons/lucideIcons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { Spinner } from "@/components/ui/Spinner/Spinner";
@@ -14,7 +14,7 @@ import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route
 import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
-import { typeRole } from "@/components/ui/Text/Text";
+import { tone, typeRole } from "@/components/ui/Text/Text";
 
 const ROUTE_COUNTS = Array.from(
   { length: routeGenerateConfig.max_routes - routeGenerateConfig.min_routes + 1 },
@@ -44,7 +44,7 @@ export function RouteCountPicker({
           usage={t("route.generate.countUsage")}
         >
           {t("route.generate.countValue", { count: routeCount.maxRoutesInput })}
-          <span aria-hidden="true" className={cn(typeRole.caption, "text-[var(--color-muted)]")}>
+          <span aria-hidden="true" className={cn(typeRole.caption, tone.muted)}>
             ▾
           </span>
         </Button>
@@ -97,15 +97,7 @@ export default function GenerateRouteActions({ generation, routeCount }: Generat
           road: MAP_OVERLAY_GROUP_LABELS.road,
         })}
       >
-        {showDirty && (
-          <span
-            aria-hidden="true"
-            className={cn(
-              dotVariants({ tone: "warning" }),
-              "absolute -top-0.5 -right-0.5 ring-2 ring-[var(--color-surface)]",
-            )}
-          />
-        )}
+        {showDirty && <Dot tone="warning" placement="corner" aria-hidden="true" />}
         {/* 押したことが分かるよう、作っている間は形を回る輪に、文字を進み方に替える（結果は別の画面に出るので、押した所で知らせる）。 */}
         {generation.running ? <Spinner size={18} /> : <GenerateRoutesIcon />}
         {label}

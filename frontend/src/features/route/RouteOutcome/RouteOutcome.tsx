@@ -7,7 +7,7 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { BurdenIcon, FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
@@ -29,6 +29,7 @@ import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route
 import type { RouteResults } from "@/features/route/useRouteResults";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { RouteCandidate } from "@/types/route";
+import { line } from "@/components/ui/surface";
 
 /** 名前の列で群を見分ける印（意味は辞書の`route.outcome.group`が、指を置いたときの吹き出しと読み上げの名前に持つ）。生成した候補は印を持たない。 */
 const GROUP_MARKS = {
@@ -163,7 +164,9 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
             aria-label={t("outcome.figuresSample")}
             className={cn(
               typeRole.caption,
-              "flex min-w-[5.25rem] flex-none flex-col whitespace-nowrap justify-start gap-0.5 rounded-sm border border-dashed border-[var(--color-border)] px-1.5 pt-1 text-[var(--color-muted-strong)]",
+              "flex min-w-21 flex-none flex-col whitespace-nowrap justify-start gap-0.5 border-dashed px-1.5 pt-1",
+              line.box,
+              tone.faint,
             )}
           >
             <span className="flex items-center justify-between gap-1">
@@ -183,7 +186,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
             return (
               <Fragment key={route.id}>
                 {index > 0 && group !== entries[index - 1].group && (
-                  <hr className="m-0 w-0 flex-none self-stretch border-0 border-l border-[var(--color-border)]" />
+                  <hr className={cn("m-0 w-px flex-none self-stretch border-0", line.rule)} />
                 )}
                 {/* 段の中の空白は見た目には出ず、読み上げの名前でだけ項目を区切る。 */}
                 <TabsTrigger
@@ -204,21 +207,17 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                     </span>{" "}
                     <span>
                       {route.distance_km.toFixed(1)}
-                      <span className={cn(typeRole.caption, "font-normal")}>km</span>
+                      <span className={cn(typeRole.caption, weight.normal)}>km</span>
                     </span>
                   </span>{" "}
-                  <span className="flex items-center justify-between gap-1 font-normal text-[var(--color-muted-strong)]">
+                  <span className={cn("flex items-center justify-between gap-1", weight.normal, tone.faint)}>
                     <span>
                       {route.estimated_duration_seconds === null
                         ? "—"
                         : formatDurationShort(route.estimated_duration_seconds)}
                     </span>{" "}
                     <span className="inline-flex items-center gap-0.5">
-                      <span
-                        aria-hidden="true"
-                        title={t("figures.burden")}
-                        className="inline-flex text-[var(--color-muted)]"
-                      >
+                      <span aria-hidden="true" title={t("figures.burden")} className={cn("inline-flex", tone.muted)}>
                         <BurdenIcon />
                       </span>
                       <span className="sr-only">{t("figures.burden")}</span>
@@ -228,7 +227,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                   </span>
                   <span
                     aria-hidden
-                    className="-mx-1.5 mt-1 h-[3px]"
+                    className="-mx-1.5 mt-1 h-0.75"
                     style={{ backgroundColor: penaltyColor(route, costCatalog, mapTheme) }}
                   />
                 </TabsTrigger>

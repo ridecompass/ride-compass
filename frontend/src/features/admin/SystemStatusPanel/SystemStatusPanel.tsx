@@ -12,8 +12,9 @@ import { getQueryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/Button/Button";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table/Table";
 import { Badge } from "@/components/ui/Badge/Badge";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, tone, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
+import { line, surface } from "@/components/ui/surface";
 
 interface SystemStatusPanelProps {
   open: boolean;
@@ -45,13 +46,13 @@ function VersionCard({
 }) {
   const t = useTranslations("admin.systemStatus");
   return (
-    <div className="flex flex-col gap-0.5 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2 py-1.5">
+    <div className={cn("flex flex-col gap-0.5 px-2 py-1.5", line.box, surface.sunken)}>
       <span className={SECTION_HEADING_CLASS}>{title}</span>
-      {error && <span className="text-[var(--color-danger-text)]">{t("failed", { message: error })}</span>}
+      {error && <span className={tone.danger}>{t("failed", { message: error })}</span>}
       {version && (
         <>
-          <span className="font-semibold wrap-anywhere">{version.commit ?? t("localCommit")}</span>
-          <span className="text-[var(--color-muted)]">{t("startedAt", { at: formatIsoJst(version.started_at) })}</span>
+          <span className={cn("wrap-anywhere", weight.strong)}>{version.commit ?? t("localCommit")}</span>
+          <span className={tone.muted}>{t("startedAt", { at: formatIsoJst(version.started_at) })}</span>
           {children}
         </>
       )}
@@ -104,7 +105,7 @@ export default function SystemStatusPanel({ open, onClose }: SystemStatusPanelPr
         <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2">
           <VersionCard title={t("frontend")} error={frontendError} version={frontend} />
           <VersionCard title={t("backend")} error={backendError} version={backend}>
-            <span className="text-[var(--color-muted)]">
+            <span className={tone.muted}>
               {/* 値を要素（Fragment）で返し、前の文と別のテキストのノードにする（文字列で返すと前の文とつながって1つのノードになり、
                   空白の後ろの字の位置が画素で変わる）。 */}
               {t.rich("debugMode", { state: () => <>{t(backend?.debug_mode ? "on" : "off")}</> })}
@@ -114,15 +115,15 @@ export default function SystemStatusPanel({ open, onClose }: SystemStatusPanelPr
 
         {msm && (
           <div
-            className="flex flex-col gap-1 rounded-sm border border-[var(--color-border)] p-2 data-[healthy=false]:border-[var(--color-danger)]"
+            className={cn("flex flex-col gap-1 p-2", line.box, !msm.healthy && line.alert)}
             data-healthy={msm.healthy ? "true" : "false"}
           >
             <span className={SECTION_HEADING_CLASS}>{t("msm")}</span>
-            <span className="text-[var(--color-muted)]">
+            <span className={tone.muted}>
               {t("msmRun", { at: formatIsoJst(msm.last_run_at), ageHours: String(msm.run_age_hours) })}
               {t("msmRemaining", { hours: String(msm.remaining_hours) })}
             </span>
-            {!msm.healthy && <span className="text-[var(--color-danger-text)]">{t("msmStalled")}</span>}
+            {!msm.healthy && <span className={tone.danger}>{t("msmStalled")}</span>}
           </div>
         )}
 
@@ -147,14 +148,8 @@ export default function SystemStatusPanel({ open, onClose }: SystemStatusPanelPr
                   // 読めるようにする（titleはスマホで出ない）。
                   const errorTypeParts = Object.entries(s.error_types).map(([type, count]) => `${type}:${count}`);
                   return (
-                    <TableRow
-                      key={category}
-                      data-level={s.errors > 0 ? "error" : undefined}
-                      className="data-[level=error]:text-[var(--color-danger-text)]"
-                    >
-                      <TableCell className="text-[var(--color-accent-text)] in-data-[level=error]:text-[var(--color-danger-text)]">
-                        {category}
-                      </TableCell>
+                    <TableRow key={category} className={cn(s.errors > 0 && tone.danger)}>
+                      <TableCell className={s.errors > 0 ? tone.danger : tone.accent}>{category}</TableCell>
                       <TableCell>{s.calls}</TableCell>
                       <TableCell>
                         {s.errors}

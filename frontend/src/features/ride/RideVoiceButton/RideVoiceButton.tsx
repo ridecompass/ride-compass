@@ -2,6 +2,8 @@ import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { VoiceOffIcon, VoiceOnIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
 import { useTranslations } from "next-intl";
+import { tone } from "@/components/ui/Text/Text";
+import { surface } from "@/components/ui/surface";
 
 interface RideVoiceButtonProps {
   on: boolean;
@@ -19,7 +21,7 @@ export default function RideVoiceButton({ on, onToggle }: RideVoiceButtonProps) 
       aria-label={t("label")}
       aria-pressed={on}
       usage={t("usage")}
-      className={cn(on && "bg-[var(--color-accent)] text-white")}
+      className={cn(on && `${surface.accent} ${tone.onAccent}`)}
     >
       {on ? <VoiceOnIcon /> : <VoiceOffIcon />}
       <MapCtrlLabel>{t("short")}</MapCtrlLabel>

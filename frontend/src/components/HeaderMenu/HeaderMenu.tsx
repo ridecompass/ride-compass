@@ -92,7 +92,7 @@ export default function HeaderMenu({
         </Toggle>
       )}
       {/* 描き直しは表示が欠けたときの直しで、ふだんの操作と分けて下に置く。 */}
-      <hr className="my-0.5 border-[var(--color-border)]" />
+      <hr className="my-0.5 border-border" />
       <MoreMenuItem
         onSelect={onRedrawMap}
         usage="地図の表示が欠けたときに、地図だけを描き直します。作ったルートは消えません。"

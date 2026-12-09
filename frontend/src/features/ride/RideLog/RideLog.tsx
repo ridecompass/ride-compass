@@ -23,6 +23,7 @@ import {
   type RideDetail,
   type RideSummary,
 } from "@/services/accountApi";
+import { line } from "@/components/ui/surface";
 
 const RIDES_KEY = ["my-rides"] as const;
 
@@ -82,7 +83,7 @@ function RideList({ trackMap }: RideLogProps) {
           <Button
             usage={null}
             variant="menu"
-            className="justify-between rounded-md border border-[var(--color-border)] px-3 py-2"
+            className={cn("justify-between px-3 py-2", line.box)}
             aria-expanded={openId === ride.id}
             onClick={() => setOpenId(openId === ride.id ? null : ride.id)}
           >
@@ -177,7 +178,7 @@ function AccountSection({ consented }: { consented: boolean }) {
   const logout = useMutation({ mutationFn: signOut, onSuccess: refresh }, client);
 
   return (
-    <section className="flex flex-col gap-3 border-t border-[var(--color-border)] pt-4">
+    <section className={cn("flex flex-col gap-3 pt-4", line.top)}>
       {consented ? (
         <div className="flex flex-col gap-2">
           <p className={cn(textVariants({ variant: "hint" }), "m-0")}>{t("withdrawWarning")}</p>

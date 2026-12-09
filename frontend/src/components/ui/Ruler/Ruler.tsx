@@ -108,7 +108,7 @@ export default function Ruler({
     <div
       ref={emblaRef}
       className={cn(
-        "relative h-8 cursor-grab overflow-x-auto overflow-y-hidden select-none [-webkit-tap-highlight-color:transparent] [-webkit-user-drag:none] [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] aria-disabled:cursor-default aria-disabled:opacity-40 [&::-webkit-scrollbar]:hidden",
+        "relative h-8 cursor-grab overflow-x-auto overflow-y-hidden select-none [-webkit-tap-highlight-color:transparent] [-webkit-user-drag:none] [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:opacity-40 [&::-webkit-scrollbar]:hidden",
         className,
       )}
       onKeyDown={handleKeyDown}
@@ -132,23 +132,18 @@ export default function Ruler({
             style={{ width: frameWidth(f) }}
           >
             <span
-              className="h-2 w-px bg-[var(--color-border-strong)] group-data-[major=true]:h-3.5 group-data-[major=true]:w-0.5 group-data-[major=true]:bg-[var(--color-muted-strong)]"
+              className="h-2 w-px bg-border-strong group-data-[major=true]:h-3.5 group-data-[major=true]:w-0.5 group-data-[major=true]:bg-muted-strong"
               aria-hidden="true"
             />
             {/* 文字の無いコマも高さを確保する（縦の位置が揃うように）。 */}
-            <span
-              className={cn(
-                typeRole.caption,
-                "mt-1 block h-3 max-w-9 truncate leading-3 text-[var(--color-muted)] tabular-nums",
-              )}
-            >
+            <span className={cn(typeRole.caption, "mt-1 block h-3 max-w-9 truncate leading-3 text-muted tabular-nums")}>
               {f.tickLabel ?? ""}
             </span>
           </div>
         ))}
       </div>
       <div
-        className="pointer-events-none absolute top-0.5 h-6 w-0.5 -translate-x-1/2 rounded-full bg-[var(--color-accent)]"
+        className="pointer-events-none absolute top-0.5 h-6 w-0.5 -translate-x-1/2 rounded-full bg-accent"
         style={{ left: INDICATOR_OFFSET_PX }}
         aria-hidden="true"
       />

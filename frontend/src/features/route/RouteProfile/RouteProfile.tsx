@@ -28,7 +28,7 @@ import ProfileLayerPicker from "./ProfileLayerPicker";
 import { SectionOnMapButton, type SectionOnMap } from "@/features/route/SegmentDetail/SegmentDetail";
 
 import { useChosenProfileLayers, type ProfileLayerSelection } from "./useProfileLayers";
-import { typeRole } from "@/components/ui/Text/Text";
+import { tone, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 const PROFILE_AXES_STORAGE_KEY = "ridecompass:profile-axes";
@@ -169,9 +169,7 @@ export default function RouteProfile({
                     />
                     <AxisMark iconId={row.iconId} color={row.color} />
                     <span>{row.label}</span>
-                    {fact !== undefined && (
-                      <span className="text-[var(--color-muted-strong)]">{factText(fact, row.label)}</span>
-                    )}
+                    {fact !== undefined && <span className={tone.faint}>{factText(fact, row.label)}</span>}
                     <span className="ml-auto pl-2 whitespace-nowrap tabular-nums">{formatPenalty(row.seconds)}</span>
                   </label>
                 </li>
@@ -202,7 +200,7 @@ export default function RouteProfile({
                   {band !== undefined && band.pieces.length > 0 && (
                     <ul
                       aria-label={tp("legend", { layer: layer.label })}
-                      className={cn(typeRole.caption, "ml-6 flex flex-wrap gap-x-2 text-[var(--color-muted)]")}
+                      className={cn(typeRole.caption, "ml-6 flex flex-wrap gap-x-2", tone.muted)}
                     >
                       {bandLegendRows(band.layer, band.pieces).map((legend) => (
                         <li key={legend.key} className="flex items-center gap-1">

@@ -15,7 +15,7 @@
  *
  * 差し替えたもの: 辺りの口の応答（網の層）。辺り無しと答える。行の枠（テスト環境はレイアウトを持たない）。
  */
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

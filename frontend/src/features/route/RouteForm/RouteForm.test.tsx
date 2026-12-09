@@ -20,7 +20,7 @@ import { translate } from "@/i18n/config";
 import { CLIENT_TUNING_IDS } from "@/lib/clientConfig";
 import { onBackend, serveClientConfig } from "@/testing/backendServer";
 import { clientConfigResponse } from "@/testing/clientConfig";
-import { DESTINATION, button, renderForm, waypointsOf } from "@/testing/routeForm";
+import { button, renderForm, waypointsOf } from "@/testing/routeForm";
 import { FACILITY_CANDIDATE as FACILITY } from "@/testing/routeFixtures";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 

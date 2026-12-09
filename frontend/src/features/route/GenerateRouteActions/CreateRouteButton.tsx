@@ -4,11 +4,12 @@ import { useTranslations } from "next-intl";
 import { useId } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
-import { dotVariants } from "@/components/ui/Dot/Dot";
+import { Dot } from "@/components/ui/Dot/Dot";
 import { Spinner } from "@/components/ui/Spinner/Spinner";
-import { textVariants } from "@/components/ui/Text/Text";
+import { textVariants, weight } from "@/components/ui/Text/Text";
 import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route/useRouteGeneration";
 import { cn } from "@/lib/cn";
+import { shape } from "@/components/ui/surface";
 
 interface CreateRouteButtonProps {
   generation: Pick<
@@ -32,7 +33,7 @@ export default function CreateRouteButton({ generation }: CreateRouteButtonProps
     <div className="flex min-w-0 flex-1 flex-col items-stretch gap-1">
       <Button
         variant="primary"
-        className="relative w-full rounded-full font-bold whitespace-nowrap"
+        className={cn("relative w-full whitespace-nowrap", shape.pill, weight.bold)}
         disabled={blocked !== null && !running}
         aria-describedby={blocked === null ? undefined : reasonId}
         aria-label={
@@ -41,15 +42,7 @@ export default function CreateRouteButton({ generation }: CreateRouteButtonProps
         onClick={() => void generation.submit()}
         usage={t("route.createRoute.usage")}
       >
-        {showDirty && (
-          <span
-            aria-hidden="true"
-            className={cn(
-              dotVariants({ tone: "warning" }),
-              "absolute -top-0.5 -right-0.5 ring-2 ring-[var(--color-surface)]",
-            )}
-          />
-        )}
+        {showDirty && <Dot tone="warning" placement="corner" aria-hidden="true" />}
         {running && <Spinner size={18} />}
         {label}
       </Button>

@@ -26,10 +26,10 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | 層 | 置き場 | 持つもの |
 |---|---|---|
 | 0 値 | `app/globals.css` | 文字の段（`@theme`の`--text-*`）・色（`--color-*`）・余白（Tailwindのスペーシングと`--space-*`）・角丸・影・重なり順（「3」） |
-| 1 役割 | `ui/Text/Text.tsx: typeRole`・色の役割の変数 | 文字の役割（補足・補い・本文・入力・見出し・走行中の字）を段の名前へ当てる。段の名前（`text-xs`等）を書くのは`typeRole`だけで、`structure/fontSizes.test.ts`が落とす。余白は「5-1」の2段 |
+| 1 役割 | `ui/Text/Text.tsx: typeRole`・`tone`・`weight`・`leading`、`ui/surface.ts` | 文字の役割（補足・補い・本文・入力・見出し・走行中の字）を段の名前へ当てる。段の名前（`text-xs`等）を書くのは`typeRole`だけで、`structure/fontSizes.test.ts`が落とす。文字の色・太さ・行の高さ（`Text.tsx`）と、線・面・角・影（`surface.ts`）も、値を使いどころの名前へ当てる。余白は「5-1」の2段 |
 | 2 部品 | `components/ui/` | 役割と値から、押せる所の広さ・枠・面・状態の見た目を持つ（「4」）。部品が付ける説明の印（`ui/usageMarks.ts`）もこの層 |
 | 3 組み合わせた部品 | `components/`の`ui/`の外 | 部品を組んだ、機能をまたぐ形（地図の下の板・説明を見る状態・初回の案内等）。部品の役割を選び、並べ方を書く |
-| 4 画面 | `features/`・`app/` | 部品と組み合わせた部品を置き、並べ方（flex・grid・gap・位置・幅）だけを書く。文字の大きさ・押せる所の大きさを値で書かない |
+| 4 画面 | `features/`・`app/` | 部品と組み合わせた部品を置き、並べ方（flex・grid・gap・位置・幅）だけを書く。文字の大きさ・押せる所の大きさを値で書かない。色・字の太さ・行の高さ・角・影は層1の役割か部品の`variant`を選び、直に書くと`structure/screenStyles.test.ts`が落とす（状態で変わる見た目も、前置き〔`data-[…]:`等〕で書かず、状態から役割を選ぶ） |
 
 層2が層3を読まないことは`frontend/eslint.config.mjs`の`import/no-restricted-paths`が落とす（ほかの層の向きは
 [directory-layout.md](../../architecture/directory-layout.md)「frontend」）。
@@ -49,8 +49,8 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
     見張り続ける仕掛けが要る。地図が常に押せることはこの板の要件そのものなので、vaulへ移すのは
     上流が直ってから検討する。
 - **見た目は部品が持つ。** 色・枠・角丸・影・文字の大きさと太さは`components/ui/`の部品（cvaのvariant）
-  だけが持つ。画面は部品の役割（variant）を選び、並べ方だけを書く。1画面にしか無い形（地図のチップ・風向の
-  ダイヤル等）はその画面でTailwindのクラスとして書いてよいが、同じ形が2か所目に出たら部品へ出す。
+  と層1の役割だけが持つ。画面は部品の役割（variant）か層1の役割を選び、並べ方だけを書く。1画面にしか無い形（地図のチップ・風向の
+  ダイヤル等）も、色・角・影は層1の役割から選ぶ（役割に無ければ、使いどころの名前で層1へ足す）。同じ形が2か所目に出たら部品へ出す。
 - **実績のある既成部品を既定にする。** 自前で持つのは、仕様が理由を持って要求している見た目・振る舞いだけ
   （例: 地図の上の操作は親の`pointer-events: none`を押せる部品だけが戻し、`touch-action: none`で地図の
   ピンチを守る＝`Button`の`float`。右上の列は拡大・縮小から下を1本の列にそろえる＝`mapCtrl`。面の色はテーマに従い、純正の側を`globals.css`が同じ色へ寄せる）。理由の書かれて
@@ -69,15 +69,15 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | 種別 | 扱い |
 |---|---|
 | spacing | Tailwind既定のスペーシングスケール（0.25rem単位）を使う。`--space-*`（`var()`で読む所のための値）はそれと数値が一致し、幅で詰めない。使い方は「5-1」の余白の2段 |
-| radius | `--radius-sm/md/lg`を`globals.css`の`@theme`へ登録済み。`rounded-sm/md/lg`で使える |
-| shadow | `--shadow-float`を`@theme`へ登録済み。`shadow-float`で使える |
+| radius | `--radius-xs/sm/md/lg`（4・6・10・16px）を`globals.css`の`@theme`へ登録済み。`rounded-xs/sm/md/lg`で使える |
+| shadow | `--shadow-float`（浮いた面）・`--shadow-sheet`（地図の下の板の上の縁）・`--shadow-edge`（地図のボタンの1pxの縁）を`@theme`へ登録済み。`shadow-float`等で使える。`lib/cn.ts`の`tailwind-merge`は既定の名前しか影と知らないので、足した名前を`THEME_SHADOWS`で教える（`globals.css`と揃っていることは`structure/classNames.test.ts`が見る） |
 | font-size | `globals.css`の`@theme`で、Tailwind既定の`--text-*`を消して置き直した1つの段（xs 12px・sm 13px・base 15px・lg 16px・xl 17px・2xl 22px・3xl〜5xl は走行中に離れて読む字）。幅で詰めない。`text-xs`等の既定の名前で使い、役割ごとの組み合わせは`ui/Text`の`textVariants`が持つ。各段の役割は`globals.css`の段の上の注記が持つ。任意値の文字の大きさ（角括弧に長さを書く形）は`structure/fontSizes.test.ts`が落とす。名前を既定のまま使うのは、`lib/cn.ts`の`tailwind-merge`が独自の名前を文字の色と取り違えて消すため |
-| **color** | **`@theme`へ取り込んでいない。** `components/ui/`のコンポーネントも色は必ず`var(--color-*)`をTailwindの任意値記法（`bg-[var(--color-surface)]`等）で参照する。**Tailwind既定パレット（`bg-white`/`text-gray-900`等）は使用禁止。** 取り込むこと自体はダークモードの追従を壊さない——`@theme inline { --color-surface: var(--color-surface); }`の形ならユーティリティは`var(--color-surface)`参照のまま出力され、`@theme`の変数が出る`@layer theme`の`:root`より、`globals.css`のunlayeredな`:root`とダーク側の再定義が常に勝つ。壊れるのは、`@theme inline`へ色の値そのものを書いた場合（ユーティリティへ値が焼き込まれる）と、`globals.css`の`:root`に再定義の無い名前を`@theme`にだけ置いた場合。任意値記法のままでいる側の利点は綴り違いを止められること: `var(--color-*)`の綴り違いは`cssTokens.test.ts`が落とすが、短い名前（`bg-surfce`）の綴り違いはTailwindが警告なしにクラスを生成しないだけで何も止めない。**文字・アイコンの青と赤は`--color-accent-text`・`--color-danger-text`で塗る**——地に塗る`--color-accent`・`--color-danger`は白い文字を載せるためにダークでも濃いままで、文字・アイコンに使うとダークの暗い面に沈む |
+| **color** | **`globals.css`の`@theme inline`で名前を付け、`text-muted`・`bg-surface`・`hover:bg-surface-hover`・`bg-surface/80`のようにTailwindの標準の色のクラスで使う。** 値は`:root`とダークの再定義が持ち、`@theme inline`は`--color-x: var(--color-x)`の形で名前だけを付ける（ユーティリティは`var(--color-x)`を読むので、ダークの再定義と配信の色〔`--color-route-splice`〕に従う。`@theme inline`へ値そのものを書くとユーティリティへ焼き込まれ、ダークが効かない）。Tailwind既定の色は`--color-*: initial`で消してあり、白と黒だけを置き直す。**綴り違い（`bg-surfce`）や既定の色（`text-red-500`）は、Tailwindが何も言わずにクラスを作らない**ので、`structure/classNames.test.ts`が`globals.css`をTailwindに読ませて、`frontend/src`の色・枠・輪・影のクラスがどれも作られることを見る。`style`で色を渡すところ（図・地図）は`var(--color-*)`で読む。**文字・アイコンの青と赤は`text-accent-text`・`text-danger-text`で塗る**——地に塗る`accent`・`danger`は白い文字を載せるためにダークでも濃いままで、文字・アイコンに使うとダークの暗い面に沈む |
 
 ### 重なり順（z-index）
 
 画面全体で重なり合う層は`globals.css`の`:root`にある`--z-*`トークンがすべてで、各
-部品・画面は素の数値を持たない（`z-[var(--z-map-control)]`の形で参照する）。Radix Portalで`document.body`直下へ出る要素同士は、
+部品・画面は素の数値を持たない（Tailwind v4 の変数の短い書き方`z-(--z-map-control)`で参照する）。Radix Portalで`document.body`直下へ出る要素同士は、
 記述順ではなくこの値だけで前後が決まるため、**新しい浮動UIを足すときは既存のどの層より
 上/下なのかをこの表で決める**。
 
@@ -101,8 +101,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 定義は数えない）。実行時に要素へ置く名前（`.ts`/`.tsx`のstyleのキー・`setProperty`へ渡す名前）と、
 `dependencies`のUIライブラリが自分の要素へ置く名前（Radixの`--radix-*`等）は定義として数える。
 `frontend/src/structure/cssTokens.test.ts`が`frontend/src`配下を走査して落とす。
-対象は`.css`だけでなく、Tailwindの任意値記法（`bg-[var(--x)]`）でトークンを参照する
-`.ts`/`.tsx`も含む。フォールバック付き（`var(--x, 既定値)`）の参照と`theme(--x)`も同じく対象にする。
+対象は`.css`だけでなく、Tailwindのクラスでトークンを参照する`.ts`/`.tsx`（`w-[var(--x)]`・変数の短い書き方`w-(--x)`）も含む。フォールバック付き（`var(--x, 既定値)`）の参照と`theme(--x)`も同じく対象にする。
 
 **テーマトークンにフォールバック（`var(--x, 既定値)`）を付けないこと。** フォールバックは
 未定義であることを隠すだけで、トークン名の綴り違いはそのまま残る（同じトークン名なのに
@@ -112,8 +111,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 だけ——これらは`.ts`/`.tsx`側がトークン名を文字列リテラルで持つため、チェックは
 それを定義とみなして通す。
 
-`@theme`ブロックの値は`globals.css`の`:root`内`--radius-*`/`--shadow-float`定義と意図的に
-重複させている（`:root`側はunlayeredで、部品の任意値記法〔`var(--radius-sm)`等〕が参照しているため）。変更時は両方揃えて直すこと。`@theme`直前の
+`@theme static`の値（角・影・文字の段）は、使わないものもroot要素へ出るので、`style`やCSSから`var(--radius-sm)`等で読める。`@theme`直前の
 コメントには、Lightning CSSのコメント解釈に関する書き方の制約がある（`globals.css`の
 該当コメント参照）。
 

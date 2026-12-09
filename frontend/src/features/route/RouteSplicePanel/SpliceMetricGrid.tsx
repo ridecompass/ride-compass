@@ -4,13 +4,13 @@ import { useTranslations } from "next-intl";
 import { Fragment } from "react";
 
 import {
-  DELTA_TONE_CLASS,
   deltaTone,
+  deltaToneClass,
   formatDelta,
   formatMetric,
   metricDifferences,
 } from "@/features/route/routeEditDiff";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import type { RouteCandidate } from "@/types/route";
 
@@ -37,21 +37,21 @@ export default function SpliceMetricGrid({
           key={index}
         >
           {half.map((metric) => {
-            const tone = deltaTone(metric);
+            const deltaAttrs = deltaTone(metric);
             return (
               <Fragment key={metric.figure}>
                 <dt className={textVariants({ variant: "note" })}>{t(metric.figure)}</dt>
-                <dd className="m-0 text-right text-[var(--color-muted)]">
+                <dd className={cn("m-0 text-right", tone.muted)}>
                   {metric.base === null ? "—" : formatMetric(metric, metric.base)}
                 </dd>
                 {/* 評価前は矢印も出さない（行き先が無いのに→だけ残ると読み手が待たされる）。 */}
                 <dd className={cn(textVariants({ variant: "note" }), "m-0")} aria-hidden="true">
                   {metric.after !== null ? "→" : ""}
                 </dd>
-                <dd className={cn("m-0 font-bold", DELTA_TONE_CLASS)} {...tone}>
+                <dd className={cn("m-0", weight.bold, deltaToneClass(deltaAttrs))} {...deltaAttrs}>
                   {metric.after !== null ? formatMetric(metric, metric.after) : ""}
                 </dd>
-                <dd className={cn(typeRole.caption, "m-0", DELTA_TONE_CLASS)} {...tone}>
+                <dd className={cn(typeRole.caption, "m-0", deltaToneClass(deltaAttrs))} {...deltaAttrs}>
                   {metric.delta !== null ? formatDelta(metric.delta, metric.digits) : ""}
                 </dd>
               </Fragment>

@@ -23,9 +23,10 @@ import {
 import { Button } from "@/components/ui/Button/Button";
 import { NumberInput } from "@/components/ui/NumberInput/NumberInput";
 import { Input } from "@/components/ui/Input/Input";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { leading, textVariants, typeRole, weight } from "@/components/ui/Text/Text";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
+import { elevation, shape, surface } from "@/components/ui/surface";
 
 /** 想定速度が何の速さか（backendの走行モデルが逆算に使う条件）。 */
 const CRUISE_SPEED_LABEL = routeGenerateConfig.cruise_speed_label;
@@ -66,14 +67,14 @@ function ConditionTrigger({
       {...buttonProps}
       variant="mapCtrl"
       size="mapCtrl"
-      className={cn("h-auto min-h-[var(--map-ctrl-button-size)] flex-col gap-px py-0.5", linked && LENS_LINK_CLASS)}
+      className={cn("h-auto min-h-(--map-ctrl-button-size) flex-col gap-px py-0.5", linked && LENS_LINK_CLASS)}
       aria-description={linked ? LENS_LINK_DESCRIPTION : undefined}
       aria-label={t("trigger", { name })}
       title={name}
     >
       {icon}
       <span
-        className={cn(typeRole.caption, "flex flex-col items-center leading-[1.1] font-semibold whitespace-nowrap")}
+        className={cn(typeRole.caption, "flex flex-col items-center whitespace-nowrap", leading.none, weight.strong)}
       >
         {children}
       </span>
@@ -147,7 +148,7 @@ export default function RideConditionBar({
 
   return (
     <div
-      className="pointer-events-auto flex flex-col gap-[var(--map-ctrl-stack-gap)]"
+      className="pointer-events-auto flex flex-col gap-(--map-ctrl-stack-gap)"
       role="group"
       aria-label={t("bar.label")}
     >
@@ -169,7 +170,7 @@ export default function RideConditionBar({
         </PopoverTrigger>
         <PopoverContent
           tone="bare"
-          className="flex max-w-[var(--radix-popover-content-available-width)] flex-col items-end gap-1"
+          className="flex max-w-(--radix-popover-content-available-width) flex-col items-end gap-1"
           side="bottom"
           align="end"
         >
@@ -178,7 +179,10 @@ export default function RideConditionBar({
             <h2
               className={cn(
                 textVariants({ variant: "heading" }),
-                "rounded-sm bg-[var(--color-surface)] px-2 py-1 shadow-float",
+                "px-2 py-1",
+                shape.box,
+                surface.base,
+                elevation.float,
               )}
             >
               {t("departure.heading")}

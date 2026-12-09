@@ -32,7 +32,7 @@ export function StatValue({ unit, children }: { unit: string; children: ReactNod
   return (
     <span>
       {children}
-      <span className={cn(typeRole.caption, "font-normal text-[var(--color-muted)]")}>{unit}</span>
+      <span className={cn(typeRole.caption, "font-normal text-muted")}>{unit}</span>
     </span>
   );
 }

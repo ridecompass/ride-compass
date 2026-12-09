@@ -12,6 +12,7 @@ import { textVariants, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/apiError";
 import { getQueryClient } from "@/lib/queryClient";
+import { line } from "@/components/ui/surface";
 
 const TUNING_QUERY_KEY = ["tuning-parameters"];
 
@@ -33,7 +34,7 @@ function TuningRow({
 }) {
   const t = useTranslations("admin");
   return (
-    <li className="flex items-center gap-2 border-b border-[var(--color-border)] py-1">
+    <li className={cn("flex items-center gap-2 py-1", line.bottom)}>
       <InfoPopover
         triggerAriaLabel={t("infoLabel", { name: parameter.label })}
         label={parameter.label}
@@ -43,11 +44,7 @@ function TuningRow({
       </InfoPopover>
       <NumberInput
         commitOn="input"
-        className={cn(
-          typeRole.body,
-          "w-18 flex-none px-1 py-0.5 tabular-nums",
-          edited && "border-[var(--color-accent)]",
-        )}
+        className={cn(typeRole.body, "w-18 flex-none px-1 py-0.5 tabular-nums", edited && line.accent)}
         // 刻みを決めない（既定の1だと転がり抵抗0.005のような値が「刻みに合わない」扱いになる）。
         step="any"
         inputMode="decimal"

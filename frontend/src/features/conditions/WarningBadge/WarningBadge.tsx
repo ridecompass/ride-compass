@@ -9,8 +9,9 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { vocabulary } from "@/types/generated/vocabulary";
 import { cn } from "@/lib/cn";
 import { useTranslations } from "next-intl";
-import { textVariants, typeRole } from "@/components/ui/Text/Text";
+import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
 import type { FetchFailure } from "@/types/fetchFailure";
+import { shape } from "@/components/ui/surface";
 
 // 警告の出所をまたいで共有するバッジ。段階は出所をまたいで共通で、呼び名は出所ごと。
 type WarningBadgeLevel = NonNullable<components["schemas"]["ActiveWarning"]["level"]>;
@@ -74,7 +75,7 @@ function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure
       </p>
       <ul className="mt-1 mb-0 flex flex-col gap-1 pl-4">
         {failures.map((failure) => (
-          <li key={failure.id} className={cn(textVariants({ variant: "hint" }), "leading-[1.4]")}>
+          <li key={failure.id} className={cn(textVariants({ variant: "hint" }), "")}>
             <span className="block">{failure.detail ? `${failure.label}: ${failure.detail}` : failure.label}</span>
             <span className="block">
               <GuideText text={failure.effect} />
@@ -120,13 +121,16 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
               <span
                 className={cn(
                   typeRole.body,
-                  "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 font-bold text-white",
+                  "inline-flex shrink-0 items-center whitespace-nowrap px-2 py-0.5",
+                  shape.pill,
+                  weight.bold,
+                  tone.onAccent,
                 )}
                 style={{ backgroundColor: levelDisplay(item).color }}
               >
                 {item.label}
               </span>
-              {item.title && <p className={cn(textVariants({ variant: "hint" }), "leading-[1.4]")}>{item.title}</p>}
+              {item.title && <p className={cn(textVariants({ variant: "hint" }), "")}>{item.title}</p>}
             </div>
           ))}
         </div>

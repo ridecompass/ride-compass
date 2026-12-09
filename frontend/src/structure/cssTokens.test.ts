@@ -7,7 +7,7 @@
  * 複数の実効値を持つ。
  *
  * 参照: `.css`の`var(--x`・`theme(--x`（コメントの中は除く）と、`.ts`・`.tsx`の文字列（JSXの属性・
- * テンプレートを含む）の中の同じ形。
+ * テンプレートを含む）の中の同じ形と、Tailwind v4 の変数の短い書き方（`z-(--x)`）。
  * 参照が定義を持つとは、次のどれかに名前があること（設計の正本は
  * docs/modules/frontend/frontend-design-system.md「存在しないトークン名を書かない」）:
  * - `app/globals.css`の宣言`--x:`と`@property --x`
@@ -33,7 +33,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { removeTree, SRC_ROOT, walkTree, writeTree } from "./sourceTree";
 
 const NAME = "--[\\w-]+";
-const REFERENCE = new RegExp(`\\b(?:var|theme)\\(\\s*(${NAME})`, "g");
+const REFERENCE = new RegExp(`(?:\\b(?:var|theme)\\(|-\\()\\s*(${NAME})`, "g");
 const CSS_DEFINITION = new RegExp(`(?:@property\\s+(${NAME}))|(${NAME})\\s*:`, "g");
 const QUOTED_NAME = new RegExp(`["'\`](${NAME})["'\`]`, "g");
 const BARE_NAME = new RegExp(`^${NAME}$`);
@@ -121,6 +121,7 @@ function undefinedReferences({ global, local, references }: Scan, projectRoot: s
 
 const ref = (name: string, fallback?: string) => `var(${"-"}-${name}${fallback ? `, ${fallback}` : ""})`;
 const themeRef = (name: string) => `theme(${"-"}-${name})`;
+const shortRef = (name: string) => `(${"-"}-${name})`;
 
 describe("CSSカスタムプロパティの参照", () => {
   it("frontend/srcのものはどれも定義を持つ", () => {
@@ -156,17 +157,20 @@ describe("CSSカスタムプロパティの参照", () => {
       expect(undefinedReferences(scanTokens(join(root, "src")), root)).toEqual([{ file: "c.css", token: "--b-only" }]);
     });
 
-    it("tsxの属性・テンプレート・styleのキーを読み、コメントは読まない", () => {
+    it("tsxの属性・テンプレート・styleのキー・変数の短い書き方を読み、コメントは読まない", () => {
       root = project({
         "src/a.tsx": [
           `// ${ref("in-comment")}`,
           `const n = 1;`,
-          `export const A = () => <div style={{ "--tint": "1" }} className="bg-[${ref("tint")}] text-[${ref("typo")}]" />;`,
+          `export const A = () => <div style={{ "--tint": "1" }} className="bg-[${ref("tint")}] text-[${ref("typo")}] z-${shortRef("short-typo")}" />;`,
           `export const b = \`w-[\${n}px] h-[${ref("tmpl")}]\`;`,
         ].join("\n"),
         "src/app/globals.css": `/* ${ref("css-comment")} */ @property --tmpl { syntax: "*"; inherits: false; }`,
       });
-      expect(undefinedReferences(scanTokens(join(root, "src")), root)).toEqual([{ file: "a.tsx", token: "--typo" }]);
+      expect(undefinedReferences(scanTokens(join(root, "src")), root)).toEqual([
+        { file: "a.tsx", token: "--typo" },
+        { file: "a.tsx", token: "--short-typo" },
+      ]);
     });
 
     it("dependenciesのパッケージが入口で置く名前を定義に数え、devDependenciesのものは数えない", () => {

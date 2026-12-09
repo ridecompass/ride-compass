@@ -85,7 +85,7 @@ function FacilityName({ name, lngLat }: { name: string; lngLat: readonly [number
       target="_blank"
       rel="noopener noreferrer"
       data-usage="この施設を別のタブの地図で開きます。"
-      className="text-[var(--foreground)] underline"
+      className="text-foreground underline"
     >
       {name}
     </a>
@@ -102,7 +102,7 @@ export function FacilityRows({
   travelledKm: number | null;
 }) {
   return (
-    <ul className="m-0 flex list-none flex-col divide-y divide-[var(--color-border)] p-0 tabular-nums">
+    <ul className="m-0 flex list-none flex-col divide-y divide-border p-0 tabular-nums">
       {facilities.map((facility) => (
         <li key={facility.key} className="flex items-center gap-1.5 py-1 first:pt-0 last:pb-0">
           <KindSwatch color={facility.color} glyph={facility.glyph} label={facility.kindLabel} />

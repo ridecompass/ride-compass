@@ -22,7 +22,7 @@ export default function PenaltyBreakdown({ total, items }: PenaltyBreakdownProps
       className="flex flex-wrap items-center gap-x-2.5 tabular-nums [contain:inline-size]"
     >
       <span className="inline-flex items-center gap-1.5">
-        <span aria-hidden="true" className="inline-flex text-[var(--color-muted)]">
+        <span aria-hidden="true" className="inline-flex text-muted">
           <BurdenIcon size={14} />
         </span>
         {total !== null && (
@@ -33,10 +33,7 @@ export default function PenaltyBreakdown({ total, items }: PenaltyBreakdownProps
         )}
       </span>
       {items.map(({ row, text }) => (
-        <span
-          key={row.id}
-          className="inline-flex items-center gap-0.5 whitespace-nowrap text-[var(--color-muted-strong)]"
-        >
+        <span key={row.id} className="inline-flex items-center gap-0.5 whitespace-nowrap text-muted-strong">
           <AxisMark iconId={row.iconId} label={row.label} color={row.color} />
           {text}
         </span>

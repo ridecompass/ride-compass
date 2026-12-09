@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setDebugEnabled } from "@/lib/debugLog";
 import { SECOND_MS } from "@/lib/duration";
 import refreshIntervals from "@/types/generated/refresh-intervals.json";
-import { heldReplies, onBackend, onSameOrigin } from "@/testing/backendServer";
+import { heldReplies, onBackend } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
 import { ELSEWHERE, HERE, clickMap, marksAt, renderHome, serveHome } from "@/testing/homePage";
 

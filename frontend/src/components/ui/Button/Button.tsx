@@ -11,6 +11,9 @@ import { typeRole } from "@/components/ui/Text/Text";
  * （本文15pxで18px。Material 3 のボタンの記号と同じ大きさ。記号の大きさを画面で決めない）。大きさを呼び出し側に任せる型だけが
  * 記号を`[&_svg]:size-auto`（指定どおり）に戻す。
  */
+/** 地図の右の列の縁。地図の色と3:1以上で見分けられる濃さにする（白い面は明るい地図に溶ける）。列の囲みとボタンが共有する。 */
+export const mapCtrlEdge = "shadow-edge";
+
 export const pressable =
   "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center whitespace-nowrap transition-colors disabled:cursor-default [&_svg]:size-[1.2em] [&_svg]:shrink-0";
 
@@ -21,33 +24,30 @@ export const buttonVariants = cva(
       variant: {
         /** 画面の主操作（ルート生成・保存）。 */
         primary:
-          "border-[var(--color-accent)] bg-[var(--color-accent)] font-semibold text-white hover:enabled:border-[var(--color-accent-strong)] hover:enabled:bg-[var(--color-accent-strong)]",
+          "border-accent bg-accent font-semibold text-white hover:enabled:border-accent-strong hover:enabled:bg-accent-strong",
         secondary:
-          "border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--foreground)] hover:enabled:border-[var(--color-accent)] data-[state=open]:border-[var(--color-accent)] data-[state=open]:text-[var(--color-accent-text)]",
+          "border-border-strong bg-surface text-foreground hover:enabled:border-accent data-[state=open]:border-accent data-[state=open]:text-accent-text",
         /** 枠の無い控えめな操作（閉じる・消す・戻る）。 */
         ghost:
-          "border-transparent bg-transparent text-[var(--color-muted)] hover:enabled:text-[var(--foreground)] hover:enabled:bg-[var(--color-surface-hover)]",
-        danger:
-          "border-[var(--color-danger)] bg-[var(--color-surface)] text-[var(--color-danger-text)] hover:enabled:bg-[var(--color-danger-muted)]",
-        warning:
-          "border-[var(--color-warning-strong)] bg-transparent text-[var(--color-warning-strong)] hover:enabled:bg-[var(--color-warning-soft)]",
+          "border-transparent bg-transparent text-muted hover:enabled:text-foreground hover:enabled:bg-surface-hover",
+        danger: "border-danger bg-surface text-danger-text hover:enabled:bg-danger-muted",
+        warning: "border-warning-strong bg-transparent text-warning-strong hover:enabled:bg-warning-soft",
         /** 値を1段ずつ動かす（−／＋、◀／▶）。隣の主役の入力より目立たせないよう枠線だけにする。 */
         stepper:
-          "border-[var(--color-border)] bg-transparent font-semibold text-[var(--color-accent-text)] hover:enabled:border-[var(--color-accent)] disabled:text-[var(--color-muted)]",
+          "border-border bg-transparent font-semibold text-accent-text hover:enabled:border-accent disabled:text-muted",
         /** 地図の上に浮かせる操作。親が`pointer-events: none`で地図の操作を通すため自分だけ戻す。
          * `touch-action: none`は、2本指のピンチの片方がボタンに乗ったときにブラウザがページの
          * ジェスチャーとして扱い、地図のピンチが効かなくなるのを止める。タップの既定ハイライトは、端末によって
-         * 消えるのが遅れ、押した後も枠が青く見えるため消す。 */
+         * 消えるのが遅れ、押した後も枠が青く見えるため消す。縁は`mapCtrl`と同じく、地図の色と見分けられる濃さにする。 */
         float:
-          "pointer-events-auto touch-none border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--foreground)] shadow-float [-webkit-tap-highlight-color:transparent] hover:enabled:border-[var(--color-accent)]",
+          "pointer-events-auto touch-none border-muted bg-surface text-foreground shadow-float [-webkit-tap-highlight-color:transparent] hover:enabled:border-accent",
         /** 地図右上の操作の列に並ぶボタン。寸法はglobals.cssの--map-ctrl-*（縦積みの位置計算と共有）。縁の線は、地図の色と3:1以上で
          * 見分けられる濃さにする（白い面は明るい地図に溶ける）。 */
-        mapCtrl:
-          "pointer-events-auto touch-none rounded-[4px] border-0 bg-[var(--color-surface)] text-[var(--foreground)] shadow-[0_0_0_1px_var(--color-muted)] data-[state=open]:shadow-[0_0_2px_2px_#0096ff] [&_svg]:size-[var(--map-ctrl-icon-size)]",
+        mapCtrl: `pointer-events-auto touch-none rounded-xs border-0 bg-surface text-foreground ${mapCtrlEdge} data-[state=open]:ring-2 data-[state=open]:ring-accent [&_svg]:size-(--map-ctrl-icon-size)`,
         /** メニューの1行（押すと1回動く。切り替えの行は`Toggle`の`menu`）。 */
-        menu: "justify-start gap-2 border-0 bg-transparent text-left text-[var(--foreground)] hover:enabled:bg-[var(--color-surface-2)]",
+        menu: "justify-start gap-2 border-0 bg-transparent text-left text-foreground hover:enabled:bg-surface-2",
         /** 見出し脇の(i)。開いている間はアクセント色。 */
-        info: "border-0 bg-transparent text-[var(--color-muted)] aria-expanded:text-[var(--color-accent-text)]",
+        info: "border-0 bg-transparent text-muted aria-expanded:text-accent-text",
       },
       size: {
         /** 文字のボタン（文字の左にアイコンを添えてよい）。文字のボタンの大きさはこれ1つ。 */
@@ -56,9 +56,9 @@ export const buttonVariants = cva(
          * （docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。丸くするときは`shape: "pill"`と組む。 */
         icon: cn(typeRole.body, "size-11 rounded-sm"),
         /** 窓・小窓・案内を閉じる✕（`ghost`と組む）。✕は細い字形なので、控えめな色にせず文字の色で描く。 */
-        close: cn(typeRole.heading, "size-11 rounded-sm text-[var(--foreground)]"),
+        close: cn(typeRole.heading, "size-11 rounded-sm text-foreground"),
         /** 地図右上の列の1段。 */
-        mapCtrl: "h-[var(--map-ctrl-button-size)] w-[var(--map-ctrl-column-width)] flex-col gap-0.5",
+        mapCtrl: "h-(--map-ctrl-button-size) w-(--map-ctrl-column-width) flex-col gap-0.5",
         /** 大きさを中身と呼び出し側に任せる（infoの(i)等）。余白は既定の0のまま。 */
         bare: "[&_svg]:size-auto",
       },

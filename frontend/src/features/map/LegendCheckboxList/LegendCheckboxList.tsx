@@ -8,7 +8,8 @@ import { cn } from "@/lib/cn";
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
 
 import LegendRow from "./LegendRow";
-import { typeRole } from "@/components/ui/Text/Text";
+import { tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { shape } from "@/components/ui/surface";
 
 interface LegendCheckboxListProps {
   legend: readonly LegendEntry[];
@@ -52,7 +53,7 @@ export default function LegendCheckboxList({
             onCheckedChange={() => onSetHidden(hiddenAfterToggleAll(legend, hiddenKeys))}
             aria-label={heading ? `${heading}をまとめて表示/非表示` : "凡例の全段階をまとめて表示/非表示"}
           />
-          <span className={cn(typeRole.caption, "font-bold text-[var(--color-neutral)]")}>{heading || "凡例"}</span>
+          <span className={cn(typeRole.caption, weight.bold, tone.neutral)}>{heading || "凡例"}</span>
         </label>
       )}
       <div className="m-0 flex list-none flex-col gap-0.5 p-0">
@@ -69,7 +70,7 @@ export default function LegendCheckboxList({
               ) : (
                 <span
                   aria-hidden="true"
-                  className={cn(LEGEND_SWATCH_RING_CLASS, "inline-block h-1.5 w-2.5 flex-shrink-0 rounded-[1px]")}
+                  className={cn(LEGEND_SWATCH_RING_CLASS, "inline-block h-1.5 w-2.5 flex-shrink-0", shape.box)}
                   style={legendSwatchStyle(entry)}
                 />
               )}

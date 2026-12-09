@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import type { SelectedRouteSegment } from "@/types/route";
 
 import { layerValueAtKm, type BandLayer, type BandPiece, type LineLayer, type LinePoint } from "./profileLayers";
+import { tone } from "@/components/ui/Text/Text";
 
 /** 折れ線の上下に空ける余白（描画の縦座標）。最高・最低の点が枠に貼り付かないようにする。 */
 const LINE_MARGIN = 8;
@@ -92,7 +93,7 @@ export default function LayerProfile({
       // 図の下の要約は、情報ごとに値の1行だけにする（凡例は「グラフに出す情報」の一覧の行に出し、図の場所を取らない）。
       // 帯は値が無いときだけ文で言う（その地点の区分は、区間の小窓のチップが出す）。
       caption={
-        <div className={cn(profileTextClass(riding), "text-[var(--color-muted)] tabular-nums")}>
+        <div className={cn(profileTextClass(riding), "tabular-nums", tone.muted)}>
           {shown.lines.length + rowCount === 0 && <p>{t("chooseLayers")}</p>}
           {shown.lines.map(({ layer, range }) => (
             <p key={layer.id}>
@@ -134,7 +135,7 @@ export default function LayerProfile({
                 key={`${layer.id}-${index}`}
                 points={run.map((point) => `${scale.xOf(point.km)},${yOf(point.value, range)}`).join(" ")}
                 fill="none"
-                className="stroke-[var(--color-accent-text)]"
+                className={cn("stroke-current", tone.accent)}
                 strokeWidth={2}
                 vectorEffect="non-scaling-stroke"
               />

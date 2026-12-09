@@ -18,6 +18,7 @@ import {
 import { RoadIcon } from "@/components/ui/icons/layerIcons";
 import { LayersStackIcon } from "@/components/ui/icons/lucideIcons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
+import { Badge } from "@/components/ui/Badge/Badge";
 import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { cn } from "@/lib/cn";
@@ -34,7 +35,8 @@ import OverlayLayerRow, {
 import ItemChooser from "./ItemChooser";
 import MapLookSettings, { type MapLookSettingsProps } from "./MapLookSettings";
 import { useOverlayGroupChoices } from "./useOverlayGroupChoices";
-import { typeRole } from "@/components/ui/Text/Text";
+import { tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { line } from "@/components/ui/surface";
 
 interface MapOverlayControlsProps extends LegendHandlers, MapLookSettingsProps {
   layers: readonly OverlayLayerChip[];
@@ -110,11 +112,14 @@ export default function MapOverlayControls({
     return [
       <section key={group} aria-label={label} className="flex flex-col">
         <div className="mt-1.5 flex items-center gap-1">
-          <h3 className={cn(typeRole.caption, "m-0 min-w-0 flex-1 font-bold")} style={GROUP_COLORS[group]}>
+          <h3 className={cn(typeRole.caption, "m-0 min-w-0 flex-1", weight.bold)} style={GROUP_COLORS[group]}>
             <Button
               variant="ghost"
               size="bare"
-              className="w-full justify-start gap-1.5 py-0.5 font-bold text-inherit hover:enabled:bg-transparent hover:enabled:text-inherit"
+              className={cn(
+                "w-full justify-start gap-1.5 py-0.5 text-inherit hover:enabled:bg-transparent hover:enabled:text-inherit",
+                weight.bold,
+              )}
               aria-expanded={!collapsed}
               onClick={() => toggleCollapsed(group)}
               usage="押すと、この群の中身をたたみ、もう一度押すと開きます。"
@@ -150,7 +155,7 @@ export default function MapOverlayControls({
               </ul>
               <Button
                 variant="ghost"
-                className="self-start text-[var(--color-accent-text)]"
+                className={cn("self-start", tone.accent)}
                 onClick={() => setChoosingGroup(group)}
                 usage="この群の一覧に並べる項目を選びます。"
               >
@@ -168,10 +173,10 @@ export default function MapOverlayControls({
       <PopoverTrigger asChild>
         <Button
           variant="float"
-          size="bare"
+          size="mapCtrl"
           shape="pill"
           // 右の縦の列の1段と同じ大きさで、アイコンの下に名前を添える。件数と絞り込みの印は角に置く。
-          className="pointer-events-auto relative h-[var(--map-ctrl-button-size)] w-[var(--map-ctrl-column-width)] flex-none flex-col justify-center gap-0.5 border-[var(--color-muted)]"
+          className="relative flex-none"
           aria-label={LIST_SCREEN_NAME}
           aria-description={[
             `${t("factDisplay")}[${LIST_SCREEN_NAME}][${shownCount}件を表示中]`,
@@ -181,18 +186,12 @@ export default function MapOverlayControls({
             .join("・")}
           usage="地図に重ねる情報[路面・雨雲・補給の店など]と、表示する範囲・地図の色を選ぶ一覧を開きます。数字は今地図に出している件数です。"
         >
-          <LayersStackIcon size={16} />
+          <LayersStackIcon />
           <MapCtrlLabel>情報</MapCtrlLabel>
           {shownCount > 0 && (
-            <span
-              aria-hidden="true"
-              className={cn(
-                typeRole.caption,
-                "absolute top-0 right-0.5 h-3.5 min-w-3.5 rounded-full bg-[var(--color-accent)] px-0.5 text-center leading-3.5 text-white",
-              )}
-            >
+            <Badge variant="count" aria-hidden="true" className="absolute top-0 right-0.5">
               {shownCount}
-            </span>
+            </Badge>
           )}
           {anyFiltered && <FilteredMark className="absolute top-0.5 left-1" />}
         </Button>
@@ -201,9 +200,9 @@ export default function MapOverlayControls({
         side="bottom"
         align="start"
         aria-label={LIST_SCREEN_NAME}
-        className={cn(FLOATING_PANEL_CLASS, "max-h-[var(--radix-popover-content-available-height)] w-72")}
+        className={cn(FLOATING_PANEL_CLASS, "max-h-(--radix-popover-content-available-height) w-72")}
       >
-        <p className="m-0 font-semibold">{LIST_SCREEN_NAME}</p>
+        <p className={cn("m-0", weight.strong)}>{LIST_SCREEN_NAME}</p>
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="mt-1 mb-1">
             <TabsTrigger value="layers" usage="地図に重ねる情報を選びます。">
@@ -219,7 +218,7 @@ export default function MapOverlayControls({
           <TabsContent value="layers">
             <RowMarksNote />
             {groups}
-            <div className="mt-1.5 flex flex-wrap justify-end gap-1 border-t border-[var(--color-border)] pt-1.5">
+            <div className={cn("mt-1.5 flex flex-wrap justify-end gap-1 pt-1.5", line.top)}>
               <Button
                 onClick={onHideAllLayers}
                 disabled={shownCount === 0}

@@ -17,7 +17,7 @@ export function Checkbox({ checked, onCheckedChange, ...props }: CheckboxProps) 
       className="group flex size-11 min-h-0 shrink-0 items-center justify-center border-0 bg-transparent p-0 disabled:opacity-40"
       {...props}
     >
-      <span className="flex size-5.5 items-center justify-center rounded-sm border border-[var(--color-border-strong)] bg-[var(--color-surface)] group-data-[state=checked]:border-[var(--color-accent)] group-data-[state=checked]:bg-[var(--color-accent)]">
+      <span className="flex size-5.5 items-center justify-center rounded-sm border border-border-strong bg-surface group-data-[state=checked]:border-accent group-data-[state=checked]:bg-accent">
         <RadixCheckbox.Indicator>
           <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
             <path d="M1 4L3.5 6.5L9 1" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />

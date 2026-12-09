@@ -27,6 +27,7 @@ import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
 import { useStoredState } from "@/hooks/useStoredState";
 import { typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
+import { elevation, line, shape } from "@/components/ui/surface";
 
 const COLLAPSED_STORAGE_KEY = "ridecompass:map-overview-collapsed";
 /** 俯瞰図に残す高速道路の線の幅（px）。気象の色を覆わない細さにする。 */
@@ -148,7 +149,14 @@ function OverviewMap({
   return (
     <section aria-label="俯瞰図" className="relative" style={{ width: OVERVIEW_SIZE_PX, height: OVERVIEW_SIZE_PX }}>
       {/* 地図は丸く切り抜き、丸の外の隅は本体の地図への触れを通す（`overview.ts: OVERVIEW_SIZE_PX`）。 */}
-      <div className="pointer-events-auto relative size-full overflow-hidden rounded-full border border-[var(--color-border-strong)] shadow-float">
+      <div
+        className={cn(
+          "pointer-events-auto relative size-full overflow-hidden",
+          line.control,
+          shape.pill,
+          elevation.float,
+        )}
+      >
         {/* 地図は倍の大きさで描いて縮める（`overview.ts: OVERVIEW_RENDER_SCALE`）。 */}
         <div
           ref={containerRef}
@@ -164,7 +172,10 @@ function OverviewMap({
           <div
             aria-hidden="true"
             data-testid="map-overview-frame"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border-2 border-[var(--color-accent-strong)] shadow-[0_0_0_1px_white]"
+            className={cn(
+              "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
+              line.frame,
+            )}
             style={{ width: frame.width, height: frame.height }}
           />
         )}

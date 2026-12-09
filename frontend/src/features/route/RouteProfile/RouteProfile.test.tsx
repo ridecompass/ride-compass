@@ -31,7 +31,6 @@ import type { SelectedRouteSegment } from "@/types/route";
 beforeEach(serveProfileCatalog);
 
 const LENS_CHART = translate("route.difficulty.chart");
-const LAYER_CHART = translate("route.profile.layerChart");
 
 describe("RouteProfile", () => {
   it.each([{ riding: false }, { riding: true }])(

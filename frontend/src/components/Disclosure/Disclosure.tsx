@@ -37,7 +37,7 @@ export function DisclosureChevron() {
   return (
     <span
       aria-hidden="true"
-      className="size-2 flex-shrink-0 -rotate-45 border-r-2 border-b-2 border-[var(--color-neutral)] transition-transform duration-150 group-data-[state=open]:rotate-45"
+      className="size-2 flex-shrink-0 -rotate-45 border-r-2 border-b-2 border-neutral transition-transform duration-150 group-data-[state=open]:rotate-45"
     />
   );
 }

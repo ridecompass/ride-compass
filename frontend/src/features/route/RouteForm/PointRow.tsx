@@ -5,10 +5,11 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
 import { SavedPlaceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants } from "@/components/ui/Text/Text";
+import { leading, textVariants, tone } from "@/components/ui/Text/Text";
 import { chooseResultOf, placeOnMapUsage } from "@/features/route/pointNames";
 import { cn } from "@/lib/cn";
 import type { PointTarget } from "@/types/route";
+import { shape, surface } from "@/components/ui/surface";
 
 interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   target: PointTarget;
@@ -60,9 +61,10 @@ export default function PointRow({
     <li
       {...rowProps}
       className={cn(
-        "relative flex flex-wrap items-center gap-0.5 rounded-sm border border-transparent",
+        "relative flex flex-wrap items-center gap-0.5 border border-transparent",
+        shape.box,
         className,
-        selected && "border-[var(--color-accent)] bg-[var(--color-accent-bg)]",
+        selected && `${surface.selected}`,
       )}
     >
       {/* 行の全体を押す。中の名前を「…」で省いて縮めるので、部品の縮まない形を外し、行の高さを文字に合わせる（省いた字の下を欠かない）。
@@ -70,7 +72,7 @@ export default function PointRow({
       <Button
         variant="menu"
         size="bare"
-        className="min-w-0 flex-[1_1_12rem] shrink gap-1.5 pl-1.5 leading-normal"
+        className={cn("min-w-0 flex-[1_1_12rem] shrink gap-1.5 pl-1.5", leading.normal)}
         aria-label={t("route.pointRow.name", { title, name: name ?? t("route.points.unset") })}
         aria-pressed={selected}
         onClick={() => onOpen("search", null)}
@@ -81,9 +83,7 @@ export default function PointRow({
           {target.role === "waypoint" ? t("route.pointRow.waypoint") : title}
         </span>
         <span className="flex min-w-0 flex-auto flex-col">
-          <span
-            className={cn(textVariants({ variant: "body" }), "truncate", name === null && "text-[var(--color-muted)]")}
-          >
+          <span className={cn(textVariants({ variant: "body" }), "truncate", name === null && `${tone.muted}`)}>
             {name ?? placeholder}
           </span>
           {note && <span className={cn(textVariants({ variant: "note" }), "truncate")}>{note}</span>}

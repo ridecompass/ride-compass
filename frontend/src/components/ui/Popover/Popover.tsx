@@ -22,27 +22,30 @@ export const PopoverTrigger = forwardRef<
 /** 押した部品以外の位置へ開くときの目印（`virtualRef`で要素を指す）。 */
 export const PopoverAnchor = RadixPopover.Anchor;
 /** 浮きパネルから目印を指す三角。 */
-export const PopoverArrow = RadixPopover.Arrow;
+/** 浮きパネルから指す先への三角。面と同じ地の色で塗る。 */
+export function PopoverArrow({ className, ...props }: React.ComponentProps<typeof RadixPopover.Arrow>) {
+  return <RadixPopover.Arrow className={cn("fill-surface", className)} {...props} />;
+}
 
 /** 画面の端へ寄せて開くとき、端との間に空ける幅（px。どの浮きパネルも同じ）。 */
 const POPOVER_COLLISION_PADDING_PX = 8;
 
 const contentVariants = cva(
-  [cardVariants({ variant: "float" }), cn(typeRole.body, "px-3 py-2 leading-[1.4] text-[var(--foreground)]")],
+  [cardVariants({ variant: "float" }), cn(typeRole.body, "px-3 py-2 leading-snug text-foreground")],
   {
     variants: {
       /** 重なり順（globals.cssの--z-*）。`top`は開いた時点で必ず見えるべきもの（地図の下の板・ダイアログより上）、
        * `header`はヘッダーから開くもの（開発者向けの浮きパネルより下）。 */
       layer: {
-        top: "z-[var(--z-top-popover)]",
-        header: "z-[var(--z-header-popover)]",
+        top: "z-(--z-top-popover)",
+        header: "z-(--z-header-popover)",
         /** 使い方の説明。開いているほかの浮きパネルの上に出す。 */
-        guide: "z-[var(--z-usage-guide)]",
+        guide: "z-(--z-usage-guide)",
       },
       /** `note`は(i)から開く短い説明。幅を絞り、文字を控えめな色にする。 */
       tone: {
         panel: "",
-        note: "max-w-64 text-[var(--color-muted)]",
+        note: "max-w-64 text-muted",
         /** 中身が自分で面を持つとき（時刻のスライダー等）。面を二重にしない。 */
         bare: "border-0 bg-transparent p-0 shadow-none",
       },
