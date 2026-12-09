@@ -6,6 +6,8 @@ import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure"
 import { Button } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
+import { tone, typeRole } from "@/components/ui/Text/Text";
+import { cn } from "@/lib/cn";
 import GenerateRouteActions, { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
@@ -14,7 +16,6 @@ import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcom
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
-import type { MapTheme } from "@/lib/mapTheme";
 
 interface RoutePanelsProps {
   panels: ReturnType<typeof usePagePanels>;
@@ -24,8 +25,6 @@ interface RoutePanelsProps {
   /** 一度に作る候補の数（見出しの「生成」の左で選ぶ）。 */
   routeCount: ComponentProps<typeof GenerateRouteActions>["routeCount"];
   profileLayers: ProfileLayerSelection;
-  /** 地図の地の明るさ（候補のカードの帯を地図と同じ色で塗る）。 */
-  mapTheme: MapTheme;
   /** 「ルート設定」のタブ。タブ列は見出しの下の行、中身は本文に描くため、両方を囲むここで持つ。 */
   settingsTab: SettingsTab;
   onSettingsTabChange: (tab: SettingsTab) => void;
@@ -36,7 +35,7 @@ interface RoutePanelsProps {
 }
 
 /** 「ルート結果」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出す。 */
-function outcomeParts({ route, profileLayers, mapTheme, onRide }: RoutePanelsProps) {
+function outcomeParts({ route, profileLayers, onRide }: RoutePanelsProps) {
   const { results, generation, splice } = route;
   return {
     body: (
@@ -45,10 +44,10 @@ function outcomeParts({ route, profileLayers, mapTheme, onRide }: RoutePanelsPro
         generation={generation}
         splice={splice}
         profileLayers={profileLayers}
-        mapTheme={mapTheme}
+        onRide={onRide}
       />
     ),
-    actions: results.routes.length > 0 ? <RouteOutcomeHeaderActions planner={route} onRide={onRide} /> : null,
+    actions: results.routes.length > 0 ? <RouteOutcomeHeaderActions planner={route} /> : null,
   };
 }
 
@@ -161,6 +160,12 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   const outcome = outcomeParts(props);
+  // 並んでいる候補を作った条件の要約（周回か目的地か・距離）。「条件を変える」に添え、何を変えるのかを見せる。
+  const used = route.generation.generatedInput;
+  const usedSummary =
+    used === null
+      ? null
+      : `${used.destination === null ? "周回" : "目的地へ"}${used.distanceKm === null ? "" : ` ${used.distanceKm}km`}`;
   return (
     <BottomSheet
       {...sheetProps}
@@ -173,6 +178,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               onClick={() => panels.setMobileFace("routeSettings")}
             >
               条件を変える
+              {usedSummary !== null && <span className={cn(typeRole.caption, tone.muted)}>{usedSummary}</span>}
             </Button>
           }
           end={outcome.actions}

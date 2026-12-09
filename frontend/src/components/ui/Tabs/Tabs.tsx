@@ -2,7 +2,7 @@
 
 import * as RadixTabs from "@radix-ui/react-tabs";
 import { cva, type VariantProps } from "class-variance-authority";
-import { createContext, forwardRef, useContext } from "react";
+import { createContext, forwardRef, useContext, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { typeRole } from "@/components/ui/Text/Text";
 import { pressable } from "@/components/ui/Button/Button";
@@ -45,9 +45,8 @@ const triggerVariants = cva(
       variant: {
         underline:
           "-mb-px flex-none rounded-t-sm border-b-2 border-transparent px-3 data-[state=active]:border-accent-strong data-[state=active]:bg-accent-bg",
-        // 選んだカードは枠の代わりに内側の線と地の色で示す（枠の太さを変えると、選ぶたびに中身が動く）。
-        cards:
-          "min-w-21 flex-none flex-col items-stretch overflow-hidden rounded-sm border border-border px-1.5 pt-1 text-left tabular-nums data-[state=active]:border-transparent data-[state=active]:bg-accent-bg data-[state=active]:inset-ring-2 data-[state=active]:inset-ring-accent-strong",
+        // カードの枠と選んだときの見た目は、外の箱（`TabsCard`）が持つ。
+        cards: "flex-col items-stretch px-2 pt-1.5 text-left tabular-nums",
         segmented: "flex-none rounded-sm px-2 data-[state=active]:bg-accent-bg data-[state=active]:shadow-sm",
         // 1つを選ぶ切り替え（`ToggleGroup`の`segmented`）と同じく、選んだ方を地の色で示す。
         overlay: cn(
@@ -95,5 +94,24 @@ export const TabsTrigger = forwardRef<HTMLButtonElement, TabsTriggerProps>(funct
       data-usage={usage ?? undefined}
       {...props}
     />
+  );
+});
+
+/** 選んだカードは、枠の代わりに内側の太い線と地の色で示す（枠の太さを変えると、選ぶたびに中身が動く）。 */
+const cardFrame =
+  "flex w-36 flex-none flex-col overflow-hidden rounded-sm border border-border has-data-[state=active]:border-transparent has-data-[state=active]:bg-accent-bg has-data-[state=active]:inset-ring-2 has-data-[state=active]:inset-ring-accent-strong";
+
+interface TabsCardProps extends TabsTriggerProps {
+  /** カードの中、押せる所の下に置く操作（選んだカードにだけ出す操作等）。タブの中にボタンを入れ子にしないよう、押せる所の外に置く。 */
+  action?: ReactNode;
+}
+
+/** `cards`の列に並べる1枚のカード。押せる所（タブ）と、その下の操作を1つの枠に収める。 */
+export const TabsCard = forwardRef<HTMLButtonElement, TabsCardProps>(function TabsCard({ action, ...props }, ref) {
+  return (
+    <div className={cardFrame}>
+      <TabsTrigger ref={ref} {...props} />
+      {action && <div className="flex flex-col px-2 pb-2">{action}</div>}
+    </div>
   );
 });

@@ -20,13 +20,13 @@ function route(id: string, seconds: number | null, overrides: Partial<RouteCandi
   return makeRouteCandidate({ id, direction_label: `${id}の方位`, estimated_duration_seconds: seconds, ...overrides });
 }
 
-/** 行を「id:群:名前/名前の列の文字」で並べる。 */
+/** 行を「id:群:名前」で並べる。 */
 function entriesOf(entries: ReturnType<typeof routeListEntries<RouteCandidate>>) {
-  return entries.map((e) => `${e.route.id}:${e.group}:${e.name}/${e.label}`);
+  return entries.map((e) => `${e.route.id}:${e.group}:${e.name}`);
 }
 
 describe("routeListEntries", () => {
-  it("最速の印の1本を印だけの最速として先頭に置いて残りに1から番号を振り、合成は後へ「合成N」で並べる", () => {
+  it("最速の印の1本を最速として先頭に置いて残りに1から「候補N」と番号を振り、合成は後へ「合成N」で並べる", () => {
     // 印の1本より速く見積もられた候補があっても、最速は印で決まる
     const generated = [route("a", 900), route("b", 600, { is_fastest: true }), route("c", 500)];
     const edits = [
@@ -34,11 +34,11 @@ describe("routeListEntries", () => {
       { route: route("e1", 650), number: 1 },
     ];
     expect(entriesOf(routeListEntries(generated, edits))).toEqual([
-      `b:fastest:${translate("route.tabLabel.fastest")}/`,
-      "a:generated:1/1",
-      "c:generated:2/2",
-      `e2:spliced:${translate("route.tabLabel.spliced", { number: "2" })}/2`,
-      `e1:spliced:${translate("route.tabLabel.spliced", { number: "1" })}/1`,
+      `b:fastest:${translate("route.tabLabel.fastest")}`,
+      `a:generated:${translate("route.tabLabel.generated", { number: "1" })}`,
+      `c:generated:${translate("route.tabLabel.generated", { number: "2" })}`,
+      `e2:spliced:${translate("route.tabLabel.spliced", { number: "2" })}`,
+      `e1:spliced:${translate("route.tabLabel.spliced", { number: "1" })}`,
     ]);
   });
 });

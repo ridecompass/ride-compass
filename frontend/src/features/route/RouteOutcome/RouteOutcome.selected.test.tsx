@@ -44,7 +44,12 @@ describe("選んだ候補の中身", () => {
       }),
     });
     const difference = screen.getByRole("region", { name: translate("route.editDiff.title") });
-    expect(difference).toHaveTextContent(translate("route.editDiff.origin", { name: "2", distance: "20.0" }));
+    expect(difference).toHaveTextContent(
+      translate("route.editDiff.origin", {
+        name: translate("route.tabLabel.generated", { number: "2" }),
+        distance: "20.0",
+      }),
+    );
     expect(difference).toHaveTextContent(`${translate("route.figures.distance")}−8.0km`);
     await userEvent.click(within(difference).getByRole("button", { name: translate("route.editDiff.showOrigin") }));
     expect(results.showRoute).toHaveBeenCalledWith("slow");
@@ -73,7 +78,9 @@ describe("選んだ候補の中身", () => {
     });
     const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.difficulty.chart")}`) });
     expect(graph).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "1.0" }));
-    expect(screen.getByText("20.0km")).toBeInTheDocument();
+    // 横軸の右端（カードの距離とは別に、グラフの目盛りに出す）。
+    const axisEnd = screen.getAllByText("20.0km").filter((element) => !element.closest("[role=tablist]"));
+    expect(axisEnd).toHaveLength(1);
     graph.focus();
     await userEvent.keyboard("{Home}");
     expect(results.selectSegment).toHaveBeenCalledWith(expect.objectContaining({ segment: first }));
@@ -161,6 +168,10 @@ describe("選んだ候補の中身", () => {
     });
     expect(screen.getByRole("region", { name: translate("route.splice.heading") })).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    expect(screen.getByText(translate("route.splice.sameRoute", { name: "2" }))).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        translate("route.splice.sameRoute", { name: translate("route.tabLabel.generated", { number: "2" }) }),
+      ),
+    ).toBeInTheDocument();
   });
 });

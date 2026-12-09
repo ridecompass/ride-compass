@@ -173,7 +173,7 @@ describe("走行モードの操作", () => {
 
     await user.click(routePanel);
     await user.click(
-      within(screen.getByRole("region", { name: "ルート結果" })).getByRole("button", { name: "条件を変える" }),
+      within(screen.getByRole("region", { name: "ルート結果" })).getByRole("button", { name: /^条件を変える/ }),
     );
     expect(screen.getByRole("region", { name: "ルート設定" })).toBeInTheDocument();
 

@@ -4,22 +4,18 @@
  * ここで見ないもの: 選んだ候補の中身（元との違い・道のりのグラフ・内訳・区間の詳しく・編集面） → `RouteOutcome.selected.test.tsx`。
  * 一覧の並び・群・名前の決め方 → `features/route/routeTabLabel.ts`。
  * 結果の状態の移り変わり → `features/route/useRouteResults.ts`。値を子・文へそのまま渡すだけの所
- * （内訳・事実等）は1行の委譲なので見ない。候補1本への操作（走る・合成・GPX）
- * → `features/route/RouteCandidateActions/RouteCandidateActions.tsx`（置き場は見出しの行の`RouteOutcomeHeaderActions.tsx`）。値から段を引く判断 →
- * `lib/mapDisplay/valueScale.ts: bandAt`。
+ * （内訳・事実等）は1行の委譲なので見ない。候補1本へのほかの操作（合成・GPX）
+ * → `features/route/RouteCandidateActions/RouteCandidateActions.tsx`（置き場は見出しの行の`RouteOutcomeHeaderActions.tsx`）。
  *
  * 差し替えたもの: 画面の設定と費用の軸の一覧の応答（網の層）。結果の状態は値で組む（`testing/routeOutcome.tsx`）。
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EditedRoute } from "@/features/route/useRouteResults";
 import { translate } from "@/i18n/config";
-import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
-import { costLensPaint } from "@/lib/mapDisplay/costLensPaint";
-import { valueBands } from "@/lib/mapDisplay/valueScale";
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
-import { costAxisCatalog } from "@/testing/costAxes";
 import { FAST, SLOW, generationOf, renderOutcome, resultsOf, route } from "@/testing/routeOutcome";
 
 beforeEach(() => {
@@ -32,19 +28,13 @@ afterEach(() => {
 });
 
 const LIST = translate("route.outcome.list");
-const BURDEN = translate("route.figures.burden");
+const burden = (minutes: string) => translate("route.outcome.burden", { minutes });
+const nameOf = (number: number) => translate("route.tabLabel.generated", { number: String(number) });
 
 function listTexts(): string[] {
   const list = screen.getByRole("tablist", { name: LIST });
-  return Array.from(list.children)
-    .filter((child) => child !== cardSample())
-    .map((child) =>
-      child.getAttribute("role") === "separator" || child.tagName === "HR" ? "―" : (child.textContent ?? ""),
-    );
+  return Array.from(list.children).map((child) => (child.tagName === "HR" ? "―" : (child.textContent ?? "")));
 }
-
-/** 候補のカードの並びの先頭の、数字の見方の見本。 */
-const cardSample = () => screen.getByRole("group", { name: translate("route.outcome.figuresSample") });
 
 describe("候補が無い間", () => {
   it("生成中は進み方を出す", () => {
@@ -98,15 +88,18 @@ describe("候補の上の知らせ", () => {
     });
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId: "slow", reusedRouteId: "slow" }) });
 
-    expect(screen.getByText(translate("route.outcome.reused", { name: "2" }))).toBeInTheDocument();
+    expect(screen.getByText(translate("route.outcome.reused", { name: nameOf(2) }))).toBeInTheDocument();
     expect(screen.getByRole("tablist", { name: LIST }).scrollLeft).toBe(100);
   });
 });
 
 describe("候補の一覧", () => {
-  it("最速の印の無い生成は最速を分けず、番号・距離・所要時間・難所の列だけで並べ、区切りの線も群の印も出さない", () => {
+  it("最速の印の無い生成は最速を分けず、名前・所要時間・距離・難所の負担だけで並べ、区切りの線も群の印も出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
-    expect(listTexts()).toEqual([`1 10.0km 30分 ${BURDEN}+5分`, `2 20.0km 42分 ${BURDEN}+0分`]);
+    expect(listTexts()).toEqual([
+      `${nameOf(1)} 30分 10.0km ${burden("5分")}`,
+      `${nameOf(2)} 42分 20.0km ${burden("0分")}`,
+    ]);
     expect(within(screen.getByRole("tablist")).queryByRole("img")).not.toBeInTheDocument();
   });
 
@@ -118,11 +111,11 @@ describe("候補の一覧", () => {
     };
     renderOutcome({ results: resultsOf({ generated: [SLOW, { ...FAST, is_fastest: true }], edits: [edit] }) });
     expect(listTexts()).toEqual([
-      ` 10.0km 30分 ${BURDEN}+5分`,
+      `${translate("route.tabLabel.fastest")} 30分 10.0km ${burden("5分")}`,
       "―",
-      `1 20.0km 42分 ${BURDEN}+0分`,
+      `${nameOf(1)} 42分 20.0km ${burden("0分")}`,
       "―",
-      `1 12.0km 27分 ${BURDEN}+0分`,
+      `${translate("route.tabLabel.spliced", { number: "1" })} 27分 12.0km ${burden("0分")}`,
     ]);
     const [fastest, , spliced] = screen.getAllByRole("tab");
     for (const [card, group] of [
@@ -135,19 +128,25 @@ describe("候補の一覧", () => {
   });
 
   it.each([
-    ["slow", /^2 /],
-    [null, /^1 /],
-  ])("選んだ候補（%s。無ければ先頭）のタブが選ばれている", (selectedRouteId, name) => {
-    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId }) });
-    expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
-  });
+    ["slow", 2],
+    [null, 1],
+  ])(
+    "選んだ候補（%s。無ければ先頭）のカードが選ばれ、そのカードにだけ走るを出し、押すとその候補で走る",
+    async (selectedRouteId, number) => {
+      const onRide = vi.fn();
+      renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId }), onRide });
+      const ride = translate("route.candidate.ride");
+      expect(screen.getByRole("tab", { name: new RegExp(`^${nameOf(number)} `) })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await userEvent.click(screen.getByRole("button", { name: ride }));
+      expect(onRide).toHaveBeenCalledWith(number === 2 ? "slow" : "fast");
+    },
+  );
 
-  it("カードの下の帯は、1kmあたりの難所を地図の総合のレンズと同じ段の色で塗り、内訳の無い候補は値の無い色で塗る", async () => {
+  it("走る受け口が無ければ（走っている間）、選んだカードにも走るを出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
-    const bandOf = (name: RegExp) => screen.getByRole("tab", { name }).querySelector(":scope > span[aria-hidden]");
-    // 速い候補は1kmあたり30秒で、総合のレンズの境目（10秒）より上の段。
-    const heavy = valueBands(costLensPaint(costAxisCatalog().total_lens, "light"))[1].color;
-    await waitFor(() => expect(bandOf(/^1 /)).toHaveStyle({ backgroundColor: heavy }));
-    expect(bandOf(/^2 /)).toHaveStyle({ backgroundColor: NO_DATA_LEGEND_BAND.color });
+    expect(screen.queryByRole("button", { name: translate("route.candidate.ride") })).not.toBeInTheDocument();
   });
 });

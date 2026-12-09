@@ -107,9 +107,8 @@ test("モバイル: 道のりのグラフの切り替えは、結果では図の
   expect(rideGraph.y + rideGraph.height).toBeLessThanOrEqual(MOBILE_VIEWPORT.height);
 });
 
-// 「ルート結果」の板。グラフは板の幅いっぱいに描く（パターン4 観点1）。カードの数字の見方は、並びの上に行を取らず、並びの先頭に
-// カードと同じ高さの見本で示す。
-test("モバイル: 「ルート結果」の板のグラフは板の幅いっぱいに描き、数字の見方の見本はカードと同じ段に並ぶ", async ({
+// 「ルート結果」の板。グラフは板の幅いっぱいに描く（パターン4 観点1）。「このルートで走る」は選んだカードの中、数字の下に収まる。
+test("モバイル: 「ルート結果」の板のグラフは板の幅いっぱいに描き、走るボタンは選んだカードの中に収まる", async ({
   page,
 }) => {
   await openMobileApp(page);
@@ -119,15 +118,11 @@ test("モバイル: 「ルート結果」の板のグラフは板の幅いっぱ
   const graphBox = (await sheet.getByRole("slider", { name: /^区間ごとの難所/ }).boundingBox())!;
   // 本文の左右の余白を除いた幅いっぱい。
   expect(graphBox.width).toBeGreaterThan(sheetBox.width - 48);
-  // 見本は並びの先頭で、候補のカードと同じ段・同じ高さに並ぶ。その(i)は見本の中にある。
-  const sampleBox = (await sheet.getByRole("group", { name: "カードの数字の見方" }).boundingBox())!;
-  const firstCard = (await sheet.getByRole("tablist", { name: "ルート結果" }).getByRole("tab").first().boundingBox())!;
-  expect(sampleBox.x + sampleBox.width).toBeLessThanOrEqual(firstCard.x);
-  expect(sampleBox.y).toBe(firstCard.y);
-  expect(sampleBox.height).toBe(firstCard.height);
-  const infoBox = (await sheet.getByRole("button", { name: "所要時間と難所の説明を表示" }).boundingBox())!;
-  expect(infoBox.y).toBeGreaterThanOrEqual(sampleBox.y);
-  expect(infoBox.y + infoBox.height).toBeLessThanOrEqual(sampleBox.y + sampleBox.height);
+  const selected = (await sheet.getByRole("tab", { selected: true }).boundingBox())!;
+  const ride = (await sheet.getByRole("button", { name: /このルートで走る/ }).boundingBox())!;
+  expect(ride.y).toBeGreaterThanOrEqual(selected.y + selected.height);
+  expect(ride.x).toBeGreaterThanOrEqual(selected.x);
+  expect(ride.x + ride.width).toBeLessThanOrEqual(selected.x + selected.width);
 });
 
 // グラフの上から縦になぞると板の本文が動き、横になぞると地点を選ぶ（観点2）。板は中身の高さで画面の6割まで伸び、試しの中身は

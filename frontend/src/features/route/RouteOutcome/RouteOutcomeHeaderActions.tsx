@@ -6,21 +6,21 @@ import { useState } from "react";
 import { MoreMenu, MoreMenuItem } from "@/components/MoreMenu/MoreMenu";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import { ClearRoutesIcon } from "@/components/ui/icons/lucideIcons";
+import { tone, typeRole } from "@/components/ui/Text/Text";
+import { cn } from "@/lib/cn";
 import RouteCandidateActions from "@/features/route/RouteCandidateActions/RouteCandidateActions";
+import { CandidateFiguresInfo } from "@/features/route/RouteOutcome/CandidateFigureNotes";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 
 interface RouteOutcomeHeaderActionsProps {
   planner: Pick<ReturnType<typeof useRoutePlanner>, "results" | "splice" | "clear">;
-  /** 「このルートで走る」を押した。無ければボタンを出さない（もう走っている間）。 */
-  onRide?: (routeId: string) => void;
 }
 
 /**
- * 「ルート結果」の見出しの操作。選んでいる候補1本への操作（走る・合成・GPX）の後に、候補すべてに効く全消去を「その他」の奥に並べる
- * （中身の中に置くと、狭い高さで候補の切り替えとグラフの場所を取る）。候補1本への操作は、編集の間は出さない（中身が編集面に
- * なり、相手の候補が選べない）。
+ * 「ルート結果」の見出しの右。候補の件数と数字の見方の後に、選んでいる候補1本への操作（合成・GPX）と、候補すべてに効く全消去を
+ * 「その他」の奥に並べる。候補1本への操作は、編集の間は出さない（中身が編集面になり、相手の候補が選べない）。
  */
-export default function RouteOutcomeHeaderActions({ planner, onRide }: RouteOutcomeHeaderActionsProps) {
+export default function RouteOutcomeHeaderActions({ planner }: RouteOutcomeHeaderActionsProps) {
   const t = useTranslations("route.outcome");
   const { results, splice } = planner;
   // 「候補を全消去」を押したか。確認の窓で「消す」を押すまで消さない。
@@ -34,13 +34,12 @@ export default function RouteOutcomeHeaderActions({ planner, onRide }: RouteOutc
   );
   return (
     <>
+      <span className={cn(typeRole.hint, tone.muted, "inline-flex items-center gap-0.5 whitespace-nowrap")}>
+        {t("count", { count: String(results.routes.length) })}
+        <CandidateFiguresInfo />
+      </span>
       {!splice.panel && target ? (
-        <RouteCandidateActions
-          route={target}
-          splice={splice}
-          onClearSegment={() => results.selectSegment(null)}
-          onRide={onRide}
-        >
+        <RouteCandidateActions route={target} splice={splice} onClearSegment={() => results.selectSegment(null)}>
           {clearItem}
         </RouteCandidateActions>
       ) : (

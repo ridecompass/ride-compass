@@ -195,8 +195,11 @@ export async function openMobileApp(page: Page, options: OpenOptions = {}): Prom
   await openMapApp(page, options);
 }
 
-/** 板の顔ごとの、もう一方の顔からその顔へ移るボタン。 */
-const MOBILE_FACE_SWITCH: Record<MobileSheetName, string> = { ルート設定: "条件を変える", ルート結果: "‹ 候補へ戻る" };
+/** 板の顔ごとの、もう一方の顔からその顔へ移るボタン（「条件を変える」は後ろに、並んでいる候補を作った条件の要約が続く）。 */
+const MOBILE_FACE_SWITCH: Record<MobileSheetName, RegExp> = {
+  ルート設定: /^条件を変える/,
+  ルート結果: /^‹ 候補へ戻る$/,
+};
 
 /**
  * 地図の下の板を`name`の顔にして返す（既にその顔なら何もしない）。もう一方の顔の見出しの行のボタンで移る。
@@ -206,7 +209,7 @@ export async function openMobileSheet(page: Page, name: MobileSheetName) {
   const sheet = page.getByRole("region", { name });
   await expect(async () => {
     if (!(await sheet.isVisible())) {
-      await page.getByRole("button", { name: MOBILE_FACE_SWITCH[name], exact: true }).click();
+      await page.getByRole("button", { name: MOBILE_FACE_SWITCH[name] }).click();
     }
     await expect(sheet).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 30_000 });

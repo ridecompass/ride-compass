@@ -1,7 +1,7 @@
 /**
  * `app/page.tsx`——トップページのうち、地図を押したときに起きること。
  *
- * 見ること: 地図を押したときに効いているパネルが何を選び・出すかと、地図の選択・収め方がパネルの選択に従うこと。
+ * 見ること: 地図を押したときに効いているパネルが何を選び・出すかと、地図の選択・収め方がパネルの選択に従うこと。選んでいる候補の名前の札（カードと同じ名前）。
  *
  * ここで見ないもの: 地図に置く地点（ピン・名前のある点・目的地・保存した地点）は`app/page.places.test.tsx`が、小窓がいつも1つで
  * 最後に押した物の中身を出すことと道の小窓は`app/page.popups.test.tsx`が、ルートの近くの点の描き方と点の小窓は
@@ -224,5 +224,24 @@ describe("ルートを収める", () => {
     ]);
     expect(linesOn("route-selected")).toEqual([SECOND.geometry.coordinates]);
     expect(mapOnScreen().fits()).toHaveLength(fitted);
+  });
+});
+
+describe("候補の名前の札", () => {
+  it("選んでいる候補のルートの上に、カードと同じ名前の札を出し、走り始めたら出さない", async () => {
+    const { user } = renderHome();
+    jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateTabs()).toHaveLength(2));
+    const name = translate("route.tabLabel.generated", { number: "1" });
+    const tags = () =>
+      mapOnScreen()
+        .markers()
+        .filter((mark) => mark.element.textContent === name);
+    expect(candidateTabs()[0]).toHaveTextContent(name);
+    await waitFor(() => expect(tags()).toHaveLength(1));
+
+    await user.click(screen.getByRole("button", { name: translate("route.candidate.ride") }));
+    expect(tags()).toEqual([]);
   });
 });
