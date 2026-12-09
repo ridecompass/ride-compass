@@ -53,8 +53,8 @@ backendは1プロセスでしか正しく動かない（[cross-cutting-infrastru
 キー設計・TTL・値の意味づけだけ**にする。
 
 **呼び出し元は`infrastructure/`のモジュールにする**。鍵・保存する形・TTL・保存した形の検査はそのモジュールが持ち、
-`services/`とは値でやり取りする（例: `infrastructure/jma_amedas_store.py`）。上の層がRedisの接続を直にimportすると
-`lint-imports`が落ちる（[directory-layout.md](../../docs/architecture/directory-layout.md)「backend」）。
+`services/`とは値でやり取りする（例: `infrastructure/jma_amedas_store.py`）。上の層はRedisの接続を直にimportしない
+（[directory-layout.md](../../docs/architecture/directory-layout.md)「backend」）。
 `services/`がプロセス内（`cachetools`）に持つ、自分で求めた値のキャッシュはこの規則の外にある。
 
 ```python

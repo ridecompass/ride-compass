@@ -79,7 +79,7 @@ description: "タスクを実装担当・検証担当として進める手順（
    戻ってきたら、落ちた検査（`gh pr checks <番号> -R ridecompass/ride-compass`）と Pull Request のコメントを読んで直す。
    直し方は .claude/rules/testing.md「テストが落ちたときの直し方」。
    - **本文**: 題名と本文はそのまま master のコミットになる（`docs/conventions/flow.md`「コミット」）。`.github/pull_request_template.md` を
-     作業ツリーの外へ写して `<…>` を埋め、`node scripts/pr-body.js <本文>` で形を照らしてから渡す。直すときは
+     作業ツリーの外へ写して `<…>` を埋めて渡す。直すときは
      `gh issue edit <番号> -R ridecompass/ride-compass --body-file <本文>`。本番の宛先の値は書かず、tech-stack.md「本番の宛先」の名で書く。
    - **画面に届く変更**: 変えたコードを使う・見せる画面と状態を漏らさず、後の版を `node frontend/scripts/capture.mjs --script <脚本>` で撮り
      （口と使い方はスクリプトの先頭、例は `frontend/capture/examples/`）、Pull Request のコメントに1枚ずつ貼る

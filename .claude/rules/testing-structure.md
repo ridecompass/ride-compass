@@ -14,11 +14,11 @@ paths:
   ——下の専用ディレクトリへ置く
 - **コードを動かして確かめる**——横断的な不変条件を守るものでも、普通のテストとして**対象の隣へ置く**
 
-前者のうち、CIが既に流している静的な検査（backendの`ruff.toml`・`.importlinter`・`mypy.ini`、frontendのESLint・knip）の
-設定で表せて、許可リストが要らないものは、テストにせずその設定へ置く（例: web層が`app.batch`をモジュール直下で
-importしない → `backend/ruff.toml`の`TID253`）。テストにするのは、自前でソースを読む（ASTの走査・一覧からの母集団）ことが
+前者を足すのは、[fixing.md](fixing.md)「機械で強制する条件は厳しい」に当たるものだけである。そのうち、CIが既に流している
+静的な検査（backendの`ruff.toml`・`mypy.ini`、frontendのESLint）の設定で表せて、許可リストが要らないものは、テストにせず
+その設定へ置く。テストにするのは、自前でソースを読む（ASTの走査・一覧からの母集団）ことが
 要るものと、許可リストが要るもの（ruffの`per-file-ignores`と`# noqa`は、古くなっても落ちない）だけである。
-`scripts/review_checks.py`の検知器へは置かない（[fixing.md](fixing.md)「検知器を足す条件は厳しい」）。
+`scripts/review_checks.py`の検知器へは置かない（[fixing.md](fixing.md)「機械で強制する条件は厳しい」）。
 
 テストにするものの置き場は次の2か所。普通のテストと混ぜない。
 

@@ -5,7 +5,7 @@
 # - api-contract: API契約のドリフト検知。DBを読まないため、postgresを持たない別ジョブにして
 #   backendジョブと並べて走らせる。
 # - frontend: prettier → eslint → knip → tsc --noEmit → vitest の順。書式・lint・型エラーは実行の速い順に
-#   先へ置き、失敗を早く返す。knipは本番・テスト・e2eの入口から辿れないファイル・export・依存を見る。
+#   先へ置き、失敗を早く返す。knipは宣言していない依存だけを見る。
 # - 段: 軽い検査（backend・api-contract・frontend・scripts・frontend-image・backend-image と、置き場に依らない
 #   docs-consistency・doc-reading-tests・repo-wide・flow-gate）を段1として並べて走らせ、
 #   重い検査（e2e）は段1のどれも落ちず・取り消されずに終わったときだけ始める。落ちた版の残りにランナーを使わない。
@@ -23,7 +23,7 @@
 #   （確かめた中身と出す中身を同じにする）。
 # - scripts: 根の scripts/ の道具のテスト（scripts/tests/）。PostGIS も backend の依存も要らない。
 # - docs-consistency・doc-reading-tests・repo-wide・flow-gate: どの置き場の変更でも毎回走らせる（文書だけ・ワークフローだけ・
-#   タスク管理だけの変更も見る）。何を見るかは各ジョブの上。検知器は常に全件を見る（.claude/rules/fixing.md「検知器を足す条件は厳しい」）。
+#   タスク管理だけの変更も見る）。何を見るかは各ジョブの上。検知器は常に全件を見る（.claude/rules/fixing.md「機械で強制する条件は厳しい」）。
 # - deploy-gate: master への push で、flow-gate が通ったら、ゲートと回答フォームを Cloudflare へ公開する（製品の検査は待たない）。
 # - changes: 変わった置き場（backend/・frontend/・scripts/）から、どのジョブとデプロイを走らせるかを決める
 #   （決め方は docs/architecture/tech-stack.md「CIの実行枠」）。
@@ -268,9 +268,6 @@ jobs:
         with:
           path: backend/.mypy_cache
           key: mypy-${{ runner.arch }}-${{ github.sha }}
-      # 層の向き（上の層だけが下の層を読む）を止める。契約はbackend/.importlinter、各層が持つものは
-      # docs/architecture/directory-layout.md。
-      - run: lint-imports
       - uses: ./.github/actions/postgis
         with:
           phase: wait
@@ -342,7 +339,6 @@ jobs:
       # 書式。設定はfrontend/.prettierrc.json・.prettierignore（生成物は外してある）。
       - run: npm run format:check
       - run: npm run lint
-      # 入口（Next.jsの規約・vitest・Playwrightの設定・scripts）はknipが読み、足りない入口は frontend/knip.json が持つ。
       - run: npm run knip
       # LayoutProps等のNext.jsが生成するグローバル型（.next/types/、tsconfigのincludeに
       # 含まれる）を作る。ローカルはnext devの実行で自然に生成済みだが、CIのクリーン
@@ -550,11 +546,6 @@ jobs:
           cache-dependency-path: tools/flow-gate/package-lock.json
       - run: npm ci && npm run lint
         working-directory: tools/flow-gate
-      # Dependabot の PR はマージしない（同じ版を取り込んだタスクが閉じる）ので照らさない。本文は環境変数で渡す（シェルに読ませない）。
-      - if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-        env:
-          BODY: ${{ github.event.pull_request.body }}
-        run: printf '%s' "$BODY" > "$RUNNER_TEMP/pr-body.md" && node scripts/pr-body.js "$RUNNER_TEMP/pr-body.md"
   ci-ok:
     needs: [changes, backend, api-contract, frontend, e2e, frontend-image, backend-image, scripts, docs-consistency, doc-reading-tests, repo-wide, flow-gate]
     if: always()

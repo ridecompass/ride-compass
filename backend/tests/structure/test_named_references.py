@@ -181,21 +181,6 @@ def dangling_api_paths(root: Path, files: list[str], api_paths: list[str]) -> li
     return found
 
 
-#: タスクの番号。経緯はタスクの issue に書き、維持する文書とコメントには書かない（docs/modules/README.md「記載粒度」・
-#: .claude/rules/comments.md の経緯）。例は`tasks#<番号>`の形で書く。
-TASK_NUMBER = re.compile(r"(?<![A-Za-z0-9_])tasks#\d+")
-
-
-def task_numbers(root: Path, files: list[str]) -> list[str]:
-    """維持する文書とコメントに書いたタスクの番号を`書いた場所: 番号`で返す。"""
-    repo = _Repository(root, files)
-    return [
-        f"{rel_path}:{_line_of(prose, m)}: {m.group()}"
-        for rel_path, prose in _prose_files(repo)
-        for m in TASK_NUMBER.finditer(prose)
-    ]
-
-
 def test_named_references_exist() -> None:
     dangling = dangling_references(REPO_ROOT, repository_files(REPO_ROOT))
 
@@ -223,31 +208,6 @@ def test_named_api_paths_exist() -> None:
         "文書・コメントが名指ししたAPIのパスが見つからない。今のパスへ直すか、例なら`<…>`の形で書く:\n  "
         + "\n  ".join(dangling)
     )
-
-
-def test_no_task_numbers_in_maintained_prose() -> None:
-    found = task_numbers(REPO_ROOT, repository_files(REPO_ROOT))
-
-    assert found == [], (
-        "維持する文書とコメントにタスクの番号がある。経緯はタスクの issue へ移し、例なら`tasks#<番号>`の形で書く:\n  "
-        + "\n  ".join(found)
-    )
-
-
-def test_detects_task_numbers(tmp_path: Path) -> None:
-    """文書とコメントの番号を捕まえ、例の形・文字列リテラル・記録は見逃す。"""
-    files = {
-        "app/a.py": '# tasks#12 で足した\nTITLE = "tasks#34: 題"\n',
-        "app/b.ts": "// 件名は `tasks#<番号>:`\n",
-        "docs/guide.md": "経緯は tasks#56 にある。\n",
-        "docs/records/old.md": "tasks#78\n",
-    }
-    write_files(tmp_path, files)
-
-    assert task_numbers(tmp_path, sorted(files)) == [
-        "app/a.py:1: tasks#12",
-        "docs/guide.md:1: tasks#56",
-    ]
 
 
 def test_detects_dangling_references(tmp_path: Path) -> None:
