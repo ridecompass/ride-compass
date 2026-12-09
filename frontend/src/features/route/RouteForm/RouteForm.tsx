@@ -112,23 +112,7 @@ export default function RouteForm({
             {/* 上から「何を作るか（形と距離の縛り）」→「地点」の順に並べる。形と「距離を決める」（目的地へ向かうときだけ。周回はいつも
                 長さを決める）を1行に、ルーラーと値を次の行に置く。外している間もルーラーは出したまま薄くする（入れ直すと前の値に戻ることが見える）。 */}
             <div className="mb-1 flex flex-wrap items-center gap-1">
-              <ToggleGroup
-                variant="compact"
-                className="flex-none"
-                value={conditions.loop ? "loop" : "destination"}
-                onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
-                aria-label={t("route.routeForm.shape")}
-                usage={t("route.routeForm.shapeUsage")}
-              >
-                <ToggleGroupItem value="loop">
-                  <LoopRouteIcon />
-                  {ROUTE_SHAPE_NAMES.loop}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="destination">
-                  <GoalFlagIcon />
-                  {ROUTE_SHAPE_NAMES.destination}
-                </ToggleGroupItem>
-              </ToggleGroup>
+              <ShapeToggle conditions={conditions} className="flex-none" />
               {!conditions.loop && (
                 <Toggle
                   variant="outline"
@@ -225,6 +209,30 @@ export default function RouteForm({
 type MobileGenerateTabProps = Pick<RouteFormProps, "conditions"> &
   NonNullable<RouteFormProps["mobile"]> & { points: Omit<PointListProps, "conditions"> };
 
+/** 周回と目的地の切り替え（PC とスマホで同じ形）。 */
+function ShapeToggle({ conditions, className }: Pick<RouteFormProps, "conditions"> & { className: string }) {
+  const t = useTranslations();
+  return (
+    <ToggleGroup
+      variant="compact"
+      className={className}
+      value={conditions.loop ? "loop" : "destination"}
+      onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
+      aria-label={t("route.routeForm.shape")}
+      usage={t("route.routeForm.shapeUsage")}
+    >
+      <ToggleGroupItem value="loop">
+        <LoopRouteIcon />
+        {ROUTE_SHAPE_NAMES.loop}
+      </ToggleGroupItem>
+      <ToggleGroupItem value="destination">
+        <GoalFlagIcon />
+        {ROUTE_SHAPE_NAMES.destination}
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+}
+
 /**
  * スマホの板の条件の顔。形の切り替えと、出発地から終点までの地点の行を並べる。小の段は出発地と終点の行だけで、行の右の操作・
  * 経由地・「詳しい条件」は中の段で出す。「ルート生成」は板の下に貼り付けてどの段でも見せ、作り方の選択である距離をその右につなぐ。
@@ -233,23 +241,7 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
   const t = useTranslations();
   return (
     <div className="flex flex-col gap-2">
-      <ToggleGroup
-        variant="compact"
-        className="self-start group-data-[level=closed]/sheet:hidden"
-        value={conditions.loop ? "loop" : "destination"}
-        onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
-        aria-label={t("route.routeForm.shape")}
-        usage={t("route.routeForm.shapeUsage")}
-      >
-        <ToggleGroupItem value="loop">
-          <LoopRouteIcon />
-          {ROUTE_SHAPE_NAMES.loop}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="destination">
-          <GoalFlagIcon />
-          {ROUTE_SHAPE_NAMES.destination}
-        </ToggleGroupItem>
-      </ToggleGroup>
+      <ShapeToggle conditions={conditions} className="self-start group-data-[level=closed]/sheet:hidden" />
       <RowList className="group-data-[level=closed]/sheet:hidden">
         <PointList conditions={conditions} {...points} />
         <RowButton
