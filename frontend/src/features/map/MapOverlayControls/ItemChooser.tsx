@@ -3,9 +3,7 @@
 import { Button } from "@/components/ui/Button/Button";
 import { ListedIcon, UnlistedIcon } from "@/components/ui/icons/lucideIcons";
 import type { OverlayLayerChip } from "./OverlayLayerRow";
-import { tone } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
-import { shape, surface } from "@/components/ui/surface";
 
 /** 群の中で一覧に並べる項目を選ぶ。地図に出すチェックと見分けるため、チェックではなく目の絵で並べる・外すを切り替える。 */
 export default function ItemChooser({
@@ -20,8 +18,8 @@ export default function ItemChooser({
   onDone: () => void;
 }) {
   return (
-    <div className={cn("my-0.5 px-2 py-1", surface.hover, shape.box)}>
-      <p className={cn("text-caption", "m-0", tone.muted)}>一覧に並べる項目を選びます。地図には出しません。</p>
+    <div className={cn("my-0.5 px-2 py-1", "bg-surface-hover", "rounded-sm")}>
+      <p className={cn("text-caption", "m-0", "text-muted")}>一覧に並べる項目を選びます。地図には出しません。</p>
       <ul className="m-0 flex list-none flex-col p-0">
         {members.map((member) => {
           const listed = isListed(member);
@@ -33,7 +31,7 @@ export default function ItemChooser({
                 size="bare"
                 aria-pressed={listed}
                 aria-label={`${member.label}を一覧に並べる`}
-                className={listed ? `${tone.accent}` : undefined}
+                className={listed ? `text-accent-text` : undefined}
                 onClick={() => onToggleListed(member)}
                 usage="目が開いた項目を一覧に並べ、閉じた項目は並べません。地図に出すかは一覧のチェックで選びます。"
               >
@@ -42,7 +40,7 @@ export default function ItemChooser({
               <span aria-hidden="true" className="inline-flex w-5 flex-shrink-0 justify-center">
                 <member.icon size={16} />
               </span>
-              <span className={listed ? "min-w-0 flex-1" : `min-w-0 flex-1 ${tone.muted}`}>{member.label}</span>
+              <span className={listed ? "min-w-0 flex-1" : `min-w-0 flex-1 text-muted`}>{member.label}</span>
             </li>
           );
         })}

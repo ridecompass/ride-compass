@@ -7,7 +7,7 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
-import { textVariants, tone } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
@@ -200,7 +200,7 @@ export default function RouteOutcome({
                   bandColor={penaltyColor(route)}
                 >
                   <span className="flex items-baseline justify-center gap-1.5 whitespace-nowrap">
-                    <span className={cn("text-caption", tone.accent, "inline-flex items-center gap-0.5")}>
+                    <span className={cn("text-caption", "text-accent-text", "inline-flex items-center gap-0.5")}>
                       {mark && (
                         <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
                           <mark.Icon />
@@ -222,8 +222,8 @@ export default function RouteOutcome({
         {selectedRoute && (
           // 選んだ候補の1行。走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
           <div className="flex min-h-11 items-center gap-3 tabular-nums">
-            <span className={"text-body"}>{selectedRoute.distance_km.toFixed(1)}km</span>
-            <span className={cn("text-caption", tone.muted)}>
+            <span className="text-body">{selectedRoute.distance_km.toFixed(1)}km</span>
+            <span className={cn("text-caption", "text-muted")}>
               {t("outcome.burden", { amount: formatPenalty(selectedRoute.penalty.total_seconds) })}
             </span>
             {onRide && (

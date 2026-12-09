@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { ShowOriginIcon } from "@/components/ui/icons/lucideIcons";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
-import { textVariants, weight } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { deltaTone, deltaToneClass, editDifference, formatDelta } from "@/features/route/routeEditDiff";
 import { cn } from "@/lib/cn";
 import type { RouteCandidate } from "@/types/route";
@@ -38,7 +38,9 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
     >
       <SplitRow
         start={
-          <h3 className={cn(textVariants({ variant: "heading" }), "whitespace-nowrap", weight.strong)}>{t("title")}</h3>
+          <h3 className={cn(textVariants({ variant: "heading" }), "whitespace-nowrap", "font-semibold")}>
+            {t("title")}
+          </h3>
         }
         end={
           <Button onClick={onShowOrigin} usage={t("showOriginUsage")}>
@@ -66,7 +68,7 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
             <Fragment key={metric.figure}>
               <dt className={textVariants({ variant: "note" })}>{tFigures(metric.figure)}</dt>
               <dd
-                className={cn("m-0 text-right tabular-nums", weight.bold, deltaToneClass(deltaAttrs))}
+                className={cn("m-0 text-right tabular-nums", "font-bold", deltaToneClass(deltaAttrs))}
                 {...deltaAttrs}
               >
                 {metric.delta === null ? "—" : `${formatDelta(metric.delta, metric.digits)}${metric.unit}`}

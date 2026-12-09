@@ -13,7 +13,6 @@ import { DISTANCE_STEP_KM, ROUTE_SHAPE_NAMES } from "@/features/route/savedCondi
 import SavedPlacesPanel from "@/features/route/SavedPlacesPanel/SavedPlacesPanel";
 import { Button } from "@/components/ui/Button/Button";
 import { RowButton, RowList } from "@/components/ui/Row/Row";
-import { tone } from "@/components/ui/Text/Text";
 import PointList from "./PointList";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { RulerIcon } from "@/components/ui/icons/lucideIcons";
@@ -25,7 +24,6 @@ import Ruler, { type RulerFrame } from "@/components/ui/Ruler/Ruler";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { cn } from "@/lib/cn";
-import { surface } from "@/components/ui/surface";
 
 /** 「ルート設定」区分のタブ。タブ列（`SettingsTabsList.tsx`）と選択状態は外が持ち（見出し行に置くため）、
  * ここは各タブの中身だけを描く。 */
@@ -159,7 +157,7 @@ export default function RouteForm({
                   // 値の桁が変わってもルーラーの幅を変えない（滑らせている途中に幅が変わると、ルーラーが測り直して指から外れる）。
                   "text-body",
                   "min-w-13 flex-none text-right tabular-nums",
-                  !distanceTargeted && `${tone.muted}`,
+                  !distanceTargeted && `text-muted`,
                 )}
               >
                 {distanceTargeted
@@ -262,7 +260,7 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
           usage={t("route.routeForm.detailsUsage")}
         />
       </RowList>
-      <div className={cn("sticky bottom-0 z-10 flex pt-1", surface.page)}>
+      <div className={cn("sticky bottom-0 z-10 flex pt-1", "bg-background")}>
         {createRoute((variant) => (
           <DistanceChip conditions={conditions} variant={variant} />
         ))}

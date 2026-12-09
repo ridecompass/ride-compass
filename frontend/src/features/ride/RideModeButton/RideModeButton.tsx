@@ -10,12 +10,11 @@ import { cardVariants } from "@/components/ui/Card/Card";
 import { dotVariants } from "@/components/ui/Dot/Dot";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
 import { RideModeIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants, tone } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 import type { RideStatus } from "../useRideMode";
 import type { ScreenWakeLockStatus } from "../useScreenWakeLock";
-import { line, surface } from "@/components/ui/surface";
 
 interface RideModeButtonProps {
   status: RideStatus;
@@ -133,9 +132,9 @@ export default function RideModeButton({
             data-ride={status}
             className={cn(
               "relative",
-              (status === "following" || status === "waiting") && cn(surface.accent, tone.onAccent),
+              (status === "following" || status === "waiting") && cn("bg-accent", "text-white"),
               status === "waiting" && "animate-pulse motion-reduce:animate-none",
-              (status === "paused" || status === "resting") && cn(tone.accent, line.active),
+              (status === "paused" || status === "resting") && cn("text-accent-text", "inset-ring-2 inset-ring-accent"),
             )}
           >
             <RideModeIcon />

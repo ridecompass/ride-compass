@@ -19,7 +19,6 @@ import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { cn } from "@/lib/cn";
 import { getQueryClient } from "@/lib/queryClient";
-import { line } from "@/components/ui/surface";
 
 const ROUTE_PROFILES_QUERY_KEY = ["route-profiles"];
 
@@ -125,7 +124,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
           <li
             // 名前は直している途中に重なりうるので、位置で見分ける。
             key={index}
-            className={cn("flex flex-col gap-1.5 pb-2", line.bottom)}
+            className={cn("flex flex-col gap-1.5 pb-2", "border-b border-border")}
           >
             <div className="flex flex-wrap items-center gap-2">
               <Input

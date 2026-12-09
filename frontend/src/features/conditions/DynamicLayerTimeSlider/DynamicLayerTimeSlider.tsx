@@ -8,7 +8,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/Toggle
 import { cn } from "@/lib/cn";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { useTranslations } from "next-intl";
-import { shape } from "@/components/ui/surface";
 
 interface DynamicLayerTimeSliderProps {
   /** コマの`label`は日付付きの日時（目盛りの文字は日付を持たないので、日付をまたぐ曖昧さはこれが解く）。 */
@@ -51,7 +50,7 @@ export default function DynamicLayerTimeSlider({
         className={cn(
           cardVariants({ variant: "float" }),
           "flex w-[min(90vw,26rem)] max-w-[min(26rem,100%)] flex-col gap-1 px-2 py-1.5",
-          shape.box,
+          "rounded-sm",
         )}
       >
         <div className="flex items-center gap-2">

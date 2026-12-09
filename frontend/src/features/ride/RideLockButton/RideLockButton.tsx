@@ -6,9 +6,8 @@ import { useEffect, useState } from "react";
 import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
 import { MapLockedIcon, MapUnlockedIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants, tone } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
-import { surface } from "@/components/ui/surface";
 
 /** ロックの間に鍵を押して出した「ロックを外す」を、選ばなければ閉じるまでの時間（ms）。 */
 export const UNLOCK_CHOICE_MS = 5_000;
@@ -44,7 +43,7 @@ export default function RideLockButton({ locked, onLock, onUnlock }: RideLockBut
           aria-haspopup={locked ? "dialog" : undefined}
           aria-expanded={locked ? choosing : undefined}
           usage={t("usage", { unlock: t("unlock") })}
-          className={cn(locked && `${surface.accent} ${tone.onAccent}`)}
+          className={cn(locked && `bg-accent text-white`)}
         >
           {locked ? <MapLockedIcon /> : <MapUnlockedIcon />}
           <MapCtrlLabel>{t("label")}</MapCtrlLabel>

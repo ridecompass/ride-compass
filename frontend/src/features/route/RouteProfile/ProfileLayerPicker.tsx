@@ -6,9 +6,7 @@ import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { ChooseItemsIcon } from "@/components/ui/icons/lucideIcons";
-import { tone, weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
-import { elevation, shape } from "@/components/ui/surface";
 
 interface ProfileLayerPickerProps {
   /** 一覧の見出し。ボタンの読み上げの名前も兼ねる。 */
@@ -30,7 +28,7 @@ export default function ProfileLayerPicker({ title, label, usage, count, guide, 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="float" className={cn("relative", elevation.none)} aria-label={title} usage={usage}>
+        <Button variant="float" className={cn("relative", "shadow-none")} aria-label={title} usage={usage}>
           <ChooseItemsIcon />
           {label}
           {count > 0 && (
@@ -40,9 +38,9 @@ export default function ProfileLayerPicker({ title, label, usage, count, guide, 
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="end" scroll className={cn("w-72 px-3 py-2.5", shape.box)}>
-        <p className={cn("mb-1", weight.strong)}>{title}</p>
-        {guide && <div className={cn("text-hint", "mb-2", tone.muted)}>{guide}</div>}
+      <PopoverContent side="bottom" align="end" scroll className={cn("w-72 px-3 py-2.5", "rounded-sm")}>
+        <p className={cn("mb-1", "font-semibold")}>{title}</p>
+        {guide && <div className={cn("text-hint", "mb-2", "text-muted")}>{guide}</div>}
         <ul aria-label={title} className={cn("text-body", "flex flex-col gap-1")}>
           {children}
         </ul>

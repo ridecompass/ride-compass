@@ -23,11 +23,10 @@ import { Button } from "@/components/ui/Button/Button";
 import { RetryIcon } from "@/components/ui/icons/lucideIcons";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import PenaltyBreakdown from "@/components/MapPopup/PenaltyBreakdown";
-import { textVariants, weight } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { factText, penaltyRows } from "@/lib/routePenalty";
-import { line, shape } from "@/components/ui/surface";
 
 interface RoadInspectorPopupProps {
   properties: RoadAtProperties;
@@ -85,12 +84,12 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
         {track !== null && (
           <span
             aria-hidden="true"
-            className={cn("inline-block h-1.5 w-4 flex-none", shape.box, LEGEND_SWATCH_RING_CLASS)}
+            className={cn("inline-block h-1.5 w-4 flex-none", "rounded-sm", LEGEND_SWATCH_RING_CLASS)}
             style={{ background: legendSwatchBackground(track) }}
           />
         )}
         <span className="min-w-0 wrap-anywhere">
-          {name !== null && <span className={weight.strong}>{name}</span>}
+          {name !== null && <span className="font-semibold">{name}</span>}
           {summary.length > 0 && <span className={cn(hintClass, "ml-1.5")}>{summary.join("・")}</span>}
         </span>
       </PopupHeader>
@@ -198,7 +197,7 @@ function RoadAttributeRows({ properties, result }: { properties: RoadAtPropertie
   const tagged = result === null ? { rows: [], raw: [] } : roadTagRows({ highway: result.highway, ...result.tags });
   for (const row of tagged.rows) if (!rows.some((shown) => shown.label === row.label)) rows.push(row);
   return (
-    <details className={cn("pt-1 [&_summary]:cursor-pointer", line.top)}>
+    <details className={cn("pt-1 [&_summary]:cursor-pointer", "border-t border-border")}>
       <summary className={hintClass} data-usage="この道の属性の一覧を開きます。">
         この道の属性
       </summary>

@@ -10,7 +10,7 @@ import {
   formatMetric,
   metricDifferences,
 } from "@/features/route/routeEditDiff";
-import { textVariants, tone, weight } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import type { RouteCandidate } from "@/types/route";
 
@@ -41,14 +41,14 @@ export default function SpliceMetricGrid({
             return (
               <Fragment key={metric.figure}>
                 <dt className={textVariants({ variant: "note" })}>{t(metric.figure)}</dt>
-                <dd className={cn("m-0 text-right", tone.muted)}>
+                <dd className={cn("m-0 text-right", "text-muted")}>
                   {metric.base === null ? "—" : formatMetric(metric, metric.base)}
                 </dd>
                 {/* 評価前は矢印も出さない（行き先が無いのに→だけ残ると読み手が待たされる）。 */}
                 <dd className={cn(textVariants({ variant: "note" }), "m-0")} aria-hidden="true">
                   {metric.after !== null ? "→" : ""}
                 </dd>
-                <dd className={cn("m-0", weight.bold, deltaToneClass(deltaAttrs))} {...deltaAttrs}>
+                <dd className={cn("m-0", "font-bold", deltaToneClass(deltaAttrs))} {...deltaAttrs}>
                   {metric.after !== null ? formatMetric(metric, metric.after) : ""}
                 </dd>
                 <dd className={cn("text-caption", "m-0", deltaToneClass(deltaAttrs))} {...deltaAttrs}>

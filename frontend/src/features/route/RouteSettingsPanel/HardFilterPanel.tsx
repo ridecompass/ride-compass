@@ -11,7 +11,7 @@ import { LockedIcon } from "@/components/ui/icons/lucideIcons";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
-import { textVariants, tone, weight } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import {
   avoidanceLevelOf,
   isPainted,
@@ -24,7 +24,6 @@ import { cn } from "@/lib/cn";
 import LevelScale from "./LevelScale";
 import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
-import { line } from "@/components/ui/surface";
 
 // 「ルート設定」区分の「道路」タブ。道の区分の行ごとに、避け方の段を目盛りで選び、
 // 選べない行（自転車が通れない道）は既定の段に固定して出す。行は画面の設定が配る見出しごとにまとめる。行・段の名前（倍率）と色は画面の
@@ -94,8 +93,8 @@ export default function HardFilterPanel({
         return (
           <Disclosure
             key={key}
-            className={cn("py-0.5", line.top)}
-            triggerClassName={cn("text-body", "group flex items-center gap-1.5 py-1", weight.strong)}
+            className={cn("py-0.5", "border-t border-border")}
+            triggerClassName={cn("text-body", "group flex items-center gap-1.5 py-1", "font-semibold")}
             bodyClassName="flex flex-col gap-1 pb-1.5"
             usage={t("route.hardFilter.sectionUsage")}
             summary={
@@ -105,7 +104,7 @@ export default function HardFilterPanel({
                 {changed > 0 && (
                   <Badge variant="outline">{t("route.hardFilter.changed", { count: String(changed) })}</Badge>
                 )}
-                <span className={cn("ml-auto truncate", weight.normal, tone.muted)}>
+                <span className={cn("ml-auto truncate", "font-normal", "text-muted")}>
                   {avoidedSummary(levels, selectable.map(levelOf))}
                 </span>
               </>
@@ -140,7 +139,7 @@ function FixedRow({ row, levels }: { row: AvoidanceRow; levels: RoadAvoidanceVie
     <div className="flex items-center justify-between gap-2">
       <InfoPopover
         label={row.label}
-        labelClassName={"text-body"}
+        labelClassName="text-body"
         triggerAriaLabel={t("common.infoOf", { name: row.label })}
       >
         <GuideText text={row.description} />
@@ -149,7 +148,7 @@ function FixedRow({ row, levels }: { row: AvoidanceRow; levels: RoadAvoidanceVie
         role="img"
         aria-label={t("route.hardFilter.fixed", { label: row.label })}
         data-usage={t("route.hardFilter.fixedUsage")}
-        className={cn("text-caption", "flex flex-shrink-0 items-center gap-1", tone.muted)}
+        className={cn("text-caption", "flex flex-shrink-0 items-center gap-1", "text-muted")}
       >
         <LockedIcon size={14} />
         <span aria-hidden="true">{levels.find(({ key }) => key === row.default)?.label}</span>
@@ -192,7 +191,7 @@ function AvoidanceLevelRow({
       start={
         <InfoPopover
           label={label}
-          labelClassName={cn("text-body", customized && `${weight.strong}`)}
+          labelClassName={cn("text-body", customized && `font-semibold`)}
           triggerAriaLabel={t("common.infoOf", { name: label })}
         >
           <GuideText text={description} />

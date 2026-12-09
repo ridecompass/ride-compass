@@ -34,8 +34,6 @@ import OverlayLayerRow, {
 import ItemChooser from "./ItemChooser";
 import MapLookSettings, { type MapLookSettingsProps } from "./MapLookSettings";
 import { useOverlayGroupChoices } from "./useOverlayGroupChoices";
-import { tone, weight } from "@/components/ui/Text/Text";
-import { line } from "@/components/ui/surface";
 
 interface MapOverlayControlsProps extends LegendHandlers, MapLookSettingsProps {
   layers: readonly OverlayLayerChip[];
@@ -104,13 +102,13 @@ export default function MapOverlayControls({
     return [
       <section key={group} aria-label={label} className="flex flex-col">
         <div className="mt-1.5 flex items-center gap-1">
-          <h3 className={cn("text-caption", "m-0 min-w-0 flex-1", weight.bold, tone.muted)}>
+          <h3 className={cn("text-caption", "m-0 min-w-0 flex-1", "font-bold", "text-muted")}>
             <Button
               variant="ghost"
               size="bare"
               className={cn(
                 "w-full justify-start gap-1.5 py-0.5 text-inherit hover:enabled:bg-transparent hover:enabled:text-inherit",
-                weight.bold,
+                "font-bold",
               )}
               aria-expanded={!collapsed}
               onClick={() => toggleCollapsed(group)}
@@ -194,7 +192,7 @@ export default function MapOverlayControls({
         scroll
         className={cn(FLOATING_PANEL_CLASS, "w-72")}
       >
-        <p className={cn("m-0", weight.strong)}>{LIST_SCREEN_NAME}</p>
+        <p className={cn("m-0", "font-semibold")}>{LIST_SCREEN_NAME}</p>
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="mt-1 mb-1">
             <TabsTrigger value="layers" usage="地図に重ねる情報を選びます。">
@@ -209,7 +207,7 @@ export default function MapOverlayControls({
           </TabsContent>
           <TabsContent value="layers">
             {groups}
-            <div className={cn("mt-1.5 flex flex-wrap justify-end gap-1 pt-1.5", line.top)}>
+            <div className={cn("mt-1.5 flex flex-wrap justify-end gap-1 pt-1.5", "border-t border-border")}>
               <Button
                 size="sm"
                 onClick={onHideAllLayers}

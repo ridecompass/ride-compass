@@ -9,7 +9,6 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { DeleteSavedIcon } from "@/components/ui/icons/lucideIcons";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { textVariants } from "@/components/ui/Text/Text";
-import { line } from "@/components/ui/surface";
 import { cn } from "@/lib/cn";
 
 interface SavedListProps<T extends { name: string }> {
@@ -54,7 +53,10 @@ export default function SavedList<T extends { name: string }>({
       ) : (
         <ul className="flex flex-col gap-1">
           {items.map((item) => (
-            <li key={item.name} className={cn("flex items-center gap-1 px-1.5 py-1", line.box)}>
+            <li
+              key={item.name}
+              className={cn("flex items-center gap-1 px-1.5 py-1", "rounded-sm border border-border")}
+            >
               {renderMain(item)}
               {renderActions?.(item)}
               <Button

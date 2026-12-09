@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { DialogContent, DialogRoot } from "@/components/ui/Dialog/Dialog";
 import { RecallSavedIcon, SaveConditionsIcon } from "@/components/ui/icons/lucideIcons";
 import { Input } from "@/components/ui/Input/Input";
-import { textVariants, tone, weight } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
@@ -47,7 +47,7 @@ function DescriptionRows({ rows }: { rows: [term: string, detail: React.ReactNod
     <dl className={cn("text-body", "grid grid-cols-[auto_1fr] gap-x-3 gap-y-1")}>
       {rows.map(([term, detail]) => (
         <div key={term} className="contents">
-          <dt className={tone.muted}>{term}</dt>
+          <dt className="text-muted">{term}</dt>
           <dd className="m-0 min-w-0">{detail}</dd>
         </div>
       ))}
@@ -180,7 +180,7 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
           save: t("savedConditions.save"),
           road: MAP_OVERLAY_GROUP_LABELS.road,
         })}
-        renderMain={(entry) => <span className={cn("min-w-0 flex-auto truncate", weight.strong)}>{entry.name}</span>}
+        renderMain={(entry) => <span className={cn("min-w-0 flex-auto truncate", "font-semibold")}>{entry.name}</span>}
         renderActions={(entry) => (
           <Button
             aria-label={t("savedList.recall", { name: entry.name })}

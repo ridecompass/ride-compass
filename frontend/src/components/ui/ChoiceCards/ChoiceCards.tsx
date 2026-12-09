@@ -1,7 +1,6 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
 import { pressable } from "@/components/ui/Button/Button";
-import { line } from "@/components/ui/surface";
 
 import { cn } from "@/lib/cn";
 
@@ -28,7 +27,7 @@ export const ChoiceCards = forwardRef<HTMLUListElement, ComponentPropsWithoutRef
 
 /** 並びの中の群の区切りの細い線（読み上げには出さない）。 */
 export function ChoiceCardsDivider() {
-  return <li aria-hidden className={cn("w-px flex-none self-stretch", line.rule)} />;
+  return <li aria-hidden className={cn("w-px flex-none self-stretch", "bg-border")} />;
 }
 
 interface ChoiceCardProps extends Omit<ComponentPropsWithoutRef<"button">, "children"> {

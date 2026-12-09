@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { cardVariants } from "@/components/ui/Card/Card";
-import { inlineGlyph, textVariants } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { MenuIcon } from "@/components/ui/icons/lucideIcons";
 import PointMark from "@/components/PinMark/PointMark";
 import { HOW_TO_PLACE_ORIGIN } from "@/hooks/useLocation";
@@ -76,7 +76,7 @@ export default function FirstVisitIntro({ shown, onClose, originLocateFailed }: 
         </li>
         <li>
           分からない所は
-          <span role="img" aria-label="メニュー" className={cn("mx-0.5", inlineGlyph)}>
+          <span role="img" aria-label="メニュー" className={cn("mx-0.5", "inline-flex align-[-2px]")}>
             <MenuIcon size={13} />
           </span>
           の「使い方を見る」

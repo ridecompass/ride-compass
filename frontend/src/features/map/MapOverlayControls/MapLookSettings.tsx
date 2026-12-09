@@ -7,7 +7,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/Toggle
 import { useRowDescription } from "@/features/map/LegendCheckboxList/LegendRow";
 import type { MapTheme } from "@/lib/mapTheme";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
-import { weight } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 export interface MapLookSettingsProps {
@@ -24,7 +23,7 @@ function Setting({ label, description, children }: { label: string; description:
   const hint = useRowDescription(label, description, "この設定の説明を、行のすぐ下に開きます。", false);
   return (
     <div className="flex flex-col gap-1">
-      <span className={cn("flex items-center gap-1", weight.strong)}>
+      <span className={cn("flex items-center gap-1", "font-semibold")}>
         {label}
         {hint.toggle}
       </span>

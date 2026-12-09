@@ -9,9 +9,8 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { vocabulary } from "@/types/generated/vocabulary";
 import { cn } from "@/lib/cn";
 import { useTranslations } from "next-intl";
-import { textVariants, tone, weight } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import type { FetchFailure } from "@/types/fetchFailure";
-import { shape } from "@/components/ui/surface";
 
 // 警告の出所をまたいで共有するバッジ。段階は出所をまたいで共通で、呼び名は出所ごと。
 type WarningBadgeLevel = NonNullable<components["schemas"]["ActiveWarning"]["level"]>;
@@ -127,9 +126,9 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
                 className={cn(
                   "text-body",
                   "inline-flex shrink-0 items-center whitespace-nowrap px-2 py-0.5",
-                  shape.pill,
-                  weight.bold,
-                  tone.onAccent,
+                  "rounded-full",
+                  "font-bold",
+                  "text-white",
                 )}
                 style={{ backgroundColor: levelDisplay(item).color }}
               >

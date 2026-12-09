@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { NotFetchedIcon } from "@/components/ui/icons/lucideIcons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
-import { tone } from "@/components/ui/Text/Text";
 
 /** 上の帯の印から開く、詳しく見る小窓の形（警報の内訳・取得できない理由）。 */
 export const HEADER_DETAIL_PROPS = {
@@ -34,7 +33,7 @@ export function NotFetchedMark({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" className={tone.danger} aria-label={label(mark)} usage={usage}>
+        <Button variant="ghost" className="text-danger-text" aria-label={label(mark)} usage={usage}>
           <NotFetchedIcon />
           {mark}
         </Button>

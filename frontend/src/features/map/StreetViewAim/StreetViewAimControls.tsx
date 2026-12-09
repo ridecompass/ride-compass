@@ -6,8 +6,6 @@ import { StreetViewIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
 import { onAndroid, streetViewUrl, type StreetViewAim } from "@/lib/streetViewUrl";
 
-import { line, shape } from "@/components/ui/surface";
-
 /** 地図の右の列の、Street View の矢印を出す・しまうボタン。 */
 export function StreetViewAimButton({
   aiming,
@@ -26,7 +24,7 @@ export function StreetViewAimButton({
       aria-label="街並み（ストリートビューの地点と向きを決める）"
       aria-pressed={aiming}
       usage="地図の真ん中に矢印を出します。点をつまんで地点を、輪の白い丸を回して向きを決め、その地点と向きでストリートビューを開けます。もう一度押すとしまいます。"
-      className={cn(aiming && line.active)}
+      className={cn(aiming && "inset-ring-2 inset-ring-accent")}
       disabled={disabled}
       onClick={onToggle}
     >
@@ -47,7 +45,7 @@ export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: ()
         cn(
           "text-body",
           "pointer-events-auto flex w-[min(20rem,calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width)))] flex-col gap-2 p-3",
-          shape.panel,
+          "rounded-lg",
         ),
       )}
     >

@@ -27,7 +27,6 @@ import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
 import { useStoredState } from "@/hooks/useStoredState";
 
 import { cn } from "@/lib/cn";
-import { elevation, line, shape } from "@/components/ui/surface";
 
 const COLLAPSED_STORAGE_KEY = "ridecompass:map-overview-collapsed";
 /** 俯瞰図に残す高速道路の線の幅（px）。気象の色を覆わない細さにする。 */
@@ -151,9 +150,9 @@ function OverviewMap({
       <div
         className={cn(
           "pointer-events-auto relative size-full overflow-hidden",
-          line.control,
-          shape.pill,
-          elevation.float,
+          "rounded-sm border border-border-strong",
+          "rounded-full",
+          "shadow-float",
         )}
       >
         {/* 地図は倍の大きさで描いて縮める（`overview.ts: OVERVIEW_RENDER_SCALE`）。 */}
@@ -173,7 +172,7 @@ function OverviewMap({
             data-testid="map-overview-frame"
             className={cn(
               "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
-              line.frame,
+              "border-2 border-accent-strong ring-1 ring-white",
             )}
             style={{ width: frame.width, height: frame.height }}
           />

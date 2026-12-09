@@ -13,7 +13,7 @@ import {
   SelectedSpotIcon,
 } from "@/components/ui/icons/lucideIcons";
 import { PopoverArrow, PopoverContent } from "@/components/ui/Popover/Popover";
-import { textVariants, tone } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import KnownPlaces, { PlaceRow } from "@/features/route/PlaceSearch/KnownPlaces";
 import { PREDICTION_MIN_LENGTH, type usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
@@ -170,7 +170,7 @@ export default function PointSearch({
                 inputRef.current?.focus();
               }}
               aria-label={t("clear")}
-              className={cn("flex-none", tone.base)}
+              className={cn("flex-none", "text-foreground")}
               usage={t("clearUsage")}
             >
               ✕

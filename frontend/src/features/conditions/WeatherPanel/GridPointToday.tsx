@@ -7,7 +7,7 @@ import {
   WindDirectionArrowIcon,
   WindIcon,
 } from "@/components/ui/icons/lucideIcons";
-import { inlineGlyph, textVariants, tone, weight } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import { cardinalLabel, downwindOnMapDeg } from "@/lib/cardinalLabel";
 import { cn } from "@/lib/cn";
 import { isPreviousRunTime, previousRunNotice } from "@/lib/previousRun";
@@ -15,7 +15,6 @@ import { jstParts, parseJstLocalValue } from "@/lib/time";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import weatherScales from "@/types/generated/weather-scales.json";
 import type { GridPointToday as GridPointTodayValues } from "@/types/weather";
-import { line, surface } from "@/components/ui/surface";
 
 interface GridPointTodayProps {
   today: GridPointTodayValues | null;
@@ -36,7 +35,7 @@ function precipitation(value: number | null): string {
 /** 表の行の見出し。アイコンだけを見せ、項目と単位は読み上げに回す。 */
 function RowHead({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <th scope="row" className={cn("sticky left-0 pr-1", surface.base, weight.normal, tone.muted)}>
+    <th scope="row" className={cn("sticky left-0 pr-1", "bg-surface", "font-normal", "text-muted")}>
       {children}
       <span className="sr-only">{name}</span>
     </th>
@@ -49,7 +48,9 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
   const t = useTranslations("conditions.gridPoint");
   if (!today) {
     if (!error) return null;
-    return <p className={cn(textVariants({ variant: "note" }), "mt-2 pt-2", line.top)}>{t("failed")}</p>;
+    return (
+      <p className={cn(textVariants({ variant: "note" }), "mt-2 pt-2", "border-t border-border")}>{t("failed")}</p>
+    );
   }
 
   const hours = today.times.map((time) => t("hour", { hour: String(jstParts(parseJstLocalValue(time)).hour) }));
@@ -58,16 +59,16 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
   );
 
   return (
-    <section aria-label={t("label")} className={cn("mt-2 pt-2", line.top)}>
+    <section aria-label={t("label")} className={cn("mt-2 pt-2", "border-t border-border")}>
       <p className={cn(textVariants({ variant: "note" }), "flex items-center gap-2")}>
-        <span className={cn("tracking-wide", weight.bold)}>{t("today")}</span>
+        <span className={cn("tracking-wide", "font-bold")}>{t("today")}</span>
         <span className="inline-flex items-center gap-0.5 tabular-nums">
           <SelectedSpotIcon size={12} />
           {cardinalLabel(today.bearing_deg)}
           {t("distance", { km: today.distance_km.toFixed(1) })}
         </span>
       </p>
-      <p className={cn("mt-1 grid grid-cols-3 tabular-nums", weight.strong)}>
+      <p className={cn("mt-1 grid grid-cols-3 tabular-nums", "font-semibold")}>
         <span className="sr-only">{t("hourlyRange")}</span>
         <span className="inline-flex items-center gap-0.5">
           <ThermometerIcon size={14} />
@@ -88,12 +89,12 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
       <div className="mt-2 overflow-x-auto [scrollbar-width:thin]">
         <table className="border-separate border-spacing-x-1.5 border-spacing-y-0.5 text-center tabular-nums">
           <thead>
-            <tr className={cn("text-caption", tone.muted)}>
-              <th scope="col" className={cn("sticky left-0", surface.base)}>
+            <tr className={cn("text-caption", "text-muted")}>
+              <th scope="col" className={cn("sticky left-0", "bg-surface")}>
                 <span className="sr-only">{t("time")}</span>
               </th>
               {hours.map((hour, index) => (
-                <th key={today.times[index]} scope="col" className={weight.normal}>
+                <th key={today.times[index]} scope="col" className="font-normal">
                   {hour}
                 </th>
               ))}
@@ -115,7 +116,7 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
               {today.precipitation_mm.map((value, index) => {
                 const shown = precipitation(value);
                 return (
-                  <td key={today.times[index]} className={cn(shown === "-" && `${tone.muted}`)}>
+                  <td key={today.times[index]} className={cn(shown === "-" && `text-muted`)}>
                     {shown}
                   </td>
                 );
@@ -131,7 +132,7 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
                   <td key={today.times[index]} className="whitespace-nowrap">
                     {from != null && (
                       <span
-                        className={inlineGlyph}
+                        className={"inline-flex align-[-2px]"}
                         style={{ transform: `rotate(${downwindOnMapDeg(from, mapBearingDeg)}deg)` }}
                       >
                         <WindDirectionArrowIcon size={12} />

@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { Spinner } from "@/components/ui/Spinner/Spinner";
-import { weight } from "@/components/ui/Text/Text";
 import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route/useRouteGeneration";
 import { cn } from "@/lib/cn";
 
@@ -40,7 +39,7 @@ export default function CreateRouteButton({ generation, option }: CreateRouteBut
       <Button
         variant={variant}
         size="lg"
-        className={cn("relative min-w-0 whitespace-nowrap", weight.bold, option && !running && "rounded-r-none")}
+        className={cn("relative min-w-0 whitespace-nowrap", "font-bold", option && !running && "rounded-r-none")}
         disabled={disabled}
         aria-label={
           showDirty ? t("route.createRoute.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT, name: label }) : undefined

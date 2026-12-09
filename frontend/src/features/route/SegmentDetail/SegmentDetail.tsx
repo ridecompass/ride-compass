@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { GradientAxisIcon } from "@/components/ui/icons/layerIcons";
 import { ShowSectionOnMapIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants, tone, weight } from "@/components/ui/Text/Text";
+import { textVariants } from "@/components/ui/Text/Text";
 import {
   segmentBandShares,
   segmentGrades,
@@ -105,11 +105,11 @@ export default function SegmentDetail({
         <div role="group" aria-label={t("layerValues")} className="flex flex-col gap-1">
           {lines.map(({ layer, mean, sustained }) => (
             <span key={layer.id} className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className={cn("inline-flex", tone.muted)}>
+              <span aria-hidden="true" className={cn("inline-flex", "text-muted")}>
                 <GradientAxisIcon size={14} />
               </span>
               <span className="sr-only">{t("layerGrade", { layer: layer.label })}</span>
-              <span className={weight.strong}>{t("mean", { grade: formatGrade(mean) })}</span>
+              <span className="font-semibold">{t("mean", { grade: formatGrade(mean) })}</span>
               {sustained !== null && (
                 <span className={textVariants({ variant: "hint" })}>{t("max", { grade: formatGrade(sustained) })}</span>
               )}
