@@ -82,7 +82,7 @@ export default function LensControl({
             shape="pill"
             className={cn(
               typeRole.body,
-              "min-h-[var(--map-ctrl-button-size)] max-w-full flex-row items-center gap-1 px-2.5 py-1 whitespace-nowrap",
+              "min-h-(--map-ctrl-button-size) max-w-full flex-row items-center gap-1 px-2.5 py-1 whitespace-nowrap",
             )}
             aria-label={`${namesLensOnly ? lensScreenName : `${lensScreenName}: ${pillLabel}`}（タップで変更）`}
             title={statusLabel}
@@ -102,7 +102,7 @@ export default function LensControl({
               <span
                 className={cn(
                   typeRole.caption,
-                  "flex min-w-0 shrink-[8] items-center gap-0.5 overflow-hidden",
+                  "flex min-w-0 shrink-8 items-center gap-0.5 overflow-hidden",
                   tone.base,
                 )}
                 aria-hidden="true"

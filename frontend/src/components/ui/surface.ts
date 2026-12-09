@@ -5,52 +5,52 @@
 
 /** 区切りの線と枠。 */
 export const line = {
-  top: "border-t border-[var(--color-border)]",
-  bottom: "border-b border-[var(--color-border)]",
+  top: "border-t border-border",
+  bottom: "border-b border-border",
   /** 字下げした中身の左の縦線。 */
-  start: "border-l-2 border-[var(--color-border)]",
+  start: "border-l-2 border-border",
   /** 縦に並べた2つの間の線（幅1px の要素）。 */
-  rule: "bg-[var(--color-border)]",
+  rule: "bg-border",
   /** 小さい箱の枠。 */
-  box: "rounded-sm border border-[var(--color-border)]",
+  box: "rounded-sm border border-border",
   /** 押せる・入れられる箱の枠。 */
-  control: "rounded-sm border border-[var(--color-border-strong)]",
+  control: "rounded-sm border border-border-strong",
   /** 選んでいる・変えた値の枠の色。 */
-  accent: "border-[var(--color-accent)]",
+  accent: "border-accent",
   /** 手当てが要るものの枠の色。 */
-  alert: "border-[var(--color-danger)]",
+  alert: "border-danger",
   /** 押して入れている状態の内側の輪（地図の右の列のボタン）。 */
-  active: "shadow-[inset_0_0_0_2px_var(--color-accent)]",
+  active: "inset-ring-2 inset-ring-accent",
   /** 入れてほしい所を示す内側の輪。 */
-  attention: "border-[var(--color-warning)]! shadow-[inset_0_0_0_1px_var(--color-warning)]",
+  attention: "border-warning! inset-ring inset-ring-warning",
   /** 並んだ印をつなぐ点線（縦）。 */
-  connector: "border-l-2 border-dotted border-[var(--color-border-strong)]",
+  connector: "border-l-2 border-dotted border-border-strong",
   /** 地図の上で今の範囲を示す枠。どの地の色の上でも見えるよう白い縁を添える。 */
-  frame: "border-2 border-[var(--color-accent-strong)] shadow-[0_0_0_1px_white]",
+  frame: "border-2 border-accent-strong ring-1 ring-white",
   /** 地の色の縁（並んだ印を、下を通る線から切り離す）。 */
-  cutout: "border-[var(--background)]",
+  cutout: "border-background",
   /** 色の面の上の印を、下の絵から切り離す白い縁。 */
-  halo: "border-[3px] border-white",
+  halo: "border-3 border-white",
 } as const;
 
 /** 面の色。 */
 export const surface = {
   /** 地の色（重ねた面・固定した列の背景）。 */
-  base: "bg-[var(--color-surface)]",
+  base: "bg-surface",
   /** ページの地の色（流れる中身の上に固定した帯）。 */
-  page: "bg-[var(--background)]",
+  page: "bg-background",
   /** 地から1段沈めた面。 */
-  sunken: "bg-[var(--color-surface-2)]",
+  sunken: "bg-surface-2",
   /** 選んでいる行・項目。 */
-  selected: "border-[var(--color-accent)] bg-[var(--color-accent-bg)]",
+  selected: "border-accent bg-accent-bg",
   /** 強い色の面（数の印・走行中の操作）。上の文字は `tone.onAccent`。 */
-  accent: "bg-[var(--color-accent)]",
+  accent: "bg-accent",
   /** 使われていない値の帯。 */
-  inactive: "bg-[var(--color-border-strong)]",
+  inactive: "bg-border-strong",
   /** 指している行・まとまり。 */
-  hover: "bg-[var(--color-surface-hover)]",
+  hover: "bg-surface-hover",
   /** 図の上に重ねる札の地（下の絵が透けて見え、文字が読める）。 */
-  veil: "bg-[color-mix(in_srgb,var(--color-surface-2)_75%,transparent)]",
+  veil: "bg-surface-2/75",
   /** 窓の後ろの暗幕。 */
   scrim: "bg-black/40",
 } as const;
@@ -78,7 +78,7 @@ export const dark = {
   /** 黒の地。押しても色を変えない。 */
   screen: "bg-black hover:enabled:bg-black",
   /** 黒の地に置く文字と縁の暗い灰色。ちらっと見て読める明るさにする。 */
-  dim: "text-[#666] border-[#444] hover:enabled:text-[#666]",
+  dim: "text-white/40 border-white/27 hover:enabled:text-white/40",
 } as const;
 
 /** 浮かせる影。 */

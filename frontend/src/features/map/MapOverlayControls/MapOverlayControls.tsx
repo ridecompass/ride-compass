@@ -200,7 +200,7 @@ export default function MapOverlayControls({
         side="bottom"
         align="start"
         aria-label={LIST_SCREEN_NAME}
-        className={cn(FLOATING_PANEL_CLASS, "max-h-[var(--radix-popover-content-available-height)] w-72")}
+        className={cn(FLOATING_PANEL_CLASS, "max-h-(--radix-popover-content-available-height) w-72")}
       >
         <p className={cn("m-0", weight.strong)}>{LIST_SCREEN_NAME}</p>
         <Tabs value={tab} onValueChange={setTab}>

@@ -4,18 +4,18 @@ import { typeRole } from "@/components/ui/Text/Text";
 
 // 行や名前の横に添える短い札（「未使用」「非表示」「合成」等）。
 export const badgeVariants = cva(
-  cn(typeRole.caption, "inline-flex shrink-0 items-center whitespace-nowrap rounded-sm px-1 leading-[1.4]"),
+  cn(typeRole.caption, "inline-flex shrink-0 items-center whitespace-nowrap rounded-sm px-1 leading-snug"),
   {
     variants: {
       variant: {
         /** 使われていない・注意して読む。 */
-        warning: "bg-[var(--color-warning-soft)] text-[var(--color-warning-strong)]",
+        warning: "bg-warning-soft text-warning-strong",
         /** 状態の添え書き（非表示等）。 */
-        outline: "rounded-full border border-[var(--color-border-strong)] px-1.5 text-[var(--color-neutral)]",
+        outline: "rounded-full border border-border-strong px-1.5 text-neutral",
         /** 補足の区別（合成・最速等）。 */
-        muted: "bg-[var(--color-surface-2)] text-[var(--color-muted)]",
+        muted: "bg-surface-2 text-muted",
         /** ボタンの角に置く件数。 */
-        count: "h-3.5 min-w-3.5 justify-center rounded-full bg-[var(--color-accent)] px-0.5 leading-3.5 text-white",
+        count: "h-3.5 min-w-3.5 justify-center rounded-full bg-accent px-0.5 leading-3.5 text-white",
       },
     },
     defaultVariants: { variant: "muted" },

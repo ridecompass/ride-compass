@@ -114,8 +114,8 @@ export default function PointSearch({
       sideOffset={8}
       aria-label={t(savedOnly ? "findSaved" : "find", { title })}
       className={cn(
-        "flex max-h-[var(--radix-popover-content-available-height)] flex-col gap-1 overflow-y-auto px-2 py-1.5",
-        isMobile ? "w-[var(--radix-popover-trigger-width)]" : "w-[22rem]",
+        "flex max-h-(--radix-popover-content-available-height) flex-col gap-1 overflow-y-auto px-2 py-1.5",
+        isMobile ? "w-(--radix-popover-trigger-width)" : "w-88",
       )}
       onOpenAutoFocus={(event) => {
         event.preventDefault();

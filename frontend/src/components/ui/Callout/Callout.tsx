@@ -6,9 +6,9 @@ import { typeRole } from "@/components/ui/Text/Text";
 export const calloutVariants = cva(cn(typeRole.body, "rounded-sm p-2"), {
   variants: {
     tone: {
-      neutral: "bg-[var(--color-surface-2)] text-[var(--color-muted)]",
-      warning: "border border-[var(--color-warning)] text-[var(--color-warning-strong)]",
-      danger: "bg-[var(--color-danger-muted)] text-[var(--color-danger-text)]",
+      neutral: "bg-surface-2 text-muted",
+      warning: "border border-warning text-warning-strong",
+      danger: "bg-danger-muted text-danger-text",
     },
   },
   defaultVariants: { tone: "neutral" },

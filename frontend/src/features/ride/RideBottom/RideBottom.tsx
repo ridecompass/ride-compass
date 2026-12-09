@@ -37,7 +37,7 @@ export default function RideBottom({ status, offRoute, onResume, profile, overvi
   return (
     <div
       {...mapOverlayEdge("bottom")}
-      className="pointer-events-none absolute inset-x-2 bottom-2 z-[var(--z-map-control)] flex flex-col items-center gap-2"
+      className="pointer-events-none absolute inset-x-2 bottom-2 z-(--z-map-control) flex flex-col items-center gap-2"
     >
       {overview !== null && <div className="self-start">{overview}</div>}
       {status === "resting" && (

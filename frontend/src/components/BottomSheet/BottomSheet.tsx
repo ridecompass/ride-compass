@@ -130,7 +130,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
     // 中身は段を`group-data-[level=…]/sheet:`で読む。
     <section
       ref={sectionRef}
-      className="group/sheet fixed right-0 bottom-0 left-0 z-[var(--z-bottom-sheet)] flex flex-col rounded-t-lg bg-[var(--background)] shadow-[0_-2px_16px_rgba(0,0,0,0.3)]"
+      className="group/sheet fixed right-0 bottom-0 left-0 z-(--z-bottom-sheet) flex flex-col rounded-t-lg bg-background shadow-sheet"
       aria-labelledby={titleId}
       data-level={level}
       {...mapOverlayEdge("bottom")}
@@ -146,7 +146,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
         usage="引くか押すと、パネルの高さが小と中の間で変わります。下へ払うと小へ戻ります。"
         variant="ghost"
         size="bare"
-        className="w-full flex-shrink-0 cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-[var(--color-border-strong)] before:content-['']"
+        className="w-full flex-shrink-0 cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-border-strong before:content-['']"
         aria-label="パネルを広げる"
         aria-expanded={level === "medium"}
         onPointerDown={handlePointerDown}
@@ -157,7 +157,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
       />
       {header !== null && (
         <div
-          className="flex flex-shrink-0 flex-col gap-1 border-b border-[var(--color-border)] px-3 pb-1"
+          className="flex flex-shrink-0 flex-col gap-1 border-b border-border px-3 pb-1"
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >

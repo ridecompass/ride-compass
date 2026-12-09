@@ -10,17 +10,17 @@ export const dotVariants = cva("inline-block size-2 shrink-0 rounded-full", {
       loading: "animate-pulse bg-current opacity-60",
       /** 取得したが空（中空）。 */
       empty: "border border-current opacity-70",
-      error: "bg-[var(--color-danger)]",
-      accent: "bg-[var(--color-accent)]",
-      warning: "bg-[var(--color-warning-strong)]",
-      neutral: "bg-[var(--color-border)]",
+      error: "bg-danger",
+      accent: "bg-accent",
+      warning: "bg-warning-strong",
+      neutral: "bg-border",
       /** 場所だけ取って何も描かない（行の頭をそろえる）。 */
       none: "bg-transparent",
     },
     placement: {
       inline: "",
       /** 押せる所の右上の角に重ねる（地の色の縁で、下の枠から切り離す）。 */
-      corner: "absolute -top-0.5 -right-0.5 ring-2 ring-[var(--color-surface)]",
+      corner: "absolute -top-0.5 -right-0.5 ring-2 ring-surface",
     },
   },
   defaultVariants: { tone: "neutral", placement: "inline" },

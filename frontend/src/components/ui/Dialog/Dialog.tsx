@@ -22,12 +22,12 @@ interface DialogContentProps {
 export function DialogContent({ title, children, className }: DialogContentProps) {
   return (
     <RadixDialog.Portal>
-      <RadixDialog.Overlay className={cn("fixed inset-0 z-[var(--z-floating-panel)]", surface.scrim)} />
+      <RadixDialog.Overlay className={cn("fixed inset-0 z-(--z-floating-panel)", surface.scrim)} />
       <RadixDialog.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-[var(--z-floating-panel)] w-[min(90vw,28rem)] -translate-x-1/2 -translate-y-1/2",
+          "fixed left-1/2 top-1/2 z-(--z-floating-panel) w-[min(90vw,28rem)] -translate-x-1/2 -translate-y-1/2",
           cardVariants({ variant: "float" }),
-          "p-4 text-[var(--foreground)]",
+          "p-4 text-foreground",
           className,
         )}
       >

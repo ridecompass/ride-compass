@@ -164,7 +164,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
             aria-label={t("outcome.figuresSample")}
             className={cn(
               typeRole.caption,
-              "flex min-w-[5.25rem] flex-none flex-col whitespace-nowrap justify-start gap-0.5 border-dashed px-1.5 pt-1",
+              "flex min-w-21 flex-none flex-col whitespace-nowrap justify-start gap-0.5 border-dashed px-1.5 pt-1",
               line.box,
               tone.faint,
             )}
@@ -227,7 +227,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                   </span>
                   <span
                     aria-hidden
-                    className="-mx-1.5 mt-1 h-[3px]"
+                    className="-mx-1.5 mt-1 h-0.75"
                     style={{ backgroundColor: penaltyColor(route, costCatalog, mapTheme) }}
                   />
                 </TabsTrigger>

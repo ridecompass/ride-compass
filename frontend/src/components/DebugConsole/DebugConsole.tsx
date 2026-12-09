@@ -109,9 +109,9 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
               tone={entry.level === "error" ? "error" : entry.level === "warn" ? "warning" : "normal"}
               data-level={entry.level}
             >
-              <span className="text-[var(--color-muted)]">{entry.time}</span>{" "}
-              <span className="text-[var(--color-accent-text)]">[{entry.category}]</span> <span>{entry.message}</span>
-              {detail !== null && <span className="text-[var(--color-muted)]"> {detail}</span>}
+              <span className="text-muted">{entry.time}</span>{" "}
+              <span className="text-accent-text">[{entry.category}]</span> <span>{entry.message}</span>
+              {detail !== null && <span className="text-muted"> {detail}</span>}
             </LogLine>
           );
         })}

@@ -67,7 +67,7 @@ function ConditionTrigger({
       {...buttonProps}
       variant="mapCtrl"
       size="mapCtrl"
-      className={cn("h-auto min-h-[var(--map-ctrl-button-size)] flex-col gap-px py-0.5", linked && LENS_LINK_CLASS)}
+      className={cn("h-auto min-h-(--map-ctrl-button-size) flex-col gap-px py-0.5", linked && LENS_LINK_CLASS)}
       aria-description={linked ? LENS_LINK_DESCRIPTION : undefined}
       aria-label={t("trigger", { name })}
       title={name}
@@ -148,7 +148,7 @@ export default function RideConditionBar({
 
   return (
     <div
-      className="pointer-events-auto flex flex-col gap-[var(--map-ctrl-stack-gap)]"
+      className="pointer-events-auto flex flex-col gap-(--map-ctrl-stack-gap)"
       role="group"
       aria-label={t("bar.label")}
     >
@@ -170,7 +170,7 @@ export default function RideConditionBar({
         </PopoverTrigger>
         <PopoverContent
           tone="bare"
-          className="flex max-w-[var(--radix-popover-content-available-width)] flex-col items-end gap-1"
+          className="flex max-w-(--radix-popover-content-available-width) flex-col items-end gap-1"
           side="bottom"
           align="end"
         >

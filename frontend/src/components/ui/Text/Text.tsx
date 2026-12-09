@@ -29,19 +29,19 @@ export const typeRole = {
  */
 export const tone = {
   /** 地の上の本文の色（親の色を戻す）。 */
-  base: "text-[var(--foreground)]",
+  base: "text-foreground",
   /** 補いの文・単位・まとまりの名前。 */
-  muted: "text-[var(--color-muted)]",
+  muted: "text-muted",
   /** 補いよりも引いて見せる値（図の目盛り・目安）。 */
-  faint: "text-[var(--color-muted-strong)]",
+  faint: "text-muted-strong",
   /** 使われていない・状態の添え書き。 */
-  neutral: "text-[var(--color-neutral)]",
+  neutral: "text-neutral",
   /** 選んでいる・良くなった・操作できる印。 */
-  accent: "text-[var(--color-accent-text)]",
-  danger: "text-[var(--color-danger-text)]",
-  warning: "text-[var(--color-warning-strong)]",
+  accent: "text-accent-text",
+  danger: "text-danger-text",
+  warning: "text-warning-strong",
   /** 合成したルート・悪くなった差。 */
-  splice: "text-[var(--color-route-splice)]",
+  splice: "text-route-splice",
   /** 強い色の面の上の文字。 */
   onAccent: "text-white",
 } as const;

@@ -160,7 +160,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
       {target && highlight?.element === target.element && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed z-[var(--z-usage-guide)] rounded-sm outline-2 outline-offset-2 outline-[var(--color-accent-strong)]"
+          className="pointer-events-none fixed z-(--z-usage-guide) rounded-sm outline-2 outline-offset-2 outline-accent-strong"
           style={{
             left: highlight.rect.left,
             top: highlight.rect.top,

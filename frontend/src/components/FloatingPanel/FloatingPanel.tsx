@@ -82,7 +82,7 @@ export default function FloatingPanel({
     >
       <div
         ref={panelRef}
-        className={cn(cardVariants({ variant: "float" }), typeRole.caption, "flex flex-col text-[var(--foreground)]")}
+        className={cn(cardVariants({ variant: "float" }), typeRole.caption, "flex flex-col text-foreground")}
         style={{
           width: `min(${widthRem}rem, calc(100vw - 2 * var(--space-3)))`,
           maxHeight: maxHeightPx,
@@ -91,11 +91,11 @@ export default function FloatingPanel({
         <div
           className={cn(
             "flex flex-shrink-0 items-center gap-1.5 px-2 py-1",
-            children !== undefined && "border-b border-[var(--color-border)]",
+            children !== undefined && "border-b border-border",
           )}
         >
           <div
-            className="floating-panel-drag-handle cursor-grab touch-none px-1 text-[var(--color-muted)]"
+            className="floating-panel-drag-handle cursor-grab touch-none px-1 text-muted"
             role="separator"
             aria-label="ドラッグしてパネルを移動"
             title="ドラッグして移動"

@@ -66,7 +66,7 @@ export default function MapNavigationControl({
   return (
     <div
       className={cn(
-        "absolute top-[var(--map-ctrl-margin)] right-[var(--map-ctrl-margin)] z-[var(--z-map-control)] flex flex-col",
+        "absolute top-(--map-ctrl-margin) right-(--map-ctrl-margin) z-(--z-map-control) flex flex-col",
         shape.box,
         mapCtrlEdge,
       )}

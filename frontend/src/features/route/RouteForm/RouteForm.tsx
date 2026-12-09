@@ -338,7 +338,7 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
         <Button
           className={cn(
             typeRole.body,
-            "max-w-[50%] min-w-0 flex-none gap-1.5 text-left whitespace-normal group-data-[level=medium]/sheet:hidden",
+            "max-w-1/2 min-w-0 flex-none gap-1.5 text-left whitespace-normal group-data-[level=medium]/sheet:hidden",
             shape.pill,
             leading.tight,
           )}

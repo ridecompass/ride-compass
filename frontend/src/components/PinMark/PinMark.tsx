@@ -48,7 +48,7 @@ export function PinMark({ role, label, size, originColor = PIN_MARK_COLOR.origin
   return (
     // 印の大きさは印が持つ（押せる所の中でも、記号を字の大きさに合わせる土台に従わない）。
     <span
-      className="inline-flex items-center justify-center leading-none font-bold [&_svg]:size-[var(--pin-size)]!"
+      className="inline-flex items-center justify-center leading-none font-bold [&_svg]:size-(--pin-size)!"
       style={{ color, fontSize: `${Math.round(size * 0.8)}px`, "--pin-size": `${size}px` } as CSSProperties}
     >
       {role === "origin" ? (

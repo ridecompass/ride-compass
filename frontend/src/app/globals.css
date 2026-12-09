@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
-/* staticにして、ユーティリティを使わずvar()で読む部品のための値もroot要素へ必ず出す(colorトークンを
-   含めない理由はdocs/modules/frontend/frontend-design-system.md「Design Token」)。
+/* staticにして、ユーティリティを使わずvar()で読む部品のための値もroot要素へ必ず出す(色は下の別の@theme inlineが名前を付ける)。
    このコメントで「コロン」の直後にroot要素のセレクタ名を書くと、Lightning CSSが@theme直前の
    コメントの境界を誤認してビルドが落ちるので、「root要素」のように文字だけで書く。 */
 @theme static {
@@ -12,10 +11,13 @@
    * 同じ「これより狭い」で判定するので、メディアクエリも`width <`で書く（`max-width`は境目を含んで割れる）。 */
   --breakpoint-mobile: 641px;
 
+  --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
   --shadow-float: 0 1px 4px rgba(0, 0, 0, 0.3);
+  /* 地図の下の板の上の縁の影（板を地図から浮かせる）。 */
+  --shadow-sheet: 0 -2px 16px rgba(0, 0, 0, 0.3);
 
   /* 文字の大きさの段。アプリの文字の大きさはこの段だけで持ち、幅で詰めない（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
    * Tailwindの既定の段を消して置き直すので、`text-xs`等はこの値を指す。名前を既定のまま使うのは、クラスの後勝ちを解く
@@ -34,11 +36,48 @@
   --text-5xl: 2.75rem;
 }
 
+/* 色の名前。値はこの下のroot要素の宣言（ライト）とダークの再定義が持ち、ここでは名前だけを付ける。
+   inlineにして、ユーティリティ（`text-muted`等）が`var(--color-*)`をそのまま読むようにする。テーマの層より
+   レイヤーの外の宣言が勝つので、ダークの再定義・配信の色（route-splice）に従う（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
+   Tailwindの既定の色は消し、ここに無い色のクラスは作られない。綴り違いは structure/classNames.test.ts が落とす。 */
+@theme inline {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-black: #000;
+  /* 地図のボタンの縁（1pxの線を影で描き、`shadow-none`で消せるようにする）。色を読むのでここに置く。 */
+  --shadow-edge: 0 0 0 1px var(--color-muted);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-surface: var(--color-surface);
+  --color-danger: var(--color-danger);
+  --color-danger-muted: var(--color-danger-muted);
+  --color-warning: var(--color-warning);
+  --color-warning-strong: var(--color-warning-strong);
+  --color-warning-soft: var(--color-warning-soft);
+  --color-accent: var(--color-accent);
+  --color-accent-bg: var(--color-accent-bg);
+  --color-accent-soft: var(--color-accent-soft);
+  --color-surface-hover: var(--color-surface-hover);
+  --color-muted: var(--color-muted);
+  --color-muted-strong: var(--color-muted-strong);
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+  --color-border-muted: var(--color-border-muted);
+  --color-neutral: var(--color-neutral);
+  --color-surface-2: var(--color-surface-2);
+  --color-accent-strong: var(--color-accent-strong);
+  --color-accent-text: var(--color-accent-text);
+  --color-danger-text: var(--color-danger-text);
+  --color-group-road: var(--color-group-road);
+  --color-group-environment: var(--color-group-environment);
+  --color-group-spot: var(--color-group-spot);
+  --color-route-splice: var(--color-route-splice);
+}
 :root {
   --background: #ffffff;
   --foreground: #171717;
 
-  /* 共通デザイントークン。部品はTailwindの任意値（`bg-[var(--color-surface)]`等）で読む。 */
+  /* 共通デザイントークン。クラスでは上の@theme inlineの名前（`bg-surface`等）で読み、styleでは`var(--color-surface)`で読む。 */
   --color-surface: #ffffff;
   --color-danger: #dc2626;
   /* 危険の面（エラー行の下敷き）。--color-dangerの薄い版。 */

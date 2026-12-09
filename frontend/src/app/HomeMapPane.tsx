@@ -167,7 +167,7 @@ export default function HomeMapPane({
           （小さいので走りの邪魔にならず、走りながら重ねる情報を替えられる）。知らせを右の列から左へ伸ばすと、狭い幅でカードの距離を覆う。 */}
       <div
         {...mapOverlayEdge("top")}
-        className="pointer-events-none absolute top-3 left-3 z-[var(--z-map-control)] flex flex-col items-start gap-2"
+        className="pointer-events-none absolute top-3 left-3 z-(--z-map-control) flex flex-col items-start gap-2"
       >
         <MapOverlayControls {...mapView.overlayControls} />
         {streetViewAim !== null && <StreetViewAimBar aim={streetViewAim} onEnd={() => setStreetViewAim(null)} />}
@@ -182,7 +182,7 @@ export default function HomeMapPane({
       <div
         {...mapOverlayEdge("top")}
         ref={lensRowRef}
-        className="group/fit pointer-events-none absolute inset-x-0 top-3 z-[var(--z-map-control)] flex justify-center px-[calc(var(--map-ctrl-margin)_+_var(--map-ctrl-column-width)_+_var(--space-2))]"
+        className="group/fit pointer-events-none absolute inset-x-0 top-3 z-(--z-map-control) flex justify-center px-[calc(var(--map-ctrl-margin)_+_var(--map-ctrl-column-width)_+_var(--space-2))]"
       >
         <div
           className="flex min-w-0 justify-center group-data-[cramped=true]/fit:mt-[calc(var(--map-ctrl-button-size)_+_0.5rem)] group-data-[cramped=true]/fit:mr-auto group-data-[cramped=true]/fit:-ml-[calc(var(--map-ctrl-margin)_+_var(--map-ctrl-column-width)_+_var(--space-2)_-_0.75rem)]"
@@ -196,7 +196,7 @@ export default function HomeMapPane({
         <div
           {...mapOverlayEdge("bottom")}
           className={cn(
-            "pointer-events-none absolute left-3 z-[var(--z-map-control)]",
+            "pointer-events-none absolute left-3 z-(--z-map-control)",
             isMobile ? "bottom-[calc(var(--mobile-sheet-height,0px)_+_0.75rem)]" : "bottom-3",
           )}
         >
@@ -222,8 +222,8 @@ export default function HomeMapPane({
       <div
         {...mapOverlayEdge("right")}
         className={cn(
-          "pointer-events-none absolute right-[var(--map-ctrl-margin)] z-[var(--z-map-control)] flex flex-col gap-[var(--map-ctrl-stack-gap)]",
-          navigating ? "top-[var(--map-ctrl-ride-stack-top)]" : "top-[var(--map-ctrl-stack-top)]",
+          "pointer-events-none absolute right-(--map-ctrl-margin) z-(--z-map-control) flex flex-col gap-(--map-ctrl-stack-gap)",
+          navigating ? "top-(--map-ctrl-ride-stack-top)" : "top-(--map-ctrl-stack-top)",
         )}
       >
         {!navigating && (

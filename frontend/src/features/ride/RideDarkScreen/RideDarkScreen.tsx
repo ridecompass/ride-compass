@@ -52,7 +52,7 @@ export default function RideDarkScreen({
       role="dialog"
       aria-modal="true"
       aria-label={t("darkScreen.label")}
-      className={cn("fixed inset-0 z-[var(--z-ride-dark)]", dark.screen)}
+      className={cn("fixed inset-0 z-(--z-ride-dark)", dark.screen)}
     >
       <Button
         variant="ghost"

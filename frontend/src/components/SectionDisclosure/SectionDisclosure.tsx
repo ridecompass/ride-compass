@@ -20,11 +20,11 @@ export default function SectionDisclosure({ title, active, ...props }: SectionDi
   return (
     <Disclosure
       {...props}
-      className="border-t border-[var(--color-border)] pt-2 group-data-[active=true]/panel:border-t-2 group-data-[active=true]/panel:border-[var(--color-accent)]"
+      className="border-t border-border pt-2 group-data-[active=true]/panel:border-t-2 group-data-[active=true]/panel:border-accent"
       headerClassName="flex items-center justify-between gap-2"
       triggerClassName={cn(
         textVariants({ variant: "heading" }),
-        "group flex cursor-pointer items-center gap-1.5 group-data-[active=true]/panel:text-[var(--color-accent-text)]",
+        "group flex cursor-pointer items-center gap-1.5 group-data-[active=true]/panel:text-accent-text",
       )}
       bodyClassName="flex flex-col gap-2"
       summary={

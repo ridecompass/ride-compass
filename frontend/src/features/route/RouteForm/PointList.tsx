@@ -259,10 +259,7 @@ export default function PointList({
       <ol ref={listRef} aria-label={t("route.pointList.order")} className="relative flex flex-col">
         {/* 地点の印をつなぐ点線（印の真ん中の縦の線）。スマホは区切り線で行を分けるので引かない。 */}
         {!isMobile && (
-          <span
-            aria-hidden="true"
-            className={cn("absolute top-[1.125rem] bottom-[1.125rem] left-[1.1875rem]", line.connector)}
-          />
+          <span aria-hidden="true" className={cn("absolute top-4.5 bottom-4.5 left-4.75", line.connector)} />
         )}
         {targets.map((target, index) => {
           const title = pointTitle(target);
@@ -345,7 +342,7 @@ export default function PointList({
           <li className="relative flex min-h-11 items-center gap-1.5 pl-1.5">
             <span
               className={cn(
-                "relative inline-flex size-[22px] flex-none items-center justify-center",
+                "relative inline-flex size-5.5 flex-none items-center justify-center",
                 shape.pill,
                 surface.base,
                 tone.muted,

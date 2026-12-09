@@ -3,7 +3,8 @@
  * 画面の層（`features/`・`app/`）が、見た目（色・字の太さ・行の高さ・角・影）を直に書かず、部品の役割を選ぶかを見る
  * （層の決まりは docs/modules/frontend/frontend-design-system.md「1」の層の表。画面は並べ方〔flex・grid・gap・位置・幅〕だけを書く）。
  *
- * 見るもの: 画面の層の `.ts`・`.tsx`（テストを除く）の文字列の中の、Tailwind の色（色の変数・色の値・白黒）・字の太さ・
+ * 見るもの: 画面の層の `.ts`・`.tsx`（テストを除く）の文字列の中の、Tailwind の色（`app/globals.css`の`@theme inline`が名前を
+ * 付けた色・角括弧の色の変数と色の値）・字の太さ・
  * 行の高さ・角・影のクラス。前置き（`hover:`・`data-[…]:`等）が付いても拾う。
  * 見ないもの: 部品の層（`components/`）。`style`で渡すデータの色（図・地図・段階の色。値がデータから決まる）。
  */
@@ -13,12 +14,21 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { removeTree, SRC_ROOT, walkTree, writeTree } from "./sourceTree";
 
+// テーマの色の名前（`muted`・`white`等）。長い名前から当てて、`surface-2`を`surface`で切らない。
+const THEME_COLORS = [
+  .../@theme inline \{([^}]*)\}/
+    .exec(readFileSync(join(SRC_ROOT, "app/globals.css"), "utf8"))![1]
+    .matchAll(/--color-([a-z0-9-]+):/g),
+]
+  .map((m) => m[1])
+  .sort((a, b) => b.length - a.length)
+  .join("|");
 const PREFIX = String.raw`(?<![\w\-\[])(?:[a-z0-9\-\[\]=&_>*:@/]+:)?`;
 const STYLE = new RegExp(
   PREFIX +
     "(?:" +
     [
-      String.raw`(?:text|bg|border(?:-[trblxy])?|fill|stroke|outline|ring|decoration|from|via|to|accent|caret|divide|shadow)-(?:\[(?:var\(--(?:color|foreground|background)|#|rgb|hsl|color-mix)[^\]]*\]|(?:white|black)(?:/\d+)?)`,
+      String.raw`(?:text|bg|border(?:-[trblxyse])?|fill|stroke|outline|ring|inset-ring|decoration|from|via|to|accent|caret|divide|shadow)-(?:\[(?:var\(--(?:color|foreground|background)|#|rgb|hsl|color-mix)[^\]]*\]|(?:${THEME_COLORS})(?:/\d+)?)`,
       String.raw`font-(?:thin|light|normal|medium|semibold|bold|extrabold|black)`,
       String.raw`leading-(?:none|tight|snug|normal|relaxed|loose|\d+|\[[^\]]+\])`,
       String.raw`rounded(?:-(?:none|sm|md|lg|xl|2xl|3xl|full|[trblse]{1,2}(?:-[a-z0-9]+)?|\[[^\]]+\]))?`,
@@ -56,15 +66,17 @@ describe("画面の層の見た目", () => {
 
     it("画面の層の色・太さ・行の高さ・角・影を前置きごと拾い、並べ方・部品の層・テスト・文字列の外は拾わない", () => {
       root = writeTree({
-        "features/a/A.tsx": `export const A = () => <p className="flex gap-2 w-[3rem] text-[var(--color-muted)] hover:bg-black/40 font-semibold leading-none rounded-full shadow-float data-[on=true]:border-[#444]" style={{ color }} />;`,
+        "features/a/A.tsx": `export const A = () => <p className="flex gap-2 w-[3rem] text-muted hover:bg-black/40 bg-surface-2/75 inset-ring-accent text-sm border-2 font-semibold leading-none rounded-full shadow-float data-[on=true]:border-[#444]" style={{ color }} />;`,
         "app/b.ts": "export const b = `rounded-sm text-white`;",
-        "components/ui/C.tsx": 'export const c = "text-[var(--color-muted)] rounded-sm";',
+        "components/ui/C.tsx": 'export const c = "text-muted rounded-sm";',
         "features/a/A.test.tsx": 'const d = "font-bold";',
       });
       expect(Object.fromEntries(screenStyles(root))).toEqual({
         "features/a/A.tsx": [
-          "text-[var(--color-muted)]",
+          "text-muted",
           "hover:bg-black/40",
+          "bg-surface-2/75",
+          "inset-ring-accent",
           "font-semibold",
           "leading-none",
           "rounded-full",
