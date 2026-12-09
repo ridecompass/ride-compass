@@ -117,19 +117,22 @@ describe("スマホの板", () => {
     expect(createRoute()).not.toHaveAttribute("aria-describedby");
   });
 
-  it("ルートを作っている間は「ルートを作る」の隣に「やめる」を出し、押すと作るのをやめて backend へも伝え、作る前の条件の板に戻る", async () => {
+  it("ルートを作っている間は出発の札に代えて「やめる」を出し、押すと作るのをやめて backend へも伝え、作る前の条件の板に戻る", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const cancel = { name: translate("route.generation.cancel") };
     jobs.keepRunning();
 
+    const departure = { name: translate("route.routeForm.departure", { name: "現在地" }) };
     await generate(user);
+    expect(within(settingsBoard()).queryByRole("button", departure)).not.toBeInTheDocument();
     await user.click(within(settingsBoard()).getByRole("button", cancel));
 
     await waitFor(() => expect(jobs.cancelled).toHaveLength(1));
     expect(within(settingsBoard()).queryByRole("button", cancel)).not.toBeInTheDocument();
     expect(within(settingsBoard()).getByRole("button", { name: translate("route.createRoute.name") })).toBeEnabled();
     expect(screen.queryByRole("region", { name: "ルート結果" })).not.toBeInTheDocument();
+    expect(within(settingsBoard()).getByRole("button", departure)).toBeInTheDocument();
   });
 
   it("スマホで板を中の段へ広げている間は、地図の左下の俯瞰図を出さず、小へ戻すと出す", async () => {

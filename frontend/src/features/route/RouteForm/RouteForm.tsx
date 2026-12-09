@@ -54,8 +54,8 @@ interface RouteFormProps extends Omit<PointListProps, "conditions"> {
   saveConditionsButton: React.ReactNode;
   /** 「保存」タブの「設定」の中身（保存した設定の一覧）。 */
   savedConditionsPanel: React.ReactNode;
-  /** スマホの板の条件の顔として描くときの、下に貼り付く主役のボタンと、「詳しい条件」を開く操作。無ければ PC の形で描く。 */
-  mobile?: { createRoute: ReactNode; onOpenDetails: () => void };
+  /** スマホの板の条件の顔として描くときの、下に貼り付く主役のボタンと、作っている間か、「詳しい条件」を開く操作。無ければ PC の形で描く。 */
+  mobile?: { createRoute: ReactNode; running: boolean; onOpenDetails: () => void };
 }
 
 const MAX_DISTANCE_KM = routeGenerateConfig.max_distance_km;
@@ -222,9 +222,10 @@ type MobileGenerateTabProps = Pick<RouteFormProps, "conditions"> &
 
 /**
  * スマホの板の条件の顔。上から、板の小の段に収める形の切り替え・長さ（目的地へなら目的地の探す欄）と、その続きの地点の一覧・
- * 「詳しい条件」の行を並べる。出発と「ルートを作る」は板の下に貼り付け、どの段でも見せる（出発の札は、地点の一覧が見える中の段では隠す）。
+ * 「詳しい条件」の行を並べる。出発と「ルートを作る」は板の下に貼り付け、どの段でも見せる（出発の札は、地点の一覧が見える中の段と、
+ * 作っている間は隠す。作っている間は「ルートを作る」が進み方と「やめる」を並べるので、狭い幅に札が入らない）。
  */
-function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: MobileGenerateTabProps) {
+function MobileGenerateTab({ conditions, points, createRoute, running, onOpenDetails }: MobileGenerateTabProps) {
   const t = useTranslations();
   const { loop, destination, distanceTargeted, setDistanceTargeted, distanceInput, setDistanceInput } = conditions;
   const openSearchRef = useRef<OpenPointSearch>(null);
@@ -335,19 +336,21 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
         {!loop && length}
       </div>
       <div className={cn("sticky bottom-0 z-10 flex items-start gap-2 pt-1", surface.page)}>
-        <Button
-          className={cn(
-            typeRole.body,
-            "max-w-1/2 min-w-0 flex-none gap-1.5 text-left whitespace-normal group-data-[level=medium]/sheet:hidden",
-            shape.pill,
-            leading.tight,
-          )}
-          onClick={(event) => openSearchRef.current?.({ role: "origin" }, event.currentTarget)}
-          usage={t("route.routeForm.departureUsage")}
-        >
-          <PointMark role="origin" originLocated={originLocated} size={20} />
-          <span className="min-w-0 wrap-anywhere">{t("route.routeForm.departure", { name: names.origin })}</span>
-        </Button>
+        {!running && (
+          <Button
+            className={cn(
+              typeRole.body,
+              "max-w-1/2 min-w-0 flex-none gap-1.5 text-left whitespace-normal group-data-[level=medium]/sheet:hidden",
+              shape.pill,
+              leading.tight,
+            )}
+            onClick={(event) => openSearchRef.current?.({ role: "origin" }, event.currentTarget)}
+            usage={t("route.routeForm.departureUsage")}
+          >
+            <PointMark role="origin" originLocated={originLocated} size={20} />
+            <span className="min-w-0 wrap-anywhere">{t("route.routeForm.departure", { name: names.origin })}</span>
+          </Button>
+        )}
         {createRoute}
       </div>
     </div>
