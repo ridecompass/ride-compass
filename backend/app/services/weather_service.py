@@ -86,14 +86,15 @@ class WeatherService:
             latest_run_end=series.latest_run_end,
         )
 
-    async def get_weather_forecast_lattice(self, bbox: BoundingBox) -> WeatherForecastSeries:
+    def get_weather_forecast_lattice(self, bbox: BoundingBox) -> WeatherForecastSeries:
         """`bbox`を覆うMSMの格子点ごとの時別風向・風速・気温の予報系列（1時間刻み、JSTのローカル時刻、格子点の値のまま）。
         読めない・時刻が2つに満たなければ投げる。ルートの探索範囲にも、ルートを出す前の地図のタイルにも使う。
 
         格子点はMSMの格子そのもの（`domain/msm.py: MsmGrid.block_covering`）なので、ルートの区間と地図の道は、同じ地点で
-        同じ格子点の値を引く。MSMのローカルファイルから読むため外部APIリクエストは発生しない。
+        同じ格子点の値を引く。MSMのローカルファイルから読むため外部APIリクエストは発生しない。ファイルを同期で読むので、
+        イベントループの外で呼ぶ（どのスレッドで走らせるかは呼び手が決める）。
         """
-        series = await msm_client.read_grid_block(
+        series = msm_client.read_grid_block(
             bbox.min_latitude, bbox.min_longitude, bbox.max_latitude, bbox.max_longitude,
         )
         if len(series.times) < 2:
