@@ -260,13 +260,7 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails, onB
           conditions={conditions}
           {...points}
           footer={
-            <Button
-              variant="text"
-              size="sm"
-              className="-mr-1.5"
-              onClick={onOpenDetails}
-              usage={t("route.routeForm.detailsUsage")}
-            >
+            <Button variant="text" size="sm" onClick={onOpenDetails} usage={t("route.routeForm.detailsUsage")}>
               {t("route.routeForm.details")}
               <span aria-hidden="true">›</span>
             </Button>

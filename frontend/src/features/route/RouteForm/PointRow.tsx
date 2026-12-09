@@ -62,7 +62,7 @@ export default function PointRow({
       {...rowProps}
       className={cn(
         // 選んだ行の塗りは、印と名前の左端を動かさずに板の端の側へはみ出す。
-        "relative -mx-2 flex flex-wrap items-center gap-0.5 border border-transparent px-2",
+        "relative flex flex-wrap items-center gap-0.5 border border-transparent px-2",
         "rounded-sm",
         className,
         selected && `bg-accent-bg`,
