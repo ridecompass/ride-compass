@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useLayoutEffect, useRef } from "react";
+import { Fragment, useLayoutEffect, useRef, type CSSProperties } from "react";
 
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
@@ -237,8 +237,10 @@ export default function RouteOutcome({
           <div
             // 候補を選び直したら、中身を新しく組む（前の候補のグラフの状態を持ち越さない）。
             key={selectedRoute.id}
+            // 結果の中の道のりのグラフ（図の名前の帯の下に描く高さ）は、板を低く保つため走行中の地図の下の図より低くする。
             // スマホの地図の下の板の小の段では、候補のカードと選んだ候補の1行までを出し、選んだ候補の中身は中の段で出す。
             className="flex flex-col gap-2 group-data-[level=small]/sheet:hidden"
+            style={{ "--profile-chart-height": "6rem" } as CSSProperties}
           >
             <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
             {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。選んでいる間は、その地点の
