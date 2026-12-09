@@ -46,20 +46,6 @@ export default function MapPopupContent({
     // 高さに上限を付け、あふれたら中でスクロールする——地図の上の枠は、中身が伸びても画面の外へ出てはいけない。縦をスクロールに
     // すると横も切り取られるので、端に接する見本の枠（箱の1px外に描く`ring`）が欠けないよう、四辺に1pxの余白を置く。
     <div className={cn(typeRole.body, "max-h-[min(24rem,50vh)] overflow-y-auto p-px leading-[1.4]")}>
-      {/* ×（MapLibreが本文の器の右上に置く）の左に並べる。幅を×と同じに詰め、上の帯のつまめる所を広く残す。 */}
-      <div className="absolute top-0 right-8 flex">
-        {shape !== null && shape.length > 0 && (
-          <Button
-            variant="ghost"
-            aria-label="地図をここへ寄せる"
-            usage="地図を動かして、この小窓の道や地点を画面に収めます。道や地点を押して小窓を開いただけでは、地図は動きません。"
-            onClick={() => onFocus(shape)}
-          >
-            <ShowSectionOnMapIcon />
-            ここへ寄せる
-          </Button>
-        )}
-      </div>
       {popup.kind === "road" ? (
         <RoadInspectorPopup
           properties={popup.properties}
@@ -73,6 +59,20 @@ export default function MapPopupContent({
         <RegulationContent layerId={popup.layerId} texts={popup.texts} />
       ) : (
         <PointContent popup={popup} travelledKm={travelledKm} onBack={onBackToSegment} />
+      )}
+      {/* 文字のボタンは上の帯に重ねると名前を隠すので、中身の下の行の右に置く。 */}
+      {shape !== null && shape.length > 0 && (
+        <div className="flex justify-end">
+          <Button
+            variant="ghost"
+            aria-label="地図をここへ寄せる"
+            usage="地図を動かして、この小窓の道や地点を画面に収めます。道や地点を押して小窓を開いただけでは、地図は動きません。"
+            onClick={() => onFocus(shape)}
+          >
+            <ShowSectionOnMapIcon />
+            ここへ寄せる
+          </Button>
+        </div>
       )}
     </div>
   );

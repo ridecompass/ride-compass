@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import { Fragment, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { HeaderStat, StatValue, WindValue } from "@/components/HeaderStat/HeaderStat";
-import { NotFetchedIcon, RaindropIcon, ThermometerIcon } from "@/components/ui/icons/lucideIcons";
+import { RaindropIcon, ThermometerIcon } from "@/components/ui/icons/lucideIcons";
+import { NotFetchedMark } from "@/features/conditions/NotFetchedMark/NotFetchedMark";
 import { Button } from "@/components/ui/Button/Button";
 import { formatJstHourMinute } from "@/lib/time";
 import { cn } from "@/lib/cn";
@@ -51,36 +52,16 @@ function Divider() {
 
 export default function WeatherPanel({ amedas, error, today, todayError, mapBearingDeg }: WeatherPanelProps) {
   const t = useTranslations("conditions.weather");
-  const tAll = useTranslations();
   // 手元に観測値があるなら、直近の取り直しが失敗していてもそちらを出す（失敗の文言で
   // 値を置き換えない）。取得は一定間隔で続くため、回復すれば表示も戻る。
   if (!amedas) {
     // 値も失敗もまだ無い間（最初の読み込み中）は、何も出さずに値を待つ（上部の帯には値とアイコンだけを置く）。
-    // 失敗は「無い」と断定せず取得できなかったことだけを短い文字の印で出し、原因の詳細はタップで開く（警報の「未取得」の印と同じ形）。
+    // 失敗は「無い」と断定せず、警報と同じ「未取得」の印で出す。
     if (error) {
-      const mark = tAll("conditions.warning.notFetchedMark");
       return (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              variant="ghost"
-              className="text-[var(--color-danger-text)]"
-              aria-label={t("failedLabel", { mark })}
-              usage={t("failedMarkUsage")}
-            >
-              <NotFetchedIcon />
-              {mark}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            layer="header"
-            className="w-72 max-w-[calc(100vw-2*var(--space-3))]"
-            side="bottom"
-            align="start"
-          >
-            <p className={typeRole.body}>{t("failedUsage", { error })}</p>
-          </PopoverContent>
-        </Popover>
+        <NotFetchedMark label={(mark) => t("failedLabel", { mark })} usage={t("failedMarkUsage")}>
+          <p className={typeRole.body}>{t("failedUsage", { error })}</p>
+        </NotFetchedMark>
       );
     }
     return null;

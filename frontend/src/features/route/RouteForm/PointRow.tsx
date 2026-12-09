@@ -61,8 +61,8 @@ export default function PointRow({
       {...rowProps}
       className={cn(
         "relative flex flex-wrap items-center gap-0.5 rounded-sm border border-transparent",
-        selected && "border-[var(--color-accent)] bg-[var(--color-accent-bg)]",
         className,
+        selected && "border-[var(--color-accent)] bg-[var(--color-accent-bg)]",
       )}
     >
       {/* 行の全体を押す。中の名前を「…」で省いて縮めるので、部品の縮まない形を外し、行の高さを文字に合わせる（省いた字の下を欠かない）。

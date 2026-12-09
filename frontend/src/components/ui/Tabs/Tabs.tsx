@@ -25,8 +25,7 @@ const listVariants = cva("flex", {
       cards:
         "gap-1.5 overflow-x-auto pr-6 [mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)] [scrollbar-width:none]",
       /** 見出しの行に並べる、幅を取らないタブ。薄い地の帯の上に並べ、選んだタブだけを札として浮かせる（下線だけでは、詰めた
-       * 間隔のタブが1続きの語に読める）。置いた行が収まりきらない間（`hooks/useCramped.ts: useCramped`）はタブの横の余白を詰め、
-       * それでも収まらなければ帯の中だけを横へ流す（隣の操作に重ねない）。文字は小さくしない。 */
+       * 間隔のタブが1続きの語に読める）。収まらなければ帯の中だけを横へ流す（隣の操作に重ねない）。文字は小さくしない。 */
       segmented:
         "min-w-0 gap-0.5 overflow-x-auto rounded-md bg-[var(--color-surface-hover)] p-0.5 [scrollbar-width:none]",
       /** 図の上の角に重ねる小さな切り替え（道のりのグラフ）。下の図が透けすぎないよう、地を少しだけ透かす。 */
@@ -50,7 +49,7 @@ const triggerVariants = cva(
           "-mb-px flex-none rounded-t-sm border-b-2 border-transparent px-3 data-[state=active]:border-[var(--color-accent-strong)] data-[state=active]:bg-[var(--color-accent-bg)]",
         // 選んだカードは枠の代わりに内側の線と地の色で示す（枠の太さを変えると、選ぶたびに中身が動く）。
         cards:
-          "w-[5.25rem] flex-none flex-col items-stretch overflow-hidden rounded-sm border border-[var(--color-border)] px-1.5 pt-1 text-left tabular-nums data-[state=active]:border-transparent data-[state=active]:bg-[var(--color-accent-bg)] data-[state=active]:shadow-[inset_0_0_0_2px_var(--color-accent-strong)]",
+          "min-w-[5.25rem] flex-none flex-col items-stretch overflow-hidden rounded-sm border border-[var(--color-border)] px-1.5 pt-1 text-left tabular-nums data-[state=active]:border-transparent data-[state=active]:bg-[var(--color-accent-bg)] data-[state=active]:shadow-[inset_0_0_0_2px_var(--color-accent-strong)]",
         segmented:
           "flex-none rounded-sm px-2 data-[state=active]:bg-[var(--color-accent-bg)] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,0.18)]",
         // 1つを選ぶ切り替え（`ToggleGroup`の`segmented`）と同じく、選んだ方を地の色で示す。

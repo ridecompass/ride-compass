@@ -94,7 +94,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
                 }
                 open={panels.generateOpen}
                 onOpenChange={panels.setGenerateOpen}
-                usage="押すと開いたり畳んだりします。ルートを作る条件をここで決め、下の「生成」で作ります。"
+                usage="押すと開いたり畳んだりします。ルートを作る条件をここで決めます。"
               >
                 {settingsBody}
               </SectionDisclosure>

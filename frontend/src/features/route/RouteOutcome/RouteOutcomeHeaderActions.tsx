@@ -27,7 +27,7 @@ export default function RouteOutcomeHeaderActions({ planner, onRide }: RouteOutc
   const [confirmingClear, setConfirmingClear] = useState(false);
   const target = results.selectedCandidate ?? results.routes[0];
   const clearItem = (
-    <MoreMenuItem onSelect={() => setConfirmingClear(true)} aria-haspopup="dialog" usage={t("clearUsage")}>
+    <MoreMenuItem afterClose onSelect={() => setConfirmingClear(true)} aria-haspopup="dialog" usage={t("clearUsage")}>
       <ClearRoutesIcon />
       {t("clear")}
     </MoreMenuItem>

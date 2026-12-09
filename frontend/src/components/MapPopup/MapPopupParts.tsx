@@ -23,8 +23,8 @@ const hintClass = cn(textVariants({ variant: "hint" }), "m-0");
 export const POPUP_HANDLE_ATTRIBUTE = "data-popup-handle";
 
 /**
- * 小窓の上の帯。つまんで小窓をずらす所で、触れても中身をスクロールせず文字を選ばない。右端は、小窓の器の右上に重なる寄せる
- * アイコンと×（どれも幅32px・高さ44px）の幅だけ空ける。
+ * 小窓の上の帯。つまんで小窓をずらす所で、触れても中身をスクロールせず文字を選ばない。右端は、小窓の器の右上に重なる×
+ * （幅32px・高さ44px）の幅だけ空ける。
  */
 export function PopupHeader({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -34,7 +34,7 @@ export function PopupHeader({ label, children }: { label: string; children: Reac
       {...{ [POPUP_HANDLE_ATTRIBUTE]: "" }}
       className={cn(
         typeRole.body,
-        "flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 pr-24 tabular-nums select-none",
+        "flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 pr-8 tabular-nums select-none",
       )}
     >
       {children}
@@ -45,12 +45,7 @@ export function PopupHeader({ label, children }: { label: string; children: Reac
 /** 上の帯の左の「‹ 区間」。押すと区間の小窓へ戻る。 */
 export function BackToSegmentButton({ onBack }: { onBack: () => void }) {
   return (
-    <Button
-      variant="ghost"
-      className={cn(typeRole.body, "-ml-1.5 min-h-7 flex-none")}
-      onClick={onBack}
-      usage="選んでいる区間の小窓へ戻ります。"
-    >
+    <Button variant="ghost" className="-ml-1.5 flex-none" onClick={onBack} usage="選んでいる区間の小窓へ戻ります。">
       ‹ 区間
     </Button>
   );

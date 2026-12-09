@@ -158,7 +158,7 @@ export default function PointSearch({
             placeholder={t("placeholder")}
             enterKeyHint="search"
             className={cn(
-              typeRole.body,
+              typeRole.input,
               "min-w-0 flex-auto self-stretch bg-transparent text-[var(--foreground)] outline-none placeholder:text-[var(--color-muted)] [&::-webkit-search-cancel-button]:appearance-none",
             )}
             {...lookup.inputProps()}

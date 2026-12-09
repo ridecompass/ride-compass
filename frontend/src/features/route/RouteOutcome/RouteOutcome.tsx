@@ -197,7 +197,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                     <span className="inline-flex items-center gap-0.5">
                       {mark && (
                         <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
-                          <mark.Icon size={12} />
+                          <mark.Icon />
                         </span>
                       )}
                       {label}

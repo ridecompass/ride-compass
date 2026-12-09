@@ -12,6 +12,8 @@ const SelectItem = createContext<(onSelect: () => void, afterClose: boolean) => 
 /**
  * 置き場に入らない操作を、誰でも分かる記号の「その他（⋮）」の奥にまとめる（docs/modules/frontend/frontend-design-system.md
  * 「5-1. 押せる所とボタンの形」）。中身は`MoreMenuItem`を並べる。中身は開いている間だけ描く。
+ * Radix の DropdownMenu にしないのは、閉じきってから窓・説明の状態を開く項目の待ちを、それでも自前で持つことになり、
+ * 項目でない中身（アプリの名前と版・写した結果の文）も置くため。
  */
 export function MoreMenu({
   label = "その他",
