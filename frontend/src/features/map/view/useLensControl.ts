@@ -18,7 +18,7 @@ import { useStoredState } from "@/hooks/useStoredState";
 import type { RideConditions } from "@/features/map/regionApi";
 import type { useTimeFrames } from "@/features/map/useTimeFrames";
 import type { WayValueCondition } from "@/lib/mapDisplay/mapLens";
-import { axisSettingOf, countsAxis, DISABLED_LABEL } from "@/lib/costPreference";
+import { countsAxis, DISABLED_LABEL } from "@/lib/costPreference";
 import type { MapCatalog } from "@/features/map/mapCatalog";
 import type { CostPreference } from "@/types/route";
 
@@ -109,7 +109,6 @@ export function useLensControl({
     [bearingDeg, frames.lens, frames.roadSurface, speedKmh, painted],
   );
   const lensTileUrl = useLensTileUrl(paintedLens, wayConditions, costPreference, totalLens?.axisId ?? null);
-  const factsPreference = costCatalog.lenses?.factsPreference;
 
   return {
     lens,
@@ -132,14 +131,6 @@ export function useLensControl({
       hasDetail,
       caveat:
         [
-          // 軸のレンズは、つまみかその軸の倍率が段の名前の事実を求めた値と違うと、同じ事実の道を別の段で塗る。
-          painted !== null &&
-          painted !== totalLens?.axisId &&
-          factsPreference !== undefined &&
-          (costPreference.strength !== factsPreference.strength ||
-            axisSettingOf(costPreference, painted) !== factsPreference.multipliers[painted])
-            ? "難所の重みを変えているため、地図の色と凡例の数値は一致しません。"
-            : null,
           windPreviousRunNotice(paintedLens?.materialConditions.includes("at") ? frames.lensWindPreviousRunFrom : null),
           paintedLens && thinRoadsOmitted ? THIN_ROADS_OMITTED_NOTICE : null,
         ]

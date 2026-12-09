@@ -67,10 +67,9 @@ export default function LensControl({
   const pillLabel = unselected ? (totalPill ?? t("burdenPaintShort")) : (selected?.label ?? lens);
   const namesLensOnly = unselected && totalPill === null;
   const pillColor = selected?.color ?? LENS_NEUTRAL_COLOR;
-  // 帯は色の段だけを並べ（受け皿の「データなし」等は除く）、右端の段の名前（一番濃い色の値）を帯の右に添える。
+  // 帯は色の段だけを並べ（受け皿の「データなし」等は除く）、数を添えない。色は今の重みで決まり、段の境目を道の事実の値で書くと
+  // 重みを変えたときに色と食い違う。道ごとの値は、道を押した小窓が出す。
   const bands = legend.filter((entry) => !entry.isFallback);
-  // 名前の無い段（区分の軸と総合）は値を出さない。
-  const reddest = bands.length > 0 && bands[bands.length - 1].label !== "" ? bands[bands.length - 1].label : null;
 
   return (
     <div className="pointer-events-auto min-w-0 max-w-56">
@@ -85,7 +84,7 @@ export default function LensControl({
             )}
             aria-label={`${namesLensOnly ? lensScreenName : `${lensScreenName}: ${pillLabel}`}（タップで変更）`}
             title={statusLabel}
-            usage={`地図の道路[ルートを作った後はルートの線]を、選んだ要因の${LENS_QUANTITY_LABEL}で色分けします。\n・横の帯は左ほど小さく、右ほど大きい難所です（右に値があれば、その値から一番濃い色）。\n・道を押すと、その道の値が出ます。`}
+            usage={`地図の道路[ルートを作った後はルートの線]を、選んだ要因の${LENS_QUANTITY_LABEL}で色分けします。\n・横の帯は左ほど小さく、右ほど大きい難所です。\n・道を押すと、その道の値が出ます。`}
           >
             {/* 道のりのグラフの「難所を色で見る」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
             <BurdenPaintIcon size={14} />
@@ -111,7 +110,6 @@ export default function LensControl({
                     <span key={entry.key} className="flex-1" style={{ background: legendSwatchBackground(entry) }} />
                   ))}
                 </span>
-                {reddest !== null && <span className="flex-shrink-0">{reddest}</span>}
               </span>
             )}
             <span aria-hidden="true" className={cn(typeRole.caption, tone.muted)}>
