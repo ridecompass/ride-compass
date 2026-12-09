@@ -401,8 +401,25 @@
       "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・難所の要因・{road}でルートの候補を作ります。候補は「ルート結果」に並び、地図に線が出ます。"
     },
     "createRoute": {
-      "nameDirty": "{name}（{dirty}）",
+      "remake": "作り直す",
+      "remakeBlocked": "条件を変えると押せます",
       "usage": "いまの条件でルートの候補を作ります。候補は板に並び、地図に線が出ます。"
+    },
+    "previousCandidates": {
+      "fresh": "新しい候補 {count}件（{conditions}）",
+      "restore": "前の候補に戻る",
+      "restoreUsage": "作り直す前の候補と、そのときの条件へ戻します。いまの候補は消えます。"
+    },
+    "conditionChanges": {
+      "label": "変えた所: {changes}",
+      "fromTo": "{before} → {after}",
+      "origin": "出発地",
+      "maxRoutes": "候補 {before}件 → {after}件",
+      "speed": "速さ",
+      "startTime": "出発の時刻",
+      "details": "詳しい条件",
+      "waypoints": "経由地",
+      "destination": "目的地"
     }
   },
   "ride": {

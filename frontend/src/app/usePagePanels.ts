@@ -61,8 +61,13 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
 
   // 生成と乗り換えの結果（候補も失敗も）は「ルート結果」でしか中身が見えないので、デスクトップは区分を開き、モバイルは候補が
   // 出たら板を候補の顔で見せる。候補0件と失敗は窓で知らせるので、板は条件の顔のまま（直す条件をそのまま見せる）。
+  // 作るのをやめたら、出していた候補へ戻す（候補が無ければ、画面が条件の顔へ戻す）。
   const notifyRouteOutcome = useCallback(
     (outcome: RouteOutcomeKind) => {
+      if (outcome === "cancelled") {
+        showMobileOutcome();
+        return;
+      }
       setOutcomeOpen(true);
       setLastTouchedPanel("routeOutcome");
       if (outcome === "fresh") showMobileOutcome();

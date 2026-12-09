@@ -161,7 +161,7 @@ describe("走行モードの操作", () => {
     expect(screen.queryByRole("button", { name: "ルート結果" })).toBeNull();
   });
 
-  it("スマホでは、走行中に帯の「ルート」で候補の板を出し、「条件変更」で条件へ移れ、もう一度押すと地図だけに戻る", async () => {
+  it("スマホでは、走行中に帯の「ルート」で候補の板を出し、「条件を変える」で条件へ移れ、もう一度押すと地図だけに戻る", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -173,7 +173,7 @@ describe("走行モードの操作", () => {
 
     await user.click(routePanel);
     await user.click(
-      within(screen.getByRole("region", { name: "ルート結果" })).getByRole("button", { name: /条件変更/ }),
+      within(screen.getByRole("region", { name: "ルート結果" })).getByRole("button", { name: /^条件を変える/ }),
     );
     expect(screen.getByRole("region", { name: "ルート設定" })).toBeInTheDocument();
 

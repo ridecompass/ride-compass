@@ -129,6 +129,7 @@ function HomeMap({ open }: { open: boolean }) {
     assumedSpeedKmh: ride.speedKmh,
     onOutcome: panels.notifyRouteOutcome,
     onOriginMissing: askOrigin,
+    onOriginRestore: setManualLocation,
   });
   const { results } = route;
   // 候補が無くなったら（全部消した・作り直して0件だった）、スマホの板を条件の顔へ戻す。
@@ -196,7 +197,6 @@ function HomeMap({ open }: { open: boolean }) {
             ? {
                 createRoute: (option) => <CreateRouteButton generation={route.generation} option={option} />,
                 onOpenDetails: () => setSettingsTab("weights"),
-                onBack: route.results.routes.length > 0 ? () => panels.setMobileFace("routeOutcome") : null,
               }
             : undefined
         }

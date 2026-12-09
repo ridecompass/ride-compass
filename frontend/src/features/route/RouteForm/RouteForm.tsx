@@ -49,12 +49,11 @@ interface RouteFormProps extends Omit<PointListProps, "conditions"> {
   savedConditionsPanel: React.ReactNode;
   /**
    * スマホの板の条件の顔として描くときの操作。無ければ PC の形で描く。`createRoute`は主役のボタンを、右につなぐ距離の操作（`option`）と
-   * 組んで返す。`onBack`は候補の顔へ戻る（候補が無ければ null）。
+   * 組んで返す。
    */
   mobile?: {
     createRoute: (option: (variant: "primary" | "secondary") => ReactNode) => ReactNode;
     onOpenDetails: () => void;
-    onBack: (() => void) | null;
   };
 }
 
@@ -236,25 +235,15 @@ function ShapeToggle({ conditions, className }: Pick<RouteFormProps, "conditions
 }
 
 /**
- * スマホの板の条件の顔。候補へ戻る口と形の切り替えを1行に、その下に出発地から終点までの地点の行を並べる。小の段は出発地と終点の行だけで、
+ * スマホの板の条件の顔。形の切り替えの下に出発地から終点までの地点の行を並べる。小の段は出発地と終点の行だけで、
  * 行の右の操作・経由地・「＋ 経由地」と「詳しい条件」の行は中の段で出す。「ルート生成」は板の下に貼り付けてどの段でも見せ、作り方の選択である
  * 距離をその右につなぐ。
  */
-function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails, onBack }: MobileGenerateTabProps) {
+function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: MobileGenerateTabProps) {
   const t = useTranslations();
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        {onBack !== null && (
-          <Button variant="text" size="sm" className="-ml-1.5" usage="作った候補の一覧へ戻ります。" onClick={onBack}>
-            ‹ 候補へ戻る
-          </Button>
-        )}
-        <ShapeToggle
-          conditions={conditions}
-          className={cn(onBack !== null && "ml-auto", "group-data-[level=closed]/sheet:hidden")}
-        />
-      </div>
+      <ShapeToggle conditions={conditions} className="self-start group-data-[level=closed]/sheet:hidden" />
       <div className="group-data-[level=closed]/sheet:hidden">
         <PointList
           conditions={conditions}

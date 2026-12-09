@@ -3,6 +3,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure";
+import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
@@ -13,9 +14,11 @@ import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
 import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
+import PreviousCandidatesBar from "@/features/route/RouteOutcome/PreviousCandidatesBar";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { suggestedConditionName } from "@/features/route/savedConditions";
+import { translate } from "@/i18n/config";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
 
 interface RoutePanelsProps {
@@ -118,7 +121,10 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
               onOpenChange={panels.setOutcomeOpen}
               usage="押すと開いたり畳んだりします。作った候補と、その難所の内訳がここに並びます。"
             >
-              {outcome.body}
+              <div className="flex flex-col gap-2">
+                <PreviousCandidatesBar previous={route.previous} />
+                {outcome.body}
+              </div>
             </SectionDisclosure>
           </div>
         </>
@@ -129,29 +135,47 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
 
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルート結果」の顔で出し、顔の間は見出しの行の
- * 「条件変更」「‹ 候補へ戻る」で移る。走行中は、帯の「ルート」で出している間だけ出す。
+ * 「条件を変える」「‹ 候補へ戻る」で移る。作り直したあとは、どちらの顔でも見出しの上に前の候補へ戻す1行を出す。
+ * 走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
   const { panels, isMobile, route, settingsTab, onSettingsTabChange, settingsBody } = props;
   if (!isMobile || !panels.panelsShown) return null;
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
+  const previousBar = <PreviousCandidatesBar previous={route.previous} />;
   if (panels.mobileFace === "routeSettings") {
+    const { changes } = route.generation;
+    // 並んでいる候補を作ったときから変えた所を、戻る口の右に添える（作り直す前に、何が変わるのかを見せる）。
     const backToOutcome = route.results.routes.length > 0 && (
-      <Button
-        usage="作った候補の一覧へ戻ります。"
-        variant="ghost"
-        className="self-start"
-        onClick={() => panels.setMobileFace("routeOutcome")}
-      >
-        ‹ 候補へ戻る
-      </Button>
+      <SplitRow
+        start={
+          <Button
+            usage="作った候補の一覧へ戻ります。"
+            variant="ghost"
+            onClick={() => panels.setMobileFace("routeOutcome")}
+          >
+            ‹ 候補へ戻る {route.results.routes.length}件
+          </Button>
+        }
+        end={
+          changes !== null &&
+          changes.length > 0 && (
+            <Badge variant="warning" className="whitespace-normal">
+              {translate("route.conditionChanges.label", { changes: changes.join("・") })}
+            </Badge>
+          )
+        }
+      />
     );
     // 条件の顔（基本のタブ）は戻る口を形の切り替えと同じ行に置くので、見出しを持たない。ほかのタブは「詳しい条件」から開く。
     const header =
-      settingsTab === "generate" ? null : (
+      route.previous === null && !backToOutcome && settingsTab === "generate" ? null : (
         <>
+          {previousBar}
           {backToOutcome}
-          <SplitRow start={<SettingsTabsList />} end={<RouteCountPicker routeCount={props.routeCount} />} />
+          {settingsTab !== "generate" && (
+            <SplitRow start={<SettingsTabsList />} end={<RouteCountPicker routeCount={props.routeCount} />} />
+          )}
         </>
       );
     return (
@@ -163,36 +187,31 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   const outcome = outcomeParts(props);
-  // 並んでいる候補を作った条件の要約（周回か目的地か・距離・経由地）。「条件変更」に添え、何を変えるのかを見せる。
-  const used = route.generation.generatedInput;
-  const usedSummary =
-    used === null
-      ? null
-      : suggestedConditionName({
-          loop: used.destination === null,
-          distanceTargeted: used.distanceKm !== null,
-          distance: String(used.distanceKm),
-          waypoints: used.waypoints,
-        });
+  // 並んでいる候補を作った条件の要約（周回か目的地か・距離・経由地）。「条件を変える」に添え、何を変えるのかを見せる。
+  const generated = route.generation.generated;
+  const usedSummary = generated === null ? null : suggestedConditionName(generated.snapshot);
   return (
     <BottomSheet
       {...sheetProps}
       title="ルート結果"
       header={
-        <SplitRow
-          start={
-            <Button
-              variant="text"
-              size="sm"
-              usage="ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。"
-              onClick={() => panels.setMobileFace("routeSettings")}
-            >
-              ‹ 条件変更
-              {usedSummary !== null && <span className={cn("text-caption", "text-muted")}>{usedSummary}</span>}
-            </Button>
-          }
-          end={outcome.actions}
-        />
+        <>
+          {previousBar}
+          <SplitRow
+            start={
+              <Button
+                variant="text"
+                size="sm"
+                usage="ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。"
+                onClick={() => panels.setMobileFace("routeSettings")}
+              >
+                条件を変える
+                {usedSummary !== null && <span className={cn("text-caption", "text-muted")}>{usedSummary}</span>}
+              </Button>
+            }
+            end={outcome.actions}
+          />
+        </>
       }
     >
       {outcome.body}
