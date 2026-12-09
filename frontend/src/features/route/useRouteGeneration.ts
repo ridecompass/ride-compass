@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { debugLog } from "@/lib/debugLog";
 import { translate } from "@/i18n/config";
@@ -80,6 +80,8 @@ export function useRouteGeneration({
   // 実行中は順番待ちか実行中かと経過時間を出し（ボタンの名前と「ルート結果」欄）、終わった後は直近の案内を「ルート結果」欄に残す。
   const [generation, setGeneration] = useState<Generation>(GENERATION_IDLE);
   const [generatedConditions, setGeneratedConditions] = useState<GeneratedConditions | null>(null);
+  // 作っている生成をやめる口（作っていなければnull）。
+  const runningAbort = useRef<AbortController | null>(null);
   // 経過時間は問い合わせの応答に依らず、画面の時計で1秒ごとに数える
   // （docs/modules/frontend/route-settings-and-results.md「生成を待つ時間・投げる回数の根拠」）。
   const [now, setNow] = useState(() => performance.now());
@@ -117,6 +119,10 @@ export function useRouteGeneration({
     const startedAt = performance.now();
     setNow(startedAt);
     setGeneration({ status: "running", progress: null, startedAt });
+    // 作っている間に押し直したら、前の生成はやめる（押し直した条件で作り直す）。
+    runningAbort.current?.abort();
+    const abort = new AbortController();
+    runningAbort.current = abort;
     let notice: GenerationNotice | null = null;
     try {
       const generationInput = buildCurrentGenerationInput();
@@ -124,8 +130,10 @@ export function useRouteGeneration({
         routes: candidates,
         conditions: used,
         noCandidatesReason,
-      } = await generateRoutes(buildGenerateRequest(generationInput), (progress) =>
-        setGeneration({ status: "running", progress, startedAt }),
+      } = await generateRoutes(
+        buildGenerateRequest(generationInput),
+        (progress) => setGeneration({ status: "running", progress, startedAt }),
+        abort.signal,
       );
       // backendが目的地を補正したら、地図のピンも実際に使われた地点へ合わせる。待つ間に置き直したピンは、利用者が
       // 次に使う地点なので動かさない（送った目的地のままのときだけ書き換える）。
@@ -152,14 +160,22 @@ export function useRouteGeneration({
       }
       onOutcome(candidates.length > 0 ? "fresh" : "empty");
     } catch (error) {
+      // やめた生成は、結果も案内も出さずに作る前の画面へ戻す（押し直したなら、新しい生成が進み方を持つ）。
+      if (abort.signal.aborted) return;
       const message = errorMessage(error, t("route.generation.unknownError"));
       notice = { kind: "failed", message };
       debugLog("api:route", "ルート生成ハンドラで例外", { error: message }, "error");
       onOutcome("failed");
     } finally {
-      setGeneration({ status: "idle", notice });
+      if (runningAbort.current === abort) {
+        runningAbort.current = null;
+        setGeneration({ status: "idle", notice });
+      }
     }
   }
+
+  /** 作っている生成をやめ、作る前の画面へ戻す（作っていなければ何もしない）。 */
+  const cancel = useCallback(() => runningAbort.current?.abort(), []);
 
   const routeFormSubmit = useRouteFormSubmit({
     loop,
@@ -205,6 +221,7 @@ export function useRouteGeneration({
 
   return {
     submit,
+    cancel,
     running,
     /** 実行中の進み方の文言（押してからの経過秒。実行中でなければundefined）。 */
     progressLabel:

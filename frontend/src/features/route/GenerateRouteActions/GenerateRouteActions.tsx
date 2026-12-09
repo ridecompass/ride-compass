@@ -22,7 +22,10 @@ const ROUTE_COUNTS = Array.from(
 );
 
 interface GenerateRouteActionsProps {
-  generation: Pick<ReturnType<typeof useRouteGeneration>, "conditionsDirty" | "running" | "progressLabel" | "submit">;
+  generation: Pick<
+    ReturnType<typeof useRouteGeneration>,
+    "conditionsDirty" | "running" | "progressLabel" | "submit" | "cancel"
+  >;
   /** 一度に作る候補の数。入力のままの文字列で受け取り、文字列で上げる。 */
   routeCount: Pick<GenerationConditionsState, "maxRoutesInput" | "setMaxRoutesInput">;
 }
@@ -77,6 +80,21 @@ export function RouteCountPicker({
   );
 }
 
+/** 作っている間だけ出す「やめる」。押すと作るのをやめ、作る前の画面に戻る。 */
+export function CancelGenerationButton({
+  generation,
+}: {
+  generation: Pick<ReturnType<typeof useRouteGeneration>, "running" | "cancel">;
+}) {
+  const t = useTranslations("route.generation");
+  if (!generation.running) return null;
+  return (
+    <Button className="whitespace-nowrap" onClick={generation.cancel} usage={t("cancelUsage")}>
+      {t("cancel")}
+    </Button>
+  );
+}
+
 /** PC の「ルート設定」の見出し行の右端の操作。どのタブを見ていても押せるよう、タブの中身ではなく見出しに置く（スマホの主役は`CreateRouteButton`）。 */
 export default function GenerateRouteActions({ generation, routeCount }: GenerateRouteActionsProps) {
   const t = useTranslations();
@@ -102,6 +120,7 @@ export default function GenerateRouteActions({ generation, routeCount }: Generat
         {generation.running ? <Spinner size={18} /> : <GenerateRoutesIcon />}
         {label}
       </Button>
+      <CancelGenerationButton generation={generation} />
     </div>
   );
 }

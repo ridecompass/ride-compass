@@ -10,7 +10,7 @@ from pydantic import RootModel
 
 from app.config import settings
 from app.domain.cost_preference import CostPreference
-from app.domain.errors import GENERATION_BUSY_MESSAGE
+from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESSAGE
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.road_network import RoadNetwork
 from app.domain.route import Coordinates, RouteCandidate
@@ -119,7 +119,7 @@ def admit_route_generation(
     # ジョブ本体は`BackgroundTasks`ではなく`create_task`で起動する。`BackgroundTasks`は
     # レスポンス送出が完了してから実行されるため、送出中の失敗（クライアント切断・
     # ミドルウェアの例外）でジョブが一度も起動せず、記録したジョブが待ちのまま残る。
-    slots.start(partial(run_route_generation_job, job_id, slots, client, failure_reply, generate))
+    slots.start(job_id, partial(run_route_generation_job, job_id, slots, client, failure_reply, generate))
     return job_id
 
 
@@ -137,7 +137,8 @@ async def run_route_generation_job(
     クライアントは永久にポーリングし続けることになる。
 
     同時実行の枠が空くまで待ちの状態で待ち、`settings.generate_queue_wait_seconds`のうちに空かなければ混み合いとして
-    失敗にする。待ちと生成を合わせて、結果を持つ時間（`job_registry.JOB_TTL_SECONDS`）で打ち切る。"""
+    失敗にする。待ちと生成を合わせて、結果を持つ時間（`job_registry.JOB_TTL_SECONDS`）で打ち切る。取り消された
+    （`GenerationSlots.cancel`）ジョブは、やめたことを失敗の文として残す。"""
     deadline = asyncio.timeout(job_registry.JOB_TTL_SECONDS)
     acquired = False
     try:
@@ -152,6 +153,9 @@ async def run_route_generation_job(
             job_registry.set_running(job_id)
             response = await generate()
         job_registry.set_done(job_id, response)
+    except asyncio.CancelledError:
+        # 取り消しはここで止める（このタスクを待つ者はいない）。打ち切りの時間切れは`asyncio.timeout`が TimeoutError に替える。
+        job_registry.set_failed(job_id, GENERATION_CANCELLED_MESSAGE)
     # ジョブの例外は何であれジョブの失敗としてポーリングへ返す（握りつぶさない）。
     except Exception as exc:  # noqa: BLE001
         # 決め方に無い例外（実装の誤り等）は、文に接続先やSQLが混じりうるので決まった文を返す。

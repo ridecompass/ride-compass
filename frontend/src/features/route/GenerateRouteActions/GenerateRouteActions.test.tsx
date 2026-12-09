@@ -17,7 +17,13 @@ import GenerateRouteActions from "./GenerateRouteActions";
 
 const CHOOSE_COUNT = { name: translate("route.generate.chooseCount") };
 const PROGRESS = translate("route.generation.running", { seconds: "3" });
-const IDLE = { conditionsDirty: false, running: false, progressLabel: "", submit: () => Promise.resolve() };
+const IDLE = {
+  conditionsDirty: false,
+  running: false,
+  progressLabel: "",
+  submit: () => Promise.resolve(),
+  cancel: () => {},
+};
 
 describe("候補数", () => {
   it("今の件数を出し、開くと今の数を選んだ状態にし、選ぶと文字列で上げて閉じる", async () => {
