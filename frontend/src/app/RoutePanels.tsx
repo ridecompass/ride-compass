@@ -196,8 +196,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               <Button
                 variant="text"
                 size="sm"
-                // 文字の左端を板の端にそろえる（文字のボタンの内の余白を外へ出す）。
-                className="-ml-1.5"
+                edge="start"
                 usage="作った候補の一覧へ戻ります。"
                 onClick={() => {
                   panels.setOutcomeDetail(false);

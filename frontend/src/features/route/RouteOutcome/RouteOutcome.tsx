@@ -229,11 +229,10 @@ export default function RouteOutcome({
           // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
           <div className="flex min-h-11 items-center gap-3">
             {onOpenDetail && (
-              // 文字の左端を板の端にそろえる（文字のボタンの内の余白を外へ出す）。
               <Button
                 variant="text"
                 size="sm"
-                className="-ml-1.5"
+                edge="start"
                 onClick={onOpenDetail}
                 usage={t("outcome.detailUsage")}
               >
