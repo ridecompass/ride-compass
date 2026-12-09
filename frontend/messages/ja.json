@@ -36,8 +36,7 @@
       "move": "{title}を動かす",
       "moveUsage": "押さえたまま上下へ動かすと、通る順を入れ替えます。",
       "end": "終点",
-      "backToOrigin": "出発地へ戻る",
-      "goalSameAsOrigin": "ゴールも同じ所"
+      "backToOrigin": "出発地へ戻る"
     },
     "profile": {
       "tabs": "道のりのグラフ",
@@ -309,6 +308,8 @@
       "distanceUsage": "ルート全体の距離の目標を、目盛りを横に滑らせて決めます。",
       "distanceValue": "{distance}km",
       "noDistance": "指定なし",
+      "noDistanceUsage": "距離を決めずに作ります。",
+      "distanceChip": "{loop, select, true {1周} other {距離}} {value}",
       "distanceGuide": "ルート全体の距離の目標です。",
       "distanceGuideOff": "・目的地へ向かうときは「距離を決める」を外せます。外すと距離を決めず、{costWording}が小さい道で目的地へ向かいます。周回はいつも距離を決めます。",
       "distanceGuideBusy": "・{km}kmより長い目標は、混み合っているときに作れないことがあります。",
@@ -319,14 +320,6 @@
       "savedConditionsUsage": "右の「いまの設定を保存」で名前を付けて保存した設定の一覧です。呼び出すと、各タブの値を入れ替えます。",
       "loopLength": "1周の長さ",
       "routeLength": "全体の長さ",
-      "targetLength": "{length}を決める",
-      "targetLengthUsage": "印を入れると、長さを目盛りの値に合わせて作ります。外すと長さを決めずに作ります。",
-      "destinationSearch": "目的地を住所・施設の名前で探す",
-      "destinationChange": "目的地を変える: {name}",
-      "destinationSearchUsage": "目的地を住所・施設の名前で探して置きます。",
-      "destinationOnMap": "または、地図をタップして置く",
-      "departure": "出発: {name}",
-      "departureUsage": "出発地を探して置き直します。",
       "details": "詳しい条件",
       "detailsUsage": "難所・道路の避け方と候補の数を決め、保存した地点・条件を呼び出します。"
     },
@@ -415,10 +408,7 @@
     "createRoute": {
       "name": "ルートを作る",
       "nameDirty": "{name}（{dirty}）",
-      "usage": "いまの条件でルートの候補を作ります。候補は板に並び、地図に線が出ます。",
-      "blocked": {
-        "noDestination": "目的地を決めると押せます"
-      }
+      "usage": "いまの条件でルートの候補を作ります。候補は板に並び、地図に線が出ます。"
     }
   },
   "ride": {

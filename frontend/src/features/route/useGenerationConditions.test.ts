@@ -41,16 +41,17 @@ beforeEach(() => {
 });
 
 describe("周回と距離の目標", () => {
+  // 距離の目標は、選んだ値（周回の間も覚えておく値）を見る。
   it.each([
-    { label: "周回", read: "loop", set: "setLoop" },
-    { label: "距離の目標", read: "distanceTargeted", set: "setDistanceTargeted" },
-  ] as const)("$labelは既定で入っていて、外したことは開き直しても残る", ({ read, set }) => {
+    { label: "周回", initial: true, read: "loop", set: "setLoop" },
+    { label: "距離の目標", initial: false, read: "distanceTargeted", set: "setDistanceTargeted" },
+  ] as const)("$labelは既定で $initial で、変えたことは開き直しても残る", ({ initial, read, set }) => {
     const first = renderConditions();
-    expect(first.result.current[read]).toBe(true);
+    expect(first.result.current.snapshot[read]).toBe(initial);
 
-    act(() => first.result.current[set](false));
+    act(() => first.result.current[set](!initial));
 
-    expect(reopen(first).result.current[read]).toBe(false);
+    expect(reopen(first).result.current.snapshot[read]).toBe(!initial);
   });
 });
 

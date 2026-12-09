@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type RefObject, useImperativeHandle, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
 import { RowButton, rowClass } from "@/components/ui/Row/Row";
@@ -69,12 +69,9 @@ export interface PointListProps {
   isMobile: boolean;
   /** 地図をタップすると選んでいる地点を置けるか（置けない間は、置き方の文と小窓の「地図で置く」から地図を外す）。 */
   placing: boolean;
-  /** 一覧の外の操作から、地点を選んでその探す小窓を開くための口（閉じたら`opener`へフォーカスを戻す）。 */
-  openSearchRef?: RefObject<OpenPointSearch | null>;
+  /** 終点の行（目的地か、周回の「出発地へ戻る」）の名前の右に置く操作。 */
+  endAside?: ReactNode;
 }
-
-/** 地点を選び、その探す小窓を開く。 */
-export type OpenPointSearch = (target: PointTarget, opener: HTMLElement | null) => void;
 
 /**
  * 地点の縦の一覧: 見出し「地点」の右に「＋ 経由地」を置き、その下に出発地 → 経由地 → 終点（目的地なら目的地、周回なら押せない
@@ -100,7 +97,7 @@ export default function PointList({
   savedPlaces,
   isMobile,
   placing,
-  openSearchRef,
+  endAside,
 }: PointListProps) {
   const t = useTranslations();
   const { loop, waypoints, removeWaypoint, reorderPoints, destination, clearDestination, foundAt } = conditions;
@@ -190,7 +187,6 @@ export default function PointList({
     conditions.selectPoint(target);
     setOpened(kind);
   };
-  useImperativeHandle(openSearchRef, () => (target, opener) => openSearch("search", target, opener));
 
   // 行の共通の操作（名前のボタン・地図で置く・☆）に渡すもの。
   const rowOf = (target: PointTarget) => ({
@@ -273,7 +269,7 @@ export default function PointList({
               title={title}
               name={name}
               placeholder={isOrigin ? t("route.pointList.originPlaceholder", { howToPlace: howToPlace.short }) : ""}
-              note={isOrigin && loop && isMobile ? t("route.pointList.goalSameAsOrigin") : undefined}
+              aside={target.role === "destination" ? endAside : undefined}
               usage={t("route.pointList.rowUsage", { title, howToPlace: howToPlace.sentence })}
               ref={isOrigin ? originRowRef : undefined}
               tabIndex={asked ? -1 : undefined}
@@ -281,6 +277,8 @@ export default function PointList({
               data-asked={asked}
               className={cn(
                 isMobile && rowClass,
+                // 経由地はスマホの小の段では出さない（出発地と終点だけを見せ、足すのも中の段）。
+                target.role === "waypoint" && "group-data-[level=small]/sheet:hidden",
                 asked && line.attention,
                 drag.dragging === index
                   ? `z-10 ${surface.base} ${elevation.float}`
@@ -337,9 +335,8 @@ export default function PointList({
           if (index === waypoints.length && newRow) rows.push(newRow);
           return rows;
         })}
-        {/* スマホは終点の行を持たず、出発の行の補足で言う。 */}
-        {loop && !isMobile && (
-          <li className="relative flex min-h-11 items-center gap-1.5 pl-1.5">
+        {loop && (
+          <li className={cn("relative flex min-h-11 flex-wrap items-center gap-1.5 pl-1.5", isMobile && rowClass)}>
             <span
               className={cn(
                 "relative inline-flex size-5.5 flex-none items-center justify-center",
@@ -351,13 +348,20 @@ export default function PointList({
               <LoopRouteIcon size={16} />
             </span>
             <span className={cn(textVariants({ variant: "note" }), "w-12 flex-none")}>{t("route.pointList.end")}</span>
-            <span className={cn(textVariants({ variant: "body" }), tone.muted)}>
+            <span className={cn(textVariants({ variant: "body" }), tone.muted, "min-w-0 flex-auto truncate")}>
               {t("route.pointList.backToOrigin")}
             </span>
+            {endAside}
           </li>
         )}
       </ol>
-      {isMobile && <RowButton {...addWaypoint} label={t("route.pointList.addWaypoint")} />}
+      {isMobile && (
+        <RowButton
+          {...addWaypoint}
+          label={t("route.pointList.addWaypoint")}
+          className="group-data-[level=small]/sheet:hidden"
+        />
+      )}
       {searching && <PointPopoverAnchor listRef={listRef} aboveKeyboard={aboveKeyboard} />}
       {searching && (
         <PointSearch

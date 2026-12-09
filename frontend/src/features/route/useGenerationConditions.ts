@@ -180,11 +180,11 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
     [found],
   );
 
-  // 目的地へ向かうとき、距離の目標を決めるか。外すと距離を送らず、置いた地点へ良い道で向かう。周回の間は覚えておくだけで使わない。
+  // 目的地へ向かうとき、距離の目標を決めるか。外すと距離を送らず、置いた地点へ良い道で向かう。周回の間は覚えておくだけで使わない。はじめは決めない。
   const [chosenDistanceTargeted, setDistanceTargeted] = useStoredState(
     DISTANCE_TARGETED_STORAGE_KEY,
     t("route.generation.stored.distanceTargeted"),
-    true,
+    false,
   );
 
   // 距離の入力（文字列のまま）。表示中の候補を作った条件と比べて「生成条件が変更されています」を出すため、入力の形で持つ。

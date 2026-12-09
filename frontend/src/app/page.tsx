@@ -195,7 +195,6 @@ function HomeMap({ open }: { open: boolean }) {
           isMobile
             ? {
                 createRoute: <CreateRouteButton generation={route.generation} />,
-                running: route.generation.running,
                 onOpenDetails: () => setSettingsTab("weights"),
               }
             : undefined

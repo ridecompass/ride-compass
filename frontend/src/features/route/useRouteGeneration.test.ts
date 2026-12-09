@@ -50,6 +50,7 @@ describe("送る要求", () => {
     const rendered = renderGeneration();
     const { conditions } = rendered.result.current;
     act(() => conditions.setDistanceInput("42"));
+    act(() => conditions.setDistanceTargeted(true));
     act(() => rendered.result.current.conditions.setMaxRoutesInput("3"));
     placeDestination(rendered, A);
     act(() => rendered.result.current.conditions.selectPoint({ role: "waypoint", index: null }));

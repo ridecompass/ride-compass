@@ -3,7 +3,7 @@
  *
  * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件を変える」「‹ 候補へ戻る」で顔が移ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
- * 目的地へは上の探す欄から小窓を開け、決まるまで「ルートを作る」を押せず理由を添えること・
+ * 距離は終点の行のチップから選ぶこと・目的地が決まるまで「ルートを作る」を押せないこと・
  * 中の段の間は地図の左下の俯瞰図を出さないこと。板を閉じると候補の板は「このルートで走る」だけになり、閉じている間に候補が出たら
  * 小の段で開き、最後の段を開き直しても覚えていること（閉じた条件の板の見え方は CSS で決まるので、画面の撮影で見る）。
  *
@@ -94,6 +94,7 @@ describe("スマホの板", () => {
     await clearAll(user, outcomeBoard());
     expect(within(settingsBoard()).queryByRole("button", { name: "‹ 候補へ戻る" })).toBeNull();
 
+    await user.click(within(settingsBoard()).getByRole("button", { name: /^1周 [0-9]+km$/ }));
     act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());
     await user.keyboard("{ArrowRight}");
     jobs.respond([], LOOP_CONDITIONS, "起点の近くに道路データがありません");
@@ -104,52 +105,48 @@ describe("スマホの板", () => {
     expect(settingsBoard()).toBeInTheDocument();
   });
 
-  it("周回は長さを決めるかの印を出さず、目的地へ切り替えると「全体の長さを決める」の印を出す。目的地が決まるまで「ルートを作る」を押せず理由を添え、地図を押すと目的地が置かれ、探す欄から目的地の小窓を開ける", async () => {
+  it("距離は終点の行のチップで目盛りを開いて選ぶ。周回は「指定なし」を出さず、目的地は「指定なし」から始め、目盛りを動かすと距離を決め、「指定なし」で外す。目的地が決まるまで「ルートを作る」を押せず、地図を押すと目的地が置かれる", async () => {
     useMobileLayout();
     const { user } = renderHome();
-    const createRoute = () =>
-      within(settingsBoard()).getByRole("button", { name: translate("route.createRoute.name") });
-    const lengthCheck = (length: "route.routeForm.loopLength" | "route.routeForm.routeLength") =>
-      within(settingsBoard()).queryByRole("checkbox", {
-        name: translate("route.routeForm.targetLength", { length: translate(length) }),
-      });
-    expect(createRoute()).toBeEnabled();
-    expect(lengthCheck("route.routeForm.loopLength")).toBeNull();
+    const board = () => within(settingsBoard());
+    const createRoute = () => board().getByRole("button", { name: translate("route.createRoute.name") });
+    const noDistance = () => board().queryByRole("button", { name: translate("route.routeForm.noDistance") });
+    const chip = (lead: string) => board().getByRole("button", { name: new RegExp(`^${lead} `) });
+    const loopLength = translate("route.routeForm.loopLength");
+    const routeLength = translate("route.routeForm.routeLength");
 
-    await user.click(within(settingsBoard()).getByRole("radio", { name: "目的地" }));
-    expect(lengthCheck("route.routeForm.routeLength")).toBeInTheDocument();
+    await user.click(chip("1周"));
+    expect(board().getByRole("slider", { name: loopLength })).toBeInTheDocument();
+    expect(noDistance()).toBeNull();
+    expect(createRoute()).toBeEnabled();
+
+    await user.click(board().getByRole("radio", { name: "目的地" }));
     expect(createRoute()).toBeDisabled();
-    expect(createRoute()).toHaveAttribute("aria-describedby");
-    // 目的地へ切り替えたら、案内のとおり地図を押すと目的地が置かれる（出発地は動かない）。
+    expect(chip("距離")).toHaveAccessibleName(`距離 ${translate("route.routeForm.noDistance")}`);
+    await user.click(chip("距離"));
+    act(() => board().getByRole("slider", { name: routeLength }).focus());
+    await user.keyboard("{ArrowRight}");
+    expect(chip("距離")).toHaveAccessibleName(/^距離 [0-9]+km$/);
+    await user.click(noDistance()!);
+    expect(chip("距離")).toHaveAccessibleName(`距離 ${translate("route.routeForm.noDistance")}`);
+
     clickMap(ELSEWHERE);
     expect(createRoute()).toBeEnabled();
-    expect(createRoute()).not.toHaveAttribute("aria-describedby");
-    expect(within(settingsBoard()).getByRole("tabpanel", { name: "基本" })).toBeInTheDocument();
-
-    await user.click(
-      within(settingsBoard()).getByRole("button", {
-        name: new RegExp(`^${translate("route.routeForm.destinationChange", { name: "" })}`),
-      }),
-    );
-    expect(screen.getByRole("searchbox", { name: translate("route.search.input", { title: "目的地" }) })).toHaveFocus();
   });
 
-  it("ルートを作っている間は出発の札に代えて「やめる」を出し、押すと作るのをやめて backend へも伝え、作る前の条件の板に戻る", async () => {
+  it("ルートを作っている間は「やめる」を出し、押すと作るのをやめて backend へも伝え、作る前の条件の板に戻る", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const cancel = { name: translate("route.generation.cancel") };
     jobs.keepRunning();
 
-    const departure = { name: translate("route.routeForm.departure", { name: "現在地" }) };
     await generate(user);
-    expect(within(settingsBoard()).queryByRole("button", departure)).not.toBeInTheDocument();
     await user.click(within(settingsBoard()).getByRole("button", cancel));
 
     await waitFor(() => expect(jobs.cancelled).toHaveLength(1));
     expect(within(settingsBoard()).queryByRole("button", cancel)).not.toBeInTheDocument();
     expect(within(settingsBoard()).getByRole("button", { name: translate("route.createRoute.name") })).toBeEnabled();
     expect(screen.queryByRole("region", { name: "ルート結果" })).not.toBeInTheDocument();
-    expect(within(settingsBoard()).getByRole("button", departure)).toBeInTheDocument();
   });
 
   it("スマホで板を中の段へ広げている間は、地図の左下の俯瞰図を出さず、小へ戻すと出す", async () => {
