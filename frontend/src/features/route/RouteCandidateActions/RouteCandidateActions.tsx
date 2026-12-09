@@ -21,7 +21,7 @@ interface RouteCandidateActionsProps {
   children?: ReactNode;
 }
 
-/** 選んでいる候補で走る。主役の操作なので、選んだ候補のカードに出す。 */
+/** 選んでいる候補で走る。主役の操作なので、選んだ候補の1行に出す。 */
 export function RideRouteButton({ route, onRide }: { route: RouteCandidate; onRide: (routeId: string) => void }) {
   const t = useTranslations("route.candidate");
   return (

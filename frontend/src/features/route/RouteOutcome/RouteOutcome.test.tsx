@@ -100,12 +100,9 @@ describe("候補の上の知らせ", () => {
 });
 
 describe("候補の一覧", () => {
-  it("最速の印の無い生成は最速を分けず、名前・所要時間・距離・難所の負担だけで並べ、区切りの線も群の印も出さない", () => {
+  it("最速の印の無い生成は最速を分けず、名前と所要時間だけで並べ、区切りの線も群の印も出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
-    expect(listTexts()).toEqual([
-      `${nameOf(1)} 30分 10.0km ${burden("+5分")}`,
-      `${nameOf(2)} 42分 20.0km ${burden("+0分")}`,
-    ]);
+    expect(listTexts()).toEqual([`${nameOf(1)} 30分`, `${nameOf(2)} 42分`]);
     expect(within(screen.getByRole("list", { name: LIST })).queryByRole("img")).not.toBeInTheDocument();
   });
 
@@ -117,11 +114,11 @@ describe("候補の一覧", () => {
     };
     renderOutcome({ results: resultsOf({ generated: [SLOW, { ...FAST, is_fastest: true }], edits: [edit] }) });
     expect(listTexts()).toEqual([
-      `${translate("route.tabLabel.fastest")} 30分 10.0km ${burden("+5分")}`,
+      `${translate("route.tabLabel.fastest")} 30分`,
       "―",
-      `${nameOf(1)} 42分 20.0km ${burden("+0分")}`,
+      `${nameOf(1)} 42分`,
       "―",
-      `${translate("route.tabLabel.spliced", { number: "1" })} 27分 12.0km ${burden("+0分")}`,
+      `${translate("route.tabLabel.spliced", { number: "1" })} 27分`,
     ]);
     const [fastest, , spliced] = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));
     for (const [card, group] of [
@@ -137,7 +134,7 @@ describe("候補の一覧", () => {
     ["slow", 2],
     [null, 1],
   ])(
-    "選んだ候補（%s。無ければ先頭）のカードが押された形になり、そのカードにだけ走るを出し、押すとその候補で走る",
+    "選んだ候補（%s。無ければ先頭）のカードが押された形になり、一覧の下にその候補の距離・難所の負担と走るを出し、押すとその候補で走る",
     async (selectedRouteId, number) => {
       const onRide = vi.fn();
       renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId }), onRide });
@@ -146,6 +143,9 @@ describe("候補の一覧", () => {
         "aria-pressed",
         "true",
       );
+      const [distance, amount] = number === 2 ? ["20.0km", "+0分"] : ["10.0km", "+5分"];
+      expect(screen.getByText(distance)).toBeInTheDocument();
+      expect(screen.getByText(burden(amount))).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: ride }));
       expect(onRide).toHaveBeenCalledWith(number === 2 ? "slow" : "fast");
     },
@@ -164,7 +164,7 @@ describe("候補の一覧", () => {
     expect(bandOf(2)).toHaveStyle({ backgroundColor: NO_DATA_LEGEND_BAND.color });
   });
 
-  it("走る受け口が無ければ（走っている間）、選んだカードにも走るを出さない", () => {
+  it("走る受け口が無ければ（走っている間）、選んだ候補にも走るを出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
     expect(screen.queryByRole("button", { name: translate("route.candidate.ride") })).not.toBeInTheDocument();
   });

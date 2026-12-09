@@ -1,13 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
 
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
-import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
+import { textVariants, tone, typeRole } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
@@ -156,8 +156,8 @@ export default function RouteOutcome({
     );
   }
 
-  // 候補のカードの1段で、カードを押すと候補を選ぶ。中身は上から、候補の一覧（所要と難所はカードが出す）・選んだ候補の
-  // 推定の注意・道のりのグラフ・元との違いの順で、狭い高さでも候補の切り替えと所要・難所が先に見える。
+  // 候補のカードの1段で、カードを押すと候補を選ぶ。中身は上から、候補の一覧（カードは名前と所要時間）・選んだ候補の1行（距離・
+  // 難所の負担・走る）・推定の注意・道のりのグラフ・元との違いの順で、狭い高さでも候補の切り替えと選んだ候補の数が先に見える。
   // 道のりのグラフの横軸の右端。候補どうしで同じ物差しにし、面積（負荷）を見比べられるようにする。
   const longestDistanceKm = Math.max(0, ...routes.map((route) => route.distance_km));
   const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
@@ -197,30 +197,22 @@ export default function RouteOutcome({
                     if (route.id !== selectedRouteId) results.selectRoute(route.id);
                     results.focusRoute();
                   }}
-                  // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
-                  action={selected && onRide && <RideRouteButton route={route} onRide={onRide} />}
                   bandColor={penaltyColor(route)}
                 >
-                  <span className={cn(typeRole.caption, tone.accent, "inline-flex items-center gap-0.5")}>
-                    {mark && (
-                      <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
-                        <mark.Icon />
-                      </span>
-                    )}
-                    {name}
-                  </span>{" "}
-                  <span className="flex items-baseline justify-between gap-1">
-                    <span className={typeRole.heading}>
+                  <span className="flex items-baseline justify-center gap-1.5 whitespace-nowrap">
+                    <span className={cn(typeRole.caption, tone.accent, "inline-flex items-center gap-0.5")}>
+                      {mark && (
+                        <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
+                          <mark.Icon />
+                        </span>
+                      )}
+                      {name}
+                    </span>{" "}
+                    <span>
                       {route.estimated_duration_seconds === null
                         ? "—"
                         : formatDurationShort(route.estimated_duration_seconds)}
-                    </span>{" "}
-                    <span className={cn(typeRole.caption, weight.normal, tone.muted)}>
-                      {route.distance_km.toFixed(1)}km
                     </span>
-                  </span>{" "}
-                  <span className={cn(typeRole.caption, weight.normal, tone.muted)}>
-                    {t("outcome.burden", { amount: formatPenalty(route.penalty.total_seconds) })}
                   </span>
                 </ChoiceCard>
               </Fragment>
@@ -228,13 +220,25 @@ export default function RouteOutcome({
           })}
         </ChoiceCards>
         {selectedRoute && (
+          // 選んだ候補の1行。走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
+          <div className="flex min-h-11 items-center gap-3 tabular-nums">
+            <span className={typeRole.body}>{selectedRoute.distance_km.toFixed(1)}km</span>
+            <span className={cn(typeRole.caption, tone.muted)}>
+              {t("outcome.burden", { amount: formatPenalty(selectedRoute.penalty.total_seconds) })}
+            </span>
+            {onRide && (
+              <span className="ml-auto flex">
+                <RideRouteButton route={selectedRoute} onRide={onRide} />
+              </span>
+            )}
+          </div>
+        )}
+        {selectedRoute && (
           <div
             // 候補を選び直したら、中身を新しく組む（前の候補のグラフの状態を持ち越さない）。
             key={selectedRoute.id}
-            // 結果の中の道のりのグラフ（図の名前の帯の下に描く高さ）は、板を低く保つため走行中の地図の下の図より低くする。
-            // スマホの地図の下の板の小の段では、候補のカードまでを出し、選んだ候補の中身は中の段で出す。
+            // スマホの地図の下の板の小の段では、候補のカードと選んだ候補の1行までを出し、選んだ候補の中身は中の段で出す。
             className="flex flex-col gap-2 group-data-[level=small]/sheet:hidden"
-            style={{ "--profile-chart-height": "4.25rem" } as CSSProperties}
           >
             <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
             {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。選んでいる間は、その地点の

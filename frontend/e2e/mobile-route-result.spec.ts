@@ -107,8 +107,8 @@ test("モバイル: 道のりのグラフの切り替えは、結果では図の
   expect(rideGraph.y + rideGraph.height).toBeLessThanOrEqual(MOBILE_VIEWPORT.height);
 });
 
-// 「ルート結果」の板。グラフは板の幅いっぱいに描く（パターン4 観点1）。「このルートで走る」は選んだカードの中、数字の下に収まる。
-test("モバイル: 「ルート結果」の板のグラフは板の幅いっぱいに描き、走るボタンは選んだカードの中に収まる", async ({
+// 「ルート結果」の板。グラフは板の幅いっぱいに描く（パターン4 観点1）。「このルートで走る」はカードの列の下、選んだ候補の1行の右端に、板からはみ出さずに出る。
+test("モバイル: 「ルート結果」の板のグラフは板の幅いっぱいに描き、走るボタンはカードの列の下の行で板に収まる", async ({
   page,
 }) => {
   await openMobileApp(page);
@@ -121,8 +121,8 @@ test("モバイル: 「ルート結果」の板のグラフは板の幅いっぱ
   const selected = (await sheet.getByRole("button", { pressed: true }).boundingBox())!;
   const ride = (await sheet.getByRole("button", { name: /このルートで走る/ }).boundingBox())!;
   expect(ride.y).toBeGreaterThanOrEqual(selected.y + selected.height);
-  expect(ride.x).toBeGreaterThanOrEqual(selected.x);
-  expect(ride.x + ride.width).toBeLessThanOrEqual(selected.x + selected.width);
+  expect(ride.x + ride.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
+  expect(ride.y + ride.height).toBeLessThanOrEqual(graphBox.y);
 });
 
 // グラフの上から縦になぞると板の本文が動き、横になぞると地点を選ぶ（観点2）。板は中身の高さで画面の6割まで伸び、試しの中身は

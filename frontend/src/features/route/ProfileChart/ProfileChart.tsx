@@ -47,8 +47,7 @@ interface ProfileChartProps {
 
 /** 道のりに沿った図の枠。横が距離で、選んだ区間の帯・走行中の現在地・動かした地点の線を中身の上に引き、下に距離の目盛りを
  * 出す。1本の指（マウス）で横になぞるか押して離すと、その距離の地点を選ぶ（選ばない操作は
- * `features/route/ProfileChart/useProfileGesture.ts: useProfileGesture`が決める）。高さは置き場が CSS の変数
- * `--profile-chart-height` で決める（無ければ走行中の地図の下に出す図の高さ）。 */
+ * `features/route/ProfileChart/useProfileGesture.ts: useProfileGesture`が決める）。高さはどの置き場でも同じ。 */
 export default function ProfileChart({
   scale,
   label,
@@ -121,7 +120,7 @@ export default function ProfileChart({
             // 押せる図は縦のなぞりだけをブラウザ（板・パネルのスクロール）へ渡し、横の動きは地点を選ぶ操作に使う。見るだけの図は
             // どの動きもブラウザへ渡さない。
             className={cn(
-              "block h-[var(--profile-chart-height,7rem)] w-full touch-none data-[pickable=true]:touch-pan-y data-[pickable=true]:cursor-crosshair",
+              "block h-28 w-full touch-none data-[pickable=true]:touch-pan-y data-[pickable=true]:cursor-crosshair",
               shape.box,
             )}
             data-pickable={onSelect !== undefined}
