@@ -159,8 +159,8 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 - **ボタンの文字は短い動詞**: 「保存」「走る」のように言い切り、折り返さず、「…」で切らない。入らない幅では、文字を
   縮めずに置き場（行・段・「その他」の奥）を変える。
 - **下のタブは画面の行き来にだけ使う**: 手順の段（設定する・作る・選ぶ）や、今の画面に効く操作には使わない。
-- **地図の上の板**: 上につまみを付け（引いて高さを変え、押すと段を送る）、止まる高さは小と中の2段にする。
-  下へ払うと小へ戻る。段の高さは出した中身に合わせ（決め打ちの高さにすると、中身が短いと下が空く）、中の段は画面の高さの
+- **地図の上の板**: 上につまみを付け（引いて高さを変え、押すと段を送る）、止まる高さは閉じる・小・中の3段にする。
+  閉じても見出しの行と主役の1行は残し、地図だけにしても開き直す口と主役の操作を失わない。払うと1段ずつ上下する。段の高さは出した中身に合わせ（決め打ちの高さにすると、中身が短いと下が空く）、中の段は画面の高さの
   6割を上限にして、越える中身は板の中で送る。小の段も上限（画面の4割と17.5remの大きい方）を持ち、小で隠す中身を持たない顔でも小は中より低く止まる（`components/BottomSheet/BottomSheet.tsx: SMALL_MAX_HEIGHT`）。込み入った設定は板に詰めず、専用の画面に出す。地図に重ねる板は同時に1つ。
 - **文字の大きさ**: 本文は15px、補足（単位・注記）は12px以上、入力欄は16px（iOS Safari が入れるときに拡大しない大きさ）。
   アプリ全体で1つの段（「3. Design Token」）から選び、スマホの幅で詰めない。画面（`components/ui`の外）は段の名前（`text-xs`等）か
@@ -190,7 +190,7 @@ Material Design 3 のページは画面を描くのにスクリプトが要り�
 | アイコンだけのボタンを限る・長押しに頼らない | Apple [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)（タブにも文字の名前を付ける）／Material 3 [Buttons](https://m3.material.io/components/buttons)・[Icon buttons](https://m3.material.io/components/icon-buttons) |
 | 目立つボタンは1つ・差は見た目の強さ・消す操作を青にしない | Apple [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)（目立つ形は最もありそうな操作に使い、数を少なく保つ。選ばせたいものは大きさでなく形で示す。消す操作に主の役割を与えない）／Material 3 [Buttons](https://m3.material.io/components/buttons) |
 | 下のタブは画面の行き来だけ | Apple [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)（操作を置かず、行き来に使う）／Material 3 [Navigation bar](https://m3.material.io/components/navigation-bar)（行き先は3〜5。[実装の文書](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomNavigation.md)） |
-| 板のつまみ・2段・払って戻る・板は1つ | Apple [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)（高さを変えられる板にはつまみを付ける。止まる高さは中と大。中の段で段を踏んで見せる）／Material 3 [Bottom sheets](https://m3.material.io/components/bottom-sheets)（つまみは押せる範囲48dpを取る。[実装の文書](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomSheet.md)）／Apple [Maps](https://developer.apple.com/design/human-interface-guidelines/maps) |
+| 板のつまみ・3段・払って上下する・板は1つ | Apple [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)（高さを変えられる板にはつまみを付ける。止まる高さは中と大。中の段で段を踏んで見せる）／Material 3 [Bottom sheets](https://m3.material.io/components/bottom-sheets)（つまみは押せる範囲48dpを取る。[実装の文書](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomSheet.md)）／Apple [Maps](https://developer.apple.com/design/human-interface-guidelines/maps) |
 | 文字の大きさ | 本アプリの値。Apple [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（iOS の本文の既定は17pt、最小は11pt）の間で、板に一覧が収まる大きさにした |
 | コントラスト・色だけで伝えない | WCAG 2.2 [1.4.3](https://www.w3.org/TR/WCAG22/#contrast-minimum)（文字4.5:1、大きな文字は3:1。大きな文字は18pt以上か太字の14pt以上）・[1.4.11](https://www.w3.org/TR/WCAG22/#non-text-contrast)（部品と図の要る部分は3:1）・[1.4.1](https://www.w3.org/TR/WCAG22/#use-of-color)／Apple [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（4.5:1。ライトとダークの両方）・[Maps](https://developer.apple.com/design/human-interface-guidelines/maps)（地図の上の部品と地図の色の差） |
 | 読み上げの名前に見えている文字 | WCAG 2.2 [2.5.3](https://www.w3.org/TR/WCAG22/#label-in-name) |

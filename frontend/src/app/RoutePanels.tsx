@@ -36,7 +36,7 @@ interface RoutePanelsProps {
 }
 
 /** 「ルート結果」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出す。 */
-function outcomeParts({ route, profileLayers, onRide }: RoutePanelsProps) {
+function outcomeParts({ route, profileLayers, onRide, panels, isMobile }: RoutePanelsProps) {
   const { results, generation, splice } = route;
   return {
     body: (
@@ -46,6 +46,7 @@ function outcomeParts({ route, profileLayers, onRide }: RoutePanelsProps) {
         splice={splice}
         profileLayers={profileLayers}
         onRide={onRide}
+        closed={isMobile && panels.sheetLevel === "closed"}
       />
     ),
     actions: results.routes.length > 0 ? <RouteOutcomeHeaderActions planner={route} /> : null,

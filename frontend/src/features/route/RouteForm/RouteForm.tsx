@@ -320,7 +320,7 @@ function MobileGenerateTab({ conditions, points, createRoute, running, onOpenDet
   return (
     <div className="flex flex-col gap-4">
       <ToggleGroup
-        className="w-full"
+        className="w-full group-data-[level=closed]/sheet:hidden"
         value={loop ? "loop" : "destination"}
         onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
         aria-label={t("route.routeForm.shape")}
@@ -333,16 +333,13 @@ function MobileGenerateTab({ conditions, points, createRoute, running, onOpenDet
           {ROUTE_SHAPE_NAMES.destination}
         </ToggleGroupItem>
       </ToggleGroup>
-      {loop ? (
-        length
-      ) : (
-        <div className="flex flex-col gap-4">
-          {destinationSearch}
-          {length}
-        </div>
-      )}
-      {/* 地点の行と「詳しい条件」の行は中の段でだけ出す（板の高さは出した中身に合うので、小の段は形・長さ・出発・「ルートを作る」に収まる）。 */}
-      <div className="flex flex-col gap-4 group-data-[level=small]/sheet:hidden">
+      <div className="flex flex-col gap-4 group-data-[level=closed]/sheet:hidden">
+        {loop || destinationSearch}
+        {length}
+      </div>
+      {/* 地点の行と「詳しい条件」の行は中の段でだけ出す（板の高さは出した中身に合うので、小の段は形・長さ・出発・「ルートを作る」に収まる）。
+          閉じた段は「出発・ルートを作る」の行だけを残す。 */}
+      <div className="flex flex-col gap-4 group-data-[level=small]/sheet:hidden group-data-[level=closed]/sheet:hidden">
         <RowList>
           <PointList conditions={conditions} {...points} openSearchRef={openSearchRef} />
           <RowButton

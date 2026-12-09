@@ -46,6 +46,8 @@ interface RouteOutcomeProps {
   profileLayers: ProfileLayerSelection;
   /** 「このルートで走る」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
+  /** スマホの板を閉じているか。閉じている間は、選んだ候補の「このルートで走る」だけを出す。 */
+  closed?: boolean;
 }
 
 /**
@@ -53,7 +55,14 @@ interface RouteOutcomeProps {
  * 選んだ候補の中身・地図で押した区間の詳細、編集中は区間の乗り換えの編集面。候補1本への操作は見出しの行が持つ
  * （`features/route/RouteCandidateActions/RouteCandidateActions.tsx`）。
  */
-export default function RouteOutcome({ results, generation, splice, profileLayers, onRide }: RouteOutcomeProps) {
+export default function RouteOutcome({
+  results,
+  generation,
+  splice,
+  profileLayers,
+  onRide,
+  closed = false,
+}: RouteOutcomeProps) {
   const t = useTranslations("route");
   const costCatalog = useCostAxisCatalog();
   const { routes, selectedRouteId, selectedRouteSegment, reusedRouteId } = results;
@@ -126,6 +135,7 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
   const longestDistanceKm = Math.max(0, ...routes.map((route) => route.distance_km));
   const selectedValue = selectedRouteId ?? routes[0].id;
   const selectedRoute = routes.find((route) => route.id === selectedValue);
+  if (closed) return selectedRoute && onRide ? <RideRouteButton route={selectedRoute} onRide={onRide} /> : null;
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,

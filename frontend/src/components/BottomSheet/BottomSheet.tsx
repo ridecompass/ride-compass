@@ -5,8 +5,18 @@ import { Button } from "@/components/ui/Button/Button";
 import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
 
-/** 板の止まる段。小は見出しの行と中身の頭、中はその続きまでを見せる。段ごとに何を出すかは中身が決め、板の高さは出した中身に合う。 */
-export type SheetLevel = "small" | "medium";
+/** 板の止まる段。閉じるは見出しの行と主役の1行、小は中身の頭、中はその続きまでを見せる。段ごとに何を出すかは中身が決め、
+ * 板の高さは出した中身に合う。 */
+export type SheetLevel = "closed" | "small" | "medium";
+
+/** 低い順の段。払う・引くと、今の段から1つずつ上下する。 */
+const LEVELS: readonly SheetLevel[] = ["closed", "small", "medium"];
+
+/** `level`から`up`の向きへ1段動かした段（端では動かない）。 */
+function stepLevel(level: SheetLevel, up: boolean): SheetLevel {
+  const index = LEVELS.indexOf(level) + (up ? 1 : -1);
+  return LEVELS[Math.min(LEVELS.length - 1, Math.max(0, index))];
+}
 
 /** 板の高さの上限（画面の高さに対する割合）。中の段でも地図を4割残し、越える中身は板の中で送る。 */
 const MAX_HEIGHT_RATIO = 0.6;
@@ -25,20 +35,20 @@ interface BottomSheetProps {
   children: React.ReactNode;
 }
 
-/** つまんだ指が`clientY`にあるときの高さ（px）。小からは上へだけ（上限まで）、中からは下へだけ伸び縮みする。 */
+/** つまんだ指が`clientY`にあるときの高さ（px）。上限までの間で伸び縮みし、閉じるからは上へだけ、中からは下へだけ動く。 */
 function draggedHeightPx(level: SheetLevel, startHeightPx: number, startClientY: number, clientY: number): number {
-  const px = startHeightPx + startClientY - clientY;
-  return level === "small"
-    ? Math.min(window.innerHeight * MAX_HEIGHT_RATIO, Math.max(startHeightPx, px))
-    : Math.min(startHeightPx, Math.max(0, px));
+  const px = Math.min(window.innerHeight * MAX_HEIGHT_RATIO, Math.max(0, startHeightPx + startClientY - clientY));
+  if (level === "closed") return Math.max(startHeightPx, px);
+  return level === "medium" ? Math.min(startHeightPx, px) : px;
 }
 
 /** 地図の下の隅に置く物（俯瞰図・地図の帰属表示）を板の上へ上げるための、板が覆う高さ。板が出ている間だけ置く。 */
 const COVERED_HEIGHT_PROPERTY = "--mobile-sheet-height";
 
 /**
- * モバイルの地図の下に置く板。いつも出ていて閉じず、小と中の2段で止まる。暗幕を敷かず、板の外を押しても何も変えない
- * （出したまま地図を動かせる）。つまみは引いても押しても段が変わり、見出しの行を下へ払うと小へ、上へ払うと中へ移る。
+ * モバイルの地図の下に置く板。閉じる・小・中の3段で止まり、閉じても見出しの行と主役の1行は残す（地図だけにしても、開き直す口と
+ * 主役の操作を失わない）。暗幕を敷かず、板の外を押しても何も変えない（出したまま地図を動かせる）。つまみと見出しの行は、引くか払うと
+ * 1段ずつ上下し、つまみを押すと 閉じる→小→中→小 と送る。
  */
 export default function BottomSheet({ title, level, onLevelChange, header, children }: BottomSheetProps) {
   const titleId = useId();
@@ -92,7 +102,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
     const dy = e.clientY - drag.startClientY;
     if (Math.abs(dy) <= TAP_SLOP_PX) return;
     draggedRef.current = true;
-    onLevelChange(dy < 0 ? "medium" : "small");
+    onLevelChange(stepLevel(level, dy < 0));
   }
 
   // 端末がつまみの操作を取り上げた（OSのジェスチャー等）ら、つまむ前の段へ戻す。
@@ -123,7 +133,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
     const touch = e.changedTouches[0];
     const dy = touch.clientY - start.y;
     if (Math.abs(dy) <= SWIPE_THRESHOLD_PX || Math.abs(dy) <= Math.abs(touch.clientX - start.x)) return;
-    onLevelChange(dy > 0 ? "small" : "medium");
+    onLevelChange(stepLevel(level, dy < 0));
   }
 
   return (
@@ -143,7 +153,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
         {title}
       </h2>
       <Button
-        usage="引くか押すと、パネルの高さが小と中の間で変わります。下へ払うと小へ戻ります。"
+        usage="引くと、パネルが閉じる・小・中の間で1段ずつ変わります。押すと、閉じているときは小へ、小と中は入れ替わります。"
         variant="ghost"
         size="bare"
         className="w-full flex-shrink-0 cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-border-strong before:content-['']"

@@ -4,14 +4,15 @@
  * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件を変える」「‹ 候補へ戻る」で顔が移ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 目的地へは上の探す欄から小窓を開け、決まるまで「ルートを作る」を押せず理由を添えること・
- * 中の段の間は地図の左下の俯瞰図を出さないこと。
+ * 中の段の間は地図の左下の俯瞰図を出さないこと。板を閉じると候補の板は「このルートで走る」だけになり、閉じている間に候補が出たら
+ * 小の段で開き、最後の段を開き直しても覚えていること（閉じた条件の板の見え方は CSS で決まるので、画面の撮影で見る）。
  *
  * ここで見ないもの: つまみと見出しの行の払いで段が変わること → `components/BottomSheet/BottomSheet.test.tsx`。ルートを収めるときに板を避けることは実寸が要るので`e2e/mobile-route-result.spec.ts`が見る。走行中のスマホの板は
  * `app/page.rideControl.test.tsx`が見る。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { translate } from "@/i18n/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,6 +44,13 @@ beforeEach(() => {
 const settingsBoard = () => screen.getByRole("region", { name: "ルート設定" });
 const outcomeBoard = () => screen.getByRole("region", { name: "ルート結果" });
 const grip = () => screen.getByRole("button", { name: "パネルを広げる" });
+const boardLevel = (board: HTMLElement) => board.getAttribute("data-level");
+/** つまみを下へ引いて、板を1段下げる。 */
+function pullGripDown() {
+  fireEvent.pointerDown(grip(), { pointerId: 1, clientY: 500 });
+  fireEvent.pointerMove(grip(), { pointerId: 1, clientY: 700 });
+  fireEvent.pointerUp(grip(), { pointerId: 1, clientY: 700 });
+}
 
 describe("スマホの板", () => {
   it("スマホでは板1枚に、生成の前は条件、候補が出たら候補を出し、「条件を変える」「‹ 候補へ戻る」で移る。地図で地点を扱えるのは条件の顔の条件タブの間だけ。全消去で条件の顔へ戻り、候補を出せなかった理由は窓で出して条件の顔のまま。出発地が仮の地点のまま押すと、窓を出さずに出発地の行へ導く", async () => {
@@ -161,5 +169,27 @@ describe("スマホの板", () => {
     expect(screen.queryByRole("region", { name: "俯瞰図" })).toBeNull();
     await user.click(grip());
     expect(await screen.findByRole("region", { name: "俯瞰図" })).toBeInTheDocument();
+  });
+
+  it("板を閉じている間に候補が出たら小の段で開き、閉じると候補の板は選んだ候補の「このルートで走る」だけになる。最後の段は開き直しても覚えている", async () => {
+    useMobileLayout();
+    const { user, unmount } = renderHome();
+    pullGripDown();
+    expect(boardLevel(settingsBoard())).toBe("closed");
+
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await screen.findByRole("region", { name: "ルート結果" });
+    expect(boardLevel(outcomeBoard())).toBe("small");
+    expect(within(outcomeBoard()).getByRole("list", { name: "ルート結果" })).toBeInTheDocument();
+
+    pullGripDown();
+    expect(boardLevel(outcomeBoard())).toBe("closed");
+    expect(within(outcomeBoard()).queryByRole("list", { name: "ルート結果" })).toBeNull();
+    expect(within(outcomeBoard()).getByRole("button", { name: /このルートで走る/ })).toBeInTheDocument();
+
+    unmount();
+    renderHome();
+    expect(boardLevel(settingsBoard())).toBe("closed");
   });
 });
