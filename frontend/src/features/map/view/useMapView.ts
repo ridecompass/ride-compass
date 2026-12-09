@@ -6,6 +6,7 @@
  * 画面から受け取るのはルートの文脈・走行条件・利用者の値だけで、レンズやレイヤーの種類を知らない。画面の設定・費用の
  * 軸の一覧は共有の源泉から読む。
  */
+import { useTranslations } from "next-intl";
 import { useMemo, useState, type ComponentProps } from "react";
 
 import type LensControl from "@/features/map/LensControl/LensControl";
@@ -103,24 +104,25 @@ export function useMapView({
   roadTabShown,
 }: MapViewInputs): MapViewState {
   const config = useClientConfig();
+  const t = useTranslations("map");
   // 暗い地図は利用者がメニューで選ぶ（いつ暗くするかを自動では決めない）。
-  const [mapTheme, setMapTheme] = useStoredState<MapTheme>("ridecompass:map-theme", "地図の明暗", "light");
+  const [mapTheme, setMapTheme] = useStoredState<MapTheme>("ridecompass:map-theme", t("stored.theme"), "light");
   const mapCatalog = useMapCatalog(mapTheme);
   // 保存するのは触った層の真偽だけで、触っていない層は宣言の「最初に出すか」に従う（保存値を宣言の上に重ねる）。
   const [storedVisibility, setLayerVisibility] = useStoredState<MapLayerVisibility>(
     "ridecompass:layer-visibility",
-    "地図に出す情報",
+    t("overlay.listName"),
     NO_STORED_VALUES,
   );
   const layerVisibility = useMemo(() => ({ ...INITIAL_LAYER_VISIBILITY, ...storedVisibility }), [storedVisibility]);
   const [keepSurroundings, setKeepSurroundings] = useStoredState(
     "ridecompass:route-keep-surroundings",
-    "ルートの後も周りを出すか",
+    t("stored.keepSurroundings"),
     false,
   );
   const [storedHidden, setStoredHidden] = useStoredState<HiddenLegendKeys>(
     "ridecompass:hidden-legend-keys",
-    "凡例で隠した段",
+    t("stored.hiddenLegendKeys"),
     NO_STORED_VALUES,
   );
   // 保存値を最初に隠す行の上に重ねる（保存値に無い鍵は最初に隠す行のまま）。最初に隠す行は画面の設定が届いてから
@@ -169,7 +171,7 @@ export function useMapView({
     mapLayerStatus,
     thinRoadsOmitted: thinRoadsOmitted(mapDisplay.axisLayers.dedicated.dataSource),
   });
-  const [roadTabOnMap, setRoadTabOnMap] = useStoredState("ridecompass:road-tab-on-map", "道路タブを地図で見るか", true);
+  const [roadTabOnMap, setRoadTabOnMap] = useStoredState("ridecompass:road-tab-on-map", t("stored.roadTabOnMap"), true);
   // 道路タブを出していて「地図で見る」がONの間だけ、段を地図の道に塗る。段の値は出し入れで作り直さない。
   const roadAvoidanceShown = roadTabShown && roadTabOnMap;
   const avoidanceChoice = useMemo(

@@ -215,17 +215,17 @@ describe("スマホの板", () => {
     );
     useMobileLayout();
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(screen.getByRole("checkbox", { name: "風" }));
     await user.keyboard("{Escape}");
     act(() => mapOnScreen().moveTo({ west: 139.68, south: 35.69, east: 139.72, north: 35.71 }, 12));
-    await user.click(await screen.findByRole("button", { name: "俯瞰図を開く" }));
-    expect(screen.getByRole("region", { name: "俯瞰図" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: translate("map.overview.open") }));
+    expect(screen.getByRole("region", { name: translate("map.overview.name") })).toBeInTheDocument();
 
     await user.click(grip());
-    expect(screen.queryByRole("region", { name: "俯瞰図" })).toBeNull();
+    expect(screen.queryByRole("region", { name: translate("map.overview.name") })).toBeNull();
     await user.click(grip());
-    expect(await screen.findByRole("region", { name: "俯瞰図" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: translate("map.overview.name") })).toBeInTheDocument();
   });
 
   it("板を閉じている間に候補が出たら小の段で開き、閉じると候補の板は選んだ候補の「走行開始」だけになる。最後の段は開き直しても覚えている", async () => {

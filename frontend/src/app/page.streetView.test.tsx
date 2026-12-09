@@ -14,6 +14,7 @@ import { onBackend } from "@/testing/backendServer";
 import { LOOP_CONDITIONS, candidateCards, generate, renderHome, route, serveHome } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import { routeThrough } from "@/testing/routeFixtures";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -27,16 +28,16 @@ beforeEach(() => {
 const VIEW = { west: 139.69, south: 35.69, east: 139.71, north: 35.71 };
 
 describe("Street View の矢印", () => {
-  const aimButton = () => screen.getByRole("button", { name: "街並み（ストリートビューの地点と向きを決める）" });
-  const bar = () => screen.queryByRole("group", { name: "ストリートビューの地点と向き" });
-  const handle = () => screen.getByRole("slider", { name: "ストリートビューの向き" });
+  const aimButton = () => screen.getByRole("button", { name: translate("map.streetView.button") });
+  const bar = () => screen.queryByRole("group", { name: translate("map.streetView.bar") });
+  const handle = () => screen.getByRole("slider", { name: translate("map.streetView.heading") });
   const aimMark = () => {
     const marks = mapOnScreen()
       .markers()
       .filter((mark) => mark.element.querySelector('[role="slider"]') !== null);
     return marks.length === 0 ? null : marks[0];
   };
-  const openLink = () => within(bar()!).getByRole("link", { name: "ストリートビューを開く" });
+  const openLink = () => within(bar()!).getByRole("link", { name: translate("map.streetView.open") });
   /** 要素を描画面の上の位置`from`（px）でつまみ、`[x, y]`へ動かす。 */
   const drag = (element: Element, from: [number, number], [x, y]: [number, number]) => {
     fireEvent.pointerDown(element, { pointerId: 1, clientX: from[0], clientY: from[1] });
@@ -63,7 +64,7 @@ describe("Street View の矢印", () => {
     // つまみは点の真下へ回す。
     const [width, height] = [window.innerWidth, window.innerHeight];
     drag(
-      screen.getByLabelText("ストリートビューを開く地点"),
+      screen.getByLabelText(translate("map.streetView.point")),
       [width / 2 + 10, height / 2 + 10],
       [width * 0.75 + 10, height * 0.25 + 10],
     );
@@ -87,7 +88,7 @@ describe("Street View の矢印", () => {
         `S.browser_fallback_url=${encodeURIComponent(mapsUrl.replace("heading=180", "heading=195"))};end`,
     );
 
-    await user.click(within(bar()!).getByRole("button", { name: "やめる" }));
+    await user.click(within(bar()!).getByRole("button", { name: translate("common.cancel") }));
     expect(aimMark()).toBeNull();
     expect(bar()).toBeNull();
   });

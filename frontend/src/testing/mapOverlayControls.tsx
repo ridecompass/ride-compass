@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
+import { translate } from "@/i18n/config";
 import MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
 import type { OverlayLayerChip } from "@/features/map/MapOverlayControls/OverlayLayerRow";
 import {
@@ -15,7 +16,7 @@ import {
 } from "@/features/map/layers/mapLayers";
 
 const TestIcon = () => <svg />;
-export const LIST_NAME = "地図に出す情報";
+export const LIST_NAME = translate("map.overlay.listName");
 
 /** 群ごとの、源泉の並びのカテゴリ。 */
 export function categoriesOf(group: MapOverlayGroup): MapLayerCategory[] {

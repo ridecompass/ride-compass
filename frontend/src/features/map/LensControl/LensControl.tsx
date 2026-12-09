@@ -2,6 +2,7 @@
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { useTranslations } from "next-intl";
+import { translate } from "@/i18n/config";
 import { useState } from "react";
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import { LAYER_DATA_STATUS_LABELS, layerDataStatusNotice, type LayerDataStatus } from "@/features/map/layers/mapLayers";
@@ -51,9 +52,10 @@ export default function LensControl({
   catalogNotice,
   dataStatus: givenStatus,
 }: LensControlProps) {
-  const t = useTranslations("common");
+  const t = useTranslations("map.lens");
+  const tCommon = useTranslations("common");
   // 画面の名前。コードの「レンズ」は画面には出さない（利用者が見る名前はこれだけ）。
-  const lensScreenName = t("burdenPaint");
+  const lensScreenName = tCommon("burdenPaint");
   const [open, setOpen] = useState(false);
   const dataStatus = useShownDataStatus(givenStatus);
   const statusLabel = dataStatus ? LAYER_DATA_STATUS_LABELS[dataStatus] : undefined;
@@ -63,7 +65,7 @@ export default function LensControl({
   const selected = axisOptions.find((option) => option.id === lens);
   // ルートの後に選んでいなければ総合の名前を出す。ルートの前に選んでいなければ（道路を塗らない）、画面の名前の短い形を出す。
   const totalPill = unselected && hasDetail ? totalLabel : null;
-  const pillLabel = unselected ? (totalPill ?? t("burdenPaintShort")) : (selected?.label ?? lens);
+  const pillLabel = unselected ? (totalPill ?? tCommon("burdenPaintShort")) : (selected?.label ?? lens);
   const namesLensOnly = unselected && totalPill === null;
   const pillColor = selected?.color ?? LENS_NEUTRAL_COLOR;
   // 帯は色の段だけを並べ（受け皿の「データなし」等は除く）、数を添えない。色は今の重みで決まり、段の境目を道の事実の値で書くと
@@ -81,9 +83,13 @@ export default function LensControl({
               "text-body",
               "min-h-(--map-ctrl-button-size) max-w-full flex-row rounded-sm items-center gap-1 px-2.5 py-1 whitespace-nowrap",
             )}
-            aria-label={`${namesLensOnly ? lensScreenName : `${lensScreenName}: ${pillLabel}`}（タップで変更）`}
+            aria-label={
+              namesLensOnly
+                ? t("pill", { name: lensScreenName })
+                : t("pillWithLabel", { name: lensScreenName, label: pillLabel })
+            }
             title={statusLabel}
-            usage={`地図の道路[ルートを作った後はルートの線]を、選んだ要因の${LENS_QUANTITY_LABEL}で色分けします。\n・横の帯は左ほど小さく、右ほど大きい難所です。\n・道を押すと、その道の値が出ます。`}
+            usage={t("pillUsage", { quantity: LENS_QUANTITY_LABEL })}
           >
             {/* 道のりのグラフの「難所を色で見る」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
             <BurdenPaintIcon size={14} />
@@ -112,7 +118,7 @@ export default function LensControl({
               </span>
             )}
             <span aria-hidden="true" className={cn("text-caption", "text-muted")}>
-              ▾
+              {translate("map.marks.disclosure")}
             </span>
           </Button>
         </PopoverTrigger>
@@ -141,7 +147,7 @@ export default function LensControl({
             value={unselected ? "" : lens}
             onValueChange={(id) => onLensChange(id === "" ? UNSELECTED_LENS_ID : id)}
             aria-label={lensScreenName}
-            usage={`地図の道路[ルートを作った後はルートの線]を、押した要因の${LENS_QUANTITY_LABEL}で色分けします。選んでいる行をもう一度押すと外れます。`}
+            usage={t("listUsage", { quantity: LENS_QUANTITY_LABEL })}
           >
             {axisOptions.map((option) => (
               <LensRow key={option.id} option={option} />
@@ -153,10 +159,10 @@ export default function LensControl({
               size="sm"
               onClick={() => onLensChange(UNSELECTED_LENS_ID)}
               disabled={unselected}
-              usage={`選んでいる要因を外します。外すと、ルートを作る前は道路を色分けせず、作った後は${totalLabel ?? "1色"}で表示します。`}
+              usage={t("clearUsage", { total: totalLabel ?? t("oneColor") })}
             >
               <ClearLensIcon />
-              選択を外す
+              {t("clear")}
             </Button>
           </div>
         </PopoverContent>

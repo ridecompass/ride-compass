@@ -80,7 +80,7 @@ describe("区間の小窓", () => {
     expect(screen.getByRole("group", { name: "難所の内訳" })).toHaveTextContent(/^登坂\+2分$/);
 
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore);
-    await user.click(screen.getByRole("button", { name: "地図をここへ寄せる" }));
+    await user.click(screen.getByRole("button", { name: translate("map.popup.focus") }));
     await waitFor(() => expect(mapOnScreen().fits()).toHaveLength(fitsBefore + 1));
   });
 

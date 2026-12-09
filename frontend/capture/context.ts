@@ -109,7 +109,7 @@ export type CaptureScript = (context: CaptureContext) => Promise<void>;
 const STILL = { animations: "disabled" } as const;
 
 /** 「表示」のボタンと、押すと開く一覧の名前（`MapOverlayControls`）。 */
-const OVERLAY_LIST_NAME = "地図に出す情報";
+const OVERLAY_LIST_NAME = "地図に表示する情報";
 
 /** レンズの一覧の行の名前。選び損ねた直後にも呼ぶので、一覧が開いていても閉じていても読み、閉じて返す。 */
 async function lensLabels(page: Page): Promise<string[]> {

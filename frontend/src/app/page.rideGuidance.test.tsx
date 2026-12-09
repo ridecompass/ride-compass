@@ -28,6 +28,7 @@ import {
   serveHome,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -76,7 +77,7 @@ describe("走行モードの案内", () => {
     expect(card).not.toHaveTextContent("右折");
     const [placed] = marksAt(turnPoint);
     const mark = placed.element;
-    expect(mark).toHaveAccessibleName("曲がる所: 右折");
+    expect(mark).toHaveAccessibleName(translate("map.turnMark", { label: "右折" }));
     expect(arrowPaths(mark)).toEqual(arrowPaths(card));
     // 東へ進むルートなので、ルートの線は下から入って上へ抜け、北と南の道は左と右へ出る。
     const [route] = [...card.querySelectorAll("svg > path")].map(endsOf);

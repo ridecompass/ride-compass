@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { categoriesOf, chip, LIST_NAME, ROAD, rowNames, setup } from "@/testing/mapOverlayControls";
 import { MAP_OVERLAY_GROUP_INITIAL_ITEMS, MAP_OVERLAY_GROUP_ORDER } from "@/features/map/layers/mapLayers";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
+import { translate } from "@/i18n/config";
 
 const ROAD_LABEL = MAP_OVERLAY_GROUP_LABELS[ROAD];
 const INITIAL = MAP_OVERLAY_GROUP_INITIAL_ITEMS[ROAD];
@@ -65,15 +66,17 @@ describe("群", () => {
     const { list } = await setup(names.map((name, i) => chip(name, { on: i === INITIAL + 1 })));
 
     expect(rowNames(list)).toEqual([...names.slice(0, INITIAL), names[INITIAL + 1]]);
-    expect(chooser()).toHaveAccessibleName("＋ 項目（ほかに1件）");
+    expect(chooser()).toHaveAccessibleName(translate("map.overlay.chooseItemsWithHidden", { count: "1" }));
   });
 
   it("「＋ 項目」で外した項目は一覧に並べず（地図に出していればOFFにする）、次の訪問でも保ち、並べ直してもONにはしない", async () => {
     const first = await setup([chip("kept"), chip("dropped", { on: true })]);
 
     await first.user.click(chooser());
-    await first.user.click(screen.getByRole("button", { name: "droppedを一覧に並べる" }));
-    await first.user.click(screen.getByRole("button", { name: "完了" }));
+    await first.user.click(
+      screen.getByRole("button", { name: translate("map.itemChooser.listItem", { label: "dropped" }) }),
+    );
+    await first.user.click(screen.getByRole("button", { name: translate("map.itemChooser.done") }));
 
     expect(first.props.onToggle.mock.calls).toEqual([["dropped", false]]);
     first.unmount();
@@ -81,9 +84,13 @@ describe("群", () => {
     const second = await setup([chip("kept"), chip("dropped")]);
     expect(rowNames(second.list)).toEqual(["kept"]);
     await second.user.click(chooser());
-    expect(screen.getByRole("button", { name: "droppedを一覧に並べる" })).toHaveAttribute("aria-pressed", "false");
-    await second.user.click(screen.getByRole("button", { name: "droppedを一覧に並べる" }));
-    await second.user.click(screen.getByRole("button", { name: "完了" }));
+    expect(
+      screen.getByRole("button", { name: translate("map.itemChooser.listItem", { label: "dropped" }) }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await second.user.click(
+      screen.getByRole("button", { name: translate("map.itemChooser.listItem", { label: "dropped" }) }),
+    );
+    await second.user.click(screen.getByRole("button", { name: translate("map.itemChooser.done") }));
     expect(rowNames(second.list)).toEqual(["kept", "dropped"]);
     expect(second.props.onToggle).not.toHaveBeenCalled();
   });
