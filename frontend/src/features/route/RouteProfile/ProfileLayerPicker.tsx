@@ -28,7 +28,7 @@ export default function ProfileLayerPicker({ title, label, usage, count, guide, 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="float" className={cn("relative", "shadow-none")} aria-label={title} usage={usage}>
+        <Button variant="float" size="sm" className={cn("relative", "shadow-none")} aria-label={title} usage={usage}>
           <ChooseItemsIcon />
           {label}
           {count > 0 && (

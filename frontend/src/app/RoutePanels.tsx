@@ -6,7 +6,6 @@ import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure"
 import { Button } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
-import { cn } from "@/lib/cn";
 import type { MapTheme } from "@/lib/mapTheme";
 import GenerateRouteActions, { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
@@ -15,7 +14,6 @@ import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
-import { suggestedConditionName } from "@/features/route/savedConditions";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
 
 interface RoutePanelsProps {
@@ -129,7 +127,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
 
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルート結果」の顔で出し、顔の間は見出しの行の
- * 「条件変更」「‹ 候補へ戻る」で移る。走行中は、帯の「ルート」で出している間だけ出す。
+ * 「‹ 条件を変える」「‹ 候補へ戻る」で移る。走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
   const { panels, isMobile, route, settingsTab, onSettingsTabChange, settingsBody } = props;
@@ -163,17 +161,6 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   const outcome = outcomeParts(props);
-  // 並んでいる候補を作った条件の要約（周回か目的地か・距離・経由地）。「条件変更」に添え、何を変えるのかを見せる。
-  const used = route.generation.generatedInput;
-  const usedSummary =
-    used === null
-      ? null
-      : suggestedConditionName({
-          loop: used.destination === null,
-          distanceTargeted: used.distanceKm !== null,
-          distance: String(used.distanceKm),
-          waypoints: used.waypoints,
-        });
   return (
     <BottomSheet
       {...sheetProps}
@@ -187,8 +174,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               usage="ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。"
               onClick={() => panels.setMobileFace("routeSettings")}
             >
-              ‹ 条件変更
-              {usedSummary !== null && <span className={cn("text-caption", "text-muted")}>{usedSummary}</span>}
+              ‹ 条件を変える
             </Button>
           }
           end={outcome.actions}

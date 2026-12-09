@@ -1,7 +1,7 @@
 /**
  * `app/page.tsx`——トップページのスマホの地図の下の板。
  *
- * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件変更」「‹ 候補へ戻る」で顔が移ること・
+ * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「‹ 条件を変える」「‹ 候補へ戻る」で顔が移ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は「ルート生成」の右の距離のボタンから選ぶこと・目的地が決まるまで「ルート生成」を押せないこと・
  * 中の段の間は地図の左下の俯瞰図を出さないこと。板を閉じると候補の板は「走行開始」だけになり、閉じている間に候補が出たら
@@ -53,7 +53,7 @@ function pullGripDown() {
 }
 
 describe("スマホの板", () => {
-  it("スマホでは板1枚に、生成の前は条件、候補が出たら候補を出し、「条件変更」「‹ 候補へ戻る」で移る。地図で地点を扱えるのは条件の顔の条件タブの間だけ。全消去で条件の顔へ戻り、候補を出せなかった理由は窓で出して条件の顔のまま。出発地が仮の地点のまま押すと、窓を出さずに出発地の行へ導く", async () => {
+  it("スマホでは板1枚に、生成の前は条件、候補が出たら候補を出し、「‹ 条件を変える」「‹ 候補へ戻る」で移る。地図で地点を扱えるのは条件の顔の条件タブの間だけ。全消去で条件の顔へ戻り、候補を出せなかった理由は窓で出して条件の顔のまま。出発地が仮の地点のまま押すと、窓を出さずに出発地の行へ導く", async () => {
     installGeolocation(null);
     useMobileLayout();
     const { user } = renderHome();
@@ -92,7 +92,7 @@ describe("スマホの板", () => {
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
 
-    await user.click(within(outcomeBoard()).getByRole("button", { name: /条件変更/ }));
+    await user.click(within(outcomeBoard()).getByRole("button", { name: /条件を変える/ }));
     await user.click(within(settingsBoard()).getByRole("button", { name: "‹ 候補へ戻る" }));
     await clearAll(user, outcomeBoard());
     expect(within(settingsBoard()).queryByRole("button", { name: "‹ 候補へ戻る" })).toBeNull();
