@@ -203,12 +203,7 @@ export default function RouteOutcome({
                         </span>
                       )}
                       {name}
-                      {route.id === leastBurden && (
-                        <>
-                          {" "}
-                          <span className="text-accent-text">{t("outcome.leastBurden")}</span>
-                        </>
-                      )}
+                      {route.id === leastBurden && <> {t("outcome.leastBurden")}</>}
                     </span>{" "}
                     <span>
                       {route.estimated_duration_seconds === null
@@ -229,13 +224,7 @@ export default function RouteOutcome({
           // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
           <div className="flex min-h-11 items-center gap-3">
             {onOpenDetail && (
-              <Button
-                variant="text"
-                size="sm"
-                edge="start"
-                onClick={onOpenDetail}
-                usage={t("outcome.detailUsage")}
-              >
+              <Button variant="text" size="sm" edge="start" onClick={onOpenDetail} usage={t("outcome.detailUsage")}>
                 {t("difficulty.chart")}
                 <span aria-hidden="true">›</span>
               </Button>

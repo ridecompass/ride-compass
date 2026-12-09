@@ -137,6 +137,9 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
   );
 }
 
+/** 板の閉じた段で中身を隠す包み（開いた段では並びに関わらない）。 */
+const CLOSED_HIDDEN = "contents group-data-[level=closed]/sheet:hidden";
+
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルート結果」の顔で出し、顔の間は見出しの行の
  * 「条件を変える」「‹ 候補へ戻る」で移る。作り直したあとは、どちらの顔でも見出しの上に前の候補へ戻す1行を出す。
@@ -177,7 +180,8 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     return (
       <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
         <BottomSheet {...sheetProps} title="ルート設定" header={header}>
-          {settingsBody}
+          {/* 閉じた段は見出しの行だけにする（基本のタブは、形の切り替えと地点の行を自分で隠し、「ルート生成」を残す）。 */}
+          <div className={settingsTab === "generate" ? "contents" : CLOSED_HIDDEN}>{settingsBody}</div>
         </BottomSheet>
       </Tabs>
     );
@@ -214,7 +218,9 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
           />
         }
       >
-        <RouteOutcomeDetail results={results} profileLayers={props.profileLayers} />
+        <div className={CLOSED_HIDDEN}>
+          <RouteOutcomeDetail results={results} profileLayers={props.profileLayers} />
+        </div>
       </BottomSheet>
     );
   }
