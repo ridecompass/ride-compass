@@ -67,24 +67,12 @@ describe("RouteForm 地点の一覧", () => {
       end: false,
     },
     { label: "周回", loop: true, rows: [row("出発地", CURRENT), row("経由地1", MAP_PLACED)], end: true },
-    {
-      label: "スマホの周回",
-      loop: true,
-      isMobile: true,
-      rows: [row("出発地", CURRENT), row("経由地1", MAP_PLACED)],
-      end: false,
-      goal: true,
-    },
-  ])(
-    "出発地・経由地・終点を通る順に並べる（$label の終点は押せない「出発地へ戻る」か、出発の行の補足）",
-    ({ loop, isMobile = false, rows, end, goal = false }) => {
-      renderForm({ loop, isMobile, waypoints: waypointsOf(1), destination: DESTINATION });
+  ])("出発地・経由地・終点を通る順に並べる（$label の終点は押せない「出発地へ戻る」）", ({ loop, rows, end }) => {
+    renderForm({ loop, waypoints: waypointsOf(1), destination: DESTINATION });
 
-      expect(pointRows()).toEqual(rows);
-      expect(screen.queryByText(translate("route.pointList.backToOrigin")) !== null).toBe(end);
-      expect(screen.queryByText(translate("route.pointList.goalSameAsOrigin")) !== null).toBe(goal);
-    },
-  );
+    expect(pointRows()).toEqual(rows);
+    expect(screen.queryByText(translate("route.pointList.backToOrigin")) !== null).toBe(end);
+  });
 
   it("行を押すとその地点を選んで上げ、その地点を探す小窓を開く", async () => {
     const { selectPoint } = renderForm({ waypoints: waypointsOf(2) });

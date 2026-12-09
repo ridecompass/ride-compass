@@ -12,6 +12,7 @@ export const PANEL_NEUTRAL_ATTRIBUTE = "data-panel-neutral";
 
 const GENERATE_OPEN_STORAGE_KEY = "ridecompass:generate-open";
 const OUTCOME_OPEN_STORAGE_KEY = "ridecompass:outcome-open";
+const SHEET_LEVEL_STORAGE_KEY = "ridecompass:sheet-level";
 
 /** パネルの区分（モバイルは板の顔、デスクトップは左のパネルの区分）。 */
 export type Panel = "routeSettings" | "routeOutcome";
@@ -36,9 +37,9 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   // デスクトップで2つの区分を開いているとき、地図で効く区分（最後に触った区分。結果が届いたら「ルート結果」）。
   const [lastTouchedPanel, setLastTouchedPanel] = useState<Panel>("routeSettings");
-  // モバイルの板が見せている顔（条件か候補）と段。
+  // モバイルの板が見せている顔（条件か候補）と段。段は最後に使ったものを覚え、開き直したときもその段で出す。
   const [mobileFace, setMobileFace] = useState<Panel>("routeSettings");
-  const [sheetLevel, setSheetLevel] = useState<SheetLevel>("small");
+  const [sheetLevel, setSheetLevel] = useStoredState<SheetLevel>(SHEET_LEVEL_STORAGE_KEY, "パネルの高さ", "small");
   // 走行中に帯の「ルート」でパネルを出しているか。走り始めと止めたときに閉じる。
   const [ridePanelOpen, setRidePanelOpen] = useState(false);
   const [wasNavigating, setWasNavigating] = useState(navigating);
@@ -47,15 +48,26 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
     setRidePanelOpen(false);
   }
 
+  // モバイルの板を候補の顔で見せる。閉じていれば小へ開く（閉じた候補の板は走るボタンだけで、候補のカードが見えない）。
+  // 閉じた板を、顔を出すときに小の段まで開く（閉じた段は主役の1行しか出さない）。
+  const openClosedSheet = useCallback(
+    () => setSheetLevel((level) => (level === "closed" ? "small" : level)),
+    [setSheetLevel],
+  );
+  const showMobileOutcome = useCallback(() => {
+    setMobileFace("routeOutcome");
+    openClosedSheet();
+  }, [openClosedSheet]);
+
   // 生成と乗り換えの結果（候補も失敗も）は「ルート結果」でしか中身が見えないので、デスクトップは区分を開き、モバイルは候補が
-  // 出たら板を候補の顔にする。候補0件と失敗は窓で知らせるので、板は条件の顔のまま（直す条件をそのまま見せる）。
+  // 出たら板を候補の顔で見せる。候補0件と失敗は窓で知らせるので、板は条件の顔のまま（直す条件をそのまま見せる）。
   const notifyRouteOutcome = useCallback(
     (outcome: RouteOutcomeKind) => {
       setOutcomeOpen(true);
       setLastTouchedPanel("routeOutcome");
-      if (outcome === "fresh") setMobileFace("routeOutcome");
+      if (outcome === "fresh") showMobileOutcome();
     },
-    [setOutcomeOpen],
+    [setOutcomeOpen, showMobileOutcome],
   );
 
   // パネルを出しているか。走行モードの間は、帯の「ルート」で開いている間だけ。
@@ -94,7 +106,7 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
 
   // 走りの帯の「ルート」。走行モードのまま、パネルを出し入れする。モバイルの板は候補の顔で出す。
   const toggleRidePanel = () => {
-    if (!ridePanelOpen) setMobileFace("routeOutcome");
+    if (!ridePanelOpen) showMobileOutcome();
     setRidePanelOpen((open) => !open);
   };
 
@@ -102,6 +114,7 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
   // パネルを出す。
   const showRouteSettings = () => {
     setMobileFace("routeSettings");
+    openClosedSheet();
     setGenerateOpen(true);
     setLastTouchedPanel("routeSettings");
     setSidebarCollapsed(false);

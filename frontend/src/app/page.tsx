@@ -168,6 +168,7 @@ function HomeMap({ open }: { open: boolean }) {
     route,
     routeCount: conditions,
     profileLayers,
+    mapTheme: mapView.look.mapTheme,
     settingsTab,
     onSettingsTabChange: setSettingsTab,
     settingsBody: (
@@ -194,7 +195,6 @@ function HomeMap({ open }: { open: boolean }) {
           isMobile
             ? {
                 createRoute: <CreateRouteButton generation={route.generation} />,
-                running: route.generation.running,
                 onOpenDetails: () => setSettingsTab("weights"),
               }
             : undefined

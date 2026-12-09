@@ -159,8 +159,8 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 - **ボタンの文字は短い動詞**: 「保存」「走る」のように言い切り、折り返さず、「…」で切らない。入らない幅では、文字を
   縮めずに置き場（行・段・「その他」の奥）を変える。
 - **下のタブは画面の行き来にだけ使う**: 手順の段（設定する・作る・選ぶ）や、今の画面に効く操作には使わない。
-- **地図の上の板**: 上につまみを付け（引いて高さを変え、押すと段を送る）、止まる高さは小と中の2段にする。
-  下へ払うと小へ戻る。段の高さは出した中身に合わせ（決め打ちの高さにすると、中身が短いと下が空く）、中の段は画面の高さの
+- **地図の上の板**: 上につまみを付け（引いて高さを変え、押すと段を送る。見た目は細い帯にし、押せる範囲は板の上の縁から地図の側へ見えない縁で広げる）、止まる高さは閉じる・小・中の3段にする。
+  閉じても見出しの行と主役の1行は残し、地図だけにしても開き直す口と主役の操作を失わない。払うと1段ずつ上下する。段の高さは出した中身に合わせ（決め打ちの高さにすると、中身が短いと下が空く）、中の段は画面の高さの
   6割を上限にして、越える中身は板の中で送る。小の段も上限（画面の4割と17.5remの大きい方）を持ち、小で隠す中身を持たない顔でも小は中より低く止まる（`components/BottomSheet/BottomSheet.tsx: SMALL_MAX_HEIGHT`）。込み入った設定は板に詰めず、専用の画面に出す。地図に重ねる板は同時に1つ。
 - **文字の大きさ**: 本文は15px、補足（単位・注記）は12px以上、入力欄は16px（iOS Safari が入れるときに拡大しない大きさ）。
   アプリ全体で1つの段（「3. Design Token」）から選び、スマホの幅で詰めない。画面（`components/ui`の外）は段の名前（`text-xs`等）か
@@ -175,6 +175,9 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 - **画面を小さく保つには、物を小さくせず、見せる物を減らす**: 押せる所と文字を縮めて詰めない。先に要るものだけを出し、
   残りは開く・次の画面へ送る（段を踏んで見せる）。
 - **説明の文は2行まで**: 越えるなら言うことを減らすか、開いて読む形にする。
+- **見れば分かることは書かない**: 押せない理由（目的地が無いと作れない等）や、操作の結果が見て分かることを文で添えない。
+- **1つの操作に、1つの判断**: 「決めるか」と「いくつにするか」を印と目盛りに分けず、「なし」を選択肢の1つにして1つの操作で選ばせる。
+- **詳しい設定は、押して開く**: 板には今の値を短く出す行だけを置き、押すとその行の下に詳しい操作（目盛り・探す欄）が開く。
 - **スマホと PC は窓の幅で組み立てを分け、できること・中身の部品・語は共通にする**: 分けるのは並べ方（地図の下の板か横の
   パネルか）だけで、URL は分けない（同じ URL を開けば、どちらの幅でも同じものが出る）。幅の境目は`globals.css`の
   `--breakpoint-mobile`が持つ。
@@ -190,7 +193,7 @@ Material Design 3 のページは画面を描くのにスクリプトが要り�
 | アイコンだけのボタンを限る・長押しに頼らない | Apple [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)（タブにも文字の名前を付ける）／Material 3 [Buttons](https://m3.material.io/components/buttons)・[Icon buttons](https://m3.material.io/components/icon-buttons) |
 | 目立つボタンは1つ・差は見た目の強さ・消す操作を青にしない | Apple [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)（目立つ形は最もありそうな操作に使い、数を少なく保つ。選ばせたいものは大きさでなく形で示す。消す操作に主の役割を与えない）／Material 3 [Buttons](https://m3.material.io/components/buttons) |
 | 下のタブは画面の行き来だけ | Apple [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)（操作を置かず、行き来に使う）／Material 3 [Navigation bar](https://m3.material.io/components/navigation-bar)（行き先は3〜5。[実装の文書](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomNavigation.md)） |
-| 板のつまみ・2段・払って戻る・板は1つ | Apple [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)（高さを変えられる板にはつまみを付ける。止まる高さは中と大。中の段で段を踏んで見せる）／Material 3 [Bottom sheets](https://m3.material.io/components/bottom-sheets)（つまみは押せる範囲48dpを取る。[実装の文書](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomSheet.md)）／Apple [Maps](https://developer.apple.com/design/human-interface-guidelines/maps) |
+| 板のつまみ・3段・払って上下する・板は1つ | Apple [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)（高さを変えられる板にはつまみを付ける。止まる高さは中と大。中の段で段を踏んで見せる）／Material 3 [Bottom sheets](https://m3.material.io/components/bottom-sheets)（つまみは押せる範囲48dpを取る。[実装の文書](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomSheet.md)）／Apple [Maps](https://developer.apple.com/design/human-interface-guidelines/maps) |
 | 文字の大きさ | 本アプリの値。Apple [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（iOS の本文の既定は17pt、最小は11pt）の間で、板に一覧が収まる大きさにした |
 | コントラスト・色だけで伝えない | WCAG 2.2 [1.4.3](https://www.w3.org/TR/WCAG22/#contrast-minimum)（文字4.5:1、大きな文字は3:1。大きな文字は18pt以上か太字の14pt以上）・[1.4.11](https://www.w3.org/TR/WCAG22/#non-text-contrast)（部品と図の要る部分は3:1）・[1.4.1](https://www.w3.org/TR/WCAG22/#use-of-color)／Apple [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（4.5:1。ライトとダークの両方）・[Maps](https://developer.apple.com/design/human-interface-guidelines/maps)（地図の上の部品と地図の色の差） |
 | 読み上げの名前に見えている文字 | WCAG 2.2 [2.5.3](https://www.w3.org/TR/WCAG22/#label-in-name) |
@@ -210,7 +213,7 @@ Material Design 3 のページは画面を描くのにスクリプトが要り�
 - **並べる行は、枠の箱でなく区切り線で分ける**（`components/ui/Row/Row.tsx: RowList`・`RowButton`。行の高さは48px以上）。箱を
   並べると、箱の余白と箱の間の余白が重なって間延びし、まとまりが見えない。押すと別の画面・顔へ移る行は右に「›」を出す。
 - **画面は共通の部品で組み、同じ形をその場で組まない**: 区切り線の行（上）・見出しの行（`components/ui/SplitRow/SplitRow.tsx`。
-  左に名前・戻る・変える操作、右に件数や操作の組）・1つを選ぶカードの並び（`components/ui/ChoiceCards/ChoiceCards.tsx`。カードの中に選んだカードだけの操作を置けるよう、タブでなく一覧の項目に選ぶボタン［`aria-pressed`］と操作を並べる——タブの列にはタブしか置けない）。画面ごとに組むと形がばらつく。
+  左に名前・戻る・変える操作、右に件数や操作の組）・1つを選ぶカードの並び（`components/ui/ChoiceCards/ChoiceCards.tsx`。一覧の項目ごとに選ぶボタン［`aria-pressed`］を置き、群の区切りの線とカードの下の帯を持つ。選んだものへの操作は並びの外に置く）。画面ごとに組むと形がばらつく。
   部品に無い形が要るときは、使う画面と同じ変更で部品を足す（使い手の無い部品は先に作らない）。
 
 ## 5-2. レイアウトが動かないための決まり

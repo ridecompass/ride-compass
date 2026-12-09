@@ -7,12 +7,16 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
-import { textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
-import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
+import { textVariants, tone, typeRole } from "@/components/ui/Text/Text";
+import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
+import { costLensPaint } from "@/lib/mapDisplay/costLensPaint";
+import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
+import { bandAt, valueBands } from "@/lib/mapDisplay/valueScale";
+import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
-import { formatBurden } from "@/lib/routePenalty";
+import { formatPenalty } from "@/lib/routePenalty";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import { MissingTravelDataNotice } from "@/features/route/RouteOutcome/CandidateFigureNotes";
@@ -46,6 +50,20 @@ interface RouteOutcomeProps {
   profileLayers: ProfileLayerSelection;
   /** 「このルートで走る」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
+  /** スマホの板を閉じているか。閉じている間は、選んだ候補の「このルートで走る」だけを出す。 */
+  closed?: boolean;
+  /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
+  mapTheme: MapTheme;
+}
+
+/** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの難所（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
+ * 示す。値が無ければ値なしの色。段の表は候補ごとに作り直さず、1度作って候補ごとに引く。 */
+function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: RouteCandidate) => string {
+  const bands = catalog.lenses === null ? null : valueBands(costLensPaint(catalog.lenses.totalLens, ground));
+  return (route) =>
+    bands === null || route.penalty_seconds_per_km === null
+      ? NO_DATA_LEGEND_BAND.color
+      : bandAt(bands, route.penalty_seconds_per_km).color;
 }
 
 /**
@@ -53,7 +71,15 @@ interface RouteOutcomeProps {
  * 選んだ候補の中身・地図で押した区間の詳細、編集中は区間の乗り換えの編集面。候補1本への操作は見出しの行が持つ
  * （`features/route/RouteCandidateActions/RouteCandidateActions.tsx`）。
  */
-export default function RouteOutcome({ results, generation, splice, profileLayers, onRide }: RouteOutcomeProps) {
+export default function RouteOutcome({
+  results,
+  generation,
+  splice,
+  profileLayers,
+  onRide,
+  closed = false,
+  mapTheme,
+}: RouteOutcomeProps) {
   const t = useTranslations("route");
   const costCatalog = useCostAxisCatalog();
   const { routes, selectedRouteId, selectedRouteSegment, reusedRouteId } = results;
@@ -89,6 +115,16 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
   }
 
   const { entries, nameOf } = results;
+  const selectedValue = selectedRouteId ?? routes[0].id;
+  const selectedRoute = routes.find((route) => route.id === selectedValue);
+  // 閉じた板は、作っている間の進み方と、選んだ候補の「このルートで走る」だけ（編集中も編集面を出さない）。
+  if (closed)
+    return (
+      <>
+        {progress}
+        {selectedRoute && onRide && <RideRouteButton route={selectedRoute} onRide={onRide} />}
+      </>
+    );
   // 編集中は同じ場所が編集面になる（「ルート編集」という別の置き場を持たない）。元は1本に固定で、相手を
   // 選び直しても変わらない。
   if (splice.panel) {
@@ -120,12 +156,11 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
     );
   }
 
-  // 候補のカードの1段で、カードを押すと候補を選ぶ。中身は上から、候補の一覧（所要と難所はカードが出す）・選んだ候補の
-  // 推定の注意・道のりのグラフ・元との違いの順で、狭い高さでも候補の切り替えと所要・難所が先に見える。
+  // 候補のカードの1段で、カードを押すと候補を選ぶ。中身は上から、候補の一覧（カードは名前と所要時間）・選んだ候補の1行（距離・
+  // 難所の負担・走る）・推定の注意・道のりのグラフ・元との違いの順で、狭い高さでも候補の切り替えと選んだ候補の数が先に見える。
   // 道のりのグラフの横軸の右端。候補どうしで同じ物差しにし、面積（負荷）を見比べられるようにする。
   const longestDistanceKm = Math.max(0, ...routes.map((route) => route.distance_km));
-  const selectedValue = selectedRouteId ?? routes[0].id;
-  const selectedRoute = routes.find((route) => route.id === selectedValue);
+  const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,
@@ -162,29 +197,22 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
                     if (route.id !== selectedRouteId) results.selectRoute(route.id);
                     results.focusRoute();
                   }}
-                  // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
-                  action={selected && onRide && <RideRouteButton route={route} onRide={onRide} />}
+                  bandColor={penaltyColor(route)}
                 >
-                  <span className={cn(typeRole.caption, tone.accent, "inline-flex items-center gap-0.5")}>
-                    {mark && (
-                      <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
-                        <mark.Icon />
-                      </span>
-                    )}
-                    {name}
-                  </span>{" "}
-                  <span className="flex items-baseline justify-between gap-1">
-                    <span className={typeRole.heading}>
+                  <span className="flex items-baseline justify-center gap-1.5 whitespace-nowrap">
+                    <span className={cn(typeRole.caption, tone.accent, "inline-flex items-center gap-0.5")}>
+                      {mark && (
+                        <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
+                          <mark.Icon />
+                        </span>
+                      )}
+                      {name}
+                    </span>{" "}
+                    <span>
                       {route.estimated_duration_seconds === null
                         ? "—"
                         : formatDurationShort(route.estimated_duration_seconds)}
-                    </span>{" "}
-                    <span className={cn(typeRole.caption, weight.normal, tone.muted)}>
-                      {route.distance_km.toFixed(1)}km
                     </span>
-                  </span>{" "}
-                  <span className={cn(typeRole.caption, weight.normal, tone.muted)}>
-                    {t("outcome.burden", { amount: formatBurden(route.penalty.total_seconds) })}
                   </span>
                 </ChoiceCard>
               </Fragment>
@@ -192,13 +220,27 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
           })}
         </ChoiceCards>
         {selectedRoute && (
+          // 選んだ候補の1行。走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
+          <div className="flex min-h-11 items-center gap-3 tabular-nums">
+            <span className={typeRole.body}>{selectedRoute.distance_km.toFixed(1)}km</span>
+            <span className={cn(typeRole.caption, tone.muted)}>
+              {t("outcome.burden", { amount: formatPenalty(selectedRoute.penalty.total_seconds) })}
+            </span>
+            {onRide && (
+              <span className="ml-auto flex">
+                <RideRouteButton route={selectedRoute} onRide={onRide} />
+              </span>
+            )}
+          </div>
+        )}
+        {selectedRoute && (
           <div
             // 候補を選び直したら、中身を新しく組む（前の候補のグラフの状態を持ち越さない）。
             key={selectedRoute.id}
             // 結果の中の道のりのグラフ（図の名前の帯の下に描く高さ）は、板を低く保つため走行中の地図の下の図より低くする。
-            // スマホの地図の下の板の小の段では、候補のカードまでを出し、選んだ候補の中身は中の段で出す。
+            // スマホの地図の下の板の小の段では、候補のカードと選んだ候補の1行までを出し、選んだ候補の中身は中の段で出す。
             className="flex flex-col gap-2 group-data-[level=small]/sheet:hidden"
-            style={{ "--profile-chart-height": "4.25rem" } as CSSProperties}
+            style={{ "--profile-chart-height": "6rem" } as CSSProperties}
           >
             <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
             {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。選んでいる間は、その地点の

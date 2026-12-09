@@ -53,6 +53,12 @@ describe("RouteForm 距離の目標", () => {
     },
   );
 
+  it("周回の間は「距離を決める」を出さない（周回はいつも長さを決める）", () => {
+    renderForm({ loop: true });
+
+    expect(screen.queryByRole("button", { name: translate("route.routeForm.targetDistance") })).toBeNull();
+  });
+
   /** 距離の目標の(i)を開き、奥の箇条書きの行を返す。 */
   async function openDistanceGuide(clientTuning: Record<string, number>) {
     serveClientConfig(clientConfigResponse({ client_tuning: clientTuning }));

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ComponentProps, type ReactNode, useRef } from "react";
+import { type ComponentProps, type ReactNode, useId, useState } from "react";
 
 import { translate } from "@/i18n/config";
 
@@ -11,14 +11,10 @@ import { waypointsFull, type GenerationConditionsState } from "@/features/route/
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import { DISTANCE_STEP_KM, ROUTE_SHAPE_NAMES } from "@/features/route/savedConditions";
 import SavedPlacesPanel from "@/features/route/SavedPlacesPanel/SavedPlacesPanel";
-import PointMark from "@/components/PinMark/PointMark";
 import { Button } from "@/components/ui/Button/Button";
 import { RowButton, RowList } from "@/components/ui/Row/Row";
-import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
-import { leading, textVariants, tone, typeRole, weight } from "@/components/ui/Text/Text";
-import { pointNames } from "@/features/route/pointNames";
-import { usePlaceAreas } from "@/features/route/usePlaceAreas";
-import PointList, { type OpenPointSearch } from "./PointList";
+import { leading, tone, typeRole } from "@/components/ui/Text/Text";
+import PointList from "./PointList";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { RulerIcon } from "@/components/ui/icons/lucideIcons";
 import { Toggle } from "@/components/ui/Toggle/Toggle";
@@ -29,7 +25,7 @@ import Ruler, { type RulerFrame } from "@/components/ui/Ruler/Ruler";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { cn } from "@/lib/cn";
-import { line, shape, surface } from "@/components/ui/surface";
+import { surface } from "@/components/ui/surface";
 
 /** 「ルート設定」区分のタブ。タブ列（`SettingsTabsList.tsx`）と選択状態は外が持ち（見出し行に置くため）、
  * ここは各タブの中身だけを描く。 */
@@ -54,8 +50,8 @@ interface RouteFormProps extends Omit<PointListProps, "conditions"> {
   saveConditionsButton: React.ReactNode;
   /** 「保存」タブの「設定」の中身（保存した設定の一覧）。 */
   savedConditionsPanel: React.ReactNode;
-  /** スマホの板の条件の顔として描くときの、下に貼り付く主役のボタンと、作っている間か、「詳しい条件」を開く操作。無ければ PC の形で描く。 */
-  mobile?: { createRoute: ReactNode; running: boolean; onOpenDetails: () => void };
+  /** スマホの板の条件の顔として描くときの、下に貼り付く主役のボタンと、「詳しい条件」を開く操作。無ければ PC の形で描く。 */
+  mobile?: { createRoute: ReactNode; onOpenDetails: () => void };
 }
 
 const MAX_DISTANCE_KM = routeGenerateConfig.max_distance_km;
@@ -113,8 +109,8 @@ export default function RouteForm({
       <KeptTabContent value="generate" label={mobile === undefined ? undefined : t("route.settingsTabs.generate")}>
         {mobile === undefined ? (
           <>
-            {/* 上から「何を作るか（形と距離の縛り）」→「地点」の順に並べる。形と「距離を決める」を1行に、ルーラーと値を次の行に置く。外している間も
-                ルーラーは出したまま薄くする（入れ直すと前の値に戻ることが見える）。 */}
+            {/* 上から「何を作るか（形と距離の縛り）」→「地点」の順に並べる。形と「距離を決める」（目的地へ向かうときだけ。周回はいつも
+                長さを決める）を1行に、ルーラーと値を次の行に置く。外している間もルーラーは出したまま薄くする（入れ直すと前の値に戻ることが見える）。 */}
             <div className="mb-1 flex flex-wrap items-center gap-1">
               <ToggleGroup
                 className="flex-none"
@@ -132,16 +128,18 @@ export default function RouteForm({
                   {ROUTE_SHAPE_NAMES.destination}
                 </ToggleGroupItem>
               </ToggleGroup>
-              <Toggle
-                variant="outline"
-                className="flex-none"
-                pressed={distanceTargeted}
-                onClick={() => setDistanceTargeted(!distanceTargeted)}
-                usage={t("route.routeForm.targetDistanceUsage")}
-              >
-                <RulerIcon />
-                {t("route.routeForm.targetDistance")}
-              </Toggle>
+              {!conditions.loop && (
+                <Toggle
+                  variant="outline"
+                  className="flex-none"
+                  pressed={distanceTargeted}
+                  onClick={() => setDistanceTargeted(!distanceTargeted)}
+                  usage={t("route.routeForm.targetDistanceUsage")}
+                >
+                  <RulerIcon />
+                  {t("route.routeForm.targetDistance")}
+                </Toggle>
+              )}
             </div>
             <div className="mb-2 flex items-center gap-1">
               <Ruler
@@ -227,138 +225,96 @@ type MobileGenerateTabProps = Pick<RouteFormProps, "conditions"> &
   NonNullable<RouteFormProps["mobile"]> & { points: Omit<PointListProps, "conditions"> };
 
 /**
- * スマホの板の条件の顔。上から、板の小の段に収める形の切り替え・長さ（目的地へなら目的地の探す欄）と、その続きの地点の一覧・
- * 「詳しい条件」の行を並べる。出発と「ルートを作る」は板の下に貼り付け、どの段でも見せる（出発の札は、地点の一覧が見える中の段と、
- * 作っている間は隠す。作っている間は「ルートを作る」が進み方と「やめる」を並べるので、狭い幅に札が入らない）。
+ * スマホの板の条件の顔。形の切り替えと、出発地から終点までの地点の行を並べ、終点の行の右に距離のチップを置く。小の段は出発地と
+ * 終点の行だけで、行の右の操作・経由地・「詳しい条件」は中の段で出す。「ルートを作る」は板の下に貼り付け、どの段でも見せる。
  */
-function MobileGenerateTab({ conditions, points, createRoute, running, onOpenDetails }: MobileGenerateTabProps) {
+function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: MobileGenerateTabProps) {
   const t = useTranslations();
-  const { loop, destination, distanceTargeted, setDistanceTargeted, distanceInput, setDistanceInput } = conditions;
-  const openSearchRef = useRef<OpenPointSearch>(null);
-  const { origin, originLocated } = points;
-  const areaOf = usePlaceAreas([...(originLocated ? [origin] : []), ...(destination === null ? [] : [destination])]);
-  const names = pointNames({
-    waypoints: [],
-    destination,
-    foundAt: conditions.foundAt,
-    originFound: points.originFound,
-    originManual: points.originManual,
-    originLocated,
-    areas: { origin, areaOf },
-  });
-  const lengthName = t(loop ? "route.routeForm.loopLength" : "route.routeForm.routeLength");
-
-  // 見出しと値は寄せて1組に読ませる。
-  const length = (
-    <div>
-      <div className="flex items-center gap-3">
-        <label
-          className={cn(typeRole.body, "flex items-center gap-2")}
-          data-usage={t("route.routeForm.targetLengthUsage")}
-        >
-          <Checkbox
-            checked={distanceTargeted}
-            onCheckedChange={setDistanceTargeted}
-            aria-label={t("route.routeForm.targetLength", { length: lengthName })}
-          />
-          {lengthName}
-        </label>
-        <span className={cn(typeRole.body, "tabular-nums", weight.bold, !distanceTargeted && `${tone.muted}`)}>
-          {distanceTargeted
-            ? t("route.routeForm.distanceValue", { distance: distanceInput })
-            : t("route.routeForm.noDistance")}
-        </span>
-      </div>
-      <Ruler
-        frames={DISTANCE_FRAMES}
-        index={Number(distanceInput) / DISTANCE_STEP_KM - 1}
-        onIndexChange={(i) => setDistanceInput(String((i + 1) * DISTANCE_STEP_KM))}
-        ariaLabel={lengthName}
-        disabled={!distanceTargeted}
-        className="w-full touch-pan-y"
-        usage={t("route.routeForm.distanceUsage")}
-      />
-    </div>
-  );
-
-  // 見出しを持たないので、何の欄かは薄い文字（置く前）と読み上げの名前（置いたあと）が言う。
-  const destinationSearch = (
-    <div className="flex flex-col gap-1">
-      <Button
-        size="bare"
-        className={cn(typeRole.body, "w-full justify-start gap-2 px-3 text-left whitespace-normal", line.control)}
-        onClick={(event) => openSearchRef.current?.({ role: "destination" }, event.currentTarget)}
-        aria-label={
-          destination === null ? undefined : t("route.routeForm.destinationChange", { name: names.destination })
-        }
-        usage={t("route.routeForm.destinationSearchUsage")}
-      >
-        {destination === null ? (
-          <span className={tone.muted}>{t("route.routeForm.destinationSearch")}</span>
-        ) : (
-          <>
-            <PointMark role="destination" originLocated={originLocated} size={20} />
-            <span className="min-w-0 wrap-anywhere">{names.destination}</span>
-          </>
-        )}
-      </Button>
-      {points.placing && (
-        <span className={cn(textVariants({ variant: "note" }), typeRole.caption)}>
-          {t("route.routeForm.destinationOnMap")}
-        </span>
-      )}
-    </div>
-  );
-
-  // 余白は2段: まとまり（切り替え・長さか目的地・地点と入口の行）の間を広く、まとまりの中を狭くする。
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2">
       <ToggleGroup
-        className="w-full"
-        value={loop ? "loop" : "destination"}
+        className="self-start group-data-[level=closed]/sheet:hidden"
+        value={conditions.loop ? "loop" : "destination"}
         onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
         aria-label={t("route.routeForm.shape")}
         usage={t("route.routeForm.shapeUsage")}
       >
-        <ToggleGroupItem value="loop" className="flex-1">
+        <ToggleGroupItem value="loop">
+          <LoopRouteIcon />
           {ROUTE_SHAPE_NAMES.loop}
         </ToggleGroupItem>
-        <ToggleGroupItem value="destination" className="flex-1">
+        <ToggleGroupItem value="destination">
+          <GoalFlagIcon />
           {ROUTE_SHAPE_NAMES.destination}
         </ToggleGroupItem>
       </ToggleGroup>
-      {loop ? length : destinationSearch}
-      {/* 地点の行と「詳しい条件」の行は中の段でだけ出す（板の高さは出した中身に合うので、小の段は形・長さ・出発・「ルートを作る」に収まる）。 */}
-      <div className="flex flex-col gap-4 group-data-[level=small]/sheet:hidden">
-        <RowList>
-          <PointList conditions={conditions} {...points} openSearchRef={openSearchRef} />
-          <RowButton
-            label={t("route.routeForm.details")}
-            next
-            onClick={onOpenDetails}
-            usage={t("route.routeForm.detailsUsage")}
-          />
-        </RowList>
-        {!loop && length}
-      </div>
-      <div className={cn("sticky bottom-0 z-10 flex items-start gap-2 pt-1", surface.page)}>
-        {!running && (
-          <Button
-            className={cn(
-              typeRole.body,
-              "max-w-1/2 min-w-0 flex-none gap-1.5 text-left whitespace-normal group-data-[level=medium]/sheet:hidden",
-              shape.pill,
-              leading.tight,
-            )}
-            onClick={(event) => openSearchRef.current?.({ role: "origin" }, event.currentTarget)}
-            usage={t("route.routeForm.departureUsage")}
-          >
-            <PointMark role="origin" originLocated={originLocated} size={20} />
-            <span className="min-w-0 wrap-anywhere">{t("route.routeForm.departure", { name: names.origin })}</span>
-          </Button>
-        )}
-        {createRoute}
-      </div>
+      <RowList className="group-data-[level=closed]/sheet:hidden">
+        <PointList conditions={conditions} {...points} endAside={<DistanceChip conditions={conditions} />} />
+        <RowButton
+          label={t("route.routeForm.details")}
+          next
+          className="group-data-[level=small]/sheet:hidden"
+          onClick={onOpenDetails}
+          usage={t("route.routeForm.detailsUsage")}
+        />
+      </RowList>
+      <div className={cn("sticky bottom-0 z-10 flex pt-1", surface.page)}>{createRoute}</div>
     </div>
+  );
+}
+
+/**
+ * 終点の行の距離のチップ。押すと、行の下に目盛りを開く。決めるかといくつにするかを1つの選択にし、目的地へ向かうときは目盛りの
+ * 左端のコマを「指定なし」にする（周回はいつも長さを決めるので持たない）。
+ */
+function DistanceChip({ conditions }: Pick<RouteFormProps, "conditions">) {
+  const t = useTranslations();
+  const { loop, distanceTargeted, setDistanceTargeted, distanceInput, setDistanceInput } = conditions;
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const lengthName = t(loop ? "route.routeForm.loopLength" : "route.routeForm.routeLength");
+  const noDistance = t("route.routeForm.noDistance");
+  const value = distanceTargeted ? t("route.routeForm.distanceValue", { distance: distanceInput }) : noDistance;
+  return (
+    <>
+      <Button
+        variant="secondary"
+        className="flex-none gap-1 tabular-nums"
+        aria-expanded={open}
+        aria-controls={panelId}
+        data-state={open ? "open" : "closed"}
+        onClick={() => setOpen(!open)}
+        usage={t("route.routeForm.distanceUsage")}
+      >
+        {t("route.routeForm.distanceChip", { loop: String(loop), value })}
+        <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+      </Button>
+      {open && (
+        <div id={panelId} className="order-last flex min-w-0 basis-full pb-2">
+          {loop ? (
+            <Ruler
+              frames={DISTANCE_FRAMES}
+              index={Number(distanceInput) / DISTANCE_STEP_KM - 1}
+              onIndexChange={(i) => setDistanceInput(String((i + 1) * DISTANCE_STEP_KM))}
+              ariaLabel={lengthName}
+              className="min-w-0 flex-1 touch-pan-y"
+              usage={t("route.routeForm.distanceUsage")}
+            />
+          ) : (
+            <Ruler
+              frames={[{ label: noDistance, major: true }, ...DISTANCE_FRAMES]}
+              index={distanceTargeted ? Number(distanceInput) / DISTANCE_STEP_KM : 0}
+              onIndexChange={(i) => {
+                if (i > 0) setDistanceInput(String(i * DISTANCE_STEP_KM));
+                setDistanceTargeted(i > 0);
+              }}
+              ariaLabel={lengthName}
+              className="min-w-0 flex-1 touch-pan-y"
+              usage={t("route.routeForm.distanceUsage")}
+            />
+          )}
+        </div>
+      )}
+    </>
   );
 }

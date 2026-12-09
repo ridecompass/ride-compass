@@ -216,10 +216,10 @@ export async function openMobileSheet(page: Page, name: MobileSheetName) {
   return sheet;
 }
 
-/** 開いている地図の下の板を中の段へ広げる（地点の一覧・「詳しい条件」は中の段でだけ出る）。 */
+/** 開いている地図の下の板を中の段へ広げる（経由地・行の右の操作・「詳しい条件」は中の段でだけ出る。閉じた段からは2度押す）。 */
 export async function expandMobileSheet(sheet: Locator) {
   const grip = sheet.getByRole("button", { name: "パネルを広げる" });
-  if ((await grip.getAttribute("aria-expanded")) !== "true") await grip.click();
+  for (let i = 0; i < 2 && (await grip.getAttribute("aria-expanded")) !== "true"; i++) await grip.click();
   await expect(grip).toHaveAttribute("aria-expanded", "true");
 }
 
@@ -233,9 +233,10 @@ export async function generateRoutes(page: Page, { distanceKm = 20 }: { distance
   return generateInMobileSheet(page, sheet);
 }
 
-/** 開いている「ルート設定」の板（周回）の1周の長さのルーラーを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。 */
+/** 開いている「ルート設定」の板（周回）の距離のチップで目盛りを開き、1周の長さを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。 */
 export async function setDistance(sheet: Locator, distanceKm: number) {
   const ruler = sheet.getByRole("slider", { name: "1周の長さ", exact: true });
+  if (!(await ruler.isVisible())) await sheet.getByRole("button", { name: /^1周 / }).click();
   await ruler.focus();
   await ruler.press("Home");
   for (let km = 5; km < distanceKm; km += 5) await ruler.press("ArrowRight");

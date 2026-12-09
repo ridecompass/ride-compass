@@ -9,13 +9,17 @@
  *
  * 差し替えたもの: 画面の設定と費用の軸の一覧の応答（網の層）。結果の状態は値で組む（`testing/routeOutcome.tsx`）。
  */
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EditedRoute } from "@/features/route/useRouteResults";
 import { translate } from "@/i18n/config";
+import { costLensPaint } from "@/lib/mapDisplay/costLensPaint";
+import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
+import { valueBands } from "@/lib/mapDisplay/valueScale";
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
+import { costAxisCatalog } from "@/testing/costAxes";
 import { FAST, SLOW, generationOf, renderOutcome, resultsOf, route } from "@/testing/routeOutcome";
 
 beforeEach(() => {
@@ -96,12 +100,9 @@ describe("候補の上の知らせ", () => {
 });
 
 describe("候補の一覧", () => {
-  it("最速の印の無い生成は最速を分けず、名前・所要時間・距離・難所の負担だけで並べ、区切りの線も群の印も出さない", () => {
+  it("最速の印の無い生成は最速を分けず、名前と所要時間だけで並べ、区切りの線も群の印も出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
-    expect(listTexts()).toEqual([
-      `${nameOf(1)} 30分 10.0km ${burden("5分ぶん")}`,
-      `${nameOf(2)} 42分 20.0km ${burden("0分")}`,
-    ]);
+    expect(listTexts()).toEqual([`${nameOf(1)} 30分`, `${nameOf(2)} 42分`]);
     expect(within(screen.getByRole("list", { name: LIST })).queryByRole("img")).not.toBeInTheDocument();
   });
 
@@ -113,11 +114,11 @@ describe("候補の一覧", () => {
     };
     renderOutcome({ results: resultsOf({ generated: [SLOW, { ...FAST, is_fastest: true }], edits: [edit] }) });
     expect(listTexts()).toEqual([
-      `${translate("route.tabLabel.fastest")} 30分 10.0km ${burden("5分ぶん")}`,
+      `${translate("route.tabLabel.fastest")} 30分`,
       "―",
-      `${nameOf(1)} 42分 20.0km ${burden("0分")}`,
+      `${nameOf(1)} 42分`,
       "―",
-      `${translate("route.tabLabel.spliced", { number: "1" })} 27分 12.0km ${burden("0分")}`,
+      `${translate("route.tabLabel.spliced", { number: "1" })} 27分`,
     ]);
     const [fastest, , spliced] = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));
     for (const [card, group] of [
@@ -133,7 +134,7 @@ describe("候補の一覧", () => {
     ["slow", 2],
     [null, 1],
   ])(
-    "選んだ候補（%s。無ければ先頭）のカードが押された形になり、そのカードにだけ走るを出し、押すとその候補で走る",
+    "選んだ候補（%s。無ければ先頭）のカードが押された形になり、一覧の下にその候補の距離・難所の負担と走るを出し、押すとその候補で走る",
     async (selectedRouteId, number) => {
       const onRide = vi.fn();
       renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId }), onRide });
@@ -142,12 +143,28 @@ describe("候補の一覧", () => {
         "aria-pressed",
         "true",
       );
+      const [distance, amount] = number === 2 ? ["20.0km", "+0分"] : ["10.0km", "+5分"];
+      expect(screen.getByText(distance)).toBeInTheDocument();
+      expect(screen.getByText(burden(amount))).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: ride }));
       expect(onRide).toHaveBeenCalledWith(number === 2 ? "slow" : "fast");
     },
   );
 
-  it("走る受け口が無ければ（走っている間）、選んだカードにも走るを出さない", () => {
+  it("カードの下の帯は、1kmあたりの難所を地図の総合のレンズと同じ段の色で塗り、内訳の無い候補は値の無い色で塗る", async () => {
+    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
+    const bandOf = (number: number) =>
+      screen
+        .getByRole("button", { name: new RegExp(`^${nameOf(number)} `) })
+        .closest("li")!
+        .querySelector(":scope > span[aria-hidden]");
+    // 速い候補は1kmあたり30秒で、総合のレンズの境目（10秒）より上の段。
+    const heavy = valueBands(costLensPaint(costAxisCatalog().total_lens, "light"))[1].color;
+    await waitFor(() => expect(bandOf(1)).toHaveStyle({ backgroundColor: heavy }));
+    expect(bandOf(2)).toHaveStyle({ backgroundColor: NO_DATA_LEGEND_BAND.color });
+  });
+
+  it("走る受け口が無ければ（走っている間）、選んだ候補にも走るを出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
     expect(screen.queryByRole("button", { name: translate("route.candidate.ride") })).not.toBeInTheDocument();
   });

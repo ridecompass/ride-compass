@@ -11,7 +11,8 @@ import { translate } from "@/i18n/config";
 export interface GenerationConditionsSnapshot {
   /** 周回か（終点を出発地にする）。周回の間も`destination`は覚えておき、外すと戻す。 */
   loop: boolean;
-  /** 距離の目標を決めるか。外している間も距離の入力は残す（入れ直すと前の値に戻る）。 */
+  /** 目的地へ向かうとき、距離の目標を決めるか（周回はいつも決める。`targetsDistance`）。外している間も距離の入力は残す
+   * （入れ直すと前の値に戻る）。 */
   distanceTargeted: boolean;
   /** 距離の入力（文字列のまま。「ルート設定」が持つ形）。 */
   distance: string;
@@ -43,6 +44,11 @@ export const ROUTE_SHAPE_NAMES = {
   destination: translate("route.shape.destination"),
 } as const;
 
+/** 距離の目標を送るか。周回はいつも長さを決めて作り、目的地へ向かうときだけ決めないこともできる。 */
+export function targetsDistance(conditions: Pick<GenerationConditionsSnapshot, "loop" | "distanceTargeted">): boolean {
+  return conditions.loop || conditions.distanceTargeted;
+}
+
 /** 名前と説明が読む、ルートの形の条件。 */
 type RouteShapeConditions = Pick<GenerationConditionsSnapshot, "loop" | "distanceTargeted" | "distance"> & {
   waypoints: readonly Coordinates[];
@@ -52,7 +58,7 @@ type RouteShapeConditions = Pick<GenerationConditionsSnapshot, "loop" | "distanc
 function routeShape(conditions: RouteShapeConditions) {
   return {
     shape: ROUTE_SHAPE_NAMES[conditions.loop ? "loop" : "destination"],
-    distance: conditions.distanceTargeted
+    distance: targetsDistance(conditions)
       ? translate("route.savedConditions.distance", { distance: conditions.distance })
       : null,
     waypoints:

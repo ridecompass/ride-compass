@@ -8,6 +8,7 @@ import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
 import { tone, typeRole } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
+import type { MapTheme } from "@/lib/mapTheme";
 import GenerateRouteActions, { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
@@ -26,6 +27,8 @@ interface RoutePanelsProps {
   /** 一度に作る候補の数（見出しの「生成」の左で選ぶ）。 */
   routeCount: ComponentProps<typeof GenerateRouteActions>["routeCount"];
   profileLayers: ProfileLayerSelection;
+  /** 地図の地の明るさ（候補のカードの帯の色の組）。 */
+  mapTheme: MapTheme;
   /** 「ルート設定」のタブ。タブ列は見出しの下の行、中身は本文に描くため、両方を囲むここで持つ。 */
   settingsTab: SettingsTab;
   onSettingsTabChange: (tab: SettingsTab) => void;
@@ -36,7 +39,7 @@ interface RoutePanelsProps {
 }
 
 /** 「ルート結果」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出す。 */
-function outcomeParts({ route, profileLayers, onRide }: RoutePanelsProps) {
+function outcomeParts({ route, profileLayers, mapTheme, onRide, panels, isMobile }: RoutePanelsProps) {
   const { results, generation, splice } = route;
   return {
     body: (
@@ -46,6 +49,8 @@ function outcomeParts({ route, profileLayers, onRide }: RoutePanelsProps) {
         splice={splice}
         profileLayers={profileLayers}
         onRide={onRide}
+        closed={isMobile && panels.sheetLevel === "closed"}
+        mapTheme={mapTheme}
       />
     ),
     actions: results.routes.length > 0 ? <RouteOutcomeHeaderActions planner={route} /> : null,
