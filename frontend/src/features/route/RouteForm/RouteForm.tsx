@@ -250,7 +250,10 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails, onB
             ‹ 候補へ戻る
           </Button>
         )}
-        <ShapeToggle conditions={conditions} className="ml-auto group-data-[level=closed]/sheet:hidden" />
+        <ShapeToggle
+          conditions={conditions}
+          className={cn(onBack !== null && "ml-auto", "group-data-[level=closed]/sheet:hidden")}
+        />
       </div>
       <div className="group-data-[level=closed]/sheet:hidden">
         <PointList
