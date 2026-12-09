@@ -26,6 +26,8 @@ export default function CreateRouteButton({ generation }: CreateRouteButtonProps
   const t = useTranslations();
   const reasonId = useId();
   const { blocked, running } = generation;
+  // 作れない理由（作っている間は出さない）。押せなくするのも、理由を読み上げに結ぶのも、この間だけ。
+  const reason = blocked !== null && !running ? blocked : null;
   // 作っている間は、押した新しい条件で作り直しているので、変えたことを知らせない。
   const showDirty = generation.conditionsDirty && !running;
   const label = running ? (generation.progressLabel ?? t("route.createRoute.name")) : t("route.createRoute.name");
@@ -34,8 +36,8 @@ export default function CreateRouteButton({ generation }: CreateRouteButtonProps
       <Button
         variant="primary"
         className={cn("relative w-full whitespace-nowrap", shape.pill, weight.bold)}
-        disabled={blocked !== null && !running}
-        aria-describedby={blocked === null ? undefined : reasonId}
+        disabled={reason !== null}
+        aria-describedby={reason === null ? undefined : reasonId}
         aria-label={
           showDirty ? t("route.createRoute.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT, name: label }) : undefined
         }
@@ -46,9 +48,9 @@ export default function CreateRouteButton({ generation }: CreateRouteButtonProps
         {running && <Spinner size={18} />}
         {label}
       </Button>
-      {blocked !== null && !running && (
+      {reason !== null && (
         <p id={reasonId} className={cn(textVariants({ variant: "note" }), "text-center")}>
-          {t(`route.createRoute.blocked.${blocked}`)}
+          {t(`route.createRoute.blocked.${reason}`)}
         </p>
       )}
     </div>
