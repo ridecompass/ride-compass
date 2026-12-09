@@ -11,7 +11,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 
 | レイヤー | ファイル |
 |---|---|
-| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。消す前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`も持つ）・`Checkbox/Checkbox.tsx`・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、左端の目印に合わせたコマを選ぶ。目印より右だけを見せ、残りは滑らせて出す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ） |
+| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。消す前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`も持つ）・`Checkbox/Checkbox.tsx`・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、左端の目印に合わせたコマを選ぶ。目印より右だけを見せ、残りは滑らせて出す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ）・`Row/Row.tsx`（区切り線で分けた行の並び`RowList`と、押すと動く行`RowButton`。「5-1」の「部品の形」）・`SheetHeaderRow/SheetHeaderRow.tsx`（地図の下の板の見出しの行。左に戻る・変える操作、右に件数や操作の組） |
 | lib | `cn.ts`（`cn.ts: clsx`で条件付きclassNameをまとめ、`tailwind-merge`で同じプロパティを指すクラスの後勝ちを解決する）・`paletteCssVariables.ts`（backendが配る色のうちCSSから参照するものを、CSS変数として流す） |
 | 画面の文の辞書 | `frontend/messages/ja.json`（画面の文を名前空間ごとの ID で持つ。部品は`next-intl`の`useTranslations`、非同期の Server の部品は`getTranslations`で引く。backend が配る文は写さない）・`i18n/config.ts`（辞書と言語の設定。部品の外で引く口`i18n/config.ts: translate`）・`i18n/request.ts`（Server の部品へ辞書を渡す`next-intl`の口）・`i18n/appConfig.d.ts`（辞書の形を`next-intl`の型へ渡し、誤った ID・足りない差し込みの値を型で止める）。差し込みの値の型の宣言`messages/ja.d.json.ts`は`next dev`・`next build`・`next typegen`が書き出す生成物で、リポジトリに持たない |
 | app | `globals.css`（デザイントークン・`@theme`登録・リセット・レスポンシブレイアウト・MapLibreのDOM上書き。下記8節） |
@@ -159,7 +159,8 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
   縮めずに置き場（行・段・「その他」の奥）を変える。
 - **下のタブは画面の行き来にだけ使う**: 手順の段（設定する・作る・選ぶ）や、今の画面に効く操作には使わない。
 - **地図の上の板**: 上につまみを付け（引いて高さを変え、押すと段を送る）、止まる高さは小と中の2段にする。
-  下へ払うと小へ戻る。込み入った設定は板に詰めず、専用の画面に出す。地図に重ねる板は同時に1つ。
+  下へ払うと小へ戻る。段の高さは出した中身に合わせ（決め打ちの高さにすると、中身が短いと下が空く）、中の段は画面の高さの
+  6割を上限にして、越える中身は板の中で送る。込み入った設定は板に詰めず、専用の画面に出す。地図に重ねる板は同時に1つ。
 - **文字の大きさ**: 本文は15px、補足（単位・注記）は12px以上、入力欄は16px（iOS Safari が入れるときに拡大しない大きさ）。
   アプリ全体で1つの段（「3. Design Token」）から選び、スマホの幅で詰めない。画面（`components/ui`の外）は段の名前（`text-xs`等）か
   文字の役割（`ui/Text`）を選ぶだけで、大きさを値で書かない。
@@ -205,6 +206,11 @@ Material Design 3 のページは画面を描くのにスクリプトが要り�
 - **置き場に入らない操作は「その他（⋮）」の奥へ**（`components/MoreMenu/MoreMenu.tsx`。項目は`components/MoreMenu/MoreMenu.tsx: MoreMenuItem`で、
   押すとメニューを閉じてから動く）。主役の操作は奥へ入れずに見せる。
 - **置き場は効く範囲で決める**: 候補すべてに効く操作は見出しの行、候補1本に効く操作はその候補のタブの中。
+- **並べる行は、枠の箱でなく区切り線で分ける**（`components/ui/Row/Row.tsx: RowList`・`RowButton`。行の高さは48px以上）。箱を
+  並べると、箱の余白と箱の間の余白が重なって間延びし、まとまりが見えない。押すと別の画面・顔へ移る行は右に「›」を出す。
+- **画面は共通の部品で組み、同じ形をその場で組まない**: 区切り線の行（上）・板の見出しの行（`components/ui/SheetHeaderRow/SheetHeaderRow.tsx`。
+  左に戻る・変える操作、右に件数や操作の組）・候補のカード（`components/ui/Tabs/Tabs.tsx`の`cards`）。画面ごとに組むと形がばらつく。
+  部品に無い形が要るときは、使う画面と同じ変更で部品を足す（使い手の無い部品は先に作らない）。
 
 ## 5-2. レイアウトが動かないための決まり
 

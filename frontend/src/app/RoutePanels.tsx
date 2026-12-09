@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure";
 import { Button } from "@/components/ui/Button/Button";
+import { SheetHeaderRow } from "@/components/ui/SheetHeaderRow/SheetHeaderRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
 import type GenerateRouteActions from "@/features/route/GenerateRouteActions/GenerateRouteActions";
 import { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
@@ -128,14 +129,17 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   if (panels.mobileFace === "routeSettings") {
     const backToOutcome = route.results.routes.length > 0 && (
-      <Button
-        usage="作った候補の一覧へ戻ります。"
-        variant="ghost"
-        className="self-start"
-        onClick={() => panels.setMobileFace("routeOutcome")}
-      >
-        ‹ 候補へ戻る
-      </Button>
+      <SheetHeaderRow
+        start={
+          <Button
+            usage="作った候補の一覧へ戻ります。"
+            variant="ghost"
+            onClick={() => panels.setMobileFace("routeOutcome")}
+          >
+            ‹ 候補へ戻る
+          </Button>
+        }
+      />
     );
     // 条件の顔（基本のタブ）は「ルートを作る」を本文の下に貼り付けるので、見出しには戻る口だけを置く。ほかのタブは「詳しい条件」から開く。
     const header =
@@ -164,19 +168,17 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       {...sheetProps}
       title="ルート結果"
       header={
-        // 操作の組が「条件を変える」の横に入らない間は、組ごと次の段の右へ下げる（ボタンは押せる大きさのまま）。
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <Button
-            usage="ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。"
-            className="flex-shrink-0 whitespace-nowrap"
-            onClick={() => panels.setMobileFace("routeSettings")}
-          >
-            条件を変える
-          </Button>
-          {outcome.actions !== null && (
-            <div className="ml-auto flex flex-shrink-0 items-center gap-2">{outcome.actions}</div>
-          )}
-        </div>
+        <SheetHeaderRow
+          start={
+            <Button
+              usage="ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。"
+              onClick={() => panels.setMobileFace("routeSettings")}
+            >
+              条件を変える
+            </Button>
+          }
+          end={outcome.actions}
+        />
       }
     >
       {outcome.body}
