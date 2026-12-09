@@ -18,13 +18,13 @@
 候補の形は費用（所要時間に代償の秒を足したもの、`domain/ledger_costs.py`）で決まる。探索・経路計算・評価値の取得は`RoadGraphEngine`へ委譲する。
 """
 
-import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
 
+from app.services.generation_slots import run_step
 from app.domain.stopwatch import elapsed_ms, start_timer, steps_note
 from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.geo import haversine_distance_km
@@ -514,7 +514,7 @@ class RouteGenerator:
         end = self._engine.resolve_end(context, points.destination)
         corrected = None if end is None else end.corrected_destination
         try:
-            traced = await asyncio.to_thread(
+            traced = await run_step(
                 self._engine.build_traced_from_edge_ids, context, edge_ids, points.waypoints, end)
         except RoutingError as exc:
             # 経路の形が受け取れない（未知のEdge・つながっていない・起点や終点が違う・探索から除く区間を通る）。

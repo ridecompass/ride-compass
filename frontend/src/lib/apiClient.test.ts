@@ -15,7 +15,7 @@
 import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { adminApiClient, backendApi, fetchJson, requestApi } from "@/lib/apiClient";
+import { adminApiClient, backendApi, fetchJson, getOptions, requestApi } from "@/lib/apiClient";
 import { clearDebugLog, getDebugLogEntries, setDebugEnabled } from "@/lib/debugLog";
 import { onBackend, onUrl } from "@/testing/backendServer";
 
@@ -150,6 +150,28 @@ describe("応答が届く前の失敗", () => {
       },
       level: "error",
     });
+  });
+});
+
+describe("やめた要求", () => {
+  it("呼び出し側がやめた要求は、失敗として記録も包み直しもせずに投げる", async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    const error = await rejection(
+      requestApi(
+        (init) =>
+          backendApi.GET("/api/routes/generate/{job_id}", {
+            params: { path: { job_id: "job" } },
+            ...init,
+            signal: controller.signal,
+          }),
+        getOptions(OPTIONS),
+      ),
+    );
+
+    expect(error.name).toBe("AbortError");
+    expect(logged().filter(({ level }) => level === "error")).toEqual([]);
   });
 });
 

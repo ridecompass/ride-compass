@@ -48,12 +48,12 @@ describe("RouteForm 周回か目的地か", () => {
   ] as const)(
     "周回か（%s）で「%s」を選んでいて、「%s」を押すと反対（%s）を上げる",
     async (loop, chosen, other, raised) => {
-      const { setLoop } = renderForm({ loop });
+      const { switchShape } = renderForm({ loop });
 
       expect(screen.getByRole("radio", { name: chosen })).toHaveAttribute("aria-checked", "true");
       await userEvent.click(screen.getByRole("radio", { name: other }));
 
-      expect(setLoop).toHaveBeenCalledExactlyOnceWith(raised);
+      expect(switchShape).toHaveBeenCalledExactlyOnceWith(raised);
     },
   );
 });

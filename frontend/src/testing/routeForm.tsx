@@ -88,7 +88,7 @@ export function renderForm(options: Options = {}, tab: SettingsTab = "generate",
   const handlers = {
     setDistanceInput: vi.fn(),
     setDistanceTargeted: vi.fn(),
-    setLoop: vi.fn(),
+    switchShape: vi.fn(),
     removeWaypoint: vi.fn(),
     reorderPoints: vi.fn(),
     clearDestination: vi.fn(),

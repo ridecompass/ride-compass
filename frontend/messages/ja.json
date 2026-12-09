@@ -377,6 +377,9 @@
       "unknownError": "不明なエラーが発生しました",
       "queued": "順番待ち...",
       "running": "生成中...({seconds}秒経過)",
+      "cancel": "やめる",
+      "cancelUsage": "ルートを作るのをやめて、作る前の画面に戻ります。",
+      "cancelErrorLabel": "ルート生成をやめる",
       "noticeTitle": {
         "empty": "候補が見つかりませんでした",
         "remade": "作り直せませんでした",

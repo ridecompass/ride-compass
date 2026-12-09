@@ -85,6 +85,14 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
   );
 
   const selectPoint = useCallback((target: PointTarget) => setChosenPoint(target), []);
+  // 形を切り替える。目的地へ切り替えて目的地がまだ無ければ、目的地を選ぶ（次に地図を押すと目的地が置かれる）。
+  const switchShape = useCallback(
+    (nextLoop: boolean) => {
+      setLoop(nextLoop);
+      if (!nextLoop && placedDestination === null) setChosenPoint({ role: "destination" });
+    },
+    [setLoop, placedDestination],
+  );
   // 通る順の並び（出発地・経由地・目的地。周回の間は目的地を除く）の`from`番目を`to`番目へ動かし、置いた位置の役割にする。
   // 置いていない目的地は空の席として並びの末尾にあり、経由地をそこへ動かすと目的地になる。出発地は位置の持ち主が持つので、
   // 呼び出し側が今の位置を渡す（先頭が変わったら、新しい先頭を出発地として置く。現在地を追っていた出発地も、動かした時点の
@@ -262,6 +270,7 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
     restore,
     loop,
     setLoop,
+    switchShape,
     distanceTargeted,
     setDistanceTargeted,
     distanceInput,

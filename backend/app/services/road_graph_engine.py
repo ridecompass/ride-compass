@@ -17,7 +17,6 @@ docs/modules/backend/routing-engine.mdが持つ。ここには、このファイ
 曲がりのものだけが効くので、残った側が禁止の腕で落ちた側が通れる腕なら、その入る区間からはそのNode対へ曲がれない。
 """
 
-import asyncio
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -25,6 +24,7 @@ from datetime import datetime
 
 import numpy as np
 
+from app.services.generation_slots import run_step
 from app.domain.stopwatch import add_elapsed_ms, elapsed_ms, start_timer, steps_note
 from app.domain.time_zone import as_series_time
 from app.domain.model_settings import ModelSettings
@@ -237,13 +237,13 @@ class RoadGraphEngine:
             arrays = material_arrays_of(road, self._settings.tuning)
             return arrays, build_search_materials(arrays, materials_steps_ms, cost_material_ids, self._settings.road_classes)
 
-        material_arrays, materials = await asyncio.to_thread(search_materials)
+        material_arrays, materials = await run_step(search_materials)
         materials_ms = elapsed_ms(materials_started)
         # 通過予定時刻の基準（出発時刻）。
         start = as_series_time(now)
 
         graph_started = start_timer()
-        lazy_graph = await asyncio.to_thread(build_lazy_road_graph, road.edge_from, road.edge_to, road.node_count)
+        lazy_graph = await run_step(build_lazy_road_graph, road.edge_from, road.edge_to, road.node_count)
         graph_ms = elapsed_ms(graph_started)
 
         # --- bbox全体ぶんのコスト配列の合成（レグごと。まず起点から離れる往路レグ） ---
@@ -275,7 +275,7 @@ class RoadGraphEngine:
             return (composer.excluded_during((0.0, reach_hours)), composer,
                     composer.compose("outbound", 0.0, +1, regulation_hours=(0.0, reach_hours)))
 
-        excluded, composer, outbound = await asyncio.to_thread(compose_outbound)
+        excluded, composer, outbound = await run_step(compose_outbound)
         cost_ms = elapsed_ms(cost_started)
 
         total_ms = elapsed_ms(stage_started)
@@ -313,16 +313,16 @@ class RoadGraphEngine:
         """
         started = start_timer()
         road = search.road
-        routable = await asyncio.to_thread(
+        routable = await run_step(
             compute_routable_nodes, road.edge_from, road.edge_to, search.excluded, road.node_count,
         )
-        node_index = await asyncio.to_thread(build_node_spatial_index, search.node_lat, search.node_lon, routable)
-        statics = await asyncio.to_thread(build_search_graph_statics, search.lazy_graph, search.composer.distance_m)
+        node_index = await run_step(build_node_spatial_index, search.node_lat, search.node_lon, routable)
+        statics = await run_step(build_search_graph_statics, search.lazy_graph, search.composer.distance_m)
         passable = ~search.excluded[search.lazy_graph.edge_rows]
-        accessible = await asyncio.to_thread(largest_strongly_connected_nodes, statics.csr, passable)
+        accessible = await run_step(largest_strongly_connected_nodes, statics.csr, passable)
         index_ms = elapsed_ms(started)
         turn_started = start_timer()
-        turn_structure = await asyncio.to_thread(self._build_turn_structure, search, statics)
+        turn_structure = await run_step(self._build_turn_structure, search, statics)
         logger.info(
             "prepare structures edges=%d states=%d transitions=%d index_ms=%d turn_ms=%d",
             road.edge_count, turn_structure.state_count, len(turn_structure.target_state),
@@ -444,7 +444,7 @@ class RoadGraphEngine:
         segments: list[list[int]] = []
         cumulative_m = 0.0
         for leg_index, (from_node, to_node) in enumerate(zip(node_sequence, node_sequence[1:])):
-            segment = await asyncio.to_thread(
+            segment = await run_step(
                 self._trace_leg, context, leg_index, from_node, to_node, cumulative_m, last_step(segments))
             if segment is None:
                 raise RoutingError("no path found between waypoints")
@@ -495,7 +495,7 @@ class RoadGraphEngine:
         end_node = fixed.end_node
         # 往路レグを、見込み所要時間（残りの距離の半分÷巡航速度）ぶんの時刻ビンで組み直す。
         # 木は出発からの経過時間を持ち回れるため、風を推定ではなく実際の経過時間で引ける。
-        outbound = await asyncio.to_thread(_outbound_leg, context, leg_index, fixed_m, remaining_km)
+        outbound = await run_step(_outbound_leg, context, leg_index, fixed_m, remaining_km)
         context.legs = [*context.legs[:leg_index], outbound]
         traveled = traveled_columns(context, fixed.edges)
 
@@ -514,9 +514,9 @@ class RoadGraphEngine:
         backward_tree = None
         if not uses_ring:
             # 帰りレグ: 終点へ向かうレグとして、全長の目標ぶんの所要時間を終点への到着予定時刻に置く。
-            inbound = await asyncio.to_thread(_inbound_leg, context, distance_km, remaining_km)
+            inbound = await run_step(_inbound_leg, context, distance_km, remaining_km)
             context.legs = [*context.legs[:leg_index + 1], inbound]
-            backward_tree = await asyncio.to_thread(
+            backward_tree = await run_step(
                 lambda: backward_search(context, leg_index + 1, end_node, traveled=traveled).tree(context)
             )
         tree_started = start_timer()
@@ -528,7 +528,7 @@ class RoadGraphEngine:
             )
             return search.tree(context, cost_limit=cost_limit)
 
-        tree = await asyncio.to_thread(outbound_tree)
+        tree = await run_step(outbound_tree)
         tree_ms = elapsed_ms(tree_started)
 
         def select_from_tree() -> _TurnaroundSelection:
@@ -631,7 +631,7 @@ class RoadGraphEngine:
 
         # 木のあとの処理（帯・順位付け・方位の表・間引き・往路の取り出し）は帯の点の数だけ重いので、スレッドの先で流す。
         # 共有の状態へ書く迂回率の学習と帰りレグの差し替えは、ループの上に残す。
-        selection = await asyncio.to_thread(select_from_tree)
+        selection = await run_step(select_from_tree)
         if selection.ring_nodes == 0:
             logger.info(
                 "select_turnarounds ring_nodes=0 reached=%d ring_km=[%.1f,%.1f] fixed_km=%.1f tree_ms=%d",
@@ -645,7 +645,7 @@ class RoadGraphEngine:
         if backward_tree is None:
             # 帰りレグ: 出発地へ向かうレグとして、周回の総所要時間（目標距離÷仮定速度）を出発地への
             # 到着予定時刻に置いて合成する（距離フィルタが目標±許容を強制するため定数扱いできる）。
-            inbound = await asyncio.to_thread(_inbound_leg, context, distance_km, remaining_km)
+            inbound = await run_step(_inbound_leg, context, distance_km, remaining_km)
             context.legs = [*context.legs[:leg_index + 1], inbound]
         turnarounds = selection.turnarounds
         logger.info(
@@ -689,10 +689,10 @@ class RoadGraphEngine:
         second_node = data.second_node
         if second_node is not None:
             bound_started = start_timer()
-            middle_bound = await asyncio.to_thread(cost_lower_bound_to, context, leg_index + 1, second_node, start=data.node)
+            middle_bound = await run_step(cost_lower_bound_to, context, leg_index + 1, second_node, start=data.node)
             add_elapsed_ms(context.trace_steps_ms, "pair_bound", bound_started)
             middle_started = start_timer()
-            found = await asyncio.to_thread(
+            found = await run_step(
                 lambda: forward_search(
                     context, leg_index + 1, data.node, last_step([*fixed.segments, data.outbound_edge_indices]),
                     traveled=traveled_columns(context, ridden),
@@ -706,7 +706,7 @@ class RoadGraphEngine:
         penalized_columns = traveled_columns(context, ridden)
         # 帰りレグ（`select_loop_turnarounds`が合成済み）で探す。
         return_started = start_timer()
-        return_edge_index_list = await asyncio.to_thread(
+        return_edge_index_list = await run_step(
             lambda: forward_search(
                 context, leg_index + 1, data.node if second_node is None else second_node,
                 last_step([*fixed.segments, data.outbound_edge_indices, middle]),

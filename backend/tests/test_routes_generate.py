@@ -19,6 +19,7 @@
 
 import asyncio
 import re
+import threading
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -28,10 +29,10 @@ import pytest
 import pytest_asyncio
 
 from app.api import dependencies
-from app.services.generation_slots import GenerationSlots
+from app.services.generation_slots import GenerationSlots, run_step
 from app.config import settings
 from app.domain.cost_axes import EFFORT_AXES
-from app.domain.errors import GENERATION_BUSY_MESSAGE
+from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESSAGE
 from app.domain.graph import node_key, parse_edge_id
 from app.domain.road_network import RoadNetwork
 from app.domain.road_avoidance import avoidance_rows
@@ -484,6 +485,49 @@ async def test_a_job_that_cannot_get_a_slot_in_time_fails_as_busy(client, world,
     world.weather.gate.set()
     for response in running:
         assert (await _wait(client, response.json()["job_id"]))["status"] == "done"
+
+
+async def test_a_cancelled_job_leaves_the_queue_at_once_and_a_running_one_gives_back_its_slot(client, world):
+    """やめた生成は、待ちに並んでいればその場で抜け（待てる数が空く）、作っている途中なら止まって枠を返す。やめたことは
+    失敗の文として残り、終わった・知らないジョブをやめても断らない。"""
+    world.weather = GatedWeather()
+    riders = settings.generate_max_concurrent + settings.generate_max_queued
+    accepted = [(await _post_as(rider)).json()["job_id"] for rider in range(riders)]
+    running, waiting = accepted[0], accepted[-1]
+    cancelled = {"status": "failed", "error": GENERATION_CANCELLED_MESSAGE}
+
+    assert (await client.delete(f"/api/routes/generate/{waiting}")).status_code == 204
+    assert await _wait(client, waiting) == cancelled
+    assert (await _post_as(riders)).status_code == 202
+    assert (await client.delete(f"/api/routes/generate/{running}")).status_code == 204
+    assert await _wait(client, running) == cancelled
+
+    world.weather.gate.set()
+    for job_id in accepted[1:-1]:
+        assert (await _wait(client, job_id))["status"] == "done"
+    assert (await client.delete(f"/api/routes/generate/{running}")).status_code == 204
+    assert (await client.delete("/api/routes/generate/unknown")).status_code == 204
+
+
+async def test_a_cancelled_job_stops_only_after_the_step_running_in_a_thread_ends():
+    """段の計算はスレッドで走るので途中では止められない。取り消しは段が終わってから効き、それまで枠を返さない。"""
+    started, release = threading.Event(), threading.Event()
+
+    def step():
+        started.set()
+        release.wait(5)
+        return "end"
+
+    job = asyncio.create_task(run_step(step))
+    await asyncio.to_thread(started.wait, 5)
+    for _ in range(2):  # 重ねて取り消されても待ち続ける
+        job.cancel()
+        await asyncio.sleep(0.05)
+        assert not job.done()
+
+    release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await job
 
 
 async def test_too_many_requests_from_one_client_are_refused(client):

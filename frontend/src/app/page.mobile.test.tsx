@@ -11,7 +11,7 @@
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { translate } from "@/i18n/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -96,7 +96,7 @@ describe("スマホの板", () => {
     expect(settingsBoard()).toBeInTheDocument();
   });
 
-  it("目的地へ切り替えると、上の探す欄から目的地の小窓を開け、目的地が決まるまで「ルートを作る」を押せず、理由を添える", async () => {
+  it("目的地へ切り替えると、目的地が決まるまで「ルートを作る」を押せず理由を添え、地図を押すと目的地が置かれ、探す欄から目的地の小窓を開ける", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const createRoute = () =>
@@ -106,15 +106,36 @@ describe("スマホの板", () => {
     await user.click(within(settingsBoard()).getByRole("radio", { name: "目的地" }));
     expect(createRoute()).toBeDisabled();
     expect(createRoute()).toHaveAttribute("aria-describedby");
-
-    await user.click(
-      within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.destinationSearch") }),
-    );
-    expect(screen.getByRole("searchbox", { name: translate("route.search.input", { title: "目的地" }) })).toHaveFocus();
-    await user.click(screen.getByRole("button", { name: "地図で置く" }));
+    // 目的地へ切り替えたら、案内のとおり地図を押すと目的地が置かれる（出発地は動かない）。
     clickMap(ELSEWHERE);
     expect(createRoute()).toBeEnabled();
     expect(createRoute()).not.toHaveAttribute("aria-describedby");
+    expect(within(settingsBoard()).getByRole("tabpanel", { name: "基本" })).toBeInTheDocument();
+
+    await user.click(
+      within(settingsBoard()).getByRole("button", {
+        name: new RegExp(`^${translate("route.routeForm.destinationChange", { name: "" })}`),
+      }),
+    );
+    expect(screen.getByRole("searchbox", { name: translate("route.search.input", { title: "目的地" }) })).toHaveFocus();
+  });
+
+  it("ルートを作っている間は出発の札に代えて「やめる」を出し、押すと作るのをやめて backend へも伝え、作る前の条件の板に戻る", async () => {
+    useMobileLayout();
+    const { user } = renderHome();
+    const cancel = { name: translate("route.generation.cancel") };
+    jobs.keepRunning();
+
+    const departure = { name: translate("route.routeForm.departure", { name: "現在地" }) };
+    await generate(user);
+    expect(within(settingsBoard()).queryByRole("button", departure)).not.toBeInTheDocument();
+    await user.click(within(settingsBoard()).getByRole("button", cancel));
+
+    await waitFor(() => expect(jobs.cancelled).toHaveLength(1));
+    expect(within(settingsBoard()).queryByRole("button", cancel)).not.toBeInTheDocument();
+    expect(within(settingsBoard()).getByRole("button", { name: translate("route.createRoute.name") })).toBeEnabled();
+    expect(screen.queryByRole("region", { name: "ルート結果" })).not.toBeInTheDocument();
+    expect(within(settingsBoard()).getByRole("button", departure)).toBeInTheDocument();
   });
 
   it("スマホで板を中の段へ広げている間は、地図の左下の俯瞰図を出さず、小へ戻すと出す", async () => {

@@ -1,7 +1,7 @@
-import asyncio
 import logging
 from collections.abc import Mapping, Sequence
 
+from app.services.generation_slots import run_step
 from app.domain.stopwatch import elapsed_ms, start_timer
 from app.domain.errors import SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.geo import LatLon
@@ -150,7 +150,7 @@ class GraphService:
         started = start_timer()
         tiles = tiles_covering_bbox(bbox, DETOUR_RATIO_SHARING_ZOOM)
         # 全区間を走査するので、イベントループの外で切り出す。
-        road = await asyncio.to_thread(_slice, self._network, bbox, disc, road_classes)
+        road = await run_step(_slice, self._network, bbox, disc, road_classes)
         try:
             self._reserved += self._memory.reserve(road.edge_count)
         except (SearchAreaTooLargeError, SearchMemoryBusyError) as exc:

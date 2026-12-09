@@ -4,7 +4,6 @@
 - **標高・風は探索フェーズで読んだ材料の中にある。** 経路確定後に外部へ取りに行かない。
 """
 
-import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -12,6 +11,7 @@ from typing import TypeVar, cast
 
 import numpy as np
 
+from app.services.generation_slots import run_step
 from app.domain.attributes import ElevationAttribute
 from app.domain.leg_costs import LegValues
 from app.domain.geo import compass_label
@@ -72,7 +72,7 @@ async def evaluate_routes(
     edges = {index: lean_edge(context, index) for index in dict.fromkeys(index for t in traced for index in t.data)}
     edges_by_candidate: list[list[LeanEdge]] = [[edges[index] for index in t.data] for t in traced]
     add_elapsed_ms(context.evaluate_steps_ms, "hydrate", hydrate_started)
-    return await asyncio.to_thread(
+    return await run_step(
         lambda: [
             _build_best_candidate(context, t, edges_in_path, start_time)
             for t, edges_in_path in zip(traced, edges_by_candidate)

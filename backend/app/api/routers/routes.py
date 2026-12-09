@@ -208,3 +208,10 @@ async def get_generate_job(
     if isinstance(record, job_registry.JobFailed):
         return RouteGenerateJobFailed(error=record.error)
     return RouteGenerateJobPending(status=record.status)
+
+
+@router.delete("/api/routes/generate/{job_id}", status_code=204)
+async def cancel_generate_job(job_id: str, slots: GenerationSlots = Depends(get_generation_slots)) -> None:
+    """生成をやめる。待ちに並んでいればその場で抜き、作っている途中なら計算の段の切れ目で止めて枠を返す。やめたかどうかは
+    返さず、終わった・知らないジョブにも204を返す。"""
+    slots.cancel(job_id)
