@@ -90,26 +90,12 @@ description: "検査とテストを手元・作業ブランチのCI・masterのC
 - **`mypy.ini`はASCIIだけで書く**（OSの既定の文字コードで読むので、日本語のWindows（cp932）では非ASCIIの1文字で起動に失敗する）。
 - 解析結果は`backend/.mypy_cache/`に残り、2回目以降は変わったファイルだけを見直す（開発機で、作業ツリーごとの初回は40〜70秒、2回目以降は2〜4秒）。
 
-### 層の向き（import-linter）
+### 宣言していない依存（knip）
 
-backendの層（[directory-layout.md](../../../docs/architecture/directory-layout.md)「backend」）の向きを、
-下の層が上の層を読んだ時点で止める。設定は`backend/.importlinter`、実行は`backend/`で`lint-imports`
-（引数なし）。同じ設定に、`domain/`が外部の書式を読む道具を読んだら止める`forbidden`契約も置く
-（`include_external_packages = True`なので、禁じる先に標準ライブラリの`io`も書ける。禁じられるのは最上位の名前だけ）。
-
-- **契約を緩める指定（`ignore_imports`）を足さない**。越境は、読む側を正しい層へ移すか、共有したいものを下の層へ下ろして解く。
-- **`.importlinter`はASCIIだけで書く**（`mypy.ini`と同じく、OSの既定の文字コードで読む）。
-- 解析結果は`backend/.import_linter_cache/`に残る（中に自分を無視する`.gitignore`を置くので、コミットには入らない）。
-
-### 使われないコード（knip）
-
-frontendで、入口（Next.jsのファイル規約・vitestとPlaywrightの設定・`package.json`のスクリプト）から辿れない
-ファイル・export・依存と、宣言せずに読んでいる依存（別の依存が偶然入れているもの）を止める。設定は`frontend/knip.json`、実行は`frontend/`で`npm run knip`。
-
-- **入口を足すのは、knipが既定で見つけない設定と手動の道具だけ**（例: `-c`で指定して使う
-  `playwright.live.config.ts`）。**無視の指定（`ignore`系）を足さない**——指摘は、消すか、入口として宣言するかの
-  どちらかで解く。
-- 同じファイルの中だけで使う名前も`export`を外す対象にする（既定のまま）。
+frontendで、`package.json`に宣言せずに読んでいる依存（別の依存が偶然入れているもの。それが外れると本番のビルドが壊れる）を
+止める。使われないファイル・export は見ない。設定は`frontend/knip.json`、実行は`frontend/`で`npm run knip`。
+開発機で`Array buffer allocation failed`で落ちたら`KNIP_DISABLE_RAW_TRANSFER=1`を付ける（構文解析器が約6GBを一度に取ろうとし、
+OSが約束できる空きを超える）。
 
 ## 開発機でのbackendテストの回し方
 

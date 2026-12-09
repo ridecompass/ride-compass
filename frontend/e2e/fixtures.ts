@@ -225,7 +225,6 @@ export async function expandMobileSheet(sheet: Locator) {
 
 /**
  * 「ルート設定」の板から距離の目標を指定してルートを生成し、候補が出て移った「ルート結果」の板を返す。
- * @public 撮影の脚本が口（`capture/context.ts`の`fixtures`）越しに呼ぶ。knipは口越しの呼び出しを辿れない。
  */
 export async function generateRoutes(page: Page, { distanceKm = 20 }: { distanceKm?: number } = {}) {
   const sheet = await openMobileSheet(page, "ルート設定");

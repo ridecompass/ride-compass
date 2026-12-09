@@ -198,8 +198,8 @@ issue に束ねて起こし（Pull Request 1本に収まらなければ子に分
 
 #### 差分の問い（読み方: 変更ファイルの全文）
 
-- レイヤーの向き（`backend/.importlinter`の`layers`契約。api → services・batch → infrastructure → domain）。
-  import の向きはCIの`lint-imports`が落とすので、ここではdomainにI/Oが漏れていないかを見る
+- レイヤーの向き（api → services・batch → infrastructure → domain。[directory-layout.md](../../docs/architecture/directory-layout.md)「backend」）。
+  下の層が上の層を読んでいないか、domainにI/Oが漏れていないかを見る
 - 責務分割が「同じ理由で変更されるもの」の単位になっているか
 - 依存: 直接依存・循環の芽・DI工場（`dependencies.py`）を迂回した構築
 - データフロー: ルート生成と地図レイヤーの一本道が保たれているか。費用の軸の追加の1本道から
@@ -281,7 +281,7 @@ issue に束ねて起こし（Pull Request 1本に収まらなければ子に分
 - API契約: `openapi.json` / `api.d.ts` が最新か。**同型の手動同期ペアで2回以上の再発が
   観測されたら、対応は「手順の再徹底」ではなく「機械的検知の追加」を第一候補にする**
   （置き場は実装側の道具——テスト・生成物のドリフト検査。`review_checks.py`へ足す条件は
-  [fixing.md](../rules/fixing.md)「検知器を足す条件は厳しい」）
+  [fixing.md](../rules/fixing.md)「機械で強制する条件は厳しい」）
 - ドメインルールの正準定義（路面語彙・highway 3スコープ・符号の定義）が、SQL・フロント・
   docsで一致しているか
 - 完了で閉じたタスクと実態（完了条件が実際に成立しているか）
@@ -425,5 +425,5 @@ UI（`next dev` のインジケータ・コンパイル遅延）でないかを�
 - 件数と分類だけを示して個票を省略しない
 - 「◯◯を一掃する」型の起票案で、対象をタスク本文へ列挙しない（**対象の導出方法**を書く）
 - 新しい自己申告のチェックを増やさない。思いついた確認は起票案にして人が見る。
-  `scripts/review_checks.py` の検知器にするのは、[fixing.md](../rules/fixing.md)「検知器を足す条件は厳しい」の
+  `scripts/review_checks.py` の検知器にするのは、[fixing.md](../rules/fixing.md)「機械で強制する条件は厳しい」の
   基準を満たし、既存の検知器と母集団が重ならないときだけ

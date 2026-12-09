@@ -93,7 +93,7 @@ paths:
 3. 使用量が想定内に収まっているかを確認する方法
 
 鍵・読み書きの骨格・掃除は`infrastructure/`のモジュールが持ち（例: 地域タイルは`region_tile_cache.py`）、`services/`とは値で
-やり取りする。上の層が`tile_cache.py`を直にimportすると`lint-imports`が落ちる
+やり取りする。上の層は`tile_cache.py`を直にimportしない
 （[directory-layout.md](../../docs/architecture/directory-layout.md)「backend」）。
 
 現在のディスク保持と掃除:

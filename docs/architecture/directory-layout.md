@@ -16,13 +16,6 @@ CI・フック・開発環境の用意のスクリプト）・`tools/`（アプ�
 （設定。`version.py`も同じ段）→`domain/`の順に並ぶ。**上の層は下の層を読み、下の層は上の層を
 読まない。`services/`と`batch/`は互いを読まない**——HTTPの組み立てと取込の組み立てが同じものを
 要るなら、それは下の層の持ち物である。層を飛ばして読むのはよい（例: `api/`が`domain/`を読む）。
-この向きは`backend/.importlinter`（import-linterの`layers`契約）が持ち、破るとCIの`lint-imports`で
-落ちる。関数の中のimportも、連鎖（AがBを読み、BがCを読む）も数える。`app/`の直下にディレクトリや
-モジュールを足すと、どの段か契約へ書くまで落ちる。
-
-別に、webアプリが起動時に読む層は`app.batch`をモジュール直下でimportしない（バッチ専用の重い
-依存を、それを入れていない本番のwebが連鎖で引き込むため）。`backend/ruff.toml`の`TID253`
-（`banned-module-level-imports`）が、CIの`ruff check`で落とす。
 
 各層が持つもの・持たないもの（持たないものの行き先は、書いてある層が持つ）:
 
@@ -34,7 +27,6 @@ CI・フック・開発環境の用意のスクリプト）・`tools/`（アプ�
   - **`dependencies.py`の公開関数は注入の口だけ**。`app`配下のどこかで`Depends(...)`の引数になるか、
     `main.py`が起動時に呼ぶものに限る。ルーターが普通の関数として呼ぶものは、部品を束ねる・判断を持つなら
     `services/`、DI工場でないHTTPの共通処理（レート制限等）なら`api/`の別モジュールへ置く。
-    `backend/tests/structure/test_dependency_factories.py`が落とす。
   - **DI工場が配るのは組み立てた部品だけ**——`services/`の実体、素通しの中継に使う`infrastructure/`のクライアント
     （例: 基礎地図のタイル）、開き方（例: ルート生成のジョブ）。DBのセッション・それを包んだだけのリポジトリと、呼び出しの
     結果は配らない。セッションを受けた側は、どのセッション工場（どのタイムアウト）の上で動くかを見られず、DI工場が
@@ -52,7 +44,7 @@ CI・フック・開発環境の用意のスクリプト）・`tools/`（アプ�
     関数が持ち、ルーターはそれを呼ぶ。宣言や結果から選ぶ・並べるのは`domain/`の判断で、ルーターは`domain/`の関数を呼ぶ。
     流れの無い口を独立に呼ぶのはよい。HTTPの持ち物（レート制限等）を段取りの途中で効かせるなら、呼ぶ関数として渡す
     （例: 気象庁タイルの中継はキャッシュに無いときだけ制限を数える）。`main.py`の定期ジョブも同じで、`services/`の口を
-    1つ呼ぶ。`backend/tests/structure/test_router_handlers_flow.py`が落とす。
+    1つ呼ぶ。
   - **組み立てるものが無い素通しは、`services/`を挟まず`infrastructure/`を直接呼んでよい**
     （例: 外部の地図タイルの中継・稼働状態の読み出し・管理用の操作）。判断を持たない中継役を
     `services/`へ置いても、読む場所が1つ増えるだけで守るものが無い。複数の部品を束ねる・
@@ -95,8 +87,7 @@ CI・フック・開発環境の用意のスクリプト）・`tools/`（アプ�
   向きのバケットのように、違う入力に同じ値を返す粒度も判断である）。SQL文に判断のリテラルを
   持たないのは`batch/`と同じ（例: 一方通行の材料の値式`divided_carriageway.py: oneway_material_sql`）。
   - **Redisの接続（`redis_client.py`・`redis_json_cache.py`）を読むのはこの層だけ**。上の層
-    （`main.py`・`api/`・`services/`・`batch/`）が直にimportすると、`backend/.importlinter`の
-    `forbidden`契約で`lint-imports`が落ちる。この層のモジュールを通して読むのはよい。
+    （`main.py`・`api/`・`services/`・`batch/`）は直にimportせず、この層のモジュールを通して読む。
   - **ディスクのキャッシュ（`tile_cache.py`）も同じ**で、上の層は鍵・骨格を持つこの層の
     モジュール（例: 地域タイルは`region_tile_cache.py`）を通して読む。
 - **`config.py`**: 環境変数から読む設定。`domain/`は読まない。
@@ -129,9 +120,7 @@ CI・フック・開発環境の用意のスクリプト）・`tools/`（アプ�
     パス・画面が埋めるパスのテンプレート）も、画面と共有するので同じくここに置き、取りに行く層は同じ配信元の
     ほかのパスをここから組む（例: 気象庁のタイルの根`domain/jma_tile_specs.py: JMA_DATA_ROOT`）。画面と共有しない
     上流のパス（例: 標高タイルを変換して配るときの取得元`infrastructure/gsi_dem_png.py: gsi_dem_png_path`）は書式で、
-    取りに行く層が持つ。画像やバイト列を読み書きする道具（`PIL`・`io`）を`domain/`が
-    読むと、`backend/.importlinter`の`forbidden`契約がCIの`lint-imports`で落とす。読み替えの表の
-    置き場は機械では落とさない: 表は辞書や関数で、書式かどうかは形からは見分けられない。
+    取りに行く層が持つ。画像やバイト列を読み書きする道具（`PIL`・`io`）も同じで、`domain/`は読まない。
   - **ログと処理時間の計測（単調時計）は持ってよい**——結果を変えない観測である。壁時計の「今」は
     読まず、要る関数は引数で受ける（読むと同じ入力で結果が変わり、テストも時計を差し替えることになる）。
   - 生成物へ出す表示の宣言（地図のレイヤー・凡例の語彙等）はここに置く。レジストリから導く
@@ -171,7 +160,7 @@ webアプリと別のプロセスで、その辞書へは何も読み込まれ�
 自分のプロセスで呼ぶ。
 
 組み立て（どの部品を注入するか）は`api/dependencies.py`が持ち、定期ジョブも同じ部品ならそこの
-工場を使う（`backend/tests/structure/test_dependency_factories.py`が落とす）。HTTPの経路に無い部品（起動時の読み込み等）
+工場を使う。HTTPの経路に無い部品（起動時の読み込み等）
 だけは`main.py`が組み立てる。
 
 スキーマは`infrastructure/`のORM宣言から`create_tables()`が作る。`backend/scripts/`は
@@ -192,8 +181,7 @@ VMはデプロイのたびに作業コピー（`~/ridecompass-repo`）をその�
 読まない**——2つの機能が同じものを要るなら、それは下の層の持ち物である。共有の層の中の向きは
 `components/` → `hooks/` → `services/` → `lib/`（`lib/`が一番下で、どの層も読まない）。`components/`の中では、
 `components/ui/`はそれを組み合わせた部品（`components/`の残り）を読まない。
-この4つの向きは`frontend/eslint.config.mjs`の`import/no-restricted-paths`が持ち、破るとCIのeslintで落ちる
-（機能の境界は`features/`の下のディレクトリから導くので、機能を足しても設定は書き足さない）。テストも同じ向きに従い、
+テストも同じ向きに従い、
 機能と`app/`の両方を読むテストは`app/`に置く。
 
 - **`app/`**: Next.js App Routerのページとroute handler（`/admin`配下の管理APIプロキシを含む）。
