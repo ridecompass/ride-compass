@@ -599,7 +599,8 @@
       }
     },
     "weather": {
-      "failedLabel": "観測値を取得できません",
+      "failedLabel": "{mark}: 観測値を取得できていません。押すと詳細を表示",
+      "failedMarkUsage": "観測値を取得できていない理由を開きます。",
       "failedUsage": "現在地の観測値を取得できていません[{error}]。取得は自動で続けており、取得できればここに表示します。",
       "stat": "{term}: ",
       "temperature": "気温",
