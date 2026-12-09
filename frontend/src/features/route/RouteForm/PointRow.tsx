@@ -89,13 +89,11 @@ export default function PointRow({
           {note && <span className={cn(textVariants({ variant: "note" }), "truncate")}>{note}</span>}
         </span>
       </Button>
-      {/* 右の操作は1つの組で、入らなければ組ごと次の段の右へ下げる。「地図で置く」「保存した地点」はスマホでは名前の幅が残らないので
-          出さず、行を押して開く小窓（地図で置く・保存した地点を持つ）に任せる。 */}
+      {/* 右の操作は1つの組で、入らなければ組ごと次の段の右へ下げる（スマホの幅では名前の下の段に並ぶ）。 */}
       <div className="ml-auto flex flex-none items-center gap-0.5">
         {placing && (
           <Button
             variant="ghost"
-            className="max-mobile:hidden"
             aria-label={t("route.pointRow.placeOnMap", { title })}
             onClick={onPlaceOnMap}
             usage={t("route.pointRow.placeOnMapUsage", { title, howTo: placeOnMapUsage(title) })}
@@ -106,7 +104,6 @@ export default function PointRow({
         )}
         <Button
           variant="ghost"
-          className="max-mobile:hidden"
           aria-label={t("route.search.findSaved", { title })}
           disabled={nothingToStar}
           onClick={(event) => onOpen("saved", event.currentTarget)}
