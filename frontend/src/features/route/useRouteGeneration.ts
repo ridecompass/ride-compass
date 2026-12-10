@@ -41,7 +41,7 @@ export interface RouteGenerationInputs {
   assumedSpeedKmh: number;
   /** 候補が並んでいるか（「条件が変わった」は比べる候補があるときだけ出す）。 */
   hasRoutes: boolean;
-  /** 生成の結果（backendの並び＝先頭が最も良い候補）。候補0件でも呼ぶ。 */
+  /** 生成の結果（backendの並び＝先頭が最も良い候補）。候補0件は、前の候補が無いときだけ呼ぶ。 */
   onGenerated: (routes: RouteCandidate[]) => void;
   /** 押した「生成」の結果（候補・候補0件・失敗・入力の誤り）。どれも「ルートの候補」でしか中身が見えない。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
@@ -135,15 +135,18 @@ export function useRouteGeneration({
       if (corrected) {
         conditions.setDestination((current) => (current === generationInput.destination ? corrected : current));
       }
-      // 並びはbackendの費用の順のまま（先頭が最も良い候補。一覧は最速の印の1本を基準として別に先頭へ置く）。
-      onGenerated(candidates);
-      // 補正があったら補正後の地点で入力を組み直す（ピンも動かしたので、直後に「条件が変わった」にならない）。
-      const generatedInput = corrected ? buildCurrentGenerationInput(corrected) : generationInput;
-      setGeneratedConditions({
-        destinationCorrected: Boolean(corrected),
-        input: generatedInput,
-        applied: used,
-      });
+      // 作り直しで0件なら、失敗と同じく前の候補とそれを作った条件を残す（空で置き換えると、前の候補へ戻れない）。
+      if (candidates.length > 0 || !hasRoutes) {
+        // 並びはbackendの費用の順のまま（先頭が最も良い候補。一覧は最速の印の1本を基準として別に先頭へ置く）。
+        onGenerated(candidates);
+        // 補正があったら補正後の地点で入力を組み直す（ピンも動かしたので、直後に「条件が変わった」にならない）。
+        const generatedInput = corrected ? buildCurrentGenerationInput(corrected) : generationInput;
+        setGeneratedConditions({
+          destinationCorrected: Boolean(corrected),
+          input: generatedInput,
+          applied: used,
+        });
+      }
       // 候補が出たことは「ルートの候補」の一覧と合図で分かるので、案内は候補0件のときだけ持つ。
       if (candidates.length === 0) {
         notice = {
