@@ -209,8 +209,8 @@ describe("layerBand", () => {
   it.each([
     { id: "surface", value: "unknown_class", key: "other", why: "層に無い区分の鍵はその他" },
     { id: "tunnel", value: null, key: "other", why: "どの区分にも入らない道はその他（該当なし）" },
-    { id: "landcover", value: "trees_percent", key: "trees_percent", why: "緑と水は最も多いクラスの行" },
-    { id: "landcover", value: null, key: "nodata", why: "緑と水の割合が無ければデータなし" },
+    { id: "landcover", value: "trees_percent", key: "trees_percent", why: "公園・水辺は最も多いクラスの行" },
+    { id: "landcover", value: null, key: "nodata", why: "公園・水辺の割合が無ければデータなし" },
   ])("$why", ({ id, value, key }) => {
     const layer = band(id);
     expect(layerBand(classed(id, [[{ distance_km: 1, value }], 1]), layer)).toEqual([

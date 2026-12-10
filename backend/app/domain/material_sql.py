@@ -76,7 +76,7 @@ BRIDGE_NORMALIZED_SQL = normalized_tag_sql("bridge")
 MOTOR_VEHICLE_NORMALIZED_SQL = normalized_tag_sql("motor_vehicle")
 BICYCLE_NORMALIZED_SQL = normalized_tag_sql("bicycle")
 
-# 自転車インフラ系材料（highway_is_cycleway以外）が参照するcyclewayタグの完全な集合。
+# 自転車の走る所の材料（highway_is_cycleway以外）が参照するcyclewayタグの完全な集合。
 CYCLEWAY_TAG_NAMES = ("cycleway", "cycleway:left", "cycleway:right", "cycleway:both")
 # 上記いずれかに値があるかを見るARRAY式（どのタグにも値が無い場合のみ欠損）。
 _CYCLEWAY_TAGS_ARRAY_SQL = "ARRAY[" + ", ".join(normalized_tag_sql(tag) for tag in CYCLEWAY_TAG_NAMES) + "]"

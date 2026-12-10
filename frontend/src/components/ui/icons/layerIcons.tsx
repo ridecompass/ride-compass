@@ -118,7 +118,7 @@ export function RoadSurfaceIcon({ size = 16 }: IconProps) {
   );
 }
 
-/** 農道・林道の等級: 轍の2本線と、その間に生えた草。路面の種類（RoadSurfaceIcon）とは別のタグの話なので意匠を分ける */
+/** 農道・林道の荒れ具合: 轍の2本線と、その間に生えた草。路面の種類（RoadSurfaceIcon）とは別のタグの話なので意匠を分ける */
 export function TrackGradeIcon({ size = 16 }: IconProps) {
   return (
     <svg width={size} height={size} {...svgProps}>

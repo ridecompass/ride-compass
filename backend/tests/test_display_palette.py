@@ -127,7 +127,7 @@ def axis(key: str, count: int, glyphs: bool = False, **fields) -> DisplayAxisSpe
 
 
 def test_only_the_first_axis_with_a_palette_gets_colors_and_only_declared_glyphs_reach_the_screen():
-    """2本目の軸（大きさで示す重大度等）に色を配ると、地図のどこにも塗られない色が凡例にだけ並ぶ。画面は行が`glyph`の
+    """2本目の軸（大きさで示す事故の「死亡事故か」等）に色を配ると、地図のどこにも塗られない色が凡例にだけ並ぶ。画面は行が`glyph`の
     鍵を持つかで凡例の見本を絵にするかを分けるので、持たない行に空の値を配ると、大きさだけを示す行まで絵の見本になる。"""
     attribute = PrimaryAttributeSpec(
         attr_id="attr_a",

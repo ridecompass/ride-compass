@@ -468,7 +468,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_sql=SURFACE_NORMALIZED_SQL,
         coverage=_tag_coverage(SURFACE_NORMALIZED_SQL, "surface", "unknown"),
     ),
-    # 自転車インフラの分類を、材料の側で正規化したフラグ群。読む側はタグの読み方を知らない。
+    # 自転車の走る所の分類を、材料の側で正規化したフラグ群。読む側はタグの読み方を知らない。
     "highway_is_cycleway": MaterialSpec(
         material_id="highway_is_cycleway",
         label="道路種別が自転車専用道",
@@ -593,7 +593,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     ),
     "tracktype": MaterialSpec(
         material_id="tracktype",
-        label="農道・林道の等級",
+        label="農道・林道の荒れ具合",
         description=(
             "OSMの農道・林道の路面等級タグ(tracktype)の値"
             f"（{next(iter(TRACKTYPE_VALUE_LABELS))}={next(iter(TRACKTYPE_VALUE_LABELS.values()))}〜"
