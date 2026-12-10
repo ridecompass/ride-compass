@@ -107,7 +107,7 @@ export async function currentLensLabel(page: Page, catalog: LiveCatalog): Promis
 export async function routeSegmentsPainted(page: Page): Promise<{ drawn: number; withValue: number }> {
   const { missing, drawn, segments } = await page.evaluate(async (target) => {
     const map = window.__liveMap();
-    const layers = window.__liveScene().layers.map((layer) => ({
+    const layers = window.__liveMapProps().scene.layers.map((layer) => ({
       ...layer,
       spec: layer.spec as { id: string; source?: string; paint?: Record<string, unknown> },
     }));
