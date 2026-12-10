@@ -41,7 +41,7 @@ import {
   rightClickMap,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
-import { costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
+import { TWO_COST_AXES, costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
 import type { Coordinates } from "@/types/route";
 import { inspectorResult } from "@/testing/roadInspector";
 
@@ -175,7 +175,11 @@ describe("ルートを作る", () => {
     const { user } = renderHome();
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     await user.click(
-      within(screen.getByRole("radiogroup", { name: translate("route.settings.totalScale") })).getByRole("radio", {
+      within(
+        await screen.findByRole("radiogroup", {
+          name: translate("route.settings.totalScale", { total: TWO_COST_AXES.total_lens.label }),
+        }),
+      ).getByRole("radio", {
         name: costLevelLabel(COST_STRENGTH_LEVELS, 1.5),
       }),
     );
@@ -231,7 +235,11 @@ describe("ルートを作る", () => {
     expect(pressed()).toBe("夜");
 
     await user.click(
-      within(screen.getByRole("radiogroup", { name: translate("route.settings.totalScale") })).getByRole("radio", {
+      within(
+        await screen.findByRole("radiogroup", {
+          name: translate("route.settings.totalScale", { total: TWO_COST_AXES.total_lens.label }),
+        }),
+      ).getByRole("radio", {
         name: costLevelLabel(COST_STRENGTH_LEVELS, 2),
       }),
     );
@@ -276,7 +284,7 @@ describe("ルートを作る", () => {
     await user.click(
       screen.getByRole("button", {
         name: translate("common.info.show", {
-          name: translate("common.infoOf", { name: translate("route.settings.total") }),
+          name: translate("common.infoOf", { name: "全部" }),
         }),
       }),
     );
