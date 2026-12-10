@@ -1,13 +1,14 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { translate } from "@/i18n/config";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import * as costAxes from "@/testing/costAxes";
 import * as fixtures from "../e2e/fixtures";
 import * as states from "../e2e/states";
 import { installPageHelpers } from "../e2e/pageHelpers";
 import { LIVE_POINT } from "../e2e-live/live";
-import { chooseLens, settleMap } from "../e2e-live/mapReads";
+import { chooseLens, lensPill, settleMap } from "../e2e-live/mapReads";
 import { fileName } from "./fileName.mjs";
 import { composeKeyboard } from "./keyboard";
 import { upstream, type WorktreeBackend } from "./worktreeBackend";
@@ -46,6 +47,8 @@ export interface CaptureContext {
   /** src/testing/costAxes.ts の費用の軸の一覧の雛形（costAxisCatalog・costAxisEntry 等）。モックの一覧を組むときに使う（画面の設定は
    * fixtures.clientConfigFixture）。 */
   costAxes: typeof costAxes;
+  /** 画面の文の辞書（frontend/messages/ja.json）を ID で引く。部品を名前で探すときに使い、画面の文を脚本へ写さない。 */
+  translate: typeof translate;
   /** アプリを開き、地図の全ソースの読み終わりまで待つ。初回の案内は閉じた状態で開く。 */
   open(options?: OpenOptions): Promise<void>;
   /**
@@ -109,12 +112,12 @@ export type CaptureScript = (context: CaptureContext) => Promise<void>;
 const STILL = { animations: "disabled" } as const;
 
 /** 「表示」のボタンと、押すと開く一覧の名前（`MapOverlayControls`）。 */
-const OVERLAY_LIST_NAME = "地図に表示する情報";
+const OVERLAY_LIST_NAME = translate("map.overlay.listName");
 
 /** レンズの一覧の行の名前。選び損ねた直後にも呼ぶので、一覧が開いていても閉じていても読み、閉じて返す。 */
 async function lensLabels(page: Page): Promise<string[]> {
-  const group = page.getByRole("radiogroup", { name: "難所を色で見る" });
-  if (!(await group.isVisible())) await page.getByRole("button", { name: /^難所を色で見る/ }).click();
+  const group = page.getByRole("radiogroup", { name: translate("common.burdenPaint") });
+  if (!(await group.isVisible())) await lensPill(page).click();
   // 行の文から、読み上げだけの文（.sr-only）と隠した絵を除き、chooseLens が当てる見えている名前だけにする。
   const labels = await group.getByRole("radio").evaluateAll((radios) =>
     radios.map((radio) => {
@@ -151,6 +154,7 @@ export function captureContext(
     fixtures,
     states,
     costAxes,
+    translate,
     settle,
     async open({ point, zoom, layers = [], storedState, routes } = {}) {
       // 道の線の層は画面の設定が配るので、前もって照らせるのはモックの層だけ（本物の backend の層は開いた画面が決める）。
@@ -177,7 +181,7 @@ export function captureContext(
       });
       await page.goto("/");
       await expect(page.locator(fixtures.MAIN_MAP)).toBeVisible({ timeout: 60_000 });
-      await expect(page.getByText("地図を読み込み中…")).toBeHidden({ timeout: 60_000 });
+      await expect(page.getByText(translate("map.load.loading"))).toBeHidden({ timeout: 60_000 });
       await settle();
       if (zoom !== undefined) {
         await page.evaluate((z) => window.__liveMap().jumpTo({ zoom: z }), zoom);
@@ -222,22 +226,28 @@ export function captureContext(
       await settle();
     },
     async openLegend(layer, row) {
-      const trigger = page.getByRole("button", { name: `${layer}の説明と凡例`, exact: true });
-      // ▶は「表示」の一覧の行にある。
+      const details = translate("map.legend.rowDetails", { label: layer });
+      const trigger = page.getByRole("button", { name: details, exact: true });
+      // 行の ▾ は「表示」の一覧にある。
       const list = page.getByRole("dialog", { name: OVERLAY_LIST_NAME, exact: true });
       if (!(await list.isVisible())) await page.getByRole("button", { name: OVERLAY_LIST_NAME, exact: true }).click();
       await expect(list).toBeVisible();
       if (!(await trigger.isVisible())) {
-        throw new Error(`凡例「${layer}」を開けない。選べる凡例: ${(await ariaLabels(list, "の説明と凡例")).join(" / ")}`);
+        throw new Error(
+          `凡例「${layer}」を開けない。選べる凡例: ${(await ariaLabels(list, translate("map.legend.rowDetails", { label: "" }))).join(" / ")}`,
+        );
       }
       // 内訳は一覧の行のすぐ下に開く。
-      const panel = page.getByRole("region", { name: `${layer}の説明と凡例` });
+      const panel = page.getByRole("region", { name: details });
       if (!(await panel.isVisible())) await trigger.click();
       await expect(panel).toBeVisible();
       if (row !== undefined) {
-        const info = panel.getByRole("button", { name: `${row}の説明を表示`, exact: true });
+        const info = panel.getByRole("button", {
+          name: translate("map.legend.descriptionToggle", { label: row, open: "false" }),
+          exact: true,
+        });
         if (!(await info.isVisible())) {
-          const rows = await ariaLabels(panel, "の説明を表示");
+          const rows = await ariaLabels(panel, translate("map.legend.descriptionToggle", { label: "", open: "false" }));
           // 行が1つも無ければ、内訳が出している文を添えて、止まった原因を読めるようにする。
           const shown = rows.length > 0 ? rows.join(" / ") : `（無い。内訳の文: ${(await panel.innerText()).trim()}）`;
           throw new Error(`凡例「${layer}」の行「${row}」の説明を開けない。説明のある行: ${shown}`);
