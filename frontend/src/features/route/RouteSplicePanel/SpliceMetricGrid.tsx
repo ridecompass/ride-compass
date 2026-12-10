@@ -14,7 +14,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import type { RouteCandidate } from "@/types/route";
 
-/** 区間の乗り換えの編集面の指標（ルート結果と同じ項目）。2列×2行で、1セルに「元→編集後 差」を収め、元→編集後の位置を縦に揃える。 */
+/** 区間の乗り換えの編集面の指標（ルートの候補と同じ項目）。2列×2行で、1セルに「元→編集後 差」を収め、元→編集後の位置を縦に揃える。 */
 export default function SpliceMetricGrid({
   displayed,
   preview,

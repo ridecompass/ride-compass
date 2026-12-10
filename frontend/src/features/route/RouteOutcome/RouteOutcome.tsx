@@ -166,7 +166,7 @@ export default function RouteOutcome({
     return (
       progress || (
         <p className={textVariants({ variant: "hint" })}>
-          <GuideText text={t("outcome.empty")} />
+          <GuideText text={t("outcome.empty", { settings: t("settingsTabs.label"), generate: t("generate.name") })} />
         </p>
       )
     );

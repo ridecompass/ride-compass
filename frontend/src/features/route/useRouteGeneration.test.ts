@@ -106,7 +106,9 @@ describe("入力の誤り", () => {
     act(() => rendered.result.current.conditions.switchShape(false));
     await submit(rendered);
 
-    expect(rendered.result.current.generation.outcome?.message).toBe(translate("route.formSubmit.noDestination"));
+    expect(rendered.result.current.generation.outcome?.message).toBe(
+      translate("route.formSubmit.noDestination", { loop: translate("route.shape.loop") }),
+    );
   });
 });
 
