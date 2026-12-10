@@ -296,7 +296,7 @@ export default function PointSearch({
 }
 
 /** 画面いっぱいの検索の一覧の並べ方: 行の内の余白を画面の端の側へ出し、行の印を見出しと同じ左端にそろえる。 */
-const SCREEN_LIST = "-ml-3";
+const SCREEN_LIST = "-ml-2";
 
 /**
  * スマホの住所・施設の検索の画面（画面いっぱいに開き、条件の板と重ねない）。頭の行に「‹」（閉じて条件の板へ戻る）と打つ欄を置き、その下を
@@ -352,7 +352,7 @@ function SearchScreen({
           </Button>
           {searchForm}
         </div>
-        <div className="flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto px-4 pb-4">{children}</div>
+        <div className="flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto px-3 pb-4">{children}</div>
       </ScreenDialogContent>
     </DialogRoot>
   );
