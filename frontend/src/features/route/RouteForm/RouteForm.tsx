@@ -256,7 +256,7 @@ function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: M
           }
         />
       </div>
-      <div className={cn("sticky bottom-0 z-10 flex pt-1", "bg-background")}>
+      <div className={cn("sticky bottom-0 z-10 flex", "bg-background")}>
         {createRoute((variant) => (
           <DistanceChip conditions={conditions} variant={variant} />
         ))}
