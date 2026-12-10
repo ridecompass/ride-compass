@@ -123,7 +123,7 @@ describe("難所を取れなかったとき", () => {
     );
     renderPopup();
 
-    await user.click(await screen.findByRole("button", { name: "再試行" }));
+    await user.click(await screen.findByRole("button", { name: translate("common.retry") }));
 
     expect(await screen.findByRole("group", { name: "難所の内訳" })).toHaveTextContent("+12秒");
   });
