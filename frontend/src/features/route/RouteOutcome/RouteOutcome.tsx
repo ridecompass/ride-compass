@@ -68,6 +68,52 @@ function leastBurdenId(routes: readonly RouteCandidate[]): string | null {
   return at.length === 1 ? at[0].id : null;
 }
 
+interface CardFigure {
+  value: number;
+  text: string;
+}
+
+/** カードで見比べる列ごとの値と、その出し方（所要時間の無い候補は値を持たない）。どの列もいちばん小さい値が良い。 */
+const cardValue = {
+  duration: (route: RouteCandidate): CardFigure | null =>
+    route.estimated_duration_seconds === null
+      ? null
+      : { value: route.estimated_duration_seconds, text: formatDurationShort(route.estimated_duration_seconds) },
+  distance: (route: RouteCandidate): CardFigure => ({
+    value: route.distance_km,
+    text: `${route.distance_km.toFixed(1)}km`,
+  }),
+  burden: (route: RouteCandidate): CardFigure => ({
+    value: route.penalty.total_seconds,
+    text: formatPenalty(route.penalty.total_seconds),
+  }),
+};
+type CardColumn = keyof typeof cardValue;
+
+/** 列ごとに、いちばん良い値を出す候補。比べるのは出した文字で、丸めて同じに見える値は全部を良いとする（片方だけ強めると、
+ * 同じ数字の強さが違って見える）。候補が1件なら比べる相手が無いので、どれも強めない。 */
+function bestCardValues(routes: readonly RouteCandidate[]): Record<CardColumn, ReadonlySet<string>> {
+  const best = (column: CardColumn): ReadonlySet<string> => {
+    const shown = routes.flatMap((route) => {
+      const figure = cardValue[column](route);
+      return figure === null ? [] : [{ id: route.id, ...figure }];
+    });
+    if (routes.length < 2 || shown.length === 0) return new Set();
+    const least = shown.reduce((a, b) => (b.value < a.value ? b : a));
+    return new Set(shown.filter((entry) => entry.text === least.text).map((entry) => entry.id));
+  };
+  return { duration: best("duration"), distance: best("distance"), burden: best("burden") };
+}
+
+/** カードの1つの値。その列でいちばん良い値は、太く本文の色で強める（`data-state="best"`）。 */
+function CardValue({ text, best }: { text: string; best: boolean }) {
+  return (
+    <span data-state={best ? "best" : undefined} className={cn(best && "font-bold text-foreground")}>
+      {text}
+    </span>
+  );
+}
+
 /** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの負荷（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
  * 示す。値が無ければ値なしの色。段の表は候補ごとに作り直さず、1度作って候補ごとに引く。 */
 function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: RouteCandidate) => string {
@@ -157,6 +203,7 @@ export default function RouteOutcome({
   // 候補のカードの1段で、カードを押すと候補を選ぶ。カードは所要時間・距離・負荷を持ち、開かずに見比べられる。カードの下に
   // 詳細の入口（スマホ）と「走行開始」を置き、PC は詳細を続けて出す。
   const leastBurden = leastBurdenId(routes);
+  const best = bestCardValues(routes);
   const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
   const windNotice = windPreviousRunNotice(
@@ -206,14 +253,15 @@ export default function RouteOutcome({
                       {name}
                       {route.id === leastBurden && <> {t("outcome.leastBurden")}</>}
                     </span>{" "}
-                    <span>
-                      {route.estimated_duration_seconds === null
-                        ? "—"
-                        : formatDurationShort(route.estimated_duration_seconds)}
-                    </span>{" "}
+                    <CardValue text={cardValue.duration(route)?.text ?? "—"} best={best.duration.has(route.id)} />{" "}
                     <span className={cn("text-caption", "font-normal text-muted")}>
-                      {route.distance_km.toFixed(1)}km{tCommon("listSeparator")}
-                      {t("outcome.burden", { amount: formatPenalty(route.penalty.total_seconds) })}
+                      <CardValue text={cardValue.distance(route).text} best={best.distance.has(route.id)} />
+                      {tCommon("listSeparator")}
+                      {t.rich("outcome.burden", {
+                        amount: () => (
+                          <CardValue text={cardValue.burden(route).text} best={best.burden.has(route.id)} />
+                        ),
+                      })}
                     </span>
                   </span>
                 </ChoiceCard>
