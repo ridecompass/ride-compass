@@ -228,7 +228,8 @@ export async function openMobileSheet(page: Page, name: MobileSheetName) {
   const sheet = page.getByRole("region", { name: MOBILE_SHEET_NAMES[name] });
   await expect(async () => {
     if (!(await sheet.isVisible())) {
-      await page.getByRole("button", { name: MOBILE_FACE_SWITCH[name] }).click();
+      // 操作の待ちに上限を付けないと、押せない間に1回の試みが終わらず、toPass がやり直せない。
+      await page.getByRole("button", { name: MOBILE_FACE_SWITCH[name] }).click({ timeout: 2000 });
     }
     await expect(sheet).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 30_000 });
