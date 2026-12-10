@@ -6,8 +6,8 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
 import { OverviewMapIcon } from "@/components/ui/icons/lucideIcons";
-import { createBaseMap } from "@/features/map/baseMap";
-import { MapLoadingBadge } from "@/features/map/MapView/MapLoadStatus";
+import { createBaseMap } from "@/components/BaseMap/baseMap";
+import { MapLoadingBadge } from "@/components/BaseMap/MapLoadingBadge";
 import type { MapTheme } from "@/lib/mapTheme";
 import { isStyleReady, runWhenStyleLoaded } from "@/features/map/layers/mapStyleOps";
 import {

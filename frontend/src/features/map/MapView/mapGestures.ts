@@ -9,6 +9,8 @@
  * `touchend`のあとに`mousedown`・`mouseup`・`click`をこの順に出す。UI Events: `click`の前にはいつも`mousedown`が来る）。
  */
 
+import { TAP_TOLERANCE_PX } from "@/components/BaseMap/baseMap";
+
 type Point = { readonly x: number; readonly y: number };
 
 /** 受ける地図の出来事。`fingers`は今触れている指の数（`TouchEvent.touches`）。`hitsTarget`は押した所に押せる物があるか。
@@ -26,10 +28,6 @@ export type MapGestureEvent =
 
 /** 呼ぶ側がすること。`tap`・`longPress`はすぐ開く。`waitTap`はダブルタップの1回目でないと確かめてから開く。 */
 export type MapGestureAction = "tap" | "waitTap" | "longPress";
-
-/** 押してから離すまでに指がこれより動いたら、地図をずらす操作。地図を作るときに MapLibre の`clickTolerance`へも渡し、MapLibre が
- * 地図をずらし始める幅と同じにする（`features/map/baseMap.ts: createBaseMap`）。 */
-export const TAP_TOLERANCE_PX = 3;
 
 interface Press {
   readonly start: Point;

@@ -54,7 +54,7 @@
 
 | ファイル | 責務 |
 |---|---|
-| `scripts/copy-maplibre-worker.mjs` | maplibre-glのWorkerを静的配信できる場所へ複製する（[地図: 宣言と地図への当て方](map-scene.md)の`features/map/maplibreWorker.ts`の行）。複製物はリポジトリへ置かない |
+| `scripts/copy-maplibre-worker.mjs` | maplibre-glのWorkerを静的配信できる場所へ複製する（[地図: 宣言と地図への当て方](map-scene.md)の`components/BaseMap/maplibreWorker.ts`の行）。複製物はリポジトリへ置かない |
 | `scripts/prepare-standalone.mjs` | standalone構成のビルド成果物へ`.next/static`と`public`を写し、手元・CIのE2Eで本番と同じ入口を起こせるようにする |
 | `scripts/image.mjs` | 本番のfrontendの像を作る（CIと、frontendのデプロイの手動の起動が呼ぶ）。像へ渡す環境変数の組は撮影の道具も同じものを使う |
 | `scripts/capture.mjs`・`scripts/capture/` | 画面を、選んだ版と応答で開き、脚本で進めた状態を撮る（[デザイン基盤](frontend-design-system.md)「7. 実機確認の方法」） |

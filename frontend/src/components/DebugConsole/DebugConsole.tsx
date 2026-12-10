@@ -97,7 +97,9 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-2 py-1 wrap-anywhere">
         {entries.length === 0 && <p className={textVariants({ variant: "hint" })}>{t("waiting")}</p>}
         {entries.length > 0 && visibleEntries.length === 0 && (
-          <p className={textVariants({ variant: "hint" })}>{t("noMatch", { total: String(entries.length) })}</p>
+          <p className={textVariants({ variant: "hint" })}>
+            {t("noMatch", { all: t("levels.info"), total: String(entries.length) })}
+          </p>
         )}
         {visibleEntries.map((entry) => {
           const detail = detailText(entry);

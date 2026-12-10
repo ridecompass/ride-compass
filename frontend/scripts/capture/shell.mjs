@@ -5,7 +5,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const frontendRoot = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
-export const playwright = path.join(frontendRoot, "node_modules", "@playwright", "test", "cli.js");
+
+/** frontend のディレクトリ（作業ツリーか取り出した版）に入っている Playwright の CLI。 */
+export function playwrightCli(dir) {
+  return path.join(dir, "node_modules", "@playwright", "test", "cli.js");
+}
 
 export function fail(message) {
   console.error(`[capture] ${message}`);
@@ -26,9 +30,13 @@ export function run(command, args, { cwd = frontendRoot, env = {} } = {}) {
   return result.status ?? 1;
 }
 
-/** Chromium を入れて起こせるかを試し、Linux なら起こすのに要る依存と日本語のフォントを入れる。 */
-export function prepareBrowser() {
-  if (run(process.execPath, [playwright, "install", "chromium"]) !== 0) fail("Chromium を入れられない");
+/**
+ * dir の Playwright が使う Chromium を入れて起こせるかを試し、Linux なら起こすのに要る依存と日本語のフォントを入れる
+ * （Chromium は @playwright/test の版ごとに別のものが要る）。
+ */
+export function prepareBrowser(dir) {
+  const playwright = playwrightCli(dir);
+  if (run(process.execPath, [playwright, "install", "chromium"], { cwd: dir }) !== 0) fail("Chromium を入れられない");
   if (process.platform !== "linux") return;
   const launches = () =>
     spawnSync(
@@ -37,7 +45,7 @@ export function prepareBrowser() {
         "-e",
         "require('@playwright/test').chromium.launch().then((b) => b.close()).then(() => process.exit(0), () => process.exit(1))",
       ],
-      { cwd: frontendRoot },
+      { cwd: dir },
     ).status === 0;
   if (!launches()) {
     console.log("[capture] Chromium を起こせないので、起こすのに要る依存を入れる");

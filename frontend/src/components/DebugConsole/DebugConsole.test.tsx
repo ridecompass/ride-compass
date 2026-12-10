@@ -111,7 +111,11 @@ describe("DebugConsole", () => {
       "error",
     );
 
-    expect(screen.getByText(translate("common.debugConsole.noMatch", { total: "2" }))).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        translate("common.debugConsole.noMatch", { all: translate("common.debugConsole.levels.info"), total: "2" }),
+      ),
+    ).toBeInTheDocument();
   });
 
   it("コピーすると出している行だけを1行ずつ渡し、コピーしたことを名前で出す", async () => {
