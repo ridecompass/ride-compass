@@ -42,7 +42,10 @@ export default function StaticMap({ paths, startZoom, padding, maxZoom, classNam
     map.on("error", () => setLoading(false));
     create(map);
     const bounds = computePathBounds(paths);
-    if (bounds !== null) map.fitBounds(bounds, { padding, maxZoom, animate: false });
+    // maplibre は渡した欄を既定へ重ねるので、`maxZoom: undefined`を置くと上限が消えて寄せ先が NaN になる。
+    if (bounds !== null) {
+      map.fitBounds(bounds, { padding, animate: false, ...(maxZoom === undefined ? {} : { maxZoom }) });
+    }
     return () => map.remove();
   }, [paths, startZoom, padding, maxZoom]);
 
