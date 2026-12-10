@@ -52,7 +52,6 @@
     "costAxisCatalog": {
       "label": "負荷の種類の一覧",
       "effect": "負荷の種類ごとの割合を変えられません。",
-      "names": "[{names}]",
       "failed": "取得できません",
       "loading": "読み込み中"
     },
@@ -373,18 +372,17 @@
       }
     },
     "savedList": {
-      "empty": "保存した{noun}はまだありません。",
-      "howToSave": "{noun}の保存の仕方",
+      "empty": "保存したコースはまだありません。",
+      "howToSave": "コースの保存の仕方",
       "removeUsage": "この項目をこの端末から消します。消す前に、確かめる窓を開きます。",
       "remove": "「{name}」を削除",
       "removeLabel": "削除",
       "removeTitle": "「{name}」を削除しますか?",
       "removeConfirm": "削除",
-      "irreversible": "消した{noun}は元に戻せません。"
+      "irreversible": "消したコースは元に戻せません。"
     },
     "savedConditions": {
       "storedName": "保存済みのコース",
-      "noun": "コース",
       "course": "コース",
       "save": "現在のコースを保存",
       "saveSummary": "出発地・経由地・目的地と、周回か・距離・候補数を保存します。{weights}と{road}は含みません。",

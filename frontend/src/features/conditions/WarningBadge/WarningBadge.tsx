@@ -75,7 +75,7 @@ function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure
       </p>
       <List textRows className="mt-1 pl-4">
         {failures.map((failure) => (
-          <li key={failure.id} className={cn(textVariants({ variant: "hint" }), "")}>
+          <li key={failure.id} className={textVariants({ variant: "hint" })}>
             <span className="block">{failure.detail ? `${failure.label}: ${failure.detail}` : failure.label}</span>
             <span className="block">
               <GuideText text={failure.effect} />
@@ -129,7 +129,7 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
               >
                 {item.label}
               </span>
-              {item.title && <p className={cn(textVariants({ variant: "hint" }), "")}>{item.title}</p>}
+              {item.title && <p className={textVariants({ variant: "hint" })}>{item.title}</p>}
             </li>
           ))}
         </List>

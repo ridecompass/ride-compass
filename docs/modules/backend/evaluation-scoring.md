@@ -238,8 +238,8 @@
 - 土地被覆の割合材料は`edge_landcover.lc_*`（区間単位。
   [静的道路属性・タイル配信](static-road-attributes.md)）が持つクラス別の割合で、
   **どのクラスが割合列を持つかは`landcover.py: LANDCOVER_CLASSES`が単一の正本**で、
-  列指向テーブル・集計SQL・読み出しは、そこからクラス値の昇順で
-  導いた`PERCENT_CLASSES`を読む。材料もクラスの宣言から1クラス1材料で生成する（材料idは割合列の名前、
+  列指向テーブル・集計SQL・読み出しは、そこから導いた`domain/landcover.py: PERCENT_FIELDS`（割合列の名前の順）を読む。
+  配布元のラスタの画素値と割合列の対応は`infrastructure/source_models.py: LULC_CLASS_PIXELS`が持つ。材料もクラスの宣言から1クラス1材料で生成する（材料idは割合列の名前、
   表示名はクラスの表示名から作る）ため、クラスを足せば材料も揃って増える。列の名前の規則
   （`lc_<鍵>`）は`landcover.py: landcover_key`だけが持つ。
   **材料の値式は`em.lc_*`だけを読み、区間の値が無いときに道1本の値へ落とさない**——区間の値は全区間ぶん
