@@ -144,14 +144,14 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
           </>
         )}
       </aside>
-      {/* 閉じている間も隠すだけで残す（「保存済み」の名前の下書きを失わない）。 */}
+      {/* 閉じている間も隠すだけで残す（「保存済み」の名前の下書きを失わない）。地図の左上の「情報」のボタンを覆わないよう、その下から始める。 */}
       {panels.desktopPanels && (
         <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)} asChild>
           <section
             hidden={settingsTab === "generate"}
             aria-label={t("route.routeForm.details")}
             {...panels.touchPanel("routeSettings")}
-            className="group/panel absolute top-3 left-[calc(var(--app-sidebar-width)+0.75rem)] z-20 flex max-h-[calc(100%-1.5rem)] w-[var(--app-sidebar-width)] flex-col gap-2 overflow-y-auto rounded-md border border-border bg-surface p-4 shadow-float"
+            className="group/panel absolute top-[calc(0.75rem+var(--map-ctrl-button-size)+0.5rem)] left-[calc(var(--app-sidebar-width)+0.75rem)] z-20 flex max-h-[calc(100%-2.25rem-var(--map-ctrl-button-size))] w-[var(--app-sidebar-width)] flex-col gap-2 overflow-y-auto rounded-md border border-border bg-surface p-4 shadow-float"
           >
             <DetailsHeader onSettingsTabChange={onSettingsTabChange} />
             {detailsBody}
