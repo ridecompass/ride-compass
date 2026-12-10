@@ -41,6 +41,9 @@ interface RulerProps {
 // コマは`data-ruler-frame`の子だけにする（行の直下に置く数字の札をコマに数えない）。
 const baseEmblaOptions = { align: "center" as const, containScroll: false as const, slides: "[data-ruler-frame]" };
 
+// 数字が目盛りの見える枠からこれより多くはみ出したら隠す（全部入っていても、小数の画素の丸めで1をわずかに下回ることがある）。
+const FULLY_INSIDE_RATIO = 0.99;
+
 /** ドラッグ・横スクロールでコマを選ぶルーラー。針を真ん中に置いて目盛りのほうを流し、選んだ値を針の上の札に出す。
  * コマの意味は知らない（並びは呼ぶ側が作る）。 */
 export default function Ruler({
@@ -88,6 +91,25 @@ export default function Ruler({
     };
   }, [emblaApi]);
 
+  // 目盛りが流れて枠の端にかかった数字は、切れた形で見せずに隠す。位置は流れるたびに変わるので、枠を root にした
+  // 交差の監視に任せる（Emblaの`slidesInView`はコマしか見ず、数字はコマの外に置く）。
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = rowRef.current?.parentElement;
+    if (!viewport) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          (entry.target as HTMLElement).dataset.state =
+            entry.intersectionRatio < FULLY_INSIDE_RATIO ? "clipped" : "inside";
+        }
+      },
+      { root: viewport, threshold: FULLY_INSIDE_RATIO },
+    );
+    viewport.querySelectorAll("[data-ruler-tick-label]").forEach((label) => observer.observe(label));
+    return () => observer.disconnect();
+  }, [frames]);
+
   // スクロールの追従は外からの変化としてuseEffectが受ける。
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return;
@@ -124,7 +146,7 @@ export default function Ruler({
         >
           {/* 線は列の下端の線（基線）から上へ伸ばし、数字は基線の下に置く。数字はコマより広いので、コマの中でなく
               行の直下に置く（コマの中に置くと、コマの中身が箱からはみ出す）。 */}
-          <div className="relative flex h-4 border-b border-border-strong">
+          <div ref={rowRef} className="relative flex h-4 border-b border-border-strong">
             {frames.map((f, i) => (
               <div
                 key={i}
@@ -145,7 +167,8 @@ export default function Ruler({
                 f.tickLabel !== undefined && (
                   <span
                     key={`label-${i}`}
-                    className="text-caption absolute top-full mt-0.5 -translate-x-1/2 leading-3 whitespace-nowrap text-muted tabular-nums"
+                    className="text-caption absolute top-full mt-0.5 -translate-x-1/2 leading-3 whitespace-nowrap text-muted tabular-nums data-[state=clipped]:invisible"
+                    data-ruler-tick-label=""
                     style={{ left: (i + 0.5) * TICK_SPACING_PX }}
                   >
                     {f.tickLabel}

@@ -31,6 +31,23 @@ vi.mock("embla-carousel-react", () => ({
 }));
 vi.mock("embla-carousel-wheel-gestures", () => ({ WheelGesturesPlugin: () => ({}) }));
 
+// 数字が目盛りの枠にどれだけ入っているかはレイアウトで決まり、テスト環境は計算しない。代役で交差の割合を知らせる。
+const intersection = vi.hoisted(() => ({
+  report: (() => {}) as (target: Element, ratio: number) => void,
+}));
+vi.stubGlobal(
+  "IntersectionObserver",
+  class {
+    private readonly callback: (entries: { target: Element; intersectionRatio: number }[]) => void;
+    constructor(callback: (entries: { target: Element; intersectionRatio: number }[]) => void) {
+      this.callback = callback;
+      intersection.report = (target, ratio) => this.callback([{ target, intersectionRatio: ratio }]);
+    }
+    observe() {}
+    disconnect() {}
+  },
+);
+
 const FRAMES: RulerFrame[] = [
   { label: "5km", tickLabel: "5" },
   { label: "10km", tick: "major", tickLabel: "10" },
@@ -72,6 +89,15 @@ describe("Ruler 表示", () => {
   it("短い文字は、長い線の下にだけ書く", () => {
     renderRuler(0);
     expect(ruler()).toHaveTextContent(/^10$/);
+  });
+
+  it("目盛りの枠の端にかかって切れる数字は隠し、枠に入れば出す", () => {
+    renderRuler(0);
+    const label = screen.getByText("10");
+    act(() => intersection.report(label, 0.6));
+    expect(label).toHaveAttribute("data-state", "clipped");
+    act(() => intersection.report(label, 1));
+    expect(label).toHaveAttribute("data-state", "inside");
   });
 
   it("選んだコマの文を針の上の札に出し、呼ぶ側が札を渡せばそれに替える", () => {
