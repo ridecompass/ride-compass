@@ -61,7 +61,7 @@ export default function CandidatesMap({ candidates, here, onChoose }: Candidates
     for (const [index, candidate] of [...candidates.entries()].reverse()) {
       const pin = document.createElement("button");
       pin.type = "button";
-      pin.className = cn(CANDIDATE_NUMBER_CLASS, "size-7 cursor-pointer border-2 border-white text-sm shadow-float");
+      pin.className = cn(CANDIDATE_NUMBER_CLASS, "size-7 cursor-pointer border-2 border-white text-hint shadow-float");
       pin.textContent = String(index + 1);
       pin.setAttribute("aria-label", t("pin", { number: String(index + 1), name: candidate.name }));
       pin.addEventListener("click", (event) => {

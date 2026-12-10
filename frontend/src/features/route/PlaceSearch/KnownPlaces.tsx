@@ -65,7 +65,7 @@ export function PlaceRow({ place, icon: Icon, number, fromHere = null, usage, on
         {number === undefined ? (
           <Icon />
         ) : (
-          <span className={cn(CANDIDATE_NUMBER_CLASS, "size-5 text-xs")}>{number}</span>
+          <span className={cn(CANDIDATE_NUMBER_CLASS, "size-5 text-caption")}>{number}</span>
         )}
         <PlaceName place={place} fromHere={fromHere} />
       </Button>
