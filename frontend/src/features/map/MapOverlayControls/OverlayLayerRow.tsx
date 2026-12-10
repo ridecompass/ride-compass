@@ -13,6 +13,8 @@ import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { cn } from "@/lib/cn";
 import { Dot } from "@/components/ui/Dot/Dot";
+import { ControlRow } from "@/components/ui/ControlRow/ControlRow";
+import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
 import { textVariants } from "@/components/ui/Text/Text";
 import { translate } from "@/i18n/config";
@@ -115,18 +117,26 @@ export default function OverlayLayerRow({
   const title = notes ? (layer.title ? `${layer.title}[${notes}]` : notes) : layer.title;
   return (
     <li className={cn("text-body", "flex flex-col")}>
-      <div className="flex items-center gap-1">
-        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5" title={title}>
-          <Checkbox checked={layer.on} onCheckedChange={() => onToggle(layer.id, !layer.on)} aria-label={layer.label} />
-          <span aria-hidden="true" className="inline-flex w-5 flex-shrink-0 justify-center">
-            <layer.icon size={16} />
-          </span>
-          <span className="min-w-0 flex-1">{layer.label}</span>
-          {showStatusDot && <Dot aria-hidden="true" tone={dataStatus} />}
-          {filtered && <FilteredMark />}
-        </label>
-        {details.toggle}
-      </div>
+      <ControlRow
+        name={
+          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5" title={title}>
+            <Checkbox
+              checked={layer.on}
+              onCheckedChange={() => onToggle(layer.id, !layer.on)}
+              aria-label={layer.label}
+            />
+            <span aria-hidden="true" className="inline-flex w-5 flex-shrink-0 justify-center">
+              <layer.icon size={16} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <GuideText text={layer.label} />
+            </span>
+            {showStatusDot && <Dot aria-hidden="true" tone={dataStatus} />}
+            {filtered && <FilteredMark />}
+          </label>
+        }
+        control={details.toggle}
+      />
       {details.region}
     </li>
   );

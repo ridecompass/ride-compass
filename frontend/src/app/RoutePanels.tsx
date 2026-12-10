@@ -17,6 +17,7 @@ import type { ProfileLayerSelection } from "@/features/route/RouteProfile/usePro
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
 import { BackMark, CloseMark, MenuMark } from "@/components/ui/icons/marks";
+import { textVariants } from "@/components/ui/Text/Text";
 
 interface RoutePanelsProps {
   panels: ReturnType<typeof usePagePanels>;
@@ -214,7 +215,9 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
             }
             end={
               results.shownCandidate && (
-                <span className="text-body font-bold">{results.nameOf(results.shownCandidate.id)}</span>
+                <span className={textVariants({ variant: "heading" })}>
+                  {results.nameOf(results.shownCandidate.id)}
+                </span>
               )
             }
           />
