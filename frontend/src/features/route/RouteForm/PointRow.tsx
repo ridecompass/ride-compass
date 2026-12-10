@@ -95,11 +95,12 @@ export default function PointRow({
         {children}
       </div>
       {selected && (
-        <div className="flex basis-full items-center gap-2 pl-6 group-data-[level=small]/sheet:hidden">
+        <div className="flex basis-full items-center gap-2 pl-name group-data-[level=small]/sheet:hidden">
           {placing && (
             <Button
               variant="text"
               size="sm"
+              edge="start"
               aria-label={t("route.pointRow.placeOnMap", { title })}
               onClick={onPlaceOnMap}
               usage={t("route.pointRow.placeOnMapUsage", { title, howTo: placeOnMapUsage(title) })}
@@ -111,6 +112,7 @@ export default function PointRow({
           <Button
             variant="text"
             size="sm"
+            edge={placing ? "none" : "start"}
             aria-label={t("route.search.findSaved", { title })}
             disabled={nothingToStar}
             onClick={(event) => onOpen("saved", event.currentTarget)}

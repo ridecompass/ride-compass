@@ -65,12 +65,15 @@ export default function HardFilterPanel({
       {/* 「地図に表示」と段の凡例を1行に並べ、収まらない幅でだけ凡例を折り返す。 */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1">
         {roadTabMap !== undefined && (
-          <label className={cn("text-body", "flex items-center gap-1.5")} data-usage={t("route.hardFilter.mapUsage")}>
-            <Checkbox
-              checked={roadTabMap.on}
-              onCheckedChange={roadTabMap.onChange}
-              aria-label={t("route.hardFilter.map")}
-            />
+          <label className={cn("text-body", "flex items-center gap-2")} data-usage={t("route.hardFilter.mapUsage")}>
+            {/* 押せる四方の中に描いた四角を印の列に置く（四方の広さと印の列の幅の差の半分ずつ、両側へ出す）。 */}
+            <span className="-mx-1.75 flex">
+              <Checkbox
+                checked={roadTabMap.on}
+                onCheckedChange={roadTabMap.onChange}
+                aria-label={t("route.hardFilter.map")}
+              />
+            </span>
             {t("route.hardFilter.map")}
           </label>
         )}
@@ -97,12 +100,14 @@ export default function HardFilterPanel({
           <Disclosure
             key={key}
             className={cn("py-0.5", "border-t border-border")}
-            triggerClassName={cn("text-body", "group flex items-center gap-1.5 py-1", "font-semibold")}
-            bodyClassName="flex flex-col gap-1 pb-1.5"
+            triggerClassName={cn("text-body", "group flex items-center gap-2 py-1", "font-semibold")}
+            bodyClassName="flex flex-col gap-1 pb-1.5 pl-name"
             usage={t("route.hardFilter.sectionUsage")}
             summary={
               <>
-                <DisclosureChevron />
+                <span className="inline-flex w-mark flex-none justify-center">
+                  <DisclosureChevron />
+                </span>
                 <span>{label}</span>
                 {changed > 0 && (
                   <Badge variant="outline">{t("route.hardFilter.changed", { count: String(changed) })}</Badge>
