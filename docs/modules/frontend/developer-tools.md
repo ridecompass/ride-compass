@@ -18,7 +18,7 @@
 | `features/admin/AdminPanels/RouteProfilesPanel.tsx` | 運営が配るひな形（負荷と道路の設定の組。backend `/api/admin/route-profiles`）を足し・名前と説明と公開を直し・消す画面。設定は利用者の画面と同じ「負荷」「道路」の部品で選び（部品はページが`features/admin/AdminPanels/RouteProfilesPanel.tsx: RouteProfilesPanel`へ渡す。管理の機能はルートの機能を読まない）、全体を手元で直してから「DBへ保存」で1回に送る。今の軸・道の段の行に無い名を指す全体はbackendが断り、その文を出す | `/admin`「プリセット」タブ |
 | `features/admin/AdminPanels/DbStatusPanel.tsx` | 本番DBの土台（取込のrunの失敗・行の有無・プランナの統計・放置されたトランザクション）を、ほかのパネルと同じ1行の形で見せる | `/admin`「データ保守」タブ |
 | `features/admin/AdminPanels/ReportCard.tsx`・`features/admin/AdminPanels/StatusRowList.tsx` | 「材料」「データ保守」の集計のカード（DB全体の走査を伴うので、開いたときには取らず「集計する」を押したときだけ取る。説明はⓘの奥）と、点検の行の一覧（名前の右に規模、開くと中身。手当ての要否を丸の色と読み上げの文の両方で持つ）。件数・時点の書き方（`features/admin/AdminPanels/ReportCard.tsx: formatCount`・`features/admin/AdminPanels/ReportCard.tsx: formatMoment`）も持つ | 上記のパネル |
-| `components/HeaderMenu/HeaderMenu.tsx` | 頭のアプリの名前と版・使い方の説明の入口（「使い方を見る」。[ページ全体構成](page-composition.md)「使い方の説明」）・初回の案内を出し直す入口（[ページ全体構成](page-composition.md)「初回の案内」）・走行ログのページ（下記「走りの記録」。ログアウトと記録をやめるもここにあるので、項目の名は「走行ログとアカウント」）と利用規約・プライバシーポリシーへのリンク（同意した人がそれらへ戻る道はここだけ）・走行の記録のコピー（下記「走行の計測」。記録があるときだけ）・デバッグログ表示と、区切りの下の地図を描き直す（[地図: 静的レイヤー](static-map-layers.md)「まとめて戻す操作」）を1個のメニューアイコンへ集約したRadix Popover。頭の版は動いている版（コミットの頭8文字）で、確かめ待ちの変更が本番に出たかを利用者が画面から見分けられるようにする | `app/HomeHeader.tsx`（`/`のヘッダー） |
+| `components/HeaderMenu/HeaderMenu.tsx` | 頭のアプリの名前と版・使い方の説明の入口（「使い方を見る」。[ページ全体構成](page-composition.md)「使い方の説明」）・初回の案内を出し直す入口（[ページ全体構成](page-composition.md)「初回の案内」）・走行ログのページ（下記「走りの記録」。ログアウトと記録をやめるもここにあるので、項目の名は「走行ログとアカウント」）と利用規約・プライバシーポリシーへのリンク（同意した人がそれらへ戻る道はここだけ）・走行の記録のコピー（下記「走行の計測」。記録があるときだけ）・デバッグログ表示と、区切りの下の地図を描き直す（[地図: 地図に表示する情報の一覧と凡例](map-overlay-controls.md)「まとめて戻す操作」）を1個のメニューアイコンへ集約したRadix Popover。頭の版は動いている版（コミットの頭8文字）で、確かめ待ちの変更が本番に出たかを利用者が画面から見分けられるようにする | `app/HomeHeader.tsx`（`/`のヘッダー） |
 | `features/admin/DebugPanel/DebugPanel.tsx` | デバッグログ表示のON/OFFトグル | `/admin`「開発者」タブ |
 | `components/DebugConsole/DebugConsole.tsx` | 地図イベント・外部API呼び出しの詳細ログを時系列表示するフローティングパネル。**表示中の行をそのままの形でコピーできる**（絞り込みを無視して全件にすると、絞って見つけた数行を渡したいときに関係ない行まで混ざる） | `app/HomeHeader.tsx`（`/`のヘッダーの下）、`HeaderMenu.tsx: HeaderMenu`から開閉 |
 | `features/admin/SystemStatusPanel/SystemStatusPanel.tsx` | backend `/api/debug/stats`の集計・フロントバージョン・予報（MSM）の同期鮮度を表示するフローティングパネル | `/admin`「開発者」タブ |
@@ -54,7 +54,7 @@
 
 | ファイル | 責務 |
 |---|---|
-| `scripts/copy-maplibre-worker.mjs` | maplibre-glのWorkerを静的配信できる場所へ複製する（[静的レイヤー](static-map-layers.md)の`features/map/maplibreWorker.ts`の行）。複製物はリポジトリへ置かない |
+| `scripts/copy-maplibre-worker.mjs` | maplibre-glのWorkerを静的配信できる場所へ複製する（[地図: 宣言と地図への当て方](map-scene.md)の`features/map/maplibreWorker.ts`の行）。複製物はリポジトリへ置かない |
 | `scripts/prepare-standalone.mjs` | standalone構成のビルド成果物へ`.next/static`と`public`を写し、手元・CIのE2Eで本番と同じ入口を起こせるようにする |
 | `scripts/image.mjs` | 本番のfrontendの像を作る（CIと、frontendのデプロイの手動の起動が呼ぶ）。像へ渡す環境変数の組は撮影の道具も同じものを使う |
 | `scripts/capture.mjs`・`scripts/capture/` | 画面を、選んだ版と応答で開き、脚本で進めた状態を撮る（[デザイン基盤](frontend-design-system.md)「7. 実機確認の方法」） |
