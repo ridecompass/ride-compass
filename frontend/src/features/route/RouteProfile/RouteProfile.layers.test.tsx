@@ -1,6 +1,6 @@
 /**
- * `features/route/RouteProfile/LayerProfile.tsx`・`features/route/RouteProfile/ProfileLayerPicker.tsx`——道のりのグラフの「レイヤ」の図と、
- * そこに重ねる情報を選ぶ一覧。図は道のりのグラフ（`features/route/RouteProfile/RouteProfile.tsx`）を描いて「レイヤ」のタブを開いて見る。
+ * `features/route/RouteProfile/LayerProfile.tsx`・`features/route/RouteProfile/ProfileLayerPicker.tsx`——道のりのグラフの「重ねる情報」の図と、
+ * そこに重ねる情報を選ぶ一覧。図は道のりのグラフ（`features/route/RouteProfile/RouteProfile.tsx`）を描いて「重ねる情報」のタブを開いて見る。
  *
  * 見るもの: 標高の折れ線と最高・最低、「グラフに表示する情報」の一覧のチップが選んだ情報を重ね・外す知らせを上げること、
  * 走行中の現在地の印を最初の折れ線のその地点の高さに置くこと（値が無ければ中ほど）、出す情報が無いときと値が無いときの文、
@@ -33,8 +33,8 @@ const CHART = translate("route.profile.layerChart");
 const ELEVATION = translate("route.profile.elevation");
 const LAYER_PICKER = translate("route.profile.layerPicker");
 
-describe("RouteProfile の「レイヤ」の図", () => {
-  it("「レイヤ」のタブは選んだ情報の折れ線と最高・最低を出し、「グラフに表示する情報」の一覧で重ねる・外す", async () => {
+describe("RouteProfile の「重ねる情報」の図", () => {
+  it("「重ねる情報」のタブは選んだ情報の折れ線と最高・最低を出し、「グラフに表示する情報」の一覧で重ねる・外す", async () => {
     const { toggle } = renderProfile();
     await openLayers();
     const chart = screen.getByRole("img", { name: CHART });
@@ -50,7 +50,7 @@ describe("RouteProfile の「レイヤ」の図", () => {
     expect(toggle).toHaveBeenCalledWith("elevation");
   });
 
-  it("「レイヤ」のタブの現在地の印は、最初の折れ線のその地点の値の高さに置き、その地点に値が無ければ図の中ほどに置く", async () => {
+  it("「重ねる情報」のタブの現在地の印は、最初の折れ線のその地点の値の高さに置き、その地点に値が無ければ図の中ほどに置く", async () => {
     const { rerender } = renderProfile({ scaleKm: 2, progressKm: 0.25 });
     await openLayers();
     const mark = () => {
@@ -107,7 +107,7 @@ describe("RouteProfile の「レイヤ」の図", () => {
     expect(screen.getByRole("img", { name: CHART }).querySelector("polyline")).toBeNull();
   });
 
-  it("走行中の「レイヤ」の図は、最初の折れ線の最高と最低の高さに単位つきの標高の目盛りを出す（結果の図には出さない）", async () => {
+  it("走行中の「重ねる情報」の図は、最初の折れ線の最高と最低の高さに単位つきの標高の目盛りを出す（結果の図には出さない）", async () => {
     const { rerender } = renderProfile({ riding: true, progressKm: 0.25 });
     await openLayers();
     // 帯の無い図の上下の余白8の位置。

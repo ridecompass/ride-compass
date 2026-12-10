@@ -1,5 +1,5 @@
 /**
- * `features/conditions/WeatherPanel/GridPointToday.tsx`——観測値のパネルの中に出す、最寄りの格子点の今日の値。
+ * `features/conditions/WeatherPanel/GridPointToday.tsx`——観測値のパネルの中に出す、今日の近くの格子点の値。
  *
  * 見るもの: 格子点の方位と距離・1時間ごとの値の幅・時刻ごとの値・計算値の断り、風の矢印の向き、前に出た予報の値を並べたときの
  * 但し書き、取得に失敗したときの文。

@@ -1,6 +1,6 @@
 """ルート生成の要求が受け付ける値の範囲と、その外れを知らせる文。
 
-範囲は要求の検証（`api/routers/routes.py: RouteGenerateRequest`。想定速度は地図の入口も）と、画面が操作を
+範囲は要求の検証（`api/routers/routes.py: RouteGenerateRequest`。巡航速度は地図の入口も）と、画面が操作を
 止める上限（生成物`route-generate-config.json`）の両方がここから読む。
 """
 
@@ -39,7 +39,7 @@ MAX_ROUTES = 15
 ASSUMED_SPEED_KMH = 20.0
 MIN_ASSUMED_SPEED_KMH = 5.0
 MAX_ASSUMED_SPEED_KMH = 60.0
-# 想定速度の値の範囲。速度を受けるどの入口（ルート生成・地図の配信・道の窓）もこの型で書く。範囲の検査は
+# 巡航速度の値の範囲。速度を受けるどの入口（ルート生成・地図の配信・道の窓）もこの型で書く。範囲の検査は
 # NaN・無限大も断る。
 AssumedSpeedKmh = Annotated[float, Field(ge=MIN_ASSUMED_SPEED_KMH, le=MAX_ASSUMED_SPEED_KMH)]
 

@@ -1,7 +1,7 @@
 """`api/routers/region.py`——地域の配信（路面・点・土地被覆のタイル、道の窓、押した所に近い道）のHTTPの入口。
 
 確かめるのは、経路ごとの受け渡し（要求のどの値がサービスへ渡り、サービスの結果が応答のどこへ出るか）と、この口が
-使う判断: 量ごとの値の範囲（タイル座標・走行方位・想定速度。範囲そのものは domain の型と`domain/region.py:
+使う判断: 量ごとの値の範囲（タイル座標・走行方位・巡航速度。範囲そのものは domain の型と`domain/region.py:
 check_tile_index`が持ち、ここでは入口ごとにそれを使っていることを見る。土地被覆は自分のズーム範囲）、一時的に取れなかった
 タイルをキャッシュさせないこと（`_tile_http.py: tile_response`）、宣言に無い点のレイヤーの404、種類ごとに別に数えるレート制限、
 要求に載ったコマの印をサービスへ渡すこと。
@@ -86,7 +86,7 @@ class FakeRoadInspector:
         return self._result
 
 
-#: 道の窓の要求が必ず運ぶもの（押したフィーチャー・走行方位・想定速度）。
+#: 道の窓の要求が必ず運ぶもの（押したフィーチャー・走行方位・巡航速度）。
 INSPECTED = {"feature_key": "12345-0", "bearing_deg": 90.0, "speed_kmh": 20.0}
 #: 押した所に近い道の要求。
 PRESSED = {"longitude": 139.70, "latitude": 35.68, "z": 14, "radius_m": 30.0, "frame": "road"}
@@ -196,7 +196,7 @@ def test_the_road_tile_hands_the_frame_of_the_departure_over(override_dependency
 
 
 def test_region_road_inspector_hands_the_pressed_feature_and_the_maps_conditions_over(override_dependency):
-    """押したフィーチャーと、地図が指定している走行方位・塗っているレンズ・時刻・路面のコマ・風を読むか・想定速度・利用者の値が
+    """押したフィーチャーと、地図が指定している走行方位・塗っているレンズ・時刻・路面のコマ・風を読むか・巡航速度・利用者の値が
     サービスへ渡り、その結果が応答になる。
 
     条件が届かないと、1本の道が往復2方向で違う値を持つレンズを地図と同じ値で出せない。フィーチャーが届かないと、押した物とは

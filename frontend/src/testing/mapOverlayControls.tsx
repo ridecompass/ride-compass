@@ -1,4 +1,4 @@
-// 地図の「レイヤ」の一覧（`features/map/MapOverlayControls/MapOverlayControls.tsx`）を描いて開き、行を読む道具。
+// 「地図に表示する情報」の一覧（`features/map/MapOverlayControls/MapOverlayControls.tsx`）を描いて開き、行を読む道具。
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
@@ -52,7 +52,7 @@ export function propsOf(
   };
 }
 
-/** 描いて「レイヤ」のボタンを押し、一覧を開く。 */
+/** 描いて「地図に表示する情報」のボタンを押し、一覧を開く。 */
 export async function setup(layers: OverlayLayerChip[], overrides: Overrides = {}) {
   const props = propsOf(layers, overrides);
   const user = userEvent.setup();

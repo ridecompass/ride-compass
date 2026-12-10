@@ -112,7 +112,7 @@ class LensService:
     async def lens_tile(self, lens_id: str, z: int, x: int, y: int, frame: str | None, road_surface_frame: str | None,
                         speed_kmh: float, preference: CostPreference, settings: ModelSettings,
                         encode: LensTileEncoder) -> bytes | None:
-        """レンズ`lens_id`の、レンズのコマの印`frame`（省略すると今）の風と想定速度`speed_kmh`と利用者の値`preference`（つまみと倍率。
+        """レンズ`lens_id`の、レンズのコマの印`frame`（省略すると今）の風と巡航速度`speed_kmh`と利用者の値`preference`（つまみと倍率。
         ルート生成と同じ値で塗る）での地図のタイル: 路面タイルと同じ選び方の道の形に、フィーチャーごとの材料（`_painted_features`）を
         載せたもの（`encode`が組む）。載せる道は、路面タイルのコマの印`road_surface_frame`（省略すると時刻で変わらない規制だけ）の
         時刻に生成が通りうる道（路面タイルが通れない道の印を描かない道）。知らないレンズか、利用者が無効にした軸のレンズ（表に無い）ならNone。風に依るレンズで、風を読めない・時刻が予報の範囲の外・

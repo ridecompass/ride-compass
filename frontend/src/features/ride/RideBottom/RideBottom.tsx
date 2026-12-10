@@ -19,14 +19,14 @@ interface RideBottomProps {
   onResume: () => void;
   /** 選んだ候補の道のりのグラフ。候補が無ければ null。 */
   profile: ReactNode;
-  /** 左下に添える俯瞰図。出さない間は null。 */
+  /** 左下に添える全体図。出さない間は null。 */
   overview: ReactNode;
 }
 
 /**
  * 走行モードの間、地図の下に選んだ候補の道のりのグラフを出し、そのすぐ上に続きから走るための操作を1か所で出す: 休んでいる間は
  * 「再開」、地図を指で動かして追うのを休んでいる間は「現在地へ戻る」、追っている間にルートを外れたら、
- * 戻れば続きから案内すること。俯瞰図は、それらの上の左に積む。
+ * 戻れば続きから案内すること。全体図は、それらの上の左に積む。
  */
 export default function RideBottom({ status, offRoute, onResume, profile, overview }: RideBottomProps) {
   const t = useTranslations("ride");

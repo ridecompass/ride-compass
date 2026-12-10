@@ -1,5 +1,5 @@
 // 道のりのグラフ（`features/route/RouteProfile/RouteProfile.tsx`）を描く足場。画面の設定（路面の種類・トンネルの道の層）の
-// 応答を置き、東へ1kmずつ進む区間と、既定の受け口を渡した図を組む。`RouteProfile.test.tsx`と、「レイヤ」の図を見る
+// 応答を置き、東へ1kmずつ進む区間と、既定の受け口を渡した図を組む。`RouteProfile.test.tsx`と、「重ねる情報」の図を見る
 // `RouteProfile.layers.test.tsx`が使う。
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -108,5 +108,5 @@ export function renderProfile(props: Partial<Props> = {}) {
 }
 
 export async function openLayers() {
-  await userEvent.click(screen.getByRole("tab", { name: translate("common.factDisplay") }));
+  await userEvent.click(screen.getByRole("tab", { name: translate("route.profile.layerPicker") }));
 }

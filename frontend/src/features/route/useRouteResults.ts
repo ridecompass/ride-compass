@@ -117,7 +117,7 @@ export function useRouteResults() {
     edits,
     /** 一覧の並び・群・名前（`routeListEntries`）。 */
     entries,
-    /** そのルートを指す名前。カード・地図の札・「元のルートとの差分」が同じ名前を出す。 */
+    /** そのルートを指す名前。カード・地図の札・「元のルートとの違い」が同じ名前を出す。 */
     nameOf,
     selectedRouteId,
     /** 選んだ候補が、乗り換えで作った経路と同じ道だったために選んだものならそのid。 */

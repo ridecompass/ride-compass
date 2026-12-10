@@ -123,7 +123,7 @@ function sectionSeconds(seconds: number): string {
   return translate("map.roadInspector.addedSeconds", { seconds: String(Math.round(seconds)) });
 }
 
-/** 押したフィーチャーの、地図が塗っている向きの区間の代償の秒（総合と軸ごと）。「換算前」に切り替えると、軸ごとに秒の元の事実を
+/** 押したフィーチャーの、地図が塗っている向きの区間の代償の秒（総合と軸ごと）。「元の値」に切り替えると、軸ごとに秒の元の事実を
  * 出す（求められない事実の軸は出さない）。 */
 function LensValues({ lens }: { lens: LensInspection }) {
   const t = useTranslations("map.roadInspector");

@@ -28,7 +28,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 
-/** 想定速度が何の速さか（backendの走行モデルが逆算に使う条件）。 */
+/** 巡航速度が何の速さか（backendの走行モデルが逆算に使う条件）。 */
 const CRUISE_SPEED_LABEL = routeGenerateConfig.cruise_speed_label;
 
 /** 区間ごとの速度の決め方（backendの走行モデルの決まり）。 */
@@ -42,17 +42,17 @@ interface RideConditionBarProps {
    * 時間の経過に追従する状態へ戻すため、`onDepartureTimeChange(new Date())`では代用
    * できない（現在時刻でピン留めされ、実況の更新から取り残される）。 */
   onDepartureNow: () => void;
-  /** 想定速度（km/h）。 */
+  /** 巡航速度（km/h）。 */
   speedKmh: number;
   onSpeedKmhChange: (speedKmh: number) => void;
-  /** いまの「負荷の色分け」の周りの道の塗りが、出発時刻・想定速度で決まっている。 */
+  /** いまの「負荷の色分け」の周りの道の塗りが、出発時刻・巡航速度で決まっている。 */
   linkedDeparture: boolean;
   linkedSpeed: boolean;
 }
 
 const subscribeNothing = () => () => {};
 
-/** 想定速度の目盛り。1km/h刻みで、5km/hごとに太くして数字を付ける。 */
+/** 巡航速度の目盛り。1km/h刻みで、5km/hごとに太くして数字を付ける。 */
 const SPEED_FRAMES: RulerFrame[] = Array.from({ length: MAX_SPEED_KMH - MIN_SPEED_KMH + 1 }, (_, i) => {
   const kmh = MIN_SPEED_KMH + i;
   const major = kmh % 5 === 0;
@@ -126,7 +126,7 @@ function DepartureRuler({
   );
 }
 
-/** 出発時刻と想定速度を1つの面に並べる。どちらのボタンから開いてもこの面を出す。 */
+/** 出発時刻と巡航速度を1つの面に並べる。どちらのボタンから開いてもこの面を出す。 */
 function RideConditionPanel({
   departureTime,
   onDepartureTimeChange,

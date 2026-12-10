@@ -46,7 +46,7 @@ function draggedHeightPx(level: SheetLevel, startHeightPx: number, startClientY:
 /** 板の中身を、閉じた段で隠す（板が中身へ付ける段の印を読む）。板の外（PC）では効かない。 */
 export const SHEET_CLOSED_HIDDEN = "group-data-[level=closed]/sheet:hidden";
 
-/** 地図の下の隅に置く物（俯瞰図・地図の帰属表示）を板の上へ上げるための、板が覆う高さ。板が出ている間だけ置く。 */
+/** 地図の下の隅に置く物（全体図・地図の帰属表示）を板の上へ上げるための、板が覆う高さ。板が出ている間だけ置く。 */
 const COVERED_HEIGHT_PROPERTY = "--mobile-sheet-height";
 
 /**

@@ -170,7 +170,7 @@ export const ShowSectionOnMapIcon = fromLucide(ZoomIn);
 export const StreetViewIcon = fromLucide(PersonStanding);
 /** 編集で作ったルートの元にしたルートを見る。 */
 export const ShowOriginIcon = fromLucide(CornerUpLeft);
-/** 畳んだ俯瞰図を開く。 */
+/** 畳んだ全体図を開く。 */
 export const OverviewMapIcon = fromLucide(MapShape);
 /** 施設の道からの距離（道を外れて歩く距離）。 */
 export const OffRoadDistanceIcon = fromLucide(Footprints);

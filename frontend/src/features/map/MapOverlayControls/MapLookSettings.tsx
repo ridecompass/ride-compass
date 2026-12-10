@@ -31,7 +31,7 @@ function Setting({ label, description, children }: { label: string; description:
   );
 }
 
-/** 「レイヤ」の「範囲と色」のタブ: 重ねた情報を出す範囲と、地図の色。 */
+/** 「地図に表示する情報」の「見た目」のタブ: 重ねた情報を出す範囲と、地図の色。 */
 export default function MapLookSettings({ range, mapTheme }: MapLookSettingsProps) {
   const t = useTranslations("map.look");
   const tCommon = useTranslations("common");

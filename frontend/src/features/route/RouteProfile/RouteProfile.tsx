@@ -55,11 +55,11 @@ interface RouteProfileProps {
   arrivalClock: ((km: number) => number) | null;
   /** グラフに出す情報の選択（結果と走行中の図で1つを共有する）。 */
   layers: ProfileLayerSelection;
-  /** 走行中の地図の下の図。目盛り・図の下の文字を大きくし、「レイヤ」の図に値の目盛りを出す。 */
+  /** 走行中の地図の下の図。目盛り・図の下の文字を大きくし、「重ねる情報」の図に値の目盛りを出す。 */
   riding?: boolean;
 }
 
-/** 道のりのグラフ。地図の2つの入口と同じ名前のタブで、「負荷の色分け」は区間の1kmあたりの負荷を、「レイヤ」は選んだ情報（標高の折れ線・道の区分の帯等）を、
+/** 道のりのグラフ。地図の2つの入口と同じ絵のタブで、「負荷の色分け」は区間の1kmあたりの負荷を、「重ねる情報」は選んだ情報（標高の折れ線・道の区分の帯等）を、
  * 同じ横軸で出す。選んだ地点の中身は地図の区間の小窓が出す。 */
 export default function RouteProfile({
   segments,
@@ -124,16 +124,26 @@ export default function RouteProfile({
     km,
     arrivalAt: arrivalClock === null ? null : new Date(arrivalClock(km)),
   }));
+  // 3文字の幅で折り、2行で帯の高さに収める（幅にちょうど3文字だと、WebKit は3行に折る）。
+  const fold = (name: string) =>
+    riding ? (
+      name
+    ) : (
+      <span className="@max-sm:w-[3.25em] @max-sm:text-center @max-sm:leading-tight @max-sm:whitespace-normal">
+        {name}
+      </span>
+    );
   return (
-    <Tabs value={tab} onValueChange={setTab} className="relative flex flex-col gap-1">
+    <Tabs value={tab} onValueChange={setTab} className="@container relative flex flex-col gap-1">
       {/* 切り替えと出す情報のボタンは右上に重ねる（図の見方の文は、出す情報の一覧の頭に置く）。結果の図では図の上の端の名前の帯に載って中身に掛からず、帯の無い走行中の図では
-          図に重なる（低い高さで図を大きく見せる）。図の左上は値の目盛りに空けておく。重ねた部品の外では、図をなぞって地点を選べる。切り替えは地図の「レイヤ」の
-          ボタンと「負荷の色分け」のピルと同じ絵と名前で出す（負荷の方は、ピルと同じ短い名前を見せる）。 */}
+          図に重なる（低い高さで図を大きく見せる）。図の左上は値の目盛りに空けておく。重ねた部品の外では、図をなぞって地点を選べる。切り替えは地図の情報の
+          ボタンと負荷の色分けのピルと同じ絵で出し、狭いタブには短い名前を見せて、読み上げで全体の名前を言う。狭い枠の結果の図では、名前を折って帯の高さに
+          収め、帯の左の図の名前に重ねない。 */}
       <div className="pointer-events-none absolute top-0.5 right-1 z-10 flex items-start gap-1 [&>*]:pointer-events-auto">
         <TabsList aria-label={tp("tabs")} variant="overlay">
-          <TabsTrigger value="layer" usage={tp("layerTabUsage")}>
+          <TabsTrigger value="layer" aria-label={tp("layerPicker")} usage={tp("layerTabUsage")}>
             <LayersStackIcon />
-            {t("factDisplay")}
+            {fold(tp("layerTab"))}
           </TabsTrigger>
           <TabsTrigger
             value="lens"
@@ -141,13 +151,13 @@ export default function RouteProfile({
             usage={tp("lensTabUsage", { quantity: LENS_QUANTITY_LABEL })}
           >
             <BurdenPaintIcon />
-            {t("burdenPaintShort")}
+            {fold(t("burdenPaintShort"))}
           </TabsTrigger>
         </TabsList>
         {tab === "lens" && (
           <ProfileLayerPicker
             title={tp("lensPicker")}
-            label={tp("lensPickerLabel")}
+            label={fold(tp("lensPickerLabel"))}
             usage={tp("lensPickerUsage")}
             count={shownOrder.length}
             guide={<GuideText text={tp("lensGuideText", { quantity: LENS_QUANTITY_LABEL })} />}
@@ -178,7 +188,7 @@ export default function RouteProfile({
         {tab === "layer" && (
           <ProfileLayerPicker
             title={tp("layerPicker")}
-            label={tp("layerPickerLabel")}
+            label={fold(tp("layerPickerLabel"))}
             usage={tp("layerPickerUsage")}
             // 覚えた選択には今は無いレイヤも残るので、数は今重ねているものだけで数える。
             count={shownLayers.lines.length + shownLayers.bands.length}
