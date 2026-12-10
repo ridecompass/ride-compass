@@ -55,7 +55,7 @@ export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(functio
         aria-pressed={selected}
         data-usage={usage}
         className={cn(
-          "text-body",
+          "text-heading",
           pressable,
           "min-h-9 flex-col items-stretch justify-center border-0 bg-transparent px-3 text-left font-bold text-muted tabular-nums aria-pressed:text-accent-text",
         )}

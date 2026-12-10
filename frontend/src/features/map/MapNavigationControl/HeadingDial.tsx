@@ -10,6 +10,7 @@ import { normalizeDeg } from "@/lib/cardinalLabel";
 
 import { HEADING_LABELS } from "../mapHeading";
 import { cn } from "@/lib/cn";
+import { textVariants } from "@/components/ui/Text/Text";
 
 const DIAL_SIZE_PX = 176;
 const KEY_STEP_DEG = 5;
@@ -96,7 +97,7 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
           <GuideText text={t("guideText", { burdenPaint: tCommon("burdenPaint") })} />
         </InfoPopover>
         <span className="tabular-nums">
-          <span className={cn("text-body", "font-bold", "text-accent-text")}>{heading.label}</span>{" "}
+          <span className={cn(textVariants({ variant: "heading" }), "text-accent-text")}>{heading.label}</span>{" "}
           <span className={cn("text-body", "text-muted")}>{t("degrees", { degrees: String(heading.degrees) })}</span>
         </span>
       </div>
@@ -147,7 +148,7 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
                   transform={`rotate(${bearing} ${x} ${y})`}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  className={cardinal ? cn("text-body", "font-bold") : "text-caption"}
+                  className={cardinal ? textVariants({ variant: "heading" }) : "text-caption"}
                   fill={label === "N" ? "var(--color-danger)" : cardinal ? "var(--foreground)" : "var(--color-muted)"}
                 >
                   {label}

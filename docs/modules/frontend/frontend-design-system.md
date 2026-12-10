@@ -11,7 +11,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 
 | レイヤー | ファイル |
 |---|---|
-| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。消す前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`と、見えている範囲いっぱいに開く窓`Dialog/Dialog.tsx: ScreenDialogContent`も持つ）・`Checkbox/Checkbox.tsx`・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、左端の目印に合わせたコマを選ぶ。目印より右だけを見せ、残りは滑らせて出す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ）・`SplitRow/SplitRow.tsx`（左に名前・戻る操作、右に操作の組を置く1行。右の組が入らなければ組ごと次の段の右へ下げる） |
+| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。消す前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`と、見えている範囲いっぱいに開く窓`Dialog/Dialog.tsx: ScreenDialogContent`も持つ）・`Checkbox/Checkbox.tsx`・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、左端の目印に合わせたコマを選ぶ。目印より右だけを見せ、残りは滑らせて出す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ）・`SplitRow/SplitRow.tsx`（左に名前・戻る操作、右に操作の組を置く1行。右の組が入らなければ組ごと次の段の右へ下げる）・`ControlRow/ControlRow.tsx`（名前と操作を並べる一覧の1行。名前を左の列で折り返し、操作を右の列に揃える） |
 | lib | `cn.ts`（`cn.ts: clsx`で条件付きclassNameをまとめ、`tailwind-merge`で同じプロパティを指すクラスの後勝ちを解決する）・`paletteCssVariables.ts`（backendが配る色のうちCSSから参照するものを、CSS変数として流す） |
 | 画面の文の辞書 | `frontend/messages/ja.json`（画面の文を名前空間ごとの ID で持つ。部品は`next-intl`の`useTranslations`、非同期の Server の部品は`getTranslations`で引く。backend が配る文は写さない）・`i18n/config.ts`（辞書と言語の設定。部品の外で引く口`i18n/config.ts: translate`）・`i18n/request.ts`（Server の部品へ辞書を渡す`next-intl`の口）・`i18n/appConfig.d.ts`（辞書の形を`next-intl`の型へ渡し、誤った ID・足りない差し込みの値を型で止める）。差し込みの値の型の宣言`messages/ja.d.json.ts`は`next dev`・`next build`・`next typegen`が書き出す生成物で、リポジトリに持たない |
 | app | `globals.css`（デザイントークン・`@theme`登録・リセット・レスポンシブレイアウト・MapLibreのDOM上書き。下記8節） |
@@ -70,7 +70,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | spacing | Tailwind既定のスペーシングスケール（0.25rem単位）を使う。`--space-*`（`var()`で読む所のための値）はそれと数値が一致し、幅で詰めない。使い方は「5-1」の余白の2段。板の中の左端の2本（「5-0」）は`@theme`の`--spacing-mark`（印の列の幅。`w-mark`）と`--spacing-name`（板の端から名前の列まで。`pl-name`）が持つ |
 | radius | `--radius-xs/sm/md/lg`（4・6・10・16px）を`globals.css`の`@theme`へ登録済み。`rounded-xs/sm/md/lg`で使える |
 | shadow | `--shadow-float`（浮いた面）・`--shadow-sheet`（地図の下の板の上の縁）・`--shadow-edge`（地図のボタンの1pxの縁）を`@theme`へ登録済み。`shadow-float`等で使える。`lib/cn.ts`の`tailwind-merge`は既定の名前しか影と知らないので、足した名前を`THEME_SHADOWS`で教える（`globals.css`と揃っていることは`structure/classNames.test.ts`が見る） |
-| font-size | `globals.css`の`@theme`で、Tailwind既定の`--text-*`を消して置き直した1つの段で、名前は役割（caption 12px・hint 13px・body 15px・input 16px・title 22px〔板の外のページの見出し〕・glance-sm〜glance-lg は走行中に離れて読む字。板と小窓の中で使う組は「5-0」の文字の主従の型）。幅で詰めない。画面も部品も`text-caption`等の役割の名前で選び、役割ごとの組み合わせ（太さ・色と組む）は`ui/Text`の`textVariants`が持つ。任意値の文字の大きさ（角括弧に長さを書く形）は使わない。足した名前は`lib/cn.ts`の`THEME_TEXT`にも書く（`tailwind-merge`が知らない名前を文字の色と取り違えて消すため） |
+| font-size | `globals.css`の`@theme`で、Tailwind既定の`--text-*`を消して置き直した1つの段で、名前は役割（caption 12px・hint 13px・body 14px・heading 15px・input 16px・title 22px〔板の外のページの見出し〕・glance-sm〜glance-lg は走行中に離れて読む字。板と小窓の中で使う組は「5-0」の文字の主従の型）。幅で詰めない。画面も部品も`text-caption`等の役割の名前で選び、役割ごとの組み合わせ（太さ・色と組む）は`ui/Text`の`textVariants`が持つ。任意値の文字の大きさ（角括弧に長さを書く形）は使わない。足した名前は`lib/cn.ts`の`THEME_TEXT`にも書く（`tailwind-merge`が知らない名前を文字の色と取り違えて消すため） |
 | **color** | **`globals.css`の`@theme inline`で名前を付け、`text-muted`・`bg-surface`・`hover:bg-surface-hover`・`bg-surface/80`のようにTailwindの標準の色のクラスで使う。** 値は`:root`とダークの再定義が持ち、`@theme inline`は`--color-x: var(--color-x)`の形で名前だけを付ける（ユーティリティは`var(--color-x)`を読むので、ダークの再定義と配信の色〔`--color-route-splice`〕に従う。`@theme inline`へ値そのものを書くとユーティリティへ焼き込まれ、ダークが効かない）。Tailwind既定の色は`--color-*: initial`で消してあり、白と黒だけを置き直す。**綴り違い（`bg-surfce`）や既定の色（`text-red-500`）は、Tailwindが何も言わずにクラスを作らない**ので、`structure/classNames.test.ts`が`globals.css`をTailwindに読ませて、`frontend/src`の色・枠・輪・影のクラスがどれも作られることを見る。`style`で色を渡すところ（図・地図）は`var(--color-*)`で読む。**文字・アイコンの青と赤は`text-accent-text`・`text-danger-text`で塗る**——地に塗る`accent`・`danger`は白い文字を載せるためにダークでも濃いままで、文字・アイコンに使うとダークの暗い面に沈む |
 
 ### 重なり順（z-index）
@@ -149,20 +149,24 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
   行ごとに左端を変えない。文字のボタンは内の余白を外へ出し（`Button/Button.tsx: buttonVariants`の`edge`）、文字を左端にそろえる。選んだ行の塗りは左端を動かさずに外へはみ出す。
 - **まとまりは余白で見せ、線と箱は余白で足りないときだけ使う**: 行の間に線を引かず、行を箱で囲まない。まとまりの中は4・8px、
   まとまりの間は16px（「5-1」の余白の2段）。板の見出しと本文の境の線のように、性質の違う領域の境にだけ線を引く。
-- **差は大きさより太さと色で付け、1つの板の文字の大きさは3つまで**: 名前は本文、補足は小さい文字かうすい色で、見出しを
-  大きくして差を付けない。文字のうすい色は読める濃さ（「5-1」のコントラスト）を下回らない。板と小窓の中は、次の文字の主従の型の
-  15・13・12pxだけを使い、17・16pxを使わない（入力欄の16pxは除く）。役ごとの組は`components/ui/Text/Text.tsx: textVariants`が持つ。
+- **差は太さと色で付け、大きさは一段ずつ**: 見出しは本文より一段大きく太くし、名前は本文、補足は小さい文字かうすい色で付ける。
+  見出しをそれより大きくして差を付けない。文字のうすい色は読める濃さ（「5-1」のコントラスト）を下回らない。板と小窓の中は、次の
+  文字の主従の型の15・14・13・12pxだけを使い、17・16pxを使わない（入力欄の16pxは除く）。役ごとの組は`components/ui/Text/Text.tsx: textVariants`が持つ。
 
   | 段 | 大きさ・太さ | 役 | `textVariants` |
   |---|---|---|---|
   | 主 | 15px・700 | 板と小窓の見出し・強めた値・主役のボタン | `heading` |
-  | 本 | 15px・400 | 行の名前・入れた値・選択肢 | `body` |
+  | 本 | 14px・400 | 行の名前・入れた値・選択肢 | `body` |
   | 従 | 13px・600〜700 | タブと切り替え・まとまりの名前（道路・出発時刻）・文字の操作（候補へ戻る・経由地を追加・標準に戻す） | `label` |
   | 補 | 13px・400 | 単位・説明・脇のボタン | `hint` |
   | 小 | 12px | 目盛り・件数・地図の部品の名前・まとまりの行に添える操作（項目） | `note` |
 
   従の操作は、付く名前より大きく・強くしない。
-- **一覧の行は36pxにそろえる**: まとまりの中の行は詰めて並べ（行の間を空けない）、まとまりの間だけ16px空ける。
+- **一覧の行は36pxにそろえる**: まとまりの中の行は詰めて並べ（行の間を空けない）、まとまりの間だけ16px空ける。一覧の上（タブの
+  下の線との間）は空けて、線に行を付けない。
+- **名前と操作を並べる一覧は、2つの列に揃える**（道路タブ・負荷タブ・地図に表示する情報）: 名前は左の列の中で言葉の切れ目で
+  折り返し、目盛り・切り替え・倍率は右の列に置いて行どうしで縦に揃える（`components/ui/ControlRow/ControlRow.tsx`）。名前が長くても
+  操作を次の段へ下げず、名前が折り返す行だけ高くする。
 - **色は意味のある所にだけ使う**: 青は主役のボタン・選んでいるもの・押せる文字に使う。地点の印の色と番号は地図のピンと同じにし、
   同じ色に別の意味を持たせない。
 - **出すのは要るものだけ。残りは選んだとき・開いたときに出す**: 行ごとの操作のうち、選んでいる行にだけ要るもの（地図で置く・
@@ -175,7 +179,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | 板の密度・覆う高さ | Apple [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)（止まる高さは中と大。中の段で段を踏んで見せる）／NN/g [Bottom Sheets](https://www.nngroup.com/articles/bottom-sheet/)（地図の地点の詳しさを、地図を操作し続けられる板で出す。長い中身や込み入った中身には使わない）。3分の1の目安は本アプリの値 |
 | 左端を2本にそろえる | Material [Metrics & keylines](https://m1.material.io/layout/metrics-keylines.html)（スマホの端は16dp。アイコンに続く中身は1本の左端にそろえる。部品は8dpの格子、文字は4dpの格子） |
 | 余白でまとめ、線と箱を控える | NN/g [Proximity](https://www.nngroup.com/articles/gestalt-proximity/)（近いものは同じまとまりに見え、近さは色や形の似かたより強く効く）・[Visual Hierarchy](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/)（線や背景の入れ物は、余白で足りないときだけ控えめに使う） |
-| 太さと色で差を付け、大きさは3つまで | Apple [Typography](https://developer.apple.com/design/human-interface-guidelines/typography)（重要な情報は太さ・大きさ・色で強調し、書体の数を少なく保つ）／NN/g [5 Principles of Visual Design](https://www.nngroup.com/articles/principles-visual-design/)（大きさはふつう3種類まで。文字を淡くして弱めるのは読みやすさを損ねる） |
+| 太さと色で差を付け、大きさは一段ずつ | Apple [Typography](https://developer.apple.com/design/human-interface-guidelines/typography)（重要な情報は太さ・大きさ・色で強調し、書体の数を少なく保つ）／NN/g [5 Principles of Visual Design](https://www.nngroup.com/articles/principles-visual-design/)（大きさはふつう3種類まで。文字を淡くして弱めるのは読みやすさを損ねる）／Material 3 [Typography](https://m3.material.io/styles/typography/type-scale-tokens)（本文の段 bodyMedium は14。[実装の値](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TypeScaleTokens.kt)） |
 | 色は意味のある所だけ | Apple [Color](https://developer.apple.com/design/human-interface-guidelines/color)（同じ色に別の意味を持たせない。色は強調が要る所だけに使う） |
 | 要るものだけを先に出す・段は2つまで | NN/g [Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/)（はじめは大事な少数だけを出し、残りは求められたときに出す。段は2つまで）／Apple [Layout](https://developer.apple.com/design/human-interface-guidelines/layout)（大事なものから並べ、開く・入れ子で最初に見せる量を減らす） |
 | 地図から浮かせる | Apple [Maps](https://developer.apple.com/design/human-interface-guidelines/maps)（地図に埋もれる部品には細い線か薄い影を付ける） |
@@ -194,7 +198,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
   検査で縛らず、モックと撮った画面を並べて人が決める（組み合わせ・動線・主従が絡み、1つの値では正しさを言えない）。
 - **アイコンだけのボタンは、誰でも分かる記号に限る**: 閉じる（×）・戻る・拡大縮小・現在地・その他（⋮）・共有・開け閉めの山形・
   並べ替えのつまみ。ほかの操作は文字のボタンにし、文字の左にアイコンを添えてよい。アイコンの意味は、初めての人には伝わらない。
-- **押せる所の中の記号は、字の1.2倍**（本文15pxで18px。Material 3 のボタンの記号と同じ）: 押せる所の土台
+- **押せる所の中の記号は、字の1.2倍**（本文14pxで約17px）: 押せる所の土台
   （`components/ui/Button/Button.tsx: pressable`。`Button`・`Toggle`・`ToggleGroup`・`Tabs`が共有する）が持ち、画面では記号の大きさを決めない。
   大きさを呼び出し側に任せる型（`Button`の`bare`等）と、印の大きさを自分で持つ地点の印（`components/PinMark/PinMark.tsx`）と操作の印だけが外れる。
 - **操作の印は記号の文字で描かず、形で描く**（`components/ui/icons/marks.tsx`）: 戻る・閉じるは20px、開閉・行の先へ進む・足す・行を消すは16px。
@@ -209,7 +213,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 - **地図の上の板**: 上につまみを付け（引いて高さを変え、押すと段を送る。見た目は細い帯にし、押せる範囲は板の上の縁から地図の側へ見えない縁で広げる）、止まる高さは閉じる・小・中の3段にする。
   閉じても見出しの行と主役の1行は残し、地図だけにしても開き直す口と主役の操作を失わない。払うと1段ずつ上下する。段の高さは出した中身に合わせ（決め打ちの高さにすると、中身が短いと下が空く）、中の段は画面の高さの
   6割を上限にして、越える中身は板の中で送る。小の段も上限（画面の4割と17.5remの大きい方）を持ち、小で隠す中身を持たない顔でも小は中より低く止まる（`components/BottomSheet/BottomSheet.tsx: SMALL_MAX_HEIGHT`）。込み入った設定は板に詰めず、専用の画面に出す。地図に重ねる板は同時に1つ。
-- **文字の大きさ**: 本文は15px、補足（単位・注記）は12px以上、入力欄は16px（iOS Safari が入れるときに拡大しない大きさ）。板の中の組は「5-0」の文字の主従の型。
+- **文字の大きさ**: 本文は14px、補足（単位・注記）は12px以上、入力欄は16px（iOS Safari が入れるときに拡大しない大きさ）。板の中の組は「5-0」の文字の主従の型。
   アプリ全体で1つの段（「3. Design Token」）から選び、スマホの幅で詰めない。画面（`components/ui`の外）は文字の役割の名前（`text-caption`等）を
   選ぶだけで、大きさを値で書かない。
 - **余白は2段**: まとまりの中は4・8px（`gap-1`・`gap-2`）、まとまりの間は16px（`gap-4`）。間を広く中を狭くして、まとまりを

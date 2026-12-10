@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { LockedIcon } from "@/components/ui/icons/lucideIcons";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
-import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
+import { ControlRow } from "@/components/ui/ControlRow/ControlRow";
 import { textVariants } from "@/components/ui/Text/Text";
 import {
   avoidanceLevelOf,
@@ -102,7 +102,7 @@ export default function HardFilterPanel({
             key={key}
             className={cn("py-0.5", "border-t border-border")}
             triggerClassName={cn("text-body", "group flex items-center gap-2 py-1", "font-bold")}
-            bodyClassName="flex flex-col gap-1 pb-1.5 pl-name"
+            bodyClassName="flex flex-col pb-1.5 pl-name"
             usage={t("route.hardFilter.sectionUsage")}
             summary={
               <>
@@ -152,12 +152,12 @@ export default function HardFilterPanel({
   );
 }
 
-/** 行の名前。押すと説明の小窓を開く。段を既定から変えた行は太くする。 */
+/** 行の名前。言葉の切れ目で折り返し、押すと説明の小窓を開く。段を既定から変えた行は太くする。 */
 function RowName({ label, description, customized }: { label: string; description: string; customized: boolean }) {
   const t = useTranslations();
   return (
     <InfoPopover
-      label={label}
+      label={<GuideText text={label} />}
       labelClassName={cn("text-body", customized && "font-bold")}
       triggerAriaLabel={t("common.infoOf", { name: label })}
     >
@@ -170,18 +170,20 @@ function RowName({ label, description, customized }: { label: string; descriptio
 function FixedRow({ row, levels }: { row: AvoidanceRow; levels: RoadAvoidanceView["levels"] }) {
   const t = useTranslations();
   return (
-    <div className="flex items-center justify-between gap-2">
-      <RowName label={row.label} description={row.description} customized={false} />
-      <span
-        role="img"
-        aria-label={t("route.hardFilter.fixed", { label: row.label })}
-        data-usage={t("route.hardFilter.fixedUsage")}
-        className={cn("text-caption", "flex flex-shrink-0 items-center gap-1", "text-muted")}
-      >
-        <LockedIcon size={14} />
-        <span aria-hidden="true">{levels.find(({ key }) => key === row.default)?.label}</span>
-      </span>
-    </div>
+    <ControlRow
+      name={<RowName label={row.label} description={row.description} customized={false} />}
+      control={
+        <span
+          role="img"
+          aria-label={t("route.hardFilter.fixed", { label: row.label })}
+          data-usage={t("route.hardFilter.fixedUsage")}
+          className={cn("text-caption", "flex items-center gap-1", "text-muted")}
+        >
+          <LockedIcon size={14} />
+          <span aria-hidden="true">{levels.find(({ key }) => key === row.default)?.label}</span>
+        </span>
+      }
+    />
   );
 }
 
@@ -215,9 +217,9 @@ function AvoidanceLevelRow({
   const t = useTranslations();
   const prefers = levels[0]?.color != null;
   return (
-    <SplitRow
-      start={<RowName label={label} description={description} customized={customized} />}
-      end={
+    <ControlRow
+      name={<RowName label={label} description={description} customized={customized} />}
+      control={
         <LevelScale
           aria-label={t("route.hardFilter.scale", { label })}
           usage={t("route.hardFilter.scaleUsage", {

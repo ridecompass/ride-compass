@@ -54,7 +54,7 @@ export const buttonVariants = cva(
       size: {
         /** 主役の操作（ルート生成・走行開始）。画面に1つだけ置く。見た目 40px で、押せる範囲は見えない縁で上下に広げる。 */
         lg: cn(
-          "text-body",
+          "text-heading",
           "relative min-h-10 rounded-sm px-4 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
         ),
         /** 文字のボタン（文字の左にアイコンを添えてよい）。 */

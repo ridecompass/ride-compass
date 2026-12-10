@@ -181,15 +181,15 @@ export default function RouteForm({
       </KeptTabContent>
 
       {/* 詳しい条件のタブは、スマホの板を閉じた段では隠す（板の見出しと、下の「ルート生成」だけを残す）。 */}
-      <KeptTabContent value="weights" className={SHEET_CLOSED_HIDDEN}>
+      <KeptTabContent value="weights" className={cn(SHEET_CLOSED_HIDDEN, "pt-2")}>
         {weightsPanel}
       </KeptTabContent>
 
-      <KeptTabContent value="exclusions" className={SHEET_CLOSED_HIDDEN}>
+      <KeptTabContent value="exclusions" className={cn(SHEET_CLOSED_HIDDEN, "pt-2")}>
         {exclusionsPanel}
       </KeptTabContent>
 
-      <KeptTabContent value="saved" className={SHEET_CLOSED_HIDDEN}>
+      <KeptTabContent value="saved" className={cn(SHEET_CLOSED_HIDDEN, "pt-2")}>
         <div className="flex flex-col gap-2">
           {saveConditionsButton}
           {savedConditionsPanel}

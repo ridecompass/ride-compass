@@ -184,7 +184,7 @@ export default function MapOverlayControls({
       >
         <p className={cn(textVariants({ variant: "heading" }), "m-0")}>{listName}</p>
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="mt-1 mb-1">
+          <TabsList className="mt-1 mb-3">
             <TabsTrigger value="layers" usage={t("layersTabUsage")}>
               {t("layersTab")}
             </TabsTrigger>
