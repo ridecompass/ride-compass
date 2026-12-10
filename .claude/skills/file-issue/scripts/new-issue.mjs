@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { bot, config, graphql, graphqlData, isNumber, messages, usage } from "../../../../tools/flow-gate/src/bot.js";
 import { CHILD_FIELDS, NO_GRANDCHILD, makesGrandchild, originLine, originOf } from "../../../../tools/flow-gate/src/family.js";
 import { SET_FIELDS, fieldProblems, fieldValues } from "../../../../tools/flow-gate/src/fields.js";
-import { adoptedLine, adoptedOf, conditions, folds, misboundSteps, norm, unboundSteps } from "../../../../tools/flow-gate/src/body.js";
+import { adoptedLine, adoptedOf, conditions, folds, misboundSteps, norm, prose, unboundSteps } from "../../../../tools/flow-gate/src/body.js";
 
 // 畳んだ節の名前と順（2 は種類ごとに1つ）。
 const SECTIONS = [["不具合: 起きていること", "要望: 困りごと", "保守: 背景", "調査: 明らかにしたいこと"], ["ユーザーの言葉"], ["やること", "調べ方"], ["決めること"],
@@ -31,7 +31,7 @@ function issueProblems(body, { type, child = false, size, priority, start }) {
   const text = norm(body).trim();
   const problems = [];
   if (!text || text.startsWith("<details>")) problems.push("本文の頭に、畳まない要約が無い");
-  if (/^#{1,6} /m.test(text)) problems.push("見出し（#）は使わない（節は <details><summary> で畳む）");
+  if (/^#{1,6} /m.test(prose(text))) problems.push("見出し（#）は使わない（節は <details><summary> で畳む）");
   let at = -1;
   for (const name of sectionNames(text)) {
     const k = SECTIONS.findIndex((s) => s.includes(name));

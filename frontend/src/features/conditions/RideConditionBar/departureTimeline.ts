@@ -3,7 +3,7 @@
 // 「共有タイムラインのラベル」節が持つ。
 import { translate } from "@/i18n/config";
 import { HOUR_MS, MINUTE_MS, MINUTE_UNIT } from "@/lib/duration";
-import { formatJstDateTime, formatJstHourMinute, formatJstMinute, jstParts } from "@/lib/time";
+import { formatJstDateTime, formatJstHourMinute, jstParts } from "@/lib/time";
 import type { RulerFrame } from "@/components/ui/Ruler/Ruler";
 import { DEPARTURE_STEP_MS, floorToDepartureStep } from "@/features/conditions/rideConditions";
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -53,24 +53,24 @@ export function buildDepartureTimeline(anchor: Date, step: DepartureStep): Date[
   return times;
 }
 
-/** DynamicLayerTimeSlider向けのラベル列。コマの幅は刻みの中で揃える（ルーラーは大きい目盛りのコマを広げるので、
- * 1時間刻みは全部を大きい目盛りに、5分刻みは全部を小さい目盛りにする）。5分刻みの目盛りには分を、
- * 正時には時刻を書き、1時間刻みは日本時間の偶数時だけ時刻を書く。 */
+/** DynamicLayerTimeSlider向けのラベル列。長い線と時刻は、5分刻みは毎時0分と30分に、1時間刻みは日本時間の6時間ごとに置き、
+ * その間の半ばに中の線を置く（数字の間を線6本分あけ、時刻の文字どうしを重ねない）。正時でない先頭の「今」は短い線にする。 */
 export function buildDepartureFrames(timeline: readonly Date[], step: DepartureStep): RulerFrame[] {
   return timeline.map((time) => {
     const { hour, minute } = jstParts(time);
-    const isHour = minute === 0;
+    const [position, period] = step === "5min" ? [minute, 30] : [hour, 6];
+    const onGrid = step === "5min" || minute === 0;
+    const tick = !onGrid
+      ? undefined
+      : position % period === 0
+        ? "major"
+        : position % (period / 2) === 0
+          ? "mid"
+          : undefined;
     return {
       label: formatJstDateTime(time),
-      major: step === "hour",
-      tickLabel:
-        step === "5min"
-          ? isHour
-            ? formatJstHourMinute(time)
-            : formatJstMinute(time)
-          : isHour && hour % 2 === 0
-            ? formatJstHourMinute(time)
-            : undefined,
+      tick,
+      tickLabel: tick === "major" ? formatJstHourMinute(time) : undefined,
     };
   });
 }
