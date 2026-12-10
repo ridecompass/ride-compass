@@ -241,7 +241,7 @@
       "reused": "作った組み合わせは既存の候補「{name}」と同じ道のため、その候補を選びました",
       "list": "ルートの候補",
       "burden": "負荷 <amount></amount>",
-      "leastBurden": "負荷が最小",
+      "best": "（候補で最小）",
       "detailUsage": "選んだ候補の区間ごとの負荷と注意を開きます。グラフをなぞると地図にその地点を出します。",
       "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n{marks}",
       "marks": "・稲妻の印: 最速ルート\n・合成の印: 区間を乗り換えた合成ルート\n・印なし: 生成した候補",
@@ -559,11 +559,6 @@
     "createRoute": {
       "nameDirty": "{name}（{dirty}）",
       "usage": "いまの条件でルートの候補を作ります。候補はパネルに並び、地図に線が出ます。"
-    },
-    "previousCandidates": {
-      "fresh": "新しい候補 {count}件（{conditions}）",
-      "restore": "前の候補に戻る",
-      "restoreUsage": "作り直す前の候補と、そのときの条件へ戻します。いまの候補は消えます。"
     },
     "panels": {
       "open": "パネルを開く",

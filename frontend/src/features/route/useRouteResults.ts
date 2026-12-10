@@ -7,13 +7,6 @@ import { routeListEntries } from "@/features/route/routeTabLabel";
 
 const NO_SELECTION = { routeId: null, reused: false };
 
-/** 一覧の中身（生成した候補・編集で作ったルート・選んだルート）。取っておいて`restore`で戻せる。 */
-export interface SavedRouteResults {
-  generated: RouteCandidate[];
-  edits: EditedRoute[];
-  selectedRouteId: string | null;
-}
-
 /** 合成で作ったルートのidの頭。作った順の番号を足して、同じ生成の中で重ならないようにする。 */
 const EDIT_ID_PREFIX = "spliced";
 
@@ -54,22 +47,16 @@ export function useRouteResults() {
     [segmentOutsideMap],
   );
 
-  /** 一覧を入れ替え、渡した候補を選ぶ（作った順の番号は渡した編集の続きから振る）。押していた区間は外し、選んだ候補へ地図を収める。 */
-  const restore = useCallback(({ generated, edits, selectedRouteId }: SavedRouteResults) => {
+  /** 生成の結果で一覧を入れ替える。最初に選ぶのは受け取った並びの先頭（探索の考え方でいちばん良い候補。最速の印の1本とは限らない）。 */
+  const replaceWithGenerated = useCallback((generated: RouteCandidate[]) => {
     setGenerated(generated);
-    setEdits(edits);
-    nextEditNumber.current = (edits.at(-1)?.number ?? 0) + 1;
-    setSelection({ routeId: selectedRouteId, reused: false });
+    setEdits([]);
+    nextEditNumber.current = 1;
+    setSelection({ routeId: generated[0]?.id ?? null, reused: false });
     setRouteFocus({});
     // 候補が入れ替わると、押していた区間も意味を失う。
     setSelectedRouteSegment(null);
   }, []);
-
-  /** 生成の結果で一覧を入れ替える。最初に選ぶのは受け取った並びの先頭（探索の考え方でいちばん良い候補。最速の印の1本とは限らない）。 */
-  const replaceWithGenerated = useCallback(
-    (generated: RouteCandidate[]) => restore({ generated, edits: [], selectedRouteId: generated[0]?.id ?? null }),
-    [restore],
-  );
 
   // 選び直すと、押していた区間は外す。地図は動かさない（収めるのは頼む操作が`focusRoute`で頼む）。
   const select = useCallback((routeId: string, reused: boolean) => {
@@ -117,10 +104,6 @@ export function useRouteResults() {
     (routeId: string) => entries.find((entry) => entry.route.id === routeId)?.name ?? "",
     [entries],
   );
-  const saved: SavedRouteResults = useMemo(
-    () => ({ generated, edits, selectedRouteId }),
-    [generated, edits, selectedRouteId],
-  );
   const selectedCandidate = routes.find((route) => route.id === selectedRouteId) ?? null;
   const selectedEdit = useMemo(() => {
     const edit = edits.find((item) => item.route.id === selectedRouteId);
@@ -156,10 +139,7 @@ export function useRouteResults() {
     setSegmentOutsideMap,
     /** 区間の詳しくの「区間を地図に表示」へ渡す値。 */
     segmentOnMap,
-    /** いまの一覧の中身（`restore`で戻せる）。 */
-    saved,
     replaceWithGenerated,
-    restore,
     addEdit,
     clear,
     selectRoute,

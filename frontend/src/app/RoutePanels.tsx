@@ -13,7 +13,6 @@ import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
 import RouteOutcome, { RouteOutcomeDetail } from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
-import PreviousCandidatesBar from "@/features/route/RouteOutcome/PreviousCandidatesBar";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
@@ -128,10 +127,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
               onOpenChange={panels.setOutcomeOpen}
               usage={t("route.panels.outcomeUsage")}
             >
-              <div className="flex flex-col gap-2">
-                <PreviousCandidatesBar previous={route.previous} />
-                {outcome.body}
-              </div>
+              {outcome.body}
             </SectionDisclosure>
           </div>
         </>
@@ -145,7 +141,7 @@ const CLOSED_HIDDEN = `contents ${SHEET_CLOSED_HIDDEN}`;
 
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルートの候補」の顔で出し、顔の間は見出しの行の
- * 「条件を変える」「候補へ戻る」で移る。作り直したあとは、どちらの顔でも見出しの上に前の候補へ戻す1行を出す。
+ * 「条件を変える」「候補へ戻る」で移る。
  * 走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
@@ -153,7 +149,6 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const t = useTranslations();
   if (!isMobile || !panels.panelsShown) return null;
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
-  const previousBar = <PreviousCandidatesBar previous={route.previous} />;
   if (panels.mobileFace === "routeSettings") {
     const backToOutcome = route.results.routes.length > 0 && (
       <SplitRow
@@ -168,31 +163,25 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     // 条件の顔（基本のタブ）は、候補へ戻る口を見出しに置く（無ければ見出しを持たない）。ほかのタブ（詳しい条件の顔）は「詳しい条件」から
     // 開き、見出しの左の戻る口で条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。
     const details = settingsTab !== "generate";
-    const header =
-      route.previous === null && !backToOutcome && !details ? null : (
-        <>
-          {previousBar}
-          {details ? (
-            <SplitRow
-              start={
-                <span className="flex items-center gap-2">
-                  <BackButton
-                    usage={t("route.settingsTabs.backToGenerateUsage")}
-                    onClick={() => onSettingsTabChange("generate")}
-                  >
-                    <BackMark />
-                    {t("route.settingsTabs.backToGenerate")}
-                  </BackButton>
-                  <SettingsTabsList detailsOnly />
-                </span>
-              }
-              end={<RouteCountPicker routeCount={props.routeCount} />}
-            />
-          ) : (
-            backToOutcome
-          )}
-        </>
-      );
+    const header = details ? (
+      <SplitRow
+        start={
+          <span className="flex items-center gap-2">
+            <BackButton
+              usage={t("route.settingsTabs.backToGenerateUsage")}
+              onClick={() => onSettingsTabChange("generate")}
+            >
+              <BackMark />
+              {t("route.settingsTabs.backToGenerate")}
+            </BackButton>
+            <SettingsTabsList detailsOnly />
+          </span>
+        }
+        end={<RouteCountPicker routeCount={props.routeCount} />}
+      />
+    ) : (
+      backToOutcome || null
+    );
     return (
       <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
         <BottomSheet {...sheetProps} title={t("route.settingsTabs.label")} header={header}>
@@ -243,20 +232,17 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       {...sheetProps}
       title={t("route.outcome.list")}
       header={
-        <>
-          {previousBar}
-          <SplitRow
-            start={
-              <BackButton
-                usage={t("route.panels.changeConditionsUsage")}
-                onClick={() => panels.setMobileFace("routeSettings")}
-              >
-                {t("route.panels.changeConditions")}
-              </BackButton>
-            }
-            end={outcome.actions}
-          />
-        </>
+        <SplitRow
+          start={
+            <BackButton
+              usage={t("route.panels.changeConditionsUsage")}
+              onClick={() => panels.setMobileFace("routeSettings")}
+            >
+              {t("route.panels.changeConditions")}
+            </BackButton>
+          }
+          end={outcome.actions}
+        />
       }
     >
       {outcome.body}
