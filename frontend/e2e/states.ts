@@ -31,7 +31,7 @@ export const WIDTHS = {
 export type WidthName = keyof typeof WIDTHS;
 
 /** アプリの段階。ルートを生成する前と後、区間を乗り換えた後で、画面に出る部品の集合が入れ替わる。 */
-export const PHASES = ["生成前", "生成後", "乗り換え後"] as const;
+const PHASES = ["生成前", "生成後", "乗り換え後"] as const;
 type Phase = (typeof PHASES)[number];
 
 /** 幅の分岐はCSSのブレークポイント1つだけで、その値はデスクトップの配置が始まる幅。デスクトップの幅はその値（デスクトップのいちばん狭い幅）に置く。 */
@@ -181,7 +181,7 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
  * スマホ幅の板の顔のうち、開閉の値（`aria-expanded`・`role="tab"`）を持たない押しボタンで移るもの。移ると押したボタンごと前の顔が
  * 消え、戻る口は別の部品なので、開いたものを閉じて戻す辿り方では入れない。顔が初めて出る段階の段取りのあとに入り、そこを土台にする。
  */
-export const SHEET_FACES = {
+const SHEET_FACES = {
   詳しい条件: {
     phase: "生成前",
     enter: async (page: Page) => {
