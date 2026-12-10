@@ -128,6 +128,8 @@ export function serveSpliceEvaluations() {
   return {
     /** 出された評価の要求。 */
     submitted: jobs.submitted,
+    /** やめた評価の要求。 */
+    cancelled: jobs.cancelled,
     /** 次の評価は`routes`を返す（0本なら、backendが付けた理由`noCandidatesReason`も添えうる）。 */
     respond: (routes: RouteCandidate[], noCandidatesReason?: string) =>
       jobs.respond(routes, CONDITIONS, noCandidatesReason),

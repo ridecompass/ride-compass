@@ -4,7 +4,7 @@
  * 見ること: 編集の間は地図で地点も区間も扱わず全部の候補を重ね、「ルートの候補」の見出しに候補1本への操作を出さず、
  * 作り直すと編集が終わること、入れ替えの帯を押すと帯だけを選ぶこと、作り直しの失敗を窓で知らせること、
  * 組み合わせたルートを選んでいる間は元のルートだけを重ねること。スマホでは候補の板の代わりに上の帯と下の板の専用の画面を出し、
- * 地図の帯と板の中の操作で入れ替えから決めるまでができること。
+ * 地図の帯と上の帯の戻す操作・板の中の操作で入れ替えから決めるまでができること。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
@@ -180,7 +180,7 @@ describe("スマホの区間の入れ替えの画面", () => {
     await waitFor(() => expect(mapOnScreen().sourceFeatures("route-splice-bands").length).toBeGreaterThan(0));
   }
 
-  it("候補の板の代わりに上の帯と下の板を出し、やめると候補へ戻る。板の中で入れ替え・戻す・評価・引き上げ・決めるができる", async () => {
+  it("候補の板の代わりに上の帯と下の板を出し、やめると候補へ戻る。上の帯で戻し、板の中で評価・引き上げ・決めるができる", async () => {
     useMobileLayout();
     const { user } = renderHome();
     await selectDestination(user);
@@ -191,22 +191,30 @@ describe("スマホの区間の入れ替えの画面", () => {
 
     expect(outcomeBoard()).toBeNull();
     // 題は上の帯の見出しと、下の板の読み上げの名前の2つに付く。
-    const headings = screen.getAllByRole("heading", { name: translate("route.splice.heading") });
-    const bar = headings.find((heading) => !screenSheet().contains(heading))!.closest("header")!;
-    await user.click(within(bar).getByRole("button", { name: CANCEL }));
+    const topBar = () =>
+      screen
+        .getAllByRole("heading", { name: translate("route.splice.heading") })
+        .find((heading) => !screenSheet().contains(heading))!
+        .closest("header")!;
+    await user.click(within(topBar()).getByRole("button", { name: CANCEL }));
     expect(outcomeBoard()).not.toBeNull();
     expect(screen.queryByRole("region", { name: translate("route.splice.heading") })).toBeNull();
 
     await open(user);
     const sheet = () => within(screenSheet());
+    const bar = () => within(topBar());
+    // 戻す2つは上の帯、評価と決定は下の板の小の段にある。
     expect(screenSheet().getAttribute("data-level")).toBe("small");
-    expect(sheet().getByRole("button", { name: PREVIEW })).toBeDisabled();
+    for (const name of [UNDO, RESET]) expect(bar().getByRole("button", { name })).toBeDisabled();
+    for (const name of [PREVIEW, APPLY]) expect(sheet().getByRole("button", { name })).toBeDisabled();
     pressBand();
-    await user.click(await sheet().findByRole("button", { name: UNDO }));
-    expect(sheet().queryByRole("button", { name: UNDO })).toBeNull();
+    await waitFor(() => expect(bar().getByRole("button", { name: UNDO })).toBeEnabled());
+    await user.click(bar().getByRole("button", { name: UNDO }));
+    expect(bar().getByRole("button", { name: UNDO })).toBeDisabled();
     pressBand();
-    await user.click(await sheet().findByRole("button", { name: RESET }));
-    expect(sheet().queryByRole("button", { name: RESET })).toBeNull();
+    await waitFor(() => expect(bar().getByRole("button", { name: RESET })).toBeEnabled());
+    await user.click(bar().getByRole("button", { name: RESET }));
+    expect(bar().getByRole("button", { name: RESET })).toBeDisabled();
     pressBand();
 
     // どの候補とも違う道を評価の答えにする（同じ道なら決める代わりに切り替えを出す）。
@@ -217,6 +225,8 @@ describe("スマホの区間の入れ替えの画面", () => {
       expect(sheet().getByRole("button", { name: PREVIEW })).not.toHaveAttribute("aria-busy", "true"),
     );
     expect(jobs.submitted).toHaveLength(submitted + 1);
+    // 小の段の結果の1行が、入れ替えたあとの時間と距離に替わる。
+    expect(screenSheet().querySelector("p[data-state=evaluated]")).not.toBeNull();
     await user.click(sheet().getByRole("button", { name: translate("common.bottomSheet.handle") }));
     expect(screenSheet().getAttribute("data-level")).toBe("medium");
     expect(sheet().getByText(translate("route.figures.distance"), { selector: "dt" })).toBeInTheDocument();

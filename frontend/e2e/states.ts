@@ -170,7 +170,7 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   await settle(page);
   await clickVisible(page, SPLICE_PLACES.VIA);
   await settle(page);
-  // 回数はスマホでは上の帯、PC では入れ替えの面の見出しの行に出る。
+  // 回数は、スマホでも PC でも上の帯の押し方の一言の後ろに出る。
   await expect(page.getByText(translate("route.splice.applied", { count: "1" }))).toBeVisible();
   await settle(page);
 }

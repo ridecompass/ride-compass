@@ -185,15 +185,10 @@ export default function RouteOutcome({
   // 編集中は同じ場所が編集面になる（「ルート編集」という別の置き場を持たない）。元は1本に固定で、相手を
   // 選び直しても変わらない。
   if (splice.panel) {
-    const { sameRouteId, ...panel } = splice.panel;
     return (
       <>
         {progress}
-        <RouteSplicePanel
-          {...panel}
-          catalog={costCatalog}
-          sameRouteName={sameRouteId === null ? null : nameOf(sameRouteId)}
-        />
+        <RouteSplicePanel {...splice.panel} catalog={costCatalog} nameOf={nameOf} />
       </>
     );
   }

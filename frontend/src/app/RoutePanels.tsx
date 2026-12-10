@@ -15,7 +15,7 @@ import RouteOutcome, { RouteOutcomeDetail } from "@/features/route/RouteOutcome/
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
-import { SpliceActions, SpliceResults, SpliceScreenBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
+import { SpliceComparison, SpliceDecision, SpliceScreenBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
@@ -190,7 +190,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   const { results } = route;
-  if (route.splice.panel) return <MobileSpliceSheet panel={route.splice.panel} sameRouteName={results.nameOf} />;
+  if (route.splice.panel) return <MobileSpliceSheet panel={route.splice.panel} nameOf={results.nameOf} />;
   // 選んだ候補の詳細の顔。地図で区間を押したときも開く（その区間を、区間ごとの負荷で選んだ形で見せる）。地図は見えたままで、
   // 区間ごとの負荷と地図は連動する。
   if (panels.outcomeDetail || results.selectedRouteSegment !== null) {
@@ -268,29 +268,22 @@ export function MobileSpliceBar({ panel }: { panel: SplicePanel }) {
 }
 
 /**
- * スマホの区間の入れ替えの画面の下の板。地図を広く残すため小の段で開き、操作の行はどの段でも出し、距離・時間・負荷の表と
- * 要因ごとの差の棒は引き上げた中の段にだけ出す。段は候補の板と分けて持ち、開くたびに小から始める。
+ * スマホの区間の入れ替えの画面の下の板。地図を広く残すため小の段で開き、小の段は結果の1行と「評価する」「この形で決める」だけにし、
+ * 距離・時間・負荷の表と要因ごとの差の棒は引き上げた中の段にだけ出す。段は候補の板と分けて持ち、開くたびに小から始める。
  */
-function MobileSpliceSheet({
-  panel: { sameRouteId, ...panel },
-  sameRouteName,
-}: {
-  panel: SplicePanel;
-  sameRouteName: (routeId: string) => string;
-}) {
+function MobileSpliceSheet({ panel, nameOf }: { panel: SplicePanel; nameOf: (routeId: string) => string }) {
   const t = useTranslations("route.splice");
   const catalog = useCostAxisCatalog();
   const [level, setLevel] = useState<SheetLevel>("small");
-  const props = { ...panel, catalog, sameRouteName: sameRouteId === null ? null : sameRouteName(sameRouteId) };
   return (
     <BottomSheet
       level={level}
       onLevelChange={setLevel}
       title={t("heading")}
-      header={<SpliceActions {...props} decide="primary" />}
+      header={<SpliceDecision {...panel} nameOf={nameOf} decide="primary" />}
     >
-      <div className={`flex flex-col gap-1.5 ${SHEET_CLOSED_HIDDEN}`}>
-        <SpliceResults {...props} tableClassName="group-data-[level=small]/sheet:hidden" />
+      <div className={`${SHEET_CLOSED_HIDDEN} group-data-[level=small]/sheet:hidden`}>
+        <SpliceComparison {...panel} catalog={catalog} />
       </div>
     </BottomSheet>
   );

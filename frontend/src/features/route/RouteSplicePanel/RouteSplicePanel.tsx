@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { NewRouteIcon, RouteDiffIcon, UndoAllIcon, UndoIcon } from "@/components/ui/icons/icons";
-import { formatDelta } from "@/features/route/routeEditDiff";
+import { formatDelta, formatMetric, metricDifferences } from "@/features/route/routeEditDiff";
 import SpliceDeltaBar, { type AxisDelta } from "@/features/route/RouteSplicePanel/SpliceDeltaBar";
 import SpliceMetricGrid from "@/features/route/RouteSplicePanel/SpliceMetricGrid";
 import { MINUTE_UNIT, secondsToMinutes } from "@/lib/duration";
@@ -13,7 +13,6 @@ import { costAxisColor, costAxisLabel, type PenaltyCatalog } from "@/lib/routePe
 import type { RouteCandidate } from "@/types/route";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
-import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { cardVariants } from "@/components/ui/Card/Card";
@@ -31,8 +30,10 @@ export interface RouteSplicePanelProps {
   onReset: () => void;
   /** 「評価する」で評価した、いまの組み合わせの候補。まだ見ていなければnull。 */
   preview: RouteCandidate | null;
-  /** 評価した組み合わせと同じ道を通る、一覧の候補の名前。無ければnull（あれば決める操作は、新しく足さずにこの候補を選ぶ切り替えになる）。 */
-  sameRouteName: string | null;
+  /** 評価した組み合わせと同じ道を通る、一覧の候補のid。無ければnull（あれば決める操作は、新しく足さずにこの候補を選ぶ切り替えになる）。 */
+  sameRouteId: string | null;
+  /** そのルートを指す一覧の名前（元の候補と同じ道の候補の名前を引く）。 */
+  nameOf: (routeId: string) => string;
   /** 差分の評価を待っている間はtrue。 */
   previewing: boolean;
   /** いまの組み合わせを評価して結果を出す。 */
@@ -74,16 +75,18 @@ const unavailableFor = (displayed: RouteCandidate) => displayed.edge_ids.length 
 const HEADING_ID = "splice-heading";
 
 /**
- * 区間の入れ替えの画面の上の帯: 「やめる」・題・(i)・入れ替えた回数と、その下の押し方の一言（入れ替えられないときはその理由）。
- * スマホはページの上の帯に替えて出し、PC は編集面の頭に置く。
+ * 区間の入れ替えの画面の上の帯: 左に「やめる」、真ん中に題と(i)、右に「1つ前に戻す」「すべて元に戻す」。その下に押し方の一言
+ * （入れ替えられないときはその理由）と、入れ替えた回数。スマホはページの上の帯に替えて出し、PC は編集面の頭に置く。
  */
 export function SpliceScreenBar({
   displayed,
   appliedCount,
   hasAlternatives,
   onCancel,
+  onUndo,
+  onReset,
   headingLevel: Heading,
-}: Pick<RouteSplicePanelProps, "displayed" | "appliedCount" | "hasAlternatives" | "onCancel"> & {
+}: Pick<RouteSplicePanelProps, "displayed" | "appliedCount" | "hasAlternatives" | "onCancel" | "onUndo" | "onReset"> & {
   /** 題の見出しの段（スマホはページの頭の見出し、PC はパネルの区分の中の見出し）。 */
   headingLevel: "h2" | "h3";
 }) {
@@ -91,165 +94,170 @@ export function SpliceScreenBar({
   const hint = unavailableFor(displayed) ? "unavailable" : hasAlternatives ? "choosing" : "no-alternatives";
   return (
     <div className="flex flex-col gap-1">
-      <SplitRow
-        start={
-          <>
-            {/* 戻る印（‹）は戻る道にだけ使う。やめると入れ替えを捨てるので、印を付けない。 */}
-            <Button variant="text" size="sm" className={EDGE_START} usage={t("cancelUsage")} onClick={onCancel}>
-              {t("cancel")}
-            </Button>
-            <Heading className={cn(textVariants({ variant: "heading" }), "whitespace-nowrap")} id={HEADING_ID}>
-              {t("heading")}
-            </Heading>
-            {/* 使い方は画面へ書かずここへ置く（設計原則「冗長なものは削る」）。 */}
-            <InfoPopover triggerAriaLabel={t("info")} triggerClassName="-mx-1">
-              <GuideText text={t("guide")} />
-            </InfoPopover>
-            {appliedCount > 0 && (
-              <span className={cn(textVariants({ variant: "hint" }), "ml-1 whitespace-nowrap")}>
-                {t("applied", { count: String(appliedCount) })}
-              </span>
-            )}
-          </>
-        }
-      />
+      <div className="flex items-center gap-1">
+        <div className="flex flex-1">
+          {/* 戻る印（‹）は戻る道にだけ使う。やめると入れ替えを捨てるので、印を付けない。 */}
+          <Button variant="text" size="sm" className={EDGE_START} usage={t("cancelUsage")} onClick={onCancel}>
+            {t("cancel")}
+          </Button>
+        </div>
+        <div className="flex items-center">
+          <Heading className={cn(textVariants({ variant: "heading" }), "whitespace-nowrap")} id={HEADING_ID}>
+            {t("heading")}
+          </Heading>
+          {/* 使い方は画面へ書かずここへ置く（設計原則「冗長なものは削る」）。 */}
+          <InfoPopover triggerAriaLabel={t("info")} triggerClassName="-mx-1">
+            <GuideText text={t("guide")} />
+          </InfoPopover>
+        </div>
+        {/* 入れ替える前も押せないまま置き、入れ替えるたびに帯の並びが動かないようにする。 */}
+        <div className="flex flex-1 justify-end">
+          <Button variant="ghost" size="stacked" onClick={onUndo} disabled={appliedCount === 0} usage={t("undoUsage")}>
+            <UndoIcon />
+            {t("undo")}
+          </Button>
+          <Button
+            variant="ghost"
+            size="stacked"
+            onClick={onReset}
+            disabled={appliedCount === 0}
+            usage={t("resetUsage")}
+          >
+            <UndoAllIcon />
+            {t("reset")}
+          </Button>
+        </div>
+      </div>
       <p className={textVariants({ variant: "hint" })} data-state={hint}>
         {t(hint === "unavailable" ? "unavailable" : hint === "choosing" ? "tapHint" : "noAlternatives")}
+        {appliedCount > 0 && <span>{t("applied", { count: String(appliedCount) })}</span>}
       </p>
     </div>
   );
 }
 
 /**
- * 入れ替えの操作の行: 1つ前に戻す・すべて元に戻す・評価する・この形で決める。区間を出せない候補では何も出さない。
+ * 入れ替えの決める段: 結果の1行（評価の前は元の候補の時間と距離、評価のあとは入れ替えたあとの時間と距離と元との差）・
+ * 同じ道の候補の知らせ・失敗の理由と、同じ幅の2列の「評価する」「この形で決める」。区間を出せない候補では何も出さない。
  * `decide`が`primary`のときは「この形で決める」をその画面の主役にする（スマホの専用の画面。PC は「ルート生成」が主役）。
  */
-export function SpliceActions({
+export function SpliceDecision({
   displayed,
   appliedCount,
-  onUndo,
-  onReset,
+  preview,
+  sameRouteId,
+  nameOf,
   onPreview,
   previewing,
   onApply,
   applying,
-  sameRouteName,
+  error,
   decide,
 }: Pick<
   RouteSplicePanelProps,
   | "displayed"
   | "appliedCount"
-  | "onUndo"
-  | "onReset"
+  | "preview"
+  | "sameRouteId"
+  | "nameOf"
   | "onPreview"
   | "previewing"
   | "onApply"
   | "applying"
-  | "sameRouteName"
+  | "error"
 > & { decide?: "primary" }) {
   const t = useTranslations("route.splice");
   if (unavailableFor(displayed)) return null;
+  const metrics = metricDifferences(displayed, preview);
+  const [duration, distance] = (["duration", "distance"] as const).map((figure) =>
+    metrics.find((metric) => metric.figure === figure)!,
+  );
+  const figures = (side: "base" | "after") =>
+    [duration, distance]
+      .flatMap((metric) => (metric[side] === null ? [] : [formatMetric(metric, metric[side])]))
+      .join(" ");
+  const sameRouteName = sameRouteId === null ? null : nameOf(sameRouteId);
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5">
-      {appliedCount > 0 && (
-        <>
-          <Button onClick={onUndo} usage={t("undoUsage")}>
-            <UndoIcon />
-            {t("undo")}
-          </Button>
-          <Button onClick={onReset} usage={t("resetUsage")}>
-            <UndoAllIcon />
-            {t("reset")}
-          </Button>
-        </>
+    <div className="flex flex-col gap-1.5">
+      <p className={textVariants({ variant: "hint" })} data-state={preview ? "evaluated" : "base"}>
+        {preview
+          ? t("summaryAfter", { figures: figures("after") })
+          : t("summaryBase", { name: nameOf(displayed.id), figures: figures("base") })}
+        {preview && duration.delta !== null && (
+          <span>{t("summaryDelta", { delta: `${formatDelta(duration.delta, duration.digits)}${MINUTE_UNIT}` })}</span>
+        )}
+      </p>
+      {sameRouteName !== null && (
+        <p className={textVariants({ variant: "hint" })}>{t("sameRoute", { name: sameRouteName })}</p>
       )}
-      <Button onClick={onPreview} disabled={appliedCount === 0} aria-busy={previewing} usage={t("previewUsage")}>
-        <RouteDiffIcon />
-        {t("preview")}
-      </Button>
-      {/* 同じ道なら押しても新しく足さずにその候補を選ぶので、決める操作を出さず、知らせの行の切り替えに替える。 */}
-      {sameRouteName === null && (
-        <Button
-          variant={decide}
-          onClick={onApply}
-          disabled={appliedCount === 0}
-          aria-busy={applying}
-          usage={t("applyUsage")}
-        >
-          <NewRouteIcon />
-          {t("apply")}
+      {error && <ErrorText>{error}</ErrorText>}
+      <div className="grid grid-cols-2 gap-2">
+        <Button onClick={onPreview} disabled={appliedCount === 0} aria-busy={previewing} usage={t("previewUsage")}>
+          <RouteDiffIcon />
+          {t("preview")}
         </Button>
-      )}
+        {/* 同じ道なら押しても新しく足さずにその候補を選ぶので、決める操作をその候補への切り替えに替える。 */}
+        {sameRouteName === null ? (
+          <Button
+            variant={decide}
+            onClick={onApply}
+            disabled={appliedCount === 0}
+            aria-busy={applying}
+            usage={t("applyUsage")}
+          >
+            <NewRouteIcon />
+            {t("apply")}
+          </Button>
+        ) : (
+          <Button onClick={onApply} aria-busy={applying} usage={t("switchToSameUsage")}>
+            {t("switchToSame", { name: sameRouteName })}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
 
 /**
- * 入れ替えの結果: 評価の案内か大きい軸の差・同じ道の候補への切り替え・失敗の理由と、距離・時間・負荷の表と要因ごとの差の棒。
- * `tableClassName`は表と棒にだけ付ける（スマホの板で、引き上げた段にだけ出す）。
+ * 入れ替えの詳しい比べ: 距離・時間・負荷の表（元 → 入れ替え後、差）と要因ごとの差の棒と、棒の下に大きい要因の差。
+ * スマホの板では引き上げた段にだけ出す。区間を出せない候補では何も出さない。
  */
-export function SpliceResults({
+export function SpliceComparison({
   displayed,
-  appliedCount,
   preview,
-  sameRouteName,
-  onApply,
-  applying,
-  error,
   catalog,
-  tableClassName,
-}: Pick<
-  RouteSplicePanelProps,
-  "displayed" | "appliedCount" | "preview" | "sameRouteName" | "onApply" | "applying" | "error" | "catalog"
-> & { tableClassName?: string }) {
+}: Pick<RouteSplicePanelProps, "displayed" | "preview" | "catalog">) {
   const t = useTranslations("route.splice");
   if (unavailableFor(displayed)) return null;
   const deltas = preview ? penaltyDeltas(displayed, preview, catalog) : [];
-  // 案内の行が出しているもの（大きい軸の差・動かない・評価する案内）。入れ替える前の押し方は上の帯が出す。
-  const hintState = deltas.length > 0 ? "deltas" : preview ? "unchanged" : appliedCount > 0 ? "awaiting-preview" : null;
   return (
-    <>
-      {hintState !== null && (
-        <p className={textVariants({ variant: "hint" })} data-state={hintState}>
-          {hintState === "deltas" ? (
-            deltas.slice(0, LABELLED_DELTA_COUNT).map((item) => (
+    <div className="flex flex-col gap-1.5">
+      <SpliceMetricGrid displayed={displayed} preview={preview} />
+      {/* 軸別は元・編集後の2本を並べず、差だけの1本にする。中央が0で、左が楽になった側。棒は色だけなので、大きい軸は名前と値を下に書く。 */}
+      {deltas.length > 0 && (
+        <>
+          <SpliceDeltaBar deltas={deltas} />
+          <p className={textVariants({ variant: "hint" })} data-state="deltas">
+            {deltas.slice(0, LABELLED_DELTA_COUNT).map((item) => (
               <span className="mr-2.5" key={item.axisId}>
                 {item.label} {formatDelta(item.delta, 1)}
                 {MINUTE_UNIT}
               </span>
-            ))
-          ) : // 評価済みで棒が空なのは、どの軸の差も棒に出す下限に届かないとき。押す案内を残すと押しても変わらない。
-          hintState === "unchanged" ? (
-            t("noChange")
-          ) : (
-            <GuideText text={t("previewHint")} />
-          )}
+            ))}
+          </p>
+        </>
+      )}
+      {/* 評価済みで棒が空なのは、どの軸の差も棒に出す下限に届かないとき。 */}
+      {preview && deltas.length === 0 && (
+        <p className={textVariants({ variant: "hint" })} data-state="unchanged">
+          {t("noChange")}
         </p>
       )}
-
-      {sameRouteName !== null && (
-        <SplitRow
-          start={<p className={textVariants({ variant: "hint" })}>{t("sameRoute", { name: sameRouteName })}</p>}
-          end={
-            <Button onClick={onApply} aria-busy={applying} usage={t("switchToSameUsage")}>
-              {t("switchToSame", { name: sameRouteName })}
-            </Button>
-          }
-        />
-      )}
-
-      {error && <ErrorText>{error}</ErrorText>}
-
-      <div className={cn("flex flex-col gap-1.5", tableClassName)}>
-        <SpliceMetricGrid displayed={displayed} preview={preview} />
-        {/* 軸別は元・編集後の2本を並べず、差だけの1本にする。中央が0で、左が楽になった側。 */}
-        {deltas.length > 0 && <SpliceDeltaBar deltas={deltas} />}
-      </div>
-    </>
+    </div>
   );
 }
 
-/** PC の「ルートの候補」の区分に出す、区間の入れ替えの編集面（上の帯・操作・結果を1つの面に積む）。 */
+/** PC の「ルートの候補」の区分に出す、区間の入れ替えの編集面（上の帯・決める段・詳しい比べを1つの面に積む）。 */
 export default function RouteSplicePanel(props: RouteSplicePanelProps) {
   return (
     <section
@@ -257,8 +265,8 @@ export default function RouteSplicePanel(props: RouteSplicePanelProps) {
       aria-labelledby={HEADING_ID}
     >
       <SpliceScreenBar {...props} headingLevel="h3" />
-      <SpliceActions {...props} />
-      <SpliceResults {...props} />
+      <SpliceDecision {...props} />
+      <SpliceComparison {...props} />
     </section>
   );
 }
