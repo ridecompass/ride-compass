@@ -9,9 +9,10 @@
 
 | ファイル | 責務 |
 |---|---|
-| `features/route/RouteForm/RouteForm.tsx` | 条件の中身: 上から、周回か目的地かの2択と地点の一覧（`RouteForm/PointList.tsx`）。PC はその下に距離の目標（いまの距離の札・「指定なし」の入り切り・ルーラー〔値は針の上の札〕・(i)）と、左に「詳しい条件 ›」、右に候補数の選び手と「ルート生成」の行を置く。スマホは「詳しい条件 ›」を地点の一覧の下に置き、距離は板の下の「ルート生成」の右へつなぐ（`features/route/RouteForm/RouteForm.tsx: MobileGenerateBar`。下記「スマホの条件の顔」）。 |
+| `features/route/RouteForm/RouteForm.tsx` | 条件の中身: 上から、周回か目的地かの2択と地点の一覧（`RouteForm/PointList.tsx`）。PC はその下に距離の目標（いまの距離の札と`features/route/RouteForm/DistanceSetting.tsx: DistanceSetting`）と、左に「詳しい条件 ›」、右に候補数の選び手と「ルート生成」の行を置く。スマホは「詳しい条件 ›」を地点の一覧の下に置き、距離は板の下の「ルート生成」の右へつなぐ（`features/route/RouteForm/RouteForm.tsx: MobileGenerateBar`。下記「スマホの条件の顔」）。 |
 | `features/route/RouteSettingsPanel/LevelRow.tsx` | 道路タブと負荷タブの1行（名前の段と、その下の段）。下の段の左に選んでいる段の名前を言葉で出し、右の1本の目盛りの上の点から段を選ぶ。選んだ段は段の色の丸（色の無い段は目立たない色）と、同じ色合いで読める濃さの段の名前、選んでいない段は目盛りの線（色の無い段は長い線）か、数えない段は「–」の印。段の名前に数（倍率・割合）を出さない |
 | `lib/costPreference.ts` | 利用者の費用の好み（つまみと倍率と無効の軸）そのものの決まり: 標準・軸を数えるか・軸の倍率の引き方・地図のレンズの要求へ載せる書き方（ルートと地図の両方が読む） |
+| `features/route/RouteForm/DistanceSetting.tsx` | 距離の目標の操作: 目盛り（「指定なし」の入り切り・ルーラー〔値は針の上の札〕・(i)の奥の目標の意味と許容差）と、スマホの「ルート生成」の右につなぐ距離のボタン（押すとボタンの上に目盛りを開く）。周回はいつも長さを決めるので「指定なし」を持たない |
 | `features/route/RouteForm/RouteDetailsForm.tsx` | 詳しい条件のタブ（負荷・道路・保存済み）の中身を、生成の条件と保存したコースから組んで`Tabs.Content`として並べる（タブ列と選んだタブは囲む側）。「保存済み」タブでは先頭の「現在のコースを保存」の行の下に保存したコースの一覧を置く。中身は閉じても外さない（書きかけの保存の名前を保つ） |
 | `features/route/GenerateRouteActions/CreateRouteButton.tsx` | 「ルート生成」のボタン（PC の条件の下の行とスマホの板の下の両方）。出している候補を作ったときから条件を変えたら（`features/route/useRouteGeneration.ts: conditionsDirty`）角の印と読み上げの名前・使い方の文で知らせ（印そのものは押せない）、作っている間は文字を進み方に替えて隣に「キャンセル」を出す。今の条件で作れない間（`features/route/useRouteGeneration.ts: blocked`）は押せなくする（理由は書かない。見れば分かる）。スマホは右に呼ぶ側が渡す操作（`option`。距離のボタン）をつなげて1つのボタンの形にし、押せない間はつないだ操作ごと塗りの無い形にそろえる（片方だけ薄い青だと1つのボタンに見えない） |
 | `features/route/GenerateRouteActions/RouteCountPicker.tsx` | 候補数の選び手（「8件▾」。押すと件数を並べた小窓を開き、選ぶと閉じる）。PC は「ルート生成」の左、スマホは板の詳しい条件の見出しに置く |
