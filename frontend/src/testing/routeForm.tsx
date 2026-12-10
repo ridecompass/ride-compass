@@ -19,7 +19,7 @@ type Props = ComponentProps<typeof RouteForm>;
 /** 部品へ渡す値。生成の条件の欄（`conditions`）とほかの props を並べて渡し、`renderForm` が分ける。 */
 type Options = Partial<Props["conditions"]> &
   Partial<Omit<Props, "conditions" | "mobile">> & {
-    /** スマホの板の条件の顔として描くか（下の「ルート生成」は描かない）。 */
+    /** スマホの板の条件の顔として描くか（下の「ルート生成」は描かず、その左に置く閉じた段の1行だけを描く）。 */
     isMobile?: boolean;
   };
 
@@ -99,6 +99,7 @@ export function renderForm(options: Options = {}, tab: SettingsTab = "generate",
     onOriginReset: vi.fn(),
     selectPoint: vi.fn(),
     onPlace: vi.fn(),
+    onOpenPoints: vi.fn(),
   };
   const element = (nextTab: SettingsTab, center: Coordinates) => {
     const {
@@ -119,6 +120,7 @@ export function renderForm(options: Options = {}, tab: SettingsTab = "generate",
       placing,
       selectedPoint,
       selectPoint,
+      onOpenPoints,
       ...conditions
     } = {
       ...BASE,
@@ -144,7 +146,9 @@ export function renderForm(options: Options = {}, tab: SettingsTab = "generate",
               onPlace={onPlace}
               savedPlaces={savedPlaces ?? storedPlaces}
               placing={placing}
-              mobile={isMobile ? { createRoute: () => null, onOpenDetails: () => {} } : undefined}
+              mobile={
+                isMobile ? { createRoute: (_option, lead) => lead, onOpenDetails: () => {}, onOpenPoints } : undefined
+              }
               weightsPanel={weightsPanel}
               exclusionsPanel={exclusionsPanel}
               saveConditionsButton={saveConditionsButton}

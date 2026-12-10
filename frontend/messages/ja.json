@@ -345,7 +345,8 @@
       "backToGenerateUsage": "ルートの形・距離の目標と、通る地点の画面へ戻ります。"
     },
     "formSubmit": {
-      "noDestination": "目的地を指定してください[出発地へ戻るなら「{loop}」を押してください]。"
+      "destinationNeeded": "目的地を指定してください",
+      "noDestination": "{destinationNeeded}[出発地へ戻るなら「{loop}」を押してください]。"
     },
     "shape": {
       "loop": "周回",
@@ -473,7 +474,8 @@
       "loopLength": "1周の距離",
       "routeLength": "総距離",
       "details": "詳しい条件",
-      "detailsUsage": "負荷・道路の避け方と候補の数を決め、保存したコースを適用します。"
+      "detailsUsage": "負荷・道路の避け方と候補の数を決め、保存したコースを適用します。",
+      "pointsSummaryUsage": "{destinationNeeded, select, true {目的地の行を開いて選びます。} other {出発地と終点の行を開きます。}}"
     },
     "settings": {
       "fetchFailed": "{label}を取得できませんでした。{effect}",

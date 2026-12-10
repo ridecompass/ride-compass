@@ -192,8 +192,11 @@ function HomeMap({ open }: { open: boolean }) {
         mobile={
           isMobile
             ? {
-                createRoute: (option) => <CreateRouteButton generation={route.generation} option={option} />,
+                createRoute: (option, lead) => (
+                  <CreateRouteButton generation={route.generation} lead={lead} option={option} />
+                ),
                 onOpenDetails: () => setSettingsTab("weights"),
+                onOpenPoints: openConditions,
               }
             : undefined
         }
