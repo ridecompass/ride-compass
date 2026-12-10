@@ -1,27 +1,24 @@
 "use client";
 
-import { useEffect, useEffectEvent, useMemo, useRef } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, type ReactNode } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
 import { cn } from "@/lib/cn";
 
-/** ルーラーの1コマ。`label`は読み上げと選んだ値の文。`major`は目盛りを太く、コマを広くする。
- * `tickLabel`は目盛りの下の短い文字（重ならないよう呼ぶ側が間引く）。 */
+/** ルーラーの1コマ。`label`は読み上げと針の上の札の文。`tick`は線の長さの段（無ければ短い線）。
+ * `tickLabel`は長い線（`tick: "major"`）の下にだけ書く短い文字（重ならないよう呼ぶ側が間引く）。 */
 export interface RulerFrame {
   label: string;
-  major?: boolean;
+  tick?: "mid" | "major";
   tickLabel?: string;
 }
 
-// 目盛りの間隔（px）。大きい目盛りのコマは広げる。
-const TICK_SPACING_PX = 18;
-const TICK_SPACING_MAJOR_PX = 28;
-// 選んだコマを合わせる左端の目印の位置（px）。コマの幅によらない。
-const INDICATOR_OFFSET_PX = TICK_SPACING_PX / 2;
+// 線の間隔（px）。どのコマも同じ幅にし、線の並びを揃える。
+const TICK_SPACING_PX = 10;
 
-function frameWidth(frame: RulerFrame): number {
-  return frame.major ? TICK_SPACING_MAJOR_PX : TICK_SPACING_PX;
-}
+/** 針の上の札の形。札の中身を呼ぶ側が差し替える（押せる札にする）ときも同じ形にする。 */
+export const RULER_BADGE_CLASS =
+  "inline-flex h-6 items-center rounded-full bg-accent px-2.5 text-caption font-semibold leading-none text-white tabular-nums";
 
 interface RulerProps {
   frames: readonly RulerFrame[];
@@ -35,16 +32,16 @@ interface RulerProps {
   className?: string;
   /** 長押しで出す使い方の説明。 */
   usage: string | null;
+  /** 針の上の札。無ければ選んだコマの`label`を`RULER_BADGE_CLASS`の札に出す。 */
+  badge?: ReactNode;
 }
 
-// 可変幅のコマ・ホイールの横スクロール・離した位置への吸着はEmblaが持ち、コマの中心を左端の目印へ合わせる。
-// 目印より右に見えるコマだけを出し、残りは滑らせて出す。キーボード操作とsliderのARIAはEmblaに無いので自前で持つ。
-const baseEmblaOptions = {
-  align: (viewSize: number, snapSize: number) => INDICATOR_OFFSET_PX - snapSize / 2,
-  containScroll: false as const,
-};
+// ドラッグ・ホイールの横スクロール・離した位置への吸着はEmblaが持ち、コマの中心を真ん中の針へ合わせる。
+// キーボード操作とsliderのARIAはEmblaに無いので自前で持つ。
+const baseEmblaOptions = { align: "center" as const, containScroll: false as const };
 
-/** ドラッグ・横スクロールでコマを選ぶルーラー。コマの意味は知らない（並びは呼ぶ側が作る）。 */
+/** ドラッグ・横スクロールでコマを選ぶルーラー。針を真ん中に置いて目盛りのほうを流し、選んだ値を針の上の札に出す。
+ * コマの意味は知らない（並びは呼ぶ側が作る）。 */
 export default function Ruler({
   frames,
   index,
@@ -53,6 +50,7 @@ export default function Ruler({
   disabled = false,
   className,
   usage,
+  badge,
 }: RulerProps) {
   const emblaOptions = useMemo(() => ({ ...baseEmblaOptions, active: !disabled }), [disabled]);
   const [emblaRef, emblaApi] = useEmblaCarousel(emblaOptions, [WheelGesturesPlugin({ forceWheelAxis: "x" })]);
@@ -104,48 +102,52 @@ export default function Ruler({
   };
 
   return (
-    <div
-      ref={emblaRef}
-      className={cn(
-        "relative h-10 cursor-grab overflow-x-auto overflow-y-hidden select-none [-webkit-tap-highlight-color:transparent] [-webkit-user-drag:none] [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:opacity-40 [&::-webkit-scrollbar]:hidden",
-        className,
-      )}
-      onKeyDown={handleKeyDown}
-      role="slider"
-      tabIndex={disabled ? -1 : 0}
-      aria-label={ariaLabel}
-      aria-disabled={disabled || undefined}
-      aria-orientation="horizontal"
-      aria-valuemin={0}
-      aria-valuemax={frames.length - 1}
-      aria-valuenow={index}
-      aria-valuetext={frames[index].label}
-      data-usage={usage ?? undefined}
-    >
-      <div className="flex h-full">
-        {frames.map((f, i) => (
-          <div
-            key={i}
-            className="group flex flex-shrink-0 flex-col items-center justify-start pt-2"
-            data-major={f.major}
-            style={{ width: frameWidth(f) }}
-          >
-            <span
-              className="h-2 w-px bg-border-strong group-data-[major=true]:h-3.5 group-data-[major=true]:w-0.5 group-data-[major=true]:bg-muted-strong"
-              aria-hidden="true"
-            />
-            {/* 文字の無いコマも高さを確保する（縦の位置が揃うように）。上の余白・大きい目盛り・間・文字の高さの和（38px）が、外枠の高さに収まる。 */}
-            <span className="text-caption mt-1 block h-3 max-w-9 truncate leading-3 text-muted tabular-nums">
-              {f.tickLabel ?? ""}
-            </span>
+    <div className={cn("flex flex-col items-center gap-0.5", disabled && "opacity-40", className)}>
+      {/* 札は slider の外に置く（slider の中身は読み上げで1つの値として扱われ、押せる札を入れられない）。 */}
+      {badge ?? <span className={RULER_BADGE_CLASS}>{frames[index].label}</span>}
+      <div className="relative w-full">
+        <div
+          ref={emblaRef}
+          className="h-8 cursor-grab overflow-hidden select-none [-webkit-tap-highlight-color:transparent] [-webkit-user-drag:none] [mask-image:linear-gradient(to_right,transparent,black_2.5rem,black_calc(100%-2.5rem),transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-default"
+          onKeyDown={handleKeyDown}
+          role="slider"
+          tabIndex={disabled ? -1 : 0}
+          aria-label={ariaLabel}
+          aria-disabled={disabled || undefined}
+          aria-orientation="horizontal"
+          aria-valuemin={0}
+          aria-valuemax={frames.length - 1}
+          aria-valuenow={index}
+          aria-valuetext={frames[index].label}
+          data-usage={usage ?? undefined}
+        >
+          {/* 線は列の下端の線（基線）から上へ伸ばし、数字は基線の下に置く。 */}
+          <div className="flex h-4 border-b border-border-strong">
+            {frames.map((f, i) => (
+              <div
+                key={i}
+                className="group relative flex flex-shrink-0 items-end justify-center"
+                data-tick={f.tick}
+                style={{ width: TICK_SPACING_PX }}
+              >
+                <span
+                  className="h-1.5 w-px bg-border-strong group-data-[tick=mid]:h-2.5 group-data-[tick=major]:h-4 group-data-[tick=major]:bg-muted-strong"
+                  aria-hidden="true"
+                />
+                {f.tick === "major" && f.tickLabel !== undefined && (
+                  <span className="text-caption absolute top-full left-1/2 mt-0.5 -translate-x-1/2 leading-3 whitespace-nowrap text-muted tabular-nums">
+                    {f.tickLabel}
+                  </span>
+                )}
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
+        <div
+          className="pointer-events-none absolute top-0 left-1/2 h-4 w-0.5 -translate-x-1/2 rounded-full bg-accent"
+          aria-hidden="true"
+        />
       </div>
-      <div
-        className="pointer-events-none absolute top-0.5 h-6 w-0.5 -translate-x-1/2 rounded-full bg-accent"
-        style={{ left: INDICATOR_OFFSET_PX }}
-        aria-hidden="true"
-      />
     </div>
   );
 }

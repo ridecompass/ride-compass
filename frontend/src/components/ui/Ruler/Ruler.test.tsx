@@ -33,8 +33,8 @@ vi.mock("embla-carousel-wheel-gestures", () => ({ WheelGesturesPlugin: () => ({}
 
 const FRAMES: RulerFrame[] = [
   { label: "5km", tickLabel: "5" },
-  { label: "10km", major: true, tickLabel: "10" },
-  { label: "15km" },
+  { label: "10km", tick: "major", tickLabel: "10" },
+  { label: "15km", tick: "mid" },
 ];
 
 beforeEach(() => {
@@ -42,7 +42,7 @@ beforeEach(() => {
   embla.selected = 0;
 });
 
-function renderRuler(index: number, disabled?: boolean) {
+function renderRuler(index: number, disabled?: boolean, badge?: React.ReactNode) {
   const onIndexChange = vi.fn();
   const view = render(
     <Ruler
@@ -52,6 +52,7 @@ function renderRuler(index: number, disabled?: boolean) {
       ariaLabel="距離"
       usage={null}
       disabled={disabled}
+      badge={badge}
     />,
   );
   return { onIndexChange, ...view };
@@ -68,11 +69,19 @@ describe("Ruler 表示", () => {
     expect(ruler()).toHaveAttribute("aria-valuemax", "2");
   });
 
-  it("大きい目盛りのコマは広く取り、目盛りの下に短い文字を書く", () => {
+  it("短い文字は、長い線の下にだけ書く", () => {
     renderRuler(0);
     const ticks = [...ruler().firstElementChild!.children] as HTMLElement[];
-    expect(parseFloat(ticks[1].style.width)).toBeGreaterThan(parseFloat(ticks[0].style.width));
-    expect(ticks.map((tick) => tick.textContent)).toEqual(["5", "10", ""]);
+    expect(ticks.map((tick) => tick.textContent)).toEqual(["", "10", ""]);
+  });
+
+  it("選んだコマの文を針の上の札に出し、呼ぶ側が札を渡せばそれに替える", () => {
+    const { unmount } = renderRuler(1);
+    expect(screen.getByText("10km")).toBeInTheDocument();
+    unmount();
+    renderRuler(1, false, <button type="button">札</button>);
+    expect(screen.queryByText("10km")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "札" })).toBeInTheDocument();
   });
 });
 

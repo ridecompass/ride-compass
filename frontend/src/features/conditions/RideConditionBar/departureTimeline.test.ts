@@ -37,17 +37,17 @@ describe("buildDepartureTimeline（出発時刻を選ぶ目盛り）", () => {
 });
 
 describe("buildDepartureFrames（目盛りの表記）", () => {
-  const times = [jst("2026-09-24T09:55"), jst("2026-09-24T10:00"), jst("2026-09-24T11:00")];
-
-  it("5分刻みはコマの幅を揃え（大きい目盛りにしない）、正時には時刻を、ほかは分だけを書く", () => {
+  it("5分刻みは、毎時0分と30分を長い線にして時刻を書き、15分と45分を中の線にする", () => {
+    const times = ["09:55", "10:00", "10:15", "10:30"].map((hm) => jst(`2026-09-24T${hm}`));
     const frames = buildDepartureFrames(times, "5min");
-    expect(frames.map((f) => f.major)).toEqual([false, false, false]);
-    expect(frames.map((f) => f.tickLabel)).toEqual(["55", "10:00", "11:00"]);
+    expect(frames.map((f) => f.tick)).toEqual([undefined, "major", "mid", "major"]);
+    expect(frames.map((f) => f.tickLabel)).toEqual([undefined, "10:00", undefined, "10:30"]);
   });
 
-  it("1時間刻みはコマの幅を揃え（全部を大きい目盛りに）、日本時間の偶数時だけ時刻を書く", () => {
+  it("1時間刻みは、日本時間の6時間ごとを長い線にして時刻を書き、その間の3時間目を中の線にし、正時でない先頭の「今」は短い線にする", () => {
+    const times = ["05:55", "06:00", "07:00", "09:00"].map((hm) => jst(`2026-09-24T${hm}`));
     const frames = buildDepartureFrames(times, "hour");
-    expect(frames.map((f) => f.major)).toEqual([true, true, true]);
-    expect(frames.map((f) => f.tickLabel)).toEqual([undefined, "10:00", undefined]);
+    expect(frames.map((f) => f.tick)).toEqual([undefined, "major", undefined, "mid"]);
+    expect(frames.map((f) => f.tickLabel)).toEqual([undefined, "06:00", undefined, undefined]);
   });
 });
