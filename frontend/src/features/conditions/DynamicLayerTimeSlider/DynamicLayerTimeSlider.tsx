@@ -6,7 +6,6 @@ import Ruler, { type RulerFrame } from "@/components/ui/Ruler/Ruler";
 import { textVariants } from "@/components/ui/Text/Text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
-import { cardVariants } from "@/components/ui/Card/Card";
 import { useTranslations } from "next-intl";
 
 interface DynamicLayerTimeSliderProps {
@@ -45,74 +44,63 @@ export default function DynamicLayerTimeSlider({
   const frame = frames[index];
 
   return (
-    <div className="pointer-events-none">
-      <div
-        className={cn(
-          cardVariants({ variant: "float" }),
-          "flex w-[min(90vw,26rem)] max-w-[min(26rem,100%)] flex-col gap-1 px-2 py-1.5",
-          "rounded-sm",
-        )}
-      >
-        <div className="flex items-center gap-2">
-          <div className={cn(textVariants({ variant: "heading" }), "pointer-events-auto touch-none tabular-nums")}>
-            {frame.label}
-          </div>
-          <ToggleGroup
-            value={step}
-            onValueChange={onStepChange}
-            aria-label={t("step", { name: ariaLabel })}
-            usage={t("stepUsage")}
-            className="pointer-events-auto"
-          >
-            {steps.map((option) => (
-              <ToggleGroupItem key={option.value} value={option.value} className="py-0.5">
-                {option.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            usage={t("previousUsage")}
-            variant="stepper"
-            className="pointer-events-auto touch-none"
-            onClick={() => stepIndex(-1)}
-            disabled={index <= 0}
-            aria-label={t("previousLabel", { name: ariaLabel })}
-            title={t("previous")}
-          >
-            ‹
-          </Button>
-          <Ruler
-            usage={t("rulerUsage")}
-            frames={frames}
-            index={index}
-            onIndexChange={onIndexChange}
-            ariaLabel={ariaLabel}
-            className="pointer-events-auto min-w-30 flex-1 touch-none"
-          />
-          <Button
-            usage={t("nextUsage")}
-            variant="stepper"
-            className="pointer-events-auto touch-none"
-            onClick={() => stepIndex(1)}
-            disabled={index >= frames.length - 1}
-            aria-label={t("nextLabel", { name: ariaLabel })}
-            title={t("next")}
-          >
-            ›
-          </Button>
-          <Button
-            variant="stepper"
-            className="pointer-events-auto touch-none"
-            onClick={onNow}
-            disabled={index === currentIndex}
-            aria-label={t("nowLabel", { name: ariaLabel })}
-            usage={t("nowUsage")}
-          >
-            <BackToNowIcon />
-          </Button>
-        </div>
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2">
+        <div className={cn(textVariants({ variant: "body" }), "font-bold touch-none tabular-nums")}>{frame.label}</div>
+        <ToggleGroup
+          value={step}
+          onValueChange={onStepChange}
+          aria-label={t("step", { name: ariaLabel })}
+          usage={t("stepUsage")}
+        >
+          {steps.map((option) => (
+            <ToggleGroupItem key={option.value} value={option.value} className="py-0.5">
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+      <div className="flex items-center gap-2">
+        <Button
+          usage={t("previousUsage")}
+          variant="stepper"
+          className="touch-none"
+          onClick={() => stepIndex(-1)}
+          disabled={index <= 0}
+          aria-label={t("previousLabel", { name: ariaLabel })}
+          title={t("previous")}
+        >
+          ‹
+        </Button>
+        <Ruler
+          usage={t("rulerUsage")}
+          frames={frames}
+          index={index}
+          onIndexChange={onIndexChange}
+          ariaLabel={ariaLabel}
+          className="min-w-30 flex-1 touch-none"
+        />
+        <Button
+          usage={t("nextUsage")}
+          variant="stepper"
+          className="touch-none"
+          onClick={() => stepIndex(1)}
+          disabled={index >= frames.length - 1}
+          aria-label={t("nextLabel", { name: ariaLabel })}
+          title={t("next")}
+        >
+          ›
+        </Button>
+        <Button
+          variant="stepper"
+          className="touch-none"
+          onClick={onNow}
+          disabled={index === currentIndex}
+          aria-label={t("nowLabel", { name: ariaLabel })}
+          usage={t("nowUsage")}
+        >
+          <BackToNowIcon />
+        </Button>
       </div>
     </div>
   );

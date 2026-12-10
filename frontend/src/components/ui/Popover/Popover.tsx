@@ -45,7 +45,7 @@ const contentVariants = cva(
       tone: {
         panel: "",
         note: "max-w-64 text-muted",
-        /** 中身が自分で面を持つとき（時刻のスライダー等）。面を二重にしない。 */
+        /** 中身が自分で面を持つとき。面を二重にしない。 */
         bare: "border-0 bg-transparent p-0 shadow-none",
       },
       /** 中身が長くなりうる小窓。開いた向きに空いている高さ（Radix が測る変数）で止め、中を縦へ送る。 */

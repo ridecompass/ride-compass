@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -83,7 +83,7 @@ describe("RideConditionBar 出発時刻", () => {
     const props = renderBar();
     await userEvent.click(conditionButton(DEPARTURE));
     const input = await screen.findByLabelText(translate("conditions.departure.input"));
-    expect(screen.getByRole("heading")).toBeVisible();
+    expect(screen.getByRole("heading", { name: translate("conditions.departure.heading") })).toBeVisible();
     expect(input).toHaveValue("2026-09-24T09:05");
     fireEvent.change(input, { target: { value: "2026-09-26T07:30" } });
     expect(props.onDepartureTimeChange).toHaveBeenCalledWith(jst("2026-09-26T07:30"));
@@ -165,13 +165,13 @@ describe("RideConditionBar 出発時刻", () => {
 });
 
 describe("RideConditionBar 想定速度", () => {
-  it("スライダーで動かした値を渡す", async () => {
+  it("目盛りで1つ進めた値を渡す", async () => {
     const props = renderBar();
     await userEvent.click(conditionButton(SPEED));
-    fireEvent.change(await screen.findByRole("slider"), {
-      target: { value: "24" },
-    });
-    expect(props.onSpeedKmhChange).toHaveBeenCalledWith(24);
+    const ruler = await screen.findByRole("slider", { name: translate("conditions.speed.slider") });
+    expect(ruler).toHaveAttribute("aria-valuetext", "20km/h");
+    fireEvent.keyDown(ruler, { key: "ArrowRight" });
+    expect(props.onSpeedKmhChange).toHaveBeenCalledWith(21);
   });
 
   it("数値欄の範囲の外の値は、範囲へ収めて渡す", async () => {
@@ -182,6 +182,20 @@ describe("RideConditionBar 想定速度", () => {
     await userEvent.type(input, `${MAX + 10}{Enter}`);
     expect(props.onSpeedKmhChange).toHaveBeenCalledWith(MAX);
   });
+});
+
+describe("RideConditionBar 1つの面", () => {
+  it.each([DEPARTURE, SPEED])(
+    "「%s」のボタンから開いても、出発時刻と想定速度を同じ面に出し、開いた面は日時の欄へ移らない",
+    async (name) => {
+      renderBar();
+      await userEvent.click(conditionButton(name));
+      const dialog = await screen.findByRole("dialog");
+      const headings = [translate("conditions.departure.heading"), SPEED];
+      for (const heading of headings) expect(within(dialog).getByRole("heading", { name: heading })).toBeVisible();
+      expect(dialog).toHaveFocus();
+    },
+  );
 });
 
 describe("RideConditionBar 地図の塗りとの結び", () => {
