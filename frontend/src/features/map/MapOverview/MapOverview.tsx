@@ -191,7 +191,7 @@ function OverviewMap({
         usage={t("closeUsage")}
         onClick={onCollapse}
       >
-        {translate("map.marks.close")}
+        {translate("common.marks.close")}
       </Button>
     </section>
   );

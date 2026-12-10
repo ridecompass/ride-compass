@@ -85,7 +85,7 @@ describe("区間の差し替え", () => {
     const { user } = renderHome();
     await generateTwo(user);
     await startEditing(user);
-    await user.click(screen.getByRole("button", { name: "その他" }));
+    await user.click(screen.getByRole("button", { name: translate("common.moreMenu") }));
     expect(screen.queryByRole("button", { name: translate("route.candidate.gpx") })).toBeNull();
     await user.keyboard("{Escape}");
     expect(routeLinesOnMap()).toHaveLength(2);
@@ -130,7 +130,7 @@ describe("区間の差し替え", () => {
     await generate(user);
     const notice = await screen.findByRole("dialog", { name: "再生成できませんでした" });
     expect(notice).toHaveAccessibleDescription("混雑しています");
-    await user.click(within(notice).getByRole("button", { name: "閉じる" }));
+    await user.click(within(notice).getByRole("button", { name: translate("common.close") }));
     expect(routeLinesOnMap()).toHaveLength(2);
     await startEditing(user);
     const [band] = mapOnScreen().sourceFeatures("route-splice-bands");

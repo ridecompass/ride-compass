@@ -11,6 +11,7 @@
  * 差し替えたもの: 位置情報の取得（`navigator.geolocation`。テスト環境に無いブラウザの機能）。要求ごとに、
  * テストが決めた時に成功か失敗で返す。
  */
+import { translate } from "@/i18n/config";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,7 +24,7 @@ const HERE: Coordinates = { latitude: 35.6812, longitude: 139.7671 };
 const THERE: Coordinates = { latitude: 34.7025, longitude: 135.4959 };
 const PICKED: Coordinates = { latitude: 43.0687, longitude: 141.3508 };
 
-const FAILED = "現在地を取得できませんでした。位置情報の利用が許可されているかご確認ください。";
+const FAILED = translate("common.location.failed");
 
 let requests: PendingRequest[];
 

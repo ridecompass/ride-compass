@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { WindDirectionArrowIcon } from "@/components/ui/icons/lucideIcons";
@@ -39,6 +40,7 @@ export function StatValue({ unit, children }: { unit: string; children: ReactNod
 
 /** 風の向きの矢印と速さ（`HeaderStat`の中身）。`mapBearingDeg`（地図の上が真北から時計回りに何度か）の分だけ矢印を戻し、地図の上の向きに合わせる。 */
 export function WindValue({ wind, mapBearingDeg }: { wind: HeaderWind; mapBearingDeg: number }) {
+  const t = useTranslations("common");
   return (
     <>
       <span
@@ -48,7 +50,7 @@ export function WindValue({ wind, mapBearingDeg }: { wind: HeaderWind; mapBearin
       >
         <WindDirectionArrowIcon size={16} />
       </span>
-      <span className="sr-only">{wind.directionLabel}の風: </span>
+      <span className="sr-only">{t("windFrom", { direction: wind.directionLabel })}</span>
       <StatValue unit="m/s">{wind.speedMs.toFixed(1)}</StatValue>
     </>
   );

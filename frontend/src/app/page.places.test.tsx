@@ -71,7 +71,7 @@ describe("地図に置く地点", () => {
     expect(marksAt(DESTINATION)).toHaveLength(1);
     expect(screen.getByRole("button", { name: "目的地 地図で指定した地点" })).toHaveAttribute("aria-pressed", "true");
 
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     await user.click(destinationPin.element);
     expect(marksAt(DESTINATION)).toHaveLength(1);
     expect(screen.queryByRole("group", { name: translate("map.popup.pointHeader") })).toBeNull();
@@ -107,7 +107,7 @@ describe("地図に置く地点", () => {
     expect(destinationMark).toHaveAccessibleName("目的地");
     expect(screen.getByRole("img", { name: "出発地" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     clickMap(ELSEWHERE, pointed);
     expect(marksAt(shop)).toHaveLength(2);
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
 import { Button } from "@/components/ui/Button/Button";
@@ -42,6 +43,7 @@ function pressThrough(element: Element, passing: RefObject<boolean>) {
  * 案内は画面の上の中央に浮かべ、つまみで動かせる。説明の面は部品の下に出し、置き方はRadixの位置取りに任せる。
  */
 export default function UsageGuide({ onEnd }: UsageGuideProps) {
+  const t = useTranslations("common");
   const [target, setTarget] = useLiveTarget(usageTargetOf);
   // 枠は測った部品と組で持ち、説明する部品が替わったら前の部品の位置には描かない。
   const [highlight, setHighlight] = useState<{ element: Element; rect: DOMRect } | null>(null);
@@ -150,8 +152,8 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
         <FloatingPanel
           open
           onClose={onEnd}
-          title="説明モード"
-          closeLabel="やめる"
+          title={t("usageGuide.title")}
+          closeLabel={t("usageGuide.end")}
           layer="guide"
           topRem={4.25}
           widthRem={11}
@@ -182,24 +184,24 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
           side="bottom"
           layer="guide"
           className="flex max-w-72 flex-col gap-1"
-          aria-label="使い方の説明"
+          aria-label={t("usageGuide.popover")}
         >
           <div className="flex items-start justify-between gap-2">
-            <p className="m-0 font-semibold">{target?.name ?? "この項目"}</p>
+            <p className="m-0 font-semibold">{target?.name ?? t("usageGuide.unnamed")}</p>
             <Button
               usage={null}
               variant="ghost"
               size="close"
               className="flex-none"
-              aria-label="説明を閉じる"
+              aria-label={t("usageGuide.close")}
               // 説明だけを閉じ、部品を選ぶ続きへ戻る。
               onClick={() => setTarget(null)}
             >
-              ✕
+              {t("marks.close")}
             </Button>
           </div>
           <p className={cn(textVariants({ variant: target?.usage ? "body" : "hint" }), "m-0")}>
-            {target?.usage ? <GuideText text={target.usage} /> : "この項目の説明はまだありません。"}
+            {target?.usage ? <GuideText text={target.usage} /> : t("usageGuide.noUsage")}
           </p>
           {target?.opens && (
             <Button
@@ -211,7 +213,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
                 setTarget(null);
               }}
             >
-              中を見る
+              {t("usageGuide.openInside")}
             </Button>
           )}
         </PopoverContent>

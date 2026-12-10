@@ -7,6 +7,7 @@
  * 隠した行の保存先の読み書き（`legendFilters.test.ts`）、気象の描画内容と取得状態（`useDynamicWeatherLayers.test.ts`）、
  * チップへ出すデータの取得の状態と案内（`useMapView.layerStatus.test.ts`）。
  */
+import { translate } from "@/i18n/config";
 import { act, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -80,7 +81,10 @@ describe("useMapView", () => {
 
   it.each([
     [null, null],
-    ["2026-10-07T12:00", "10/7 12:00から先の風は、前の予報の値です。"],
+    [
+      "2026-10-07T12:00",
+      translate("common.previousRun.of", { from: "10/7 12:00", what: translate("common.previousRun.wind") }),
+    ],
   ])(
     "出発時刻のレンズのコマが前に出た風の予報の素性%sを持てば、凡例にその但し書きを添える",
     async (previousRunFrom, notice) => {

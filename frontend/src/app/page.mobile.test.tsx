@@ -48,7 +48,7 @@ const settingsBoard = () => screen.getByRole("region", { name: "ルート設定"
 const outcomeBoard = () => screen.getByRole("region", { name: "ルートの候補" });
 const CHANGE_CONDITIONS = /^条件を変える/;
 const BACK_TO_OUTCOME = /^‹ 候補へ戻る/;
-const grip = () => screen.getByRole("button", { name: "パネルを広げる" });
+const grip = () => screen.getByRole("button", { name: translate("common.bottomSheet.handle") });
 const boardLevel = (board: HTMLElement) => board.getAttribute("data-level");
 /** つまみを下へ引いて、板を1段下げる。 */
 function pullGripDown() {
@@ -113,7 +113,7 @@ describe("スマホの板", () => {
     await generate(user);
     const empty = screen.getByRole("dialog", { name: "候補が見つかりませんでした" });
     expect(empty).toHaveAccessibleDescription("起点の近くに道路データがありません");
-    await user.click(within(empty).getByRole("button", { name: "閉じる" }));
+    await user.click(within(empty).getByRole("button", { name: translate("common.close") }));
     expect(settingsBoard()).toBeInTheDocument();
   });
 

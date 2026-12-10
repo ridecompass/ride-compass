@@ -141,7 +141,7 @@ describe("走行モードの操作", () => {
     expect(rideBar).toHaveTextContent("残り: 0.5km");
     expect(screen.queryByRole("button", { name: "ルートの候補" })).toBeNull();
 
-    const routePanel = screen.getByRole("button", { name: "ルート" });
+    const routePanel = screen.getByRole("button", { name: translate("ride.routePanels") });
     await user.click(routePanel);
     expect(routePanel).toHaveAttribute("aria-expanded", "true");
     // 追っている間は追う側が地図を動かすので、選び直しても作り直しても収め直さない。
@@ -169,7 +169,7 @@ describe("走行モードの操作", () => {
     await screen.findByRole("region", { name: "ルートの候補" });
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     expect(screen.queryByRole("region", { name: /^ルート/ })).toBeNull();
-    const routePanel = screen.getByRole("button", { name: "ルート" });
+    const routePanel = screen.getByRole("button", { name: translate("ride.routePanels") });
 
     await user.click(routePanel);
     await user.click(
@@ -222,7 +222,7 @@ describe("走行モードの操作", () => {
     await user.click(rideButton());
     geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
     expect(rideButton()).toHaveAttribute("data-ride", "following");
-    await user.click(screen.getByRole("button", { name: "ルート" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.routePanels") }));
 
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
     const fitsBefore = mapOnScreen().fits().length;

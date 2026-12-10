@@ -3,6 +3,7 @@
 // どこへも送らない。走っていない間は何もしない——数える口は、記録していなければ最初の比べだけで戻る。
 // 標準の口が無い端末（Safari 等）では、その項目を null・0 のまま残す。
 
+import { translate } from "@/i18n/config";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
 import { MINUTE_MS } from "@/lib/duration";
@@ -16,7 +17,7 @@ import {
 import { readStored, writeStored } from "@/lib/safeStorage";
 
 const STORAGE_KEY = "ridecompass:ride-metrics";
-const LABEL = "走行の計測の記録";
+const LABEL = translate("common.stored.rideMetrics");
 /** 残す行の上限（1分1行で10時間）。 */
 const MAX_ROWS = 600;
 /** 1分の行に残す、時間を使ったスクリプトの数。 */

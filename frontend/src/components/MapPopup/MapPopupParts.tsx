@@ -3,6 +3,7 @@
 // 地図の小窓（点の吹き出し・道の小窓・区間の小窓）を組む部品。どの小窓も「上の帯」と塊（負荷の塊・施設の行）だけで組む
 // ——小窓ごとに別の組み方をすると、同じ値が小窓によって違う形に見える。
 
+import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
@@ -44,6 +45,7 @@ export function PopupHeader({ label, children }: { label: string; children: Reac
 
 /** 上の帯の左の「‹ 区間」。押すと区間の小窓へ戻る。 */
 export function BackToSegmentButton({ onBack }: { onBack: () => void }) {
+  const t = useTranslations("common.mapPopup");
   return (
     <Button
       variant="text"
@@ -51,9 +53,9 @@ export function BackToSegmentButton({ onBack }: { onBack: () => void }) {
       edge="start"
       className="flex-none"
       onClick={onBack}
-      usage="選んでいる区間の小窓へ戻ります。"
+      usage={t("backToSegmentUsage")}
     >
-      ‹ 区間
+      {t("backToSegment")}
     </Button>
   );
 }
@@ -84,6 +86,7 @@ function IconValue({ icon, label, value }: { icon: ReactNode; label: string; val
  * 営業を外で確かめられるようにする。リンクは行が出たときに引き、引けるまで・引けない・点の所在が分からずリンクが無いときは
  * 名前だけを出す。 */
 function FacilityName({ name, lngLat }: { name: string; lngLat: readonly [number, number] }) {
+  const t = useTranslations("common.mapPopup");
   const { data: url } = useQuery(placeLinkQuery(name, lngLat), getQueryClient());
   if (url == null) return name;
   return (
@@ -91,7 +94,7 @@ function FacilityName({ name, lngLat }: { name: string; lngLat: readonly [number
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      data-usage="この施設を別のタブの地図で開きます。"
+      data-usage={t("facilityLinkUsage")}
       className="text-foreground underline"
     >
       {name}
@@ -108,6 +111,7 @@ export function FacilityRows({
   facilities: readonly Facility[];
   travelledKm: number | null;
 }) {
+  const t = useTranslations("common.mapPopup");
   return (
     <ul className="m-0 flex list-none flex-col divide-y divide-border p-0 tabular-nums">
       {facilities.map((facility) => (
@@ -129,15 +133,15 @@ export function FacilityRows({
           {facility.km !== null && travelledKm !== null && (
             <IconValue
               icon={<SelectedSpotIcon size={13} />}
-              label="現在地から"
+              label={t("fromHere")}
               value={facilityPosition(facility.km, travelledKm)}
             />
           )}
           {facility.offsetM !== null && (
             <IconValue
               icon={<OffRoadDistanceIcon size={13} />}
-              label="道からの距離"
-              value={`${Math.round(facility.offsetM)}m`}
+              label={t("offRoad")}
+              value={t("meters", { meters: String(Math.round(facility.offsetM)) })}
             />
           )}
         </li>

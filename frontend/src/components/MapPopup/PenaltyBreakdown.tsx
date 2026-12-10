@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { AxisMark } from "@/components/ui/icons/axisIconPalette";
 import { BurdenIcon } from "@/components/ui/icons/lucideIcons";
 import type { PenaltyRow } from "@/lib/routePenalty";
@@ -14,11 +15,12 @@ interface PenaltyBreakdownProps {
 /** 負荷の内訳の1行（区間の小窓と道の小窓）: 合計と、軸ごとの絵（軸の色）と値。名前は読み上げにだけ出す。行は小窓の幅を決めず（上の行が
  * 決める）、その幅の中で軸のまとまりごとに折り返す。 */
 export default function PenaltyBreakdown({ total, items }: PenaltyBreakdownProps) {
+  const t = useTranslations("common.mapPopup");
   if (total === null && items.length === 0) return null;
   return (
     <div
       role="group"
-      aria-label="負荷の内訳"
+      aria-label={t("burdenBreakdown")}
       className="flex flex-wrap items-center gap-x-2.5 tabular-nums [contain:inline-size]"
     >
       <span className="inline-flex items-center gap-1.5">
@@ -27,7 +29,7 @@ export default function PenaltyBreakdown({ total, items }: PenaltyBreakdownProps
         </span>
         {total !== null && (
           <>
-            <span className="sr-only">負荷 </span>
+            <span className="sr-only">{t("burden")}</span>
             <span className="font-semibold">{total}</span>
           </>
         )}

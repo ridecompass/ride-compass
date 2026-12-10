@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
 
 import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
@@ -17,6 +18,7 @@ type SectionDisclosureProps = { title: string; active: boolean } & Omit<
  * （2つ開いていても、地図を押した意味が見て分かる）。
  */
 export default function SectionDisclosure({ title, active, ...props }: SectionDisclosureProps) {
+  const t = useTranslations("common");
   return (
     <Disclosure
       {...props}
@@ -33,7 +35,7 @@ export default function SectionDisclosure({ title, active, ...props }: SectionDi
           {title}
         </>
       }
-      description={active ? "地図で操作中" : undefined}
+      description={active ? t("operatingOnMap") : undefined}
     />
   );
 }

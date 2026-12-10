@@ -1,3 +1,4 @@
+import { translate } from "@/i18n/config";
 import createClient, { type Middleware } from "openapi-fetch";
 
 import { ADMIN_PROXY_PREFIX, BACKEND_ADMIN_PREFIX } from "@/lib/adminApiPrefix";
@@ -109,7 +110,7 @@ export async function requestApi<R extends ApiResult>(
       },
       "error",
     );
-    return new Error(`${messages.failure}[通信エラー]`, { cause: error });
+    return new Error(translate("common.api.transportFailure", { message: messages.failure }), { cause: error });
   }
 
   const skeleton: Middleware = {
@@ -142,7 +143,8 @@ export async function requestApi<R extends ApiResult>(
   if (!response.ok) {
     debugLog(category, `失敗 (HTTP ${response.status})`, { ...fields, errorBody: result.error }, "error");
     throw new ApiHttpError(
-      formatErrorDetail(errorDetail(result.error)) ?? `${messages.failure}[HTTP ${response.status}]`,
+      formatErrorDetail(errorDetail(result.error)) ??
+        translate("common.api.httpFailure", { message: messages.failure, status: String(response.status) }),
       response.status,
     );
   }
@@ -160,7 +162,10 @@ interface GetOptions extends Omit<ApiRequestOptions<unknown>, "messages" | "succ
 export function getOptions({ errorLabel, ...options }: GetOptions): ApiRequestOptions<unknown> {
   return {
     ...options,
-    messages: { failure: `${errorLabel}の取得に失敗しました`, parseFailure: `${errorLabel}の解析に失敗しました` },
+    messages: {
+      failure: translate("common.api.getFailure", { label: errorLabel }),
+      parseFailure: translate("common.api.getParseFailure", { label: errorLabel }),
+    },
   };
 }
 

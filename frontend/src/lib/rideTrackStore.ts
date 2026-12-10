@@ -2,6 +2,7 @@
 // 走り終えたものを送る形で組み立てる。読めない（壊れた）値は無いものとして扱い、投げない——走行モードを始める・止める・読み込み直して
 // 戻す中で読むので、投げると走行モードが動かなくなり、エラーの境目の全消しもこの記録は残すため抜けられない。
 
+import { translate } from "@/i18n/config";
 import { debugLog } from "@/lib/debugLog";
 import { readStored, removeStoredValue, writeStored } from "@/lib/safeStorage";
 import type { components } from "@/types/generated/api";
@@ -16,7 +17,7 @@ export type Forecast = RideUploadBody["forecasts"][number];
 /** 走りの記録の鍵の頭。画面のエラーの境目が保存値を全部消すときも、これで始まる鍵は残す。 */
 export const RIDE_TRACK_KEY_PREFIX = "ridecompass:ride-track:";
 const INDEX_KEY = `${RIDE_TRACK_KEY_PREFIX}rides`;
-const LABEL = "走りの記録";
+const LABEL = translate("common.stored.rideTrack");
 
 /** 走りの見出し。位置が届くたびに書き直すので、大きくなるものを持たない。 */
 export type TrackMeta = {

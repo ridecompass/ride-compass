@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: translate("common.appName"),
-  description: "ロードバイク向け周回ルート生成アプリ[プロトタイプ]",
+  description: translate("common.appDescription"),
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

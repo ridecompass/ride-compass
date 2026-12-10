@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { createContext, useContext, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
@@ -16,7 +17,7 @@ const SelectItem = createContext<(onSelect: () => void, afterClose: boolean) => 
  * 項目でない中身（アプリの名前と版・写した結果の文）も置くため。
  */
 export function MoreMenu({
-  label = "その他",
+  label,
   usage,
   layer,
   children,
@@ -27,6 +28,7 @@ export function MoreMenu({
   layer?: ComponentProps<typeof PopoverContent>["layer"];
   children: ReactNode;
 }) {
+  const t = useTranslations("common");
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const pending = useRef<(() => void) | null>(null);
@@ -38,7 +40,7 @@ export function MoreMenu({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild ref={trigger}>
-        <Button variant="ghost" size="iconSm" aria-label={label} usage={usage}>
+        <Button variant="ghost" size="iconSm" aria-label={label ?? t("moreMenu")} usage={usage}>
           <MenuIcon />
         </Button>
       </PopoverTrigger>
