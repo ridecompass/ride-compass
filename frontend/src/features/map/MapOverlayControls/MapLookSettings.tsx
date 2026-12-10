@@ -7,7 +7,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/Toggle
 import { useRowDescription } from "@/features/map/LegendCheckboxList/LegendRow";
 import type { MapTheme } from "@/lib/mapTheme";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
-import { cn } from "@/lib/cn";
 
 export interface MapLookSettingsProps {
   /** 道に付く層（負荷で塗った道・スポット）をルート沿いだけに出すか。ルートの区間がまだ無い（`selectable`が偽の）間は地図全体に出す。 */
@@ -22,7 +21,7 @@ function Setting({ label, description, children }: { label: string; description:
   const hint = useRowDescription(label, description, t("infoUsage"), false);
   return (
     <div className="flex flex-col gap-1">
-      <span className={cn("flex items-center gap-1", "font-bold")}>
+      <span className="flex items-center gap-1 font-bold">
         {label}
         {hint.toggle}
       </span>

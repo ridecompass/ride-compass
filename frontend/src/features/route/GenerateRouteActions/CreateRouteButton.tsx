@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route/useRouteGeneration";
+import type { useRouteGeneration } from "@/features/route/useRouteGeneration";
 import { cn } from "@/lib/cn";
 
 import { CancelGenerationButton, GenerateButton } from "./GenerateRouteActions";
@@ -33,9 +33,8 @@ export default function CreateRouteButton({ generation, option }: CreateRouteBut
         generation={generation}
         variant={variant}
         size="lg"
-        className={cn("min-w-0 whitespace-nowrap", "font-bold", !generation.running && "rounded-r-none")}
+        className={cn("min-w-0 whitespace-nowrap font-bold", !generation.running && "rounded-r-none")}
         disabled={disabled}
-        dirtyLabel={(label) => t("route.createRoute.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT, name: label })}
         usage={() => t("route.createRoute.usage")}
       />
       {!generation.running && option(variant)}

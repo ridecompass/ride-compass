@@ -103,7 +103,7 @@ export default function RouteSplicePanel({
 
   return (
     <section
-      className={cn(cardVariants({ variant: "outline" }), "flex flex-col gap-1.5", "rounded-lg", "bg-surface-2")}
+      className={cn(cardVariants({ variant: "outline" }), "flex flex-col gap-1.5 rounded-lg bg-surface-2")}
       aria-labelledby="splice-heading"
     >
       <SplitRow

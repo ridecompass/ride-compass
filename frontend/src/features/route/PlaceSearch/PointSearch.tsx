@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
-import { Button } from "@/components/ui/Button/Button";
+import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { DialogRoot, ScreenDialogContent } from "@/components/ui/Dialog/Dialog";
 import { LocateIcon } from "@/components/ui/icons/icons";
 import {
@@ -33,7 +33,7 @@ import { bearingDeg } from "@/lib/localPlane";
 import type { Coordinates, PlaceCandidate } from "@/types/route";
 
 import { fieldBoxClass, fieldInputClass } from "@/components/ui/Input/Input";
-import { BackMark, CloseMark, RemoveMark } from "@/components/ui/icons/marks";
+import { BackMark, RemoveMark } from "@/components/ui/icons/marks";
 
 interface PointSearchProps {
   /** 置く地点の呼び名（見出しと欄の読み上げに出す）。 */
@@ -100,6 +100,8 @@ export default function PointSearch({
   const savedMatches = savedPlacesMatching(savedPlaces.places, lookup.text);
   const historyMatches = historyMatching(history.places, savedPlaces.places, lookup.text);
   const placedSaved = placed === null ? null : savedPlaceAt(savedPlaces.places, placed);
+  const fillsScreen = searchFillsScreen(isMobile, savedOnly);
+  const listClassName = fillsScreen ? SCREEN_LIST : undefined;
 
   useCloseOnBack(true, onClose);
 
@@ -119,7 +121,7 @@ export default function PointSearch({
   }
 
   /** 保存した地点（打った文字で絞る）。 */
-  const savedList = (listClassName?: string) => (
+  const savedList = (
     <KnownPlaces
       label={tSaved("storedName")}
       icon={SavedPlaceIcon}
@@ -135,7 +137,7 @@ export default function PointSearch({
     />
   );
   /** 検索の履歴（打った文字で絞り、保存した地点と同じ位置を除く）。 */
-  const historyList = (listClassName?: string) => (
+  const historyList = (
     <KnownPlaces
       label={t("historyName")}
       icon={PlaceHistoryIcon}
@@ -181,13 +183,24 @@ export default function PointSearch({
             inputRef.current?.focus();
           }}
           aria-label={t("clear")}
-          className={cn("flex-none", "text-foreground")}
+          className="flex-none text-foreground"
           usage={t("clearUsage")}
         >
           <RemoveMark />
         </Button>
       )}
     </form>
+  );
+
+  const candidates = (
+    <Candidates
+      lookup={lookup}
+      savedPlaces={savedPlaces}
+      here={here}
+      onChoose={chooseFound}
+      chooseResult={chooseResult}
+      listClassName={listClassName}
+    />
   );
 
   /** 「現在地」と、地図をタップして置けるなら「地図で指定」（画面いっぱいは一覧の行、小窓はチップ）。 */
@@ -206,7 +219,7 @@ export default function PointSearch({
     </>
   );
 
-  if (searchFillsScreen(isMobile, savedOnly)) {
+  if (fillsScreen) {
     return (
       <SearchScreen
         name={t("find", { title })}
@@ -216,19 +229,12 @@ export default function PointSearch({
         onCloseAutoFocus={onCloseAutoFocus}
       >
         {typed ? (
-          <Candidates
-            lookup={lookup}
-            savedPlaces={savedPlaces}
-            here={here}
-            onChoose={chooseFound}
-            chooseResult={chooseResult}
-            listClassName={SCREEN_LIST}
-          />
+          candidates
         ) : (
           <>
             <div className={cn("flex flex-col", SCREEN_LIST)}>{placeButtons("menu")}</div>
-            {savedList(SCREEN_LIST)}
-            {historyList(SCREEN_LIST)}
+            {savedList}
+            {historyList}
           </>
         )}
       </SearchScreen>
@@ -254,16 +260,7 @@ export default function PointSearch({
       <div className="flex items-center gap-2">
         {mark}
         <span className={cn(textVariants({ variant: "note" }), "flex-auto")}>{title}</span>
-        <Button
-          variant="ghost"
-          size="close"
-          className="flex-none"
-          aria-label={t("close")}
-          onClick={onClose}
-          usage={t("closeUsage")}
-        >
-          <CloseMark />
-        </Button>
+        <CloseButton className="flex-none" aria-label={t("close")} onClick={onClose} usage={t("closeUsage")} />
       </div>
       {!savedOnly && searchForm(t("placeholder"), "flex-none")}
       {!typed && (!savedOnly || placed !== null) && (
@@ -273,7 +270,7 @@ export default function PointSearch({
             <Button
               aria-label={t("save", { name: placed.name })}
               aria-pressed={placedSaved !== null}
-              onClick={() => (placedSaved !== null ? savedPlaces.remove(placedSaved) : savedPlaces.save(placed))}
+              onClick={() => toggleSaved(savedPlaces, placed, placedSaved)}
               usage={t("savePlacedUsage", { title })}
             >
               {placedSaved !== null ? <SavedPlaceIcon /> : <SavePlaceIcon />}
@@ -282,22 +279,10 @@ export default function PointSearch({
           )}
         </div>
       )}
-      {savedList()}
-      {savedOnly && savedPlaces.places.length === 0 && (
-        <p role="status" className={cn(textVariants({ variant: "hint" }), "px-1")}>
-          {t("noSaved")}
-        </p>
-      )}
-      {!savedOnly && historyList()}
-      {typed && (
-        <Candidates
-          lookup={lookup}
-          savedPlaces={savedPlaces}
-          here={here}
-          onChoose={chooseFound}
-          chooseResult={chooseResult}
-        />
-      )}
+      {savedList}
+      {savedOnly && savedPlaces.places.length === 0 && <StatusText>{t("noSaved")}</StatusText>}
+      {!savedOnly && historyList}
+      {typed && candidates}
     </PopoverContent>
   );
 }
@@ -370,6 +355,21 @@ function SearchScreen({
   );
 }
 
+/** 一覧の代わりに出す、いまの状態の文（探している・候補が無い等）。 */
+function StatusText({ children }: { children: React.ReactNode }) {
+  return (
+    <p role="status" className={cn(textVariants({ variant: "hint" }), "px-1")}>
+      {children}
+    </p>
+  );
+}
+
+/** 地点`place`を保存する（保存した地点`saved`なら保存をやめる）。 */
+function toggleSaved(savedPlaces: SavedPlacesState, place: PlaceCandidate, saved: PlaceCandidate | null) {
+  if (saved !== null) savedPlaces.remove(saved);
+  else savedPlaces.save(place);
+}
+
 /** 現在地`here`から地点`place`への直線の距離と方角（「北東 3.2km」）。 */
 function fromHereText(here: Coordinates, place: Coordinates): string {
   const bearing = bearingDeg([here.longitude, here.latitude], [place.longitude, place.latitude]);
@@ -404,20 +404,14 @@ function Candidates({
   const { search } = lookup;
   if (lookup.query === "" || (search.isFetching && !search.isPlaceholderData && search.data === undefined)) {
     return (
-      <p role="status" className={cn(textVariants({ variant: "hint" }), "px-1")}>
+      <StatusText>
         {lookup.query === "" ? t("minLength", { min: String(PREDICTION_MIN_LENGTH) }) : t("searching")}
-      </p>
+      </StatusText>
     );
   }
   if (search.isError) return <ErrorText>{search.error.message}</ErrorText>;
   const candidates = search.data ?? [];
-  if (candidates.length === 0) {
-    return (
-      <p role="status" className={cn(textVariants({ variant: "hint" }), "px-1")}>
-        {t("noCandidates")}
-      </p>
-    );
-  }
+  if (candidates.length === 0) return <StatusText>{t("noCandidates")}</StatusText>;
   return (
     <div className="flex flex-col gap-1">
       <Button
@@ -448,7 +442,7 @@ function Candidates({
                 usage: t("saveCandidateUsage"),
                 icon: saved !== null ? <SavedPlaceIcon /> : <SavePlaceIcon />,
                 pressed: saved !== null,
-                onClick: () => (saved !== null ? savedPlaces.remove(saved) : savedPlaces.save(candidate)),
+                onClick: () => toggleSaved(savedPlaces, candidate, saved),
               }}
             />
           );

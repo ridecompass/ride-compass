@@ -17,7 +17,7 @@ export interface StatusRow {
 /** 点検の結果の一言。手当てが要るものがあれば目立たせ、中身（打つコマンド等）を添えられる。 */
 export function StatusVerdict({ flagged, children }: { flagged: boolean; children: React.ReactNode }) {
   return (
-    <Callout tone={flagged ? "danger" : "neutral"} className={cn("flex flex-wrap items-center gap-2", "font-bold")}>
+    <Callout tone={flagged ? "danger" : "neutral"} className="flex flex-wrap items-center gap-2 font-bold">
       {children}
     </Callout>
   );
@@ -49,16 +49,14 @@ export function StatusRowList({
             <details className="border-b border-border">
               <summary className="flex cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
                 <Dot tone={row.flagged ? "error" : "neutral"} aria-hidden="true" />
-                <span className={cn(textVariants({ variant: "code" }), "text-body", "min-w-0 flex-auto")}>
-                  {row.name}
-                </span>
+                <span className={cn(textVariants({ variant: "code" }), "text-body min-w-0 flex-auto")}>{row.name}</span>
                 <span className={cn(textVariants({ variant: "note" }), "flex-none tabular-nums")}>{row.scale}</span>
                 <span className="sr-only">{row.flagged ? flaggedLabel : okLabel}</span>
               </summary>
               <dl className="mb-2 flex flex-col gap-0.5 pl-4">
                 {row.detail.map((item) => (
-                  <div key={item.label} className={cn("text-body", "flex flex-wrap gap-2")}>
-                    <dt className={cn("m-0 min-w-20 flex-none", "text-muted")}>{item.label}</dt>
+                  <div key={item.label} className="text-body flex flex-wrap gap-2">
+                    <dt className="m-0 min-w-20 flex-none text-muted">{item.label}</dt>
                     <dd className="m-0 min-w-0 flex-auto tabular-nums wrap-anywhere">{item.value}</dd>
                   </div>
                 ))}

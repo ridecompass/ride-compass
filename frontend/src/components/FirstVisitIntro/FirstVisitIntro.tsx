@@ -3,7 +3,7 @@
 import { translate } from "@/i18n/config";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
-import { Button } from "@/components/ui/Button/Button";
+import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -13,7 +13,6 @@ import { HOW_TO_PLACE_ORIGIN } from "@/hooks/useLocation";
 import { useStoredState } from "@/hooks/useStoredState";
 import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { cn } from "@/lib/cn";
-import { CloseMark } from "@/components/ui/icons/marks";
 
 const FIRST_VISIT_INTRO_STORAGE_KEY = "ridecompass:first-visit-intro-closed";
 
@@ -60,16 +59,12 @@ export default function FirstVisitIntro({ shown, onClose, originLocateFailed }: 
         <h2 id={titleId} className={cn(textVariants({ variant: "heading" }), "m-0")}>
           {t("appName")}
         </h2>
-        <Button
+        <CloseButton
           usage={t("firstVisitIntro.closeUsage")}
-          variant="ghost"
-          size="close"
           className="flex-none"
           aria-label={t("firstVisitIntro.close")}
           onClick={onClose}
-        >
-          <CloseMark />
-        </Button>
+        />
       </div>
       <p className={cn(textVariants({ variant: "body" }), "m-0")}>{t("firstVisitIntro.lead")}</p>
       <ol className={cn(textVariants({ variant: "body" }), "m-0 flex list-decimal flex-col gap-1.5 pl-5")}>
@@ -83,11 +78,7 @@ export default function FirstVisitIntro({ shown, onClose, originLocateFailed }: 
         <li>
           {t.rich("firstVisitIntro.help", {
             menu: () => (
-              <span
-                role="img"
-                aria-label={t("firstVisitIntro.menu")}
-                className={cn("mx-0.5", "inline-flex align-[-2px]")}
-              >
+              <span role="img" aria-label={t("firstVisitIntro.menu")} className="mx-0.5 inline-flex align-[-2px]">
                 <MenuIcon size={13} />
               </span>
             ),

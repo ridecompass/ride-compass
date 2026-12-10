@@ -37,27 +37,25 @@ export default function LevelScale<K extends string>({ levels, value, onChange, 
             {option.key === value ? (
               <span
                 aria-hidden="true"
-                className={cn("block size-3.5 border-2", "border-background", "rounded-full")}
+                className="block size-3.5 border-2 border-background rounded-full"
                 // 塗らない段は目立たない色。
                 style={{ background: option.color ?? "var(--color-muted)" }}
               />
             ) : option.off ? (
-              <span aria-hidden="true" className={cn("text-caption", "leading-none", "text-muted")}>
+              <span aria-hidden="true" className="text-caption leading-none text-muted">
                 –
               </span>
             ) : (
               <span
                 aria-hidden="true"
-                className={cn("block w-px bg-current", "text-muted", option.color === null ? "h-3.5" : "h-2.5")}
+                className={cn("block w-px bg-current text-muted", option.color === null ? "h-3.5" : "h-2.5")}
               />
             )}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
       {/* 選んでいる段の名前。色はつまみが持つ（薄い色の文字は明るい画面で読めない）。 */}
-      <span className={cn("text-caption", "w-9 text-right tabular-nums")}>
-        {levels.find(({ key }) => key === value)?.label}
-      </span>
+      <span className="text-caption w-9 text-right tabular-nums">{levels.find(({ key }) => key === value)?.label}</span>
     </span>
   );
 }

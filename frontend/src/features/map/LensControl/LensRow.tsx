@@ -7,8 +7,6 @@ import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import { RadioMark, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { axisIconFor } from "@/components/ui/icons/axisIconPalette";
 
-import { cn } from "@/lib/cn";
-
 export interface LensOption {
   id: LensId;
   label: string;
@@ -30,7 +28,7 @@ export function LensRow({ option }: { option: LensOption }) {
   const t = useTranslations("map.lens");
   const hint = useRowDescription(option.label, option.description, t("rowInfoUsage"));
   return (
-    <div className={cn("text-body", "flex w-full flex-col")}>
+    <div className="text-body flex w-full flex-col">
       <div className="flex items-center gap-1">
         <ToggleGroupItem value={option.id} className="min-w-0 flex-1">
           <RadioMark />

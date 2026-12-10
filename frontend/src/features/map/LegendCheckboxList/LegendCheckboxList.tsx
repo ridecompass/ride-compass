@@ -53,13 +53,13 @@ export default function LegendCheckboxList({
             onCheckedChange={() => onSetHidden(hiddenAfterToggleAll(legend, hiddenKeys))}
             aria-label={heading ? t("toggleAllOf", { heading }) : t("toggleAll")}
           />
-          <span className={cn("text-caption", "font-bold", "text-muted")}>{heading || t("heading")}</span>
+          <span className="text-caption font-bold text-muted">{heading || t("heading")}</span>
         </label>
       )}
       <div className="m-0 flex list-none flex-col gap-0.5 p-0">
         {legend.map((entry) => (
           <LegendRow key={entry.key} entry={entry} className={entry.isFallback ? rowFallbackClassName : undefined}>
-            <label className={cn("text-body", "flex items-center gap-1.5 wrap-anywhere")}>
+            <label className="text-body flex items-center gap-1.5 wrap-anywhere">
               <Checkbox
                 checked={!hiddenKeys.includes(entry.key)}
                 onCheckedChange={() => onToggle(entry.key)}
@@ -70,7 +70,7 @@ export default function LegendCheckboxList({
               ) : (
                 <span
                   aria-hidden="true"
-                  className={cn(LEGEND_SWATCH_RING_CLASS, "inline-block h-1.5 w-2.5 flex-shrink-0", "rounded-sm")}
+                  className={cn(LEGEND_SWATCH_RING_CLASS, "inline-block h-1.5 w-2.5 flex-shrink-0 rounded-sm")}
                   style={legendSwatchStyle(entry)}
                 />
               )}

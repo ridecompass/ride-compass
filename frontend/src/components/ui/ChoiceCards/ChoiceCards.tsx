@@ -23,7 +23,7 @@ export const ChoiceCards = forwardRef<HTMLUListElement, Omit<ComponentPropsWitho
 
 /** 並びの中の群の区切りの細い線（読み上げには出さない）。 */
 export function ChoiceCardsDivider() {
-  return <li aria-hidden className={cn("w-px flex-none self-stretch", "bg-border")} />;
+  return <li aria-hidden className="w-px flex-none self-stretch bg-border" />;
 }
 
 interface ChoiceCardProps extends Omit<ComponentPropsWithoutRef<"button">, "children" | "className"> {

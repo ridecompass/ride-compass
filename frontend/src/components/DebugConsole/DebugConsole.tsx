@@ -68,7 +68,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
           <Select
             value={minLevel}
             onChange={(e) => setMinLevel(e.target.value as DebugLogLevel)}
-            className={cn("text-caption", "px-1 py-0.5")}
+            className="text-caption px-1 py-0.5"
             aria-label={t("level")}
             data-usage={t("levelUsage")}
           >

@@ -33,7 +33,7 @@ function TuningRow({
 }) {
   const t = useTranslations("admin");
   return (
-    <li className={cn("flex items-center gap-2 py-1", "border-b border-border")}>
+    <li className="flex items-center gap-2 py-1 border-b border-border">
       <InfoPopover
         triggerAriaLabel={t("infoLabel", { name: parameter.label })}
         label={parameter.label}
@@ -43,7 +43,7 @@ function TuningRow({
       </InfoPopover>
       <NumberInput
         commitOn="input"
-        className={cn("text-body", "w-18 flex-none px-1 py-0.5 tabular-nums", edited && "border-accent")}
+        className={cn("text-body w-18 flex-none px-1 py-0.5 tabular-nums", edited && "border-accent")}
         // 刻みを決めない（既定の1だと転がり抵抗0.005のような値が「刻みに合わない」扱いになる）。
         step="any"
         inputMode="decimal"

@@ -35,7 +35,7 @@ function precipitation(value: number | null): string {
 /** 表の行の見出し。アイコンだけを見せ、項目と単位は読み上げに回す。 */
 function RowHead({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <th scope="row" className={cn("sticky left-0 pr-1", "bg-surface", "font-normal", "text-muted")}>
+    <th scope="row" className="sticky left-0 pr-1 bg-surface font-normal text-muted">
       {children}
       <span className="sr-only">{name}</span>
     </th>
@@ -48,9 +48,7 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
   const t = useTranslations("conditions.gridPoint");
   if (!today) {
     if (!error) return null;
-    return (
-      <p className={cn(textVariants({ variant: "note" }), "mt-2 pt-2", "border-t border-border")}>{t("failed")}</p>
-    );
+    return <p className={cn(textVariants({ variant: "note" }), "mt-2 pt-2 border-t border-border")}>{t("failed")}</p>;
   }
 
   const hours = today.times.map((time) => t("hour", { hour: String(jstParts(parseJstLocalValue(time)).hour) }));
@@ -59,16 +57,16 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
   );
 
   return (
-    <section aria-label={t("label")} className={cn("mt-2 pt-2", "border-t border-border")}>
+    <section aria-label={t("label")} className="mt-2 pt-2 border-t border-border">
       <p className={cn(textVariants({ variant: "note" }), "flex items-center gap-2")}>
-        <span className={cn("tracking-wide", "font-bold")}>{t("today")}</span>
+        <span className="tracking-wide font-bold">{t("today")}</span>
         <span className="inline-flex items-center gap-0.5 tabular-nums">
           <SelectedSpotIcon size={12} />
           {cardinalLabel(today.bearing_deg)}
           {t("distance", { km: today.distance_km.toFixed(1) })}
         </span>
       </p>
-      <p className={cn("mt-1 grid grid-cols-3 tabular-nums", "font-bold")}>
+      <p className="mt-1 grid grid-cols-3 tabular-nums font-bold">
         <span className="sr-only">{t("hourlyRange")}</span>
         <span className="inline-flex items-center gap-0.5">
           <ThermometerIcon size={14} />
@@ -89,8 +87,8 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
       <div className="mt-2 overflow-x-auto [scrollbar-width:thin]">
         <table className="border-separate border-spacing-x-1.5 border-spacing-y-0.5 text-center tabular-nums">
           <thead>
-            <tr className={cn("text-caption", "text-muted")}>
-              <th scope="col" className={cn("sticky left-0", "bg-surface")}>
+            <tr className="text-caption text-muted">
+              <th scope="col" className="sticky left-0 bg-surface">
                 <span className="sr-only">{t("time")}</span>
               </th>
               {hours.map((hour, index) => (

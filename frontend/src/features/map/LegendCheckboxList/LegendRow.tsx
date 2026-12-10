@@ -68,7 +68,7 @@ export function useRowDetails(label: string, description: string | undefined, pa
         id={id}
         role="region"
         aria-label={t("rowDetails", { label })}
-        className={cn("mt-0.5 mb-1.5 ml-9 pl-2", "border-l-2 border-border")}
+        className="mt-0.5 mb-1.5 ml-9 pl-2 border-l-2 border-border"
       >
         {description && (
           <p className={cn(textVariants({ variant: "hint" }), "mb-1.5 whitespace-normal")}>

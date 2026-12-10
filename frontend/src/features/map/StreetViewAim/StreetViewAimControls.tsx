@@ -47,11 +47,7 @@ export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: ()
       aria-label={t("bar")}
       className={cn(
         cardVariants({ variant: "float" }),
-        cn(
-          "text-body",
-          "pointer-events-auto flex w-[min(20rem,calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width)))] flex-col gap-2 p-3",
-          "rounded-lg",
-        ),
+        "text-body pointer-events-auto flex w-[min(20rem,calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width)))] flex-col gap-2 p-3 rounded-lg",
       )}
     >
       <p>{t("hint")}</p>

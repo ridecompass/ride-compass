@@ -18,11 +18,7 @@ export function MapLoadingBadge({ label, compact = false }: { label?: string; co
       <div
         role="status"
         className={cn(
-          "flex items-center gap-2",
-          "bg-surface",
-          "rounded-full",
-          "text-muted-strong",
-          "shadow-float",
+          "flex items-center gap-2 bg-surface rounded-full text-muted-strong shadow-float",
           compact ? "p-1.5" : "px-3 py-1.5",
         )}
       >
@@ -44,7 +40,7 @@ export default function MapLoadStatus({ loading, failed }: { loading: boolean; f
         <Callout
           role="alert"
           tone="danger"
-          className={cn("pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2 px-4", "shadow-float")}
+          className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2 px-4 shadow-float"
         >
           {t("failed")}
         </Callout>

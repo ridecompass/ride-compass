@@ -88,7 +88,7 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
         {track !== null && (
           <span
             aria-hidden="true"
-            className={cn("inline-block h-1.5 w-4 flex-none", "rounded-sm", LEGEND_SWATCH_RING_CLASS)}
+            className={cn("inline-block h-1.5 w-4 flex-none rounded-sm", LEGEND_SWATCH_RING_CLASS)}
             style={{ background: legendSwatchBackground(track) }}
           />
         )}
@@ -202,7 +202,7 @@ function RoadAttributeRows({ properties, result }: { properties: RoadAtPropertie
   for (const row of tagged.rows) if (!rows.some((shown) => shown.label === row.label)) rows.push(row);
   const t = useTranslations("map.roadInspector");
   return (
-    <details className={cn("pt-1 [&_summary]:cursor-pointer", "border-t border-border")}>
+    <details className="pt-1 [&_summary]:cursor-pointer border-t border-border">
       <summary className={hintClass} data-usage={t("attributesUsage")}>
         {t("attributes")}
       </summary>

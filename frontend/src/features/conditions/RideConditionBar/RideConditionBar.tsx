@@ -80,9 +80,7 @@ function ConditionTrigger({
       title={name}
     >
       {icon}
-      <span
-        className={cn("text-caption", "flex flex-col items-center whitespace-nowrap", "leading-none", "font-semibold")}
-      >
+      <span className="text-caption flex flex-col items-center whitespace-nowrap leading-none font-semibold">
         {children}
       </span>
     </Button>

@@ -92,7 +92,7 @@ export default function LayerProfile({
       // 図の下の要約は、情報ごとに値の1行だけにする（凡例は「グラフに表示する情報」の一覧の行に出し、図の場所を取らない）。
       // 帯は値が無いときだけ文で言う（その地点の区分は、区間の小窓のチップが出す）。
       caption={
-        <div className={cn(profileTextClass(riding), "tabular-nums", "text-muted")}>
+        <div className={cn(profileTextClass(riding), "tabular-nums text-muted")}>
           {shown.lines.length + rowCount === 0 && <p>{t("chooseLayers")}</p>}
           {shown.lines.map(({ layer, range }) => (
             <p key={layer.id}>
@@ -134,7 +134,7 @@ export default function LayerProfile({
                 key={`${layer.id}-${index}`}
                 points={run.map((point) => `${scale.xOf(point.km)},${yOf(point.value, range)}`).join(" ")}
                 fill="none"
-                className={cn("stroke-current", "text-accent-text")}
+                className="stroke-current text-accent-text"
                 strokeWidth={2}
                 vectorEffect="non-scaling-stroke"
               />

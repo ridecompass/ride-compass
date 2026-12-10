@@ -28,7 +28,6 @@ import ProfileLayerPicker from "./ProfileLayerPicker";
 import { SectionOnMapButton, type SectionOnMap } from "@/features/route/SegmentDetail/SegmentDetail";
 
 import { useChosenProfileLayers, type ProfileLayerSelection } from "./useProfileLayers";
-import { cn } from "@/lib/cn";
 
 const PROFILE_AXES_STORAGE_KEY = "ridecompass:profile-axes";
 /** 選んでいない間に積む軸の数（このルートで負荷の大きい順）。全部を積むと色が混ざって、どの軸の負荷かが読めない。 */
@@ -203,7 +202,7 @@ export default function RouteProfile({
                   {band !== undefined && band.pieces.length > 0 && (
                     <ul
                       aria-label={tp("legend", { layer: layer.label })}
-                      className={cn("text-caption", "ml-6 flex flex-wrap gap-x-2", "text-muted")}
+                      className="text-caption ml-6 flex flex-wrap gap-x-2 text-muted"
                     >
                       {bandLegendRows(band.layer, band.pieces).map((legend) => (
                         <li key={legend.key} className="flex items-center gap-1">

@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/Button/Button";
 import { ListedIcon, UnlistedIcon } from "@/components/ui/icons/lucideIcons";
 import type { OverlayLayerChip } from "./OverlayLayerRow";
-import { cn } from "@/lib/cn";
 
 /** 群の中で一覧に並べる項目を選ぶ。地図に出すチェックと見分けるため、チェックではなく目の絵で並べる・外すを切り替える。 */
 export default function ItemChooser({
@@ -21,14 +20,14 @@ export default function ItemChooser({
 }) {
   const t = useTranslations("map.itemChooser");
   return (
-    <div className={cn("my-0.5 px-2 py-1", "bg-surface-hover", "rounded-sm")}>
-      <p className={cn("text-caption", "m-0", "text-muted")}>{t("hint")}</p>
+    <div className="my-0.5 px-2 py-1 bg-surface-hover rounded-sm">
+      <p className="text-caption m-0 text-muted">{t("hint")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
         {members.map((member) => {
           const listed = isListed(member);
           const Icon = listed ? ListedIcon : UnlistedIcon;
           return (
-            <li key={member.id} className={cn("text-body", "flex items-center gap-1.5 py-0.5")}>
+            <li key={member.id} className="text-body flex items-center gap-1.5 py-0.5">
               <Button
                 variant="ghost"
                 size="bare"

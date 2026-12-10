@@ -13,7 +13,6 @@ import type { SelectedRouteSegment } from "@/types/route";
 import ProfileMarks, { type ProfileWaypoint, type ValueTick } from "./ProfileMarks";
 import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, type ProfileScale } from "./profileScale";
 import { useProfileGesture } from "./useProfileGesture";
-import { cn } from "@/lib/cn";
 
 /** 矢印キー1回で動く距離（全長に対する割合）。 */
 const KEY_STEP_RATIO = 0.01;
@@ -106,12 +105,9 @@ export default function ProfileChart({
       {/* 図の枠。結果の図は上の端に図の名前の帯を持ち（読み上げは図の名前が持つ）、帯の右は置き場が重ねる
           部品に空けておく（帯の高さは、重ねる部品の押せる所の44pxが収まる高さ）。中身は帯の下から描き、帯に重ねた物に隠さない。走行中の図は低い高さで図を大きく見せるので帯を持たない。
           距離の目盛りは図の中の下の角に重ね、図の下に段を取らない（スマホの地図の下の板の低い高さで図を大きく見せる）。 */}
-      <div className={cn("rounded-sm", "bg-surface-2")}>
+      <div className="rounded-sm bg-surface-2">
         {!riding && (
-          <p
-            aria-hidden="true"
-            className={cn("text-caption", "m-0 flex h-12 items-center px-1.5", "text-muted-strong")}
-          >
+          <p aria-hidden="true" className="text-caption m-0 flex h-12 items-center px-1.5 text-muted-strong">
             {label}
           </p>
         )}
@@ -121,10 +117,7 @@ export default function ProfileChart({
             preserveAspectRatio="none"
             // 押せる図は縦のなぞりだけをブラウザ（板・パネルのスクロール）へ渡し、横の動きは地点を選ぶ操作に使う。見るだけの図は
             // どの動きもブラウザへ渡さない。
-            className={cn(
-              "block h-[var(--profile-chart-height,7rem)] w-full touch-none data-[pickable=true]:touch-pan-y data-[pickable=true]:cursor-crosshair",
-              "rounded-sm",
-            )}
+            className="block h-[var(--profile-chart-height,7rem)] w-full touch-none data-[pickable=true]:touch-pan-y data-[pickable=true]:cursor-crosshair rounded-sm"
             data-pickable={onSelect !== undefined}
             {...(onSelect === undefined
               ? { role: "img", "aria-label": label }
@@ -188,7 +181,7 @@ export default function ProfileChart({
                 x2={xOf(km)}
                 y1={0}
                 y2={PROFILE_VIEW_HEIGHT}
-                className={cn("stroke-current", "text-muted-strong")}
+                className="stroke-current text-muted-strong"
                 strokeWidth={1}
                 strokeDasharray="3 2"
                 vectorEffect="non-scaling-stroke"
@@ -203,7 +196,7 @@ export default function ProfileChart({
                 x2={xOf(travelledKm)}
                 y1={0}
                 y2={PROFILE_VIEW_HEIGHT}
-                className={cn("stroke-current", "text-foreground")}
+                className="stroke-current text-foreground"
                 strokeWidth={2}
                 vectorEffect="non-scaling-stroke"
               />

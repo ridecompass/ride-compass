@@ -70,8 +70,7 @@ function CoverageTable({ entries }: { entries: readonly CountedEntry[] }) {
                   </span>
                   <span
                     className={cn(
-                      "block h-1.5 max-w-full",
-                      "rounded-full",
+                      "block h-1.5 max-w-full rounded-full",
                       GROUP_BY_SEMANTICS[entry.missing_semantics]?.affectsEvaluation === false
                         ? "bg-border-strong"
                         : "bg-accent",

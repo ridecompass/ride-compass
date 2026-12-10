@@ -188,8 +188,7 @@ describe("スマホの板", () => {
     );
     const board = () => within(settingsBoard());
     const remake = () => board().getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) });
-    const dirtyName = translate("route.createRoute.nameDirty", {
-      name: translate("route.generate.name"),
+    const dirtyName = translate("route.generate.nameDirty", {
       dirty: translate("route.generation.conditionsDirty"),
     });
     const longerLoop = async () => {

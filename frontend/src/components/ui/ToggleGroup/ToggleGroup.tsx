@@ -31,14 +31,10 @@ const groupVariants = cva("inline-flex", {
 const itemVariants = cva(cn(pressable, "border-0 disabled:opacity-50"), {
   variants: {
     variant: {
-      segmented: cn(
-        "text-body",
-        "min-h-9 shrink justify-center bg-transparent px-3 text-center whitespace-normal text-foreground data-[state=on]:bg-accent data-[state=on]:text-white",
-      ),
-      compact: cn(
-        "text-hint",
-        "min-h-7 shrink justify-center bg-transparent px-2.5 text-center font-semibold whitespace-normal text-foreground data-[state=on]:bg-accent data-[state=on]:text-white",
-      ),
+      segmented:
+        "text-body min-h-9 shrink justify-center bg-transparent px-3 text-center whitespace-normal text-foreground data-[state=on]:bg-accent data-[state=on]:text-white",
+      compact:
+        "text-hint min-h-7 shrink justify-center bg-transparent px-2.5 text-center font-semibold whitespace-normal text-foreground data-[state=on]:bg-accent data-[state=on]:text-white",
       chips:
         "min-h-9 gap-1 whitespace-nowrap rounded-sm border border-border bg-transparent px-3 text-inherit hover:bg-surface-hover data-[state=on]:border-accent data-[state=on]:bg-accent-soft data-[state=on]:font-bold",
       scale: "relative justify-center bg-transparent p-0 [&_svg]:size-auto",

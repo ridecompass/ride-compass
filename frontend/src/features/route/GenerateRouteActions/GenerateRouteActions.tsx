@@ -84,7 +84,6 @@ export function RouteCountPicker({ routeCount }: Pick<GenerateRouteActionsProps,
 export function GenerateButton({
   generation,
   icon,
-  dirtyLabel,
   usage,
   className,
   ...props
@@ -92,8 +91,6 @@ export function GenerateButton({
   generation: Pick<ReturnType<typeof useRouteGeneration>, "conditionsDirty" | "running" | "progressLabel" | "submit">;
   /** 作っていない間に文字の前に出す形（無ければ出さない）。 */
   icon?: ReactNode;
-  /** 条件を変えたときの読み上げの名前（ボタンに出している文字を受けて組む）。 */
-  dirtyLabel: (label: string) => string;
   /** 使い方の文（印を付けているかを受けて組む）。 */
   usage: (dirty: boolean) => string;
 }) {
@@ -105,7 +102,7 @@ export function GenerateButton({
       {...props}
       className={cn("relative", className)}
       onClick={() => void generation.submit()}
-      aria-label={showDirty ? dirtyLabel(label) : undefined}
+      aria-label={showDirty ? t("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT }) : undefined}
       usage={usage(showDirty)}
     >
       {showDirty && <Dot tone="warning" placement="corner" aria-hidden="true" />}
@@ -141,7 +138,6 @@ export default function GenerateRouteActions({ generation, routeCount }: Generat
         variant="primary"
         size="lg"
         icon={<GenerateRoutesIcon />}
-        dirtyLabel={() => t("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT })}
         usage={(dirty) =>
           t("route.generate.usage", {
             dirty: String(dirty),

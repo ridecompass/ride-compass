@@ -70,7 +70,7 @@ export function isLegendFiltered(layer: OverlayLayerChip): boolean {
 
 /** ▾で開く凡例の中身。説明も無ければ▾自体を出さない（開いても空になる）。 */
 function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): ReactNode {
-  if (layer.notice) return <p className={cn("text-body", "m-0", "text-foreground")}>{layer.notice}</p>;
+  if (layer.notice) return <p className="text-body m-0 text-foreground">{layer.notice}</p>;
   // 状態のドットの意味を文で読ませる置き場は▾の中（`title`はスマホでは出ない）。
   const status = layer.on ? layerDataStatusNotice(layer.dataStatus) : null;
   const caveat = layer.on ? layer.caveat : undefined;
@@ -79,7 +79,7 @@ function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): Rea
   return (
     <>
       {status && (
-        <p className={cn("text-body", "mb-2", "text-foreground")} role="status">
+        <p className="text-body mb-2 text-foreground" role="status">
           {status}
         </p>
       )}
@@ -116,7 +116,7 @@ export default function OverlayLayerRow({
     .join(translate("common.listSeparator"));
   const title = notes ? (layer.title ? `${layer.title}[${notes}]` : notes) : layer.title;
   return (
-    <li className={cn("text-body", "flex flex-col")}>
+    <li className="text-body flex flex-col">
       <ControlRow
         name={
           <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5" title={title}>
