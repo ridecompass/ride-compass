@@ -12,8 +12,9 @@ description: "タスクを実装担当・検証担当として進める手順（
   手順の中で当たった流れの摩擦は .claude/skills/file-issue/SKILL.md「流れの摩擦を記録する」のとおり書く。
 - **範囲の外の気づき**（今のタスクの外の製品の誤りや残骸と、範囲の外として入れなかった案。`/simplify` 等が見送った設計の手直しも）: 今の差分で直せるものは直す。ほかは1件ずつ、直す場所が同じ開いた issue へ
   コメントで寄せるか（探し方は .claude/skills/file-issue/SKILL.md「前後関係と組」）、無ければ起票するか（保守は起こさずに「保守の候補:」の行を終え方の要約に書く。周期レビューが集めるのは issue のコメントだけで、Pull Request の本文や issue の本文に
-  書いた行は届かない。.claude/skills/file-issue/SKILL.md「起票する」）、直さない理由を書き、どれをしたかを
-  Pull Request の本文の「課題」（無ければ報告）に書く。「周期レビューの材料」「要るなら別に起こす」は行き先に数えない。
+  書いた行は届かない。.claude/skills/file-issue/SKILL.md「起票する」）、直さない理由を書く。Pull Request の本文の「課題」（無ければ報告）に1件ずつ項を立て、
+  各項の下に `- 行き先: #<番号>`（寄せた・起こした issue）か `- 行き先: 起こさない（<理由>）`（直さない理由・保守の候補として要約に書いた）の行を付ける。
+  行き先の行の無い項を残して終えない。「周期レビューの材料」「要るなら別に起こす」は行き先に数えない。
   寄せたあと、寄せ先がまだ開いているかを `--json state` で見て、閉じていれば起票する（探してから書くまでに閉じると、コメントは誰にも読まれない）。
 - **作業ブランチ**: `git fetch origin`。作業ブランチ `orch/tasks-<番号>` が GitHub にあれば `git checkout -B orch/tasks-<番号> origin/orch/tasks-<番号>` のあと
   `git merge origin/master`（競合したら「競合を解く」）。無ければ `git checkout -B orch/tasks-<番号> origin/master`。前の担当の残り
@@ -39,7 +40,7 @@ description: "タスクを実装担当・検証担当として進める手順（
 3. issue の本文とコメントを読む（`GH_TOKEN=$FLOW_BOT_TOKEN gh issue view <番号> -R ridecompass/ride-compass-tasks --json title,body,comments --jq '.title, .body, (.comments[] | "--- \(.author.login) \(.createdAt)", .body)'`。
    `--comments` は本文を出さない）。下書きへ戻されたタスクなら、Pull Request のコメントも読む。CLAUDE.md と規約のとおりに作る。
    - ユーザーが書いた文（答えの文・コメント）のうち、前の担当の終わりの「読み始め」より後のものを読む。直してほしいこと・同じ要望の足し分なら
-     完了の条件に行を足して作り、別の要望なら「分割」の問いを出してから切り出し（.claude/skills/file-issue/SKILL.md「分ける」）、問いなら答える。読んだ文の言葉は、
+     完了の条件に行を足して作り、別の要望なら切り出し（.claude/skills/file-issue/SKILL.md「分ける」）、問いなら答える。読んだ文の言葉は、
      本文の「ユーザーの言葉」に行き先つきで足す（.claude/skills/file-issue/SKILL.md「issue の形」の「ユーザーの言葉の行き先」）。
    - 作る前に、答えの無い判断（方針・目的の読み・見た目の案・本番への書き込み・長く残る形。長く残る形は
      .claude/skills/file-issue/SKILL.md「issue の形」の「長く残る形は、作る前に合意する」の設計の項を書いてから）が残っていれば、問いに要る分だけ調べて、作らずに問う
@@ -47,7 +48,7 @@ description: "タスクを実装担当・検証担当として進める手順（
    - 自分の直す場所で開いた issue を探し、前後関係と組を張る（.claude/skills/file-issue/SKILL.md「前後関係と組」）。
    - 開発機にしか無いもので確かめる完了の条件は、同じことをテスト DB・CI で確かめる形へ書き換え、経緯に理由を書く。確かめる範囲が
      狭まるなら書き換えず、`docs/conventions/flow.md`「担当」の「開発機でしかできない作業」のとおり返す。
-   - 1つの Pull Request に収まらないと分かったら、先に親で「分割」の問いを出して止まり、続けると答えが来てから、.claude/skills/file-issue/SKILL.md「分ける」のとおり約束の行を移管して終える（約束が動いたので、
+   - 1つの Pull Request に収まらないと分かったら、.claude/skills/file-issue/SKILL.md「分ける」のとおり分けて終える（約束が動いたので、
      ゲートは絞った残りを次の実装担当へ渡す。docs/conventions/flow.md「issue のライフサイクル」の実行の終わり）。
    - マージのあとの master の CI が落ちても、このタスクの実装担当には戻らない（ゲートが「master の検査が落ちている」の issue を起こし、その担当が直す。
      `docs/conventions/flow.md`「ステータスと割り当て」）。その issue の担当は、master の最新のコミットの実行の落ちたジョブ（`gh run list -R ridecompass/ride-compass --branch master`）を読み、
@@ -108,12 +109,13 @@ description: "タスクを実装担当・検証担当として進める手順（
    既にある仕組みやライブラリの標準で済まなかった理由が Pull Request の課題にあるかを見て、差分に .claude/skills/simplify/SKILL.md の1〜4を当てる。
    理由の無いもの・減らせるものが残れば満たしていない。
 2. 結果を、満たしていてもいなくても issue にコメントで書く（見出し「確かめた結果」。条件ごとに、何をどう見て何が出たか）。
+   満たしていない条件は、その行に足りないもの（場所・値）を書く。次の担当はこのコメントから直しを始める。
 3. 利用者から見える振る舞い・モジュールの設計が変わるなら、完了の条件（子の作業なら親の完了の条件。ユーザーが確かめるのは要望の結果なので）に `- 確かめる: ユーザー` と `- 見る所と要点:` を付けた条件を足して理由を書く（マージは待たない。テスト・CI で合否が決まることは足さない。
    .claude/skills/file-issue/SKILL.md「ユーザーが確かめる条件」）。
    issue の答えがマージの前のユーザーの確認を求めていて答えがまだなら、マージせずに問う。実装担当の着手より後に届いた依頼
    （コメント）と、範囲の中で master に残る直し漏れは、完了の条件にチェックの無い行として足す（戻す理由にしない。マージのあとの残りになる）。
    開発機にしか無いもので確かめる行だけが残るなら、マージの前に対話作業の issue を起こして前提に張る（.claude/skills/file-issue/SKILL.md「分ける」）。
-4. 満たしていなければ、足りないことを Pull Request のコメントに書き、下書きへ戻す（`gh pr ready <番号> -R ridecompass/ride-compass --undo`。
+4. 満たしていない条件が1つでもあれば（3 で足した行・マージのあとの条件は除く）、マージせずに、2 のコメントへのリンクと足りないことを Pull Request のコメントに書き、下書きへ戻す（`gh pr ready <番号> -R ridecompass/ride-compass --undo`。
    `gh pr view --json isDraft` が `true` になるまで打ち直す）。ゲートが実装担当へ戻す。
 5. 満たしていれば、完了の条件に本番での前後の比べがあり、今の本番の前の値が issue に無ければ、本番を読むだけの口
    （`backend/scripts/prod_route_check.py` と同じ口）で取って書いてからマージする。読むだけの口で取れないなら、4 のとおり戻し、前の値を取る
