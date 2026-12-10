@@ -318,12 +318,13 @@ export async function clearAll(user: User, scope?: HTMLElement) {
   await user.click(within(dialog).getByRole("button", { name: translate("route.outcome.clearConfirm") }));
 }
 
-/** 地図の下の板の区画を開け閉めするボタンの名前。 */
-const SECTION_NAMES = {
-  settings: translate("route.settingsTabs.label"),
-  outcome: translate("route.outcome.list"),
-};
+/** 「詳しい条件 ›」を押して2枚目の板を開き、`tab`のタブを選ぶ。 */
+export async function openDetails(user: User, tab: string) {
+  await user.click(screen.getByRole("button", { name: translate("route.routeForm.details") }));
+  await user.click(screen.getByRole("tab", { name: tab }));
+}
 
-export function section(which: keyof typeof SECTION_NAMES) {
-  return screen.getByRole("button", { name: SECTION_NAMES[which] });
+/** 2枚目の板の「条件へ戻る」を押す。 */
+export async function backToConditions(user: User) {
+  await user.click(screen.getByRole("button", { name: translate("route.settingsTabs.backToGenerate") }));
 }

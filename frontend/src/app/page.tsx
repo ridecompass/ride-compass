@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice";
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
-import RouteSettingsForm from "@/features/route/RouteForm/RouteSettingsForm";
-import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
+import RouteForm, { PointsSummary } from "@/features/route/RouteForm/RouteForm";
+import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedConditions } from "@/features/route/useSavedConditions";
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
@@ -166,16 +166,16 @@ function HomeMap({ open }: { open: boolean }) {
     isMobile,
     navigating,
     route,
-    routeCount: conditions,
+    conditions,
     profileLayers,
     mapTheme: mapView.look.mapTheme,
     settingsTab,
     onSettingsTabChange: setSettingsTab,
-    settingsBody: (
-      <RouteSettingsForm
+    conditionsBody: (
+      <RouteForm
         conditions={conditions}
-        savedConditions={savedConditions}
-        roadTabMap={mapView.roadTabMap}
+        generation={route.generation}
+        onOpenDetails={() => setSettingsTab("weights")}
         origin={location}
         originManual={originManual}
         originLocated={originLocated}
@@ -189,22 +189,26 @@ function HomeMap({ open }: { open: boolean }) {
         onPlace={placeAt}
         savedPlaces={savedPlaces}
         placing={tapMode === "points"}
-        mobile={
-          isMobile
-            ? {
-                // どこから何を作るかの1行は、閉じた段でだけ出す（ほかの段では地点の行が見える）。
-                createRoute: (option, lead) => (
-                  <CreateRouteButton
-                    generation={route.generation}
-                    lead={panels.sheetLevel === "closed" ? lead : null}
-                    option={option}
-                  />
-                ),
-                onOpenDetails: () => setSettingsTab("weights"),
-                onOpenPoints: openConditions,
-              }
-            : undefined
-        }
+      />
+    ),
+    // どこから何を作るかの1行は、スマホの閉じた段でだけ出す（ほかの段では地点の行が見える）。
+    generateLead: isMobile && panels.sheetLevel === "closed" && (
+      <PointsSummary
+        conditions={conditions}
+        origin={location}
+        originManual={originManual}
+        originLocated={originLocated}
+        originFound={originFound}
+        onOpen={openConditions}
+      />
+    ),
+    detailsBody: (
+      <RouteDetailsForm
+        conditions={conditions}
+        savedConditions={savedConditions}
+        roadTabMap={mapView.roadTabMap}
+        originManual={originManual}
+        originLocated={originLocated}
       />
     ),
     // 「走行開始」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は

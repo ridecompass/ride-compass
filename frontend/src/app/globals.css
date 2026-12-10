@@ -7,9 +7,9 @@
   /* スマホ幅の境目。**この値を持つのはここだけ**——メディアクエリはカスタム
    * プロパティを条件に使えないので、各ファイルは`theme()`で引く（ビルド時に
    * 実値へ置き換わる）。JS側は値を持たず、`--is-mobile`の旗を読む。
-   * 値はデスクトップの配置が始まる幅で、これより狭ければスマホ幅（640pxまで）。Tailwindの`max-mobile:`も
+   * 値はデスクトップの配置が始まる幅で、これより狭ければスマホ幅（839pxまで）。PCは左の列と詳しい条件の板の2枚を並べても地図が残る幅から。Tailwindの`max-mobile:`も
    * 同じ「これより狭い」で判定するので、メディアクエリも`width <`で書く（`max-width`は境目を含んで割れる）。 */
-  --breakpoint-mobile: 641px;
+  --breakpoint-mobile: 840px;
 
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -272,6 +272,9 @@ html[data-consented] [data-account-gate="loading"] {
 /* ページの骨組み（page.tsx）。.app-shellは常設の天候ヘッダの下の行で、画面の高さは外側が確保し、
    ここはflex:1で残りを埋める。 */
 .app-shell {
+  /* 左の列と、その右の地図の上に開く詳しい条件の板（RoutePanels.tsx）が同じ幅を使う。 */
+  --app-sidebar-width: 400px;
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0; /* flexアイテム内のoverflow-y:autoを効かせるため */
@@ -279,9 +282,9 @@ html[data-consented] [data-account-gate="loading"] {
 
 .app-sidebar {
   /* デスクトップ専用（スマホ幅は地図の下の板）。ルートの候補が「左に候補一覧・右に
-     その中身」の2列になるので、狭くすると右の中身が1語ずつ折り返す。「ルート設定」の見出しの行（題・タブ・
-     操作）も1行に収まる幅が要り、狭くすると題が折れて操作が縁を越える。 */
-  width: 400px;
+     その中身」の2列になるので、狭くすると右の中身が1語ずつ折り返す。「ルート生成」の行（詳しい条件・候補数・生成）と、
+     同じ幅で開く詳しい条件の板のタブ列も、1行に収まる幅が要る。 */
+  width: var(--app-sidebar-width);
   flex-shrink: 0;
   overflow-y: auto;
   border-right: 1px solid var(--color-border);

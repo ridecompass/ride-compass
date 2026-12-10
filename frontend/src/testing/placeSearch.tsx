@@ -25,7 +25,7 @@ export async function renderSearch({
   isMobile = false,
   here,
 }: { mapCenter?: Coordinates; isMobile?: boolean; here?: Coordinates | null } = {}) {
-  const form = renderForm(here === undefined ? { isMobile } : { isMobile, here }, "generate", mapCenter);
+  const form = renderForm(here === undefined ? { isMobile } : { isMobile, here }, mapCenter);
   await openPointSearch(DESTINATION);
   return form;
 }

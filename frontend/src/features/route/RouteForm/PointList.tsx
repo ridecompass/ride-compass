@@ -19,6 +19,7 @@ import { chooseResultOf, pointNames, pointTitle } from "@/features/route/pointNa
 import { waypointsFull, type GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { usePlaceAreas } from "@/features/route/usePlaceAreas";
 import type { SavedPlacesState } from "@/features/route/useSavedPlaces";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/cn";
 import { pointCandidate } from "@/lib/placeCandidate";
 import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
@@ -70,11 +71,8 @@ export interface PointListProps {
   savedPlaces: SavedPlacesState;
   /** 地図をタップすると選んでいる地点を置けるか（置けない間は、置き方の文と小窓の「地図で指定」から地図を外す）。 */
   placing: boolean;
-  /**
-   * スマホで描くときの、「経由地を追加」と同じ行の右に置く操作。無ければ PC の形で描く（スマホは住所・施設の検索を画面いっぱいに開き、
-   * 保存した地点の小窓を行の上に開く。PC はどちらも行の右の小窓）。
-   */
-  mobile?: { footer: ReactNode };
+  /** 「経由地を追加」と同じ行の右に置く操作。 */
+  footer?: ReactNode;
 }
 
 type PointNamesSource = Pick<PointListProps, "origin" | "originManual" | "originLocated" | "originFound"> & {
@@ -99,8 +97,9 @@ export function usePointNames({ conditions, origin, originManual, originLocated,
 }
 
 /**
- * 地点の縦の一覧: 見出し「地点」の右に「経由地を追加」を置き、その下に出発地 → 経由地 → 終点（目的地なら目的地、周回なら押せない
- * 「出発地へ戻る」）を点線でつなぐ。行を押すとその地点を選び、その地点の検索を開く（PC は行に付く小窓、スマホは画面いっぱい）。
+ * 地点の縦の一覧: 出発地 → 経由地 → 終点（目的地なら目的地、周回なら押せない「出発地へ戻る」）を並べ、その下の行に「経由地を追加」を置く。
+ * 行を押すとその地点を選び、その地点の検索を開く（PC は行に付く小窓、スマホは住所・施設の検索を画面いっぱいに開き、保存した地点の
+ * 小窓を行の上に開く）。
  * 検索を閉じている間は、地図をタップすると選んだ地点を置く。
  * 経由地と目的地は右の✕で消し、つまみを押さえて上下へ動かすと通る順を入れ替える（一番上が出発地、一番下が目的地）。
  * 「経由地を追加」は目的地の手前に足す経由地の行を出す（ほかの行と同じく、名前で探すか、地図で置くか、保存した地点から選ぶ）。
@@ -121,10 +120,10 @@ export default function PointList({
   onPlace,
   savedPlaces,
   placing,
-  mobile,
+  footer,
 }: PointListProps) {
   const t = useTranslations();
-  const isMobile = mobile !== undefined;
+  const isMobile = useIsMobile();
   const { loop, waypoints, removeWaypoint, reorderPoints, destination, clearDestination, foundAt } = conditions;
   const selected = conditions.selectedPoint;
   // 開いている小窓（住所・施設で探すか、保存した地点から選ぶか）。閉じていれば null。
@@ -261,28 +260,9 @@ export default function PointList({
         if (!next) closeSearch();
       }}
     >
-      {/* スマホは見出しを持たず、「経由地を追加」を一覧の下の行にする。 */}
-      {!isMobile && (
-        <SplitRow
-          className="mb-0.5"
-          start={<span className={textVariants({ variant: "note" })}>{t("route.pointList.heading")}</span>}
-          end={
-            <Button variant="text" size="sm" {...addWaypoint}>
-              {t("route.pointList.addWaypoint")}
-            </Button>
-          }
-        />
-      )}
       {/* 行の塗りの内の余白と枠の分だけ一覧を板の端の左へ出し、印を板の端に、名前を名前の列にそろえる（塗りが左へはみ出す）。
           右へは出さない: 右へ出た分は親の中身の幅に数えられ、親が横にはみ出す。 */}
       <List ordered ref={listRef} aria-label={t("route.pointList.order")} className="relative -ml-2.25">
-        {/* 地点の印をつなぐ点線（印の真ん中の縦の線）。スマホは引かない。 */}
-        {!isMobile && (
-          <span
-            aria-hidden="true"
-            className="absolute top-4.5 bottom-4.5 left-4.5 border-l-2 border-dotted border-border-strong"
-          />
-        )}
         {targets.map((target, index) => {
           const title = pointTitle(target);
           const name = rowNames[index];
@@ -370,17 +350,15 @@ export default function PointList({
           </li>
         )}
       </List>
-      {mobile && (
-        <SplitRow
-          className={SHEET_SMALL_HIDDEN}
-          start={
-            <Button variant="text" size="sm" className={EDGE_START} {...addWaypoint}>
-              {t("route.pointList.addWaypoint")}
-            </Button>
-          }
-          end={mobile.footer}
-        />
-      )}
+      <SplitRow
+        className={SHEET_SMALL_HIDDEN}
+        start={
+          <Button variant="text" size="sm" className={EDGE_START} {...addWaypoint}>
+            {t("route.pointList.addWaypoint")}
+          </Button>
+        }
+        end={footer}
+      />
       {popover && <PointPopoverAnchor listRef={listRef} />}
       {searching && (
         <PointSearch

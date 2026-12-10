@@ -37,10 +37,8 @@ import {
   Navigation,
   Paintbrush,
   PersonStanding,
-  Play,
   Plus,
   RotateCw,
-  RulerDimensionLine,
   Save,
   Search,
   Shield,
@@ -90,7 +88,6 @@ export const SunIcon = fromLucide(Sun);
 export const MoonIcon = fromLucide(Moon);
 export const CloudIcon = fromLucide(Cloud);
 export const SnowflakeIcon = fromLucide(Snowflake);
-export const GenerateRoutesIcon = fromLucide(Play);
 /** 生成した候補を捨てる。バツ印にしない——パネルを閉じる✕の隣に並び、同じ形だと見分けられない。 */
 export const ClearRoutesIcon = fromLucide(Trash);
 /** 保存した設定を消す。 */
@@ -159,8 +156,6 @@ export const NotFetchedIcon = fromLucide(CloudOff);
 export const BackToNowIcon = fromLucide(History);
 /** 地点を住所・施設で探す。 */
 export const SearchPlaceIcon = fromLucide(Search);
-/** 距離の目標を決めるか（条件タブの「距離を指定」）。 */
-export const RulerIcon = fromLucide(RulerDimensionLine);
 /** 選んだ区間へ地図を寄せる。 */
 export const ShowSectionOnMapIcon = fromLucide(ZoomIn);
 /** Street View を開く地点と向きの矢印を出す（Google マップの Street View の人の形）。 */

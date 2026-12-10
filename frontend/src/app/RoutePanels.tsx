@@ -7,13 +7,12 @@ import BottomSheet, {
   SHEET_SMALL_HIDDEN,
   type SheetLevel,
 } from "@/components/BottomSheet/BottomSheet";
-import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
 import type { MapTheme } from "@/lib/mapTheme";
-import GenerateRouteActions, { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
-import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
+import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
+import { MobileGenerateBar, type SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
 import RouteOutcome, { RouteOutcomeDetail } from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
@@ -22,25 +21,31 @@ import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { SpliceComparison, SpliceDecision, SpliceScreenBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
-import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
+import { PANEL_NEUTRAL_ATTRIBUTE, type Panel, type usePagePanels } from "./usePagePanels";
 import { CloseMark, MenuMark } from "@/components/ui/icons/marks";
 import { textVariants } from "@/components/ui/Text/Text";
+import { cn } from "@/lib/cn";
 
 interface RoutePanelsProps {
   panels: ReturnType<typeof usePagePanels>;
   isMobile: boolean;
   navigating: boolean;
   route: ReturnType<typeof useRoutePlanner>;
-  /** 一度に作る候補の数（見出しの「生成」の左で選ぶ）。 */
-  routeCount: ComponentProps<typeof GenerateRouteActions>["routeCount"];
+  /** 生成の条件（スマホの板の下の距離と、詳しい条件の見出しの候補数）。 */
+  conditions: ComponentProps<typeof MobileGenerateBar>["conditions"] &
+    ComponentProps<typeof RouteCountPicker>["routeCount"];
   profileLayers: ProfileLayerSelection;
   /** 地図の地の明るさ（候補のカードの帯の色の組）。 */
   mapTheme: MapTheme;
-  /** 「ルート設定」のタブ。タブ列は見出しの下の行、中身は本文に描くため、両方を囲むここで持つ。 */
+  /** 「ルート設定」の顔（`generate` は条件、ほかは詳しい条件のタブ）。タブ列は見出し、中身は本文に描くため、両方を囲むここで持つ。 */
   settingsTab: SettingsTab;
   onSettingsTabChange: (tab: SettingsTab) => void;
-  /** 「ルート設定」の中身。 */
-  settingsBody: ReactNode;
+  /** 条件（`RouteForm`）。 */
+  conditionsBody: ReactNode;
+  /** スマホの板の下の「ルート生成」の左に置くもの（`MobileGenerateBar`の`lead`）。 */
+  generateLead: ReactNode;
+  /** 詳しい条件のタブの中身（`RouteDetailsForm`）。 */
+  detailsBody: ReactNode;
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
 }
@@ -71,9 +76,33 @@ function outcomeParts({ route, profileLayers, mapTheme, onRide, panels, isMobile
   };
 }
 
-/** デスクトップの左のパネル。モバイルの板の顔と同じ区分。 */
+/** 詳しい条件の見出し: 条件へ戻る口とタブ列（スマホは右に候補数）。 */
+function DetailsHeader({
+  onSettingsTabChange,
+  end,
+}: Pick<RoutePanelsProps, "onSettingsTabChange"> & { end?: ReactNode }) {
+  const t = useTranslations("route.settingsTabs");
+  return (
+    <SplitRow
+      start={
+        <span className="flex items-center gap-2">
+          <BackButton usage={t("backToGenerateUsage")} onClick={() => onSettingsTabChange("generate")}>
+            {t("backToGenerate")}
+          </BackButton>
+          <SettingsTabsList />
+        </span>
+      }
+      end={end}
+    />
+  );
+}
+
+/**
+ * デスクトップの左の列と、詳しい条件の板。列は上から条件（「ルート生成」まで）・候補を流れの順に並べ、詳しい条件は「詳しい条件 ›」から
+ * 地図の上に2枚目の板として開く（列の条件を見たまま決める）。
+ */
 export function DesktopRoutePanels(props: RoutePanelsProps) {
-  const { panels, isMobile, navigating, route, settingsTab, onSettingsTabChange, settingsBody } = props;
+  const { panels, isMobile, navigating, settingsTab, onSettingsTabChange, conditionsBody, detailsBody } = props;
   const t = useTranslations();
   if (isMobile || !panels.panelsShown) return null;
   const outcome = outcomeParts(props);
@@ -93,53 +122,85 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
     </Button>
   );
   return (
-    <aside className={`app-sidebar${!panels.desktopPanels ? " is-collapsed" : ""}`}>
-      {!panels.desktopPanels && sidebarToggle}
-
-      {panels.desktopPanels && (
-        <>
-          {/* タブ列とタブの中身の両方を囲む。 */}
-          <div {...panels.touchPanel("routeSettings")}>
-            <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
-              <SectionDisclosure
-                title={t("route.settingsTabs.label")}
-                active={panels.activePanel === "routeSettings"}
-                trailing={sidebarToggle}
-                subheader={
-                  <SplitRow
-                    className="flex-1"
-                    start={<SettingsTabsList />}
-                    end={<GenerateRouteActions generation={route.generation} routeCount={props.routeCount} />}
-                  />
-                }
-                open={panels.generateOpen}
-                onOpenChange={panels.setGenerateOpen}
-                usage={t("route.panels.settingsUsage")}
-              >
-                {settingsBody}
-              </SectionDisclosure>
-            </Tabs>
-          </div>
-
-          <div {...panels.touchPanel("routeOutcome")}>
-            <SectionDisclosure
+    <>
+      <aside className={`app-sidebar${!panels.desktopPanels ? " is-collapsed" : ""}`}>
+        {!panels.desktopPanels && sidebarToggle}
+        {panels.desktopPanels && (
+          <>
+            <DesktopSection
+              panels={panels}
+              panel="routeSettings"
+              title={t("route.settingsTabs.label")}
+              trailing={sidebarToggle}
+            >
+              {conditionsBody}
+            </DesktopSection>
+            <DesktopSection
+              panels={panels}
+              panel="routeOutcome"
               title={t("route.outcome.list")}
-              active={panels.activePanel === "routeOutcome"}
-              trailing={
-                outcome.actions !== null ? (
-                  <div className="flex flex-shrink-0 items-center gap-2">{outcome.actions}</div>
-                ) : undefined
-              }
-              open={panels.outcomeOpen}
-              onOpenChange={panels.setOutcomeOpen}
-              usage={t("route.panels.outcomeUsage")}
+              trailing={outcome.actions}
             >
               {outcome.body}
-            </SectionDisclosure>
-          </div>
-        </>
+            </DesktopSection>
+          </>
+        )}
+      </aside>
+      {/* 閉じている間も隠すだけで残す（「保存済み」の名前の下書きを失わない）。地図の左上の「情報」のボタンを覆わないよう、その下から始める。 */}
+      {panels.desktopPanels && (
+        <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)} asChild>
+          <section
+            hidden={settingsTab === "generate"}
+            aria-label={t("route.routeForm.details")}
+            {...panels.touchPanel("routeSettings")}
+            className="group/panel absolute top-[calc(0.75rem+var(--map-ctrl-button-size)+0.5rem)] left-[calc(var(--app-sidebar-width)+0.75rem)] z-20 flex max-h-[calc(100%-2.25rem-var(--map-ctrl-button-size))] w-[var(--app-sidebar-width)] flex-col gap-2 overflow-y-auto rounded-md border border-border bg-surface p-4 shadow-float"
+          >
+            <DetailsHeader onSettingsTabChange={onSettingsTabChange} />
+            {detailsBody}
+          </section>
+        </Tabs>
       )}
-    </aside>
+    </>
+  );
+}
+
+/**
+ * 左の列の区分（「ルート設定」「ルートの候補」）。地図で効いている区分は、包む要素の印（`group/panel` と `data-active`）で上の線と題を
+ * 強調色にし、題の読み上げに添える（地図を押した意味が見て分かる）。
+ */
+function DesktopSection({
+  panels,
+  panel,
+  title,
+  trailing,
+  children,
+}: {
+  panels: RoutePanelsProps["panels"];
+  panel: Panel;
+  title: string;
+  trailing?: ReactNode;
+  children: ReactNode;
+}) {
+  const t = useTranslations("common");
+  return (
+    <section
+      {...panels.touchPanel(panel)}
+      aria-label={title}
+      className="group/panel flex flex-col gap-2 border-t border-border pt-2 data-[active=true]:border-t-2 data-[active=true]:border-accent"
+    >
+      <SplitRow
+        start={
+          <h2
+            className={cn(textVariants({ variant: "heading" }), "m-0 group-data-[active=true]/panel:text-accent-text")}
+            aria-description={panels.activePanel === panel ? t("operatingOnMap") : undefined}
+          >
+            {title}
+          </h2>
+        }
+        end={trailing}
+      />
+      {children}
+    </section>
   );
 }
 
@@ -149,7 +210,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
  * 走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
-  const { panels, isMobile, route, settingsTab, onSettingsTabChange, settingsBody } = props;
+  const { panels, isMobile, route, settingsTab, onSettingsTabChange, conditionsBody, detailsBody } = props;
   const t = useTranslations();
   if (!isMobile || !panels.panelsShown) return null;
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
@@ -163,31 +224,29 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
         }
       />
     );
-    // 条件の顔（基本のタブ）は、候補へ戻る口を見出しに置く（無ければ見出しを持たない）。ほかのタブ（詳しい条件の顔）は「詳しい条件」から
-    // 開き、見出しの左の戻る口で条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。
+    // 条件の顔は、候補へ戻る口を見出しに置く（無ければ見出しを持たない）。詳しい条件の顔は「詳しい条件」から開き、見出しの左の戻る口で
+    // 条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。条件は詳しい条件の間も隠すだけで残す（探しかけの
+    // 地点の下書きを失わない）。詳しい条件の中身も、条件の顔の間はタブが隠す。
     const details = settingsTab !== "generate";
-    const header = details ? (
-      <SplitRow
-        start={
-          <span className="flex items-center gap-2">
-            <BackButton
-              usage={t("route.settingsTabs.backToGenerateUsage")}
-              onClick={() => onSettingsTabChange("generate")}
-            >
-              {t("route.settingsTabs.backToGenerate")}
-            </BackButton>
-            <SettingsTabsList detailsOnly />
-          </span>
-        }
-        end={<RouteCountPicker routeCount={props.routeCount} />}
-      />
-    ) : (
-      backToOutcome || null
-    );
     return (
       <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
-        <BottomSheet {...sheetProps} title={t("route.settingsTabs.label")} header={header}>
-          {settingsBody}
+        <BottomSheet
+          {...sheetProps}
+          title={t("route.settingsTabs.label")}
+          header={
+            details ? (
+              <DetailsHeader
+                onSettingsTabChange={onSettingsTabChange}
+                end={<RouteCountPicker routeCount={props.conditions} />}
+              />
+            ) : (
+              backToOutcome || null
+            )
+          }
+        >
+          <div hidden={details}>{conditionsBody}</div>
+          {detailsBody}
+          <MobileGenerateBar conditions={props.conditions} generation={route.generation} lead={props.generateLead} />
         </BottomSheet>
       </Tabs>
     );

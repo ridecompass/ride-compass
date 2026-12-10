@@ -26,7 +26,7 @@ import type { Opener, Spot } from "./pageHelpers";
 // 画面表示の拡大にしたときの幅）。高さは縮めない——縮めると画面の外へ出た部品を押せず、辿れる状態が減る。
 export const WIDTHS = {
   mobile: { ...MOBILE_VIEWPORT, width: 320 },
-  desktop: { width: 641, height: 800 },
+  desktop: { width: 840, height: 800 },
 } as const;
 export type WidthName = keyof typeof WIDTHS;
 

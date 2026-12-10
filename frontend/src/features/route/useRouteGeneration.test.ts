@@ -1,10 +1,10 @@
 /**
- * ルート生成（`useRouteGeneration.ts`）——押した「生成」を検証して、いまの条件からbackendへ要求を送り、実行中の進み方・
- * 入力の誤り・表示中の候補を作った条件といまの条件のずれを返し、案内と生成の結果を消せる。
+ * ルート生成（`useRouteGeneration.ts`）——押した「生成」で、いまの条件からbackendへ要求を送り、実行中の進み方・
+ * 表示中の候補を作った条件といまの条件のずれを返し、案内と生成の結果を消せる。
  *
  * ここで見ないもの:
  * - 結果の並べ方と知らせ方・候補0件の理由・失敗の文言・目的地の補正 → `useRouteGeneration.result.test.ts`
- * - 検証の文言の中身と、目的地が無いときの検証 → `RouteForm/useRouteFormSubmit.test.ts`
+ * - 目的地が無い間は「ルート生成」を押せないこと → `app/page.mobile.test.tsx`
  * - 条件の値の持ち方（保存・地点の置き方・倍率の送り方） → `useGenerationConditions.test.ts`
  * - 入力から要求の形を組む細部（どの項目を比べないか・選んでいない出発時刻・キーの並びに依らない比較） →
  *   `generationRequest.test.ts`
@@ -94,21 +94,6 @@ describe("送る要求", () => {
     await submit(rendered);
 
     expect(backend.sentRequest()).toHaveProperty("distance_km");
-  });
-});
-
-describe("入力の誤り", () => {
-  it("入力の誤りは、直前の生成の失敗の文言より先に出す", async () => {
-    const rendered = renderGeneration();
-    backend.jobs.fail("リクエストに失敗しました");
-    await submit(rendered);
-
-    act(() => rendered.result.current.conditions.switchShape(false));
-    await submit(rendered);
-
-    expect(rendered.result.current.generation.outcome?.message).toBe(
-      translate("route.formSubmit.noDestination", { loop: translate("route.shape.loop") }),
-    );
   });
 });
 

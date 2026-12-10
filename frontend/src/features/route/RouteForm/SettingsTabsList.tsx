@@ -9,13 +9,10 @@ import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { SettingsTab } from "./RouteForm";
 
-/** 「ルート設定」のタブ（中身は `RouteForm` が描く）。`axisNames` は費用の軸の名前の並び（`costAxisNamesNote`）。 */
-const settingsTabs = (axisNames: string): readonly { value: SettingsTab; label: string; usage: string }[] => [
-  {
-    value: "generate",
-    label: translate("route.settingsTabs.generate"),
-    usage: translate("route.settingsTabs.generateUsage"),
-  },
+/** 「詳しい条件」のタブ（中身は `RouteDetailsForm.tsx` が描く）。`axisNames` は費用の軸の名前の並び（`costAxisNamesNote`）。 */
+const settingsTabs = (
+  axisNames: string,
+): readonly { value: Exclude<SettingsTab, "generate">; label: string; usage: string }[] => [
   {
     value: "weights",
     label: translate("route.settingsTabs.weights"),
@@ -31,17 +28,12 @@ const settingsTabs = (axisNames: string): readonly { value: SettingsTab; label: 
   { value: "saved", label: translate("route.settingsTabs.saved"), usage: translate("route.settingsTabs.savedUsage") },
 ];
 
-/**
- * 「ルート設定」のタブ列。候補数・生成と同じ1行に置く（本文の縦を空ける）。`detailsOnly` は「基本」を除く（スマホの詳しい条件の顔は、
- * 「基本」へはタブでなく戻る口で戻る）。
- */
-export default function SettingsTabsList({ detailsOnly = false }: { detailsOnly?: boolean }) {
+/** 「詳しい条件」のタブ列。条件の顔へはタブでなく戻る口で戻る。 */
+export default function SettingsTabsList() {
   const t = useTranslations();
-  const tabs = settingsTabs(costAxisNamesNote(useCostAxisCatalog())).filter(
-    ({ value }) => !detailsOnly || value !== "generate",
-  );
+  const tabs = settingsTabs(costAxisNamesNote(useCostAxisCatalog()));
   return (
-    <TabsList variant="segmented" aria-label={t("route.settingsTabs.label")}>
+    <TabsList variant="segmented" aria-label={t("route.routeForm.details")}>
       {tabs.map(({ value, label, usage }) => (
         <TabsTrigger key={value} value={value} usage={usage}>
           {label}

@@ -153,7 +153,7 @@ export function SaveConditionsButton({
   );
 }
 
-// 「保存済み」タブの、保存したコースの一覧。行の名前を押すと窓で中身を見せ、「適用」で「基本」タブの値と地図のピンが入れ替わる
+// 「保存済み」タブの、保存したコースの一覧。行の名前を押すと窓で中身を見せ、「適用」で条件の値と地図のピンが入れ替わる
 // （負荷と道路は変えない）。生成はいつもの「ルート生成」で行う（入れ替えたあとに値を確かめたり少し変えたりできる）。行の右の
 // 「削除」は、名前を付けて作ったものなので確かめてから消す（docs/modules/frontend/frontend-design-system.md「5. 意図的に作らない・統合しないもの」）。
 export default function SavedConditionsPanel({ saved, onRecall, onRemove }: SavedConditionsPanelProps) {
@@ -167,7 +167,7 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
   const [recalled, setRecalled] = useState<SavedCondition | null>(null);
   const [removing, setRemoving] = useState<SavedCondition | null>(null);
   // 文が名指す札の名前。
-  const tabNames = { weights: tTabs("weights"), road: MAP_OVERLAY_GROUP_LABELS.road, basic: tTabs("generate") };
+  const tabNames = { weights: tTabs("weights"), road: MAP_OVERLAY_GROUP_LABELS.road };
 
   return (
     <div className="flex flex-col gap-3">
