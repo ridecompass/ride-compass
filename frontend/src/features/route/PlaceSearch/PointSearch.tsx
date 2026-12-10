@@ -1,12 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
 import { DialogRoot, ScreenDialogContent } from "@/components/ui/Dialog/Dialog";
 import { LocateIcon } from "@/components/ui/icons/icons";
 import {
+  OverviewMapIcon,
   PlaceHistoryIcon,
   SavedPlaceIcon,
   SavePlaceIcon,
@@ -16,6 +17,7 @@ import {
 import { PopoverArrow, PopoverContent } from "@/components/ui/Popover/Popover";
 import { textVariants } from "@/components/ui/Text/Text";
 import ErrorText from "@/features/route/ErrorText/ErrorText";
+import CandidatesMap from "@/features/route/PlaceSearch/CandidatesMap";
 import KnownPlaces, { PlaceRow } from "@/features/route/PlaceSearch/KnownPlaces";
 import { PREDICTION_MIN_LENGTH, type usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import { placeOnMapUsage } from "@/features/route/pointNames";
@@ -23,8 +25,12 @@ import { historyMatching, savedPlaceAt, savedPlacesMatching } from "@/features/r
 import { usePlaceHistory } from "@/features/route/usePlaceHistory";
 import type { SavedPlacesState } from "@/features/route/useSavedPlaces";
 import { useCloseOnBack } from "@/hooks/useCloseOnBack";
+import { translate } from "@/i18n/config";
+import { cardinalLabel } from "@/lib/cardinalLabel";
 import { cn } from "@/lib/cn";
-import type { PlaceCandidate } from "@/types/route";
+import { formatAlongDistance, haversineKm } from "@/lib/geoDistance";
+import { bearingDeg } from "@/lib/localPlane";
+import type { Coordinates, PlaceCandidate } from "@/types/route";
 
 import { fieldBoxClass, fieldInputClass } from "@/components/ui/Input/Input";
 
@@ -45,6 +51,8 @@ interface PointSearchProps {
   isMobile: boolean;
   /** 地図をタップすると、この地点を置けるか（置けない間は「地図で指定」を出さない）。 */
   placing: boolean;
+  /** 最後に取れた現在地（取れていなければ null）。住所・施設の候補に、ここからの距離と方角を添え、地図に印を出す。 */
+  here: Coordinates | null;
   /** いま置いている地点（置いていなければ null で、保存のチップを出さない）。 */
   placed: PlaceCandidate | null;
   /** 候補・保存した地点・履歴から選んだ地点を、この地点として置く。 */
@@ -74,6 +82,7 @@ export default function PointSearch({
   savedPlaces,
   isMobile,
   placing,
+  here,
   placed,
   onChoose,
   onHere,
@@ -193,6 +202,7 @@ export default function PointSearch({
           <Candidates
             lookup={lookup}
             savedPlaces={savedPlaces}
+            here={here}
             onChoose={chooseFound}
             chooseResult={chooseResult}
             listClassName={SCREEN_LIST}
@@ -289,7 +299,13 @@ export default function PointSearch({
       )}
       {!savedOnly && historyList()}
       {typed && (
-        <Candidates lookup={lookup} savedPlaces={savedPlaces} onChoose={chooseFound} chooseResult={chooseResult} />
+        <Candidates
+          lookup={lookup}
+          savedPlaces={savedPlaces}
+          here={here}
+          onChoose={chooseFound}
+          chooseResult={chooseResult}
+        />
       )}
     </PopoverContent>
   );
@@ -358,22 +374,37 @@ function SearchScreen({
   );
 }
 
-/** 打った文字で引いた住所・施設の候補（名前と地区を1行に）。行を押すと置き、右の☆でその地点を保存する（保存した地点なら保存をやめる）。 */
+/** 現在地`here`から地点`place`への直線の距離と方角（「北東 3.2km」）。 */
+function fromHereText(here: Coordinates, place: Coordinates): string {
+  const bearing = bearingDeg([here.longitude, here.latitude], [place.longitude, place.latitude]);
+  return translate("route.search.fromHere", {
+    direction: cardinalLabel(bearing),
+    distance: formatAlongDistance(haversineKm(here, place) * 1000),
+  });
+}
+
+/**
+ * 打った文字で引いた住所・施設の候補（名前と、辺りと現在地からの距離と方角）。行を押すと置き、右の☆でその地点を保存する（保存した地点なら
+ * 保存をやめる）。一覧の上の「地図を表示」で、一覧の上に候補を番号のピンで並べた地図を出し、行にも同じ番号を付ける（「リストを表示」で戻す）。
+ */
 function Candidates({
   lookup,
   savedPlaces,
+  here,
   onChoose,
   chooseResult,
   listClassName,
 }: {
   lookup: ReturnType<typeof usePlaceLookup>;
   savedPlaces: SavedPlacesState;
+  here: Coordinates | null;
   onChoose: (candidate: PlaceCandidate) => void;
   chooseResult: string;
   /** 一覧に足す並べ方。 */
   listClassName?: string;
 }) {
   const t = useTranslations("route.search");
+  const [onMap, setOnMap] = useState(false);
   const { search } = lookup;
   if (lookup.query === "" || (search.isFetching && !search.isPlaceholderData && search.data === undefined)) {
     return (
@@ -392,26 +423,41 @@ function Candidates({
     );
   }
   return (
-    <ul aria-label={t("candidates")} className={cn("flex flex-col gap-0.5", listClassName)}>
-      {candidates.map((candidate) => {
-        const saved = savedPlaceAt(savedPlaces.places, candidate);
-        return (
-          <PlaceRow
-            key={`${candidate.name}:${candidate.latitude}:${candidate.longitude}`}
-            place={candidate}
-            icon={SelectedSpotIcon}
-            usage={t("candidateUsage", { result: chooseResult })}
-            onChoose={onChoose}
-            action={{
-              name: saved !== null ? t("unsave", { name: saved.name }) : t("save", { name: candidate.name }),
-              usage: t("saveCandidateUsage"),
-              icon: saved !== null ? <SavedPlaceIcon /> : <SavePlaceIcon />,
-              pressed: saved !== null,
-              onClick: () => (saved !== null ? savedPlaces.remove(saved) : savedPlaces.save(candidate)),
-            }}
-          />
-        );
-      })}
-    </ul>
+    <div className="flex flex-col gap-1">
+      <Button
+        variant="text"
+        size="sm"
+        className="self-end"
+        onClick={() => setOnMap(!onMap)}
+        usage={t("showMapUsage", { result: chooseResult })}
+      >
+        <OverviewMapIcon />
+        {t(onMap ? "showList" : "showMap")}
+      </Button>
+      {onMap && <CandidatesMap candidates={candidates} here={here} onChoose={onChoose} />}
+      <ul aria-label={t("candidates")} className={cn("flex flex-col gap-0.5", listClassName)}>
+        {candidates.map((candidate, index) => {
+          const saved = savedPlaceAt(savedPlaces.places, candidate);
+          return (
+            <PlaceRow
+              key={`${candidate.name}:${candidate.latitude}:${candidate.longitude}`}
+              place={candidate}
+              icon={SelectedSpotIcon}
+              number={onMap ? index + 1 : undefined}
+              fromHere={here === null ? null : fromHereText(here, candidate)}
+              usage={t("candidateUsage", { result: chooseResult })}
+              onChoose={onChoose}
+              action={{
+                name: saved !== null ? t("unsave", { name: saved.name }) : t("save", { name: candidate.name }),
+                usage: t("saveCandidateUsage"),
+                icon: saved !== null ? <SavedPlaceIcon /> : <SavePlaceIcon />,
+                pressed: saved !== null,
+                onClick: () => (saved !== null ? savedPlaces.remove(saved) : savedPlaces.save(candidate)),
+              }}
+            />
+          );
+        })}
+      </ul>
+    </div>
   );
 }

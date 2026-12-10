@@ -378,6 +378,7 @@ export default function PointList({
           placing={placing}
           placed={selectedPlaced}
           onChoose={(candidate) => onPlace(selected, candidate)}
+          here={here}
           onHere={
             selected.role === "origin"
               ? originAtHere

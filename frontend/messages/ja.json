@@ -454,6 +454,13 @@
       "noCandidates": "該当する住所・施設がありません。",
       "candidates": "検索結果",
       "candidateUsage": "この候補を選ぶと{result}。",
+      "fromHere": "{direction} {distance}",
+      "areaFromHere": "{area}・{fromHere}",
+      "showMap": "地図を表示",
+      "showList": "リストを表示",
+      "showMapUsage": "検索結果を地図に番号のピンで並べて表示します（現在地も表示します）。ピンを選ぶと{result}。もう一度押すとリストだけに戻ります。",
+      "candidatesMap": "検索結果の地図",
+      "pin": "{number} {name}",
       "saveCandidateUsage": "この地点をこの端末に保存します。保存した地点は、地点の検索を開くと出ます。"
     },
     "routeForm": {
