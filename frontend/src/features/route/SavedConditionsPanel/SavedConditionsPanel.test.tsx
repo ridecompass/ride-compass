@@ -1,13 +1,13 @@
 /**
- * `SavedConditionsPanel.tsx`——「保存」タブの「いまの設定を保存」と、「設定」の保存した設定の一覧。
- * - 「いまの設定を保存」——押すと窓で保存する条件・難所・道路と出発地の扱いを並べ、
+ * `SavedConditionsPanel.tsx`——「保存済み」タブの「現在の設定を保存」と、「設定」の保存した設定の一覧。
+ * - 「現在の設定を保存」——押すと窓で保存する条件・負荷・道路と出発地の扱いを並べ、
  *   名前の欄に仮の名前を入れて出し、そのまま・書き換えて保存でき、保存すると窓を閉じる。出発地は固定するかを選べ、選ぶまでは
  *   地図で置いたかで決まる。同じ名前があれば上書きと分かるように出す。
  * - 保存した設定の一覧——名前だけで並べる。
- *   「呼び出す」は窓で中身を見せて「反映する」を押したときだけ呼び出し、「消す」は確認の窓で「消す」を押したときだけ消す。
+ *   「適用」は窓で中身を見せて「適用」を押したときだけ呼び出し、「削除」は確認の窓で「削除」を押したときだけ消す。
  *
  * ここで見ないもの:
- * - 説明の文の作り方（難所・道路の名前） → `savedConditions.test.ts`
+ * - 説明の文の作り方（負荷・道路の名前） → `savedConditions.test.ts`
  * - 保存・呼び出し・削除で条件と一覧がどう変わるか → `useSavedConditions.test.ts`
  * - (i)の奥の文（書いた文をそのまま出す）
  * - 無ければ無いと出して保存の仕方を(i)に置くこと（一覧の部品 `SavedList/SavedList.tsx` が持つ） → `SavedPlacesPanel/SavedPlacesPanel.test.tsx`
@@ -93,7 +93,7 @@ function renderPanel(saved: SavedCondition[] = []) {
   return handlers;
 }
 
-/** 「いまの設定を保存」の窓を開いて、窓を返す。 */
+/** 「現在の設定を保存」の窓を開いて、窓を返す。 */
 async function openSaveDialog() {
   await userEvent.click(screen.getByRole("button", { name: SAVE }));
   return screen.getByRole("dialog", { name: SAVE });
@@ -190,7 +190,7 @@ describe("保存した設定", () => {
     expect(await within(dialog).findByText(descriptionOf(TRIP).costPreference)).toBeInTheDocument();
   });
 
-  it("窓の「反映する」を押したときだけ呼び出し、反映したことを出す", async () => {
+  it("窓の「適用」を押したときだけ呼び出し、反映したことを出す", async () => {
     const { onRecall } = renderPanel([LOOP, TRIP]);
     const dialog = () => screen.getByRole("dialog", recallDialog("週末"));
 
@@ -207,7 +207,7 @@ describe("保存した設定", () => {
     expect(screen.getByRole("status")).toHaveTextContent("週末");
   });
 
-  it("「消す」で、確認の窓の「消す」を押したときだけその行の名前を消す", async () => {
+  it("「削除」で、確認の窓の「削除」を押したときだけその行の名前を消す", async () => {
     const { onRemove, onRecall } = renderPanel([LOOP, TRIP]);
     const confirmDialog = () =>
       screen.getByRole("dialog", { name: translate("route.savedList.removeTitle", { name: "週末" }) });

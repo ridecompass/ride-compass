@@ -27,7 +27,7 @@ interface RouteProfilePickerProps {
   onPick: (settings: ProfileSettings) => void;
 }
 
-/** 「難所」「道路」タブの頭の、運営が配るひな形と「標準」の札。選ぶと負担と道の段をまとめて入れ替え、いまの設定と一致する札を
+/** 「負荷」「道路」タブの頭の、運営が配るひな形と「標準」の札。選ぶと負担と道の段をまとめて入れ替え、いまの設定と一致する札を
  * 押した状態に見せる（タブで1つ変えると、どれも押していない状態になる）。配るひな形が無ければ出さない。 */
 export default function RouteProfilePicker({ current, onPick }: RouteProfilePickerProps) {
   const t = useTranslations();

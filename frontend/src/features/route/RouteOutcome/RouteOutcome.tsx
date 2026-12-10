@@ -55,12 +55,12 @@ interface RouteOutcomeProps {
   closed?: boolean;
   /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
-  /** 選んだ候補の詳細（道のりのグラフ・注意・元との違い）を開く（スマホ）。あれば詳細をここに出さず入口（「区間ごとの難所 ›」）を置き、
+  /** 選んだ候補の詳細（道のりのグラフ・注意・元との違い）を開く（スマホ）。あれば詳細をここに出さず入口（「区間ごとの負荷 ›」）を置き、
    * 無ければ（PC）詳細をカードの下に続けて出す。 */
   onOpenDetail?: () => void;
 }
 
-/** ほかの候補より難所の負担がはっきり小さい候補（1件だけのとき）。候補が1件なら比べる相手が無いので null。 */
+/** ほかの候補より負荷がはっきり小さい候補（1件だけのとき）。候補が1件なら比べる相手が無いので null。 */
 function leastBurdenId(routes: readonly RouteCandidate[]): string | null {
   if (routes.length < 2) return null;
   const least = Math.min(...routes.map((route) => route.penalty.total_seconds));
@@ -68,7 +68,7 @@ function leastBurdenId(routes: readonly RouteCandidate[]): string | null {
   return at.length === 1 ? at[0].id : null;
 }
 
-/** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの難所（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
+/** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの負荷（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
  * 示す。値が無ければ値なしの色。段の表は候補ごとに作り直さず、1度作って候補ごとに引く。 */
 function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: RouteCandidate) => string {
   const bands = catalog.lenses === null ? null : valueBands(costLensPaint(catalog.lenses.totalLens, ground));
@@ -79,7 +79,7 @@ function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: Rou
 }
 
 /**
- * 「ルート結果」の中身（デスクトップの区分・モバイルの板の両方）: 生成前・生成中の案内、候補の一覧（横に並ぶカード）と
+ * 「ルートの候補」の中身（デスクトップの区分・モバイルの板の両方）: 生成前・生成中の案内、候補の一覧（横に並ぶカード）と
  * 選んだ候補の中身・地図で押した区間の詳細、編集中は区間の乗り換えの編集面。候補1本への操作は見出しの行が持つ
  * （`features/route/RouteCandidateActions/RouteCandidateActions.tsx`）。
  */
@@ -96,7 +96,7 @@ export default function RouteOutcome({
   const t = useTranslations("route");
   const costCatalog = useCostAxisCatalog();
   const { routes, selectedRouteId, reusedRouteId } = results;
-  // 選んだカードを一覧の見える範囲へ送る（地図や「元を見る」で選び直したとき・乗り換えで作った経路と同じ道だったので
+  // 選んだカードを一覧の見える範囲へ送る（地図や「元のルートを表示」で選び直したとき・乗り換えで作った経路と同じ道だったので
   // 選んだとき）。送るのは一覧の横だけで、板やパネルを縦に動かさない（下の中身を読んでいる最中に上へ飛ばない）。
   const listRef = useRef<HTMLUListElement>(null);
   const selectedCardRef = useRef<HTMLButtonElement>(null);
@@ -153,7 +153,7 @@ export default function RouteOutcome({
     );
   }
 
-  // 候補のカードの1段で、カードを押すと候補を選ぶ。カードは所要時間・距離・難所の負担を持ち、開かずに見比べられる。カードの下に
+  // 候補のカードの1段で、カードを押すと候補を選ぶ。カードは所要時間・距離・負荷を持ち、開かずに見比べられる。カードの下に
   // 詳細の入口（スマホ）と「走行開始」を置き、PC は詳細を続けて出す。
   const leastBurden = leastBurdenId(routes);
   const penaltyColor = penaltyColorOf(costCatalog, mapTheme);

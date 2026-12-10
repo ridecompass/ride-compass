@@ -1,6 +1,6 @@
 /**
  * `app/ride-log/page.tsx`——走行ログのページ。ログインした人に自分の走りの一覧（日付・距離・かかった時間）を出し、1件を押すと走った線を
- * 地図に出し、1件ずつ消せること。ログアウトと記録をやめる（同意をやめる）操作を持ち、ログインしていなければ Google でログインしてもらうこと。
+ * 地図に出し、1件ずつ消せること。ログアウトと同意の取り消し（同意をやめる）操作を持ち、ログインしていなければ Google でログインしてもらうこと。
  *
  * 差し替えたもの: backend の応答（網の層）、地図の描画（`maplibre-gl`）、Google のログインのスクリプト（`window.google`）。
  */
@@ -58,7 +58,7 @@ function renderPage() {
 }
 
 const rideButtons = () =>
-  within(screen.getByRole("list", { name: "走りの一覧" }))
+  within(screen.getByRole("list", { name: "走行ログの一覧" }))
     .getAllByRole("button")
     .map((button) => button.textContent);
 
@@ -97,18 +97,18 @@ describe("走行ログ", () => {
       ],
     ]);
 
-    await user.click(screen.getByRole("button", { name: "この走りを消す" }));
-    await user.click(screen.getByRole("button", { name: "やめる" }));
+    await user.click(screen.getByRole("button", { name: "この走行ログを削除" }));
+    await user.click(screen.getByRole("button", { name: "キャンセル" }));
     expect(deleted).toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: "この走りを消す" }));
-    await user.click(screen.getByRole("button", { name: "消す" }));
+    await user.click(screen.getByRole("button", { name: "この走行ログを削除" }));
+    await user.click(screen.getByRole("button", { name: "削除" }));
 
     await waitFor(() => expect(rideButtons()).toEqual(["2026/11/18 17:05820m15分"]));
     expect(deleted.map(({ path }) => path)).toEqual(["/api/me/rides/ride-morning"]);
     expect(screen.queryByRole("region", { name: translate("map.rideTrack") })).not.toBeInTheDocument();
   });
 
-  it("「記録をやめる」で同意をやめ、走りの一覧は残したまま、記録をやめていることを出す", async () => {
+  it("「同意の取り消し」で同意をやめ、走りの一覧は残したまま、記録をやめていることを出す", async () => {
     let status = accountStatus();
     onBackend("GET", "/api/me", () => Response.json(status));
     serveRides([MORNING]);
@@ -118,7 +118,7 @@ describe("走行ログ", () => {
     });
     const user = renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "記録をやめる" }));
+    await user.click(await screen.findByRole("button", { name: "同意の取り消し" }));
     expect(withdrawn).toHaveLength(1);
     expect(rideButtons()).toHaveLength(1);
   });

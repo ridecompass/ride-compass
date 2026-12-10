@@ -118,9 +118,9 @@ export const ChooseItemsIcon = fromLucide(ListChecks);
 /** 項目を選ぶ間の、一覧に並べる項目（`UnlistedIcon`と対で、並べるかを形で見分ける）。 */
 export const ListedIcon = fromLucide(Eye);
 export const UnlistedIcon = fromLucide(EyeOff);
-/** 難所で道を塗る（「難所を色で見る」の入口）。 */
+/** 負荷で道を塗る（「負荷の色分け」の入口）。 */
 export const BurdenPaintIcon = fromLucide(Paintbrush);
-/** 難所（所要時間に足す代償）の量。 */
+/** 負荷（所要時間に足す代償）の量。 */
 export const BurdenIcon = fromLucide(TrafficCone);
 export const ShieldIcon = fromLucide(Shield);
 export const TargetIcon = fromLucide(Target);
@@ -164,7 +164,7 @@ export const NotFetchedIcon = fromLucide(CloudOff);
 export const BackToNowIcon = fromLucide(History);
 /** 地点を住所・施設で探す。 */
 export const SearchPlaceIcon = fromLucide(Search);
-/** 距離の目標を決めるか（条件タブの「距離を決める」）。 */
+/** 距離の目標を決めるか（条件タブの「距離を指定」）。 */
 export const RulerIcon = fromLucide(RulerDimensionLine);
 /** 選んだ区間へ地図を寄せる。 */
 export const ShowSectionOnMapIcon = fromLucide(ZoomIn);

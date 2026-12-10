@@ -1,10 +1,10 @@
 /**
- * `RoadInspectorPopup.tsx`——開いたら道の難所を取りに行き、地図が塗る向きの区間の合計・難所のある軸ごとの秒と、切り替えで元の事実を出すこと。
+ * `RoadInspectorPopup.tsx`——開いたら道の負荷を取りに行き、地図が塗る向きの区間の合計・負荷のある軸ごとの秒と、切り替えで元の事実を出すこと。
  *
  * ここで見ないもの:
- * - 難所を利用者のいまの値で取りに行くこと → 受けた値をそのまま取得の口へ渡す1行の委譲（testing.md「そのテストは
+ * - 負荷を利用者のいまの値で取りに行くこと → 受けた値をそのまま取得の口へ渡す1行の委譲（testing.md「そのテストは
  *   要るか」の1問目）。値を要求の項目へ載せることは`features/map/regionApi.test.ts`が見る
- * - 利用者の値・走行の条件が変わったときに難所を取り直すか → `RoadInspectorPopup.refetch.test.tsx`
+ * - 利用者の値・走行の条件が変わったときに負荷を取り直すか → `RoadInspectorPopup.refetch.test.tsx`
  */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -53,7 +53,7 @@ describe("RoadInspectorPopup", () => {
     expect(screen.getByRole("group", { name: translate("map.roadInspector.header") }).textContent).toBe(header);
   });
 
-  it("開いたら難所を取りに行き、地図が塗る向きの区間の合計と難所のある軸ごとの秒を出し、「換算前」に切り替えると軸ごとの元の事実を出す", async () => {
+  it("開いたら負荷を取りに行き、地図が塗る向きの区間の合計と負荷のある軸ごとの秒を出し、「換算前」に切り替えると軸ごとの元の事実を出す", async () => {
     const user = userEvent.setup();
     const direction = (climb: number) =>
       lensDirection(7, {
@@ -79,15 +79,15 @@ describe("RoadInspectorPopup", () => {
       ),
     );
     renderPopup();
-    // 軸は絵で出し、名前は読み上げに残す。難所の無い軸は出さない。軸の名前は一覧の応答から引くので、難所と別に届くのを待つ。
+    // 軸は絵で出し、名前は読み上げに残す。負荷の無い軸は出さない。軸の名前は一覧の応答から引くので、負荷と別に届くのを待つ。
     await waitFor(() =>
-      expect(screen.getByRole("group", { name: "難所の内訳" })).toHaveTextContent(
-        /^難所 \+7秒登坂\+4秒路面の抵抗\+2秒向かい風\+1秒$/,
+      expect(screen.getByRole("group", { name: "負荷の内訳" })).toHaveTextContent(
+        /^負荷 \+7秒登坂\+4秒路面の抵抗\+2秒向かい風\+1秒$/,
       ),
     );
     expect(screen.getByText(translate("map.roadInspector.against"))).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: translate("map.roadInspector.factsView") }));
-    expect(await screen.findByRole("group", { name: "難所の内訳" })).toHaveTextContent(/^登坂登り 0m路面の抵抗砂利$/);
+    expect(await screen.findByRole("group", { name: "負荷の内訳" })).toHaveTextContent(/^登坂登り 0m路面の抵抗砂利$/);
   });
 
   it("属性は畳み、日本語の値だけを項目ごとに1度出し、英語の生の値と登録外のタグは「その他のタグ」にさらに畳む", async () => {
@@ -97,12 +97,12 @@ describe("RoadInspectorPopup", () => {
 
     const attributes = screen.getByText(translate("map.roadInspector.attributes")).closest("details")!;
     expect(screen.getByText(SURFACE.name)).not.toBeVisible();
-    // 畳みを開くと、難所を取る前からタイルの事実が読める。
+    // 畳みを開くと、負荷を取る前からタイルの事実が読める。
     await user.click(screen.getByText(translate("map.roadInspector.attributes")));
     expect(screen.getByText(SURFACE.name)).toBeVisible();
 
     const others = (await screen.findByText(translate("map.roadInspector.otherTags"))).closest("details")!;
-    // 道路種別は難所と一緒に届き、対訳で出す。タイルとタグの両方が持つ路面は1度だけ。
+    // 道路種別は負荷と一緒に届き、対訳で出す。タイルとタグの両方が持つ路面は1度だけ。
     const facts = attributes.querySelector(":scope > dl")!;
     const labels = Array.from(facts.querySelectorAll("dt")).map((dt) => dt.textContent);
     expect(labels).toContain("道路種別");
@@ -113,7 +113,7 @@ describe("RoadInspectorPopup", () => {
   });
 });
 
-describe("難所を取れなかったとき", () => {
+describe("負荷を取れなかったとき", () => {
   it("取れなかったと出し、再試行で取り直す（開いたままで止まらない）", async () => {
     const user = userEvent.setup();
     serveCostAxisCatalog();
@@ -125,12 +125,12 @@ describe("難所を取れなかったとき", () => {
 
     await user.click(await screen.findByRole("button", { name: translate("common.retry") }));
 
-    expect(await screen.findByRole("group", { name: "難所の内訳" })).toHaveTextContent("+12秒");
+    expect(await screen.findByRole("group", { name: "負荷の内訳" })).toHaveTextContent("+12秒");
   });
 });
 
 describe("風の予報を読めないとき", () => {
-  it("出発時刻の風の予報が無ければ、今の風で求めずに風を読まないで取り、風に依らない難所だけを合計なしで出す", async () => {
+  it("出発時刻の風の予報が無ければ、今の風で求めずに風を読まないで取り、風に依らない負荷だけを合計なしで出す", async () => {
     const calm = lensDirection(null, { axes: [{ axis_id: "ascent", seconds: 4 }] });
     const sent = serveInspector(inspectorResult({ along: calm, against: calm }));
     render(
@@ -141,7 +141,7 @@ describe("風の予報を読めないとき", () => {
         conditions={{ ...RIDE.conditions, lensFrame: null }}
       />,
     );
-    await waitFor(() => expect(screen.getByRole("group", { name: "難所の内訳" })).toHaveTextContent(/^登坂\+4秒$/));
+    await waitFor(() => expect(screen.getByRole("group", { name: "負荷の内訳" })).toHaveTextContent(/^登坂\+4秒$/));
     expect(sent.map(({ body }) => body)).toEqual([expect.objectContaining({ wind: false })]);
   });
 });

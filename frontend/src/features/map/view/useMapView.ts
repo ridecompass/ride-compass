@@ -68,7 +68,7 @@ interface MapViewInputs {
   costPreference: CostPreference;
   /** 道路タブの今の段（選んだ段だけ。選んでいない行は既定の段）。道路タブを地図で見ている間、地図の道に塗る。 */
   roadAvoidance: RoadAvoidanceOverride;
-  /** 道路タブが画面に見えているか（`app/usePagePanels.ts`の`routeSettingsShown`とタブ）。見えていて「地図で見る」がONの間だけ、段を
+  /** 道路タブが画面に見えているか（`app/usePagePanels.ts`の`routeSettingsShown`とタブ）。見えていて「地図に表示」がONの間だけ、段を
    * 地図の道に塗る。 */
   roadTabShown: boolean;
 }
@@ -157,7 +157,7 @@ export function useMapView({
   const bearingDeg = riding === null ? null : snapDeg(riding.bearingDeg, WAY_BEARING_STEP_DEG);
   const speedKmh = riding?.speedKmh ?? ride.speedKmh;
   const frames = useTimeFrames(ride.at);
-  // 引いた地図では、細い道を描かない層がある（地図に出ない道を「区分の外」・「難所でない」と読ませない）。
+  // 引いた地図では、細い道を描かない層がある（地図に出ない道を「区分の外」・「負荷でない」と読ませない）。
   const thinRoadsOmitted = (dataSource: MapLayerDataSource) =>
     viewport !== null && omitsThinRoads(dataSource, viewport.zoom, config.roadClasses.detail_classes_min_zoom);
   const { lens, totalCounted, lensTileUrl, wayConditions, lensConditions, control } = useLensControl({
@@ -172,7 +172,7 @@ export function useMapView({
     thinRoadsOmitted: thinRoadsOmitted(mapDisplay.axisLayers.dedicated.dataSource),
   });
   const [roadTabOnMap, setRoadTabOnMap] = useStoredState("ridecompass:road-tab-on-map", t("stored.roadTabOnMap"), true);
-  // 道路タブを出していて「地図で見る」がONの間だけ、段を地図の道に塗る。段の値は出し入れで作り直さない。
+  // 道路タブを出していて「地図に表示」がONの間だけ、段を地図の道に塗る。段の値は出し入れで作り直さない。
   const roadAvoidanceShown = roadTabShown && roadTabOnMap;
   const avoidanceChoice = useMemo(
     () => avoidanceChoiceOf(config.roadClasses.avoidance, roadAvoidance, mapTheme),

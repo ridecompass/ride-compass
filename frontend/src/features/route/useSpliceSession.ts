@@ -30,7 +30,7 @@ interface SpliceSession {
   /** 適用した乗り換えを積み上げる。各要素の範囲は「適用した時点の経路」に対する位置のため、
    * 途中だけを外すことはできない（戻せるのは直前の1手）。 */
   applied: StretchAlternative[];
-  /** 「差分を見る」で評価した結果。組み合わせをキーに覚え、選び直して戻ったときに投げ直さない
+  /** 「プレビュー」で評価した結果。組み合わせをキーに覚え、選び直して戻ったときに投げ直さない
    * （生成APIには回数の上限がある）。 */
   previews: Record<string, RouteCandidate>;
   /** 評価と適用は同時に走らない。失敗は押した場所（編集パネル）に出す。 */
@@ -70,7 +70,7 @@ interface SpliceMapProps {
 }
 
 export interface SpliceSessionView {
-  /** 編集の元の候補。編集していなければnull。あれば「ルート結果」の同じ場所が編集面になる。 */
+  /** 編集の元の候補。編集していなければnull。あれば「ルートの候補」の同じ場所が編集面になる。 */
   editingRoute: RouteCandidate | null;
   /** 表示中の候補から編集を始められるか（入口を出すか）。 */
   canStart: boolean;

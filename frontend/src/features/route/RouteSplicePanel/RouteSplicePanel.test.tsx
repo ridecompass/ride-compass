@@ -2,7 +2,7 @@
  * `RouteSplicePanel/RouteSplicePanel.tsx`——区間の乗り換えの結果面。見出し行の操作、元と編集後の指標、軸別の差の棒、案内。
  *
  * 見るもの: 見出し（戻る・回数）と操作（1つ戻す・全部戻す・差分・作成）の出し方・押せる条件・上がる操作、区間を
- * 持たない候補の書き方、指標（距離・所要・難所）の元・編集後・差の書き方と、編集後と差に付ける良し悪しの印、難所が動いた軸の棒（出す境界・読み上げの並び・左右・長さ）と下に書く大きい軸、状態ごとの案内、
+ * 持たない候補の書き方、指標（距離・所要・負荷）の元・編集後・差の書き方と、編集後と差に付ける良し悪しの印、負荷が動いた軸の棒（出す境界・読み上げの並び・左右・長さ）と下に書く大きい軸、状態ごとの案内、
  * 既にある候補と同じ道であることの知らせとその候補への切り替え、合成の失敗。
  *
  * ここで見ないもの: どの区間を乗り換えるか → `features/route/useSpliceSession.test.ts`、差分と作成の評価 →
@@ -35,7 +35,7 @@ const CATALOG = {
   failed: false,
 };
 
-/** 軸ごとの難所（秒）を持つ内訳。 */
+/** 軸ごとの負荷（秒）を持つ内訳。 */
 const penalty = (axisSeconds: Record<string, number>, totalSeconds: number): RouteCandidate["penalty"] => ({
   axis_seconds: axisSeconds,
   preferred_seconds: 0,
@@ -44,7 +44,7 @@ const penalty = (axisSeconds: Record<string, number>, totalSeconds: number): Rou
   total_seconds: totalSeconds,
 });
 
-// 難所は道幅10分・交通5分・勾配3分の計18分。
+// 負荷は道幅10分・交通5分・勾配3分の計18分。
 const DISPLAYED = makeRouteCandidate({
   edge_ids: ["e1", "e2", "e3"],
   distance_km: 12.3,
@@ -108,7 +108,7 @@ const CANCEL = translate("route.splice.cancel");
 const hintState = () => document.querySelector("p[data-state]")?.getAttribute("data-state");
 
 describe("RouteSplicePanel 見出しと操作", () => {
-  it("見出し「区間の乗り換え」の面を出し、戻る操作を押すと上げる", async () => {
+  it("見出し「区間の差し替え」の面を出し、戻る操作を押すと上げる", async () => {
     const { onCancel } = renderPanel();
 
     const panel = screen.getByRole("region", { name: translate("route.splice.heading") });
@@ -145,7 +145,7 @@ describe("RouteSplicePanel 見出しと操作", () => {
 });
 
 describe("RouteSplicePanel 指標", () => {
-  it("差分を見る前は元の距離・所要・難所だけを出し、矢印と編集後と差は出さない", () => {
+  it("差分を見る前は元の距離・所要・負荷だけを出し、矢印と編集後と差は出さない", () => {
     renderPanel({ appliedCount: 1 });
 
     expect(FIGURES.map((figure) => metric(figure).base.textContent)).toEqual(["12.3km", "30分", "18分"]);
@@ -196,14 +196,14 @@ describe("RouteSplicePanel 指標", () => {
 });
 
 describe("RouteSplicePanel 軸別の差", () => {
-  /** 難所の差: 道幅−2分・交通+0.05分（0.1分未満）・勾配+3分・街灯+0.1分（ちょうど0.1分。元に無い軸は0から）。 */
+  /** 負荷の差: 道幅−2分・交通+0.05分（0.1分未満）・勾配+3分・街灯+0.1分（ちょうど0.1分。元に無い軸は0から）。 */
   const MOVED = makeRouteCandidate({
     edge_ids: ["e1", "e4", "e3"],
     distance_km: 12.3,
     penalty: penalty({ width: 480, traffic: 303, slope: 360, light: 6 }, 1149),
   });
 
-  it("難所が0.1分以上動いた軸を大きい順に棒の読み上げへ並べ、大きい2つを下に書く", () => {
+  it("負荷が0.1分以上動いた軸を大きい順に棒の読み上げへ並べ、大きい2つを下に書く", () => {
     renderPanel({ appliedCount: 1, preview: MOVED });
 
     expect(
@@ -238,14 +238,14 @@ describe("RouteSplicePanel 案内", () => {
     expect(hintState()).toBe(hint);
   });
 
-  it("乗り換えて軸の差がまだ無ければ、棒を出さずに「差分を見る」を押す案内を出す", () => {
+  it("乗り換えて軸の差がまだ無ければ、棒を出さずに「プレビュー」を押す案内を出す", () => {
     renderPanel({ appliedCount: 1, hasAlternatives: false, preview: null });
 
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(hintState()).toBe("awaiting-preview");
   });
 
-  it("差分を見て難所が0.1分以上動いた軸が無ければ、棒も「差分を見る」を押す案内も出さない", () => {
+  it("差分を見て負荷が0.1分以上動いた軸が無ければ、棒も「プレビュー」を押す案内も出さない", () => {
     const unmoved = makeRouteCandidate({
       edge_ids: ["e1", "e4", "e3"],
       penalty: penalty({ width: 603, traffic: 300, slope: 180 }, 1083),

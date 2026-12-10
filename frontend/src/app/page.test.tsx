@@ -8,7 +8,7 @@
  * テストが見て、ここでは地図に何が載ったか（線のソースの地物・レイヤーの表示・印）と、地図の操作で何が起きるかだけを見る。
  * 機能の状態の移り変わり（生成の検証と要求の形・候補の並び・地点の置き方・レイヤーと凡例の状態）は各フックのテストが
  * 見る。子へ渡す受け口へフックの関数や値をそのまま渡す所（除外の入力・経由地を地図で動かす・消す・「現在地に戻す」・
- * 保存した条件を呼び出して現在地へ戻す・実行中の「ルート生成」・取り直している間の「現在地に移動」・まとめてレイヤーを消す
+ * 保存済みの設定を呼び出して現在地へ戻す・実行中の「ルート生成」・取り直している間の「現在地に移動」・まとめてレイヤーを消す
  * 操作を押せるか）は1行の委譲なので見ない。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得（`navigator.geolocation`）、地図の描画（`maplibre-gl`）。
@@ -107,10 +107,10 @@ describe("ルートを作る", () => {
     expect(await generate(user)).toMatchObject({ assumed_speed_kmh: 25, start_time: departure.toISOString() });
   });
 
-  it("保存した条件は地図で置いた出発地を持ち、呼び出すとその出発地から生成する", async () => {
+  it("保存済みの設定は地図で置いた出発地を持ち、呼び出すとその出発地から生成する", async () => {
     const PLACED: Coordinates = { latitude: 35.65, longitude: 139.75 };
     const { user } = renderHome();
-    // 保存も呼び出しも「保存」タブで行う（隠れたタブの中身も描いてあるので、ほかのタブにも保存のボタンがあれば、ボタンが2つに
+    // 保存も呼び出しも「保存済み」タブで行う（隠れたタブの中身も描いてあるので、ほかのタブにも保存のボタンがあれば、ボタンが2つに
     // 当たって落ちる）。
     const saveAs = async (name: string) => {
       await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.saved") }));
@@ -150,7 +150,7 @@ describe("ルートを作る", () => {
     expect(origin(await generate(user))).toEqual(PLACED);
   });
 
-  it("「難所」タブで選んだ総合の割合と無効にした軸が、生成の要求に載る", async () => {
+  it("「負荷」タブで選んだ総合の割合と無効にした軸が、生成の要求に載る", async () => {
     serveCostAxisCatalog();
     const { user } = renderHome();
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
@@ -173,7 +173,7 @@ describe("ルートを作る", () => {
     });
   });
 
-  it("ひな形を押すと難所と道路の段がまとめてその設定になって生成の要求に載り、タブで変えると押した印が外れ、「標準」で両方とも標準に戻る", async () => {
+  it("ひな形を押すと負荷と道路の段がまとめてその設定になって生成の要求に載り、タブで変えると押した印が外れ、「標準」で両方とも標準に戻る", async () => {
     serveCostAxisCatalog();
     serveClientConfig(
       clientConfigResponse({
@@ -241,7 +241,7 @@ describe("ルートを作る", () => {
     });
   });
 
-  it("難所を説明する文の軸の並びと、ルートの後に選ばずに塗る総合の名前は、費用の軸の一覧の名前で出る", async () => {
+  it("負荷を説明する文の軸の並びと、ルートの後に選ばずに塗る総合の名前は、費用の軸の一覧の名前で出る", async () => {
     const catalog = costAxisCatalog(costAxisEntry("first", { label: "甲" }), costAxisEntry("second", { label: "乙" }));
     serveCostAxisCatalog({ ...catalog, total_lens: { ...catalog.total_lens, label: "全部" } });
     const { user } = renderHome();
@@ -254,15 +254,15 @@ describe("ルートを作る", () => {
     );
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     await user.click(screen.getByRole("button", { name: "総合の説明を表示" }));
-    expect(await screen.findByText(/難所\[甲・乙\]は、/)).toBeInTheDocument();
+    expect(await screen.findByText(/負荷\[甲・乙\]は、/)).toBeInTheDocument();
     await user.keyboard("{Escape}");
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
-    expect(await screen.findByRole("button", { name: "難所を色で見る: 全部（タップで変更）" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "負荷の色分け: 全部（タップで変更）" })).toBeInTheDocument();
   });
 
-  it("「難所」タブで無効にした軸は、「難所を色で見る」の一覧に出ない", async () => {
+  it("「負荷」タブで無効にした軸は、「負荷の色分け」の一覧に出ない", async () => {
     const { user } = renderHome();
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     await user.click(
@@ -271,8 +271,8 @@ describe("ルートを作る", () => {
       ).getByRole("radio", { name: DISABLED_LABEL }),
     );
     await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
-    await user.click(screen.getByRole("button", { name: /^難所を色で見る/ }));
-    const options = await screen.findByRole("radiogroup", { name: "難所を色で見る" });
+    await user.click(screen.getByRole("button", { name: /^負荷の色分け/ }));
+    const options = await screen.findByRole("radiogroup", { name: "負荷の色分け" });
     const names = within(options)
       .getAllByRole("radio")
       .map((row) => row.textContent ?? "")
@@ -282,7 +282,7 @@ describe("ルートを作る", () => {
     expect(names).toContain("登坂");
   });
 
-  it("「道路」タブの段は、タブを出していて「地図で見る」がONの間だけ地図の道に塗る", async () => {
+  it("「道路」タブの段は、タブを出していて「地図に表示」がONの間だけ地図の道に塗る", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({

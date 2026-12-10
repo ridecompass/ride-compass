@@ -1,7 +1,7 @@
 /**
- * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルート結果」の中身のうち、選んだ候補の中身。
+ * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルートの候補」の中身のうち、選んだ候補の中身。
  *
- * 見るもの: 編集で作ったルートの「元との違い」の元と名前、道のりのグラフ（横軸・押した区間・動かして選ぶこと）、経由地の着く見込みの時刻、
+ * 見るもの: 編集で作ったルートの「元のルートとの差分」の元と名前、道のりのグラフ（横軸・押した区間・動かして選ぶこと）、経由地の着く見込みの時刻、
  * データが欠けた道のりの注意、編集中は編集面だけを出し、
  * 同じ道の候補を一覧の名前で渡すこと。
  *
@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe("選んだ候補の中身", () => {
-  it("編集で作ったルートには、元とその一覧での名前で「元との違い」を出し、「元を見る」で元のタブを選ぶ", async () => {
+  it("編集で作ったルートには、元とその一覧での名前で「元のルートとの差分」を出し、「元のルートを表示」で元のタブを選ぶ", async () => {
     const edited = route("spliced-1", { distance_km: 12 });
     const { results } = renderOutcome({
       results: resultsOf({
@@ -55,7 +55,7 @@ describe("選んだ候補の中身", () => {
     expect(results.showRoute).toHaveBeenCalledWith("slow");
   });
 
-  it("生成した候補・元が一覧に無い編集には「元との違い」を出さない", () => {
+  it("生成した候補・元が一覧に無い編集には「元のルートとの差分」を出さない", () => {
     const orphan = route("spliced-1");
     renderOutcome({
       results: resultsOf({

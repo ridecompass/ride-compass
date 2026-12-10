@@ -31,7 +31,7 @@ export default function SpliceMetricGrid({
     <div className={cn("text-body", "grid grid-cols-2 gap-x-3 gap-y-0.5")}>
       {halves.map((half, index) => (
         // 5つの要素をこのgridの直接の子にする（行のラッパを挟むと列が行ごとに独立し、
-        // 「所要」と「28分」のように縦位置が揃わない）。
+        // 「所要時間」と「28分」のように縦位置が揃わない）。
         <dl
           className="m-0 grid grid-cols-[max-content_minmax(0,max-content)_max-content_minmax(0,max-content)_max-content] items-baseline gap-x-1 gap-y-0.5"
           key={index}

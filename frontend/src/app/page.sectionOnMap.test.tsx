@@ -1,7 +1,7 @@
 /**
- * `app/page.tsx`——トップページのうち、選んだ区間を地図で見ること。
+ * `app/page.tsx`——トップページのうち、選んだ区間を地図に表示こと。
  *
- * 見ること: 区間を選んでも（地図の線で押しても、グラフで選んでも）地図は動かず、区間の詳しくの「区間を地図で見る」を押したときだけ
+ * 見ること: 区間を選んでも（地図の線で押しても、グラフで選んでも）地図は動かず、区間の詳しくの「区間を地図に表示」を押したときだけ
  * その区間へ寄せること。区間が地図の見えている所の外にある間だけ、そのボタンが外にあることを知らせること。
  *
  * ここで見ないもの: 走行中に寄せるときに追うのを休むことは`app/page.rideControl.test.tsx`、区間の小窓の中身は
@@ -44,8 +44,8 @@ const EASTWARD = route("eastward", {
 
 const showOnMap = () => screen.getByRole("button", { name: translate("route.segment.showOnMap") });
 
-describe("選んだ区間を地図で見る", () => {
-  it("区間を地図の線で押してもグラフで選んでも地図は動かず、「区間を地図で見る」を押したときだけその区間へ寄せる", async () => {
+describe("選んだ区間を地図に表示", () => {
+  it("区間を地図の線で押してもグラフで選んでも地図は動かず、「区間を地図に表示」を押したときだけその区間へ寄せる", async () => {
     const { user } = renderHome();
     jobs.respond([EASTWARD], LOOP_CONDITIONS);
     await generate(user);
@@ -81,7 +81,7 @@ describe("選んだ区間を地図で見る", () => {
     });
   });
 
-  it("選んだ区間が地図の見えている所の外にある間だけ、「区間を地図で見る」が外にあることを知らせる", async () => {
+  it("選んだ区間が地図の見えている所の外にある間だけ、「区間を地図に表示」が外にあることを知らせる", async () => {
     const { user } = renderHome();
     jobs.respond([EASTWARD], LOOP_CONDITIONS);
     await generate(user);

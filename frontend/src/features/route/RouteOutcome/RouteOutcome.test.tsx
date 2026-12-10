@@ -1,5 +1,5 @@
 /**
- * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルート結果」の中身のうち、候補が無い間の案内と、候補の上の知らせと、候補の一覧。
+ * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルートの候補」の中身のうち、候補が無い間の案内と、候補の上の知らせと、候補の一覧。
  *
  * ここで見ないもの: 選んだ候補の中身（元との違い・道のりのグラフ・内訳・区間の詳しく・編集面） → `RouteOutcome.selected.test.tsx`。
  * 一覧の並び・群・名前の決め方 → `features/route/routeTabLabel.ts`。
@@ -97,7 +97,7 @@ describe("候補の上の知らせ", () => {
 });
 
 describe("候補の一覧", () => {
-  it("最速の印の無い生成は最速を分けず、名前・所要時間・距離・難所の負担で並べ、難所がほかより小さい1件に印を添え、区切りの線も群の印も出さない", () => {
+  it("最速の印の無い生成は最速を分けず、名前・所要時間・距離・負荷で並べ、負荷がほかより小さい1件に印を添え、区切りの線も群の印も出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
     expect(listTexts()).toEqual([
       `${nameOf(1)} 30分 10.0km・${burden("+5分")}`,
@@ -148,7 +148,7 @@ describe("候補の一覧", () => {
     },
   );
 
-  it("詳細を開く受け口があれば（スマホ）、一覧の下の「区間ごとの難所」の入口で開く", async () => {
+  it("詳細を開く受け口があれば（スマホ）、一覧の下の「区間ごとの負荷」の入口で開く", async () => {
     const onOpenDetail = vi.fn();
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }), onOpenDetail });
     await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }));

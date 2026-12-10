@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 
 const settingsBoard = () => screen.getByRole("region", { name: "ルート設定" });
-const outcomeBoard = () => screen.getByRole("region", { name: "ルート結果" });
+const outcomeBoard = () => screen.getByRole("region", { name: "ルートの候補" });
 const CHANGE_CONDITIONS = /^条件を変える/;
 const BACK_TO_OUTCOME = /^‹ 候補へ戻る/;
 const grip = () => screen.getByRole("button", { name: "パネルを広げる" });
@@ -64,7 +64,7 @@ describe("スマホの板", () => {
     const { user } = renderHome();
     // 現在地が取れないので、地図の印は出発地の1つだけ。
     const originMark = () => mapOnScreen().markers()[0];
-    expect(screen.queryByRole("region", { name: "ルート結果" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "ルートの候補" })).toBeNull();
     // 候補が無い間は、候補へ戻る口を出さない。
     expect(within(settingsBoard()).queryByRole("button", { name: BACK_TO_OUTCOME })).toBeNull();
 
@@ -72,7 +72,7 @@ describe("スマホの板", () => {
     pullGripDown();
     expect(boardLevel(settingsBoard())).toBe("closed");
     await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.generate.name") }));
-    expect(screen.queryByRole("dialog", { name: "ルートを作れませんでした" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "ルートを生成できませんでした" })).toBeNull();
     const originRow = within(settingsBoard()).getByRole("button", { name: "出発地 未設定" }).closest("li");
     expect(originRow).toHaveFocus();
     expect(originRow).toHaveAttribute("data-asked", "true");
@@ -92,7 +92,7 @@ describe("スマホの板", () => {
     clickMap(HERE);
     jobs.respond([FIRST], LOOP_CONDITIONS);
     expect(await generate(user)).toMatchObject({ latitude: HERE.latitude, longitude: HERE.longitude });
-    await screen.findByRole("region", { name: "ルート結果" });
+    await screen.findByRole("region", { name: "ルートの候補" });
     expect(screen.queryByRole("region", { name: "ルート設定" })).toBeNull();
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
@@ -142,7 +142,7 @@ describe("スマホの板", () => {
     expect(createRoute()).toBeEnabled();
   });
 
-  it("ルートを作っている間は「やめる」を出し、押すと作るのをやめて backend へも伝え、作る前の条件の板に戻る", async () => {
+  it("ルートを作っている間は「キャンセル」を出し、押すと作るのをやめて backend へも伝え、作る前の条件の板に戻る", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const cancel = { name: translate("route.generation.cancel") };
@@ -154,7 +154,7 @@ describe("スマホの板", () => {
     await waitFor(() => expect(jobs.cancelled).toHaveLength(1));
     expect(within(settingsBoard()).queryByRole("button", cancel)).not.toBeInTheDocument();
     expect(within(settingsBoard()).getByRole("button", { name: translate("route.generate.name") })).toBeEnabled();
-    expect(screen.queryByRole("region", { name: "ルート結果" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "ルートの候補" })).not.toBeInTheDocument();
   });
 
   it("候補を出したあと条件を変えると作るボタンに印が付き、作り直すと前の候補と条件へ戻れ、作り直しをやめると前の候補の板へ戻る", async () => {
@@ -163,7 +163,7 @@ describe("スマホの板", () => {
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     await user.click(
-      await within(await screen.findByRole("region", { name: "ルート結果" })).findByRole("button", {
+      await within(await screen.findByRole("region", { name: "ルートの候補" })).findByRole("button", {
         name: CHANGE_CONDITIONS,
       }),
     );
@@ -190,7 +190,7 @@ describe("スマホの板", () => {
     expect(remake()).toHaveAccessibleName(dirtyName);
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await user.click(remake());
-    await screen.findByRole("region", { name: "ルート結果" });
+    await screen.findByRole("region", { name: "ルートの候補" });
     await waitFor(() => expect(candidateCards()).toHaveLength(2));
 
     await user.click(
@@ -208,7 +208,7 @@ describe("スマホの板", () => {
     jobs.keepRunning();
     await user.click(remake());
     await user.click(board().getByRole("button", { name: translate("route.generation.cancel") }));
-    await screen.findByRole("region", { name: "ルート結果" });
+    await screen.findByRole("region", { name: "ルートの候補" });
     expect(candidateCards()).toHaveLength(1);
   });
 
@@ -239,13 +239,13 @@ describe("スマホの板", () => {
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
-    await screen.findByRole("region", { name: "ルート結果" });
+    await screen.findByRole("region", { name: "ルートの候補" });
     expect(boardLevel(outcomeBoard())).toBe("small");
-    expect(within(outcomeBoard()).getByRole("list", { name: "ルート結果" })).toBeInTheDocument();
+    expect(within(outcomeBoard()).getByRole("list", { name: "ルートの候補" })).toBeInTheDocument();
 
     pullGripDown();
     expect(boardLevel(outcomeBoard())).toBe("closed");
-    expect(within(outcomeBoard()).queryByRole("list", { name: "ルート結果" })).toBeNull();
+    expect(within(outcomeBoard()).queryByRole("list", { name: "ルートの候補" })).toBeNull();
     expect(within(outcomeBoard()).getByRole("button", { name: /走行開始/ })).toBeInTheDocument();
 
     unmount();

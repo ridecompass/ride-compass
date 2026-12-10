@@ -21,11 +21,11 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
 
   await page.getByRole("radio", { name: "目的地" }).click();
   await page.getByRole("button", { name: "目的地 未設定", exact: true }).click();
-  const searchBox = page.getByRole("searchbox", { name: "目的地を住所・施設で探す" });
+  const searchBox = page.getByRole("searchbox", { name: "目的地を住所・施設名で検索" });
   await searchBox.fill("王子");
   await searchBox.press("Enter");
   await page
-    .getByRole("list", { name: "地点の候補" })
+    .getByRole("list", { name: "検索結果" })
     .getByRole("button", { name: /^東京都北区王子一丁目/ })
     .click();
 
@@ -76,7 +76,7 @@ test("小窓を開いたまま地図を押すと小窓を閉じるだけで地�
   await openMapApp(page);
   await page.getByRole("radio", { name: "目的地" }).click();
   await page.getByRole("button", { name: "目的地 未設定", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "目的地を探す" });
+  const dialog = page.getByRole("dialog", { name: "目的地を検索" });
   await expect(dialog).toBeVisible();
   const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const at = { x: canvas.x + canvas.width * 0.75, y: canvas.y + canvas.height / 2 };
@@ -86,7 +86,7 @@ test("小窓を開いたまま地図を押すと小窓を閉じるだけで地�
   await expect(page.getByRole("button", { name: "目的地 未設定", exact: true })).toBeVisible();
 
   await page.mouse.click(at.x, at.y);
-  await expect(page.getByRole("button", { name: "目的地 地図で選んだ地点", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "目的地 地図で指定した地点", exact: true })).toBeVisible();
 });
 
 /**
@@ -124,10 +124,10 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
   await settings.getByRole("radio", { name: "目的地" }).click();
   await expandMobileSheet(settings);
   await settings.getByRole("button", { name: "目的地 未設定", exact: true }).click();
-  const searchBox = page.getByRole("searchbox", { name: "目的地を住所・施設で探す" });
+  const searchBox = page.getByRole("searchbox", { name: "目的地を住所・施設名で検索" });
   await expect(searchBox).toBeFocused();
   const keyboardTop = await showKeyboard(page);
-  const popup = page.getByRole("dialog", { name: "目的地を探す" });
+  const popup = page.getByRole("dialog", { name: "目的地を検索" });
   // 小窓の下端が、キーボードの裏に隠れない。
   const expectJustAboveKeyboard = () =>
     expect(async () => {
@@ -136,7 +136,7 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
     }).toPass();
   await expectJustAboveKeyboard();
   await searchBox.fill("浅草寺");
-  const list = page.getByRole("list", { name: "地点の候補" });
+  const list = page.getByRole("list", { name: "検索結果" });
   await expect(list).toBeVisible();
   await expectJustAboveKeyboard();
   const box = (await searchBox.boundingBox())!;

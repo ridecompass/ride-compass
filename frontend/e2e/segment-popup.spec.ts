@@ -15,7 +15,7 @@ test("モバイル: 地図で押した区間の小窓の×は、24px四方以上
 
   await clickFeature(page, "routeSegment");
 
-  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: "区間の小窓の上の帯" }) });
+  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: "区間の詳細の見出し" }) });
   const close = (await popup.locator(".maplibregl-popup-close-button").boundingBox())!;
   expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(24);
 });
@@ -66,14 +66,14 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
       const map = window.__liveMap();
       return { center: map.getCenter().toArray(), zoom: map.getZoom() };
     });
-  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: "区間の小窓の上の帯" }) });
+  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: "区間の詳細の見出し" }) });
   /** 区間の線を細かく刻んだ点のうち、小窓の箱の中に映るもの。 */
   const covered = () =>
     page.evaluate((line) => {
       const map = window.__liveMap();
       const canvas = map.getCanvas().getBoundingClientRect();
       const box = document
-        .querySelector(".maplibregl-popup:has([aria-label='区間の小窓の上の帯'])")!
+        .querySelector(".maplibregl-popup:has([aria-label='区間の詳細の見出し'])")!
         .getBoundingClientRect();
       const steps = 100;
       const inside: { x: number; y: number }[] = [];

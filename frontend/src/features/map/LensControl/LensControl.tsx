@@ -91,7 +91,7 @@ export default function LensControl({
             title={statusLabel}
             usage={t("pillUsage", { quantity: LENS_QUANTITY_LABEL })}
           >
-            {/* 道のりのグラフの「難所を色で見る」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
+            {/* 道のりのグラフの「負荷の色分け」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
             <BurdenPaintIcon size={14} />
             <span
               aria-hidden="true"

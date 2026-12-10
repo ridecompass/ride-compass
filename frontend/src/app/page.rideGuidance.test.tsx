@@ -100,7 +100,7 @@ describe("走行モードの案内", () => {
     expect(marksAt(turnPoint)).toEqual([]);
   });
 
-  it("音声案内を入れると、入れたことを読み、次に曲がる所を初めて知ったときと手前の段に入るたびに向きを日本語で1回ずつ読み、ルートを外れた・戻ったことを読む。案内を終えると読み上げを捨てて切に戻す", async () => {
+  it("音声案内を入れると、入れたことを読み、次に曲がる所を初めて知ったときと手前の段に入るたびに向きを日本語で1回ずつ読み、ルートを外れた・戻ったことを読む。案内を終了と読み上げを捨てて切に戻す", async () => {
     const geolocation = installGeolocation(HERE);
     const speech = installSpeechSynthesis();
     const { user } = renderHome();
@@ -134,7 +134,7 @@ describe("走行モードの案内", () => {
     // 入れると、その操作の中で入れたことを読み、次に曲がる所を読む。
     await user.click(voice);
     expect(voice).toHaveAttribute("aria-pressed", "true");
-    const heard = ["音声案内を入れました", "次は600メートル先、右折です"];
+    const heard = ["音声案内をオンにしました", "次は600メートル先、右折です"];
     expect(speech.texts()).toEqual(heard);
     // 手前の段に入るたびに1回ずつ読み、同じ段の中を進んでも読み直さない。
     geolocation.deliver(along(0.1));
@@ -154,7 +154,7 @@ describe("走行モードの案内", () => {
     expect(speech.texts()).toEqual(heard);
 
     await user.click(screen.getByRole("button", { name: "走行モード" }));
-    await user.click(screen.getByRole("button", { name: "案内を終える" }));
+    await user.click(screen.getByRole("button", { name: "案内を終了" }));
     expect(speech.cancels()).toBe(1);
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     expect(screen.getByRole("button", { name: "音声案内" })).toHaveAttribute("aria-pressed", "false");
@@ -181,11 +181,11 @@ describe("走行モードの案内", () => {
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     geolocation.deliver(along(0));
-    expect(screen.queryByRole("button", { name: "黒画面" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "省電力表示" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "音声案内" }));
-    await user.click(screen.getByRole("button", { name: "黒画面" }));
-    const dark = screen.getByRole("dialog", { name: "黒画面" });
+    await user.click(screen.getByRole("button", { name: "省電力表示" }));
+    const dark = screen.getByRole("dialog", { name: "省電力表示" });
     expect(dark).toHaveTextContent("600m 右折");
     expect(arrowPaths(dark.querySelector("svg")!)).toEqual(
       arrowPaths(screen.getByRole("status", { name: "600m先で右折" })),
@@ -202,7 +202,7 @@ describe("走行モードの案内", () => {
     expect(voice).toHaveAttribute("aria-pressed", "false");
     await user.click(voice);
     expect(voice).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("dialog", { name: "黒画面" })).toBe(dark);
+    expect(screen.getByRole("dialog", { name: "省電力表示" })).toBe(dark);
 
     // 外れている間は外れたことを、曲がる所を全部過ぎたら残りを出す。
     geolocation.deliver({ ...along(0.1), latitude: 35.702 });
@@ -211,7 +211,7 @@ describe("走行モードの案内", () => {
     expect(dark).toHaveTextContent("残り 1.2km");
 
     await user.click(within(dark).getByRole("button", { name: "地図に戻る" }));
-    expect(screen.queryByRole("dialog", { name: "黒画面" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "省電力表示" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "音声案内" }));
     vi.unstubAllGlobals();
   });

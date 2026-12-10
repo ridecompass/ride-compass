@@ -1,5 +1,5 @@
 // トップページ（`app/page.tsx`）を描いて操る足場。backend の応答と位置情報を置き、ページを描いて地図を読み込ませ、
-// 地図と「ルート設定」「ルート結果」の操作をまとめる。地図は`maplibre-gl`を`@/testing/maplibre`の代役へ差し替えた
+// 地図と「ルート設定」「ルートの候補」の操作をまとめる。地図は`maplibre-gl`を`@/testing/maplibre`の代役へ差し替えた
 // テストの中で使う（差し替えはテストのファイルが`vi.mock`で宣言する）。
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -266,12 +266,12 @@ export function renderHome() {
 
 export type User = ReturnType<typeof userEvent.setup>;
 
-/** 「目的地」に切り替え、地点の一覧で目的地の行を押して開いた小窓の「地図で置く」で閉じる（「ルート設定」が効いている間、小窓を
+/** 「目的地」に切り替え、地点の一覧で目的地の行を押して開いた小窓の「地図で指定」で閉じる（「ルート設定」が効いている間、小窓を
  * 閉じていれば地図を押すと選んでいる地点を置く。何も押していなければ出発地。既定の周回の間は目的地を選べない）。 */
 export async function selectDestination(user: User) {
   await user.click(screen.getByRole("radio", { name: "目的地" }));
   await user.click(screen.getByRole("button", { name: "目的地 未設定" }));
-  await user.click(screen.getByRole("button", { name: "地図で置く" }));
+  await user.click(screen.getByRole("button", { name: "地図で指定" }));
 }
 
 /** 地図に表示する情報の一覧で道路のレイヤー（路面の種類）を出す。 */
@@ -289,9 +289,9 @@ export async function generate(user: User) {
   return jobs.submitted[before].body as Record<string, unknown>;
 }
 
-/** 「ルート結果」の候補のカードの選ぶボタン（並び順）。 */
+/** 「ルートの候補」の候補のカードの選ぶボタン（並び順）。 */
 export function candidateCards() {
-  return within(screen.getByRole("list", { name: "ルート結果" }))
+  return within(screen.getByRole("list", { name: "ルートの候補" }))
     .getAllByRole("button")
     .filter((button) => button.hasAttribute("aria-pressed"));
 }
@@ -302,13 +302,13 @@ export async function chooseMore(user: User, name: string, scope: HTMLElement = 
   await user.click(await screen.findByRole("button", { name }));
 }
 
-/** 「その他」の奥の全消去を押し、確認の窓で「消す」を押す。 */
+/** 「その他」の奥の全消去を押し、確認の窓で「削除」を押す。 */
 export async function clearAll(user: User, scope?: HTMLElement) {
   await chooseMore(user, translate("route.outcome.clear"), scope);
-  const dialog = screen.getByRole("dialog", { name: "候補をすべて消します" });
-  await user.click(within(dialog).getByRole("button", { name: "消す" }));
+  const dialog = screen.getByRole("dialog", { name: "候補をすべて削除しますか?" });
+  await user.click(within(dialog).getByRole("button", { name: "削除" }));
 }
 
-export function section(name: "ルート設定" | "ルート結果") {
+export function section(name: "ルート設定" | "ルートの候補") {
   return screen.getByRole("button", { name });
 }

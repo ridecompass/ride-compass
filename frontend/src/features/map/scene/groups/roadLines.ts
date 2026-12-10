@@ -118,7 +118,7 @@ export type RoadLineState = {
   readonly hiddenKeys: Readonly<Record<string, readonly string[]>>;
   /** 地図の道に塗る、道路タブの段。 */
   readonly avoidance: AvoidanceChoice;
-  /** 道路タブを地図で見ているか（道路タブを出していて「地図で見る」がON）。見ている間は、どの道も段の色で塗り、下の地図を薄める。 */
+  /** 道路タブを地図で見ているか（道路タブを出していて「地図に表示」がON）。見ている間は、どの道も段の色で塗り、下の地図を薄める。 */
   readonly avoidanceShown: boolean;
   /** 詳細を見ている道の線の形（経度, 緯度）。開いていなければ null。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
@@ -134,7 +134,7 @@ function valueOf(layerId: string): unknown {
   return ["to-string", ["get", layerId]];
 }
 
-/** 道の地図の線の層の値（層のid→値。地図の線の色と同じ値）で、「表示」で出している道の層の先頭の層で入る凡例の行。道の層を
+/** 道の地図の線の層の値（層のid→値。地図の線の色と同じ値）で、「レイヤ」で出している道の層の先頭の層で入る凡例の行。道の層を
  * 出していなければ null。 */
 export function shownRoadTrackOf(
   values: Readonly<Record<string, string>>,

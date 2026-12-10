@@ -23,7 +23,7 @@ interface ProfileLayerPickerProps {
   children: ReactNode;
 }
 
-/** 道のりのグラフの右上の、図に出すものを選ぶ一覧（「表示」の重ねる情報と、「難所を色で見る」の積む難所）。ボタンに今出している数を出す。 */
+/** 道のりのグラフの右上の、図に出すものを選ぶ一覧（「レイヤ」の重ねる情報と、「負荷の色分け」の積む負荷）。ボタンに今出している数を出す。 */
 export default function ProfileLayerPicker({ title, label, usage, count, guide, children }: ProfileLayerPickerProps) {
   return (
     <Popover>

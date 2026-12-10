@@ -10,7 +10,7 @@ import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { cn } from "@/lib/cn";
 
 export interface MapLookSettingsProps {
-  /** 道に付く層（難所で塗った道・スポット）をルート沿いだけに出すか。ルートの区間がまだ無い（`selectable`が偽の）間は地図全体に出す。 */
+  /** 道に付く層（負荷で塗った道・スポット）をルート沿いだけに出すか。ルートの区間がまだ無い（`selectable`が偽の）間は地図全体に出す。 */
   range: { routeOnly: boolean; selectable: boolean; onChange: (routeOnly: boolean) => void };
   /** 地図の地の明るさ。 */
   mapTheme: { value: MapTheme; onChange: (theme: MapTheme) => void };
@@ -32,11 +32,11 @@ function Setting({ label, description, children }: { label: string; description:
   );
 }
 
-/** 「表示」の「範囲と色」のタブ: 重ねた情報を出す範囲と、地図の色。 */
+/** 「レイヤ」の「範囲と色」のタブ: 重ねた情報を出す範囲と、地図の色。 */
 export default function MapLookSettings({ range, mapTheme }: MapLookSettingsProps) {
   const t = useTranslations("map.look");
   const tCommon = useTranslations("common");
-  // 範囲を切り替える層（「難所を色で見る」の道の塗りと、スポットのまとまりの層）。
+  // 範囲を切り替える層（「負荷の色分け」の道の塗りと、スポットのまとまりの層）。
   const targets = t("rangeTargets", { burdenPaint: tCommon("burdenPaint"), spot: MAP_OVERLAY_GROUP_LABELS.spot });
   return (
     <div className="flex flex-col gap-3 py-1">

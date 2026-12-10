@@ -147,7 +147,7 @@ export function UndoAllIcon({ size = 16 }: IconProps) {
 const CLEAR_MARK_PATH = "M12.4 12.4 17.6 17.6M17.6 12.4 12.4 17.6";
 
 /** 全レイヤー一括OFF: 重なり（レイヤー）＋バツ。
- * 「表示」の一覧の末尾には「戻す」操作が複数並ぶため、バツは「消す」の意味だけに使い、
+ * 「レイヤ」の一覧の末尾には「戻す」操作が複数並ぶため、バツは「削除」の意味だけに使い、
  * 何を消すのかは対象の形（重なり／漏斗）で示す——バツ単体だと対象を表せない。 */
 export function ClearAllLayersIcon({ size = 16 }: IconProps) {
   return (
@@ -173,7 +173,7 @@ export function ClearAllFiltersIcon({ size = 16 }: IconProps) {
 /** 筆をバツと重ならない左上へ収める、lucideの24単位の枠から自前の枠への縮み。 */
 const CLEAR_LENS_BRUSH_SCALE = 15 / 24;
 
-/** 「難所を色で見る」の選択を外す: 入口の筆（lucideの`Paintbrush`と同じ線）＋バツ。一括操作の組の形なので、ほかの組と同じく
+/** 「負荷の色分け」の選択を外す: 入口の筆（lucideの`Paintbrush`と同じ線）＋バツ。一括操作の組の形なので、ほかの組と同じく
  * 自前に置き、筆も入口の形の線をこの枠へ縮めて描く。 */
 export function ClearLensIcon({ size = 16 }: IconProps) {
   return (

@@ -3,8 +3,8 @@
  * `RouteForm`を描いて確かめる。
  *
  * 見るもの: 2択（選んでいる側と、押して上げる値）、地点の一覧（出発地・経由地・終点を通る順に並べ、周回の間の終点は押せない
- * 「出発地へ戻る」）、行を押すとその地点を選んで上げ、その地点を探す小窓を開くこと、行の✕で消すこと、「＋ 経由地」で目的地の手前に
- * 足す行を出し、✕でやめること・上限で押せないこと、「地図で置く」は選んでいる行にだけ出し、押すと小窓を開かずにその地点を選ぶこと、つまみを押さえて上下へ動かす並べ替えと、動かせない行。仮の出発地の置き方の文と、
+ * 「出発地へ戻る」）、行を押すとその地点を選んで上げ、その地点を探す小窓を開くこと、行の✕で消すこと、「経由地を追加」で目的地の手前に
+ * 足す行を出し、✕でやめること・上限で押せないこと、「地図で指定」は選んでいる行にだけ出し、押すと小窓を開かずにその地点を選ぶこと、つまみを押さえて上下へ動かす並べ替えと、動かせない行。仮の出発地の置き方の文と、
  * 地図で置けない間は地図を案内しないこと。キーボードで小窓へ入って出られること。
  *
  * ここで見ないもの: 選んでいる地点をどう決めるか・並べ替えで地点の役割がどう変わるか →
@@ -95,7 +95,7 @@ describe("RouteForm 地点の一覧", () => {
     expect(handlers[raised]).toHaveBeenCalledExactlyOnceWith(...args);
   });
 
-  it("行の「地図で置く」は選んでいる行にだけ出し、押すと小窓を開かずにその地点を選んで上げる", async () => {
+  it("行の「地図で指定」は選んでいる行にだけ出し、押すと小窓を開かずにその地点を選んで上げる", async () => {
     const { selectPoint } = renderForm({ waypoints: waypointsOf(1), selectedPoint: { role: "waypoint", index: 0 } });
     expect(
       screen.queryByRole("button", { name: translate("route.pointRow.placeOnMap", { title: "出発地" }) }),
@@ -108,7 +108,7 @@ describe("RouteForm 地点の一覧", () => {
     expect(button(row("経由地1", MAP_PLACED))).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("地図で置けない間は、行の「地図で置く」を出さない", () => {
+  it("地図で置けない間は、行の「地図で指定」を出さない", () => {
     renderForm({ waypoints: waypointsOf(1), placing: false });
 
     expect(
@@ -125,7 +125,7 @@ describe("RouteForm 地点の一覧", () => {
 });
 
 describe("RouteForm 経由地を足す", () => {
-  it("「＋ 経由地」で目的地の手前に足す行を、小窓を開かずにほかの行と同じ操作で出し、行の✕でやめる", async () => {
+  it("「経由地を追加」で目的地の手前に足す行を、小窓を開かずにほかの行と同じ操作で出し、行の✕でやめる", async () => {
     const { selectPoint } = renderForm({ waypoints: waypointsOf(1), destination: DESTINATION });
 
     await userEvent.click(button(ADD_WAYPOINT));
@@ -146,7 +146,7 @@ describe("RouteForm 経由地を足す", () => {
     expect(pointRows()).toHaveLength(3);
   });
 
-  it("経由地を上限まで置いたあとは「＋ 経由地」を押せない", () => {
+  it("経由地を上限まで置いたあとは「経由地を追加」を押せない", () => {
     renderForm({ waypoints: waypointsOf(routeGenerateConfig.max_waypoints) });
 
     expect(button(ADD_WAYPOINT)).toBeDisabled();

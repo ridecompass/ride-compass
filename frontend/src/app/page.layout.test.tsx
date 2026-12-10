@@ -1,8 +1,8 @@
 /**
  * `app/page.tsx`——トップページの画面の枠（地図の上の操作・ヘッダー・メニュー）。
  *
- * 見ること: 地図の表示をまとめて戻す操作（「表示」の一覧の末尾と右上のメニュー）、地図を読み込み中の札が基礎地図の描けたときに外れること（俯瞰図も）、
- * 層の取得状態の数え直しと再描画の失敗の案内、「表示」の「範囲と色」で地図を暗くすること（基礎地図の色を暗くし、描き直しても保ち、
+ * 見ること: 地図の表示をまとめて戻す操作（「レイヤ」の一覧の末尾と右上のメニュー）、地図を読み込み中の札が基礎地図の描けたときに外れること（俯瞰図も）、
+ * 層の取得状態の数え直しと再描画の失敗の案内、「レイヤ」の「範囲と色」で地図を暗くすること（基礎地図の色を暗くし、描き直しても保ち、
  * 覚え、開き直すと本体の地図も俯瞰図も基礎地図が描ける前から暗い）、区分の開閉の保存、左下の俯瞰図（気象の層を出して寄せると、はじめは畳んだボタンが出て、開くと道路を消した下地に同じ気象の層を描き、
  * 引くと消え、開け閉めを覚える）。
  *
@@ -68,7 +68,7 @@ function serveWind() {
 }
 
 describe("画面の枠", () => {
-  it("地図の表示をまとめて戻す: 「表示」の一覧で行を全部消すと、一覧の外のもの（ルートの線・起伏の陰影）のほかの地図のレイヤーが消える", async () => {
+  it("地図の表示をまとめて戻す: 「レイヤ」の一覧で行を全部消すと、一覧の外のもの（ルートの線・起伏の陰影）のほかの地図のレイヤーが消える", async () => {
     const { user } = renderHome();
     const fromList = async <T,>(name: string, inspect: (button: HTMLButtonElement) => Promise<T> | T) => {
       await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
@@ -135,7 +135,7 @@ describe("画面の枠", () => {
     expect(failure()).toBeNull();
   });
 
-  it("「表示」の「範囲と色」で地図の色を暗いにすると、基礎地図とアプリが重ねる線の色を暗い地用にし、地図を描き直しても暗いまま。明るいに戻すと明るい地図へ戻り、次に開いたときも選んだ色のまま", async () => {
+  it("「レイヤ」の「範囲と色」で地図の色を暗いにすると、基礎地図とアプリが重ねる線の色を暗い地用にし、地図を描き直しても暗いまま。明るいに戻すと明るい地図へ戻り、次に開いたときも選んだ色のまま", async () => {
     const { user, unmount } = renderHome();
     const basemap = [{ id: "background", type: "background", paint: { "background-color": "#f8f4f0" } }];
     const ground = () => mapOnScreen().layerPaint("background")?.["background-color"];
@@ -226,7 +226,7 @@ describe("画面の枠", () => {
 
     renderHome();
     expect(section("ルート設定")).toHaveAttribute("aria-expanded", "false");
-    expect(section("ルート結果")).toHaveAttribute("aria-expanded", "true");
+    expect(section("ルートの候補")).toHaveAttribute("aria-expanded", "true");
   });
 
   it("気象の層を出して寄せると、左下に道路を消した俯瞰図が出て同じ気象の層を描き、引くと消える。俯瞰図の読み込み中の札は、描けたときか描ける前の失敗で外れる。はじめは丸いボタンに畳んでいて、開くと出て、開け閉めを次に開いたときも覚えている", async () => {

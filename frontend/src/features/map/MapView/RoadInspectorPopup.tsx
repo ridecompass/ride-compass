@@ -42,13 +42,13 @@ interface RoadInspectorPopupProps {
 
 const hintClass = cn(textVariants({ variant: "hint" }), "m-0");
 
-// 地図の道をクリックしたときの中身。答えるのは「この道は何者で、どれだけの難所か」。開いたら難所を取りに行く。
-// 開いたときに見せるのは上の帯（名前・路面など）と難所だけで、属性は畳む（地図の上の小さな枠に収めるため）。
+// 地図の道をクリックしたときの中身。答えるのは「この道は何者で、どれだけの負荷か」。開いたら負荷を取りに行く。
+// 開いたときに見せるのは上の帯（名前・路面など）と負荷だけで、属性は畳む（地図の上の小さな枠に収めるため）。
 export default function RoadInspectorPopup({ properties, track, conditions, costPreference }: RoadInspectorPopupProps) {
   const t = useTranslations("map.roadInspector");
   const tCommon = useTranslations("common");
-  // 難所は道・走行の条件・利用者の値ごとに持つ（値を変えたら取り直す）。条件は開いたときのものに留める——出発時刻は「今」へ
-  // 5分刻みで進むので、今の条件で引き直すと開いている間に難所が消える。
+  // 負荷は道・走行の条件・利用者の値ごとに持つ（値を変えたら取り直す）。条件は開いたときのものに留める——出発時刻は「今」へ
+  // 5分刻みで進むので、今の条件で引き直すと開いている間に負荷が消える。
   const [opened, setOpened] = useState(conditions);
   const name = roadDisplayName(properties);
   const summary = roadFactSummary(properties);
@@ -64,7 +64,7 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
       },
       // コマの一覧が届くまでは取らない。
       enabled: inspectable && opened.lensFrame !== undefined,
-      // 同じ道を同じ条件・利用者の値で開き直したときは、前に取った難所を出す。
+      // 同じ道を同じ条件・利用者の値で開き直したときは、前に取った負荷を出す。
       staleTime: Infinity,
     },
     getQueryClient(),
@@ -192,7 +192,7 @@ function FactList({ rows }: { rows: readonly RoadFactRow[] }) {
   );
 }
 
-/** この道の属性。押した所に近い道の答えから分かる事実に、難所を取ったときに届くタグを足し、**同じ項目は1度だけ**出す（答えとタグの
+/** この道の属性。押した所に近い道の答えから分かる事実に、負荷を取ったときに届くタグを足し、**同じ項目は1度だけ**出す（答えとタグの
  * 両方が持つ項目がある）。中は日本語で読める値だけにし、英語の生の値・登録外のタグ（`name`・`ref`等、OSM編集者が自由に
  * 書ける）は、数が読めないため、さらに畳んだ「その他のタグ」に置く。畳んでおく——走行中に読むものではなく、開いたままだと
  * 地図の上の枠からはみ出す。 */

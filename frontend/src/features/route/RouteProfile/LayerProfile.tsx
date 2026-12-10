@@ -36,7 +36,7 @@ interface LayerProfileProps {
   riding: boolean;
 }
 
-/** 道のりのグラフの「表示」の図。選んだ情報の折れ線を上に、道の区分の帯を下から積んで同じ横軸に描き、図の下に情報ごとの要約を出す。 */
+/** 道のりのグラフの「レイヤ」の図。選んだ情報の折れ線を上に、道の区分の帯を下から積んで同じ横軸に描き、図の下に情報ごとの要約を出す。 */
 export default function LayerProfile({
   scale,
   shown,
@@ -89,7 +89,7 @@ export default function LayerProfile({
       valueTicks={valueTicks}
       riding={riding}
       waypoints={waypoints}
-      // 図の下の要約は、情報ごとに値の1行だけにする（凡例は「グラフに出す情報」の一覧の行に出し、図の場所を取らない）。
+      // 図の下の要約は、情報ごとに値の1行だけにする（凡例は「グラフに表示する情報」の一覧の行に出し、図の場所を取らない）。
       // 帯は値が無いときだけ文で言う（その地点の区分は、区間の小窓のチップが出す）。
       caption={
         <div className={cn(profileTextClass(riding), "tabular-nums", "text-muted")}>

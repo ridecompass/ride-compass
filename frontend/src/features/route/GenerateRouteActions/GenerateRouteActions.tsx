@@ -80,7 +80,7 @@ export function RouteCountPicker({
   );
 }
 
-/** 作っている間だけ出す「やめる」。押すと作るのをやめ、作る前の画面に戻る。 */
+/** 作っている間だけ出す「キャンセル」。押すと作るのをやめ、作る前の画面に戻る。 */
 export function CancelGenerationButton({
   generation,
 }: {

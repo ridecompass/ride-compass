@@ -36,7 +36,7 @@ interface RoutePanelsProps {
   onRide?: (routeId: string) => void;
 }
 
-/** 「ルート結果」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出す。 */
+/** 「ルートの候補」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出す。 */
 function outcomeParts({ route, profileLayers, mapTheme, onRide, panels, isMobile }: RoutePanelsProps) {
   const { results, generation, splice } = route;
   return {
@@ -69,7 +69,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
   if (isMobile || !panels.panelsShown) return null;
   const outcome = outcomeParts(props);
   // 走行中に出したパネルは、帯の「ルート」で閉じる（畳むボタンを並べない）。開いている間は「ルート設定」の見出しの行の右端に
-  // 置き、区分の操作に数えない（押しても「ルート結果」で選んだ区間を外さない）。
+  // 置き、区分の操作に数えない（押しても「ルートの候補」で選んだ区間を外さない）。
   const sidebarToggle = navigating ? undefined : (
     <Button
       variant={panels.sidebarCollapsed ? undefined : "ghost"}
@@ -114,7 +114,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
 
           <div {...panels.touchPanel("routeOutcome")}>
             <SectionDisclosure
-              title="ルート結果"
+              title="ルートの候補"
               active={panels.activePanel === "routeOutcome"}
               trailing={
                 outcome.actions !== null ? (
@@ -123,7 +123,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
               }
               open={panels.outcomeOpen}
               onOpenChange={panels.setOutcomeOpen}
-              usage="押すと開いたり畳んだりします。作った候補と、その難所の内訳がここに並びます。"
+              usage="押すと開いたり畳んだりします。作った候補と、その負荷の内訳がここに並びます。"
             >
               <div className="flex flex-col gap-2">
                 <PreviousCandidatesBar previous={route.previous} />
@@ -141,7 +141,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
 const CLOSED_HIDDEN = "contents group-data-[level=closed]/sheet:hidden";
 
 /**
- * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルート結果」の顔で出し、顔の間は見出しの行の
+ * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルートの候補」の顔で出し、顔の間は見出しの行の
  * 「条件を変える」「‹ 候補へ戻る」で移る。作り直したあとは、どちらの顔でも見出しの上に前の候補へ戻す1行を出す。
  * 走行中は、帯の「ルート」で出している間だけ出す。
  */
@@ -187,13 +187,13 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   const { results } = route;
-  // 選んだ候補の詳細の顔。地図で区間を押したときも開く（その区間を、区間ごとの難所で選んだ形で見せる）。地図は見えたままで、
-  // 区間ごとの難所と地図は連動する。編集の間は出さない（候補の顔が編集面になる）。
+  // 選んだ候補の詳細の顔。地図で区間を押したときも開く（その区間を、区間ごとの負荷で選んだ形で見せる）。地図は見えたままで、
+  // 区間ごとの負荷と地図は連動する。編集の間は出さない（候補の顔が編集面になる）。
   if ((panels.outcomeDetail || results.selectedRouteSegment !== null) && !route.splice.panel) {
     return (
       <BottomSheet
         {...sheetProps}
-        title="ルート結果"
+        title="ルートの候補"
         header={
           <SplitRow
             start={
@@ -228,7 +228,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   return (
     <BottomSheet
       {...sheetProps}
-      title="ルート結果"
+      title="ルートの候補"
       header={
         <>
           {previousBar}

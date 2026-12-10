@@ -66,7 +66,7 @@ export function PlaceRow({ place, icon: Icon, usage, onChoose, action }: PlaceRo
 }
 
 interface KnownPlacesProps {
-  /** 一覧の名前（「保存した地点」「検索の履歴」。見出しに出す）。 */
+  /** 一覧の名前（「保存済みの地点」「検索の履歴」。見出しに出す）。 */
   label: string;
   icon: MapIconComponent;
   places: readonly PlaceCandidate[];

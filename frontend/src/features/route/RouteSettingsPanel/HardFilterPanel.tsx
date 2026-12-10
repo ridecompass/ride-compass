@@ -28,7 +28,7 @@ import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 // 「ルート設定」区分の「道路」タブ。道の区分の行ごとに、避け方の段を目盛りで選び、
 // 選べない行（自転車が通れない道）は既定の段に固定して出す。行は画面の設定が配る見出しごとにまとめる。行・段の名前（倍率）と色は画面の
 // 設定が配る。並びの上の
-// 「地図で見る」は、このタブを出している間に段を地図の道に塗るかを選ぶ。
+// 「地図に表示」は、このタブを出している間に段を地図の道に塗るかを選ぶ。
 
 interface HardFilterPanelProps {
   /** 行（選べない行を含む）・段と、行をまとめる見出し（画面の設定が配る。届くまでは行も段も無い）。 */
@@ -36,8 +36,8 @@ interface HardFilterPanelProps {
   /** 選んだ段（選んでいない行は無い）。 */
   roadAvoidance: RoadAvoidanceOverride;
   onRoadAvoidanceChange: (next: RoadAvoidanceOverride) => void;
-  /** 「地図で見る」（このタブを出している間、段を地図の道に塗るか）と、塗れない理由。地図の無い所（管理画面のひな形の編集）では
-   * 渡さず、「地図で見る」を出さない。 */
+  /** 「地図に表示」（このタブを出している間、段を地図の道に塗るか）と、塗れない理由。地図の無い所（管理画面のひな形の編集）では
+   * 渡さず、「地図に表示」を出さない。 */
   roadTabMap?: RoadTabMap;
 }
 
@@ -59,7 +59,7 @@ export default function HardFilterPanel({
     .filter(({ rows }) => rows.length > 0);
   return (
     <div className="flex flex-col">
-      {/* 「地図で見る」と段の凡例を1行に並べ、収まらない幅でだけ凡例を折り返す。 */}
+      {/* 「地図に表示」と段の凡例を1行に並べ、収まらない幅でだけ凡例を折り返す。 */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1">
         {roadTabMap !== undefined && (
           <label className={cn("text-body", "flex items-center gap-1.5")} data-usage={t("route.hardFilter.mapUsage")}>

@@ -35,7 +35,7 @@ function formatSegmentArrivalTime(iso: string | null): string | null {
   return iso === null ? null : formatJstHourMinute(new Date(iso));
 }
 
-/** 「区間を地図で見る」。区間を選んでも地図は動かないので、地図を区間へ寄せるのは押したときだけ（道のりのグラフの右上）。 */
+/** 「区間を地図に表示」。区間を選んでも地図は動かないので、地図を区間へ寄せるのは押したときだけ（道のりのグラフの右上）。 */
 export interface SectionOnMap {
   /** 選んだ区間が地図の見えている所の外にあるか。外ならボタンを色で目立たせる（地図に線と印が見えない理由の代わりに、次に押すものを見せる）。 */
   readonly outside: boolean;
@@ -59,7 +59,7 @@ export function SectionOnMapButton({ onMap }: { onMap: SectionOnMap }) {
 }
 
 /** 選んだ区間の小窓（道のりのグラフの表示の断面）。上の帯に到達予想、その下にグラフで選んでいる層の区間の値（線の層は平均と最大の
- * 勾配、帯の層は区間に占める区分の割合の多い順）と、分に丸めて1分以上になる軸の難所を出す。1分に満たない難所は、どの軸でも
+ * 勾配、帯の層は区間に占める区分の割合の多い順）と、分に丸めて1分以上になる軸の負荷を出す。1分に満たない負荷は、どの軸でも
  * 区間を避けるかの判断を変えないので出さない。 */
 export default function SegmentDetail({
   selection,
@@ -116,7 +116,7 @@ export default function SegmentDetail({
             </span>
           ))}
           {bands.length > 0 && (
-            // 難所の内訳の行と同じ形の行で並べる。札にして横へ並べると、小窓の幅が札の行で決まって広がる。
+            // 負荷の内訳の行と同じ形の行で並べる。札にして横へ並べると、小窓の幅が札の行で決まって広がる。
             <ul className={cn("text-body", "m-0 flex list-none flex-col gap-0.5 p-0")}>
               {bands.map(({ layer, row, share }) => (
                 <li key={`${layer.id}-${row.key}`} className="flex items-baseline gap-1.5">

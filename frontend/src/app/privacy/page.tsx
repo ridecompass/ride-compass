@@ -16,7 +16,7 @@ export default function PrivacyPage() {
         でログインしてもらい、ログインすることがこのポリシーと利用規約への同意になります。アプリを使うことは、走行モードで走った走りを送って走行ログに残すことへの同意になります。
       </p>
 
-      <LegalSection title="集めるもの">
+      <LegalSection title="収集する情報">
         <LegalList
           items={[
             "走りの位置と時刻の連続（走行モードの間に端末が測った位置・高さ・速さ・向き・誤差と、その時刻）",
@@ -29,7 +29,7 @@ export default function PrivacyPage() {
         />
       </LegalSection>
 
-      <LegalSection title="使い道">
+      <LegalSection title="利用目的">
         <LegalList
           items={[
             "あなたが走行ログで自分の走りを見返すこと",
@@ -38,26 +38,26 @@ export default function PrivacyPage() {
         />
       </LegalSection>
 
-      <LegalSection title="持たないもの">
+      <LegalSection title="保存しない情報">
         <p className="m-0">
           名前・メールアドレス・IP アドレスは、アカウントにも走りにも結び付けて持ちません。Google
           からは、アカウントを見分ける番号だけを受け取ります。
         </p>
       </LegalSection>
 
-      <LegalSection title="外へ出さないこと">
+      <LegalSection title="第三者への提供">
         <p className="m-0">
           個人ごとの走りを、運営者の外へ出すこと（第三者へ渡す・公開する・売る）はしません。分析の結果を外で示すときは、個人の走りが分からない形にします。
         </p>
       </LegalSection>
 
-      <LegalSection title="持つ期間">
+      <LegalSection title="保存期間">
         <p className="m-0">
           走りは、あなたが消すまで持ちます。同意をやめても、それまでに残した走りは消えずに残ります（消したいときは下の「走りの消し方」）。
         </p>
       </LegalSection>
 
-      <LegalSection title="同意のやめ方と走りの消し方">
+      <LegalSection title="同意の取り消しと走行ログの削除">
         <LegalList
           items={[
             "同意をやめる: 走行ログのページで同意をやめられます。やめるとアプリを使えなくなり、地図の画面を開くと最初の画面に戻ります。",

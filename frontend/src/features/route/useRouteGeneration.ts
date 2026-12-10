@@ -46,7 +46,7 @@ export interface RouteGenerationInputs {
   hasRoutes: boolean;
   /** 生成の結果（backendの並び＝先頭が最も良い候補）。候補0件でも呼ぶ。 */
   onGenerated: (routes: RouteCandidate[]) => void;
-  /** 押した「生成」の結果（候補・候補0件・失敗・入力の誤り）。どれも「ルート結果」でしか中身が見えない。 */
+  /** 押した「生成」の結果（候補・候補0件・失敗・入力の誤り）。どれも「ルートの候補」でしか中身が見えない。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
   /** 出発地が実際の位置でないまま「生成」を押した（生成せず、結果も知らせない）。 */
   onOriginMissing: () => void;
@@ -74,7 +74,7 @@ export function useRouteGeneration({
   onOriginMissing,
 }: RouteGenerationInputs) {
   const t = useTranslations();
-  // 実行中は順番待ちか実行中かと経過時間を出し（ボタンの名前と「ルート結果」欄）、終わった後は直近の案内を「ルート結果」欄に残す。
+  // 実行中は順番待ちか実行中かと経過時間を出し（ボタンの名前と「ルートの候補」欄）、終わった後は直近の案内を「ルートの候補」欄に残す。
   const [generation, setGeneration] = useState<Generation>(GENERATION_IDLE);
   const [generatedConditions, setGeneratedConditions] = useState<GeneratedConditions | null>(null);
   // 作っている生成をやめる口（作っていなければnull）。
@@ -149,7 +149,7 @@ export function useRouteGeneration({
         input: generatedInput,
         applied: used,
       });
-      // 候補が出たことは「ルート結果」の一覧と合図で分かるので、案内は候補0件のときだけ持つ。
+      // 候補が出たことは「ルートの候補」の一覧と合図で分かるので、案内は候補0件のときだけ持つ。
       if (candidates.length === 0) {
         notice = {
           kind: "empty",
