@@ -96,7 +96,7 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
           <GuideText text={t("guideText", { burdenPaint: tCommon("burdenPaint") })} />
         </InfoPopover>
         <span className="tabular-nums">
-          <span className={cn("text-body", "font-semibold", "text-accent-text")}>{heading.label}</span>{" "}
+          <span className={cn("text-body", "font-bold", "text-accent-text")}>{heading.label}</span>{" "}
           <span className={cn("text-body", "text-muted")}>{t("degrees", { degrees: String(heading.degrees) })}</span>
         </span>
       </div>
@@ -147,8 +147,7 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
                   transform={`rotate(${bearing} ${x} ${y})`}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fontSize={cardinal ? 22 : 13}
-                  fontWeight={cardinal ? 600 : 400}
+                  className={cardinal ? cn("text-body", "font-bold") : "text-caption"}
                   fill={label === "N" ? "var(--color-danger)" : cardinal ? "var(--foreground)" : "var(--color-muted)"}
                 >
                   {label}

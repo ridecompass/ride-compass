@@ -109,7 +109,7 @@ export default function SegmentDetail({
                 <GradientAxisIcon size={14} />
               </span>
               <span className="sr-only">{t("layerGrade", { layer: layer.label })}</span>
-              <span className="font-semibold">{t("mean", { grade: formatGrade(mean) })}</span>
+              <span className="font-bold">{t("mean", { grade: formatGrade(mean) })}</span>
               {sustained !== null && (
                 <span className={textVariants({ variant: "hint" })}>{t("max", { grade: formatGrade(sustained) })}</span>
               )}

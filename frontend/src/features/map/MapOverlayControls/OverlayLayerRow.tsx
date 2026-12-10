@@ -116,7 +116,7 @@ export default function OverlayLayerRow({
   return (
     <li className={cn("text-body", "flex flex-col")}>
       <div className="flex items-center gap-1">
-        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-0.5" title={title}>
+        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5" title={title}>
           <Checkbox checked={layer.on} onCheckedChange={() => onToggle(layer.id, !layer.on)} aria-label={layer.label} />
           <span aria-hidden="true" className="inline-flex w-5 flex-shrink-0 justify-center">
             <layer.icon size={16} />

@@ -98,7 +98,7 @@ export default function LegendDetails({
             />
           ) : (
             <>
-              {axis.label && <div className={cn("text-caption", "font-bold", "text-neutral")}>{axis.label}</div>}
+              {axis.label && <div className={cn("text-caption", "font-bold", "text-muted")}>{axis.label}</div>}
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {axis.legend.map((entry) => {
                   const hidden = axis.hiddenKeys.includes(entry.key);

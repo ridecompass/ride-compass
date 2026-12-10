@@ -17,6 +17,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { downloadGpx } from "@/features/route/gpxExport";
 import { translate } from "@/i18n/config";
 import { makeRouteCandidate } from "@/testing/routeFixtures";
+import { MoreMenu } from "@/components/MoreMenu/MoreMenu";
+
 import RouteCandidateActions from "./RouteCandidateActions";
 
 vi.mock("@/features/route/gpxExport", async (importOriginal) => ({
@@ -37,7 +39,11 @@ function renderActions(props: Partial<ComponentProps<typeof RouteCandidateAction
     onClearSegment: vi.fn(),
     ...props,
   };
-  render(<RouteCandidateActions {...all} />);
+  render(
+    <MoreMenu usage="">
+      <RouteCandidateActions {...all} />
+    </MoreMenu>,
+  );
   return all;
 }
 

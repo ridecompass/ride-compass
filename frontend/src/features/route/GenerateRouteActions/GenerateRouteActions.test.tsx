@@ -20,7 +20,7 @@ const PROGRESS = translate("route.generation.running", { seconds: "3" });
 const IDLE = {
   conditionsDirty: false,
   running: false,
-  progressLabel: "",
+  progressLabel: undefined,
   submit: () => Promise.resolve(),
   cancel: () => {},
 };
@@ -56,7 +56,7 @@ describe("生成", () => {
   ])("名前は、%s", (_, state, name) => {
     render(
       <GenerateRouteActions
-        generation={{ ...IDLE, ...state, progressLabel: PROGRESS }}
+        generation={{ ...IDLE, ...state, progressLabel: state.running ? PROGRESS : undefined }}
         routeCount={{ maxRoutesInput: "8", setMaxRoutesInput: () => {} }}
       />,
     );

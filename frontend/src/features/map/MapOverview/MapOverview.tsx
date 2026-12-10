@@ -2,7 +2,6 @@
 
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useTranslations } from "next-intl";
-import { translate } from "@/i18n/config";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
@@ -29,6 +28,7 @@ import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
 import { useStoredState } from "@/hooks/useStoredState";
 
 import { cn } from "@/lib/cn";
+import { CloseMark } from "@/components/ui/icons/marks";
 
 const COLLAPSED_STORAGE_KEY = "ridecompass:map-overview-collapsed";
 /** 俯瞰図に残す高速道路の線の幅（px）。気象の色を覆わない細さにする。 */
@@ -186,12 +186,12 @@ function OverviewMap({
       <Button
         variant="float"
         size="icon"
-        className={cn("text-caption", "absolute top-0 right-0")}
+        className="absolute top-0 right-0"
         aria-label={t("close")}
         usage={t("closeUsage")}
         onClick={onCollapse}
       >
-        {translate("common.marks.close")}
+        <CloseMark />
       </Button>
     </section>
   );

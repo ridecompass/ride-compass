@@ -53,7 +53,7 @@ export default function LegendCheckboxList({
             onCheckedChange={() => onSetHidden(hiddenAfterToggleAll(legend, hiddenKeys))}
             aria-label={heading ? t("toggleAllOf", { heading }) : t("toggleAll")}
           />
-          <span className={cn("text-caption", "font-bold", "text-neutral")}>{heading || t("heading")}</span>
+          <span className={cn("text-caption", "font-bold", "text-muted")}>{heading || t("heading")}</span>
         </label>
       )}
       <div className="m-0 flex list-none flex-col gap-0.5 p-0">

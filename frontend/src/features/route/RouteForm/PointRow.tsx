@@ -69,11 +69,11 @@ export default function PointRow({
       )}
     >
       {/* 行の全体を押す。長い名前は省かずに折り返すので、部品の縮まない形と1行の形を外し、行の高さを文字に合わせる。
-          名前が読める幅を下限に持つ。 */}
+          名前が読める幅を下限に持つ。高さの下限は、行の縁（上下1px）と合わせて一覧の行の36pxにする。 */}
       <Button
         variant="menu"
         size="bare"
-        className={cn("min-w-0 flex-[1_1_12rem] shrink gap-2 text-left whitespace-normal", "leading-normal")}
+        className={cn("min-h-8.5 min-w-0 flex-[1_1_12rem] shrink gap-2 text-left whitespace-normal", "leading-normal")}
         aria-label={t("route.pointRow.name", { title, name: name ?? t("route.points.unset") })}
         aria-pressed={selected}
         onClick={() => onOpen("search", null)}

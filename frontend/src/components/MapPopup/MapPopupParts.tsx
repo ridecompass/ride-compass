@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { PointIconSwatch } from "@/components/PointIconSwatch/PointIconSwatch";
-import { Button } from "@/components/ui/Button/Button";
+import { BackButton } from "@/components/ui/Button/Button";
 import { OffRoadDistanceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
@@ -17,6 +17,7 @@ import { getQueryClient } from "@/lib/queryClient";
 import { placeLinkQuery } from "@/services/placeLinkApi";
 
 import { facilityPosition, type Facility } from "./facilityRows";
+import { BackMark } from "@/components/ui/icons/marks";
 
 const hintClass = cn(textVariants({ variant: "hint" }), "m-0");
 
@@ -43,20 +44,14 @@ export function PopupHeader({ label, children }: { label: string; children: Reac
   );
 }
 
-/** 上の帯の左の「‹ 区間」。押すと区間の小窓へ戻る。 */
+/** 上の帯の左の「区間」へ戻る操作。押すと区間の小窓へ戻る。 */
 export function BackToSegmentButton({ onBack }: { onBack: () => void }) {
   const t = useTranslations("common.mapPopup");
   return (
-    <Button
-      variant="text"
-      size="sm"
-      edge="start"
-      className="flex-none"
-      onClick={onBack}
-      usage={t("backToSegmentUsage")}
-    >
+    <BackButton className="flex-none" onClick={onBack} usage={t("backToSegmentUsage")}>
+      <BackMark />
       {t("backToSegment")}
-    </Button>
+    </BackButton>
   );
 }
 

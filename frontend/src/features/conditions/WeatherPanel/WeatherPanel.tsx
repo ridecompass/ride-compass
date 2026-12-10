@@ -154,7 +154,7 @@ export default function WeatherPanel({ amedas, error, today, todayError, mapBear
       </PopoverTrigger>
       <PopoverContent layer="header" className="w-72 max-w-[calc(100vw-2*var(--space-3))]" side="bottom" align="start">
         <p className={cn(textVariants({ variant: "note" }), "tracking-wide", "font-bold")}>{t("amedas")}</p>
-        <p className={cn("text-body", "font-semibold")}>
+        <p className={cn("text-body", "font-bold")}>
           {amedas.station_name}
           <span className="ml-2 tabular-nums">{formatJstHourMinute(new Date(amedas.observed_at))}</span>
         </p>

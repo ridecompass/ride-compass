@@ -27,6 +27,7 @@ import { cn } from "@/lib/cn";
 import type { PlaceCandidate } from "@/types/route";
 
 import { fieldBoxClass, fieldInputClass } from "@/components/ui/Input/Input";
+import { BackMark, CloseMark, RemoveMark } from "@/components/ui/icons/marks";
 
 interface PointSearchProps {
   /** 置く地点の呼び名（見出しと欄の読み上げに出す）。 */
@@ -174,13 +175,29 @@ export default function PointSearch({
           className={cn("flex-none", "text-foreground")}
           usage={t("clearUsage")}
         >
-          ✕
+          <RemoveMark />
         </Button>
       )}
     </form>
   );
 
-  if (isMobile && !savedOnly) {
+  /** 「現在地」と、地図をタップして置けるなら「地図で指定」（画面いっぱいは一覧の行、小窓はチップ）。 */
+  const placeButtons = (variant?: "menu") => (
+    <>
+      <Button variant={variant} disabled={onHere === null} onClick={chooseHere} usage={t("hereUsage", { title })}>
+        <LocateIcon />
+        {tCommon("here")}
+      </Button>
+      {placing && (
+        <Button variant={variant} onClick={onClose} usage={t("onMapUsage", { placeOnMap: placeOnMapUsage(title) })}>
+          <SelectedSpotIcon />
+          {t("onMap")}
+        </Button>
+      )}
+    </>
+  );
+
+  if (searchFillsScreen(isMobile, savedOnly)) {
     return (
       <SearchScreen
         name={t("find", { title })}
@@ -199,22 +216,7 @@ export default function PointSearch({
           />
         ) : (
           <>
-            <div className={cn("flex flex-col", SCREEN_LIST)}>
-              <Button variant="menu" disabled={onHere === null} onClick={chooseHere} usage={t("hereUsage", { title })}>
-                <LocateIcon />
-                {tCommon("here")}
-              </Button>
-              {placing && (
-                <Button
-                  variant="menu"
-                  onClick={onClose}
-                  usage={t("onMapUsage", { placeOnMap: placeOnMapUsage(title) })}
-                >
-                  <SelectedSpotIcon />
-                  {t("onMap")}
-                </Button>
-              )}
-            </div>
+            <div className={cn("flex flex-col", SCREEN_LIST)}>{placeButtons("menu")}</div>
             {savedList(SCREEN_LIST)}
             {historyList(SCREEN_LIST)}
           </>
@@ -250,24 +252,13 @@ export default function PointSearch({
           onClick={onClose}
           usage={t("closeUsage")}
         >
-          ✕
+          <CloseMark />
         </Button>
       </div>
       {!savedOnly && searchForm(t("placeholder"), "flex-none")}
       {!typed && (!savedOnly || placed !== null) && (
         <div className="flex flex-wrap gap-1">
-          {!savedOnly && (
-            <Button disabled={onHere === null} onClick={chooseHere} usage={t("hereUsage", { title })}>
-              <LocateIcon />
-              {tCommon("here")}
-            </Button>
-          )}
-          {placing && !savedOnly && (
-            <Button onClick={onClose} usage={t("onMapUsage", { placeOnMap: placeOnMapUsage(title) })}>
-              <SelectedSpotIcon />
-              {t("onMap")}
-            </Button>
-          )}
+          {!savedOnly && placeButtons()}
           {placed !== null && (
             <Button
               aria-label={t("save", { name: placed.name })}
@@ -295,11 +286,16 @@ export default function PointSearch({
   );
 }
 
+/** スマホの住所・施設の検索は、小窓でなく画面いっぱいに開く（保存した地点だけのときは行の上の小窓）。 */
+export function searchFillsScreen(isMobile: boolean, savedOnly: boolean): boolean {
+  return isMobile && !savedOnly;
+}
+
 /** 画面いっぱいの検索の一覧の並べ方: 行の内の余白を画面の端の側へ出し、行の印を見出しと同じ左端にそろえる。 */
 const SCREEN_LIST = "-ml-2";
 
 /**
- * スマホの住所・施設の検索の画面（画面いっぱいに開き、条件の板と重ねない）。頭の行に「‹」（閉じて条件の板へ戻る）と打つ欄を置き、その下を
+ * スマホの住所・施設の検索の画面（画面いっぱいに開き、条件の板と重ねない）。頭の行に戻る印（閉じて条件の板へ戻る）と打つ欄を置き、その下を
  * 送れる中身にする。開くと欄へ移ってキーボードを出し、中の欄でない所を押しても欄から外れない（キーボードを出したまま一覧を押せる）。
  * Escape でも閉じる。
  */
@@ -338,7 +334,7 @@ function SearchScreen({
           if (event.target !== inputRef.current) event.preventDefault();
         }}
       >
-        {/* 「‹」の右に続く欄の左端を、下の一覧の名前の左端にそろえる。 */}
+        {/* 戻る印の右に続く欄の左端を、下の一覧の名前の左端にそろえる。 */}
         <div className="flex flex-none items-center gap-0.5 px-2 py-2">
           <Button
             variant="ghost"
@@ -348,7 +344,7 @@ function SearchScreen({
             onClick={onClose}
             usage={t("closeUsage")}
           >
-            ‹
+            <BackMark />
           </Button>
           {searchForm}
         </div>

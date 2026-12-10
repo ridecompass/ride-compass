@@ -2,9 +2,9 @@
 
 import type { ComponentProps, ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import BottomSheet from "@/components/BottomSheet/BottomSheet";
+import BottomSheet, { SHEET_CLOSED_HIDDEN } from "@/components/BottomSheet/BottomSheet";
 import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure";
-import { Button } from "@/components/ui/Button/Button";
+import { BackButton, Button } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
 import type { MapTheme } from "@/lib/mapTheme";
@@ -17,6 +17,7 @@ import PreviousCandidatesBar from "@/features/route/RouteOutcome/PreviousCandida
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
+import { BackMark, CloseMark, MenuMark } from "@/components/ui/icons/marks";
 
 interface RoutePanelsProps {
   panels: ReturnType<typeof usePagePanels>;
@@ -82,7 +83,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
       usage={t("route.panels.toggleUsage")}
       {...{ [PANEL_NEUTRAL_ATTRIBUTE]: "" }}
     >
-      {panels.sidebarCollapsed ? t("common.marks.menu") : t("common.marks.close")}
+      {panels.sidebarCollapsed ? <MenuMark /> : <CloseMark />}
     </Button>
   );
   return (
@@ -140,11 +141,11 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
 }
 
 /** 板の閉じた段で中身を隠す包み（開いた段では並びに関わらない）。 */
-const CLOSED_HIDDEN = "contents group-data-[level=closed]/sheet:hidden";
+const CLOSED_HIDDEN = `contents ${SHEET_CLOSED_HIDDEN}`;
 
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルートの候補」の顔で出し、顔の間は見出しの行の
- * 「条件を変える」「‹ 候補へ戻る」で移る。作り直したあとは、どちらの顔でも見出しの上に前の候補へ戻す1行を出す。
+ * 「条件を変える」「候補へ戻る」で移る。作り直したあとは、どちらの顔でも見出しの上に前の候補へ戻す1行を出す。
  * 走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
@@ -157,15 +158,10 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     const backToOutcome = route.results.routes.length > 0 && (
       <SplitRow
         start={
-          <Button
-            usage={t("route.panels.backToOutcomeUsage")}
-            variant="text"
-            size="sm"
-            edge="start"
-            onClick={() => panels.setMobileFace("routeOutcome")}
-          >
+          <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.setMobileFace("routeOutcome")}>
+            <BackMark />
             {t("route.panels.backToOutcomeCount", { count: String(route.results.routes.length) })}
-          </Button>
+          </BackButton>
         }
       />
     );
@@ -180,15 +176,13 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
             <SplitRow
               start={
                 <span className="flex items-center gap-2">
-                  <Button
-                    variant="text"
-                    size="sm"
-                    edge="start"
+                  <BackButton
                     usage={t("route.settingsTabs.backToGenerateUsage")}
                     onClick={() => onSettingsTabChange("generate")}
                   >
+                    <BackMark />
                     {t("route.settingsTabs.backToGenerate")}
-                  </Button>
+                  </BackButton>
                   <SettingsTabsList detailsOnly />
                 </span>
               }
@@ -218,18 +212,16 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
         header={
           <SplitRow
             start={
-              <Button
-                variant="text"
-                size="sm"
-                edge="start"
+              <BackButton
                 usage={t("route.panels.backToOutcomeUsage")}
                 onClick={() => {
                   panels.setOutcomeDetail(false);
                   results.selectSegment(null);
                 }}
               >
+                <BackMark />
                 {t("route.panels.backToOutcome")}
-              </Button>
+              </BackButton>
             }
             end={
               results.shownCandidate && (
@@ -255,15 +247,12 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
           {previousBar}
           <SplitRow
             start={
-              <Button
-                variant="text"
-                size="sm"
-                edge="start"
+              <BackButton
                 usage={t("route.panels.changeConditionsUsage")}
                 onClick={() => panels.setMobileFace("routeSettings")}
               >
                 {t("route.panels.changeConditions")}
-              </Button>
+              </BackButton>
             }
             end={outcome.actions}
           />

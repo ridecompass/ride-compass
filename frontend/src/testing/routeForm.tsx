@@ -17,7 +17,11 @@ import type { Coordinates, PointTarget } from "@/types/route";
 
 type Props = ComponentProps<typeof RouteForm>;
 /** 部品へ渡す値。生成の条件の欄（`conditions`）とほかの props を並べて渡し、`renderForm` が分ける。 */
-type Options = Partial<Props["conditions"]> & Partial<Omit<Props, "conditions">>;
+type Options = Partial<Props["conditions"]> &
+  Partial<Omit<Props, "conditions" | "mobile">> & {
+    /** スマホの板の条件の顔として描くか（下の「ルート生成」は描かない）。 */
+    isMobile?: boolean;
+  };
 
 /** 出発地の位置（現在地）。 */
 export const ORIGIN = { latitude: 35.75, longitude: 139.73 };
@@ -139,8 +143,8 @@ export function renderForm(options: Options = {}, tab: SettingsTab = "generate",
               lookup={lookup}
               onPlace={onPlace}
               savedPlaces={savedPlaces ?? storedPlaces}
-              isMobile={isMobile}
               placing={placing}
+              mobile={isMobile ? { createRoute: () => null, onOpenDetails: () => {} } : undefined}
               weightsPanel={weightsPanel}
               exclusionsPanel={exclusionsPanel}
               saveConditionsButton={saveConditionsButton}

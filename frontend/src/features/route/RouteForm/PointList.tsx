@@ -9,7 +9,7 @@ import { ReorderHandleIcon } from "@/components/ui/icons/lucideIcons";
 import { Popover } from "@/components/ui/Popover/Popover";
 import { textVariants } from "@/components/ui/Text/Text";
 import PointMark from "@/components/PinMark/PointMark";
-import PointSearch from "@/features/route/PlaceSearch/PointSearch";
+import PointSearch, { searchFillsScreen } from "@/features/route/PlaceSearch/PointSearch";
 import type { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import { chooseResultOf, pointNames, pointTitle } from "@/features/route/pointNames";
 import { waypointsFull, type GenerationConditionsState } from "@/features/route/useGenerationConditions";
@@ -22,6 +22,7 @@ import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 import PointRow from "./PointRow";
 import { PointPopoverAnchor, usePointPopoverFocus } from "./PointPopoverPlacement";
 import { useReorderDrag } from "./useReorderDrag";
+import { RemoveMark } from "@/components/ui/icons/marks";
 
 type PointListConditions = Pick<
   GenerationConditionsState,
@@ -63,12 +64,13 @@ export interface PointListProps {
   onPlace: (target: PointTarget, candidate: PlaceCandidate) => void;
   /** 保存した地点（検索の打つ前に出し、候補の☆で保存する）。 */
   savedPlaces: SavedPlacesState;
-  /** スマホか（住所・施設の検索は画面いっぱいに開き、保存した地点の小窓は行の上に開く。PC はどちらも行の右の小窓）。 */
-  isMobile: boolean;
   /** 地図をタップすると選んでいる地点を置けるか（置けない間は、置き方の文と小窓の「地図で指定」から地図を外す）。 */
   placing: boolean;
-  /** スマホで「経由地を追加」と同じ行の右に置く操作。 */
-  footer?: ReactNode;
+  /**
+   * スマホで描くときの、「経由地を追加」と同じ行の右に置く操作。無ければ PC の形で描く（スマホは住所・施設の検索を画面いっぱいに開き、
+   * 保存した地点の小窓を行の上に開く。PC はどちらも行の右の小窓）。
+   */
+  mobile?: { footer: ReactNode };
 }
 
 /**
@@ -93,11 +95,11 @@ export default function PointList({
   lookup,
   onPlace,
   savedPlaces,
-  isMobile,
   placing,
-  footer,
+  mobile,
 }: PointListProps) {
   const t = useTranslations();
+  const isMobile = mobile !== undefined;
   const { loop, waypoints, removeWaypoint, reorderPoints, destination, clearDestination, foundAt } = conditions;
   const selected = conditions.selectedPoint;
   // 開いている小窓（住所・施設で探すか、保存した地点から選ぶか）。閉じていれば null。
@@ -156,8 +158,7 @@ export default function PointList({
   const full = waypointsFull(waypoints);
   const newWaypoint: PointTarget = { role: "waypoint", index: null };
   const adding = isSelected(newWaypoint) && !full;
-  // スマホの住所・施設の検索は小窓でなく画面いっぱいに開くので、小窓を開かない。
-  const popover = searching && !(isMobile && opened === "search");
+  const popover = searching && !searchFillsScreen(isMobile, opened === "saved");
 
   const markOf = (target: PointTarget, size: number) => (
     <PointMark
@@ -221,7 +222,7 @@ export default function PointList({
         }}
         usage={t("route.pointList.cancelAddingUsage")}
       >
-        ✕
+        <RemoveMark />
       </Button>
       <span className="size-7 flex-none" />
     </PointRow>
@@ -315,7 +316,7 @@ export default function PointList({
                     waypoint: String(target.role === "waypoint"),
                   })}
                 >
-                  ✕
+                  <RemoveMark />
                 </Button>
               )}
               <Button
@@ -357,12 +358,12 @@ export default function PointList({
           </li>
         )}
       </ol>
-      {isMobile && (
+      {mobile && (
         <div className="flex items-center justify-between gap-2 group-data-[level=small]/sheet:hidden">
           <Button variant="text" size="sm" edge="start" {...addWaypoint}>
             {t("route.pointList.addWaypoint")}
           </Button>
-          {footer}
+          {mobile.footer}
         </div>
       )}
       {popover && <PointPopoverAnchor listRef={listRef} />}

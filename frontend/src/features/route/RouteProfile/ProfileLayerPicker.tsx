@@ -39,7 +39,7 @@ export default function ProfileLayerPicker({ title, label, usage, count, guide, 
         </Button>
       </PopoverTrigger>
       <PopoverContent side="bottom" align="end" scroll className={cn("w-72 px-3 py-2.5", "rounded-sm")}>
-        <p className={cn("mb-1", "font-semibold")}>{title}</p>
+        <p className={cn("mb-1", "font-bold")}>{title}</p>
         {guide && <div className={cn("text-hint", "mb-2", "text-muted")}>{guide}</div>}
         <ul aria-label={title} className={cn("text-body", "flex flex-col gap-1")}>
           {children}

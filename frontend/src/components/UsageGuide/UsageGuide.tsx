@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
 import { USAGE_GUIDE_ATTRIBUTE, isInUsageGuide } from "@/components/ui/usageMarks";
 import { isUnselectedTab, usageTargetOf, useLiveTarget } from "./usageTarget";
+import { CloseMark } from "@/components/ui/icons/marks";
 
 /** 値を動かすキー。説明を見る状態では、フォーカスのある部品の値を変えさせない。 */
 const VALUE_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
@@ -187,7 +188,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
           aria-label={t("usageGuide.popover")}
         >
           <div className="flex items-start justify-between gap-2">
-            <p className="m-0 font-semibold">{target?.name ?? t("usageGuide.unnamed")}</p>
+            <p className="m-0 font-bold">{target?.name ?? t("usageGuide.unnamed")}</p>
             <Button
               usage={null}
               variant="ghost"
@@ -197,7 +198,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
               // 説明だけを閉じ、部品を選ぶ続きへ戻る。
               onClick={() => setTarget(null)}
             >
-              {t("marks.close")}
+              <CloseMark />
             </Button>
           </div>
           <p className={cn(textVariants({ variant: target?.usage ? "body" : "hint" }), "m-0")}>

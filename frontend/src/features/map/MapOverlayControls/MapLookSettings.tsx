@@ -22,7 +22,7 @@ function Setting({ label, description, children }: { label: string; description:
   const hint = useRowDescription(label, description, t("infoUsage"), false);
   return (
     <div className="flex flex-col gap-1">
-      <span className={cn("flex items-center gap-1", "font-semibold")}>
+      <span className={cn("flex items-center gap-1", "font-bold")}>
         {label}
         {hint.toggle}
       </span>

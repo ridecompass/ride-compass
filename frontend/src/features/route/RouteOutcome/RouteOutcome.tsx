@@ -31,6 +31,7 @@ import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route
 import type { RouteResults } from "@/features/route/useRouteResults";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { RouteCandidate } from "@/types/route";
+import { ForwardMark } from "@/components/ui/icons/marks";
 
 /** 名前の列で群を見分ける印（意味は辞書の`route.outcome.group`が、指を置いたときの吹き出しと読み上げの名前に持つ）。生成した候補は印を持たない。 */
 const GROUP_MARKS = {
@@ -52,10 +53,10 @@ interface RouteOutcomeProps {
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
   /** スマホの板を閉じているか。閉じている間は、選んだ候補の「走行開始」だけを出す。 */
-  closed?: boolean;
+  closed: boolean;
   /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
-  /** 選んだ候補の詳細（道のりのグラフ・注意・元との違い）を開く（スマホ）。あれば詳細をここに出さず入口（「区間ごとの負荷 ›」）を置き、
+  /** 選んだ候補の詳細（道のりのグラフ・注意・元との違い）を開く（スマホ）。あれば詳細をここに出さず入口（「区間ごとの負荷」）を置き、
    * 無ければ（PC）詳細をカードの下に続けて出す。 */
   onOpenDetail?: () => void;
 }
@@ -135,7 +136,7 @@ export default function RouteOutcome({
   splice,
   profileLayers,
   onRide,
-  closed = false,
+  closed,
   mapTheme,
   onOpenDetail,
 }: RouteOutcomeProps) {
@@ -275,7 +276,7 @@ export default function RouteOutcome({
             {onOpenDetail && (
               <Button variant="text" size="sm" edge="start" onClick={onOpenDetail} usage={t("outcome.detailUsage")}>
                 {t("difficulty.chart")}
-                <span aria-hidden="true">›</span>
+                <ForwardMark />
               </Button>
             )}
             {onRide && (
