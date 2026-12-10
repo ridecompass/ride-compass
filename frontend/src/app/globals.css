@@ -26,12 +26,13 @@
   /* 文字の役割と大きさ。アプリの文字の大きさはこの段だけで持ち、幅で詰めない（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
    * Tailwindの既定の段は消し、画面は`text-caption`等の役割の名前で選ぶ。名前は lib/cn.ts の THEME_TEXT にも書く（tailwind-merge が
    * 文字の大きさと知る名前）。caption: 小（目盛り・件数）、hint: 従と補、body: 主と本、input: 入力欄（16px未満だと
-   * iOS Safariが入れるときに拡大する）、title: 板の外のページの見出し、glance-*: 走行中に離れて読む字。 */
+   * iOS Safariが入れるときに拡大する）、heading: 板と小窓の見出し、title: 板の外のページの見出し、glance-*: 走行中に離れて読む字。 */
   --text-*: initial;
   --text-caption: 0.75rem;
   --text-hint: 0.8125rem;
   --text-body: 0.9375rem;
   --text-input: 1rem;
+  --text-heading: 1.0625rem;
   --text-title: 1.375rem;
   --text-glance-sm: 1.5rem;
   --text-glance: 2rem;
