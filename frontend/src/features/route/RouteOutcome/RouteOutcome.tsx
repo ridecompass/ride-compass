@@ -104,7 +104,7 @@ function CardValue({ text, best }: { text: string; best: boolean }) {
   return (
     <span
       data-state={best ? "best" : undefined}
-      className={cn(best && "-mx-1 rounded-xs bg-best-soft px-1 font-bold text-foreground")}
+      className={cn(best && "-ml-1 rounded-xs bg-best-soft px-1 font-bold text-foreground")}
     >
       {text}
       {best && <span className="sr-only">{t("best")}</span>}
