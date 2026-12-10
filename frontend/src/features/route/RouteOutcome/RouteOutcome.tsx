@@ -61,14 +61,6 @@ interface RouteOutcomeProps {
   onOpenDetail?: () => void;
 }
 
-/** ほかの候補より負荷がはっきり小さい候補（1件だけのとき）。候補が1件なら比べる相手が無いので null。 */
-function leastBurdenId(routes: readonly RouteCandidate[]): string | null {
-  if (routes.length < 2) return null;
-  const least = Math.min(...routes.map((route) => route.penalty.total_seconds));
-  const at = routes.filter((route) => route.penalty.total_seconds === least);
-  return at.length === 1 ? at[0].id : null;
-}
-
 interface CardFigure {
   value: number;
   text: string;
@@ -106,11 +98,16 @@ function bestCardValues(routes: readonly RouteCandidate[]): Record<CardColumn, R
   return { duration: best("duration"), distance: best("distance"), burden: best("burden") };
 }
 
-/** カードの1つの値。その列でいちばん良い値は、太く本文の色で強める（`data-state="best"`）。 */
+/** カードの1つの値。その列でいちばん良い値は、薄い緑の下地と太字で強め（`data-state="best"`）、読み上げにも添える（色だけで伝えない）。 */
 function CardValue({ text, best }: { text: string; best: boolean }) {
+  const t = useTranslations("route.outcome");
   return (
-    <span data-state={best ? "best" : undefined} className={cn(best && "font-bold text-foreground")}>
+    <span
+      data-state={best ? "best" : undefined}
+      className={cn(best && "-mx-1 rounded-xs bg-best-soft px-1 font-bold text-foreground")}
+    >
       {text}
+      {best && <span className="sr-only">{t("best")}</span>}
     </span>
   );
 }
@@ -203,7 +200,6 @@ export default function RouteOutcome({
 
   // 候補のカードの1段で、カードを押すと候補を選ぶ。カードは所要時間・距離・負荷を持ち、開かずに見比べられる。カードの下に
   // 詳細の入口（スマホ）と「走行開始」を置き、PC は詳細を続けて出す。
-  const leastBurden = leastBurdenId(routes);
   const best = bestCardValues(routes);
   const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
@@ -252,7 +248,6 @@ export default function RouteOutcome({
                         </span>
                       )}
                       {name}
-                      {route.id === leastBurden && <> {t("outcome.leastBurden")}</>}
                     </span>{" "}
                     <CardValue text={cardValue.duration(route)?.text ?? "—"} best={best.duration.has(route.id)} />{" "}
                     <span className={cn("text-caption", "font-normal text-muted")}>
