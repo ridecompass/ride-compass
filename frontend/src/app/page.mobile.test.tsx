@@ -5,6 +5,7 @@
  * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補の板へ移り、作り直しをやめると条件の板に残ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は「ルート生成」の右の距離のボタンから選ぶこと・目的地が決まるまで「ルート生成」を押せないこと・
+ * 閉じた段の「ルート生成」の左に、どこから何を作るかを出し、押すと開くこと・
  * 中の段の間は地図の左下の全体図を出さないこと。閉じている間に候補が出たら小の段で開き、最後の段を開き直しても覚えていること
  * （閉じた板の見え方は CSS で決まるので、画面の撮影で見る）。
  *
@@ -39,6 +40,7 @@ import { mapOnScreen } from "@/testing/maplibre";
 
 /** 地点の呼び名。 */
 const ORIGIN_NAME = translate("common.pin.origin");
+const DESTINATION_NAME = translate("common.pin.destination");
 /** 距離のチップの名前（周回は1周の長さ、目的地へは距離）。 */
 const chipName = (loop: boolean, value: string) =>
   translate("route.routeForm.distanceChip", { loop: String(loop), value });
@@ -252,6 +254,38 @@ describe("スマホの板", () => {
     expect(screen.queryByRole("region", { name: translate("map.overview.name") })).toBeNull();
     await user.click(grip());
     expect(await screen.findByRole("region", { name: translate("map.overview.name") })).toBeInTheDocument();
+  });
+
+  it("閉じた段の「ルート生成」の左に、周回は出発地と周回、目的地へは出発地 → 目的地を出し、押すと小の段で開く。目的地が無ければ未設定であることを出し、押すと目的地を選んで開く", async () => {
+    useMobileLayout();
+    const { user } = renderHome();
+    const board = () => within(settingsBoard());
+    const summary = (name: RegExp | string) => board().getByRole("button", { name });
+    // 目的地が無い間は、1行と地点の行が同じ名前になる。地点の行だけが押した状態を持つ。
+    const unsetDestination = pointRowName(DESTINATION_NAME, translate("route.points.unset"));
+    const destinationRow = (pressed: boolean) => board().getByRole("button", { name: unsetDestination, pressed });
+    const unsetSummary = () =>
+      board()
+        .getAllByRole("button", { name: unsetDestination })
+        .find((button) => !button.hasAttribute("aria-pressed"));
+
+    pullGripDown();
+    await user.click(summary(`${translate("common.here")} ${translate("route.shape.loop")}`));
+    expect(boardLevel(settingsBoard())).toBe("small");
+
+    // 出発地を選んでおき、目的地を選び直すのが閉じた段の1行であることを見る。
+    await user.click(board().getByRole("radio", { name: translate("route.shape.destination") }));
+    await user.click(board().getByRole("button", { name: new RegExp(`^${pointRowName(ORIGIN_NAME, "")}`) }));
+    await user.keyboard("{Escape}");
+    expect(destinationRow(false)).toBeInTheDocument();
+    pullGripDown();
+    await user.click(unsetSummary()!);
+    expect(boardLevel(settingsBoard())).toBe("small");
+    expect(destinationRow(true)).toBeInTheDocument();
+
+    clickMap(ELSEWHERE);
+    pullGripDown();
+    expect(summary(`${translate("common.here")} ${translate("route.points.mapPlaced")}`)).toBeInTheDocument();
   });
 
   it("板を閉じている間に候補が出たら小の段で開く。最後の段は開き直しても覚えている", async () => {

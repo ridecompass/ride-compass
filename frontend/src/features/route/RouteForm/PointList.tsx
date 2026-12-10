@@ -77,6 +77,27 @@ export interface PointListProps {
   mobile?: { footer: ReactNode };
 }
 
+type PointNamesSource = Pick<PointListProps, "origin" | "originManual" | "originLocated" | "originFound"> & {
+  conditions: Pick<PointListConditions, "waypoints" | "destination" | "foundAt">;
+};
+
+/** 地点の名前（名前を持たない地点は、位置から引いた辺りで呼ぶ）と、位置から辺りを返す関数。 */
+export function usePointNames({ conditions, origin, originManual, originLocated, originFound }: PointNamesSource) {
+  const { waypoints, destination, foundAt } = conditions;
+  const originPlaced = originLocated ? origin : null;
+  const areaOf = usePlaceAreas([originPlaced, ...waypoints, destination].filter((point) => point !== null));
+  const names = pointNames({
+    waypoints,
+    destination,
+    foundAt,
+    originFound,
+    originManual,
+    originLocated,
+    areas: { origin, areaOf },
+  });
+  return { names, areaOf };
+}
+
 /**
  * 地点の縦の一覧: 見出し「地点」の右に「経由地を追加」を置き、その下に出発地 → 経由地 → 終点（目的地なら目的地、周回なら押せない
  * 「出発地へ戻る」）を点線でつなぐ。行を押すとその地点を選び、その地点の検索を開く（PC は行に付く小窓、スマホは画面いっぱい）。
@@ -122,16 +143,7 @@ export default function PointList({
   }
 
   const originPlaced = originLocated ? origin : null;
-  const areaOf = usePlaceAreas([originPlaced, ...waypoints, destination].filter((point) => point !== null));
-  const names = pointNames({
-    waypoints,
-    destination,
-    foundAt,
-    originFound,
-    originManual,
-    originLocated,
-    areas: { origin, areaOf },
-  });
+  const { names, areaOf } = usePointNames({ conditions, origin, originManual, originLocated, originFound });
 
   // 並べ替える行（出発地・経由地・目的地）。置いていない目的地は空の行で、動かせないが、経由地をそこへ動かすと目的地になる。
   const targets: PointTarget[] = [

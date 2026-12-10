@@ -9,6 +9,8 @@ import { cn } from "@/lib/cn";
 import { CancelGenerationButton, GenerateButton } from "./GenerateRouteActions";
 
 interface CreateRouteButtonProps {
+  /** ボタンの左に置くもの（無ければ`null`）。空いた幅を使う。 */
+  lead: ReactNode;
   /** ボタンの右につなぐ、作り方の選択（距離）。受けた`variant`で描き、押せない間もボタンと同じ形にそろえる。作っている間は出さない。
    * 中身が自分の置き場を開くなら、この組の上の段に開く。 */
   option: (variant: "primary" | "secondary") => ReactNode;
@@ -23,12 +25,13 @@ interface CreateRouteButtonProps {
  * 1つのボタンに見えない。距離は押せないときも選べる）。理由は書かない（見れば分かる）。
  * 作っている間は、文字を進み方に替え、隣に「キャンセル」を出す。
  */
-export default function CreateRouteButton({ generation, option }: CreateRouteButtonProps) {
+export default function CreateRouteButton({ generation, lead, option }: CreateRouteButtonProps) {
   const t = useTranslations();
   const disabled = generation.blocked !== null && !generation.running;
   const variant = disabled ? "secondary" : "primary";
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end">
+      {lead}
       <GenerateButton
         generation={generation}
         variant={variant}

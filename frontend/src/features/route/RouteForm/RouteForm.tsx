@@ -11,7 +11,8 @@ import type { GenerationConditionsState } from "@/features/route/useGenerationCo
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import { DISTANCE_STEP_KM, ROUTE_SHAPE_NAMES } from "@/features/route/savedConditions";
 import { Button } from "@/components/ui/Button/Button";
-import PointList from "./PointList";
+import PointList, { usePointNames } from "./PointList";
+import { pointTitle } from "@/features/route/pointNames";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { RulerIcon } from "@/components/ui/icons/lucideIcons";
 import { Toggle } from "@/components/ui/Toggle/Toggle";
@@ -46,12 +47,14 @@ interface RouteFormProps extends Omit<PointListProps, "conditions" | "mobile"> {
   /** 「保存済み」タブの、保存したコースの一覧。 */
   savedConditionsPanel: React.ReactNode;
   /**
-   * スマホの板の条件の顔として描くときの操作。無ければ PC の形で描く。`createRoute`は主役のボタンを、右につなぐ距離の操作（`option`）と
-   * 組んで返す。
+   * スマホの板の条件の顔として描くときの操作。無ければ PC の形で描く。`createRoute`は主役のボタンを、左に置くもの（`lead`）と
+   * 右につなぐ距離の操作（`option`）と組んで返す。
    */
   mobile?: {
-    createRoute: (option: (variant: "primary" | "secondary") => ReactNode) => ReactNode;
+    createRoute: (option: (variant: "primary" | "secondary") => ReactNode, lead: ReactNode) => ReactNode;
     onOpenDetails: () => void;
+    /** 地点の行を見せる（基本のタブを、板の小の段で）。 */
+    onOpenPoints: () => void;
   };
 }
 
@@ -201,12 +204,16 @@ export default function RouteForm({
         </div>
       </KeptTabContent>
 
-      {/* スマホは「ルート生成」をどのタブでも板の下に貼り付け、どの段でも見せる。作り方の選択である距離をその右につなぐ。 */}
+      {/* スマホは「ルート生成」をどのタブでも板の下に貼り付け、どの段でも見せる。作り方の選択である距離をその右につなぎ、
+          どこから何を作るかの1行を左に置くものとして渡す（ボタンだけでは、何ができるのかが読めない）。 */}
       {mobile && (
         <div className="sticky bottom-0 z-10 mt-2 flex bg-background">
-          {mobile.createRoute((variant) => (
-            <DistanceChip conditions={conditions} variant={variant} />
-          ))}
+          {mobile.createRoute(
+            (variant) => (
+              <DistanceChip conditions={conditions} variant={variant} />
+            ),
+            <PointsSummary conditions={conditions} points={points} onOpen={mobile.onOpenPoints} />,
+          )}
         </div>
       )}
     </div>
@@ -266,6 +273,57 @@ function MobileGenerateTab({ conditions, points, onOpenDetails }: MobileGenerate
         />
       </div>
     </div>
+  );
+}
+
+/**
+ * 「ルート生成」の左に置く、どこから何を作るかの1行（周回は出発地と周回、目的地へは出発地 → 目的地）。押すと
+ * 地点の行を開く。目的地へ向かうのに目的地が無ければ目的地が未設定であることを出し、押すと目的地を選んで開く（地図をタップすると置ける）。
+ */
+function PointsSummary({
+  conditions,
+  points,
+  onOpen,
+}: Pick<RouteFormProps, "conditions"> & {
+  points: Omit<PointListProps, "conditions" | "mobile">;
+  onOpen: () => void;
+}) {
+  const t = useTranslations();
+  const { names } = usePointNames({ conditions, ...points });
+  const { loop, destination } = conditions;
+  const destinationNeeded = !loop && destination === null;
+  return (
+    <Button
+      variant="text"
+      size="sm"
+      className="min-w-0 flex-1 shrink justify-start"
+      onClick={() => {
+        if (destinationNeeded) conditions.selectPoint({ role: "destination" });
+        onOpen();
+      }}
+      usage={t("route.routeForm.pointsSummaryUsage", { destinationNeeded: String(destinationNeeded) })}
+    >
+      {destinationNeeded ? (
+        <span className="truncate">
+          {t("route.pointRow.name", { title: pointTitle({ role: "destination" }), name: t("route.points.unset") })}
+        </span>
+      ) : (
+        <>
+          <span className="truncate">{names.origin}</span>
+          {loop ? (
+            <>
+              <LoopRouteIcon />
+              {ROUTE_SHAPE_NAMES.loop}
+            </>
+          ) : (
+            <>
+              <span aria-hidden="true">→</span>
+              <span className="truncate">{names.destination}</span>
+            </>
+          )}
+        </>
+      )}
+    </Button>
   );
 }
 

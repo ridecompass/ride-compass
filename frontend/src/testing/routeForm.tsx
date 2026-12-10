@@ -144,7 +144,9 @@ export function renderForm(options: Options = {}, tab: SettingsTab = "generate",
               onPlace={onPlace}
               savedPlaces={savedPlaces ?? storedPlaces}
               placing={placing}
-              mobile={isMobile ? { createRoute: () => null, onOpenDetails: () => {} } : undefined}
+              mobile={
+                isMobile ? { createRoute: () => null, onOpenDetails: () => {}, onOpenPoints: () => {} } : undefined
+              }
               weightsPanel={weightsPanel}
               exclusionsPanel={exclusionsPanel}
               saveConditionsButton={saveConditionsButton}
