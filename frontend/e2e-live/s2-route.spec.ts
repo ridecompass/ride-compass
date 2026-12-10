@@ -19,7 +19,7 @@ test("S2 ルート生成（生成後）", async ({ page }) => {
   // デバッグログは`[map:error]`を読むため。
   const watch = await openLive(page, { storedState: { "ridecompass:debug-enabled": "1" } });
 
-  const settings = await openMobileSheet(page, "ルート設定");
+  const settings = await openMobileSheet(page, "settings");
   const distanceKm = 15;
   await setDistance(settings, distanceKm);
   const started = Date.now();

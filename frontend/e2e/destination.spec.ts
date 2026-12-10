@@ -1,5 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import { expandMobileSheet, KEYBOARD_HEIGHT, openMapApp, openMobileApp, openMobileSheet } from "./fixtures";
+
+const DESTINATION = translate("common.pin.destination");
+const DESTINATION_SHAPE = translate("route.shape.destination");
+/** 目的地の行のボタンの名前（`name`は置いた地点の名前）。 */
+const destinationRow = (name: string) => translate("route.pointRow.name", { title: DESTINATION, name });
+const UNSET_ROW = destinationRow(translate("route.points.unset"));
+const SEARCH_BOX = translate("route.search.input", { title: DESTINATION });
+const SEARCH_DIALOG = translate("route.search.find", { title: DESTINATION });
+const SEARCH_RESULTS = translate("route.search.candidates");
 
 // 地点を探して置く操作の、実ブラウザでしか出ない挙動（パターン4 観点1・2）。
 
@@ -19,18 +29,18 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
     routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates: [candidate] } })),
   });
 
-  await page.getByRole("radio", { name: "目的地" }).click();
-  await page.getByRole("button", { name: "目的地 未設定", exact: true }).click();
-  const searchBox = page.getByRole("searchbox", { name: "目的地を住所・施設名で検索" });
+  await page.getByRole("radio", { name: DESTINATION_SHAPE }).click();
+  await page.getByRole("button", { name: UNSET_ROW, exact: true }).click();
+  const searchBox = page.getByRole("searchbox", { name: SEARCH_BOX });
   await searchBox.fill("王子");
   await searchBox.press("Enter");
   await page
-    .getByRole("list", { name: "検索結果" })
-    .getByRole("button", { name: /^東京都北区王子一丁目/ })
+    .getByRole("list", { name: SEARCH_RESULTS })
+    .getByRole("button", { name: new RegExp(`^${candidate.name}`) })
     .click();
 
   // ピンの位置（印の要素の中心）が、地図がその地点を描く位置にある。寄せる動きが終わるまで待つ。
-  const pin = page.getByRole("img", { name: "目的地", exact: true });
+  const pin = page.getByRole("img", { name: DESTINATION, exact: true });
   const offset = async () => {
     const box = (await pin.boundingBox())!;
     const at = await page.evaluate(
@@ -62,7 +72,7 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
   await page.mouse.up();
 
   const request = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/routes/generate"));
-  await page.getByRole("button", { name: "ルート生成" }).click();
+  await page.getByRole("button", { name: translate("route.generate.name") }).click();
   const { destination } = (await request).postDataJSON() as { destination: { latitude: number; longitude: number } };
   // 動かした量に比べて十分小さい差なら、落とした先に動いている。
   const distance = (a: typeof target, b: typeof target) =>
@@ -74,19 +84,21 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
 // 当たり判定を持たないので、ここで見る。
 test("小窓を開いたまま地図を押すと小窓を閉じるだけで地点を置かず、閉じてから押すと置く", async ({ page }) => {
   await openMapApp(page);
-  await page.getByRole("radio", { name: "目的地" }).click();
-  await page.getByRole("button", { name: "目的地 未設定", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "目的地を検索" });
+  await page.getByRole("radio", { name: DESTINATION_SHAPE }).click();
+  await page.getByRole("button", { name: UNSET_ROW, exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: SEARCH_DIALOG });
   await expect(dialog).toBeVisible();
   const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const at = { x: canvas.x + canvas.width * 0.75, y: canvas.y + canvas.height / 2 };
 
   await page.mouse.click(at.x, at.y);
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: "目的地 未設定", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: UNSET_ROW, exact: true })).toBeVisible();
 
   await page.mouse.click(at.x, at.y);
-  await expect(page.getByRole("button", { name: "目的地 地図で指定した地点", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: destinationRow(translate("route.points.mapPlaced")), exact: true }),
+  ).toBeVisible();
 });
 
 /**
@@ -120,14 +132,14 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
   await openMobileApp(page, {
     routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates } })),
   });
-  const settings = await openMobileSheet(page, "ルート設定");
-  await settings.getByRole("radio", { name: "目的地" }).click();
+  const settings = await openMobileSheet(page, "settings");
+  await settings.getByRole("radio", { name: DESTINATION_SHAPE }).click();
   await expandMobileSheet(settings);
-  await settings.getByRole("button", { name: "目的地 未設定", exact: true }).click();
-  const searchBox = page.getByRole("searchbox", { name: "目的地を住所・施設名で検索" });
+  await settings.getByRole("button", { name: UNSET_ROW, exact: true }).click();
+  const searchBox = page.getByRole("searchbox", { name: SEARCH_BOX });
   await expect(searchBox).toBeFocused();
   const keyboardTop = await showKeyboard(page);
-  const screen = page.getByRole("dialog", { name: "目的地を検索" });
+  const screen = page.getByRole("dialog", { name: SEARCH_DIALOG });
   // 画面は、キーボードの上までの見える範囲いっぱいに開く（条件の板は覆われて見えない）。
   const expectFillsAboveKeyboard = () =>
     expect(async () => {
@@ -136,7 +148,7 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
     }).toPass();
   await expectFillsAboveKeyboard();
   await searchBox.fill("浅草寺");
-  const list = page.getByRole("list", { name: "検索結果" });
+  const list = page.getByRole("list", { name: SEARCH_RESULTS });
   await expect(list).toBeVisible();
   await expectFillsAboveKeyboard();
   const box = (await searchBox.boundingBox())!;
@@ -150,7 +162,7 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
   expect(choiceBox.y + choiceBox.height).toBeLessThanOrEqual(keyboardTop);
   await choice.click();
 
-  await expect(settings.getByRole("button", { name: `目的地 ${candidate.name}`, exact: true })).toBeVisible();
+  await expect(settings.getByRole("button", { name: destinationRow(candidate.name), exact: true })).toBeVisible();
 });
 
 // 小窓を開いている間のブラウザの「戻る」は、アプリから離れずに小窓だけを閉じ、ルート設定の板に戻る。閉じたあと（「戻る」でも ✕ でも）の「戻る」は
@@ -162,11 +174,11 @@ test("モバイル: 小窓を開いている間の「戻る」は小窓だけを
   await page.goto("about:blank");
   await openMobileApp(page);
   const appUrl = page.url();
-  const settings = await openMobileSheet(page, "ルート設定");
-  await settings.getByRole("radio", { name: "目的地" }).click();
+  const settings = await openMobileSheet(page, "settings");
+  await settings.getByRole("radio", { name: DESTINATION_SHAPE }).click();
   await expandMobileSheet(settings);
-  const searchButton = settings.getByRole("button", { name: "目的地 未設定", exact: true });
-  const closeButton = page.getByRole("button", { name: "検索を閉じる" });
+  const searchButton = settings.getByRole("button", { name: UNSET_ROW, exact: true });
+  const closeButton = page.getByRole("button", { name: translate("route.search.close") });
 
   await searchButton.click();
   await expect(closeButton).toBeVisible();

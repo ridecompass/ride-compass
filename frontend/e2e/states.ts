@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import { costAxisCatalog, costAxisEntry, TWO_COST_AXES } from "@/testing/costAxes";
 import { makeRouteCandidate, routeThrough, type Places } from "@/testing/routeFixtures";
 import {
@@ -12,6 +13,7 @@ import {
   openMobileSheet,
   routeGenerateResponseFixture,
   runGeneration,
+  waitForMapLoaded,
 } from "./fixtures";
 import type { Opener, Spot } from "./pageHelpers";
 
@@ -49,15 +51,17 @@ async function settle(page: Page): Promise<string> {
 /** 画面を開き、基本の状態（開いたものが無い）で落ち着くまで待つ。 */
 export async function openApp(page: Page): Promise<void> {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "メニュー" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("地図を読み込み中…")).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: translate("common.headerMenu.label") })).toBeVisible({
+    timeout: 30_000,
+  });
+  await waitForMapLoaded(page);
   await settle(page);
 }
 
 /** ルートを1回生成して落ち着くまで待つ。スマホ幅の板は候補の顔になる。 */
 export async function generate(page: Page, width: WidthName): Promise<void> {
   if (width === "mobile") {
-    await generateInMobileSheet(page, await openMobileSheet(page, "ルート設定"));
+    await generateInMobileSheet(page, await openMobileSheet(page, "settings"));
   } else {
     await runGeneration(page);
   }
@@ -137,32 +141,41 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
     }),
   ];
   await page.route(`${API_BASE}/api/routes/generate/*`, (route) => route.fulfill({ json: doneJobFixture(result) }));
-  const settings = width === "mobile" ? await openMobileSheet(page, "ルート設定") : null;
+  const settings = width === "mobile" ? await openMobileSheet(page, "settings") : null;
   const scope = settings ?? page;
   if (settings) await expandMobileSheet(settings);
-  await scope.getByRole("radio", { name: "目的地" }).click();
-  await scope.getByRole("button", { name: "目的地 未設定", exact: true }).click();
-  await page.getByRole("button", { name: "地図で指定" }).click();
+  const destination = translate("common.pin.destination");
+  await scope.getByRole("radio", { name: translate("route.shape.destination") }).click();
+  await scope
+    .getByRole("button", {
+      name: translate("route.pointRow.name", { title: destination, name: translate("route.points.unset") }),
+      exact: true,
+    })
+    .click();
+  await page.getByRole("button", { name: translate("route.search.onMap") }).click();
   // スマホ幅は、条件の顔の間だけ地図で地点を置けるので、板の上の見えている地図を押す。
   await clickVisible(page, SPLICE_PLACES.D);
-  await expect(scope.getByRole("button", { name: "目的地を削除" })).toBeEnabled();
+  await expect(
+    scope.getByRole("button", { name: translate("route.pointList.remove", { title: destination }) }),
+  ).toBeEnabled();
   // 合成は「ルートの候補」の見出しの「その他」の奥にある（中身は body の直下へ開く）。
   if (settings) {
     const sheet = await generateInMobileSheet(page, settings);
-    await sheet.getByRole("button", { name: "その他" }).click();
+    await sheet.getByRole("button", { name: translate("common.moreMenu") }).click();
   } else {
     await runGeneration(page);
-    await page.getByRole("button", { name: "その他" }).click();
+    await page.getByRole("button", { name: translate("common.moreMenu") }).click();
   }
-  await page.getByRole("button", { name: "ルートを合成" }).click();
+  await page.getByRole("button", { name: translate("route.candidate.splice") }).click();
   await settle(page);
   await clickVisible(page, SPLICE_PLACES.VIA);
   await settle(page);
+  const applied = translate("route.splice.applied", { count: "1" });
   if (width === "mobile") {
-    const sheet = await openMobileSheet(page, "ルートの候補");
-    await expect(sheet.getByText("1回")).toBeVisible();
+    const sheet = await openMobileSheet(page, "outcome");
+    await expect(sheet.getByText(applied)).toBeVisible();
   } else {
-    await expect(page.getByText("1回")).toBeVisible();
+    await expect(page.getByText(applied)).toBeVisible();
   }
   await settle(page);
 }

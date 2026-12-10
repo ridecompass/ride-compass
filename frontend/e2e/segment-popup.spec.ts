@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import { clickFeature, doneJobFixture, generateRoutes, openMobileApp, routeGenerateResponseFixture } from "./fixtures";
+
+const SEGMENT_HEADER = translate("route.segment.header");
 
 // 地図で押した区間の小窓の、×の大きさと置き方（パターン4 観点1・3）。
 
@@ -15,7 +18,7 @@ test("モバイル: 地図で押した区間の小窓の×は、24px四方以上
 
   await clickFeature(page, "routeSegment");
 
-  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: "区間の詳細の見出し" }) });
+  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
   const close = (await popup.locator(".maplibregl-popup-close-button").boundingBox())!;
   expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(24);
 });
@@ -66,30 +69,31 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
       const map = window.__liveMap();
       return { center: map.getCenter().toArray(), zoom: map.getZoom() };
     });
-  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: "区間の詳細の見出し" }) });
+  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
   /** 区間の線を細かく刻んだ点のうち、小窓の箱の中に映るもの。 */
   const covered = () =>
-    page.evaluate((line) => {
-      const map = window.__liveMap();
-      const canvas = map.getCanvas().getBoundingClientRect();
-      const box = document
-        .querySelector(".maplibregl-popup:has([aria-label='区間の詳細の見出し'])")!
-        .getBoundingClientRect();
-      const steps = 100;
-      const inside: { x: number; y: number }[] = [];
-      for (let i = 0; i < line.length - 1; i += 1) {
-        for (let step = 0; step <= steps; step += 1) {
-          const t = step / steps;
-          const { x, y } = map.project([
-            line[i][0] + (line[i + 1][0] - line[i][0]) * t,
-            line[i][1] + (line[i + 1][1] - line[i][1]) * t,
-          ]);
-          const at = { x: canvas.left + x, y: canvas.top + y };
-          if (at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom) inside.push(at);
+    page.evaluate(
+      ({ line, header }) => {
+        const map = window.__liveMap();
+        const canvas = map.getCanvas().getBoundingClientRect();
+        const box = document.querySelector(`.maplibregl-popup:has([aria-label='${header}'])`)!.getBoundingClientRect();
+        const steps = 100;
+        const inside: { x: number; y: number }[] = [];
+        for (let i = 0; i < line.length - 1; i += 1) {
+          for (let step = 0; step <= steps; step += 1) {
+            const t = step / steps;
+            const { x, y } = map.project([
+              line[i][0] + (line[i + 1][0] - line[i][0]) * t,
+              line[i][1] + (line[i + 1][1] - line[i][1]) * t,
+            ]);
+            const at = { x: canvas.left + x, y: canvas.top + y };
+            if (at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom) inside.push(at);
+          }
         }
-      }
-      return inside;
-    }, NORTH_SOUTH_SEGMENT);
+        return inside;
+      },
+      { line: NORTH_SOUTH_SEGMENT, header: SEGMENT_HEADER },
+    );
 
   // 区間の下か上に小窓が入るなら、地図は動かない。生成で収めた区間は板の上の空きいっぱいに映り小窓の入る所が無いので、1段引いて作る。
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);

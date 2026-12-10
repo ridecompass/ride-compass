@@ -82,7 +82,7 @@ describe("RoadInspectorPopup", () => {
     // 軸は絵で出し、名前は読み上げに残す。負荷の無い軸は出さない。軸の名前は一覧の応答から引くので、負荷と別に届くのを待つ。
     await waitFor(() =>
       expect(screen.getByRole("group", { name: translate("common.mapPopup.burdenBreakdown") })).toHaveTextContent(
-        /^負荷 \+7秒登坂\+4秒路面の抵抗\+2秒向かい風\+1秒$/,
+        new RegExp(`^${translate("common.mapPopup.burden")}\\+7秒登坂\\+4秒路面の抵抗\\+2秒向かい風\\+1秒$`),
       ),
     );
     expect(screen.getByText(translate("map.roadInspector.against"))).toBeInTheDocument();
@@ -128,7 +128,7 @@ describe("負荷を取れなかったとき", () => {
     await user.click(await screen.findByRole("button", { name: translate("common.retry") }));
 
     expect(await screen.findByRole("group", { name: translate("common.mapPopup.burdenBreakdown") })).toHaveTextContent(
-      "+12秒",
+      translate("map.roadInspector.addedSeconds", { seconds: "12" }),
     );
   });
 });

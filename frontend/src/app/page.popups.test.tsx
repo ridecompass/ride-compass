@@ -116,7 +116,11 @@ describe("地図の小窓", () => {
       }),
     ]);
     await waitFor(() => expect(pointPopupLinks()).toEqual(["角の店", "駅前の店"]));
-    expect(within(header(translate("map.popup.pointHeader"))!.parentElement!).getByText("2か所")).toBeInTheDocument();
+    expect(
+      within(header(translate("map.popup.pointHeader"))!.parentElement!).getByText(
+        translate("common.mapPopup.facilityCount", { count: "2" }),
+      ),
+    ).toBeInTheDocument();
 
     clickMap(ELSEWHERE);
     await settle();

@@ -24,7 +24,7 @@ const script: CaptureScript = async ({ page, fixtures, costAxes, open, shot }) =
       await p.route("**/api/client-config*", (route) => route.fulfill({ json: config }));
     },
   });
-  const sheet = await fixtures.openMobileSheet(page, "ルート設定");
+  const sheet = await fixtures.openMobileSheet(page, "settings");
   await sheet.getByRole("button", { name: "詳しい条件" }).click();
   await sheet.getByRole("tab", { name: "難所" }).click();
   await shot("ルート設定の難所の倍率", sheet);

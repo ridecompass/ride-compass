@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import {
   BASEMAP_ORIGIN,
   MAIN_MAP_CANVAS,
@@ -6,6 +7,7 @@ import {
   installApiMocks,
   runGeneration,
   seedStoredState,
+  waitForMapLoaded,
 } from "./fixtures";
 
 // 地図（MapLibre）が実ブラウザでしか見せない挙動（パターン4 観点2）。単体テストの代役地図は
@@ -121,7 +123,7 @@ test("宣言された地図レイヤーを全部ONにしても、スタイル検
     "ridecompass:route-style-mode": "ascent",
   });
   await page.goto("/");
-  await expect(page.getByText("地図を読み込み中…")).toBeHidden({ timeout: 15_000 });
+  await waitForMapLoaded(page);
   // 一部のレイヤーはカタログが届いてから作られる。落ち着くのを待つ。
   await page.waitForTimeout(3000);
 
@@ -140,7 +142,7 @@ test("ルートを収めるとき、地図の上の操作部品が覆う所へ�
   await installApiMocks(page);
   await seedStoredState(page, { "ridecompass:debug-enabled": "1" });
   await page.goto("/");
-  await expect(page.getByText("地図を読み込み中…")).toBeHidden({ timeout: 15_000 });
+  await waitForMapLoaded(page);
   await runGeneration(page);
   await expect.poll(() => fit.padding, { timeout: 10_000 }).toBeDefined();
 
@@ -149,9 +151,20 @@ test("ルートを収めるとき、地図の上の操作部品が覆う所へ�
     const boxes = await Promise.all((await page.getByRole("button", { name }).all()).map((b) => b.boundingBox()));
     return boxes.filter((box) => box !== null);
   };
+  const rightControls = new RegExp(
+    `^(${[
+      translate("map.navigation.zoomIn"),
+      translate("map.navigation.zoomOut"),
+      translate("map.navigation.compass"),
+      translate("map.locate.label"),
+    ].join("|")})$`,
+  );
   const depths = {
-    right: (await covers(/^(拡大|縮小|地図の向き|現在地に移動)$/)).map((box) => canvas.x + canvas.width - box.x),
-    top: (await covers(/^(負荷の色分け|地図に表示する情報$)/)).map((box) => box.y + box.height - canvas.y),
+    right: (await covers(rightControls)).map((box) => canvas.x + canvas.width - box.x),
+    // 負荷の色分けのボタンは、名前の後ろに今の色分けが続く。
+    top: (await covers(new RegExp(`^(${translate("common.burdenPaint")}|${translate("map.overlay.listName")}$)`))).map(
+      (box) => box.y + box.height - canvas.y,
+    ),
   };
   for (const [edge, values] of Object.entries(depths) as [keyof typeof depths, number[]][]) {
     expect(values.length, `${edge}の辺を覆う部品が見つからない`).toBeGreaterThan(0);

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import { ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
 
 declare global {
@@ -9,7 +10,7 @@ declare global {
 }
 
 /** 本体の地図の要素。左下の俯瞰図（MapOverview.tsx）も MapLibre の地図で、DOM では本体より前に並ぶので、その中のものを除く。 */
-export const MAIN_MAP = '.maplibregl-map:not([aria-label="俯瞰図"] *)';
+export const MAIN_MAP = `.maplibregl-map:not([aria-label="${translate("map.overview.name")}"] *)`;
 /** 本体の地図の描画面。 */
 export const MAIN_MAP_CANVAS = `${MAIN_MAP} canvas.maplibregl-canvas`;
 

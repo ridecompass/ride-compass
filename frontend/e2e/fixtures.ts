@@ -9,6 +9,7 @@ import {
 } from "./mockResponses";
 import { installMapFinder } from "./liveMap";
 import { BASEMAP_STYLE_URL } from "@/features/map/basemapStyle";
+import { translate } from "@/i18n/config";
 import { accountStatus } from "@/testing/accountStatus";
 import { TWO_COST_AXES } from "@/testing/costAxes";
 import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
@@ -135,8 +136,14 @@ async function rewriteRules(): Promise<{ source: string }[]> {
 /** スマホ縦持ち相当。useIsMobile（CSSの`--breakpoint-mobile`より狭い幅で立つ`--is-mobile`の旗）のモバイル分岐に入る幅。 */
 export const MOBILE_VIEWPORT = { width: 390, height: 812 };
 
-/** モバイルの地図の下の板の顔。値は板のアクセシブル名。 */
-export type MobileSheetName = "ルート設定" | "ルートの候補";
+/** モバイルの地図の下の板の顔ごとの、板のアクセシブル名。 */
+const MOBILE_SHEET_NAMES = {
+  settings: translate("route.settingsTabs.label"),
+  outcome: translate("route.outcome.list"),
+} as const;
+
+/** モバイルの地図の下の板の顔。 */
+export type MobileSheetName = keyof typeof MOBILE_SHEET_NAMES;
 
 /**
  * localStorageの初期値を流し込む（goto前に呼ぶ）。保存される画面状態（レイヤーのON/OFF・
@@ -186,7 +193,15 @@ export async function openMapApp(page: Page, { storedState, routes }: OpenOption
   await seedStoredState(page, { ...INTRO_CLOSED, ...storedState });
   await page.addInitScript(installMapFinder);
   await page.goto("/");
-  await expect(page.getByText("地図を読み込み中…")).toBeHidden({ timeout: 15_000 });
+  await waitForMapLoaded(page);
+}
+
+/** 開いた画面の地図の読み込み中の札が消えるまで待つ。 */
+export async function waitForMapLoaded(page: Page): Promise<void> {
+  // 入口の門が開くまで地図の画面は読み上げの木の外（`inert`）にあり、札を役割では引けないので、文で待つ。
+  await expect(page.getByText(translate("map.load.loading"))).toBeHidden({
+    timeout: 15_000,
+  });
 }
 
 /** モバイル幅（`MOBILE_VIEWPORT`）で`openMapApp`する。 */
@@ -198,19 +213,19 @@ export async function openMobileApp(page: Page, options: OpenOptions = {}): Prom
 /** 板の顔ごとの、もう一方の顔からその顔へ移るボタン（「条件を変える」は後ろに並んでいる候補を作った条件の要約が、
  * 「‹ 候補へ戻る」は候補の件数が続く）。 */
 const MOBILE_FACE_SWITCH: Record<MobileSheetName, RegExp> = {
-  ルート設定: /^条件を変える/,
-  ルートの候補: /^‹ 候補へ戻る \d+件$/,
+  settings: new RegExp(`^${translate("route.panels.changeConditions")}`),
+  outcome: new RegExp(`^${translate("route.panels.backToOutcome")}`),
 };
 
 /** 作るボタンの名前（条件を変えた印の文が後ろに続くことがあるので頭で合わせる）。 */
-const GENERATE_BUTTON = /^ルート生成/;
+const GENERATE_BUTTON = new RegExp(`^${translate("route.generate.name")}`);
 
 /**
  * 地図の下の板を`name`の顔にして返す（既にその顔なら何もしない）。もう一方の顔の見出しの行のボタンで移る。
  * ハイドレーション前のクリックは画面に何も起こさないため、「押して移るまで」を再試行する（固定のwaitForTimeoutを置かない）。
  */
 export async function openMobileSheet(page: Page, name: MobileSheetName) {
-  const sheet = page.getByRole("region", { name });
+  const sheet = page.getByRole("region", { name: MOBILE_SHEET_NAMES[name] });
   await expect(async () => {
     if (!(await sheet.isVisible())) {
       await page.getByRole("button", { name: MOBILE_FACE_SWITCH[name] }).click();
@@ -222,7 +237,7 @@ export async function openMobileSheet(page: Page, name: MobileSheetName) {
 
 /** 開いている地図の下の板を中の段へ広げる（経由地・行の右の操作・「詳しい条件」は中の段でだけ出る。閉じた段からは2度押す）。 */
 export async function expandMobileSheet(sheet: Locator) {
-  const grip = sheet.getByRole("button", { name: "パネルを広げる" });
+  const grip = sheet.getByRole("button", { name: translate("common.bottomSheet.handle") });
   for (let i = 0; i < 2 && (await grip.getAttribute("aria-expanded")) !== "true"; i++) await grip.click();
   await expect(grip).toHaveAttribute("aria-expanded", "true");
 }
@@ -231,15 +246,16 @@ export async function expandMobileSheet(sheet: Locator) {
  * 「ルート設定」の板から距離の目標を指定してルートを生成し、候補が出て移った「ルートの候補」の板を返す。
  */
 export async function generateRoutes(page: Page, { distanceKm = 20 }: { distanceKm?: number } = {}) {
-  const sheet = await openMobileSheet(page, "ルート設定");
+  const sheet = await openMobileSheet(page, "settings");
   await setDistance(sheet, distanceKm);
   return generateInMobileSheet(page, sheet);
 }
 
 /** 開いている「ルート設定」の板（周回）の距離のチップで目盛りを開き、1周の長さを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。 */
 export async function setDistance(sheet: Locator, distanceKm: number) {
-  const ruler = sheet.getByRole("slider", { name: "1周の距離", exact: true });
-  if (!(await ruler.isVisible())) await sheet.getByRole("button", { name: /^1周 / }).click();
+  const ruler = sheet.getByRole("slider", { name: translate("route.routeForm.loopLength"), exact: true });
+  const chip = new RegExp(`^${translate("route.routeForm.distanceChip", { loop: "true", value: "" })}`);
+  if (!(await ruler.isVisible())) await sheet.getByRole("button", { name: chip }).click();
   await ruler.focus();
   await ruler.press("Home");
   for (let km = 5; km < distanceKm; km += 5) await ruler.press("ArrowRight");
@@ -254,7 +270,7 @@ export async function generateInMobileSheet(
   { timeout = 60_000 }: { timeout?: number } = {},
 ): Promise<Locator> {
   await settings.getByRole("button", { name: GENERATE_BUTTON }).click();
-  const outcome = page.getByRole("region", { name: "ルートの候補" });
+  const outcome = page.getByRole("region", { name: MOBILE_SHEET_NAMES.outcome });
   await expect(outcome, "候補が出ず「ルートの候補」へ移らなかった（候補0件・失敗は窓で知らせる）").toBeVisible({
     timeout,
   });

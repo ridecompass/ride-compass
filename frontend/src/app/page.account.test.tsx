@@ -21,6 +21,7 @@ import { installGoogleSignIn } from "@/testing/googleSignIn";
 import { serveHome } from "@/testing/homePage";
 
 import Home from "./page";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -34,7 +35,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const rideModeButton = () => screen.queryByRole("button", { name: "走行モード" });
+const rideModeButton = () => screen.queryByRole("button", { name: translate("ride.mode.label") });
 
 function renderHome() {
   const user = userEvent.setup();
@@ -67,8 +68,8 @@ describe("最初の画面", () => {
     await user.click(screen.getByRole("button", { name: "Google のボタン" }));
     expect(signIn.clientId).toBe(accountStatus().google_client_id);
 
-    expect(await screen.findByRole("button", { name: "走行モード" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "走行ログの記録への同意" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: translate("ride.mode.label") })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: translate("account.consent.title") })).not.toBeInTheDocument();
     expect(login.map(({ body }) => body)).toEqual([{ credential: "id-token" }]);
     expect(locate).toHaveBeenCalledTimes(1);
     expect(consent.map(({ body }) => body)).toEqual([{ terms_version: 3 }]);
@@ -87,11 +88,11 @@ describe("最初の画面", () => {
     });
     const user = renderHome();
 
-    await user.click(await screen.findByRole("button", { name: "同意して開始" }));
+    await user.click(await screen.findByRole("button", { name: translate("account.consent.agree") }));
     expect(await screen.findByRole("alert")).toHaveTextContent("規約の版が変わりました");
-    await user.click(screen.getByRole("button", { name: "同意して開始" }));
+    await user.click(screen.getByRole("button", { name: translate("account.consent.agree") }));
 
-    expect(await screen.findByRole("button", { name: "走行モード" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: translate("ride.mode.label") })).toBeInTheDocument();
     expect(consent.map(({ body }) => body)).toEqual([{ terms_version: 1 }, { terms_version: 2 }]);
   });
 
@@ -102,8 +103,8 @@ describe("最初の画面", () => {
     const user = renderHome();
     await screen.findByRole("alert");
     fail = false;
-    await user.click(screen.getByRole("button", { name: "再試行" }));
+    await user.click(screen.getByRole("button", { name: translate("account.welcome.retry") }));
 
-    expect(await screen.findByRole("button", { name: "走行モード" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: translate("ride.mode.label") })).toBeInTheDocument();
   });
 });

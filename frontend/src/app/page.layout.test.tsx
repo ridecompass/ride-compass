@@ -219,14 +219,16 @@ describe("画面の枠", () => {
 
   it("区分の開閉は、次に開いたときも同じになる。「ルート設定」を畳んでもタブと生成の行は残る", async () => {
     const { user, unmount } = renderHome();
-    await user.click(section("ルート設定"));
+    await user.click(section("settings"));
     expect(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^ルート生成/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }),
+    ).toBeInTheDocument();
     unmount();
 
     renderHome();
-    expect(section("ルート設定")).toHaveAttribute("aria-expanded", "false");
-    expect(section("ルートの候補")).toHaveAttribute("aria-expanded", "true");
+    expect(section("settings")).toHaveAttribute("aria-expanded", "false");
+    expect(section("outcome")).toHaveAttribute("aria-expanded", "true");
   });
 
   it("気象の層を出して寄せると、左下に道路を消した俯瞰図が出て同じ気象の層を描き、引くと消える。俯瞰図の読み込み中の札は、描けたときか描ける前の失敗で外れる。はじめは丸いボタンに畳んでいて、開くと出て、開け閉めを次に開いたときも覚えている", async () => {

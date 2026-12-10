@@ -124,9 +124,10 @@ describe("区間の小窓", () => {
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
 
     // 行・まとまり・段の名前は道路タブと同じ画面の設定から引き、並びは応答のまま。
+    const SEP = translate("common.listSeparator");
     expect(await screen.findByRole("list", { name: translate("route.segment.railReasons") })).toHaveTextContent(
       new RegExp(
-        `^主要地方道\\+1分道路の種類・300m・×1\\.4自転車の道${translate("route.segment.railKind", { avoided: "false" })}道路の種類・100m・×0\\.7$`,
+        `^主要地方道\\+1分${["道路の種類", "300m", "×1\\.4"].join(SEP)}自転車の道${translate("route.segment.railKind", { avoided: "false" })}${["道路の種類", "100m", "×0\\.7"].join(SEP)}$`,
       ),
     );
   });

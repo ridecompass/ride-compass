@@ -8,7 +8,7 @@ const script: CaptureScript = async ({ page, fixtures, open, patch, settle, shot
   await patch("**/api/place-area*", () => ({ area: "仮の辺り" }));
   await open();
   const mobile = (page.viewportSize()?.width ?? 1280) < 768;
-  const scope = mobile ? await fixtures.openMobileSheet(page, "ルート設定") : page;
+  const scope = mobile ? await fixtures.openMobileSheet(page, "settings") : page;
   const origin = scope.getByRole("listitem").filter({ has: scope.getByRole("button", { name: /^出発地 / }) });
   await origin.getByText("仮の辺り").waitFor();
   await settle();
