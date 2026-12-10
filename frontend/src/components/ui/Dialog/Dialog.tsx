@@ -34,7 +34,7 @@ export function DialogContent({ title, children }: DialogContentProps) {
           "p-4 text-foreground",
         )}
       >
-        <RadixDialog.Title className={textVariants({ variant: "heading" })}>{title}</RadixDialog.Title>
+        <RadixDialog.Title className={cn("text-body", "font-bold")}>{title}</RadixDialog.Title>
         <div className="mt-3">{children}</div>
         <RadixDialog.Close asChild>
           <Button

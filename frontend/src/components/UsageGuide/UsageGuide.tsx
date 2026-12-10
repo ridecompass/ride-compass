@@ -188,7 +188,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
           aria-label={t("usageGuide.popover")}
         >
           <div className="flex items-start justify-between gap-2">
-            <p className={cn(textVariants({ variant: "heading" }), "m-0")}>{target?.name ?? t("usageGuide.unnamed")}</p>
+            <p className="m-0 font-bold">{target?.name ?? t("usageGuide.unnamed")}</p>
             <Button
               usage={null}
               variant="ghost"

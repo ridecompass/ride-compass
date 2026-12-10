@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { ChooseItemsIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 interface ProfileLayerPickerProps {
@@ -40,7 +39,7 @@ export default function ProfileLayerPicker({ title, label, usage, count, guide, 
         </Button>
       </PopoverTrigger>
       <PopoverContent side="bottom" align="end" scroll className={cn("w-72 px-3 py-2.5", "rounded-sm")}>
-        <p className={cn(textVariants({ variant: "heading" }), "mb-1")}>{title}</p>
+        <p className={cn("mb-1", "font-bold")}>{title}</p>
         {guide && <div className={cn("text-hint", "mb-2", "text-muted")}>{guide}</div>}
         <ul aria-label={title} className={cn("text-body", "flex flex-col gap-1")}>
           {children}

@@ -70,7 +70,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | spacing | Tailwind既定のスペーシングスケール（0.25rem単位）を使う。`--space-*`（`var()`で読む所のための値）はそれと数値が一致し、幅で詰めない。使い方は「5-1」の余白の2段。板の中の左端の2本（「5-0」）は`@theme`の`--spacing-mark`（印の列の幅。`w-mark`）と`--spacing-name`（板の端から名前の列まで。`pl-name`）が持つ |
 | radius | `--radius-xs/sm/md/lg`（4・6・10・16px）を`globals.css`の`@theme`へ登録済み。`rounded-xs/sm/md/lg`で使える |
 | shadow | `--shadow-float`（浮いた面）・`--shadow-sheet`（地図の下の板の上の縁）・`--shadow-edge`（地図のボタンの1pxの縁）を`@theme`へ登録済み。`shadow-float`等で使える。`lib/cn.ts`の`tailwind-merge`は既定の名前しか影と知らないので、足した名前を`THEME_SHADOWS`で教える（`globals.css`と揃っていることは`structure/classNames.test.ts`が見る） |
-| font-size | `globals.css`の`@theme`で、Tailwind既定の`--text-*`を消して置き直した1つの段で、名前は役割（caption 12px・hint 13px・body 15px・input 16px・heading 17px〔板と小窓の見出し〕・title 22px〔板の外のページの見出し〕・glance-sm〜glance-lg は走行中に離れて読む字。板と小窓の中で使う組は「5-0」の文字の主従の型）。幅で詰めない。画面も部品も`text-caption`等の役割の名前で選び、役割ごとの組み合わせ（太さ・色と組む）は`ui/Text`の`textVariants`が持つ。任意値の文字の大きさ（角括弧に長さを書く形）は使わない。足した名前は`lib/cn.ts`の`THEME_TEXT`にも書く（`tailwind-merge`が知らない名前を文字の色と取り違えて消すため） |
+| font-size | `globals.css`の`@theme`で、Tailwind既定の`--text-*`を消して置き直した1つの段で、名前は役割（caption 12px・hint 13px・body 15px・input 16px・title 22px〔板の外のページの見出し〕・glance-sm〜glance-lg は走行中に離れて読む字。板と小窓の中で使う組は「5-0」の文字の主従の型）。幅で詰めない。画面も部品も`text-caption`等の役割の名前で選び、役割ごとの組み合わせ（太さ・色と組む）は`ui/Text`の`textVariants`が持つ。任意値の文字の大きさ（角括弧に長さを書く形）は使わない。足した名前は`lib/cn.ts`の`THEME_TEXT`にも書く（`tailwind-merge`が知らない名前を文字の色と取り違えて消すため） |
 | **color** | **`globals.css`の`@theme inline`で名前を付け、`text-muted`・`bg-surface`・`hover:bg-surface-hover`・`bg-surface/80`のようにTailwindの標準の色のクラスで使う。** 値は`:root`とダークの再定義が持ち、`@theme inline`は`--color-x: var(--color-x)`の形で名前だけを付ける（ユーティリティは`var(--color-x)`を読むので、ダークの再定義と配信の色〔`--color-route-splice`〕に従う。`@theme inline`へ値そのものを書くとユーティリティへ焼き込まれ、ダークが効かない）。Tailwind既定の色は`--color-*: initial`で消してあり、白と黒だけを置き直す。**綴り違い（`bg-surfce`）や既定の色（`text-red-500`）は、Tailwindが何も言わずにクラスを作らない**ので、`structure/classNames.test.ts`が`globals.css`をTailwindに読ませて、`frontend/src`の色・枠・輪・影のクラスがどれも作られることを見る。`style`で色を渡すところ（図・地図）は`var(--color-*)`で読む。**文字・アイコンの青と赤は`text-accent-text`・`text-danger-text`で塗る**——地に塗る`accent`・`danger`は白い文字を載せるためにダークでも濃いままで、文字・アイコンに使うとダークの暗い面に沈む |
 
 ### 重なり順（z-index）
@@ -149,15 +149,13 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
   行ごとに左端を変えない。文字のボタンは内の余白を外へ出し（`Button/Button.tsx: buttonVariants`の`edge`）、文字を左端にそろえる。選んだ行の塗りは左端を動かさずに外へはみ出す。
 - **まとまりは余白で見せ、線と箱は余白で足りないときだけ使う**: 行の間に線を引かず、行を箱で囲まない。まとまりの中は4・8px、
   まとまりの間は16px（「5-1」の余白の2段）。板の見出しと本文の境の線のように、性質の違う領域の境にだけ線を引く。
-- **差は大きさより太さと色で付け、1つの板の文字の大きさは見出しを除いて3つまで（見出しは本文より一段大きい）**: 名前は本文、
-  補足は小さい文字かうすい色で付け、見出しのほかは大きくして差を付けない。文字のうすい色は読める濃さ（「5-1」のコントラスト）を
-  下回らない。板と小窓の中は、次の文字の主従の型の見出しの17pxと15・13・12pxだけを使い、16pxを使わない（入力欄の16pxは除く）。
-  17pxは見出しだけに使う。役ごとの組は`components/ui/Text/Text.tsx: textVariants`が持つ。
+- **差は大きさより太さと色で付け、1つの板の文字の大きさは3つまで**: 名前は本文、補足は小さい文字かうすい色で、見出しを
+  大きくして差を付けない。文字のうすい色は読める濃さ（「5-1」のコントラスト）を下回らない。板と小窓の中は、次の文字の主従の型の
+  15・13・12pxだけを使い、17・16pxを使わない（入力欄の16pxは除く）。役ごとの組は`components/ui/Text/Text.tsx: textVariants`が持つ。
 
   | 段 | 大きさ・太さ | 役 | `textVariants` |
   |---|---|---|---|
-  | 見出し | 17px・700 | 板と小窓の見出し | `heading` |
-  | 主 | 15px・700 | 強めた値・主役のボタン | `body`に太字を足す |
+  | 主 | 15px・700 | 板と小窓の見出し・強めた値・主役のボタン | `heading` |
   | 本 | 15px・400 | 行の名前・入れた値・選択肢 | `body` |
   | 従 | 13px・600〜700 | タブと切り替え・まとまりの名前（道路・出発時刻）・文字の操作（候補へ戻る・経由地を追加・標準に戻す） | `label` |
   | 補 | 13px・400 | 単位・説明・脇のボタン | `hint` |
@@ -177,7 +175,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | 板の密度・覆う高さ | Apple [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)（止まる高さは中と大。中の段で段を踏んで見せる）／NN/g [Bottom Sheets](https://www.nngroup.com/articles/bottom-sheet/)（地図の地点の詳しさを、地図を操作し続けられる板で出す。長い中身や込み入った中身には使わない）。3分の1の目安は本アプリの値 |
 | 左端を2本にそろえる | Material [Metrics & keylines](https://m1.material.io/layout/metrics-keylines.html)（スマホの端は16dp。アイコンに続く中身は1本の左端にそろえる。部品は8dpの格子、文字は4dpの格子） |
 | 余白でまとめ、線と箱を控える | NN/g [Proximity](https://www.nngroup.com/articles/gestalt-proximity/)（近いものは同じまとまりに見え、近さは色や形の似かたより強く効く）・[Visual Hierarchy](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/)（線や背景の入れ物は、余白で足りないときだけ控えめに使う） |
-| 太さと色で差を付け、大きさは見出しを除いて3つまで | Apple [Typography](https://developer.apple.com/design/human-interface-guidelines/typography)（重要な情報は太さ・大きさ・色で強調し、書体の数を少なく保つ）／NN/g [5 Principles of Visual Design](https://www.nngroup.com/articles/principles-visual-design/)（大きさはふつう3種類まで。文字を淡くして弱めるのは読みやすさを損ねる） |
+| 太さと色で差を付け、大きさは3つまで | Apple [Typography](https://developer.apple.com/design/human-interface-guidelines/typography)（重要な情報は太さ・大きさ・色で強調し、書体の数を少なく保つ）／NN/g [5 Principles of Visual Design](https://www.nngroup.com/articles/principles-visual-design/)（大きさはふつう3種類まで。文字を淡くして弱めるのは読みやすさを損ねる） |
 | 色は意味のある所だけ | Apple [Color](https://developer.apple.com/design/human-interface-guidelines/color)（同じ色に別の意味を持たせない。色は強調が要る所だけに使う） |
 | 要るものだけを先に出す・段は2つまで | NN/g [Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/)（はじめは大事な少数だけを出し、残りは求められたときに出す。段は2つまで）／Apple [Layout](https://developer.apple.com/design/human-interface-guidelines/layout)（大事なものから並べ、開く・入れ子で最初に見せる量を減らす） |
 | 地図から浮かせる | Apple [Maps](https://developer.apple.com/design/human-interface-guidelines/maps)（地図に埋もれる部品には細い線か薄い影を付ける） |

@@ -1,14 +1,14 @@
 import { cva } from "class-variance-authority";
 
-// 文の種類ごとの見た目（大きさ・太さ・色の組）。板と小窓の中は見出しと主・本・従・補・小の5段だけを使う
+// 文の種類ごとの見た目（大きさ・太さ・色の組）。板と小窓の中は主・本・従・補・小の5段だけを使う
 // （docs/modules/frontend/frontend-design-system.md「5-0. 文字の主従の型」）。
 export const textVariants = cva("", {
   variants: {
     variant: {
       /** 板の外の、ページの見出し。 */
       title: "text-title font-bold",
-      /** 見出し: 板と小窓の見出し。本より一段大きい。 */
-      heading: "text-heading font-bold",
+      /** 主: 板と小窓の見出し・強めた値。本と同じ大きさで、太さで目立たせる。 */
+      heading: "text-body font-bold",
       /** 従: まとまりの名前。 */
       label: "text-hint font-bold text-muted",
       /** 本: 行の名前・入れた値・選択肢。 */
