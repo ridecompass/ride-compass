@@ -2414,10 +2414,6 @@
             ],
             "title": "Key"
           },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -2449,7 +2445,6 @@
         "type": "object",
         "required": [
           "key",
-          "label",
           "name",
           "color",
           "color_on_dark"

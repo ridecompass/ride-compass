@@ -1,7 +1,7 @@
 /**
  * `RouteSettingsPanel/HardFilterPanel.tsx`——「道路」タブ。道の区分の行ごとの避け方の選びと、自転車が通れない道の固定の行。
  *
- * 見るもの: 「地図に表示」の下の段の凡例が、地図に塗る段（色を持つ段）だけを並べること。選べない行を既定の段に鍵を付けて並びの先頭に出し、選ぶ操作を持たないこと。行の避け方を
+ * 見るもの: 「地図に表示」の下の段の凡例が、地図に塗る段（色を持つ段）だけを並べること。選べない行を「いつも通らない道」に名前だけで並べ、選ぶ操作を持たないこと。行の避け方を
  * 節ごとに畳んで並べ（行の無い節は出さない）、目盛りに段を置き、選ぶとその行だけを変えた値を上げ、既定から変えた行の数を
  * 畳んだ見出しに出すこと。
  * 見出しの行を持たないこと。末尾の「標準に戻す」が標準の間は押せず、押すと標準の値を上げること。
@@ -17,7 +17,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
-import { AVOIDANCE_LEVELS, avoidanceRow } from "@/testing/clientConfig";
+import { AVOIDANCE_LEVELS, avoidanceLevelName, avoidanceRow } from "@/testing/clientConfig";
 import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 
 import HardFilterPanel from "./HardFilterPanel";
@@ -79,14 +79,19 @@ describe("HardFilterPanel", () => {
     );
   });
 
-  it("選べない行は、見出しの中に鍵と既定の段の名前で出し、選び直す操作を持たず、見出しの変更の数と段の件数に数えない", async () => {
+  it("選べない行は、見出しの節に置かず「いつも通らない道」に名前と説明だけを並べ、選び直す操作を持たず、標準から変えたことに数えない", async () => {
     renderPanel({ "fixed.motorway": "pass" });
 
-    // 見出しの要約は選べる行だけを数えるので、選べない行だけの見出しは名前だけになる。
-    expect(sectionTrigger("決まり")).toHaveTextContent(/^決まり$/);
-    await userEvent.click(sectionTrigger("決まり"));
+    // 選べない行だけの見出しは節にならない。
+    expect(screen.queryByRole("button", { name: /^決まり/ })).toBeNull();
+    expect(screen.getByRole("button", { name: translate("route.settings.reset") })).toBeDisabled();
+    await userEvent.click(sectionTrigger(translate("route.hardFilter.alwaysExcluded")));
     for (const label of ["高速道路", "自転車禁止"]) {
-      expect(screen.getByRole("img", { name: translate("route.hardFilter.fixed", { label }) })).toHaveTextContent("×∞");
+      expect(
+        screen.getByRole("button", {
+          name: translate("common.info.show", { name: translate("common.infoOf", { name: label }) }),
+        }),
+      ).toBeInTheDocument();
       expect(screen.queryByRole("radiogroup", { name: translate("route.hardFilter.scale", { label }) })).toBeNull();
     }
   });
@@ -98,11 +103,11 @@ describe("HardFilterPanel", () => {
     expect(screen.queryByRole("button", { name: /^行の無い節/ })).toBeNull();
 
     await userEvent.click(sectionTrigger("路面"));
-    expect(checkedLevel("砂利")).toHaveAccessibleName("×1");
+    expect(checkedLevel("砂利")).toHaveAccessibleName(avoidanceLevelName("pass"));
     await userEvent.click(
       within(
         screen.getByRole("radiogroup", { name: translate("route.hardFilter.scale", { label: "砂利" }) }),
-      ).getByRole("radio", { name: "×∞" }),
+      ).getByRole("radio", { name: avoidanceLevelName("exclude") }),
     );
 
     expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({ private: "avoid", gravel: "exclude" });

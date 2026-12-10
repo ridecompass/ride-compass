@@ -5,7 +5,6 @@
 標準の人の強さは較正値の交換比（α・β）が持つので、較正値を変えても利用者の値は標準のまま。
 """
 
-import math
 from typing import Annotated, NamedTuple
 
 from pydantic import Field
@@ -19,8 +18,7 @@ STANDARD_COST_FACTOR = 1.0
 
 
 class CostLevel(NamedTuple):
-    """利用者が選ぶつまみ・倍率の段（値と、画面が出す名前）。名前は負荷を数える割合（「強め」のような言葉は量が伝わらない）。
-    道の区分の倍率（`multiplier_label`の「×0.5」）は道の重さそのものに掛ける数で働きが違うので、同じ書き方にしない。"""
+    """利用者が選ぶつまみ・倍率の段（値と、画面が出す名前）。名前は段の向きの言葉で、数を出さない。"""
 
     value: float
     label: str
@@ -28,37 +26,35 @@ class CostLevel(NamedTuple):
     color: str | None
 
 
-def multiplier_label(value: float) -> str:
-    """掛ける数の段の画面に出す名前（掛ける数を小数1桁に丸め、末尾の0は書かない。無限大は「×∞」）。"""
-    return "×∞" if math.isinf(value) else f"×{round(value, 1):g}"
-
-
 #: 負荷を数えないことの、段と並べて出す名前（費用の軸の無効と、全体のつまみの0）。
-DISABLED_LABEL = "無効"
+DISABLED_LABEL = "数えない"
+#: 標準の段の名前。
+_STANDARD_LABEL = "標準"
 
 
 #: 標準より大きい段の色の役割。負荷を重く見て避けやすくするので、道路タブの「なるべく避ける」と同じ。
 _HIGHER_COLOR_ROLE = "road_avoidance_avoid"
 
 
-def _level(value: float, lower_color_role: str) -> CostLevel:
+def _level(value: float, label: str, lower_color_role: str) -> CostLevel:
     role = (None if value in (0, STANDARD_COST_FACTOR)
             else lower_color_role if value < STANDARD_COST_FACTOR else _HIGHER_COLOR_ROLE)
-    return CostLevel(value, DISABLED_LABEL if value == 0 else f"{round(value * 100)}%",
-                     None if role is None else SEMANTIC_COLORS[role])
+    return CostLevel(value, label, None if role is None else SEMANTIC_COLORS[role])
 
 
-def _levels(lower_color_role: str, *values: float) -> tuple[CostLevel, ...]:
-    """段`values`。標準より小さい段の色の役割（`domain/display_palette.py: SEMANTIC_COLORS`の鍵）は`lower_color_role`。"""
-    return tuple(_level(value, lower_color_role) for value in values)
+def _levels(lower_color_role: str, *levels: tuple[float, str]) -> tuple[CostLevel, ...]:
+    """段`levels`（値と名前）。標準より小さい段の色の役割（`domain/display_palette.py: SEMANTIC_COLORS`の鍵）は`lower_color_role`。"""
+    return tuple(_level(value, label, lower_color_role) for value, label in levels)
 
 
-#: 全体のつまみの段。0は「無効」で、どの軸も数えない（全部の軸を無効にしたのと同じ。`CostPreference.counts`）。
+#: 全体のつまみの段。0は「数えない」で、どの軸も数えない（全部の軸を無効にしたのと同じ。`CostPreference.counts`）。
 #: 小さい段は負荷をまとめて軽く見るだけで、どの道を好むのでもないので、好む色にしない。
-COST_STRENGTH_LEVELS = _levels("neutral", 0.0, 0.5, STANDARD_COST_FACTOR, 1.5, 2.0)
+COST_STRENGTH_LEVELS = _levels(
+    "neutral", (0.0, DISABLED_LABEL), (0.5, "弱め"), (STANDARD_COST_FACTOR, _STANDARD_LABEL), (1.5, "強め"), (2.0, "とても強め"))
 #: 軸ごとの倍率の段（数えない軸は倍率でなく無効で表すので、0の段は無い）。小さい段はその負荷を軽く見て通りやすく
 #: するので、道路タブの「好む」と同じ色の役割。
-COST_MULTIPLIER_LEVELS = _levels("road_avoidance_prefer", 0.5, STANDARD_COST_FACTOR, 2.0)
+COST_MULTIPLIER_LEVELS = _levels(
+    "road_avoidance_prefer", (0.5, "軽く見る"), (STANDARD_COST_FACTOR, _STANDARD_LABEL), (2.0, "重く見る"))
 #: つまみ・倍率の上限と倍率の下限（要求は段の間の値も受け付け、段の外の値は断る）。
 MAX_COST_STRENGTH = max(level.value for level in COST_STRENGTH_LEVELS)
 MAX_COST_MULTIPLIER = max(level.value for level in COST_MULTIPLIER_LEVELS)

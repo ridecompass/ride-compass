@@ -12,48 +12,48 @@
   "cost_strength_levels": [
     {
       "value": 0.0,
-      "label": "無効",
+      "label": "数えない",
       "color": null
     },
     {
       "value": 0.5,
-      "label": "50%",
+      "label": "弱め",
       "color": "#94a3b8"
     },
     {
       "value": 1.0,
-      "label": "100%",
+      "label": "標準",
       "color": null
     },
     {
       "value": 1.5,
-      "label": "150%",
+      "label": "強め",
       "color": "#ea580c"
     },
     {
       "value": 2.0,
-      "label": "200%",
+      "label": "とても強め",
       "color": "#ea580c"
     }
   ],
   "cost_multiplier_levels": [
     {
       "value": 0.5,
-      "label": "50%",
+      "label": "軽く見る",
       "color": "#16a34a"
     },
     {
       "value": 1.0,
-      "label": "100%",
+      "label": "標準",
       "color": null
     },
     {
       "value": 2.0,
-      "label": "200%",
+      "label": "重く見る",
       "color": "#ea580c"
     }
   ],
-  "disabled_label": "無効",
+  "disabled_label": "数えない",
   "min_assumed_speed_kmh": 5.0,
   "max_assumed_speed_kmh": 60.0,
   "job_wait_seconds": 10,

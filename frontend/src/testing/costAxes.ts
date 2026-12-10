@@ -1,5 +1,6 @@
 // 費用の軸の一覧（`GET /api/cost-axes`）を、テストが自分で組むための雛形。型はbackendの契約から生成したもの。
 // 網の層（msw）を読まないので、e2e の模擬応答も同じ雛形を使う。網の層で返すのは`testing/backendServer.ts: serveCostAxisCatalog`。
+import type { CostLevel } from "@/features/route/costPreference";
 import { STANDARD_COST_FACTOR } from "@/lib/costPreference";
 import type { CostAxisCatalogResponse } from "@/types/route";
 
@@ -69,3 +70,8 @@ export const TWO_COST_AXES = costAxisCatalog(
   costAxisEntry("ascent", { label: "登坂" }),
   costAxisEntry("vibration", { ledger: "burden", label: "振動" }),
 );
+
+/** つまみ・倍率の段`levels`のうち値`value`の段の名前（画面の目盛りと段の言葉に出る。backendの宣言）。 */
+export function costLevelLabel(levels: readonly CostLevel[], value: number): string {
+  return levels.find((level) => level.value === value)!.label;
+}

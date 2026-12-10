@@ -25,6 +25,8 @@ import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { translate } from "@/i18n/config";
 import { DISABLED_LABEL } from "@/lib/costPreference";
+import { COST_STRENGTH_LEVELS } from "@/features/route/costPreference";
+import { costLevelLabel } from "@/testing/costAxes";
 import {
   FIRST,
   HERE,
@@ -174,7 +176,7 @@ describe("ルートを作る", () => {
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     await user.click(
       within(screen.getByRole("radiogroup", { name: translate("route.settings.totalScale") })).getByRole("radio", {
-        name: "150%",
+        name: costLevelLabel(COST_STRENGTH_LEVELS, 1.5),
       }),
     );
     await user.click(
@@ -230,7 +232,7 @@ describe("ルートを作る", () => {
 
     await user.click(
       within(screen.getByRole("radiogroup", { name: translate("route.settings.totalScale") })).getByRole("radio", {
-        name: "200%",
+        name: costLevelLabel(COST_STRENGTH_LEVELS, 2),
       }),
     );
     expect(profiles().queryByRole("radio", { checked: true })).toBeNull();
