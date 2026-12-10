@@ -55,9 +55,7 @@ export default function MapNavigationControl({
     variant: "mapCtrl",
     size: "mapCtrl",
     className: cn(
-      "rounded-t-none",
-      "border-t border-border",
-      "shadow-none",
+      "rounded-t-none border-t border-border shadow-none",
       turned && "inset-ring-2 inset-ring-accent",
       linked && LENS_LINK_CLASS,
     ),
@@ -72,8 +70,7 @@ export default function MapNavigationControl({
   return (
     <div
       className={cn(
-        "absolute top-(--map-ctrl-margin) right-(--map-ctrl-margin) z-(--z-map-control) flex flex-col",
-        "rounded-sm",
+        "absolute top-(--map-ctrl-margin) right-(--map-ctrl-margin) z-(--z-map-control) flex flex-col rounded-sm",
         mapCtrlEdge,
       )}
       {...mapOverlayEdge("right")}
@@ -85,7 +82,7 @@ export default function MapNavigationControl({
           <Button
             variant="mapCtrl"
             size="mapCtrl"
-            className={cn("rounded-b-none", "shadow-none")}
+            className="rounded-b-none shadow-none"
             aria-label={t("zoomIn")}
             usage={t("zoomInUsage", { gesture: t("zoomGesture") })}
             onClick={onZoomIn}
@@ -95,7 +92,7 @@ export default function MapNavigationControl({
           <Button
             variant="mapCtrl"
             size="mapCtrl"
-            className={cn("border-t border-border", "rounded-none", "shadow-none")}
+            className="border-t border-border rounded-none shadow-none"
             aria-label={t("zoomOut")}
             usage={t("zoomOutUsage", { gesture: t("zoomGesture") })}
             onClick={onZoomOut}
@@ -151,7 +148,7 @@ function RideZoomButton({ zoomBase, onNextZoom }: { zoomBase: number; onNextZoom
     <Button
       variant="mapCtrl"
       size="mapCtrl"
-      className={cn("rounded-b-none", "shadow-none")}
+      className="rounded-b-none shadow-none"
       aria-label={t("rideZoom", { step: t(`rideZoomSteps.${step.reach}`) })}
       usage={t("rideZoomUsage", {
         steps: RIDE_ZOOM_STEPS.map(({ reach }) => t(`rideZoomSteps.${reach}`)).join(tCommon("listSeparator")),

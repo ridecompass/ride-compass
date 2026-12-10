@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/Button/Button";
+import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { LocateIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ReorderHandleIcon } from "@/components/ui/icons/lucideIcons";
 import { Popover } from "@/components/ui/Popover/Popover";
@@ -261,7 +261,7 @@ export default function PointList({
         {!isMobile && (
           <span
             aria-hidden="true"
-            className={cn("absolute top-4.5 bottom-4.5 left-4.5", "border-l-2 border-dotted border-border-strong")}
+            className="absolute top-4.5 bottom-4.5 left-4.5 border-l-2 border-dotted border-border-strong"
           />
         )}
         {targets.map((target, index) => {
@@ -342,17 +342,10 @@ export default function PointList({
         })}
         {loop && (
           <li className="relative flex min-h-9 items-center gap-2 border border-transparent px-2">
-            <span
-              className={cn(
-                "relative inline-flex size-mark flex-none items-center justify-center",
-                "rounded-full",
-                "bg-surface",
-                "text-muted",
-              )}
-            >
+            <span className="relative inline-flex size-mark flex-none items-center justify-center rounded-full bg-surface text-muted">
               <LoopRouteIcon size={16} />
             </span>
-            <span className={cn(textVariants({ variant: "body" }), "text-muted", "min-w-0 flex-auto truncate")}>
+            <span className={cn(textVariants({ variant: "body" }), "text-muted min-w-0 flex-auto truncate")}>
               {t("route.pointList.backToOrigin")}
             </span>
           </li>
@@ -360,7 +353,7 @@ export default function PointList({
       </ol>
       {mobile && (
         <div className="flex items-center justify-between gap-2 group-data-[level=small]/sheet:hidden">
-          <Button variant="text" size="sm" edge="start" {...addWaypoint}>
+          <Button variant="text" size="sm" className={EDGE_START} {...addWaypoint}>
             {t("route.pointList.addWaypoint")}
           </Button>
           {mobile.footer}

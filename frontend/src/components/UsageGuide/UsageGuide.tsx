@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
-import { Button } from "@/components/ui/Button/Button";
+import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { textVariants } from "@/components/ui/Text/Text";
 import FloatingPanel from "@/components/FloatingPanel/FloatingPanel";
@@ -11,7 +11,6 @@ import { cn } from "@/lib/cn";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
 import { USAGE_GUIDE_ATTRIBUTE, isInUsageGuide } from "@/components/ui/usageMarks";
 import { isUnselectedTab, usageTargetOf, useLiveTarget } from "./usageTarget";
-import { CloseMark } from "@/components/ui/icons/marks";
 
 /** 値を動かすキー。説明を見る状態では、フォーカスのある部品の値を変えさせない。 */
 const VALUE_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
@@ -189,17 +188,13 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
         >
           <div className="flex items-start justify-between gap-2">
             <p className="m-0 font-bold">{target?.name ?? t("usageGuide.unnamed")}</p>
-            <Button
+            <CloseButton
               usage={null}
-              variant="ghost"
-              size="close"
               className="flex-none"
               aria-label={t("usageGuide.close")}
               // 説明だけを閉じ、部品を選ぶ続きへ戻る。
               onClick={() => setTarget(null)}
-            >
-              <CloseMark />
-            </Button>
+            />
           </div>
           <p className={cn(textVariants({ variant: target?.usage ? "body" : "hint" }), "m-0")}>
             {target?.usage ? <GuideText text={target.usage} /> : t("usageGuide.noUsage")}

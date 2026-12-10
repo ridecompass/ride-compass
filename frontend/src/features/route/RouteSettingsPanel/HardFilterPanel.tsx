@@ -66,7 +66,7 @@ export default function HardFilterPanel({
       {/* 「地図に表示」と段の凡例を1行に並べ、収まらない幅でだけ凡例を折り返す。 */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1">
         {roadTabMap !== undefined && (
-          <label className={cn("text-body", "flex items-center gap-2")} data-usage={t("route.hardFilter.mapUsage")}>
+          <label className="text-body flex items-center gap-2" data-usage={t("route.hardFilter.mapUsage")}>
             {/* 押せる四方の中に描いた四角を印の列に置く（四方の広さと印の列の幅の差の半分ずつ、両側へ出す）。 */}
             <span className="-mx-1.75 flex">
               <Checkbox
@@ -100,8 +100,8 @@ export default function HardFilterPanel({
         return (
           <Disclosure
             key={key}
-            className={cn("py-0.5", "border-t border-border")}
-            triggerClassName={cn("text-body", "group flex items-center gap-2 py-1", "font-bold")}
+            className="py-0.5 border-t border-border"
+            triggerClassName="text-body group flex items-center gap-2 py-1 font-bold"
             bodyClassName="flex flex-col pb-1.5 pl-name"
             usage={t("route.hardFilter.sectionUsage")}
             summary={
@@ -113,7 +113,7 @@ export default function HardFilterPanel({
                 {changed > 0 && (
                   <Badge variant="outline">{t("route.hardFilter.changed", { count: String(changed) })}</Badge>
                 )}
-                <span className={cn("ml-auto truncate", "font-normal", "text-muted")}>
+                <span className="ml-auto truncate font-normal text-muted">
                   {avoidedSummary(levels, selectable.map(levelOf))}
                 </span>
               </>
@@ -177,7 +177,7 @@ function FixedRow({ row, levels }: { row: AvoidanceRow; levels: RoadAvoidanceVie
           role="img"
           aria-label={t("route.hardFilter.fixed", { label: row.label })}
           data-usage={t("route.hardFilter.fixedUsage")}
-          className={cn("text-caption", "flex items-center gap-1", "text-muted")}
+          className="text-caption flex items-center gap-1 text-muted"
         >
           <LockedIcon size={14} />
           <span aria-hidden="true">{levels.find(({ key }) => key === row.default)?.label}</span>

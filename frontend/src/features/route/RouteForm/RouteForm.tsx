@@ -58,10 +58,27 @@ interface RouteFormProps extends Omit<PointListProps, "conditions" | "mobile"> {
 const MAX_DISTANCE_KM = routeGenerateConfig.max_distance_km;
 /** 距離の目標のルーラーのコマ。止まる刻みごとに1コマで（下限は1刻み分）、10kmごとに太い目盛りと数を付ける。 */
 const DISTANCE_FRAMES: RulerFrame[] = Array.from({ length: Math.floor(MAX_DISTANCE_KM / DISTANCE_STEP_KM) }, (_, i) => {
-  const km = (i + 1) * DISTANCE_STEP_KM;
+  const km = rulerKm(i);
   const major = km % 10 === 0;
   return { label: `${km}km`, major, tickLabel: major ? String(km) : undefined };
 });
+
+/** 目盛りの`index`番目のコマ（左端に足したコマの数`offset`を除いて数える）の距離（km）。 */
+function rulerKm(index: number, offset = 0): number {
+  return (index + 1 - offset) * DISTANCE_STEP_KM;
+}
+
+/** 距離`distanceInput`（km）のコマの番号（左端に足したコマの数`offset`を含めて数える）。 */
+function rulerIndex(distanceInput: string, offset = 0): number {
+  return Number(distanceInput) / DISTANCE_STEP_KM - 1 + offset;
+}
+
+/** 距離の値の文。距離を指定していなければ「指定なし」。 */
+function distanceText(distanceTargeted: boolean, distanceInput: string): string {
+  return distanceTargeted
+    ? translate("route.routeForm.distanceValue", { distance: distanceInput })
+    : translate("route.routeForm.noDistance");
+}
 
 // forceMount+data-stateでの表示切替。
 // 距離等は`features/route/useGenerationConditions.ts`の制御stateのため非表示中も値は失われないが、
@@ -137,8 +154,8 @@ export default function RouteForm({
             <div className="mb-2 flex items-center gap-1">
               <Ruler
                 frames={DISTANCE_FRAMES}
-                index={Number(distanceInput) / DISTANCE_STEP_KM - 1}
-                onIndexChange={(i) => setDistanceInput(String((i + 1) * DISTANCE_STEP_KM))}
+                index={rulerIndex(distanceInput)}
+                onIndexChange={(i) => setDistanceInput(String(rulerKm(i)))}
                 ariaLabel={t("route.routeForm.distance")}
                 disabled={!distanceTargeted}
                 className="min-w-0 flex-1 touch-pan-y"
@@ -147,14 +164,11 @@ export default function RouteForm({
               <span
                 className={cn(
                   // 値の桁が変わってもルーラーの幅を変えない（滑らせている途中に幅が変わると、ルーラーが測り直して指から外れる）。
-                  "text-body",
-                  "min-w-13 flex-none text-right tabular-nums",
+                  "text-body min-w-13 flex-none text-right tabular-nums",
                   !distanceTargeted && `text-muted`,
                 )}
               >
-                {distanceTargeted
-                  ? t("route.routeForm.distanceValue", { distance: distanceInput })
-                  : t("route.routeForm.noDistance")}
+                {distanceText(distanceTargeted, distanceInput)}
               </span>
               <InfoPopover
                 triggerAriaLabel={t("common.infoOf", { name: t("route.routeForm.distance") })}
@@ -198,7 +212,7 @@ export default function RouteForm({
 
       {/* スマホは「ルート生成」をどのタブでも板の下に貼り付け、どの段でも見せる。作り方の選択である距離をその右につなぐ。 */}
       {mobile && (
-        <div className={cn("sticky bottom-0 z-10 mt-2 flex", "bg-background")}>
+        <div className="sticky bottom-0 z-10 mt-2 flex bg-background">
           {mobile.createRoute((variant) => (
             <DistanceChip conditions={conditions} variant={variant} />
           ))}
@@ -244,9 +258,9 @@ function ShapeToggle({ conditions, className }: Pick<RouteFormProps, "conditions
 function MobileGenerateTab({ conditions, points, onOpenDetails }: MobileGenerateTabProps) {
   const t = useTranslations();
   return (
-    <div className="flex flex-col gap-2">
-      <ShapeToggle conditions={conditions} className={cn("self-start", SHEET_CLOSED_HIDDEN)} />
-      <div className={SHEET_CLOSED_HIDDEN}>
+    <div className={cn("flex flex-col gap-2", SHEET_CLOSED_HIDDEN)}>
+      <ShapeToggle conditions={conditions} className="self-start" />
+      <div>
         <PointList
           conditions={conditions}
           {...points}
@@ -277,8 +291,9 @@ function DistanceChip({
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const lengthName = t(loop ? "route.routeForm.loopLength" : "route.routeForm.routeLength");
-  const noDistance = t("route.routeForm.noDistance");
-  const value = distanceTargeted ? t("route.routeForm.distanceValue", { distance: distanceInput }) : noDistance;
+  // 目的地へ向かうときは、目盛りの左端に「指定なし」のコマを足す。
+  const offset = loop ? 0 : 1;
+  const value = distanceText(distanceTargeted, distanceInput);
   return (
     <>
       <Button
@@ -299,28 +314,20 @@ function DistanceChip({
       </Button>
       {open && (
         <div id={panelId} className="order-first flex min-w-0 basis-full pb-2">
-          {loop ? (
-            <Ruler
-              frames={DISTANCE_FRAMES}
-              index={Number(distanceInput) / DISTANCE_STEP_KM - 1}
-              onIndexChange={(i) => setDistanceInput(String((i + 1) * DISTANCE_STEP_KM))}
-              ariaLabel={lengthName}
-              className="min-w-0 flex-1 touch-pan-y"
-              usage={t("route.routeForm.distanceUsage")}
-            />
-          ) : (
-            <Ruler
-              frames={[{ label: noDistance, major: true }, ...DISTANCE_FRAMES]}
-              index={distanceTargeted ? Number(distanceInput) / DISTANCE_STEP_KM : 0}
-              onIndexChange={(i) => {
-                if (i > 0) setDistanceInput(String(i * DISTANCE_STEP_KM));
-                setDistanceTargeted(i > 0);
-              }}
-              ariaLabel={lengthName}
-              className="min-w-0 flex-1 touch-pan-y"
-              usage={t("route.routeForm.distanceUsage")}
-            />
-          )}
+          <Ruler
+            frames={
+              loop ? DISTANCE_FRAMES : [{ label: t("route.routeForm.noDistance"), major: true }, ...DISTANCE_FRAMES]
+            }
+            index={loop || distanceTargeted ? rulerIndex(distanceInput, offset) : 0}
+            onIndexChange={(i) => {
+              const km = rulerKm(i, offset);
+              if (km > 0) setDistanceInput(String(km));
+              if (!loop) setDistanceTargeted(km > 0);
+            }}
+            ariaLabel={lengthName}
+            className="min-w-0 flex-1 touch-pan-y"
+            usage={t("route.routeForm.distanceUsage")}
+          />
         </div>
       )}
     </>

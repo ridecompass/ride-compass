@@ -15,15 +15,7 @@ interface MarkProps {
 function mark(Icon: LucideIcon, size: number) {
   return function Mark({ className }: MarkProps) {
     // 押せる所の土台（`Button/Button.tsx: pressable`）は中の記号を字の1.2倍へ寄せるので、大きさは style で持つ（クラスでは詳細度で負ける）。
-    return (
-      <Icon
-        aria-hidden="true"
-        size={size}
-        strokeWidth={LUCIDE_STROKE_WIDTH}
-        className={className}
-        style={{ width: size, height: size }}
-      />
-    );
+    return <Icon strokeWidth={LUCIDE_STROKE_WIDTH} className={className} style={{ width: size, height: size }} />;
   };
 }
 

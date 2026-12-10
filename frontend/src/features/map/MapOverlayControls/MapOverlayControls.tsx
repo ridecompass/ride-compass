@@ -105,10 +105,7 @@ export default function MapOverlayControls({
             <Button
               variant="ghost"
               size="bare"
-              className={cn(
-                "w-full justify-start gap-1.5 py-0.5 text-inherit hover:enabled:bg-transparent hover:enabled:text-inherit",
-                "font-bold",
-              )}
+              className="w-full justify-start gap-1.5 py-0.5 text-inherit hover:enabled:bg-transparent hover:enabled:text-inherit font-bold"
               aria-expanded={!collapsed}
               onClick={() => toggleCollapsed(group)}
               usage={t("groupToggleUsage")}
@@ -197,7 +194,7 @@ export default function MapOverlayControls({
           </TabsContent>
           <TabsContent value="layers">
             <div className="flex flex-col gap-4">{groups}</div>
-            <div className={cn("mt-1.5 flex flex-wrap justify-end gap-1 pt-1.5", "border-t border-border")}>
+            <div className="mt-1.5 flex flex-wrap justify-end gap-1 pt-1.5 border-t border-border">
               <Button size="sm" onClick={onHideAllLayers} disabled={shownCount === 0} usage={t("hideAllUsage")}>
                 <ClearAllLayersIcon />
                 {t("hideAll")}

@@ -98,12 +98,12 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
         </InfoPopover>
         <span className="tabular-nums">
           <span className={cn(textVariants({ variant: "heading" }), "text-accent-text")}>{heading.label}</span>{" "}
-          <span className={cn("text-body", "text-muted")}>{t("degrees", { degrees: String(heading.degrees) })}</span>
+          <span className="text-body text-muted">{t("degrees", { degrees: String(heading.degrees) })}</span>
         </span>
       </div>
       <div
         ref={dialRef}
-        className={cn("relative cursor-grab touch-none active:cursor-grabbing", "rounded-full")}
+        className="relative cursor-grab touch-none active:cursor-grabbing rounded-full"
         style={{ width: DIAL_SIZE_PX, height: DIAL_SIZE_PX }}
         role="slider"
         aria-label={tNavigation("compass")}
@@ -161,8 +161,7 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
         <Button
           variant="float"
           size="bare"
-          shape="pill"
-          className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2"
+          className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2 rounded-full"
           aria-label={t("resetNorth")}
           usage={t("resetNorthUsage")}
           onClick={onResetNorth}

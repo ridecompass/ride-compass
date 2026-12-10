@@ -56,7 +56,7 @@ export default function SpliceDeltaBar({
           .join(t("deltaSeparator"))}
       >
         {renderDeltaHalf("decrease")}
-        <div className={cn("-my-0.5 w-0.5 bg-current", "text-foreground")} />
+        <div className="-my-0.5 w-0.5 bg-current text-foreground" />
         {renderDeltaHalf("increase")}
       </div>
       <AddMark className="flex-none text-route-splice" />

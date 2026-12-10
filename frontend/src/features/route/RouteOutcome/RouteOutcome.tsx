@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useRef, type CSSProperties } from "react";
 
-import { Button } from "@/components/ui/Button/Button";
+import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
@@ -241,7 +241,7 @@ export default function RouteOutcome({
                   bandColor={penaltyColor(route)}
                 >
                   <span className="flex flex-col items-start whitespace-nowrap">
-                    <span className={cn("text-caption", "inline-flex items-center gap-1 font-normal")}>
+                    <span className="text-caption inline-flex items-center gap-1 font-normal">
                       {mark && (
                         <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
                           <mark.Icon />
@@ -250,7 +250,7 @@ export default function RouteOutcome({
                       {name}
                     </span>{" "}
                     <CardValue text={cardValue.duration(route)?.text ?? "—"} best={best.duration.has(route.id)} />{" "}
-                    <span className={cn("text-caption", "font-normal text-muted")}>
+                    <span className="text-caption font-normal text-muted">
                       <CardValue text={cardValue.distance(route).text} best={best.distance.has(route.id)} />
                       {tCommon("listSeparator")}
                       {t.rich("outcome.burden", {
@@ -269,7 +269,13 @@ export default function RouteOutcome({
           // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
           <div className="flex min-h-11 items-center gap-3">
             {onOpenDetail && (
-              <Button variant="text" size="sm" edge="start" onClick={onOpenDetail} usage={t("outcome.detailUsage")}>
+              <Button
+                variant="text"
+                size="sm"
+                className={EDGE_START}
+                onClick={onOpenDetail}
+                usage={t("outcome.detailUsage")}
+              >
                 {t("difficulty.chart")}
                 <ForwardMark />
               </Button>

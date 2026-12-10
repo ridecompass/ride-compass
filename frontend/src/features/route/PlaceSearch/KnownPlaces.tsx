@@ -10,10 +10,8 @@ import { cn } from "@/lib/cn";
 import type { PlaceCandidate } from "@/types/route";
 
 /** 候補の番号の印（地図のピンと、地図の下の一覧の行が同じ形で、どの行がどのピンかを番号と色で結ぶ）。 */
-export const CANDIDATE_NUMBER_CLASS = cn(
-  "inline-flex flex-none items-center justify-center rounded-full",
-  "bg-accent font-bold text-white tabular-nums leading-none",
-);
+export const CANDIDATE_NUMBER_CLASS =
+  "inline-flex flex-none items-center justify-center rounded-full bg-accent font-bold text-white tabular-nums leading-none";
 
 /** 地点の名前と、あれば次の行に辺りと現在地からの距離と方角（同じ名前のチェーンの店を見分ける。名前より控えめにする）。長い名前は折り返す。 */
 function PlaceName({ place, fromHere }: { place: PlaceCandidate; fromHere: string | null }) {

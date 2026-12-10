@@ -105,7 +105,7 @@ export default function SegmentDetail({
         <div role="group" aria-label={t("layerValues")} className="flex flex-col gap-1">
           {lines.map(({ layer, mean, sustained }) => (
             <span key={layer.id} className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className={cn("inline-flex", "text-muted")}>
+              <span aria-hidden="true" className="inline-flex text-muted">
                 <GradientAxisIcon size={14} />
               </span>
               <span className="sr-only">{t("layerGrade", { layer: layer.label })}</span>
@@ -117,7 +117,7 @@ export default function SegmentDetail({
           ))}
           {bands.length > 0 && (
             // 負荷の内訳の行と同じ形の行で並べる。札にして横へ並べると、小窓の幅が札の行で決まって広がる。
-            <ul className={cn("text-body", "m-0 flex list-none flex-col gap-0.5 p-0")}>
+            <ul className="text-body m-0 flex list-none flex-col gap-0.5 p-0">
               {bands.map(({ layer, row, share }) => (
                 <li key={`${layer.id}-${row.key}`} className="flex items-baseline gap-1.5">
                   <Dot tone="none" style={{ backgroundColor: row.color }} />

@@ -33,7 +33,7 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
 
   return (
     <section
-      className={cn(cardVariants({ variant: "muted" }), "text-body", "flex flex-col gap-1")}
+      className={cn(cardVariants({ variant: "muted" }), "text-body flex flex-col gap-1")}
       aria-label={t("title")}
     >
       <SplitRow
@@ -63,10 +63,7 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
           return (
             <Fragment key={metric.figure}>
               <dt className={textVariants({ variant: "note" })}>{tFigures(metric.figure)}</dt>
-              <dd
-                className={cn("m-0 text-right tabular-nums", "font-bold", deltaToneClass(deltaAttrs))}
-                {...deltaAttrs}
-              >
+              <dd className={cn("m-0 text-right tabular-nums font-bold", deltaToneClass(deltaAttrs))} {...deltaAttrs}>
                 {metric.delta === null ? "—" : `${formatDelta(metric.delta, metric.digits)}${metric.unit}`}
               </dd>
             </Fragment>

@@ -13,7 +13,6 @@ import { REGULATION_LAYERS } from "@/lib/mapDisplay/regulationLayers";
 import type { RideConditions } from "@/features/map/regionApi";
 import RoadInspectorPopup from "@/features/map/MapView/RoadInspectorPopup";
 import type { MapPopup, Shape } from "@/features/map/MapView/useMapPopups";
-import { cn } from "@/lib/cn";
 
 export interface MapPopupContentProps {
   /** 地図に出している小窓。 */
@@ -47,7 +46,7 @@ export default function MapPopupContent({
   return (
     // 高さに上限を付け、あふれたら中でスクロールする——地図の上の枠は、中身が伸びても画面の外へ出てはいけない。縦をスクロールに
     // すると横も切り取られるので、端に接する見本の枠（箱の1px外に描く`ring`）が欠けないよう、四辺に1pxの余白を置く。
-    <div className={cn("text-body", "max-h-[min(24rem,50vh)] overflow-y-auto p-px")}>
+    <div className="text-body max-h-[min(24rem,50vh)] overflow-y-auto p-px">
       {popup.kind === "road" ? (
         <RoadInspectorPopup
           properties={popup.properties}
