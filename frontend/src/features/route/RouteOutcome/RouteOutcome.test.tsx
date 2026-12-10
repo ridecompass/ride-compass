@@ -29,7 +29,7 @@ afterEach(() => {
 
 const LIST = translate("route.outcome.list");
 const burden = (amount: string) => translate.markup("route.outcome.burden", { amount: () => amount });
-const LEAST = translate("route.outcome.leastBurden");
+const BEST = translate("route.outcome.best");
 const nameOf = (number: number) => translate("route.tabLabel.generated", { number: String(number) });
 
 function listTexts(): string[] {
@@ -101,11 +101,11 @@ describe("候補の上の知らせ", () => {
 });
 
 describe("候補の一覧", () => {
-  it("最速の印の無い生成は最速を分けず、名前・所要時間・距離・負荷で並べ、負荷がほかより小さい1件に印を添え、区切りの線も群の印も出さない", () => {
+  it("最速の印の無い生成は最速を分けず、名前・所要時間・距離・負荷で並べ、いちばん小さい値は読み上げにも添え、区切りの線も群の印も出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
     expect(listTexts()).toEqual([
-      `${nameOf(1)} 30分 10.0km・${burden("+5分")}`,
-      `${nameOf(2)} ${LEAST} 42分 20.0km・${burden("+0分")}`,
+      `${nameOf(1)} 30分${BEST} 10.0km${BEST}・${burden("+5分")}`,
+      `${nameOf(2)} 42分 20.0km・${burden(`+0分${BEST}`)}`,
     ]);
     expect(within(screen.getByRole("list", { name: LIST })).queryByRole("img")).not.toBeInTheDocument();
   });
@@ -122,7 +122,7 @@ describe("候補の一覧", () => {
       "―",
       `${nameOf(1)} 42分`,
       "―",
-      `${translate("route.tabLabel.spliced", { number: "1" })} 27分`,
+      `${translate("route.tabLabel.spliced", { number: "1" })} 27分${BEST}`,
     ]);
     const [fastest, , spliced] = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));
     for (const [card, group] of [
@@ -152,7 +152,9 @@ describe("候補の一覧", () => {
     renderOutcome({ results: resultsOf({ generated }) });
     const cards = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));
     expect(
-      cards.map((card) => Array.from(card.querySelectorAll('[data-state="best"]'), (value) => value.textContent)),
+      cards.map((card) =>
+        Array.from(card.querySelectorAll('[data-state="best"]'), (value) => value.firstChild?.textContent),
+      ),
     ).toEqual(expected);
   });
 
