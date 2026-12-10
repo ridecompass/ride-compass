@@ -1,3 +1,5 @@
+import { useTranslations } from "next-intl";
+
 import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { LocateIcon } from "@/components/ui/icons/icons";
@@ -13,6 +15,7 @@ interface LocateButtonProps {
 
 /** 現在地を取り直して地図をそこへ動かすボタン。 */
 export default function LocateButton({ locating, error, onLocate }: LocateButtonProps) {
+  const t = useTranslations("map.locate");
   return (
     <div className="relative flex">
       <Button
@@ -20,9 +23,9 @@ export default function LocateButton({ locating, error, onLocate }: LocateButton
         size="mapCtrl"
         onClick={onLocate}
         disabled={locating}
-        aria-label="現在地に移動"
-        title="現在地に移動"
-        usage="現在地を取得し直して、地図をそこへ動かします。出発地は変えません。"
+        aria-label={t("label")}
+        title={t("label")}
+        usage={t("usage")}
         className={cn(locating && "cursor-wait opacity-60")}
       >
         {locating ? "…" : <LocateIcon />}

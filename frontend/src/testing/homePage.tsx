@@ -274,9 +274,9 @@ export async function selectDestination(user: User) {
   await user.click(screen.getByRole("button", { name: "地図で置く" }));
 }
 
-/** 「地図に出す情報」の一覧で道路のレイヤー（路面の種類）を出す。 */
+/** 地図に表示する情報の一覧で道路のレイヤー（路面の種類）を出す。 */
 export async function showRoadSurface(user: User) {
-  await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
+  await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
   await user.click(screen.getByRole("checkbox", { name: "路面の種類" }));
   await user.keyboard("{Escape}");
 }

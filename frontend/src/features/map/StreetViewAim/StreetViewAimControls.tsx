@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { Button, buttonVariants, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { StreetViewIcon } from "@/components/ui/icons/lucideIcons";
@@ -17,29 +19,32 @@ export function StreetViewAimButton({
   disabled: boolean;
   onToggle: () => void;
 }) {
+  const t = useTranslations("map.streetView");
   return (
     <Button
       variant="mapCtrl"
       size="mapCtrl"
-      aria-label="街並み（ストリートビューの地点と向きを決める）"
+      aria-label={t("button")}
       aria-pressed={aiming}
-      usage="地図の真ん中に矢印を出します。点をつまんで地点を、輪の白い丸を回して向きを決め、その地点と向きでストリートビューを開けます。もう一度押すとしまいます。"
+      usage={t("buttonUsage")}
       className={cn(aiming && "inset-ring-2 inset-ring-accent")}
       disabled={disabled}
       onClick={onToggle}
     >
       <StreetViewIcon />
-      <MapCtrlLabel>街並み</MapCtrlLabel>
+      <MapCtrlLabel>{t("buttonShort")}</MapCtrlLabel>
     </Button>
   );
 }
 
 /** 矢印を出している間の帯: 決め方の文と、やめる・開く。 */
 export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: () => void }) {
+  const t = useTranslations("map.streetView");
+  const tCommon = useTranslations("common");
   return (
     <div
       role="group"
-      aria-label="ストリートビューの地点と向き"
+      aria-label={t("bar")}
       className={cn(
         cardVariants({ variant: "float" }),
         cn(
@@ -49,20 +54,20 @@ export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: ()
         ),
       )}
     >
-      <p>青い点で場所、白い丸で向きを決めます。</p>
+      <p>{t("hint")}</p>
       <div className="flex justify-between gap-2">
-        <Button variant="secondary" usage="矢印をしまいます。" onClick={onEnd}>
-          やめる
+        <Button variant="secondary" usage={t("cancelUsage")} onClick={onEnd}>
+          {tCommon("cancel")}
         </Button>
         {/* 押す前に決まったリンクにする（押してから開くと、iPhone の Safari が新しい窓を止め、Android の Chrome がアプリを開かない）。 */}
         <a
           href={streetViewUrl(aim, onAndroid())}
           target="_blank"
           rel="noopener noreferrer"
-          data-usage="矢印の地点と向きの Street View を、別のタブ（スマホでは Google マップのアプリ）で開きます。"
+          data-usage={t("openUsage")}
           className={buttonVariants({ variant: "primary" })}
         >
-          ストリートビューを開く
+          {t("open")}
         </a>
       </div>
     </div>

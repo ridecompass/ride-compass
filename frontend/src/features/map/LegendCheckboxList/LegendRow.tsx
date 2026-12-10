@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import { translate } from "@/i18n/config";
 import { useId, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
@@ -11,6 +13,7 @@ import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
 /** 行の右端の（i）（`toggle`）と、押すと行のすぐ下に開く`label`の説明（`text`）。説明が無ければどちらも出さない。
  * `indented`は、説明をチェックの幅だけ字下げして行の名前にそろえるか（チェックの無い行では偽）。 */
 export function useRowDescription(label: string, description: string | undefined, usage: string, indented = true) {
+  const t = useTranslations("map.legend");
   const [open, setOpen] = useState(false);
   const id = useId();
   if (!description) return { open: false, toggle: null, text: null };
@@ -22,7 +25,7 @@ export function useRowDescription(label: string, description: string | undefined
         size="bare"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={`${label}の説明を${open ? "隠す" : "表示"}`}
+        aria-label={t("descriptionToggle", { label, open: String(open) })}
         onClick={() => setOpen((current) => !current)}
         usage={usage}
       >
@@ -40,6 +43,7 @@ export function useRowDescription(label: string, description: string | undefined
 /** 行の右端の▾（`toggle`）と、押すと行のすぐ下に開く`label`の説明（`description`）と凡例（`panel`）の置き場（`region`）。
  * どちらも無ければ▾を出さない。説明は凡例の上に置き、行の名前にそろえて字下げする。 */
 export function useRowDetails(label: string, description: string | undefined, panel: ReactNode) {
+  const t = useTranslations("map.legend");
   const [open, setOpen] = useState(false);
   const id = useId();
   if (!description && !panel) return { toggle: null, region: null };
@@ -51,9 +55,9 @@ export function useRowDetails(label: string, description: string | undefined, pa
         className="group"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={`${label}の説明と凡例`}
+        aria-label={t("rowDetails", { label })}
         onClick={() => setOpen((current) => !current)}
-        usage="この情報の説明と凡例を、行のすぐ下に開きます。凡例のチェックを外した段階は地図から隠れます。"
+        usage={t("rowDetailsUsage")}
       >
         <span
           aria-hidden="true"
@@ -63,7 +67,7 @@ export function useRowDetails(label: string, description: string | undefined, pa
             "leading-none",
           )}
         >
-          ▾
+          {translate("map.marks.disclosure")}
         </span>
       </Button>
     ),
@@ -71,7 +75,7 @@ export function useRowDetails(label: string, description: string | undefined, pa
       <div
         id={id}
         role="region"
-        aria-label={`${label}の説明と凡例`}
+        aria-label={t("rowDetails", { label })}
         className={cn("mt-0.5 mb-1.5 ml-9 pl-2", "border-l-2 border-border")}
       >
         {description && (
@@ -97,7 +101,8 @@ export default function LegendRow({
   className?: string;
   children: ReactNode;
 }) {
-  const description = useRowDescription(entry.label, entry.description, "この段階の意味を、行のすぐ下に開きます。");
+  const t = useTranslations("map.legend");
+  const description = useRowDescription(entry.label, entry.description, t("entryInfoUsage"));
   if (!description.toggle) return <div className={className}>{children}</div>;
   return (
     <div className={cn("flex flex-col", description.open && "basis-full", className)}>

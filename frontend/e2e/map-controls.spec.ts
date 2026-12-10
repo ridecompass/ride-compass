@@ -73,7 +73,7 @@ test("スマホ: 走行モードの間も、地図の右の列のボタンはほ
   await openMobileApp(page);
   await page.getByRole("button", { name: "走行モード" }).click();
   await expect(page.getByRole("button", { name: /^縮尺/ })).toBeVisible();
-  await expectColumnSound(page, { head: [], compass: "進む向きを上にする（いまは北が上）", stacked: 1 });
+  await expectColumnSound(page, { head: [], compass: "進む向きを上にする（現在は北が上）", stacked: 1 });
 });
 
 // 「表示」の一覧は画面の下端まで伸びるので、スマホでは地図の下の板と重なる。重なった所でも一覧が上にあり、末尾まで押せること
@@ -83,8 +83,8 @@ test("スマホ: 「ルート設定」の板を出したまま「表示」の一
 }) => {
   await openMobileApp(page);
   const sheet = await openMobileSheet(page, "ルート設定");
-  await page.getByRole("button", { name: "地図に出す情報", exact: true }).click();
-  const list = page.getByRole("dialog", { name: "地図に出す情報", exact: true });
+  await page.getByRole("button", { name: "地図に表示する情報", exact: true }).click();
+  const list = page.getByRole("dialog", { name: "地図に表示する情報", exact: true });
   // 最初に並ぶ項目だけでは一覧が短く、板と重ならない。行の▾を全部開いて、一覧を画面の下端まで伸ばす。
   const info = list.getByRole("button", { name: /の説明と凡例$/, expanded: false });
   while ((await info.count()) > 0) await info.first().click();

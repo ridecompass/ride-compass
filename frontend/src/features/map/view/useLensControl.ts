@@ -1,6 +1,7 @@
 "use client";
 
 /** 地図を塗るレンズの選びと、そこから導く、塗っているレンズのタイル・道の値を取る走る条件・レンズの操作部品への値。 */
+import { useTranslations } from "next-intl";
 import { useMemo, type ComponentProps } from "react";
 
 import type LensControl from "@/features/map/LensControl/LensControl";
@@ -77,6 +78,7 @@ export function useLensControl({
   mapLayerStatus,
   thinRoadsOmitted,
 }: LensControlInputs): LensControlState {
+  const t = useTranslations();
   const costCatalog = useCostAxisCatalog();
   const lenses = mapCatalog.lenses;
   const totalLens = costCatalog.lenses?.totalLens ?? null;
@@ -88,7 +90,7 @@ export function useLensControl({
   );
   const [storedLens, setLens] = useStoredState<LensId>(
     "ridecompass:route-style-mode",
-    "色分けする要因",
+    t("map.stored.lens"),
     UNSELECTED_LENS_ID,
   );
   // 選んでいたレンズの軸をあとから数えなくしたら、選んでいない状態として扱う（選びは残し、数え直せばまた塗る）。
@@ -138,11 +140,15 @@ export function useLensControl({
           .join(" ") || null,
       catalogNotice: !costCatalog.loaded
         ? costCatalog.failed
-          ? "要因の一覧を取得できないため、色分けする要因を選べません。"
-          : "要因の一覧を読み込んでいます。"
+          ? t("map.lens.catalogFailed")
+          : t("map.lens.catalogLoading")
         : totalCounted
           ? null
-          : `「難所」タブの総合か全部の要因が${DISABLED_LABEL}のため、色分けできる難所はありません。`,
+          : t("map.lens.noCountedAxis", {
+              tab: t("route.settingsTabs.weights"),
+              total: t("route.settings.total"),
+              disabled: DISABLED_LABEL,
+            }),
       // タイルを取れない（出発時刻の風のコマが無い）間は失敗、コマの一覧を待つ間は読み込み中、それ以外は地図のソースの状態。
       dataStatus: paintedLens
         ? lensTileUrl === null

@@ -637,6 +637,213 @@
       "rowWind": "風速（m/s）"
     }
   },
+  "map": {
+    "base": {
+      "title": "地図",
+      "toggleAttribution": "出典の表示を切り替える",
+      "mapFeedback": "地図の誤りを報告する"
+    },
+    "locate": {
+      "label": "現在地に移動",
+      "usage": "現在地を取得し直して、地図をそこへ動かします。出発地は変えません。"
+    },
+    "navigation": {
+      "headingShort": "向き",
+      "zoomGesture": "地図を1回タップし、指を離さずに上下へ動かしても拡大・縮小できます。",
+      "zoomIn": "拡大",
+      "zoomInUsage": "地図を拡大します。{gesture}",
+      "zoomOut": "縮小",
+      "zoomOutUsage": "地図を縮小します。{gesture}",
+      "compass": "地図の向き",
+      "compassUsage": "針は地図の北を指します。押すと、地図を回すダイヤルが開きます。",
+      "rideCompassUsage": "走行中は、押すたびに「北が上」と「進む向きが上」を切り替えます。地図を指で動かした後は、押すと北が上に戻ります。",
+      "northUpFromHeadingUp": "北を上にする（現在は進む向きが上）",
+      "headingUpFromNorthUp": "進む向きを上にする（現在は北が上）",
+      "northUpReset": "北を上にする（地図の向きを戻す）",
+      "rideZoom": "縮尺（現在は{step}）",
+      "rideZoomShort": "縮尺",
+      "rideZoomUsage": "押すたびに、走行中の地図の縮尺を{steps}の順に切り替えます。\n・2本指でつまんでも変えられます。\n・速く走るほど、選んだ縮尺より広い範囲を表示します。",
+      "rideZoomSteps": {
+        "middle": "中",
+        "far": "遠",
+        "near": "近"
+      }
+    },
+    "headingDial": {
+      "guide": "地図の向きの使い方",
+      "guideText": "輪をなぞると地図が回ります。真ん中の針を押すと、北が上に戻ります。\n・「{burdenPaint}」の周りの道の色と道の詳細は、地図を回しても変わりません。坂や風のように向きで変わる負荷は、きつい向きの値で示します[走行中は進む向きの値]。\n・ルートの負荷は、実際に走る向きで決まります。",
+      "degrees": "{degrees}°",
+      "value": "{label} {degrees}°",
+      "dialUsage": "輪をなぞると地図が回ります。",
+      "resetNorth": "北を上にする",
+      "resetNorthUsage": "押すと北が上に戻ります。"
+    },
+    "overlay": {
+      "listName": "地図に表示する情報",
+      "listUsage": "チェックを入れた情報を地図に重ね、外すと非表示にします。\n・▾で説明と凡例を開くと、段階ごとに隠せます。\n・漏斗の印は、一部を隠していることを示します。",
+      "buttonShort": "情報",
+      "buttonDescription": "{factDisplay}[{list}][{count}件を表示中]",
+      "buttonUsage": "地図に重ねる情報[路面・雨雲・補給の店など]と、表示する範囲・地図の色を選ぶ一覧を開きます。数字は現在地図に表示している件数です。",
+      "groupToggleUsage": "押すと、この群の中身をたたみ、もう一度押すと開きます。",
+      "chooseItems": "＋ 項目",
+      "chooseItemsWithHidden": "＋ 項目（ほかに{count}件）",
+      "chooseItemsUsage": "この群の一覧に並べる項目を選びます。",
+      "layersTab": "重ねる情報",
+      "layersTabUsage": "地図に重ねる情報を選びます。",
+      "lookTab": "範囲と色",
+      "lookTabUsage": "重ねた情報を表示する範囲と、地図の色を選びます。",
+      "hideAll": "表示中の情報をすべて非表示",
+      "hideAllUsage": "この一覧でONにした情報を、まとめてOFFにします。",
+      "clearFilters": "絞り込みをすべて解除",
+      "clearFiltersUsage": "この一覧の凡例のチェックを外して隠した段階を、まとめて地図に戻します。",
+      "filtered": "絞り込み中",
+      "panelHint": "{description}。",
+      "panelHintWithDetail": "{description}。\n{detail}"
+    },
+    "itemChooser": {
+      "hint": "一覧に並べる項目を選びます。地図には表示しません。",
+      "listItem": "{label}を一覧に並べる",
+      "listItemUsage": "目が開いた項目を一覧に並べ、閉じた項目は並べません。地図に表示するかは一覧のチェックで選びます。",
+      "done": "完了",
+      "doneUsage": "選んだ項目で、ふだんの一覧に戻ります。"
+    },
+    "look": {
+      "infoUsage": "この設定の説明を、行のすぐ下に開きます。",
+      "range": "表示する範囲",
+      "rangeTargets": "「{burdenPaint}」の道と{spot}",
+      "rangeDescription": "ルートを選んでいる間、{targets}をルート沿いだけに表示するか、地図全体に表示するかを選びます。\n・ルートを選ぶまでは、地図全体に表示します。",
+      "rangeUsage": "押すと、{targets}を表示する範囲が切り替わります。",
+      "routeOnly": "ルート沿い",
+      "wholeMap": "地図全体",
+      "theme": "地図の色",
+      "themeDescription": "暗い色にすると、夜のまぶしさと、有機ELの画面での電池の減りを抑えます。",
+      "themeUsage": "押すと、地図の色が切り替わります。",
+      "light": "明るい",
+      "dark": "暗い"
+    },
+    "legend": {
+      "heading": "凡例",
+      "toggleAll": "凡例の全段階をまとめて表示/非表示",
+      "toggleAllOf": "{heading}をまとめて表示/非表示",
+      "descriptionToggle": "{label}の説明を{open, select, true {非表示} other {表示}}",
+      "rowDetails": "{label}の説明と凡例",
+      "rowDetailsUsage": "この情報の説明と凡例を、行のすぐ下に開きます。凡例のチェックを外した段階は地図から隠れます。",
+      "entryInfoUsage": "この段階の意味を、行のすぐ下に開きます。",
+      "detailsUsage": "チェックを外した段階は地図から隠れます。見出しのチェックで、その全部をまとめて切り替えます。",
+      "hidden": "非表示",
+      "precipitationHeading": "{mm}mm/h未満は表示しない",
+      "windArrows": "矢印[風速]",
+      "windCalm": "無風・矢印なし",
+      "disasterSources": "表示する情報"
+    },
+    "lens": {
+      "pill": "{name}（タップで変更）",
+      "pillWithLabel": "{name}: {label}（タップで変更）",
+      "pillUsage": "地図の道路[ルートを作った後はルートの線]を、選んだ要因の{quantity}で色分けします。\n・横の帯は左ほど小さく、右ほど大きい負荷です。\n・道を押すと、その道の値が出ます。",
+      "listUsage": "地図の道路[ルートを作った後はルートの線]を、押した要因の{quantity}で色分けします。選んでいる行をもう一度押すと外れます。",
+      "rowInfoUsage": "この要因の説明を、行のすぐ下に開きます。",
+      "clear": "選択を解除",
+      "clearUsage": "選んでいる要因を外します。外すと、ルートを作る前は道路を色分けせず、作った後は{total}で表示します。",
+      "oneColor": "1色",
+      "catalogFailed": "要因の一覧を取得できないため、色分けする要因を選べません。",
+      "catalogLoading": "要因の一覧を読み込み中です。",
+      "noCountedAxis": "「{tab}」タブの{total}か全部の要因が{disabled}のため、色分けできる負荷はありません。"
+    },
+    "layerStatus": {
+      "loading": "読み込み中です",
+      "empty": "この範囲に表示できるデータがありません",
+      "error": "データを取得できませんでした。しばらくしてから再読み込みしてください"
+    },
+    "layerNotice": {
+      "zoomTooWide": "ズームインすると表示されます",
+      "thinRoadsOmitted": "細い道は、拡大すると色が付きます"
+    },
+    "years": {
+      "single": "{year}年",
+      "range": "{from}〜{to}年",
+      "list": "{years}年"
+    },
+    "overview": {
+      "stored": "俯瞰図の開閉",
+      "name": "俯瞰図",
+      "open": "俯瞰図を開く",
+      "openUsage": "現在の画面のまわりの気象を、広く映した小さな地図で表示します。",
+      "loading": "俯瞰図を読み込み中…",
+      "close": "俯瞰図を閉じる",
+      "closeUsage": "俯瞰図を小さなボタンに畳みます。押すと戻ります。"
+    },
+    "load": {
+      "loading": "地図を読み込み中…",
+      "failed": "地図を読み込めませんでした。しばらくしてから再読み込みしてください。"
+    },
+    "popup": {
+      "focus": "この地点を地図の中心に表示",
+      "focusShort": "この地点を中心に表示",
+      "focusUsage": "地図を動かして、この道や地点を画面に収めます。道や地点を押して詳細を開いただけでは、地図は動きません。",
+      "regulationHeader": "規制の詳細の見出し",
+      "pointHeader": "地点の詳細の見出し"
+    },
+    "roadInspector": {
+      "header": "道の詳細の見出し",
+      "loading": "この道の値を読み込み中です",
+      "failed": "この道の値を取得できませんでした。",
+      "retryUsage": "取得できなかったこの道の値を、もう一度取得します。",
+      "featureKey": "フィーチャーの鍵: {key}",
+      "addedSeconds": "+{seconds}秒",
+      "closedDirection": "この向きには走れません。",
+      "noWind": "風の予報を読めないため、風に依る負荷と合計は出せません。",
+      "along": "道の向き",
+      "against": "逆向き",
+      "view": "負荷の表示方法",
+      "viewUsage": "要因ごとの負荷を、秒で出すか、秒にする前の事実{facts}で出すかを切り替えます。",
+      "viewFacts": "[{facts}]",
+      "secondsView": "秒",
+      "factsView": "換算前",
+      "attributes": "この道の属性",
+      "attributesUsage": "この道の属性の一覧を開きます。",
+      "otherTags": "その他のタグ",
+      "otherTagsUsage": "上に並べていない、この道のタグを開きます。",
+      "unknown": "不明",
+      "present": "あり"
+    },
+    "streetView": {
+      "button": "街並み（ストリートビューの地点と向きを指定）",
+      "buttonShort": "街並み",
+      "buttonUsage": "地図の真ん中に矢印を表示します。点をつまんで地点を、輪の白い丸を回して向きを決め、その地点と向きでストリートビューを開けます。もう一度押すと非表示にします。",
+      "bar": "ストリートビューの地点と向き",
+      "hint": "青い点で場所、白い丸で向きを決めます。",
+      "cancelUsage": "矢印を非表示にします。",
+      "open": "ストリートビューを開く",
+      "openUsage": "矢印の地点と向きの Street View を、別のタブ（スマホでは Google マップのアプリ）で開きます。",
+      "point": "ストリートビューを開く地点",
+      "pointUsage": "つまんで動かすと、ストリートビューを開く地点が変わります。",
+      "heading": "ストリートビューの向き",
+      "headingUsage": "輪に沿って回すと、ストリートビューのカメラの向きが変わります。"
+    },
+    "turnMark": "曲がる所: {label}",
+    "rideTrack": "走行ログの地図",
+    "stored": {
+      "theme": "地図の明暗",
+      "keepSurroundings": "ルートの後も周りを表示するか",
+      "hiddenLegendKeys": "凡例で隠した段",
+      "roadTabOnMap": "道路タブを地図に表示するか",
+      "lens": "色分けする要因",
+      "collapsedGroups": "たたんだ群",
+      "unlistedItems": "一覧から外した項目"
+    },
+    "api": {
+      "roadsFailed": "道を取得できませんでした",
+      "roadInspectorFailed": "道の詳細を取得できませんでした",
+      "timeFramesFailed": "予報の時刻の一覧を取得できませんでした",
+      "timeFramesParseFailed": "予報の時刻の一覧を解析できませんでした",
+      "timeList": "{label}の時刻一覧",
+      "timeListFormat": "{label}の時刻一覧の形式が想定と異なります"
+    },
+    "marks": {
+      "disclosure": "▾",
+      "close": "✕"
+    }
+  },
   "admin": {
     "title": "管理・開発者ツール",
     "tabs": {
