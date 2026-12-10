@@ -11,7 +11,6 @@ from app.domain.display_palette import (
     SEMANTIC_COLORS_ON_DARK,
     nominal_colors,
     ordered_colors,
-    ordered_ends_phrase,
 )
 from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.road_avoidance import (
@@ -115,12 +114,11 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
         labels = [road_class.label for _, road_class in classes]
         if layer.palette == "ordered":
             colors, colors_on_dark = ordered_colors(len(classes)), ordered_colors(len(classes), on_dark=True)
-            part = ordered_ends_phrase(labels[0], labels[-1]) if labels else ""
         else:
             colors = nominal_colors(layer.hue_slot, len(classes), layer.tone)
             colors_on_dark = nominal_colors(layer.hue_slot, len(classes), layer.tone, on_dark=True)
-            # 区分が1つだけなら、見分けるものが無く、名前は要約の言い直しになるので並べない。
-            part = "・".join(labels) if len(labels) > 1 else ""
+        # 区分が1つだけなら、見分けるものが無く、名前は要約の言い直しになるので並べない。
+        part = "・".join(labels) if len(labels) > 1 else ""
         layers.append(
             RoadMapLayerView(
                 id=key,

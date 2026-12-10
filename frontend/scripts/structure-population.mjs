@@ -7,7 +7,8 @@
 // 出すのは候補で、判じない（偶然の一致・型で縛られた分岐が混ざる）。どれを直すかは読む人が決める。
 //   (a) 文字列リテラル∩生成物の識別子: 式の中の文字列リテラルで、値が生成物の文字列の値（識別子の形のもの）と同じもの。
 //       import の指定子・型の位置・オブジェクトの鍵の位置は除く。
-//   (b) 画面の文∩本番の軸名・現象の語: 日本語を含む文字列・テンプレートの断片・JSX の文のうち、語を含むもの。語は生成物が
+//   (b) 画面の文∩本番の軸名・現象の語: 日本語を含む文字列・テンプレートの断片・JSX の文と、画面の辞書（messages/ja.json）の値の
+//       うち、語を含むもの。辞書の値の場所は `messages/ja.json:<点でつないだ鍵>` で出す。語は生成物が
 //       名前として配る値と、--cost-axes で渡した費用の軸の一覧（本番の backend の /api/cost-axes の応答）の
 //       軸の label と総合のレンズの label。渡さなければ軸名は入らない（費用の軸の名前は本番DBの定義が持ち、生成物に無い）。
 //   (c) 重み・閾値の文脈の数値リテラル（関数の中を含む）: 0・1 を除く数値で、比べる式の片側・`||`／`??` の右・Math.min／max の引数か、
@@ -160,6 +161,18 @@ for (const file of sources) {
   };
   visit(source);
 }
+
+// 画面の文の多くは辞書が持つので、辞書の値にも同じ語を当てる。
+const visitMessages = (value, keys) => {
+  if (typeof value === "string") {
+    const hits = words.filter((word) => value.includes(word));
+    if (JAPANESE.test(value) && hits.length > 0)
+      found.b.push(`messages/ja.json:${keys.join(".")}\t${hits.join("・")}\t${value.trim().slice(0, 60)}`);
+    return;
+  }
+  for (const [key, child] of Object.entries(value)) visitMessages(child, [...keys, key]);
+};
+visitMessages(JSON.parse(readFileSync(path.join(frontendRoot, "messages", "ja.json"), "utf-8")), []);
 
 const LABELS = {
   a: "(a) 文字列リテラル∩生成物の識別子",

@@ -21,7 +21,7 @@ import { hazardLegendSwatch } from "@/features/map/scene/groups/weatherDrawings"
 import { POINT_LAYERS, pointIconScales, type PointAxis } from "@/lib/mapDisplay/pointLayers";
 import { DISASTER_ELEMENTS, DISASTER_LAYER_ID, type DisasterElement } from "@/features/map/layers/dynamicWeather";
 
-/** 凡例1本ぶん。1つのチップが複数の軸を持つことがある（事故は「事故の相手」と「死亡事故か」）。 */
+/** 凡例1本ぶん。1つのチップが複数の軸を持つことがある。 */
 export type SceneLegendAxis = {
   /** 地図チップのid（＝レイヤーの役割）。 */
   readonly layerId: string;
@@ -83,7 +83,7 @@ export function initiallyHiddenLegendKeys(
   ]);
 }
 
-/** 点の凡例。**色見本を出すのは、地図の色式が読む先頭の軸だけ**で、見本は地図と同じ絵にする。2本目以降（事故の「死亡事故か」）は
+/** 点の凡例。**色見本を出すのは、地図の色式が読む先頭の軸だけ**で、見本は地図と同じ絵にする。2本目以降の軸は
  * 地図では大きさだけで表れるので、見本は先頭の軸の最初の行の絵の外形を、色を持たない灰で、地図の絵と同じ大きさにする。 */
 function pointAxisLegend(layer: (typeof POINT_LAYERS)[number], axis: PointAxis, index: number): SceneLegendAxis {
   const scales = pointIconScales(axis);

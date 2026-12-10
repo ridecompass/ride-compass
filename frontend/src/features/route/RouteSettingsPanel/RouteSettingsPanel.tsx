@@ -61,12 +61,14 @@ interface RouteSettingsPanelProps {
 // 行の頭の絵を印の列に置き、名前を名前の列から始める（並びの間は印の列の後だけ広げる）。
 const markColumn = "mr-1 inline-flex w-mark flex-none justify-center";
 
-/** 「ルート設定」の「負荷」タブ。一番上の「総合」で負荷の全部を数える割合を選び、その下で費用の軸ごとに、割合の段か無効（数えない）を選ぶ。 */
+/** 「ルート設定」の「負荷」タブ。一番上の総合のレンズの行で負荷の全部を数える割合を選び、その下で費用の軸ごとに、割合の段か無効（数えない）を選ぶ。 */
 export default function RouteSettingsPanel({ costPreference, onCostPreferenceChange }: RouteSettingsPanelProps) {
   const t = useTranslations();
   const catalog = useCostAxisCatalog();
   const catalogFailure = costAxisCatalogFetchFailure(catalog);
   const standard = catalog.axes.every((axis) => axisSettingOf(costPreference, axis.axisId) === STANDARD_COST_FACTOR);
+  // 総合の行の名前は一覧が持つので、行は一覧が届いてから出す（軸の行と同じ）。
+  const totalLens = catalog.lenses?.totalLens ?? null;
 
   return (
     <div className="text-body flex flex-col gap-3">
@@ -92,41 +94,43 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           {t("route.settings.loading", { label: COST_AXIS_CATALOG_LABEL })}
         </p>
       )}
-      <LevelRow
-        className="pb-1.5 border-b border-border"
-        aria-label={t("route.settings.totalScale")}
-        usage={t("route.settings.totalScaleUsage")}
-        levels={STRENGTH_SCALE}
-        value={String(costPreference.strength)}
-        onChange={(key) => onCostPreferenceChange({ ...costPreference, strength: Number(key) })}
-        name={
-          <>
-            {/* 地図のレンズの総合と同じ絵（一覧が届くまでは列だけを空けて、名前の左端を動かさない）。 */}
-            <span aria-hidden="true" className={markColumn}>
-              {catalog.lenses !== null && renderIcon(catalog.lenses.totalLens.iconId)}
-            </span>
-            <span className="font-bold">{t("route.settings.total")}</span>
-            <InfoPopover triggerAriaLabel={t("common.infoOf", { name: t("route.settings.total") })}>
-              <GuideText
-                text={[
-                  t("route.settings.totalGuide.intro"),
-                  t("route.settings.totalGuide.penalty", {
-                    axisNames: costAxisNamesNote(catalog),
-                    penaltyWording: routeGenerateConfig.penalty_wording,
-                  }),
-                  t("route.settings.totalGuide.cost", { costWording: routeGenerateConfig.cost_wording }),
-                  t("route.settings.totalGuide.standard", { standard: STANDARD_LABEL ?? "" }),
-                  t("route.settings.totalGuide.disabled", { disabled: DISABLED_LABEL }),
-                  t("route.settings.totalGuide.multiplies"),
-                ].join("\n")}
-              />
-            </InfoPopover>
-          </>
-        }
-      />
-      {!countsCosts(costPreference) && catalog.axes.length > 0 && (
+      {totalLens !== null && (
+        <LevelRow
+          className="pb-1.5 border-b border-border"
+          aria-label={t("route.settings.totalScale", { total: totalLens.label })}
+          usage={t("route.settings.totalScaleUsage")}
+          levels={STRENGTH_SCALE}
+          value={String(costPreference.strength)}
+          onChange={(key) => onCostPreferenceChange({ ...costPreference, strength: Number(key) })}
+          name={
+            <>
+              {/* 地図のレンズの総合と同じ絵。 */}
+              <span aria-hidden="true" className={markColumn}>
+                {renderIcon(totalLens.iconId)}
+              </span>
+              <span className="font-bold">{totalLens.label}</span>
+              <InfoPopover triggerAriaLabel={t("common.infoOf", { name: totalLens.label })}>
+                <GuideText
+                  text={[
+                    t("route.settings.totalGuide.intro"),
+                    t("route.settings.totalGuide.penalty", {
+                      axisNames: costAxisNamesNote(catalog),
+                      penaltyWording: routeGenerateConfig.penalty_wording,
+                    }),
+                    t("route.settings.totalGuide.cost", { costWording: routeGenerateConfig.cost_wording }),
+                    t("route.settings.totalGuide.standard", { standard: STANDARD_LABEL ?? "" }),
+                    t("route.settings.totalGuide.disabled", { disabled: DISABLED_LABEL }),
+                    t("route.settings.totalGuide.multiplies"),
+                  ].join("\n")}
+                />
+              </InfoPopover>
+            </>
+          }
+        />
+      )}
+      {!countsCosts(costPreference) && totalLens !== null && catalog.axes.length > 0 && (
         <p className={textVariants({ variant: "hint" })} role="status">
-          {t("route.settings.axesUnused", { disabled: DISABLED_LABEL })}
+          {t("route.settings.axesUnused", { total: totalLens.label, disabled: DISABLED_LABEL })}
         </p>
       )}
       <List className={cn(!countsCosts(costPreference) && "opacity-50")}>
@@ -163,9 +167,9 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           );
         })}
       </List>
-      {catalog.axes.length > 0 && (
+      {totalLens !== null && catalog.axes.length > 0 && (
         <Button
-          usage={t("route.settings.resetUsage", { standard: STANDARD_LABEL ?? "" })}
+          usage={t("route.settings.resetUsage", { standard: STANDARD_LABEL ?? "", total: totalLens.label })}
           variant="text"
           size="sm"
           className="self-end"
