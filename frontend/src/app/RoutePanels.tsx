@@ -17,6 +17,7 @@ import PreviousCandidatesBar from "@/features/route/RouteOutcome/PreviousCandida
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
+import { BackMark, CloseMark, MenuMark } from "@/components/ui/icons/marks";
 
 interface RoutePanelsProps {
   panels: ReturnType<typeof usePagePanels>;
@@ -82,7 +83,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
       usage={t("route.panels.toggleUsage")}
       {...{ [PANEL_NEUTRAL_ATTRIBUTE]: "" }}
     >
-      {panels.sidebarCollapsed ? t("common.marks.menu") : t("common.marks.close")}
+      {panels.sidebarCollapsed ? <MenuMark /> : <CloseMark />}
     </Button>
   );
   return (
@@ -144,7 +145,7 @@ const CLOSED_HIDDEN = "contents group-data-[level=closed]/sheet:hidden";
 
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルートの候補」の顔で出し、顔の間は見出しの行の
- * 「条件を変える」「‹ 候補へ戻る」で移る。作り直したあとは、どちらの顔でも見出しの上に前の候補へ戻す1行を出す。
+ * 「条件を変える」「候補へ戻る」で移る。作り直したあとは、どちらの顔でも見出しの上に前の候補へ戻す1行を出す。
  * 走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
@@ -164,6 +165,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
             edge="start"
             onClick={() => panels.setMobileFace("routeOutcome")}
           >
+            <BackMark />
             {t("route.panels.backToOutcomeCount", { count: String(route.results.routes.length) })}
           </Button>
         }
@@ -187,6 +189,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
                     usage={t("route.settingsTabs.backToGenerateUsage")}
                     onClick={() => onSettingsTabChange("generate")}
                   >
+                    <BackMark />
                     {t("route.settingsTabs.backToGenerate")}
                   </Button>
                   <SettingsTabsList detailsOnly />
@@ -228,6 +231,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
                   results.selectSegment(null);
                 }}
               >
+                <BackMark />
                 {t("route.panels.backToOutcome")}
               </Button>
             }

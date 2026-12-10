@@ -14,6 +14,7 @@ import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route
 import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
+import { DisclosureMark } from "@/components/ui/icons/marks";
 
 const ROUTE_COUNTS = Array.from(
   { length: routeGenerateConfig.max_routes - routeGenerateConfig.min_routes + 1 },
@@ -29,7 +30,7 @@ interface GenerateRouteActionsProps {
   routeCount: Pick<GenerationConditionsState, "maxRoutesInput" | "setMaxRoutesInput">;
 }
 
-/** 一度に作る候補の数の選び手（「8件▾」。押すと件数を並べた小窓を開き、選ぶと閉じる）。 */
+/** 一度に作る候補の数の選び手（「8件」と開閉の印。押すと件数を並べた小窓を開き、選ぶと閉じる）。 */
 export function RouteCountPicker({
   routeCount,
   className,
@@ -47,9 +48,7 @@ export function RouteCountPicker({
           usage={t("route.generate.countUsage")}
         >
           {t("route.generate.countValue", { count: routeCount.maxRoutesInput })}
-          <span aria-hidden="true" className={cn("text-caption", "text-muted")}>
-            ▾
-          </span>
+          <DisclosureMark className="text-muted" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="px-1.5 py-1.5" side="bottom" align="end" aria-label={t("route.generate.chooseCount")}>

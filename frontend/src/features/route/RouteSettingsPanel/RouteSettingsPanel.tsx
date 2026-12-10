@@ -68,7 +68,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
   const standard = catalog.axes.every((axis) => axisSettingOf(costPreference, axis.axisId) === STANDARD_COST_FACTOR);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={cn("text-body", "flex flex-col gap-3")}>
       {/* 倍率を触っている人へ、何が起きるかと再試行を見せる。 */}
       {catalogFailure !== null && (
         <p
@@ -98,7 +98,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           <span aria-hidden="true" className={markColumn}>
             {catalog.lenses !== null && renderIcon(catalog.lenses.totalLens.iconId)}
           </span>
-          <span className="font-semibold">{t("route.settings.total")}</span>
+          <span className="font-bold">{t("route.settings.total")}</span>
           <InfoPopover triggerAriaLabel={t("common.infoOf", { name: t("route.settings.total") })}>
             <GuideText
               text={[
@@ -128,11 +128,11 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           {t("route.settings.axesUnused", { disabled: DISABLED_LABEL })}
         </p>
       )}
-      <ul className={cn("flex flex-col gap-1.5", !countsCosts(costPreference) && "opacity-50")}>
+      <ul className={cn("flex flex-col", !countsCosts(costPreference) && "opacity-50")}>
         {catalog.axes.map((axis) => {
           const setting = axisSettingOf(costPreference, axis.axisId);
           return (
-            <li key={axis.axisId} className="flex items-center gap-2">
+            <li key={axis.axisId} className="flex min-h-9 items-center gap-2">
               {/* 無効の軸は、絵と名前を薄くして数えていないことを見せる（選ぶつまみは薄めない）。 */}
               <span className={cn("flex min-w-0 flex-1 items-center gap-1", setting === AXIS_OFF && "opacity-50")}>
                 <span aria-hidden="true" className={markColumn}>

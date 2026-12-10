@@ -22,6 +22,7 @@ import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 import PointRow from "./PointRow";
 import { PointPopoverAnchor, usePointPopoverFocus } from "./PointPopoverPlacement";
 import { useReorderDrag } from "./useReorderDrag";
+import { RemoveMark } from "@/components/ui/icons/marks";
 
 type PointListConditions = Pick<
   GenerationConditionsState,
@@ -221,7 +222,7 @@ export default function PointList({
         }}
         usage={t("route.pointList.cancelAddingUsage")}
       >
-        ✕
+        <RemoveMark />
       </Button>
       <span className="size-7 flex-none" />
     </PointRow>
@@ -315,7 +316,7 @@ export default function PointList({
                     waypoint: String(target.role === "waypoint"),
                   })}
                 >
-                  ✕
+                  <RemoveMark />
                 </Button>
               )}
               <Button

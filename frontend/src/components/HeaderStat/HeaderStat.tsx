@@ -21,7 +21,7 @@ export interface HeaderWind {
 /** 帯の数字1つ（アイコン+数値）。 */
 export function HeaderStat({ children }: { children: ReactNode }) {
   return (
-    <span className={cn("text-body", "inline-flex flex-shrink-0 items-center gap-1 whitespace-nowrap font-semibold")}>
+    <span className={cn("text-body", "inline-flex flex-shrink-0 items-center gap-1 whitespace-nowrap font-bold")}>
       {children}
     </span>
   );

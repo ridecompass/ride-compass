@@ -7,6 +7,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
 import { useTranslations } from "next-intl";
+import { ForwardMark, PreviousMark } from "@/components/ui/icons/marks";
 
 interface DynamicLayerTimeSliderProps {
   /** コマの`label`は日付付きの日時（目盛りの文字は日付を持たないので、日付をまたぐ曖昧さはこれが解く）。 */
@@ -70,7 +71,7 @@ export default function DynamicLayerTimeSlider({
           aria-label={t("previousLabel", { name: ariaLabel })}
           title={t("previous")}
         >
-          ‹
+          <PreviousMark />
         </Button>
         <Ruler
           usage={t("rulerUsage")}
@@ -89,7 +90,7 @@ export default function DynamicLayerTimeSlider({
           aria-label={t("nextLabel", { name: ariaLabel })}
           title={t("next")}
         >
-          ›
+          <ForwardMark />
         </Button>
         <Button
           variant="stepper"

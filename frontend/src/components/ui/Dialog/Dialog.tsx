@@ -9,6 +9,7 @@ import { cardVariants } from "@/components/ui/Card/Card";
 import { textVariants } from "@/components/ui/Text/Text";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { cn } from "@/lib/cn";
+import { CloseMark } from "@/components/ui/icons/marks";
 
 // ドラッグしない単純なモーダル。titleを必須にして、アクセシブルな名前を型で強いる。
 
@@ -35,7 +36,7 @@ export function DialogContent({ title, children, className }: DialogContentProps
           className,
         )}
       >
-        <RadixDialog.Title className={cn("text-body", "font-semibold")}>{title}</RadixDialog.Title>
+        <RadixDialog.Title className={cn("text-body", "font-bold")}>{title}</RadixDialog.Title>
         <div className="mt-3">{children}</div>
         <RadixDialog.Close asChild>
           <Button
@@ -45,7 +46,7 @@ export function DialogContent({ title, children, className }: DialogContentProps
             aria-label={t("close")}
             className="absolute right-2 top-2"
           >
-            {t("marks.close")}
+            <CloseMark />
           </Button>
         </RadixDialog.Close>
       </RadixDialog.Content>

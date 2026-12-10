@@ -100,7 +100,7 @@ export default function HardFilterPanel({
           <Disclosure
             key={key}
             className={cn("py-0.5", "border-t border-border")}
-            triggerClassName={cn("text-body", "group flex items-center gap-2 py-1", "font-semibold")}
+            triggerClassName={cn("text-body", "group flex items-center gap-2 py-1", "font-bold")}
             bodyClassName="flex flex-col gap-1 pb-1.5 pl-name"
             usage={t("route.hardFilter.sectionUsage")}
             summary={
@@ -210,7 +210,7 @@ function AvoidanceLevelRow({
       start={
         <InfoPopover
           label={label}
-          labelClassName={cn("text-body", customized && `font-semibold`)}
+          labelClassName={cn("text-body", customized && `font-bold`)}
           triggerAriaLabel={t("common.infoOf", { name: label })}
         >
           <GuideText text={description} />

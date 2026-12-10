@@ -68,7 +68,7 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
           {t("distance", { km: today.distance_km.toFixed(1) })}
         </span>
       </p>
-      <p className={cn("mt-1 grid grid-cols-3 tabular-nums", "font-semibold")}>
+      <p className={cn("mt-1 grid grid-cols-3 tabular-nums", "font-bold")}>
         <span className="sr-only">{t("hourlyRange")}</span>
         <span className="inline-flex items-center gap-0.5">
           <ThermometerIcon size={14} />

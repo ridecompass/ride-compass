@@ -92,7 +92,7 @@ export function SaveConditionsButton({
       >
         <SaveConditionsIcon />
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="font-semibold">{t("save")}</span>
+          <span className="font-bold">{t("save")}</span>
           <span id={summaryId} className={textVariants({ variant: "hint" })}>
             {t("saveSummary", notSaved)}
           </span>
@@ -198,7 +198,7 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
                 usage={t("recallUsage", notSaved)}
                 onClick={() => setRecalling(entry)}
               >
-                <span className="truncate font-semibold">{entry.name}</span>
+                <span className="truncate font-bold">{entry.name}</span>
               </Button>
               <Button
                 usage={tList("removeUsage")}

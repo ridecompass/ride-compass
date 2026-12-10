@@ -16,12 +16,6 @@
     "appDescription": "ロードバイク向け周回ルート生成アプリ[プロトタイプ]",
     "pageTitle": "{page} | {appName}",
     "backToApp": "{appName} へ戻る",
-    "marks": {
-      "menu": "☰",
-      "close": "✕",
-      "disclosure": "▾",
-      "dragHandle": "⠿"
-    },
     "minuteUnit": "分",
     "underOneMinute": "1分未満",
     "unknown": "不明",
@@ -119,7 +113,7 @@
       "openInside": "中を見る"
     },
     "mapPopup": {
-      "backToSegment": "‹ 区間",
+      "backToSegment": "区間",
       "backToSegmentUsage": "選んでいる区間の小窓へ戻ります。",
       "facilityLinkUsage": "この施設を別のタブの地図で開きます。",
       "fromHere": "現在地から",
@@ -348,7 +342,7 @@
       "exclusionsUsage": "道路の種類ごとに、区間の{wording}を選びます。",
       "saved": "保存済み",
       "savedUsage": "名前を付けて保存したコースを並べ、適用します。",
-      "backToGenerate": "‹ 条件へ戻る",
+      "backToGenerate": "条件へ戻る",
       "backToGenerateUsage": "ルートの形・距離の目標と、通る地点の画面へ戻ります。"
     },
     "formSubmit": {
@@ -572,8 +566,8 @@
       "toggleUsage": "左のパネルを畳んで、地図を広く見せます。もう一度押すと開きます。",
       "settingsUsage": "押すと開いたり畳んだりします。ルートを作る条件をここで決めます。",
       "outcomeUsage": "押すと開いたり畳んだりします。作った候補と、その負荷の内訳がここに並びます。",
-      "backToOutcome": "‹ 候補へ戻る",
-      "backToOutcomeCount": "‹ 候補へ戻る {count}件",
+      "backToOutcome": "候補へ戻る",
+      "backToOutcomeCount": "候補へ戻る {count}件",
       "backToOutcomeUsage": "作った候補の一覧へ戻ります。",
       "changeConditions": "条件を変える",
       "changeConditionsUsage": "ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。",
@@ -866,13 +860,13 @@
     },
     "overlay": {
       "listName": "地図に表示する情報",
-      "listUsage": "チェックを入れた情報を地図に重ね、外すと非表示にします。\n・▾で説明と凡例を開くと、段階ごとに隠せます。\n・漏斗の印は、一部を隠していることを示します。",
+      "listUsage": "チェックを入れた情報を地図に重ね、外すと非表示にします。\n・行の右の開閉の印で説明と凡例を開くと、段階ごとに隠せます。\n・漏斗の印は、一部を隠していることを示します。",
       "buttonShort": "情報",
       "buttonDescription": "{factDisplay}[{list}][{count}件を表示中]",
       "buttonUsage": "地図に重ねる情報[路面・雨雲・補給の店など]と、表示する範囲・地図の色を選ぶ一覧を開きます。数字は現在地図に表示している件数です。",
       "groupToggleUsage": "押すと、この群の中身をたたみ、もう一度押すと開きます。",
-      "chooseItems": "＋ 項目",
-      "chooseItemsWithHidden": "＋ 項目（ほかに{count}件）",
+      "chooseItems": "項目",
+      "chooseItemsWithHidden": "項目（ほかに{count}件）",
       "chooseItemsUsage": "この群の一覧に並べる項目を選びます。",
       "layersTab": "重ねる情報",
       "layersTabUsage": "地図に重ねる情報を選びます。",

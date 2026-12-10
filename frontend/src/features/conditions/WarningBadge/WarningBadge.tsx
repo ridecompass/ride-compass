@@ -69,7 +69,7 @@ function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure
       label={(mark) => t("conditions.warning.notFetchedLabel", { mark, labels })}
       usage={t("conditions.warning.notFetchedUsage")}
     >
-      <p className={cn(textVariants({ variant: "heading" }), "text-body", "mb-1")}>
+      <p className={cn(textVariants({ variant: "heading" }), "mb-1")}>
         {t("conditions.warning.notFetched", { labels })}
       </p>
       <ul className="mt-1 mb-0 flex flex-col gap-1 pl-4">
