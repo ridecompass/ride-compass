@@ -3,7 +3,7 @@
 // （と、取り消す実行ごとに1回。Actions の取り消しは1回にまとめる口が無い）。
 import { Need, decide } from "./decide.js";
 import { batch } from "./github.js";
-import { byName, readFacts, subjectTasks } from "./facts.js";
+import { byName, readFacts, recentRuns, subjectTasks } from "./facts.js";
 import { NO_GRANDCHILD, makesGrandchild } from "./family.js";
 import { fieldValues } from "./fields.js";
 import { confirmConditions, norm } from "./body.js";
@@ -39,21 +39,29 @@ function writesOf(f, d, config) {
   if (!d.open && f.open) ops.push(["closeIssue", "CloseIssueInput", { issueId: f.id, stateReason: d.closeAs }]);
   return ops;
 }
-// 1つのタスクを決め直して、今と違う所だけを書く。runs は出来事1件につき1回読んだ担当の実行の一覧（src/facts.js: recentRuns）。
-// moved は、ユーザーがステータスの欄を変えた出来事で決め直すとき（戻したら知らせる）。
-export async function settle(gh, config, number, runs, moved = false) {
-  let f = { ...(await readFacts(gh, config, number, runs)), moved };
-  let d;
+// 1つのタスクの事実を読み、あるべき姿を決める（GitHub へは読むだけ）。change は、読んだ事実を決める前に変える関数。
+async function judge(gh, config, number, runs, change) {
+  let f = change(await readFacts(gh, config, number, runs));
   // 決め方が使う事実だけを、使うときに読んで決め直す（src/decide.js: Need）。
   for (;;) {
     try {
-      d = decide(f, config);
-      break;
+      return { f, d: decide(f, config) };
     } catch (e) {
       if (!(e instanceof Need)) throw e;
       f = { ...f, [e.fact]: await f.later[e.fact]() };
     }
   }
+}
+// 下見: 流れのスキルに同梱したスクリプトが書く前に、書いたあとの事実（change が今の事実から組む）ならゲートがどう決めるかを引く。
+// 決め方はゲートと同じ judge で、書かない。返すのは、変えたあとの事実（facts）と決めた姿（decision。src/decide.js: decide）。
+export async function preview(gh, config, number, change) {
+  const { f, d } = await judge(gh, config, number, await recentRuns(gh, config), change);
+  return { facts: f, decision: d };
+}
+// 1つのタスクを決め直して、今と違う所だけを書く。runs は出来事1件につき1回読んだ担当の実行の一覧（src/facts.js: recentRuns）。
+// moved は、ユーザーがステータスの欄を変えた出来事で決め直すとき（戻したら知らせる）。
+export async function settle(gh, config, number, runs, moved = false) {
+  const { f, d } = await judge(gh, config, number, runs, (x) => ({ ...x, moved }));
   const ops = writesOf(f, d, config);
   if (ops.length) await gh.gql(...batch(ops));
   // 取り消しは、もう終わった・取り消し中の実行なら済んでいる（GitHub は 409 を返す）。

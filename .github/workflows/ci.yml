@@ -38,6 +38,7 @@
 #   どれかが赤ならデプロイは起動しない。
 # - 持ち時間（各ジョブの timeout-minutes）: 2026-10-07 に測った成功した実行（masterへのpushの直近20件と
 #   Pull Requestの直近60件）の、ジョブごとの最長の所要の2倍を5分単位へ切り上げた値（e2e は組ごと。全状態の走査は幅のうち長いほう）。
+#   e2e の持ち時間は、container の用意と npm ci を数えないよう、テストの step（npx playwright test）に置く。
 #   frontend-image・backend-image は、2026-10-11 の試しの Pull Request の成功した実行（frontend-image 2件・backend-image 1件。
 #   最長はそれぞれ61秒・42秒）から同じ決め方で決めた。e2e の WebKit は、2026-10-11 の作業ブランチの成功した実行1件（2分22秒。
 #   像を広げずにビルドしていた形）から同じ決め方で決めた。
@@ -379,7 +380,8 @@ jobs:
       # --user 1001 は公式の文書（https://playwright.dev/docs/ci の GitHub Actions の container の例）のとおり。
       # --ipc=host（Chromiumがメモリ不足で落ちない）と --init（PID 1 のプロセスの扱い）は https://playwright.dev/docs/docker が勧める。
       options: --user 1001 --ipc=host --init
-    timeout-minutes: ${{ matrix.timeout }}
+    # ジョブの持ち時間は、用意の段（container・npm ci）が止まったときの上限。テストの持ち時間は下のテストの step が持つ。
+    timeout-minutes: 60
     env:
       # 起こすアプリ（下で広げる像の中身）と、それが焼き込んでいるbackendの宛先（モックを当てる先）。
       E2E_APP_DIR: ${{ github.workspace }}/app
@@ -403,6 +405,7 @@ jobs:
       - run: tar -xzf frontend-app.tar.gz
         working-directory: .
       - run: npx playwright test ${{ matrix.args }}
+        timeout-minutes: ${{ matrix.timeout }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

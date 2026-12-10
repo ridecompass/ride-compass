@@ -117,28 +117,20 @@ describe("選んだ候補の中身", () => {
   });
 
   it.each([
-    [null, null],
-    [0.004, null],
-    [
-      0.012,
-      translate("route.outcome.missingTravelData", {
-        percent: "1",
-        heading: routeGenerateConfig.missing_travel_data_heading,
-      }),
-    ],
+    [null, false],
+    [0.004, false],
+    [0.012, true],
   ])(
-    "選んだ候補の値の無い区間の割合が%sなら、注意は%s（百分率へ丸めて1以上のときだけ出し、どう推定したかは(i)の中に開く）",
-    async (share, expected) => {
+    "選んだ候補の値の無い区間の割合が%sなら、注意を出すか: %s（百分率へ丸めて1以上のときだけ出し、どう推定したかは(i)の中に開く）",
+    async (share, shown) => {
       const candidate = route("fast", { missing_travel_data_share: share });
       renderOutcome({ results: resultsOf({ generated: [candidate, SLOW], selectedRouteId: "fast" }) });
-      if (expected === null) {
-        expect(
-          screen.queryByText(routeGenerateConfig.missing_travel_data_heading, { exact: false }),
-        ).not.toBeInTheDocument();
+      if (!shown) {
+        expect(screen.queryByRole("status")).not.toBeInTheDocument();
         return;
       }
       const [wordingHead] = routeGenerateConfig.missing_travel_data_wording.split("\n");
-      expect(screen.getByText(expected)).not.toHaveTextContent(wordingHead);
+      expect(screen.getByRole("status")).not.toHaveTextContent(wordingHead);
       await userEvent.click(
         screen.getByRole("button", { name: new RegExp(`^${translate("route.outcome.missingTravelDataInfo")}`) }),
       );

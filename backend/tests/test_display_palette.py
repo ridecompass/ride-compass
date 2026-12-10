@@ -3,7 +3,7 @@
 入口は`resolved_display_axes`（行の色を解決した表示定義。画面へ配る形）と、その色を作る`ordered_colors`・
 `nominal_colors`、役割ごとの色`SEMANTIC_COLORS`、費用の軸の識別色`cost_series_colors`。前半は架空の属性で色の配り方を、後半は本番の一次属性の宣言
 （`domain/primary_attributes.py: PRIMARY_ATTRIBUTES`）に配った色が地図の上で読めること
-（`docs/modules/frontend/static-map-layers.md`の配色の読み方）を確かめる。
+（`docs/modules/frontend/map-colors.md`の配色の読み方）を確かめる。
 
 コントラスト比はWCAG 2.xの相対輝度の比、色の離れ具合はCIE76のΔE（CIELab・D65）。どちらも公開の定義から
 このファイルで計算し、実装の換算式を使わない。

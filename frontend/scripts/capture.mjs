@@ -6,7 +6,8 @@
 // --app は開く版: production は本番の frontend をそのまま開く（本番の backend を使うので --api を受けない）。worktree（既定）は
 // 作業ツリーの版を、<git の版>（例: origin/master）はその版を一時のディレクトリへ取り出して（作業ツリーは切り替えない）、ビルドして
 // 手元で起動する。取り出しは版の commit ごとに、ビルドは版の中身と渡す環境変数の組が前のビルドと同じときだけ使い回す（作業ツリーの
-// 版は、git が無視しない frontend のファイルの中身で見分ける）。
+// 版は、git が無視しない frontend のファイルの中身で見分ける）。撮る手順（capture/・playwright.capture.config.ts）とモック（e2e/）と
+// Playwright も開く版のものを使い（脚本はその版の口に合わせて書く）、その版の撮る手順が受けない引数は撮る前に断る。
 // --api は応答: mock（既定）は e2e/fixtures.ts: installApiMocks（backend も外部も要らない）。<backend のオリジン> は本物の backend で、
 // 地図の塗り（道路タイル）はこちらでしか出ない（本番の宛先は docs/architecture/tech-stack.md「本番の宛先」）。
 // 手元で起動する版には、本番と同じ組の環境変数（frontendEnv）を渡す。frontend のコードが読む環境変数がその組に無ければ、撮る前に止まる。
@@ -28,7 +29,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 
 import { fileName } from "../capture/fileName.mjs";
-import { fail, frontendRoot, playwright, prepareBrowser, run } from "./capture/shell.mjs";
+import { fail, frontendRoot, playwrightCli, prepareBrowser, run } from "./capture/shell.mjs";
 import { builtWith, checkoutRef, worktreeFingerprint } from "./capture/versions.mjs";
 import { imageEnv, productionOrigins } from "./image.mjs";
 
@@ -122,39 +123,60 @@ async function waitReady(name, url) {
   fail(`${name} が ${WAKE_LIMIT_MS / 60_000} 分たっても起きない（${url} の最後の応答: ${last}）`);
 }
 
-prepareBrowser();
+const checkout = production
+  ? null
+  : values.app === "worktree"
+    ? {
+        dir: frontendRoot,
+        commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: frontendRoot, encoding: "utf-8" }).trim(),
+        source: worktreeFingerprint(),
+      }
+    : checkoutRef(values.app);
+/** 撮る手順とモックを持つ frontend のディレクトリ。 */
+const stepsDir = checkout?.dir ?? frontendRoot;
+const captureOptions = {
+  script,
+  out,
+  mocked,
+  worktreeBackend: values.backend.length > 0 ? { paths: values.backend } : null,
+  viewport: { width, height },
+  theme: values.theme ?? null,
+};
+if (stepsDir !== frontendRoot) {
+  const spec = path.join(stepsDir, "capture", "capture.spec.ts");
+  if (!existsSync(path.join(stepsDir, "playwright.capture.config.ts")) || !existsSync(spec))
+    fail(`${label} の版は撮る手順を持たない（その版では撮れない）`);
+  // 撮る手順が読まない引数は黙って落ちるので、使う引数（null・false でないもの）を版の撮る手順が読むかを見る。
+  const source = readFileSync(spec, "utf-8");
+  const unread = Object.entries(captureOptions)
+    .filter(([key, value]) => value && !source.includes(`options.${key}`))
+    .map(([key]) => key);
+  if (unread.length > 0)
+    fail(`${label} の版の撮る手順は ${unread.join(" / ")} を受けない（その引数を外すか、受ける版で撮る）`);
+}
 
-let serverDir = null;
+prepareBrowser(stepsDir);
+
 let env = {};
-if (!production) {
-  const checkout =
-    values.app === "worktree"
-      ? {
-          dir: frontendRoot,
-          commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: frontendRoot, encoding: "utf-8" }).trim(),
-          source: worktreeFingerprint(),
-        }
-      : checkoutRef(values.app);
-  serverDir = checkout.dir;
+if (checkout) {
   const target = mocked ? MOCKED_API : api;
   env = frontendEnv(target, checkout.commit);
-  const unpassed = unpassedEnv(serverDir, env);
+  const unpassed = unpassedEnv(checkout.dir, env);
   if (unpassed.length > 0)
     fail(
       `frontend が読む環境変数を手元の版へ渡していない: ${unpassed.join(" / ")}（本番の像へも渡すものは scripts/image.mjs: imageEnv、撮影だけのものは scripts/capture.mjs: frontendEnv へ足す）`,
     );
   const build = JSON.stringify({ source: checkout.source, env });
-  if (builtWith(serverDir) === build) {
+  if (builtWith(checkout.dir) === build) {
     console.log(`[capture] ${label} の版の前のビルドを使う（API: ${mocked ? "モック" : target}）`);
   } else {
     console.log(`[capture] ${label} の版をビルドする（API: ${mocked ? "モック" : target}）`);
-    if (run("npm", ["run", "build"], { cwd: serverDir, env }) !== 0) fail("ビルドに失敗");
-    writeFileSync(path.join(serverDir, ".next", "capture-build"), build);
+    if (run("npm", ["run", "build"], { cwd: checkout.dir, env }) !== 0) fail("ビルドに失敗");
+    writeFileSync(path.join(checkout.dir, ".next", "capture-build"), build);
   }
 }
 
-let worktreeBackend = null;
-if (values.backend.length > 0) {
+if (captureOptions.worktreeBackend) {
   const origin = `http://localhost:${WORKTREE_BACKEND_PORT}`;
   // 前の実行の backend が残っていると、新しい backend は起きられないのに、残った方が応答して作業ツリーの backend として使われる。
   const occupied = await fetch(`${origin}/health`, { signal: AbortSignal.timeout(2_000) }).then(
@@ -173,27 +195,21 @@ if (values.backend.length > 0) {
   server.on("error", (error) => fail(`作業ツリーの backend を起こせない: ${error.message}`));
   // 応答を待つ間に止まれば、待ちの上限まで待たずに止める（起動の失敗はログにある）。
   server.on("exit", (code) => fail(`作業ツリーの backend が止まった（終了コード ${code}。ログ: ${log}）`));
-  worktreeBackend = { origin, api, paths: values.backend };
-  await waitReady("作業ツリーの backend", `${worktreeBackend.origin}/health`);
+  captureOptions.worktreeBackend = { origin, api, paths: values.backend };
+  await waitReady("作業ツリーの backend", `${origin}/health`);
 }
 
 if (production) await waitReady("本番の frontend", `${productionOrigins.frontend}/api/version`);
 if (!mocked && !production) await waitReady("backend", `${api}/health`);
 
-const status = run(process.execPath, [playwright, "test", "-c", "playwright.capture.config.ts"], {
+const status = run(process.execPath, [playwrightCli(stepsDir), "test", "-c", "playwright.capture.config.ts"], {
+  cwd: stepsDir,
   env: {
     CAPTURE_BASE_URL: production ? productionOrigins.frontend : `http://localhost:${LOCAL_PORT}`,
-    ...(serverDir ? { CAPTURE_LOCAL_PORT: LOCAL_PORT, CAPTURE_SERVER_DIR: serverDir } : {}),
+    ...(checkout ? { CAPTURE_LOCAL_PORT: LOCAL_PORT, CAPTURE_SERVER_DIR: checkout.dir } : {}),
     // 手元で起動する版は Playwright の webServer が起こし、環境変数を継ぐ。
     ...env,
-    CAPTURE_OPTIONS: JSON.stringify({
-      script,
-      out,
-      mocked,
-      worktreeBackend,
-      viewport: { width, height },
-      theme: values.theme ?? null,
-    }),
+    CAPTURE_OPTIONS: JSON.stringify(captureOptions),
   },
 });
 process.exit(status);

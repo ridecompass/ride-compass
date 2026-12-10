@@ -1,6 +1,6 @@
 """一次属性の行に塗る色を、軸の宣言（パレット・色相の起点・行数）から作る。
 
-読み方の決まりは`docs/modules/frontend/static-map-layers.md`「地図全体で共有する配色の
+読み方の決まりは`docs/modules/frontend/map-colors.md`「地図全体で共有する配色の
 読み方」。ここはその決まりを実装する1箇所で、**色の表を持たない**。
 
 色はCIELCh（明度・彩度・色相）で作る。明度をそろえると、どの色相も基礎地図の背景に対して
@@ -24,8 +24,6 @@ _ORDERED_LIGHTNESS_RANGE = (26.0, 56.0)
 #: 暗い地図の上の範囲。暗い地（`BASEMAP_DARK_LIGHTNESS_RANGE`の上端へ反転した地色）に対してコントラスト比3:1を割らない所から
 #: 始め、行を足しても隣どうしを上の範囲より離す。
 _ORDERED_LIGHTNESS_RANGE_ON_DARK = (46.0, 82.0)
-#: 上の範囲の両端（並びの先頭・末尾の行）の色を、画面で呼ぶ名前。地図の説明の文が差し込む。範囲を変えたら、ここも変える。
-_ORDERED_END_COLOR_NAMES: tuple[str, str] = ("濃い赤紫", "明るい水色")
 #: 目標の彩度。暗い側の色相によってはsRGBに収まらないので、収まるところまで下げる（`_fit_chroma`）。
 _ORDERED_CHROMA = 45.0
 
@@ -89,12 +87,6 @@ def ordered_colors(count: int, on_dark: bool = False) -> list[str]:
     return [
         _fit_chroma(l_low + (l_high - l_low) * p, _ORDERED_CHROMA, h_start + (h_end - h_start) * p) for p in positions
     ]
-
-
-def ordered_ends_phrase(first_label: str, last_label: str) -> str:
-    """順序のある分類の、先頭の行と末尾の行の名前から組む色の向きの文。"""
-    dark, light = _ORDERED_END_COLOR_NAMES
-    return f"「{first_label}」が{dark}、「{last_label}」が{light}"
 
 
 def nominal_colors(hue_slot: int, count: int, tone: str | None, on_dark: bool = False) -> list[str]:

@@ -127,3 +127,12 @@ export default function KnownPlaces({ label, icon, places, usage, onChoose, forg
     </div>
   );
 }
+
+/** 一覧の代わりに出す、いまの状態の文（探している・候補が無い等）。 */
+export function StatusText({ children }: { children: React.ReactNode }) {
+  return (
+    <p role="status" className={cn(textVariants({ variant: "hint" }), "px-1")}>
+      {children}
+    </p>
+  );
+}

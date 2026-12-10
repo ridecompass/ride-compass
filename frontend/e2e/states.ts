@@ -158,7 +158,7 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   await expect(
     scope.getByRole("button", { name: translate("route.pointList.remove", { title: destination }) }),
   ).toBeEnabled();
-  // 合成は「ルートの候補」の見出しの「その他」の奥にある（中身は body の直下へ開く）。
+  // 区間の入れ替えは「ルートの候補」の見出しの「その他」の奥にある（中身は body の直下へ開く）。
   if (settings) {
     const sheet = await generateInMobileSheet(page, settings);
     await sheet.getByRole("button", { name: translate("common.moreMenu") }).click();
@@ -170,13 +170,8 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   await settle(page);
   await clickVisible(page, SPLICE_PLACES.VIA);
   await settle(page);
-  const applied = translate("route.splice.applied", { count: "1" });
-  if (width === "mobile") {
-    const sheet = await openMobileSheet(page, "outcome");
-    await expect(sheet.getByText(applied)).toBeVisible();
-  } else {
-    await expect(page.getByText(applied)).toBeVisible();
-  }
+  // 回数は、スマホでも PC でも上の帯の押し方の一言の後ろに出る。
+  await expect(page.getByText(translate("route.splice.applied", { count: "1" }))).toBeVisible();
   await settle(page);
 }
 

@@ -4,12 +4,17 @@ import type { CaptureScript } from "../context";
 // patch は本物の応答が失敗でも替えた本文を成功として返すので、本番の backend にまだ無い経路の応答もこの形で替えられる。
 //   node frontend/scripts/capture.mjs --api <本番の backend> --script frontend/capture/examples/place-area.ts
 
-const script: CaptureScript = async ({ page, fixtures, open, patch, settle, shot }) => {
+const script: CaptureScript = async ({ page, fixtures, translate, open, patch, settle, shot }) => {
   await patch("**/api/place-area*", () => ({ area: "仮の辺り" }));
   await open();
   const mobile = (page.viewportSize()?.width ?? 1280) < 768;
   const scope = mobile ? await fixtures.openMobileSheet(page, "settings") : page;
-  const origin = scope.getByRole("listitem").filter({ has: scope.getByRole("button", { name: /^出発地 / }) });
+  const origin = scope.getByRole("listitem").filter({
+    // 行の中を探すので、板（scope）でなくページから始める。
+    has: page.getByRole("button", {
+      name: new RegExp(`^${translate("route.pointRow.name", { title: translate("common.pin.origin"), name: "" })}`),
+    }),
+  });
   await origin.getByText("仮の辺り").waitFor();
   await settle();
   await shot("出発地", origin);

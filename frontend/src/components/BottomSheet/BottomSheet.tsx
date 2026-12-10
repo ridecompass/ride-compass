@@ -21,7 +21,7 @@ function stepLevel(level: SheetLevel, up: boolean): SheetLevel {
 
 /** 板の高さの上限（画面の高さに対する割合）。中の段でも地図を4割残し、越える中身は板の中で送る。 */
 const MAX_HEIGHT_RATIO = 0.6;
-/** 小の段の高さの上限。小で隠す中身を持たない顔（詳しい条件・区間の合成）でも、小は中より低く止まり、越える中身は板の中で送る。 */
+/** 小の段の高さの上限。小で隠す中身を持たない顔（詳しい条件・区間の入れ替え）でも、小は中より低く止まり、越える中身は板の中で送る。 */
 const SMALL_MAX_HEIGHT = "max(40vh, 17.5rem)";
 
 const SWIPE_THRESHOLD_PX = 60;
@@ -43,8 +43,13 @@ function draggedHeightPx(level: SheetLevel, startHeightPx: number, startClientY:
   return level === "medium" ? Math.min(startHeightPx, px) : px;
 }
 
-/** 板の中身を、閉じた段で隠す（板が中身へ付ける段の印を読む）。板の外（PC）では効かない。 */
+// 段ごとに中身を出し入れする印。板が中身へ付ける段の印を読むので、板の外（PC）では効かない。
+/** 板の中身を、閉じた段で隠す。 */
 export const SHEET_CLOSED_HIDDEN = "group-data-[level=closed]/sheet:hidden";
+/** 板の中身を、小の段で隠す（閉じた段では隠さない）。 */
+export const SHEET_SMALL_HIDDEN = "group-data-[level=small]/sheet:hidden";
+/** 板の中身を、閉じた段でだけ横並び（flex）で出す。板の外（PC）では出さない。 */
+export const SHEET_CLOSED_ONLY = "hidden group-data-[level=closed]/sheet:flex";
 
 /** 地図の下の隅に置く物（全体図・地図の帰属表示）を板の上へ上げるための、板が覆う高さ。板が出ている間だけ置く。 */
 const COVERED_HEIGHT_PROPERTY = "--mobile-sheet-height";

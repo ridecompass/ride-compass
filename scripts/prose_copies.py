@@ -10,21 +10,24 @@ backend の文は宣言と応答を作る層（`BACKEND_SOURCES`）の文字列�
 日本語を含むもの。
   (1) 文∩宣言の名前: 生成物が名前として配る値（置き場と取り方は `scripts/repo_population.py` の宣言の鍵）を含む文。
       その名前そのものを宣言する字句（値が名前と同じもの・名前の鍵を引数の名前にした値）は除く。
-  (2) 文∩色・寸法・時間幅の語: 色の名前・線の描き方・大小の語、数字と単位（分・時間・日・px・m・km・%）を含む文。
+  (2) 文∩色・形・寸法・時間幅の語: 色の名前・線の描き方・大小の語、模様と印の形の語（縞・山形・帯・丸・白抜き）、
+      地図を寄せたときの語、数字と単位（分・時間・日・px・m・km・%）を含む文。
       f 文字列の差し込みのうち、文の中で値を計算するもの（二項演算）は数字に数える（規則を文の中で導き直す形）。
+      形の語が地図の絵でなく実物を指す文（道の上の「帯」・土地被覆を数える「帯」等）は、文を持つ鍵（`REAL_SHAPE_KEYS`）ごとに外す。
   (3) 説明∩同じ行の値: 1つの呼び出しの中で、説明の文が、同じ呼び出しのほかの文字列（`values` の並び・位置で
       渡した値を含む）のうち英数字の3字以上のものを含む。
 frontend と backend の文:
   (4) 走行モデル・費用の数え方を述べる文: 所要時間の語（所要・走行時間・速度・速さ）と道や天気の条件の語
       （坂・勾配・風・路面）を同じ行に持つ文と、平均・負荷・総量の語と距離・区間の語を同じ行に持つ文。frontend は
       `frontend/src` の .ts・.tsx（テスト・テストの足場・生成物を除く。`frontend/scripts/structure-population.mjs` と同じ母集団）の
-      行で、コメントの行（`//`・`*`・`/*`・`{/*` で始まる行）を除く。
+      行で、コメントの行（`//`・`*`・`/*`・`{/*` で始まる行）を除いたものと、画面の辞書（`frontend/messages/ja.json`）の値。
 backend の文:
   (5) 文∩較正値の id: 較正値の宣言（`TUNING`）が id に使う名前空間（`speed.` 等）で始まる綴りを含む文。id は差し込みで
       引けば地の部分に残らないので、地の部分に書いた id は宣言の綴りを書き写している。
 frontend の文:
   (6) 文∩数と単位: (4) と同じ母集団の行のうち、数字と単位（時間幅・寸法・度・方位・段・刻み）を含むもの。画面自身の定数
       （丸めの刻み・段・時間幅）の値を文に書くと、定数を変えたときに文だけが残る。定数を差し込んだ文は数字が地に残らない。
+  (7) 辞書の文∩色・形の語: 画面の辞書の値のうち、(2) の色・形・寸法の語を含むもの。地図の絵の色・形・出るズームは宣言が持つ。
 拾わない形（性質に当たりうるのに上に入らない。0件でも無いとは言えず、使う人が読んで見る）:
   - 言い換え: 名前を別の語で書いた文（語の表の別名。`frontend-design-system.md`「5-4. 画面の語」）は (1) に当たらない。
   - 数字を語で書いた時間幅・大きさ（「半日」「倍」等）は (2) に当たらない。
@@ -65,10 +68,27 @@ TUNING = "backend/app/domain/tuning.py"
 TUNING_ID = re.compile(r"^([a-z]+)\.[a-z][a-z0-9_]*$")
 TUNING_ID_PREFIX = re.compile(r"^([a-z]+)\.")
 FRONTEND_SRC = ROOT / "frontend" / "src"
+#: (2) の形の語（模様と印の形・地図を寄せたとき）。
+SHAPE = re.compile(r"縞|山形|(?<!時間)(?<!降水)帯|丸[いのを]|白抜き|寄せた(?:とき|ら)")
 LOOK = re.compile(
     r"(?:濃い|薄い|明るい|暗い)?(?:紫|水色|灰色|赤|青|緑|黄色|橙|黒|白)|破線|実線|点線|太く|細く|大きく|小さく"
+    rf"|{SHAPE.pattern}"
     r"|\d+(?:\.\d+)?\s*(?:分|時間|日|px|m|km|%)"
 )
+#: 形の語が地図の絵でなく実物（道の上の帯・土地被覆を数える帯・絵の色の除外の理由）を指す文の鍵。ファイルごとに、文を持つ鍵
+#: （`holder_key`）を並べる。ここに当たる文は (2) から形の語だけを落とす。
+REAL_SHAPE_KEYS: dict[str, frozenset[str]] = {
+    "backend/app/domain/display_palette.py": frozenset(
+        {"'place_candidate'", "'place_candidate_picked'", "'legal_stripe_gap'", "'one_way_chevron'"}
+    ),
+    "backend/app/domain/material_catalog.py": frozenset({"_landcover_description", "ONEWAY", "tag.replace(':', '_')"}),
+    "backend/app/domain/material_value_labels.py": frozenset({"'concrete:lanes'", "'shared_lane'", "'share_busway'", "'lane'"}),
+    "backend/app/domain/tuning.py": frozenset(
+        {"LANDCOVER_RING_OUTER_ID", "LANDCOVER_RING_INNER_ID", "LANDCOVER_MIN_VALID_PIXELS_ID",
+         "REGULATION_EDGE_SHARE_ID", "REGULATION_MATCH_RADIUS_ID"}
+    ),
+}
+MESSAGES = "frontend/messages/ja.json"
 NUMBER_UNIT = re.compile(r"\d+(?:\.\d+)?\s*(?:分|時間|日|px|m|km|%|°|度|方位|段|刻み)")
 VALUE_TOKEN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{2,}$")
 TRAVEL_TIME = re.compile(r"所要|走行時間|速度|速さ")
@@ -181,11 +201,12 @@ def string_values(node: ast.AST) -> Iterator[str]:
 
 LABELS = {
     "1": "(1) backend の文∩宣言の名前",
-    "2": "(2) backend の文∩色・寸法・時間幅の語",
+    "2": "(2) backend の文∩色・形・寸法・時間幅の語",
     "3": "(3) backend の説明∩同じ行の値",
     "4": "(4) 走行モデル・費用の数え方を述べる文",
     "5": "(5) backend の文∩較正値の id",
     "6": "(6) frontend の文∩数と単位",
+    "7": "(7) 辞書の文∩色・形の語",
 }
 
 
@@ -193,6 +214,44 @@ def describes_model(text: str) -> bool:
     """(4) の文か。"""
     return bool((TRAVEL_TIME.search(text) and TRAVEL_CONDITION.search(text))
                 or (DIFFICULTY_TOTAL.search(text) and DIFFICULTY_SPAN.search(text)))
+
+
+def holder_key(node: ast.AST, parents: dict[int, ast.AST]) -> str | None:
+    """文を持つ鍵: 文から外へたどって最初に当たる、辞書の鍵・呼び出しの1つ目の引数（文でなく、文字列か id の名前のとき）・代入の先・関数の名前。"""
+    child, parent = node, parents.get(id(node))
+    while parent is not None:
+        if isinstance(parent, ast.Dict) and child in parent.values:
+            key = parent.keys[parent.values.index(child)]
+            if key is not None:
+                return ast.unparse(key)
+        if isinstance(parent, ast.DictComp) and child is parent.value:
+            return ast.unparse(parent.key)
+        if isinstance(parent, ast.Call) and parent.args and parent.args[0] is not child:
+            first = parent.args[0]
+            if isinstance(first, ast.Constant) or (isinstance(first, ast.Name) and first.id.endswith("_ID")):
+                return ast.unparse(first)
+        if isinstance(parent, (ast.Assign, ast.AnnAssign)):
+            targets = parent.targets if isinstance(parent, ast.Assign) else [parent.target]
+            return ast.unparse(targets[0])
+        if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return parent.name
+        child, parent = parent, parents.get(id(parent))
+    return None
+
+
+def messages() -> list[tuple[str, str]]:
+    """画面の辞書の値を、鍵（点でつないだもの）と並べたもの。"""
+    found: list[tuple[str, str]] = []
+
+    def visit(value: object, key: str) -> None:
+        if isinstance(value, str):
+            found.append((key, value))
+        elif isinstance(value, dict):
+            for k, v in value.items():
+                visit(v, f"{key}.{k}" if key else k)
+
+    visit(json.loads((ROOT / MESSAGES).read_text(encoding="utf-8")), "")
+    return found
 
 
 def backend_findings(names: list[str]) -> dict[str, list[str]]:
@@ -204,7 +263,9 @@ def backend_findings(names: list[str]) -> dict[str, list[str]]:
         skip = docstring_nodes(tree)
         declared = name_declarations(tree)
         inner = {id(part) for node in ast.walk(tree) if isinstance(node, ast.JoinedStr) for part in node.values}
+        parents = {id(child): node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
         rel = path.relative_to(ROOT).as_posix()
+        real_shapes = REAL_SHAPE_KEYS.get(rel, frozenset())
         for node in ast.walk(tree):
             if id(node) in skip or id(node) in inner:
                 continue
@@ -217,6 +278,8 @@ def backend_findings(names: list[str]) -> dict[str, list[str]]:
             if hits:
                 found["1"].append(f"{where}\t{'・'.join(hits)}\t{shown}")
             looks = sorted({match.group(0) for match in LOOK.finditer(computed_phrase(node))})
+            if real_shapes and holder_key(node, parents) in real_shapes:
+                looks = [look for look in looks if not SHAPE.fullmatch(look)]
             if looks:
                 found["2"].append(f"{where}\t{'・'.join(looks)}\t{shown}")
             if describes_model(text):
@@ -247,8 +310,8 @@ def backend_findings(names: list[str]) -> dict[str, list[str]]:
 
 
 def frontend_findings() -> dict[str, list[str]]:
-    """(4) と (6) の frontend の行。"""
-    found: dict[str, list[str]] = {"4": [], "6": []}
+    """(4)・(6)・(7) の frontend の行と辞書の値。"""
+    found: dict[str, list[str]] = {"4": [], "6": [], "7": []}
     for path in sorted(FRONTEND_SRC.rglob("*.ts*")):
         if path.suffix not in (".ts", ".tsx") or re.search(r"\.test\.tsx?$", path.name):
             continue
@@ -264,6 +327,17 @@ def frontend_findings() -> dict[str, list[str]]:
             units = sorted({match.group(0) for match in NUMBER_UNIT.finditer(text)})
             if units:
                 found["6"].append(f"{rel}:{number}\t{'・'.join(units)}\t{text[:70]}")
+    for key, text in messages():
+        where = f"{MESSAGES}:{key}"
+        shown = text.strip().replace("\n", " ")[:70]
+        if describes_model(text):
+            found["4"].append(f"{where}\t{shown}")
+        units = sorted({match.group(0) for match in NUMBER_UNIT.finditer(text)})
+        if units:
+            found["6"].append(f"{where}\t{'・'.join(units)}\t{shown}")
+        looks = sorted({match.group(0) for match in LOOK.finditer(text)} - set(units))
+        if looks:
+            found["7"].append(f"{where}\t{'・'.join(looks)}\t{shown}")
     return found
 
 

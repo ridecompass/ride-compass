@@ -18,7 +18,7 @@ interface DynamicLayerTimeSliderProps {
   /** 「現在」ボタン。`currentIndex`へは飛ばない（目盛りへ丸めた近似で、実時刻より粗い）。 */
   onNow: () => void;
   ariaLabel: string;
-  /** 目盛りの刻みの選択肢。時刻の文字の右に切り替えとして出す。 */
+  /** 目盛りの刻みの選択肢。目盛りの上の行の左に切り替えとして出し、同じ行の右に送りと現在へ戻すボタンを並べる。 */
   steps: readonly { value: string; label: string }[];
   step: string;
   onStepChange: (step: string) => void;
@@ -42,61 +42,62 @@ export default function DynamicLayerTimeSlider({
 
   return (
     <div className="flex flex-col gap-1">
-      <ToggleGroup
-        value={step}
-        onValueChange={onStepChange}
-        className="self-start"
-        aria-label={t("step", { name: ariaLabel })}
-        usage={t("stepUsage")}
-      >
-        {steps.map((option) => (
-          <ToggleGroupItem key={option.value} value={option.value} className="py-0.5">
-            {option.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <div className="flex items-end gap-2">
-        <Button
-          usage={t("previousUsage")}
-          variant="stepper"
-          className="touch-none"
-          onClick={() => stepIndex(-1)}
-          disabled={index <= 0}
-          aria-label={t("previousLabel", { name: ariaLabel })}
-          title={t("previous")}
+      <div className="flex items-center justify-between gap-2">
+        <ToggleGroup
+          value={step}
+          onValueChange={onStepChange}
+          aria-label={t("step", { name: ariaLabel })}
+          usage={t("stepUsage")}
         >
-          <PreviousMark />
-        </Button>
-        <Ruler
-          usage={t("rulerUsage")}
-          frames={frames}
-          index={index}
-          onIndexChange={onIndexChange}
-          ariaLabel={ariaLabel}
-          className="min-w-30 flex-1 touch-none"
-        />
-        <Button
-          usage={t("nextUsage")}
-          variant="stepper"
-          className="touch-none"
-          onClick={() => stepIndex(1)}
-          disabled={index >= frames.length - 1}
-          aria-label={t("nextLabel", { name: ariaLabel })}
-          title={t("next")}
-        >
-          <ForwardMark />
-        </Button>
-        <Button
-          variant="stepper"
-          className="touch-none"
-          onClick={onNow}
-          disabled={index === currentIndex}
-          aria-label={t("nowLabel", { name: ariaLabel })}
-          usage={t("nowUsage")}
-        >
-          <BackToNowIcon />
-        </Button>
+          {steps.map((option) => (
+            <ToggleGroupItem key={option.value} value={option.value} className="py-0.5">
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <div className="flex items-center gap-1">
+          <Button
+            usage={t("previousUsage")}
+            variant="stepper"
+            className="touch-none"
+            onClick={() => stepIndex(-1)}
+            disabled={index <= 0}
+            aria-label={t("previousLabel", { name: ariaLabel })}
+            title={t("previous")}
+          >
+            <PreviousMark />
+          </Button>
+          <Button
+            usage={t("nextUsage")}
+            variant="stepper"
+            className="touch-none"
+            onClick={() => stepIndex(1)}
+            disabled={index >= frames.length - 1}
+            aria-label={t("nextLabel", { name: ariaLabel })}
+            title={t("next")}
+          >
+            <ForwardMark />
+          </Button>
+          <Button
+            variant="stepper"
+            className="touch-none"
+            onClick={onNow}
+            disabled={index === currentIndex}
+            aria-label={t("nowLabel", { name: ariaLabel })}
+            usage={t("nowUsage")}
+          >
+            <BackToNowIcon />
+          </Button>
+        </div>
       </div>
+      <Ruler
+        usage={t("rulerUsage")}
+        frames={frames}
+        index={index}
+        onIndexChange={onIndexChange}
+        ariaLabel={ariaLabel}
+        className="touch-none"
+      />
     </div>
   );
 }
