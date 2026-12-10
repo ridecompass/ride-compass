@@ -65,7 +65,7 @@ const LANDCOVER_ROWS: readonly RoadTrackRow[] = [
   NO_DATA_LEGEND_BAND,
 ];
 
-/** 緑と水の値は、最も多いクラスの割合の列の名前。 */
+/** 公園・水辺の値は、最も多いクラスの割合の列の名前。 */
 function landcoverRowOf(value: RoadClassValue): RoadTrackRow {
   if (value === null) return NO_DATA_LEGEND_BAND;
   const row = LANDCOVER_ROWS.find((candidate) => candidate.key === value);

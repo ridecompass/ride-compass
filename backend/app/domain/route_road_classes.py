@@ -1,9 +1,9 @@
-"""ルートの区間に載せる道の区分（分け方ごとの区分と「緑と水」）を、切り出した道路網の行から読む。
+"""ルートの区間に載せる道の区分（分け方ごとの区分と「公園・水辺」）を、切り出した道路網の行から読む。
 
 鍵は分け方（地図の道の線の層のid）と、土地被覆のクラスの並びを載せると宣言した層のid（`domain/map_display.py: segment_series_layer`）。
 呼び名と色は、受け取る側が画面の設定の区分と土地被覆のクラスから引く。
 - 分け方の値は地図の線の層の値（`domain/road_classes.py: layer_columns`）。
-- 「緑と水」は、割合が最も多いクラスの割合の材料のid（`domain/landcover.py: LandcoverClass.percent_field`）。
+- 「公園・水辺」は、割合が最も多いクラスの割合の材料のid（`domain/landcover.py: LandcoverClass.percent_field`）。
   同率は`domain/landcover.py: LANDCOVER_CLASSES`の並びで先のクラスを取る。
 """
 
@@ -21,7 +21,7 @@ _LANDCOVER_LAYER = segment_series_layer("landcoverClass")
 
 @dataclass(frozen=True)
 class SegmentClassReader:
-    """切り出した道路網の区間から、分け方・「緑と水」→区分を読む。列は切り出しごとに1度だけ引く。"""
+    """切り出した道路網の区間から、分け方・「公園・水辺」→区分を読む。列は切り出しごとに1度だけ引く。"""
 
     road: RoadSlice
     classes: tuple[tuple[str, CategoricalColumn], ...]
@@ -39,7 +39,7 @@ class SegmentClassReader:
         )
 
     def values_at(self, index: int, judgement: RegulationJudgement | None) -> dict[str, str | None]:
-        """切り出しの中の`index`番目の区間の、分け方・「緑と水」→区分。分け方の値は、区間を通ったレグの交通規制の判定
+        """切り出しの中の`index`番目の区間の、分け方・「公園・水辺」→区分。分け方の値は、区間を通ったレグの交通規制の判定
         `judgement`があればその値（時刻で変わる規制の区分を、ルートが避けた時間帯で出す）。"""
         row = int(self.road.rows[index])
         values: dict[str, str | None] = {key: column.value_at(row) for key, column in self.classes}

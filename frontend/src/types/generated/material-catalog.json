@@ -403,8 +403,8 @@
   },
   {
     "material_id": "tracktype",
-    "label": "農道・林道の等級 - tracktype",
-    "name": "農道・林道の等級",
+    "label": "農道・林道の荒れ具合 - tracktype",
+    "name": "農道・林道の荒れ具合",
     "value_labels": {
       "grade1": "1 舗装・固く締まる",
       "grade2": "2 砂利[未舗装]",

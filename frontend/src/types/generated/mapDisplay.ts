@@ -133,14 +133,14 @@ export const mapDisplay = {
     },
     {
       "id": "regulationReference",
-      "label": "規制の参考記録",
+      "label": "警察の規制情報（参考）",
       "dataSource": "regulation_reference",
       "category": "roadCondition",
       "dataNature": "raw",
       "drawMinZoom": null,
       "initiallyShown": false,
       "description": [
-        "警察の交通規制の台帳（JARTIC の配布）に載る、自転車にも効く規制の参考記録です。ルートと所要時間には使っていません"
+        "警察の交通規制の台帳（JARTIC の配布）に載る、自転車にも効く規制です。参考として出し、ルートと所要時間には使っていません"
       ],
       "panelHint": null,
       "hideMissingRows": false,
@@ -163,7 +163,7 @@ export const mapDisplay = {
     },
     {
       "id": "landcover",
-      "label": "緑と水",
+      "label": "公園・水辺",
       "dataSource": "landcoverRaster",
       "category": "terrain",
       "dataNature": "raw",
@@ -173,7 +173,7 @@ export const mapDisplay = {
         "畑・草地・林・水辺など、土地の使われ方を色で見られます"
       ],
       "panelHint": [
-        "・ルートの結果の「緑と水」は道の周り",
+        "・ルートの結果の「公園・水辺」は道の周り",
         {
           "name": "landcoverRingOuterM",
           "before": "",
@@ -208,10 +208,10 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": false,
       "description": [
-        "コンビニ、飲料自販機、自販機(中身不明)、トイレ、給水、駐輪場の場所です"
+        "コンビニ、飲料自販機、自販機（種類不明）、トイレ、給水、駐輪場の場所です"
       ],
       "panelHint": [
-        "・「飲料自販機」は飲み物を売るもの、「自販機(中身不明)」は売るものが分からないものです。\n・コンビニはチェーンの店だけです。\n・閉店・撤去が反映されていないことがあります。"
+        "・「飲料自販機」は飲み物を売るもの、「自販機（種類不明）」は売るものが分からないものです。\n・コンビニはチェーンの店だけです。\n・閉店・撤去が反映されていないことがあります。"
       ],
       "hideMissingRows": false,
       "segmentSeries": null
