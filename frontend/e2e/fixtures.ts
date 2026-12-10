@@ -8,7 +8,7 @@ import {
   gridPointTodayFixture,
 } from "./mockResponses";
 import { installMapFinder } from "./liveMap";
-import { BASEMAP_STYLE_URL } from "@/features/map/basemapStyle";
+import { BASEMAP_STYLE_URL } from "@/components/BaseMap/basemapStyle";
 import { translate } from "@/i18n/config";
 import { accountStatus } from "@/testing/accountStatus";
 import { TWO_COST_AXES } from "@/testing/costAxes";

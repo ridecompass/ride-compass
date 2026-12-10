@@ -59,7 +59,7 @@ backendが取りに行く。
 2本を同じディレクトリへ置く。代償は**sharedチャンクを二重に配る**こと（バンドル内と
 静的配信で1本ずつ）。
 
-`configureMaplibreWorker()`（`frontend/src/features/map/maplibreWorker.ts`）は**Mapを作る前に**
+`configureMaplibreWorker()`（`frontend/src/components/BaseMap/maplibreWorker.ts`）は**Mapを作る前に**
 呼ぶ。呼ばないと上の症状に戻る。
 
 ## `@maplibre/maplibre-gl-style-spec`はキャレット無しで完全固定する

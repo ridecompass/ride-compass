@@ -178,7 +178,7 @@ VMはデプロイのたびに作業コピー（`~/ridecompass-repo`）をその�
 ## frontend（`frontend/src/`）
 
 上から順に層になっている。**上の層は下の層を読み、下の層は上の層を読まない。機能同士も互いを
-読まない**——2つの機能が同じものを要るなら、それは下の層の持ち物である。共有の層の中の向きは
+読まない**——2つの機能が同じものを要るなら、それは下の層の持ち物である（機能から別の機能を読む import は、`frontend/eslint.config.mjs`の`import/no-restricted-paths`が落とす）。共有の層の中の向きは
 `components/` → `hooks/` → `services/` → `lib/`（`lib/`が一番下で、どの層も読まない）。`components/`の中では、
 `components/ui/`はそれを組み合わせた部品（`components/`の残り）を読まない。
 テストも同じ向きに従い、
