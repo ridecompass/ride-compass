@@ -6,17 +6,15 @@ import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure"
 import { Button } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
-import { cn } from "@/lib/cn";
 import type { MapTheme } from "@/lib/mapTheme";
 import GenerateRouteActions, { RouteCountPicker } from "@/features/route/GenerateRouteActions/GenerateRouteActions";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
-import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
+import RouteOutcome, { RouteOutcomeDetail } from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import PreviousCandidatesBar from "@/features/route/RouteOutcome/PreviousCandidatesBar";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
-import { suggestedConditionName } from "@/features/route/savedConditions";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
 
 interface RoutePanelsProps {
@@ -51,6 +49,14 @@ function outcomeParts({ route, profileLayers, mapTheme, onRide, panels, isMobile
         onRide={onRide}
         closed={isMobile && panels.sheetLevel === "closed"}
         mapTheme={mapTheme}
+        onOpenDetail={
+          isMobile
+            ? () => {
+                panels.setOutcomeDetail(true);
+                panels.setSheetLevel("medium");
+              }
+            : undefined
+        }
       />
     ),
     actions: results.routes.length > 0 ? <RouteOutcomeHeaderActions planner={route} /> : null,
@@ -131,6 +137,9 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
   );
 }
 
+/** 板の閉じた段で中身を隠す包み（開いた段では並びに関わらない）。 */
+const CLOSED_HIDDEN = "contents group-data-[level=closed]/sheet:hidden";
+
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルート結果」の顔で出し、顔の間は見出しの行の
  * 「条件を変える」「‹ 候補へ戻る」で移る。作り直したあとは、どちらの顔でも見出しの上に前の候補へ戻す1行を出す。
@@ -171,15 +180,51 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     return (
       <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
         <BottomSheet {...sheetProps} title="ルート設定" header={header}>
-          {settingsBody}
+          {/* 閉じた段は見出しの行だけにする（基本のタブは、形の切り替えと地点の行を自分で隠し、「ルート生成」を残す）。 */}
+          <div className={settingsTab === "generate" ? "contents" : CLOSED_HIDDEN}>{settingsBody}</div>
         </BottomSheet>
       </Tabs>
     );
   }
+  const { results } = route;
+  // 選んだ候補の詳細の顔。地図で区間を押したときも開く（その区間を、区間ごとの難所で選んだ形で見せる）。地図は見えたままで、
+  // 区間ごとの難所と地図は連動する。編集の間は出さない（候補の顔が編集面になる）。
+  if ((panels.outcomeDetail || results.selectedRouteSegment !== null) && !route.splice.panel) {
+    return (
+      <BottomSheet
+        {...sheetProps}
+        title="ルート結果"
+        header={
+          <SplitRow
+            start={
+              <Button
+                variant="text"
+                size="sm"
+                edge="start"
+                usage="作った候補の一覧へ戻ります。"
+                onClick={() => {
+                  panels.setOutcomeDetail(false);
+                  results.selectSegment(null);
+                }}
+              >
+                ‹ 候補へ戻る
+              </Button>
+            }
+            end={
+              results.shownCandidate && (
+                <span className="text-body font-bold">{results.nameOf(results.shownCandidate.id)}</span>
+              )
+            }
+          />
+        }
+      >
+        <div className={CLOSED_HIDDEN}>
+          <RouteOutcomeDetail results={results} profileLayers={props.profileLayers} />
+        </div>
+      </BottomSheet>
+    );
+  }
   const outcome = outcomeParts(props);
-  // 並んでいる候補を作った条件の要約（周回か目的地か・距離・経由地）。「条件を変える」に添え、何を変えるのかを見せる。
-  const generated = route.generation.generated;
-  const usedSummary = generated === null ? null : suggestedConditionName(generated.snapshot);
   return (
     <BottomSheet
       {...sheetProps}
@@ -197,7 +242,6 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
                 onClick={() => panels.setMobileFace("routeSettings")}
               >
                 条件を変える
-                {usedSummary !== null && <span className={cn("text-caption", "text-muted")}>{usedSummary}</span>}
               </Button>
             }
             end={outcome.actions}

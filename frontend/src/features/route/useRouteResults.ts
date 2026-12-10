@@ -140,6 +140,8 @@ export function useRouteResults() {
     /** 選んだ候補が、乗り換えで作った経路と同じ道だったために選んだものならそのid。 */
     reusedRouteId: selection.reused ? selectedRouteId : null,
     selectedCandidate,
+    /** 一覧で選んだ形に出す候補: 選んだ候補、まだ選んでいなければ先頭。候補が無ければ null。 */
+    shownCandidate: selectedCandidate ?? routes[0] ?? null,
     /** 選んだルートが編集で作ったものなら、その編集と元のルート。 */
     selectedEdit,
     /** 選んだ候補が区間の内訳を持つか（区間まで確定したか）。 */

@@ -45,7 +45,7 @@ const triggerVariants = cva(
         // 1つを選ぶ切り替え（`ToggleGroup`の`segmented`）と同じく、選んだ方を地の色で示す。
         overlay: cn(
           "text-hint",
-          "flex-none px-3 font-normal text-foreground data-[state=active]:bg-accent data-[state=active]:text-white",
+          "min-h-7 flex-none px-2 font-normal text-foreground data-[state=active]:bg-accent-bg data-[state=active]:text-accent-text",
         ),
       },
     },

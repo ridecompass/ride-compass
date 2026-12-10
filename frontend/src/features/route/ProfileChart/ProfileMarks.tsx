@@ -189,17 +189,12 @@ export default function ProfileMarks({
           {tick.label}
         </span>
       ))}
-      <div
-        ref={axisRef}
-        className={cn(
-          "pointer-events-none absolute inset-x-1 bottom-0 flex justify-between tabular-nums",
-          "text-muted",
-        )}
-      >
-        <span data-profile-text className={profileTextClass(riding)}>
+      {/* 距離の目盛りも、縦の目盛りと同じ札にし、グラフの色の上で読めるようにする。 */}
+      <div ref={axisRef} className="pointer-events-none absolute inset-x-1 bottom-0 flex justify-between">
+        <span data-profile-text className={cn(LABEL_CLASS, profileTextClass(riding))}>
           0
         </span>
-        <span data-profile-text className={profileTextClass(riding)}>
+        <span data-profile-text className={cn(LABEL_CLASS, profileTextClass(riding))}>
           {widthKm.toFixed(1)}km
         </span>
       </div>

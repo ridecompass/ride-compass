@@ -49,6 +49,7 @@ docs/conventions/ にある（.claude/rules/・.claude/skills/ のものはパ�
 | タスクに着手する | flow.md: 1つのタスクを触るのは1者だけ／.claude/skills/task-work/SKILL.md: 実装担当（1〜3）／.claude/skills/file-issue/SKILL.md: 前後関係と組（探す）・issue の形（1つの Pull Request に収まらない・方針を選ぶタスクは最初に背景・方針を書く） |
 | 新しい仕組みを作る・設計を判断する | docs/architecture/design-principles.md（全文）／.claude/commands/review.md: 判断原則 |
 | backend・frontend のコードを足す・変える | docs/modules/README.md: 着手の前に読む（と対象の docs/modules/*.md）／.claude/rules/comments.md: ルール・判定基準（新しくコメントを書く/既存コメントを見直す/コードを撤去するとき）・残すと決めたものの行き先／.claude/rules/logging.md: 基本原則・使う仕組み（新規実装はこれらを使うこと） |
+| 画面に出す文言（ボタン・見出し・説明・モックの文字）を足す・変える | docs/modules/frontend/frontend-design-system.md: 5-4. 画面の語（と `frontend/messages/ja.json`）。足した・変えた語ごとに表の行か辞書の ID を当て、Pull Request の本文に「画面の語」として並べる |
 | APIルーター・Pydanticモデル・レジストリ・domain定数・MVT焼き込み値を変える | .claude/rules/deployment-sync.md: コミットと同時に揃えるもの |
 | 依存の版・デプロイ・実行環境に触る | docs/modules/README.md: このディレクトリが扱わない領域（正本は別にある）と、そこが指す docs/architecture/ の節 |
 | キャッシュを足す・変える | .claude/rules/caching.md（全文）／.claude/rules/caching-retention.md（全文） |
