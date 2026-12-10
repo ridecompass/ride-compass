@@ -6,11 +6,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useStoredState } from "@/hooks/useStoredState";
 import { removeStoredValue } from "@/lib/safeStorage";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
-import {
-  suggestedConditionName,
-  withSavedCondition,
-  type SavedCondition,
-} from "@/features/route/savedConditions";
+import { suggestedConditionName, withSavedCondition, type SavedCondition } from "@/features/route/savedConditions";
 import type { Coordinates } from "@/types/route";
 
 // 保存先はこの端末のブラウザの中だけ（ログイン無しで使え、別の端末とは共有しない）。
