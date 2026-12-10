@@ -20,9 +20,12 @@
 | `features/route/RouteForm/PointPopoverPlacement.tsx` | 地点の小窓の目印（選んでいる行）と、閉じたあとのフォーカスの戻し（開いた「保存済みの地点」、無ければ選んでいる行の名前のボタン） |
 | `features/route/RouteForm/useReorderDrag.ts` | 縦に並ぶ高さの揃わない行を、掴む所を押さえたまま上下へ動かす並べ替え（指に付ける・入る所を空ける・離した所を決める）。入る所は押さえた時の各行の中ほどで決める |
 | `features/route/usePlaceAreas.ts` | 地点の一覧が、置いた位置から引いた辺り（`GET /api/place-area`）を位置ごとの問い合わせで引く。同じ位置に置いた地点は1回だけ引く |
-| `features/route/PlaceSearch/PointSearch.tsx` | 地点の行に付く、その地点を探す小窓の中身（見出し・住所や施設の名前を打つ欄・打つ前のチップ［現在地・地図で置く・置いた地点の保存］・保存した地点と検索の履歴・打つと住所と施設の候補［右の「保存」で保存。「地図を表示」で候補の地図を出す］）。選んだ候補をその地点に置き、履歴に残して閉じる。開いている間はブラウザの「戻る」・Escape・外の押下で閉じる。スマホは小窓でなく画面いっぱいに開き（頭の行に戻る印と欄、打つ前は「現在地」「地図で指定」の行・保存した地点・検索の履歴、打った後は候補だけ）、欄へ移ってキーボードを出す。行の「保存済みの地点」から開くと、欄・履歴と保存のほかのチップを出さず、いまの地点の保存のチップと保存した地点だけを出し、キーボードは出さない（下記「住所・施設名で検索」「保存済みの地点」） |
+| `features/route/PlaceSearch/PointSearch.tsx` | 地点の行に付く、その地点を探す小窓の中身（見出し・打つ欄・打つ前のチップ［現在地・地図で置く・置いた地点の保存］・保存した地点と検索の履歴・打つと住所と施設の候補）の組み立てと、選んだ地点の置き方。選んだ候補をその地点に置き、履歴に残して閉じる。開いている間はブラウザの「戻る」・Escape・外の押下で閉じる。スマホは小窓でなく画面いっぱいの検索（`PlaceSearch/SearchScreen.tsx`）に、打つ前は「現在地」「地図で指定」の行・保存した地点・検索の履歴、打った後は候補だけを入れる。行の「保存済みの地点」から開くと、欄・履歴と保存のほかのチップを出さず、いまの地点の保存のチップと保存した地点だけを出し、キーボードは出さない（下記「住所・施設名で検索」「保存済みの地点」） |
+| `features/route/PlaceSearch/SearchForm.tsx` | 住所・施設の名前を打つ欄（Enter で引いて欄から外れ、打った後は右の✕で消して欄へ戻る） |
+| `features/route/PlaceSearch/Candidates.tsx` | 打った文字で引いた住所・施設の候補の一覧（探している・候補が無い・失敗の文、現在地からの距離と方角、右の「保存」で保存、「地図を表示」で候補の地図を出す） |
+| `features/route/PlaceSearch/SearchScreen.tsx` | スマホの画面いっぱいの検索の枠（頭の行に戻る印と欄、その下を送れる中身にし、開くと欄へ移ってキーボードを出す）と、画面いっぱいにするかの判定（`features/route/PlaceSearch/SearchScreen.tsx: searchFillsScreen`） |
 | `features/route/PlaceSearch/CandidatesMap.tsx` | 地点の検索結果を番号のピンで並べ、現在地の印を添えた小さな地図（候補と現在地が全部入る範囲へ寄せ、ピンを押すとその候補を選ぶ。下記「住所・施設名で検索」） |
-| `features/route/PlaceSearch/KnownPlaces.tsx` | 地点を探す小窓に出す、保存した地点・検索の履歴の一覧（行の「保存をやめる」「削除」で1件ずつ消せる。下記「保存済みの地点」）と、小窓の一覧の1行（`features/route/PlaceSearch/KnownPlaces.tsx: PlaceRow`。保存した地点・履歴・住所と施設の候補が同じ行を使い、右に置く操作だけを渡す）と、候補の名前に辺りと現在地からの距離と方角を控えめに添える書き方（`features/route/PlaceSearch/KnownPlaces.tsx: PlaceName`）と、地図のピンと行が共有する番号の印の形（`features/route/PlaceSearch/KnownPlaces.tsx: CANDIDATE_NUMBER_CLASS`） |
+| `features/route/PlaceSearch/KnownPlaces.tsx` | 地点を探す小窓に出す、保存した地点・検索の履歴の一覧（行の「保存をやめる」「削除」で1件ずつ消せる。下記「保存済みの地点」）と、小窓の一覧の1行（`features/route/PlaceSearch/KnownPlaces.tsx: PlaceRow`。保存した地点・履歴・住所と施設の候補が同じ行を使い、右に置く操作だけを渡す）と、候補の名前に辺りと現在地からの距離と方角を控えめに添える書き方（`features/route/PlaceSearch/KnownPlaces.tsx: PlaceName`）と、地図のピンと行が共有する番号の印の形（`features/route/PlaceSearch/KnownPlaces.tsx: CANDIDATE_NUMBER_CLASS`）と、一覧の代わりに出す状態の文（`features/route/PlaceSearch/KnownPlaces.tsx: StatusText`） |
 | `hooks/useCloseOnBack.ts` | 開いている間、履歴に印を付けた項目を URL を変えずに1つ積み、ブラウザの「戻る」で閉じる。「戻る」以外で閉じたら積んだ項目を戻す（下記「住所・施設名で検索」） |
 | `components/PinMark/PointMark.tsx` | 地点の一覧・探す小窓・道のりのグラフの経由地の印に出す、地図のピンと同じ図形の丸（`components/PinMark/PinMark.tsx`の中身に背景色を付けたもの。ルートの機能と地図の機能の両方が描くので共有の層に置く） |
 | `features/route/RouteForm/useRouteFormSubmit.ts` | 上記の検証（`{blocked, error, check}`。`blocked`は今の条件で作れない理由で、押す前から出す。`features/route/RouteForm/useRouteFormSubmit.ts: check`は通ったかを返す）。「ルート生成」ボタン自体は`RouteForm`の外（`GenerateRouteActions.tsx`。見出し行）にあるため分離している（下記参照） |
@@ -35,7 +38,7 @@
 | `services/costAxisCatalogApi.ts` | 上記フックが叩くbackend APIの薄いラッパー |
 | `features/route/RouteSettingsPanel/HardFilterPanel.tsx` | 「道路」タブの中身。地図の道のレイヤの凡例の行ごとの避け方を1つの並びに出し、自転車が通れない道の行は「通らない」に固定して鍵を付ける（下記「除外」）。選べる行の鍵・名前・既定の段と行をまとめる節は画面の設定の`road_classes.avoidance`が、選べない行（自転車が通れない道）も同じ一覧に`selectable`が偽の行として載り、名前をフロントに持たない——キーと名前を別々に持つと、足した行に名前が無く内部名が出る。画面の設定が届くまでは選べる行を出さない。並びの上に「地図に表示」（このタブを出している間、段を地図の道に塗るか。値は`features/map/view/useMapView.ts`が端末に覚える）を置く |
 | `lib/roadAvoidance.ts` | 画面に出す行の段を決める（`lib/roadAvoidance.ts: avoidanceLevelOf`。道路タブを地図で見ている間に道へ塗る段も同じ決め方で読む。選んでいなければ既定の段）。要求には選んだ段をそのまま送り、行の増減はbackendが揃える |
-| `features/route/useSavedPlaces.ts` | 保存した地点の一覧（この端末の`localStorage`）と、保存・削除 |
+| `features/route/useSavedPlaces.ts` | 保存した地点の一覧（この端末の`localStorage`）と、保存・削除と、☆の押下で保存するか保存をやめるかの切り替え（`features/route/useSavedPlaces.ts: toggleSaved`） |
 | `features/route/savedPlaces.ts` | 保存した地点の形（探した候補と同じ形）と、同じ名前と同じ位置の置き換え・打った文字での絞り込み。検索で選んだ地点の履歴の入れ方（同じ位置の置き換えと件数の上限）・消し方・出す件（保存した地点と同じ位置を除く） |
 | `features/route/usePlaceHistory.ts` | 検索で選んだ地点の履歴（この端末の`localStorage`。保存した地点と同じ読み方）と、入れる・1件を消す。地点を探す小窓（`PlaceSearch/PointSearch.tsx`）が使う |
 | `features/route/SavedConditionsPanel/SavedConditionsPanel.tsx` | 「保存済み」タブの中身: 先頭の全幅の行「現在のコースを保存」（`features/route/SavedConditionsPanel/SavedConditionsPanel.tsx: SaveConditionsButton`。行の文で何を保存するか〔負荷と道路は含まない〕を示し、押すと窓に保存するコース・出発地の扱いの切り替えと、名前の欄・保存のボタン）と、保存したコースの一覧（行は名前のボタンと「削除」。名前を押すと窓で中身を見せて「適用」で呼び出し、消すは確認の窓で「削除」を押すと消す。無ければ無いと出し、保存の仕方は(i)の奥。下記「保存したコース」） |
@@ -449,14 +452,14 @@ distance・maxRoutesはいずれもstring stateのまま`useGenerationConditions
 そのまま置ける。置いた点は住所・施設で探して選んだ施設と同じ形（`useGenerationConditions.ts: placeAtSelected`が候補として覚える）なので、
 一覧の名前・地図のピンは、ほかの入口で置いたものと同じに出る。点の中身（事実の小窓）はパネルを閉じて見る。
 
-#### 住所・施設で探す（`PlaceSearch/PointSearch.tsx`・`PlaceSearch/usePlaceLookup.ts`）
+#### 住所・施設で探す（`PlaceSearch/PointSearch.tsx`・`PlaceSearch/SearchForm.tsx`・`PlaceSearch/Candidates.tsx`・`PlaceSearch/SearchScreen.tsx`・`PlaceSearch/usePlaceLookup.ts`）
 
 地点は地図のタップのほかに、住所か施設（地点の表のお店・駅・施設）の名前で探して置ける（[地点の検索（backend）](../backend/place-search.md)）。
 **PC で探すのは地点の行に付く小窓**（`PlaceSearch/PointSearch.tsx`。Radix の`Popover`で、目印は押した行）で、置く地点はその行の地点。小窓の見出しと
 欄の読み上げ名にその呼び名を出す（「目的地を住所・施設名で検索」）。小窓は行の右に開き、行を指す三角を付ける。開いた時点で欄へ移さず小窓そのものへ
 focus を移す（キーボードの人は Tab で中へ進め、外へ出て閉じない）。閉じると選んでいる行へ戻す（目印は押した部品ではないので、Radix は戻す先を知らない）。
 
-**スマホで探すのは画面いっぱいの検索**（`Dialog/Dialog.tsx: ScreenDialogContent`）で、条件の板に重ねない（Material の検索はスマホで画面いっぱいの
+**スマホで探すのは画面いっぱいの検索**（`PlaceSearch/SearchScreen.tsx`。`Dialog/Dialog.tsx: ScreenDialogContent`）で、条件の板に重ねない（Material の検索はスマホで画面いっぱいの
 検索の画面を開き、NN/g は下から出る板を重ねないよう勧める）。頭の行に戻る印（閉じて板へ戻る）と欄を置き、何の地点を探すかは欄の文（「目的地を検索」）で示す。
 開いた時点で**欄へ focus を移してキーボードを出す**（行を押すのは探すため）。画面はいま見えている範囲に合わせ、キーボードが出るとその上までに縮む
 （キーボードは見える範囲だけを縮めるので、`hooks/useVisualViewport.ts`で測る）——欄の下の中身はキーボードの上までの中で送り、末尾の行も隠れない。

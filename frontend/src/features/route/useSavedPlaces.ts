@@ -25,3 +25,9 @@ export function useSavedPlaces() {
 }
 
 export type SavedPlacesState = ReturnType<typeof useSavedPlaces>;
+
+/** 地点`place`を保存する（保存した地点`saved`なら保存をやめる）。 */
+export function toggleSaved(savedPlaces: SavedPlacesState, place: SavedPlace, saved: SavedPlace | null) {
+  if (saved !== null) savedPlaces.remove(saved);
+  else savedPlaces.save(place);
+}
