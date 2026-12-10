@@ -22,6 +22,7 @@ import Ruler, { type RulerFrame } from "@/components/ui/Ruler/Ruler";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { cn } from "@/lib/cn";
+import { DisclosureMark, ForwardMark } from "@/components/ui/icons/marks";
 
 /** 「ルート設定」区分のタブ。タブ列（`SettingsTabsList.tsx`）と選択状態は外が持ち（見出し行に置くため）、
  * ここは各タブの中身だけを描く。 */
@@ -253,7 +254,7 @@ function MobileGenerateTab({ conditions, points, onOpenDetails }: MobileGenerate
             footer: (
               <Button variant="text" size="sm" onClick={onOpenDetails} usage={t("route.routeForm.detailsUsage")}>
                 {t("route.routeForm.details")}
-                <span aria-hidden="true">›</span>
+                <ForwardMark />
               </Button>
             ),
           }}
@@ -294,7 +295,7 @@ function DistanceChip({
         usage={t("route.routeForm.distanceUsage")}
       >
         {t("route.routeForm.distanceChip", { loop: String(loop), value })}
-        <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+        <DisclosureMark className={cn(open && "rotate-180")} />
       </Button>
       {open && (
         <div id={panelId} className="order-first flex min-w-0 basis-full pb-2">

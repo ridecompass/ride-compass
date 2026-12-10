@@ -37,13 +37,13 @@ const itemVariants = cva(cn(pressable, "border-0 disabled:opacity-50"), {
       ),
       compact: cn(
         "text-hint",
-        "min-h-7 justify-center bg-transparent px-2.5 text-center text-foreground data-[state=on]:bg-accent data-[state=on]:text-white",
+        "min-h-7 justify-center bg-transparent px-2.5 text-center font-semibold text-foreground data-[state=on]:bg-accent data-[state=on]:text-white",
       ),
       chips:
-        "min-h-9 gap-1 whitespace-nowrap rounded-sm border border-border bg-transparent px-3 text-inherit hover:bg-surface-hover data-[state=on]:border-accent data-[state=on]:bg-accent-soft data-[state=on]:font-semibold",
+        "min-h-9 gap-1 whitespace-nowrap rounded-sm border border-border bg-transparent px-3 text-inherit hover:bg-surface-hover data-[state=on]:border-accent data-[state=on]:bg-accent-soft data-[state=on]:font-bold",
       scale: "relative justify-center bg-transparent p-0 [&_svg]:size-auto",
       radioList:
-        "group min-h-9 justify-start gap-1.5 bg-transparent px-1 py-1 text-left whitespace-normal hover:bg-surface-hover data-[state=on]:bg-accent-bg data-[state=on]:font-semibold",
+        "group min-h-9 justify-start gap-1.5 bg-transparent px-1 py-1 text-left whitespace-normal hover:bg-surface-hover data-[state=on]:bg-accent-bg data-[state=on]:font-bold",
     },
   },
   defaultVariants: { variant: "segmented" },

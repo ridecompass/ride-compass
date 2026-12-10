@@ -50,7 +50,7 @@ function VersionCard({
       {error && <span className="text-danger-text">{t("failed", { message: error })}</span>}
       {version && (
         <>
-          <span className={cn("wrap-anywhere", "font-semibold")}>{version.commit ?? t("localCommit")}</span>
+          <span className={cn("wrap-anywhere", "font-bold")}>{version.commit ?? t("localCommit")}</span>
           <span className="text-muted">{t("startedAt", { at: formatIsoJst(version.started_at) })}</span>
           {children}
         </>

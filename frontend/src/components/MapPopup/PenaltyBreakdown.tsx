@@ -30,7 +30,7 @@ export default function PenaltyBreakdown({ total, items }: PenaltyBreakdownProps
         {total !== null && (
           <>
             <span className="sr-only">{t("burden")}</span>
-            <span className="font-semibold">{total}</span>
+            <span className="font-bold">{total}</span>
           </>
         )}
       </span>

@@ -15,6 +15,7 @@ import { cn } from "@/lib/cn";
 
 import type { RideStatus } from "../useRideMode";
 import type { ScreenWakeLockStatus } from "../useScreenWakeLock";
+import { CloseMark } from "@/components/ui/icons/marks";
 
 interface RideModeButtonProps {
   status: RideStatus;
@@ -104,7 +105,7 @@ export default function RideModeButton({
             aria-label={t("common.close")}
             className="flex-none"
           >
-            ✕
+            <CloseMark />
           </Button>
         </div>
       )

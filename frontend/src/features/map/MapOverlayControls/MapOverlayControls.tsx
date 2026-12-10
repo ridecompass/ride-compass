@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { translate } from "@/i18n/config";
 import { useState, type ReactElement } from "react";
 import {
   MAP_LAYER_CATEGORY_ORDER,
@@ -23,6 +22,7 @@ import { Badge } from "@/components/ui/Badge/Badge";
 import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { cn } from "@/lib/cn";
+import { textVariants } from "@/components/ui/Text/Text";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { cardVariants } from "@/components/ui/Card/Card";
 import OverlayLayerRow, {
@@ -35,6 +35,7 @@ import OverlayLayerRow, {
 import ItemChooser from "./ItemChooser";
 import MapLookSettings, { type MapLookSettingsProps } from "./MapLookSettings";
 import { useOverlayGroupChoices } from "./useOverlayGroupChoices";
+import { AddMark, DisclosureMark } from "@/components/ui/icons/marks";
 
 interface MapOverlayControlsProps extends LegendHandlers, MapLookSettingsProps {
   layers: readonly OverlayLayerChip[];
@@ -99,8 +100,8 @@ export default function MapOverlayControls({
     const unlistedCount = members.length - listed.length;
     return [
       <section key={group} aria-label={label} className="flex flex-col">
-        <div className="mt-1.5 flex items-center gap-1">
-          <h3 className={cn("text-caption", "m-0 min-w-0 flex-1", "font-bold", "text-muted")}>
+        <div className="flex items-center gap-1">
+          <h3 className={cn(textVariants({ variant: "label" }), "m-0 min-w-0 flex-1")}>
             <Button
               variant="ghost"
               size="bare"
@@ -116,16 +117,12 @@ export default function MapOverlayControls({
               {label}
               {/* たたんでいる間は行が見えないため、見出しが行の絞り込みを示す。 */}
               {collapsed && members.some(isLegendFiltered) && <FilteredMark />}
-              <span
-                aria-hidden="true"
-                className={cn("text-caption", "transition-transform duration-150", !collapsed && "rotate-180")}
-              >
-                {translate("common.marks.disclosure")}
-              </span>
+              <DisclosureMark className={cn("transition-transform duration-150", !collapsed && "rotate-180")} />
             </Button>
           </h3>
           {!choosing && (
-            <Button variant="text" size="sm" onClick={() => setChoosingGroup(group)} usage={t("chooseItemsUsage")}>
+            <Button variant="text" size="xs" onClick={() => setChoosingGroup(group)} usage={t("chooseItemsUsage")}>
+              <AddMark />
               {unlistedCount > 0 ? t("chooseItemsWithHidden", { count: String(unlistedCount) }) : t("chooseItems")}
             </Button>
           )}
@@ -185,7 +182,7 @@ export default function MapOverlayControls({
         scroll
         className={cn(FLOATING_PANEL_CLASS, "w-72")}
       >
-        <p className={cn("m-0", "font-semibold")}>{listName}</p>
+        <p className={cn(textVariants({ variant: "heading" }), "m-0")}>{listName}</p>
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="mt-1 mb-1">
             <TabsTrigger value="layers" usage={t("layersTabUsage")}>
@@ -199,7 +196,7 @@ export default function MapOverlayControls({
             <MapLookSettings range={range} mapTheme={mapTheme} />
           </TabsContent>
           <TabsContent value="layers">
-            {groups}
+            <div className="flex flex-col gap-4">{groups}</div>
             <div className={cn("mt-1.5 flex flex-wrap justify-end gap-1 pt-1.5", "border-t border-border")}>
               <Button size="sm" onClick={onHideAllLayers} disabled={shownCount === 0} usage={t("hideAllUsage")}>
                 <ClearAllLayersIcon />

@@ -10,6 +10,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 import type { RideKeep } from "../useRideKeep";
+import { CloseMark } from "@/components/ui/icons/marks";
 
 /** 案内を終えた走りを送った結果を出す、地図の上のカード。 */
 export default function RideKeepCard({ rideKeep }: { rideKeep: RideKeep }) {
@@ -33,7 +34,7 @@ export default function RideKeepCard({ rideKeep }: { rideKeep: RideKeep }) {
             aria-label={t("common.close")}
             onClick={rideKeep.close}
           >
-            ✕
+            <CloseMark />
           </Button>
         )}
       </div>

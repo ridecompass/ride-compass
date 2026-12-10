@@ -1,7 +1,7 @@
 /**
  * `app/page.tsx`——トップページのスマホの地図の下の板。
  *
- * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件を変える」「‹ 候補へ戻る」で顔が移ること・
+ * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件を変える」「候補へ戻る」で顔が移ること・
  * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと前の候補と条件へ戻れ、作り直しをやめると前の候補の板へ戻ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は「ルート生成」の右の距離のボタンから選ぶこと・目的地が決まるまで「ルート生成」を押せないこと・
@@ -54,7 +54,7 @@ beforeEach(() => {
 const settingsBoard = () => screen.getByRole("region", { name: translate("route.settingsTabs.label") });
 const outcomeBoard = () => screen.getByRole("region", { name: translate("route.outcome.list") });
 const CHANGE_CONDITIONS = /^条件を変える/;
-const BACK_TO_OUTCOME = /^‹ 候補へ戻る/;
+const BACK_TO_OUTCOME = /^候補へ戻る/;
 const grip = () => screen.getByRole("button", { name: translate("common.bottomSheet.handle") });
 const boardLevel = (board: HTMLElement) => board.getAttribute("data-level");
 /** つまみを下へ引いて、板を1段下げる。 */
@@ -65,7 +65,7 @@ function pullGripDown() {
 }
 
 describe("スマホの板", () => {
-  it("スマホでは板1枚に、生成の前は条件、候補が出たら候補を出し、「条件を変える」「‹ 候補へ戻る」で移る。地図で地点を扱えるのは条件の顔の条件タブの間だけ。全消去で条件の顔へ戻り、候補を出せなかった理由は窓で出して条件の顔のまま。出発地が仮の地点のまま押すと、窓を出さずに出発地の行へ導く", async () => {
+  it("スマホでは板1枚に、生成の前は条件、候補が出たら候補を出し、「条件を変える」「候補へ戻る」で移る。地図で地点を扱えるのは条件の顔の条件タブの間だけ。全消去で条件の顔へ戻り、候補を出せなかった理由は窓で出して条件の顔のまま。出発地が仮の地点のまま押すと、窓を出さずに出発地の行へ導く", async () => {
     installGeolocation(null);
     useMobileLayout();
     const { user } = renderHome();

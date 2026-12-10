@@ -3,6 +3,7 @@
 import * as Accordion from "@radix-ui/react-accordion";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { DisclosureMark } from "@/components/ui/icons/marks";
 
 // 1つだけ開閉する見出しと本文（1項目だけのRadix Accordion）。各セクションは互いに独立して開閉する。項目の層は
 // display:contentsで透過させ、呼ぶ側のレイアウトに影響させない。
@@ -32,13 +33,10 @@ interface DisclosureProps {
 
 const ITEM_VALUE = "content";
 
-/** 見出しの頭に置く開閉の向きの印。トリガーに`group`を付けると、開いている間は下を向く。 */
+/** 見出しの頭に置く開閉の向きの印。閉じている間は右を向き、トリガーに`group`を付けると、開いている間は下を向く。 */
 export function DisclosureChevron() {
   return (
-    <span
-      aria-hidden="true"
-      className="size-2 flex-shrink-0 -rotate-45 border-r-2 border-b-2 border-neutral transition-transform duration-150 group-data-[state=open]:rotate-45"
-    />
+    <DisclosureMark className="flex-shrink-0 -rotate-90 text-neutral transition-transform duration-150 group-data-[state=open]:rotate-0" />
   );
 }
 

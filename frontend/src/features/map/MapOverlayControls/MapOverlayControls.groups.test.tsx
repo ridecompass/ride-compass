@@ -61,7 +61,7 @@ describe("群", () => {
     expect(rowNames(second.list)).toEqual(["member"]);
   });
 
-  it("項目を選んだことの無い群は、並びの先頭から宣言の数だけを並べ、並べていない数を「＋ 項目」に出す。地図に出している項目は先頭でなくても並べる", async () => {
+  it("項目を選んだことの無い群は、並びの先頭から宣言の数だけを並べ、並べていない数を「項目」に出す。地図に出している項目は先頭でなくても並べる", async () => {
     const names = Array.from({ length: INITIAL + 2 }, (_, i) => `m${i}`);
     const { list } = await setup(names.map((name, i) => chip(name, { on: i === INITIAL + 1 })));
 
@@ -69,7 +69,7 @@ describe("群", () => {
     expect(chooser()).toHaveAccessibleName(translate("map.overlay.chooseItemsWithHidden", { count: "1" }));
   });
 
-  it("「＋ 項目」で外した項目は一覧に並べず（地図に出していればOFFにする）、次の訪問でも保ち、並べ直してもONにはしない", async () => {
+  it("「項目」で外した項目は一覧に並べず（地図に出していればOFFにする）、次の訪問でも保ち、並べ直してもONにはしない", async () => {
     const first = await setup([chip("kept"), chip("dropped", { on: true })]);
 
     await first.user.click(chooser());

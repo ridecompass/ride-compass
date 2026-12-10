@@ -93,7 +93,7 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
           />
         )}
         <span className="min-w-0 wrap-anywhere">
-          {name !== null && <span className="font-semibold">{name}</span>}
+          {name !== null && <span className="font-bold">{name}</span>}
           {summary.length > 0 && (
             <span className={cn(hintClass, "ml-1.5")}>{summary.join(tCommon("listSeparator"))}</span>
           )}

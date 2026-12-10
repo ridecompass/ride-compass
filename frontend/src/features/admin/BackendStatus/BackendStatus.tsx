@@ -20,7 +20,7 @@ export default function BackendStatus() {
   const statusClass = {
     checking: `text-muted-strong`,
     ok: `text-muted`,
-    ng: `font-semibold text-danger-text`,
+    ng: `font-bold text-danger-text`,
   }[status];
 
   return (
