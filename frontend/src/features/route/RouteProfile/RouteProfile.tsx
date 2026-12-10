@@ -126,7 +126,13 @@ export default function RouteProfile({
   }));
   // 3文字の幅で折り、2行で帯の高さに収める。
   const fold = (name: string) =>
-    riding ? name : <span className="@max-sm:w-[3em] @max-sm:text-center @max-sm:leading-tight @max-sm:whitespace-normal">{name}</span>;
+    riding ? (
+      name
+    ) : (
+      <span className="@max-sm:w-[3em] @max-sm:text-center @max-sm:leading-tight @max-sm:whitespace-normal">
+        {name}
+      </span>
+    );
   return (
     <Tabs value={tab} onValueChange={setTab} className="@container relative flex flex-col gap-1">
       {/* 切り替えと出す情報のボタンは右上に重ねる（図の見方の文は、出す情報の一覧の頭に置く）。結果の図では図の上の端の名前の帯に載って中身に掛からず、帯の無い走行中の図では
