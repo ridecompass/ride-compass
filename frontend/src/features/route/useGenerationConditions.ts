@@ -141,16 +141,18 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
   // 名前の所ではなくなる）。
   const [found, setFound] = useState<PlaceCandidate[]>([]);
 
-  // 地図のタップで、選んでいる地点を置く。新しい経由地を選んでいる間は置くたびに足す（続けて何地点も置くのが普通の使い方で、
-  // 1つ置くたびに選び直させない）が、生成が受け付ける数を超える点は置かない。名前のある点（店など）を押したなら、その点の
+  // 地図のタップで、選んでいる地点を置く。新しい経由地を選んでいる間は足して、足した経由地を選ぶ（探して置いたときと同じ。
+  // 次の空の行を足さず、板を低く保つ）が、生成が受け付ける数を超える点は置かない。名前のある点（店など）を押したなら、その点の
   // 候補として置く。
   const placeAtSelected = useCallback(
     (point: Coordinates, spot: PlaceCandidate | null) => {
       if (selectedPoint.role === "origin") onOriginPlace(point);
       else if (selectedPoint.role === "destination") setDestination(point);
       else if (selectedPoint.index !== null) moveWaypoint(selectedPoint.index, point);
-      else if (!waypointsFull(waypoints)) addWaypoint(point);
-      else return;
+      else if (!waypointsFull(waypoints)) {
+        addWaypoint(point);
+        setChosenPoint({ role: "waypoint", index: waypoints.length });
+      } else return;
       if (spot !== null) setFound((prev) => [...prev, spot]);
     },
     [selectedPoint, onOriginPlace, moveWaypoint, addWaypoint, waypoints],

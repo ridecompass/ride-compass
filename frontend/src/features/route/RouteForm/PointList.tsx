@@ -357,7 +357,7 @@ export default function PointList({
         )}
       </ol>
       {isMobile && (
-        <div className="flex min-h-9 items-center justify-between gap-2 group-data-[level=small]/sheet:hidden">
+        <div className="flex items-center justify-between gap-2 group-data-[level=small]/sheet:hidden">
           <Button variant="text" size="sm" edge="start" {...addWaypoint}>
             {t("route.pointList.addWaypoint")}
           </Button>
