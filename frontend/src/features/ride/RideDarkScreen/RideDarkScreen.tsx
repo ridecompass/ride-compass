@@ -7,7 +7,6 @@ import { formatAlongDistance } from "@/lib/geoDistance";
 import { useTranslations } from "next-intl";
 
 import type { UpcomingTurn } from "../nextTurn";
-import { cn } from "@/lib/cn";
 
 /** 音声案内を入れている間、地図の右の列に置く、黒の画面へ入るボタン。 */
 export function RideDarkScreenButton({ onEnter }: { onEnter: () => void }) {
@@ -50,7 +49,7 @@ export default function RideDarkScreen({
       role="dialog"
       aria-modal="true"
       aria-label={t("darkScreen.label")}
-      className={cn("fixed inset-0 z-(--z-ride-dark)", "bg-black hover:enabled:bg-black")}
+      className="fixed inset-0 z-(--z-ride-dark) bg-black"
     >
       <Button
         variant="ghost"
@@ -58,23 +57,18 @@ export default function RideDarkScreen({
         onClick={onExit}
         aria-label={t("darkScreen.exit")}
         usage={t("darkScreen.exitUsage")}
-        className={cn("absolute inset-0 border-0", "bg-black hover:enabled:bg-black", "rounded-none")}
+        className="absolute inset-0 border-0 bg-black hover:enabled:bg-black rounded-none"
       />
-      <div
-        className={cn(
-          "pointer-events-none relative flex h-full flex-col items-center justify-center gap-4",
-          "text-white/40 border-white/27 hover:enabled:text-white/40",
-        )}
-      >
+      <div className="pointer-events-none relative flex h-full flex-col items-center justify-center gap-4 text-white/40">
         {offRoute ? (
           <>
             <OffRouteIcon size={120} />
-            <p className={cn("text-glance", "px-4 text-center", "leading-tight", "font-bold")}>{t("offRoute")}</p>
+            <p className="text-glance px-4 text-center leading-tight font-bold">{t("offRoute")}</p>
           </>
         ) : turn !== null ? (
           <>
             <TurnArrow shape={turn.shape} size={120} />
-            <p className={cn("text-glance-lg", "tabular-nums", "leading-none", "font-bold")}>
+            <p className="text-glance-lg tabular-nums leading-none font-bold">
               {formatAlongDistance(turn.distanceM)} {turnLabel(turn.direction)}
             </p>
           </>
@@ -82,7 +76,7 @@ export default function RideDarkScreen({
           remainingKm !== null && (
             <>
               <GoalFlagIcon size={120} />
-              <p className={cn("text-glance-lg", "tabular-nums", "leading-none", "font-bold")}>
+              <p className="text-glance-lg tabular-nums leading-none font-bold">
                 {t("darkScreen.remaining", { distance: formatAlongDistance(remainingKm * 1000) })}
               </p>
             </>
@@ -95,14 +89,7 @@ export default function RideDarkScreen({
           aria-label={t("voice.label")}
           aria-pressed={voiceOn}
           usage={t("darkScreen.voiceUsage")}
-          className={cn(
-            "pointer-events-auto mt-12 gap-2 border-2 px-7 py-3.5",
-            "text-title",
-            "bg-black hover:enabled:bg-black",
-            "text-white/40 border-white/27 hover:enabled:text-white/40",
-            "rounded-full",
-            "font-bold",
-          )}
+          className="pointer-events-auto mt-12 gap-2 border-2 px-7 py-3.5 text-title bg-black hover:enabled:bg-black text-white/40 border-white/27 hover:enabled:text-white/40 rounded-full font-bold"
         >
           {voiceOn ? <VoiceOnIcon size={24} /> : <VoiceOffIcon size={24} />}
           {t("darkScreen.voiceState", { on: String(voiceOn) })}

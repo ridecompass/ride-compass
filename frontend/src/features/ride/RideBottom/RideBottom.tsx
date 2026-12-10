@@ -43,7 +43,7 @@ export default function RideBottom({ status, offRoute, onResume, profile, overvi
         <Button
           variant="primary"
           size="md"
-          className={cn("pointer-events-auto gap-1.5", "shadow-float")}
+          className="pointer-events-auto gap-1.5 shadow-float"
           onClick={onResume}
           usage={t("bottom.resumeUsage")}
         >
@@ -55,7 +55,7 @@ export default function RideBottom({ status, offRoute, onResume, profile, overvi
         <Button
           variant="primary"
           size="md"
-          className={cn("pointer-events-auto gap-1.5", "shadow-float")}
+          className="pointer-events-auto gap-1.5 shadow-float"
           onClick={onResume}
           usage={t("bottom.followAgainUsage")}
         >
@@ -68,8 +68,7 @@ export default function RideBottom({ status, offRoute, onResume, profile, overvi
           className={cn(
             cardVariants({ variant: "float" }),
             textVariants({ variant: "hint" }),
-            "pointer-events-auto px-2.5 py-1.5",
-            "rounded-md",
+            "pointer-events-auto px-2.5 py-1.5 rounded-md",
           )}
         >
           {t("bottom.offRouteNotice")}
@@ -78,7 +77,7 @@ export default function RideBottom({ status, offRoute, onResume, profile, overvi
       {profile !== null && (
         <section
           aria-label={t("bottom.profile")}
-          className={cn(cardVariants({ variant: "float" }), "pointer-events-auto w-full px-2 py-1.5", "rounded-md")}
+          className={cn(cardVariants({ variant: "float" }), "pointer-events-auto w-full px-2 py-1.5 rounded-md")}
         >
           {profile}
         </section>

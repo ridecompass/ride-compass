@@ -4,13 +4,12 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 
-import { Button, buttonVariants } from "@/components/ui/Button/Button";
+import { buttonVariants, CloseButton } from "@/components/ui/Button/Button";
 import { MAP_TOP_CARD_CLASS } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 import type { RideKeep } from "../useRideKeep";
-import { CloseMark } from "@/components/ui/icons/marks";
 
 /** 案内を終えた走りを送った結果を出す、地図の上のカード。 */
 export default function RideKeepCard({ rideKeep }: { rideKeep: RideKeep }) {
@@ -26,16 +25,12 @@ export default function RideKeepCard({ rideKeep }: { rideKeep: RideKeep }) {
           {t(`ride.keepCard.title.${step}`)}
         </h2>
         {step !== "sending" && (
-          <Button
+          <CloseButton
             usage={t("ride.keepCard.closeUsage")}
-            variant="ghost"
-            size="close"
             className="flex-none"
             aria-label={t("common.close")}
             onClick={rideKeep.close}
-          >
-            <CloseMark />
-          </Button>
+          />
         )}
       </div>
 

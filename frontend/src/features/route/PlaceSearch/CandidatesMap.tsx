@@ -78,7 +78,7 @@ export default function CandidatesMap({ candidates, here, onChoose }: Candidates
   }, [candidates, hereLatitude, hereLongitude, t]);
 
   return (
-    <div className={cn("relative h-64 w-full flex-none overflow-hidden", "rounded-sm border border-border")}>
+    <div className="relative h-64 w-full flex-none overflow-hidden rounded-sm border border-border">
       <div ref={containerRef} className="size-full" aria-label={t("candidatesMap")} role="region" />
       {loading && <MapLoadingBadge />}
     </div>

@@ -3,11 +3,10 @@
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Rnd } from "react-rnd";
-import { Button } from "@/components/ui/Button/Button";
+import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { cn } from "@/lib/cn";
 import { ReorderHandleIcon } from "@/components/ui/icons/lucideIcons";
-import { CloseMark } from "@/components/ui/icons/marks";
 
 interface FloatingPanelProps {
   open: boolean;
@@ -85,7 +84,7 @@ export default function FloatingPanel({
     >
       <div
         ref={panelRef}
-        className={cn(cardVariants({ variant: "float" }), "text-caption", "flex flex-col text-foreground")}
+        className={cn(cardVariants({ variant: "float" }), "text-caption flex flex-col text-foreground")}
         style={{
           width: `min(${widthRem}rem, calc(100vw - 2 * var(--space-3)))`,
           maxHeight: maxHeightPx,
@@ -113,15 +112,11 @@ export default function FloatingPanel({
                 {closeLabel}
               </Button>
             ) : (
-              <Button
+              <CloseButton
                 usage={t("floatingPanel.closeUsage")}
-                variant="ghost"
-                size="close"
                 onClick={onClose}
                 aria-label={t("floatingPanel.closeOf", { title })}
-              >
-                <CloseMark />
-              </Button>
+              />
             )}
           </div>
         </div>

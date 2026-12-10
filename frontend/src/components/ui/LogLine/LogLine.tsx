@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 
 // ログの1行。重大度（エラー・警告）の行だけを、左の線と色で目立たせる。
 const logLineVariants = cva(
-  cn("text-caption", "border-l-2 border-transparent px-1 py-px font-mono leading-snug whitespace-pre-wrap break-all"),
+  "text-caption border-l-2 border-transparent px-1 py-px font-mono leading-snug whitespace-pre-wrap break-all",
   {
     variants: {
       tone: {

@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
     <div className="overflow-x-auto rounded-sm border border-border-muted">
-      <table className={cn("text-body", "w-full border-collapse", className)} {...props} />
+      <table className={cn("text-body w-full border-collapse", className)} {...props} />
     </div>
   );
 }

@@ -557,7 +557,6 @@
       "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・負荷の要因・{road}でルートの候補を作ります。候補は「ルート結果」に並び、地図に線が出ます。"
     },
     "createRoute": {
-      "nameDirty": "{name}（{dirty}）",
       "usage": "いまの条件でルートの候補を作ります。候補はパネルに並び、地図に線が出ます。"
     },
     "panels": {

@@ -166,11 +166,7 @@ export default function ProfileMarks({
           aria-label={tc("here")}
           data-progress="mark"
           className={cn(
-            "pointer-events-none absolute -translate-x-1/2 -translate-y-1/2",
-            "border-3 border-white",
-            "rounded-full",
-            "bg-accent",
-            "shadow-float",
+            "pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 border-3 border-white rounded-full bg-accent shadow-float",
             INSIDE_CHART_CLASS,
           )}
           style={{

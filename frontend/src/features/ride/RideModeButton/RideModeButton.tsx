@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 
-import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
+import { Button, CloseButton, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { dotVariants } from "@/components/ui/Dot/Dot";
@@ -15,7 +15,6 @@ import { cn } from "@/lib/cn";
 
 import type { RideStatus } from "../useRideMode";
 import type { ScreenWakeLockStatus } from "../useScreenWakeLock";
-import { CloseMark } from "@/components/ui/icons/marks";
 
 interface RideModeButtonProps {
   status: RideStatus;
@@ -97,16 +96,12 @@ export default function RideModeButton({
           <p role="status" className={textVariants({ variant: "hint" })}>
             <GuideText text={t("ride.mode.wakeLockUnavailable")} />
           </p>
-          <Button
+          <CloseButton
             usage={t("ride.mode.closeNoticeUsage")}
-            variant="ghost"
-            size="close"
             onClick={() => setWakeNoticeClosed(true)}
             aria-label={t("common.close")}
             className="flex-none"
-          >
-            <CloseMark />
-          </Button>
+          />
         </div>
       )
     );
@@ -133,9 +128,9 @@ export default function RideModeButton({
             data-ride={status}
             className={cn(
               "relative",
-              (status === "following" || status === "waiting") && cn("bg-accent", "text-white"),
+              (status === "following" || status === "waiting") && "bg-accent text-white",
               status === "waiting" && "animate-pulse motion-reduce:animate-none",
-              (status === "paused" || status === "resting") && cn("text-accent-text", "inset-ring-2 inset-ring-accent"),
+              (status === "paused" || status === "resting") && "text-accent-text inset-ring-2 inset-ring-accent",
             )}
           >
             <RideModeIcon />

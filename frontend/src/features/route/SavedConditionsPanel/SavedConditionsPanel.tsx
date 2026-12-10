@@ -43,7 +43,7 @@ interface SavedConditionsPanelProps {
 
 function DescriptionRows({ rows }: { rows: [term: string, detail: React.ReactNode][] }) {
   return (
-    <dl className={cn("text-body", "grid grid-cols-[auto_1fr] gap-x-3 gap-y-1")}>
+    <dl className="text-body grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
       {rows.map(([term, detail]) => (
         <div key={term} className="contents">
           <dt className="text-muted">{term}</dt>
@@ -185,10 +185,7 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
       ) : (
         <ul className="flex flex-col gap-1" aria-label={t("storedName")}>
           {saved.map((entry) => (
-            <li
-              key={entry.name}
-              className={cn("flex items-center gap-1 px-1.5 py-1", "rounded-sm border border-border")}
-            >
+            <li key={entry.name} className="flex items-center gap-1 px-1.5 py-1 rounded-sm border border-border">
               <Button
                 variant="ghost"
                 className="min-w-0 flex-auto justify-start text-foreground"

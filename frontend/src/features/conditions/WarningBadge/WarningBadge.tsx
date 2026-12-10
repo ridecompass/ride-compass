@@ -123,13 +123,7 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
           {items.map((item) => (
             <div key={item.id} role="listitem" className="flex flex-col gap-1">
               <span
-                className={cn(
-                  "text-body",
-                  "inline-flex shrink-0 items-center whitespace-nowrap px-2 py-0.5",
-                  "rounded-full",
-                  "font-bold",
-                  "text-white",
-                )}
+                className="text-body inline-flex shrink-0 items-center whitespace-nowrap px-2 py-0.5 rounded-full font-bold text-white"
                 style={{ backgroundColor: levelDisplay(item).color }}
               >
                 {item.label}
