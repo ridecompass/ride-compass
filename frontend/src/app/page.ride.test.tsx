@@ -63,7 +63,7 @@ describe("走行モード", () => {
           `^${translate("conditions.weather.stat", { term: translate("conditions.weather.temperature") }).trimEnd()}`,
         ),
       ),
-      screen.queryByRole("button", { name: translate("route.settingsTabs.label") }),
+      screen.queryByRole("region", { name: translate("route.settingsTabs.label") }),
       screen.queryByRole("button", { name: translate("map.locate.label") }),
     ];
     await screen.findByText(

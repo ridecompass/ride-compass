@@ -16,7 +16,7 @@ interface GenerationNoticeProps {
   onClose: () => void;
 }
 
-// 押した「生成」が候補を出せなかった理由（入力の誤りか失敗・候補0件の理由）を、パネルの外の窓で知らせる——パネルの中に
+// 押した「生成」が候補を出せなかった理由（失敗・候補0件の理由）を、パネルの外の窓で知らせる——パネルの中に
 // 出すと設定の本文を押し下げ、補足の文では見落とす。候補0件の理由と失敗は色で分ける（空と失敗を混ぜない）。
 export default function GenerationNotice({ notice, hasRoutes, onClose }: GenerationNoticeProps) {
   const t = useTranslations();

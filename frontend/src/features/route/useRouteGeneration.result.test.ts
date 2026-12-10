@@ -4,7 +4,7 @@
  * 置いた目的地を動かす。選んだ倍率はそのまま送る。
  *
  * ここで見ないもの:
- * - 送る要求・入力の誤り・進み方・条件のずれ・消す → `useRouteGeneration.test.ts`
+ * - 送る要求・進み方・条件のずれ・消す → `useRouteGeneration.test.ts`
  * - 結果を一覧へ入れる・知らせを画面に出す → `useRouteResults.test.ts`・`app/page.test.tsx`
  *
  * 差し替えたもの: 生成のジョブの応答（網の層。`testing/routeGeneration.ts`）。条件は

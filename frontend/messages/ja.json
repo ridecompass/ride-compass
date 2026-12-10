@@ -180,7 +180,6 @@
       "newWaypointUsage": "足す経由地を、{howToPlace}",
       "cancelAdding": "経由地の追加をキャンセル",
       "cancelAddingUsage": "経由地を足すのをやめます。",
-      "heading": "地点",
       "addWaypoint": "経由地を追加",
       "addWaypointUsage": "目的地の手前に経由地を足す行を出します。行を押して探すか、{placing, select, true {地図で指定するか、} other {}}保存した地点から選びます。",
       "waypointsFull": "経由地はこれ以上指定できません。",
@@ -334,8 +333,6 @@
     },
     "settingsTabs": {
       "label": "ルート設定",
-      "generate": "基本",
-      "generateUsage": "ルートの形・距離の目標と、通る地点を決めます。",
       "weights": "負荷",
       "weightsUsage": "負荷{axisNames}を数える割合を、全体と種類ごとに決めます。",
       "exclusionsUsage": "道路の種類ごとに、区間の{wording}を選びます。",
@@ -343,9 +340,6 @@
       "savedUsage": "名前を付けて保存したコースを並べ、適用します。",
       "backToGenerate": "条件へ戻る",
       "backToGenerateUsage": "ルートの形・距離の目標と、通る地点の画面へ戻ります。"
-    },
-    "formSubmit": {
-      "noDestination": "目的地を指定してください[出発地へ戻るなら「{loop}」を押してください]。"
     },
     "shape": {
       "loop": "周回",
@@ -400,14 +394,14 @@
       "submit": "{overwriting, select, true {上書き保存} other {保存}}",
       "submitUsage": "上に並べたコースを、この名前でこの端末に保存します。同じ名前があれば上書きします。",
       "recalled": "「{name}」を適用しました。",
-      "howToSave": "上の「{save}」で、現在のコースに名前を付けて保存します。\n・保存したコースは、名前を押すと「{basic}」タブに適用できます。{weights}と{road}は変わりません。",
+      "howToSave": "上の「{save}」で、現在のコースに名前を付けて保存します。\n・保存したコースは、名前を押すと条件に適用できます。{weights}と{road}は変わりません。",
       "recall": "「{name}」を適用",
-      "recallUsage": "このコースの内容を確かめる窓を開きます。\n・「{apply}」を押すと、「{basic}」タブの値と地図の地点を置き換えます。{weights}と{road}は変えません。\n・ルートは、その後に「{generate}」で作ります。",
+      "recallUsage": "このコースの内容を確かめる窓を開きます。\n・「{apply}」を押すと、条件の値と地図の地点を置き換えます。{weights}と{road}は変えません。\n・ルートは、その後に「{generate}」で作ります。",
       "recallTitle": "「{name}」を適用しますか?",
       "notChanged": "{weights}と{road}は、現在の設定のまま変わりません。",
       "cancelUsage": "適用せずに、この窓を閉じます。",
       "apply": "適用",
-      "applyUsage": "このコースで、「{basic}」タブの値と地図の地点を入れ替えます。{weights}と{road}は変えません。",
+      "applyUsage": "このコースで、条件の値と地図の地点を入れ替えます。{weights}と{road}は変えません。",
       "waypoints": "経由{count}地点",
       "distance": "{distance}km",
       "maxRoutes": "候補 {count}件"
@@ -459,9 +453,6 @@
       "tolerance": "・候補は、この長さの±{percent}%[{distance}kmなら±{km}km]に収まるものだけを作ります。",
       "shape": "ルートの種類",
       "shapeUsage": "周回は出発地へ戻るルートを、目的地は目的地へ向かうルートを作ります。",
-      "targetDistance": "距離を指定",
-      "targetDistanceUsage": "オンにすると、ルート全体の距離を目標に合わせます。オフにすると距離を決めません。",
-      "distance": "目標距離",
       "distanceUsage": "ルート全体の距離の目標を、目盛りを横に滑らせて決めます。",
       "distanceValue": "{distance}km",
       "noDistance": "指定なし",
@@ -554,23 +545,16 @@
       "nameDirty": "ルート生成（{dirty}）",
       "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・負荷の種類・{road}でルートの候補を作ります。候補は「{outcome}」に並び、地図に線が出ます。"
     },
-    "createRoute": {
-      "usage": "いまの条件でルートの候補を作ります。候補はパネルに並び、地図に線が出ます。"
-    },
     "panels": {
       "open": "パネルを開く",
       "close": "パネルを閉じる",
       "toggleUsage": "左のパネルを畳んで、地図を広く見せます。もう一度押すと開きます。",
-      "settingsUsage": "押すと開いたり畳んだりします。ルートを作る条件をここで決めます。",
-      "outcomeUsage": "押すと開いたり畳んだりします。作った候補と、その負荷の内訳がここに並びます。",
       "backToOutcome": "候補へ戻る",
       "backToOutcomeCount": "候補へ戻る {count}件",
       "backToOutcomeUsage": "作った候補の一覧へ戻ります。",
       "changeConditions": "条件を変える",
       "changeConditionsUsage": "ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。",
       "stored": {
-        "generateOpen": "{settings}の開閉",
-        "outcomeOpen": "{outcome}の開閉",
         "sheetLevel": "パネルの高さ"
       }
     }

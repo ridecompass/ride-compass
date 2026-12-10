@@ -7,7 +7,10 @@ import type { CaptureScript } from "../context";
 const script: CaptureScript = async ({ page, fixtures, translate, open, patch, settle, shot }) => {
   await patch("**/api/place-area*", () => ({ area: "仮の辺り" }));
   await open();
-  const mobile = (page.viewportSize()?.width ?? 1280) < 768;
+  const breakpoint = await page.evaluate(() =>
+    Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--breakpoint-mobile")),
+  );
+  const mobile = page.viewportSize()!.width < breakpoint;
   const scope = mobile ? await fixtures.openMobileSheet(page, "settings") : page;
   const origin = scope.getByRole("listitem").filter({
     // 行の中を探すので、板（scope）でなくページから始める。

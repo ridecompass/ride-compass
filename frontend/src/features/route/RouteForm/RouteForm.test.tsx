@@ -1,8 +1,8 @@
 /**
- * `RouteForm/RouteForm.tsx`——「ルート設定」区分の各タブの中身。「基本」タブ（ルートの形・距離の目標・地点の一覧）を
- * 描き、「負荷」「道路」「保存済み」タブには受け取った中身を置く。
+ * `RouteForm/RouteForm.tsx`——「ルート設定」の条件（ルートの形・距離の目標・地点の一覧）。
  *
- * ここで見ないもの: タブの列と選んだタブ、どのタブの中身が見えるか（スタイルで隠す） → `app/page.tsx`。
+ * ここで見ないもの: 条件と「ルート生成」・候補の並び、詳しい条件の板の開き方と、閉じても中身を外さないこと → `app/page.layout.test.tsx`。スマホの距離のボタン →
+ * `app/page.mobile.test.tsx`。
  * 書いた定数や受け取った値をそのまま渡すもの（今の値と km の表記・候補の距離の幅、(i)の奥の文）。
  * 周回か目的地かの2択と地点の一覧 → `RouteForm/RouteForm.points.test.tsx`。地点を探す小窓 → `PlaceSearch/PointSearch.test.tsx`。
  * ルーラーのドラッグ・横スクロール・押せない間の止め方 → `components/ui/Ruler/Ruler.test.tsx`。
@@ -11,7 +11,7 @@
  */
 import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { translate } from "@/i18n/config";
@@ -26,9 +26,9 @@ beforeEach(() => {
   serveClientConfig();
 });
 
-/** 距離の目標のルーラー。 */
+/** 目的地へ向かうときの距離の目標のルーラー。 */
 function distanceRuler() {
-  return screen.getByRole("slider", { name: translate("route.routeForm.distance") });
+  return screen.getByRole("slider", { name: translate("route.routeForm.routeLength") });
 }
 
 describe("RouteForm 距離の目標", () => {
@@ -36,30 +36,29 @@ describe("RouteForm 距離の目標", () => {
     [true, false],
     [false, true],
   ] as const)(
-    "決めているか（%s）を「距離を指定」の押した状態で出し、外している間はルーラーを押せなくして、押すと反対を上げる",
+    "決めているか（%s）の反対を「指定なし」の押した状態で出し、押すと反対を上げる",
     async (distanceTargeted, raised) => {
       const { setDistanceTargeted } = renderForm({ distanceTargeted });
-      const toggle = button(translate("route.routeForm.targetDistance"));
+      const toggle = button(translate("route.routeForm.noDistance"));
 
-      expect(toggle).toHaveAttribute("aria-pressed", String(distanceTargeted));
-      expect(distanceRuler().getAttribute("aria-disabled")).toBe(distanceTargeted ? null : "true");
+      expect(toggle).toHaveAttribute("aria-pressed", String(!distanceTargeted));
       await userEvent.click(toggle);
 
       expect(setDistanceTargeted).toHaveBeenCalledExactlyOnceWith(raised);
     },
   );
 
-  it("周回の間は「距離を指定」を出さない（周回はいつも長さを決める）", () => {
+  it("周回の間は「指定なし」を出さない（周回はいつも長さを決める）", () => {
     renderForm({ loop: true });
 
-    expect(screen.queryByRole("button", { name: translate("route.routeForm.targetDistance") })).toBeNull();
+    expect(screen.queryByRole("button", { name: translate("route.routeForm.noDistance") })).toBeNull();
   });
 
   /** 距離の目標の(i)を開き、奥の箇条書きの行を返す。 */
   async function openDistanceGuide(clientTuning: Record<string, number>) {
     serveClientConfig(clientConfigResponse({ client_tuning: clientTuning }));
     renderForm({ distanceInput: "30" });
-    const info = translate("common.infoOf", { name: translate("route.routeForm.distance") });
+    const info = translate("common.infoOf", { name: translate("route.routeForm.routeLength") });
     // (i)の名前は、開いているかを表す語を後ろに足す。
     await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${info}`) }));
     return within(await screen.findByRole("dialog")).getAllByRole("listitem");
@@ -79,43 +78,13 @@ describe("RouteForm 距離の目標", () => {
     expect(await openDistanceGuide({})).toHaveLength(count - 1);
   });
 
-  it("ルーラーを1コマ動かすと、隣の値を文字列のまま上げる", async () => {
-    const { setDistanceInput } = renderForm({ distanceInput: "30" });
+  it("ルーラーを1コマ動かすと、隣の値を文字列のまま上げ、外していた距離を決める", async () => {
+    const { setDistanceInput, setDistanceTargeted } = renderForm({ distanceInput: "30", distanceTargeted: false });
 
     act(() => distanceRuler().focus());
     await userEvent.keyboard("{ArrowRight}");
 
     expect(setDistanceInput).toHaveBeenCalledExactlyOnceWith("35");
-  });
-});
-
-describe("RouteForm タブの中身", () => {
-  /** 打った文字を自分の中に持つ中身（タブを切り替えて外れると消える）。 */
-  function Draft({ name }: { name: string }) {
-    const [text, setText] = useState("");
-    return <input aria-label={name} value={text} onChange={(e) => setText(e.target.value)} />;
-  }
-
-  it("「負荷」「道路」と「保存済み」の「設定」に受け取った中身を置き、タブを切り替えても外さない", async () => {
-    const { showTab } = renderForm(
-      {
-        weightsPanel: <Draft name="負荷の中身" />,
-        exclusionsPanel: <Draft name="除外の中身" />,
-        savedConditionsPanel: <Draft name="保存の中身" />,
-      },
-      "weights",
-    );
-    await userEvent.type(screen.getByRole("textbox", { name: "負荷の中身" }), "動かした配分");
-    showTab("exclusions");
-    await userEvent.type(screen.getByRole("textbox", { name: "除外の中身" }), "外した種類");
-    showTab("saved");
-    await userEvent.type(screen.getByRole("textbox", { name: "保存の中身" }), "書きかけの名前");
-
-    showTab("generate");
-    showTab("weights");
-
-    expect(screen.getByRole("textbox", { name: "負荷の中身" })).toHaveValue("動かした配分");
-    expect(screen.getByRole("textbox", { name: "除外の中身" })).toHaveValue("外した種類");
-    expect(screen.getByRole("textbox", { name: "保存の中身" })).toHaveValue("書きかけの名前");
+    expect(setDistanceTargeted).toHaveBeenCalledExactlyOnceWith(true);
   });
 });

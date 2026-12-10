@@ -29,7 +29,8 @@ import {
   marksAt,
   renderHome,
   route,
-  section,
+  backToConditions,
+  openDetails,
   selectDestination,
   selectedSectionOnMap,
   serveHome,
@@ -50,6 +51,12 @@ beforeEach(() => {
   jobs = serveHome();
 });
 
+/** PC の左の列の区分の題。効いている区分の題は、地図の操作がそこへ効くことを添える。 */
+const heading = (which: "settings" | "outcome") =>
+  screen.getByRole("heading", {
+    name: translate(which === "settings" ? "route.settingsTabs.label" : "route.outcome.list"),
+  });
+
 describe("地図で扱えること", () => {
   it("地図を押したときの意味は効いているパネルで決まる: 「ルート設定」の条件タブは選んでいる地点を置き、ほかのタブ・閉じている間は置かない", async () => {
     const { user } = renderHome();
@@ -63,14 +70,13 @@ describe("地図で扱えること", () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: translate("route.pointList.addWaypoint") }));
-    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
+    await openDetails(user, translate("route.settingsTabs.weights"));
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
     expect(marksAt(DESTINATION)).toEqual([expect.objectContaining({ draggable: false })]);
 
-    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.generate") }));
+    await backToConditions(user);
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
-    expect(screen.queryByRole("button", { name: translate("route.settingsTabs.label") })).toBeNull();
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
     expect(marksAt(DESTINATION)).toEqual([expect.objectContaining({ draggable: false })]);
@@ -85,14 +91,14 @@ describe("地図で扱えること", () => {
     ).toBeInTheDocument();
   });
 
-  it("PC で2つの区分を開いているときは最後に触った区分が効いてその題に添える", async () => {
+  it("PC の左の列は最後に触った区分が効いてその題に添える", async () => {
     const { user } = renderHome();
-    expect(section("outcome")).not.toHaveAccessibleDescription();
+    expect(heading("outcome")).not.toHaveAccessibleDescription();
 
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(2));
-    expect(section("settings")).not.toHaveAccessibleDescription();
+    expect(heading("settings")).not.toHaveAccessibleDescription();
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
 
@@ -177,13 +183,13 @@ describe("地図で扱えること", () => {
 
     // 「ルートの候補」で選んだ区間は、「ルート設定」の見るだけのタブへ移ると小窓に出ず、戻っても選ばれていない。
     clickSegment(drawnSegment, HERE);
-    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
+    await openDetails(user, translate("route.settingsTabs.weights"));
     expect(screen.queryByRole("group", { name: translate("route.segment.header") })).toBeNull();
     await user.click(candidateCards()[0]);
     expect(selectedSectionOnMap()).toEqual([]);
 
     // 見るだけのタブで開いた点の小窓は、「ルートの候補」へ移ると消える。
-    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
+    await openDetails(user, translate("route.settingsTabs.weights"));
     clickMap(DESTINATION, [shop]);
     expect(await screen.findByRole("link", { name: "角の店" })).toBeInTheDocument();
     await user.click(candidateCards()[0]);

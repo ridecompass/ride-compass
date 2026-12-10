@@ -16,7 +16,7 @@
 
 | レイヤー | ファイル |
 |---|---|
-| app | `page.tsx`（機能のフックをつなぎ、下の枠へ渡す。全体をログインと同意の門`features/account/AccountGate/AccountGate.tsx`で包む）・`HomeHeader.tsx`（ヘッダー［走行中は走りの帯］と、取れていないことの印・開発者向けのログ）・`HomeMapPane.tsx`（地図と、地図の上に重ねる操作・走行中の下端）・`RoutePanels.tsx`（デスクトップの左のパネルとモバイルの地図の下の板。どちらも「ルート設定」「ルートの候補」の2つを出す）・`useRideGuidance.ts`（走行モードの間の進み・次に曲がる所・残り）・`usePagePanels.ts`（画面の枠: 区分の開閉・モバイルの板の顔と段・地図で効いているパネルと、地図を押したときの意味の決まり）・`layout.tsx`・`error.tsx`・`terms/page.tsx`と`privacy/page.tsx`（利用規約とプライバシーポリシー）・`ride-log/page.tsx`（走行ログ。走行ログの部品へ地図を描く関数を渡す）。どれも[開発者機能](developer-tools.md)の対象ファイル表 |
+| app | `page.tsx`（機能のフックをつなぎ、下の枠へ渡す。全体をログインと同意の門`features/account/AccountGate/AccountGate.tsx`で包む）・`HomeHeader.tsx`（ヘッダー［走行中は走りの帯］と、取れていないことの印・開発者向けのログ）・`HomeMapPane.tsx`（地図と、地図の上に重ねる操作・走行中の下端）・`RoutePanels.tsx`（デスクトップの左のパネルとモバイルの地図の下の板。どちらも「ルート設定」「ルートの候補」の2つを出す）・`useRideGuidance.ts`（走行モードの間の進み・次に曲がる所・残り）・`usePagePanels.ts`（画面の枠: デスクトップの左の列の出し入れ・モバイルの板の顔と段・地図で効いているパネルと、地図を押したときの意味の決まり）・`layout.tsx`・`error.tsx`・`terms/page.tsx`と`privacy/page.tsx`（利用規約とプライバシーポリシー）・`ride-log/page.tsx`（走行ログ。走行ログの部品へ地図を描く関数を渡す）。どれも[開発者機能](developer-tools.md)の対象ファイル表 |
 | hooks | `useAccountStatus.ts`（自分の状態とログイン。[開発者機能](developer-tools.md)の対象ファイル表）・`useStoredState.ts`・`useIsMobile.ts`・`useVisualViewport.ts`・`useLocation.ts`・`useDebouncedValue.ts`・`useIsomorphicLayoutEffect.ts`・`useCramped.ts`（行が収まりきらない間だけ詰めた形にする印） |
 | features/map/view | `useMapView.ts`（地図の見え方の状態と、地図・操作部品へ渡す値）・`useLensControl.ts`（レンズの選びと、そこから導くレンズのタイル・道の値を取る走る条件・レンズの操作部品への値）・`mapLook.ts`（地図へ渡す見え方の値の型）・`lens.ts`（選んだレンズから全道路を塗るレンズ・凡例を導く）・`overlayChips.ts`（地図上チップの状態とレイヤー表示の保存形式）・`legendFilters.ts`（凡例で隠した行の保存先の読み書き） |
 | features/map/MapView | `useLayerDataStatus.ts`（MapLibreのソースイベントからレイヤーごとの取得状態を算出して渡す）・`useMapLifecycle.ts`（地図を作り、読み込み・失敗・動かした範囲・向き・ソースの取得のイベントを状態と知らせ先へつなぐ。「地図を描き直す」のスタイルの取り直しも持つ）・`MapLoadStatus.tsx`（基礎地図が描けるまで地図の中央に出す読み込み中の札〔`components/BaseMap/MapLoadingBadge.tsx`〕と、地図が白紙のまま止まったときの案内）・`mapCamera.ts`（ルート・選んだ区間を収める・地点へ寄せるときに、地図の上に重ねた部品を避ける。線が見えている所に入るかも同じ避け方で測る）・`useSectionFocus.ts`（頼まれたときだけ形へ寄せ〔小窓の寄せるアイコンとグラフの寄せるボタンと、区間の小窓の入る所を作るときが同じ手続きを使う〕、選んだ区間が見えている所の外にあるかを知らせる）・`useRouteNameTag.tsx`（選んでいる候補の道のりの真ん中に、カードと同じ名前の札を出す。押せず、走っている間は出さない）・`useMapMarker.ts`（地図の地点に印を置き、中身を描く器を返す。名前の札と曲がる所の札が使う） |
@@ -24,7 +24,7 @@
 | features/route | `routeApi.ts`（ルート生成API。ジョブを投げ、終わるかやめるまで問い合わせる）・`generationRequest.ts`（生成リクエストのpayloadと、前に作ったときから条件を変えたかを同じ入力から導出する純関数）・`routeSplice.ts`（候補どうしが別々の道を通る区間を`edge_ids`の集合演算で求め、表示中の側と相手側を対応づけ、選んだ区間を差し替えた経路を組み立てる純関数。差し替えた経路の評価はbackendが行うため計算式は持たない）・`stretchAlternatives.ts`（元の経路の区間ごとに、全候補から乗り換えられる道を集める純関数。区間を割る下限は持たず呼び出し側から受け取る［backendの較正値で、管理画面から変えられる］） |
 | features/conditions | `useRideConditions.ts`（走行条件: 出発時刻・巡航速度。巡航速度だけを保存し、保存値は画面の範囲内の整数だけを受け入れる）・`useDepartureTime.ts`（出発時刻。選ぶまでは5分刻みの「今」へ追従し、選んだ時刻は動かさない）・`rideConditions.ts`（走行条件の出発時刻ラベルと出発時刻の刻み。巡航速度の範囲と丸めは`lib/assumedSpeed.ts`） |
 | types | `types/route.ts`（`types/route.ts: RouteCandidate`等の生成APIレスポンス型）・`types/generated/api.d.ts`（backendのOpenAPIから生成した口の型。下記の呼び出し口が型を推論する元）・`types/fetchFailure.ts`（常設ヘッダーの「未取得」の印に並ぶ項目の型。下記「失敗・空・待ちの伝え方」） |
-| components（特定モジュールの責務ではない共通部品） | `BottomSheet/BottomSheet.tsx`（モバイルの地図の下の板、下記「モバイル/デスクトップのレイアウト分岐」節参照）・`Disclosure/Disclosure.tsx`（折りたたみ表示、[ルート設定・結果パネル](route-settings-and-results.md)等が使う）・`SectionDisclosure/SectionDisclosure.tsx`（デスクトップの左のパネルの1区分。効いているパネルの印を見出しに出す`Disclosure`）・`UsageGuide/UsageGuide.tsx`（説明を見る状態。下記「使い方の説明」）・`UsageGuide/UsageTooltip.tsx`（アイコンだけの部品の長押し・マウスを重ねたときのツールチップ。下記「長押しのツールチップ」）・`UsageGuide/usageTarget.ts`（押された要素から説明する部品・名前・使い方の文を引き、アイコンだけで見えている部品かを決める。出している間に部品の中が変わると引き直す）・`FirstVisitIntro/FirstVisitIntro.tsx`（初めて開いたときに出す案内と、閉じたかを覚えるフック`components/FirstVisitIntro/FirstVisitIntro.tsx: useFirstVisitIntro`。下記「初回の案内」）・`TurnArrow/TurnArrow.tsx`（曲がる所の絵と読み上げの言葉。曲がる所のカードと地図の曲がる所の札が同じ絵を出す）・`TurnArrow/turnShape.ts`（曲がる所の前後のルートの形を、交差点へ入る向きを上にした平面へ写し、ほかの道の向きを同じ向きへ回す）・`GoogleSignInButton/GoogleSignInButton.tsx`（Google のログインのボタン。最初の画面と走行ログが使う）・`MoreMenu/MoreMenu.tsx`（置き場に入らない操作をまとめる「その他（⋮）」。[デザイン基盤](frontend-design-system.md)「5-1. 押せる所とボタンの形」の「部品の形」）・`HeaderStat/HeaderStat.tsx`（画面の上の1行の数字1つ・数値と単位・風の矢印と速さ。同じ枠に入れ替わって出る天気の帯と走りの帯が同じに読めるよう、両方がこれで描く） |
+| components（特定モジュールの責務ではない共通部品） | `BottomSheet/BottomSheet.tsx`（モバイルの地図の下の板、下記「モバイル/デスクトップのレイアウト分岐」節参照）・`Disclosure/Disclosure.tsx`（折りたたみ表示、[ルート設定・結果パネル](route-settings-and-results.md)等が使う）・`UsageGuide/UsageGuide.tsx`（説明を見る状態。下記「使い方の説明」）・`UsageGuide/UsageTooltip.tsx`（アイコンだけの部品の長押し・マウスを重ねたときのツールチップ。下記「長押しのツールチップ」）・`UsageGuide/usageTarget.ts`（押された要素から説明する部品・名前・使い方の文を引き、アイコンだけで見えている部品かを決める。出している間に部品の中が変わると引き直す）・`FirstVisitIntro/FirstVisitIntro.tsx`（初めて開いたときに出す案内と、閉じたかを覚えるフック`components/FirstVisitIntro/FirstVisitIntro.tsx: useFirstVisitIntro`。下記「初回の案内」）・`TurnArrow/TurnArrow.tsx`（曲がる所の絵と読み上げの言葉。曲がる所のカードと地図の曲がる所の札が同じ絵を出す）・`TurnArrow/turnShape.ts`（曲がる所の前後のルートの形を、交差点へ入る向きを上にした平面へ写し、ほかの道の向きを同じ向きへ回す）・`GoogleSignInButton/GoogleSignInButton.tsx`（Google のログインのボタン。最初の画面と走行ログが使う）・`MoreMenu/MoreMenu.tsx`（置き場に入らない操作をまとめる「その他（⋮）」。[デザイン基盤](frontend-design-system.md)「5-1. 押せる所とボタンの形」の「部品の形」）・`HeaderStat/HeaderStat.tsx`（画面の上の1行の数字1つ・数値と単位・風の矢印と速さ。同じ枠に入れ替わって出る天気の帯と走りの帯が同じに読めるよう、両方がこれで描く） |
 | features/conditions/RideConditionBar | `RideConditionBar.tsx`（地図右上、拡大・縮小と方位磁針の直下の走行条件アイコン列本体。出発時刻・巡航速度とも列の幅のアイコンボタンで、アイコンの下へ現在値（出発時刻は当日なら「12:40発」、別の日は「9/24」「12:40発」の2行。巡航速度は「20km/h」）を出す。表示・`aria-label`・`RideConditionBar.tsx: title`は同じ文字列から作る（出発時刻の表示だけは、何の時刻かが読めるよう「発」を添える）。どちらのボタンを押しても同じ1つの面が開き（開いても中の欄へは移らず、面そのものへ移る。ボタンは開いている間も見た目を変えない）、面の中は見出し「出発時刻」とドラッグ式タイムライン（「今」の目盛りを選ぶと追従へ戻す。刻みは端末に覚える）＋`input[type=datetime-local]`の直接指定[出発時刻、日本時間で読み書きする]、見出し「巡航速度」と目盛り（1km/h刻み、10km/hごとに数字。針の上の札を押すと、その場で数値を打てる欄に替わる）[巡航速度。平地・無風の巡航速度であることを添え、(i)の奥に、区間ごとの速度の決め方を生成物の`travel_model_wording`から書く。較正値とその根拠は利用者に出さない]）・`departureTimeline.ts`（出発時刻ポップオーバーのドラッグタイムライン用の目盛り生成。気象レイヤーの実フレームには依存しない自己完結した合成タイムライン） |
 | features/map/LocateButton | `LocateButton.tsx`（地図の右の列の「現在地に移動」のボタンと、取れなかったときの文） |
 | features/map/StreetViewAim | `StreetViewAimControls.tsx`（地図の右の列の Street View の矢印を出すボタンと、出している間の帯）・`streetViewAim.ts`（矢印を出し始める地点と向きと、離した矢印を近くの道へ寄せること）。地図に載せる矢印は`features/map/MapView/useStreetViewAim.ts`（下記「Street View の矢印」） |
@@ -272,7 +272,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 |---|---|
 | 地図本体 | `features/map/MapView/MapView`（全静的/動的レイヤーのMapLibre実装本体） |
 | 地図オーバーレイ制御 | `MapOverlayControls`（地図の上端の段の左の「地図に表示する情報」のボタンと一覧）・`MapNavigationControl`（地図右上の拡大・縮小と方位磁針）・`LensControl`（地図の上端の段の中央のレンズ選択ピル）・`RideConditionBar`（方位磁針の直下、地図右上の走行条件アイコン列、出発時刻・巡航速度） |
-| ルート設定 | `RouteForm`（周回か目的地か・距離の目標・地点の一覧と探す小窓）・`GenerateRouteActions`（見出しの行の候補数と「ルート生成」）・`RouteSettingsPanel`（費用の軸ごとの倍率）・`HardFilterPanel`（道路） |
+| ルート設定 | `RouteForm`（周回か目的地か・距離の目標・地点の一覧と探す小窓）・`GenerateRouteActions/RouteCountPicker.tsx`（候補数）・`GenerateRouteActions/CreateRouteButton.tsx`（「ルート生成」）・`RouteSettingsPanel`（費用の軸ごとの倍率）・`HardFilterPanel`（道路） |
 | ルート結果 | `features/route/RouteOutcome/RouteOutcome.tsx`（「ルートの候補」の中身: 空の状態・候補の一覧［横に並ぶカード］・区間の詳細・編集面）・`RouteCandidateActions`（選んでいる候補1本への操作。見出しの行に置く）・`RouteOutcome/CandidateCardFigures.tsx: CandidateCardFigures`（カードで見比べる値の列といちばん良い値の強め）・`RouteOutcome/CandidateFigureNotes.tsx: CandidateFiguresInfo`（カードの所要時間と負荷の説明）・`RouteOutcome/CandidateFigureNotes.tsx: MissingTravelDataNotice`（選んだ候補のデータが欠けた道のりの注意） |
 | レイアウト | `BottomSheet`（モバイルの地図の下の板） |
 
@@ -291,7 +291,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 結果・生成・乗り換えの3つは`features/route/useRoutePlanner.ts`がつなぐ（作った候補を結果へ入れる・全消去で両方を消す等。
 `page.tsx`はこの1つを呼び、出来事は1本の`onOutcome`で受ける）。地図のレンズは生成の要求に載らないので、ルートの機能は
 地図の見え方を読まず、地図の見え方がルートの機能の値（候補を選んだか・塗る利用者の値）を読む一方向になる。「ルートの候補」の中身は`features/route/RouteOutcome/RouteOutcome.tsx`が結果・生成・乗り換えの値から描く。
-残り（画面の枠: 区分の開閉・モバイルの板の顔と段、「ルート設定」のタブ）は`app/`が持ち（区分の開閉・板の顔と段は`app/usePagePanels.ts: usePagePanels`へ出してある）、子コンポーネントへはpropsで渡す
+残り（画面の枠: 左の列の出し入れ・モバイルの板の顔と段、詳しい条件のタブ）は`app/`が持ち（左の列の出し入れ・板の顔と段は`app/usePagePanels.ts: usePagePanels`へ出してある）、子コンポーネントへはpropsで渡す
 （子が独自に同じ状態を持たない）。**機能の間の受け渡しには、ある機能の変化が別の機能の振る舞いを変えるものがある**
 （生成を消す・作り直すと乗り換えの編集が終わる〔生成の入力を渡すため〕、候補の有無が条件のずれの判定に効く、編集中は
 地図で地点も区間も扱わない）。ルートの機能の中のもの（前の2つ）は`useRoutePlanner.ts`が持つ。どれも各機能の単体では見えないので、`app/page.test.tsx`と、場面ごとに分けた`app/page.<場面>.test.tsx`（どの場面をどのファイルが見るかは`app/page.test.tsx`の冒頭）が受け渡しとして確かめる（共通の組み立ては`testing/homePage.tsx`）。ある機能の値を別の機能のフックの入力へ渡す所（位置→生成の出発地・位置⇄保存したコースの出発地・走行条件→生成・選んだ候補→地図の見え方・つまみと倍率→地図の見え方）も、受け取ったフックがその値で振る舞いを変えるので受け渡しにあたる（フックの値を子の部品の受け口へそのまま渡す所は1行の委譲で、確かめない）。全件の一覧は
@@ -300,22 +300,22 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 
 | 永続化 | 判断基準 | 代表例 |
 |---|---|---|
-| `localStorage` | 利用者が自分で決めた設定で、次に開いたときも同じであってほしいもの | 負荷と回避の設定（つまみと倍率・道の行ごとの避け方）、生成条件の入力（周回か・距離の目標を決めるか・距離・候補数）、走行条件のうち巡航速度、レイヤー表示（`layerVisibility`・`lens`）、パネル開閉 |
+| `localStorage` | 利用者が自分で決めた設定で、次に開いたときも同じであってほしいもの | 負荷と回避の設定（つまみと倍率・道の行ごとの避け方）、生成条件の入力（周回か・距離の目標を決めるか・距離・候補数）、走行条件のうち巡航速度、レイヤー表示（`layerVisibility`・`lens`） |
 | なし | そのセッション限りの結果・場所の指定・行くたびに変わる走行条件・地図の見え方 | 生成結果（`routes`・`selectedRouteId`）、目的地・経由地のピン、出発時刻・走行方位、地図ビューポート、データ取得状態 |
 | 期限つきの`localStorage` | 走っている途中で読み込み直されても続けたいもの | 走行モードの間の選んだ候補（下記「走行モード」の一時保存） |
 
 ### 地図を押したときの意味
 
 地図を押したときの意味は、地図で効いているパネル（いつも1つ）が決める（`app/usePagePanels.ts: mapTapModeOf`）。
-押すことが別の操作になっているのは、「ルート設定」の「基本」タブ（選んでいる地点を置く・ピンを押すとその地点を選ぶ・つかんで動かす）と、
-編集中（乗り換える区間を選ぶ）だけで、ほか（「ルートの候補」・畳んでいる・ほかのタブ・走行中）はどれも同じに、押した物の小窓を開く
+押すことが別の操作になっているのは、「ルート設定」の条件（詳しい条件の板を開いていない間。選んでいる地点を置く・ピンを押すとその地点を選ぶ・つかんで動かす）と、
+編集中（乗り換える区間を選ぶ）だけで、ほか（「ルートの候補」・左の列を畳んでいる・詳しい条件の板・走行中）はどれも同じに、押した物の小窓を開く
 （決まりは[地図: 押したときと地図の小窓](map-popups.md)「地図を押したときと地図の小窓」）。今やっている作業と押した結果が一致し、役割を選ぶ操作が要らない。
 どの地物を開けるかは地図の側（`features/map/MapView/mapTapHits.ts: MapTapMode`）が意味ごとに持ち、開けない地物が上に重なっていても飛ばす。
 
-効いているパネルは、モバイルは地図の下の板が見せている顔（走行中に板を出していない間は無し）、デスクトップはパネル（サイドバー）を出していて畳んでおらず開いている区分で、
-2つとも開いていれば最後に触った区分（中を押す・中へ移る。結果が届いたら「ルートの候補」）。効いている区分は上の線と題を強調色にし、題の
-読み上げに「地図で操作中」と添える——2つ開いていても、地図を押した意味が見て分かる。パネルを畳んでいる間は区分が開いていても効かない
-（中身が見えないまま地図で地点が動かないように）。地点の選び方は[route-settings-and-results.md](route-settings-and-results.md)「地点の指定」。
+効いているパネルは、モバイルは地図の下の板が見せている顔（走行中に板を出していない間は無し）、デスクトップは左の列を出している間、
+最後に触った区分（中を押す・中へ移る。結果が届いたら「ルートの候補」。詳しい条件の板は「ルート設定」に数える）で、
+効いている区分は上の線と題を強調色にし、題の読み上げに「地図で操作中」と添える——2つ並んでいても、地図を押した意味が見て分かる。
+左の列を畳んでいる間はどれも効かない（中身が見えないまま地図で地点が動かないように）。地点の選び方は[route-settings-and-results.md](route-settings-and-results.md)「地点の指定」。
 
 前に効いていたのと別のパネルが効いたら（閉じてから別のパネルを開いたときも）、前のパネルで地図に出した一時の選択——選んだ区間と、
 地図の地点・道の小窓——を外す（`app/page.tsx`の`mapSelectionOwner`と`MapView`の`selectionOwner`）。押した意味がパネルで
@@ -536,7 +536,7 @@ Reactの外（デバッグの記録・走行の計測・走りの記録・走行
 
 ## page.tsxが橋渡しする主なデータフロー
 
-- つまみと倍率（保存値。つまみは「基本」タブ、倍率は「負荷」タブ（`RouteSettingsPanel`）が編集）→ ルート生成リクエスト（選んだまま載せる。ただし今の費用の軸の一覧に無い軸の倍率と無効は、端末に残っていても捨てる——管理で軸を消しても端末の値は消えず、backendは知らない軸を断る。`features/route/costPreference.ts: costPreferenceForAxes`。ほかの値が正しいかは要求を受けるbackendが判定する）。
+- つまみと倍率（保存値。どちらも「負荷」タブ（`RouteSettingsPanel`）が編集）→ ルート生成リクエスト（選んだまま載せる。ただし今の費用の軸の一覧に無い軸の倍率と無効は、端末に残っていても捨てる——管理で軸を消しても端末の値は消えず、backendは知らない軸を断る。`features/route/costPreference.ts: costPreferenceForAxes`。ほかの値が正しいかは要求を受けるbackendが判定する）。
   同じ値が地図の見え方（`useMapView`の`costPreference`。ルートを出している間はそのルートを生成したときの値）へも渡り、レンズの塗り・
   数えない軸（無効の軸。全体のつまみが無効なら全部の軸）を外したレンズの一覧・道の窓の負荷が同じ値で求まる。
 - 走行条件（走行方位・出発時刻・巡航速度）→ 地図の見え方（`useMapView`の入力）・生成リクエスト・
@@ -554,11 +554,11 @@ Reactの外（デバッグの記録・走行の計測・走りの記録・走行
 `--is-mobile`）、
 JSはその旗を読むだけで数値を写さない:
 
-- デスクトップ: サイドバー（`aside.app-sidebar`）にモバイルの板の顔と同じ2区分
-  「ルート設定 / ルート結果」を同じ順序で縦積み。各区分は独立した`Disclosure`折りたたみで、
-  開閉状態は`generateOpen`・`outcomeOpen`（localStorage）で永続化する。「ルート設定」「ルートの候補」の見出し行はどちらも
-  `trailing`に操作枠を持つ（前者は`GenerateRouteActions.tsx`の「ルート生成」の
-  ボタン、後者は`RouteOutcomeHeaderActions.tsx`。数字の説明の(i)の後に、選んでいる候補1本へのほかの操作［区間を入れ替える・GPX出力］を全消去の手前に並べ、編集の間は
+- デスクトップ: 左の列（`aside.app-sidebar`。幅は`globals.css`の`--app-sidebar-width`）にモバイルの板の顔と同じ2区分
+  「ルート設定 / ルートの候補」を同じ順序で縦積みし、区分ごとには畳まない（候補を作ったら、条件を見たまま候補を見比べられる）。列ごと畳む口は「ルート設定」の見出しの右に置く。地図は右の残りを全部使う。
+  「ルート設定」は上から条件と、その下の1行の左に「詳しい条件 ›」・右に候補数と「ルート生成」（[route-settings-and-results.md](route-settings-and-results.md)
+  「RouteForm.tsx・RouteDetailsForm.tsx」）。負荷・道路・保存済みは「詳しい条件 ›」で、左の列の右の地図の上に同じ幅の2枚目の板として開き、
+  板の見出しの「条件へ戻る」で閉じる。「ルートの候補」の見出しの右は操作枠を持つ（`RouteOutcomeHeaderActions.tsx`。数字の説明の(i)の後に、選んでいる候補1本へのほかの操作［区間を入れ替える・GPX出力］を全消去の手前に並べ、編集の間は
   候補1本への操作を出さない）。「ルートの候補」の中身は上から**候補の一覧（横に並ぶカード）・カードの下の行（スマホは「区間ごとの負荷 ›」と「走行開始」、
   デスクトップは「走行開始」）**で、デスクトップはその下に選んだ候補の詳細（道のりのグラフ・内訳）を続ける。スマホの詳細は、
   「区間ごとの負荷 ›」で開く詳細の画面に出す（下記）。候補は1枚ずつのカード（`components/ui/ChoiceCards/ChoiceCards.tsx`）で横に並べ、
@@ -569,18 +569,16 @@ JSはその旗を読むだけで数値を写さない:
   `features/route/ProfileChart/ProfileChart.tsx`）——一覧やグラフが縦の動きを取ると、指を置いた場所によって下へ送れなくなる。
   「ルートの候補」は候補が無い間、`features/route/RouteOutcome/RouteOutcome.tsx`が生成前・生成中を出し分ける。生成中の進み方は、候補が並んでいる間と編集の間も一番上に出す。
   「ルート生成」のボタンは、作っている間は形を回る輪（`components/ui/Spinner/Spinner.tsx`）に替え、生成条件の変更の印を出さない。
-  **押した「生成」が候補を出せなかった理由（`features/route/useRouteGeneration.ts`の`outcome`。候補0件の理由・入力の誤りか
+  **押した「生成」が候補を出せなかった理由（`features/route/useRouteGeneration.ts`の`outcome`。候補0件の理由か
   失敗）は、パネルの外の窓（`features/route/GenerationNotice/GenerationNotice.tsx`）で知らせる**——どれも利用者に条件か
-  地点を変えさせる文で、パネルの中に出すと「ルート設定」の本文を押し下げ、補足の文では見落とす。「ルート生成」は見出し行の
-  ボタンで本文を畳んだままでも押せ、モバイルの板は小の段では本文の頭しか見せないので、パネルのどこに出しても押した場所から
-  見えないことがある。窓は地図を覆うので、出すのはこの3つだけにし、候補が出たときは出さない（出たことは「ルートの候補」と地図の
+  地点を変えさせる文で、パネルの中に出すと「ルート設定」の本文を押し下げ、補足の文では見落とす。「ルート生成」は詳しい条件の板を開いていても押せ、モバイルの板は小の段では本文の頭しか見せないので、パネルのどこに出しても押した場所から
+  見えないことがある。窓は地図を覆うので、出すのはこの2つだけにし、候補が出たときは出さない（出たことは「ルートの候補」と地図の
   ルートで分かる）。空と失敗を混ぜないよう、候補0件の理由は警告の色、失敗は赤で分ける（上の「失敗・空・待ちの伝え方」）。
-  閉じると案内を消し、同じ案内をもう一度は出さない。**候補がある間に押した「生成」が通らなかったとき（検証エラー・
-  APIエラー・候補0件）は、前の候補とそれを作った条件を残したまま、窓の見出しで「再生成できませんでした」と言う**——候補だけが
+  閉じると案内を消し、同じ案内をもう一度は出さない。**候補がある間に押した「生成」が通らなかったとき（APIエラー・
+  候補0件）は、前の候補とそれを作った条件を残したまま、窓の見出しで「再生成できませんでした」と言う**——候補だけが
   並んだままだと作り直せたように見え、前の条件の候補で走り出しうる。候補を消すと見ていた候補も地図のルートも失い、前の候補へ
   戻る道が無くなる（混雑は待てば通り、0件は条件を戻せば前の候補に当たる）。理由の文と色は、失敗か候補0件かのまま出す。
-  押した「生成」・「作成」の結果が出たら（候補・候補0件・失敗・入力の誤り・乗り換えで作った経路のどれでも）、閉じていても
-  `outcomeOpen`を開く——候補が出たときも開くのは、地図に線は出ても一覧と中身は区分を開くまで見えないため。モバイルは候補が出たら
+  押した「生成」・「作成」の結果が出たら（候補・候補0件・失敗・乗り換えで作った経路のどれでも）、「ルートの候補」を効いている区分にする。モバイルは候補が出たら
   地図の下の板を候補の顔へ移す——候補の一覧と、候補すべてに効く全消去を候補の顔の見出しの1か所に置いたまま、生成した直後に
   届かせるため。候補0件・失敗は窓で知らせるので条件の顔のままにする。
   **ルートの編集は「ルートの候補」の中のモード**（`features/route/useSpliceSession.ts`。編集の元の候補・適用した乗り換え・
@@ -594,8 +592,8 @@ JSはその旗を読むだけで数値を写さない:
 - モバイル: 地図の下の板1枚（`app/RoutePanels.tsx: MobileRoutePanels`）。生成の前は条件（「ルート設定」）、候補が出たら候補
   （「ルートの候補」）の顔で出し、顔の間は見出しの行の「条件を変える」「候補へ戻る」で移る（「候補へ戻る」は候補がある間だけ出し、
   候補が無い間は条件の顔で出す。作り直しをやめたら条件の顔に残る）。地図に重ねる板を1つにして下のタブを持たないのは、地図の見える所を広く残し、どちらを見ているかを
-  板の中身で示すため。条件の顔は`RouteForm`（タブの中身を描く。タブ列と選択状態は板を囲む
-  `Tabs.Root`が持つ）を描画し、「基本」はスマホの並びで、「ルート生成」を本文の下に貼り付ける（[route-settings-and-results.md](route-settings-and-results.md)
+  板の中身で示すため。条件の顔は`RouteForm`をスマホの並びで描き、「詳しい条件 ›」で同じ板の中を詳しい条件のタブ（タブ列と選択状態は板を囲む
+  `Tabs.Root`が持つ）に替え、「ルート生成」を本文の下に貼り付ける（[route-settings-and-results.md](route-settings-and-results.md)
   「スマホの条件の顔」）。候補の顔の見出しの行は
   「条件を変える」と、カードの数字の説明の(i)・候補への
   ほかの操作（下記「ルート結果の中身」）を並べ、横に入らない間は操作の組ごと次の段の右へ下げる（ボタンは押せる大きさのまま）。候補の顔は

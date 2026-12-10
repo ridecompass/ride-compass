@@ -87,11 +87,10 @@ describe("スマホの板", () => {
     expect(originRow).toHaveAttribute("data-asked", "true");
     expect(boardLevel(settingsBoard())).toBe("small");
 
-    // ほかのタブは「詳しい条件」から開き、開いている間は地図で地点を扱わない。「基本」のタブは無く、見出しの戻る口で条件へ戻る。
+    // ほかのタブは「詳しい条件」から開き、開いている間は地図で地点を扱わない。見出しの戻る口で条件へ戻る。
     expect(originMark().draggable).toBe(true);
     await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
     expect(originMark().draggable).toBe(false);
-    expect(within(settingsBoard()).queryByRole("tab", { name: translate("route.settingsTabs.generate") })).toBeNull();
     await user.click(
       within(settingsBoard()).getByRole("button", { name: translate("route.settingsTabs.backToGenerate") }),
     );

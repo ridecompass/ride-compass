@@ -7,7 +7,6 @@ import { debugLog } from "@/lib/debugLog";
 import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { SECOND_MS } from "@/lib/duration";
-import { useRouteFormSubmit } from "@/features/route/RouteForm/useRouteFormSubmit";
 import { buildGenerateRequest, conditionsChanged, type GenerationInput } from "@/features/route/generationRequest";
 import { generateRoutes, type GenerationProgress } from "@/features/route/routeApi";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
@@ -43,7 +42,7 @@ export interface RouteGenerationInputs {
   hasRoutes: boolean;
   /** 生成の結果（backendの並び＝先頭が最も良い候補）。候補0件は、前の候補が無いときだけ呼ぶ。 */
   onGenerated: (routes: RouteCandidate[]) => void;
-  /** 押した「生成」の結果（候補・候補0件・失敗・入力の誤り）。どれも「ルートの候補」でしか中身が見えない。 */
+  /** 押した「生成」の結果（候補・候補0件・失敗）。どれも「ルートの候補」でしか中身が見えない。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
   /** 出発地が実際の位置でないまま「生成」を押した（生成せず、結果も知らせない）。 */
   onOriginMissing: () => void;
@@ -179,9 +178,10 @@ export function useRouteGeneration({
     setGeneration({ status: "idle", notice: null });
   }, []);
 
-  const routeFormSubmit = useRouteFormSubmit({ loop, destinationSet: destination !== null });
+  /** 今の条件で作れない理由（目的地へ向かうのに目的地が無い）。作れるならnull。「ルート生成」はこの間押せない。 */
+  const blocked: "noDestination" | null = !loop && destination === null ? "noDestination" : null;
 
-  /** 検証して生成する。入力の誤りも押した結果として知らせる。出発地が仮の地点のままなら、誤りの窓を出さずに出発地を求める
+  /** 生成する。出発地が仮の地点のままなら、窓を出さずに出発地を求める
    * （仮の地点から作ったルートは利用者のいる場所と関係が無く、直すのは窓ではなく出発地の行でする）。 */
   async function submit() {
     if (!originLocated) {
@@ -189,16 +189,13 @@ export function useRouteGeneration({
       onOriginMissing();
       return;
     }
-    if (routeFormSubmit.check()) await generate();
-    else onOutcome("failed");
+    await generate();
   }
 
-  /** 直近の案内（入力の誤りを含む）を消す（実行中なら何もしない）。 */
-  const { clear: clearFormError } = routeFormSubmit;
+  /** 直近の案内を消す（実行中なら何もしない）。 */
   const clearNotice = useCallback(() => {
-    clearFormError();
     setGeneration((current) => (current.status === "idle" ? GENERATION_IDLE : current));
-  }, [clearFormError]);
+  }, []);
 
   /** 生成の結果（作った条件・案内）を消す。 */
   const clear = useCallback(() => {
@@ -209,12 +206,7 @@ export function useRouteGeneration({
 
   const running = generation.status === "running";
   const queued = generation.status === "running" && generation.progress?.status === "queued";
-  // 入力の誤りは生成の前に止まるので、直前の生成の結果より先に出す。
-  const outcome: GenerationNotice | null = routeFormSubmit.error
-    ? { kind: "failed", message: routeFormSubmit.error }
-    : generation.status === "idle"
-      ? generation.notice
-      : null;
+  const outcome: GenerationNotice | null = generation.status === "idle" ? generation.notice : null;
 
   return {
     submit,
@@ -227,10 +219,10 @@ export function useRouteGeneration({
         : queued
           ? t("route.generation.queued")
           : t("route.generation.running", { seconds: String(Math.round((now - runningSince) / SECOND_MS)) }),
-    /** 押した「生成」の直近の案内（候補0件の理由・入力の誤りか失敗）。候補が出たとき・実行中・まだ押していないときはnull。 */
+    /** 押した「生成」の直近の案内（候補0件の理由か失敗）。候補が出たとき・実行中・まだ押していないときはnull。 */
     outcome,
     /** 今の条件で作れない理由（作れるならnull）。 */
-    blocked: routeFormSubmit.blocked,
+    blocked,
     /** 表示中の候補を作った条件から、条件を変えたか。 */
     conditionsDirty,
     destinationCorrected: generatedConditions?.destinationCorrected ?? false,

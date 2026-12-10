@@ -3,7 +3,7 @@
  *
  * 見ること: 地図の表示をまとめて戻す操作（「地図に表示する情報」の一覧の末尾と右上のメニュー）、地図を読み込み中の札が基礎地図の描けたときに外れること（全体図も）、
  * 層の取得状態の数え直しと再描画の失敗の案内、「地図に表示する情報」の「見た目」で地図を暗くすること（基礎地図の色を暗くし、描き直しても保ち、
- * 覚え、開き直すと本体の地図も全体図も基礎地図が描ける前から暗い）、区分の開閉の保存、左下の全体図（気象の層を出して寄せると、はじめは畳んだボタンが出て、開くと道路を消した下地に同じ気象の層を描き、
+ * 覚え、開き直すと本体の地図も全体図も基礎地図が描ける前から暗い）、PC の左の列の並びと「詳しい条件」の2枚目の板（閉じても中身を外さない）、左下の全体図（気象の層を出して寄せると、はじめは畳んだボタンが出て、開くと道路を消した下地に同じ気象の層を描き、
  * 引くと消え、開け閉めを覚える）。
  *
  * ここで見ないもの: スマホの地図の下の板は`app/page.mobile.test.tsx`が、右上の方位磁針と拡大・縮小は
@@ -18,15 +18,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HOUR_MS } from "@/lib/duration";
 import { onBackend } from "@/testing/backendServer";
 import {
+  FIRST,
+  LOOP_CONDITIONS,
   ROAD_CLASS_COLOR,
+  backToConditions,
+  candidateCards,
+  generate,
+  openDetails,
   renderHome,
-  section,
   serveHome,
   showRoadSurface,
   signedInAndConsented,
 } from "@/testing/homePage";
 import { themedPaint } from "@/features/map/basemapTheme";
 import { ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
+import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { LAYER_DATA_STATUS_LABELS } from "@/features/map/layers/mapLayers";
 import { LOADING_STATUS_DELAY_MS } from "@/features/map/useShownDataStatus";
 import { LIBERTY_POI_LAYERS } from "@/testing/libertyPoiLayers";
@@ -36,8 +42,10 @@ import Home from "./page";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
+let jobs: ReturnType<typeof serveHome>;
+
 beforeEach(() => {
-  serveHome();
+  jobs = serveHome();
 });
 
 /** 全体図を出す範囲（寄せた本体の地図）と、そこへ吹く風の予報を配る。 */
@@ -217,18 +225,51 @@ describe("画面の枠", () => {
     expect(inset.layerPaint("background")?.["background-color"]).toBe(dark);
   });
 
-  it("区分の開閉は、次に開いたときも同じになる。「ルート設定」を畳んでもタブと生成の行は残る", async () => {
-    const { user, unmount } = renderHome();
-    await user.click(section("settings"));
-    expect(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") })).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }),
-    ).toBeInTheDocument();
-    unmount();
+  it("PC の左の列は上から条件・「ルート生成」・候補・選んだ候補の「走行開始」と区間ごとの負荷の順に並び、負荷・道路・保存済みは「詳しい条件 ›」で地図の上の2枚目の板に開き、「条件へ戻る」で閉じ、閉じても書きかけの中身は残る", async () => {
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    const { user } = renderHome();
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
 
-    renderHome();
-    expect(section("settings")).toHaveAttribute("aria-expanded", "false");
-    expect(section("outcome")).toHaveAttribute("aria-expanded", "true");
+    const column = within(screen.getByRole("complementary"));
+    const topToBottom = [
+      column.getByRole("slider", { name: translate("route.routeForm.loopLength") }),
+      column.getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }),
+      column.getByRole("list", { name: translate("route.outcome.list") }),
+      column.getByRole("button", { name: translate("route.candidate.ride") }),
+      column.getByRole("tablist", { name: translate("route.profile.tabs") }),
+    ];
+    topToBottom.slice(1).forEach((below, i) => {
+      expect(topToBottom[i].compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    const detailsBoard = () => screen.queryByRole("region", { name: translate("route.routeForm.details") });
+    expect(detailsBoard()).toBeNull();
+    for (const tab of [
+      translate("route.settingsTabs.weights"),
+      MAP_OVERLAY_GROUP_LABELS.road,
+      translate("route.settingsTabs.saved"),
+    ]) {
+      await openDetails(user, tab);
+      expect(within(detailsBoard()!).getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+      expect(column.queryByRole("tab", { name: tab })).toBeNull();
+    }
+    // 板の中身は閉じても外さないので、書きかけの保存の名前はタブを替えても、条件へ戻っても残る。
+    const nameDraft = async () => {
+      await user.click(screen.getByRole("button", { name: translate("route.savedConditions.save") }));
+      const dialog = screen.getByRole("dialog", { name: translate("route.savedConditions.save") });
+      return within(dialog).getByRole("textbox", { name: translate("route.savedConditions.name") });
+    };
+    const name = await nameDraft();
+    await user.clear(name);
+    await user.type(name, "書きかけの名前");
+    await user.keyboard("{Escape}");
+    await openDetails(user, translate("route.settingsTabs.weights"));
+    await backToConditions(user);
+    expect(detailsBoard()).toBeNull();
+
+    await openDetails(user, translate("route.settingsTabs.saved"));
+    expect(await nameDraft()).toHaveValue("書きかけの名前");
   });
 
   it("気象の層を出して寄せると、左下に道路を消した全体図が出て同じ気象の層を描き、引くと消える。全体図の読み込み中の札は、描けたときか描ける前の失敗で外れる。はじめは丸いボタンに畳んでいて、開くと出て、開け閉めを次に開いたときも覚えている", async () => {

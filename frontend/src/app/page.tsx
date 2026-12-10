@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice";
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
-import RouteSettingsForm from "@/features/route/RouteForm/RouteSettingsForm";
-import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
+import RouteForm from "@/features/route/RouteForm/RouteForm";
+import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedConditions } from "@/features/route/useSavedConditions";
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
@@ -166,16 +166,16 @@ function HomeMap({ open }: { open: boolean }) {
     isMobile,
     navigating,
     route,
-    routeCount: conditions,
+    conditions,
     profileLayers,
     mapTheme: mapView.look.mapTheme,
     settingsTab,
     onSettingsTabChange: setSettingsTab,
-    settingsBody: (
-      <RouteSettingsForm
+    conditionsBody: (
+      <RouteForm
         conditions={conditions}
-        savedConditions={savedConditions}
-        roadTabMap={mapView.roadTabMap}
+        generation={route.generation}
+        onOpenDetails={() => setSettingsTab("weights")}
         origin={location}
         originManual={originManual}
         originLocated={originLocated}
@@ -189,14 +189,15 @@ function HomeMap({ open }: { open: boolean }) {
         onPlace={placeAt}
         savedPlaces={savedPlaces}
         placing={tapMode === "points"}
-        mobile={
-          isMobile
-            ? {
-                createRoute: (option) => <CreateRouteButton generation={route.generation} option={option} />,
-                onOpenDetails: () => setSettingsTab("weights"),
-              }
-            : undefined
-        }
+      />
+    ),
+    detailsBody: (
+      <RouteDetailsForm
+        conditions={conditions}
+        savedConditions={savedConditions}
+        roadTabMap={mapView.roadTabMap}
+        originManual={originManual}
+        originLocated={originLocated}
       />
     ),
     // 「走行開始」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は

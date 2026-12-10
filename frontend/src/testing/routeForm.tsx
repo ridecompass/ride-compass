@@ -1,25 +1,23 @@
-// 「ルート設定」区分の各タブの中身（`features/route/RouteForm/RouteForm.tsx`）を描いて操る足場。生成の条件とほかの props の既定を置き、
-// 選んでいる地点と地点の検索の欄の中身を持つ親の代わりと`Tabs`で包んで描き、上げた操作を受け取る関数と、タブ・地図の真ん中を
-// 変えて描き直す関数を返す。タブの中身を描くには`Tabs`の中に置く必要があるので、囲む側の代わりに`Tabs`で包む。
+// 「ルート設定」の条件（`features/route/RouteForm/RouteForm.tsx`）を描いて操る足場。生成の条件とほかの props の既定を置き、
+// 選んでいる地点と地点の検索の欄の中身を持つ親の代わりで包んで描き、上げた操作を受け取る関数と、地図の真ん中を変えて描き直す関数を返す。
 // 保存した地点を渡さなければ本物の置き場（この端末の保存）を通すので、保存した地点・検索の履歴を見るテストは`beforeEach`で
 // `window.localStorage.clear()`を呼ぶ。
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { vi } from "vitest";
+import { onTestFinished, vi } from "vitest";
 
-import { Tabs } from "@/components/ui/Tabs/Tabs";
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
-import RouteForm, { type SettingsTab } from "@/features/route/RouteForm/RouteForm";
+import RouteForm from "@/features/route/RouteForm/RouteForm";
 import { translate } from "@/i18n/config";
 import type { Coordinates, PointTarget } from "@/types/route";
 
 type Props = ComponentProps<typeof RouteForm>;
 /** 部品へ渡す値。生成の条件の欄（`conditions`）とほかの props を並べて渡し、`renderForm` が分ける。 */
 type Options = Partial<Props["conditions"]> &
-  Partial<Omit<Props, "conditions" | "mobile">> & {
-    /** スマホの板の条件の顔として描くか（下の「ルート生成」は描かない）。 */
+  Partial<Omit<Props, "conditions">> & {
+    /** スマホの板の条件の顔として描くか（板の下の「ルート生成」は描かない）。 */
     isMobile?: boolean;
   };
 
@@ -34,6 +32,7 @@ const BASE = {
   loop: false,
   distanceInput: "30",
   distanceTargeted: true,
+  maxRoutesInput: "8",
   waypoints: [],
   destination: null,
   origin: ORIGIN,
@@ -42,14 +41,17 @@ const BASE = {
   originAtHere: true,
   selectedPoint: { role: "origin" },
   here: ORIGIN,
-  isMobile: false,
   placing: true,
   foundAt: () => null,
   originFound: null,
-  weightsPanel: null,
-  exclusionsPanel: null,
-  saveConditionsButton: null,
-  savedConditionsPanel: null,
+  generation: {
+    blocked: null,
+    conditionsDirty: false,
+    running: false,
+    progressLabel: undefined,
+    submit: () => Promise.resolve(),
+    cancel: () => {},
+  },
 } satisfies Options;
 
 /** 置いた経由地（地点は並べるだけ）。 */
@@ -88,10 +90,11 @@ function Selecting({
   );
 }
 
-export function renderForm(options: Options = {}, tab: SettingsTab = "generate", mapCenter: Coordinates = ORIGIN) {
+export function renderForm({ isMobile = false, ...options }: Options = {}, mapCenter: Coordinates = ORIGIN) {
   const handlers = {
     setDistanceInput: vi.fn(),
     setDistanceTargeted: vi.fn(),
+    setMaxRoutesInput: vi.fn(),
     switchShape: vi.fn(),
     removeWaypoint: vi.fn(),
     reorderPoints: vi.fn(),
@@ -99,8 +102,15 @@ export function renderForm(options: Options = {}, tab: SettingsTab = "generate",
     onOriginReset: vi.fn(),
     selectPoint: vi.fn(),
     onPlace: vi.fn(),
+    onOpenDetails: vi.fn(),
   };
-  const element = (nextTab: SettingsTab, center: Coordinates) => {
+  if (isMobile) {
+    document.documentElement.style.setProperty("--is-mobile", "1");
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty("--is-mobile");
+    });
+  }
+  const element = (center: Coordinates) => {
     const {
       origin,
       originManual,
@@ -109,13 +119,10 @@ export function renderForm(options: Options = {}, tab: SettingsTab = "generate",
       onOriginReset,
       originFound,
       onPlace,
-      weightsPanel,
-      exclusionsPanel,
-      saveConditionsButton,
-      savedConditionsPanel,
+      onOpenDetails,
+      generation,
       savedPlaces,
       here,
-      isMobile,
       placing,
       selectedPoint,
       selectPoint,
@@ -128,43 +135,32 @@ export function renderForm(options: Options = {}, tab: SettingsTab = "generate",
     return (
       <Selecting initial={selectedPoint} onSelect={selectPoint} mapCenter={center}>
         {(selected, select, lookup, storedPlaces) => (
-          <Tabs value={nextTab}>
-            <RouteForm
-              conditions={{ ...conditions, selectedPoint: selected, selectPoint: select }}
-              origin={origin}
-              originManual={originManual}
-              originLocated={originLocated}
-              originAtHere={originAtHere}
-              originAsks={0}
-              originRowRef={{ current: null }}
-              onOriginReset={onOriginReset}
-              originFound={originFound}
-              here={here}
-              lookup={lookup}
-              onPlace={onPlace}
-              savedPlaces={savedPlaces ?? storedPlaces}
-              placing={placing}
-              mobile={isMobile ? { createRoute: () => null, onOpenDetails: () => {} } : undefined}
-              weightsPanel={weightsPanel}
-              exclusionsPanel={exclusionsPanel}
-              saveConditionsButton={saveConditionsButton}
-              savedConditionsPanel={savedConditionsPanel}
-            />
-          </Tabs>
+          <RouteForm
+            conditions={{ ...conditions, selectedPoint: selected, selectPoint: select }}
+            generation={generation}
+            onOpenDetails={onOpenDetails}
+            origin={origin}
+            originManual={originManual}
+            originLocated={originLocated}
+            originAtHere={originAtHere}
+            originAsks={0}
+            originRowRef={{ current: null }}
+            onOriginReset={onOriginReset}
+            originFound={originFound}
+            here={here}
+            lookup={lookup}
+            onPlace={onPlace}
+            savedPlaces={savedPlaces ?? storedPlaces}
+            placing={placing}
+          />
         )}
       </Selecting>
     );
   };
-  let shown = { tab, center: mapCenter };
-  const view = render(element(tab, mapCenter));
-  const show = (next: Partial<typeof shown>) => {
-    shown = { ...shown, ...next };
-    view.rerender(element(shown.tab, shown.center));
-  };
+  const view = render(element(mapCenter));
   return {
     ...handlers,
-    showTab: (nextTab: SettingsTab) => show({ tab: nextTab }),
-    moveMap: (center: Coordinates) => show({ center }),
+    moveMap: (center: Coordinates) => view.rerender(element(center)),
   };
 }
 

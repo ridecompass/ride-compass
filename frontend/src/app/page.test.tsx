@@ -33,8 +33,10 @@ import {
   LOOP_CONDITIONS,
   candidateCards,
   clickMap,
+  backToConditions,
   clearAll,
   generate,
+  openDetails,
   renderHome,
   serveHome,
   serveRoadsAt,
@@ -67,7 +69,7 @@ describe("ルートを作る", () => {
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     expect(dirtyGenerate()).toBeNull();
 
-    act(() => screen.getByRole("slider", { name: translate("route.routeForm.distance") }).focus());
+    act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());
     await user.keyboard("{ArrowRight}");
     expect(dirtyGenerate()).toBeInTheDocument();
     await clearAll(user);
@@ -137,7 +139,7 @@ describe("ルートを作る", () => {
     // 保存も呼び出しも「保存済み」タブで行う（隠れたタブの中身も描いてあるので、ほかのタブにも保存のボタンがあれば、ボタンが2つに
     // 当たって落ちる）。
     const saveAs = async (name: string) => {
-      await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.saved") }));
+      await openDetails(user, translate("route.settingsTabs.saved"));
       const saveButton = screen.getByRole("button", { name: translate("route.savedConditions.save") });
       await user.click(saveButton);
       const dialog = screen.getByRole("dialog", { name: translate("route.savedConditions.save") });
@@ -151,7 +153,7 @@ describe("ルートを作る", () => {
       );
     };
     const recall = async (name: string) => {
-      await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.saved") }));
+      await openDetails(user, translate("route.settingsTabs.saved"));
       await user.click(screen.getByRole("button", { name: translate("route.savedConditions.recall", { name }) }));
       await user.click(
         within(
@@ -165,7 +167,7 @@ describe("ルートを作る", () => {
 
     clickMap(PLACED);
     await saveAs("置いた所");
-    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.generate") }));
+    await backToConditions(user);
     await user.click(screen.getByRole("button", { name: translate("route.pointList.resetOrigin") }));
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -176,7 +178,7 @@ describe("ルートを作る", () => {
   it("「負荷」タブで選んだ総合の割合と無効にした軸が、生成の要求に載る", async () => {
     serveCostAxisCatalog();
     const { user } = renderHome();
-    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
+    await openDetails(user, translate("route.settingsTabs.weights"));
     await user.click(
       within(
         await screen.findByRole("radiogroup", {
@@ -222,7 +224,7 @@ describe("ルートを作る", () => {
       }),
     );
     const { user } = renderHome();
-    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
+    await openDetails(user, translate("route.settingsTabs.weights"));
     const profiles = () =>
       within(screen.getAllByRole("radiogroup", { name: translate("route.profilePicker.label") })[0]);
     const pressed = () => profiles().getByRole("radio", { checked: true }).textContent;
@@ -261,7 +263,7 @@ describe("ルートを作る", () => {
       JSON.stringify({ strength: 1, multipliers: { ascent: 2, removed: 2 }, disabled_axes: ["gone", "vibration"] }),
     );
     const { user } = renderHome();
-    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
+    await openDetails(user, translate("route.settingsTabs.weights"));
     await screen.findByRole("radiogroup", { name: translate("route.settings.axisScale", { axis: "振動" }) });
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -277,13 +279,13 @@ describe("ルートを作る", () => {
     serveCostAxisCatalog({ ...catalog, total_lens: { ...catalog.total_lens, label: "全部" } });
     const { user } = renderHome();
 
+    await openDetails(user, translate("route.settingsTabs.weights"));
     await waitFor(() =>
       expect(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") })).toHaveAttribute(
         "data-usage",
         expect.stringContaining("[甲・乙]"),
       ),
     );
-    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     await user.click(
       screen.getByRole("button", {
         name: translate("common.info.show", {
@@ -307,7 +309,7 @@ describe("ルートを作る", () => {
 
   it("「負荷」タブで無効にした軸は、「負荷の色分け」の一覧に出ない", async () => {
     const { user } = renderHome();
-    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
+    await openDetails(user, translate("route.settingsTabs.weights"));
     await user.click(
       within(
         await screen.findByRole("radiogroup", { name: translate("route.settings.axisScale", { axis: "振動" }) }),
@@ -342,13 +344,13 @@ describe("ルートを作る", () => {
       mapOnScreen().visibleLayerIds().includes(sceneLayerId(ROAD_LINE_SOURCE_ID, ROAD_AVOIDANCE_ROLE));
     const onMap = () => screen.getByRole("checkbox", { name: translate("route.hardFilter.map") });
 
-    await user.click(screen.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road }));
+    await openDetails(user, MAP_OVERLAY_GROUP_LABELS.road);
     await waitFor(() => expect(painted()).toBe(true));
     await user.click(onMap());
     expect(painted()).toBe(false);
     await user.click(onMap());
     expect(painted()).toBe(true);
-    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.generate") }));
+    await backToConditions(user);
     expect(painted()).toBe(false);
   });
 });
