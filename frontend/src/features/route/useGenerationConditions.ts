@@ -9,7 +9,11 @@ import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 import { STANDARD_ROAD_AVOIDANCE } from "@/lib/roadAvoidance";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { costPreferenceForAxes } from "@/features/route/costPreference";
-import { targetsDistance, type GenerationConditionsSnapshot } from "@/features/route/savedConditions";
+import {
+  targetsDistance,
+  type CourseConditions,
+  type GenerationConditionsSnapshot,
+} from "@/features/route/savedConditions";
 import type {
   Coordinates,
   CostPreference,
@@ -54,7 +58,7 @@ interface GenerationConditionsInputs {
 
 /**
  * 生成の条件（「ルート設定」の入力）: 周回か・距離の目標を決めるか・距離・候補数・地点（出発地以外）・つまみと倍率・避け方と、地図のタップで
- * 置く地点の選びと、保存した条件での入れ替え。
+ * 置く地点の選びと、保存したコース・前の候補の条件での入れ替え。
  */
 export function useGenerationConditions({ onOriginPlace }: GenerationConditionsInputs) {
   const t = useTranslations();
@@ -221,7 +225,7 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
     STANDARD_ROAD_AVOIDANCE,
   );
 
-  // いまの条件を、保存・呼び出しと同じ形1つで返す（保存・生成の入力・保存の説明はこれを読む）。
+  // いまの条件を1つの形で返す（保存・生成の入力・保存の説明はこれを読む）。
   const snapshot: GenerationConditionsSnapshot = useMemo(
     () => ({
       loop,
@@ -245,11 +249,11 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
     ],
   );
 
-  // 保存した条件で入れ替える（出発地は位置の持ち主が受け取るので、呼び出し側が渡す）。地点を入れ替えたので、選んでいる地点は
-  // 出発地に戻す。
-  const restore = useCallback(
-    (saved: GenerationConditionsSnapshot) => {
-      applyEachField<GenerationConditionsSnapshot>(
+  // コースを入れ替える（保存したコースの呼び出し。出発地は位置の持ち主が受け取るので、呼び出し側が渡す）。負荷と道路は変えない。
+  // 地点を入れ替えたので、選んでいる地点は出発地に戻す。
+  const restoreCourse = useCallback(
+    (course: CourseConditions) => {
+      applyEachField<CourseConditions>(
         {
           loop: setLoop,
           distanceTargeted: setDistanceTargeted,
@@ -257,19 +261,30 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
           maxRoutes: setMaxRoutesInput,
           waypoints: setWaypoints,
           destination: setDestination,
-          costPreference: setCostPreference,
-          roadAvoidance: setRoadAvoidance,
         },
-        saved,
+        course,
       );
       setChosenPoint(null);
     },
-    [setLoop, setDistanceTargeted, setDistanceInput, setMaxRoutesInput, setCostPreference, setRoadAvoidance],
+    [setLoop, setDistanceTargeted, setDistanceInput, setMaxRoutesInput],
+  );
+
+  // 条件の全部を入れ替える（前の候補を作った条件へ戻す）。
+  const restore = useCallback(
+    (saved: GenerationConditionsSnapshot) => {
+      restoreCourse(saved);
+      applyEachField<Omit<GenerationConditionsSnapshot, keyof CourseConditions>>(
+        { costPreference: setCostPreference, roadAvoidance: setRoadAvoidance },
+        saved,
+      );
+    },
+    [restoreCourse, setCostPreference, setRoadAvoidance],
   );
 
   return {
     snapshot,
     restore,
+    restoreCourse,
     loop,
     setLoop,
     switchShape,

@@ -1,47 +1,37 @@
 /**
- * `SavedConditionsPanel.tsx`——「保存済み」タブの「現在の設定を保存」と、「設定」の保存した設定の一覧。
- * - 「現在の設定を保存」——押すと窓で保存する条件・負荷・道路と出発地の扱いを並べ、
+ * `SavedConditionsPanel.tsx`——「保存済み」タブの先頭の「現在のコースを保存」の行と、保存したコースの一覧。
+ * - 「現在のコースを保存」——押すと窓で保存するコースと出発地の扱いを並べ、
  *   名前の欄に仮の名前を入れて出し、そのまま・書き換えて保存でき、保存すると窓を閉じる。出発地は固定するかを選べ、選ぶまでは
  *   地図で置いたかで決まる。同じ名前があれば上書きと分かるように出す。
- * - 保存した設定の一覧——名前だけで並べる。
- *   「適用」は窓で中身を見せて「適用」を押したときだけ呼び出し、「削除」は確認の窓で「削除」を押したときだけ消す。
+ * - 保存したコースの一覧——名前だけで並べ、無ければ無いと出して保存の仕方を(i)に置く。
+ *   名前を押すと窓で中身を見せて「適用」を押したときだけ呼び出し、「削除」は確認の窓で「削除」を押したときだけ消す。
  *
  * ここで見ないもの:
- * - 説明の文の作り方（負荷・道路の名前） → `savedConditions.test.ts`
- * - 保存・呼び出し・削除で条件と一覧がどう変わるか → `useSavedConditions.test.ts`
- * - (i)の奥の文（書いた文をそのまま出す）
- * - 無ければ無いと出して保存の仕方を(i)に置くこと（一覧の部品 `SavedList/SavedList.tsx` が持つ） → `SavedPlacesPanel/SavedPlacesPanel.test.tsx`
- *
- * 差し替えたもの: 画面の設定の応答（網の層）。
+ * - コースの説明の文の作り方 → `savedConditions.test.ts`
+ * - 保存・呼び出し・削除で条件と一覧がどう変わるか（負荷と道路を変えないこと） → `useSavedConditions.test.ts`
+ * - (i)の奥の文と、行の要約の文（書いた文をそのまま出す）
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
-  describeConditions,
+  describeCourse,
   originDescription,
-  type GenerationConditionsSnapshot,
+  type CourseConditions,
   type SavedCondition,
 } from "@/features/route/savedConditions";
-import { costAxisCatalogFromResponse } from "@/hooks/useCostAxisCatalog";
 import { translate } from "@/i18n/config";
-import { EMPTY_CLIENT_CONFIG } from "@/lib/clientConfig";
-import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
-import { TWO_COST_AXES } from "@/testing/costAxes";
 
 import SavedConditionsPanel, { SaveConditionsButton } from "./SavedConditionsPanel";
-import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 
-const CURRENT: GenerationConditionsSnapshot = {
+const CURRENT: CourseConditions = {
   loop: true,
   distanceTargeted: true,
   distance: "40",
   maxRoutes: "8",
   waypoints: [],
   destination: null,
-  costPreference: STANDARD_COST_PREFERENCE,
-  roadAvoidance: {},
 };
 const LOOP: SavedCondition = { ...CURRENT, name: "朝の荒川", origin: null };
 const POINT = { latitude: 35.1, longitude: 139.1 };
@@ -53,7 +43,6 @@ const TRIP: SavedCondition = {
   origin: POINT,
   waypoints: [POINT, POINT],
   destination: POINT,
-  costPreference: { ...STANDARD_COST_PREFERENCE, multipliers: { vibration: 2 } },
 };
 
 const SAVE = translate("route.savedConditions.save");
@@ -62,12 +51,8 @@ const SUBMIT = { name: translate("route.savedConditions.submit", { overwriting: 
 const FIX = { name: translate("route.savedConditions.originFix") };
 const CURRENT_ORIGIN = { name: originDescription(false) };
 const CANCEL = { name: translate("common.cancel") };
-const recallButton = (name: string) => ({ name: translate("route.savedList.recall", { name }) });
+const recallButton = (name: string) => ({ name: translate("route.savedConditions.recall", { name }) });
 const recallDialog = (name: string) => ({ name: translate("route.savedConditions.recallTitle", { name }) });
-
-/** 窓に並べる説明（条件・倍率。道路の名前は画面の設定に依り、ここでは見ない）。 */
-const descriptionOf = (conditions: GenerationConditionsSnapshot) =>
-  describeConditions(conditions, EMPTY_CLIENT_CONFIG, costAxisCatalogFromResponse(TWO_COST_AXES));
 
 function renderSaveButton(
   saved: SavedCondition[] = [],
@@ -93,26 +78,19 @@ function renderPanel(saved: SavedCondition[] = []) {
   return handlers;
 }
 
-/** 「現在の設定を保存」の窓を開いて、窓を返す。 */
+/** 「現在のコースを保存」の窓を開いて、窓を返す。 */
 async function openSaveDialog() {
   await userEvent.click(screen.getByRole("button", { name: SAVE }));
   return screen.getByRole("dialog", { name: SAVE });
 }
 
-beforeEach(() => {
-  serveClientConfig();
-  serveCostAxisCatalog();
-});
-
 describe("保存", () => {
-  it("押すまで中身を出さず、押すと窓で、いまの設定の条件と倍率を並べる", async () => {
+  it("押すと窓で、現在のコースを並べる", async () => {
     renderSaveButton();
-    expect(screen.queryByText(descriptionOf(CURRENT).route)).not.toBeInTheDocument();
 
     const dialog = await openSaveDialog();
 
-    expect(within(dialog).getByText(descriptionOf(CURRENT).route)).toBeInTheDocument();
-    expect(await within(dialog).findByText(descriptionOf(CURRENT).costPreference)).toBeInTheDocument();
+    expect(within(dialog).getByText(describeCourse(CURRENT))).toBeInTheDocument();
   });
 
   it("仮の名前が入った欄をそのまま保存でき、書き換えればその名前で保存し、保存すると窓を閉じる", async () => {
@@ -134,7 +112,7 @@ describe("保存", () => {
     expect(within(dialog).getByRole("textbox", NAME)).toHaveValue("周回 40km");
   });
 
-  it("同じ名前の設定があれば、保存のボタンが上書き保存になる", async () => {
+  it("同じ名前のコースがあれば、保存のボタンが上書き保存になる", async () => {
     renderSaveButton([LOOP]);
     const dialog = await openSaveDialog();
     const nameField = within(dialog).getByRole("textbox", NAME);
@@ -174,20 +152,26 @@ describe("保存", () => {
   });
 });
 
-describe("保存した設定", () => {
-  it("行は名前と操作だけを出し、条件・出発地・倍率・除外は呼び出しの窓で読める", async () => {
-    renderPanel([LOOP, TRIP]);
+describe("保存したコース", () => {
+  it("行は名前と操作だけを出し、コースと出発地は名前を押した窓で読める。無ければ無いと出して保存の仕方を(i)に置く", async () => {
+    const { rerender } = render(<SavedConditionsPanel saved={[LOOP, TRIP]} onRecall={() => {}} onRemove={() => {}} />);
 
     const trip = screen.getAllByRole("listitem")[1];
-    expect(trip.textContent).toBe(
-      `週末${translate("route.savedList.recallLabel")}${translate("route.savedList.removeLabel")}`,
-    );
+    expect(trip.textContent).toBe(`週末${translate("route.savedList.removeLabel")}`);
 
     await userEvent.click(screen.getByRole("button", recallButton("週末")));
 
     const dialog = screen.getByRole("dialog", recallDialog("週末"));
-    expect(within(dialog).getByText(descriptionOf(TRIP).route)).toBeInTheDocument();
-    expect(await within(dialog).findByText(descriptionOf(TRIP).costPreference)).toBeInTheDocument();
+    expect(within(dialog).getByText(describeCourse(TRIP))).toBeInTheDocument();
+    expect(within(dialog).getByText(originDescription(true))).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+
+    rerender(<SavedConditionsPanel saved={[]} onRecall={() => {}} onRemove={() => {}} />);
+    expect(screen.queryByRole("list")).toBeNull();
+    const noun = translate("route.savedConditions.noun");
+    expect(
+      screen.getByRole("button", { name: new RegExp(`^${translate("route.savedList.howToSave", { noun })}`) }),
+    ).toBeInTheDocument();
   });
 
   it("窓の「適用」を押したときだけ呼び出し、反映したことを出す", async () => {

@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import type { PlaceCandidate } from "@/types/route";
 
 /** 地点の名前と、あれば次の行に辺り（同じ名前のチェーンの店を見分ける。名前より控えめにする）。長い名前は折り返す。 */
-export function PlaceName({ place, className }: { place: PlaceCandidate; className?: string }) {
+function PlaceName({ place, className }: { place: PlaceCandidate; className?: string }) {
   return (
     <span className={cn("flex min-w-0 flex-auto flex-col", className)}>
       <span className="break-words">{place.name}</span>

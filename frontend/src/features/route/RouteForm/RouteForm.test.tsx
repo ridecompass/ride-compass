@@ -1,11 +1,9 @@
 /**
  * `RouteForm/RouteForm.tsx`——「ルート設定」区分の各タブの中身。「基本」タブ（ルートの形・距離の目標・地点の一覧）を
- * 描き、「要因」「道路」タブと「保存済み」タブの「設定」には受け取った中身を置き、「保存済み」タブの「地点」には保存した地点を並べる。
+ * 描き、「要因」「道路」「保存済み」タブには受け取った中身を置く。
  *
- * ここで見ないもの: タブの列と選んだタブ、どのタブの中身が見えるか（スタイルで隠す）、呼び出した地点を選んで「基本」タブへ移ること
- * → `app/page.tsx`。
+ * ここで見ないもの: タブの列と選んだタブ、どのタブの中身が見えるか（スタイルで隠す） → `app/page.tsx`。
  * 書いた定数や受け取った値をそのまま渡すもの（今の値と km の表記・候補の距離の幅、(i)の奥の文）。
- * 呼び出した地点をどの役割で上げるか・周回の間に目的地にできないこと → `SavedPlacesPanel/SavedPlacesPanel.test.tsx`。
  * 周回か目的地かの2択と地点の一覧 → `RouteForm/RouteForm.points.test.tsx`。地点を探す小窓 → `PlaceSearch/PointSearch.test.tsx`。
  * ルーラーのドラッグ・横スクロール・押せない間の止め方 → `components/ui/Ruler/Ruler.test.tsx`。
  *
@@ -20,9 +18,7 @@ import { translate } from "@/i18n/config";
 import { CLIENT_TUNING_IDS } from "@/lib/clientConfig";
 import { onBackend, serveClientConfig } from "@/testing/backendServer";
 import { clientConfigResponse } from "@/testing/clientConfig";
-import { button, renderForm, waypointsOf } from "@/testing/routeForm";
-import { FACILITY_CANDIDATE as FACILITY } from "@/testing/routeFixtures";
-import routeGenerateConfig from "@/types/generated/route-generate-config.json";
+import { button, renderForm } from "@/testing/routeForm";
 
 // 地点の一覧は置いた地点の辺りを引く。辺りを見ないテストには、辺り無しと答える（見るテストは後から応答を渡す）。
 beforeEach(() => {
@@ -90,25 +86,6 @@ describe("RouteForm 距離の目標", () => {
     await userEvent.keyboard("{ArrowRight}");
 
     expect(setDistanceInput).toHaveBeenCalledExactlyOnceWith("35");
-  });
-});
-
-describe("RouteForm 保存した地点を呼び出す", () => {
-  /** 「保存済み」タブの「地点」で、保存した地点の「適用」のメニューを開いて返す。 */
-  async function openRecallMenu() {
-    await userEvent.click(
-      screen.getByRole("button", { name: translate("route.savedList.recall", { name: FACILITY.name }) }),
-    );
-    return screen.getByRole("dialog", { name: translate("route.savedPlaces.placeMenu", { name: FACILITY.name }) });
-  }
-  const savedPlaces = { places: [FACILITY], save: () => {}, remove: () => {} };
-
-  it("経由地を上限まで置いたあとは「経由地に追加」を押せない", async () => {
-    renderForm({ savedPlaces, waypoints: waypointsOf(routeGenerateConfig.max_waypoints) }, "saved");
-
-    expect(
-      within(await openRecallMenu()).getByRole("button", { name: translate("route.points.placing.waypoint.label") }),
-    ).toBeDisabled();
   });
 });
 

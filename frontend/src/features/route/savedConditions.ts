@@ -1,12 +1,8 @@
-import { avoidanceLevelOf, isPainted } from "@/lib/roadAvoidance";
-import { costPreferenceDescription } from "@/features/route/costPreference";
-import type { CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
-import type { ClientConfig } from "@/lib/clientConfig";
 import type { Coordinates, CostPreference, RoadAvoidanceOverride } from "@/types/route";
 import { withEntryFirst } from "@/lib/storedList";
 import { translate } from "@/i18n/config";
 
-/** 生成の条件（「ルート設定」の入力）。いまの条件・保存・呼び出しが同じこの形を使う。出発地は位置の持ち主が持つので含まず、
+/** 生成の条件（「ルート設定」の入力）。いまの条件と、前の候補を作った条件の戻しがこの形を使う（保存は`CourseConditions`だけ）。出発地は位置の持ち主が持つので含まず、
  * その日の走行条件（出発時刻・想定速度）と、生成した候補も持たない。 */
 export interface GenerationConditionsSnapshot {
   /** 周回か（終点を出発地にする）。周回の間も`destination`は覚えておき、外すと戻す。 */
@@ -27,8 +23,14 @@ export interface GenerationConditionsSnapshot {
   roadAvoidance: RoadAvoidanceOverride;
 }
 
-/** 名前を付けて保存した生成の条件。 */
-export interface SavedCondition extends GenerationConditionsSnapshot {
+/** 名前を付けて保存するコース（通る地点・周回か・距離・候補数）。負荷と道路はその日の好みで選ぶものなので含めず、呼び出しても変えない。 */
+export type CourseConditions = Pick<
+  GenerationConditionsSnapshot,
+  "loop" | "distanceTargeted" | "distance" | "maxRoutes" | "waypoints" | "destination"
+>;
+
+/** 名前を付けて保存したコース。 */
+export interface SavedCondition extends CourseConditions {
   name: string;
   /** 地図で置いた出発地。nullは「現在地から」で、呼び出したときの現在地から生成する。 */
   origin: Coordinates | null;
@@ -74,17 +76,8 @@ export function suggestedConditionName(conditions: RouteShapeConditions): string
   return [shape, distance, waypoints].filter((part) => part !== null).join(" ");
 }
 
-/** 保存の前と一覧の行に並べる、何が保存されるかの説明（出発地は`originDescription`）。 */
-interface ConditionsDescription {
-  /** 周回か目的地か・距離の目標・経由地・候補数。 */
-  route: string;
-  /** つまみと、標準でない軸の倍率（全部標準なら「標準」）。 */
-  costPreference: string;
-  /** 地図に塗る段（指定なしでない段）を選んだ行の名前を段ごとに（選べない行は含めない）。 */
-  exclusions: string;
-}
-
-function routeDescription(conditions: GenerationConditionsSnapshot): string {
+/** 保存の前と呼び出しの前に並べる、コースの説明（周回か目的地か・距離の目標・経由地・候補数。出発地は`originDescription`）。 */
+export function describeCourse(conditions: CourseConditions): string {
   const { shape, distance, waypoints } = routeShape(conditions);
   return [
     distance === null ? shape : `${shape} ${distance}`,
@@ -93,35 +86,6 @@ function routeDescription(conditions: GenerationConditionsSnapshot): string {
   ]
     .filter((part) => part !== null)
     .join(translate("common.listSeparator"));
-}
-
-// 段ごとに「段の名前 行の名前・…」を、倍率の大きい段から並べる。行と段は画面の設定が配るもので、届く前は「なし」になる。
-function exclusionsDescription(roadAvoidance: RoadAvoidanceOverride, catalog: ClientConfig): string {
-  const { levels, rows } = catalog.roadClasses.avoidance;
-  const parts = levels
-    .filter(isPainted)
-    .toReversed()
-    .flatMap(({ key: level, label: levelLabel }) => {
-      const labels = rows
-        .filter((row) => row.selectable && avoidanceLevelOf(row, roadAvoidance) === level)
-        .map(({ label }) => label);
-      return labels.length === 0 ? [] : [`${levelLabel} ${labels.join(translate("common.listSeparator"))}`];
-    });
-  return parts.length === 0
-    ? translate("route.savedConditions.none")
-    : parts.join(translate("route.savedConditions.levelSeparator"));
-}
-
-export function describeConditions(
-  conditions: GenerationConditionsSnapshot,
-  catalog: ClientConfig,
-  costCatalog: CostAxisCatalog,
-): ConditionsDescription {
-  return {
-    route: routeDescription(conditions),
-    costPreference: costPreferenceDescription(conditions.costPreference, costCatalog),
-    exclusions: exclusionsDescription(conditions.roadAvoidance, catalog),
-  };
 }
 
 /** 出発地の扱いの名前（`fixed`は保存した地点から作る）。 */

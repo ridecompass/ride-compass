@@ -1,15 +1,18 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
 import { useStoredState } from "@/hooks/useStoredState";
+import { removeStoredValue } from "@/lib/safeStorage";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { suggestedConditionName, withSavedCondition, type SavedCondition } from "@/features/route/savedConditions";
 import type { Coordinates } from "@/types/route";
 
 // 保存先はこの端末のブラウザの中だけ（ログイン無しで使え、別の端末とは共有しない）。
-const SAVED_CONDITIONS_STORAGE_KEY = "ridecompass:saved-conditions";
+const SAVED_COURSES_STORAGE_KEY = "ridecompass:saved-courses";
+// 負荷と道路も入れて保存していた前の鍵。読まずに消す。
+const RETIRED_SAVED_CONDITIONS_STORAGE_KEY = "ridecompass:saved-conditions";
 
 interface SavedConditionsInputs {
   conditions: GenerationConditionsState;
@@ -23,7 +26,7 @@ interface SavedConditionsInputs {
   onOriginFollowCurrent: () => void;
 }
 
-/** 名前を付けて保存した生成の条件の一覧と、いまの条件の保存・呼び出し・削除。 */
+/** 名前を付けて保存したコースの一覧と、いまのコースの保存・呼び出し・削除。 */
 export function useSavedConditions({
   conditions,
   origin,
@@ -32,9 +35,15 @@ export function useSavedConditions({
   onOriginFollowCurrent,
 }: SavedConditionsInputs) {
   const t = useTranslations("route.savedConditions");
-  const [saved, setSaved] = useStoredState<SavedCondition[]>(SAVED_CONDITIONS_STORAGE_KEY, t("storedName"), []);
-  // 出発地は保存のときに固定するかを選ぶので、いまの条件には持たない。
-  const { snapshot: current, restore } = conditions;
+  const [saved, setSaved] = useStoredState<SavedCondition[]>(SAVED_COURSES_STORAGE_KEY, t("storedName"), []);
+  useEffect(() => removeStoredValue(RETIRED_SAVED_CONDITIONS_STORAGE_KEY), []);
+  // 出発地は保存のときに固定するかを選ぶので、いまのコースには持たない。
+  const { snapshot, restoreCourse } = conditions;
+  // 保存する値に負荷と道路を混ぜないよう、コースの項目だけを取り出す。
+  const current = useMemo(() => {
+    const { loop, distanceTargeted, distance, maxRoutes, waypoints, destination } = snapshot;
+    return { loop, distanceTargeted, distance, maxRoutes, waypoints, destination };
+  }, [snapshot]);
   const suggestedName = suggestedConditionName(current);
 
   // 名前が空なら仮の名前で保存する。固定しない出発地は、呼び出した時の現在地から作る印（null）で保存する。
@@ -48,11 +57,11 @@ export function useSavedConditions({
 
   const recall = useCallback(
     (entry: SavedCondition) => {
-      restore(entry);
+      restoreCourse(entry);
       if (entry.origin !== null) onOriginPlace(entry.origin);
       else if (originManual) onOriginFollowCurrent();
     },
-    [restore, onOriginPlace, onOriginFollowCurrent, originManual],
+    [restoreCourse, onOriginPlace, onOriginFollowCurrent, originManual],
   );
 
   const remove = useCallback(

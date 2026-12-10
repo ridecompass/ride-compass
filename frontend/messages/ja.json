@@ -347,7 +347,7 @@
       "weightsUsage": "負荷を、総合と要因{axisNames}ごとに、どれだけの割合で数えるかを決めます。",
       "exclusionsUsage": "道路の種類ごとに、区間の{wording}を選びます。",
       "saved": "保存済み",
-      "savedUsage": "保存した地点と、名前を付けて保存した設定を並べ、呼び出します。",
+      "savedUsage": "名前を付けて保存したコースを並べ、適用します。",
       "backToGenerate": "‹ 条件へ戻る",
       "backToGenerateUsage": "ルートの形・距離の目標と、通る地点の画面へ戻ります。"
     },
@@ -368,15 +368,12 @@
       "placeOnMapUsage": "地図をタップすると、そこを{title}にします。",
       "placing": {
         "origin": {
-          "label": "出発地に設定",
           "result": "出発地にします"
         },
         "waypoint": {
-          "label": "経由地に追加",
           "result": "経由地に追加します"
         },
         "destination": {
-          "label": "目的地に設定",
           "result": "目的地にします"
         }
       }
@@ -384,51 +381,47 @@
     "savedList": {
       "empty": "保存した{noun}はまだありません。",
       "howToSave": "{noun}の保存の仕方",
-      "removeUsage": "{confirm, select, true {この項目をこの端末から消します。消す前に、確かめる窓を開きます。} other {この項目をこの端末から消します。}}",
+      "removeUsage": "この項目をこの端末から消します。消す前に、確かめる窓を開きます。",
       "remove": "「{name}」を削除",
       "removeLabel": "削除",
       "removeTitle": "「{name}」を削除しますか?",
       "removeConfirm": "削除",
-      "irreversible": "消した{noun}は元に戻せません。",
-      "recall": "「{name}」を適用",
-      "recallLabel": "適用"
+      "irreversible": "消した{noun}は元に戻せません。"
     },
     "savedConditions": {
-      "storedName": "保存済みの設定",
-      "noun": "設定",
-      "save": "現在の設定を保存",
-      "saveUsage": "いまの設定[基本・出発地・負荷・{road}]を開いて確かめ、名前を付けてこの端末に保存します。\n・保存した設定は、「保存」タブの「設定」から呼び出せます。",
+      "storedName": "保存済みのコース",
+      "noun": "コース",
+      "course": "コース",
+      "save": "現在のコースを保存",
+      "saveSummary": "出発地・経由地・目的地と、周回か・距離・候補数を保存します。{weights}と{road}は含みません。",
+      "saveUsage": "現在のコースを確かめる窓を開き、名前を付けてこの端末に保存します。\n・{weights}と{road}は保存しません。それぞれのタブのプリセットで選びます。",
+      "notSaved": "{weights}と{road}は保存しません。",
       "origin": "出発地",
       "originChoice": "保存する出発地",
-      "originChoiceUsage": "保存する設定の出発地を、呼び出した時の現在地にするか、今の出発地に固定するかを選びます。",
-      "originCurrentUsage": "呼び出すたびに、その時いる場所から作ります。",
+      "originChoiceUsage": "保存するコースの出発地を、適用した時の現在地にするか、現在の出発地に固定するかを選びます。",
+      "originCurrentUsage": "適用するたびに、その時いる場所から作ります。",
       "originFix": "現在の出発地に固定",
-      "originFixUsage": "いまの出発地を保存して、いつもそこから作ります。",
-      "originKind": "{fixed, select, true {保存した地点に固定} other {呼び出した時の現在地}}",
+      "originFixUsage": "現在の出発地を保存して、いつもそこから作ります。",
+      "originKind": "{fixed, select, true {保存した地点に固定} other {適用した時の現在地}}",
       "name": "保存する名前",
-      "nameUsage": "いまの設定に付ける名前です。初めに入っている名前のままでも保存できます。",
+      "nameUsage": "現在のコースに付ける名前です。初めに入っている名前のままでも保存できます。",
       "submit": "{overwriting, select, true {上書き保存} other {保存}}",
-      "submitUsage": "上に並べた設定を、この名前でこの端末に保存します。同じ名前があれば上書きします。",
-      "recalled": "「{name}」を反映しました。",
-      "howToSave": "右上の「{save}」で、いまの設定[基本・出発地・負荷・{road}]に名前を付けて保存します。\n・保存した設定は、行の「呼び出す」を押すと各タブに戻せます。",
-      "recallUsage": "この設定の内容を確かめる窓を開きます。\n・「反映する」を押すと、各タブの値と地図の地点を置き換えます。\n・ルートは、その後に「ルート生成」で作ります。",
+      "submitUsage": "上に並べたコースを、この名前でこの端末に保存します。同じ名前があれば上書きします。",
+      "recalled": "「{name}」を適用しました。",
+      "howToSave": "上の「{save}」で、現在のコースに名前を付けて保存します。\n・保存したコースは、名前を押すと「基本」タブに適用できます。{weights}と{road}は変わりません。",
+      "recall": "「{name}」を適用",
+      "recallUsage": "このコースの内容を確かめる窓を開きます。\n・「適用」を押すと、「基本」タブの値と地図の地点を置き換えます。{weights}と{road}は変えません。\n・ルートは、その後に「ルート生成」で作ります。",
       "recallTitle": "「{name}」を適用しますか?",
-      "cancelUsage": "反映せずに、この窓を閉じます。",
+      "notChanged": "{weights}と{road}は、現在の設定のまま変わりません。",
+      "cancelUsage": "適用せずに、この窓を閉じます。",
       "apply": "適用",
-      "applyUsage": "この設定の値で、各タブの値と地図の地点を入れ替えます。",
+      "applyUsage": "このコースで、「基本」タブの値と地図の地点を入れ替えます。{weights}と{road}は変えません。",
       "waypoints": "経由{count}地点",
       "distance": "{distance}km",
-      "maxRoutes": "候補 {count}件",
-      "none": "なし",
-      "levelSeparator": "／"
+      "maxRoutes": "候補 {count}件"
     },
     "savedPlaces": {
-      "storedName": "保存済みの地点",
-      "noun": "地点",
-      "howToSave": "条件タブで地点の行の☆を押すと、名前を付けて保存できます。探した候補も、右の☆で保存できます。\n・保存した地点は、行の「呼び出す」を押すと出発地・経由地・目的地に使えます。",
-      "recallUsage": "この地点を、出発地・経由地・目的地のどれにするかを選んで指定します。指定すると条件タブへ移ります。",
-      "placeMenu": "「{name}」の使い方",
-      "placeUsage": "保存した地点を、この役割[出発地・経由地・目的地]で指定します。"
+      "storedName": "保存済みの地点"
     },
     "search": {
       "errorLabel": "地点の検索",
@@ -477,15 +470,10 @@
       "distanceGuide": "ルート全体の距離の目標です。",
       "distanceGuideOff": "・目的地へ向かうときは「距離を決める」を外せます。外すと距離を決めず、{costWording}が小さい道で目的地へ向かいます。周回はいつも距離を決めます。",
       "distanceGuideBusy": "・{km}kmより長い目標は、混み合っているときに作れないことがあります。",
-      "savedKinds": "保存済み",
-      "savedPlaces": "地点",
-      "savedPlacesUsage": "地点を探す小窓で保存した地点の一覧です。呼び出すと、出発地・経由地・目的地に指定します。",
-      "savedConditions": "設定",
-      "savedConditionsUsage": "右の「いまの設定を保存」で名前を付けて保存した設定の一覧です。呼び出すと、各タブの値を入れ替えます。",
       "loopLength": "1周の距離",
       "routeLength": "総距離",
       "details": "詳しい条件",
-      "detailsUsage": "負荷・道路の避け方と候補の数を決め、保存した地点・条件を呼び出します。"
+      "detailsUsage": "負荷・道路の避け方と候補の数を決め、保存したコースを適用します。"
     },
     "settings": {
       "fetchFailed": "{label}を取得できませんでした。{effect}",
@@ -507,8 +495,7 @@
       "axisScaleUsage": "この要因の負荷を、どれだけの割合で数えるかを、目盛りの点を押して選びます。\n・長い目盛りが標準です。\n・左ほどこの要因を軽く見て通りやすくし、右ほど重く見て避けます。\n・左端の「–」はこの要因を数えず、結果にも地図にも出しません。",
       "resetUsage": "要因ごとの割合と無効を、すべて標準[{standard}]に戻します。総合の割合は変えません。",
       "reset": "標準に戻す",
-      "standard": "標準",
-      "describeLevel": "{name} {level}"
+      "standard": "標準"
     },
     "hardFilter": {
       "mapUsage": "このタブを出している間、地図の道を選んだ段の色で表示し、下の地図を灰色に薄めます。選んだものはこの端末に保存します。",

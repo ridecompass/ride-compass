@@ -5,12 +5,10 @@ import { type ComponentProps, type ReactNode, useId, useState } from "react";
 
 import { translate } from "@/i18n/config";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
-import type { PinRole, PlaceCandidate } from "@/types/route";
-import { waypointsFull, type GenerationConditionsState } from "@/features/route/useGenerationConditions";
+import { TabsContent } from "@/components/ui/Tabs/Tabs";
+import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import { DISTANCE_STEP_KM, ROUTE_SHAPE_NAMES } from "@/features/route/savedConditions";
-import SavedPlacesPanel from "@/features/route/SavedPlacesPanel/SavedPlacesPanel";
 import { Button } from "@/components/ui/Button/Button";
 import PointList from "./PointList";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
@@ -37,15 +35,13 @@ interface RouteFormProps extends Omit<PointListProps, "conditions"> {
       GenerationConditionsState,
       "distanceInput" | "setDistanceInput" | "distanceTargeted" | "setDistanceTargeted" | "switchShape"
     >;
-  /** 保存した候補を、その役割の地点として置き、置いた地点を選ぶ（経由地は足す）。 */
-  onPlaceFound: (role: PinRole, candidate: PlaceCandidate, waypointIndex: number | null) => void;
   /** 「負荷」タブの中身。 */
   weightsPanel: React.ReactNode;
   /** 「道路」タブの中身。 */
   exclusionsPanel: React.ReactNode;
-  /** 「保存済み」タブの「設定」の頭に置く、いまの設定を保存するボタン。 */
+  /** 「保存済み」タブの先頭に置く、いまのコースを保存するボタン。 */
   saveConditionsButton: React.ReactNode;
-  /** 「保存済み」タブの「設定」の中身（保存した設定の一覧）。 */
+  /** 「保存済み」タブの、保存したコースの一覧。 */
   savedConditionsPanel: React.ReactNode;
   /**
    * スマホの板の条件の顔として描くときの操作。無ければ PC の形で描く。`createRoute`は主役のボタンを、右につなぐ距離の操作（`option`）と
@@ -104,7 +100,6 @@ function toleranceSentence(ratio: number, distanceInput: string): string {
 
 export default function RouteForm({
   conditions,
-  onPlaceFound,
   weightsPanel,
   exclusionsPanel,
   saveConditionsButton,
@@ -196,30 +191,10 @@ export default function RouteForm({
       </KeptTabContent>
 
       <KeptTabContent value="saved" className={SHEET_CLOSED_HIDDEN}>
-        {/* 保存したものは地点と設定の2つで、呼び出すと変わるものが違う（地点は選んだ1地点を置き、設定は各タブの値を入れ替える）。 */}
-        <Tabs defaultValue="places">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <TabsList aria-label={t("route.routeForm.savedKinds")}>
-              <TabsTrigger value="places" usage={t("route.routeForm.savedPlacesUsage")}>
-                {t("route.routeForm.savedPlaces")}
-              </TabsTrigger>
-              <TabsTrigger value="conditions" usage={t("route.routeForm.savedConditionsUsage")}>
-                {t("route.routeForm.savedConditions")}
-              </TabsTrigger>
-            </TabsList>
-            {saveConditionsButton}
-          </div>
-          <KeptTabContent value="places">
-            <SavedPlacesPanel
-              places={points.savedPlaces.places}
-              waypointsFull={waypointsFull(conditions.waypoints)}
-              loop={conditions.loop}
-              onRecall={(role, place) => onPlaceFound(role, place, null)}
-              onRemove={points.savedPlaces.remove}
-            />
-          </KeptTabContent>
-          <KeptTabContent value="conditions">{savedConditionsPanel}</KeptTabContent>
-        </Tabs>
+        <div className="flex flex-col gap-2">
+          {saveConditionsButton}
+          {savedConditionsPanel}
+        </div>
       </KeptTabContent>
 
       {/* スマホは「ルート生成」をどのタブでも板の下に貼り付け、どの段でも見せる。作り方の選択である距離をその右につなぐ。 */}
