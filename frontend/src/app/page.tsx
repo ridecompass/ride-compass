@@ -190,7 +190,6 @@ function HomeMap({ open }: { open: boolean }) {
         onPlace={placeAt}
         onPlaceFound={placeFound}
         savedPlaces={savedPlaces}
-        isMobile={isMobile}
         placing={tapMode === "points"}
         mobile={
           isMobile
