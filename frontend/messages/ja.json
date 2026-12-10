@@ -280,7 +280,7 @@
       "clearUsage": "入力した文字を消します。",
       "hereUsage": "現在地を{title}にします。",
       "onMap": "地図で指定",
-      "onMapUsage": "小窓を閉じます。{placeOnMap}",
+      "onMapUsage": "検索を閉じます。{placeOnMap}",
       "save": "「{name}」を保存",
       "savePlacedUsage": "いま{title}に置いている地点を、この端末に保存します（中が埋まった☆は保存済みで、押すと保存をやめます）。保存した地点は、地点の行の☆と地点の検索から選べます。",
       "savedUsage": "保存した地点です。選ぶと{result}。",

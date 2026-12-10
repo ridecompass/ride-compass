@@ -3,7 +3,8 @@
  * 打った文字を名前に含むものに絞り、選んだ地点を置く。住所・施設の候補か履歴を選ぶと履歴に残し、次に開くと保存した地点の下に
  * 新しい順に出し、打った文字で絞り、1件ずつ消せる。保存した地点も行の ✕ でその場で保存をやめられる。候補の☆はその候補を名前のまま保存し、もう一度押すと保存をやめる。置いている地点の
  * 保存のチップは、探して置いた地点をその候補のまま、地図で置いた地点を辺りを名前にして保存する。地点の行の☆は、欄を出さずに保存した地点と
- * いまの地点の保存のチップだけの小窓を開き、保存が無く地点も置いていなければ押せない。
+ * いまの地点の保存のチップだけの小窓を開き、保存が無く地点も置いていなければ押せない。スマホの画面いっぱいの検索は、打った後は保存した地点・
+ * 履歴を出さず住所・施設の候補だけを並べる。
  *
  * ここで見ないもの:
  * - 打つ欄で引く・候補を並べる・選ぶこと → `PlaceSearch/PointSearch.test.tsx`
@@ -225,5 +226,30 @@ describe("PointSearch 検索の履歴", () => {
     await openPointSearch(DESTINATION);
 
     expect(screen.queryByRole("list", HISTORY)).toBeNull();
+  });
+});
+
+describe("PointSearch スマホの画面いっぱいの検索", () => {
+  it("打つ前は「現在地」「地図で指定」・保存済みの地点・検索の履歴を分けて並べ、打った後は住所・施設の候補だけを並べる", async () => {
+    const OFFICE: SavedPlace = { kind: "facility", level: "point", name: "丸の内の職場", area: null, ...NEAR_SENSOJI };
+    storeSavedPlaces([OFFICE]);
+    onBackend("GET", "/api/place-search", () => Response.json({ candidates: [AZA] }));
+    await renderSearch({ isMobile: true });
+    await searchFor("丸の内");
+    const found = await screen.findByRole("list", CANDIDATES);
+    await userEvent.click(within(found).getByRole("button", { name: new RegExp(`^${AZA.name}`) }));
+
+    const search = await openPointSearch(DESTINATION);
+    expect(within(search).getByRole("button", { name: translate("common.here") })).toBeInTheDocument();
+    expect(within(search).getByRole("button", { name: translate("route.search.onMap") })).toBeInTheDocument();
+    expect(placeRows(within(search).getByRole("list", SAVED)).map((row) => row.textContent)).toEqual([OFFICE.name]);
+    expect(placeRows(within(search).getByRole("list", HISTORY)).map((row) => row.textContent)).toEqual([AZA.name]);
+
+    // 打った文字は、保存した地点の名前にも履歴の名前にも当たる。
+    await searchFor("丸の内");
+    await within(search).findByRole("list", CANDIDATES);
+    expect(within(search).queryByRole("list", SAVED)).toBeNull();
+    expect(within(search).queryByRole("list", HISTORY)).toBeNull();
+    expect(within(search).queryByRole("button", { name: translate("common.here") })).toBeNull();
   });
 });

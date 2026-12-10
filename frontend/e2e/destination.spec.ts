@@ -103,9 +103,9 @@ async function showKeyboard(page: Page): Promise<number> {
   }, KEYBOARD_HEIGHT);
 }
 
-// 狭い画面では、行を押して開く小窓は欄へ移り（キーボードを出す）、はじめからキーボードのすぐ上に開いて、打っても下端が動かず、候補は
-// 欄の下からキーボードの上までの中で送る。候補が多くてもキーボードに覆われずに末尾まで押せて、押した候補が目的地になることを実ブラウザの
-// 寸法で見る（単体テストはレイアウトの実寸を持たない）。
+// 狭い画面では、行を押すと検索を画面いっぱいに開き（条件の板と重ねない）、欄へ移ってキーボードを出す。画面はキーボードの上までの
+// 見える範囲いっぱいで、欄は頭にあり、候補は欄の下からキーボードの上までの中で送る。候補が多くてもキーボードに覆われずに末尾まで押せて、
+// 押した候補が目的地になることを実ブラウザの寸法で見る（単体テストはレイアウトの実寸を持たない）。
 test("モバイル: 目的地を打つと候補をキーボードに隠れずに選べ、選ぶと地点の行にその名前が出る", async ({ page }) => {
   const candidates = Array.from({ length: 30 }, (_, index) => ({
     kind: "facility",
@@ -127,18 +127,18 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
   const searchBox = page.getByRole("searchbox", { name: "目的地を住所・施設名で検索" });
   await expect(searchBox).toBeFocused();
   const keyboardTop = await showKeyboard(page);
-  const popup = page.getByRole("dialog", { name: "目的地を検索" });
-  // 小窓の下端が、キーボードの裏に隠れない。
-  const expectJustAboveKeyboard = () =>
+  const screen = page.getByRole("dialog", { name: "目的地を検索" });
+  // 画面は、キーボードの上までの見える範囲いっぱいに開く（条件の板は覆われて見えない）。
+  const expectFillsAboveKeyboard = () =>
     expect(async () => {
-      const popupBox = (await popup.boundingBox())!;
-      expect(popupBox.y + popupBox.height).toBeLessThanOrEqual(keyboardTop);
+      const screenBox = (await screen.boundingBox())!;
+      expect(screenBox).toEqual({ x: 0, y: 0, width: page.viewportSize()!.width, height: keyboardTop });
     }).toPass();
-  await expectJustAboveKeyboard();
+  await expectFillsAboveKeyboard();
   await searchBox.fill("浅草寺");
   const list = page.getByRole("list", { name: "検索結果" });
   await expect(list).toBeVisible();
-  await expectJustAboveKeyboard();
+  await expectFillsAboveKeyboard();
   const box = (await searchBox.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(keyboardTop);

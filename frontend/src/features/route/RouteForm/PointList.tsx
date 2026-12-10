@@ -63,7 +63,7 @@ export interface PointListProps {
   onPlace: (target: PointTarget, candidate: PlaceCandidate) => void;
   /** 保存した地点（検索の打つ前に出し、候補の☆で保存する）。 */
   savedPlaces: SavedPlacesState;
-  /** スマホか（検索の小窓を行の上に開く。PC は行の右）。 */
+  /** スマホか（住所・施設の検索は画面いっぱいに開き、保存した地点の小窓は行の上に開く。PC はどちらも行の右の小窓）。 */
   isMobile: boolean;
   /** 地図をタップすると選んでいる地点を置けるか（置けない間は、置き方の文と小窓の「地図で指定」から地図を外す）。 */
   placing: boolean;
@@ -73,8 +73,8 @@ export interface PointListProps {
 
 /**
  * 地点の縦の一覧: 見出し「地点」の右に「経由地を追加」を置き、その下に出発地 → 経由地 → 終点（目的地なら目的地、周回なら押せない
- * 「出発地へ戻る」）を点線でつなぐ。行を押すとその地点を選び、その行に付く検索の小窓を開く。小窓を閉じている間は、地図をタップすると
- * 選んだ地点を置く。
+ * 「出発地へ戻る」）を点線でつなぐ。行を押すとその地点を選び、その地点の検索を開く（PC は行に付く小窓、スマホは画面いっぱい）。
+ * 検索を閉じている間は、地図をタップすると選んだ地点を置く。
  * 経由地と目的地は右の✕で消し、つまみを押さえて上下へ動かすと通る順を入れ替える（一番上が出発地、一番下が目的地）。
  * 「経由地を追加」は目的地の手前に足す経由地の行を出す（ほかの行と同じく、名前で探すか、地図で置くか、保存した地点から選ぶ）。
  * 行の「地図で指定」は小窓を開かずにその地点を選び（地図をタップすると置く）、☆は保存した地点だけの小窓を開く。
@@ -156,8 +156,8 @@ export default function PointList({
   const full = waypointsFull(waypoints);
   const newWaypoint: PointTarget = { role: "waypoint", index: null };
   const adding = isSelected(newWaypoint) && !full;
-  // スマホは開くと欄へ移ってキーボードを出すので、小窓ははじめからキーボードのすぐ上へ置く（行はキーボードに隠れる）。
-  const aboveKeyboard = isMobile && opened === "search";
+  // スマホの住所・施設の検索は小窓でなく画面いっぱいに開くので、小窓を開かない。
+  const popover = searching && !(isMobile && opened === "search");
 
   const markOf = (target: PointTarget, size: number) => (
     <PointMark
@@ -239,7 +239,7 @@ export default function PointList({
     // 小窓を開いている間は外の操作を止める（地図のタップは小窓を閉じるだけで、選んだ地点を置かない。置くのは閉じてから）。
     <Popover
       modal
-      open={searching}
+      open={popover}
       onOpenChange={(next) => {
         if (!next) closeSearch();
       }}
@@ -364,7 +364,7 @@ export default function PointList({
           {footer}
         </div>
       )}
-      {searching && <PointPopoverAnchor listRef={listRef} aboveKeyboard={aboveKeyboard} />}
+      {popover && <PointPopoverAnchor listRef={listRef} />}
       {searching && (
         <PointSearch
           title={pointTitle(selected)}
