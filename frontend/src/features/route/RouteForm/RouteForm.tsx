@@ -12,7 +12,6 @@ import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import { DISTANCE_STEP_KM, ROUTE_SHAPE_NAMES } from "@/features/route/savedConditions";
 import SavedPlacesPanel from "@/features/route/SavedPlacesPanel/SavedPlacesPanel";
 import { Button } from "@/components/ui/Button/Button";
-import { RowButton, RowList } from "@/components/ui/Row/Row";
 import PointList from "./PointList";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { RulerIcon } from "@/components/ui/icons/lucideIcons";
@@ -48,8 +47,10 @@ interface RouteFormProps extends Omit<PointListProps, "conditions"> {
   saveConditionsButton: React.ReactNode;
   /** 「保存」タブの「設定」の中身（保存した設定の一覧）。 */
   savedConditionsPanel: React.ReactNode;
-  /** スマホの板の条件の顔として描くときの、下に貼り付く主役のボタンと、「詳しい条件」を開く操作。無ければ PC の形で描く。 */
-  /** スマホの板の顔。`createRoute`は主役のボタンを、右につなぐ距離の操作（`option`）と組んで返す。 */
+  /**
+   * スマホの板の条件の顔として描くときの操作。無ければ PC の形で描く。`createRoute`は主役のボタンを、右につなぐ距離の操作（`option`）と
+   * 組んで返す。
+   */
   mobile?: {
     createRoute: (option: (variant: "primary" | "secondary") => ReactNode) => ReactNode;
     onOpenDetails: () => void;
@@ -234,25 +235,28 @@ function ShapeToggle({ conditions, className }: Pick<RouteFormProps, "conditions
 }
 
 /**
- * スマホの板の条件の顔。形の切り替えと、出発地から終点までの地点の行を並べる。小の段は出発地と終点の行だけで、行の右の操作・
- * 経由地・「詳しい条件」は中の段で出す。「ルート生成」は板の下に貼り付けてどの段でも見せ、作り方の選択である距離をその右につなぐ。
+ * スマホの板の条件の顔。形の切り替えの下に出発地から終点までの地点の行を並べる。小の段は出発地と終点の行だけで、
+ * 行の右の操作・経由地・「＋ 経由地」と「詳しい条件」の行は中の段で出す。「ルート生成」は板の下に貼り付けてどの段でも見せ、作り方の選択である
+ * 距離をその右につなぐ。
  */
 function MobileGenerateTab({ conditions, points, createRoute, onOpenDetails }: MobileGenerateTabProps) {
   const t = useTranslations();
   return (
     <div className="flex flex-col gap-2">
       <ShapeToggle conditions={conditions} className="self-start group-data-[level=closed]/sheet:hidden" />
-      <RowList className="group-data-[level=closed]/sheet:hidden">
-        <PointList conditions={conditions} {...points} />
-        <RowButton
-          label={t("route.routeForm.details")}
-          next
-          className="group-data-[level=small]/sheet:hidden"
-          onClick={onOpenDetails}
-          usage={t("route.routeForm.detailsUsage")}
+      <div className="group-data-[level=closed]/sheet:hidden">
+        <PointList
+          conditions={conditions}
+          {...points}
+          footer={
+            <Button variant="text" size="sm" onClick={onOpenDetails} usage={t("route.routeForm.detailsUsage")}>
+              {t("route.routeForm.details")}
+              <span aria-hidden="true">›</span>
+            </Button>
+          }
         />
-      </RowList>
-      <div className={cn("sticky bottom-0 z-10 flex pt-1", "bg-background")}>
+      </div>
+      <div className={cn("sticky bottom-0 z-10 flex", "bg-background")}>
         {createRoute((variant) => (
           <DistanceChip conditions={conditions} variant={variant} />
         ))}

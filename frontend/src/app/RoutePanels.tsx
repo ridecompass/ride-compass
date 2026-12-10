@@ -3,7 +3,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure";
-import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
@@ -18,7 +17,6 @@ import PreviousCandidatesBar from "@/features/route/RouteOutcome/PreviousCandida
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { suggestedConditionName } from "@/features/route/savedConditions";
-import { translate } from "@/i18n/config";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
 
 interface RoutePanelsProps {
@@ -144,30 +142,22 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   const previousBar = <PreviousCandidatesBar previous={route.previous} />;
   if (panels.mobileFace === "routeSettings") {
-    const { changes } = route.generation;
-    // 並んでいる候補を作ったときから変えた所を、戻る口の右に添える（作り直す前に、何が変わるのかを見せる）。
     const backToOutcome = route.results.routes.length > 0 && (
       <SplitRow
         start={
           <Button
             usage="作った候補の一覧へ戻ります。"
-            variant="ghost"
+            variant="text"
+            size="sm"
+            edge="start"
             onClick={() => panels.setMobileFace("routeOutcome")}
           >
             ‹ 候補へ戻る {route.results.routes.length}件
           </Button>
         }
-        end={
-          changes !== null &&
-          changes.length > 0 && (
-            <Badge variant="warning" className="whitespace-normal">
-              {translate("route.conditionChanges.label", { changes: changes.join("・") })}
-            </Badge>
-          )
-        }
       />
     );
-    // 条件の顔（基本のタブ）は「ルート生成」を本文の下に貼り付けるので、見出しには戻る口だけを置く。ほかのタブは「詳しい条件」から開く。
+    // 条件の顔（基本のタブ）は戻る口を形の切り替えと同じ行に置くので、見出しを持たない。ほかのタブは「詳しい条件」から開く。
     const header =
       route.previous === null && !backToOutcome && settingsTab === "generate" ? null : (
         <>
@@ -202,6 +192,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               <Button
                 variant="text"
                 size="sm"
+                edge="start"
                 usage="ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。"
                 onClick={() => panels.setMobileFace("routeSettings")}
               >

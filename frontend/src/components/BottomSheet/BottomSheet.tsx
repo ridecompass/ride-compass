@@ -169,14 +169,14 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
       />
       {header !== null && (
         <div
-          className="flex flex-shrink-0 flex-col gap-1 border-b border-border px-3 pb-1"
+          className="flex flex-shrink-0 flex-col gap-1 border-b border-border px-4 pb-1"
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
           {header}
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pt-2 pb-3">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-2 pb-3">{children}</div>
     </section>
   );
 }

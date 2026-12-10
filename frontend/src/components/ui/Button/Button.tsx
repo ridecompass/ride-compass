@@ -77,11 +77,18 @@ export const buttonVariants = cva(
         default: "",
         pill: "rounded-full",
       },
+      /** 置き場の左端に置く枠の無いボタン（`ghost`・`text`）で、内の余白の分だけ左へ出し、文字の左端を置き場の端にそろえる。 */
+      edge: {
+        none: "",
+        start: "",
+      },
     },
+    compoundVariants: [{ edge: "start", size: "sm", className: "-ml-1.5" }],
     defaultVariants: {
       variant: "secondary",
       size: "md",
       shape: "default",
+      edge: "none",
     },
   },
 );
@@ -103,14 +110,14 @@ export function MapCtrlLabel({ children }: { children: string }) {
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { className, variant, size, shape, type = "button", usage, ...props },
+  { className, variant, size, shape, edge, type = "button", usage, ...props },
   ref,
 ) {
   return (
     <button
       ref={ref}
       type={type}
-      className={cn(buttonVariants({ variant, size, shape }), className)}
+      className={cn(buttonVariants({ variant, size, shape, edge }), className)}
       data-usage={usage ?? undefined}
       {...props}
     />

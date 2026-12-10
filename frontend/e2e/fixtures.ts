@@ -202,8 +202,8 @@ const MOBILE_FACE_SWITCH: Record<MobileSheetName, RegExp> = {
   ルート結果: /^‹ 候補へ戻る \d+件$/,
 };
 
-/** 作るボタンの名前（スマホ幅で候補を出している間は「作り直す」。条件を変えた印の文が後ろに続くことがあるので頭で合わせる）。 */
-const GENERATE_BUTTON = /^(ルート生成|作り直す)/;
+/** 作るボタンの名前（条件を変えた印の文が後ろに続くことがあるので頭で合わせる）。 */
+const GENERATE_BUTTON = /^ルート生成/;
 
 /**
  * 地図の下の板を`name`の顔にして返す（既にその顔なら何もしない）。もう一方の顔の見出しの行のボタンで移る。
@@ -261,7 +261,7 @@ export async function generateInMobileSheet(
   return outcome;
 }
 
-/** 「ルート生成」を押し、生成が終わってボタンの名前が「ルート生成」（作り直しなら「作り直す」）へ戻るまで待つ（実行中は進み方の名前になる）。`scope`はボタンを含む範囲
+/** 「ルート生成」を押し、生成が終わってボタンの名前が「ルート生成」へ戻るまで待つ（実行中は進み方の名前になる）。`scope`はボタンを含む範囲
  * （スマホ幅は板、それ以外は画面）。スマホ幅で候補が出ると「ルート設定」の板を離れるので、そのときは
  * `generateInMobileSheet`を使う。 */
 export async function runGeneration(

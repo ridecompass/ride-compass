@@ -1,10 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
-import { RowButton, rowClass } from "@/components/ui/Row/Row";
 import { LocateIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ReorderHandleIcon } from "@/components/ui/icons/lucideIcons";
 import { Popover } from "@/components/ui/Popover/Popover";
@@ -68,6 +67,8 @@ export interface PointListProps {
   isMobile: boolean;
   /** 地図をタップすると選んでいる地点を置けるか（置けない間は、置き方の文と小窓の「地図で置く」から地図を外す）。 */
   placing: boolean;
+  /** スマホで「＋ 経由地」と同じ行の右に置く操作。 */
+  footer?: ReactNode;
 }
 
 /**
@@ -94,6 +95,7 @@ export default function PointList({
   savedPlaces,
   isMobile,
   placing,
+  footer,
 }: PointListProps) {
   const t = useTranslations();
   const { loop, waypoints, removeWaypoint, reorderPoints, destination, clearDestination, foundAt } = conditions;
@@ -242,7 +244,7 @@ export default function PointList({
         if (!next) closeSearch();
       }}
     >
-      {/* スマホは見出しを持たず、地点を区切り線の行で並べ、「＋ 経由地」も一覧の下の行にする（呼ぶ側が`RowList`に入れる）。 */}
+      {/* スマホは見出しを持たず、「＋ 経由地」を一覧の下の行にする。 */}
       {!isMobile && (
         <div className="mb-0.5 flex items-center justify-between gap-2">
           <span className={textVariants({ variant: "note" })}>{t("route.pointList.heading")}</span>
@@ -251,12 +253,13 @@ export default function PointList({
           </Button>
         </div>
       )}
+      {/* 選んだ行の塗りは板の端の線にそろえ、行の文字は塗りの内の余白の分だけ下げる。 */}
       <ol ref={listRef} aria-label={t("route.pointList.order")} className="relative flex flex-col">
-        {/* 地点の印をつなぐ点線（印の真ん中の縦の線）。スマホは区切り線で行を分けるので引かない。 */}
+        {/* 地点の印をつなぐ点線（印の真ん中の縦の線）。スマホは引かない。 */}
         {!isMobile && (
           <span
             aria-hidden="true"
-            className={cn("absolute top-4.5 bottom-4.5 left-4.75", "border-l-2 border-dotted border-border-strong")}
+            className={cn("absolute top-4.5 bottom-4.5 left-4.5", "border-l-2 border-dotted border-border-strong")}
           />
         )}
         {targets.map((target, index) => {
@@ -277,7 +280,6 @@ export default function PointList({
               data-point-row
               data-asked={asked}
               className={cn(
-                isMobile && rowClass,
                 // 経由地はスマホの小の段では出さない（出発地と終点だけを見せ、足すのも中の段）。
                 target.role === "waypoint" && "group-data-[level=small]/sheet:hidden",
                 asked && "border-warning! inset-ring inset-ring-warning",
@@ -337,7 +339,7 @@ export default function PointList({
           return rows;
         })}
         {loop && (
-          <li className={cn("relative flex min-h-11 flex-wrap items-center gap-1.5 pl-1.5", isMobile && rowClass)}>
+          <li className="relative flex min-h-9 items-center gap-2 px-2">
             <span
               className={cn(
                 "relative inline-flex size-5.5 flex-none items-center justify-center",
@@ -348,7 +350,6 @@ export default function PointList({
             >
               <LoopRouteIcon size={16} />
             </span>
-            <span className={cn(textVariants({ variant: "note" }), "w-12 flex-none")}>{t("route.pointList.end")}</span>
             <span className={cn(textVariants({ variant: "body" }), "text-muted", "min-w-0 flex-auto truncate")}>
               {t("route.pointList.backToOrigin")}
             </span>
@@ -356,11 +357,12 @@ export default function PointList({
         )}
       </ol>
       {isMobile && (
-        <RowButton
-          {...addWaypoint}
-          label={t("route.pointList.addWaypoint")}
-          className="group-data-[level=small]/sheet:hidden"
-        />
+        <div className="flex items-center justify-between gap-2 group-data-[level=small]/sheet:hidden">
+          <Button variant="text" size="sm" edge="start" {...addWaypoint}>
+            {t("route.pointList.addWaypoint")}
+          </Button>
+          {footer}
+        </div>
       )}
       {searching && <PointPopoverAnchor listRef={listRef} aboveKeyboard={aboveKeyboard} />}
       {searching && (

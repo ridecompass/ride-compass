@@ -55,6 +55,7 @@ describe("送る要求", () => {
     placeDestination(rendered, A);
     act(() => rendered.result.current.conditions.selectPoint({ role: "waypoint", index: null }));
     act(() => rendered.result.current.conditions.placeAtSelected(B, null));
+    act(() => rendered.result.current.conditions.selectPoint({ role: "waypoint", index: null }));
     act(() => rendered.result.current.conditions.placeAtSelected(A, null));
     // 選んでいない行はbackendが今の行へ揃えるので、選んだ段をそのまま送る。
     const avoidance = { gravel: "exclude", "retired.row": "avoid" } as const;
