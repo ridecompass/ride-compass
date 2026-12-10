@@ -132,7 +132,7 @@ describe("スマホの板", () => {
     expect(settingsBoard()).toBeInTheDocument();
   });
 
-  it("距離は「ルート生成」の右の距離のボタンで目盛りを開いて選び、周回と目的地を切り替えても開いたまま目盛りを替える。周回の目盛りは「指定なし」を持たず、目的地は左端の「指定なし」から始め、目盛りを動かすと距離を決め、左端へ戻すと外す。目的地が決まるまで「ルート生成」を押せず、地図を押すと目的地が置かれる", async () => {
+  it("距離は「ルート生成」の右の距離のボタンで目盛りを開いて選び、周回と目的地を切り替えても開いたまま目盛りを替える。周回は「指定なし」を持たず、目的地は目盛りの左の「指定なし」が入った形から始め、目盛りを動かすと距離を決め、「指定なし」を押すと外し、目盛りに触れると決め直す。目的地が決まるまで「ルート生成」を押せず、地図を押すと目的地が置かれる", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const board = () => within(settingsBoard());
@@ -142,20 +142,26 @@ describe("スマホの板", () => {
     const loopLength = translate("route.routeForm.loopLength");
     const routeLength = translate("route.routeForm.routeLength");
 
+    const noDistanceToggle = () => board().queryByRole("button", { name: noDistance });
+
     await user.click(chip(true));
-    act(() => board().getByRole("slider", { name: loopLength }).focus());
-    await user.keyboard("{Home}");
-    expect(board().getByRole("slider", { name: loopLength })).not.toHaveAttribute("aria-valuetext", noDistance);
+    expect(board().getByRole("slider", { name: loopLength })).toBeInTheDocument();
+    expect(noDistanceToggle()).not.toBeInTheDocument();
     expect(createRoute()).toBeEnabled();
 
     await user.click(board().getByRole("radio", { name: translate("route.shape.destination") }));
     expect(createRoute()).toBeDisabled();
     expect(chip(false)).toHaveAccessibleName(chipName(false, noDistance));
+    expect(noDistanceToggle()).toHaveAttribute("aria-pressed", "true");
     act(() => board().getByRole("slider", { name: routeLength }).focus());
     await user.keyboard("{ArrowRight}");
     expect(chip(false)).toHaveAccessibleName(new RegExp(`^${chipName(false, "")}[0-9]+km$`));
-    await user.keyboard("{Home}");
+    expect(noDistanceToggle()).toHaveAttribute("aria-pressed", "false");
+    await user.click(noDistanceToggle()!);
     expect(chip(false)).toHaveAccessibleName(chipName(false, noDistance));
+    fireEvent.pointerDown(board().getByRole("slider", { name: routeLength }));
+    expect(chip(false)).toHaveAccessibleName(new RegExp(`^${chipName(false, "")}[0-9]+km$`));
+    await user.click(noDistanceToggle()!);
 
     clickMap(ELSEWHERE);
     expect(createRoute()).toBeEnabled();

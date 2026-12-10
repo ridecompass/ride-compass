@@ -465,6 +465,7 @@
       "distanceUsage": "ルート全体の距離の目標を、目盛りを横に滑らせて決めます。",
       "distanceValue": "{distance}km",
       "noDistance": "指定なし",
+      "noDistanceUsage": "オンにすると、距離を指定せずにルートを作ります。目盛りに触れると、距離の指定に戻ります。",
       "distanceChip": "{loop, select, true {1周} other {距離}} {value}",
       "distanceGuide": "ルート全体の距離の目標です。",
       "distanceGuideOff": "・目的地へ向かうときは「距離を決める」を外せます。外すと距離を決めず、{costWording}が小さい道で目的地へ向かいます。周回はいつも距離を決めます。",
@@ -726,10 +727,12 @@
     "speed": {
       "name": "巡航速度",
       "usage": "{cruise}を決めます。所要時間と、区間ごとの到達予想の時刻に使います。",
-      "inputUsage": "{cruise}を、目盛りか数値で決めます。",
       "slider": "巡航速度スライダー",
       "rulerUsage": "{cruise}を、目盛りを横に滑らせて決めます。",
       "input": "巡航速度（km/h）",
+      "typeLabel": "巡航速度 {value}（タップで数値を入力）",
+      "typeUsage": "押すと、巡航速度の数値の入力欄に切り替わります。",
+      "inputUsage": "{cruise}を数値で入力します。Enter キーを押すか、欄の外を押すと確定します。",
       "info": "巡航速度の説明",
       "notAverage": "{cruise}です。信号待ちや坂を含めた普段の平均速度ではありません。"
     },

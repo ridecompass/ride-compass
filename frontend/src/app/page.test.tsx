@@ -103,7 +103,10 @@ describe("ルートを作る", () => {
         ),
       }),
     );
-    const speed = await screen.findByRole("spinbutton", { name: translate("conditions.speed.input") });
+    await user.click(
+      await screen.findByRole("button", { name: translate("conditions.speed.typeLabel", { value: "20km/h" }) }),
+    );
+    const speed = screen.getByRole("spinbutton", { name: translate("conditions.speed.input") });
     await user.clear(speed);
     await user.type(speed, "25");
     await user.keyboard("{Escape}");

@@ -12,6 +12,20 @@ export function splitBody(body) {
   return { foreign, rest: foreign.length ? `${foreign.join("\n")}\n\n${rest}` : rest };
 }
 const bodyRest = (body) => splitBody(body).rest;
+// 本文のうちコードの外の文: ``` と ~~~ の囲みの行は空の行にし、行の中の `…` は消す（行の数は変えないので、行の番号は本文と同じ）。
+// 本文へ正規表現を当てる読み方はこれを通す（コードの中の綴りは記号やタグを語っているだけで、見出しや印ではない）。
+const FENCE = /^\s*(```|~~~)/;
+const INLINE = /(`+)(?!`).*?(?<!`)\1(?!`)/g;
+export function prose(text) {
+  let fenced = false;
+  return norm(text).split("\n").map((line) => {
+    if (FENCE.test(line)) {
+      fenced = !fenced;
+      return "";
+    }
+    return fenced ? "" : line.replace(INLINE, "");
+  }).join("\n");
+}
 export const withButton = (body, config, number) =>
   `<!-- flow-gate -->\n[![回答する](${config.urls.gate}/button.svg)](${answerUrl(config, number)})\n<!-- /flow-gate -->\n\n${bodyRest(body)}`;
 // 完了の条件（.claude/skills/file-issue/SKILL.md「issue の形」）。1つの条件はチェックの行から、それより深く字下げした続きの行まで
@@ -23,9 +37,10 @@ const ATTR = /^- (確かめる|見る所と要点): (.+)$/;
 const indent = (l) => /^\s*/.exec(l)[0].length;
 export function conditions(body) {
   const lines = bodyRest(body).split("\n");
+  const bare = prose(bodyRest(body)).split("\n");
   const all = [];
   for (let i = 0; i < lines.length; i++) {
-    const m = CHECK.exec(lines[i]);
+    const m = bare[i].trim() && CHECK.exec(lines[i]);
     if (!m) continue;
     const c = { index: i, text: [m[3].trim()], done: m[2] === "x", verify: "Claude", look: null };
     for (;;) {
@@ -45,23 +60,15 @@ export function conditions(body) {
 }
 // 本文の畳んだ節（.claude/skills/file-issue/SKILL.md「issue の形」）。節は字下げの無い <details> の行から、入れ子の <details> を数えて対になる
 // </details> の行までで、入れ子は節の中身に数える。name は節の頭の <summary> の中身（<details> と同じ行でも次の行でもよい。無ければ undefined）、
-// lines は頭と終わりの間の行。閉じない節は本文の終わりまで。コードの中（`…` と ``` の囲み）の綴りは開き・閉じに数えない（本文はタグを綴りで語る）。
+// lines は頭と終わりの間の行。閉じない節は本文の終わりまで。コードの中の綴りは開き・閉じに数えない（prose）。
 const OPEN = /<details[\s>]/g;
 const CLOSE = /<\/details>/g;
-const FENCE = /^\s*(```|~~~)/;
 export function folds(body) {
   const lines = bodyRest(body).split("\n");
   const all = [];
   let depth = 0;
   let from = -1;
-  let fenced = false;
-  lines.forEach((line, i) => {
-    if (FENCE.test(line)) {
-      fenced = !fenced;
-      return;
-    }
-    if (fenced) return;
-    const l = line.replace(/`[^`]*`/g, "");
+  prose(bodyRest(body)).split("\n").forEach((l, i) => {
     if (!depth && l.startsWith("<details")) {
       from = i;
       all.push({ name: /^<details>\s*<summary>(.+?)<\/summary>/.exec(lines.slice(i, i + 2).join("\n"))?.[1], lines: lines.slice(i + 1) });
@@ -139,11 +146,11 @@ export function confirmConditions(body) {
 // 起こす前にユーザーがチャットで着手を決めた issue の本文の行「採否の答え: 「<ユーザーの言葉>」（<出典>）」。ゲートはこの行のある issue に
 // 採否を問わない（src/decide.js: adoptable）。行を置くのは起票のスクリプトで、担当の実行の中では置かない（.claude/skills/file-issue/scripts/new-issue.mjs）。
 const ADOPTED = /^採否の答え: 「[^」\n]+」（[^）\n]+）\s*$/m;
-export const adoptedOf = (body) => ADOPTED.test(norm(body));
+export const adoptedOf = (body) => ADOPTED.test(prose(body));
 export const adoptedLine = (said) => `採否の答え: ${said.trim()}`;
 // 見る所と要点に、書く者が埋める印（「<…>」・「（…で埋める）」）が残るか。ゲートは、残る条件があれば確かめを問わない。
-// 自動のリンク（<https://…>）は印に数えない。
-export const unfilled = (c) => /<(?!https?:)[^<>\n]+>|（[^）\n]*で埋める）/.test(c.look ?? "");
+// 自動のリンク（<https://…>）とコードの中の綴りは印に数えない。
+export const unfilled = (c) => /<(?!https?:)[^<>\n]+>|（[^）\n]*で埋める）/.test(prose(c.look));
 // Claude が条件の文の頭で指した行に印を付けた本文（.claude/skills/task-work/scripts/check.mjs）。指せるのは残りの条件のうちちょうど1つに
 // 当たるものだけで、ユーザーが確かめる行（ユーザーが値を入れる）は指せない。
 // 本文の頭の回答のボタンは残す。合わなければ problems を返し、本文は返さない。
