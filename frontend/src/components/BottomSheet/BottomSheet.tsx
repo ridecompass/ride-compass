@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
@@ -51,6 +52,7 @@ const COVERED_HEIGHT_PROPERTY = "--mobile-sheet-height";
  * 1段ずつ上下し、つまみを押すと 閉じる→小→中→小 と送る。
  */
 export default function BottomSheet({ title, level, onLevelChange, header, children }: BottomSheetProps) {
+  const t = useTranslations("common");
   const titleId = useId();
   const sectionRef = useRef<HTMLElement>(null);
   // つまんで引いている間の高さ。持ち主へ上げないので、動かす間に持ち主は描き直されない。
@@ -155,11 +157,11 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
       {/* つまみの帯は見た目を細く（24px）し、押せる所は板の上の縁から地図の側へ見えない縁で広げて44pxを保つ（下へ広げると中身の頭の
           押す所に重なる）。 */}
       <Button
-        usage="引くと、パネルが閉じる・小・中の間で1段ずつ変わります。押すと、閉じているときは小へ、小と中は入れ替わります。"
+        usage={t("bottomSheet.handleUsage")}
         variant="ghost"
         size="bare"
         className="relative h-6 min-h-6 w-full flex-shrink-0 cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-border-strong before:content-[''] after:absolute after:inset-x-0 after:-top-5 after:bottom-0 after:content-['']"
-        aria-label="パネルを広げる"
+        aria-label={t("bottomSheet.handle")}
         aria-expanded={level === "medium"}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}

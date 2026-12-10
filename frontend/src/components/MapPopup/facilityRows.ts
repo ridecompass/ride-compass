@@ -1,5 +1,6 @@
 // 地図の点（施設・事故）を1つ1行で見せるための、行の中身。地図の点の層・区間の小窓の区分の一覧が
 // 同じ行を読む。区分の名前・色・絵記号は地図の点と同じ宣言から引く。
+import { translate } from "@/i18n/config";
 import type { PointGlyph } from "@/lib/mapDisplay/legendFilter";
 import { pointCategoryOf, type PointAxis, type PointMember } from "@/lib/mapDisplay/pointLayers";
 import { formatAlongDistance } from "@/lib/geoDistance";
@@ -43,10 +44,12 @@ export function facilityOf(
 ): Facility {
   const { name, at: lngLat, count } = member;
   const first = pointCategoryOf(layer.display_axes[0], properties);
-  const kindLabel = layer.display_axes.map((axis) => pointCategoryOf(axis, properties)?.label ?? "不明").join("・");
+  const kindLabel = layer.display_axes
+    .map((axis) => pointCategoryOf(axis, properties)?.label ?? translate("common.unknown"))
+    .join(translate("common.listSeparator"));
   const facts =
     count > 1
-      ? [`${count}か所`]
+      ? [translate("common.mapPopup.facilityCount", { count: String(count) })]
       : layer.point_facts.flatMap((fact) => {
           const value = properties[fact.property];
           return value == null ? [] : [`${fact.label} ${String(value)}`];
@@ -77,5 +80,5 @@ export function distinctFacilities(facilities: readonly Facility[]): Facility[] 
 export function facilityPosition(km: number, travelledKm: number): string {
   const aheadKm = km - travelledKm;
   const distance = formatAlongDistance(Math.abs(aheadKm) * 1000);
-  return aheadKm < 0 ? `${distance}手前` : `あと${distance}`;
+  return translate(aheadKm < 0 ? "common.mapPopup.behind" : "common.mapPopup.ahead", { distance });
 }

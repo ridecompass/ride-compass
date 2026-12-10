@@ -75,11 +75,15 @@ describe("候補の上の知らせ", () => {
   });
 
   it.each([
-    ["2026-11-16T15:00", "11/16 15:00から先の風は、前の予報の値です。"],
-    [null, null],
-  ])("前に出た予報の風で作った候補が並ぶ間だけ、その風に替わる時刻を知らせる（%s）", (from, notice) => {
+    ["2026-11-16T15:00", true],
+    [null, false],
+  ])("前に出た予報の風で作った候補が並ぶ間だけ、その風に替わる時刻を知らせる（%s）", (from, shown) => {
     renderOutcome({ results: resultsOf({ generated: [FAST, { ...SLOW, wind_previous_run_from: from }] }) });
-    expect(screen.queryByText(/前の予報の値です/)?.textContent ?? null).toBe(notice);
+    const notice = translate("common.previousRun.of", {
+      from: "11/16 15:00",
+      what: translate("common.previousRun.wind"),
+    });
+    expect(screen.queryByText(notice) !== null).toBe(shown);
   });
 
   it("乗り換えで作った経路と同じ道だったので選んだ候補は、一覧の名前で知らせ、そのカードを一覧の横の見える範囲へ送る", () => {

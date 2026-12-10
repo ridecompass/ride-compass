@@ -63,13 +63,13 @@ describe("地図で扱えること", () => {
     expect(marksAt(DESTINATION)).toEqual([expect.objectContaining({ draggable: false })]);
 
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.generate") }));
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     expect(screen.queryByRole("button", { name: "ルート設定" })).toBeNull();
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
     expect(marksAt(DESTINATION)).toEqual([expect.objectContaining({ draggable: false })]);
 
-    await user.click(screen.getByRole("button", { name: "パネルを開く" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.open") }));
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([expect.objectContaining({ draggable: true })]);
     expect(screen.getByRole("button", { name: "経由地1 地図で指定した地点" })).toBeInTheDocument();
@@ -108,7 +108,7 @@ describe("地図で扱えること", () => {
     clickSegment(drawnSegment, HERE);
     expect(screen.queryByRole("group", { name: translate("route.segment.header") })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     clickSegment(drawnSegment, HERE);
     expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
   });
@@ -181,7 +181,7 @@ describe("地図で扱えること", () => {
 
     // 閉じるだけなら、「ルートの候補」で選んだ区間を地図の小窓で読める。
     clickSegment(drawnSegment, HERE);
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
   });
 });

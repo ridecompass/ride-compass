@@ -18,6 +18,7 @@
  *
  * 部品の実寸はテスト環境に無いレイアウトの値なので、枠を見るテストだけ`getBoundingClientRect`をテストが決める。
  */
+import { translate } from "@/i18n/config";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -60,7 +61,7 @@ describe("UsageGuide", () => {
 
     await userEvent.click(screen.getByTestId("no-name"));
 
-    expect(explanation()).toHaveTextContent("この項目");
+    expect(explanation()).toHaveTextContent(translate("common.usageGuide.unnamed"));
   });
 
   it("部品の中の要素を押しても、その部品を説明する", async () => {
@@ -149,7 +150,7 @@ describe("UsageGuide", () => {
   it("部品の外で押して案内の上で離したら、押し始めは捨て、のちに案内で押して部品の上で離しても説明を出さない", () => {
     renderScreen();
     const part = screen.getByRole("button", { name: "地図の色分け" });
-    const guide = screen.getByRole("button", { name: "やめる" });
+    const guide = screen.getByRole("button", { name: translate("common.usageGuide.end") });
 
     fireEvent.pointerDown(screen.getByText("本文の文字"), { clientX: 100, clientY: 100 });
     fireEvent.pointerUp(guide, { clientX: 100, clientY: 100 });
@@ -208,7 +209,7 @@ describe("UsageGuide", () => {
     vi.spyOn(first, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 20, 30, 40));
     vi.spyOn(second, "getBoundingClientRect").mockReturnValue(new DOMRect(200, 20, 30, 40));
     await userEvent.click(first);
-    await userEvent.click(screen.getByRole("button", { name: "説明を閉じる" }));
+    await userEvent.click(screen.getByRole("button", { name: translate("common.usageGuide.close") }));
     const drawn: string[] = [];
     const observer = new MutationObserver((records) => {
       for (const record of records) {

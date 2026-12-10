@@ -1,3 +1,4 @@
+import { translate } from "@/i18n/config";
 import { queryOptions } from "@tanstack/react-query";
 import { backendApi, getOptions, requestApi } from "@/lib/apiClient";
 
@@ -10,7 +11,7 @@ async function placeLink(name: string, lngLat: readonly [number, number]): Promi
         params: { query: { name, latitude: lngLat[1], longitude: lngLat[0] } },
         ...init,
       }),
-    getOptions({ category: "api:placeLink", errorLabel: "外の地図のリンク" }),
+    getOptions({ category: "api:placeLink", errorLabel: translate("common.api.placeLink") }),
   );
   return data.url;
 }

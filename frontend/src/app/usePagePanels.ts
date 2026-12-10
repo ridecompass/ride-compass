@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 import type { SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { useStoredState } from "@/hooks/useStoredState";
@@ -31,9 +32,10 @@ export function mapTapModeOf(panel: Panel | null, settingsTab: SettingsTab, edit
  * `navigating` は走行モードの間（パネルは帯の「ルート」で出す）。
  */
 export function usePagePanels({ navigating, isMobile }: { navigating: boolean; isMobile: boolean }) {
+  const t = useTranslations("route.panels.stored");
   // デスクトップの区分の開閉。
-  const [generateOpen, setGenerateOpen] = useStoredState(GENERATE_OPEN_STORAGE_KEY, "ルート設定の開閉", true);
-  const [outcomeOpen, setOutcomeOpen] = useStoredState(OUTCOME_OPEN_STORAGE_KEY, "ルート結果の開閉", true);
+  const [generateOpen, setGenerateOpen] = useStoredState(GENERATE_OPEN_STORAGE_KEY, t("generateOpen"), true);
+  const [outcomeOpen, setOutcomeOpen] = useStoredState(OUTCOME_OPEN_STORAGE_KEY, t("outcomeOpen"), true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   // デスクトップで2つの区分を開いているとき、地図で効く区分（最後に触った区分。結果が届いたら「ルートの候補」）。
   const [lastTouchedPanel, setLastTouchedPanel] = useState<Panel>("routeSettings");
@@ -41,7 +43,7 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
   const [mobileFace, setMobileFace] = useState<Panel>("routeSettings");
   // 候補の顔で、選んだ候補の詳細（区間ごとの負荷・注意）を出しているか。新しい候補が届いたら、候補のカードへ戻す。
   const [outcomeDetail, setOutcomeDetail] = useState(false);
-  const [sheetLevel, setSheetLevel] = useStoredState<SheetLevel>(SHEET_LEVEL_STORAGE_KEY, "パネルの高さ", "small");
+  const [sheetLevel, setSheetLevel] = useStoredState<SheetLevel>(SHEET_LEVEL_STORAGE_KEY, t("sheetLevel"), "small");
   // 走行中に帯の「ルート」でパネルを出しているか。走り始めと止めたときに閉じる。
   const [ridePanelOpen, setRidePanelOpen] = useState(false);
   const [wasNavigating, setWasNavigating] = useState(navigating);

@@ -10,6 +10,7 @@
  *
  * 描いた幅はテスト環境に無いレイアウトの実寸なので、`getBoundingClientRect`の幅をテストが決める。
  */
+import { translate } from "@/i18n/config";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -42,7 +43,7 @@ function renderPanel(props: Partial<React.ComponentProps<typeof FloatingPanel>> 
 /** パネルを置いている位置（react-rndが付ける`translate`）。 */
 function panelPosition(): { x: number; y: number } {
   const positioned = screen
-    .getByRole("separator", { name: "ドラッグしてパネルを移動" })
+    .getByRole("separator", { name: translate("common.floatingPanel.drag") })
     .closest<HTMLElement>('[style*="translate"]');
   const match = positioned?.style.transform.match(/translate\((-?[\d.]+)px, *(-?[\d.]+)px\)/);
   if (!match) throw new Error("パネルの位置が見つからない");
@@ -65,7 +66,7 @@ describe("FloatingPanel", () => {
   });
 
   it.each([
-    ["文字を渡さなければ✕", undefined, "デバッグログを閉じる"],
+    ["文字を渡さなければ✕", undefined, translate("common.floatingPanel.closeOf", { title: "デバッグログ" })],
     ["文字を渡せばその文字", "やめる", "やめる"],
   ])("閉じるボタン（%s）を押すと、閉じる操作が上がる", async (_, closeLabel, name) => {
     const { onClose } = renderPanel({ closeLabel });

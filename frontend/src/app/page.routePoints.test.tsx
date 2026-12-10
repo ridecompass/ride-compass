@@ -184,7 +184,9 @@ describe("ルートの近くの点", () => {
     const familyMart = drawn("ファミリーマート");
     clickMap(ELSEWHERE, [familyMart]);
     const link = await screen.findByRole("link", { name: "ファミリーマート" });
-    expect(link.closest("li")!.textContent).toBe("ファミリーマート道からの距離 8m");
+    expect(link.closest("li")!.textContent).toBe(
+      `ファミリーマート${translate("common.mapPopup.offRoad")} ${translate("common.mapPopup.meters", { meters: "8" })}`,
+    );
     // 外の地図のリンクは、点の名前と位置で backend に引いた先を開く。
     expect(link).toHaveAttribute("href", "https://maps.example/familymart");
     const [longitude, latitude] = (familyMart.geometry as GeoJSON.Point).coordinates;
@@ -223,13 +225,17 @@ describe("ルートの近くの点", () => {
     // 行きの0.4kmの所。
     rideTo(139.704, 1000);
     await waitFor(() => expect(pointsOnMap()).toHaveProperty(SUPPLY));
-    expect(await familyMartPosition()).toBe("ファミリーマート現在地から あと100m道からの距離 11m");
+    expect(await familyMartPosition()).toBe(
+      `ファミリーマート${translate("common.mapPopup.fromHere")} ${translate("common.mapPopup.ahead", { distance: "100m" })}${translate("common.mapPopup.offRoad")} ${translate("common.mapPopup.meters", { meters: "11" })}`,
+    );
 
     // 折り返して帰りの1.3kmの所。
     rideTo(139.71, 2000);
     rideTo(139.707, 3000);
     await waitFor(async () =>
-      expect(await familyMartPosition()).toBe("ファミリーマート現在地から あと200m道からの距離 11m"),
+      expect(await familyMartPosition()).toBe(
+        `ファミリーマート${translate("common.mapPopup.fromHere")} ${translate("common.mapPopup.ahead", { distance: "200m" })}${translate("common.mapPopup.offRoad")} ${translate("common.mapPopup.meters", { meters: "11" })}`,
+      ),
     );
   });
 });

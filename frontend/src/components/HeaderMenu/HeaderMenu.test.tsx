@@ -13,6 +13,7 @@
  * 押下の状態（`aria-pressed`）——`components/ui/Toggle`へそのまま渡すだけ。「走行ログとアカウント」「利用規約」「プライバシーポリシー」の行き先——固定のリンクの宣言。
  * 版をどこから読むか → `app/api/version/route.test.ts`。走行の記録の中身 → `lib/rideMetrics.test.ts`。
  */
+import { translate } from "@/i18n/config";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -43,7 +44,7 @@ async function openMenu(props: Partial<React.ComponentProps<typeof HeaderMenu>> 
       {...props}
     />,
   );
-  await userEvent.click(screen.getByRole("button", { name: "メニュー" }));
+  await userEvent.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
   return { onToggleDebugConsole, onStartUsageGuide, onShowIntro, onRedrawMap };
 }
 
@@ -55,16 +56,16 @@ describe("HeaderMenu", () => {
       focusedAtStart = document.activeElement;
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "使い方を見る" }));
+    await userEvent.click(screen.getByRole("button", { name: translate("common.headerMenu.usageGuide") }));
 
     expect(onStartUsageGuide).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "使い方を見る" })).not.toBeInTheDocument();
-    expect(focusedAtStart).toBe(screen.getByRole("button", { name: "メニュー" }));
+    expect(screen.queryByRole("button", { name: translate("common.headerMenu.usageGuide") })).not.toBeInTheDocument();
+    expect(focusedAtStart).toBe(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
   });
 
   it.each([
-    ["初回の案内をもう一度見る", "onShowIntro"],
-    ["地図を描き直す", "onRedrawMap"],
+    [translate("common.headerMenu.intro"), "onShowIntro"],
+    [translate("common.headerMenu.redrawMap"), "onRedrawMap"],
   ] as const)("「%s」を押すと、その操作（%s）が上がってメニューが閉じる", async (name, handler) => {
     const handlers = await openMenu();
 
@@ -78,12 +79,14 @@ describe("HeaderMenu", () => {
     it("デバッグモードでなければ項目を出さない", async () => {
       await openMenu({ debugEnabled: false });
 
-      expect(screen.queryByRole("button", { name: /デバッグログ/ })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: translate("common.headerMenu.debugConsole", { shown: "false" }) }),
+      ).not.toBeInTheDocument();
     });
 
     it.each([
-      [false, "デバッグログを表示"],
-      [true, "デバッグログを隠す"],
+      [false, translate("common.headerMenu.debugConsole", { shown: "false" })],
+      [true, translate("common.headerMenu.debugConsole", { shown: "true" })],
     ])("開いている（%s）かを名前で出し、押すと開閉の操作が上がる", async (open, name) => {
       const { onToggleDebugConsole } = await openMenu({ debugEnabled: true, debugConsoleOpen: open });
 
@@ -95,25 +98,31 @@ describe("HeaderMenu", () => {
 
   it("走行の記録が端末にあるときだけ「走行の記録をコピー」を出し、押すと記録を写して写したことを名前で出す", async () => {
     await openMenu();
-    expect(screen.queryByRole("button", { name: /走行の記録/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    expect(
+      screen.queryByRole("button", { name: translate("common.headerMenu.rideMetrics", { copied: "false" }) }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
 
     startRideMetrics();
     stopRideMetrics();
-    await userEvent.click(screen.getByRole("button", { name: "メニュー" }));
-    await userEvent.click(screen.getByRole("button", { name: "走行の記録をコピー" }));
+    await userEvent.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("common.headerMenu.rideMetrics", { copied: "false" }) }),
+    );
 
     expect(await navigator.clipboard.readText()).toBe(formatRideMetrics(readRideMetrics()!));
-    expect(screen.getByRole("button", { name: "走行の記録をコピーしました" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: translate("common.headerMenu.rideMetrics", { copied: "true" }) }),
+    ).toBeInTheDocument();
   });
 
   it.each([
-    ["9c2521ce0123456789abcdef0123456789abcdef", /^RideCompassバージョン 9c2521ce$/],
-    [null, /^RideCompass手元で動いているバージョンです\[本番のバージョンではありません\]。$/],
+    ["9c2521ce0123456789abcdef0123456789abcdef", "9c2521ce"],
+    [null, translate("common.headerMenu.localVersion")],
   ])("頭にアプリの名前と、版の口が返した版（%s）を出す", async (commit, identity) => {
     await openMenu({}, { commit, started_at: "2026-10-08T22:00:00Z" });
 
-    const head = screen.getByText("RideCompass").parentElement;
+    const head = screen.getByText(translate("common.appName")).parentElement;
     await waitFor(() => expect(head).toHaveTextContent(identity));
   });
 });

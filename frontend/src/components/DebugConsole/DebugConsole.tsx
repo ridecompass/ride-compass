@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useDebugEnabled, useDebugLogEntries } from "@/hooks/useDebugLog";
@@ -33,6 +34,7 @@ function entryText(entry: DebugLogEntry): string {
 
 /** デバッグモードのときだけ地図の上に浮かべる、地図の出来事とAPI呼び出しのログ。 */
 export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
+  const t = useTranslations("common.debugConsole");
   const enabled = useDebugEnabled();
   const entries = useDebugLogEntries();
   const listRef = useRef<HTMLDivElement>(null);
@@ -57,7 +59,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
     <FloatingPanel
       open={open}
       onClose={onClose}
-      title={`デバッグログ[${visibleEntries.length}/${entries.length}件]`}
+      title={t("title", { visible: String(visibleEntries.length), total: String(entries.length) })}
       topRem={4.25}
       widthRem={22}
       maxHeightPx={420}
@@ -67,39 +69,35 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
             value={minLevel}
             onChange={(e) => setMinLevel(e.target.value as DebugLogLevel)}
             className={cn("text-caption", "px-1 py-0.5")}
-            aria-label="表示するログレベルの下限"
-            data-usage="出すログの重要度の下限を選びます。下限より低いログは隠れます。"
+            aria-label={t("level")}
+            data-usage={t("levelUsage")}
           >
-            <option value="info">すべて</option>
-            <option value="warn">警告以上</option>
-            <option value="error">エラーのみ</option>
+            {LEVEL_ORDER.map((level) => (
+              <option key={level} value={level}>
+                {t(`levels.${level}`)}
+              </option>
+            ))}
           </Select>
           <Button
-            usage="絞り込んで出ている行を、文字としてコピーします。"
+            usage={t("copyUsage")}
             // コピーするのは絞り込んで画面に出ている行だけ（絞って見つけた数行を渡せるように）。
             onClick={() => copy(visibleEntries.map(entryText).join("\n"))}
             disabled={visibleEntries.length === 0}
-            aria-label={copied ? "表示中のログをコピーしました" : "表示中のログをコピー"}
+            aria-label={t("copy", { copied: String(copied) })}
           >
             <CopyIcon />
           </Button>
-          <Button usage="これまでのログをすべて消します。" onClick={clearDebugLog}>
-            クリア
+          <Button usage={t("clearUsage")} onClick={clearDebugLog}>
+            {t("clear")}
           </Button>
         </>
       }
     >
       {copyError !== null && <p className={cn(textVariants({ variant: "error" }), "mb-1")}>{copyError}</p>}
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-2 py-1 wrap-anywhere">
-        {entries.length === 0 && (
-          <p className={textVariants({ variant: "hint" })}>
-            イベント待機中...[地図を操作するかAPIを呼び出してください]
-          </p>
-        )}
+        {entries.length === 0 && <p className={textVariants({ variant: "hint" })}>{t("waiting")}</p>}
         {entries.length > 0 && visibleEntries.length === 0 && (
-          <p className={textVariants({ variant: "hint" })}>
-            条件に一致するログがありません[フィルタを「すべて」に戻すと{entries.length}件表示されます]
-          </p>
+          <p className={textVariants({ variant: "hint" })}>{t("noMatch", { total: String(entries.length) })}</p>
         )}
         {visibleEntries.map((entry) => {
           const detail = detailText(entry);

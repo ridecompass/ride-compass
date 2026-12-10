@@ -67,6 +67,7 @@ function outcomeParts({ route, profileLayers, mapTheme, onRide, panels, isMobile
 /** デスクトップの左のパネル。モバイルの板の顔と同じ区分。 */
 export function DesktopRoutePanels(props: RoutePanelsProps) {
   const { panels, isMobile, navigating, route, settingsTab, onSettingsTabChange, settingsBody } = props;
+  const t = useTranslations();
   if (isMobile || !panels.panelsShown) return null;
   const outcome = outcomeParts(props);
   // 走行中に出したパネルは、帯の「ルート」で閉じる（畳むボタンを並べない）。開いている間は「ルート設定」の見出しの行の右端に
@@ -76,12 +77,12 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
       variant={panels.sidebarCollapsed ? undefined : "ghost"}
       size={panels.sidebarCollapsed ? "md" : "close"}
       onClick={panels.toggleSidebar}
-      aria-label={panels.sidebarCollapsed ? "パネルを開く" : "パネルを閉じる"}
+      aria-label={panels.sidebarCollapsed ? t("route.panels.open") : t("route.panels.close")}
       className="self-start"
-      usage="左のパネルを畳んで、地図を広く見せます。もう一度押すと開きます。"
+      usage={t("route.panels.toggleUsage")}
       {...{ [PANEL_NEUTRAL_ATTRIBUTE]: "" }}
     >
-      {panels.sidebarCollapsed ? "☰" : "✕"}
+      {panels.sidebarCollapsed ? t("common.marks.menu") : t("common.marks.close")}
     </Button>
   );
   return (
@@ -94,7 +95,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
           <div {...panels.touchPanel("routeSettings")}>
             <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
               <SectionDisclosure
-                title="ルート設定"
+                title={t("route.settingsTabs.label")}
                 active={panels.activePanel === "routeSettings"}
                 trailing={sidebarToggle}
                 subheader={
@@ -106,7 +107,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
                 }
                 open={panels.generateOpen}
                 onOpenChange={panels.setGenerateOpen}
-                usage="押すと開いたり畳んだりします。ルートを作る条件をここで決めます。"
+                usage={t("route.panels.settingsUsage")}
               >
                 {settingsBody}
               </SectionDisclosure>
@@ -115,7 +116,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
 
           <div {...panels.touchPanel("routeOutcome")}>
             <SectionDisclosure
-              title="ルートの候補"
+              title={t("route.outcome.list")}
               active={panels.activePanel === "routeOutcome"}
               trailing={
                 outcome.actions !== null ? (
@@ -124,7 +125,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
               }
               open={panels.outcomeOpen}
               onOpenChange={panels.setOutcomeOpen}
-              usage="押すと開いたり畳んだりします。作った候補と、その負荷の内訳がここに並びます。"
+              usage={t("route.panels.outcomeUsage")}
             >
               <div className="flex flex-col gap-2">
                 <PreviousCandidatesBar previous={route.previous} />
@@ -157,13 +158,13 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       <SplitRow
         start={
           <Button
-            usage="作った候補の一覧へ戻ります。"
+            usage={t("route.panels.backToOutcomeUsage")}
             variant="text"
             size="sm"
             edge="start"
             onClick={() => panels.setMobileFace("routeOutcome")}
           >
-            ‹ 候補へ戻る {route.results.routes.length}件
+            {t("route.panels.backToOutcomeCount", { count: String(route.results.routes.length) })}
           </Button>
         }
       />
@@ -200,7 +201,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       );
     return (
       <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
-        <BottomSheet {...sheetProps} title="ルート設定" header={header}>
+        <BottomSheet {...sheetProps} title={t("route.settingsTabs.label")} header={header}>
           {settingsBody}
         </BottomSheet>
       </Tabs>
@@ -213,7 +214,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     return (
       <BottomSheet
         {...sheetProps}
-        title="ルートの候補"
+        title={t("route.outcome.list")}
         header={
           <SplitRow
             start={
@@ -221,13 +222,13 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
                 variant="text"
                 size="sm"
                 edge="start"
-                usage="作った候補の一覧へ戻ります。"
+                usage={t("route.panels.backToOutcomeUsage")}
                 onClick={() => {
                   panels.setOutcomeDetail(false);
                   results.selectSegment(null);
                 }}
               >
-                ‹ 候補へ戻る
+                {t("route.panels.backToOutcome")}
               </Button>
             }
             end={
@@ -248,7 +249,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   return (
     <BottomSheet
       {...sheetProps}
-      title="ルートの候補"
+      title={t("route.outcome.list")}
       header={
         <>
           {previousBar}
@@ -258,10 +259,10 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
                 variant="text"
                 size="sm"
                 edge="start"
-                usage="ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。"
+                usage={t("route.panels.changeConditionsUsage")}
                 onClick={() => panels.setMobileFace("routeSettings")}
               >
-                条件を変える
+                {t("route.panels.changeConditions")}
               </Button>
             }
             end={outcome.actions}

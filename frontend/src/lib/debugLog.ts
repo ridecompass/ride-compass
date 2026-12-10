@@ -2,6 +2,7 @@
 // フレームワーク非依存のシングルトンとして持つことで、Reactコンポーネントだけでなく
 // services/配下のfetchラッパーや地図のイベントハンドラからも直接呼べるようにする。
 
+import { translate } from "@/i18n/config";
 import { readStored, writeStored } from "@/lib/safeStorage";
 
 export type DebugLogLevel = "info" | "warn" | "error";
@@ -18,7 +19,7 @@ export interface DebugLogEntry {
 const STORAGE_KEY = "ridecompass:debug-enabled";
 const MAX_ENTRIES = 300;
 
-const LABEL = "デバッグログの表示";
+const LABEL = translate("common.stored.debugConsoleShown");
 // 端末の保存値は、初めて要るときに読む（サーバー側の描画では読めない）。
 let enabled: boolean | undefined;
 let entries: DebugLogEntry[] = [];

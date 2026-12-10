@@ -33,16 +33,18 @@ describe("ヘッダーとメニュー", () => {
     onBackend("GET", "/api/client-config", () => Response.json({ detail: "失敗" }, { status: 502 }));
     onBackend("GET", "/api/weather/warnings", () => Response.json({ detail: "失敗" }, { status: 502 }));
     const { user } = renderHome();
+    const here = translate("common.here");
+    const config = translate("common.clientConfig.label");
     const missing = () => screen.getByRole("button", { name: /を取得できていません。押すと/ });
-    await waitFor(() => expect(missing()).toHaveAccessibleName(/現在地.*画面の設定|画面の設定.*現在地/));
+    await waitFor(() => expect(missing()).toHaveAccessibleName(new RegExp(`${here}.*${config}|${config}.*${here}`)));
     expect(missing()).not.toHaveAccessibleName(/警報/);
 
     await user.click(screen.getByRole("button", { name: translate("map.locate.label") }));
-    expect(screen.getByText(/現在地を取得できませんでした/)).toBeInTheDocument();
+    expect(screen.getByText(translate("common.location.failed"))).toBeInTheDocument();
 
     clickMap(HERE);
     await waitFor(() => expect(missing()).toHaveAccessibleName(/警報/));
-    expect(missing()).not.toHaveAccessibleName(/現在地/);
+    expect(missing()).not.toHaveAccessibleName(new RegExp(here));
   });
 
   it("ヘッダーの観測値の失敗の印は、間隔ごとに取り直している間も出したままにする", async () => {
@@ -81,16 +83,22 @@ describe("ヘッダーとメニュー", () => {
     const { user } = renderHome();
     // 地図を開いたあとに入れる（代役の地図は基礎地図の道路を持たず、地図がそのことをデバッグログへ警告する）。
     act(() => setDebugEnabled(true));
-    await user.click(screen.getByRole("button", { name: "メニュー" }));
-    await user.click(screen.getByRole("button", { name: "使い方を見る" }));
-    expect(screen.getByText("説明モード")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "やめる" }));
-    expect(screen.queryByText("説明モード")).toBeNull();
+    await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
+    await user.click(screen.getByRole("button", { name: translate("common.headerMenu.usageGuide") }));
+    const endGuide = () => screen.queryByRole("button", { name: translate("common.usageGuide.end") });
+    await user.click(endGuide()!);
+    expect(endGuide()).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "メニュー" }));
-    await user.click(screen.getByRole("button", { name: "デバッグログを表示" }));
-    expect(screen.getByText(/^デバッグログ\[/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^デバッグログ\[.*を閉じる$/ }));
-    expect(screen.queryByText(/^デバッグログ\[/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
+    await user.click(
+      screen.getByRole("button", { name: translate("common.headerMenu.debugConsole", { shown: "false" }) }),
+    );
+    const levelSelect = () => screen.queryByRole("combobox", { name: translate("common.debugConsole.level") });
+    expect(levelSelect()).toBeInTheDocument();
+    // 見出しの件数はログの数で変わるので、件数の所を数字なら何でもよい形にして閉じるボタンを引く。
+    const title = translate("common.debugConsole.title", { visible: "#", total: "#" });
+    const closeName = translate("common.floatingPanel.closeOf", { title }).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${closeName.replaceAll("#", "\\d+")}$`) }));
+    expect(levelSelect()).toBeNull();
   });
 });

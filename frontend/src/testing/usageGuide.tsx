@@ -1,5 +1,6 @@
 // 説明を見る状態（`components/UsageGuide/UsageGuide.tsx`）を、説明の引き方が分かれる部品を並べた画面の上で描く足場。
 // 押されたかを見る受け口（生成・値を動かすキー）と終える操作を返す。`explanation`は出ている説明の面を引く。
+import { translate } from "@/i18n/config";
 import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
@@ -50,5 +51,5 @@ export function renderScreen() {
 }
 
 export function explanation() {
-  return screen.queryByRole("dialog", { name: "使い方の説明" });
+  return screen.queryByRole("dialog", { name: translate("common.usageGuide.popover") });
 }

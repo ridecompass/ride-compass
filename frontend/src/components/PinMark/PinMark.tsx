@@ -1,3 +1,4 @@
+import { translate } from "@/i18n/config";
 import type { CSSProperties } from "react";
 import { GoalFlagIcon, StartFlagIcon } from "@/components/ui/icons/icons";
 import palette from "@/types/generated/palette.json";
@@ -27,9 +28,9 @@ export function originMarkColor(located: boolean): string {
 
 /** 地点の呼び名（地図のピンの読み上げ名・地点の一覧の行と小窓の見出し）。経由地は訪問の順の番号を添える（「経由地2」）。 */
 export function pinMarkName(role: PinRole, label?: string): string {
-  if (role === "origin") return "出発地";
-  if (role === "destination") return "目的地";
-  return `経由地${label ?? ""}`;
+  if (role === "origin") return translate("common.pin.origin");
+  if (role === "destination") return translate("common.pin.destination");
+  return translate("common.pin.waypoint", { label: label ?? "" });
 }
 
 interface PinMarkProps {

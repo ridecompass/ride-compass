@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
@@ -31,6 +32,7 @@ export default function InfoPopover({
   triggerContent,
   children,
 }: InfoPopoverProps) {
+  const t = useTranslations("common");
   const [open, setOpen] = useState(false);
   const trigger = (
     <PopoverTrigger asChild>
@@ -38,8 +40,8 @@ export default function InfoPopover({
         variant="info"
         size="bare"
         className={triggerClassName}
-        aria-label={`${triggerAriaLabel}を${open ? "隠す" : "表示"}`}
-        usage="隣の言葉・数値の意味を表示します。"
+        aria-label={t(open ? "info.hide" : "info.show", { name: triggerAriaLabel })}
+        usage={t("info.usage")}
       >
         {triggerContent ?? <InfoIcon />}
       </Button>

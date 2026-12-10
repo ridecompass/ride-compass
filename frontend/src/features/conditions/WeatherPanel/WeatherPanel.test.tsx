@@ -80,7 +80,9 @@ describe("WeatherPanel 観測値", () => {
   it("気温・風速と風向・10分間の降水量を小数1桁で出す", () => {
     renderPanel({ amedas: observation({ precipitation_10min_mm: 1.25 }) });
     expect(screen.getByText(stat(TEMPERATURE)).parentElement).toHaveTextContent("21.4℃");
-    expect(screen.getByText("東の風:").parentElement).toHaveTextContent("3.3m/s");
+    expect(screen.getByText(translate("common.windFrom", { direction: "東" }).trim()).parentElement).toHaveTextContent(
+      "3.3m/s",
+    );
     expect(screen.getByText(stat(PRECIPITATION)).parentElement).toHaveTextContent("1.3mm");
   });
 

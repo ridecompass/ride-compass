@@ -7,6 +7,7 @@
  * ここで見ないもの: 引いている間の高さと、板が覆う高さを地図の隅へ渡すこと（実寸が要る。`e2e/mobile-route-result.spec.ts`）。
  * 段ごとに何を出すか（中身が決める）→ `app/page.mobile.test.tsx`。
  */
+import { translate } from "@/i18n/config";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -23,7 +24,7 @@ function Harness({ initial }: { initial: SheetLevel }) {
   );
 }
 
-const grip = () => screen.getByRole("button", { name: "パネルを広げる" });
+const grip = () => screen.getByRole("button", { name: translate("common.bottomSheet.handle") });
 const level = () => screen.getByRole("region", { name: "板" }).getAttribute("data-level");
 
 describe("BottomSheet", () => {

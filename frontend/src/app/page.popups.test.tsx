@@ -92,7 +92,11 @@ describe("地図の小窓", () => {
     doubleClickMap(HERE);
     expect(screen.getByRole("link", { name: "角の店" })).toBeInTheDocument();
     expect(selectedSectionOnMap()).toHaveLength(1);
-    await user.click(within(header(translate("map.popup.pointHeader"))!).getByRole("button", { name: "‹ 区間" }));
+    await user.click(
+      within(header(translate("map.popup.pointHeader"))!).getByRole("button", {
+        name: translate("common.mapPopup.backToSegment"),
+      }),
+    );
     expect(header(translate("route.segment.header"))).toBeInTheDocument();
 
     // 重なった点は全部並べ、名前の無い点は種類の名前で並べる（名前の無い点は外の地図のリンクを持たない）。
@@ -159,7 +163,7 @@ describe("地図の小窓", () => {
 
   it("道のタイルより寄せた倍率で押すと、道のタイルがあるいちばん寄ったズームで近くの道を問う", async () => {
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     await settle();
     const asked = onBackend("POST", "/api/region/roads-at", () => Response.json([]));
     const around = {
@@ -178,7 +182,7 @@ describe("地図の小窓", () => {
 
   it("押した道を問うたコマの印が古いと断られたら、道の小窓は開かず、コマの一覧を読み直す（次に押すと新しい印で問う）", async () => {
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     await settle();
     const framesRead = onBackend("GET", "/api/region/time-frames", () => Response.json(WIDE_TIME_FRAMES));
     const asked = onBackend("POST", "/api/region/roads-at", () => Response.json({ detail: "古い印" }, { status: 409 }));

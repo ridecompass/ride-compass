@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/Button/Button";
@@ -41,6 +42,7 @@ export default function FloatingPanel({
   closeLabel,
   layer = "panel",
 }: FloatingPanelProps) {
+  const t = useTranslations("common");
   const panelRef = useRef<HTMLDivElement>(null);
   const rndRef = useRef<Rnd>(null);
 
@@ -96,27 +98,27 @@ export default function FloatingPanel({
           <div
             className="floating-panel-drag-handle cursor-grab touch-none px-1 text-muted"
             role="separator"
-            aria-label="ドラッグしてパネルを移動"
-            title="ドラッグして移動"
+            aria-label={t("floatingPanel.drag")}
+            title={t("floatingPanel.dragTitle")}
           >
-            ⠿
+            {t("marks.dragHandle")}
           </div>
           <strong className="min-w-0 flex-1 truncate">{title}</strong>
           <div className="flex items-center gap-2">
             {headerButtons}
             {closeLabel ? (
-              <Button usage="このパネルを閉じます。" onClick={onClose}>
+              <Button usage={t("floatingPanel.closeUsage")} onClick={onClose}>
                 {closeLabel}
               </Button>
             ) : (
               <Button
-                usage="このパネルを閉じます。"
+                usage={t("floatingPanel.closeUsage")}
                 variant="ghost"
                 size="close"
                 onClick={onClose}
-                aria-label={`${title}を閉じる`}
+                aria-label={t("floatingPanel.closeOf", { title })}
               >
-                ✕
+                {t("marks.close")}
               </Button>
             )}
           </div>

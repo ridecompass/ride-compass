@@ -7,6 +7,7 @@
  * ここで見ないもの: トリガーの中身の差し替え（`triggerContent`）——ボタンの中へそのまま置くだけ。
  * 浮きパネルの置き方（`side`）——Radix Popoverの振る舞いで、テスト環境に実寸が無い。
  */
+import { translate } from "@/i18n/config";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -18,13 +19,19 @@ describe("InfoPopover", () => {
     render(<InfoPopover triggerAriaLabel="欠損割合の見方">説明の文</InfoPopover>);
     expect(screen.queryByText("説明の文")).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "欠損割合の見方を表示" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("common.info.show", { name: "欠損割合の見方" }) }),
+    );
     expect(await screen.findByText("説明の文")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "欠損割合の見方を隠す" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("common.info.hide", { name: "欠損割合の見方" }) }),
+    );
 
     expect(screen.queryByText("説明の文")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "欠損割合の見方を表示" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: translate("common.info.show", { name: "欠損割合の見方" }) }),
+    ).toBeInTheDocument();
   });
 
   it("見出しを渡すと、トリガーの手前に出す", () => {
@@ -34,7 +41,7 @@ describe("InfoPopover", () => {
       </InfoPopover>,
     );
 
-    const trigger = screen.getByRole("button", { name: "平均速度の説明を表示" });
+    const trigger = screen.getByRole("button", { name: translate("common.info.show", { name: "平均速度の説明" }) });
     expect(trigger.parentElement).toHaveTextContent(/^平均速度/);
   });
 });

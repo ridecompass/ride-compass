@@ -67,7 +67,7 @@ export function useRowDetails(label: string, description: string | undefined, pa
             "leading-none",
           )}
         >
-          {translate("map.marks.disclosure")}
+          {translate("common.marks.disclosure")}
         </span>
       </Button>
     ),
