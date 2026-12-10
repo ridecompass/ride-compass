@@ -56,21 +56,21 @@ interface RouteFormProps extends Omit<PointListProps, "conditions" | "mobile"> {
 }
 
 const MAX_DISTANCE_KM = routeGenerateConfig.max_distance_km;
-/** 距離の目標のルーラーのコマ。止まる刻みごとに1コマで（下限は1刻み分）、10kmごとに太い目盛りと数を付ける。 */
+/** 距離の目標のルーラーのコマ。止まる刻みごとに1コマで（下限は1刻み分）、20kmごとに長い線と数字を、その間の10kmに中の線を置く。 */
 const DISTANCE_FRAMES: RulerFrame[] = Array.from({ length: Math.floor(MAX_DISTANCE_KM / DISTANCE_STEP_KM) }, (_, i) => {
   const km = rulerKm(i);
-  const major = km % 10 === 0;
-  return { label: `${km}km`, major, tickLabel: major ? String(km) : undefined };
+  const tick = km % 20 === 0 ? "major" : km % 10 === 0 ? "mid" : undefined;
+  return { label: `${km}km`, tick, tickLabel: tick === "major" ? String(km) : undefined };
 });
 
-/** 目盛りの`index`番目のコマ（左端に足したコマの数`offset`を除いて数える）の距離（km）。 */
-function rulerKm(index: number, offset = 0): number {
-  return (index + 1 - offset) * DISTANCE_STEP_KM;
+/** 目盛りの`index`番目のコマの距離（km）。 */
+function rulerKm(index: number): number {
+  return (index + 1) * DISTANCE_STEP_KM;
 }
 
-/** 距離`distanceInput`（km）のコマの番号（左端に足したコマの数`offset`を含めて数える）。 */
-function rulerIndex(distanceInput: string, offset = 0): number {
-  return Number(distanceInput) / DISTANCE_STEP_KM - 1 + offset;
+/** 距離`distanceInput`（km）のコマの番号。 */
+function rulerIndex(distanceInput: string): number {
+  return Number(distanceInput) / DISTANCE_STEP_KM - 1;
 }
 
 /** 距離の値の文。距離を指定していなければ「指定なし」。 */
@@ -135,7 +135,7 @@ export default function RouteForm({
         {mobile === undefined ? (
           <>
             {/* 上から「何を作るか（形と距離の縛り）」→「地点」の順に並べる。形と「距離を指定」（目的地へ向かうときだけ。周回はいつも
-                長さを決める）を1行に、ルーラーと値を次の行に置く。外している間もルーラーは出したまま薄くする（入れ直すと前の値に戻ることが見える）。 */}
+                長さを決める）を1行に、ルーラーを次の行に置く。外している間もルーラーは出したまま薄くする（入れ直すと前の値に戻ることが見える）。 */}
             <div className="mb-1 flex flex-wrap items-center gap-1">
               <ShapeToggle conditions={conditions} className="flex-none" />
               {!conditions.loop && (
@@ -151,7 +151,7 @@ export default function RouteForm({
                 </Toggle>
               )}
             </div>
-            <div className="mb-2 flex items-center gap-1">
+            <div className="mb-2 flex items-end gap-1">
               <Ruler
                 frames={DISTANCE_FRAMES}
                 index={rulerIndex(distanceInput)}
@@ -161,18 +161,9 @@ export default function RouteForm({
                 className="min-w-0 flex-1 touch-pan-y"
                 usage={t("route.routeForm.distanceUsage")}
               />
-              <span
-                className={cn(
-                  // 値の桁が変わってもルーラーの幅を変えない（滑らせている途中に幅が変わると、ルーラーが測り直して指から外れる）。
-                  "text-body min-w-13 flex-none text-right tabular-nums",
-                  !distanceTargeted && `text-muted`,
-                )}
-              >
-                {distanceText(distanceTargeted, distanceInput)}
-              </span>
               <InfoPopover
                 triggerAriaLabel={t("common.infoOf", { name: t("route.routeForm.distance") })}
-                triggerClassName="flex-none"
+                triggerClassName="flex-none mb-1"
               >
                 <GuideText
                   text={[
@@ -279,8 +270,8 @@ function MobileGenerateTab({ conditions, points, onOpenDetails }: MobileGenerate
 }
 
 /**
- * 「ルート生成」の右につなぐ距離の操作。押すと、ボタンの上に目盛りを開く。決めるかといくつにするかを1つの選択にし、目的地へ向かうときは目盛りの
- * 左端のコマを「指定なし」にする（周回はいつも長さを決めるので持たない）。
+ * 「ルート生成」の右につなぐ距離の操作。押すと、ボタンの上に目盛りを開く。目的地へ向かうときは、目盛りの左に「指定なし」を置き、
+ * 選ぶと目盛りを薄くする。目盛りに触れると距離を決め直す（周回はいつも長さを決めるので「指定なし」を持たない）。
  */
 function DistanceChip({
   conditions,
@@ -291,9 +282,9 @@ function DistanceChip({
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const lengthName = t(loop ? "route.routeForm.loopLength" : "route.routeForm.routeLength");
-  // 目的地へ向かうときは、目盛りの左端に「指定なし」のコマを足す。
-  const offset = loop ? 0 : 1;
   const value = distanceText(distanceTargeted, distanceInput);
+  // 周回は「指定なし」を持たないので、決めた側の選択（目的地へ戻ったときに使う）を書き換えない。
+  const target = () => !loop && setDistanceTargeted(true);
   return (
     <>
       <Button
@@ -313,21 +304,31 @@ function DistanceChip({
         <DisclosureMark className={cn(open && "rotate-180")} />
       </Button>
       {open && (
-        <div id={panelId} className="order-first flex min-w-0 basis-full pb-2">
-          <Ruler
-            frames={
-              loop ? DISTANCE_FRAMES : [{ label: t("route.routeForm.noDistance"), major: true }, ...DISTANCE_FRAMES]
-            }
-            index={loop || distanceTargeted ? rulerIndex(distanceInput, offset) : 0}
-            onIndexChange={(i) => {
-              const km = rulerKm(i, offset);
-              if (km > 0) setDistanceInput(String(km));
-              if (!loop) setDistanceTargeted(km > 0);
-            }}
-            ariaLabel={lengthName}
-            className="min-w-0 flex-1 touch-pan-y"
-            usage={t("route.routeForm.distanceUsage")}
-          />
+        <div id={panelId} className="order-first flex min-w-0 basis-full items-end gap-2 pb-2">
+          {!loop && (
+            <Toggle
+              variant="outline"
+              className="mb-1 flex-none"
+              pressed={!distanceTargeted}
+              onClick={() => setDistanceTargeted(!distanceTargeted)}
+              usage={t("route.routeForm.noDistanceUsage")}
+            >
+              {t("route.routeForm.noDistance")}
+            </Toggle>
+          )}
+          <div className={cn("min-w-0 flex-1", !distanceTargeted && "opacity-40")} onPointerDown={target}>
+            <Ruler
+              frames={DISTANCE_FRAMES}
+              index={rulerIndex(distanceInput)}
+              onIndexChange={(i) => {
+                setDistanceInput(String(rulerKm(i)));
+                target();
+              }}
+              ariaLabel={lengthName}
+              className="touch-pan-y"
+              usage={t("route.routeForm.distanceUsage")}
+            />
+          </div>
         </div>
       )}
     </>

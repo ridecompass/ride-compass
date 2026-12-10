@@ -3,9 +3,7 @@
 import { Button } from "@/components/ui/Button/Button";
 import { BackToNowIcon } from "@/components/ui/icons/lucideIcons";
 import Ruler, { type RulerFrame } from "@/components/ui/Ruler/Ruler";
-import { textVariants } from "@/components/ui/Text/Text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
-import { cn } from "@/lib/cn";
 import { useTranslations } from "next-intl";
 import { ForwardMark, PreviousMark } from "@/components/ui/icons/marks";
 
@@ -26,7 +24,7 @@ interface DynamicLayerTimeSliderProps {
   onStepChange: (step: string) => void;
 }
 
-/** 出発時刻を選ぶルーラーと、刻みの切り替え・1コマ送り・現在へ戻すボタン。時刻の計算は知らない（コマの並びは呼ぶ側が作る）。 */
+/** 出発時刻を選ぶルーラー（選んだ日時は針の上の札に出る）と、刻みの切り替え・1コマ送り・現在へ戻すボタン。時刻の計算は知らない（コマの並びは呼ぶ側が作る）。 */
 export default function DynamicLayerTimeSlider({
   frames,
   index,
@@ -42,26 +40,22 @@ export default function DynamicLayerTimeSlider({
   // 端では押せないので、動かした先は必ず範囲の中。
   const stepIndex = (delta: number) => onIndexChange(index + delta);
 
-  const frame = frames[index];
-
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-2">
-        <div className={cn(textVariants({ variant: "heading" }), "touch-none tabular-nums")}>{frame.label}</div>
-        <ToggleGroup
-          value={step}
-          onValueChange={onStepChange}
-          aria-label={t("step", { name: ariaLabel })}
-          usage={t("stepUsage")}
-        >
-          {steps.map((option) => (
-            <ToggleGroupItem key={option.value} value={option.value} className="py-0.5">
-              {option.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-      <div className="flex items-center gap-2">
+      <ToggleGroup
+        value={step}
+        onValueChange={onStepChange}
+        className="self-start"
+        aria-label={t("step", { name: ariaLabel })}
+        usage={t("stepUsage")}
+      >
+        {steps.map((option) => (
+          <ToggleGroupItem key={option.value} value={option.value} className="py-0.5">
+            {option.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <div className="flex items-end gap-2">
         <Button
           usage={t("previousUsage")}
           variant="stepper"

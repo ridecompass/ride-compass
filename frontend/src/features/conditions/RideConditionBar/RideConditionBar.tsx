@@ -22,7 +22,7 @@ import {
 } from "./departureTimeline";
 import { Button } from "@/components/ui/Button/Button";
 import { NumberInput } from "@/components/ui/NumberInput/NumberInput";
-import Ruler, { type RulerFrame } from "@/components/ui/Ruler/Ruler";
+import Ruler, { RULER_BADGE_CLASS, type RulerFrame } from "@/components/ui/Ruler/Ruler";
 import { Input } from "@/components/ui/Input/Input";
 import { textVariants } from "@/components/ui/Text/Text";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
@@ -52,12 +52,57 @@ interface RideConditionBarProps {
 
 const subscribeNothing = () => () => {};
 
-/** 巡航速度の目盛り。1km/h刻みで、5km/hごとに太くして数字を付ける。 */
+/** 巡航速度の目盛り。1km/h刻みで、10km/hごとに長い線と数字を、その間の5km/hに中の線を置く。 */
 const SPEED_FRAMES: RulerFrame[] = Array.from({ length: MAX_SPEED_KMH - MIN_SPEED_KMH + 1 }, (_, i) => {
   const kmh = MIN_SPEED_KMH + i;
-  const major = kmh % 5 === 0;
-  return { label: `${kmh}km/h`, major, tickLabel: major ? String(kmh) : undefined };
+  const tick = kmh % 10 === 0 ? "major" : kmh % 5 === 0 ? "mid" : undefined;
+  return { label: speedText(kmh), tick, tickLabel: tick === "major" ? String(kmh) : undefined };
 });
+
+function speedText(kmh: number): string {
+  return `${kmh}km/h`;
+}
+
+/** 巡航速度の目盛りの針の上の札。押すと、札の場所で数値を打てる欄に替わり、欄を離れると札へ戻る。 */
+function SpeedBadge({ speedKmh, onSpeedKmhChange }: Pick<RideConditionBarProps, "speedKmh" | "onSpeedKmhChange">) {
+  const t = useTranslations("conditions.speed");
+  const [typing, setTyping] = useState(false);
+  if (!typing) {
+    return (
+      <Button
+        variant="primary"
+        size="bare"
+        className={RULER_BADGE_CLASS}
+        onClick={() => setTyping(true)}
+        aria-label={t("typeLabel", { value: speedText(speedKmh) })}
+        usage={t("typeUsage")}
+      >
+        {speedText(speedKmh)}
+      </Button>
+    );
+  }
+  return (
+    <span className="flex h-6 items-center gap-1">
+      <NumberInput
+        // 札を押して出した欄なので、そのまま打てるようにする。
+        autoFocus
+        commitOn="commit"
+        aria-label={t("input")}
+        data-usage={t("inputUsage", { cruise: CRUISE_SPEED_LABEL })}
+        inputMode="numeric"
+        min={MIN_SPEED_KMH}
+        max={MAX_SPEED_KMH}
+        step={1}
+        value={speedKmh}
+        onValueChange={(next) => onSpeedKmhChange(clampSpeedKmh(next))}
+        onBlur={() => setTyping(false)}
+        onKeyDown={(e) => e.key === "Enter" && setTyping(false)}
+        className="h-6 w-16 tabular-nums"
+      />
+      <span className={textVariants({ variant: "hint" })}>km/h</span>
+    </span>
+  );
+}
 
 /** 列のアイコンボタン。アイコンの下へ現在値を出し、読み上げ（aria-label）・ホバー（title）は同じ名前から作る。
  * `PopoverTrigger asChild`が開閉の props と ref をここへ渡すので、受けたものはそのままボタンへ通す。 */
@@ -170,28 +215,15 @@ function RideConditionPanel({
       </section>
       <section className="flex flex-col gap-1">
         <h2 className={textVariants({ variant: "label" })}>{t("speed.name")}</h2>
-        <div className="flex items-center gap-2" data-usage={t("speed.inputUsage", { cruise: CRUISE_SPEED_LABEL })}>
-          <Ruler
-            frames={SPEED_FRAMES}
-            index={speedKmh - MIN_SPEED_KMH}
-            onIndexChange={(i) => onSpeedKmhChange(MIN_SPEED_KMH + i)}
-            ariaLabel={t("speed.slider")}
-            className="min-w-0 flex-1 touch-pan-y"
-            usage={t("speed.rulerUsage", { cruise: CRUISE_SPEED_LABEL })}
-          />
-          <NumberInput
-            commitOn="commit"
-            aria-label={t("speed.input")}
-            inputMode="numeric"
-            min={MIN_SPEED_KMH}
-            max={MAX_SPEED_KMH}
-            step={1}
-            value={speedKmh}
-            onValueChange={(next) => onSpeedKmhChange(clampSpeedKmh(next))}
-            className="h-8 w-18 tabular-nums"
-          />
-          <span className={textVariants({ variant: "hint" })}>km/h</span>
-        </div>
+        <Ruler
+          frames={SPEED_FRAMES}
+          index={speedKmh - MIN_SPEED_KMH}
+          onIndexChange={(i) => onSpeedKmhChange(MIN_SPEED_KMH + i)}
+          ariaLabel={t("speed.slider")}
+          className="touch-pan-y"
+          usage={t("speed.rulerUsage", { cruise: CRUISE_SPEED_LABEL })}
+          badge={<SpeedBadge speedKmh={speedKmh} onSpeedKmhChange={onSpeedKmhChange} />}
+        />
         <div className="flex items-center gap-1">
           <p className={textVariants({ variant: "hint" })}>{CRUISE_SPEED_LABEL}</p>
           <InfoPopover triggerAriaLabel={t("speed.info")}>
@@ -231,7 +263,7 @@ export default function RideConditionBar({
   const departureName = departureLabel
     ? t("bar.withValue", { name: t("departure.name"), value: departureLabel.join(" ") })
     : t("departure.name");
-  const speedLabel = `${speedKmh}km/h`;
+  const speedLabel = speedText(speedKmh);
   const panel = { departureTime, onDepartureTimeChange, onDepartureNow, speedKmh, onSpeedKmhChange };
 
   return (
