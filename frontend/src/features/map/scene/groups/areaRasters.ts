@@ -10,7 +10,7 @@ import regionTileConfig from "@/types/generated/region-tile-config.json";
 
 import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
 
-/** 面の濃さ。**動かす前に`docs/modules/frontend/static-map-layers.md`「面の濃さ」を読む**
+/** 面の濃さ。**動かす前に`docs/modules/frontend/map-colors.md`「面の濃さ」を読む**
  * ——下限・上限の両方に根拠がある。 */
 const AREA = mapDisplay.area;
 

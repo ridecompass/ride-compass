@@ -56,7 +56,7 @@ export async function renderedRoads(page: Page, sourceId: string): Promise<Recor
 }
 
 /** 負荷の色分けのピル（押すとレンズの一覧を開く）。 */
-function lensPill(page: Page) {
+export function lensPill(page: Page) {
   return page.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) });
 }
 

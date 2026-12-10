@@ -4,12 +4,12 @@ import type { CaptureScript } from "../context";
 //   node frontend/scripts/capture.mjs --app production --script frontend/capture/examples/road-detail.ts
 //   node frontend/scripts/capture.mjs --api <本番の backend> --script frontend/capture/examples/road-detail.ts
 
-const script: CaptureScript = async ({ page, expect, open, longPressRoad, settle, shot }) => {
+const script: CaptureScript = async ({ page, expect, translate, open, longPressRoad, settle, shot }) => {
   await open({ layers: ["surface"] });
   await longPressRoad();
   const popup = page.locator(".maplibregl-popup");
   await expect(popup).toBeVisible();
-  await popup.getByText("この道の属性", { exact: true }).click();
+  await popup.getByText(translate("map.roadInspector.attributes"), { exact: true }).click();
   await settle();
   await shot("道の詳細");
 };

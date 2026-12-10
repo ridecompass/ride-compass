@@ -16,7 +16,7 @@ import { pointCandidate } from "@/lib/placeCandidate";
 /**
  * 地図を押したときの意味。地点: 選んでいる地点を置く・ピンを押すとその地点を選ぶ。乗り換え: 乗り換える区間を選ぶ。開く: 押した物
  * （点・選んでいるルートの区間）の小窓を開き、候補の線を押すとそのルートを選び、長押しすると押した所に近い道を開く（決まりは
- * `docs/modules/frontend/static-map-layers.md`「地図を押したときと地図の小窓」）。
+ * `docs/modules/frontend/map-popups.md`「地図を押したときと地図の小窓」）。
  */
 export type MapTapMode = "points" | "splice" | "open";
 

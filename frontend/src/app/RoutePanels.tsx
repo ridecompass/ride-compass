@@ -2,7 +2,7 @@
 
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import BottomSheet, { SHEET_CLOSED_HIDDEN, type SheetLevel } from "@/components/BottomSheet/BottomSheet";
+import BottomSheet, { SHEET_CLOSED_HIDDEN, SHEET_SMALL_HIDDEN, type SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
@@ -52,7 +52,6 @@ function outcomeParts({ route, profileLayers, mapTheme, onRide, panels, isMobile
         splice={splice}
         profileLayers={profileLayers}
         onRide={onRide}
-        closed={isMobile && panels.sheetLevel === "closed"}
         mapTheme={mapTheme}
         onOpenDetail={
           isMobile
@@ -282,7 +281,7 @@ function MobileSpliceSheet({ panel, nameOf }: { panel: SplicePanel; nameOf: (rou
       title={t("heading")}
       header={<SpliceDecision {...panel} nameOf={nameOf} decide="primary" />}
     >
-      <div className={`${SHEET_CLOSED_HIDDEN} group-data-[level=small]/sheet:hidden`}>
+      <div className={`${SHEET_CLOSED_HIDDEN} ${SHEET_SMALL_HIDDEN}`}>
         <SpliceComparison {...panel} catalog={catalog} />
       </div>
     </BottomSheet>

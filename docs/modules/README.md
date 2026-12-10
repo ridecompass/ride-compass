@@ -92,7 +92,11 @@
 | [ルート設定・結果パネル](frontend/route-settings-and-results.md) | 負荷の倍率・候補一覧・負荷の内訳 |
 | [地図: 軸・ルート色分け](frontend/map-axis-coloring.md) | 式の木と道ごとの材料で塗るレンズの描画 |
 | [地図: 動的気象レイヤー](frontend/dynamic-weather-layers.md) | 降水・キキクル等の地図表示 |
-| [地図: 静的レイヤー・道路表示](frontend/static-map-layers.md) | 路面・道路種別・自転車レーン・POI・事故の地図表示 |
+| [地図: 静的レイヤー・道路表示](frontend/static-map-layers.md) | 路面・道路種別・自転車レーン・POI・事故の地図表示（描く層の宣言） |
+| [地図: 宣言と地図への当て方](frontend/map-scene.md) | 地図に載せるものの宣言を差分で当てる層・作り直し・ソース名とレイヤーid・重なりの段 |
+| [地図: 地図に表示する情報の一覧と凡例](frontend/map-overlay-controls.md) | 層の表示と凡例の絞り込みの一覧・取得状態と案内・まとめて戻す操作 |
+| [地図: 押したときと地図の小窓](frontend/map-popups.md) | 地図を押したときの振り分けと、点・道・区間の小窓 |
+| [地図: 配色と濃さ](frontend/map-colors.md) | 地図の配色の読み方・面の濃さ・暗い地図 |
 | [ページ全体構成・状態管理](frontend/page-composition.md) | `page.tsx`のコンポジション・永続化。特定モジュールの責務ではない共通部品（`BottomSheet.tsx: BottomSheet`・`Disclosure.tsx: Disclosure`等）もここへ集約する |
 | [デザイン基盤](frontend/frontend-design-system.md) | `components/ui/`・デザイントークン（`globals.css`）・見た目は部品が持ち画面は並べ方だけを書く決まり |
 | [開発者機能](frontend/developer-tools.md) | デバッグログ・システム状況・開発の道具（`frontend/scripts/`） |

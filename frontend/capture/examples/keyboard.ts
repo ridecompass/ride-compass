@@ -13,17 +13,23 @@ const candidates = ["浅草寺", "浅草駅", "浅草橋駅", "浅草文化観�
   longitude: 139.79 + index * 0.002,
 }));
 
-const script: CaptureScript = async ({ page, fixtures, open, settle, shot, shotWithKeyboard, expect }) => {
+const script: CaptureScript = async ({ page, fixtures, translate, open, settle, shot, shotWithKeyboard, expect }) => {
   await open({
     routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates } })),
   });
   const settings = await fixtures.openMobileSheet(page, "settings");
-  await settings.getByRole("radio", { name: "目的地" }).click();
-  await settings.getByRole("button", { name: "目的地 未設定", exact: true }).click();
-  const field = page.getByRole("searchbox", { name: "目的地を住所・施設名で検索" });
+  const title = translate("common.pin.destination");
+  await settings.getByRole("radio", { name: translate("route.shape.destination") }).click();
+  await settings
+    .getByRole("button", {
+      name: translate("route.pointRow.name", { title, name: translate("route.points.unset") }),
+      exact: true,
+    })
+    .click();
+  const field = page.getByRole("searchbox", { name: translate("route.search.input", { title }) });
   await field.fill("浅草");
   await field.press("Enter");
-  await expect(page.getByRole("list", { name: "検索結果" })).toBeVisible();
+  await expect(page.getByRole("list", { name: translate("route.search.candidates") })).toBeVisible();
   await settle();
   await shot("候補が出た");
   await shotWithKeyboard("候補が出た（キーボードあり）", field);

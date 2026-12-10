@@ -1,40 +1,28 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
-import { List } from "@/components/ui/List/List";
 import { Button, CloseButton } from "@/components/ui/Button/Button";
-import { DialogRoot, ScreenDialogContent } from "@/components/ui/Dialog/Dialog";
 import { LocateIcon } from "@/components/ui/icons/icons";
-import {
-  OverviewMapIcon,
-  PlaceHistoryIcon,
-  SavedPlaceIcon,
-  SavePlaceIcon,
-  SearchPlaceIcon,
-  SelectedSpotIcon,
-} from "@/components/ui/icons/lucideIcons";
+import { PlaceHistoryIcon, SavedPlaceIcon, SavePlaceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
 import { PopoverArrow, PopoverContent } from "@/components/ui/Popover/Popover";
 import { textVariants } from "@/components/ui/Text/Text";
-import ErrorText from "@/features/route/ErrorText/ErrorText";
-import CandidatesMap from "@/features/route/PlaceSearch/CandidatesMap";
-import KnownPlaces, { PlaceRow } from "@/features/route/PlaceSearch/KnownPlaces";
-import { PREDICTION_MIN_LENGTH, type usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
+import Candidates from "@/features/route/PlaceSearch/Candidates";
+import KnownPlaces, { StatusText } from "@/features/route/PlaceSearch/KnownPlaces";
+import SearchForm from "@/features/route/PlaceSearch/SearchForm";
+import SearchScreen, { searchFillsScreen } from "@/features/route/PlaceSearch/SearchScreen";
+import type { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import { placeOnMapUsage } from "@/features/route/pointNames";
 import { historyMatching, savedPlaceAt, savedPlacesMatching } from "@/features/route/savedPlaces";
 import { usePlaceHistory } from "@/features/route/usePlaceHistory";
-import type { SavedPlacesState } from "@/features/route/useSavedPlaces";
+import { toggleSaved, type SavedPlacesState } from "@/features/route/useSavedPlaces";
 import { useCloseOnBack } from "@/hooks/useCloseOnBack";
-import { translate } from "@/i18n/config";
-import { cardinalLabel } from "@/lib/cardinalLabel";
 import { cn } from "@/lib/cn";
-import { formatAlongDistance, haversineKm } from "@/lib/geoDistance";
-import { bearingDeg } from "@/lib/localPlane";
 import type { Coordinates, PlaceCandidate } from "@/types/route";
 
-import { fieldBoxClass, fieldInputClass } from "@/components/ui/Input/Input";
-import { BackMark, RemoveMark } from "@/components/ui/icons/marks";
+/** 画面いっぱいの検索の一覧の並べ方: 行の内の余白を画面の端の側へ出し、行の印を見出しと同じ左端にそろえる。 */
+const SCREEN_LIST = "-ml-2";
 
 interface PointSearchProps {
   /** 置く地点の呼び名（見出しと欄の読み上げに出す）。 */
@@ -155,42 +143,14 @@ export default function PointSearch({
   );
   /** 住所・施設の名前を打つ欄（`className`は置き場での伸び縮み）。 */
   const searchForm = (placeholder: string, className: string) => (
-    <form
-      role="search"
-      className={cn("flex h-8 items-center gap-1.5 px-2", fieldBoxClass, className)}
-      onSubmit={(event) => {
-        event.preventDefault();
-        lookup.submit();
-        inputRef.current?.blur();
-      }}
-    >
-      <SearchPlaceIcon />
-      <input
-        ref={inputRef}
-        type="search"
-        aria-label={t("input", { title })}
-        placeholder={placeholder}
-        enterKeyHint="search"
-        className={cn(fieldInputClass, "flex-auto self-stretch [&::-webkit-search-cancel-button]:appearance-none")}
-        {...lookup.inputProps()}
-        data-usage={t("inputUsage", { min: String(PREDICTION_MIN_LENGTH), result: chooseResult })}
-      />
-      {typed && (
-        <Button
-          variant="ghost"
-          size="iconSm"
-          onClick={() => {
-            lookup.clear();
-            inputRef.current?.focus();
-          }}
-          aria-label={t("clear")}
-          className="flex-none text-foreground"
-          usage={t("clearUsage")}
-        >
-          <RemoveMark />
-        </Button>
-      )}
-    </form>
+    <SearchForm
+      ref={inputRef}
+      title={title}
+      chooseResult={chooseResult}
+      lookup={lookup}
+      placeholder={placeholder}
+      className={className}
+    />
   );
 
   const candidates = (
@@ -285,170 +245,5 @@ export default function PointSearch({
       {!savedOnly && historyList}
       {typed && candidates}
     </PopoverContent>
-  );
-}
-
-/** スマホの住所・施設の検索は、小窓でなく画面いっぱいに開く（保存した地点だけのときは行の上の小窓）。 */
-export function searchFillsScreen(isMobile: boolean, savedOnly: boolean): boolean {
-  return isMobile && !savedOnly;
-}
-
-/** 画面いっぱいの検索の一覧の並べ方: 行の内の余白を画面の端の側へ出し、行の印を見出しと同じ左端にそろえる。 */
-const SCREEN_LIST = "-ml-2";
-
-/**
- * スマホの住所・施設の検索の画面（画面いっぱいに開き、条件の板と重ねない）。頭の行に戻る印（閉じて条件の板へ戻る）と打つ欄を置き、その下を
- * 送れる中身にする。開くと欄へ移ってキーボードを出し、中の欄でない所を押しても欄から外れない（キーボードを出したまま一覧を押せる）。
- * Escape でも閉じる。
- */
-function SearchScreen({
-  name,
-  inputRef,
-  searchForm,
-  onClose,
-  onCloseAutoFocus,
-  children,
-}: {
-  /** 画面の読み上げの名前。 */
-  name: string;
-  inputRef: React.RefObject<HTMLInputElement | null>;
-  searchForm: React.ReactNode;
-  onClose: () => void;
-  onCloseAutoFocus: (event: Event) => void;
-  children: React.ReactNode;
-}) {
-  const t = useTranslations("route.search");
-  return (
-    <DialogRoot
-      open
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-    >
-      <ScreenDialogContent
-        title={name}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          inputRef.current?.focus();
-        }}
-        onCloseAutoFocus={onCloseAutoFocus}
-        onMouseDown={(event) => {
-          if (event.target !== inputRef.current) event.preventDefault();
-        }}
-      >
-        {/* 戻る印の右に続く欄の左端を、下の一覧の名前の左端にそろえる。 */}
-        <div className="flex flex-none items-center gap-0.5 px-2 py-2">
-          <Button
-            variant="ghost"
-            size="close"
-            className="flex-none"
-            aria-label={t("close")}
-            onClick={onClose}
-            usage={t("closeUsage")}
-          >
-            <BackMark />
-          </Button>
-          {searchForm}
-        </div>
-        <div className="flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto px-3 pb-4">{children}</div>
-      </ScreenDialogContent>
-    </DialogRoot>
-  );
-}
-
-/** 一覧の代わりに出す、いまの状態の文（探している・候補が無い等）。 */
-function StatusText({ children }: { children: React.ReactNode }) {
-  return (
-    <p role="status" className={cn(textVariants({ variant: "hint" }), "px-1")}>
-      {children}
-    </p>
-  );
-}
-
-/** 地点`place`を保存する（保存した地点`saved`なら保存をやめる）。 */
-function toggleSaved(savedPlaces: SavedPlacesState, place: PlaceCandidate, saved: PlaceCandidate | null) {
-  if (saved !== null) savedPlaces.remove(saved);
-  else savedPlaces.save(place);
-}
-
-/** 現在地`here`から地点`place`への直線の距離と方角（「北東 3.2km」）。 */
-function fromHereText(here: Coordinates, place: Coordinates): string {
-  const bearing = bearingDeg([here.longitude, here.latitude], [place.longitude, place.latitude]);
-  return translate("route.search.fromHere", {
-    direction: cardinalLabel(bearing),
-    distance: formatAlongDistance(haversineKm(here, place) * 1000),
-  });
-}
-
-/**
- * 打った文字で引いた住所・施設の候補（名前と、辺りと現在地からの距離と方角）。行を押すと置き、右の☆でその地点を保存する（保存した地点なら
- * 保存をやめる）。一覧の上の「地図を表示」で、一覧の上に候補を番号のピンで並べた地図を出し、行にも同じ番号を付ける（「リストを表示」で戻す）。
- */
-function Candidates({
-  lookup,
-  savedPlaces,
-  here,
-  onChoose,
-  chooseResult,
-  listClassName,
-}: {
-  lookup: ReturnType<typeof usePlaceLookup>;
-  savedPlaces: SavedPlacesState;
-  here: Coordinates | null;
-  onChoose: (candidate: PlaceCandidate) => void;
-  chooseResult: string;
-  /** 一覧に足す並べ方。 */
-  listClassName?: string;
-}) {
-  const t = useTranslations("route.search");
-  const [onMap, setOnMap] = useState(false);
-  const { search } = lookup;
-  if (lookup.query === "" || (search.isFetching && !search.isPlaceholderData && search.data === undefined)) {
-    return (
-      <StatusText>
-        {lookup.query === "" ? t("minLength", { min: String(PREDICTION_MIN_LENGTH) }) : t("searching")}
-      </StatusText>
-    );
-  }
-  if (search.isError) return <ErrorText>{search.error.message}</ErrorText>;
-  const candidates = search.data ?? [];
-  if (candidates.length === 0) return <StatusText>{t("noCandidates")}</StatusText>;
-  return (
-    <div className="flex flex-col gap-1">
-      <Button
-        variant="text"
-        size="sm"
-        className="self-end"
-        onClick={() => setOnMap(!onMap)}
-        usage={t("showMapUsage", { result: chooseResult })}
-      >
-        <OverviewMapIcon />
-        {t(onMap ? "showList" : "showMap")}
-      </Button>
-      {onMap && <CandidatesMap candidates={candidates} here={here} onChoose={onChoose} />}
-      <List aria-label={t("candidates")} className={listClassName}>
-        {candidates.map((candidate, index) => {
-          const saved = savedPlaceAt(savedPlaces.places, candidate);
-          return (
-            <PlaceRow
-              key={`${candidate.name}:${candidate.latitude}:${candidate.longitude}`}
-              place={candidate}
-              icon={SelectedSpotIcon}
-              number={onMap ? index + 1 : undefined}
-              fromHere={here === null ? null : fromHereText(here, candidate)}
-              usage={t("candidateUsage", { result: chooseResult })}
-              onChoose={onChoose}
-              action={{
-                name: saved !== null ? t("unsave", { name: saved.name }) : t("save", { name: candidate.name }),
-                usage: t("saveCandidateUsage"),
-                icon: saved !== null ? <SavedPlaceIcon /> : <SavePlaceIcon />,
-                pressed: saved !== null,
-                onClick: () => toggleSaved(savedPlaces, candidate, saved),
-              }}
-            />
-          );
-        })}
-      </List>
-    </div>
   );
 }
