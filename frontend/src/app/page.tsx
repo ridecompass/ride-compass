@@ -129,7 +129,6 @@ function HomeMap({ open }: { open: boolean }) {
     assumedSpeedKmh: ride.speedKmh,
     onOutcome: panels.notifyRouteOutcome,
     onOriginMissing: askOrigin,
-    onOriginRestore: setManualLocation,
   });
   const { results } = route;
   // 候補が無くなったら（全部消した・作り直して0件だった）、スマホの板を条件の顔へ戻す。

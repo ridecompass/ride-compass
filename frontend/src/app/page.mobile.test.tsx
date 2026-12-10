@@ -2,7 +2,7 @@
  * `app/page.tsx`——トップページのスマホの地図の下の板。
  *
  * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件を変える」「候補へ戻る」で顔が移ること・
- * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと前の候補と条件へ戻れ、作り直しをやめると前の候補の板へ戻ること・
+ * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補の板へ移り、作り直しをやめると条件の板に残ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は「ルート生成」の右の距離のボタンから選ぶこと・目的地が決まるまで「ルート生成」を押せないこと・
  * 中の段の間は地図の左下の俯瞰図を出さないこと。板を閉じると候補の板は「走行開始」だけになり、閉じている間に候補が出たら
@@ -176,7 +176,7 @@ describe("スマホの板", () => {
     expect(screen.queryByRole("region", { name: translate("route.outcome.list") })).not.toBeInTheDocument();
   });
 
-  it("候補を出したあと条件を変えると作るボタンに印が付き、作り直すと前の候補と条件へ戻れ、作り直しをやめると前の候補の板へ戻る", async () => {
+  it("候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補だけになり、作り直しをやめると条件の板に残る", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -192,9 +192,8 @@ describe("スマホの板", () => {
       name: translate("route.generate.name"),
       dirty: translate("route.generation.conditionsDirty"),
     });
-    const distanceChip = () => board().getByRole("button", { name: new RegExp(`^${chipName(true, "")}`) });
     const longerLoop = async () => {
-      await user.click(distanceChip());
+      await user.click(board().getByRole("button", { name: new RegExp(`^${chipName(true, "")}`) }));
       act(() =>
         board()
           .getByRole("slider", { name: translate("route.routeForm.loopLength") })
@@ -203,7 +202,6 @@ describe("スマホの板", () => {
       await user.keyboard("{ArrowRight}");
     };
     expect(remake()).not.toHaveAccessibleName(dirtyName);
-    const usedDistance = distanceChip().textContent;
 
     await longerLoop();
     expect(remake()).toHaveAccessibleName(dirtyName);
@@ -212,23 +210,14 @@ describe("スマホの板", () => {
     await screen.findByRole("region", { name: translate("route.outcome.list") });
     await waitFor(() => expect(candidateCards()).toHaveLength(2));
 
-    await user.click(
-      within(outcomeBoard()).getByRole("button", { name: translate("route.previousCandidates.restore") }),
-    );
-    expect(candidateCards()).toHaveLength(1);
-    expect(
-      within(outcomeBoard()).queryByRole("button", { name: translate("route.previousCandidates.restore") }),
-    ).toBeNull();
     await user.click(within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS }));
-    expect(distanceChip().textContent).toBe(usedDistance);
-    expect(remake()).not.toHaveAccessibleName(dirtyName);
-
     await longerLoop();
     jobs.keepRunning();
     await user.click(remake());
     await user.click(board().getByRole("button", { name: translate("route.generation.cancel") }));
-    await screen.findByRole("region", { name: translate("route.outcome.list") });
-    expect(candidateCards()).toHaveLength(1);
+    await waitFor(() => expect(jobs.cancelled).toHaveLength(1));
+    expect(screen.queryByRole("region", { name: translate("route.outcome.list") })).not.toBeInTheDocument();
+    expect(remake()).toBeEnabled();
   });
 
   it("スマホで板を中の段へ広げている間は、地図の左下の俯瞰図を出さず、小へ戻すと出す", async () => {

@@ -58,7 +58,7 @@ interface GenerationConditionsInputs {
 
 /**
  * 生成の条件（「ルート設定」の入力）: 周回か・距離の目標を決めるか・距離・候補数・地点（出発地以外）・つまみと倍率・避け方と、地図のタップで
- * 置く地点の選びと、保存したコース・前の候補の条件での入れ替え。
+ * 置く地点の選びと、保存したコースでの入れ替え。
  */
 export function useGenerationConditions({ onOriginPlace }: GenerationConditionsInputs) {
   const t = useTranslations();
@@ -269,21 +269,8 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
     [setLoop, setDistanceTargeted, setDistanceInput, setMaxRoutesInput],
   );
 
-  // 条件の全部を入れ替える（前の候補を作った条件へ戻す）。
-  const restore = useCallback(
-    (saved: GenerationConditionsSnapshot) => {
-      restoreCourse(saved);
-      applyEachField<Omit<GenerationConditionsSnapshot, keyof CourseConditions>>(
-        { costPreference: setCostPreference, roadAvoidance: setRoadAvoidance },
-        saved,
-      );
-    },
-    [restoreCourse, setCostPreference, setRoadAvoidance],
-  );
-
   return {
     snapshot,
-    restore,
     restoreCourse,
     loop,
     setLoop,
