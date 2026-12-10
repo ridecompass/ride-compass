@@ -36,7 +36,7 @@
 | `features/conditions/WeatherPanel/WeatherPanel.tsx`・`amedasWeatherIcon.ts`・`features/conditions/WarningBadge/WarningBadge.tsx`・`features/conditions/observedWind.ts` | UI（観測の風を帯に出す形へ導くのは`features/conditions/observedWind.ts: observedWind`で、天気の帯と走りの帯の両方がこれを読む。警報バッジの出所ごとの段階の呼び名と色は、backendの宣言`domain/warning_display.py`が生成物`vocabulary.ts`で配る） |
 | `features/conditions/routeWarningTimeline.ts` | ルートを通る時刻に当たる注意報級の時間帯を、backendが返す区域の通過と種別ごとの段から選ぶ（`features/conditions/routeWarningTimeline.ts: routeWarningTimelineItems`）。種別の鍵と名前は持たず、backendが返す種別を全部、backendが添える名前で出す。段は気象庁の3時間のコマのまま出し、コマの境を通る時刻で切り詰めない。続くコマは1つの時間帯につなぐ |
 | `services/weatherApi.ts`・`types/weather.ts` | API呼び出し・型定義 |
-| `features/map/MapOverview/MapOverview.tsx`・`overview.ts` | 地図の左下の俯瞰図（下の「俯瞰図」）。`overview.ts`は範囲・出す条件・下地の出し分けの純関数 |
+| `features/map/MapOverview/MapOverview.tsx`・`overview.ts` | 地図の左下の全体図（下の「全体図」）。`overview.ts`は範囲・出す条件・下地の出し分けの純関数 |
 
 ## 共通契約
 
@@ -77,11 +77,11 @@
 4. **MSMの格子点は、backendが返した格子点の位置と値だけから描く**: 風の矢印と降水の升目は1回の取得
    （`useWeatherGrid.ts`、backendの`GET /api/weather/msm-grid`）を共有する。取るのは表示中のチップがこの段を読み、地図の
    ズームが源泉の情報源の宣言（生成物`mapDisplay.layerDataSources`の`msmGrid`の`minZoom`）以上の間だけで、表示範囲
-   （俯瞰図を出すズームでは俯瞰図が映す範囲との和）は地図を動かし終えてから取る（`hooks/useDebouncedValue.ts: MAP_FETCH_DEBOUNCE_MS`）。取る範囲の端は範囲の幅に応じた刻みへ外向きに
+   （全体図を出すズームでは全体図が映す範囲との和）は地図を動かし終えてから取る（`hooks/useDebouncedValue.ts: MAP_FETCH_DEBOUNCE_MS`）。取る範囲の端は範囲の幅に応じた刻みへ外向きに
    丸め、刻みの中を動く間は取り直さない——走行中は現在地が届くたびに地図が動き、そのたびに取り直すとbackendの回数の上限に当たり、
    断られた間は格子点が消えて矢印が点滅する。取り直す間は前の範囲の格子点を出したままにする。矢印は格子点の位置に置き、升目は格子点を中心に応答の格子点どうしの間隔（`latitude_step_deg`・
    `longitude_step_deg`）の半分ずつ広げる——どちらも値を補間・平均せず、格子点の間の地点の値を作らない（上の「責務」）。
-   どの格子点を残すか（間引き）はbackendが決め、本体の地図は選び直さない（俯瞰図だけは下の「俯瞰図」のとおりさらに間引く）。コマの時刻は応答の`times`で、選んだ時刻の値は
+   どの格子点を残すか（間引き）はbackendが決め、本体の地図は選び直さない（全体図だけは下の「全体図」のとおりさらに間引く）。コマの時刻は応答の`times`で、選んだ時刻の値は
    その時刻の`times`の中の位置で引く。選んだコマの時刻が応答の`latest_run_end`から先なら、その値は前に出た予報のもので、チップの ▾ の中の凡例の上に
    但し書きを出す（`useDynamicWeatherLayers.ts`がチップごとに文を返し、`features/map/view/overlayChips.ts: overlayChips`がチップへ載せる）。
 
@@ -427,7 +427,7 @@ basetime・validtimeを含む）で持つため、フレームが進んで取得
 落とす）の範囲から外れて表示が消える。時刻を選んでいない間の出発時刻は、5分刻みの「今」へ
 追従する（`features/conditions/useDepartureTime.ts`）——画面を開いたまま放置しても置いていかれない。
 
-## 俯瞰図
+## 全体図
 
 本体の地図の左下に、今の画面のまわりを広く映す小さな丸い地図を添える。
 今の画面より広い範囲の雨雲・風を見るためのもの。丸いのは、本体の地図と一緒に回っても映す範囲が変わらないようにするため——四角のまま回すと、
@@ -436,26 +436,26 @@ basetime・validtimeを含む）で持つため、フレームが進んで取得
 - **出す条件**: 気象の層を1つでも出していて、本体の地図のズームが`features/map/MapOverview/overview.ts: OVERVIEW_MIN_ZOOM`以上で、
   スマホで地図の下の板を中の段へ広げていない間（`features/map/MapOverview/overview.ts: overviewShown`）。走行中も同じ条件で、走行中の地図の下端（`features/ride/RideBottom/RideBottom.tsx`）の上に積む。
   初めて開いた端末では丸いボタンに畳んだ状態から始め、開くと丸い地図を出し、「×」で畳む。開け閉めは端末に覚える。
-  基礎地図が描けるまで（俯瞰図の地図の`load`まで）は、丸の中央に本体の地図と同じ読み込み中の札を小さな形で出す（static-map-layers.md「初期表示の読み込み中の札」）。
+  基礎地図が描けるまで（全体図の地図の`load`まで）は、丸の中央に本体の地図と同じ読み込み中の札を小さな形で出す（static-map-layers.md「初期表示の読み込み中の札」）。
 - **描くもの**: 下地は同じ基礎地図から、高速道路の本線のほかの道路・建物・店とその文字の層を消し、高速道路は細い線にし、地名を市・区・町と都道府県に絞る
   （`features/map/MapOverview/overview.ts: overviewBasemapEdits`。森・水・土地の塗りは残す）。地名は日本語だけの小さな字にする（`features/map/MapOverview/overview.ts: OVERVIEW_PLACE_LABEL`）。その上に、本体の地図と同じ
   `dynamicWeather`から気象の家族だけの scene（`features/map/scene/buildScene.ts: buildOverviewScene`）を描くので、色・時刻・中身は本体の地図と揃う。
   気象の記号は地名の場所を取らない（`features/map/MapOverview/overview.ts: overviewScene`）——上に描く風の矢印の記号が先に場所を取ると、地名が衝突で全部押し出される。場所を取らない記号は記号どうしでも間引かれないので、
-  格子点に並ぶ記号（風の矢印）は、俯瞰図のズームの上で重ならないように間引き、丸の中の格子点のものだけを描く（`features/map/MapOverview/overview.ts: overviewWeather`）。
+  格子点に並ぶ記号（風の矢印）は、全体図のズームの上で重ならないように間引き、丸の中の格子点のものだけを描く（`features/map/MapOverview/overview.ts: overviewWeather`）。
   丸で絞るのは間引いたあと——先に絞ると、地図を動かすたびに残る記号が変わる。
   行・列の番号が粗い刻み（2の冪の倍数）の格子点から細かい刻みへ順に置き、置いた記号のどれとも、2つのうち大きい方の記号の1辺以上離れている記号だけを残す。
   最初の刻みは、格子点どうしが一番大きな記号の1辺以上離れる刻み。風の強い所は大きな矢印が疎らに、弱い所は小さな矢印が密に残る。
   記号の大きさは描き方の値から求め（`features/map/scene/groups/weather.ts: weatherMarkSizePx`）、
   格子点の間隔は応答の`latitude_step_deg`・`longitude_step_deg`を中身に持たせたもの。行・列の番号は緯度・経度0から数えるので、地図を動かしても粗い刻みの格子点は同じ所に残る。
-- **倍で描いて縮める**: 俯瞰図の地図は`features/map/MapOverview/overview.ts: OVERVIEW_RENDER_SCALE`倍の大きさの地図として描いてCSSで縮める。
+- **倍で描いて縮める**: 全体図の地図は`features/map/MapOverview/overview.ts: OVERVIEW_RENDER_SCALE`倍の大きさの地図として描いてCSSで縮める。
   約20km四方を映す粗い段の基礎地図のタイルには区の名前が無く、1段細かい段から載るため。pxで決まる見た目（地名の字・気象の記号の大きさ等）は
   その倍にして見た目の大きさを保つ。ただし気象の記号は、小さな丸を埋めないよう本体の地図より小さく描く（`features/map/MapOverview/overview.ts:
   OVERVIEW_MARK_SCALE`倍。間引きもその大きさで数える）。基礎地図と配信元のタイルは1段細かい段のものを取る。
 - **範囲**: 中心と向きは本体の地図に合わせ、ズームは本体の地図より4段引いた値（今の画面の16倍の幅）で、丸の径が約20kmより狭くならないようにする
   （`features/map/MapOverview/overview.ts: overviewZoom`）。ズーム13あたりまでは今の画面の枠がいつも同じ大きさで、それより寄せると下限に当たり枠が小さくなる。
-  下限は、約5kmおきのMSMの格子点の風の矢印が俯瞰図に数本は入る広さ。今の画面の範囲は真ん中の枠で示す。俯瞰図は操作を受けない（`features/map/baseMap.ts: createBaseMap`の`inset`）。
-- **格子点**: MSMの格子点は本体の地図と1回の取得を共有し、俯瞰図を出すズームでは俯瞰図の範囲まで広げて取る
-  （`features/map/MapOverview/overview.ts: overviewBounds`）。広げる範囲は俯瞰図の丸を覆う箱で、丸はどの向きでも同じ範囲なので向きによらない——走行中に進む向きが変わるたびに取り直さない。配信元のタイルは俯瞰図の地図を描くズームのタイルを地図が取る。
+  下限は、約5kmおきのMSMの格子点の風の矢印が全体図に数本は入る広さ。今の画面の範囲は真ん中の枠で示す。全体図は操作を受けない（`features/map/baseMap.ts: createBaseMap`の`inset`）。
+- **格子点**: MSMの格子点は本体の地図と1回の取得を共有し、全体図を出すズームでは全体図の範囲まで広げて取る
+  （`features/map/MapOverview/overview.ts: overviewBounds`）。広げる範囲は全体図の丸を覆う箱で、丸はどの向きでも同じ範囲なので向きによらない——走行中に進む向きが変わるたびに取り直さない。配信元のタイルは全体図の地図を描くズームのタイルを地図が取る。
 
 ## 常設ヘッダーの天候表示（`WeatherPanel`）
 
@@ -464,7 +464,7 @@ basetime・validtimeを含む）で持つため、フレームが進んで取得
 生成物`vocabulary.ts`で配り、画面が持つのは分類ごとのアイコン〔夜に絵を変える分類は夜のアイコンも〕だけ）。観測であること・観測所名・観測の時刻（応答の`station_name`・`observed_at`）と、バーのアイコンと数値だけでは
 分からない意味（体感温度・風向・直近10分間の降水量であること・天気の名前）は、バーを押すと開くパネルに出す（390pxの幅ではバーへ並べる余地が無く、並べると警報のバッジが画面の外へ押し出される）。バーの風の矢印は、走りの帯と同じく地図の上の基準で風下を指し、地図が今当てている向き（`MapViewport`の`bearing`）の分だけ戻して回す（`lib/cardinalLabel.ts: downwindOnMapDeg`）。日の出・日没（応答の`twilight`。天文計算の値）も同じパネルの、観測の表の下に置く。
 
-その下に、最寄りの格子点の今日の値（`GridPointToday.tsx`、backendの`GET /api/weather`）を置く。値は利用者の地点ではなく格子点の値そのものなので、
+その下に、今日の近くの格子点の値（`GridPointToday.tsx`、backendの`GET /api/weather`）を置く。値は利用者の地点ではなく格子点の値そのものなので、
 見出し「今日」の隣に格子点の方位と距離（「北東3.2km先の格子点」）を出し、末尾に`mapDisplay.modelValueDisclaimer`を添える。
 幅を広げずに読めるよう、1時間ごとの値の幅（気温の最低〜最高・降水量と風速の最大）を1行にまとめ、時刻ごとの気温・降水量・風は
 行の見出しをアイコンにした横にスクロールする表にする。最も高い・低い値は日の最高・最低気温と読ませない（「〜」で幅として出す）。

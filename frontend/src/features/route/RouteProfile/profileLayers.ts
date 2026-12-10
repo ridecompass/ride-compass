@@ -1,7 +1,7 @@
-// 道のりのグラフに重ねるレイヤ。各レイヤの描き方と、応答の区間から値を引く所をここで宣言する。地図の「レイヤ」とは別に選ぶ。
+// 道のりのグラフに重ねるレイヤ。各レイヤの描き方と、応答の区間から値を引く所をここで宣言する。「地図に表示する情報」とは別に選ぶ。
 //
 // 描き方は2つ。折れ線は区間の形の点ごとの値（標高は点の3つ目。RFC 7946）を点ごとの道のりに沿ってつなぎ、値の無い点で線を切る。帯は区間の中の区分の並び
-// （応答の`road_classes`）を距離に沿って色で塗る。帯のレイヤと名前・行（色と呼び名）は地図の「レイヤ」と同じ宣言から引く。
+// （応答の`road_classes`）を距離に沿って色で塗る。帯のレイヤと名前・行（色と呼び名）は「地図に表示する情報」と同じ宣言から引く。
 
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { MAP_LAYER_ICONS, roadLayerIcon } from "@/components/ui/icons/mapLayerIcons";
@@ -42,7 +42,7 @@ export type BandLayer = {
   /** 地図のレイヤのid。区間の`road_classes`の鍵でもある。 */
   readonly id: string;
   readonly label: string;
-  /** 地図の「レイヤ」の一覧と同じアイコン。 */
+  /** 「地図に表示する情報」の一覧と同じアイコン。 */
   readonly icon: MapIconComponent;
   readonly draw: {
     readonly kind: "band";
@@ -99,7 +99,7 @@ const SERIES_BANDS: Record<SegmentSeries, Pick<BandLayer["draw"], "rows" | "rowO
   landcoverClass: { rows: LANDCOVER_ROWS, rowOf: landcoverRowOf },
 };
 
-// 区間に区分の並びを載せると宣言した層。並びと名前は地図の「レイヤ」のレイヤのまま。
+// 区間に区分の並びを載せると宣言した層。並びと名前は「地図に表示する情報」のレイヤのまま。
 const DECLARED_LAYERS = mapDisplay.layers.flatMap((layer): BandLayer[] =>
   layer.segmentSeries === null
     ? []

@@ -30,7 +30,7 @@ class _GzipRequest(Request):
                 inflater = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
                 body = inflater.decompress(body, MAX_DECOMPRESSED_BYTES)
                 if inflater.unconsumed_tail:
-                    raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="走りの記録が大きすぎます")
+                    raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="走行ログが大きすぎます")
             self._body = body
         return self._body
 

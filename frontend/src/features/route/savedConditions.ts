@@ -3,7 +3,7 @@ import { withEntryFirst } from "@/lib/storedList";
 import { translate } from "@/i18n/config";
 
 /** 生成の条件（「ルート設定」の入力）。いまの条件がこの形を使う（保存は`CourseConditions`だけ）。出発地は位置の持ち主が持つので含まず、
- * その日の走行条件（出発時刻・想定速度）と、生成した候補も持たない。 */
+ * その日の走行条件（出発時刻・巡航速度）と、生成した候補も持たない。 */
 export interface GenerationConditionsSnapshot {
   /** 周回か（終点を出発地にする）。周回の間も`destination`は覚えておき、外すと戻す。 */
   loop: boolean;

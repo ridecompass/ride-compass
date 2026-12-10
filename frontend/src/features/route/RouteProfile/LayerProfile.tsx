@@ -36,7 +36,7 @@ interface LayerProfileProps {
   riding: boolean;
 }
 
-/** 道のりのグラフの「レイヤ」の図。選んだ情報の折れ線を上に、道の区分の帯を下から積んで同じ横軸に描き、図の下に情報ごとの要約を出す。 */
+/** 道のりのグラフの「重ねる情報」の図。選んだ情報の折れ線を上に、道の区分の帯を下から積んで同じ横軸に描き、図の下に情報ごとの要約を出す。 */
 export default function LayerProfile({
   scale,
   shown,

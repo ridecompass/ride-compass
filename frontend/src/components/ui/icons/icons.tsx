@@ -147,7 +147,7 @@ export function UndoAllIcon({ size = 16 }: IconProps) {
 const CLEAR_MARK_PATH = "M12.4 12.4 17.6 17.6M17.6 12.4 12.4 17.6";
 
 /** 全レイヤー一括OFF: 重なり（レイヤー）＋バツ。
- * 「レイヤ」の一覧の末尾には「戻す」操作が複数並ぶため、バツは「削除」の意味だけに使い、
+ * 「地図に表示する情報」の一覧の末尾には「戻す」操作が複数並ぶため、バツは「削除」の意味だけに使い、
  * 何を消すのかは対象の形（重なり／漏斗）で示す——バツ単体だと対象を表せない。 */
 export function ClearAllLayersIcon({ size = 16 }: IconProps) {
   return (

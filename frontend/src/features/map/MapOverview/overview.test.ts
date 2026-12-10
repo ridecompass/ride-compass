@@ -1,8 +1,8 @@
 // @vitest-environment node
 /**
- * `features/map/MapOverview/overview.ts`——俯瞰図の範囲・出す条件・下地の出し分け。
+ * `features/map/MapOverview/overview.ts`——全体図の範囲・出す条件・下地の出し分け。
  *
- * ここで見ないもの: 俯瞰図を画面に出し・畳み・地図に気象を描くことは、ページのテスト（`app/page.layout.test.tsx`等）が見る。
+ * ここで見ないもの: 全体図を画面に出し・畳み・地図に気象を描くことは、ページのテスト（`app/page.layout.test.tsx`等）が見る。
  */
 import type { LayerSpecification } from "maplibre-gl";
 
@@ -35,7 +35,7 @@ describe("overviewZoom", () => {
     expect(overviewZoom(35.68, 11)).toBe(7);
   });
 
-  it.each([[35.68], [43.06]])("緯度%sで、寄せても俯瞰図の1辺は約20kmより狭くならない", (latitude) => {
+  it.each([[35.68], [43.06]])("緯度%sで、寄せても全体図の1辺は約20kmより狭くならない", (latitude) => {
     expect(spanM(latitude, overviewZoom(latitude, 16))).toBeCloseTo(20_000, -2);
   });
 });
@@ -80,7 +80,7 @@ describe("anyWeatherShown", () => {
 
 describe("overviewWeather", () => {
   // MSMの格子（緯度0.05度・経度0.0625度おき）の、北区のあたりの9×9の格子点。弱い風（2m/s）の中に、強い風（9m/s）の一角がある。
-  // 格子は俯瞰図の丸より広く、真ん中は格子の真ん中。
+  // 格子は全体図の丸より広く、真ん中は格子の真ん中。
   const latitude = 35.75;
   const center = { latitude, longitude: 139.75 };
   const gridStepDeg = { latitude: 0.05, longitude: 0.0625 };
@@ -101,14 +101,14 @@ describe("overviewWeather", () => {
     },
   };
   const mainArrowSizePx = weatherMarkSizePx({ group: "windVector", source: "arrow" })!;
-  // 俯瞰図の矢印は本体の地図より小さく描く。
+  // 全体図の矢印は本体の地図より小さく描く。
   const arrowSizePx = (zoom: number, properties: Readonly<Record<string, unknown>>) =>
     mainArrowSizePx(zoom, properties) * OVERVIEW_MARK_SCALE;
   const keptOf = (zoom: number) => {
     const payload = overviewWeather(weather, zoom, center).windVector?.arrow?.payload;
     return new Set(payload !== undefined && "geojson" in payload ? payload.geojson.features : []);
   };
-  // 俯瞰図の地図（メルカトル）の上で、2点の間の長さ（px）。
+  // 全体図の地図（メルカトル）の上で、2点の間の長さ（px）。
   const pxBetween = (zoom: number, [ax, ay]: readonly number[], [bx, by]: readonly number[]) => {
     const pxPerDeg = pixelsPerLongitudeDegree(zoom);
     return Math.hypot((ax - bx) * pxPerDeg, ((ay - by) * pxPerDeg) / longitudeScale(latitude));
@@ -118,7 +118,7 @@ describe("overviewWeather", () => {
 
   // 本体の倍率12では弱い風の矢印も格子点の間隔より大きく、14では強い風の矢印だけが格子点の間隔より大きい。
   it.each([12, 14])(
-    "本体の倍率%sで、俯瞰図の矢印はどの2本も大きい方の1辺以上離れ、丸の縁から矢印1つ分より内側で落とした矢印はどれも残した矢印のどれかと重なる",
+    "本体の倍率%sで、全体図の矢印はどの2本も大きい方の1辺以上離れ、丸の縁から矢印1つ分より内側で落とした矢印はどれも残した矢印のどれかと重なる",
     (mainZoom) => {
       const zoom = overviewZoom(latitude, mainZoom);
       const kept = keptOf(zoom);
@@ -145,10 +145,10 @@ describe("overviewWeather", () => {
   );
 
   // 丸は回しても同じ範囲を映すので、丸の中だけを描けば、地図が回っても隅から矢印が出入りしない。
-  it("俯瞰図が回っても描く矢印の数が変わらないように、俯瞰図の丸（径が俯瞰図の1辺）の中の格子点の矢印だけを描く", () => {
+  it("全体図が回っても描く矢印の数が変わらないように、全体図の丸（径が全体図の1辺）の中の格子点の矢印だけを描く", () => {
     const zoom = overviewZoom(latitude, 14);
     const kept = [...keptOf(zoom)] as typeof features;
-    // 俯瞰図の四角の隅（丸の外）にも格子点がある。
+    // 全体図の四角の隅（丸の外）にも格子点がある。
     const corners = features.filter(
       (feature) =>
         pxFromCenter(zoom, feature) > OVERVIEW_SIZE_PX / 2 &&
@@ -162,19 +162,19 @@ describe("overviewWeather", () => {
 });
 
 describe("overviewFrameSize", () => {
-  it("本体の地図が俯瞰図より2段寄せていれば、枠は本体の地図の1/4の大きさ", () => {
+  it("本体の地図が全体図より2段寄せていれば、枠は本体の地図の1/4の大きさ", () => {
     expect(overviewFrameSize({ width: 400, height: 800 }, 9, 7)).toEqual({ width: 100, height: 200 });
   });
 });
 
 describe("overviewBounds", () => {
-  // 寄せた本体の地図では、俯瞰図の1辺は下限の約20km。
+  // 寄せた本体の地図では、全体図の1辺は下限の約20km。
   const viewport = { west: 139.69, south: 35.69, east: 139.71, north: 35.71, zoom: 16 };
   const widthM = (bounds: { west: number; east: number }) =>
     (bounds.east - bounds.west) * METERS_PER_DEGREE * longitudeScale(35.7);
 
-  // 俯瞰図の丸はどの向きでも同じ範囲なので、それを覆う箱は丸の径の幅。向きで変わると、向きが変わるたびに格子点を取り直す。
-  it.each([0, 45])("向き%s°でも、本体の地図の真ん中を中心に俯瞰図の丸の径の幅を覆う", (bearing) => {
+  // 全体図の丸はどの向きでも同じ範囲なので、それを覆う箱は丸の径の幅。向きで変わると、向きが変わるたびに格子点を取り直す。
+  it.each([0, 45])("向き%s°でも、本体の地図の真ん中を中心に全体図の丸の径の幅を覆う", (bearing) => {
     const bounds = overviewBounds({ ...viewport, bearing });
     expect(widthM(bounds)).toBeCloseTo(20_000, -1);
     expect((bounds.south + bounds.north) / 2).toBeCloseTo(35.7);
@@ -210,7 +210,7 @@ describe("overviewBasemapEdits", () => {
 });
 
 describe("overviewScene", () => {
-  // 俯瞰図の地図は2倍の大きさで1段細かいズームとして描いて縮めるので、描く地図のズームz+1で2倍の値なら、見た目は本体と同じ。
+  // 全体図の地図は2倍の大きさで1段細かいズームとして描いて縮めるので、描く地図のズームz+1で2倍の値なら、見た目は本体と同じ。
   const sceneOf = (...specs: object[]): MapScene =>
     scene(
       specs.map((spec) => lineLayer("", "point", { spec: spec as MapSceneLayer["spec"] })),

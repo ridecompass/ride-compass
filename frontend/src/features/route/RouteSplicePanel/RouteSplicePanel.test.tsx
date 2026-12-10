@@ -108,7 +108,7 @@ const CANCEL = translate("route.splice.cancel");
 const hintState = () => document.querySelector("p[data-state]")?.getAttribute("data-state");
 
 describe("RouteSplicePanel 見出しと操作", () => {
-  it("見出し「区間の差し替え」の面を出し、戻る操作を押すと上げる", async () => {
+  it("見出し「区間の入れ替え」の面を出し、戻る操作を押すと上げる", async () => {
     const { onCancel } = renderPanel();
 
     const panel = screen.getByRole("region", { name: translate("route.splice.heading") });

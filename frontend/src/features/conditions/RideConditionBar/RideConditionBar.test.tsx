@@ -25,7 +25,7 @@ const stepName = (value: DepartureStep) => DEPARTURE_STEPS.find((step) => step.v
 const timeSlider = (id: "previousLabel" | "nextLabel" | "nowLabel") =>
   translate(`conditions.timeSlider.${id}`, { name: DEPARTURE });
 
-/** 値を添えた条件のボタン（「出発時刻」「想定速度」）。 */
+/** 値を添えた条件のボタン（「出発時刻」「巡航速度」）。 */
 function conditionButton(name: string) {
   const prefix = translate("conditions.bar.withValue", { name, value: "" });
   return screen.getByRole("button", { name: (accessibleName) => accessibleName.startsWith(prefix) });
@@ -164,7 +164,7 @@ describe("RideConditionBar 出発時刻", () => {
   });
 });
 
-describe("RideConditionBar 想定速度", () => {
+describe("RideConditionBar 巡航速度", () => {
   it("目盛りで1つ進めた値を渡す", async () => {
     const props = renderBar();
     await userEvent.click(conditionButton(SPEED));
@@ -186,7 +186,7 @@ describe("RideConditionBar 想定速度", () => {
 
 describe("RideConditionBar 1つの面", () => {
   it.each([DEPARTURE, SPEED])(
-    "「%s」のボタンから開いても、出発時刻と想定速度を同じ面に出し、開いた面は日時の欄へ移らない",
+    "「%s」のボタンから開いても、出発時刻と巡航速度を同じ面に出し、開いた面は日時の欄へ移らない",
     async (name) => {
       renderBar();
       await userEvent.click(conditionButton(name));

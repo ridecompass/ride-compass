@@ -9,7 +9,7 @@ import type { RouteCandidate } from "@/types/route";
 /** 一覧の群。並びは最速 → 生成した候補 → 合成で、群が変わる所に区切りの線を引く。 */
 export type RouteListGroup = "fastest" | "generated" | "spliced";
 
-/** 一覧の1行。`name`はそのルートを指す名前（カードと地図の札に出し、「元のルートとの差分」の元の名前にも使う）。 */
+/** 一覧の1行。`name`はそのルートを指す名前（カードと地図の札に出し、「元のルートとの違い」の元の名前にも使う）。 */
 interface RouteListEntry<T> {
   route: T;
   group: RouteListGroup;

@@ -1,4 +1,4 @@
-/** 想定速度（時速km）の範囲と丸め。走行条件の入力と、走行中に地図の道の値へ載せる速さの両方が使う。 */
+/** 巡航速度（時速km）の範囲と丸め。走行条件の入力と、走行中に地図の道の値へ載せる速さの両方が使う。 */
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 export const MIN_SPEED_KMH = routeGenerateConfig.min_assumed_speed_kmh;

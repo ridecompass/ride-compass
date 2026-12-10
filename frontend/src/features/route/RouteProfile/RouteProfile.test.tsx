@@ -1,11 +1,11 @@
 /**
- * `features/route/RouteProfile/RouteProfile.tsx`——道のりのグラフの「レイヤ」「負荷の色分け」のタブ（名前は地図の2つの入口と同じ辞書の ID）と、
+ * `features/route/RouteProfile/RouteProfile.tsx`——道のりのグラフの「重ねる情報」「負荷の色分け」のタブと、
  * 地点を選んでいる間の「区間を地図に表示」。
  *
  * 差し替えたもの: グラフの実寸（`getBoundingClientRect`。テスト環境は実寸を返さない）。道の区分の層は画面の設定の応答としてテストが組む
  * （本番の層は管理DBが持つ）。
  *
- * ここで見ないもの: 「レイヤ」の図の折れ線・帯・現在地の印・値の目盛りと、出す情報の一覧 → `RouteProfile.layers.test.tsx`。
+ * ここで見ないもの: 「重ねる情報」の図の折れ線・帯・現在地の印・値の目盛りと、出す情報の一覧 → `RouteProfile.layers.test.tsx`。
  * 負荷の塗り → `DifficultyProfile.test.tsx`。なぞって地点を選ぶ操作・経由地の線と印の置き方 → `ProfileChart.test.tsx`。
  * タブの絵と読み上げの名前——分かれ目の無いマークアップ。走行中の文字の大きさ——クラスの宣言で、テスト環境は Tailwind の規則を作らない。地点・選んだ区間の値と行の計算 → `profileLayers.test.ts`。
  */
@@ -34,7 +34,7 @@ const LENS_CHART = translate("route.difficulty.chart");
 
 describe("RouteProfile", () => {
   it.each([{ riding: false }, { riding: true }])(
-    "結果も走行中（$riding）も、はじめは「負荷の色分け」で、負荷の大きい2つを積む。右上の「グラフに表示する要因」の一覧は軸ごとに事実と負荷の分を並べ、チェックで積む軸を足し・外して端末に覚え、避ける道で上乗せした分は行に出さない",
+    "結果も走行中（$riding）も、はじめは「負荷の色分け」で、負荷の大きい2つを積む。右上の「グラフに表示する負荷」の一覧は軸ごとに事実と負荷の分を並べ、チェックで積む軸を足し・外して端末に覚え、避ける道で上乗せした分は行に出さない",
     async ({ riding }) => {
       window.localStorage.clear();
       const catalog = {
@@ -116,7 +116,7 @@ describe("RouteProfile", () => {
 
   it.each([
     { riding: true, tab: translate("common.burdenPaint") },
-    { riding: false, tab: translate("common.factDisplay") },
+    { riding: false, tab: translate("route.profile.layerPicker") },
   ])(
     "走行中（$riding）の「$tab」の図をなぞって地点を選ぶと、右上に「区間を地図に表示」を出す",
     async ({ riding, tab }) => {

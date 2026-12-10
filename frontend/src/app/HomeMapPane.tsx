@@ -96,7 +96,7 @@ export default function HomeMapPane({
   if (!navigating && dark) setDark(false);
   // Street View を開く地点と向きの矢印。走り出したらしまう（右の列の出すボタンは、走っていない間だけ出す）。
   const [streetViewAim, setStreetViewAim] = useState<PlacedAim | null>(null);
-  // 「負荷の色分け」が「レイヤ」の横に収まらない間は、下の段へ下げる。
+  // 「負荷の色分け」が「地図に表示する情報」の横に収まらない間は、下の段へ下げる。
   const lensRowRef = useCramped<HTMLDivElement>();
   if (navigating && streetViewAim !== null) setStreetViewAim(null);
   const selected = results.selectedCandidate;
@@ -164,7 +164,7 @@ export default function HomeMapPane({
         onStreetViewAimChange={setStreetViewAim}
       />
 
-      {/* 上端の段の左に「レイヤ」（重ねる情報の一覧）と、走行中は次に曲がる所のカードと走行モードの知らせを縦に積む。どちらも走行中も出す
+      {/* 上端の段の左に「地図に表示する情報」（重ねる情報の一覧）と、走行中は次に曲がる所のカードと走行モードの知らせを縦に積む。どちらも走行中も出す
           （小さいので走りの邪魔にならず、走りながら重ねる情報を替えられる）。知らせを右の列から左へ伸ばすと、狭い幅でカードの距離を覆う。 */}
       <div
         {...mapOverlayEdge("top")}
@@ -178,8 +178,8 @@ export default function HomeMapPane({
         {navigating && <div ref={setRideNoticeHost} className="empty:hidden" />}
       </div>
       {/* 上端の段の中央に「負荷の色分け」を置く。走行中も、ルートの線と道の色が何かを示すため同じ大きさで出す。
-          左右の余白は、右の縦の列を両側で避ける幅（中央に置くため。左上の「レイヤ」は列と同じ幅なので、これで避けられる）。
-          「レイヤ」の横に収まらない間（`hooks/useCramped.ts: useCramped`）は、「レイヤ」の下の段へ下げ、余白は変えずに箱を左へずらして左端を「レイヤ」の左端にそろえる（余白のクラスを上書きしない）。 */}
+          左右の余白は、右の縦の列を両側で避ける幅（中央に置くため。左上の「地図に表示する情報」は列と同じ幅なので、これで避けられる）。
+          「地図に表示する情報」の横に収まらない間（`hooks/useCramped.ts: useCramped`）は、「地図に表示する情報」の下の段へ下げ、余白は変えずに箱を左へずらして左端を「地図に表示する情報」の左端にそろえる（余白のクラスを上書きしない）。 */}
       <div
         {...mapOverlayEdge("top")}
         ref={lensRowRef}
@@ -192,7 +192,7 @@ export default function HomeMapPane({
           <LensControl {...mapView.lensControl} />
         </div>
       </div>
-      {/* 俯瞰図は左下に置く。スマホでは地図の下の板の上へ上げる。走行中は、下の道のりのグラフ等の上へ積む。 */}
+      {/* 全体図は左下に置く。スマホでは地図の下の板の上へ上げる。走行中は、下の道のりのグラフ等の上へ積む。 */}
       {!navigating && overview !== null && (
         <div
           {...mapOverlayEdge("bottom")}
@@ -218,7 +218,7 @@ export default function HomeMapPane({
 
       {usageGuideActive ? <UsageGuide onEnd={onUsageGuideEnd} /> : <UsageTooltip />}
 
-      {/* 走行条件（出発時刻・想定速度）は地図の拡大・縮小と方位磁針の列の直下に積む。出発時刻は気象レイヤーの表示時刻と同じもの。
+      {/* 走行条件（出発時刻・巡航速度）は地図の拡大・縮小と方位磁針の列の直下に積む。出発時刻は気象レイヤーの表示時刻と同じもの。
         その下へ現在地と走行モード（走行中はその下にロック）を続ける。 */}
       <div
         {...mapOverlayEdge("right")}

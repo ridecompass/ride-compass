@@ -143,7 +143,7 @@ async def region_lens_tile(
     生成物`region-tile-config.json`の`lens.layer_name`）: 路面タイル（`/api/region/road-tiles/{layer}`の`road_surface`）の同じz/x/yと同じ道の形に、
     道ごとの材料——道の向きに辿った・逆向きに辿った1kmあたりの代償の秒（辿れない向きは載せない）と道の向き——をプロパティで載せる。
     どちらの向きを塗るかは、`/api/cost-axes`のレンズの`map_lens.formula`が走行方位で選ぶ。値は出発の時刻を含むレンズのコマの印`frame`
-    （`/api/region/time-frames`の`lens`。省略すると今。風。風に依るレンズで今の一覧に無い印は409）と想定速度`speed_kmh`（省略すると画面の
+    （`/api/region/time-frames`の`lens`。省略すると今。風。風に依るレンズで今の一覧に無い印は409）と巡航速度`speed_kmh`（省略すると画面の
     既定の速度。どちらもレンズの`map_lens.material_conditions`に無ければ値を変えない）と利用者の値（つまみ`strength`と、軸id→倍率の
     JSONの`multipliers`と、無効の軸idのJSONの`disabled_axes`。ルート生成と同じ値）で決まり、探索と同じ部品で求める。値を載せる道は、
     路面タイルのコマの印`road_surface_frame`（`/api/region/time-frames`の`road_surface`。地図が路面タイルへ載せる印と同じ。省くと
@@ -157,7 +157,7 @@ async def region_lens_tile(
         tile = await service.lens_tile(lens_id, z, x, y, frame, road_surface_frame, speed_kmh, preference.cost_preference,
                                        preference.settings, region_service.encode_lens_tile)
     if tile is None:
-        raise HTTPException(status_code=404, detail="この要因の値はありません。")
+        raise HTTPException(status_code=404, detail="この種類の負荷の値はありません。")
     return tile_response(tile)
 
 

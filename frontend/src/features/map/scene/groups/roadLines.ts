@@ -134,7 +134,7 @@ function valueOf(layerId: string): unknown {
   return ["to-string", ["get", layerId]];
 }
 
-/** 道の地図の線の層の値（層のid→値。地図の線の色と同じ値）で、「レイヤ」で出している道の層の先頭の層で入る凡例の行。道の層を
+/** 道の地図の線の層の値（層のid→値。地図の線の色と同じ値）で、「地図に表示する情報」で出している道の層の先頭の層で入る凡例の行。道の層を
  * 出していなければ null。 */
 export function shownRoadTrackOf(
   values: Readonly<Record<string, string>>,

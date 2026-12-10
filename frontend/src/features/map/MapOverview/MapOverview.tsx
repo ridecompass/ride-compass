@@ -30,7 +30,7 @@ import { useStoredState } from "@/hooks/useStoredState";
 import { CloseMark } from "@/components/ui/icons/marks";
 
 const COLLAPSED_STORAGE_KEY = "ridecompass:map-overview-collapsed";
-/** 俯瞰図に残す高速道路の線の幅（px）。気象の色を覆わない細さにする。 */
+/** 全体図に残す高速道路の線の幅（px）。気象の色を覆わない細さにする。 */
 const MOTORWAY_WIDTH_PX = 1;
 
 interface MapOverviewProps {
@@ -38,11 +38,11 @@ interface MapOverviewProps {
   dynamicWeather: SceneLook["dynamicWeather"];
   /** 本体の地図と同じ地の明るさで描く。 */
   theme: MapTheme;
-  /** 本体の地図を収めた要素。その大きさから、俯瞰図の上の今の画面の枠を求める。 */
+  /** 本体の地図を収めた要素。その大きさから、全体図の上の今の画面の枠を求める。 */
   paneRef: RefObject<HTMLElement | null>;
 }
 
-/** 本体の地図の左下に添える、今の画面より広い範囲を丸く映す俯瞰図。本体の地図で出している気象の層を同じ色で描き、今の画面の範囲を枠で
+/** 本体の地図の左下に添える、今の画面より広い範囲を丸く映す全体図。本体の地図で出している気象の層を同じ色で描き、今の画面の範囲を枠で
  * 示す。初めて開いた端末ではボタンに畳んだ状態から始め、開け閉めは端末に覚える。出すかどうかは呼ぶ側が`overview.ts: overviewShown`で決める。 */
 export default function MapOverview(props: MapOverviewProps) {
   const t = useTranslations("map.overview");
@@ -171,7 +171,7 @@ function OverviewMap({
           />
         )}
       </div>
-      {/* 地図の上で俯瞰図の角に重ねるので、地図の上の操作の形（`float`）にし、俯瞰図を覆う所を小さくするため小さくする。 */}
+      {/* 地図の上で全体図の角に重ねるので、地図の上の操作の形（`float`）にし、全体図を覆う所を小さくするため小さくする。 */}
       <Button
         variant="float"
         size="icon"

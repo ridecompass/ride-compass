@@ -24,7 +24,7 @@ from app.domain.wind import (
 )
 from tests.weather_forecast import weather_forecast
 
-#: 風速・走行速度の本番の範囲（m/s）。台風の暴風と、想定速度の上限60km/hを覆う。
+#: 風速・走行速度の本番の範囲（m/s）。台風の暴風と、巡航速度の上限60km/hを覆う。
 WIND_SPEEDS = st.floats(0.0, 40.0)
 TRAVEL_SPEEDS = st.floats(1.0, 17.0)
 BEARINGS = st.floats(0.0, 360.0)
