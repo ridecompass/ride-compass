@@ -224,7 +224,7 @@ export default function RouteForm({
 
       {/* スマホは「ルート生成」をどのタブでも板の下に貼り付け、どの段でも見せる。作り方の選択である距離をその右につなぐ。 */}
       {mobile && (
-        <div className={cn("sticky bottom-0 z-10 mt-2 flex pt-1", "bg-background")}>
+        <div className={cn("sticky bottom-0 z-10 mt-2 flex", "bg-background")}>
           {mobile.createRoute((variant) => (
             <DistanceChip conditions={conditions} variant={variant} />
           ))}
