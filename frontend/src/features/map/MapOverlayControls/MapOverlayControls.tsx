@@ -134,12 +134,14 @@ export default function MapOverlayControls({
           />
         ) : (
           !collapsed && (
-            <List data-usage={t("listUsage")}>
-              {listed.map((member) => (
-                // 凡例はON/OFFに関わらず開ける（OFFの間に「ONにすると何が出るか」を先に確かめられる）。
-                <OverlayLayerRow key={member.id} layer={member} handlers={handlers} onToggle={onToggle} />
-              ))}
-            </List>
+            <div data-usage={t("listUsage")}>
+              <List>
+                {listed.map((member) => (
+                  // 凡例はON/OFFに関わらず開ける（OFFの間に「ONにすると何が出るか」を先に確かめられる）。
+                  <OverlayLayerRow key={member.id} layer={member} handlers={handlers} onToggle={onToggle} />
+                ))}
+              </List>
+            </div>
           )
         )}
       </section>,
