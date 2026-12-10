@@ -120,7 +120,7 @@ export default function MapOverlayControls({
                 aria-hidden="true"
                 className={cn("text-caption", "transition-transform duration-150", !collapsed && "rotate-180")}
               >
-                {translate("map.marks.disclosure")}
+                {translate("common.marks.disclosure")}
               </span>
             </Button>
           </h3>

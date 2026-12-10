@@ -118,7 +118,7 @@ export default function LensControl({
               </span>
             )}
             <span aria-hidden="true" className={cn("text-caption", "text-muted")}>
-              {translate("map.marks.disclosure")}
+              {translate("common.marks.disclosure")}
             </span>
           </Button>
         </PopoverTrigger>

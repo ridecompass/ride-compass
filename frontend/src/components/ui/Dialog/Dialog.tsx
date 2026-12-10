@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import type { ComponentProps } from "react";
 
@@ -22,6 +23,7 @@ interface DialogContentProps {
 }
 
 export function DialogContent({ title, children, className }: DialogContentProps) {
+  const t = useTranslations("common");
   return (
     <RadixDialog.Portal>
       <RadixDialog.Overlay className={cn("fixed inset-0 z-(--z-floating-panel)", "bg-black/40")} />
@@ -37,13 +39,13 @@ export function DialogContent({ title, children, className }: DialogContentProps
         <div className="mt-3">{children}</div>
         <RadixDialog.Close asChild>
           <Button
-            usage="この窓を閉じます。"
+            usage={t("dialog.closeUsage")}
             variant="ghost"
             size="close"
-            aria-label="閉じる"
+            aria-label={t("close")}
             className="absolute right-2 top-2"
           >
-            ✕
+            {t("marks.close")}
           </Button>
         </RadixDialog.Close>
       </RadixDialog.Content>
@@ -90,6 +92,7 @@ interface ConfirmDialogProps {
 // 消すなど取り消せない操作の前の確認の窓。確かめるボタンを押したときだけonConfirmを呼び、閉じるのは呼び出し側が
 // openを下ろして行う。
 export function ConfirmDialog({ open, title, confirmLabel, onConfirm, onCancel, children }: ConfirmDialogProps) {
+  const t = useTranslations("common");
   return (
     <DialogRoot
       open={open}
@@ -100,10 +103,10 @@ export function ConfirmDialog({ open, title, confirmLabel, onConfirm, onCancel, 
       <DialogContent title={title}>
         <p className={textVariants({ variant: "hint" })}>{children}</p>
         <div className="mt-3 flex justify-end gap-2">
-          <Button usage="何もせずに、この窓を閉じます。" onClick={onCancel}>
-            キャンセル
+          <Button usage={t("dialog.cancelUsage")} onClick={onCancel}>
+            {t("cancel")}
           </Button>
-          <Button usage="窓に書いた操作をします。" variant="danger" onClick={onConfirm}>
+          <Button usage={t("dialog.confirmUsage")} variant="danger" onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>

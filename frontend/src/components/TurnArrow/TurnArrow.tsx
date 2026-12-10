@@ -1,3 +1,4 @@
+import { translate } from "@/i18n/config";
 import type { PlanePoint } from "@/lib/localPlane";
 import type { RouteTurn } from "@/types/route";
 
@@ -5,14 +6,9 @@ import { TURN_SHAPE_REACH_M, type TurnShape } from "./turnShape";
 
 // 走行中の曲がる所の絵。**曲がる所のカードと地図の曲がる所の札は同じ絵**を出し、どちらを見ても同じ形に読めるようにする。
 
-const LABELS = { left: "左折", right: "右折", uturn: "Uターン" } as const satisfies Record<
-  RouteTurn["direction"],
-  string
->;
-
 /** 曲がる向きの読み上げの言葉。 */
 export function turnLabel(direction: RouteTurn["direction"]): string {
-  return LABELS[direction];
+  return translate(`common.turn.${direction}`);
 }
 
 /** 絵の一辺（単位）。交差点を真ん中に置く。 */

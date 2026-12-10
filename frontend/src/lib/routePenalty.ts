@@ -1,6 +1,7 @@
 // ルートの応答の代償の内訳（`penalty`。軸ごとの秒と、避け方の倍率が好む道で下げた秒・避ける道で上乗せした秒と、曲がる所の罰の秒と、
 // その和）を、画面が読む形にする。候補・区間・編集の差が同じ形を読む。
 
+import { translate } from "@/i18n/config";
 import { formatDurationShort, formatMinutes } from "@/lib/duration";
 import { formatLensNumber } from "@/lib/mapDisplay/costLensPaint";
 import { signMark } from "@/lib/numberFormat";
@@ -30,7 +31,7 @@ export interface PenaltyRow {
 
 /** 一覧が届いていない間に、行の名前の代わりに出す語（取れない間は「取得できません」、届くまでは「読み込み中」）。 */
 function pendingCatalogLabel(catalog: { readonly failed: boolean }): string {
-  return catalog.failed ? "取得できません" : "読み込み中";
+  return translate(catalog.failed ? "common.costAxisCatalog.failed" : "common.costAxisCatalog.loading");
 }
 
 /** 費用の軸`axisId`の名前。一覧が届いていなければ`pendingCatalogLabel`。届いた一覧に無い軸は、同じbackendの応答どうしの

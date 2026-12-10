@@ -99,10 +99,10 @@ describe("ルートを作る", () => {
     fireEvent.change(await screen.findByLabelText("出発日時を直接指定"), { target: { value: "2026-10-05T09:00" } });
 
     serveRoadsAt([{ at: HERE, properties: { feature_key: "1-0" } }]);
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     rightClickMap(HERE);
     expect(await screen.findByText("+12秒")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "パネルを開く" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.open") }));
     jobs.respond([FIRST], LOOP_CONDITIONS);
     expect(await generate(user)).toMatchObject({ assumed_speed_kmh: 25, start_time: departure.toISOString() });
   });
@@ -253,7 +253,7 @@ describe("ルートを作る", () => {
       ),
     );
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
-    await user.click(screen.getByRole("button", { name: "総合の説明を表示" }));
+    await user.click(screen.getByRole("button", { name: translate("common.info.show", { name: "総合の説明" }) }));
     expect(await screen.findByText(/負荷\[甲・乙\]は、/)).toBeInTheDocument();
     await user.keyboard("{Escape}");
 
@@ -270,7 +270,7 @@ describe("ルートを作る", () => {
         await screen.findByRole("radiogroup", { name: translate("route.settings.axisScale", { axis: "振動" }) }),
       ).getByRole("radio", { name: DISABLED_LABEL }),
     );
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     await user.click(screen.getByRole("button", { name: /^負荷の色分け/ }));
     const options = await screen.findByRole("radiogroup", { name: "負荷の色分け" });
     const names = within(options)

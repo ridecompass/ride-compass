@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import DebugConsole from "@/components/DebugConsole/DebugConsole";
 import HeaderMenu from "@/components/HeaderMenu/HeaderMenu";
@@ -53,6 +54,7 @@ export default function HomeHeader({
   panelsShown,
   onToggleRidePanel,
 }: HomeHeaderProps) {
+  const t = useTranslations();
   const debugEnabled = useDebugEnabled();
   const [debugConsoleOpen, setDebugConsoleOpen] = useState(false);
   // デバッグモードの間は、画面を止めた長いコマをデバッグログへ出す（重さの原因を利用者の端末で測る）。
@@ -109,12 +111,13 @@ export default function HomeHeader({
               size="sm"
               onClick={onToggleRidePanel}
               aria-expanded={panelsShown}
-              usage={
-                "走行モードのまま「ルート設定」と「ルートの候補」を開きます。\n・候補を選び直したり作り直したりすると、走行モードはその候補に切り替わります。\n・もう一度押すと閉じます。"
-              }
+              usage={t("ride.routePanelsUsage", {
+                settings: t("route.settingsTabs.label"),
+                outcome: t("route.outcome.list"),
+              })}
             >
               <RouteIcon />
-              ルート
+              {t("ride.routePanels")}
             </Button>
           ) : (
             <div className={cn("right-0 flex items-center sticky z-1", "bg-surface")}>

@@ -81,13 +81,15 @@ describe("RoadInspectorPopup", () => {
     renderPopup();
     // 軸は絵で出し、名前は読み上げに残す。負荷の無い軸は出さない。軸の名前は一覧の応答から引くので、負荷と別に届くのを待つ。
     await waitFor(() =>
-      expect(screen.getByRole("group", { name: "負荷の内訳" })).toHaveTextContent(
+      expect(screen.getByRole("group", { name: translate("common.mapPopup.burdenBreakdown") })).toHaveTextContent(
         /^負荷 \+7秒登坂\+4秒路面の抵抗\+2秒向かい風\+1秒$/,
       ),
     );
     expect(screen.getByText(translate("map.roadInspector.against"))).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: translate("map.roadInspector.factsView") }));
-    expect(await screen.findByRole("group", { name: "負荷の内訳" })).toHaveTextContent(/^登坂登り 0m路面の抵抗砂利$/);
+    expect(await screen.findByRole("group", { name: translate("common.mapPopup.burdenBreakdown") })).toHaveTextContent(
+      /^登坂登り 0m路面の抵抗砂利$/,
+    );
   });
 
   it("属性は畳み、日本語の値だけを項目ごとに1度出し、英語の生の値と登録外のタグは「その他のタグ」にさらに畳む", async () => {
@@ -125,7 +127,9 @@ describe("負荷を取れなかったとき", () => {
 
     await user.click(await screen.findByRole("button", { name: translate("common.retry") }));
 
-    expect(await screen.findByRole("group", { name: "負荷の内訳" })).toHaveTextContent("+12秒");
+    expect(await screen.findByRole("group", { name: translate("common.mapPopup.burdenBreakdown") })).toHaveTextContent(
+      "+12秒",
+    );
   });
 });
 
@@ -141,7 +145,11 @@ describe("風の予報を読めないとき", () => {
         conditions={{ ...RIDE.conditions, lensFrame: null }}
       />,
     );
-    await waitFor(() => expect(screen.getByRole("group", { name: "負荷の内訳" })).toHaveTextContent(/^登坂\+4秒$/));
+    await waitFor(() =>
+      expect(screen.getByRole("group", { name: translate("common.mapPopup.burdenBreakdown") })).toHaveTextContent(
+        /^登坂\+4秒$/,
+      ),
+    );
     expect(sent.map(({ body }) => body)).toEqual([expect.objectContaining({ wind: false })]);
   });
 });

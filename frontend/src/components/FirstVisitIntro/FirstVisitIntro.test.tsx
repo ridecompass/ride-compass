@@ -14,6 +14,7 @@
  *
  * 閉じたことはテスト環境の`localStorage`に置く。テストをまたいで残るので、テストごとに空にする。
  */
+import { translate } from "@/i18n/config";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
@@ -32,7 +33,7 @@ function Intro({ originLocateFailed = false }) {
 }
 
 function intro() {
-  return screen.queryByRole("region", { name: "RideCompass" });
+  return screen.queryByRole("region", { name: translate("common.appName") });
 }
 
 afterEach(() => {
@@ -41,15 +42,15 @@ afterEach(() => {
 
 describe("FirstVisitIntro", () => {
   it.each([
-    [false, "出発地を決める[はじめは現在地。つかんで動かせます]"],
-    [true, "出発地の行を押して探すか、地図をタップして置く"],
+    [false, translate("common.firstVisitIntro.placeOrigin")],
+    [true, translate("common.location.howToPlaceOrigin")],
   ])("位置が分からないと分かったか（%s）で、出発地の手順を言い分ける", (originLocateFailed, originStep) => {
     render(<Intro originLocateFailed={originLocateFailed} />);
 
     expect(screen.getAllByRole("listitem")[0]).toHaveTextContent(originStep);
   });
 
-  it.each(["案内を閉じる", "はじめる"])(
+  it.each([translate("common.firstVisitIntro.close"), translate("common.firstVisitIntro.start")])(
     "「%s」を押すと消え、次に開いても出ず、もう一度出す操作で出る",
     async (name) => {
       const view = render(<Intro />);

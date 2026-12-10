@@ -1,5 +1,6 @@
 "use client";
 
+import { translate } from "@/i18n/config";
 import { getClientConfig, CLIENT_CONFIG_LABEL } from "@/services/clientConfigApi";
 import { retrySharedCatalogFetch, useSharedCatalog } from "@/hooks/useSharedCatalog";
 import { clientConfigFromResponse, EMPTY_CLIENT_CONFIG, type ClientConfig } from "@/lib/clientConfig";
@@ -19,7 +20,7 @@ const CLIENT_CONFIG_FETCH_FAILURE: FetchFailure = {
   id: "client-config",
   label: CLIENT_CONFIG_LABEL,
   // 道の線の層は画面の設定で配られるので、取れなければ道の線は描けない。
-  effect: "地図の道の線を表示できません。ルートの合成も使えません。",
+  effect: translate("common.clientConfig.effect"),
   onRetry: retryClientConfigFetch,
 };
 

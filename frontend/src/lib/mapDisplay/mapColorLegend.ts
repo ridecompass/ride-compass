@@ -1,6 +1,7 @@
 // 地図の色分けの凡例の段（ラベル・色・安定キーだけ）と、段の範囲の書き方。段は述語を持たない（どの道が段に入るかは、
 // 塗る側の式が決める）。
 
+import { translate } from "@/i18n/config";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 
@@ -47,9 +48,9 @@ export function bandLabelsForBandCount(
  * （境界の判定は`>= lower`・`< upper`なので、最上位は「超」ではなく「以上」）。境界が無ければ空文字。 */
 function rangeStepLabel(lower: number | null, upper: number | null, unit: string): string {
   if (lower === null && upper === null) return "";
-  if (lower === null) return `${upper}${unit}未満`;
-  if (upper === null) return `${lower}${unit}以上`;
-  return `${lower}〜${upper}${unit}`;
+  if (lower === null) return translate("common.rangeLegend.below", { value: String(upper), unit });
+  if (upper === null) return translate("common.rangeLegend.above", { value: String(lower), unit });
+  return translate("common.rangeLegend.between", { lower: String(lower), upper: String(upper), unit });
 }
 
 /** 境界（昇順、段の数−1件）と色（段の数ぶん）から凡例の段を組む。`labels`（段の数ぶん）があれば、範囲の前に体感ラベル
@@ -66,7 +67,9 @@ export function buildRangeLegendBands(
     const lower = index === 0 ? lowest : boundaries[index - 1];
     const upper = index === boundaries.length ? null : boundaries[index];
     const rangeLabel = rangeStepLabel(lower, upper, unit);
-    const label = labels ? `${labels[index]}[${rangeLabel}]` : rangeLabel;
+    const label = labels
+      ? translate("common.rangeLegend.labelled", { label: labels[index], range: rangeLabel })
+      : rangeLabel;
     return { key: legendBandKey(index), label, color };
   });
 }

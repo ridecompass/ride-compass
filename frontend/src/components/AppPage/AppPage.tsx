@@ -11,7 +11,7 @@ export function AppPage({ title, note, children }: { title: string; note?: strin
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 overflow-y-auto px-4 py-6">
       <header className="flex flex-col gap-1">
         <Link href="/" className={cn(textVariants({ variant: "hint" }), "underline")}>
-          {t("appName")} へ戻る
+          {t("backToApp", { appName: t("appName") })}
         </Link>
         <h1 className={cn(textVariants({ variant: "title" }), "m-0")}>{title}</h1>
         {note !== undefined && <p className={cn(textVariants({ variant: "note" }), "m-0")}>{note}</p>}

@@ -44,7 +44,7 @@ function renderActions(props: Partial<ComponentProps<typeof RouteCandidateAction
 const SPLICE = translate("route.candidate.splice");
 
 async function openMore() {
-  await userEvent.click(screen.getByRole("button", { name: "その他" }));
+  await userEvent.click(screen.getByRole("button", { name: translate("common.moreMenu") }));
 }
 
 describe("RouteCandidateActions", () => {

@@ -5,6 +5,7 @@
  * 呼ぶときにはフォーカスが開くボタンへ戻っていること（呼んだ先の窓が、閉じたあとにフォーカスを戻す所を持つ）。
  * ここで見ないもの: 開閉・外を押すと閉じること——Radix Popover の振る舞い。
  */
+import { translate } from "@/i18n/config";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -27,7 +28,7 @@ it.each([
     </MoreMenu>,
   );
 
-  const trigger = screen.getByRole("button", { name: "その他" });
+  const trigger = screen.getByRole("button", { name: translate("common.moreMenu") });
   await userEvent.click(trigger);
   await userEvent.click(screen.getByRole("button", { name: "書き出す" }));
 

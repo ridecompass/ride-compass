@@ -12,7 +12,173 @@
     "here": "現在地",
     "cancel": "キャンセル",
     "retry": "再試行",
-    "infoOf": "{name}の説明"
+    "infoOf": "{name}の説明",
+    "appDescription": "ロードバイク向け周回ルート生成アプリ[プロトタイプ]",
+    "pageTitle": "{page} | {appName}",
+    "backToApp": "{appName} へ戻る",
+    "marks": {
+      "menu": "☰",
+      "close": "✕",
+      "disclosure": "▾",
+      "dragHandle": "⠿"
+    },
+    "minuteUnit": "分",
+    "underOneMinute": "1分未満",
+    "unknown": "不明",
+    "error": {
+      "title": "予期しないエラーが発生しました",
+      "clearStoredAndRetry": "端末に保存した値を消して再試行"
+    },
+    "pin": {
+      "origin": "出発地",
+      "destination": "目的地",
+      "waypoint": "経由地{label}"
+    },
+    "turn": {
+      "left": "左折",
+      "right": "右折",
+      "uturn": "Uターン"
+    },
+    "api": {
+      "getFailure": "{label}の取得に失敗しました",
+      "getParseFailure": "{label}の解析に失敗しました",
+      "transportFailure": "{message}[通信エラー]",
+      "httpFailure": "{message}[HTTP {status}]",
+      "version": "フロントエンドのバージョン",
+      "placeLink": "外の地図のリンク"
+    },
+    "stored": {
+      "readFailed": "端末に保存した{label}を読めませんでした[{reason}]",
+      "writeFailed": "端末に保存した{label}を保存できませんでした[{reason}]",
+      "firstVisitIntroClosed": "初回の案内を閉じたか",
+      "debugConsoleShown": "デバッグログの表示",
+      "rideMetrics": "走行の計測の記録",
+      "rideTrack": "走りの記録"
+    },
+    "copyFailed": "クリップボードへコピーできませんでした[httpsまたはlocalhostでのみ利用できます]: {reason}",
+    "costAxisCatalog": {
+      "label": "負荷の要因の一覧",
+      "effect": "要因ごとの割合を変えられません。",
+      "names": "[{names}]",
+      "failed": "取得できません",
+      "loading": "読み込み中"
+    },
+    "clientConfig": {
+      "label": "画面の設定",
+      "effect": "地図の道の線を表示できません。ルートの合成も使えません。"
+    },
+    "location": {
+      "unsupported": "この端末では位置情報を取得できません。",
+      "failed": "現在地を取得できませんでした。位置情報の利用が許可されているかご確認ください。",
+      "howToPlaceOrigin": "出発地の行を押して探すか、地図をタップして置く",
+      "effect": "現在地が分からないため、天候・警報を出していません。\n位置情報を許可するか、出発地を置いてください。\n・出発地の置き方: {howTo}"
+    },
+    "previousRun": {
+      "all": "{from}から先は、前の予報の値です。",
+      "of": "{from}から先の{what}は、前の予報の値です。",
+      "wind": "風"
+    },
+    "lensLinkDescription": "いまの地図の色分けに使われています",
+    "rangeLegend": {
+      "below": "{value}{unit}未満",
+      "above": "{value}{unit}以上",
+      "between": "{lower}〜{upper}{unit}",
+      "labelled": "{label}[{range}]"
+    },
+    "windFrom": "{direction}の風: ",
+    "googleSignInLoadFailed": "Google のログインを読み込めませんでした",
+    "moreMenu": "その他",
+    "operatingOnMap": "地図で操作中",
+    "info": {
+      "show": "{name}を表示",
+      "hide": "{name}を隠す",
+      "usage": "隣の言葉・数値の意味を表示します。"
+    },
+    "floatingPanel": {
+      "drag": "ドラッグしてパネルを移動",
+      "dragTitle": "ドラッグして移動",
+      "closeUsage": "このパネルを閉じます。",
+      "closeOf": "{title}を閉じる"
+    },
+    "dialog": {
+      "closeUsage": "この窓を閉じます。",
+      "cancelUsage": "何もせずに、この窓を閉じます。",
+      "confirmUsage": "窓に書いた操作をします。"
+    },
+    "bottomSheet": {
+      "handle": "パネルを広げる",
+      "handleUsage": "引くと、パネルが閉じる・小・中の間で1段ずつ変わります。押すと、閉じているときは小へ、小と中は入れ替わります。"
+    },
+    "usageGuide": {
+      "title": "説明モード",
+      "end": "やめる",
+      "popover": "使い方の説明",
+      "unnamed": "この項目",
+      "close": "説明を閉じる",
+      "noUsage": "この項目の説明はまだありません。",
+      "openInside": "中を見る"
+    },
+    "mapPopup": {
+      "backToSegment": "‹ 区間",
+      "backToSegmentUsage": "選んでいる区間の小窓へ戻ります。",
+      "facilityLinkUsage": "この施設を別のタブの地図で開きます。",
+      "fromHere": "現在地から",
+      "offRoad": "道からの距離",
+      "meters": "{meters}m",
+      "burdenBreakdown": "負荷の内訳",
+      "burden": "負荷 ",
+      "facilityCount": "{count}か所",
+      "ahead": "あと{distance}",
+      "behind": "{distance}手前"
+    },
+    "firstVisitIntro": {
+      "close": "案内を閉じる",
+      "closeUsage": "案内を閉じます。",
+      "lead": "ロードバイクで走りやすいルートを作ります。",
+      "placeOrigin": "出発地を決める[はじめは現在地。つかんで動かせます]",
+      "generate": "距離を決めて「ルート生成」",
+      "help": "分からない所は<menu></menu>の「使い方を見る」",
+      "menu": "メニュー",
+      "start": "はじめる",
+      "startUsage": "案内を閉じて、地図を使い始めます。"
+    },
+    "headerMenu": {
+      "label": "メニュー",
+      "usage": "使い方の説明・地図の描き直しなどを開きます。",
+      "usageGuide": "使い方を見る",
+      "usageGuideUsage": "押した所の使い方を表示するモードに切り替えます。",
+      "intro": "初回の案内をもう一度見る",
+      "introUsage": "初めて開いたときに出る、使い始めの案内をもう一度出します。",
+      "rideLog": "走行ログとアカウント",
+      "rideLogUsage": "Google でログインして残した自分の走りを一覧と地図で見返して消し、アカウントを扱うページを開きます。",
+      "termsUsage": "利用規約のページを開きます。",
+      "privacyUsage": "プライバシーポリシーのページを開きます。",
+      "debugConsole": "{shown, select, true {デバッグログを隠す} other {デバッグログを表示}}",
+      "debugConsoleUsage": "開発者向けのログの窓を、表示するか隠すかを切り替えます。",
+      "redrawMap": "地図を描き直す",
+      "redrawMapUsage": "地図の表示が欠けたときに、地図だけを描き直します。作ったルートは消えません。",
+      "rideMetrics": "{copied, select, true {走行の記録をコピーしました} other {走行の記録をコピー}}",
+      "rideMetricsUsage": "直近の走行の記録[電池・位置・地図の描き直しの回数などを1分ごとに集計したもの]を、クリップボードにコピーします。",
+      "versionLoading": "バージョンを読み込み中…",
+      "localVersion": "手元で動いているバージョンです[本番のバージョンではありません]。",
+      "version": "バージョン"
+    },
+    "debugConsole": {
+      "title": "デバッグログ[{visible}/{total}件]",
+      "level": "表示するログレベルの下限",
+      "levelUsage": "出すログの重要度の下限を選びます。下限より低いログは隠れます。",
+      "levels": {
+        "info": "すべて",
+        "warn": "警告以上",
+        "error": "エラーのみ"
+      },
+      "copy": "{copied, select, true {表示中のログをコピーしました} other {表示中のログをコピー}}",
+      "copyUsage": "絞り込んで出ている行を、文字としてコピーします。",
+      "clear": "クリア",
+      "clearUsage": "これまでのログをすべて消します。",
+      "waiting": "イベント待機中...[地図を操作するかAPIを呼び出してください]",
+      "noMatch": "条件に一致するログがありません[フィルタを「すべて」に戻すと{total}件表示されます]"
+    }
   },
   "route": {
     "pointList": {
@@ -412,6 +578,23 @@
       "fresh": "新しい候補 {count}件（{conditions}）",
       "restore": "前の候補に戻る",
       "restoreUsage": "作り直す前の候補と、そのときの条件へ戻します。いまの候補は消えます。"
+    },
+    "panels": {
+      "open": "パネルを開く",
+      "close": "パネルを閉じる",
+      "toggleUsage": "左のパネルを畳んで、地図を広く見せます。もう一度押すと開きます。",
+      "settingsUsage": "押すと開いたり畳んだりします。ルートを作る条件をここで決めます。",
+      "outcomeUsage": "押すと開いたり畳んだりします。作った候補と、その負荷の内訳がここに並びます。",
+      "backToOutcome": "‹ 候補へ戻る",
+      "backToOutcomeCount": "‹ 候補へ戻る {count}件",
+      "backToOutcomeUsage": "作った候補の一覧へ戻ります。",
+      "changeConditions": "条件を変える",
+      "changeConditionsUsage": "ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。",
+      "stored": {
+        "generateOpen": "ルート設定の開閉",
+        "outcomeOpen": "ルート結果の開閉",
+        "sheetLevel": "パネルの高さ"
+      }
     }
   },
   "ride": {
@@ -472,7 +655,8 @@
       "withdrawWarning": "記録をやめると、アプリを使えなくなります（地図の画面を開くと最初の画面に戻り、同意をもう一度聞きます）。残した走りは消えず、ここで見返せます。",
       "withdraw": "同意の取り消し",
       "withdrawn": "記録をやめています。地図の画面を開くと、同意をもう一度聞きます。",
-      "signOut": "ログアウト"
+      "signOut": "ログアウト",
+      "title": "走行ログ"
     },
     "mode": {
       "label": "走行モード",
@@ -504,7 +688,9 @@
       "callNear": "まもなく{label}です",
       "callFirst": "次は{distance}先、{label}です",
       "call": "{distance}先、{label}です"
-    }
+    },
+    "routePanels": "ルート",
+    "routePanelsUsage": "走行モードのまま「{settings}」と「{outcome}」を開きます。\n・候補を選び直したり作り直したりすると、走行モードはその候補に切り替わります。\n・もう一度押すと閉じます。"
   },
   "account": {
     "signInUnavailable": "この環境ではログインできません。",
@@ -532,6 +718,16 @@
       "readLegal": "詳しくは<legal></legal>を読んでください。",
       "agree": "同意して開始",
       "agreeUsage": "{terms}と{privacy}に同意して、アプリを使い始めます。"
+    },
+    "api": {
+      "status": "ログインの状態を読めませんでした",
+      "signIn": "ログインできませんでした",
+      "consent": "同意を残せませんでした",
+      "withdraw": "記録をやめられませんでした",
+      "signOut": "ログアウトできませんでした",
+      "rides": "走行ログを読めませんでした",
+      "ride": "走りを読めませんでした",
+      "deleteRide": "走りを消せませんでした"
     }
   },
   "conditions": {
@@ -627,6 +823,16 @@
       "rowTemperature": "気温（℃）",
       "rowPrecipitation": "降水量（mm）",
       "rowWind": "風速（m/s）"
+    },
+    "api": {
+      "amedas": "アメダス観測値",
+      "gridPointToday": "最寄りの格子点の今日の値",
+      "warnings": "警報・注意報",
+      "wbgt": "暑さ指数",
+      "flood": "河川氾濫予報",
+      "routeWarningTimeline": "ルートの警報級の見込み",
+      "msmGrid": "MSMの格子点",
+      "jmaTileIndex": "タイル在否インデックス"
     }
   },
   "map": {
@@ -830,10 +1036,79 @@
       "timeFramesParseFailed": "予報の時刻の一覧を解析できませんでした",
       "timeList": "{label}の時刻一覧",
       "timeListFormat": "{label}の時刻一覧の形式が想定と異なります"
+    }
+  },
+  "legal": {
+    "operator": "{appName} の運営者",
+    "revised": "{date} 制定",
+    "contact": {
+      "title": "運営者とお問い合わせ先",
+      "body": "運営者は{operator}です。問い合わせは <mail></mail> へ送ってください。運営者の名前と住所は、求めがあれば答えます。"
     },
-    "marks": {
-      "disclosure": "▾",
-      "close": "✕"
+    "terms": {
+      "intro": "この規約は、{operator}（以下「運営者」）が提供する {appName}（自転車で走るルートを作るアプリ）の使い方を決めます。アプリを使うには、Google でログインし、この規約と<privacy></privacy>に同意してもらいます。アプリを使うことは、走行モードで走った走りを送って走行ログに残すことへの同意になります。",
+      "record": {
+        "title": "走行ログの記録",
+        "signIn": "アプリを使うには、Google でログインします。ログインすることが、今の版のこの規約とプライバシーポリシーへの同意になります。同意しないで使うことはできません。",
+        "sent": "走行モードで走った走りは、走り終えたときに毎回送り、あなたの走行ログに残します。集めるもの・使い道・持たないもの・消し方は、プライバシーポリシーに書いています。",
+        "withdraw": "同意をやめると、アプリを使えなくなります。",
+        "revision": "規約の版を上げたときは、次にアプリを開いたときに、もう一度同意を聞きます。"
+      },
+      "riding": {
+        "title": "走るときの注意",
+        "reference": "ルート・天気・道の情報は参考です。実際の道の状態・交通の規制・天気とは違うことがあります。",
+        "rules": "走るときは交通の決まりと現地の標識に従い、自分で安全を確かめてください。",
+        "screen": "走っている間に画面を見続けたり操作したりしないでください。"
+      },
+      "prohibited": {
+        "title": "禁止事項",
+        "load": "アプリやサーバーに大量の要求を送る等、運営を妨げること",
+        "account": "ほかの人のアカウントでログインすること",
+        "law": "法令や公の秩序に反すること"
+      },
+      "liability": {
+        "title": "運営者の責任",
+        "body": "運営者は、アプリを予告なく変えたり止めたりすることがあります。アプリの情報を使って起きた損害について、運営者に故意または重い過失がある場合を除き、責任を負いません。"
+      },
+      "changes": {
+        "title": "規約の変更",
+        "body": "運営者はこの規約とプライバシーポリシーを変えることがあります。走りの扱いに関わる変更は版を上げ、次にアプリを開いたときに同意を聞き直します。"
+      }
+    },
+    "privacy": {
+      "intro": "{operator}（以下「運営者」）は、{appName}で、次のとおり情報を扱います。アプリを使うには、Google でログインしてもらい、ログインすることがこのポリシーと利用規約への同意になります。アプリを使うことは、走行モードで走った走りを送って走行ログに残すことへの同意になります。",
+      "collected": {
+        "title": "収集する情報",
+        "track": "走りの位置と時刻の連続（走行モードの間に端末が測った位置・高さ・速さ・向き・誤差と、その時刻）",
+        "route": "走っている間に推したルートと、そのルートを作った生成の条件",
+        "forecast": "走っている間に見せた天気の予報",
+        "events": "走行モードを始めた・休んだ・終えた等の出来事と、その時刻",
+        "device": "端末とブラウザの名前",
+        "account": "ログインに使った Google のアカウントを見分ける番号（Google がアプリごとに配るもの）と、同意した規約の版と日時"
+      },
+      "purpose": {
+        "title": "利用目的",
+        "review": "あなたが走行ログで自分の走りを見返すこと",
+        "analysis": "推したルートと実際に走った道を突き合わせて、ルート生成の精度を上げる分析"
+      },
+      "notKept": {
+        "title": "保存しない情報",
+        "body": "名前・メールアドレス・IP アドレスは、アカウントにも走りにも結び付けて持ちません。Google からは、アカウントを見分ける番号だけを受け取ります。"
+      },
+      "thirdParty": {
+        "title": "第三者への提供",
+        "body": "個人ごとの走りを、運営者の外へ出すこと（第三者へ渡す・公開する・売る）はしません。分析の結果を外で示すときは、個人の走りが分からない形にします。"
+      },
+      "retention": {
+        "title": "保存期間",
+        "body": "走りは、あなたが消すまで持ちます。同意をやめても、それまでに残した走りは消えずに残ります（消したいときは下の「走りの消し方」）。"
+      },
+      "deletion": {
+        "title": "同意の取り消しと走行ログの削除",
+        "withdraw": "同意をやめる: 走行ログのページで同意をやめられます。やめるとアプリを使えなくなり、地図の画面を開くと最初の画面に戻ります。",
+        "delete": "走りを消す: 走行ログのページで、自分の走りを1件ずつ消せます。",
+        "contact": "ページで操作できないときや、全部の走りとアカウントをまとめて消したいときは、下の問い合わせ先へ連絡してください。"
+      }
     }
   },
   "admin": {

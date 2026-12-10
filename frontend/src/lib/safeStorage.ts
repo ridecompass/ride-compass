@@ -2,13 +2,18 @@
 // JSONでない）は、どの保存値かを添えた`StoredValueError`にして投げ、その値を使う操作・画面が出す。保存されていないことだけは
 // 失敗でなく、読むとnull。
 
+import { translate } from "@/i18n/config";
+
 /** 端末の保存値`label`（画面の名前）を読めなかった・書けなかったこと。メッセージは利用者へそのまま出せる形（鍵は出さない）。 */
 export class StoredValueError extends Error {
   constructor(operation: "read" | "write", label: string, cause: unknown) {
     const reason = cause instanceof Error ? cause.message : String(cause);
-    super(`端末に保存した${label}を${operation === "read" ? "読めませんでした" : "保存できませんでした"}[${reason}]`, {
-      cause,
-    });
+    super(
+      translate(operation === "read" ? "common.stored.readFailed" : "common.stored.writeFailed", { label, reason }),
+      {
+        cause,
+      },
+    );
     this.name = "StoredValueError";
   }
 }

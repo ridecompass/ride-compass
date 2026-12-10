@@ -6,6 +6,7 @@
  *
  * ここで見ないもの: 閉じている間は出さないこと・Escや外側の押下で閉じる・フォーカスを閉じ込める——Radix Dialogの振る舞い。
  */
+import { translate } from "@/i18n/config";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -39,12 +40,15 @@ describe("ConfirmDialog", () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
-  it.each(["キャンセル", "閉じる"])("「%s」を押すと、取り消しの知らせだけが上がる", async (name) => {
-    const { onConfirm, onCancel, dialog } = renderConfirm();
+  it.each([translate("common.cancel"), translate("common.close")])(
+    "「%s」を押すと、取り消しの知らせだけが上がる",
+    async (name) => {
+      const { onConfirm, onCancel, dialog } = renderConfirm();
 
-    await userEvent.click(within(dialog).getByRole("button", { name }));
+      await userEvent.click(within(dialog).getByRole("button", { name }));
 
-    expect(onCancel).toHaveBeenCalledOnce();
-    expect(onConfirm).not.toHaveBeenCalled();
-  });
+      expect(onCancel).toHaveBeenCalledOnce();
+      expect(onConfirm).not.toHaveBeenCalled();
+    },
+  );
 });

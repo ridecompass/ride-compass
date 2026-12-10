@@ -118,8 +118,8 @@ describe("画面の枠", () => {
     const { user } = renderHome();
     const failure = () => screen.queryByText(translate("map.load.failed"));
     const redraw = async () => {
-      await user.click(screen.getByRole("button", { name: "メニュー" }));
-      await user.click(screen.getByRole("button", { name: "地図を描き直す" }));
+      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
+      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.redrawMap") }));
     };
     const before = mapOnScreen().styles.length;
     await redraw();
@@ -144,7 +144,7 @@ describe("画面の枠", () => {
         .visibleLayerIds()
         .some((id) => JSON.stringify(mapOnScreen().layerPaint(id) ?? {}).includes(color));
     const fromMenu = async (name: string) => {
-      await user.click(screen.getByRole("button", { name: "メニュー" }));
+      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
       await user.click(screen.getByRole("button", { name }));
       await user.keyboard("{Escape}");
     };
@@ -155,7 +155,7 @@ describe("画面の枠", () => {
       await user.keyboard("{Escape}");
     };
     const redraw = async () => {
-      await fromMenu("地図を描き直す");
+      await fromMenu(translate("common.headerMenu.redrawMap"));
       act(() => {
         mapOnScreen().loadStyle(basemap);
         mapOnScreen().emit("style.load");

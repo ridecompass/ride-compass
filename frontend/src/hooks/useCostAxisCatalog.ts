@@ -1,5 +1,6 @@
 "use client";
 
+import { translate } from "@/i18n/config";
 import { COST_AXIS_CATALOG_LABEL, getCostAxisCatalog } from "@/services/costAxisCatalogApi";
 import { retrySharedCatalogFetch, useSharedCatalog } from "@/hooks/useSharedCatalog";
 import type { FetchFailure } from "@/types/fetchFailure";
@@ -92,7 +93,7 @@ export function retryCostAxisCatalogFetch(): void {
 const COST_AXIS_CATALOG_FETCH_FAILURE: FetchFailure = {
   id: "cost-axis-catalog",
   label: COST_AXIS_CATALOG_LABEL,
-  effect: "要因ごとの割合を変えられません。",
+  effect: translate("common.costAxisCatalog.effect"),
   onRetry: retryCostAxisCatalogFetch,
 };
 

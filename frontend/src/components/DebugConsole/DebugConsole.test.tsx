@@ -19,6 +19,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { translate } from "@/i18n/config";
 import { clearDebugLog, debugLog, setDebugEnabled } from "@/lib/debugLog";
 import DebugConsole from "./DebugConsole";
 
@@ -35,8 +36,9 @@ function logThree() {
   debugLog("api", "生成に失敗", null, "error");
 }
 
-function heading(): string {
-  return screen.getByText(/^デバッグログ\[/).textContent ?? "";
+/** 見出し（出している数/全数）。 */
+function heading(visible: number, total: number) {
+  return screen.getByText(translate("common.debugConsole.title", { visible: String(visible), total: String(total) }));
 }
 
 beforeEach(() => {
@@ -67,8 +69,10 @@ describe("DebugConsole", () => {
   it("記録が無いときは待っている旨を出し、コピーは押せない", () => {
     renderConsole();
 
-    expect(heading()).toBe("デバッグログ[0/0件]");
-    expect(screen.getByRole("button", { name: "表示中のログをコピー" })).toBeDisabled();
+    expect(heading(0, 0)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: translate("common.debugConsole.copy", { copied: "false" }) }),
+    ).toBeDisabled();
   });
 
   it("1行に時刻・分類・文言と、詳細があればその中身を出す", () => {
@@ -76,7 +80,7 @@ describe("DebugConsole", () => {
 
     renderConsole();
 
-    expect(heading()).toBe("デバッグログ[3/3件]");
+    expect(heading(3, 3)).toBeInTheDocument();
     expect(screen.getByText("タイルを読んだ").parentElement?.textContent).toBe(`${TIME} [map] タイルを読んだ {"z":12}`);
     expect(screen.getByText("応答が遅い").parentElement?.textContent).toBe(`${TIME} [api] 応答が遅い`);
     expect(screen.getByText("生成に失敗").parentElement?.textContent).toBe(`${TIME} [api] 生成に失敗`);
@@ -86,12 +90,15 @@ describe("DebugConsole", () => {
     logThree();
     renderConsole();
 
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "表示するログレベルの下限" }), "警告以上");
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: translate("common.debugConsole.level") }),
+      "warn",
+    );
 
     expect(screen.queryByText("タイルを読んだ")).not.toBeInTheDocument();
     expect(screen.getByText("応答が遅い")).toBeInTheDocument();
     expect(screen.getByText("生成に失敗")).toBeInTheDocument();
-    expect(heading()).toBe("デバッグログ[2/3件]");
+    expect(heading(2, 3)).toBeInTheDocument();
   });
 
   it("絞って1行も残らなければ、全数を添えて戻し方を出す", async () => {
@@ -99,29 +106,39 @@ describe("DebugConsole", () => {
     debugLog("map", "移動した");
     renderConsole();
 
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "表示するログレベルの下限" }), "エラーのみ");
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: translate("common.debugConsole.level") }),
+      "error",
+    );
 
-    expect(
-      screen.getByText("条件に一致するログがありません[フィルタを「すべて」に戻すと2件表示されます]"),
-    ).toBeInTheDocument();
+    expect(screen.getByText(translate("common.debugConsole.noMatch", { total: "2" }))).toBeInTheDocument();
   });
 
   it("コピーすると出している行だけを1行ずつ渡し、コピーしたことを名前で出す", async () => {
     logThree();
     renderConsole();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "表示するログレベルの下限" }), "警告以上");
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: translate("common.debugConsole.level") }),
+      "warn",
+    );
 
-    await userEvent.click(screen.getByRole("button", { name: "表示中のログをコピー" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("common.debugConsole.copy", { copied: "false" }) }),
+    );
 
     expect(await navigator.clipboard.readText()).toBe(`${TIME} [api] 応答が遅い\n${TIME} [api] 生成に失敗`);
-    expect(await screen.findByRole("button", { name: "表示中のログをコピーしました" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: translate("common.debugConsole.copy", { copied: "true" }) }),
+    ).toBeInTheDocument();
   });
 
   it("コピーの詳細は中身をJSONで渡す", async () => {
     debugLog("map", "タイルを読んだ", { z: 12, ok: true });
     renderConsole();
 
-    await userEvent.click(screen.getByRole("button", { name: "表示中のログをコピー" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("common.debugConsole.copy", { copied: "false" }) }),
+    );
 
     await waitFor(async () =>
       expect(await navigator.clipboard.readText()).toBe(`${TIME} [map] タイルを読んだ {"z":12,"ok":true}`),
@@ -133,7 +150,9 @@ describe("DebugConsole", () => {
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("書き込みを拒否"));
     renderConsole();
 
-    await userEvent.click(screen.getByRole("button", { name: "表示中のログをコピー" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("common.debugConsole.copy", { copied: "false" }) }),
+    );
 
     expect(await screen.findByText(/書き込みを拒否/)).toBeInTheDocument();
   });
@@ -141,23 +160,29 @@ describe("DebugConsole", () => {
   it("コピーしてすぐに次のコピーが失敗したら、コピーしたことを名前から消す", async () => {
     debugLog("map", "タイルを読んだ");
     renderConsole();
-    await userEvent.click(screen.getByRole("button", { name: "表示中のログをコピー" }));
-    await screen.findByRole("button", { name: "表示中のログをコピーしました" });
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("common.debugConsole.copy", { copied: "false" }) }),
+    );
+    await screen.findByRole("button", { name: translate("common.debugConsole.copy", { copied: "true" }) });
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("書き込みを拒否"));
 
-    await userEvent.click(screen.getByRole("button", { name: "表示中のログをコピーしました" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("common.debugConsole.copy", { copied: "true" }) }),
+    );
 
     expect(await screen.findByText(/書き込みを拒否/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "表示中のログをコピー" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: translate("common.debugConsole.copy", { copied: "false" }) }),
+    ).toBeInTheDocument();
   });
 
   it("クリアを押すと記録が空になり、待っている旨に戻る", async () => {
     logThree();
     renderConsole();
 
-    await userEvent.click(screen.getByRole("button", { name: "クリア" }));
+    await userEvent.click(screen.getByRole("button", { name: translate("common.debugConsole.clear") }));
 
-    expect(heading()).toBe("デバッグログ[0/0件]");
+    expect(heading(0, 0)).toBeInTheDocument();
   });
 
   it("閉じて開き直すと、新しい記録を待たずに一番下（最新の行）まで送る", () => {

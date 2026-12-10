@@ -64,12 +64,12 @@ describe("区間の小窓", () => {
     jobs.respond([route("one", { segments: [segment, slight] })], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
 
     const fitsBefore = mapOnScreen().fits().length;
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[1], HERE);
     expect(await screen.findByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "負荷の内訳" })).toBeNull();
+    expect(screen.queryByRole("group", { name: translate("common.mapPopup.burdenBreakdown") })).toBeNull();
 
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
 
@@ -77,7 +77,9 @@ describe("区間の小窓", () => {
       translate("route.figures.arrival", { time: "09:30" }),
     );
     // 軸は絵で出し、名前は読み上げに残す。分へ丸めて1分に満たない軸と合計は出さない。
-    expect(screen.getByRole("group", { name: "負荷の内訳" })).toHaveTextContent(/^登坂\+2分$/);
+    expect(screen.getByRole("group", { name: translate("common.mapPopup.burdenBreakdown") })).toHaveTextContent(
+      /^登坂\+2分$/,
+    );
 
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore);
     await user.click(screen.getByRole("button", { name: translate("map.popup.focus") }));
@@ -117,7 +119,7 @@ describe("区間の小窓", () => {
     jobs.respond([route("one", { segments: [segment] })], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
 
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
 
