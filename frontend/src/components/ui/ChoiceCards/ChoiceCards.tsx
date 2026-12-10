@@ -9,40 +9,36 @@ import { cn } from "@/lib/cn";
 
 /** カードの並び。幅に収まらない分は横へ送り、右端を薄くして続きがあることを示す。右の余白は薄めた幅と同じで、送り切ると最後の
  * カードが薄まらずに見える。 */
-export const ChoiceCards = forwardRef<HTMLUListElement, ComponentPropsWithoutRef<"ul">>(function ChoiceCards(
-  { className, ...props },
-  ref,
-) {
-  return (
-    <ul
-      ref={ref}
-      className={cn(
-        "m-0 flex list-none gap-1.5 overflow-x-auto py-0 pr-6 pl-0 [mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)] [scrollbar-width:none]",
-        className,
-      )}
-      {...props}
-    />
-  );
-});
+export const ChoiceCards = forwardRef<HTMLUListElement, Omit<ComponentPropsWithoutRef<"ul">, "className">>(
+  function ChoiceCards(props, ref) {
+    return (
+      <ul
+        ref={ref}
+        className="m-0 flex list-none gap-1.5 overflow-x-auto py-0 pr-6 pl-0 [mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)] [scrollbar-width:none]"
+        {...props}
+      />
+    );
+  },
+);
 
 /** 並びの中の群の区切りの細い線（読み上げには出さない）。 */
 export function ChoiceCardsDivider() {
   return <li aria-hidden className={cn("w-px flex-none self-stretch", "bg-border")} />;
 }
 
-interface ChoiceCardProps extends Omit<ComponentPropsWithoutRef<"button">, "children"> {
+interface ChoiceCardProps extends Omit<ComponentPropsWithoutRef<"button">, "children" | "className"> {
   selected: boolean;
   /** 使い方の文（`Button`の`usage`と同じ）。 */
   usage: string;
   /** 選ぶボタンの中身（カードの数字）。 */
   children: ReactNode;
-  /** カードのいちばん下に引く細い帯の色（無ければ引かない）。帯は見た目だけで、同じことを数字でも出しておく。 */
-  bandColor?: string;
+  /** カードのいちばん下に引く細い帯の色。帯は見た目だけで、同じことを数字でも出しておく。 */
+  bandColor: string;
 }
 
 /** 1枚のカード。幅は中身に合わせ、選んだカードは枠を消して地の色と文字の色で示す（枠の太さを変えると、選ぶたびに中身が動く）。`ref`は選ぶボタン。 */
 export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(function ChoiceCard(
-  { selected, usage, bandColor, className, children, ...props },
+  { selected, usage, bandColor, children, ...props },
   ref,
 ) {
   return (
@@ -62,13 +58,12 @@ export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(functio
           "text-body",
           pressable,
           "min-h-9 flex-col items-stretch justify-center border-0 bg-transparent px-3 text-left font-bold text-muted tabular-nums aria-pressed:text-accent-text",
-          className,
         )}
         {...props}
       >
         {children}
       </button>
-      {bandColor && <span aria-hidden className="mt-auto h-1 flex-none" style={{ backgroundColor: bandColor }} />}
+      <span aria-hidden className="mt-auto h-1 flex-none" style={{ backgroundColor: bandColor }} />
     </li>
   );
 });

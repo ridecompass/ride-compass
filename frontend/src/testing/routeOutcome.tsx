@@ -100,6 +100,7 @@ export function renderOutcome({
       profileLayers={{ ids: ["elevation"], toggle: vi.fn() }}
       mapTheme="light"
       onRide={onRide}
+      closed={false}
       onOpenDetail={onOpenDetail}
     />,
   );

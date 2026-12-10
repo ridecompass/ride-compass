@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { PointIconSwatch } from "@/components/PointIconSwatch/PointIconSwatch";
-import { Button } from "@/components/ui/Button/Button";
+import { BackButton } from "@/components/ui/Button/Button";
 import { OffRoadDistanceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
@@ -47,16 +47,9 @@ export function PopupHeader({ label, children }: { label: string; children: Reac
 export function BackToSegmentButton({ onBack }: { onBack: () => void }) {
   const t = useTranslations("common.mapPopup");
   return (
-    <Button
-      variant="text"
-      size="sm"
-      edge="start"
-      className="flex-none"
-      onClick={onBack}
-      usage={t("backToSegmentUsage")}
-    >
+    <BackButton className="flex-none" onClick={onBack} usage={t("backToSegmentUsage")}>
       {t("backToSegment")}
-    </Button>
+    </BackButton>
   );
 }
 

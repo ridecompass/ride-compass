@@ -189,7 +189,23 @@ export default function PointSearch({
     </form>
   );
 
-  if (isMobile && !savedOnly) {
+  /** 「現在地」と、地図をタップして置けるなら「地図で指定」（画面いっぱいは一覧の行、小窓はチップ）。 */
+  const placeButtons = (variant?: "menu") => (
+    <>
+      <Button variant={variant} disabled={onHere === null} onClick={chooseHere} usage={t("hereUsage", { title })}>
+        <LocateIcon />
+        {tCommon("here")}
+      </Button>
+      {placing && (
+        <Button variant={variant} onClick={onClose} usage={t("onMapUsage", { placeOnMap: placeOnMapUsage(title) })}>
+          <SelectedSpotIcon />
+          {t("onMap")}
+        </Button>
+      )}
+    </>
+  );
+
+  if (searchFillsScreen(isMobile, savedOnly)) {
     return (
       <SearchScreen
         name={t("find", { title })}
@@ -209,22 +225,7 @@ export default function PointSearch({
           />
         ) : (
           <>
-            <div className={cn("flex flex-col", SCREEN_LIST)}>
-              <Button variant="menu" disabled={onHere === null} onClick={chooseHere} usage={t("hereUsage", { title })}>
-                <LocateIcon />
-                {tCommon("here")}
-              </Button>
-              {placing && (
-                <Button
-                  variant="menu"
-                  onClick={onClose}
-                  usage={t("onMapUsage", { placeOnMap: placeOnMapUsage(title) })}
-                >
-                  <SelectedSpotIcon />
-                  {t("onMap")}
-                </Button>
-              )}
-            </div>
+            <div className={cn("flex flex-col", SCREEN_LIST)}>{placeButtons("menu")}</div>
             {savedList(SCREEN_LIST)}
             {historyList(SCREEN_LIST)}
           </>
@@ -266,18 +267,7 @@ export default function PointSearch({
       {!savedOnly && searchForm(t("placeholder"), "flex-none")}
       {!typed && (!savedOnly || placed !== null) && (
         <div className="flex flex-wrap gap-1">
-          {!savedOnly && (
-            <Button disabled={onHere === null} onClick={chooseHere} usage={t("hereUsage", { title })}>
-              <LocateIcon />
-              {tCommon("here")}
-            </Button>
-          )}
-          {placing && !savedOnly && (
-            <Button onClick={onClose} usage={t("onMapUsage", { placeOnMap: placeOnMapUsage(title) })}>
-              <SelectedSpotIcon />
-              {t("onMap")}
-            </Button>
-          )}
+          {!savedOnly && placeButtons()}
           {placed !== null && (
             <Button
               aria-label={t("save", { name: placed.name })}
@@ -309,6 +299,11 @@ export default function PointSearch({
       )}
     </PopoverContent>
   );
+}
+
+/** スマホの住所・施設の検索は、小窓でなく画面いっぱいに開く（保存した地点だけのときは行の上の小窓）。 */
+export function searchFillsScreen(isMobile: boolean, savedOnly: boolean): boolean {
+  return isMobile && !savedOnly;
 }
 
 /** 画面いっぱいの検索の一覧の並べ方: 行の内の余白を画面の端の側へ出し、行の印を見出しと同じ左端にそろえる。 */

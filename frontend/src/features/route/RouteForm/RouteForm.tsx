@@ -5,6 +5,7 @@ import { type ComponentProps, type ReactNode, useId, useState } from "react";
 
 import { translate } from "@/i18n/config";
 
+import { SHEET_CLOSED_HIDDEN } from "@/components/BottomSheet/BottomSheet";
 import { TabsContent } from "@/components/ui/Tabs/Tabs";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
@@ -28,7 +29,7 @@ export type SettingsTab = "generate" | "weights" | "exclusions" | "saved";
 
 type PointListProps = ComponentProps<typeof PointList>;
 
-interface RouteFormProps extends Omit<PointListProps, "conditions"> {
+interface RouteFormProps extends Omit<PointListProps, "conditions" | "mobile"> {
   /** 生成の条件と、それを変える操作。距離は入力のままの文字列で受け取り、文字列で上げる。 */
   conditions: PointListProps["conditions"] &
     Pick<
@@ -60,9 +61,6 @@ const DISTANCE_FRAMES: RulerFrame[] = Array.from({ length: Math.floor(MAX_DISTAN
   const major = km % 10 === 0;
   return { label: `${km}km`, major, tickLabel: major ? String(km) : undefined };
 });
-
-/** スマホの板（`components/BottomSheet`）を閉じた段で隠す。板の外（PC）では効かない。 */
-const SHEET_CLOSED_HIDDEN = "group-data-[level=closed]/sheet:hidden";
 
 // forceMount+data-stateでの表示切替。
 // 距離等は`features/route/useGenerationConditions.ts`の制御stateのため非表示中も値は失われないが、
@@ -177,7 +175,7 @@ export default function RouteForm({
             <PointList conditions={conditions} {...points} />
           </>
         ) : (
-          <MobileGenerateTab conditions={conditions} points={points} {...mobile} />
+          <MobileGenerateTab conditions={conditions} points={points} onOpenDetails={mobile.onOpenDetails} />
         )}
       </KeptTabContent>
 
@@ -210,7 +208,9 @@ export default function RouteForm({
 }
 
 type MobileGenerateTabProps = Pick<RouteFormProps, "conditions"> &
-  NonNullable<RouteFormProps["mobile"]> & { points: Omit<PointListProps, "conditions"> };
+  Pick<NonNullable<RouteFormProps["mobile"]>, "onOpenDetails"> & {
+    points: Omit<PointListProps, "conditions" | "mobile">;
+  };
 
 /** 周回と目的地の切り替え（PC とスマホで同じ形）。 */
 function ShapeToggle({ conditions, className }: Pick<RouteFormProps, "conditions"> & { className: string }) {
@@ -244,17 +244,19 @@ function MobileGenerateTab({ conditions, points, onOpenDetails }: MobileGenerate
   const t = useTranslations();
   return (
     <div className="flex flex-col gap-2">
-      <ShapeToggle conditions={conditions} className="self-start group-data-[level=closed]/sheet:hidden" />
-      <div className="group-data-[level=closed]/sheet:hidden">
+      <ShapeToggle conditions={conditions} className={cn("self-start", SHEET_CLOSED_HIDDEN)} />
+      <div className={SHEET_CLOSED_HIDDEN}>
         <PointList
           conditions={conditions}
           {...points}
-          footer={
-            <Button variant="text" size="sm" onClick={onOpenDetails} usage={t("route.routeForm.detailsUsage")}>
-              {t("route.routeForm.details")}
-              <span aria-hidden="true">›</span>
-            </Button>
-          }
+          mobile={{
+            footer: (
+              <Button variant="text" size="sm" onClick={onOpenDetails} usage={t("route.routeForm.detailsUsage")}>
+                {t("route.routeForm.details")}
+                <span aria-hidden="true">›</span>
+              </Button>
+            ),
+          }}
         />
       </div>
     </div>
