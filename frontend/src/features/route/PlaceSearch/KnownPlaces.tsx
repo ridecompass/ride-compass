@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { List } from "@/components/ui/List/List";
 import { Button } from "@/components/ui/Button/Button";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { DeleteSavedIcon } from "@/components/ui/icons/lucideIcons";
@@ -106,7 +107,7 @@ export default function KnownPlaces({ label, icon, places, usage, onChoose, forg
   return (
     <div className="flex flex-col gap-1">
       <p className={cn(textVariants({ variant: "note" }), "px-1")}>{label}</p>
-      <ul aria-label={label} className={cn("flex flex-col gap-0.5", listClassName)}>
+      <List aria-label={label} className={listClassName}>
         {places.map((place) => (
           <PlaceRow
             key={`${place.latitude},${place.longitude}`}
@@ -122,7 +123,7 @@ export default function KnownPlaces({ label, icon, places, usage, onChoose, forg
             }}
           />
         ))}
-      </ul>
+      </List>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 
+import { List } from "@/components/ui/List/List";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
@@ -44,9 +45,9 @@ export default function ProfileLayerPicker({ title, label, usage, count, guide, 
       <PopoverContent side="bottom" align="end" scroll className="w-72 px-3 py-2.5 rounded-sm">
         <p className="mb-1 font-bold">{title}</p>
         {guide && <div className="text-hint mb-2 text-muted">{guide}</div>}
-        <ul aria-label={title} className="text-body flex flex-col gap-1">
+        <List textRows aria-label={title} className="text-body">
           {children}
-        </ul>
+        </List>
       </PopoverContent>
     </Popover>
   );

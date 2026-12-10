@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { List } from "@/components/ui/List/List";
 import { Button } from "@/components/ui/Button/Button";
 import { ListedIcon, UnlistedIcon } from "@/components/ui/icons/lucideIcons";
 import type { OverlayLayerChip } from "./OverlayLayerRow";
@@ -22,12 +23,12 @@ export default function ItemChooser({
   return (
     <div className="my-0.5 px-2 py-1 bg-surface-hover rounded-sm">
       <p className="text-caption m-0 text-muted">{t("hint")}</p>
-      <ul className="m-0 flex list-none flex-col p-0">
+      <List textRows>
         {members.map((member) => {
           const listed = isListed(member);
           const Icon = listed ? ListedIcon : UnlistedIcon;
           return (
-            <li key={member.id} className="text-body flex items-center gap-1.5 py-0.5">
+            <li key={member.id} className="text-body flex items-center gap-1.5">
               <Button
                 variant="ghost"
                 size="bare"
@@ -46,7 +47,7 @@ export default function ItemChooser({
             </li>
           );
         })}
-      </ul>
+      </List>
       <div className="flex justify-end">
         <Button onClick={onDone} usage={t("doneUsage")}>
           {t("done")}
