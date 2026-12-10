@@ -27,6 +27,7 @@ import { cn } from "@/lib/cn";
 import type { PlaceCandidate } from "@/types/route";
 
 import { fieldBoxClass, fieldInputClass } from "@/components/ui/Input/Input";
+import { BackMark, CloseMark, RemoveMark } from "@/components/ui/icons/marks";
 
 interface PointSearchProps {
   /** 置く地点の呼び名（見出しと欄の読み上げに出す）。 */
@@ -174,7 +175,7 @@ export default function PointSearch({
           className={cn("flex-none", "text-foreground")}
           usage={t("clearUsage")}
         >
-          ✕
+          <RemoveMark />
         </Button>
       )}
     </form>
@@ -251,7 +252,7 @@ export default function PointSearch({
           onClick={onClose}
           usage={t("closeUsage")}
         >
-          ✕
+          <CloseMark />
         </Button>
       </div>
       {!savedOnly && searchForm(t("placeholder"), "flex-none")}
@@ -294,7 +295,7 @@ export function searchFillsScreen(isMobile: boolean, savedOnly: boolean): boolea
 const SCREEN_LIST = "-ml-2";
 
 /**
- * スマホの住所・施設の検索の画面（画面いっぱいに開き、条件の板と重ねない）。頭の行に「‹」（閉じて条件の板へ戻る）と打つ欄を置き、その下を
+ * スマホの住所・施設の検索の画面（画面いっぱいに開き、条件の板と重ねない）。頭の行に戻る印（閉じて条件の板へ戻る）と打つ欄を置き、その下を
  * 送れる中身にする。開くと欄へ移ってキーボードを出し、中の欄でない所を押しても欄から外れない（キーボードを出したまま一覧を押せる）。
  * Escape でも閉じる。
  */
@@ -333,7 +334,7 @@ function SearchScreen({
           if (event.target !== inputRef.current) event.preventDefault();
         }}
       >
-        {/* 「‹」の右に続く欄の左端を、下の一覧の名前の左端にそろえる。 */}
+        {/* 戻る印の右に続く欄の左端を、下の一覧の名前の左端にそろえる。 */}
         <div className="flex flex-none items-center gap-0.5 px-2 py-2">
           <Button
             variant="ghost"
@@ -343,7 +344,7 @@ function SearchScreen({
             onClick={onClose}
             usage={t("closeUsage")}
           >
-            ‹
+            <BackMark />
           </Button>
           {searchForm}
         </div>

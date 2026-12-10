@@ -24,7 +24,7 @@ export const buttonVariants = cva(
       variant: {
         /** 画面の主操作（ルート生成・保存）。 */
         primary:
-          "border-accent bg-accent font-semibold text-white hover:enabled:border-accent-strong hover:enabled:bg-accent-strong",
+          "border-accent bg-accent font-bold text-white hover:enabled:border-accent-strong hover:enabled:bg-accent-strong",
         secondary:
           "border-border-strong bg-surface text-foreground hover:enabled:border-accent data-[state=open]:border-accent data-[state=open]:text-accent-text",
         /** 枠の無い控えめな操作（閉じる・消す・戻る）。 */
@@ -61,13 +61,15 @@ export const buttonVariants = cva(
         md: cn("text-body", "min-h-9 rounded-sm px-3"),
         /** 脇の操作と移る口（条件を変える・標準に戻す・＋経由地）。枠を持たない`ghost`・`text`と組む。 */
         sm: cn("text-hint", "min-h-7 rounded-sm px-1.5"),
+        /** まとまりの行に添える操作（項目を選ぶ）。まとまりの名前より小さくする。 */
+        xs: cn("text-caption", "min-h-7 rounded-sm px-1.5"),
         /** 四角のアイコンボタン。誰でも分かる記号（閉じる・戻る・拡大縮小・現在地・その他・共有）だけに使い、名前は`aria-label`で渡す
          * （docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。丸くするときは`shape: "pill"`と組む。 */
         icon: cn("text-body", "size-9 rounded-sm"),
         /** 脇の四角のアイコンボタン（⋮・ⓘ・行の中の操作）。 */
         iconSm: cn("text-body", "size-7 rounded-sm"),
-        /** 窓・小窓・案内を閉じる✕（`ghost`と組む）。✕は細い字形なので、控えめな色にせず文字の色で描く。 */
-        close: cn("text-heading", "size-8 rounded-sm text-foreground"),
+        /** 窓・小窓・案内を閉じる・戻る印（`ghost`と組む）。印は細い線なので、控えめな色にせず文字の色で描く。 */
+        close: "size-8 rounded-sm text-foreground",
         /** 地図右上の列の1段。 */
         mapCtrl: "h-(--map-ctrl-button-size) w-(--map-ctrl-column-width) flex-col gap-0.5",
         /** 大きさを中身と呼び出し側に任せる（infoの(i)等）。余白は既定の0のまま。 */
@@ -124,7 +126,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
-/** 見出しや帯の左端の戻る口（「‹ 候補」等）。文字だけの小さなボタンで、文字を左の端にそろえる。 */
+/** 見出しや帯の左端の戻る口（戻る印と「候補」等）。文字だけの小さなボタンで、文字を左の端にそろえる。 */
 export function BackButton(props: Omit<ButtonProps, "variant" | "size" | "edge">) {
   return <Button variant="text" size="sm" edge="start" {...props} />;
 }

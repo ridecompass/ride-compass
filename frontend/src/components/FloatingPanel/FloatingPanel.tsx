@@ -6,6 +6,8 @@ import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { cn } from "@/lib/cn";
+import { ReorderHandleIcon } from "@/components/ui/icons/lucideIcons";
+import { CloseMark } from "@/components/ui/icons/marks";
 
 interface FloatingPanelProps {
   open: boolean;
@@ -96,12 +98,12 @@ export default function FloatingPanel({
           )}
         >
           <div
-            className="floating-panel-drag-handle cursor-grab touch-none px-1 text-muted"
+            className="floating-panel-drag-handle flex cursor-grab touch-none px-1 text-muted"
             role="separator"
             aria-label={t("floatingPanel.drag")}
             title={t("floatingPanel.dragTitle")}
           >
-            {t("marks.dragHandle")}
+            <ReorderHandleIcon size={16} />
           </div>
           <strong className="min-w-0 flex-1 truncate">{title}</strong>
           <div className="flex items-center gap-2">
@@ -118,7 +120,7 @@ export default function FloatingPanel({
                 onClick={onClose}
                 aria-label={t("floatingPanel.closeOf", { title })}
               >
-                {t("marks.close")}
+                <CloseMark />
               </Button>
             )}
           </div>

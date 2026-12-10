@@ -2,7 +2,6 @@
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { useTranslations } from "next-intl";
-import { translate } from "@/i18n/config";
 import { useState } from "react";
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import { LAYER_DATA_STATUS_LABELS, layerDataStatusNotice, type LayerDataStatus } from "@/features/map/layers/mapLayers";
@@ -17,6 +16,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
 import { LensRow, type LensOption } from "./LensRow";
+import { DisclosureMark } from "@/components/ui/icons/marks";
 
 interface LensControlProps {
   lens: LensId;
@@ -98,7 +98,7 @@ export default function LensControl({
               className={cn("size-2.5 flex-shrink-0", "rounded-full", LEGEND_SWATCH_RING_CLASS)}
               style={{ background: pillColor }}
             />
-            <span className={cn("flex-shrink-0", "font-semibold")}>{pillLabel}</span>
+            <span className={cn("flex-shrink-0", "font-bold")}>{pillLabel}</span>
             {dataStatus && <Dot aria-hidden="true" tone={dataStatus} />}
             {/* 段の数に依らず固定の幅で等分し、段の多い軸でもピルを横に伸ばさない。地図が狭いときは名前より先に縮める。 */}
             {bands.length > 0 && (
@@ -117,9 +117,7 @@ export default function LensControl({
                 </span>
               </span>
             )}
-            <span aria-hidden="true" className={cn("text-caption", "text-muted")}>
-              {translate("common.marks.disclosure")}
-            </span>
+            <DisclosureMark className="flex-none text-muted" />
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -128,7 +126,7 @@ export default function LensControl({
           side="bottom"
           align="start"
         >
-          <p className={cn("mb-1.5", "font-semibold")}>{lensScreenName}</p>
+          <p className={cn("mb-1.5", "font-bold")}>{lensScreenName}</p>
           {/* ピルの状態ドットの意味。titleはスマホでは出ないため、開いた先で文として読ませる。 */}
           {statusNotice && (
             <p className={cn("text-body", "mb-1.5")} role="status">

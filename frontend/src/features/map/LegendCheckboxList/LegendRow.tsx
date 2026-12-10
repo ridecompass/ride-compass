@@ -1,14 +1,15 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { translate } from "@/i18n/config";
 import { useId, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
+import { textVariants } from "@/components/ui/Text/Text";
 import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
+import { DisclosureMark } from "@/components/ui/icons/marks";
 
 /** 行の右端の（i）（`toggle`）と、押すと行のすぐ下に開く`label`の説明（`text`）。説明が無ければどちらも出さない。
  * `indented`は、説明をチェックの幅だけ字下げして行の名前にそろえるか（チェックの無い行では偽）。 */
@@ -33,7 +34,7 @@ export function useRowDescription(label: string, description: string | undefined
       </Button>
     ),
     text: open && (
-      <p id={id} className={cn("text-caption", "mb-1 whitespace-normal", "text-neutral", indented && "pl-6")}>
+      <p id={id} className={cn(textVariants({ variant: "hint" }), "mb-1 whitespace-normal", indented && "pl-6")}>
         <GuideText text={description} />
       </p>
     ),
@@ -59,16 +60,7 @@ export function useRowDetails(label: string, description: string | undefined, pa
         onClick={() => setOpen((current) => !current)}
         usage={t("rowDetailsUsage")}
       >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "text-caption",
-            "inline-block transition-transform duration-150 group-aria-expanded:rotate-180",
-            "leading-none",
-          )}
-        >
-          {translate("common.marks.disclosure")}
-        </span>
+        <DisclosureMark className="transition-transform duration-150 group-aria-expanded:rotate-180" />
       </Button>
     ),
     region: open && (
@@ -79,7 +71,7 @@ export function useRowDetails(label: string, description: string | undefined, pa
         className={cn("mt-0.5 mb-1.5 ml-9 pl-2", "border-l-2 border-border")}
       >
         {description && (
-          <p className={cn("text-caption", "mb-1.5 whitespace-normal", "text-neutral")}>
+          <p className={cn(textVariants({ variant: "hint" }), "mb-1.5 whitespace-normal")}>
             <GuideText text={description} />
           </p>
         )}

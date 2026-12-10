@@ -37,11 +37,7 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
       aria-label={t("title")}
     >
       <SplitRow
-        start={
-          <h3 className={cn(textVariants({ variant: "heading" }), "whitespace-nowrap", "font-semibold")}>
-            {t("title")}
-          </h3>
-        }
+        start={<h3 className={cn(textVariants({ variant: "heading" }), "whitespace-nowrap")}>{t("title")}</h3>}
         end={
           <Button onClick={onShowOrigin} usage={t("showOriginUsage")}>
             <ShowOriginIcon />

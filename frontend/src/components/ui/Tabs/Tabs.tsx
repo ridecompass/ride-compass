@@ -32,7 +32,7 @@ const listVariants = cva("flex", {
 
 const triggerVariants = cva(
   cn(
-    "text-body",
+    "text-hint",
     pressable,
     "min-h-9 border-0 bg-transparent font-bold text-muted data-[state=active]:text-accent-text disabled:text-border",
   ),
@@ -44,8 +44,7 @@ const triggerVariants = cva(
         segmented: "flex-none rounded-sm px-2 data-[state=active]:bg-accent-bg data-[state=active]:shadow-sm",
         // 1つを選ぶ切り替え（`ToggleGroup`の`segmented`）と同じく、選んだ方を地の色で示す。
         overlay: cn(
-          "text-hint",
-          "min-h-7 flex-none px-2 font-normal text-foreground data-[state=active]:bg-accent-bg data-[state=active]:text-accent-text",
+          "min-h-7 flex-none px-2 font-semibold text-foreground data-[state=active]:bg-accent-bg data-[state=active]:text-accent-text",
         ),
       },
     },

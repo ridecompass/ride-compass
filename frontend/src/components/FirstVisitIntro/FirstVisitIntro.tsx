@@ -13,6 +13,7 @@ import { HOW_TO_PLACE_ORIGIN } from "@/hooks/useLocation";
 import { useStoredState } from "@/hooks/useStoredState";
 import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { cn } from "@/lib/cn";
+import { CloseMark } from "@/components/ui/icons/marks";
 
 const FIRST_VISIT_INTRO_STORAGE_KEY = "ridecompass:first-visit-intro-closed";
 
@@ -67,7 +68,7 @@ export default function FirstVisitIntro({ shown, onClose, originLocateFailed }: 
           aria-label={t("firstVisitIntro.close")}
           onClick={onClose}
         >
-          {t("marks.close")}
+          <CloseMark />
         </Button>
       </div>
       <p className={cn(textVariants({ variant: "body" }), "m-0")}>{t("firstVisitIntro.lead")}</p>
