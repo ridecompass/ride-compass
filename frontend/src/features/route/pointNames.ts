@@ -1,6 +1,6 @@
 import { pinMarkName } from "@/components/PinMark/PinMark";
 import { translate } from "@/i18n/config";
-import type { Coordinates, PinRole, PlaceCandidate, PointTarget } from "@/types/route";
+import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 
 /** 地図で置いた地点の名前（探して置いた名前の無い地点）と、その出どころ。 */
 const MAP_PLACED = translate("route.points.mapPlaced");
@@ -50,9 +50,6 @@ export function pointTitle(target: PointTarget): string {
     : pinMarkName("waypoint", String(target.index + 1));
 }
 
-/** 見つけた地点を新しく置ける役割（メニューの並び）。 */
-const PLACING_ROLES: readonly PinRole[] = ["origin", "waypoint", "destination"];
-
 /** 探した候補を選ぶと、その地点に何が起きるか。 */
 export function chooseResultOf(target: PointTarget): string {
   if (target.role === "waypoint" && target.index !== null)
@@ -63,18 +60,4 @@ export function chooseResultOf(target: PointTarget): string {
 /** 地図で置く操作（小窓のチップと地点の行）の、そのあとの置き方の文。 */
 export function placeOnMapUsage(title: string): string {
   return translate("route.points.placeOnMapUsage", { title });
-}
-
-/** 見つけた地点（保存した地点）を新しく置ける先とその名前と、置けないか。経由地は上限まで置いてあれば、目的地は周回の間は置けない。 */
-export function newPlacings({ waypointsFull, loop }: { waypointsFull: boolean; loop: boolean }): {
-  role: PinRole;
-  label: string;
-  disabled: boolean;
-}[] {
-  const disabled: Record<PinRole, boolean> = { origin: false, waypoint: waypointsFull, destination: loop };
-  return PLACING_ROLES.map((role) => ({
-    role,
-    label: translate(`route.points.placing.${role}.label`),
-    disabled: disabled[role],
-  }));
 }

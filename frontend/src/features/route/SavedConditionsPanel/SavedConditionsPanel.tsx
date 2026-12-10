@@ -1,32 +1,31 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
-import { DialogContent, DialogRoot } from "@/components/ui/Dialog/Dialog";
-import { RecallSavedIcon, SaveConditionsIcon } from "@/components/ui/icons/lucideIcons";
+import { ConfirmDialog, DialogContent, DialogRoot } from "@/components/ui/Dialog/Dialog";
+import { GuideText } from "@/components/ui/GuideText/GuideText";
+import { DeleteSavedIcon, SaveConditionsIcon } from "@/components/ui/icons/lucideIcons";
+import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Input } from "@/components/ui/Input/Input";
 import { textVariants } from "@/components/ui/Text/Text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import {
-  describeConditions,
+  describeCourse,
   originDescription,
-  type GenerationConditionsSnapshot,
+  type CourseConditions,
   type SavedCondition,
 } from "@/features/route/savedConditions";
-import SavedList from "@/features/route/SavedList/SavedList";
-import { useClientConfig } from "@/hooks/useClientConfig";
-import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 
 interface SaveConditionsButtonProps {
-  /** 保存した設定（同じ名前があれば上書きと出す）。 */
+  /** 保存したコース（同じ名前があれば上書きと出す）。 */
   saved: SavedCondition[];
-  /** いまの設定（出発地を除く）。保存の前に、何が保存されるかを並べる。 */
-  current: GenerationConditionsSnapshot;
-  /** 名前の欄に最初から入れておく仮の名前（いまの条件から作る）。 */
+  /** いまのコース（出発地を除く）。保存の前に、何が保存されるかを並べる。 */
+  current: CourseConditions;
+  /** 名前の欄に最初から入れておく仮の名前（いまのコースから作る）。 */
   suggestedName: string;
   /** 出発地を地図で置いたか（置いていれば、出発地を固定して保存するのが既定）。 */
   originManual: boolean;
@@ -36,7 +35,7 @@ interface SaveConditionsButtonProps {
 }
 
 interface SavedConditionsPanelProps {
-  /** 保存した設定。 */
+  /** 保存したコース。 */
   saved: SavedCondition[];
   onRecall: (entry: SavedCondition) => void;
   onRemove: (name: string) => void;
@@ -55,8 +54,8 @@ function DescriptionRows({ rows }: { rows: [term: string, detail: React.ReactNod
   );
 }
 
-// 「保存済み」タブの、いまの設定を保存するアイコン。押すと窓で、残るもの（条件・出発地の扱い・重みの割合・除外）だけを
-// 並べてから名前を付けて保存する（残らないものや重みを変えたかは書かない）。
+// 「保存済み」タブの先頭の行の、いまのコースを保存するボタン。何を保存するか（負荷と道路は含まない）を行の文で示し、押すと窓で
+// 残るもの（コース・出発地の扱い）を並べてから名前を付けて保存する。
 export function SaveConditionsButton({
   saved,
   current,
@@ -67,9 +66,8 @@ export function SaveConditionsButton({
 }: SaveConditionsButtonProps) {
   const t = useTranslations("route.savedConditions");
   const tTabs = useTranslations("route.settingsTabs");
-  const catalog = useClientConfig();
-  const costCatalog = useCostAxisCatalog();
-  // 手で書き換えるまでは、いまの条件から作る仮の名前を出す（条件を変えると名前の案も変わる）。
+  const summaryId = useId();
+  // 手で書き換えるまでは、いまのコースから作る仮の名前を出す（コースを変えると名前の案も変わる）。
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const name = nameDraft ?? suggestedName;
   const overwriting = saved.some((entry) => entry.name === (name.trim() || suggestedName));
@@ -78,30 +76,34 @@ export function SaveConditionsButton({
   const fixOrigin = originLocated && (fixOriginDraft ?? originManual);
   // 窓を開いているか。保存すると閉じる。
   const [saving, setSaving] = useState(false);
-  // 窓を開くまで読まないが、パネルはページと一緒に描き直されるので、条件が変わったときだけ組む。
-  const currentDescription = useMemo(
-    () => describeConditions(current, catalog, costCatalog),
-    [current, catalog, costCatalog],
-  );
+  const notSaved = { weights: tTabs("weights"), road: MAP_OVERLAY_GROUP_LABELS.road };
 
   return (
     <>
       <Button
-        size="sm"
+        size="md"
+        className="w-full justify-start gap-2 py-2 text-left whitespace-normal"
+        aria-label={t("save")}
+        aria-describedby={summaryId}
         aria-haspopup="dialog"
         aria-expanded={saving}
-        usage={t("saveUsage", { road: MAP_OVERLAY_GROUP_LABELS.road })}
+        usage={t("saveUsage", notSaved)}
         onClick={() => setSaving(true)}
       >
         <SaveConditionsIcon />
-        {t("save")}
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-semibold">{t("save")}</span>
+          <span id={summaryId} className={textVariants({ variant: "hint" })}>
+            {t("saveSummary", notSaved)}
+          </span>
+        </span>
       </Button>
       <DialogRoot open={saving} onOpenChange={setSaving}>
         <DialogContent title={t("save")}>
           <div className="flex flex-col gap-2">
             <DescriptionRows
               rows={[
-                [tTabs("generate"), currentDescription.route],
+                [t("course"), describeCourse(current)],
                 [
                   t("origin"),
                   <ToggleGroup
@@ -119,10 +121,9 @@ export function SaveConditionsButton({
                     </ToggleGroupItem>
                   </ToggleGroup>,
                 ],
-                [tTabs("weights"), currentDescription.costPreference],
-                [MAP_OVERLAY_GROUP_LABELS.road, currentDescription.exclusions],
               ]}
             />
+            <p className={textVariants({ variant: "hint" })}>{t("notSaved", notSaved)}</p>
             <form
               className="flex items-center gap-2"
               onSubmit={(event) => {
@@ -151,73 +152,103 @@ export function SaveConditionsButton({
   );
 }
 
-// 「ルート設定」区分の「保存済み」タブの「設定」。保存した設定の一覧（呼び出す・消す）を置く（保存のボタンは中のタブの行の右）。
-// 一覧の行は名前とアイコンの操作だけで、呼び出すと窓で中身を見せ、「適用」で各タブの値と地図のピンが入れ替わる。
-// 生成はいつもの「ルート生成」で行う（入れ替えたあとに値を確かめたり少し変えたりできる）。
+// 「保存済み」タブの、保存したコースの一覧。行の名前を押すと窓で中身を見せ、「適用」で「基本」タブの値と地図のピンが入れ替わる
+// （負荷と道路は変えない）。生成はいつもの「ルート生成」で行う（入れ替えたあとに値を確かめたり少し変えたりできる）。行の右の
+// 「削除」は、名前を付けて作ったものなので確かめてから消す（docs/modules/frontend/frontend-design-system.md「5. 意図的に作らない・統合しないもの」）。
 export default function SavedConditionsPanel({ saved, onRecall, onRemove }: SavedConditionsPanelProps) {
-  const t = useTranslations("route");
+  const t = useTranslations("route.savedConditions");
+  const tList = useTranslations("route.savedList");
+  const tTabs = useTranslations("route.settingsTabs");
   const tCommon = useTranslations("common");
-  const catalog = useClientConfig();
-  const costCatalog = useCostAxisCatalog();
-  // 呼び出すを押した設定。確認の窓で中身を見せ、「適用」を押すまで入れ替えない。
+  // 名前を押したコース。確認の窓で中身を見せ、「適用」を押すまで入れ替えない。
   const [recalling, setRecalling] = useState<SavedCondition | null>(null);
   const [recalled, setRecalled] = useState<SavedCondition | null>(null);
-  const recallingDescription = recalling && describeConditions(recalling, catalog, costCatalog);
+  const [removing, setRemoving] = useState<SavedCondition | null>(null);
+  const notSaved = { weights: tTabs("weights"), road: MAP_OVERLAY_GROUP_LABELS.road };
 
   return (
     <div className="flex flex-col gap-3">
       {/* 知らせの行は読み上げが変化を拾えるよう常に置き、空のときは場所を取らない（一覧の上に空白を作らない）。 */}
       <p role="status" className={cn("empty:sr-only", textVariants({ variant: "hint" }))}>
         {recalled !== null && saved.some((entry) => entry.name === recalled.name)
-          ? t("savedConditions.recalled", { name: recalled.name })
+          ? t("recalled", { name: recalled.name })
           : null}
       </p>
 
-      <SavedList
-        items={saved}
-        noun={t("savedConditions.noun")}
-        howToSave={t("savedConditions.howToSave", {
-          save: t("savedConditions.save"),
-          road: MAP_OVERLAY_GROUP_LABELS.road,
-        })}
-        renderMain={(entry) => <span className={cn("min-w-0 flex-auto truncate", "font-semibold")}>{entry.name}</span>}
-        renderActions={(entry) => (
-          <Button
-            aria-label={t("savedList.recall", { name: entry.name })}
-            aria-haspopup="dialog"
-            aria-expanded={recalling?.name === entry.name}
-            usage={t("savedConditions.recallUsage")}
-            onClick={() => setRecalling(entry)}
-          >
-            <RecallSavedIcon />
-            {t("savedList.recallLabel")}
-          </Button>
-        )}
-        onRemove={(entry) => onRemove(entry.name)}
-        confirmRemove
-      />
+      {saved.length === 0 ? (
+        <p className={textVariants({ variant: "hint" })}>
+          {tList("empty", { noun: t("noun") })}
+          <InfoPopover triggerAriaLabel={tList("howToSave", { noun: t("noun") })} triggerClassName="ml-1 align-middle">
+            <GuideText text={t("howToSave", { save: t("save"), ...notSaved })} />
+          </InfoPopover>
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-1" aria-label={t("storedName")}>
+          {saved.map((entry) => (
+            <li
+              key={entry.name}
+              className={cn("flex items-center gap-1 px-1.5 py-1", "rounded-sm border border-border")}
+            >
+              <Button
+                variant="ghost"
+                className="min-w-0 flex-auto justify-start text-foreground"
+                aria-label={t("recall", { name: entry.name })}
+                aria-haspopup="dialog"
+                aria-expanded={recalling?.name === entry.name}
+                usage={t("recallUsage", notSaved)}
+                onClick={() => setRecalling(entry)}
+              >
+                <span className="truncate font-semibold">{entry.name}</span>
+              </Button>
+              <Button
+                usage={tList("removeUsage")}
+                variant="ghost"
+                aria-label={tList("remove", { name: entry.name })}
+                aria-haspopup="dialog"
+                aria-expanded={removing?.name === entry.name}
+                onClick={() => setRemoving(entry)}
+              >
+                <DeleteSavedIcon />
+                {tList("removeLabel")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ConfirmDialog
+        open={removing !== null}
+        title={tList("removeTitle", { name: removing?.name ?? "" })}
+        confirmLabel={tList("removeConfirm")}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (removing === null) return;
+          setRemoving(null);
+          onRemove(removing.name);
+        }}
+      >
+        {tList("irreversible", { noun: t("noun") })}
+      </ConfirmDialog>
       <DialogRoot
         open={recalling !== null}
         onOpenChange={(open) => {
           if (!open) setRecalling(null);
         }}
       >
-        {recalling !== null && recallingDescription !== null && (
-          <DialogContent title={t("savedConditions.recallTitle", { name: recalling.name })}>
+        {recalling !== null && (
+          <DialogContent title={t("recallTitle", { name: recalling.name })}>
             <DescriptionRows
               rows={[
-                [t("settingsTabs.generate"), recallingDescription.route],
-                [t("savedConditions.origin"), originDescription(recalling.origin !== null)],
-                [t("settingsTabs.weights"), recallingDescription.costPreference],
-                [MAP_OVERLAY_GROUP_LABELS.road, recallingDescription.exclusions],
+                [t("course"), describeCourse(recalling)],
+                [t("origin"), originDescription(recalling.origin !== null)],
               ]}
             />
+            <p className={cn("mt-2", textVariants({ variant: "hint" }))}>{t("notChanged", notSaved)}</p>
             <div className="mt-3 flex justify-end gap-2">
-              <Button usage={t("savedConditions.cancelUsage")} onClick={() => setRecalling(null)}>
+              <Button usage={t("cancelUsage")} onClick={() => setRecalling(null)}>
                 {tCommon("cancel")}
               </Button>
               <Button
-                usage={t("savedConditions.applyUsage")}
+                usage={t("applyUsage", notSaved)}
                 variant="primary"
                 onClick={() => {
                   onRecall(recalling);
@@ -225,7 +256,7 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
                   setRecalling(null);
                 }}
               >
-                {t("savedConditions.apply")}
+                {t("apply")}
               </Button>
             </div>
           </DialogContent>

@@ -1,7 +1,7 @@
 /**
- * 保存した生成の条件（`useSavedConditions.ts`）——いまの生成の条件を名前を付けて保存し、呼び出すと生成の条件
- * （`useGenerationConditions.ts`。本物を通す）が保存した値に入れ替わる。出発地は位置の持ち主へ渡す: 固定して保存した
- * ものは保存したときの出発地に、固定せずに保存したものは現在地へ戻す。一覧は開き直しても残る。
+ * 保存したコース（`useSavedConditions.ts`）——いまのコースを名前を付けて保存し、呼び出すと生成の条件
+ * （`useGenerationConditions.ts`。本物を通す）のコースが保存した値に入れ替わり、負荷と道路は呼び出す前のまま残る。出発地は
+ * 位置の持ち主へ渡す: 固定して保存したものは保存したときの出発地に、固定せずに保存したものは現在地へ戻す。一覧は開き直しても残る。
  *
  * ここで見ないもの:
  * - 保存値の1件ずつの読み方・名前の案・同じ名前の上書き → `savedConditions.test.ts`
@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 
 describe("保存して呼び出す", () => {
-  it("保存したあとに変えた条件が、呼び出すと保存した値へ戻る", async () => {
+  it("保存したあとに変えたコースが、呼び出すと保存した値へ戻り、負荷と道路は呼び出す前のまま変わらない", () => {
     const { result } = renderSaved();
     act(() => result.current.conditions.selectPoint({ role: "waypoint", index: null }));
     act(() => {
@@ -61,15 +61,12 @@ describe("保存して呼び出す", () => {
       result.current.conditions.setMaxRoutesInput("3");
       result.current.conditions.placeAtSelected(A, null);
       result.current.conditions.setDestination(B);
-      result.current.conditions.setCostPreference({
-        ...STANDARD_COST_PREFERENCE,
-        strength: 0.5,
-        multipliers: { ascent: 2 },
-      });
-      result.current.conditions.setRoadAvoidance({ gravel: "exclude" });
+      result.current.conditions.setCostPreference(STANDARD_COST_PREFERENCE);
+      result.current.conditions.setRoadAvoidance({});
     });
     act(() => result.current.saved.save("荒川へ", false));
 
+    const laterCostPreference = { ...STANDARD_COST_PREFERENCE, strength: 0.5, multipliers: { ascent: 2 } };
     act(() => {
       result.current.conditions.setLoop(true);
       result.current.conditions.setDistanceTargeted(true);
@@ -77,8 +74,8 @@ describe("保存して呼び出す", () => {
       result.current.conditions.setMaxRoutesInput("5");
       result.current.conditions.removeWaypoint(0);
       result.current.conditions.clearDestination();
-      result.current.conditions.setCostPreference(STANDARD_COST_PREFERENCE);
-      result.current.conditions.setRoadAvoidance({});
+      result.current.conditions.setCostPreference(laterCostPreference);
+      result.current.conditions.setRoadAvoidance({ gravel: "exclude" });
     });
     act(() => result.current.saved.recall(result.current.saved.saved[0]));
 
@@ -90,11 +87,7 @@ describe("保存して呼び出す", () => {
     expect(conditions.waypoints).toEqual([A]);
     expect(conditions.destination).toEqual(B);
     expect(conditions.selectedPoint).toEqual({ role: "origin" });
-    expect(conditions.costPreference).toEqual({
-      ...STANDARD_COST_PREFERENCE,
-      strength: 0.5,
-      multipliers: { ascent: 2 },
-    });
+    expect(conditions.costPreference).toEqual(laterCostPreference);
     expect(conditions.roadAvoidance).toEqual({ gravel: "exclude" });
   });
 
@@ -116,6 +109,18 @@ describe("保存して呼び出す", () => {
     act(() => result.current.saved.remove("A"));
 
     expect(result.current.saved.saved.map((entry) => entry.name)).toEqual(["B"]);
+  });
+});
+
+describe("前の形の保存", () => {
+  it("負荷と道路も入れて保存していた前の鍵の一覧は出さず、その値を端末から消す", () => {
+    const retired = "ridecompass:saved-conditions";
+    window.localStorage.setItem(retired, JSON.stringify([{ name: "前の保存", loop: true, distance: "30" }]));
+
+    const { result } = renderSaved();
+
+    expect(result.current.saved.saved).toEqual([]);
+    expect(window.localStorage.getItem(retired)).toBeNull();
   });
 });
 
