@@ -4,7 +4,7 @@
  * 見るもの: 「地図に表示」の下の段の凡例が、地図に塗る段（色を持つ段）だけを並べること。選べない行を既定の段に鍵を付けて並びの先頭に出し、選ぶ操作を持たないこと。行の避け方を
  * 節ごとに畳んで並べ（行の無い節は出さない）、目盛りに段を置き、選ぶとその行だけを変えた値を上げ、既定から変えた行の数を
  * 畳んだ見出しに出すこと。
- * 見出しの行と全部を既定へ戻す操作を持たないこと。
+ * 見出しの行を持たないこと。末尾の「標準に戻す」が標準の間は押せず、押すと標準の値を上げること。
  *
  * ここで見ないもの: 保存値を読むこと → `features/route/useGenerationConditions.test.ts`。生成の要求へ載せること →
  * `features/route/useRouteGeneration.test.ts`。
@@ -113,5 +113,17 @@ describe("HardFilterPanel", () => {
 
     expect(sectionTrigger("路面")).toHaveTextContent(translate("route.hardFilter.changed", { count: "2" }));
     expect(sectionTrigger("通行")).not.toHaveTextContent(translate("route.hardFilter.changed", { count: "1" }));
+  });
+
+  it("「標準に戻す」は、どの行も既定の段の間は押せず、既定から変えた行があれば押すと標準の値を上げる", async () => {
+    const reset = () => screen.getByRole("button", { name: translate("route.settings.reset") });
+    const standard = renderPanel({ private: "exclude" });
+    expect(reset()).toBeDisabled();
+    standard.unmount();
+
+    const { onRoadAvoidanceChange } = renderPanel({ gravel: "avoid" });
+    await userEvent.click(reset());
+
+    expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({});
   });
 });

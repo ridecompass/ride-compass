@@ -6,6 +6,7 @@ import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosur
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Badge } from "@/components/ui/Badge/Badge";
+import { Button } from "@/components/ui/Button/Button";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { LockedIcon } from "@/components/ui/icons/lucideIcons";
 import { Dot } from "@/components/ui/Dot/Dot";
@@ -15,6 +16,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import {
   avoidanceLevelOf,
   isPainted,
+  STANDARD_ROAD_AVOIDANCE,
   type AvoidanceLevel,
   type AvoidanceRow,
   type RoadTabMap,
@@ -57,6 +59,7 @@ export default function HardFilterPanel({
       rows: avoidance.rows.filter((row) => row.heading === section.key),
     }))
     .filter(({ rows }) => rows.length > 0);
+  const standard = avoidance.rows.every((row) => !row.selectable || levelOf(row) === row.default);
   return (
     <div className="flex flex-col">
       {/* 「地図に表示」と段の凡例を1行に並べ、収まらない幅でだけ凡例を折り返す。 */}
@@ -128,6 +131,17 @@ export default function HardFilterPanel({
           </Disclosure>
         );
       })}
+      {/* 負荷のタブと同じ形で、末尾に「標準に戻す」を置く（見出しの行は持たない）。 */}
+      <Button
+        usage={t("route.hardFilter.resetUsage")}
+        variant="text"
+        size="sm"
+        className="self-end"
+        disabled={standard}
+        onClick={() => onRoadAvoidanceChange(STANDARD_ROAD_AVOIDANCE)}
+      >
+        {t("route.settings.reset")}
+      </Button>
     </div>
   );
 }
