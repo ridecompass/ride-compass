@@ -17,22 +17,22 @@
   "route": {
     "pointList": {
       "howToPlaceShort": "{placing, select, true {か、地図をタップ} other {}}",
-      "howToPlaceSentence": "{placing, select, true {住所・施設で探すか、地図をタップして置きます。} other {住所・施設で探して置きます。}}",
+      "howToPlaceSentence": "{placing, select, true {住所・施設で探すか、地図をタップして指定します。} other {住所・施設で探して指定します。}}",
       "newWaypointPlaceholder": "経由地を検索{howToPlace}",
       "newWaypointUsage": "足す経由地を、{howToPlace}",
       "cancelAdding": "経由地の追加をキャンセル",
       "cancelAddingUsage": "経由地を足すのをやめます。",
       "heading": "地点",
       "addWaypoint": "経由地を追加",
-      "addWaypointUsage": "目的地の手前に経由地を足す行を出します。行を押して探すか、{placing, select, true {地図で置くか、} other {}}保存した地点から選びます。",
-      "waypointsFull": "経由地はこれ以上置けません。",
+      "addWaypointUsage": "目的地の手前に経由地を足す行を出します。行を押して探すか、{placing, select, true {地図で指定するか、} other {}}保存した地点から選びます。",
+      "waypointsFull": "経由地はこれ以上指定できません。",
       "order": "地点の順序",
       "originPlaceholder": "出発地を検索{howToPlace}",
       "rowUsage": "{title}を選び、{howToPlace}",
       "resetOrigin": "出発地を現在地に戻す",
       "resetOriginUsage": "現在地を取得し直して、そこから出発します。",
       "remove": "{title}を削除",
-      "removeUsage": "置いた{title}を消します。{waypoint, select, true {ほかの経由地の番号は詰めます。} other {}}",
+      "removeUsage": "指定した{title}を消します。{waypoint, select, true {ほかの経由地の番号は詰めます。} other {}}",
       "move": "{title}を並べ替え",
       "moveUsage": "押さえたまま上下へ動かすと、通る順を入れ替えます。",
       "end": "終点",
@@ -98,10 +98,10 @@
       "missingTravelData": "{percent}%の{heading}",
       "missingTravelDataInfo": "データが欠けた道のりの説明",
       "clear": "候補をすべて削除",
-      "clearUsage": "作った候補をすべて消します。地図に置いた地点は残ります。",
+      "clearUsage": "作った候補をすべて消します。指定した地点は残ります。",
       "clearTitle": "候補をすべて削除しますか?",
       "clearConfirm": "削除",
-      "clearWarning": "消した候補は元に戻せません。地図に置いた地点は残ります。",
+      "clearWarning": "消した候補は元に戻せません。指定した地点は残ります。",
       "moreUsage": "候補すべてへのほかの操作を開きます。"
     },
     "candidate": {
@@ -170,8 +170,8 @@
       "placeOnMap": "{title}を地図で指定",
       "placeOnMapLabel": "地図で指定",
       "placeOnMapUsage": "{title}を選びます。{howTo}",
-      "noSaved": "保存した地点がありません。地点を置くと、ここから保存できます。",
-      "chooseSavedUsage": "保存した地点の一覧を開きます。選ぶと{result}。{placed, select, true {一覧の上の☆で、いま置いている地点を保存できます。} other {}}"
+      "noSaved": "保存した地点がありません。地点を指定すると、ここから保存できます。",
+      "chooseSavedUsage": "保存した地点の一覧を開きます。選ぶと{result}。{placed, select, true {一覧の上の☆で、いま指定している地点を保存できます。} other {}}"
     },
     "settingsTabs": {
       "label": "ルート設定",
@@ -186,7 +186,7 @@
       "backToGenerateUsage": "ルートの形・距離の目標と、通る地点の画面へ戻ります。"
     },
     "formSubmit": {
-      "noDestination": "目的地を置いてください[出発地へ戻るなら「周回」を押してください]。"
+      "noDestination": "目的地を指定してください[出発地へ戻るなら「周回」を押してください]。"
     },
     "shape": {
       "loop": "周回",
@@ -260,9 +260,9 @@
       "storedName": "保存済みの地点",
       "noun": "地点",
       "howToSave": "条件タブで地点の行の☆を押すと、名前を付けて保存できます。探した候補も、右の☆で保存できます。\n・保存した地点は、行の「呼び出す」を押すと出発地・経由地・目的地に使えます。",
-      "recallUsage": "この地点を、出発地・経由地・目的地のどれにするかを選んで置きます。置くと条件タブへ移ります。",
+      "recallUsage": "この地点を、出発地・経由地・目的地のどれにするかを選んで指定します。指定すると条件タブへ移ります。",
       "placeMenu": "「{name}」の使い方",
-      "placeUsage": "保存した地点を、この役割[出発地・経由地・目的地]で地図に置きます。"
+      "placeUsage": "保存した地点を、この役割[出発地・経由地・目的地]で指定します。"
     },
     "search": {
       "errorLabel": "地点の検索",
@@ -282,7 +282,7 @@
       "onMap": "地図で指定",
       "onMapUsage": "検索を閉じます。{placeOnMap}",
       "save": "「{name}」を保存",
-      "savePlacedUsage": "いま{title}に置いている地点を、この端末に保存します（中が埋まった☆は保存済みで、押すと保存をやめます）。保存した地点は、地点の行の☆と地点の検索から選べます。",
+      "savePlacedUsage": "いま{title}に指定している地点を、この端末に保存します（中が埋まった☆は保存済みで、押すと保存をやめます）。保存した地点は、地点の行の☆と地点の検索から選べます。",
       "savedUsage": "保存した地点です。選ぶと{result}。",
       "unsave": "「{name}」を保存済みから削除",
       "unsaveUsage": "この地点の保存をやめます。",
@@ -313,7 +313,7 @@
       "distanceGuideBusy": "・{km}kmより長い目標は、混み合っているときに作れないことがあります。",
       "savedKinds": "保存済み",
       "savedPlaces": "地点",
-      "savedPlacesUsage": "地点を探す小窓で保存した地点の一覧です。呼び出すと、出発地・経由地・目的地に置きます。",
+      "savedPlacesUsage": "地点を探す小窓で保存した地点の一覧です。呼び出すと、出発地・経由地・目的地に指定します。",
       "savedConditions": "設定",
       "savedConditionsUsage": "右の「いまの設定を保存」で名前を付けて保存した設定の一覧です。呼び出すと、各タブの値を入れ替えます。",
       "loopLength": "1周の距離",
@@ -406,7 +406,7 @@
     },
     "createRoute": {
       "nameDirty": "{name}（{dirty}）",
-      "usage": "いまの条件でルートの候補を作ります。候補は板に並び、地図に線が出ます。"
+      "usage": "いまの条件でルートの候補を作ります。候補はパネルに並び、地図に線が出ます。"
     },
     "previousCandidates": {
       "fresh": "新しい候補 {count}件（{conditions}）",
@@ -450,7 +450,7 @@
       "closeUsage": "カードを閉じます。",
       "view": "表示",
       "viewUsage": "残した走りを、走行ログのページで見返します。",
-      "retryLater": "走りは端末に置き、次に案内を終えたときに送り直します。"
+      "retryLater": "走りは端末に保存し、次に案内を終えたときに送り直します。"
     },
     "lock": {
       "label": "ロック",

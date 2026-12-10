@@ -120,6 +120,90 @@ function DepartureRuler({
   );
 }
 
+/** 出発時刻と想定速度を1つの面に並べる。どちらのボタンから開いてもこの面を出す。 */
+function RideConditionPanel({
+  departureTime,
+  onDepartureTimeChange,
+  onDepartureNow,
+  speedKmh,
+  onSpeedKmhChange,
+}: Omit<RideConditionBarProps, "linkedDeparture" | "linkedSpeed">) {
+  const t = useTranslations("conditions");
+  return (
+    <PopoverContent
+      className="flex w-[min(90vw,26rem)] max-w-(--radix-popover-content-available-width) flex-col gap-3 px-3 py-2"
+      side="left"
+      align="start"
+      // 開いても中の欄へは移さない。日時の欄へ移ると、端末が欄の一部（年）を選んだ見た目で出す。読み上げとキーボードの
+      // ために、面そのもの（Radix が tabIndex=-1 を付ける）へ移す。
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+      }}
+    >
+      <section className="flex flex-col gap-1">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className={textVariants({ variant: "heading" })}>{t("departure.heading")}</h2>
+          <Input
+            type="datetime-local"
+            aria-label={t("departure.input")}
+            data-usage={t("departure.inputUsage")}
+            value={toJstLocalValue(departureTime)}
+            onChange={(e) => {
+              const next = parseJstLocalValue(e.target.value);
+              if (!Number.isNaN(next.getTime())) onDepartureTimeChange(next);
+            }}
+            className="h-8 tabular-nums"
+          />
+        </div>
+        <DepartureRuler
+          departureTime={departureTime}
+          onDepartureTimeChange={onDepartureTimeChange}
+          onDepartureNow={onDepartureNow}
+        />
+      </section>
+      <section className="flex flex-col gap-1">
+        <h2 className={textVariants({ variant: "heading" })}>{t("speed.name")}</h2>
+        <div className="flex items-center gap-2" data-usage={t("speed.inputUsage", { cruise: CRUISE_SPEED_LABEL })}>
+          <input
+            type="range"
+            aria-label={t("speed.slider")}
+            min={MIN_SPEED_KMH}
+            max={MAX_SPEED_KMH}
+            step={1}
+            value={speedKmh}
+            onChange={(e) => onSpeedKmhChange(clampSpeedKmh(Number(e.target.value)))}
+            className="h-6 min-w-32 flex-1"
+          />
+          <NumberInput
+            commitOn="commit"
+            aria-label={t("speed.input")}
+            inputMode="numeric"
+            min={MIN_SPEED_KMH}
+            max={MAX_SPEED_KMH}
+            step={1}
+            value={speedKmh}
+            onValueChange={(next) => onSpeedKmhChange(clampSpeedKmh(next))}
+            className="h-8 w-18 tabular-nums"
+          />
+          <span className={textVariants({ variant: "hint" })}>km/h</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <p className={textVariants({ variant: "hint" })}>{CRUISE_SPEED_LABEL}</p>
+          <InfoPopover triggerAriaLabel={t("speed.info")}>
+            <p>
+              <GuideText text={t("speed.notAverage", { cruise: CRUISE_SPEED_LABEL })} />
+            </p>
+            <p>
+              <GuideText text={TRAVEL_MODEL_WORDING} />
+            </p>
+          </InfoPopover>
+        </div>
+      </section>
+    </PopoverContent>
+  );
+}
+
 // 地図右上の走行条件アイコン列。走行条件はルートの評価と気象の表示時刻の両方に効くので、ルート設定フォームではなく
 // 地図の上に常時置き、拡大・縮小と方位磁針と同じ列の幅のアイコンボタンに揃える。
 export default function RideConditionBar({
@@ -144,6 +228,7 @@ export default function RideConditionBar({
     ? t("bar.withValue", { name: t("departure.name"), value: departureLabel.join(" ") })
     : t("departure.name");
   const speedLabel = `${speedKmh}km/h`;
+  const panel = { departureTime, onDepartureTimeChange, onDepartureNow, speedKmh, onSpeedKmhChange };
 
   return (
     <div
@@ -167,43 +252,7 @@ export default function RideConditionBar({
             ))}
           </ConditionTrigger>
         </PopoverTrigger>
-        <PopoverContent
-          tone="bare"
-          className="flex max-w-(--radix-popover-content-available-width) flex-col items-end gap-1"
-          side="bottom"
-          align="end"
-        >
-          {/* 窓は地図の上に部品だけを浮かせるので、見出しも面に載せる。 */}
-          <div className="flex items-center gap-2">
-            <h2
-              className={cn(
-                textVariants({ variant: "heading" }),
-                "px-2 py-1",
-                "rounded-sm",
-                "bg-surface",
-                "shadow-float",
-              )}
-            >
-              {t("departure.heading")}
-            </h2>
-            <Input
-              type="datetime-local"
-              aria-label={t("departure.input")}
-              data-usage={t("departure.inputUsage")}
-              value={toJstLocalValue(departureTime)}
-              onChange={(e) => {
-                const next = parseJstLocalValue(e.target.value);
-                if (!Number.isNaN(next.getTime())) onDepartureTimeChange(next);
-              }}
-              className="h-8 tabular-nums"
-            />
-          </div>
-          <DepartureRuler
-            departureTime={departureTime}
-            onDepartureTimeChange={onDepartureTimeChange}
-            onDepartureNow={onDepartureNow}
-          />
-        </PopoverContent>
+        <RideConditionPanel {...panel} />
       </Popover>
 
       <Popover>
@@ -217,43 +266,7 @@ export default function RideConditionBar({
             {speedLabel}
           </ConditionTrigger>
         </PopoverTrigger>
-        <PopoverContent className="flex flex-col gap-2 px-2 py-1.5" side="bottom" align="end">
-          <div className="flex items-center gap-2" data-usage={t("speed.inputUsage", { cruise: CRUISE_SPEED_LABEL })}>
-            <input
-              type="range"
-              aria-label={t("speed.slider")}
-              min={MIN_SPEED_KMH}
-              max={MAX_SPEED_KMH}
-              step={1}
-              value={speedKmh}
-              onChange={(e) => onSpeedKmhChange(clampSpeedKmh(Number(e.target.value)))}
-              className="h-6 min-w-32 flex-1"
-            />
-            <NumberInput
-              commitOn="commit"
-              aria-label={t("speed.input")}
-              inputMode="numeric"
-              min={MIN_SPEED_KMH}
-              max={MAX_SPEED_KMH}
-              step={1}
-              value={speedKmh}
-              onValueChange={(next) => onSpeedKmhChange(clampSpeedKmh(next))}
-              className="h-8 w-18 tabular-nums"
-            />
-            <span className={textVariants({ variant: "hint" })}>km/h</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <p className={textVariants({ variant: "hint" })}>{CRUISE_SPEED_LABEL}</p>
-            <InfoPopover triggerAriaLabel={t("speed.info")}>
-              <p>
-                <GuideText text={t("speed.notAverage", { cruise: CRUISE_SPEED_LABEL })} />
-              </p>
-              <p>
-                <GuideText text={TRAVEL_MODEL_WORDING} />
-              </p>
-            </InfoPopover>
-          </div>
-        </PopoverContent>
+        <RideConditionPanel {...panel} />
       </Popover>
     </div>
   );

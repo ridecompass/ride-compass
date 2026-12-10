@@ -45,7 +45,7 @@ export const buttonVariants = cva(
           "pointer-events-auto touch-none border-muted bg-surface text-foreground shadow-float [-webkit-tap-highlight-color:transparent] hover:enabled:border-accent",
         /** 地図右上の操作の列に並ぶボタン。寸法はglobals.cssの--map-ctrl-*（縦積みの位置計算と共有）。縁の線は、地図の色と3:1以上で
          * 見分けられる濃さにする（白い面は明るい地図に溶ける）。 */
-        mapCtrl: `pointer-events-auto touch-none rounded-xs border-0 bg-surface text-foreground ${mapCtrlEdge} data-[state=open]:ring-2 data-[state=open]:ring-accent [&_svg]:size-(--map-ctrl-icon-size)`,
+        mapCtrl: `pointer-events-auto touch-none rounded-xs border-0 bg-surface text-foreground ${mapCtrlEdge} [&_svg]:size-(--map-ctrl-icon-size)`,
         /** メニューの1行（押すと1回動く。切り替えの行は`Toggle`の`menu`）。 */
         menu: "min-h-9 justify-start gap-2 border-0 bg-transparent text-left text-foreground hover:enabled:bg-surface-2",
         /** 見出し脇の(i)。開いている間はアクセント色。 */
