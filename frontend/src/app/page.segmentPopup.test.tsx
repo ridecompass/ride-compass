@@ -14,7 +14,13 @@ import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
-import { AVOIDANCE_LEVELS, avoidanceRow, clientConfigResponse, roadClassCatalog } from "@/testing/clientConfig";
+import {
+  AVOIDANCE_LEVELS,
+  avoidanceLevelName,
+  avoidanceRow,
+  clientConfigResponse,
+  roadClassCatalog,
+} from "@/testing/clientConfig";
 import {
   HERE,
   LOOP_CONDITIONS,
@@ -127,7 +133,7 @@ describe("区間の小窓", () => {
     const SEP = translate("common.listSeparator");
     expect(await screen.findByRole("list", { name: translate("route.segment.railReasons") })).toHaveTextContent(
       new RegExp(
-        `^主要地方道\\+1分${["道路の種類", "300m", "×1\\.4"].join(SEP)}自転車の道${translate("route.segment.railKind", { avoided: "false" })}${["道路の種類", "100m", "×0\\.7"].join(SEP)}$`,
+        `^主要地方道\\+1分${["道路の種類", "300m", avoidanceLevelName("slight_avoid")].join(SEP)}自転車の道${translate("route.segment.railKind", { avoided: "false" })}${["道路の種類", "100m", avoidanceLevelName("slight_prefer")].join(SEP)}$`,
       ),
     );
   });

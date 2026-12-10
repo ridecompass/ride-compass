@@ -144,8 +144,6 @@ export const PrivacyIcon = fromLucide(ShieldCheck);
 export const SelectedSpotIcon = fromLucide(MapPin);
 /** 押さえたまま上下へ動かして、行の順を入れ替える所。 */
 export const ReorderHandleIcon = fromLucide(GripVertical);
-/** 利用者が変えられない選び方（いつも決まった値の行）。 */
-export const LockedIcon = fromLucide(Lock);
 /** 走行中の地図への触れを受け付けないロックの間。 */
 export const MapLockedIcon = fromLucide(Lock);
 /** 走行中の地図のロックを外している間（押すとロックする）。 */

@@ -23,9 +23,8 @@ import {
 } from "@/hooks/useCostAxisCatalog";
 import type { CostPreference } from "@/types/route";
 import { Button } from "@/components/ui/Button/Button";
-import { ControlRow } from "@/components/ui/ControlRow/ControlRow";
 import { RetryIcon } from "@/components/ui/icons/lucideIcons";
-import LevelScale, { type ScaleLevel } from "./LevelScale";
+import LevelRow, { type ScaleLevel } from "./LevelRow";
 import { cn } from "@/lib/cn";
 import { textVariants } from "@/components/ui/Text/Text";
 import { calloutVariants } from "@/components/ui/Callout/Callout";
@@ -92,8 +91,13 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           {t("route.settings.loading", { label: COST_AXIS_CATALOG_LABEL })}
         </p>
       )}
-      <ControlRow
+      <LevelRow
         className="pb-1.5 border-b border-border"
+        aria-label={t("route.settings.totalScale")}
+        usage={t("route.settings.totalScaleUsage")}
+        levels={STRENGTH_SCALE}
+        value={String(costPreference.strength)}
+        onChange={(key) => onCostPreferenceChange({ ...costPreference, strength: Number(key) })}
         name={
           <>
             {/* 地図のレンズの総合と同じ絵（一覧が届くまでは列だけを空けて、名前の左端を動かさない）。 */}
@@ -118,15 +122,6 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
             </InfoPopover>
           </>
         }
-        control={
-          <LevelScale
-            aria-label={t("route.settings.totalScale")}
-            usage={t("route.settings.totalScaleUsage")}
-            levels={STRENGTH_SCALE}
-            value={String(costPreference.strength)}
-            onChange={(key) => onCostPreferenceChange({ ...costPreference, strength: Number(key) })}
-          />
-        }
       />
       {!countsCosts(costPreference) && catalog.axes.length > 0 && (
         <p className={textVariants({ variant: "hint" })} role="status">
@@ -138,7 +133,16 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           const setting = axisSettingOf(costPreference, axis.axisId);
           return (
             <li key={axis.axisId}>
-              <ControlRow
+              <LevelRow
+                aria-label={t("route.settings.axisScale", { axis: axis.label })}
+                usage={t("route.settings.axisScaleUsage")}
+                levels={AXIS_SCALE}
+                value={String(setting)}
+                onChange={(key) =>
+                  onCostPreferenceChange(
+                    withAxisSetting(costPreference, axis.axisId, key === AXIS_OFF ? AXIS_OFF : Number(key)),
+                  )
+                }
                 name={
                   // 無効の軸は、絵と名前を薄くして数えていないことを見せる（選ぶつまみは薄めない）。
                   <span className={cn("flex min-w-0 flex-1 items-center gap-1", setting === AXIS_OFF && "opacity-50")}>
@@ -152,19 +156,6 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
                       <GuideText text={axis.description} />
                     </InfoPopover>
                   </span>
-                }
-                control={
-                  <LevelScale
-                    aria-label={t("route.settings.axisScale", { axis: axis.label })}
-                    usage={t("route.settings.axisScaleUsage")}
-                    levels={AXIS_SCALE}
-                    value={String(setting)}
-                    onChange={(key) =>
-                      onCostPreferenceChange(
-                        withAxisSetting(costPreference, axis.axisId, key === AXIS_OFF ? AXIS_OFF : Number(key)),
-                      )
-                    }
-                  />
                 }
               />
             </li>

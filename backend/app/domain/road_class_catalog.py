@@ -13,7 +13,6 @@ from app.domain.display_palette import (
     ordered_colors,
     ordered_ends_phrase,
 )
-from app.domain.cost_preference import multiplier_label
 from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.road_avoidance import (
     AVOIDANCE_LEVEL_NAMES,
@@ -59,9 +58,7 @@ class RoadMapLayerView(StrictModel):
 
 class AvoidanceLevelView(StrictModel):
     key: AvoidanceLevel
-    #: 掛ける倍率そのもの（`domain/cost_preference.py: multiplier_label`）。
-    label: str
-    #: 段の向きの名前（好む・避ける等）。
+    #: 段の画面の名前（好む・避ける等）。
     name: str
     #: この段の行に当たる道を地図に塗る色と、暗い地図の上に塗る色。無い段は何も指定していない扱いで、塗らない。
     color: str | None
@@ -181,7 +178,6 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             levels=[
                 AvoidanceLevelView(
                     key=level,
-                    label=multiplier_label(multipliers[level]),
                     name=AVOIDANCE_LEVEL_NAMES[level],
                     # 色の役割は`road_avoidance_<段>`。役割の無い段（通る）は塗らない。
                     color=SEMANTIC_COLORS.get(f"road_avoidance_{level}"),

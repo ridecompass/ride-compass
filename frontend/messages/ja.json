@@ -483,16 +483,16 @@
         "intro": "すべての種類の負荷を、どれだけの割合で数えるかを決めます。",
         "penalty": "・負荷{axisNames}は、{penaltyWording}です。",
         "cost": "・道は、{costWording}が小さくなるように選びます。",
-        "standard": "・{standard} が標準で、大きくすると所要時間が延びても負荷の小さい道を選びやすくなります。",
-        "disabled": "・{disabled}にすると負荷を数えず、所要時間だけで選びます[結果にも地図にも負荷を出しません]。",
+        "standard": "・長い目盛りが「{standard}」で、右へ寄せるほど、所要時間が延びても負荷の小さい道を選びやすくなります。",
+        "disabled": "・「{disabled}」にすると負荷を数えず、所要時間だけで選びます[結果にも地図にも負荷を出しません]。",
         "multiplies": "・下の種類ごとの割合は、この割合にさらに掛かります。"
       },
       "totalScale": "総合の割合",
       "totalScaleUsage": "すべての種類の負荷を、どれだけの割合で数えるかを選びます。",
-      "axesUnused": "総合が{disabled}のため、種類ごとの割合は使いません。",
+      "axesUnused": "総合が「{disabled}」のため、種類ごとの段は使いません。",
       "axisScale": "{axis}の割合",
       "axisScaleUsage": "この種類の負荷を、どれだけの割合で数えるかを、目盛りの点を押して選びます。\n・長い目盛りが標準です。\n・左ほどこの種類を軽く見て通りやすくし、右ほど重く見て避けます。\n・左端の「–」はこの種類を数えず、結果にも地図にも出しません。",
-      "resetUsage": "種類ごとの割合と無効を、すべて標準[{standard}]に戻します。総合の割合は変えません。",
+      "resetUsage": "種類ごとの段を、すべて「{standard}」に戻します。総合の段は変えません。",
       "reset": "標準に戻す",
       "standard": "標準"
     },
@@ -503,9 +503,7 @@
       "sectionUsage": "このまとまりの行ごとの避け方を開きます。",
       "resetUsage": "道の種類ごとの段を、すべて標準に戻します。",
       "changed": "既定から{count}件変更",
-      "summaryItem": "{label} {count}件",
-      "fixed": "{label}はいつも経路から外れます（変えられません）",
-      "fixedUsage": "いつも経路から外れます。変えられません。",
+      "alwaysExcluded": "いつも通らない道",
       "scale": "{label}の避け方",
       "scaleUsage": "この行に当たる道の{wording}を、目盛りの点を押して選びます。\n・長い目盛りは指定なしです。{prefers, select, true {\n・左ほど好んで通ります[遠回りでも選びやすくなります]。} other {}}\n・右ほど避けます[遠回りが小さければ別の道を通ります]。\n・右端は経路から完全に外します。"
     },
@@ -926,7 +924,7 @@
       "oneColor": "1色",
       "catalogFailed": "負荷の種類の一覧を取得できないため、色分けする負荷を選べません。",
       "catalogLoading": "負荷の種類の一覧を読み込み中です。",
-      "noCountedAxis": "「{tab}」タブの{total}か全部の種類が{disabled}のため、色分けできる負荷はありません。"
+      "noCountedAxis": "「{tab}」タブの{total}か全部の種類が「{disabled}」のため、色分けできる負荷はありません。"
     },
     "layerStatus": {
       "loading": "読み込み中です",
