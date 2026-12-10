@@ -3,11 +3,13 @@
 import { useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useRef, type CSSProperties } from "react";
 
+import { SHEET_CLOSED_HIDDEN, SHEET_CLOSED_ONLY } from "@/components/BottomSheet/BottomSheet";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
+import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
@@ -52,8 +54,6 @@ interface RouteOutcomeProps {
   profileLayers: ProfileLayerSelection;
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
-  /** スマホの板を閉じているか。閉じている間は、選んだ候補の「走行開始」だけを出す。 */
-  closed: boolean;
   /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
   /** 選んだ候補の詳細（道のりのグラフ・注意・元との違い）を開く（スマホ）。あれば詳細をここに出さず入口（「区間ごとの負荷」）を置き、
@@ -133,7 +133,6 @@ export default function RouteOutcome({
   splice,
   profileLayers,
   onRide,
-  closed,
   mapTheme,
   onOpenDetail,
 }: RouteOutcomeProps) {
@@ -174,14 +173,8 @@ export default function RouteOutcome({
 
   const { entries, nameOf } = results;
   const selectedRoute = results.shownCandidate;
-  // 閉じた板は、作っている間の進み方と、選んだ候補の「走行開始」だけ（編集中も編集面を出さない）。
-  if (closed)
-    return (
-      <>
-        {progress}
-        {selectedRoute && onRide && <RideRouteButton route={selectedRoute} onRide={onRide} />}
-      </>
-    );
+  // 閉じた板は、作っている間の進み方と、選んだ候補の「走行開始」だけを見せる（編集中も編集面を隠す）。
+  const ride = selectedRoute && onRide && <RideRouteButton route={selectedRoute} onRide={onRide} />;
   // 編集中は同じ場所が編集面になる（「ルート編集」という別の置き場を持たない）。元は1本に固定で、相手を
   // 選び直しても変わらない。
   if (splice.panel) {
@@ -189,11 +182,14 @@ export default function RouteOutcome({
     return (
       <>
         {progress}
-        <RouteSplicePanel
-          {...panel}
-          catalog={costCatalog}
-          sameRouteName={sameRouteId === null ? null : nameOf(sameRouteId)}
-        />
+        <div className={cn("contents", SHEET_CLOSED_HIDDEN)}>
+          <RouteSplicePanel
+            {...panel}
+            catalog={costCatalog}
+            sameRouteName={sameRouteId === null ? null : nameOf(sameRouteId)}
+          />
+        </div>
+        {ride && <div className={cn(SHEET_CLOSED_ONLY, "justify-end")}>{ride}</div>}
       </>
     );
   }
@@ -210,82 +206,85 @@ export default function RouteOutcome({
   return (
     <>
       {progress}
-      {generation.conditionsDirty && !generation.running && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
-      {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
-      {windNotice !== null && <WarningText>{windNotice}</WarningText>}
-      {reusedRouteId !== null && (
-        <p className={cn(textVariants({ variant: "hint" }), "m-0")}>
-          {t("outcome.reused", { name: nameOf(reusedRouteId) })}
-        </p>
-      )}
+      <div className={cn("contents", SHEET_CLOSED_HIDDEN)}>
+        {generation.conditionsDirty && !generation.running && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
+        {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
+        {windNotice !== null && <WarningText>{windNotice}</WarningText>}
+        {reusedRouteId !== null && (
+          <p className={cn(textVariants({ variant: "hint" }), "m-0")}>
+            {t("outcome.reused", { name: nameOf(reusedRouteId) })}
+          </p>
+        )}
+      </div>
       <div className="flex flex-col gap-2">
-        {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
-            板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
-        <ChoiceCards ref={listRef} aria-label={t("outcome.list")}>
-          {entries.map(({ route, group, name }, index) => {
-            const mark = hasMark(group) ? { Icon: GROUP_MARKS[group], meaning: t(`outcome.group.${group}`) } : null;
-            const selected = route.id === selectedRoute?.id;
-            return (
-              <Fragment key={route.id}>
-                {index > 0 && group !== entries[index - 1].group && <ChoiceCardsDivider />}
-                {/* 段の中の空白は見た目には出ず、読み上げの名前でだけ項目を区切る。 */}
-                <ChoiceCard
-                  ref={selected ? selectedCardRef : undefined}
-                  selected={selected}
-                  usage={tabUsage}
-                  // 選び直し（まだ選んでいない先頭のカードも選ぶ）、選んでいたカードでも押したらそのルートの全体へ収める。
-                  onClick={() => {
-                    if (route.id !== selectedRouteId) results.selectRoute(route.id);
-                    results.focusRoute();
-                  }}
-                  bandColor={penaltyColor(route)}
-                >
-                  <span className="flex flex-col items-start whitespace-nowrap">
-                    <span className="text-caption inline-flex items-center gap-1 font-normal">
-                      {mark && (
-                        <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
-                          <mark.Icon />
-                        </span>
-                      )}
-                      {name}
-                    </span>{" "}
-                    <CardValue text={cardValue.duration(route)?.text ?? "—"} best={best.duration.has(route.id)} />{" "}
-                    <span className="text-caption font-normal text-muted">
-                      <CardValue text={cardValue.distance(route).text} best={best.distance.has(route.id)} />
-                      {tCommon("listSeparator")}
-                      {t.rich("outcome.burden", {
-                        amount: () => (
-                          <CardValue text={cardValue.burden(route).text} best={best.burden.has(route.id)} />
-                        ),
-                      })}
+        <div className={cn("contents", SHEET_CLOSED_HIDDEN)}>
+          {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
+              板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
+          <ChoiceCards ref={listRef} aria-label={t("outcome.list")}>
+            {entries.map(({ route, group, name }, index) => {
+              const mark = hasMark(group) ? { Icon: GROUP_MARKS[group], meaning: t(`outcome.group.${group}`) } : null;
+              const selected = route.id === selectedRoute?.id;
+              return (
+                <Fragment key={route.id}>
+                  {index > 0 && group !== entries[index - 1].group && <ChoiceCardsDivider />}
+                  {/* 段の中の空白は見た目には出ず、読み上げの名前でだけ項目を区切る。 */}
+                  <ChoiceCard
+                    ref={selected ? selectedCardRef : undefined}
+                    selected={selected}
+                    usage={tabUsage}
+                    // 選び直し（まだ選んでいない先頭のカードも選ぶ）、選んでいたカードでも押したらそのルートの全体へ収める。
+                    onClick={() => {
+                      if (route.id !== selectedRouteId) results.selectRoute(route.id);
+                      results.focusRoute();
+                    }}
+                    bandColor={penaltyColor(route)}
+                  >
+                    <span className="flex flex-col items-start whitespace-nowrap">
+                      <span className="text-caption inline-flex items-center gap-1 font-normal">
+                        {mark && (
+                          <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
+                            <mark.Icon />
+                          </span>
+                        )}
+                        {name}
+                      </span>{" "}
+                      <CardValue text={cardValue.duration(route)?.text ?? "—"} best={best.duration.has(route.id)} />{" "}
+                      <span className="text-caption font-normal text-muted">
+                        <CardValue text={cardValue.distance(route).text} best={best.distance.has(route.id)} />
+                        {tCommon("listSeparator")}
+                        {t.rich("outcome.burden", {
+                          amount: () => (
+                            <CardValue text={cardValue.burden(route).text} best={best.burden.has(route.id)} />
+                          ),
+                        })}
+                      </span>
                     </span>
-                  </span>
-                </ChoiceCard>
-              </Fragment>
-            );
-          })}
-        </ChoiceCards>
+                  </ChoiceCard>
+                </Fragment>
+              );
+            })}
+          </ChoiceCards>
+        </div>
         {selectedRoute && (onOpenDetail || onRide) && (
           // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
-          <div className="flex min-h-11 items-center gap-3">
-            {onOpenDetail && (
-              <Button
-                variant="text"
-                size="sm"
-                className={EDGE_START}
-                onClick={onOpenDetail}
-                usage={t("outcome.detailUsage")}
-              >
-                {t("difficulty.chart")}
-                <ForwardMark />
-              </Button>
-            )}
-            {onRide && (
-              <span className="ml-auto flex">
-                <RideRouteButton route={selectedRoute} onRide={onRide} />
-              </span>
-            )}
-          </div>
+          <SplitRow
+            className="min-h-11"
+            start={
+              onOpenDetail && (
+                <Button
+                  variant="text"
+                  size="sm"
+                  className={cn(EDGE_START, SHEET_CLOSED_HIDDEN)}
+                  onClick={onOpenDetail}
+                  usage={t("outcome.detailUsage")}
+                >
+                  {t("difficulty.chart")}
+                  <ForwardMark />
+                </Button>
+              )
+            }
+            end={ride}
+          />
         )}
         {!onOpenDetail && <RouteOutcomeDetail results={results} profileLayers={profileLayers} />}
       </div>

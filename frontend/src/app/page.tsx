@@ -77,8 +77,21 @@ function HomeMap({ open }: { open: boolean }) {
   const [usageGuideActive, setUsageGuideActive] = useState(false);
   const firstVisitIntro = useFirstVisitIntro();
 
+  // ルートを作る機能（結果・生成・区間の乗り換え）。画面の枠（`panels`）が候補の有無を読むので、枠より先に作る（結果の知らせは
+  // 描画のあとの出来事で届くので、枠をまだ作っていなくてよい）。
+  const route = useRoutePlanner({
+    conditions,
+    origin: location,
+    originLocated,
+    departure: ride.departure,
+    assumedSpeedKmh: ride.speedKmh,
+    onOutcome: (outcome) => panels.notifyRouteOutcome(outcome),
+    onOriginMissing: askOrigin,
+  });
+  const { results } = route;
+
   const isMobile = useIsMobile();
-  const panels = usePagePanels({ navigating, isMobile });
+  const panels = usePagePanels({ navigating, isMobile, hasRoutes: results.routes.length > 0 });
 
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("generate");
 
@@ -120,19 +133,6 @@ function HomeMap({ open }: { open: boolean }) {
     if (originAsks > 0) originRowRef.current?.focus();
   }, [originAsks]);
 
-  // ルートを作る機能（結果・生成・区間の乗り換え）。
-  const route = useRoutePlanner({
-    conditions,
-    origin: location,
-    originLocated,
-    departure: ride.departure,
-    assumedSpeedKmh: ride.speedKmh,
-    onOutcome: panels.notifyRouteOutcome,
-    onOriginMissing: askOrigin,
-  });
-  const { results } = route;
-  // 候補が無くなったら（全部消した・作り直して0件だった）、スマホの板を条件の顔へ戻す。
-  if (panels.mobileFace === "routeOutcome" && results.routes.length === 0) panels.setMobileFace("routeSettings");
   const guidance = useRideGuidance({ riding, results, appliedConditions: route.generation.appliedConditions });
   const generatedPreference = route.generation.generatedInput?.costPreference;
   // ルートを出している間は、そのルートを生成したときの値で地図も塗る（ルートの線と周りの道を同じ量にする）。
