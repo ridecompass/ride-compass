@@ -60,6 +60,12 @@ test("モバイル: 道のりのグラフの中身は名前と切り替えに隠
   const sheet = await generateRoutes(page);
   await expandMobileSheet(sheet);
   const sheetBox = (await sheet.boundingBox())!;
+  const ride = sheet.getByRole("button", { name: /走行開始/ });
+  const rideBox = (await ride.boundingBox())!;
+  expect(rideBox.x + rideBox.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
+
+  // スマホのグラフは、候補の顔の「区間ごとの難所 ›」で開く詳細の顔にある。
+  await sheet.getByRole("button", { name: /^区間ごとの難所/ }).click();
   const resultGraph = (await sheet.getByRole("slider", { name: /^区間ごとの難所/ }).boundingBox())!;
   const resultTabs = (await sheet.getByRole("tablist", { name: "道のりのグラフ" }).boundingBox())!;
   const band = sheet.getByText("区間ごとの難所", { exact: true });
@@ -75,10 +81,7 @@ test("モバイル: 道のりのグラフの中身は名前と切り替えに隠
   expect(resultGraph.y).toBeGreaterThanOrEqual(bandBox.y + bandBox.height);
   expect(resultGraph.y).toBeGreaterThanOrEqual(resultTabs.y + resultTabs.height);
 
-  const ride = sheet.getByRole("button", { name: /走行開始/ });
-  const rideBox = (await ride.boundingBox())!;
-  expect(rideBox.x + rideBox.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
-
+  await sheet.getByRole("button", { name: "‹ 候補へ戻る" }).click();
   await ride.click();
   const rideGraph = (await page
     .getByRole("region", { name: "予定ルートのプロファイル" })
@@ -100,9 +103,10 @@ test.describe("タッチ端末", () => {
   }) => {
     test.skip(browserName !== "chromium", "1本指のタッチの列はCDP（Chromiumだけの口）でしか送れない");
     await openMobileApp(page);
-    await page.setViewportSize({ ...MOBILE_VIEWPORT, height: 440 });
+    await page.setViewportSize({ ...MOBILE_VIEWPORT, height: 320 });
     const sheet = await generateRoutes(page);
     await expandMobileSheet(sheet);
+    await sheet.getByRole("button", { name: /^区間ごとの難所/ }).click();
     const graph = sheet.getByRole("slider", { name: /^区間ごとの難所/ });
 
     const scrollBody = (to?: number) =>
