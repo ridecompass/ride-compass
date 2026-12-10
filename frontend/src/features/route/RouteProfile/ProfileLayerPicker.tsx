@@ -31,9 +31,13 @@ export default function ProfileLayerPicker({ title, label, usage, count, guide, 
           <ChooseItemsIcon />
           {label}
           {count > 0 && (
-            <Badge variant="count" aria-hidden="true" className="absolute -top-1.5 -right-1.5">
-              {count}
-            </Badge>
+            <>
+              {/* 印の幅だけ名前の右を空け、名前が何行でも印を掛けない（ボタンの余白の段は上書きしない）。 */}
+              <span aria-hidden="true" className="w-2" />
+              <Badge variant="count" aria-hidden="true" className="absolute -top-1 right-0">
+                {count}
+              </Badge>
+            </>
           )}
         </Button>
       </PopoverTrigger>

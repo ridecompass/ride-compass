@@ -124,12 +124,12 @@ export default function RouteProfile({
     km,
     arrivalAt: arrivalClock === null ? null : new Date(arrivalClock(km)),
   }));
-  // 3文字の幅で折り、2行で帯の高さに収める。
+  // 3文字の幅で折り、2行で帯の高さに収める（幅にちょうど3文字だと、WebKit は3行に折る）。
   const fold = (name: string) =>
     riding ? (
       name
     ) : (
-      <span className="@max-sm:w-[3em] @max-sm:text-center @max-sm:leading-tight @max-sm:whitespace-normal">
+      <span className="@max-sm:w-[3.25em] @max-sm:text-center @max-sm:leading-tight @max-sm:whitespace-normal">
         {name}
       </span>
     );
