@@ -1,6 +1,7 @@
 "use client";
 
 import type { components } from "@/types/generated/api";
+import { List } from "@/components/ui/List/List";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { RetryIcon, WarningTriangleIcon } from "@/components/ui/icons/lucideIcons";
 import { HEADER_DETAIL_PROPS, NotFetchedMark } from "@/features/conditions/NotFetchedMark/NotFetchedMark";
@@ -72,7 +73,7 @@ function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure
       <p className={cn(textVariants({ variant: "heading" }), "mb-1")}>
         {t("conditions.warning.notFetched", { labels })}
       </p>
-      <ul className="mt-1 mb-0 flex flex-col gap-1 pl-4">
+      <List textRows className="mt-1 pl-4">
         {failures.map((failure) => (
           <li key={failure.id} className={cn(textVariants({ variant: "hint" }), "")}>
             <span className="block">{failure.detail ? `${failure.label}: ${failure.detail}` : failure.label}</span>
@@ -92,7 +93,7 @@ function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure
             )}
           </li>
         ))}
-      </ul>
+      </List>
     </NotFetchedMark>
   );
 }
@@ -119,9 +120,9 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
         </Button>
       </PopoverTrigger>
       <PopoverContent {...HEADER_DETAIL_PROPS}>
-        <div role="list" aria-label={t("details")} className="flex flex-col gap-2">
+        <List textRows aria-label={t("details")}>
           {items.map((item) => (
-            <div key={item.id} role="listitem" className="flex flex-col gap-1">
+            <li key={item.id} className="flex flex-col gap-1">
               <span
                 className="text-body inline-flex shrink-0 items-center whitespace-nowrap px-2 py-0.5 rounded-full font-bold text-white"
                 style={{ backgroundColor: levelDisplay(item).color }}
@@ -129,9 +130,9 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
                 {item.label}
               </span>
               {item.title && <p className={cn(textVariants({ variant: "hint" }), "")}>{item.title}</p>}
-            </div>
+            </li>
           ))}
-        </div>
+        </List>
       </PopoverContent>
     </Popover>
   );

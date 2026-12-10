@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import type { CostPreference } from "@/types/route";
 import { BackToSegmentButton, FacilityRows, PopupHeader } from "@/components/MapPopup/MapPopupParts";
+import { List } from "@/components/ui/List/List";
 import { Button } from "@/components/ui/Button/Button";
 import { ShowSectionOnMapIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -84,11 +85,11 @@ function RegulationContent({ layerId, texts }: { layerId: string; texts: readonl
       <PopupHeader label={t("regulationHeader")}>
         <span className={textVariants({ variant: "heading" })}>{label}</span>
       </PopupHeader>
-      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+      <List textRows>
         {texts.map((text) => (
           <li key={text}>{text}</li>
         ))}
-      </ul>
+      </List>
       <p className={textVariants({ variant: "hint", className: "m-0" })}>{notice}</p>
     </div>
   );

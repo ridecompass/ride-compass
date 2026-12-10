@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { GuideText } from "@/components/ui/GuideText/GuideText";
+import { List } from "@/components/ui/List/List";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { axisIconFor } from "@/components/ui/icons/axisIconPalette";
 import { COST_MULTIPLIER_LEVELS, COST_STRENGTH_LEVELS, type CostLevel } from "@/features/route/costPreference";
@@ -128,7 +129,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           {t("route.settings.axesUnused", { disabled: DISABLED_LABEL })}
         </p>
       )}
-      <ul className={cn("flex flex-col", !countsCosts(costPreference) && "opacity-50")}>
+      <List className={cn(!countsCosts(costPreference) && "opacity-50")}>
         {catalog.axes.map((axis) => {
           const setting = axisSettingOf(costPreference, axis.axisId);
           return (
@@ -161,7 +162,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
             </li>
           );
         })}
-      </ul>
+      </List>
       {catalog.axes.length > 0 && (
         <Button
           usage={t("route.settings.resetUsage", { standard: STANDARD_LABEL ?? "" })}

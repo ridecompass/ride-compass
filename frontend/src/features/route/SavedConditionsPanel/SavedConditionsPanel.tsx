@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
+import { List } from "@/components/ui/List/List";
 import { Button } from "@/components/ui/Button/Button";
 import { ConfirmDialog, DialogContent, DialogRoot } from "@/components/ui/Dialog/Dialog";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
@@ -183,9 +184,9 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
           </InfoPopover>
         </p>
       ) : (
-        <ul className="flex flex-col gap-1" aria-label={t("storedName")}>
+        <List aria-label={t("storedName")}>
           {saved.map((entry) => (
-            <li key={entry.name} className="flex items-center gap-1 px-1.5 py-1 rounded-sm border border-border">
+            <li key={entry.name} className="flex items-center gap-1">
               <Button
                 variant="ghost"
                 className="min-w-0 flex-auto justify-start text-foreground"
@@ -210,7 +211,7 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
               </Button>
             </li>
           ))}
-        </ul>
+        </List>
       )}
       <ConfirmDialog
         open={removing !== null}
