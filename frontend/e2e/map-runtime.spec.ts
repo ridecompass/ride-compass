@@ -102,7 +102,7 @@ test("地図が描ける（Workerが動き、ソースの面が画素になる�
 
 // sceneが組むレイヤーの式は、MapLibreのスタイル検証（addLayer時）を実ブラウザでしか通らない。
 // 検証に落ちても例外にはならず、map.on("error")へ出てそのレイヤーだけが黙って描かれない
-// （docs/modules/frontend/static-map-layers.md「MapLibreの式を組むときの前提」）。
+// （docs/modules/frontend/map-scene.md「MapLibreの式を組むときの前提」）。
 // 宣言されたレイヤーを全部ONにして、
 // 取得の失敗（sourceIdを持つ）以外の地図のエラーが1件も出ないことを見る。
 test("宣言された地図レイヤーを全部ONにしても、スタイル検証のエラーが出ない", async ({ page }) => {
