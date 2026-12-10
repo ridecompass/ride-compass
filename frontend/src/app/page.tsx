@@ -192,8 +192,13 @@ function HomeMap({ open }: { open: boolean }) {
         mobile={
           isMobile
             ? {
+                // どこから何を作るかの1行は、閉じた段でだけ出す（ほかの段では地点の行が見える）。
                 createRoute: (option, lead) => (
-                  <CreateRouteButton generation={route.generation} lead={lead} option={option} />
+                  <CreateRouteButton
+                    generation={route.generation}
+                    lead={panels.sheetLevel === "closed" ? lead : null}
+                    option={option}
+                  />
                 ),
                 onOpenDetails: () => setSettingsTab("weights"),
                 onOpenPoints: openConditions,

@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { CancelGenerationButton, GenerateButton } from "./GenerateRouteActions";
 
 interface CreateRouteButtonProps {
-  /** ボタンの左に置くもの。出すかと幅は中身が決め、空いた幅を使う。 */
+  /** ボタンの左に置くもの（無ければ`null`）。空いた幅を使う。 */
   lead: ReactNode;
   /** ボタンの右につなぐ、作り方の選択（距離）。受けた`variant`で描き、押せない間もボタンと同じ形にそろえる。作っている間は出さない。
    * 中身が自分の置き場を開くなら、この組の上の段に開く。 */

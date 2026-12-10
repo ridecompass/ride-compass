@@ -5,7 +5,7 @@ import { type ComponentProps, type ReactNode, useId, useState } from "react";
 
 import { translate } from "@/i18n/config";
 
-import { SHEET_CLOSED_HIDDEN, SHEET_CLOSED_ONLY } from "@/components/BottomSheet/BottomSheet";
+import { SHEET_CLOSED_HIDDEN } from "@/components/BottomSheet/BottomSheet";
 import { TabsContent } from "@/components/ui/Tabs/Tabs";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
@@ -204,8 +204,8 @@ export default function RouteForm({
         </div>
       </KeptTabContent>
 
-      {/* スマホは「ルート生成」をどのタブでも板の下に貼り付け、どの段でも見せる。作り方の選択である距離をその右につなぎ、閉じた段では
-          どこから何を作るかを左に出す（ボタンだけでは、何ができるのかが読めない）。 */}
+      {/* スマホは「ルート生成」をどのタブでも板の下に貼り付け、どの段でも見せる。作り方の選択である距離をその右につなぎ、
+          どこから何を作るかの1行を左に置くものとして渡す（ボタンだけでは、何ができるのかが読めない）。 */}
       {mobile && (
         <div className="sticky bottom-0 z-10 mt-2 flex bg-background">
           {mobile.createRoute(
@@ -277,7 +277,7 @@ function MobileGenerateTab({ conditions, points, onOpenDetails }: MobileGenerate
 }
 
 /**
- * スマホの板の閉じた段で「ルート生成」の左に置く、どこから何を作るかの1行（周回は出発地と周回、目的地へは出発地 → 目的地）。押すと
+ * 「ルート生成」の左に置く、どこから何を作るかの1行（周回は出発地と周回、目的地へは出発地 → 目的地）。押すと
  * 地点の行を開く。目的地へ向かうのに目的地が無ければ目的地が未設定であることを出し、押すと目的地を選んで開く（地図をタップすると置ける）。
  */
 function PointsSummary({
@@ -296,7 +296,7 @@ function PointsSummary({
     <Button
       variant="text"
       size="sm"
-      className={cn(SHEET_CLOSED_ONLY, "min-w-0 flex-1 shrink justify-start")}
+      className="min-w-0 flex-1 shrink justify-start"
       onClick={() => {
         if (destinationNeeded) conditions.selectPoint({ role: "destination" });
         onOpen();

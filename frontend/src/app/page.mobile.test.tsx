@@ -284,6 +284,7 @@ describe("スマホの板", () => {
     expect(destinationRow(true)).toBeInTheDocument();
 
     clickMap(ELSEWHERE);
+    pullGripDown();
     expect(summary(`${translate("common.here")} ${translate("route.points.mapPlaced")}`)).toBeInTheDocument();
   });
 
