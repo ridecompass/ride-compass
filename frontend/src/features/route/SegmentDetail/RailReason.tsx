@@ -60,7 +60,7 @@ export default function RailReason({ segment }: { segment: RouteSegmentDetail })
               )}
             </span>
             <span className={textVariants({ variant: "hint" })} style={{ paddingLeft: MARK_WIDTH_PX + 6 }}>
-              {[section?.label, formatAlongDistance(stretch.distance_km * 1000), level?.label]
+              {[section?.label, formatAlongDistance(stretch.distance_km * 1000), level?.name]
                 .filter(Boolean)
                 .join(t("common.listSeparator"))}
             </span>

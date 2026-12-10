@@ -14,7 +14,13 @@ import { describe, expect, it } from "vitest";
 import type { RouteProfile } from "@/features/admin/adminApi";
 import { DISABLED_LABEL, STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 import { onSameOrigin, inTurn, serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
-import { AVOIDANCE_LEVELS, avoidanceRow, clientConfigResponse, roadClassCatalog } from "@/testing/clientConfig";
+import {
+  AVOIDANCE_LEVELS,
+  avoidanceLevelName,
+  avoidanceRow,
+  clientConfigResponse,
+  roadClassCatalog,
+} from "@/testing/clientConfig";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 
 import AdminPage from "./page";
@@ -77,7 +83,7 @@ describe("AdminPage ひな形", () => {
     await user.click(
       within(
         added.getByRole("radiogroup", { name: translate("route.hardFilter.scale", { label: "surface.gravel" }) }),
-      ).getByRole("radio", { name: "×2" }),
+      ).getByRole("radio", { name: avoidanceLevelName("avoid") }),
     );
     expect(panelState()).toBe("unsaved");
     await user.click(screen.getByRole("button", { name: SAVE }));

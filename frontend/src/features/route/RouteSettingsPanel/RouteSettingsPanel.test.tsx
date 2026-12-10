@@ -8,7 +8,7 @@
  * （軸の行は標準より小さい段が通りやすくする向き・大きい段が避ける向きの色、総合の行は小さい段が灰色）。
  *
  * ここで見ないもの: 選んだ割合が生成の要求に載ること → `app/page.test.tsx`。軸の名前・(i)の奥の説明（一覧の値をそのまま描く）。
- * 目盛りの印の形（`RouteSettingsPanel/LevelScale.tsx`が描き、道路タブと同じ）。
+ * 目盛りの印の形（`RouteSettingsPanel/LevelRow.tsx`が描き、道路タブと同じ）。
  *
  * 差し替えたもの: 費用の軸の一覧の応答（網の層）。つまみと倍率は親が持つので、テストの包みが上がった値を持ち直して渡す。
  */
@@ -19,7 +19,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
 import { inTurn, onBackend, serveCostAxisCatalog } from "@/testing/backendServer";
-import { TWO_COST_AXES } from "@/testing/costAxes";
+import { costLevelLabel, TWO_COST_AXES } from "@/testing/costAxes";
+import { COST_MULTIPLIER_LEVELS, COST_STRENGTH_LEVELS } from "@/features/route/costPreference";
 import type { CostPreference } from "@/types/route";
 
 import RouteSettingsPanel from "./RouteSettingsPanel";
@@ -51,6 +52,8 @@ const VIBRATION = translate("route.settings.axisScale", {
 const OVERALL = translate("route.settings.totalScale");
 const DISABLED = { name: DISABLED_LABEL };
 const RESET = { name: translate("route.settings.reset") };
+const axisLevel = (value: number) => ({ name: costLevelLabel(COST_MULTIPLIER_LEVELS, value) });
+const strengthLevel = (value: number) => ({ name: costLevelLabel(COST_STRENGTH_LEVELS, value) });
 
 describe("費用の軸の一覧", () => {
   it("取れなければ倍率を変えられないことを知らせ、再試行で取れたら軸ごとの倍率を出す", async () => {
@@ -74,7 +77,7 @@ describe("倍率", () => {
       multipliers: { ascent: 1 },
     });
     const vibration = await levelsOf(VIBRATION);
-    expect(vibration.getByRole("radio", { name: "100%" })).toBeChecked();
+    expect(vibration.getByRole("radio", axisLevel(1))).toBeChecked();
     expect(screen.getByRole("button", RESET)).toBeDisabled();
 
     await userEvent.click(vibration.getByRole("radio", DISABLED));
@@ -84,7 +87,7 @@ describe("倍率", () => {
       multipliers: { ascent: 1 },
       disabled_axes: ["vibration"],
     });
-    await userEvent.click(vibration.getByRole("radio", { name: "200%" }));
+    await userEvent.click(vibration.getByRole("radio", axisLevel(2)));
     expect(onCostPreferenceChange).toHaveBeenLastCalledWith({
       ...STANDARD_COST_PREFERENCE,
       strength: 1.5,
@@ -113,13 +116,13 @@ describe("倍率", () => {
     const overall = await levelsOf(OVERALL);
     const names = (group: typeof overall) =>
       group.getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"));
-    expect(names(overall)).toEqual([DISABLED_LABEL, "50%", "100%", "150%", "200%"]);
-    expect(names(vibration)).toEqual([DISABLED_LABEL, "50%", "100%", "200%"]);
+    expect(names(overall)).toEqual(COST_STRENGTH_LEVELS.map(({ label }) => label));
+    expect(names(vibration)).toEqual([DISABLED_LABEL, ...COST_MULTIPLIER_LEVELS.map(({ label }) => label)]);
     const [overallGroup, firstAxisGroup] = screen.getAllByRole("radiogroup");
     expect(overallGroup).toHaveAccessibleName(OVERALL);
     expect(firstAxisGroup).not.toHaveAccessibleName(OVERALL);
 
-    await userEvent.click(overall.getByRole("radio", { name: "150%" }));
+    await userEvent.click(overall.getByRole("radio", strengthLevel(1.5)));
     expect(onCostPreferenceChange).toHaveBeenLastCalledWith({ ...STANDARD_COST_PREFERENCE, strength: 1.5 });
   });
 });
