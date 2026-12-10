@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { USAGE_PART_SELECTOR } from "@/components/UsageGuide/usageTarget";
+import { translate } from "@/i18n/config";
 import { INTRO_CLOSED, installApiMocks, seedStoredState } from "./fixtures";
 import { installPageHelpers } from "./pageHelpers";
 import { WIDTHS, openApp, type WidthName } from "./states";
@@ -68,10 +69,11 @@ for (const width of Object.keys(WIDTHS) as WidthName[]) {
     await seedStoredState(page, INTRO_CLOSED);
     await openApp(page);
 
+    const endGuide = page.getByRole("button", { name: translate("common.usageGuide.end"), exact: true });
     const enter = async () => {
-      await page.getByRole("button", { name: "メニュー" }).click();
-      await page.getByRole("button", { name: "使い方を見る" }).click();
-      await expect(page.getByText("説明モード")).toBeVisible();
+      await page.getByRole("button", { name: translate("common.headerMenu.label") }).click();
+      await page.getByRole("button", { name: translate("common.headerMenu.usageGuide") }).click();
+      await expect(endGuide).toBeVisible();
     };
     await enter();
 
@@ -81,12 +83,12 @@ for (const width of Object.keys(WIDTHS) as WidthName[]) {
 
     // 開くボタンごとに「中を見る」で浮きパネルを開き、中の部品を1つずつ押す。浮きパネルは終えたあとも開いたまま残り、
     // 次の開くボタンを覆うことがあるので、開くボタンごとに「やめる」で終えて Esc で閉じ、入り直す。
-    const panel = page.getByRole("dialog", { name: "使い方の説明" });
+    const panel = page.getByRole("dialog", { name: translate("common.usageGuide.popover") });
     const opened = page.locator('[data-usage-opens][aria-expanded="true"]');
     let inside = 0;
     for (const opener of openers) {
       await press(page, opener);
-      await panel.getByRole("button", { name: "中を見る" }).click();
+      await panel.getByRole("button", { name: translate("common.usageGuide.openInside") }).click();
       await expect(panel).toBeHidden();
       await expect(opened).toHaveCount(1);
       const innerParts = await pressableParts(page, true);
@@ -95,10 +97,10 @@ for (const width of Object.keys(WIDTHS) as WidthName[]) {
         await press(page, part);
         await expect(panel).toBeVisible();
         await expect(opened, `${opener.label} の中の ${part.label} を押すと浮きパネルが閉じる`).toHaveCount(1);
-        await panel.getByRole("button", { name: "説明を閉じる" }).click();
+        await panel.getByRole("button", { name: translate("common.usageGuide.close") }).click();
         await expect(panel).toBeHidden();
       }
-      await page.getByRole("button", { name: "やめる", exact: true }).click();
+      await endGuide.click();
       await expect(opened).toHaveCount(1);
       await page.keyboard.press("Escape");
       await expect(opened).toHaveCount(0);

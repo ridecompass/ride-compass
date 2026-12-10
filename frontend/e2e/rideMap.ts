@@ -1,4 +1,5 @@
 import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { translate } from "@/i18n/config";
 
 import { openMapApp } from "./fixtures";
 
@@ -124,7 +125,7 @@ export async function deliverPosition(
 
 /** 現在地の点の中心と、その地点が描かれる所との差。 */
 export async function dotOffsetFrom(page: Page, at: { latitude: number; longitude: number }) {
-  const box = await page.getByRole("img", { name: "現在地" }).boundingBox();
+  const box = await page.getByRole("img", { name: translate("common.here") }).boundingBox();
   const point = await screenPointOf(page, at);
   if (box === null || point === null) return Infinity;
   return Math.hypot(box.x + box.width / 2 - point.x, box.y + box.height / 2 - point.y);

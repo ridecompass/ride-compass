@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { translate } from "@/i18n/config";
 import { adminBasicAuthCredentials } from "@/lib/adminBasicAuth";
 
 // /admin（管理・開発者ツール）のルーティング境界での認可。
@@ -30,7 +31,7 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 function unauthorized(): NextResponse {
-  return new NextResponse("認証が必要です", {
+  return new NextResponse(translate("admin.authRequired"), {
     status: 401,
     headers: { "WWW-Authenticate": `Basic realm="${REALM}"` },
   });

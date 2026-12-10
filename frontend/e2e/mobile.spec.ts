@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
@@ -19,13 +20,18 @@ test("モバイル: 観測値の取得に失敗してもヘッダーが幅に収
       ),
   });
 
-  await expect(page.getByRole("button", { name: /観測値を取得できていません/ })).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      // 名前の頭には、未取得の印の名前が入る。
+      name: new RegExp(`${translate("conditions.weather.failedLabel", { mark: "" })}$`),
+    }),
+  ).toBeVisible();
 
   const header = page.locator("header").first();
   const size = await header.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
   expect(size.scrollWidth).toBeLessThanOrEqual(size.clientWidth);
 
-  const menu = await page.getByRole("button", { name: "メニュー" }).boundingBox();
+  const menu = await page.getByRole("button", { name: translate("common.headerMenu.label") }).boundingBox();
   expect(menu).not.toBeNull();
   expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
 });
@@ -51,10 +57,10 @@ test("モバイル: 候補0件の理由の窓が、開いている「ルート�
         }),
       ),
   });
-  const sheet = await openMobileSheet(page, "ルート設定");
+  const sheet = await openMobileSheet(page, "settings");
   await setDistance(sheet, 20);
-  await sheet.getByRole("button", { name: "ルート生成" }).click();
-  const notice = page.getByRole("dialog", { name: "候補が見つかりませんでした" });
+  await sheet.getByRole("button", { name: translate("route.generate.name") }).click();
+  const notice = page.getByRole("dialog", { name: translate("route.generation.noticeTitle.empty") });
   const reason = notice.getByText(LONG_NO_CANDIDATES_REASON);
   await expect(reason).toBeVisible();
 
@@ -76,6 +82,6 @@ test("モバイル: 候補0件の理由の窓が、開いている「ルート�
   });
   expect(placement).toEqual({ withinWidth: true, withinHeight: true, onTop: true });
 
-  await notice.getByRole("button", { name: "閉じる" }).click();
+  await notice.getByRole("button", { name: translate("common.close") }).click();
   await expect(notice).toBeHidden();
 });

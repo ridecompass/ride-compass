@@ -30,6 +30,9 @@ import {
 import { mapOnScreen } from "@/testing/maplibre";
 import { translate } from "@/i18n/config";
 
+/** 案内が告げる曲がり方。 */
+const RIGHT = translate("common.turn.right");
+
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
 let jobs: ReturnType<typeof serveHome>;
@@ -68,16 +71,16 @@ describe("走行モードの案内", () => {
     );
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
 
     geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
-    const card = screen.getByRole("status", { name: "300m先で右折" });
+    const card = screen.getByRole("status", { name: translate("ride.turnCard", { distance: "300m", label: RIGHT }) });
     // カードは距離だけを文字で出し、向きの言葉は読み上げの名前にだけ出す。
     expect(card).toHaveTextContent("300m");
-    expect(card).not.toHaveTextContent("右折");
+    expect(card).not.toHaveTextContent(translate("common.turn.right"));
     const [placed] = marksAt(turnPoint);
     const mark = placed.element;
-    expect(mark).toHaveAccessibleName(translate("map.turnMark", { label: "右折" }));
+    expect(mark).toHaveAccessibleName(translate("map.turnMark", { label: RIGHT }));
     expect(arrowPaths(mark)).toEqual(arrowPaths(card));
     // 東へ進むルートなので、ルートの線は下から入って上へ抜け、北と南の道は左と右へ出る。
     const [route] = [...card.querySelectorAll("svg > path")].map(endsOf);
@@ -96,7 +99,11 @@ describe("走行モードの案内", () => {
 
     // 曲がる所を過ぎたら出さない。
     geolocation.deliver({ latitude: 35.7, longitude: 139.709, accuracy: 20 });
-    expect(screen.queryByRole("status", { name: /先で右折$/ })).toBeNull();
+    expect(
+      screen.queryByRole("status", {
+        name: new RegExp(`${translate("ride.turnCard", { distance: "", label: RIGHT })}$`),
+      }),
+    ).toBeNull();
     expect(marksAt(turnPoint)).toEqual([]);
   });
 
@@ -121,8 +128,8 @@ describe("走行モードの案内", () => {
     jobs.respond([{ ...RIDDEN, segments: [segment], distance_km: 2, turns }], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
-    const voice = screen.getByRole("button", { name: "音声案内" });
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    const voice = screen.getByRole("button", { name: translate("ride.voice.label") });
     expect(voice).toHaveAttribute("aria-pressed", "false");
 
     // 切っている間は、曲がる所に近づいても、ルートを外れても読まない。
@@ -134,14 +141,21 @@ describe("走行モードの案内", () => {
     // 入れると、その操作の中で入れたことを読み、次に曲がる所を読む。
     await user.click(voice);
     expect(voice).toHaveAttribute("aria-pressed", "true");
-    const heard = ["音声案内をオンにしました", "次は600メートル先、右折です"];
+    const heard = [
+      translate("ride.voice.turnedOn"),
+      translate("ride.voice.callFirst", { distance: translate("ride.voice.meters", { meters: "600" }), label: RIGHT }),
+    ];
     expect(speech.texts()).toEqual(heard);
     // 手前の段に入るたびに1回ずつ読み、同じ段の中を進んでも読み直さない。
     geolocation.deliver(along(0.1));
     geolocation.deliver(along(0.15));
     geolocation.deliver(along(0.45));
     geolocation.deliver(along(0.56));
-    heard.push("500メートル先、右折です", "150メートル先、右折です", "まもなく右折です");
+    heard.push(
+      translate("ride.voice.call", { distance: translate("ride.voice.meters", { meters: "500" }), label: RIGHT }),
+      translate("ride.voice.call", { distance: translate("ride.voice.meters", { meters: "150" }), label: RIGHT }),
+      translate("ride.voice.callNear", { label: RIGHT }),
+    );
     expect(speech.texts()).toEqual(heard);
     // 曲がり終えたら、次の曲がる所までを読む。
     geolocation.deliver(along(0.7));
@@ -153,11 +167,14 @@ describe("走行モードの案内", () => {
     heard.push("ルートを外れました", "ルートに戻りました");
     expect(speech.texts()).toEqual(heard);
 
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
-    await user.click(screen.getByRole("button", { name: "案内を終了" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
     expect(speech.cancels()).toBe(1);
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
-    expect(screen.getByRole("button", { name: "音声案内" })).toHaveAttribute("aria-pressed", "false");
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    expect(screen.getByRole("button", { name: translate("ride.voice.label") })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     vi.unstubAllGlobals();
   });
 
@@ -179,40 +196,42 @@ describe("走行モードの案内", () => {
     jobs.respond([{ ...RIDDEN, segments: [segment], distance_km: 2, turns }], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
     geolocation.deliver(along(0));
-    expect(screen.queryByRole("button", { name: "省電力表示" })).toBeNull();
+    expect(screen.queryByRole("button", { name: translate("ride.darkScreen.label") })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "音声案内" }));
-    await user.click(screen.getByRole("button", { name: "省電力表示" }));
-    const dark = screen.getByRole("dialog", { name: "省電力表示" });
-    expect(dark).toHaveTextContent("600m 右折");
+    await user.click(screen.getByRole("button", { name: translate("ride.voice.label") }));
+    await user.click(screen.getByRole("button", { name: translate("ride.darkScreen.label") }));
+    const dark = screen.getByRole("dialog", { name: translate("ride.darkScreen.label") });
+    expect(dark).toHaveTextContent(`600m ${RIGHT}`);
     expect(arrowPaths(dark.querySelector("svg")!)).toEqual(
-      arrowPaths(screen.getByRole("status", { name: "600m先で右折" })),
+      arrowPaths(screen.getByRole("status", { name: translate("ride.turnCard", { distance: "600m", label: RIGHT }) })),
     );
 
     // 黒の画面の間も位置を受け、距離を出し直して手前の段で読む。
     geolocation.deliver(along(0.1));
-    expect(dark).toHaveTextContent("500m 右折");
-    expect(speech.texts().at(-1)).toBe("500メートル先、右折です");
+    expect(dark).toHaveTextContent(`500m ${RIGHT}`);
+    expect(speech.texts().at(-1)).toBe(
+      translate("ride.voice.call", { distance: translate("ride.voice.meters", { meters: "500" }), label: RIGHT }),
+    );
 
     // 黒の画面のまま音声案内を切り・入れできる。
-    const voice = within(dark).getByRole("button", { name: "音声案内" });
+    const voice = within(dark).getByRole("button", { name: translate("ride.voice.label") });
     await user.click(voice);
     expect(voice).toHaveAttribute("aria-pressed", "false");
     await user.click(voice);
     expect(voice).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("dialog", { name: "省電力表示" })).toBe(dark);
+    expect(screen.getByRole("dialog", { name: translate("ride.darkScreen.label") })).toBe(dark);
 
     // 外れている間は外れたことを、曲がる所を全部過ぎたら残りを出す。
     geolocation.deliver({ ...along(0.1), latitude: 35.702 });
-    expect(dark).not.toHaveTextContent("右折");
+    expect(dark).not.toHaveTextContent(translate("common.turn.right"));
     geolocation.deliver(along(0.8));
-    expect(dark).toHaveTextContent("残り 1.2km");
+    expect(dark).toHaveTextContent(translate("ride.darkScreen.remaining", { distance: "1.2km" }));
 
-    await user.click(within(dark).getByRole("button", { name: "地図に戻る" }));
-    expect(screen.queryByRole("dialog", { name: "省電力表示" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "音声案内" }));
+    await user.click(within(dark).getByRole("button", { name: translate("ride.darkScreen.exit") }));
+    expect(screen.queryByRole("dialog", { name: translate("ride.darkScreen.label") })).toBeNull();
+    await user.click(screen.getByRole("button", { name: translate("ride.voice.label") }));
     vi.unstubAllGlobals();
   });
 
@@ -222,8 +241,8 @@ describe("走行モードの案内", () => {
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
-    expect(screen.getByRole("button", { name: "ロック" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "音声案内" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    expect(screen.getByRole("button", { name: translate("ride.lock.label") })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: translate("ride.voice.label") })).toBeNull();
   });
 });

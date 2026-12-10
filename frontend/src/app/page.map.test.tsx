@@ -33,10 +33,14 @@ import {
   selectDestination,
   selectedSectionOnMap,
   serveHome,
+  pointRowName,
 } from "@/testing/homePage";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { makeGenerationConditions, makeRouteSegment } from "@/testing/routeFixtures";
 import { translate } from "@/i18n/config";
+
+/** 地点の呼び名。 */
+const ORIGIN_NAME = translate("common.pin.origin");
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -53,7 +57,9 @@ describe("地図で扱えること", () => {
     clickMap(DESTINATION);
     expect(marksAt(DESTINATION)).toEqual([expect.objectContaining({ draggable: true })]);
     expect(
-      screen.getByRole("button", { name: translate("route.pointList.remove", { title: "目的地" }) }),
+      screen.getByRole("button", {
+        name: translate("route.pointList.remove", { title: translate("common.pin.destination") }),
+      }),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: translate("route.pointList.addWaypoint") }));
@@ -64,7 +70,7 @@ describe("地図で扱えること", () => {
 
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.generate") }));
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
-    expect(screen.queryByRole("button", { name: "ルート設定" })).toBeNull();
+    expect(screen.queryByRole("button", { name: translate("route.settingsTabs.label") })).toBeNull();
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
     expect(marksAt(DESTINATION)).toEqual([expect.objectContaining({ draggable: false })]);
@@ -72,21 +78,25 @@ describe("地図で扱えること", () => {
     await user.click(screen.getByRole("button", { name: translate("route.panels.open") }));
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([expect.objectContaining({ draggable: true })]);
-    expect(screen.getByRole("button", { name: "経由地1 地図で指定した地点" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: pointRowName(translate("common.pin.waypoint", { label: "1" }), translate("route.points.mapPlaced")),
+      }),
+    ).toBeInTheDocument();
   });
 
   it("PC で2つの区分を開いているときは最後に触った区分が効いてその題に添える", async () => {
     const { user } = renderHome();
-    expect(section("ルートの候補")).not.toHaveAccessibleDescription();
+    expect(section("outcome")).not.toHaveAccessibleDescription();
 
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(2));
-    expect(section("ルート設定")).not.toHaveAccessibleDescription();
+    expect(section("settings")).not.toHaveAccessibleDescription();
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
 
-    await user.click(screen.getByRole("button", { name: "出発地 現在地" }));
+    await user.click(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, translate("common.here")) }));
     await user.keyboard("{Escape}");
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toHaveLength(1);
@@ -103,7 +113,7 @@ describe("地図で扱えること", () => {
     expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
     clickMap(ELSEWHERE);
 
-    await user.click(screen.getByRole("button", { name: "出発地 現在地" }));
+    await user.click(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, translate("common.here")) }));
     await user.keyboard("{Escape}");
     clickSegment(drawnSegment, HERE);
     expect(screen.queryByRole("group", { name: translate("route.segment.header") })).toBeNull();

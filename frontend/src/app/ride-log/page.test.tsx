@@ -58,7 +58,7 @@ function renderPage() {
 }
 
 const rideButtons = () =>
-  within(screen.getByRole("list", { name: "走行ログの一覧" }))
+  within(screen.getByRole("list", { name: translate("ride.log.list") }))
     .getAllByRole("button")
     .map((button) => button.textContent);
 
@@ -97,11 +97,11 @@ describe("走行ログ", () => {
       ],
     ]);
 
-    await user.click(screen.getByRole("button", { name: "この走行ログを削除" }));
-    await user.click(screen.getByRole("button", { name: "キャンセル" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.log.delete") }));
+    await user.click(screen.getByRole("button", { name: translate("ride.log.deleteCancel") }));
     expect(deleted).toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: "この走行ログを削除" }));
-    await user.click(screen.getByRole("button", { name: "削除" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.log.delete") }));
+    await user.click(screen.getByRole("button", { name: translate("ride.log.deleteConfirm") }));
 
     await waitFor(() => expect(rideButtons()).toEqual(["2026/11/18 17:05820m15分"]));
     expect(deleted.map(({ path }) => path)).toEqual(["/api/me/rides/ride-morning"]);
@@ -118,7 +118,7 @@ describe("走行ログ", () => {
     });
     const user = renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "同意の取り消し" }));
+    await user.click(await screen.findByRole("button", { name: translate("ride.log.withdraw") }));
     expect(withdrawn).toHaveLength(1);
     expect(rideButtons()).toHaveLength(1);
   });
@@ -135,7 +135,7 @@ describe("走行ログ", () => {
     const signIn = installGoogleSignIn();
     const user = renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "ログアウト" }));
+    await user.click(await screen.findByRole("button", { name: translate("ride.log.signOut") }));
     await user.click(await screen.findByRole("button", { name: "Google のボタン" }));
 
     expect(loggedOut).toHaveLength(1);

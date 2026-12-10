@@ -1113,6 +1113,7 @@
   },
   "admin": {
     "title": "管理・開発者ツール",
+    "authRequired": "認証が必要です",
     "tabs": {
       "materials": "材料",
       "tuning": "較正値",

@@ -128,7 +128,7 @@ describe("区間の差し替え", () => {
     await generateTwo(user);
     jobs.fail("混雑しています");
     await generate(user);
-    const notice = await screen.findByRole("dialog", { name: "再生成できませんでした" });
+    const notice = await screen.findByRole("dialog", { name: translate("route.generation.noticeTitle.remade") });
     expect(notice).toHaveAccessibleDescription("混雑しています");
     await user.click(within(notice).getByRole("button", { name: translate("common.close") }));
     expect(routeLinesOnMap()).toHaveLength(2);

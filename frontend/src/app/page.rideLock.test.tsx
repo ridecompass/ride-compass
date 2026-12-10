@@ -48,13 +48,13 @@ describe("走行中のロック", () => {
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
-    const rideButton = () => screen.getByRole("button", { name: "走行モード" });
-    const lockButton = () => screen.getByRole("button", { name: "ロック" });
-    const backToHere = () => screen.queryByRole("button", { name: "現在地へ戻る" });
-    const unlockChoice = () => screen.queryByRole("button", { name: "ロックを解除" });
+    const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
+    const lockButton = () => screen.getByRole("button", { name: translate("ride.lock.label") });
+    const backToHere = () => screen.queryByRole("button", { name: translate("ride.followAgain") });
+    const unlockChoice = () => screen.queryByRole("button", { name: translate("ride.lock.unlock") });
     const segmentPopup = () => screen.queryByRole("group", { name: translate("route.segment.header") });
     // 走っていない間は鍵を出さない。
-    expect(screen.queryByRole("button", { name: "ロック" })).toBeNull();
+    expect(screen.queryByRole("button", { name: translate("ride.lock.label") })).toBeNull();
     await user.click(rideButton());
     geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
     clickSegment(drawnSegment, HERE);
@@ -94,7 +94,7 @@ describe("走行中のロック", () => {
     // ロックして案内を終え、また始めるとロックしていない。
     await user.click(lockButton());
     await user.click(rideButton());
-    await user.click(screen.getByRole("button", { name: "案内を終了" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
     expect(mapOnScreen().stoppedGestures()).toEqual([]);
     await user.click(rideButton());
     expect(lockButton()).toHaveAttribute("aria-pressed", "false");

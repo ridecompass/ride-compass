@@ -266,12 +266,21 @@ export function renderHome() {
 
 export type User = ReturnType<typeof userEvent.setup>;
 
+/** 地点の一覧の行の名前（地点の呼び名と、置いた地点の名前）。 */
+export function pointRowName(title: string, name: string) {
+  return translate("route.pointRow.name", { title, name });
+}
+
 /** 「目的地」に切り替え、地点の一覧で目的地の行を押して開いた小窓の「地図で指定」で閉じる（「ルート設定」が効いている間、小窓を
  * 閉じていれば地図を押すと選んでいる地点を置く。何も押していなければ出発地。既定の周回の間は目的地を選べない）。 */
 export async function selectDestination(user: User) {
-  await user.click(screen.getByRole("radio", { name: "目的地" }));
-  await user.click(screen.getByRole("button", { name: "目的地 未設定" }));
-  await user.click(screen.getByRole("button", { name: "地図で指定" }));
+  await user.click(screen.getByRole("radio", { name: translate("route.shape.destination") }));
+  await user.click(
+    screen.getByRole("button", {
+      name: pointRowName(translate("common.pin.destination"), translate("route.points.unset")),
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: translate("route.search.onMap") }));
 }
 
 /** 地図に表示する情報の一覧で道路のレイヤー（路面の種類）を出す。 */
@@ -291,7 +300,7 @@ export async function generate(user: User) {
 
 /** 「ルートの候補」の候補のカードの選ぶボタン（並び順）。 */
 export function candidateCards() {
-  return within(screen.getByRole("list", { name: "ルートの候補" }))
+  return within(screen.getByRole("list", { name: translate("route.outcome.list") }))
     .getAllByRole("button")
     .filter((button) => button.hasAttribute("aria-pressed"));
 }
@@ -305,10 +314,16 @@ export async function chooseMore(user: User, name: string, scope: HTMLElement = 
 /** 「その他」の奥の全消去を押し、確認の窓で「削除」を押す。 */
 export async function clearAll(user: User, scope?: HTMLElement) {
   await chooseMore(user, translate("route.outcome.clear"), scope);
-  const dialog = screen.getByRole("dialog", { name: "候補をすべて削除しますか?" });
-  await user.click(within(dialog).getByRole("button", { name: "削除" }));
+  const dialog = screen.getByRole("dialog", { name: translate("route.outcome.clearTitle") });
+  await user.click(within(dialog).getByRole("button", { name: translate("route.outcome.clearConfirm") }));
 }
 
-export function section(name: "ルート設定" | "ルートの候補") {
-  return screen.getByRole("button", { name });
+/** 地図の下の板の区画を開け閉めするボタンの名前。 */
+const SECTION_NAMES = {
+  settings: translate("route.settingsTabs.label"),
+  outcome: translate("route.outcome.list"),
+};
+
+export function section(which: keyof typeof SECTION_NAMES) {
+  return screen.getByRole("button", { name: SECTION_NAMES[which] });
 }

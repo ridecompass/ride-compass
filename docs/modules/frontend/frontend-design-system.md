@@ -276,6 +276,8 @@ backendのdomainの宣言が持つ名前（ハードフィルタ・凡例の行�
 
 **画面の文は、すべて辞書（`frontend/messages/ja.json`）に置き、部品は ID で引く。** 部品のコードに画面の文を直に書かない
 （直に書いた文は、辞書の語を直しても追いかけず古い語のまま残る）。いくつもの画面に出る名前は辞書の`common`に1つ置く。
+部品の JSX の中に日本語の字を含む文字列を直に書くと lint（`frontend/eslint.config.mjs`の`no-restricted-syntax`）が落とす。JSX の外の
+定数や`.ts`のファイルに書いた文は拾わないので、そこへ画面の文を置かない。
 
 **語は、口語を使わず一般のアプリの語にする。** 基準は Microsoft の日本語のスタイルガイド
 （https://download.microsoft.com/download/a/8/2/a822a118-18d4-4429-b857-1b65ab388315/jpn-jpn-StyleGuide.pdf ）と、

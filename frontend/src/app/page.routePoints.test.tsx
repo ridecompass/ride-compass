@@ -211,7 +211,7 @@ describe("ルートの近くの点", () => {
       point([139.705, 35.7001], { kind: "convenience", name: "ファミリーマート" }),
     ]);
     act(() => mapOnScreen().moveTo(ROUTE_VIEW, 14));
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
     const rideTo = (longitude: number, timestamp: number) =>
       geolocation.deliver({ latitude: 35.7, longitude, accuracy: 5, timestamp });
     const familyMartPosition = async () => {

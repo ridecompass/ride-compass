@@ -35,15 +35,20 @@ describe("ヘッダーとメニュー", () => {
     const { user } = renderHome();
     const here = translate("common.here");
     const config = translate("common.clientConfig.label");
-    const missing = () => screen.getByRole("button", { name: /を取得できていません。押すと/ });
+    const jma = translate("conditions.warning.source.jma");
+    const [before, after] = translate("conditions.warning.notFetchedLabel", {
+      mark: translate("conditions.warning.notFetchedMark"),
+      labels: "\u0000",
+    }).split("\u0000");
+    const missing = () => screen.getByRole("button", { name: new RegExp(`^${before}.*${after}$`) });
     await waitFor(() => expect(missing()).toHaveAccessibleName(new RegExp(`${here}.*${config}|${config}.*${here}`)));
-    expect(missing()).not.toHaveAccessibleName(/警報/);
+    expect(missing()).not.toHaveAccessibleName(new RegExp(jma));
 
     await user.click(screen.getByRole("button", { name: translate("map.locate.label") }));
     expect(screen.getByText(translate("common.location.failed"))).toBeInTheDocument();
 
     clickMap(HERE);
-    await waitFor(() => expect(missing()).toHaveAccessibleName(/警報/));
+    await waitFor(() => expect(missing()).toHaveAccessibleName(new RegExp(jma)));
     expect(missing()).not.toHaveAccessibleName(new RegExp(here));
   });
 
@@ -52,7 +57,10 @@ describe("ヘッダーとメニュー", () => {
     try {
       onBackend("GET", "/api/weather/amedas", () => Response.json({ detail: "失敗" }, { status: 502 }));
       renderHome();
-      const mark = () => screen.queryByRole("button", { name: /観測値を取得できていません/ });
+      const mark = () =>
+        screen.queryByRole("button", {
+          name: translate("conditions.weather.failedLabel", { mark: translate("conditions.warning.notFetchedMark") }),
+        });
       await waitFor(() => expect(mark()).not.toBeNull());
 
       const held = heldReplies();

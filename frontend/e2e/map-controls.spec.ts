@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import { openMapApp, openMobileApp, openMobileSheet } from "./fixtures";
 import { WIDTHS } from "./states";
 
@@ -7,13 +8,34 @@ import { WIDTHS } from "./states";
 // 重なりは、方位磁針から下で、前のボタンの下端より後のボタンの上端が上に来ないこと（走行中に列の上のボタンの数が変わったのに
 // 積み始めの位置が追わなければ、方位磁針の下で重なる）。
 
-const RIGHT_COLUMN =
-  /^(拡大|縮小|縮尺|地図の向き|北を上にする|進む向きを上にする|出発時刻|想定速度|現在地に移動|街並み|走行モード)/;
+const ZOOM_IN = translate("map.navigation.zoomIn");
+const ZOOM_OUT = translate("map.navigation.zoomOut");
+const COMPASS = translate("map.navigation.compass");
+const RIDE_MODE = translate("ride.mode.label");
+const RIDE_ZOOM = translate("map.navigation.rideZoomShort");
+const HEADING_UP = translate("map.navigation.headingUpFromNorthUp");
+
+/** 右の列のボタンの名前の頭（縮尺・向き・街並みのボタンは、名前の後ろに今の値が続く）。 */
+const RIGHT_COLUMN = new RegExp(
+  `^(${[
+    ZOOM_IN,
+    ZOOM_OUT,
+    RIDE_ZOOM,
+    COMPASS,
+    translate("map.headingDial.resetNorth"),
+    HEADING_UP,
+    translate("conditions.departure.name"),
+    translate("conditions.speed.name"),
+    translate("map.locate.label"),
+    translate("map.streetView.buttonShort"),
+    RIDE_MODE,
+  ].join("|")})`,
+);
 
 type ColumnButton = { name: string; onTop: boolean; top: number; bottom: number };
 
 /** 走っていない間の列: 拡大・縮小と方位磁針の下に、出発時刻・想定速度・現在地に移動・ストリートビュー・走行モードを積む。 */
-const NOT_RIDING = { head: ["拡大", "縮小"], compass: "地図の向き", stacked: 5 };
+const NOT_RIDING = { head: [ZOOM_IN, ZOOM_OUT], compass: COMPASS, stacked: 5 };
 
 /** 右の列のボタンの名前・押す点で最前面にあるか・上端と下端（上から順）。 */
 async function rightColumnButtons(page: Page): Promise<ColumnButton[]> {
@@ -42,8 +64,8 @@ async function expectColumnSound(
 ) {
   const column = await rightColumnButtons(page);
   // 走行モードが列の末尾まで並んでいること（見つからない名前を素通りさせない）。
-  expect(column.map(({ name }) => name)).toEqual(expect.arrayContaining([...head, compass, "走行モード"]));
-  expect(column.at(-1)?.name).toBe("走行モード");
+  expect(column.map(({ name }) => name)).toEqual(expect.arrayContaining([...head, compass, RIDE_MODE]));
+  expect(column.at(-1)?.name).toBe(RIDE_MODE);
   expect(column.filter(({ onTop }) => !onTop)).toEqual([]);
   const fromCompass = column.slice(column.findIndex(({ name }) => name === compass));
   expect(fromCompass.length).toBeGreaterThanOrEqual(stacked + 1);
@@ -58,7 +80,7 @@ test("スマホ: 地図の下に「ルート設定」の板を出していても
   page,
 }) => {
   await openMobileApp(page);
-  await openMobileSheet(page, "ルート設定");
+  await openMobileSheet(page, "settings");
   await expectColumnSound(page, NOT_RIDING);
 });
 
@@ -71,9 +93,9 @@ test("PC: 地図の右の列のボタンはほかの部品の下に潜らず、�
 // 走行モードの間は、拡大・縮小の代わりに縮尺のボタン1つを方位磁針の上に置き、その下に走行モードのボタンを積む。
 test("スマホ: 走行モードの間も、地図の右の列のボタンはほかの部品の下に潜らず、互いに重ならない", async ({ page }) => {
   await openMobileApp(page);
-  await page.getByRole("button", { name: "走行モード" }).click();
-  await expect(page.getByRole("button", { name: /^縮尺/ })).toBeVisible();
-  await expectColumnSound(page, { head: [], compass: "進む向きを上にする（現在は北が上）", stacked: 1 });
+  await page.getByRole("button", { name: RIDE_MODE }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^${RIDE_ZOOM}`) })).toBeVisible();
+  await expectColumnSound(page, { head: [], compass: HEADING_UP, stacked: 1 });
 });
 
 // 「レイヤ」の一覧は画面の下端まで伸びるので、スマホでは地図の下の板と重なる。重なった所でも一覧が上にあり、末尾まで押せること
@@ -82,13 +104,17 @@ test("スマホ: 「ルート設定」の板を出したまま「レイヤ」の
   page,
 }) => {
   await openMobileApp(page);
-  const sheet = await openMobileSheet(page, "ルート設定");
-  await page.getByRole("button", { name: "地図に表示する情報", exact: true }).click();
-  const list = page.getByRole("dialog", { name: "地図に表示する情報", exact: true });
+  const sheet = await openMobileSheet(page, "settings");
+  const layers = translate("map.overlay.listName");
+  await page.getByRole("button", { name: layers, exact: true }).click();
+  const list = page.getByRole("dialog", { name: layers, exact: true });
   // 最初に並ぶ項目だけでは一覧が短く、板と重ならない。行の▾を全部開いて、一覧を画面の下端まで伸ばす。
-  const info = list.getByRole("button", { name: /の説明と凡例$/, expanded: false });
+  const info = list.getByRole("button", {
+    name: new RegExp(`${translate("map.legend.rowDetails", { label: "" })}$`),
+    expanded: false,
+  });
   while ((await info.count()) > 0) await info.first().click();
-  const last = list.getByRole("button", { name: "絞り込みをすべて解除" });
+  const last = list.getByRole("button", { name: translate("map.overlay.clearFilters") });
   await last.scrollIntoViewIfNeeded();
 
   const sheetTop = (await sheet.boundingBox())!.y;

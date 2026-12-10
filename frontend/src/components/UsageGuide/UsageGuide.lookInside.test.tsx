@@ -74,7 +74,7 @@ describe("UsageGuide", () => {
       await userEvent.click(screen.getByRole("button", { name: "速く" }));
       expect(onSpeed).not.toHaveBeenCalled();
       expect(explanation()).toHaveTextContent("速さを1つ上げます。");
-      expect(explanation()).not.toHaveTextContent("中を見る");
+      expect(explanation()).not.toHaveTextContent(translate("common.usageGuide.openInside"));
 
       await userEvent.click(screen.getByRole("button", { name: translate("common.usageGuide.close") }));
       expect(popover()).toBeInTheDocument();
