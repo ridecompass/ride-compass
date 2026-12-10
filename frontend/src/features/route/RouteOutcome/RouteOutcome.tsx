@@ -124,7 +124,7 @@ function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: Rou
 
 /**
  * 「ルートの候補」の中身（デスクトップの区分・モバイルの板の両方）: 生成前・生成中の案内、候補の一覧（横に並ぶカード）と
- * 選んだ候補の中身・地図で押した区間の詳細、編集中は区間の乗り換えの編集面。候補1本への操作は見出しの行が持つ
+ * 選んだ候補の中身・地図で押した区間の詳細、デスクトップの編集中は区間の入れ替えの面（モバイルは専用の画面を出し、ここを通らない）。候補1本への操作は見出しの行が持つ
  * （`features/route/RouteCandidateActions/RouteCandidateActions.tsx`）。
  */
 export default function RouteOutcome({
@@ -173,23 +173,15 @@ export default function RouteOutcome({
 
   const { entries, nameOf } = results;
   const selectedRoute = results.shownCandidate;
-  // 閉じた板は、作っている間の進み方と、選んだ候補の「走行開始」だけを見せる（編集中も編集面を隠す）。
+  // 閉じた板は、作っている間の進み方と、選んだ候補の「走行開始」だけを見せる。
   const ride = selectedRoute && onRide && <RideRouteButton route={selectedRoute} onRide={onRide} />;
   // 編集中は同じ場所が編集面になる（「ルート編集」という別の置き場を持たない）。元は1本に固定で、相手を
   // 選び直しても変わらない。
   if (splice.panel) {
-    const { sameRouteId, ...panel } = splice.panel;
     return (
       <>
         {progress}
-        <div className={cn("contents", SHEET_CLOSED_HIDDEN)}>
-          <RouteSplicePanel
-            {...panel}
-            catalog={costCatalog}
-            sameRouteName={sameRouteId === null ? null : nameOf(sameRouteId)}
-          />
-        </div>
-        {ride && <div className={cn(SHEET_CLOSED_ONLY, "justify-end")}>{ride}</div>}
+        <RouteSplicePanel {...splice.panel} catalog={costCatalog} nameOf={nameOf} />
       </>
     );
   }

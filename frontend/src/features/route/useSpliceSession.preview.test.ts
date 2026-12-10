@@ -1,7 +1,7 @@
 /**
- * 区間の乗り換えの編集（`useSpliceSession.ts`）の「プレビュー」——組み合わせた経路を、表示中の候補を作った生成の入力で
+ * 区間の乗り換えの編集（`useSpliceSession.ts`）の「評価する」——組み合わせた経路を、表示中の候補を作った生成の入力で
  * backendに評価させ、結果を編集面へ渡す（同じ組み合わせは投げ直さない。評価が既にある候補と同じ道ならその候補も渡す）。
- * 評価を待つ間に作り直して始め直す・やめると、届いた評価は何も書かない。
+ * 評価を待つ間に作り直して始め直す・やめると、届いた評価は何も書かない（やめたときは評価の生成もやめる）。
  *
  * ここで見ないもの:
  * - 始め方・乗り換え・戻す・やめる → `useSpliceSession.test.ts`
@@ -12,7 +12,7 @@
  * backendの回数制限に数えられるので、出した要求の数と中身を確かめる。
  */
 import { act } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { serveClientConfig } from "@/testing/backendServer";
 import {
@@ -160,11 +160,11 @@ describe("差分を見る", () => {
     expect(rendered.result.current.panel?.previewing).toBe(false);
   });
 
-  it("評価を待っている間に編集をやめたら、届いた評価を例外にせず捨て、編集は閉じたまま", async () => {
+  it("評価を待っている間に編集をやめたら、評価の生成を backend ごとやめ、待っていた評価を例外にせず終え、編集は閉じたまま", async () => {
     const rendered = renderSplice();
     await startEditing(rendered);
     tapStretch(rendered);
-    const pending = evaluations.deferred();
+    evaluations.deferred();
     let first: unknown;
     act(() => {
       first = rendered.result.current.panel?.onPreview();
@@ -172,9 +172,9 @@ describe("差分を見る", () => {
 
     act(() => rendered.result.current.panel?.onCancel());
     await act(async () => {
-      await pending.resolve([evaluated(VIA_Q.edge_ids)]);
       await first;
     });
+    await vi.waitFor(() => expect(evaluations.cancelled).toHaveLength(1));
     expect(rendered.result.current.editingRoute).toBeNull();
   });
 });

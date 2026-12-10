@@ -21,7 +21,7 @@ function stepLevel(level: SheetLevel, up: boolean): SheetLevel {
 
 /** 板の高さの上限（画面の高さに対する割合）。中の段でも地図を4割残し、越える中身は板の中で送る。 */
 const MAX_HEIGHT_RATIO = 0.6;
-/** 小の段の高さの上限。小で隠す中身を持たない顔（詳しい条件・区間の合成）でも、小は中より低く止まり、越える中身は板の中で送る。 */
+/** 小の段の高さの上限。小で隠す中身を持たない顔（詳しい条件・区間の入れ替え）でも、小は中より低く止まり、越える中身は板の中で送る。 */
 const SMALL_MAX_HEIGHT = "max(40vh, 17.5rem)";
 
 const SWIPE_THRESHOLD_PX = 60;

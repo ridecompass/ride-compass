@@ -30,11 +30,13 @@ interface SpliceSession {
   /** 適用した乗り換えを積み上げる。各要素の範囲は「適用した時点の経路」に対する位置のため、
    * 途中だけを外すことはできない（戻せるのは直前の1手）。 */
   applied: StretchAlternative[];
-  /** 「プレビュー」で評価した結果。組み合わせをキーに覚え、選び直して戻ったときに投げ直さない
+  /** 「評価する」で評価した結果。組み合わせをキーに覚え、選び直して戻ったときに投げ直さない
    * （生成APIには回数の上限がある）。 */
   previews: Record<string, RouteCandidate>;
   /** 評価と適用は同時に走らない。失敗は押した場所（編集パネル）に出す。 */
   task: SpliceTask;
+  /** やめたときに、待っている評価の生成を backend ごとやめる（評価は生成の回数に数えられる）。 */
+  abort: AbortController;
 }
 const NO_ALTERNATIVES: StretchAlternative[] = [];
 
@@ -77,10 +79,8 @@ export interface SpliceSessionView {
   /** 候補を元に編集を始める（空から始まる）。 */
   start: (routeId: string) => void;
   map: SpliceMapProps;
-  /** 編集面（`RouteSplicePanel`）へ渡す値。編集していなければnull。同じ道の候補は名前を持たないidで渡す（名前は一覧が付ける）。 */
-  panel:
-    | (Omit<ComponentProps<typeof RouteSplicePanel>, "sameRouteName" | "catalog"> & { sameRouteId: string | null })
-    | null;
+  /** 編集面（`RouteSplicePanel`）へ渡す値。編集していなければnull。候補の名前は一覧が付ける。 */
+  panel: Omit<ComponentProps<typeof RouteSplicePanel>, "nameOf" | "catalog"> | null;
 }
 
 /**
@@ -166,10 +166,11 @@ export function useSpliceSession({
     if (cached) return { spliced: cached };
     // 表示中の候補を作った条件（編集を始めたときの生成の入力）で評価する（いまのフォームだと、生成後に重みを
     // 変えた1本だけ別の条件で並ぶ）。
-    const { routes: candidates, noCandidatesReason } = await generateRoutes({
-      ...buildGenerateRequest(splice.basis),
-      spliced_edge_ids: splicedShape.edgeIds,
-    });
+    const { routes: candidates, noCandidatesReason } = await generateRoutes(
+      { ...buildGenerateRequest(splice.basis), spliced_edge_ids: splicedShape.edgeIds },
+      undefined,
+      splice.abort.signal,
+    );
     if (!isLive(splice.token)) return "stale";
     const spliced = candidates[0];
     if (!spliced) return { reason: noCandidatesReason ?? translate("route.splice.notEvaluated") };
@@ -220,7 +221,15 @@ export function useSpliceSession({
     canStart: generatedInput !== null && routes.length > 1 && hasSelectedRoute && minStretchKm !== undefined,
     start: (routeId) => {
       if (generatedInput)
-        setSplice({ token: Symbol(), basis: generatedInput, routeId, applied: [], previews: {}, task: SPLICE_IDLE });
+        setSplice({
+          token: Symbol(),
+          basis: generatedInput,
+          routeId,
+          applied: [],
+          previews: {},
+          task: SPLICE_IDLE,
+          abort: new AbortController(),
+        });
     },
     map: {
       spliceStretches: spliceStretchFeatures,
@@ -232,7 +241,10 @@ export function useSpliceSession({
         ? null
         : {
             displayed: editingRoute,
-            onCancel: () => setSplice(null),
+            onCancel: () => {
+              splice?.abort.abort();
+              setSplice(null);
+            },
             appliedCount: appliedAlternatives.length,
             hasAlternatives: spliceStretchFeatures.length > 0,
             onUndo: () => changeApplied((applied) => applied.slice(0, -1)),
