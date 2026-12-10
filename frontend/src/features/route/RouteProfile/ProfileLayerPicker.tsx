@@ -12,7 +12,7 @@ interface ProfileLayerPickerProps {
   /** 一覧の見出し。ボタンの読み上げの名前も兼ねる。 */
   title: string;
   /** ボタンに出す短い名前（`title`に含まれる言葉）。 */
-  label: string;
+  label: ReactNode;
   /** ボタンの使い方の文。 */
   usage: string;
   /** 今図に出している数（ボタンの印）。 */
@@ -32,7 +32,7 @@ export default function ProfileLayerPicker({ title, label, usage, count, guide, 
           <ChooseItemsIcon />
           {label}
           {count > 0 && (
-            <Badge variant="count" aria-hidden="true" className="absolute -top-1 right-0">
+            <Badge variant="count" aria-hidden="true" className="absolute -top-1.5 -right-1.5">
               {count}
             </Badge>
           )}
