@@ -17,20 +17,30 @@ from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.infrastructure.cost_axis_models import CostAxisDefinitionsRow
 from app.main import app
 from tests.admin_auth import AUTH_HEADERS
+from tests.cost_axes_fixture import ROLLING_AXIS, rolling_road_classes, rolling_scale
 from tests.road_class_fixture import classification, road_classes
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
 
 PATH = "/api/admin/cost-axes"
 ROAD_CLASSES_PATH = "/api/admin/road-classes"
-SURFACE = road_classes({"surface_estimate": classification({"paved": [], "gravel": []})}).model_dump(mode="json")
-LENS = {"thresholds": [1.0], "band_labels": ["少ない", "多い"]}
+
+
+def _surface(*classes: str) -> dict:
+    """区分`classes`の分け方「surface_estimate」。区分「paved」を路面の抵抗の軸の物差しの端にする。"""
+    return rolling_road_classes(road_classes({"surface_estimate": classification({name: [] for name in classes})}),
+                                "surface_estimate", "paved").model_dump(mode="json")
+
+
+SURFACE = _surface("paved", "gravel")
+SCALE = {"green": 0.0, "red": 1.0}
 DEFINITIONS = {
-    "effort": {axis_id: {"label": axis_id, "description": "", "icon_id": "icon", "lens": LENS} for axis_id in EFFORT_AXES},
-    "burden": {"vibration": {"label": "振動", "description": "", "icon_id": "icon", "lens": LENS,
+    "effort": {axis_id: {"label": axis_id, "description": "", "icon_id": "icon",
+                         "scale": rolling_scale("paved") if axis_id == ROLLING_AXIS else SCALE} for axis_id in EFFORT_AXES},
+    "burden": {"vibration": {"label": "振動", "description": "", "icon_id": "icon", "scale": {"green": "paved", "red": "paved"},
                              "burden": {"kind": "categorical", "material": "class:surface_estimate",
                                         "per_km": {"paved": 0.0, "gravel": 0.6}}}},
-    "total_lens": {"label": "総合", "description": "", "icon_id": "icon", "lens": LENS},
+    "total_lens": {"label": "総合", "description": "", "icon_id": "icon", "scale": SCALE},
 }
 
 
@@ -70,7 +80,7 @@ async def test_definitions_that_do_not_fit_the_road_classes_are_refused_with_the
 async def test_replacing_the_road_classes_rechecks_the_cost_axes(client):
     """道の区分を入れ替えて区分を足すと、費用の軸の重さが漏れる。区分の入れ替えのほうを断る。"""
     assert (await client.put(PATH, json=DEFINITIONS, headers=AUTH_HEADERS)).status_code == 200
-    wider = road_classes({"surface_estimate": classification({"paved": [], "gravel": [], "soil": []})}).model_dump(mode="json")
+    wider = _surface("paved", "gravel", "soil")
 
     response = await client.put(ROAD_CLASSES_PATH, json=wider, headers=AUTH_HEADERS)
 
@@ -82,10 +92,6 @@ def _vibration(per_km: dict[str, float]) -> dict:
     return {**DEFINITIONS, "burden": {"vibration": {
         **DEFINITIONS["burden"]["vibration"],
         "burden": {"kind": "categorical", "material": "class:surface_estimate", "per_km": per_km}}}}
-
-
-def _surface(*classes: str) -> dict:
-    return road_classes({"surface_estimate": classification({name: [] for name in classes})}).model_dump(mode="json")
 
 
 def _surplus_warnings(caplog) -> list[str]:

@@ -52,7 +52,7 @@
               1kmあたりの代償の秒
 ```
 
-どのレンズも1kmあたりの代償の秒で塗り、段の境目はその軸（総合はその総合のレンズ）の`lens`（`thresholds`と`band_labels`）。
+どのレンズも1kmあたりの代償の秒で塗り、段の境目はその軸（総合はその総合のレンズ）の`lens`（`thresholds`）。
 塗る宣言は`lib/mapDisplay/costLensPaint.ts: costLensPaint`だけが作り、ルート前の線・ルート後のモード・凡例が
 同じ宣言を`valueBands`へ渡す。
 
@@ -96,10 +96,8 @@
 
 ## valueScale.ts（ルート前後で共有する葉モジュール）
 
-- `MapPaintDeclaration`: 地図が値を塗る宣言（`{ground, boundaries, unit, bandLabels}`）。`costLensPaint`だけが作る。
-- `valueBands(paint)`: 塗る宣言から求める段の並び（低い段から、段ごとに鍵・下限・範囲の文字・色）。体感ラベルは件数が段の数と
-  合うときだけ範囲の前に添える（`mapColorLegend.ts: bandLabelsForBandCount`）。**件数が段階数と合わないラベルは添えずに捨てる**
-  ——ずらして添えると最上位の段階のラベルが実際より狭い範囲を指す嘘になる。
+- `MapPaintDeclaration`: 地図が値を塗る宣言（`{ground, boundaries, unit}`）。`costLensPaint`だけが作る。
+- `valueBands(paint)`: 塗る宣言から求める段の並び（低い段から、段ごとに鍵・下限・範囲の文字・色）。
   **ルート前の道の線（`scene/sceneInputs.ts`）・ルート後のルート線（`routeStyleModes.ts`）・凡例（`features/map/view/lens.ts`）が
   すべてこの1つの関数を通る**ため、同じレンズの同じ段はどこでも同じ鍵・色になる。
 - `bandCondition(bands, index, value)`: 値（MapLibreの式）が段に入るときに真になる式（`>= 下限`・`< 次の下限`）。
@@ -146,7 +144,7 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 ## routeStyleModes.ts（ルート確定後）
 
 - `buildRangeSteppedMode`: 塗る宣言の境界の**長さがそのまま段階数を決める**汎用関数。ラベルは`valueBands`が凡例の目盛りの
-  境界の数字から機械的に生成し、体感ラベルを持つ段ではその前に添える（ルート前の凡例と同じ規則）。モードは
+  境界の数字から機械的に生成する（ルート前の凡例と同じ規則）。モードは
   `features/map/costLens.ts: costRouteStyleModes`が、未選択（総合で塗る）・総合・軸ごとに組む。
 
 **ルート確定の前と後は同じ段で塗る**（どちらも同じレンズの`lens`の境界）。同じ理由で段の識別子も前後で共通

@@ -18,19 +18,24 @@ from app.infrastructure.cost_axis_repository import replace_cost_axes_row
 from app.infrastructure.road_class_repository import replace_road_class_rows
 from app.infrastructure.route_profile_models import RouteProfilesRow
 from app.services.definitions_loading import refresh_definitions
-from tests.cost_axes_fixture import cost_axes
+from tests.cost_axes_fixture import cost_axes, rolling_road_classes
 from tests.road_class_fixture import classification, fact_is, replaced_road_classes, road_classes
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
+
+#: 舗装の区分1つの分け方を、転がり抵抗の分け方にした区分（費用の軸の路面の抵抗の軸の物差しが指す）。
+SURFACE = rolling_road_classes(
+    road_classes({"surface": classification({"paved": [fact_is("highway", "residential")]})}), "surface", "paved")
 
 
 async def test_cost_axes_reading_a_road_class_are_loaded(road_graph_session):
     """プロセスの区分が空のままでも、DBの区分を指す費用の軸の定義が読み込まれる（読めないと、起動も、本番を測る道具も
     止まる）。"""
-    await replace_road_class_rows(road_graph_session, road_classes({"surface": classification({"paved": [fact_is("highway", "residential")]})}))
-    standard = cost_axes().model_dump(mode="json")
-    definitions = CostAxisDefinitions.model_validate({**standard, "burden": {"surface": {**standard["total_lens"], "burden": {
-        "kind": "categorical", "material": class_material_id("surface"), "per_km": {"paved": 1.0}}}}})
+    await replace_road_class_rows(road_graph_session, SURFACE)
+    standard = cost_axes(rolling_class="paved").model_dump(mode="json")
+    definitions = CostAxisDefinitions.model_validate({**standard, "burden": {"surface": {
+        **standard["total_lens"], "scale": {"green": "paved", "red": "paved"},
+        "burden": {"kind": "categorical", "material": class_material_id("surface"), "per_km": {"paved": 1.0}}}}})
     await replace_cost_axes_row(road_graph_session, definitions)
     await road_graph_session.commit()
 
@@ -63,7 +68,8 @@ async def test_definitions_naming_what_left_the_code_stop_the_start_naming_it(ro
 async def test_route_profiles_naming_what_is_not_there_stop_the_start_naming_it(road_graph_session):
     """管理APIを通らずに入った行（バックアップから戻した等）が今の軸に無い名を指していたら、外さずに名指して止まる
     （黙って外すと、運営が書いたひな形が知らないうちに変わる）。"""
-    await replace_cost_axes_row(road_graph_session, cost_axes())
+    await replace_road_class_rows(road_graph_session, SURFACE)
+    await replace_cost_axes_row(road_graph_session, cost_axes(rolling_class="paved"))
     await road_graph_session.execute(insert(RouteProfilesRow).values(only_one=True, profiles={"profiles": [{
         "name": "夜", "description": "", "published": True, "road_avoidance": {},
         "cost_preference": {"strength": 1.0, "multipliers": {"removed_axis": 2.0}, "disabled_axes": []}}]}))

@@ -63,9 +63,8 @@ SQLと式の木の材料では作れない体力（走行の模型）を、backe
   どのタイルも同じ予報から引くので、タイルごとに配らない）。
 - **段**（`domain/lens_equivalents.py: lens_bands`）: 軸の定義は、色の物差し（緑の端と一番濃い赤の端を軸の事実の値で。
   `domain/cost_axes.py: LensScale`）を持つ。端の値は較正で、本番の定義が持つ。`GET /api/cost-axes`は、緑から赤までを事実の値で較正値の数に刻んだ所に
-  境目を置いた段（境目は標準の人・標準の利用者の値・無風の1kmの道の秒、名前は数で言える事実の値の範囲だけで、区分の軸と総合には付けない。地図は色で大小を見せ、色の理由を文で言わない）を配る。事実の値の道を同じ費用の式へ
-  通して秒を求める——別の換算の式を持たない。物差しを書く前の定義は、定義の段のまま配る。段の名前の事実を求めた利用者の値（`domain/lens_equivalents.py: LENS_FACTS_PREFERENCE`）も、
-  全部の軸の倍率を書いた形で`lens_facts_preference`に配る（利用者の値がこれと違う軸のレンズは、同じ事実の道を別の段の色で塗る）。レンズの量の名前と単位
+  境目を置いた段（境目は標準の人・標準の利用者の値・無風の1kmの道の秒。段に名前を付けない——地図は色で大小を見せ、色の理由を文で言わない）を配る。事実の値の道を同じ費用の式へ
+  通して秒を求める——別の換算の式を持たない。物差しはどの軸の定義にも要る（路面の抵抗の軸と区分の軸は、端を区分の鍵で書く）。レンズの量の名前と単位
   （`domain/cost_axes.py: LENS_QUANTITY_LABEL`・`domain/cost_axes.py: LENS_UNIT`）は、生成物`route-generate-config.json`で画面へ配る。
 - **応答はプロセスの中で持つ**（`services/lens_service.py: new_response_cache`）: 応答のタイルのバイト列を、バイト数の上限つき
   （`services/lens_service.py: RESPONSE_CACHE_BYTES`。生成以外のために取り置くメモリ（`services/graph_service.py: RESERVED_BYTES`）の内側）で持ち、使われていないものから

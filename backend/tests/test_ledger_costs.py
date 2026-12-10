@@ -23,12 +23,12 @@ from tests.tuning_fixture import TUNED
 NO_FILLS = {"vibration": 0.0}
 
 RIDER = RiderProfile.standard(20.0, TUNED)
-LENS = {"thresholds": [1.0], "band_labels": ["a", "b"]}
+SCALE = {"green": 0.0, "red": 1.0}
 VIBRATION = "class:surface_estimate"
 
 
 def _axes(**burden) -> CostAxisDefinitions:
-    presentation = {"label": "x", "description": "", "icon_id": "i", "lens": LENS}
+    presentation = {"label": "x", "description": "", "icon_id": "i", "scale": SCALE}
     return CostAxisDefinitions.model_validate({
         "effort": {axis_id: presentation for axis_id in EFFORT_AXES},
         "burden": {axis_id: {**presentation, "burden": b} for axis_id, b in burden.items()},
