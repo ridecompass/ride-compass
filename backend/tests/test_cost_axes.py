@@ -12,23 +12,28 @@ from pydantic import ValidationError
 
 from app.domain.cost_axes import EFFORT_AXES, CostAxisDefinitions, check_cost_axes, surplus_class_weights
 from app.domain.material_catalog import GRADIENT_PERCENT
+from tests.cost_axes_fixture import ROLLING_AXIS, rolling_road_classes, rolling_scale
 from tests.road_class_fixture import classification, road_classes
 
-SURFACE = road_classes({"surface_estimate": classification({"paved": [], "gravel": [], "unknown_track": []})})
-LENS = {"thresholds": [1.0, 5.0], "band_labels": ["少ない", "中くらい", "多い"]}
+SURFACE = rolling_road_classes(
+    road_classes({"surface_estimate": classification({"paved": [], "gravel": [], "unknown_track": []})}),
+    "surface_estimate", "paved")
+SCALE = {"green": 0.0, "red": 1.0}
 
 
 def _axis(label: str, **burden) -> dict:
-    return {"label": label, "description": "", "icon_id": "icon", "lens": LENS, **({"burden": burden} if burden else {})}
+    return {"label": label, "description": "", "icon_id": "icon", "scale": SCALE, **({"burden": burden} if burden else {})}
 
 
 def _definitions(**burden_axes) -> dict:
-    return {"effort": {axis_id: _axis(axis_id) for axis_id in EFFORT_AXES}, "burden": burden_axes,
-            "total_lens": _axis("総合")}
+    effort = {axis_id: _axis(axis_id) for axis_id in EFFORT_AXES}
+    effort[ROLLING_AXIS] = {**effort[ROLLING_AXIS], "scale": rolling_scale("paved")}
+    return {"effort": effort, "burden": burden_axes, "total_lens": _axis("総合")}
 
 
-VIBRATION = _axis("振動", kind="categorical", material="class:surface_estimate",
-                  per_km={"paved": 0.0, "gravel": 0.6, "unknown_track": 0.5})
+VIBRATION = {**_axis("振動", kind="categorical", material="class:surface_estimate",
+                     per_km={"paved": 0.0, "gravel": 0.6, "unknown_track": 0.5}),
+             "scale": {"green": "paved", "red": "gravel"}}
 
 
 def test_a_definition_with_every_effort_axis_and_a_burden_axis_over_every_class_passes():
@@ -43,10 +48,9 @@ def test_a_definition_with_every_effort_axis_and_a_burden_axis_over_every_class_
         {"effort": {axis_id: _axis(axis_id) for axis_id in list(EFFORT_AXES)[1:]}, "burden": {}, "total_lens": _axis("総合")},
         _definitions(**{next(iter(EFFORT_AXES)): VIBRATION}),
         _definitions(vibration={**VIBRATION, "burden": {**VIBRATION["burden"], "per_km": {"paved": -0.1}}}),
-        _definitions(vibration={**VIBRATION, "lens": {"thresholds": [5.0, 1.0], "band_labels": ["a", "b", "c"]}}),
         _definitions(vibration=_axis("勾配", kind="linear", material=GRADIENT_PERCENT, points=[[5.0, 1.0], [1.0, 0.0]])),
     ],
-    ids=["体力の軸が欠ける", "道のストレスの軸が体力の軸のidを使う", "負の重さ", "レンズの境目が昇順でない", "折れ線の値が昇順でない"],
+    ids=["体力の軸が欠ける", "道のストレスの軸が体力の軸のidを使う", "負の重さ", "折れ線の値が昇順でない"],
 )
 def test_a_definition_the_form_does_not_allow_is_refused(definition):
     """体力の軸はコードの表と同じ一覧で、道のストレスの軸はそれと重ならない（同じ費目を2つの軸が持つと同じ損を2回数える）。

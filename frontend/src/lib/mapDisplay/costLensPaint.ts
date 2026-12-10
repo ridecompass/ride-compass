@@ -11,19 +11,12 @@ export const LENS_QUANTITY_LABEL = routeGenerateConfig.lens_quantity_label;
 
 /** 塗りを決めるレンズの見せ方（`GET /api/cost-axes`の総合のレンズと軸の行が持つ段）。 */
 export interface CostLensBands {
-  readonly lens: { readonly thresholds: readonly number[]; readonly band_labels: readonly string[] };
+  readonly lens: { readonly thresholds: readonly number[] };
 }
 
 /** レンズの段の塗り。 */
 export function costLensPaint(presentation: CostLensBands, ground: MapTheme): MapPaintDeclaration {
-  return {
-    ground,
-    boundaries: presentation.lens.thresholds,
-    unit: LENS_SECONDS_UNIT,
-    bandLabels: presentation.lens.band_labels,
-    // 段の名前は backend が付けたもの（物差しから刻んだ事実の値の範囲か区分の名前）をそのまま出し、秒の範囲を添えない。
-    labelsCarryRange: true,
-  };
+  return { ground, boundaries: presentation.lens.thresholds, unit: LENS_SECONDS_UNIT };
 }
 
 /** レンズの値と事実の数の書き方（整数はそのまま、ほかは小数1桁）。 */

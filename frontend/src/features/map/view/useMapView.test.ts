@@ -111,7 +111,7 @@ describe("useMapView", () => {
       costAxisCatalog(
         costAxisEntry("ascent", {
           label: "登坂",
-          lens: { thresholds: [4], band_labels: ["緩い", "きつい"] },
+          lens: { thresholds: [4] },
         }),
       ),
     );

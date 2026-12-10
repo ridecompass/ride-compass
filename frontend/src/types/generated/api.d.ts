@@ -846,8 +846,7 @@ export interface components {
             description: string;
             /** Icon Id */
             icon_id: string;
-            scale?: components["schemas"]["LensScale"] | null;
-            lens?: components["schemas"]["LensBands"] | null;
+            scale: components["schemas"]["LensScale"];
         };
         /** Binary */
         Binary: {
@@ -869,8 +868,7 @@ export interface components {
             description: string;
             /** Icon Id */
             icon_id: string;
-            scale?: components["schemas"]["LensScale"] | null;
-            lens?: components["schemas"]["LensBands"] | null;
+            scale: components["schemas"]["LensScale"];
             /** Burden */
             burden: components["schemas"]["CategoricalBurden"] | components["schemas"]["LinearBurden"];
         };
@@ -1000,7 +998,6 @@ export interface components {
             /** Axes */
             axes: components["schemas"]["CostAxisCatalogItem"][];
             total_lens: components["schemas"]["TotalLens"];
-            lens_facts_preference: components["schemas"]["CostPreference-Output"];
         };
         /** CostAxisDefinitions */
         CostAxisDefinitions: {
@@ -1297,8 +1294,6 @@ export interface components {
         LensBands: {
             /** Thresholds */
             thresholds: number[];
-            /** Band Labels */
-            band_labels: string[];
         };
         /** LensDirection */
         LensDirection: {

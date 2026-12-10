@@ -56,8 +56,8 @@ NO_FILLS = MaterialFills(numeric_means={})
 #: 道のストレスの軸の材料の欠けを埋める重さ（`VIBRATION_AXES`の軸。材料の無い道は無い）。
 NO_BURDEN_FILLS = {"vibration": 0.0}
 
-_LENS = {"thresholds": [1.0], "band_labels": ["a", "b"]}
-_PRESENTATION = {"label": "x", "description": "", "icon_id": "i", "lens": _LENS}
+_SCALE = {"green": 0.0, "red": 1.0}
+_PRESENTATION = {"label": "x", "description": "", "icon_id": "i", "scale": _SCALE}
 #: 路面の区分の砂利を1kmあたり重さ1と数える道のストレスの軸`vibration`。
 VIBRATION_AXES = CostAxisDefinitions.model_validate({
     "effort": {axis_id: _PRESENTATION for axis_id in EFFORT_AXES},

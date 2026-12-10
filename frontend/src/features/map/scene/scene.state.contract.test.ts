@@ -128,12 +128,12 @@ describe("状態を地図へ伝えた結果", () => {
     };
 
     it.each([
-      ["総合のレンズ", "total", ["軽い", "重い", "重い"]],
-      ["レンズを選んでいないとき", UNSELECTED_LENS_ID, ["軽い", "重い", "重い"]],
-      ["軸のレンズ", "vibration", ["軽い", "重い", "軽い"]],
+      ["総合のレンズ", "total", [0, 1, 1]],
+      ["レンズを選んでいないとき", UNSELECTED_LENS_ID, [0, 1, 1]],
+      ["軸のレンズ", "vibration", [0, 1, 0]],
     ] as const)("%s（%s）は、区間の1kmあたりの代償の秒をそのレンズの段で塗る", (_, lens, expected) => {
       // どの段も境目は1kmあたり10秒。区間は2kmずつで、1kmあたり 前: 登坂2・振動2（避ける道300）、中: 振動15、後: 登坂15。
-      const bands = { thresholds: [10], band_labels: ["軽い", "重い"] };
+      const bands = { thresholds: [10] };
       const catalog = costAxisCatalogFromResponse(
         costAxisCatalog(
           costAxisEntry("ascent", { lens: bands }),
@@ -165,13 +165,8 @@ describe("状態を地図へ伝えた結果", () => {
         }),
       );
 
-      const colorOf = Object.fromEntries(
-        valueBands(costLensPaint({ lens: bands }, "light")).map((band, index) => [
-          bands.band_labels[index],
-          band.color,
-        ]),
-      );
-      expect(detailColors(handle)).toEqual(expected.map((label) => colorOf[label]));
+      const colors = valueBands(costLensPaint({ lens: bands }, "light")).map((band) => band.color);
+      expect(detailColors(handle)).toEqual(expected.map((index) => colors[index]));
     });
 
     it.each([

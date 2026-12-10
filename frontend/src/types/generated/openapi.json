@@ -2637,24 +2637,7 @@
             "title": "Icon Id"
           },
           "scale": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LensScale"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "lens": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LensBands"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/LensScale"
           }
         },
         "additionalProperties": false,
@@ -2662,7 +2645,8 @@
         "required": [
           "label",
           "description",
-          "icon_id"
+          "icon_id",
+          "scale"
         ],
         "title": "AxisPresentation"
       },
@@ -2835,24 +2819,7 @@
             "title": "Icon Id"
           },
           "scale": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LensScale"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "lens": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LensBands"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/LensScale"
           },
           "burden": {
             "oneOf": [
@@ -2879,6 +2846,7 @@
           "label",
           "description",
           "icon_id",
+          "scale",
           "burden"
         ],
         "title": "BurdenAxis"
@@ -3371,17 +3339,13 @@
           },
           "total_lens": {
             "$ref": "#/components/schemas/TotalLens"
-          },
-          "lens_facts_preference": {
-            "$ref": "#/components/schemas/CostPreference-Output"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "axes",
-          "total_lens",
-          "lens_facts_preference"
+          "total_lens"
         ],
         "title": "CostAxisCatalogResponse"
       },
@@ -4347,21 +4311,12 @@
             },
             "type": "array",
             "title": "Thresholds"
-          },
-          "band_labels": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "minItems": 1,
-            "title": "Band Labels"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "thresholds",
-          "band_labels"
+          "thresholds"
         ],
         "title": "LensBands"
       },

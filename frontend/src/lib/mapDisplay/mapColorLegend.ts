@@ -34,16 +34,6 @@ export const NO_DATA_LEGEND_BAND: MapColorLegendBand = {
   isFallback: true,
 };
 
-/** 段の体感ラベルを、その段の数へ添えてよいか。地図の段に合わせてラベルを引き直すのはbackendで、件数が合わない
- * ラベルは**添えずに捨てる**（ずらして添えると、ラベルが実際より広い範囲を指す嘘になる）。 */
-export function bandLabelsForBandCount(
-  labels: readonly string[] | null | undefined,
-  bandCount: number,
-): readonly string[] | undefined {
-  if (!labels || labels.length !== bandCount) return undefined;
-  return labels;
-}
-
 /** 段の範囲の文字（例: 「-2%未満」「-2〜2%」「10%以上」）。**段の範囲を文字にするのはここだけ**。語は述語に合わせる
  * （境界の判定は`>= lower`・`< upper`なので、最上位は「超」ではなく「以上」）。境界が無ければ空文字。 */
 function rangeStepLabel(lower: number | null, upper: number | null, unit: string): string {
