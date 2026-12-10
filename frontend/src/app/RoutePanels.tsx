@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure";
 import { Button } from "@/components/ui/Button/Button";
@@ -147,6 +148,7 @@ const CLOSED_HIDDEN = "contents group-data-[level=closed]/sheet:hidden";
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
   const { panels, isMobile, route, settingsTab, onSettingsTabChange, settingsBody } = props;
+  const t = useTranslations();
   if (!isMobile || !panels.panelsShown) return null;
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   const previousBar = <PreviousCandidatesBar previous={route.previous} />;
@@ -166,22 +168,40 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
         }
       />
     );
-    // 条件の顔（基本のタブ）は戻る口を形の切り替えと同じ行に置くので、見出しを持たない。ほかのタブは「詳しい条件」から開く。
+    // 条件の顔（基本のタブ）は、候補へ戻る口を見出しに置く（無ければ見出しを持たない）。ほかのタブ（詳しい条件の顔）は「詳しい条件」から
+    // 開き、見出しの左の戻る口で条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。
+    const details = settingsTab !== "generate";
     const header =
-      route.previous === null && !backToOutcome && settingsTab === "generate" ? null : (
+      route.previous === null && !backToOutcome && !details ? null : (
         <>
           {previousBar}
-          {backToOutcome}
-          {settingsTab !== "generate" && (
-            <SplitRow start={<SettingsTabsList />} end={<RouteCountPicker routeCount={props.routeCount} />} />
+          {details ? (
+            <SplitRow
+              start={
+                <span className="flex items-center gap-2">
+                  <Button
+                    variant="text"
+                    size="sm"
+                    edge="start"
+                    usage={t("route.settingsTabs.backToGenerateUsage")}
+                    onClick={() => onSettingsTabChange("generate")}
+                  >
+                    {t("route.settingsTabs.backToGenerate")}
+                  </Button>
+                  <SettingsTabsList detailsOnly />
+                </span>
+              }
+              end={<RouteCountPicker routeCount={props.routeCount} />}
+            />
+          ) : (
+            backToOutcome
           )}
         </>
       );
     return (
       <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
         <BottomSheet {...sheetProps} title="ルート設定" header={header}>
-          {/* 閉じた段は見出しの行だけにする（基本のタブは、形の切り替えと地点の行を自分で隠し、「ルート生成」を残す）。 */}
-          <div className={settingsTab === "generate" ? "contents" : CLOSED_HIDDEN}>{settingsBody}</div>
+          {settingsBody}
         </BottomSheet>
       </Tabs>
     );
