@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
+import { List } from "@/components/ui/List/List";
 import { Button } from "@/components/ui/Button/Button";
 import { textVariants } from "@/components/ui/Text/Text";
 import { errorMessage } from "@/lib/apiError";
@@ -76,13 +77,13 @@ function RideList({ trackMap }: RideLogProps) {
   if (rides.data === undefined) return <Loading />;
   if (rides.data.length === 0) return <p className={cn(textVariants({ variant: "hint" }), "m-0")}>{t("empty")}</p>;
   return (
-    <ul aria-label={t("list")} className="m-0 flex list-none flex-col gap-2 p-0">
+    <List aria-label={t("list")}>
       {rides.data.map((ride) => (
         <li key={ride.id} className="flex flex-col gap-2">
           <Button
             usage={null}
             variant="menu"
-            className="justify-between px-3 py-2 rounded-sm border border-border"
+            className="justify-between"
             aria-expanded={openId === ride.id}
             onClick={() => setOpenId(openId === ride.id ? null : ride.id)}
           >
@@ -91,7 +92,7 @@ function RideList({ trackMap }: RideLogProps) {
           {openId === ride.id && <RideOpened rideId={ride.id} trackMap={trackMap} onDeleted={() => setOpenId(null)} />}
         </li>
       ))}
-    </ul>
+    </List>
   );
 }
 

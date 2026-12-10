@@ -9,6 +9,7 @@ import {
   type MapLayerId,
   type MapOverlayGroup,
 } from "@/features/map/layers/mapLayers";
+import { List } from "@/components/ui/List/List";
 import {
   ClearAllFiltersIcon,
   ClearAllLayersIcon,
@@ -133,12 +134,14 @@ export default function MapOverlayControls({
           />
         ) : (
           !collapsed && (
-            <ul className="m-0 flex list-none flex-col p-0" data-usage={t("listUsage")}>
-              {listed.map((member) => (
-                // 凡例はON/OFFに関わらず開ける（OFFの間に「ONにすると何が出るか」を先に確かめられる）。
-                <OverlayLayerRow key={member.id} layer={member} handlers={handlers} onToggle={onToggle} />
-              ))}
-            </ul>
+            <div data-usage={t("listUsage")}>
+              <List>
+                {listed.map((member) => (
+                  // 凡例はON/OFFに関わらず開ける（OFFの間に「ONにすると何が出るか」を先に確かめられる）。
+                  <OverlayLayerRow key={member.id} layer={member} handlers={handlers} onToggle={onToggle} />
+                ))}
+              </List>
+            </div>
           )
         )}
       </section>,

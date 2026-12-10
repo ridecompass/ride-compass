@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Fragment, useMemo } from "react";
 
+import { List } from "@/components/ui/List/List";
 import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { ShowOriginIcon } from "@/components/ui/icons/lucideIcons";
@@ -71,14 +72,14 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
         })}
       </dl>
       {difference.stretches !== null && difference.stretches.length > 0 && (
-        <ul className={cn(textVariants({ variant: "hint" }), "m-0 flex list-none flex-col gap-0.5 p-0")}>
+        <List textRows className={textVariants({ variant: "hint" })}>
           {difference.stretches.map((stretch) => (
             <li className="flex justify-between gap-2 whitespace-nowrap tabular-nums" key={stretch.startKm}>
               <span>{t("stretchRange", { start: stretch.startKm.toFixed(1), end: stretch.endKm.toFixed(1) })}</span>
               <span>{formatDelta(stretch.lengthDiffKm, 1)}km</span>
             </li>
           ))}
-        </ul>
+        </List>
       )}
     </section>
   );

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 
+import { List } from "@/components/ui/List/List";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { hiddenAfterToggleAll } from "@/features/map/view/legendFilters";
 import { cn } from "@/lib/cn";
@@ -56,29 +57,31 @@ export default function LegendCheckboxList({
           <span className="text-caption font-bold text-muted">{heading || t("heading")}</span>
         </label>
       )}
-      <div className="m-0 flex list-none flex-col gap-0.5 p-0">
+      <List textRows>
         {legend.map((entry) => (
-          <LegendRow key={entry.key} entry={entry} className={entry.isFallback ? rowFallbackClassName : undefined}>
-            <label className="text-body flex items-center gap-1.5 wrap-anywhere">
-              <Checkbox
-                checked={!hiddenKeys.includes(entry.key)}
-                onCheckedChange={() => onToggle(entry.key)}
-                aria-label={entry.label}
-              />
-              {renderSwatch ? (
-                renderSwatch(entry)
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className={cn(LEGEND_SWATCH_RING_CLASS, "inline-block h-1.5 w-2.5 flex-shrink-0 rounded-sm")}
-                  style={legendSwatchStyle(entry)}
+          <li key={entry.key} className={entry.isFallback ? rowFallbackClassName : undefined}>
+            <LegendRow entry={entry}>
+              <label className="text-body flex items-center gap-1.5 wrap-anywhere">
+                <Checkbox
+                  checked={!hiddenKeys.includes(entry.key)}
+                  onCheckedChange={() => onToggle(entry.key)}
+                  aria-label={entry.label}
                 />
-              )}
-              {entry.label}
-            </label>
-          </LegendRow>
+                {renderSwatch ? (
+                  renderSwatch(entry)
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className={cn(LEGEND_SWATCH_RING_CLASS, "inline-block h-1.5 w-2.5 flex-shrink-0 rounded-sm")}
+                    style={legendSwatchStyle(entry)}
+                  />
+                )}
+                {entry.label}
+              </label>
+            </LegendRow>
+          </li>
         ))}
-      </div>
+      </List>
     </>
   );
 }

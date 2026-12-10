@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { Dot } from "@/components/ui/Dot/Dot";
+import { List } from "@/components/ui/List/List";
 import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
 import { textVariants } from "@/components/ui/Text/Text";
 import {
@@ -103,13 +104,13 @@ export default function HardFilterPanel({
             </>
           }
         >
-          <ul>
+          <List textRows>
             {fixed.map((row) => (
               <li key={row.key} className="flex min-h-6 items-center">
                 <RowName label={row.label} description={row.description} />
               </li>
             ))}
-          </ul>
+          </List>
         </Disclosure>
       )}
       {sections.map(({ key, label, rows }) => {
@@ -119,7 +120,7 @@ export default function HardFilterPanel({
             key={key}
             className="py-0.5 border-t border-border"
             triggerClassName="text-body group flex items-center gap-2 py-1 font-bold"
-            bodyClassName="flex flex-col pb-1.5 pl-name"
+            bodyClassName="pb-1.5 pl-name"
             usage={t("route.hardFilter.sectionUsage")}
             summary={
               <>
@@ -133,16 +134,19 @@ export default function HardFilterPanel({
               </>
             }
           >
-            {rows.map((row) => (
-              <AvoidanceLevelRow
-                key={row.key}
-                label={row.label}
-                description={row.description}
-                levels={levels}
-                level={levelOf(row)}
-                onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
-              />
-            ))}
+            <List>
+              {rows.map((row) => (
+                <li key={row.key}>
+                  <AvoidanceLevelRow
+                    label={row.label}
+                    description={row.description}
+                    levels={levels}
+                    level={levelOf(row)}
+                    onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
+                  />
+                </li>
+              ))}
+            </List>
           </Disclosure>
         );
       })}

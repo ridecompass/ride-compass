@@ -11,7 +11,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 
 | レイヤー | ファイル |
 |---|---|
-| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。消す前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`と、見えている範囲いっぱいに開く窓`Dialog/Dialog.tsx: ScreenDialogContent`も持つ）・`Checkbox/Checkbox.tsx`・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、左端の目印に合わせたコマを選ぶ。目印より右だけを見せ、残りは滑らせて出す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ）・`SplitRow/SplitRow.tsx`（左に名前・戻る操作、右に操作の組を置く1行。右の組が入らなければ組ごと次の段の右へ下げる）・`ControlRow/ControlRow.tsx`（名前と操作を並べる一覧の1行。名前を左の列で折り返し、操作を右の列に揃える） |
+| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。消す前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`と、見えている範囲いっぱいに開く窓`Dialog/Dialog.tsx: ScreenDialogContent`も持つ）・`Checkbox/Checkbox.tsx`・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、左端の目印に合わせたコマを選ぶ。目印より右だけを見せ、残りは滑らせて出す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ）・`SplitRow/SplitRow.tsx`（左に名前・戻る操作、右に操作の組を置く1行。右の組が入らなければ組ごと次の段の右へ下げる）・`ControlRow/ControlRow.tsx`（名前と操作を並べる一覧の1行。名前を左の列で折り返し、操作を右の列に揃える）・`List/List.tsx`（同じ種類の行を縦に並べる一覧。行と行の間にだけ線を引く。行が文字だけなら`List/List.tsx: textRows`で線の上下を空ける） |
 | lib | `cn.ts`（`cn.ts: clsx`で条件付きclassNameをまとめ、`tailwind-merge`で同じプロパティを指すクラスの後勝ちを解決する）・`paletteCssVariables.ts`（backendが配る色のうちCSSから参照するものを、CSS変数として流す） |
 | 画面の文の辞書 | `frontend/messages/ja.json`（画面の文を名前空間ごとの ID で持つ。部品は`next-intl`の`useTranslations`、非同期の Server の部品は`getTranslations`で引く。backend が配る文は写さない）・`i18n/config.ts`（辞書と言語の設定。部品の外で引く口`i18n/config.ts: translate`）・`i18n/request.ts`（Server の部品へ辞書を渡す`next-intl`の口）・`i18n/appConfig.d.ts`（辞書の形を`next-intl`の型へ渡し、誤った ID・足りない差し込みの値を型で止める）。差し込みの値の型の宣言`messages/ja.d.json.ts`は`next dev`・`next build`・`next typegen`が書き出す生成物で、リポジトリに持たない |
 | app | `globals.css`（デザイントークン・`@theme`登録・リセット・レスポンシブレイアウト・MapLibreのDOM上書き。下記8節） |
@@ -147,8 +147,10 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
   越える中身は段を踏んで見せる（下の「出すのは要るものだけ」）。
 - **左端は2本にそろえる**: 板の端（画面の端から16px）と、印の列の右の名前の列（印22px＋間8px）。文字はこのどちらかから始め、
   行ごとに左端を変えない。文字のボタンは内の余白を外へ出し（`Button/Button.tsx: EDGE_START`）、文字を左端にそろえる。選んだ行の塗りは左端を動かさずに外へはみ出す。
-- **まとまりは余白で見せ、線と箱は余白で足りないときだけ使う**: 行の間に線を引かず、行を箱で囲まない。まとまりの中は4・8px、
-  まとまりの間は16px（「5-1」の余白の2段）。板の見出しと本文の境の線のように、性質の違う領域の境にだけ線を引く。
+- **まとまりは余白で見せ、箱は使わない。一覧の行の間にだけ線を引く**: 行を箱で囲まない。まとまりの中は4・8px、
+  まとまりの間は16px（「5-1」の余白の2段）。線を引くのは、板の見出しと本文の境のような性質の違う領域の境と、一覧（同じ種類の行の縦の並び）の
+  行と行の間だけ。一覧の線は`components/ui/List/List.tsx`が持ち、最初の行の上・最後の行の下には引かない。文の箇条書き・横の並び・
+  値の表（`dl`）は一覧に数えない。
 - **差は太さと色で付け、大きさは一段ずつ**: 見出しは本文より一段大きく太くし、名前は本文、補足は小さい文字かうすい色で付ける。
   見出しをそれより大きくして差を付けない。文字のうすい色は読める濃さ（「5-1」のコントラスト）を下回らない。板と小窓の中は、次の
   文字の主従の型の15・14・13・12pxだけを使い、17・16pxを使わない（入力欄の16pxは除く）。役ごとの組は`components/ui/Text/Text.tsx: textVariants`が持つ。
@@ -181,7 +183,8 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 |---|---|
 | 板の密度・覆う高さ | Apple [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)（止まる高さは中と大。中の段で段を踏んで見せる）／NN/g [Bottom Sheets](https://www.nngroup.com/articles/bottom-sheet/)（地図の地点の詳しさを、地図を操作し続けられる板で出す。長い中身や込み入った中身には使わない）。3分の1の目安は本アプリの値 |
 | 左端を2本にそろえる | Material [Metrics & keylines](https://m1.material.io/layout/metrics-keylines.html)（スマホの端は16dp。アイコンに続く中身は1本の左端にそろえる。部品は8dpの格子、文字は4dpの格子） |
-| 余白でまとめ、線と箱を控える | NN/g [Proximity](https://www.nngroup.com/articles/gestalt-proximity/)（近いものは同じまとまりに見え、近さは色や形の似かたより強く効く）・[Visual Hierarchy](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/)（線や背景の入れ物は、余白で足りないときだけ控えめに使う） |
+| 余白でまとめ、箱を控える | NN/g [Proximity](https://www.nngroup.com/articles/gestalt-proximity/)（近いものは同じまとまりに見え、近さは色や形の似かたより強く効く）・[Visual Hierarchy](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/)（線や背景の入れ物は、余白で足りないときだけ控えめに使う） |
+| 一覧の行の間に線を引く | 本アプリの決め。名前の下に段を置く2段の行（道路タブ等）は、詰めて並べると余白だけでは行の境目が見えない。一覧ごとに引く・引かないを変えず、どの一覧も同じ形にする |
 | 太さと色で差を付け、大きさは一段ずつ | Apple [Typography](https://developer.apple.com/design/human-interface-guidelines/typography)（重要な情報は太さ・大きさ・色で強調し、書体の数を少なく保つ）／NN/g [5 Principles of Visual Design](https://www.nngroup.com/articles/principles-visual-design/)（大きさはふつう3種類まで。文字を淡くして弱めるのは読みやすさを損ねる）／Material 3 [Typography](https://m3.material.io/styles/typography/type-scale-tokens)（本文の段 bodyMedium は14。[実装の値](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TypeScaleTokens.kt)） |
 | 色は意味のある所だけ | Apple [Color](https://developer.apple.com/design/human-interface-guidelines/color)（同じ色に別の意味を持たせない。色は強調が要る所だけに使う） |
 | 要るものだけを先に出す・段は2つまで | NN/g [Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/)（はじめは大事な少数だけを出し、残りは求められたときに出す。段は2つまで）／Apple [Layout](https://developer.apple.com/design/human-interface-guidelines/layout)（大事なものから並べ、開く・入れ子で最初に見せる量を減らす） |
@@ -194,7 +197,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 
 - **見た目の高さは、重要度と主従の4段で分ける**: 主役の操作（ルート生成・走行開始。塗り）40px／主な選択（候補・タブ・選ぶ行）と
   行（地点の行・一覧の行）36px／脇の操作と移る口（条件を変える・＋経由地・⋮・ⓘ・周回か目的地かの切り替え・距離）28px。全部を同じ高さに
-  そろえると、どれが主役かが見えず、板が積み上がって間延びする。行ごとの箱で囲まず、余白で区切る。
+  そろえると、どれが主役かが見えず、板が積み上がって間延びする。行ごとの箱で囲まない（行の境は一覧の線。「5-0」）。
 - **押せる範囲は24px四方以上**（WCAG 2.2 の達成基準 2.5.8、AA）: 見た目の段の下限が押せる範囲の下限を満たす。主役だけは、
   見た目を変えずに見えない縁で押せる範囲を広げる。例外は文中のリンクと、地図の上の印（ルートの点・スポット等）だけ。
   画面の全状態の走査（`frontend/e2e/scans.ts: scanLayout`）は、24px四方に満たない押す所を落とす。大きさ・置き方・主従は
@@ -264,7 +267,7 @@ Material Design 3 のページは画面を描くのにスクリプトが要り�
 - **置き場に入らない操作は「その他（⋮）」の奥へ**（`components/MoreMenu/MoreMenu.tsx`。項目は`components/MoreMenu/MoreMenu.tsx: MoreMenuItem`で、
   押すとメニューを閉じてから動く。頭の「メニュー」も同じ部品）。主役の操作は奥へ入れずに見せる。
 - **置き場は効く範囲で決める**: 候補すべてに効く操作は見出しの行、選んだ候補1本の主役の操作はそのカードの中。
-- **並べる行は、枠の箱でも区切り線でもなく余白で分ける**（「5-0」）。行の高さは36px（「5-1」の見た目の段）。押すと別の画面・顔へ
+- **並べる行は、枠の箱で囲まず、一覧の線（`components/ui/List/List.tsx`）で分ける**（「5-0」）。行の高さは36px（「5-1」の見た目の段）。押すと別の画面・顔へ
   移る操作は右に先へ進む印を出す。
 - **画面は共通の部品で組み、同じ形をその場で組まない**: 見出しの行（`components/ui/SplitRow/SplitRow.tsx`。
   左に名前・戻る・変える操作、右に件数や操作の組）・1つを選ぶカードの並び（`components/ui/ChoiceCards/ChoiceCards.tsx`。一覧の項目ごとに選ぶボタン［`aria-pressed`］を置き、群の区切りの線とカードの下の帯を持つ。選んだものへの操作は並びの外に置く）。画面ごとに組むと形がばらつく。

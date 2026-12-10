@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { PopupHeader } from "@/components/MapPopup/MapPopupParts";
+import { List } from "@/components/ui/List/List";
 import { Button } from "@/components/ui/Button/Button";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { GradientAxisIcon } from "@/components/ui/icons/layerIcons";
@@ -117,7 +118,7 @@ export default function SegmentDetail({
           ))}
           {bands.length > 0 && (
             // 負荷の内訳の行と同じ形の行で並べる。札にして横へ並べると、小窓の幅が札の行で決まって広がる。
-            <ul className="text-body m-0 flex list-none flex-col gap-0.5 p-0">
+            <List textRows className="text-body">
               {bands.map(({ layer, row, share }) => (
                 <li key={`${layer.id}-${row.key}`} className="flex items-baseline gap-1.5">
                   <Dot tone="none" style={{ backgroundColor: row.color }} />
@@ -128,7 +129,7 @@ export default function SegmentDetail({
                   <span className="ml-auto pl-2">{Math.round(share * 100)}%</span>
                 </li>
               ))}
-            </ul>
+            </List>
           )}
         </div>
       )}
