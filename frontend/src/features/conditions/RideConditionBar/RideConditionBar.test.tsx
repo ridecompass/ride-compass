@@ -148,7 +148,7 @@ describe("RideConditionBar 出発時刻", () => {
   it("目盛りの端では1コマ送りを押せず、「現在に戻す」は文字の無いアイコンで、今のコマを見ていない間だけ押せる", async () => {
     renderBar();
     await openRuler();
-    expect(screen.getByText("9/24 09:05", { selector: "div" })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: DEPARTURE })).toHaveAttribute("aria-valuetext", "9/24 09:05");
     expect(screen.getByRole("button", { name: timeSlider("previousLabel") })).toBeDisabled();
     const backToNow = screen.getByRole("button", { name: timeSlider("nowLabel") });
     expect(backToNow).toBeDisabled();
@@ -174,13 +174,18 @@ describe("RideConditionBar 巡航速度", () => {
     expect(props.onSpeedKmhChange).toHaveBeenCalledWith(21);
   });
 
-  it("数値欄の範囲の外の値は、範囲へ収めて渡す", async () => {
+  it("針の上の札を押すと数値欄に替わり、範囲の外の値は範囲へ収めて渡し、Enter で札へ戻る", async () => {
     const props = renderBar();
     await userEvent.click(conditionButton(SPEED));
-    const input = await screen.findByRole("spinbutton");
+    const badge = { name: translate("conditions.speed.typeLabel", { value: "20km/h" }) };
+    await userEvent.click(await screen.findByRole("button", badge));
+    const input = screen.getByRole("spinbutton");
+    expect(input).toHaveFocus();
     await userEvent.clear(input);
     await userEvent.type(input, `${MAX + 10}{Enter}`);
     expect(props.onSpeedKmhChange).toHaveBeenCalledWith(MAX);
+    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", badge)).toBeInTheDocument();
   });
 });
 
