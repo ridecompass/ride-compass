@@ -52,7 +52,7 @@ const FACING_CONE_ATTRIBUTE = "data-facing-cone";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** 現在地の印の要素: 青い点と白い縁、上（北）へ開いた扇形。色はテーマの強調色に従う。 */
-function createLocationMark(): HTMLElement {
+export function createLocationMark(): HTMLElement {
   const element = document.createElement("div");
   element.setAttribute("role", "img");
   element.setAttribute("aria-label", translate("common.here"));

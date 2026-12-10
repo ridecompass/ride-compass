@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { Button } from "@/components/ui/Button/Button";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { DeleteSavedIcon } from "@/components/ui/icons/lucideIcons";
@@ -7,14 +9,23 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import type { PlaceCandidate } from "@/types/route";
 
-/** 地点の名前と、あれば次の行に辺り（同じ名前のチェーンの店を見分ける。名前より控えめにする）。長い名前は折り返す。 */
-function PlaceName({ place, className }: { place: PlaceCandidate; className?: string }) {
+/** 候補の番号の印（地図のピンと、地図の下の一覧の行が同じ形で、どの行がどのピンかを番号と色で結ぶ）。 */
+export const CANDIDATE_NUMBER_CLASS = cn(
+  "inline-flex flex-none items-center justify-center rounded-full",
+  "bg-accent font-bold text-white tabular-nums leading-none",
+);
+
+/** 地点の名前と、あれば次の行に辺りと現在地からの距離と方角（同じ名前のチェーンの店を見分ける。名前より控えめにする）。長い名前は折り返す。 */
+function PlaceName({ place, fromHere }: { place: PlaceCandidate; fromHere: string | null }) {
+  const t = useTranslations("route.search");
+  const note =
+    place.area !== null && fromHere !== null
+      ? t("areaFromHere", { area: place.area, fromHere })
+      : (place.area ?? fromHere);
   return (
-    <span className={cn("flex min-w-0 flex-auto flex-col", className)}>
+    <span className="flex min-w-0 flex-auto flex-col">
       <span className="break-words">{place.name}</span>
-      {place.area !== null && (
-        <span className={cn("font-normal", textVariants({ variant: "note" }))}>{place.area}</span>
-      )}
+      {note !== null && <span className={cn("font-normal", textVariants({ variant: "note" }))}>{note}</span>}
     </span>
   );
 }
@@ -22,6 +33,10 @@ function PlaceName({ place, className }: { place: PlaceCandidate; className?: st
 interface PlaceRowProps {
   place: PlaceCandidate;
   icon: MapIconComponent;
+  /** 渡すと、絵の代わりに地図のピンと同じ番号の印を出す。 */
+  number?: number;
+  /** 現在地からの直線の距離と方角（「北東 3.2km」）。渡すと辺りに添える。 */
+  fromHere?: string | null;
   /** 行の使い方の説明。 */
   usage: string;
   onChoose: (place: PlaceCandidate) => void;
@@ -38,7 +53,7 @@ interface PlaceRowProps {
 }
 
 /** 地点を探す小窓の一覧の1行（保存した地点・検索の履歴・住所と施設の候補）。行を押すと選び、右の操作でその地点を変える。 */
-export function PlaceRow({ place, icon: Icon, usage, onChoose, action }: PlaceRowProps) {
+export function PlaceRow({ place, icon: Icon, number, fromHere = null, usage, onChoose, action }: PlaceRowProps) {
   return (
     <li className="flex items-center gap-0.5">
       <Button
@@ -47,8 +62,12 @@ export function PlaceRow({ place, icon: Icon, usage, onChoose, action }: PlaceRo
         onClick={() => onChoose(place)}
         usage={usage}
       >
-        <Icon />
-        <PlaceName place={place} />
+        {number === undefined ? (
+          <Icon />
+        ) : (
+          <span className={cn(CANDIDATE_NUMBER_CLASS, "size-5 text-caption")}>{number}</span>
+        )}
+        <PlaceName place={place} fromHere={fromHere} />
       </Button>
       <Button
         variant="ghost"

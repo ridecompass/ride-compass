@@ -19,9 +19,13 @@ export const NEAR_SENSOJI: Coordinates = { latitude: 35.713, longitude: 139.7967
 /** 目的地の呼び名（行の名前の頭・小窓の名前に入る）。 */
 export const DESTINATION = pinMarkName("destination");
 
-/** 目的地の行を押して、目的地を探す小窓を開く。置いた地点は`onPlace`へ上がる。 */
-export async function renderSearch({ mapCenter = TOKYO_STATION, isMobile = false } = {}) {
-  const form = renderForm({ isMobile }, "generate", mapCenter);
+/** 目的地の行を押して、目的地を探す小窓を開く。置いた地点は`onPlace`へ上がる。`here`を渡さなければ、現在地は`testing/routeForm.tsx: ORIGIN`。 */
+export async function renderSearch({
+  mapCenter = TOKYO_STATION,
+  isMobile = false,
+  here,
+}: { mapCenter?: Coordinates; isMobile?: boolean; here?: Coordinates | null } = {}) {
+  const form = renderForm(here === undefined ? { isMobile } : { isMobile, here }, "generate", mapCenter);
   await openPointSearch(DESTINATION);
   return form;
 }
