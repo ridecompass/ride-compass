@@ -253,8 +253,8 @@ export default function PointList({
           </Button>
         </div>
       )}
-      {/* 選んだ行の塗りは板の端の線にそろえ、行の文字は塗りの内の余白の分だけ下げる。 */}
-      <ol ref={listRef} aria-label={t("route.pointList.order")} className="relative flex flex-col">
+      {/* 行の塗りの内の余白と枠の分だけ一覧を板の端の外へ出し、印を板の端に、名前を名前の列にそろえる（塗りが外へはみ出す）。 */}
+      <ol ref={listRef} aria-label={t("route.pointList.order")} className="relative -mx-2.25 flex flex-col">
         {/* 地点の印をつなぐ点線（印の真ん中の縦の線）。スマホは引かない。 */}
         {!isMobile && (
           <span
@@ -339,10 +339,10 @@ export default function PointList({
           return rows;
         })}
         {loop && (
-          <li className="relative flex min-h-9 items-center gap-2 px-2">
+          <li className="relative flex min-h-9 items-center gap-2 border border-transparent px-2">
             <span
               className={cn(
-                "relative inline-flex size-5.5 flex-none items-center justify-center",
+                "relative inline-flex size-mark flex-none items-center justify-center",
                 "rounded-full",
                 "bg-surface",
                 "text-muted",

@@ -77,13 +77,13 @@ export const buttonVariants = cva(
         default: "",
         pill: "rounded-full",
       },
-      /** 置き場の左端に置く枠の無いボタン（`ghost`・`text`）で、内の余白の分だけ左へ出し、文字の左端を置き場の端にそろえる。 */
+      /** 置き場の左端に置く枠の無いボタン（`ghost`・`text`）で、内の余白と透明な枠の分だけ左へ出し、文字の左端を置き場の端にそろえる。 */
       edge: {
         none: "",
         start: "",
       },
     },
-    compoundVariants: [{ edge: "start", size: "sm", className: "-ml-1.5" }],
+    compoundVariants: [{ edge: "start", size: "sm", className: "-ml-1.75" }],
     defaultVariants: {
       variant: "secondary",
       size: "md",

@@ -57,6 +57,9 @@ interface RouteSettingsPanelProps {
   onCostPreferenceChange: (next: CostPreference) => void;
 }
 
+// 行の頭の絵を印の列に置き、名前を名前の列から始める（並びの間は印の列の後だけ広げる）。
+const markColumn = "mr-1 inline-flex w-mark flex-none justify-center";
+
 /** 「ルート設定」の「負荷」タブ。一番上の「総合」で負荷の全部を数える割合を選び、その下で費用の軸ごとに、割合の段か無効（数えない）を選ぶ。 */
 export default function RouteSettingsPanel({ costPreference, onCostPreferenceChange }: RouteSettingsPanelProps) {
   const t = useTranslations();
@@ -91,12 +94,10 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
       {/* 割合の選び手が収まらない幅では、見出しの文字を縮めずに、選び手を次の段の右へ下げる。 */}
       <div className={cn("flex flex-wrap items-center gap-2 pb-1.5", "border-b border-border")}>
         <span className="flex flex-1 items-center gap-1">
-          {/* 地図のレンズの総合と同じ絵（一覧が届くまでは出さない）。 */}
-          {catalog.lenses !== null && (
-            <span aria-hidden="true" className="inline-flex">
-              {renderIcon(catalog.lenses.totalLens.iconId)}
-            </span>
-          )}
+          {/* 地図のレンズの総合と同じ絵（一覧が届くまでは列だけを空けて、名前の左端を動かさない）。 */}
+          <span aria-hidden="true" className={markColumn}>
+            {catalog.lenses !== null && renderIcon(catalog.lenses.totalLens.iconId)}
+          </span>
           <span className="font-semibold">{t("route.settings.total")}</span>
           <InfoPopover triggerAriaLabel={t("common.infoOf", { name: t("route.settings.total") })}>
             <GuideText
@@ -134,7 +135,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
             <li key={axis.axisId} className="flex items-center gap-2">
               {/* 無効の軸は、絵と名前を薄くして数えていないことを見せる（選ぶつまみは薄めない）。 */}
               <span className={cn("flex min-w-0 flex-1 items-center gap-1", setting === AXIS_OFF && "opacity-50")}>
-                <span aria-hidden="true" className="inline-flex">
+                <span aria-hidden="true" className={markColumn}>
                   {renderIcon(axis.iconId)}
                 </span>
                 <span className="truncate">{axis.label}</span>

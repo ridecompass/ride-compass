@@ -15,6 +15,10 @@
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
+  /* 行の印の列の幅（`w-mark`）と、板の端から名前の列までの幅（印＋間。`pl-name`）。板の中の文字は、板の端か名前の列から始める
+   * （docs/modules/frontend/frontend-design-system.md「5-0. 全体の姿」の「左端は2本にそろえる」）。 */
+  --spacing-mark: 22px;
+  --spacing-name: calc(var(--spacing-mark) + 8px);
   --shadow-float: 0 1px 4px rgba(0, 0, 0, 0.3);
   /* 地図の下の板の上の縁の影（板を地図から浮かせる）。 */
   --shadow-sheet: 0 -2px 16px rgba(0, 0, 0, 0.3);
