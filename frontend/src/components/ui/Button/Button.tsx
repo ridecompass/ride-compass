@@ -70,7 +70,7 @@ export const buttonVariants = cva(
         close: "size-8 rounded-sm text-foreground",
         /** 帯の脇の操作で、アイコンの下に短い名前を書く（区間の入れ替えの上の帯の「1つ前に戻す」等）。高さはアイコンと名前の2段で決まる。
          * 帯が狭いときは縮み、名前を中で折り返す（折る所は名前の側が決める）。 */
-        stacked: "text-caption shrink flex-col gap-0.5 rounded-sm px-1.5 py-0.5 text-center",
+        stacked: "text-caption shrink flex-col gap-0.5 rounded-sm px-1 py-0.5 text-center",
         /** 地図右上の列の1段。 */
         mapCtrl: "h-(--map-ctrl-button-size) w-(--map-ctrl-column-width) flex-col gap-0.5",
         /** 大きさを中身と呼び出し側に任せる（infoの(i)等）。余白は既定の0のまま。 */

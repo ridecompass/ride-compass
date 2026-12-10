@@ -95,7 +95,7 @@ export function SpliceScreenBar({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-1">
-        <div className="flex flex-1">
+        <div className="flex flex-auto">
           {/* 戻る印（‹）は戻る道にだけ使う。やめると入れ替えを捨てるので、印を付けない。 */}
           <Button variant="text" size="sm" className={EDGE_START} usage={t("cancelUsage")} onClick={onCancel}>
             {t("cancel")}
@@ -111,7 +111,7 @@ export function SpliceScreenBar({
           </InfoPopover>
         </div>
         {/* 入れ替える前も押せないまま置き、入れ替えるたびに帯の並びが動かないようにする。 */}
-        <div className="flex flex-1 justify-end">
+        <div className="flex flex-auto justify-end">
           <Button variant="ghost" size="stacked" onClick={onUndo} disabled={appliedCount === 0} usage={t("undoUsage")}>
             <UndoIcon />
             <StackedLabel text={t("undo")} />
