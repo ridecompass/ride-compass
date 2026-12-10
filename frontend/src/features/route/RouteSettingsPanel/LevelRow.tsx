@@ -40,7 +40,8 @@ export default function LevelRow<K extends string>({
 }: LevelRowProps<K>) {
   const selected = levels.find(({ key }) => key === value);
   return (
-    <div className={cn("flex flex-col py-1", className)}>
+    // 上下の余白を分けて書く。`py-1`のままでは、呼び手が渡す`pb-*`と`cn`で入れ替わらずに両方が残る。
+    <div className={cn("flex flex-col pt-1 pb-1", className)}>
       <div className="flex min-h-6 min-w-0 items-center gap-1">{name}</div>
       <div className="flex items-center gap-2">
         {/* 塗らない段（標準・数えない）は目立たない色。色の付く段は、段の色に本文の色を混ぜて同じ色合いのまま地の上で読める濃さに
