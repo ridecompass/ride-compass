@@ -68,11 +68,11 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
   const standard = catalog.axes.every((axis) => axisSettingOf(costPreference, axis.axisId) === STANDARD_COST_FACTOR);
 
   return (
-    <div className={cn("text-body", "flex flex-col gap-3")}>
+    <div className="text-body flex flex-col gap-3">
       {/* 倍率を触っている人へ、何が起きるかと再試行を見せる。 */}
       {catalogFailure !== null && (
         <p
-          className={cn(calloutVariants({ tone: "warning" }), "text-caption", "flex flex-wrap items-center gap-2")}
+          className={cn(calloutVariants({ tone: "warning" }), "text-caption flex flex-wrap items-center gap-2")}
           role="status"
         >
           <span>{t("route.settings.fetchFailed", { label: catalogFailure.label, effect: catalogFailure.effect })}</span>
@@ -92,7 +92,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
         </p>
       )}
       <LevelRow
-        className={cn("pb-1.5", "border-b border-border")}
+        className="pb-1.5 border-b border-border"
         aria-label={t("route.settings.totalScale")}
         usage={t("route.settings.totalScaleUsage")}
         levels={STRENGTH_SCALE}

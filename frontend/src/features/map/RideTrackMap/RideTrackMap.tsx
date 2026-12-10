@@ -10,7 +10,6 @@ import { applyScene } from "@/features/map/scene/applyToMap";
 import { buildRideTrackScene } from "@/features/map/scene/buildScene";
 import type { RideTrackLines } from "@/features/map/scene/groups/rideTrack";
 import { computePathBounds } from "@/lib/routeFit";
-import { cn } from "@/lib/cn";
 
 /** 線の外に空ける幅（px）。線の端が地図の縁に付かないようにする。 */
 const FIT_PADDING_PX = 24;
@@ -40,7 +39,7 @@ export default function RideTrackMap({ lines }: { lines: RideTrackLines }) {
   }, [lines]);
 
   return (
-    <div className={cn("relative h-72 w-full overflow-hidden", "rounded-sm border border-border")}>
+    <div className="relative h-72 w-full overflow-hidden rounded-sm border border-border">
       <div ref={containerRef} className="size-full" aria-label={t("rideTrack")} role="region" />
       {loading && <MapLoadingBadge />}
     </div>

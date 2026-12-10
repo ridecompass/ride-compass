@@ -135,7 +135,7 @@ export default function Ruler({
               aria-hidden="true"
             />
             {/* 文字の無いコマも高さを確保する（縦の位置が揃うように）。上の余白・大きい目盛り・間・文字の高さの和（38px）が、外枠の高さに収まる。 */}
-            <span className={cn("text-caption", "mt-1 block h-3 max-w-9 truncate leading-3 text-muted tabular-nums")}>
+            <span className="text-caption mt-1 block h-3 max-w-9 truncate leading-3 text-muted tabular-nums">
               {f.tickLabel ?? ""}
             </span>
           </div>

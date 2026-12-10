@@ -27,7 +27,6 @@ import { buildOverviewScene } from "@/features/map/scene/buildScene";
 import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
 import { useStoredState } from "@/hooks/useStoredState";
 
-import { cn } from "@/lib/cn";
 import { CloseMark } from "@/components/ui/icons/marks";
 
 const COLLAPSED_STORAGE_KEY = "ridecompass:map-overview-collapsed";
@@ -151,14 +150,7 @@ function OverviewMap({
   return (
     <section aria-label={t("name")} className="relative" style={{ width: OVERVIEW_SIZE_PX, height: OVERVIEW_SIZE_PX }}>
       {/* 地図は丸く切り抜き、丸の外の隅は本体の地図への触れを通す（`overview.ts: OVERVIEW_SIZE_PX`）。 */}
-      <div
-        className={cn(
-          "pointer-events-auto relative size-full overflow-hidden",
-          "rounded-sm border border-border-strong",
-          "rounded-full",
-          "shadow-float",
-        )}
-      >
+      <div className="pointer-events-auto relative size-full overflow-hidden border border-border-strong rounded-full shadow-float">
         {/* 地図は倍の大きさで描いて縮める（`overview.ts: OVERVIEW_RENDER_SCALE`）。 */}
         <div
           ref={containerRef}
@@ -174,10 +166,7 @@ function OverviewMap({
           <div
             aria-hidden="true"
             data-testid="map-overview-frame"
-            className={cn(
-              "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
-              "border-2 border-accent-strong ring-1 ring-white",
-            )}
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border-2 border-accent-strong ring-1 ring-white"
             style={{ width: frame.width, height: frame.height }}
           />
         )}

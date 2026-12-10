@@ -17,7 +17,6 @@ import { getQueryClient } from "@/lib/queryClient";
 import { placeLinkQuery } from "@/services/placeLinkApi";
 
 import { facilityPosition, type Facility } from "./facilityRows";
-import { BackMark } from "@/components/ui/icons/marks";
 
 const hintClass = cn(textVariants({ variant: "hint" }), "m-0");
 
@@ -34,10 +33,7 @@ export function PopupHeader({ label, children }: { label: string; children: Reac
       role="group"
       aria-label={label}
       {...{ [POPUP_HANDLE_ATTRIBUTE]: "" }}
-      className={cn(
-        "text-body",
-        "flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 pr-8 tabular-nums select-none",
-      )}
+      className="text-body flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 pr-8 tabular-nums select-none"
     >
       {children}
     </div>
@@ -49,7 +45,6 @@ export function BackToSegmentButton({ onBack }: { onBack: () => void }) {
   const t = useTranslations("common.mapPopup");
   return (
     <BackButton className="flex-none" onClick={onBack} usage={t("backToSegmentUsage")}>
-      <BackMark />
       {t("backToSegment")}
     </BackButton>
   );

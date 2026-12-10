@@ -4,12 +4,11 @@ import { useTranslations } from "next-intl";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import type { ComponentProps } from "react";
 
-import { Button } from "@/components/ui/Button/Button";
+import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { textVariants } from "@/components/ui/Text/Text";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { cn } from "@/lib/cn";
-import { CloseMark } from "@/components/ui/icons/marks";
 
 // ドラッグしない単純なモーダル。titleを必須にして、アクセシブルな名前を型で強いる。
 
@@ -26,7 +25,7 @@ export function DialogContent({ title, children }: DialogContentProps) {
   const t = useTranslations("common");
   return (
     <RadixDialog.Portal>
-      <RadixDialog.Overlay className={cn("fixed inset-0 z-(--z-floating-panel)", "bg-black/40")} />
+      <RadixDialog.Overlay className="fixed inset-0 z-(--z-floating-panel) bg-black/40" />
       <RadixDialog.Content
         className={cn(
           "fixed left-1/2 top-1/2 z-(--z-floating-panel) w-[min(90vw,28rem)] -translate-x-1/2 -translate-y-1/2",
@@ -37,15 +36,7 @@ export function DialogContent({ title, children }: DialogContentProps) {
         <RadixDialog.Title className={textVariants({ variant: "heading" })}>{title}</RadixDialog.Title>
         <div className="mt-3">{children}</div>
         <RadixDialog.Close asChild>
-          <Button
-            usage={t("dialog.closeUsage")}
-            variant="ghost"
-            size="close"
-            aria-label={t("close")}
-            className="absolute right-2 top-2"
-          >
-            <CloseMark />
-          </Button>
+          <CloseButton usage={t("dialog.closeUsage")} aria-label={t("close")} className="absolute right-2 top-2" />
         </RadixDialog.Close>
       </RadixDialog.Content>
     </RadixDialog.Portal>
@@ -67,7 +58,7 @@ export function ScreenDialogContent({ title, children, ...props }: ScreenDialogC
       <RadixDialog.Content
         aria-describedby={undefined}
         {...props}
-        className={cn("fixed inset-0 z-(--z-floating-panel) flex flex-col", "bg-surface text-foreground")}
+        className="fixed inset-0 z-(--z-floating-panel) flex flex-col bg-surface text-foreground"
         style={visible === null ? undefined : { top: visible.top, bottom: "auto", height: visible.height }}
       >
         <RadixDialog.Title className="sr-only">{title}</RadixDialog.Title>

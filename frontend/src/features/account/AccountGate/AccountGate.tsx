@@ -44,10 +44,7 @@ export default function AccountGate({ children }: { children: (open: boolean) =>
       {!open && (
         <div
           data-account-gate={known || account.error ? "shown" : "loading"}
-          className={cn(
-            "fixed inset-0 z-(--z-floating-panel) flex items-center justify-center overflow-y-auto p-4",
-            "bg-black/40",
-          )}
+          className="fixed inset-0 z-(--z-floating-panel) flex items-center justify-center overflow-y-auto p-4 bg-black/40"
         >
           {status?.signed_in ? <ConsentCard status={status} /> : <Welcome status={status} account={account} />}
         </div>

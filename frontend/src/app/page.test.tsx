@@ -58,9 +58,8 @@ describe("ルートを作る", () => {
     const { user } = renderHome();
     const dirtyGenerate = () =>
       screen.queryByRole("button", {
-        name: translate("route.createRoute.nameDirty", {
+        name: translate("route.generate.nameDirty", {
           dirty: translate("route.generation.conditionsDirty"),
-          name: translate("route.generate.name"),
         }),
       });
     jobs.respond([FIRST], LOOP_CONDITIONS);

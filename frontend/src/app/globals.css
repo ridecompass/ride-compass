@@ -109,9 +109,6 @@
   --color-accent-text: #1d4ed8;
   --color-danger-text: #dc2626;
 
-  /* 「表示」の一覧で、群（道路・環境・スポット）の見出しを見分ける色。ONのチェックの青（--color-accent）と
-   * 別の意味で使うので、それと被らない色相にする。 */
-
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;

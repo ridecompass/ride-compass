@@ -43,9 +43,8 @@ const triggerVariants = cva(
           "-mb-px flex-none rounded-t-sm border-b-2 border-transparent px-3 data-[state=active]:border-accent-strong data-[state=active]:bg-accent-bg",
         segmented: "flex-none rounded-sm px-2 data-[state=active]:bg-accent-bg data-[state=active]:shadow-sm",
         // 1つを選ぶ切り替え（`ToggleGroup`の`segmented`）と同じく、選んだ方を地の色で示す。
-        overlay: cn(
+        overlay:
           "min-h-7 flex-none px-2 font-semibold text-foreground data-[state=active]:bg-accent-bg data-[state=active]:text-accent-text",
-        ),
       },
     },
     defaultVariants: { variant: "underline" },

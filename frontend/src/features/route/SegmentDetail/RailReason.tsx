@@ -8,7 +8,6 @@ import { formatPenalty } from "@/lib/routePenalty";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 import type { RouteSegmentDetail } from "@/types/route";
-import { cn } from "@/lib/cn";
 
 const RAIL = mapDisplay.avoidanceRail;
 const MARK_WIDTH_PX = 22;
@@ -54,7 +53,7 @@ export default function RailReason({ segment }: { segment: RouteSegmentDetail })
               <RailMark avoided={stretch.seconds > 0} />
               <span>{row?.label ?? stretch.row_key}</span>
               {reachesMinute(stretch.seconds) ? (
-                <span className={cn("ml-auto pl-2", "font-bold")}>{formatPenalty(stretch.seconds)}</span>
+                <span className="ml-auto pl-2 font-bold">{formatPenalty(stretch.seconds)}</span>
               ) : (
                 <span className="sr-only">{t("route.segment.railKind", { avoided: String(stretch.seconds > 0) })}</span>
               )}

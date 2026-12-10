@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps, ReactNode } from "react";
 
-import { Button } from "@/components/ui/Button/Button";
+import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SavedPlaceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
 import { chooseResultOf, placeOnMapUsage } from "@/features/route/pointNames";
@@ -62,8 +62,7 @@ export default function PointRow({
       {...rowProps}
       className={cn(
         // 選んだ行の塗りは、印と名前の左端を動かさずに板の端の側へはみ出す。
-        "relative flex flex-wrap items-center gap-0.5 border border-transparent px-2",
-        "rounded-sm",
+        "relative flex flex-wrap items-center gap-0.5 border border-transparent px-2 rounded-sm",
         className,
         selected && `bg-accent-bg`,
       )}
@@ -73,7 +72,7 @@ export default function PointRow({
       <Button
         variant="menu"
         size="bare"
-        className={cn("min-h-8.5 min-w-0 flex-[1_1_12rem] shrink gap-2 text-left whitespace-normal", "leading-normal")}
+        className="min-h-8.5 min-w-0 flex-[1_1_12rem] shrink gap-2 text-left whitespace-normal leading-normal"
         aria-label={t("route.pointRow.name", { title, name: name ?? t("route.points.unset") })}
         aria-pressed={selected}
         onClick={() => onOpen("search", null)}
@@ -100,7 +99,7 @@ export default function PointRow({
             <Button
               variant="text"
               size="sm"
-              edge="start"
+              className={EDGE_START}
               aria-label={t("route.pointRow.placeOnMap", { title })}
               onClick={onPlaceOnMap}
               usage={t("route.pointRow.placeOnMapUsage", { title, howTo: placeOnMapUsage(title) })}
@@ -112,7 +111,7 @@ export default function PointRow({
           <Button
             variant="text"
             size="sm"
-            edge={placing ? "none" : "start"}
+            className={placing ? undefined : EDGE_START}
             aria-label={t("route.search.findSaved", { title })}
             disabled={nothingToStar}
             onClick={(event) => onOpen("saved", event.currentTarget)}

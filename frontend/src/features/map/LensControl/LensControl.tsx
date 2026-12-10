@@ -79,10 +79,7 @@ export default function LensControl({
           <Button
             variant="float"
             size="bare"
-            className={cn(
-              "text-body",
-              "min-h-(--map-ctrl-button-size) max-w-full flex-row rounded-sm items-center gap-1 px-2.5 py-1 whitespace-nowrap",
-            )}
+            className="text-body min-h-(--map-ctrl-button-size) max-w-full flex-row rounded-sm items-center gap-1 px-2.5 py-1 whitespace-nowrap"
             aria-label={
               namesLensOnly
                 ? t("pill", { name: lensScreenName })
@@ -95,22 +92,18 @@ export default function LensControl({
             <BurdenPaintIcon size={14} />
             <span
               aria-hidden="true"
-              className={cn("size-2.5 flex-shrink-0", "rounded-full", LEGEND_SWATCH_RING_CLASS)}
+              className={cn("size-2.5 flex-shrink-0 rounded-full", LEGEND_SWATCH_RING_CLASS)}
               style={{ background: pillColor }}
             />
-            <span className={cn("flex-shrink-0", "font-bold")}>{pillLabel}</span>
+            <span className="flex-shrink-0 font-bold">{pillLabel}</span>
             {dataStatus && <Dot aria-hidden="true" tone={dataStatus} />}
             {/* 段の数に依らず固定の幅で等分し、段の多い軸でもピルを横に伸ばさない。地図が狭いときは名前より先に縮める。 */}
             {bands.length > 0 && (
               <span
-                className={cn(
-                  "text-caption",
-                  "flex min-w-0 shrink-8 items-center gap-0.5 overflow-hidden",
-                  "text-foreground",
-                )}
+                className="text-caption flex min-w-0 shrink-8 items-center gap-0.5 overflow-hidden text-foreground"
                 aria-hidden="true"
               >
-                <span className={cn("flex h-1.5 w-12 min-w-0 shrink overflow-hidden", "rounded-sm")}>
+                <span className="flex h-1.5 w-12 min-w-0 shrink overflow-hidden rounded-sm">
                   {bands.map((entry) => (
                     <span key={entry.key} className="flex-1" style={{ background: legendSwatchBackground(entry) }} />
                   ))}
@@ -122,20 +115,20 @@ export default function LensControl({
         </PopoverTrigger>
         <PopoverContent
           scroll
-          className={cn("w-[min(24rem,calc(100vw-1.5rem))] px-3 py-2.5", "rounded-sm")}
+          className="w-[min(24rem,calc(100vw-1.5rem))] px-3 py-2.5 rounded-sm"
           side="bottom"
           align="start"
         >
-          <p className={cn("mb-1.5", "font-bold")}>{lensScreenName}</p>
+          <p className="mb-1.5 font-bold">{lensScreenName}</p>
           {/* ピルの状態ドットの意味。titleはスマホでは出ないため、開いた先で文として読ませる。 */}
           {statusNotice && (
-            <p className={cn("text-body", "mb-1.5")} role="status">
+            <p className="text-body mb-1.5" role="status">
               {statusNotice}
             </p>
           )}
           {caveat && <p className={cn(textVariants({ variant: "warning" }), "mb-1.5")}>{caveat}</p>}
           {catalogNotice !== null && (
-            <p className={cn("text-body", "mb-1.5")} role="status">
+            <p className="text-body mb-1.5" role="status">
               {catalogNotice}
             </p>
           )}
@@ -151,7 +144,7 @@ export default function LensControl({
               <LensRow key={option.id} option={option} />
             ))}
           </ToggleGroup>
-          <div className={cn("mt-1.5 flex justify-end gap-1 pt-1.5", "border-t border-border")}>
+          <div className="mt-1.5 flex justify-end gap-1 pt-1.5 border-t border-border">
             <Button
               variant="text"
               size="sm"
