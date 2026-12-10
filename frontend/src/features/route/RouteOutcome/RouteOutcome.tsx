@@ -52,7 +52,7 @@ interface RouteOutcomeProps {
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
   /** スマホの板を閉じているか。閉じている間は、選んだ候補の「走行開始」だけを出す。 */
-  closed?: boolean;
+  closed: boolean;
   /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
   /** 選んだ候補の詳細（道のりのグラフ・注意・元との違い）を開く（スマホ）。あれば詳細をここに出さず入口（「区間ごとの負荷 ›」）を置き、
@@ -135,7 +135,7 @@ export default function RouteOutcome({
   splice,
   profileLayers,
   onRide,
-  closed = false,
+  closed,
   mapTheme,
   onOpenDetail,
 }: RouteOutcomeProps) {

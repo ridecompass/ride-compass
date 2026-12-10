@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
 import { Dot } from "@/components/ui/Dot/Dot";
@@ -30,10 +30,7 @@ interface GenerateRouteActionsProps {
 }
 
 /** 一度に作る候補の数の選び手（「8件▾」。押すと件数を並べた小窓を開き、選ぶと閉じる）。 */
-export function RouteCountPicker({
-  routeCount,
-  className,
-}: Pick<GenerateRouteActionsProps, "routeCount"> & { className?: string }) {
+export function RouteCountPicker({ routeCount }: Pick<GenerateRouteActionsProps, "routeCount">) {
   const t = useTranslations();
   const [choosingCount, setChoosingCount] = useState(false);
   return (
@@ -42,7 +39,7 @@ export function RouteCountPicker({
         {/* 今の数を出す選び手なので、数を文字で出す（5-1 の「画面の値を名前に含む操作」）。 */}
         <Button
           size="sm"
-          className={cn("tabular-nums", className)}
+          className="tabular-nums"
           aria-label={t("route.generate.countWithValue", { count: routeCount.maxRoutesInput })}
           usage={t("route.generate.countUsage")}
         >
@@ -80,6 +77,45 @@ export function RouteCountPicker({
   );
 }
 
+/**
+ * 「ルート生成」のボタン（PC の見出し・スマホの板の両方）。条件を変えている本人は設定の側を見ているので、押すべきボタンに印を付けて
+ * 知らせる。作っている間は、押した新しい条件で作り直しているので知らせず、押したことが分かるよう形を回る輪に、文字を進み方に替える
+ * （結果は別の画面に出るので、押した所で知らせる）。
+ */
+export function GenerateButton({
+  generation,
+  icon,
+  dirtyLabel,
+  usage,
+  className,
+  ...props
+}: Omit<ComponentProps<typeof Button>, "children" | "onClick" | "aria-label" | "usage"> & {
+  generation: Pick<ReturnType<typeof useRouteGeneration>, "conditionsDirty" | "running" | "progressLabel" | "submit">;
+  /** 作っていない間に文字の前に出す形（無ければ出さない）。 */
+  icon?: ReactNode;
+  /** 条件を変えたときの読み上げの名前（ボタンに出している文字を受けて組む）。 */
+  dirtyLabel: (label: string) => string;
+  /** 使い方の文（印を付けているかを受けて組む）。 */
+  usage: (dirty: boolean) => string;
+}) {
+  const t = useTranslations();
+  const showDirty = generation.conditionsDirty && !generation.running;
+  const label = generation.progressLabel ?? t("route.generate.name");
+  return (
+    <Button
+      {...props}
+      className={cn("relative", className)}
+      onClick={() => void generation.submit()}
+      aria-label={showDirty ? dirtyLabel(label) : undefined}
+      usage={usage(showDirty)}
+    >
+      {showDirty && <Dot tone="warning" placement="corner" aria-hidden="true" />}
+      {generation.running ? <Spinner size={18} /> : icon}
+      {label}
+    </Button>
+  );
+}
+
 /** 作っている間だけ出す「キャンセル」。押すと作るのをやめ、作る前の画面に戻る。 */
 export function CancelGenerationButton({
   generation,
@@ -98,29 +134,23 @@ export function CancelGenerationButton({
 /** PC の「ルート設定」の見出し行の右端の操作。どのタブを見ていても押せるよう、タブの中身ではなく見出しに置く（スマホの主役は`CreateRouteButton`）。 */
 export default function GenerateRouteActions({ generation, routeCount }: GenerateRouteActionsProps) {
   const t = useTranslations();
-  // 条件を変えている本人は設定の側を見ているので、押すべきボタンでも知らせる。作っている間は、押した新しい条件で作り直しているので知らせない。
-  const showDirty = generation.conditionsDirty && !generation.running;
-  const label = generation.running ? generation.progressLabel : t("route.generate.name");
   return (
     <div className="flex items-center gap-1">
       <RouteCountPicker routeCount={routeCount} />
-      <Button
+      <GenerateButton
+        generation={generation}
         variant="primary"
         size="lg"
-        className="relative"
-        onClick={() => void generation.submit()}
-        aria-label={showDirty ? t("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT }) : undefined}
-        usage={t("route.generate.usage", {
-          dirty: String(showDirty),
-          dirtyText: CONDITIONS_DIRTY_TEXT,
-          road: MAP_OVERLAY_GROUP_LABELS.road,
-        })}
-      >
-        {showDirty && <Dot tone="warning" placement="corner" aria-hidden="true" />}
-        {/* 押したことが分かるよう、作っている間は形を回る輪に、文字を進み方に替える（結果は別の画面に出るので、押した所で知らせる）。 */}
-        {generation.running ? <Spinner size={18} /> : <GenerateRoutesIcon />}
-        {label}
-      </Button>
+        icon={<GenerateRoutesIcon />}
+        dirtyLabel={() => t("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT })}
+        usage={(dirty) =>
+          t("route.generate.usage", {
+            dirty: String(dirty),
+            dirtyText: CONDITIONS_DIRTY_TEXT,
+            road: MAP_OVERLAY_GROUP_LABELS.road,
+          })
+        }
+      />
       <CancelGenerationButton generation={generation} />
     </div>
   );
