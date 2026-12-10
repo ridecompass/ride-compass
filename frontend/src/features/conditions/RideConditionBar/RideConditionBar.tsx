@@ -179,7 +179,7 @@ function RideConditionPanel({
             onIndexChange={(i) => onSpeedKmhChange(MIN_SPEED_KMH + i)}
             ariaLabel={t("speed.slider")}
             className="min-w-0 flex-1 touch-pan-y"
-            usage={null}
+            usage={t("speed.rulerUsage", { cruise: CRUISE_SPEED_LABEL })}
           />
           <NumberInput
             commitOn="commit"
