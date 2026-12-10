@@ -560,11 +560,6 @@
       "nameDirty": "{name}（{dirty}）",
       "usage": "いまの条件でルートの候補を作ります。候補はパネルに並び、地図に線が出ます。"
     },
-    "previousCandidates": {
-      "fresh": "新しい候補 {count}件（{conditions}）",
-      "restore": "前の候補に戻る",
-      "restoreUsage": "作り直す前の候補と、そのときの条件へ戻します。いまの候補は消えます。"
-    },
     "panels": {
       "open": "パネルを開く",
       "close": "パネルを閉じる",
