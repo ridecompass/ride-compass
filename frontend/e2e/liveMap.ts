@@ -5,7 +5,10 @@ import { ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
 declare global {
   interface Window {
     __liveMap(): import("maplibre-gl").Map;
-    __liveScene(): import("@/features/map/scene/mapScene").MapScene;
+    __liveMapProps(): {
+      scene: import("@/features/map/scene/mapScene").MapScene;
+      tapMode: import("@/features/map/MapView/mapTapHits").MapTapMode;
+    };
   }
 }
 
@@ -15,7 +18,7 @@ export const MAIN_MAP = `.maplibregl-map:not([aria-label="${translate("map.overv
 export const MAIN_MAP_CANVAS = `${MAIN_MAP} canvas.maplibregl-canvas`;
 
 /**
- * 地図のインスタンスと、地図に載っているべきものの宣言（scene）を、描画しているReactの部品の参照（useRef）から探す関数を
+ * 地図のインスタンスと、地図の部品のいまのprops（地図に載っているべきものの宣言（scene）・地図を押したときの意味）を、描画しているReactの部品の参照（useRef）から探す関数を
  * ページへ入れる。アプリは地図を外へ公開していないので、テストのために入口を足さず、Reactが要素へ付ける内部の印
  * （`__reactFiber$`）から祖先の部品のフックを辿る。Reactの内部の形が変わると見つからず、そのときは例外で止まる（黙って空を返さない）。
  */
@@ -38,9 +41,9 @@ function defineMapFinder(mainMap: string): void {
   };
   window.__liveMap = () =>
     findRef("地図のインスタンス", (current) => typeof current.queryRenderedFeatures === "function") as never;
-  // 地図の部品は、いまのpropsの参照（MapView.tsx: latest）に scene を持つ。
-  window.__liveScene = () =>
-    findRef("地図の scene", (current) => Array.isArray((current.scene as { layers?: unknown })?.layers)).scene as never;
+  // 地図の部品は、いまのpropsの参照（src/features/map/MapView/MapView.tsx: latest）に scene と地図を押したときの意味を持つ。
+  window.__liveMapProps = () =>
+    findRef("地図の部品のprops", (current) => Array.isArray((current.scene as { layers?: unknown })?.layers)) as never;
 }
 
 /** `page.addInitScript(installMapFinder)`で入れる。ページへは関数の文だけが渡るので、本体の地図の選び方を文に埋めて渡す。 */
@@ -57,7 +60,7 @@ async function pressPoint(
 ): Promise<{ point: { x: number; y: number } } | { error: string }> {
   return page.evaluate((wanted) => {
     const map = window.__liveMap();
-    const layers = window.__liveScene().layers;
+    const layers = window.__liveMapProps().scene.layers;
     let carrying: typeof layers;
     if ("target" in wanted) {
       const targets = [...new Set(layers.flatMap((layer) => layer.hitTargets))];
@@ -150,8 +153,15 @@ export async function clickFeature(page: Page, target: string): Promise<void> {
 /**
  * 地図に描かれた道を1本、マウスの右ボタンで長押しする（`installMapFinder`を入れたページで）。道は当たり判定を持たないので、押す点は
  * 当たり判定を持つ地物の重ならない道の上に限る。道の層を出してから呼ぶ。押せなければ理由を出して止める。
+ * アプリは押した物を開く意味の間だけ長押しを受け、ほかの意味では押しても何も起きないので、押す前に意味を見て止める。
  */
 export async function longPressRoad(page: Page): Promise<void> {
+  const tapMode = await page.evaluate(() => window.__liveMapProps().tapMode);
+  if (tapMode !== "open") {
+    throw new Error(
+      `地図の道を長押しできない: 地図を押したときの意味が「${tapMode}」で、長押しを受けない（押した物を開く意味へ移してから呼ぶ）`,
+    );
+  }
   const found = await pressPoint(page, { source: ROAD_LINE_SOURCE_ID });
   if ("error" in found) throw new Error(`地図の道を長押しできない: ${found.error}`);
   await page.mouse.click(found.point.x, found.point.y, { button: "right" });

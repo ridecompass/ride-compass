@@ -243,6 +243,20 @@ export async function expandMobileSheet(sheet: Locator) {
   await expect(grip).toHaveAttribute("aria-expanded", "true");
 }
 
+/** 地図の下の板を「ルート設定」の顔の中の段にし、`tab`（`route.settingsTabs` の名前）のタブを選んで、その板を返す。基本のほかのタブは、
+ * 中の段の「詳しい条件」から出る。 */
+export async function openMobileSettingsTab(page: Page, tab: string): Promise<Locator> {
+  const sheet = await openMobileSheet(page, "settings");
+  await expandMobileSheet(sheet);
+  const trigger = sheet.getByRole("tab", { name: tab, exact: true });
+  if (!(await trigger.isVisible())) {
+    await sheet.getByRole("button", { name: translate("route.routeForm.details"), exact: true }).click();
+  }
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-selected", "true");
+  return sheet;
+}
+
 /**
  * 「ルート設定」の板から距離の目標を指定してルートを生成し、候補が出て移った「ルートの候補」の板を返す。
  */
