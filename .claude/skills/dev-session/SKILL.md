@@ -24,6 +24,8 @@ description: "開発機の対話のセッションでタスクを進める決ま
   （`tools/flow-gate/flow.config.json: devLabel`）を `node .claude/skills/dev-session/scripts/hold.mjs <番号>` で付ける（付いている間は振り出されず、担当者は Claude）。
   道具は、その issue の担当の実行が動いていれば付けずに断るので、終わってから打ち直す。自分で起こして持つ issue は、起こすときに `new-issue.mjs --hold` で付ける。
   触り終えたら、やったことをそのタスクの issue に書き、`hold.mjs <番号> --release` でラベルを外す（外し忘れると、タスクは振り出されないまま残る）。
+  道具は、外したあとにゲートが確かめを問わず・閉じずに実装担当へ戻す本文（行き先の無い項目・言葉、見る所と要点の無い・埋めていない確かめる条件）なら外さずに断り、
+  外したらゲートが決めるステータスを出す（前提が開いていれば待機で、確かめは前提が閉じてから問われる）。
   対話作業の issue（開発機でしかできない約束のある作業）も同じに持ち、果たした条件にチェックを付ける（条件が全部済めばゲートが閉じる）。
 - **待ちを見張る**: Pull Request の CI・マージのコミットの master の CI・担当の実行・本番への反映を待つときは、止まって待たずに裏で見張り
   （`gh pr checks <番号> -R ridecompass/ride-compass --watch`、`gh run watch <id> -R ridecompass/ride-compass --exit-status`、担当の実行は

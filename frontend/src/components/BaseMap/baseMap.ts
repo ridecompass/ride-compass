@@ -1,13 +1,15 @@
 import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
-import { BASEMAP_STYLE_URL } from "@/features/map/basemapStyle";
-import { TAP_TOLERANCE_PX } from "@/features/map/MapView/mapGestures";
-import { configureMaplibreWorker } from "@/features/map/maplibreWorker";
-import type { MapViewport } from "@/features/map/view/mapLook";
+import { BASEMAP_STYLE_URL } from "@/components/BaseMap/basemapStyle";
+import { configureMaplibreWorker } from "@/components/BaseMap/maplibreWorker";
 import { translate } from "@/i18n/config";
 import { debugLog } from "@/lib/debugLog";
 import { mapDisplay } from "@/types/generated/mapDisplay";
+
+/** 押してから離すまでに指がこれより動いたら、地図をずらす操作。MapLibre の`clickTolerance`へも渡し、MapLibre が地図をずらし始める幅と、
+ * 押したかを決める幅を1つにする。 */
+export const TAP_TOLERANCE_PX = 3;
 
 const MAP_UI_LOCALE: Record<string, string> = {
   "Map.Title": translate("map.base.title"),
@@ -63,17 +65,4 @@ export function createBaseMap({
   map.on("styledata", collapseAttribution);
   map.on("sourcedata", collapseAttribution);
   return map;
-}
-
-/** 地図が今見ている範囲。 */
-export function viewportOf(map: MapLibreMap): MapViewport {
-  const bounds = map.getBounds();
-  return {
-    west: bounds.getWest(),
-    south: bounds.getSouth(),
-    east: bounds.getEast(),
-    north: bounds.getNorth(),
-    zoom: map.getZoom(),
-    bearing: map.getBearing(),
-  };
 }

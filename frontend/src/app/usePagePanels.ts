@@ -40,20 +40,32 @@ export function usePagePanels({
   isMobile: boolean;
   hasRoutes: boolean;
 }) {
-  const t = useTranslations("route.panels.stored");
+  const t = useTranslations("route");
   // デスクトップの区分の開閉。
-  const [generateOpen, setGenerateOpen] = useStoredState(GENERATE_OPEN_STORAGE_KEY, t("generateOpen"), true);
-  const [outcomeOpen, setOutcomeOpen] = useStoredState(OUTCOME_OPEN_STORAGE_KEY, t("outcomeOpen"), true);
+  const [generateOpen, setGenerateOpen] = useStoredState(
+    GENERATE_OPEN_STORAGE_KEY,
+    t("panels.stored.generateOpen", { settings: t("settingsTabs.label") }),
+    true,
+  );
+  const [outcomeOpen, setOutcomeOpen] = useStoredState(
+    OUTCOME_OPEN_STORAGE_KEY,
+    t("panels.stored.outcomeOpen", { outcome: t("outcome.list") }),
+    true,
+  );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   // デスクトップで2つの区分を開いているとき、地図で効く区分（最後に触った区分。結果が届いたら「ルートの候補」）。
   const [lastTouchedPanel, setLastTouchedPanel] = useState<Panel>("routeSettings");
   // モバイルの板が見せている顔（条件か候補）と段。段は最後に使ったものを覚え、開き直したときもその段で出す。
   const [chosenFace, setMobileFace] = useState<Panel>("routeSettings");
-  // 候補が無い間（全部消した・作り直して0件だった）は、候補の顔を選んでいても条件の顔で見せる。
+  // 候補が無い間（全部消した・最初の生成が0件だった）は、候補の顔を選んでいても条件の顔で見せる。
   const mobileFace: Panel = hasRoutes ? chosenFace : "routeSettings";
   // 候補の顔で、選んだ候補の詳細（区間ごとの負荷・注意）を出しているか。新しい候補が届いたら、候補のカードへ戻す。
   const [outcomeDetail, setOutcomeDetail] = useState(false);
-  const [sheetLevel, setSheetLevel] = useStoredState<SheetLevel>(SHEET_LEVEL_STORAGE_KEY, t("sheetLevel"), "small");
+  const [sheetLevel, setSheetLevel] = useStoredState<SheetLevel>(
+    SHEET_LEVEL_STORAGE_KEY,
+    t("panels.stored.sheetLevel"),
+    "small",
+  );
   // 走行中に帯の「ルート」でパネルを出しているか。走り始めと止めたときに閉じる。
   const [ridePanelOpen, setRidePanelOpen] = useState(false);
   const [wasNavigating, setWasNavigating] = useState(navigating);

@@ -10,7 +10,7 @@ import type { GenerationNotice as Notice } from "@/features/route/useRouteGenera
 interface GenerationNoticeProps {
   /** 出す案内。nullなら窓を閉じる。 */
   notice: Notice | null;
-  /** 前の候補が残っているか。残っていれば作り直せなかったことを見出しで言う——候補だけが並ぶと、作り直せたように見える。 */
+  /** 前の候補が残っているか。残っていれば（失敗・候補0件のどちらでも）作り直せなかったことを見出しで言う——候補だけが並ぶと、作り直せたように見える。 */
   hasRoutes: boolean;
   /** ✕・Esc・外側の押下のどれで閉じても呼ばれる。 */
   onClose: () => void;
@@ -41,6 +41,6 @@ export default function GenerationNotice({ notice, hasRoutes, onClose }: Generat
 }
 
 function noticeTitle(notice: Notice, hasRoutes: boolean): "empty" | "remade" | "failed" {
-  if (notice.kind === "empty") return "empty";
-  return hasRoutes ? "remade" : "failed";
+  if (hasRoutes) return "remade";
+  return notice.kind;
 }

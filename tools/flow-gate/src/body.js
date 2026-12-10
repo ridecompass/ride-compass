@@ -148,9 +148,9 @@ export function confirmConditions(body) {
 const ADOPTED = /^採否の答え: 「[^」\n]+」（[^）\n]+）\s*$/m;
 export const adoptedOf = (body) => ADOPTED.test(prose(body));
 export const adoptedLine = (said) => `採否の答え: ${said.trim()}`;
-// 見る所と要点に、書く者が埋める印（「<…>」・「（…で埋める）」）が残るか。ゲートは、残る条件があれば確かめを問わない。
+// 見る所と要点が無いか、書く者が埋める印（「<…>」・「（…で埋める）」）が残るか。ゲートは、当たる条件があれば確かめを問わない。
 // 自動のリンク（<https://…>）とコードの中の綴りは印に数えない。
-export const unfilled = (c) => /<(?!https?:)[^<>\n]+>|（[^）\n]*で埋める）/.test(prose(c.look));
+export const unfilled = (c) => !c.look || /<(?!https?:)[^<>\n]+>|（[^）\n]*で埋める）/.test(prose(c.look));
 // Claude が条件の文の頭で指した行に印を付けた本文（.claude/skills/task-work/scripts/check.mjs）。指せるのは残りの条件のうちちょうど1つに
 // 当たるものだけで、ユーザーが確かめる行（ユーザーが値を入れる）は指せない。
 // 本文の頭の回答のボタンは残す。合わなければ problems を返し、本文は返さない。

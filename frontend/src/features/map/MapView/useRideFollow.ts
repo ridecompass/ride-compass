@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 
-import { translate } from "@/i18n/config";
+import { createLocationMark, facingConeOf } from "@/components/BaseMap/locationMark";
 import type { LiveValue } from "@/lib/liveValue";
 import { visibleCenterOffset } from "@/lib/routeFit";
 import type { Coordinates } from "@/types/route";
@@ -47,35 +47,6 @@ const GESTURE_HANDLERS = [
   "touchZoomRotate",
   "touchPitch",
 ] as const;
-
-const FACING_CONE_ATTRIBUTE = "data-facing-cone";
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-/** 現在地の印の要素: 青い点と白い縁、上（北）へ開いた扇形。色はテーマの強調色に従う。 */
-export function createLocationMark(): HTMLElement {
-  const element = document.createElement("div");
-  element.setAttribute("role", "img");
-  element.setAttribute("aria-label", translate("common.here"));
-  element.style.pointerEvents = "none";
-  // 出発地の印は出発地が変わるたびに作り直されて後ろの順に並ぶので、重なり順で常に上に描く（出発地にいる間も現在地が見える）。
-  element.style.zIndex = "1";
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "-32 -32 64 64");
-  svg.setAttribute("width", "64");
-  svg.setAttribute("height", "64");
-  svg.setAttribute("aria-hidden", "true");
-  const cone = document.createElementNS(SVG_NS, "path");
-  cone.setAttribute(FACING_CONE_ATTRIBUTE, "");
-  cone.setAttribute("d", "M0 0 L-13 -29 A32 32 0 0 1 13 -29 Z");
-  cone.setAttribute("style", "fill: var(--color-accent); opacity: 0.35");
-  cone.setAttribute("visibility", "hidden");
-  const dot = document.createElementNS(SVG_NS, "circle");
-  dot.setAttribute("r", "8");
-  dot.setAttribute("style", "fill: var(--color-accent); stroke: #fff; stroke-width: 3");
-  svg.append(cone, dot);
-  element.append(svg);
-  return element;
-}
 
 /** MapLibreの出来事の元の入力が、2本以上の指のタッチか。 */
 function isTwoFingerTouch(input: unknown): boolean {
@@ -205,7 +176,7 @@ export function useRideFollow(
   useEffect(() => {
     const dot = dotRef.current;
     if (!dot) return;
-    const cone = dot.getElement().querySelector<SVGElement>(`[${FACING_CONE_ATTRIBUTE}]`);
+    const cone = facingConeOf(dot.getElement());
     const turn = () => {
       const degrees = facing?.current() ?? null;
       cone?.setAttribute("visibility", degrees === null ? "hidden" : "visible");

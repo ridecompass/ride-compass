@@ -52,8 +52,8 @@ describe("生成の結果", () => {
     expect(rendered.result.current.generation.destinationCorrected).toBe(false);
   });
 
-  it("候補0件は、理由が届かなければ決まった文言を案内に出して候補0件として知らせ、失敗とは扱わない", async () => {
-    const rendered = renderGeneration();
+  it("最初の生成で候補0件は、空の結果を渡し、理由が届かなければ決まった文言を案内に出して候補0件として知らせ、失敗とは扱わない", async () => {
+    const rendered = renderGeneration({ hasRoutes: false });
     backend.respond([], used());
 
     await submit(rendered);
@@ -64,6 +64,25 @@ describe("生成の結果", () => {
       kind: "empty",
       message: translate("route.generation.noCandidates"),
     });
+  });
+
+  it("前の候補があるときの作り直しで候補0件は、結果を渡さず前の候補と作った条件を残し、理由を案内に出して候補0件として知らせる", async () => {
+    const rendered = renderGeneration();
+    backend.respond([route("r1")], used());
+    await submit(rendered);
+    const previousInput = rendered.result.current.generation.generatedInput;
+    act(() => rendered.result.current.conditions.setMaxRoutesInput("1"));
+    const reason = "条件に合う周回が見つかりませんでした";
+    backend.respond([], used(), reason);
+
+    await submit(rendered);
+
+    expect(rendered.onGenerated).toHaveBeenCalledTimes(1);
+    expect(rendered.onOutcome).toHaveBeenLastCalledWith("empty");
+    const { generation } = rendered.result.current;
+    expect(generation.outcome).toEqual({ kind: "empty", message: reason });
+    expect(generation.generatedInput).toBe(previousInput);
+    expect(generation.conditionsDirty).toBe(true);
   });
 
   it("生成が失敗したら文言を失敗として返して知らせ、結果は渡さない。次の生成で消す", async () => {
