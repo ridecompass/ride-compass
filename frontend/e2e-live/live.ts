@@ -1,4 +1,5 @@
 import { expect, type Page, type Response } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 import type { ClientConfigResponse, CostAxisCatalogResponse } from "@/types/route";
@@ -166,8 +167,12 @@ export async function openLive(
   await seedStoredState(page, { ...INTRO_CLOSED, ...storedState });
 
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "メニュー" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("地図を読み込み中…")).toBeHidden({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: translate("common.headerMenu.label") })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText(translate("map.load.loading"))).toBeHidden({
+    timeout: 60_000,
+  });
   await settleMap(page);
   return watch;
 }

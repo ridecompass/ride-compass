@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { RIDE_ZOOM_STEPS } from "@/features/map/MapView/rideZoom";
+import { translate } from "@/i18n/config";
 import { moved } from "@/testing/movedPoint";
 
 import { MAIN_MAP_CANVAS, MOBILE_VIEWPORT } from "./fixtures";
@@ -20,13 +21,13 @@ test.describe("タッチ端末", () => {
     // 誤差の内の動きは地図へ流れないので、誤差を小さくし、それを超える数mずつの動きで届ける。
     const at = (point: { latitude: number; longitude: number }) => ({ ...point, accuracy: 1 });
     await openRideMapApp(page, context, at(START));
-    await page.getByRole("button", { name: "走行モード" }).click();
+    await page.getByRole("button", { name: translate("ride.mode.label") }).click();
     const anchor = await settledScreenPoint(page, START);
     const zoom = () => page.evaluate(() => window.__liveMap().getZoom());
-    const backToHere = page.getByRole("button", { name: "現在地へ戻る" });
+    const backToHere = page.getByRole("button", { name: translate("ride.followAgain") });
 
     // 走っている間の縮尺のボタンは、押すたびに中→遠→近→中と倍率を替える。
-    const zoomButton = page.getByRole("button", { name: /^縮尺/ });
+    const zoomButton = page.getByRole("button", { name: new RegExp(`^${translate("map.navigation.rideZoomShort")}`) });
     const [middle, far, near] = RIDE_ZOOM_STEPS.map((step) => step.zoom);
     expect(await settledZoom(page)).toBeCloseTo(middle, 2);
     for (const expected of [far, near, middle]) {
@@ -100,11 +101,11 @@ test.describe("タッチ端末", () => {
   }) => {
     test.skip(browserName !== "chromium", "指ごとのタッチの列はCDP（Chromiumだけの口）でしか送れない");
     await openRideMapApp(page, context, { ...START, accuracy: 50 });
-    await page.getByRole("button", { name: "走行モード" }).click();
+    await page.getByRole("button", { name: translate("ride.mode.label") }).click();
     const anchor = await settledScreenPoint(page, START);
     const zoom = await settledZoom(page);
-    const backToHere = page.getByRole("button", { name: "現在地へ戻る" });
-    await page.getByRole("button", { name: "ロック" }).click();
+    const backToHere = page.getByRole("button", { name: translate("ride.followAgain") });
+    await page.getByRole("button", { name: translate("ride.lock.label") }).click();
 
     const { touch, release, center, dragOneFinger } = await fingersOnMap(page, context);
 
@@ -125,8 +126,8 @@ test.describe("タッチ端末", () => {
     await expectDrawnAt(page, START, anchor);
     await expect(backToHere).toBeHidden();
 
-    await page.getByRole("button", { name: "ロック" }).click();
-    await page.getByRole("button", { name: "ロックを解除" }).click();
+    await page.getByRole("button", { name: translate("ride.lock.label") }).click();
+    await page.getByRole("button", { name: translate("ride.lock.unlock") }).click();
     await dragOneFinger();
     await expect(backToHere).toBeVisible();
   });

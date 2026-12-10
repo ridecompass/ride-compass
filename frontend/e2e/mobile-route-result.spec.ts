@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
@@ -7,6 +8,11 @@ import {
   openMobileApp,
   routeGenerateResponseFixture,
 } from "./fixtures";
+
+/** 区間ごとの負荷の図の名前。開くボタン（後ろに「›」）と図の目盛り（後ろに今の地点）は、名前がこれで始まる。 */
+const DIFFICULTY_CHART = translate("route.difficulty.chart");
+const STARTS_WITH_DIFFICULTY_CHART = new RegExp(`^${DIFFICULTY_CHART}`);
+const SHOW_SEGMENT = translate("route.segment.showOnMap");
 
 // 生成した「ルートの候補」の、地図とグラフの置き方（パターン4 観点1〜3）。地図で押した区間の小窓は`e2e/segment-popup.spec.ts`が見る。
 
@@ -62,15 +68,15 @@ test("モバイル: 標高グラフの中身は名前と切り替えに隠れず
   const sheet = await generateRoutes(page);
   await expandMobileSheet(sheet);
   const sheetBox = (await sheet.boundingBox())!;
-  const ride = sheet.getByRole("button", { name: /走行開始/ });
+  const ride = sheet.getByRole("button", { name: translate("route.candidate.ride") });
   const rideBox = (await ride.boundingBox())!;
   expect(rideBox.x + rideBox.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
 
   // スマホのグラフは、候補の顔の「区間ごとの負荷 ›」で開く詳細の顔にある。
-  await sheet.getByRole("button", { name: /^区間ごとの負荷/ }).click();
-  const resultGraph = (await sheet.getByRole("slider", { name: /^区間ごとの負荷/ }).boundingBox())!;
-  const resultTabs = (await sheet.getByRole("tablist", { name: "標高グラフ" }).boundingBox())!;
-  const band = sheet.getByText("区間ごとの負荷", { exact: true });
+  await sheet.getByRole("button", { name: STARTS_WITH_DIFFICULTY_CHART }).click();
+  const resultGraph = (await sheet.getByRole("slider", { name: STARTS_WITH_DIFFICULTY_CHART }).boundingBox())!;
+  const resultTabs = (await sheet.getByRole("tablist", { name: translate("route.profile.tabs") }).boundingBox())!;
+  const band = sheet.getByText(DIFFICULTY_CHART, { exact: true });
   const bandBox = (await band.boundingBox())!;
   const name = (await band.evaluate((el) => {
     const range = document.createRange();
@@ -83,11 +89,11 @@ test("モバイル: 標高グラフの中身は名前と切り替えに隠れず
   expect(resultGraph.y).toBeGreaterThanOrEqual(bandBox.y + bandBox.height);
   expect(resultGraph.y).toBeGreaterThanOrEqual(resultTabs.y + resultTabs.height);
 
-  await sheet.getByRole("button", { name: "‹ 候補へ戻る" }).click();
+  await sheet.getByRole("button", { name: translate("route.panels.backToOutcome") }).click();
   await ride.click();
   const rideGraph = (await page
-    .getByRole("region", { name: "標高グラフ" })
-    .getByRole("slider", { name: /^区間ごとの負荷/ })
+    .getByRole("region", { name: translate("ride.bottom.profile") })
+    .getByRole("slider", { name: STARTS_WITH_DIFFICULTY_CHART })
     .boundingBox())!;
   expect(rideGraph.y + rideGraph.height).toBeLessThanOrEqual(MOBILE_VIEWPORT.height);
 });
@@ -108,8 +114,8 @@ test.describe("タッチ端末", () => {
     await page.setViewportSize({ ...MOBILE_VIEWPORT, height: 320 });
     const sheet = await generateRoutes(page);
     await expandMobileSheet(sheet);
-    await sheet.getByRole("button", { name: /^区間ごとの負荷/ }).click();
-    const graph = sheet.getByRole("slider", { name: /^区間ごとの負荷/ });
+    await sheet.getByRole("button", { name: STARTS_WITH_DIFFICULTY_CHART }).click();
+    const graph = sheet.getByRole("slider", { name: STARTS_WITH_DIFFICULTY_CHART });
 
     const scrollBody = (to?: number) =>
       sheet.evaluate((root, to) => {
@@ -139,12 +145,12 @@ test.describe("タッチ端末", () => {
 
     await drag(center, { x: center.x, y: center.y + 120 });
     await expect.poll(scrollTopOfBody).toBeLessThan(scrolled);
-    await expect(sheet.getByRole("button", { name: "区間を地図に表示" })).toHaveCount(0);
+    await expect(sheet.getByRole("button", { name: SHOW_SEGMENT })).toHaveCount(0);
 
     await graph.scrollIntoViewIfNeeded();
     const moved = (await graph.boundingBox())!;
     const row = moved.y + moved.height / 2;
     await drag({ x: moved.x + moved.width * 0.2, y: row }, { x: moved.x + moved.width * 0.6, y: row });
-    await expect(sheet.getByRole("button", { name: "区間を地図に表示" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: SHOW_SEGMENT })).toBeVisible();
   });
 });

@@ -94,6 +94,7 @@ export default function RouteOutcome({
   onOpenDetail,
 }: RouteOutcomeProps) {
   const t = useTranslations("route");
+  const tCommon = useTranslations("common");
   const costCatalog = useCostAxisCatalog();
   const { routes, selectedRouteId, reusedRouteId } = results;
   // 選んだカードを一覧の見える範囲へ送る（地図や「元のルートを表示」で選び直したとき・乗り換えで作った経路と同じ道だったので
@@ -211,7 +212,7 @@ export default function RouteOutcome({
                         : formatDurationShort(route.estimated_duration_seconds)}
                     </span>{" "}
                     <span className={cn("text-caption", "font-normal text-muted")}>
-                      {route.distance_km.toFixed(1)}km・
+                      {route.distance_km.toFixed(1)}km{tCommon("listSeparator")}
                       {t("outcome.burden", { amount: formatPenalty(route.penalty.total_seconds) })}
                     </span>
                   </span>

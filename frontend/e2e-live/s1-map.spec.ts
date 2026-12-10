@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import { branch, expectNoOwnFailures, externalErrors, fetchCatalog, openLive, reportExternal } from "./live";
 import { chooseLens, currentLensLabel, lensSourceId, renderedRoads, settleMap } from "./mapReads";
 import { allLayersOn, longPressRoad } from "../e2e/fixtures";
@@ -69,7 +70,7 @@ test("S1 地図の描画（生成前）", async ({ page }) => {
       await expect(popup).toBeVisible({ timeout: 10_000 });
       // 開いたのが道の詳細であること（道の詳細は路面の種類の行を必ず持つ。属性は畳んで開くので、開いてから見る）。
       // 描画の例外はエラー境界（app/error.tsx）が受けてページの例外にならないので、中身が出たかで見る。
-      await popup.getByText("この道の属性", { exact: true }).click();
+      await popup.getByText(translate("map.roadInspector.attributes"), { exact: true }).click();
       await expect(popup.getByText(SURFACE_ROW_LABEL, { exact: true })).toBeVisible();
       await settleMap(page);
       expect.soft(watch.pageErrors.slice(errorsBefore), "道を押したあとのページの例外").toEqual([]);

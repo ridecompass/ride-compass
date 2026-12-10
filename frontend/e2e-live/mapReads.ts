@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import type { LiveCatalog } from "./live";
 import { ROUTE_HIT_TARGET_SEGMENT } from "@/features/map/scene/groups/routes";
@@ -54,15 +55,15 @@ export async function renderedRoads(page: Page, sourceId: string): Promise<Recor
   );
 }
 
-/** 「難所を色で見る」のピル（押すとレンズの一覧を開く）。 */
+/** 負荷の色分けのピル（押すとレンズの一覧を開く）。 */
 function lensPill(page: Page) {
-  return page.getByRole("button", { name: /^難所を色で見る/ });
+  return page.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) });
 }
 
 /** レンズの一覧を開いて`read`を当て、Escape で閉じる。 */
 async function inLensList<T>(page: Page, read: (group: Locator) => Promise<T>): Promise<T> {
   await lensPill(page).click();
-  const group = page.getByRole("radiogroup", { name: "難所を色で見る" });
+  const group = page.getByRole("radiogroup", { name: translate("common.burdenPaint") });
   await expect(group).toBeVisible();
   const result = await read(group);
   await page.keyboard.press("Escape");
@@ -75,7 +76,7 @@ async function inLensList<T>(page: Page, read: (group: Locator) => Promise<T>): 
 export async function chooseLens(page: Page, label: string | null): Promise<void> {
   await inLensList(page, async (group) => {
     if (label === null) {
-      const clear = page.getByRole("button", { name: "選択を外す" });
+      const clear = page.getByRole("button", { name: translate("map.lens.clear") });
       if (await clear.isEnabled()) await clear.click();
     } else {
       const row = group.getByRole("radio").filter({ has: page.getByText(label, { exact: true }) });

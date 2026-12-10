@@ -17,7 +17,7 @@ const script: CaptureScript = async ({ page, fixtures, open, settle, shot, shotW
   await open({
     routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates } })),
   });
-  const settings = await fixtures.openMobileSheet(page, "ルート設定");
+  const settings = await fixtures.openMobileSheet(page, "settings");
   await settings.getByRole("radio", { name: "目的地" }).click();
   await settings.getByRole("button", { name: "目的地 未設定", exact: true }).click();
   const field = page.getByRole("searchbox", { name: "目的地を住所・施設名で検索" });
