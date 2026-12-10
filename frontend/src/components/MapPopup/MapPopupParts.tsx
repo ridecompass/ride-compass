@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { PointIconSwatch } from "@/components/PointIconSwatch/PointIconSwatch";
+import { List } from "@/components/ui/List/List";
 import { BackButton } from "@/components/ui/Button/Button";
 import { OffRoadDistanceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -103,9 +104,9 @@ export function FacilityRows({
 }) {
   const t = useTranslations("common.mapPopup");
   return (
-    <ul className="m-0 flex list-none flex-col divide-y divide-border p-0 tabular-nums">
+    <List textRows className="tabular-nums">
       {facilities.map((facility) => (
-        <li key={facility.key} className="flex items-center gap-1.5 py-1 first:pt-0 last:pb-0">
+        <li key={facility.key} className="flex items-center gap-1.5">
           <KindSwatch color={facility.color} glyph={facility.glyph} label={facility.kindLabel} />
           {/* 名前は空白（「吉野家 ボートレース戸田店」の間）で折り、語の途中では1語が行に収まらないときだけ折る。 */}
           <span className="min-w-0 flex-1 break-keep wrap-anywhere">
@@ -136,6 +137,6 @@ export function FacilityRows({
           )}
         </li>
       ))}
-    </ul>
+    </List>
   );
 }

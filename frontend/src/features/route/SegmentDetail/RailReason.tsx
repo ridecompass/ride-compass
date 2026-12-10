@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 
+import { List } from "@/components/ui/List/List";
 import { textVariants } from "@/components/ui/Text/Text";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { reachesMinute } from "@/lib/duration";
@@ -42,7 +43,7 @@ export default function RailReason({ segment }: { segment: RouteSegmentDetail })
   const { rows, sections, levels } = useClientConfig().roadClasses.avoidance;
   if (segment.avoidance_stretches.length === 0) return null;
   return (
-    <ul aria-label={t("route.segment.railReasons")} className="m-0 flex list-none flex-col gap-1 p-0">
+    <List textRows aria-label={t("route.segment.railReasons")}>
       {segment.avoidance_stretches.map((stretch) => {
         const row = rows.find((candidate) => candidate.key === stretch.row_key);
         const section = sections.find((candidate) => candidate.key === row?.heading);
@@ -70,6 +71,6 @@ export default function RailReason({ segment }: { segment: RouteSegmentDetail })
         // ルートは通る見込みの時間帯を前後に広げて交通規制を見込むので、地図（出発の時刻そのもので塗る）では規制の外に見える道もある。
         <li className={textVariants({ variant: "hint" })}>{t("route.segment.regulationMargin")}</li>
       )}
-    </ul>
+    </List>
   );
 }

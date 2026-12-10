@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
+import { List } from "@/components/ui/List/List";
 import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { DialogRoot, ScreenDialogContent } from "@/components/ui/Dialog/Dialog";
 import { LocateIcon } from "@/components/ui/icons/icons";
@@ -425,7 +426,7 @@ function Candidates({
         {t(onMap ? "showList" : "showMap")}
       </Button>
       {onMap && <CandidatesMap candidates={candidates} here={here} onChoose={onChoose} />}
-      <ul aria-label={t("candidates")} className={cn("flex flex-col gap-0.5", listClassName)}>
+      <List aria-label={t("candidates")} className={listClassName}>
         {candidates.map((candidate, index) => {
           const saved = savedPlaceAt(savedPlaces.places, candidate);
           return (
@@ -447,7 +448,7 @@ function Candidates({
             />
           );
         })}
-      </ul>
+      </List>
     </div>
   );
 }

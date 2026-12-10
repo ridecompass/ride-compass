@@ -6,6 +6,7 @@ import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } fr
 import LegendCheckboxList from "@/features/map/LegendCheckboxList/LegendCheckboxList";
 import LegendRow from "@/features/map/LegendCheckboxList/LegendRow";
 import { cn } from "@/lib/cn";
+import { List } from "@/components/ui/List/List";
 import { badgeVariants } from "@/components/ui/Badge/Badge";
 import { PointIconSwatch } from "@/components/PointIconSwatch/PointIconSwatch";
 import {
@@ -68,8 +69,8 @@ function renderSwatch(entry: LegendEntry) {
   );
 }
 
-// 「不明・他」等の受け皿は他の項目と同列の判定値ではないため区切る。
-const FALLBACK_ROW_CLASS = `mt-1 border-dashed pt-1 border-t border-border`;
+// 「不明・他」等の受け皿は他の項目と同列の判定値ではないため、上の行との間の線を破線にして見分ける。
+const FALLBACK_ROW_CLASS = "border-dashed";
 
 /** ▾の中の内訳。軸の全カテゴリを並べ、`axisId`を持つ軸はその場で絞り込める。持たない軸は非表示分を薄く見せる。 */
 export default function LegendDetails({
@@ -99,7 +100,7 @@ export default function LegendDetails({
           ) : (
             <>
               {axis.label && <div className="text-caption font-bold text-muted">{axis.label}</div>}
-              <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+              <List textRows>
                 {axis.legend.map((entry) => {
                   const hidden = axis.hiddenKeys.includes(entry.key);
                   return (
@@ -114,7 +115,7 @@ export default function LegendDetails({
                     </li>
                   );
                 })}
-              </ul>
+              </List>
             </>
           )}
         </div>
