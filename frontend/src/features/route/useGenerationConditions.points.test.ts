@@ -48,6 +48,14 @@ function point(index: number): Coordinates {
   return { latitude: 35 + index / 100, longitude: 139 };
 }
 
+/** 「＋ 経由地」を押してから地図で置くのを、地点ごとに繰り返す。 */
+function addWaypoints(result: ReturnType<typeof renderConditions>["result"], points: Coordinates[]) {
+  for (const at of points) {
+    act(() => result.current.selectPoint({ role: "waypoint", index: null }));
+    act(() => result.current.placeAtSelected(at, null));
+  }
+}
+
 beforeEach(() => {
   window.localStorage.clear();
   onBackend("GET", "/api/cost-axes", heldReplies().reply);
@@ -68,12 +76,20 @@ describe("地点", () => {
     expect(result.current.selectedPoint).toEqual({ role: "destination" });
   });
 
-  it("新しい経由地を選ぶと置くたびに足し、生成が受け付ける数に達したら、地図でも検索でもそれ以上は足さない（開いた候補の一覧から、達した後にも選べる）", () => {
+  it("新しい経由地を選んで置くと足して、足した経由地を選ぶ（次の空の行を足さない）", () => {
+    const { result } = renderConditions();
+    addWaypoints(result, [A]);
+    expect(result.current.selectedPoint).toEqual({ role: "waypoint", index: 0 });
+
+    act(() => result.current.placeAtSelected(B, null));
+    expect(result.current.waypoints).toEqual([B]);
+  });
+
+  it("生成が受け付ける数に達したら、地図でも検索でもそれ以上は経由地を足さない（開いた候補の一覧から、達した後にも選べる）", () => {
     const max = routeGenerateConfig.max_waypoints;
     const { result } = renderConditions();
+    addWaypoints(result, [...Array(max + 1).keys()].map(point));
     act(() => result.current.selectPoint({ role: "waypoint", index: null }));
-
-    for (let i = 0; i <= max; i++) act(() => result.current.placeAtSelected(point(i), null));
     act(() => result.current.placeFound("waypoint", candidateAt(A, "寄る店"), null));
 
     expect(result.current.waypoints).toEqual([...Array(max).keys()].map(point));
@@ -82,9 +98,7 @@ describe("地点", () => {
 
   it("番号を指した経由地を選ぶと、その経由地を置き直す", () => {
     const { result } = renderConditions();
-    act(() => result.current.selectPoint({ role: "waypoint", index: null }));
-    act(() => result.current.placeAtSelected(A, null));
-    act(() => result.current.placeAtSelected(B, null));
+    addWaypoints(result, [A, B]);
 
     act(() => result.current.selectPoint({ role: "waypoint", index: 0 }));
     act(() => result.current.placeAtSelected(C, null));
@@ -127,8 +141,7 @@ describe("地点", () => {
     },
   ])("$label", ({ selected, removed, after }) => {
     const { result } = renderConditions();
-    act(() => result.current.selectPoint({ role: "waypoint", index: null }));
-    for (const at of [A, B, C]) act(() => result.current.placeAtSelected(at, null));
+    addWaypoints(result, [A, B, C]);
     act(() => result.current.selectPoint({ role: "waypoint", index: selected }));
 
     act(() => result.current.removeWaypoint(removed));
@@ -221,8 +234,7 @@ describe("地点", () => {
     "通る順を入れ替える: $label",
     ({ destination, from, to, selected, origin, waypoints, placedDestination, after }) => {
       const { result, onOriginPlace } = renderConditions();
-      act(() => result.current.selectPoint({ role: "waypoint", index: null }));
-      for (const at of [A, B, C]) act(() => result.current.placeAtSelected(at, null));
+      addWaypoints(result, [A, B, C]);
       if (destination !== null) act(() => result.current.setDestination(destination));
       act(() => result.current.selectPoint(selected));
 
@@ -240,8 +252,7 @@ describe("地点", () => {
     const { result, onOriginPlace } = renderConditions();
     act(() => result.current.setDestination(D));
     act(() => result.current.setLoop(true));
-    act(() => result.current.selectPoint({ role: "waypoint", index: null }));
-    for (const at of [A, B]) act(() => result.current.placeAtSelected(at, null));
+    addWaypoints(result, [A, B]);
     act(() => result.current.selectPoint({ role: "origin" }));
 
     act(() => result.current.reorderPoints(0, 2, O));
