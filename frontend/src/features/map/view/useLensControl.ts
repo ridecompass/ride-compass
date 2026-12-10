@@ -146,7 +146,7 @@ export function useLensControl({
           ? null
           : t("map.lens.noCountedAxis", {
               tab: t("route.settingsTabs.weights"),
-              total: t("route.settings.total"),
+              total: totalLens?.label ?? "",
               disabled: DISABLED_LABEL,
             }),
       // タイルを取れない（出発時刻の風のコマが無い）間は失敗、コマの一覧を待つ間は読み込み中、それ以外は地図のソースの状態。

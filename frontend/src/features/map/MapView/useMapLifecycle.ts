@@ -5,12 +5,12 @@ import type * as maplibregl from "maplibre-gl";
 import type { ErrorEvent as MapLibreErrorEvent, Map as MapLibreMap } from "maplibre-gl";
 
 import type { Coordinates } from "@/types/route";
-import { createBaseMap, viewportOf } from "@/features/map/baseMap";
-import { BASEMAP_STYLE_URL } from "@/features/map/basemapStyle";
+import { createBaseMap } from "@/components/BaseMap/baseMap";
+import { BASEMAP_STYLE_URL } from "@/components/BaseMap/basemapStyle";
 import { basemapRoadWidthExpression, type BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { isStyleReady, reloadStyle } from "@/features/map/layers/mapStyleOps";
 import { registerJmaTileProtocol } from "@/features/map/layers/jmaTileProtocol";
-import type { MapLook } from "@/features/map/view/mapLook";
+import type { MapLook, MapViewport } from "@/features/map/view/mapLook";
 import { lensMapLayerId, type LayerDataStatusByLayer, type MapLayerDescriptor } from "@/features/map/layers/mapLayers";
 import { buildLayerDataSources } from "@/features/map/MapView/layerDataSources";
 import { useLayerDataStatus } from "@/features/map/MapView/useLayerDataStatus";
@@ -224,4 +224,17 @@ function reportBasemapRoadWidth(map: MapLibreMap, onBasemapRoadWidth: (width: Ba
   } catch (error) {
     debugLog("map:error", "背景の地図の道の太さを読めない", { message: String(error) }, "error");
   }
+}
+
+/** 地図が今見ている範囲。 */
+function viewportOf(map: MapLibreMap): MapViewport {
+  const bounds = map.getBounds();
+  return {
+    west: bounds.getWest(),
+    south: bounds.getSouth(),
+    east: bounds.getEast(),
+    north: bounds.getNorth(),
+    zoom: map.getZoom(),
+    bearing: map.getBearing(),
+  };
 }

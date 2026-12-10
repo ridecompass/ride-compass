@@ -12,7 +12,9 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { MapGestures, TAP_TOLERANCE_PX, type MapGestureEvent } from "./mapGestures";
+import { TAP_TOLERANCE_PX } from "@/components/BaseMap/baseMap";
+
+import { MapGestures, type MapGestureEvent } from "./mapGestures";
 
 const AT = { x: 100, y: 100 };
 const right = (px: number) => ({ x: AT.x + px, y: AT.y });

@@ -182,7 +182,7 @@ describe("スマホの板", () => {
     expect(screen.queryByRole("region", { name: translate("route.outcome.list") })).not.toBeInTheDocument();
   });
 
-  it("候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補だけになり、作り直しをやめると条件の板に残る", async () => {
+  it("候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補だけになり、作り直しで0件なら前の候補を残して作り直せなかったと窓で言い、作り直しをやめると条件の板に残る", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -217,6 +217,16 @@ describe("スマホの板", () => {
 
     await user.click(within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS }));
     await longerLoop();
+    jobs.respond([], LOOP_CONDITIONS, "条件に合う周回が見つかりませんでした");
+    await user.click(remake());
+    const notice = await screen.findByRole("dialog", { name: translate("route.generation.noticeTitle.remade") });
+    expect(notice).toHaveAccessibleDescription("条件に合う周回が見つかりませんでした");
+    await user.click(within(notice).getByRole("button", { name: translate("common.close") }));
+    expect(remake()).toHaveAccessibleName(dirtyName);
+    await user.click(board().getByRole("button", { name: BACK_TO_OUTCOME }));
+    expect(candidateCards()).toHaveLength(2);
+
+    await user.click(within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS }));
     jobs.keepRunning();
     await user.click(remake());
     await user.click(board().getByRole("button", { name: translate("route.generation.cancel") }));

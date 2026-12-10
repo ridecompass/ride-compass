@@ -212,6 +212,10 @@ export class StandInMap extends Evented {
   }
 
   fitBounds(bounds: FittedBounds["bounds"], options: { maxZoom?: number } = {}) {
+    // 本物は既定の上限へ渡した欄を重ねるので、`undefined`を置くと上限が消えて寄せ先が NaN になり、投げる。
+    if ("maxZoom" in options && options.maxZoom === undefined) {
+      throw new Error("Invalid LngLat object: (NaN, NaN)（fitBounds の maxZoom に undefined を渡した）");
+    }
     this.fits.push({ bounds, ...(options.maxZoom === undefined ? {} : { maxZoom: options.maxZoom }) });
     return this;
   }

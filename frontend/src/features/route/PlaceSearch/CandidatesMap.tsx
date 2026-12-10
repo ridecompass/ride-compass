@@ -1,15 +1,13 @@
 "use client";
 
 import * as maplibregl from "maplibre-gl";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { useTranslations } from "next-intl";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
-import { createBaseMap } from "@/features/map/baseMap";
-import { isStyleReady } from "@/features/map/layers/mapStyleOps";
-import { MapLoadingBadge } from "@/features/map/MapView/MapLoadStatus";
-import { createLocationMark } from "@/features/map/MapView/useRideFollow";
+import { createLocationMark } from "@/components/BaseMap/locationMark";
+import StaticMap from "@/components/BaseMap/StaticMap";
 import { CANDIDATE_NUMBER_CLASS } from "@/features/route/PlaceSearch/KnownPlaces";
-import { computePathBounds } from "@/lib/routeFit";
 import { cn } from "@/lib/cn";
 import type { Coordinates, PlaceCandidate } from "@/types/route";
 
@@ -31,30 +29,21 @@ interface CandidatesMapProps {
  */
 export default function CandidatesMap({ candidates, here, onChoose }: CandidatesMapProps) {
   const t = useTranslations("route.search");
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [loading, setLoading] = useState(true);
-  // 親が描くたびに作り直す`onChoose`で、地図を作り直さない。
-  const choose = useEffectEvent((candidate: PlaceCandidate) => onChoose(candidate));
+  // ピンは地図を作るときに置くので、押したときに親が今渡している`onChoose`を読む（親が描くたびに地図を作り直さない）。
+  const chooseRef = useRef(onChoose);
+  useEffect(() => {
+    chooseRef.current = onChoose;
+  });
   const hereLatitude = here?.latitude;
   const hereLongitude = here?.longitude;
+  const points = useMemo(() => {
+    const placed: [number, number][] = candidates.map((candidate) => [candidate.longitude, candidate.latitude]);
+    if (hereLatitude !== undefined && hereLongitude !== undefined) placed.push([hereLongitude, hereLatitude]);
+    return [placed];
+  }, [candidates, hereLatitude, hereLongitude]);
 
-  useEffect(() => {
-    const first = candidates[0];
-    if (!containerRef.current || first === undefined) return;
-    setLoading(true);
-    const map = createBaseMap({
-      container: containerRef.current,
-      center: [first.longitude, first.latitude],
-      zoom: FIT_MAX_ZOOM,
-    });
-    map.once("load", () => setLoading(false));
-    // 描ける前の失敗はスタイルが取れていない（`load`が来ない）ので、札を外して輪を回し続けない。
-    map.on("error", () => {
-      if (!isStyleReady(map)) setLoading(false);
-    });
-    const points: [number, number][] = candidates.map((candidate) => [candidate.longitude, candidate.latitude]);
+  function placeMarks(map: MapLibreMap) {
     if (hereLatitude !== undefined && hereLongitude !== undefined) {
-      points.push([hereLongitude, hereLatitude]);
       new maplibregl.Marker({ element: createLocationMark() }).setLngLat([hereLongitude, hereLatitude]).addTo(map);
     }
     // 1番が上に重なるよう、後ろの番号から置く（後に置いた印が上に描かれる）。
@@ -66,21 +55,23 @@ export default function CandidatesMap({ candidates, here, onChoose }: Candidates
       pin.setAttribute("aria-label", t("pin", { number: String(index + 1), name: candidate.name }));
       pin.addEventListener("click", (event) => {
         event.stopPropagation();
-        choose(candidate);
+        chooseRef.current(candidate);
       });
       new maplibregl.Marker({ element: pin, anchor: "center" })
         .setLngLat([candidate.longitude, candidate.latitude])
         .addTo(map);
     }
-    const bounds = computePathBounds([points]);
-    if (bounds !== null) map.fitBounds(bounds, { padding: FIT_PADDING_PX, maxZoom: FIT_MAX_ZOOM, animate: false });
-    return () => map.remove();
-  }, [candidates, hereLatitude, hereLongitude, t]);
+  }
 
   return (
-    <div className="relative h-64 w-full flex-none overflow-hidden rounded-sm border border-border">
-      <div ref={containerRef} className="size-full" aria-label={t("candidatesMap")} role="region" />
-      {loading && <MapLoadingBadge />}
-    </div>
+    <StaticMap
+      paths={points}
+      startZoom={FIT_MAX_ZOOM}
+      padding={FIT_PADDING_PX}
+      maxZoom={FIT_MAX_ZOOM}
+      className="h-64 flex-none"
+      label={t("candidatesMap")}
+      onCreate={placeMarks}
+    />
   );
 }

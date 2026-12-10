@@ -41,6 +41,7 @@ function parseLogLevel(line: string): LogLevelName | null {
 // プロセス内スナップショットのためポーリング不要）。
 export default function BackendLogsPanel() {
   const t = useTranslations("admin.logs");
+  const tDeveloper = useTranslations("admin.developer");
   const [contains, setContains] = useState("");
   const [minLevel, setMinLevel] = useState<LogLevelName | "">("WARNING");
   const [limit, setLimit] = useState(String(DEFAULT_LIMIT));
@@ -62,7 +63,7 @@ export default function BackendLogsPanel() {
   return (
     <Card className="flex flex-col gap-2">
       <div className={textVariants({ variant: "heading" })}>{t("title")}</div>
-      <p className={textVariants({ variant: "hint" })}>{t("hint")}</p>
+      <p className={textVariants({ variant: "hint" })}>{t("hint", { debugLog: tDeveloper("debugLog") })}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Select
           value={minLevel}

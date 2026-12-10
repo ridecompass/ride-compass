@@ -1,5 +1,5 @@
 /**
- * `RouteSettingsPanel/RouteSettingsPanel.tsx`——「負荷」タブ。一番上の「総合」ですべての要因の負荷を数える割合を、その下で費用の軸ごとに
+ * `RouteSettingsPanel/RouteSettingsPanel.tsx`——「負荷」タブ。一番上の総合の行ですべての要因の負荷を数える割合を、その下で費用の軸ごとに
  * 割合の段か無効を選ぶ。
  *
  * 見るもの: 一覧を取れないときの告知と再試行で軸が出ること、総合の行が軸の行より上に割合の段で出て、選ぶと総合の割合を上げること、
@@ -49,7 +49,7 @@ const levelsOf = async (name: string) => within(await screen.findByRole("radiogr
 const VIBRATION = translate("route.settings.axisScale", {
   axis: TWO_COST_AXES.axes.find(({ axis_id }) => axis_id === "vibration")!.label,
 });
-const OVERALL = translate("route.settings.totalScale");
+const OVERALL = translate("route.settings.totalScale", { total: TWO_COST_AXES.total_lens.label });
 const DISABLED = { name: DISABLED_LABEL };
 const RESET = { name: translate("route.settings.reset") };
 const axisLevel = (value: number) => ({ name: costLevelLabel(COST_MULTIPLIER_LEVELS, value) });

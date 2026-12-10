@@ -168,7 +168,7 @@ function iconImageExpression(layer: PointLayer, categories: readonly GlyphCatego
   ];
 }
 
-/** 点の大きさの倍率。点の大きさを持つ軸（事故の「死亡事故か」等）があれば、行ごとの倍率。 */
+/** 点の大きさの倍率。点の大きさを持つ軸があれば、行ごとの倍率。 */
 function iconScaleExpression(layer: PointLayer): unknown {
   const axis = sizeAxis(layer);
   if (axis === undefined) return 1;

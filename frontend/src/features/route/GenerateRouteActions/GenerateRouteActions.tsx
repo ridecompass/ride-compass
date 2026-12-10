@@ -143,6 +143,7 @@ export default function GenerateRouteActions({ generation, routeCount }: Generat
             dirty: String(dirty),
             dirtyText: CONDITIONS_DIRTY_TEXT,
             road: MAP_OVERLAY_GROUP_LABELS.road,
+            outcome: t("route.outcome.list"),
           })
         }
       />
