@@ -74,8 +74,7 @@ export function usePagePanels({
     setRidePanelOpen(false);
   }
 
-  // モバイルの板を候補の顔で見せる。閉じていれば小へ開く（閉じた候補の板は走るボタンだけで、候補のカードが見えない）。
-  // 閉じた板を、顔を出すときに小の段まで開く（閉じた段は主役の1行しか出さない）。
+  // モバイルの板を候補の顔で見せる。閉じていれば小の段まで開く（閉じた段は主役の1行しか出さず、候補のカードが見えない）。
   const openClosedSheet = useCallback(
     () => setSheetLevel((level) => (level === "closed" ? "small" : level)),
     [setSheetLevel],

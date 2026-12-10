@@ -1,7 +1,6 @@
 // 画面の設定（`GET /api/client-config`）を、テストが自分で組むための雛形。型はbackendの契約から生成したもの。
 //
 // **既定値は型を満たすための空だけ。** 道の区分と層は管理DBが持つ任意の値なので、見たい性質は呼び出し側が書く。
-import { clientConfigFromResponse, type ClientConfig } from "@/lib/clientConfig";
 // 地図の口（`features/map/regionApi.ts`）を読まない——テストの準備がこの足場を先に読むので、口を読むと、口のテストのタイルの
 // オリジンの差し替え（`vi.mock`）が効かなくなる。
 import type {
@@ -21,11 +20,6 @@ export function clientConfigResponse(overrides: Partial<ClientConfigResponse> = 
     route_profiles: [],
     ...overrides,
   };
-}
-
-/** 本番と同じ`clientConfigFromResponse`を通した画面の設定。 */
-export function clientConfigOf(overrides: Partial<ClientConfigResponse> = {}): ClientConfig {
-  return clientConfigFromResponse(clientConfigResponse(overrides));
 }
 
 /** 区分1つ。 */
