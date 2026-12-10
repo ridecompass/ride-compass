@@ -163,6 +163,9 @@ async function blockedDuring(gh, config, number, from) {
   return i.timelineItems.nodes.some((e) => e.actor?.login === config.claude);
 }
 
+// 本文から読む事実（本文・残りの条件・行き先を名指していない項目）。下見（src/gate.js: preview）は、書いたあとの本文をこれで事実へ入れる。
+export const bodyFacts = (body, number) => ({ body, remaining: remaining(body), unbound: unboundSteps(body, number) });
+
 // GraphQL の一覧の名前から ID を引く表。
 export const byName = (list) => Object.fromEntries(list.nodes.map((x) => [x.name, x.id]));
 
@@ -214,7 +217,6 @@ export async function readFacts(gh, config, number, runs) {
   // いれば、状態が動いた（検査の出ない push は検査へ渡していない）。
   const handed = Math.max(0, ...c.pullRequests.nodes.flatMap((x) => [x.mergedAt, x.timelineItems.nodes[0]?.createdAt,
     ...checkRuns(config, x.commits.nodes[0].commit).map((s) => s.createdAt)]).map((t) => Date.parse(t) || 0));
-  const conds = conditions(i.body);
   const ended = endedOf(nodes);
   // 読むのに要求の要る事実は、決め方が使うときだけ読む（src/decide.js: Need。src/gate.js: settle が読んで決め直す）:
   // superseded は、答えのあとにユーザーがステータスを変えたか開き直したか（その答えはユーザーの次の決定で置き換わり、当て直さない）。
@@ -226,10 +228,10 @@ export async function readFacts(gh, config, number, runs) {
     splitApproved: async () => {
       const from = p?.number ?? originOf(norm(i.body));
       return Boolean(from) && approvedSplitTitles(await allComments(gh, config, from)).includes(i.title.trim());
-    }, ranMoved: async () => handed > Date.parse(ended.from) || (await blockedDuring(gh, config, number, ended.from)) || movedOf(gh, config, number, ended, conds) };
+    }, ranMoved: async () => handed > Date.parse(ended.from) || (await blockedDuring(gh, config, number, ended.from)) || movedOf(gh, config, number, ended, conditions(i.body)) };
   return { ...task, later, author: i.author?.login, parent: p && { number: p.number }, origin: originOf(norm(i.body)), merged: Boolean(merged),
     blocking: i.blocking.nodes.filter((x) => x.state === "OPEN"), unread, answerRead, answerApplied, number,
-    id: i.id, closedAs: i.stateReason, body: i.body, remaining: conds.filter((x) => !x.done), unbound: unboundSteps(i.body, number), question, dead, types, dialog,
+    id: i.id, closedAs: i.stateReason, ...bodyFacts(i.body, number), question, dead, types, dialog,
     ids: { types: byName(t.issueTypes), labels: byName(t.labels) }, handed, ended: ended && { kind: ended.kind }, runs: held,
     // 閉じた・開き直したときに決め直す、矢印1本でつながる開いた issue（後・親・子）。
     near: [...i.blocking.nodes, ...(p ? [p] : []), ...i.subIssues.nodes].filter((x) => x.state === "OPEN").map((x) => x.number),
