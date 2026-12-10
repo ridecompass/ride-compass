@@ -24,10 +24,7 @@ const script: CaptureScript = async ({ page, fixtures, costAxes, translate, open
       await p.route("**/api/client-config*", (route) => route.fulfill({ json: config }));
     },
   });
-  const sheet = await fixtures.openMobileSheet(page, "settings");
-  await fixtures.expandMobileSheet(sheet);
-  await sheet.getByRole("button", { name: translate("route.routeForm.details") }).click();
-  await sheet.getByRole("tab", { name: translate("route.settingsTabs.weights") }).click();
+  const sheet = await fixtures.openMobileSettingsTab(page, translate("route.settingsTabs.weights"));
   await shot("ルート設定の負荷の割合", sheet);
   const speed = translate("conditions.bar.withValue", { name: translate("conditions.speed.name"), value: "" });
   await page.getByRole("button", { name: new RegExp(`^${speed}`) }).click();

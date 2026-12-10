@@ -75,7 +75,8 @@ export interface CaptureContext {
    * 非表示・画面に描かれていないときも止まるので、open の layers・位置・倍率で描かれる状態にしてから呼ぶ。
    */
   clickFeature(target: string): Promise<void>;
-  /** 地図に描かれた道を経度・緯度を渡さずに1本長押しし、道の詳細を開く。open の layers で道の層を出してから呼ぶ（例は examples/road-detail.ts）。 */
+  /** 地図に描かれた道を経度・緯度を渡さずに1本長押しし、道の詳細を開く。open の layers で道の層を出し、地図が押した物を開く意味の間に
+   * 呼ぶ。そうでなければ理由を出して止まる（例は examples/road-detail.ts）。 */
   longPressRoad(): Promise<void>;
   /**
    * URL が glob に当たる応答の本文を `transform` の返した JSON に替える。本物の応答を取ってから本文だけを替えるので、CORS 等の
