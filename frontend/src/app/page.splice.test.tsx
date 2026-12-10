@@ -118,7 +118,7 @@ describe("区間の差し替え", () => {
     ]);
 
     expect(await screen.findByRole("button", { name: translate("route.splice.undo") })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "道の詳細の見出し" })).toBeNull();
+    expect(screen.queryByRole("group", { name: translate("map.roadInspector.header") })).toBeNull();
     await user.click(screen.getByRole("button", { name: translate("route.splice.cancel") }));
     expect(selectedSectionOnMap()).toEqual([]);
   });

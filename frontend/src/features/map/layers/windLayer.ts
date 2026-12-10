@@ -1,5 +1,6 @@
 // 風の矢印（MSMの格子点の位置に、その格子点の風速・風向で描く）と、風速の凡例。
 
+import { translate } from "@/i18n/config";
 import palette from "@/types/generated/palette.json";
 import weatherScales from "@/types/generated/weather-scales.json";
 import { gridToFeatureCollection, type DynamicWeatherRenderPayload } from "@/features/map/layers/dynamicWeather";
@@ -20,7 +21,7 @@ export const WIND_SPEED_LEGEND_LEVELS: readonly LegendEntry[] = buildRangeLegend
   [WIND_CALM_THRESHOLD_MS, ...WIND_SPEED_COLOR_STOPS.slice(1).map((stop) => stop.speedMs)],
   [palette.semantic.no_data, ...WIND_SPEED_COLOR_STOPS.map((stop) => stop.color)],
   "m/s",
-  ["無風・矢印なし", ...WIND_SPEED_COLOR_STOPS.map((stop) => stop.name)],
+  [translate("map.legend.windCalm"), ...WIND_SPEED_COLOR_STOPS.map((stop) => stop.name)],
 ).map((band, index) => (index === 0 ? band : { ...band, mark: "windArrow" }));
 
 interface WindPointFeatureProperties {

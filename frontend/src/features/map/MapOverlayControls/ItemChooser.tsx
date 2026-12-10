@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { Button } from "@/components/ui/Button/Button";
 import { ListedIcon, UnlistedIcon } from "@/components/ui/icons/lucideIcons";
 import type { OverlayLayerChip } from "./OverlayLayerRow";
@@ -17,9 +19,10 @@ export default function ItemChooser({
   onToggleListed: (member: OverlayLayerChip) => void;
   onDone: () => void;
 }) {
+  const t = useTranslations("map.itemChooser");
   return (
     <div className={cn("my-0.5 px-2 py-1", "bg-surface-hover", "rounded-sm")}>
-      <p className={cn("text-caption", "m-0", "text-muted")}>一覧に並べる項目を選びます。地図には出しません。</p>
+      <p className={cn("text-caption", "m-0", "text-muted")}>{t("hint")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
         {members.map((member) => {
           const listed = isListed(member);
@@ -30,10 +33,10 @@ export default function ItemChooser({
                 variant="ghost"
                 size="bare"
                 aria-pressed={listed}
-                aria-label={`${member.label}を一覧に並べる`}
+                aria-label={t("listItem", { label: member.label })}
                 className={listed ? `text-accent-text` : undefined}
                 onClick={() => onToggleListed(member)}
-                usage="目が開いた項目を一覧に並べ、閉じた項目は並べません。地図に出すかは一覧のチェックで選びます。"
+                usage={t("listItemUsage")}
               >
                 <Icon size={16} />
               </Button>
@@ -46,8 +49,8 @@ export default function ItemChooser({
         })}
       </ul>
       <div className="flex justify-end">
-        <Button onClick={onDone} usage="選んだ項目で、ふだんの一覧に戻ります。">
-          完了
+        <Button onClick={onDone} usage={t("doneUsage")}>
+          {t("done")}
         </Button>
       </div>
     </div>

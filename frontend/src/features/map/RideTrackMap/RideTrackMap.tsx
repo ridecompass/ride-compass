@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { createBaseMap } from "@/features/map/baseMap";
@@ -18,6 +19,7 @@ const START_ZOOM = 12;
 
 /** 走行ログで1件の走りの線を描く地図。線の範囲へ寄せて出す。線が変わったら地図を作り直す。 */
 export default function RideTrackMap({ lines }: { lines: RideTrackLines }) {
+  const t = useTranslations("map");
   const containerRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
 
@@ -39,7 +41,7 @@ export default function RideTrackMap({ lines }: { lines: RideTrackLines }) {
 
   return (
     <div className={cn("relative h-72 w-full overflow-hidden", "rounded-sm border border-border")}>
-      <div ref={containerRef} className="size-full" aria-label="走った線の地図" role="region" />
+      <div ref={containerRef} className="size-full" aria-label={t("rideTrack")} role="region" />
       {loading && <MapLoadingBadge />}
     </div>
   );
