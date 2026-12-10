@@ -8,7 +8,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 /**
- * 基礎地図が描けるまで地図の中央に出す札。透けるので、描けた分のタイルは札の周りに見える。`compact`は小さな地図（俯瞰図）向けで、
+ * 基礎地図が描けるまで地図の中央に出す札。透けるので、描けた分のタイルは札の周りに見える。`compact`は小さな地図（全体図）向けで、
  * 輪だけを見せる（文は読み上げにだけ出す）。
  */
 export function MapLoadingBadge({ label, compact = false }: { label?: string; compact?: boolean }) {

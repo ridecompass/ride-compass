@@ -1,5 +1,5 @@
 /**
- * `MapOverlayControls.tsx`——「レイヤ」のボタンが開く一覧が、先頭のルートの行で選んだ候補の線を出し入れし、行のチェックでON/OFFし、
+ * `MapOverlayControls.tsx`——「地図に表示する情報」のボタンが開く一覧が、先頭のルートの行で選んだ候補の線を出し入れし、行のチェックでON/OFFし、
  * 行の▾で説明と内訳・案内・取得状態を行のすぐ下に開いて読ませ、内訳から凡例を絞り込めること。末尾のまとめての操作が、押せるときだけ押せること。
  *
  * ここで見ないもの:
@@ -170,10 +170,9 @@ describe("行の印", () => {
     expect(rowTitle("unfiltered")).toBeNull();
   });
 
-  it("「レイヤ」のボタンは、地図に出している件数と、どれかの行が凡例を絞り込んでいれば「絞り込み中」を説明に添える", () => {
+  it("地図に表示する情報のボタンは、地図に出している件数と、どれかの行が凡例を絞り込んでいれば「絞り込み中」を説明に添える", () => {
     const { rerender } = render(<MapOverlayControls {...propsOf([chip("on", { on: true }), chip("off")])} />);
     const unfiltered = translate("map.overlay.buttonDescription", {
-      factDisplay: translate("common.factDisplay"),
       list: LIST_NAME,
       count: "1",
     });
@@ -188,7 +187,7 @@ describe("行の印", () => {
   });
 });
 
-describe("範囲と色のタブ", () => {
+describe("見た目のタブ", () => {
   it.each([
     { routeOnly: false, choose: translate("map.look.routeOnly"), routeOnlyAfter: true },
     { routeOnly: true, choose: translate("map.look.wholeMap"), routeOnlyAfter: false },

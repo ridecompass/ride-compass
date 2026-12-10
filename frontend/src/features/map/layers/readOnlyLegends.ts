@@ -70,7 +70,7 @@ export const READ_ONLY_LEGENDS: Partial<Record<StaticMapLayerId, readonly ReadOn
     },
     ...precipitationElementLegendBlocks(),
   ],
-  // 道路の色分け（向かい風・追い風）と別の配色なので、凡例は「矢印[風速]」と明示する。
+  // 道路の色分け（向かい風・追い風）と別の配色なので、凡例は「風の矢印」と明示する。
   windVector: [
     {
       label: translate("map.legend.windArrows"),

@@ -22,7 +22,7 @@ interface EditDifferenceProps {
 }
 
 /**
- * 編集で作ったルートの中身の先頭に出す「元のルートとの差分」: 元の名前と距離・変えた区間の数（対応づけられなければそう言う）、
+ * 編集で作ったルートの中身の先頭に出す「元のルートとの違い」: 元の名前と距離・変えた区間の数（対応づけられなければそう言う）、
  * ルート結果と同じ指標の差、変えた区間（元の何km〜何km）ごとの長さの差。差の色は、減ったら楽になった側の色。
  */
 export default function EditDifference({ originName, origin, edited, onShowOrigin }: EditDifferenceProps) {

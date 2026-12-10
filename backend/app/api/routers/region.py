@@ -157,7 +157,7 @@ async def region_lens_tile(
         tile = await service.lens_tile(lens_id, z, x, y, frame, road_surface_frame, speed_kmh, preference.cost_preference,
                                        preference.settings, region_service.encode_lens_tile)
     if tile is None:
-        raise HTTPException(status_code=404, detail="この要因の値はありません。")
+        raise HTTPException(status_code=404, detail="この種類の負荷の値はありません。")
     return tile_response(tile)
 
 

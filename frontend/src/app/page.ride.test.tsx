@@ -2,12 +2,12 @@
  * `app/page.tsx`——トップページの走行モードのうち、走っている間に見えるもの。
  *
  * 見ること: 走行モードの間の配置（上の帯を走りの数字に替え、パネルと「現在地に移動」を隠し、選んだ候補のプロファイルを
- * 見るだけで地図の下に出すこと・「レイヤ」と「負荷の色分け」は走っていないときと同じに出し、走行中に効かない操作は出さないこと・
+ * 見るだけで地図の下に出すこと・「地図に表示する情報」と「負荷の色分け」は走っていないときと同じに出し、走行中に効かない操作は出さないこと・
  * 方位磁針で北が上と進む向きが上を切り替え、地図を指で動かして休んでいる間はその場で北が上に戻すこと）と、
  * 届いた現在地がプロファイルの印と地図のルート線の薄めと走りの帯の残りへ同じ距離で渡り、到着予想が位置を受けた時刻と選んだ候補の計画から出ること、この先の経由地の印に同じ見込みの時刻が添わること、
  * ルートを外れた・戻ったことが走りの帯に出ること、読み込み直しても走行モードが続くこと、
  * 読み込み直しで iPhone がスマホの向きを読む許しを聞けなかったら、走行中の知らせから求め直して現在地の印に向きを出せること、
- * 走行中も左下に俯瞰図を出すこと。
+ * 走行中も左下に全体図を出すこと。
  *
  * ここで見ないもの: 休む・帯の「ルート」で出したパネル・地図を押すこと・「走行開始」・スマホで走行中に地図の下の板を下げることは`app/page.rideControl.test.tsx`が見る。
  * 次に曲がる所のカードと札・音声案内・黒の画面は`app/page.rideGuidance.test.tsx`が見る。
@@ -88,7 +88,7 @@ describe("走行モード", () => {
     clickMap(HERE);
     expect(selectedSectionOnMap()).toEqual([]);
     // グラフに表示する情報は、ページが持つ1つの選択（はじめは標高）を走行中の図にも渡す。
-    await user.click(within(rideProfile()!).getByRole("tab", { name: translate("common.factDisplay") }));
+    await user.click(within(rideProfile()!).getByRole("tab", { name: translate("route.profile.layerPicker") }));
     await user.click(within(rideProfile()!).getByRole("button", { name: translate("route.profile.layerPicker") }));
     expect(
       within(screen.getByRole("dialog")).getByRole("checkbox", { name: translate("route.profile.elevation") }),
@@ -102,7 +102,7 @@ describe("走行モード", () => {
     expect(rideProfile()).toBeNull();
   });
 
-  it("走行中も「レイヤ」と「負荷の色分け」を出してピルから一覧を開け、出したまま現在地を追い、方位磁針で北が上と進む向きが上を切り替え、走行条件・「現在地に移動」は出さない", async () => {
+  it("走行中も「地図に表示する情報」と「負荷の色分け」を出してピルから一覧を開け、出したまま現在地を追い、方位磁針で北が上と進む向きが上を切り替え、走行条件・「現在地に移動」は出さない", async () => {
     const geolocation = installGeolocation(HERE);
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -147,7 +147,7 @@ describe("走行モード", () => {
     expect(screen.getByRole("button", { name: translate("map.navigation.headingUpFromNorthUp") })).toBeInTheDocument();
   });
 
-  it("走行中も、気象の層を出して寄せていれば左下に俯瞰図を出す", async () => {
+  it("走行中も、気象の層を出して寄せていれば左下に全体図を出す", async () => {
     onBackend("GET", "/api/weather/msm-grid", () =>
       Response.json({ times: [], latitude_step_deg: 0.05, longitude_step_deg: 0.0625, points: [] }),
     );

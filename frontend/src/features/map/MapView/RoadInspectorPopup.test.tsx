@@ -53,7 +53,7 @@ describe("RoadInspectorPopup", () => {
     expect(screen.getByRole("group", { name: translate("map.roadInspector.header") }).textContent).toBe(header);
   });
 
-  it("開いたら負荷を取りに行き、地図が塗る向きの区間の合計と負荷のある軸ごとの秒を出し、「換算前」に切り替えると軸ごとの元の事実を出す", async () => {
+  it("開いたら負荷を取りに行き、地図が塗る向きの区間の合計と負荷のある軸ごとの秒を出し、「元の値」に切り替えると軸ごとの元の事実を出す", async () => {
     const user = userEvent.setup();
     const direction = (climb: number) =>
       lensDirection(7, {

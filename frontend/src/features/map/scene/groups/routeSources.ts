@@ -1,4 +1,4 @@
-/** ルートの線のソース（候補・選択中・区間・乗り換えの帯・合成ルート・選んだ区間）。どのレイヤーがどのソースを
+/** ルートの線のソース（候補・選択中・区間・乗り換えの帯・組み合わせたルート・選んだ区間）。どのレイヤーがどのソースを
  * どの順に描くかは`scene/groups/routes.ts: routeGroup`が決める。 */
 import type { Feature, LineString, Position } from "geojson";
 

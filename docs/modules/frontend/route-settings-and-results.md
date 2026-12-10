@@ -45,9 +45,9 @@
 | `features/route/RouteOutcome/CandidateFigureNotes.tsx` | カードの所要時間と負荷の説明の(i)と、選んだ候補のデータが欠けた道のりの注意（下記「CandidateFigureNotes.tsx」）。置き場は`RouteOutcome.tsx`が決める |
 | `components/MapPopup/PenaltyBreakdown.tsx` | 区間の小窓と道の小窓の負荷の内訳（合計と、軸ごとの絵と値の1行。下記「PenaltyBreakdown.tsx」） |
 | `lib/routePenalty.ts` | 応答の代償の内訳を画面が読む形にする純関数（内訳の和・行の並べ方・「+N分」の書き方・1kmあたりの代償の秒）。候補・区間・編集の差・ルートの線の塗りが同じ関数を読む |
-| `features/route/routeTabLabel.ts` | 一覧の並び・群・名前（`features/route/routeTabLabel.ts: routeListEntries`。最速ルート・生成した候補・合成ルートの分け方は[ページ全体構成・状態管理](page-composition.md)「ルート結果の中身」）。種類と最速の印はbackendが付ける値（`route_generator.py: _label`）を読むだけで、idの文字列や要求の形から決め直さない。タブ列自体は`RouteOutcome.tsx`が組み立てる |
-| `features/route/routeEditDiff.ts` | 編集で作ったルートの元との差（距離・所要・負荷［代償の内訳の和の分］と、変えた区間の元の位置・長さの差）と、差の表記（`features/route/routeEditDiff.ts: formatDelta`）。指標は1つの表から作り（`features/route/routeEditDiff.ts: metricDifferences`。名前・桁・単位と元・編集後・差）、編集面（`RouteSplicePanel`）と「元のルートとの差分」（`features/route/routeEditDiff.ts: EditDifference`）が同じ表を読む——別々に持つと、片方だけ指標や桁が変わる。変えた区間は適用した乗り換えの手順からではなく、できた2本のEdge id列の差（`routeSplice.ts: pairedStretches`）から求める——乗り換えの範囲は適用した時点の経路に対する位置で、元の位置へ戻すには手順の全部が要る。区間の位置と長さは、道のりのグラフと同じ物差し（`lib/routeDistance.ts: routeEdgeKms`）で読む |
-| `features/route/EditDifference/EditDifference.tsx` | 編集で作ったルートの中身の先頭に出す「元のルートとの差分」。元の名前と距離・変えた区間の数（元と編集後で区間を対応づけられなければ、数と区間の並びを出さずに「変えた区間を対応づけられない」と言う——「0区間」と出すと変えていないように読める）、指標の差、変えた区間ごとの長さの差を並べ、アイコンの「元のルートを表示」で元のルートへ切り替える |
+| `features/route/routeTabLabel.ts` | 一覧の並び・群・名前（`features/route/routeTabLabel.ts: routeListEntries`。最速ルート・生成した候補・組み合わせたルートの分け方は[ページ全体構成・状態管理](page-composition.md)「ルート結果の中身」）。種類と最速の印はbackendが付ける値（`route_generator.py: _label`）を読むだけで、idの文字列や要求の形から決め直さない。タブ列自体は`RouteOutcome.tsx`が組み立てる |
+| `features/route/routeEditDiff.ts` | 編集で作ったルートの元との差（距離・所要・負荷［代償の内訳の和の分］と、変えた区間の元の位置・長さの差）と、差の表記（`features/route/routeEditDiff.ts: formatDelta`）。指標は1つの表から作り（`features/route/routeEditDiff.ts: metricDifferences`。名前・桁・単位と元・編集後・差）、編集面（`RouteSplicePanel`）と「元のルートとの違い」（`features/route/routeEditDiff.ts: EditDifference`）が同じ表を読む——別々に持つと、片方だけ指標や桁が変わる。変えた区間は適用した乗り換えの手順からではなく、できた2本のEdge id列の差（`routeSplice.ts: pairedStretches`）から求める——乗り換えの範囲は適用した時点の経路に対する位置で、元の位置へ戻すには手順の全部が要る。区間の位置と長さは、道のりのグラフと同じ物差し（`lib/routeDistance.ts: routeEdgeKms`）で読む |
+| `features/route/EditDifference/EditDifference.tsx` | 編集で作ったルートの中身の先頭に出す「元のルートとの違い」。元の名前と距離・変えた区間の数（元と編集後で区間を対応づけられなければ、数と区間の並びを出さずに「変えた区間を対応づけられない」と言う——「0区間」と出すと変えていないように読める）、指標の差、変えた区間ごとの長さの差を並べ、アイコンの「元のルートを表示」で元のルートへ切り替える |
 | `features/route/gpxExport.ts` | 候補1本をGPXとして書き出す（`features/route/gpxExport.ts: downloadGpx`。押す口は`RouteCandidateActions`の「GPX出力」）。点数を上限（`features/route/gpxExport.ts: MAX_GPX_TRACK_POINTS`）へ収めるとき、残す点を折れ線の形から選ぶ（下記「GPX書き出しの間引き」） |
 | `components/PinMark/PinMark.tsx` | 地点（出発地・経由地・目的地）の印の中身と背景色。行頭の印と地図のピンが共用する（下記「地点の指定」） |
 | `features/map/MapView/useMapMarkers.tsx` | 地図の地点の印（出発地・経由地・目的地）と選んでいる区間の印の作成・位置の更新・ドラッグ・後始末を1か所に持つフック。`MapView`は地図を作ったあとに呼ぶだけ（下記「地点の指定」「区間クリック詳細」） |
@@ -57,10 +57,10 @@
 | `hooks/useClientConfig.ts` | 画面の設定（`GET /api/client-config`。較正値・道の区分等）の取得。機能をまたいで読む形を`hooks/useClientConfig.ts: useClientConfig`が返す。1つの機能だけが読む形は、その機能が同じ取得の応答から`hooks/useClientConfig.ts: useClientConfigSelect`で導く（地図の道の線の層は[地図: レンズ・ルート色分け](map-axis-coloring.md)の`features/map/useMapCatalog.ts`）——共有の設定へ相乗りさせると、読み手が1機能だけの知識を共有の層が運ぶ。取れていないことの項目（`hooks/useClientConfig.ts: clientConfigFetchFailure`。常設ヘッダーの印）もここが持つ |
 | `lib/clientConfig.ts` | 上記フックが返す画面の設定の形（`lib/clientConfig.ts: ClientConfig`）を応答から導く純関数（`lib/clientConfig.ts: clientConfigFromResponse`）と、画面が読む較正値（`lib/clientConfig.ts: CLIENT_TUNING_IDS`・`lib/clientConfig.ts: clientTuningValue`。並べるidは生成物`route-generate-config.json`に在るものだけを型が通し、引けなければ既定を作らず`undefined`を返す）。取れるまでは較正値も道の区分も空で、ビルド時の写しで埋めない。フックが持つのは「いつ取りに行き、誰と共有するか」だけ |
 | `services/clientConfigApi.ts` | 上記フックが叩くbackend APIの薄いラッパーと、取れなかったときの知らせが名指す呼び名（`services/clientConfigApi.ts: CLIENT_CONFIG_LABEL`。「画面の設定」） |
-| `features/route/RouteProfile/RouteProfile.tsx` | 候補の中身の先頭と走行中の地図の下に出す道のりのグラフ。「負荷の色分け」（既定）と「レイヤ」のタブを持つ（名前は地図の2つの入口と同じ辞書の ID（`frontend/messages/ja.json`の`common.burdenPaint`・`common.factDisplay`）から引き、絵も地図の「レイヤ」のボタンと「負荷の色分け」のピルと同じ`lucideIcons.tsx: LayersStackIcon`・`BurdenPaintIcon`を付ける。出す情報のボタンは`ChooseItemsIcon`）。タブの切り替えは、結果も走行中も絵に名前を添え（「負荷の色分け」は、地図のピルと同じ短い形「色分け」を見せ、読み上げは元の名前）、出す情報のボタンと並べて右上に置く。結果の図は、図の枠の上の端に何の図か（「区間ごとの負荷」等）を左に書いた帯を持ち、切り替えはその帯の右に重なる。中身は帯の下から描き、名前にも切り替えにも隠れない（図の上に見出しだけの段を取らず、板を低く保つ）。走行中の図は帯を持たず、切り替えを図の右上に重ねて図の上に段を取らない。距離の目盛り（0・ルートの距離）は図の中の下の角に重ね、図の下に段を取らない（スマホの低い高さで図を大きく見せる。図の左上は値の目盛りに空けておく）。走りながら遠目に読むので、走行中は距離の目盛り・図の下の文字を結果の図より大きくし（`features/route/ProfileChart/profileScale.ts: profileTextClass`）、「レイヤ」の図には最初の折れ線の最高と最低の高さに単位つきの目盛り（「標高 32m」「12m」）を出す。結果も走行中もなぞって地点を選び（地図に印が出て、区間の小窓に中身が出る。図の下には出さない）、地点を選んでいる間は図の右上に「区間を地図に表示」（`features/route/SegmentDetail/SegmentDetail.tsx: SectionOnMapButton`）を置く。「負荷の色分け」は負荷のグラフ（`DifficultyProfile`）で、図の右上の「グラフに表示する要因」の一覧（下記「積む負荷の一覧」）でチェックした軸だけを積む——全部の軸を積むと色が混ざって、どの軸の負荷かが読めない。選びは端末に覚え、選んでいなければこのルートで塗る区間のある軸のうち負荷の大きい2つを積む。一覧は図の右上に重なって開くので図の高さを変えず、走行中の図にも出して、結果の図と同じ選びで積む。グラフの見方（何を積み、高さと面積が何か）は、この一覧の見出しの下に出す（右上に並べるボタンを、押せる大きさのまま図の右半分に収める）。「レイヤ」は、一覧で選んだ情報（地図の「レイヤ」とは別の選択）を同じ横軸に重ねた図（`features/route/RouteProfile/LayerProfile.tsx`）で、地点の選び方は「負荷の色分け」と同じ。どちらのタブも、置いた経由地を通る距離（応答の`waypoint_distances_km`）に縦の線と地図のピンと同じ番号の印を出す。印の下にその経由地へ着く見込みの時刻（「09:20着」）を添える——結果の図は候補の計画の時刻を`lib/routeClock.ts: routeClock`で距離から読み、走行中の図は走りの帯の到着予想と同じく最後に位置を受けた時刻から見込み直し、走り終えた経由地には添えない。利用者はそれを見て出発時刻・速度・経由地を変えて作り直す（時刻を指定してルートを合わせる形は持たない） |
-| `features/route/RouteProfile/LayerProfile.tsx` | 道のりのグラフの「レイヤ」の図。選んだ情報を同じ横軸に重ね、各情報の最高・最低を1行で図の下に出す（地点を選んでいるかに関わらず出し、選んでも図の高さを変えない）。道の区分の情報（道路の種類・路面の種類・トンネル・公園・水辺等）は折れ線の下に1本ずつ帯で並べる。現在地の印は最初の折れ線のその地点の値の高さに置く |
-| `features/route/RouteProfile/ProfileLayerPicker.tsx` | 道のりのグラフの右上のボタンから開く、図に出すものを選ぶ一覧の枠（ボタンに今出している数を出す）。「レイヤ」は重ねる情報の一覧（帯の情報の行には、帯に現れた行の凡例を添える）、「負荷の色分け」は積む負荷の一覧で、行は`RouteProfile.tsx`が並べる |
-| `features/route/RouteProfile/profileLayers.ts` | 道のりのグラフに重ねられるレイヤの宣言（`features/route/RouteProfile/profileLayers.ts: profileLayers`）。レイヤごとに名前・描き方・区間の応答から値を引く所を1か所に持ち、レイヤを足すときはここへ1行足す。描き方は2つで、折れ線は区間の形の点ごとの値（標高は点の3つ目。RFC 7946）を点ごとの道のりに沿ってつなぎ、値の無い点・形の無い区間で線を切る。区間の小窓の勾配は、区間の平均勾配（応答の`average_gradient_percent`）と区間の続く坂の斜度（応答の`sustained_gradient_percent`）で、どちらも区間の中の道の標高から計算し直さない——作り直すと、公道としてありえない間を外す backend の平均と食い違い、数十mの道の跳ね上がりを最大に拾う（`features/route/RouteProfile/profileLayers.ts: segmentGrades`）。帯は区間の中の区分の値（応答の`features/route/RouteProfile/profileLayers.ts: road_classes`）を距離の比で並べ、隣どうしで同じ行になる部分をつなぐ。区間の小窓の区分は、区間の区分の付く道（その他・該当なし・データなしを除く）に占める行の割合の多い順（`profileLayers.ts: segmentBandShares`）。帯にできるのは画面の設定が配る道の線の層（`features/route/RouteProfile/profileLayers.ts: profileLayers`が受け取る）と、区間に区分の並びを載せると源泉が宣言した層（生成物`mapDisplay.ts: mapDisplay.layers`の`segmentSeries`。値の語彙ごとの行は`profileLayers.ts: SERIES_BANDS`が持ち、語彙が増えれば型検査が落ちる）で、行の色・呼び名・「該当なし」「データなし」の分け方は地図の凡例と同じ行（`lib/mapDisplay/roadTracks.ts: roadTrackRows`）から引き、アイコンは地図の「レイヤ」の一覧と同じ引き方（`components/ui/icons/mapLayerIcons.ts: roadLayerIcon`・`mapLayerIcons.ts: MAP_LAYER_ICONS`）で引く。 |
+| `features/route/RouteProfile/RouteProfile.tsx` | 候補の中身の先頭と走行中の地図の下に出す道のりのグラフ。「負荷の色分け」（既定）と「重ねる情報」のタブを持つ（絵は「地図に表示する情報」のボタンと「負荷の色分け」のピルと同じ`lucideIcons.tsx: LayersStackIcon`・`BurdenPaintIcon`を付ける。出す情報のボタンは`ChooseItemsIcon`）。タブの切り替えは、結果も走行中も絵に名前を添え（狭いタブには短い形を見せ、読み上げは全体の名前。「重ねる情報」〔辞書の`route.profile.layerTab`〕の読み上げは一覧と同じ「グラフに表示する情報」、「負荷で色分け」〔地図のピルと同じ`common.burdenPaintShort`〕の読み上げは「負荷の色分け」）、出す情報のボタンと並べて右上に置く。結果の図は、図の枠の上の端に何の図か（「区間ごとの負荷」等）を左に書いた帯を持ち、切り替えはその帯の右に重なる。中身は帯の下から描き、名前にも切り替えにも隠れない（図の上に見出しだけの段を取らず、板を低く保つ）。走行中の図は帯を持たず、切り替えを図の右上に重ねて図の上に段を取らない。距離の目盛り（0・ルートの距離）は図の中の下の角に重ね、図の下に段を取らない（スマホの低い高さで図を大きく見せる。図の左上は値の目盛りに空けておく）。走りながら遠目に読むので、走行中は距離の目盛り・図の下の文字を結果の図より大きくし（`features/route/ProfileChart/profileScale.ts: profileTextClass`）、「重ねる情報」の図には最初の折れ線の最高と最低の高さに単位つきの目盛り（「標高 32m」「12m」）を出す。結果も走行中もなぞって地点を選び（地図に印が出て、区間の小窓に中身が出る。図の下には出さない）、地点を選んでいる間は図の右上に「区間を地図に表示」（`features/route/SegmentDetail/SegmentDetail.tsx: SectionOnMapButton`）を置く。「負荷の色分け」は負荷のグラフ（`DifficultyProfile`）で、図の右上の「グラフに表示する負荷」の一覧（下記「積む負荷の一覧」）でチェックした軸だけを積む——全部の軸を積むと色が混ざって、どの軸の負荷かが読めない。選びは端末に覚え、選んでいなければこのルートで塗る区間のある軸のうち負荷の大きい2つを積む。一覧は図の右上に重なって開くので図の高さを変えず、走行中の図にも出して、結果の図と同じ選びで積む。グラフの見方（何を積み、高さと面積が何か）は、この一覧の見出しの下に出す（右上に並べるボタンを、押せる大きさのまま図の右半分に収める）。「重ねる情報」は、一覧で選んだ情報（「地図に表示する情報」とは別の選択）を同じ横軸に重ねた図（`features/route/RouteProfile/LayerProfile.tsx`）で、地点の選び方は「負荷の色分け」と同じ。どちらのタブも、置いた経由地を通る距離（応答の`waypoint_distances_km`）に縦の線と地図のピンと同じ番号の印を出す。印の下にその経由地へ着く見込みの時刻（「09:20着」）を添える——結果の図は候補の計画の時刻を`lib/routeClock.ts: routeClock`で距離から読み、走行中の図は走りの帯の到着予想と同じく最後に位置を受けた時刻から見込み直し、走り終えた経由地には添えない。利用者はそれを見て出発時刻・速度・経由地を変えて作り直す（時刻を指定してルートを合わせる形は持たない） |
+| `features/route/RouteProfile/LayerProfile.tsx` | 道のりのグラフの「重ねる情報」の図。選んだ情報を同じ横軸に重ね、各情報の最高・最低を1行で図の下に出す（地点を選んでいるかに関わらず出し、選んでも図の高さを変えない）。道の区分の情報（道路の種類・路面の種類・トンネル・公園・水辺等）は折れ線の下に1本ずつ帯で並べる。現在地の印は最初の折れ線のその地点の値の高さに置く |
+| `features/route/RouteProfile/ProfileLayerPicker.tsx` | 道のりのグラフの右上のボタンから開く、図に出すものを選ぶ一覧の枠（ボタンに今出している数を出す）。「重ねる情報」は重ねる情報の一覧（帯の情報の行には、帯に現れた行の凡例を添える）、「負荷の色分け」は積む負荷の一覧で、行は`RouteProfile.tsx`が並べる |
+| `features/route/RouteProfile/profileLayers.ts` | 道のりのグラフに重ねられるレイヤの宣言（`features/route/RouteProfile/profileLayers.ts: profileLayers`）。レイヤごとに名前・描き方・区間の応答から値を引く所を1か所に持ち、レイヤを足すときはここへ1行足す。描き方は2つで、折れ線は区間の形の点ごとの値（標高は点の3つ目。RFC 7946）を点ごとの道のりに沿ってつなぎ、値の無い点・形の無い区間で線を切る。区間の小窓の勾配は、区間の平均勾配（応答の`average_gradient_percent`）と区間の続く坂の斜度（応答の`sustained_gradient_percent`）で、どちらも区間の中の道の標高から計算し直さない——作り直すと、公道としてありえない間を外す backend の平均と食い違い、数十mの道の跳ね上がりを最大に拾う（`features/route/RouteProfile/profileLayers.ts: segmentGrades`）。帯は区間の中の区分の値（応答の`features/route/RouteProfile/profileLayers.ts: road_classes`）を距離の比で並べ、隣どうしで同じ行になる部分をつなぐ。区間の小窓の区分は、区間の区分の付く道（その他・該当なし・データなしを除く）に占める行の割合の多い順（`profileLayers.ts: segmentBandShares`）。帯にできるのは画面の設定が配る道の線の層（`features/route/RouteProfile/profileLayers.ts: profileLayers`が受け取る）と、区間に区分の並びを載せると源泉が宣言した層（生成物`mapDisplay.ts: mapDisplay.layers`の`segmentSeries`。値の語彙ごとの行は`profileLayers.ts: SERIES_BANDS`が持ち、語彙が増えれば型検査が落ちる）で、行の色・呼び名・「該当なし」「データなし」の分け方は地図の凡例と同じ行（`lib/mapDisplay/roadTracks.ts: roadTrackRows`）から引き、アイコンは「地図に表示する情報」の一覧と同じ引き方（`components/ui/icons/mapLayerIcons.ts: roadLayerIcon`・`mapLayerIcons.ts: MAP_LAYER_ICONS`）で引く。 |
 | `features/route/RouteProfile/useProfileLayers.ts` | グラフに出す情報（コードの名前はレイヤ）の選択。端末に覚え（既定は標高）、宣言から消えたレイヤは読むときに捨てる。ページが1つ持ち、結果と走行中の図が同じ選択を読む |
 | `features/route/ProfileChart/ProfileChart.tsx` | 道のりのグラフの枠（横軸の尺・横になぞる・押して地点を選ぶ・走行中の現在地・経由地の線と番号の印）。負荷のグラフとレイヤのグラフが中身だけを差し込む。押せる図は縦のなぞりを板・パネルのスクロールへ渡し（`touch-action: pan-y`）、縦に動き出した操作では地点を選ばない。走行中は、現在地の距離に縦の線（折れ線の青と見分ける文字の色）と地図の現在地と同じ青の丸い印（高さは中身が渡す）を出し、走り終えた所は中身の色を抜いて地図の走り終えた線と同じ濃さへ薄め、残りは元の色のまま描く。走り終えた経由地の線と番号の印も同じ濃さまで薄める。中身が渡す値の目盛り（`features/route/ProfileChart/ProfileChart.tsx: valueTicks`）を図の左の端に重ねる。結果の図だけ、枠の上の端に図の名前の帯を持ち、中身はその下から描く。中身の高さ（帯を除く）は置き場が CSS の変数`--profile-chart-height`で決め、無ければ走行中の地図の下に出す図の高さになる |
 | `features/route/ProfileChart/profileScale.ts` | 道のりのグラフの横軸の尺（`features/route/ProfileChart/profileScale.ts: useProfileScale`。右端は渡された距離とルートの長さの長い方）と描画の座標の大きさ、図の文字の大きさ（`features/route/ProfileChart/profileScale.ts: profileTextClass`）。枠と中身の両方が読む |
@@ -76,7 +76,7 @@
 | `features/route/RouteSplicePanel/RouteSplicePanel.tsx` | 区間の乗り換えの結果面（「ルートの候補」が編集モードのときの中身）。**選ぶのは地図、パネルは結果だけ**——地図の破線が「いまの道から乗り換えられる先」・太い実線が「いま作っているルート」で、タップすると乗り換わり、その先の分かれ道が次の破線になる（次に選べる区間は`features/route/routeSplice.ts: buildSplicedShape`が組む「いまの組み合わせ」との差として求めるため、乗り換え先の道の上の分岐もそのまま現れる。候補どうしが同じ地点を通るかはbackendが返すNode id［`node_ids`］で判定し、**当てると一度通った地点へ戻る代替は選択肢に出さない**——backendは連結性しか見ず、折り返しも走れはするため落とさない）。パネルは元と編集後の指標の表（`SpliceMetricGrid.tsx`）と、軸別の負荷の差の棒（`SpliceDeltaBar.tsx`）を出す。棒に出すのは差が下限に届いた軸だけで、差の大きい順に並べる。戻すのは見出し行の「元に戻す」「すべて元に戻す」で、巻き戻せるのは直前の1手ずつ（適用済みの範囲はその時点の経路に対する位置のため、途中だけは外せない）。評価した組み合わせが既にある候補と同じ道なら、その候補の一覧での名前で同じ道だと出し、見出し行の作成を外してその行に「「◯」に切り替える」を置く（押しても新しく足さずにその候補を選ぶので、押す前にそれと分かるようにする。押すと作成と同じく編集を閉じてその候補を選ぶ）。差分を見たのにどの軸の差も棒に出す下限に届かなければ、「プレビュー」を押す案内を残さず、どの軸もほぼ変わらないと出す（押しても何も変わらない案内にしない）。`edge_ids`が空の候補では「差が無い」と「そもそも出せない」を区別して伝える。使い方は画面へ書かず見出し脇の(i)の奥に置き、見出し行の操作（1つ戻す・全部戻す・差分を見る・作成）はアイコンを添えた文字のボタン |
 | `features/route/RouteSplicePanel/SpliceMetricGrid.tsx` | 編集面の指標の表。ルート結果と同じ指標（`features/route/routeEditDiff.ts: metricDifferences`。距離・所要・負荷）で元と編集後を並べる（1セルに「元→編集後 差」を収め、列見出しを持たない） |
 | `features/route/RouteSplicePanel/SpliceDeltaBar.tsx` | 編集面の軸別の負荷の差（`features/route/RouteSplicePanel/SpliceDeltaBar.tsx: AxisDelta`。分）。軸別は2本並べず**差だけの1本**（中央が0・左が楽になった側・長さが変化量・色は軸チップと同じ） |
-| `features/route/useRouteResults.ts` | 「ルートの候補」の状態: 生成した候補・編集で作ったルート（作った順の番号と元にしたルートのid）・一覧の並びと名前（`routeTabLabel.ts: routeListEntries`。名前はカード・地図の札・「元のルートとの差分」が読む）・選んだ候補・地図で押した区間。生成の結果で入れ替えると先頭を選び、編集で作ったルート・押した区間を外す。編集で作ったルートは元を上書きせず別の1本として足して選ぶ（編集で作ったルートをさらに編集したものも、元はその編集）。そのidは作った順の番号で画面が振る（backendは合成のルートへ毎回同じidを返すため、同じ生成へ何本も足すと重なる）。タブを選び替えると押した区間を外す。乗り換えで作った経路が既にある候補と同じ道だったときは、その候補を「同じ道だったので選んだ」と分かる形で選ぶ（`features/route/useRouteResults.ts: reusedRouteId`）——選択と1つの状態に持ち、どの操作で選び直しても外れる |
+| `features/route/useRouteResults.ts` | 「ルートの候補」の状態: 生成した候補・編集で作ったルート（作った順の番号と元にしたルートのid）・一覧の並びと名前（`routeTabLabel.ts: routeListEntries`。名前はカード・地図の札・「元のルートとの違い」が読む）・選んだ候補・地図で押した区間。生成の結果で入れ替えると先頭を選び、編集で作ったルート・押した区間を外す。編集で作ったルートは元を上書きせず別の1本として足して選ぶ（編集で作ったルートをさらに編集したものも、元はその編集）。そのidは作った順の番号で画面が振る（backendは合成のルートへ毎回同じidを返すため、同じ生成へ何本も足すと重なる）。タブを選び替えると押した区間を外す。乗り換えで作った経路が既にある候補と同じ道だったときは、その候補を「同じ道だったので選んだ」と分かる形で選ぶ（`features/route/useRouteResults.ts: reusedRouteId`）——選択と1つの状態に持ち、どの操作で選び直しても外れる |
 | `features/route/RouteOutcome/RouteOutcome.tsx` | 「ルートの候補」の中身: 生成前・生成中・候補0件・失敗の案内、候補の一覧（横に並ぶカード`components/ui/ChoiceCards/ChoiceCards.tsx`。群の印と区切りの線・名前・所要時間・距離・「負荷 +○分」［内訳の和。`lib/routePenalty.ts: formatPenalty`］。列ごとにいちばん小さい値を緑の下地で強める）と、その下の行（スマホは詳細の入口「区間ごとの負荷 ›」・「走行開始」）、選んだ候補の詳細（`RouteOutcomeDetail`: データが欠けた道のりの注意・道のりのグラフ・編集で作ったルートなら`EditDifference`。デスクトップはカードの下に続け、スマホは詳細の画面に出す）、編集中は`RouteSplicePanel.tsx: RouteSplicePanel`（[ページ全体構成・状態管理](page-composition.md)「ルート結果の中身」）。費用の軸の一覧（`hooks/useCostAxisCatalog.ts: useCostAxisCatalog`）を読み、内訳の行の名前と色を引いて、子と編集面へ渡す。乗り換えで作った経路が既にある候補と同じ道で、その候補を選んだときは、一覧の上にそのことを候補の名前で出す。選んだカードは、一覧の横だけを送って見える範囲へ出す |
 | `features/route/RouteCandidateActions/RouteCandidateActions.tsx` | 選んでいる候補1本への操作の持ち主。「走行開始」（`RideRouteButton`。その候補で走行モードを始める。`RouteOutcome.tsx`が選んだ候補の1行に置き、走っている間は出さない）と、合成［始められるときだけ。押すと区間の選択を外す］・GPX出力の「その他（⋮）」の項目を返す`RouteCandidateActions`。後者は`RouteOutcomeHeaderActions.tsx`が自分の「その他」の奥に置き、全消去を続けて並べる。編集の間は出さない（「その他」の奥は全消去だけになる） |
 | `features/route/RouteOutcome/RouteOutcomeHeaderActions.tsx` | 「ルートの候補」の見出しの行の右: カードの数字の説明の(i)、選んでいる候補1本へのほかの操作と、全消去（確認の窓で「削除」を押したときだけ消す） |
@@ -87,7 +87,7 @@
 | `features/route/useSpliceOptions.ts` | 区間の乗り換えの編集で、いまの組み合わせ（元の候補へ適用した乗り換えを当てた形。`features/route/routeSplice.ts: buildSplicedShape`）と、そこから次に選べる乗り換え先（`features/route/stretchAlternatives.ts: stretchAlternativeGroups`）と地図の帯を導く。区間を割る下限が無い間は乗り換え先を作らない |
 | `features/map/scene/groups/routes.ts`（乗り換え帯の箇所） | 他の候補が別の道を通る区間を地図へ帯で描き、**タップでその道を選べる**（`onSpliceStretchSelect`。選ぶ操作の中心を地図へ置く——パネルの行だけで選ばせると、どの行がどの帯かを目で対応づける必要がある。帯と当たり判定は役割`features/map/scene/groups/routes.ts: spliceBandLine`・`features/map/scene/groups/routes.ts: spliceBandHit`として宣言する）。帯はどれも破線で描く。タップして乗り換えた先は帯ではなく、いま作っているルート（太い実線）の一部として描かれる。破線の刻みは配列で持つ（feature式に依存しない） |
 | `features/map/scene/groups/routes.ts` | ルート候補・選択中ルート・区間色分け・乗り換え帯・選んだ区間の範囲の縁取りの宣言。状態から載るべきレイヤーの並びを返すだけで、地図を直接は触らない |
-| `features/map/scene/groups/routeSources.ts` | ルートの線のソース（候補の参考線・選択中・区間・乗り換え帯・合成ルート・選んだ区間）の名前と中身（`features/map/scene/groups/routeSources.ts: routeSourceEntries`）。どのレイヤーがどのソースを描くかは`routes.ts`が決める |
+| `features/map/scene/groups/routeSources.ts` | ルートの線のソース（候補の参考線・選択中・区間・乗り換え帯・組み合わせたルート・選んだ区間）の名前と中身（`features/map/scene/groups/routeSources.ts: routeSourceEntries`）。どのレイヤーがどのソースを描くかは`routes.ts`が決める |
 
 ## RouteSettingsPanel.tsx（一般向けメイン設定面）
 
@@ -150,7 +150,7 @@
 ## CandidateFigureNotes.tsx（カードの数字の説明と、推定の注意）
 
 `RouteOutcome.tsx`（[ページ全体構成・状態管理](page-composition.md)「ルート結果の中身」参照）が置く、カードの数（所要時間・負荷）の
-説明の(i)と、選んだ候補の所要時間の前提が崩れたことの注意。数そのものはカードが出し、ここは数を出さない。負荷の要因ごとの
+説明の(i)と、選んだ候補の所要時間の前提が崩れたことの注意。数そのものはカードが出し、ここは数を出さない。負荷の種類ごとの
 内訳と事実は、道のりのグラフの右上の一覧（下記「積む負荷の一覧」）が出す。
 
 - **負荷**: 避けたいもの（登り・止まる回数・路面の振動等の費用の軸）を通る代償を、所要時間に上乗せした秒として数えたもの
@@ -158,7 +158,7 @@
   好む道で下げて負になった秒は「−」で書く（`lib/routePenalty.ts: formatPenalty`）。
   所要時間と負荷の和が候補を並べた費用になる。
 - **所要時間と負荷の説明**: 見出しの行の1つの(i)が、カードの数字と印の読み方・所要時間・負荷・候補の並びを、見出しを付けて1つずつ1文で説明する
-  （読み方だけを短く言い、負荷の要因ごとの内訳は道のりのグラフの右上の一覧が出す）。(i)の文のうち backend の宣言から決まる部分（所要時間の見積もり方・候補の並べ方は生成物
+  （読み方だけを短く言い、負荷の種類ごとの内訳は道のりのグラフの右上の一覧が出す）。(i)の文のうち backend の宣言から決まる部分（所要時間の見積もり方・候補の並べ方は生成物
   `route-generate-config.json`、費用の軸の名前は`/api/cost-axes`）は、配られた文と名前を差し込み、画面で書き直さない。
 - **所要時間の前提が崩れたことの注意**: 選んだ候補の`missing_travel_data_share`（所要時間の計算で値が欠けて埋めた道のりの割合）が
   丸めて1%以上なら、その百分率に生成物`route-generate-config.json`の`missing_travel_data_heading`を続けた1行をカードのすぐ下に出し、どう埋めたかは
@@ -167,9 +167,9 @@
 - 候補タブの並び順は、最速の印の1本が比べる基準として先頭、残りはbackendの費用の順（`routeTabLabel.ts: routeListEntries`。
   [ページ全体構成・状態管理](page-composition.md)参照）。
 
-## 積む負荷の一覧（`RouteProfile.tsx`の「グラフに表示する要因」）
+## 積む負荷の一覧（`RouteProfile.tsx`の「グラフに表示する負荷」）
 
-道のりのグラフの「負荷の色分け」の右上のボタン（「レイヤ」の一覧と同じ`ProfileLayerPicker.tsx`。今積んでいる数の印つき）から開く。行は
+道のりのグラフの「負荷の色分け」の右上のボタン（「重ねる情報」の一覧と同じ`ProfileLayerPicker.tsx`。今積んでいる数の印つき）から開く。行は
 「チェック・色・軸の名前・その軸の事実・ルート全体の負荷の分」で、チェックで積む軸を足し・外す（選びは端末に覚える）。
 
 - 行は費用の軸の一覧（`GET /api/cost-axes`）の順で（`lib/routePenalty.ts: penaltyRows`）、届いた一覧に無い軸は投げる。秒が0の軸も行に
@@ -185,7 +185,7 @@
 ## PenaltyBreakdown.tsx（区間と道の負荷の内訳）
 
 区間の小窓と道の小窓が出す、負荷の内訳。負荷の合計（太字）と、軸ごとの絵と値を1行に並べ（軸の名前は読み上げにだけ出す）、
-合計の文・出す軸・値の文は呼ぶ側が決める（区間は合計を出さず、分に丸めて1分に満たない軸を外す——1分に満たない負荷は、区間を避けるかの判断を変えない。道は秒で0の軸を外すか、「換算前」なら事実のある軸の事実）。並びと色は上の「積む負荷の一覧」と同じ`penaltyRows`から作る。絵の色は軸ごとの色
+合計の文・出す軸・値の文は呼ぶ側が決める（区間は合計を出さず、分に丸めて1分に満たない軸を外す——1分に満たない負荷は、区間を避けるかの判断を変えない。道は秒で0の軸を外すか、「元の値」なら事実のある軸の事実）。並びと色は上の「積む負荷の一覧」と同じ`penaltyRows`から作る。絵の色は軸ごとの色
 （`hooks/useCostAxisCatalog.ts: CostAxisCatalog.axisColors`）で、道のりのグラフの負荷の面と編集面の差の棒も同じ色で塗る。
 割合の帯は持たない（長さがいつも全幅で、区間の重さが読めない）。行は小窓の幅を決めず、上の行が決めた幅の中で軸のまとまりごとに折り返す。
 
@@ -227,7 +227,7 @@
 地図の小窓の×か、何も無い所を押すと`selectedRouteSegment`をnullへ戻す。
 事実・生値・材料の値は区間の詳細には出さない（事実はルート全体だけが持つ）。
 
-**近くの点**は、生成の応答に載せず、ルートを選んでいる間、地図が「レイヤ」で出している点の層のうちルートの線に近い点だけを描く
+**近くの点**は、生成の応答に載せず、ルートを選んでいる間、地図が「地図に表示する情報」で出している点の層のうちルートの線に近い点だけを描く
 （近さと描き方は[静的地図レイヤー](static-map-layers.md)「ルートの近くの点」）。点を押すと点の小窓を開き、
 区間の小窓から開いたときは上の帯の「区間」で区間の中身へ戻れる。点の小窓の行には、走行中だけ現在地からの残り（「あと1.2km」）を
 出す（`lib/mapDisplay/sidePoints.ts: routeSide`）。走っていない間は、ルートの上の前後の距離を出さない（起点にする点が無い）。
@@ -404,7 +404,7 @@ distance・maxRoutesはいずれもstring stateのまま`useGenerationConditions
 - **行を押すとその地点を選び、その行に付く小窓で探す**（下記「住所・施設名で検索」）。小窓を閉じている間は、地図のタップも選んでいる地点を置く
   （下記「地図で指定」）。行の右の「地図で指定」は、小窓を開かずにその地点を選ぶ（小窓のチップと同じく、地図で置ける間だけ出す）。選んでいる行は強調色の枠と面で出す。**何も押していなければ出発地**を選んでいる（経由地も目的地も置かない人が、
   開いてすぐ出発地を直せる。周回を作る人が地図を触っても目的地が置かれない）。「経由地を追加」を押すと目的地の手前に新しい経由地の行
-  （「探すか、地図をタップ」。地図で置けない間——区間の差し替えの編集中等——は地図を案内しない）を出す。小窓は開かず、ほかの行と同じく、名前を押して探すか、地図を押すか（地図で置ける間）、「保存済みの地点」で保存した地点から選ぶ。地図を押して置くと、その経由地を選ぶ（探して置いたときと同じ。次の空の行は足さず、板を低く保つ。続けて足すときは、また「経由地を追加」を押す）。
+  （「探すか、地図をタップ」。地図で置けない間——区間の入れ替えの編集中等——は地図を案内しない）を出す。小窓は開かず、ほかの行と同じく、名前を押して探すか、地図を押すか（地図で置ける間）、「保存済みの地点」で保存した地点から選ぶ。地図を押して置くと、その経由地を選ぶ（探して置いたときと同じ。次の空の行は足さず、板を低く保つ。続けて足すときは、また「経由地を追加」を押す）。
   新しい経由地の行の✕で、足すのをやめて出発地に戻る。選んだ経由地が消えた・目的地を選んだまま周回にしたときも出発地に戻る。
 - **並べ替えは行の右のつまみ**: 押さえたまま上下へ動かすと、行が指に付き、入る所をほかの行が空け、離した所の役割になる
   （`RouteForm/useReorderDrag.ts`。一番上が出発地、一番下が目的地）。選んでいた地点は、番号・役割が変わっても同じ地点を選んだままにする。

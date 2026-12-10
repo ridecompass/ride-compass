@@ -34,7 +34,7 @@ function boxesPath(boxes: readonly ProfileBox[], xOf: (km: number) => number): s
     .join("");
 }
 
-/** 区間ごとの負荷。横が距離、縦が区間ごとの1kmあたりの道の負荷で、塗った面積が負荷の要因ごとの和になる。 */
+/** 区間ごとの負荷。横が距離、縦が区間ごとの1kmあたりの道の負荷で、塗った面積が負荷の種類ごとの和になる。 */
 export default function DifficultyProfile({
   scale,
   axisOrder,

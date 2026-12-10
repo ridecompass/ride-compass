@@ -56,11 +56,11 @@ interface RouteProfileProps {
   arrivalClock: ((km: number) => number) | null;
   /** グラフに出す情報の選択（結果と走行中の図で1つを共有する）。 */
   layers: ProfileLayerSelection;
-  /** 走行中の地図の下の図。目盛り・図の下の文字を大きくし、「レイヤ」の図に値の目盛りを出す。 */
+  /** 走行中の地図の下の図。目盛り・図の下の文字を大きくし、「重ねる情報」の図に値の目盛りを出す。 */
   riding?: boolean;
 }
 
-/** 道のりのグラフ。地図の2つの入口と同じ名前のタブで、「負荷の色分け」は区間の1kmあたりの負荷を、「レイヤ」は選んだ情報（標高の折れ線・道の区分の帯等）を、
+/** 道のりのグラフ。地図の2つの入口と同じ絵のタブで、「負荷の色分け」は区間の1kmあたりの負荷を、「重ねる情報」は選んだ情報（標高の折れ線・道の区分の帯等）を、
  * 同じ横軸で出す。選んだ地点の中身は地図の区間の小窓が出す。 */
 export default function RouteProfile({
   segments,
@@ -128,13 +128,13 @@ export default function RouteProfile({
   return (
     <Tabs value={tab} onValueChange={setTab} className="relative flex flex-col gap-1">
       {/* 切り替えと出す情報のボタンは右上に重ねる（図の見方の文は、出す情報の一覧の頭に置く）。結果の図では図の上の端の名前の帯に載って中身に掛からず、帯の無い走行中の図では
-          図に重なる（低い高さで図を大きく見せる）。図の左上は値の目盛りに空けておく。重ねた部品の外では、図をなぞって地点を選べる。切り替えは地図の「レイヤ」の
-          ボタンと「負荷の色分け」のピルと同じ絵と名前で出す（負荷の方は、ピルと同じ短い名前を見せる）。 */}
+          図に重なる（低い高さで図を大きく見せる）。図の左上は値の目盛りに空けておく。重ねた部品の外では、図をなぞって地点を選べる。切り替えは地図の情報の
+          ボタンと負荷の色分けのピルと同じ絵で出し、狭いタブには短い名前を見せて、読み上げで全体の名前を言う。 */}
       <div className="pointer-events-none absolute top-0.5 right-1 z-10 flex items-start gap-1 [&>*]:pointer-events-auto">
         <TabsList aria-label={tp("tabs")} variant="overlay">
-          <TabsTrigger value="layer" usage={tp("layerTabUsage")}>
+          <TabsTrigger value="layer" aria-label={tp("layerPicker")} usage={tp("layerTabUsage")}>
             <LayersStackIcon />
-            {t("factDisplay")}
+            {tp("layerTab")}
           </TabsTrigger>
           <TabsTrigger
             value="lens"

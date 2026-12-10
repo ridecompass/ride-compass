@@ -100,7 +100,7 @@ async def get_ride(ride_id: UUID, account_id: UUID = Depends(signed_in_account),
                    accounts: AccountService = Depends(get_account_service)) -> RideDetail:
     ride = await accounts.ride(account_id, ride_id)
     if ride is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="走りが見つかりません")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="走行ログが見つかりません")
     return ride
 
 
@@ -108,4 +108,4 @@ async def get_ride(ride_id: UUID, account_id: UUID = Depends(signed_in_account),
 async def delete_ride(ride_id: UUID, account_id: UUID = Depends(signed_in_account),
                       accounts: AccountService = Depends(get_account_service)) -> None:
     if not await accounts.delete_ride(account_id, ride_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="走りが見つかりません")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="走行ログが見つかりません")

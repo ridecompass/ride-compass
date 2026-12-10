@@ -1,4 +1,4 @@
-/** 地図の左下の俯瞰図（今の画面より広い範囲の気象を見る小さな地図）の、範囲・出す条件・下地の出し分け。 */
+/** 地図の左下の全体図（今の画面より広い範囲の気象を見る小さな地図）の、範囲・出す条件・下地の出し分け。 */
 import type {
   ExpressionSpecification,
   FilterSpecification,
@@ -14,34 +14,34 @@ import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
 import { METERS_PER_DEGREE, longitudeScale } from "@/lib/localPlane";
 import { groundMetersPerPixel, pixelsPerLongitudeDegree } from "@/lib/mapScale";
 
-/** 俯瞰図のズームを本体の地図から引く段数。1段で幅が2倍になるので、今の画面の2^この値倍の幅を映す。 */
+/** 全体図のズームを本体の地図から引く段数。1段で幅が2倍になるので、今の画面の2^この値倍の幅を映す。 */
 const OVERVIEW_ZOOM_STEPS = 4;
-/** 俯瞰図が映す範囲の1辺の下限（m）。MSMの格子点は約5kmおきなので、これより狭いと風の矢印が入らないことがある。 */
+/** 全体図が映す範囲の1辺の下限（m）。MSMの格子点は約5kmおきなので、これより狭いと風の矢印が入らないことがある。 */
 const OVERVIEW_MIN_SPAN_M = 20_000;
-/** 俯瞰図の1辺（CSSのpx）。俯瞰図はこの径の丸で、丸の中だけを映す——四角のまま本体の地図と一緒に回すと、隅から格子点の記号が
+/** 全体図の1辺（CSSのpx）。全体図はこの径の丸で、丸の中だけを映す——四角のまま本体の地図と一緒に回すと、隅から格子点の記号が
  * 出入りする。 */
 export const OVERVIEW_SIZE_PX = 130;
-/** 俯瞰図の地図を描く倍率。俯瞰図をこの倍の大きさの地図として描いて縮めると、地図は1段細かいタイルで描かれる
+/** 全体図の地図を描く倍率。全体図をこの倍の大きさの地図として描いて縮めると、地図は1段細かいタイルで描かれる
  * （約20km四方を映す粗い段のタイルには区の名前が無く、1段細かい段から載る）。px で決まる見た目は、この倍にして見た目の大きさを保つ。 */
 export const OVERVIEW_RENDER_SCALE = 2;
-/** 俯瞰図の記号の大きさ（本体の地図の記号に対する倍率）。俯瞰図は小さな丸なので、本体と同じ大きさでは記号が丸を埋める。 */
+/** 全体図の記号の大きさ（本体の地図の記号に対する倍率）。全体図は小さな丸なので、本体と同じ大きさでは記号が丸を埋める。 */
 export const OVERVIEW_MARK_SCALE = 0.8;
 const RENDER_ZOOM_OFFSET = Math.log2(OVERVIEW_RENDER_SCALE);
-/** 本体の地図がこのズーム以上の間だけ俯瞰図を出す（これより引くと、本体の地図が俯瞰図と同じほど広く映す）。 */
+/** 本体の地図がこのズーム以上の間だけ全体図を出す（これより引くと、本体の地図が全体図と同じほど広く映す）。 */
 export const OVERVIEW_MIN_ZOOM = 11;
 
-/** 緯度`latitude`で、ズーム`zoom`の俯瞰図の1辺（丸の径）が映す長さ（m）。 */
+/** 緯度`latitude`で、ズーム`zoom`の全体図の1辺（丸の径）が映す長さ（m）。 */
 function overviewSpanM(latitude: number, zoom: number): number {
   return OVERVIEW_SIZE_PX * groundMetersPerPixel(latitude, zoom);
 }
 
-/** 本体の地図がズーム`mainZoom`のときの俯瞰図のズーム。`OVERVIEW_ZOOM_STEPS`段引き、1辺が`OVERVIEW_MIN_SPAN_M`より狭くならないようにする。 */
+/** 本体の地図がズーム`mainZoom`のときの全体図のズーム。`OVERVIEW_ZOOM_STEPS`段引き、1辺が`OVERVIEW_MIN_SPAN_M`より狭くならないようにする。 */
 export function overviewZoom(latitude: number, mainZoom: number): number {
   const minSpanZoom = Math.log2(overviewSpanM(latitude, 0) / OVERVIEW_MIN_SPAN_M);
   return Math.min(mainZoom - OVERVIEW_ZOOM_STEPS, minSpanZoom);
 }
 
-/** 俯瞰図のズーム`zoom`の範囲を、`OVERVIEW_RENDER_SCALE`倍の大きさの地図で映すズーム。俯瞰図の地図にはこのズームを当てる。 */
+/** 全体図のズーム`zoom`の範囲を、`OVERVIEW_RENDER_SCALE`倍の大きさの地図で映すズーム。全体図の地図にはこのズームを当てる。 */
 export function overviewRenderZoom(zoom: number): number {
   return zoom + RENDER_ZOOM_OFFSET;
 }
@@ -53,7 +53,7 @@ export function anyWeatherShown(dynamicWeather: SceneLook["dynamicWeather"]): bo
   );
 }
 
-/** 俯瞰図を出すか。気象の層を1つも出していない・本体の地図が引いている・スマホで地図の下の板を中の段へ広げている間は出さない。 */
+/** 全体図を出すか。気象の層を1つも出していない・本体の地図が引いている・スマホで地図の下の板を中の段へ広げている間は出さない。 */
 export function overviewShown({
   weatherShown,
   zoom,
@@ -71,7 +71,7 @@ function onStride(index: number, stride: number): boolean {
   return ((index % stride) + stride) % stride === 0;
 }
 
-/** 格子点に並ぶ記号を、ズーム`zoom`の地図の上で重ならないように間引き、俯瞰図の丸（真ん中`center`）の中のものだけを残す。粗い刻み（行・列の番号が2の冪の倍数の格子点）から細かい
+/** 格子点に並ぶ記号を、ズーム`zoom`の地図の上で重ならないように間引き、全体図の丸（真ん中`center`）の中のものだけを残す。粗い刻み（行・列の番号が2の冪の倍数の格子点）から細かい
  * 刻みへ順に置き、置いた記号のどれとも、2つのうち大きい方の記号の1辺以上離れている記号だけを残す——一番大きな記号に合わせて
  * 全体を同じ数おきに間引くと、風の弱い所まで疎らになる。丸で絞るのは間引いたあとにする——先に絞ると、地図を動かすたびに残る記号が変わる。 */
 function thinnedGridMarks(
@@ -125,8 +125,8 @@ function thinnedGridMarks(
   };
 }
 
-/** 俯瞰図に描く気象の中身。格子点に並ぶ記号は、俯瞰図のズーム`zoom`の上で重ならないように間引き、真ん中`center`の丸の中の
- * ものだけにする（丸の中は回しても出入りしないので、地図が回っても描く記号の数は変わらない）——俯瞰図の記号は地名の場所を取らない
+/** 全体図に描く気象の中身。格子点に並ぶ記号は、全体図のズーム`zoom`の上で重ならないように間引き、真ん中`center`の丸の中の
+ * ものだけにする（丸の中は回しても出入りしないので、地図が回っても描く記号の数は変わらない）——全体図の記号は地名の場所を取らない
  * ので（`overviewScene`）記号どうしでも間引かれず、引くと格子点の全部の記号が重なって敷き詰められる。 */
 export function overviewWeather(
   dynamicWeather: SceneLook["dynamicWeather"],
@@ -148,7 +148,7 @@ export function overviewWeather(
   );
 }
 
-/** 本体の地図が映す範囲を、俯瞰図の上の枠の大きさ（px）にする。 */
+/** 本体の地図が映す範囲を、全体図の上の枠の大きさ（px）にする。 */
 export function overviewFrameSize(
   main: { width: number; height: number },
   mainZoom: number,
@@ -158,7 +158,7 @@ export function overviewFrameSize(
   return { width: main.width * scale, height: main.height * scale };
 }
 
-/** 俯瞰図が映す丸を覆う緯度経度の箱。丸はどの向きに回っても同じ範囲なので、箱は向きによらない
+/** 全体図が映す丸を覆う緯度経度の箱。丸はどの向きに回っても同じ範囲なので、箱は向きによらない
  * （向きで箱を変えると、走行中に進む向きが変わるたびに格子点を取り直す）。 */
 export function overviewBounds(viewport: MapViewport): MapViewport {
   const { latitude, longitude } = viewportCenter(viewport);
@@ -175,7 +175,7 @@ export function overviewBounds(viewport: MapViewport): MapViewport {
   };
 }
 
-// 基礎地図（OpenMapTilesの語彙）のうち、俯瞰図で消す層。気象の色を読む妨げになる道路・建物と、その上の文字・記号。
+// 基礎地図（OpenMapTilesの語彙）のうち、全体図で消す層。気象の色を読む妨げになる道路・建物と、その上の文字・記号。
 // 道路は高速道路の本線だけを残す（`MOTORWAY_LAYER_ID`）。
 const TRANSPORTATION_SOURCE_LAYER = "transportation";
 const HIDDEN_SOURCE_LAYERS: ReadonlySet<string> = new Set([
@@ -189,7 +189,7 @@ const HIDDEN_SOURCE_LAYERS: ReadonlySet<string> = new Set([
 const PLACE_SOURCE_LAYER = "place";
 // 地名は、どこを映しているかの目印になる市・区・町と都道府県だけを残す。
 const SHOWN_PLACE_CLASSES = ["city", "town", "suburb", "state"];
-/** 俯瞰図の地名の見た目。日本語の名前だけを小さな字で、点の記号を付けずに名前の真ん中を地物の位置に置く。
+/** 全体図の地名の見た目。日本語の名前だけを小さな字で、点の記号を付けずに名前の真ん中を地物の位置に置く。
  * 字の大きさ・縁取りは`OVERVIEW_RENDER_SCALE`倍で描いた地図の上の値。 */
 export const OVERVIEW_PLACE_LABEL: {
   layout: NonNullable<SymbolLayerSpecification["layout"]>;
@@ -207,7 +207,7 @@ export const OVERVIEW_PLACE_LABEL: {
 // libertyの高速道路の本線の層（地上・橋・トンネル）。縁取り（`_casing`）と出入口（`_link`）は当たらない。
 const MOTORWAY_LAYER_ID = /^(road|bridge|tunnel)_motorway$/;
 
-/** 基礎地図の層から、俯瞰図で消す層のid・絞り直す地名の層の絞り・細く描く高速道路の層のidを求める。森・水・土地の塗りは残す。
+/** 基礎地図の層から、全体図で消す層のid・絞り直す地名の層の絞り・細く描く高速道路の層のidを求める。森・水・土地の塗りは残す。
  * 地名の層の絞りは式の形、高速道路の層はlibertyの層のidを前提にする。 */
 export function overviewBasemapEdits(layers: readonly LayerSpecification[]): {
   hidden: string[];
@@ -232,7 +232,7 @@ export function overviewBasemapEdits(layers: readonly LayerSpecification[]): {
   return { hidden, places, motorways };
 }
 
-// 気象の層のうち、pxで決まる見た目の値と、俯瞰図で掛ける倍率。線は`OVERVIEW_RENDER_SCALE`倍にして本体と同じ見た目にし、記号は
+// 気象の層のうち、pxで決まる見た目の値と、全体図で掛ける倍率。線は`OVERVIEW_RENDER_SCALE`倍にして本体と同じ見た目にし、記号は
 // さらに`OVERVIEW_MARK_SCALE`倍に縮める。
 const WEATHER_PX_LAYOUT = { "icon-size": OVERVIEW_RENDER_SCALE * OVERVIEW_MARK_SCALE };
 const WEATHER_PX_PAINT = { "line-width": OVERVIEW_RENDER_SCALE };
@@ -264,7 +264,7 @@ function scaledProperties(
   return scaled;
 }
 
-/** 気象の家族の scene を、俯瞰図の地図（`OVERVIEW_RENDER_SCALE`倍で描いて縮める）に載せる形にする。pxで決まる見た目を倍にし（記号は小さめに）、
+/** 気象の家族の scene を、全体図の地図（`OVERVIEW_RENDER_SCALE`倍で描いて縮める）に載せる形にする。pxで決まる見た目を倍にし（記号は小さめに）、
  * 記号は地名の場所を取らないようにする（取ると地名が衝突で押し出される）。場所を取らない記号は記号どうしでも間引かれないので、
  * 格子点の記号は`overviewWeather`で間引いておく。 */
 export function overviewScene(scene: MapScene): MapScene {

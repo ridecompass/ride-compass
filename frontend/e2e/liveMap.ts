@@ -9,7 +9,7 @@ declare global {
   }
 }
 
-/** 本体の地図の要素。左下の俯瞰図（MapOverview.tsx）も MapLibre の地図で、DOM では本体より前に並ぶので、その中のものを除く。 */
+/** 本体の地図の要素。左下の全体図（MapOverview.tsx）も MapLibre の地図で、DOM では本体より前に並ぶので、その中のものを除く。 */
 export const MAIN_MAP = `.maplibregl-map:not([aria-label="${translate("map.overview.name")}"] *)`;
 /** 本体の地図の描画面。 */
 export const MAIN_MAP_CANVAS = `${MAIN_MAP} canvas.maplibregl-canvas`;

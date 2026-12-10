@@ -1,9 +1,8 @@
 {
   "common": {
     "appName": "RideCompass",
-    "factDisplay": "レイヤ",
     "burdenPaint": "負荷の色分け",
-    "burdenPaintShort": "色分け",
+    "burdenPaintShort": "負荷で色分け",
     "close": "閉じる",
     "loading": "読み込み中…",
     "listSeparator": "・",
@@ -47,19 +46,19 @@
       "firstVisitIntroClosed": "初回の案内を閉じたか",
       "debugConsoleShown": "デバッグログの表示",
       "rideMetrics": "走行の計測の記録",
-      "rideTrack": "走りの記録"
+      "rideTrack": "走行ログ"
     },
     "copyFailed": "クリップボードへコピーできませんでした[httpsまたはlocalhostでのみ利用できます]: {reason}",
     "costAxisCatalog": {
-      "label": "負荷の要因の一覧",
-      "effect": "要因ごとの割合を変えられません。",
+      "label": "負荷の種類の一覧",
+      "effect": "負荷の種類ごとの割合を変えられません。",
       "names": "[{names}]",
       "failed": "取得できません",
       "loading": "読み込み中"
     },
     "clientConfig": {
       "label": "画面の設定",
-      "effect": "地図の道の線を表示できません。ルートの合成も使えません。"
+      "effect": "地図の道の線を表示できません。候補の組み合わせも使えません。"
     },
     "location": {
       "unsupported": "この端末では位置情報を取得できません。",
@@ -200,12 +199,12 @@
     "profile": {
       "tabs": "標高グラフ",
       "layerTabUsage": "選んだ情報[標高・道の区分等]を、道のりに沿って出します。",
-      "lensTabUsage": "区間ごとの{quantity}を、要因の色で積んで道のりに沿って出します。",
-      "lensGuideText": "チェックした種類だけを積み上げます。\n・高さは、区間ごとの{quantity}です。\n・上端は、このルートで最大の区間の値です[曲がる所の負荷と、好む道・避ける道の増減は含みません]。\n・色ごとの面積は、その要因の負荷の合計です。\n・横軸の右端は、最も長い候補の距離です。",
-      "lensPicker": "グラフに表示する要因",
-      "lensPickerLabel": "要因",
-      "lensPickerUsage": "グラフに積む要因を選ぶ一覧を開きます。数字は今積んでいる数です。",
-      "lensRowUsage": "チェックした要因の負荷を、グラフに積みます。選んだ要因はこの端末に保存します。",
+      "lensTabUsage": "区間ごとの{quantity}を、負荷の種類ごとの色で積んで道のりに沿って出します。",
+      "lensGuideText": "チェックした種類だけを積み上げます。\n・高さは、区間ごとの{quantity}です。\n・上端は、このルートで最大の区間の値です[曲がる所の負荷と、好む道・避ける道の増減は含みません]。\n・色ごとの面積は、その種類の負荷の合計です。\n・横軸の右端は、最も長い候補の距離です。",
+      "lensPicker": "グラフに表示する負荷",
+      "lensPickerLabel": "負荷の種類",
+      "lensPickerUsage": "グラフに積む負荷の種類を選ぶ一覧を開きます。数字は今積んでいる数です。",
+      "lensRowUsage": "チェックした種類の負荷を、グラフに積みます。選んだ種類はこの端末に保存します。",
       "layerPicker": "グラフに表示する情報",
       "layerPickerLabel": "情報",
       "layerPickerUsage": "グラフに重ねる情報[標高・道の区分等]を選ぶ一覧を開きます。数字は今重ねている数です。",
@@ -216,7 +215,8 @@
       "chooseLayers": "出す情報を選んでください。",
       "noValues": "{layer}の値がありません。",
       "range": "{layer} 最高 {max}{unit}・最低 {min}{unit}",
-      "elevation": "標高"
+      "elevation": "標高",
+      "layerTab": "重ねる情報"
     },
     "profileChart": {
       "slider": "{label}（動かすと、その地点を地図に表示）",
@@ -227,7 +227,7 @@
     },
     "difficulty": {
       "chart": "区間ごとの負荷",
-      "usage": "横は道のり、縦はその区間の{quantity}です。色ごとの面積は、その要因の負荷をルート全体で合計した値を表します。"
+      "usage": "横は道のり、縦はその区間の{quantity}です。色ごとの面積は、その種類の負荷をルート全体で合計した値を表します。"
     },
     "figures": {
       "distance": "距離",
@@ -244,10 +244,10 @@
       "best": "（候補で最小）",
       "detailUsage": "選んだ候補の区間ごとの負荷と注意を開きます。グラフをなぞると地図にその地点を出します。",
       "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n{marks}",
-      "marks": "・稲妻の印: 最速ルート\n・合成の印: 区間を乗り換えた合成ルート\n・印なし: 生成した候補",
+      "marks": "・稲妻の印: 最速ルート\n・組み合わせの印: 候補の区間を入れ替えて組み合わせたルート\n・印なし: 生成した候補",
       "group": {
         "fastest": "最速ルート",
-        "spliced": "合成ルート"
+        "spliced": "組み合わせたルート"
       },
       "figuresInfo": "所要時間と負荷の説明",
       "figuresGuide": "・大きな数字: 所要時間\n・右: 距離\n・負荷: 走りにくい所を、所要時間に足した分に直したもの\n{marks}",
@@ -266,14 +266,14 @@
     "candidate": {
       "ride": "走行開始",
       "rideUsage": "選んでいる候補で走行モードを始め、現在地を追って地図を動かし続けます。地図の右の走行モードのボタンでも始められます。",
-      "splice": "ルートを合成",
-      "spliceUsage": "選んでいる候補の一部の区間を、ほかの候補が通る道へ乗り換えて新しいルートを作ります。\n・押すと、乗り換えられる道が地図に破線で出ます。",
+      "splice": "候補を組み合わせる",
+      "spliceUsage": "選んでいる候補の一部の区間を、ほかの候補が通る道へ入れ替えて新しいルートを作ります。\n・押すと、入れ替えられる道が地図に破線で出ます。",
       "gpx": "GPX出力",
       "gpxUsage": "選んでいる候補をGPXファイルで書き出します。\n・サイクルコンピューターやほかの地図アプリに読み込めます。\n・点の数は{maxPoints}点に収まるように間引きます。",
       "moreUsage": "選んでいる候補と、候補すべてへのほかの操作を開きます。"
     },
     "editDiff": {
-      "title": "元のルートとの差分",
+      "title": "元のルートとの違い",
       "showOrigin": "元のルートを表示",
       "showOriginUsage": "元にしたルートへ切り替えます。",
       "origin": "元: {name} {distance}km",
@@ -283,26 +283,26 @@
     },
     "splice": {
       "cancel": "編集をキャンセル",
-      "cancelUsage": "区間の乗り換えの編集をやめて、候補へ戻ります。",
-      "heading": "区間の差し替え",
-      "info": "区間の乗り換えの説明",
-      "guide": "地図の破線は、いまの道から乗り換えられる道です。\n・破線をタップすると乗り換え、先に分かれ道があれば次の破線が出ます。\n・太い線は、いま作っているルートです。\n・負荷の棒は真ん中が0で、左[−]ほど負荷が減り、右[＋]ほど増えます。",
+      "cancelUsage": "区間の入れ替えの編集をやめて、候補へ戻ります。",
+      "heading": "区間の入れ替え",
+      "info": "区間の入れ替えの説明",
+      "guide": "地図の破線は、いまの道から入れ替えられる道です。\n・破線をタップすると入れ替え、先に分かれ道があれば次の破線が出ます。\n・太い線は、いま作っているルートです。\n・負荷の棒は真ん中が0で、左[−]ほど負荷が減り、右[＋]ほど増えます。",
       "applied": "{count}回",
       "undo": "元に戻す",
-      "undoUsage": "直前の乗り換えを1つ取り消します。",
+      "undoUsage": "直前の入れ替えを1つ取り消します。",
       "reset": "すべて元に戻す",
-      "resetUsage": "乗り換えをすべて取り消して、元の候補に戻します。",
+      "resetUsage": "入れ替えをすべて取り消して、元の候補に戻します。",
       "preview": "プレビュー",
-      "previewUsage": "いまの乗り換えで、距離・所要時間・負荷が元の候補からどう変わるかを出します。",
+      "previewUsage": "いまの入れ替えで、距離・所要時間・負荷が元の候補からどう変わるかを出します。",
       "apply": "新しいルートを作成",
-      "applyUsage": "いまの乗り換えで作ったルートを、合成ルートに加えます。元のルートは残ります。",
-      "unavailable": "この候補には通る道の情報が無いため、乗り換えられる区間を表示できません。",
+      "applyUsage": "いまの入れ替えで作ったルートを、組み合わせたルートに加えます。元のルートは残ります。",
+      "unavailable": "この候補には通る道の情報が無いため、入れ替えられる区間を表示できません。",
       "sameRoute": "この組み合わせは「{name}」と同じ道です",
       "switchToSame": "「{name}」に切り替える",
       "switchToSameUsage": "編集を閉じて、この組み合わせと同じ道の候補を選びます。",
-      "noChange": "どの要因の負荷も、元のルートとほぼ変わりません",
-      "previewHint": "[プレビュー] をタップすると、差し替えた結果が表示されます",
-      "tapHint": "地図の破線をタップして区間を差し替えます",
+      "noChange": "どの種類の負荷も、元のルートとほぼ変わりません",
+      "previewHint": "[プレビュー] をタップすると、入れ替えた結果が表示されます",
+      "tapHint": "地図の破線をタップして区間を入れ替えます",
       "noAlternatives": "他の候補と別の道を通る区間がありません。",
       "deltaSeparator": "、",
       "notEvaluated": "組み合わせたルートを評価できませんでした",
@@ -336,7 +336,7 @@
       "generate": "基本",
       "generateUsage": "ルートの形・距離の目標と、通る地点を決めます。",
       "weights": "負荷",
-      "weightsUsage": "負荷を、総合と要因{axisNames}ごとに、どれだけの割合で数えるかを決めます。",
+      "weightsUsage": "負荷を、総合と負荷の種類{axisNames}ごとに、どれだけの割合で数えるかを決めます。",
       "exclusionsUsage": "道路の種類ごとに、区間の{wording}を選びます。",
       "saved": "保存済み",
       "savedUsage": "名前を付けて保存したコースを並べ、適用します。",
@@ -480,7 +480,7 @@
       "loading": "{label}を読み込んでいます。",
       "total": "総合",
       "totalGuide": {
-        "intro": "すべての要因の負荷を、どれだけの割合で数えるかを決めます。",
+        "intro": "すべての種類の負荷を、どれだけの割合で数えるかを決めます。",
         "penalty": "・負荷{axisNames}は、{penaltyWording}です。",
         "cost": "・道は、{costWording}が小さくなるように選びます。",
         "standard": "・{standard} が標準で、大きくすると所要時間が延びても負荷の小さい道を選びやすくなります。",
@@ -488,11 +488,11 @@
         "multiplies": "・下の種類ごとの割合は、この割合にさらに掛かります。"
       },
       "totalScale": "総合の割合",
-      "totalScaleUsage": "すべての要因の負荷を、どれだけの割合で数えるかを選びます。",
+      "totalScaleUsage": "すべての種類の負荷を、どれだけの割合で数えるかを選びます。",
       "axesUnused": "総合が{disabled}のため、種類ごとの割合は使いません。",
       "axisScale": "{axis}の割合",
-      "axisScaleUsage": "この要因の負荷を、どれだけの割合で数えるかを、目盛りの点を押して選びます。\n・長い目盛りが標準です。\n・左ほどこの要因を軽く見て通りやすくし、右ほど重く見て避けます。\n・左端の「–」はこの要因を数えず、結果にも地図にも出しません。",
-      "resetUsage": "要因ごとの割合と無効を、すべて標準[{standard}]に戻します。総合の割合は変えません。",
+      "axisScaleUsage": "この種類の負荷を、どれだけの割合で数えるかを、目盛りの点を押して選びます。\n・長い目盛りが標準です。\n・左ほどこの種類を軽く見て通りやすくし、右ほど重く見て避けます。\n・左端の「–」はこの種類を数えず、結果にも地図にも出しません。",
+      "resetUsage": "種類ごとの割合と無効を、すべて標準[{standard}]に戻します。総合の割合は変えません。",
       "reset": "標準に戻す",
       "standard": "標準"
     },
@@ -536,14 +536,14 @@
         "distanceTargeted": "距離の目標",
         "distance": "距離",
         "maxRoutes": "候補数",
-        "costPreference": "要因の割合",
+        "costPreference": "負荷の種類ごとの割合",
         "roadAvoidance": "避け方"
       }
     },
     "tabLabel": {
       "fastest": "最速",
       "generated": "候補{number}",
-      "spliced": "合成{number}"
+      "spliced": "組み合わせ{number}"
     },
     "generate": {
       "count": "候補数",
@@ -554,7 +554,7 @@
       "chooseCountUsage": "一度に作る候補の数を選びます。選ぶと小窓を閉じます。",
       "name": "ルート生成",
       "nameDirty": "ルート生成（{dirty}）",
-      "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・負荷の要因・{road}でルートの候補を作ります。候補は「ルート結果」に並び、地図に線が出ます。"
+      "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・負荷の種類・{road}でルートの候補を作ります。候補は「ルート結果」に並び、地図に線が出ます。"
     },
     "createRoute": {
       "nameDirty": "{name}（{dirty}）",
@@ -707,8 +707,8 @@
       "withdraw": "記録をやめられませんでした",
       "signOut": "ログアウトできませんでした",
       "rides": "走行ログを読めませんでした",
-      "ride": "走りを読めませんでした",
-      "deleteRide": "走りを消せませんでした"
+      "ride": "走行ログを読めませんでした",
+      "deleteRide": "走行ログを消せませんでした"
     }
   },
   "conditions": {
@@ -797,7 +797,7 @@
       "label": "今日・最寄りの格子点の値",
       "today": "今日",
       "distance": "{km}km先の格子点",
-      "hourlyRange": "1時間ごとの値の幅: ",
+      "hourlyRange": "1時間ごとの幅: ",
       "rangeTemperature": "気温 ",
       "rangePrecipitation": "降水量 最も多い1時間 ",
       "rangeWind": "風速 最も強い1時間 ",
@@ -807,7 +807,7 @@
       "rowWind": "風速（m/s）"
     },
     "api": {
-      "amedas": "アメダス観測値",
+      "amedas": "アメダスの観測",
       "gridPointToday": "最寄りの格子点の今日の値",
       "warnings": "警報・注意報",
       "wbgt": "暑さ指数",
@@ -862,15 +862,15 @@
       "listName": "地図に表示する情報",
       "listUsage": "チェックを入れた情報を地図に重ね、外すと非表示にします。\n・行の右の開閉の印で説明と凡例を開くと、段階ごとに隠せます。\n・漏斗の印は、一部を隠していることを示します。",
       "buttonShort": "情報",
-      "buttonDescription": "{factDisplay}[{list}][{count}件を表示中]",
+      "buttonDescription": "{list}[{count}件を表示中]",
       "buttonUsage": "地図に重ねる情報[路面・雨雲・補給の店など]と、表示する範囲・地図の色を選ぶ一覧を開きます。数字は現在地図に表示している件数です。",
-      "groupToggleUsage": "押すと、この群の中身をたたみ、もう一度押すと開きます。",
+      "groupToggleUsage": "押すと、このまとまりの中身をたたみ、もう一度押すと開きます。",
       "chooseItems": "項目",
       "chooseItemsWithHidden": "項目（ほかに{count}件）",
-      "chooseItemsUsage": "この群の一覧に並べる項目を選びます。",
-      "layersTab": "重ねる情報",
+      "chooseItemsUsage": "このまとまりの一覧に並べる項目を選びます。",
+      "layersTab": "項目",
       "layersTabUsage": "地図に重ねる情報を選びます。",
-      "lookTab": "範囲と色",
+      "lookTab": "見た目",
       "lookTabUsage": "重ねた情報を表示する範囲と、地図の色を選びます。",
       "hideAll": "表示中の情報をすべて非表示",
       "hideAllUsage": "この一覧でONにした情報を、まとめてOFFにします。",
@@ -912,22 +912,22 @@
       "detailsUsage": "チェックを外した段階は地図から隠れます。見出しのチェックで、その全部をまとめて切り替えます。",
       "hidden": "非表示",
       "precipitationHeading": "{mm}mm/h未満は表示しない",
-      "windArrows": "矢印[風速]",
-      "windCalm": "無風・矢印なし",
+      "windArrows": "風の矢印",
+      "windCalm": "無風",
       "disasterSources": "表示する情報"
     },
     "lens": {
       "pill": "{name}（タップで変更）",
       "pillWithLabel": "{name}: {label}（タップで変更）",
-      "pillUsage": "地図の道路[ルートを作った後はルートの線]を、選んだ要因の{quantity}で色分けします。\n・横の帯は左ほど小さく、右ほど大きい負荷です。\n・道を押すと、その道の値が出ます。",
-      "listUsage": "地図の道路[ルートを作った後はルートの線]を、押した要因の{quantity}で色分けします。選んでいる行をもう一度押すと外れます。",
-      "rowInfoUsage": "この要因の説明を、行のすぐ下に開きます。",
+      "pillUsage": "地図の道路[ルートを作った後はルートの線]を、選んだ種類の{quantity}で色分けします。\n・横の帯は左ほど小さく、右ほど大きい負荷です。\n・道を押すと、その道の値が出ます。",
+      "listUsage": "地図の道路[ルートを作った後はルートの線]を、押した種類の{quantity}で色分けします。選んでいる行をもう一度押すと外れます。",
+      "rowInfoUsage": "この種類の説明を、行のすぐ下に開きます。",
       "clear": "選択を解除",
-      "clearUsage": "選んでいる要因を外します。外すと、ルートを作る前は道路を色分けせず、作った後は{total}で表示します。",
+      "clearUsage": "選んでいる種類を外します。外すと、ルートを作る前は道路を色分けせず、作った後は{total}で表示します。",
       "oneColor": "1色",
-      "catalogFailed": "要因の一覧を取得できないため、色分けする要因を選べません。",
-      "catalogLoading": "要因の一覧を読み込み中です。",
-      "noCountedAxis": "「{tab}」タブの{total}か全部の要因が{disabled}のため、色分けできる負荷はありません。"
+      "catalogFailed": "負荷の種類の一覧を取得できないため、色分けする負荷を選べません。",
+      "catalogLoading": "負荷の種類の一覧を読み込み中です。",
+      "noCountedAxis": "「{tab}」タブの{total}か全部の種類が{disabled}のため、色分けできる負荷はありません。"
     },
     "layerStatus": {
       "loading": "読み込み中です",
@@ -944,13 +944,13 @@
       "list": "{years}年"
     },
     "overview": {
-      "stored": "俯瞰図の開閉",
-      "name": "俯瞰図",
-      "open": "俯瞰図を開く",
+      "stored": "全体図の開閉",
+      "name": "全体図",
+      "open": "全体図を開く",
       "openUsage": "現在の画面のまわりの気象を、広く映した小さな地図で表示します。",
-      "loading": "俯瞰図を読み込み中…",
-      "close": "俯瞰図を閉じる",
-      "closeUsage": "俯瞰図を小さなボタンに畳みます。押すと戻ります。"
+      "loading": "全体図を読み込み中…",
+      "close": "全体図を閉じる",
+      "closeUsage": "全体図を小さなボタンに畳みます。押すと戻ります。"
     },
     "load": {
       "loading": "地図を読み込み中…",
@@ -975,10 +975,10 @@
       "along": "道の向き",
       "against": "逆向き",
       "view": "負荷の表示方法",
-      "viewUsage": "要因ごとの負荷を、秒で出すか、秒にする前の事実{facts}で出すかを切り替えます。",
+      "viewUsage": "種類ごとの負荷を、秒で出すか、秒にする前の事実{facts}で出すかを切り替えます。",
       "viewFacts": "[{facts}]",
       "secondsView": "秒",
-      "factsView": "換算前",
+      "factsView": "元の値",
       "attributes": "この道の属性",
       "attributesUsage": "この道の属性の一覧を開きます。",
       "otherTags": "その他のタグ",
@@ -1004,11 +1004,11 @@
     "rideTrack": "走行ログの地図",
     "stored": {
       "theme": "地図の明暗",
-      "keepSurroundings": "ルートの後も周りを表示するか",
-      "hiddenLegendKeys": "凡例で隠した段",
+      "keepSurroundings": "ルート沿い以外も表示するか",
+      "hiddenLegendKeys": "凡例で隠した項目",
       "roadTabOnMap": "道路タブを地図に表示するか",
-      "lens": "色分けする要因",
-      "collapsedGroups": "たたんだ群",
+      "lens": "色分けする負荷",
+      "collapsedGroups": "たたんだまとまり",
       "unlistedItems": "一覧から外した項目"
     },
     "api": {
