@@ -90,10 +90,16 @@ description: "検査とテストを手元・作業ブランチのCI・masterのC
 - **`mypy.ini`はASCIIだけで書く**（OSの既定の文字コードで読むので、日本語のWindows（cp932）では非ASCIIの1文字で起動に失敗する）。
 - 解析結果は`backend/.mypy_cache/`に残り、2回目以降は変わったファイルだけを見直す（開発機で、作業ツリーごとの初回は40〜70秒、2回目以降は2〜4秒）。
 
-### 宣言していない依存（knip）
+### 宣言していない依存と使われない export（knip）
 
-frontendで、`package.json`に宣言せずに読んでいる依存（別の依存が偶然入れているもの。それが外れると本番のビルドが壊れる）を
-止める。使われないファイル・export は見ない。設定は`frontend/knip.json`、実行は`frontend/`で`npm run knip`。
+frontendで、`package.json`に宣言せずに読んでいる依存（別の依存が偶然入れているもの。それが外れると本番のビルドが壊れる）と、
+どこからも読まれない export・型（読み手を消したあとの取り残し）を止める。使われないファイルは見ない。設定は`frontend/knip.json`、
+実行は`frontend/`で`npm run knip`。
+
+### 読み手の無い辞書の鍵
+
+frontendで、`messages/ja.json`の鍵のうち製品のコードのどこからも引かれないもの（読み手を消したあとの取り残し）と、引く鍵が型から
+決まらない呼び出しを止める。実行は`frontend/`で`npm run messages:unused`（数え方は`frontend/scripts/unused-messages.mjs`の先頭）。
 開発機で`Array buffer allocation failed`で落ちたら`KNIP_DISABLE_RAW_TRANSFER=1`を付ける（構文解析器が約6GBを一度に取ろうとし、
 OSが約束できる空きを超える）。
 

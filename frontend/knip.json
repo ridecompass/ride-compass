@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "include": ["unlisted"],
+  "include": ["unlisted", "exports", "nsExports", "types", "nsTypes"],
   "entry": [
     "scripts/capture.mjs",
     "scripts/image.mjs",

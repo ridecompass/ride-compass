@@ -19,6 +19,7 @@
     "lint": "eslint",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\"",
     "knip": "knip",
+    "messages:unused": "node scripts/unused-messages.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "npm run build:e2e && playwright test",

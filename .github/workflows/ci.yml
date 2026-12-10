@@ -4,8 +4,8 @@
 #   road_graph_session）は、ランナーへ直接入れたPostgreSQL＋PostGIS + TEST_DATABASE_URL 注入で実行する。
 # - api-contract: API契約のドリフト検知。DBを読まないため、postgresを持たない別ジョブにして
 #   backendジョブと並べて走らせる。
-# - frontend: prettier → eslint → knip → tsc --noEmit → vitest の順。書式・lint・型エラーは実行の速い順に
-#   先へ置き、失敗を早く返す。knipは宣言していない依存だけを見る。
+# - frontend: prettier → eslint → knip → tsc --noEmit → 辞書の読み手 → vitest の順。書式・lint・型エラーは実行の速い順に
+#   先へ置き、失敗を早く返す。knipは宣言していない依存と使われない export を見る。
 # - 段: 軽い検査（backend・api-contract・frontend・scripts・frontend-image・backend-image と、置き場に依らない
 #   docs-consistency・doc-reading-tests・repo-wide・flow-gate）を段1として並べて走らせ、
 #   重い検査（e2e）は段1のどれも落ちず・取り消されずに終わったときだけ始める。落ちた版の残りにランナーを使わない。
@@ -346,6 +346,7 @@ jobs:
       # 失敗する。next typegenはフルビルドなしで型だけを生成する。
       - run: npx next typegen
       - run: npx tsc --noEmit
+      - run: npm run messages:unused
       # vitestの既定のワーカー数は「コア数−1」。このジョブでは他に動くものが無いので、コア数いっぱいに使う（手元の4コアで約15%縮む）。
       - run: npm test -- --maxWorkers=100%
 

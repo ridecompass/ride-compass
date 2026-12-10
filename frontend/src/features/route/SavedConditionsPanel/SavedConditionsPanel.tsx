@@ -178,8 +178,8 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
 
       {saved.length === 0 ? (
         <p className={textVariants({ variant: "hint" })}>
-          {tList("empty", { noun: t("noun") })}
-          <InfoPopover triggerAriaLabel={tList("howToSave", { noun: t("noun") })} triggerClassName="ml-1 align-middle">
+          {tList("empty")}
+          <InfoPopover triggerAriaLabel={tList("howToSave")} triggerClassName="ml-1 align-middle">
             <GuideText text={t("howToSave", { save: t("save"), ...notSaved })} />
           </InfoPopover>
         </p>
@@ -224,7 +224,7 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
           onRemove(removing.name);
         }}
       >
-        {tList("irreversible", { noun: t("noun") })}
+        {tList("irreversible")}
       </ConfirmDialog>
       <DialogRoot
         open={recalling !== null}

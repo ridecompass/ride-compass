@@ -121,11 +121,7 @@ SEMANTIC_COLORS: dict[str, str] = {
     "evaluation_mid": "#eab308",
     "evaluation_bad": "#dc2626",
     "evaluation_extreme": "#7f1d1d",
-    # 符号を持つ材料（勾配）の下り側。0を境に別方向へ伸ばし、上り側は評価の配色をそのまま使う。
-    "signed_descent": "#0284c7",
-    # **取得中と対象外は見分けられる明度差を保つ**（同じに見えると「壊れている」と読まれる）。
     "no_data": "#9ca3af",
-    "loading": "#d1d5db",
     "hidden": "rgba(0,0,0,0)",
     # 利用者が作った線。基礎地図の主要道路（暖色系）に溶け込まない寒色を参考線に、
     # 乗り換えと合成には暖色を使う。
@@ -188,10 +184,6 @@ SEMANTIC_COLORS: dict[str, str] = {
     # 警察の台帳（JARTIC）の写しの交通規制（参考の層）。ルートが守る法規の赤・青と見分け、負荷の緑〜赤・道の区分の色・選んだ区間の
     # 紫（`selected_section`）・避ける道の桃色（`avoidance_avoided`）とも離した暗い赤紫。
     "regulation_reference": "#86198f",
-    # 地点の検索で探した候補の番号の点。地点のピン（白い台）と見分けるよう塗りの丸にし、選んでいる候補はピンの役割の色・
-    # ルートの線の色のどれとも重ならない色で塗る。
-    "place_candidate": "#334155",
-    "place_candidate_picked": "#be185d",
     # 停止要因の点の絵。日本の道路標識・信号機の色に寄せ、何の点かを形と色で直感的に読ませる（点の区分の色とは別）。
     "sign_regulatory": "#d8262e",
     "sign_regulatory_text": "#1a3c8c",
@@ -261,7 +253,6 @@ GROUND_CONTRAST_EXEMPTIONS: dict[str, GroundContrastExemption] = {
     "no_data": GroundContrastExemption(("light",), "値が無い道は薄く描き、線が見える下限を別に持つ"),
     "neutral": GroundContrastExemption(("light",), "ルートの線の色で、暗い縁取りの上に描く"),
     "ride_track": GroundContrastExemption(("dark",), "走行ログの地図は明るい地図だけで描く"),
-    "loading": GroundContrastExemption(_BOTH_GROUNDS, "地図に塗る所が無い"),
     "hidden": GroundContrastExemption(_BOTH_GROUNDS, "透明で、何も描かない"),
     "hit": GroundContrastExemption(_BOTH_GROUNDS, "不透明度0で塗る当たり"),
     "basemap_ground": GroundContrastExemption(_BOTH_GROUNDS, "地そのものの色"),
@@ -274,8 +265,6 @@ GROUND_CONTRAST_EXEMPTIONS: dict[str, GroundContrastExemption] = {
     "mark_glyph": GroundContrastExemption(_BOTH_GROUNDS, "点の角丸四角の上に載る絵記号"),
     "pin_face": GroundContrastExemption(_BOTH_GROUNDS, "地点のピンの台で、影で地から浮く"),
     "pin_origin_unresolved": GroundContrastExemption(_BOTH_GROUNDS, "地点のピンの白い台の上の記号"),
-    "place_candidate": GroundContrastExemption(_BOTH_GROUNDS, "白い縁取りで地から浮く候補の丸の塗り"),
-    "place_candidate_picked": GroundContrastExemption(_BOTH_GROUNDS, "白い縁取りで地から浮く候補の丸の塗り"),
     "legal_stripe_gap": GroundContrastExemption(_BOTH_GROUNDS, "縞の模様の中で、対の色と交互に塗る"),
     "one_way_chevron": GroundContrastExemption(_BOTH_GROUNDS, "帯の模様の中で、帯の色の上に描く山形"),
     **{

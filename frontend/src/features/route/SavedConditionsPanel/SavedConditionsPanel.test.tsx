@@ -168,9 +168,8 @@ describe("保存したコース", () => {
 
     rerender(<SavedConditionsPanel saved={[]} onRecall={() => {}} onRemove={() => {}} />);
     expect(screen.queryByRole("list")).toBeNull();
-    const noun = translate("route.savedConditions.noun");
     expect(
-      screen.getByRole("button", { name: new RegExp(`^${translate("route.savedList.howToSave", { noun })}`) }),
+      screen.getByRole("button", { name: new RegExp(`^${translate("route.savedList.howToSave")}`) }),
     ).toBeInTheDocument();
   });
 

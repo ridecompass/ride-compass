@@ -25,7 +25,6 @@ import {
   Gauge,
   GripVertical,
   History,
-  Import,
   Info,
   Layers,
   ListChecks,
@@ -96,8 +95,6 @@ export const GenerateRoutesIcon = fromLucide(Play);
 export const ClearRoutesIcon = fromLucide(Trash);
 /** 保存した設定を消す。 */
 export const DeleteSavedIcon = fromLucide(Trash);
-/** 保存した設定を各タブへ呼び出す（取り込む）。 */
-export const RecallSavedIcon = fromLucide(Import);
 /** いまの設定を名前を付けて保存する。 */
 export const SaveConditionsIcon = fromLucide(Save);
 /** 地点を保存する（まだ保存していない地点）。 */
