@@ -2,7 +2,7 @@ import type { CDPSession, Page } from "@playwright/test";
 
 // 1つの画面状態に当てる配置の検査（パターン4 観点1）。どれも「画面に在るもの全部」を性質で集め、
 // 違反を文字列の配列で返す（空なら違反なし）。判定が座標・寸法を読み、何が開いているかで変わるので、状態ごとに当てる。
-// どの状態に当てるかは states.ts が決める。部品の検査（段階ごとに各部品1回）は e2e/componentScans.ts が持つ。
+// どの状態に当てるかは states.ts が決める。部品の検査（土台ごとに各部品1回）は e2e/componentScans.ts が持つ。
 
 /**
  * 操作できる部品のロール。WAI-ARIA 1.2「5.3.2 Widget Roles」（https://www.w3.org/TR/wai-aria-1.2/#widget_roles）の
