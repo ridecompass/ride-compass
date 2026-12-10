@@ -46,7 +46,7 @@ export default function DynamicLayerTimeSlider({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
-        <div className={cn(textVariants({ variant: "heading" }), "touch-none tabular-nums")}>{frame.label}</div>
+        <div className={cn(textVariants({ variant: "body" }), "font-bold touch-none tabular-nums")}>{frame.label}</div>
         <ToggleGroup
           value={step}
           onValueChange={onStepChange}

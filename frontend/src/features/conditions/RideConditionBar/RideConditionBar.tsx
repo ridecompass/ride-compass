@@ -143,7 +143,7 @@ function RideConditionPanel({
     >
       <section className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <h2 className={textVariants({ variant: "heading" })}>{t("departure.heading")}</h2>
+          <h2 className={textVariants({ variant: "label" })}>{t("departure.heading")}</h2>
           <Input
             type="datetime-local"
             aria-label={t("departure.input")}
@@ -163,7 +163,7 @@ function RideConditionPanel({
         />
       </section>
       <section className="flex flex-col gap-1">
-        <h2 className={textVariants({ variant: "heading" })}>{t("speed.name")}</h2>
+        <h2 className={textVariants({ variant: "label" })}>{t("speed.name")}</h2>
         <div className="flex items-center gap-2" data-usage={t("speed.inputUsage", { cruise: CRUISE_SPEED_LABEL })}>
           <input
             type="range"
