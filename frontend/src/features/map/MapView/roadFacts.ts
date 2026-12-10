@@ -5,6 +5,7 @@
 // 手書きで持つと、同じ値を地図のポップアップと管理画面で別の呼び方をすることになる。
 
 import { PRIMARY_ATTRIBUTE_LABELS } from "@/features/map/layers/primaryAttributes";
+import { translate } from "@/i18n/config";
 import materialCatalog from "@/types/generated/material-catalog.json";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
@@ -69,7 +70,10 @@ export function roadFactRows(properties: RoadAtProperties): RoadFactRow[] {
   const rows: RoadFactRow[] = [
     {
       label: materialLabel(ALWAYS_SHOWN_VALUE_MATERIAL),
-      value: typeof surface === "string" && surface ? valueLabel(ALWAYS_SHOWN_VALUE_MATERIAL, surface) : "不明",
+      value:
+        typeof surface === "string" && surface
+          ? valueLabel(ALWAYS_SHOWN_VALUE_MATERIAL, surface)
+          : translate("map.roadInspector.unknown"),
     },
   ];
   for (const material of VALUE_FACT_MATERIALS) {
@@ -79,7 +83,8 @@ export function roadFactRows(properties: RoadAtProperties): RoadFactRow[] {
     }
   }
   for (const material of PRESENT_FACT_MATERIALS) {
-    if (tileValue(properties, material)) rows.push({ label: materialLabel(material), value: "あり", present: true });
+    if (tileValue(properties, material))
+      rows.push({ label: materialLabel(material), value: translate("map.roadInspector.present"), present: true });
   }
   return rows;
 }

@@ -202,7 +202,7 @@ class LensService:
         if not len(mid_lat):
             return None
         target = as_series_time(at or datetime.now(JST))
-        series = await self._weather_service.get_weather_forecast_lattice(bbox_covering_points(
+        series = await asyncio.to_thread(self._weather_service.get_weather_forecast_lattice, bbox_covering_points(
             [LatLonPoint(float(mid_lat.min()), float(mid_lon.min())), LatLonPoint(float(mid_lat.max()), float(mid_lon.max()))],
             _LATTICE_MARGIN_KM))
         if not series.covers(target):

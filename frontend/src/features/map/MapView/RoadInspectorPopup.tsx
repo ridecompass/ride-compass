@@ -1,6 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+import { translate } from "@/i18n/config";
 import { isStaleFrameError, withFreshFrames } from "@/features/map/useTimeFrames";
 import { useState } from "react";
 import { PopupHeader } from "@/components/MapPopup/MapPopupParts";
@@ -43,6 +45,8 @@ const hintClass = cn(textVariants({ variant: "hint" }), "m-0");
 // 地図の道をクリックしたときの中身。答えるのは「この道は何者で、どれだけの負荷か」。開いたら負荷を取りに行く。
 // 開いたときに見せるのは上の帯（名前・路面など）と負荷だけで、属性は畳む（地図の上の小さな枠に収めるため）。
 export default function RoadInspectorPopup({ properties, track, conditions, costPreference }: RoadInspectorPopupProps) {
+  const t = useTranslations("map.roadInspector");
+  const tCommon = useTranslations("common");
   // 負荷は道・走行の条件・利用者の値ごとに持つ（値を変えたら取り直す）。条件は開いたときのものに留める——出発時刻は「今」へ
   // 5分刻みで進むので、今の条件で引き直すと開いている間に負荷が消える。
   const [opened, setOpened] = useState(conditions);
@@ -80,7 +84,7 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
 
   return (
     <div className="flex max-w-68 flex-col gap-1.5">
-      <PopupHeader label="道の詳細の見出し">
+      <PopupHeader label={t("header")}>
         {track !== null && (
           <span
             aria-hidden="true"
@@ -90,26 +94,24 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
         )}
         <span className="min-w-0 wrap-anywhere">
           {name !== null && <span className="font-semibold">{name}</span>}
-          {summary.length > 0 && <span className={cn(hintClass, "ml-1.5")}>{summary.join("・")}</span>}
+          {summary.length > 0 && (
+            <span className={cn(hintClass, "ml-1.5")}>{summary.join(tCommon("listSeparator"))}</span>
+          )}
         </span>
       </PopupHeader>
-      {inspectable && inspector.isPending && <p className={hintClass}>この道の値を読み込んでいます</p>}
+      {inspectable && inspector.isPending && <p className={hintClass}>{t("loading")}</p>}
       {inspector.isError && (
         <p className={cn(hintClass, "flex items-center gap-1.5")}>
-          この道の値を取得できませんでした。
-          <Button
-            usage="取得できなかったこの道の値を、もう一度取得します。"
-            variant="ghost"
-            onClick={() => void inspector.refetch()}
-          >
+          {t("failed")}
+          <Button usage={t("retryUsage")} variant="ghost" onClick={() => void inspector.refetch()}>
             <RetryIcon />
-            再試行
+            {tCommon("retry")}
           </Button>
         </p>
       )}
       {result !== null && <LensValues lens={result.lens} />}
       <RoadAttributeRows properties={properties} result={result} />
-      {isDebugEnabled() && featureKey != null && <p className={hintClass}>フィーチャーの鍵: {featureKey}</p>}
+      {isDebugEnabled() && featureKey != null && <p className={hintClass}>{t("featureKey", { key: featureKey })}</p>}
     </div>
   );
 }
@@ -118,38 +120,40 @@ type LensInspection = RoadInspection["lens"];
 
 /** 区間の代償の秒を「+52秒」の形にする（道1本の区間は分に丸めると0ばかりになる）。 */
 function sectionSeconds(seconds: number): string {
-  return `+${Math.round(seconds)}秒`;
+  return translate("map.roadInspector.addedSeconds", { seconds: String(Math.round(seconds)) });
 }
 
 /** 押したフィーチャーの、地図が塗っている向きの区間の代償の秒（総合と軸ごと）。「換算前」に切り替えると、軸ごとに秒の元の事実を
  * 出す（求められない事実の軸は出さない）。 */
 function LensValues({ lens }: { lens: LensInspection }) {
+  const t = useTranslations("map.roadInspector");
+  const tCommon = useTranslations("common");
   const costCatalog = useCostAxisCatalog();
   const [view, setView] = useState("seconds");
   const slot = lens.painted;
   const values = lens[slot];
-  if (values === null) return <p className={hintClass}>この向きには走れません。</p>;
+  if (values === null) return <p className={hintClass}>{t("closedDirection")}</p>;
   const rows = penaltyRows(Object.fromEntries(values.axes.map((axis) => [axis.axis_id, axis.seconds])), costCatalog);
   const factLabels = rows.flatMap((row) => values.facts[row.id]?.label ?? []);
   return (
     <div className="flex flex-col gap-1">
-      {values.total_seconds === null && (
-        <p className={hintClass}>風の予報を読めないため、風に依る負荷と合計は出せません。</p>
-      )}
+      {values.total_seconds === null && <p className={hintClass}>{t("noWind")}</p>}
       <div className="flex flex-wrap items-center gap-1.5">
-        <p className={hintClass}>{slot === "along" ? "道の向き" : "逆向き"}</p>
+        <p className={hintClass}>{t(slot === "along" ? "along" : "against")}</p>
         <ToggleGroup
           value={view}
           onValueChange={setView}
-          aria-label="負荷の表示方法"
-          usage={`要因ごとの負荷を、秒で出すか、秒にする前の事実${factLabels.length === 0 ? "" : `[${factLabels.join("・")}]`}で出すかを切り替えます。`}
+          aria-label={t("view")}
+          usage={t("viewUsage", {
+            facts: factLabels.length === 0 ? "" : t("viewFacts", { facts: factLabels.join(tCommon("listSeparator")) }),
+          })}
           className="ml-auto"
         >
           <ToggleGroupItem value="seconds" className="py-0.5">
-            秒
+            {t("secondsView")}
           </ToggleGroupItem>
           <ToggleGroupItem value="facts" className="py-0.5">
-            換算前
+            {t("factsView")}
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
@@ -196,16 +200,17 @@ function RoadAttributeRows({ properties, result }: { properties: RoadAtPropertie
   const rows = [...roadFactRows(properties)];
   const tagged = result === null ? { rows: [], raw: [] } : roadTagRows({ highway: result.highway, ...result.tags });
   for (const row of tagged.rows) if (!rows.some((shown) => shown.label === row.label)) rows.push(row);
+  const t = useTranslations("map.roadInspector");
   return (
     <details className={cn("pt-1 [&_summary]:cursor-pointer", "border-t border-border")}>
-      <summary className={hintClass} data-usage="この道の属性の一覧を開きます。">
-        この道の属性
+      <summary className={hintClass} data-usage={t("attributesUsage")}>
+        {t("attributes")}
       </summary>
       <FactList rows={rows} />
       {tagged.raw.length > 0 && (
         <details>
-          <summary className={hintClass} data-usage="上に並べていない、この道のタグを開きます。">
-            その他のタグ
+          <summary className={hintClass} data-usage={t("otherTagsUsage")}>
+            {t("otherTags")}
           </summary>
           <FactList rows={tagged.raw} />
         </details>

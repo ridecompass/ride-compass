@@ -63,14 +63,14 @@ describe("地図の小窓", () => {
   const toilet = supplyPoint({ kind: "toilets" });
   const header = (name: string) => screen.queryByRole("group", { name });
   const pointPopupLinks = () =>
-    within(header("地点の詳細の見出し")!.parentElement!)
+    within(header(translate("map.popup.pointHeader"))!.parentElement!)
       .getAllByRole("link")
       .map((link) => link.textContent);
 
   /** 補給の点を地図に出し、「ルートの候補」を開いたまま、ルートの区間の小窓を開く。 */
   async function openSegmentPopup() {
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(screen.getByRole("checkbox", { name: "補給・休憩" }));
     await user.keyboard("{Escape}");
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -92,13 +92,13 @@ describe("地図の小窓", () => {
     doubleClickMap(HERE);
     expect(screen.getByRole("link", { name: "角の店" })).toBeInTheDocument();
     expect(selectedSectionOnMap()).toHaveLength(1);
-    await user.click(within(header("地点の詳細の見出し")!).getByRole("button", { name: "‹ 区間" }));
+    await user.click(within(header(translate("map.popup.pointHeader"))!).getByRole("button", { name: "‹ 区間" }));
     expect(header(translate("route.segment.header"))).toBeInTheDocument();
 
     // 重なった点は全部並べ、名前の無い点は種類の名前で並べる（名前の無い点は外の地図のリンクを持たない）。
     clickMap(ELSEWHERE, [toilet, shop, cafe]);
     await waitFor(() => expect(pointPopupLinks()).toEqual(["角の店", "峠の茶屋"]));
-    expect(within(header("地点の詳細の見出し")!.parentElement!).getByText("トイレ")).toBeInTheDocument();
+    expect(within(header(translate("map.popup.pointHeader"))!.parentElement!).getByText("トイレ")).toBeInTheDocument();
     // 束ねた代表点は、中の名前のある店を1行ずつ、名前の無い残りを数を添えた1行で並べる。
     clickMap(ELSEWHERE, [
       supplyPoint({
@@ -112,11 +112,11 @@ describe("地図の小窓", () => {
       }),
     ]);
     await waitFor(() => expect(pointPopupLinks()).toEqual(["角の店", "駅前の店"]));
-    expect(within(header("地点の詳細の見出し")!.parentElement!).getByText("2か所")).toBeInTheDocument();
+    expect(within(header(translate("map.popup.pointHeader"))!.parentElement!).getByText("2か所")).toBeInTheDocument();
 
     clickMap(ELSEWHERE);
     await settle();
-    expect(header("地点の詳細の見出し")).toBeNull();
+    expect(header(translate("map.popup.pointHeader"))).toBeNull();
   });
 
   it("道は長押しで、点の上でも押した所に近い道（backend の答え）を開いて区間の選びを外し、その道の線を強調し、タップでは開かず、近くに道の無い所では開かない", async () => {
@@ -126,7 +126,7 @@ describe("地図の小窓", () => {
     await openSegmentPopup();
 
     rightClickMap(ELSEWHERE, [toilet]);
-    expect(await screen.findByRole("group", { name: "道の詳細の見出し" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: translate("map.roadInspector.header") })).toBeInTheDocument();
     expect(header(translate("route.segment.header"))).toBeNull();
     // 小窓の層の行（地図の線の色）は、地図が今塗っている路面タイルのコマの値で backend が求める。
     expect(asked.at(-1)?.body).toMatchObject({ frame: WIDE_TIME_FRAMES.road_surface[0].key });
@@ -148,12 +148,12 @@ describe("地図の小窓", () => {
     // 道はタップでは開かない（近くに道があっても、開ける物の無い所をタップすると閉じる）。
     clickMap(ELSEWHERE);
     await settle();
-    expect(header("道の詳細の見出し")).toBeNull();
+    expect(header(translate("map.roadInspector.header"))).toBeNull();
 
     // 近くに道の無い所を長押ししても開かない。
     rightClickMap(HERE);
     await settle();
-    expect(header("道の詳細の見出し")).toBeNull();
+    expect(header(translate("map.roadInspector.header"))).toBeNull();
     expect(mapOnScreen().sourceFeatures("road-inspected")).toEqual([]);
   });
 
@@ -187,6 +187,6 @@ describe("地図の小窓", () => {
     await waitFor(() => expect(framesRead).toHaveLength(1));
 
     expect(asked.map(({ body }) => (body as { frame?: string }).frame)).toEqual([WIDE_TIME_FRAMES.road_surface[0].key]);
-    expect(header("道の詳細の見出し")).toBeNull();
+    expect(header(translate("map.roadInspector.header"))).toBeNull();
   });
 });

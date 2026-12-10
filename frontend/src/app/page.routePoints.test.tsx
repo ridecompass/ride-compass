@@ -31,6 +31,7 @@ import { onBackend } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { routeThrough } from "@/testing/routeFixtures";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -94,7 +95,7 @@ describe("ルートの近くの点", () => {
   }
 
   async function showLayers(user: Parameters<typeof generate>[0], names: readonly string[]) {
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     for (const name of names) await user.click(screen.getByRole("checkbox", { name }));
     await user.keyboard("{Escape}");
   }
@@ -130,9 +131,9 @@ describe("ルートの近くの点", () => {
     pressSecondSegment();
     expect(pointsOnMap()).toEqual(nearRoute);
 
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
-    await user.click(screen.getByRole("tab", { name: "範囲と色" }));
-    await user.click(screen.getByRole("radio", { name: "地図全体" }));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
+    await user.click(screen.getByRole("radio", { name: translate("map.look.wholeMap") }));
     await user.keyboard("{Escape}");
     expect(pointsOnMap()).toEqual({
       [SUPPLY]: [
@@ -154,9 +155,13 @@ describe("ルートの近くの点", () => {
     act(() => mapOnScreen().moveTo(ROUTE_VIEW, 16));
     await showLayers(user, ["信号・一時停止", "補給・休憩"]);
     await waitFor(() => expect(pointsOnMap()).toHaveProperty(STOP));
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
-    await user.click(screen.getByRole("button", { name: "信号・一時停止の説明と凡例" }));
-    const details = screen.getByRole("region", { name: "信号・一時停止の説明と凡例" });
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await user.click(
+      screen.getByRole("button", { name: translate("map.legend.rowDetails", { label: "信号・一時停止" }) }),
+    );
+    const details = screen.getByRole("region", {
+      name: translate("map.legend.rowDetails", { label: "信号・一時停止" }),
+    });
     await user.click(within(details).getByRole("checkbox", { name: /^信号/ }));
 
     await waitFor(() => expect(pointsOnMap()).not.toHaveProperty(STOP));

@@ -15,6 +15,7 @@ import refreshIntervals from "@/types/generated/refresh-intervals.json";
 import { heldReplies, onBackend } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
 import { ELSEWHERE, HERE, clickMap, marksAt, renderHome, serveHome } from "@/testing/homePage";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -36,7 +37,7 @@ describe("ヘッダーとメニュー", () => {
     await waitFor(() => expect(missing()).toHaveAccessibleName(/現在地.*画面の設定|画面の設定.*現在地/));
     expect(missing()).not.toHaveAccessibleName(/警報/);
 
-    await user.click(screen.getByRole("button", { name: "現在地に移動" }));
+    await user.click(screen.getByRole("button", { name: translate("map.locate.label") }));
     expect(screen.getByText(/現在地を取得できませんでした/)).toBeInTheDocument();
 
     clickMap(HERE);
@@ -69,11 +70,11 @@ describe("ヘッダーとメニュー", () => {
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toHaveLength(1);
 
-    await user.click(screen.getByRole("button", { name: "現在地に移動" }));
+    await user.click(screen.getByRole("button", { name: translate("map.locate.label") }));
 
     expect(marksAt(ELSEWHERE)).toHaveLength(1);
-    expect(screen.getByRole("img", { name: "現在地" })).toBeInTheDocument();
-    expect(marksAt(HERE).map(({ element }) => element.getAttribute("aria-label"))).toEqual(["現在地"]);
+    expect(screen.getByRole("img", { name: translate("common.here") })).toBeInTheDocument();
+    expect(marksAt(HERE).map(({ element }) => element.getAttribute("aria-label"))).toEqual([translate("common.here")]);
   });
 
   it("メニューから使い方の説明に入って「やめる」で抜け、デバッグログをメニューから開いてログの側から閉じられる", async () => {

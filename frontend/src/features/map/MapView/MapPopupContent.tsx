@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import type { CostPreference } from "@/types/route";
@@ -42,6 +43,7 @@ export default function MapPopupContent({
   onBackToSegment,
   onFocus,
 }: MapPopupContentProps) {
+  const t = useTranslations("map.popup");
   return (
     // 高さに上限を付け、あふれたら中でスクロールする——地図の上の枠は、中身が伸びても画面の外へ出てはいけない。縦をスクロールに
     // すると横も切り取られるので、端に接する見本の枠（箱の1px外に描く`ring`）が欠けないよう、四辺に1pxの余白を置く。
@@ -63,14 +65,9 @@ export default function MapPopupContent({
       {/* 文字のボタンは上の帯に重ねると名前を隠すので、中身の下の行の右に置く。 */}
       {shape !== null && shape.length > 0 && (
         <div className="flex justify-end">
-          <Button
-            variant="ghost"
-            aria-label="この地点を地図の中心に表示"
-            usage="地図を動かして、この小窓の道や地点を画面に収めます。道や地点を押して小窓を開いただけでは、地図は動きません。"
-            onClick={() => onFocus(shape)}
-          >
+          <Button variant="ghost" aria-label={t("focus")} usage={t("focusUsage")} onClick={() => onFocus(shape)}>
             <ShowSectionOnMapIcon />
-            この地点を中心に表示
+            {t("focusShort")}
           </Button>
         </div>
       )}
@@ -82,9 +79,10 @@ export default function MapPopupContent({
 function RegulationContent({ layerId, texts }: { layerId: string; texts: readonly string[] }) {
   const label = mapDisplay.layers.find((layer) => layer.id === layerId)?.label ?? "";
   const notice = REGULATION_LAYERS.find((layer) => layer.id === layerId)?.tap?.notice;
+  const t = useTranslations("map.popup");
   return (
     <div className="flex flex-col gap-1">
-      <PopupHeader label="規制の詳細の見出し">
+      <PopupHeader label={t("regulationHeader")}>
         <span className={textVariants({ variant: "heading" })}>{label}</span>
       </PopupHeader>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
@@ -107,9 +105,10 @@ function PointContent({
   travelledKm: number | null;
   onBack: () => void;
 }) {
+  const t = useTranslations("map.popup");
   return (
     <div className="flex flex-col gap-1">
-      <PopupHeader label="地点の詳細の見出し">
+      <PopupHeader label={t("pointHeader")}>
         {popup.segment !== null && <BackToSegmentButton onBack={onBack} />}
       </PopupHeader>
       <FacilityRows facilities={popup.facilities} travelledKm={travelledKm} />

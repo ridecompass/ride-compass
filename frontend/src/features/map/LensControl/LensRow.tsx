@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { createElement } from "react";
 import { useRowDescription } from "@/features/map/LegendCheckboxList/LegendRow";
 import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
@@ -26,7 +27,8 @@ function AxisIcon({ iconId }: { iconId?: string }) {
 
 /** 選択肢の1行。チェックの代わりに1つだけ選ぶ印を出し、(i) は説明を行のすぐ下に開く。 */
 export function LensRow({ option }: { option: LensOption }) {
-  const hint = useRowDescription(option.label, option.description, "この要因の説明を、行のすぐ下に開きます。");
+  const t = useTranslations("map.lens");
+  const hint = useRowDescription(option.label, option.description, t("rowInfoUsage"));
   return (
     <div className={cn("text-body", "flex w-full flex-col")}>
       <div className="flex items-center gap-1">

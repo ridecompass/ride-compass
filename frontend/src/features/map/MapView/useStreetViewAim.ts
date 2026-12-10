@@ -6,6 +6,7 @@ import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 
 import { fetchRoadsNear } from "@/features/map/MapView/mapTaps";
 import { snapAim, type PlacedAim } from "@/features/map/StreetViewAim/streetViewAim";
+import { translate } from "@/i18n/config";
 import { normalizeDeg } from "@/lib/cardinalLabel";
 import type { StreetViewAim } from "@/lib/streetViewUrl";
 
@@ -46,15 +47,15 @@ function createAimMark(): { element: HTMLDivElement; point: HTMLDivElement; hand
     "position:absolute; inset:0; border-radius:50%; border:2px solid var(--color-accent); " +
     "background:conic-gradient(from -30deg, color-mix(in srgb, var(--color-accent) 35%, transparent) 0 60deg, transparent 60deg);";
   const point = createGrip("50%", "background:var(--color-accent); border:3px solid #fff;");
-  point.setAttribute("aria-label", "ストリートビューを開く地点");
-  point.dataset.usage = "つまんで動かすと、ストリートビューを開く地点が変わります。";
+  point.setAttribute("aria-label", translate("map.streetView.point"));
+  point.dataset.usage = translate("map.streetView.pointUsage");
   const handle = createGrip("0", "background:#fff; border:3px solid var(--color-accent);");
   handle.setAttribute("role", "slider");
-  handle.setAttribute("aria-label", "ストリートビューの向き");
+  handle.setAttribute("aria-label", translate("map.streetView.heading"));
   handle.setAttribute("aria-valuemin", "0");
   handle.setAttribute("aria-valuemax", "359");
   handle.tabIndex = 0;
-  handle.dataset.usage = "輪に沿って回すと、ストリートビューのカメラの向きが変わります。";
+  handle.dataset.usage = translate("map.streetView.headingUsage");
   element.append(fan, point, handle);
   return { element, point, handle };
 }

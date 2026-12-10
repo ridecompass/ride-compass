@@ -13,6 +13,7 @@ import { serveCostAxisCatalog } from "@/testing/backendServer";
 import { BEARING_FORMULA, TWO_COST_AXES } from "@/testing/costAxes";
 import { renderHome, serveHome } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -32,19 +33,21 @@ describe("右上の方位磁針と拡大・縮小", () => {
     await user.click(screen.getByRole("button", { name: /^負荷の色分け/ }));
     await user.click(await screen.findByRole("radio", { name: /登坂/ }));
 
-    expect(screen.getByRole("button", { name: "地図の向き" }).getAttribute("aria-description")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: translate("map.navigation.compass") }).getAttribute("aria-description"),
+    ).toBeNull();
   });
 
   it("右上の方位磁針は地図の北を指し、押すと開くダイヤルの輪をなぞる・矢印のキーで地図が回り、真ん中の針で北が上に戻る。＋・－で拡大・縮小する", async () => {
     const { user } = renderHome();
-    const compass = screen.getByRole("button", { name: "地図の向き" });
+    const compass = screen.getByRole("button", { name: translate("map.navigation.compass") });
     const needleTurn = () => compass.querySelector<HTMLElement>("[style]")?.style.transform;
 
     act(() => mapOnScreen().rotateByHand(90));
     expect(needleTurn()).toBe("rotate(-90deg)");
 
     await user.click(compass);
-    const dial = await screen.findByRole("slider", { name: "地図の向き" });
+    const dial = await screen.findByRole("slider", { name: translate("map.navigation.compass") });
     expect(dial).toHaveAttribute("aria-valuetext", "E 90°");
     dial.focus();
     await user.keyboard("{ArrowLeft}");
@@ -58,7 +61,7 @@ describe("右上の方位磁針と拡大・縮小", () => {
     fireEvent.pointerUp(window);
     expect(mapOnScreen().bearing()).toBe(355);
     expect(needleTurn()).toBe("rotate(-355deg)");
-    await user.click(screen.getByRole("button", { name: "北を上にする" }));
+    await user.click(screen.getByRole("button", { name: translate("map.headingDial.resetNorth") }));
     expect(mapOnScreen().bearing()).toBe(0);
     await user.keyboard("{Escape}");
 
@@ -71,12 +74,12 @@ describe("右上の方位磁針と拡大・縮小", () => {
 
   it("輪をなぞっている途中でダイヤルを閉じても、その後の指の動きで地図は回らない", async () => {
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: "地図の向き" }));
-    const dial = await screen.findByRole("slider", { name: "地図の向き" });
+    await user.click(screen.getByRole("button", { name: translate("map.navigation.compass") }));
+    const dial = await screen.findByRole("slider", { name: translate("map.navigation.compass") });
     const center = dial.getBoundingClientRect();
     fireEvent.pointerDown(dial, { clientX: center.left, clientY: center.top - 50 });
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("slider", { name: "地図の向き" })).toBeNull();
+    expect(screen.queryByRole("slider", { name: translate("map.navigation.compass") })).toBeNull();
     fireEvent.pointerMove(window, { clientX: center.left + 50, clientY: center.top });
     expect(mapOnScreen().bearing()).toBe(0);
   });

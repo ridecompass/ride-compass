@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import LegendCheckboxList from "@/features/map/LegendCheckboxList/LegendCheckboxList";
 import LegendRow from "@/features/map/LegendCheckboxList/LegendRow";
@@ -79,11 +81,9 @@ export default function LegendDetails({
   onEntryToggle: (axisId: string, key: string) => void;
   onAxisSetHidden: (axisId: string, hiddenKeys: string[]) => void;
 }) {
+  const t = useTranslations("map.legend");
   return (
-    <div
-      className="flex flex-col gap-2"
-      data-usage="チェックを外した段階は地図から隠れます。見出しのチェックで、その全部をまとめて切り替えます。"
-    >
+    <div className="flex flex-col gap-2" data-usage={t("detailsUsage")}>
       {axes.map(({ axisId, ...axis }, axisIndex) => (
         <div key={axisId ?? axisIndex} className="flex flex-col gap-1">
           {axisId ? (
@@ -108,7 +108,7 @@ export default function LegendDetails({
                         <div className={cn("text-body", "flex items-center gap-1.5", hidden && "opacity-50")}>
                           {renderSwatch(entry)}
                           <span className="min-w-0 flex-1">{entry.label}</span>
-                          {hidden && <span className={badgeVariants({ variant: "outline" })}>非表示</span>}
+                          {hidden && <span className={badgeVariants({ variant: "outline" })}>{t("hidden")}</span>}
                         </div>
                       </LegendRow>
                     </li>

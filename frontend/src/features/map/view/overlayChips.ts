@@ -3,6 +3,7 @@
  * チップも▾の中の中身も宣言から作る——チップはレイヤーカタログ（`buildMapLayers`）、絞り込める
  * 凡例は`scene/legends.ts`、表示専用の凡例は記述子の`readOnlyLegend`。
  */
+import { translate } from "@/i18n/config";
 import {
   isLensLayer,
   TILE_ZOOM_TOO_WIDE_NOTICE,
@@ -79,7 +80,9 @@ export function overlayChips(options: {
         hiddenKeys: axis.axisId === undefined ? [] : presentHiddenKeys(axis.legend, hiddenKeysOf(hidden, axis.axisId)),
       })),
       category: layer.category,
-      panelHint: layer.panelHint ? `${layer.description}。\n${layer.panelHint}` : `${layer.description}。`,
+      panelHint: layer.panelHint
+        ? translate("map.overlay.panelHintWithDetail", { description: layer.description, detail: layer.panelHint })
+        : translate("map.overlay.panelHint", { description: layer.description }),
       dataStatus: options.dataStatus[layer.id],
       caveat: options.caveats[layer.id],
     }));

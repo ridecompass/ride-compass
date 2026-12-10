@@ -15,6 +15,7 @@ import { cn } from "@/lib/cn";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
 import { textVariants } from "@/components/ui/Text/Text";
+import { translate } from "@/i18n/config";
 import LegendDetails, { type LegendFilterSummaryAxis } from "./LegendDetails";
 
 export interface OverlayLayerChip {
@@ -45,7 +46,7 @@ export interface LegendHandlers {
   onLegendAxisSetHidden: (axisId: string, hiddenKeys: string[]) => void;
 }
 
-export const FILTERED_LABEL = "絞り込み中";
+export const FILTERED_LABEL = translate("map.overlay.filtered");
 
 /** 凡例の絞り込みで一部を隠している合図（漏斗の形）。絞り込みは保存されるため、欠けた地図を「データが無い」と読ませない。 */
 export function FilteredMark({ className }: { className?: string }) {
@@ -110,7 +111,7 @@ export default function OverlayLayerRow({
     filtered ? FILTERED_LABEL : undefined,
   ]
     .filter(Boolean)
-    .join("・");
+    .join(translate("common.listSeparator"));
   const title = notes ? (layer.title ? `${layer.title}[${notes}]` : notes) : layer.title;
   return (
     <li className={cn("text-body", "flex flex-col")}>

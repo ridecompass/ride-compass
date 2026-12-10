@@ -1,6 +1,8 @@
 "use client";
 
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { useTranslations } from "next-intl";
+import { translate } from "@/i18n/config";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
@@ -44,15 +46,16 @@ interface MapOverviewProps {
 /** 本体の地図の左下に添える、今の画面より広い範囲を丸く映す俯瞰図。本体の地図で出している気象の層を同じ色で描き、今の画面の範囲を枠で
  * 示す。初めて開いた端末ではボタンに畳んだ状態から始め、開け閉めは端末に覚える。出すかどうかは呼ぶ側が`overview.ts: overviewShown`で決める。 */
 export default function MapOverview(props: MapOverviewProps) {
-  const [collapsed, setCollapsed] = useStoredState(COLLAPSED_STORAGE_KEY, "俯瞰図の開閉", true);
+  const t = useTranslations("map.overview");
+  const [collapsed, setCollapsed] = useStoredState(COLLAPSED_STORAGE_KEY, t("stored"), true);
   if (collapsed)
     return (
       <Button
         variant="float"
         size="icon"
         className="size-9"
-        aria-label="俯瞰図を開く"
-        usage="今の画面のまわりの気象を、広く映した小さな地図で見ます。"
+        aria-label={t("open")}
+        usage={t("openUsage")}
         onClick={() => setCollapsed(false)}
       >
         <OverviewMapIcon />
@@ -68,6 +71,7 @@ function OverviewMap({
   paneRef,
   onCollapse,
 }: MapOverviewProps & { onCollapse: () => void }) {
+  const t = useTranslations("map.overview");
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [loading, setLoading] = useState(true);
@@ -145,7 +149,7 @@ function OverviewMap({
   const frame = paneSize === null ? null : overviewFrameSize(paneSize, viewport.zoom, zoom);
 
   return (
-    <section aria-label="俯瞰図" className="relative" style={{ width: OVERVIEW_SIZE_PX, height: OVERVIEW_SIZE_PX }}>
+    <section aria-label={t("name")} className="relative" style={{ width: OVERVIEW_SIZE_PX, height: OVERVIEW_SIZE_PX }}>
       {/* 地図は丸く切り抜き、丸の外の隅は本体の地図への触れを通す（`overview.ts: OVERVIEW_SIZE_PX`）。 */}
       <div
         className={cn(
@@ -165,7 +169,7 @@ function OverviewMap({
             transform: `scale(${1 / OVERVIEW_RENDER_SCALE})`,
           }}
         />
-        {loading && <MapLoadingBadge label="俯瞰図を読み込み中…" compact />}
+        {loading && <MapLoadingBadge label={t("loading")} compact />}
         {frame !== null && (
           <div
             aria-hidden="true"
@@ -183,11 +187,11 @@ function OverviewMap({
         variant="float"
         size="icon"
         className={cn("text-caption", "absolute top-0 right-0")}
-        aria-label="俯瞰図を閉じる"
-        usage="俯瞰図を小さなボタンに畳みます。押すと戻ります。"
+        aria-label={t("close")}
+        usage={t("closeUsage")}
         onClick={onCollapse}
       >
-        ✕
+        {translate("map.marks.close")}
       </Button>
     </section>
   );
