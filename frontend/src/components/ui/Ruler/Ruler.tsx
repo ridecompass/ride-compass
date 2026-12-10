@@ -41,8 +41,9 @@ interface RulerProps {
 // コマは`data-ruler-frame`の子だけにする（行の直下に置く数字の札をコマに数えない）。
 const baseEmblaOptions = { align: "center" as const, containScroll: false as const, slides: "[data-ruler-frame]" };
 
-// 線の行の高さ（px）。両端を薄く消すのはこの行の線だけにし、下の数字には薄れをかけない（薄れた数字は切れて見える）。
-const TICK_ROW_PX = 16;
+// 線の行の高さ（px）。札（`h-6`）を行の上に重ねても、札の左右を線が埋め、札の下に針が見える高さにする。
+// 両端を薄く消すのはこの行の線だけにし、下の数字には薄れをかけない（薄れた数字は切れて見える）。
+const TICK_ROW_PX = 40;
 const FADE_PX = 40;
 const FADE_MASK = {
   maskImage: `linear-gradient(to right, transparent, black ${FADE_PX}px, black calc(100% - ${FADE_PX}px), transparent), linear-gradient(black, black)`,
@@ -135,63 +136,64 @@ export default function Ruler({
   };
 
   return (
-    <div className={cn("flex flex-col items-center gap-0.5", disabled && "opacity-40", className)}>
-      {/* 札は slider の外に置く（slider の中身は読み上げで1つの値として扱われ、押せる札を入れられない）。 */}
-      {badge ?? <span className={RULER_BADGE_CLASS}>{frames[index].label}</span>}
-      <div className="relative w-full">
-        <div
-          ref={emblaRef}
-          className="h-8 cursor-grab overflow-hidden select-none [-webkit-tap-highlight-color:transparent] [-webkit-user-drag:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-default"
-          onKeyDown={handleKeyDown}
-          role="slider"
-          tabIndex={disabled ? -1 : 0}
-          aria-label={ariaLabel}
-          aria-disabled={disabled || undefined}
-          aria-orientation="horizontal"
-          aria-valuemin={0}
-          aria-valuemax={frames.length - 1}
-          aria-valuenow={index}
-          aria-valuetext={frames[index].label}
-          data-usage={usage ?? undefined}
-          style={FADE_MASK}
-        >
-          {/* 線は列の下端の線（基線）から上へ伸ばし、数字は基線の下に置く。数字はコマより広いので、コマの中でなく
-              行の直下に置く（コマの中に置くと、コマの中身が箱からはみ出す）。 */}
-          <div ref={rowRef} className="relative flex border-b border-border-strong" style={{ height: TICK_ROW_PX }}>
-            {frames.map((f, i) => (
-              <div
-                key={i}
-                className="group flex flex-shrink-0 items-end justify-center"
-                data-ruler-frame=""
-                data-tick={f.tick}
-                style={{ width: TICK_SPACING_PX }}
-              >
+    <div className={cn("relative", disabled && "opacity-40", className)}>
+      <div
+        ref={emblaRef}
+        className="h-14 cursor-grab overflow-hidden select-none [-webkit-tap-highlight-color:transparent] [-webkit-user-drag:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-default"
+        onKeyDown={handleKeyDown}
+        role="slider"
+        tabIndex={disabled ? -1 : 0}
+        aria-label={ariaLabel}
+        aria-disabled={disabled || undefined}
+        aria-orientation="horizontal"
+        aria-valuemin={0}
+        aria-valuemax={frames.length - 1}
+        aria-valuenow={index}
+        aria-valuetext={frames[index].label}
+        data-usage={usage ?? undefined}
+        style={FADE_MASK}
+      >
+        {/* 線は列の下端の線（基線）から上へ伸ばし、数字は基線の下に置く。数字はコマより広いので、コマの中でなく
+            行の直下に置く（コマの中に置くと、コマの中身が箱からはみ出す）。 */}
+        <div ref={rowRef} className="relative flex border-b border-border-strong" style={{ height: TICK_ROW_PX }}>
+          {frames.map((f, i) => (
+            <div
+              key={i}
+              className="group flex flex-shrink-0 items-end justify-center"
+              data-ruler-frame=""
+              data-tick={f.tick}
+              style={{ width: TICK_SPACING_PX }}
+            >
+              <span
+                className="h-3 w-px bg-border-strong group-data-[tick=mid]:h-6 group-data-[tick=major]:h-9 group-data-[tick=major]:bg-muted-strong"
+                aria-hidden="true"
+              />
+            </div>
+          ))}
+          {frames.map(
+            (f, i) =>
+              f.tick === "major" &&
+              f.tickLabel !== undefined && (
                 <span
-                  className="h-1.5 w-px bg-border-strong group-data-[tick=mid]:h-2.5 group-data-[tick=major]:h-4 group-data-[tick=major]:bg-muted-strong"
-                  aria-hidden="true"
-                />
-              </div>
-            ))}
-            {frames.map(
-              (f, i) =>
-                f.tick === "major" &&
-                f.tickLabel !== undefined && (
-                  <span
-                    key={`label-${i}`}
-                    className="text-caption absolute top-full mt-0.5 -translate-x-1/2 leading-3 whitespace-nowrap text-muted tabular-nums data-[state=clipped]:invisible"
-                    data-ruler-tick-label=""
-                    style={{ left: (i + 0.5) * TICK_SPACING_PX }}
-                  >
-                    {f.tickLabel}
-                  </span>
-                ),
-            )}
-          </div>
+                  key={`label-${i}`}
+                  className="text-caption absolute top-full mt-0.5 -translate-x-1/2 leading-3 whitespace-nowrap text-muted tabular-nums data-[state=clipped]:invisible"
+                  data-ruler-tick-label=""
+                  style={{ left: (i + 0.5) * TICK_SPACING_PX }}
+                >
+                  {f.tickLabel}
+                </span>
+              ),
+          )}
         </div>
-        <div
-          className="pointer-events-none absolute top-0 left-1/2 h-4 w-0.5 -translate-x-1/2 rounded-full bg-accent"
-          aria-hidden="true"
-        />
+      </div>
+      <div
+        className="pointer-events-none absolute top-0 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-accent"
+        style={{ height: TICK_ROW_PX }}
+        aria-hidden="true"
+      />
+      {/* 札は線の行の上に重ねる。slider の外に置く（slider の中身は読み上げで1つの値として扱われ、押せる札を入れられない）。 */}
+      <div className="absolute top-0 left-1/2 flex -translate-x-1/2">
+        {badge ?? <span className={RULER_BADGE_CLASS}>{frames[index].label}</span>}
       </div>
     </div>
   );
