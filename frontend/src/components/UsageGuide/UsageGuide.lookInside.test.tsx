@@ -34,9 +34,9 @@ describe("UsageGuide", () => {
             <Button usage="いまの条件で候補を作ります。">生成</Button>
             <Popover>
               <PopoverTrigger asChild>
-                <Button usage="速さを決める面を開きます。">想定速度</Button>
+                <Button usage="速さを決める面を開きます。">巡航速度</Button>
               </PopoverTrigger>
-              <PopoverContent aria-label="想定速度の面">
+              <PopoverContent aria-label="巡航速度の面">
                 <Button onClick={onSpeed} usage="速さを1つ上げます。">
                   速く
                 </Button>
@@ -56,10 +56,10 @@ describe("UsageGuide", () => {
       render(<Screen />);
       return { onEnd, onSpeed };
     }
-    const popover = () => screen.queryByRole("dialog", { name: "想定速度の面" });
+    const popover = () => screen.queryByRole("dialog", { name: "巡航速度の面" });
 
     async function openInside() {
-      await userEvent.click(screen.getByRole("button", { name: "想定速度" }));
+      await userEvent.click(screen.getByRole("button", { name: "巡航速度" }));
       expect(popover()).toBeNull();
       await userEvent.click(screen.getByRole("button", { name: translate("common.usageGuide.openInside") }));
     }

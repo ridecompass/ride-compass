@@ -57,9 +57,9 @@ const NO_STORED_VALUES = {};
 interface MapViewInputs {
   /** 選択中の候補の区間まで確定しているか（ルート確定後）。 */
   hasDetail: boolean;
-  /** 出発時刻と想定速度。専用配信軸の値と気象レイヤーの表示時刻がこれに従う。 */
+  /** 出発時刻と巡航速度。専用配信軸の値と気象レイヤーの表示時刻がこれに従う。 */
   ride: { at: Date; speedKmh: number };
-  /** 走行中に道の値を求める向きと、想定速度の代わりに使う速さ。走っていなければnull。 */
+  /** 走行中に道の値を求める向きと、巡航速度の代わりに使う速さ。走っていなければnull。 */
   riding: { bearingDeg: number; speedKmh: number } | null;
   /** 刻みへ丸めた現在時刻（`useDepartureTime`）。 */
   now: Date;

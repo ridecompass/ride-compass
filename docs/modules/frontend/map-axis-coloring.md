@@ -26,7 +26,7 @@
 | `features/map/view/lens.ts` | レンズの凡例（`features/map/view/lens.ts: lensLegend`。ルート後はルートの線のモードの凡例） |
 | `features/map/LensControl/LensControl.tsx` | レンズ（地図を何で塗るか）の唯一の入口。画面での名前は「負荷の色分け」（見出し・読み上げ名。「レンズ」はコードの中の名前で、画面には出さない）。地図の上のピルが、道のりのグラフの「負荷の色分け」の切り替えと同じ筆の絵（`lucideIcons.tsx: BurdenPaintIcon`）と、選んでいるレンズの名前と色の帯（段の数に依らない固定の幅）を示し（帯に数を添えない。色は利用者の重みで決まるので、段の境目を道の事実の値で書くと色と食い違う）、タップで縦の一覧（各行にアイコン・(i) の説明）を開く。一覧は「地図に表示する情報」の一覧（`MapOverlayControls.tsx`）と同じ形と操作にそろえる——選んでも閉じず、選んでいる行をもう一度押すと外れ、一覧の頭に塗りの但し書きを出し、下に「選択を解除」を置く。凡例は持たない（段は事実で細かく刻むので、ピルの帯の色で見せ、道の値は道を押した窓に出す）（選択肢・凡例・但し書きは`features/map/view/useLensControl.ts`が組み立て、`app/HomeMapPane.tsx`はそのまま渡す）。走行中も同じ大きさで出す |
 | `features/map/LensControl/LensRow.tsx` | 一覧の1行（`features/map/LensControl/LensRow.tsx: LensRow`）と選択肢の型（`features/map/LensControl/LensRow.tsx: LensOption`）。行の (i) の開閉は「地図に表示する情報」の一覧の行と同じ部品（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDescription`）を使い、チェックの代わりに1つだけ選ぶ印を出し、(i) で説明を行のすぐ下に開く |
-| `lib/lensLink.ts` | 走る条件のボタン（地図の向きの方位磁針・出発時刻・想定速度）に付ける、いまの周りの道の塗りがその条件で決まっている印（輪と読み上げ）。下記「周りの道の色が拠る走る条件」 |
+| `lib/lensLink.ts` | 走る条件のボタン（地図の向きの方位磁針・出発時刻・巡航速度）に付ける、いまの周りの道の塗りがその条件で決まっている印（輪と読み上げ）。下記「周りの道の色が拠る走る条件」 |
 | `features/map/layers/mapLayers.ts` | レンズの層（`features/map/layers/mapLayers.ts: isLensLayer`。記述子の印で判定。地図上チップの一覧`overlayChips`が除くのに使う） |
 | `features/map/MapView/MapView.tsx`（レンズの線の箇所のみ） | 画面の状態を宣言の入力へ渡すだけの配線（下記「MapView.tsx側の配線」）。レンズごとの処理は持たない |
 | `features/map/scene/groups/routes.ts` | 色分け線そのものを引く側。レンズの配色式と「値が無い」の式を受け取ってMapLibreの線レイヤーへ流す |
@@ -76,7 +76,7 @@
 線を総合のレンズで塗る（ピルは費用の軸の一覧の総合の名前）。塗らない選択肢は持たない——レンズを選ばないことで表せ、ルートの線は「地図に表示する情報」で消せる。
 
 **周りの道の色が拠る走る条件は、その条件を決めるボタンに印を付けて見せる**（`features/map/view/useLensControl.ts: lensConditions`を`useMapView`から
-`app/HomeMapPane.tsx`が地図の右の列の方位磁針・出発時刻・想定速度のボタンへ渡し、ボタンは`lib/lensLink.ts`の輪と読み上げを付ける）。
+`app/HomeMapPane.tsx`が地図の右の列の方位磁針・出発時刻・巡航速度のボタンへ渡し、ボタンは`lib/lensLink.ts`の輪と読み上げを付ける）。
 周りの道を塗っている間、そのレンズが変わる条件（`MapLens.conditions`。材料の要求へ載せる条件と、式の木の条件の節が読む条件）の
 ボタンにだけ付ける。走る向きは走行中の進む向きだけを木へ渡すので、方位磁針の印も走行中だけ付く（ルートの前は木がどの道も
 両向きのきつい向きで塗り、地図を回しても色は変わらない）。走行中の進む向きは保存されない——印が無いと、見えない条件で同じ道の
@@ -122,7 +122,7 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 ズームで取るタイルの段が変わるたびに地図が止まる。
 
 - **木が読む走る条件は、式へ値として埋め込む。** 条件を変えても材料を取り直さず、式が変わるので、地図がそのソースのタイルを
-  描画の裏の処理で読み直して塗り直す。材料の要求へ載せる条件（時刻・想定速度）が変わると、タイルのURLが変わって取り直す。
+  描画の裏の処理で読み直して塗り直す。材料の要求へ載せる条件（時刻・巡航速度）が変わると、タイルのURLが変わって取り直す。
 - **走る条件は段に丸めてから置く。** 走る向き（走行中の進む向き。走っていなければ置かない）を[0, 360)の
   `features/map/mapHeading.ts: WAY_BEARING_STEP_DEG`刻みへ、走行中の速さは`features/ride/useRideWayConditions.ts: RIDING_SPEED_STEP_KMH`
   刻みへ丸める。丸めないと、向き・速さが揺れるたびに塗り直し・取り直しになる。
@@ -194,7 +194,7 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 
 ## lensTiles.ts（レンズのタイルのURL）
 
-塗っているレンズ1つのタイルのURLを、走る条件（時刻のコマ・路面タイルのコマ・想定速度）と利用者の値をそれぞれデバウンス（500ms）してから組む（`features/map/lensTiles.ts: useLensTileUrl`）。
+塗っているレンズ1つのタイルのURLを、走る条件（時刻のコマ・路面タイルのコマ・巡航速度）と利用者の値をそれぞれデバウンス（500ms）してから組む（`features/map/lensTiles.ts: useLensTileUrl`）。
 コマの一覧が届く前から初めてコマの印が決まったときは待たない。要求には、レンズの材料の要求へ載せる条件（`MapLens.materialConditions`）と、
 出発時刻の路面タイルのコマの印（どのレンズも。backend は、そのコマで路面タイルが通れない道として描く区間に値を載せない）と、
 利用者の値（つまみと倍率。総合のレンズは全部の軸の倍率、軸のレンズはその軸の倍率だけ。`lib/costPreference.ts: lensPreferenceQuery`）
@@ -223,8 +223,8 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 ```
 features/map/view/useMapView.ts → useLensControl.ts
   ├─ 塗っているレンズ（周りを出す間の lens）
-  ├─ 走る条件 = {bearing_deg: 走行方位（段に丸める）, speed_kmh: 想定速度}
-  ├─ useLensTileUrl(塗っているレンズ, 出発時刻と想定速度, 利用者の値, 総合のレンズのid) → タイルのURL
+  ├─ 走る条件 = {bearing_deg: 走行方位（段に丸める）, speed_kmh: 巡航速度}
+  ├─ useLensTileUrl(塗っているレンズ, 出発時刻と巡航速度, 利用者の値, 総合のレンズのid) → タイルのURL
   ▼
 <MapView look={{ …, lens, surroundingsShown, lensTileUrl, wayConditions: 走る条件 }} .../>
   │   （レンズの一覧は MapView が地図の一覧の共有ストアから読む）

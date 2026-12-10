@@ -39,7 +39,7 @@ export const BEARING_FORMULA: CostAxisEntry["map_lens"]["formula"] = {
     otherwise: { op: "feature", name: "lens_against" },
   },
 };
-/** 出発時刻と想定速度を材料の要求へ載せるレンズの塗る決まり（雛形の既定）。 */
+/** 出発時刻と巡航速度を材料の要求へ載せるレンズの塗る決まり（雛形の既定）。 */
 const ALL_CONDITIONS_LENS: CostAxisEntry["map_lens"] = {
   formula: ALONG_FORMULA,
   material_conditions: ["at", "speed_kmh"],

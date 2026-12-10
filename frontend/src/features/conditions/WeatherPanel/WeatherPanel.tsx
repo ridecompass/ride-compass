@@ -18,7 +18,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 interface WeatherPanelProps {
   amedas: AmedasObservation | null;
   error: string | null;
-  /** 最寄りの格子点の今日の値と、その取得の失敗。押すと開くパネルの中にだけ出す。 */
+  /** 今日の近くの格子点の値と、その取得の失敗。押すと開くパネルの中にだけ出す。 */
   today: GridPointTodayValues | null;
   todayError: string | null;
   /** 地図の向き（地図の上が真北から時計回りに何度か）。風の矢印をこの分だけ戻し、地図の上の向きに合わせる。 */

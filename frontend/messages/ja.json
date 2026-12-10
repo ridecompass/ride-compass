@@ -728,13 +728,13 @@
       "hours": "{hours}時間"
     },
     "speed": {
-      "name": "想定速度",
+      "name": "巡航速度",
       "usage": "{cruise}を決めます。所要時間と、区間ごとの到達予想の時刻に使います。",
       "inputUsage": "{cruise}を、目盛りか数値で決めます。",
-      "slider": "想定速度スライダー",
+      "slider": "巡航速度スライダー",
       "rulerUsage": "{cruise}を、目盛りを横に滑らせて決めます。",
-      "input": "想定速度（km/h）",
-      "info": "想定速度の説明",
+      "input": "巡航速度（km/h）",
+      "info": "巡航速度の説明",
       "notAverage": "{cruise}です。信号待ちや坂を含めた普段の平均速度ではありません。"
     },
     "timeSlider": {
@@ -792,9 +792,9 @@
       "twilight": "日の出・日没"
     },
     "gridPoint": {
-      "failed": "最寄りの格子点の今日の値を取得できませんでした。",
+      "failed": "今日の近くの格子点の値を取得できませんでした。",
       "hour": "{hour}時",
-      "label": "今日・最寄りの格子点の値",
+      "label": "今日の近くの格子点の値",
       "today": "今日",
       "distance": "{km}km先の格子点",
       "hourlyRange": "1時間ごとの幅: ",
@@ -808,12 +808,12 @@
     },
     "api": {
       "amedas": "アメダスの観測",
-      "gridPointToday": "最寄りの格子点の今日の値",
+      "gridPointToday": "今日の近くの格子点の値",
       "warnings": "警報・注意報",
       "wbgt": "暑さ指数",
       "flood": "河川氾濫予報",
       "routeWarningTimeline": "ルートの警報級の見込み",
-      "msmGrid": "MSMの格子点",
+      "msmGrid": "近くの格子点",
       "jmaTileIndex": "タイル在否インデックス"
     }
   },

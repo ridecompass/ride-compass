@@ -74,7 +74,7 @@ describe("ルートを作る", () => {
     expect(screen.getByRole("button", { name: translate("route.generate.name") })).toBeInTheDocument();
   });
 
-  it("走行条件の想定速度と出発時刻を変えると、生成の要求と地図の道の詳細へ同じ値が渡る", async () => {
+  it("走行条件の巡航速度と出発時刻を変えると、生成の要求と地図の道の詳細へ同じ値が渡る", async () => {
     const departure = new Date("2026-10-05T09:00:00+09:00");
     // レンズのコマは、出発時刻を含むものだけが別の印を持つ。
     onBackend("GET", "/api/region/time-frames", () =>

@@ -22,7 +22,7 @@ describe("useRideWayConditions", () => {
   it.each([
     { case: "走っていない間", riding: null },
     { case: "走行中でも進む向きがまだ分からない間", riding: { bearing: null, speedKmh: 18 } },
-  ])("$case は、代わりの値を出さない（地図の向きと想定速度で取る）", ({ riding }) => {
+  ])("$case は、代わりの値を出さない（地図の向きと巡航速度で取る）", ({ riding }) => {
     expect(render(riding).result.current).toBeNull();
   });
 

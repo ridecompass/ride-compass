@@ -20,7 +20,7 @@ interface Riding {
 }
 
 /**
- * 走行中に地図の道の値を求める条件の向きと速さ: 地図の向きと想定速度の代わりに、実際の進む向きと速さを使う。
+ * 走行中に地図の道の値を求める条件の向きと速さ: 地図の向きと巡航速度の代わりに、実際の進む向きと速さを使う。
  * 走っていないか、進む向きがまだ分からなければnull。
  */
 export function useRideWayConditions(riding: Riding | null, plannedSpeedKmh: number): RidingWayConditions | null {

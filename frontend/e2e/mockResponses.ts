@@ -122,7 +122,7 @@ export function amedasObservationFixture(): AmedasObservation {
   };
 }
 
-// 最寄りの格子点の今日の値のフィクスチャ。天気のパネルの表が横に並ぶ幅を出すため、0時から23時までの24時間を持つ。
+// 今日の近くの格子点の値のフィクスチャ。天気のパネルの表が横に並ぶ幅を出すため、0時から23時までの24時間を持つ。
 export function gridPointTodayFixture(): components["schemas"]["GridPointToday"] {
   const hours = Array.from({ length: 24 }, (_, hour) => hour);
   return {

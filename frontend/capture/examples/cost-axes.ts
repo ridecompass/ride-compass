@@ -1,6 +1,6 @@
 import type { CaptureScript } from "../context";
 
-// 脚本の例: モックの費用の軸の一覧を道のストレスの軸3つに、画面の設定を走行モデルの較正値に替えて、ルート設定の難所の倍率と想定速度の
+// 脚本の例: モックの費用の軸の一覧を道のストレスの軸3つに、画面の設定を走行モデルの較正値に替えて、ルート設定の難所の倍率と巡航速度の
 // 説明を撮る（モックの応答）。
 //   node frontend/scripts/capture.mjs --script frontend/capture/examples/cost-axes.ts
 
@@ -28,9 +28,9 @@ const script: CaptureScript = async ({ page, fixtures, costAxes, open, shot }) =
   await sheet.getByRole("button", { name: "詳しい条件" }).click();
   await sheet.getByRole("tab", { name: "難所" }).click();
   await shot("ルート設定の難所の倍率", sheet);
-  await page.getByRole("button", { name: /^想定速度: / }).click();
-  await page.getByRole("button", { name: "想定速度の説明" }).click();
-  await shot("想定速度の説明");
+  await page.getByRole("button", { name: /^巡航速度: / }).click();
+  await page.getByRole("button", { name: "巡航速度の説明" }).click();
+  await shot("巡航速度の説明");
 };
 
 export default script;

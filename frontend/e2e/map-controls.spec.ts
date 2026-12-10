@@ -34,7 +34,7 @@ const RIGHT_COLUMN = new RegExp(
 
 type ColumnButton = { name: string; onTop: boolean; top: number; bottom: number };
 
-/** 走っていない間の列: 拡大・縮小と方位磁針の下に、出発時刻・想定速度・現在地に移動・ストリートビュー・走行モードを積む。 */
+/** 走っていない間の列: 拡大・縮小と方位磁針の下に、出発時刻・巡航速度・現在地に移動・ストリートビュー・走行モードを積む。 */
 const NOT_RIDING = { head: [ZOOM_IN, ZOOM_OUT], compass: COMPASS, stacked: 5 };
 
 /** 右の列のボタンの名前・押す点で最前面にあるか・上端と下端（上から順）。 */

@@ -27,7 +27,7 @@ interface UseWeatherConditionsResult {
   /** 最寄りのアメダスの実測（常設のヘッダー）。 */
   amedas: AmedasObservation | null;
   amedasError: string | null;
-  /** 最寄りの格子点の今日の値（常設のヘッダーから開くパネル）。取り直しに失敗しても前の値を残す。 */
+  /** 今日の近くの格子点の値（常設のヘッダーから開くパネル）。取り直しに失敗しても前の値を残す。 */
   gridPointToday: GridPointToday | null;
   gridPointTodayError: string | null;
   /** 警報・注意報・暑さ指数・河川氾濫予報のバッジ。 */
