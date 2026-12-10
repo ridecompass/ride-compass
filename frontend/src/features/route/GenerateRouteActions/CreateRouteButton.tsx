@@ -11,6 +11,8 @@ import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 
 interface CreateRouteButtonProps {
+  /** ボタンの左に置くもの。空いた幅を使う。 */
+  lead?: ReactNode;
   /** ボタンの右につなぐ、作り方の選択（距離）。受けた`variant`で描き、押せない間もボタンと同じ形にそろえる。作っている間は出さない。
    * 中身が自分の置き場を開くなら、この組の上の段に開く。 */
   option?: (variant: "primary" | "secondary") => ReactNode;
@@ -27,7 +29,7 @@ interface CreateRouteButtonProps {
  * 作っている間は、押した新しい条件で作り直しているので印を出さず、押したことが分かるよう形を回る輪に、文字を進み方に替え、
  * 隣に「キャンセル」を出す（結果は別の所に出るので、押した所で知らせる）。
  */
-export default function CreateRouteButton({ generation, option }: CreateRouteButtonProps) {
+export default function CreateRouteButton({ generation, lead, option }: CreateRouteButtonProps) {
   const t = useTranslations();
   const disabled = generation.blocked !== null && !generation.running;
   const variant = disabled ? "secondary" : "primary";
@@ -35,6 +37,7 @@ export default function CreateRouteButton({ generation, option }: CreateRouteBut
   const joined = option !== undefined && !generation.running;
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end">
+      {lead}
       <Button
         variant={variant}
         size="lg"

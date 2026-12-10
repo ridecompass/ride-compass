@@ -63,7 +63,6 @@ class EffortNumberFact:
 
     #: Noneの費目は、ルートの事実と道の窓に事実を出さない（秒だけを出す）。
     shown: EffortShownFact | None
-    lens_unit: str
     #: 物差しの事実の値を、`domain/lens_equivalents.py`の1kmの道のどの事実として渡すか。
     lens_road: Literal["grade_percent", "headwind_ms", "kickoffs"]
 
@@ -94,15 +93,15 @@ EFFORT_ITEM_RULES: dict[EffortItem, EffortItemRule] = {
     "gravity": EffortItemRule(
         ride_j=lambda ride: ride.gravity_extra_j, conditions=_TIMELESS,
         number=EffortNumberFact(shown=EffortShownFact(label="登り", unit="m", value=lambda inputs: inputs.ascent_m),
-                                lens_unit="%", lens_road="grade_percent")),
+                                lens_road="grade_percent")),
     "air": EffortItemRule(
         ride_j=lambda ride: ride.air_extra_j, conditions=RIDE_CONDITION_ORDER,
-        number=EffortNumberFact(shown=None, lens_unit="m/s", lens_road="headwind_ms")),
+        number=EffortNumberFact(shown=None, lens_road="headwind_ms")),
     "inertia": EffortItemRule(
         ride_j=lambda ride: ride.inertia_extra_j, conditions=("speed_kmh",), kickoff=True,
         number=EffortNumberFact(
             shown=EffortShownFact(label="止まる回数", unit="回", value=lambda inputs: round(inputs.stops, STOP_COUNT_DECIMALS)),
-            lens_unit="回/km", lens_road="kickoffs")),
+            lens_road="kickoffs")),
     "rolling": EffortItemRule(ride_j=lambda ride: ride.rolling_extra_j, conditions=_TIMELESS, number=None),
 }
 if set(EFFORT_ITEM_RULES) != set(get_args(EffortItem)) or set(EFFORT_AXES.values()) != set(get_args(EffortItem)):
@@ -116,19 +115,9 @@ LENS_UNIT = "秒/km"
 
 
 class LensBands(StrictModel):
-    """地図のレンズの色の段。`thresholds`は1kmあたりの代償の秒の段の境目で昇順、`band_labels`は段の名前で境目より1つ多い。"""
+    """地図のレンズの色の段。`thresholds`は1kmあたりの代償の秒の段の境目で昇順（段は境目より1つ多い）。"""
 
-    thresholds: list[Annotated[float, Field(allow_inf_nan=False)]]
-    band_labels: list[str] = Field(min_length=1)
-
-    @model_validator(mode="after")
-    def _bands_follow_thresholds(self) -> "LensBands":
-        if any(b <= a for a, b in zip(self.thresholds, self.thresholds[1:])):
-            raise ValueError(f"レンズの段の境目は昇順に並べる: {self.thresholds}")
-        if len(self.band_labels) != len(self.thresholds) + 1:
-            raise ValueError(
-                f"段の名前は境目より1つ多い: 境目 {len(self.thresholds)} 個・名前 {len(self.band_labels)} 個")
-        return self
+    thresholds: list[float]
 
 
 class LensScale(StrictModel):
@@ -146,16 +135,8 @@ class AxisPresentation(StrictModel):
     label: str = Field(min_length=1)
     description: str
     icon_id: str
-    #: 色の物差し。無ければ`lens`の段で塗る（物差しを書く前の定義）。書いていない方は書き出さない（保存と管理APIの読み出しが、書いた
-    #: 全体のまま返す）。
-    scale: LensScale | None = Field(default=None, exclude_if=lambda value: value is None)
-    lens: LensBands | None = Field(default=None, exclude_if=lambda value: value is None)
-
-    @model_validator(mode="after")
-    def _has_a_scale(self) -> "AxisPresentation":
-        if self.scale is None and self.lens is None:
-            raise ValueError("色の物差し（scale）か段（lens）のどちらかを書く")
-        return self
+    #: 色の物差し。
+    scale: LensScale
 
 
 class CategoricalBurden(StrictModel):
@@ -230,8 +211,6 @@ def check_cost_axes(definitions: CostAxisDefinitions, road_classes: RoadClassDef
     presentations = {**definitions.effort, **definitions.burden, TOTAL_LENS_ID: definitions.total_lens}
     for axis_id, presentation in presentations.items():
         scale = presentation.scale
-        if scale is None:
-            continue
         ends = (scale.green, scale.red)
         if axis_id in class_ends:
             if not all(isinstance(end, str) and end in class_ends[axis_id] for end in ends):
@@ -311,7 +290,7 @@ class CostAxisCatalogEntry(StrictModel):
     icon_id: str
     #: 軸の識別色（どの画面でも同じ軸は同じ色）。軸の数で決まるので、一覧と一緒に配る。
     color: str
-    #: 地図のレンズの段（境目は標準の人の1kmあたりの代償の秒、名前は事実の値の範囲。`domain/lens_equivalents.py: lens_bands`）。
+    #: 地図のレンズの段（境目は標準の人の1kmあたりの代償の秒。`domain/lens_equivalents.py: lens_bands`）。
     lens: LensBands
 
 

@@ -59,7 +59,7 @@ describe("段で塗るモード（費用のレンズの1kmあたりの負荷）"
   const mode = buildRangeSteppedMode({
     id: "ax",
     valueExpression: ["get", "ax", ["get", ROUTE_LENS_SECONDS_PROPERTY]],
-    paint: costLensPaint({ lens: { thresholds: [20, 50], band_labels: ["弱", "中", "強"] } }, "light"),
+    paint: costLensPaint({ lens: { thresholds: [20, 50] } }, "light"),
   });
   const segmentOf = (value: unknown) => ({
     [ROUTE_LENS_SECONDS_PROPERTY]: value === null ? {} : { ax: value, other: 99 },

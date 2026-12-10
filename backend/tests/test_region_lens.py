@@ -46,6 +46,8 @@ from app.domain.road_network_build import NetworkRegulations
 from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.infrastructure.msm_client import MsmUnavailableError
 from tests.bound_fake import bound
+from tests.cost_axes_fixture import ROLLING_AXIS, rolling_road_classes, rolling_scale
+from tests.road_class_fixture import classification, replaced_road_classes, road_classes
 from tests.fake_external_log import record_external_calls
 from tests.road_network_fixture import road_network as build_road_network
 from tests.tuning_fixture import TUNED, TUNING
@@ -54,10 +56,7 @@ from tests.route_world import (
     serve_road_network, ways_of,
 )
 
-#: 段の境目（1kmあたりの代償の秒）。
-THRESHOLDS = [4.0, 20.0]
-LENS = {"thresholds": THRESHOLDS, "band_labels": ["a", "b", "c"]}
-PRESENTATION = {"label": "x", "description": "", "icon_id": "i", "lens": LENS}
+PRESENTATION = {"label": "x", "description": "", "icon_id": "i", "scale": {"green": 0.0, "red": 1.0}}
 #: 避けたい材料（1の道）が1kmあたり2の重さになる道のストレスの軸。
 ROUGH_WEIGHT = 2.0
 AXES = CostAxisDefinitions.model_validate({
@@ -311,14 +310,17 @@ async def test_the_lens_paints_with_the_users_strength_and_multipliers_like_the_
 
 
 async def test_an_axis_with_a_scale_paints_bands_cut_by_its_fact_from_green_to_red(client, road_network_root):
-    """色の物差し（緑の端・赤の端）を書いた軸の段は、緑から赤までを事実の値で等分した所に境目を置き、名前はその事実の範囲。地図は
-    その斜度の坂・その回数止まる道を、ちょうどその境目の秒で塗る。物差しの無い軸は、定義の段のまま。"""
+    """色の物差し（緑の端・赤の端）を書いた軸の段は、緑から赤までを事実の値で等分した所に境目を置く。地図は
+    その斜度の坂・その回数止まる道を、ちょうどその境目の秒で塗る。"""
     replace_cost_axes(AXES.model_copy(update={"effort": {
         **AXES.effort,
         "ascent": AXES.effort["ascent"].model_copy(update={"scale": LensScale(green=0.0, red=10.0)}),
         "stopping": AXES.effort["stopping"].model_copy(update={"scale": LensScale(green=0.0, red=10.0)}),
+        ROLLING_AXIS: AXES.effort[ROLLING_AXIS].model_copy(update={"scale": LensScale.model_validate(rolling_scale("asphalt"))}),
     }}))
-    catalog = (await client.get("/api/cost-axes")).json()
+    with replaced_road_classes(rolling_road_classes(
+            road_classes({"surface": classification({"asphalt": []})}), "surface", "asphalt")):
+        catalog = (await client.get("/api/cost-axes")).json()
     lens = {axis["axis_id"]: axis["lens"] for axis in catalog["axes"]}
     await serve_road_network(road_network_root, road_network(
         WAYS, COORDINATES, gradient_of={CLIMBING_WAY: 1.0}, stop_density_of={STOPPING_WAY: 1.0}))
@@ -330,7 +332,6 @@ async def test_an_axis_with_a_scale_paints_bands_cut_by_its_fact_from_green_to_r
     # 止まる所の密度1/kmの道は、漕ぎ出す回数が種類の数ぶん。秒は回数に比例する。
     one_stop = stopping[_key(STOPPING_WAY)][LENS_ALONG_LEAF] / _kickoffs_per_stop()
     assert lens["stopping"]["thresholds"][0] == pytest.approx(one_stop, rel=0.02)
-    assert lens["headwind"] == LENS
 
 
 def _kickoffs_per_stop() -> float:

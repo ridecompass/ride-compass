@@ -41,6 +41,16 @@ interface RulerProps {
 // コマは`data-ruler-frame`の子だけにする（行の直下に置く数字の札をコマに数えない）。
 const baseEmblaOptions = { align: "center" as const, containScroll: false as const, slides: "[data-ruler-frame]" };
 
+// 線の行の高さ（px）。両端を薄く消すのはこの行の線だけにし、下の数字には薄れをかけない（薄れた数字は切れて見える）。
+const TICK_ROW_PX = 16;
+const FADE_PX = 40;
+const FADE_MASK = {
+  maskImage: `linear-gradient(to right, transparent, black ${FADE_PX}px, black calc(100% - ${FADE_PX}px), transparent), linear-gradient(black, black)`,
+  maskSize: `100% ${TICK_ROW_PX}px, 100% calc(100% - ${TICK_ROW_PX}px)`,
+  maskPosition: "top, bottom",
+  maskRepeat: "no-repeat",
+};
+
 // 数字が目盛りの見える枠からこれより多くはみ出したら隠す（全部入っていても、小数の画素の丸めで1をわずかに下回ることがある）。
 const FULLY_INSIDE_RATIO = 0.99;
 
@@ -131,7 +141,7 @@ export default function Ruler({
       <div className="relative w-full">
         <div
           ref={emblaRef}
-          className="h-8 cursor-grab overflow-hidden select-none [-webkit-tap-highlight-color:transparent] [-webkit-user-drag:none] [mask-image:linear-gradient(to_right,transparent,black_2.5rem,black_calc(100%-2.5rem),transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-default"
+          className="h-8 cursor-grab overflow-hidden select-none [-webkit-tap-highlight-color:transparent] [-webkit-user-drag:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-default"
           onKeyDown={handleKeyDown}
           role="slider"
           tabIndex={disabled ? -1 : 0}
@@ -143,10 +153,11 @@ export default function Ruler({
           aria-valuenow={index}
           aria-valuetext={frames[index].label}
           data-usage={usage ?? undefined}
+          style={FADE_MASK}
         >
           {/* 線は列の下端の線（基線）から上へ伸ばし、数字は基線の下に置く。数字はコマより広いので、コマの中でなく
               行の直下に置く（コマの中に置くと、コマの中身が箱からはみ出す）。 */}
-          <div ref={rowRef} className="relative flex h-4 border-b border-border-strong">
+          <div ref={rowRef} className="relative flex border-b border-border-strong" style={{ height: TICK_ROW_PX }}>
             {frames.map((f, i) => (
               <div
                 key={i}

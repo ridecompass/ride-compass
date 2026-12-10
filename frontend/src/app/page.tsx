@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice";
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
-import RouteForm from "@/features/route/RouteForm/RouteForm";
+import RouteForm, { PointsSummary } from "@/features/route/RouteForm/RouteForm";
 import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedConditions } from "@/features/route/useSavedConditions";
@@ -189,6 +189,17 @@ function HomeMap({ open }: { open: boolean }) {
         onPlace={placeAt}
         savedPlaces={savedPlaces}
         placing={tapMode === "points"}
+      />
+    ),
+    // どこから何を作るかの1行は、スマホの閉じた段でだけ出す（ほかの段では地点の行が見える）。
+    generateLead: isMobile && panels.sheetLevel === "closed" && (
+      <PointsSummary
+        conditions={conditions}
+        origin={location}
+        originManual={originManual}
+        originLocated={originLocated}
+        originFound={originFound}
+        onOpen={openConditions}
       />
     ),
     detailsBody: (

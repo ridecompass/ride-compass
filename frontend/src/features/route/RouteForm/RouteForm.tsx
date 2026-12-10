@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { SHEET_CLOSED_HIDDEN } from "@/components/BottomSheet/BottomSheet";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
@@ -12,7 +12,8 @@ import { textVariants } from "@/components/ui/Text/Text";
 import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
 import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import PointList from "./PointList";
+import PointList, { usePointNames } from "./PointList";
+import { pointTitle } from "@/features/route/pointNames";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
@@ -81,21 +82,77 @@ export default function RouteForm({ conditions, generation, onOpenDetails, ...po
   );
 }
 
-/** スマホの板の下に貼り付ける「ルート生成」。どの顔・どの段でも見せ、作り方の選択である距離をその右につなぐ。 */
+/**
+ * スマホの板の下に貼り付ける「ルート生成」。どの顔・どの段でも見せ、作り方の選択である距離をその右につなぎ、受けた`lead`
+ * （どこから何を作るかの1行。ボタンだけでは何ができるのかが読めない）を左に置く。
+ */
 export function MobileGenerateBar({
   conditions,
   generation,
+  lead,
 }: {
   conditions: DistanceConditions;
   generation: RouteFormProps["generation"];
+  lead: ReactNode;
 }) {
   return (
     <div className="sticky bottom-0 z-10 mt-2 flex bg-background">
       <CreateRouteButton
         generation={generation}
+        lead={lead}
         option={(variant) => <DistanceChip conditions={conditions} variant={variant} />}
       />
     </div>
+  );
+}
+
+/**
+ * 「ルート生成」の左に置く、どこから何を作るかの1行（周回は出発地と周回、目的地へは出発地 → 目的地）。押すと
+ * 地点の行を開く。目的地へ向かうのに目的地が無ければ目的地が未設定であることを出し、押すと目的地を選んで開く（地図をタップすると置ける）。
+ */
+export function PointsSummary({
+  onOpen,
+  ...source
+}: Pick<PointListProps, "conditions" | "origin" | "originManual" | "originLocated" | "originFound"> & {
+  onOpen: () => void;
+}) {
+  const t = useTranslations();
+  const { names } = usePointNames(source);
+  const { conditions } = source;
+  const { loop, destination } = conditions;
+  const destinationNeeded = !loop && destination === null;
+  return (
+    <Button
+      variant="text"
+      size="sm"
+      className="min-w-0 flex-1 shrink justify-start"
+      onClick={() => {
+        if (destinationNeeded) conditions.selectPoint({ role: "destination" });
+        onOpen();
+      }}
+      usage={t("route.routeForm.pointsSummaryUsage", { destinationNeeded: String(destinationNeeded) })}
+    >
+      {destinationNeeded ? (
+        <span className="truncate">
+          {t("route.pointRow.name", { title: pointTitle({ role: "destination" }), name: t("route.points.unset") })}
+        </span>
+      ) : (
+        <>
+          <span className="truncate">{names.origin}</span>
+          {loop ? (
+            <>
+              <LoopRouteIcon />
+              {ROUTE_SHAPE_NAMES.loop}
+            </>
+          ) : (
+            <>
+              <span aria-hidden="true">→</span>
+              <span className="truncate">{names.destination}</span>
+            </>
+          )}
+        </>
+      )}
+    </Button>
   );
 }
 

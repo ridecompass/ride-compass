@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * `lib/mapDisplay/mapColorLegend.ts`——地図の色分けの凡例の段（鍵・範囲の文字・体感ラベル・色）の組み立て。入口は
- * `buildRangeLegendBands`と`bandLabelsForBandCount`で、確かめるのは戻り値。
+ * `buildRangeLegendBands`で、確かめるのは戻り値。
  *
  * ここで見ないもの:
  * - 段の色の決め方と、段の下限 → `valueScale.test.ts`
@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { bandLabelsForBandCount, buildRangeLegendBands } from "./mapColorLegend";
+import { buildRangeLegendBands } from "./mapColorLegend";
 
 const COLORS = ["#000001", "#000002", "#000003"];
 
@@ -39,15 +39,5 @@ describe("buildRangeLegendBands", () => {
     expect(buildRangeLegendBands([], ["#000001"], "%", undefined)).toEqual([
       { key: "step-0", label: "", color: "#000001" },
     ]);
-  });
-});
-
-describe("bandLabelsForBandCount", () => {
-  it("体感ラベルは段の数と同じ件数のときだけ使い、件数が違う・持たない（null）ならラベル無しで返す", () => {
-    const labels = ["低", "中", "高"];
-
-    expect(bandLabelsForBandCount(labels, 3)).toEqual(labels);
-    expect(bandLabelsForBandCount(labels, 2)).toBeUndefined();
-    expect(bandLabelsForBandCount(null, 3)).toBeUndefined();
   });
 });

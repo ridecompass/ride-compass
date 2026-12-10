@@ -3,7 +3,7 @@
 
 import { hexToRgb, rgbToHsl } from "@/lib/rgbHsl";
 import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";
-import { bandLabelsForBandCount, buildRangeLegendBands, type MapColorLegendBand } from "./mapColorLegend";
+import { buildRangeLegendBands, type MapColorLegendBand } from "./mapColorLegend";
 
 /** 評価の配色（易しい→難しい）。色相だけでなく明度も動かし（緑→黄→赤→最も悪い側）、段を増やしても隣が見分けられる
  * ようにする。 */
@@ -12,15 +12,12 @@ function evaluationAnchors(ground: MapTheme): readonly string[] {
   return [semantic.evaluation_good, semantic.evaluation_mid, semantic.evaluation_bad, semantic.evaluation_extreme];
 }
 
-/** 地図が値を塗る宣言。`boundaries`は段の境界で、凡例は同じ境界と`unit`で範囲を書く（`labelsCarryRange`なら名前だけ）。`bandLabels`は段ごとの体感ラベル
- * （件数が段の数と合わなければ数値の範囲だけ）。`ground`は色を載せる地の明るさ。段は`valueBands`だけが求める。 */
+/** 地図が値を塗る宣言。`boundaries`は段の境界で、凡例は同じ境界と`unit`で範囲を書く。`ground`は色を載せる地の明るさ。
+ * 段は`valueBands`だけが求める。 */
 export interface MapPaintDeclaration {
   ground: MapTheme;
   boundaries: readonly number[];
   unit: string;
-  bandLabels: readonly string[];
-  /** 段の名前が値の範囲を持っているか（持っていれば、名前に`unit`の範囲を添えない）。 */
-  labelsCarryRange?: boolean;
 }
 
 function hue2rgb(p: number, q: number, tIn: number): number {
@@ -97,15 +94,12 @@ export interface ValueBand extends MapColorLegendBand {
   lowerBound: number;
 }
 
-/** 塗る宣言から段の並び（低い段から）を求める。鍵・範囲の文字・体感ラベル・色をここで一度に決める。体感ラベルは件数が
- * 段の数と合うときだけ添える（`bandLabelsForBandCount`）。 */
+/** 塗る宣言から段の並び（低い段から）を求める。鍵・範囲の文字・色をここで一度に決める。 */
 export function valueBands(paint: MapPaintDeclaration): ValueBand[] {
-  const { boundaries, unit, bandLabels, ground } = paint;
+  const { boundaries, unit, ground } = paint;
   const colors = interpolateColorStops(evaluationAnchors(ground), boundaries.length + 1);
-  const labels = bandLabelsForBandCount(bandLabels, colors.length);
-  return buildRangeLegendBands(boundaries, colors, unit, labels).map((band, index) => ({
+  return buildRangeLegendBands(boundaries, colors, unit, undefined).map((band, index) => ({
     ...band,
-    ...(paint.labelsCarryRange && labels ? { label: labels[index] } : {}),
     lowerBound: index === 0 ? Number.NEGATIVE_INFINITY : boundaries[index - 1],
   }));
 }

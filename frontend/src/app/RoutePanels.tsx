@@ -42,6 +42,8 @@ interface RoutePanelsProps {
   onSettingsTabChange: (tab: SettingsTab) => void;
   /** 条件（`RouteForm`）。 */
   conditionsBody: ReactNode;
+  /** スマホの板の下の「ルート生成」の左に置くもの（`MobileGenerateBar`の`lead`）。 */
+  generateLead: ReactNode;
   /** 詳しい条件のタブの中身（`RouteDetailsForm`）。 */
   detailsBody: ReactNode;
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
@@ -244,7 +246,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
         >
           <div hidden={details}>{conditionsBody}</div>
           {detailsBody}
-          <MobileGenerateBar conditions={props.conditions} generation={route.generation} />
+          <MobileGenerateBar conditions={props.conditions} generation={route.generation} lead={props.generateLead} />
         </BottomSheet>
       </Tabs>
     );

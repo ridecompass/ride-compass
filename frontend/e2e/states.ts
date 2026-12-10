@@ -17,9 +17,10 @@ import {
 } from "./fixtures";
 import type { Opener, Spot } from "./pageHelpers";
 
-// 走査する画面の状態（.claude/rules/testing-e2e.md パターン4）。土台は幅 × 段階（ルートの生成前・生成後・区間を乗り換えた後）。
+// 走査する画面の状態（.claude/rules/testing-e2e.md パターン4）。土台は幅 × 段階（ルートの生成前・生成後・区間を乗り換えた後）と、
+// スマホ幅の板の顔（`SHEET_FACES`）。
 // 土台の上では、画面がARIAで宣言している開閉の部品（`aria-expanded`・`role="tab"`）のうち、最前面で
-// 押せるものを押せる限り辿る。どの状態へも1回だけ入る: 幅 × 段階ごとに1枚のページで辿り、開いたものは閉じて戻す。
+// 押せるものを押せる限り辿る。どの状態へも1回だけ入る: 土台ごとに1枚のページで辿り、開いたものは閉じて戻す。
 
 // 各レイアウトのいちばん狭い幅に置く。モバイルは320px（WCAG 2.1 達成基準 1.4.10 のリフローの幅で、小さいiPhoneを
 // 画面表示の拡大にしたときの幅）。高さは縮めない——縮めると画面の外へ出た部品を押せず、辿れる状態が減る。
@@ -30,7 +31,8 @@ export const WIDTHS = {
 export type WidthName = keyof typeof WIDTHS;
 
 /** アプリの段階。ルートを生成する前と後、区間を乗り換えた後で、画面に出る部品の集合が入れ替わる。 */
-export const PHASES = ["生成前", "生成後", "乗り換え後"] as const;
+const PHASES = ["生成前", "生成後", "乗り換え後"] as const;
+type Phase = (typeof PHASES)[number];
 
 /** 幅の分岐はCSSのブレークポイント1つだけで、その値はデスクトップの配置が始まる幅。デスクトップの幅はその値（デスクトップのいちばん狭い幅）に置く。 */
 export async function assertWidthsStraddleBreakpoint(page: Page): Promise<void> {
@@ -175,7 +177,51 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   await settle(page);
 }
 
-/** 部品の検査の「段階ごとに1回」を始め直す。 */
+/**
+ * スマホ幅の板の顔のうち、開閉の値（`aria-expanded`・`role="tab"`）を持たない押しボタンで移るもの。移ると押したボタンごと前の顔が
+ * 消え、戻る口は別の部品なので、開いたものを閉じて戻す辿り方では入れない。顔が初めて出る段階の段取りのあとに入り、そこを土台にする。
+ */
+const SHEET_FACES = {
+  詳しい条件: {
+    phase: "生成前",
+    enter: async (page: Page) => {
+      const sheet = await openMobileSheet(page, "settings");
+      await expandMobileSheet(sheet);
+      await sheet.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.details")}`) }).click();
+    },
+  },
+  候補の詳細: {
+    phase: "生成後",
+    enter: async (page: Page) => {
+      const sheet = await openMobileSheet(page, "outcome");
+      await sheet.getByRole("button", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }).click();
+    },
+  },
+} satisfies Record<string, { phase: Phase; enter: (page: Page) => Promise<void> }>;
+type SheetFace = keyof typeof SHEET_FACES;
+
+/** 走査の土台。幅 × 段階に、スマホ幅では段階ごとにその段階で初めて出る板の顔を足す。 */
+interface Base {
+  width: WidthName;
+  phase: Phase;
+  face: SheetFace | null;
+  name: string;
+}
+export const BASES: readonly Base[] = (Object.keys(WIDTHS) as WidthName[]).flatMap((width) =>
+  PHASES.flatMap((phase) =>
+    [null, ...(Object.keys(SHEET_FACES) as SheetFace[])]
+      .filter((face) => face === null || (width === "mobile" && SHEET_FACES[face].phase === phase))
+      .map((face) => ({ width, phase, face, name: [width, phase, ...(face ? [face] : [])].join(" / ") })),
+  ),
+);
+
+/** 板の顔へ移って落ち着くまで待つ。 */
+export async function enterFace(page: Page, face: SheetFace): Promise<void> {
+  await SHEET_FACES[face].enter(page);
+  await settle(page);
+}
+
+/** 部品の検査の「土台ごとに1回」を始め直す。 */
 export async function resetPhase(page: Page): Promise<void> {
   await page.evaluate(() => window.__e2e.resetPhase());
 }
