@@ -345,8 +345,7 @@
       "backToGenerateUsage": "ルートの形・距離の目標と、通る地点の画面へ戻ります。"
     },
     "formSubmit": {
-      "destinationNeeded": "目的地を指定してください",
-      "noDestination": "{destinationNeeded}[出発地へ戻るなら「{loop}」を押してください]。"
+      "noDestination": "目的地を指定してください[出発地へ戻るなら「{loop}」を押してください]。"
     },
     "shape": {
       "loop": "周回",

@@ -16,10 +16,7 @@ import { translate } from "@/i18n/config";
 
 import { useRouteFormSubmit } from "./useRouteFormSubmit";
 
-const NO_DESTINATION = translate("route.formSubmit.noDestination", {
-  destinationNeeded: translate("route.formSubmit.destinationNeeded"),
-  loop: translate("route.shape.loop"),
-});
+const NO_DESTINATION = translate("route.formSubmit.noDestination", { loop: translate("route.shape.loop") });
 
 interface Options {
   loop: boolean;

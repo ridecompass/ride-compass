@@ -32,14 +32,7 @@ export function useRouteFormSubmit({ loop, destinationSet }: UseRouteFormSubmitO
   const blocked: GenerationBlocked = !loop && !destinationSet ? "noDestination" : null;
 
   function check() {
-    setError(
-      blocked === null
-        ? null
-        : t(`route.formSubmit.${blocked}`, {
-            destinationNeeded: t("route.formSubmit.destinationNeeded"),
-            loop: t("route.shape.loop"),
-          }),
-    );
+    setError(blocked === null ? null : t(`route.formSubmit.${blocked}`, { loop: t("route.shape.loop") }));
     return blocked === null;
   }
 

@@ -256,13 +256,18 @@ describe("スマホの板", () => {
     expect(await screen.findByRole("region", { name: translate("map.overview.name") })).toBeInTheDocument();
   });
 
-  it("閉じた段の「ルート生成」の左に、周回は出発地と周回、目的地へは出発地 → 目的地を出し、押すと小の段で開く。目的地が無ければ作れない理由を出し、押すと目的地を選んで開く", async () => {
+  it("閉じた段の「ルート生成」の左に、周回は出発地と周回、目的地へは出発地 → 目的地を出し、押すと小の段で開く。目的地が無ければ未設定であることを出し、押すと目的地を選んで開く", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const board = () => within(settingsBoard());
     const summary = (name: RegExp | string) => board().getByRole("button", { name });
-    const destinationRow = () =>
-      board().getByRole("button", { name: pointRowName(DESTINATION_NAME, translate("route.points.unset")) });
+    // 目的地が無い間は、1行と地点の行が同じ名前になる。地点の行だけが押した状態を持つ。
+    const unsetDestination = pointRowName(DESTINATION_NAME, translate("route.points.unset"));
+    const destinationRow = (pressed: boolean) => board().getByRole("button", { name: unsetDestination, pressed });
+    const unsetSummary = () =>
+      board()
+        .getAllByRole("button", { name: unsetDestination })
+        .find((button) => !button.hasAttribute("aria-pressed"));
 
     pullGripDown();
     await user.click(summary(`${translate("common.here")} ${translate("route.shape.loop")}`));
@@ -272,11 +277,11 @@ describe("スマホの板", () => {
     await user.click(board().getByRole("radio", { name: translate("route.shape.destination") }));
     await user.click(board().getByRole("button", { name: new RegExp(`^${pointRowName(ORIGIN_NAME, "")}`) }));
     await user.keyboard("{Escape}");
-    expect(destinationRow()).toHaveAttribute("aria-pressed", "false");
+    expect(destinationRow(false)).toBeInTheDocument();
     pullGripDown();
-    await user.click(summary(translate("route.formSubmit.destinationNeeded")));
+    await user.click(unsetSummary()!);
     expect(boardLevel(settingsBoard())).toBe("small");
-    expect(destinationRow()).toHaveAttribute("aria-pressed", "true");
+    expect(destinationRow(true)).toBeInTheDocument();
 
     clickMap(ELSEWHERE);
     expect(summary(`${translate("common.here")} ${translate("route.points.mapPlaced")}`)).toBeInTheDocument();

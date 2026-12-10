@@ -107,10 +107,7 @@ describe("入力の誤り", () => {
     await submit(rendered);
 
     expect(rendered.result.current.generation.outcome?.message).toBe(
-      translate("route.formSubmit.noDestination", {
-        destinationNeeded: translate("route.formSubmit.destinationNeeded"),
-        loop: translate("route.shape.loop"),
-      }),
+      translate("route.formSubmit.noDestination", { loop: translate("route.shape.loop") }),
     );
   });
 });

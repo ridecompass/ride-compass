@@ -12,6 +12,7 @@ import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import { DISTANCE_STEP_KM, ROUTE_SHAPE_NAMES } from "@/features/route/savedConditions";
 import { Button } from "@/components/ui/Button/Button";
 import PointList, { usePointNames } from "./PointList";
+import { pointTitle } from "@/features/route/pointNames";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { RulerIcon } from "@/components/ui/icons/lucideIcons";
 import { Toggle } from "@/components/ui/Toggle/Toggle";
@@ -277,7 +278,7 @@ function MobileGenerateTab({ conditions, points, onOpenDetails }: MobileGenerate
 
 /**
  * スマホの板の閉じた段で「ルート生成」の左に置く、どこから何を作るかの1行（周回は出発地と周回、目的地へは出発地 → 目的地）。押すと
- * 地点の行を開く。目的地へ向かうのに目的地が無ければ作れない理由を出し、押すと目的地を選んで開く（地図をタップすると置ける）。
+ * 地点の行を開く。目的地へ向かうのに目的地が無ければ目的地が未設定であることを出し、押すと目的地を選んで開く（地図をタップすると置ける）。
  */
 function PointsSummary({
   conditions,
@@ -294,8 +295,8 @@ function PointsSummary({
   return (
     <Button
       variant="text"
-      size="md"
-      className={cn(SHEET_CLOSED_ONLY, "min-w-0 flex-1 shrink justify-start px-1")}
+      size="sm"
+      className={cn(SHEET_CLOSED_ONLY, "min-w-0 flex-1 shrink justify-start")}
       onClick={() => {
         if (destinationNeeded) conditions.selectPoint({ role: "destination" });
         onOpen();
@@ -303,10 +304,9 @@ function PointsSummary({
       usage={t("route.routeForm.pointsSummaryUsage", { destinationNeeded: String(destinationNeeded) })}
     >
       {destinationNeeded ? (
-        <>
-          <GoalFlagIcon />
-          <span className="truncate">{t("route.formSubmit.destinationNeeded")}</span>
-        </>
+        <span className="truncate">
+          {t("route.pointRow.name", { title: pointTitle({ role: "destination" }), name: t("route.points.unset") })}
+        </span>
       ) : (
         <>
           <span className="truncate">{names.origin}</span>
