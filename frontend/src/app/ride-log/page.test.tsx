@@ -15,6 +15,7 @@ import { installGoogleSignIn } from "@/testing/googleSignIn";
 import { mapOnScreen } from "@/testing/maplibre";
 
 import RideLogPage from "./page";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -75,7 +76,7 @@ describe("走行ログ", () => {
 
     await waitFor(() => expect(rideButtons()).toEqual(["2026/11/21 08:3042.4km102分", "2026/11/18 17:05820m15分"]));
     await user.click(screen.getByRole("button", { name: /2026\/11\/21/ }));
-    await screen.findByRole("region", { name: "走った線の地図" });
+    await screen.findByRole("region", { name: translate("map.rideTrack") });
     act(() => {
       mapOnScreen().loadStyle([]);
       mapOnScreen().emit("load");
@@ -104,7 +105,7 @@ describe("走行ログ", () => {
 
     await waitFor(() => expect(rideButtons()).toEqual(["2026/11/18 17:05820m15分"]));
     expect(deleted.map(({ path }) => path)).toEqual(["/api/me/rides/ride-morning"]);
-    expect(screen.queryByRole("region", { name: "走った線の地図" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: translate("map.rideTrack") })).not.toBeInTheDocument();
   });
 
   it("「同意の取り消し」で同意をやめ、走りの一覧は残したまま、記録をやめていることを出す", async () => {

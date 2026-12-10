@@ -6,6 +6,7 @@
 // （配信元のタイル・配信元の地物・MSMの格子点）ごとに1つずつの実装で描画内容を作る。
 import { useQueries } from "@tanstack/react-query";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { translate } from "@/i18n/config";
 import { deriveFetchLayerStatus, type LayerDataStatus, type MapLayerVisibility } from "@/features/map/layers/mapLayers";
 import {
   fetchJmaGeojson,
@@ -270,7 +271,8 @@ export function useDynamicWeatherLayers({
           return ref?.origin === "grid" && isPreviousRunTime(parseJstLocalValue(ref.time), latestRunEnd);
         })
         .map((source) => source.label);
-      if (labels.length > 0) notices[group] = previousRunNotice(latestRunEnd, labels.join("・"));
+      if (labels.length > 0)
+        notices[group] = previousRunNotice(latestRunEnd, labels.join(translate("common.listSeparator")));
     }
     return notices;
   }, [shownSources, selected, grid.grid]);

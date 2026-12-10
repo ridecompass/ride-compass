@@ -1,3 +1,4 @@
+import { translate } from "@/i18n/config";
 import type { components, paths } from "@/types/generated/api";
 import type { CostPreference } from "@/types/route";
 import { apiPath } from "@/lib/apiPath";
@@ -69,7 +70,7 @@ export async function fetchRoadsAt(
   const body = { longitude: lngLat[0], latitude: lngLat[1], z, radius_m: radiusM, ...(frame ? { frame } : {}) };
   return requestApi((init) => backendApi.POST("/api/region/roads-at", { body, ...init }), {
     category: "api:roads-at",
-    messages: { failure: "道の取得に失敗しました", parseFailure: "道の取得に失敗しました" },
+    messages: { failure: translate("map.api.roadsFailed"), parseFailure: translate("map.api.roadsFailed") },
     requestMeta: { body },
     successMeta: (data) => ({ found: data.length }),
   });
@@ -96,7 +97,10 @@ export async function fetchRoadInspection(
   };
   return requestApi((init) => backendApi.POST("/api/region/road-inspector", { body, ...init }), {
     category: "api:road-inspector",
-    messages: { failure: "道の窓の取得に失敗しました", parseFailure: "道の窓の取得に失敗しました" },
+    messages: {
+      failure: translate("map.api.roadInspectorFailed"),
+      parseFailure: translate("map.api.roadInspectorFailed"),
+    },
     requestMeta: { body },
     successMeta: (data) => ({ found: data !== null }),
   });
@@ -109,7 +113,10 @@ export type TimeFrame = components["schemas"]["TimeFrame"];
 export async function fetchTimeFrames(): Promise<TimeFrames> {
   return requestApi((init) => backendApi.GET("/api/region/time-frames", init), {
     category: "api:time-frames",
-    messages: { failure: "時刻のコマの取得に失敗しました", parseFailure: "時刻のコマの解析に失敗しました" },
+    messages: {
+      failure: translate("map.api.timeFramesFailed"),
+      parseFailure: translate("map.api.timeFramesParseFailed"),
+    },
     successMeta: (data) => ({ roadSurface: data.road_surface.length, lens: data.lens.length }),
   });
 }

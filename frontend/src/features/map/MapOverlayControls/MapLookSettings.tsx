@@ -16,11 +16,10 @@ export interface MapLookSettingsProps {
   mapTheme: { value: MapTheme; onChange: (theme: MapTheme) => void };
 }
 
-const THEME_DESCRIPTION = "暗い色にすると、夜のまぶしさと、有機ELの画面での電池の減りを抑えます。";
-
 /** 見出しと、見出しの（i）で行のすぐ下に開く説明と、選ぶ口。 */
 function Setting({ label, description, children }: { label: string; description: string; children: ReactNode }) {
-  const hint = useRowDescription(label, description, "この設定の説明を、行のすぐ下に開きます。", false);
+  const t = useTranslations("map.look");
+  const hint = useRowDescription(label, description, t("infoUsage"), false);
   return (
     <div className="flex flex-col gap-1">
       <span className={cn("flex items-center gap-1", "font-semibold")}>
@@ -35,37 +34,36 @@ function Setting({ label, description, children }: { label: string; description:
 
 /** 「レイヤ」の「範囲と色」のタブ: 重ねた情報を出す範囲と、地図の色。 */
 export default function MapLookSettings({ range, mapTheme }: MapLookSettingsProps) {
-  const t = useTranslations("common");
+  const t = useTranslations("map.look");
+  const tCommon = useTranslations("common");
   // 範囲を切り替える層（「負荷の色分け」の道の塗りと、スポットのまとまりの層）。
-  const rangeTargets = `「${t("burdenPaint")}」の道と${MAP_OVERLAY_GROUP_LABELS.spot}`;
-  const rangeDescription = `ルートを選んでいる間、${rangeTargets}をルート沿いだけに出すか、地図全体に出すかを選びます。
-・ルートを選ぶまでは、地図全体に出します。`;
+  const targets = t("rangeTargets", { burdenPaint: tCommon("burdenPaint"), spot: MAP_OVERLAY_GROUP_LABELS.spot });
   return (
     <div className="flex flex-col gap-3 py-1">
-      <Setting label="表示する範囲" description={rangeDescription}>
+      <Setting label={t("range")} description={t("rangeDescription", { targets })}>
         <ToggleGroup
           value={range.routeOnly ? "route" : "all"}
           onValueChange={(next) => range.onChange(next === "route")}
-          aria-label="表示する範囲"
-          usage={`押すと、${rangeTargets}を表示する範囲が切り替わります。`}
+          aria-label={t("range")}
+          usage={t("rangeUsage", { targets })}
           className="self-start"
         >
           <ToggleGroupItem value="route" disabled={!range.selectable}>
-            ルート沿い
+            {t("routeOnly")}
           </ToggleGroupItem>
-          <ToggleGroupItem value="all">地図全体</ToggleGroupItem>
+          <ToggleGroupItem value="all">{t("wholeMap")}</ToggleGroupItem>
         </ToggleGroup>
       </Setting>
-      <Setting label="地図の色" description={THEME_DESCRIPTION}>
+      <Setting label={t("theme")} description={t("themeDescription")}>
         <ToggleGroup
           value={mapTheme.value}
           onValueChange={(next) => mapTheme.onChange(next === "dark" ? "dark" : "light")}
-          aria-label="地図の色"
-          usage="押すと、地図の色が切り替わります。"
+          aria-label={t("theme")}
+          usage={t("themeUsage")}
           className="self-start"
         >
-          <ToggleGroupItem value="light">明るい</ToggleGroupItem>
-          <ToggleGroupItem value="dark">暗い</ToggleGroupItem>
+          <ToggleGroupItem value="light">{t("light")}</ToggleGroupItem>
+          <ToggleGroupItem value="dark">{t("dark")}</ToggleGroupItem>
         </ToggleGroup>
       </Setting>
     </div>

@@ -7,6 +7,7 @@ import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 
 import { TurnArrow, turnLabel } from "@/components/TurnArrow/TurnArrow";
 import type { TurnShape } from "@/components/TurnArrow/turnShape";
+import { translate } from "@/i18n/config";
 import type { Coordinates, RouteTurn } from "@/types/route";
 
 /** 走行中に次に曲がる所。地点と曲がる向きと絵の形。 */
@@ -65,7 +66,8 @@ export function useTurnMark(mapRef: RefObject<MapLibreMap | null>, turn: TurnMar
     [],
   );
   useEffect(() => {
-    if (element !== null && direction !== null) element.setAttribute("aria-label", `曲がる所: ${turnLabel(direction)}`);
+    if (element !== null && direction !== null)
+      element.setAttribute("aria-label", translate("map.turnMark", { label: turnLabel(direction) }));
   }, [element, direction]);
   if (element === null || shape === null) return null;
   return createPortal(<TurnArrow shape={shape} size={30} />, element);

@@ -20,6 +20,7 @@
 import asyncio
 import re
 import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -68,6 +69,8 @@ from tests.route_world import (
 CLIENT_HOST = "127.0.0.1"
 BEYOND_REACH = {"latitude": 37.0, "longitude": 139.8}  # 格子から100km超
 JAPANESE = re.compile(r"[぀-ヿ一-鿿]")  # かな・漢字
+#: 天気の代役が段で待つ上限（秒）。
+GATE_SECONDS = 60
 #: 画面がいつも送る欄（値は画面の既定）。
 ALWAYS_SENT = {
     "road_avoidance": {},
@@ -94,15 +97,19 @@ class World:
 
 
 class GatedWeather(Weather):
-    """開くまで生成を止めておく天気の代役（同時実行の上限を観るため）。"""
+    """開くまで生成を天気の読み込みの段（スレッド）で止めておく天気の代役（同時実行の上限と、やめた生成が段の終わりまで枠を
+    返さないことを観るため）。段に入ると`reached`が立つ。"""
 
     def __init__(self):
         super().__init__()
-        self.gate = asyncio.Event()
+        self.reached = threading.Event()
+        self.gate = threading.Event()
 
-    async def get_weather_forecast_lattice(self, bbox):
-        await self.gate.wait()
-        return await super().get_weather_forecast_lattice(bbox)
+    def get_weather_forecast_lattice(self, bbox):
+        self.reached.set()
+        # 開かないまま落ちたテストでも、イベントループの後片付けがスレッドを待ち続けない。
+        self.gate.wait(GATE_SECONDS)
+        return super().get_weather_forecast_lattice(bbox)
 
 
 @pytest_asyncio.fixture
@@ -151,7 +158,9 @@ async def _post_as(rider, **body):
 
 
 async def _wait(client, job_id):
-    for _ in range(1000):
+    # 回数でなく時刻で切る（遅い機械では、問い合わせ1回の重さで回数の上限が先に尽きる）。
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
         status = (await client.get(f"/api/routes/generate/{job_id}")).json()
         if status["status"] in ("done", "failed"):
             return status
@@ -487,24 +496,29 @@ async def test_a_job_that_cannot_get_a_slot_in_time_fails_as_busy(client, world,
         assert (await _wait(client, response.json()["job_id"]))["status"] == "done"
 
 
-async def test_a_cancelled_job_leaves_the_queue_at_once_and_a_running_one_gives_back_its_slot(client, world):
-    """やめた生成は、待ちに並んでいればその場で抜け（待てる数が空く）、作っている途中なら止まって枠を返す。やめたことは
-    失敗の文として残り、終わった・知らないジョブをやめても断らない。"""
+async def test_a_cancelled_job_leaves_the_queue_at_once_and_a_running_one_gives_back_its_slot(
+    client, world, override_dependency,
+):
+    """やめた生成は、待ちに並んでいればその場で抜け（待てる数が空く）、作っている途中なら走っている段（スレッド）が終わってから
+    止まって枠を返す（枠が1つでも、待っていた生成が走り出す）。やめたことは失敗の文として残り、終わった・知らないジョブを
+    やめても断らない。"""
+    slots = GenerationSlots(1, 1)
+    override_dependency(dependencies.get_generation_slots, lambda: slots)
     world.weather = GatedWeather()
-    riders = settings.generate_max_concurrent + settings.generate_max_queued
-    accepted = [(await _post_as(rider)).json()["job_id"] for rider in range(riders)]
-    running, waiting = accepted[0], accepted[-1]
+    running, waiting = [(await _post_as(rider)).json()["job_id"] for rider in range(2)]
     cancelled = {"status": "failed", "error": GENERATION_CANCELLED_MESSAGE}
 
     assert (await client.delete(f"/api/routes/generate/{waiting}")).status_code == 204
     assert await _wait(client, waiting) == cancelled
-    assert (await _post_as(riders)).status_code == 202
+    after = (await _post_as(2)).json()["job_id"]
+    assert await asyncio.to_thread(world.weather.reached.wait, GATE_SECONDS)
     assert (await client.delete(f"/api/routes/generate/{running}")).status_code == 204
-    assert await _wait(client, running) == cancelled
+    await asyncio.sleep(0.1)
+    assert (await client.get(f"/api/routes/generate/{after}")).json() == {"status": "queued"}
 
     world.weather.gate.set()
-    for job_id in accepted[1:-1]:
-        assert (await _wait(client, job_id))["status"] == "done"
+    assert await _wait(client, running) == cancelled
+    assert (await _wait(client, after))["status"] == "done"
     assert (await client.delete(f"/api/routes/generate/{running}")).status_code == 204
     assert (await client.delete("/api/routes/generate/unknown")).status_code == 204
 

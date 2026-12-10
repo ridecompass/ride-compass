@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
@@ -42,6 +43,7 @@ export default function LegendCheckboxList({
   rowFallbackClassName,
   renderSwatch,
 }: LegendCheckboxListProps) {
+  const t = useTranslations("map.legend");
   return (
     <>
       {onSetHidden && (
@@ -49,9 +51,9 @@ export default function LegendCheckboxList({
           <Checkbox
             checked={hiddenKeys.length === 0}
             onCheckedChange={() => onSetHidden(hiddenAfterToggleAll(legend, hiddenKeys))}
-            aria-label={heading ? `${heading}をまとめて表示/非表示` : "凡例の全段階をまとめて表示/非表示"}
+            aria-label={heading ? t("toggleAllOf", { heading }) : t("toggleAll")}
           />
-          <span className={cn("text-caption", "font-bold", "text-neutral")}>{heading || "凡例"}</span>
+          <span className={cn("text-caption", "font-bold", "text-neutral")}>{heading || t("heading")}</span>
         </label>
       )}
       <div className="m-0 flex list-none flex-col gap-0.5 p-0">

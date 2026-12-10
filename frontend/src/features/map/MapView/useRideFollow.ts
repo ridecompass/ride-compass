@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 
+import { translate } from "@/i18n/config";
 import type { LiveValue } from "@/lib/liveValue";
 import { visibleCenterOffset } from "@/lib/routeFit";
 import type { Coordinates } from "@/types/route";
@@ -54,7 +55,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 function createLocationMark(): HTMLElement {
   const element = document.createElement("div");
   element.setAttribute("role", "img");
-  element.setAttribute("aria-label", "現在地");
+  element.setAttribute("aria-label", translate("common.here"));
   element.style.pointerEvents = "none";
   // 出発地の印は出発地が変わるたびに作り直されて後ろの順に並ぶので、重なり順で常に上に描く（出発地にいる間も現在地が見える）。
   element.style.zIndex = "1";

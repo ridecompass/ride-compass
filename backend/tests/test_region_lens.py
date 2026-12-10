@@ -519,7 +519,7 @@ async def test_the_inspector_gives_both_directions_and_the_facts_behind_them(cos
 class _NoForecast(Weather):
     """予報を読めない天気（同期していない・置き場が壊れた）。"""
 
-    async def get_weather_forecast_lattice(self, bbox):
+    def get_weather_forecast_lattice(self, bbox):
         raise MsmUnavailableError("未同期")
 
     async def get_forecast_times(self, version):

@@ -60,7 +60,7 @@ describe("走行モード", () => {
     const shownWhileIdle = () => [
       screen.queryByText(/^気温:/),
       screen.queryByRole("button", { name: "ルート設定" }),
-      screen.queryByRole("button", { name: "現在地に移動" }),
+      screen.queryByRole("button", { name: translate("map.locate.label") }),
     ];
     await screen.findByText(/^気温:/);
     expect(shownWhileIdle().every((element) => element !== null)).toBe(true);
@@ -103,15 +103,15 @@ describe("走行モード", () => {
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     geolocation.deliver(RIDDEN_MIDDLE);
 
-    expect(screen.getByRole("button", { name: "地図に出す情報" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: translate("map.overlay.listName") })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^負荷の色分け/ }));
     expect(await screen.findByRole("radiogroup", { name: "負荷の色分け" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "進む向きを上にする（いまは北が上）" }));
-    expect(screen.getByRole("button", { name: "北を上にする（いまは進む向きが上）" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: translate("map.navigation.headingUpFromNorthUp") }));
+    expect(screen.getByRole("button", { name: translate("map.navigation.northUpFromHeadingUp") })).toBeInTheDocument();
     expect([
       screen.queryByRole("group", { name: "走行条件" }),
-      screen.queryByRole("button", { name: "現在地に移動" }),
+      screen.queryByRole("button", { name: translate("map.locate.label") }),
     ]).toEqual([null, null]);
     geolocation.deliver(RIDDEN_MIDDLE);
     expect(screen.queryByRole("button", { name: "現在地へ戻る" })).toBeNull();
@@ -124,19 +124,19 @@ describe("走行モード", () => {
     await generate(user);
     await user.click(screen.getByRole("button", { name: "走行モード" }));
     geolocation.deliver(RIDDEN_MIDDLE);
-    await user.click(screen.getByRole("button", { name: "進む向きを上にする（いまは北が上）" }));
+    await user.click(screen.getByRole("button", { name: translate("map.navigation.headingUpFromNorthUp") }));
 
     act(() => mapOnScreen().emit("movestart", { originalEvent: new MouseEvent("mousedown") }));
     act(() => mapOnScreen().rotateByHand(40));
-    await user.click(screen.getByRole("button", { name: "北を上にする（いまは進む向きが上）" }));
+    await user.click(screen.getByRole("button", { name: translate("map.navigation.northUpFromHeadingUp") }));
     expect(mapOnScreen().bearing()).toBe(0);
 
     act(() => mapOnScreen().rotateByHand(70));
-    await user.click(screen.getByRole("button", { name: "北を上にする（地図の向きを戻す）" }));
+    await user.click(screen.getByRole("button", { name: translate("map.navigation.northUpReset") }));
     expect(mapOnScreen().bearing()).toBe(0);
 
     await user.click(screen.getByRole("button", { name: "現在地へ戻る" }));
-    expect(screen.getByRole("button", { name: "進む向きを上にする（いまは北が上）" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: translate("map.navigation.headingUpFromNorthUp") })).toBeInTheDocument();
   });
 
   it("走行中も、気象の層を出して寄せていれば左下に俯瞰図を出す", async () => {
@@ -149,13 +149,13 @@ describe("走行モード", () => {
     await generate(user);
     await user.click(screen.getByRole("button", { name: "走行モード" }));
 
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(screen.getByRole("checkbox", { name: "風" }));
     await user.keyboard("{Escape}");
     act(() => mapOnScreen().moveTo({ west: 139.68, south: 35.69, east: 139.72, north: 35.71 }, 12));
-    await user.click(await screen.findByRole("button", { name: "俯瞰図を開く" }));
+    await user.click(await screen.findByRole("button", { name: translate("map.overview.open") }));
 
-    expect(screen.getByRole("region", { name: "俯瞰図" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: translate("map.overview.name") })).toBeInTheDocument();
   });
 
   it("走行モードで届いた現在地を選んだ候補の上の距離へ当て、プロファイルに印を出し、地図のルート線のそこまでを薄め、走りの帯に残りと到着予想を出し、この先の経由地の印にも同じ見込みの時刻を添える", async () => {

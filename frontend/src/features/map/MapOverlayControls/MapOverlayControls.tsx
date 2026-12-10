@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { translate } from "@/i18n/config";
 import { useState, type ReactElement } from "react";
 import {
   MAP_LAYER_CATEGORY_ORDER,
@@ -52,12 +53,6 @@ const MAP_OVERLAY_GROUP_ICONS: Record<MapOverlayGroup, (props: { size?: number }
   spot: SpotDataIcon,
 };
 
-/** 画面の名前（「レイヤ」のボタンが開く一覧の見出し）。 */
-const LIST_SCREEN_NAME = "地図に出す情報";
-
-const LIST_USAGE =
-  "チェックを入れた情報を地図に重ね、外すと消します。\n・▾で説明と凡例を開くと、段階ごとに隠せます。\n・漏斗の印は、一部を隠していることを示します。";
-
 /** 地図の上に浮かせる一覧。画面の端・下端に収まる大きさはRadixが測り、▾は一覧の中の行の下に開く——一覧の上に
  * 別の浮きパネルを重ねると、スマホの幅では行そのものを覆い、下端で切れる。重なり順は`Popover`の既定（地図の下の板より上）の
  * まま——下端まで伸びた一覧がスマホの地図の下の板の下へ潜ると、潜った行を押せない。 */
@@ -79,7 +74,10 @@ export default function MapOverlayControls({
   anyLegendHidden,
   onShowAllLegendRows,
 }: MapOverlayControlsProps) {
-  const t = useTranslations("common");
+  const t = useTranslations("map.overlay");
+  const tCommon = useTranslations("common");
+  // 画面の名前（「表示」のボタンが開く一覧の見出し）。
+  const listName = t("listName");
   const handlers = { onLegendEntryToggle, onLegendAxisSetHidden };
   const shownCount = layers.filter((layer) => layer.on).length;
   const anyFiltered = layers.some(isLegendFiltered);
@@ -112,7 +110,7 @@ export default function MapOverlayControls({
               )}
               aria-expanded={!collapsed}
               onClick={() => toggleCollapsed(group)}
-              usage="押すと、この群の中身をたたみ、もう一度押すと開きます。"
+              usage={t("groupToggleUsage")}
             >
               <Icon size={14} />
               {label}
@@ -122,18 +120,13 @@ export default function MapOverlayControls({
                 aria-hidden="true"
                 className={cn("text-caption", "transition-transform duration-150", !collapsed && "rotate-180")}
               >
-                ▾
+                {translate("map.marks.disclosure")}
               </span>
             </Button>
           </h3>
           {!choosing && (
-            <Button
-              variant="text"
-              size="sm"
-              onClick={() => setChoosingGroup(group)}
-              usage="この群の一覧に並べる項目を選びます。"
-            >
-              {unlistedCount > 0 ? `＋ 項目（ほかに${unlistedCount}件）` : "＋ 項目"}
+            <Button variant="text" size="sm" onClick={() => setChoosingGroup(group)} usage={t("chooseItemsUsage")}>
+              {unlistedCount > 0 ? t("chooseItemsWithHidden", { count: String(unlistedCount) }) : t("chooseItems")}
             </Button>
           )}
         </div>
@@ -146,7 +139,7 @@ export default function MapOverlayControls({
           />
         ) : (
           !collapsed && (
-            <ul className="m-0 flex list-none flex-col p-0" data-usage={LIST_USAGE}>
+            <ul className="m-0 flex list-none flex-col p-0" data-usage={t("listUsage")}>
               {listed.map((member) => (
                 // 凡例はON/OFFに関わらず開ける（OFFの間に「ONにすると何が出るか」を先に確かめられる）。
                 <OverlayLayerRow key={member.id} layer={member} handlers={handlers} onToggle={onToggle} />
@@ -166,17 +159,17 @@ export default function MapOverlayControls({
           size="mapCtrl"
           // 右の縦の列の1段と同じ大きさで、アイコンの下に名前を添える。件数と絞り込みの印は角に置く。
           className="relative flex-none rounded-sm"
-          aria-label={LIST_SCREEN_NAME}
+          aria-label={listName}
           aria-description={[
-            `${t("factDisplay")}[${LIST_SCREEN_NAME}][${shownCount}件を表示中]`,
+            t("buttonDescription", { factDisplay: tCommon("factDisplay"), list: listName, count: String(shownCount) }),
             anyFiltered ? FILTERED_LABEL : undefined,
           ]
             .filter(Boolean)
-            .join("・")}
-          usage="地図に重ねる情報[路面・雨雲・補給の店など]と、表示する範囲・地図の色を選ぶ一覧を開きます。数字は今地図に出している件数です。"
+            .join(tCommon("listSeparator"))}
+          usage={t("buttonUsage")}
         >
           <LayersStackIcon />
-          <MapCtrlLabel>情報</MapCtrlLabel>
+          <MapCtrlLabel>{t("buttonShort")}</MapCtrlLabel>
           {shownCount > 0 && (
             <Badge variant="count" aria-hidden="true" className="absolute top-0 right-0.5">
               {shownCount}
@@ -188,18 +181,18 @@ export default function MapOverlayControls({
       <PopoverContent
         side="bottom"
         align="start"
-        aria-label={LIST_SCREEN_NAME}
+        aria-label={listName}
         scroll
         className={cn(FLOATING_PANEL_CLASS, "w-72")}
       >
-        <p className={cn("m-0", "font-semibold")}>{LIST_SCREEN_NAME}</p>
+        <p className={cn("m-0", "font-semibold")}>{listName}</p>
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="mt-1 mb-1">
-            <TabsTrigger value="layers" usage="地図に重ねる情報を選びます。">
-              重ねる情報
+            <TabsTrigger value="layers" usage={t("layersTabUsage")}>
+              {t("layersTab")}
             </TabsTrigger>
-            <TabsTrigger value="look" usage="重ねた情報を出す範囲と、地図の色を選びます。">
-              範囲と色
+            <TabsTrigger value="look" usage={t("lookTabUsage")}>
+              {t("lookTab")}
             </TabsTrigger>
           </TabsList>
           <TabsContent value="look">
@@ -208,23 +201,18 @@ export default function MapOverlayControls({
           <TabsContent value="layers">
             {groups}
             <div className={cn("mt-1.5 flex flex-wrap justify-end gap-1 pt-1.5", "border-t border-border")}>
-              <Button
-                size="sm"
-                onClick={onHideAllLayers}
-                disabled={shownCount === 0}
-                usage="この一覧でONにした情報を、まとめてOFFにします。"
-              >
+              <Button size="sm" onClick={onHideAllLayers} disabled={shownCount === 0} usage={t("hideAllUsage")}>
                 <ClearAllLayersIcon />
-                表示中の情報をすべて非表示
+                {t("hideAll")}
               </Button>
               <Button
                 size="sm"
                 onClick={onShowAllLegendRows}
                 disabled={!anyLegendHidden}
-                usage="この一覧の凡例のチェックを外して隠した段階を、まとめて地図に戻します。"
+                usage={t("clearFiltersUsage")}
               >
                 <ClearAllFiltersIcon />
-                絞り込みをすべて解除
+                {t("clearFilters")}
               </Button>
             </div>
           </TabsContent>

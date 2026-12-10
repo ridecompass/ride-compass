@@ -1,5 +1,6 @@
 // 降水の色の段・凡例と、MSMの格子点から描く降水の升目の塗り（gridFill）。
 
+import { translate } from "@/i18n/config";
 import weatherScales from "@/types/generated/weather-scales.json";
 import { buildRangeLegendBands, type MapColorLegendBand } from "@/lib/mapDisplay/mapColorLegend";
 import {
@@ -19,7 +20,9 @@ export const PRECIPITATION_COLOR_STOPS: readonly { mmPerHour: number; color: str
 export const PRECIPITATION_PAINTED_FROM_MM = PRECIPITATION_COLOR_STOPS[0].mmPerHour;
 
 /** 降水強度の凡例（地図チップ）の見出し。塗らない弱い雨は行を持たないので、見出しで断る。 */
-export const PRECIPITATION_LEGEND_HEADING = `${PRECIPITATION_PAINTED_FROM_MM}mm/h未満は表示しない`;
+export const PRECIPITATION_LEGEND_HEADING = translate("map.legend.precipitationHeading", {
+  mm: String(PRECIPITATION_PAINTED_FROM_MM),
+});
 
 /** 降水強度の凡例（地図チップ）。色の段1つにつき1行。 */
 export const PRECIPITATION_INTENSITY_LEVELS: readonly MapColorLegendBand[] = buildRangeLegendBands(

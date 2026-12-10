@@ -3,6 +3,7 @@
  * 分類と色は、道は`lib/mapDisplay/roadTracks.ts: roadTrackRows`、点はグループ（`groups/*.ts`）の宣言、災害は源泉の気象の段、値が無い行は
  * `NO_DATA_LEGEND_BAND`から引く——凡例が別に色を持つと、地図とチップの色が静かに食い違う。
  */
+import { translate } from "@/i18n/config";
 import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY, roadTrackRows } from "@/lib/mapDisplay/roadTracks";
@@ -149,7 +150,7 @@ export function disasterSourceLegendAxis(): SceneLegendAxis {
   return {
     layerId: DISASTER_LAYER_ID,
     axisId: DISASTER_LAYER_ID,
-    label: "表示する情報",
+    label: translate("map.legend.disasterSources"),
     entries: [...new Map(DISASTER_ELEMENTS.map((element) => [element.source, element]))].map(([source, element]) => ({
       key: source,
       label: element.label,

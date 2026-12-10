@@ -10,6 +10,7 @@ import { onBackend } from "@/testing/backendServer";
 import { inspectorResult, RIDE, serveInspector } from "@/testing/roadInspector";
 import RoadInspectorPopup from "./RoadInspectorPopup";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
+import { translate } from "@/i18n/config";
 
 const props = {
   properties: { feature_key: "1-0" },
@@ -63,7 +64,7 @@ describe("負荷の走行の条件", () => {
         : Response.json(inspectorResult()),
     );
     const { rerender } = render(<RoadInspectorPopup {...props} conditions={CONDITIONS} />);
-    await screen.findByText("この道の値を取得できませんでした。", { exact: false });
+    await screen.findByText(translate("map.roadInspector.failed"), { exact: false });
 
     rerender(<RoadInspectorPopup {...props} conditions={{ ...CONDITIONS, roadSurfaceFrame: "1-def" }} />);
 

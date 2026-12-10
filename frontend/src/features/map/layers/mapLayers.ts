@@ -8,6 +8,7 @@ import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { MAP_LAYER_ICONS, roadLayerIcon, type StaticMapLayerId } from "@/components/ui/icons/mapLayerIcons";
 import type { MapCatalog } from "@/features/map/mapCatalog";
+import { translate } from "@/i18n/config";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { READ_ONLY_LEGENDS, type ReadOnlyLegendBlock } from "./readOnlyLegends";
 import { coverageYearsLabel, fillLayerText } from "./layerText";
@@ -172,10 +173,10 @@ export const INITIAL_LAYER_VISIBILITY: MapLayerVisibility = Object.fromEntries(
 );
 
 /** チップ下に出す、ズーム不足の案内。 */
-export const TILE_ZOOM_TOO_WIDE_NOTICE = "ズームインすると表示されます";
+export const TILE_ZOOM_TOO_WIDE_NOTICE = translate("map.layerNotice.zoomTooWide");
 
 /** 細い道を描かない引いた地図で、道の線の層と道路タブに出す案内。 */
-export const THIN_ROADS_OMITTED_NOTICE = "細い道は、拡大すると色が付きます";
+export const THIN_ROADS_OMITTED_NOTICE = translate("map.layerNotice.thinRoadsOmitted");
 
 /** そのズームでは描かれず、ONにしても何も出ないレイヤー。軸のレイヤーはチップが無く案内の出し先が無いので含めない。 */
 export function tileZoomTooWideLayerIds(layers: readonly MapLayerDescriptor[], zoom: number): readonly MapLayerId[] {
@@ -203,9 +204,9 @@ export type LayerDataStatus = "loading" | "empty" | "error";
 export type LayerDataStatusByLayer = Partial<Record<MapLayerId, LayerDataStatus>>;
 
 export const LAYER_DATA_STATUS_LABELS: Record<LayerDataStatus, string> = {
-  loading: "読み込み中です",
-  empty: "この範囲に表示できるデータがありません",
-  error: "データの取得に失敗しました。しばらくしてから再読み込みしてください",
+  loading: translate("map.layerStatus.loading"),
+  empty: translate("map.layerStatus.empty"),
+  error: translate("map.layerStatus.error"),
 };
 
 /** 開いたパネルへ文として出す状態。待ちは絞り込み・ON/OFFの取り直しのたびに一瞬出ては消え、パネルの中身を

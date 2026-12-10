@@ -2,11 +2,11 @@
 // 読みにくい）。
 
 /** 走行モードの倍率のボタンが回す基準の倍率（押す順）。走り始めは先頭の中（曲がる所の交差点が地図の上で見分けられる。
- * 16で1pxが約2m）。段は2つずつ離し、押したら違いがはっきり分かるようにする。`reach`は絵の角の広がり。 */
+ * 16で1pxが約2m）。段は2つずつ離し、押したら違いがはっきり分かるようにする。`reach`は絵の角の広がりで、段の名前の辞書の ID も兼ねる。 */
 export const RIDE_ZOOM_STEPS = [
-  { reach: "middle", label: "中", zoom: 16 },
-  { reach: "far", label: "遠", zoom: 14 },
-  { reach: "near", label: "近", zoom: 18 },
+  { reach: "middle", zoom: 16 },
+  { reach: "far", zoom: 14 },
+  { reach: "near", zoom: 18 },
 ] as const;
 export type RideZoomStep = (typeof RIDE_ZOOM_STEPS)[number];
 
