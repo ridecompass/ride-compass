@@ -225,7 +225,7 @@ class RoadGraphEngine:
 
         weather_started = start_timer()
         # 探索範囲を覆う格子点ごとの時別の風と気温の予報（MSMのローカルファイルから読む。外部API呼び出しは無い）。
-        weather_series = await self._weather_service.get_weather_forecast_lattice(bbox)
+        weather_series = await run_step(self._weather_service.get_weather_forecast_lattice, bbox)
         weather_ms = elapsed_ms(weather_started)
 
         materials_started = start_timer()

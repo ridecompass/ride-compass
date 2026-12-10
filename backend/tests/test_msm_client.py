@@ -236,7 +236,7 @@ class TestReading:
         )
         msm_dir.forecast_hours(6)
 
-        series = await msm_client.read_grid_block(*SOUTH_WEST, *SOUTH_WEST)
+        series = msm_client.read_grid_block(*SOUTH_WEST, *SOUTH_WEST)
 
         assert series.times == [datetime(2026, 9, 22, hour, 0) for hour in range(5, 10)]
         assert series.wind_u_ms[0].tolist() == [2.0, 3.0, 4.0, 5.0, 1000.0]
@@ -287,7 +287,7 @@ class TestReading:
         await _synced(tmp_path, msm_dir, _meta(crs_wkt='GEOGCRS["x", BBOX[35.01, 139.01, 35.11, 139.11]]'))
         msm_dir.forecast_hours(1)
 
-        series = await msm_client.read_grid_block(35.02, 139.02, 35.04, 139.04)
+        series = msm_client.read_grid_block(35.02, 139.02, 35.04, 139.04)
 
         latitudes, longitudes = series.points.coordinates()
         assert latitudes.tolist() == pytest.approx([35.01, 35.01, 35.06, 35.06])

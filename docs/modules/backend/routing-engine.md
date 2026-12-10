@@ -846,7 +846,7 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
   投稿はその場で429、待てる時間（`config.py: Settings.generate_queue_wait_seconds`）のうちに枠が空かないジョブは
   混み合い（`domain/errors.py: GENERATION_BUSY_MESSAGE`）の失敗にする。どちらの断りも`/api/debug/stats`の429拒否数に
   数える（投稿時の断りと待ちの時間切れは、カテゴリを分けて数える）。
-- **生成の重い計算の段は`services/generation_slots.py: run_step`で走らせる**（`asyncio.to_thread`と同じだが、ジョブが取り消されても段を最後まで走らせてから止まる）。`asyncio.to_thread`のまま取り消すと、スレッドは計算を続けたままジョブが枠とメモリの取り置きを返し、同時に走る計算が上限を超える。
+- **生成の途中でスレッドへ移す段（重い計算・天気の格子のようなファイルの読み込み）は`services/generation_slots.py: run_step`で走らせる**（`asyncio.to_thread`と同じだが、ジョブが取り消されても段を最後まで走らせてから止まる）。`asyncio.to_thread`のまま取り消すと、スレッドは計算を続けたままジョブが枠とメモリの取り置きを返し、同時に走る計算が上限を超える。
 - 受け付けの数は、受け付けて終わっていないジョブの数で数える（`services/generation_slots.py: GenerationSlots`）。枠はジョブの中で取り、
   取れたときだけ`finally`で返す。結果を持つ時間（`infrastructure/job_registry.py: JOB_TTL_SECONDS`）での打ち切りは、待ちと
   生成を合わせて数える（その時間を生成物`route-generate-config.json`で問い合わせの打ち切りとして配るため）。

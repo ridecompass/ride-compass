@@ -1,5 +1,6 @@
 // 絞り込めない表示専用の凡例（配信元が色を焼き込んだラスタ等）。絞り込める凡例は`scene/legends.ts`が出す。
 
+import { translate } from "@/i18n/config";
 import weatherScales from "@/types/generated/weather-scales.json";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { StaticMapLayerId } from "@/components/ui/icons/mapLayerIcons";
@@ -21,7 +22,7 @@ type WeatherElementDeclaration = (typeof mapDisplay.weatherElements)[number];
 
 /** 名前の並び。同じ名前を名乗る要素（描き方違いの同じ名前付きソース）は1つにする。 */
 function labelList(elements: readonly WeatherElementDeclaration[]): string {
-  return [...new Set(elements.map((element) => element.label))].join("・");
+  return [...new Set(elements.map((element) => element.label))].join(translate("common.listSeparator"));
 }
 
 /** 災害の凡例。同じ段で塗る要素の名前を見出しにして、段を並べる（並びは要素が最初に現れた順）。 */
@@ -72,7 +73,7 @@ export const READ_ONLY_LEGENDS: Partial<Record<StaticMapLayerId, readonly ReadOn
   // 道路の色分け（向かい風・追い風）と別の配色なので、凡例は「矢印[風速]」と明示する。
   windVector: [
     {
-      label: "矢印[風速]",
+      label: translate("map.legend.windArrows"),
       legend: WIND_SPEED_LEGEND_LEVELS,
     },
   ],

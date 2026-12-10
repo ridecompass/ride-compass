@@ -17,6 +17,7 @@ import { costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
 import materialCatalog from "@/types/generated/material-catalog.json";
 import RoadInspectorPopup from "./RoadInspectorPopup";
 import type { RoadAtProperties } from "./roadFacts";
+import { translate } from "@/i18n/config";
 
 /** 路面の種類の項目名と、呼び名を持つ値の1つ（書き写さず材料カタログから引く）。 */
 const SURFACE = materialCatalog.find((material) => material.material_id === "surface")!;
@@ -49,7 +50,7 @@ describe("RoadInspectorPopup", () => {
       />,
     );
 
-    expect(screen.getByRole("group", { name: "道の小窓の上の帯" }).textContent).toBe(header);
+    expect(screen.getByRole("group", { name: translate("map.roadInspector.header") }).textContent).toBe(header);
   });
 
   it("開いたら難所を取りに行き、地図が塗る向きの区間の合計と難所のある軸ごとの秒を出し、「換算前」に切り替えると軸ごとの元の事実を出す", async () => {
@@ -84,8 +85,8 @@ describe("RoadInspectorPopup", () => {
         /^難所 \+7秒登坂\+4秒路面の抵抗\+2秒向かい風\+1秒$/,
       ),
     );
-    expect(screen.getByText("逆向き")).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "換算前" }));
+    expect(screen.getByText(translate("map.roadInspector.against"))).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: translate("map.roadInspector.factsView") }));
     expect(await screen.findByRole("group", { name: "難所の内訳" })).toHaveTextContent(/^登坂登り 0m路面の抵抗砂利$/);
   });
 
@@ -94,13 +95,13 @@ describe("RoadInspectorPopup", () => {
     serveInspector({ ...inspectorResult(), tags: { surface: SURFACE_VALUE, lit: "yes", name: "明治通り" } });
     renderPopup();
 
-    const attributes = screen.getByText("この道の属性").closest("details")!;
+    const attributes = screen.getByText(translate("map.roadInspector.attributes")).closest("details")!;
     expect(screen.getByText(SURFACE.name)).not.toBeVisible();
     // 畳みを開くと、難所を取る前からタイルの事実が読める。
-    await user.click(screen.getByText("この道の属性"));
+    await user.click(screen.getByText(translate("map.roadInspector.attributes")));
     expect(screen.getByText(SURFACE.name)).toBeVisible();
 
-    const others = (await screen.findByText("その他のタグ")).closest("details")!;
+    const others = (await screen.findByText(translate("map.roadInspector.otherTags"))).closest("details")!;
     // 道路種別は難所と一緒に届き、対訳で出す。タイルとタグの両方が持つ路面は1度だけ。
     const facts = attributes.querySelector(":scope > dl")!;
     const labels = Array.from(facts.querySelectorAll("dt")).map((dt) => dt.textContent);
@@ -122,7 +123,7 @@ describe("難所を取れなかったとき", () => {
     );
     renderPopup();
 
-    await user.click(await screen.findByRole("button", { name: "再試行" }));
+    await user.click(await screen.findByRole("button", { name: translate("common.retry") }));
 
     expect(await screen.findByRole("group", { name: "難所の内訳" })).toHaveTextContent("+12秒");
   });
@@ -149,13 +150,17 @@ describe("道の識別子", () => {
   // 一般の利用者には読めない値なので既定では出さず、デバッグログONなら地図で押した1本をそのままbackendの調査へ渡せるように出す。
   it.each([
     [false, []],
-    [true, ["フィーチャーの鍵: 4242-0-3"]],
+    [true, [translate("map.roadInspector.featureKey", { key: "4242-0-3" })]],
   ])("デバッグログが%sなら、出すのは%j", (debug, shown) => {
     setDebugEnabled(debug);
     serveInspector(inspectorResult());
     renderPopup({ feature_key: "4242-0-3" });
 
-    expect(screen.queryAllByText(/フィーチャーの鍵/).map((element) => element.textContent)).toEqual(shown);
+    expect(
+      screen
+        .queryAllByText(translate("map.roadInspector.featureKey", { key: "4242-0-3" }))
+        .map((element) => element.textContent),
+    ).toEqual(shown);
     setDebugEnabled(false);
   });
 });

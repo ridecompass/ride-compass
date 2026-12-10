@@ -168,7 +168,7 @@ class Weather:
         self._series = series
         self.version = "fake"
 
-    async def get_weather_forecast_lattice(self, bbox):
+    def get_weather_forecast_lattice(self, bbox):
         return self._series
 
     def forecast_version(self):

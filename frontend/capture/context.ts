@@ -109,7 +109,7 @@ export type CaptureScript = (context: CaptureContext) => Promise<void>;
 const STILL = { animations: "disabled" } as const;
 
 /** 「表示」のボタンと、押すと開く一覧の名前（`MapOverlayControls`）。 */
-const OVERLAY_LIST_NAME = "地図に出す情報";
+const OVERLAY_LIST_NAME = "地図に表示する情報";
 
 /** レンズの一覧の行の名前。選び損ねた直後にも呼ぶので、一覧が開いていても閉じていても読み、閉じて返す。 */
 async function lensLabels(page: Page): Promise<string[]> {
@@ -222,16 +222,16 @@ export function captureContext(
       await settle();
     },
     async openLegend(layer, row) {
-      const trigger = page.getByRole("button", { name: `${layer}の凡例`, exact: true });
+      const trigger = page.getByRole("button", { name: `${layer}の説明と凡例`, exact: true });
       // ▶は「表示」の一覧の行にある。
       const list = page.getByRole("dialog", { name: OVERLAY_LIST_NAME, exact: true });
       if (!(await list.isVisible())) await page.getByRole("button", { name: OVERLAY_LIST_NAME, exact: true }).click();
       await expect(list).toBeVisible();
       if (!(await trigger.isVisible())) {
-        throw new Error(`凡例「${layer}」を開けない。選べる凡例: ${(await ariaLabels(list, "の凡例")).join(" / ")}`);
+        throw new Error(`凡例「${layer}」を開けない。選べる凡例: ${(await ariaLabels(list, "の説明と凡例")).join(" / ")}`);
       }
       // 内訳は一覧の行のすぐ下に開く。
-      const panel = page.getByRole("region", { name: `${layer}の内訳` });
+      const panel = page.getByRole("region", { name: `${layer}の説明と凡例` });
       if (!(await panel.isVisible())) await trigger.click();
       await expect(panel).toBeVisible();
       if (row !== undefined) {

@@ -14,6 +14,7 @@ import { UNSELECTED_LENS_ID } from "@/lib/mapDisplay/routeStyleModes";
 
 import LensControl from "./LensControl";
 import type { LensOption } from "./LensRow";
+import { translate } from "@/i18n/config";
 
 const option = (id: string, overrides: Partial<LensOption> = {}): LensOption => ({
   id,
@@ -45,15 +46,16 @@ function renderLens(props: Partial<Parameters<typeof LensControl>[0]> = {}) {
   );
   return handlers;
 }
-const pill = () => screen.getByRole("button", { name: /^難所を色で見る/ });
+const LENS_NAME = translate("common.burdenPaint");
+const pill = () => screen.getByRole("button", { name: new RegExp(`^${LENS_NAME}`) });
 const open = () => userEvent.click(pill());
-const list = () => screen.getByRole("radiogroup", { name: "難所を色で見る" });
+const list = () => screen.getByRole("radiogroup", { name: LENS_NAME });
 
 describe("LensControl", () => {
   it.each([
-    ["used", false, "難所を色で見る: usedの軸（タップで変更）"],
-    [UNSELECTED_LENS_ID, false, "難所を色で見る（タップで変更）"],
-    [UNSELECTED_LENS_ID, true, "難所を色で見る: 総合（タップで変更）"],
+    ["used", false, translate("map.lens.pillWithLabel", { name: LENS_NAME, label: "usedの軸" })],
+    [UNSELECTED_LENS_ID, false, translate("map.lens.pill", { name: LENS_NAME })],
+    [UNSELECTED_LENS_ID, true, translate("map.lens.pillWithLabel", { name: LENS_NAME, label: "総合" })],
   ])(
     "ピルは選んでいるレンズ（%s・ルートの確定後 %s）の名前を出し、選んでいなければ塗り方を出す",
     (lens, hasDetail, name) => {
@@ -86,7 +88,7 @@ describe("LensControl", () => {
   ])("「選択を外す」は、レンズを選んでいる（%s）間だけ押せる", async (lens, disabled) => {
     const { onLensChange } = renderLens({ lens });
     await open();
-    const clear = screen.getByRole("button", { name: "選択を外す" });
+    const clear = screen.getByRole("button", { name: translate("map.lens.clear") });
     if (disabled) {
       expect(clear).toBeDisabled();
       return;
@@ -98,7 +100,11 @@ describe("LensControl", () => {
   it("(i) で軸の説明を行の下に開く", async () => {
     renderLens();
     await open();
-    await userEvent.click(screen.getByRole("button", { name: "idleの軸の説明を表示" }));
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: translate("map.legend.descriptionToggle", { label: "idleの軸", open: "false" }),
+      }),
+    );
     expect(screen.getByText("idleの説明")).toBeInTheDocument();
   });
 });

@@ -74,7 +74,7 @@ describe("地図に置く地点", () => {
     await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
     await user.click(destinationPin.element);
     expect(marksAt(DESTINATION)).toHaveLength(1);
-    expect(screen.queryByRole("group", { name: /小窓の上の帯$/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: translate("map.popup.pointHeader") })).toBeNull();
     expect(destinationPin.element.style.cursor).toBe("default");
   });
 
@@ -88,7 +88,7 @@ describe("地図に置く地点", () => {
       } satisfies PointedFeature,
     ];
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(screen.getByRole("checkbox", { name: "補給・休憩" }));
     await user.keyboard("{Escape}");
 
@@ -112,11 +112,11 @@ describe("地図に置く地点", () => {
     expect(marksAt(shop)).toHaveLength(2);
 
     // 閉じている間、名前のある点は小窓を開く（地点は置かない）。ピンは押せる物に数えない（呼び名と名前は、ピンの形と地点の行で分かる）。
-    expect(screen.getByRole("group", { name: "点の小窓の上の帯" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: translate("map.popup.pointHeader") })).toBeInTheDocument();
     clickMap(ELSEWHERE);
     expect(destinationMark.style.cursor).toBe("default");
     await user.click(destinationMark);
-    expect(screen.queryByRole("group", { name: /小窓の上の帯$/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: translate("map.popup.pointHeader") })).toBeNull();
   });
 
   it.each([

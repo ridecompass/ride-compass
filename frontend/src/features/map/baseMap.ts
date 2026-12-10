@@ -5,14 +5,15 @@ import { BASEMAP_STYLE_URL } from "@/features/map/basemapStyle";
 import { TAP_TOLERANCE_PX } from "@/features/map/MapView/mapGestures";
 import { configureMaplibreWorker } from "@/features/map/maplibreWorker";
 import type { MapViewport } from "@/features/map/view/mapLook";
+import { translate } from "@/i18n/config";
 import { debugLog } from "@/lib/debugLog";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 
 const MAP_UI_LOCALE: Record<string, string> = {
-  "Map.Title": "地図",
-  "AttributionControl.ToggleAttribution": "出典の表示を切り替える",
-  "AttributionControl.MapFeedback": "地図の誤りを報告する",
-  "Popup.Close": "閉じる",
+  "Map.Title": translate("map.base.title"),
+  "AttributionControl.ToggleAttribution": translate("map.base.toggleAttribution"),
+  "AttributionControl.MapFeedback": translate("map.base.mapFeedback"),
+  "Popup.Close": translate("common.close"),
 };
 
 /** 基礎地図のスタイルで地図を作る。載せるもの（ソース・レイヤー）は呼ぶ側が場面（`scene/applyToMap.ts: applyScene`）で当てる。

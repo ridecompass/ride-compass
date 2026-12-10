@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { useStoredState } from "@/hooks/useStoredState";
 import {
   MAP_OVERLAY_GROUP_INITIAL_ITEMS,
@@ -19,14 +21,15 @@ const NO_CHOICES: HiddenByGroup = {};
 
 /** 群のたたみと、群ごとに一覧へ並べる項目の選び方。どちらも保存し、次の訪問でも保つ。 */
 export function useOverlayGroupChoices(onToggle: (id: MapLayerId, on: boolean) => void) {
+  const t = useTranslations("map.stored");
   const [collapsedGroups, setCollapsedGroups] = useStoredState<readonly string[]>(
     COLLAPSED_GROUPS_STORAGE_KEY,
-    "たたんだ群",
+    t("collapsedGroups"),
     [],
   );
   const [hiddenByGroup, setHiddenByGroup] = useStoredState<HiddenByGroup>(
     HIDDEN_BY_GROUP_STORAGE_KEY,
-    "一覧から外した項目",
+    t("unlistedItems"),
     NO_CHOICES,
   );
 
