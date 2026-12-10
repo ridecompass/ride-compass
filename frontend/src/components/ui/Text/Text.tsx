@@ -7,8 +7,8 @@ export const textVariants = cva("", {
     variant: {
       /** 板の外の、ページの見出し。 */
       title: "text-title font-bold",
-      /** 主: 板と小窓の見出し・強めた値。本と同じ大きさで、太さで目立たせる。 */
-      heading: "text-body font-bold",
+      /** 主: 板と小窓の見出し・強めた値。本より一段大きく、太さでも目立たせる。 */
+      heading: "text-heading font-bold",
       /** 従: まとまりの名前。 */
       label: "text-hint font-bold text-muted",
       /** 本: 行の名前・入れた値・選択肢。 */

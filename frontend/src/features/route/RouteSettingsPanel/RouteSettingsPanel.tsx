@@ -23,6 +23,7 @@ import {
 } from "@/hooks/useCostAxisCatalog";
 import type { CostPreference } from "@/types/route";
 import { Button } from "@/components/ui/Button/Button";
+import { ControlRow } from "@/components/ui/ControlRow/ControlRow";
 import { RetryIcon } from "@/components/ui/icons/lucideIcons";
 import LevelScale, { type ScaleLevel } from "./LevelScale";
 import { cn } from "@/lib/cn";
@@ -91,38 +92,42 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           {t("route.settings.loading", { label: COST_AXIS_CATALOG_LABEL })}
         </p>
       )}
-      {/* 割合の選び手が収まらない幅では、見出しの文字を縮めずに、選び手を次の段の右へ下げる。 */}
-      <div className={cn("flex flex-wrap items-center gap-2 pb-1.5", "border-b border-border")}>
-        <span className="flex flex-1 items-center gap-1">
-          {/* 地図のレンズの総合と同じ絵（一覧が届くまでは列だけを空けて、名前の左端を動かさない）。 */}
-          <span aria-hidden="true" className={markColumn}>
-            {catalog.lenses !== null && renderIcon(catalog.lenses.totalLens.iconId)}
-          </span>
-          <span className="font-bold">{t("route.settings.total")}</span>
-          <InfoPopover triggerAriaLabel={t("common.infoOf", { name: t("route.settings.total") })}>
-            <GuideText
-              text={[
-                t("route.settings.totalGuide.intro"),
-                t("route.settings.totalGuide.penalty", {
-                  axisNames: costAxisNamesNote(catalog),
-                  penaltyWording: routeGenerateConfig.penalty_wording,
-                }),
-                t("route.settings.totalGuide.cost", { costWording: routeGenerateConfig.cost_wording }),
-                t("route.settings.totalGuide.standard", { standard: STANDARD_LABEL ?? "" }),
-                t("route.settings.totalGuide.disabled", { disabled: DISABLED_LABEL }),
-                t("route.settings.totalGuide.multiplies"),
-              ].join("\n")}
-            />
-          </InfoPopover>
-        </span>
-        <LevelScale
-          aria-label={t("route.settings.totalScale")}
-          usage={t("route.settings.totalScaleUsage")}
-          levels={STRENGTH_SCALE}
-          value={String(costPreference.strength)}
-          onChange={(key) => onCostPreferenceChange({ ...costPreference, strength: Number(key) })}
-        />
-      </div>
+      <ControlRow
+        className={cn("pb-1.5", "border-b border-border")}
+        name={
+          <>
+            {/* 地図のレンズの総合と同じ絵（一覧が届くまでは列だけを空けて、名前の左端を動かさない）。 */}
+            <span aria-hidden="true" className={markColumn}>
+              {catalog.lenses !== null && renderIcon(catalog.lenses.totalLens.iconId)}
+            </span>
+            <span className="font-bold">{t("route.settings.total")}</span>
+            <InfoPopover triggerAriaLabel={t("common.infoOf", { name: t("route.settings.total") })}>
+              <GuideText
+                text={[
+                  t("route.settings.totalGuide.intro"),
+                  t("route.settings.totalGuide.penalty", {
+                    axisNames: costAxisNamesNote(catalog),
+                    penaltyWording: routeGenerateConfig.penalty_wording,
+                  }),
+                  t("route.settings.totalGuide.cost", { costWording: routeGenerateConfig.cost_wording }),
+                  t("route.settings.totalGuide.standard", { standard: STANDARD_LABEL ?? "" }),
+                  t("route.settings.totalGuide.disabled", { disabled: DISABLED_LABEL }),
+                  t("route.settings.totalGuide.multiplies"),
+                ].join("\n")}
+              />
+            </InfoPopover>
+          </>
+        }
+        control={
+          <LevelScale
+            aria-label={t("route.settings.totalScale")}
+            usage={t("route.settings.totalScaleUsage")}
+            levels={STRENGTH_SCALE}
+            value={String(costPreference.strength)}
+            onChange={(key) => onCostPreferenceChange({ ...costPreference, strength: Number(key) })}
+          />
+        }
+      />
       {!countsCosts(costPreference) && catalog.axes.length > 0 && (
         <p className={textVariants({ variant: "hint" })} role="status">
           {t("route.settings.axesUnused", { disabled: DISABLED_LABEL })}
@@ -132,26 +137,34 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
         {catalog.axes.map((axis) => {
           const setting = axisSettingOf(costPreference, axis.axisId);
           return (
-            <li key={axis.axisId} className="flex min-h-9 items-center gap-2">
-              {/* 無効の軸は、絵と名前を薄くして数えていないことを見せる（選ぶつまみは薄めない）。 */}
-              <span className={cn("flex min-w-0 flex-1 items-center gap-1", setting === AXIS_OFF && "opacity-50")}>
-                <span aria-hidden="true" className={markColumn}>
-                  {renderIcon(axis.iconId)}
-                </span>
-                <span className="truncate">{axis.label}</span>
-                <InfoPopover triggerAriaLabel={t("common.infoOf", { name: axis.label })}>
-                  <GuideText text={axis.description} />
-                </InfoPopover>
-              </span>
-              <LevelScale
-                aria-label={t("route.settings.axisScale", { axis: axis.label })}
-                usage={t("route.settings.axisScaleUsage")}
-                levels={AXIS_SCALE}
-                value={String(setting)}
-                onChange={(key) =>
-                  onCostPreferenceChange(
-                    withAxisSetting(costPreference, axis.axisId, key === AXIS_OFF ? AXIS_OFF : Number(key)),
-                  )
+            <li key={axis.axisId}>
+              <ControlRow
+                name={
+                  // 無効の軸は、絵と名前を薄くして数えていないことを見せる（選ぶつまみは薄めない）。
+                  <span className={cn("flex min-w-0 flex-1 items-center gap-1", setting === AXIS_OFF && "opacity-50")}>
+                    <span aria-hidden="true" className={markColumn}>
+                      {renderIcon(axis.iconId)}
+                    </span>
+                    <InfoPopover
+                      label={<GuideText text={axis.label} />}
+                      triggerAriaLabel={t("common.infoOf", { name: axis.label })}
+                    >
+                      <GuideText text={axis.description} />
+                    </InfoPopover>
+                  </span>
+                }
+                control={
+                  <LevelScale
+                    aria-label={t("route.settings.axisScale", { axis: axis.label })}
+                    usage={t("route.settings.axisScaleUsage")}
+                    levels={AXIS_SCALE}
+                    value={String(setting)}
+                    onChange={(key) =>
+                      onCostPreferenceChange(
+                        withAxisSetting(costPreference, axis.axisId, key === AXIS_OFF ? AXIS_OFF : Number(key)),
+                      )
+                    }
+                  />
                 }
               />
             </li>
