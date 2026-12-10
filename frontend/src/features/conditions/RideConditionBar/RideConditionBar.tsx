@@ -22,6 +22,7 @@ import {
 } from "./departureTimeline";
 import { Button } from "@/components/ui/Button/Button";
 import { NumberInput } from "@/components/ui/NumberInput/NumberInput";
+import Ruler, { type RulerFrame } from "@/components/ui/Ruler/Ruler";
 import { Input } from "@/components/ui/Input/Input";
 import { textVariants } from "@/components/ui/Text/Text";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
@@ -50,6 +51,13 @@ interface RideConditionBarProps {
 }
 
 const subscribeNothing = () => () => {};
+
+/** 想定速度の目盛り。1km/h刻みで、5km/hごとに太くして数字を付ける。 */
+const SPEED_FRAMES: RulerFrame[] = Array.from({ length: MAX_SPEED_KMH - MIN_SPEED_KMH + 1 }, (_, i) => {
+  const kmh = MIN_SPEED_KMH + i;
+  const major = kmh % 5 === 0;
+  return { label: `${kmh}km/h`, major, tickLabel: major ? String(kmh) : undefined };
+});
 
 /** 列のアイコンボタン。アイコンの下へ現在値を出し、読み上げ（aria-label）・ホバー（title）は同じ名前から作る。
  * `PopoverTrigger asChild`が開閉の props と ref をここへ渡すので、受けたものはそのままボタンへ通す。 */
@@ -165,15 +173,13 @@ function RideConditionPanel({
       <section className="flex flex-col gap-1">
         <h2 className={textVariants({ variant: "label" })}>{t("speed.name")}</h2>
         <div className="flex items-center gap-2" data-usage={t("speed.inputUsage", { cruise: CRUISE_SPEED_LABEL })}>
-          <input
-            type="range"
-            aria-label={t("speed.slider")}
-            min={MIN_SPEED_KMH}
-            max={MAX_SPEED_KMH}
-            step={1}
-            value={speedKmh}
-            onChange={(e) => onSpeedKmhChange(clampSpeedKmh(Number(e.target.value)))}
-            className="h-6 min-w-32 flex-1"
+          <Ruler
+            frames={SPEED_FRAMES}
+            index={speedKmh - MIN_SPEED_KMH}
+            onIndexChange={(i) => onSpeedKmhChange(MIN_SPEED_KMH + i)}
+            ariaLabel={t("speed.slider")}
+            className="min-w-0 flex-1 touch-pan-y"
+            usage={null}
           />
           <NumberInput
             commitOn="commit"

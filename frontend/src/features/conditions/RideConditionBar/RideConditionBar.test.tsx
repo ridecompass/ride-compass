@@ -165,13 +165,13 @@ describe("RideConditionBar 出発時刻", () => {
 });
 
 describe("RideConditionBar 想定速度", () => {
-  it("スライダーで動かした値を渡す", async () => {
+  it("目盛りで1つ進めた値を渡す", async () => {
     const props = renderBar();
     await userEvent.click(conditionButton(SPEED));
-    fireEvent.change(await screen.findByRole("slider", { name: translate("conditions.speed.slider") }), {
-      target: { value: "24" },
-    });
-    expect(props.onSpeedKmhChange).toHaveBeenCalledWith(24);
+    const ruler = await screen.findByRole("slider", { name: translate("conditions.speed.slider") });
+    expect(ruler).toHaveAttribute("aria-valuetext", "20km/h");
+    fireEvent.keyDown(ruler, { key: "ArrowRight" });
+    expect(props.onSpeedKmhChange).toHaveBeenCalledWith(21);
   });
 
   it("数値欄の範囲の外の値は、範囲へ収めて渡す", async () => {

@@ -749,7 +749,7 @@
     "speed": {
       "name": "想定速度",
       "usage": "{cruise}を決めます。所要時間と、区間ごとの到達予想の時刻に使います。",
-      "inputUsage": "{cruise}を、つまみか数値で決めます。",
+      "inputUsage": "{cruise}を、目盛りか数値で決めます。",
       "slider": "想定速度スライダー",
       "input": "想定速度（km/h）",
       "info": "想定速度の説明",

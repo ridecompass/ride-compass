@@ -107,7 +107,7 @@ export default function Ruler({
     <div
       ref={emblaRef}
       className={cn(
-        "relative h-8 cursor-grab overflow-x-auto overflow-y-hidden select-none [-webkit-tap-highlight-color:transparent] [-webkit-user-drag:none] [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:opacity-40 [&::-webkit-scrollbar]:hidden",
+        "relative h-10 cursor-grab overflow-x-auto overflow-y-hidden select-none [-webkit-tap-highlight-color:transparent] [-webkit-user-drag:none] [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:opacity-40 [&::-webkit-scrollbar]:hidden",
         className,
       )}
       onKeyDown={handleKeyDown}
@@ -134,7 +134,7 @@ export default function Ruler({
               className="h-2 w-px bg-border-strong group-data-[major=true]:h-3.5 group-data-[major=true]:w-0.5 group-data-[major=true]:bg-muted-strong"
               aria-hidden="true"
             />
-            {/* 文字の無いコマも高さを確保する（縦の位置が揃うように）。 */}
+            {/* 文字の無いコマも高さを確保する（縦の位置が揃うように）。上の余白・大きい目盛り・間・文字の高さの和（38px）が、外枠の高さに収まる。 */}
             <span className={cn("text-caption", "mt-1 block h-3 max-w-9 truncate leading-3 text-muted tabular-nums")}>
               {f.tickLabel ?? ""}
             </span>
