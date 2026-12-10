@@ -129,8 +129,8 @@
       "closeUsage": "案内を閉じます。",
       "lead": "ロードバイクで走りやすいルートを作ります。",
       "placeOrigin": "出発地を決める[はじめは現在地。つかんで動かせます]",
-      "generate": "距離を決めて「ルート生成」",
-      "help": "分からない所は<menu></menu>の「使い方を見る」",
+      "generate": "距離を決めて「{generate}」",
+      "help": "分からない所は<menu></menu>の「{usageGuide}」",
       "menu": "メニュー",
       "start": "はじめる",
       "startUsage": "案内を閉じて、地図を使い始めます。"
@@ -170,7 +170,7 @@
       "clear": "クリア",
       "clearUsage": "これまでのログをすべて消します。",
       "waiting": "イベント待機中...[地図を操作するかAPIを呼び出してください]",
-      "noMatch": "条件に一致するログがありません[フィルタを「すべて」に戻すと{total}件表示されます]"
+      "noMatch": "条件に一致するログがありません[フィルタを「{all}」に戻すと{total}件表示されます]"
     }
   },
   "route": {
@@ -236,7 +236,7 @@
       "arrival": "{time}着"
     },
     "outcome": {
-      "empty": "「ルート設定」の「ルート生成」を押すと候補がここに並びます",
+      "empty": "「{settings}」の「{generate}」を押すと候補がここに並びます",
       "destinationCorrected": "指定した地点は自転車で行けない場所だったため、近くの自転車で行ける地点へ移しました。",
       "reused": "作った組み合わせは既存の候補「{name}」と同じ道のため、その候補を選びました",
       "list": "ルートの候補",
@@ -344,7 +344,7 @@
       "backToGenerateUsage": "ルートの形・距離の目標と、通る地点の画面へ戻ります。"
     },
     "formSubmit": {
-      "noDestination": "目的地を指定してください[出発地へ戻るなら「周回」を押してください]。"
+      "noDestination": "目的地を指定してください[出発地へ戻るなら「{loop}」を押してください]。"
     },
     "shape": {
       "loop": "周回",
@@ -400,14 +400,14 @@
       "submit": "{overwriting, select, true {上書き保存} other {保存}}",
       "submitUsage": "上に並べたコースを、この名前でこの端末に保存します。同じ名前があれば上書きします。",
       "recalled": "「{name}」を適用しました。",
-      "howToSave": "上の「{save}」で、現在のコースに名前を付けて保存します。\n・保存したコースは、名前を押すと「基本」タブに適用できます。{weights}と{road}は変わりません。",
+      "howToSave": "上の「{save}」で、現在のコースに名前を付けて保存します。\n・保存したコースは、名前を押すと「{basic}」タブに適用できます。{weights}と{road}は変わりません。",
       "recall": "「{name}」を適用",
-      "recallUsage": "このコースの内容を確かめる窓を開きます。\n・「適用」を押すと、「基本」タブの値と地図の地点を置き換えます。{weights}と{road}は変えません。\n・ルートは、その後に「ルート生成」で作ります。",
+      "recallUsage": "このコースの内容を確かめる窓を開きます。\n・「{apply}」を押すと、「{basic}」タブの値と地図の地点を置き換えます。{weights}と{road}は変えません。\n・ルートは、その後に「{generate}」で作ります。",
       "recallTitle": "「{name}」を適用しますか?",
       "notChanged": "{weights}と{road}は、現在の設定のまま変わりません。",
       "cancelUsage": "適用せずに、この窓を閉じます。",
       "apply": "適用",
-      "applyUsage": "このコースで、「基本」タブの値と地図の地点を入れ替えます。{weights}と{road}は変えません。",
+      "applyUsage": "このコースで、「{basic}」タブの値と地図の地点を入れ替えます。{weights}と{road}は変えません。",
       "waypoints": "経由{count}地点",
       "distance": "{distance}km",
       "maxRoutes": "候補 {count}件"
@@ -553,7 +553,7 @@
       "chooseCountUsage": "一度に作る候補の数を選びます。選ぶと小窓を閉じます。",
       "name": "ルート生成",
       "nameDirty": "ルート生成（{dirty}）",
-      "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・負荷の種類・{road}でルートの候補を作ります。候補は「ルート結果」に並び、地図に線が出ます。"
+      "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・負荷の種類・{road}でルートの候補を作ります。候補は「{outcome}」に並び、地図に線が出ます。"
     },
     "createRoute": {
       "usage": "いまの条件でルートの候補を作ります。候補はパネルに並び、地図に線が出ます。"
@@ -570,8 +570,8 @@
       "changeConditions": "条件を変える",
       "changeConditionsUsage": "ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。",
       "stored": {
-        "generateOpen": "ルート設定の開閉",
-        "outcomeOpen": "ルート結果の開閉",
+        "generateOpen": "{settings}の開閉",
+        "outcomeOpen": "{outcome}の開閉",
         "sheetLevel": "パネルの高さ"
       }
     }
@@ -1158,7 +1158,7 @@
       "unsavedCount": "{count}件が未保存"
     },
     "routeProfiles": {
-      "info": "名前を付けた負荷と道路の設定です。公開にしたものが、利用者の画面の「負荷」「道路」タブの頭に並び、選ぶとその設定へ まとめて入れ替わります。書いていない種類と道路は標準です。",
+      "info": "名前を付けた負荷と道路の設定です。公開にしたものが、利用者の画面の「{weights}」「{road}」タブの頭に並び、選ぶとその設定へ まとめて入れ替わります。書いていない種類と道路は標準です。",
       "add": "ひな形を足す",
       "unsaved": "未保存",
       "empty": "ひな形はまだありません。",
@@ -1210,7 +1210,7 @@
     },
     "logs": {
       "title": "バックエンドの直近ログ",
-      "hint": "debug_modeがOFFでもWARNING以上は記録される。DEBUGの詳細は、backend側でdebug_modeを有効にすると出る（`POST /api/admin/debug/mode`。上の「デバッグログを表示」とは別）。",
+      "hint": "debug_modeがOFFでもWARNING以上は記録される。DEBUGの詳細は、backend側でdebug_modeを有効にすると出る（`POST /api/admin/debug/mode`。上の「{debugLog}」とは別）。",
       "minLevel": "最小レベル",
       "allLevels": "すべてのレベル",
       "levelOrAbove": "{level}以上",

@@ -47,6 +47,7 @@ interface FirstVisitIntroProps {
  */
 export default function FirstVisitIntro({ shown, onClose, originLocateFailed }: FirstVisitIntroProps) {
   const t = useTranslations("common");
+  const tRoute = useTranslations("route");
   const [mounted, setMounted] = useState(false);
   const titleId = useId();
   useIsomorphicLayoutEffect(() => setMounted(true), []);
@@ -73,10 +74,11 @@ export default function FirstVisitIntro({ shown, onClose, originLocateFailed }: 
           {originLocateFailed ? HOW_TO_PLACE_ORIGIN : t("firstVisitIntro.placeOrigin")}
         </li>
         <li>
-          <GuideText text={t("firstVisitIntro.generate")} />
+          <GuideText text={t("firstVisitIntro.generate", { generate: tRoute("generate.name") })} />
         </li>
         <li>
           {t.rich("firstVisitIntro.help", {
+            usageGuide: t("headerMenu.usageGuide"),
             menu: () => (
               <span role="img" aria-label={t("firstVisitIntro.menu")} className="mx-0.5 inline-flex align-[-2px]">
                 <MenuIcon size={13} />

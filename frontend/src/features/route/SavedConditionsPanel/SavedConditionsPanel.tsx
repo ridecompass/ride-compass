@@ -161,11 +161,13 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
   const tList = useTranslations("route.savedList");
   const tTabs = useTranslations("route.settingsTabs");
   const tCommon = useTranslations("common");
+  const tRoute = useTranslations("route");
   // 名前を押したコース。確認の窓で中身を見せ、「適用」を押すまで入れ替えない。
   const [recalling, setRecalling] = useState<SavedCondition | null>(null);
   const [recalled, setRecalled] = useState<SavedCondition | null>(null);
   const [removing, setRemoving] = useState<SavedCondition | null>(null);
-  const notSaved = { weights: tTabs("weights"), road: MAP_OVERLAY_GROUP_LABELS.road };
+  // 文が名指す札の名前。
+  const tabNames = { weights: tTabs("weights"), road: MAP_OVERLAY_GROUP_LABELS.road, basic: tTabs("generate") };
 
   return (
     <div className="flex flex-col gap-3">
@@ -180,7 +182,7 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
         <p className={textVariants({ variant: "hint" })}>
           {tList("empty", { noun: t("noun") })}
           <InfoPopover triggerAriaLabel={tList("howToSave", { noun: t("noun") })} triggerClassName="ml-1 align-middle">
-            <GuideText text={t("howToSave", { save: t("save"), ...notSaved })} />
+            <GuideText text={t("howToSave", { save: t("save"), ...tabNames })} />
           </InfoPopover>
         </p>
       ) : (
@@ -193,7 +195,11 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
                 aria-label={t("recall", { name: entry.name })}
                 aria-haspopup="dialog"
                 aria-expanded={recalling?.name === entry.name}
-                usage={t("recallUsage", notSaved)}
+                usage={t("recallUsage", {
+                  apply: t("apply"),
+                  generate: tRoute("generate.name"),
+                  ...tabNames,
+                })}
                 onClick={() => setRecalling(entry)}
               >
                 <span className="truncate font-bold">{entry.name}</span>
@@ -240,13 +246,13 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
                 [t("origin"), originDescription(recalling.origin !== null)],
               ]}
             />
-            <p className={cn("mt-2", textVariants({ variant: "hint" }))}>{t("notChanged", notSaved)}</p>
+            <p className={cn("mt-2", textVariants({ variant: "hint" }))}>{t("notChanged", tabNames)}</p>
             <div className="mt-3 flex justify-end gap-2">
               <Button usage={t("cancelUsage")} onClick={() => setRecalling(null)}>
                 {tCommon("cancel")}
               </Button>
               <Button
-                usage={t("applyUsage", notSaved)}
+                usage={t("applyUsage", tabNames)}
                 variant="primary"
                 onClick={() => {
                   onRecall(recalling);
