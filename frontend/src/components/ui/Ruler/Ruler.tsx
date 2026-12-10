@@ -38,7 +38,8 @@ interface RulerProps {
 
 // ドラッグ・ホイールの横スクロール・離した位置への吸着はEmblaが持ち、コマの中心を真ん中の針へ合わせる。
 // キーボード操作とsliderのARIAはEmblaに無いので自前で持つ。
-const baseEmblaOptions = { align: "center" as const, containScroll: false as const };
+// コマは`data-ruler-frame`の子だけにする（行の直下に置く数字の札をコマに数えない）。
+const baseEmblaOptions = { align: "center" as const, containScroll: false as const, slides: "[data-ruler-frame]" };
 
 /** ドラッグ・横スクロールでコマを選ぶルーラー。針を真ん中に置いて目盛りのほうを流し、選んだ値を針の上の札に出す。
  * コマの意味は知らない（並びは呼ぶ側が作る）。 */
@@ -121,12 +122,14 @@ export default function Ruler({
           aria-valuetext={frames[index].label}
           data-usage={usage ?? undefined}
         >
-          {/* 線は列の下端の線（基線）から上へ伸ばし、数字は基線の下に置く。 */}
-          <div className="flex h-4 border-b border-border-strong">
+          {/* 線は列の下端の線（基線）から上へ伸ばし、数字は基線の下に置く。数字はコマより広いので、コマの中でなく
+              行の直下に置く（コマの中に置くと、コマの中身が箱からはみ出す）。 */}
+          <div className="relative flex h-4 border-b border-border-strong">
             {frames.map((f, i) => (
               <div
                 key={i}
-                className="group relative flex flex-shrink-0 items-end justify-center"
+                className="group flex flex-shrink-0 items-end justify-center"
+                data-ruler-frame=""
                 data-tick={f.tick}
                 style={{ width: TICK_SPACING_PX }}
               >
@@ -134,13 +137,21 @@ export default function Ruler({
                   className="h-1.5 w-px bg-border-strong group-data-[tick=mid]:h-2.5 group-data-[tick=major]:h-4 group-data-[tick=major]:bg-muted-strong"
                   aria-hidden="true"
                 />
-                {f.tick === "major" && f.tickLabel !== undefined && (
-                  <span className="text-caption absolute top-full left-1/2 mt-0.5 -translate-x-1/2 leading-3 whitespace-nowrap text-muted tabular-nums">
-                    {f.tickLabel}
-                  </span>
-                )}
               </div>
             ))}
+            {frames.map(
+              (f, i) =>
+                f.tick === "major" &&
+                f.tickLabel !== undefined && (
+                  <span
+                    key={`label-${i}`}
+                    className="text-caption absolute top-full mt-0.5 -translate-x-1/2 leading-3 whitespace-nowrap text-muted tabular-nums"
+                    style={{ left: (i + 0.5) * TICK_SPACING_PX }}
+                  >
+                    {f.tickLabel}
+                  </span>
+                ),
+            )}
           </div>
         </div>
         <div

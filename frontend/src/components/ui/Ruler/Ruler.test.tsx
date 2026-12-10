@@ -71,8 +71,7 @@ describe("Ruler 表示", () => {
 
   it("短い文字は、長い線の下にだけ書く", () => {
     renderRuler(0);
-    const ticks = [...ruler().firstElementChild!.children] as HTMLElement[];
-    expect(ticks.map((tick) => tick.textContent)).toEqual(["", "10", ""]);
+    expect(ruler()).toHaveTextContent(/^10$/);
   });
 
   it("選んだコマの文を針の上の札に出し、呼ぶ側が札を渡せばそれに替える", () => {
