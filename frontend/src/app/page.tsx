@@ -25,7 +25,7 @@ import { useMapView } from "@/features/map/view/useMapView";
 import { useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import HomeHeader from "./HomeHeader";
 import HomeMapPane from "./HomeMapPane";
-import { DesktopRoutePanels, MobileRoutePanels } from "./RoutePanels";
+import { DesktopRoutePanels, MobileRoutePanels, MobileSpliceBar } from "./RoutePanels";
 import { mapTapModeOf, usePagePanels } from "./usePagePanels";
 import { useRideGuidance } from "./useRideGuidance";
 import { countRideMetric } from "@/lib/rideMetrics";
@@ -209,6 +209,8 @@ function HomeMap({ open }: { open: boolean }) {
         },
   };
 
+  const spliceScreen = isMobile && panels.panelsShown ? route.splice.panel : null;
+
   const plan = results.selectedCandidate;
   const progressKm = guidance.progress.km;
   const warningRoute = useMemo(() => {
@@ -222,24 +224,29 @@ function HomeMap({ open }: { open: boolean }) {
 
   return (
     <div className="flex h-dvh flex-col">
-      <HomeHeader
-        ride={
-          navigating
-            ? { remaining: guidance.remaining, offRoute: guidance.progress.offRoute, speedKmh: riding.speedKmh }
-            : null
-        }
-        location={location}
-        originLocated={originLocated}
-        ridingAt={navigating ? ridePosition : null}
-        warningRoute={warningRoute}
-        locationFailure={place.locationFailure}
-        mapBearingDeg={mapView.bearing}
-        onRedrawMap={mapView.redrawMap}
-        onStartUsageGuide={() => setUsageGuideActive(true)}
-        onShowIntro={firstVisitIntro.reopen}
-        panelsShown={panels.panelsShown}
-        onToggleRidePanel={panels.toggleRidePanel}
-      />
+      {/* 区間の入れ替えの間、スマホはページの上の帯を入れ替えの画面の帯に替え、地図を広く残す（専用の画面）。ページの上の帯は
+          天気の取得等を持つので、外さずに隠す（付け直すと取り直す）。 */}
+      {spliceScreen && <MobileSpliceBar panel={spliceScreen} />}
+      <div className={spliceScreen ? "hidden" : "contents"}>
+        <HomeHeader
+          ride={
+            navigating
+              ? { remaining: guidance.remaining, offRoute: guidance.progress.offRoute, speedKmh: riding.speedKmh }
+              : null
+          }
+          location={location}
+          originLocated={originLocated}
+          ridingAt={navigating ? ridePosition : null}
+          warningRoute={warningRoute}
+          locationFailure={place.locationFailure}
+          mapBearingDeg={mapView.bearing}
+          onRedrawMap={mapView.redrawMap}
+          onStartUsageGuide={() => setUsageGuideActive(true)}
+          onShowIntro={firstVisitIntro.reopen}
+          panelsShown={panels.panelsShown}
+          onToggleRidePanel={panels.toggleRidePanel}
+        />
+      </div>
 
       <div className="app-shell">
         <DesktopRoutePanels {...routePanelsProps} />

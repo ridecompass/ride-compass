@@ -1,8 +1,8 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import BottomSheet, { SHEET_CLOSED_HIDDEN } from "@/components/BottomSheet/BottomSheet";
+import BottomSheet, { SHEET_CLOSED_HIDDEN, type SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
@@ -15,6 +15,9 @@ import RouteOutcome, { RouteOutcomeDetail } from "@/features/route/RouteOutcome/
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
+import { SpliceActions, SpliceResults, SpliceScreenBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
+import type { SpliceSessionView } from "@/features/route/useSpliceSession";
+import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { PANEL_NEUTRAL_ATTRIBUTE, type usePagePanels } from "./usePagePanels";
 import { CloseMark, MenuMark } from "@/components/ui/icons/marks";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -187,9 +190,10 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   const { results } = route;
+  if (route.splice.panel) return <MobileSpliceSheet panel={route.splice.panel} sameRouteName={results.nameOf} />;
   // 選んだ候補の詳細の顔。地図で区間を押したときも開く（その区間を、区間ごとの負荷で選んだ形で見せる）。地図は見えたままで、
-  // 区間ごとの負荷と地図は連動する。編集の間は出さない（候補の顔が編集面になる）。
-  if ((panels.outcomeDetail || results.selectedRouteSegment !== null) && !route.splice.panel) {
+  // 区間ごとの負荷と地図は連動する。
+  if (panels.outcomeDetail || results.selectedRouteSegment !== null) {
     return (
       <BottomSheet
         {...sheetProps}
@@ -246,6 +250,48 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       }
     >
       {outcome.body}
+    </BottomSheet>
+  );
+}
+
+type SplicePanel = NonNullable<SpliceSessionView["panel"]>;
+
+/**
+ * スマホの区間の入れ替えの画面の上の帯。ページの上の帯に替えて出し、下の板（`MobileSpliceSheet`）と対で専用の画面にする。
+ */
+export function MobileSpliceBar({ panel }: { panel: SplicePanel }) {
+  return (
+    <header className="flex-shrink-0 border-b border-border bg-surface px-3 py-1">
+      <SpliceScreenBar {...panel} headingLevel="h2" />
+    </header>
+  );
+}
+
+/**
+ * スマホの区間の入れ替えの画面の下の板。地図を広く残すため小の段で開き、操作の行はどの段でも出し、距離・時間・負荷の表と
+ * 要因ごとの差の棒は引き上げた中の段にだけ出す。段は候補の板と分けて持ち、開くたびに小から始める。
+ */
+function MobileSpliceSheet({
+  panel: { sameRouteId, ...panel },
+  sameRouteName,
+}: {
+  panel: SplicePanel;
+  sameRouteName: (routeId: string) => string;
+}) {
+  const t = useTranslations("route.splice");
+  const catalog = useCostAxisCatalog();
+  const [level, setLevel] = useState<SheetLevel>("small");
+  const props = { ...panel, catalog, sameRouteName: sameRouteId === null ? null : sameRouteName(sameRouteId) };
+  return (
+    <BottomSheet
+      level={level}
+      onLevelChange={setLevel}
+      title={t("heading")}
+      header={<SpliceActions {...props} decide="primary" />}
+    >
+      <div className={`flex flex-col gap-1.5 ${SHEET_CLOSED_HIDDEN}`}>
+        <SpliceResults {...props} tableClassName="group-data-[level=small]/sheet:hidden" />
+      </div>
     </BottomSheet>
   );
 }
