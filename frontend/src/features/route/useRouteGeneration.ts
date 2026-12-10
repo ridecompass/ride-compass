@@ -205,7 +205,7 @@ export function useRouteGeneration({
 
   /** 取っておいた作った条件へ戻す（案内は消す）。 */
   const restore = useCallback(
-    (generated: GeneratedConditions | null) => {
+    (generated: GeneratedConditions) => {
       setGeneratedConditions(generated);
       clearNotice();
     },

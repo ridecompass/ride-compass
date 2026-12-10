@@ -195,7 +195,6 @@
       "removeUsage": "指定した{title}を消します。{waypoint, select, true {ほかの経由地の番号は詰めます。} other {}}",
       "move": "{title}を並べ替え",
       "moveUsage": "押さえたまま上下へ動かすと、通る順を入れ替えます。",
-      "end": "終点",
       "backToOrigin": "出発地へ戻る"
     },
     "profile": {
@@ -326,7 +325,6 @@
     },
     "pointRow": {
       "name": "{title} {name}",
-      "waypoint": "経由地",
       "placeOnMap": "{title}を地図で指定",
       "placeOnMapLabel": "地図で指定",
       "placeOnMapUsage": "{title}を選びます。{howTo}",

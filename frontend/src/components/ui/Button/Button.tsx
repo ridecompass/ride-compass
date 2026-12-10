@@ -125,3 +125,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     />
   );
 });
+
+/** 見出しや帯の左端の戻る口（戻る印と「候補」等）。文字だけの小さなボタンで、文字を左の端にそろえる。 */
+export function BackButton(props: Omit<ButtonProps, "variant" | "size" | "edge">) {
+  return <Button variant="text" size="sm" edge="start" {...props} />;
+}

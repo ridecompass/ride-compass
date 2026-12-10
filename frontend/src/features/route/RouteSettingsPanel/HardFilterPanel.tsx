@@ -59,7 +59,8 @@ export default function HardFilterPanel({
       rows: avoidance.rows.filter((row) => row.heading === section.key),
     }))
     .filter(({ rows }) => rows.length > 0);
-  const standard = avoidance.rows.every((row) => !row.selectable || levelOf(row) === row.default);
+  const customized = (row: AvoidanceRow) => levelOf(row) !== row.default;
+  const standard = !avoidance.rows.some((row) => row.selectable && customized(row));
   return (
     <div className="flex flex-col">
       {/* 「地図に表示」と段の凡例を1行に並べ、収まらない幅でだけ凡例を折り返す。 */}
@@ -95,7 +96,7 @@ export default function HardFilterPanel({
       )}
       {sections.map(({ key, label, rows }) => {
         const selectable = rows.filter((row) => row.selectable);
-        const changed = selectable.filter((row) => levelOf(row) !== row.default).length;
+        const changed = selectable.filter(customized).length;
         return (
           <Disclosure
             key={key}
@@ -126,7 +127,7 @@ export default function HardFilterPanel({
                   description={row.description}
                   levels={levels}
                   level={levelOf(row)}
-                  customized={levelOf(row) !== row.default}
+                  customized={customized(row)}
                   onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
                 />
               ) : (
@@ -151,18 +152,26 @@ export default function HardFilterPanel({
   );
 }
 
+/** 行の名前。押すと説明の小窓を開く。段を既定から変えた行は太くする。 */
+function RowName({ label, description, customized }: { label: string; description: string; customized: boolean }) {
+  const t = useTranslations();
+  return (
+    <InfoPopover
+      label={label}
+      labelClassName={cn("text-body", customized && "font-bold")}
+      triggerAriaLabel={t("common.infoOf", { name: label })}
+    >
+      <GuideText text={description} />
+    </InfoPopover>
+  );
+}
+
 // 選べない行（0次ハードフィルタ）。いつも既定の段で、段を選ぶ目盛りの代わりに錠の印と段の名前を出す。
 function FixedRow({ row, levels }: { row: AvoidanceRow; levels: RoadAvoidanceView["levels"] }) {
   const t = useTranslations();
   return (
     <div className="flex items-center justify-between gap-2">
-      <InfoPopover
-        label={row.label}
-        labelClassName="text-body"
-        triggerAriaLabel={t("common.infoOf", { name: row.label })}
-      >
-        <GuideText text={row.description} />
-      </InfoPopover>
+      <RowName label={row.label} description={row.description} customized={false} />
       <span
         role="img"
         aria-label={t("route.hardFilter.fixed", { label: row.label })}
@@ -207,15 +216,7 @@ function AvoidanceLevelRow({
   const prefers = levels[0]?.color != null;
   return (
     <SplitRow
-      start={
-        <InfoPopover
-          label={label}
-          labelClassName={cn("text-body", customized && `font-bold`)}
-          triggerAriaLabel={t("common.infoOf", { name: label })}
-        >
-          <GuideText text={description} />
-        </InfoPopover>
-      }
+      start={<RowName label={label} description={description} customized={customized} />}
       end={
         <LevelScale
           aria-label={t("route.hardFilter.scale", { label })}
