@@ -2,7 +2,11 @@
 
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import BottomSheet, { SHEET_CLOSED_HIDDEN, SHEET_SMALL_HIDDEN, type SheetLevel } from "@/components/BottomSheet/BottomSheet";
+import BottomSheet, {
+  SHEET_CLOSED_HIDDEN,
+  SHEET_SMALL_HIDDEN,
+  type SheetLevel,
+} from "@/components/BottomSheet/BottomSheet";
 import SectionDisclosure from "@/components/SectionDisclosure/SectionDisclosure";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";

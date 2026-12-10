@@ -12,7 +12,7 @@ import { MINUTE_UNIT, secondsToMinutes } from "@/lib/duration";
 import { costAxisColor, costAxisLabel, type PenaltyCatalog } from "@/lib/routePenalty";
 import type { RouteCandidate } from "@/types/route";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
-import { GuideText } from "@/components/ui/GuideText/GuideText";
+import { GuideText, phrased } from "@/components/ui/GuideText/GuideText";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { cardVariants } from "@/components/ui/Card/Card";
@@ -101,12 +101,12 @@ export function SpliceScreenBar({
             {t("cancel")}
           </Button>
         </div>
-        <div className="flex items-center">
+        <div className="flex shrink-0 items-center">
           <Heading className={cn(textVariants({ variant: "heading" }), "whitespace-nowrap")} id={HEADING_ID}>
             {t("heading")}
           </Heading>
           {/* 使い方は画面へ書かずここへ置く（設計原則「冗長なものは削る」）。 */}
-          <InfoPopover triggerAriaLabel={t("info")} triggerClassName="-mx-1">
+          <InfoPopover triggerAriaLabel={t("info")} triggerClassName="-ml-1">
             <GuideText text={t("guide")} />
           </InfoPopover>
         </div>
@@ -114,7 +114,7 @@ export function SpliceScreenBar({
         <div className="flex flex-1 justify-end">
           <Button variant="ghost" size="stacked" onClick={onUndo} disabled={appliedCount === 0} usage={t("undoUsage")}>
             <UndoIcon />
-            {t("undo")}
+            <StackedLabel text={t("undo")} />
           </Button>
           <Button
             variant="ghost"
@@ -124,7 +124,7 @@ export function SpliceScreenBar({
             usage={t("resetUsage")}
           >
             <UndoAllIcon />
-            {t("reset")}
+            <StackedLabel text={t("reset")} />
           </Button>
         </div>
       </div>
@@ -134,6 +134,11 @@ export function SpliceScreenBar({
       </p>
     </div>
   );
+}
+
+/** 帯の脇のボタンの名前。帯が狭いときは言葉のまとまりの間でだけ折り、字の間では折らない（Safari は字の間で折るため）。 */
+function StackedLabel({ text }: { text: string }) {
+  return <span className="whitespace-normal break-keep">{phrased(text)}</span>;
 }
 
 /**
