@@ -98,7 +98,6 @@ export function renderForm(options: Options = {}, tab: SettingsTab = "generate",
     clearDestination: vi.fn(),
     onOriginReset: vi.fn(),
     selectPoint: vi.fn(),
-    onPlaceFound: vi.fn(),
     onPlace: vi.fn(),
   };
   const element = (nextTab: SettingsTab, center: Coordinates) => {
@@ -110,7 +109,6 @@ export function renderForm(options: Options = {}, tab: SettingsTab = "generate",
       onOriginReset,
       originFound,
       onPlace,
-      onPlaceFound,
       weightsPanel,
       exclusionsPanel,
       saveConditionsButton,
@@ -144,7 +142,6 @@ export function renderForm(options: Options = {}, tab: SettingsTab = "generate",
               here={here}
               lookup={lookup}
               onPlace={onPlace}
-              onPlaceFound={onPlaceFound}
               savedPlaces={savedPlaces ?? storedPlaces}
               placing={placing}
               mobile={isMobile ? { createRoute: () => null, onOpenDetails: () => {} } : undefined}

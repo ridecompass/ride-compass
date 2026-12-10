@@ -148,8 +148,7 @@ describe("ルートを作る", () => {
     };
     const recall = async (name: string) => {
       await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.saved") }));
-      await user.click(screen.getByRole("tab", { name: translate("route.routeForm.savedConditions") }));
-      await user.click(screen.getByRole("button", { name: translate("route.savedList.recall", { name }) }));
+      await user.click(screen.getByRole("button", { name: translate("route.savedConditions.recall", { name }) }));
       await user.click(
         within(
           screen.getByRole("dialog", { name: translate("route.savedConditions.recallTitle", { name }) }),
