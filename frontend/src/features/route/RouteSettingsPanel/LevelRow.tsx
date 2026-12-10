@@ -43,8 +43,18 @@ export default function LevelRow<K extends string>({
     <div className={cn("flex flex-col py-1", className)}>
       <div className="flex min-h-6 min-w-0 items-center gap-1">{name}</div>
       <div className="flex items-center gap-2">
-        {/* 塗らない段（標準・数えない）は目立たない色。色はつまみが持つ（薄い段の色の文字は明るい画面で読めない）。 */}
-        <span className={cn("text-caption", selected?.color ? "font-bold" : "text-muted")}>{selected?.label}</span>
+        {/* 塗らない段（標準・数えない）は目立たない色。色の付く段は、段の色に本文の色を混ぜて同じ色合いのまま地の上で読める濃さに
+            する（明るい画面では暗く、暗い画面では明るくなる）。割合は、いちばん薄い段の色でも明るい地・暗い地で 4.5:1 以上になる量。 */}
+        <span
+          className={cn("text-caption", selected?.color ? "font-bold" : "text-muted")}
+          style={
+            selected?.color
+              ? { color: `color-mix(in srgb, ${selected.color} 45%, var(--color-foreground))` }
+              : undefined
+          }
+        >
+          {selected?.label}
+        </span>
         <ToggleGroup
           variant="scale"
           className="ml-auto"

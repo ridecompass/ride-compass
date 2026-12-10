@@ -19,7 +19,6 @@ import {
   type AvoidanceRow,
   type RoadTabMap,
 } from "@/lib/roadAvoidance";
-import { translate } from "@/i18n/config";
 import { cn } from "@/lib/cn";
 import LevelRow, { type ScaleLevel } from "./LevelRow";
 import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
@@ -104,14 +103,13 @@ export default function HardFilterPanel({
             </>
           }
         >
-          <p className="text-body">
-            {fixed.map((row, index) => (
-              <span key={row.key}>
-                {index > 0 && t("route.hardFilter.alwaysExcludedSeparator")}
-                <RowName label={row.label} description={row.description} customized={false} />
-              </span>
+          <ul>
+            {fixed.map((row) => (
+              <li key={row.key} className="flex min-h-6 items-center">
+                <RowName label={row.label} description={row.description} />
+              </li>
             ))}
-          </p>
+          </ul>
         </Disclosure>
       )}
       {sections.map(({ key, label, rows }) => {
@@ -132,9 +130,6 @@ export default function HardFilterPanel({
                 {changed > 0 && (
                   <Badge variant="outline">{t("route.hardFilter.changed", { count: String(changed) })}</Badge>
                 )}
-                <span className="ml-auto truncate font-normal text-muted">
-                  {avoidedSummary(levels, rows.map(levelOf))}
-                </span>
               </>
             }
           >
@@ -145,7 +140,6 @@ export default function HardFilterPanel({
                 description={row.description}
                 levels={levels}
                 level={levelOf(row)}
-                customized={customized(row)}
                 onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
               />
             ))}
@@ -167,13 +161,13 @@ export default function HardFilterPanel({
   );
 }
 
-/** 行の名前。言葉の切れ目で折り返し、押すと説明の小窓を開く。段を既定から変えた行は太くする。 */
-function RowName({ label, description, customized }: { label: string; description: string; customized: boolean }) {
+/** 行の名前。言葉の切れ目で折り返し、押すと説明の小窓を開く。 */
+function RowName({ label, description }: { label: string; description: string }) {
   const t = useTranslations();
   return (
     <InfoPopover
       label={<GuideText text={label} />}
-      labelClassName={cn("text-body", customized && "font-bold")}
+      labelClassName="text-body"
       triggerAriaLabel={t("common.infoOf", { name: label })}
     >
       <GuideText text={description} />
@@ -181,29 +175,17 @@ function RowName({ label, description, customized }: { label: string; descriptio
   );
 }
 
-// 畳んだ見出しに、地図に塗る段を選んだ行の数を段ごとに出す（開かずに何を好み・避けているかが分かる）。
-function avoidedSummary(levels: RoadAvoidanceView["levels"], rowLevels: readonly AvoidanceLevel[]): string {
-  return levels
-    .filter(isPainted)
-    .map(({ key: level, name }) => ({ label: name, count: rowLevels.filter((rowLevel) => rowLevel === level).length }))
-    .filter(({ count }) => count > 0)
-    .map(({ label, count }) => translate("route.hardFilter.summaryItem", { label, count: String(count) }))
-    .join(translate("common.listSeparator"));
-}
-
 function AvoidanceLevelRow({
   label,
   description,
   levels,
   level,
-  customized,
   onLevelChange,
 }: {
   label: string;
   description: string;
   levels: RoadAvoidanceView["levels"];
   level: AvoidanceLevel;
-  customized: boolean;
   onLevelChange: (level: AvoidanceLevel) => void;
 }) {
   // 左端の段が色を持てば、指定なしの段（長い目盛り。色の無い段）より左に好む側の段がある。
@@ -211,7 +193,7 @@ function AvoidanceLevelRow({
   const prefers = levels[0]?.color != null;
   return (
     <LevelRow
-      name={<RowName label={label} description={description} customized={customized} />}
+      name={<RowName label={label} description={description} />}
       aria-label={t("route.hardFilter.scale", { label })}
       usage={t("route.hardFilter.scaleUsage", {
         wording: routeGenerateConfig.avoidance_multiplier_wording,
