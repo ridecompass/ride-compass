@@ -49,7 +49,6 @@ function outcomeParts({ route, profileLayers, mapTheme, onRide, panels, isMobile
         splice={splice}
         profileLayers={profileLayers}
         onRide={onRide}
-        closed={isMobile && panels.sheetLevel === "closed"}
         mapTheme={mapTheme}
         onOpenDetail={
           isMobile

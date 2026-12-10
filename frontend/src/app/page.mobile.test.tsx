@@ -5,8 +5,8 @@
  * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補の板へ移り、作り直しをやめると条件の板に残ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は「ルート生成」の右の距離のボタンから選ぶこと・目的地が決まるまで「ルート生成」を押せないこと・
- * 中の段の間は地図の左下の全体図を出さないこと。板を閉じると候補の板は「走行開始」だけになり、閉じている間に候補が出たら
- * 小の段で開き、最後の段を開き直しても覚えていること（閉じた条件の板の見え方は CSS で決まるので、画面の撮影で見る）。
+ * 中の段の間は地図の左下の全体図を出さないこと。閉じている間に候補が出たら小の段で開き、最後の段を開き直しても覚えていること
+ * （閉じた板の見え方は CSS で決まるので、画面の撮影で見る）。
  *
  * ここで見ないもの: つまみと見出しの行の払いで段が変わること → `components/BottomSheet/BottomSheet.test.tsx`。ルートを収めるときに板を避けることは実寸が要るので`e2e/mobile-route-result.spec.ts`が見る。走行中のスマホの板は
  * `app/page.rideControl.test.tsx`が見る。
@@ -244,7 +244,7 @@ describe("スマホの板", () => {
     expect(await screen.findByRole("region", { name: translate("map.overview.name") })).toBeInTheDocument();
   });
 
-  it("板を閉じている間に候補が出たら小の段で開き、閉じると候補の板は選んだ候補の「走行開始」だけになる。最後の段は開き直しても覚えている", async () => {
+  it("板を閉じている間に候補が出たら小の段で開く。最後の段は開き直しても覚えている", async () => {
     useMobileLayout();
     const { user, unmount } = renderHome();
     pullGripDown();
@@ -258,8 +258,6 @@ describe("スマホの板", () => {
 
     pullGripDown();
     expect(boardLevel(outcomeBoard())).toBe("closed");
-    expect(within(outcomeBoard()).queryByRole("list", { name: translate("route.outcome.list") })).toBeNull();
-    expect(within(outcomeBoard()).getByRole("button", { name: translate("route.candidate.ride") })).toBeInTheDocument();
 
     unmount();
     renderHome();

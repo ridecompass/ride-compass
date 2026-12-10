@@ -3,11 +3,13 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 
+import { SHEET_SMALL_HIDDEN } from "@/components/BottomSheet/BottomSheet";
 import { List } from "@/components/ui/List/List";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { LocateIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ReorderHandleIcon } from "@/components/ui/icons/lucideIcons";
 import { Popover } from "@/components/ui/Popover/Popover";
+import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants } from "@/components/ui/Text/Text";
 import PointMark from "@/components/PinMark/PointMark";
 import PointSearch, { searchFillsScreen } from "@/features/route/PlaceSearch/PointSearch";
@@ -206,7 +208,7 @@ export default function PointList({
     <PointRow
       key="new"
       {...rowOf(newWaypoint)}
-      className="group-data-[level=small]/sheet:hidden"
+      className={SHEET_SMALL_HIDDEN}
       title={t("route.points.newWaypoint")}
       name={null}
       placeholder={t("route.pointList.newWaypointPlaceholder", { howToPlace: howToPlace.short })}
@@ -248,12 +250,15 @@ export default function PointList({
     >
       {/* スマホは見出しを持たず、「経由地を追加」を一覧の下の行にする。 */}
       {!isMobile && (
-        <div className="mb-0.5 flex items-center justify-between gap-2">
-          <span className={textVariants({ variant: "note" })}>{t("route.pointList.heading")}</span>
-          <Button variant="text" size="sm" {...addWaypoint}>
-            {t("route.pointList.addWaypoint")}
-          </Button>
-        </div>
+        <SplitRow
+          className="mb-0.5"
+          start={<span className={textVariants({ variant: "note" })}>{t("route.pointList.heading")}</span>}
+          end={
+            <Button variant="text" size="sm" {...addWaypoint}>
+              {t("route.pointList.addWaypoint")}
+            </Button>
+          }
+        />
       )}
       {/* 行の塗りの内の余白と枠の分だけ一覧を板の端の左へ出し、印を板の端に、名前を名前の列にそろえる（塗りが左へはみ出す）。
           右へは出さない: 右へ出た分は親の中身の幅に数えられ、親が横にはみ出す。 */}
@@ -284,7 +289,7 @@ export default function PointList({
               data-asked={asked}
               className={cn(
                 // 経由地はスマホの小の段では出さない（出発地と終点だけを見せ、足すのも中の段）。
-                target.role === "waypoint" && "group-data-[level=small]/sheet:hidden",
+                target.role === "waypoint" && SHEET_SMALL_HIDDEN,
                 asked && "border-warning! inset-ring inset-ring-warning",
                 drag.dragging === index
                   ? `z-10 bg-surface shadow-float`
@@ -353,12 +358,15 @@ export default function PointList({
         )}
       </List>
       {mobile && (
-        <div className="flex items-center justify-between gap-2 group-data-[level=small]/sheet:hidden">
-          <Button variant="text" size="sm" className={EDGE_START} {...addWaypoint}>
-            {t("route.pointList.addWaypoint")}
-          </Button>
-          {mobile.footer}
-        </div>
+        <SplitRow
+          className={SHEET_SMALL_HIDDEN}
+          start={
+            <Button variant="text" size="sm" className={EDGE_START} {...addWaypoint}>
+              {t("route.pointList.addWaypoint")}
+            </Button>
+          }
+          end={mobile.footer}
+        />
       )}
       {popover && <PointPopoverAnchor listRef={listRef} />}
       {searching && (
