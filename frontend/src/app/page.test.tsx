@@ -54,7 +54,13 @@ beforeEach(() => {
 describe("ルートを作る", () => {
   it("条件を変えたことは、候補がある間だけ「ルート生成」の名前に足され、全消去で消える", async () => {
     const { user } = renderHome();
-    const dirtyGenerate = () => screen.queryByRole("button", { name: "ルート生成（生成条件が変更されています）" });
+    const dirtyGenerate = () =>
+      screen.queryByRole("button", {
+        name: translate("route.createRoute.nameDirty", {
+          dirty: translate("route.generation.conditionsDirty"),
+          name: translate("route.generate.name"),
+        }),
+      });
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
@@ -89,19 +95,33 @@ describe("ルートを作る", () => {
         : Response.json({ detail: "条件が違う" }, { status: 400 });
     });
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: /^想定速度: / }));
-    const speed = await screen.findByRole("spinbutton", { name: "想定速度（km/h）" });
+    await user.click(
+      screen.getByRole("button", {
+        name: new RegExp(
+          `^${translate("conditions.bar.withValue", { name: translate("conditions.speed.name"), value: "" })}`,
+        ),
+      }),
+    );
+    const speed = await screen.findByRole("spinbutton", { name: translate("conditions.speed.input") });
     await user.clear(speed);
     await user.type(speed, "25");
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: /^出発時刻.*（タップで変更）$/ }));
+    await user.click(
+      screen.getByRole("button", {
+        name: new RegExp(
+          `^${translate("conditions.departure.name")}.*${translate("conditions.bar.trigger", { name: "" })}$`,
+        ),
+      }),
+    );
     // 出発日時の入力は日本時間で読む。
-    fireEvent.change(await screen.findByLabelText("出発日時を直接指定"), { target: { value: "2026-10-05T09:00" } });
+    fireEvent.change(await screen.findByLabelText(translate("conditions.departure.input")), {
+      target: { value: "2026-10-05T09:00" },
+    });
 
     serveRoadsAt([{ at: HERE, properties: { feature_key: "1-0" } }]);
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     rightClickMap(HERE);
-    expect(await screen.findByText("+12秒")).toBeInTheDocument();
+    expect(await screen.findByText(translate("map.roadInspector.addedSeconds", { seconds: "12" }))).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: translate("route.panels.open") }));
     jobs.respond([FIRST], LOOP_CONDITIONS);
     expect(await generate(user)).toMatchObject({ assumed_speed_kmh: 25, start_time: departure.toISOString() });
@@ -201,7 +221,7 @@ describe("ルートを作る", () => {
     const pressed = () => profiles().getByRole("radio", { checked: true }).textContent;
 
     expect(await screen.findAllByRole("radio", { name: "夜" })).not.toHaveLength(0);
-    expect(pressed()).toBe("標準");
+    expect(pressed()).toBe(translate("route.settings.standard"));
     await user.click(profiles().getByRole("radio", { name: "夜" }));
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -217,7 +237,7 @@ describe("ルートを作る", () => {
     );
     expect(profiles().queryByRole("radio", { checked: true })).toBeNull();
 
-    await user.click(profiles().getByRole("radio", { name: "標準" }));
+    await user.click(profiles().getByRole("radio", { name: translate("route.settings.standard") }));
     jobs.respond([FIRST], LOOP_CONDITIONS);
     const reset = await generate(user);
     expect(reset.cost_preference).toEqual({ strength: 1, multipliers: {}, disabled_axes: [] });
@@ -249,17 +269,29 @@ describe("ルートを作る", () => {
     await waitFor(() =>
       expect(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") })).toHaveAttribute(
         "data-usage",
-        expect.stringContaining("要因[甲・乙]ごとに"),
+        expect.stringContaining("[甲・乙]"),
       ),
     );
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
-    await user.click(screen.getByRole("button", { name: translate("common.info.show", { name: "総合の説明" }) }));
-    expect(await screen.findByText(/負荷\[甲・乙\]は、/)).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", {
+        name: translate("common.info.show", {
+          name: translate("common.infoOf", { name: translate("route.settings.total") }),
+        }),
+      }),
+    );
+    expect(await screen.findByText(/\[甲・乙\]/)).toBeInTheDocument();
     await user.keyboard("{Escape}");
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
-    expect(await screen.findByRole("button", { name: "負荷の色分け: 全部（タップで変更）" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", {
+        name: translate("conditions.bar.trigger", {
+          name: translate("conditions.bar.withValue", { name: translate("common.burdenPaint"), value: "全部" }),
+        }),
+      }),
+    ).toBeInTheDocument();
   });
 
   it("「負荷」タブで無効にした軸は、「負荷の色分け」の一覧に出ない", async () => {
@@ -271,8 +303,8 @@ describe("ルートを作る", () => {
       ).getByRole("radio", { name: DISABLED_LABEL }),
     );
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
-    await user.click(screen.getByRole("button", { name: /^負荷の色分け/ }));
-    const options = await screen.findByRole("radiogroup", { name: "負荷の色分け" });
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
+    const options = await screen.findByRole("radiogroup", { name: translate("common.burdenPaint") });
     const names = within(options)
       .getAllByRole("radio")
       .map((row) => row.textContent ?? "")

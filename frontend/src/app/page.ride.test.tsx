@@ -56,18 +56,26 @@ describe("走行モード", () => {
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    const rideProfile = () => screen.queryByRole("region", { name: "標高グラフ" });
+    const rideProfile = () => screen.queryByRole("region", { name: translate("ride.bottom.profile") });
     const shownWhileIdle = () => [
-      screen.queryByText(/^気温:/),
-      screen.queryByRole("button", { name: "ルート設定" }),
+      screen.queryByText(
+        new RegExp(
+          `^${translate("conditions.weather.stat", { term: translate("conditions.weather.temperature") }).trimEnd()}`,
+        ),
+      ),
+      screen.queryByRole("button", { name: translate("route.settingsTabs.label") }),
       screen.queryByRole("button", { name: translate("map.locate.label") }),
     ];
-    await screen.findByText(/^気温:/);
+    await screen.findByText(
+      new RegExp(
+        `^${translate("conditions.weather.stat", { term: translate("conditions.weather.temperature") }).trimEnd()}`,
+      ),
+    );
     expect(shownWhileIdle().every((element) => element !== null)).toBe(true);
     expect(rideProfile()).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
-    expect(screen.getByRole("group", { name: "走行データ" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    expect(screen.getByRole("group", { name: translate("ride.bar.label") })).toBeInTheDocument();
     expect(shownWhileIdle()).toEqual([null, null, null]);
     const chart = within(rideProfile()!).getByRole("slider", {
       name: new RegExp(`^${translate("route.difficulty.chart")}`),
@@ -87,9 +95,9 @@ describe("走行モード", () => {
     ).toBeChecked();
     await user.keyboard("{Escape}");
 
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
-    await user.click(screen.getByRole("button", { name: "案内を終了" }));
-    expect(screen.queryByRole("group", { name: "走行データ" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
+    expect(screen.queryByRole("group", { name: translate("ride.bar.label") })).toBeNull();
     expect(shownWhileIdle().every((element) => element !== null)).toBe(true);
     expect(rideProfile()).toBeNull();
   });
@@ -100,21 +108,21 @@ describe("走行モード", () => {
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
 
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
     geolocation.deliver(RIDDEN_MIDDLE);
 
     expect(screen.getByRole("button", { name: translate("map.overlay.listName") })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^負荷の色分け/ }));
-    expect(await screen.findByRole("radiogroup", { name: "負荷の色分け" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
+    expect(await screen.findByRole("radiogroup", { name: translate("common.burdenPaint") })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: translate("map.navigation.headingUpFromNorthUp") }));
     expect(screen.getByRole("button", { name: translate("map.navigation.northUpFromHeadingUp") })).toBeInTheDocument();
     expect([
-      screen.queryByRole("group", { name: "走行条件" }),
+      screen.queryByRole("group", { name: translate("conditions.bar.label") }),
       screen.queryByRole("button", { name: translate("map.locate.label") }),
     ]).toEqual([null, null]);
     geolocation.deliver(RIDDEN_MIDDLE);
-    expect(screen.queryByRole("button", { name: "現在地へ戻る" })).toBeNull();
+    expect(screen.queryByRole("button", { name: translate("ride.followAgain") })).toBeNull();
   });
 
   it("地図を指で動かして追うのを休んでいる間は、方位磁針を押すと進む向きが上でも北が上でも、その場で北が上に戻り、追い直すと北が上のまま追う", async () => {
@@ -122,7 +130,7 @@ describe("走行モード", () => {
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
     geolocation.deliver(RIDDEN_MIDDLE);
     await user.click(screen.getByRole("button", { name: translate("map.navigation.headingUpFromNorthUp") }));
 
@@ -135,7 +143,7 @@ describe("走行モード", () => {
     await user.click(screen.getByRole("button", { name: translate("map.navigation.northUpReset") }));
     expect(mapOnScreen().bearing()).toBe(0);
 
-    await user.click(screen.getByRole("button", { name: "現在地へ戻る" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.followAgain") }));
     expect(screen.getByRole("button", { name: translate("map.navigation.headingUpFromNorthUp") })).toBeInTheDocument();
   });
 
@@ -147,7 +155,7 @@ describe("走行モード", () => {
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
 
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(screen.getByRole("checkbox", { name: "風" }));
@@ -165,16 +173,16 @@ describe("走行モード", () => {
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
 
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
     const fixedAt = Date.parse("2026-10-13T05:00:00Z");
     geolocation.deliver({ ...RIDDEN_MIDDLE, timestamp: fixedAt });
 
     // 残りの0.5kmは、計画では2分。計画の時刻（出発）ではなく、位置を受けた時刻から数える。
     const arrival = new Date(fixedAt + 2 * MINUTE_MS);
-    const rideBar = screen.getByRole("group", { name: "走行データ" });
-    expect(rideBar).toHaveTextContent("残り: 0.5km");
-    expect(rideBar).toHaveTextContent(`到着予定: ${formatJstHourMinute(arrival)}`);
-    const profile = screen.getByRole("region", { name: "標高グラフ" });
+    const rideBar = screen.getByRole("group", { name: translate("ride.bar.label") });
+    expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}0.5km`);
+    expect(rideBar).toHaveTextContent(`${translate("ride.bar.arrival")}${formatJstHourMinute(arrival)}`);
+    const profile = screen.getByRole("region", { name: translate("ride.bottom.profile") });
     expect(profile.querySelector('[data-progress="position"]')).not.toBeNull();
     const drawn = mapOnScreen().sourceFeatures("route-segments");
     expect(drawn.map((feature) => feature.properties?.travelled ?? false)).toEqual([true, false]);
@@ -198,7 +206,7 @@ describe("走行モード", () => {
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
     // 東へ1kmのルートの上で0.51km・0.52km・0.56km。誤差を小さくし、どの位置も走行の値へ流れる動きにする。
     const shadedEnd = () => {
       const [travelled] = mapOnScreen()
@@ -221,21 +229,21 @@ describe("走行モード", () => {
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
-    const rideBar = screen.getByRole("group", { name: "走行データ" });
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    const rideBar = screen.getByRole("group", { name: translate("ride.bar.label") });
 
     geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
-    expect(rideBar).toHaveTextContent("残り: 0.5km");
+    expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}0.5km`);
     // 0.8km の所の北へ約220m（位置の誤差 20m を超えて）離れた。
     geolocation.deliver({ latitude: 35.702, longitude: 139.708, accuracy: 20 });
-    expect(screen.getByRole("status", { name: "ルートを外れています" })).toBeInTheDocument();
-    expect(screen.getByText(/ルートへ戻ると続きから案内します/)).toBeInTheDocument();
-    expect(rideBar).toHaveTextContent("残り: 0.5km");
+    expect(screen.getByRole("status", { name: translate("ride.offRoute") })).toBeInTheDocument();
+    expect(screen.getByText(translate("ride.bottom.offRouteNotice"))).toBeInTheDocument();
+    expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}0.5km`);
     // 回り道して、0.8km の所でルートへ戻った。
     geolocation.deliver({ latitude: 35.7, longitude: 139.708, accuracy: 20 });
-    expect(screen.queryByRole("status", { name: "ルートを外れています" })).toBeNull();
-    expect(screen.queryByText(/ルートへ戻ると続きから案内します/)).toBeNull();
-    expect(rideBar).toHaveTextContent("残り: 0.2km");
+    expect(screen.queryByRole("status", { name: translate("ride.offRoute") })).toBeNull();
+    expect(screen.queryByText(translate("ride.bottom.offRouteNotice"))).toBeNull();
+    expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}0.2km`);
   });
 
   it("走行中に画面を読み込み直しても、同じ候補を出して走行モードを続け、到着予想はその候補の計画から出す", async () => {
@@ -244,16 +252,16 @@ describe("走行モード", () => {
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(first.user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await first.user.click(screen.getByRole("button", { name: "走行モード" }));
+    await first.user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
     first.unmount();
 
     renderHome();
-    const rideBar = await screen.findByRole("group", { name: "走行データ" });
-    expect(screen.getByRole("region", { name: "標高グラフ" })).toBeInTheDocument();
+    const rideBar = await screen.findByRole("group", { name: translate("ride.bar.label") });
+    expect(screen.getByRole("region", { name: translate("ride.bottom.profile") })).toBeInTheDocument();
     const fixedAt = Date.parse("2026-10-13T05:00:00Z");
     geolocation.deliver({ ...RIDDEN_MIDDLE, timestamp: fixedAt });
     const arrival = new Date(fixedAt + 2 * MINUTE_MS);
-    expect(rideBar).toHaveTextContent(`到着予定: ${formatJstHourMinute(arrival)}`);
+    expect(rideBar).toHaveTextContent(`${translate("ride.bar.arrival")}${formatJstHourMinute(arrival)}`);
   });
 
   it("iPhone で読み込み直して向きを読む許しを聞けなかったら、ボタンの横に許しが要ることを出し、「向きを表示」で許すと現在地の印に向きを出して札を消す", async () => {
@@ -262,7 +270,7 @@ describe("走行モード", () => {
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(first.user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await first.user.click(screen.getByRole("button", { name: "走行モード" }));
+    await first.user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
     first.unmount();
 
     // iPhone の Safari は、まだ聞いていない許しを操作の外で求められると断り、利用者が許したあとは許しを返す。
@@ -287,7 +295,7 @@ describe("走行モード", () => {
       expect(facingCone()).toHaveAttribute("visibility", "hidden");
 
       answer = "granted";
-      await user.click(screen.getByRole("button", { name: "向きを表示" }));
+      await user.click(screen.getByRole("button", { name: translate("ride.mode.requestHeading") }));
       await waitFor(() => expect(screen.queryByText(HEADING_NOTICE)).toBeNull());
       turnPhone();
       expect(facingCone()).toHaveAttribute("visibility", "visible");

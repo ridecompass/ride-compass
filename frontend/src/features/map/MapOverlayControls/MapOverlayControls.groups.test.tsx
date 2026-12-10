@@ -16,7 +16,7 @@ import { translate } from "@/i18n/config";
 
 const ROAD_LABEL = MAP_OVERLAY_GROUP_LABELS[ROAD];
 const INITIAL = MAP_OVERLAY_GROUP_INITIAL_ITEMS[ROAD];
-const chooser = () => screen.getByRole("button", { name: /^＋ 項目/ });
+const chooser = () => screen.getByRole("button", { name: new RegExp(`^${translate("map.overlay.chooseItems")}`) });
 
 afterEach(() => {
   window.localStorage.clear();

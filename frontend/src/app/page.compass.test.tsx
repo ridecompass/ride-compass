@@ -30,7 +30,7 @@ describe("右上の方位磁針と拡大・縮小", () => {
       axes: [{ ...ascent, map_lens: { ...ascent.map_lens, formula: BEARING_FORMULA } }, ...TWO_COST_AXES.axes.slice(1)],
     });
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: /^負荷の色分け/ }));
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
     await user.click(await screen.findByRole("radio", { name: /登坂/ }));
 
     expect(
@@ -66,9 +66,9 @@ describe("右上の方位磁針と拡大・縮小", () => {
     await user.keyboard("{Escape}");
 
     const zoom = mapOnScreen().zoom();
-    await user.click(screen.getByRole("button", { name: "拡大" }));
+    await user.click(screen.getByRole("button", { name: translate("map.navigation.zoomIn") }));
     expect(mapOnScreen().zoom()).toBe(zoom + 1);
-    await user.click(screen.getByRole("button", { name: "縮小" }));
+    await user.click(screen.getByRole("button", { name: translate("map.navigation.zoomOut") }));
     expect(mapOnScreen().zoom()).toBe(zoom);
   });
 

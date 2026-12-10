@@ -25,6 +25,7 @@ import {
   renderHome,
   serveHome,
 } from "@/testing/homePage";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -58,16 +59,16 @@ describe("走りの記録", () => {
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(first.user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    const rideButton = () => screen.getByRole("button", { name: "走行モード" });
+    const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
 
     await first.user.click(rideButton());
     geolocation.deliver({ ...RIDDEN_MIDDLE, altitude: 12.4, speed: 4, heading: 90, timestamp: Date.now() + 1_000 });
     const { user } = first;
     await user.click(rideButton());
-    await user.click(screen.getByRole("button", { name: "一時停止" }));
-    await user.click(screen.getByRole("button", { name: "再開" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.rest") }));
+    await user.click(screen.getByRole("button", { name: translate("ride.resume") }));
     await user.click(rideButton());
-    await user.click(screen.getByRole("button", { name: "案内を終了" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
 
     await waitFor(() => expect(sent).toHaveLength(1));
     const ride = (await gunzippedJson(sent[0])) as RideUploadBody;
@@ -82,13 +83,13 @@ describe("走りの記録", () => {
     expect((ride.forecasts as { kind: string }[]).map(({ kind }) => kind)).toContain("gridPointToday");
     expect(ride.app_version).toBe("abc1234");
     expect(pendingRideUploads().length).toBe(1);
-    expect(await screen.findByRole("heading", { name: "走行ログを保存できませんでした" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: translate("ride.keepCard.title.failed") })).toBeInTheDocument();
 
     await user.click(rideButton());
     await user.click(rideButton());
-    await user.click(screen.getByRole("button", { name: "案内を終了" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
     await waitFor(() => expect(pendingRideUploads().length).toBe(0));
     expect(await gunzippedJson(sent[1])).toEqual(ride);
-    expect(await screen.findByRole("heading", { name: "走行ログを保存しました" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: translate("ride.keepCard.title.kept") })).toBeInTheDocument();
   });
 });

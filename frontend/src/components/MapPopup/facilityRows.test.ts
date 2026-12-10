@@ -9,6 +9,7 @@
  * ここで見ないもの: 行の描き方（リンク・見本・km・道から）→ `app/page.routePoints.test.tsx`。名前から開く外の地図の
  * リンクの形 → backend の`test_place_search_route.py`（地図の点の名前から開くリンク）。
  */
+import { translate } from "@/i18n/config";
 import { describe, expect, it } from "vitest";
 
 import type { PointAxis } from "@/lib/mapDisplay/pointLayers";
@@ -44,7 +45,7 @@ const LAYER = { attr_id: "point", display_axes: [KIND], point_facts: [], point_n
 describe("facilityOf", () => {
   it("値が属する区分の名前を出し、区分に無い値は「不明」にする", () => {
     expect(facilityOf(LAYER, { kind: "a2" }, member()).kindLabel).toBe("区分A");
-    expect(facilityOf(LAYER, { kind: "unregistered" }, member()).kindLabel).toBe("不明");
+    expect(facilityOf(LAYER, { kind: "unregistered" }, member()).kindLabel).toBe(translate("common.unknown"));
   });
 
   it("区分の軸が複数なら並べ、宣言の事実は値のあるものだけを添える", () => {
@@ -53,13 +54,15 @@ describe("facilityOf", () => {
       { kind: "a1", flag: false, year: 2023 },
       member(),
     );
-    expect(facility.kindLabel).toBe("区分A・当てはまらない");
+    expect(facility.kindLabel).toBe(["区分A", "当てはまらない"].join(translate("common.listSeparator")));
     expect(facility.facts).toEqual(["年 2023"]);
   });
 
   it("数か所をまとめた行は、代表点の事実の代わりに数を出す", () => {
     const layer = { ...LAYER, point_facts: [YEAR] };
-    expect(facilityOf(layer, { kind: "a1", year: 2023 }, member(null, AT, 3)).facts).toEqual(["3か所"]);
+    expect(facilityOf(layer, { kind: "a1", year: 2023 }, member(null, AT, 3)).facts).toEqual([
+      translate("common.mapPopup.facilityCount", { count: "3" }),
+    ]);
   });
 });
 
