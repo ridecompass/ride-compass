@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 const LIST = translate("route.outcome.list");
-const burden = (amount: string) => translate("route.outcome.burden", { amount });
+const burden = (amount: string) => translate.markup("route.outcome.burden", { amount: () => amount });
 const LEAST = translate("route.outcome.leastBurden");
 const nameOf = (number: number) => translate("route.tabLabel.generated", { number: String(number) });
 
@@ -132,6 +132,28 @@ describe("候補の一覧", () => {
       const meaning = translate(`route.outcome.group.${group}`);
       expect(within(card).getByRole("img", { name: meaning })).toHaveAttribute("title", meaning);
     }
+  });
+
+  it.each([
+    ["1本だけなら比べる相手が無く、どれも強めない", [FAST], [[]]],
+    ["所要時間・距離・負荷の列ごとに、いちばん小さい値を強める", [FAST, SLOW], [["30分", "10.0km"], ["+0分"]]],
+    [
+      "出した文字で同じに見える値は全部を強め、所要時間の無い候補は所要時間で比べない",
+      [
+        route("a", { distance_km: 10.04, estimated_duration_seconds: null }),
+        route("b", { distance_km: 10.01, estimated_duration_seconds: 2520 }),
+      ],
+      [
+        ["10.0km", "+0分"],
+        ["42分", "10.0km", "+0分"],
+      ],
+    ],
+  ])("%s", (_, generated, expected) => {
+    renderOutcome({ results: resultsOf({ generated }) });
+    const cards = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));
+    expect(
+      cards.map((card) => Array.from(card.querySelectorAll('[data-state="best"]'), (value) => value.textContent)),
+    ).toEqual(expected);
   });
 
   it.each([
