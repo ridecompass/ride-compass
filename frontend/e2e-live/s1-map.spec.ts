@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { translate } from "@/i18n/config";
 import { branch, expectNoOwnFailures, externalErrors, fetchCatalog, openLive, reportExternal } from "./live";
 import { chooseLens, currentLensLabel, lensSourceId, renderedRoads, settleMap } from "./mapReads";
-import { allLayersOn, longPressRoad } from "../e2e/fixtures";
+import { allLayersOn, longPressRoad, openMobileSettingsTab } from "../e2e/fixtures";
 import materialCatalog from "@/types/generated/material-catalog.json";
 
 /** 道の詳細が必ず持つ行（路面の種類）の項目名。名前は材料カタログが持つ。 */
@@ -59,13 +59,14 @@ test("S1 地図の描画（生成前）", async ({ page }) => {
     );
   }
 
-  // G: 道を1本長押しする → 道の詳細が開き、例外・エラー表示が無い。
+  // G: 道を1本長押しする → 道の詳細が開き、例外・エラー表示が無い。地図を押した物を開く意味にするため、負荷のタブへ移してから押す。
   const popup = page.locator(".maplibregl-popup");
   await branch(
     page,
     "道を押す",
     async () => {
       const errorsBefore = watch.pageErrors.length;
+      await openMobileSettingsTab(page, translate("route.settingsTabs.weights"));
       await longPressRoad(page);
       await expect(popup).toBeVisible({ timeout: 10_000 });
       // 開いたのが道の詳細であること（道の詳細は路面の種類の行を必ず持つ。属性は畳んで開くので、開いてから見る）。
@@ -82,6 +83,12 @@ test("S1 地図の描画（生成前）", async ({ page }) => {
         await page.locator(".maplibregl-popup-close-button").click();
       }
       await expect(popup).toBeHidden();
+      // 本体が途中で止まっても戻せるよう、移した所だけを戻す。
+      const sheet = page.getByRole("region", { name: translate("route.settingsTabs.label") });
+      const back = sheet.getByRole("button", { name: translate("route.settingsTabs.backToGenerate"), exact: true });
+      if (await back.isVisible()) await back.click();
+      const grip = sheet.getByRole("button", { name: translate("common.bottomSheet.handle") });
+      if ((await grip.getAttribute("aria-expanded")) === "true") await grip.click();
     },
   );
 
