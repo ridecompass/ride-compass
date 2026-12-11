@@ -64,17 +64,32 @@ export function createBaseMap({
   }
   map.on("styledata", collapseAttribution);
   map.on("sourcedata", collapseAttribution);
-  map.once("style.load", () => styledMaps.add(map));
+  map.once("style.load", () => (tagOf(map).__rcBaseMapStage ??= "styled"));
+  map.once("load", () => (tagOf(map).__rcBaseMapStage = "loaded"));
   return map;
 }
 
-/** スタイルを一度でも取れた地図。取り直し（`setStyle`）の間も外さない。 */
-const styledMaps = new WeakSet<MapLibreMap>();
+/** 地図の読み込みの段。`styled`はスタイルを一度でも取れた（`style.load`）、`loaded`は一度でも描けた（`load`。タイルが描ける前に
+ * `style.load`が来るので、`styled`の後）。取り直し（`setStyle`）の間も戻さない。地図そのものに置くのは、MapLibre の代役
+ * （`frontend/src/testing/mapTrace/recordingMap.ts`）が描けた地図として同じ印を持てるようにするため。 */
+interface BaseMapTag {
+  __rcBaseMapStage?: "styled" | "loaded";
+}
+
+function tagOf(map: MapLibreMap): BaseMapTag {
+  return map as unknown as BaseMapTag;
+}
 
 /** `createBaseMap`で作った地図が、スタイルを一度でも取れたか（`style.load`）。取れる前の`error`はスタイルが取れない失敗で、
  * 取れた後の`error`はタイル1枚等の一過性の失敗（地図は描け、`load`も来る）。 */
 export function hasBaseMapStyle(map: MapLibreMap): boolean {
-  return styledMaps.has(map);
+  return tagOf(map).__rcBaseMapStage !== undefined;
+}
+
+/** `createBaseMap`で作った地図が、一度でも描けたか（`load`）。`map.isStyleLoaded()`はタイルの読み込み中も偽を返すので、
+ * 一度しか来ない`load`を待つ判断に使うと、描けた後に頼まれた分がいつまでも走らない。 */
+export function hasBaseMapLoaded(map: MapLibreMap): boolean {
+  return tagOf(map).__rcBaseMapStage === "loaded";
 }
 
 /** 基礎地図が初めて描けたら（`load`）、または描ける前にスタイルが取れずに止まったら、`onSettled`を1度呼ぶ（`failed`は後者か）。

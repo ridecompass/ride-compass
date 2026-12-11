@@ -6,11 +6,17 @@ import { ROUTE_HIT_TARGET_SEGMENT } from "@/features/map/scene/groups/routes";
 
 // 実backendへ向けて開いた地図の読み終わりを待ち、描かれたもの（路面・ルートの区間・レンズ）を読む。
 
+/** `settleMap`が既定で待つ上限（ms）。 */
+export const SETTLE_MAP_TIMEOUT_MS = 45_000;
+
 /**
  * 地図のカメラが止まり、全ソースのタイルが読み終わるまで待つ。MapLibreの`idle`は、動き続けるレイヤー（時刻で進む気象の表示等）が
  * あると来ないので使わない。`timeout`（ms）たっても読み終わらないソースは名前を出して落とす。
  */
-export async function settleMap(page: Page, { timeout = 45_000 }: { timeout?: number } = {}): Promise<void> {
+export async function settleMap(
+  page: Page,
+  { timeout = SETTLE_MAP_TIMEOUT_MS }: { timeout?: number } = {},
+): Promise<void> {
   const pending = await page.evaluate(async (limit) => {
     const map = window.__liveMap();
     const unloaded = () => Object.keys(map.getStyle().sources).filter((id) => !map.isSourceLoaded(id));

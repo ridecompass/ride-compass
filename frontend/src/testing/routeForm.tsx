@@ -13,17 +13,10 @@ import RouteForm from "@/features/route/RouteForm/RouteForm";
 import { translate } from "@/i18n/config";
 import type { Coordinates, PointTarget } from "@/types/route";
 import { DepartureChip, SpeedChip } from "@/features/conditions/RideConditionBar/RideConditionChips";
+import { rideConditionsOf } from "@/testing/rideConditions";
 
 /** 旅程の札が見る走行条件（札の中は見ない）。 */
-const RIDE = {
-  departureTime: new Date("2026-06-01T08:00:00+09:00"),
-  onDepartureTimeChange: vi.fn(),
-  onDepartureNow: vi.fn(),
-  speedKmh: 25,
-  onSpeedKmhChange: vi.fn(),
-  linkedDeparture: false,
-  linkedSpeed: false,
-};
+const RIDE = rideConditionsOf({ departureTime: new Date("2026-06-01T08:00:00+09:00") });
 
 type Props = ComponentProps<typeof RouteForm>;
 /** 部品へ渡す値。生成の条件の欄（`conditions`）とほかの props を並べて渡し、`renderForm` が分ける。 */

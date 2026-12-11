@@ -38,28 +38,27 @@ function renderMap(paths = PATHS, onCreate = vi.fn()) {
 }
 
 describe("StaticMap", () => {
+  const TILE_ERROR = { error: new Error("タイル1枚の失敗"), sourceId: "openmaptiles" };
+
   it.each([
-    ["描けた", "load"],
-    ["描ける前に失敗した", "error"],
-  ])("基礎地図が%sら、読み込み中の札を外す", (_, event) => {
+    ["描けたら外す", [["load", undefined, false]]],
+    ["描ける前に失敗したら外す", [["error", undefined, false]]],
+    [
+      "スタイルが取れた後のタイル1枚の失敗では外さず、描けたら外す",
+      [
+        ["style.load", undefined, true],
+        ["error", TILE_ERROR, true],
+        ["load", undefined, false],
+      ],
+    ],
+  ] as const)("基礎地図の読み込み中の札は、%s", (_, steps) => {
     renderMap();
     expect(screen.getByRole("status")).toBeInTheDocument();
 
-    act(() => mapOnScreen().emit(event));
-
-    expect(screen.queryByRole("status")).toBeNull();
-  });
-
-  it("スタイルが取れた後のタイル1枚の失敗では札を外さず、描けたら外す", () => {
-    renderMap();
-    const map = mapOnScreen();
-
-    act(() => map.emit("style.load"));
-    act(() => map.emit("error", { error: new Error("タイル1枚の失敗"), sourceId: "openmaptiles" }));
-    expect(screen.getByRole("status")).toBeInTheDocument();
-
-    act(() => map.emit("load"));
-    expect(screen.queryByRole("status")).toBeNull();
+    for (const [event, data, shown] of steps) {
+      act(() => mapOnScreen().emit(event, data));
+      expect(screen.queryByRole("status") !== null).toBe(shown);
+    }
   });
 
   it("線が全部入る範囲へ寄せ、作った地図を呼ぶ側へ渡し、線が変わったら作り直す", () => {

@@ -10,6 +10,7 @@ import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
 import { routeListEntries } from "@/features/route/routeTabLabel";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import { candidatePenaltyFields, makeRouteCandidate } from "@/testing/routeFixtures";
+import { IDLE_GENERATION } from "@/testing/routeForm";
 import type { RouteCandidate } from "@/types/route";
 
 export function route(id: string, overrides: Partial<RouteCandidate> = {}): RouteCandidate {
@@ -67,16 +68,7 @@ export function resultsOf(
 export type Generation = ComponentProps<typeof RouteOutcome>["generation"];
 
 export function generationOf(overrides: Partial<Generation> = {}): Generation {
-  return {
-    running: false,
-    progressLabel: undefined,
-    conditionsDirty: false,
-    destinationCorrected: false,
-    blocked: null,
-    submit: vi.fn(),
-    cancel: vi.fn(),
-    ...overrides,
-  };
+  return { ...IDLE_GENERATION, destinationCorrected: false, ...overrides };
 }
 
 export type Splice = ComponentProps<typeof RouteOutcome>["splice"];

@@ -109,6 +109,14 @@ export function serveCostAxisCatalog(response: CostAxisCatalogResponse = TWO_COS
   onBackend("GET", "/api/cost-axes", () => Response.json(response));
 }
 
+/**
+ * 費用の軸の一覧の取得に、テストの間は応えない（一覧が届かない間を見る）。テストの終わりには網の失敗でなく一覧で閉じる
+ * （happy-dom の`fetch`は網の失敗を自分の console へ書き、`vitest.setup.ts`の警告の確かめに掛からないまま出力を汚す）。
+ */
+export function holdCostAxisCatalog(): void {
+  onBackend("GET", "/api/cost-axes", heldReplies(() => Response.json(TWO_COST_AXES)).reply);
+}
+
 /** 届いた順に`responses`を返す（尽きたら最後のものを返し続ける）。 */
 export function inTurn(...responses: Response[]): (request?: unknown) => Response {
   let next = 0;

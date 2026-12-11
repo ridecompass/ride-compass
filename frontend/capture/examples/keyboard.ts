@@ -5,8 +5,8 @@ import type { CaptureScript } from "../context";
 //   node frontend/scripts/capture.mjs --size 390x844 --api <本番の backend> --script frontend/capture/examples/keyboard.ts
 
 const candidates = ["浅草寺", "浅草駅", "浅草橋駅", "浅草文化観光センター", "浅草演芸ホール"].map((name, index) => ({
-  kind: "facility",
-  level: "point",
+  kind: "facility" as const,
+  level: "point" as const,
   name,
   area: "台東区浅草",
   latitude: 35.71 + index * 0.002,
@@ -15,7 +15,7 @@ const candidates = ["浅草寺", "浅草駅", "浅草橋駅", "浅草文化観�
 
 const script: CaptureScript = async ({ page, fixtures, translate, open, settle, shot, shotWithKeyboard, expect }) => {
   await open({
-    routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates } })),
+    routes: fixtures.answerPlaceSearch(candidates),
   });
   const settings = await fixtures.openMobileSheet(page, "settings");
   const title = translate("common.pin.destination");

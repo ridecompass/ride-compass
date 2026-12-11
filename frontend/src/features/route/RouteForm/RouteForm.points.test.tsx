@@ -8,7 +8,7 @@
  * 地図で置けない間は地図を案内しないこと。キーボードで小窓へ入って出られること。
  *
  * ここで見ないもの: 選んでいる地点をどう決めるか・並べ替えで地点の役割がどう変わるか →
- * `features/route/useGenerationConditions.points.test.ts`。小窓の中身 → `PlaceSearch/PointSearch.test.tsx`。説明を見る状態の案内へ移っても小窓を閉じないこと →
+ * `features/route/usePointPlacement.test.ts`。小窓の中身 → `PlaceSearch/PointSearch.test.tsx`。説明を見る状態の案内へ移っても小窓を閉じないこと →
  * `components/ui/Popover/Popover.test.tsx`。
  * 生成を押したときに出発地の行を強調してフォーカスを移すこと・小窓を開いたまま地図を押すと閉じるだけで置かないこと →
  * `app/page.places.test.tsx`。
