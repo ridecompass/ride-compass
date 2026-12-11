@@ -19,7 +19,7 @@
 | `features/map/MapView/MapView.tsx`（静的レイヤーの箇所のみ） | 画面の状態をsceneの入力へ渡し、組んだ宣言を地図へ当てる配線。レイヤーの描画コードは持たない |
 | `features/map/MapView/useMapScene.ts` | 地図に載るもの全部の入力から scene を組む唯一の口と、そこから押せるレイヤーを引く |
 | `components/BaseMap/maplibreWorker.ts` | MapLibreのWorkerの場所を、ビルド前に静的配信へ複製したもの（`scripts/copy-maplibre-worker.mjs`）へ向ける。地図を作る前に呼ばないと、Workerがバンドラの解決できないURLを読みに行き、スタイル処理とタイル取得が止まる |
-| `components/BaseMap/baseMap.ts` | 基礎地図のスタイル・出典の表記・MapLibreの部品の日本語の文言で地図を作る（`components/BaseMap/baseMap.ts: createBaseMap`）。一般の地図（`MapView.tsx`）・全体図・小さな静的地図が使い、載せるものは呼ぶ側が当てる。地図をずらし始める幅（`components/BaseMap/baseMap.ts: TAP_TOLERANCE_PX`）もここが持ち、押したかの判断（`mapGestures.ts`）が同じ値を読む。全体図（`features/map/MapOverview/MapOverview.tsx`）は`inset`で、操作を受けず出典の表記を持たない地図として作る（出典は同じ画面の本体の地図が出す）。基礎地図の文字は薄れさせずに出し入れする（MapLibre の`fadeDuration`を0にする）——薄れる間は地図全体を描き直し続けるので、ずらすたびに操作が重くなる |
+| `components/BaseMap/baseMap.ts` | 基礎地図のスタイル・出典の表記・MapLibreの部品の日本語の文言で地図を作る（`components/BaseMap/baseMap.ts: createBaseMap`）。一般の地図（`MapView.tsx`）・全体図・小さな静的地図が使い、載せるものは呼ぶ側が当てる。読み込み中の札を外す時（[初期表示の読み込み中の札](#初期表示の読み込み中の札initialtilesloading)）と、地図をずらし始める幅（`components/BaseMap/baseMap.ts: TAP_TOLERANCE_PX`）もここが持ち、押したかの判断（`mapGestures.ts`）が同じ値を読む。全体図（`features/map/MapOverview/MapOverview.tsx`）は`inset`で、操作を受けず出典の表記を持たない地図として作る（出典は同じ画面の本体の地図が出す）。基礎地図の文字は薄れさせずに出し入れする（MapLibre の`fadeDuration`を0にする）——薄れる間は地図全体を描き直し続けるので、ずらすたびに操作が重くなる |
 | `components/BaseMap/basemapStyle.ts` | 基礎地図のスタイルの住所（`components/BaseMap/basemapStyle.ts: BASEMAP_STYLE_URL`）。地図ライブラリを読み込まないので、E2E（`frontend/e2e/fixtures.ts`）も配信元への要求を差し替えるのに読む |
 | `components/BaseMap/StaticMap.tsx` | 線の範囲へ寄せて出す小さな基礎地図の枠（地図を作る・描けるまで読み込み中の札・範囲へ寄せる・片付け）。地点の検索の候補の地図（`features/route/PlaceSearch/CandidatesMap.tsx`）と走行ログの地図（`features/map/RideTrackMap/RideTrackMap.tsx`）が使い、載せるもの（印・線）は呼ぶ側が作った地図へ当てる。線が変わったら地図を作り直す |
 | `components/BaseMap/MapLoadingBadge.tsx` | 基礎地図が描けるまで地図の中央に出す読み込み中の札（一般の地図・全体図・小さな静的地図が使う） |
@@ -192,7 +192,9 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 最初はタイルが揃わず地図がほぼ白紙のため、`MapView`が地図の中央に「地図を読み込み中…」の札
 （`components/BaseMap/MapLoadingBadge.tsx: MapLoadingBadge`）を出す。札は透けて地図を覆わないので、
 タイルが止まっても描けた分は札の周りに見える。時間では外さず、基礎地図が描けた時点か、致命的な失敗
-（スタイルが取れない。失敗の案内に替わる）で外す。描けた時点はMapLibreの`load`で取る——`load`は載っている
+（スタイルが取れない。失敗の案内に替わる）で外す。この決まりは全体図・小さな静的地図も同じで、`components/BaseMap/baseMap.ts: whenBaseMapSettled`が
+1か所で持つ。致命的な失敗は`style.load`より前の`error`で、後の`error`はタイル1枚等の一過性の失敗なので札を外さない
+（スタイルが取れていれば地図は描け、`load`も来る）。描けた時点はMapLibreの`load`で取る——`load`は載っている
 すべてのタイルが揃った最初の描画で来るが、アプリのソースは`load`の後に足す（`runWhenStyleReady`）
 ので、その時点で描けているのは基礎地図だけ。`idle`は表示中のすべての取得が落ち着くまで来ないので、
 使うと遅い外部データが1つあるだけで描けた地図に札が残り続ける。

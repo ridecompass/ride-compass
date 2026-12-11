@@ -26,10 +26,10 @@ export async function handle(gh, { inbox }, config, name, payload) {
   if (!numbers.length) return; // 担当でないワークフローの出来事等。実行の一覧も読まない
   const runs = await recentRuns(gh, config);
   const settled = await Promise.all(numbers.map((n) => settle(gh, config, n, runs, moved)));
-  // 閉じた・開き直した issue（出来事が指すものと、ゲートがいま閉じたもの）と、ゲートがいま前提を外した issue の矢印1本の先も、閉じるものが無くなるまで、振り出す前に決め直す
+  // 閉じた・開き直した issue（出来事が指すものと、ゲートがいま閉じたもの）と、ゲートがいま前提を外した・張り直した issue の矢印1本の先も、閉じるものが無くなるまで、振り出す前に決め直す
   // （古いステータスで親を振り出さない）。先の番号は、決め直しで読んだ事実にある。
   const seen = new Set(numbers);
-  const spreads = (s) => s.closedNow || s.unblock.length || (around && numbers.includes(s.number));
+  const spreads = (s) => s.closedNow || s.unblock.length || s.reblock.length || (around && numbers.includes(s.number));
   for (let wave = settled; wave.length;) {
     const next = [...new Set(wave.filter(spreads).flatMap((s) => s.near))].filter((n) => !seen.has(n));
     next.forEach((n) => seen.add(n));
