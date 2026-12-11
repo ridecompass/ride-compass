@@ -291,13 +291,12 @@ export async function generateRoutes(page: Page, { distanceKm = 20 }: { distance
   return generateInMobileSheet(page, sheet);
 }
 
-/** スマホの「ルート設定」の板の見出しの「▼周回」を開き、作るルートの形を`shape`にする（選ぶと吹き出しは閉じる）。 */
-export async function chooseShapeInSheet(sheet: Locator, shape: "loop" | "destination") {
-  await sheet.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.shape")}`) }).click();
-  await sheet
-    .page()
-    .getByRole("radio", { name: translate(`route.shape.${shape}`) })
-    .click();
+/** 「ルート設定」（スマホの板か PC の左の列。`scope`）の「▼周回」を開き、作るルートの形を`shape`にする（選ぶと吹き出しは閉じる）。 */
+export async function chooseShape(scope: Page | Locator, shape: "loop" | "destination") {
+  await scope.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.shape")}`) }).click();
+  // 吹き出しはページの直下に描く。
+  const page = "page" in scope ? scope.page() : scope;
+  await page.getByRole("radio", { name: translate(`route.shape.${shape}`) }).click();
 }
 
 /** 開いている「ルート設定」（周回）の1周の長さを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。目盛りが見えていなければ距離の札で

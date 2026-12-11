@@ -20,6 +20,7 @@ import { onBackend } from "@/testing/backendServer";
 import {
   DESTINATION,
   ELSEWHERE,
+  chooseShape,
   clickMap,
   marksAt,
   renderHome,
@@ -157,7 +158,7 @@ describe("地図に置く地点", () => {
     [
       DESTINATION_NAME,
       async (user: User) => {
-        await user.click(screen.getByRole("radio", { name: translate("route.shape.destination") }));
+        await chooseShape(user, "destination");
         await user.click(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, UNSET) }));
       },
       pointRowName(DESTINATION_NAME, "浅草寺"),
@@ -181,7 +182,7 @@ describe("地図に置く地点", () => {
   it("小窓を開いている間にブラウザの「戻る」を押すと、小窓だけを閉じて打った文字を消す", async () => {
     onBackend("GET", "/api/place-search", () => Response.json({ candidates: [SENSOJI] }));
     const { user } = renderHome();
-    await user.click(screen.getByRole("radio", { name: translate("route.shape.destination") }));
+    await chooseShape(user, "destination");
     await user.click(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, UNSET) }));
     await searchSensoji(user, DESTINATION_NAME);
 
@@ -207,14 +208,14 @@ describe("地図に置く地点", () => {
     await selectDestination(user);
     clickMap(DESTINATION);
 
-    await user.click(screen.getByRole("radio", { name: translate("route.shape.loop") }));
+    await chooseShape(user, "loop");
     expect(marksAt(DESTINATION)).toEqual([]);
     expect(screen.queryByRole("button", { name: new RegExp(`^${pointRowName(DESTINATION_NAME, "")}`) })).toBeNull();
     clickMap(ELSEWHERE);
     expect(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, MAP_PLACED) })).toBeInTheDocument();
     expect(marksAt(DESTINATION)).toEqual([]);
 
-    await user.click(screen.getByRole("radio", { name: translate("route.shape.destination") }));
+    await chooseShape(user, "destination");
     expect(marksAt(DESTINATION)).toHaveLength(1);
     expect(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, MAP_PLACED) })).toBeInTheDocument();
   });
@@ -222,7 +223,7 @@ describe("地図に置く地点", () => {
   it("候補の☆で保存済みの地点は、目的地を消したあとも小窓から選び直せる", async () => {
     onBackend("GET", "/api/place-search", () => Response.json({ candidates: [SENSOJI] }));
     const { user } = renderHome();
-    await user.click(screen.getByRole("radio", { name: translate("route.shape.destination") }));
+    await chooseShape(user, "destination");
     await user.click(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, UNSET) }));
     const list = await searchSensoji(user, DESTINATION_NAME);
     await user.click(within(list).getByRole("button", { name: translate("route.search.save", { name: "浅草寺" }) }));

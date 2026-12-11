@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +9,8 @@ import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import { LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
 
 import { DEPARTURE_STEPS, type DepartureStep } from "./departureTimeline";
-import RideConditionBar from "./RideConditionBar";
+import type { RideConditionBarProps } from "./RideConditionBar";
+import { DepartureChip, SpeedChip } from "./RideConditionChips";
 
 // 時刻のルーラーのドラッグはEmbla（ライブラリ）の持ち物。ここでは位置合わせを受けるだけの代役にする。
 vi.mock("embla-carousel-react", () => ({
@@ -41,7 +42,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-type Props = React.ComponentProps<typeof RideConditionBar>;
+type Props = RideConditionBarProps;
 
 function renderBar(overrides: Partial<Props> = {}) {
   const props: Props = {
@@ -54,7 +55,12 @@ function renderBar(overrides: Partial<Props> = {}) {
     linkedSpeed: false,
     ...overrides,
   };
-  render(<RideConditionBar {...props} />);
+  render(
+    <>
+      <DepartureChip ride={props} disclosure={false} />
+      <SpeedChip ride={props} disclosure={false} />
+    </>,
+  );
   return props;
 }
 
@@ -65,7 +71,7 @@ async function openRuler(step?: DepartureStep) {
   else await screen.findByRole("slider", { name: DEPARTURE });
 }
 
-describe("RideConditionBar 出発時刻", () => {
+describe("走行条件の札 出発時刻", () => {
   it.each([
     ["今日は「発」を添えた時刻だけを1行", "2026-09-24T09:05", [expect.stringContaining("9:05")]],
     [
@@ -164,7 +170,7 @@ describe("RideConditionBar 出発時刻", () => {
   });
 });
 
-describe("RideConditionBar 巡航速度", () => {
+describe("走行条件の札 巡航速度", () => {
   it("目盛りで1つ進めた値を渡す", async () => {
     const props = renderBar();
     await userEvent.click(conditionButton(SPEED));
@@ -189,21 +195,7 @@ describe("RideConditionBar 巡航速度", () => {
   });
 });
 
-describe("RideConditionBar 1つの面", () => {
-  it.each([DEPARTURE, SPEED])(
-    "「%s」のボタンから開いても、出発時刻と巡航速度を同じ面に出し、開いた面は日時の欄へ移らない",
-    async (name) => {
-      renderBar();
-      await userEvent.click(conditionButton(name));
-      const dialog = await screen.findByRole("dialog");
-      const headings = [translate("conditions.departure.heading"), SPEED];
-      for (const heading of headings) expect(within(dialog).getByRole("heading", { name: heading })).toBeVisible();
-      expect(dialog).toHaveFocus();
-    },
-  );
-});
-
-describe("RideConditionBar 地図の塗りとの結び", () => {
+describe("走行条件の札 地図の塗りとの結び", () => {
   it.each([
     [{ linkedDeparture: true, linkedSpeed: false }, [LENS_LINK_DESCRIPTION, null]],
     [{ linkedDeparture: false, linkedSpeed: true }, [null, LENS_LINK_DESCRIPTION]],

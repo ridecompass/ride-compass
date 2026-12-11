@@ -1,17 +1,12 @@
 "use client";
 
-import { cn } from "@/lib/cn";
-import { LENS_LINK_CLASS, LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
-import { focusPopoverItself } from "@/components/ValueChip/ValueChip";
 import { useTranslations } from "next-intl";
-import { useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { useState, useSyncExternalStore } from "react";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import { departureLabelParts } from "@/features/conditions/rideConditions";
 import { clampSpeedKmh, MAX_SPEED_KMH, MIN_SPEED_KMH } from "@/lib/assumedSpeed";
 
 import { parseJstLocalValue, toJstLocalValue } from "@/lib/time";
-import { ClockIcon, SpeedGaugeIcon } from "@/components/ui/icons/lucideIcons";
 import DepartureRuler from "./DepartureRuler";
 import { Button } from "@/components/ui/Button/Button";
 import { NumberInput } from "@/components/ui/NumberInput/NumberInput";
@@ -93,34 +88,6 @@ function SpeedBadge({ speedKmh, onSpeedKmhChange }: Pick<RideConditionBarProps, 
   );
 }
 
-/** 列のアイコンボタン。アイコンの下へ現在値を出し、読み上げ（aria-label）・ホバー（title）は同じ名前から作る。
- * `PopoverTrigger asChild`が開閉の props と ref をここへ渡すので、受けたものはそのままボタンへ通す。 */
-function ConditionTrigger({
-  name,
-  icon,
-  children,
-  linked,
-  ...buttonProps
-}: { name: string; icon: ReactNode; linked: boolean } & ComponentProps<typeof Button>) {
-  const t = useTranslations("conditions.bar");
-  return (
-    <Button
-      {...buttonProps}
-      variant="mapCtrl"
-      size="mapCtrl"
-      className={cn("h-auto min-h-(--map-ctrl-button-size) flex-col gap-px py-0.5", linked && LENS_LINK_CLASS)}
-      aria-description={linked ? LENS_LINK_DESCRIPTION : undefined}
-      aria-label={t("trigger", { name })}
-      title={name}
-    >
-      {icon}
-      <span className="text-caption flex flex-col items-center whitespace-nowrap leading-none font-semibold">
-        {children}
-      </span>
-    </Button>
-  );
-}
-
 /** 出発時刻の部品: 見出しと日時の欄、刻みと送りと目盛り。 */
 export function DepartureSetting({
   departureTime,
@@ -188,31 +155,6 @@ export function SpeedSetting({
   );
 }
 
-/** 出発時刻と巡航速度を1つの面に並べる。どちらのボタンから開いてもこの面を出す。 */
-function RideConditionPanel({
-  departureTime,
-  onDepartureTimeChange,
-  onDepartureNow,
-  speedKmh,
-  onSpeedKmhChange,
-}: Omit<RideConditionBarProps, "linkedDeparture" | "linkedSpeed">) {
-  return (
-    <PopoverContent
-      className="flex w-[min(90vw,26rem)] max-w-(--radix-popover-content-available-width) flex-col gap-3 px-3 py-2"
-      side="left"
-      align="start"
-      onOpenAutoFocus={focusPopoverItself}
-    >
-      <DepartureSetting
-        departureTime={departureTime}
-        onDepartureTimeChange={onDepartureTimeChange}
-        onDepartureNow={onDepartureNow}
-      />
-      <SpeedSetting speedKmh={speedKmh} onSpeedKmhChange={onSpeedKmhChange} />
-    </PopoverContent>
-  );
-}
-
 /** 出発時刻の札の文（別の日なら日付と時刻、今日は時刻だけ）。描いた時刻で決まるので、ハイドレーションが済むまでは null。 */
 export function useDepartureLabel(departureTime: Date): string[] | null {
   // ページはビルド時に描かれるので、サーバーとハイドレーションの描画では出さず、ハイドレーションのあとに出す（出すとビルドの時刻の
@@ -227,65 +169,4 @@ export function useDepartureLabel(departureTime: Date): string[] | null {
 
 export function speedText(kmh: number): string {
   return `${kmh}km/h`;
-}
-
-// 地図右上の走行条件アイコン列。走行条件はルートの評価と気象の表示時刻の両方に効くので、ルート設定フォームではなく
-// 地図の上に常時置き、拡大・縮小と方位磁針と同じ列の幅のアイコンボタンに揃える。
-export default function RideConditionBar({
-  departureTime,
-  onDepartureTimeChange,
-  onDepartureNow,
-  speedKmh,
-  onSpeedKmhChange,
-  linkedDeparture,
-  linkedSpeed,
-}: RideConditionBarProps) {
-  const t = useTranslations("conditions");
-  const departureLabel = useDepartureLabel(departureTime);
-  const departureName = departureLabel
-    ? t("bar.withValue", { name: t("departure.name"), value: departureLabel.join(" ") })
-    : t("departure.name");
-  const speedLabel = speedText(speedKmh);
-  const panel = { departureTime, onDepartureTimeChange, onDepartureNow, speedKmh, onSpeedKmhChange };
-
-  return (
-    <div
-      className="pointer-events-auto flex flex-col gap-(--map-ctrl-stack-gap)"
-      role="group"
-      aria-label={t("bar.label")}
-    >
-      <Popover>
-        <PopoverTrigger asChild>
-          <ConditionTrigger
-            name={departureName}
-            icon={<ClockIcon />}
-            linked={linkedDeparture}
-            usage={t("departure.usage")}
-          >
-            {/* 別の日は日付も付くため、列の幅に収まるよう日付と時刻を2行に分ける。時刻には「発」を添え、何の時刻かを文字で示す。 */}
-            {departureLabel?.map((part, i) => (
-              <span key={part} className="block">
-                {i === departureLabel.length - 1 ? t("departure.at", { time: part }) : part}
-              </span>
-            ))}
-          </ConditionTrigger>
-        </PopoverTrigger>
-        <RideConditionPanel {...panel} />
-      </Popover>
-
-      <Popover>
-        <PopoverTrigger asChild>
-          <ConditionTrigger
-            name={t("bar.withValue", { name: t("speed.name"), value: speedLabel })}
-            icon={<SpeedGaugeIcon />}
-            linked={linkedSpeed}
-            usage={t("speed.usage", { cruise: CRUISE_SPEED_LABEL })}
-          >
-            {speedLabel}
-          </ConditionTrigger>
-        </PopoverTrigger>
-        <RideConditionPanel {...panel} />
-      </Popover>
-    </div>
-  );
 }

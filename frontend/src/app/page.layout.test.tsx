@@ -225,7 +225,7 @@ describe("画面の枠", () => {
     expect(inset.layerPaint("background")?.["background-color"]).toBe(dark);
   });
 
-  it("PC の左の列は上から条件・「ルート生成」・候補・選んだ候補の「走行開始」と区間ごとの負荷の順に並び、負荷・道路・保存済みは「詳しい条件 ›」で地図の上の2枚目の板に開き、「条件へ戻る」で閉じ、閉じても書きかけの中身は残る", async () => {
+  it("PC の左の列は上から条件（距離の札）・「ルート生成」・候補の見出しの「走行開始」・カード・区間ごとの負荷の順に並び、負荷・道路・保存済みは「詳しい条件 ›」で地図の上の2枚目の板に開き、「条件へ戻る」で閉じ、閉じても書きかけの中身は残る", async () => {
     jobs.respond([FIRST], LOOP_CONDITIONS);
     const { user } = renderHome();
     await generate(user);
@@ -233,10 +233,12 @@ describe("画面の枠", () => {
 
     const column = within(screen.getByRole("complementary"));
     const topToBottom = [
-      column.getByRole("slider", { name: translate("route.routeForm.loopLength") }),
+      column.getByRole("button", {
+        name: new RegExp(`^${translate("route.routeForm.distanceChip", { loop: "true", value: "" })}`),
+      }),
       column.getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }),
-      column.getByRole("list", { name: translate("route.outcome.list") }),
       column.getByRole("button", { name: translate("route.candidate.ride") }),
+      column.getByRole("list", { name: translate("route.outcome.list") }),
       column.getByRole("tablist", { name: translate("route.profile.tabs") }),
     ];
     topToBottom.slice(1).forEach((below, i) => {
