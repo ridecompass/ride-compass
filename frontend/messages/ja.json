@@ -276,7 +276,7 @@
       "title": "元のルートとの違い",
       "showOrigin": "元のルートを表示",
       "showOriginUsage": "元にしたルートへ切り替えます。",
-      "origin": "元: {name} {distance}km",
+      "origin": "元: {name} {distance}",
       "unknownStretches": "[変えた区間を特定できません]",
       "changedStretches": "から{count}区間を変更",
       "stretchRange": "{start}〜{end}km"

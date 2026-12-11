@@ -9,6 +9,7 @@ import { cardVariants } from "@/components/ui/Card/Card";
 import { ShowOriginIcon } from "@/components/ui/icons/lucideIcons";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants } from "@/components/ui/Text/Text";
+import { DISTANCE_SHOWN, formatMetric } from "@/features/route/routeFigures";
 import { deltaTone, deltaToneClass, editDifference, formatDelta } from "@/features/route/routeEditDiff";
 import { cn } from "@/lib/cn";
 import type { RouteCandidate } from "@/types/route";
@@ -49,7 +50,7 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
       <p className={cn(textVariants({ variant: "hint" }), "m-0")}>
         {/* 狭い幅では「から」の前で折り返す（数と単位の間で切れると読めない）。 */}
         <span className="whitespace-nowrap">
-          {t("origin", { name: originName, distance: origin.distance_km.toFixed(1) })}
+          {t("origin", { name: originName, distance: formatMetric(DISTANCE_SHOWN, origin.distance_km) })}
         </span>{" "}
         <span className="whitespace-nowrap" data-state={difference.stretches === null ? "unmatched" : "matched"}>
           {/* 対応づけられないときに数を出すと、変えたのに「0区間」と読める。 */}
