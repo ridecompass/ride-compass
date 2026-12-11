@@ -85,7 +85,7 @@ type PointNamesSource = Pick<PointListProps, "origin" | "originManual" | "origin
 };
 
 /** 地点の名前（名前を持たない地点は、位置から引いた辺りで呼ぶ）と、位置から辺りを返す関数。 */
-export function usePointNames({ conditions, origin, originManual, originLocated, originFound }: PointNamesSource) {
+function usePointNames({ conditions, origin, originManual, originLocated, originFound }: PointNamesSource) {
   const { waypoints, destination, foundAt } = conditions;
   const originPlaced = originLocated ? origin : null;
   const areaOf = usePlaceAreas([originPlaced, ...waypoints, destination].filter((point) => point !== null));
