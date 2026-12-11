@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
@@ -43,11 +43,12 @@ function draggedHeightPx(level: SheetLevel, startHeightPx: number, startClientY:
   return level === "medium" ? Math.min(startHeightPx, px) : px;
 }
 
-// 段ごとに中身を出し入れする印。板が中身へ付ける段の印を読むので、板の外（PC）では効かない。
-/** 板の中身を、閉じた段で隠す。 */
-export const SHEET_CLOSED_HIDDEN = "group-data-[level=closed]/sheet:hidden";
-/** 板の中身を、小の段で隠す（閉じた段では隠さない）。 */
-export const SHEET_SMALL_HIDDEN = "group-data-[level=small]/sheet:hidden";
+const SheetLevelContext = createContext<SheetLevel | null>(null);
+
+/** 中身が置かれた板の今の段（板の外［PC］では null）。段ごとに何を出し、何を隠すかは中身がこれを読んで決める。 */
+export function useSheetLevel(): SheetLevel | null {
+  return useContext(SheetLevelContext);
+}
 
 /** 地図の下の隅に置く物（全体図・地図の帰属表示）を板の上へ上げるための、板が覆う高さ。板が出ている間だけ置く。 */
 const COVERED_HEIGHT_PROPERTY = "--mobile-sheet-height";
@@ -145,10 +146,9 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
   }
 
   return (
-    // 中身は段を`group-data-[level=…]/sheet:`で読む。
     <section
       ref={sectionRef}
-      className="group/sheet fixed right-0 bottom-0 left-0 z-(--z-bottom-sheet) flex flex-col rounded-t-lg bg-background shadow-sheet"
+      className="fixed right-0 bottom-0 left-0 z-(--z-bottom-sheet) flex flex-col rounded-t-lg bg-background shadow-sheet"
       aria-labelledby={titleId}
       data-level={level}
       {...mapOverlayEdge("bottom")}
@@ -184,7 +184,9 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
           {header}
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-2 pb-3">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-2 pb-3">
+        <SheetLevelContext value={level}>{children}</SheetLevelContext>
+      </div>
     </section>
   );
 }

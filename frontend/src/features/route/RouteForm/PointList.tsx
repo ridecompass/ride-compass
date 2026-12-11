@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 
-import { SHEET_SMALL_HIDDEN } from "@/components/BottomSheet/BottomSheet";
+import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { List } from "@/components/ui/List/List";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { LocateIcon } from "@/components/ui/icons/icons";
@@ -76,8 +76,6 @@ export interface PointListProps {
   footer?: ReactNode;
   /** スマホの旅程の札（出発時刻は出発地の行の右に、巡航速度と距離はその下の段に置く）。渡すと、印を縦の1本の線でつなぐ。 */
   itinerary?: { departure: ReactNode; pace: ReactNode };
-  /** 経由地の行を「経由地 {count}件」の1行に畳んで見せるか（スマホの小の段）。 */
-  waypointsFolded?: boolean;
 }
 
 type PointNamesSource = Pick<PointListProps, "origin" | "originManual" | "originLocated" | "originFound"> & {
@@ -127,10 +125,11 @@ export default function PointList({
   placing,
   footer,
   itinerary,
-  waypointsFolded = false,
 }: PointListProps) {
   const t = useTranslations();
   const isMobile = useIsMobile();
+  // スマホの小の段は出発地と終点だけを見せ、経由地は件数の1行に畳む（経由地を見る・足すのは中の段）。
+  const smallSheet = useSheetLevel() === "small";
   const { loop, waypoints, removeWaypoint, reorderPoints, destination, clearDestination, foundAt } = conditions;
   const selected = conditions.selectedPoint;
   // 開いている小窓（住所・施設で探すか、保存した地点から選ぶか）。閉じていれば null。
@@ -227,7 +226,7 @@ export default function PointList({
     <PointRow
       key="new"
       {...rowOf(newWaypoint)}
-      className={SHEET_SMALL_HIDDEN}
+      hidden={smallSheet}
       title={t("route.points.newWaypoint")}
       name={null}
       placeholder={t("route.pointList.newWaypointPlaceholder", { howToPlace: howToPlace.short })}
@@ -253,7 +252,7 @@ export default function PointList({
   // 「経由地を追加」は最後の経由地と終点の間に置き、上限まで置いたらその場所で足せないことを言う。
   const addRow = !adding && (
     // 地点の行と同じ余白と縁の内側で、名前の列から始める。
-    <li key="add" className={cn("border border-transparent px-2", SHEET_SMALL_HIDDEN)}>
+    <li key="add" className="border border-transparent px-2" hidden={smallSheet}>
       <div className="flex min-h-9 items-center pl-name">
         {full ? (
           <p className={textVariants({ variant: "hint" })}>{t("route.pointList.waypointsFull")}</p>
@@ -311,9 +310,8 @@ export default function PointList({
               tabIndex={asked ? -1 : undefined}
               data-point-row
               data-asked={asked}
+              hidden={target.role === "waypoint" && smallSheet}
               className={cn(
-                // 経由地はスマホの小の段では出さない（出発地と終点だけを見せ、足すのも中の段）。
-                target.role === "waypoint" && SHEET_SMALL_HIDDEN,
                 asked && "border-warning! inset-ring inset-ring-warning",
                 drag.dragging === index
                   ? `z-10 bg-surface shadow-float`
@@ -367,7 +365,7 @@ export default function PointList({
           );
           // 足そうとしている経由地の行と「経由地を追加」は、最後の経由地（無ければ出発地）のすぐ下（終点の手前）に出す。
           const rows: ReactNode[] = [row];
-          if (index === 0 && waypointsFolded && waypoints.length > 0)
+          if (index === 0 && smallSheet && waypoints.length > 0)
             rows.push(
               <li key="folded" className="flex min-h-9 items-center gap-2 border border-transparent px-2">
                 <WaypointCountMark count={waypoints.length} />
@@ -388,7 +386,7 @@ export default function PointList({
           </li>
         )}
       </List>
-      {footer && <SplitRow className={SHEET_SMALL_HIDDEN} start={null} end={footer} />}
+      {footer && !smallSheet && <SplitRow start={null} end={footer} />}
       {popover && <PointPopoverAnchor listRef={listRef} />}
       {searching && (
         <PointSearch

@@ -9,7 +9,7 @@
 
 | ファイル | 責務 |
 |---|---|
-| `features/route/RouteForm/RouteForm.tsx` | 条件の中身: 縦の旅程（地点の一覧`RouteForm/PointList.tsx`に出発時刻・巡航速度・距離の札を差し込む）と、その下の「詳しい条件 ›」。スマホは閉じた段に横の旅程の帯（`features/route/RouteForm/Itinerary.tsx: ClosedItinerary`）を描く。周回か目的地かは「ルート生成」の左の ▼（`features/route/RouteForm/RouteForm.tsx: GenerateSplitButton`）で選び、PC はこの分割ボタンを条件の下の行に置く（並びは下記「RouteForm.tsx・RouteDetailsForm.tsx」と「スマホの条件の顔」）。 |
+| `features/route/RouteForm/RouteForm.tsx` | 条件の中身: 縦の旅程（地点の一覧`RouteForm/PointList.tsx`に出発時刻・巡航速度・距離の札を差し込む）と、その下の「詳しい条件 ›」。スマホは閉じた段に、ページが組んで渡す横の旅程の帯（`features/route/RouteForm/Itinerary.tsx: ClosedItinerary`。候補の板の帯と同じ所で組む）を出す。周回か目的地かは「ルート生成」の左の ▼（`features/route/RouteForm/RouteForm.tsx: GenerateSplitButton`）で選び、PC はこの分割ボタンを条件の下の行に置く（並びは下記「RouteForm.tsx・RouteDetailsForm.tsx」と「スマホの条件の顔」）。 |
 | `features/route/RouteForm/Itinerary.tsx` | スマホの旅程の部品: 距離の札、周回の終わりの印・経由地の件数の丸、閉じた段の横の帯（スマホの候補の板も同じ帯を出し、候補を作ったときから変えた欄の札を注意の色にする）。距離の札の中身は`features/route/RouteForm/DistanceSetting.tsx: DistanceSetting`を使い回す。出発時刻・巡航速度の札は走行条件の機能が持つので、ページが組んで渡す（`features/route/RouteForm/Itinerary.tsx: ItineraryRide`）。帯は長い名前・経由地の数で幅と高さを変えない（経由地は件数の丸1つにまとめる） |
 | `features/route/RouteSettingsPanel/LevelRow.tsx` | 道路タブと負荷タブの1行（名前の段と、その下の段）。下の段の左に選んでいる段の名前を言葉で出し、右の1本の目盛りの上の点から段を選ぶ。選んだ段は段の色の丸（色の無い段は目立たない色）と、同じ色合いで読める濃さの段の名前、選んでいない段は目盛りの線（色の無い段は長い線）か、数えない段は「–」の印。段の名前に数（倍率・割合）を出さない |
 | `lib/costPreference.ts` | 利用者の費用の好み（つまみと倍率と無効の軸）そのものの決まり: 標準・軸を数えるか・軸の倍率の引き方・地図のレンズの要求へ載せる書き方（ルートと地図の両方が読む） |

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useRef, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 
-import { SHEET_CLOSED_HIDDEN } from "@/components/BottomSheet/BottomSheet";
+import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
@@ -53,11 +53,13 @@ interface RouteOutcomeProps {
   profileLayers: ProfileLayerSelection;
   /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
-  /** 選んだ候補の詳細（道のりのグラフ・注意・元との違い）を開く（スマホ）。あれば詳細をここに出さず入口（「区間ごとの負荷」）を置き、
-   * 無ければ（PC）詳細をカードの下に続けて出す。 */
-  onOpenDetail?: () => void;
-  /** スマホの旅程の帯。あれば小の段からカードの上に出し、条件を変えたらその下に「ルート生成」を添える（候補の板のまま作り直す）。 */
-  itinerary?: ReactNode;
+  /** スマホの板に置くときの部品。PC は null で、選んだ候補の詳細（道のりのグラフ・注意・元との違い）をカードの下に続けて出す。 */
+  mobile: {
+    /** 旅程の帯。小の段からカードの上に出し、条件を変えたらその下に「ルート生成」を添える（候補の板のまま作り直す）。 */
+    itinerary: ReactNode;
+    /** 選んだ候補の詳細を開く。詳細はここに出さず、入口（「区間ごとの負荷」）を置く。 */
+    onOpenDetail: () => void;
+  } | null;
 }
 
 /** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの負荷（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
@@ -81,10 +83,10 @@ export default function RouteOutcome({
   splice,
   profileLayers,
   mapTheme,
-  onOpenDetail,
-  itinerary,
+  mobile,
 }: RouteOutcomeProps) {
   const t = useTranslations("route");
+  const closedSheet = useSheetLevel() === "closed";
   const costCatalog = useCostAxisCatalog();
   const { routes, selectedRouteId, reusedRouteId } = results;
   // 選んだカードを一覧の見える範囲へ送る（地図や「元のルートを表示」で選び直したとき・乗り換えで作った経路と同じ道だったので
@@ -144,9 +146,9 @@ export default function RouteOutcome({
   return (
     <>
       {/* 閉じた板は、上の行と作っている間の進み方とカードだけを見せる。 */}
-      {itinerary && (
-        <div className={cn("contents", SHEET_CLOSED_HIDDEN)}>
-          {itinerary}
+      {mobile && (
+        <div className="contents" hidden={closedSheet}>
+          {mobile.itinerary}
           {dirty && (
             <SplitRow
               start={<WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
@@ -156,8 +158,8 @@ export default function RouteOutcome({
         </div>
       )}
       {progress}
-      <div className={cn("contents", SHEET_CLOSED_HIDDEN)}>
-        {dirty && !itinerary && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
+      <div className="contents" hidden={closedSheet}>
+        {dirty && !mobile && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
         {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
         {windNotice !== null && <WarningText>{windNotice}</WarningText>}
         {reusedRouteId !== null && (
@@ -204,14 +206,15 @@ export default function RouteOutcome({
             );
           })}
         </ChoiceCards>
-        {selectedRoute && onOpenDetail && (
+        {selectedRoute && mobile && (
           <SplitRow
             start={
               <Button
                 variant="text"
                 size="sm"
-                className={cn(EDGE_START, SHEET_CLOSED_HIDDEN)}
-                onClick={onOpenDetail}
+                className={EDGE_START}
+                hidden={closedSheet}
+                onClick={mobile.onOpenDetail}
                 usage={t("outcome.detailUsage")}
               >
                 {t("difficulty.chart")}
@@ -220,7 +223,7 @@ export default function RouteOutcome({
             }
           />
         )}
-        {!onOpenDetail && <RouteOutcomeDetail results={results} profileLayers={profileLayers} />}
+        {!mobile && <RouteOutcomeDetail results={results} profileLayers={profileLayers} />}
       </div>
     </>
   );

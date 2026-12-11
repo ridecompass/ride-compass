@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import type { SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
+import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import type { RouteOutcomeKind } from "@/features/route/useRouteGeneration";
 
@@ -27,18 +28,18 @@ export function mapTapModeOf(panel: Panel | null, settingsTab: SettingsTab, edit
 
 /**
  * 画面の枠: デスクトップの左の列の畳み・モバイルの板の顔と段・地図で効いているパネル。
- * `navigating` は走行モードの間（パネルは帯の「ルート」で出す）。`hasRoutes` は候補が1本でもあるか。`splicing` は区間を入れ替えているか。
+ * `navigating` は走行モードの間（パネルは帯の「ルート」で出す）。`hasRoutes` は候補が1本でもあるか。`splicePanel` は区間の入れ替えの面（入れ替えていなければ null）。
  */
 export function usePagePanels({
   navigating,
   isMobile,
   hasRoutes,
-  splicing,
+  splicePanel,
 }: {
   navigating: boolean;
   isMobile: boolean;
   hasRoutes: boolean;
-  splicing: boolean;
+  splicePanel: SpliceSessionView["panel"];
 }) {
   const t = useTranslations("route");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -141,9 +142,9 @@ export function usePagePanels({
     showRouteSettings,
     panelsShown,
     desktopPanels,
-    // スマホで区間の入れ替えの専用の画面を出しているか。上の帯と下の板はどちらもこれだけを読み、板の顔より先に効く（片方だけが
-    // 入れ替えの画面になると、やめる口と決める口が別の画面に分かれる）。
-    spliceScreen: isMobile && panelsShown && splicing,
+    // スマホで出している区間の入れ替えの専用の画面の面（出していなければ null）。上の帯と下の板はどちらもこれだけを読み、板の顔より
+    // 先に効く（片方だけが入れ替えの画面になると、やめる口と決める口が別の画面に分かれる）。
+    spliceScreen: isMobile && panelsShown ? splicePanel : null,
     // 「ルート設定」が画面に見えているか（モバイルは板が条件の顔、デスクトップは出していて畳んでいない左の列）。地図で効いている
     // 区分（`activePanel`）と違い、もう一方の区分を触っても変わらない。
     routeSettingsShown: isMobile ? activePanel === "routeSettings" : desktopPanels,

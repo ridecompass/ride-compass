@@ -157,11 +157,7 @@ export function useSpliceSession({
   );
 
   const canEvaluate =
-    splice !== null &&
-    editingRoute !== null &&
-    splicedShape !== null &&
-    appliedAlternatives.length > 0 &&
-    spliceTask.status === "idle";
+    splice !== null && splicedShape !== null && appliedAlternatives.length > 0 && spliceTask.status === "idle";
   const failTask = (token: symbol, error: unknown) => {
     if (isLive(token))
       setSpliceTask({ status: "idle", error: errorMessage(error, translate("route.splice.evaluateFailed")) });
@@ -216,7 +212,7 @@ export function useSpliceSession({
       const { spliced } = evaluated;
       // 既にある候補と同じ道なら、並べずにその候補を選ぶ。
       const sameRoute = sameRouteAs(spliced);
-      onApplied(sameRoute ? { existingRouteId: sameRoute.id } : { created: spliced, originId: editingRoute.id });
+      onApplied(sameRoute ? { existingRouteId: sameRoute.id } : { created: spliced, originId: splice.routeId });
       setSplice(null);
     } catch (error) {
       failTask(token, error);
