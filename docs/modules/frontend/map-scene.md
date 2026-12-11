@@ -20,7 +20,7 @@
 | `features/map/MapView/useMapScene.ts` | 地図に載るもの全部の入力から scene を組む唯一の口と、そこから押せるレイヤーを引く |
 | `components/BaseMap/maplibreWorker.ts` | MapLibreのWorkerの場所を、ビルド前に静的配信へ複製したもの（`scripts/copy-maplibre-worker.mjs`）へ向ける。地図を作る前に呼ばないと、Workerがバンドラの解決できないURLを読みに行き、スタイル処理とタイル取得が止まる |
 | `components/BaseMap/baseMap.ts` | 基礎地図のスタイル・出典の表記・MapLibreの部品の日本語の文言で地図を作る（`components/BaseMap/baseMap.ts: createBaseMap`）。一般の地図（`MapView.tsx`）・全体図・小さな静的地図が使い、載せるものは呼ぶ側が当てる。読み込み中の札を外す時（[初期表示の読み込み中の札](#初期表示の読み込み中の札initialtilesloading)）と、地図をずらし始める幅（`components/BaseMap/baseMap.ts: TAP_TOLERANCE_PX`。MapLibre の`clickTolerance`へ渡す）もここが持ち、押したかの判断（`mapGestures.ts`）が同じ値を読む。全体図（`features/map/MapOverview/MapOverview.tsx`）は`inset`で、操作を受けず出典の表記を持たない地図として作る（出典は同じ画面の本体の地図が出す）。基礎地図の文字は薄れさせずに出し入れする（MapLibre の`fadeDuration`を0にする）——薄れる間は地図全体を描き直し続けるので、ずらすたびに操作が重くなる |
-| `components/BaseMap/basemapStyle.ts` | 基礎地図のスタイルの住所（`components/BaseMap/basemapStyle.ts: BASEMAP_STYLE_URL`）。地図ライブラリを読み込まないので、E2E（`frontend/e2e/fixtures.ts`）も配信元への要求を差し替えるのに読む |
+| `components/BaseMap/basemapStyle.ts` | 基礎地図のスタイルの住所（`components/BaseMap/basemapStyle.ts: BASEMAP_STYLE_URL`）。地図ライブラリを読み込まないので、E2E（`frontend/e2e/apiMocks.ts`）も配信元への要求を差し替えるのに読む |
 | `components/BaseMap/StaticMap.tsx` | 線の範囲へ寄せて出す小さな基礎地図の枠（地図を作る・描けるまで読み込み中の札・範囲へ寄せる・片付け）。地点の検索の候補の地図（`features/route/PlaceSearch/CandidatesMap.tsx`）と走行ログの地図（`features/map/RideTrackMap/RideTrackMap.tsx`）が使い、載せるもの（印・線）は呼ぶ側が作った地図へ当てる。線が変わったら地図を作り直す |
 | `components/BaseMap/MapLoadingBadge.tsx` | 基礎地図が描けるまで地図の中央に出す読み込み中の札（一般の地図・全体図・小さな静的地図が使う） |
 | `components/BaseMap/locationMark.ts` | 現在地の印の要素（青い点と白い縁、スマホが向いている方角の扇形）。一般の地図の走行モード（`useRideFollow.ts`）と地点の検索の候補の地図が使う |

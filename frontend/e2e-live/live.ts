@@ -5,7 +5,8 @@ import { PbfReader } from "pbf";
 import type { ClientConfigResponse, CostAxisCatalogResponse } from "@/types/route";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 import { lonLatToTileIndex } from "@/features/map/layers/webMercatorTile";
-import { INTRO_CLOSED, MOBILE_VIEWPORT, installMapFinder, seedStoredState, signInAsConsented } from "../e2e/fixtures";
+import { signInAsConsented } from "../e2e/apiMocks";
+import { INTRO_CLOSED, MOBILE_VIEWPORT, installMapFinder, seedStoredState } from "../e2e/fixtures";
 import { installPageHelpers } from "../e2e/pageHelpers";
 import { settleMap } from "./mapReads";
 

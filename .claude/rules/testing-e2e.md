@@ -39,8 +39,8 @@ E2Eは、**実ブラウザ・本番ビルドでしか出ず、かつ機械で判
 
 ### 共通フィクスチャに置くもの
 
-`e2e/fixtures.ts`に置いてよいのは、**目的の画面まで進める導線**だけ——アプリが起動する
-ためのAPIモックの既定応答と、`openMobileApp`・`openMobileSheet`・`generateRoutes`・
+共通の足場（`e2e/apiMocks.ts`・`e2e/fixtures.ts`）に置いてよいのは、**目的の画面まで進める導線**だけ——アプリが起動する
+ためのAPIモックの既定応答（`e2e/apiMocks.ts`）と、`openMobileApp`・`openMobileSheet`・`generateRoutes`・
 `seedStoredState`のような段取りのヘルパー。
 
 **判定対象になる値は、各テストが自分で用意する**（幅を測るための長いラベル・段階の細かい
