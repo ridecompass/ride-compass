@@ -3,7 +3,7 @@
 // （と、取り消す実行ごとに1回。Actions の取り消しは1回にまとめる口が無い）。
 import { Need, decide } from "./decide.js";
 import { batch } from "./github.js";
-import { byName, readFacts, recentRuns, subjectTasks } from "./facts.js";
+import { byName, masterRuns, readFacts, recentRuns, subjectTasks } from "./facts.js";
 import { NO_GRANDCHILD, makesGrandchild } from "./family.js";
 import { fieldValues } from "./fields.js";
 import { confirmConditions, norm } from "./body.js";
@@ -113,6 +113,14 @@ async function masterFailure(gh, config, w) {
   return made.createIssue.issue.number;
 }
 
+// master の検査の実行 w より前の push の実行のうち、w の直前から続けて取り消された実行の件名の issue（後の push に押されて取り消された変更は、
+// 含む後の実行 w の結論で本番に出たかが決まる。src/facts.js: deployOf）。
+async function cancelledBefore(gh, config, w) {
+  const before = (await masterRuns(gh, config)).filter((r) => Date.parse(r.created_at) < Date.parse(w.created_at)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const end = before.findIndex((r) => r.conclusion !== "cancelled");
+  return (end < 0 ? before : before.slice(0, end)).flatMap((r) => subjectTasks(r.display_title));
+}
+
 // 出来事が指す issue。around は、閉じた・開き直したので矢印1本でつながる開いた issue（後・親・子）も決め直すとき。
 const ROUTES = {
   issues(gh, config, p) {
@@ -139,13 +147,16 @@ const ROUTES = {
   pull_request: (gh, config, p) => ({ numbers: branch(config, p.pull_request.head.ref) }),
   // 検査の実行の出来事（申し込み・始まり・終わり）。作業ブランチの実行はブランチの名前から、master の実行（マージのコミットの検査）は
   // 実行の名前（コミットの件名。src/facts.js: subjectTasks）から、issue の番号を読む。master の検査の実行は、その変更を待つ親も決め直すので、
-  // 矢印1本の先へ広げる。master の最新の検査が落ちて終わったら、落ちを直す issue（masterFailure）も決め直す。
+  // 矢印1本の先へ広げる。master の検査の実行が終わったら、その実行が含む前のコミットのうち実行が取り消されたもの（cancelledBefore）と、
+  // master の最新の検査が落ちたなら落ちを直す issue（masterFailure）も決め直す。
   async workflow_run(gh, config, p) {
     const w = p.workflow_run;
     if (w.head_branch !== config.base) return { numbers: branch(config, w.head_branch) };
     const checks = w.path.endsWith(`/${config.checks.workflow}`);
-    const failure = checks && p.action === "completed" ? await masterFailure(gh, config, w) : null;
-    return { numbers: [...subjectTasks(w.display_title), ...(failure ? [failure] : [])], around: checks };
+    const done = checks && p.action === "completed";
+    const failure = done ? await masterFailure(gh, config, w) : null;
+    const covered = done && w.event === "push" ? await cancelledBefore(gh, config, w) : [];
+    return { numbers: [...new Set([...subjectTasks(w.display_title), ...covered, ...(failure ? [failure] : [])])], around: checks };
   },
 };
 export const route = (gh, config, name, p) => ROUTES[name](gh, config, p);

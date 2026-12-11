@@ -107,9 +107,10 @@ export function useRouteGeneration({
     destination: destinationOverride ?? destination,
   });
 
-  // 表示中の候補を作った条件から変えた欄（候補が無ければ変えていない）。変えただけでは何も起きないことを知らせる。
+  // 表示中の候補を作った条件から変えた欄。変えただけでは何も起きないことを知らせる。候補が無い間と、押した新しい条件で
+  // 作り直している間は変えていないとする。
   const changed: readonly ComparedField[] =
-    generatedConditions != null && hasRoutes
+    generatedConditions != null && hasRoutes && runningSince === null
       ? changedConditions(generatedConditions.input, buildCurrentGenerationInput())
       : [];
 
