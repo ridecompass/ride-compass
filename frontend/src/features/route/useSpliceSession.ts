@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { translate } from "@/i18n/config";
@@ -33,9 +33,9 @@ interface SpliceSession {
   /** 「評価する」で評価した結果。組み合わせをキーに覚え、選び直して戻ったときに投げ直さない
    * （生成APIには回数の上限がある）。 */
   previews: Record<string, RouteCandidate>;
-  /** 評価と適用は同時に走らない。失敗は押した場所（編集パネル）に出す。 */
+  /** 評価と適用は同時に走らない（処理中に押しても何もしない）。失敗は押した場所（編集パネル）に出す。 */
   task: SpliceTask;
-  /** やめたときに、待っている評価の生成を backend ごとやめる（評価は生成の回数に数えられる）。 */
+  /** 編集が終わる・入れ替わると、待っている評価の生成を backend ごとやめる（評価は生成の回数に数えられる）。 */
   abort: AbortController;
 }
 const NO_ALTERNATIVES: StretchAlternative[] = [];
@@ -96,7 +96,16 @@ export function useSpliceSession({
   const clientConfig = useClientConfig();
   // 始めると空から始まり、抜けると中身ごと消える（前回の編集の残りを次へ持ち込まない）。
   const [session, setSplice] = useState<SpliceSession | null>(null);
-  const splice = session !== null && session.basis === generatedInput ? session : null;
+  // 編集中の候補は`routes`から引く——候補が入れ替わったときに編集だけが残ると、地図の地点の編集・候補の選択が
+  // 黙って効かないままになる。
+  const editingRoute =
+    session !== null && session.basis === generatedInput
+      ? (routes.find((route) => route.id === session.routeId) ?? null)
+      : null;
+  const splice = editingRoute === null ? null : session;
+  // 編集が終わる（やめる・作る・作り直す・候補を消す・編集中の候補が無くなる）・始め直すと、前の編集の評価をやめる。
+  const liveAbort = splice?.abort;
+  useEffect(() => () => liveAbort?.abort(), [liveAbort]);
   const updateSplice = (next: (current: SpliceSession) => SpliceSession) =>
     setSplice((current) => (current === null ? null : next(current)));
   const editingRouteId = splice?.routeId ?? null;
@@ -111,9 +120,6 @@ export function useSpliceSession({
   });
   const isLive = (token: symbol) => liveSplice.current?.token === token;
 
-  // 編集中の候補は`routes`から引く——候補が入れ替わったときに編集だけが残ると、地図の地点の編集・候補の選択が
-  // 黙って効かないままになる。
-  const editingRoute = routes.find((route) => route.id === editingRouteId) ?? null;
   // 区間を割る下限（km）。**引けないときは乗り換えの候補を作らない**——ここで既定を
   // 作ると、較正したのとは別の切り方（下限なし＝共有地点すべてで割る）で黙って動く。
   const minStretchKm = clientTuningValue(clientConfig, CLIENT_TUNING_IDS.minStretchKm);
@@ -151,7 +157,11 @@ export function useSpliceSession({
   );
 
   const canEvaluate =
-    splice !== null && editingRoute !== null && splicedShape !== null && appliedAlternatives.length > 0;
+    splice !== null &&
+    editingRoute !== null &&
+    splicedShape !== null &&
+    appliedAlternatives.length > 0 &&
+    spliceTask.status === "idle";
   const failTask = (token: symbol, error: unknown) => {
     if (isLive(token))
       setSpliceTask({ status: "idle", error: errorMessage(error, translate("route.splice.evaluateFailed")) });
@@ -241,10 +251,7 @@ export function useSpliceSession({
         ? null
         : {
             displayed: editingRoute,
-            onCancel: () => {
-              splice?.abort.abort();
-              setSplice(null);
-            },
+            onCancel: () => setSplice(null),
             appliedCount: appliedAlternatives.length,
             hasAlternatives: spliceStretchFeatures.length > 0,
             onUndo: () => changeApplied((applied) => applied.slice(0, -1)),
