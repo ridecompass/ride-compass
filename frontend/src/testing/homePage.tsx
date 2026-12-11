@@ -260,7 +260,10 @@ export function renderHome() {
   const user = userEvent.setup();
   signedInAndConsented();
   const rendered = render(<Home />);
-  act(() => mapOnScreen().emit("load"));
+  act(() => {
+    mapOnScreen().emit("style.load");
+    mapOnScreen().emit("load");
+  });
   return Object.assign(rendered, { user });
 }
 

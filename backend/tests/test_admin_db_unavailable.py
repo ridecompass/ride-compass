@@ -16,17 +16,16 @@ from sqlalchemy.pool import NullPool
 
 from app.api.admin_paths import ADMIN_PATH_PREFIX
 from app.api.failure_replies import install_failure_replies
-from app.domain.cost_axes import EFFORT_AXES
 from app.domain.tuning import TUNING_PARAMETERS
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.infrastructure import database
 from app.main import app
 from tests.admin_auth import AUTH_HEADERS, admin_routes
 from tests.conftest import UNREACHABLE_DATABASE_URL
-from tests.cost_axes_fixture import PRESENTATION
+from tests.cost_axes_fixture import cost_axes
 from tests.tuning_fixture import TUNING
 
-COST_AXES_BODY = {"effort": {axis_id: PRESENTATION for axis_id in EFFORT_AXES}, "burden": {}, "total_lens": PRESENTATION}
+COST_AXES_BODY = cost_axes().model_dump(mode="json")
 
 # 口ごとの(パスの引数を埋めたURL, 本文, DBが落ちたときの状態コード)。母集団はアプリのルートから取るので、
 # 管理APIの口を足してここへ足し忘れるとKeyErrorで落ちる。DBを読まない口とDBの失敗を自分で空へ倒す口は200。
