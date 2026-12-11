@@ -31,13 +31,9 @@ _ROAD_M = 1000.0
 #: 段の境目の秒を求める利用者の値（標準のつまみと倍率）。利用者の値がこれと違うと、同じ事実の道が別の段の色で塗られる。
 _PREFERENCE = CostPreference()
 
-#: 物差し → 段。
-_Facts = Callable[[LensScale], LensBands]
-
-
 def lens_bands(settings: ModelSettings) -> dict[str, LensBands]:
     """レンズid（総合と軸id）→ 地図のレンズの段。"""
-    axes, road_classes = settings.cost_axes, settings.road_classes
+    axes = settings.cost_axes
     parameters = ledger_parameters(_PREFERENCE, settings.tuning)
     steps = int(settings.tuning.value(LENS_SCALE_STEPS_ID))
 
@@ -46,28 +42,23 @@ def lens_bands(settings: ModelSettings) -> dict[str, LensBands]:
 
     result = {TOTAL_LENS_ID: _numeric(axes.total_lens.scale, steps, lambda v: v)}
     for axis_id, item in EFFORT_AXES.items():
-        seconds = seconds_of(axis_id)
+        seconds, scale = seconds_of(axis_id), axes.effort[axis_id].scale
         number = EFFORT_ITEM_RULES[item].number
-        facts: _Facts
         if number is not None:
-            facts = lambda scale: _numeric(scale, steps, lambda v: seconds(**{number.lens_road: v}))  # noqa: E731
+            result[axis_id] = _numeric(scale, steps, lambda v: seconds(**{number.lens_road: v}))
         else:
-            classification = road_classes.rolling_resistance_classification or ""
-            keys = list(road_classes.rolling_resistance_classes.get(classification, {}))
+            keys = list(settings.road_classes.rolling_resistance_tuning_ids())
             per_key = seconds(surface=CategoricalColumn.encode(keys)) if keys else np.zeros(0)
-            facts = lambda scale: _classes(scale, keys, per_key)  # noqa: E731
-        result[axis_id] = facts(axes.effort[axis_id].scale)
+            result[axis_id] = _classes(scale, keys, per_key)
     for axis_id, axis in axes.burden.items():
         burden, seconds = axis.burden, seconds_of(axis_id)
         if isinstance(burden, CategoricalBurden):
             keys = list(burden.per_km)
             per_key = seconds(burden=np.array([burden.per_km[key] for key in keys], dtype=np.float64))
-            facts = lambda scale: _classes(scale, keys, per_key)  # noqa: E731
+            result[axis_id] = _classes(axis.scale, keys, per_key)
         else:
             points = burden.points
-            facts = lambda scale: _numeric(  # noqa: E731
-                scale, steps, lambda v: seconds(burden=evaluate_breakpoint_linear(v, points)))
-        result[axis_id] = facts(axis.scale)
+            result[axis_id] = _numeric(axis.scale, steps, lambda v: seconds(burden=evaluate_breakpoint_linear(v, points)))
     return result
 
 
