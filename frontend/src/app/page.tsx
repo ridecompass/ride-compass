@@ -305,7 +305,6 @@ function HomeMap({ open }: { open: boolean }) {
             selectionOwner={mapSelectionOwner}
             focusPoint={focusPoint}
             onFocusPoint={setFocusPoint}
-            departureTime={ride.departure.at}
             isMobile={isMobile}
             sheetExpanded={sheetExpanded}
             usageGuideActive={usageGuideActive}

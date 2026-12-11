@@ -17,7 +17,7 @@ const PROGRESS = translate("route.generation.running", { seconds: "3" });
 
 describe("生成", () => {
   it.each([
-    ["作っている間は、進み方", { running: true, conditionsDirty: true }, PROGRESS],
+    ["作っている間は、進み方", { running: true, conditionsDirty: false }, PROGRESS],
     [
       "条件を変えたあとは、変えたことを添えた名前",
       { running: false, conditionsDirty: true },
