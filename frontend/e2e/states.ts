@@ -72,15 +72,20 @@ export async function generate(page: Page, width: WidthName): Promise<void> {
   await settle(page);
 }
 
-// 乗り換え後の段階の段取り。目的地へ向かう2候補が途中の1区間だけ別の道（N1 → VIA → N2）を通り、その区間が乗り換え先になる。
+// 乗り換え後の段階の段取り。目的地へ向かう2候補が途中の2区間で別の道（N1 → VIA → N2 と N2 → X → D）を通り、前の区間が乗り換え先になる。
+// 2区間で分かれるので、1つ目だけを乗り換えた道はどちらの候補とも違い、決めると編集で作ったルートとして並ぶ。
 // 地点は出発地（installApiMocks の現在地）の近くに置く。
 const SPLICE_PLACES: Places = {
   S: [139.7387, 35.7597],
   N1: [139.7406, 35.7604],
   VIA: [139.7421, 35.7634],
   N2: [139.7436, 35.7613],
+  X: [139.7451, 35.76],
   D: [139.7466, 35.7622],
 };
+
+/** 入れ替えの評価の要求（`spliced_edge_ids`を持つ生成）に返すジョブの id。 */
+const SPLICED_JOB_ID = "e2e-spliced-job";
 
 /** 走査の費用の軸の一覧が持つ道のストレスの軸の数。公開の軸が増えると見込む最大の数で、軸が並ぶ部品の溢れをこの数で見る。 */
 const SCAN_BURDEN_AXES = 25;
@@ -128,24 +133,33 @@ export async function clickVisible(page: Page, lngLat: readonly [number, number]
   await clickMap(page, lngLat as [number, number]);
 }
 
+/** 目的地へ向かい、`SPLICE_PLACES` の地点を順に通る候補。距離は通る区間の長さの和。 */
+function spliceRoute(id: string, names: readonly string[]) {
+  const shape = routeThrough(SPLICE_PLACES, names);
+  const distanceKm = shape.segments.reduce((km, segment) => km + segment.distance_km, 0);
+  return makeRouteCandidate({ ...shape, id, kind: "destination", distance_km: distanceKm });
+}
+
 /** 目的地を置いて2候補を生成し、1つ目の候補で合成を始めて乗り換え先を1つ押し、基本の状態へ戻して落ち着くまで待つ。 */
 export async function splice(page: Page, width: WidthName): Promise<void> {
   const result = routeGenerateResponseFixture();
   result.routes = [
-    makeRouteCandidate({
-      ...routeThrough(SPLICE_PLACES, ["S", "N1", "N2", "D"]),
-      id: "route-1",
-      kind: "destination",
-      distance_km: 3.1,
-    }),
-    makeRouteCandidate({
-      ...routeThrough(SPLICE_PLACES, ["S", "N1", "VIA", "N2", "D"]),
-      id: "route-2",
-      kind: "destination",
-      distance_km: 3.6,
-    }),
+    spliceRoute("route-1", ["S", "N1", "N2", "D"]),
+    spliceRoute("route-2", ["S", "N1", "VIA", "N2", "X", "D"]),
   ];
+  // 入れ替えの評価には、渡した辺の並びを通る1本を返す。辺の id は `routeThrough` の「<始めの地点>-<終わりの地点>」なので、
+  // 並びから通る地点を戻す。
+  let spliced: string[] = [];
+  await page.route(`${API_BASE}/api/routes/generate`, async (route) => {
+    const edges = (route.request().postDataJSON() as { spliced_edge_ids?: string[] | null }).spliced_edge_ids;
+    if (!edges) return route.fallback();
+    spliced = [edges[0].split("-")[0], ...edges.map((edge) => edge.split("-")[1])];
+    await route.fulfill({ status: 202, json: { job_id: SPLICED_JOB_ID } });
+  });
   await page.route(`${API_BASE}/api/routes/generate/*`, (route) => route.fulfill({ json: doneJobFixture(result) }));
+  await page.route(`${API_BASE}/api/routes/generate/${SPLICED_JOB_ID}*`, (route) =>
+    route.fulfill({ json: doneJobFixture({ ...result, routes: [spliceRoute("spliced", spliced)] }) }),
+  );
   const settings = width === "mobile" ? await openMobileSheet(page, "settings") : null;
   const scope = settings ?? page;
   if (settings) await expandMobileSheet(settings);
