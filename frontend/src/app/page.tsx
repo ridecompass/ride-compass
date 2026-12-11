@@ -169,7 +169,7 @@ function HomeMap({ open }: { open: boolean }) {
     if (mapSelectionOwner !== null) results.selectSegment(null);
   }
 
-  // 出発時刻と巡航速度を変える札（スマホは板の旅程、PC は地図の右の列）。
+  // 出発時刻と巡航速度を変える札（板の旅程の札）。
   const rideConditionProps = {
     departureTime: ride.departure.at,
     onDepartureTimeChange: ride.departure.setAt,
@@ -305,6 +305,7 @@ function HomeMap({ open }: { open: boolean }) {
             selectionOwner={mapSelectionOwner}
             focusPoint={focusPoint}
             onFocusPoint={setFocusPoint}
+            departureTime={ride.departure.at}
             isMobile={isMobile}
             sheetExpanded={sheetExpanded}
             usageGuideActive={usageGuideActive}
