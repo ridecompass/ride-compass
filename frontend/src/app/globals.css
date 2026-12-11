@@ -21,10 +21,10 @@
   --spacing-name: calc(var(--spacing-mark) + 8px);
   /* 地点の行の枠（内の余白`px-row-pad`と縁`--spacing-row-border`）と、縁を含めた行の高さ（`min-h-row`）。一覧の縦の線と、
    * 印を板の端にそろえる一覧のずらし（`-ml-row-edge`）は、ここから導く。 */
-  --spacing-row-pad: calc(var(--spacing) * 2);
+  --spacing-row-pad: var(--space-2);
   --spacing-row-border: 1px;
   --spacing-row-edge: calc(var(--spacing-row-pad) + var(--spacing-row-border));
-  --spacing-row: calc(var(--spacing) * 9);
+  --spacing-row: 2.25rem;
   --shadow-float: 0 1px 4px rgba(0, 0, 0, 0.3);
   /* 地図の下の板の上の縁の影（板を地図から浮かせる）。 */
   --shadow-sheet: 0 -2px 16px rgba(0, 0, 0, 0.3);
