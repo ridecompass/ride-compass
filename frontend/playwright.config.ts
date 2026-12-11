@@ -2,7 +2,7 @@ import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/te
 import { builtApi } from "./scripts/capture/buildMarker.mjs";
 
 // 何をE2Eの対象にするかは .claude/rules/testing-e2e.md パターン4。
-// 実バックエンド・実外部APIには依存しない（e2e/fixtures.ts）。
+// 実バックエンド・実外部APIには依存しない（e2e/apiMocks.ts）。
 
 /** E2E専用のポート。devサーバーや他の作業ツリーのサーバーと取り合わない。 */
 const E2E_PORT = 3100;

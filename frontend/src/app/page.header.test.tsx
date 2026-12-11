@@ -14,6 +14,7 @@ import { SECOND_MS } from "@/lib/duration";
 import refreshIntervals from "@/types/generated/refresh-intervals.json";
 import { heldReplies, onBackend } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
+import { mapOnScreen } from "@/testing/maplibre";
 import { ELSEWHERE, HERE, clickMap, marksAt, renderHome, serveHome } from "@/testing/homePage";
 import { translate } from "@/i18n/config";
 
@@ -45,7 +46,10 @@ describe("ヘッダーとメニュー", () => {
     expect(missing()).not.toHaveAccessibleName(new RegExp(jma));
 
     await user.click(screen.getByRole("button", { name: translate("map.locate.label") }));
-    expect(screen.getByText(translate("common.location.failed"))).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    // 地図に触れたら、文が地図を覆い続けないように消す。
+    act(() => mapOnScreen().touch());
+    expect(screen.queryByRole("alert")).toBeNull();
 
     clickMap(HERE);
     await waitFor(() => expect(missing()).toHaveAccessibleName(new RegExp(jma)));
