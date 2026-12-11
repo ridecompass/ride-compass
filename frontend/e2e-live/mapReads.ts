@@ -7,23 +7,24 @@ import { ROUTE_HIT_TARGET_SEGMENT } from "@/features/map/scene/groups/routes";
 // 実backendへ向けて開いた地図の読み終わりを待ち、描かれたもの（路面・ルートの区間・レンズ）を読む。
 
 /**
- * 地図の全ソースのタイルが読み終わるまで待つ。MapLibreの`idle`は、動き続けるレイヤー（時刻で進む気象の表示等）が
- * あると来ないので使わない。読み終わらないソースは名前を出して落とす。
+ * 地図のカメラが止まり、全ソースのタイルが読み終わるまで待つ。MapLibreの`idle`は、動き続けるレイヤー（時刻で進む気象の表示等）が
+ * あると来ないので使わない。`timeout`（ms）たっても読み終わらないソースは名前を出して落とす。
  */
-export async function settleMap(page: Page): Promise<void> {
-  const pending = await page.evaluate(async () => {
+export async function settleMap(page: Page, { timeout = 45_000 }: { timeout?: number } = {}): Promise<void> {
+  const pending = await page.evaluate(async (limit) => {
     const map = window.__liveMap();
     const unloaded = () => Object.keys(map.getStyle().sources).filter((id) => !map.isSourceLoaded(id));
-    const deadline = performance.now() + 45_000;
+    const deadline = performance.now() + limit;
     let streak = 0;
     while (performance.now() < deadline) {
-      streak = unloaded().length === 0 ? streak + 1 : 0;
+      // 動いている間は、止まる先のタイルをまだ要求していない。
+      streak = !map.isMoving() && unloaded().length === 0 ? streak + 1 : 0;
       if (streak >= 3) return [];
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
     return unloaded();
-  });
-  expect(pending, "45秒たっても読み終わらない地図のソース").toEqual([]);
+  }, timeout);
+  expect(pending, `${timeout / 1000}秒たっても読み終わらない地図のソース`).toEqual([]);
   await page.evaluate(() => window.__e2e.settle());
 }
 
