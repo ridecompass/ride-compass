@@ -141,6 +141,11 @@
    * 拡大・縮小の代わりの倍率のボタンと方位磁針の2つの下端から続ける。 */
   --map-ctrl-stack-top: calc(var(--map-ctrl-margin) + 3 * var(--map-ctrl-button-size) + var(--map-ctrl-stack-gap));
   --map-ctrl-ride-stack-top: calc(var(--map-ctrl-margin) + 2 * var(--map-ctrl-button-size) + var(--map-ctrl-stack-gap));
+  /* 地図の左上の列（1段目が「地図に表示する情報」のボタン）の、地図の端からの間と段の間。2段目の位置より下に置く板は、
+   * 1段目のボタンを覆わない。 */
+  --map-top-left-inset: var(--space-3);
+  --map-top-left-gap: var(--space-2);
+  --map-top-left-second: calc(var(--map-top-left-inset) + var(--map-ctrl-button-size) + var(--map-top-left-gap));
 
   /* スマホ幅かどうか。**幅の分岐を書けるのはメディアクエリだけ**なので、
    * この判定はCSSが持ち、JS（hooks/useIsMobile.ts）はこの旗を読むだけにする。

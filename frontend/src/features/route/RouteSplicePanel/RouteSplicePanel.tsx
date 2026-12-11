@@ -1,6 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
+
+import BottomSheet, {
+  SHEET_CLOSED_HIDDEN,
+  SHEET_SMALL_HIDDEN,
+  type SheetLevel,
+} from "@/components/BottomSheet/BottomSheet";
 
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
@@ -8,6 +15,7 @@ import { NewRouteIcon, RouteDiffIcon, UndoAllIcon, UndoIcon } from "@/components
 import { formatDelta, formatMetric, metricDifferences } from "@/features/route/routeEditDiff";
 import SpliceDeltaBar, { type AxisDelta } from "@/features/route/RouteSplicePanel/SpliceDeltaBar";
 import SpliceMetricGrid from "@/features/route/RouteSplicePanel/SpliceMetricGrid";
+import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { MINUTE_UNIT, secondsToMinutes } from "@/lib/duration";
 import { costAxisColor, costAxisLabel, type PenaltyCatalog } from "@/lib/routePenalty";
 import type { RouteCandidate } from "@/types/route";
@@ -17,7 +25,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { cardVariants } from "@/components/ui/Card/Card";
 
-export interface RouteSplicePanelProps {
+interface RouteSplicePanelProps {
   /** 編集の元。1本に固定で、地図で他候補を押しても変わらない。 */
   displayed: RouteCandidate;
   /** 適用済みの入れ替えの数。 */
@@ -78,7 +86,7 @@ const HEADING_ID = "splice-heading";
  * 区間の入れ替えの画面の上の帯: 左に「やめる」、真ん中に題と(i)、右に「1つ前に戻す」「すべて元に戻す」。その下に押し方の一言
  * （入れ替えられないときはその理由）と、入れ替えた回数。スマホはページの上の帯に替えて出し、PC は編集面の頭に置く。
  */
-export function SpliceScreenBar({
+function SpliceScreenBar({
   displayed,
   appliedCount,
   hasAlternatives,
@@ -142,11 +150,11 @@ function StackedLabel({ text }: { text: string }) {
 }
 
 /**
- * 入れ替えの決める段: 結果の1行（評価の前は元の候補の時間と距離、評価のあとは入れ替えたあとの時間と距離と元との差）・
- * 同じ道の候補の知らせ・失敗の理由と、同じ幅の2列の「評価する」「この形で決める」。区間を出せない候補では何も出さない。
- * `decide`が`primary`のときは「この形で決める」をその画面の主役にする（スマホの専用の画面。PC は「ルート生成」が主役）。
+ * 入れ替えの決める段: 同じ道の候補の知らせ・失敗の理由と、同じ幅の2列の「評価する」「この形で決める」。区間を出せない候補では何も出さない。
+ * `mobile`（スマホの専用の画面）のときは、頭に結果の1行（評価の前は元の候補の時間と距離、評価のあとは入れ替えたあとの時間と距離と
+ * 元との差）を足し、「この形で決める」をその画面の主役にする。PC は同じ値を詳しい比べの表が並べて出し、「ルート生成」が主役。
  */
-export function SpliceDecision({
+function SpliceDecision({
   displayed,
   appliedCount,
   preview,
@@ -157,7 +165,7 @@ export function SpliceDecision({
   onApply,
   applying,
   error,
-  decide,
+  mobile = false,
 }: Pick<
   RouteSplicePanelProps,
   | "displayed"
@@ -170,28 +178,13 @@ export function SpliceDecision({
   | "onApply"
   | "applying"
   | "error"
-> & { decide?: "primary" }) {
+> & { mobile?: boolean }) {
   const t = useTranslations("route.splice");
   if (unavailableFor(displayed)) return null;
-  const metrics = metricDifferences(displayed, preview);
-  const [duration, distance] = (["duration", "distance"] as const).map((figure) =>
-    metrics.find((metric) => metric.figure === figure)!,
-  );
-  const figures = (side: "base" | "after") =>
-    [duration, distance]
-      .flatMap((metric) => (metric[side] === null ? [] : [formatMetric(metric, metric[side])]))
-      .join(" ");
   const sameRouteName = sameRouteId === null ? null : nameOf(sameRouteId);
   return (
     <div className="flex flex-col gap-1.5">
-      <p className={textVariants({ variant: "hint" })} data-state={preview ? "evaluated" : "base"}>
-        {preview
-          ? t("summaryAfter", { figures: figures("after") })
-          : t("summaryBase", { name: nameOf(displayed.id), figures: figures("base") })}
-        {preview && duration.delta !== null && (
-          <span>{t("summaryDelta", { delta: `${formatDelta(duration.delta, duration.digits)}${MINUTE_UNIT}` })}</span>
-        )}
-      </p>
+      {mobile && <SpliceSummary displayed={displayed} preview={preview} nameOf={nameOf} />}
       {sameRouteName !== null && (
         <p className={textVariants({ variant: "hint" })}>{t("sameRoute", { name: sameRouteName })}</p>
       )}
@@ -204,7 +197,7 @@ export function SpliceDecision({
         {/* 同じ道なら押しても新しく足さずにその候補を選ぶので、決める操作をその候補への切り替えに替える。 */}
         {sameRouteName === null ? (
           <Button
-            variant={decide}
+            variant={mobile ? "primary" : undefined}
             onClick={onApply}
             disabled={appliedCount === 0}
             aria-busy={applying}
@@ -223,11 +216,38 @@ export function SpliceDecision({
   );
 }
 
+/** 結果の1行（スマホの板の小の段は詳しい比べの表を隠すので、所要時間と距離をここで読ませる）。 */
+function SpliceSummary({
+  displayed,
+  preview,
+  nameOf,
+}: Pick<RouteSplicePanelProps, "displayed" | "preview" | "nameOf">) {
+  const t = useTranslations("route.splice");
+  const metrics = metricDifferences(displayed, preview);
+  const [duration, distance] = (["duration", "distance"] as const).map((figure) =>
+    metrics.find((metric) => metric.figure === figure)!,
+  );
+  const figures = (side: "base" | "after") =>
+    [duration, distance]
+      .flatMap((metric) => (metric[side] === null ? [] : [formatMetric(metric, metric[side])]))
+      .join(" ");
+  return (
+    <p className={textVariants({ variant: "hint" })} data-state={preview ? "evaluated" : "base"}>
+      {preview
+        ? t("summaryAfter", { figures: figures("after") })
+        : t("summaryBase", { name: nameOf(displayed.id), figures: figures("base") })}
+      {preview && duration.delta !== null && (
+        <span>{t("summaryDelta", { delta: `${formatDelta(duration.delta, duration.digits)}${duration.unit}` })}</span>
+      )}
+    </p>
+  );
+}
+
 /**
  * 入れ替えの詳しい比べ: 距離・時間・負荷の表（元 → 入れ替え後、差）と要因ごとの差の棒と、棒の下に大きい要因の差。
  * スマホの板では引き上げた段にだけ出す。区間を出せない候補では何も出さない。
  */
-export function SpliceComparison({
+function SpliceComparison({
   displayed,
   preview,
   catalog,
@@ -273,5 +293,38 @@ export default function RouteSplicePanel(props: RouteSplicePanelProps) {
       <SpliceDecision {...props} />
       <SpliceComparison {...props} />
     </section>
+  );
+}
+
+/**
+ * スマホの区間の入れ替えの画面の上の帯。ページの上の帯に替えて出し、下の板（`MobileSpliceSheet`）と対で専用の画面にする。
+ */
+export function MobileSpliceBar(props: Omit<RouteSplicePanelProps, "nameOf" | "catalog">) {
+  return (
+    <header className="flex-shrink-0 border-b border-border bg-surface px-3 py-1">
+      <SpliceScreenBar {...props} headingLevel="h2" />
+    </header>
+  );
+}
+
+/**
+ * スマホの区間の入れ替えの画面の下の板。地図を広く残すため小の段で開き、小の段は結果の1行と「評価する」「この形で決める」だけにし、
+ * 距離・時間・負荷の表と要因ごとの差の棒は引き上げた中の段にだけ出す。段は候補の板と分けて持ち、開くたびに小から始める。
+ */
+export function MobileSpliceSheet(props: Omit<RouteSplicePanelProps, "catalog">) {
+  const t = useTranslations("route.splice");
+  const catalog = useCostAxisCatalog();
+  const [level, setLevel] = useState<SheetLevel>("small");
+  return (
+    <BottomSheet
+      level={level}
+      onLevelChange={setLevel}
+      title={t("heading")}
+      header={<SpliceDecision {...props} mobile />}
+    >
+      <div className={`${SHEET_CLOSED_HIDDEN} ${SHEET_SMALL_HIDDEN}`}>
+        <SpliceComparison {...props} catalog={catalog} />
+      </div>
+    </BottomSheet>
   );
 }
