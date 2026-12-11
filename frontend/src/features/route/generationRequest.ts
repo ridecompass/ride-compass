@@ -1,6 +1,6 @@
 import type { Coordinates, CostPreference, RoadAvoidanceOverride, RouteGenerateRequest } from "@/types/route";
 
-// 生成リクエストのpayloadと、前に作ったときから条件を変えたか（`conditionsChanged`）を**同じ入力から**決める。
+// 生成リクエストのpayloadと、前に作ったときから変えた条件（`changedConditions`）を**同じ入力から**決める。
 // 比べるのは入力の欄の全部（出発時刻だけは選んだときだけ）なので、送るのに比べない値を作れない。
 
 /** 生成リクエストを決める入力一式（画面の状態から実効値へ解決済み）。 */
@@ -19,7 +19,7 @@ export interface GenerationInput {
   waypoints: readonly Coordinates[];
   destination: Coordinates | null;
   /** 利用者が出発時刻を明示的に選んだか。falseの間の`startTime`は「今」へ張り付いて
-   * 5分ごとに勝手に進むため、条件の比較には使えない（下記`conditionsChanged`）。 */
+   * 5分ごとに勝手に進むため、条件の比較には使えない（下記`changedConditions`）。 */
   startTimePinned: boolean;
 }
 
@@ -54,7 +54,8 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value);
 }
 
-type ComparedField = Exclude<keyof GenerationInput, "startTimePinned">;
+/** 比べる入力の欄。 */
+export type ComparedField = Exclude<keyof GenerationInput, "startTimePinned">;
 
 /** 比べる値。出発時刻は、利用者が選んだときだけ比べる——選んでいない間は「今」へ5分刻みで追従するので、
  * 放置するだけで値が変わり、何もしていないのに変えたことになってしまう。 */
@@ -63,9 +64,9 @@ function comparedValue(input: GenerationInput, field: ComparedField): unknown {
   return input[field];
 }
 
-/** 前に作ったときの入力から、送る条件を変えたか。 */
-export function conditionsChanged(before: GenerationInput, after: GenerationInput): boolean {
+/** 前に作ったときの入力から変えた、送る条件の欄（変えていなければ空）。 */
+export function changedConditions(before: GenerationInput, after: GenerationInput): ComparedField[] {
   return (Object.keys(after) as (keyof GenerationInput)[])
     .filter((field): field is ComparedField => field !== "startTimePinned")
-    .some((field) => stableStringify(comparedValue(before, field)) !== stableStringify(comparedValue(after, field)));
+    .filter((field) => stableStringify(comparedValue(before, field)) !== stableStringify(comparedValue(after, field)));
 }

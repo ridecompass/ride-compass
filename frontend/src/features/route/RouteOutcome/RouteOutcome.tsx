@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { Fragment, useLayoutEffect, useRef, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 
 import { SHEET_CLOSED_HIDDEN } from "@/components/BottomSheet/BottomSheet";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
@@ -28,6 +28,7 @@ import type { RouteListGroup } from "@/features/route/routeTabLabel";
 import RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
 import WarningText from "@/features/route/WarningText/WarningText";
+import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
 import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route/useRouteGeneration";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
@@ -46,8 +47,8 @@ type RouteGeneration = ReturnType<typeof useRouteGeneration>;
 
 interface RouteOutcomeProps {
   results: RouteResults;
-  /** 生成の進み方・条件のずれ。 */
-  generation: Pick<RouteGeneration, "running" | "progressLabel" | "conditionsDirty" | "destinationCorrected">;
+  /** 生成の進み方・条件のずれと、スマホの旅程の帯の下の「ルート生成」。 */
+  generation: Pick<RouteGeneration, "destinationCorrected"> & ComponentProps<typeof CreateRouteButton>["generation"];
   splice: Pick<SpliceSessionView, "panel">;
   /** 道のりのグラフに重ねるレイヤの選択（走行中の図と共有する）。 */
   profileLayers: ProfileLayerSelection;
@@ -58,6 +59,8 @@ interface RouteOutcomeProps {
   /** 選んだ候補の詳細（道のりのグラフ・注意・元との違い）を開く（スマホ）。あれば詳細をここに出さず入口（「区間ごとの負荷」）を置き、
    * 無ければ（PC）詳細をカードの下に続けて出す。 */
   onOpenDetail?: () => void;
+  /** スマホの旅程の帯。あれば小の段からカードの上に出し、条件を変えたらその下に「ルート生成」を添える（候補の板のまま作り直す）。 */
+  itinerary?: ReactNode;
 }
 
 /** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの負荷（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
@@ -83,6 +86,7 @@ export default function RouteOutcome({
   onRide,
   mapTheme,
   onOpenDetail,
+  itinerary,
 }: RouteOutcomeProps) {
   const t = useTranslations("route");
   const costCatalog = useCostAxisCatalog();
@@ -120,7 +124,6 @@ export default function RouteOutcome({
 
   const { entries, nameOf } = results;
   const selectedRoute = results.shownCandidate;
-  // 閉じた板は、作っている間の進み方と、選んだ候補の「走行開始」だけを見せる。
   const ride = selectedRoute && onRide && <RideRouteButton route={selectedRoute} onRide={onRide} />;
   // 編集中は同じ場所が編集面になる（「ルート編集」という別の置き場を持たない）。元は1本に固定で、相手を
   // 選び直しても変わらない。
@@ -134,19 +137,32 @@ export default function RouteOutcome({
   }
 
   // 候補のカードの1段で、カードを押すと候補を選ぶ。カードは所要時間・距離・負荷を持ち、開かずに見比べられる。カードの下に
-  // 詳細の入口（スマホ）と「走行開始」を置き、PC は詳細を続けて出す。
+  // 詳細の入口（スマホ）か「走行開始」と詳細（PC）を置く。
   const best = bestCardValues(routes);
   const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
+  const dirty = generation.conditionsDirty && !generation.running;
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,
   );
 
   return (
     <>
+      {/* 閉じた板は、上の行と作っている間の進み方とカードだけを見せる。 */}
+      {itinerary && (
+        <div className={cn("contents", SHEET_CLOSED_HIDDEN)}>
+          {itinerary}
+          {dirty && (
+            <SplitRow
+              start={<WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
+              end={<CreateRouteButton generation={generation} />}
+            />
+          )}
+        </div>
+      )}
       {progress}
       <div className={cn("contents", SHEET_CLOSED_HIDDEN)}>
-        {generation.conditionsDirty && !generation.running && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
+        {dirty && !itinerary && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
         {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
         {windNotice !== null && <WarningText>{windNotice}</WarningText>}
         {reusedRouteId !== null && (
@@ -156,49 +172,47 @@ export default function RouteOutcome({
         )}
       </div>
       <div className="flex flex-col gap-2">
-        <div className={cn("contents", SHEET_CLOSED_HIDDEN)}>
-          {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
-              板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
-          <ChoiceCards ref={listRef} aria-label={t("outcome.list")}>
-            {entries.map(({ route, group, name }, index) => {
-              const mark = hasMark(group) ? { Icon: GROUP_MARKS[group], meaning: t(`outcome.group.${group}`) } : null;
-              const selected = route.id === selectedRoute?.id;
-              return (
-                <Fragment key={route.id}>
-                  {index > 0 && group !== entries[index - 1].group && <ChoiceCardsDivider />}
-                  {/* 段の中の空白は見た目には出ず、読み上げの名前でだけ項目を区切る。 */}
-                  <ChoiceCard
-                    ref={selected ? selectedCardRef : undefined}
-                    selected={selected}
-                    usage={tabUsage}
-                    // 選び直し（まだ選んでいない先頭のカードも選ぶ）、選んでいたカードでも押したらそのルートの全体へ収める。
-                    onClick={() => {
-                      if (route.id !== selectedRouteId) results.selectRoute(route.id);
-                      results.focusRoute();
-                    }}
-                    bandColor={penaltyColor(route)}
-                  >
-                    <span className="flex flex-col items-start whitespace-nowrap">
-                      <span className="text-caption inline-flex items-center gap-1 font-normal">
-                        {mark && (
-                          <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
-                            <mark.Icon />
-                          </span>
-                        )}
-                        {name}
-                      </span>{" "}
-                      <CandidateCardFigures route={route} best={best} />
-                    </span>
-                  </ChoiceCard>
-                </Fragment>
-              );
-            })}
-          </ChoiceCards>
-        </div>
+        {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
+            板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
+        <ChoiceCards ref={listRef} aria-label={t("outcome.list")}>
+          {entries.map(({ route, group, name }, index) => {
+            const mark = hasMark(group) ? { Icon: GROUP_MARKS[group], meaning: t(`outcome.group.${group}`) } : null;
+            const selected = route.id === selectedRoute?.id;
+            return (
+              <Fragment key={route.id}>
+                {index > 0 && group !== entries[index - 1].group && <ChoiceCardsDivider />}
+                {/* 段の中の空白は見た目には出ず、読み上げの名前でだけ項目を区切る。 */}
+                <ChoiceCard
+                  ref={selected ? selectedCardRef : undefined}
+                  selected={selected}
+                  usage={tabUsage}
+                  // 選び直し（まだ選んでいない先頭のカードも選ぶ）、選んでいたカードでも押したらそのルートの全体へ収める。
+                  onClick={() => {
+                    if (route.id !== selectedRouteId) results.selectRoute(route.id);
+                    results.focusRoute();
+                  }}
+                  bandColor={penaltyColor(route)}
+                >
+                  <span className="flex flex-col items-start whitespace-nowrap">
+                    <span className="text-caption inline-flex items-center gap-1 font-normal">
+                      {mark && (
+                        <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
+                          <mark.Icon />
+                        </span>
+                      )}
+                      {name}
+                    </span>{" "}
+                    <CandidateCardFigures route={route} best={best} />
+                  </span>
+                </ChoiceCard>
+              </Fragment>
+            );
+          })}
+        </ChoiceCards>
         {selectedRoute && (onOpenDetail || onRide) && (
           // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
           <SplitRow
-            className="min-h-11"
+            className={cn(ride && "min-h-11")}
             start={
               onOpenDetail && (
                 <Button

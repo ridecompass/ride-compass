@@ -3,6 +3,7 @@
  *
  * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件を変える」「候補へ戻る」で顔が移ること・
  * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補の板へ移り、作り直しをやめると条件の板に残ること・
+ * 候補の板の上の行に「走行開始」を置き、その下の旅程の帯で条件を変えると、変えた札に印を付け、候補の板のまま作り直せること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は「ルート生成」の右の距離のボタンから選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
  * 閉じた段の「ルート生成」の左に、どこから何を作るかを出し、押すと開くこと・
@@ -237,6 +238,64 @@ describe("スマホの板", () => {
     await waitFor(() => expect(jobs.cancelled).toHaveLength(1));
     expect(screen.queryByRole("region", { name: translate("route.outcome.list") })).not.toBeInTheDocument();
     expect(remake()).toBeEnabled();
+  });
+
+  it("候補の板は、上の行に「条件を変える」と ⓘ・⋮・「走行開始」を置き、カードの下は「区間ごとの負荷 ›」だけにする。上の行の下に生成の板と同じ旅程の帯を出し、札で条件を変えるとその札に印を付け、帯の下に「ルート生成」を出し、押すと候補の板のまま作り直す", async () => {
+    useMobileLayout();
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    const board = within(await screen.findByRole("region", { name: translate("route.outcome.list") }));
+    const list = board.getByRole("list", { name: translate("route.outcome.list") });
+    const ride = board.getByRole("button", { name: translate("route.candidate.ride") });
+    const chip = (name: string) =>
+      board.getByRole("button", {
+        name: new RegExp(`^${translate("conditions.bar.withValue", { name, value: "" })}`),
+      });
+    const speedChip = () => chip(translate("conditions.speed.name"));
+    const remake = () => board.queryByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) });
+    /** 画面の並び（上の行・帯・カード・カードの下の行）を、要素の前後で見る。 */
+    const expectOrder = (...elements: HTMLElement[]) =>
+      elements
+        .slice(1)
+        .forEach((element, i) =>
+          expect(elements[i].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(),
+        );
+
+    expectOrder(
+      board.getByRole("button", { name: CHANGE_CONDITIONS }),
+      board.getByRole("button", { name: translate("common.moreMenu") }),
+      ride,
+      chip(translate("conditions.departure.name")),
+      speedChip(),
+      list,
+      board.getByRole("button", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }),
+    );
+    expect(board.getAllByRole("button", { name: translate("route.candidate.ride") })).toHaveLength(1);
+    expect(remake()).toBeNull();
+
+    // 帯の札は、生成の板と同じく押した部品だけを開く。
+    await user.click(speedChip());
+    expect(speedChip()).toHaveAttribute("aria-expanded", "true");
+    await user.click(
+      await screen.findByRole("button", { name: translate("conditions.speed.typeLabel", { value: "20km/h" }) }),
+    );
+    const speed = screen.getByRole("spinbutton", { name: translate("conditions.speed.input") });
+    await user.clear(speed);
+    await user.type(speed, "25");
+    await user.keyboard("{Escape}");
+    expect(speedChip()).toHaveAttribute("data-changed", "true");
+    expect(chip(translate("conditions.departure.name"))).not.toHaveAttribute("data-changed");
+
+    jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
+    const before = jobs.submitted.length;
+    await user.click(remake()!);
+    await waitFor(() => expect(jobs.submitted).toHaveLength(before + 1));
+    expect(jobs.submitted[before].body).toMatchObject({ assumed_speed_kmh: 25 });
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
+    expect(outcomeBoard()).toBeInTheDocument();
+    expect(speedChip()).not.toHaveAttribute("data-changed");
+    expect(remake()).toBeNull();
   });
 
   it("スマホで板を中の段へ広げている間は、地図の左下の全体図を出さず、小へ戻すと出す", async () => {
