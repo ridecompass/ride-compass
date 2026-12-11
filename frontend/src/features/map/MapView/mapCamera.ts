@@ -22,9 +22,9 @@ export function revealPath(map: MapLibreMap, path: readonly Position[], reserveB
   runWhenStyleReady(map, () => {
     const visible = visiblePadding(map.getCanvas());
     const padding = { ...visible, bottom: visible.bottom + reserveBelowPx };
+    debugLog("map:viewport", "線を見せる余白", { padding });
     const box = visibleScreenBox(map, padding);
     if (path.every((point) => onScreen(map, point, box))) return;
-    debugLog("map:viewport", "線を収める", { padding });
     map.fitBounds(bounds, {
       padding,
       maxZoom: map.getZoom(),
