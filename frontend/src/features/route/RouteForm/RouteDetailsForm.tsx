@@ -13,7 +13,6 @@ import type { ReactNode } from "react";
 
 import { SHEET_CLOSED_HIDDEN } from "@/components/BottomSheet/BottomSheet";
 import { TabsContent } from "@/components/ui/Tabs/Tabs";
-import { cn } from "@/lib/cn";
 
 interface RouteDetailsFormProps {
   conditions: GenerationConditionsState;
@@ -49,14 +48,14 @@ export default function RouteDetailsForm({
   return (
     <>
       {/* スマホの板を閉じた段では隠す（板の見出しと、下の「ルート生成」だけを残す）。 */}
-      <KeptTabContent value="weights" className={cn(SHEET_CLOSED_HIDDEN, "pt-2")}>
+      <KeptTabContent value="weights">
         {profilePicker}
         <RouteSettingsPanel
           costPreference={conditions.costPreference}
           onCostPreferenceChange={conditions.setCostPreference}
         />
       </KeptTabContent>
-      <KeptTabContent value="exclusions" className={cn(SHEET_CLOSED_HIDDEN, "pt-2")}>
+      <KeptTabContent value="exclusions">
         {profilePicker}
         <HardFilterPanel
           avoidance={avoidance}
@@ -65,7 +64,7 @@ export default function RouteDetailsForm({
           roadTabMap={roadTabMap}
         />
       </KeptTabContent>
-      <KeptTabContent value="saved" className={cn(SHEET_CLOSED_HIDDEN, "pt-2")}>
+      <KeptTabContent value="saved">
         <div className="flex flex-col gap-2">
           <SaveConditionsButton
             saved={savedConditions.saved}
@@ -87,9 +86,9 @@ export default function RouteDetailsForm({
 }
 
 // forceMount+data-stateでの表示切替。「保存済み」タブの名前の下書きはローカルstateで持つため、タブ切替のたびにアンマウントすると失われる。
-function KeptTabContent({ value, className, children }: { value: string; className?: string; children: ReactNode }) {
+function KeptTabContent({ value, children }: { value: string; children: ReactNode }) {
   return (
-    <TabsContent value={value} forceMount className={cn("data-[state=inactive]:hidden", className)}>
+    <TabsContent value={value} forceMount className={`data-[state=inactive]:hidden ${SHEET_CLOSED_HIDDEN} pt-2`}>
       {children}
     </TabsContent>
   );

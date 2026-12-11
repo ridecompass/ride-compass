@@ -27,16 +27,18 @@ export function mapTapModeOf(panel: Panel | null, settingsTab: SettingsTab, edit
 
 /**
  * 画面の枠: デスクトップの左の列の畳み・モバイルの板の顔と段・地図で効いているパネル。
- * `navigating` は走行モードの間（パネルは帯の「ルート」で出す）。`hasRoutes` は候補が1本でもあるか。
+ * `navigating` は走行モードの間（パネルは帯の「ルート」で出す）。`hasRoutes` は候補が1本でもあるか。`splicing` は区間を入れ替えているか。
  */
 export function usePagePanels({
   navigating,
   isMobile,
   hasRoutes,
+  splicing,
 }: {
   navigating: boolean;
   isMobile: boolean;
   hasRoutes: boolean;
+  splicing: boolean;
 }) {
   const t = useTranslations("route");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -72,8 +74,8 @@ export function usePagePanels({
     openClosedSheet();
   }, [openClosedSheet]);
 
-  // 生成と乗り換えの結果（候補も失敗も）は「ルートの候補」でしか中身が見えないので、デスクトップはその区分を地図で効かせ、モバイルは
-  // 候補が出たら板を候補の顔で見せる。候補0件と失敗は窓で知らせるので、板は条件の顔のまま（直す条件をそのまま見せる）。
+  // 生成と乗り換えの結果が出たら、デスクトップは「ルートの候補」の区分を地図で効かせ、モバイルは候補が出たときだけ板を候補の顔で
+  // 見せる。候補0件と失敗では、板は条件の顔のまま（直す条件をそのまま見せる）。
   const notifyRouteOutcome = useCallback(
     (outcome: RouteOutcomeKind) => {
       setLastTouchedPanel("routeOutcome");
@@ -139,6 +141,9 @@ export function usePagePanels({
     showRouteSettings,
     panelsShown,
     desktopPanels,
+    // スマホで区間の入れ替えの専用の画面を出しているか。上の帯と下の板はどちらもこれだけを読み、板の顔より先に効く（片方だけが
+    // 入れ替えの画面になると、やめる口と決める口が別の画面に分かれる）。
+    spliceScreen: isMobile && panelsShown && splicing,
     // 「ルート設定」が画面に見えているか（モバイルは板が条件の顔、デスクトップは出していて畳んでいない左の列）。地図で効いている
     // 区分（`activePanel`）と違い、もう一方の区分を触っても変わらない。
     routeSettingsShown: isMobile ? activePanel === "routeSettings" : desktopPanels,
