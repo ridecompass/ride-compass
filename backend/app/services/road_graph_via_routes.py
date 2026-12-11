@@ -17,8 +17,10 @@ from app.domain.route_search import (
 from app.domain.tree_paths import JunctionPaths, add_terminal_candidate, combine_forward_backward_at_nodes
 from app.domain.route_diversity import EdgeSetOverlap, select_diverse_by_overlap
 from app.domain.wind import (
+    ROUTE_DETOUR_RATIO,
     cruise_hours,
     estimate_passage_hours,
+    measured_detour_ratio_or_default,
     reached_or_estimated_hours,
     straight_line_hours,
 )
@@ -36,7 +38,6 @@ from app.services.road_graph_context import (
     path_km,
     LastStep,
     measured_detour_ratio,
-    learn_detour_ratio,
     traveled_columns,
 )
 
@@ -80,7 +81,7 @@ async def select_via_nodes(
 
     tree_started = start_timer()
     # 往路レグを、最後の固定点→終点の見込み所要時間ぶんの時刻ビンで組み直す。
-    last_hours = straight_line_hours(start_point, destination, context.composer.speed_kmh, context.composer.detour_ratio)
+    last_hours = straight_line_hours(start_point, destination, context.composer.speed_kmh, ROUTE_DETOUR_RATIO)
     # 最後の区間は往路のレグで探して帰りのレグで評価するので、交通規制は「最後の固定点〜終点の見込み」の時間帯で1回だけ判定し、
     # 2つのレグに同じ判定を持たせる。
     last_window = (fixed_hours, fixed_hours + last_hours)
@@ -93,12 +94,12 @@ async def select_via_nodes(
         lambda: forward_search(context, leg_index, start_node, fixed.last_step, traveled=traveled).tree(context)
     )
 
-    # 迂回率は前向き木（走り出す点から`DETOUR_RATIO_MIN_ROAD_M`以上先の到達Node）の実測中央値を使い、学習値として保存する。
+    # 迂回率は前向き木（走り出す点から`DETOUR_RATIO_MIN_ROAD_M`以上先の到達Node）の実測中央値を使う。
     reached = np.flatnonzero(
         np.isfinite(forward_tree.node_cost) & (forward_tree.node_length_m >= DETOUR_RATIO_MIN_ROAD_M)
     )
     detour_ratio_median = measured_detour_ratio(context, start_node, reached, forward_tree.node_length_m[reached])
-    inbound_detour_ratio = learn_detour_ratio(context, detour_ratio_median)
+    inbound_detour_ratio = measured_detour_ratio_or_default(detour_ratio_median)
     # 後ろ向き木は終点へ向かうレグ: 終点を基準点に、到着予定時刻を
     # 「前段の見込み時間＋走り出す点〜終点の直線距離×迂回率÷仮定速度」に置いて合成する。
     arrival_hours = fixed_hours + straight_line_hours(

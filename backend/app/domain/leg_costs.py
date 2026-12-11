@@ -357,7 +357,6 @@ class LegCostComposer:
         start: datetime,
         speed_kmh: float,
         lazy_row_index: np.ndarray,
-        detour_ratio: float,
         material_fills: MaterialFills,
         burden_fills: Mapping[str, float],
         settings: ModelSettings,
@@ -394,9 +393,6 @@ class LegCostComposer:
         # 1本だけ採るため、探索用グラフに載らないEdgeがある。載らない行は-1にする。
         self._full_row_index = np.full(len(search_materials.distance_m), -1, dtype=np.int64)
         self._full_row_index[lazy_row_index] = np.arange(len(lazy_row_index))
-        # 通過予定時刻の推定に使う迂回率（道なり距離÷直線距離）。探索範囲ごとの学習値が
-        # あればそれ、無ければ`ROUTE_DETOUR_RATIO`。合成には使わず、レグの時刻を置く探索の側が読む。
-        self.detour_ratio = detour_ratio
         self._cache: dict[tuple, LegCostArrays] = {}
         # 時刻ビン（`BinTime`と規制の判定の鍵が鍵）の合成。同じ鍵のビンは、レグの向きや開始時刻が違っても同じ中身なので、往路と
         # 帰りで使い回す。走行の模型（`_ledger_bin`）は風だけで決まるので、規制の判定に依らない。

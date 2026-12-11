@@ -79,12 +79,11 @@ from app.domain.routing import TurnExpandedTree, tree_cost_bound
 from app.domain.tree_paths import TreePathOverlap, turn_expanded_path_edge_indices
 from app.domain.route_diversity import overlap_ratio, physical_overlap_ratio, select_diverse_by_overlap
 from app.domain.wind import (
+    ROUTE_DETOUR_RATIO,
     cruise_hours,
-    detour_ratio_or_default,
-    is_usable_detour_ratio,
+    measured_detour_ratio_or_default,
     straight_line_hours,
 )
-from app.infrastructure import detour_ratio_cache
 from app.services.graph_service import GraphService, network_burden_fills
 from app.domain.loop_routing import LoopShape, LoopTurnaround, TracedLoop, loop_shape, waypoint_offsets_along
 from app.services.weather_service import WeatherService
@@ -108,7 +107,6 @@ from app.services.road_graph_context import (
     LastStep,
     prohibited_turns_along,
     measured_detour_ratio,
-    learn_detour_ratio,
     traveled_columns,
     physical_segments,
 )
@@ -131,8 +129,6 @@ class _SearchGraph:
 
     road: RoadSlice
     lazy_graph: LazyRoadGraph
-    # bboxを覆うタイル集合（学習した迂回率の鍵）。
-    tile_set: frozenset[tuple[int, int, int]]
     # `road_graph_context.py: RoadGraphContext`と同じ意味（フィールドdocstring参照）。`outbound`は基準点（起点側の
     # 座標）から離れていくレグとして合成済みの配列。
     composer: LegCostComposer
@@ -218,7 +214,7 @@ class RoadGraphEngine:
         そのまま渡すだけにする。
         """
         stage_started = start_timer()
-        road, tile_set = await self._graph_service.get_search_slice(bbox, disc, self._settings.road_classes)
+        road = await self._graph_service.get_search_slice(bbox, disc, self._settings.road_classes)
         slice_ms = elapsed_ms(stage_started)
         if road.edge_count == 0:
             return None
@@ -248,9 +244,6 @@ class RoadGraphEngine:
 
         # --- bbox全体ぶんのコスト配列の合成（レグごと。まず起点から離れる往路レグ） ---
         cost_started = start_timer()
-        # 迂回率は同じ探索範囲で前回の往路木から学習した値があればそれを使う（無ければ既定値）。
-        learned_detour_ratio = detour_ratio_cache.get_detour_ratio(tile_set)
-
         def compose_outbound() -> tuple[np.ndarray, LegCostComposer, LegCostArrays]:
             search_masks = compute_search_exclusion(materials, self._road_avoidance, self._avoidance_multipliers)
             regulations = TimedRegulations(
@@ -260,7 +253,6 @@ class RoadGraphEngine:
             composer = LegCostComposer(
                 materials, search_masks,
                 weather_series, start, self._assumed_speed_kmh, lazy_graph.edge_rows,
-                detour_ratio=detour_ratio_or_default(learned_detour_ratio),
                 material_fills=MaterialFills(numeric_means=road.network.numeric_means),
                 burden_fills=network_burden_fills(road.network, self._settings),
                 settings=self._settings,
@@ -269,8 +261,8 @@ class RoadGraphEngine:
             )
             # 準備の往路は所要の見込みを持たない（届く先が決まらない）ので、規制は最初の置いた点（無ければ届く見込みの半径）までの
             # 直線距離×迂回率÷巡航速度の時間帯で判定する。
-            reach_hours = (straight_line_hours(origin, first_point, composer.speed_kmh, composer.detour_ratio)
-                           if first_point is not None else cruise_hours(radius_km * composer.detour_ratio, composer.speed_kmh))
+            reach_hours = (straight_line_hours(origin, first_point, composer.speed_kmh, ROUTE_DETOUR_RATIO)
+                           if first_point is not None else cruise_hours(radius_km * ROUTE_DETOUR_RATIO, composer.speed_kmh))
             # 置いた点を寄せてよいノードは、この時間帯に除く区間（時刻で変わる交通規制を含む）から求める。
             return (composer.excluded_during((0.0, reach_hours)), composer,
                     composer.compose("outbound", 0.0, +1, regulation_hours=(0.0, reach_hours)))
@@ -281,17 +273,15 @@ class RoadGraphEngine:
         total_ms = elapsed_ms(stage_started)
         logger.info(
             "_build_search_graph edges=%d nodes=%d slice_ms=%d weather_ms=%d materials_ms=%d (%s) "
-            "cost_ms=%d graph_ms=%d total_ms=%d speed_kmh=%.1f detour_ratio=%.2f(%s)",
+            "cost_ms=%d graph_ms=%d total_ms=%d speed_kmh=%.1f",
             road.edge_count, road.node_count, slice_ms, weather_ms, materials_ms, steps_note(materials_steps_ms),
             cost_ms, graph_ms, total_ms,
-            self._assumed_speed_kmh, composer.detour_ratio,
-            "learned" if learned_detour_ratio is not None else "default",
+            self._assumed_speed_kmh,
         )
 
         return _SearchGraph(
             road=road,
             lazy_graph=lazy_graph,
-            tile_set=tile_set,
             composer=composer,
             outbound=outbound,
             node_lat=road.node_lat,
@@ -397,7 +387,6 @@ class RoadGraphEngine:
             transition_cost=search.composer.transition_costs(turn_search_seconds(turn_structure, self._turn_cost),
                                                              turn_structure.turn_kickoffs),
             tuning=self._settings.tuning,
-            tile_set=search.tile_set,
         )
 
     def _trace_leg(
@@ -619,7 +608,7 @@ class RoadGraphEngine:
                 turnaround_at(first, second)
                 for first, second in pair_relays(
                     tree, pick(pair_band, pair_closeness_m, pair_count), pair_band, context.node_lat, context.node_lon,
-                    detour_ratio_median if is_usable_detour_ratio(detour_ratio_median) else context.composer.detour_ratio,
+                    measured_detour_ratio_or_default(detour_ratio_median),
                     distance_km, distance_tolerance_km, context.tuning,
                 )
             ]
@@ -630,7 +619,7 @@ class RoadGraphEngine:
             )
 
         # 木のあとの処理（帯・順位付け・方位の表・間引き・往路の取り出し）は帯の点の数だけ重いので、スレッドの先で流す。
-        # 共有の状態へ書く迂回率の学習と帰りレグの差し替えは、ループの上に残す。
+        # 共有の状態へ書く帰りレグの差し替えは、ループの上に残す。
         selection = await run_step(select_from_tree)
         if selection.ring_nodes == 0:
             logger.info(
@@ -638,10 +627,6 @@ class RoadGraphEngine:
                 selection.reached_nodes, band_km[0], band_km[1], fixed_m / 1000, tree_ms,
             )
             return []
-        # 迂回率（道なり距離÷直線距離）の実測中央値を学習値として保存する。周回の合成自体は
-        # 使わない（レグはビンの開始時刻で評価する）が、直線距離を走行時間へ直す係数として
-        # 目的地ルートの到着予定時刻が読む。
-        learn_detour_ratio(context, selection.detour_ratio_median)
         if backward_tree is None:
             # 帰りレグ: 出発地へ向かうレグとして、周回の総所要時間（目標距離÷仮定速度）を出発地への
             # 到着予定時刻に置いて合成する（距離フィルタが目標±許容を強制するため定数扱いできる）。
@@ -842,7 +827,7 @@ def _fixed_leg(context: RoadGraphContext, leg_index: int, from_node: int, to_nod
     leg_start = cruise_hours(cumulative_m / 1000, context.composer.speed_kmh)
     # 経由地のあいだのレグは所要の見込みを持たないので、規制は区間の両端の直線距離×迂回率÷巡航速度の時間帯で判定する。
     reach_hours = straight_line_hours(node_coordinates(context, from_node), node_coordinates(context, to_node),
-                                      context.composer.speed_kmh, context.composer.detour_ratio)
+                                      context.composer.speed_kmh, ROUTE_DETOUR_RATIO)
     return context.composer.compose(
         leg_name(leg_index), leg_start, +1, regulation_hours=(leg_start, leg_start + reach_hours),
     )
