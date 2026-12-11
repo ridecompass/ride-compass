@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Fragment, type ReactNode, type RefObject, useRef, useState } from "react";
 
-import { SHEET_SMALL_HIDDEN } from "@/components/BottomSheet/BottomSheet";
+import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { List } from "@/components/ui/List/List";
 import { Popover } from "@/components/ui/Popover/Popover";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
@@ -114,6 +114,8 @@ export default function PointList({
 }: PointListProps) {
   const t = useTranslations();
   const isMobile = useIsMobile();
+  // スマホの小の段は出発地と終点だけを見せる（経由地を見る・足すのは中の段）。
+  const smallSheet = useSheetLevel() === "small";
   const { loop, waypoints, removeWaypoint, reorderPoints, clearDestination } = conditions;
   const selected = conditions.selectedPoint;
   // 開いている小窓（住所・施設で探すか、保存した地点から選ぶか）。閉じていれば null。
@@ -232,9 +234,8 @@ export default function PointList({
               tabIndex={asked ? -1 : undefined}
               data-point-row
               data-asked={asked}
+              hidden={target.role === "waypoint" && smallSheet}
               className={cn(
-                // 経由地はスマホの小の段では出さない（出発地と終点だけを見せ、足すのも中の段）。
-                target.role === "waypoint" && SHEET_SMALL_HIDDEN,
                 asked && "border-warning! inset-ring inset-ring-warning",
                 drag.dragging === index
                   ? `z-10 bg-surface shadow-float`
@@ -267,7 +268,7 @@ export default function PointList({
         })}
         {loop && <LoopEndRow />}
       </List>
-      {footer && <SplitRow className={SHEET_SMALL_HIDDEN} start={null} end={footer} />}
+      {footer && !smallSheet && <SplitRow start={null} end={footer} />}
       {popover && <PointPopoverAnchor listRef={listRef} />}
       {searching && (
         <PointSearch

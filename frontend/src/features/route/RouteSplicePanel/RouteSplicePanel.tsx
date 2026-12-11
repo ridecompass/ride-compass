@@ -3,11 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 
-import BottomSheet, {
-  SHEET_CLOSED_HIDDEN,
-  SHEET_SMALL_HIDDEN,
-  type SheetLevel,
-} from "@/components/BottomSheet/BottomSheet";
+import BottomSheet, { type SheetLevel } from "@/components/BottomSheet/BottomSheet";
 
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
@@ -337,7 +333,7 @@ export function MobileSpliceSheet(props: Omit<RouteSplicePanelProps, "catalog">)
       title={t("heading")}
       header={<SpliceDecision {...props} mobile />}
     >
-      <div className={`${SHEET_CLOSED_HIDDEN} ${SHEET_SMALL_HIDDEN}`}>
+      <div hidden={level !== "medium"}>
         <SpliceComparison {...props} catalog={catalog} />
       </div>
     </BottomSheet>
