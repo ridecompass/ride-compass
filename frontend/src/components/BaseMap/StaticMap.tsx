@@ -4,7 +4,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import type { Position } from "geojson";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { createBaseMap } from "@/components/BaseMap/baseMap";
+import { createBaseMap, whenBaseMapSettled } from "@/components/BaseMap/baseMap";
 import { MapLoadingBadge } from "@/components/BaseMap/MapLoadingBadge";
 import { cn } from "@/lib/cn";
 import { computePathBounds } from "@/lib/routeFit";
@@ -37,9 +37,7 @@ export default function StaticMap({ paths, startZoom, padding, maxZoom, classNam
     if (!containerRef.current || first === undefined) return;
     setLoading(true);
     const map = createBaseMap({ container: containerRef.current, center: [first[0], first[1]], zoom: startZoom });
-    // 描ける前の失敗はスタイルが取れていない（`load`が来ない）ので、札を外して輪を回し続けない。描けた後の失敗は札をもう外している。
-    map.once("load", () => setLoading(false));
-    map.on("error", () => setLoading(false));
+    whenBaseMapSettled(map, () => setLoading(false));
     create(map);
     const bounds = computePathBounds(paths);
     // maplibre は渡した欄を既定へ重ねるので、`maxZoom: undefined`を置くと上限が消えて寄せ先が NaN になる。
