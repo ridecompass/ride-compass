@@ -3,6 +3,10 @@
  * 受けるのは**地図の中身を変える呼び出しと、その判断に使う問い合わせ**だけで、
  * 描画そのものは行わない。`maplibre-gl` の地図の代役（`testing/maplibreStandIn/map.ts`）も、地図の中身の記録にこれを使う。
  */
+import type { Map as MapLibreMap } from "maplibre-gl";
+
+import { markBaseMapLoaded } from "@/components/BaseMap/baseMapStage";
+
 interface TraceEntry {
   readonly call: string;
   readonly args: readonly unknown[];
@@ -94,9 +98,6 @@ export function createRecordingMap(options: { basemapLayerIds?: readonly string[
   };
 
   const map = {
-    // 描けた地図の読み込みの段（`components/BaseMap/baseMap.ts: hasBaseMapLoaded`が読む）。
-    __rcBaseMapStage: "loaded",
-
     getStyle: () =>
       styleLoading
         ? undefined
@@ -203,6 +204,8 @@ export function createRecordingMap(options: { basemapLayerIds?: readonly string[
       else layer.filter = filter;
     },
   };
+  // 一度描けた地図として始まる。
+  markBaseMapLoaded(map as unknown as MapLibreMap);
 
   const handle: RecordingMap = {
     trace,

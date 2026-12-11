@@ -10,26 +10,17 @@
 import { describe, expect, it } from "vitest";
 
 import { evaluateExpressionAtZoom as evaluateAt } from "@/testing/mapExpressions";
+import { POINT_TILES } from "@/testing/mapSceneDeclarations";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 
 import { POINT_LAYERS, type PointLayer } from "@/lib/mapDisplay/pointLayers";
 
 import { POINT_IMAGES, pointGroup } from "./points";
 
-const TILES = {
-  urls: {
-    poi: ["https://example.test/poi/{z}/{x}/{y}"],
-    accident: ["https://example.test/accident/{z}/{x}/{y}"],
-    stop_place: ["https://example.test/stop_place/{z}/{x}/{y}"],
-  },
-  minZoom: 10,
-  maxZoom: 14,
-};
-
 /** 寄せた地図の倍率。 */
 const NEAR_ZOOM = 20;
 
-const POINT_SCENE_LAYERS = pointGroup.build({ tiles: TILES, visible: {}, hiddenKeys: {}, nearPath: null }).layers;
+const POINT_SCENE_LAYERS = pointGroup.build({ tiles: POINT_TILES, visible: {}, hiddenKeys: {}, nearPath: null }).layers;
 
 function layerOf(role: string) {
   const layer = POINT_SCENE_LAYERS.find((l) => l.role === role);

@@ -5,7 +5,8 @@ import type * as maplibregl from "maplibre-gl";
 import type { ErrorEvent as MapLibreErrorEvent, Map as MapLibreMap } from "maplibre-gl";
 
 import type { Coordinates } from "@/types/route";
-import { createBaseMap, hasBaseMapStyle, whenBaseMapSettled } from "@/components/BaseMap/baseMap";
+import { createBaseMap, whenBaseMapSettled } from "@/components/BaseMap/baseMap";
+import { hasBaseMapStyle } from "@/components/BaseMap/baseMapStage";
 import { BASEMAP_STYLE_URL } from "@/components/BaseMap/basemapStyle";
 import { basemapRoadWidthExpression, type BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { reloadStyle } from "@/features/map/layers/mapStyleOps";
