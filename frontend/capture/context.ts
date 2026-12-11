@@ -11,7 +11,7 @@ import { LIVE_POINT } from "../e2e-live/live";
 import { chooseLens, lensPill, settleMap } from "../e2e-live/mapReads";
 import { fileName } from "./fileName.mjs";
 import { composeKeyboard } from "./keyboard";
-import { upstream, type WorktreeBackend } from "./worktreeBackend";
+import { RATE_LIMITED_PATIENCE_MS, upstream, type WorktreeBackend } from "./worktreeBackend";
 
 // 脚本（scripts/capture.mjs の --script）が受け取る口。脚本はこの口だけを使い、何も読み込まない（型の読み込みは実行時に
 // 消えるのでよい）。そのため作業ツリーの外に置いても、読み込みの解決に頼らずに動く。e2e の段取りと応答の雛形はモジュールごと
@@ -91,7 +91,7 @@ export interface CaptureContext {
    * 経路の応答は、scripts/capture.mjs の --backend で作業ツリーの backend に返させる（例は examples/jma-precipitation.ts）。
    */
   patch(glob: string, transform: (json: unknown) => unknown): Promise<void>;
-  /** 地図の全ソースの読み終わりまで待つ。 */
+  /** 画面が落ち着くまで待つ。地図があれば、カメラが止まり全ソースが読み終わるまでも待つ。 */
   settle(): Promise<void>;
   /** 今の画面（`target` を渡せばその要素だけ）を撮り、書いたファイルを返す。 */
   shot(name: string, target?: Locator): Promise<string>;
@@ -108,9 +108,10 @@ export type CaptureScript = (context: CaptureContext) => Promise<void>;
 
 /**
  * 撮るときの描画の止め方。CSS のアニメーション・遷移は終わりの姿へ進めて撮る（Playwright の `animations: "disabled"`）。
- * 前後の画像を画素で比べて同じかを決めるので、遷移の途中を撮ると、変えていない画面でも一致しない。
+ * 地図の上の部品（MapLibre の Marker）は `will-change: transform` で、Chromium は地図が動いていた間に描いた姿を止まった後も使い回すので、
+ * 撮る間だけ外して描き直させる。前後の画像を画素で比べて同じかを決めるので、遷移の途中や動いていた間の姿を撮ると、変えていない画面でも一致しない。
  */
-const STILL = { animations: "disabled" } as const;
+const STILL = { animations: "disabled", style: ".maplibregl-marker { will-change: auto !important; }" } as const;
 
 /** 「情報」のボタンと、押すと開く一覧の名前（`MapOverlayControls`）。 */
 const OVERLAY_LIST_NAME = translate("map.overlay.listName");
@@ -139,16 +140,25 @@ async function ariaLabels(scope: Page | Locator, suffix: string): Promise<string
   return labels.filter((label) => label.endsWith(suffix)).map((label) => label.slice(0, -suffix.length));
 }
 
-export function captureContext(
+/** 地図の読み終わりを待つ上限（ms）。回数の上限で断られたタイルを upstream が待って取り直す間のぶん長く待つ。 */
+const MAP_SETTLE_TIMEOUT = 45_000 + RATE_LIMITED_PATIENCE_MS;
+
+export async function captureContext(
   page: Page,
   { out, mocked, worktreeBackend }: { out: string; mocked: boolean; worktreeBackend: WorktreeBackend | null },
-): CaptureContext {
+): Promise<CaptureContext> {
   let count = 0;
   const nextFile = (name: string) => {
     count += 1;
     return path.join(out, `${count}-${fileName(name)}.png`);
   };
-  const settle = () => settleMap(page);
+  // 脚本が open を使わずに開いたページ（管理画面・地図の無いページ）でも settle を使えるように、どのページにも入れる。
+  await page.addInitScript(installPageHelpers);
+  await page.addInitScript(fixtures.installMapFinder);
+  const settle = async () => {
+    if ((await page.locator(fixtures.MAIN_MAP).count()) > 0) await settleMap(page, { timeout: MAP_SETTLE_TIMEOUT });
+    else await page.evaluate(() => window.__e2e.settle());
+  };
   return {
     page,
     expect,
@@ -171,8 +181,6 @@ export function captureContext(
         await page.context().setGeolocation(point ?? LIVE_POINT);
       }
       if (routes) await routes(page);
-      await page.addInitScript(installPageHelpers);
-      await page.addInitScript(fixtures.installMapFinder);
       await fixtures.seedStoredState(page, {
         ...fixtures.INTRO_CLOSED,
         ...(layers.length > 0

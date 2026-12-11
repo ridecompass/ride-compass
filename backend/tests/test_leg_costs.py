@@ -34,7 +34,7 @@ from app.domain.wind_height import WindHeights
 from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.route import AxisFact
 from tests.weather_forecast import weather_forecast
-from tests.cost_axes_fixture import BAD_AXIS, cost_axes
+from tests.cost_axes_fixture import BAD_AXIS, PRESENTATION, cost_axes
 from tests.route_world import BAD_MATERIAL
 from tests.profile_fixture import grade_spans, profiles
 from tests.tuning_fixture import TUNED
@@ -56,14 +56,12 @@ NO_FILLS = MaterialFills(numeric_means={})
 #: 道のストレスの軸の材料の欠けを埋める重さ（`VIBRATION_AXES`の軸。材料の無い道は無い）。
 NO_BURDEN_FILLS = {"vibration": 0.0}
 
-_SCALE = {"green": 0.0, "red": 1.0}
-_PRESENTATION = {"label": "x", "description": "", "icon_id": "i", "scale": _SCALE}
 #: 路面の区分の砂利を1kmあたり重さ1と数える道のストレスの軸`vibration`。
 VIBRATION_AXES = CostAxisDefinitions.model_validate({
-    "effort": {axis_id: _PRESENTATION for axis_id in EFFORT_AXES},
-    "burden": {"vibration": {**_PRESENTATION, "burden": {
+    "effort": {axis_id: PRESENTATION for axis_id in EFFORT_AXES},
+    "burden": {"vibration": {**PRESENTATION, "burden": {
         "kind": "categorical", "material": "class:surface_estimate", "per_km": {"paved": 0.0, "gravel": 1.0}}}},
-    "total_lens": _PRESENTATION,
+    "total_lens": PRESENTATION,
 })
 
 def _column(values, n: int) -> np.ndarray:

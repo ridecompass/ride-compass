@@ -17,22 +17,21 @@ from app.domain.leg_costs import burden_fills, burden_weights
 from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import LedgerCosts, LedgerParameters, ledger_parameters
 from app.domain.material_catalog import GRADIENT_PERCENT
+from tests.cost_axes_fixture import PRESENTATION
 from tests.tuning_fixture import TUNED
 
 #: 道のストレスの軸の材料の欠けを埋める重さ（材料の無い道は無い）。
 NO_FILLS = {"vibration": 0.0}
 
 RIDER = RiderProfile.standard(20.0, TUNED)
-SCALE = {"green": 0.0, "red": 1.0}
 VIBRATION = "class:surface_estimate"
 
 
 def _axes(**burden) -> CostAxisDefinitions:
-    presentation = {"label": "x", "description": "", "icon_id": "i", "scale": SCALE}
     return CostAxisDefinitions.model_validate({
-        "effort": {axis_id: presentation for axis_id in EFFORT_AXES},
-        "burden": {axis_id: {**presentation, "burden": b} for axis_id, b in burden.items()},
-        "total_lens": presentation,
+        "effort": {axis_id: PRESENTATION for axis_id in EFFORT_AXES},
+        "burden": {axis_id: {**PRESENTATION, "burden": b} for axis_id, b in burden.items()},
+        "total_lens": PRESENTATION,
     })
 
 

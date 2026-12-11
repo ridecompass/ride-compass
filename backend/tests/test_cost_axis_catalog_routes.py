@@ -15,10 +15,9 @@ from app.domain.cost_axes import (
 )
 from app.domain.display_palette import cost_series_colors
 from app.main import app
-from tests.cost_axes_fixture import ROLLING_AXIS, rolling_road_classes, rolling_scale
+from tests.cost_axes_fixture import ROLLING_AXIS, SCALE, rolling_road_classes, rolling_scale
 from tests.road_class_fixture import classification, replaced_road_classes, road_classes
 
-SCALE = {"green": 0.0, "red": 1.0}
 DEFINITIONS = CostAxisDefinitions.model_validate({
     "effort": {axis_id: {"label": f"名前{axis_id}", "description": "", "icon_id": "icon",
                          "scale": rolling_scale("paved") if axis_id == ROLLING_AXIS else SCALE}

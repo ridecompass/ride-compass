@@ -23,15 +23,10 @@ from app.infrastructure import database
 from app.main import app
 from tests.admin_auth import AUTH_HEADERS, admin_routes
 from tests.conftest import UNREACHABLE_DATABASE_URL
+from tests.cost_axes_fixture import PRESENTATION
 from tests.tuning_fixture import TUNING
 
-COST_AXES_BODY = {
-    "effort": {axis_id: {"label": axis_id, "description": "", "icon_id": "i",
-                         "scale": {"green": 0.0, "red": 1.0}} for axis_id in EFFORT_AXES},
-    "burden": {},
-    "total_lens": {"label": "総合", "description": "", "icon_id": "i",
-                   "scale": {"green": 0.0, "red": 1.0}},
-}
+COST_AXES_BODY = {"effort": {axis_id: PRESENTATION for axis_id in EFFORT_AXES}, "burden": {}, "total_lens": PRESENTATION}
 
 # 口ごとの(パスの引数を埋めたURL, 本文, DBが落ちたときの状態コード)。母集団はアプリのルートから取るので、
 # 管理APIの口を足してここへ足し忘れるとKeyErrorで落ちる。DBを読まない口とDBの失敗を自分で空へ倒す口は200。

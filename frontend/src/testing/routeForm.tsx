@@ -39,6 +39,16 @@ export const ORIGIN = { latitude: 35.75, longitude: 139.73 };
 /** 置いた目的地。 */
 export const DESTINATION = { latitude: 35.1, longitude: 139.1 };
 
+/** 作っていない・作れる・条件を変えていない生成の状態。 */
+export const IDLE_GENERATION = {
+  blocked: null,
+  conditionsDirty: false,
+  running: false,
+  progressLabel: undefined,
+  submit: () => Promise.resolve(),
+  cancel: () => {},
+} satisfies Props["generation"];
+
 /** コールバック以外の既定。見たい値はテストが渡す。 */
 const BASE = {
   loop: false,
@@ -57,14 +67,7 @@ const BASE = {
   foundAt: () => null,
   originFound: null,
   sheetLevel: "medium",
-  generation: {
-    blocked: null,
-    conditionsDirty: false,
-    running: false,
-    progressLabel: undefined,
-    submit: () => Promise.resolve(),
-    cancel: () => {},
-  },
+  generation: IDLE_GENERATION,
 } satisfies Options;
 
 /** 置いた経由地（地点は並べるだけ）。 */
