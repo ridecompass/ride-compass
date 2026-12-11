@@ -416,7 +416,7 @@ basetime・validtimeを含む）で持つため、フレームが進んで取得
 目盛りは`RideConditionBar/departureTimeline.ts: buildDepartureTimeline`が、気象レイヤーの
 取得結果に依存せず作る（出発時刻はレイヤーが1つもONでなくても選べる必要があるため）。
 刻みはスライダーの「5分｜1時間」の切り替えで選ぶ。5分刻みは「今」から60分先までを5分ずつ、1時間刻みは「今」と
-その先の正時だけをMSMの予報を読む先（生成物`mapDisplay`の`weather.msmForecastHours`）まで並べ、どちらも1コマの幅を揃える。
+その先の正時だけをMSMの予報を読む先（生成物`mapDisplay`の`weather.msmForecastHours`）まで並べ、刻みの中では1コマの幅を揃え、1時間刻みは5分刻みより広くする（線の間隔は`RideConditionBar/departureTimeline.ts: DEPARTURE_TICK_SPACING_PX`が刻みごとに持つ）。
 どちらの刻みの時刻も降水ナウキャスト・降水短時間予報・MSMのフレームへ素直に対応する。刻みを切り替えると「今」へ戻し、
 選んだ刻みは端末に覚える（覚えた値が無ければ1時間刻み）。表示ラベルは常に日付を含める
 （1時間刻みのタイムラインは日付をまたぐため）。目盛りの時刻は長い線の下にだけ書き

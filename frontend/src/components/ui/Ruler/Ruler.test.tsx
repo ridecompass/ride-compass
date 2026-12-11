@@ -58,6 +58,7 @@ const FRAMES: RulerFrame[] = [
   { label: "15km", tickPosition: 15, tickLabel: "15" },
 ];
 const MAJOR_TICK_EVERY = 10;
+const TICK_SPACING_PX = 10;
 
 beforeEach(() => {
   embla.scrollTo.mockClear();
@@ -76,6 +77,7 @@ function renderRuler(index: number, disabled?: boolean, badge?: React.ReactNode)
       disabled={disabled}
       badge={badge}
       majorTickEvery={MAJOR_TICK_EVERY}
+      tickSpacingPx={TICK_SPACING_PX}
     />,
   );
   return { onIndexChange, ...view };
@@ -105,11 +107,28 @@ describe("Ruler 表示", () => {
         ariaLabel="距離"
         usage={null}
         majorTickEvery={MAJOR_TICK_EVERY}
+        tickSpacingPx={TICK_SPACING_PX}
       />,
     );
     const ticks = [...ruler().querySelectorAll("[data-ruler-frame]")].map((frame) => frame.getAttribute("data-tick"));
     expect(ticks).toEqual([null, null, "mid", "major"]);
     expect([...ruler().querySelectorAll("[data-ruler-tick-label]")].map((label) => label.textContent)).toEqual(["10"]);
+  });
+
+  it("数字を、呼ぶ側が渡した間隔で並べたコマの長い線の真下に置く", () => {
+    render(
+      <Ruler
+        frames={FRAMES}
+        index={0}
+        onIndexChange={vi.fn()}
+        ariaLabel="距離"
+        usage={null}
+        majorTickEvery={MAJOR_TICK_EVERY}
+        tickSpacingPx={30}
+      />,
+    );
+    // 「10」は2つ目のコマ（左端から30〜60px）の長い線の下で、その真ん中に置く。
+    expect(screen.getByText("10").style.left).toBe("45px");
   });
 
   it("目盛りの枠の端にかかって切れる数字は隠し、枠に入れば出す", () => {
@@ -175,7 +194,14 @@ describe("Ruler Emblaとのつなぎ", () => {
     const { rerender, onIndexChange } = renderRuler(0);
     embla.scrollTo.mockClear();
     act(() => embla.select(2));
-    const props = { frames: FRAMES, onIndexChange, ariaLabel: "距離", usage: null, majorTickEvery: MAJOR_TICK_EVERY };
+    const props = {
+      frames: FRAMES,
+      onIndexChange,
+      ariaLabel: "距離",
+      usage: null,
+      majorTickEvery: MAJOR_TICK_EVERY,
+      tickSpacingPx: TICK_SPACING_PX,
+    };
     rerender(<Ruler {...props} index={2} />);
     expect(embla.scrollTo).not.toHaveBeenCalled();
     rerender(<Ruler {...props} index={0} />);
@@ -194,6 +220,7 @@ describe("Ruler 先頭を左端に留める", () => {
         ariaLabel="距離"
         usage={null}
         majorTickEvery={MAJOR_TICK_EVERY}
+        tickSpacingPx={TICK_SPACING_PX}
         pinStart
       />,
     );
