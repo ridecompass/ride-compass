@@ -179,7 +179,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
           </>
         )}
       </aside>
-      {/* 閉じている間も隠すだけで残す（「保存済み」の名前の下書きを失わない）。地図の左上の「情報」のボタンを覆わないよう、その下から始める。 */}
+      {/* 地図の左上の「情報」のボタンを覆わないよう、その下から始める。 */}
       {panels.desktopPanels && (
         <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)} asChild>
           <section

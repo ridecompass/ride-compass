@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 import { useStoredState } from "@/hooks/useStoredState";
+import { removeStoredValue } from "@/lib/safeStorage";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 import { STANDARD_ROAD_AVOIDANCE } from "@/lib/roadAvoidance";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
@@ -17,10 +18,13 @@ const DISTANCE_STORAGE_KEY = "ridecompass:distance-km";
 const MAX_ROUTES_STORAGE_KEY = "ridecompass:max-routes";
 const COST_PREFERENCE_STORAGE_KEY = "ridecompass:cost-preference";
 const ROAD_AVOIDANCE_STORAGE_KEY = "ridecompass:road-avoidance";
+// 名前を付けて端末に保存していたコースの鍵（2つの形）。読む者がいないので、読み込みのときに消す。
+const RETIRED_COURSE_STORAGE_KEYS = ["ridecompass:saved-courses", "ridecompass:saved-conditions"];
 
 /** 端末に保存する生成の条件: 周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方。 */
 export function useStoredConditions() {
   const t = useTranslations();
+  useEffect(() => RETIRED_COURSE_STORAGE_KEYS.forEach((key) => removeStoredValue(key)), []);
   // 周回か（終点を出発地にする）。
   const [loop, setLoop] = useStoredState(LOOP_STORAGE_KEY, t("route.generation.stored.loop"), true);
 

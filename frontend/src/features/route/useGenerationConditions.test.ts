@@ -1,7 +1,7 @@
 /**
  * 生成の条件（`useGenerationConditions.ts`）——周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方を返し、
  * 形を切り替えると選んでいる地点を既定へ戻す。保存する値（地点以外）は開き直しても残る。倍率は、費用の軸の一覧が届いた後に、
- * 今の軸のものだけを送る。
+ * 今の軸のものだけを送る。名前を付けて端末に保存していたコースの値は、読み込みのときに消す。
  *
  * ここで見ないもの:
  * - 地点（出発地以外）の置き方・動かし方・消し方と、検索・名前のある点で置いた地点の候補と、周回の間に覚えておく目的地 →
@@ -104,5 +104,17 @@ describe("道ごとの避け方", () => {
     act(() => first.result.current.setRoadAvoidance({ gravel: "exclude" }));
 
     expect(reopen(first).result.current.roadAvoidance).toEqual({ gravel: "exclude" });
+  });
+});
+
+describe("保存していたコース", () => {
+  it("名前を付けて端末に保存していたコースの値（2つの鍵）は、読み込みのときに端末から消す", () => {
+    const keys = ["ridecompass:saved-courses", "ridecompass:saved-conditions"];
+    for (const key of keys)
+      window.localStorage.setItem(key, JSON.stringify([{ name: "週末", loop: true, distance: "30" }]));
+
+    renderConditions();
+
+    for (const key of keys) expect(window.localStorage.getItem(key)).toBeNull();
   });
 });

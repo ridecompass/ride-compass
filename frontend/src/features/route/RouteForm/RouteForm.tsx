@@ -5,7 +5,7 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 
 import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
-import { ROUTE_SHAPE_NAMES } from "@/features/route/savedConditions";
+import { ROUTE_SHAPE_NAMES } from "@/features/route/generationConditions";
 import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
@@ -20,7 +20,7 @@ import type { DistanceConditions } from "./DistanceSetting";
 import { DistanceChip, FoldedWaypointsRow, ItineraryLine, type ItineraryRide } from "./Itinerary";
 
 /** 「ルート設定」の顔。`generate` は条件の顔で、ほかは「詳しい条件」のタブ（タブ列は `SettingsTabsList.tsx`、中身は `RouteDetailsForm.tsx`）。 */
-export type SettingsTab = "generate" | "weights" | "exclusions" | "saved";
+export type SettingsTab = "generate" | "weights" | "exclusions";
 
 type PointListProps = ComponentProps<typeof PointList>;
 

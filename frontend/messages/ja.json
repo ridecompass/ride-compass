@@ -334,8 +334,6 @@
       "weights": "負荷",
       "weightsUsage": "負荷{axisNames}を数える割合を、全体と種類ごとに決めます。",
       "exclusionsUsage": "道路の種類ごとに、区間の{wording}を選びます。",
-      "saved": "保存済み",
-      "savedUsage": "名前を付けて保存したコースを並べ、適用します。",
       "backToGenerate": "条件へ戻る",
       "backToGenerateUsage": "ルートの形・距離の目標と、通る地点の画面へ戻ります。"
     },
@@ -362,47 +360,6 @@
           "result": "目的地にします"
         }
       }
-    },
-    "savedList": {
-      "empty": "保存したコースはまだありません。",
-      "howToSave": "コースの保存の仕方",
-      "removeUsage": "この項目をこの端末から消します。消す前に、確かめる窓を開きます。",
-      "remove": "「{name}」を削除",
-      "removeLabel": "削除",
-      "removeTitle": "「{name}」を削除しますか?",
-      "removeConfirm": "削除",
-      "irreversible": "消したコースは元に戻せません。"
-    },
-    "savedConditions": {
-      "storedName": "保存済みのコース",
-      "course": "コース",
-      "save": "現在のコースを保存",
-      "saveSummary": "出発地・経由地・目的地と、周回か・距離・候補数を保存します。{weights}と{road}は含みません。",
-      "saveUsage": "現在のコースを確かめる窓を開き、名前を付けてこの端末に保存します。\n・{weights}と{road}は保存しません。それぞれのタブのプリセットで選びます。",
-      "notSaved": "{weights}と{road}は保存しません。",
-      "origin": "出発地",
-      "originChoice": "保存する出発地",
-      "originChoiceUsage": "保存するコースの出発地を、適用した時の現在地にするか、現在の出発地に固定するかを選びます。",
-      "originCurrentUsage": "適用するたびに、その時いる場所から作ります。",
-      "originFix": "現在の出発地に固定",
-      "originFixUsage": "現在の出発地を保存して、いつもそこから作ります。",
-      "originKind": "{fixed, select, true {保存した地点に固定} other {適用した時の現在地}}",
-      "name": "保存する名前",
-      "nameUsage": "現在のコースに付ける名前です。初めに入っている名前のままでも保存できます。",
-      "submit": "{overwriting, select, true {上書き保存} other {保存}}",
-      "submitUsage": "上に並べたコースを、この名前でこの端末に保存します。同じ名前があれば上書きします。",
-      "recalled": "「{name}」を適用しました。",
-      "howToSave": "上の「{save}」で、現在のコースに名前を付けて保存します。\n・保存したコースは、名前を押すと条件に適用できます。{weights}と{road}は変わりません。",
-      "recall": "「{name}」を適用",
-      "recallUsage": "このコースの内容を確かめる窓を開きます。\n・「{apply}」を押すと、条件の値と地図の地点を置き換えます。{weights}と{road}は変えません。\n・ルートは、その後に「{generate}」で作ります。",
-      "recallTitle": "「{name}」を適用しますか?",
-      "notChanged": "{weights}と{road}は、現在の設定のまま変わりません。",
-      "cancelUsage": "適用せずに、この窓を閉じます。",
-      "apply": "適用",
-      "applyUsage": "このコースで、条件の値と地図の地点を入れ替えます。{weights}と{road}は変えません。",
-      "waypoints": "経由{count}地点",
-      "distance": "{distance}km",
-      "maxRoutes": "候補 {count}件"
     },
     "savedPlaces": {
       "storedName": "保存済みの地点"
@@ -462,7 +419,7 @@
       "loopLength": "1周の距離",
       "routeLength": "総距離",
       "details": "詳しい条件",
-      "detailsUsage": "負荷・道路の避け方と候補の数を決め、保存したコースを適用します。"
+      "detailsUsage": "負荷・道路の避け方と候補の数を決めます。"
     },
     "settings": {
       "fetchFailed": "{label}を取得できませんでした。{effect}",

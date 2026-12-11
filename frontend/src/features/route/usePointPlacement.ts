@@ -163,7 +163,6 @@ export function usePointPlacement({ loop, onOriginPlace, originLocated }: PointP
 
   return {
     waypoints,
-    setWaypoints,
     removeWaypoint,
     moveWaypoint,
     reorderPoints,
