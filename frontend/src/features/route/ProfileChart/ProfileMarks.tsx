@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import { Fragment, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useState, type CSSProperties, type RefObject } from "react";
 
 import { pinMarkName } from "@/components/PinMark/PinMark";
 import PointMark from "@/components/PinMark/PointMark";
@@ -34,6 +34,8 @@ const insideChart = (at: string, sizePx: number) =>
 export type ValueTick = { readonly y: number; readonly label: string };
 
 interface ProfileMarksProps {
+  /** 印を重ねる図の枠。着く時刻の札は、この枠の中で値の目盛りを避けて置く。 */
+  chartRef: RefObject<HTMLDivElement | null>;
   /** 距離を描画の横座標へ。 */
   xOf: (km: number) => number;
   /** 横軸の右端の距離。 */
@@ -46,9 +48,10 @@ interface ProfileMarksProps {
   riding: boolean;
 }
 
-/** 道のりの図の上に重ねる印と文字（経由地の番号・現在地の丸・値の目盛り・距離の目盛り）。図の絵（SVG）は横へ伸ばして
+/** 道のりの図の上に重ねる印と文字（経由地の番号・現在地の丸・値の目盛り）。図の絵（SVG）は横へ伸ばして
  * 描くので、形の崩れる印と文字は図の上へ重ねた要素で出す。 */
 export default function ProfileMarks({
+  chartRef,
   xOf,
   widthKm,
   waypoints,
@@ -66,12 +69,11 @@ export default function ProfileMarks({
       ? null
       : tFigures("arrival", { time: formatJstHourMinute(arrivalAt) }),
   );
-  const axisRef = useRef<HTMLDivElement>(null);
   // 札の大きさは文字と文字の大きさで決まり、描いてからでないと分からないので、描いたあとに測って置き直す。
   const [shifts, setShifts] = useState<readonly LabelShift[]>([]);
   const layoutKey = `${widthKm}|${riding}|${waypoints.map(({ km }, index) => `${km}:${arrivals[index]}`).join(",")}`;
   useIsomorphicLayoutEffect(() => {
-    const chart = axisRef.current?.parentElement;
+    const chart = chartRef.current;
     if (!chart) return;
     const place = () => {
       const origin = chart.getBoundingClientRect();
@@ -160,7 +162,7 @@ export default function ProfileMarks({
           </Fragment>
         );
       })}
-      {travelledKm !== null && (
+      {travelledKm !== null && progressMarkY !== null && (
         <span
           role="img"
           aria-label={tc("here")}
@@ -171,7 +173,7 @@ export default function ProfileMarks({
           )}
           style={{
             ...insideChart(`${(xOf(travelledKm) / PROFILE_VIEW_WIDTH) * 100}%`, PROGRESS_MARK_PX),
-            top: `${((progressMarkY ?? PROFILE_VIEW_HEIGHT / 2) / PROFILE_VIEW_HEIGHT) * 100}%`,
+            top: `${(progressMarkY / PROFILE_VIEW_HEIGHT) * 100}%`,
           }}
         />
       )}
@@ -185,21 +187,6 @@ export default function ProfileMarks({
           {tick.label}
         </span>
       ))}
-      {/* 距離の目盛りも、縦の目盛りと同じ札にし、グラフの色の上で読めるようにする。結果の図では図のすぐ下の段（1rem）に置き、棒に重ねない。 */}
-      <div
-        ref={axisRef}
-        className={cn(
-          "pointer-events-none absolute inset-x-1 flex justify-between",
-          riding ? "bottom-0" : "top-full h-4 items-center",
-        )}
-      >
-        <span data-profile-text className={cn(LABEL_CLASS, profileTextClass(riding))}>
-          0
-        </span>
-        <span data-profile-text className={cn(LABEL_CLASS, profileTextClass(riding))}>
-          {widthKm.toFixed(1)}km
-        </span>
-      </div>
     </>
   );
 }

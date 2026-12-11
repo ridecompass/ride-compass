@@ -613,13 +613,6 @@ class LegCostComposer:
         """道のストレスの軸id→区間ごとの1kmあたりの重さ。"""
         return burden_weights(self._settings.cost_axes, self._parameters, self._materials, self._burden_fills)
 
-    def axis_facts(self, rows: np.ndarray, penalty_by_axis: Mapping[str, np.ndarray], ascent_m: float | None,
-                   turn_kickoffs: float) -> dict[str, AxisFact]:
-        """切り出した区間の順の行`rows`を通る経路の、軸ごとの事実（`axis_facts`）。`penalty_by_axis`は`rows`の並び。止まる回数には、
-        曲がる所の漕ぎ出し`turn_kickoffs`回を足す。"""
-        return axis_facts(self._settings, self._materials, rows, self.distance_m[rows], penalty_by_axis,
-                          ascent_m, float(self._travel_inputs.model.kickoffs[rows].sum()) + turn_kickoffs)
-
     def turn_penalty_by_axis(self, kickoffs: float) -> dict[str, float]:
         """曲がる所の漕ぎ出し`kickoffs`回の代償の秒（軸id → 秒。`LedgerCosts.turn_penalty_by_axis`）。"""
         return self._ledger.turn_penalty_by_axis(kickoffs)

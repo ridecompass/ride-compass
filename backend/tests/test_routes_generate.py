@@ -342,7 +342,7 @@ async def test_the_strength_and_the_multipliers_weigh_the_cost_of_the_roads(clie
 
 
 async def test_a_disabled_axis_appears_nowhere_in_the_routes(client, world, bad_axis):
-    """無効にした軸（道のストレスの軸と停止）は、候補の内訳・区間の内訳と1kmあたり・事実のどこにも出ない。停止を無効にすると、
+    """無効にした軸（道のストレスの軸と停止）は、候補の内訳・区間の内訳と1kmあたりのどこにも出ない。停止を無効にすると、
     曲がる所の漕ぎ出しも数えないので、内訳の和は費用に合ったまま。"""
     await world.serve(grid_network(bad_ways={100, 101}, stop_density_of={101: 3.0}))
     disabled = {BAD_AXIS, "stopping"}
@@ -354,7 +354,7 @@ async def test_a_disabled_axis_appears_nowhere_in_the_routes(client, world, bad_
 
     assert routes
     for route in routes:
-        shown = {*route["penalty"]["axis_seconds"], *route["facts"]["axes"]}
+        shown = set(route["penalty"]["axis_seconds"])
         for segment in route["segments"]:
             shown |= {*segment["penalty"]["axis_seconds"], *(segment["lens_seconds_per_km"] or {})}
         assert not shown & disabled

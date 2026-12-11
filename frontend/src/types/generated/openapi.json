@@ -6260,9 +6260,6 @@
           "penalty": {
             "$ref": "#/components/schemas/PenaltyBreakdown"
           },
-          "facts": {
-            "$ref": "#/components/schemas/RouteFacts"
-          },
           "missing_travel_data_share": {
             "anyOf": [
               {
@@ -6363,7 +6360,6 @@
           "wind_previous_run_from",
           "cost_seconds",
           "penalty",
-          "facts",
           "missing_travel_data_share",
           "edge_ids",
           "edge_point_offsets",
@@ -6377,23 +6373,6 @@
           "penalty_seconds_per_km"
         ],
         "title": "RouteCandidate"
-      },
-      "RouteFacts": {
-        "properties": {
-          "axes": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/AxisFact"
-            },
-            "type": "object",
-            "title": "Axes"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "axes"
-        ],
-        "title": "RouteFacts"
       },
       "RouteGenerateJobCreatedResponse": {
         "properties": {

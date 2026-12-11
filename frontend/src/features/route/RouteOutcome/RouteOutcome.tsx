@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useLayoutEffect, useRef, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
 
 import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
@@ -14,9 +14,9 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
-import { costLensPaint } from "@/lib/mapDisplay/costLensPaint";
+import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
-import { bandAt, valueBands } from "@/lib/mapDisplay/valueScale";
+import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
@@ -51,8 +51,10 @@ interface RouteOutcomeProps {
   splice: Pick<SpliceSessionView, "panel">;
   /** 道のりのグラフに重ねるレイヤの選択（走行中の図と共有する）。 */
   profileLayers: ProfileLayerSelection;
-  /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
+  /** 地図の地の明るさ。カードの帯と道のりのグラフの負荷の帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
+  /** 地図で選んでいる負荷の色分け（道のりのグラフの負荷の帯）。 */
+  lens: LensId;
   /** スマホの板に置くときの部品。PC は null で、選んだ候補の詳細（道のりのグラフ・注意・元との違い）をカードの下に続けて出す。 */
   mobile: {
     /** 旅程の帯。小の段からカードの上に出し、条件を変えたらその下に「ルート生成」を添える（候補の板のまま作り直す）。 */
@@ -63,13 +65,10 @@ interface RouteOutcomeProps {
 }
 
 /** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの負荷（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
- * 示す。値が無ければ値なしの色。段の表は候補ごとに作り直さず、1度作って候補ごとに引く。 */
+ * 示す。値が無ければ値なしの色。 */
 function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: RouteCandidate) => string {
-  const bands = catalog.lenses === null ? null : valueBands(costLensPaint(catalog.lenses.totalLens, ground));
-  return (route) =>
-    bands === null || route.penalty_seconds_per_km === null
-      ? NO_DATA_LEGEND_BAND.color
-      : bandAt(bands, route.penalty_seconds_per_km).color;
+  const colorOf = catalog.lenses === null ? null : costLensColorOf(catalog.lenses.totalLens, ground);
+  return (route) => (colorOf === null ? NO_DATA_LEGEND_BAND.color : colorOf(route.penalty_seconds_per_km));
 }
 
 /**
@@ -83,6 +82,7 @@ export default function RouteOutcome({
   splice,
   profileLayers,
   mapTheme,
+  lens,
   mobile,
 }: RouteOutcomeProps) {
   const t = useTranslations("route");
@@ -223,7 +223,9 @@ export default function RouteOutcome({
             }
           />
         )}
-        {!mobile && <RouteOutcomeDetail results={results} profileLayers={profileLayers} />}
+        {!mobile && (
+          <RouteOutcomeDetail results={results} profileLayers={profileLayers} lens={lens} mapTheme={mapTheme} />
+        )}
       </div>
     </>
   );
@@ -233,7 +235,12 @@ export default function RouteOutcome({
  * 選んだ候補の詳細: 推定の注意・道のりのグラフ・元との違い（編集で作ったルート）。グラフは地図と連動する（なぞると地図に地点と
  * 区間を出し、地図で押した区間をグラフで選ぶ）。
  */
-export function RouteOutcomeDetail({ results, profileLayers }: Pick<RouteOutcomeProps, "results" | "profileLayers">) {
+export function RouteOutcomeDetail({
+  results,
+  profileLayers,
+  lens,
+  mapTheme,
+}: Pick<RouteOutcomeProps, "results" | "profileLayers" | "lens" | "mapTheme">) {
   const costCatalog = useCostAxisCatalog();
   const { routes, shownCandidate: selectedRoute, selectedEdit, selectedRouteSegment, nameOf } = results;
   if (!selectedRoute) return null;
@@ -245,9 +252,7 @@ export function RouteOutcomeDetail({ results, profileLayers }: Pick<RouteOutcome
     <div
       // 候補を選び直したら、中身を新しく組む（前の候補のグラフの状態を持ち越さない）。
       key={selectedRoute.id}
-      // 結果の中の道のりのグラフ（下の名前の段を除く高さ）は、板を低く保つため走行中の地図の下の図より低くする。
       className="flex flex-col gap-2"
-      style={{ "--profile-chart-height": "6rem" } as CSSProperties}
     >
       <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
       {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。選んでいる間は、その地点の
@@ -257,7 +262,9 @@ export function RouteOutcomeDetail({ results, profileLayers }: Pick<RouteOutcome
           segments={selectedRoute.segments}
           catalog={costCatalog}
           penalty={selectedRoute.penalty}
-          facts={selectedRoute.facts.axes}
+          elevationGainM={selectedRoute.elevation_gain_m}
+          lens={lens}
+          mapTheme={mapTheme}
           scaleKm={longestDistanceKm}
           waypointKms={selectedRoute.waypoint_distances_km}
           arrivalClock={routeClock(selectedRoute)}

@@ -1907,7 +1907,6 @@ export interface components {
             /** Cost Seconds */
             cost_seconds: number;
             penalty: components["schemas"]["PenaltyBreakdown"];
-            facts: components["schemas"]["RouteFacts"];
             /** Missing Travel Data Share */
             missing_travel_data_share: number | null;
             /** Edge Ids */
@@ -1933,13 +1932,6 @@ export interface components {
             network_revision: number | null;
             /** Penalty Seconds Per Km */
             readonly penalty_seconds_per_km: number | null;
-        };
-        /** RouteFacts */
-        RouteFacts: {
-            /** Axes */
-            axes: {
-                [key: string]: components["schemas"]["AxisFact"];
-            };
         };
         /** RouteGenerateJobCreatedResponse */
         RouteGenerateJobCreatedResponse: {

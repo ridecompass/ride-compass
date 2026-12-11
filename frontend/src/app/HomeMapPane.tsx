@@ -294,7 +294,9 @@ export default function HomeMapPane({
                 segments={profile.segments}
                 catalog={costCatalog}
                 penalty={profile.penalty}
-                facts={profile.facts.axes}
+                elevationGainM={profile.elevation_gain_m}
+                lens={mapView.look.lens}
+                mapTheme={mapView.look.mapTheme}
                 scaleKm={profile.distance_km}
                 progressKm={progress.km}
                 waypointKms={profile.waypoint_distances_km}

@@ -18,10 +18,9 @@ from app.domain.cost_axes import EFFORT_AXES
 from app.domain.geo import bearing_between, haversine_distance_km
 from app.domain.gradient import GRADIENT_VALUE_DECIMALS
 from app.domain.landcover import LANDCOVER_CLASSES
-from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.road_classes import AvoidanceClassification
 from app.domain.road_conditions import TRUE_FACT_VALUE
-from app.domain.route import AxisFact, Coordinates
+from app.domain.route import Coordinates
 from app.domain.tuning import BASE_CRR_ID
 from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
@@ -275,7 +274,7 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
 ):
     """候補の費用（並べ方の値）は、所要時間と、軸ごとの代償の秒と、好む道で下げた秒と、なるべく避ける道で上乗せした秒の和に
     なる。合わないと、画面の内訳を見ても候補がなぜその順に並んだのかが分からない。道100だけが振動の材料を持ってなるべく避け、
-    道101を好む。軸ごとの事実は、その軸の秒の元を1つ出す。"""
+    道101を好む。"""
     definitions = road_classes(
         {
             "kind": classification({"local": [fact_is(HIGHWAY, "residential")]}),
@@ -310,13 +309,6 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
     assert ways_of(fastest) == [100, 101]
     assert fastest.penalty.preferred_seconds < 0 < fastest.penalty.avoided_seconds
     assert fastest.penalty.axis_seconds[BAD_AXIS] > 0
-    # 事実は軸ごとに、名前と単位を付けて返す（画面が軸idで出し分けない）。数の材料の軸は、その軸の秒に一番効いた区間（道100）の
-    # 材料の値を材料の宣言の名前と単位で、路面の抵抗は一番効いた路面の区分の名前を出す。
-    facts = fastest.facts.axes
-    bad = MATERIAL_CATALOG[BAD_MATERIAL]
-    assert facts[BAD_AXIS] == AxisFact(label=bad.label, value=1.0, unit=bad.unit)
-    assert facts["friction"] == AxisFact(label=definitions.classifications["kind"].classes["local"].label, value=None, unit="")
-    assert facts["stopping"].value > 0
 
 
 #: 南東の角から東へ1km延びる行き止まりの道と、その先のノード。

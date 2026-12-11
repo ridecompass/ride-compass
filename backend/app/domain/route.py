@@ -139,13 +139,6 @@ class AxisFact(StrictModel):
     unit: str
 
 
-class RouteFacts(StrictModel):
-    """ルートの事実（費用の式にも利用者の倍率にも依らない）。"""
-
-    # 費用の軸id→その軸の事実。数える軸のうち、事実を求められたものだけ。
-    axes: dict[str, AxisFact]
-
-
 class AvoidanceStretch(StrictModel):
     """区間の中で、避け方の倍率を決めた行が同じ道をまとめたもの。"""
 
@@ -293,7 +286,6 @@ class EvaluatedRoute(StrictModel):
         per_km = self.penalty_per_km()
         return None if per_km is None else round(per_km, COST_SECONDS_DECIMALS)
 
-    facts: RouteFacts
     # 所要時間の見積もりで、値が欠けて埋めた長さの、距離に対する割合（0〜1。数え方は
     # `domain/leg_costs.py: LegCostComposer.missing_travel_data_share`）。画面が利用者へ知らせる。区間が無ければNone。
     missing_travel_data_share: float | None

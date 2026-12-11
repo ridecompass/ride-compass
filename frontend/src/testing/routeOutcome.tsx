@@ -91,6 +91,7 @@ export function renderOutcome({
       generation={generation}
       splice={splice}
       profileLayers={{ ids: ["elevation"], toggle: vi.fn() }}
+      lens="unselected"
       mapTheme="light"
       mobile={mobile}
     />,
