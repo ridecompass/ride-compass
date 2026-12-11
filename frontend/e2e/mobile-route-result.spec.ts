@@ -84,10 +84,10 @@ test("モバイル: 標高グラフの中身は名前と切り替えに隠れず
     const { x, width } = range.getBoundingClientRect();
     return { x, width };
   }))!;
-  // 名前と切り替えは重ならず、中身（棒）はどちらにも隠れない。
+  // 名前と切り替えは図の下の段で重ならず、中身（棒）はどちらにも隠れない。
   expect(name.x + name.width).toBeLessThan(resultTabs.x);
-  expect(resultGraph.y).toBeGreaterThanOrEqual(bandBox.y + bandBox.height);
-  expect(resultGraph.y).toBeGreaterThanOrEqual(resultTabs.y + resultTabs.height);
+  expect(bandBox.y).toBeGreaterThanOrEqual(resultGraph.y + resultGraph.height);
+  expect(resultTabs.y).toBeGreaterThanOrEqual(resultGraph.y + resultGraph.height);
 
   await sheet.getByRole("button", { name: translate("route.panels.backToOutcome") }).click();
   await ride.click();
