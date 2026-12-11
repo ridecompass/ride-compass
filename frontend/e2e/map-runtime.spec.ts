@@ -3,12 +3,10 @@ import { translate } from "@/i18n/config";
 import { ROAD_LINE_SOURCE_ID, ROAD_LINE_TILE_LAYER } from "@/features/map/scene/groups/roadLines";
 import type { TimeFrames } from "@/features/map/regionApi";
 import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
+import { API_BASE, BASEMAP_ORIGIN, installApiMocks } from "./apiMocks";
 import {
-  API_BASE,
-  BASEMAP_ORIGIN,
   MAIN_MAP_CANVAS,
   allLayersOn,
-  installApiMocks,
   openMapApp,
   runGeneration,
   seedStoredState,

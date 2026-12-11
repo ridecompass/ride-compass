@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { USAGE_PART_SELECTOR } from "@/components/UsageGuide/usageTarget";
 import { translate } from "@/i18n/config";
-import { INTRO_CLOSED, installApiMocks, seedStoredState } from "./fixtures";
+import { installApiMocks } from "./apiMocks";
+import { INTRO_CLOSED, seedStoredState } from "./fixtures";
 import { installPageHelpers } from "./pageHelpers";
 import { WIDTHS, openApp, type WidthName } from "./states";
 
