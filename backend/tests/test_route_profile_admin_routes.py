@@ -17,7 +17,7 @@ from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification, AvoidanceOverride
 from app.main import app
 from tests.admin_auth import AUTH_HEADERS
-from tests.cost_axes_fixture import ROLLING_AXIS, rolling_road_classes, rolling_scale
+from tests.cost_axes_fixture import PRESENTATION, ROLLING_AXIS, rolling_road_classes, rolling_scale
 from tests.road_class_fixture import classification, map_layer, road_classes
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
@@ -38,8 +38,6 @@ def _surface(unpaved_selectable: bool) -> dict:
     ), "surface", "paved").model_dump(mode="json")
 
 
-SCALE = {"green": 0.0, "red": 1.0}
-PRESENTATION = {"label": "軸", "description": "", "icon_id": "icon", "scale": SCALE}
 VIBRATION = {**PRESENTATION, "scale": {"green": "paved", "red": "unpaved"},
              "burden": {"kind": "categorical", "material": "class:surface", "per_km": {"paved": 0.0, "unpaved": 0.6}}}
 

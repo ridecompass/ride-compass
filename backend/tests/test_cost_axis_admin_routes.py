@@ -17,7 +17,7 @@ from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.infrastructure.cost_axis_models import CostAxisDefinitionsRow
 from app.main import app
 from tests.admin_auth import AUTH_HEADERS
-from tests.cost_axes_fixture import ROLLING_AXIS, rolling_road_classes, rolling_scale
+from tests.cost_axes_fixture import ROLLING_AXIS, SCALE, rolling_road_classes, rolling_scale
 from tests.road_class_fixture import classification, road_classes
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
@@ -33,7 +33,6 @@ def _surface(*classes: str) -> dict:
 
 
 SURFACE = _surface("paved", "gravel")
-SCALE = {"green": 0.0, "red": 1.0}
 DEFINITIONS = {
     "effort": {axis_id: {"label": axis_id, "description": "", "icon_id": "icon",
                          "scale": rolling_scale("paved") if axis_id == ROLLING_AXIS else SCALE} for axis_id in EFFORT_AXES},

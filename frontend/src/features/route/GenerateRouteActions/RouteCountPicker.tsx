@@ -16,25 +16,30 @@ const ROUTE_COUNTS = Array.from(
 );
 
 /** 一度に作る候補の数の選び手（「8件」と開閉の印。押すと件数を並べた小窓を開き、選ぶと閉じる）。`routeCount`は入力のままの文字列で
- * 受け取り、文字列で上げる。 */
+ * 受け取り、文字列で上げる。`named`は、隣の部品から何の数か読めない置き場で、数の前に名前を付けて「候補 8件」と出す。 */
 export default function RouteCountPicker({
   routeCount,
+  named = false,
 }: {
   routeCount: Pick<GenerationConditionsState, "maxRoutesInput" | "setMaxRoutesInput">;
+  named?: boolean;
 }) {
   const t = useTranslations();
   const [choosingCount, setChoosingCount] = useState(false);
   return (
     <Popover open={choosingCount} onOpenChange={setChoosingCount}>
       <PopoverTrigger asChild>
-        {/* 今の数を出す選び手なので、数を文字で出す（5-1 の「画面の値を名前に含む操作」）。 */}
+        {/* 今の数を出す選び手なので、数を文字で出す（5-1 の「画面の値を名前に含む操作」）。名前を付けて出すときは、見える文がそのまま
+            何の数かを言うので、読み上げの名前も見える文にそろえる。 */}
         <Button
           size="sm"
           className="tabular-nums"
-          aria-label={t("route.generate.countWithValue", { count: routeCount.maxRoutesInput })}
+          aria-label={named ? undefined : t("route.generate.countWithValue", { count: routeCount.maxRoutesInput })}
           usage={t("route.generate.countUsage")}
         >
-          {t("route.generate.countValue", { count: routeCount.maxRoutesInput })}
+          {t(named ? "route.generate.countNamedValue" : "route.generate.countValue", {
+            count: routeCount.maxRoutesInput,
+          })}
           <DisclosureMark className="text-muted" />
         </Button>
       </PopoverTrigger>

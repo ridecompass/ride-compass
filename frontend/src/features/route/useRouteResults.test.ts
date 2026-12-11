@@ -64,7 +64,7 @@ describe("生成の結果", () => {
 });
 
 describe("選ぶ", () => {
-  it("候補のタブへ切り替えるとそれを選び、押した区間は外す", () => {
+  it("候補を切り替えるとそれを選び、押した区間は外す", () => {
     const rendered = renderResults();
     generated(rendered);
     act(() => rendered.result.current.selectRoute("r2"));

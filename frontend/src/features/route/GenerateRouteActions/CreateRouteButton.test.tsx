@@ -10,17 +10,10 @@ import { describe, expect, it } from "vitest";
 
 import { translate } from "@/i18n/config";
 import { CONDITIONS_DIRTY_TEXT } from "@/features/route/useRouteGeneration";
+import { IDLE_GENERATION } from "@/testing/routeForm";
 import CreateRouteButton from "./CreateRouteButton";
 
 const PROGRESS = translate("route.generation.running", { seconds: "3" });
-const IDLE = {
-  blocked: null,
-  conditionsDirty: false,
-  running: false,
-  progressLabel: undefined,
-  submit: () => Promise.resolve(),
-  cancel: () => {},
-};
 
 describe("生成", () => {
   it.each([
@@ -33,7 +26,9 @@ describe("生成", () => {
     ["それ以外は、ボタンの名前", { running: false, conditionsDirty: false }, translate("route.generate.name")],
   ])("名前は、%s", (_, state, name) => {
     render(
-      <CreateRouteButton generation={{ ...IDLE, ...state, progressLabel: state.running ? PROGRESS : undefined }} />,
+      <CreateRouteButton
+        generation={{ ...IDLE_GENERATION, ...state, progressLabel: state.running ? PROGRESS : undefined }}
+      />,
     );
     expect(screen.getByRole("button", { name })).toBeInTheDocument();
   });

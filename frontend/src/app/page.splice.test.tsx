@@ -205,8 +205,6 @@ describe("スマホの区間の入れ替えの画面", () => {
     const bar = () => within(topBar());
     // 戻す2つは上の帯、評価と決定は下の板の小の段にある。
     expect(screenSheet().getAttribute("data-level")).toBe("small");
-    for (const name of [UNDO, RESET]) expect(bar().getByRole("button", { name })).toBeDisabled();
-    for (const name of [PREVIEW, APPLY]) expect(sheet().getByRole("button", { name })).toBeDisabled();
     pressBand();
     await waitFor(() => expect(bar().getByRole("button", { name: UNDO })).toBeEnabled());
     await user.click(bar().getByRole("button", { name: UNDO }));

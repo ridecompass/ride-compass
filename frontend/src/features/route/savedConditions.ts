@@ -40,7 +40,7 @@ export interface SavedCondition extends CourseConditions {
  * 距離の入力の下限も1刻み分。 */
 export const DISTANCE_STEP_KM = 5;
 
-/** 作るルートの形の名前（条件タブの2択と、保存した条件の名前・説明が同じ名前で呼ぶ）。 */
+/** 作るルートの形の名前（条件の2択と、保存した条件の名前・説明が同じ名前で呼ぶ）。 */
 export const ROUTE_SHAPE_NAMES = {
   loop: translate("route.shape.loop"),
   destination: translate("route.shape.destination"),

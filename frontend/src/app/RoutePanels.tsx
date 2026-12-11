@@ -266,7 +266,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               <DetailsHeader
                 onSettingsTabChange={onSettingsTabChange}
                 generate={generate}
-                end={<RouteCountPicker routeCount={props.conditions} />}
+                end={<RouteCountPicker routeCount={props.conditions} named />}
               />
             ) : (
               <SplitRow start={backToOutcome || undefined} end={generate} />

@@ -103,7 +103,7 @@
     },
     "usageGuide": {
       "title": "説明モード",
-      "end": "やめる",
+      "end": "キャンセル",
       "popover": "使い方の説明",
       "unnamed": "この項目",
       "close": "説明を閉じる",
@@ -282,7 +282,7 @@
       "stretchRange": "{start}〜{end}km"
     },
     "splice": {
-      "cancel": "やめる",
+      "cancel": "キャンセル",
       "cancelUsage": "区間の入れ替えをやめて、候補へ戻ります。入れ替えた区間は元に戻ります。",
       "heading": "区間の入れ替え",
       "info": "区間の入れ替えの説明",
@@ -461,7 +461,7 @@
       "noDistanceUsage": "オンにすると、距離を指定せずにルートを作ります。目盛りに触れると、距離の指定に戻ります。",
       "distanceChip": "{loop, select, true {1周} other {距離}} {value}",
       "distanceGuide": "ルート全体の距離の目標です。",
-      "distanceGuideOff": "・目的地へ向かうときは「距離を決める」を外せます。外すと距離を決めず、{costWording}が小さい道で目的地へ向かいます。周回はいつも距離を決めます。",
+      "distanceGuideOff": "・目的地へ向かうときは「{noDistance}」を選べます。選ぶと距離を決めず、{costWording}が小さい道で目的地へ向かいます。周回はいつも距離を決めます。",
       "distanceGuideBusy": "・{km}kmより長い目標は、混み合っているときに作れないことがあります。",
       "loopLength": "1周の距離",
       "routeLength": "総距離",
@@ -539,6 +539,7 @@
     "generate": {
       "count": "候補数",
       "countValue": "{count}件",
+      "countNamedValue": "候補 {count}件",
       "countWithValue": "候補数（{count}件）",
       "countUsage": "一度に作る候補の数を選びます。",
       "chooseCount": "候補数の選択",

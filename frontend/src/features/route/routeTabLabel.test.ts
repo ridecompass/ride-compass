@@ -2,7 +2,7 @@
 /**
  * `features/route/routeTabLabel.ts`——「ルートの候補」の一覧の並び・群・名前。
  * - `routeListEntries`: 最速の印の1本・残りの生成候補（1からの番号）・合成で作ったルート
- *   （「合成N」）の順に、群を付けて置く
+ *   （「組み合わせN」）の順に、群を付けて置く
  *
  * ここで見ないもの:
  * - 一覧・タブへの描き方（群の印・区切りの線） → `RouteOutcome/RouteOutcome.test.tsx`
@@ -26,7 +26,7 @@ function entriesOf(entries: ReturnType<typeof routeListEntries<RouteCandidate>>)
 }
 
 describe("routeListEntries", () => {
-  it("最速の印の1本を最速として先頭に置いて残りに1から「候補N」と番号を振り、合成は後へ「合成N」で並べる", () => {
+  it("最速の印の1本を最速として先頭に置いて残りに1から「候補N」と番号を振り、組み合わせたルートは後へ「組み合わせN」で並べる", () => {
     // 印の1本より速く見積もられた候補があっても、最速は印で決まる
     const generated = [route("a", 900), route("b", 600, { is_fastest: true }), route("c", 500)];
     const edits = [

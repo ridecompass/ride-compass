@@ -14,7 +14,9 @@ from app.domain.cost_axes import EFFORT_AXES, EFFORT_ITEM_RULES, CostAxisDefinit
 from app.domain.road_classes import RoadClassDefinitions
 from app.domain.tuning import BASE_CRR_ID
 
-PRESENTATION = {"label": "軸", "description": "", "icon_id": "i", "scale": {"green": 0.0, "red": 1.0}}
+#: 数で書く軸の色の物差し。
+SCALE = {"green": 0.0, "red": 1.0}
+PRESENTATION = {"label": "軸", "description": "", "icon_id": "i", "scale": SCALE}
 #: 路面の抵抗の軸（事実を数で言わず、物差しの端を区分の鍵で書く体力の軸）。
 ROLLING_AXIS = next(axis_id for axis_id, item in EFFORT_AXES.items() if EFFORT_ITEM_RULES[item].number is None)
 #: 避けたい材料の道を重く見る道のストレスの軸のid。

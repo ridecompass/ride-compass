@@ -406,7 +406,7 @@ def main() -> None:
             },
         },
     )
-    # 地図に出すものの最上位の束ね方（domain/map_display.py）。並びが「表示」の一覧の並び順。
+    # 地図に出すものの最上位の束ね方（domain/map_display.py）。並びが地図に重ねる情報の一覧の並び順。
     # **JSONではなくTypeScriptで出す。** JSONのimportは型が`string`へ広がり、
     # 存在しない値を渡しても型検査が通ってしまう（実際に広げた実績あり）。`as const`で
     # 出すと、画面側の型は源泉の値そのものに狭まる。

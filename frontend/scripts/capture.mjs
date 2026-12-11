@@ -155,6 +155,8 @@ if (stepsDir !== frontendRoot) {
     fail(`${label} の版の撮る手順は ${unread.join(" / ")} を受けない（その引数を外すか、受ける版で撮る）`);
 }
 
+// 回数の上限で断られた要求を取り直すためだけに渡すので、読まない版でも断らない（取り直さずに撮る）。
+captureOptions.api = mocked ? null : production ? productionOrigins.backend : api;
 prepareBrowser(stepsDir);
 
 let env = {};
