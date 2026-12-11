@@ -194,13 +194,6 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   await settle(page);
 }
 
-/** `splice` で乗り換えた形で決め、入れ替えの画面が閉じて落ち着くまで待つ。決めた道は編集で作ったルートとして並び、選ばれる。 */
-export async function applySplice(page: Page): Promise<void> {
-  await page.getByRole("button", { name: translate("route.splice.apply") }).click();
-  await expect(page.getByText(translate("route.splice.applied", { count: "1" }))).toBeHidden();
-  await settle(page);
-}
-
 /**
  * スマホ幅の板の顔のうち、開閉の値（`aria-expanded`・`role="tab"`）を持たない押しボタンで移るもの。移ると押したボタンごと前の顔が
  * 消え、戻る口は別の部品なので、開いたものを閉じて戻す辿り方では入れない。顔が初めて出る段階の段取りのあとに入り、そこを土台にする。

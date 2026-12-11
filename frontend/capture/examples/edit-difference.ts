@@ -4,13 +4,15 @@ import type { CaptureScript } from "../context";
 // （モックの応答。スマホ幅は地図の下の板の候補の詳細の顔、それ以外は横のパネル）。
 //   node frontend/scripts/capture.mjs --script frontend/capture/examples/edit-difference.ts
 
-const script: CaptureScript = async ({ page, fixtures, states, translate, open, settle, shot }) => {
+const script: CaptureScript = async ({ page, expect, fixtures, states, translate, open, settle, shot }) => {
   const width = page.viewportSize()!.width < states.WIDTHS.desktop.width ? "mobile" : "desktop";
   // 区間を割る下限を0にして、短い候補の区間も入れ替えられるようにする。
   const config = fixtures.clientConfigFixture({ client_tuning: { "splice.min_stretch_km": 0 } });
   await open({ routes: (p) => p.route("**/api/client-config*", (route) => route.fulfill({ json: config })) });
   await states.splice(page, width);
-  await states.applySplice(page);
+  // 乗り換えた形で決め、入れ替えの画面が閉じるまで待つ。決めた道は編集で作ったルートとして並び、選ばれる。
+  await page.getByRole("button", { name: translate("route.splice.apply") }).click();
+  await expect(page.getByText(translate("route.splice.applied", { count: "1" }))).toBeHidden();
   if (width === "mobile") await states.enterFace(page, "候補の詳細");
   await settle();
   await shot("編集で作ったルート");
