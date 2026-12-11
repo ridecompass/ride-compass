@@ -87,7 +87,7 @@ describe("ヘッダーとメニュー", () => {
     expect(marksAt(HERE).map(({ element }) => element.getAttribute("aria-label"))).toEqual([translate("common.here")]);
   });
 
-  it("メニューから使い方の説明に入って「やめる」で抜け、デバッグログをメニューから開いてログの側から閉じられる", async () => {
+  it("メニューから使い方の説明に入って「キャンセル」で抜け、デバッグログをメニューから開いてログの側から閉じられる", async () => {
     const { user } = renderHome();
     // 地図を開いたあとに入れる（代役の地図は基礎地図の道路を持たず、地図がそのことをデバッグログへ警告する）。
     act(() => setDebugEnabled(true));

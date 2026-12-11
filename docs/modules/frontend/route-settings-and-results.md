@@ -32,7 +32,7 @@
 | `components/PinMark/PointMark.tsx` | 地点の一覧・探す小窓・道のりのグラフの経由地の印に出す、地図のピンと同じ図形の丸（`components/PinMark/PinMark.tsx`の中身に背景色を付けたもの。ルートの機能と地図の機能の両方が描くので共有の層に置く） |
 | `features/route/RouteProfilePicker/RouteProfilePicker.tsx` | 「負荷」「道路」タブの頭の、運営が配るひな形（画面の設定の`route_profiles`）と「標準」の札。選ぶと負担と道の段をまとめて入れ替える。押した状態は、いまの設定と一致する札から導く（選んだひな形を別に覚えないので、タブで1つ変えるとどの札も押していない状態になる）。配るひな形が無ければ出さない |
 | `features/route/routeProfiles.ts` | ひな形が入れ替える設定の形と標準、2つの設定が今の軸と行の上で同じ選び方か（`features/route/routeProfiles.ts: sameProfileSettings`。書いていない軸・行は標準として比べる） |
-| `features/route/RouteSettingsPanel/RouteSettingsPanel.tsx` | 「負荷」タブの中身: 一番上の「総合」で総合のつまみの段を、その下で費用の軸ごとに倍率の段か無効を選ぶ（下記参照）。無効の軸も行として残す（無効から戻す所） |
+| `features/route/RouteSettingsPanel/RouteSettingsPanel.tsx` | 「負荷」タブの中身: 一番上の総合の行（名前は費用の軸の一覧の`total_lens.label`）で総合のつまみの段を、その下で費用の軸ごとに倍率の段か無効を選ぶ（下記参照）。無効の軸も行として残す（無効から戻す所） |
 | `features/route/costPreference.ts` | つまみと倍率の値の扱い: 段（値と名前）・説明の文・今の軸の一覧に無い軸を捨てる |
 | `hooks/useCostAxisCatalog.ts` | `GET /api/cost-axes`の取得。費用の軸（名前・説明・アイコン・地図のレンズ）を`hooks/useCostAxisCatalog.ts: useCostAxisCatalog`が返す（届くまで・失敗の間は軸0件。レンズの読み方は[地図: レンズ・ルート色分け](map-axis-coloring.md)）。軸ごとの色（`hooks/useCostAxisCatalog.ts: CostAxisCatalog.axisColors`）と、取れていないことの項目（`hooks/useCostAxisCatalog.ts: costAxisCatalogFetchFailure`。常設ヘッダーの印と負荷タブの告知）もここが持つ |
 | `hooks/useSharedCatalog.ts` | 画面の総合が読む一覧（画面の設定・費用の軸の一覧）の取得の共通の形: 読み手の間で1つの取得を共有し、マウントのたびに取り直し、届いた応答を後の失敗で巻き戻さない（`hooks/useSharedCatalog.ts: useSharedCatalog`）。まだ届いていないときだけ取り直す再試行（`hooks/useSharedCatalog.ts: retrySharedCatalogFetch`） |
@@ -78,7 +78,7 @@
 | `features/route/GenerationNotice/GenerationNotice.tsx` | 押した「生成」が候補を出せなかった理由（失敗・候補0件の理由）を知らせる窓。`app/page.tsx`がデスクトップとモバイルの両方に1つ置き、閉じると案内を消す |
 | `features/route/SegmentDetail/SegmentDetail.tsx` | 選んだ区間の地図の小窓の中身（道のりのグラフの表示の断面。下記「区間クリック詳細」）。上の帯に到達予想、その下に地図のルートの両脇の線（好む・避けるにした道を通る区間）の理由（`features/route/SegmentDetail/RailReason.tsx`。応答の`avoidance_stretches`の行ごとに、線と同じ印・道の名前・足し引きした秒（分に丸めて1分以上の道だけ）と、小さい字のまとまり・長さ・段の2行。名前は道路タブと同じ画面の設定から引き、スマホの幅に収める）、その下にグラフで選んでいる層の区間の値（線の層は平均と最大の勾配、帯の層は区間に占める区分の割合の行。負荷の内訳と同じ1行ずつの形で、札にして横へ並べない——小窓の幅が札の行で決まって広がる）と、分に丸めて1分以上になる軸の負荷（`components/MapPopup/PenaltyBreakdown.tsx: PenaltyBreakdown`。合計は出さない）を出す（閉じる・寄せる操作は小窓が持つ）。到達予想の書き方（`features/route/SegmentDetail/SegmentDetail.tsx: formatSegmentArrivalTime`）と、グラフの右上の「区間を地図に表示」（`features/route/SegmentDetail/SegmentDetail.tsx: SectionOnMapButton`）もここが持つ |
 | `features/route/pointNames.ts` | 地点の呼び名・名前（探して置いた候補の名前・辺り・「地図で指定した地点」・「現在地」・「未設定」）と、候補を選ぶとその地点に何が起きるかの文。探して・名前のある点を押して置いた地点の名前は、その地点が候補の位置にある間だけ出す（下記「地点の指定」） |
-| `features/route/RouteSplicePanel/RouteSplicePanel.tsx` | 区間の入れ替えの面。PC は「ルートの候補」が編集モードのときの中身（default の`RouteSplicePanel`が上の帯・決める段・詳しい比べを積む）で、スマホは専用の画面が同じ3つ（`RouteSplicePanel/RouteSplicePanel.tsx: SpliceScreenBar`・`RouteSplicePanel/RouteSplicePanel.tsx: SpliceDecision`・`RouteSplicePanel/RouteSplicePanel.tsx: SpliceComparison`）を上の帯と下の板の小の段・中の段へ分けて置く（`app/RoutePanels.tsx: MobileSpliceBar`）。上の帯は左に「やめる」・真ん中に題と(i)・右に「1つ前に戻す」「すべて元に戻す」（アイコンの下に名前。入れ替える前も押せないまま置き、並びを動かさない）と、その下に押し方の一言（区間を出せない・入れ替え先が無いときはそのことに替える）と回数を持つ。決める段は結果の1行（評価の前は元の候補の名前と時間と距離、評価のあとは入れ替えたあとの時間と距離と元との時間の差）と、同じ幅の2列の「評価する」「この形で決める」を持つ。**選ぶのは地図、面は結果だけ**——地図の点線（画面の語。描き方は破線）が「いまの道から乗り換えられる先」・太い実線が「いま作っているルート」で、タップすると乗り換わり、その先の分かれ道が次の破線になる（次に選べる区間は`features/route/routeSplice.ts: buildSplicedShape`が組む「いまの組み合わせ」との差として求めるため、乗り換え先の道の上の分岐もそのまま現れる。候補どうしが同じ地点を通るかはbackendが返すNode id［`node_ids`］で判定し、**当てると一度通った地点へ戻る代替は選択肢に出さない**——backendは連結性しか見ず、折り返しも走れはするため落とさない）。詳しい比べは元と編集後の指標の表（`SpliceMetricGrid.tsx`）と、軸別の負荷の差の棒（`SpliceDeltaBar.tsx`）と、棒の下に差の大きい軸の名前と値を出す（棒は色だけで軸を分けるため）。棒に出すのは差が下限に届いた軸だけで、差の大きい順に並べる。戻すのは上の帯の「1つ前に戻す」「すべて元に戻す」で、巻き戻せるのは直前の1手ずつ（適用済みの範囲はその時点の経路に対する位置のため、途中だけは外せない）。評価した組み合わせが既にある候補と同じ道なら、その候補の一覧での名前で同じ道だと出し、決める段の「この形で決める」を「「◯」に切り替える」に替える（押しても新しく足さずにその候補を選ぶので、押す前にそれと分かるようにする。押すと決めるときと同じく編集を閉じてその候補を選ぶ）。評価したのにどの軸の差も棒に出す下限に届かなければ、棒の代わりにどの軸もほぼ変わらないと出す。評価を待っている間にやめると、評価の生成も backend ごとやめる（評価は生成の回数に数えられる）。`edge_ids`が空の候補では「差が無い」と「そもそも出せない」を区別して伝える。使い方は押し方の一言のほかは画面へ書かず題の脇の(i)の奥に置き、操作はアイコンを添えた文字のボタン。「この形で決める」はスマホでだけ目立つ青にする（PC は「ルート生成」が既に目立つ青） |
+| `features/route/RouteSplicePanel/RouteSplicePanel.tsx` | 区間の入れ替えの面。PC は「ルートの候補」が編集モードのときの中身（default の`RouteSplicePanel`が上の帯・決める段・詳しい比べを積む）で、スマホは専用の画面が同じ3つ（`RouteSplicePanel/RouteSplicePanel.tsx: SpliceScreenBar`・`RouteSplicePanel/RouteSplicePanel.tsx: SpliceDecision`・`RouteSplicePanel/RouteSplicePanel.tsx: SpliceComparison`）を上の帯と下の板の小の段・中の段へ分けて置く（`app/RoutePanels.tsx: MobileSpliceBar`）。上の帯は左に「キャンセル」・真ん中に題と(i)・右に「1つ前に戻す」「すべて元に戻す」（アイコンの下に名前。入れ替える前も押せないまま置き、並びを動かさない）と、その下に押し方の一言（区間を出せない・入れ替え先が無いときはそのことに替える）と回数を持つ。決める段は結果の1行（評価の前は元の候補の名前と時間と距離、評価のあとは入れ替えたあとの時間と距離と元との時間の差）と、同じ幅の2列の「評価する」「この形で決める」を持つ。**選ぶのは地図、面は結果だけ**——地図の点線（画面の語。描き方は破線）が「いまの道から乗り換えられる先」・太い実線が「いま作っているルート」で、タップすると乗り換わり、その先の分かれ道が次の破線になる（次に選べる区間は`features/route/routeSplice.ts: buildSplicedShape`が組む「いまの組み合わせ」との差として求めるため、乗り換え先の道の上の分岐もそのまま現れる。候補どうしが同じ地点を通るかはbackendが返すNode id［`node_ids`］で判定し、**当てると一度通った地点へ戻る代替は選択肢に出さない**——backendは連結性しか見ず、折り返しも走れはするため落とさない）。詳しい比べは元と編集後の指標の表（`SpliceMetricGrid.tsx`）と、軸別の負荷の差の棒（`SpliceDeltaBar.tsx`）と、棒の下に差の大きい軸の名前と値を出す（棒は色だけで軸を分けるため）。棒に出すのは差が下限に届いた軸だけで、差の大きい順に並べる。戻すのは上の帯の「1つ前に戻す」「すべて元に戻す」で、巻き戻せるのは直前の1手ずつ（適用済みの範囲はその時点の経路に対する位置のため、途中だけは外せない）。評価した組み合わせが既にある候補と同じ道なら、その候補の一覧での名前で同じ道だと出し、決める段の「この形で決める」を「「◯」に切り替える」に替える（押しても新しく足さずにその候補を選ぶので、押す前にそれと分かるようにする。押すと決めるときと同じく編集を閉じてその候補を選ぶ）。評価したのにどの軸の差も棒に出す下限に届かなければ、棒の代わりにどの軸もほぼ変わらないと出す。評価を待っている間にやめると、評価の生成も backend ごとやめる（評価は生成の回数に数えられる）。`edge_ids`が空の候補では「差が無い」と「そもそも出せない」を区別して伝える。使い方は押し方の一言のほかは画面へ書かず題の脇の(i)の奥に置き、操作はアイコンを添えた文字のボタン。「この形で決める」はスマホでだけ目立つ青にする（PC は「ルート生成」が既に目立つ青） |
 | `features/route/RouteSplicePanel/SpliceMetricGrid.tsx` | 編集面の指標の表。ルート結果と同じ指標（`features/route/routeEditDiff.ts: metricDifferences`。距離・所要・負荷）で元と編集後を並べる（1セルに「元→編集後 差」を収め、列見出しを持たない） |
 | `features/route/RouteSplicePanel/SpliceDeltaBar.tsx` | 編集面の軸別の負荷の差（`features/route/RouteSplicePanel/SpliceDeltaBar.tsx: AxisDelta`。分）。軸別は2本並べず**差だけの1本**（中央が0・左が楽になった側・長さが変化量・色は軸チップと同じ） |
 | `features/route/useRouteResults.ts` | 「ルートの候補」の状態: 生成した候補・編集で作ったルート（作った順の番号と元にしたルートのid）・一覧の並びと名前（`routeTabLabel.ts: routeListEntries`。名前はカード・地図の札・「元のルートとの違い」が読む）・選んだ候補・地図で押した区間。生成の結果で入れ替えると先頭を選び、編集で作ったルート・押した区間を外す。編集で作ったルートは元を上書きせず別の1本として足して選ぶ（編集で作ったルートをさらに編集したものも、元はその編集）。そのidは作った順の番号で画面が振る（backendは合成のルートへ毎回同じidを返すため、同じ生成へ何本も足すと重なる）。タブを選び替えると押した区間を外す。乗り換えで作った経路が既にある候補と同じ道だったときは、その候補を「同じ道だったので選んだ」と分かる形で選ぶ（`features/route/useRouteResults.ts: reusedRouteId`）——選択と1つの状態に持ち、どの操作で選び直しても外れる |
@@ -97,7 +97,7 @@
 ## RouteSettingsPanel.tsx（一般向けメイン設定面）
 
 費用の式（[評価モデル](../../architecture/evaluation-model.md)）の利用者の値は2つで、画面では代償の秒を「負荷」と呼ぶ。
-**総合のつまみ**（代償の総合に掛ける強さ。画面の名前は「総合」）と**軸ごとの倍率と無効**は、どちらも「負荷」タブ（このパネル）に置き、
+**総合のつまみ**（代償の総合に掛ける強さ。画面の名前は費用の軸の一覧の`total_lens.label`）と**軸ごとの倍率と無効**は、どちらも「負荷」タブ（このパネル）に置き、
 総合の行を軸の行より上に置く（総合の割合に、軸ごとの割合がさらに掛かる）。どちらも段で選ばせ、段の値と名前は生成物（`route-generate-config.json`の`cost_strength_levels`・
 `cost_multiplier_levels`、backendの`domain/cost_preference.py`が正本）から読む。段の名前は向きの言葉（「弱め」「標準」「重く見る」等。数を出さない）で、
 総合の0は「数えない」と呼び、所要時間だけで道を選ぶ。軸を数えないことは倍率の値でなく「数えない」という
@@ -125,8 +125,8 @@
   - **いつも通らない道**: 選べない行（自転車が通れない道）は、並びの先頭の畳んだ「いつも通らない道」に、名前を1行に1つずつ並べる（名前ごとの説明は名前の横の(i)の奥）。
     backendはこの道をいつも除き、要求でも変えられない。
   - **地図で見る**: このタブを出している間だけ、選んだ段のとおりに地図の道を塗り、下の地図を灰色に薄める（決まりは
-    [地図: 静的レイヤー](static-map-layers.md)の「道路タブの段」の段落）。ほかのタブを出している間・「ルート設定」の区分を
-    閉じている間・スマホの板が候補の顔の間は塗らない（デスクトップで「ルートの候補」の区分を触っても、道路タブが見えていれば塗ったまま）。タブの上の「地図に表示」をOFFにすると、タブを出していても塗らない（端末に覚え、既定はON）。
+    [地図: 静的レイヤー](static-map-layers.md)の「道路タブの段」の段落）。ほかのタブを出している間・デスクトップの左の列を
+    畳んでいる間・スマホの板が候補の顔の間は塗らない（デスクトップで「ルートの候補」の区分を触っても、道路タブが見えていれば塗ったまま）。タブの上の「地図に表示」をOFFにすると、タブを出していても塗らない（端末に覚え、既定はON）。
   - **選べる行**: 地図の道のレイヤの凡例の行を、配られた行のままレイヤごとに畳んで並べ（見出しの名前と並びは凡例のレイヤと同じものが配られる）、行ごとに倍率の段（好む・少し好む・通る・少し避ける・なるべく避ける・通らない）を
     選ぶ。行は20近くあり全部を開くとスマホで長くなるので、レイヤは畳んで始め、畳んだ見出しには既定から変えた行の数だけを
     添えて1行に収める（段ごとの内訳は出さない。何を選んだかは開いた行の段の名前と地図の塗りで分かる）。名前は既定から変えた行も太くしない。行の説明は行の名前の(i)の奥に置く。
@@ -355,7 +355,7 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 タブの中身（`Tabs.Content`）は`RouteDetailsForm.tsx`、タブ列は`SettingsTabsList.tsx`が描き、
 両方を囲む`Tabs.Root`（`@radix-ui/react-tabs`）は`app/RoutePanels.tsx`、選んだタブは`app/page.tsx`が持つ。タブは薄い地の
 帯の上に並べ、選んだタブだけを札として浮かせる（`components/ui/Tabs/Tabs.tsx`の`segmented`。詰めた間隔でも1続きの語に読めない）。どのタブも`forceMount`で常時マウントし表示だけ`data-state`で切り替える
-（「保存済み」タブの名前の下書きがローカルstateを持つため、タブ切替のたびにアンマウントすると失われる。ルート結果のタブと同じ方式。
+（「保存済み」タブの名前の下書きがローカルstateを持つため、タブ切替のたびにアンマウントすると失われる。
 `features/route/RouteForm/RouteDetailsForm.tsx: KeptTabContent`）。
 「ルート生成」はどのタブを開いていても押せる。候補を出せなかった理由は本文でもボタンの隣でもなく窓で出す（[page-composition.md](page-composition.md)の「生成に関する
 フィードバックの置き場」参照）。生成条件が表示中の候補とずれている間は「ルート生成」の角に印（`conditionsDirty`）を重ねる——条件を変えている本人は

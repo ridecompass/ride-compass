@@ -20,7 +20,7 @@ const MOUSE_EVENTS = ["mousedown", "mouseup", "click", "dblclick", "auxclick", "
 const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend"] as const;
 
 interface UsageGuideProps {
-  /** 説明を見る状態を終える（「やめる」・Escのときだけ）。 */
+  /** 説明を見る状態を終える（「キャンセル」・Escのときだけ）。 */
   onEnd: () => void;
 }
 
@@ -39,7 +39,7 @@ function pressThrough(element: Element, passing: RefObject<boolean>) {
 /**
  * 説明を見る状態。出している間は、画面のどの部品を押しても部品は動かず、押した部品の使い方を出す。
  * 押す操作は窓の捕捉段階で1か所で止めるので、部品の側は止め方を持たない（持つのは使い方の文だけ）。
- * 終えるのは案内の「やめる」とEscだけで、ほかの抜け方（部品の外を押す・説明の外へのフォーカス）は説明だけを閉じる。
+ * 終えるのは案内の「キャンセル」とEscだけで、ほかの抜け方（部品の外を押す・説明の外へのフォーカス）は説明だけを閉じる。
  * 案内は画面の上の中央に浮かべ、つまみで動かせる。説明の面は部品の下に出し、置き方はRadixの位置取りに任せる。
  */
 export default function UsageGuide({ onEnd }: UsageGuideProps) {
@@ -148,7 +148,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
   return (
     <>
       <div {...{ [USAGE_GUIDE_ATTRIBUTE]: "" }} role="status">
-        {/* 案内は見出しと「やめる」の1行だけ。部品の上に重なってよい（つまみで動かせる）。浮きパネルを開いている間も、その上に出す。 */}
+        {/* 案内は見出しと「キャンセル」の1行だけ。部品の上に重なってよい（つまみで動かせる）。浮きパネルを開いている間も、その上に出す。 */}
         <FloatingPanel
           open
           onClose={onEnd}

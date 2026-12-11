@@ -75,7 +75,7 @@ const unavailableFor = (displayed: RouteCandidate) => displayed.edge_ids.length 
 const HEADING_ID = "splice-heading";
 
 /**
- * 区間の入れ替えの画面の上の帯: 左に「やめる」、真ん中に題と(i)、右に「1つ前に戻す」「すべて元に戻す」。その下に押し方の一言
+ * 区間の入れ替えの画面の上の帯: 左に「キャンセル」、真ん中に題と(i)、右に「1つ前に戻す」「すべて元に戻す」。その下に押し方の一言
  * （入れ替えられないときはその理由）と、入れ替えた回数。スマホはページの上の帯に替えて出し、PC は編集面の頭に置く。
  */
 export function SpliceScreenBar({

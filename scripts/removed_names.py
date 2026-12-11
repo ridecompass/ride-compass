@@ -1,8 +1,13 @@
 """範囲で消えた名前を、今の維持する対象の人が読む文と、置き場の開いた issue から探す。
 
-撤去のあとに、消えた名前を今のもののように名指す文が残るのを見つける。消えた名前は次の2つで、今の作業ツリーに無いものに限る。
+撤去のあとに、消えた名前を今のもののように名指す文が残るのを見つける。消えた名前は次の3つで、今の作業ツリーに無いものに限る。
   - 範囲の各コミットの削除行にある定義名（`DEFINITIONS`の形の複合の名前。今の作業ツリーのコードの字句に無いもの）
   - 範囲で消えた・改名されたファイルの前の名前と、拡張子を除いた複合の名前（今の作業ツリーのファイル名とコードの字句に無いもの）
+  - 範囲の各コミットで辞書（`MESSAGES`）の削除行にある値＝画面の語（今の辞書の値と、維持する文書の見出しに同じものが
+    無いもの。文書は自分の節を「見出し」と名指す）。画面の語は区切りの無い日本語で、基本・地点のような短い語は一般の語として
+    文の至る所に現れるので、開きと閉じが対になる囲み（`QUOTES`）に囲まれた所だけを引く（文書とコメントは画面の語をこの形で
+    名指す）。値の中の`{名前}`は文字と数字の続きに当て、`{名前}`を除いて日本語が2字に満たない値（`{count}回`・`[{names}]`）は、
+    囲みの中の何にでも当たるので引かない。`select`・`plural`の入れ子の`{}`を持つ値は形が定まらないので引かない。
 探す先は、維持する対象（`repo_population.py: is_maintained_prose`）の人が読む文と、置き場の開いた issue の題名と本文。
 出すのは候補で、断りつきで経緯を書いた文と、たまたま同じ綴りの外の名前は、読んで外す。
 
@@ -18,10 +23,12 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 from repo_git import merge_base, run
 from repo_population import (
+    JAPANESE,
     code_text,
     is_maintained_prose,
     prose_text,
@@ -31,6 +38,9 @@ from repo_population import (
 
 ROOT = Path(__file__).resolve().parents[1]
 TASKS_REPO = "ridecompass/ride-compass-tasks"
+MESSAGES = "frontend/messages/ja.json"
+#: 画面の語を名指すときの囲み（開き→閉じ）。
+QUOTES = {"「": "」", "『": "』", "“": "”", '"': '"', "`": "`"}
 
 _PY = {".py"}
 _TS = {".ts", ".tsx", ".js", ".mjs", ".cjs"}
@@ -104,18 +114,20 @@ def _gone_files(name_status: str) -> set[str]:
     return gone
 
 
+def _range_output(root: Path, rev_range: str | None, log_args: list[str], diff_args: list[str],
+                  paths: tuple[str, ...] = ()) -> list[str]:
+    """範囲の各コミットの`git log`の出力。範囲を省くと、合流点からの各コミットと、まだコミットしていない変更の`git diff`。"""
+    if rev_range is not None:
+        return [run("log", *log_args, rev_range, "--", *paths, cwd=root, check=True).stdout]
+    return [run("log", *log_args, f"{merge_base(cwd=root)}..HEAD", "--", *paths, cwd=root, check=True).stdout,
+            run("diff", *diff_args, "HEAD", "--", *paths, cwd=root, check=True).stdout]
+
+
 def removed_names(root: Path, rev_range: str | None) -> set[str]:
     """範囲で消えた定義名とファイルの名前のうち、今の作業ツリーに無いもの。"""
-    if rev_range is None:
-        commits = f"{merge_base(cwd=root)}..HEAD"
-        patches = [run("log", "-p", "-U0", "--format=", commits, cwd=root, check=True).stdout,
-                   run("diff", "-U0", "HEAD", cwd=root, check=True).stdout]
-        statuses = [run("log", "--format=", "--name-status", "--diff-filter=DR", commits, cwd=root, check=True).stdout,
-                    run("diff", "--name-status", "--diff-filter=DR", "HEAD", cwd=root, check=True).stdout]
-    else:
-        patches = [run("log", "-p", "-U0", "--format=", rev_range, cwd=root, check=True).stdout]
-        statuses = [run("log", "--format=", "--name-status", "--diff-filter=DR", rev_range, cwd=root, check=True).stdout]
-
+    patches = _range_output(root, rev_range, ["-p", "-U0", "--format="], ["-U0"])
+    statuses = _range_output(root, rev_range, ["--format=", "--name-status", "--diff-filter=DR"],
+                             ["--name-status", "--diff-filter=DR"])
     removed = set()
     for patch in patches:
         for rel_path, lines in _removed_lines(patch).items():
@@ -129,34 +141,78 @@ def removed_names(root: Path, rev_range: str | None) -> set[str]:
     return removed - alive
 
 
-def _word(names: set[str]) -> re.Pattern[str]:
-    alternatives = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
-    return re.compile(rf"(?<![A-Za-z0-9_$.])(?:{alternatives})(?![A-Za-z0-9_$])")
+_PLACEHOLDER = re.compile(r"\{[^{}]*\}")
+#: 見出しの語。末尾の括弧書き（`地点（`derive_places.py`）`の括弧）を除いた形で名指される。
+_HEADING = re.compile(r"^#+\s+(.+?)(?:（[^（）]*）)?\s*$", re.MULTILINE)
+_MESSAGE_LINE = re.compile(r'^\s*"[^"]+"\s*:\s*("(?:[^"\\]|\\.)*")')
 
 
-def prose_hits(root: Path, names: set[str]) -> list[str]:
-    """維持する対象の人が読む文が、消えた名前を書いた所（`パス:行: 名前`）。"""
-    if not names:
+def _messages(value: object) -> set[str]:
+    if isinstance(value, dict):
+        return set().union(*map(_messages, value.values()))
+    return {value} if isinstance(value, str) else set()
+
+
+def removed_words(root: Path, rev_range: str | None) -> set[str]:
+    """範囲で辞書から消えた・変わった値のうち、今の辞書に同じ値が無いもの（入れ子の`{}`を持つ値を除く）。"""
+    removed = set()
+    for patch in _range_output(root, rev_range, ["-p", "-U0", "--format="], ["-U0"], (MESSAGES,)):
+        for line in _removed_lines(patch).get(MESSAGES, []):
+            if m := _MESSAGE_LINE.match(line):
+                removed.add(json.loads(m.group(1)))
+    current = read_text(root / MESSAGES)
+    alive = _messages(json.loads(current)) if current else set()
+    for rel_path in repository_files(root):
+        if rel_path.endswith(".md") and is_maintained_prose(rel_path):
+            alive |= set(_HEADING.findall(read_text(root / rel_path)))
+    return {w for w in removed - alive
+            if not re.search(r"\{[^{}]*\{", w) and len(JAPANESE.findall(_PLACEHOLDER.sub("", w))) >= 2}
+
+
+def _word(names: set[str], words: set[str] = frozenset()) -> re.Pattern[str]:
+    """名前は英数字の境で、画面の語は`QUOTES`の開きと閉じの間で当てる（対になるかは`_hits`が見る）。"""
+    alternatives = []
+    if names:
+        idents = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+        alternatives.append(rf"(?<![A-Za-z0-9_$.])(?P<hit>{idents})(?![A-Za-z0-9_$])")
+    if words:
+        texts = "|".join(re.sub(r"\\\{[^{}]*\\\}", r"[^\\W_]+?", re.escape(w))
+                         for w in sorted(words, key=len, reverse=True))
+        opening, closing = (re.escape("".join(q)) for q in (QUOTES, QUOTES.values()))
+        alternatives.append(rf"(?<=[{opening}])(?P<word>{texts})(?=[{closing}])")
+    return re.compile("|".join(alternatives))
+
+
+def _hits(pattern: re.Pattern[str], text: str) -> Iterator[re.Match[str]]:
+    """`_word`の当たりのうち、画面の語は前後の囲みが対になるものだけ（docstringの頭の引用符と、続く名前のバッククォートは対にならない）。"""
+    for m in pattern.finditer(text):
+        if m.lastgroup != "word" or QUOTES[text[m.start() - 1]] == text[m.end()]:
+            yield m
+
+
+def prose_hits(root: Path, names: set[str], words: set[str] = frozenset()) -> list[str]:
+    """維持する対象の人が読む文が、消えた名前か画面の語を書いた所（`パス:行: 名前`）。"""
+    if not names and not words:
         return []
-    word = _word(names)
+    word = _word(names, words)
     hits = []
     for rel_path in repository_files(root):
         if not is_maintained_prose(rel_path):
             continue
         prose = prose_text(rel_path, read_text(root / rel_path))
-        for m in word.finditer(prose):
-            hits.append(f"{rel_path}:{prose.count(chr(10), 0, m.start()) + 1}: {m.group()}")
+        for m in _hits(word, prose):
+            hits.append(f"{rel_path}:{prose.count(chr(10), 0, m.start()) + 1}: {m[m.lastgroup]}")
     return hits
 
 
-def issue_hits(names: set[str], issues: list[dict]) -> list[str]:
-    """開いた issue の題名・本文が、消えた名前を書いた所（`#番号 題名: 名前`）。"""
-    if not names:
+def issue_hits(names: set[str], issues: list[dict], words: set[str] = frozenset()) -> list[str]:
+    """開いた issue の題名・本文が、消えた名前か画面の語を書いた所（`#番号 題名: 名前`）。"""
+    if not names and not words:
         return []
-    word = _word(names)
+    word = _word(names, words)
     hits = []
     for issue in issues:
-        found = sorted(set(word.findall(f"{issue['title']}\n{issue.get('body') or ''}")))
+        found = sorted({m[m.lastgroup] for m in _hits(word, f"{issue['title']}\n{issue.get('body') or ''}")})
         hits += [f"#{issue['number']} {issue['title']}: {name}" for name in found]
     return hits
 
@@ -176,12 +232,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     names = removed_names(ROOT, args.range)
-    print(f"## 消えた名前: {len(names)}件")
+    words = removed_words(ROOT, args.range)
+    print(f"## 消えた名前: {len(names)}件・消えた画面の語: {len(words)}件")
     print("## 維持する対象の文に残る名前（今のものとして名指していれば直す）")
-    print("\n".join(prose_hits(ROOT, names)) or "なし")
+    print("\n".join(prose_hits(ROOT, names, words)) or "なし")
     if not args.no_issues:
         print("## 開いた issue に残る名前（前提に書いていれば、その issue へ知らせる）")
-        print("\n".join(issue_hits(names, _open_issues())) or "なし")
+        print("\n".join(issue_hits(names, _open_issues(), words)) or "なし")
     return 0
 
 

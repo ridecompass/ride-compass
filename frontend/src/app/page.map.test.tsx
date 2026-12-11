@@ -58,7 +58,7 @@ const heading = (which: "settings" | "outcome") =>
   });
 
 describe("地図で扱えること", () => {
-  it("地図を押したときの意味は効いているパネルで決まる: 「ルート設定」の条件タブは選んでいる地点を置き、ほかのタブ・閉じている間は置かない", async () => {
+  it("地図を押したときの意味は効いているパネルで決まる: 「ルート設定」で条件を出している間は選んでいる地点を置き、詳しい条件のタブ・畳んでいる間は置かない", async () => {
     const { user } = renderHome();
     await selectDestination(user);
     clickMap(DESTINATION);
@@ -203,7 +203,7 @@ describe("地図で扱えること", () => {
 });
 
 describe("ルートを収める", () => {
-  it("生成すると選んでいる先頭の1本へ収め、候補のタブ（今選んでいるタブも）を押すとその1本へ収め直し、地図の候補の線を押して選んだときは収め直さない", async () => {
+  it("生成すると選んでいる先頭の1本へ収め、候補のカード（今選んでいるカードも）を押すとその1本へ収め直し、地図の候補の線を押して選んだときは収め直さない", async () => {
     const { user } = renderHome();
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
