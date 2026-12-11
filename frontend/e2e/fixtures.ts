@@ -217,6 +217,25 @@ const MOBILE_FACE_SWITCH: Record<MobileSheetName, RegExp> = {
   outcome: new RegExp(`^${translate("route.panels.backToOutcome")}`),
 };
 
+/** 条件の列の出発時刻のボタン（名前の後ろに今の値が続く）。 */
+export const DEPARTURE = new RegExp(
+  `^${translate("conditions.bar.withValue", { name: translate("conditions.departure.name"), value: "" })}`,
+);
+
+/** 翌日の日本時間`hour`時（datetime-localの値）。予報の範囲に収まり、実行した時刻に左右されない。 */
+export function tomorrowJst(hour: number): string {
+  const jst = new Date(Date.now() + 9 * 3600_000 + 24 * 3600_000);
+  return `${jst.toISOString().slice(0, 10)}T${String(hour).padStart(2, "0")}:00`;
+}
+
+/** 条件の列で、出発時刻を`value`（datetime-localの値）にする。 */
+export async function setDeparture(page: Page, value: string): Promise<void> {
+  await page.getByRole("button", { name: DEPARTURE }).click();
+  await page.getByLabel(translate("conditions.departure.input")).fill(value);
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel(translate("conditions.departure.input"))).toBeHidden();
+}
+
 /** 作るボタンの名前（条件を変えた印の文が後ろに続くことがあるので頭で合わせる）。 */
 const GENERATE_BUTTON = new RegExp(`^${translate("route.generate.name")}`);
 
