@@ -113,8 +113,6 @@ export default function DepartureRuler({ departureTime, onDepartureTimeChange, o
         className="touch-none"
         majorTickEvery={DEPARTURE_MAJOR_TICK_EVERY[step]}
         tickSpacingPx={DEPARTURE_TICK_SPACING_PX[step]}
-        // 「今」より前（過去）は選べない。
-        pinStart
       />
     </div>
   );
