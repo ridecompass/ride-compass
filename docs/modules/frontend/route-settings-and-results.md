@@ -15,7 +15,7 @@
 | `lib/costPreference.ts` | 利用者の費用の好み（つまみと倍率と無効の軸）そのものの決まり: 標準・軸を数えるか・軸の倍率の引き方・地図のレンズの要求へ載せる書き方（ルートと地図の両方が読む） |
 | `features/route/RouteForm/DistanceSetting.tsx` | 距離の目標の操作: 目盛り（「指定なし」の入り切り・ルーラー〔値は針の上の札〕・(i)の奥の目標の意味と許容差）。周回はいつも長さを決めるので「指定なし」を持たない |
 | `features/route/RouteForm/RouteDetailsForm.tsx` | 詳しい条件のタブ（負荷・道路・保存済み）の中身を、生成の条件と保存したコースから組んで`Tabs.Content`として並べる（タブ列と選んだタブは囲む側）。「保存済み」タブでは先頭の「現在のコースを保存」の行の下に保存したコースの一覧を置く。中身は閉じても外さない（書きかけの保存の名前を保つ） |
-| `features/route/GenerateRouteActions/CreateRouteButton.tsx` | 「ルート生成」のボタン（PC の条件の下の行とスマホの板の見出しと、スマホの候補の板で条件を変えたときの帯の下）。出している候補を作ったときから条件を変えたら（`features/route/useRouteGeneration.ts: conditionsDirty`）角の印と読み上げの名前・使い方の文で知らせ（印そのものは押せない）、作っている間は文字を進み方に替えて隣に「キャンセル」を出す。今の条件で作れない間（`features/route/useRouteGeneration.ts: blocked`）は押せなくする（理由は書かない。見れば分かる）。左に呼ぶ側が渡す操作（`shape`。周回か目的地かの ▼）をつなげて1つのボタンの形にし、押せない間はつないだ操作ごと塗りの無い形にそろえる（片方だけ薄い青だと1つのボタンに見えない） |
+| `features/route/GenerateRouteActions/CreateRouteButton.tsx` | 「ルート生成」のボタン（PC の条件の下の行とスマホの板の見出しと、スマホの候補の板で条件を変えたときの帯の下）。出している候補を作ったときから条件を変えたら（`features/route/useRouteGeneration.ts: conditionsDirty`）角の印と読み上げの名前・使い方の文で知らせ（印そのものは押せない。同じことを言う文をすぐ隣に置く候補の板の帯の下では、印と名前で知らせず使い方の文だけにする）、作っている間は文字を進み方に替えて隣に「キャンセル」を出す。今の条件で作れない間（`features/route/useRouteGeneration.ts: blocked`）は押せなくする（理由は書かない。見れば分かる）。左に呼ぶ側が渡す操作（`shape`。周回か目的地かの ▼）をつなげて1つのボタンの形にし、押せない間はつないだ操作ごと塗りの無い形にそろえる（片方だけ薄い青だと1つのボタンに見えない） |
 | `features/route/GenerateRouteActions/RouteCountPicker.tsx` | 候補数の選び手（「8件▾」。押すと件数を並べた小窓を開き、選ぶと閉じる）。詳しい条件の板の見出しに、隣から何の数か読めないので名前を付けて「候補 8件▾」と置く |
 | `features/route/RouteForm/PointList.tsx` | 出発地 → 経由地 → 終点［周回の間は押せない「出発地へ戻る」、目的地なら目的地］を通る順に並べる縦の一覧と、最後の経由地（無ければ出発地）と終点の間の「経由地を追加」（`features/route/RouteForm/WaypointAddRow.tsx: WaypointAddRow`）。行を押すとその地点を選び、その地点を探す小窓（`PlaceSearch/PointSearch.tsx`。スマホは画面いっぱいの検索）を開く。行の「地図で指定」は小窓を開かずにその地点を選び、「保存済みの地点」は保存した地点といまの地点の保存だけの小窓を開く。行の✕で消し、つまみで並べ替える（行ごとの右の操作は`features/route/RouteForm/PointRowActions.tsx`）。行の並びと名前は`features/route/RouteForm/usePointRows.ts: usePointRows`から引く（下記「地点の指定」「住所・施設名で検索」）。旅程の見せ方は持たず、呼ぶ側が一覧の後ろ・出発地の行・その下に差し込む |
 | `features/route/RouteForm/usePointRows.ts` | 地点の一覧の行（出発地・経由地・目的地を通る順に）と、行ごとの名前、選んでいる行と、そこに置いた地点を保存する形。名前は生成の条件と、置いた位置から引いた辺りから引く |
@@ -363,7 +363,7 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 `features/route/RouteForm/RouteDetailsForm.tsx: KeptTabContent`）。
 「ルート生成」はどのタブを開いていても押せる。候補を出せなかった理由は本文でもボタンの隣でもなく窓で出す（[page-composition.md](page-composition.md)の「生成に関する
 フィードバックの置き場」参照）。生成条件が表示中の候補とずれている間は「ルート生成」の角に印（`conditionsDirty`）を重ねる——条件を変えている本人は
-設定側を見ているため。生成（`useRouteGeneration.ts: submit`）が送り、地図のレンズは要求に載らない（生成のフックは地図の見え方を読まない）。
+設定側を見ているため（スマホの候補の板の帯の下の「ルート生成」は、隣の注意の文が同じことを言うので重ねない）。生成（`useRouteGeneration.ts: submit`）が送り、地図のレンズは要求に載らない（生成のフックは地図の見え方を読まない）。
 **候補数は「ルート生成」の左で選ぶ**（「8件▾」。押すと下限から上限までの数を並べた小窓を開き、選ぶと閉じる）——距離の目標の有無・置いた地点に
 依らず同じに効く、何本作るかの指定なので、作るボタンの隣に置く。
 

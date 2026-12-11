@@ -150,7 +150,7 @@ export default function RouteOutcome({
           {dirty && (
             <SplitRow
               start={<WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
-              end={<CreateRouteButton generation={generation} />}
+              end={<CreateRouteButton generation={generation} markDirty={false} />}
             />
           )}
         </div>
