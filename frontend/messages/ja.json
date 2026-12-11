@@ -256,12 +256,11 @@
       "orderNote": "並び: 先頭は最速、残りは{wording}です。",
       "missingTravelData": "{percent}%の{heading}",
       "missingTravelDataInfo": "データが欠けた道のりの説明",
-      "clear": "候補をすべて削除",
-      "clearUsage": "作った候補をすべて消します。指定した地点は残ります。",
-      "clearTitle": "候補をすべて削除しますか?",
-      "clearConfirm": "削除",
-      "clearWarning": "消した候補は元に戻せません。指定した地点は残ります。",
-      "moreUsage": "候補すべてへのほかの操作を開きます。"
+      "clear": "クリア",
+      "clearUsage": "作った候補と、地図に置いた経由地・目的地を消して、最初からやり直します。出発地と距離などの条件は残ります。",
+      "clearTitle": "候補と経由地・目的地をクリアしますか?",
+      "clearConfirm": "クリア",
+      "clearWarning": "作った候補と、地図に置いた経由地・目的地を消します。消した候補は元に戻せません。出発地と距離などの条件は残ります。"
     },
     "candidate": {
       "ride": "走行開始",
@@ -270,7 +269,7 @@
       "spliceUsage": "選んでいる候補の一部の区間を、ほかの候補が通る道へ入れ替えて新しいルートを作ります。\n・押すと区間の入れ替えの画面が開き、入れ替えられる道が地図に出ます。",
       "gpx": "GPX出力",
       "gpxUsage": "選んでいる候補をGPXファイルで書き出します。\n・サイクルコンピューターやほかの地図アプリに読み込めます。\n・点の数は{maxPoints}点に収まるように間引きます。",
-      "moreUsage": "選んでいる候補と、候補すべてへのほかの操作を開きます。"
+      "moreUsage": "選んでいる候補へのほかの操作を開きます。"
     },
     "editDiff": {
       "title": "元のルートとの違い",
@@ -555,7 +554,7 @@
       "backToOutcome": "候補へ戻る",
       "backToOutcomeCount": "候補へ戻る {count}件",
       "backToOutcomeUsage": "作った候補の一覧へ戻ります。",
-      "changeConditions": "条件を変える",
+      "changeConditions": "条件変更",
       "changeConditionsUsage": "ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。",
       "stored": {
         "sheetLevel": "パネルの高さ"

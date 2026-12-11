@@ -106,6 +106,13 @@ export function usePointPlacement({ loop, onOriginPlace, originLocated }: PointP
     });
   }, []);
 
+  /** 置いた経由地と目的地（周回の間に覚えている目的地も）を消し、選んでいる地点を既定へ戻す。出発地は位置の持ち主が持つので残る。 */
+  const clearPoints = useCallback(() => {
+    setWaypoints([]);
+    setDestination(null);
+    setChosenPoint(null);
+  }, []);
+
   // 検索・名前のある点で置いた地点の候補。名前を出すのは、その地点がまだ候補の位置にある間だけ（ピンを動かす・地図で置き直すと、
   // 名前の所ではなくなる）。
   const [found, setFound] = useState<PlaceCandidate[]>([]);
@@ -166,6 +173,7 @@ export function usePointPlacement({ loop, onOriginPlace, originLocated }: PointP
     destination,
     setDestination,
     clearDestination,
+    clearPoints,
     selectedPoint,
     selectPoint,
     clearChosenPoint,

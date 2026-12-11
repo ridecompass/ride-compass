@@ -322,9 +322,9 @@ export async function chooseMore(user: User, name: string, scope: HTMLElement = 
   await user.click(await screen.findByRole("button", { name }));
 }
 
-/** 「その他」の奥の全消去を押し、確認の窓で「削除」を押す。 */
-export async function clearAll(user: User, scope?: HTMLElement) {
-  await chooseMore(user, translate("route.outcome.clear"), scope);
+/** 候補の見出しの「クリア」を押し、確認の窓で「クリア」を押す。 */
+export async function clearAll(user: User, scope: HTMLElement = document.body) {
+  await user.click(within(scope).getByRole("button", { name: translate("route.outcome.clear") }));
   const dialog = screen.getByRole("dialog", { name: translate("route.outcome.clearTitle") });
   await user.click(within(dialog).getByRole("button", { name: translate("route.outcome.clearConfirm") }));
 }

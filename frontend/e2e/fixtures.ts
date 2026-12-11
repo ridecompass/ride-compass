@@ -94,7 +94,7 @@ export async function openMobileApp(page: Page, options: OpenOptions = {}): Prom
   await openMapApp(page, options);
 }
 
-/** 板の顔ごとの、もう一方の顔からその顔へ移るボタン（「条件を変える」は後ろに並んでいる候補を作った条件の要約が、
+/** 板の顔ごとの、もう一方の顔からその顔へ移るボタン（「条件変更」は後ろに並んでいる候補を作った条件の要約が、
  * 「候補へ戻る」は候補の件数が続く）。 */
 const MOBILE_FACE_SWITCH: Record<MobileSheetName, RegExp> = {
   settings: new RegExp(`^${translate("route.panels.changeConditions")}`),
