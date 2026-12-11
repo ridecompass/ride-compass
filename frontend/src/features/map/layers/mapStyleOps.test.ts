@@ -1,4 +1,4 @@
-import { Map as MapLibreMap } from "maplibre-gl";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { describe, expect, it, vi } from "vitest";
 
 import { mapOnScreen } from "@/testing/maplibre";
@@ -8,6 +8,8 @@ import type { StyleLayer } from "@/testing/mapTrace/recordingMap";
 import palette from "@/types/generated/palette.json";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
+
+import { createBaseMap } from "@/components/BaseMap/baseMap";
 
 import {
   type BasemapPoiKinds,
@@ -21,7 +23,7 @@ import {
 
 /** スタイル`layers`を読み込んだ地図（undefined なら読み込み中）。 */
 function drawMap(layers: readonly StyleLayer[] | undefined) {
-  const map = new MapLibreMap({ container: document.createElement("div"), style: "basemap", zoom: 14 });
+  const map = createBaseMap({ container: document.createElement("div"), center: [139.7, 35.7], zoom: 14 });
   const screen = mapOnScreen();
   screen.loadStyle(layers);
   return { map, screen, order: () => screen.visibleLayerIds() };
