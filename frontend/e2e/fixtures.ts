@@ -269,10 +269,14 @@ export async function generateRoutes(page: Page, { distanceKm = 20 }: { distance
 /** スマホの「ルート設定」の板の見出しの「▼周回」を開き、作るルートの形を`shape`にする（選ぶと吹き出しは閉じる）。 */
 export async function chooseShapeInSheet(sheet: Locator, shape: "loop" | "destination") {
   await sheet.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.shape")}`) }).click();
-  await sheet.page().getByRole("radio", { name: translate(`route.shape.${shape}`) }).click();
+  await sheet
+    .page()
+    .getByRole("radio", { name: translate(`route.shape.${shape}`) })
+    .click();
 }
 
-/** 開いている「ルート設定」の板（周回）の距離の札で目盛りの吹き出しを開き、1周の長さを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。 */
+/** 開いている「ルート設定」の板（周回）の距離の札で目盛りの吹き出しを開き、1周の長さを、キー操作で`distanceKm`（5km刻み）のコマへ合わせて閉じる
+ * （吹き出しは板の上の行を覆うので、開いたままだと「ルート生成」が押せない）。 */
 export async function setDistance(sheet: Locator, distanceKm: number) {
   // 目盛りは板の上の吹き出し（ページの直下に描く）に開く。
   const ruler = sheet.page().getByRole("slider", { name: translate("route.routeForm.loopLength"), exact: true });
@@ -282,6 +286,8 @@ export async function setDistance(sheet: Locator, distanceKm: number) {
   await ruler.press("Home");
   for (let km = 5; km < distanceKm; km += 5) await ruler.press("ArrowRight");
   await expect(ruler).toHaveAttribute("aria-valuetext", `${distanceKm}km`);
+  await ruler.press("Escape");
+  await expect(ruler).toBeHidden();
 }
 
 /** 開いている「ルート設定」の板で「ルート生成」を押し、候補が出て「ルートの候補」の板へ移るまで待って、その板を返す。

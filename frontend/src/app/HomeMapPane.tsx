@@ -218,7 +218,7 @@ export default function HomeMapPane({
 
       {usageGuideActive ? <UsageGuide onEnd={onUsageGuideEnd} /> : <UsageTooltip />}
 
-      {/* 走行条件（出発時刻・巡航速度）は地図の拡大・縮小と方位磁針の列の直下に積む。出発時刻は気象レイヤーの表示時刻と同じもの。
+      {/* PC では走行条件（出発時刻・巡航速度）を地図の拡大・縮小と方位磁針の列の直下に積む。出発時刻は気象レイヤーの表示時刻と同じもの。
         その下へ現在地と走行モード（走行中はその下にロック）を続ける。 */}
       <div
         {...mapOverlayEdge("right")}

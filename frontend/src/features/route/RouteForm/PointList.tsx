@@ -252,24 +252,24 @@ export default function PointList({
 
   // 「経由地を追加」は最後の経由地と終点の間に置き、上限まで置いたらその場所で足せないことを言う。
   const addRow = !adding && (
-    <li
-      key="add"
-      className={cn("flex min-h-9 items-center pl-[calc(var(--spacing-name)+0.5rem+1px)]", SHEET_SMALL_HIDDEN)}
-    >
-      {full ? (
-        <p className={textVariants({ variant: "hint" })}>{t("route.pointList.waypointsFull")}</p>
-      ) : (
-        <Button
-          variant="text"
-          size="sm"
-          className={EDGE_START}
-          onClick={() => conditions.selectPoint(newWaypoint)}
-          usage={t("route.pointList.addWaypointUsage", { placing: String(placing) })}
-        >
-          <AddMark />
-          {t("route.pointList.addWaypoint")}
-        </Button>
-      )}
+    // 地点の行と同じ余白と縁の内側で、名前の列から始める。
+    <li key="add" className={cn("border border-transparent px-2", SHEET_SMALL_HIDDEN)}>
+      <div className="flex min-h-9 items-center pl-name">
+        {full ? (
+          <p className={textVariants({ variant: "hint" })}>{t("route.pointList.waypointsFull")}</p>
+        ) : (
+          <Button
+            variant="text"
+            size="sm"
+            className={EDGE_START}
+            onClick={() => conditions.selectPoint(newWaypoint)}
+            usage={t("route.pointList.addWaypointUsage", { placing: String(placing) })}
+          >
+            <AddMark />
+            {t("route.pointList.addWaypoint")}
+          </Button>
+        )}
+      </div>
     </li>
   );
 

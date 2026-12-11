@@ -177,7 +177,8 @@ export function DepartureSetting({
   const t = useTranslations("conditions");
   return (
     <section className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-2">
+      {/* 吹き出しが日時の欄と見出しを並べ切れない幅では、欄を見出しの下へ回す。 */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <h2 className={textVariants({ variant: "label" })}>{t("departure.heading")}</h2>
         <Input
           type="datetime-local"

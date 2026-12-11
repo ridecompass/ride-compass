@@ -39,9 +39,12 @@ type ColumnButton = { name: string; onTop: boolean; top: number; bottom: number 
 const NOT_RIDING = { head: [ZOOM_IN, ZOOM_OUT], compass: COMPASS, stacked: 5 };
 const MOBILE_NOT_RIDING = { ...NOT_RIDING, stacked: 3 };
 
-/** 右の列のボタンの名前・押す点で最前面にあるか・上端と下端（上から順）。 */
+/** 右の列のボタンの名前・押す点で最前面にあるか・上端と下端（上から順）。板の旅程の札も同じ名前なので、地図の右の辺を覆う部品の中だけを見る。 */
 async function rightColumnButtons(page: Page): Promise<ColumnButton[]> {
-  const buttons = await page.getByRole("button", { name: RIGHT_COLUMN }).all();
+  const buttons = await page
+    .locator('[data-map-overlay-edge="right"]')
+    .getByRole("button", { name: RIGHT_COLUMN })
+    .all();
   const measured = await Promise.all(
     buttons.map((button) =>
       button.evaluate((el) => {
