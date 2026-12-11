@@ -225,7 +225,7 @@ describe("画面の枠", () => {
     expect(inset.layerPaint("background")?.["background-color"]).toBe(dark);
   });
 
-  it("PC の左の列は上から条件（距離の札）・「ルート生成」・候補の見出しの「走行開始」・カード・道のりのグラフの順に並び、負荷・道路・保存済みは「詳しい条件 ›」で地図の上の2枚目の板に開き、「条件へ戻る」で閉じ、閉じても書きかけの中身は残る", async () => {
+  it("PC の左の列は上から条件（距離の札）・「ルート生成」・候補の見出しの「走行開始」・カード・道のりのグラフの順に並び、負荷・道路は「詳しい条件 ›」で地図の上の2枚目の板に開き、「条件へ戻る」で閉じる", async () => {
     jobs.respond([FIRST], LOOP_CONDITIONS);
     const { user } = renderHome();
     await generate(user);
@@ -247,31 +247,13 @@ describe("画面の枠", () => {
 
     const detailsBoard = () => screen.queryByRole("region", { name: translate("route.routeForm.details") });
     expect(detailsBoard()).toBeNull();
-    for (const tab of [
-      translate("route.settingsTabs.weights"),
-      MAP_OVERLAY_GROUP_LABELS.road,
-      translate("route.settingsTabs.saved"),
-    ]) {
+    for (const tab of [translate("route.settingsTabs.weights"), MAP_OVERLAY_GROUP_LABELS.road]) {
       await openDetails(user, tab);
       expect(within(detailsBoard()!).getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
       expect(column.queryByRole("tab", { name: tab })).toBeNull();
     }
-    // 板の中身は閉じても外さないので、書きかけの保存の名前はタブを替えても、条件へ戻っても残る。
-    const nameDraft = async () => {
-      await user.click(screen.getByRole("button", { name: translate("route.savedConditions.save") }));
-      const dialog = screen.getByRole("dialog", { name: translate("route.savedConditions.save") });
-      return within(dialog).getByRole("textbox", { name: translate("route.savedConditions.name") });
-    };
-    const name = await nameDraft();
-    await user.clear(name);
-    await user.type(name, "書きかけの名前");
-    await user.keyboard("{Escape}");
-    await openDetails(user, translate("route.settingsTabs.weights"));
     await backToConditions(user);
     expect(detailsBoard()).toBeNull();
-
-    await openDetails(user, translate("route.settingsTabs.saved"));
-    expect(await nameDraft()).toHaveValue("書きかけの名前");
   });
 
   it("気象の層を出して寄せると、左下に道路を消した全体図が出て同じ気象の層を描き、引くと消える。全体図の読み込み中の札は、描けたときか描ける前の失敗で外れる。はじめは丸いボタンに畳んでいて、開くと出て、開け閉めを次に開いたときも覚えている", async () => {

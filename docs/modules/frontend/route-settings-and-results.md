@@ -2,7 +2,7 @@
 
 ## 責務
 
-一般ユーザー向けのルート生成条件入力（距離・負荷の総合と軸ごとの割合・道路の種類ごとの好む・避ける段と、保存した地点・名前を付けて保存したコースの呼び出し）と、生成結果の表示・比較
+一般ユーザー向けのルート生成条件入力（距離・負荷の総合と軸ごとの割合・道路の種類ごとの好む・避ける段と、保存した地点の呼び出し）と、生成結果の表示・比較
 （負荷の内訳・候補一覧）を担う。画面が起動のときに取る画面の設定（`GET /api/client-config`）の取得もここで扱う。
 
 **対象ファイル**
@@ -14,7 +14,7 @@
 | `features/route/RouteSettingsPanel/LevelRow.tsx` | 道路タブと負荷タブの1行（名前の段と、その下の段）。下の段の左に選んでいる段の名前を言葉で出し、右の1本の目盛りの上の点から段を選ぶ。選んだ段は段の色の丸（色の無い段は目立たない色）と、同じ色合いで読める濃さの段の名前、選んでいない段は目盛りの線（色の無い段は長い線）か、数えない段は「–」の印。段の名前に数（倍率・割合）を出さない |
 | `lib/costPreference.ts` | 利用者の費用の好み（つまみと倍率と無効の軸）そのものの決まり: 標準・軸を数えるか・軸の倍率の引き方・地図のレンズの要求へ載せる書き方（ルートと地図の両方が読む） |
 | `features/route/RouteForm/DistanceSetting.tsx` | 距離の目標の操作: 目盛り（「指定なし」の入り切り・ルーラー〔値は針の上の札〕・(i)の奥の目標の意味と許容差）。周回はいつも長さを決めるので「指定なし」を持たない |
-| `features/route/RouteForm/RouteDetailsForm.tsx` | 詳しい条件のタブ（負荷・道路・保存済み）の中身を、生成の条件と保存したコースから組んで`Tabs.Content`として並べる（タブ列と選んだタブは囲む側）。「保存済み」タブでは先頭の「現在のコースを保存」の行の下に保存したコースの一覧を置く。中身は閉じても外さない（書きかけの保存の名前を保つ） |
+| `features/route/RouteForm/RouteDetailsForm.tsx` | 詳しい条件のタブ（負荷・道路）の中身を、生成の条件から組んで`Tabs.Content`として並べる（タブ列と選んだタブは囲む側） |
 | `features/route/GenerateRouteActions/CreateRouteButton.tsx` | 「ルート生成」のボタン（PC の条件の下の行とスマホの板の見出しと、スマホの候補の板で条件を変えたときの帯の下）。出している候補を作ったときから条件を変えたら（`features/route/useRouteGeneration.ts: conditionsDirty`）角の印と読み上げの名前・使い方の文で知らせ（印そのものは押せない。同じことを言う文をすぐ隣に置く候補の板の帯の下では、印と名前で知らせず使い方の文だけにする）、作っている間は文字を進み方に替えて隣に「キャンセル」を出す。今の条件で作れない間（`features/route/useRouteGeneration.ts: blocked`）は押せなくする（理由は書かない。見れば分かる）。左に呼ぶ側が渡す操作（`shape`。周回か目的地かの ▼）をつなげて1つのボタンの形にし、押せない間はつないだ操作ごと塗りの無い形にそろえる（片方だけ薄い青だと1つのボタンに見えない） |
 | `features/route/GenerateRouteActions/RouteCountPicker.tsx` | 候補数の選び手（「8件▾」。押すと件数を並べた小窓を開き、選ぶと閉じる）。詳しい条件の板の見出しに、隣から何の数か読めないので名前を付けて「候補 8件▾」と置く |
 | `features/route/RouteForm/PointList.tsx` | 出発地 → 経由地 → 終点［周回の間は押せない「出発地へ戻る」、目的地なら目的地］を通る順に並べる縦の一覧と、最後の経由地（無ければ出発地）と終点の間の「経由地を追加」（`features/route/RouteForm/WaypointAddRow.tsx: WaypointAddRow`）。行を押すとその地点を選び、その地点を探す小窓（`PlaceSearch/PointSearch.tsx`。スマホは画面いっぱいの検索）を開く。行の「地図で指定」は小窓を開かずにその地点を選び、「保存済みの地点」は保存した地点といまの地点の保存だけの小窓を開く。行の✕で消し、つまみで並べ替える（行ごとの右の操作は`features/route/RouteForm/PointRowActions.tsx`）。行の並びと名前は`features/route/RouteForm/usePointRows.ts: usePointRows`から引く（下記「地点の指定」「住所・施設名で検索」）。旅程の見せ方は持たず、呼ぶ側が一覧の後ろ・出発地の行・その下に差し込む |
@@ -45,9 +45,7 @@
 | `features/route/useSavedPlaces.ts` | 保存した地点の一覧（この端末の`localStorage`）と、保存・削除と、☆の押下で保存するか保存をやめるかの切り替え（`features/route/useSavedPlaces.ts: toggleSaved`） |
 | `features/route/savedPlaces.ts` | 保存した地点の形（探した候補と同じ形）と、同じ名前と同じ位置の置き換え・打った文字での絞り込み。検索で選んだ地点の履歴の入れ方（同じ位置の置き換えと件数の上限）・消し方・出す件（保存した地点と同じ位置を除く） |
 | `features/route/usePlaceHistory.ts` | 検索で選んだ地点の履歴（この端末の`localStorage`。保存した地点と同じ読み方）と、入れる・1件を消す。地点を探す小窓（`PlaceSearch/PointSearch.tsx`）が使う |
-| `features/route/SavedConditionsPanel/SavedConditionsPanel.tsx` | 「保存済み」タブの中身: 先頭の全幅の行「現在のコースを保存」（`features/route/SavedConditionsPanel/SavedConditionsPanel.tsx: SaveConditionsButton`。行の文で何を保存するか〔負荷と道路は含まない〕を示し、押すと窓に保存するコース・出発地の扱いの切り替えと、名前の欄・保存のボタン）と、保存したコースの一覧（行は名前のボタンと「削除」。名前を押すと窓で中身を見せて「適用」で呼び出し、消すは確認の窓で「削除」を押すと消す。無ければ無いと出し、保存の仕方は(i)の奥。下記「保存したコース」） |
-| `features/route/useSavedConditions.ts` | 保存したコースの一覧（この端末の`localStorage`）と、いまのコース（いまの条件からコースの項目だけを取る）の保存（出発地を固定するかを受け取る）・呼び出し・削除。呼び出すと`features/route/useGenerationConditions.ts: restoreCourse`でコースだけを入れ替え、出発地は位置の持ち主（`hooks/useLocation.ts`）へ渡す。負荷と道路も持っていた前の鍵の値は読まずに消す |
-| `features/route/savedConditions.ts` | 生成の条件の形（`features/route/savedConditions.ts: GenerationConditionsSnapshot`。いまの条件が使う）と、そのうち保存するコースの形（`features/route/savedConditions.ts: CourseConditions`。保存の1件はそれに名前と出発地を足す）と、仮の名前・コースの説明（`features/route/savedConditions.ts: describeCourse`）・同じ名前の上書き。距離の刻み（`DISTANCE_STEP_KM`。5km刻みで、下限も1刻み分）は画面だけの値で、`RouteForm`のルーラーのコマも読む。候補数の下限・上限は生成物`route-generate-config.json`から読む |
+| `features/route/generationConditions.ts` | 生成の条件の形（`features/route/generationConditions.ts: GenerationConditionsSnapshot`。いまの条件が使う）と、ルートの形の名前・距離の目標を送るか（`features/route/generationConditions.ts: targetsDistance`）。距離の刻み（`DISTANCE_STEP_KM`。5km刻みで、下限も1刻み分）は画面だけの値で、`RouteForm`のルーラーのコマも読む。候補数の下限・上限は生成物`route-generate-config.json`から読む |
 | `lib/cardinalLabel.ts` | 角度を方位の呼び名へ（天気欄等が使う）と、気象の風向（吹いてくる向き）を矢印が指す吹いていく向きへ（`lib/cardinalLabel.ts: downwindDeg`。地図の風の矢印が使う）と、それを回った地図の上の向きへ（`lib/cardinalLabel.ts: downwindOnMapDeg`。走りの帯と天気欄の矢印が使う）。呼び名の並びはbackend（`domain/geo.py: COMPASS_LABELS`）が配り、丸めは画面が持つ。区分の境界を含む角度でbackendと同じ呼び名になることは、backendが出す表（生成物`geo-expectations.json`）をテストが通して確かめる |
 | `features/route/RouteOutcome/CandidateCardFigures.tsx` | 候補のカードで見比べる値の列（所要時間・距離・「負荷 +○分」［内訳の和。`lib/routePenalty.ts: formatPenalty`］）と、列ごとにいちばん小さい値を出す候補の判定（`RouteOutcome/CandidateCardFigures.tsx: bestCardValues`。緑の下地で強める。値を出した候補が1件の列は比べる相手が無く強めない）。値は`features/route/routeFigures.ts: ROUTE_FIGURES`から取り出し、書式だけをここで選ぶ。置き場は`RouteOutcome.tsx`が決める |
 | `features/route/RouteOutcome/CandidateFigureNotes.tsx` | 選んだ候補のデータが欠けた道のりの注意（下記「CandidateFigureNotes.tsx」）。置き場は`RouteOutcome.tsx`が決める |
@@ -87,7 +85,7 @@
 | `features/route/RouteOutcome/RouteOutcome.tsx` | 「ルートの候補」の中身: 生成前・生成中・候補0件・失敗の案内、候補の一覧（横に並ぶカード`components/ui/ChoiceCards/ChoiceCards.tsx`。群の印と区切りの線・名前と、見比べる値の列［`RouteOutcome/CandidateCardFigures.tsx: CandidateCardFigures`］）と、その下の行（スマホは詳細の入口「区間ごとの負荷 ›」だけ）、スマホで呼ぶ側が渡す旅程の帯（カードの上に出し、条件を変えたらその下に「ルート生成」を添える。閉じた段では隠す）、選んだ候補の詳細（`RouteOutcomeDetail`: データが欠けた道のりの注意・道のりのグラフ・編集で作ったルートなら`EditDifference`。デスクトップはカードの下に続け、スマホは詳細の画面に出す）、編集中は`RouteSplicePanel.tsx: RouteSplicePanel`（[ページ全体構成・状態管理](page-composition.md)「ルート結果の中身」）。費用の軸の一覧（`hooks/useCostAxisCatalog.ts: useCostAxisCatalog`）を読み、内訳の行の名前と色を引いて、子と編集面へ渡す。乗り換えで作った経路が既にある候補と同じ道で、その候補を選んだときは、一覧の上にそのことを候補の名前で出す。選んだカードは、一覧の横だけを送って見える範囲へ出す |
 | `features/route/RouteCandidateActions/RouteCandidateActions.tsx` | 選んでいる候補1本への操作の持ち主。「走行開始」（`RideRouteButton`。その候補で走行モードを始める。`app/RoutePanels.tsx`が「ルートの候補」の見出しの行に置き、走っている間は出さない）と、合成［始められるときだけ。押すと区間の選択を外す］・GPX出力の「その他（⋮）」の項目を返す`RouteCandidateActions`。後者は`RouteOutcomeHeaderActions.tsx`が自分の「その他」の奥に置く。編集の間は出さない（「その他」ごと出さない） |
 | `features/route/RouteOutcome/RouteOutcomeHeaderActions.tsx` | 「ルートの候補」の見出しの行の右: 右端の「その他」の奥の、選んでいる候補1本へのほかの操作。最初からやり直す「クリア」のボタン（`ClearRoutesButton`。確認の窓で「クリア」を押したときだけ、置き場の`app/RoutePanels.tsx`から受けた消す操作を呼ぶ） |
-| `features/route/useGenerationConditions.ts` | 生成の条件（「ルート設定」の入力）: 端末に保存する条件（`features/route/useStoredConditions.ts`）と地点（`features/route/usePointPlacement.ts`）を合わせ、いまの条件を1つの形（`features/route/useGenerationConditions.ts: snapshot`）で返し、保存・生成の入力はそれを読む。形の切り替え（`features/route/useGenerationConditions.ts: switchShape`。選んでいる地点を既定へ戻す）と、保存したコースでの入れ替え（`features/route/useGenerationConditions.ts: restoreCourse`。負荷と道路は変えない）を持つ。入れ替えは項目ごとの入れ方の表で書き、形に項目を足すと、いまの条件・入れ方のどれが欠けても型の誤りになる。出発地は位置の取得と同じ持ち主（`hooks/useLocation.ts`）が持ち、地図で置いた出発地は呼び出し側へ渡す |
+| `features/route/useGenerationConditions.ts` | 生成の条件（「ルート設定」の入力）: 端末に保存する条件（`features/route/useStoredConditions.ts`）と地点（`features/route/usePointPlacement.ts`）を合わせ、いまの条件を1つの形（`features/route/useGenerationConditions.ts: snapshot`）で返し、生成の入力はそれを読む。形の切り替え（`features/route/useGenerationConditions.ts: switchShape`。選んでいる地点を既定へ戻す）を持つ。出発地は位置の取得と同じ持ち主（`hooks/useLocation.ts`）が持ち、地図で置いた出発地は呼び出し側へ渡す |
 | `features/route/useStoredConditions.ts` | 端末に保存する生成の条件: 周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・除外・道の行ごとの避け方。保存する値は読むときに今の画面が受け付ける範囲・今の項目へ揃え、倍率は今の費用の軸のものだけを送る（下記「RouteSettingsPanel.tsx」） |
 | `features/route/usePointPlacement.ts` | 地点（出発地以外。保存しない）: 経由地と目的地（周回の間は置いた目的地を覚えておくだけで、返す`features/route/usePointPlacement.ts: destination`はnull）・通る順の入れ替え（出発地・経由地・目的地を1つの並びとして動かし、置いた位置の役割にする。先頭が変わると新しい先頭を出発地として呼び出し側へ渡す。選んでいる地点は同じ地点に付けたまま。`features/route/usePointPlacement.ts: reorderPoints`）・地図のタップで置ける役割・住所の検索と地図の点の小窓で選んだ地点の置き方（`features/route/usePointPlacement.ts: placeFound`）・置いた経由地と目的地をまとめて消し、選んでいる地点を既定へ戻すこと（`features/route/usePointPlacement.ts: clearPoints`） |
 | `features/route/useRouteGeneration.ts` | ルート生成: 今の条件で作れない理由（`features/route/useRouteGeneration.ts: blocked`。ある間は、作っている最中に押せるボタンからでも送らない）と送信・実行中の進み方とやめる口（`cancel`。やめた生成は結果も案内も出さずに作る前へ戻し、作っている間に押し直すと前の生成をやめる）・直近の案内（候補0件の理由・失敗の文言）・表示中の候補を作った条件と、そこからいまのフォームで条件を変えたか（`features/route/useRouteGeneration.ts: conditionsDirty`。作り直している間は変えていないとする。比べるのは`features/route/generationRequest.ts: changedConditions`で、変えた欄を`features/route/useRouteGeneration.ts: changedConditions`で返す）。生成の入力は生成と「条件が変わったか」の判定が同じ関数で組み立て、目的地が補正されたら補正後の地点で組み直す。補正後の地点で目的地のピンを書き換えるのは、生成を待つ間に目的地を置き直していないときだけ。候補の一覧と選択は持たず、結果を`features/route/useRouteGeneration.ts: onGenerated`で呼び出し側へ渡す（前の候補がある間の候補0件は渡さず、前の候補と作った条件と目的地のピンを残す）。押した「生成」1回ごとに結果の種類（新しい結果か候補0件か失敗か）を`features/route/useRouteGeneration.ts: onOutcome`で1度だけ知らせる——候補が出たときも、候補0件・失敗と同じく知らせる |
@@ -221,43 +219,11 @@
 区間の小窓から開いたときは上の帯の「区間」で区間の中身へ戻れる。点の小窓の行には、走行中だけ現在地からの残り（「あと1.2km」）を
 出す（`lib/mapDisplay/sidePoints.ts: routeSide`）。走っていない間は、ルートの上の前後の距離を出さない（起点にする点が無い）。
 
-## 保存したコース（SavedConditionsPanel.tsx・useSavedConditions.ts）
-
-条件で組んだコースに名前を付けてこの端末に保存し、選ぶだけで同じコースに戻せる。ログインは要らない
-（保存先はこの端末のブラウザの`localStorage`だけで、別の端末とは共有しない）。保存も呼び出しも4つ目のタブ
-「保存済み」で行い、タブの中は保存したコースだけを並べる（保存した地点は地点の行の小窓で選ぶ。下記「保存済みの地点」）。
-先頭の行「現在のコースを保存」は、何を保存するか（負荷と道路は含まない）を行の文で示し、押すと保存の窓を開く——保存したものが
-並ぶ所の先頭に置き、一覧の行とは形（全幅・アイコンと太字の題・要約）で見分ける。
-
-- **保存するもの**: 周回か・距離の目標を決めるか・距離・候補数・出発地（固定したときだけ。下記）・経由地・目的地（周回の間に覚えている目的地も）。
-  **保存しないもの**: 負荷（つまみと倍率）と道路（除外と道の行ごとの避け方）——その日の好みで変えるもので、呼び出しても今の値のまま
-  にする。出発時刻・巡航速度・走行方位（その日の走行条件）と、生成した候補そのものも保存しない。呼び出して
-  生成し直すと、道路データや気象が変わっていれば前と同じ候補になるとは限らない。負荷と道路も入れて保存していた前の鍵の値は、
-  読まずに消す（今の形に直して読むと、保存した負荷と道路を捨てたことが画面に出ないまま中身が変わる）。
-- **何が保存されるかを押す前に読める**: 「現在のコースを保存」で開く窓（`Dialog/Dialog.tsx`）に、残るもの——コース（目的地へ向かうか
-  出発地へ戻る周回か・距離の目標・経由地・候補数）と出発地の扱いの切り替え——を並べ、負荷と道路は保存しないと添える。一覧は見出しを持たず、
-  行は名前のボタンと「削除」だけを出す——コースと出発地は呼び出しの窓で読む（ブックマークのように見渡せる簡素な一覧にし、
-  名前と同じことを言い換える行を置かない）。
-- **出発地**: 保存のときに「適用した時の現在地」か「現在の出発地に固定」かを選ぶ。選ぶまでは、地図で出発地を置いていれば
-  固定・現在地のままなら適用した時の現在地（保存すると選び直す前のこの既定へ戻る）。固定はいまの出発地（現在地でも地図で
-  置いた地点でも）をその地点として保存し、呼び出すとその地点を出発地にする。固定しないものは呼び出したときの現在地から
-  生成する（地図で置いた出発地があれば現在地へ戻す）。出発地が分からない間は固定を選べない。家で現在地のまま保存して
-  職場で呼び出すと職場から作られる、という食い違いを、保存の時の一度の選択で防ぐ。
-- **保存**: 名前の欄に、いまのコースから作った仮の名前（「周回 30km」等、`savedConditions.ts: suggestedConditionName`）が
-  入った状態で出て、そのまま保存もできる（空にして保存しても仮の名前）。同じ名前で保存すると上書きし、そのときはボタンが
-  「上書き保存」になる。保存すると窓を閉じ、保存した件は一覧の先頭に入る。
-- **呼び出し**: 一覧の行の名前を押すと窓（`Dialog/Dialog.tsx`）が開き、保存の窓と同じ並び（コース・出発地）で
-  その中身と、負荷と道路は変わらないことを出す。「適用」を押したときだけ条件の値と地図のピンが入れ替わり、一覧の上に適用したことを出す
-  （何に入れ替わるかを押す前に読め、入れ替わったことが分かるように。出発地は窓と条件で
-  読めるので、知らせには書かない）。知らせの行は読み上げのためにいつも置き、知らせが無い間は場所を取らない（一覧の上に空白を作らない）。生成はいつもの「ルート生成」で行う——
-  入れ替えたあとに値を確かめたり少し変えたりできる。地点を入れ替えるので、地図のタップで置ける役割は解く。
-- **消す**: 行の「削除」は確認の窓（`Dialog/Dialog.tsx: ConfirmDialog`）を出し、「削除」を押したときだけ消す。消したコースを戻す手段は無く、
-  地点を置き直すことになるため（[デザイン基盤](frontend-design-system.md)「意図的に作らない・統合しないもの」の確認の窓の決まり）。
-
 ## 保存した地点（useSavedPlaces.ts・usePlaceHistory.ts・PointSearch.tsx・KnownPlaces.tsx）
 
-よく行く場所をこの端末に保存し、探し直さずに出発地・経由地・目的地に置ける（保存先は保存したコースと同じく
-この端末の`localStorage`だけ）。保存・呼び出し・保存をやめるのは、どれも地点を探す小窓で行う。
+よく行く場所をこの端末に保存し、探し直さずに出発地・経由地・目的地に置ける（ログインは要らず、保存先は
+この端末のブラウザの`localStorage`だけで、別の端末とは共有しない）。名前を付けて端末に保存していたコース（今は無い機能）の値は、
+読む者がいないので、読み込みのときに`features/route/useStoredConditions.ts`が消す。保存・呼び出し・保存をやめるのは、どれも地点を探す小窓で行う。
 
 - **保存**: 小窓の住所・施設の候補の右の「保存」でその候補を、地点を置いてある行の小窓の打つ前の保存のチップ（☆と名前だけで、文字で「保存済み」と言わない——☆の塗りで保存したかを見せ、言葉に頼らず読める）でいま置いている地点を、
   その名前のまま保存する（名前を付ける窓は出さない——探すついでに1回押すだけで残す）。チップは、探して置いた地点ならその候補（辺り・種類・段も）を、
@@ -320,7 +286,7 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 理由の文を添えない。板の中には目的地の入れ口が無いので、スマホではその間（目的地を選んでいる間）だけ、板のすぐ上の地図に地図で置けることを知らせる札（辞書の`route.points.placeOnMapUsage`）を
 浮かべ（`app/HomeMapPane.tsx`）、目的地を置くと消す。地点は行を押して開く小窓で探し、「地図で指定」・「保存済みの地点」は選んでいる地点の行の名前の下にだけ出す。
 
-負荷・道路・保存のタブは「詳しい条件」から開き、そのときは見出しの1行目に「‹ 条件へ戻る」と「▼周回｜ルート生成」、2行目にタブ列と名前を付けた候補数（「候補 8件」）を出す
+負荷・道路のタブは「詳しい条件」から開き、そのときは見出しの1行目に「‹ 条件へ戻る」と「▼周回｜ルート生成」、2行目にタブ列と名前を付けた候補数（「候補 8件」）を出す
 （戻る口を2つ並べないよう、この顔では「候補へ戻る」を出さない）。候補を作ったときから条件を変えたことは、「ルート生成」の角の印で知らせる。
 
 ## RouteForm.tsx・RouteDetailsForm.tsx
@@ -336,13 +302,11 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 欄を1つずつ中継すると、入力を足すたびに中継の行も増える。
 
 **PC の左の列の「ルート設定」は、上から旅程（地点の一覧と出発時刻・巡航速度・距離の札）・「詳しい条件 ›」、その下の行の右に「▼周回｜ルート生成」**——
-条件を決めてから作る、の順に読み下ろし、その下の候補の見出しの行に「走行開始」が来る。「詳しい条件 ›」は負荷・道路・保存済みのタブを、
+条件を決めてから作る、の順に読み下ろし、その下の候補の見出しの行に「走行開始」が来る。「詳しい条件 ›」は負荷・道路のタブを、
 左の列の右の地図の上に、列と同じ幅の2枚目の板として開く（列の中に開くと、候補と選んだ候補のグラフが下へ押し出される）。板の見出しの「条件へ戻る」で閉じる。
 タブの中身（`Tabs.Content`）は`RouteDetailsForm.tsx`、タブ列は`SettingsTabsList.tsx`が描き、
 両方を囲む`Tabs.Root`（`@radix-ui/react-tabs`）は`app/RoutePanels.tsx`、選んだタブは`app/page.tsx`が持つ。タブは薄い地の
-帯の上に並べ、選んだタブだけを札として浮かせる（`components/ui/Tabs/Tabs.tsx`の`segmented`。詰めた間隔でも1続きの語に読めない）。どのタブも`forceMount`で常時マウントし表示だけ`data-state`で切り替える
-（「保存済み」タブの名前の下書きがローカルstateを持つため、タブ切替のたびにアンマウントすると失われる。
-`features/route/RouteForm/RouteDetailsForm.tsx: KeptTabContent`）。
+帯の上に並べ、選んだタブだけを札として浮かせる（`components/ui/Tabs/Tabs.tsx`の`segmented`。詰めた間隔でも1続きの語に読めない）。選んでいないタブの中身は描かない（どのタブも中身を条件の値から描くので、外しても失うものが無い）。
 「ルート生成」はどのタブを開いていても押せる。候補を出せなかった理由は本文でもボタンの隣でもなく窓で出す（[page-composition.md](page-composition.md)の「生成に関する
 フィードバックの置き場」参照）。生成条件が表示中の候補とずれている間は「ルート生成」の角に印（`conditionsDirty`）を重ねる——条件を変えている本人は
 設定側を見ているため（スマホの候補の板の帯の下の「ルート生成」は、隣の注意の文が同じことを言うので重ねない）。生成（`useRouteGeneration.ts: submit`）が送り、地図のレンズは要求に載らない（生成のフックは地図の見え方を読まない）。
@@ -355,7 +319,7 @@ distance・maxRoutesはいずれもstring stateのまま`useStoredConditions.ts`
 **距離・候補数は検証しない**——ルーラーはコマの並び、候補数の選び手は並べた数で値域を強制するため空文字・範囲外を作れない
 （値の範囲を判定するのは要求を受けるbackend）。押す前に止めるのは、出発地が分からないこと（下記）と、目的地で目的地を置いていないこと
 （「ルート生成」を押せなくするだけで、理由の文を添えない）だけ。
-**周回はいつも長さを決めて作る**（`features/route/savedConditions.ts: targetsDistance`。周回の間は入り切りを出さず、外していた値は目的地へ
+**周回はいつも長さを決めて作る**（`features/route/generationConditions.ts: targetsDistance`。周回の間は入り切りを出さず、外していた値は目的地へ
 戻したときのために覚えておく）。長さを決めないのは目的地へ向かうときだけ。
 
 **距離の目標は、いまの距離の札の下に、目的地へ向かうときだけ出す「指定なし」の切り替えと、ルーラー・(i)の1行**。ルーラーは行の残りを占め、

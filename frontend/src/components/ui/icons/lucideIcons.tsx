@@ -38,7 +38,6 @@ import {
   PersonStanding,
   Plus,
   RotateCw,
-  Save,
   Search,
   Shield,
   SlidersHorizontal,
@@ -92,10 +91,8 @@ export const SnowflakeIcon = fromLucide(Snowflake);
 export const ClearRoutesIcon = fromLucide(Trash);
 /** ルートを作る条件へ移る。 */
 export const ChangeConditionsIcon = fromLucide(SlidersHorizontal);
-/** 保存した設定を消す。 */
+/** 保存した地点・検索の履歴を消す。 */
 export const DeleteSavedIcon = fromLucide(Trash);
-/** いまの設定を名前を付けて保存する。 */
-export const SaveConditionsIcon = fromLucide(Save);
 /** 地点を保存する（まだ保存していない地点）。 */
 export const SavePlaceIcon = fromLucide(Star);
 /** 保存した地点（塗った星。保存していない地点の`SavePlaceIcon`と対で、保存したかを形で見分ける）。 */

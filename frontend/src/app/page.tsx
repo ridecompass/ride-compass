@@ -10,7 +10,6 @@ import { ClosedItinerary } from "@/features/route/RouteForm/Itinerary";
 import type { ComparedField } from "@/features/route/generationRequest";
 import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
-import { useSavedConditions } from "@/features/route/useSavedConditions";
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
 import type { Coordinates, PinRole, PlaceCandidate, PointTarget } from "@/types/route";
 import { useRoutePlanner } from "@/features/route/useRoutePlanner";
@@ -66,14 +65,6 @@ function HomeMap({ open }: { open: boolean }) {
   const [focusPoint, setFocusPoint] = useState<Coordinates | null>(null);
   const ride = useRideConditions();
   const ridingWayConditions = useRideWayConditions(riding.map, ride.speedKmh);
-  // 名前を付けて保存したコース（保存も呼び出しも「保存済み」タブ）。
-  const savedConditions = useSavedConditions({
-    conditions,
-    origin: originLocated ? location : null,
-    originManual,
-    onOriginPlace: setManualLocation,
-    onOriginFollowCurrent: resetOriginToCurrent,
-  });
   // 保存した地点（地点の検索の小窓で保存し、その小窓に出す）。
   const savedPlaces = useSavedPlaces();
 
@@ -238,15 +229,7 @@ function HomeMap({ open }: { open: boolean }) {
       />
     ),
     outcomeItinerary: closedItinerary(route.generation.changedConditions),
-    detailsBody: (
-      <RouteDetailsForm
-        conditions={conditions}
-        savedConditions={savedConditions}
-        roadTabMap={mapView.roadTabMap}
-        originManual={originManual}
-        originLocated={originLocated}
-      />
-    ),
+    detailsBody: <RouteDetailsForm conditions={conditions} roadTabMap={mapView.roadTabMap} />,
     // 「走行開始」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は
     // 出さない（選び直すと走行モードはそのまま新しい候補を追う）。
     onRide: navigating

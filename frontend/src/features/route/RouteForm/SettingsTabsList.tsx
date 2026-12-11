@@ -25,7 +25,6 @@ const settingsTabs = (
       wording: routeGenerateConfig.avoidance_multiplier_wording,
     }),
   },
-  { value: "saved", label: translate("route.settingsTabs.saved"), usage: translate("route.settingsTabs.savedUsage") },
 ];
 
 /** 「詳しい条件」のタブ列。条件の顔へはタブでなく戻る口で戻る。 */
