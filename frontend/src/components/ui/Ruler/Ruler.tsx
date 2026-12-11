@@ -35,23 +35,21 @@ interface RulerProps {
   majorTickEvery: number;
   /** 線の間隔（px）。どのコマも同じ幅にし、線の並びを揃える。指で1コマずつ狙える広さを、刻みの粗さに合わせて呼ぶ側が選ぶ。 */
   tickSpacingPx: number;
-  /** 先頭のコマより前が無い（選べない）とき、先頭のコマを枠の左端に留め、針と札を左へ寄せる（左に空きを出さない）。 */
-  pinStart?: boolean;
 }
 
 // ドラッグ・ホイールの横スクロール・離した位置への吸着はEmblaが持ち、コマの中心を真ん中の針へ合わせる。
 // キーボード操作とsliderのARIAはEmblaに無いので自前で持つ。
 // コマは`data-ruler-frame`の子だけにする（行の直下に置く数字の札をコマに数えない）。
+// 針はどのコマでも真ん中に留め、先頭の近くでは並びの外の空きを見せたまま目盛りを流す。`containScroll`で空きを詰めると、
+// 先頭の近くのコマが同じ位置に重なって選べなくなる。
 const baseEmblaOptions = { align: "center" as const, containScroll: false as const, slides: "[data-ruler-frame]" };
 
 // 線の行の高さ（px）。札（`h-6`）を行の上に重ねても、札の左右を線が埋め、札の下に針が見える高さにする。
 // 両端を薄く消すのはこの行の線だけにし、下の数字には薄れをかけない（薄れた数字は切れて見える）。
 const TICK_ROW_PX = 40;
 const FADE_PX = 40;
-// 先頭を左端に留めている間は、左の薄れを外す（その先に続きが無い）。
-const FADE_START_VAR = "--ruler-fade-start";
 const FADE_MASK = {
-  maskImage: `linear-gradient(to right, transparent, black var(${FADE_START_VAR}, ${FADE_PX}px), black calc(100% - ${FADE_PX}px), transparent), linear-gradient(black, black)`,
+  maskImage: `linear-gradient(to right, transparent, black ${FADE_PX}px, black calc(100% - ${FADE_PX}px), transparent), linear-gradient(black, black)`,
   maskSize: `100% ${TICK_ROW_PX}px, 100% calc(100% - ${TICK_ROW_PX}px)`,
   maskPosition: "top, bottom",
   maskRepeat: "no-repeat",
@@ -79,7 +77,6 @@ export default function Ruler({
   badge,
   majorTickEvery,
   tickSpacingPx,
-  pinStart = false,
 }: RulerProps) {
   const ticks = frames.map(({ tickPosition: p }) =>
     p === undefined
@@ -143,37 +140,6 @@ export default function Ruler({
     viewport.querySelectorAll("[data-ruler-tick-label]").forEach((label) => observer.observe(label));
     return () => observer.disconnect();
   }, [frames]);
-
-  // Emblaは針を真ん中に置いたまま目盛りを流すので、先頭の近くでは先頭のコマの左に空きができる。空きの分だけ目盛りを
-  // 左へ戻し（Emblaが書く`transform`とは別の`translate`で重ねる）、針と札を同じだけ左へ寄せる。Emblaのドラッグ・
-  // 吸着・選んだコマの報告はそのまま使う。札は枠の左端からはみ出さない所で止める。Emblaの`containScroll`は空きを詰めるが
-  // 針を動かさず、先頭の近くのコマが同じ位置に重なって選べなくなるので使わない。
-  const needleRef = useRef<HTMLDivElement>(null);
-  const badgeRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const row = rowRef.current;
-    const viewport = row?.parentElement;
-    const first = row?.firstElementChild;
-    if (!emblaApi || !pinStart || !row || !viewport || !first) return;
-    const pin = () => {
-      const appliedShift = -(parseFloat(row.style.translate) || 0);
-      const gap = first.getBoundingClientRect().left + appliedShift - viewport.getBoundingClientRect().left;
-      const shift = Math.max(0, gap);
-      row.style.translate = shift > 0 ? `${-shift}px` : "";
-      if (shift > 0) viewport.style.setProperty(FADE_START_VAR, "0px");
-      else viewport.style.removeProperty(FADE_START_VAR);
-      const needleX = viewport.clientWidth / 2 - shift;
-      if (needleRef.current) needleRef.current.style.left = `${needleX}px`;
-      if (badgeRef.current) {
-        badgeRef.current.style.left = `${Math.max(needleX, badgeRef.current.offsetWidth / 2)}px`;
-      }
-    };
-    pin();
-    const events = ["scroll", "settle", "reInit", "resize"] as const;
-    events.forEach((event) => emblaApi.on(event, pin));
-    return () => events.forEach((event) => emblaApi.off(event, pin));
-    // 選んだコマが変わると札の文と幅が変わるので、測り直す。
-  }, [emblaApi, pinStart, index]);
 
   // スクロールの追従は外からの変化としてuseEffectが受ける。
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -254,13 +220,12 @@ export default function Ruler({
         </div>
       </div>
       <div
-        ref={needleRef}
         className="pointer-events-none absolute top-0 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-accent"
         style={{ height: TICK_ROW_PX }}
         aria-hidden="true"
       />
       {/* 札は線の行の上に重ねる。slider の外に置く（slider の中身は読み上げで1つの値として扱われ、押せる札を入れられない）。 */}
-      <div ref={badgeRef} className="absolute top-0 left-1/2 flex -translate-x-1/2">
+      <div className="absolute top-0 left-1/2 flex -translate-x-1/2">
         {badge ?? <span className={RULER_BADGE_CLASS}>{frames[index].label}</span>}
       </div>
     </div>

@@ -4,6 +4,7 @@ paths:
   - "frontend/src/testing/**"
   - "frontend/vitest.setup.ts"
   - "frontend/e2e/fixtures.ts"
+  - "frontend/e2e/apiMocks.ts"
   - "frontend/e2e/mockResponses.ts"
 ---
 

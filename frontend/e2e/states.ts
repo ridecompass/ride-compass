@@ -2,8 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { translate } from "@/i18n/config";
 import { costAxisCatalog, costAxisEntry, TWO_COST_AXES } from "@/testing/costAxes";
 import { makeRouteCandidate, routeThrough, type Places } from "@/testing/routeFixtures";
+import { API_BASE } from "./apiMocks";
 import {
-  API_BASE,
   MOBILE_VIEWPORT,
   clientConfigFixture,
   chooseShape,

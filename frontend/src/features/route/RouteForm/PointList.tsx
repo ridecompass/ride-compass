@@ -1,23 +1,18 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { Fragment, type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { SHEET_SMALL_HIDDEN } from "@/components/BottomSheet/BottomSheet";
 import { List } from "@/components/ui/List/List";
-import { Button, EDGE_START } from "@/components/ui/Button/Button";
-import { LocateIcon } from "@/components/ui/icons/icons";
-import { ReorderHandleIcon } from "@/components/ui/icons/lucideIcons";
 import { Popover } from "@/components/ui/Popover/Popover";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
-import { textVariants } from "@/components/ui/Text/Text";
 import PointMark from "@/components/PinMark/PointMark";
 import PointSearch from "@/features/route/PlaceSearch/PointSearch";
 import { searchFillsScreen } from "@/features/route/PlaceSearch/SearchScreen";
 import type { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
-import { chooseResultOf, pointNames, pointTitle } from "@/features/route/pointNames";
+import { chooseResultOf, pointTitle } from "@/features/route/pointNames";
 import { waypointsFull, type GenerationConditionsState } from "@/features/route/useGenerationConditions";
-import { usePlaceAreas } from "@/features/route/usePlaceAreas";
 import type { SavedPlacesState } from "@/features/route/useSavedPlaces";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/cn";
@@ -25,10 +20,12 @@ import { pointCandidate } from "@/lib/placeCandidate";
 import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 
 import PointRow from "./PointRow";
+import { OriginResetButton, RemovePointButton, ReorderHandle } from "./PointRowActions";
 import { PointPopoverAnchor, usePointPopoverFocus } from "./PointPopoverPlacement";
+import { usePointRows } from "./usePointRows";
 import { useReorderDrag } from "./useReorderDrag";
-import { AddMark, RemoveMark } from "@/components/ui/icons/marks";
-import { LoopEndMark, WaypointCountMark } from "./Itinerary";
+import WaypointAddRow from "./WaypointAddRow";
+import { LoopEndRow } from "./Itinerary";
 
 type PointListConditions = Pick<
   GenerationConditionsState,
@@ -74,31 +71,14 @@ export interface PointListProps {
   placing: boolean;
   /** 一覧の下の行の右に置く操作。 */
   footer?: ReactNode;
-  /** スマホの旅程の札（出発時刻は出発地の行の右に、巡航速度と距離はその下の段に置く）。渡すと、印を縦の1本の線でつなぐ。 */
-  itinerary?: { departure: ReactNode; pace: ReactNode };
-  /** 経由地の行を「経由地 {count}件」の1行に畳んで見せるか（スマホの小の段）。 */
-  waypointsFolded?: boolean;
-}
-
-type PointNamesSource = Pick<PointListProps, "origin" | "originManual" | "originLocated" | "originFound"> & {
-  conditions: Pick<PointListConditions, "waypoints" | "destination" | "foundAt">;
-};
-
-/** 地点の名前（名前を持たない地点は、位置から引いた辺りで呼ぶ）と、位置から辺りを返す関数。 */
-function usePointNames({ conditions, origin, originManual, originLocated, originFound }: PointNamesSource) {
-  const { waypoints, destination, foundAt } = conditions;
-  const originPlaced = originLocated ? origin : null;
-  const areaOf = usePlaceAreas([originPlaced, ...waypoints, destination].filter((point) => point !== null));
-  const names = pointNames({
-    waypoints,
-    destination,
-    foundAt,
-    originFound,
-    originManual,
-    originLocated,
-    areas: { origin, areaOf },
-  });
-  return { names, areaOf };
+  /** 一覧の後ろに描くもの（一覧が位置の基準で、行が上に描かれる）。 */
+  underlay?: ReactNode;
+  /** 出発地の行の名前の右に置くもの。 */
+  originEnd?: ReactNode;
+  /** 出発地の行の名前の下の段に置くもの。 */
+  originBelow?: ReactNode;
+  /** 出発地の行のすぐ下に置く行。 */
+  afterOrigin?: ReactNode;
 }
 
 /**
@@ -126,12 +106,14 @@ export default function PointList({
   savedPlaces,
   placing,
   footer,
-  itinerary,
-  waypointsFolded = false,
+  underlay,
+  originEnd,
+  originBelow,
+  afterOrigin,
 }: PointListProps) {
   const t = useTranslations();
   const isMobile = useIsMobile();
-  const { loop, waypoints, removeWaypoint, reorderPoints, destination, clearDestination, foundAt } = conditions;
+  const { loop, waypoints, removeWaypoint, reorderPoints, clearDestination } = conditions;
   const selected = conditions.selectedPoint;
   // 開いている小窓（住所・施設で探すか、保存した地点から選ぶか）。閉じていれば null。
   const [opened, setOpened] = useState<"search" | "saved" | null>(null);
@@ -148,21 +130,15 @@ export default function PointList({
     setOpened(null);
   }
 
-  const originPlaced = originLocated ? origin : null;
-  const { names, areaOf } = usePointNames({ conditions, origin, originManual, originLocated, originFound });
+  const { targets, rowNames, isSelected, selectedPlaced } = usePointRows({
+    conditions,
+    origin,
+    originManual,
+    originLocated,
+    originFound,
+  });
 
-  // 並べ替える行（出発地・経由地・目的地）。置いていない目的地は空の行で、動かせないが、経由地をそこへ動かすと目的地になる。
-  const targets: PointTarget[] = [
-    { role: "origin" },
-    ...waypoints.map((_, index) => ({ role: "waypoint" as const, index })),
-    ...(loop ? [] : [{ role: "destination" as const }]),
-  ];
-  const rowNames: (string | null)[] = [
-    originLocated ? names.origin : null,
-    ...names.waypoints,
-    ...(loop ? [] : [destination === null ? null : names.destination]),
-  ];
-  const rowPoints: (Coordinates | null)[] = [originPlaced, ...waypoints, ...(loop ? [] : [destination])];
+  // 置いていない目的地の行は動かせないが、経由地をそこへ動かすと目的地になる。
   const count = targets.length;
   const first = originLocated ? 0 : 1;
   const movable = (index: number) => index >= first && rowNames[index] !== null && count - first >= 2;
@@ -172,10 +148,6 @@ export default function PointList({
   const rowRects = () =>
     [...(listRef.current?.querySelectorAll("[data-point-row]") ?? [])].map((row) => row.getBoundingClientRect());
   const drag = useReorderDrag({ count, first, onReorder: (from, to) => reorderPoints(from, to, origin) });
-
-  const isSelected = (target: PointTarget) =>
-    target.role === selected.role &&
-    (target.role !== "waypoint" || (selected.role === "waypoint" && target.index === selected.index));
 
   const full = waypointsFull(waypoints);
   const newWaypoint: PointTarget = { role: "waypoint", index: null };
@@ -191,18 +163,6 @@ export default function PointList({
       className="relative"
     />
   );
-  const selectedIndex = targets.findIndex(isSelected);
-  // 選んでいる行に置いている地点を、保存する形で（探して置いた地点はその候補のまま、地図で置いた地点は辺りを名前と辺りにする）。
-  const selectedPlaced = ((): PlaceCandidate | null => {
-    const at = selectedIndex < 0 ? null : rowPoints[selectedIndex];
-    const name = selectedIndex < 0 ? null : rowNames[selectedIndex];
-    if (at === null || name === null) return null;
-    const found = selected.role === "origin" ? originFound : foundAt(at);
-    if (found !== null) return found;
-    const area = areaOf(at);
-    return pointCandidate(at, area ?? name, area);
-  })();
-
   const openSearch = (kind: "search" | "saved", target: PointTarget, opener: HTMLElement | null) => {
     focus.remember(opener);
     conditions.selectPoint(target);
@@ -223,54 +183,20 @@ export default function PointList({
     },
   });
 
-  const newRow = adding && (
-    <PointRow
-      key="new"
-      {...rowOf(newWaypoint)}
-      className={SHEET_SMALL_HIDDEN}
-      title={t("route.points.newWaypoint")}
-      name={null}
-      placeholder={t("route.pointList.newWaypointPlaceholder", { howToPlace: howToPlace.short })}
-      usage={t("route.pointList.newWaypointUsage", { howToPlace: howToPlace.sentence })}
-    >
-      <Button
-        variant="ghost"
-        size="iconSm"
-        className="flex-none"
-        aria-label={t("route.pointList.cancelAdding")}
-        onClick={() => {
-          setOpened(null);
-          conditions.selectPoint({ role: "origin" });
-        }}
-        usage={t("route.pointList.cancelAddingUsage")}
-      >
-        <RemoveMark />
-      </Button>
-      <span className="size-7 flex-none" />
-    </PointRow>
-  );
-
-  // 「経由地を追加」は最後の経由地と終点の間に置き、上限まで置いたらその場所で足せないことを言う。
-  const addRow = !adding && (
-    // 地点の行と同じ余白と縁の内側で、名前の列から始める。
-    <li key="add" className={cn("border border-transparent px-2", SHEET_SMALL_HIDDEN)}>
-      <div className="flex min-h-9 items-center pl-name">
-        {full ? (
-          <p className={textVariants({ variant: "hint" })}>{t("route.pointList.waypointsFull")}</p>
-        ) : (
-          <Button
-            variant="text"
-            size="sm"
-            className={EDGE_START}
-            onClick={() => conditions.selectPoint(newWaypoint)}
-            usage={t("route.pointList.addWaypointUsage", { placing: String(placing) })}
-          >
-            <AddMark />
-            {t("route.pointList.addWaypoint")}
-          </Button>
-        )}
-      </div>
-    </li>
+  // 足そうとしている経由地の行と「経由地を追加」は、最後の経由地（無ければ出発地）のすぐ下（終点の手前）に出す。
+  const addRow = (
+    <WaypointAddRow
+      key="add"
+      row={rowOf(newWaypoint)}
+      adding={adding}
+      full={full}
+      howToPlace={howToPlace}
+      onAdd={() => conditions.selectPoint(newWaypoint)}
+      onCancel={() => {
+        setOpened(null);
+        conditions.selectPoint({ role: "origin" });
+      }}
+    />
   );
 
   return (
@@ -285,13 +211,7 @@ export default function PointList({
       {/* 行の塗りの内の余白と枠の分だけ一覧を板の端の左へ出し、印を板の端に、名前を名前の列にそろえる（塗りが左へはみ出す）。
           右へは出さない: 右へ出た分は親の中身の幅に数えられ、親が横にはみ出す。 */}
       <List ordered ref={listRef} aria-label={t("route.pointList.order")} className="relative -ml-2.25">
-        {/* 旅程の縦の線。印の列の中ほどを、出発の印から終わりの印まで通す（印が線の上に描かれる）。 */}
-        {itinerary && (
-          <span
-            aria-hidden="true"
-            className="absolute top-4.5 bottom-4.5 left-[calc(0.5rem+1px+var(--spacing-mark)/2-1px)] w-0.5 bg-border"
-          />
-        )}
+        {underlay}
         {targets.map((target, index) => {
           const title = pointTitle(target);
           const name = rowNames[index];
@@ -305,8 +225,8 @@ export default function PointList({
               name={name}
               placeholder={isOrigin ? t("route.pointList.originPlaceholder", { howToPlace: howToPlace.short }) : ""}
               usage={t("route.pointList.rowUsage", { title, howToPlace: howToPlace.sentence })}
-              end={isOrigin && itinerary?.departure}
-              below={isOrigin && itinerary?.pace}
+              end={isOrigin && originEnd}
+              below={isOrigin && originBelow}
               ref={isOrigin ? originRowRef : undefined}
               tabIndex={asked ? -1 : undefined}
               data-point-row
@@ -322,71 +242,29 @@ export default function PointList({
               style={{ translate: `0 ${drag.offsetOf(index)}px` }}
             >
               {isOrigin ? (
-                <Button
-                  variant="ghost"
-                  size="iconSm"
-                  className="flex-none"
-                  aria-label={t("route.pointList.resetOrigin")}
-                  disabled={originAtHere}
-                  onClick={onOriginReset}
-                  usage={t("route.pointList.resetOriginUsage")}
-                >
-                  <LocateIcon />
-                </Button>
+                <OriginResetButton disabled={originAtHere} onClick={onOriginReset} />
               ) : (
-                <Button
-                  variant="ghost"
-                  size="iconSm"
-                  className="flex-none"
-                  aria-label={t("route.pointList.remove", { title })}
+                <RemovePointButton
+                  target={target}
+                  title={title}
                   disabled={name === null}
                   onClick={() => (target.role === "destination" ? clearDestination() : removeWaypoint(index - 1))}
-                  usage={t("route.pointList.removeUsage", {
-                    title,
-                    waypoint: String(target.role === "waypoint"),
-                  })}
-                >
-                  <RemoveMark />
-                </Button>
+                />
               )}
-              <Button
-                variant="ghost"
-                size="iconSm"
-                className="flex-none touch-none select-none [-webkit-touch-callout:none]"
-                aria-label={t("route.pointList.move", { title })}
+              <ReorderHandle
+                title={title}
                 disabled={!movable(index)}
-                onPointerDown={(event) => drag.press(index, event, rowRects())}
-                onPointerMove={drag.move}
-                onPointerUp={drag.release}
-                onPointerCancel={drag.cancel}
-                usage={t("route.pointList.moveUsage")}
-              >
-                <ReorderHandleIcon />
-              </Button>
+                drag={drag}
+                onPress={(event) => drag.press(index, event, rowRects())}
+              />
             </PointRow>
           );
-          // 足そうとしている経由地の行と「経由地を追加」は、最後の経由地（無ければ出発地）のすぐ下（終点の手前）に出す。
           const rows: ReactNode[] = [row];
-          if (index === 0 && waypointsFolded && waypoints.length > 0)
-            rows.push(
-              <li key="folded" className="flex min-h-9 items-center gap-2 border border-transparent px-2">
-                <WaypointCountMark count={waypoints.length} />
-                <span className={textVariants({ variant: "body" })}>
-                  {t("route.pointList.waypointCount", { count: String(waypoints.length) })}
-                </span>
-              </li>,
-            );
-          if (index === waypoints.length) rows.push(newRow || addRow);
+          if (index === 0 && afterOrigin) rows.push(<Fragment key="afterOrigin">{afterOrigin}</Fragment>);
+          if (index === waypoints.length) rows.push(addRow);
           return rows;
         })}
-        {loop && (
-          <li className="relative flex min-h-9 items-center gap-2 border border-transparent px-2">
-            <LoopEndMark />
-            <span className={cn(textVariants({ variant: "body" }), "text-muted min-w-0 flex-auto truncate")}>
-              {t("route.pointList.backToOrigin")}
-            </span>
-          </li>
-        )}
+        {loop && <LoopEndRow />}
       </List>
       {footer && <SplitRow className={SHEET_SMALL_HIDDEN} start={null} end={footer} />}
       {popover && <PointPopoverAnchor listRef={listRef} />}
