@@ -60,7 +60,8 @@ export function conditions(body) {
 }
 // 本文の畳んだ節（.claude/skills/file-issue/SKILL.md「issue の形」）。節は字下げの無い <details> の行から、入れ子の <details> を数えて対になる
 // </details> の行までで、入れ子は節の中身に数える。name は節の頭の <summary> の中身（<details> と同じ行でも次の行でもよい。無ければ undefined）、
-// lines は頭と終わりの間の行。閉じない節は本文の終わりまで。コードの中の綴りは開き・閉じに数えない（prose）。
+// lines は頭と終わりの間の行、from・to は頭と終わりの行の番号（閉じない節の to は本文の行の数）。閉じない節は本文の終わりまで。
+// コードの中の綴りは開き・閉じに数えない（prose）。
 const OPEN = /<details[\s>]/g;
 const CLOSE = /<\/details>/g;
 export function folds(body) {
@@ -71,11 +72,11 @@ export function folds(body) {
   prose(bodyRest(body)).split("\n").forEach((l, i) => {
     if (!depth && l.startsWith("<details")) {
       from = i;
-      all.push({ name: /^<details>\s*<summary>(.+?)<\/summary>/.exec(lines.slice(i, i + 2).join("\n"))?.[1], lines: lines.slice(i + 1) });
+      all.push({ name: /^<details>\s*<summary>(.+?)<\/summary>/.exec(lines.slice(i, i + 2).join("\n"))?.[1], lines: lines.slice(i + 1), from: i, to: lines.length });
     }
     depth = Math.max(0, depth + (l.match(OPEN)?.length ?? 0) - (l.match(CLOSE)?.length ?? 0));
     if (!depth && from >= 0) {
-      all.at(-1).lines = lines.slice(from + 1, i);
+      Object.assign(all.at(-1), { lines: lines.slice(from + 1, i), to: i });
       from = -1;
     }
   });
@@ -126,14 +127,34 @@ export function misboundSteps(body, number) {
   const named = naming(body, number);
   return items(body).filter((s) => s.to.length && !s.to.some(named)).map((s) => s.name);
 }
-// 本文の、index の行のチェックに印を付ける（同じ文の条件が2つあっても、指した行にだけ付ける）。
-// 本文の完了の条件の行に値（チェック）を書いた本文。marks は [条件の行, 済んだか] の並び。本文の頭の回答のボタンは残す。
+// 本文（bodyRest）の行を書き換えた本文。本文の頭の回答のボタンは残す。
+const withRest = (body, lines) => (splitBody(body).foreign.length ? "" : (BLOCK.exec(norm(body))?.[0] ?? "")) + lines.join("\n");
+// 本文の完了の条件の行に値（チェック）を書いた本文。marks は [条件の行, 済んだか] の並び。同じ文の条件が2つあっても、指した行にだけ付ける。
 export function markLines(body, marks) {
   const lines = bodyRest(body).split("\n");
   for (const [k, done] of marks) lines[k] = lines[k].replace(/- \[[ x]\] /, done ? "- [x] " : "- [ ] ");
-  return (splitBody(body).foreign.length ? "" : (BLOCK.exec(norm(body))?.[0] ?? "")) + lines.join("\n");
+  return withRest(body, lines);
+}
+// 「ユーザーの言葉」の節の終わりへ行（line）を足した本文。節が無ければ、本文の形の並び（.claude/skills/file-issue/SKILL.md「issue の形」）で言葉より
+// 後に来る節のうち最初のものの前に作る（どれも無ければ本文の終わり）。
+const AFTER_WORDS = ["やること", "決めること", "完了の条件", "経緯"];
+export function withWord(body, line) {
+  const lines = bodyRest(body).split("\n");
+  const fs = folds(body);
+  const own = fs.find((f) => f.name === "ユーザーの言葉");
+  if (own) {
+    let k = own.to - 1;
+    while (k > own.from && !lines[k].trim()) k--;
+    lines.splice(k + 1, 0, ...(/^\s*- /.test(lines[k]) ? [line] : ["", line]));
+  } else {
+    const at = fs.find((f) => AFTER_WORDS.includes(f.name))?.from ?? lines.length;
+    lines.splice(at, 0, "<details><summary>ユーザーの言葉</summary>", "", line, "", "</details>", "");
+  }
+  return withRest(body, lines);
 }
 export const remaining = (body) => conditions(body).filter((c) => !c.done);
+// 本文から読む事実（本文・残りの条件・行き先を名指していない項目）。下見（src/gate.js: preview）は、書いたあとの本文をこれで事実へ入れる。
+export const bodyFacts = (body, number) => ({ body, remaining: remaining(body), unbound: unboundSteps(body, number) });
 // ユーザーが確かめる残りの条件と、それぞれを行き先にしたユーザーの言葉の文（words。確かめの問いで見る所と要点の前に並べる）。
 export function confirmConditions(body) {
   const words = items(body).filter((s) => s.section === "ユーザーの言葉");
