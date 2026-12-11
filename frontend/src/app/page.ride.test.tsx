@@ -102,7 +102,7 @@ describe("走行モード", () => {
     expect(rideProfile()).toBeNull();
   });
 
-  it("走行中も「地図に表示する情報」と「負荷の色分け」を出してピルから一覧を開け、出したまま現在地を追い、方位磁針で北が上と進む向きが上を切り替え、走行条件・「現在地に移動」は出さない", async () => {
+  it("走行中も「地図に表示する情報」と「負荷の色分け」を出してピルから一覧を開け、出したまま現在地を追い、方位磁針で北が上と進む向きが上を切り替え、「現在地に移動」は出さない", async () => {
     const geolocation = installGeolocation(HERE);
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -117,10 +117,7 @@ describe("走行モード", () => {
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: translate("map.navigation.headingUpFromNorthUp") }));
     expect(screen.getByRole("button", { name: translate("map.navigation.northUpFromHeadingUp") })).toBeInTheDocument();
-    expect([
-      screen.queryByRole("group", { name: translate("conditions.bar.label") }),
-      screen.queryByRole("button", { name: translate("map.locate.label") }),
-    ]).toEqual([null, null]);
+    expect(screen.queryByRole("button", { name: translate("map.locate.label") })).toBeNull();
     geolocation.deliver(RIDDEN_MIDDLE);
     expect(screen.queryByRole("button", { name: translate("ride.followAgain") })).toBeNull();
   });

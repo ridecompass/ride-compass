@@ -78,6 +78,11 @@ describe("ルートを作る", () => {
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     expect(dirtyGenerate()).toBeNull();
 
+    await user.click(
+      screen.getByRole("button", {
+        name: new RegExp(`^${translate("route.routeForm.distanceChip", { loop: "true", value: "" })}`),
+      }),
+    );
     act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());
     await user.keyboard("{ArrowRight}");
     expect(dirtyGenerate()).toBeInTheDocument();
@@ -123,9 +128,7 @@ describe("ルートを作る", () => {
     await user.keyboard("{Escape}");
     await user.click(
       screen.getByRole("button", {
-        name: new RegExp(
-          `^${translate("conditions.departure.name")}.*${translate("conditions.bar.trigger", { name: "" })}$`,
-        ),
+        name: new RegExp(`^${translate("conditions.departure.name")}`),
       }),
     );
     // 出発日時の入力は日本時間で読む。
@@ -297,9 +300,7 @@ describe("ルートを作る", () => {
     await generate(user);
     expect(
       await screen.findByRole("button", {
-        name: translate("conditions.bar.trigger", {
-          name: translate("conditions.bar.withValue", { name: translate("common.burdenPaint"), value: "全部" }),
-        }),
+        name: translate("map.lens.pillWithLabel", { name: translate("common.burdenPaint"), label: "全部" }),
       }),
     ).toBeInTheDocument();
   });

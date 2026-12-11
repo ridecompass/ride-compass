@@ -1,9 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { translate } from "@/i18n/config";
-import { chooseShapeInSheet, expandMobileSheet, KEYBOARD_HEIGHT, openMapApp, openMobileApp, openMobileSheet } from "./fixtures";
+import {
+  chooseShape,
+  expandMobileSheet,
+  KEYBOARD_HEIGHT,
+  openMapApp,
+  openMobileApp,
+  openMobileSheet,
+} from "./fixtures";
 
 const DESTINATION = translate("common.pin.destination");
-const DESTINATION_SHAPE = translate("route.shape.destination");
 /** 目的地の行のボタンの名前（`name`は置いた地点の名前）。 */
 const destinationRow = (name: string) => translate("route.pointRow.name", { title: DESTINATION, name });
 const UNSET_ROW = destinationRow(translate("route.points.unset"));
@@ -29,7 +35,7 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
     routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates: [candidate] } })),
   });
 
-  await page.getByRole("radio", { name: DESTINATION_SHAPE }).click();
+  await chooseShape(page, "destination");
   await page.getByRole("button", { name: UNSET_ROW, exact: true }).click();
   const searchBox = page.getByRole("searchbox", { name: SEARCH_BOX });
   await searchBox.fill("王子");
@@ -84,7 +90,7 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
 // 当たり判定を持たないので、ここで見る。
 test("小窓を開いたまま地図を押すと小窓を閉じるだけで地点を置かず、閉じてから押すと置く", async ({ page }) => {
   await openMapApp(page);
-  await page.getByRole("radio", { name: DESTINATION_SHAPE }).click();
+  await chooseShape(page, "destination");
   await page.getByRole("button", { name: UNSET_ROW, exact: true }).click();
   const dialog = page.getByRole("dialog", { name: SEARCH_DIALOG });
   await expect(dialog).toBeVisible();
@@ -133,7 +139,7 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
     routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates } })),
   });
   const settings = await openMobileSheet(page, "settings");
-  await chooseShapeInSheet(settings, "destination");
+  await chooseShape(settings, "destination");
   await expandMobileSheet(settings);
   await settings.getByRole("button", { name: UNSET_ROW, exact: true }).click();
   const searchBox = page.getByRole("searchbox", { name: SEARCH_BOX });
@@ -175,7 +181,7 @@ test("モバイル: 小窓を開いている間の「戻る」は小窓だけを
   await openMobileApp(page);
   const appUrl = page.url();
   const settings = await openMobileSheet(page, "settings");
-  await chooseShapeInSheet(settings, "destination");
+  await chooseShape(settings, "destination");
   await expandMobileSheet(settings);
   const searchButton = settings.getByRole("button", { name: UNSET_ROW, exact: true });
   const closeButton = page.getByRole("button", { name: translate("route.search.close") });

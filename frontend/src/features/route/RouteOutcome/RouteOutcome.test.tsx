@@ -152,30 +152,18 @@ describe("候補の一覧", () => {
   it.each([
     ["slow", 2],
     [null, 1],
-  ])(
-    "選んだ候補（%s。無ければ先頭）のカードが押された形になり、一覧の下の走るを押すとその候補で走る",
-    async (selectedRouteId, number) => {
-      const onRide = vi.fn();
-      renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId }), onRide });
-      const ride = translate("route.candidate.ride");
-      expect(screen.getByRole("button", { name: new RegExp(`^${nameOf(number)} `) })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-      await userEvent.click(screen.getByRole("button", { name: ride }));
-      expect(onRide).toHaveBeenCalledWith(number === 2 ? "slow" : "fast");
-    },
-  );
+  ])("選んだ候補（%s。無ければ先頭）のカードが押された形になる", (selectedRouteId, number) => {
+    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId }) });
+    expect(screen.getByRole("button", { name: new RegExp(`^${nameOf(number)} `) })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
 
   it("詳細を開く受け口があれば（スマホ）、一覧の下の「区間ごとの負荷」の入口で開く", async () => {
     const onOpenDetail = vi.fn();
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }), onOpenDetail });
     await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }));
     expect(onOpenDetail).toHaveBeenCalledOnce();
-  });
-
-  it("走る受け口が無ければ（走っている間）、選んだ候補にも走るを出さない", () => {
-    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
-    expect(screen.queryByRole("button", { name: translate("route.candidate.ride") })).not.toBeInTheDocument();
   });
 });

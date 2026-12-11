@@ -10,7 +10,7 @@ import { LENS_LINK_CLASS, LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
 
 /** 開いても中の欄へは移さない。日時の欄へ移ると、端末が欄の一部（年）を選んだ見た目で出す。読み上げとキーボードのために、面そのもの
  * （Radix が tabIndex=-1 を付ける）へ移す。 */
-export function focusPopoverItself(event: Event) {
+function focusPopoverItself(event: Event) {
   event.preventDefault();
   (event.currentTarget as HTMLElement).focus({ preventScroll: true });
 }

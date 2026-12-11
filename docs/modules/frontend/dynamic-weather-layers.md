@@ -48,7 +48,7 @@
    （feature-state・GeoJSON変換は不要）と、配信元がコマごとにGeoJSONで配る領域を塗らずに線で描く`outline`
    （線状降水帯の雨域。属性は読まない）。
 2. **時刻は共有state1つ**: 表示時刻は走行条件の出発時刻そのもの（`features/conditions/useDepartureTime.ts`の
-   `at`。条件バー`RideConditionBar`が書き換え、選ぶまでは5分刻みの「今」へ追従する）で、
+   `at`。旅程の出発時刻の札（`features/conditions/RideConditionBar/RideConditionChips.tsx`）が書き換え、選ぶまでは5分刻みの「今」へ追従する）で、
    このフックは状態を持たず受け取るだけにする——出発時刻は生成リクエストと専用配信軸も読む
    走行条件で、気象レイヤーの持ち物ではない。各ソースは、**源泉が要素ごとに宣言する規則**
    （`frameRule`、backendの`domain/weather_elements.py`）で選択時刻に対応する自分のコマを選ぶ

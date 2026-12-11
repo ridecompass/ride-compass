@@ -25,7 +25,7 @@
 | features/conditions | `useRideConditions.ts`（走行条件: 出発時刻・巡航速度。巡航速度だけを保存し、保存値は画面の範囲内の整数だけを受け入れる）・`useDepartureTime.ts`（出発時刻。選ぶまでは5分刻みの「今」へ追従し、選んだ時刻は動かさない）・`rideConditions.ts`（走行条件の出発時刻ラベルと出発時刻の刻み。巡航速度の範囲と丸めは`lib/assumedSpeed.ts`） |
 | types | `types/route.ts`（`types/route.ts: RouteCandidate`等の生成APIレスポンス型）・`types/generated/api.d.ts`（backendのOpenAPIから生成した口の型。下記の呼び出し口が型を推論する元）・`types/fetchFailure.ts`（常設ヘッダーの「未取得」の印に並ぶ項目の型。下記「失敗・空・待ちの伝え方」） |
 | components（特定モジュールの責務ではない共通部品） | `BottomSheet/BottomSheet.tsx`（モバイルの地図の下の板、下記「モバイル/デスクトップのレイアウト分岐」節参照）・`Disclosure/Disclosure.tsx`（折りたたみ表示、[ルート設定・結果パネル](route-settings-and-results.md)等が使う）・`UsageGuide/UsageGuide.tsx`（説明を見る状態。下記「使い方の説明」）・`UsageGuide/UsageTooltip.tsx`（アイコンだけの部品の長押し・マウスを重ねたときのツールチップ。下記「長押しのツールチップ」）・`UsageGuide/usageTarget.ts`（押された要素から説明する部品・名前・使い方の文を引き、アイコンだけで見えている部品かを決める。出している間に部品の中が変わると引き直す）・`FirstVisitIntro/FirstVisitIntro.tsx`（初めて開いたときに出す案内と、閉じたかを覚えるフック`components/FirstVisitIntro/FirstVisitIntro.tsx: useFirstVisitIntro`。下記「初回の案内」）・`TurnArrow/TurnArrow.tsx`（曲がる所の絵と読み上げの言葉。曲がる所のカードと地図の曲がる所の札が同じ絵を出す）・`TurnArrow/turnShape.ts`（曲がる所の前後のルートの形を、交差点へ入る向きを上にした平面へ写し、ほかの道の向きを同じ向きへ回す）・`GoogleSignInButton/GoogleSignInButton.tsx`（Google のログインのボタン。最初の画面と走行ログが使う）・`MoreMenu/MoreMenu.tsx`（置き場に入らない操作をまとめる「その他（⋮）」。[デザイン基盤](frontend-design-system.md)「5-1. 押せる所とボタンの形」の「部品の形」）・`ValueChip/ValueChip.tsx`（値を出す札。押すとその値の部品だけを札の上の吹き出しで開き、開いている札は選んだ見た目にする。スマホの板の旅程の札〔出発時刻・巡航速度・距離〕が使い、走行条件とルートの2つの機能から使うので共有の層に置く）・`HeaderStat/HeaderStat.tsx`（画面の上の1行の数字1つ・数値と単位・風の矢印と速さ。同じ枠に入れ替わって出る天気の帯と走りの帯が同じに読めるよう、両方がこれで描く） |
-| features/conditions/RideConditionBar | `RideConditionBar.tsx`（地図右上、拡大・縮小と方位磁針の直下の走行条件アイコン列本体。出発時刻・巡航速度とも列の幅のアイコンボタンで、アイコンの下へ現在値（出発時刻は当日なら「12:40発」、別の日は「9/24」「12:40発」の2行。巡航速度は「20km/h」）を出す。表示・`aria-label`・`RideConditionBar.tsx: title`は同じ文字列から作る（出発時刻の表示だけは、何の時刻かが読めるよう「発」を添える）。どちらのボタンを押しても同じ1つの面が開き（開いても中の欄へは移らず、面そのものへ移る。ボタンは開いている間も見た目を変えない）、面の中は見出し「出発時刻」とドラッグ式タイムライン（「今」の目盛りを選ぶと追従へ戻す。刻みは端末に覚える）＋`input[type=datetime-local]`の直接指定[出発時刻、日本時間で読み書きする]、見出し「巡航速度」と目盛り（1km/h刻み、5km/hごとに数字。針の上の札を押すと、その場で数値を打てる欄に替わる）[巡航速度。平地・無風の巡航速度であることを添え、(i)の奥に、区間ごとの速度の決め方を生成物の`travel_model_wording`から書く。較正値とその根拠は利用者に出さない]）・`RideConditionChips.tsx`（スマホの板の旅程に置く出発時刻・巡航速度の札。中身は`RideConditionBar.tsx`の出発時刻・巡航速度の部品を1つずつ出す。別の日の出発は日付を時刻の上に小さく2段で入れる）・`DepartureReadout.tsx`（スマホで時刻で変わる情報（気象の層・出発時刻で塗る負荷の色分け）を地図に出している間、地図の右の列に出す、その情報の時刻＝出発時刻を読むだけの表示。押せる札に見えないよう、ボタンの縁と影を付けない。時刻を変えるのは板の出発時刻の札だけ）・`DepartureRuler.tsx`（出発時刻を選ぶルーラー（`components/ui/Ruler/Ruler.tsx`。選んだ日時は針の上の札に出る）に、刻みの切り替え・1コマ送り・現在へ戻すボタンを添えたタイムラインUI）・`departureTimeline.ts`（出発時刻ポップオーバーのドラッグタイムライン用の目盛り生成。気象レイヤーの実フレームには依存しない自己完結した合成タイムライン） |
+| features/conditions/RideConditionBar | `RideConditionBar.tsx`（出発時刻・巡航速度の札の中身の部品。出発時刻はドラッグ式タイムライン（「今」の目盛りを選ぶと追従へ戻す。刻みは端末に覚える）＋`input[type=datetime-local]`の直接指定[日本時間で読み書きする]、巡航速度は目盛り（1km/h刻み、5km/hごとに数字。針の上の札を押すと、その場で数値を打てる欄に替わる）[平地・無風の巡航速度であることを添え、(i)の奥に、区間ごとの速度の決め方を生成物の`travel_model_wording`から書く。較正値とその根拠は利用者に出さない]）・`RideConditionChips.tsx`（旅程に置く出発時刻・巡航速度の札。押すと`RideConditionBar.tsx`の部品を1つずつ吹き出しで開く。別の日の出発は日付を時刻の上に小さく2段で入れる）・`DepartureReadout.tsx`（時刻で変わる情報（気象の層・出発時刻で塗る負荷の色分け）を地図に出している間、PC もスマホも地図の右の列に出す、その情報の時刻＝出発時刻を読むだけの表示。押せる札に見えないよう、ボタンの縁と影を付けない。時刻を変えるのは出発時刻の札だけ）・`DepartureRuler.tsx`（出発時刻を選ぶルーラー（`components/ui/Ruler/Ruler.tsx`。選んだ日時は針の上の札に出る）に、刻みの切り替え・1コマ送り・現在へ戻すボタンを添えたタイムラインUI）・`departureTimeline.ts`（出発時刻ポップオーバーのドラッグタイムライン用の目盛り生成。気象レイヤーの実フレームには依存しない自己完結した合成タイムライン） |
 | features/map/LocateButton | `LocateButton.tsx`（地図の右の列の「現在地に移動」のボタンと、取れなかったときの文） |
 | features/map/StreetViewAim | `StreetViewAimControls.tsx`（地図の右の列の Street View の矢印を出すボタンと、出している間の帯）・`streetViewAim.ts`（矢印を出し始める地点と向きと、離した矢印を近くの道へ寄せること）。地図に載せる矢印は`features/map/MapView/useStreetViewAim.ts`（下記「Street View の矢印」） |
 | features/map/MapNavigationControl | `MapNavigationControl.tsx`（地図右上の拡大・縮小（走行中は倍率のボタン）と、地図の北を指す方位磁針。下記「地図の向き」）・`HeadingDial.tsx`（方位磁針を押すと開くダイヤルと針）・`features/map/mapHeading.ts`（地図の向きを8方位の呼び名と度で読むことと、道の値を求める走る向きの刻み） |
@@ -271,7 +271,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 |---|---|
 | 地図本体 | `features/map/MapView/MapView`（全静的/動的レイヤーのMapLibre実装本体） |
 | 地図オーバーレイ制御 | `MapOverlayControls`（地図の上端の段の左の「地図に表示する情報」のボタンと一覧）・`MapNavigationControl`（地図右上の拡大・縮小と方位磁針）・`LensControl`（地図の上端の段の中央のレンズ選択ピル）・`RideConditionBar`（方位磁針の直下、地図右上の走行条件アイコン列、出発時刻・巡航速度。PC だけで、スマホは板の旅程の札） |
-| ルート設定 | `RouteForm`（周回か目的地か・距離の目標・地点の一覧と探す小窓）・`GenerateRouteActions/RouteCountPicker.tsx`（候補数）・`GenerateRouteActions/CreateRouteButton.tsx`（「ルート生成」）・`RouteSettingsPanel`（費用の軸ごとの倍率）・`HardFilterPanel`（道路） |
+| ルート設定 | `RouteForm`（旅程の地点の一覧と探す小窓・出発時刻・巡航速度・距離の札・周回か目的地か）・`GenerateRouteActions/RouteCountPicker.tsx`（候補数）・`GenerateRouteActions/CreateRouteButton.tsx`（「ルート生成」）・`RouteSettingsPanel`（費用の軸ごとの倍率）・`HardFilterPanel`（道路） |
 | ルート結果 | `features/route/RouteOutcome/RouteOutcome.tsx`（「ルートの候補」の中身: 空の状態・候補の一覧［横に並ぶカード］・区間の詳細・編集面）・`RouteCandidateActions`（選んでいる候補1本への操作。見出しの行に置く）・`RouteOutcome/CandidateCardFigures.tsx: CandidateCardFigures`（カードで見比べる値の列といちばん良い値の強め）・`RouteOutcome/CandidateFigureNotes.tsx: CandidateFiguresInfo`（カードの所要時間と負荷の説明）・`RouteOutcome/CandidateFigureNotes.tsx: MissingTravelDataNotice`（選んだ候補のデータが欠けた道のりの注意） |
 | レイアウト | `BottomSheet`（モバイルの地図の下の板） |
 
@@ -394,7 +394,7 @@ propを新設しない」）。塗る段（種類・単位・しきい値・段�
 
 自転車に固定したスマホで、作ったルートを出したまま現在地を追って走るためのモード。頼るブラウザの決まり（位置が届く条件・画面を
 点けたままにする頼み・向きの許し・タブを捨てること）は[tech-stack.md](../../architecture/tech-stack.md)「走行モードが頼るブラウザの制約」が持つ。
-右の列の末尾のボタンか、「ルートの候補」のカードの下の「走行開始」（選んでいる候補で始め、スマホは地図の下の板を下げる）で
+右の列の末尾のボタンか、「ルートの候補」の見出しの行の「走行開始」（選んでいる候補で始め、スマホは地図の下の板を下げる）で
 始め、ブラウザの位置の受け取り（`watchPosition`）を続けて、地図の中心を現在地へ動かし続ける
 （`features/map/MapView/useRideFollow.ts`。重なる部品を避けた見えている所の中ほどへ寄せる）。走行モードの間に右の列のボタンを押すと、
 「一時停止」と「案内を終了」を選ばせる（`RideModeButton/RideModeButton.tsx`）。休むを選ぶと、走行モードのまま位置の受け取りと画面を点けたままにする
@@ -557,8 +557,8 @@ JSはその旗を読むだけで数値を写さない:
   「ルート設定 / ルートの候補」を同じ順序で縦積みし、区分ごとには畳まない（候補を作ったら、条件を見たまま候補を見比べられる）。列ごと畳む口は「ルート設定」の見出しの右に置く。地図は右の残りを全部使う。
   「ルート設定」の中の並びと、詳しい条件の板の開き方は[route-settings-and-results.md](route-settings-and-results.md)
   「RouteForm.tsx・RouteDetailsForm.tsx」だけが書く。「ルートの候補」の見出しの右は操作枠を持つ（`RouteOutcomeHeaderActions.tsx`。数字の説明の(i)の後に、選んでいる候補1本へのほかの操作［区間を入れ替える・GPX出力］を全消去の手前に並べ、編集の間は
-  候補1本への操作を出さない）。「ルートの候補」の中身は上から**候補の一覧（横に並ぶカード）・カードの下の行（スマホは「区間ごとの負荷 ›」だけ、
-  デスクトップは「走行開始」）**で（スマホの「走行開始」と旅程の帯は下記の候補の顔）、デスクトップはその下に選んだ候補の詳細（道のりのグラフ・内訳）を続ける。スマホの詳細は、
+  候補1本への操作を出さない）。「ルートの候補」の中身は上から**候補の一覧（横に並ぶカード）・カードの下の行（スマホの「区間ごとの負荷 ›」）**で
+  （「走行開始」は見出しの行の右。スマホの旅程の帯は下記の候補の顔）、デスクトップはその下に選んだ候補の詳細（道のりのグラフ・内訳）を続ける。スマホの詳細は、
   「区間ごとの負荷 ›」で開く詳細の画面に出す（下記）。候補は1枚ずつのカード（`components/ui/ChoiceCards/ChoiceCards.tsx`）で横に並べ、
   幅に収まらない分は一覧の中だけを横へ送り、右端を薄くして続きがあることを示す。地図や「元のルートを表示」で選び直したカードは、一覧の横だけを
   送って見える範囲へ出す（板・パネルを縦に動かさない）。
@@ -637,7 +637,7 @@ CSSの変数`--mobile-sheet-height`へ置き、地図の帰属表示と左下の
 一覧は線も出さない。カードは**候補ごと**で、名前・所要時間・距離と「負荷 +○分」を持ち、幅は中身に合わせる——候補を開かずに見比べるため。
 所要時間・距離・負荷は、列ごとに候補どうしでいちばん小さい値に薄い緑の下地を敷き、太く本文の色で強める（読み上げにも「候補で最小」を添える）——初めての人が候補の違いを読めるように。比べるのは
 カードに出した文字で、丸めて同じに見える値は全部を強め、候補が1本なら強めない（所要時間の無い候補は所要時間で比べない）。
-「走行開始」はカードを選んだあとに押せる所（デスクトップはカードの列の下、スマホは板の見出しの行の右端）に置く——どれで走るかを選んでから押すため（`features/route/RouteCandidateActions/RouteCandidateActions.tsx: RideRouteButton`）。(i)の説明は
+「走行開始」はカードを選んだあとに押せる所（「ルートの候補」の見出しの行の右端）に置く——どれで走るかを選んでから押すため（`features/route/RouteCandidateActions/RouteCandidateActions.tsx: RideRouteButton`）。(i)の説明は
 見出しの行に置く。選んだカードは枠を消して地の色と文字の色で分ける（枠の太さを変えると、選ぶたびに中身が動く）。カードのいちばん下には、1kmあたりの負荷を
 地図の総合のレンズと同じ段の色で塗る細い帯を引き（値の無い候補は値なしの色）、地図の線の色とカードを結びつける。経由地を通る候補も、ほかの生成した候補と同じく番号を振る。
 時間はどのカードもその候補の所要時間で、カードごとに数字の意味を変えない（所要時間の無い候補は「—」）——候補を見比べる

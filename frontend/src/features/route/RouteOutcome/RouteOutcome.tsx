@@ -23,7 +23,6 @@ import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import { bestCardValues, CandidateCardFigures } from "@/features/route/RouteOutcome/CandidateCardFigures";
 import { MissingTravelDataNotice } from "@/features/route/RouteOutcome/CandidateFigureNotes";
-import { RideRouteButton } from "@/features/route/RouteCandidateActions/RouteCandidateActions";
 import type { RouteListGroup } from "@/features/route/routeTabLabel";
 import RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
@@ -52,8 +51,6 @@ interface RouteOutcomeProps {
   splice: Pick<SpliceSessionView, "panel">;
   /** 道のりのグラフに重ねるレイヤの選択（走行中の図と共有する）。 */
   profileLayers: ProfileLayerSelection;
-  /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
-  onRide?: (routeId: string) => void;
   /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
   /** 選んだ候補の詳細（道のりのグラフ・注意・元との違い）を開く（スマホ）。あれば詳細をここに出さず入口（「区間ごとの負荷」）を置き、
@@ -83,7 +80,6 @@ export default function RouteOutcome({
   generation,
   splice,
   profileLayers,
-  onRide,
   mapTheme,
   onOpenDetail,
   itinerary,
@@ -124,7 +120,6 @@ export default function RouteOutcome({
 
   const { entries, nameOf } = results;
   const selectedRoute = results.shownCandidate;
-  const ride = selectedRoute && onRide && <RideRouteButton route={selectedRoute} onRide={onRide} />;
   // 編集中は同じ場所が編集面になる（「ルート編集」という別の置き場を持たない）。元は1本に固定で、相手を
   // 選び直しても変わらない。
   if (splice.panel) {
@@ -137,7 +132,7 @@ export default function RouteOutcome({
   }
 
   // 候補のカードの1段で、カードを押すと候補を選ぶ。カードは所要時間・距離・負荷を持ち、開かずに見比べられる。カードの下に
-  // 詳細の入口（スマホ）か「走行開始」と詳細（PC）を置く。
+  // 詳細の入口（スマホ）か詳細（PC）を置く。「走行開始」は見出しの行が持つ。
   const best = bestCardValues(routes);
   const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
@@ -209,25 +204,20 @@ export default function RouteOutcome({
             );
           })}
         </ChoiceCards>
-        {selectedRoute && (onOpenDetail || onRide) && (
-          // 走るのは選んだ候補だけ（どれで走るかを選んでから押す）。
+        {selectedRoute && onOpenDetail && (
           <SplitRow
-            className={cn(ride && "min-h-11")}
             start={
-              onOpenDetail && (
-                <Button
-                  variant="text"
-                  size="sm"
-                  className={cn(EDGE_START, SHEET_CLOSED_HIDDEN)}
-                  onClick={onOpenDetail}
-                  usage={t("outcome.detailUsage")}
-                >
-                  {t("difficulty.chart")}
-                  <ForwardMark />
-                </Button>
-              )
+              <Button
+                variant="text"
+                size="sm"
+                className={cn(EDGE_START, SHEET_CLOSED_HIDDEN)}
+                onClick={onOpenDetail}
+                usage={t("outcome.detailUsage")}
+              >
+                {t("difficulty.chart")}
+                <ForwardMark />
+              </Button>
             }
-            end={ride}
           />
         )}
         {!onOpenDetail && <RouteOutcomeDetail results={results} profileLayers={profileLayers} />}

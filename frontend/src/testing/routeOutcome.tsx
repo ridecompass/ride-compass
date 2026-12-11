@@ -85,13 +85,11 @@ export function renderOutcome({
   results = resultsOf(),
   generation = generationOf(),
   splice = { panel: null },
-  onRide,
   onOpenDetail,
 }: {
   results?: RouteResults;
   generation?: Generation;
   splice?: Splice;
-  onRide?: (routeId: string) => void;
   onOpenDetail?: () => void;
 } = {}) {
   render(
@@ -101,7 +99,6 @@ export function renderOutcome({
       splice={splice}
       profileLayers={{ ids: ["elevation"], toggle: vi.fn() }}
       mapTheme="light"
-      onRide={onRide}
       onOpenDetail={onOpenDetail}
     />,
   );

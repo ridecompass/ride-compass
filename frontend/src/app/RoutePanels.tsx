@@ -46,8 +46,8 @@ interface RoutePanelsProps {
 }
 
 /**
- * 「ルートの候補」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出す。スマホは
- * 「走行開始」を見出しの操作の右に置き（生成の板・区間の入れ替えの板と同じく、決める操作を上に置く）、旅程の帯を中身に出す。
+ * 「ルートの候補」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出し、「走行開始」を
+ * その右に置く（生成の板・区間の入れ替えの板と同じく、決める操作を上に置く）。スマホは旅程の帯を中身に出す。
  */
 function outcomeParts({
   route,
@@ -60,9 +60,7 @@ function outcomeParts({
 }: RoutePanelsProps) {
   const { results, generation, splice } = route;
   const target = results.shownCandidate;
-  const headerRide = isMobile && target && onRide && !splice.panel && (
-    <RideRouteButton route={target} onRide={onRide} />
-  );
+  const headerRide = target && onRide && !splice.panel && <RideRouteButton route={target} onRide={onRide} />;
   return {
     body: (
       <RouteOutcome
@@ -70,7 +68,6 @@ function outcomeParts({
         generation={generation}
         splice={splice}
         profileLayers={profileLayers}
-        onRide={isMobile ? undefined : onRide}
         itinerary={isMobile ? outcomeItinerary : undefined}
         mapTheme={mapTheme}
         onOpenDetail={
@@ -93,33 +90,24 @@ function outcomeParts({
 }
 
 /**
- * 詳しい条件の見出し: 条件へ戻る口とタブ列。スマホは1行目に条件へ戻る口と`generate`（「▼周回｜ルート生成」）、2行目にタブ列と`end`（候補数）を置く。
+ * 詳しい条件の見出し: 1行目に条件へ戻る口と`generate`（スマホの「▼周回｜ルート生成」）、2行目にタブ列と`end`（候補数）を置く。
  */
 function DetailsHeader({
   onSettingsTabChange,
   generate,
   end,
-}: Pick<RoutePanelsProps, "onSettingsTabChange"> & { generate?: ReactNode; end?: ReactNode }) {
+}: Pick<RoutePanelsProps, "onSettingsTabChange"> & { generate?: ReactNode; end: ReactNode }) {
   const t = useTranslations("route.settingsTabs");
-  const back = (
-    <BackButton usage={t("backToGenerateUsage")} onClick={() => onSettingsTabChange("generate")}>
-      {t("backToGenerate")}
-    </BackButton>
-  );
-  if (generate === undefined)
-    return (
-      <SplitRow
-        start={
-          <span className="flex items-center gap-2">
-            {back}
-            <SettingsTabsList />
-          </span>
-        }
-      />
-    );
   return (
     <div className="flex flex-col gap-2">
-      <SplitRow start={back} end={generate} />
+      <SplitRow
+        start={
+          <BackButton usage={t("backToGenerateUsage")} onClick={() => onSettingsTabChange("generate")}>
+            {t("backToGenerate")}
+          </BackButton>
+        }
+        end={generate}
+      />
       <SplitRow start={<SettingsTabsList />} end={end} />
     </div>
   );
@@ -183,7 +171,10 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
             {...panels.touchPanel("routeSettings")}
             className="group/panel absolute top-(--map-top-left-second) left-[calc(var(--app-sidebar-width)+var(--map-top-left-inset))] z-(--z-map-control) flex max-h-[calc(100%-var(--map-top-left-second)-var(--map-top-left-inset))] w-(--app-sidebar-width) flex-col gap-2 overflow-y-auto rounded-md border border-border bg-surface p-4 shadow-float"
           >
-            <DetailsHeader onSettingsTabChange={onSettingsTabChange} />
+            <DetailsHeader
+              onSettingsTabChange={onSettingsTabChange}
+              end={<RouteCountPicker routeCount={props.conditions} named />}
+            />
             {detailsBody}
           </section>
         </Tabs>

@@ -22,7 +22,6 @@ import {
   EyeOff,
   FileText,
   Footprints,
-  Gauge,
   GripVertical,
   History,
   Info,
@@ -124,7 +123,6 @@ export const FastestRouteIcon = fromLucide(Zap);
 export const LayersStackIcon = fromLucide(Layers);
 export const MenuIcon = fromLucide(EllipsisVertical);
 export const DownloadIcon = fromLucide(Download);
-export const SpeedGaugeIcon = fromLucide(Gauge);
 export const HelpIcon = fromLucide(CircleQuestionMark);
 /** 初めて開いたときに出す案内を、もう一度出す。 */
 export const IntroIcon = fromLucide(BookOpen);
