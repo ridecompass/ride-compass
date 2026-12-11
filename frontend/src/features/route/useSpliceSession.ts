@@ -17,6 +17,8 @@ import type { RouteCandidate } from "@/types/route";
 /** 区間の乗り換えの進み方。 */
 type SpliceTask = { status: "idle"; error: string | null } | { status: "previewing" } | { status: "applying" };
 const SPLICE_IDLE: SpliceTask = { status: "idle", error: null };
+/** 評価の結果。0本ならbackendの理由、待つ間に編集が効かなくなったら`stale`。 */
+type SpliceEvaluation = { spliced: RouteCandidate } | { reason: string } | "stale";
 
 /** 区間の乗り換えの編集1回ぶん。 */
 interface SpliceSession {
@@ -33,7 +35,8 @@ interface SpliceSession {
   /** 「評価する」で評価した結果。組み合わせをキーに覚え、選び直して戻ったときに投げ直さない
    * （生成APIには回数の上限がある）。 */
   previews: Record<string, RouteCandidate>;
-  /** 評価と適用は同時に走らない（処理中に押しても何もしない）。失敗は押した場所（編集パネル）に出す。 */
+  /** 評価を待つ間に「作る」を押すと、作る側へ移り、待っている評価のあとに作る。作る間の押し直しは何もしない。
+   * 失敗は押した場所（編集パネル）に出す。 */
   task: SpliceTask;
   /** 編集が終わる・入れ替わると、待っている評価の生成を backend ごとやめる（評価は生成の回数に数えられる）。 */
   abort: AbortController;
@@ -157,23 +160,37 @@ export function useSpliceSession({
   );
 
   const canEvaluate =
-    splice !== null &&
-    editingRoute !== null &&
-    splicedShape !== null &&
-    appliedAlternatives.length > 0 &&
-    spliceTask.status === "idle";
-  const failTask = (token: symbol, error: unknown) => {
+    splice !== null && editingRoute !== null && splicedShape !== null && appliedAlternatives.length > 0;
+  // 待っている処理（`from`）を終える。待つ間に評価から作る側へ移っていたら、作る側が終える。
+  const endTask = (from: SpliceTask["status"], task: SpliceTask) =>
+    updateSplice((current) => (current.task.status === from ? { ...current, task } : current));
+  const failTask = (token: symbol, from: SpliceTask["status"], error: unknown) => {
     if (isLive(token))
-      setSpliceTask({ status: "idle", error: errorMessage(error, translate("route.splice.evaluateFailed")) });
+      endTask(from, { status: "idle", error: errorMessage(error, translate("route.splice.evaluateFailed")) });
   };
+  // 待っている評価。評価を待つ間に「作る」を押すと、同じ組み合わせなら投げ直さずにこれを待つ。
+  const pendingEvaluation = useRef<{ token: symbol; key: string; result: Promise<SpliceEvaluation> } | null>(null);
 
   // 選んだ組み合わせをbackendで評価する（frontendは経路を組み立てるだけ）。差分の表示と「作る」で同じものを使い、
   // 評価済みなら投げ直さない。
   // 評価を待つ間に編集が効かなくなったら、評価を捨てて何も書かない（`stale`）。0本ならbackendの理由を返す。
-  async function evaluateSplicedRoute(): Promise<{ spliced: RouteCandidate } | { reason: string } | "stale"> {
+  async function evaluateSplicedRoute(): Promise<SpliceEvaluation> {
     if (!canEvaluate) throw new Error("評価できない編集を評価しようとした");
     const cached = splice.previews[spliceChoiceKey];
     if (cached) return { spliced: cached };
+    const pending = pendingEvaluation.current;
+    if (pending?.token === splice.token && pending.key === spliceChoiceKey) return pending.result;
+    const result = requestEvaluation();
+    pendingEvaluation.current = { token: splice.token, key: spliceChoiceKey, result };
+    try {
+      return await result;
+    } finally {
+      if (pendingEvaluation.current?.result === result) pendingEvaluation.current = null;
+    }
+  }
+
+  async function requestEvaluation(): Promise<SpliceEvaluation> {
+    if (!canEvaluate) throw new Error("評価できない編集を評価しようとした");
     // 表示中の候補を作った条件（編集を始めたときの生成の入力）で評価する（いまのフォームだと、生成後に重みを
     // 変えた1本だけ別の条件で並ぶ）。
     const { routes: candidates, noCandidatesReason } = await generateRoutes(
@@ -190,27 +207,27 @@ export function useSpliceSession({
 
   // 作る前に、この組み合わせで何が変わるかを見る（評価はbackendでしか出せないので、押したときだけ投げる）。
   async function handlePreviewSplice() {
-    if (!canEvaluate) return;
+    if (!canEvaluate || spliceTask.status !== "idle") return;
     const { token } = splice;
     setSpliceTask({ status: "previewing" });
     try {
       const evaluated = await evaluateSplicedRoute();
       if (evaluated === "stale") return;
-      setSpliceTask("reason" in evaluated ? { status: "idle", error: evaluated.reason } : SPLICE_IDLE);
+      endTask("previewing", "reason" in evaluated ? { status: "idle", error: evaluated.reason } : SPLICE_IDLE);
     } catch (error) {
-      failTask(token, error);
+      failTask(token, "previewing", error);
     }
   }
 
   async function handleApplySplice() {
-    if (!canEvaluate) return;
+    if (!canEvaluate || spliceTask.status === "applying") return;
     const { token } = splice;
     setSpliceTask({ status: "applying" });
     try {
       const evaluated = await evaluateSplicedRoute();
       if (evaluated === "stale") return;
       if ("reason" in evaluated) {
-        setSpliceTask({ status: "idle", error: evaluated.reason });
+        endTask("applying", { status: "idle", error: evaluated.reason });
         return;
       }
       const { spliced } = evaluated;
@@ -219,7 +236,7 @@ export function useSpliceSession({
       onApplied(sameRoute ? { existingRouteId: sameRoute.id } : { created: spliced, originId: editingRoute.id });
       setSplice(null);
     } catch (error) {
-      failTask(token, error);
+      failTask(token, "applying", error);
     }
   }
 
