@@ -264,7 +264,7 @@ describe("スマホの板", () => {
     const board = () => within(settingsBoard());
     const departure = () =>
       board().getByRole("button", { name: new RegExp(`^${translate("conditions.departure.name")}`) });
-    const waypointCount = translate("route.pointList.waypointCount", { count: 1 });
+    const waypointCount = translate("route.pointList.waypointCount", { count: "1" });
     const waypointRow = () => board().queryByRole("button", { name: new RegExp(`^${WAYPOINT_NAME}\\S+ `) });
 
     pullGripDown();
