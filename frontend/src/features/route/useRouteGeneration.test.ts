@@ -174,6 +174,22 @@ describe("条件のずれ", () => {
     await submit(rendered);
     expect(rendered.result.current.generation.conditionsDirty).toBe(false);
   });
+
+  it("変えた条件で作り直している間は、変えた欄を返さない", async () => {
+    const rendered = renderGeneration();
+    backend.respond([route("r1")]);
+    await submit(rendered);
+    act(() => rendered.result.current.conditions.setDistanceInput("50"));
+    backend.jobs.keepRunning();
+
+    act(() => {
+      void rendered.result.current.generation.submit();
+    });
+
+    expect(rendered.result.current.generation.running).toBe(true);
+    expect(rendered.result.current.generation.changedConditions).toEqual([]);
+    expect(rendered.result.current.generation.conditionsDirty).toBe(false);
+  });
 });
 
 describe("消す", () => {
