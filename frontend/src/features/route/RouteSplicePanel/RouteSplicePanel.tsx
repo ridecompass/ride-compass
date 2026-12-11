@@ -103,7 +103,7 @@ function SpliceScreenBar({
   const hint = unavailableFor(displayed) ? "unavailable" : hasAlternatives ? "choosing" : "no-alternatives";
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1">
+      <div className="flex items-center">
         <div className="flex flex-auto">
           {/* 戻る印（‹）は戻る道にだけ使う。やめると入れ替えを捨てるので、印を付けない。 */}
           <Button variant="text" size="sm" className={EDGE_START} usage={t("cancelUsage")} onClick={onCancel}>
@@ -121,13 +121,21 @@ function SpliceScreenBar({
         </div>
         {/* 入れ替える前も押せないまま置き、入れ替えるたびに帯の並びが動かないようにする。 */}
         <div className="flex flex-auto justify-end">
-          <Button variant="ghost" size="stacked" onClick={onUndo} disabled={appliedCount === 0} usage={t("undoUsage")}>
+          <Button
+            variant="ghost"
+            size="stacked"
+            className={STACKED_TIGHT}
+            onClick={onUndo}
+            disabled={appliedCount === 0}
+            usage={t("undoUsage")}
+          >
             <UndoIcon />
             <StackedLabel text={t("undo")} />
           </Button>
           <Button
             variant="ghost"
             size="stacked"
+            className={STACKED_TIGHT}
             onClick={onReset}
             disabled={appliedCount === 0}
             usage={t("resetUsage")}
@@ -144,6 +152,12 @@ function SpliceScreenBar({
     </div>
   );
 }
+
+/**
+ * 帯の脇の戻す2つの横の余白。帯の群の間の空きも持たず、ボタンの内の余白だけで隔てて、スマホの幅 320 でも
+ * 「キャンセル」・題・戻す2つを1行に収める。
+ */
+const STACKED_TIGHT = "px-0.5";
 
 /** 帯の脇のボタンの名前。帯が狭いときは言葉のまとまりの間でだけ折り、字の間では折らない（Safari は字の間で折るため）。 */
 function StackedLabel({ text }: { text: string }) {
