@@ -184,7 +184,7 @@
       "addWaypointUsage": "目的地の手前に経由地を足す行を出します。行を押して探すか、{placing, select, true {地図で指定するか、} other {}}保存した地点から選びます。",
       "waypointsFull": "経由地はこれ以上指定できません。",
       "waypointCount": "経由地 {count}件",
-      "waypointCountUsage": "板を広げて、経由地の行を見せます。",
+      "waypointCountUsage": "経由地の行を広げて見せます。",
       "order": "地点の順序",
       "originPlaceholder": "出発地を検索{howToPlace}",
       "rowUsage": "{title}を選び、{howToPlace}",
@@ -712,7 +712,6 @@
     "speed": {
       "name": "巡航速度",
       "usage": "{cruise}を決めます。所要時間と、区間ごとの到達予想の時刻に使います。",
-      "slider": "巡航速度スライダー",
       "rulerUsage": "{cruise}を、目盛りを横に滑らせて決めます。",
       "input": "巡航速度（km/h）",
       "typeLabel": "巡航速度 {value}（タップで数値を入力）",
