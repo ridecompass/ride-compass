@@ -4,7 +4,7 @@ export const mapDisplay = {
     {
       "key": "road",
       "label": "道路",
-      "initialItems": 3
+      "initialItems": 4
     },
     {
       "key": "environment",

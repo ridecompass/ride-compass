@@ -39,7 +39,7 @@ class LayerCategory(NamedTuple):
 
 
 #: 道路のまとまり。
-ROAD_OVERLAY_GROUP = OverlayGroup("road", "道路", initial_items=3)
+ROAD_OVERLAY_GROUP = OverlayGroup("road", "道路", initial_items=4)
 
 #: 並びがそのまま地図に重ねる情報の一覧の群の並び順になる。
 MAP_OVERLAY_GROUPS: tuple[OverlayGroup, ...] = (
