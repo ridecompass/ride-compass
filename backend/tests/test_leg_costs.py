@@ -97,7 +97,7 @@ def _composer(matrix: SearchMaterials, *, excluded=None, cost_scale=None, series
     )
     return LegCostComposer(
         matrix, masks, series, START, CRUISE_KMH,
-        np.arange(n) if lazy is None else np.asarray(lazy), detour_ratio=1.3, material_fills=fills, burden_fills=burden_fills,
+        np.arange(n) if lazy is None else np.asarray(lazy), material_fills=fills, burden_fills=burden_fills,
         settings=ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes() if axes is None else axes), parameters=parameters,
     )
 

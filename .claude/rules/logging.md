@@ -52,9 +52,7 @@ paths:
 - 例外を捕まえて既定値（空・None）へ倒すときは、`debug_log.py: mark_failed`で失敗を記録する。
   独自のWARNINGを書き足さない——対象を示す値（対象のタイル・ID等）は`log_external_call`へ渡す`fields`に入れる。
   捕まえずに送り出す例外は何も書かなくてよい。
-- **例外（`log_external_call`を使わないキャッシュ）**: `infrastructure/detour_ratio_cache.py`
-  （プロセス内メモリのみのLRUで、失敗しうる経路が無い）は対象外。
-  `tile_cache.py`（タイルの生バイトのディスクキャッシュ）は`log_external_call`を経由せず、障害を捕まえずに送り出す——hit/missと失敗は
+- **例外（`log_external_call`を使わないキャッシュ）**: `tile_cache.py`（タイルの生バイトのディスクキャッシュ）は`log_external_call`を経由せず、障害を捕まえずに送り出す——hit/missと失敗は
   読むクライアント（`gsi_tile_client.py`等）の`log_external_call`が数えるため、下の層で二重に数えない。
 
 ### 429拒否 → `record_rate_limit_rejection`

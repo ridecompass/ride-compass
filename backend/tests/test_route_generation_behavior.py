@@ -360,6 +360,25 @@ async def test_the_same_request_returns_the_same_routes(engine_over):
     assert [c.edge_ids for c in first] == [c.edge_ids for c in second]
 
 
+async def test_the_same_request_returns_the_same_routes_whatever_was_generated_before(engine_over):
+    """同じ要求を続けて作っても、同じ候補が返る。前の生成で測った道の曲がり具合を次の生成が使うと、着く見込みの時刻がずれて
+    規制の時間帯に掛かるかが変わり、条件を変えていないのに違うルートが出る。目的地（南東の角）へ入る道は、時速1kmで直線距離から
+    見込む到着のころ（迂回率の既定値で見込む時刻と、この格子で測れる迂回率で見込む時刻の間）から通行止めになる。"""
+    closure = RegulationSlot(True, hours_from=11 * 60 + 18, hours_to=13 * 60)
+    regulations = NetworkRegulations(
+        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE)),
+        hit_way=np.array([101, 202]), hit_segment=np.array([0, 0]), hit_regulation=np.array([0, 0]),
+        hit_forward=np.full(2, HIT_BOTH_WAYS),
+        slot_regulation=np.array([0]), slot_values=np.array([closure.as_values()], dtype=np.int16))
+    generator = await engine_over(grid_network(regulations=regulations), assumed_speed_kmh=1.0)
+
+    first, second = [await generator.generate_via_waypoints(
+        at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE) for _ in range(2)]
+
+    assert first.candidates
+    assert [c.edge_ids for c in first.candidates] == [c.edge_ids for c in second.candidates]
+
+
 async def test_a_slow_cruise_on_roads_to_avoid_still_turns_at_the_far_side_of_the_ring(engine_over):
     """巡航5km/hで、どの道もなるべく避け（割り増しは既定の2倍）、どの道も難しい設定でも、往路が帯の上限に近い折返し点から
     周回が出る。探索の打ち切りが割り増しを見込まないと、帯の遠い側の点が木から落ち、長さの合う周回が出ない。"""

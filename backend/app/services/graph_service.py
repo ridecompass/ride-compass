@@ -6,7 +6,7 @@ from app.domain.stopwatch import elapsed_ms, start_timer
 from app.domain.errors import SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.geo import LatLon
 from app.domain.graph import parse_edge_id
-from app.domain.region import BoundingBox, SearchDisc, tiles_covering_bbox
+from app.domain.region import BoundingBox, SearchDisc
 from app.domain.attributes import CategoricalColumn
 from app.domain.cost_axes import Burden
 from app.domain.leg_costs import burden_fills
@@ -22,9 +22,7 @@ from app.domain.road_network import (
     slice_rows,
 )
 from app.domain.model_settings import ModelSettings, current_model_settings
-from app.domain.route_search import DETOUR_RATIO_SHARING_ZOOM
 from app.infrastructure import container_memory, road_network_store
-from app.infrastructure.detour_ratio_cache import TileSet
 
 logger = logging.getLogger("ridecompass.graph")
 
@@ -141,29 +139,26 @@ class GraphService:
 
     async def get_search_slice(
         self, bbox: BoundingBox, disc: SearchDisc | None, road_classes: RoadClassDefinitions,
-    ) -> tuple[RoadSlice, TileSet]:
+    ) -> RoadSlice:
         """探索範囲の区間を、区分`road_classes`の列とともに返す。返したら、その区間の数に比例する生成のメモリを`release_search_memory`まで取っておく。
 
-        切り出すのは、円`disc`があれば円（`bbox`はその円に外接する矩形を渡す）、無ければbboxそのもの。あわせて返すbboxを覆うz12タイルの集合は、近い範囲をまとめて
-        指す鍵として使う（学習した迂回率の鍵）。
+        切り出すのは、円`disc`があれば円（`bbox`はその円に外接する矩形を渡す）、無ければbboxそのもの。
         """
         started = start_timer()
-        tiles = tiles_covering_bbox(bbox, DETOUR_RATIO_SHARING_ZOOM)
         # 全区間を走査するので、イベントループの外で切り出す。
         road = await run_step(_slice, self._network, bbox, disc, road_classes)
         try:
             self._reserved += self._memory.reserve(road.edge_count)
         except (SearchAreaTooLargeError, SearchMemoryBusyError) as exc:
             logger.warning(
-                "探索範囲の区間がメモリに収まらないため使わない bbox=(%.2f,%.2f,%.2f,%.2f) tiles=%d %s",
-                bbox.min_latitude, bbox.min_longitude, bbox.max_latitude, bbox.max_longitude, len(tiles), exc)
+                "探索範囲の区間がメモリに収まらないため使わない bbox=(%.2f,%.2f,%.2f,%.2f) edges=%d %s",
+                bbox.min_latitude, bbox.min_longitude, bbox.max_latitude, bbox.max_longitude, road.edge_count, exc)
             raise
         logger.info(
-            "get_search_slice tiles=%d edges=%d nodes=%d slice_ms=%d",
-            len(tiles), road.edge_count, road.node_count, elapsed_ms(started),
+            "get_search_slice edges=%d nodes=%d slice_ms=%d",
+            road.edge_count, road.node_count, elapsed_ms(started),
         )
-        tile_set = frozenset((DETOUR_RATIO_SHARING_ZOOM, x, y) for x, y in tiles)
-        return road, tile_set
+        return road
 
     def bbox_covering(self, points: Sequence[LatLon], edge_ids: Sequence[str], margin_km: float) -> BoundingBox:
         """`points`と、区間の鍵の列`edge_ids`の区間を覆う探索の矩形（`domain/road_network.py: bbox_covering_edges`）。

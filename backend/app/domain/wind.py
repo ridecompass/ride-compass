@@ -36,14 +36,10 @@ def kmh_to_ms(speed_kmh: float) -> float:
     return speed_kmh / _KMH_PER_MS
 
 
-def detour_ratio_or_default(learned: float | None) -> float:
-    """レグの時刻の推定に使う迂回率。探索範囲の学習値があればそれ、無ければ`ROUTE_DETOUR_RATIO`。"""
-    return learned if learned is not None else ROUTE_DETOUR_RATIO
-
-
-def is_usable_detour_ratio(measured: float) -> bool:
-    """実測の迂回率を学習値・到着予定時刻に使ってよいか（NaN・非正は使わない）。"""
-    return math.isfinite(measured) and measured > 0
+def measured_detour_ratio_or_default(measured: float) -> float:
+    """その生成の木で測った迂回率`measured`。測れなかった（NaN・非正）なら`ROUTE_DETOUR_RATIO`。
+    前の生成で測った値を使わない——使うと、同じ要求でも前に何を作ったかで通る時刻の見込みが変わり、結果が変わる。"""
+    return measured if math.isfinite(measured) and measured > 0 else ROUTE_DETOUR_RATIO
 
 
 def _wind_component_formulas(

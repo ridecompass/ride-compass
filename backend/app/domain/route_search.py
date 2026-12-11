@@ -67,12 +67,9 @@ def distance_tolerance_km(distance_km: float, tuning: Tuning) -> float:
     return distance_km * tuning.value("search.distance_tolerance_ratio")
 
 
-#: 学習する迂回率の実測に使う到達Nodeの、起点からの道なり距離の下限（m）。直線距離が短いNodeほど
+#: 迂回率の実測に使う到達Nodeの、起点からの道なり距離の下限（m）。直線距離が短いNodeほど
 #: 比が大きくぶれるため、起点のすぐ近くを除く（目的地ルートの前向き木が使う）。
 DETOUR_RATIO_MIN_ROAD_M = 1000.0
-#: 近い探索範囲をまとめる粒度。bboxを覆うこのズームのタイル集合が同じなら、学習した迂回率を
-#: 共有する。z12は東京付近で1辺約8km。
-DETOUR_RATIO_SHARING_ZOOM = 12
 
 
 @dataclass(frozen=True)

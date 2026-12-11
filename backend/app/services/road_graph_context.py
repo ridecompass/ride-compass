@@ -41,10 +41,6 @@ from app.domain.node_spatial_index import NodeSpatialIndex, snap_to_accessible_n
 from app.domain.tuning import SNAP_CORRECTION_ID, Tuning
 from app.domain.turn_structure import TurnCostSpec, TurnExpandedStructure, turn_search_seconds
 from app.domain.route_diversity import lengths_by_physical_segment
-from app.domain.wind import (
-    is_usable_detour_ratio,
-)
-from app.infrastructure import detour_ratio_cache
 
 logger = logging.getLogger("ridecompass.graph")
 
@@ -90,8 +86,6 @@ class RoadGraphContext:
     transition_cost: np.ndarray
     # 較正値（`composer`を組んだのと同じもの）。探索の選び方の値を読む。
     tuning: Tuning
-    # 探索範囲を覆うタイル集合。学習した迂回率の鍵に使う。
-    tile_set: frozenset[tuple[int, int, int]]
     # A*のヒューリスティック（(向かうノード番号, 費用の最小の倍率)→各Nodeからの費用の下界[秒]）。向かう先（置いた点・終点）は
     # 1回の生成で固定のため、向かう先と倍率（費用で探すか所要時間で探すか）ごとに初回だけ計算し、区間の探索・最速の経路・
     # 全候補の帰りの探索で共有する。
@@ -312,15 +306,6 @@ def measured_detour_ratio(
         node_coordinates(context, start_node),
         context.node_lat[node_indices], context.node_lon[node_indices], length_m,
     )
-
-
-def learn_detour_ratio(context: RoadGraphContext, measured: float) -> float:
-    """実測の迂回率が有効なら探索範囲（タイル集合）の学習値として保存し、そのまま返す。
-    無効（NaN・非正）なら合成に使っている現在の値（学習値または既定値）を返す。"""
-    if not is_usable_detour_ratio(measured):
-        return context.composer.detour_ratio
-    detour_ratio_cache.set_detour_ratio(context.tile_set, measured)
-    return measured
 
 
 def heuristic_to(context: RoadGraphContext, node: int) -> np.ndarray:

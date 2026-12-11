@@ -154,15 +154,16 @@ Edgeコストは「探索の材料の表（[費用・材料](evaluation-scoring.
 生成は失敗する（無風で探さない）。
 仮定巡航速度は`RouteGenerateRequest.assumed_speed_kmh`（画面の既定`ASSUMED_SPEED_KMH`）で
 リクエストごとに送られ、通過予定時刻と走行モデルの巡航速度の
-両方に効く。迂回率（道なり距離÷直線距離）は定数ではなく実測値を使う。直線距離を走行時間へ直す係数
-として使うもので、`prepare`が同じ探索範囲（範囲を覆う`DETOUR_RATIO_SHARING_ZOOM`のタイル集合を鍵にする）で前回学習した値
-（無ければ`ROUTE_DETOUR_RATIO`。`domain/wind.py: detour_ratio_or_default`）を合成器へ渡す。往路木を求めるたびに実測の中央値
-（周回はリングNode、目的地ルートは起点から`DETOUR_RATIO_MIN_ROAD_M`以上の到達Node）を測って
-`detour_ratio_cache.set_detour_ratio`へ学習値として保存し（`domain/route_search.py: median_detour_ratio`・
-`learn_detour_ratio`。NaN・非正の実測は使わない＝`domain/wind.py: is_usable_detour_ratio`）、目的地ルートの後ろ向きレグはその場で測った値で到着予定時刻を置く。
+両方に効く。迂回率（道なり距離÷直線距離）は、直線距離を走行時間へ直す係数である。木を求める前の見込み（準備の往路の
+通る時刻等）は既定値`domain/wind.py: ROUTE_DETOUR_RATIO`を使い、木を求めたあとは
+その生成の木で測った中央値（周回はリングNode、目的地ルートは起点から`DETOUR_RATIO_MIN_ROAD_M`以上の到達Node。
+`domain/route_search.py: median_detour_ratio`）を使う（周回は2つの折返し点をつなぐ長さの見込み、目的地ルートは後ろ向きレグの到着予定時刻。
+測れなければ既定値＝`domain/wind.py: measured_detour_ratio_or_default`）。**前の生成で測った値は次の生成へ持ち越さない**——
+持ち越すと、同じ要求でも前に何を作ったか（その地域で最初か・再起動のあとか）で通る時刻の見込みが変わり、風の時刻と交通規制の
+判定が変わって、違うルートが出る。
 **周回の復路レグは迂回率を読まない**——総所要時間は目標距離÷仮定速度で決まる（距離
 フィルタが目標±許容を強制する）。運用時は`_build_search_graph`のINFOサマリ
-（`speed_kmh`・`detour_ratio=値(learned|default)`）、
+（`speed_kmh`）、
 `compose_leg_costs`ログ（`leg`・`bins`・`reused_bins`＝使い回したビンの数・`compose_ms`と、その内訳の`speed_ms`＝走行モデルと体力の代償・`finish_ms`＝費用と所要時間の配列。要求に1回だけの準備は、初めて読まれた段に入る）、
 `select_turnarounds`/`select_via_nodes`の`detour_ratio_median`で確認できる。
 
@@ -415,9 +416,8 @@ Nodeごとのコストは、そのNodeへ入る区間の最小を採る（木を
 道路網に無い区間・並行区間の採られなかった側は番号を持たない（None）。
 
 探索用グラフ・CSR・索引・ターン構造はキャッシュしない（リクエストごとに組む）。範囲ごとに
-キャッシュすると範囲の数だけ常駐が積み上がり、コンテナのメモリ上限へ届くため。範囲をまたいで
-持つのは、探索範囲（範囲を覆う`DETOUR_RATIO_SHARING_ZOOM`のタイル集合）ごとに学習した迂回率（実数1個、
-`infrastructure/detour_ratio_cache.py`、上の「レグ別コスト配列」節）だけである。
+キャッシュすると範囲の数だけ常駐が積み上がり、コンテナのメモリ上限へ届くため。生成をまたいで持つ値も無い
+（同じ要求には、前の生成によらず同じ候補を返す。上の「レグ別コスト配列」節の迂回率）。
 
 `_reverse_traced_edges`（逆回り候補、後述）は、経路上の各区間の逆向きを
 `domain/search_graph.py: edge_index_between`（CSRの行を二分探索）で引く。

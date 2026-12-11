@@ -13,7 +13,7 @@
 |---|---|
 | domain | `road_network.py`（取込範囲全体の道路網を、有向の区間とノードの番号で引ける列の配列として持つ型。行の並び・分類の材料を語彙への番号で持つことはそのdocstringが持つ）・`road_network_build.py`（道の事実から道路網の配列を組み、事実から安く導ける値（区間と頂点の階級・端のそばの向きの欠け・形の外接矩形・断面から決まる値・材料の平均）を取込範囲全体について1回だけ求める）・`place_cells.py`（地図の場所の升目。外接矩形が入る升目と並べる順（段とヒルベルト曲線）、範囲に重なりうる升目の引き方） |
 | services | `graph_service.py`（探索範囲の切り出しと、同時に動く生成が分け合う読み込む量の上限） |
-| infrastructure | `road_graph_repository.py`（道路網・材料の読み出し専用）・`material_joins.py`（材料の式が読む別名`material_joins.py: em`・`material_joins.py: wm`を与える表の結び方）・`road_tile_sql.py`（道路網の配列から選んだフィーチャーを路面タイルに焼くSQLと、道の名前を読むSQLと、地図の参考の層が描く警察の台帳の規制の当たりを読むSQL）・`road_network_assembly.py`（道路網全体の配列をDBの事実から組む）・`road_network_columns.py`（組む途中の列を、書きかけの置き場の列ごとのファイルへ束ごとに書き、書いた分のページキャッシュを手放す）・`road_network_store.py`（組んだ配列をディスクへ置き、読む。形の署名を持つ）・`detour_ratio_cache.py`（探索範囲ごとに学習した迂回率）・`container_memory.py`（このプロセスのコンテナのメモリ上限。読み込む量の上限を導く）・`heap_release.py`（解放した割り当ての領域を OS へ返す。生成のジョブの終わりに呼ぶ） |
+| infrastructure | `road_graph_repository.py`（道路網・材料の読み出し専用）・`material_joins.py`（材料の式が読む別名`material_joins.py: em`・`material_joins.py: wm`を与える表の結び方）・`road_tile_sql.py`（道路網の配列から選んだフィーチャーを路面タイルに焼くSQLと、道の名前を読むSQLと、地図の参考の層が描く警察の台帳の規制の当たりを読むSQL）・`road_network_assembly.py`（道路網全体の配列をDBの事実から組む）・`road_network_columns.py`（組む途中の列を、書きかけの置き場の列ごとのファイルへ束ごとに書き、書いた分のページキャッシュを手放す）・`road_network_store.py`（組んだ配列をディスクへ置き、読む。形の署名を持つ）・`container_memory.py`（このプロセスのコンテナのメモリ上限。読み込む量の上限を導く）・`heap_release.py`（解放した割り当ての領域を OS へ返す。生成のジョブの終わりに呼ぶ） |
 
 ## GraphService（`services/graph_service.py`）
 
@@ -27,9 +27,7 @@
 1. **切り出し**: 円があれば円に、無ければbboxに、区間の形の外接矩形が掛かる区間を取り出す
    （`domain/road_network.py: rows_in_disc`・`domain/road_network.py: rows_in_bounds`で行を選び、`domain/road_network.py: slice_rows`が
    取り出す。範囲の外へはみ出す区間も端点ごと含む）。道路網は
-   `road_network_store.current()`が返すプロセス内で1つの配列で、生成のたびに増えない。あわせて
-   bboxを覆うz12タイルの集合を返し、学習した迂回率の鍵にする（近い範囲の生成が同じ鍵を共有する。
-   切り出しの範囲そのものはタイルに揃えない）。道路網は取込範囲の中にしか無いので、取込範囲の外は区間が0本の切り出しになり、
+   `road_network_store.current()`が返すプロセス内で1つの配列で、生成のたびに増えない。道路網は取込範囲の中にしか無いので、取込範囲の外は区間が0本の切り出しになり、
    エンジンは土台を作らない（戦略層が「道路データが未整備」の理由付きの候補0件にする）。
 2. **読み込む量の上限**: 探索用グラフ・コスト配列・ターン構造・候補の評価は区間の数に比例してメモリを使い、
    backendのコンテナの上限を超えるとプロセスごと落ちて全員の生成と地図が止まるため、生成が組む量をここで抑える。
@@ -52,7 +50,7 @@
    戦略層（`RouteGenerator._prepare`）は、範囲が大きすぎる例外を「探索範囲の道路が多すぎる」理由付きの候補0件に、
    混んでいる例外を同時の件数の枠で断るときと同じ文（`domain/errors.py: GENERATION_BUSY_MESSAGE`）の理由付きの候補0件にする。
 
-戻り値は`(RoadSlice, タイル集合)`。材料を読むだけで、観測を引くこともスコアを組むこともしない
+戻り値は`RoadSlice`。材料を読むだけで、観測を引くこともスコアを組むこともしない
 （[ルート生成エンジン](routing-engine.md)の「`prepare(origin, points, radius_km)`」）。
 
 ## infrastructure層
@@ -157,7 +155,6 @@ backendは置き場を読むだけで、読むのは`current()`の1か所であ�
 | 層 | 対象 | 実装 |
 |---|---|---|
 | プロセス内（1つだけ、全リクエストが共有） | 道路網全体の配列（メモリマップ） | `road_network_store.py: current` |
-| プロセス内（件数上限LRU） | 探索範囲ごとに学習した迂回率 | `detour_ratio_cache.py` |
 | ディスク | 道路網全体の配列（プロセス再起動をまたぐ。世代ごとの置き場） | `road_network_store.py` |
 
 探索用グラフ・CSR・索引・ターン構造・探索の材料の表はキャッシュせず、生成のたびに切り出しから組む。
