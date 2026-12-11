@@ -113,6 +113,8 @@ export function useRouteResults() {
   return {
     /** 生成した候補と編集で作ったルートの全部（どちらも選べ、乗り換えの相手にもなる）。 */
     routes,
+    /** 候補が1本でもあるか。 */
+    hasRoutes: routes.length > 0,
     generated,
     edits,
     /** 一覧の並び・群・名前（`routeListEntries`）。 */

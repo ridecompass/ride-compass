@@ -37,6 +37,7 @@ export function resultsOf(
   const entries = routeListEntries(generated, edits);
   return {
     routes,
+    hasRoutes: routes.length > 0,
     generated,
     edits,
     entries,

@@ -18,7 +18,7 @@ const MAP_UI_LOCALE: Record<string, string> = {
   "Popup.Close": translate("common.close"),
 };
 
-/** 基礎地図のスタイルで地図を作る。載せるもの（ソース・レイヤー）は呼ぶ側が場面（`scene/applyToMap.ts: applyScene`）で当てる。
+/** 基礎地図のスタイルで地図を作る。載せるもの（ソース・レイヤー）は呼ぶ側が当てる。
  * `inset`は本体の地図に添える小さな地図で、操作を受けず、出典は本体の地図が出すので出さない。 */
 export function createBaseMap({
   container,
