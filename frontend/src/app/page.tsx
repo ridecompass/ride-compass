@@ -11,7 +11,7 @@ import type { ComparedField } from "@/features/route/generationRequest";
 import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
-import type { Coordinates, PinRole, PlaceCandidate, PointTarget } from "@/types/route";
+import type { PinRole, PlaceCandidate, PointTarget } from "@/types/route";
 import { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
@@ -23,6 +23,7 @@ import { rideClock } from "@/features/ride/rideRemaining";
 import { useRideKeep } from "@/features/ride/useRideKeep";
 import { useRideMode } from "@/features/ride/useRideMode";
 import { useRideWayConditions } from "@/features/ride/useRideWayConditions";
+import type { PointFocus } from "@/features/map/MapView/mapCamera";
 import { useMapView } from "@/features/map/view/useMapView";
 import { useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import HomeHeader from "./HomeHeader";
@@ -62,7 +63,7 @@ function HomeMap({ open }: { open: boolean }) {
   const originFound = originManual ? conditions.foundAt(location) : null;
   // 地図を寄せる地点（住所の検索で置いた地点・取り直した現在地）。住所の検索で置くたびにそこへ寄せる（ピンを直すのは
   // 地図の上なので）。
-  const [focusPoint, setFocusPoint] = useState<Coordinates | null>(null);
+  const [focusPoint, setFocusPoint] = useState<PointFocus | null>(null);
   const ride = useRideConditions();
   const ridingWayConditions = useRideWayConditions(riding.map, ride.speedKmh);
   // 保存した地点（地点の検索の小窓で保存し、その小窓に出す）。
@@ -111,7 +112,7 @@ function HomeMap({ open }: { open: boolean }) {
   function placeFound(role: PinRole, candidate: PlaceCandidate, waypointIndex: number | null) {
     conditions.placeFound(role, candidate, waypointIndex);
     if (role !== "waypoint") conditions.selectPoint({ role });
-    setFocusPoint({ latitude: candidate.latitude, longitude: candidate.longitude });
+    setFocusPoint({ point: { latitude: candidate.latitude, longitude: candidate.longitude }, evenIfVisible: false });
     showConditions();
   }
   function placeAt(target: PointTarget, candidate: PlaceCandidate) {

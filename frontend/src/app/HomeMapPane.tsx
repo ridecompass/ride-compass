@@ -11,6 +11,7 @@ import MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayCont
 import MapOverview from "@/features/map/MapOverview/MapOverview";
 import { anyWeatherShown, overviewShown } from "@/features/map/MapOverview/overview";
 import MapView from "@/features/map/MapView/MapView";
+import type { PointFocus } from "@/features/map/MapView/mapCamera";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { initialAim, type PlacedAim } from "@/features/map/StreetViewAim/streetViewAim";
 import { StreetViewAimBar, StreetViewAimButton } from "@/features/map/StreetViewAim/StreetViewAimControls";
@@ -35,7 +36,6 @@ import type { useLocation } from "@/hooks/useLocation";
 import { FIT_NATURAL_ATTRIBUTE, useCramped } from "@/hooks/useCramped";
 import { cn } from "@/lib/cn";
 import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
-import type { Coordinates } from "@/types/route";
 import type { useRideGuidance } from "./useRideGuidance";
 
 interface HomeMapPaneProps {
@@ -51,9 +51,9 @@ interface HomeMapPaneProps {
   tapMode: MapTapMode;
   /** 地図に出した一時の選択（選んだ区間・小窓）の持ち主のパネル。 */
   selectionOwner: string | null;
-  /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。見えている所の外なら地図をそこへ動かす。 */
-  focusPoint: Coordinates | null;
-  onFocusPoint: (point: Coordinates) => void;
+  /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。 */
+  focusPoint: PointFocus | null;
+  onFocusPoint: (focus: PointFocus) => void;
   isMobile: boolean;
   /** スマホで地図の下の板を中の段へ広げているか。 */
   sheetExpanded: boolean;
@@ -243,7 +243,7 @@ export default function HomeMapPane({
             <LocateButton
               locating={place.locating}
               error={place.locateError}
-              onLocate={() => place.locateMe(onFocusPoint)}
+              onLocate={() => place.locateMe((point) => onFocusPoint({ point, evenIfVisible: true }))}
             />
             <StreetViewAimButton
               aiming={streetViewAim !== null}

@@ -262,18 +262,18 @@ describe("ルートを収める", () => {
 });
 
 describe("地点を見せる", () => {
-  it("「現在地に移動」は、現在地が見えている所の外なら倍率を変えずにそこへ動かし、中なら動かさない", async () => {
+  it("「現在地に移動」は、現在地が見えている所の中にあっても倍率を変えずに真ん中へ動かし、地図で置いた地点は見えていれば動かさない", async () => {
     installGeolocation(HERE);
     const { user } = renderHome();
-    const locate = () => user.click(screen.getByRole("button", { name: translate("map.locate.label") }));
 
-    act(() => mapOnScreen().moveTo(FAR_VIEW, 12));
-    await locate();
+    act(() => mapOnScreen().moveTo({ west: 139.69, south: 35.64, east: 139.73, north: 35.71 }, 12));
+    await user.click(screen.getByRole("button", { name: translate("map.locate.label") }));
     expect(mapOnScreen().eases()).toEqual([{ center: [HERE.longitude, HERE.latitude] }]);
     expect(mapOnScreen().zoom()).toBe(12);
 
-    act(() => mapOnScreen().moveTo({ west: 139.69, south: 35.69, east: 139.71, north: 35.71 }, 12));
-    await locate();
+    await user.click(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, translate("common.here")) }));
+    clickMap(ELSEWHERE);
+    expect(marksAt(ELSEWHERE)).toHaveLength(1);
     expect(mapOnScreen().eases()).toHaveLength(1);
   });
 });

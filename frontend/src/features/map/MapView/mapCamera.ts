@@ -58,13 +58,16 @@ export function pathInView(map: MapLibreMap, path: readonly Position[]): boolean
   return path.some((point) => onScreen(map, point, visible));
 }
 
+/** 地図に見せる地点。`evenIfVisible`なら、見えている所の中にあっても真ん中へ寄せる。 */
+export type PointFocus = { point: Coordinates; evenIfVisible: boolean };
+
 /**
- * 地点が見えている所の外にあれば、倍率を変えずに見えている所の中ほどへ動かす。中にあれば動かさない。`easeTo`の`padding`は
- * 動かしたあとも地図に残るので、残らない`offset`でずらす。
+ * 地点を倍率を変えずに見えている所の真ん中へ動かす。`evenIfVisible`でなければ、見えている所の中にあるときは動かさない。
+ * `easeTo`の`padding`は動かしたあとも地図に残るので、残らない`offset`でずらす。
  */
-export function revealPoint(map: MapLibreMap, point: Coordinates) {
+export function revealPoint(map: MapLibreMap, point: Coordinates, evenIfVisible = false) {
   runWhenStyleReady(map, () => {
-    if (pathInView(map, [[point.longitude, point.latitude]])) return;
+    if (!evenIfVisible && pathInView(map, [[point.longitude, point.latitude]])) return;
     map.easeTo({ center: [point.longitude, point.latitude], offset: visibleCenterOffset(map.getCanvas()) });
   });
 }
