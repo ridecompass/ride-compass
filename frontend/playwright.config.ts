@@ -8,7 +8,7 @@ import { builtApi } from "./scripts/capture/buildMarker.mjs";
 const E2E_PORT = 3100;
 const E2E_ORIGIN = `http://localhost:${E2E_PORT}`;
 
-// 起こす .next が撮影のビルド（本物の backend の宛先を焼き込みうる）なら、焼き込まれた宛先へモックを当てる（e2e/fixtures.ts: API_BASE）。
+// 起こす .next が撮影のビルド（本物の backend の宛先を焼き込みうる）なら、焼き込まれた宛先へモックを当てる（e2e/apiMocks.ts: API_BASE）。
 // 当てないと、モックが外れて要求が通信エラーになる。
 const capturedApi = process.env.E2E_APP_DIR ? null : builtApi(__dirname);
 if (capturedApi && !process.env.E2E_API_BASE) process.env.E2E_API_BASE = capturedApi;

@@ -9,6 +9,9 @@ import {
   openMobileSheet,
   routeGenerateResponseFixture,
   setDistance,
+  answerPlaceSearch,
+  choosePlace,
+  OJI_CANDIDATE,
 } from "./fixtures";
 
 // モバイル（390px）で、要素が幅に収まり押せること（パターン4 観点1）。要素は画面外へ
@@ -92,21 +95,13 @@ test("モバイル: 候補0件の理由の窓が、開いている「ルート�
 // 距離が3桁になっても、箱から横にはみ出さない。全状態の走査は経由地を置かないので、ここで置いて測る。
 test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じた段の旅程の帯が箱に収まる", async ({ page }) => {
   await page.setViewportSize({ ...MOBILE_VIEWPORT, width: 320 });
-  const candidate = {
-    kind: "address",
-    level: "aza",
-    name: "東京都北区王子一丁目",
-    area: null,
-    latitude: 35.7536,
-    longitude: 139.7378,
-  };
   await openMapApp(page, {
     storedState: {
       "ridecompass:distance-km": "100",
       "ridecompass:distance-targeted": "true",
       "ridecompass:loop": "true",
     },
-    routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates: [candidate] } })),
+    routes: answerPlaceSearch([OJI_CANDIDATE]),
   });
   const sheet = await openMobileSheet(page, "settings");
   await expandMobileSheet(sheet);
@@ -118,9 +113,7 @@ test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じ�
     })
     .click();
   const searchBox = page.getByRole("searchbox", { name: translate("route.search.input", { title: newWaypoint }) });
-  await searchBox.fill("王子");
-  await searchBox.press("Enter");
-  await page.getByRole("button", { name: new RegExp(`^${candidate.name}`) }).click();
+  await choosePlace(searchBox, "王子", OJI_CANDIDATE.name);
 
   // つまみを下へ引くと1段ずつ下がる（中 → 小 → 閉じた段）。
   const count = sheet.getByRole("button", { name: translate("route.pointList.waypointCount", { count: "1" }) });
