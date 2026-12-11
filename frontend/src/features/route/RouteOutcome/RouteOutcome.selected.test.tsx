@@ -9,7 +9,7 @@
  * （地図の区間の小窓）→ `app/page.segmentPopup.test.tsx`、区間の値の計算 → `features/route/RouteProfile/profileLayers.test.ts`。子の部品（道のりのグラフ・
  * 内訳・元との違い・編集面）は本物を描き、ここでは受け渡し（親の値が子のどこに出るか・子の操作で親の
  * 何が変わるか）だけを見る。子が値をどう描くか（書式・並び・空のときの案内）は各部品のテストが見る。道のりのグラフの塗り
- * （積む軸の並び・色）は読み上げに出ないので見ない。
+ * （負荷の帯の色）は読み上げに出ないので見ない。
  *
  * 差し替えたもの: 画面の設定と費用の軸の一覧の応答（網の層）。結果の状態は値で組む（`testing/routeOutcome.tsx`）。
  */
@@ -76,7 +76,7 @@ describe("選んだ候補の中身", () => {
         selectedRouteSegment: { segment: second, latitude: 35, longitude: 139 },
       }),
     });
-    const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.difficulty.chart")}`) });
+    const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) });
     expect(graph).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "1.0" }));
     // 横軸の右端（カードの距離とは別に、グラフの目盛りに出す）。
     const axisEnd = screen.getAllByText("20.0km").filter((element) => !element.closest("ul"));

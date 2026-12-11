@@ -145,8 +145,6 @@ Edgeコストは「探索の材料の表（[費用・材料](evaluation-scoring.
 そのレグのビンの時刻で合成し直した値を読む（探索と表示の一致、[設計原則](../../architecture/design-principles.md)10）。
 区間の代償の内訳（軸ごと・好む道で下げた秒・避ける道で上乗せした秒）は、経路上の行だけをそのビンの時刻で解き直して求め
 （`LegCostComposer.values_at_rows`。`road_graph_candidates.py: _build_segment_details`が経路上の行でまとめて読む）。
-候補の事実は、その区間の内訳と、時刻に依らない列から求める（`LegCostComposer.axis_facts`。作り方は道の窓と
-同じ`domain/leg_costs.py: axis_facts`）。
 逆回り候補はレグ割当ても反転する（先に走る側が往路配列、`reverse_leg_assignment`）。レグ番号は走行順に振られるため、Edge列の反転と同時に番号自体も`max_leg - leg`へ振り直す。探索範囲を覆う格子点ごとの時別の風と気温の予報
 （`WeatherService.get_weather_forecast_lattice`。格子点はMSMの格子点そのもの（`domain/msm.py: MsmBlock`）で、
 探索範囲に依らない。各Edgeは中点に最も近い格子点の値を変えずに引く——ルートを出す前の地図も同じ点を引く。
@@ -754,8 +752,8 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
 ### `domain/route.py`
 
 - `Coordinates`・`RouteSegmentDetail`（`road_classes`は道の区分のレイヤごとに、区間の中で値が同じまま続く部分を並べる。`avoidance_stretches`は避け方の倍率を決めた行ごとに、
-  区間の中の長さと足し引きした秒を、区間で最初に通る順に並べる）・`EvaluatedRoute`（エンジンが評価した経路。費用・代償の内訳・事実の量を持つ）・`RouteCandidate`（`EvaluatedRoute`に
-  応答のid・種類・最速の印を足したもの）・`PenaltyBreakdown`（代償の秒の内訳とその和。地図のレンズと同じ1kmあたりの量は区間と候補が内訳と距離から導く。区間とビンと候補が同じ形で持つ）・`RouteFacts`（軸ごとの事実。`domain/leg_costs.py: axis_facts`が作る）。
+  区間の中の長さと足し引きした秒を、区間で最初に通る順に並べる）・`EvaluatedRoute`（エンジンが評価した経路。費用・代償の内訳を持つ）・`RouteCandidate`（`EvaluatedRoute`に
+  応答のid・種類・最速の印を足したもの）・`PenaltyBreakdown`（代償の秒の内訳とその和。地図のレンズと同じ1kmあたりの量は区間と候補が内訳と距離から導く。区間とビンと候補が同じ形で持つ）。
 - `aggregate_segments_into_bins`（Edge単位の区間`EdgeSegment`を500mのビンの`RouteSegmentDetail`へ畳む）・`_merge_segment_bin`・`merge_penalty_breakdowns`（代償の秒は足す）。
   **`RouteSegmentDetail`のフィールドは、ビンへの畳み方（`BIN_FIELD_MERGERS`）を必ず宣言する**。`_merge_segment_bin`は
   この表だけからビンを組み立てる。候補の代償の内訳は、丸める前のEdge単位の区間から足す（丸めたビンを足すと、丸めの分が積もる）。

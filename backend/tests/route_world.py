@@ -23,7 +23,7 @@ from app.domain.model_settings import current_model_settings
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.road_network import RoadNetwork
 from app.domain.wind import ForecastTimes
-from app.domain.route import Coordinates, EvaluatedRoute, PenaltyBreakdown, RouteFacts
+from app.domain.route import Coordinates, EvaluatedRoute, PenaltyBreakdown
 from app.domain.route_request import FixedPoints, RequestedConditions
 from app.domain.time_zone import JST
 from app.domain.wind import WeatherForecastSeries
@@ -286,7 +286,7 @@ def evaluated_route(*, distance_km: float, estimated_duration_seconds: float | N
         "direction_label": "", "geometry": {"type": "LineString", "coordinates": []}, "point_distances_m": [],
         "elevation_gain_m": None, "segments": [], "wind_previous_run_from": None,
         "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0, turn_penalty_seconds=0.0),
-        "facts": RouteFacts(axes={}), "missing_travel_data_share": None, "edge_ids": [], "edge_point_offsets": [],
+        "missing_travel_data_share": None, "edge_ids": [], "edge_point_offsets": [],
         "node_ids": [], "turns": [], "waypoint_distances_km": [],
         "distance_km": distance_km, "estimated_duration_seconds": estimated_duration_seconds, "cost_seconds": cost_seconds,
         **fields,
