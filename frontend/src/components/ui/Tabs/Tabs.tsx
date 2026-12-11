@@ -25,6 +25,8 @@ const listVariants = cva("flex", {
       segmented: "min-w-0 gap-0.5 overflow-x-auto rounded-md bg-surface-hover p-0.5 [scrollbar-width:none]",
       /** 図の上の角に重ねる小さな切り替え（道のりのグラフ）。下の図が透けすぎないよう、地を少しだけ透かす。 */
       overlay: "overflow-hidden rounded-full border border-border bg-background/85",
+      /** 1つずつ浮いたボタンの切り替え（結果の道のりのグラフの下の段）。 */
+      float: "items-center gap-1",
     },
   },
   defaultVariants: { variant: "underline" },
@@ -45,6 +47,9 @@ const triggerVariants = cva(
         // 1つを選ぶ切り替え（`ToggleGroup`の`segmented`）と同じく、選んだ方を地の色で示す。
         overlay:
           "min-h-7 flex-none px-2 font-semibold text-foreground data-[state=active]:bg-accent-bg data-[state=active]:text-accent-text",
+        // 押すと一覧を開くボタン（`PopoverTrigger`）を兼ねると`data-state`は一覧の開閉になるので、選んだ方は`aria-selected`で示す。
+        float:
+          "relative min-h-8 flex-none rounded-sm border border-muted bg-surface font-semibold text-foreground shadow-float [&_svg]:size-3.5 aria-selected:border-accent aria-selected:bg-accent-bg aria-selected:text-accent-text",
       },
     },
     defaultVariants: { variant: "underline" },

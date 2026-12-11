@@ -34,7 +34,7 @@ const LENS_CHART = translate("route.difficulty.chart");
 
 describe("RouteProfile", () => {
   it.each([{ riding: false }, { riding: true }])(
-    "結果も走行中（$riding）も、はじめは「負荷の色分け」で、負荷の大きい2つを積む。右上の「グラフに表示する負荷」の一覧は軸ごとに事実と負荷の分を並べ、チェックで積む軸を足し・外して端末に覚え、避ける道で上乗せした分は行に出さない",
+    "結果も走行中（$riding）も、はじめは「負荷の色分け」で、負荷の大きい2つを積む。「グラフに表示する負荷」の一覧は軸ごとに負荷の分と事実を並べ、チェックで積む軸を足し・外して端末に覚え、避ける道で上乗せした分は行に出さない",
     async ({ riding }) => {
       window.localStorage.clear();
       const catalog = {
@@ -74,8 +74,13 @@ describe("RouteProfile", () => {
         "aria-selected",
         "true",
       );
+      // 結果の図は選んでいる「負荷で色分け」のタブをもう一度押して、走行中の図は右上のボタンで一覧を開く。
       const openList = () =>
-        userEvent.click(screen.getByRole("button", { name: translate("route.profile.lensPicker") }));
+        userEvent.click(
+          riding
+            ? screen.getByRole("button", { name: translate("route.profile.lensPicker") })
+            : screen.getByRole("tab", { name: translate("common.burdenPaint") }),
+        );
       const rows = () =>
         within(within(screen.getByRole("dialog")).getByRole("list", { name: translate("route.profile.lensPicker") }))
           .getAllByRole("listitem")
@@ -87,8 +92,8 @@ describe("RouteProfile", () => {
 
       await openList();
       expect(rows()).toEqual([
-        ["登坂登り 240m+5分", "true"],
-        ["振動砂利+1分", "false"],
+        ["登坂+5分登り 240m", "true"],
+        ["振動+1分砂利", "false"],
         ["停止+2分", "true"],
       ]);
       expect(fills()).toEqual([catalog.axisColors.ascent, catalog.axisColors.stopping]);

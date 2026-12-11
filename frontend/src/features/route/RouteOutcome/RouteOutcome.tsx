@@ -245,7 +245,7 @@ export function RouteOutcomeDetail({ results, profileLayers }: Pick<RouteOutcome
     <div
       // 候補を選び直したら、中身を新しく組む（前の候補のグラフの状態を持ち越さない）。
       key={selectedRoute.id}
-      // 結果の中の道のりのグラフ（図の名前の帯の下に描く高さ）は、板を低く保つため走行中の地図の下の図より低くする。
+      // 結果の中の道のりのグラフ（下の名前の段を除く高さ）は、板を低く保つため走行中の地図の下の図より低くする。
       className="flex flex-col gap-2"
       style={{ "--profile-chart-height": "6rem" } as CSSProperties}
     >

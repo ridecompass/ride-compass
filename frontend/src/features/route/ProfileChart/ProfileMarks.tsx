@@ -185,8 +185,14 @@ export default function ProfileMarks({
           {tick.label}
         </span>
       ))}
-      {/* 距離の目盛りも、縦の目盛りと同じ札にし、グラフの色の上で読めるようにする。 */}
-      <div ref={axisRef} className="pointer-events-none absolute inset-x-1 bottom-0 flex justify-between">
+      {/* 距離の目盛りも、縦の目盛りと同じ札にし、グラフの色の上で読めるようにする。結果の図では図のすぐ下の段（1rem）に置き、棒に重ねない。 */}
+      <div
+        ref={axisRef}
+        className={cn(
+          "pointer-events-none absolute inset-x-1 flex justify-between",
+          riding ? "bottom-0" : "top-full h-4 items-center",
+        )}
+      >
         <span data-profile-text className={cn(LABEL_CLASS, profileTextClass(riding))}>
           0
         </span>

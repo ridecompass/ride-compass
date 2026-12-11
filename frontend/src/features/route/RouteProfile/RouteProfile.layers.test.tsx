@@ -43,7 +43,7 @@ describe("RouteProfile の「重ねる情報」の図", () => {
       screen.getByText(translate("route.profile.range", { layer: ELEVATION, max: "32", min: "12", unit: "m" })),
     ).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: LAYER_PICKER }));
+    await userEvent.click(screen.getByRole("tab", { name: LAYER_PICKER }));
     const elevation = within(screen.getByRole("dialog")).getByRole("checkbox", { name: ELEVATION });
     expect(elevation).toBeChecked();
     await userEvent.click(elevation);
@@ -84,7 +84,7 @@ describe("RouteProfile の「重ねる情報」の図", () => {
     ]);
     expect(chart.querySelectorAll('[data-layer="tunnel"] rect')).toHaveLength(2);
 
-    await userEvent.click(screen.getByRole("button", { name: LAYER_PICKER }));
+    await userEvent.click(screen.getByRole("tab", { name: LAYER_PICKER }));
     expect(
       within(screen.getByRole("list", { name: translate("route.profile.legend", { layer: "路面の種類" }) }))
         .getAllByRole("listitem")

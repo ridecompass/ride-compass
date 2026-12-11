@@ -14,6 +14,9 @@ import ProfileMarks, { type ProfileWaypoint, type ValueTick } from "./ProfileMar
 import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, type ProfileScale } from "./profileScale";
 import { useProfileGesture } from "./useProfileGesture";
 
+/** 結果の図の下の段のうち、図の名前の行（距離の目盛りの1remの下の2rem）。置き場が名前の右に重ねる部品は、この位置と高さに置く。 */
+export const PROFILE_FOOT_CONTROLS_CLASS = "top-[calc(var(--profile-chart-height,7rem)+1rem)] h-8";
+
 /** 矢印キー1回で動く距離（全長に対する割合）。 */
 const KEY_STEP_RATIO = 0.01;
 
@@ -102,15 +105,10 @@ export default function ProfileChart({
 
   return (
     <div className="flex flex-col gap-0.5">
-      {/* 図の枠。結果の図は上の端に図の名前の帯を持ち（読み上げは図の名前が持つ）、帯の右は置き場が重ねる
-          部品に空けておく（帯の高さは、重ねる部品の押せる所の44pxが収まる高さ）。中身は帯の下から描き、帯に重ねた物に隠さない。走行中の図は低い高さで図を大きく見せるので帯を持たない。
-          距離の目盛りは図の中の下の角に重ね、図の下に段を取らない（スマホの地図の下の板の低い高さで図を大きく見せる）。 */}
+      {/* 図の枠。結果の図は図の下に段を持ち、上の1remに距離の目盛り、下の2remに図の名前（読み上げは図の名前が持つ）を置き、名前の右は置き場が
+          重ねる部品に空けておく（`PROFILE_FOOT_CONTROLS_CLASS`）。目盛りと名前を棒に重ねない。走行中の図は低い高さで図を大きく見せるので段を持たず、
+          距離の目盛りを図の中の下の角に重ねる（スマホの地図の下の板の低い高さ）。 */}
       <div className="rounded-sm bg-surface-2">
-        {!riding && (
-          <p aria-hidden="true" className="text-caption m-0 flex h-12 items-center px-1.5 text-muted-strong">
-            {label}
-          </p>
-        )}
         <div className="relative">
           <svg
             viewBox={`0 0 ${PROFILE_VIEW_WIDTH} ${PROFILE_VIEW_HEIGHT}`}
@@ -223,6 +221,11 @@ export default function ProfileChart({
             riding={riding}
           />
         </div>
+        {!riding && (
+          <p aria-hidden="true" className="text-caption m-0 mt-4 flex h-8 items-center px-1.5 text-muted-strong">
+            {label}
+          </p>
+        )}
       </div>
       {caption}
     </div>
