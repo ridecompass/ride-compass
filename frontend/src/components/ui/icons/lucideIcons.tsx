@@ -41,6 +41,7 @@ import {
   Save,
   Search,
   Shield,
+  SlidersHorizontal,
   ShieldCheck,
   Snowflake,
   Star,
@@ -87,8 +88,10 @@ export const SunIcon = fromLucide(Sun);
 export const MoonIcon = fromLucide(Moon);
 export const CloudIcon = fromLucide(Cloud);
 export const SnowflakeIcon = fromLucide(Snowflake);
-/** 生成した候補を捨てる。バツ印にしない——パネルを閉じる✕の隣に並び、同じ形だと見分けられない。 */
+/** 作った候補と置いた地点を消して最初からやり直す。バツ印にしない——パネルを閉じる✕の隣に並び、同じ形だと見分けられない。 */
 export const ClearRoutesIcon = fromLucide(Trash);
+/** ルートを作る条件へ移る。 */
+export const ChangeConditionsIcon = fromLucide(SlidersHorizontal);
 /** 保存した設定を消す。 */
 export const DeleteSavedIcon = fromLucide(Trash);
 /** いまの設定を名前を付けて保存する。 */

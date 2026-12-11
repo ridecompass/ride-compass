@@ -19,7 +19,6 @@ from app.domain.geo import (
     km_per_degree_longitude,
 )
 from app.domain.leg_costs import LegCostArrays, LegCostComposer
-from app.domain.ledger_costs import COST_WORDING
 from app.domain.route import COST_SECONDS_DECIMALS, EvaluatedRoute, seconds_per_km
 from app.domain.route_diversity import pareto_layer_index
 from app.domain.routing import TurnExpandedTree, time_bin_of
@@ -536,10 +535,6 @@ def prefers_reverse(forward_cost: float, reverse_cost: float) -> bool:
     """周回を逆回りで返すか。それぞれの向きの費用（`route_cost`。同じ道のりなので1kmあたりの費用で比べるのと同じ）が
     小さい向きを採る。同じなら順回り。"""
     return reverse_cost < forward_cost
-
-
-#: `candidate_order`の並べ方を、利用者に言う文（代償を利用者には負荷と呼ぶ）。並べ方を変えたら、ここも変える。
-CANDIDATE_ORDER_WORDING = f"{COST_WORDING}が小さい順[周回は1kmあたりの和が小さい順]"
 
 
 def candidate_order(candidate: EvaluatedRoute, *, loop: bool) -> float:

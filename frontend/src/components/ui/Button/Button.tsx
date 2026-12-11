@@ -32,7 +32,7 @@ export const buttonVariants = cva(
         /** 枠の無い控えめな操作（閉じる・消す・戻る）。 */
         ghost:
           "border-transparent bg-transparent text-muted hover:enabled:text-foreground hover:enabled:bg-surface-hover",
-        /** 枠の無い移る口（条件を変える・＋経由地）。アクセントの文字だけで押せると分かるようにする。 */
+        /** 枠の無い移る口（条件変更・＋経由地）。アクセントの文字だけで押せると分かるようにする。 */
         text: "border-transparent bg-transparent font-semibold text-accent-text hover:enabled:bg-surface-hover",
         danger: "border-danger bg-surface text-danger-text hover:enabled:bg-danger-muted",
         warning: "border-warning-strong bg-transparent text-warning-strong hover:enabled:bg-warning-soft",
@@ -57,7 +57,7 @@ export const buttonVariants = cva(
         lg: "text-heading relative min-h-10 rounded-sm px-4 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
         /** 文字のボタン（文字の左にアイコンを添えてよい）。 */
         md: "text-body min-h-9 rounded-sm px-3",
-        /** 脇の操作と移る口（条件を変える・標準に戻す・＋経由地）。枠を持たない`ghost`・`text`と組む。 */
+        /** 脇の操作と移る口（条件変更・標準に戻す・＋経由地）。枠を持たない`ghost`・`text`と組む。 */
         sm: "text-hint min-h-7 rounded-sm px-1.5",
         /** まとまりの行に添える操作（項目を選ぶ）。まとまりの名前より小さくする。 */
         xs: "text-caption min-h-7 rounded-sm px-1.5",

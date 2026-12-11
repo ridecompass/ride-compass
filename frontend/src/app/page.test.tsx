@@ -28,6 +28,7 @@ import { DISABLED_LABEL } from "@/lib/costPreference";
 import { COST_STRENGTH_LEVELS } from "@/features/route/costPreference";
 import { costLevelLabel } from "@/testing/costAxes";
 import {
+  ELSEWHERE,
   FIRST,
   HERE,
   LOOP_CONDITIONS,
@@ -36,6 +37,7 @@ import {
   backToConditions,
   clearAll,
   generate,
+  marksAt,
   openDetails,
   renderHome,
   serveHome,
@@ -65,7 +67,7 @@ beforeEach(() => {
 });
 
 describe("ルートを作る", () => {
-  it("条件を変えたことは、候補がある間だけ「ルート生成」の名前に足され、全消去で消える", async () => {
+  it("「クリア」は候補と置いた経由地を消し、出発地と変えた条件は残す。条件を変えたことは、候補がある間だけ「ルート生成」の名前に足され、クリアで消える", async () => {
     const { user } = renderHome();
     const dirtyGenerate = () =>
       screen.queryByRole("button", {
@@ -73,22 +75,30 @@ describe("ルートを作る", () => {
           dirty: translate("route.generation.conditionsDirty"),
         }),
       });
+    const distanceChip = () =>
+      screen.getByRole("button", {
+        name: new RegExp(`^${translate("route.routeForm.distanceChip", { loop: "true", value: "" })}`),
+      });
+    await user.click(screen.getByRole("button", { name: translate("route.pointList.addWaypoint") }));
+    clickMap(ELSEWHERE);
+    expect(marksAt(ELSEWHERE)).toHaveLength(1);
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     expect(dirtyGenerate()).toBeNull();
 
-    await user.click(
-      screen.getByRole("button", {
-        name: new RegExp(`^${translate("route.routeForm.distanceChip", { loop: "true", value: "" })}`),
-      }),
-    );
+    await user.click(distanceChip());
     act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());
     await user.keyboard("{ArrowRight}");
     expect(dirtyGenerate()).toBeInTheDocument();
+    const changedDistance = distanceChip().textContent;
     await clearAll(user);
     expect(dirtyGenerate()).toBeNull();
     expect(screen.getByRole("button", { name: translate("route.generate.name") })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: translate("route.outcome.list") })).toBeNull();
+    expect(marksAt(ELSEWHERE)).toEqual([]);
+    expect(marksAt(HERE)).not.toEqual([]);
+    expect(distanceChip()).toHaveTextContent(changedDistance ?? "");
   });
 
   it("走行条件の巡航速度と出発時刻を変えると、生成の要求と地図の道の詳細へ同じ値が渡る", async () => {

@@ -11,13 +11,15 @@ import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPi
 import { GenerateSplitButton, type SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
 import RouteOutcome, { RouteOutcomeDetail } from "@/features/route/RouteOutcome/RouteOutcome";
-import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
+import RouteOutcomeHeaderActions, { ClearRoutesButton } from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import { RideRouteButton } from "@/features/route/RouteCandidateActions/RouteCandidateActions";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
+import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { MobileSpliceSheet } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import { PANEL_NEUTRAL_ATTRIBUTE, type Panel, type usePagePanels } from "./usePagePanels";
 import { CloseMark, MenuMark } from "@/components/ui/icons/marks";
+import { ChangeConditionsIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
@@ -26,9 +28,10 @@ interface RoutePanelsProps {
   isMobile: boolean;
   navigating: boolean;
   route: ReturnType<typeof useRoutePlanner>;
-  /** 生成の条件（スマホの板の見出しの形の選び手と、詳しい条件の見出しの候補数）。 */
+  /** 生成の条件（スマホの板の見出しの形の選び手と、詳しい条件の見出しの候補数と、「クリア」で消す地点）。 */
   conditions: ComponentProps<typeof GenerateSplitButton>["conditions"] &
-    ComponentProps<typeof RouteCountPicker>["routeCount"];
+    ComponentProps<typeof RouteCountPicker>["routeCount"] &
+    Pick<GenerationConditionsState, "clearPoints">;
   profileLayers: ProfileLayerSelection;
   /** 地図の地の明るさ（候補のカードの帯の色の組）。 */
   mapTheme: MapTheme;
@@ -46,11 +49,13 @@ interface RoutePanelsProps {
 }
 
 /**
- * 「ルートの候補」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出し、「走行開始」を
- * その右に置く（生成の板・区間の入れ替えの板と同じく、決める操作を上に置く）。スマホは旅程の帯を中身に出す。
+ * 「ルートの候補」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出し、「走行開始」の
+ * 右の端に「その他」を置く（生成の板・区間の入れ替えの板と同じく、決める操作を上に置く）。スマホは旅程の帯を中身に出す。
+ * 「クリア」は作った候補と置いた経由地・目的地を消し、最初からやり直せるようにする（出発地と条件は残る）。置き場は呼ぶ側が決める。
  */
 function outcomeParts({
   route,
+  conditions,
   profileLayers,
   mapTheme,
   onRide,
@@ -61,7 +66,16 @@ function outcomeParts({
   const { results, generation, splice } = route;
   const target = results.shownCandidate;
   const headerRide = target && onRide && !splice.panel && <RideRouteButton route={target} onRide={onRide} />;
+  const clear = (
+    <ClearRoutesButton
+      onClear={() => {
+        route.clear();
+        conditions.clearPoints();
+      }}
+    />
+  );
   return {
+    clear,
     body: (
       <RouteOutcome
         results={results}
@@ -84,8 +98,9 @@ function outcomeParts({
     ),
     actions: results.hasRoutes ? (
       <>
-        <RouteOutcomeHeaderActions planner={route} />
+        {!isMobile && clear}
         {headerRide}
+        <RouteOutcomeHeaderActions planner={route} />
       </>
     ) : null,
   };
@@ -227,7 +242,7 @@ function DesktopSection({
 
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルートの候補」の顔で出し、顔の間は見出しの行の
- * 「条件を変える」「候補へ戻る」で移る。
+ * 「条件変更」「候補へ戻る」で移る。候補の顔の見出しの左は「条件変更」と「クリア」で、どちらも流れを前へ戻る操作として並べる。
  * 走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
@@ -315,15 +330,19 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       header={
         <SplitRow
           start={
-            <Button
-              variant="text"
-              size="sm"
-              className={EDGE_START}
-              usage={t("route.panels.changeConditionsUsage")}
-              onClick={() => panels.setMobileFace("routeSettings")}
-            >
-              {t("route.panels.changeConditions")}
-            </Button>
+            <>
+              <Button
+                variant="text"
+                size="sm"
+                className={EDGE_START}
+                usage={t("route.panels.changeConditionsUsage")}
+                onClick={() => panels.setMobileFace("routeSettings")}
+              >
+                <ChangeConditionsIcon />
+                {t("route.panels.changeConditions")}
+              </Button>
+              {outcome.clear}
+            </>
           }
           end={outcome.actions}
         />

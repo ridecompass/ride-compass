@@ -1,7 +1,7 @@
 /**
  * `app/page.tsx`——トップページのスマホの地図の下の板。
  *
- * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件を変える」「候補へ戻る」で顔が移ること・
+ * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件変更」「候補へ戻る」で顔が移ること・
  * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補の板へ移り、作り直しをやめると条件の板に残ること・
  * 候補の板の上の行に「走行開始」を置き、その下の旅程の帯で条件を変えると、変えた札に印を付け、候補の板のまま作り直せること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
@@ -59,7 +59,7 @@ beforeEach(() => {
 
 const settingsBoard = () => screen.getByRole("region", { name: translate("route.settingsTabs.label") });
 const outcomeBoard = () => screen.getByRole("region", { name: translate("route.outcome.list") });
-const CHANGE_CONDITIONS = /^条件を変える/;
+const CHANGE_CONDITIONS = new RegExp(`^${translate("route.panels.changeConditions")}`);
 const BACK_TO_OUTCOME = /^候補へ戻る/;
 const grip = () => screen.getByRole("button", { name: translate("common.bottomSheet.handle") });
 const boardLevel = (board: HTMLElement) => board.getAttribute("data-level");
@@ -71,7 +71,7 @@ function pullGripDown() {
 }
 
 describe("スマホの板", () => {
-  it("スマホでは板1枚に、生成の前は条件、候補が出たら候補を出し、「条件を変える」「候補へ戻る」で移る。地図で地点を扱えるのは条件の顔で条件を出している間だけ。全消去で条件の顔へ戻り、候補を出せなかった理由は窓で出して条件の顔のまま。出発地が仮の地点のまま押すと、窓を出さずに出発地の行へ導く", async () => {
+  it("スマホでは板1枚に、生成の前は条件、候補が出たら候補を出し、「条件変更」「候補へ戻る」で移る。地図で地点を扱えるのは条件の顔で条件を出している間だけ。全消去で条件の顔へ戻り、候補を出せなかった理由は窓で出して条件の顔のまま。出発地が仮の地点のまま押すと、窓を出さずに出発地の行へ導く", async () => {
     installGeolocation(null);
     useMobileLayout();
     const { user } = renderHome();
@@ -243,7 +243,7 @@ describe("スマホの板", () => {
     expect(remake()).toBeEnabled();
   });
 
-  it("候補の板は、上の行に「条件を変える」と ⓘ・⋮・「走行開始」を置き、カードの下は「区間ごとの負荷 ›」だけにする。上の行の下に生成の板と同じ旅程の帯を出し、札で条件を変えるとその札に印を付け、帯の下に「ルート生成」を出し（変えたことは隣の文が言うので、名前には足さない）、押すと候補の板のまま作り直す", async () => {
+  it("候補の板は、上の行に「条件変更」「クリア」と「走行開始」・右端の ⋮ を置き、カードの下は「区間ごとの負荷 ›」だけにする。上の行の下に生成の板と同じ旅程の帯を出し、札で条件を変えるとその札に印を付け、帯の下に「ルート生成」を出し（変えたことは隣の文が言うので、名前には足さない）、押すと候補の板のまま作り直す", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -267,8 +267,9 @@ describe("スマホの板", () => {
 
     expectOrder(
       board.getByRole("button", { name: CHANGE_CONDITIONS }),
-      board.getByRole("button", { name: translate("common.moreMenu") }),
+      board.getByRole("button", { name: translate("route.outcome.clear") }),
       ride,
+      board.getByRole("button", { name: translate("common.moreMenu") }),
       chip(translate("conditions.departure.name")),
       speedChip(),
       list,
