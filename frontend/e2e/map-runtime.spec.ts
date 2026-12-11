@@ -135,13 +135,13 @@ test("宣言された地図レイヤーを全部ONにしても、スタイル検
   expect(styleErrors).toEqual([]);
 });
 
-// ルートを収める余白は、地図の上に重ねた部品が覆う幅を含む（含まないと、ルートの端が操作列の下に隠れる）。
+// ルートが見えているかを測り・収める余白は、地図の上に重ねた部品が覆う幅を含む（含まないと、ルートの端が操作列の下に隠れる）。
 // 余白はMapLibreへ渡した値をデバッグログで読み、覆う幅は部品を名前で探して実寸で測る——余白を決めた側の印とは
 // 別の入力で確かめる。
 test("ルートを収めるとき、地図の上の操作部品が覆う所へルートの端を置かない", async ({ page }) => {
   const fit: { padding?: Record<"top" | "bottom" | "left" | "right", number> } = {};
   page.on("console", async (message) => {
-    if (!message.text().includes("[map:viewport] ルートを収める")) return;
+    if (!message.text().includes("[map:viewport] 線を見せる余白")) return;
     Object.assign(fit, await message.args()[1]?.jsonValue());
   });
   await installApiMocks(page);

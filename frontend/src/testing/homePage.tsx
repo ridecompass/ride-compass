@@ -30,6 +30,8 @@ import type { AmedasObservation, GridPointToday } from "@/types/weather";
 export const HERE: Coordinates = { latitude: 35.7, longitude: 139.7 };
 export const DESTINATION: Coordinates = { latitude: 35.6, longitude: 139.73 };
 export const ELSEWHERE: Coordinates = { latitude: 35.65, longitude: 139.72 };
+/** 上の地点もテストのルートも入らない、地図の見えている範囲（`moveTo`で置く）。 */
+export const FAR_VIEW = { west: 140, south: 36, east: 140.1, north: 36.1 } as const;
 
 /** 路面の層の唯一の区分の、明るい地図と暗い地図の上の色。 */
 export const ROAD_CLASS_COLOR = { light: "#123456", dark: "#abcdef" } as const;

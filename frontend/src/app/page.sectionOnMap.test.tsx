@@ -15,6 +15,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  FAR_VIEW,
   HERE,
   LOOP_CONDITIONS,
   candidateCards,
@@ -50,6 +51,7 @@ describe("選んだ区間を地図に表示", () => {
     jobs.respond([EASTWARD], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    act(() => mapOnScreen().moveTo(FAR_VIEW, 14));
     const fitsBefore = mapOnScreen().fits().length;
 
     const [, second] = mapOnScreen().sourceFeatures("route-segments");
@@ -61,7 +63,7 @@ describe("選んだ区間を地図に表示", () => {
         [139.71, 35.7],
         [139.72, 35.7],
       ],
-      maxZoom: 16,
+      maxZoom: 14,
     });
 
     // 何も無い所を押して選びを外し、グラフで選び直す。グラフで選んでも地図は動かず、地図にその区間の小窓が出る。
@@ -77,7 +79,7 @@ describe("選んだ区間を地図に表示", () => {
         [139.7, 35.7],
         [139.71, 35.7],
       ],
-      maxZoom: 16,
+      maxZoom: 14,
     });
   });
 

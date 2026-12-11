@@ -21,10 +21,9 @@ import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { useJmaTileIndex } from "@/features/map/useJmaTileIndex";
 import MapNavigationControl from "@/features/map/MapNavigationControl/MapNavigationControl";
 import MapLoadStatus from "@/features/map/MapView/MapLoadStatus";
-import { fitBoundsToRoute, flyToVisible } from "@/features/map/MapView/mapCamera";
+import { revealPath, revealPoint } from "@/features/map/MapView/mapCamera";
 import { bindMapTaps } from "@/features/map/MapView/mapTaps";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
-import { rideZoomBase } from "@/features/map/MapView/rideZoom";
 import { useMapLifecycle } from "@/features/map/MapView/useMapLifecycle";
 import { useMapMarkers } from "@/features/map/MapView/useMapMarkers";
 import { useMapPopupMount } from "@/features/map/MapView/useMapPopupMount";
@@ -97,7 +96,7 @@ interface MapViewProps {
   onRouteSelect: (routeId: string) => void;
   /** 選んでいる区間の小窓の中身（ページが描く）。出さなければnull。地図で押しても、グラフで選んでも出す。 */
   segmentDetail: ReactNode | null;
-  /** 地図を寄せる地点（住所の検索で置いた地点・取り直した現在地）。新しい値を渡すたびに寄せる。 */
+  /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。新しい値を渡すたびに、見えている所の外ならそこへ動かす。 */
   focusPoint: Coordinates | null;
   /** 走っていない間に点を出す現在地。出さなければnull（出発地のピンが現在地にあるとき等）。 */
   here: Coordinates | null;
@@ -296,12 +295,11 @@ export default function MapView({
     onMakeRoom: focus,
   });
 
-  // 住所の検索で置いた地点・取り直した現在地へ寄せる。出発地を置いたときは印のフックの位置の更新も寄せるが、このeffectが
-  // 後に走るのでこちらが勝つ。
+  // 住所の検索で置いた地点・取り直した現在地が見えている所の外なら、そこへ動かす。
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !focusPoint) return;
-    flyToVisible(map, focusPoint);
+    revealPoint(map, focusPoint);
   }, [focusPoint]);
 
   // 基礎地図の見え方は、作るたびに新しくなる組でなく値で依存に入れる。
@@ -316,12 +314,12 @@ export default function MapView({
     recomputeLayerDataStatus();
   }, [scene, basemapTheme, basemapMuted, recomputeLayerDataStatus]);
 
-  // 選んでいるルートの全体へ収める（生成した・カードを押した・乗り換えで作ったとき）。追っている間（追う側が地図を動かす）は収めない。
+  // 選んでいるルートが見えている所に全部は入っていなければ収める（生成した・カードを押した・乗り換えで作ったとき）。追っている間（追う側が地図を動かす）は収めない。
   useEffect(() => {
     const map = mapRef.current;
     const route = latest.current.selectedRoute;
     if (!map || routeFocus === null || route === null || latest.current.ride?.following) return;
-    fitBoundsToRoute(map, route);
+    revealPath(map, route.geometry.coordinates);
   }, [routeFocus]);
 
   return (
@@ -339,7 +337,7 @@ export default function MapView({
             headingUp: ride.headingUp,
             following: ride.following,
             onCompass: rideControls.onCompass,
-            zoomBase: rideZoomBase(ride.zoomBase),
+            zoomBase: ride.zoomBase,
             onNextZoom: rideControls.onNextZoom,
           }
         }

@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { RIDE_ZOOM_STEPS } from "@/features/map/MapView/rideZoom";
+import { nextRideZoom } from "@/features/map/MapView/rideZoom";
 import { translate } from "@/i18n/config";
 import { moved } from "@/testing/movedPoint";
 
@@ -12,7 +12,7 @@ import { START, deliverPosition, expectDrawnAt, openRideMapApp, settledScreenPoi
 test.describe("タッチ端末", () => {
   test.use({ viewport: MOBILE_VIEWPORT, isMobile: true, hasTouch: true });
 
-  test("走行モードで追っている間、縮尺のボタンで基準の倍率が段を回り、2本指でひねりながらつまんでも地図は回らず、休まずにその倍率で追い続け、つまむ最中に位置が届いても倍率を戻さず、1本指で動かすと休む", async ({
+  test("走行モードで追っている間、走り始めは倍率を変えず、縮尺のボタンで基準の倍率が段を回り、2本指でひねりながらつまんでも地図は回らず、休まずにその倍率で追い続け、つまむ最中に位置が届いても倍率を戻さず、1本指で動かすと休む", async ({
     page,
     context,
     browserName,
@@ -21,16 +21,18 @@ test.describe("タッチ端末", () => {
     // 誤差の内の動きは地図へ流れないので、誤差を小さくし、それを超える数mずつの動きで届ける。
     const at = (point: { latitude: number; longitude: number }) => ({ ...point, accuracy: 1 });
     await openRideMapApp(page, context, at(START));
+    const zoomBeforeRide = await settledZoom(page);
     await page.getByRole("button", { name: translate("ride.mode.label") }).click();
     const anchor = await settledScreenPoint(page, START);
     const zoom = () => page.evaluate(() => window.__liveMap().getZoom());
     const backToHere = page.getByRole("button", { name: translate("ride.followAgain") });
 
-    // 走っている間の縮尺のボタンは、押すたびに中→遠→近→中と倍率を替える。
+    // 走り始めは倍率を変えず、縮尺のボタンは押すたびに段を回して倍率を替える。
     const zoomButton = page.getByRole("button", { name: new RegExp(`^${translate("map.navigation.rideZoomShort")}`) });
-    const [middle, far, near] = RIDE_ZOOM_STEPS.map((step) => step.zoom);
-    expect(await settledZoom(page)).toBeCloseTo(middle, 2);
-    for (const expected of [far, near, middle]) {
+    let expected = zoomBeforeRide;
+    expect(await settledZoom(page)).toBeCloseTo(expected, 2);
+    for (let press = 0; press < 3; press += 1) {
+      expected = nextRideZoom(expected);
       await zoomButton.click();
       expect(await settledZoom(page)).toBeCloseTo(expected, 2);
     }
