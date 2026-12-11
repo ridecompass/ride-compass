@@ -23,14 +23,15 @@
 // （幅・テーマだけを変えて同じ --out へ撮り直しても、前の画像を上書きしない。版・幅・テーマが同じなら、前の画像を消してから撮る）。
 
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
 import { fileName } from "../capture/fileName.mjs";
 import { fail, frontendRoot, playwrightCli, prepareBrowser, run } from "./capture/shell.mjs";
-import { builtWith, checkoutRef, worktreeFingerprint } from "./capture/versions.mjs";
+import { builtWith, markBuild } from "./capture/buildMarker.mjs";
+import { checkoutRef, worktreeFingerprint } from "./capture/versions.mjs";
 import { imageEnv, productionOrigins } from "./image.mjs";
 
 /** e2e/apiMocks.ts: installApiMocks が待ち受ける向け先。ビルドの環境変数に別の向け先があっても、モックへ向ける。 */
@@ -174,7 +175,7 @@ if (checkout) {
   } else {
     console.log(`[capture] ${label} の版をビルドする（API: ${mocked ? "モック" : target}）`);
     if (run("npm", ["run", "build"], { cwd: checkout.dir, env }) !== 0) fail("ビルドに失敗");
-    writeFileSync(path.join(checkout.dir, ".next", "capture-build"), build);
+    markBuild(checkout.dir, build);
   }
 }
 

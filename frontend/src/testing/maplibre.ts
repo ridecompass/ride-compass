@@ -21,7 +21,13 @@ import type { Coordinates } from "@/types/route";
 
 import type { StyleLayer } from "./mapTrace/recordingMap";
 import type { PointedFeature } from "./maplibreStandIn/evented";
-import { lastDrawnMap, type FittedBounds, type StandInMap, type ViewBounds } from "./maplibreStandIn/map";
+import {
+  lastDrawnMap,
+  type FittedBounds,
+  type RefreshedTiles,
+  type StandInMap,
+  type ViewBounds,
+} from "./maplibreStandIn/map";
 
 export type { PointedFeature } from "./maplibreStandIn/evented";
 export { StandInMap as Map, type ViewBounds } from "./maplibreStandIn/map";
@@ -64,6 +70,8 @@ export interface MapOnScreen {
   markers(): { coordinates: Coordinates; draggable: boolean; element: HTMLElement; screenRotationDeg: number }[];
   /** 地図を範囲へ寄せた（`fitBounds`）ときの範囲と倍率の上限を、寄せた順に。 */
   fits(): readonly FittedBounds[];
+  /** タイルを取り直させた（`refreshTiles`）ソースと座標を、取り直させた順に。 */
+  refreshedTiles(): readonly RefreshedTiles[];
   /** 求めたスタイル（最初の1つと、取り直しの分）。 */
   readonly styles: readonly string[];
   /** いまの倍率。 */
@@ -115,6 +123,7 @@ function onScreen(map: StandInMap): MapOnScreen {
         screenRotationDeg: marker.screenRotationDeg(),
       })),
     fits: () => map.fits,
+    refreshedTiles: () => map.refreshed,
     styles: map.styles,
     zoom: () => map.getZoom(),
     bearing: () => map.getBearing(),
