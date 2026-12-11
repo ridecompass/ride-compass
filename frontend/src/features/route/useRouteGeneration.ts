@@ -128,14 +128,14 @@ export function useRouteGeneration({
         (progress) => setGeneration({ status: "running", progress, startedAt }),
         abort.signal,
       );
-      // backendが目的地を補正したら、地図のピンも実際に使われた地点へ合わせる。待つ間に置き直したピンは、利用者が
-      // 次に使う地点なので動かさない（送った目的地のままのときだけ書き換える）。
-      const corrected = used.corrected_destination;
-      if (corrected) {
-        conditions.setDestination((current) => (current === generationInput.destination ? corrected : current));
-      }
-      // 作り直しで0件なら、失敗と同じく前の候補とそれを作った条件を残す（空で置き換えると、前の候補へ戻れない）。
+      // 作り直しで0件なら、失敗と同じく前の候補とそれを作った条件と目的地のピンを残す（空で置き換えると、前の候補へ戻れない）。
       if (candidates.length > 0 || !hasRoutes) {
+        // backendが目的地を補正したら、地図のピンも実際に使われた地点へ合わせる。待つ間に置き直したピンは、利用者が
+        // 次に使う地点なので動かさない（送った目的地のままのときだけ書き換える）。
+        const corrected = used.corrected_destination;
+        if (corrected) {
+          conditions.setDestination((current) => (current === generationInput.destination ? corrected : current));
+        }
         // 並びはbackendの費用の順のまま（先頭が最も良い候補。一覧は最速の印の1本を基準として別に先頭へ置く）。
         onGenerated(candidates);
         // 補正があったら補正後の地点で入力を組み直す（ピンも動かしたので、直後に「条件が変わった」にならない）。
@@ -178,12 +178,13 @@ export function useRouteGeneration({
     setGeneration({ status: "idle", notice: null });
   }, []);
 
-  /** 今の条件で作れない理由（目的地へ向かうのに目的地が無い）。作れるならnull。 */
+  /** 今の条件で作れない理由（目的地へ向かうのに目的地が無い）。作れるならnull。この間は作っている最中でも送らない。 */
   const blocked: "noDestination" | null = !loop && destination === null ? "noDestination" : null;
 
-  /** 生成する。出発地が仮の地点のままなら、窓を出さずに出発地を求める
+  /** 生成する（作れない理由がある間は何もしない）。出発地が仮の地点のままなら、窓を出さずに出発地を求める
    * （仮の地点から作ったルートは利用者のいる場所と関係が無く、直すのは窓ではなく出発地の行でする）。 */
   async function submit() {
+    if (blocked !== null) return;
     if (!originLocated) {
       clearNotice();
       onOriginMissing();
