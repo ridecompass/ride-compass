@@ -1,4 +1,5 @@
 import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/test";
+import { builtApi } from "./scripts/capture/buildMarker.mjs";
 
 // 何をE2Eの対象にするかは .claude/rules/testing-e2e.md パターン4。
 // 実バックエンド・実外部APIには依存しない（e2e/fixtures.ts）。
@@ -6,6 +7,11 @@ import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/te
 /** E2E専用のポート。devサーバーや他の作業ツリーのサーバーと取り合わない。 */
 const E2E_PORT = 3100;
 const E2E_ORIGIN = `http://localhost:${E2E_PORT}`;
+
+// 起こす .next が撮影のビルド（本物の backend の宛先を焼き込みうる）なら、焼き込まれた宛先へモックを当てる（e2e/fixtures.ts: API_BASE）。
+// 当てないと、モックが外れて要求が通信エラーになる。
+const capturedApi = process.env.E2E_APP_DIR ? null : builtApi(__dirname);
+if (capturedApi && !process.env.E2E_API_BASE) process.env.E2E_API_BASE = capturedApi;
 
 /** 撮影・実データで見る系統はChromiumだけで回す。E2EのWebKitは下の`WEBKIT_PROJECT`（.claude/rules/testing-e2e.md パターン4）。 */
 export const CHROMIUM_PROJECTS = [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }];

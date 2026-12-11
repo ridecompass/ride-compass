@@ -166,7 +166,7 @@ describe("走行条件の札 巡航速度", () => {
   it("目盛りで1つ進めた値を渡す", async () => {
     const props = renderBar();
     await userEvent.click(conditionButton(SPEED));
-    const ruler = await screen.findByRole("slider", { name: translate("conditions.speed.slider") });
+    const ruler = await screen.findByRole("slider", { name: translate("conditions.speed.name") });
     expect(ruler).toHaveAttribute("aria-valuetext", "20km/h");
     fireEvent.keyDown(ruler, { key: "ArrowRight" });
     expect(props.onSpeedKmhChange).toHaveBeenCalledWith(21);
