@@ -7,7 +7,7 @@ import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { List } from "@/components/ui/List/List";
 import { Popover } from "@/components/ui/Popover/Popover";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
-import PointMark from "@/components/PinMark/PointMark";
+import PointMark, { type PointMarkSize } from "@/components/PinMark/PointMark";
 import PointSearch from "@/features/route/PlaceSearch/PointSearch";
 import { searchFillsScreen } from "@/features/route/PlaceSearch/SearchScreen";
 import type { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
@@ -157,7 +157,7 @@ export default function PointList({
   const adding = isSelected(newWaypoint) && !full;
   const popover = searching && !searchFillsScreen(isMobile, opened === "saved");
 
-  const markOf = (target: PointTarget, size: number) => (
+  const markOf = (target: PointTarget, size: PointMarkSize) => (
     <PointMark
       role={target.role}
       label={target.role === "waypoint" ? String((target.index ?? waypoints.length) + 1) : undefined}
@@ -176,7 +176,7 @@ export default function PointList({
   const rowOf = (target: PointTarget) => ({
     target,
     selected: isSelected(target),
-    mark: markOf(target, 22),
+    mark: markOf(target, "mark"),
     placing,
     noSaved: savedPlaces.places.length === 0,
     onOpen: (kind: "search" | "saved", opener: HTMLElement | null) => openSearch(kind, target, opener),
@@ -213,7 +213,7 @@ export default function PointList({
     >
       {/* 行の塗りの内の余白と枠の分だけ一覧を板の端の左へ出し、印を板の端に、名前を名前の列にそろえる（塗りが左へはみ出す）。
           右へは出さない: 右へ出た分は親の中身の幅に数えられ、親が横にはみ出す。 */}
-      <List ordered ref={listRef} aria-label={t("route.pointList.order")} className="relative -ml-2.25">
+      <List ordered ref={listRef} aria-label={t("route.pointList.order")} className="relative -ml-row-edge">
         {underlay}
         {targets.map((target, index) => {
           const title = pointTitle(target);

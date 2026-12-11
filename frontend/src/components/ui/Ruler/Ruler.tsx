@@ -48,6 +48,8 @@ const baseEmblaOptions = { align: "center" as const, containScroll: false as con
 // 両端を薄く消すのはこの行の線だけにし、下の数字には薄れをかけない（薄れた数字は切れて見える）。
 const TICK_ROW_PX = 40;
 const FADE_PX = 40;
+// 目盛りの線の幅（px）。並びの外の線も同じ幅で引く。
+const TICK_WIDTH_PX = 1;
 const FADE_MASK = {
   maskImage: `linear-gradient(to right, transparent, black ${FADE_PX}px, black calc(100% - ${FADE_PX}px), transparent), linear-gradient(black, black)`,
   maskSize: `100% ${TICK_ROW_PX}px, 100% calc(100% - ${TICK_ROW_PX}px)`,
@@ -57,8 +59,9 @@ const FADE_MASK = {
 
 // 並びの外の線の色の区切り。コマの線と同じ間隔・位置（コマの真ん中）に引き、並びの端から外へ向けて繰り返す。
 function outsideTickStops(spacingPx: number): string {
-  const center = spacingPx / 2;
-  return `transparent 0 ${center - 0.5}px, var(--color-border-strong) ${center - 0.5}px ${center + 0.5}px, transparent ${center + 0.5}px ${spacingPx}px`;
+  const start = (spacingPx - TICK_WIDTH_PX) / 2;
+  const end = start + TICK_WIDTH_PX;
+  return `transparent 0 ${start}px, var(--color-border-strong) ${start}px ${end}px, transparent ${end}px ${spacingPx}px`;
 }
 
 // 数字が目盛りの見える枠からこれより多くはみ出したら隠す（全部入っていても、小数の画素の丸めで1をわずかに下回ることがある）。
@@ -185,7 +188,8 @@ export default function Ruler({
               style={{ width: tickSpacingPx }}
             >
               <span
-                className="h-3 w-px bg-border-strong group-data-[tick=mid]:h-6 group-data-[tick=major]:h-9 group-data-[tick=major]:bg-muted-strong"
+                className="h-3 bg-border-strong group-data-[tick=mid]:h-6 group-data-[tick=major]:h-9 group-data-[tick=major]:bg-muted-strong"
+                style={{ width: TICK_WIDTH_PX }}
                 aria-hidden="true"
               />
             </div>
@@ -196,7 +200,7 @@ export default function Ruler({
             <span
               key={direction}
               className={cn(
-                "pointer-events-none h-[13px] w-screen flex-shrink-0 self-end border-b border-border-strong opacity-40",
+                "pointer-events-none box-content h-3 w-screen flex-shrink-0 self-end border-b border-border-strong opacity-40",
                 direction === "to left" && "absolute right-full bottom-0",
               )}
               style={{ backgroundImage: `repeating-linear-gradient(${direction}, ${outsideTickStops(tickSpacingPx)})` }}

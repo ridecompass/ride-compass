@@ -13,6 +13,7 @@ import { CONDITIONS_DIRTY_TEXT } from "@/features/route/useRouteGeneration";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { type DistanceConditions, DistanceSetting, distanceText } from "./DistanceSetting";
+import { POINT_ROW_FRAME } from "./PointRow";
 
 /** 旅程に置く走行条件の札（出発時刻・巡航速度）。走行条件は別の機能が持つので、ページが札を組んで渡す。`disclosure` は ▽ を付けるか、
  * `changed` は候補を作ったときから変えたことの読み上げの文（あれば札を注意の色にする）。 */
@@ -82,7 +83,7 @@ function WaypointCountMark({ count }: { count: number }) {
 export function LoopEndRow() {
   const t = useTranslations("route.pointList");
   return (
-    <li className="relative flex min-h-9 items-center gap-2 border border-transparent px-2">
+    <li className={cn("relative flex min-h-row items-center gap-2", POINT_ROW_FRAME)}>
       <LoopEndMark />
       <span className={cn(textVariants({ variant: "body" }), "text-muted min-w-0 flex-auto truncate")}>
         {t("backToOrigin")}
@@ -96,7 +97,7 @@ export function ItineraryLine() {
   return (
     <span
       aria-hidden="true"
-      className="absolute top-4.5 bottom-4.5 left-[calc(0.5rem+1px+var(--spacing-mark)/2-1px)] w-0.5 bg-border"
+      className="absolute top-[calc(var(--spacing-row)/2)] bottom-[calc(var(--spacing-row)/2)] left-[calc(var(--spacing-row-edge)+var(--spacing-mark)/2)] w-0.5 -translate-x-1/2 bg-border"
     />
   );
 }
@@ -105,7 +106,7 @@ export function ItineraryLine() {
 export function FoldedWaypointsRow({ count }: { count: number }) {
   const t = useTranslations("route.pointList");
   return (
-    <li className="flex min-h-9 items-center gap-2 border border-transparent px-2">
+    <li className={cn("flex min-h-row items-center gap-2", POINT_ROW_FRAME)}>
       <WaypointCountMark count={count} />
       <span className={textVariants({ variant: "body" })}>{t("waypointCount", { count: String(count) })}</span>
     </li>
@@ -139,7 +140,7 @@ export function ClosedItinerary({
   const changed = (field: ComparedField) => (changedConditions.includes(field) ? CONDITIONS_DIRTY_TEXT : undefined);
   return (
     <div className="flex items-center gap-0.5">
-      <PointMark role="origin" originLocated={originLocated} size={22} />
+      <PointMark role="origin" originLocated={originLocated} size="mark" />
       {ride.departure(false, changed("startTime"))}
       <Leg />
       {ride.speed(false, changed("assumedSpeedKmh"))}
@@ -163,7 +164,12 @@ export function ClosedItinerary({
       {loop ? (
         <LoopEndMark />
       ) : (
-        <PointMark role="destination" originLocated={originLocated} size={22} className={cn(pending && "opacity-40")} />
+        <PointMark
+          role="destination"
+          originLocated={originLocated}
+          size="mark"
+          className={cn(pending && "opacity-40")}
+        />
       )}
     </div>
   );

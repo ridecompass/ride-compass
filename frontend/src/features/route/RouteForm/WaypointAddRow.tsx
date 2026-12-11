@@ -8,7 +8,7 @@ import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { AddMark, RemoveMark } from "@/components/ui/icons/marks";
 import { textVariants } from "@/components/ui/Text/Text";
 
-import PointRow from "./PointRow";
+import PointRow, { POINT_ROW_FRAME } from "./PointRow";
 
 type PointRowCommon = Pick<
   ComponentProps<typeof PointRow>,
@@ -60,7 +60,7 @@ export default function WaypointAddRow({ row, adding, full, howToPlace, onAdd, o
     );
   return (
     // 地点の行と同じ余白と縁の内側で、名前の列から始める。
-    <li className="border border-transparent px-2" hidden={hidden}>
+    <li className={POINT_ROW_FRAME} hidden={hidden}>
       <div className="flex min-h-9 items-center pl-name">
         {full ? (
           <p className={textVariants({ variant: "hint" })}>{t("route.pointList.waypointsFull")}</p>
