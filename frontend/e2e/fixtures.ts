@@ -264,7 +264,7 @@ export async function openMobileSettingsTab(page: Page, tab: string): Promise<Lo
 }
 
 /**
- * 「ルート設定」の板から距離の目標を指定してルートを生成し、候補が出て移った「ルートの候補」の板を返す。
+ * 「ルート設定」（スマホ幅は地図の下の板、それ以外は横のパネル）で距離の目標を指定してルートを生成し、候補が出た「ルートの候補」の領域を返す。
  */
 export async function generateRoutes(page: Page, { distanceKm = 20 }: { distanceKm?: number } = {}) {
   const sheet = await openMobileSheet(page, "settings");
@@ -281,23 +281,25 @@ export async function chooseShapeInSheet(sheet: Locator, shape: "loop" | "destin
     .click();
 }
 
-/** 開いている「ルート設定」の板（周回）の距離の札で目盛りの吹き出しを開き、1周の長さを、キー操作で`distanceKm`（5km刻み）のコマへ合わせて閉じる
- * （吹き出しは板の上の行を覆うので、開いたままだと「ルート生成」が押せない）。 */
+/** 開いている「ルート設定」（周回）の1周の長さを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。目盛りが見えていなければ距離の札で
+ * 吹き出しを開き、合わせたら閉じる（吹き出しは板の上の行を覆うので、開いたままだと「ルート生成」が押せない）。初めから見えていれば開け閉めしない。 */
 export async function setDistance(sheet: Locator, distanceKm: number) {
   // 目盛りは板の上の吹き出し（ページの直下に描く）に開く。
   const ruler = sheet.page().getByRole("slider", { name: translate("route.routeForm.loopLength"), exact: true });
   const chip = new RegExp(`^${translate("route.routeForm.distanceChip", { loop: "true", value: "" })}`);
-  if (!(await ruler.isVisible())) await sheet.getByRole("button", { name: chip }).click();
+  const opened = !(await ruler.isVisible());
+  if (opened) await sheet.getByRole("button", { name: chip }).click();
   await ruler.focus();
   await ruler.press("Home");
   for (let km = 5; km < distanceKm; km += 5) await ruler.press("ArrowRight");
   await expect(ruler).toHaveAttribute("aria-valuetext", `${distanceKm}km`);
+  if (!opened) return;
   await ruler.press("Escape");
   await expect(ruler).toBeHidden();
 }
 
-/** 開いている「ルート設定」の板で「ルート生成」を押し、候補が出て「ルートの候補」の板へ移るまで待って、その板を返す。
- * 候補が出ない応答では移らないので、候補0件・失敗を見るテストは使わない。 */
+/** 開いている「ルート設定」で「ルート生成」を押し、「ルートの候補」の領域に候補が出るまで（スマホ幅はその板へ移るまで）待って、その領域を返す。
+ * 候補0件・失敗を見るテストと、候補が既に出ている画面は使わない。 */
 export async function generateInMobileSheet(
   page: Page,
   settings: Locator,
@@ -305,9 +307,10 @@ export async function generateInMobileSheet(
 ): Promise<Locator> {
   await settings.getByRole("button", { name: GENERATE_BUTTON }).click();
   const outcome = page.getByRole("region", { name: MOBILE_SHEET_NAMES.outcome });
-  await expect(outcome, "候補が出ず「ルートの候補」へ移らなかった（候補0件・失敗は窓で知らせる）").toBeVisible({
-    timeout,
-  });
+  await expect(
+    outcome.getByRole("listitem").first(),
+    "「ルートの候補」に候補が出なかった（候補0件・失敗は窓で知らせる）",
+  ).toBeVisible({ timeout });
   return outcome;
 }
 
