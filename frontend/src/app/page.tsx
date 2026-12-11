@@ -7,6 +7,7 @@ import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import RouteForm from "@/features/route/RouteForm/RouteForm";
 import { ClosedItinerary } from "@/features/route/RouteForm/Itinerary";
+import type { ComparedField } from "@/features/route/generationRequest";
 import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedConditions } from "@/features/route/useSavedConditions";
@@ -98,7 +99,7 @@ function HomeMap({ open }: { open: boolean }) {
     navigating,
     isMobile,
     hasRoutes: results.hasRoutes,
-    splicing: route.splice.panel !== null,
+    splicePanel: route.splice.panel,
   });
 
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("generate");
@@ -188,6 +189,21 @@ function HomeMap({ open }: { open: boolean }) {
     ),
   };
 
+  // スマホの板の横の旅程の帯（条件の顔の閉じた段と、候補の顔）。`changedConditions` は候補を作ったときから変えた条件（候補の顔）。
+  // 経由地の丸を押すと、条件の顔の経由地の行を中の段で見せる。
+  const closedItinerary = (changedConditions?: readonly ComparedField[]) => (
+    <ClosedItinerary
+      ride={rideChips}
+      conditions={conditions}
+      originLocated={originLocated}
+      onOpenWaypoints={() => {
+        openConditions();
+        panels.setSheetLevel("medium");
+      }}
+      changedConditions={changedConditions}
+    />
+  );
+
   const routePanelsProps = {
     panels,
     isMobile,
@@ -217,22 +233,10 @@ function HomeMap({ open }: { open: boolean }) {
         savedPlaces={savedPlaces}
         placing={tapMode === "points"}
         ride={rideChips}
-        sheetLevel={panels.sheetLevel}
-        onOpenWaypoints={() => panels.setSheetLevel("medium")}
+        closedItinerary={closedItinerary()}
       />
     ),
-    outcomeItinerary: (
-      <ClosedItinerary
-        ride={rideChips}
-        conditions={conditions}
-        originLocated={originLocated}
-        onOpenWaypoints={() => {
-          openConditions();
-          panels.setSheetLevel("medium");
-        }}
-        changedConditions={route.generation.changedConditions}
-      />
-    ),
+    outcomeItinerary: closedItinerary(route.generation.changedConditions),
     detailsBody: (
       <RouteDetailsForm
         conditions={conditions}
@@ -267,7 +271,7 @@ function HomeMap({ open }: { open: boolean }) {
     <div className="flex h-dvh flex-col">
       {/* 区間の入れ替えの間、スマホはページの上の帯を入れ替えの画面の帯に替え、地図を広く残す（専用の画面）。ページの上の帯は
           天気の取得等を持つので、外さずに隠す（付け直すと取り直す）。 */}
-      {panels.spliceScreen && route.splice.panel && <MobileSpliceBar {...route.splice.panel} />}
+      {panels.spliceScreen && <MobileSpliceBar {...panels.spliceScreen} />}
       <div className={panels.spliceScreen ? "hidden" : "contents"}>
         <HomeHeader
           ride={

@@ -1,9 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 
-import { SHEET_CLOSED_HIDDEN, type SheetLevel } from "@/components/BottomSheet/BottomSheet";
+import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { ROUTE_SHAPE_NAMES } from "@/features/route/savedConditions";
 import { Button } from "@/components/ui/Button/Button";
@@ -17,7 +17,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/Toggle
 import { cn } from "@/lib/cn";
 import { DisclosureMark, ForwardMark } from "@/components/ui/icons/marks";
 import type { DistanceConditions } from "./DistanceSetting";
-import { ClosedItinerary, DistanceChip, FoldedWaypointsRow, ItineraryLine, type ItineraryRide } from "./Itinerary";
+import { DistanceChip, FoldedWaypointsRow, ItineraryLine, type ItineraryRide } from "./Itinerary";
 
 /** 「ルート設定」の顔。`generate` は条件の顔で、ほかは「詳しい条件」のタブ（タブ列は `SettingsTabsList.tsx`、中身は `RouteDetailsForm.tsx`）。 */
 export type SettingsTab = "generate" | "weights" | "exclusions" | "saved";
@@ -38,15 +38,13 @@ interface RouteFormProps extends Omit<
   onOpenDetails: () => void;
   /** 旅程の札が変える走行条件。 */
   ride: ItineraryRide;
-  /** スマホの板の段。 */
-  sheetLevel: SheetLevel;
-  /** スマホの閉じた段の経由地の丸を押した。 */
-  onOpenWaypoints: () => void;
+  /** スマホの板の閉じた段に出す横の旅程の帯（`features/route/RouteForm/Itinerary.tsx: ClosedItinerary`）。 */
+  closedItinerary: ReactNode;
 }
 
 /**
  * 「ルート設定」の条件の顔。旅程の形にする: 地点の行を縦の線でつなぎ、出発地の行に出発時刻・巡航速度・距離の札を置く。スマホの
- * 閉じた段は横の1本の帯（`ClosedItinerary`）にし、小の段は経由地を件数の1行に畳む。形の切り替えと「ルート生成」（`GenerateSplitButton`）は、
+ * 閉じた段は横の1本の帯にし、小の段は経由地を件数の1行に畳む。形の切り替えと「ルート生成」（`GenerateSplitButton`）は、
  * スマホは板の見出しが持ち、PC は条件の下に置く（条件を決めてから押す流れの順）。
  */
 export default function RouteForm({
@@ -54,8 +52,7 @@ export default function RouteForm({
   generation,
   onOpenDetails,
   ride,
-  sheetLevel,
-  onOpenWaypoints,
+  closedItinerary,
   ...points
 }: RouteFormProps) {
   const t = useTranslations();
@@ -66,20 +63,14 @@ export default function RouteForm({
       <ForwardMark />
     </Button>
   );
-  const closed = isMobile && sheetLevel === "closed";
-  const folded = isMobile && sheetLevel === "small" && conditions.waypoints.length > 0;
+  const sheetLevel = useSheetLevel();
+  const closed = sheetLevel === "closed";
+  const folded = sheetLevel === "small" && conditions.waypoints.length > 0;
   return (
     <>
-      {closed && (
-        <ClosedItinerary
-          ride={ride}
-          conditions={conditions}
-          originLocated={points.originLocated}
-          onOpenWaypoints={onOpenWaypoints}
-        />
-      )}
+      {closed && closedItinerary}
       {/* 閉じた段でも隠すだけで残す（探しかけの地点の下書きを失わない）。札は帯と二重に描かないよう、閉じた段では描かない。 */}
-      <div className={SHEET_CLOSED_HIDDEN}>
+      <div hidden={closed}>
         <PointList
           conditions={conditions}
           {...points}
