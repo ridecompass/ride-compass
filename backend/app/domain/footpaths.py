@@ -10,7 +10,9 @@ from app.domain.map_display import FOOTPATH_LAYER_ID, MAP_LAYERS
 from app.domain.material_sql import HIGHWAY_SQL, IS_BRIDGE_SQL, IS_TUNNEL_SQL, sql_literals
 
 #: 層に載せる道（OSM の`highway`の値）。道路網の道（表`road_ways`）に入った道は載せない（地図の道の線が描く）。敷地の中の道・
-#: 駐車場の通路（`service`）は載せない。
+#: 駐車場の通路（`service`）は載せない。この組は地図に歩く道として描くかを決め、走らずに押して歩くかを決める区分
+#: （`domain/road_classes.py: RoadClassDefinitions.walking_classes`）からは導かない: 押して歩く区分は道路網の道にだけ当て、
+#: 条件は道のタグのほかに派生の段の表の値も読めるので、道路網に無い道には当てられない。
 FOOTPATH_HIGHWAYS: tuple[str, ...] = ("footway", "path", "pedestrian", "steps")
 _STEPS_HIGHWAY = "steps"
 #: タイルの地物が道の種類を持つプロパティ。
