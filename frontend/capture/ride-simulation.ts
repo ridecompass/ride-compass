@@ -128,10 +128,10 @@ const script: CaptureScript = async ({ page, fixtures, open, shot, expect }) => 
   await shot("模擬走行の終わり");
   await page.getByRole("button", { name: "走行モード" }).click();
   await page.getByRole("dialog", { name: "走行モードの続け方" }).getByRole("button", { name: "案内を終える" }).click();
-  // 走行の記録は、利用者と同じくメニューの「走行の記録をコピー」で写して読む。
+  // 走行中の動作ログは、利用者と同じくメニューの「走行中の動作ログをコピー」で写して読む。
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.getByRole("button", { name: "メニュー" }).click();
-  await page.getByRole("button", { name: "走行の記録をコピー" }).click();
+  await page.getByRole("button", { name: "走行中の動作ログをコピー" }).click();
   const record = await page.evaluate(() => navigator.clipboard.readText());
   const cpu = Object.fromEntries(
     ["TaskDuration", "ScriptDuration", "LayoutDuration", "RecalcStyleDuration", "JSHeapUsedSize"].map((name) => [

@@ -27,7 +27,7 @@ class CostLevel(NamedTuple):
 
 
 #: 負荷を数えないことの、段と並べて出す名前（費用の軸の無効と、全体のつまみの0）。
-DISABLED_LABEL = "数えない"
+DISABLED_LABEL = "含めない"
 #: 標準の段の名前。
 _STANDARD_LABEL = "標準"
 

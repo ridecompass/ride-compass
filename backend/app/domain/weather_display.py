@@ -63,10 +63,10 @@ class RiskLevel(NamedTuple):
 #: 降水の強さ（mm/h）で、塗る段だけを持つ。段の区切りは気象庁の降水のタイルと同じで、気象庁のタイルもここの色へ
 #: 塗り替えて配るため、気象庁のタイル・MSMの格子点の升目の塗り・凡例が同じ段で読める。いちばん弱い段の下限より
 #: 弱い雨は塗らない——気象庁の画面ではほぼ白で雨と読めない段で、色を付けると、気象庁やその配色に従う配信サイトで降っていない
-#: 所が雨に見える。10mm/h以上の名前は気象庁「雨の強さと降り方」の分類、それ未満は公式の区分が無いため自前で名付ける。
+#: 所が雨に見える。10mm/h以上の名前は気象庁「雨の強さと降り方」の分類、それ未満は公式の区分が無いため、自前の名前か範囲の数字で呼ぶ。
 PRECIPITATION_COLOR_STOPS: tuple[ValueColorStop, ...] = _ascending_stops(
     ValueColorStop(1, "#68ccfb", "弱い雨"),
-    ValueColorStop(5, "#38bdf8", "ザーッ"),
+    ValueColorStop(5, "#38bdf8", "5〜10mm/h"),
     ValueColorStop(10, "#3b82f6", "やや強い雨"),
     ValueColorStop(20, "#eab308", "強い雨"),
     ValueColorStop(30, "#f97316", "激しい雨"),

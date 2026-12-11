@@ -29,9 +29,9 @@
 | `hooks/useDebugLog.ts`・`lib/debugLog.ts` | デバッグモードON/OFF状態・ログエントリのシングルストア（`useSyncExternalStore`） | |
 | `lib/longFrameLog.ts` | デバッグモードの間、画面を止めた長いコマ（Long Animation Frames）を、そのコマで時間を使ったスクリプトと一緒にデバッグログへ出す（対応しないブラウザではそう出して何もしない） | `app/HomeHeader.tsx`がデバッグモードの間だけ張る |
 | `lib/mapFrameLog.ts` | デバッグモードの間、地図の1コマが長かったときに、段（スタイルの更新・ソースごとのタイルの更新・層ごとの描く処理等）ごとの時間の上位をデバッグログへ出す。MapLibre の公開でない内部を包むので、無ければそう出して何もしない | `features/map/MapView/MapView.tsx`がデバッグモードの間だけ張る |
-| `lib/rideMetrics.ts` | 走行の計測: 走行モードの間、1分ごとの数をまとめた行を端末に残す（下記「走行の計測」） | 位置（`features/ride/rideRecording.ts`）・向き（`features/ride/useDeviceHeading.ts`）・地図（`features/map/MapView/useMapLifecycle.ts`）・ページ（`app/page.tsx`）が数える口を呼び、`HeaderMenu`の「走行の記録をコピー」で写す |
+| `lib/rideMetrics.ts` | 走行の計測: 走行モードの間、1分ごとの数をまとめた行を端末に残す（下記「走行の計測」） | 位置（`features/ride/rideRecording.ts`）・向き（`features/ride/useDeviceHeading.ts`）・地図（`features/map/MapView/useMapLifecycle.ts`）・ページ（`app/page.tsx`）が数える口を呼び、`HeaderMenu`の「走行中の動作ログをコピー」で写す |
 | `lib/rideMetricsObserve.ts` | 走行の計測のうち、標準の観測の口（通信・Long Tasks・Long Animation Frames・電池）を張って数えることと、地図が描き続けた理由の読み | `lib/rideMetrics.ts`が記録の間だけ張る |
-| `lib/rideMetricsFormat.ts` | 走行の計測の記録を、写す形（1分1行の CSV。下記「走行の計測」）にする | `HeaderMenu`の「走行の記録をコピー」 |
+| `lib/rideMetricsFormat.ts` | 走行の計測の記録を、写す形（1分1行の CSV。下記「走行の計測」）にする | `HeaderMenu`の「走行中の動作ログをコピー」 |
 | `lib/rideTrack.ts` | 走りの記録: 走行モードの間の位置と出来事・推したルート・生成の条件・見せた予報を走りごとに溜める（下記「走りの記録」） | 位置・出来事（`features/ride/rideRecording.ts`）・候補と条件と読み込み直し（`app/useRideGuidance.ts`）・予報（`features/conditions/useWeatherConditions.ts`）が記録の口を呼ぶ |
 | `lib/rideTrackStore.ts` | 走りの記録の端末の置き場: 走りを一覧・見出し・変わったときだけ書くもの・点の区切りの鍵に分けて読み書きし、書けなければ古い走りを消して書き直し、走り終えたものを送る形で組み立てる | `lib/rideTrack.ts`が書き、`services/rideTrackApi.ts`が送るものを読んで送れたものを消し、`features/account/AccountGate/AccountGate.tsx`が同意する前に記録した走りを消し、`app/error.tsx`が鍵の頭で残す |
 | `services/rideTrackApi.ts` | 走り終えて送っていない走りを、ログインの札（cookie）を付けて`POST /api/rides`へ古い順に送り、書けたものを端末で消し、全部を書けたかを返す。本文は本番の nginx の要求の大きさの上限（既定の 1MB）に長い走りも収めるため、gzip で縮めて送る | 案内を終えたとき（`features/ride/useRideKeep.ts`） |
@@ -103,7 +103,7 @@ localStorage経由で`/`側へ共有される（`HeaderMenu`はデバッグロ�
 
 実走中は開発機の DevTools をつなげない（Android の Chrome は USB でつなぐ）ので、電池の減りの原因を切り分ける数を、走っている端末の中に残す。
 開発者向けの機能ではなく、デバッグモードに依らない（一般の画面に開発者向けの切り替えを置かない）。走行モードを始めると記録を始め、止めると途中の1分も行にして止める。
-休んでいる間も記録を続け、行に走行の状態を残す。残すのは数だけで、位置の座標は残さず、どこへも送らない。走り終えてから、ヘッダーのメニューの「走行の記録をコピー」で写す。写す形は1分1行の CSV（1行目に始まりと端末、2行目に列の名前）で、
+休んでいる間も記録を続け、行に走行の状態を残す。残すのは数だけで、位置の座標は残さず、どこへも送らない。走り終えてから、ヘッダーのメニューの「走行中の動作ログをコピー」で写す。写す形は1分1行の CSV（1行目に始まりと端末、2行目に列の名前）で、
 項目の名前を行ごとに繰り返さず、長い走行でもチャットへ貼れる長さに収める（端末に残す形は JSON のまま）。
 端末には直近の1回の走行だけを残し（`localStorage`の`ridecompass:ride-metrics`。行の上限は`lib/rideMetrics.ts: MAX_ROWS`）、次の走行を始めると前の記録を消す。
 走っていない間は、数える口が最初の比べだけで戻る。
