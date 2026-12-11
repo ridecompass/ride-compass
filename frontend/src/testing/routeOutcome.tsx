@@ -71,6 +71,9 @@ export function generationOf(overrides: Partial<Generation> = {}): Generation {
     progressLabel: undefined,
     conditionsDirty: false,
     destinationCorrected: false,
+    blocked: null,
+    submit: vi.fn(),
+    cancel: vi.fn(),
     ...overrides,
   };
 }

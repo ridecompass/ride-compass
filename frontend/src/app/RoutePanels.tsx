@@ -16,6 +16,7 @@ import { GenerateSplitButton, type SettingsTab } from "@/features/route/RouteFor
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
 import RouteOutcome, { RouteOutcomeDetail } from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
+import { RideRouteButton } from "@/features/route/RouteCandidateActions/RouteCandidateActions";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { SpliceComparison, SpliceDecision, SpliceScreenBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
@@ -46,11 +47,28 @@ interface RoutePanelsProps {
   detailsBody: ReactNode;
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
+  /** スマホの候補の板の旅程の帯（`features/route/RouteForm/Itinerary.tsx: ClosedItinerary`）。 */
+  outcomeItinerary: ReactNode;
 }
 
-/** 「ルートの候補」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出す。 */
-function outcomeParts({ route, profileLayers, mapTheme, onRide, panels, isMobile }: RoutePanelsProps) {
+/**
+ * 「ルートの候補」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出す。スマホは
+ * 「走行開始」を見出しの操作の右に置き（生成の板・区間の入れ替えの板と同じく、決める操作を上に置く）、旅程の帯を中身に出す。
+ */
+function outcomeParts({
+  route,
+  profileLayers,
+  mapTheme,
+  onRide,
+  panels,
+  isMobile,
+  outcomeItinerary,
+}: RoutePanelsProps) {
   const { results, generation, splice } = route;
+  const target = results.shownCandidate;
+  const headerRide = isMobile && target && onRide && !splice.panel && (
+    <RideRouteButton route={target} onRide={onRide} />
+  );
   return {
     body: (
       <RouteOutcome
@@ -58,7 +76,8 @@ function outcomeParts({ route, profileLayers, mapTheme, onRide, panels, isMobile
         generation={generation}
         splice={splice}
         profileLayers={profileLayers}
-        onRide={onRide}
+        onRide={isMobile ? undefined : onRide}
+        itinerary={isMobile ? outcomeItinerary : undefined}
         mapTheme={mapTheme}
         onOpenDetail={
           isMobile
@@ -70,7 +89,13 @@ function outcomeParts({ route, profileLayers, mapTheme, onRide, panels, isMobile
         }
       />
     ),
-    actions: results.routes.length > 0 ? <RouteOutcomeHeaderActions planner={route} /> : null,
+    actions:
+      results.routes.length > 0 ? (
+        <>
+          <RouteOutcomeHeaderActions planner={route} />
+          {headerRide}
+        </>
+      ) : null,
   };
 }
 

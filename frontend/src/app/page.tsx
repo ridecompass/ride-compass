@@ -6,6 +6,7 @@ import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import RouteForm from "@/features/route/RouteForm/RouteForm";
+import { ClosedItinerary } from "@/features/route/RouteForm/Itinerary";
 import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedConditions } from "@/features/route/useSavedConditions";
@@ -173,8 +174,12 @@ function HomeMap({ open }: { open: boolean }) {
     linkedSpeed: mapView.lensConditions.includes("speed_kmh"),
   };
   const rideChips = {
-    departure: (disclosure: boolean) => <DepartureChip ride={rideConditionProps} disclosure={disclosure} />,
-    speed: (disclosure: boolean) => <SpeedChip ride={rideConditionProps} disclosure={disclosure} />,
+    departure: (disclosure: boolean, changed?: string) => (
+      <DepartureChip ride={rideConditionProps} disclosure={disclosure} changed={changed} />
+    ),
+    speed: (disclosure: boolean, changed?: string) => (
+      <SpeedChip ride={rideConditionProps} disclosure={disclosure} changed={changed} />
+    ),
   };
 
   const routePanelsProps = {
@@ -208,6 +213,18 @@ function HomeMap({ open }: { open: boolean }) {
         ride={rideChips}
         sheetLevel={panels.sheetLevel}
         onOpenWaypoints={() => panels.setSheetLevel("medium")}
+      />
+    ),
+    outcomeItinerary: (
+      <ClosedItinerary
+        ride={rideChips}
+        conditions={conditions}
+        originLocated={originLocated}
+        onOpenWaypoints={() => {
+          openConditions();
+          panels.setSheetLevel("medium");
+        }}
+        changedConditions={route.generation.changedConditions}
       />
     ),
     detailsBody: (
