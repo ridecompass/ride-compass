@@ -1,6 +1,6 @@
 """`domain/cost_axes.py`——費用の軸（費目と1対1）の定義の形と、管理APIが受ける前の検証。
 
-入口は`CostAxisDefinitions`（型の検証）と`check_cost_axes`（材料と区分に照らす検証）と`surplus_class_weights`（分け方に無い区分の重さ）。
+入口は`CostAxisDefinitions`（型の検証）と`LensBands`（配る段の境目の検証）と`check_cost_axes`（材料と区分に照らす検証）と`surplus_class_weights`（分け方に無い区分の重さ）。
 
 ここで見ないもの:
 - 軸の定義を保存して読み書きする管理API → `test_cost_axis_admin_routes.py`
@@ -10,7 +10,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.domain.cost_axes import EFFORT_AXES, CostAxisDefinitions, check_cost_axes, surplus_class_weights
+from app.domain.cost_axes import EFFORT_AXES, CostAxisDefinitions, LensBands, check_cost_axes, surplus_class_weights
 from app.domain.material_catalog import GRADIENT_PERCENT
 from tests.cost_axes_fixture import ROLLING_AXIS, rolling_road_classes, rolling_scale
 from tests.road_class_fixture import classification, road_classes
@@ -121,3 +121,11 @@ def test_a_scale_is_written_in_the_axis_fact(axis, scale, problem):
     found = check_cost_axes(CostAxisDefinitions.model_validate(raw), SURFACE)
 
     assert found == [] if problem is None else any(problem in line for line in found)
+
+
+@pytest.mark.parametrize("thresholds", [[1.0, float("nan")], [1.0, float("inf")], [1.0, 1.0]],
+                         ids=["NaN", "無限大", "同じ値"])
+def test_lens_bands_whose_thresholds_are_not_finite_and_ascending_are_refused(thresholds):
+    """崩れた境目を配ると、地図が道を別の段の色で塗る。"""
+    with pytest.raises(ValidationError):
+        LensBands(thresholds=thresholds)
