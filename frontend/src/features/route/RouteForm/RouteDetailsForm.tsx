@@ -48,7 +48,7 @@ export default function RouteDetailsForm({
   );
   return (
     <>
-      {/* スマホの板を閉じた段では隠す（板の見出しと、下の「ルート生成」だけを残す）。 */}
+      {/* スマホの板を閉じた段では隠す（板の見出しの行だけを残す）。 */}
       <KeptTabContent value="weights">
         {profilePicker}
         <RouteSettingsPanel

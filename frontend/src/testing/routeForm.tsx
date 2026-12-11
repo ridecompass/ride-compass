@@ -22,7 +22,7 @@ type Props = ComponentProps<typeof RouteForm>;
 /** 部品へ渡す値。生成の条件の欄（`conditions`）とほかの props を並べて渡し、`renderForm` が分ける。 */
 type Options = Partial<Props["conditions"]> &
   Partial<Omit<Props, "conditions">> & {
-    /** スマホの板の条件の顔として描くか（板の下の「ルート生成」は描かない）。 */
+    /** スマホの板の条件の顔として描くか（「ルート生成」は板の見出しが持つので描かない）。 */
     isMobile?: boolean;
   };
 

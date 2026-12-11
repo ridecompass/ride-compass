@@ -38,8 +38,8 @@ function send(page: Page, route: Route, worktreeBackend: WorktreeBackend | null)
 }
 
 /**
- * 要求を送った応答。回数の上限（429）で断られたら、待って取り直す。MapLibre は失敗したタイルを取り直さず、失敗のあとで時刻の枠を
- * 替えると、そのタイルを読み込み中のまま残す（地図が読み終わらず、撮る前の待ちが切れる）。route.fetch の maxRetries は網の失敗だけを
+ * 要求を送った応答。回数の上限（429）で断られたら、待って取り直す。MapLibre は失敗したタイルを次に時刻の枠を替えるまで空のまま残し、
+ * 撮った画面に穴が開く。route.fetch の maxRetries は網の失敗だけを
  * 取り直し、応答の状態では取り直さないので、ここで数える。
  */
 export async function upstream(

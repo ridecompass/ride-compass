@@ -64,7 +64,7 @@ export function usePagePanels({
     setRidePanelOpen(false);
   }
 
-  // モバイルの板を候補の顔で見せる。閉じていれば小の段まで開く（閉じた段は主役の1行しか出さず、候補のカードが見えない）。
+  // モバイルの板を候補の顔で見せる。閉じていれば小の段まで開く。
   const openClosedSheet = useCallback(
     () => setSheetLevel((level) => (level === "closed" ? "small" : level)),
     [setSheetLevel],
@@ -142,8 +142,6 @@ export function usePagePanels({
     showRouteSettings,
     panelsShown,
     desktopPanels,
-    // スマホで出している区間の入れ替えの専用の画面の面（出していなければ null）。上の帯と下の板はどちらもこれだけを読み、板の顔より
-    // 先に効く（片方だけが入れ替えの画面になると、やめる口と決める口が別の画面に分かれる）。
     spliceScreen: isMobile && panelsShown ? splicePanel : null,
     // 「ルート設定」が画面に見えているか（モバイルは板が条件の顔、デスクトップは出していて畳んでいない左の列）。地図で効いている
     // 区分（`activePanel`）と違い、もう一方の区分を触っても変わらない。
