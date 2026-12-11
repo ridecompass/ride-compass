@@ -1,3 +1,4 @@
+import { DISTANCE_SHOWN, formatMetric } from "@/features/route/routeFigures";
 import { translate } from "@/i18n/config";
 import { METERS_PER_DEGREE, closestPointOnSegment, longitudeScale, type PlanePoint } from "@/lib/localPlane";
 import type { RouteCandidate } from "@/types/route";
@@ -112,7 +113,9 @@ function escapeXmlText(value: string): string {
 function buildGpxDocument(candidate: RouteCandidate): string {
   const coordinates = simplifyCoordinates(candidate.geometry.coordinates, candidate.point_distances_m);
   const appName = translate("common.appName");
-  const name = escapeXmlText(`${appName} ${candidate.direction_label} ${candidate.distance_km.toFixed(1)}km`);
+  const name = escapeXmlText(
+    `${appName} ${candidate.direction_label} ${formatMetric(DISTANCE_SHOWN, candidate.distance_km)}`,
+  );
   const trackPoints = coordinates.map(trackPoint).join("\n");
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
