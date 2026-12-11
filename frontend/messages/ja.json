@@ -251,11 +251,6 @@
         "fastest": "最速ルート",
         "spliced": "組み合わせたルート"
       },
-      "figuresInfo": "所要時間と負荷の説明",
-      "figuresGuide": "・大きな数字: 所要時間\n・右: 距離\n・負荷: 走りにくい所を、所要時間に足した分に直したもの\n{marks}",
-      "durationNote": "所要時間: {wording}",
-      "burdenNote": "負荷{axes}: {wording}です。",
-      "orderNote": "並び: 先頭は最速、残りは{wording}です。",
       "missingTravelData": "{percent}%の{heading}",
       "missingTravelDataInfo": "データが欠けた道のりの説明",
       "clear": "クリア",

@@ -59,8 +59,6 @@
   "job_wait_seconds": 10,
   "cruise_speed_label": "平地・無風で巡航する速さ",
   "travel_model_wording": "所要時間は、区間ごとの坂・風・気温・標高・路面に合わせて速度を変えて計算します。",
-  "duration_estimate_wording": "走る時間に、信号などで止まる時間と曲がる時間を足した見積もりです。",
-  "candidate_order_wording": "所要時間と負荷の和が小さい順[周回は1kmあたりの和が小さい順]",
   "penalty_wording": "平地を走るより余分に踏む力と、避けたい道を通る道のりを、時間に直したもの",
   "cost_wording": "所要時間と負荷の和",
   "avoidance_multiplier_wording": "所要時間に掛けて費用にする倍率",

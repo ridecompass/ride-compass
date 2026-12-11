@@ -166,8 +166,7 @@ from app.domain.region import (
     DENSE_POINT_MIN_ZOOM,
     ROAD_TILE_MIN_ZOOM,
 )
-from app.domain.leg_costs import DURATION_ESTIMATE_WORDING, MISSING_TRAVEL_DATA_HEADING, MISSING_TRAVEL_DATA_WORDING
-from app.domain.route_search import CANDIDATE_ORDER_WORDING
+from app.domain.leg_costs import MISSING_TRAVEL_DATA_HEADING, MISSING_TRAVEL_DATA_WORDING
 from app.domain.ledger_costs import COST_WORDING, PENALTY_WORDING
 from app.domain.road_avoidance import AVOIDANCE_MULTIPLIER_WORDING
 from app.domain.cost_axes import LENS_QUANTITY_LABEL, LENS_UNIT
@@ -660,11 +659,9 @@ def main() -> None:
             "max_assumed_speed_kmh": MAX_ASSUMED_SPEED_KMH,
             # フロントが状態を問い合わせるとき、終わるまで待たせる秒（口が受け付ける上限そのもの）。
             "job_wait_seconds": JOB_WAIT_MAX_SECONDS,
-            # 利用者が入れる巡航速度の名前と、区間の速度の決め方の文と、所要時間の見積もりが何を足したものかの文と、候補の並べ方の文。
+            # 利用者が入れる巡航速度の名前と、区間の速度の決め方の文。
             "cruise_speed_label": CRUISE_SPEED_LABEL,
             "travel_model_wording": TRAVEL_MODEL_WORDING,
-            "duration_estimate_wording": DURATION_ESTIMATE_WORDING,
-            "candidate_order_wording": CANDIDATE_ORDER_WORDING,
             # 難所が何を数えるかと、費用の式と、道の避け方の倍率が何に掛かるかの文（名詞句）。費用を述べる画面の文が差し込む。
             "penalty_wording": PENALTY_WORDING,
             "cost_wording": COST_WORDING,

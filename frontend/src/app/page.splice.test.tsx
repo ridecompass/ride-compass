@@ -87,9 +87,7 @@ describe("区間の入れ替え", () => {
     const { user } = renderHome();
     await generateTwo(user);
     await startEditing(user);
-    await user.click(screen.getByRole("button", { name: translate("common.moreMenu") }));
-    expect(screen.queryByRole("button", { name: translate("route.candidate.gpx") })).toBeNull();
-    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("button", { name: translate("common.moreMenu") })).toBeNull();
     expect(routeLinesOnMap()).toHaveLength(2);
     expect(routeLinesOnMap()).toEqual(expect.arrayContaining([BASE.geometry.coordinates, OTHER.geometry.coordinates]));
     clickMap(ELSEWHERE);

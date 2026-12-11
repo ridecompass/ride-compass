@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/Button/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import { ClearRoutesIcon } from "@/components/ui/icons/lucideIcons";
 import RouteCandidateActions from "@/features/route/RouteCandidateActions/RouteCandidateActions";
-import { CandidateFiguresInfo } from "@/features/route/RouteOutcome/CandidateFigureNotes";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 
 interface RouteOutcomeHeaderActionsProps {
@@ -16,22 +15,18 @@ interface RouteOutcomeHeaderActionsProps {
 }
 
 /**
- * 「ルートの候補」の見出しの右。数字の見方の ⓘ の後に、選んでいる候補1本への操作（合成・GPX）を「その他」の奥に並べる。
- * 候補1本への操作は、編集の間は出さない（中身が編集面になり、相手の候補が選べない）。
+ * 「ルートの候補」の見出しの右端の「その他」: 選んでいる候補1本への操作（合成・GPX）を奥に並べる。
+ * 編集の間は出さない（中身が編集面になり、相手の候補が選べない）。
  */
 export default function RouteOutcomeHeaderActions({ planner }: RouteOutcomeHeaderActionsProps) {
   const t = useTranslations("route");
   const { results, splice } = planner;
   const target = splice.panel ? null : results.shownCandidate;
+  if (!target) return null;
   return (
-    <>
-      <CandidateFiguresInfo />
-      {target && (
-        <MoreMenu usage={t("candidate.moreUsage")}>
-          <RouteCandidateActions route={target} splice={splice} onClearSegment={() => results.selectSegment(null)} />
-        </MoreMenu>
-      )}
-    </>
+    <MoreMenu usage={t("candidate.moreUsage")}>
+      <RouteCandidateActions route={target} splice={splice} onClearSegment={() => results.selectSegment(null)} />
+    </MoreMenu>
   );
 }
 
