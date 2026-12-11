@@ -3,6 +3,7 @@
  * 出発地がまだ分からなければそれを出発地にする。「現在地に移動」は現在地だけを取り直し、「出発地を現在地に戻す」は出発地も
  * 置き直す。走行モードの間は、走行モードが受けた位置を現在地にし、出発地を戻すときもその位置を使う。出発地は手でも決められる。
  * 並走する要求は最後に出したものだけを反映する。位置が分からないことの印の項目は、最初の取得が決着するまで出さない。
+ * 取れなかった文と印の説明は、断られたときだけ位置情報の許可を案内する。
  *
  * ここで見ないもの:
  * - 位置が分からない間に天候・警報を取らないこと、印の項目をヘッダーに並べること、取り直した現在地へ地図を寄せること
@@ -18,13 +19,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installGeolocation, removeGeolocation, type PendingRequest } from "@/testing/geolocation";
 import type { Coordinates } from "@/types/route";
 
-import { useLocation } from "./useLocation";
+import { HOW_TO_PLACE_ORIGIN, LOCATE_ERROR_SHOWN_MS, useLocation } from "./useLocation";
 
 const HERE: Coordinates = { latitude: 35.6812, longitude: 139.7671 };
 const THERE: Coordinates = { latitude: 34.7025, longitude: 135.4959 };
 const PICKED: Coordinates = { latitude: 43.0687, longitude: 141.3508 };
 
-const FAILED = translate("common.location.failed");
+const DENIED = translate("common.location.denied");
 
 let requests: PendingRequest[];
 
@@ -79,6 +80,25 @@ describe("マウント時の自動取得", () => {
   });
 });
 
+// 許可していても、電波の届かない所（地下街等）や時間切れで取れないので、許可を案内するのは断られたときだけ。
+describe("取れなかった理由で案内を分ける", () => {
+  const howTo = { howTo: HOW_TO_PLACE_ORIGIN };
+  it.each([
+    { reason: "断られた", code: 1, text: "common.location.denied", effect: "common.location.deniedEffect" },
+    { reason: "位置が分からない", code: 2, text: "common.location.failed", effect: "common.location.effect" },
+    { reason: "時間切れ", code: 3, text: "common.location.failed", effect: "common.location.effect" },
+  ] as const)("$reason（$code）", ({ code, text, effect }) => {
+    const { result } = renderHook(() => useLocation(null, true));
+    requests[0].fail(code);
+    expect(result.current.locationFailure!.effect).toBe(translate(effect, howTo));
+
+    act(() => result.current.locateMe());
+    requests[1].fail(code);
+    expect(result.current.locateError).toBe(translate(text));
+    expect(result.current.locationFailure!.effect).toBe(translate(effect, howTo));
+  });
+});
+
 describe("「現在地に移動」の取り直し", () => {
   it("現在地だけを取り直して取れた位置を知らせ、分かっている出発地は動かさない", () => {
     const { result } = renderHook(() => useLocation(null, true));
@@ -104,11 +124,28 @@ describe("「現在地に移動」の取り直し", () => {
     requests[1].fail();
 
     expect(result.current.locating).toBe(false);
-    expect(result.current.locateError).toBe(FAILED);
+    expect(result.current.locateError).toBe(DENIED);
 
     act(() => result.current.locateMe());
     expect(result.current.locateError).toBeNull();
     expect(result.current.locating).toBe(true);
+  });
+
+  it("失敗の文は、読み終える長さが経つと消える", () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useLocation(null, true));
+      requests[0].succeed(HERE);
+      act(() => result.current.locateMe());
+      requests[1].fail();
+
+      act(() => vi.advanceTimersByTime(LOCATE_ERROR_SHOWN_MS - 1));
+      expect(result.current.locateError).toBe(DENIED);
+      act(() => vi.advanceTimersByTime(1));
+      expect(result.current.locateError).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("位置情報の無い端末では、取得中にせず文を出す", () => {

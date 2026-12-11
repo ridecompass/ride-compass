@@ -22,7 +22,7 @@ type Props = ComponentProps<typeof RouteForm>;
 /** 部品へ渡す値。生成の条件の欄（`conditions`）とほかの props を並べて渡し、`renderForm` が分ける。 */
 type Options = Partial<Props["conditions"]> &
   Partial<Omit<Props, "conditions">> & {
-    /** スマホの板の条件の顔として描くか（板の下の「ルート生成」は描かない）。 */
+    /** スマホの板の条件の顔として描くか（「ルート生成」は板の見出しが持つので描かない）。 */
     isMobile?: boolean;
   };
 
@@ -59,7 +59,7 @@ const BASE = {
   placing: true,
   foundAt: () => null,
   originFound: null,
-  sheetLevel: "medium",
+  closedItinerary: null,
   generation: IDLE_GENERATION,
 } satisfies Options;
 
@@ -112,7 +112,6 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
     selectPoint: vi.fn(),
     onPlace: vi.fn(),
     onOpenDetails: vi.fn(),
-    onOpenWaypoints: vi.fn(),
     ride: {
       departure: (disclosure: boolean) => <DepartureChip ride={RIDE} disclosure={disclosure} />,
       speed: (disclosure: boolean) => <SpeedChip ride={RIDE} disclosure={disclosure} />,
@@ -134,9 +133,8 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
       originFound,
       onPlace,
       onOpenDetails,
-      onOpenWaypoints,
       ride,
-      sheetLevel,
+      closedItinerary,
       generation,
       savedPlaces,
       here,
@@ -156,9 +154,8 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
             conditions={{ ...conditions, selectedPoint: selected, selectPoint: select }}
             generation={generation}
             onOpenDetails={onOpenDetails}
-            onOpenWaypoints={onOpenWaypoints}
             ride={ride}
-            sheetLevel={sheetLevel}
+            closedItinerary={closedItinerary}
             origin={origin}
             originManual={originManual}
             originLocated={originLocated}

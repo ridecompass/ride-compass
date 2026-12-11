@@ -1,19 +1,14 @@
 // 走行モードで追っている間の倍率。倍率のボタンで段を回して選ぶ（速さでは変えない——走る速さで倍率がじわじわ動くと
 // 読みにくい）。
 
-/** 走行モードの倍率のボタンが回す基準の倍率（押す順）。走り始めは先頭の中（曲がる所の交差点が地図の上で見分けられる。
- * 16で1pxが約2m）。段は2つずつ離し、押したら違いがはっきり分かるようにする。`reach`は絵の角の広がりで、段の名前の辞書の ID も兼ねる。 */
+/** 走行モードの倍率のボタンが回す基準の倍率（押す順。中は曲がる所の交差点が地図の上で見分けられる。16で1pxが約2m）。
+ * 走り始めは倍率を変えず、そのときの倍率を基準にする。段は2つずつ離し、押したら違いがはっきり分かるようにする。`reach`は絵の角の広がりで、段の名前の辞書の ID も兼ねる。 */
 export const RIDE_ZOOM_STEPS = [
   { reach: "middle", zoom: 16 },
   { reach: "far", zoom: 14 },
   { reach: "near", zoom: 18 },
 ] as const;
 export type RideZoomStep = (typeof RIDE_ZOOM_STEPS)[number];
-
-/** 追っている間の基準の倍率。この走行でまだ選んでいなければ（`chosen`がnull）最初の段。 */
-export function rideZoomBase(chosen: number | null): number {
-  return chosen ?? RIDE_ZOOM_STEPS[0].zoom;
-}
 
 /** 基準の倍率にいちばん近い段（つまんで段の間の倍率にしても、ボタンはその段の絵を出す）。等しく近ければ押す順で先の段。 */
 export function nearestRideZoomStep(zoom: number): RideZoomStep {

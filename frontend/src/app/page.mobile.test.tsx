@@ -5,8 +5,8 @@
  * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補の板へ移り、作り直しをやめると条件の板に残ること・
  * 候補の板の上の行に「走行開始」を置き、その下の旅程の帯で条件を変えると、変えた札に印を付け、候補の板のまま作り直せること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
- * 距離は「ルート生成」の右の距離のボタンから選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
- * 閉じた段の「ルート生成」の左に、どこから何を作るかを出し、押すと開くこと・
+ * 距離は旅程の距離の札で目盛りを開いて選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
+ * 閉じた段は旅程を横の帯で出し、札を押すとその部品だけを開き、経由地は段ごとに畳み方を変えること・
  * 中の段の間は地図の左下の全体図を出さないこと。閉じている間に候補が出たら小の段で開き、最後の段を開き直しても覚えていること
  * （閉じた板の見え方は CSS で決まるので、画面の撮影で見る）。
  *
@@ -100,6 +100,9 @@ describe("スマホの板", () => {
       name: translate("route.generate.countNamedValue", { count: String(routeGenerateConfig.default_max_routes) }),
     };
     expect(within(settingsBoard()).queryByRole("button", namedCount)).not.toBeInTheDocument();
+    // 「詳しい条件」と「経由地を追加」は中の段で出す。
+    expect(within(settingsBoard()).queryByRole("button", { name: translate("route.routeForm.details") })).toBeNull();
+    await user.click(grip());
     await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
     expect(originMark().draggable).toBe(false);
     expect(within(settingsBoard()).getByRole("button", namedCount)).toBeVisible();
@@ -339,15 +342,20 @@ describe("スマホの板", () => {
     await user.keyboard("{Escape}");
     expect(board().queryByRole("button", { name: waypointCount })).toBeNull();
 
-    // 経由地を1つ置く（行を足し、小窓を閉じてから地図を押す）。
+    // 経由地を1つ置く（中の段で行を足し、小窓を閉じてから地図を押す）。
     await user.click(grip());
+    await user.click(grip());
+    expect(boardLevel(settingsBoard())).toBe("medium");
     await user.click(board().getByRole("button", { name: translate("route.pointList.addWaypoint") }));
     await user.keyboard("{Escape}");
     clickMap(ELSEWHERE);
     expect(waypointRow()).toBeInTheDocument();
 
+    // 小の段は経由地の行と「経由地を追加」を隠し、件数の1行で出す。
+    pullGripDown();
     expect(boardLevel(settingsBoard())).toBe("small");
-    // 小の段の経由地の行は CSS で隠すので、件数の1行だけを見る。
+    expect(waypointRow()).toBeNull();
+    expect(board().queryByRole("button", { name: translate("route.pointList.addWaypoint") })).toBeNull();
     expect(board().getByText(waypointCount)).toBeInTheDocument();
 
     pullGripDown();

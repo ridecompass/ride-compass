@@ -11,7 +11,8 @@ import type { useSavedConditions } from "@/features/route/useSavedConditions";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import type { ReactNode } from "react";
 
-import { SHEET_CLOSED_HIDDEN } from "@/components/BottomSheet/BottomSheet";
+import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
+import { cn } from "@/lib/cn";
 import { TabsContent } from "@/components/ui/Tabs/Tabs";
 
 interface RouteDetailsFormProps {
@@ -47,7 +48,7 @@ export default function RouteDetailsForm({
   );
   return (
     <>
-      {/* スマホの板を閉じた段では隠す（板の見出しと、下の「ルート生成」だけを残す）。 */}
+      {/* スマホの板を閉じた段では隠す（板の見出しの行だけを残す）。 */}
       <KeptTabContent value="weights">
         {profilePicker}
         <RouteSettingsPanel
@@ -87,8 +88,9 @@ export default function RouteDetailsForm({
 
 // forceMount+data-stateでの表示切替。「保存済み」タブの名前の下書きはローカルstateで持つため、タブ切替のたびにアンマウントすると失われる。
 function KeptTabContent({ value, children }: { value: string; children: ReactNode }) {
+  const closedSheet = useSheetLevel() === "closed";
   return (
-    <TabsContent value={value} forceMount className={`data-[state=inactive]:hidden ${SHEET_CLOSED_HIDDEN} pt-2`}>
+    <TabsContent value={value} forceMount className={cn("data-[state=inactive]:hidden pt-2", closedSheet && "hidden")}>
       {children}
     </TabsContent>
   );

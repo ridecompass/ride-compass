@@ -159,8 +159,7 @@ export function useSpliceSession({
     [spliceOptions],
   );
 
-  const canEvaluate =
-    splice !== null && editingRoute !== null && splicedShape !== null && appliedAlternatives.length > 0;
+  const canEvaluate = splice !== null && splicedShape !== null && appliedAlternatives.length > 0;
   // 待っている処理（`from`）を終える。待つ間に評価から作る側へ移っていたら、作る側が終える。
   const endTask = (from: SpliceTask["status"], task: SpliceTask) =>
     updateSplice((current) => (current.task.status === from ? { ...current, task } : current));
@@ -233,7 +232,7 @@ export function useSpliceSession({
       const { spliced } = evaluated;
       // 既にある候補と同じ道なら、並べずにその候補を選ぶ。
       const sameRoute = sameRouteAs(spliced);
-      onApplied(sameRoute ? { existingRouteId: sameRoute.id } : { created: spliced, originId: editingRoute.id });
+      onApplied(sameRoute ? { existingRouteId: sameRoute.id } : { created: spliced, originId: splice.routeId });
       setSplice(null);
     } catch (error) {
       failTask(token, "applying", error);

@@ -117,3 +117,48 @@ def test_finds_quoted_screen_words_the_range_removed_from_the_dictionary(tmp_pat
         "docs/guide.md:2: 合成2",
     ]
     assert rn.issue_hits(set(), [{"number": 1, "title": "「基本」を直す", "body": None}], words) == ["#1 「基本」を直す: 基本"]
+
+
+def test_finds_prose_placing_screen_words_by_where_a_removed_definition_was(tmp_path):
+    """消えた定義の説明を消す前の版から読み（説明を書き直して定義の行だけを消した差分でも）、説明が囲んだ画面の語を
+    置き場（上下左右・隣）で語る文を拾う。置き場で語らない文は拾わない。"""
+    git(tmp_path, "init", "-q", "-b", "master")
+    _write(tmp_path, {
+        "app/bar.tsx": """\
+            /**
+             * 「作る」の左に置く1行。
+             */
+            export function GoneLead() {
+              return 1;
+            }
+        """,
+        "app/helper.py": '''\
+            def gone_helper():
+                """「保存」の隣に出す。"""
+        ''',
+    })
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "前")
+    _write(tmp_path, {
+        "app/bar.tsx": """\
+            /**
+             * 見出しの右に置く「作る」。
+             */
+            export function KeptButton() {
+              return 1;
+            }
+        """,
+        "app/helper.py": "",
+        "docs/guide.md": "板の下の「作る」を押す。\n「作る」の右の札と「保存」の隣。\n「作る」で作る。\n",
+    })
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "消す")
+
+    descriptions = rn.removed_descriptions(tmp_path, "HEAD^..HEAD", rn.removed_names(tmp_path, "HEAD^..HEAD"))
+
+    assert descriptions == {"GoneLead": "「作る」の左に置く1行。", "gone_helper": "「保存」の隣に出す。"}
+    assert rn.position_hits(tmp_path, rn.quoted_words(descriptions)) == [
+        "docs/guide.md:1: 下の「作る」",
+        "docs/guide.md:2: 「作る」の右",
+        "docs/guide.md:2: 「保存」の隣",
+    ]

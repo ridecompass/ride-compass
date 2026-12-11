@@ -5,8 +5,8 @@
  * 代役は MapLibre の振る舞いを真似ず、受けたものを記録して返すだけにする:
  * - ソース・レイヤー・地物の状態は `mapTrace/recordingMap.ts` へ記録し、`MapOnScreen` から読む。点は束ねない。
  * - 印（`Marker`）とポップアップ（`Popup`）は、渡された要素を地図の器へ置く（画面の問い合わせで引ける）。
- * - カメラの操作（`fitBounds`）とスタイルの取り直し（`setStyle`）は、引数を残す。向き（`setBearing`・`easeTo`・`jumpTo` の `bearing`）と
- *   倍率（`zoomIn`・`zoomOut`・`jumpTo` の `zoom`）は、受けた値をそのまま今の値にする（動きの途中は無い）。
+ * - カメラの操作（`fitBounds`・`easeTo` の中心と倍率）とスタイルの取り直し（`setStyle`）は、引数を残す。向き（`setBearing`・`easeTo`・`jumpTo` の `bearing`）と
+ *   倍率（`zoomIn`・`zoomOut`・`easeTo`・`jumpTo` の `zoom`）は、受けた値をそのまま今の値にする（動きの途中は無い）。見えている範囲は動かさない。
  * - 位置の換算（`project`）は、テストが置いた範囲（`moveTo`）を描画面へ線形に当てる。
  * - 操作を受けない地図（`interactive: false`。本体の地図に添える小さな地図）は、本体の地図と分けて `insetMapOnScreen` で引く。向きが変わったら "rotate" だけを出す。
  * - `addProtocol` で登録された受け手は、`protocolHandler` で引ける（テストが要求を渡して呼ぶ）。
@@ -23,6 +23,7 @@ import type { StyleLayer } from "./mapTrace/recordingMap";
 import type { PointedFeature } from "./maplibreStandIn/evented";
 import {
   lastDrawnMap,
+  type EasedCamera,
   type FittedBounds,
   type RefreshedTiles,
   type StandInMap,
@@ -70,6 +71,8 @@ export interface MapOnScreen {
   markers(): { coordinates: Coordinates; draggable: boolean; element: HTMLElement; screenRotationDeg: number }[];
   /** 地図を範囲へ寄せた（`fitBounds`）ときの範囲と倍率の上限を、寄せた順に。 */
   fits(): readonly FittedBounds[];
+  /** 地図を`easeTo`で動かしたときの中心と倍率を、動かした順に。 */
+  eases(): readonly EasedCamera[];
   /** タイルを取り直させた（`refreshTiles`）ソースと座標を、取り直させた順に。 */
   refreshedTiles(): readonly RefreshedTiles[];
   /** 求めたスタイル（最初の1つと、取り直しの分）。 */
@@ -82,6 +85,8 @@ export interface MapOnScreen {
   rotateByHand(bearing: number): void;
   /** 利用者が地図を動かす（範囲と倍率を置いて "moveend" を出す）。 */
   moveTo(bounds: ViewBounds, zoom: number): void;
+  /** 利用者が地図に指を置く（地図の描画面に "pointerdown" を出す）。 */
+  touch(): void;
   /** 地図の手ぶりの操作（`dragPan` 等）のうち、止めているものの名前。 */
   stoppedGestures(): string[];
   /** レイヤーの今の塗りの宣言。無いレイヤーは undefined。 */
@@ -121,6 +126,7 @@ function onScreen(map: StandInMap): MapOnScreen {
         screenRotationDeg: marker.screenRotationDeg(),
       })),
     fits: () => map.fits,
+    eases: () => map.eases,
     refreshedTiles: () => map.refreshed,
     styles: map.styles,
     zoom: () => map.getZoom(),
@@ -129,6 +135,7 @@ function onScreen(map: StandInMap): MapOnScreen {
       map.turn(bearing, { originalEvent: new Event("touchmove") });
     },
     moveTo: (bounds, zoom) => map.moveTo(bounds, zoom),
+    touch: () => map.getCanvas().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })),
     stoppedGestures: () => map.stoppedGestures(),
     layerPaint: (layerId) => map.content.layer(layerId)?.paint,
   };

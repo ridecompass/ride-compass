@@ -9,8 +9,7 @@ import type { Coordinates, LocationSource, PinRole, PointTarget } from "@/types/
 import { originMarkColor, PIN_MARK_BACKGROUND, PinMark, pinMarkName } from "@/components/PinMark/PinMark";
 import { runWhenStyleReady } from "@/features/map/layers/mapStyleOps";
 
-/** 出発地点を見せる倍率（地図を作ったとき・出発地点が変わったとき）。 */
-export const ORIGIN_ZOOM = 13;
+import { revealPoint } from "./mapCamera";
 
 // 地点のピンの器: 白い丸（`PIN_MARK_BACKGROUND`）。出発地・経由地・目的地で同じ形にし、中の記号（PinMark）をReactでportalして
 // 描く。左右対称なので、アンカーは地点＝中心（"center"）。影はどの配色の上でも輪郭が消えないため、touch-action:noneは指の起点が
@@ -100,8 +99,8 @@ export function useMapMarkers(
     latest.current.onPointSelect(target);
     return true;
   };
-  // 出発地点をドラッグで動かした直後の1回だけ、位置の更新でカメラを動かさない（その地点は既に画面に見えている）。
-  const skipNextFlyToRef = useRef(false);
+  // 出発地点をドラッグで動かした直後の1回だけ、位置の更新でカメラを動かさない（重ねた部品の下へ置いても、指で置いた所から動かさない）。
+  const skipNextRevealRef = useRef(false);
 
   // 地図を片付けたら、印は破棄した地図に付いたままなので捨てる（Strict Modeの二重マウントで、残った印が新しい地図に付かない）。
   useEffect(
@@ -120,10 +119,10 @@ export function useMapMarkers(
     if (!map) return;
 
     const applyLocation = () => {
-      if (skipNextFlyToRef.current) {
-        skipNextFlyToRef.current = false;
+      if (skipNextRevealRef.current) {
+        skipNextRevealRef.current = false;
       } else {
-        map.flyTo({ center: [location.longitude, location.latitude], zoom: ORIGIN_ZOOM });
+        revealPoint(map, location);
       }
 
       if (markerRef.current && appliedMarkerSourceRef.current === locationSource) {
@@ -135,7 +134,7 @@ export function useMapMarkers(
         setOriginMark({ element, color });
         markerRef.current = addPointMarker(map, location, element, latest.current.pointsEditable, {
           onMove: (coordinates) => {
-            skipNextFlyToRef.current = true;
+            skipNextRevealRef.current = true;
             latest.current.onOriginMove(coordinates);
           },
           onPress: () => pressPoint({ role: "origin" }),

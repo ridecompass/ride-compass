@@ -2,7 +2,7 @@
 
 import type { ComponentProps, ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import BottomSheet, { SHEET_CLOSED_HIDDEN } from "@/components/BottomSheet/BottomSheet";
+import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
@@ -82,15 +82,17 @@ function outcomeParts({
         generation={generation}
         splice={splice}
         profileLayers={profileLayers}
-        itinerary={isMobile ? outcomeItinerary : undefined}
         mapTheme={mapTheme}
-        onOpenDetail={
+        mobile={
           isMobile
-            ? () => {
-                panels.setOutcomeDetail(true);
-                panels.setSheetLevel("medium");
+            ? {
+                itinerary: outcomeItinerary,
+                onOpenDetail: () => {
+                  panels.setOutcomeDetail(true);
+                  panels.setSheetLevel("medium");
+                },
               }
-            : undefined
+            : null
         }
       />
     ),
@@ -248,8 +250,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const t = useTranslations();
   if (!isMobile || !panels.panelsShown) return null;
   const { results } = route;
-  if (panels.spliceScreen && route.splice.panel)
-    return <MobileSpliceSheet {...route.splice.panel} nameOf={results.nameOf} />;
+  if (panels.spliceScreen) return <MobileSpliceSheet {...panels.spliceScreen} nameOf={results.nameOf} />;
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   if (panels.mobileFace === "routeSettings") {
     const backToOutcome = results.hasRoutes && (
@@ -315,7 +316,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
           />
         }
       >
-        <div className={`contents ${SHEET_CLOSED_HIDDEN}`}>
+        <div className="contents" hidden={panels.sheetLevel === "closed"}>
           <RouteOutcomeDetail results={results} profileLayers={props.profileLayers} />
         </div>
       </BottomSheet>

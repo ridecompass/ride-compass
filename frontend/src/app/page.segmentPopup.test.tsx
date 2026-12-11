@@ -10,7 +10,7 @@
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
@@ -22,6 +22,7 @@ import {
   roadClassCatalog,
 } from "@/testing/clientConfig";
 import {
+  FAR_VIEW,
   HERE,
   LOOP_CONDITIONS,
   candidateCards,
@@ -88,6 +89,7 @@ describe("区間の小窓", () => {
     );
 
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore);
+    act(() => mapOnScreen().moveTo(FAR_VIEW, 14));
     await user.click(screen.getByRole("button", { name: translate("map.popup.focus") }));
     await waitFor(() => expect(mapOnScreen().fits()).toHaveLength(fitsBefore + 1));
   });

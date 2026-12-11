@@ -51,7 +51,7 @@ interface HomeMapPaneProps {
   tapMode: MapTapMode;
   /** 地図に出した一時の選択（選んだ区間・小窓）の持ち主のパネル。 */
   selectionOwner: string | null;
-  /** 地図を寄せる地点（住所の検索で置いた地点・取り直した現在地）。 */
+  /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。見えている所の外なら地図をそこへ動かす。 */
   focusPoint: Coordinates | null;
   onFocusPoint: (point: Coordinates) => void;
   isMobile: boolean;
@@ -127,7 +127,7 @@ export default function HomeMapPane({
     ) : null;
 
   return (
-    <div ref={paneRef} className="app-map-pane relative min-h-0 flex-1">
+    <div ref={paneRef} className="app-map-pane relative min-h-0 flex-1" onPointerDown={place.dismissLocateError}>
       <MapView
         routes={route.mapRoutes}
         {...splice.map}
@@ -187,10 +187,10 @@ export default function HomeMapPane({
       <div
         {...mapOverlayEdge("top")}
         ref={lensRowRef}
-        className="group/fit pointer-events-none absolute inset-x-0 top-3 z-(--z-map-control) flex justify-center px-[calc(var(--map-ctrl-margin)_+_var(--map-ctrl-column-width)_+_var(--space-2))]"
+        className="group/fit pointer-events-none absolute inset-x-0 top-(--map-top-left-inset) z-(--z-map-control) flex justify-center px-(--map-top-center-side)"
       >
         <div
-          className="flex min-w-0 justify-center group-data-[cramped=true]/fit:mt-[calc(var(--map-ctrl-button-size)_+_0.5rem)] group-data-[cramped=true]/fit:mr-auto group-data-[cramped=true]/fit:-ml-[calc(var(--map-ctrl-margin)_+_var(--map-ctrl-column-width)_+_var(--space-2)_-_0.75rem)]"
+          className="flex min-w-0 justify-center group-data-[cramped=true]/fit:mt-[calc(var(--map-top-left-second)_-_var(--map-top-left-inset))] group-data-[cramped=true]/fit:mr-auto group-data-[cramped=true]/fit:-ml-[calc(var(--map-top-center-side)_-_var(--map-top-left-inset))]"
           {...{ [FIT_NATURAL_ATTRIBUTE]: "" }}
         >
           <LensControl {...mapView.lensControl} />

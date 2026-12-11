@@ -1,7 +1,8 @@
 /**
  * `app/page.tsx`——トップページのうち、地図を押したときに起きること。
  *
- * 見ること: 地図を押したときに効いているパネルが何を選び・出すかと、地図の選択・収め方がパネルの選択に従うこと。選んでいる候補の名前の札（カードと同じ名前）。
+ * 見ること: 地図を押したときに効いているパネルが何を選び・出すかと、地図の選択・収め方がパネルの選択に従うこと。地図を動かすのは
+ * 見せたいもの（ルート・地点）が見えている所の外のときだけで、倍率を寄せないこと。選んでいる候補の名前の札（カードと同じ名前）。
  *
  * ここで見ないもの: 地図に置く地点（ピン・名前のある点・目的地・保存済みの地点）は`app/page.places.test.tsx`が、小窓がいつも1つで
  * 最後に押した物の中身を出すことと道の小窓は`app/page.popups.test.tsx`が、ルートの近くの点の描き方と点の小窓は
@@ -9,7 +10,7 @@
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POINT_TILE_SOURCES } from "@/features/map/scene/groups/points";
@@ -17,6 +18,7 @@ import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
 import {
   DESTINATION,
   ELSEWHERE,
+  FAR_VIEW,
   FIRST,
   HERE,
   LOOP_CONDITIONS,
@@ -37,6 +39,7 @@ import {
   pointRowName,
 } from "@/testing/homePage";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
+import { installGeolocation } from "@/testing/geolocation";
 import { makeGenerationConditions, makeRouteSegment } from "@/testing/routeFixtures";
 import { translate } from "@/i18n/config";
 
@@ -203,17 +206,21 @@ describe("地図で扱えること", () => {
 });
 
 describe("ルートを収める", () => {
-  it("生成すると選んでいる先頭の1本へ収め、候補のカード（今選んでいるカードも）を押すとその1本へ収め直し、地図の候補の線を押して選んだときは収め直さない", async () => {
+  it("ルートが見えている所の外なら、生成すると選んでいる先頭の1本へ今より寄らずに収め、候補のカード（今選んでいるカードも）を押すとその1本へ収め直し、地図の候補の線を押して選んだときは収め直さない", async () => {
     const { user } = renderHome();
+    act(() => mapOnScreen().moveTo(FAR_VIEW, 12));
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(2));
     // 先頭の1本は東へ、2本目は北へ伸びるので、全部の候補を収めると両方を含む四角になる。
     await waitFor(() =>
-      expect(mapOnScreen().fits().at(-1)?.bounds).toEqual([
-        [139.7, 35.7],
-        [139.71, 35.7],
-      ]),
+      expect(mapOnScreen().fits().at(-1)).toEqual({
+        bounds: [
+          [139.7, 35.7],
+          [139.71, 35.7],
+        ],
+        maxZoom: 12,
+      }),
     );
 
     await user.click(candidateCards()[1]);
@@ -240,6 +247,34 @@ describe("ルートを収める", () => {
     ]);
     expect(linesOn("route-selected")).toEqual([SECOND.geometry.coordinates]);
     expect(mapOnScreen().fits()).toHaveLength(fitted);
+  });
+
+  it("ルートが見えている所に全部入っていれば、生成してもカードを押しても地図を動かさない", async () => {
+    const { user } = renderHome();
+    act(() => mapOnScreen().moveTo({ west: 139.69, south: 35.69, east: 139.72, north: 35.72 }, 15));
+    jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
+    await user.click(candidateCards()[1]);
+    expect(mapOnScreen().fits()).toEqual([]);
+    expect(mapOnScreen().zoom()).toBe(15);
+  });
+});
+
+describe("地点を見せる", () => {
+  it("「現在地に移動」は、現在地が見えている所の外なら倍率を変えずにそこへ動かし、中なら動かさない", async () => {
+    installGeolocation(HERE);
+    const { user } = renderHome();
+    const locate = () => user.click(screen.getByRole("button", { name: translate("map.locate.label") }));
+
+    act(() => mapOnScreen().moveTo(FAR_VIEW, 12));
+    await locate();
+    expect(mapOnScreen().eases()).toEqual([{ center: [HERE.longitude, HERE.latitude] }]);
+    expect(mapOnScreen().zoom()).toBe(12);
+
+    act(() => mapOnScreen().moveTo({ west: 139.69, south: 35.69, east: 139.71, north: 35.71 }, 12));
+    await locate();
+    expect(mapOnScreen().eases()).toHaveLength(1);
   });
 });
 

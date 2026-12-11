@@ -31,7 +31,8 @@ interface MapNavigationControlProps {
     headingUp: boolean;
     following: boolean;
     onCompass: () => void;
-    zoomBase: number;
+    /** 走り始めの倍率を受けるまではnull。 */
+    zoomBase: number | null;
     onNextZoom: () => void;
   } | null;
 }
@@ -140,10 +141,10 @@ function rideCompassLabel({
 }
 
 /** 走行モードの倍率のボタン: 押すたびに基準の倍率を中→遠→近と回す。絵は基準の倍率にいちばん近い段。 */
-function RideZoomButton({ zoomBase, onNextZoom }: { zoomBase: number; onNextZoom: () => void }) {
+function RideZoomButton({ zoomBase, onNextZoom }: { zoomBase: number | null; onNextZoom: () => void }) {
   const t = useTranslations("map.navigation");
   const tCommon = useTranslations("common");
-  const step = nearestRideZoomStep(zoomBase);
+  const step = nearestRideZoomStep(zoomBase ?? RIDE_ZOOM_STEPS[0].zoom);
   return (
     <Button
       variant="mapCtrl"
