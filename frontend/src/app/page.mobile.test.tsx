@@ -254,11 +254,11 @@ describe("スマホの板", () => {
     const board = within(await screen.findByRole("region", { name: translate("route.outcome.list") }));
     const list = board.getByRole("list", { name: translate("route.outcome.list") });
     const ride = board.getByRole("button", { name: translate("route.candidate.ride") });
-    const chip = (name: Parameters<typeof translate>[0]) =>
+    const chip = (name: string) =>
       board.getByRole("button", {
-        name: new RegExp(`^${translate("conditions.bar.withValue", { name: translate(name), value: "" })}`),
+        name: new RegExp(`^${translate("conditions.bar.withValue", { name, value: "" })}`),
       });
-    const speedChip = () => chip("conditions.speed.name");
+    const speedChip = () => chip(translate("conditions.speed.name"));
     const remake = () => board.queryByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) });
     /** 画面の並び（上の行・帯・カード・カードの下の行）を、要素の前後で見る。 */
     const expectOrder = (...elements: HTMLElement[]) =>
@@ -272,7 +272,7 @@ describe("スマホの板", () => {
       board.getByRole("button", { name: CHANGE_CONDITIONS }),
       board.getByRole("button", { name: translate("common.moreMenu") }),
       ride,
-      chip("conditions.departure.name"),
+      chip(translate("conditions.departure.name")),
       speedChip(),
       list,
       board.getByRole("button", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }),
@@ -291,7 +291,7 @@ describe("スマホの板", () => {
     await user.type(speed, "25");
     await user.keyboard("{Escape}");
     expect(speedChip()).toHaveAttribute("data-changed", "true");
-    expect(chip("conditions.departure.name")).not.toHaveAttribute("data-changed");
+    expect(chip(translate("conditions.departure.name"))).not.toHaveAttribute("data-changed");
 
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     const before = jobs.submitted.length;
