@@ -197,7 +197,7 @@ PYTHONUTF8=1 backend/.venv/Scripts/python.exe -m pytest backend/tests/<テスト
   （本番のimageの`npm run build`は型を検査する）。
 - **CIの`e2e`はビルドしない。** `frontend-image`が本番と同じ引数で作った像の中のアプリを受け取り、`E2E_APP_DIR`に
   広げて`playwright test`で起こす（`playwright.config.ts: webServer`）。像は本番のbackendの宛先を焼き込むので、モックの宛先は
-  `E2E_API_BASE`で渡り（`e2e/fixtures.ts: API_BASE`）、モックの無い要求は`e2e/fixtures.ts: installApiMocks`が接続の拒否で返す。
+  `E2E_API_BASE`で渡り（`e2e/apiMocks.ts: API_BASE`）、モックの無い要求は`e2e/apiMocks.ts: installApiMocks`が接続の拒否で返す。
   手元で同じ形を試すときは、`NEXT_PUBLIC_API_URL`・`NEXT_PUBLIC_TILE_BASE_URL`・`BACKEND_INTERNAL_URL`に同じ宛先を入れて
   ビルドし、`E2E_API_BASE`にその宛先を入れて`playwright test`を回す。
 - **CIの`e2e`は、段1（静的検査・単体のテスト・像の確かめ）が全部通ってから始まる。** 段1で落ちた版では始まらず、
@@ -223,7 +223,7 @@ PYTHONUTF8=1 backend/.venv/Scripts/python.exe -m pytest backend/tests/<テスト
 - 開発機ではworkers=1で走る（`playwright.config.ts`。1つのサーバーへ複数のChromiumが同時に地図を読みに行くと、ページ遷移とフックが30秒の枠を超える）。
 - **実データ・実backendで見る系統は、`frontend/e2e-live/`に置き、`playwright.live.config.ts`で
   走らせる。CIには載せない。** モックで決定的に回す`frontend/e2e/`と同じ場所に混ぜない。
-  - **見るもの**: モック（`e2e/fixtures.ts: installApiMocks`）が本物の代わりに返しているもの——
+  - **見るもの**: モック（`e2e/apiMocks.ts: installApiMocks`）が本物の代わりに返しているもの——
     基礎地図・タイル・費用の軸の一覧・ルート生成・気象——に本物が来たときにだけ起きる壊れ方（描かれない・
     値が来ない・押すと例外で開かない）。1シナリオ＝1枚のページ＝1本の幹で、重い段取り（開く・生成）を
     1回だけ払い、その先の枝をまとめて見る。枝は見終えたら戻し、戻ったかは`e2e/pageHelpers.ts`の指紋で
@@ -260,13 +260,13 @@ PYTHONUTF8=1 backend/.venv/Scripts/python.exe -m pytest backend/tests/<テスト
 - **画面を撮る道具は`frontend/capture/`に置き、`playwright.capture.config.ts`で走らせる。テストではなく、CIに載せない**
   （判定を持たず、画像を出すだけ。Pull Requestの修正後のキャプチャと、見た目を変えない変更の前後の一致に使う）。入口は`node scripts/capture.mjs`の1つで、引数と使い方は
   スクリプトの先頭にある。撮影は「開く版」（`--app`: 本番・作業ツリー・git の版）×「応答」（`--api`: e2e のモック
-  `frontend/e2e/fixtures.ts: installApiMocks`・本物の backend。`--backend` で選んだパスの頭だけを作業ツリーの backend が返す）×「脚本」
+  `frontend/e2e/apiMocks.ts: installApiMocks`・本物の backend。`--backend` で選んだパスの頭だけを作業ツリーの backend が返す）×「脚本」
   （`frontend/capture/context.ts: CaptureScript`）に分かれ、手元で起動する版には本番と同じ組の環境変数を渡す（渡していなければ撮る前に止まる）。
   見せたい状態（位置・レイヤー・レンズ・凡例・応答の差し替え等）は引数でなく脚本で書く。脚本は受け取る口だけを使い何も読み込まない（だから作業ツリーの外に置ける）。
   地図を開く・レンズを選ぶ・読み終わりを待つ段取りは`e2e-live/mapReads.ts`、画面を進める段取りは
   `e2e/fixtures.ts`・`e2e/states.ts`を使い、書き直さない。地図に描かれた、押すと開くもの（点・ルートの区間・乗り換えの帯等）は、
   経度・緯度を渡さずに`e2e/liveMap.ts: clickFeature`で押し、道は`e2e/liveMap.ts: longPressRoad`で長押しする。撮れる対象・呼べる段取りを増やすときは口を変えず、地図の当たり判定の
-  宣言（scene の`hitTargets`）か、e2e の段取りと応答の雛形（`e2e/fixtures.ts`・`e2e/mockResponses.ts`・`e2e/states.ts`・`src/testing/costAxes.ts`・`src/testing/clientConfig.ts`）へ足す。
+  宣言（scene の`hitTargets`）か、e2e の段取りと応答の雛形（`e2e/fixtures.ts`・`e2e/apiMocks.ts`・`e2e/mockResponses.ts`・`e2e/states.ts`・`src/testing/costAxes.ts`・`src/testing/clientConfig.ts`）へ足す。
 
 ## 付録
 

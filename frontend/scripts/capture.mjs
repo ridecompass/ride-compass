@@ -8,7 +8,7 @@
 // 手元で起動する。取り出しは版の commit ごとに、ビルドは版の中身と渡す環境変数の組が前のビルドと同じときだけ使い回す（作業ツリーの
 // 版は、git が無視しない frontend のファイルの中身で見分ける）。撮る手順（capture/・playwright.capture.config.ts）とモック（e2e/）と
 // Playwright も開く版のものを使い（脚本はその版の口に合わせて書く）、その版の撮る手順が受けない引数は撮る前に断る。
-// --api は応答: mock（既定）は e2e/fixtures.ts: installApiMocks（backend も外部も要らない）。<backend のオリジン> は本物の backend で、
+// --api は応答: mock（既定）は e2e/apiMocks.ts: installApiMocks（backend も外部も要らない）。<backend のオリジン> は本物の backend で、
 // 地図の塗り（道路タイル）はこちらでしか出ない（本番の宛先は docs/architecture/tech-stack.md「本番の宛先」）。
 // 手元で起動する版には、本番と同じ組の環境変数（frontendEnv）を渡す。frontend のコードが読む環境変数がその組に無ければ、撮る前に止まる。
 // --backend は、ブラウザがそのパスの頭（例: /api/jma-tile/）で --api の backend へ取りに行くものだけを、作業ツリーの backend
@@ -33,7 +33,7 @@ import { fail, frontendRoot, playwrightCli, prepareBrowser, run } from "./captur
 import { builtWith, checkoutRef, worktreeFingerprint } from "./capture/versions.mjs";
 import { imageEnv, productionOrigins } from "./image.mjs";
 
-/** e2e/fixtures.ts: installApiMocks が待ち受ける向け先。ビルドの環境変数に別の向け先があっても、モックへ向ける。 */
+/** e2e/apiMocks.ts: installApiMocks が待ち受ける向け先。ビルドの環境変数に別の向け先があっても、モックへ向ける。 */
 const MOCKED_API = "http://localhost:8000";
 /** frontend/e2e・e2e-live・devサーバーと取り合わないポート。 */
 const LOCAL_PORT = "3300";

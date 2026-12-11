@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { installApiMocks, installMapFinder } from "./fixtures";
+import { installApiMocks } from "./apiMocks";
+import { installMapFinder } from "./liveMap";
 import { scanPinch, scanSpacingUtilities } from "./componentScans";
 import { installPageHelpers } from "./pageHelpers";
 import { scanLayout, scanOverflowingContent } from "./scans";
