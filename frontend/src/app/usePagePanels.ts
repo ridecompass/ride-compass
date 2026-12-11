@@ -18,7 +18,7 @@ export type Panel = "routeSettings" | "routeOutcome";
 
 /**
  * 地図を押したときの意味を、効いているパネルから決める（地図を触った副作用で、いま見ていない面の状態が変わらない）。
- * 「ルート設定」の条件タブは地点、編集中は乗り換える区間、ほかは押した物を開く（走行中も同じ）。
+ * 「ルート設定」で条件を出している間（詳しい条件の板を開いていない）は地点、編集中は乗り換える区間、ほかは押した物を開く（走行中も同じ）。
  */
 export function mapTapModeOf(panel: Panel | null, settingsTab: SettingsTab, editing: boolean): MapTapMode {
   if (editing) return "splice";
@@ -26,7 +26,7 @@ export function mapTapModeOf(panel: Panel | null, settingsTab: SettingsTab, edit
 }
 
 /**
- * 画面の枠: デスクトップの区分の開閉・モバイルの板の顔と段・地図で効いているパネル。
+ * 画面の枠: デスクトップの左の列の畳み・モバイルの板の顔と段・地図で効いているパネル。
  * `navigating` は走行モードの間（パネルは帯の「ルート」で出す）。`hasRoutes` は候補が1本でもあるか。`splicing` は区間を入れ替えているか。
  */
 export function usePagePanels({

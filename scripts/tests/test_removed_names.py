@@ -3,6 +3,7 @@
 一時ディレクトリに作った小さなリポジトリで、名前を消すコミットを作って確かめる。
 """
 
+import json
 import textwrap
 from pathlib import Path
 
@@ -80,3 +81,39 @@ def test_finds_open_issues_naming_removed_names():
         "#1 gone_name を直す: gone_name",
         "#1 gone_name を直す: old_module.py",
     ]
+
+
+def test_finds_quoted_screen_words_the_range_removed_from_the_dictionary(tmp_path):
+    """辞書から消えた・変わった値を、対になる囲みの中でだけ拾う。今の辞書の値・文書の見出し・置き換えを除いて1字の値は拾わない。
+    コードの文字列はテストのファイル（テスト名）でだけ拾う。"""
+    git(tmp_path, "init", "-q", "-b", "master")
+    before = {"route": {"targetDistance": "距離を指定", "basic": "基本", "count": "{count}回", "tab": "合成{number}",
+                        "kept": "指定なし", "heading": "走りの記録"}}
+    _write(tmp_path, {"frontend/messages/ja.json": json.dumps(before, ensure_ascii=False, indent=2) + "\n"})
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "前")
+    after = {"route": {"kept": "指定なし", "noDistanceUsage": "距離を指定せずに作ります。", "tab": "組み合わせ{number}"}}
+    _write(tmp_path, {
+        "frontend/messages/ja.json": json.dumps(after, ensure_ascii=False, indent=2) + "\n",
+        "docs/guide.md": """\
+            ## 走りの記録
+            「距離を指定」の入り切り。距離を指定せずに作る。「基本」タブと「合成2」と`合成コスト/長さ`。
+            下記「走りの記録」。「5回」。「指定なし」。
+        """,
+        "app/view.py": '"""基本`value`を返す。"""\n',
+        "app/view.ts": 'export const label = "「基本」";\n',
+        "app/view.test.ts": 'it("「基本」で閉じる", () => {});\n',
+    })
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "消す")
+
+    words = rn.removed_words(tmp_path, "HEAD^..HEAD")
+
+    assert words == {"距離を指定", "基本", "合成{number}"}
+    assert rn.prose_hits(tmp_path, set(), words) == [
+        "app/view.test.ts:1: 基本",
+        "docs/guide.md:2: 距離を指定",
+        "docs/guide.md:2: 基本",
+        "docs/guide.md:2: 合成2",
+    ]
+    assert rn.issue_hits(set(), [{"number": 1, "title": "「基本」を直す", "body": None}], words) == ["#1 「基本」を直す: 基本"]

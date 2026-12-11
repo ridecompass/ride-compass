@@ -27,7 +27,7 @@ async function pressableParts(page: Page, insideOpened = false): Promise<Part[]>
       const opened = opener && document.getElementById(opener.getAttribute("aria-controls") ?? "");
       const found: Part[] = [];
       for (const el of document.querySelectorAll(selector)) {
-        // 案内（「やめる」）と説明の面は説明を見る状態の部品で、押しても説明を出さない。
+        // 案内（「キャンセル」）と説明の面は説明を見る状態の部品で、押しても説明を出さない。
         if (el.closest("[data-usage-guide]")) continue;
         if (insideOpened && !opened?.contains(el)) continue;
         const r = el.getBoundingClientRect();
@@ -82,7 +82,7 @@ for (const width of Object.keys(WIDTHS) as WidthName[]) {
     expect(openers.length, "浮きパネルの開くボタンが見つからない").toBeGreaterThan(3);
 
     // 開くボタンごとに「中を見る」で浮きパネルを開き、中の部品を1つずつ押す。浮きパネルは終えたあとも開いたまま残り、
-    // 次の開くボタンを覆うことがあるので、開くボタンごとに「やめる」で終えて Esc で閉じ、入り直す。
+    // 次の開くボタンを覆うことがあるので、開くボタンごとに「キャンセル」で終えて Esc で閉じ、入り直す。
     const panel = page.getByRole("dialog", { name: translate("common.usageGuide.popover") });
     const opened = page.locator('[data-usage-opens][aria-expanded="true"]');
     let inside = 0;

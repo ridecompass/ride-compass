@@ -113,7 +113,7 @@ function HomeMap({ open }: { open: boolean }) {
     if (isMobile && !panels.panelsShown) return;
     openConditions();
   }
-  // 探した・保存した地点を置いたら、置いた地点を選んで「ルート設定」の条件タブにその行を見せる（ピンを地図でつかんで直す
+  // 探した・保存した地点を置いたら、置いた地点を選んで「ルート設定」の条件にその行を見せる（ピンを地図でつかんで直す
   // ため。足した経由地は`conditions.placeFound`が選ぶ）。
   function placeFound(role: PinRole, candidate: PlaceCandidate, waypointIndex: number | null) {
     conditions.placeFound(role, candidate, waypointIndex);
@@ -127,7 +127,7 @@ function HomeMap({ open }: { open: boolean }) {
   // 出発地が仮の地点のまま「生成」を押した回数（押すたびに出発地の行へ寄せ直す）。出発地が実際の位置になったら0に戻す。
   const [originAsks, setOriginAsks] = useState(0);
   if (originLocated && originAsks !== 0) setOriginAsks(0);
-  // 出発地の行を「ルート設定」の条件タブに出し、置き方へ導く。
+  // 出発地の行を「ルート設定」の条件に出し、置き方へ導く。
   function askOrigin() {
     conditions.selectPoint({ role: "origin" });
     openConditions();

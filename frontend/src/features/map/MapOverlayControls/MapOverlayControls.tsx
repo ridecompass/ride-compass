@@ -78,7 +78,7 @@ export default function MapOverlayControls({
 }: MapOverlayControlsProps) {
   const t = useTranslations("map.overlay");
   const tCommon = useTranslations("common");
-  // 画面の名前（「表示」のボタンが開く一覧の見出し）。
+  // 画面の名前（「情報」のボタンが開く一覧の見出し）。
   const listName = t("listName");
   const handlers = { onLegendEntryToggle, onLegendAxisSetHidden };
   const shownCount = layers.filter((layer) => layer.on).length;

@@ -96,7 +96,10 @@ export function DistanceSetting({ conditions }: { conditions: DistanceConditions
           text={[
             t("route.routeForm.distanceGuide"),
             ...(distanceToleranceRatio === undefined ? [] : [toleranceSentence(distanceToleranceRatio, distanceInput)]),
-            t("route.routeForm.distanceGuideOff", { costWording: routeGenerateConfig.cost_wording }),
+            t("route.routeForm.distanceGuideOff", {
+              costWording: routeGenerateConfig.cost_wording,
+              noDistance: t("route.routeForm.noDistance"),
+            }),
             t("route.routeForm.distanceGuideBusy", { km: String(routeGenerateConfig.busy_safe_distance_km) }),
           ].join("\n")}
         />

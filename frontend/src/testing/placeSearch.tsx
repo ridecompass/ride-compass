@@ -1,5 +1,5 @@
 /**
- * 地点を住所・施設で探す小窓（`features/route/PlaceSearch/PointSearch.tsx`）を、「ルート設定」の条件タブの目的地の行から開いて操る足場。
+ * 地点を住所・施設で探す小窓（`features/route/PlaceSearch/PointSearch.tsx`）を、「ルート設定」の条件の目的地の行から開いて操る足場。
  * 描くのは`testing/routeForm.tsx: renderForm`で、保存した地点と履歴は本物の置き場（この端末の保存）を通すので、使うテストは`beforeEach`で
  * `window.localStorage.clear()`を呼ぶ。
  */

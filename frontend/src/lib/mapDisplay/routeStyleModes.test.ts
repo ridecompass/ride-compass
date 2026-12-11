@@ -5,7 +5,7 @@
  * その区間が何色に塗られ、凡例のどの段の色か、破線になるかを見る。
  *
  * ここで見ないもの:
- * - 段の色・範囲の文字・体感ラベルの決め方 → `valueScale.test.ts`・`mapColorLegend.test.ts`
+ * - 段の色・範囲の文字の決め方 → `valueScale.test.ts`・`mapColorLegend.test.ts`
  * - レンズの一覧からモードを並べること → `features/map/scene/scene.state.contract.test.ts`
  * - 区間が持つ値（代償の内訳）を作ること → backendのルート生成のテスト
  * - モードが区間のどの欄の値で塗るか（区間の地物に載る欄で決まる）と、一覧が届く前の線 →

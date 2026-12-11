@@ -25,7 +25,7 @@ type ListedRoute = Pick<RouteCandidate, "id" | "is_fastest">;
  * 「ルートの候補」の一覧の並びと名前。
  *
  * 最速の印の付いた1本を「最速」として先頭に置き、残りの生成候補に1から「候補N」と番号を振り、合成で作ったルートを作った順に
- * 「合成N」で続ける。比べる基準の1本を、合成の前後で動かさずに一番上へ置くため。
+ * 「組み合わせN」で続ける。比べる基準の1本を、合成の前後で動かさずに一番上へ置くため。
  */
 export function routeListEntries<T extends ListedRoute>(
   generated: readonly T[],

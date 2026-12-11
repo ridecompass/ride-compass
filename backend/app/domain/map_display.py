@@ -28,7 +28,7 @@ from app.domain.weather_elements import (
 class OverlayGroup(NamedTuple):
     key: str
     label: str
-    #: 「表示」の一覧に、並びの先頭から最初に並べる項目の数。残りは利用者がこの群で選んで足す。
+    #: 地図に重ねる情報の一覧に、並びの先頭から最初に並べる項目の数。残りは利用者がこの群で選んで足す。
     initial_items: int
 
 
@@ -41,7 +41,7 @@ class LayerCategory(NamedTuple):
 #: 道路のまとまり。
 ROAD_OVERLAY_GROUP = OverlayGroup("road", "道路", initial_items=3)
 
-#: 並びがそのまま「表示」の一覧の群の並び順になる。
+#: 並びがそのまま地図に重ねる情報の一覧の群の並び順になる。
 MAP_OVERLAY_GROUPS: tuple[OverlayGroup, ...] = (
     ROAD_OVERLAY_GROUP,
     OverlayGroup("environment", "天気と地形", initial_items=2),

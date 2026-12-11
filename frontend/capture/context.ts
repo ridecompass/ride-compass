@@ -61,7 +61,7 @@ export interface CaptureContext {
   /** 「難所を色で見る」のレンズを名前で選び（null は選んでいない状態へ戻す）、読み終わりまで待つ。選べなければ、選べる名前を並べて止まる。 */
   chooseLens(label: string | null): Promise<void>;
   /**
-   * 「表示」の一覧の行の名前で凡例の内訳を開き、その内訳を返す。一覧が閉じていれば開く。`row` を渡せば、その行の説明も開く。
+   * 「地図に表示する情報」の一覧の行の名前で凡例の内訳を開き、その内訳を返す。一覧が閉じていれば開く。`row` を渡せば、その行の説明も開く。
    * 開けなければ、選べる名前を並べて止まる。
    */
   openLegend(layer: string, row?: string): Promise<Locator>;
@@ -113,7 +113,7 @@ export type CaptureScript = (context: CaptureContext) => Promise<void>;
  */
 const STILL = { animations: "disabled", style: ".maplibregl-marker { will-change: auto !important; }" } as const;
 
-/** 「表示」のボタンと、押すと開く一覧の名前（`MapOverlayControls`）。 */
+/** 「情報」のボタンと、押すと開く一覧の名前（`MapOverlayControls`）。 */
 const OVERLAY_LIST_NAME = translate("map.overlay.listName");
 
 /** レンズの一覧の行の名前。選び損ねた直後にも呼ぶので、一覧が開いていても閉じていても読み、閉じて返す。 */
@@ -237,7 +237,7 @@ export async function captureContext(
     async openLegend(layer, row) {
       const details = translate("map.legend.rowDetails", { label: layer });
       const trigger = page.getByRole("button", { name: details, exact: true });
-      // 行の ▾ は「表示」の一覧にある。
+      // 行の ▾ は「地図に表示する情報」の一覧にある。
       const list = page.getByRole("dialog", { name: OVERLAY_LIST_NAME, exact: true });
       if (!(await list.isVisible())) await page.getByRole("button", { name: OVERLAY_LIST_NAME, exact: true }).click();
       await expect(list).toBeVisible();
