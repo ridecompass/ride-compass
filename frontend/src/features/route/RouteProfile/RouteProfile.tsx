@@ -198,7 +198,7 @@ export default function RouteProfile({
       <>
         <DisclosureMark className="flex-none" />
         {count > 0 && (
-          <Badge variant="count" aria-hidden="true" className="absolute -top-1.5 -right-1.5">
+          <Badge variant="count" aria-hidden="true" className="absolute -top-1.5 right-0">
             {count}
           </Badge>
         )}

@@ -222,7 +222,7 @@ export default function ProfileChart({
           />
         </div>
         {!riding && (
-          <p aria-hidden="true" className="text-caption m-0 mt-4 flex h-8 items-center px-1.5 text-muted-strong">
+          <p aria-hidden="true" className="text-caption mt-4 flex h-8 items-center px-1.5 text-muted-strong">
             {label}
           </p>
         )}
