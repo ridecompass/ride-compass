@@ -17,14 +17,17 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/Toggle
 import { cn } from "@/lib/cn";
 import { DisclosureMark, ForwardMark } from "@/components/ui/icons/marks";
 import type { DistanceConditions } from "./DistanceSetting";
-import { ClosedItinerary, DistanceChip, type ItineraryRide } from "./Itinerary";
+import { ClosedItinerary, DistanceChip, FoldedWaypointsRow, ItineraryLine, type ItineraryRide } from "./Itinerary";
 
 /** 「ルート設定」の顔。`generate` は条件の顔で、ほかは「詳しい条件」のタブ（タブ列は `SettingsTabsList.tsx`、中身は `RouteDetailsForm.tsx`）。 */
 export type SettingsTab = "generate" | "weights" | "exclusions" | "saved";
 
 type PointListProps = ComponentProps<typeof PointList>;
 
-interface RouteFormProps extends Omit<PointListProps, "conditions" | "footer" | "itinerary" | "waypointsFolded"> {
+interface RouteFormProps extends Omit<
+  PointListProps,
+  "conditions" | "footer" | "underlay" | "originEnd" | "originBelow" | "afterOrigin"
+> {
   /** 生成の条件と、それを変える操作。距離・候補数は入力のままの文字列で受け取り、文字列で上げる。 */
   conditions: PointListProps["conditions"] &
     DistanceConditions &
@@ -64,6 +67,7 @@ export default function RouteForm({
     </Button>
   );
   const closed = isMobile && sheetLevel === "closed";
+  const folded = isMobile && sheetLevel === "small" && conditions.waypoints.length > 0;
   return (
     <>
       {closed && (
@@ -80,20 +84,17 @@ export default function RouteForm({
           conditions={conditions}
           {...points}
           footer={details}
-          itinerary={
-            closed
-              ? undefined
-              : {
-                  departure: ride.departure(true),
-                  pace: (
-                    <>
-                      {ride.speed(true)}
-                      <DistanceChip conditions={conditions} disclosure />
-                    </>
-                  ),
-                }
+          underlay={!closed && <ItineraryLine />}
+          originEnd={!closed && ride.departure(true)}
+          originBelow={
+            !closed && (
+              <>
+                {ride.speed(true)}
+                <DistanceChip conditions={conditions} disclosure />
+              </>
+            )
           }
-          waypointsFolded={isMobile && sheetLevel === "small"}
+          afterOrigin={folded && <FoldedWaypointsRow count={conditions.waypoints.length} />}
         />
       </div>
       {!isMobile && (
