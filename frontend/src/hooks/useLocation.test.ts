@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installGeolocation, removeGeolocation, type PendingRequest } from "@/testing/geolocation";
 import type { Coordinates } from "@/types/route";
 
-import { HOW_TO_PLACE_ORIGIN, LOCATE_ERROR_SHOWN_MS, useLocation } from "./useLocation";
+import { LOCATE_ERROR_SHOWN_MS, useLocation } from "./useLocation";
 
 const HERE: Coordinates = { latitude: 35.6812, longitude: 139.7671 };
 const THERE: Coordinates = { latitude: 34.7025, longitude: 135.4959 };
@@ -82,20 +82,17 @@ describe("マウント時の自動取得", () => {
 
 // 許可していても、電波の届かない所（地下街等）や時間切れで取れないので、許可を案内するのは断られたときだけ。
 describe("取れなかった理由で案内を分ける", () => {
-  const howTo = { howTo: HOW_TO_PLACE_ORIGIN };
   it.each([
-    { reason: "断られた", code: 1, text: "common.location.denied", effect: "common.location.deniedEffect" },
-    { reason: "位置が分からない", code: 2, text: "common.location.failed", effect: "common.location.effect" },
-    { reason: "時間切れ", code: 3, text: "common.location.failed", effect: "common.location.effect" },
-  ] as const)("$reason（$code）", ({ code, text, effect }) => {
+    { reason: "断られた", code: 1, text: "common.location.denied" },
+    { reason: "位置が分からない", code: 2, text: "common.location.failed" },
+    { reason: "時間切れ", code: 3, text: "common.location.failed" },
+  ] as const)("$reason（$code）", ({ code, text }) => {
     const { result } = renderHook(() => useLocation(null, true));
     requests[0].fail(code);
-    expect(result.current.locationFailure!.effect).toBe(translate(effect, howTo));
 
     act(() => result.current.locateMe());
     requests[1].fail(code);
     expect(result.current.locateError).toBe(translate(text));
-    expect(result.current.locationFailure!.effect).toBe(translate(effect, howTo));
   });
 });
 

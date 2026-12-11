@@ -7,9 +7,6 @@ import { PERMISSION_DENIED } from "@/lib/geolocationError";
 import type { FetchFailure } from "@/types/fetchFailure";
 import type { Coordinates, LocationSource } from "@/types/route";
 
-/** 位置が分からない間に、出発地の置き方を言う文（初回の案内と、位置が分からないことの印が同じ言い方をする）。 */
-export const HOW_TO_PLACE_ORIGIN = translate("common.location.howToPlaceOrigin");
-
 // 位置が取れないときの初期地点（東京都北区・王子駅付近）。ここからはルートを生成せず、天候・警報も取らない。
 const DEFAULT_LOCATION: Coordinates = { latitude: 35.7597, longitude: 139.7387 };
 const GEOLOCATION_TIMEOUT_MS = 8000;
@@ -57,8 +54,6 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
   const [locationReady, setLocationReady] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState<string | null>(null);
-  // 最後の失敗が、断られたものか（許可を案内するのはそのときだけ。許可していても、電波の届かない所や時間切れで取れないことがある）。
-  const [denied, setDenied] = useState(false);
 
   const latestRequestId = useRef(0);
   // 出発地も置き直す要求の番号。手で出発地を決めると外す（その後に返っても、決めた出発地を上書きしない）。
@@ -83,9 +78,7 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
         (failure) => {
           if (requestId !== latestRequestId.current) return;
           setLocationReady(true);
-          const refused = failure.code === PERMISSION_DENIED;
-          setDenied(refused);
-          onSettled(null, refused);
+          onSettled(null, failure.code === PERMISSION_DENIED);
         },
         { timeout: GEOLOCATION_TIMEOUT_MS },
       );
@@ -154,13 +147,11 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
         ? {
             id: "location",
             label: translate("common.here"),
-            effect: translate(denied ? "common.location.deniedEffect" : "common.location.effect", {
-              howTo: HOW_TO_PLACE_ORIGIN,
-            }),
+            effect: translate("common.location.effect"),
             onRetry: () => locateMe(),
           }
         : null,
-    [locationReady, originLocated, denied, locateMe],
+    [locationReady, originLocated, locateMe],
   );
 
   return {
