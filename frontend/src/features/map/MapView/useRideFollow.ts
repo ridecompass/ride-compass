@@ -9,7 +9,7 @@ import type { LiveValue } from "@/lib/liveValue";
 import { visibleCenterOffset } from "@/lib/routeFit";
 import type { Coordinates } from "@/types/route";
 
-import { nextRideZoom, rideZoomBase } from "./rideZoom";
+import { nextRideZoom } from "./rideZoom";
 
 /** 走行モードで地図が受ける値（走行モードの間だけ渡る）。 */
 export interface RideFollow {
@@ -28,9 +28,9 @@ export interface RideFollow {
   onResume: () => void;
   /** 進む向きを上にするかを選んだ。 */
   onHeadingUpChange: (headingUp: boolean) => void;
-  /** 追っている間の倍率。この走行でまだ選んでいなければnull。 */
+  /** 追っている間の倍率。走り始めのそのときの倍率を受けるまではnull。 */
   zoomBase: number | null;
-  /** 利用者が基準の倍率を選んだ（倍率のボタン・追っている間につまむ）。 */
+  /** 基準の倍率が決まった（走り始めのそのときの倍率・倍率のボタン・走行中につまむ）。 */
   onZoomBaseChange: (zoom: number) => void;
   /** 地図への触れを受け付けないロックの間か。 */
   locked: boolean;
@@ -91,9 +91,9 @@ export function useRideFollow(
       gesture.current = false;
       if (latest.current?.following) followCamera.current?.();
     }
-    // 追っている間に利用者が拡大・縮小したら、その倍率で追い続ける。
+    // 走行中に利用者が拡大・縮小したら、その倍率で追い続ける（休んでいる間につまんだ倍率も、追い直すときに保つ）。
     function rebaseOnUserZoom(event: { originalEvent?: unknown }) {
-      if (event.originalEvent === undefined || !latest.current?.following) return;
+      if (event.originalEvent === undefined || !latest.current) return;
       baseZoom.current = shown.getZoom();
       latest.current.onZoomBaseChange(baseZoom.current);
     }
@@ -139,7 +139,7 @@ export function useRideFollow(
   }, [mapRef, locked, following]);
 
   // 走り始めたときの地図の向きを覚え、止めたらそこへ戻す（進む向きを上にして回した地図を、作業台に持ち越さない）。
-  // 戻すのは止めたときだけで、画面を離れて地図を片付けるときは動かさない。
+  // 戻すのは止めたときだけで、画面を離れて地図を片付けるときは動かさない。走り始めの倍率は、そのときの倍率を基準にする。
   const riding = ride !== null;
   const bearingBeforeRide = useRef<number | null>(null);
   useEffect(() => {
@@ -147,6 +147,7 @@ export function useRideFollow(
     if (!map) return;
     if (riding) {
       bearingBeforeRide.current = map.getBearing();
+      if (latest.current?.zoomBase === null) latest.current.onZoomBaseChange(map.getZoom());
     } else if (bearingBeforeRide.current !== null) {
       map.easeTo({ bearing: bearingBeforeRide.current });
       bearingBeforeRide.current = null;
@@ -196,7 +197,7 @@ export function useRideFollow(
   // 追っている間、届いた位置へ中心を、進む向きが上なら向きも動かす（向きがまだ分からなければ今の向きのまま）。
   const headingUp = ride?.headingUp ?? false;
   const bearing = ride?.bearing ?? null;
-  const zoomBase = ride !== null ? rideZoomBase(ride.zoomBase) : null;
+  const zoomBase = ride?.zoomBase ?? null;
   useEffect(() => {
     if (!following) gesture.current = false;
   }, [following]);
@@ -222,10 +223,11 @@ export function useRideFollow(
   // 追っている間は基準が変わって寄せ直す。休んでいる間は追い直すまで中心を動かさず、倍率だけをその段へ寄せる。
   const onNextZoom = useCallback(() => {
     const current = latest.current;
-    if (!current) return;
-    const next = nextRideZoom(rideZoomBase(current.zoomBase));
+    const map = mapRef.current;
+    if (!current || !map) return;
+    const next = nextRideZoom(current.zoomBase ?? map.getZoom());
     current.onZoomBaseChange(next);
-    if (!current.following) mapRef.current?.easeTo({ zoom: next });
+    if (!current.following) map.easeTo({ zoom: next });
   }, [mapRef]);
 
   // 追っている間は北が上と進む向きが上を切り替える。追っていない間は、見ている所を動かさずに北が上へその場で戻す。

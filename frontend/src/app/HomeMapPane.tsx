@@ -51,7 +51,7 @@ interface HomeMapPaneProps {
   tapMode: MapTapMode;
   /** 地図に出した一時の選択（選んだ区間・小窓）の持ち主のパネル。 */
   selectionOwner: string | null;
-  /** 地図を寄せる地点（住所の検索で置いた地点・取り直した現在地）。 */
+  /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。見えている所の外なら地図をそこへ動かす。 */
   focusPoint: Coordinates | null;
   onFocusPoint: (point: Coordinates) => void;
   isMobile: boolean;

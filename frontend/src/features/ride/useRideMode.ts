@@ -45,9 +45,9 @@ interface RideOnMap {
   onResume: () => void;
   /** 進む向きを上にするかを選んだ。 */
   onHeadingUpChange: (headingUp: boolean) => void;
-  /** 追っている間の倍率。この走行でまだ選んでいなければnull（地図が最初の段を使う）。 */
+  /** 追っている間の倍率。この走行でまだ決まっていなければnull（地図が走り始めのそのときの倍率を知らせる）。 */
   zoomBase: number | null;
-  /** 利用者が基準の倍率を選んだ（倍率のボタン・つまむ）。 */
+  /** 基準の倍率が決まった（走り始めのそのときの倍率・倍率のボタン・つまむ）。 */
   onZoomBaseChange: (zoom: number) => void;
   /** 地図への触れを受け付けないロックの間か（雨粒を指の操作と取らないため）。 */
   locked: boolean;

@@ -56,9 +56,16 @@ export interface FittedBounds {
   readonly maxZoom?: number;
 }
 
+/** `easeTo` で動かした先の中心（[経度, 緯度]）と倍率。渡されなかった方は無い。 */
+export interface EasedCamera {
+  readonly center?: readonly [number, number];
+  readonly zoom?: number;
+}
+
 export class StandInMap extends Evented {
   readonly markers = new Set<Marker>();
   readonly fits: FittedBounds[] = [];
+  readonly eases: EasedCamera[] = [];
   readonly styles: string[];
   readonly content: RecordingMap;
   private readonly container: HTMLElement;
@@ -186,7 +193,12 @@ export class StandInMap extends Evented {
     return this;
   }
 
-  easeTo(options: { bearing?: number } = {}) {
+  /** 中心か倍率を渡されたら記録し、倍率は今の値にする（中心は記録だけで、範囲は動かさない）。 */
+  easeTo(options: { center?: [number, number]; zoom?: number; bearing?: number } = {}) {
+    const { center, zoom } = options;
+    if (center !== undefined || zoom !== undefined)
+      this.eases.push({ ...(center === undefined ? {} : { center }), ...(zoom === undefined ? {} : { zoom }) });
+    if (zoom !== undefined) this.zoom = zoom;
     if (options.bearing !== undefined) this.turn(options.bearing, {});
     return this;
   }

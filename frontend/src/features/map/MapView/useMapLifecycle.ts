@@ -14,7 +14,6 @@ import type { MapLook, MapViewport } from "@/features/map/view/mapLook";
 import { lensMapLayerId, type LayerDataStatusByLayer, type MapLayerDescriptor } from "@/features/map/layers/mapLayers";
 import { buildLayerDataSources } from "@/features/map/MapView/layerDataSources";
 import { useLayerDataStatus } from "@/features/map/MapView/useLayerDataStatus";
-import { ORIGIN_ZOOM } from "@/features/map/MapView/useMapMarkers";
 import { bindErroredTileRetry } from "@/features/map/MapView/erroredTileRetry";
 import { lensSourceId } from "@/features/map/scene/groups/axisLines";
 import { ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
@@ -22,6 +21,9 @@ import { refreshTimeFramesIfStale } from "@/features/map/useTimeFrames";
 import { debugLog } from "@/lib/debugLog";
 import { bindRideMetrics } from "@/lib/rideMetrics";
 import { roundToDigits } from "@/lib/numberFormat";
+
+/** 地図を作るときの倍率（出発地点の周りの道が見分けられる）。作ったあとはアプリから倍率を変えない。 */
+const INITIAL_ZOOM = 13;
 
 interface MapLifecycleOptions {
   /** 地図を作るときの中心。作ったあとは読まない。 */
@@ -86,9 +88,9 @@ export function useMapLifecycle(
     let cancelled = false;
 
     const center: [number, number] = [initialCenter.longitude, initialCenter.latitude];
-    const map = createBaseMap({ container: containerRef.current, center, zoom: ORIGIN_ZOOM });
+    const map = createBaseMap({ container: containerRef.current, center, zoom: INITIAL_ZOOM });
     mapRef.current = map;
-    debugLog("map:lifecycle", "初期化", { center, zoom: ORIGIN_ZOOM });
+    debugLog("map:lifecycle", "初期化", { center, zoom: INITIAL_ZOOM });
 
     // MapLibreの内蔵の追従は、デバッグログの流入とレイアウトの変化が重なると通知を取りこぼし、地図が幅の一部に
     // しか描かれなくなる。コンテナの大きさが変わったら明示的にresizeする。

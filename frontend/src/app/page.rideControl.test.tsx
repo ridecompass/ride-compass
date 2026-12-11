@@ -18,6 +18,7 @@ import { stopRideTrack } from "@/lib/rideTrack";
 import { installGeolocation } from "@/testing/geolocation";
 import {
   ELSEWHERE,
+  FAR_VIEW,
   FIRST,
   HERE,
   LOOP_CONDITIONS,
@@ -238,6 +239,7 @@ describe("走行モードの操作", () => {
     await user.click(screen.getByRole("button", { name: translate("ride.routePanels") }));
 
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
+    act(() => mapOnScreen().moveTo(FAR_VIEW, 14));
     const fitsBefore = mapOnScreen().fits().length;
     clickSegment(drawnSegment, HERE);
     expect(rideButton()).toHaveAttribute("data-ride", "following");

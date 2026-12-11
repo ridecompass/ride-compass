@@ -7,7 +7,7 @@
  * 届いた現在地がプロファイルの印と地図のルート線の薄めと走りの帯の残りへ同じ距離で渡り、到着予想が位置を受けた時刻と選んだ候補の計画から出ること、この先の経由地の印に同じ見込みの時刻が添わること、
  * ルートを外れた・戻ったことが走りの帯に出ること、読み込み直しても走行モードが続くこと、
  * 読み込み直しで iPhone がスマホの向きを読む許しを聞けなかったら、走行中の知らせから求め直して現在地の印に向きを出せること、
- * 走行中も左下に全体図を出すこと。
+ * 走行中も左下に全体図を出すこと。走り始め・追い直しで倍率を変えないこと（倍率のボタンが段を回すことは e2e の`ride-mode-touch.spec.ts`が見る）。
  *
  * ここで見ないもの: 休む・帯の「ルート」で出したパネル・地図を押すこと・「走行開始」・スマホで走行中に地図の下の板を下げることは`app/page.rideControl.test.tsx`が見る。
  * 次に曲がる所のカードと札・音声案内・黒の画面は`app/page.rideGuidance.test.tsx`が見る。
@@ -120,6 +120,24 @@ describe("走行モード", () => {
     expect(screen.queryByRole("button", { name: translate("map.locate.label") })).toBeNull();
     geolocation.deliver(RIDDEN_MIDDLE);
     expect(screen.queryByRole("button", { name: translate("ride.followAgain") })).toBeNull();
+  });
+
+  it("走り始めても倍率を変えずにその倍率で追い、休んでいる間につまんだ倍率は追い直しても変えない", async () => {
+    const geolocation = installGeolocation(HERE);
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    act(() => mapOnScreen().moveTo({ west: 139.68, south: 35.69, east: 139.72, north: 35.71 }, 12));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    geolocation.deliver(RIDDEN_MIDDLE);
+    expect(mapOnScreen().zoom()).toBe(12);
+
+    act(() => mapOnScreen().emit("movestart", { originalEvent: new MouseEvent("mousedown") }));
+    act(() => mapOnScreen().moveTo({ west: 139.69, south: 35.695, east: 139.71, north: 35.705 }, 15));
+    act(() => mapOnScreen().emit("zoomend", { originalEvent: new TouchEvent("touchend") }));
+    await user.click(screen.getByRole("button", { name: translate("ride.followAgain") }));
+    geolocation.deliver(RIDDEN_MIDDLE);
+    expect(mapOnScreen().zoom()).toBe(15);
   });
 
   it("地図を指で動かして追うのを休んでいる間は、方位磁針を押すと進む向きが上でも北が上でも、その場で北が上に戻り、追い直すと北が上のまま追う", async () => {
