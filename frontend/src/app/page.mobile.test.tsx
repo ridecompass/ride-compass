@@ -100,6 +100,9 @@ describe("スマホの板", () => {
       name: translate("route.generate.countNamedValue", { count: String(routeGenerateConfig.default_max_routes) }),
     };
     expect(within(settingsBoard()).queryByRole("button", namedCount)).not.toBeInTheDocument();
+    // 「詳しい条件」と「経由地を追加」は中の段で出す。
+    expect(within(settingsBoard()).queryByRole("button", { name: translate("route.routeForm.details") })).toBeNull();
+    await user.click(grip());
     await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
     expect(originMark().draggable).toBe(false);
     expect(within(settingsBoard()).getByRole("button", namedCount)).toBeVisible();
@@ -338,15 +341,20 @@ describe("スマホの板", () => {
     await user.keyboard("{Escape}");
     expect(board().queryByRole("button", { name: waypointCount })).toBeNull();
 
-    // 経由地を1つ置く（行を足し、小窓を閉じてから地図を押す）。
+    // 経由地を1つ置く（中の段で行を足し、小窓を閉じてから地図を押す）。
     await user.click(grip());
+    await user.click(grip());
+    expect(boardLevel(settingsBoard())).toBe("medium");
     await user.click(board().getByRole("button", { name: translate("route.pointList.addWaypoint") }));
     await user.keyboard("{Escape}");
     clickMap(ELSEWHERE);
     expect(waypointRow()).toBeInTheDocument();
 
+    // 小の段は経由地の行と「経由地を追加」を隠し、件数の1行で出す。
+    pullGripDown();
     expect(boardLevel(settingsBoard())).toBe("small");
-    // 小の段の経由地の行は CSS で隠すので、件数の1行だけを見る。
+    expect(waypointRow()).toBeNull();
+    expect(board().queryByRole("button", { name: translate("route.pointList.addWaypoint") })).toBeNull();
     expect(board().getByText(waypointCount)).toBeInTheDocument();
 
     pullGripDown();

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps, ReactNode } from "react";
 
-import { SHEET_SMALL_HIDDEN } from "@/components/BottomSheet/BottomSheet";
+import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SavedPlaceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -67,6 +67,7 @@ export default function PointRow({
   // 地点を置いていない行で保存した地点も無ければ、☆で選ぶ地点も保存する地点も無い。
   const t = useTranslations();
   const nothingToStar = noSaved && name === null;
+  const smallSheet = useSheetLevel() === "small";
   return (
     <li
       {...rowProps}
@@ -102,9 +103,11 @@ export default function PointRow({
       </Button>
       {end}
       {/* 行ごとの操作は名前と同じ段の右に置く。スマホの小の段では隠し、行を押して開く小窓と中の段に任せる。 */}
-      <div className={cn("ml-auto flex flex-none items-center gap-0.5", SHEET_SMALL_HIDDEN)}>{children}</div>
+      <div className="ml-auto flex flex-none items-center gap-0.5" hidden={smallSheet}>
+        {children}
+      </div>
       {selected && (
-        <div className={cn("flex basis-full items-center gap-2 pl-name", SHEET_SMALL_HIDDEN)}>
+        <div className="flex basis-full items-center gap-2 pl-name" hidden={smallSheet}>
           {placing && (
             <Button
               variant="text"

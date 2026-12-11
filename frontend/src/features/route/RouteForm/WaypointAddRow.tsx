@@ -3,11 +3,10 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
 
-import { SHEET_SMALL_HIDDEN } from "@/components/BottomSheet/BottomSheet";
+import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { AddMark, RemoveMark } from "@/components/ui/icons/marks";
 import { textVariants } from "@/components/ui/Text/Text";
-import { cn } from "@/lib/cn";
 
 import PointRow, { POINT_ROW_FRAME } from "./PointRow";
 
@@ -35,11 +34,12 @@ interface WaypointAddRowProps {
  */
 export default function WaypointAddRow({ row, adding, full, howToPlace, onAdd, onCancel }: WaypointAddRowProps) {
   const t = useTranslations();
+  const hidden = useSheetLevel() === "small";
   if (adding)
     return (
       <PointRow
         {...row}
-        className={SHEET_SMALL_HIDDEN}
+        hidden={hidden}
         title={t("route.points.newWaypoint")}
         name={null}
         placeholder={t("route.pointList.newWaypointPlaceholder", { howToPlace: howToPlace.short })}
@@ -60,7 +60,7 @@ export default function WaypointAddRow({ row, adding, full, howToPlace, onAdd, o
     );
   return (
     // 地点の行と同じ余白と縁の内側で、名前の列から始める。
-    <li className={cn(POINT_ROW_FRAME, SHEET_SMALL_HIDDEN)}>
+    <li className={POINT_ROW_FRAME} hidden={hidden}>
       <div className="flex min-h-9 items-center pl-name">
         {full ? (
           <p className={textVariants({ variant: "hint" })}>{t("route.pointList.waypointsFull")}</p>

@@ -59,7 +59,7 @@ const BASE = {
   placing: true,
   foundAt: () => null,
   originFound: null,
-  sheetLevel: "medium",
+  closedItinerary: null,
   generation: IDLE_GENERATION,
 } satisfies Options;
 
@@ -112,7 +112,6 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
     selectPoint: vi.fn(),
     onPlace: vi.fn(),
     onOpenDetails: vi.fn(),
-    onOpenWaypoints: vi.fn(),
     ride: {
       departure: (disclosure: boolean) => <DepartureChip ride={RIDE} disclosure={disclosure} />,
       speed: (disclosure: boolean) => <SpeedChip ride={RIDE} disclosure={disclosure} />,
@@ -134,9 +133,8 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
       originFound,
       onPlace,
       onOpenDetails,
-      onOpenWaypoints,
       ride,
-      sheetLevel,
+      closedItinerary,
       generation,
       savedPlaces,
       here,
@@ -156,9 +154,8 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
             conditions={{ ...conditions, selectedPoint: selected, selectPoint: select }}
             generation={generation}
             onOpenDetails={onOpenDetails}
-            onOpenWaypoints={onOpenWaypoints}
             ride={ride}
-            sheetLevel={sheetLevel}
+            closedItinerary={closedItinerary}
             origin={origin}
             originManual={originManual}
             originLocated={originLocated}
