@@ -1,7 +1,8 @@
 /**
  * `RouteSettingsPanel/HardFilterPanel.tsx`——「道路」タブ。道の区分の行ごとの避け方の選びと、自転車が通れない道の固定の行。
  *
- * 見るもの: 「地図に表示」の下の段の凡例が、地図に塗る段（色を持つ段）だけを並べること。選べない行を「いつも通らない道」に名前だけで並べ、選ぶ操作を持たないこと。行の避け方を
+ * 見るもの: 「地図に表示」の横の段の凡例が、地図に塗る段（色を持つ段）だけを並べ、名前は両端の段だけを見せ、読み上げには全部の段の名前を届けること。
+ * 選べない行を配られた見出しの節に名前だけで並べ、選ぶ操作を持たないこと。行の避け方を
  * 節ごとに畳んで並べ（行の無い節は出さない）、目盛りに段を置き、選ぶとその行だけを変えた値を上げ、既定から変えた行の数を
  * 畳んだ見出しに出すこと。
  * 見出しの行を持たないこと。末尾の「標準に戻す」が標準の間は押せず、押すと標準の値を上げること。
@@ -70,22 +71,25 @@ const checkedLevel = (row: string) =>
   );
 
 describe("HardFilterPanel", () => {
-  it("段の凡例は、地図に塗る段（色を持つ段）だけを並べる", () => {
+  it("段の凡例は、地図に塗る段（色を持つ段）を並べ、名前は両端の段だけを見せて、読み上げには全部の段の名前を届ける", () => {
     renderPanel();
 
-    const painted = AVOIDANCE_LEVELS.filter(({ color }) => color !== null);
-    expect(screen.getByRole("group", { name: translate("route.hardFilter.legend") }).childElementCount).toBe(
-      painted.length,
-    );
+    const painted = AVOIDANCE_LEVELS.filter(({ color }) => color !== null).map(({ name }) => name);
+    const legend = screen.getByRole("group", { name: translate("route.hardFilter.legend") });
+    expect(legend).toHaveTextContent(painted.join(""));
+    const shown = [...legend.querySelectorAll("span:not(.sr-only)")]
+      .filter((span) => span.childElementCount === 0)
+      .map((span) => span.textContent)
+      .filter(Boolean);
+    expect(shown).toEqual([painted[0], painted.at(-1)]);
   });
 
-  it("選べない行は、見出しの節に置かず「いつも通らない道」に名前と説明だけを並べ、選び直す操作を持たず、標準から変えたことに数えない", async () => {
+  it("選べない行は、配られた見出しの節に名前と説明だけを並べ、選び直す操作を持たず、標準から変えたことに数えない", async () => {
     renderPanel({ "fixed.motorway": "pass" });
 
-    // 選べない行だけの見出しは節にならない。
-    expect(screen.queryByRole("button", { name: /^決まり/ })).toBeNull();
     expect(screen.getByRole("button", { name: translate("route.settings.reset") })).toBeDisabled();
-    await userEvent.click(sectionTrigger(translate("route.hardFilter.alwaysExcluded")));
+    expect(sectionTrigger("決まり")).not.toHaveTextContent(translate("route.hardFilter.changed", { count: "1" }));
+    await userEvent.click(sectionTrigger("決まり"));
     for (const label of ["高速道路", "自転車禁止"]) {
       expect(
         screen.getByRole("button", {
