@@ -61,9 +61,3 @@ export function worktreeFingerprint() {
   }
   return hash.digest("hex");
 }
-
-/** ビルドの印（作った版の中身と埋め込んだ環境変数）。ほかの道具（e2e 等）の next build は .next を消してから作るので、印も消える。 */
-export function builtWith(dir) {
-  const marker = path.join(dir, ".next", "capture-build");
-  return existsSync(path.join(dir, ".next", "BUILD_ID")) && existsSync(marker) ? readFileSync(marker, "utf-8") : null;
-}

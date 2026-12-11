@@ -6,6 +6,7 @@ import type {
   Map as MapLibreMap,
   StyleSpecification,
 } from "maplibre-gl";
+import { hasBaseMapLoaded, hasBaseMapStyle } from "@/components/BaseMap/baseMap";
 import { themedPaint, type BasemapLook } from "@/features/map/basemapTheme";
 import { debugLog } from "@/lib/debugLog";
 import palette from "@/types/generated/palette.json";
@@ -83,8 +84,7 @@ export function hideBasemapPois(map: MapLibreMap, kinds: BasemapPoiKinds): void 
   debugLog("map:lifecycle", "基礎地図の店・施設から隠す種類", { layers: [...original.keys()], ...kinds });
 }
 
-interface StyleReadyTag {
-  __rcStyleReady?: boolean;
+interface BasemapTag {
   __rcBasemapPrepared?: boolean;
   __rcAreaLayerAnchorId?: string;
   /** 基礎地図の店・施設を描くレイヤーの配信元の絞り（id → 絞り）。 */
@@ -95,8 +95,8 @@ interface StyleReadyTag {
   __rcBasemapLook?: BasemapLook;
 }
 
-function tagOf(map: MapLibreMap): StyleReadyTag {
-  return map as unknown as StyleReadyTag;
+function tagOf(map: MapLibreMap): BasemapTag {
+  return map as unknown as BasemapTag;
 }
 
 /** 基礎地図をこのアプリの層を重ねられる形にする。同じスタイルに対しては1度しか実行しない。
@@ -214,35 +214,15 @@ export function reloadStyle(
   map.setStyle(url);
 }
 
-/** スタイルが読み込まれたら（タイルが描ける前の`style.load`）1度だけ実行し、一度描けた後はすぐ実行する。基礎地図の層の書き換えを
- * 最初の描画より前に済ませる口——`runWhenStyleReady`の`load`はタイルが描けた後に来るので、それを待つと書き換える前の地図が見える。
- * `style.load`の後・`load`の前に呼ばれると`style.load`はもう来ないので、`load`でも実行する。 */
+/** スタイルが読み込まれたら（タイルが描ける前の`style.load`）1度だけ実行し、一度読み込まれた後はすぐ実行する。基礎地図の層の書き換えを
+ * 最初の描画より前に済ませる口——`runWhenStyleReady`の`load`はタイルが描けた後に来るので、それを待つと書き換える前の地図が見える。 */
 export function runWhenStyleLoaded(map: MapLibreMap, fn: () => void) {
-  if (tagOf(map).__rcStyleReady) {
-    fn();
-    return;
-  }
-  function run() {
-    map.off("style.load", run);
-    map.off("load", run);
-    fn();
-  }
-  map.once("style.load", run);
-  map.once("load", run);
+  if (hasBaseMapStyle(map)) fn();
+  else map.once("style.load", () => fn());
 }
 
-// map.isStyleLoaded()はタイル読み込み中も一時的にfalseを返すため、
-// それをガードに使うと「loadイベントは一度しか発火しない」性質と組み合わさって
-// 二度目以降の描画が永久にスキップされることがある。スタイル自体が一度でも
-// 読み込まれたかどうかだけをmapインスタンスに記録し、それを判定に使う。
+/** 地図が一度描けたら（`load`）1度だけ実行し、一度描けた後はすぐ実行する。 */
 export function runWhenStyleReady(map: MapLibreMap, fn: () => void) {
-  const tagged = tagOf(map);
-  if (tagged.__rcStyleReady) {
-    fn();
-    return;
-  }
-  map.once("load", () => {
-    tagged.__rcStyleReady = true;
-    fn();
-  });
+  if (hasBaseMapLoaded(map)) fn();
+  else map.once("load", () => fn());
 }

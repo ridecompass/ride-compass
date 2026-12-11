@@ -389,7 +389,7 @@ def _label_list(labels: list[str]) -> str:
 
 #: 災害の要素を、描くコマの規則ごとに言う語。並びが説明の並びになる。
 _DISASTER_FRAME_RULE_WORDING: dict[FrameRuleKind, str] = {
-    "nearest": "は{reach}先まで時刻スライダーで切り替えられます。",
+    "nearest": "は{reach}先まで時刻に連動します。",
     "latestObservation": "は最新の観測だけを出します。",
     "current": "は現在の危険度で、時刻に連動しません。",
 }
