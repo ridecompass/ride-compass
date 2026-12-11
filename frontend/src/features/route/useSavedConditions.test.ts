@@ -35,7 +35,7 @@ function renderSaved(initialOrigin: OriginProps = { origin: ORIGIN, originManual
   const onOriginFollowCurrent = vi.fn();
   const rendered = renderHook(
     ({ origin, originManual }: OriginProps) => {
-      const conditions = useGenerationConditions({ onOriginPlace: () => {} });
+      const conditions = useGenerationConditions({ onOriginPlace: () => {}, originLocated: origin !== null });
       return {
         conditions,
         saved: useSavedConditions({ conditions, origin, originManual, onOriginPlace, onOriginFollowCurrent }),

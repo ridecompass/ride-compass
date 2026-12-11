@@ -27,9 +27,9 @@ const D: Coordinates = { latitude: 35.4, longitude: 139.4 };
 /** 出発地の位置（位置の持ち主が持ち、入れ替えのときに渡す）。 */
 const O: Coordinates = { latitude: 35.5, longitude: 139.5 };
 
-function renderConditions() {
+function renderConditions(originLocated = true) {
   const onOriginPlace = vi.fn();
-  const rendered = renderHook(() => useGenerationConditions({ onOriginPlace }));
+  const rendered = renderHook(() => useGenerationConditions({ onOriginPlace, originLocated }));
   return { ...rendered, onOriginPlace };
 }
 
@@ -83,6 +83,25 @@ describe("地点", () => {
     act(() => result.current.placeAtSelected(B, null));
 
     expect(result.current.destination).toEqual(B);
+    expect(result.current.selectedPoint).toEqual({ role: "destination" });
+  });
+
+  it("出発地が分からない間は、目的地へ向かうのに目的地が無くても、何も選ばずに置くと出発地を置く（位置が取れないときの案内のとおり）", () => {
+    const { result, onOriginPlace } = renderConditions(false);
+
+    act(() => result.current.placeAtSelected(A, null));
+
+    expect(onOriginPlace).toHaveBeenCalledExactlyOnceWith(A);
+    expect(result.current.destination).toBeNull();
+  });
+
+  it("形を目的地へ切り替えると、出発地を選んでいても、目的地が無ければ目的地を選ぶ", () => {
+    window.localStorage.setItem("ridecompass:loop", "true");
+    const { result } = renderConditions();
+    act(() => result.current.selectPoint({ role: "origin" }));
+
+    act(() => result.current.switchShape(false));
+
     expect(result.current.selectedPoint).toEqual({ role: "destination" });
   });
 
