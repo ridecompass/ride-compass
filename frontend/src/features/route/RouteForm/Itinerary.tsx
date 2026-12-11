@@ -10,6 +10,7 @@ import { ValueChip } from "@/components/ValueChip/ValueChip";
 import type { ComparedField } from "@/features/route/generationRequest";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { CONDITIONS_DIRTY_TEXT } from "@/features/route/useRouteGeneration";
+import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { type DistanceConditions, DistanceSetting, distanceText } from "./DistanceSetting";
 
@@ -52,7 +53,7 @@ function Leg({ pending = false }: { pending?: boolean }) {
 }
 
 /** 周回の終わりの印（出発地へ戻る）。 */
-export function LoopEndMark() {
+function LoopEndMark() {
   return (
     <span
       aria-hidden="true"
@@ -64,7 +65,7 @@ export function LoopEndMark() {
 }
 
 /** 経由地の件数の丸。2件以上は重ねた形にする（件数で幅を変えない）。 */
-export function WaypointCountMark({ count }: { count: number }) {
+function WaypointCountMark({ count }: { count: number }) {
   return (
     <span aria-hidden="true" className="relative inline-flex size-mark flex-none">
       {count >= 2 && (
@@ -74,6 +75,40 @@ export function WaypointCountMark({ count }: { count: number }) {
         {count}
       </span>
     </span>
+  );
+}
+
+/** 地点の一覧の、周回の間の押せない終点の行「出発地へ戻る」。 */
+export function LoopEndRow() {
+  const t = useTranslations("route.pointList");
+  return (
+    <li className="relative flex min-h-9 items-center gap-2 border border-transparent px-2">
+      <LoopEndMark />
+      <span className={cn(textVariants({ variant: "body" }), "text-muted min-w-0 flex-auto truncate")}>
+        {t("backToOrigin")}
+      </span>
+    </li>
+  );
+}
+
+/** 縦の旅程の線。地点の一覧の印の列の中ほどを、出発の印から終わりの印まで通す（一覧が位置の基準で、印が線の上に描かれる）。 */
+export function ItineraryLine() {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute top-4.5 bottom-4.5 left-[calc(0.5rem+1px+var(--spacing-mark)/2-1px)] w-0.5 bg-border"
+    />
+  );
+}
+
+/** 縦の旅程の、経由地の行を畳んだ「経由地 {count}件」の1行（スマホの小の段）。 */
+export function FoldedWaypointsRow({ count }: { count: number }) {
+  const t = useTranslations("route.pointList");
+  return (
+    <li className="flex min-h-9 items-center gap-2 border border-transparent px-2">
+      <WaypointCountMark count={count} />
+      <span className={textVariants({ variant: "body" })}>{t("waypointCount", { count: String(count) })}</span>
+    </li>
   );
 }
 
