@@ -74,8 +74,8 @@ export function usePagePanels({
     openClosedSheet();
   }, [openClosedSheet]);
 
-  // 生成と乗り換えの結果（候補も失敗も）は「ルートの候補」でしか中身が見えないので、デスクトップはその区分を地図で効かせ、モバイルは
-  // 候補が出たら板を候補の顔で見せる。候補0件と失敗は窓で知らせるので、板は条件の顔のまま（直す条件をそのまま見せる）。
+  // 生成と乗り換えの結果が出たら、デスクトップは「ルートの候補」の区分を地図で効かせ、モバイルは候補が出たときだけ板を候補の顔で
+  // 見せる。候補0件と失敗では、板は条件の顔のまま（直す条件をそのまま見せる）。
   const notifyRouteOutcome = useCallback(
     (outcome: RouteOutcomeKind) => {
       setLastTouchedPanel("routeOutcome");
