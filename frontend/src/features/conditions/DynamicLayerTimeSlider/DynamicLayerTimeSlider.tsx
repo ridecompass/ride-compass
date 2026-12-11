@@ -97,6 +97,8 @@ export default function DynamicLayerTimeSlider({
         onIndexChange={onIndexChange}
         ariaLabel={ariaLabel}
         className="touch-none"
+        // 先頭のコマは「今」で、それより前（過去）は選べない。
+        pinStart
       />
     </div>
   );
