@@ -317,6 +317,22 @@ describe("スマホの板", () => {
     expect(await screen.findByRole("region", { name: translate("map.overview.name") })).toBeInTheDocument();
   });
 
+  it("スマホで気象の層を出している間だけ、地図の右の列にその時刻（出発時刻）を押せない表示で出す", async () => {
+    onBackend("GET", "/api/weather/msm-grid", () =>
+      Response.json({ times: [], latitude_step_deg: 0.05, longitude_step_deg: 0.0625, points: [] }),
+    );
+    useMobileLayout();
+    const { user } = renderHome();
+    const mapTime = () => screen.queryByRole("group", { name: translate("conditions.mapTime.name") });
+    expect(mapTime()).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await user.click(screen.getByRole("checkbox", { name: "風" }));
+    await user.keyboard("{Escape}");
+    expect(mapTime()).toBeInTheDocument();
+    expect(within(mapTime()!).queryByRole("button")).toBeNull();
+  });
+
   it("閉じた段は旅程を横の帯で出し（出発時刻は地図の右の列に出さない）、札を押すとその部品だけを吹き出しで開く。経由地は閉じた段では件数の丸、小の段では件数の1行、中の段では1件1行で出し、丸を押すと中の段へ開く", async () => {
     useMobileLayout();
     const { user } = renderHome();
