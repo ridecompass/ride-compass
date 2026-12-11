@@ -40,9 +40,9 @@ interface RoutePanelsProps {
   /** 「ルート設定」の顔（`generate` は条件、ほかは詳しい条件のタブ）。タブ列は見出し、中身は本文に描くため、両方を囲むここで持つ。 */
   settingsTab: SettingsTab;
   onSettingsTabChange: (tab: SettingsTab) => void;
-  /** 条件（`RouteForm`）。 */
+  /** 条件（`features/route/RouteForm/RouteForm.tsx: RouteForm`）。 */
   conditionsBody: ReactNode;
-  /** 詳しい条件のタブの中身（`RouteDetailsForm`）。 */
+  /** 詳しい条件のタブの中身（`features/route/RouteForm/RouteDetailsForm.tsx: RouteDetailsForm`）。 */
   detailsBody: ReactNode;
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
