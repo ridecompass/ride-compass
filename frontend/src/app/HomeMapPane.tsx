@@ -6,6 +6,7 @@ import UsageGuide from "@/components/UsageGuide/UsageGuide";
 import UsageTooltip from "@/components/UsageGuide/UsageTooltip";
 import { cardVariants } from "@/components/ui/Card/Card";
 import RideConditionBar, { type RideConditionBarProps } from "@/features/conditions/RideConditionBar/RideConditionBar";
+import { DepartureReadout } from "@/features/conditions/RideConditionBar/DepartureReadout";
 import LensControl from "@/features/map/LensControl/LensControl";
 import LocateButton from "@/features/map/LocateButton/LocateButton";
 import MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
@@ -115,10 +116,13 @@ export default function HomeMapPane({
     conditions.selectedPoint.role === "destination";
   const paneRef = useRef<HTMLDivElement>(null);
   const { viewport } = mapView;
+  const weatherShown = anyWeatherShown(mapView.look.dynamicWeather);
+  // 時刻で変わる情報（気象の層・出発時刻で塗る負荷の色分け）を地図に出している間。
+  const timedShown = weatherShown || mapView.lensConditions.includes("at");
   const overview =
     viewport !== null &&
     overviewShown({
-      weatherShown: anyWeatherShown(mapView.look.dynamicWeather),
+      weatherShown,
       zoom: viewport.zoom,
       sheetExpanded,
     }) ? (
@@ -235,17 +239,22 @@ export default function HomeMapPane({
       {usageGuideActive ? <UsageGuide onEnd={onUsageGuideEnd} /> : <UsageTooltip />}
 
       {/* PC では走行条件（出発時刻・巡航速度）を地図の拡大・縮小と方位磁針の列の直下に積む。出発時刻は気象レイヤーの表示時刻と同じもの。
+        スマホでは、時刻で変わる情報を出している間だけ、その時刻を読むだけの表示を同じ所に出す。
         その下へ現在地と走行モード（走行中はその下にロック）を続ける。 */}
       <div
         {...mapOverlayEdge("right")}
         className={cn(
-          "pointer-events-none absolute right-(--map-ctrl-margin) z-(--z-map-control) flex flex-col gap-(--map-ctrl-stack-gap)",
+          "pointer-events-none absolute right-(--map-ctrl-margin) z-(--z-map-control) flex flex-col items-end gap-(--map-ctrl-stack-gap)",
           navigating ? "top-(--map-ctrl-ride-stack-top)" : "top-(--map-ctrl-stack-top)",
         )}
       >
         {!navigating && (
           <>
-            {!isMobile && <RideConditionBar {...rideConditions} />}
+            {!isMobile ? (
+              <RideConditionBar {...rideConditions} />
+            ) : (
+              timedShown && <DepartureReadout departureTime={rideConditions.departureTime} />
+            )}
             <LocateButton
               locating={place.locating}
               error={place.locateError}
