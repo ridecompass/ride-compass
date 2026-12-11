@@ -108,7 +108,7 @@ describe("道ごとの避け方", () => {
 });
 
 describe("保存していたコース", () => {
-  it("名前を付けて端末に保存していたコースの値（2つの鍵）は、読み込みのときに端末から消す", () => {
+  it("名前を付けて端末に保存していたコースの値は、読み込みのときに端末から消す", () => {
     const keys = ["ridecompass:saved-courses", "ridecompass:saved-conditions"];
     for (const key of keys)
       window.localStorage.setItem(key, JSON.stringify([{ name: "週末", loop: true, distance: "30" }]));
