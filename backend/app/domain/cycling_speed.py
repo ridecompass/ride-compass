@@ -109,8 +109,7 @@ def crr_for_surface(rolling_classes: CategoricalColumn, road_classes: RoadClassD
 
     区分の外の道・表に無い区分は、基準の転がり抵抗（`RiderProfile.crr`）にする。
     """
-    ids = road_classes.rolling_resistance_classes.get(road_classes.rolling_resistance_classification or "", {})
-    table = {key: tuning.value(tuning_id) for key, tuning_id in ids.items()}
+    table = {key: tuning.value(tuning_id) for key, tuning_id in road_classes.rolling_resistance_tuning_ids().items()}
     crr = rolling_classes.lookup(table)
     return np.where(np.isnan(crr), tuning.value(BASE_CRR_ID), crr)
 

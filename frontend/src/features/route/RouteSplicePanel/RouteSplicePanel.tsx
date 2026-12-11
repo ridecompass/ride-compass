@@ -12,7 +12,8 @@ import BottomSheet, {
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { NewRouteIcon, RouteDiffIcon, UndoAllIcon, UndoIcon } from "@/components/ui/icons/icons";
-import { formatDelta, formatMetric, metricDifferences } from "@/features/route/routeEditDiff";
+import { formatDelta, metricDifferences } from "@/features/route/routeEditDiff";
+import { formatMetric } from "@/features/route/routeFigures";
 import SpliceDeltaBar, { type AxisDelta } from "@/features/route/RouteSplicePanel/SpliceDeltaBar";
 import SpliceMetricGrid from "@/features/route/RouteSplicePanel/SpliceMetricGrid";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";

@@ -31,7 +31,7 @@ def _rolling_resistance_subjects(definitions: RoadClassDefinitions) -> dict[str,
     key = definitions.rolling_resistance_classification
     if key is None:
         return {}
-    ids = definitions.rolling_resistance_classes.get(key, {})
+    ids = definitions.rolling_resistance_tuning_ids()
     subjects: dict[str, tuple[str, ...]] = {}
     for class_key, road_class in by_sort_order(definitions.classifications[key].classes):
         if (tuning_id := ids.get(class_key)) is not None:
