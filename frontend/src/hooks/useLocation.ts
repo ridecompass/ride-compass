@@ -3,6 +3,7 @@
 import { translate } from "@/i18n/config";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { samePosition } from "@/lib/geoDistance";
+import { PERMISSION_DENIED } from "@/lib/geolocationError";
 import type { FetchFailure } from "@/types/fetchFailure";
 import type { Coordinates, LocationSource } from "@/types/route";
 
@@ -56,33 +57,41 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
   const [locationReady, setLocationReady] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState<string | null>(null);
+  // 最後の失敗が、断られたものか（許可を案内するのはそのときだけ。許可していても、電波の届かない所や時間切れで取れないことがある）。
+  const [denied, setDenied] = useState(false);
 
   const latestRequestId = useRef(0);
   // 出発地も置き直す要求の番号。手で出発地を決めると外す（その後に返っても、決めた出発地を上書きしない）。
   const originRequestId = useRef<number | null>(null);
 
   // 決着（locationReady）は、自動取得か取り直しかによらず、最後の要求で立てる。
-  const requestPosition = useCallback((moveOrigin: boolean, onSettled: (point: Coordinates | null) => void) => {
-    const requestId = ++latestRequestId.current;
-    if (moveOrigin) originRequestId.current = requestId;
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        if (requestId !== latestRequestId.current) return;
-        const point = { latitude: position.coords.latitude, longitude: position.coords.longitude };
-        const movesOrigin = originRequestId.current === requestId;
-        setHere(point);
-        setOrigin((prev) => (movesOrigin || prev.source === "default" ? { point, source: "geolocation" } : prev));
-        setLocationReady(true);
-        onSettled(point);
-      },
-      () => {
-        if (requestId !== latestRequestId.current) return;
-        setLocationReady(true);
-        onSettled(null);
-      },
-      { timeout: GEOLOCATION_TIMEOUT_MS },
-    );
-  }, []);
+  // 失敗したら`point`をnullにし、断られたかを`refused`に渡す。
+  const requestPosition = useCallback(
+    (moveOrigin: boolean, onSettled: (point: Coordinates | null, refused?: boolean) => void) => {
+      const requestId = ++latestRequestId.current;
+      if (moveOrigin) originRequestId.current = requestId;
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          if (requestId !== latestRequestId.current) return;
+          const point = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+          const movesOrigin = originRequestId.current === requestId;
+          setHere(point);
+          setOrigin((prev) => (movesOrigin || prev.source === "default" ? { point, source: "geolocation" } : prev));
+          setLocationReady(true);
+          onSettled(point);
+        },
+        (failure) => {
+          if (requestId !== latestRequestId.current) return;
+          setLocationReady(true);
+          const refused = failure.code === PERMISSION_DENIED;
+          setDenied(refused);
+          onSettled(null, refused);
+        },
+        { timeout: GEOLOCATION_TIMEOUT_MS },
+      );
+    },
+    [],
+  );
 
   // 自動取得の失敗は文を出さず、初期地点のまま`originLocated`が偽で残る（読み手はそれで仮の地点と分かる）。
   useEffect(() => {
@@ -104,8 +113,8 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
       }
       setLocating(true);
       setLocateError(null);
-      requestPosition(moveOrigin, (point) => {
-        if (point === null) setLocateError(translate("common.location.failed"));
+      requestPosition(moveOrigin, (point, refused) => {
+        if (point === null) setLocateError(translate(refused ? "common.location.denied" : "common.location.failed"));
         else onLocated?.(point);
         setLocating(false);
       });
@@ -145,11 +154,13 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
         ? {
             id: "location",
             label: translate("common.here"),
-            effect: translate("common.location.effect", { howTo: HOW_TO_PLACE_ORIGIN }),
+            effect: translate(denied ? "common.location.deniedEffect" : "common.location.effect", {
+              howTo: HOW_TO_PLACE_ORIGIN,
+            }),
             onRetry: () => locateMe(),
           }
         : null,
-    [locationReady, originLocated, locateMe],
+    [locationReady, originLocated, denied, locateMe],
   );
 
   return {

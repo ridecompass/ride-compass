@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { PERMISSION_DENIED } from "@/lib/geolocationError";
 import { debugLog } from "@/lib/debugLog";
 import type { LiveValue } from "@/lib/liveValue";
 import { trueHeadingDeg } from "@/lib/magneticDeclination";
@@ -85,8 +86,6 @@ interface UseRideModeResult {
 
 // 自転車の走行を追うので、端末が出せるいちばん細かい位置を、待たずに受け取る。
 const WATCH_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0 };
-// `GeolocationPositionError.PERMISSION_DENIED`。
-const PERMISSION_DENIED = 1;
 
 /**
  * 走行モード: 休んでいる間を除いて現在地を受け取り続け、地図に追わせる。`plausibleMaxKmh`は走りとしてありえる速さの上限（時速km）で、受けた位置から
