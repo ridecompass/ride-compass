@@ -29,7 +29,7 @@ export function useStoredConditions() {
   const [loop, setLoop] = useStoredState(LOOP_STORAGE_KEY, t("route.generation.stored.loop"), true);
 
   // 目的地へ向かうとき、距離の目標を決めるか。外すと距離を送らず、置いた地点へ良い道で向かう。周回の間は覚えておくだけで使わない。はじめは決めない。
-  const [distanceTargeted, setDistanceTargeted] = useStoredState(
+  const [distanceChosen, setDistanceTargeted] = useStoredState(
     DISTANCE_TARGETED_STORAGE_KEY,
     t("route.generation.stored.distanceTargeted"),
     false,
@@ -70,8 +70,8 @@ export function useStoredConditions() {
   return {
     loop,
     setLoop,
-    /** 選んだ値（周回の間も覚えておく値）。 */
-    distanceTargeted,
+    /** 距離の目標を送るか（周回の間はいつも送る）。 */
+    distanceTargeted: loop || distanceChosen,
     setDistanceTargeted,
     distanceInput,
     setDistanceInput,
