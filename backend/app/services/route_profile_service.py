@@ -68,7 +68,7 @@ class RouteProfileAdminService:
         """全体を入れ替え、書いた全体を返す。名指す先はプロセス内でなくDBの軸と区分に照らす（プロセス内は確定の後に書き換わる）。"""
         session = self._session
         cost_axes = await read_cost_axes(session)
-        problems = (["負担の種類の定義がまだありません"] if cost_axes is None
+        problems = (["負荷の種類の定義がまだありません"] if cost_axes is None
                     else missing_references(profiles, cost_axes, await read_road_classes(session)))
         if problems:
             await session.rollback()

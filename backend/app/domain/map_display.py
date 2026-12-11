@@ -90,7 +90,7 @@ _TILE_KINDS: tuple[str, ...] = tuple(
 _ROAD_LAYER_DATA_SOURCE = "road_surface"
 #: 費用の軸のレンズのレイヤーの絵の出所（`/api/region/lens-tiles`。路面タイルと同じ道の形に道ごとの材料を載せたタイル）。
 _LENS_DATA_SOURCE = "lens"
-#: 参考の層（警察の台帳の交通規制）の絵の出所（`/api/region/road-tiles/{layer}`の`regulation_reference`）。
+#: 参考の層（警察の交通規制情報）の絵の出所（`/api/region/road-tiles/{layer}`の`regulation_reference`）。
 _REFERENCE_DATA_SOURCE = "regulation_reference"
 #: 歩行者用の道の層の絵の出所（`/api/region/road-tiles/{layer}`の`footpath`）。
 _FOOTPATH_DATA_SOURCE = "footpath"
@@ -252,7 +252,7 @@ def _static_layer_ids() -> tuple[str, ...]:
 BICYCLE_RESTRICTION_LAYER_ID = "bicycleRestriction"
 #: その層の名前。道路タブの法の決まりの行の見出しも同じ名前にする。
 BICYCLE_RESTRICTION_LABEL = "自転車の通行規制"
-#: 警察の台帳（JARTIC）の写しの交通規制を参考に描く層。ルートと所要時間はこの規制を読まないので、ルートが守る規制の層
+#: 警察の交通規制情報（JARTIC）を参考に描く層。ルートと所要時間はこの規制を読まないので、ルートが守る規制の層
 #: （`BICYCLE_RESTRICTION_LAYER_ID`）と別の層・別の描き方にする。描く値は`domain/regulation_reference.py`が作る。
 REGULATION_REFERENCE_LAYER_ID = "regulationReference"
 #: 道路網に入れていない、歩いて通る道（歩道・階段・歩道橋・地下道等。`domain/footpaths.py`）を描く層。
@@ -427,17 +427,17 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         label=BICYCLE_RESTRICTION_LABEL,
         description=("自転車が通れない道と、一方通行の道で走れる向きと、交差点で曲がれる向きを示します",),
         panel_hint=(
-            "・時間を決めて通れなくなる道と曲がれる向きは、出発時刻の時点で効くものだけを出します。\n"
+            "・時間を決めて通れなくなる道と曲がれる向きは、出発時刻にかかっているものだけを出します。\n"
             "・上下線が分かれた道の片側には、走れる向きを出しません。",
         ),
     ),
-    # 警察の台帳は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
+    # 警察の交通規制情報は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
     REGULATION_REFERENCE_LAYER_ID: MapLayerSpec(
         _REFERENCE_DATA_SOURCE,
         "roadCondition",
         initially_shown=False,
         label="警察の規制情報（参考）",
-        description=("警察の交通規制の台帳（JARTIC の配布）に載る、自転車にも効く規制です。参考として出し、ルートと所要時間には使っていません",),
+        description=("警察の交通規制情報（JARTIC）にある、自転車にもかかる規制です。参考として出し、ルートと所要時間には使っていません",),
     ),
     # 自転車で通れない橋を渡る歩道橋のような、自転車を降りて通る道を見つけられるようにする（最初に出す）。
     FOOTPATH_LAYER_ID: MapLayerSpec(

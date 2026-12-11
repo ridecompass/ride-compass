@@ -60,12 +60,12 @@ SIGNALS: dict[str, Signal] = {
 #: 大きさ: 交差点に、大きな交差点とみなす階級（`domain/traffic.py: MAJOR_CROSSING_MIN_RANK`）以上の道が集まるか。
 SIZES: dict[str, str] = {"large": "大きな交差点", "small": "小さな交差点"}
 #: 立場: 入る道が、交差点に集まる道の最大の階級より下か。
-STANDINGS: dict[str, str] = {"priority": "上位の道を渡らない", "yield": "上位の道を渡る・入る"}
+STANDINGS: dict[str, str] = {"priority": "より大きな道を横切らない", "yield": "より大きな道を横切る・入る"}
 #: 動き。キーは曲がる所の曲がり方（`domain/turn_structure.py: TurnKind`）の名前の小文字。
 MOVEMENTS: dict[str, str] = {"straight": "直進", "left": "左折", "right": "右折"}
 #: 待ちの表の升の鍵（信号, 大きさ, 立場, 動き）。
 Passage = tuple[str, str, str, str]
-#: 升を持たない基準の通り方（上位の道を渡らずに直進）。信号ありは、どう通っても掛かる分として道の側の信号（`stop.signal`）が
+#: 升を持たない基準の通り方（より大きな道を横切らずに直進）。信号ありは、どう通っても掛かる分として道の側の信号（`stop.signal`）が
 #: 数え、信号なしは何も起きない通り方。
 REFERENCE_PASSAGES: frozenset[Passage] = frozenset(
     (signal, size, "priority", "straight") for signal in SIGNALS for size in SIZES)
@@ -80,7 +80,7 @@ def wait_event_name(passage: Passage) -> str:
     return "wait_" + "_".join(passage)
 
 
-_SLOWING = "曲がるために速さを落として失う時間（止まらず減速する出来事）。信号の有無によらず、曲がった所で数える。"
+_SLOWING = "曲がるために速さを落として失う時間（止まらずに減速する所）。信号の有無によらず、曲がった所で数える。"
 
 
 def _wait_kind(passage: Passage) -> StopEventKind:
@@ -110,7 +110,7 @@ STOP_EVENT_KINDS: tuple[StopEventKind, ...] = (
     StopEventKind("stop", "stop", "一時停止・徐行", False, "標識・標示で止まる（減速する）時間。"),
     StopEventKind("stop", "level_crossing", "踏切", False,
                   "踏切の直前で止まって（道路交通法第33条）、遮断機が上がるまで待つ時間。"),
-    StopEventKind("stop", "barrier", "車止め・減速構造", True, "ボラード等で減速して失う時間（止まらず減速する出来事）。"),
+    StopEventKind("stop", "barrier", "車止め・減速構造", True, "ボラード等で減速して失う時間（止まらずに減速する所）。"),
 )
 
 #: (置き場, 名前) → 種類。

@@ -1,4 +1,4 @@
-"""道に規制を描く層（ルートが守る規制の層と、警察の台帳の参考の層）の描き方の宣言。
+"""道に規制を描く層（ルートが守る規制の層と、警察の交通規制情報の参考の層）の描き方の宣言。
 
 画面へは生成物（`mapDisplay.regulation`）でだけ届き、本番プロセスは読まない。規制の種類・決まり・タイルのプロパティの宣言を
 読むので、それらに読まれる`domain/map_display.py`とは別のファイルに置く（同じファイルに置くと import が循環する）。
@@ -48,12 +48,12 @@ REGULATION_REFERENCE_RING_WIDTH_PX = 2.5
 REGULATION_REFERENCE_STOP_RADIUS_PX = 3.5
 REGULATION_REFERENCE_TURN_RADIUS_PX = 6.5
 #: 参考の層を押したときの小窓の頭に出す断り。
-REGULATION_REFERENCE_NOTICE = "警察の台帳（JARTIC）の写しで、参考です。ルートと所要時間には使っていません。現地の標識に従ってください。"
+REGULATION_REFERENCE_NOTICE = "警察の交通規制情報（JARTIC）で、参考です。ルートと所要時間には使っていません。現地の標識に従ってください。"
 #: 参考の層の凡例の、種類を描く絵（縞・帯・一時停止の印・曲がる所の印）ごとの説明。時間を決めた規制も時刻によらず描く。
-REGULATION_REFERENCE_STRIPE_DESCRIPTION = "台帳で自転車が通れない道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。"
-REGULATION_REFERENCE_BAND_DESCRIPTION = "台帳で、決まった向きにだけ走れる道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。"
-REGULATION_REFERENCE_STOP_DESCRIPTION = "台帳で自転車も一時停止する所です。"
-REGULATION_REFERENCE_TURN_DESCRIPTION = "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です。"
+REGULATION_REFERENCE_STRIPE_DESCRIPTION = "交通規制情報で、自転車が通れない道です（時間を決めた規制もいつも出します。押すと規制のかかる時間が分かります）。"
+REGULATION_REFERENCE_BAND_DESCRIPTION = "交通規制情報で、決まった向きにだけ走れる道です（時間を決めた規制もいつも出します。押すと規制のかかる時間が分かります）。"
+REGULATION_REFERENCE_STOP_DESCRIPTION = "交通規制情報で、自転車も一時停止する所です。"
+REGULATION_REFERENCE_TURN_DESCRIPTION = "交通規制情報で、交差点へ入るこの道から曲がれる向きが決まっている所です。"
 
 _DATA_SOURCES = {layer_id: spec.data_source for layer_id, spec in MAP_LAYERS}
 
@@ -65,7 +65,7 @@ _DATA_SOURCES = {layer_id: spec.data_source for layer_id, spec in MAP_LAYERS}
 #: 太さで描く）、`turn`は曲がる所の描き方、`stop`は一時停止の丸、`tap`は押したときの小窓の文のプロパティと断り（無ければ押せない）、
 #: `rest`はどの種類の値でもない縞の行（無ければ描かない）。
 def regulation_display(reference_kinds: Collection[RegulationKind]) -> dict[str, Any]:
-    """道に規制を描く層の描き方。`reference_kinds`は参考の層に描く規制の種類（警察の台帳から取り込む種類）。"""
+    """道に規制を描く層の描き方。`reference_kinds`は参考の層に描く規制の種類（警察の交通規制情報から取り込む種類）。"""
     return {
         "oneWayProperty": ONE_WAY_PROPERTY,
         "oneWayAlong": ONE_WAY_ALONG,

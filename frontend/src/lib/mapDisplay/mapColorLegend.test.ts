@@ -23,10 +23,10 @@ describe("buildRangeLegendBands", () => {
     ]);
   });
 
-  it("体感ラベルを渡すと、範囲の前に添える", () => {
-    const bands = buildRangeLegendBands([2, 6], COLORS, "m/s", { labels: ["弱い", "中くらい", "強い"] });
+  it("体感ラベルを渡すと範囲の前に添え、名前の無い段は範囲だけにする", () => {
+    const bands = buildRangeLegendBands([2, 6], COLORS, "m/s", { labels: ["弱い", null, "強い"] });
 
-    expect(bands.map((band) => band.label)).toEqual(["弱い[2m/s未満]", "中くらい[2〜6m/s]", "強い[6m/s以上]"]);
+    expect(bands.map((band) => band.label)).toEqual(["弱い[2m/s未満]", "2〜6m/s", "強い[6m/s以上]"]);
   });
 
   it("最初の段の下限を渡すと、最初の段もその下限からの範囲にする（それより下を塗らない段の並び）", () => {

@@ -37,7 +37,7 @@ def failure_reply(exc: BaseException) -> tuple[int, str] | None:
         return status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)
     if isinstance(exc, StaleTimeFrameError):
         # 画面はコマの一覧を読み直してから求め直す。
-        return status.HTTP_409_CONFLICT, "時刻のコマが古くなりました"
+        return status.HTTP_409_CONFLICT, "選んだ時刻の情報が古くなりました"
     if isinstance(exc, DB_UNAVAILABLE_ERRORS):
         return status.HTTP_503_SERVICE_UNAVAILABLE, "DBへのアクセスに失敗しました[DB接続と、テーブルが作られているかを確認してください]"
     return None
