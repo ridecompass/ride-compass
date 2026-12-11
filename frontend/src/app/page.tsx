@@ -26,7 +26,8 @@ import { useMapView } from "@/features/map/view/useMapView";
 import { useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import HomeHeader from "./HomeHeader";
 import HomeMapPane from "./HomeMapPane";
-import { DesktopRoutePanels, MobileRoutePanels, MobileSpliceBar } from "./RoutePanels";
+import { DesktopRoutePanels, MobileRoutePanels } from "./RoutePanels";
+import { MobileSpliceBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import { mapTapModeOf, usePagePanels } from "./usePagePanels";
 import { useRideGuidance } from "./useRideGuidance";
 import { countRideMetric } from "@/lib/rideMetrics";
@@ -92,7 +93,12 @@ function HomeMap({ open }: { open: boolean }) {
   const { results } = route;
 
   const isMobile = useIsMobile();
-  const panels = usePagePanels({ navigating, isMobile, hasRoutes: results.routes.length > 0 });
+  const panels = usePagePanels({
+    navigating,
+    isMobile,
+    hasRoutes: results.hasRoutes,
+    splicing: route.splice.panel !== null,
+  });
 
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("generate");
 
@@ -229,8 +235,6 @@ function HomeMap({ open }: { open: boolean }) {
         },
   };
 
-  const spliceScreen = isMobile && panels.panelsShown ? route.splice.panel : null;
-
   const plan = results.selectedCandidate;
   const progressKm = guidance.progress.km;
   const warningRoute = useMemo(() => {
@@ -246,8 +250,8 @@ function HomeMap({ open }: { open: boolean }) {
     <div className="flex h-dvh flex-col">
       {/* 区間の入れ替えの間、スマホはページの上の帯を入れ替えの画面の帯に替え、地図を広く残す（専用の画面）。ページの上の帯は
           天気の取得等を持つので、外さずに隠す（付け直すと取り直す）。 */}
-      {spliceScreen && <MobileSpliceBar panel={spliceScreen} />}
-      <div className={spliceScreen ? "hidden" : "contents"}>
+      {panels.spliceScreen && route.splice.panel && <MobileSpliceBar {...route.splice.panel} />}
+      <div className={panels.spliceScreen ? "hidden" : "contents"}>
         <HomeHeader
           ride={
             navigating
@@ -299,7 +303,7 @@ function HomeMap({ open }: { open: boolean }) {
       <MobileRoutePanels {...routePanelsProps} />
       <GenerationNotice
         notice={route.generation.outcome}
-        hasRoutes={results.routes.length > 0}
+        hasRoutes={results.hasRoutes}
         onClose={route.generation.clearNotice}
       />
     </div>

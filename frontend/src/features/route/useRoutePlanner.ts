@@ -30,7 +30,7 @@ export function useRoutePlanner({ onOutcome, ...generationInputs }: RoutePlanner
 
   const generation = useRouteGeneration({
     ...generationInputs,
-    hasRoutes: results.routes.length > 0,
+    hasRoutes: results.hasRoutes,
     onGenerated: replaceWithGenerated,
     onOutcome,
   });
