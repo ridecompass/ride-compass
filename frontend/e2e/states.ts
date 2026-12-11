@@ -11,6 +11,7 @@ import {
   doneJobFixture,
   expandMobileSheet,
   generateInMobileSheet,
+  openMobileDetails,
   openMobileSheet,
   routeGenerateResponseFixture,
   runGeneration,
@@ -187,9 +188,7 @@ const SHEET_FACES = {
   詳しい条件: {
     phase: "生成前",
     enter: async (page: Page) => {
-      const sheet = await openMobileSheet(page, "settings");
-      await expandMobileSheet(sheet);
-      await sheet.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.details")}`) }).click();
+      await openMobileDetails(page);
     },
   },
   候補の詳細: {

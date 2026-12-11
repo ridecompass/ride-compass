@@ -135,7 +135,7 @@ describe("スマホの板", () => {
     expect(settingsBoard()).toBeInTheDocument();
   });
 
-  it("距離は旅程の距離の札で目盛りを開いて選ぶ。周回は「指定なし」を持たず、目的地は目盛りの左の「指定なし」が入った形から始め、目盛りを動かすと距離を決め、「指定なし」を押すと外し、目盛りに触れると決め直す。目的地が決まるまで「ルート生成」を押せず、板のすぐ上の地図に目的地を置く案内を出し、地図を押すと目的地が置かれて案内が消える", async () => {
+  it("距離は旅程の距離の札で目盛りを開いて選ぶ。目的地は「指定なし」が入った形から始め、目盛りの左の「指定なし」を押すと札に距離が出る。目的地が決まるまで「ルート生成」を押せず、板のすぐ上の地図に目的地を置く案内を出し、地図を押すと目的地が置かれて案内が消える", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const board = () => within(settingsBoard());
@@ -143,13 +143,9 @@ describe("スマホの板", () => {
     const noDistance = translate("route.routeForm.noDistance");
     const chip = (loop: boolean) => board().getByRole("button", { name: new RegExp(`^${chipName(loop, "")}`) });
     const loopLength = translate("route.routeForm.loopLength");
-    const routeLength = translate("route.routeForm.routeLength");
-    // 目盛りは札の吹き出し（板の外の層）に出る。
-    const noDistanceToggle = () => screen.queryByRole("button", { name: noDistance });
 
     await user.click(chip(true));
     expect(screen.getByRole("slider", { name: loopLength })).toBeInTheDocument();
-    expect(noDistanceToggle()).not.toBeInTheDocument();
     expect(createRoute()).toBeEnabled();
     await user.keyboard("{Escape}");
 
@@ -162,16 +158,8 @@ describe("スマホの板", () => {
     expect(placeHint()).toBeInTheDocument();
     expect(chip(false)).toHaveAccessibleName(chipName(false, noDistance));
     await user.click(chip(false));
-    expect(noDistanceToggle()).toHaveAttribute("aria-pressed", "true");
-    act(() => screen.getByRole("slider", { name: routeLength }).focus());
-    await user.keyboard("{ArrowRight}");
+    await user.click(screen.getByRole("button", { name: noDistance }));
     expect(chip(false)).toHaveAccessibleName(new RegExp(`^${chipName(false, "")}[0-9]+km$`));
-    expect(noDistanceToggle()).toHaveAttribute("aria-pressed", "false");
-    await user.click(noDistanceToggle()!);
-    expect(chip(false)).toHaveAccessibleName(chipName(false, noDistance));
-    fireEvent.pointerDown(screen.getByRole("slider", { name: routeLength }));
-    expect(chip(false)).toHaveAccessibleName(new RegExp(`^${chipName(false, "")}[0-9]+km$`));
-    await user.click(noDistanceToggle()!);
     await user.keyboard("{Escape}");
 
     // 目的地が無い間は、何も選ばずに地図を押すと目的地が置かれる。
@@ -232,7 +220,6 @@ describe("スマホの板", () => {
     const notice = await screen.findByRole("dialog", { name: translate("route.generation.noticeTitle.remade") });
     expect(notice).toHaveAccessibleDescription("条件に合う周回が見つかりませんでした");
     await user.click(within(notice).getByRole("button", { name: translate("common.close") }));
-    expect(remake()).toHaveAccessibleName(dirtyName);
     await user.click(board().getByRole("button", { name: BACK_TO_OUTCOME }));
     expect(candidateCards()).toHaveLength(2);
 

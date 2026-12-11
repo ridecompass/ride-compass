@@ -243,15 +243,21 @@ export async function expandMobileSheet(sheet: Locator) {
   await expect(grip).toHaveAttribute("aria-expanded", "true");
 }
 
+/** 地図の下の板を「ルート設定」の顔の中の段にし、「詳しい条件」を押して、その板を返す。 */
+export async function openMobileDetails(page: Page): Promise<Locator> {
+  const sheet = await openMobileSheet(page, "settings");
+  await expandMobileSheet(sheet);
+  await sheet.getByRole("button", { name: translate("route.routeForm.details"), exact: true }).click();
+  return sheet;
+}
+
 /** 地図の下の板を「ルート設定」の顔の中の段にし、`tab`（`route.settingsTabs` の名前）のタブを選んで、その板を返す。タブは、
  * 中の段の「詳しい条件」から出る。 */
 export async function openMobileSettingsTab(page: Page, tab: string): Promise<Locator> {
   const sheet = await openMobileSheet(page, "settings");
   await expandMobileSheet(sheet);
   const trigger = sheet.getByRole("tab", { name: tab, exact: true });
-  if (!(await trigger.isVisible())) {
-    await sheet.getByRole("button", { name: translate("route.routeForm.details"), exact: true }).click();
-  }
+  if (!(await trigger.isVisible())) await openMobileDetails(page);
   await trigger.click();
   await expect(trigger).toHaveAttribute("aria-selected", "true");
   return sheet;

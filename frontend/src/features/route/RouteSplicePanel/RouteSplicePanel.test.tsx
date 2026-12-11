@@ -10,7 +10,7 @@
  * 差の表記（符号・桁）と、どの差にどの印を付けるか → `features/route/routeEditDiff.test.ts`。所要の表記 → `lib/duration.test.ts`。
  * 良し悪しの印から付く色（クラスで付ける見た目）。受け取った値や書いた文をそのまま出すもの（棒の軸の色・(i)の奥の使い方）。
  */
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -238,23 +238,26 @@ describe("RouteSplicePanel 案内", () => {
     expect(hintStates()).toEqual([hint, "base"]);
   });
 
-  it("結果の1行は、評価の前は元の候補の名前と時間と距離、評価のあとは入れ替えたあとの時間と距離と元との時間の差", () => {
-    const preview = makeRouteCandidate({
-      edge_ids: ["e1", "e4", "e3"],
-      distance_km: 13,
-      estimated_duration_seconds: 1500,
-      penalty: penalty({ width: 600, traffic: 300, slope: 180 }, 1080),
-    });
-    const summary = () => document.querySelector("p[data-state=base], p[data-state=evaluated]")?.textContent;
-    renderPanel({ appliedCount: 1 });
-    expect(summary()).toBe(translate("route.splice.summaryBase", { name: "候補1", figures: "30分 12.3km" }));
-    cleanup();
-
-    renderPanel({ appliedCount: 1, preview });
-    expect(summary()).toBe(
+  it.each([
+    [
+      "評価の前は、元の候補の名前と時間と距離",
+      null,
+      translate("route.splice.summaryBase", { name: "候補1", figures: "30分 12.3km" }),
+    ],
+    [
+      "評価のあとは、入れ替えたあとの時間と距離と元との時間の差",
+      makeRouteCandidate({
+        edge_ids: ["e1", "e4", "e3"],
+        distance_km: 13,
+        estimated_duration_seconds: 1500,
+        penalty: penalty({ width: 600, traffic: 300, slope: 180 }, 1080),
+      }),
       translate("route.splice.summaryAfter", { figures: "25分 13.0km" }) +
         translate("route.splice.summaryDelta", { delta: "−5分" }),
-    );
+    ],
+  ])("結果の1行は、%s", (_case, preview, summary) => {
+    renderPanel({ appliedCount: 1, preview });
+    expect(document.querySelector("p[data-state=base], p[data-state=evaluated]")?.textContent).toBe(summary);
   });
 
   it("評価を見て負荷が0.1分以上動いた軸が無ければ、棒も「評価する」を押す案内も出さない", () => {
