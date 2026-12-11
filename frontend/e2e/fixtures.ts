@@ -4,6 +4,8 @@ import { installApiMocks } from "./apiMocks";
 import { installMapFinder } from "./liveMap";
 import { translate } from "@/i18n/config";
 import { mapDisplay } from "@/types/generated/mapDisplay";
+import { HOUR_MS } from "@/lib/duration";
+import { toJstLocalValue } from "@/lib/time";
 
 // 通信の差し替え・応答の雛形・地図を押す段取りは別のファイルが持ち、ここから出し直す（撮影の口 `capture/context.ts` の `fixtures` は
 // このモジュールごと載せるので、脚本はどれもここから呼べる）。
@@ -106,8 +108,8 @@ export const DEPARTURE = new RegExp(
 
 /** 翌日の日本時間`hour`時（datetime-localの値）。予報の範囲に収まり、実行した時刻に左右されない。 */
 export function tomorrowJst(hour: number): string {
-  const jst = new Date(Date.now() + 9 * 3600_000 + 24 * 3600_000);
-  return `${jst.toISOString().slice(0, 10)}T${String(hour).padStart(2, "0")}:00`;
+  const tomorrow = toJstLocalValue(new Date(Date.now() + 24 * HOUR_MS)).slice(0, "YYYY-MM-DD".length);
+  return `${tomorrow}T${String(hour).padStart(2, "0")}:00`;
 }
 
 /** 条件の列で、出発時刻を`value`（datetime-localの値）にする。 */
@@ -179,6 +181,17 @@ export async function chooseShape(scope: Page | Locator, shape: "loop" | "destin
   // 吹き出しはページの直下に描く。
   const page = "page" in scope ? scope.page() : scope;
   await page.getByRole("radio", { name: translate(`route.shape.${shape}`) }).click();
+}
+
+/** 開いた地点の検索の欄（`searchBox`）に`query`を打って探し、候補の一覧から名前が`name`で始まる候補を押す。 */
+export async function choosePlace(searchBox: Locator, query: string, name: string) {
+  await searchBox.fill(query);
+  await searchBox.press("Enter");
+  await searchBox
+    .page()
+    .getByRole("list", { name: translate("route.search.candidates") })
+    .getByRole("button", { name: new RegExp(`^${name}`) })
+    .click();
 }
 
 /** 開いている「ルート設定」（周回）の1周の長さを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。目盛りが見えていなければ距離の札で

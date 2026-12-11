@@ -8,7 +8,7 @@ import * as fixtures from "../e2e/fixtures";
 import * as states from "../e2e/states";
 import { installPageHelpers } from "../e2e/pageHelpers";
 import { LIVE_POINT } from "../e2e-live/live";
-import { chooseLens, lensPill, settleMap } from "../e2e-live/mapReads";
+import { chooseLens, lensPill, SETTLE_MAP_TIMEOUT_MS, settleMap } from "../e2e-live/mapReads";
 import { fileName } from "./fileName.mjs";
 import { composeKeyboard } from "./keyboard";
 import { RATE_LIMITED_PATIENCE_MS, upstream, type WorktreeBackend } from "./worktreeBackend";
@@ -141,7 +141,7 @@ async function ariaLabels(scope: Page | Locator, suffix: string): Promise<string
 }
 
 /** 地図の読み終わりを待つ上限（ms）。回数の上限で断られたタイルを upstream が待って取り直す間のぶん長く待つ。 */
-const MAP_SETTLE_TIMEOUT = 45_000 + RATE_LIMITED_PATIENCE_MS;
+const MAP_SETTLE_TIMEOUT = SETTLE_MAP_TIMEOUT_MS + RATE_LIMITED_PATIENCE_MS;
 
 export async function captureContext(
   page: Page,
