@@ -181,15 +181,7 @@ export class StandInMap extends Evented {
     this.fire("moveend", {});
   }
 
-  addControl() {
-    return this;
-  }
-
   resize() {
-    return this;
-  }
-
-  flyTo() {
     return this;
   }
 

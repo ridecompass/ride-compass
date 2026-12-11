@@ -3,8 +3,6 @@
 // 描き方は2つ。折れ線は区間の形の点ごとの値（標高は点の3つ目。RFC 7946）を点ごとの道のりに沿ってつなぎ、値の無い点で線を切る。帯は区間の中の区分の並び
 // （応答の`road_classes`）を距離に沿って色で塗る。帯のレイヤと名前・行（色と呼び名）は「地図に表示する情報」と同じ宣言から引く。
 
-import type { MapIconComponent } from "@/components/ui/icons/icons";
-import { MAP_LAYER_ICONS, roadLayerIcon } from "@/components/ui/icons/mapLayerIcons";
 import { translate } from "@/i18n/config";
 import { LANDCOVER_CLASSES } from "@/lib/mapDisplay/landcoverClasses";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
@@ -42,8 +40,6 @@ export type BandLayer = {
   /** 地図のレイヤのid。区間の`road_classes`の鍵でもある。 */
   readonly id: string;
   readonly label: string;
-  /** 「地図に表示する情報」の一覧と同じアイコン。 */
-  readonly icon: MapIconComponent;
   readonly draw: {
     readonly kind: "band";
     /** 凡例の行の並び。 */
@@ -107,7 +103,6 @@ const DECLARED_LAYERS = mapDisplay.layers.flatMap((layer): BandLayer[] =>
         {
           id: layer.id,
           label: layer.label,
-          icon: MAP_LAYER_ICONS[layer.id],
           draw: { kind: "band", ...SERIES_BANDS[layer.segmentSeries] },
         },
       ],
@@ -121,7 +116,6 @@ export function profileLayers(roadLayers: readonly RoadMapLayerView[]): readonly
     ...roadLayers.map((layer): BandLayer => ({
       id: layer.id,
       label: layer.label,
-      icon: roadLayerIcon(layer.icon),
       draw: { kind: "band", rows: roadTrackRows(layer), rowOf: (value) => roadTrackRowOf(layer, value) },
     })),
   ];

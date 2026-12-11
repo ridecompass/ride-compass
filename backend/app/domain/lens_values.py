@@ -216,7 +216,7 @@ class LensDirection(StrictModel):
     total_seconds: float | None
     #: 数える軸ごとの秒（体力の軸をコードの表の順、続けて道のストレスの軸。予報が無風・標準の気温なら和が総合）。
     axes: list[LensAxisSeconds]
-    #: 軸id→その軸の事実（`domain/leg_costs.py: axis_facts`。ルートの事実と同じ作り方）。
+    #: 軸id→その軸の事実（`domain/leg_costs.py: axis_facts`）。
     facts: dict[str, AxisFact]
 
 

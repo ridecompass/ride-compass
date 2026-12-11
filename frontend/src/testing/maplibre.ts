@@ -32,7 +32,7 @@ import {
 
 export type { PointedFeature } from "./maplibreStandIn/evented";
 export { StandInMap as Map, type ViewBounds } from "./maplibreStandIn/map";
-export { LngLatBounds, Marker, Popup } from "./maplibreStandIn/overlays";
+export { Marker, Popup } from "./maplibreStandIn/overlays";
 
 const protocols = new Map<string, unknown>();
 

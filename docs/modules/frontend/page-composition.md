@@ -271,7 +271,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 | 種別 | コンポーネント |
 |---|---|
 | 地図本体 | `features/map/MapView/MapView`（全静的/動的レイヤーのMapLibre実装本体） |
-| 地図オーバーレイ制御 | `MapOverlayControls`（地図の上端の段の左の「地図に表示する情報」のボタンと一覧）・`MapNavigationControl`（地図右上の拡大・縮小と方位磁針）・`LensControl`（地図の上端の段の中央のレンズ選択ピル）・`RideConditionBar`（方位磁針の直下、地図右上の走行条件アイコン列、出発時刻・巡航速度。PC だけで、スマホは板の旅程の札） |
+| 地図オーバーレイ制御 | `MapOverlayControls`（地図の上端の段の左の「地図に表示する情報」のボタンと一覧）・`MapNavigationControl`（地図右上の拡大・縮小と方位磁針）・`LensControl`（地図の上端の段の中央のレンズ選択ピル） |
 | ルート設定 | `RouteForm`（旅程の地点の一覧と探す小窓・出発時刻・巡航速度・距離の札・周回か目的地か）・`GenerateRouteActions/RouteCountPicker.tsx`（候補数）・`GenerateRouteActions/CreateRouteButton.tsx`（「ルート生成」）・`RouteSettingsPanel`（費用の軸ごとの倍率）・`HardFilterPanel`（道路） |
 | ルート結果 | `features/route/RouteOutcome/RouteOutcome.tsx`（「ルートの候補」の中身: 空の状態・候補の一覧［横に並ぶカード］・区間の詳細・編集面）・`RouteCandidateActions`（選んでいる候補1本への操作。見出しの行に置く）・`RouteOutcome/CandidateCardFigures.tsx: CandidateCardFigures`（カードで見比べる値の列といちばん良い値の強め）・`RouteOutcome/CandidateFigureNotes.tsx: MissingTravelDataNotice`（選んだ候補のデータが欠けた道のりの注意） |
 | レイアウト | `BottomSheet`（モバイルの地図の下の板） |
@@ -366,12 +366,11 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 拡大・縮小の長押しの説明は、1本指の拡大・縮小（地図を1回たたいてから触れたまま上下に滑らせる）を添える。
 
 地図右上は、拡大・縮小と方位磁針（`MapNavigationControl`）の下へ
-`RideConditionBar`・「現在地に移動」・Street View の矢印・走行モードを積んだ**1本の列**で、幅・間隔・アイコンの大きさは
+「現在地に移動」・Street View の矢印・走行モードを積んだ**1本の列**で、幅・間隔・アイコンの大きさは
 `globals.css`の`--map-ctrl-*`だけが持つ。
-走行条件のボタンを積み始める位置は拡大・縮小・方位磁針の3つのボタンから導き、走行中は拡大・縮小の代わりの倍率のボタンと
+その下に積むボタンを積み始める位置は拡大・縮小・方位磁針の3つのボタンから導き、走行中は拡大・縮小の代わりの倍率のボタンと
 方位磁針の2つから導く（`--map-ctrl-ride-stack-top`）——
-どこか1か所だけ別の値を持つと、その継ぎ目だけ間隔や幅がずれる。値を出すボタンは高さだけが
-中身に合わせて伸びる。誰でも分かる記号（拡大・縮小・現在地）でないボタンは、アイコンの下に短い名前
+どこか1か所だけ別の値を持つと、その継ぎ目だけ間隔や幅がずれる。誰でも分かる記号（拡大・縮小・現在地）でないボタンは、アイコンの下に短い名前
 （`Button/Button.tsx: MapCtrlLabel`）を添え、読み上げの名前はその文字を含める。地図の下側には操作を浮かせない（スマホで地図の下の板を中の段へ広げても、右の列のボタンが残る）。
 **Street View の矢印**: 右の列のボタンを押すと、地図の真ん中に Street View を開く地点と向きの矢印を出し
 （`features/map/MapView/useStreetViewAim.ts: useStreetViewAim`）、上端の左の積みの「地図に表示する情報」の下に、決め方の文と「キャンセル」・「ストリートビューを開く」の帯を出す
@@ -669,8 +668,7 @@ backendが最寄りのアクセス可能な地点へ補正した場合のヒン�
 `Dialog/Dialog.tsx: ConfirmDialog`を出し、「クリア」を押したときだけ消す——消した候補は生成し直すしかなく、気象が変われば同じ候補にならない。
 置き場は、スマホは板の候補の顔の見出しの左の「条件変更」の隣、デスクトップは区分の見出しの行の右の操作の先頭。主役の「走行開始」は選んだ候補の1行に置く。「クリア」に**バツ印は使わない**
 ——閉じる✕と同じ形で、取り消せない操作を閉じるのと取り違えさせないため。「その他」は見出しの行の右端に置く（「走行開始」より右）。
-カードの数字と印の読み方を説明する窓は持たない。デスクトップは「ルートの候補」の区分の見出しの行の右端、モバイルは
-板の候補の顔の見出しの行へ同じヘルパーを渡す（`routes.length > 0`の間のみ）。
+カードの数字と印の読み方を説明する窓は持たない。
 編集で作ったルートを選んでいる間は、道のりのグラフの下に「元のルートとの違い」（`features/route/EditDifference/EditDifference.tsx`）を出し、
 地図には元のルートだけを参考線として重ねる（`useRoutePlanner.ts: mapRoutes`。ほかの候補まで並ぶと、変えた区間がどれとの差か
 読めない）。編集している間は乗り換え先を探すため、全部の候補を参考線にする。
