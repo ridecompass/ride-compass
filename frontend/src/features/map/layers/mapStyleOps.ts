@@ -214,11 +214,6 @@ export function reloadStyle(
   map.setStyle(url);
 }
 
-/** スタイルが一度でも読み込まれたか（`runWhenStyleReady`が記録する印）。 */
-export function isStyleReady(map: MapLibreMap): boolean {
-  return tagOf(map).__rcStyleReady === true;
-}
-
 /** スタイルが読み込まれたら（タイルが描ける前の`style.load`）1度だけ実行し、一度描けた後はすぐ実行する。基礎地図の層の書き換えを
  * 最初の描画より前に済ませる口——`runWhenStyleReady`の`load`はタイルが描けた後に来るので、それを待つと書き換える前の地図が見える。
  * `style.load`の後・`load`の前に呼ばれると`style.load`はもう来ないので、`load`でも実行する。 */

@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { bot, comment, config, graphqlData, isNumber, lacks, preview, usage } from "../../../../tools/flow-gate/src/bot.js";
 import { norm } from "../../../../tools/flow-gate/src/body.js";
-import { bodyFacts } from "../../../../tools/flow-gate/src/facts.js";
+import { bodyFacts } from "../../../../tools/flow-gate/src/body.js";
 import { answerBody, answerProblem, askerOf, isQuestion, latestQuestion, withValues } from "../../../../tools/flow-gate/src/questions.js";
 
 // 本文と、コメントと書いた者を新しい方から1ページ読む。今の問いは末尾にあるので、読んだ中に問いが無いときだけ前のページを足す。

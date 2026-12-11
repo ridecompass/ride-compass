@@ -27,6 +27,7 @@ description: "開発機の対話のセッションでタスクを進める決ま
   道具は、外したあとにゲートが確かめを問わず・閉じずに実装担当へ戻す本文（行き先の無い項目・言葉、見る所と要点の無い・埋めていない確かめる条件）なら外さずに断り、
   外したらゲートが決めるステータスを出す（前提が開いていれば待機で、確かめは前提が閉じてから問われる）。
   対話作業の issue（開発機でしかできない約束のある作業）も同じに持ち、果たした条件にチェックを付ける（条件が全部済めばゲートが閉じる）。
+  持っている issue の本文を直すときは `body.mjs` で書く（.claude/skills/file-issue/SKILL.md「issue の形」の「本文を書き直す」）。
 - **待ちを見張る**: Pull Request の CI・マージのコミットの master の CI・担当の実行・本番への反映を待つときは、止まって待たずに裏で見張り
   （`gh pr checks <番号> -R ridecompass/ride-compass --watch`、`gh run watch <id> -R ridecompass/ride-compass --exit-status`、担当の実行は
   `gh run list -R ridecompass/ride-compass -w claude-task.yml` を終わるまで繰り返す）、通れば次の手（マージ・確かめ）へ進み、区切りごとに知らせる。

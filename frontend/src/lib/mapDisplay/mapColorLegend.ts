@@ -50,8 +50,7 @@ export function buildRangeLegendBands(
   boundaries: readonly number[],
   colors: readonly string[],
   unit: string,
-  labels: readonly string[] | undefined,
-  lowest: number | null = null,
+  { labels, lowest = null }: { labels?: readonly string[]; lowest?: number | null } = {},
 ): MapColorLegendBand[] {
   return colors.map((color, index) => {
     const lower = index === 0 ? lowest : boundaries[index - 1];
