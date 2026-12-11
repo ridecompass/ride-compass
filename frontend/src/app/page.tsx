@@ -1,10 +1,11 @@
 "use client";
 
+import { DepartureChip, SpeedChip } from "@/features/conditions/RideConditionBar/RideConditionChips";
 import { useEffect, useMemo, useRef, useState } from "react";
 import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice";
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
-import RouteForm, { PointsSummary } from "@/features/route/RouteForm/RouteForm";
+import RouteForm from "@/features/route/RouteForm/RouteForm";
 import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedConditions } from "@/features/route/useSavedConditions";
@@ -161,6 +162,21 @@ function HomeMap({ open }: { open: boolean }) {
     if (mapSelectionOwner !== null) results.selectSegment(null);
   }
 
+  // 出発時刻と巡航速度を変える札（スマホは板の旅程、PC は地図の右の列）。
+  const rideConditionProps = {
+    departureTime: ride.departure.at,
+    onDepartureTimeChange: ride.departure.setAt,
+    onDepartureNow: ride.departure.followNow,
+    speedKmh: ride.speedKmh,
+    onSpeedKmhChange: ride.setSpeedKmh,
+    linkedDeparture: mapView.lensConditions.includes("at"),
+    linkedSpeed: mapView.lensConditions.includes("speed_kmh"),
+  };
+  const rideChips = {
+    departure: (disclosure: boolean) => <DepartureChip ride={rideConditionProps} disclosure={disclosure} />,
+    speed: (disclosure: boolean) => <SpeedChip ride={rideConditionProps} disclosure={disclosure} />,
+  };
+
   const routePanelsProps = {
     panels,
     isMobile,
@@ -189,17 +205,9 @@ function HomeMap({ open }: { open: boolean }) {
         onPlace={placeAt}
         savedPlaces={savedPlaces}
         placing={tapMode === "points"}
-      />
-    ),
-    // どこから何を作るかの1行は、スマホの閉じた段でだけ出す（ほかの段では地点の行が見える）。
-    generateLead: isMobile && panels.sheetLevel === "closed" && (
-      <PointsSummary
-        conditions={conditions}
-        origin={location}
-        originManual={originManual}
-        originLocated={originLocated}
-        originFound={originFound}
-        onOpen={openConditions}
+        ride={rideChips}
+        sheetLevel={panels.sheetLevel}
+        onOpenWaypoints={() => panels.setSheetLevel("medium")}
       />
     ),
     detailsBody: (
@@ -269,7 +277,7 @@ function HomeMap({ open }: { open: boolean }) {
             place={place}
             riding={riding}
             guidance={guidance}
-            ride={ride}
+            rideConditions={rideConditionProps}
             mapView={mapView}
             profileLayers={profileLayers}
             rideArrivalClock={warningRoute?.clock ?? null}

@@ -6,6 +6,7 @@ import {
   API_BASE,
   MOBILE_VIEWPORT,
   clientConfigFixture,
+  chooseShapeInSheet,
   clickMap,
   doneJobFixture,
   expandMobileSheet,
@@ -147,7 +148,8 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   const scope = settings ?? page;
   if (settings) await expandMobileSheet(settings);
   const destination = translate("common.pin.destination");
-  await scope.getByRole("radio", { name: translate("route.shape.destination") }).click();
+  if (settings) await chooseShapeInSheet(settings, "destination");
+  else await page.getByRole("radio", { name: translate("route.shape.destination") }).click();
   await scope
     .getByRole("button", {
       name: translate("route.pointRow.name", { title: destination, name: translate("route.points.unset") }),

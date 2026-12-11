@@ -27,6 +27,7 @@ import {
   SECOND,
   candidateCards,
   LOOP_CONDITIONS,
+  chooseShape,
   clickMap,
   clearAll,
   generate,
@@ -40,7 +41,8 @@ import { mapOnScreen } from "@/testing/maplibre";
 
 /** 地点の呼び名。 */
 const ORIGIN_NAME = translate("common.pin.origin");
-const DESTINATION_NAME = translate("common.pin.destination");
+/** 経由地の呼び名の、印の字を除いた頭。 */
+const WAYPOINT_NAME = translate("common.pin.waypoint", { label: "" });
 /** 距離のチップの名前（周回は1周の長さ、目的地へは距離）。 */
 const chipName = (loop: boolean, value: string) =>
   translate("route.routeForm.distanceChip", { loop: String(loop), value });
@@ -133,7 +135,7 @@ describe("スマホの板", () => {
     expect(settingsBoard()).toBeInTheDocument();
   });
 
-  it("距離は「ルート生成」の右の距離のボタンで目盛りを開いて選び、周回と目的地を切り替えても開いたまま目盛りを替える。周回は「指定なし」を持たず、目的地は目盛りの左の「指定なし」が入った形から始め、目盛りを動かすと距離を決め、「指定なし」を押すと外し、目盛りに触れると決め直す。目的地が決まるまで「ルート生成」を押せず、地図を押すと目的地が置かれる", async () => {
+  it("距離は旅程の距離の札で目盛りを開いて選ぶ。周回は「指定なし」を持たず、目的地は目盛りの左の「指定なし」が入った形から始め、目盛りを動かすと距離を決め、「指定なし」を押すと外し、目盛りに触れると決め直す。目的地が決まるまで「ルート生成」を押せず、地図を押すと目的地が置かれる", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const board = () => within(settingsBoard());
@@ -142,28 +144,32 @@ describe("スマホの板", () => {
     const chip = (loop: boolean) => board().getByRole("button", { name: new RegExp(`^${chipName(loop, "")}`) });
     const loopLength = translate("route.routeForm.loopLength");
     const routeLength = translate("route.routeForm.routeLength");
-
-    const noDistanceToggle = () => board().queryByRole("button", { name: noDistance });
+    // 目盛りは札の吹き出し（板の外の層）に出る。
+    const noDistanceToggle = () => screen.queryByRole("button", { name: noDistance });
 
     await user.click(chip(true));
-    expect(board().getByRole("slider", { name: loopLength })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: loopLength })).toBeInTheDocument();
     expect(noDistanceToggle()).not.toBeInTheDocument();
     expect(createRoute()).toBeEnabled();
+    await user.keyboard("{Escape}");
 
-    await user.click(board().getByRole("radio", { name: translate("route.shape.destination") }));
+    await chooseShape(user, "destination");
     expect(createRoute()).toBeDisabled();
     expect(chip(false)).toHaveAccessibleName(chipName(false, noDistance));
+    await user.click(chip(false));
     expect(noDistanceToggle()).toHaveAttribute("aria-pressed", "true");
-    act(() => board().getByRole("slider", { name: routeLength }).focus());
+    act(() => screen.getByRole("slider", { name: routeLength }).focus());
     await user.keyboard("{ArrowRight}");
     expect(chip(false)).toHaveAccessibleName(new RegExp(`^${chipName(false, "")}[0-9]+km$`));
     expect(noDistanceToggle()).toHaveAttribute("aria-pressed", "false");
     await user.click(noDistanceToggle()!);
     expect(chip(false)).toHaveAccessibleName(chipName(false, noDistance));
-    fireEvent.pointerDown(board().getByRole("slider", { name: routeLength }));
+    fireEvent.pointerDown(screen.getByRole("slider", { name: routeLength }));
     expect(chip(false)).toHaveAccessibleName(new RegExp(`^${chipName(false, "")}[0-9]+km$`));
     await user.click(noDistanceToggle()!);
+    await user.keyboard("{Escape}");
 
+    // 目的地が無い間は、何も選ばずに地図を押すと目的地が置かれる。
     clickMap(ELSEWHERE);
     expect(createRoute()).toBeEnabled();
   });
@@ -200,12 +206,9 @@ describe("スマホの板", () => {
     });
     const longerLoop = async () => {
       await user.click(board().getByRole("button", { name: new RegExp(`^${chipName(true, "")}`) }));
-      act(() =>
-        board()
-          .getByRole("slider", { name: translate("route.routeForm.loopLength") })
-          .focus(),
-      );
+      act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());
       await user.keyboard("{ArrowRight}");
+      await user.keyboard("{Escape}");
     };
     expect(remake()).not.toHaveAccessibleName(dirtyName);
 
@@ -255,36 +258,42 @@ describe("スマホの板", () => {
     expect(await screen.findByRole("region", { name: translate("map.overview.name") })).toBeInTheDocument();
   });
 
-  it("閉じた段の「ルート生成」の左に、周回は出発地と周回、目的地へは出発地 → 目的地を出し、押すと小の段で開く。目的地が無ければ未設定であることを出し、押すと目的地を選んで開く", async () => {
+  it("閉じた段は旅程を横の帯で出し（出発時刻は地図の右の列に出さない）、札を押すとその部品だけを吹き出しで開く。経由地は閉じた段では件数の丸、小の段では件数の1行、中の段では1件1行で出し、丸を押すと中の段へ開く", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const board = () => within(settingsBoard());
-    const summary = (name: RegExp | string) => board().getByRole("button", { name });
-    // 目的地が無い間は、1行と地点の行が同じ名前になる。地点の行だけが押した状態を持つ。
-    const unsetDestination = pointRowName(DESTINATION_NAME, translate("route.points.unset"));
-    const destinationRow = (pressed: boolean) => board().getByRole("button", { name: unsetDestination, pressed });
-    const unsetSummary = () =>
-      board()
-        .getAllByRole("button", { name: unsetDestination })
-        .find((button) => !button.hasAttribute("aria-pressed"));
+    const departure = () =>
+      board().getByRole("button", { name: new RegExp(`^${translate("conditions.departure.name")}`) });
+    const waypointCount = translate("route.pointList.waypointCount", { count: "1" });
+    const waypointRow = () => board().queryByRole("button", { name: new RegExp(`^${WAYPOINT_NAME}\\S+ `) });
 
     pullGripDown();
-    await user.click(summary(`${translate("common.here")} ${translate("route.shape.loop")}`));
-    expect(boardLevel(settingsBoard())).toBe("small");
-
-    // 出発地を選んでおき、目的地を選び直すのが閉じた段の1行であることを見る。
-    await user.click(board().getByRole("radio", { name: translate("route.shape.destination") }));
-    await user.click(board().getByRole("button", { name: new RegExp(`^${pointRowName(ORIGIN_NAME, "")}`) }));
+    // 出発時刻は旅程の札だけで、地図の右の列には出さない。
+    expect(
+      screen.getAllByRole("button", { name: new RegExp(`^${translate("conditions.departure.name")}`) }),
+    ).toHaveLength(1);
+    await user.click(departure());
+    expect(departure()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    expect(destinationRow(false)).toBeInTheDocument();
-    pullGripDown();
-    await user.click(unsetSummary()!);
-    expect(boardLevel(settingsBoard())).toBe("small");
-    expect(destinationRow(true)).toBeInTheDocument();
+    expect(board().queryByRole("button", { name: waypointCount })).toBeNull();
 
+    // 経由地を1つ置く（行を足し、小窓を閉じてから地図を押す）。
+    await user.click(grip());
+    await user.click(board().getByRole("button", { name: translate("route.pointList.addWaypoint") }));
+    await user.keyboard("{Escape}");
     clickMap(ELSEWHERE);
+    expect(waypointRow()).toBeInTheDocument();
+
+    expect(boardLevel(settingsBoard())).toBe("small");
+    // 小の段の経由地の行は CSS で隠すので、件数の1行だけを見る。
+    expect(board().getByText(waypointCount)).toBeInTheDocument();
+
     pullGripDown();
-    expect(summary(`${translate("common.here")} ${translate("route.points.mapPlaced")}`)).toBeInTheDocument();
+    expect(boardLevel(settingsBoard())).toBe("closed");
+    await user.click(board().getByRole("button", { name: waypointCount }));
+    expect(boardLevel(settingsBoard())).toBe("medium");
+    expect(board().queryByText(waypointCount)).toBeNull();
   });
 
   it("板を閉じている間に候補が出たら小の段で開く。最後の段は開き直しても覚えている", async () => {

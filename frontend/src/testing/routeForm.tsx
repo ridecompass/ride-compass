@@ -12,6 +12,18 @@ import { useSavedPlaces } from "@/features/route/useSavedPlaces";
 import RouteForm from "@/features/route/RouteForm/RouteForm";
 import { translate } from "@/i18n/config";
 import type { Coordinates, PointTarget } from "@/types/route";
+import { DepartureChip, SpeedChip } from "@/features/conditions/RideConditionBar/RideConditionChips";
+
+/** 旅程の札が見る走行条件（札の中は見ない）。 */
+const RIDE = {
+  departureTime: new Date("2026-06-01T08:00:00+09:00"),
+  onDepartureTimeChange: vi.fn(),
+  onDepartureNow: vi.fn(),
+  speedKmh: 25,
+  onSpeedKmhChange: vi.fn(),
+  linkedDeparture: false,
+  linkedSpeed: false,
+};
 
 type Props = ComponentProps<typeof RouteForm>;
 /** 部品へ渡す値。生成の条件の欄（`conditions`）とほかの props を並べて渡し、`renderForm` が分ける。 */
@@ -44,6 +56,7 @@ const BASE = {
   placing: true,
   foundAt: () => null,
   originFound: null,
+  sheetLevel: "medium",
   generation: {
     blocked: null,
     conditionsDirty: false,
@@ -103,6 +116,11 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
     selectPoint: vi.fn(),
     onPlace: vi.fn(),
     onOpenDetails: vi.fn(),
+    onOpenWaypoints: vi.fn(),
+    ride: {
+      departure: (disclosure: boolean) => <DepartureChip ride={RIDE} disclosure={disclosure} />,
+      speed: (disclosure: boolean) => <SpeedChip ride={RIDE} disclosure={disclosure} />,
+    },
   };
   if (isMobile) {
     document.documentElement.style.setProperty("--is-mobile", "1");
@@ -120,6 +138,9 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
       originFound,
       onPlace,
       onOpenDetails,
+      onOpenWaypoints,
+      ride,
+      sheetLevel,
       generation,
       savedPlaces,
       here,
@@ -139,6 +160,9 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
             conditions={{ ...conditions, selectedPoint: selected, selectPoint: select }}
             generation={generation}
             onOpenDetails={onOpenDetails}
+            onOpenWaypoints={onOpenWaypoints}
+            ride={ride}
+            sheetLevel={sheetLevel}
             origin={origin}
             originManual={originManual}
             originLocated={originLocated}

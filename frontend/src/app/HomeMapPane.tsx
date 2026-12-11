@@ -4,8 +4,7 @@ import { useRef, useState } from "react";
 import FirstVisitIntro, { type useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import UsageGuide from "@/components/UsageGuide/UsageGuide";
 import UsageTooltip from "@/components/UsageGuide/UsageTooltip";
-import RideConditionBar from "@/features/conditions/RideConditionBar/RideConditionBar";
-import type { useRideConditions } from "@/features/conditions/useRideConditions";
+import RideConditionBar, { type RideConditionBarProps } from "@/features/conditions/RideConditionBar/RideConditionBar";
 import LensControl from "@/features/map/LensControl/LensControl";
 import LocateButton from "@/features/map/LocateButton/LocateButton";
 import MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
@@ -44,7 +43,8 @@ interface HomeMapPaneProps {
   place: ReturnType<typeof useLocation>;
   riding: ReturnType<typeof useRideMode>;
   guidance: ReturnType<typeof useRideGuidance>;
-  ride: ReturnType<typeof useRideConditions>;
+  /** 出発時刻と巡航速度（PC だけ地図の右の列に出す。スマホは板の旅程の札が持つ）。 */
+  rideConditions: RideConditionBarProps;
   mapView: ReturnType<typeof useMapView>;
   profileLayers: ProfileLayerSelection;
   /** 走行中に、選んだ候補の上の距離を通る見込みの時刻（ms）を返す関数（走行の帯の到着予想と同じもの）。無ければnull。 */
@@ -71,7 +71,7 @@ export default function HomeMapPane({
   place,
   riding,
   guidance,
-  ride,
+  rideConditions,
   mapView,
   profileLayers,
   rideArrivalClock,
@@ -218,7 +218,7 @@ export default function HomeMapPane({
 
       {usageGuideActive ? <UsageGuide onEnd={onUsageGuideEnd} /> : <UsageTooltip />}
 
-      {/* 走行条件（出発時刻・巡航速度）は地図の拡大・縮小と方位磁針の列の直下に積む。出発時刻は気象レイヤーの表示時刻と同じもの。
+      {/* PC では走行条件（出発時刻・巡航速度）を地図の拡大・縮小と方位磁針の列の直下に積む。出発時刻は気象レイヤーの表示時刻と同じもの。
         その下へ現在地と走行モード（走行中はその下にロック）を続ける。 */}
       <div
         {...mapOverlayEdge("right")}
@@ -229,15 +229,7 @@ export default function HomeMapPane({
       >
         {!navigating && (
           <>
-            <RideConditionBar
-              departureTime={ride.departure.at}
-              onDepartureTimeChange={ride.departure.setAt}
-              onDepartureNow={ride.departure.followNow}
-              speedKmh={ride.speedKmh}
-              onSpeedKmhChange={ride.setSpeedKmh}
-              linkedDeparture={mapView.lensConditions.includes("at")}
-              linkedSpeed={mapView.lensConditions.includes("speed_kmh")}
-            />
+            {!isMobile && <RideConditionBar {...rideConditions} />}
             <LocateButton
               locating={place.locating}
               error={place.locateError}

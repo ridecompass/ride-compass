@@ -3,6 +3,7 @@
 import { cn } from "@/lib/cn";
 import { LENS_LINK_CLASS, LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
+import { focusPopoverItself } from "@/components/ValueChip/ValueChip";
 import { useTranslations } from "next-intl";
 import { useMemo, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
@@ -29,12 +30,12 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 
 /** 巡航速度が何の速さか（backendの走行モデルが逆算に使う条件）。 */
-const CRUISE_SPEED_LABEL = routeGenerateConfig.cruise_speed_label;
+export const CRUISE_SPEED_LABEL = routeGenerateConfig.cruise_speed_label;
 
 /** 区間ごとの速度の決め方（backendの走行モデルの決まり）。 */
 const TRAVEL_MODEL_WORDING = routeGenerateConfig.travel_model_wording;
 
-interface RideConditionBarProps {
+export interface RideConditionBarProps {
   /** 出発時刻（気象レイヤーの表示時刻と同じ共有state）。 */
   departureTime: Date;
   onDepartureTimeChange: (time: Date) => void;
@@ -58,10 +59,6 @@ const SPEED_FRAMES: RulerFrame[] = Array.from({ length: MAX_SPEED_KMH - MIN_SPEE
   const tick = kmh % 10 === 0 ? "major" : kmh % 5 === 0 ? "mid" : undefined;
   return { label: speedText(kmh), tick, tickLabel: tick === "major" ? String(kmh) : undefined };
 });
-
-function speedText(kmh: number): string {
-  return `${kmh}km/h`;
-}
 
 /** 巡航速度の目盛りの針の上の札。押すと、札の場所で数値を打てる欄に替わり、欄を離れると札へ戻る。 */
 function SpeedBadge({ speedKmh, onSpeedKmhChange }: Pick<RideConditionBarProps, "speedKmh" | "onSpeedKmhChange">) {
@@ -171,6 +168,72 @@ function DepartureRuler({
   );
 }
 
+/** 出発時刻の部品: 見出しと日時の欄、刻みと送りと目盛り。 */
+export function DepartureSetting({
+  departureTime,
+  onDepartureTimeChange,
+  onDepartureNow,
+}: Pick<RideConditionBarProps, "departureTime" | "onDepartureTimeChange" | "onDepartureNow">) {
+  const t = useTranslations("conditions");
+  return (
+    <section className="flex flex-col gap-1">
+      {/* 吹き出しが日時の欄と見出しを並べ切れない幅では、欄を見出しの下へ回す。 */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <h2 className={textVariants({ variant: "label" })}>{t("departure.heading")}</h2>
+        <Input
+          type="datetime-local"
+          aria-label={t("departure.input")}
+          data-usage={t("departure.inputUsage")}
+          value={toJstLocalValue(departureTime)}
+          onChange={(e) => {
+            const next = parseJstLocalValue(e.target.value);
+            if (!Number.isNaN(next.getTime())) onDepartureTimeChange(next);
+          }}
+          className="h-8 tabular-nums"
+        />
+      </div>
+      <DepartureRuler
+        departureTime={departureTime}
+        onDepartureTimeChange={onDepartureTimeChange}
+        onDepartureNow={onDepartureNow}
+      />
+    </section>
+  );
+}
+
+/** 巡航速度の部品: 見出しと目盛り（針の上の札で数値も打てる）、何の速さかの補足。 */
+export function SpeedSetting({
+  speedKmh,
+  onSpeedKmhChange,
+}: Pick<RideConditionBarProps, "speedKmh" | "onSpeedKmhChange">) {
+  const t = useTranslations("conditions");
+  return (
+    <section className="flex flex-col gap-1">
+      <h2 className={textVariants({ variant: "label" })}>{t("speed.name")}</h2>
+      <Ruler
+        frames={SPEED_FRAMES}
+        index={speedKmh - MIN_SPEED_KMH}
+        onIndexChange={(i) => onSpeedKmhChange(MIN_SPEED_KMH + i)}
+        ariaLabel={t("speed.slider")}
+        className="touch-pan-y"
+        usage={t("speed.rulerUsage", { cruise: CRUISE_SPEED_LABEL })}
+        badge={<SpeedBadge speedKmh={speedKmh} onSpeedKmhChange={onSpeedKmhChange} />}
+      />
+      <div className="flex items-center gap-1">
+        <p className={textVariants({ variant: "hint" })}>{CRUISE_SPEED_LABEL}</p>
+        <InfoPopover triggerAriaLabel={t("speed.info")}>
+          <p>
+            <GuideText text={t("speed.notAverage", { cruise: CRUISE_SPEED_LABEL })} />
+          </p>
+          <p>
+            <GuideText text={TRAVEL_MODEL_WORDING} />
+          </p>
+        </InfoPopover>
+      </div>
+    </section>
+  );
+}
+
 /** 出発時刻と巡航速度を1つの面に並べる。どちらのボタンから開いてもこの面を出す。 */
 function RideConditionPanel({
   departureTime,
@@ -179,65 +242,37 @@ function RideConditionPanel({
   speedKmh,
   onSpeedKmhChange,
 }: Omit<RideConditionBarProps, "linkedDeparture" | "linkedSpeed">) {
-  const t = useTranslations("conditions");
   return (
     <PopoverContent
       className="flex w-[min(90vw,26rem)] max-w-(--radix-popover-content-available-width) flex-col gap-3 px-3 py-2"
       side="left"
       align="start"
-      // 開いても中の欄へは移さない。日時の欄へ移ると、端末が欄の一部（年）を選んだ見た目で出す。読み上げとキーボードの
-      // ために、面そのもの（Radix が tabIndex=-1 を付ける）へ移す。
-      onOpenAutoFocus={(event) => {
-        event.preventDefault();
-        (event.currentTarget as HTMLElement).focus({ preventScroll: true });
-      }}
+      onOpenAutoFocus={focusPopoverItself}
     >
-      <section className="flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className={textVariants({ variant: "label" })}>{t("departure.heading")}</h2>
-          <Input
-            type="datetime-local"
-            aria-label={t("departure.input")}
-            data-usage={t("departure.inputUsage")}
-            value={toJstLocalValue(departureTime)}
-            onChange={(e) => {
-              const next = parseJstLocalValue(e.target.value);
-              if (!Number.isNaN(next.getTime())) onDepartureTimeChange(next);
-            }}
-            className="h-8 tabular-nums"
-          />
-        </div>
-        <DepartureRuler
-          departureTime={departureTime}
-          onDepartureTimeChange={onDepartureTimeChange}
-          onDepartureNow={onDepartureNow}
-        />
-      </section>
-      <section className="flex flex-col gap-1">
-        <h2 className={textVariants({ variant: "label" })}>{t("speed.name")}</h2>
-        <Ruler
-          frames={SPEED_FRAMES}
-          index={speedKmh - MIN_SPEED_KMH}
-          onIndexChange={(i) => onSpeedKmhChange(MIN_SPEED_KMH + i)}
-          ariaLabel={t("speed.slider")}
-          className="touch-pan-y"
-          usage={t("speed.rulerUsage", { cruise: CRUISE_SPEED_LABEL })}
-          badge={<SpeedBadge speedKmh={speedKmh} onSpeedKmhChange={onSpeedKmhChange} />}
-        />
-        <div className="flex items-center gap-1">
-          <p className={textVariants({ variant: "hint" })}>{CRUISE_SPEED_LABEL}</p>
-          <InfoPopover triggerAriaLabel={t("speed.info")}>
-            <p>
-              <GuideText text={t("speed.notAverage", { cruise: CRUISE_SPEED_LABEL })} />
-            </p>
-            <p>
-              <GuideText text={TRAVEL_MODEL_WORDING} />
-            </p>
-          </InfoPopover>
-        </div>
-      </section>
+      <DepartureSetting
+        departureTime={departureTime}
+        onDepartureTimeChange={onDepartureTimeChange}
+        onDepartureNow={onDepartureNow}
+      />
+      <SpeedSetting speedKmh={speedKmh} onSpeedKmhChange={onSpeedKmhChange} />
     </PopoverContent>
   );
+}
+
+/** 出発時刻の札の文（別の日なら日付と時刻、今日は時刻だけ）。描いた時刻で決まるので、ハイドレーションが済むまでは null。 */
+export function useDepartureLabel(departureTime: Date): string[] | null {
+  // ページはビルド時に描かれるので、サーバーとハイドレーションの描画では出さず、ハイドレーションのあとに出す（出すとビルドの時刻の
+  // 文言とずれ、ハイドレーションが不一致で失敗する）。
+  const hydrated = useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  );
+  return hydrated ? departureLabelParts(departureTime, new Date()) : null;
+}
+
+export function speedText(kmh: number): string {
+  return `${kmh}km/h`;
 }
 
 // 地図右上の走行条件アイコン列。走行条件はルートの評価と気象の表示時刻の両方に効くので、ルート設定フォームではなく
@@ -252,14 +287,7 @@ export default function RideConditionBar({
   linkedSpeed,
 }: RideConditionBarProps) {
   const t = useTranslations("conditions");
-  // 出発時刻の文言は描いた時刻で決まる。ページはビルド時に描かれるので、サーバーとハイドレーションの描画では
-  // 出さず、ハイドレーションのあとに出す（出すとビルドの時刻の文言とずれ、ハイドレーションが不一致で失敗する）。
-  const hydrated = useSyncExternalStore(
-    subscribeNothing,
-    () => true,
-    () => false,
-  );
-  const departureLabel = hydrated ? departureLabelParts(departureTime, new Date()) : null;
+  const departureLabel = useDepartureLabel(departureTime);
   const departureName = departureLabel
     ? t("bar.withValue", { name: t("departure.name"), value: departureLabel.join(" ") })
     : t("departure.name");

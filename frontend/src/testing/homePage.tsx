@@ -271,10 +271,18 @@ export function pointRowName(title: string, name: string) {
   return translate("route.pointRow.name", { title, name });
 }
 
+/** ルートの種類を選ぶ（スマホは「ルート生成」の左の ▼ を開いてから選ぶ）。 */
+export async function chooseShape(user: User, shape: "loop" | "destination") {
+  if (screen.queryByRole("radio", { name: translate(`route.shape.${shape}`) }) === null) {
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.shape")}`) }));
+  }
+  await user.click(screen.getByRole("radio", { name: translate(`route.shape.${shape}`) }));
+}
+
 /** 「目的地」に切り替え、地点の一覧で目的地の行を押して開いた小窓の「地図で指定」で閉じる（「ルート設定」が効いている間、小窓を
  * 閉じていれば地図を押すと選んでいる地点を置く。何も押していなければ出発地。既定の周回の間は目的地を選べない）。 */
 export async function selectDestination(user: User) {
-  await user.click(screen.getByRole("radio", { name: translate("route.shape.destination") }));
+  await chooseShape(user, "destination");
   await user.click(
     screen.getByRole("button", {
       name: pointRowName(translate("common.pin.destination"), translate("route.points.unset")),

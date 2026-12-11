@@ -1,0 +1,115 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+
+import PointMark from "@/components/PinMark/PointMark";
+import { Button } from "@/components/ui/Button/Button";
+import { LoopRouteIcon } from "@/components/ui/icons/icons";
+import { ValueChip } from "@/components/ValueChip/ValueChip";
+import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
+import { cn } from "@/lib/cn";
+import { type DistanceConditions, DistanceSetting, distanceText } from "./DistanceSetting";
+
+/** 旅程に置く走行条件の札（出発時刻・巡航速度）。走行条件は別の機能が持つので、ページが札を組んで渡す。`disclosure` は ▽ を付けるか。 */
+export interface ItineraryRide {
+  departure: (disclosure: boolean) => ReactNode;
+  speed: (disclosure: boolean) => ReactNode;
+}
+
+export function DistanceChip({ conditions, disclosure }: { conditions: DistanceConditions; disclosure: boolean }) {
+  const t = useTranslations("route.routeForm");
+  const label = t("distanceChip", {
+    loop: String(conditions.loop),
+    value: distanceText(conditions.distanceTargeted, conditions.distanceInput),
+  });
+  return (
+    <ValueChip name={label} usage={t("distanceUsage")} disclosure={disclosure} label={label}>
+      <DistanceSetting conditions={conditions} />
+    </ValueChip>
+  );
+}
+
+/** 旅程の線（横の帯の札と印の間）。終わりがまだ無いときは破線にする。 */
+function Leg({ pending = false }: { pending?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("h-0 min-w-2 flex-1 border-t-2", pending ? "border-dashed border-muted" : "border-border")}
+    />
+  );
+}
+
+/** 周回の終わりの印（出発地へ戻る）。 */
+export function LoopEndMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="relative inline-flex size-mark flex-none items-center justify-center rounded-full bg-surface text-muted"
+    >
+      <LoopRouteIcon size={16} />
+    </span>
+  );
+}
+
+/** 経由地の件数の丸。2件以上は重ねた形にする（件数で幅を変えない）。 */
+export function WaypointCountMark({ count }: { count: number }) {
+  return (
+    <span aria-hidden="true" className="relative inline-flex size-mark flex-none">
+      {count >= 2 && (
+        <span className="absolute inset-0 translate-x-0.75 -translate-y-0.75 rounded-full border border-border bg-surface" />
+      )}
+      <span className="text-caption relative inline-flex size-full items-center justify-center rounded-full border border-border bg-surface font-semibold tabular-nums">
+        {count}
+      </span>
+    </span>
+  );
+}
+
+interface ClosedItineraryProps {
+  ride: ItineraryRide;
+  conditions: DistanceConditions & Pick<GenerationConditionsState, "waypoints" | "destination">;
+  originLocated: boolean;
+  /** 経由地の丸を押した（経由地の行を見せる段へ上げる）。 */
+  onOpenWaypoints: () => void;
+}
+
+/**
+ * スマホの板の閉じた段の旅程: 出発の印・出発時刻 → 巡航速度・距離 → 経由地の件数 → 終わりの印を横の1本の線に並べる。経由地の名前は
+ * 出さず件数の丸1つにするので、経由地の数と名前の長さで帯の幅と高さは変わらない。
+ */
+export function ClosedItinerary({ ride, conditions, originLocated, onOpenWaypoints }: ClosedItineraryProps) {
+  const t = useTranslations("route.pointList");
+  const { loop, waypoints, destination } = conditions;
+  const pending = !loop && destination === null;
+  return (
+    <div className="flex items-center gap-1">
+      <PointMark role="origin" originLocated={originLocated} size={22} />
+      {ride.departure(false)}
+      <Leg />
+      {ride.speed(false)}
+      <DistanceChip conditions={conditions} disclosure={false} />
+      <Leg pending={pending} />
+      {waypoints.length > 0 && (
+        <>
+          <Button
+            variant="ghost"
+            size="bare"
+            className="rounded-full"
+            aria-label={t("waypointCount", { count: String(waypoints.length) })}
+            onClick={onOpenWaypoints}
+            usage={t("waypointCountUsage")}
+          >
+            <WaypointCountMark count={waypoints.length} />
+          </Button>
+          <Leg pending={pending} />
+        </>
+      )}
+      {loop ? (
+        <LoopEndMark />
+      ) : (
+        <PointMark role="destination" originLocated={originLocated} size={22} className={cn(pending && "opacity-40")} />
+      )}
+    </div>
+  );
+}
