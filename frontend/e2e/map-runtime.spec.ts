@@ -1,12 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 import { translate } from "@/i18n/config";
+import { ROAD_LINE_SOURCE_ID, ROAD_LINE_TILE_LAYER } from "@/features/map/scene/groups/roadLines";
+import type { TimeFrames } from "@/features/map/regionApi";
+import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
 import {
+  API_BASE,
   BASEMAP_ORIGIN,
   MAIN_MAP_CANVAS,
   allLayersOn,
   installApiMocks,
+  openMapApp,
   runGeneration,
   seedStoredState,
+  setDeparture,
+  tomorrowJst,
   waitForMapLoaded,
 } from "./fixtures";
 
@@ -170,4 +177,48 @@ test("ルートを収めるとき、地図の上の操作部品が覆う所へ�
     expect(values.length, `${edge}の辺を覆う部品が見つからない`).toBeGreaterThan(0);
     expect(fit.padding![edge], `${edge}の余白`).toBeGreaterThanOrEqual(Math.max(...values));
   }
+});
+
+// 観点2: MapLibre のタイルの取り直し。取得に失敗したベクタタイルは、ソースの URL を替えても MapLibre だけでは取り直されず、
+// 読み込み中のまま残る（単体テストの代役地図はタイルを持たない）。回数の上限（429）で道のタイルを1枚断ってから時刻の枠を替え、
+// そのタイルが新しい枠で取り直されて、道のソースが読み終わることを見る。
+test("回数の上限で断られた道のタイルは、時刻の枠を替えると取り直されて読み終わる", async ({ page }) => {
+  const boundary = `${tomorrowJst(6)}:00+09:00`;
+  const frames: TimeFrames = {
+    ...WIDE_TIME_FRAMES,
+    road_surface: [
+      { start: "2000-01-01T00:00:00+09:00", end: boundary, key: "before" },
+      { start: boundary, end: "2100-01-01T00:00:00+09:00", key: "after" },
+    ],
+  };
+  const roadTilePath = `/api/region/road-tiles/${ROAD_LINE_TILE_LAYER}/`;
+  let refused: string | null = null;
+  const requested: string[] = [];
+  await openMapApp(page, {
+    storedState: allLayersOn(),
+    routes: async (page) => {
+      await page.route(`${API_BASE}/api/region/time-frames`, (route) => route.fulfill({ json: frames }));
+      await page.route(
+        (url) => url.pathname.includes(roadTilePath),
+        (route) => {
+          const url = new URL(route.request().url());
+          const tile = url.pathname.slice(url.pathname.indexOf(roadTilePath) + roadTilePath.length);
+          requested.push(`${tile}?${url.searchParams.get("frame")}`);
+          if (refused === null && url.searchParams.get("frame") === "before") {
+            refused = tile;
+            return route.fulfill({ status: 429, body: "" });
+          }
+          return route.fulfill({ status: 204, body: Buffer.alloc(0) });
+        },
+      );
+    },
+  });
+  await expect.poll(() => refused, { timeout: 15_000 }).not.toBeNull();
+
+  await setDeparture(page, tomorrowJst(10));
+
+  await expect.poll(() => requested, { timeout: 15_000 }).toContain(`${refused}?after`);
+  await expect
+    .poll(() => page.evaluate((id) => window.__liveMap().isSourceLoaded(id), ROAD_LINE_SOURCE_ID), { timeout: 15_000 })
+    .toBe(true);
 });

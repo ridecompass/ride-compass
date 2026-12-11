@@ -15,6 +15,7 @@ import { lensMapLayerId, type LayerDataStatusByLayer, type MapLayerDescriptor } 
 import { buildLayerDataSources } from "@/features/map/MapView/layerDataSources";
 import { useLayerDataStatus } from "@/features/map/MapView/useLayerDataStatus";
 import { ORIGIN_ZOOM } from "@/features/map/MapView/useMapMarkers";
+import { bindErroredTileRetry } from "@/features/map/MapView/erroredTileRetry";
 import { lensSourceId } from "@/features/map/scene/groups/axisLines";
 import { ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
 import { refreshTimeFramesIfStale } from "@/features/map/useTimeFrames";
@@ -97,6 +98,7 @@ export function useMapLifecycle(
     resizeObserver.observe(containerRef.current);
     const unbindInteractions = bindInteractions(map);
     const unbindRideMetrics = bindRideMetrics(map);
+    const unbindErroredTileRetry = bindErroredTileRetry(map);
 
     // "load"は載っているすべてのタイルが揃った最初の描画で来る。アプリのソースは"load"の後に足す
     // （runWhenStyleReady）ので、この時点で描けているのは基礎地図だけ——読み込み中の札はここで外す。"idle"は
@@ -176,6 +178,7 @@ export function useMapLifecycle(
       resizeObserver.disconnect();
       unbindInteractions();
       unbindRideMetrics();
+      unbindErroredTileRetry();
       map.off("error", handleMapError);
       map.off("moveend", handleMoveEnd);
       map.off("resize", handleResize);
