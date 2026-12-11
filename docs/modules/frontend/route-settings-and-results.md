@@ -9,14 +9,14 @@
 
 | ファイル | 責務 |
 |---|---|
-| `features/route/RouteForm/RouteForm.tsx` | 条件の中身: 上から、周回か目的地かの2択と地点の一覧（`RouteForm/PointList.tsx`）。PC はその下に距離の目標（いまの距離の札と`features/route/RouteForm/DistanceSetting.tsx: DistanceSetting`）と、生成の行を置く（並びは下記「RouteForm.tsx・RouteDetailsForm.tsx」）。スマホは閉じた段に横の旅程の帯（`features/route/RouteForm/Itinerary.tsx: ClosedItinerary`）、小・中の段に縦の旅程（地点の一覧に出発時刻・巡航速度・距離の札を差し込む）を描き、「詳しい条件 ›」を一覧の下に置く。周回か目的地かは「ルート生成」の左の ▼（`features/route/RouteForm/RouteForm.tsx: GenerateSplitButton`）で選ぶ（下記「スマホの条件の顔」）。 |
+| `features/route/RouteForm/RouteForm.tsx` | 条件の中身: 縦の旅程（地点の一覧`RouteForm/PointList.tsx`に出発時刻・巡航速度・距離の札を差し込む）と、その下の「詳しい条件 ›」。スマホは閉じた段に横の旅程の帯（`features/route/RouteForm/Itinerary.tsx: ClosedItinerary`）を描く。周回か目的地かは「ルート生成」の左の ▼（`features/route/RouteForm/RouteForm.tsx: GenerateSplitButton`）で選び、PC はこの分割ボタンを条件の下の行に置く（並びは下記「RouteForm.tsx・RouteDetailsForm.tsx」と「スマホの条件の顔」）。 |
 | `features/route/RouteForm/Itinerary.tsx` | スマホの旅程の部品: 距離の札、周回の終わりの印・経由地の件数の丸、閉じた段の横の帯（スマホの候補の板も同じ帯を出し、候補を作ったときから変えた欄の札を注意の色にする）。距離の札の中身は`features/route/RouteForm/DistanceSetting.tsx: DistanceSetting`を使い回す。出発時刻・巡航速度の札は走行条件の機能が持つので、ページが組んで渡す（`features/route/RouteForm/Itinerary.tsx: ItineraryRide`）。帯は長い名前・経由地の数で幅と高さを変えない（経由地は件数の丸1つにまとめる） |
 | `features/route/RouteSettingsPanel/LevelRow.tsx` | 道路タブと負荷タブの1行（名前の段と、その下の段）。下の段の左に選んでいる段の名前を言葉で出し、右の1本の目盛りの上の点から段を選ぶ。選んだ段は段の色の丸（色の無い段は目立たない色）と、同じ色合いで読める濃さの段の名前、選んでいない段は目盛りの線（色の無い段は長い線）か、数えない段は「–」の印。段の名前に数（倍率・割合）を出さない |
 | `lib/costPreference.ts` | 利用者の費用の好み（つまみと倍率と無効の軸）そのものの決まり: 標準・軸を数えるか・軸の倍率の引き方・地図のレンズの要求へ載せる書き方（ルートと地図の両方が読む） |
 | `features/route/RouteForm/DistanceSetting.tsx` | 距離の目標の操作: 目盛り（「指定なし」の入り切り・ルーラー〔値は針の上の札〕・(i)の奥の目標の意味と許容差）。周回はいつも長さを決めるので「指定なし」を持たない |
 | `features/route/RouteForm/RouteDetailsForm.tsx` | 詳しい条件のタブ（負荷・道路・保存済み）の中身を、生成の条件と保存したコースから組んで`Tabs.Content`として並べる（タブ列と選んだタブは囲む側）。「保存済み」タブでは先頭の「現在のコースを保存」の行の下に保存したコースの一覧を置く。中身は閉じても外さない（書きかけの保存の名前を保つ） |
-| `features/route/GenerateRouteActions/CreateRouteButton.tsx` | 「ルート生成」のボタン（PC の条件の下の行とスマホの板の下と、スマホの候補の板で条件を変えたときの帯の下）。出している候補を作ったときから条件を変えたら（`features/route/useRouteGeneration.ts: conditionsDirty`）角の印と読み上げの名前・使い方の文で知らせ（印そのものは押せない）、作っている間は文字を進み方に替えて隣に「キャンセル」を出す。今の条件で作れない間（`features/route/useRouteGeneration.ts: blocked`）は押せなくする（理由は書かない。見れば分かる）。スマホは左に呼ぶ側が渡す操作（`shape`。周回か目的地かの ▼）をつなげて1つのボタンの形にし、押せない間はつないだ操作ごと塗りの無い形にそろえる（片方だけ薄い青だと1つのボタンに見えない） |
-| `features/route/GenerateRouteActions/RouteCountPicker.tsx` | 候補数の選び手（「8件▾」。押すと件数を並べた小窓を開き、選ぶと閉じる）。PC は「ルート生成」の左、スマホは板の詳しい条件の見出しに、隣から何の数か読めないので名前を付けて「候補 8件▾」と置く |
+| `features/route/GenerateRouteActions/CreateRouteButton.tsx` | 「ルート生成」のボタン（PC の条件の下の行とスマホの板の見出しと、スマホの候補の板で条件を変えたときの帯の下）。出している候補を作ったときから条件を変えたら（`features/route/useRouteGeneration.ts: conditionsDirty`）角の印と読み上げの名前・使い方の文で知らせ（印そのものは押せない）、作っている間は文字を進み方に替えて隣に「キャンセル」を出す。今の条件で作れない間（`features/route/useRouteGeneration.ts: blocked`）は押せなくする（理由は書かない。見れば分かる）。左に呼ぶ側が渡す操作（`shape`。周回か目的地かの ▼）をつなげて1つのボタンの形にし、押せない間はつないだ操作ごと塗りの無い形にそろえる（片方だけ薄い青だと1つのボタンに見えない） |
+| `features/route/GenerateRouteActions/RouteCountPicker.tsx` | 候補数の選び手（「8件▾」。押すと件数を並べた小窓を開き、選ぶと閉じる）。詳しい条件の板の見出しに、隣から何の数か読めないので名前を付けて「候補 8件▾」と置く |
 | `features/route/RouteForm/PointList.tsx` | 出発地 → 経由地 → 終点［周回の間は押せない「出発地へ戻る」、目的地なら目的地］を通る順に並べる縦の一覧と、最後の経由地（無ければ出発地）と終点の間の「経由地を追加」（上限まで置いたら、その場所で足せないことを言う）。行を押すとその地点を選び、その地点を探す小窓（`PlaceSearch/PointSearch.tsx`。スマホは画面いっぱいの検索）を開く。行の「地図で指定」は小窓を開かずにその地点を選び、「保存済みの地点」は保存した地点といまの地点の保存だけの小窓を開く。行の✕で消し、つまみで並べ替える。名前は生成の条件と、置いた位置から引いた辺りから引く（`features/route/RouteForm/PointList.tsx: usePointNames`。下記「地点の指定」「住所・施設名で検索」） |
 | `features/route/RouteForm/PointRow.tsx` | 地点の一覧の1行の形: 印・呼び名・名前のボタン（押すと探す小窓を開く）と、右の「地図で指定」・「保存済みの地点」（保存した地点といまの地点の保存だけの小窓）。名前のボタンは名前が読める幅を下限に持ち、右の操作（この2つと、一覧が渡す行ごとの操作）が入らなければ、組ごと次の段の右へ下げる（スマホの幅では名前の下の段に並ぶ）。行ごとに違う右の残りの操作（消す・現在地に戻す・つまみ・足すのをやめる）は一覧が渡す |
 | `features/route/RouteForm/PointPopoverPlacement.tsx` | 地点の小窓の目印（選んでいる行）と、閉じたあとのフォーカスの戻し（開いた「保存済みの地点」、無ければ選んでいる行の名前のボタン） |
@@ -84,7 +84,7 @@
 | `features/route/RouteSplicePanel/SpliceDeltaBar.tsx` | 編集面の軸別の負荷の差（`features/route/RouteSplicePanel/SpliceDeltaBar.tsx: AxisDelta`。分）。軸別は2本並べず**差だけの1本**（中央が0・左が楽になった側・長さが変化量・色は軸チップと同じ） |
 | `features/route/useRouteResults.ts` | 「ルートの候補」の状態: 生成した候補・編集で作ったルート（作った順の番号と元にしたルートのid）・一覧の並びと名前（`routeTabLabel.ts: routeListEntries`。名前はカード・地図の札・「元のルートとの違い」が読む）・選んだ候補・地図で押した区間。生成の結果で入れ替えると先頭を選び、編集で作ったルート・押した区間を外す。編集で作ったルートは元を上書きせず別の1本として足して選ぶ（編集で作ったルートをさらに編集したものも、元はその編集）。そのidは作った順の番号で画面が振る（backendは合成のルートへ毎回同じidを返すため、同じ生成へ何本も足すと重なる）。タブを選び替えると押した区間を外す。乗り換えで作った経路が既にある候補と同じ道だったときは、その候補を「同じ道だったので選んだ」と分かる形で選ぶ（`features/route/useRouteResults.ts: reusedRouteId`）——選択と1つの状態に持ち、どの操作で選び直しても外れる |
 | `features/route/RouteOutcome/RouteOutcome.tsx` | 「ルートの候補」の中身: 生成前・生成中・候補0件・失敗の案内、候補の一覧（横に並ぶカード`components/ui/ChoiceCards/ChoiceCards.tsx`。群の印と区切りの線・名前と、見比べる値の列［`RouteOutcome/CandidateCardFigures.tsx: CandidateCardFigures`］）と、その下の行（スマホは詳細の入口「区間ごとの負荷 ›」だけ）、スマホで呼ぶ側が渡す旅程の帯（カードの上に出し、条件を変えたらその下に「ルート生成」を添える。閉じた段では隠す）、選んだ候補の詳細（`RouteOutcomeDetail`: データが欠けた道のりの注意・道のりのグラフ・編集で作ったルートなら`EditDifference`。デスクトップはカードの下に続け、スマホは詳細の画面に出す）、編集中は`RouteSplicePanel.tsx: RouteSplicePanel`（[ページ全体構成・状態管理](page-composition.md)「ルート結果の中身」）。費用の軸の一覧（`hooks/useCostAxisCatalog.ts: useCostAxisCatalog`）を読み、内訳の行の名前と色を引いて、子と編集面へ渡す。乗り換えで作った経路が既にある候補と同じ道で、その候補を選んだときは、一覧の上にそのことを候補の名前で出す。選んだカードは、一覧の横だけを送って見える範囲へ出す |
-| `features/route/RouteCandidateActions/RouteCandidateActions.tsx` | 選んでいる候補1本への操作の持ち主。「走行開始」（`RideRouteButton`。その候補で走行モードを始める。デスクトップは`RouteOutcome.tsx`が選んだ候補の1行に、スマホは`app/RoutePanels.tsx`が候補の板の見出しの行に置き、走っている間は出さない）と、合成［始められるときだけ。押すと区間の選択を外す］・GPX出力の「その他（⋮）」の項目を返す`RouteCandidateActions`。後者は`RouteOutcomeHeaderActions.tsx`が自分の「その他」の奥に置き、全消去を続けて並べる。編集の間は出さない（「その他」の奥は全消去だけになる） |
+| `features/route/RouteCandidateActions/RouteCandidateActions.tsx` | 選んでいる候補1本への操作の持ち主。「走行開始」（`RideRouteButton`。その候補で走行モードを始める。`app/RoutePanels.tsx`が「ルートの候補」の見出しの行に置き、走っている間は出さない）と、合成［始められるときだけ。押すと区間の選択を外す］・GPX出力の「その他（⋮）」の項目を返す`RouteCandidateActions`。後者は`RouteOutcomeHeaderActions.tsx`が自分の「その他」の奥に置き、全消去を続けて並べる。編集の間は出さない（「その他」の奥は全消去だけになる） |
 | `features/route/RouteOutcome/RouteOutcomeHeaderActions.tsx` | 「ルートの候補」の見出しの行の右: カードの数字の説明の(i)、選んでいる候補1本へのほかの操作と、全消去（確認の窓で「削除」を押したときだけ消す） |
 | `features/route/useGenerationConditions.ts` | 生成の条件（「ルート設定」の入力）: 周回か・距離の目標を決めるか・距離・候補数・経由地と目的地（周回の間は置いた目的地を覚えておくだけで、返す`features/route/useGenerationConditions.ts: destination`はnull）・通る順の入れ替え（出発地・経由地・目的地を1つの並びとして動かし、置いた位置の役割にする。先頭が変わると新しい先頭を出発地として呼び出し側へ渡す。選んでいる地点は同じ地点に付けたまま。`features/route/useGenerationConditions.ts: reorderPoints`）・地図のタップで置ける役割・住所の検索と地図の点の小窓で選んだ地点の置き方（`features/route/useGenerationConditions.ts: placeFound`）・つまみと倍率・除外・道の行ごとの避け方と、保存したコースでの入れ替え（`features/route/useGenerationConditions.ts: restoreCourse`。負荷と道路は変えない）。いまの条件を1つの形（`features/route/useGenerationConditions.ts: snapshot`）で返し、保存・生成の入力はそれを読む。入れ替えは項目ごとの入れ方の表で書き、形に項目を足すと、いまの条件・入れ方のどれが欠けても型の誤りになる。保存する値は読むときに今の画面が受け付ける範囲・今の項目へ揃え、倍率は今の費用の軸のものだけを送る（下記「RouteSettingsPanel.tsx」）。出発地は位置の取得と同じ持ち主（`hooks/useLocation.ts`）が持ち、地図で置いた出発地は呼び出し側へ渡す |
 | `features/route/useRouteGeneration.ts` | ルート生成: 今の条件で作れない理由（`features/route/useRouteGeneration.ts: blocked`。ある間は、作っている最中に押せるボタンからでも送らない）と送信・実行中の進み方とやめる口（`cancel`。やめた生成は結果も案内も出さずに作る前へ戻し、作っている間に押し直すと前の生成をやめる）・直近の案内（候補0件の理由・失敗の文言）・表示中の候補を作った条件と、そこからいまのフォームで条件を変えたか（`features/route/useRouteGeneration.ts: conditionsDirty`。比べるのは`features/route/generationRequest.ts: changedConditions`で、変えた欄を`features/route/useRouteGeneration.ts: changedConditions`で返す）。生成の入力は生成と「条件が変わったか」の判定が同じ関数で組み立て、目的地が補正されたら補正後の地点で組み直す。補正後の地点で目的地のピンを書き換えるのは、生成を待つ間に目的地を置き直していないときだけ。候補の一覧と選択は持たず、結果を`features/route/useRouteGeneration.ts: onGenerated`で呼び出し側へ渡す（前の候補がある間の候補0件は渡さず、前の候補と作った条件と目的地のピンを残す）。押した「生成」1回ごとに結果の種類（新しい結果か候補0件か失敗か）を`features/route/useRouteGeneration.ts: onOutcome`で1度だけ知らせる——候補が出たときも、候補0件・失敗と同じく知らせる |
@@ -319,7 +319,7 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 板の一番上の行は、どの段でも板の一番上に置く: 右寄せに「▼周回｜ルート生成」（`CreateRouteButton.tsx`の左に周回か目的地かを選ぶ ▼ を
 つないだ分割ボタン。主役の段 40px）、候補がある間は左に「‹ 候補へ戻る N件」。その下は旅程で、並びは出発の印と出発時刻 → 巡航速度と距離 →
 終わりの印（周回は周回の印、目的地へは目的地の行）。出発時刻・巡航速度は走る条件で、走る前に決めるものなので、地図の右の列には出さず旅程に置く
-（PC は地図の右の列のまま）。距離は作り方の選び手で、巡航速度の札と並べる。
+（PC も同じ）。距離は作り方の選び手で、巡航速度の札と並べる。
 
 - **閉じた段**: 旅程を横の1本の帯にする。札（36px）には ▽ を付けない。経由地は件数の丸1つ（2件以上は重ねた形）にまとめ、押すと中の段へ開く。
   目的地が無い間は終わりの印を薄くし、そこへの線を破線にする。長い名前・経由地の数で帯の幅と高さを変えない。
@@ -350,8 +350,8 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 `RouteForm`は生成の条件を`useGenerationConditions.ts`の返り値（`conditions`）のまままとめて受け取る——呼び出し側が
 欄を1つずつ中継すると、入力を足すたびに中継の行も増える。
 
-**PC の左の列の「ルート設定」は、上から2択・地点の一覧・距離の目標、その下の1行の左に「詳しい条件 ›」、右に候補数と「ルート生成」**——上から
-「何を作るか」→「どこを通るか」→「どれだけ走るか」→作る、の順に読み下ろす。「詳しい条件 ›」は負荷・道路・保存済みのタブを、
+**PC の左の列の「ルート設定」は、上から旅程（地点の一覧と出発時刻・巡航速度・距離の札）・「詳しい条件 ›」、その下の行の右に「▼周回｜ルート生成」**——
+条件を決めてから作る、の順に読み下ろし、その下の候補の見出しの行に「走行開始」が来る。「詳しい条件 ›」は負荷・道路・保存済みのタブを、
 左の列の右の地図の上に、列と同じ幅の2枚目の板として開く（列の中に開くと、候補と選んだ候補のグラフが下へ押し出される）。板の見出しの「条件へ戻る」で閉じる。
 タブの中身（`Tabs.Content`）は`RouteDetailsForm.tsx`、タブ列は`SettingsTabsList.tsx`が描き、
 両方を囲む`Tabs.Root`（`@radix-ui/react-tabs`）は`app/RoutePanels.tsx`、選んだタブは`app/page.tsx`が持つ。タブは薄い地の
@@ -384,8 +384,8 @@ distance・maxRoutesはいずれもstring stateのまま`useGenerationConditions
 作ったルートは利用者のいる場所と関係が無い。押しても誤りの窓は出さず（直すのは窓ではなく出発地の行でする）、「ルート設定」の条件の
 タブを開いて出発地を選び、出発地の行を注意の色の枠で強調し、押すたびにその行へフォーカスを移す（`app/page.tsx`が押した回数を数え、増えたときだけ移す。ほかの地点から出発地を選び直しただけでは移さない）。仮の地点の間の行の名前の所は
 置き方の文（「押して探すか、地図をタップ」）にする。出発地が実際の位置になったら強調を外す。出発地を選んでいるので、地図を押せば出発地になる（下記「地点の指定」）。仮の地点そのものは地図の最初の
-中心として残す（天候・警報は仮の地点では取らない。page-composition.md「失敗・空・待ちの伝え方」）。PC では巡航速度をこの
-フォームで扱わない（地図右上の条件アイコン列`RideConditionBar`、page-composition.md参照。スマホは上記「スマホの条件の顔」の旅程の札）。
+中心として残す（天候・警報は仮の地点では取らない。page-composition.md「失敗・空・待ちの伝え方」）。巡航速度は旅程の札で
+変える（上記「スマホの条件の顔」。PC も同じ札）。
 
 ### 地点の指定（出発地・経由地・目的地）
 

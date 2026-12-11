@@ -49,6 +49,7 @@ describe("RouteForm 周回か目的地か", () => {
     "周回か（%s）で「%s」を選んでいて、「%s」を押すと反対（%s）を上げる",
     async (loop, chosen, other, raised) => {
       const { switchShape } = renderForm({ loop });
+      await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.shape")}`) }));
 
       expect(screen.getByRole("radio", { name: chosen })).toHaveAttribute("aria-checked", "true");
       await userEvent.click(screen.getByRole("radio", { name: other }));

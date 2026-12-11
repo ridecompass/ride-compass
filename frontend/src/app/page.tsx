@@ -298,7 +298,6 @@ function HomeMap({ open }: { open: boolean }) {
             place={place}
             riding={riding}
             guidance={guidance}
-            rideConditions={rideConditionProps}
             mapView={mapView}
             profileLayers={profileLayers}
             rideArrivalClock={warningRoute?.clock ?? null}

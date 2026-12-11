@@ -6,19 +6,17 @@ import { type ComponentProps, useState } from "react";
 import { SHEET_CLOSED_HIDDEN, type SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { ROUTE_SHAPE_NAMES } from "@/features/route/savedConditions";
-import { Button, EDGE_START } from "@/components/ui/Button/Button";
+import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
-import { textVariants } from "@/components/ui/Text/Text";
 import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
-import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import PointList from "./PointList";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
 import { DisclosureMark, ForwardMark } from "@/components/ui/icons/marks";
-import { type DistanceConditions, DistanceSetting, distanceText } from "./DistanceSetting";
+import type { DistanceConditions } from "./DistanceSetting";
 import { ClosedItinerary, DistanceChip, type ItineraryRide } from "./Itinerary";
 
 /** 「ルート設定」の顔。`generate` は条件の顔で、ほかは「詳しい条件」のタブ（タブ列は `SettingsTabsList.tsx`、中身は `RouteDetailsForm.tsx`）。 */
@@ -31,11 +29,11 @@ interface RouteFormProps extends Omit<PointListProps, "conditions" | "footer" | 
   conditions: PointListProps["conditions"] &
     DistanceConditions &
     Pick<GenerationConditionsState, "switchShape" | "maxRoutesInput" | "setMaxRoutesInput">;
-  /** 「ルート生成」が作る生成（PC は条件の下に置く。スマホの板は見出しに置くので `GenerateSplitButton` が持つ）。 */
+  /** 「ルート生成」が作る生成（PC は条件の下の「▼周回｜ルート生成」に渡す）。 */
   generation: ComponentProps<typeof CreateRouteButton>["generation"];
   /** 「詳しい条件 ›」を押した。 */
   onOpenDetails: () => void;
-  /** スマホの旅程の札が変える走行条件（PC は地図の右の列が持つ）。 */
+  /** 旅程の札が変える走行条件。 */
   ride: ItineraryRide;
   /** スマホの板の段。 */
   sheetLevel: SheetLevel;
@@ -44,9 +42,9 @@ interface RouteFormProps extends Omit<PointListProps, "conditions" | "footer" | 
 }
 
 /**
- * 「ルート設定」の条件の顔。PC は形の切り替え・地点の行・距離の目盛り・「ルート生成」を上から流れの順に並べる。スマホは旅程の形に
- * する: 閉じた段は横の1本の帯（`ClosedItinerary`）、小・中の段は地点の行を縦の線でつなぎ、出発地の行に出発時刻・巡航速度・距離の札を
- * 置く。小の段は経由地を件数の1行に畳む。形の切り替えと「ルート生成」は板の見出し（`GenerateSplitButton`）が持つ。
+ * 「ルート設定」の条件の顔。旅程の形にする: 地点の行を縦の線でつなぎ、出発地の行に出発時刻・巡航速度・距離の札を置く。スマホの
+ * 閉じた段は横の1本の帯（`ClosedItinerary`）にし、小の段は経由地を件数の1行に畳む。形の切り替えと「ルート生成」（`GenerateSplitButton`）は、
+ * スマホは板の見出しが持ち、PC は条件の下に置く（条件を決めてから押す流れの順）。
  */
 export default function RouteForm({
   conditions,
@@ -65,75 +63,50 @@ export default function RouteForm({
       <ForwardMark />
     </Button>
   );
-  if (isMobile) {
-    const closed = sheetLevel === "closed";
-    return (
-      <>
-        {closed && (
-          <ClosedItinerary
-            ride={ride}
-            conditions={conditions}
-            originLocated={points.originLocated}
-            onOpenWaypoints={onOpenWaypoints}
-          />
-        )}
-        {/* 閉じた段でも隠すだけで残す（探しかけの地点の下書きを失わない）。札は帯と二重に描かないよう、閉じた段では描かない。 */}
-        <div className={SHEET_CLOSED_HIDDEN}>
-          <PointList
-            conditions={conditions}
-            {...points}
-            footer={details}
-            itinerary={
-              closed
-                ? undefined
-                : {
-                    departure: ride.departure(true),
-                    pace: (
-                      <>
-                        {ride.speed(true)}
-                        <DistanceChip conditions={conditions} disclosure />
-                      </>
-                    ),
-                  }
-            }
-            waypointsFolded={sheetLevel === "small"}
-          />
-        </div>
-      </>
-    );
-  }
+  const closed = isMobile && sheetLevel === "closed";
   return (
-    <div className="flex flex-col gap-2">
-      <ShapeToggle conditions={conditions} className="self-start" />
-      <div>
-        <PointList conditions={conditions} {...points} />
+    <>
+      {closed && (
+        <ClosedItinerary
+          ride={ride}
+          conditions={conditions}
+          originLocated={points.originLocated}
+          onOpenWaypoints={onOpenWaypoints}
+        />
+      )}
+      {/* 閉じた段でも隠すだけで残す（探しかけの地点の下書きを失わない）。札は帯と二重に描かないよう、閉じた段では描かない。 */}
+      <div className={SHEET_CLOSED_HIDDEN}>
+        <PointList
+          conditions={conditions}
+          {...points}
+          footer={details}
+          itinerary={
+            closed
+              ? undefined
+              : {
+                  departure: ride.departure(true),
+                  pace: (
+                    <>
+                      {ride.speed(true)}
+                      <DistanceChip conditions={conditions} disclosure />
+                    </>
+                  ),
+                }
+          }
+          waypointsFolded={isMobile && sheetLevel === "small"}
+        />
       </div>
-      <div>
-        <p className={textVariants({ variant: "note" })}>
-          {t("route.routeForm.distanceChip", {
-            loop: String(conditions.loop),
-            value: distanceText(conditions.distanceTargeted, conditions.distanceInput),
-          })}
-        </p>
-        <DistanceSetting conditions={conditions} />
-      </div>
-      <SplitRow
-        start={<span className={EDGE_START}>{details}</span>}
-        end={
-          <span className="flex items-center gap-1">
-            <RouteCountPicker routeCount={conditions} />
-            <CreateRouteButton generation={generation} />
-          </span>
-        }
-      />
-    </div>
+      {!isMobile && (
+        <SplitRow start={null} end={<GenerateSplitButton conditions={conditions} generation={generation} />} />
+      )}
+    </>
   );
 }
 
 type ShapeConditions = Pick<GenerationConditionsState, "loop" | "switchShape">;
 
 /**
- * スマホの板の見出しの右に置く「▼周回｜ルート生成」。左の ▼ で周回と目的地を選び、右で作る。どの顔・どの段でも同じ所に置く。
+ * 「▼周回｜ルート生成」。左の ▼ で周回と目的地を選び、右で作る。スマホは板の見出しの右に、どの顔・どの段でも同じ所に置く。
  */
 export function GenerateSplitButton({
   conditions,

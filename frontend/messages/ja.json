@@ -697,8 +697,6 @@
   },
   "conditions": {
     "bar": {
-      "label": "走行条件",
-      "trigger": "{name}（タップで変更）",
       "withValue": "{name}: {value}"
     },
     "departure": {
