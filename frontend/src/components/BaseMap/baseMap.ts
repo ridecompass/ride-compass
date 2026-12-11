@@ -64,5 +64,35 @@ export function createBaseMap({
   }
   map.on("styledata", collapseAttribution);
   map.on("sourcedata", collapseAttribution);
+  map.once("style.load", () => styledMaps.add(map));
   return map;
+}
+
+/** スタイルを一度でも取れた地図。取り直し（`setStyle`）の間も外さない。 */
+const styledMaps = new WeakSet<MapLibreMap>();
+
+/** `createBaseMap`で作った地図が、スタイルを一度でも取れたか（`style.load`）。取れる前の`error`はスタイルが取れない失敗で、
+ * 取れた後の`error`はタイル1枚等の一過性の失敗（地図は描け、`load`も来る）。 */
+export function hasBaseMapStyle(map: MapLibreMap): boolean {
+  return styledMaps.has(map);
+}
+
+/** 基礎地図が初めて描けたら（`load`）、または描ける前にスタイルが取れずに止まったら、`onSettled`を1度呼ぶ（`failed`は後者か）。
+ * 読み込み中の札を外す時。スタイルが取れずに止まると`load`は来ない。 */
+export function whenBaseMapSettled(map: MapLibreMap, onSettled: (failed: boolean) => void): void {
+  function stop() {
+    map.off("load", handleLoad);
+    map.off("error", handleError);
+  }
+  function handleLoad() {
+    stop();
+    onSettled(false);
+  }
+  function handleError() {
+    if (hasBaseMapStyle(map)) return;
+    stop();
+    onSettled(true);
+  }
+  map.on("load", handleLoad);
+  map.on("error", handleError);
 }

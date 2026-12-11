@@ -5,11 +5,11 @@ import useEmblaCarousel from "embla-carousel-react";
 import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
 import { cn } from "@/lib/cn";
 
-/** ルーラーの1コマ。`label`は読み上げと針の上の札の文。`tick`は線の長さの段（無ければ短い線）。
- * `tickLabel`は長い線（`tick: "major"`）の下にだけ書く短い文字（重ならないよう呼ぶ側が間引く）。 */
+/** ルーラーの1コマ。`label`は読み上げと針の上の札の文。`tickPosition`は線の長さの段を決める目盛りの上の位置
+ * （無ければ短い線）。`tickLabel`は長い線の下に書く短い文字で、ほかの線の下には書かない。 */
 export interface RulerFrame {
   label: string;
-  tick?: "mid" | "major";
+  tickPosition?: number;
   tickLabel?: string;
 }
 
@@ -34,6 +34,8 @@ interface RulerProps {
   usage: string | null;
   /** 針の上の札。無ければ選んだコマの`label`を`RULER_BADGE_CLASS`の札に出す。 */
   badge?: ReactNode;
+  /** 長い線の周期。`tickPosition`がこの倍数のコマに長い線と数字を、半ばの倍数のコマに中の線を置く。 */
+  majorTickEvery: number;
   /** 先頭のコマより前が無い（選べない）とき、先頭のコマを枠の左端に留め、針と札を左へ寄せる（左に空きを出さない）。 */
   pinStart?: boolean;
 }
@@ -74,8 +76,18 @@ export default function Ruler({
   className,
   usage,
   badge,
+  majorTickEvery,
   pinStart = false,
 }: RulerProps) {
+  const ticks = frames.map(({ tickPosition: p }) =>
+    p === undefined
+      ? undefined
+      : p % majorTickEvery === 0
+        ? "major"
+        : p % (majorTickEvery / 2) === 0
+          ? "mid"
+          : undefined,
+  );
   const emblaOptions = useMemo(() => ({ ...baseEmblaOptions, active: !disabled }), [disabled]);
   const [emblaRef, emblaApi] = useEmblaCarousel(emblaOptions, [WheelGesturesPlugin({ forceWheelAxis: "x" })]);
   // 最後に自分が報告した（または反映済みの）添字。外から変わったときだけスクロールし直す（自分のドラッグの報告で
@@ -201,7 +213,7 @@ export default function Ruler({
               key={i}
               className="group flex flex-shrink-0 items-end justify-center border-b border-border-strong"
               data-ruler-frame=""
-              data-tick={f.tick}
+              data-tick={ticks[i]}
               style={{ width: TICK_SPACING_PX }}
             >
               <span
@@ -225,7 +237,7 @@ export default function Ruler({
           ))}
           {frames.map(
             (f, i) =>
-              f.tick === "major" &&
+              ticks[i] === "major" &&
               f.tickLabel !== undefined && (
                 <span
                   key={`label-${i}`}

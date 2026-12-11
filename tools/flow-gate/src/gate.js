@@ -10,8 +10,8 @@ import { confirmConditions, norm } from "./body.js";
 import { askText, droppedQuestion, isQuestionLabel } from "./questions.js";
 
 // 決めた問い（種類の名前か、見送りの相手を持つもの）の文。確かめに並べる条件は、書く本文（決めた本文）から取る。
-const askBody = (ask, config, body) =>
-  (ask.dropped ? askText("続行", config.questionForms, [], droppedQuestion(ask.dropped)) : askText(ask, config.questionForms, confirmConditions(body)));
+const askBody = (ask, config, body, pr) => (ask.dropped ? askText("続行", config.questionForms, { text: droppedQuestion(ask.dropped) })
+  : askText(ask, config.questionForms, { conds: confirmConditions(body), pr }));
 
 // 今と違う所だけの書き込み（[GraphQL の書き込みの名前, 入力の型, 入力]）。GitHub は1回の要求に並べた書き込みを、並べた順に1つずつ行う。
 // 本文（ボタン）は問いのコメントより先に書く（問いの通知から開いたときにボタンがあるように）。閉じるのは最後。
@@ -29,10 +29,14 @@ function writesOf(f, d, config) {
   if (fields.length) issue.issueFieldUpdates = fields.map(([key, value]) =>
     (value ? { fieldName: config.fields[key].name, operation: "SET", value } : { fieldName: config.fields[key].name, operation: "CLEAR" }));
   if (Object.keys(issue).length) ops.push(["updateIssue", "UpdateIssueInput", { id: f.id, ...issue }]);
-  for (const body of [d.ask && askBody(d.ask, config, d.body), d.notice]) if (body) ops.push(["addComment", "AddCommentInput", { subjectId: f.id, body }]);
+  for (const body of [d.ask && askBody(d.ask, config, d.body, f.lastMerged), d.notice]) if (body) ops.push(["addComment", "AddCommentInput", { subjectId: f.id, body }]);
   for (const b of d.unblock) {
     ops.push(["removeBlockedBy", "RemoveBlockedByInput", { issueId: b.id, blockingIssueId: f.id }], ["addComment", "AddCommentInput", { subjectId: b.id,
       body: `#${f.number} の変更が master に入り、#${f.number} に残るのはユーザーの確かめだけなので、前提（blocked by #${f.number}）を外しました。` }]);
+  }
+  for (const b of d.reblock) {
+    ops.push(["addBlockedBy", "AddBlockedByInput", { issueId: b.id, blockingIssueId: f.id }], ["addComment", "AddCommentInput", { subjectId: b.id,
+      body: `#${f.number} に確かめのほかの残りができたので、外した前提（blocked by #${f.number}）を張り直しました。` }]);
   }
   if (d.closePr) ops.push(["closePullRequest", "ClosePullRequestInput", { pullRequestId: d.closePr }]);
   if (d.ready) ops.push(["markPullRequestReadyForReview", "MarkPullRequestReadyForReviewInput", { pullRequestId: f.pr.id }]);
@@ -68,7 +72,8 @@ export async function settle(gh, config, number, runs, moved = false) {
   await Promise.all(d.cancel.map((id) => gh.rest("POST", `/repos/${config.code}/actions/runs/${id}/cancel`).catch((e) => {
     if (!/: 409 /.test(e.message)) throw e;
   })));
-  return { ...f, ...d, closedNow: f.open && !d.open };
+  // 張り直した後の issue は、今の前提の一覧（near）に無いので足す。
+  return { ...f, ...d, closedNow: f.open && !d.open, near: [...f.near, ...d.reblock.map((b) => b.number)] };
 }
 
 // 事実を変える出来事だけを、決まった置き場から受ける。ゲート自身の書き込みのこだまは受けない（ゲートが閉じた issue の先は、閉じたその場で決め直す。src/flow.js: handle）。

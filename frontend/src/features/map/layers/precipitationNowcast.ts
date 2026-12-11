@@ -29,8 +29,7 @@ export const PRECIPITATION_INTENSITY_LEVELS: readonly MapColorLegendBand[] = bui
   PRECIPITATION_COLOR_STOPS.slice(1).map((stop) => stop.mmPerHour),
   PRECIPITATION_COLOR_STOPS.map((stop) => stop.color),
   "mm/h",
-  PRECIPITATION_COLOR_STOPS.map((stop) => stop.name),
-  PRECIPITATION_PAINTED_FROM_MM,
+  { labels: PRECIPITATION_COLOR_STOPS.map((stop) => stop.name), lowest: PRECIPITATION_PAINTED_FROM_MM },
 );
 
 /** 時刻の位置`timeIndex`の降水量を、格子点ごとに1色で塗る升目にする。升目は格子点を中心に、応答の格子点の間隔の

@@ -99,7 +99,7 @@ export const SHARED_PARTS = {
   Toggle: "<Toggle pressed{usage}>切り替える</Toggle>",
   TabsTrigger: '<TabsTrigger value="a"{usage}>タブ</TabsTrigger>',
   ToggleGroup: '<ToggleGroup value="a" onValueChange={() => {}} aria-label="選ぶ"{usage}>{null}</ToggleGroup>',
-  Ruler: '<Ruler frames={[]} index={0} onIndexChange={() => {}} ariaLabel="目盛り"{usage} />',
+  Ruler: '<Ruler frames={[]} index={0} onIndexChange={() => {}} ariaLabel="目盛り" majorTickEvery={10}{usage} />',
   Disclosure: '<Disclosure summary="見出し"{usage}>本文</Disclosure>',
 };
 export const SHARED_IMPORTS = [

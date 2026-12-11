@@ -98,7 +98,7 @@ export interface ValueBand extends MapColorLegendBand {
 export function valueBands(paint: MapPaintDeclaration): ValueBand[] {
   const { boundaries, unit, ground } = paint;
   const colors = interpolateColorStops(evaluationAnchors(ground), boundaries.length + 1);
-  return buildRangeLegendBands(boundaries, colors, unit, undefined).map((band, index) => ({
+  return buildRangeLegendBands(boundaries, colors, unit).map((band, index) => ({
     ...band,
     lowerBound: index === 0 ? Number.NEGATIVE_INFINITY : boundaries[index - 1],
   }));
