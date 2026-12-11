@@ -255,8 +255,7 @@ export function RouteOutcomeDetail({
       className="flex flex-col gap-2"
     >
       <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
-      {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。選んでいる間は、その地点の
-          詳しくをグラフが自分の下に出す。 */}
+      {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。 */}
       {selectedRoute.segments.length > 0 && (
         <RouteProfile
           segments={selectedRoute.segments}

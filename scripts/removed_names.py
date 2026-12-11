@@ -8,8 +8,7 @@
     文の至る所に現れるので、開きと閉じが対になる囲み（`QUOTES`）に囲まれた所だけを引く（文書とコメントは画面の語をこの形で
     名指す）。値の中の`{名前}`は文字と数字の続きに当て、`{名前}`を除いて日本語が2字に満たない値（`{count}回`・`[{names}]`）は、
     囲みの中の何にでも当たるので引かない。`select`・`plural`の入れ子の`{}`を持つ値は形が定まらないので引かない。
-消えた定義の、消す前の版の説明（直前のコメントと、Python の docstring）も出し、説明が囲んだ画面の語を、位置（上下左右・隣）で
-語る文を引く。部品を消すと、今も実在する画面の語を、消えた部品の置き場で語る文が残る。
+消えた定義の、消す前の版の説明（直前のコメントと、Python の docstring）も出す。名前を出さずに振る舞い・置き場で語る文を、人が grep する手がかりにする。
 探す先は、維持する対象（`repo_population.py: is_maintained_prose`）の人が読む文（テストのファイル（`review_checks.py: is_test`）は、
 テスト名を文字列で書くので全文）と、置き場の開いた issue の題名と本文。
 出すのは候補で、断りつきで経緯を書いた文と、たまたま同じ綴りの外の名前は、読んで外す。
@@ -195,36 +194,12 @@ def removed_descriptions(root: Path, rev_range: str | None, names: set[str]) -> 
     return descriptions
 
 
-#: 画面の語を置き場で語る形の、置き場の語（`下の「語」`・`「語」の左`）。
-_SIDES = "上下左右横隣"
-
-
-def quoted_words(descriptions: dict[str, str]) -> set[str]:
-    """説明が囲みの中に書いた画面の語（日本語が2字以上のもの）。"""
-    words = set()
-    for text in descriptions.values():
-        for opening, closing in QUOTES.items():
-            pattern = rf"{re.escape(opening)}([^{re.escape(opening + closing)}\n]+){re.escape(closing)}"
-            words |= {w for w in re.findall(pattern, text) if len(JAPANESE.findall(w)) >= 2}
-    return words
-
-
 def _maintained_prose(root: Path) -> Iterator[tuple[str, str]]:
     """維持する対象のファイルごとの人が読む文（テストのファイルは、テスト名を文字列で書くので全文）。"""
     for rel_path in repository_files(root):
         if is_maintained_prose(rel_path):
             text = read_text(root / rel_path)
             yield rel_path, text if is_test(rel_path) else prose_text(rel_path, text)
-
-
-def position_hits(root: Path, words: set[str]) -> list[str]:
-    """維持する対象の人が読む文が、画面の語を置き場で語る所（`パス:行: 語り`）。"""
-    if not words:
-        return []
-    quoted = "|".join(rf"{re.escape(o)}(?:{'|'.join(map(re.escape, sorted(words)))}){re.escape(c)}" for o, c in QUOTES.items())
-    pattern = re.compile(rf"[{_SIDES}]の(?:{quoted})|(?:{quoted})の[{_SIDES}]")
-    return [f"{rel_path}:{prose.count(chr(10), 0, m.start()) + 1}: {m[0]}"
-            for rel_path, prose in _maintained_prose(root) for m in pattern.finditer(prose)]
 
 
 _PLACEHOLDER = re.compile(r"\{[^{}]*\}")
@@ -319,8 +294,6 @@ def main(argv: list[str] | None = None) -> int:
     descriptions = removed_descriptions(ROOT, args.range, names)
     print("## 消えた定義の説明（振る舞い・置き場の語で、今の文を引く手がかり）")
     print("\n".join(f"{name}: {text}" for name, text in sorted(descriptions.items())) or "なし")
-    print("## 説明が囲んだ画面の語を、置き場で語る文（消えた部品の置き場を語っていれば直す）")
-    print("\n".join(position_hits(ROOT, quoted_words(descriptions))) or "なし")
     if not args.no_issues:
         print("## 開いた issue に残る名前（前提に書いていれば、その issue へ知らせる）")
         print("\n".join(issue_hits(names, _open_issues(), words)) or "なし")

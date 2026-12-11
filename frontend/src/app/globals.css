@@ -139,10 +139,10 @@
   --map-ctrl-margin: 10px;
   --map-ctrl-stack-gap: 4px;
   /* 右上の列（拡大・縮小と方位磁針と、その下に積むボタン）の共通の幅。
-   * 値を中に出すボタン（走行条件）の「20km/h」と、アイコンの下に添える名前（3文字）を収められる幅にそろえる。 */
+   * アイコンの下に添える名前（3文字）を収められる幅にそろえる。 */
   --map-ctrl-column-width: 44px;
   --map-ctrl-icon-size: 16px;
-  /* 走行条件のボタンを積み始める位置。拡大・縮小・方位磁針の3つを1まとまりに縦へ並べた
+  /* 拡大・縮小と方位磁針の下に積むボタンを積み始める位置。拡大・縮小・方位磁針の3つを1まとまりに縦へ並べた
    * （features/map/MapNavigationControl/MapNavigationControl.tsx）下端から、同じ間隔で続ける。走行モードの間は、
    * 拡大・縮小の代わりの倍率のボタンと方位磁針の2つの下端から続ける。 */
   --map-ctrl-stack-top: calc(var(--map-ctrl-margin) + 3 * var(--map-ctrl-button-size) + var(--map-ctrl-stack-gap));

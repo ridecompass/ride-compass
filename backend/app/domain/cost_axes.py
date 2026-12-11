@@ -50,7 +50,7 @@ class EffortFactInputs(NamedTuple):
 
 @dataclass(frozen=True)
 class EffortShownFact:
-    """ルートの事実と道の窓が出す、数で言う体力の費目の事実の名前・単位・値。"""
+    """道の窓が出す、数で言う体力の費目の事実の名前・単位・値。"""
 
     label: str
     unit: str
@@ -59,9 +59,9 @@ class EffortShownFact:
 
 @dataclass(frozen=True)
 class EffortNumberFact:
-    """数で言う体力の費目の事実（ルートの事実・道の窓）と、地図のレンズの色の物差しの事実（1kmの道の値）。"""
+    """数で言う体力の費目の事実（道の窓）と、地図のレンズの色の物差しの事実（1kmの道の値）。"""
 
-    #: Noneの費目は、ルートの事実と道の窓に事実を出さない（秒だけを出す）。
+    #: Noneの費目は、道の窓に事実を出さない（秒だけを出す）。
     shown: EffortShownFact | None
     #: 物差しの事実の値を、`domain/lens_equivalents.py`の1kmの道のどの事実として渡すか。
     lens_road: Literal["grade_percent", "headwind_ms", "kickoffs"]

@@ -322,7 +322,7 @@ describe("スマホの板", () => {
     expect(await screen.findByRole("region", { name: translate("map.overview.name") })).toBeInTheDocument();
   });
 
-  it("閉じた段は旅程を横の帯で出し（出発時刻は地図の右の列に出さない）、札を押すとその部品だけを吹き出しで開く。経由地は閉じた段では件数の丸、小の段では件数の1行、中の段では1件1行で出し、丸を押すと中の段へ開く", async () => {
+  it("閉じた段は旅程を横の帯で出し、札を押すとその部品だけを吹き出しで開く。経由地は閉じた段では件数の丸、小の段では件数の1行、中の段では1件1行で出し、丸を押すと中の段へ開く", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const board = () => within(settingsBoard());
@@ -332,10 +332,6 @@ describe("スマホの板", () => {
     const waypointRow = () => board().queryByRole("button", { name: new RegExp(`^${WAYPOINT_NAME}\\S+ `) });
 
     pullGripDown();
-    // 出発時刻は旅程の札だけで、地図の右の列には出さない。
-    expect(
-      screen.getAllByRole("button", { name: new RegExp(`^${translate("conditions.departure.name")}`) }),
-    ).toHaveLength(1);
     await user.click(departure());
     expect(departure()).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
