@@ -12,13 +12,12 @@ from pydantic import ValidationError
 
 from app.domain.cost_axes import EFFORT_AXES, CostAxisDefinitions, LensBands, check_cost_axes, surplus_class_weights
 from app.domain.material_catalog import GRADIENT_PERCENT
-from tests.cost_axes_fixture import ROLLING_AXIS, rolling_road_classes, rolling_scale
+from tests.cost_axes_fixture import ROLLING_AXIS, SCALE, rolling_road_classes, rolling_scale
 from tests.road_class_fixture import classification, road_classes
 
 SURFACE = rolling_road_classes(
     road_classes({"surface_estimate": classification({"paved": [], "gravel": [], "unknown_track": []})}),
     "surface_estimate", "paved")
-SCALE = {"green": 0.0, "red": 1.0}
 
 
 def _axis(label: str, **burden) -> dict:

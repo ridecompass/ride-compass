@@ -46,7 +46,7 @@ from app.domain.road_network_build import NetworkRegulations
 from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.infrastructure.msm_client import MsmUnavailableError
 from tests.bound_fake import bound
-from tests.cost_axes_fixture import ROLLING_AXIS, rolling_road_classes, rolling_scale
+from tests.cost_axes_fixture import PRESENTATION, ROLLING_AXIS, rolling_road_classes, rolling_scale
 from tests.road_class_fixture import classification, replaced_road_classes, road_classes
 from tests.fake_external_log import record_external_calls
 from tests.road_network_fixture import road_network as build_road_network
@@ -56,7 +56,6 @@ from tests.route_world import (
     serve_road_network, ways_of,
 )
 
-PRESENTATION = {"label": "x", "description": "", "icon_id": "i", "scale": {"green": 0.0, "red": 1.0}}
 #: 避けたい材料（1の道）が1kmあたり2の重さになる道のストレスの軸。
 ROUGH_WEIGHT = 2.0
 AXES = CostAxisDefinitions.model_validate({

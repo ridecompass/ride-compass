@@ -51,6 +51,15 @@ vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
 let jobs: ReturnType<typeof serveHome>;
 
+/** 「負荷」タブの、総合の割合の選択肢。 */
+const totalScale = () =>
+  screen.findByRole("radiogroup", {
+    name: translate("route.settings.totalScale", { total: TWO_COST_AXES.total_lens.label }),
+  });
+/** 「負荷」タブの、振動の軸の倍率の選択肢。 */
+const vibrationScale = () =>
+  screen.findByRole("radiogroup", { name: translate("route.settings.axisScale", { axis: "振動" }) });
+
 beforeEach(() => {
   jobs = serveHome();
 });
@@ -180,19 +189,11 @@ describe("ルートを作る", () => {
     const { user } = renderHome();
     await openDetails(user, translate("route.settingsTabs.weights"));
     await user.click(
-      within(
-        await screen.findByRole("radiogroup", {
-          name: translate("route.settings.totalScale", { total: TWO_COST_AXES.total_lens.label }),
-        }),
-      ).getByRole("radio", {
+      within(await totalScale()).getByRole("radio", {
         name: costLevelLabel(COST_STRENGTH_LEVELS, 1.5),
       }),
     );
-    await user.click(
-      within(
-        await screen.findByRole("radiogroup", { name: translate("route.settings.axisScale", { axis: "振動" }) }),
-      ).getByRole("radio", { name: DISABLED_LABEL }),
-    );
+    await user.click(within(await vibrationScale()).getByRole("radio", { name: DISABLED_LABEL }));
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
     expect((await generate(user)).cost_preference).toEqual({
@@ -240,11 +241,7 @@ describe("ルートを作る", () => {
     expect(pressed()).toBe("夜");
 
     await user.click(
-      within(
-        await screen.findByRole("radiogroup", {
-          name: translate("route.settings.totalScale", { total: TWO_COST_AXES.total_lens.label }),
-        }),
-      ).getByRole("radio", {
+      within(await totalScale()).getByRole("radio", {
         name: costLevelLabel(COST_STRENGTH_LEVELS, 2),
       }),
     );
@@ -264,7 +261,7 @@ describe("ルートを作る", () => {
     );
     const { user } = renderHome();
     await openDetails(user, translate("route.settingsTabs.weights"));
-    await screen.findByRole("radiogroup", { name: translate("route.settings.axisScale", { axis: "振動" }) });
+    await vibrationScale();
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
     expect((await generate(user)).cost_preference).toEqual({
@@ -310,11 +307,7 @@ describe("ルートを作る", () => {
   it("「負荷」タブで無効にした軸は、「負荷の色分け」の一覧に出ない", async () => {
     const { user } = renderHome();
     await openDetails(user, translate("route.settingsTabs.weights"));
-    await user.click(
-      within(
-        await screen.findByRole("radiogroup", { name: translate("route.settings.axisScale", { axis: "振動" }) }),
-      ).getByRole("radio", { name: DISABLED_LABEL }),
-    );
+    await user.click(within(await vibrationScale()).getByRole("radio", { name: DISABLED_LABEL }));
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
     const options = await screen.findByRole("radiogroup", { name: translate("common.burdenPaint") });

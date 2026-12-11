@@ -9,7 +9,7 @@
  *
  * 差し替えたもの: 辺りの口の応答（網の層）。テストが応答を渡さなければ辺り無しと答える。
  */
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -64,18 +64,13 @@ describe("RouteForm 距離の目標", () => {
     return within(await screen.findByRole("dialog")).getAllByRole("listitem");
   }
 
-  it("(i)の奥に、画面の設定が配る許容差を割合と今の目標での長さで書く", async () => {
-    const withTolerance = await openDistanceGuide({ [CLIENT_TUNING_IDS.distanceToleranceRatio]: 0.15 });
-    expect(withTolerance[0]).toHaveTextContent(
-      translate("route.routeForm.tolerance", { percent: "15", distance: "30", km: "4.5" }),
-    );
-  });
-
-  it("(i)の奥は、許容差が配られなければその行を出さない", async () => {
-    const withTolerance = await openDistanceGuide({ [CLIENT_TUNING_IDS.distanceToleranceRatio]: 0.15 });
-    const count = withTolerance.length;
-    cleanup();
-    expect(await openDistanceGuide({})).toHaveLength(count - 1);
+  it.each([
+    ["配られれば、割合と今の目標での長さで書く", { [CLIENT_TUNING_IDS.distanceToleranceRatio]: 0.15 }, true],
+    ["配られなければ、書かない", {}, false],
+  ])("(i)の奥に、画面の設定が配る許容差を、%s", async (_case, clientTuning, shown) => {
+    const line = translate("route.routeForm.tolerance", { percent: "15", distance: "30", km: "4.5" });
+    const items = await openDistanceGuide(clientTuning);
+    expect(items.some((item) => item.textContent?.includes(line))).toBe(shown);
   });
 
   it("ルーラーを1コマ動かすと、隣の値を文字列のまま上げ、外していた距離を決める", async () => {
@@ -86,5 +81,14 @@ describe("RouteForm 距離の目標", () => {
 
     expect(setDistanceInput).toHaveBeenCalledExactlyOnceWith("35");
     expect(setDistanceTargeted).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it("ルーラーに触れると、値を変えずに外していた距離を決める", () => {
+    const { setDistanceInput, setDistanceTargeted } = renderForm({ distanceInput: "30", distanceTargeted: false });
+
+    fireEvent.pointerDown(distanceRuler());
+
+    expect(setDistanceTargeted).toHaveBeenCalledExactlyOnceWith(true);
+    expect(setDistanceInput).not.toHaveBeenCalled();
   });
 });
