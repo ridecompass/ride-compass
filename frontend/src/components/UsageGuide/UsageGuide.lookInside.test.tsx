@@ -86,7 +86,7 @@ describe("UsageGuide", () => {
 
     it.each([
       [
-        "「やめる」で",
+        "「キャンセル」で",
         async () => userEvent.click(screen.getByRole("button", { name: translate("common.usageGuide.end") })),
       ],
       ["Escで", async () => userEvent.keyboard("{Escape}")],

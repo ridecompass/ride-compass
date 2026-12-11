@@ -8,7 +8,8 @@
     文の至る所に現れるので、開きと閉じが対になる囲み（`QUOTES`）に囲まれた所だけを引く（文書とコメントは画面の語をこの形で
     名指す）。値の中の`{名前}`は文字と数字の続きに当て、`{名前}`を除いて日本語が2字に満たない値（`{count}回`・`[{names}]`）は、
     囲みの中の何にでも当たるので引かない。`select`・`plural`の入れ子の`{}`を持つ値は形が定まらないので引かない。
-探す先は、維持する対象（`repo_population.py: is_maintained_prose`）の人が読む文と、置き場の開いた issue の題名と本文。
+探す先は、維持する対象（`repo_population.py: is_maintained_prose`）の人が読む文（テストのファイル（`review_checks.py: is_test`）は、
+テスト名を文字列で書くので全文）と、置き場の開いた issue の題名と本文。
 出すのは候補で、断りつきで経緯を書いた文と、たまたま同じ綴りの外の名前は、読んで外す。
 
 使い方: python scripts/removed_names.py [<範囲>] [--no-issues]
@@ -35,6 +36,7 @@ from repo_population import (
     read_text,
     repository_files,
 )
+from review_checks import is_test
 
 ROOT = Path(__file__).resolve().parents[1]
 TASKS_REPO = "ridecompass/ride-compass-tasks"
@@ -191,7 +193,7 @@ def _hits(pattern: re.Pattern[str], text: str) -> Iterator[re.Match[str]]:
 
 
 def prose_hits(root: Path, names: set[str], words: set[str] = frozenset()) -> list[str]:
-    """維持する対象の人が読む文が、消えた名前か画面の語を書いた所（`パス:行: 名前`）。"""
+    """維持する対象の人が読む文（テストのファイルは全文）が、消えた名前か画面の語を書いた所（`パス:行: 名前`）。"""
     if not names and not words:
         return []
     word = _word(names, words)
@@ -199,7 +201,8 @@ def prose_hits(root: Path, names: set[str], words: set[str] = frozenset()) -> li
     for rel_path in repository_files(root):
         if not is_maintained_prose(rel_path):
             continue
-        prose = prose_text(rel_path, read_text(root / rel_path))
+        text = read_text(root / rel_path)
+        prose = text if is_test(rel_path) else prose_text(rel_path, text)
         for m in _hits(word, prose):
             hits.append(f"{rel_path}:{prose.count(chr(10), 0, m.start()) + 1}: {m[m.lastgroup]}")
     return hits
