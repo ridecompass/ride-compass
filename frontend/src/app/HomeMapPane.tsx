@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import FirstVisitIntro, { type useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import UsageGuide from "@/components/UsageGuide/UsageGuide";
 import UsageTooltip from "@/components/UsageGuide/UsageTooltip";
+import { cardVariants } from "@/components/ui/Card/Card";
 import RideConditionBar, { type RideConditionBarProps } from "@/features/conditions/RideConditionBar/RideConditionBar";
 import LensControl from "@/features/map/LensControl/LensControl";
 import LocateButton from "@/features/map/LocateButton/LocateButton";
@@ -29,6 +30,7 @@ import { useChosenProfileLayers, type ProfileLayerSelection } from "@/features/r
 import SegmentDetail from "@/features/route/SegmentDetail/SegmentDetail";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
+import { placeOnMapUsage, pointTitle } from "@/features/route/pointNames";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { useLocation } from "@/hooks/useLocation";
 import { FIT_NATURAL_ATTRIBUTE, useCramped } from "@/hooks/useCramped";
@@ -105,6 +107,12 @@ export default function HomeMapPane({
   const profile = selected !== null && selected.segments.length > 0 ? selected : null;
   // 区間の小窓に値を出す、グラフで選んでいる層。
   const chosenLayers = useChosenProfileLayers(profileLayers.ids).chosen;
+  // スマホで目的地へ向かうのに目的地が無い間、地図をタップすると目的地が置かれることを、板のすぐ上の地図で知らせる。
+  const destinationHint =
+    isMobile &&
+    tapMode === "points" &&
+    conditions.destination === null &&
+    conditions.selectedPoint.role === "destination";
   const paneRef = useRef<HTMLDivElement>(null);
   const { viewport } = mapView;
   const overview =
@@ -192,15 +200,23 @@ export default function HomeMapPane({
           <LensControl {...mapView.lensControl} />
         </div>
       </div>
-      {/* 全体図は左下に置く。スマホでは地図の下の板の上へ上げる。走行中は、下の道のりのグラフ等の上へ積む。 */}
-      {!navigating && overview !== null && (
+      {/* 全体図は左下に置く。スマホでは地図の下の板の上へ上げ、目的地を置く案内をその上の中央に積む（重ねない）。走行中は、下の道のりのグラフ等の上へ積む。 */}
+      {!navigating && (overview !== null || destinationHint) && (
         <div
           {...mapOverlayEdge("bottom")}
           className={cn(
-            "pointer-events-none absolute left-3 z-(--z-map-control)",
+            "pointer-events-none absolute inset-x-3 z-(--z-map-control) flex flex-col items-start gap-2",
             isMobile ? "bottom-[calc(var(--mobile-sheet-height,0px)_+_0.75rem)]" : "bottom-3",
           )}
         >
+          {destinationHint && (
+            <p
+              role="status"
+              className={cn(cardVariants({ variant: "float" }), "text-body self-center px-3 py-2 text-center")}
+            >
+              {placeOnMapUsage(pointTitle({ role: "destination" }))}
+            </p>
+          )}
           {overview}
         </div>
       )}
