@@ -47,7 +47,7 @@ describe("選んだ候補の中身", () => {
     expect(difference).toHaveTextContent(
       translate("route.editDiff.origin", {
         name: translate("route.tabLabel.generated", { number: "2" }),
-        distance: "20.0",
+        distance: "20.0km",
       }),
     );
     expect(difference).toHaveTextContent(`${translate("route.figures.distance")}−8.0km`);

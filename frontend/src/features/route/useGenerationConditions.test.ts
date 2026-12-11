@@ -1,10 +1,11 @@
 /**
- * 生成の条件（`useGenerationConditions.ts`）——周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方を返す。
- * 保存する値（地点以外）は開き直しても残る。倍率は、費用の軸の一覧が届いた後に、今の軸のものだけを送る。
+ * 生成の条件（`useGenerationConditions.ts`）——周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方を返し、
+ * 形を切り替えると選んでいる地点を既定へ戻す。保存する値（地点以外）は開き直しても残る。倍率は、費用の軸の一覧が届いた後に、
+ * 今の軸のものだけを送る。
  *
  * ここで見ないもの:
  * - 地点（出発地以外）の置き方・動かし方・消し方と、検索・名前のある点で置いた地点の候補と、周回の間に覚えておく目的地 →
- *   `useGenerationConditions.points.test.ts`
+ *   `usePointPlacement.test.ts`
  * - 一覧が届かない間に倍率を送らないこと → `useRouteGeneration.result.test.ts`
  * - 保存の読み書きそのもの → `hooks/useStoredState.test.tsx`
  * - 地図で置いた出発地を位置の持ち主が受け取ったあと → `hooks/useLocation.test.ts`
@@ -24,7 +25,7 @@ import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 
 function renderConditions() {
   const onOriginPlace = vi.fn();
-  const rendered = renderHook(() => useGenerationConditions({ onOriginPlace }));
+  const rendered = renderHook(() => useGenerationConditions({ onOriginPlace, originLocated: true }));
   return { ...rendered, onOriginPlace };
 }
 
@@ -52,6 +53,15 @@ describe("周回と距離の目標", () => {
     act(() => first.result.current[set](!initial));
 
     expect(reopen(first).result.current.snapshot[read]).toBe(!initial);
+  });
+
+  it("形を目的地へ切り替えると、出発地を選んでいても、目的地が無ければ目的地を選ぶ", () => {
+    const { result } = renderConditions();
+    act(() => result.current.selectPoint({ role: "origin" }));
+
+    act(() => result.current.switchShape(false));
+
+    expect(result.current.selectedPoint).toEqual({ role: "destination" });
   });
 });
 

@@ -69,6 +69,7 @@ export function createRecordingMap(options: { basemapLayerIds?: readonly string[
   let sourceHandles = new Map<
     string,
     {
+      readonly type: string;
       setData: (data: unknown) => void;
       setTiles: (tiles: string[]) => void;
       getClusterLeaves: (clusterId: number, limit: number, offset: number) => Promise<unknown[]>;
@@ -93,8 +94,8 @@ export function createRecordingMap(options: { basemapLayerIds?: readonly string[
   };
 
   const map = {
-    // スタイルの準備を待つ仕組み（`mapStyleOps.ts: runWhenStyleReady`）が読む印。
-    __rcStyleReady: true,
+    // 描けた地図の読み込みの段（`components/BaseMap/baseMap.ts: hasBaseMapLoaded`が読む）。
+    __rcBaseMapStage: "loaded",
 
     getStyle: () =>
       styleLoading
@@ -121,9 +122,10 @@ export function createRecordingMap(options: { basemapLayerIds?: readonly string[
     addSource: (id: string, spec: unknown) => {
       record("addSource", id, spec);
       sources.set(id, spec);
-      const { data, tiles } = spec as { data?: unknown; tiles?: readonly string[] };
+      const { type, data, tiles } = spec as { type: string; data?: unknown; tiles?: readonly string[] };
       content.set(id, { data, tiles });
       sourceHandles.set(id, {
+        type,
         setData: (data: unknown) => {
           record("setData", id, data);
           content.set(id, { ...content.get(id), data });

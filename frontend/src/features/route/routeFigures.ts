@@ -12,7 +12,7 @@ export const ROUTE_FIGURES = {
 };
 export type RouteFigure = keyof typeof ROUTE_FIGURES;
 
-/** 距離の表示の桁と単位。差を丸めて色を決めるのも同じ桁。 */
+/** 距離の表示の桁と単位。 */
 export const DISTANCE_SHOWN = { digits: 1, unit: "km" } as const;
 
 /** 値の表記（例: `12.3km`・`38分`）。 */

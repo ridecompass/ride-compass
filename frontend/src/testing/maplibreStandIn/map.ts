@@ -62,10 +62,17 @@ export interface EasedCamera {
   readonly zoom?: number;
 }
 
+/** `refreshTiles` で取り直させたソースとタイルの座標。 */
+export interface RefreshedTiles {
+  readonly sourceId: string;
+  readonly tiles: readonly { x: number; y: number; z: number }[];
+}
+
 export class StandInMap extends Evented {
   readonly markers = new Set<Marker>();
   readonly fits: FittedBounds[] = [];
   readonly eases: EasedCamera[] = [];
+  readonly refreshed: RefreshedTiles[] = [];
   readonly styles: string[];
   readonly content: RecordingMap;
   private readonly container: HTMLElement;
@@ -230,6 +237,10 @@ export class StandInMap extends Evented {
     }
     this.fits.push({ bounds, ...(options.maxZoom === undefined ? {} : { maxZoom: options.maxZoom }) });
     return this;
+  }
+
+  refreshTiles(sourceId: string, tiles: readonly { x: number; y: number; z: number }[]) {
+    this.refreshed.push({ sourceId, tiles });
   }
 
   setStyle(style: string) {

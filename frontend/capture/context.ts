@@ -18,7 +18,7 @@ import { RATE_LIMITED_PATIENCE_MS, upstream, type WorktreeBackend } from "./work
 // 口に載せるので、そこへ足した関数は口を変えずに脚本から呼べる。
 
 interface OpenOptions {
-  /** 現在地（出発地）。既定は、モックなら e2e/fixtures.ts: installApiMocks の地点、本物の backend なら e2e-live/live.ts: LIVE_POINT。 */
+  /** 現在地（出発地）。既定は、モックなら e2e/apiMocks.ts: installApiMocks の地点、本物の backend なら e2e-live/live.ts: LIVE_POINT。 */
   point?: { latitude: number; longitude: number };
   /** 開いたあとに寄せる地図の倍率。 */
   zoom?: number;

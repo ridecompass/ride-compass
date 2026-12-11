@@ -1,7 +1,7 @@
 /**
  * 区間の乗り換えの編集（`useSpliceSession.ts`）の「作成」——評価の間は作成中で、評価した経路を元の候補と一緒に渡して
  * 編集を終える（評価が既にある候補と同じ道なら、作らずにその候補を渡す）。差分を見た組み合わせは投げ直さない。
- * 評価を待つ間に作り直して始め直すと、作らない。
+ * 差分の評価を待つ間に押した作成は、その評価のあとに作る。評価を待つ間に作り直して始め直すと、作らない。
  *
  * ここで見ないもの:
  * - 始め方・乗り換え・戻す・やめる → `useSpliceSession.test.ts`
@@ -94,6 +94,47 @@ describe("作成", () => {
     expect(evaluations.submitted).toHaveLength(1);
     expect(rendered.onApplied).toHaveBeenCalledWith({ created, originId: "base" });
   });
+
+  it.each([
+    { label: "同じ組み合わせなら、待っていた評価で作る", tapBetween: false, submitted: 1 },
+    {
+      label: "待つ間に乗り換え先を選び直していたら、選び直した組み合わせを評価して作る",
+      tapBetween: true,
+      submitted: 2,
+    },
+  ])(
+    "差分の評価を待つ間に作成を押すと、作成中に移り、$label（押した作成を捨てない）",
+    async ({ tapBetween, submitted }) => {
+      const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
+      await startEditing(rendered);
+      tapStretch(rendered);
+      const previewEvaluation = evaluations.deferred();
+      let previewing: unknown;
+      act(() => {
+        previewing = rendered.result.current.panel?.onPreview();
+      });
+      if (tapBetween) tapStretch(rendered);
+      const created = evaluated(ELSEWHERE);
+      if (tapBetween) evaluations.respond([created]);
+
+      let applying: unknown;
+      act(() => {
+        applying = rendered.result.current.panel?.onApply();
+      });
+      expect(rendered.result.current.panel?.applying).toBe(true);
+      expect(rendered.result.current.panel?.previewing).toBe(false);
+
+      await act(async () => {
+        await previewEvaluation.resolve([tapBetween ? evaluated(VIA_Q.edge_ids) : created]);
+        await previewing;
+        await applying;
+      });
+
+      expect(evaluations.submitted).toHaveLength(submitted);
+      expect(rendered.onApplied).toHaveBeenCalledWith({ created, originId: "base" });
+      expect(rendered.result.current.editingRoute).toBeNull();
+    },
+  );
 
   it("作った経路が既にある候補と同じ道なら、作らずにその候補を渡す", async () => {
     const rendered = renderSplice();

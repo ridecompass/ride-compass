@@ -10,15 +10,11 @@ const embla = vi.hoisted(() => {
   const listeners = new Map<string, () => void>();
   const api = {
     selected: 0,
-    options: {} as { active?: boolean },
+    options: {} as { active?: boolean; align?: string; containScroll?: string | false },
     scrollTo: vi.fn(),
     selectedScrollSnap: () => api.selected,
     on: (event: string, handler: () => void) => listeners.set(event, handler),
     off: (event: string) => listeners.delete(event),
-    /** Emblaが目盛りを流したことにする。 */
-    scroll() {
-      listeners.get("scroll")?.();
-    },
     /** Emblaが最寄りのコマを選び直したことにする。 */
     select(index: number) {
       api.selected = index;
@@ -28,7 +24,7 @@ const embla = vi.hoisted(() => {
   return api;
 });
 vi.mock("embla-carousel-react", () => ({
-  default: (options: { active?: boolean }) => {
+  default: (options: typeof embla.options) => {
     embla.options = options;
     return [() => {}, embla];
   },
@@ -177,6 +173,11 @@ describe("Ruler 操作", () => {
 });
 
 describe("Ruler Emblaとのつなぎ", () => {
+  it("先頭の近くのコマも、針を真ん中に置いたまま1コマずつ合わせられるよう、Emblaに先頭の左の空きを詰めさせない", () => {
+    renderRuler(0);
+    expect(embla.options).toMatchObject({ align: "center", containScroll: false });
+  });
+
   it("出した時は、選んでいるコマへすぐに合わせる", () => {
     renderRuler(1);
     expect(embla.scrollTo).toHaveBeenCalledWith(1, true);
@@ -206,55 +207,5 @@ describe("Ruler Emblaとのつなぎ", () => {
     expect(embla.scrollTo).not.toHaveBeenCalled();
     rerender(<Ruler {...props} index={0} />);
     expect(embla.scrollTo).toHaveBeenCalledWith(0, false);
-  });
-});
-
-describe("Ruler 先頭を左端に留める", () => {
-  // 並びはレイアウトで決まり、テスト環境は計算しない。枠（幅280px、左端0）と先頭のコマの左端を代役で与える。
-  function renderPinned(firstLeft: () => number, badgeWidth: number) {
-    render(
-      <Ruler
-        frames={FRAMES}
-        index={0}
-        onIndexChange={vi.fn()}
-        ariaLabel="距離"
-        usage={null}
-        majorTickEvery={MAJOR_TICK_EVERY}
-        tickSpacingPx={TICK_SPACING_PX}
-        pinStart
-      />,
-    );
-    const viewport = ruler();
-    const row = viewport.firstElementChild as HTMLElement;
-    Object.defineProperty(viewport, "clientWidth", { value: 280 });
-    vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 280, 56));
-    vi.spyOn(row.firstElementChild!, "getBoundingClientRect").mockImplementation(
-      () => new DOMRect(firstLeft() - (-parseFloat(row.style.translate) || 0), 0, 10, 40),
-    );
-    const badge = screen.getByText("5km").parentElement!;
-    Object.defineProperty(badge, "offsetWidth", { value: badgeWidth });
-    return { viewport, row, needle: viewport.nextElementSibling as HTMLElement, badge };
-  }
-
-  it("先頭の左に空きがあれば、目盛りを空きの分だけ左へ戻し、針と札を同じだけ左へ寄せて左の薄れを外し、空きが無ければ真ん中へ戻す", () => {
-    let firstLeft = 95;
-    const { viewport, row, needle, badge } = renderPinned(() => firstLeft, 60);
-    const fadeStart = () => viewport.style.getPropertyValue("--ruler-fade-start");
-    act(() => embla.scroll());
-    expect([row.style.translate, needle.style.left, badge.style.left, fadeStart()]).toEqual([
-      "-95px",
-      "45px",
-      "45px",
-      "0px",
-    ]);
-    firstLeft = -30;
-    act(() => embla.scroll());
-    expect([row.style.translate, needle.style.left, badge.style.left, fadeStart()]).toEqual(["", "140px", "140px", ""]);
-  });
-
-  it("札は枠の左端からはみ出さない所で止める", () => {
-    const { needle, badge } = renderPinned(() => 135, 120);
-    act(() => embla.scroll());
-    expect([needle.style.left, badge.style.left]).toEqual(["5px", "60px"]);
   });
 });

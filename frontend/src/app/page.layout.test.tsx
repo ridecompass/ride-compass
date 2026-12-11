@@ -288,7 +288,10 @@ describe("画面の枠", () => {
         translate("map.overview.loading"),
       );
     expect(insetLoading()).toBeInTheDocument();
-    act(() => inset.loadStyle(LIBERTY_POI_LAYERS));
+    act(() => {
+      inset.loadStyle(LIBERTY_POI_LAYERS);
+      inset.emit("style.load");
+    });
     act(() => inset.emit("load"));
     expect(insetLoading()).toBeNull();
     const weatherOnMain = () =>

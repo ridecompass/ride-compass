@@ -25,6 +25,7 @@ import {
   lastDrawnMap,
   type EasedCamera,
   type FittedBounds,
+  type RefreshedTiles,
   type StandInMap,
   type ViewBounds,
 } from "./maplibreStandIn/map";
@@ -72,6 +73,8 @@ export interface MapOnScreen {
   fits(): readonly FittedBounds[];
   /** 地図を`easeTo`で動かしたときの中心と倍率を、動かした順に。 */
   eases(): readonly EasedCamera[];
+  /** タイルを取り直させた（`refreshTiles`）ソースと座標を、取り直させた順に。 */
+  refreshedTiles(): readonly RefreshedTiles[];
   /** 求めたスタイル（最初の1つと、取り直しの分）。 */
   readonly styles: readonly string[];
   /** いまの倍率。 */
@@ -122,6 +125,7 @@ function onScreen(map: StandInMap): MapOnScreen {
       })),
     fits: () => map.fits,
     eases: () => map.eases,
+    refreshedTiles: () => map.refreshed,
     styles: map.styles,
     zoom: () => map.getZoom(),
     bearing: () => map.getBearing(),

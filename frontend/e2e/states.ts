@@ -2,8 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { translate } from "@/i18n/config";
 import { costAxisCatalog, costAxisEntry, TWO_COST_AXES } from "@/testing/costAxes";
 import { makeRouteCandidate, routeThrough, type Places } from "@/testing/routeFixtures";
+import { API_BASE } from "./apiMocks";
 import {
-  API_BASE,
   MOBILE_VIEWPORT,
   clientConfigFixture,
   chooseShape,
@@ -86,8 +86,9 @@ const SPLICE_PLACES: Places = {
 const SCAN_BURDEN_AXES = 25;
 
 /**
- * 走査の模擬応答。アプリを開く前に入れる。費用の軸は既定の2本に道のストレスの軸を`SCAN_BURDEN_AXES`本足す（倍率のタブ・負荷の
- * 内訳・レンズの一覧が軸の数だけ伸びる）。乗り換えの入口が出るように、画面の設定は区間を割る下限の較正値を持つ。
+ * 走査の模擬応答。アプリを開く前・`fixtures.ts: installApiMocks` の後に入れる（後から足したルートが先に当たるので、前に入れると
+ * 既定の応答に覆われる。撮影の脚本では、モックの後に呼ばれる `open` の `routes` で渡す）。費用の軸は既定の2本に道のストレスの軸を
+ * `SCAN_BURDEN_AXES`本足す（倍率のタブ・負荷の内訳・レンズの一覧が軸の数だけ伸びる）。乗り換えの入口が出るように、画面の設定は区間を割る下限の較正値を持つ。
  */
 export async function installScanMocks(page: Page): Promise<void> {
   const costAxes = costAxisCatalog(
