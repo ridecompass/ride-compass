@@ -58,6 +58,8 @@ const script: CaptureScript = async ({ page, fixtures, open, shot, expect }) => 
   const layers = (process.env.RIDE_SIM_LAYERS ?? "").split(",").filter((id) => id !== "");
   const mapTheme = process.env.RIDE_SIM_MAP_THEME ?? "light";
 
+  // 走行の記録は時刻の進みで区切るので、止まった時計を今の時刻から流し直す。
+  await page.clock.setSystemTime(Date.now());
   // 地図の明るさは、「地図に表示する情報」の「見た目」の地図の色が端末に残す値を開く前に置いて選ぶ（`view/useMapView.ts: mapTheme`）。
   await open({ layers, storedState: { "ridecompass:map-theme": JSON.stringify(mapTheme) } });
   await fixtures.generateRoutes(page, { distanceKm: 10 });

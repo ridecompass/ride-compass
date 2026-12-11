@@ -113,6 +113,20 @@ export type CaptureScript = (context: CaptureContext) => Promise<void>;
  */
 const STILL = { animations: "disabled", style: ".maplibregl-marker { will-change: auto !important; }" } as const;
 
+/** モックの応答で撮るときに止める時刻。出発時刻の札等の今の時刻から作る文が、撮るたびに変わらないようにする。 */
+const MOCKED_NOW = new Date("2026-12-11T10:00:00+09:00");
+
+/**
+ * 撮るときに止める時刻。本物の backend の応答（天気・時刻のコマ）は今の時刻のものなので、本物へ向けたときは、その時の正時に
+ * 止める（同じ1時間のうちに撮った前後は一致し、応答と画面の時刻も1時間より離れない）。
+ */
+function captureNow(mocked: boolean): Date {
+  if (mocked) return MOCKED_NOW;
+  const now = new Date();
+  now.setMinutes(0, 0, 0);
+  return now;
+}
+
 /** 「情報」のボタンと、押すと開く一覧の名前（`MapOverlayControls`）。 */
 const OVERLAY_LIST_NAME = translate("map.overlay.listName");
 
@@ -152,6 +166,9 @@ export async function captureContext(
     count += 1;
     return path.join(out, `${count}-${fileName(name)}.png`);
   };
+  // Date.now と new Date() だけを止め、タイマーと地図の動きは進める（Playwright の clock.setFixedTime）。開く前に止め、脚本が
+  // open を使わずに開いたページにも効かせる。時刻の進みに頼る脚本は page.clock.setSystemTime で流し直す。
+  await page.clock.setFixedTime(captureNow(mocked));
   // 脚本が open を使わずに開いたページ（管理画面・地図の無いページ）でも settle を使えるように、どのページにも入れる。
   await page.addInitScript(installPageHelpers);
   await page.addInitScript(fixtures.installMapFinder);
