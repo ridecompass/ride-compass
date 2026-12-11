@@ -135,7 +135,7 @@ export function SpeedSetting({
         frames={SPEED_FRAMES}
         index={speedKmh - MIN_SPEED_KMH}
         onIndexChange={(i) => onSpeedKmhChange(MIN_SPEED_KMH + i)}
-        ariaLabel={t("speed.slider")}
+        ariaLabel={t("speed.name")}
         className="touch-pan-y"
         usage={t("speed.rulerUsage", { cruise: CRUISE_SPEED_LABEL })}
         badge={<SpeedBadge speedKmh={speedKmh} onSpeedKmhChange={onSpeedKmhChange} />}
