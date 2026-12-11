@@ -18,7 +18,7 @@ import { routeStretches } from "@/lib/routeDistance";
 import { makeRouteCandidate, routeThrough, type Places } from "@/testing/routeFixtures";
 import type { RouteCandidate } from "@/types/route";
 
-import { deltaTone, editDifference, formatDelta, type MetricDifference } from "./routeEditDiff";
+import { deltaTone, editDifference, formatDelta } from "./routeEditDiff";
 
 // 東西に並ぶ元の道（A〜F）と、その北の地点（P〜R）。
 const PLACES: Places = {
@@ -38,7 +38,7 @@ function route(names: string, overrides: Partial<RouteCandidate> = {}, segmentKm
 }
 
 /** 指標の名前 → 差。 */
-function deltasOf(metrics: MetricDifference[]): Record<string, number | null> {
+function deltasOf(metrics: ReturnType<typeof editDifference>["metrics"]): Record<string, number | null> {
   return Object.fromEntries(metrics.map((metric) => [metric.figure, metric.delta]));
 }
 

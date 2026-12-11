@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { translate } from "@/i18n/config";
-import { INTRO_CLOSED, installApiMocks, seedStoredState } from "./fixtures";
+import { installApiMocks } from "./apiMocks";
+import { INTRO_CLOSED, seedStoredState } from "./fixtures";
 import { installPageHelpers } from "./pageHelpers";
 import { WIDTHS, openApp } from "./states";
 

@@ -17,14 +17,17 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/Toggle
 import { cn } from "@/lib/cn";
 import { DisclosureMark, ForwardMark } from "@/components/ui/icons/marks";
 import type { DistanceConditions } from "./DistanceSetting";
-import { DistanceChip, type ItineraryRide } from "./Itinerary";
+import { DistanceChip, FoldedWaypointsRow, ItineraryLine, type ItineraryRide } from "./Itinerary";
 
 /** 「ルート設定」の顔。`generate` は条件の顔で、ほかは「詳しい条件」のタブ（タブ列は `SettingsTabsList.tsx`、中身は `RouteDetailsForm.tsx`）。 */
 export type SettingsTab = "generate" | "weights" | "exclusions" | "saved";
 
 type PointListProps = ComponentProps<typeof PointList>;
 
-interface RouteFormProps extends Omit<PointListProps, "conditions" | "footer" | "itinerary"> {
+interface RouteFormProps extends Omit<
+  PointListProps,
+  "conditions" | "footer" | "underlay" | "originEnd" | "originBelow" | "afterOrigin"
+> {
   /** 生成の条件と、それを変える操作。距離・候補数は入力のままの文字列で受け取り、文字列で上げる。 */
   conditions: PointListProps["conditions"] &
     DistanceConditions &
@@ -41,7 +44,7 @@ interface RouteFormProps extends Omit<PointListProps, "conditions" | "footer" | 
 
 /**
  * 「ルート設定」の条件の顔。旅程の形にする: 地点の行を縦の線でつなぎ、出発地の行に出発時刻・巡航速度・距離の札を置く。スマホの
- * 閉じた段は横の1本の帯にし、小の段は経由地を件数の1行に畳む（`PointList`）。形の切り替えと「ルート生成」（`GenerateSplitButton`）は、
+ * 閉じた段は横の1本の帯にし、小の段は経由地を件数の1行に畳む。形の切り替えと「ルート生成」（`GenerateSplitButton`）は、
  * スマホは板の見出しが持ち、PC は条件の下に置く（条件を決めてから押す流れの順）。
  */
 export default function RouteForm({
@@ -60,7 +63,9 @@ export default function RouteForm({
       <ForwardMark />
     </Button>
   );
-  const closed = useSheetLevel() === "closed";
+  const sheetLevel = useSheetLevel();
+  const closed = sheetLevel === "closed";
+  const folded = sheetLevel === "small" && conditions.waypoints.length > 0;
   return (
     <>
       {closed && closedItinerary}
@@ -70,19 +75,17 @@ export default function RouteForm({
           conditions={conditions}
           {...points}
           footer={details}
-          itinerary={
-            closed
-              ? undefined
-              : {
-                  departure: ride.departure(true),
-                  pace: (
-                    <>
-                      {ride.speed(true)}
-                      <DistanceChip conditions={conditions} disclosure />
-                    </>
-                  ),
-                }
+          underlay={!closed && <ItineraryLine />}
+          originEnd={!closed && ride.departure(true)}
+          originBelow={
+            !closed && (
+              <>
+                {ride.speed(true)}
+                <DistanceChip conditions={conditions} disclosure />
+              </>
+            )
           }
+          afterOrigin={folded && <FoldedWaypointsRow count={conditions.waypoints.length} />}
         />
       </div>
       {!isMobile && (

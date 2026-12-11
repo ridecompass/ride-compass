@@ -39,7 +39,7 @@ const EDIT_METRICS: readonly EditMetric[] = [
 ];
 
 /** 指標1つの元・編集後と差（編集後 − 元）。値を持たない側があれば差はnull。 */
-export type MetricDifference = Omit<EditMetric, "toShown"> & {
+type MetricDifference = Omit<EditMetric, "toShown"> & {
   base: number | null;
   after: number | null;
   delta: number | null;
