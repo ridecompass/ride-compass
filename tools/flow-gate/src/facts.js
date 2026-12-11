@@ -3,7 +3,7 @@
 import { originOf } from "./family.js";
 import { FIELDS, startTime, valuesOf } from "./fields.js";
 import { pages } from "./github.js";
-import { conditions, norm, remaining, unboundSteps } from "./body.js";
+import { bodyFacts, conditions, norm, prose, remaining } from "./body.js";
 import { APPLIED, answerText, approvedSplitTitles, askerOf, droppedQuestion, isAnswer, isQuestion, latestQuestion, questionHead, readProblems } from "./questions.js";
 
 // 対話作業か。種類は作るとき（最初に付いた種類）で決まり、あとから境目をまたいで変えても変わらない（types は今より前の種類の古い順）。
@@ -64,10 +64,12 @@ const checkRuns = (config, commit) => (commit?.checkSuites.nodes ?? []).filter((
 const query = () => `query($to:String!,$tn:String!,$n:Int!,$co:String!,$cn:String!,$head:String!){
  t:repository(owner:$to,name:$tn){issueTypes(first:20){nodes{id name}} labels(first:100){nodes{id name}}
   issue(number:$n){id title state stateReason closedAt body author{login} issueType{name} assignees(first:10){nodes{login}} labels(first:20){nodes{name}}
-  comments(last:40){totalCount nodes{body createdAt author{login}}} ${FIELDS} ${relationsOf(true)} blocking(first:20){nodes{id number state}}
-  timelineItems(first:50,itemTypes:[ISSUE_TYPE_CHANGED_EVENT]){nodes{...on IssueTypeChangedEvent{prevIssueType{name} issueType{name}}}}}}
+  comments(last:40){totalCount nodes{body url createdAt author{login}}} ${FIELDS} ${relationsOf(true)} blocking(first:20){nodes{id number state}}
+  timelineItems(first:50,itemTypes:[ISSUE_TYPE_CHANGED_EVENT]){nodes{...on IssueTypeChangedEvent{prevIssueType{name} issueType{name}}}}
+  blockings:timelineItems(last:50,itemTypes:[BLOCKING_ADDED_EVENT,BLOCKING_REMOVED_EVENT]){nodes{__typename
+   ...on BlockingAddedEvent{actor{login} blockedIssue{id number state}} ...on BlockingRemovedEvent{actor{login} blockedIssue{id number state}}}}}}
  c:repository(owner:$co,name:$cn){pullRequests(headRefName:$head,first:5,orderBy:{field:CREATED_AT,direction:DESC}){nodes{
-  id state isDraft mergeable merged createdAt mergedAt commits(last:1){nodes{commit{committedDate ${SUITES}}}}
+  id number url state isDraft mergeable merged createdAt mergedAt comments(last:30){nodes{body}} commits(last:1){nodes{commit{committedDate ${SUITES}}}}
   timelineItems(last:1,itemTypes:[CONVERT_TO_DRAFT_EVENT]){nodes{...on ConvertToDraftEvent{createdAt}}}}}}}`;
 
 // 合格の結論（GitHub が必須の検査の合格に数えるもの: 成功・スキップ・中立）。
@@ -163,11 +165,11 @@ async function blockedDuring(gh, config, number, from) {
   return i.timelineItems.nodes.some((e) => e.actor?.login === config.claude);
 }
 
-// 本文から読む事実（本文・残りの条件・行き先を名指していない項目）。下見（src/gate.js: preview）は、書いたあとの本文をこれで事実へ入れる。
-export const bodyFacts = (body, number) => ({ body, remaining: remaining(body), unbound: unboundSteps(body, number) });
-
 // GraphQL の一覧の名前から ID を引く表。
 export const byName = (list) => Object.fromEntries(list.nodes.map((x) => [x.name, x.id]));
+
+// コメントに貼った画像（`![<見出し>](<URL>)`）の URL。
+const IMAGE = /!\[[^\]\n]*\]\((https:\/\/[^)\s]+)\)/g;
 
 // runs は出来事1件につき1回読んだ担当の実行の一覧（recentRuns）。
 export async function readFacts(gh, config, number, runs) {
@@ -206,6 +208,12 @@ export async function readFacts(gh, config, number, runs) {
   const asker = asked < 0 ? null : askerOf(config, nodes[asked].author?.login);
   const latest = latestQuestion(comments, config.questionForms, asker);
   const question = latest && { ...latest, at: at(nodes[asked]) };
+  // 確かめの問いに続けると答えて書いた文（直したい所）と、出典の答えのコメントの URL。
+  const fix = latest?.kind === "確かめ" && latest.answer?.decision === "続ける" && latest.answer.text ? { text: latest.answer.text, url: answer.url } : null;
+  // ゲートが外したままの前提の、開いた後の issue（後ごとに最後の出来事を見る）。前提が差し戻ったら張り直す（src/decide.js: reblocked）。
+  const lastEvent = new Map(i.blockings.nodes.filter((e) => e.blockedIssue).map((e) => [e.blockedIssue.number, e]));
+  const unblockedByGate = [...lastEvent.values()].filter((e) => e.__typename === "BlockingRemovedEvent" && askerOf(config, e.actor?.login) === "ゲート"
+    && e.blockedIssue.state === "OPEN").map((e) => ({ id: e.blockedIssue.id, number: e.blockedIssue.number }));
   // 子は、親が閉じて要らなくなり（parentGone）、開き直されないなら生きていない。条件が残ったまま完成で閉じた親は、ゲートが開き直す。
   const p = i.parent;
   const dead = Boolean(p) && parentGone(config, p) && !(p.stateReason === "COMPLETED" && remaining(p.body).length);
@@ -226,10 +234,15 @@ export async function readFacts(gh, config, number, runs) {
   const later = { deploy: () => (merged || i.subIssues.nodes.length ? deployOf(gh, config, [number, ...i.subIssues.nodes.map((x) => x.number)], merged?.mergedAt) : null), superseded: () => movedSince(gh, config, number, answer.createdAt), droppedAsked: () => ever((x) => x.includes(asking)),
     adoptAsked: () => ever((x) => x.startsWith(questionHead("採否"))),
     splitApproved: async () => {
-      const from = p?.number ?? originOf(norm(i.body));
-      return Boolean(from) && approvedSplitTitles(await allComments(gh, config, from)).includes(i.title.trim());
+      // 分割の問いは親か分割元に出る（子が大きすぎて兄弟に分けるときは、分割元の子で問う）。
+      for (const from of [p?.number, originOf(norm(i.body))].filter(Boolean)) {
+        if (approvedSplitTitles(await allComments(gh, config, from)).includes(i.title.trim())) return true;
+      }
+      return false;
     }, ranMoved: async () => handed > Date.parse(ended.from) || (await blockedDuring(gh, config, number, ended.from)) || movedOf(gh, config, number, ended, conditions(i.body)) };
   return { ...task, later, author: i.author?.login, parent: p && { number: p.number }, origin: originOf(norm(i.body)), merged: Boolean(merged),
+    lastMerged: merged ? { number: merged.number, url: merged.url, images: merged.comments.nodes.flatMap((n) => [...prose(n.body).matchAll(IMAGE)].map((m) => m[1])) } : null,
+    fix, unblockedByGate,
     blocking: i.blocking.nodes.filter((x) => x.state === "OPEN"), unread, answerRead, answerApplied, number,
     id: i.id, closedAs: i.stateReason, ...bodyFacts(i.body, number), question, dead, types, dialog,
     ids: { types: byName(t.issueTypes), labels: byName(t.labels) }, handed, ended: ended && { kind: ended.kind }, runs: held,

@@ -5,8 +5,7 @@
 // 打ち直させる。書いたあとに読み直し、印が残っていなければ（同じ時に書いたものに上書きされた）そう出して 1 で終わる。
 // 使い方: node .claude/skills/task-work/scripts/check.mjs <issue の番号> <条件の文の頭> [<条件の文の頭> ...]
 import { bot, config, isNumber, lacks, preview, usage } from "../../../../tools/flow-gate/src/bot.js";
-import { bodyFacts } from "../../../../tools/flow-gate/src/facts.js";
-import { checkByText, misboundSteps, norm, remaining } from "../../../../tools/flow-gate/src/body.js";
+import { bodyFacts, checkByText, misboundSteps, norm, remaining } from "../../../../tools/flow-gate/src/body.js";
 
 // 印を付けて、書いたことか書かなかった理由を返す。
 async function check(gh, number, heads) {
