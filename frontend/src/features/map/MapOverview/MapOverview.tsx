@@ -6,10 +6,10 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
 import { OverviewMapIcon } from "@/components/ui/icons/lucideIcons";
-import { createBaseMap } from "@/components/BaseMap/baseMap";
+import { createBaseMap, whenBaseMapSettled } from "@/components/BaseMap/baseMap";
 import { MapLoadingBadge } from "@/components/BaseMap/MapLoadingBadge";
 import type { MapTheme } from "@/lib/mapTheme";
-import { isStyleReady, runWhenStyleLoaded } from "@/features/map/layers/mapStyleOps";
+import { runWhenStyleLoaded } from "@/features/map/layers/mapStyleOps";
 import {
   OVERVIEW_PLACE_LABEL,
   OVERVIEW_RENDER_SCALE,
@@ -88,11 +88,7 @@ function OverviewMap({
       inset: true,
     });
     map.setBearing(viewport.bearing);
-    map.once("load", () => setLoading(false));
-    // 描ける前の失敗はスタイルが取れていない（`load`が来ない）ので、札を外して輪を回し続けない。
-    map.on("error", () => {
-      if (!isStyleReady(map)) setLoading(false);
-    });
+    whenBaseMapSettled(map, () => setLoading(false));
     runWhenStyleLoaded(map, () => {
       const { hidden, places, motorways } = overviewBasemapEdits(map.getStyle().layers);
       for (const layerId of hidden) map.setLayoutProperty(layerId, "visibility", "none");
