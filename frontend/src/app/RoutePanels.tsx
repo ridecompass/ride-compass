@@ -1,12 +1,8 @@
 "use client";
 
-import { useState, type ComponentProps, type ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import BottomSheet, {
-  SHEET_CLOSED_HIDDEN,
-  SHEET_SMALL_HIDDEN,
-  type SheetLevel,
-} from "@/components/BottomSheet/BottomSheet";
+import BottomSheet, { SHEET_CLOSED_HIDDEN } from "@/components/BottomSheet/BottomSheet";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
@@ -19,9 +15,7 @@ import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcom
 import { RideRouteButton } from "@/features/route/RouteCandidateActions/RouteCandidateActions";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
-import { SpliceComparison, SpliceDecision, SpliceScreenBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
-import type { SpliceSessionView } from "@/features/route/useSpliceSession";
-import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
+import { MobileSpliceSheet } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import { PANEL_NEUTRAL_ATTRIBUTE, type Panel, type usePagePanels } from "./usePagePanels";
 import { CloseMark, MenuMark } from "@/components/ui/icons/marks";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -41,9 +35,9 @@ interface RoutePanelsProps {
   /** 「ルート設定」の顔（`generate` は条件、ほかは詳しい条件のタブ）。タブ列は見出し、中身は本文に描くため、両方を囲むここで持つ。 */
   settingsTab: SettingsTab;
   onSettingsTabChange: (tab: SettingsTab) => void;
-  /** 条件（`RouteForm`）。 */
+  /** 条件（`features/route/RouteForm/RouteForm.tsx: RouteForm`）。 */
   conditionsBody: ReactNode;
-  /** 詳しい条件のタブの中身（`RouteDetailsForm`）。 */
+  /** 詳しい条件のタブの中身（`features/route/RouteForm/RouteDetailsForm.tsx: RouteDetailsForm`）。 */
   detailsBody: ReactNode;
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
@@ -89,13 +83,12 @@ function outcomeParts({
         }
       />
     ),
-    actions:
-      results.routes.length > 0 ? (
-        <>
-          <RouteOutcomeHeaderActions planner={route} />
-          {headerRide}
-        </>
-      ) : null,
+    actions: results.hasRoutes ? (
+      <>
+        <RouteOutcomeHeaderActions planner={route} />
+        {headerRide}
+      </>
+    ) : null,
   };
 }
 
@@ -188,7 +181,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
             hidden={settingsTab === "generate"}
             aria-label={t("route.routeForm.details")}
             {...panels.touchPanel("routeSettings")}
-            className="group/panel absolute top-[calc(0.75rem+var(--map-ctrl-button-size)+0.5rem)] left-[calc(var(--app-sidebar-width)+0.75rem)] z-20 flex max-h-[calc(100%-2.25rem-var(--map-ctrl-button-size))] w-[var(--app-sidebar-width)] flex-col gap-2 overflow-y-auto rounded-md border border-border bg-surface p-4 shadow-float"
+            className="group/panel absolute top-(--map-top-left-second) left-[calc(var(--app-sidebar-width)+var(--map-top-left-inset))] z-(--z-map-control) flex max-h-[calc(100%-var(--map-top-left-second)-var(--map-top-left-inset))] w-(--app-sidebar-width) flex-col gap-2 overflow-y-auto rounded-md border border-border bg-surface p-4 shadow-float"
           >
             <DetailsHeader onSettingsTabChange={onSettingsTabChange} />
             {detailsBody}
@@ -248,11 +241,14 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const { panels, isMobile, route, settingsTab, onSettingsTabChange, conditionsBody, detailsBody } = props;
   const t = useTranslations();
   if (!isMobile || !panels.panelsShown) return null;
+  const { results } = route;
+  if (panels.spliceScreen && route.splice.panel)
+    return <MobileSpliceSheet {...route.splice.panel} nameOf={results.nameOf} />;
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   if (panels.mobileFace === "routeSettings") {
-    const backToOutcome = route.results.routes.length > 0 && (
+    const backToOutcome = results.hasRoutes && (
       <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.setMobileFace("routeOutcome")}>
-        {t("route.panels.backToOutcomeCount", { count: String(route.results.routes.length) })}
+        {t("route.panels.backToOutcomeCount", { count: String(results.routes.length) })}
       </BackButton>
     );
     const generate = <GenerateSplitButton conditions={props.conditions} generation={route.generation} />;
@@ -283,8 +279,6 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       </Tabs>
     );
   }
-  const { results } = route;
-  if (route.splice.panel) return <MobileSpliceSheet panel={route.splice.panel} nameOf={results.nameOf} />;
   // 選んだ候補の詳細の顔。地図で区間を押したときも開く（その区間を、区間ごとの負荷で選んだ形で見せる）。地図は見えたままで、
   // 区間ごとの負荷と地図は連動する。
   if (panels.outcomeDetail || results.selectedRouteSegment !== null) {
@@ -344,41 +338,6 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       }
     >
       {outcome.body}
-    </BottomSheet>
-  );
-}
-
-type SplicePanel = NonNullable<SpliceSessionView["panel"]>;
-
-/**
- * スマホの区間の入れ替えの画面の上の帯。ページの上の帯に替えて出し、下の板（`MobileSpliceSheet`）と対で専用の画面にする。
- */
-export function MobileSpliceBar({ panel }: { panel: SplicePanel }) {
-  return (
-    <header className="flex-shrink-0 border-b border-border bg-surface px-3 py-1">
-      <SpliceScreenBar {...panel} headingLevel="h2" />
-    </header>
-  );
-}
-
-/**
- * スマホの区間の入れ替えの画面の下の板。地図を広く残すため小の段で開き、小の段は結果の1行と「評価する」「この形で決める」だけにし、
- * 距離・時間・負荷の表と要因ごとの差の棒は引き上げた中の段にだけ出す。段は候補の板と分けて持ち、開くたびに小から始める。
- */
-function MobileSpliceSheet({ panel, nameOf }: { panel: SplicePanel; nameOf: (routeId: string) => string }) {
-  const t = useTranslations("route.splice");
-  const catalog = useCostAxisCatalog();
-  const [level, setLevel] = useState<SheetLevel>("small");
-  return (
-    <BottomSheet
-      level={level}
-      onLevelChange={setLevel}
-      title={t("heading")}
-      header={<SpliceDecision {...panel} nameOf={nameOf} decide="primary" />}
-    >
-      <div className={`${SHEET_CLOSED_HIDDEN} ${SHEET_SMALL_HIDDEN}`}>
-        <SpliceComparison {...panel} catalog={catalog} />
-      </div>
     </BottomSheet>
   );
 }

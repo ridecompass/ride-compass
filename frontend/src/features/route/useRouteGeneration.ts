@@ -47,7 +47,7 @@ export interface RouteGenerationInputs {
   hasRoutes: boolean;
   /** 生成の結果（backendの並び＝先頭が最も良い候補）。候補0件は、前の候補が無いときだけ呼ぶ。 */
   onGenerated: (routes: RouteCandidate[]) => void;
-  /** 押した「生成」の結果（候補・候補0件・失敗）。どれも「ルートの候補」でしか中身が見えない。 */
+  /** 押した「生成」の結果（候補・候補0件・失敗）。押した操作1回に1度。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
   /** 出発地が実際の位置でないまま「生成」を押した（生成せず、結果も知らせない）。 */
   onOriginMissing: () => void;

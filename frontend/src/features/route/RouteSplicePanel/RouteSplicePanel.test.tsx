@@ -19,7 +19,9 @@ import { translate } from "@/i18n/config";
 import { makeRouteCandidate } from "@/testing/routeFixtures";
 import type { RouteCandidate } from "@/types/route";
 
-import RouteSplicePanel from "./RouteSplicePanel";
+import { serveCostAxisCatalog } from "@/testing/backendServer";
+
+import RouteSplicePanel, { MobileSpliceSheet } from "./RouteSplicePanel";
 
 type Props = ComponentProps<typeof RouteSplicePanel>;
 
@@ -53,31 +55,32 @@ const DISPLAYED = makeRouteCandidate({
   penalty: penalty({ width: 600, traffic: 300, slope: 180 }, 1080),
 });
 
-function renderPanel(props: Partial<Props> = {}) {
-  const handlers = {
+function panelProps(props: Partial<Props> = {}): Props {
+  return {
+    displayed: DISPLAYED,
+    appliedCount: 0,
+    hasAlternatives: true,
+    preview: null,
+    sameRouteId: null,
+    nameOf: (routeId) => ({ base: "候補1", same: "候補2" })[routeId] ?? "",
+    previewing: false,
+    applying: false,
+    error: null,
+    catalog: CATALOG,
     onUndo: vi.fn(),
     onReset: vi.fn(),
     onPreview: vi.fn(),
     onApply: vi.fn(),
     onCancel: vi.fn(),
+    ...props,
   };
-  render(
-    <RouteSplicePanel
-      displayed={DISPLAYED}
-      appliedCount={0}
-      hasAlternatives
-      preview={null}
-      sameRouteId={null}
-      nameOf={(routeId) => ({ base: "候補1", same: "候補2" })[routeId] ?? ""}
-      previewing={false}
-      applying={false}
-      error={null}
-      catalog={CATALOG}
-      {...handlers}
-      {...props}
-    />,
-  );
-  return handlers;
+}
+
+/** PC の面を描き、操作を受ける関数を返す。 */
+function renderPanel(props: Partial<Props> = {}) {
+  const all = panelProps(props);
+  render(<RouteSplicePanel {...all} />);
+  return all;
 }
 
 const FIGURES = ["distance", "duration", "burden"] as const;
@@ -211,7 +214,7 @@ describe("RouteSplicePanel 軸別の差", () => {
         name: ["勾配 +3.0分", "道幅 −2.0分", "街灯 +0.1分"].join(translate("route.splice.deltaSeparator")),
       }),
     ).toBeInTheDocument();
-    expect(hintStates()).toEqual(["choosing", "evaluated", "deltas"]);
+    expect(hintStates()).toEqual(["choosing", "deltas"]);
     expect(screen.getByText("勾配 +3.0分")).toBeInTheDocument();
     expect(screen.getByText("道幅 −2.0分")).toBeInTheDocument();
     expect(screen.queryByText("街灯 +0.1分")).not.toBeInTheDocument();
@@ -235,10 +238,10 @@ describe("RouteSplicePanel 案内", () => {
   ] as const)("入れ替える前で%s、案内は「%s」", (_state, hasAlternatives, hint) => {
     renderPanel({ appliedCount: 0, hasAlternatives });
 
-    expect(hintStates()).toEqual([hint, "base"]);
+    expect(hintStates()).toEqual([hint]);
   });
 
-  it("結果の1行は、評価の前は元の候補の名前と時間と距離、評価のあとは入れ替えたあとの時間と距離と元との時間の差", () => {
+  it("スマホの板の結果の1行は、評価の前は元の候補の名前と時間と距離、評価のあとは入れ替えたあとの時間と距離と元との時間の差", () => {
     const preview = makeRouteCandidate({
       edge_ids: ["e1", "e4", "e3"],
       distance_km: 13,
@@ -246,11 +249,12 @@ describe("RouteSplicePanel 案内", () => {
       penalty: penalty({ width: 600, traffic: 300, slope: 180 }, 1080),
     });
     const summary = () => document.querySelector("p[data-state=base], p[data-state=evaluated]")?.textContent;
-    renderPanel({ appliedCount: 1 });
+    serveCostAxisCatalog();
+    render(<MobileSpliceSheet {...panelProps({ appliedCount: 1 })} />);
     expect(summary()).toBe(translate("route.splice.summaryBase", { name: "候補1", figures: "30分 12.3km" }));
     cleanup();
 
-    renderPanel({ appliedCount: 1, preview });
+    render(<MobileSpliceSheet {...panelProps({ appliedCount: 1, preview })} />);
     expect(summary()).toBe(
       translate("route.splice.summaryAfter", { figures: "25分 13.0km" }) +
         translate("route.splice.summaryDelta", { delta: "−5分" }),
@@ -265,7 +269,7 @@ describe("RouteSplicePanel 案内", () => {
     renderPanel({ appliedCount: 1, preview: unmoved });
 
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
-    expect(hintStates()).toEqual(["choosing", "evaluated", "unchanged"]);
+    expect(hintStates()).toEqual(["choosing", "unchanged"]);
   });
 
   it.each([

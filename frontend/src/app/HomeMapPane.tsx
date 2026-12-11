@@ -176,7 +176,7 @@ export default function HomeMapPane({
           （小さいので走りの邪魔にならず、走りながら重ねる情報を替えられる）。知らせを右の列から左へ伸ばすと、狭い幅でカードの距離を覆う。 */}
       <div
         {...mapOverlayEdge("top")}
-        className="pointer-events-none absolute top-3 left-3 z-(--z-map-control) flex flex-col items-start gap-2"
+        className="pointer-events-none absolute top-(--map-top-left-inset) left-(--map-top-left-inset) z-(--z-map-control) flex flex-col items-start gap-(--map-top-left-gap)"
       >
         <MapOverlayControls {...mapView.overlayControls} />
         {streetViewAim !== null && <StreetViewAimBar aim={streetViewAim} onEnd={() => setStreetViewAim(null)} />}
