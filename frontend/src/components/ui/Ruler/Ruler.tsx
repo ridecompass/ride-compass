@@ -56,6 +56,10 @@ const FADE_MASK = {
   maskRepeat: "no-repeat",
 };
 
+// 並びの外の線の色の区切り。コマの線と同じ間隔・位置（コマの真ん中）に引き、並びの端から外へ向けて繰り返す。
+const TICK_CENTER_PX = TICK_SPACING_PX / 2;
+const OUTSIDE_TICK_STOPS = `transparent 0 ${TICK_CENTER_PX - 0.5}px, var(--color-border-strong) ${TICK_CENTER_PX - 0.5}px ${TICK_CENTER_PX + 0.5}px, transparent ${TICK_CENTER_PX + 0.5}px ${TICK_SPACING_PX}px`;
+
 // 数字が目盛りの見える枠からこれより多くはみ出したら隠す（全部入っていても、小数の画素の丸めで1をわずかに下回ることがある）。
 const FULLY_INSIDE_RATIO = 0.99;
 
@@ -191,11 +195,11 @@ export default function Ruler({
       >
         {/* 線は列の下端の線（基線）から上へ伸ばし、数字は基線の下に置く。数字はコマより広いので、コマの中でなく
             行の直下に置く（コマの中に置くと、コマの中身が箱からはみ出す）。 */}
-        <div ref={rowRef} className="relative flex border-b border-border-strong" style={{ height: TICK_ROW_PX }}>
+        <div ref={rowRef} className="relative flex" style={{ height: TICK_ROW_PX }}>
           {frames.map((f, i) => (
             <div
               key={i}
-              className="group flex flex-shrink-0 items-end justify-center"
+              className="group flex flex-shrink-0 items-end justify-center border-b border-border-strong"
               data-ruler-frame=""
               data-tick={f.tick}
               style={{ width: TICK_SPACING_PX }}
@@ -206,13 +210,26 @@ export default function Ruler({
               />
             </div>
           ))}
+          {/* 並びの外（選べない）は空白に見せず、薄い短い線と基線で枠の端まで続ける。コマに数えない。右は並びの直後に
+              流して置く（行の箱は枠の幅で、並びの長さと違う）。先頭のコマは行の左端にある。 */}
+          {(["to left", "to right"] as const).map((direction) => (
+            <span
+              key={direction}
+              className={cn(
+                "pointer-events-none h-[13px] w-screen flex-shrink-0 self-end border-b border-border-strong opacity-40",
+                direction === "to left" && "absolute right-full bottom-0",
+              )}
+              style={{ backgroundImage: `repeating-linear-gradient(${direction}, ${OUTSIDE_TICK_STOPS})` }}
+              aria-hidden="true"
+            />
+          ))}
           {frames.map(
             (f, i) =>
               f.tick === "major" &&
               f.tickLabel !== undefined && (
                 <span
                   key={`label-${i}`}
-                  className="text-caption absolute top-full mt-0.5 -translate-x-1/2 leading-3 whitespace-nowrap text-muted tabular-nums data-[state=clipped]:invisible"
+                  className="text-caption absolute top-full mt-px -translate-x-1/2 leading-3 whitespace-nowrap text-muted tabular-nums data-[state=clipped]:invisible"
                   data-ruler-tick-label=""
                   style={{ left: (i + 0.5) * TICK_SPACING_PX }}
                 >
