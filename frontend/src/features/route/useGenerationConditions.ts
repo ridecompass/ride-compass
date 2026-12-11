@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 
-import { targetsDistance, type GenerationConditionsSnapshot } from "@/features/route/generationConditions";
 import { usePointPlacement } from "@/features/route/usePointPlacement";
 import { useStoredConditions } from "@/features/route/useStoredConditions";
 import type { Coordinates } from "@/types/route";
@@ -15,14 +14,12 @@ interface GenerationConditionsInputs {
 }
 
 /**
- * 生成の条件（「ルート設定」の入力）: 端末に保存する条件と地点（出発地以外）を合わせ、いまの条件を1つの形で返し、
- * 形の切り替えを持つ。
+ * 生成の条件（「ルート設定」の入力）: 端末に保存する条件と地点（出発地以外）を合わせて返し、形の切り替えを持つ。
  */
 export function useGenerationConditions({ onOriginPlace, originLocated }: GenerationConditionsInputs) {
-  const stored = useStoredConditions();
-  const { loop, setLoop } = stored;
+  const { setLoop, ...stored } = useStoredConditions();
   const { clearChosenPoint, ...points } = usePointPlacement({
-    loop,
+    loop: stored.loop,
     onOriginPlace,
     originLocated,
   });
@@ -36,34 +33,7 @@ export function useGenerationConditions({ onOriginPlace, originLocated }: Genera
     [setLoop, clearChosenPoint],
   );
 
-  // いまの条件を1つの形で返す（生成の入力はこれを読む）。
-  const snapshot: GenerationConditionsSnapshot = useMemo(
-    () => ({
-      loop,
-      distanceTargeted: stored.distanceTargeted,
-      distance: stored.distanceInput,
-      maxRoutes: stored.maxRoutesInput,
-      waypoints: points.waypoints,
-      roadAvoidance: stored.roadAvoidance,
-    }),
-    [
-      loop,
-      stored.distanceTargeted,
-      stored.distanceInput,
-      stored.maxRoutesInput,
-      points.waypoints,
-      stored.roadAvoidance,
-    ],
-  );
-
-  return {
-    ...stored,
-    ...points,
-    snapshot,
-    switchShape,
-    /** 距離の目標を送るか（周回の間はいつも送る）。 */
-    distanceTargeted: targetsDistance({ loop, distanceTargeted: stored.distanceTargeted }),
-  };
+  return { ...stored, ...points, switchShape };
 }
 
 export type GenerationConditionsState = ReturnType<typeof useGenerationConditions>;

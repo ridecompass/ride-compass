@@ -12,7 +12,7 @@ import {
   useDepartureLabel,
 } from "./RideConditionBar";
 
-/** 出発時刻の札（スマホの板の旅程）。押すと出発時刻の部品だけを開く。 */
+/** 出発時刻の札（旅程の出発地の行）。押すと出発時刻の部品だけを開く。 */
 export function DepartureChip({
   ride,
   disclosure,
@@ -57,7 +57,7 @@ export function DepartureChip({
   );
 }
 
-/** 巡航速度の札（スマホの板の旅程）。押すと巡航速度の部品だけを開く。 */
+/** 巡航速度の札（旅程の出発地の行）。押すと巡航速度の部品だけを開く。 */
 export function SpeedChip({
   ride,
   disclosure,

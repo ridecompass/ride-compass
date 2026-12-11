@@ -8,6 +8,7 @@ import { POINT_LAYERS } from "@/lib/mapDisplay/pointLayers";
 import { pointIconParts } from "@/components/PointIconSwatch/PointIconSwatch";
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
 import { evaluateExpressionAtZoom as evaluateAt, matchesFilter } from "@/testing/mapExpressions";
+import { POINT_TILES } from "@/testing/mapSceneDeclarations";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 
 import { ROAD_OTHER_KEY } from "@/lib/mapDisplay/roadTracks";
@@ -27,18 +28,8 @@ const SURFACE_LAYER = roadMapLayer("surface", {
 });
 const TUNNEL_LAYER = roadMapLayer("tunnel", { hide_missing_rows: true, classes: [roadClass("tunnel")] });
 
-const TILES = {
-  urls: {
-    poi: ["https://example.test/poi/{z}/{x}/{y}"],
-    accident: ["https://example.test/accident/{z}/{x}/{y}"],
-    stop_place: ["https://example.test/stop_place/{z}/{x}/{y}"],
-  },
-  minZoom: 10,
-  maxZoom: 14,
-};
-
 function pointLayerOf(role: string, hiddenKeys: Readonly<Record<string, readonly string[]>> = {}) {
-  const layers = pointGroup.build({ tiles: TILES, visible: { [role]: true }, hiddenKeys, nearPath: null }).layers;
+  const layers = pointGroup.build({ tiles: POINT_TILES, visible: { [role]: true }, hiddenKeys, nearPath: null }).layers;
   const layer = layers.find((l) => l.role === role);
   if (layer === undefined) throw new Error(`${role} の層が無い`);
   return layer;

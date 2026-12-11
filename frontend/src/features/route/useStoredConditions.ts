@@ -18,7 +18,7 @@ const DISTANCE_STORAGE_KEY = "ridecompass:distance-km";
 const MAX_ROUTES_STORAGE_KEY = "ridecompass:max-routes";
 const COST_PREFERENCE_STORAGE_KEY = "ridecompass:cost-preference";
 const ROAD_AVOIDANCE_STORAGE_KEY = "ridecompass:road-avoidance";
-// 名前を付けて端末に保存していたコースの鍵（2つの形）。読む者がいないので、読み込みのときに消す。
+// 名前を付けて端末に保存していたコースの鍵。読む者がいないので、読み込みのときに消す。
 const RETIRED_COURSE_STORAGE_KEYS = ["ridecompass:saved-courses", "ridecompass:saved-conditions"];
 
 /** 端末に保存する生成の条件: 周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方。 */
@@ -29,7 +29,7 @@ export function useStoredConditions() {
   const [loop, setLoop] = useStoredState(LOOP_STORAGE_KEY, t("route.generation.stored.loop"), true);
 
   // 目的地へ向かうとき、距離の目標を決めるか。外すと距離を送らず、置いた地点へ良い道で向かう。周回の間は覚えておくだけで使わない。はじめは決めない。
-  const [distanceTargeted, setDistanceTargeted] = useStoredState(
+  const [distanceChosen, setDistanceTargeted] = useStoredState(
     DISTANCE_TARGETED_STORAGE_KEY,
     t("route.generation.stored.distanceTargeted"),
     false,
@@ -70,8 +70,8 @@ export function useStoredConditions() {
   return {
     loop,
     setLoop,
-    /** 選んだ値（周回の間も覚えておく値）。 */
-    distanceTargeted,
+    /** 距離の目標を送るか（周回の間はいつも送る）。 */
+    distanceTargeted: loop || distanceChosen,
     setDistanceTargeted,
     distanceInput,
     setDistanceInput,

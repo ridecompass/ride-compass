@@ -162,7 +162,7 @@ function HomeMap({ open }: { open: boolean }) {
     if (mapSelectionOwner !== null) results.selectSegment(null);
   }
 
-  // 出発時刻と巡航速度を変える札（板の旅程の札）。
+  // 出発時刻と巡航速度を変える札（旅程の出発地の行の札）。
   const rideConditionProps = {
     departureTime: ride.departure.at,
     onDepartureTimeChange: ride.departure.setAt,

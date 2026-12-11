@@ -330,7 +330,7 @@ export async function traverse(
         current = opened;
       }
       const restoreId = members[0].restoreId;
-      // 一巡して元の状態に戻っていれば押さない（選んでいるタブをもう一度押すと一覧を開くタブもある）。
+      // 一巡して元の状態に戻っていれば押さない。
       if (!moved || current === base) continue;
       if (restoreId === null) {
         problems.push(`選ばれていたタブが無く、タブ列を元へ戻せない: ${path}`);

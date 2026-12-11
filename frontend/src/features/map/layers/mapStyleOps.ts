@@ -6,7 +6,7 @@ import type {
   Map as MapLibreMap,
   StyleSpecification,
 } from "maplibre-gl";
-import { hasBaseMapLoaded, hasBaseMapStyle } from "@/components/BaseMap/baseMap";
+import { hasBaseMapLoaded, hasBaseMapStyle } from "@/components/BaseMap/baseMapStage";
 import { themedPaint, type BasemapLook } from "@/features/map/basemapTheme";
 import { debugLog } from "@/lib/debugLog";
 import palette from "@/types/generated/palette.json";

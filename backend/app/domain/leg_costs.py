@@ -222,7 +222,6 @@ def axis_facts(settings: ModelSettings, materials: Mapping[str, MaterialColumn],
                ascent_m: float | None, stops: float) -> dict[str, AxisFact]:
     """費用の軸id→その軸の秒の元になった事実（その軸の換算ルールが読む値を1つ）。数える軸（`penalty_by_axis`の軸）だけで、
     求められない事実は載せない。`materials`の列は行`rows`で引き、`distance_m`・`penalty_by_axis`は`rows`の並び。
-    ルートの事実と道の窓が、どちらもここで作る。
 
     - 数で言う体力の費目は、費目の決まり（`domain/cost_axes.py: EffortNumberFact.shown`）が登り`ascent_m`・止まる回数`stops`から
       取る値（決まりが事実を出さない費目は載せない）。

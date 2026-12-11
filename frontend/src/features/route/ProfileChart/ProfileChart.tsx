@@ -186,7 +186,7 @@ export default function ProfileChart({
             opacity={travelledKm !== null && km <= travelledKm ? mapDisplay.route.opacities.travelled : undefined}
           />
         ))}
-        {/* 現在地の線は、標高等の折れ線の色（青）と見分けるため文字の色で引き、青は地図の現在地と同じ丸い印だけに使う。 */}
+        {/* 現在地の線は文字の色で引き、青は地図の現在地と同じ丸い印だけに使う。 */}
         {travelledKm !== null && (
           <line
             data-progress="position"

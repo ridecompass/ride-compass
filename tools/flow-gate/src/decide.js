@@ -120,7 +120,7 @@ function notice(f, { status, unbound, hollow }) {
     status === "実装" && unbound?.length && !f.comments.some((c) => c.includes(unboundText(unbound))) &&
       `${unboundText(unbound)}ので、確かめを問わず、完了の条件が全部済んでも完成で閉じず、実装担当へ渡します（\`- 行き先: 完了の条件「<条件の文の頭>」\`・\`#<番号>\`・\`見送り（<理由>）\`）。`,
     status === "実装" && hollow?.length && !f.comments.some((c) => c.includes(hollowText(hollow))) &&
-      `${hollowText(hollow)}ので、確かめを問わずに実装担当へ渡します（見る先へのリンクと、何が作られ・何が分かったかで埋める）。`,
+      `${hollowText(hollow)}ので、確かめを問わずに実装担当へ渡します（見る先へのリンクと、何が作られ・何が分かったかで埋める。画像も含めて「- 見る所と要点: 」と同じ1行に書く。下の行へ字下げした続きは、条件の文に読む）。`,
     f.dead && f.open && `親 #${f.parent.number} が閉じたので、見送りで閉じます。`,
   ].filter(Boolean).join("\n\n");
   return text && text !== f.comments.at(-1) ? text : null;
