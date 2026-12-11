@@ -229,12 +229,13 @@ export async function readFacts(gh, config, number, runs) {
     ...checkRuns(config, x.commits.nodes[0].commit).map((s) => s.createdAt)]).map((t) => Date.parse(t) || 0));
   const ended = endedOf(nodes);
   // 読むのに要求の要る事実は、決め方が使うときだけ読む（src/decide.js: Need。src/gate.js: settle が読んで決め直す）:
-  // superseded は、答えのあとにユーザーがステータスを変えたか開き直したか（その答えはユーザーの次の決定で置き換わり、当て直さない）。
+  // superseded は、答えのあとにユーザーがステータスを変えたか開き直したか（その答えはユーザーの次の決定で置き換わり、当て直さない）。答えのコメントが
+  // 無ければ（下見が書く前の答えを当てた）、その答えが今の決定で、置き換えるものが無い。
   // adoptAsked・droppedAsked は、採否・続行の問いを一度でも出したか（最近のコメントに無く、それより前があれば全部を読む）。fixAdded は、確かめの答えの
   // 直したい所を本文に足した印（FIXED）を置いたか（同じ読み方）。
   // ranMoved は、最後に終わった担当の実行で状態か約束が動いたか（前提を張ったのも数える）。deploy は、自分か子の変更が本番に出たか
   // （deployOf。マージした issue と子を持つ issue だけが読む）。
-  const later = { deploy: () => (merged || i.subIssues.nodes.length ? deployOf(gh, config, [number, ...i.subIssues.nodes.map((x) => x.number)], merged?.mergedAt) : null), superseded: () => movedSince(gh, config, number, answer.createdAt), droppedAsked: () => ever((x) => x.includes(asking)),
+  const later = { deploy: () => (merged || i.subIssues.nodes.length ? deployOf(gh, config, [number, ...i.subIssues.nodes.map((x) => x.number)], merged?.mergedAt) : null), superseded: () => Boolean(answer) && movedSince(gh, config, number, answer.createdAt), droppedAsked: () => ever((x) => x.includes(asking)),
     adoptAsked: () => ever((x) => x.startsWith(questionHead("採否"))),
     fixAdded: () => ever((x) => x.startsWith(FIXED) && x.includes(fix.url)),
     splitApproved: async () => {
@@ -243,7 +244,7 @@ export async function readFacts(gh, config, number, runs) {
         if (approvedSplitTitles(await allComments(gh, config, from)).includes(i.title.trim())) return true;
       }
       return false;
-    }, ranMoved: async () => handed > Date.parse(ended.from) || (await blockedDuring(gh, config, number, ended.from)) || movedOf(gh, config, number, ended, conditions(i.body)) };
+    }, ranMoved: async (now) => handed > Date.parse(ended.from) || (await blockedDuring(gh, config, number, ended.from)) || movedOf(gh, config, number, ended, conditions(now.body)) };
   // editedByClaude は、本文を最後に書き換えたのが Claude か。
   return { ...task, later, author: i.author?.login, editedByClaude: i.editor?.login === config.claude, parent: p && { number: p.number }, origin: originOf(norm(i.body)), merged: Boolean(merged),
     lastMerged: merged ? { number: merged.number, url: merged.url, images: merged.comments.nodes.flatMap((n) => [...prose(n.body).matchAll(IMAGE)].map((m) => m[1])) } : null,
