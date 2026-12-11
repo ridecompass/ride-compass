@@ -38,6 +38,7 @@ import {
   pointRowName,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
+import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 /** 地点の呼び名。 */
 const ORIGIN_NAME = translate("common.pin.origin");
@@ -93,8 +94,14 @@ describe("スマホの板", () => {
 
     // ほかのタブは「詳しい条件」から開き、開いている間は地図で地点を扱わない。見出しの戻る口で条件へ戻る。
     expect(originMark().draggable).toBe(true);
+    // 候補数は条件の顔には出さず、詳しい条件の顔に名前つきで出す。
+    const namedCount = {
+      name: translate("route.generate.countNamedValue", { count: String(routeGenerateConfig.default_max_routes) }),
+    };
+    expect(within(settingsBoard()).queryByRole("button", namedCount)).not.toBeInTheDocument();
     await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
     expect(originMark().draggable).toBe(false);
+    expect(within(settingsBoard()).getByRole("button", namedCount)).toBeVisible();
     await user.click(
       within(settingsBoard()).getByRole("button", { name: translate("route.settingsTabs.backToGenerate") }),
     );
