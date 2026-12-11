@@ -1,4 +1,4 @@
-// 地図へ当てる宣言（`features/map/scene/mapScene.ts: MapScene`）を、`applyMapScene`のテストが組み立てる道具。
+// 地図へ当てる宣言（`features/map/scene/mapScene.ts: MapScene`）と、宣言を組むグループへ渡す入力を、テストが組み立てる道具。
 // 地図は基礎地図のレイヤー（`BASEMAP_LAYER_IDS`）を先に持ち、基礎地図の道の位置（`BASEMAP_ANCHORS`）を呼び出し側が渡す。
 import { applyMapScene, type MapSceneTarget } from "@/features/map/scene/applyMapScene";
 import {
@@ -8,12 +8,22 @@ import {
   type MapSceneSource,
   type MapSceneTier,
 } from "@/features/map/scene/mapScene";
+import type { PointState } from "@/features/map/scene/groups/points";
 import { tilesContent } from "@/features/map/scene/sceneBuilders";
 import { createRecordingMap } from "@/testing/mapTrace/recordingMap";
 
 export const BASEMAP_LAYER_IDS = ["basemap-water", "basemap-road", "basemap-label"];
 export const BASEMAP_ANCHORS = { roads: "basemap-road" };
 export const ROAD_TILES = ["https://tiles.test/v1/{z}/{x}/{y}.pbf"];
+export const POINT_TILES: PointState["tiles"] = {
+  urls: {
+    poi: ["https://example.test/poi/{z}/{x}/{y}"],
+    accident: ["https://example.test/accident/{z}/{x}/{y}"],
+    stop_place: ["https://example.test/stop_place/{z}/{x}/{y}"],
+  },
+  minZoom: 10,
+  maxZoom: 14,
+};
 
 export function recordingMap(): ReturnType<typeof createRecordingMap> {
   return createRecordingMap({ basemapLayerIds: BASEMAP_LAYER_IDS });
