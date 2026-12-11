@@ -4,7 +4,7 @@ import { originOf } from "./family.js";
 import { FIELDS, startTime, valuesOf } from "./fields.js";
 import { pages } from "./github.js";
 import { bodyFacts, conditions, norm, prose, remaining } from "./body.js";
-import { APPLIED, answerText, approvedSplitTitles, askerOf, droppedQuestion, isAnswer, isQuestion, latestQuestion, questionHead, readProblems } from "./questions.js";
+import { APPLIED, FIXED, answerText, approvedSplitTitles, askerOf, droppedQuestion, isAnswer, isQuestion, latestQuestion, questionHead, readProblems } from "./questions.js";
 
 // 対話作業か。種類は作るとき（最初に付いた種類）で決まり、あとから境目をまたいで変えても変わらない（types は今より前の種類の古い順）。
 const dialogOf = (config, types, type) => [...types, type].find(Boolean) === config.dialogType;
@@ -63,7 +63,7 @@ const SUITES = "checkSuites(last:30){nodes{status conclusion createdAt workflowR
 const checkRuns = (config, commit) => (commit?.checkSuites.nodes ?? []).filter((s) => s.workflowRun?.file?.path.endsWith(`/${config.checks.workflow}`));
 const query = () => `query($to:String!,$tn:String!,$n:Int!,$co:String!,$cn:String!,$head:String!){
  t:repository(owner:$to,name:$tn){issueTypes(first:20){nodes{id name}} labels(first:100){nodes{id name}}
-  issue(number:$n){id title state stateReason closedAt body author{login} issueType{name} assignees(first:10){nodes{login}} labels(first:20){nodes{name}}
+  issue(number:$n){id title state stateReason closedAt body author{login} editor{login} issueType{name} assignees(first:10){nodes{login}} labels(first:20){nodes{name}}
   comments(last:40){totalCount nodes{body url createdAt author{login}}} ${FIELDS} ${relationsOf(true)} blocking(first:20){nodes{id number state}}
   timelineItems(first:50,itemTypes:[ISSUE_TYPE_CHANGED_EVENT]){nodes{...on IssueTypeChangedEvent{prevIssueType{name} issueType{name}}}}
   blockings:timelineItems(last:50,itemTypes:[BLOCKING_ADDED_EVENT,BLOCKING_REMOVED_EVENT]){nodes{__typename
@@ -84,9 +84,11 @@ function checksOf(config, commit) {
 // 実行は通らなければ本番へ出さない（結論はデプロイも含む）ので、変更の入った時刻より後に作られた push の実行が、終わって合格していれば出た。
 // 変更の入った時刻は、件名が numbers の番号の実行のうち一番新しいものが作られた時刻で、無ければ自分のマージの時刻（mergedAt）。その時刻より後の
 // 実行がまだ無ければ（出来事が実行より先に届いた）待ち、一覧（新しい順に100本）より前に入った変更は待たない。
+// master の push の検査の実行（新しい順に100本。GitHub の値のまま）。
+export const masterRuns = async (gh, config) =>
+  (await gh.rest("GET", `/repos/${config.code}/actions/workflows/${config.checks.workflow}/runs?branch=${config.base}&event=push&per_page=100`)).workflow_runs;
 async function deployOf(gh, config, numbers, mergedAt) {
-  const { workflow_runs: all } = await gh.rest("GET", `/repos/${config.code}/actions/workflows/${config.checks.workflow}/runs?branch=${config.base}&event=push&per_page=100`);
-  const runs = all.map((r) => ({ created: Date.parse(r.created_at), status: r.status.toUpperCase(), passed: PASSED.includes(r.conclusion?.toUpperCase()),
+  const runs = (await masterRuns(gh, config)).map((r) => ({ created: Date.parse(r.created_at), status: r.status.toUpperCase(), passed: PASSED.includes(r.conclusion?.toUpperCase()),
     tasks: subjectTasks(r.display_title) }));
   const mine = runs.filter((r) => r.tasks.some((n) => numbers.includes(n)));
   const since = mine.length ? Math.max(...mine.map((r) => r.created)) : Date.parse(mergedAt);
@@ -228,11 +230,13 @@ export async function readFacts(gh, config, number, runs) {
   const ended = endedOf(nodes);
   // 読むのに要求の要る事実は、決め方が使うときだけ読む（src/decide.js: Need。src/gate.js: settle が読んで決め直す）:
   // superseded は、答えのあとにユーザーがステータスを変えたか開き直したか（その答えはユーザーの次の決定で置き換わり、当て直さない）。
-  // adoptAsked・droppedAsked は、採否・続行の問いを一度でも出したか（最近のコメントに無く、それより前があれば全部を読む）。
+  // adoptAsked・droppedAsked は、採否・続行の問いを一度でも出したか（最近のコメントに無く、それより前があれば全部を読む）。fixAdded は、確かめの答えの
+  // 直したい所を本文に足した印（FIXED）を置いたか（同じ読み方）。
   // ranMoved は、最後に終わった担当の実行で状態か約束が動いたか（前提を張ったのも数える）。deploy は、自分か子の変更が本番に出たか
   // （deployOf。マージした issue と子を持つ issue だけが読む）。
   const later = { deploy: () => (merged || i.subIssues.nodes.length ? deployOf(gh, config, [number, ...i.subIssues.nodes.map((x) => x.number)], merged?.mergedAt) : null), superseded: () => movedSince(gh, config, number, answer.createdAt), droppedAsked: () => ever((x) => x.includes(asking)),
     adoptAsked: () => ever((x) => x.startsWith(questionHead("採否"))),
+    fixAdded: () => ever((x) => x.startsWith(FIXED) && x.includes(fix.url)),
     splitApproved: async () => {
       // 分割の問いは親か分割元に出る（子が大きすぎて兄弟に分けるときは、分割元の子で問う）。
       for (const from of [p?.number, originOf(norm(i.body))].filter(Boolean)) {
@@ -240,7 +244,8 @@ export async function readFacts(gh, config, number, runs) {
       }
       return false;
     }, ranMoved: async () => handed > Date.parse(ended.from) || (await blockedDuring(gh, config, number, ended.from)) || movedOf(gh, config, number, ended, conditions(i.body)) };
-  return { ...task, later, author: i.author?.login, parent: p && { number: p.number }, origin: originOf(norm(i.body)), merged: Boolean(merged),
+  // editedByClaude は、本文を最後に書き換えたのが Claude か。
+  return { ...task, later, author: i.author?.login, editedByClaude: i.editor?.login === config.claude, parent: p && { number: p.number }, origin: originOf(norm(i.body)), merged: Boolean(merged),
     lastMerged: merged ? { number: merged.number, url: merged.url, images: merged.comments.nodes.flatMap((n) => [...prose(n.body).matchAll(IMAGE)].map((m) => m[1])) } : null,
     fix, unblockedByGate,
     blocking: i.blocking.nodes.filter((x) => x.state === "OPEN"), unread, answerRead, answerApplied, number,

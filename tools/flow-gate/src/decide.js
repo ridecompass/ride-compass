@@ -8,7 +8,7 @@
 // 取り消す実行・前提を外す・張り直す後の issue）と、閉じず・確かめを問わずに実装担当へ渡す理由（unbound・hollow。道具が書く前に下見で引く。src/gate.js: preview）。
 // ゲートは今の値と違う所だけを書くので、同じ事実からは何度決めても同じになる。
 import { adoptedOf, bodyFacts, confirmConditions, splitBody, unfilled, withButton, withWord } from "./body.js";
-import { APPLIED, confirmRows, droppedOf, questionLabel } from "./questions.js";
+import { APPLIED, FIXED, confirmRows, droppedOf, questionLabel } from "./questions.js";
 
 // 読むのに要求の要る事実（src/facts.js: readFacts の later）は、決め方が使うときだけ読む。まだ読んでいなければ Need を投げ、src/gate.js: settle が
 // 読んでから決め直す（決め方の順番を、事実を読む側に写さない）。
@@ -61,17 +61,18 @@ export function decide(given, config) {
   return { type, status: s.status, run: runStatus(f, s.status), open: s.status !== "完了", closeAs: s.closeAs, ask: s.ask ?? null, cancel: s.cancel ?? [],
     unblock: unblocked(f, s.status), reblock: reblocked(f, s.status),
     unbound: s.unbound ?? [], hollow: s.hollow ?? [],
-    closePr: dropping && f.pr ? f.pr.id : null, notice: [notice(f, s), s.told].filter(Boolean).join("\n\n") || null,
+    closePr: dropping && f.pr ? f.pr.id : null, notice: [f.fixed, notice(f, s), s.told].filter(Boolean).join("\n\n") || null,
     ready: s.status === "検証" && Boolean(f.pr?.draft), assignees: owner(s.status, f, config),
     questionLabel: asking && kind ? questionLabel(kind) : null, body: asking ? withButton(body, config, f.number) : body };
 }
 
-// 確かめの問いに、確かめる条件を残して（NO と答えて）直したい所を書いたら、その文をユーザーの言葉として本文に足す（出典の答えの URL が本文に
-// あれば足してある）。足した言葉は行き先を持たないので、実装担当へ渡り（rows）、担当が言葉を行き先の条件へ結ぶ。
+// 確かめの問いに、確かめる条件を残して（NO と答えて）直したい所を書いたら、その文をユーザーの言葉として本文に足し、足した印のコメント（fixed）を
+// 同じ書き込みで置く。足したかは印で読む（fixAdded）。足した言葉は行き先を持たないので、実装担当へ渡り（rows）、担当が言葉を行き先の条件へ結ぶ。
 function withFix(f) {
-  if (!f.fix || !f.remaining.length || f.body.includes(f.fix.url)) return f;
-  const body = withWord(f.body, `- 「${f.fix.text.replace(/\s+/g, " ").trim()}」（[確かめの答え](${f.fix.url})）`);
-  return { ...f, ...bodyFacts(body, f.number) };
+  if (!f.fix || !f.remaining.length || need(f, "fixAdded")) return f;
+  const source = `[確かめの答え](${f.fix.url})`;
+  const body = withWord(f.body, `- 「${f.fix.text.replace(/\s+/g, " ").trim()}」（${source}）`);
+  return { ...f, ...bodyFacts(body, f.number), fixed: `${FIXED}（${source}）。` };
 }
 
 // 前提を外す後の issue: 自分の変更が master に入り、残る約束がユーザーの確かめだけで、行き先の無い項目と言葉も無ければ、後が依る中身はもう
@@ -140,9 +141,12 @@ function status(f, config) {
   // 子は、親の要望が満たされた・やめたら、要らない。持っている実行も取り消す。
   if (f.dead) return { status: "完了", closeAs: "NOT_PLANNED", cancel: f.runs.map((r) => r.id) };
   // 約束が全部果たされたら、どの時点でも完了（PR・前提・子・担当の実行・マージの検査に関係なく）。ユーザーが置いた保留と、Claude がまだ読んで
-  // いないユーザーの文（答えの文・コメント）は待つ。動いている担当の実行は要らないので取り消す。本文の「やること」の項目か
+  // いないユーザーの文（答えの文・コメント）は待つ。動いている担当の実行は要らないので取り消す。ただし最後のチェックを Claude が書いたなら、
+  // 書いたのは動いている担当自身で、終わりの後始末（手番の記録と終わりのコメント）を残すために取り消さない。本文の「やること」の項目か
   // 「ユーザーの言葉」の行に行き先を名指していないものが残る間は、手を付けずに残った項目・言葉が消えないよう閉じない（下の rows で実装担当へ渡す）。
-  if (!f.remaining.length && !f.unbound.length && f.status !== "保留" && !f.unread) return { status: "完了", closeAs: "COMPLETED", cancel: f.runs.map((r) => r.id) };
+  if (!f.remaining.length && !f.unbound.length && f.status !== "保留" && !f.unread) {
+    return { status: "完了", closeAs: "COMPLETED", cancel: f.editedByClaude ? [] : f.runs.map((r) => r.id) };
+  }
   // 持たれている間は決め直さない。ユーザーが保留へ置いたら、持っている実行を取り消す。1つのタスクを触るのは1者だけなので、同じ issue の実行が
   // 2本以上あれば（振り出した直後で一覧にまだ出ていない間に、もう一度振り出した等）、いちばん古いものを残してほかを取り消す。
   if (f.runs.length) return f.status === "保留" ? { status: "保留", cancel: f.runs.map((r) => r.id) }
