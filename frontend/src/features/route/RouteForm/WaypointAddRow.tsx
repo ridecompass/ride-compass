@@ -7,6 +7,7 @@ import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { AddMark, RemoveMark } from "@/components/ui/icons/marks";
 import { textVariants } from "@/components/ui/Text/Text";
+import { cn } from "@/lib/cn";
 
 import PointRow, { POINT_ROW_FRAME } from "./PointRow";
 
@@ -60,8 +61,8 @@ export default function WaypointAddRow({ row, adding, full, howToPlace, onAdd, o
     );
   return (
     // 地点の行と同じ余白と縁の内側で、名前の列から始める。
-    <li className={POINT_ROW_FRAME} hidden={hidden}>
-      <div className="flex min-h-9 items-center pl-name">
+    <li className={cn("flex min-h-row items-center", POINT_ROW_FRAME)} hidden={hidden}>
+      <div className="flex items-center pl-name">
         {full ? (
           <p className={textVariants({ variant: "hint" })}>{t("route.pointList.waypointsFull")}</p>
         ) : (
