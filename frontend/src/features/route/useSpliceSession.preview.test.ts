@@ -1,7 +1,7 @@
 /**
  * 区間の乗り換えの編集（`useSpliceSession.ts`）の「評価する」——組み合わせた経路を、表示中の候補を作った生成の入力で
  * backendに評価させ、結果を編集面へ渡す（同じ組み合わせは投げ直さない。評価が既にある候補と同じ道ならその候補も渡す）。
- * 評価を待つ間に作り直して始め直す・やめると、届いた評価は何も書かない（やめたときは評価の生成もやめる）。
+ * 評価を待つ間は押しても重ねて評価しない。待つ間に編集が終わる・入れ替わると、評価の生成をやめ、届いた評価は何も書かない。
  *
  * ここで見ないもの:
  * - 始め方・乗り換え・戻す・やめる → `useSpliceSession.test.ts`
@@ -24,6 +24,7 @@ import {
   VIA_Q,
   VIA_Q_R,
   evaluated,
+  type RenderedSplice,
   press,
   renderSplice,
   serveSpliceEvaluations,
@@ -138,7 +139,7 @@ describe("差分を見る", () => {
     expect(rendered.result.current.panel?.error).toBeNull();
   });
 
-  it("評価を待っている間に作り直して編集を始め直したら、あとから届いた評価を新しい編集へ書かない", async () => {
+  it("評価を待つ間にもう一度「評価する」・「作成」を押しても、評価を重ねて出さない", async () => {
     const rendered = renderSplice();
     await startEditing(rendered);
     tapStretch(rendered);
@@ -148,33 +149,41 @@ describe("差分を見る", () => {
       first = rendered.result.current.panel?.onPreview();
     });
 
-    rendered.rerender({ ...PROPS, generatedInput: { ...BASIS } });
-    await startEditing(rendered);
-    tapStretch(rendered);
+    await press(rendered.result.current.panel?.onPreview);
+    await press(rendered.result.current.panel?.onApply);
     await act(async () => {
-      await pending.resolve([evaluated(VIA_Q.edge_ids)]);
+      await pending.resolve([evaluated(ELSEWHERE)]);
       await first;
     });
 
-    expect(rendered.result.current.panel?.preview).toBeNull();
-    expect(rendered.result.current.panel?.previewing).toBe(false);
+    expect(evaluations.submitted).toHaveLength(1);
+    expect(rendered.onApplied).not.toHaveBeenCalled();
   });
 
-  it("評価を待っている間に編集をやめたら、評価の生成を backend ごとやめ、待っていた評価を例外にせず終え、編集は閉じたまま", async () => {
-    const rendered = renderSplice();
-    await startEditing(rendered);
-    tapStretch(rendered);
-    evaluations.deferred();
-    let first: unknown;
-    act(() => {
-      first = rendered.result.current.panel?.onPreview();
-    });
+  it.each<[string, (rendered: RenderedSplice) => void]>([
+    ["編集をやめる", (rendered) => act(() => rendered.result.current.panel?.onCancel())],
+    ["作り直す", (rendered) => rendered.rerender({ ...PROPS, generatedInput: { ...BASIS } })],
+    ["編集中の候補が無くなる", (rendered) => rendered.rerender({ ...PROPS, routes: [VIA_Q] })],
+    ["別の候補で編集を始め直す", (rendered) => act(() => rendered.result.current.start("via-q"))],
+  ])(
+    "評価を待っている間に%sと、評価の生成を backend ごとやめ、待っていた評価を例外にせず終え、前の編集へ何も書かない",
+    async (_, end) => {
+      const rendered = renderSplice();
+      await startEditing(rendered);
+      tapStretch(rendered);
+      evaluations.deferred();
+      let first: unknown;
+      act(() => {
+        first = rendered.result.current.panel?.onPreview();
+      });
 
-    act(() => rendered.result.current.panel?.onCancel());
-    await act(async () => {
-      await first;
-    });
-    await vi.waitFor(() => expect(evaluations.cancelled).toHaveLength(1));
-    expect(rendered.result.current.editingRoute).toBeNull();
-  });
+      end(rendered);
+      await act(async () => {
+        await first;
+      });
+      await vi.waitFor(() => expect(evaluations.cancelled).toHaveLength(1));
+      expect(rendered.result.current.panel?.error ?? null).toBeNull();
+      expect(rendered.result.current.panel?.previewing ?? false).toBe(false);
+    },
+  );
 });
