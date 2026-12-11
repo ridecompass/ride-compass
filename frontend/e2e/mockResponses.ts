@@ -174,3 +174,13 @@ export function clientConfigFixture(
 ): components["schemas"]["ClientConfigResponse"] {
   return clientConfigResponse({ road_classes: E2E_ROAD_CLASSES, ...overrides });
 }
+
+/** 地点の検索が返す候補1件（町字）。 */
+export const OJI_CANDIDATE: components["schemas"]["PlaceCandidate"] = {
+  kind: "address",
+  level: "aza",
+  name: "東京都北区王子一丁目",
+  area: null,
+  latitude: 35.7536,
+  longitude: 139.7378,
+};

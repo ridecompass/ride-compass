@@ -7,7 +7,7 @@
 `rolling_road_classes`で分け方を置き、その軸の見せ方を`rolling_scale`で書く。
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 
 from app.domain.cost_axes import EFFORT_AXES, EFFORT_ITEM_RULES, CostAxisDefinitions, current_cost_axes, replace_cost_axes
@@ -21,21 +21,38 @@ PRESENTATION = {"label": "軸", "description": "", "icon_id": "i", "scale": SCAL
 ROLLING_AXIS = next(axis_id for axis_id, item in EFFORT_AXES.items() if EFFORT_ITEM_RULES[item].number is None)
 #: 避けたい材料の道を重く見る道のストレスの軸のid。
 BAD_AXIS = "bad"
+#: 路面の推定の区分の砂利を1kmあたり重さ1と数える、道のストレスの軸の数え方。
+GRAVEL_BURDEN = {"kind": "categorical", "material": "class:surface_estimate", "per_km": {"paved": 0.0, "gravel": 1.0}}
 
 
-def cost_axes(bad_material: str | None = None, bad_per_km: float = 1.0, rolling_class: str | None = None) -> CostAxisDefinitions:
+def linear_burden(material: str, per_km: float) -> dict:
+    """材料`material`の値1の道を1kmあたり`per_km`の重さと数える、道のストレスの軸の数え方。"""
+    return {"kind": "linear", "material": material, "points": [[0.0, 0.0], [1.0, per_km]]}
+
+
+def cost_axes(bad_material: str | None = None, bad_per_km: float = 1.0, rolling_class: str | None = None,
+              burden: Mapping[str, dict] | None = None) -> CostAxisDefinitions:
     """体力の4軸と、`bad_material`を渡せば、その材料の値1の道を1kmあたり`bad_per_km`の重さと数える道のストレスの軸`BAD_AXIS`。
-    `rolling_class`を渡せば、路面の抵抗の軸の物差しをその区分で書く（`rolling_scale`）。"""
+    `rolling_class`を渡せば、路面の抵抗の軸の物差しをその区分で書く（`rolling_scale`）。`burden`は道のストレスの軸のidごとの
+    数え方で、区分で数える軸の物差しは、重さを書いた最初と最後の区分を端にする（管理APIの検査は区分の鍵の端を求める）。"""
     effort = {axis_id: PRESENTATION for axis_id in EFFORT_AXES}
     if rolling_class is not None:
         effort[ROLLING_AXIS] = {**PRESENTATION, "scale": rolling_scale(rolling_class)}
-    burden = {} if bad_material is None else {BAD_AXIS: {**PRESENTATION, "burden": {
-        "kind": "linear", "material": bad_material, "points": [[0.0, 0.0], [1.0, bad_per_km]]}}}
+    rules = dict(burden or {})
+    if bad_material is not None:
+        rules[BAD_AXIS] = linear_burden(bad_material, bad_per_km)
     return CostAxisDefinitions.model_validate({
         "effort": effort,
-        "burden": burden,
+        "burden": {axis_id: {**PRESENTATION, "burden": rule, **_class_scale(rule)} for axis_id, rule in rules.items()},
         "total_lens": PRESENTATION,
     })
+
+
+def _class_scale(rule: dict) -> dict:
+    if rule["kind"] != "categorical":
+        return {}
+    classes = list(rule["per_km"])
+    return {"scale": {"green": classes[0], "red": classes[-1]}}
 
 
 def rolling_road_classes(definitions: RoadClassDefinitions, classification_key: str, class_key: str) -> RoadClassDefinitions:

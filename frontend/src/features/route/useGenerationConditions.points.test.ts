@@ -14,7 +14,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { heldReplies, onBackend } from "@/testing/backendServer";
+import { holdCostAxisCatalog } from "@/testing/backendServer";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 
@@ -58,7 +58,7 @@ function addWaypoints(result: ReturnType<typeof renderConditions>["result"], poi
 
 beforeEach(() => {
   window.localStorage.clear();
-  onBackend("GET", "/api/cost-axes", heldReplies().reply);
+  holdCostAxisCatalog();
 });
 
 describe("地点", () => {

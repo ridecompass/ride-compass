@@ -74,13 +74,17 @@ describe("RouteForm 距離の目標", () => {
     return within(dialogs[dialogs.length - 1]).getAllByRole("listitem");
   }
 
-  it.each([
-    ["配られれば、割合と今の目標での長さで書く", { [CLIENT_TUNING_IDS.distanceToleranceRatio]: 0.15 }, true],
-    ["配られなければ、書かない", {}, false],
-  ])("(i)の奥に、画面の設定が配る許容差を、%s", async (_case, clientTuning, shown) => {
+  it("(i)の奥に、画面の設定が配る許容差を、割合と今の目標での長さで書く", async () => {
     const line = translate("route.routeForm.tolerance", { percent: "15", distance: "30", km: "4.5" });
-    const items = await openDistanceGuide(clientTuning);
-    expect(items.some((item) => item.textContent?.includes(line))).toBe(shown);
+    const items = await openDistanceGuide({ [CLIENT_TUNING_IDS.distanceToleranceRatio]: 0.15 });
+    expect(items.some((item) => item.textContent?.includes(line))).toBe(true);
+  });
+
+  it("許容差が配られなければ、どの割合でも許容差の行を書かない", async () => {
+    // 差し込む値の手前までの文で探し、既定の割合で書く壊れ方も落とす。
+    const head = translate("route.routeForm.tolerance", { percent: "\0", distance: "\0", km: "\0" }).split("\0")[0];
+    const items = await openDistanceGuide({});
+    expect(items.some((item) => item.textContent?.includes(head))).toBe(false);
   });
 
   it("ルーラーを1コマ動かすと、隣の値を文字列のまま上げ、外していた距離を決める", async () => {

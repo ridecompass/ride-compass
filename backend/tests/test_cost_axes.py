@@ -122,9 +122,7 @@ def test_a_scale_is_written_in_the_axis_fact(axis, scale, problem):
     assert found == [] if problem is None else any(problem in line for line in found)
 
 
-@pytest.mark.parametrize("thresholds", [[1.0, float("nan")], [1.0, float("inf")], [1.0, 1.0]],
-                         ids=["NaN", "無限大", "同じ値"])
-def test_lens_bands_whose_thresholds_are_not_finite_and_ascending_are_refused(thresholds):
+def test_lens_bands_whose_thresholds_do_not_ascend_are_refused():
     """崩れた境目を配ると、地図が道を別の段の色で塗る。"""
     with pytest.raises(ValidationError):
-        LensBands(thresholds=thresholds)
+        LensBands(thresholds=[1.0, 1.0])

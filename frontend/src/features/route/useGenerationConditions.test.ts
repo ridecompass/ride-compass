@@ -17,7 +17,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { heldReplies, onBackend } from "@/testing/backendServer";
+import { holdCostAxisCatalog } from "@/testing/backendServer";
 
 import { useGenerationConditions } from "./useGenerationConditions";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
@@ -37,7 +37,7 @@ function reopen(rendered: { unmount: () => void }) {
 beforeEach(() => {
   window.localStorage.clear();
   // 既定は届かないまま（倍率を見るテストだけが届ける）。
-  onBackend("GET", "/api/cost-axes", heldReplies().reply);
+  holdCostAxisCatalog();
 });
 
 describe("周回と距離の目標", () => {

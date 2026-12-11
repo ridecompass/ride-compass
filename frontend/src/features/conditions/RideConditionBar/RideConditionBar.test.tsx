@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
 import { jst } from "@/testing/jst";
+import { rideConditionsOf } from "@/testing/rideConditions";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 import { LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
@@ -45,16 +46,7 @@ afterEach(() => {
 type Props = RideConditionBarProps;
 
 function renderBar(overrides: Partial<Props> = {}) {
-  const props: Props = {
-    departureTime: jst("2026-09-24T09:05"),
-    onDepartureTimeChange: vi.fn(),
-    onDepartureNow: vi.fn(),
-    speedKmh: 20,
-    onSpeedKmhChange: vi.fn(),
-    linkedDeparture: false,
-    linkedSpeed: false,
-    ...overrides,
-  };
+  const props = rideConditionsOf({ departureTime: jst("2026-09-24T09:05"), ...overrides });
   render(
     <>
       <DepartureChip ride={props} disclosure={false} />
