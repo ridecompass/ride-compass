@@ -146,7 +146,6 @@ class _TurnaroundSelection:
     `reached_nodes`に木が届いた点の数を持つ。"""
 
     ring_nodes: int
-    examined: int
     detour_ratio_median: float
     turnarounds: list[LoopTurnaround]
     reached_nodes: int
@@ -547,7 +546,7 @@ class RoadGraphEngine:
                 in_pair_band, pair_closeness_m = two_relay_band(length, distance_km, distance_tolerance_km)
                 pair_band = band_nodes(in_pair_band)
             if len(ring) == 0 and len(pair_band) == 0:
-                return _TurnaroundSelection(0, 0, float("nan"), [], int(np.isfinite(tree.node_cost).sum()), 0)
+                return _TurnaroundSelection(0, float("nan"), [], int(np.isfinite(tree.node_cost).sum()), 0)
 
             sampled = detour_sample_nodes(ring, pair_band)
             detour_ratio_median = measured_detour_ratio(context, start_node, sampled, length[sampled])
@@ -614,7 +613,7 @@ class RoadGraphEngine:
             ]
             turnarounds = interleave_loop_families(singles, pairs)
             return _TurnaroundSelection(
-                len(ring) + len(pair_band), len(ring) + len(pair_band), detour_ratio_median, turnarounds, 0,
+                len(ring) + len(pair_band), detour_ratio_median, turnarounds, 0,
                 sum(1 for pair in pairs if pair is not None),
             )
 
@@ -634,9 +633,9 @@ class RoadGraphEngine:
             context.legs = [*context.legs[:leg_index + 1], inbound]
         turnarounds = selection.turnarounds
         logger.info(
-            "select_turnarounds ring_nodes=%d examined=%d selected=%d two_relay=%d pool=%d "
+            "select_turnarounds ring_nodes=%d selected=%d two_relay=%d pool=%d "
             "ring_km=[%.1f,%.1f] fixed_km=%.1f detour_ratio_median=%.2f tree_ms=%d total_ms=%d",
-            selection.ring_nodes, selection.examined, len(turnarounds), selection.two_relay, pool_size,
+            selection.ring_nodes, len(turnarounds), selection.two_relay, pool_size,
             band_km[0], band_km[1], fixed_m / 1000, selection.detour_ratio_median, tree_ms,
             elapsed_ms(tree_started),
         )

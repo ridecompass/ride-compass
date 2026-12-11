@@ -37,9 +37,9 @@ def kmh_to_ms(speed_kmh: float) -> float:
 
 
 def measured_detour_ratio_or_default(measured: float) -> float:
-    """その生成の木で測った迂回率`measured`。測れなかった（NaN・非正）なら`ROUTE_DETOUR_RATIO`。
+    """その生成の木で測った迂回率`measured`。測れなかった（NaN）なら`ROUTE_DETOUR_RATIO`。
     前の生成で測った値を使わない——使うと、同じ要求でも前に何を作ったかで通る時刻の見込みが変わり、結果が変わる。"""
-    return measured if math.isfinite(measured) and measured > 0 else ROUTE_DETOUR_RATIO
+    return measured if math.isfinite(measured) else ROUTE_DETOUR_RATIO
 
 
 def _wind_component_formulas(
