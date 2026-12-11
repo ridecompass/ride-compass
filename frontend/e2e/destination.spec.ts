@@ -7,6 +7,9 @@ import {
   openMapApp,
   openMobileApp,
   openMobileSheet,
+  answerPlaceSearch,
+  choosePlace,
+  OJI_CANDIDATE,
 } from "./fixtures";
 
 const DESTINATION = translate("common.pin.destination");
@@ -23,27 +26,12 @@ const SEARCH_RESULTS = translate("route.search.candidates");
 // 単体テストの代役地図はピンの位置もドラッグも持たないため、ここで見る。置いた・動かした位置は、生成の要求に載る目的地で読む
 // ——画面の印とは別の出口で確かめる。
 test("目的地を探して置いた地点は地図のその位置にピンが立ち、ピンを動かすと目的地が動く", async ({ page }) => {
-  const candidate = {
-    kind: "address",
-    level: "aza",
-    name: "東京都北区王子一丁目",
-    area: null,
-    latitude: 35.7536,
-    longitude: 139.7378,
-  };
-  await openMapApp(page, {
-    routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates: [candidate] } })),
-  });
+  await openMapApp(page, { routes: answerPlaceSearch([OJI_CANDIDATE]) });
 
   await chooseShape(page, "destination");
   await page.getByRole("button", { name: UNSET_ROW, exact: true }).click();
   const searchBox = page.getByRole("searchbox", { name: SEARCH_BOX });
-  await searchBox.fill("王子");
-  await searchBox.press("Enter");
-  await page
-    .getByRole("list", { name: SEARCH_RESULTS })
-    .getByRole("button", { name: new RegExp(`^${candidate.name}`) })
-    .click();
+  await choosePlace(searchBox, "王子", OJI_CANDIDATE.name);
 
   // ピンの位置（印の要素の中心）が、地図がその地点を描く位置にある。寄せる動きが終わるまで待つ。
   const pin = page.getByRole("img", { name: DESTINATION, exact: true });
@@ -56,7 +44,7 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
         const canvas = map.getCanvas().getBoundingClientRect();
         return { x: canvas.left + projected.x, y: canvas.top + projected.y, moving: map.isMoving() };
       },
-      [candidate.longitude, candidate.latitude],
+      [OJI_CANDIDATE.longitude, OJI_CANDIDATE.latitude],
     );
     return at.moving ? Infinity : Math.hypot(box.x + box.width / 2 - at.x, box.y + box.height / 2 - at.y);
   };
@@ -83,7 +71,7 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
   // 動かした量に比べて十分小さい差なら、落とした先に動いている。
   const distance = (a: typeof target, b: typeof target) =>
     Math.hypot(a.latitude - b.latitude, a.longitude - b.longitude);
-  expect(distance(destination, target)).toBeLessThan(distance(candidate, target) / 20);
+  expect(distance(destination, target)).toBeLessThan(distance(OJI_CANDIDATE, target) / 20);
 });
 
 // 地点を探す小窓を開いている間は、外の押下をブラウザの当たり判定で止める（地図の canvas に押下が届かない）。単体テストの代役の地図は
@@ -126,8 +114,8 @@ async function showKeyboard(page: Page): Promise<number> {
 // 押した候補が目的地になることを実ブラウザの寸法で見る（単体テストはレイアウトの実寸を持たない）。
 test("モバイル: 目的地を打つと候補をキーボードに隠れずに選べ、選ぶと地点の行にその名前が出る", async ({ page }) => {
   const candidates = Array.from({ length: 30 }, (_, index) => ({
-    kind: "facility",
-    level: "point",
+    kind: "facility" as const,
+    level: "point" as const,
     name: `浅草寺${index + 1}`,
     area: "台東区浅草二丁目",
     latitude: 35.7148 + index * 0.001,
@@ -136,7 +124,7 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
   // 末尾の候補を選ぶ（候補が多いと、隠れうるのは末尾の側）。
   const candidate = candidates[candidates.length - 1];
   await openMobileApp(page, {
-    routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates } })),
+    routes: answerPlaceSearch(candidates),
   });
   const settings = await openMobileSheet(page, "settings");
   await chooseShape(settings, "destination");

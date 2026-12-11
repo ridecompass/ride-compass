@@ -24,6 +24,11 @@ export const BASEMAP_ORIGIN = new URL(BASEMAP_STYLE_URL).origin;
 /** 色別標高図の配信元（国土地理院）。画面はここから直にタイルを読む。 */
 const GSI_RELIEF_ORIGIN = new URL(regionTileConfig.gsi.relief.tile_url).origin;
 
+/** 地点の検索（`GET /api/place-search`）に、いつも`candidates`を返させる。`openMapApp`・`openMobileApp`の`routes`へ渡す。 */
+export function answerPlaceSearch(candidates: readonly components["schemas"]["PlaceCandidate"][]) {
+  return (page: Page) => page.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates } }));
+}
+
 /**
  * 自分の状態（`GET /api/me`）を、ログインして今の規約の版に同意した人として返す。地図の画面はこの人にだけ開き、ほかの人には
  * 最初の画面を出す（`src/features/account/AccountGate/AccountGate.tsx`）。本物の backend へ向けて開くとき（e2e-live・撮影）も、

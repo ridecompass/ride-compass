@@ -22,7 +22,7 @@ from app.domain.elevation_profile import profile_spans
 from app.domain import leg_costs, traffic
 from app.domain.attributes import CategoricalColumn
 from app.domain.search_materials import SearchMaterials
-from app.domain.cost_axes import EFFORT_AXES, CostAxisDefinitions
+from app.domain.cost_axes import CostAxisDefinitions
 from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import LedgerParameters
 from app.domain.leg_costs import LegCostArrays, LegCostComposer, LegValues
@@ -34,7 +34,7 @@ from app.domain.wind_height import WindHeights
 from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.route import AxisFact
 from tests.weather_forecast import weather_forecast
-from tests.cost_axes_fixture import BAD_AXIS, PRESENTATION, cost_axes
+from tests.cost_axes_fixture import BAD_AXIS, GRAVEL_BURDEN, cost_axes
 from tests.route_world import BAD_MATERIAL
 from tests.profile_fixture import grade_spans, profiles
 from tests.tuning_fixture import TUNED
@@ -56,13 +56,7 @@ NO_FILLS = MaterialFills(numeric_means={})
 #: 道のストレスの軸の材料の欠けを埋める重さ（`VIBRATION_AXES`の軸。材料の無い道は無い）。
 NO_BURDEN_FILLS = {"vibration": 0.0}
 
-#: 路面の区分の砂利を1kmあたり重さ1と数える道のストレスの軸`vibration`。
-VIBRATION_AXES = CostAxisDefinitions.model_validate({
-    "effort": {axis_id: PRESENTATION for axis_id in EFFORT_AXES},
-    "burden": {"vibration": {**PRESENTATION, "burden": {
-        "kind": "categorical", "material": "class:surface_estimate", "per_km": {"paved": 0.0, "gravel": 1.0}}}},
-    "total_lens": PRESENTATION,
-})
+VIBRATION_AXES = cost_axes(burden={"vibration": GRAVEL_BURDEN})
 
 def _column(values, n: int) -> np.ndarray:
     return np.asarray(values if isinstance(values, (list, tuple, np.ndarray)) else [values] * n, dtype=float)

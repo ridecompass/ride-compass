@@ -85,6 +85,8 @@ export interface MapOnScreen {
   rotateByHand(bearing: number): void;
   /** 利用者が地図を動かす（範囲と倍率を置いて "moveend" を出す）。 */
   moveTo(bounds: ViewBounds, zoom: number): void;
+  /** 利用者が地図に指を置く（地図の描画面に "pointerdown" を出す）。 */
+  touch(): void;
   /** 地図の手ぶりの操作（`dragPan` 等）のうち、止めているものの名前。 */
   stoppedGestures(): string[];
   /** レイヤーの今の塗りの宣言。無いレイヤーは undefined。 */
@@ -133,6 +135,7 @@ function onScreen(map: StandInMap): MapOnScreen {
       map.turn(bearing, { originalEvent: new Event("touchmove") });
     },
     moveTo: (bounds, zoom) => map.moveTo(bounds, zoom),
+    touch: () => map.getCanvas().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })),
     stoppedGestures: () => map.stoppedGestures(),
     layerPaint: (layerId) => map.content.layer(layerId)?.paint,
   };

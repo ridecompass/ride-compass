@@ -240,7 +240,7 @@ describe("スマホの板", () => {
     expect(remake()).toBeEnabled();
   });
 
-  it("候補の板は、上の行に「条件を変える」と ⓘ・⋮・「走行開始」を置き、カードの下は「区間ごとの負荷 ›」だけにする。上の行の下に生成の板と同じ旅程の帯を出し、札で条件を変えるとその札に印を付け、帯の下に「ルート生成」を出し、押すと候補の板のまま作り直す", async () => {
+  it("候補の板は、上の行に「条件を変える」と ⓘ・⋮・「走行開始」を置き、カードの下は「区間ごとの負荷 ›」だけにする。上の行の下に生成の板と同じ旅程の帯を出し、札で条件を変えるとその札に印を付け、帯の下に「ルート生成」を出し（変えたことは隣の文が言うので、名前には足さない）、押すと候補の板のまま作り直す", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -286,6 +286,7 @@ describe("スマホの板", () => {
     await user.keyboard("{Escape}");
     expect(speedChip()).toHaveAttribute("data-changed", "true");
     expect(chip(translate("conditions.departure.name"))).not.toHaveAttribute("data-changed");
+    expect(remake()).toHaveAccessibleName(translate("route.generate.name"));
 
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     const before = jobs.submitted.length;
