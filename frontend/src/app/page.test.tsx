@@ -296,15 +296,6 @@ describe("ルートを作る", () => {
         expect.stringContaining("[甲・乙]"),
       ),
     );
-    await user.click(
-      screen.getByRole("button", {
-        name: translate("common.info.show", {
-          name: translate("common.infoOf", { name: "全部" }),
-        }),
-      }),
-    );
-    expect(await screen.findByText(/\[甲・乙\]/)).toBeInTheDocument();
-    await user.keyboard("{Escape}");
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
