@@ -136,7 +136,7 @@ export default function RouteOutcome({
   const best = bestCardValues(routes);
   const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
-  const dirty = generation.conditionsDirty && !generation.running;
+  const dirty = generation.conditionsDirty;
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,
   );
