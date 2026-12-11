@@ -41,12 +41,12 @@ export function DistanceChip({
   );
 }
 
-/** 旅程の線（横の帯の札と印の間）。終わりがまだ無いときは破線にする。 */
+/** 旅程の線（横の帯の札と印の間）。終わりがまだ無いときは破線にする。最小の幅を持たせない（狭い画面では札と印だけで帯の箱が埋まるので、線の側が縮む）。 */
 function Leg({ pending = false }: { pending?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={cn("h-0 min-w-2 flex-1 border-t-2", pending ? "border-dashed border-muted" : "border-border")}
+      className={cn("h-0 flex-1 border-t-2", pending ? "border-dashed border-muted" : "border-border")}
     />
   );
 }
