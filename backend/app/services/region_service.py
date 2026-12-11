@@ -13,6 +13,7 @@ from app.domain.lens_values import RoadInspection
 from app.domain.map_display import TRAFFIC_REGULATION_ATTRIBUTION
 from app.domain.region import (
     ROAD_AT_PROPERTIES,
+    ROAD_SURFACE_ALL_WAYS_MIN_ZOOM,
     ROAD_SURFACE_TILE_MIN_ZOOM,
     ROAD_TILE_MIN_ZOOM,
     ROADS_AT_LIMIT,
@@ -50,11 +51,12 @@ from app.domain.route_profiles import PublishedRouteProfile, current_route_profi
 from app.domain.strict_model import StrictModel
 from app.domain.tuning import REBUILT_CLIENT_TUNING_IDS, client_tuning_values
 from app.infrastructure.debug_log import log_external_call
+from app.infrastructure.footpath_tile_sql import FOOTPATH_TILE_MVT_SQL
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS, PointTileLayer, check_point_tile_layers
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.infrastructure import road_network_store
 from app.infrastructure.vector_tile import (
-    LENS_LAYER_NAME, REGULATION_REFERENCE_LAYER_NAME, ROAD_SURFACE_LAYER_NAME, encode_empty_tile,
+    FOOTPATH_LAYER_NAME, LENS_LAYER_NAME, REGULATION_REFERENCE_LAYER_NAME, ROAD_SURFACE_LAYER_NAME, encode_empty_tile,
 )
 from app.infrastructure.media_types import MVT_CONTENT_TYPE
 from app.infrastructure.region_tile_cache import MVT_TILE_GENERATIONS, serve_region_tile
@@ -69,8 +71,8 @@ _TileReader = Callable[[int, int, int, BoundingBox], Awaitable[bytes | None]]
 
 @dataclass(frozen=True)
 class RoadTileLayer:
-    """道の区間の線のタイル1つ（`/api/region/road-tiles/{name}`）。どの層も、区間の形と値を`get_road_feature_tile_mvt`で焼き、
-    同じキャッシュで配る。焼く関数`read`は、この宣言を受け取って名前とレイヤー名を読む。"""
+    """道の線のタイル1つ（`/api/region/road-tiles/{name}`）。どの層も同じキャッシュで配る。焼く関数`read`は、この宣言を受け取って
+    名前とレイヤー名を読む。"""
 
     #: 配信のパス・キャッシュのパスに入る名前。
     name: TileKind
@@ -215,6 +217,16 @@ class RegionService:
                                                                shapes, materials)
         return encode_empty_tile(LENS_LAYER_NAME) if tile is None else tile
 
+    async def get_footpath_tile(self, layer: RoadTileLayer, z: int, x: int, y: int) -> bytes:
+        """地図の歩行者用の道の層（`domain/footpaths.py`）のタイル。"""
+        return await self._get_tile(
+            read_tile=partial(self._repository.get_tile_mvt, FOOTPATH_TILE_MVT_SQL, layer.source_layer),
+            kind=layer.name,
+            empty_tile=encode_empty_tile(layer.source_layer),
+            external_call_name=f"region:{layer.name}-tile",
+            z=z, x=x, y=y,
+        )
+
     async def get_point_tile(self, layer: PointTileLayer, z: int, x: int, y: int) -> bytes:
         """点のレイヤー（`infrastructure/point_tile_layers.py`）のタイル。どのレイヤーも同じ道で配る。"""
         return await self._get_tile(
@@ -300,6 +312,9 @@ ROAD_TILE_LAYERS: dict[str, RoadTileLayer] = {
                       timed=False,
                       read=lambda service, layer, z, x, y, _frame, _time_frames: service.get_regulation_reference_tile(layer, z, x, y),
                       attribution=TRAFFIC_REGULATION_ATTRIBUTION),
+        # 地図が細い道を描き始めるズームから配る。
+        RoadTileLayer(name="footpath", source_layer=FOOTPATH_LAYER_NAME, min_zoom=ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, timed=False,
+                      read=lambda service, layer, z, x, y, _frame, _time_frames: service.get_footpath_tile(layer, z, x, y)),
     )
 }
 

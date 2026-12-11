@@ -14,7 +14,7 @@ from app.domain.msm_grid import MSM_GRID_MIN_ZOOM
 from app.domain.place_search import ADDRESS_AREA_ATTRIBUTIONS
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES, PRIMARY_ATTRIBUTES_BY_ID
 from app.domain.registry import DisplayAxisSpec
-from app.domain.region import ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
+from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
 from app.domain.weather_elements import (
     MSM_FORECAST_HOURS,
     WEATHER_ELEMENTS,
@@ -92,6 +92,8 @@ _ROAD_LAYER_DATA_SOURCE = "road_surface"
 _LENS_DATA_SOURCE = "lens"
 #: 参考の層（警察の台帳の交通規制）の絵の出所（`/api/region/road-tiles/{layer}`の`regulation_reference`）。
 _REFERENCE_DATA_SOURCE = "regulation_reference"
+#: 歩行者用の道の層の絵の出所（`/api/region/road-tiles/{layer}`の`footpath`）。
+_FOOTPATH_DATA_SOURCE = "footpath"
 
 #: レイヤーの絵がどこから来るか。取得状態（読み込み中・空・失敗）の判定はここから導く。
 #: 最小ズームは配信の性質なので情報源の側で持つ——レイヤーごとに書くと、同じタイルを
@@ -100,6 +102,7 @@ MAP_LAYER_DATA_SOURCES: tuple[MapLayerDataSource, ...] = (
     MapLayerDataSource(_ROAD_LAYER_DATA_SOURCE, ROAD_SURFACE_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
     MapLayerDataSource(_LENS_DATA_SOURCE, ROAD_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
     MapLayerDataSource(_REFERENCE_DATA_SOURCE, ROAD_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
+    MapLayerDataSource(_FOOTPATH_DATA_SOURCE, ROAD_SURFACE_ALL_WAYS_MIN_ZOOM),
     *(MapLayerDataSource(kind, ROAD_TILE_MIN_ZOOM) for kind in _TILE_KINDS),
     MapLayerDataSource("gsiRelief"),
     MapLayerDataSource("landcoverRaster", LANDCOVER_TILE_MIN_ZOOM),
@@ -252,10 +255,12 @@ BICYCLE_RESTRICTION_LABEL = "自転車の通行規制"
 #: 警察の台帳（JARTIC）の写しの交通規制を参考に描く層。ルートと所要時間はこの規制を読まないので、ルートが守る規制の層
 #: （`BICYCLE_RESTRICTION_LAYER_ID`）と別の層・別の描き方にする。描く値は`domain/regulation_reference.py`が作る。
 REGULATION_REFERENCE_LAYER_ID = "regulationReference"
+#: 道路網に入れていない、歩いて通る道（歩道・階段・歩道橋・地下道等。`domain/footpaths.py`）を描く層。
+FOOTPATH_LAYER_ID = "footpath"
 
 #: 地図に載るものの名前。費用の軸のレンズは実行時に決まるためここには現れない。
-_MAP_LAYER_IDS: tuple[str, ...] = (BICYCLE_RESTRICTION_LAYER_ID, REGULATION_REFERENCE_LAYER_ID, *_static_layer_ids(),
-                                   *WEATHER_LAYER_GROUPS)
+_MAP_LAYER_IDS: tuple[str, ...] = (BICYCLE_RESTRICTION_LAYER_ID, REGULATION_REFERENCE_LAYER_ID, FOOTPATH_LAYER_ID,
+                                   *_static_layer_ids(), *WEATHER_LAYER_GROUPS)
 
 
 #: 説明の文の差し込み口の名前。どれも実行時の応答（画面の設定・費用の軸の一覧）から来る値で、画面が埋める。
@@ -433,6 +438,14 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         initially_shown=False,
         label="警察の規制情報（参考）",
         description=("警察の交通規制の台帳（JARTIC の配布）に載る、自転車にも効く規制です。参考として出し、ルートと所要時間には使っていません",),
+    ),
+    # 自転車で通れない橋を渡る歩道橋のような、自転車を降りて通る道を見つけられるようにする（最初に出す）。
+    FOOTPATH_LAYER_ID: MapLayerSpec(
+        _FOOTPATH_DATA_SOURCE,
+        "roadCondition",
+        initially_shown=True,
+        label="歩行者用の道",
+        description=("ルートに使っていない、歩く人のための道です",),
     ),
     "elevation": MapLayerSpec(
         "gsiRelief",

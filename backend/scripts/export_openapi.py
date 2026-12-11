@@ -116,6 +116,7 @@ from app.domain.map_display import (
     MAP_LAYER_DATA_SOURCES,
     MAP_OVERLAY_GROUPS,
 )
+from app.domain.footpaths import footpath_display
 from app.domain.regulation_display import regulation_display
 from app.domain.warning_display import WARNING_BADGE_DISPLAY
 from app.domain.weather_display import (
@@ -469,6 +470,8 @@ def main() -> None:
             },
             # 道に規制を描く層の描き方。
             "regulation": regulation_display(set(REGULATION_KIND_CODES.values())),
+            # 歩行者用の道の層の描き方。
+            "footpath": footpath_display(),
             "point": {
                 "radiusPx": POINT_RADIUS_PX,
                 "strokeWidthPx": POINT_STROKE_WIDTH_PX,

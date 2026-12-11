@@ -162,7 +162,7 @@ ON/OFFで入れ替わる）。
   道の区分の色は画面の設定の`road_classes`の各区分が`color`と`color_on_dark`で持ち（暗い地用は`domain/display_palette.py`の
   分類色を明度の下限を上げて作る）、役割の色（レンズの段・ルートの縁取り等）は`palette.json`の`semantic`と`semantic_on_dark`で届く。
   選ぶのは`features/map/mapCatalog.ts: mapConfigFromResponse`（道の区分）・`features/map/costLens.ts: costLenses`（レンズの段）と、`features/map/scene/sceneInputs.ts: routeStateFrom`
-  （`lib/mapTheme.ts: semanticColorsOn`。ルートの線）と、`features/map/scene/groups/regulationLayers.ts`（規制の参考の層の縞・帯・点。地図の絵は地の明るさごとに別のidで作る——同じidの絵は描き直されない）。
+  （`lib/mapTheme.ts: semanticColorsOn`。ルートの線）と、`features/map/scene/groups/regulationLayers.ts`（規制の参考の層の縞・帯・点。地図の絵は地の明るさごとに別のidで作る——同じidの絵は描き直されない）と、`features/map/scene/groups/footpaths.ts: footpathColor`（歩行者用の道の線）。
   縁取りを持たずに地へ直に塗る役割の色は、どちらの地に対してもコントラスト比3:1を割らない。割ってよい役割と地は、理由とともに`domain/display_palette.py: GROUND_CONTRAST_EXEMPTIONS`が持つ（縁取り・白い縁の上に描く印、絵の台の上の色、片方の地でだけ描く色等）。
   道のりのグラフ等、地図の外の部品はパネルの上にあるので、明るい地用の色を使う。
 - **道路タブの段を塗っている間は、基礎地図を灰色に薄める**（`features/map/scene/sceneInputs.ts: basemapLookOf`）。地の明るさで作った塗りの色の
