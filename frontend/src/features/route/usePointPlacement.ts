@@ -19,6 +19,27 @@ export function reorderedIndex(index: number, from: number, to: number): number 
   return index;
 }
 
+/** 地点`a`と`b`が同じ地点を指すか（経由地は番号まで同じ）。 */
+export function samePointTarget(a: PointTarget, b: PointTarget): boolean {
+  return a.role === b.role && (a.role !== "waypoint" || (b.role === "waypoint" && a.index === b.index));
+}
+
+/**
+ * 通る順の並び（出発地・経由地・周回でなければ目的地）の、席（`target`）とそこに置いたもの（`at`）。地点の一覧の行の番号と、
+ * 並べ替えの番号はこの並びの番号。
+ * 周回の間は目的地の席を持たない。
+ */
+export function pointSequence<T>(
+  loop: boolean,
+  points: { origin: T; waypoints: readonly T[]; destination: T },
+): { target: PointTarget; at: T }[] {
+  return [
+    { target: { role: "origin" }, at: points.origin },
+    ...points.waypoints.map((at, index) => ({ target: { role: "waypoint" as const, index }, at })),
+    ...(loop ? [] : [{ target: { role: "destination" as const }, at: points.destination }]),
+  ];
+}
+
 interface PointPlacementInputs {
   /** 周回か（終点を出発地にする）。周回の間も置いた目的地は消さずに覚えておき、生成にも画面にも使わない（外すと戻る）。 */
   loop: boolean;
@@ -62,15 +83,15 @@ export function usePointPlacement({ loop, onOriginPlace, originLocated }: PointP
   const selectPoint = useCallback((target: PointTarget) => setChosenPoint(target), []);
   /** 選んでいる地点を既定（上の何も選んでいない間の地点）へ戻す。 */
   const clearChosenPoint = useCallback(() => setChosenPoint(null), []);
-  // 通る順の並び（出発地・経由地・目的地。周回の間は目的地を除く）の`from`番目を`to`番目へ動かし、置いた位置の役割にする。
+  // 通る順の並び（`pointSequence`）の`from`番目を`to`番目へ動かし、置いた位置の役割にする。
   // 置いていない目的地は空の席として並びの末尾にあり、経由地をそこへ動かすと目的地になる。出発地は位置の持ち主が持つので、
   // 呼び出し側が今の位置を渡す（先頭が変わったら、新しい先頭を出発地として置く。現在地を追っていた出発地も、動かした時点の
   // 位置の地点になる）。選んでいる地点は、番号・役割ではなく同じ地点に付けたままにする（番号のまま残すと、入れ替わった別の
   // 地点を選んだことになる）。
   const reorderPoints = useCallback(
     (from: number, to: number, origin: Coordinates) => {
-      const order: (Coordinates | null)[] = [origin, ...waypoints, ...(loop ? [] : [placedDestination])];
-      const next = [...order];
+      const order = pointSequence<Coordinates | null>(loop, { origin, waypoints, destination: placedDestination });
+      const next = order.map((slot) => slot.at);
       next.splice(to, 0, ...next.splice(from, 1));
       const [first] = next;
       if (first === null) return;
@@ -79,21 +100,9 @@ export function usePointPlacement({ loop, onOriginPlace, originLocated }: PointP
       setWaypoints(next.slice(1, last).filter((point) => point !== null));
       if (!loop) setDestination(next[last]);
       if (chosenPoint === null || (chosenPoint.role === "waypoint" && chosenPoint.index === null)) return;
-      const chosenAt =
-        selectedPoint.role === "origin"
-          ? 0
-          : selectedPoint.role === "destination"
-            ? last
-            : (selectedPoint.index ?? 0) + 1;
-      if (order[chosenAt] === null) return;
-      const movedTo = reorderedIndex(chosenAt, from, to);
-      setChosenPoint(
-        movedTo === 0
-          ? { role: "origin" }
-          : !loop && movedTo === last
-            ? { role: "destination" }
-            : { role: "waypoint", index: movedTo - 1 },
-      );
+      const chosenAt = order.findIndex((slot) => samePointTarget(slot.target, selectedPoint));
+      if (chosenAt < 0 || order[chosenAt].at === null) return;
+      setChosenPoint(order[reorderedIndex(chosenAt, from, to)].target);
     },
     [waypoints, loop, placedDestination, onOriginPlace, chosenPoint, selectedPoint],
   );
@@ -166,8 +175,6 @@ export function usePointPlacement({ loop, onOriginPlace, originLocated }: PointP
     removeWaypoint,
     moveWaypoint,
     reorderPoints,
-    /** 置いた目的地（周回の間も覚えている値）。 */
-    placedDestination,
     /** 生成と画面（地点の並び・地図のピン）が使う目的地（周回の間はnull）。 */
     destination,
     setDestination,
