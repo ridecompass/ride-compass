@@ -5,7 +5,6 @@ import FirstVisitIntro, { type useFirstVisitIntro } from "@/components/FirstVisi
 import UsageGuide from "@/components/UsageGuide/UsageGuide";
 import UsageTooltip from "@/components/UsageGuide/UsageTooltip";
 import { cardVariants } from "@/components/ui/Card/Card";
-import { DepartureReadout } from "@/features/conditions/RideConditionBar/DepartureReadout";
 import LensControl from "@/features/map/LensControl/LensControl";
 import LocateButton from "@/features/map/LocateButton/LocateButton";
 import MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
@@ -55,8 +54,6 @@ interface HomeMapPaneProps {
   /** 地図を寄せる地点（住所の検索で置いた地点・取り直した現在地）。 */
   focusPoint: Coordinates | null;
   onFocusPoint: (point: Coordinates) => void;
-  /** 出発時刻（地図の右の列に読むだけで出す）。 */
-  departureTime: Date;
   isMobile: boolean;
   /** スマホで地図の下の板を中の段へ広げているか。 */
   sheetExpanded: boolean;
@@ -80,7 +77,6 @@ export default function HomeMapPane({
   selectionOwner,
   focusPoint,
   onFocusPoint,
-  departureTime,
   isMobile,
   sheetExpanded,
   usageGuideActive,
@@ -115,13 +111,10 @@ export default function HomeMapPane({
     conditions.selectedPoint.role === "destination";
   const paneRef = useRef<HTMLDivElement>(null);
   const { viewport } = mapView;
-  const weatherShown = anyWeatherShown(mapView.look.dynamicWeather);
-  // 時刻で変わる情報（気象の層・出発時刻で塗る負荷の色分け）を地図に出している間。
-  const timedShown = weatherShown || mapView.lensConditions.includes("at");
   const overview =
     viewport !== null &&
     overviewShown({
-      weatherShown,
+      weatherShown: anyWeatherShown(mapView.look.dynamicWeather),
       zoom: viewport.zoom,
       sheetExpanded,
     }) ? (
@@ -237,18 +230,16 @@ export default function HomeMapPane({
 
       {usageGuideActive ? <UsageGuide onEnd={onUsageGuideEnd} /> : <UsageTooltip />}
 
-      {/* 地図の拡大・縮小と方位磁針の列の直下に、時刻で変わる情報（気象の層・出発時刻で塗る負荷の色分け）を出している間だけ、
-        その時刻（出発時刻）を読むだけの表示を出し、その下へ現在地と走行モード（走行中はその下にロック）を積む。 */}
+      {/* 地図の拡大・縮小と方位磁針の列の直下に、現在地と走行モード（走行中はその下にロック）を積む。 */}
       <div
         {...mapOverlayEdge("right")}
         className={cn(
-          "pointer-events-none absolute right-(--map-ctrl-margin) z-(--z-map-control) flex flex-col items-end gap-(--map-ctrl-stack-gap)",
+          "pointer-events-none absolute right-(--map-ctrl-margin) z-(--z-map-control) flex flex-col gap-(--map-ctrl-stack-gap)",
           navigating ? "top-(--map-ctrl-ride-stack-top)" : "top-(--map-ctrl-stack-top)",
         )}
       >
         {!navigating && (
           <>
-            {timedShown && <DepartureReadout departureTime={departureTime} />}
             <LocateButton
               locating={place.locating}
               error={place.locateError}
