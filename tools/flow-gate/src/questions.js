@@ -171,10 +171,14 @@ function looseQuestion(text) {
 
 // ゲートが出す問い（形の「出す者」がゲートのもの）。形の決まった値をそのまま使い、問いの文は text（続行の相手の番号）、確かめることはユーザーが
 // 確かめる条件（conds。src/body.js: confirmConditions）の文と、その条件を行き先にしたユーザーの言葉と、見る所と要点（書かれていない条件も
-// 隠さずにそう出す）で埋める。
+// 隠さずにそう出す）と、最後にマージした Pull Request（pr。src/facts.js: readFacts の lastMerged）とそのコメントに貼った画像で埋める。
+// 見る所と要点の画像は書いた時点のもので、直したあとの画面は最後にマージした Pull Request にある。
 const NO_LOOK = "書かれていません";
-export const confirmRows = (conds) => conds.map((c) => ({ text: c.text, attrs: [...(c.words ?? []).map((w) => ["ユーザーの言葉", w]), ["見る所と要点", c.look ?? NO_LOOK]] }));
-export const askText = (kind, forms, conds = [], text = forms[kind].text) => render(kind, text, forms[kind].header, confirmRows(conds), forms[kind].sections);
+export const confirmRows = (conds, pr = null) => conds.map((c) => ({ text: c.text, attrs: [...(c.words ?? []).map((w) => ["ユーザーの言葉", w]),
+  ["見る所と要点", c.look ?? NO_LOOK],
+  ...(pr ? [["最後にマージした Pull Request", [`[#${pr.number}](${pr.url})`, ...pr.images.map((u, k) => `[画像${k + 1}](${u})`)].join(" ")]] : [])] }));
+export const askText = (kind, forms, { conds = [], pr = null, text = forms[kind].text } = {}) =>
+  render(kind, text, forms[kind].header, confirmRows(conds, pr), forms[kind].sections);
 
 // 待つ相手（前提・子）が見送りで閉じたときの続行の問いの文。相手の番号を入れ、同じ文の問いが既にあれば二度は問わない
 // （答えで「続ける」を選んだあとも、相手は見送りのまま残るため）。

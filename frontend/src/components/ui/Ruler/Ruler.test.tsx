@@ -53,10 +53,11 @@ vi.stubGlobal(
 );
 
 const FRAMES: RulerFrame[] = [
-  { label: "5km", tickLabel: "5" },
-  { label: "10km", tick: "major", tickLabel: "10" },
-  { label: "15km", tick: "mid" },
+  { label: "5km", tickPosition: 5, tickLabel: "5" },
+  { label: "10km", tickPosition: 10, tickLabel: "10" },
+  { label: "15km", tickPosition: 15, tickLabel: "15" },
 ];
+const MAJOR_TICK_EVERY = 10;
 
 beforeEach(() => {
   embla.scrollTo.mockClear();
@@ -74,6 +75,7 @@ function renderRuler(index: number, disabled?: boolean, badge?: React.ReactNode)
       usage={null}
       disabled={disabled}
       badge={badge}
+      majorTickEvery={MAJOR_TICK_EVERY}
     />,
   );
   return { onIndexChange, ...view };
@@ -90,9 +92,24 @@ describe("Ruler 表示", () => {
     expect(ruler()).toHaveAttribute("aria-valuemax", "2");
   });
 
-  it("短い文字は、長い線の下にだけ書く", () => {
-    renderRuler(0);
-    expect(ruler()).toHaveTextContent(/^10$/);
+  it("位置が長い線の周期の倍数のコマに長い線を、半ばの倍数に中の線を、ほかと位置の無いコマに短い線を置き、数字は長い線の下にだけ書く", () => {
+    const frames: RulerFrame[] = [
+      { label: "今", tickLabel: "今" },
+      ...[3, 5, 10].map((p) => ({ label: `${p}`, tickPosition: p, tickLabel: `${p}` })),
+    ];
+    render(
+      <Ruler
+        frames={frames}
+        index={0}
+        onIndexChange={vi.fn()}
+        ariaLabel="距離"
+        usage={null}
+        majorTickEvery={MAJOR_TICK_EVERY}
+      />,
+    );
+    const ticks = [...ruler().querySelectorAll("[data-ruler-frame]")].map((frame) => frame.getAttribute("data-tick"));
+    expect(ticks).toEqual([null, null, "mid", "major"]);
+    expect([...ruler().querySelectorAll("[data-ruler-tick-label]")].map((label) => label.textContent)).toEqual(["10"]);
   });
 
   it("目盛りの枠の端にかかって切れる数字は隠し、枠に入れば出す", () => {
@@ -158,7 +175,7 @@ describe("Ruler Emblaとのつなぎ", () => {
     const { rerender, onIndexChange } = renderRuler(0);
     embla.scrollTo.mockClear();
     act(() => embla.select(2));
-    const props = { frames: FRAMES, onIndexChange, ariaLabel: "距離", usage: null };
+    const props = { frames: FRAMES, onIndexChange, ariaLabel: "距離", usage: null, majorTickEvery: MAJOR_TICK_EVERY };
     rerender(<Ruler {...props} index={2} />);
     expect(embla.scrollTo).not.toHaveBeenCalled();
     rerender(<Ruler {...props} index={0} />);
@@ -169,7 +186,17 @@ describe("Ruler Emblaとのつなぎ", () => {
 describe("Ruler 先頭を左端に留める", () => {
   // 並びはレイアウトで決まり、テスト環境は計算しない。枠（幅280px、左端0）と先頭のコマの左端を代役で与える。
   function renderPinned(firstLeft: () => number, badgeWidth: number) {
-    render(<Ruler frames={FRAMES} index={0} onIndexChange={vi.fn()} ariaLabel="距離" usage={null} pinStart />);
+    render(
+      <Ruler
+        frames={FRAMES}
+        index={0}
+        onIndexChange={vi.fn()}
+        ariaLabel="距離"
+        usage={null}
+        majorTickEvery={MAJOR_TICK_EVERY}
+        pinStart
+      />,
+    );
     const viewport = ruler();
     const row = viewport.firstElementChild as HTMLElement;
     Object.defineProperty(viewport, "clientWidth", { value: 280 });

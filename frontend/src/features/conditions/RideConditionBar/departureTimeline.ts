@@ -35,7 +35,10 @@ const FINE_WINDOW_MS = HOUR_MS;
 // 出発時刻を選べる先は、MSMの予報を読む先まで。
 const HORIZON_MS = mapDisplay.weather.msmForecastHours * HOUR_MS;
 
-/** anchor（ポップオーバーを開いた時点の時刻）を5分刻みへ切り下げた「今」を先頭にした目盛りを生成する。
+/** 目盛りの「今」のコマ。それより前（過去）は無い。 */
+export const NOW_INDEX = 0;
+
+/** anchor（ポップオーバーを開いた時点の時刻）を5分刻みへ切り下げた「今」を`NOW_INDEX`に置いた目盛りを生成する。
  * 5分刻みは「今」から60分先までを5分ずつ、1時間刻みは「今」の後の正時だけをMSMの予報を読む先まで並べる。 */
 export function buildDepartureTimeline(anchor: Date, step: DepartureStep): Date[] {
   const nowMs = floorToDepartureStep(anchor.getTime());
@@ -53,24 +56,18 @@ export function buildDepartureTimeline(anchor: Date, step: DepartureStep): Date[
   return times;
 }
 
-/** DynamicLayerTimeSlider向けのラベル列。長い線と時刻は、5分刻みは毎時0分と30分に、1時間刻みは日本時間の6時間ごとに置き、
- * その間の半ばに中の線を置く（数字の間を線6本分あけ、時刻の文字どうしを重ねない）。正時でない先頭の「今」は短い線にする。 */
+/** 長い線と時刻を置く周期。5分刻みは毎時0分と30分に、1時間刻みは日本時間の6時間ごとに置く（数字の間を線6本分あけ、
+ * 時刻の文字どうしを重ねない）。 */
+export const DEPARTURE_MAJOR_TICK_EVERY: Record<DepartureStep, number> = { "5min": 30, hour: 6 };
+
+/** 目盛りのコマ。目盛りの上の位置は、5分刻みは分、1時間刻みは日本時間の時で、正時でない先頭の「今」は位置を持たない（短い線）。 */
 export function buildDepartureFrames(timeline: readonly Date[], step: DepartureStep): RulerFrame[] {
   return timeline.map((time) => {
     const { hour, minute } = jstParts(time);
-    const [position, period] = step === "5min" ? [minute, 30] : [hour, 6];
-    const onGrid = step === "5min" || minute === 0;
-    const tick = !onGrid
-      ? undefined
-      : position % period === 0
-        ? "major"
-        : position % (period / 2) === 0
-          ? "mid"
-          : undefined;
     return {
       label: formatJstDateTime(time),
-      tick,
-      tickLabel: tick === "major" ? formatJstHourMinute(time) : undefined,
+      tickPosition: step === "5min" ? minute : minute === 0 ? hour : undefined,
+      tickLabel: formatJstHourMinute(time),
     };
   });
 }
