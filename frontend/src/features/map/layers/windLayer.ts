@@ -21,7 +21,7 @@ export const WIND_SPEED_LEGEND_LEVELS: readonly LegendEntry[] = buildRangeLegend
   [WIND_CALM_THRESHOLD_MS, ...WIND_SPEED_COLOR_STOPS.slice(1).map((stop) => stop.speedMs)],
   [palette.semantic.no_data, ...WIND_SPEED_COLOR_STOPS.map((stop) => stop.color)],
   "m/s",
-  [translate("map.legend.windCalm"), ...WIND_SPEED_COLOR_STOPS.map((stop) => stop.name)],
+  { labels: [translate("map.legend.windCalm"), ...WIND_SPEED_COLOR_STOPS.map((stop) => stop.name)] },
 ).map((band, index) => (index === 0 ? band : { ...band, mark: "windArrow" }));
 
 interface WindPointFeatureProperties {

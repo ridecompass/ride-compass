@@ -50,6 +50,18 @@ describe("StaticMap", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("スタイルが取れた後のタイル1枚の失敗では札を外さず、描けたら外す", () => {
+    renderMap();
+    const map = mapOnScreen();
+
+    act(() => map.emit("style.load"));
+    act(() => map.emit("error", { error: new Error("タイル1枚の失敗"), sourceId: "openmaptiles" }));
+    expect(screen.getByRole("status")).toBeInTheDocument();
+
+    act(() => map.emit("load"));
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("線が全部入る範囲へ寄せ、作った地図を呼ぶ側へ渡し、線が変わったら作り直す", () => {
     const { onCreate, rerender } = renderMap();
     const first = mapOnScreen();

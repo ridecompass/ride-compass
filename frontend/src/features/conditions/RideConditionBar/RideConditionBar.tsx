@@ -5,22 +5,14 @@ import { LENS_LINK_CLASS, LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { focusPopoverItself } from "@/components/ValueChip/ValueChip";
 import { useTranslations } from "next-intl";
-import { useMemo, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import { departureLabelParts } from "@/features/conditions/rideConditions";
 import { clampSpeedKmh, MAX_SPEED_KMH, MIN_SPEED_KMH } from "@/lib/assumedSpeed";
 
-import DynamicLayerTimeSlider from "@/features/conditions/DynamicLayerTimeSlider/DynamicLayerTimeSlider";
-import { nearestTimeIndex, parseJstLocalValue, toJstLocalValue } from "@/lib/time";
+import { parseJstLocalValue, toJstLocalValue } from "@/lib/time";
 import { ClockIcon, SpeedGaugeIcon } from "@/components/ui/icons/lucideIcons";
-import { useStoredState } from "@/hooks/useStoredState";
-import {
-  buildDepartureFrames,
-  buildDepartureTimeline,
-  DEPARTURE_STEPS,
-  isDepartureStep,
-  type DepartureStep,
-} from "./departureTimeline";
+import DepartureRuler from "./DepartureRuler";
 import { Button } from "@/components/ui/Button/Button";
 import { NumberInput } from "@/components/ui/NumberInput/NumberInput";
 import Ruler, { RULER_BADGE_CLASS, type RulerFrame } from "@/components/ui/Ruler/Ruler";
@@ -56,9 +48,9 @@ const subscribeNothing = () => () => {};
 /** 巡航速度の目盛り。1km/h刻みで、10km/hごとに長い線と数字を、その間の5km/hに中の線を置く。 */
 const SPEED_FRAMES: RulerFrame[] = Array.from({ length: MAX_SPEED_KMH - MIN_SPEED_KMH + 1 }, (_, i) => {
   const kmh = MIN_SPEED_KMH + i;
-  const tick = kmh % 10 === 0 ? "major" : kmh % 5 === 0 ? "mid" : undefined;
-  return { label: speedText(kmh), tick, tickLabel: tick === "major" ? String(kmh) : undefined };
+  return { label: speedText(kmh), tickPosition: kmh, tickLabel: String(kmh) };
 });
+const SPEED_MAJOR_TICK_EVERY = 10;
 
 /** 巡航速度の目盛りの針の上の札。押すと、札の場所で数値を打てる欄に替わり、欄を離れると札へ戻る。 */
 function SpeedBadge({ speedKmh, onSpeedKmhChange }: Pick<RideConditionBarProps, "speedKmh" | "onSpeedKmhChange">) {
@@ -129,45 +121,6 @@ function ConditionTrigger({
   );
 }
 
-const DEPARTURE_STEP_STORAGE_KEY = "ridecompass:departure-step";
-
-/** 出発時刻のドラッグタイムライン。目盛りは描き始めた（ポップオーバーを開いた）時刻を基準に作る——開いたまま
- * 長時間放置されても「現在」ボタン・目盛りの基準がずれないよう、開くたびに基準を取り直す。刻みは端末に覚える。 */
-function DepartureRuler({
-  departureTime,
-  onDepartureTimeChange,
-  onDepartureNow,
-}: Pick<RideConditionBarProps, "departureTime" | "onDepartureTimeChange" | "onDepartureNow">) {
-  const t = useTranslations("conditions.departure");
-  const [anchor] = useState(() => new Date());
-  const [step, setStep] = useStoredState<DepartureStep>(DEPARTURE_STEP_STORAGE_KEY, t("stepName"), "hour");
-  const { timeline, frames } = useMemo(() => {
-    const timeline = buildDepartureTimeline(anchor, step);
-    return { timeline, frames: buildDepartureFrames(timeline, step) };
-  }, [anchor, step]);
-  // 先頭の目盛りは「今」（開いた時刻を刻みへ切り下げた時刻）。「今」に追従する出発時刻も同じく切り下げてある。
-  const nowIndex = 0;
-  return (
-    <DynamicLayerTimeSlider
-      frames={frames}
-      index={nearestTimeIndex(timeline, departureTime)}
-      // 「今」の目盛りを選んだら、その時刻に固定せず「今」への追従へ戻す——固定すると、
-      // 放置するうちに過去になり、予報のレイヤーの範囲から外れて表示が消える。
-      onIndexChange={(index) => (index === nowIndex ? onDepartureNow() : onDepartureTimeChange(timeline[index]))}
-      currentIndex={nowIndex}
-      onNow={onDepartureNow}
-      ariaLabel={t("name")}
-      steps={DEPARTURE_STEPS}
-      step={step}
-      onStepChange={(next) => {
-        if (!isDepartureStep(next)) return;
-        setStep(next);
-        onDepartureNow();
-      }}
-    />
-  );
-}
-
 /** 出発時刻の部品: 見出しと日時の欄、刻みと送りと目盛り。 */
 export function DepartureSetting({
   departureTime,
@@ -218,6 +171,7 @@ export function SpeedSetting({
         className="touch-pan-y"
         usage={t("speed.rulerUsage", { cruise: CRUISE_SPEED_LABEL })}
         badge={<SpeedBadge speedKmh={speedKmh} onSpeedKmhChange={onSpeedKmhChange} />}
+        majorTickEvery={SPEED_MAJOR_TICK_EVERY}
       />
       <div className="flex items-center gap-1">
         <p className={textVariants({ variant: "hint" })}>{CRUISE_SPEED_LABEL}</p>

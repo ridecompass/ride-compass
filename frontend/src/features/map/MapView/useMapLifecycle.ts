@@ -5,10 +5,10 @@ import type * as maplibregl from "maplibre-gl";
 import type { ErrorEvent as MapLibreErrorEvent, Map as MapLibreMap } from "maplibre-gl";
 
 import type { Coordinates } from "@/types/route";
-import { createBaseMap } from "@/components/BaseMap/baseMap";
+import { createBaseMap, hasBaseMapStyle, whenBaseMapSettled } from "@/components/BaseMap/baseMap";
 import { BASEMAP_STYLE_URL } from "@/components/BaseMap/basemapStyle";
 import { basemapRoadWidthExpression, type BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
-import { isStyleReady, reloadStyle } from "@/features/map/layers/mapStyleOps";
+import { reloadStyle } from "@/features/map/layers/mapStyleOps";
 import { registerJmaTileProtocol } from "@/features/map/layers/jmaTileProtocol";
 import type { MapLook, MapViewport } from "@/features/map/view/mapLook";
 import { lensMapLayerId, type LayerDataStatusByLayer, type MapLayerDescriptor } from "@/features/map/layers/mapLayers";
@@ -101,22 +101,19 @@ export function useMapLifecycle(
     // "load"は載っているすべてのタイルが揃った最初の描画で来る。アプリのソースは"load"の後に足す
     // （runWhenStyleReady）ので、この時点で描けているのは基礎地図だけ——読み込み中の札はここで外す。"idle"は
     // アプリのソースの取得まで待つので、遅い外部データが1つあると描けた地図に札が残り続ける。
-    function handleLoad() {
-      debugLog("map:lifecycle", "load（スタイル読み込み完了）");
-      setStyleLoadFailed(false);
+    whenBaseMapSettled(map, (failed) => {
+      setStyleLoadFailed(failed);
       setInitialTilesLoading(false);
+      if (failed) return;
+      debugLog("map:lifecycle", "load（スタイル読み込み完了）");
       reportBasemapRoadWidth(map, onBasemapRoadWidth);
-    }
+    });
     function handleMapError(e: MapLibreErrorEvent) {
       const sourceId = (e as unknown as { sourceId?: string }).sourceId;
       // 有効なスタイルが無いときの失敗は致命的（地図が白紙のまま）。それ以外の大半はタイル1枚の一過性の
       // 失敗で、次の取得で直るため警告にとどめる。取り直しの失敗は、取り直しの側（reloadStyleのonFailed）が出す。
-      const isFatal = !isStyleReady(map);
+      const isFatal = !hasBaseMapStyle(map);
       debugLog("map:error", e.error?.message ?? "unknown error", { sourceId }, isFatal ? "error" : "warn");
-      if (isFatal) {
-        setStyleLoadFailed(true);
-        setInitialTilesLoading(false);
-      }
       if (sourceId) layerDataStatusRef.current.markSourceErrored(sourceId);
       // 路面タイルとレンズのタイルが古い印で断られたら、コマの一覧を読み直す（新しい印でタイルのURLが変わり、取り直す）。
       if (sourceId === ROAD_LINE_SOURCE_ID || sourceId === lensSourceId(getLook().lens))
@@ -165,7 +162,6 @@ export function useMapLifecycle(
       setMapBearing(map.getBearing());
     }
 
-    map.on("load", handleLoad);
     map.on("error", handleMapError);
     map.on("moveend", handleMoveEnd);
     map.on("resize", handleResize);
@@ -180,7 +176,6 @@ export function useMapLifecycle(
       resizeObserver.disconnect();
       unbindInteractions();
       unbindRideMetrics();
-      map.off("load", handleLoad);
       map.off("error", handleMapError);
       map.off("moveend", handleMoveEnd);
       map.off("resize", handleResize);

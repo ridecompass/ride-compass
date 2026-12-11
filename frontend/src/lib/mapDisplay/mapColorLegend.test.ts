@@ -16,7 +16,7 @@ const COLORS = ["#000001", "#000002", "#000003"];
 
 describe("buildRangeLegendBands", () => {
   it("色1つにつき段を1つ作り、境界を「未満」「〜」「以上」（境界ちょうどは上の段）の範囲にする", () => {
-    expect(buildRangeLegendBands([-2, 2], COLORS, "%", undefined)).toEqual([
+    expect(buildRangeLegendBands([-2, 2], COLORS, "%")).toEqual([
       { key: "step-0", label: "-2%未満", color: "#000001" },
       { key: "step-1", label: "-2〜2%", color: "#000002" },
       { key: "step-2", label: "2%以上", color: "#000003" },
@@ -24,20 +24,18 @@ describe("buildRangeLegendBands", () => {
   });
 
   it("体感ラベルを渡すと、範囲の前に添える", () => {
-    const bands = buildRangeLegendBands([2, 6], COLORS, "m/s", ["弱い", "中くらい", "強い"]);
+    const bands = buildRangeLegendBands([2, 6], COLORS, "m/s", { labels: ["弱い", "中くらい", "強い"] });
 
     expect(bands.map((band) => band.label)).toEqual(["弱い[2m/s未満]", "中くらい[2〜6m/s]", "強い[6m/s以上]"]);
   });
 
   it("最初の段の下限を渡すと、最初の段もその下限からの範囲にする（それより下を塗らない段の並び）", () => {
-    const bands = buildRangeLegendBands([5], COLORS.slice(0, 2), "mm/h", undefined, 1);
+    const bands = buildRangeLegendBands([5], COLORS.slice(0, 2), "mm/h", { lowest: 1 });
 
     expect(bands.map((band) => band.label)).toEqual(["1〜5mm/h", "5mm/h以上"]);
   });
 
   it("境界が無く段が1つなら、範囲の文字を空にする", () => {
-    expect(buildRangeLegendBands([], ["#000001"], "%", undefined)).toEqual([
-      { key: "step-0", label: "", color: "#000001" },
-    ]);
+    expect(buildRangeLegendBands([], ["#000001"], "%")).toEqual([{ key: "step-0", label: "", color: "#000001" }]);
   });
 });
