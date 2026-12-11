@@ -9,7 +9,6 @@ import { cardVariants } from "@/components/ui/Card/Card";
 import { textVariants } from "@/components/ui/Text/Text";
 import { MenuIcon } from "@/components/ui/icons/lucideIcons";
 import PointMark from "@/components/PinMark/PointMark";
-import { HOW_TO_PLACE_ORIGIN } from "@/hooks/useLocation";
 import { useStoredState } from "@/hooks/useStoredState";
 import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { cn } from "@/lib/cn";
@@ -71,7 +70,7 @@ export default function FirstVisitIntro({ shown, onClose, originLocateFailed }: 
       <ol className={cn(textVariants({ variant: "body" }), "m-0 flex list-decimal flex-col gap-1.5 pl-5")}>
         <li>
           <PointMark role="origin" originLocated={!originLocateFailed} className="mr-1 align-[-4px]" />
-          {originLocateFailed ? HOW_TO_PLACE_ORIGIN : t("firstVisitIntro.placeOrigin")}
+          {t(originLocateFailed ? "location.howToPlaceOrigin" : "firstVisitIntro.placeOrigin")}
         </li>
         <li>
           <GuideText text={t("firstVisitIntro.generate", { generate: tRoute("generate.name") })} />
