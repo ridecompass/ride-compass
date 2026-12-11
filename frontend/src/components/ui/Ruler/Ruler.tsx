@@ -13,9 +13,6 @@ export interface RulerFrame {
   tickLabel?: string;
 }
 
-// 線の間隔（px）。どのコマも同じ幅にし、線の並びを揃える。
-const TICK_SPACING_PX = 10;
-
 /** 針の上の札の形。札の中身を呼ぶ側が差し替える（押せる札にする）ときも同じ形にする。 */
 export const RULER_BADGE_CLASS =
   "inline-flex h-6 items-center rounded-full bg-accent px-2.5 text-caption font-semibold leading-none text-white tabular-nums";
@@ -36,6 +33,8 @@ interface RulerProps {
   badge?: ReactNode;
   /** 長い線の周期。`tickPosition`がこの倍数のコマに長い線と数字を、半ばの倍数のコマに中の線を置く。 */
   majorTickEvery: number;
+  /** 線の間隔（px）。どのコマも同じ幅にし、線の並びを揃える。指で1コマずつ狙える広さを、刻みの粗さに合わせて呼ぶ側が選ぶ。 */
+  tickSpacingPx: number;
   /** 先頭のコマより前が無い（選べない）とき、先頭のコマを枠の左端に留め、針と札を左へ寄せる（左に空きを出さない）。 */
   pinStart?: boolean;
 }
@@ -59,8 +58,10 @@ const FADE_MASK = {
 };
 
 // 並びの外の線の色の区切り。コマの線と同じ間隔・位置（コマの真ん中）に引き、並びの端から外へ向けて繰り返す。
-const TICK_CENTER_PX = TICK_SPACING_PX / 2;
-const OUTSIDE_TICK_STOPS = `transparent 0 ${TICK_CENTER_PX - 0.5}px, var(--color-border-strong) ${TICK_CENTER_PX - 0.5}px ${TICK_CENTER_PX + 0.5}px, transparent ${TICK_CENTER_PX + 0.5}px ${TICK_SPACING_PX}px`;
+function outsideTickStops(spacingPx: number): string {
+  const center = spacingPx / 2;
+  return `transparent 0 ${center - 0.5}px, var(--color-border-strong) ${center - 0.5}px ${center + 0.5}px, transparent ${center + 0.5}px ${spacingPx}px`;
+}
 
 // 数字が目盛りの見える枠からこれより多くはみ出したら隠す（全部入っていても、小数の画素の丸めで1をわずかに下回ることがある）。
 const FULLY_INSIDE_RATIO = 0.99;
@@ -77,6 +78,7 @@ export default function Ruler({
   usage,
   badge,
   majorTickEvery,
+  tickSpacingPx,
   pinStart = false,
 }: RulerProps) {
   const ticks = frames.map(({ tickPosition: p }) =>
@@ -214,7 +216,7 @@ export default function Ruler({
               className="group flex flex-shrink-0 items-end justify-center border-b border-border-strong"
               data-ruler-frame=""
               data-tick={ticks[i]}
-              style={{ width: TICK_SPACING_PX }}
+              style={{ width: tickSpacingPx }}
             >
               <span
                 className="h-3 w-px bg-border-strong group-data-[tick=mid]:h-6 group-data-[tick=major]:h-9 group-data-[tick=major]:bg-muted-strong"
@@ -231,7 +233,7 @@ export default function Ruler({
                 "pointer-events-none h-[13px] w-screen flex-shrink-0 self-end border-b border-border-strong opacity-40",
                 direction === "to left" && "absolute right-full bottom-0",
               )}
-              style={{ backgroundImage: `repeating-linear-gradient(${direction}, ${OUTSIDE_TICK_STOPS})` }}
+              style={{ backgroundImage: `repeating-linear-gradient(${direction}, ${outsideTickStops(tickSpacingPx)})` }}
               aria-hidden="true"
             />
           ))}
@@ -243,7 +245,7 @@ export default function Ruler({
                   key={`label-${i}`}
                   className="text-caption absolute top-full mt-px -translate-x-1/2 leading-3 whitespace-nowrap text-muted tabular-nums data-[state=clipped]:invisible"
                   data-ruler-tick-label=""
-                  style={{ left: (i + 0.5) * TICK_SPACING_PX }}
+                  style={{ left: (i + 0.5) * tickSpacingPx }}
                 >
                   {f.tickLabel}
                 </span>

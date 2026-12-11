@@ -21,12 +21,13 @@ export type DistanceConditions = Pick<
 >;
 
 const MAX_DISTANCE_KM = routeGenerateConfig.max_distance_km;
-/** 距離の目標のルーラーのコマ。止まる刻みごとに1コマで（下限は1刻み分）、20kmごとに長い線と数字を、その間の10kmに中の線を置く。 */
+/** 距離の目標のルーラーのコマ。止まる刻みごとに1コマで（下限は1刻み分）、10kmごとに長い線と数字を、その間の5kmに中の線を置く。 */
 const DISTANCE_FRAMES: RulerFrame[] = Array.from({ length: Math.floor(MAX_DISTANCE_KM / DISTANCE_STEP_KM) }, (_, i) => {
   const km = rulerKm(i);
   return { label: `${km}km`, tickPosition: km, tickLabel: String(km) };
 });
-const DISTANCE_MAJOR_TICK_EVERY = 20;
+const DISTANCE_MAJOR_TICK_EVERY = 10;
+const DISTANCE_TICK_SPACING_PX = 30;
 
 /** 目盛りの`index`番目のコマの距離（km）。 */
 function rulerKm(index: number): number {
@@ -89,6 +90,7 @@ export function DistanceSetting({ conditions }: { conditions: DistanceConditions
           className="touch-pan-y"
           usage={t("route.routeForm.distanceUsage")}
           majorTickEvery={DISTANCE_MAJOR_TICK_EVERY}
+          tickSpacingPx={DISTANCE_TICK_SPACING_PX}
         />
       </div>
       <InfoPopover triggerAriaLabel={t("common.infoOf", { name: lengthName })} triggerClassName="flex-none mb-1">

@@ -56,9 +56,12 @@ export function buildDepartureTimeline(anchor: Date, step: DepartureStep): Date[
   return times;
 }
 
-/** 長い線と時刻を置く周期。5分刻みは毎時0分と30分に、1時間刻みは日本時間の6時間ごとに置く（数字の間を線6本分あけ、
- * 時刻の文字どうしを重ねない）。 */
-export const DEPARTURE_MAJOR_TICK_EVERY: Record<DepartureStep, number> = { "5min": 30, hour: 6 };
+/** 線の間隔（px）。1時間刻みは1コマの時間が長いので、5分刻みより広げて1時間ずつ狙えるようにする。 */
+export const DEPARTURE_TICK_SPACING_PX: Record<DepartureStep, number> = { "5min": 30, hour: 40 };
+
+/** 長い線と時刻を置く周期。5分刻みは毎時0・15・30・45分に、1時間刻みは日本時間の2時間ごとに置く（線の間隔に合わせ、
+ * 時刻の文字どうしを重ねず離しすぎない）。 */
+export const DEPARTURE_MAJOR_TICK_EVERY: Record<DepartureStep, number> = { "5min": 15, hour: 2 };
 
 /** 目盛りのコマ。目盛りの上の位置は、5分刻みは分、1時間刻みは日本時間の時で、正時でない先頭の「今」は位置を持たない（短い線）。 */
 export function buildDepartureFrames(timeline: readonly Date[], step: DepartureStep): RulerFrame[] {
