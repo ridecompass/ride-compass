@@ -37,8 +37,8 @@ interface PinMarkProps {
   role: PinRole;
   /** 経由地の中に出す番号（地図もパネルも訪問の順）。 */
   label?: string;
-  /** 記号の大きさ（px）。 */
-  size: number;
+  /** 記号の大きさ。数は px、文字は CSS の長さ。 */
+  size: number | string;
   /** 出発地の記号の色（位置が取れていない間の灰色を渡す）。ほかの役割は役割の色。 */
   originColor?: string;
 }
@@ -46,19 +46,14 @@ interface PinMarkProps {
 /** 印の中身（丸の中の記号）。パネルの地点と、地図のピン（Markerの要素へportalで差し込む）が使う。 */
 export function PinMark({ role, label, size, originColor = PIN_MARK_COLOR.origin }: PinMarkProps) {
   const color = role === "origin" ? originColor : PIN_MARK_COLOR[role];
+  const length = typeof size === "number" ? `${size}px` : size;
   return (
     // 印の大きさは印が持つ（押せる所の中でも、記号を字の大きさに合わせる土台に従わない）。
     <span
       className="inline-flex items-center justify-center leading-none font-bold [&_svg]:size-(--pin-size)!"
-      style={{ color, fontSize: `${Math.round(size * 0.8)}px`, "--pin-size": `${size}px` } as CSSProperties}
+      style={{ color, fontSize: `round(calc(${length} * 0.8), 1px)`, "--pin-size": length } as CSSProperties}
     >
-      {role === "origin" ? (
-        <StartFlagIcon size={size} />
-      ) : role === "destination" ? (
-        <GoalFlagIcon size={size} />
-      ) : (
-        label
-      )}
+      {role === "origin" ? <StartFlagIcon /> : role === "destination" ? <GoalFlagIcon /> : label}
     </span>
   );
 }

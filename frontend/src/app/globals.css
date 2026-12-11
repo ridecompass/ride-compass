@@ -19,6 +19,12 @@
    * （docs/modules/frontend/frontend-design-system.md「5-0. 全体の姿」の「左端は2本にそろえる」）。 */
   --spacing-mark: 22px;
   --spacing-name: calc(var(--spacing-mark) + 8px);
+  /* 地点の行の枠（内の余白`px-row-pad`と縁`--spacing-row-border`）と、縁を含めた行の高さ（`min-h-row`）。一覧の縦の線と、
+   * 印を板の端にそろえる一覧のずらし（`-ml-row-edge`）は、ここから導く。 */
+  --spacing-row-pad: calc(var(--spacing) * 2);
+  --spacing-row-border: 1px;
+  --spacing-row-edge: calc(var(--spacing-row-pad) + var(--spacing-row-border));
+  --spacing-row: calc(var(--spacing) * 9);
   --shadow-float: 0 1px 4px rgba(0, 0, 0, 0.3);
   /* 地図の下の板の上の縁の影（板を地図から浮かせる）。 */
   --shadow-sheet: 0 -2px 16px rgba(0, 0, 0, 0.3);
@@ -146,6 +152,8 @@
   --map-top-left-inset: var(--space-3);
   --map-top-left-gap: var(--space-2);
   --map-top-left-second: calc(var(--map-top-left-inset) + var(--map-ctrl-button-size) + var(--map-top-left-gap));
+  /* 上端の中央の段（「負荷の色分け」）の左右の余白。右の縦の列を両側で避ける。 */
+  --map-top-center-side: calc(var(--map-ctrl-margin) + var(--map-ctrl-column-width) + var(--space-2));
 
   /* スマホ幅かどうか。**幅の分岐を書けるのはメディアクエリだけ**なので、
    * この判定はCSSが持ち、JS（hooks/useIsMobile.ts）はこの旗を読むだけにする。

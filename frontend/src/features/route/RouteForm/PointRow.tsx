@@ -11,6 +11,9 @@ import { chooseResultOf, placeOnMapUsage } from "@/features/route/pointNames";
 import { cn } from "@/lib/cn";
 import type { PointTarget } from "@/types/route";
 
+/** 地点の一覧の行の枠（内の余白と透明な縁）。一覧の行はどれもこの枠に入れ、印と名前の列をそろえる。 */
+export const POINT_ROW_FRAME = "border-(length:--spacing-row-border) border-transparent px-row-pad";
+
 interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   target: PointTarget;
   /** 読み上げと操作の名前に使う地点の呼び名（「出発地」「経由地2」「新しい経由地」等）。 */
@@ -69,17 +72,18 @@ export default function PointRow({
       {...rowProps}
       className={cn(
         // 選んだ行の塗りは、印と名前の左端を動かさずに板の端の側へはみ出す。
-        "relative flex flex-wrap items-center gap-0.5 border border-transparent px-2 rounded-sm",
+        "relative flex flex-wrap items-center gap-0.5 rounded-sm",
+        POINT_ROW_FRAME,
         className,
         selected && `bg-accent-bg`,
       )}
     >
       {/* 行の全体を押す。長い名前は省かずに折り返すので、部品の縮まない形と1行の形を外し、行の高さを文字に合わせる。
-          名前が読める幅を下限に持つ。高さの下限は、行の縁（上下1px）と合わせて一覧の行の36pxにする。 */}
+          名前が読める幅を下限に持つ。高さの下限は、行の縁（上下）と合わせて一覧の行の高さにする。 */}
       <Button
         variant="menu"
         size="bare"
-        className="min-h-8.5 min-w-0 flex-[1_1_12rem] shrink gap-2 text-left whitespace-normal leading-normal"
+        className="min-h-[calc(var(--spacing-row)-2*var(--spacing-row-border))] min-w-0 flex-[1_1_12rem] shrink gap-2 text-left whitespace-normal leading-normal"
         aria-label={t("route.pointRow.name", { title, name: name ?? t("route.points.unset") })}
         aria-pressed={selected}
         onClick={() => onOpen("search", null)}

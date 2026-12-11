@@ -9,7 +9,7 @@ import { AddMark, RemoveMark } from "@/components/ui/icons/marks";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
-import PointRow from "./PointRow";
+import PointRow, { POINT_ROW_FRAME } from "./PointRow";
 
 type PointRowCommon = Pick<
   ComponentProps<typeof PointRow>,
@@ -60,7 +60,7 @@ export default function WaypointAddRow({ row, adding, full, howToPlace, onAdd, o
     );
   return (
     // 地点の行と同じ余白と縁の内側で、名前の列から始める。
-    <li className={cn("border border-transparent px-2", SHEET_SMALL_HIDDEN)}>
+    <li className={cn(POINT_ROW_FRAME, SHEET_SMALL_HIDDEN)}>
       <div className="flex min-h-9 items-center pl-name">
         {full ? (
           <p className={textVariants({ variant: "hint" })}>{t("route.pointList.waypointsFull")}</p>
