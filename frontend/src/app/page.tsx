@@ -57,7 +57,7 @@ function HomeMap({ open }: { open: boolean }) {
   const profileLayers = useProfileLayers();
 
   // 生成の条件（「ルート設定」の入力）と走行条件。
-  const conditions = useGenerationConditions({ onOriginPlace: setManualLocation });
+  const conditions = useGenerationConditions({ onOriginPlace: setManualLocation, originLocated });
   // 出発地が、探して置いたときの位置のままなら、その候補（名前を出す）。
   const originFound = originManual ? conditions.foundAt(location) : null;
   // 地図を寄せる地点（住所の検索で置いた地点・取り直した現在地）。住所の検索で置くたびにそこへ寄せる（ピンを直すのは

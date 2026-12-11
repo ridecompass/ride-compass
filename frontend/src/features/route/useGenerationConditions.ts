@@ -54,13 +54,15 @@ function applyEachField<T extends object>(apply: { [K in keyof T]-?: (value: T[K
 interface GenerationConditionsInputs {
   /** 地図で出発地を置いたとき（出発地は位置の取得と同じ持ち主が持つ）。 */
   onOriginPlace: (point: Coordinates) => void;
+  /** 出発地が分かっているか（取れたか、手で置いたか）。 */
+  originLocated: boolean;
 }
 
 /**
  * 生成の条件（「ルート設定」の入力）: 周回か・距離の目標を決めるか・距離・候補数・地点（出発地以外）・つまみと倍率・避け方と、地図のタップで
  * 置く地点の選びと、保存したコースでの入れ替え。
  */
-export function useGenerationConditions({ onOriginPlace }: GenerationConditionsInputs) {
+export function useGenerationConditions({ onOriginPlace, originLocated }: GenerationConditionsInputs) {
   const t = useTranslations();
   // 経由地（通る順）。
   const [waypoints, setWaypoints] = useState<Coordinates[]>([]);
@@ -79,24 +81,26 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
   const clearDestination = useCallback(() => setDestination(null), []);
   const destination = loop ? null : placedDestination;
 
-  // 選んでいる地点（地図のタップが置く地点）。何も選んでいない間は、目的地へ向かうのに目的地が無ければ目的地（読み込み直して
-  // 目的地の形で始まっても、地図をタップすれば目的地が置かれる）、ほかは出発地。周回で目的地を使わない間も出発地——
+  // 選んでいる地点（地図のタップが置く地点）。何も選んでいない間は、出発地が分かっていて、目的地へ向かうのに目的地が無ければ
+  // 目的地（読み込み直して目的地の形で始まっても、地図をタップすれば目的地が置かれる）、ほかは出発地。出発地が分からない間は
+  // 出発地——地図のタップで、まず出発地を置く。周回で目的地を使わない間も出発地——
   // 周回を作る人が地図を触っても目的地が置かれず、選ばれて見える行の地点と置かれる地点がいつも同じになる。
   // 経由地を減らす操作は、選んでいる経由地も同じ操作の中で直す。
   const [chosenPoint, setChosenPoint] = useState<PointTarget | null>(null);
   const selectedPoint = useMemo<PointTarget>(() => {
-    if (chosenPoint === null) return { role: !loop && placedDestination === null ? "destination" : "origin" };
+    if (chosenPoint === null)
+      return { role: originLocated && !loop && placedDestination === null ? "destination" : "origin" };
     return chosenPoint.role === "destination" && loop ? { role: "origin" } : chosenPoint;
-  }, [chosenPoint, loop, placedDestination]);
+  }, [chosenPoint, originLocated, loop, placedDestination]);
 
   const selectPoint = useCallback((target: PointTarget) => setChosenPoint(target), []);
-  // 形を切り替える。目的地へ切り替えて目的地がまだ無ければ、目的地を選ぶ（次に地図を押すと目的地が置かれる）。
+  // 形を切り替えると、選んでいる地点を既定へ戻す（目的地へ切り替えれば、上の既定が目的地を選ぶ）。
   const switchShape = useCallback(
     (nextLoop: boolean) => {
       setLoop(nextLoop);
-      if (!nextLoop && placedDestination === null) setChosenPoint({ role: "destination" });
+      setChosenPoint(null);
     },
-    [setLoop, placedDestination],
+    [setLoop],
   );
   // 通る順の並び（出発地・経由地・目的地。周回の間は目的地を除く）の`from`番目を`to`番目へ動かし、置いた位置の役割にする。
   // 置いていない目的地は空の席として並びの末尾にあり、経由地をそこへ動かすと目的地になる。出発地は位置の持ち主が持つので、

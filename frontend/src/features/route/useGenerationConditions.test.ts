@@ -24,7 +24,7 @@ import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 
 function renderConditions() {
   const onOriginPlace = vi.fn();
-  const rendered = renderHook(() => useGenerationConditions({ onOriginPlace }));
+  const rendered = renderHook(() => useGenerationConditions({ onOriginPlace, originLocated: true }));
   return { ...rendered, onOriginPlace };
 }
 
