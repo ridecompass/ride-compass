@@ -16,7 +16,7 @@ import CreateRouteButton from "./CreateRouteButton";
 const PROGRESS = translate("route.generation.running", { seconds: "3" });
 
 describe("生成", () => {
-  it.each([
+  it.each<[string, { running: boolean; conditionsDirty: boolean; markDirty?: boolean }, string]>([
     ["作っている間は、進み方", { running: true, conditionsDirty: false }, PROGRESS],
     [
       "条件を変えたあとは、変えたことを添えた名前",
