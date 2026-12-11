@@ -127,7 +127,7 @@ export default function HomeMapPane({
     ) : null;
 
   return (
-    <div ref={paneRef} className="app-map-pane relative min-h-0 flex-1">
+    <div ref={paneRef} className="app-map-pane relative min-h-0 flex-1" onPointerDown={place.dismissLocateError}>
       <MapView
         routes={route.mapRoutes}
         {...splice.map}

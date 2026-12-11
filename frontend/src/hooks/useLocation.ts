@@ -12,6 +12,8 @@ export const HOW_TO_PLACE_ORIGIN = translate("common.location.howToPlaceOrigin")
 // 位置が取れないときの初期地点（東京都北区・王子駅付近）。ここからはルートを生成せず、天候・警報も取らない。
 const DEFAULT_LOCATION: Coordinates = { latitude: 35.7597, longitude: 139.7387 };
 const GEOLOCATION_TIMEOUT_MS = 8000;
+/** 「現在地に移動」が取れなかった文を出しておく長さ（文を読み終える長さ）。位置が分からないことは`locationFailure`の印が残すので、文は知らせたら消す。 */
+export const LOCATE_ERROR_SHOWN_MS = 5000;
 
 interface Origin {
   point: Coordinates;
@@ -32,7 +34,10 @@ interface UseLocationResult {
    * 出さない（許可ダイアログへの応答はどんな長さの待ちも超えうるので、時間で待たない）。 */
   locationFailure: FetchFailure | null;
   locating: boolean;
+  /** 「現在地に移動」が取れなかった文。`LOCATE_ERROR_SHOWN_MS`が経つか`dismissLocateError`で消える。 */
   locateError: string | null;
+  /** 取れなかった文を消す（地図に触れたとき）。 */
+  dismissLocateError: () => void;
   /** 「現在地に移動」: 現在地を取り直し、取れたら`onLocated`へ渡す。分かっている出発地は動かさない。 */
   locateMe: (onLocated?: (point: Coordinates) => void) => void;
   /** 「出発地を現在地に戻す」: 現在地を取り直し、出発地もそこへ置く。走行モードの間は取り直さず、走行モードが受けた位置へ置く。 */
@@ -107,6 +112,12 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
     },
     [requestPosition],
   );
+  useEffect(() => {
+    if (locateError === null) return;
+    const timer = setTimeout(() => setLocateError(null), LOCATE_ERROR_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [locateError]);
+  const dismissLocateError = useCallback(() => setLocateError(null), []);
   const locateMe = useCallback((onLocated?: (point: Coordinates) => void) => locate(false, onLocated), [locate]);
   const resetOriginToCurrent = useCallback(() => {
     if (ridingAt === null) {
@@ -150,6 +161,7 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
     locationFailure,
     locating,
     locateError,
+    dismissLocateError,
     locateMe,
     resetOriginToCurrent,
     setManualLocation,
