@@ -19,7 +19,7 @@ interface ValueChipProps {
   /** 読み上げの名前（何の値か）。 */
   name: string;
   usage: string;
-  /** ▽ を付け、押すと開くことを示す（狭い横の帯では付けない）。 */
+  /** ▽ を付け、押すと開くことを示す。付けない札は狭い横の帯向けで、左右の余白も詰める。 */
   disclosure: boolean;
   linked?: boolean;
   /** 候補を作ったときから値を変えたことの読み上げの文。あれば札を注意の色にする。 */
@@ -43,7 +43,8 @@ export function ValueChip({ name, usage, disclosure, linked = false, changed, la
           variant="secondary"
           size="md"
           className={cn(
-            "flex-none gap-1 px-2 tabular-nums",
+            "flex-none gap-1 tabular-nums",
+            disclosure ? "px-2" : "px-1",
             linked && LENS_LINK_CLASS,
             changed !== undefined && "border-warning-strong bg-warning-soft",
           )}
