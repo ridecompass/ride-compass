@@ -1,14 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useState } from "react";
 
 import { translate } from "@/i18n/config";
 
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import { DISTANCE_STEP_KM } from "@/features/route/savedConditions";
-import { Button } from "@/components/ui/Button/Button";
 import { Toggle } from "@/components/ui/Toggle/Toggle";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
@@ -16,7 +14,6 @@ import Ruler, { type RulerFrame } from "@/components/ui/Ruler/Ruler";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { cn } from "@/lib/cn";
-import { DisclosureMark } from "@/components/ui/icons/marks";
 
 export type DistanceConditions = Pick<
   GenerationConditionsState,
@@ -104,44 +101,5 @@ export function DistanceSetting({ conditions }: { conditions: DistanceConditions
         />
       </InfoPopover>
     </div>
-  );
-}
-
-/** 「ルート生成」の右につなぐ距離の操作。押すと、ボタンの上に距離の目盛りを開く。 */
-export function DistanceChip({
-  conditions,
-  variant,
-}: {
-  conditions: DistanceConditions;
-  variant: "primary" | "secondary";
-}) {
-  const t = useTranslations();
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
-  const value = distanceText(conditions.distanceTargeted, conditions.distanceInput);
-  return (
-    <>
-      <Button
-        variant={variant}
-        size="lg"
-        className={cn(
-          "flex-none gap-1 rounded-l-none px-3 tabular-nums",
-          variant === "primary" ? "border-l-white/40" : "border-l-0",
-        )}
-        aria-expanded={open}
-        aria-controls={panelId}
-        data-state={open ? "open" : "closed"}
-        onClick={() => setOpen(!open)}
-        usage={t("route.routeForm.distanceUsage")}
-      >
-        {t("route.routeForm.distanceChip", { loop: String(conditions.loop), value })}
-        <DisclosureMark className={cn(open && "rotate-180")} />
-      </Button>
-      {open && (
-        <div id={panelId} className="order-first min-w-0 basis-full pb-2">
-          <DistanceSetting conditions={conditions} />
-        </div>
-      )}
-    </>
   );
 }

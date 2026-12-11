@@ -32,6 +32,10 @@ interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   onPlaceOnMap: () => void;
   /** 右に続ける、行ごとに違う操作。 */
   children: ReactNode;
+  /** 名前の右に置き、スマホの小の段でも見せるもの（出発地の行の出発時刻の札）。 */
+  end?: ReactNode;
+  /** 名前の下の段に置き、スマホの小の段でも見せるもの（出発地の行の巡航速度と距離の札）。 */
+  below?: ReactNode;
 }
 
 /**
@@ -52,6 +56,8 @@ export default function PointRow({
   onOpen,
   onPlaceOnMap,
   children,
+  end,
+  below,
   className,
   ...rowProps
 }: PointRowProps) {
@@ -90,6 +96,7 @@ export default function PointRow({
           {name ?? (placeholder || title)}
         </span>
       </Button>
+      {end}
       {/* 行ごとの操作は名前と同じ段の右に置く。スマホの小の段では隠し、行を押して開く小窓と中の段に任せる。 */}
       <div className={cn("ml-auto flex flex-none items-center gap-0.5", SHEET_SMALL_HIDDEN)}>{children}</div>
       {selected && (
@@ -128,6 +135,7 @@ export default function PointRow({
           </Button>
         </div>
       )}
+      {below && <div className="flex basis-full items-center gap-1 py-1 pl-name">{below}</div>}
     </li>
   );
 }

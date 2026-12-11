@@ -146,10 +146,11 @@ describe("RouteForm 経由地を足す", () => {
     expect(pointRows()).toHaveLength(3);
   });
 
-  it("経由地を上限まで置いたあとは「経由地を追加」を押せない", () => {
+  it("経由地を上限まで置いたあとは、「経由地を追加」の所が上限の文に替わる", () => {
     renderForm({ waypoints: waypointsOf(routeGenerateConfig.max_waypoints) });
 
-    expect(button(ADD_WAYPOINT)).toBeDisabled();
+    expect(screen.queryByRole("button", { name: ADD_WAYPOINT })).toBeNull();
+    expect(screen.getByText(translate("route.pointList.waypointsFull"))).toBeInTheDocument();
   });
 });
 

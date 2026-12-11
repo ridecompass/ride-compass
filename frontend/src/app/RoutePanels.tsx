@@ -12,7 +12,7 @@ import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
 import type { MapTheme } from "@/lib/mapTheme";
 import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
-import { MobileGenerateBar, type SettingsTab } from "@/features/route/RouteForm/RouteForm";
+import { GenerateSplitButton, type SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
 import RouteOutcome, { RouteOutcomeDetail } from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
@@ -31,8 +31,8 @@ interface RoutePanelsProps {
   isMobile: boolean;
   navigating: boolean;
   route: ReturnType<typeof useRoutePlanner>;
-  /** 生成の条件（スマホの板の下の距離と、詳しい条件の見出しの候補数）。 */
-  conditions: ComponentProps<typeof MobileGenerateBar>["conditions"] &
+  /** 生成の条件（スマホの板の見出しの形の選び手と、詳しい条件の見出しの候補数）。 */
+  conditions: ComponentProps<typeof GenerateSplitButton>["conditions"] &
     ComponentProps<typeof RouteCountPicker>["routeCount"];
   profileLayers: ProfileLayerSelection;
   /** 地図の地の明るさ（候補のカードの帯の色の組）。 */
@@ -42,8 +42,6 @@ interface RoutePanelsProps {
   onSettingsTabChange: (tab: SettingsTab) => void;
   /** 条件（`RouteForm`）。 */
   conditionsBody: ReactNode;
-  /** スマホの板の下の「ルート生成」の左に置くもの（`MobileGenerateBar`の`lead`）。 */
-  generateLead: ReactNode;
   /** 詳しい条件のタブの中身（`RouteDetailsForm`）。 */
   detailsBody: ReactNode;
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
@@ -76,24 +74,36 @@ function outcomeParts({ route, profileLayers, mapTheme, onRide, panels, isMobile
   };
 }
 
-/** 詳しい条件の見出し: 条件へ戻る口とタブ列（スマホは右に候補数）。 */
+/**
+ * 詳しい条件の見出し: 条件へ戻る口とタブ列。スマホは1行目に条件へ戻る口と`generate`（「▼周回｜ルート生成」）、2行目にタブ列と`end`（候補数）を置く。
+ */
 function DetailsHeader({
   onSettingsTabChange,
+  generate,
   end,
-}: Pick<RoutePanelsProps, "onSettingsTabChange"> & { end?: ReactNode }) {
+}: Pick<RoutePanelsProps, "onSettingsTabChange"> & { generate?: ReactNode; end?: ReactNode }) {
   const t = useTranslations("route.settingsTabs");
+  const back = (
+    <BackButton usage={t("backToGenerateUsage")} onClick={() => onSettingsTabChange("generate")}>
+      {t("backToGenerate")}
+    </BackButton>
+  );
+  if (generate === undefined)
+    return (
+      <SplitRow
+        start={
+          <span className="flex items-center gap-2">
+            {back}
+            <SettingsTabsList />
+          </span>
+        }
+      />
+    );
   return (
-    <SplitRow
-      start={
-        <span className="flex items-center gap-2">
-          <BackButton usage={t("backToGenerateUsage")} onClick={() => onSettingsTabChange("generate")}>
-            {t("backToGenerate")}
-          </BackButton>
-          <SettingsTabsList />
-        </span>
-      }
-      end={end}
-    />
+    <div className="flex flex-col gap-2">
+      <SplitRow start={back} end={generate} />
+      <SplitRow start={<SettingsTabsList />} end={end} />
+    </div>
   );
 }
 
@@ -216,17 +226,14 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   if (panels.mobileFace === "routeSettings") {
     const backToOutcome = route.results.routes.length > 0 && (
-      <SplitRow
-        start={
-          <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.setMobileFace("routeOutcome")}>
-            {t("route.panels.backToOutcomeCount", { count: String(route.results.routes.length) })}
-          </BackButton>
-        }
-      />
+      <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.setMobileFace("routeOutcome")}>
+        {t("route.panels.backToOutcomeCount", { count: String(route.results.routes.length) })}
+      </BackButton>
     );
-    // 条件の顔は、候補へ戻る口を見出しに置く（無ければ見出しを持たない）。詳しい条件の顔は「詳しい条件」から開き、見出しの左の戻る口で
-    // 条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。条件は詳しい条件の間も隠すだけで残す（探しかけの
-    // 地点の下書きを失わない）。詳しい条件の中身も、条件の顔の間はタブが隠す。
+    const generate = <GenerateSplitButton conditions={props.conditions} generation={route.generation} />;
+    // どの段でも、一番上の行の右に「▼周回｜ルート生成」を置く。条件の顔は左に候補へ戻る口を置く。詳しい条件の顔は「詳しい条件」から
+    // 開き、左の戻る口で条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。条件は詳しい条件の間も隠すだけで
+    // 残す（探しかけの地点の下書きを失わない）。詳しい条件の中身も、条件の顔の間はタブが隠す。
     const details = settingsTab !== "generate";
     return (
       <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
@@ -237,16 +244,16 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
             details ? (
               <DetailsHeader
                 onSettingsTabChange={onSettingsTabChange}
+                generate={generate}
                 end={<RouteCountPicker routeCount={props.conditions} />}
               />
             ) : (
-              backToOutcome || null
+              <SplitRow start={backToOutcome || undefined} end={generate} />
             )
           }
         >
           <div hidden={details}>{conditionsBody}</div>
           {detailsBody}
-          <MobileGenerateBar conditions={props.conditions} generation={route.generation} lead={props.generateLead} />
         </BottomSheet>
       </Tabs>
     );

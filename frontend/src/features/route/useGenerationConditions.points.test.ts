@@ -76,6 +76,16 @@ describe("地点", () => {
     expect(result.current.selectedPoint).toEqual({ role: "destination" });
   });
 
+  it("目的地へ向かうのに目的地が無い間は、何も選ばなくても目的地を選んでいて、置いたあとも選んだままにする", () => {
+    const { result } = renderConditions();
+
+    act(() => result.current.placeAtSelected(A, null));
+    act(() => result.current.placeAtSelected(B, null));
+
+    expect(result.current.destination).toEqual(B);
+    expect(result.current.selectedPoint).toEqual({ role: "destination" });
+  });
+
   it("新しい経由地を選んで置くと足して、足した経由地を選ぶ（次の空の行を足さない）", () => {
     const { result } = renderConditions();
     addWaypoints(result, [A]);
@@ -122,10 +132,10 @@ describe("地点", () => {
   it.each([
     // 番号を詰めた後ろの経由地を選んだままにすると、地図のタップが選んでいない経由地を動かす。
     {
-      label: "選んだ経由地が消えたら、出発地を選んでいることに戻る",
+      label: "選んだ経由地が消えたら、何も選んでいないときの地点（目的地が無い間は目的地）に戻る",
       selected: 1,
       removed: 1,
-      after: { role: "origin" },
+      after: { role: "destination" },
     },
     {
       label: "前の経由地が消えたら、選んだ経由地の番号を詰める",

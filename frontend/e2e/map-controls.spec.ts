@@ -34,8 +34,10 @@ const RIGHT_COLUMN = new RegExp(
 
 type ColumnButton = { name: string; onTop: boolean; top: number; bottom: number };
 
-/** 走っていない間の列: 拡大・縮小と方位磁針の下に、出発時刻・巡航速度・現在地に移動・ストリートビュー・走行モードを積む。 */
+/** 走っていない間の列: 拡大・縮小と方位磁針の下に、出発時刻・巡航速度（PC だけ。スマホは板の旅程の札が持つ）・現在地に移動・
+ * ストリートビュー・走行モードを積む。 */
 const NOT_RIDING = { head: [ZOOM_IN, ZOOM_OUT], compass: COMPASS, stacked: 5 };
+const MOBILE_NOT_RIDING = { ...NOT_RIDING, stacked: 3 };
 
 /** 右の列のボタンの名前・押す点で最前面にあるか・上端と下端（上から順）。 */
 async function rightColumnButtons(page: Page): Promise<ColumnButton[]> {
@@ -81,7 +83,7 @@ test("スマホ: 地図の下に「ルート設定」の板を出していても
 }) => {
   await openMobileApp(page);
   await openMobileSheet(page, "settings");
-  await expectColumnSound(page, NOT_RIDING);
+  await expectColumnSound(page, MOBILE_NOT_RIDING);
 });
 
 test("PC: 地図の右の列のボタンはほかの部品の下に潜らず、互いに重ならない", async ({ page }) => {

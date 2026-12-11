@@ -79,14 +79,15 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
   const clearDestination = useCallback(() => setDestination(null), []);
   const destination = loop ? null : placedDestination;
 
-  // 選んでいる地点（地図のタップが置く地点）。何も選んでいない・周回で目的地を使わない間は出発地——
+  // 選んでいる地点（地図のタップが置く地点）。何も選んでいない間は、目的地へ向かうのに目的地が無ければ目的地（読み込み直して
+  // 目的地の形で始まっても、地図をタップすれば目的地が置かれる）、ほかは出発地。周回で目的地を使わない間も出発地——
   // 周回を作る人が地図を触っても目的地が置かれず、選ばれて見える行の地点と置かれる地点がいつも同じになる。
   // 経由地を減らす操作は、選んでいる経由地も同じ操作の中で直す。
   const [chosenPoint, setChosenPoint] = useState<PointTarget | null>(null);
-  const selectedPoint = useMemo<PointTarget>(
-    () => (chosenPoint === null || (chosenPoint.role === "destination" && loop) ? { role: "origin" } : chosenPoint),
-    [chosenPoint, loop],
-  );
+  const selectedPoint = useMemo<PointTarget>(() => {
+    if (chosenPoint === null) return { role: !loop && placedDestination === null ? "destination" : "origin" };
+    return chosenPoint.role === "destination" && loop ? { role: "origin" } : chosenPoint;
+  }, [chosenPoint, loop, placedDestination]);
 
   const selectPoint = useCallback((target: PointTarget) => setChosenPoint(target), []);
   // 形を切り替える。目的地へ切り替えて目的地がまだ無ければ、目的地を選ぶ（次に地図を押すと目的地が置かれる）。
@@ -151,8 +152,11 @@ export function useGenerationConditions({ onOriginPlace }: GenerationConditionsI
   const placeAtSelected = useCallback(
     (point: Coordinates, spot: PlaceCandidate | null) => {
       if (selectedPoint.role === "origin") onOriginPlace(point);
-      else if (selectedPoint.role === "destination") setDestination(point);
-      else if (selectedPoint.index !== null) moveWaypoint(selectedPoint.index, point);
+      else if (selectedPoint.role === "destination") {
+        setDestination(point);
+        // 何も選んでいないまま既定で目的地を置いたときも、置いた目的地を選んだままにする（続けてタップすると置き直す）。
+        setChosenPoint(selectedPoint);
+      } else if (selectedPoint.index !== null) moveWaypoint(selectedPoint.index, point);
       else if (!waypointsFull(waypoints)) {
         addWaypoint(point);
         setChosenPoint({ role: "waypoint", index: waypoints.length });

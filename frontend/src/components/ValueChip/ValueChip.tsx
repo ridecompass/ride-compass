@@ -1,0 +1,60 @@
+"use client";
+
+import type { ReactNode } from "react";
+
+import { Button } from "@/components/ui/Button/Button";
+import { DisclosureMark } from "@/components/ui/icons/marks";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
+import { cn } from "@/lib/cn";
+import { LENS_LINK_CLASS, LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
+
+/** 開いても中の欄へは移さない。日時の欄へ移ると、端末が欄の一部（年）を選んだ見た目で出す。読み上げとキーボードのために、面そのもの
+ * （Radix が tabIndex=-1 を付ける）へ移す。 */
+export function focusPopoverItself(event: Event) {
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+}
+
+interface ValueChipProps {
+  /** 読み上げの名前（何の値か）。 */
+  name: string;
+  usage: string;
+  /** ▽ を付け、押すと開くことを示す（狭い横の帯では付けない）。 */
+  disclosure: boolean;
+  linked?: boolean;
+  /** 札の文字。 */
+  label: ReactNode;
+  /** 吹き出しの中の部品。 */
+  children: ReactNode;
+}
+
+/**
+ * 値の札: 押すと、その値の部品だけを吹き出しで板の上に開く。開いている札は、押した部品と分かるよう選んだ見た目にする
+ * （Radix が付ける `data-state=open` を Button の見た目が読む）。
+ */
+export function ValueChip({ name, usage, disclosure, linked = false, label, children }: ValueChipProps) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="secondary"
+          size="md"
+          className={cn("flex-none gap-1 px-2 tabular-nums", linked && LENS_LINK_CLASS)}
+          aria-label={name}
+          aria-description={linked ? LENS_LINK_DESCRIPTION : undefined}
+          usage={usage}
+        >
+          {label}
+          {disclosure && <DisclosureMark />}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        className="flex w-[min(90vw,26rem)] max-w-(--radix-popover-content-available-width) flex-col px-3 py-2"
+        onOpenAutoFocus={focusPopoverItself}
+      >
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}

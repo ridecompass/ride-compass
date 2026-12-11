@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { translate } from "@/i18n/config";
-import { expandMobileSheet, KEYBOARD_HEIGHT, openMapApp, openMobileApp, openMobileSheet } from "./fixtures";
+import { chooseShapeInSheet, expandMobileSheet, KEYBOARD_HEIGHT, openMapApp, openMobileApp, openMobileSheet } from "./fixtures";
 
 const DESTINATION = translate("common.pin.destination");
 const DESTINATION_SHAPE = translate("route.shape.destination");
@@ -133,7 +133,7 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
     routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates } })),
   });
   const settings = await openMobileSheet(page, "settings");
-  await settings.getByRole("radio", { name: DESTINATION_SHAPE }).click();
+  await chooseShapeInSheet(settings, "destination");
   await expandMobileSheet(settings);
   await settings.getByRole("button", { name: UNSET_ROW, exact: true }).click();
   const searchBox = page.getByRole("searchbox", { name: SEARCH_BOX });
@@ -175,7 +175,7 @@ test("モバイル: 小窓を開いている間の「戻る」は小窓だけを
   await openMobileApp(page);
   const appUrl = page.url();
   const settings = await openMobileSheet(page, "settings");
-  await settings.getByRole("radio", { name: DESTINATION_SHAPE }).click();
+  await chooseShapeInSheet(settings, "destination");
   await expandMobileSheet(settings);
   const searchButton = settings.getByRole("button", { name: UNSET_ROW, exact: true });
   const closeButton = page.getByRole("button", { name: translate("route.search.close") });

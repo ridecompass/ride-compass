@@ -266,9 +266,16 @@ export async function generateRoutes(page: Page, { distanceKm = 20 }: { distance
   return generateInMobileSheet(page, sheet);
 }
 
-/** 開いている「ルート設定」の板（周回）の距離のチップで目盛りを開き、1周の長さを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。 */
+/** スマホの「ルート設定」の板の見出しの「▼周回」を開き、作るルートの形を`shape`にする（選ぶと吹き出しは閉じる）。 */
+export async function chooseShapeInSheet(sheet: Locator, shape: "loop" | "destination") {
+  await sheet.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.shape")}`) }).click();
+  await sheet.page().getByRole("radio", { name: translate(`route.shape.${shape}`) }).click();
+}
+
+/** 開いている「ルート設定」の板（周回）の距離の札で目盛りの吹き出しを開き、1周の長さを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。 */
 export async function setDistance(sheet: Locator, distanceKm: number) {
-  const ruler = sheet.getByRole("slider", { name: translate("route.routeForm.loopLength"), exact: true });
+  // 目盛りは板の上の吹き出し（ページの直下に描く）に開く。
+  const ruler = sheet.page().getByRole("slider", { name: translate("route.routeForm.loopLength"), exact: true });
   const chip = new RegExp(`^${translate("route.routeForm.distanceChip", { loop: "true", value: "" })}`);
   if (!(await ruler.isVisible())) await sheet.getByRole("button", { name: chip }).click();
   await ruler.focus();

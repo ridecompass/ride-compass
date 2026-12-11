@@ -6,7 +6,7 @@ import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { SHEET_SMALL_HIDDEN } from "@/components/BottomSheet/BottomSheet";
 import { List } from "@/components/ui/List/List";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
-import { LocateIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
+import { LocateIcon } from "@/components/ui/icons/icons";
 import { ReorderHandleIcon } from "@/components/ui/icons/lucideIcons";
 import { Popover } from "@/components/ui/Popover/Popover";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
@@ -27,7 +27,8 @@ import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 import PointRow from "./PointRow";
 import { PointPopoverAnchor, usePointPopoverFocus } from "./PointPopoverPlacement";
 import { useReorderDrag } from "./useReorderDrag";
-import { RemoveMark } from "@/components/ui/icons/marks";
+import { AddMark, RemoveMark } from "@/components/ui/icons/marks";
+import { LoopEndMark, WaypointCountMark } from "./Itinerary";
 
 type PointListConditions = Pick<
   GenerationConditionsState,
@@ -71,8 +72,12 @@ export interface PointListProps {
   savedPlaces: SavedPlacesState;
   /** 地図をタップすると選んでいる地点を置けるか（置けない間は、置き方の文と小窓の「地図で指定」から地図を外す）。 */
   placing: boolean;
-  /** 「経由地を追加」と同じ行の右に置く操作。 */
+  /** 一覧の下の行の右に置く操作。 */
   footer?: ReactNode;
+  /** スマホの旅程の札（出発時刻は出発地の行の右に、巡航速度と距離はその下の段に置く）。渡すと、印を縦の1本の線でつなぐ。 */
+  itinerary?: { departure: ReactNode; pace: ReactNode };
+  /** 経由地の行を「経由地 {count}件」の1行に畳んで見せるか（スマホの小の段）。 */
+  waypointsFolded?: boolean;
 }
 
 type PointNamesSource = Pick<PointListProps, "origin" | "originManual" | "originLocated" | "originFound"> & {
@@ -121,6 +126,8 @@ export default function PointList({
   savedPlaces,
   placing,
   footer,
+  itinerary,
+  waypointsFolded = false,
 }: PointListProps) {
   const t = useTranslations();
   const isMobile = useIsMobile();
@@ -243,13 +250,28 @@ export default function PointList({
     </PointRow>
   );
 
-  const addWaypoint = {
-    disabled: full,
-    onClick: () => conditions.selectPoint(newWaypoint),
-    usage: full
-      ? t("route.pointList.waypointsFull")
-      : t("route.pointList.addWaypointUsage", { placing: String(placing) }),
-  };
+  // 「経由地を追加」は最後の経由地と終点の間に置き、上限まで置いたらその場所で足せないことを言う。
+  const addRow = !adding && (
+    <li
+      key="add"
+      className={cn("flex min-h-9 items-center pl-[calc(var(--spacing-name)+0.5rem+1px)]", SHEET_SMALL_HIDDEN)}
+    >
+      {full ? (
+        <p className={textVariants({ variant: "hint" })}>{t("route.pointList.waypointsFull")}</p>
+      ) : (
+        <Button
+          variant="text"
+          size="sm"
+          className={EDGE_START}
+          onClick={() => conditions.selectPoint(newWaypoint)}
+          usage={t("route.pointList.addWaypointUsage", { placing: String(placing) })}
+        >
+          <AddMark />
+          {t("route.pointList.addWaypoint")}
+        </Button>
+      )}
+    </li>
+  );
 
   return (
     // 小窓を開いている間は外の操作を止める（地図のタップは小窓を閉じるだけで、選んだ地点を置かない。置くのは閉じてから）。
@@ -263,6 +285,13 @@ export default function PointList({
       {/* 行の塗りの内の余白と枠の分だけ一覧を板の端の左へ出し、印を板の端に、名前を名前の列にそろえる（塗りが左へはみ出す）。
           右へは出さない: 右へ出た分は親の中身の幅に数えられ、親が横にはみ出す。 */}
       <List ordered ref={listRef} aria-label={t("route.pointList.order")} className="relative -ml-2.25">
+        {/* 旅程の縦の線。印の列の中ほどを、出発の印から終わりの印まで通す（印が線の上に描かれる）。 */}
+        {itinerary && (
+          <span
+            aria-hidden="true"
+            className="absolute top-4.5 bottom-4.5 left-[calc(0.5rem+1px+var(--spacing-mark)/2-1px)] w-0.5 bg-border"
+          />
+        )}
         {targets.map((target, index) => {
           const title = pointTitle(target);
           const name = rowNames[index];
@@ -276,6 +305,8 @@ export default function PointList({
               name={name}
               placeholder={isOrigin ? t("route.pointList.originPlaceholder", { howToPlace: howToPlace.short }) : ""}
               usage={t("route.pointList.rowUsage", { title, howToPlace: howToPlace.sentence })}
+              end={isOrigin && itinerary?.departure}
+              below={isOrigin && itinerary?.pace}
               ref={isOrigin ? originRowRef : undefined}
               tabIndex={asked ? -1 : undefined}
               data-point-row
@@ -334,31 +365,30 @@ export default function PointList({
               </Button>
             </PointRow>
           );
-          // 足そうとしている経由地の行は、最後の経由地（無ければ出発地）のすぐ下（目的地の手前）に出す。
-          const rows = [row];
-          if (index === waypoints.length && newRow) rows.push(newRow);
+          // 足そうとしている経由地の行と「経由地を追加」は、最後の経由地（無ければ出発地）のすぐ下（終点の手前）に出す。
+          const rows: ReactNode[] = [row];
+          if (index === 0 && waypointsFolded && waypoints.length > 0)
+            rows.push(
+              <li key="folded" className="flex min-h-9 items-center gap-2 border border-transparent px-2">
+                <WaypointCountMark count={waypoints.length} />
+                <span className={textVariants({ variant: "body" })}>
+                  {t("route.pointList.waypointCount", { count: String(waypoints.length) })}
+                </span>
+              </li>,
+            );
+          if (index === waypoints.length) rows.push(newRow || addRow);
           return rows;
         })}
         {loop && (
           <li className="relative flex min-h-9 items-center gap-2 border border-transparent px-2">
-            <span className="relative inline-flex size-mark flex-none items-center justify-center rounded-full bg-surface text-muted">
-              <LoopRouteIcon size={16} />
-            </span>
+            <LoopEndMark />
             <span className={cn(textVariants({ variant: "body" }), "text-muted min-w-0 flex-auto truncate")}>
               {t("route.pointList.backToOrigin")}
             </span>
           </li>
         )}
       </List>
-      <SplitRow
-        className={SHEET_SMALL_HIDDEN}
-        start={
-          <Button variant="text" size="sm" className={EDGE_START} {...addWaypoint}>
-            {t("route.pointList.addWaypoint")}
-          </Button>
-        }
-        end={footer}
-      />
+      {footer && <SplitRow className={SHEET_SMALL_HIDDEN} start={null} end={footer} />}
       {popover && <PointPopoverAnchor listRef={listRef} />}
       {searching && (
         <PointSearch

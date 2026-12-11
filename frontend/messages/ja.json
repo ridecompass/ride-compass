@@ -183,6 +183,8 @@
       "addWaypoint": "経由地を追加",
       "addWaypointUsage": "目的地の手前に経由地を足す行を出します。行を押して探すか、{placing, select, true {地図で指定するか、} other {}}保存した地点から選びます。",
       "waypointsFull": "経由地はこれ以上指定できません。",
+      "waypointCount": "経由地 {count}件",
+      "waypointCountUsage": "板を広げて、経由地の行を見せます。",
       "order": "地点の順序",
       "originPlaceholder": "出発地を検索{howToPlace}",
       "rowUsage": "{title}を選び、{howToPlace}",
@@ -464,8 +466,7 @@
       "loopLength": "1周の距離",
       "routeLength": "総距離",
       "details": "詳しい条件",
-      "detailsUsage": "負荷・道路の避け方と候補の数を決め、保存したコースを適用します。",
-      "pointsSummaryUsage": "{destinationNeeded, select, true {目的地の行を開いて選びます。} other {出発地と終点の行を開きます。}}"
+      "detailsUsage": "負荷・道路の避け方と候補の数を決め、保存したコースを適用します。"
     },
     "settings": {
       "fetchFailed": "{label}を取得できませんでした。{effect}",
