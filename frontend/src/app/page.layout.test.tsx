@@ -225,7 +225,7 @@ describe("画面の枠", () => {
     expect(inset.layerPaint("background")?.["background-color"]).toBe(dark);
   });
 
-  it("PC の左の列は上から条件（距離の札）・「ルート生成」・候補の見出しの「走行開始」・カード・区間ごとの負荷の順に並び、負荷・道路は「詳しい条件 ›」で地図の上の2枚目の板に開き、「条件へ戻る」で閉じる", async () => {
+  it("PC の左の列は上から条件（距離の札）・「ルート生成」・候補の見出しの「走行開始」・カード・道のりのグラフの順に並び、負荷・道路は「詳しい条件 ›」で地図の上の2枚目の板に開き、「条件へ戻る」で閉じる", async () => {
     jobs.respond([FIRST], LOOP_CONDITIONS);
     const { user } = renderHome();
     await generate(user);
@@ -239,7 +239,7 @@ describe("画面の枠", () => {
       column.getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }),
       column.getByRole("button", { name: translate("route.candidate.ride") }),
       column.getByRole("list", { name: translate("route.outcome.list") }),
-      column.getByRole("tablist", { name: translate("route.profile.tabs") }),
+      column.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) }),
     ];
     topToBottom.slice(1).forEach((below, i) => {
       expect(topToBottom[i].compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

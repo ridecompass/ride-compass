@@ -203,6 +203,7 @@ function HomeMap({ open }: { open: boolean }) {
     conditions,
     profileLayers,
     mapTheme: mapView.look.mapTheme,
+    lens: mapView.look.lens,
     settingsTab,
     onSettingsTabChange: setSettingsTab,
     conditionsBody: (

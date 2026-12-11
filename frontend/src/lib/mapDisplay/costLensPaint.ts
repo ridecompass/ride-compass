@@ -1,7 +1,8 @@
 // 費用のレンズ（総合と費用の軸ごと。どれも1kmあたりの代償の秒）の段の塗りと、値の書き方。地図の道・ルートの線・候補の帯・
 // 道の窓が同じ段と同じ書き方にする。
 import type { MapTheme } from "@/lib/mapTheme";
-import type { MapPaintDeclaration } from "@/lib/mapDisplay/valueScale";
+import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
+import { bandAt, valueBands, type MapPaintDeclaration } from "@/lib/mapDisplay/valueScale";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 /** レンズの値の単位。段の境目も凡例の範囲もこの単位で書く。 */
@@ -22,4 +23,13 @@ export function costLensPaint(presentation: CostLensBands, ground: MapTheme): Ma
 /** レンズの値と事実の数の書き方（整数はそのまま、ほかは小数1桁）。 */
 export function formatLensNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+/** レンズの区間の値（1kmあたりの代償の秒）を、地図のルートの線と同じ段の色にする関数。値が無ければ値なしの色。段の表は1度作り、値ごとに引く。 */
+export function costLensColorOf(
+  presentation: CostLensBands,
+  ground: MapTheme,
+): (value: number | null | undefined) => string {
+  const bands = valueBands(costLensPaint(presentation, ground));
+  return (value) => (value == null ? NO_DATA_LEGEND_BAND.color : bandAt(bands, value).color);
 }

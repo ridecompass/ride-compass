@@ -6,6 +6,7 @@ import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
+import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
 import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
 import { GenerateSplitButton, type SettingsTab } from "@/features/route/RouteForm/RouteForm";
@@ -33,8 +34,10 @@ interface RoutePanelsProps {
     ComponentProps<typeof RouteCountPicker>["routeCount"] &
     Pick<GenerationConditionsState, "clearPoints">;
   profileLayers: ProfileLayerSelection;
-  /** 地図の地の明るさ（候補のカードの帯の色の組）。 */
+  /** 地図の地の明るさ（候補のカードの帯と道のりのグラフの負荷の帯の色の組）。 */
   mapTheme: MapTheme;
+  /** 地図で選んでいる負荷の色分け（道のりのグラフの負荷の帯）。 */
+  lens: LensId;
   /** 「ルート設定」の顔（`generate` は条件、ほかは詳しい条件のタブ）。タブ列は見出し、中身は本文に描くため、両方を囲むここで持つ。 */
   settingsTab: SettingsTab;
   onSettingsTabChange: (tab: SettingsTab) => void;
@@ -58,6 +61,7 @@ function outcomeParts({
   conditions,
   profileLayers,
   mapTheme,
+  lens,
   onRide,
   panels,
   isMobile,
@@ -83,6 +87,7 @@ function outcomeParts({
         splice={splice}
         profileLayers={profileLayers}
         mapTheme={mapTheme}
+        lens={lens}
         mobile={
           isMobile
             ? {
@@ -317,7 +322,12 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
         }
       >
         <div className="contents" hidden={panels.sheetLevel === "closed"}>
-          <RouteOutcomeDetail results={results} profileLayers={props.profileLayers} />
+          <RouteOutcomeDetail
+            results={results}
+            profileLayers={props.profileLayers}
+            lens={props.lens}
+            mapTheme={props.mapTheme}
+          />
         </div>
       </BottomSheet>
     );

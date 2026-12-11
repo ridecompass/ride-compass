@@ -198,27 +198,15 @@
       "backToOrigin": "出発地へ戻る"
     },
     "profile": {
-      "tabs": "標高グラフ",
-      "layerTabUsage": "選んだ情報[標高・道の区分等]を、道のりに沿って出します。",
-      "lensTabUsage": "区間ごとの{quantity}を、負荷の種類ごとの色で積んで道のりに沿って出します。",
-      "lensGuideText": "チェックした種類を積み上げます。高さは区間ごとの{quantity}、色の面積はその種類の負荷の合計です。",
-      "lensPicker": "グラフに表示する負荷",
-      "lensPickerLabel": "負荷の種類",
-      "lensPickerUsage": "グラフに積む負荷の種類を選ぶ一覧を開きます。数字は今積んでいる数です。",
-      "lensRowUsage": "チェックした種類の負荷を、グラフに積みます。選んだ種類はこの端末に保存します。",
+      "chart": "標高グラフ",
+      "chartUsage": "横は道のりです。上から標高、負荷、選んだ道の区分を並べます。",
+      "ascent": "登り {value}m",
       "layerPicker": "グラフに表示する情報",
       "layerPickerLabel": "情報",
-      "layerPickerUsage": "グラフに重ねる情報[標高・道の区分等]を選ぶ一覧を開きます。数字は今重ねている数です。",
-      "tabPickerUsage": "選んでいる方をもう一度押すと、グラフに出すものを選ぶ一覧を開きます。数字は今出している数です。",
-      "layerRowUsage": "チェックした情報を、グラフに重ねて出します。",
+      "layerPickerUsage": "グラフに出す情報[標高・道の区分等]を選ぶ一覧を開きます。数字は今出している数です。",
+      "layerRowUsage": "チェックした情報を、グラフに出します。",
       "legend": "{layer}の凡例",
-      "layerChart": "ルート沿いの情報",
-      "layerChartUsage": "横が道のり、縦が選んだ情報の値、下の帯が選んだ道の区分の色です。",
-      "chooseLayers": "出す情報を選んでください。",
-      "noValues": "{layer}の値がありません。",
-      "range": "{layer} 最高 {max}{unit}・最低 {min}{unit}",
-      "elevation": "標高",
-      "layerTab": "重ねる情報"
+      "elevation": "標高"
     },
     "profileChart": {
       "slider": "{label}（動かすと、その地点を地図に表示）",
@@ -228,8 +216,7 @@
       "waypointArrival": "{name}（{km}km地点・{arrival}）"
     },
     "difficulty": {
-      "chart": "区間ごとの負荷",
-      "usage": "横は道のり、縦はその区間の{quantity}です。色ごとの面積は、その種類の負荷をルート全体で合計した値を表します。"
+      "chart": "区間ごとの負荷"
     },
     "figures": {
       "distance": "距離",
@@ -449,7 +436,6 @@
       "sectionUsage": "このまとまりの行ごとの避け方を開きます。",
       "resetUsage": "道の種類ごとの段を、すべて標準に戻します。",
       "changed": "既定から{count}件変更",
-      "alwaysExcluded": "いつも通らない道",
       "scale": "{label}の避け方",
       "scaleUsage": "この行に当たる道の{wording}を、目盛りの点を押して選びます。\n・長い目盛りは指定なしです。{prefers, select, true {\n・左ほど好んで通ります[遠回りでも選びやすくなります]。} other {}}\n・右ほど避けます[遠回りが小さければ別の道を通ります]。\n・右端は経路から完全に外します。"
     },
