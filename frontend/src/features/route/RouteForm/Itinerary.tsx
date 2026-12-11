@@ -103,7 +103,7 @@ export function ClosedItinerary({
   const pending = !loop && destination === null;
   const changed = (field: ComparedField) => (changedConditions.includes(field) ? CONDITIONS_DIRTY_TEXT : undefined);
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-0.5">
       <PointMark role="origin" originLocated={originLocated} size={22} />
       {ride.departure(false, changed("startTime"))}
       <Leg />
