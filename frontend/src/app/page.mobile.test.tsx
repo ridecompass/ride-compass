@@ -4,7 +4,7 @@
  * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件を変える」「候補へ戻る」で顔が移ること・
  * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補の板へ移り、作り直しをやめると条件の板に残ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
- * 距離は「ルート生成」の右の距離のボタンから選ぶこと・目的地が決まるまで「ルート生成」を押せないこと・
+ * 距離は「ルート生成」の右の距離のボタンから選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
  * 閉じた段の「ルート生成」の左に、どこから何を作るかを出し、押すと開くこと・
  * 中の段の間は地図の左下の全体図を出さないこと。閉じている間に候補が出たら小の段で開き、最後の段を開き直しても覚えていること
  * （閉じた板の見え方は CSS で決まるので、画面の撮影で見る）。
@@ -135,7 +135,7 @@ describe("スマホの板", () => {
     expect(settingsBoard()).toBeInTheDocument();
   });
 
-  it("距離は旅程の距離の札で目盛りを開いて選ぶ。周回は「指定なし」を持たず、目的地は目盛りの左の「指定なし」が入った形から始め、目盛りを動かすと距離を決め、「指定なし」を押すと外し、目盛りに触れると決め直す。目的地が決まるまで「ルート生成」を押せず、地図を押すと目的地が置かれる", async () => {
+  it("距離は旅程の距離の札で目盛りを開いて選ぶ。周回は「指定なし」を持たず、目的地は目盛りの左の「指定なし」が入った形から始め、目盛りを動かすと距離を決め、「指定なし」を押すと外し、目盛りに触れると決め直す。目的地が決まるまで「ルート生成」を押せず、板のすぐ上の地図に目的地を置く案内を出し、地図を押すと目的地が置かれて案内が消える", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const board = () => within(settingsBoard());
@@ -153,8 +153,13 @@ describe("スマホの板", () => {
     expect(createRoute()).toBeEnabled();
     await user.keyboard("{Escape}");
 
+    // 目的地を置く案内は、板の外の地図の上に出る。
+    const placeHint = () => within(document.querySelector<HTMLElement>(".app-map-pane")!).queryByRole("status");
+    expect(placeHint()).not.toBeInTheDocument();
+
     await chooseShape(user, "destination");
     expect(createRoute()).toBeDisabled();
+    expect(placeHint()).toBeInTheDocument();
     expect(chip(false)).toHaveAccessibleName(chipName(false, noDistance));
     await user.click(chip(false));
     expect(noDistanceToggle()).toHaveAttribute("aria-pressed", "true");
@@ -172,6 +177,7 @@ describe("スマホの板", () => {
     // 目的地が無い間は、何も選ばずに地図を押すと目的地が置かれる。
     clickMap(ELSEWHERE);
     expect(createRoute()).toBeEnabled();
+    expect(placeHint()).not.toBeInTheDocument();
   });
 
   it("ルートを作っている間は「キャンセル」を出し、押すと作るのをやめて backend へも伝え、作る前の条件の板に戻る", async () => {

@@ -6,6 +6,7 @@
  * には手順の全部が要る。差なら、隣り合った乗り換えが1つの区間にまとまることも含めて、利用者が
  * 地図で見比べる形そのものになる。
  */
+import { DISTANCE_SHOWN, ROUTE_FIGURES, type RouteFigure } from "@/features/route/routeFigures";
 import { pairedStretches } from "@/features/route/routeSplice";
 import { MINUTE_UNIT, secondsToMinutes } from "@/lib/duration";
 import { roundToDigits, signMark } from "@/lib/numberFormat";
@@ -20,36 +21,25 @@ interface ChangedStretch {
   lengthDiffKm: number;
 }
 
-/** 編集の前後で見比べる指標の1つ。`value`は表示の単位（所要は分）で、値が無ければnull。 */
+/** 編集の前後で見比べる指標の1つ。値は表示の単位（所要は分）。 */
 interface EditMetric {
-  /** 名前の ID（辞書の`route.figures`）。 */
-  figure: "distance" | "duration" | "burden";
+  figure: RouteFigure;
   /** 表示の桁。差を丸めて色を決めるのも同じ桁。 */
   digits: number;
   unit: string;
-  value: (route: RouteCandidate) => number | null;
+  /** 候補の単位（`ROUTE_FIGURES`）から表示の単位へ。 */
+  toShown: (value: number) => number;
 }
 
-/** 見比べる指標（ルートの候補と同じ項目）。編集面とできたルートの「元のルートとの違い」がこの1つの表を読む。 */
+/** 見比べる指標。編集面とできたルートの「元のルートとの違い」がこの1つの表を読む。 */
 const EDIT_METRICS: readonly EditMetric[] = [
-  { figure: "distance", digits: 1, unit: "km", value: (route) => route.distance_km },
-  {
-    figure: "duration",
-    digits: 0,
-    unit: MINUTE_UNIT,
-    value: (route) =>
-      route.estimated_duration_seconds === null ? null : secondsToMinutes(route.estimated_duration_seconds),
-  },
-  {
-    figure: "burden",
-    digits: 0,
-    unit: MINUTE_UNIT,
-    value: (route) => secondsToMinutes(route.penalty.total_seconds),
-  },
+  { figure: "distance", ...DISTANCE_SHOWN, toShown: (km) => km },
+  { figure: "duration", digits: 0, unit: MINUTE_UNIT, toShown: secondsToMinutes },
+  { figure: "burden", digits: 0, unit: MINUTE_UNIT, toShown: secondsToMinutes },
 ];
 
 /** 指標1つの元・編集後と差（編集後 − 元）。値を持たない側があれば差はnull。 */
-export type MetricDifference = Omit<EditMetric, "value"> & {
+export type MetricDifference = Omit<EditMetric, "toShown"> & {
   base: number | null;
   after: number | null;
   delta: number | null;
@@ -64,16 +54,15 @@ export interface EditDifference {
 
 /** 指標ごとの元・編集後と差。編集後がまだ無ければ（評価する前）元の値だけを持つ。 */
 export function metricDifferences(origin: RouteCandidate, edited: RouteCandidate | null): MetricDifference[] {
-  return EDIT_METRICS.map(({ value, ...metric }) => {
+  return EDIT_METRICS.map(({ toShown, ...metric }) => {
+    const value = (route: RouteCandidate) => {
+      const figure = ROUTE_FIGURES[metric.figure](route);
+      return figure === null ? null : toShown(figure);
+    };
     const base = value(origin);
     const after = edited === null ? null : value(edited);
     return { ...metric, base, after, delta: base === null || after === null ? null : after - base };
   });
-}
-
-/** 指標の値の表記（例: `12.3km`・`38分`・`42`）。 */
-export function formatMetric(metric: Pick<MetricDifference, "digits" | "unit">, value: number): string {
-  return `${value.toFixed(metric.digits)}${metric.unit}`;
 }
 
 export function editDifference(origin: RouteCandidate, edited: RouteCandidate): EditDifference {

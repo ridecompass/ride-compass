@@ -85,6 +85,21 @@ describe("生成の結果", () => {
     expect(generation.conditionsDirty).toBe(true);
   });
 
+  it("前の候補を残す候補0件では、backendが目的地を補正しても目的地のピンを前の候補を作った地点のまま動かさない", async () => {
+    const rendered = renderGeneration();
+    placeDestination(rendered, A);
+    backend.respond([route("r1")], used({ destination: A }));
+    await submit(rendered);
+    backend.respond([], used({ destination: A, corrected_destination: B }));
+
+    await submit(rendered);
+
+    const { conditions, generation } = rendered.result.current;
+    expect(conditions.destination).toEqual(A);
+    expect(generation.generatedInput?.destination).toEqual(A);
+    expect(generation.destinationCorrected).toBe(false);
+  });
+
   it("生成が失敗したら文言を失敗として返して知らせ、結果は渡さない。次の生成で消す", async () => {
     const message = "ルート生成がタイムアウトしました";
     const rendered = renderGeneration();
