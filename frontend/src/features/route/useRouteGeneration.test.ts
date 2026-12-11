@@ -95,6 +95,22 @@ describe("送る要求", () => {
 
     expect(backend.sentRequest()).toHaveProperty("distance_km");
   });
+
+  it("作っている間に目的地を消して作れなくなったら、押し直しても要求を出さず、作っている生成も続ける", async () => {
+    const rendered = renderGeneration();
+    placeDestination(rendered, A);
+    backend.jobs.keepRunning();
+    act(() => {
+      void rendered.result.current.generation.submit();
+    });
+    act(() => rendered.result.current.conditions.setDestination(null));
+    expect(rendered.result.current.generation.blocked).toBe("noDestination");
+
+    await submit(rendered);
+
+    expect(backend.jobs.submitted).toHaveLength(1);
+    expect(rendered.result.current.generation.running).toBe(true);
+  });
 });
 
 describe("進み方", () => {

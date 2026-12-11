@@ -108,6 +108,10 @@ class RoadClassDefinitions(StrictModel):
     detail_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     avoidance_classifications: dict[str, AvoidanceClassification]
 
+    def rolling_resistance_tuning_ids(self) -> dict[str, str]:
+        """走行モデルが転がり抵抗に読む分け方の、区分 → 転がり抵抗の較正値のid（分け方を指していなければ空）。"""
+        return self.rolling_resistance_classes.get(self.rolling_resistance_classification or "", {})
+
 
 EMPTY_ROAD_CLASSES = RoadClassDefinitions(
     classifications={},

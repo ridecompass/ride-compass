@@ -117,7 +117,14 @@ LENS_UNIT = "秒/km"
 class LensBands(StrictModel):
     """地図のレンズの色の段。`thresholds`は1kmあたりの代償の秒の段の境目で昇順（段は境目より1つ多い）。"""
 
-    thresholds: list[float]
+    thresholds: list[Annotated[float, Field(allow_inf_nan=False)]]
+
+    @field_validator("thresholds")
+    @classmethod
+    def _thresholds_ascend(cls, thresholds: list[float]) -> list[float]:
+        if any(b <= a for a, b in zip(thresholds, thresholds[1:])):
+            raise ValueError(f"レンズの段の境目は昇順に並べる: {thresholds}")
+        return thresholds
 
 
 class LensScale(StrictModel):
@@ -203,7 +210,7 @@ def check_cost_axes(definitions: CostAxisDefinitions, road_classes: RoadClassDef
     """型の外で決まる不備（材料が在るか・材料の型に合うか・区分の重さに漏れが無いか）。不備が無ければ空。管理APIの書き込みと起動時の読み込みの両方が通す（復元した行は起動時に初めて検査を通る）。道の
     区分を書き換えたときも、今の軸の定義を新しい区分で通し直す。分け方に無い区分の重さは断らない（`surplus_class_weights`）。"""
     problems: list[str] = []
-    rolling = set(road_classes.rolling_resistance_classes.get(road_classes.rolling_resistance_classification or "", {}))
+    rolling = set(road_classes.rolling_resistance_tuning_ids())
     class_ends: dict[str, set[str]] = {
         axis_id: rolling for axis_id, item in EFFORT_AXES.items() if EFFORT_ITEM_RULES[item].number is None}
     class_ends |= {axis_id: set(axis.burden.per_km) for axis_id, axis in definitions.burden.items()
