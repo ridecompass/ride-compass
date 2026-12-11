@@ -21,7 +21,7 @@ export type DistanceConditions = Pick<
 >;
 
 const MAX_DISTANCE_KM = routeGenerateConfig.max_distance_km;
-/** 距離の目標のルーラーのコマ。止まる刻みごとに1コマで（下限は1刻み分）、10kmごとに長い線と数字を、その間の5kmに中の線を置く。 */
+/** 距離の目標のルーラーのコマ。止まる刻みごとに1コマ（下限は1刻み分）。 */
 const DISTANCE_FRAMES: RulerFrame[] = Array.from({ length: Math.floor(MAX_DISTANCE_KM / DISTANCE_STEP_KM) }, (_, i) => {
   const km = rulerKm(i);
   return { label: `${km}km`, tickPosition: km, tickLabel: String(km) };

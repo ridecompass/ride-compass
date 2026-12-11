@@ -40,7 +40,7 @@ export interface RideConditionBarProps {
 
 const subscribeNothing = () => () => {};
 
-/** 巡航速度の目盛り。1km/h刻みで、5km/hごとに長い線と数字を置く。 */
+/** 巡航速度の目盛りのコマ。1km/hごとに1コマ。 */
 const SPEED_FRAMES: RulerFrame[] = Array.from({ length: MAX_SPEED_KMH - MIN_SPEED_KMH + 1 }, (_, i) => {
   const kmh = MIN_SPEED_KMH + i;
   return { label: speedText(kmh), tickPosition: kmh, tickLabel: String(kmh) };
