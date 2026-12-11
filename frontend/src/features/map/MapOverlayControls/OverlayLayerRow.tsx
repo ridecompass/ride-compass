@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import {
   LAYER_DATA_STATUS_LABELS,
@@ -8,7 +9,7 @@ import {
   type MapLayerCategory,
   type MapLayerId,
 } from "@/features/map/layers/mapLayers";
-import { useRowDetails } from "@/features/map/LegendCheckboxList/LegendRow";
+import { useRowDescription, useRowDetails } from "@/features/map/LegendCheckboxList/LegendRow";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { cn } from "@/lib/cn";
@@ -33,7 +34,7 @@ export interface OverlayLayerChip {
   /** ▾を開いたときの、軸ごとの全カテゴリの内訳（表示中・非表示のどちらも含む）。 */
   legendDetails?: readonly LegendFilterSummaryAxis[];
   category?: MapLayerCategory;
-  /** 行の▾から開く説明（短い説明を頭の文に、補足を次の行からつないだ文）。 */
+  /** 行の（i）から開く説明（短い説明を頭の文に、補足を次の行からつないだ文）。 */
   panelHint?: string;
   /** データの取得状態。ONの間だけ状態のドットと▾の中の一文で出す。 */
   dataStatus?: LayerDataStatus;
@@ -68,7 +69,7 @@ export function isLegendFiltered(layer: OverlayLayerChip): boolean {
   return layer.on && (layer.legendDetails ?? []).some((axis) => axis.hiddenKeys.length > 0);
 }
 
-/** ▾で開く凡例の中身。説明も無ければ▾自体を出さない（開いても空になる）。 */
+/** ▾で開く凡例の中身。無ければ▾自体を出さない（開いても空になる）。 */
 function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): ReactNode {
   if (layer.notice) return <p className="text-body m-0 text-foreground">{layer.notice}</p>;
   // 状態のドットの意味を文で読ませる置き場は▾の中（`title`はスマホでは出ない）。
@@ -93,7 +94,7 @@ function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): Rea
   );
 }
 
-/** 一覧の1行。チェックで地図に出し入れし、▾で説明と凡例を行のすぐ下に開く。▾はチェックの`label`の外に
+/** 一覧の1行。チェックで地図に出し入れし、（i）で説明を、▾で凡例を行のすぐ下に開く。（i）と▾はチェックの`label`の外に
  * 置く——中に置くと、押したときに出し入れまで切り替わる。 */
 export default function OverlayLayerRow({
   layer,
@@ -104,8 +105,10 @@ export default function OverlayLayerRow({
   handlers: LegendHandlers;
   onToggle: (id: MapLayerId, on: boolean) => void;
 }) {
+  const t = useTranslations("map.legend");
   const dataStatus = useShownDataStatus(layer.dataStatus);
-  const details = useRowDetails(layer.label, layer.panelHint, panelContentFor({ ...layer, dataStatus }, handlers));
+  const description = useRowDescription(layer.label, layer.panelHint, t("layerInfoUsage"));
+  const details = useRowDetails(layer.label, panelContentFor({ ...layer, dataStatus }, handlers));
   const showStatusDot = layer.on && dataStatus != null;
   const filtered = isLegendFiltered(layer);
   const notes = [
@@ -135,8 +138,14 @@ export default function OverlayLayerRow({
             {filtered && <FilteredMark />}
           </label>
         }
-        control={details.toggle}
+        control={
+          <>
+            {description.toggle}
+            {details.toggle}
+          </>
+        }
       />
+      {description.text}
       {details.region}
     </li>
   );

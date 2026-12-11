@@ -1,6 +1,6 @@
 /**
  * `MapOverlayControls.tsx`——「地図に表示する情報」のボタンが開く一覧が、先頭のルートの行で選んだ候補の線を出し入れし、行のチェックでON/OFFし、
- * 行の▾で説明と内訳・案内・取得状態を行のすぐ下に開いて読ませ、内訳から凡例を絞り込めること。末尾のまとめての操作が、押せるときだけ押せること。
+ * 行の（i）で説明を、▾で内訳・案内・取得状態を行のすぐ下に開いて読ませ、内訳から凡例を絞り込めること。末尾のまとめての操作が、押せるときだけ押せること。
  *
  * ここで見ないもの:
  * - 浮かせた一覧の位置取り・画面端での縮み・外を押すと閉じること → Radix Popover
@@ -66,18 +66,21 @@ describe("一覧の行", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("凡例が無くても説明があれば▾を出し、押すと説明を一覧の中の行の下に開く", async () => {
+  it("説明は▾でなく（i）が行のすぐ下に開き、凡例の無い行は▾を出さない", async () => {
     const { user, list } = await setup([chip("with_hint", { panelHint: "説明文" })]);
-    await user.click(
-      within(list).getByRole("button", { name: translate("map.legend.rowDetails", { label: "with_hint" }) }),
-    );
     expect(
-      within(list).getByRole("region", { name: translate("map.legend.rowDetails", { label: "with_hint" }) }),
-    ).toHaveTextContent("説明文");
+      within(list).queryByRole("button", { name: translate("map.legend.rowDetails", { label: "with_hint" }) }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      within(list).getByRole("button", {
+        name: translate("map.legend.descriptionToggle", { label: "with_hint", open: "false" }),
+      }),
+    );
+    expect(within(list).getByText("説明文")).toBeVisible();
   });
 });
 
-describe("▾の説明と凡例", () => {
+describe("▾の凡例", () => {
   async function openDetails(layer: OverlayLayerChip) {
     const view = await setup([layer]);
     await view.user.click(
