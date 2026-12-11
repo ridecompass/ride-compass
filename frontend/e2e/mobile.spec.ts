@@ -3,6 +3,8 @@ import { translate } from "@/i18n/config";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
+  expandMobileSheet,
+  openMapApp,
   openMobileApp,
   openMobileSheet,
   routeGenerateResponseFixture,
@@ -84,4 +86,65 @@ test("モバイル: 候補0件の理由の窓が、開いている「ルート�
 
   await notice.getByRole("button", { name: translate("common.close") }).click();
   await expect(notice).toBeHidden();
+});
+
+// 観点1（収まる）: 板を閉じた段の旅程の帯は、札と印を縮めずに横1列に並べるので、いちばん狭い幅（320px）で経由地の丸が加わり、
+// 距離が3桁になっても、箱から横にはみ出さない。全状態の走査は経由地を置かないので、ここで置いて測る。
+test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じた段の旅程の帯が箱に収まる", async ({ page }) => {
+  await page.setViewportSize({ ...MOBILE_VIEWPORT, width: 320 });
+  const candidate = {
+    kind: "address",
+    level: "aza",
+    name: "東京都北区王子一丁目",
+    area: null,
+    latitude: 35.7536,
+    longitude: 139.7378,
+  };
+  await openMapApp(page, {
+    storedState: {
+      "ridecompass:distance-km": "100",
+      "ridecompass:distance-targeted": "true",
+      "ridecompass:loop": "true",
+    },
+    routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates: [candidate] } })),
+  });
+  const sheet = await openMobileSheet(page, "settings");
+  await expandMobileSheet(sheet);
+  await sheet.getByRole("button", { name: translate("route.pointList.addWaypoint") }).click();
+  const newWaypoint = translate("route.points.newWaypoint");
+  await sheet
+    .getByRole("button", {
+      name: translate("route.pointRow.name", { title: newWaypoint, name: translate("route.points.unset") }),
+    })
+    .click();
+  const searchBox = page.getByRole("searchbox", { name: translate("route.search.input", { title: newWaypoint }) });
+  await searchBox.fill("王子");
+  await searchBox.press("Enter");
+  await page.getByRole("button", { name: new RegExp(`^${candidate.name}`) }).click();
+
+  // つまみを下へ引くと1段ずつ下がる（中 → 小 → 閉じた段）。
+  const count = sheet.getByRole("button", { name: translate("route.pointList.waypointCount", { count: "1" }) });
+  const grip = sheet.getByRole("button", { name: translate("common.bottomSheet.handle") });
+  for (let i = 0; i < 2; i++) {
+    const g = (await grip.boundingBox())!;
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 120, { steps: 10 });
+    await page.mouse.up();
+  }
+  await expect(count).toBeVisible();
+  await expect(
+    sheet.getByRole("button", {
+      name: translate("route.routeForm.distanceChip", {
+        loop: "true",
+        value: translate("route.routeForm.distanceValue", { distance: "100" }),
+      }),
+    }),
+  ).toBeVisible();
+
+  const band = await count.evaluate((el) => {
+    const row = el.parentElement!;
+    return { scrollWidth: row.scrollWidth, clientWidth: row.clientWidth };
+  });
+  expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);
 });
