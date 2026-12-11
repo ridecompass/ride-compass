@@ -29,9 +29,9 @@ TURN_SIGN_SETBACK_PX = 22
 #: ルートが守る規制の層の凡例の、規制の種類に当たらない通行禁止の縞の行の説明。
 LEGAL_STRIPE_DESCRIPTION = "自転車がいつも通れない道です。ルートは通りません。"
 #: 同じ凡例の、規制の種類の行の説明。行の名前は種類の宣言が持ち、説明は種類を描く絵（縞・一方通行の帯・曲がる所の標識）ごとに持つ。
-REGULATION_STRIPE_DESCRIPTION = "自転車が通れない道です。ルートは通りません（時間を決めた規制は、その時間に通る見込みのとき）。"
-ONE_WAY_BAND_DESCRIPTION = "決まった向きにだけ走れます。ルートは逆向きに走りません（時間を決めた規制は、その時間に通る見込みのとき）。"
-TURN_SIGN_DESCRIPTION = "交差点の手前の標識の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。"
+REGULATION_STRIPE_DESCRIPTION = "自転車が通れない道で、ルートは通りません。"
+ONE_WAY_BAND_DESCRIPTION = "決まった向きにだけ走れ、ルートは逆に走りません。"
+TURN_SIGN_DESCRIPTION = "標識の矢印の向きにだけ曲がれ、ルートもそれに従います。"
 
 #: 規制の種類を地図に描く絵。区間の規制は、向きを持つ種類は一方通行の帯（`band`）、ほかは通れない道の縞（`stripe`）。曲がる所は
 #: 標識か印（`turn`）、区間の終わり（一時停止）は印（`stop`）。
@@ -48,10 +48,10 @@ REGULATION_REFERENCE_RING_WIDTH_PX = 2.5
 REGULATION_REFERENCE_STOP_RADIUS_PX = 3.5
 REGULATION_REFERENCE_TURN_RADIUS_PX = 6.5
 #: 参考の層を押したときの小窓の頭に出す断り。
-REGULATION_REFERENCE_NOTICE = "警察の台帳（JARTIC）の写しで、参考です。ルートと所要時間には使っていません。現地の標識に従ってください。"
+REGULATION_REFERENCE_NOTICE = "警察の台帳（JARTIC）の写しで参考です。現地の標識に従ってください。"
 #: 参考の層の凡例の、種類を描く絵（縞・帯・一時停止の印・曲がる所の印）ごとの説明。時間を決めた規制も時刻によらず描く。
-REGULATION_REFERENCE_STRIPE_DESCRIPTION = "台帳で自転車が通れない道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。"
-REGULATION_REFERENCE_BAND_DESCRIPTION = "台帳で、決まった向きにだけ走れる道です（時間を決めた規制もいつも出します。押すと効く時間が分かります）。"
+REGULATION_REFERENCE_STRIPE_DESCRIPTION = "台帳で自転車が通れない道です。押すと効く時間が分かります。"
+REGULATION_REFERENCE_BAND_DESCRIPTION = "台帳で一方通行の道です。押すと効く時間が分かります。"
 REGULATION_REFERENCE_STOP_DESCRIPTION = "台帳で自転車も一時停止する所です。"
 REGULATION_REFERENCE_TURN_DESCRIPTION = "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です。"
 

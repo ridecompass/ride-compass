@@ -182,7 +182,7 @@ export default function SavedConditionsPanel({ saved, onRecall, onRemove }: Save
         <p className={textVariants({ variant: "hint" })}>
           {tList("empty")}
           <InfoPopover triggerAriaLabel={tList("howToSave")} triggerClassName="ml-1 align-middle">
-            <GuideText text={t("howToSave", { save: t("save"), ...tabNames })} />
+            <GuideText text={t("howToSave", { save: t("save") })} />
           </InfoPopover>
         </p>
       ) : (

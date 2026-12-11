@@ -45,7 +45,7 @@ def _regulated(kind: RegulationKind, label: str, description: str) -> LegalRule:
 PROHIBITED_RULES: dict[str, LegalRule] = {
     "motorway": LegalRule(
         "高速道路・自動車専用道路",
-        "高速道路と、自動車専用の標識のある一般道[バイパス等]。自転車は通れないので、いつも経路から外します。",
+        "高速道路と、自動車専用の一般道[バイパス等]。自転車は通れず、いつも外します。",
         [_fact_is("highway", "motorway", "motorway_link"), _fact_is("motorroad", "yes")],
     ),
     "no_bicycle": LegalRule(
@@ -56,8 +56,7 @@ PROHIBITED_RULES: dict[str, LegalRule] = {
     "closure": _regulated(
         RegulationKind.TRAFFIC_CLOSURE,
         "通行止め・私道",
-        "通行が禁止された道と、関係者だけが通れる道[私道等]。自転車の通行を許す道を除き、経路から外します。時間を決めた通行止めは、"
-        "その時間に通る見込みのときだけ外します。",
+        "通行止めの道と私道。時間を決めた通行止めは、その時間に通るときだけ外します。",
     ),
 }
 
@@ -66,8 +65,7 @@ DIRECTED_PROHIBITED_RULES: dict[str, LegalRule] = {
     "one_way": _regulated(
         RegulationKind.ONE_WAY,
         "一方通行の逆向き",
-        "一方通行の道を、走れる向きの逆へ通ること。自転車を除く一方通行は含みません。いつも経路から外します。時間を決めた一方通行は、"
-        "その時間に通る見込みのときだけ外します。",
+        "一方通行を逆に走ること。時間を決めたものは、その時間に通るときだけ外します。",
     ),
 }
 

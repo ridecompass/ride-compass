@@ -146,10 +146,9 @@ export function SpeedSetting({
         <p className={textVariants({ variant: "hint" })}>{CRUISE_SPEED_LABEL}</p>
         <InfoPopover triggerAriaLabel={t("speed.info")}>
           <p>
-            <GuideText text={t("speed.notAverage", { cruise: CRUISE_SPEED_LABEL })} />
-          </p>
-          <p>
-            <GuideText text={TRAVEL_MODEL_WORDING} />
+            <GuideText
+              text={t("speed.notAverage", { cruise: CRUISE_SPEED_LABEL, travelModel: TRAVEL_MODEL_WORDING })}
+            />
           </p>
         </InfoPopover>
       </div>

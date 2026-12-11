@@ -220,7 +220,6 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         "土地被覆を数える帯の外の幅", "m", TuningEffect.DERIVE_REBUILD,
         "道の中心線からこの距離までの帯に重なる土地被覆の画素を数え、道の周りの土地被覆の割合にする。広げるほど道から"
         "離れた土地が混ざり、狭めるほど帯1本の画素が減って割合が粗くなる。",
-        shown_to_users=True,
     ),
     TuningParameter(
         LANDCOVER_RING_INNER_ID,

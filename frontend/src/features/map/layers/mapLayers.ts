@@ -9,7 +9,6 @@ import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { MAP_LAYER_ICONS, roadLayerIcon, type StaticMapLayerId } from "@/components/ui/icons/mapLayerIcons";
 import type { MapCatalog } from "@/features/map/mapCatalog";
 import { translate } from "@/i18n/config";
-import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { READ_ONLY_LEGENDS, type ReadOnlyLegendBlock } from "./readOnlyLegends";
 import { coverageYearsLabel, fillLayerText } from "./layerText";
 
@@ -113,7 +112,7 @@ export const LENS_LAYER_MIN_ZOOM = declaredLayer(mapDisplay.axisLayers.dedicated
 export const ROAD_LINE_MIN_ZOOM = declaredLayer(mapDisplay.axisLayers.road).minZoom;
 
 /** レイヤーの一覧を組むのに要る項目。 */
-type LayerCatalog = Pick<MapCatalog, "lenses" | "accidentYears" | "clientTuning" | "roadLayers">;
+type LayerCatalog = Pick<MapCatalog, "lenses" | "accidentYears" | "roadLayers">;
 
 const CATEGORY_KEYS: ReadonlySet<string> = new Set(MAP_LAYER_CATEGORY_ORDER);
 
@@ -122,18 +121,11 @@ function knownCategory(key: string): MapLayerCategory | null {
   return CATEGORY_KEYS.has(key) ? (key as MapLayerCategory) : null;
 }
 
-export function buildMapLayers({
-  lenses,
-  accidentYears,
-  clientTuning,
-  roadLayers,
-}: LayerCatalog): readonly MapLayerDescriptor[] {
+export function buildMapLayers({ lenses, accidentYears, roadLayers }: LayerCatalog): readonly MapLayerDescriptor[] {
   // 取れていないときは年に触れない（既定の年を出すと、それが正しいように見える）。
   const accidentCoverage = coverageYearsLabel(accidentYears);
-  // 取れていないときは帯の幅に触れない（既定の幅を出すと、作り直しに使った幅と食い違いうる）。
-  const landcoverRingOuterM = String(clientTuningValue({ clientTuning }, CLIENT_TUNING_IDS.landcoverRingOuterM) ?? "");
   const staticLayers = mapDisplay.layers.map((layer): ChipLayerDescriptor => {
-    const slots = { accidentYears: accidentCoverage, landcoverRingOuterM };
+    const slots = { accidentYears: accidentCoverage };
     return {
       id: layer.id,
       label: layer.label,
