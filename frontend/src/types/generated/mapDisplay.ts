@@ -4,7 +4,7 @@ export const mapDisplay = {
     {
       "key": "road",
       "label": "道路",
-      "initialItems": 3
+      "initialItems": 4
     },
     {
       "key": "environment",
@@ -74,6 +74,11 @@ export const mapDisplay = {
       "leavesOutDetailClasses": true
     },
     {
+      "key": "footpath",
+      "minZoom": 14,
+      "leavesOutDetailClasses": false
+    },
+    {
       "key": "poi",
       "minZoom": 12,
       "leavesOutDetailClasses": false
@@ -141,6 +146,21 @@ export const mapDisplay = {
       "initiallyShown": false,
       "description": [
         "警察の交通規制の台帳（JARTIC の配布）に載る、自転車にも効く規制です。参考として出し、ルートと所要時間には使っていません"
+      ],
+      "panelHint": null,
+      "hideMissingRows": false,
+      "segmentSeries": null
+    },
+    {
+      "id": "footpath",
+      "label": "歩行者用の道",
+      "dataSource": "footpath",
+      "category": "roadCondition",
+      "dataNature": "raw",
+      "drawMinZoom": null,
+      "initiallyShown": true,
+      "description": [
+        "ルートに使っていない、歩く人のための道です"
       ],
       "panelHint": null,
       "hideMissingRows": false,
@@ -945,6 +965,51 @@ export const mapDisplay = {
             ]
           }
         }
+      }
+    }
+  },
+  "footpath": {
+    "layerId": "footpath",
+    "roadLayer": "footpath",
+    "kindProperty": "kind",
+    "color": "footpath",
+    "kinds": {
+      "bridge": {
+        "label": "歩道橋",
+        "description": "歩行者用の橋です。",
+        "widthPx": 3.5,
+        "dash": null,
+        "opacity": 1.0
+      },
+      "tunnel": {
+        "label": "地下道",
+        "description": "歩行者用の地下道・トンネルです。",
+        "widthPx": 2.5,
+        "dash": [
+          0.5,
+          1.5
+        ],
+        "opacity": 0.6
+      },
+      "steps": {
+        "label": "階段",
+        "description": "階段です。",
+        "widthPx": 5.0,
+        "dash": [
+          0.3,
+          0.4
+        ],
+        "opacity": 1.0
+      },
+      "path": {
+        "label": "歩道・遊歩道",
+        "description": "歩行者用の道・通りです。",
+        "widthPx": 2.0,
+        "dash": [
+          2.0,
+          1.5
+        ],
+        "opacity": 1.0
       }
     }
   },

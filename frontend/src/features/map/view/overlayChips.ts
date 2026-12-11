@@ -20,6 +20,7 @@ import {
   disasterSourceLegendAxis,
   pointLegendAxes,
   regulationLegendAxes,
+  footpathLegendAxes,
   roadLegendAxes,
   type SceneLegendAxis,
 } from "@/features/map/scene/legends";
@@ -30,11 +31,21 @@ import type { HiddenLegendKeys } from "./mapLook";
 
 type ChipLegend = Omit<LegendFilterSummaryAxis, "hiddenKeys">;
 
-// 点・災害・道に規制を描く層の凡例は生成物の宣言と地の明るさ（規制の見本は地図と同じ色で描く）だけから決まるので、地の明るさごとに
+// 点・災害・道に規制を描く層・歩行者用の道の凡例は生成物の宣言と地の明るさ（規制の見本は地図と同じ色で描く）だけから決まるので、地の明るさごとに
 // 一度だけ組む。
 const DECLARED_LEGEND_AXES_ON: Readonly<Record<MapTheme, readonly SceneLegendAxis[]>> = {
-  light: [...pointLegendAxes(), disasterSourceLegendAxis(), ...regulationLegendAxes("light")],
-  dark: [...pointLegendAxes(), disasterSourceLegendAxis(), ...regulationLegendAxes("dark")],
+  light: [
+    ...pointLegendAxes(),
+    disasterSourceLegendAxis(),
+    ...regulationLegendAxes("light"),
+    ...footpathLegendAxes("light"),
+  ],
+  dark: [
+    ...pointLegendAxes(),
+    disasterSourceLegendAxis(),
+    ...regulationLegendAxes("dark"),
+    ...footpathLegendAxes("dark"),
+  ],
 };
 
 function chipLegends(layer: ChipLayerDescriptor, legendAxes: readonly SceneLegendAxis[]): ChipLegend[] {

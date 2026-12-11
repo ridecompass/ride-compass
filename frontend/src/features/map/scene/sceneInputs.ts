@@ -34,6 +34,7 @@ import regionTileConfig from "@/types/generated/region-tile-config.json";
 import type { AxisLineState } from "./groups/axisLines";
 import type { WayConditions } from "./wayValueFormula";
 import { POINT_TILE_LAYERS } from "./groups/points";
+import { FOOTPATH } from "./groups/footpaths";
 import { ROAD_LINE_TILE_LAYER, roadTilesFrom } from "./groups/roadLines";
 import type { BasemapLook } from "@/features/map/basemapTheme";
 import type { AvoidanceChoice } from "@/lib/roadAvoidance";
@@ -197,7 +198,7 @@ function pointTileUrls(): Record<PointTileLayer, readonly string[]> {
 
 export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
   const pointZoom = { minZoom: ROAD_TILE_MIN_ZOOM, maxZoom: ROAD_TILE_MAX_ZOOM };
-  // 道の区間の線のタイル。同じタイルを道の線の層と規制の層が同じソースで読む。
+  // 道の線のタイル。同じタイルを読む層は同じソースで読む。
   const roadTiles = roadTilesFrom(regionTileConfig.road_layers, props.look.roadSurfaceFrame);
   // 家族はどれも自分の役割の鍵だけを読むため、状態をそのまま渡す。
   const visible = props.look.layerVisibility;
@@ -223,6 +224,12 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       visible,
       hiddenKeys,
       roadWidth: props.basemapRoadWidth,
+      theme: props.look.mapTheme,
+    },
+    footpath: {
+      tiles: roadTiles[FOOTPATH.roadLayer],
+      visible,
+      hiddenKeys,
       theme: props.look.mapTheme,
     },
     axis: axisStateFrom(props),

@@ -162,5 +162,7 @@ export const StreetViewIcon = fromLucide(PersonStanding);
 export const ShowOriginIcon = fromLucide(CornerUpLeft);
 /** 畳んだ全体図を開く。 */
 export const OverviewMapIcon = fromLucide(MapShape);
+/** 地図の層「歩行者用の道」（自転車を降りて歩く道）。 */
+export const FootpathIcon = fromLucide(Footprints);
 /** 施設の道からの距離（道を外れて歩く距離）。 */
 export const OffRoadDistanceIcon = fromLucide(Footprints);

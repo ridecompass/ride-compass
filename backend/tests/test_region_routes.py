@@ -65,6 +65,10 @@ class FakeRegionService:
         self.tile_request = (layer.name, z, x, y)
         return self._tile_bytes
 
+    async def get_footpath_tile(self, layer, z, x, y):
+        self.tile_request = (layer.name, z, x, y)
+        return self._tile_bytes
+
     async def get_point_tile(self, layer, z, x, y):
         self.tile_request = (layer.name, z, x, y)
         return self._tile_bytes

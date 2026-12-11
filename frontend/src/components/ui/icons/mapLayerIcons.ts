@@ -18,6 +18,7 @@ import {
 import {
   BanIcon,
   BicycleIcon,
+  FootpathIcon,
   RaindropIcon,
   RegulationRegisterIcon,
   ShieldIcon,
@@ -32,6 +33,7 @@ export type StaticMapLayerId = (typeof mapDisplay.layers)[number]["id"];
 export const MAP_LAYER_ICONS: Record<StaticMapLayerId, MapIconComponent> = {
   bicycleRestriction: BanIcon,
   regulationReference: RegulationRegisterIcon,
+  footpath: FootpathIcon,
   elevation: ElevationIcon,
   landcover: LandcoverIcon,
   stop_poi: StopPoiIcon,

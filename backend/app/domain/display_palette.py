@@ -176,6 +176,8 @@ SEMANTIC_COLORS: dict[str, str] = {
     # 警察の台帳（JARTIC）の写しの交通規制（参考の層）。ルートが守る法規の赤・青と見分け、負荷の緑〜赤・道の区分の色・選んだ区間の
     # 紫（`selected_section`）・避ける道の桃色（`avoidance_avoided`）とも離した暗い赤紫。
     "regulation_reference": "#86198f",
+    # 歩行者用の道（`domain/footpaths.py`）。背景の地図の道の白・灰と、負荷の緑〜赤・道の区分の色・規制の赤・青・赤紫と離した茶。
+    "footpath": "#8a5a2b",
     # 停止要因の点の絵。日本の道路標識・信号機の色に寄せ、何の点かを形と色で直感的に読ませる（点の区分の色とは別）。
     "sign_regulatory": "#d8262e",
     "sign_regulatory_text": "#1a3c8c",
@@ -218,6 +220,7 @@ SEMANTIC_COLORS_ON_DARK: dict[str, str] = {
     "one_way_band": "#3b82f6",
     # 縞の隙間の白・曲がる所の白抜きの丸とも見分けられる明るさに留める。
     "regulation_reference": "#d946ef",
+    "footpath": "#d6a77a",
 }
 
 MapGround = Literal["light", "dark"]

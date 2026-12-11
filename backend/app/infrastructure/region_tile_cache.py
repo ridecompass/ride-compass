@@ -37,6 +37,7 @@ from app.infrastructure.cache_identity import (
     shape_digest,
 )
 from app.infrastructure.debug_log import log_external_call
+from app.infrastructure.footpath_tile_sql import FOOTPATH_TILE_MVT_SQL
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.road_network_store import NETWORK_SHAPE
 from app.infrastructure.road_tile_sql import REGULATION_REFERENCE_HITS_SQL, ROAD_SURFACE_TILE_SHAPE
@@ -62,6 +63,7 @@ MVT_TILE_GENERATIONS: Mapping[TileKind, str] = MappingProxyType({
     # 参考の層は、焼くSQLと、当たりを読むSQLと、点を載せるズームとその判断と、描く区間の選び方と、当たりから描くフィーチャーと文を作るコードの全文。
     "regulation_reference": shape_digest(ROAD_SURFACE_TILE_SHAPE, REGULATION_REFERENCE_HITS_SQL, DENSE_POINT_MIN_ZOOM, *_DRAWN_ROWS_SHAPE, *(
         inspect.getsource(code) for code in (regulation_reference, traffic_regulation, draws_dense_points))),
+    "footpath": shape_digest(FOOTPATH_TILE_MVT_SQL),
     **{layer.name: layer.shape for layer in POINT_TILE_LAYERS.values()},
 })
 

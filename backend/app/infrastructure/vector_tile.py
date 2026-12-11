@@ -12,6 +12,8 @@ ROAD_SURFACE_LAYER_NAME = "road_surface"
 LENS_LAYER_NAME = "lens"
 #: 地図の参考の層（警察の台帳の交通規制）のタイルのレイヤー名。
 REGULATION_REFERENCE_LAYER_NAME = "regulation_reference"
+#: 地図の歩行者用の道の層のタイルのレイヤー名。
+FOOTPATH_LAYER_NAME = "footpaths"
 
 @cache
 def encode_empty_tile(layer_name: str) -> bytes:

@@ -13,6 +13,7 @@ import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 import weatherScales from "@/types/generated/weather-scales.json";
 
+import { FOOTPATH, FOOTPATH_KINDS, footpathColor } from "@/features/map/scene/groups/footpaths";
 import { pointAxisKey } from "@/features/map/scene/groups/points";
 import { regulationPatterns } from "@/features/map/layers/regulationPatterns";
 import { REGULATION_LAYERS, REGULATION_REST_KEY, type RegulationMark } from "@/lib/mapDisplay/regulationLayers";
@@ -63,6 +64,34 @@ export function regulationLegendAxes(theme: MapTheme): SceneLegendAxis[] {
       ],
     };
   });
+}
+
+/** 歩行者用の道の凡例。行は道の種類で、見本は地図と同じ色の線に、地図と同じ割合の破線を描く（地図の破線の長さは線の太さに
+ * 掛けた倍率）。 */
+export function footpathLegendAxes(theme: MapTheme): SceneLegendAxis[] {
+  const color = footpathColor(theme);
+  return [
+    {
+      layerId: FOOTPATH.layerId,
+      axisId: FOOTPATH.layerId,
+      label: "",
+      entries: FOOTPATH_KINDS.map(([key, spec]) => {
+        const dash = spec.dash?.map((length) => length * spec.widthPx);
+        return {
+          key,
+          label: spec.label,
+          description: spec.description,
+          color,
+          line: true as const,
+          ...(dash === undefined
+            ? {}
+            : {
+                pattern: `repeating-linear-gradient(90deg, ${color} 0 ${dash[0]}px, transparent ${dash[0]}px ${dash[0] + dash[1]}px)`,
+              }),
+        };
+      }),
+    },
+  ];
 }
 
 /** 最初に凡例で隠しておく行。区分の外の道を隠す層（`hide_missing_rows`）の、値の無い道の行（データなしを分ける層では
