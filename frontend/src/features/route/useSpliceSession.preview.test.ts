@@ -29,7 +29,7 @@ import {
   renderSplice,
   serveSpliceEvaluations,
   startEditing,
-  tapStretch,
+  swapStretch,
 } from "@/testing/spliceSession";
 import { translate } from "@/i18n/config";
 
@@ -44,7 +44,7 @@ describe("差分を見る", () => {
   it("表示中の候補を作った入力へ、乗り換えた経路のEdge列を載せて評価し、結果を編集面へ渡す。同じ組み合わせは投げ直さない", async () => {
     const rendered = renderSplice();
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     const result = evaluated(VIA_Q.edge_ids);
     evaluations.respond([result]);
 
@@ -65,7 +65,7 @@ describe("差分を見る", () => {
     // 戻して選び直しても、覚えた評価を出して投げ直さない。
     act(() => rendered.result.current.panel?.onUndo());
     expect(rendered.result.current.panel?.preview).toBeNull();
-    tapStretch(rendered);
+    swapStretch(rendered);
     expect(rendered.result.current.panel?.preview).toEqual(result);
     await press(rendered.result.current.panel?.onPreview);
     expect(evaluations.submitted).toHaveLength(1);
@@ -77,7 +77,7 @@ describe("差分を見る", () => {
   ])("評価した組み合わせが%sを編集面へ渡す", async (_, edgeIds, sameRouteId) => {
     const rendered = renderSplice();
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     evaluations.respond([evaluated(edgeIds)]);
 
     await press(rendered.result.current.panel?.onPreview);
@@ -88,7 +88,7 @@ describe("差分を見る", () => {
   it("評価を待っている間は待っていると返し、選び直しても続ける", async () => {
     const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     const pending = evaluations.deferred();
     let first: unknown;
     act(() => {
@@ -96,7 +96,7 @@ describe("差分を見る", () => {
     });
     expect(rendered.result.current.panel?.previewing).toBe(true);
 
-    tapStretch(rendered);
+    swapStretch(rendered);
     expect(rendered.result.current.panel?.previewing).toBe(true);
 
     await act(async () => {
@@ -121,9 +121,9 @@ describe("差分を見る", () => {
   ])("「$label」と、理由を編集面に出す。次に乗り換え先を選ぶ・戻すと消す", async ({ outcome, message }) => {
     const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
 
-    for (const clear of [() => tapStretch(rendered), () => act(() => rendered.result.current.panel?.onUndo())]) {
+    for (const clear of [() => swapStretch(rendered), () => act(() => rendered.result.current.panel?.onUndo())]) {
       outcome();
       await press(rendered.result.current.panel?.onPreview);
       expect(rendered.result.current.panel?.error).toBe(message);
@@ -142,7 +142,7 @@ describe("差分を見る", () => {
   it("評価を待つ間にもう一度「評価する」を押しても、評価を重ねて出さない", async () => {
     const rendered = renderSplice();
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     const pending = evaluations.deferred();
     let first: unknown;
     act(() => {
@@ -168,7 +168,7 @@ describe("差分を見る", () => {
     async (_, end) => {
       const rendered = renderSplice();
       await startEditing(rendered);
-      tapStretch(rendered);
+      swapStretch(rendered);
       evaluations.deferred();
       let first: unknown;
       act(() => {

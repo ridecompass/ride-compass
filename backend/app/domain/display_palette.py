@@ -121,6 +121,8 @@ SEMANTIC_COLORS: dict[str, str] = {
     "route_selected_halo": "#1e3a8a",
     "route_casing": "rgba(15, 23, 42, 0.8)",
     "route_splice": "#c2612b",
+    # 区間の入れ替えで、選んでいる入れ替え先へ入れ替えると外れる区間。ルートの線の上へ重ね、残る線より沈ませる。
+    "route_splice_replaced": "#d1d5db",
     "route_arrow": "#ffffff",
     "route_arrow_halo": "#111827",
     # 走行ログで見返す、実際に走った線。予定の線（参考線・乗り換え・合成）と見分ける。
@@ -221,6 +223,8 @@ SEMANTIC_COLORS_ON_DARK: dict[str, str] = {
     # 縞の隙間の白・曲がる所の白抜きの丸とも見分けられる明るさに留める。
     "regulation_reference": "#d946ef",
     "footpath": "#d6a77a",
+    # 暗い地では明るい灰が目に立つので、地に寄せて沈ませる。
+    "route_splice_replaced": "#475569",
 }
 
 MapGround = Literal["light", "dark"]
@@ -252,6 +256,9 @@ GROUND_CONTRAST_EXEMPTIONS: dict[str, GroundContrastExemption] = {
     "hit": GroundContrastExemption(_BOTH_GROUNDS, "不透明度0で塗る当たり"),
     "basemap_ground": GroundContrastExemption(_BOTH_GROUNDS, "地そのものの色"),
     "route_casing": GroundContrastExemption(_BOTH_GROUNDS, "線の外の縁取りで、地との差は中の線との明暗が持つ"),
+    "route_splice_replaced": GroundContrastExemption(
+        _BOTH_GROUNDS, "入れ替えると外れる区間を沈ませる色で、残る線と入れ替え先より目立たせない"
+    ),
     "route_arrow_halo": GroundContrastExemption(_BOTH_GROUNDS, "白い矢印の縁取り"),
     "mark_halo": GroundContrastExemption(_BOTH_GROUNDS, "白い縁の外の暗い細線"),
     "mark_stroke": GroundContrastExemption(_BOTH_GROUNDS, "印の線の外の白い縁で、外に暗い細線を引く"),

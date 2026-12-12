@@ -140,7 +140,7 @@ function spliceRoute(id: string, names: readonly string[]) {
   return makeRouteCandidate({ ...shape, id, kind: "destination", distance_km: distanceKm });
 }
 
-/** 目的地を置いて2候補を生成し、1つ目の候補で合成を始めて乗り換え先を1つ押し、基本の状態へ戻して落ち着くまで待つ。 */
+/** 目的地を置いて2候補を生成し、1つ目の候補で合成を始めて地図で入れ替え先を1つ選び、「この道に入れ替える」で入れ替えて落ち着くまで待つ。 */
 export async function splice(page: Page, width: WidthName): Promise<void> {
   const result = routeGenerateResponseFixture();
   result.routes = [
@@ -188,6 +188,7 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   await page.getByRole("button", { name: translate("route.candidate.splice") }).click();
   await settle(page);
   await clickVisible(page, SPLICE_PLACES.VIA);
+  await page.getByRole("button", { name: translate("route.splice.swap") }).click();
   await settle(page);
   // 回数は、スマホでも PC でも上の帯の押し方の一言の後ろに出る。
   await expect(page.getByText(translate("route.splice.applied", { count: "1" }))).toBeVisible();

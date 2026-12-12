@@ -1097,6 +1097,13 @@ export const mapDisplay = {
       2,
       1.5
     ],
+    "spliceEndPx": {
+      "dotRadius": 6,
+      "dotStroke": 2,
+      "ringRadius": 24,
+      "ringStroke": 4
+    },
+    "spliceFitMaxZoom": 17,
     "arrowSpacingPx": 80,
     "arrowHaloScale": 1.5,
     "arrowSizeByZoom": [

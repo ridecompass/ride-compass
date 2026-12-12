@@ -1,14 +1,14 @@
 /**
  * `RouteSplicePanel/RouteSplicePanel.tsx`——区間の入れ替えの PC の面と、スマホの画面が使う上の帯・決める段・詳しい比べ。
  *
- * 見るもの: 上の帯（やめる・1つ前に戻す・すべて元に戻す・回数）と決める段（評価する・この形で決める）の出し方・押せる条件・上がる操作、区間を
- * 持たない候補の書き方、結果の1行（評価の前と後）、指標（距離・所要・負荷）の元・編集後・差の書き方と、編集後と差に付ける良し悪しの印、負荷が動いた軸の棒（出す境界・読み上げの並び・左右・長さ）と下に書く大きい軸、状態ごとの案内、
+ * 見るもの: 上の帯（やめる・1つ前に戻す・すべて元に戻す・回数）と決める段（入れ替えの段・評価する・この形で決める）の出し方・押せる条件・上がる操作、区間を
+ * 持たない候補の書き方、結果の1行（評価のあとだけ）、指標（距離・所要・負荷）の元・編集後・差の書き方と、編集後と差に付ける良し悪しの印、負荷が動いた軸の棒（出す境界・読み上げの並び・左右・長さ）と下に書く大きい軸、状態ごとの案内、
  * 既にある候補と同じ道であることの知らせとその候補への切り替え、合成の失敗。
  *
  * ここで見ないもの: どの区間を入れ替えるか → `features/route/useSpliceSession.test.ts`、評価と決定の評価 →
  * `features/route/useSpliceSession.preview.test.ts`・`features/route/useSpliceSession.apply.test.ts`。
  * 差の表記（符号・桁）と、どの差にどの印を付けるか → `features/route/routeEditDiff.test.ts`。所要の表記 → `lib/duration.test.ts`。
- * 良し悪しの印から付く色（クラスで付ける見た目）。受け取った値や書いた文をそのまま出すもの（棒の軸の色・(i)の奥の使い方）。
+ * 良し悪しの印から付く色（クラスで付ける見た目）。受け取った値や書いた文をそのまま出すもの（棒の軸の色・読み上げにだけ置く使い方）。
  */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -60,6 +60,10 @@ function panelProps(props: Partial<Props> = {}): Props {
     displayed: DISPLAYED,
     appliedCount: 0,
     hasAlternatives: true,
+    focusedIndex: null,
+    swapCount: 0,
+    onFocus: vi.fn(),
+    onSwap: vi.fn(),
     preview: null,
     sameRouteId: null,
     nameOf: (routeId) => ({ base: "候補1", same: "候補2" })[routeId] ?? "",
@@ -144,6 +148,46 @@ describe("RouteSplicePanel 見出しと操作", () => {
     expect(hintStates()).toEqual(["unavailable"]);
     expect(screen.queryByText(figureName("distance"), { selector: "dt" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: CANCEL })).toBeInTheDocument();
+  });
+});
+
+describe("RouteSplicePanel 入れ替えの段", () => {
+  const [SWAP, PREVIOUS, NEXT] = (["swap", "previousSwap", "nextSwap"] as const).map((id) =>
+    translate(`route.splice.${id}`),
+  );
+
+  it("「この道に入れ替える」を押すと入れ替えを上げ、両脇の送りは選びを隣の入れ替え先へ移す。今の位置を読み上げに出す", async () => {
+    const { onSwap, onFocus } = renderPanel({ focusedIndex: 1, swapCount: 3 });
+
+    expect(
+      screen.getByText(translate("route.splice.swapPositionLabel", { index: "2", count: "3" })),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: SWAP }));
+    await userEvent.click(screen.getByRole("button", { name: PREVIOUS }));
+    await userEvent.click(screen.getByRole("button", { name: NEXT }));
+
+    expect(onSwap).toHaveBeenCalledOnce();
+    expect(vi.mocked(onFocus).mock.calls).toEqual([[0], [2]]);
+  });
+
+  it.each([
+    ["先頭では前へ送れない", 0, PREVIOUS],
+    ["末尾では次へ送れない", 2, NEXT],
+  ])("%s", (_case, focusedIndex, disabled) => {
+    renderPanel({ focusedIndex, swapCount: 3 });
+
+    for (const name of [PREVIOUS, NEXT])
+      expect(screen.getByRole("button", { name })).toHaveProperty("disabled", name === disabled);
+  });
+
+  it.each([
+    ["入れ替え先が1つなら、送りを出さない", 1, [SWAP]],
+    ["入れ替え先が無ければ、入れ替えの段を出さない", 0, []],
+  ])("%s", (_case, swapCount, shown) => {
+    renderPanel({ focusedIndex: swapCount > 0 ? 0 : null, swapCount });
+
+    for (const name of [SWAP, PREVIOUS, NEXT])
+      expect(screen.queryByRole("button", { name }) !== null).toBe(shown.includes(name));
   });
 });
 
@@ -233,7 +277,7 @@ describe("RouteSplicePanel 軸別の差", () => {
 
 describe("RouteSplicePanel 案内", () => {
   it.each([
-    ["入れ替え先があれば押し方を書かず（(i)が言う）", true, []],
+    ["入れ替え先があれば押し方を画面に書かず（読み上げにだけ置く）", true, []],
     ["入れ替え先が無ければその知らせを出す", false, ["no-alternatives"]],
   ] as const)("入れ替える前で%s", (_state, hasAlternatives, hints) => {
     renderPanel({ appliedCount: 0, hasAlternatives });
@@ -241,17 +285,17 @@ describe("RouteSplicePanel 案内", () => {
     expect(hintStates()).toEqual(hints);
   });
 
-  it("スマホの板の結果の1行は、評価の前は元の候補の名前と時間と距離、評価のあとは入れ替えたあとの時間と距離と元との時間の差", () => {
+  it("スマホの板の結果の1行は、評価の前は出さず（板を2段に保つ）、評価のあとは入れ替えたあとの時間と距離と元との時間の差", () => {
     const preview = makeRouteCandidate({
       edge_ids: ["e1", "e4", "e3"],
       distance_km: 13,
       estimated_duration_seconds: 1500,
       penalty: penalty({ width: 600, traffic: 300, slope: 180 }, 1080),
     });
-    const summary = () => document.querySelector("p[data-state=base], p[data-state=evaluated]")?.textContent;
+    const summary = () => document.querySelector("p[data-state=evaluated]")?.textContent;
     serveCostAxisCatalog();
     render(<MobileSpliceSheet {...panelProps({ appliedCount: 1 })} />);
-    expect(summary()).toBe(translate("route.splice.summaryBase", { name: "候補1", figures: "30分 12.3km" }));
+    expect(summary()).toBeUndefined();
     cleanup();
 
     render(<MobileSpliceSheet {...panelProps({ appliedCount: 1, preview })} />);
