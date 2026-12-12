@@ -83,7 +83,7 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
   const result: RoadInspection | null = inspector.data ?? null;
 
   return (
-    <div className="flex max-w-68 flex-col gap-1.5">
+    <div className="flex max-w-68 flex-col gap-1">
       <PopupHeader label={t("header")}>
         {track !== null && (
           <span

@@ -20,10 +20,10 @@ const POPUP_GAP_PX = 8;
 const POPUP_MAX_WIDTH = "calc(100% - 1.5rem)";
 
 /**
- * ずらした小窓が、見えている所に残す幅と高さ（px）。上の帯の右端の3つのアイコン（`MapPopupParts.tsx: PopupHeader`の右の空き）より広く
- * 残し、つまんで戻せる所が見えているようにする。
+ * ずらした小窓が、見えている所に残す幅と高さ（px）。上の帯の右端の操作（区間の小窓の「この地点を中心に表示」と×。
+ * `components/MapPopup/MapPopupParts.tsx: PopupHeader`）より広く残し、つまんで戻せる所が見えているようにする。
  */
-const DRAGGED_POPUP_KEEP_PX = 128;
+const DRAGGED_POPUP_KEEP_PX = 224;
 
 /** 押した所を指さない（ずらした・押し込めた）小窓に付ける印。矢印を隠す（`app/globals.css`）。 */
 const FREE_POPUP_CLASS = "map-popup-free";

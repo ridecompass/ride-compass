@@ -5,7 +5,7 @@
 
 import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 
 import { PointIconSwatch } from "@/components/PointIconSwatch/PointIconSwatch";
 import { List } from "@/components/ui/List/List";
@@ -24,19 +24,24 @@ const hintClass = cn(textVariants({ variant: "hint" }), "m-0");
 /** 小窓をつまんでずらす所（上の帯）の印。 */
 export const POPUP_HANDLE_ATTRIBUTE = "data-popup-handle";
 
+/** 上の帯の右端（×の左）に置く、小窓の器の操作。器が渡し、中身ごとの上の帯は受け取らない。 */
+export const PopupHeaderAction = createContext<ReactNode>(null);
+
 /**
- * 小窓の上の帯。つまんで小窓をずらす所で、触れても中身をスクロールせず文字を選ばない。右端は、小窓の器の右上に重なる×
- * （幅32px・高さ44px）の幅だけ空ける。
+ * 小窓の上の帯。つまんで小窓をずらす所で、触れても中身をスクロールせず文字を選ばない。右端に器の共通の操作を置き、
+ * 小窓の器の右上に重なる×（28px四方）の幅だけ空ける。
  */
 export function PopupHeader({ label, children }: { label: string; children: ReactNode }) {
+  const action = useContext(PopupHeaderAction);
   return (
     <div
       role="group"
       aria-label={label}
       {...{ [POPUP_HANDLE_ATTRIBUTE]: "" }}
-      className="text-body flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 pr-8 tabular-nums select-none"
+      className="text-body flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 pr-7 tabular-nums select-none"
     >
       {children}
+      {action !== null && <span className="ml-auto flex flex-none">{action}</span>}
     </div>
   );
 }
