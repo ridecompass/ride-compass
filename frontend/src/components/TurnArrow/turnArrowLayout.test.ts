@@ -1,0 +1,88 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+
+import type { PlanePoint } from "@/lib/localPlane";
+
+import { MAX_ZOOM, ROUTE_STROKE, turnArrowLayout, VIEW } from "./turnArrowLayout";
+import type { TurnShape } from "./turnShape";
+
+// 曲がる所の絵の配置。絵（SVG）へ写す所は、走行モードの画面を撮って確かめる。
+
+/** 交差点へ下から30m上って入り、`after`へ抜ける形（平面のm、`y`は上が正）。 */
+function shapeOf(after: PlanePoint[], otherRoadsDeg: number[] = []): TurnShape {
+  return {
+    before: [
+      { x: 0, y: -30 },
+      { x: 0, y: 0 },
+    ],
+    after: [{ x: 0, y: 0 }, ...after],
+    otherRoadsDeg,
+    upDeg: 0,
+  };
+}
+
+const TURNS = {
+  左折: shapeOf([{ x: -30, y: 0 }]),
+  右折: shapeOf([{ x: 30, y: 0 }]),
+  Uターン: shapeOf([{ x: 0, y: -30 }]),
+  斜めの左折: shapeOf([{ x: -21, y: 21 }]),
+};
+
+function expectInsideFrame(layout: ReturnType<typeof turnArrowLayout>) {
+  const r = ROUTE_STROKE / 2;
+  for (const { x, y } of layout.line) {
+    expect(x - r).toBeGreaterThanOrEqual(0);
+    expect(x + r).toBeLessThanOrEqual(VIEW);
+    expect(y - r).toBeGreaterThanOrEqual(0);
+    expect(y + r).toBeLessThanOrEqual(VIEW);
+  }
+  for (const { x, y } of layout.head) {
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x).toBeLessThanOrEqual(VIEW);
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(y).toBeLessThanOrEqual(VIEW);
+  }
+}
+
+describe("turnArrowLayout", () => {
+  it.each(Object.entries(TURNS))("%s: ルートの線（太さを含む）と矢じりが枠の内に収まる", (_, shape) => {
+    expectInsideFrame(turnArrowLayout(shape));
+  });
+
+  it.each(["左折", "右折", "Uターン"] as const)("%s: 交差点を真ん中に置く縮尺より大きく描く", (name) => {
+    // 交差点を真ん中に置くと、曲がらない側の半分が空くので、そこを使って大きくする。
+    expect(turnArrowLayout(TURNS[name]).zoom).toBeGreaterThan(1.3);
+  });
+
+  it("手前・先が短い曲がる所も、拡大は上限で止める", () => {
+    const short: TurnShape = {
+      before: [
+        { x: 0, y: -2 },
+        { x: 0, y: 0 },
+      ],
+      after: [
+        { x: 0, y: 0 },
+        { x: -2, y: 0 },
+      ],
+      otherRoadsDeg: [],
+      upDeg: 0,
+    };
+    expect(turnArrowLayout(short).zoom).toBeCloseTo(MAX_ZOOM);
+  });
+
+  it("ほかの道は、交差点から枠の縁まで描く", () => {
+    // 左折では、交差点が右上へ寄り、右と上の道は短い切れ端になる。
+    const layout = turnArrowLayout(shapeOf([{ x: -30, y: 0 }], [0, 90, 225]));
+    expect(layout.otherRoads).toHaveLength(3);
+    for (const [start, end] of layout.otherRoads) {
+      expect(start).toEqual(layout.crossing);
+      const onEdge = [end.x, end.y].some((v) => Math.abs(v) < 1e-6 || Math.abs(v - VIEW) < 1e-6);
+      expect(onEdge).toBe(true);
+    }
+    const [up, right] = layout.otherRoads;
+    expect(up[1].x).toBeCloseTo(layout.crossing.x);
+    expect(up[1].y).toBeCloseTo(0);
+    expect(right[1].x).toBeCloseTo(VIEW);
+    expect(right[1].y).toBeCloseTo(layout.crossing.y);
+  });
+});
