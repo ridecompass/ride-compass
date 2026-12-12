@@ -100,8 +100,8 @@ def lens_seconds_per_km(axis_seconds: Mapping[str, float], length_m: float) -> d
     入れない（ルートの線と周りの道を同じ量で塗る）。長さが0ならNone。"""
     if not length_m > 0:
         return None
-    km = length_m / 1000.0
-    per_km = lens_values_with_total({axis_id: seconds / km for axis_id, seconds in axis_seconds.items()}, 0.0)
+    per_km = lens_values_with_total(
+        {axis_id: float(seconds_per_km(seconds, length_m)) for axis_id, seconds in axis_seconds.items()}, 0.0)
     return dict(zip(per_km, round_lens_values(list(per_km.values())).tolist(), strict=True))
 
 
@@ -111,7 +111,7 @@ def penalty_seconds_per_km(cost_seconds: float, turn_penalty_seconds: float, dur
     長さ（m）から求めて1回だけ丸める。所要時間か長さが無ければNone。"""
     if duration_seconds is None or not length_m > 0:
         return None
-    return float(round_lens_values((cost_seconds - turn_penalty_seconds - duration_seconds) / (length_m / 1000.0)))
+    return float(round_lens_values(seconds_per_km(cost_seconds - turn_penalty_seconds - duration_seconds, length_m)))
 
 
 class PenaltyParts(Protocol):
