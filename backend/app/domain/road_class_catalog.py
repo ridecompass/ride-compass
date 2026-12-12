@@ -87,6 +87,9 @@ class AvoidanceRowView(StrictModel):
     default: AvoidanceLevel
     #: 選べない行（0次ハードフィルタ。いつも`default`の段で、要求の段を読まない）か。
     selectable: bool
+    #: 引いた地図（`RoadClassCatalog.detail_classes_min_zoom`より引いた地図）で描かない区分
+    #: （`domain/road_classes.py: RoadClassDefinitions.detail_classes`）の行か。法の決まりの行は区分でないので偽。
+    detail: bool
 
 
 class RoadAvoidanceView(StrictModel):
@@ -151,6 +154,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             description=spec.description,
             default="exclude",
             selectable=False,
+            detail=False,
         )
         for name, spec in ALWAYS_EXCLUDED_RULES.items()
     ]
@@ -164,6 +168,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             description=row.road_class.description,
             default=row.default_level,
             selectable=True,
+            detail=row.class_key in definitions.detail_classes.get(row.classification_key, ()),
         )
         for row in avoidance
     ]

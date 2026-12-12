@@ -74,6 +74,7 @@ export function avoidanceRow(
     description: "",
     default: "pass",
     selectable: true,
+    detail: false,
     ...overrides,
   };
 }

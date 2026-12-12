@@ -5,6 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { List } from "@/components/ui/List/List";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
+import { ZoomToShowButton } from "@/components/ZoomToShowButton/ZoomToShowButton";
 import { hiddenAfterToggleAll } from "@/features/map/view/legendFilters";
 import { cn } from "@/lib/cn";
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
@@ -24,6 +25,8 @@ interface LegendCheckboxListProps {
   rowFallbackClassName?: string;
   /** 見本を呼び出し側が描く（既定は色の帯）。 */
   renderSwatch?: (entry: LegendEntry) => ReactNode;
+  /** 今の拡大率では地図に描かない間だけ渡す。どのチェックも、押すとこれで地図を拡大する拡大の印にする。 */
+  onZoomToShow?: () => void;
 }
 
 /** 色見本の見た目。大きさで意味を示す行だけ、色見本の大きさを地図の点へ合わせる。 */
@@ -43,18 +46,24 @@ export default function LegendCheckboxList({
   heading,
   rowFallbackClassName,
   renderSwatch,
+  onZoomToShow,
 }: LegendCheckboxListProps) {
   const t = useTranslations("map.legend");
+  const headingName = heading || t("heading");
   return (
     <>
       {onSetHidden && (
         <label className="flex cursor-pointer items-center gap-1.5">
-          <Checkbox
-            checked={hiddenKeys.length === 0}
-            onCheckedChange={() => onSetHidden(hiddenAfterToggleAll(legend, hiddenKeys))}
-            aria-label={heading ? t("toggleAllOf", { heading }) : t("toggleAll")}
-          />
-          <span className="text-caption font-bold text-muted">{heading || t("heading")}</span>
+          {onZoomToShow ? (
+            <ZoomToShowButton target={headingName} onPress={onZoomToShow} />
+          ) : (
+            <Checkbox
+              checked={hiddenKeys.length === 0}
+              onCheckedChange={() => onSetHidden(hiddenAfterToggleAll(legend, hiddenKeys))}
+              aria-label={heading ? t("toggleAllOf", { heading }) : t("toggleAll")}
+            />
+          )}
+          <span className="text-caption font-bold text-muted">{headingName}</span>
         </label>
       )}
       <List textRows>
@@ -62,11 +71,15 @@ export default function LegendCheckboxList({
           <li key={entry.key} className={entry.isFallback ? rowFallbackClassName : undefined}>
             <LegendRow entry={entry}>
               <label className="text-body flex items-center gap-1.5 wrap-anywhere">
-                <Checkbox
-                  checked={!hiddenKeys.includes(entry.key)}
-                  onCheckedChange={() => onToggle(entry.key)}
-                  aria-label={entry.label}
-                />
+                {onZoomToShow ? (
+                  <ZoomToShowButton target={entry.label} onPress={onZoomToShow} />
+                ) : (
+                  <Checkbox
+                    checked={!hiddenKeys.includes(entry.key)}
+                    onCheckedChange={() => onToggle(entry.key)}
+                    aria-label={entry.label}
+                  />
+                )}
                 {renderSwatch ? (
                   renderSwatch(entry)
                 ) : (

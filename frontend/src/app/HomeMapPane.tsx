@@ -165,6 +165,7 @@ export default function HomeMapPane({
         onWaypointMove={conditions.moveWaypoint}
         onDestinationMove={conditions.setDestination}
         focusPoint={focusPoint}
+        zoomFocus={mapView.zoomFocus}
         // 出発地のピンが現在地にあるときは、ピンが現在地を示すので点を重ねない。
         here={place.originAtHere ? null : place.here}
         ride={riding.map}

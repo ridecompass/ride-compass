@@ -61,6 +61,9 @@ export function pathInView(map: MapLibreMap, path: readonly Position[]): boolean
 /** 地図に見せる地点。`evenIfVisible`なら、見えている所の中にあっても真ん中へ寄せる。 */
 export type PointFocus = { point: Coordinates; evenIfVisible: boolean };
 
+/** 地図を寄せる拡大率（中心は動かさない）。 */
+export type ZoomFocus = { zoom: number };
+
 /**
  * 地点を倍率を変えずに見えている所の真ん中へ動かす。`evenIfVisible`でなければ、見えている所の中にあるときは動かさない。
  * `easeTo`の`padding`は動かしたあとも地図に残るので、残らない`offset`でずらす。
