@@ -4,10 +4,10 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
-import { Dot } from "@/components/ui/Dot/Dot";
 import { Spinner } from "@/components/ui/Spinner/Spinner";
 import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route/useRouteGeneration";
 import { cn } from "@/lib/cn";
+import { conditionsDirtyMark } from "./conditionsDirtyMark";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 
 interface CreateRouteButtonProps {
@@ -30,7 +30,7 @@ export default function CreateRouteButton({ generation, shape }: CreateRouteButt
   const t = useTranslations();
   const disabled = generation.blocked !== null && !generation.running;
   const variant = disabled ? "secondary" : "primary";
-  const showDirty = generation.conditionsDirty;
+  const dirty = conditionsDirtyMark(generation.conditionsDirty, t("route.generate.name"));
   const joined = shape !== undefined && !generation.running;
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end">
@@ -38,10 +38,10 @@ export default function CreateRouteButton({ generation, shape }: CreateRouteButt
       <Button
         variant={variant}
         size="lg"
-        className={cn("relative min-w-0 whitespace-nowrap font-bold", joined && "rounded-l-none")}
+        className={cn(dirty.className, "min-w-0 whitespace-nowrap font-bold", joined && "rounded-l-none")}
         disabled={disabled}
         onClick={() => void generation.submit()}
-        aria-label={showDirty ? t("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT }) : undefined}
+        aria-label={dirty["aria-label"]}
         usage={t("route.generate.usage", {
           dirty: String(generation.conditionsDirty),
           dirtyText: CONDITIONS_DIRTY_TEXT,
@@ -49,7 +49,7 @@ export default function CreateRouteButton({ generation, shape }: CreateRouteButt
           outcome: t("route.outcome.list"),
         })}
       >
-        {showDirty && <Dot tone="warning" placement="corner" aria-hidden="true" />}
+        {dirty.dot}
         {generation.running && <Spinner size={18} />}
         {generation.progressLabel ?? t("route.generate.name")}
       </Button>

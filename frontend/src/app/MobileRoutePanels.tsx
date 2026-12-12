@@ -3,13 +3,12 @@
 import { useTranslations } from "next-intl";
 import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
-import { Dot } from "@/components/ui/Dot/Dot";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
 import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
 import { GenerateSplitButton, type SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import { MobileSpliceSheet } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
-import { CONDITIONS_DIRTY_TEXT } from "@/features/route/useRouteGeneration";
+import { conditionsDirtyMark } from "@/features/route/GenerateRouteActions/conditionsDirtyMark";
 import { ChangeConditionsIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
 import { DetailsHeader, outcomeParts, type RoutePanelsProps } from "./RoutePanels";
@@ -62,7 +61,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   const outcome = outcomeParts(props);
-  const dirty = route.generation.conditionsDirty;
+  const dirty = conditionsDirtyMark(route.generation.conditionsDirty, t("route.panels.changeConditions"));
   return (
     <BottomSheet
       {...sheetProps}
@@ -74,14 +73,12 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               <Button
                 variant="text"
                 size="sm"
-                className={cn("relative", EDGE_START)}
-                aria-label={
-                  dirty ? t("route.panels.changeConditionsDirty", { dirty: CONDITIONS_DIRTY_TEXT }) : undefined
-                }
+                className={cn(dirty.className, EDGE_START)}
+                aria-label={dirty["aria-label"]}
                 usage={t("route.panels.changeConditionsUsage")}
                 onClick={() => panels.setMobileFace("routeSettings")}
               >
-                {dirty && <Dot tone="warning" placement="corner" aria-hidden="true" />}
+                {dirty.dot}
                 <ChangeConditionsIcon />
                 {t("route.panels.changeConditions")}
               </Button>

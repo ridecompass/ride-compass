@@ -436,6 +436,7 @@
     },
     "generation": {
       "conditionsDirty": "生成条件が変更されています",
+      "dirtyName": "{name}（{dirty}）",
       "noCandidates": "条件に合うルート候補が見つかりませんでした。条件を変えて試してください。",
       "unknownError": "不明なエラーが発生しました",
       "queued": "待機中…",
@@ -474,7 +475,6 @@
       "chooseCount": "候補数の選択",
       "chooseCountUsage": "一度に作る候補の数を選びます。選ぶと小窓を閉じます。",
       "name": "ルート生成",
-      "nameDirty": "ルート生成（{dirty}）",
       "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・負荷の種類・{road}でルートの候補を作ります。候補は「{outcome}」に並び、地図に線が出ます。"
     },
     "panels": {
@@ -484,7 +484,6 @@
       "backToOutcomeCount": "候補へ戻る {count}件",
       "backToOutcomeUsage": "作った候補の一覧へ戻ります。",
       "changeConditions": "条件変更",
-      "changeConditionsDirty": "条件変更（{dirty}）",
       "changeConditionsUsage": "ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。",
       "stored": {
         "sheetLevel": "パネルの高さ"

@@ -209,7 +209,8 @@ describe("スマホの板", () => {
     );
     const board = () => within(settingsBoard());
     const remake = () => board().getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) });
-    const dirtyName = translate("route.generate.nameDirty", {
+    const dirtyName = translate("route.generation.dirtyName", {
+      name: translate("route.generate.name"),
       dirty: translate("route.generation.conditionsDirty"),
     });
     const longerLoop = async () => {
@@ -254,7 +255,8 @@ describe("スマホの板", () => {
     const board = within(await screen.findByRole("region", { name: translate("route.outcome.list") }));
     const changeConditions = () => within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS });
     const graph = () => within(outcomeBoard()).queryByRole("slider", { name: PROFILE_CHART });
-    const dirtyName = translate("route.panels.changeConditionsDirty", {
+    const dirtyName = translate("route.generation.dirtyName", {
+      name: translate("route.panels.changeConditions"),
       dirty: translate("route.generation.conditionsDirty"),
     });
     /** 画面の並び（上の行・カード・グラフ）を、要素の前後で見る。 */
@@ -294,6 +296,24 @@ describe("スマホの板", () => {
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
     await waitFor(() => expect(boardLevel(outcomeBoard())).toBe("open"));
     expect(graph()).toBeVisible();
+  });
+
+  it("地図のルートの区間を押して板を開くのは、候補の顔を出している間だけで、詳細設定の顔の閉じた板は閉じたまま", async () => {
+    useMobileLayout();
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await user.click(
+      within(await screen.findByRole("region", { name: translate("route.outcome.list") })).getByRole("button", {
+        name: CHANGE_CONDITIONS,
+      }),
+    );
+    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
+    pullGripDown();
+    expect(boardLevel(settingsBoard())).toBe("closed");
+
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
+    expect(boardLevel(settingsBoard())).toBe("closed");
   });
 
   it("スマホで板を開いている間は、地図の左下の全体図を出さず、閉じると出す", async () => {

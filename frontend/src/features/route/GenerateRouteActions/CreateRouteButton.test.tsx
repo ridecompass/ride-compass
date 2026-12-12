@@ -21,7 +21,10 @@ describe("生成", () => {
     [
       "条件を変えたあとは、変えたことを添えた名前",
       { running: false, conditionsDirty: true },
-      translate("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT }),
+      translate("route.generation.dirtyName", {
+        name: translate("route.generate.name"),
+        dirty: CONDITIONS_DIRTY_TEXT,
+      }),
     ],
     ["それ以外は、ボタンの名前", { running: false, conditionsDirty: false }, translate("route.generate.name")],
   ])("名前は、%s", (_, state, name) => {
