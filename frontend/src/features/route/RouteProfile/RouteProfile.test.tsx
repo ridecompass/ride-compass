@@ -1,8 +1,9 @@
 /**
  * `features/route/RouteProfile/RouteProfile.tsx`——道のりのグラフの段（標高・負荷・選んだ道の区分）と、「情報」の一覧、
- * 地点を選んでいる間の「区間を地図に表示」。
+ * 地点を選んでいる間の「区間を地図に表示」、横軸を広げる操作（2本指・Ctrl とホイール・全体の帯・「全体を表示」）。
  *
- * 差し替えたもの: グラフの実寸（`getBoundingClientRect`。テスト環境は実寸を返さない）。道の区分の層は画面の設定の応答としてテストが組む
+ * 差し替えたもの: グラフの実寸（`getBoundingClientRect`。テスト環境は実寸を返さない）。目盛りの段の幅はテスト環境では0で、刻みの札は
+ * 出ない（置き方は`distanceTicks.test.ts`）。道の区分の層は画面の設定の応答としてテストが組む
  * （本番の層は管理DBが持つ）。
  *
  * ここで見ないもの: なぞって地点を選ぶ操作の位置の計算・経由地の線と時刻の札の置き方 → `ProfileChart.test.tsx`。
@@ -12,11 +13,12 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pinMarkName } from "@/components/PinMark/PinMark";
 import { translate } from "@/i18n/config";
 import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
+import { makeRouteSegment } from "@/testing/routeFixtures";
 import {
   CLIMB,
   PAVED,
@@ -156,4 +158,108 @@ describe("RouteProfile", () => {
       expect(screen.getByRole("button", { name: translate("route.segment.showOnMap") })).toBeInTheDocument();
     },
   );
+});
+
+describe("RouteProfile の横軸を広げる操作", () => {
+  // 東へ1kmずつ進む10区間（10km）。グラフも全体の帯も横幅200pxで、1pxが全体の表示で50m。
+  const TEN = Array.from({ length: 10 }, (_, index) =>
+    makeRouteSegment({
+      distance_km: 1,
+      start_latitude: 35,
+      start_longitude: 139 + index * 0.01,
+      end_latitude: 35,
+      end_longitude: 139 + (index + 1) * 0.01,
+    }),
+  );
+  const SHOW_WHOLE = translate("route.profile.showWhole");
+
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 50));
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** 距離の目盛りの左端と右端の札。 */
+  const axisEnds = (container: HTMLElement) => {
+    const labels = [...container.querySelector("[data-profile-axis]")!.children].map((label) => label.textContent);
+    return [labels[0], labels[labels.length - 1]];
+  };
+  const overview = (container: HTMLElement) => container.querySelector<SVGSVGElement>("[data-profile-overview]");
+
+  /** 図の上で、2本の指を`from`の位置に置いて`to`まで動かし、離す。 */
+  function pinch(target: Element, from: [number, number], to: [number, number]) {
+    from.forEach((clientX, index) =>
+      fireEvent.pointerDown(target, { pointerId: index + 1, pointerType: "touch", clientX, buttons: 1 }),
+    );
+    to.forEach((clientX, index) =>
+      fireEvent.pointerMove(target, { pointerId: index + 1, pointerType: "touch", clientX, buttons: 1 }),
+    );
+    to.forEach((clientX, index) =>
+      fireEvent.pointerUp(target, { pointerId: index + 1, pointerType: "touch", clientX }),
+    );
+  }
+
+  it("図の上の2本指で広げると、指の下の距離を保って範囲を広げ、範囲の外の経由地を出さず、地点は選ばない。「全体を表示」を1回押すと全体へ戻す", async () => {
+    const onSelect = vi.fn();
+    const { container } = render(profileElement({ segments: TEN, scaleKm: 10, waypointKms: [1, 5], onSelect }));
+    expect(axisEnds(container)).toEqual(["0", "10.0km"]);
+    expect(overview(container)).toBeNull();
+
+    // 4km（80px）と6km（120px）に置いた指を、図の両端まで開く。
+    pinch(screen.getByRole("slider"), [80, 120], [0, 200]);
+    expect(axisEnds(container)).toEqual(["4.0", "6.0km"]);
+    expect(overview(container)).not.toBeNull();
+    expect(
+      screen.getAllByRole("img", { name: new RegExp(`^${pinMarkName("waypoint")}`) }).map((mark) => mark.textContent),
+    ).toEqual(["2"]);
+    expect(onSelect).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: SHOW_WHOLE }));
+    expect(axisEnds(container)).toEqual(["0", "10.0km"]);
+    expect(overview(container)).toBeNull();
+  });
+
+  it("広げた図を押して離すと、広げた範囲の中の距離の地点を選ぶ", () => {
+    const onSelect = vi.fn();
+    render(profileElement({ segments: TEN, scaleKm: 10, onSelect }));
+    const slider = screen.getByRole("slider");
+    pinch(slider, [80, 120], [0, 200]);
+
+    // 4〜6kmの範囲の左から1/4（50px）は4.5km。
+    fireEvent.pointerDown(slider, { pointerId: 9, clientX: 50, buttons: 1 });
+    fireEvent.pointerUp(slider, { pointerId: 9, clientX: 50 });
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ segment: TEN[4] }));
+  });
+
+  it("地図で選んだ地点が広げた範囲の外なら、範囲の長さを変えずにその地点を真ん中へ送る", () => {
+    const { container, rerender } = render(profileElement({ segments: TEN, scaleKm: 10, onSelect: vi.fn() }));
+    pinch(screen.getByRole("slider"), [80, 120], [0, 200]);
+
+    // 9区間目の真ん中（8.5km）。
+    rerender(
+      profileElement({
+        segments: TEN,
+        scaleKm: 10,
+        onSelect: vi.fn(),
+        selected: { segment: TEN[8], latitude: 35, longitude: 139.085 },
+      }),
+    );
+    expect(axisEnds(container)).toEqual(["7.5", "9.5km"]);
+  });
+
+  it("Ctrl を押しながらホイールを回すとその位置を中心に広げ、全体の帯をなぞると範囲の長さを変えずに送る", () => {
+    const { container } = render(profileElement({ segments: TEN, scaleKm: 10 }));
+    // 縮める向きのホイールで範囲の長さを約1/5（`Math.exp(-805 × 0.002)`）にする。
+    // happy-dom の`WheelEvent`は`ctrlKey`・`clientX`の初期値を受けないので、作った出来事に値を据える。
+    const wheel = new WheelEvent("wheel", { deltaY: -805, bubbles: true, cancelable: true });
+    Object.defineProperties(wheel, { ctrlKey: { value: true }, clientX: { value: 100 } });
+    fireEvent(container.firstElementChild!, wheel);
+    expect(axisEnds(container)).toEqual(["4.0", "6.0km"]);
+
+    // 全体の帯の5km（100px。枠の中）をつかんで7km（140px）まで動かす。
+    const band = overview(container)!;
+    fireEvent.pointerDown(band, { pointerId: 1, clientX: 100, buttons: 1 });
+    fireEvent.pointerMove(band, { pointerId: 1, clientX: 140, buttons: 1 });
+    fireEvent.pointerUp(band, { pointerId: 1, clientX: 140 });
+    expect(axisEnds(container)).toEqual(["6.0", "8.0km"]);
+  });
 });

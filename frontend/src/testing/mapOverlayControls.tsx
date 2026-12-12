@@ -45,6 +45,7 @@ export function propsOf(
     onToggle: vi.fn(),
     onLegendEntryToggle: vi.fn(),
     onLegendAxisSetHidden: vi.fn(),
+    onZoomToLayer: vi.fn(),
     onHideAllLayers: vi.fn(),
     anyLegendHidden: false,
     onShowAllLegendRows: vi.fn(),

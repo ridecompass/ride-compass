@@ -72,6 +72,7 @@ export default function MapOverlayControls({
   onToggle,
   onLegendEntryToggle,
   onLegendAxisSetHidden,
+  onZoomToLayer,
   onHideAllLayers,
   anyLegendHidden,
   onShowAllLegendRows,
@@ -80,7 +81,7 @@ export default function MapOverlayControls({
   const tCommon = useTranslations("common");
   // 画面の名前（「情報」のボタンが開く一覧の見出し）。
   const listName = t("listName");
-  const handlers = { onLegendEntryToggle, onLegendAxisSetHidden };
+  const handlers = { onLegendEntryToggle, onLegendAxisSetHidden, onZoomToLayer };
   const shownCount = layers.filter((layer) => layer.on).length;
   const anyFiltered = layers.some(isLegendFiltered);
   const { isCollapsed, toggleCollapsed, isListed, toggleListed } = useOverlayGroupChoices(onToggle);

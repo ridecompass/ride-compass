@@ -8,10 +8,10 @@ import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
+import { ZoomToShowButton } from "@/components/ZoomToShowButton/ZoomToShowButton";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { List } from "@/components/ui/List/List";
 import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
-import { textVariants } from "@/components/ui/Text/Text";
 import {
   avoidanceLevelOf,
   isPainted,
@@ -65,11 +65,15 @@ export default function HardFilterPanel({
           <label className="text-body flex items-center gap-2" data-usage={t("route.hardFilter.mapUsage")}>
             {/* 押せる四方の中に描いた四角を印の列に置く（四方の広さと印の列の幅の差の半分ずつ、両側へ出す）。 */}
             <span className="-mx-1.75 flex">
-              <Checkbox
-                checked={roadTabMap.on}
-                onCheckedChange={roadTabMap.onChange}
-                aria-label={t("route.hardFilter.map")}
-              />
+              {roadTabMap.notice ? (
+                <ZoomToShowButton target={t("route.hardFilter.map")} onPress={roadTabMap.onZoomToMap} />
+              ) : (
+                <Checkbox
+                  checked={roadTabMap.on}
+                  onCheckedChange={roadTabMap.onChange}
+                  aria-label={t("route.hardFilter.map")}
+                />
+              )}
             </span>
             {t("route.hardFilter.map")}
           </label>
@@ -85,11 +89,6 @@ export default function HardFilterPanel({
           ))}
         </MarkLegend>
       </div>
-      {roadTabMap !== undefined && roadTabMap.notice !== null && (
-        <p className={cn(textVariants({ variant: "note" }), "pb-1")} role="status">
-          {roadTabMap.notice}
-        </p>
-      )}
       {sections.map(({ key, label, rows }) => {
         const changed = rows.filter(customized).length;
         return (

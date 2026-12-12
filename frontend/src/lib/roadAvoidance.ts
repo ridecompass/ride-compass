@@ -12,12 +12,14 @@ export type AvoidanceLevelView = RoadAvoidanceView["levels"][number];
 /** 標準（どの行も既定の段）。選んだ段だけを書くので、空で表す。 */
 export const STANDARD_ROAD_AVOIDANCE: RoadAvoidanceOverride = {};
 
-/** 道路タブの「地図に表示」（道路タブを出している間、段を地図の道に塗るか。端末に覚える）と、塗っている間に塗れない理由
- * （拡大が足りない・取れない等。無ければnull）。地図の見え方が持ち、道路タブへ渡す。 */
+/** 道路タブの「地図に表示」（道路タブを出している間、段を地図の道に塗るか。端末に覚える）と、今の拡大率では塗れない理由
+ * （無ければnull。ある間は「地図に表示」を拡大の印にして押せなくする）。地図の見え方が持ち、道路タブへ渡す。 */
 export interface RoadTabMap {
   on: boolean;
   onChange: (on: boolean) => void;
   notice: string | null;
+  /** 道の線を塗れる拡大率まで地図を拡大する（中心は動かさない）。 */
+  onZoomToMap: () => void;
 }
 
 /** 段が地図に塗る色を持つか。持たない段は何も指定していない扱い。 */

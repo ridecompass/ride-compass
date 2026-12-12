@@ -19,6 +19,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
 import { AVOIDANCE_LEVELS, avoidanceLevelName, avoidanceRow } from "@/testing/clientConfig";
+import type { RoadTabMap } from "@/lib/roadAvoidance";
 import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 
 import HardFilterPanel from "./HardFilterPanel";
@@ -50,14 +51,24 @@ const AVOIDANCE: RoadAvoidanceView = {
   ],
 };
 
-function renderPanel(roadAvoidance: RoadAvoidanceOverride = {}, avoidance: RoadAvoidanceView = AVOIDANCE) {
+function renderPanel(
+  roadAvoidance: RoadAvoidanceOverride = {},
+  avoidance: RoadAvoidanceView = AVOIDANCE,
+  map: Partial<RoadTabMap> = {},
+) {
   const onRoadAvoidanceChange = vi.fn();
   const view = render(
     <HardFilterPanel
       avoidance={avoidance}
       roadAvoidance={roadAvoidance}
       onRoadAvoidanceChange={onRoadAvoidanceChange}
-      roadTabMap={{ on: true, onChange: vi.fn(), notice: null }}
+      roadTabMap={{
+        on: true,
+        onChange: vi.fn(),
+        notice: null,
+        onZoomToMap: vi.fn(),
+        ...map,
+      }}
     />,
   );
   return { ...view, onRoadAvoidanceChange };
@@ -115,6 +126,19 @@ describe("HardFilterPanel", () => {
     );
 
     expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({ private: "avoid", gravel: "exclude" });
+  });
+
+  it("拡大が足りず塗れない間は、「地図に表示」のチェックを、押すと道の線を塗れる拡大率へ寄せる拡大の印にする", async () => {
+    const onZoomToMap = vi.fn();
+    const onChange = vi.fn();
+    renderPanel({}, AVOIDANCE, { notice: "拡大が足りない", onZoomToMap, onChange });
+
+    expect(screen.queryByRole("checkbox", { name: translate("route.hardFilter.map") })).not.toBeInTheDocument();
+    const zoomTo = screen.getByRole("button", { name: translate("map.zoomToShow.label") });
+    expect(zoomTo).toHaveAccessibleDescription(translate("route.hardFilter.map"));
+    await userEvent.click(zoomTo);
+    expect(onZoomToMap).toHaveBeenCalledOnce();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("既定から変えた行がある節は、畳んだ見出しに変えた行の数を出す", () => {

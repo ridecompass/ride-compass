@@ -19,6 +19,7 @@ import {
   type MapLayerVisibility,
 } from "@/features/map/layers/mapLayers";
 import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
+import type { ZoomFocus } from "@/features/map/MapView/mapCamera";
 import type MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
 import { isLegendFiltered } from "@/features/map/MapOverlayControls/OverlayLayerRow";
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -78,6 +79,8 @@ interface MapViewState {
   /** 押した人の地図だけを、スタイルから取り直して組み直す。 */
   redrawMap: () => void;
   roadTabMap: RoadTabMap;
+  /** 拡大の印を押したときに地図を寄せる拡大率。まだ押していなければnull。 */
+  zoomFocus: ZoomFocus | null;
   /** 地図の見えている範囲の真ん中。地図がまだ範囲を知らせていなければnull。 */
   center: Coordinates | null;
   /** 地図が今映している範囲。地図がまだ範囲を知らせていなければnull。 */
@@ -163,6 +166,11 @@ export function useMapView({
     speedKmh,
     mapLayerStatus,
   });
+  // 拡大の印を押したときに地図を寄せる拡大率。押すたびに新しい組にして、同じ拡大率でも寄せ直す。
+  const [zoomFocus, setZoomFocus] = useState<ZoomFocus | null>(null);
+  const zoomTo = (zoom: number | undefined) => {
+    if (zoom !== undefined) setZoomFocus({ zoom });
+  };
   const [roadTabOnMap, setRoadTabOnMap] = useStoredState("ridecompass:road-tab-on-map", t("stored.roadTabOnMap"), true);
   // 道路タブを出していて「地図に表示」がONの間だけ、段を地図の道に塗る。段の値は出し入れで作り直さない。
   const roadAvoidanceShown = roadTabShown && roadTabOnMap;
@@ -170,9 +178,10 @@ export function useMapView({
     () => avoidanceChoiceOf(config.roadClasses.avoidance, roadAvoidance, mapTheme),
     [config.roadClasses.avoidance, roadAvoidance, mapTheme],
   );
-  // 道路タブで塗っている間は、拡大が足りず塗れないことを道路タブに出す（道の層を出していないと、地図の上の行の状態の印が無い）。
+  // 道路タブを出している間は、拡大が足りず塗れないことを道路タブに出す（「地図に表示」のON/OFFによらない。道の層を出していないと、
+  // 地図の上の行の状態の印が無い）。
   const roadTabMapNotice =
-    roadAvoidanceShown && viewport !== null && ROAD_LINE_MIN_ZOOM !== undefined && viewport.zoom < ROAD_LINE_MIN_ZOOM
+    roadTabShown && viewport !== null && ROAD_LINE_MIN_ZOOM !== undefined && viewport.zoom < ROAD_LINE_MIN_ZOOM
       ? TILE_ZOOM_TOO_WIDE_NOTICE
       : null;
   // 式の木の条件の名前（`bearing_deg`・`speed_kmh`）で地図へ渡す。向きが無い・速度が数でない間は値の無いことにする。
@@ -251,6 +260,7 @@ export function useMapView({
       onToggle: setShown,
       onLegendEntryToggle: toggleHiddenFor,
       onLegendAxisSetHidden: setHiddenFor,
+      onZoomToLayer: (id) => zoomTo(mapCatalog.layers.find((layer) => layer.id === id)?.minZoom),
       onHideAllLayers: () =>
         setLayerVisibility((prev) => ({
           ...prev,
@@ -262,7 +272,13 @@ export function useMapView({
     },
     lensConditions,
     redrawMap: () => setRefreshToken((token) => token + 1),
-    roadTabMap: { on: roadTabOnMap, onChange: setRoadTabOnMap, notice: roadTabMapNotice },
+    roadTabMap: {
+      on: roadTabOnMap,
+      onChange: setRoadTabOnMap,
+      notice: roadTabMapNotice,
+      onZoomToMap: () => zoomTo(ROAD_LINE_MIN_ZOOM),
+    },
+    zoomFocus,
     center,
     viewport,
     bearing: viewport?.bearing ?? 0,

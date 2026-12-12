@@ -7,7 +7,7 @@
 import { act, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { TILE_ZOOM_TOO_WIDE_NOTICE } from "@/features/map/layers/mapLayers";
+import { ROAD_LINE_MIN_ZOOM, TILE_ZOOM_TOO_WIDE_NOTICE } from "@/features/map/layers/mapLayers";
 import { chip, renderMapView, serve, VIEWPORT } from "@/testing/mapViewHook";
 
 afterEach(() => {
@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe("useMapView のチップの取得の状態", () => {
-  it("チップには、地図から上がる取得の状態と気象の取得の状態を合わせ、表示範囲のズームで出ないレイヤーに案内を出す", async () => {
+  it("チップには、地図から上がる取得の状態と気象の取得の状態を合わせ、表示範囲のズームで出ないレイヤーに案内を出し、拡大の印を押すと案内が消える拡大率へ地図を寄せる", async () => {
     serve();
     const { result } = renderMapView();
     await waitFor(() => expect(chip(result, "surface")).toBeDefined());
@@ -27,14 +27,25 @@ describe("useMapView のチップの取得の状態", () => {
     expect(chip(result, "surface")).toMatchObject({ dataStatus: "loading", notice: TILE_ZOOM_TOO_WIDE_NOTICE });
     expect(chip(result, "elevation")?.notice).toBeNull();
     await waitFor(() => expect(chip(result, "disaster")?.dataStatus).toBe("empty"));
+
+    act(() => result.current.overlayControls.onZoomToLayer(chip(result, "surface")!.id));
+    const zoom = result.current.zoomFocus!.zoom;
+    act(() => result.current.look.onViewportChange({ ...VIEWPORT, zoom }));
+    expect(chip(result, "surface")?.notice).toBeNull();
   });
 
-  it("道路タブを地図で見ている間は、拡大が足りず塗れないことを道路タブに出す", async () => {
-    serve();
-    const { result } = renderMapView({ roadTabShown: true });
+  it.each([true, false])(
+    "道路タブを出している間は、「地図に表示」が%sでも、拡大が足りず塗れないことを道路タブに出し、拡大の印で道の線を塗れる拡大率へ寄せる",
+    async (onMap) => {
+      serve();
+      const { result } = renderMapView({ roadTabShown: true });
 
-    act(() => result.current.look.onViewportChange({ ...VIEWPORT, zoom: 8 }));
+      act(() => result.current.roadTabMap.onChange(onMap));
+      act(() => result.current.look.onViewportChange({ ...VIEWPORT, zoom: 8 }));
 
-    await waitFor(() => expect(result.current.roadTabMap.notice).toBe(TILE_ZOOM_TOO_WIDE_NOTICE));
-  });
+      await waitFor(() => expect(result.current.roadTabMap.notice).toBe(TILE_ZOOM_TOO_WIDE_NOTICE));
+      act(() => result.current.roadTabMap.onZoomToMap());
+      expect(result.current.zoomFocus).toEqual({ zoom: ROAD_LINE_MIN_ZOOM });
+    },
+  );
 });
