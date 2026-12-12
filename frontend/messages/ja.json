@@ -215,9 +215,6 @@
       "waypoint": "{name}（{km}km地点）",
       "waypointArrival": "{name}（{km}km地点・{arrival}）"
     },
-    "difficulty": {
-      "chart": "区間ごとの負荷"
-    },
     "figures": {
       "distance": "距離",
       "duration": "所要時間",
@@ -231,7 +228,6 @@
       "list": "ルートの候補",
       "burden": "負荷 <amount></amount>",
       "best": "（候補で最小）",
-      "detailUsage": "選んだ候補の区間ごとの負荷と注意を開きます。グラフをなぞると地図にその地点を出します。",
       "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n{marks}",
       "marks": "・稲妻の印: 最速ルート\n・組み合わせの印: 候補の区間を入れ替えて組み合わせたルート\n・印なし: 生成した候補",
       "group": {

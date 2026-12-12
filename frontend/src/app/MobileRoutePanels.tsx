@@ -1,16 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import BottomSheet, { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
+import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
 import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
 import { GenerateSplitButton, type SettingsTab } from "@/features/route/RouteForm/RouteForm";
-import { RouteOutcomeDetail } from "@/features/route/RouteOutcome/RouteOutcome";
 import { MobileSpliceSheet } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import { ChangeConditionsIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants } from "@/components/ui/Text/Text";
 import { DetailsHeader, outcomeParts, type RoutePanelsProps } from "./RoutePanels";
 
 /**
@@ -57,47 +55,6 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
           {detailsBody}
         </BottomSheet>
       </Tabs>
-    );
-  }
-  // 選んだ候補の詳細の顔。地図で区間を押したときも開く（その区間を、区間ごとの負荷で選んだ形で見せる）。地図は見えたままで、
-  // 区間ごとの負荷と地図は連動する。
-  if (panels.outcomeDetail || results.selectedRouteSegment !== null) {
-    return (
-      <BottomSheet
-        {...sheetProps}
-        title={t("route.outcome.list")}
-        header={
-          <SplitRow
-            start={
-              <BackButton
-                usage={t("route.panels.backToOutcomeUsage")}
-                onClick={() => {
-                  panels.setOutcomeDetail(false);
-                  results.selectSegment(null);
-                }}
-              >
-                {t("route.panels.backToOutcome")}
-              </BackButton>
-            }
-            end={
-              results.shownCandidate && (
-                <span className={textVariants({ variant: "heading" })}>
-                  {results.nameOf(results.shownCandidate.id)}
-                </span>
-              )
-            }
-          />
-        }
-      >
-        <SheetOpenContent>
-          <RouteOutcomeDetail
-            results={results}
-            profileLayers={props.profileLayers}
-            lens={props.lens}
-            mapTheme={props.mapTheme}
-          />
-        </SheetOpenContent>
-      </BottomSheet>
     );
   }
   const outcome = outcomeParts(props);

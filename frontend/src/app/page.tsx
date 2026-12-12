@@ -7,7 +7,6 @@ import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import RouteForm from "@/features/route/RouteForm/RouteForm";
 import { ClosedItinerary } from "@/features/route/RouteForm/Itinerary";
-import type { ComparedField } from "@/features/route/generationRequest";
 import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
@@ -182,9 +181,8 @@ function HomeMap({ open }: { open: boolean }) {
     ),
   };
 
-  // スマホの板の横の旅程の帯（条件の顔の閉じた段と、候補の顔）。`changedConditions` は候補を作ったときから変えた条件（候補の顔）。
-  // 経由地の丸を押すと、条件の顔の経由地の行を開いた段で見せる。
-  const closedItinerary = (changedConditions?: readonly ComparedField[]) => (
+  // スマホの板の横の旅程の帯（条件の顔の閉じた段）。経由地の丸を押すと、条件の顔の経由地の行を開いた段で見せる。
+  const closedItinerary = (
     <ClosedItinerary
       ride={rideChips}
       conditions={conditions}
@@ -193,7 +191,6 @@ function HomeMap({ open }: { open: boolean }) {
         openConditions();
         panels.setSheetLevel("open");
       }}
-      changedConditions={changedConditions}
     />
   );
 
@@ -227,10 +224,9 @@ function HomeMap({ open }: { open: boolean }) {
         savedPlaces={savedPlaces}
         placing={tapMode === "points"}
         ride={rideChips}
-        closedItinerary={closedItinerary()}
+        closedItinerary={closedItinerary}
       />
     ),
-    outcomeItinerary: closedItinerary(route.generation.changedConditions),
     detailsBody: <RouteDetailsForm conditions={conditions} roadTabMap={mapView.roadTabMap} />,
     // 「走行開始」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は
     // 出さない（選び直すと走行モードはそのまま新しい候補を追う）。

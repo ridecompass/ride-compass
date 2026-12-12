@@ -1,10 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, type ComponentProps } from "react";
 
-import { SheetOpenContent, useSheetLevel } from "@/components/BottomSheet/BottomSheet";
-import { Button, EDGE_START } from "@/components/ui/Button/Button";
+import { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
@@ -32,7 +31,6 @@ import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route
 import type { RouteResults } from "@/features/route/useRouteResults";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { RouteCandidate } from "@/types/route";
-import { ForwardMark } from "@/components/ui/icons/marks";
 
 /** 名前の列で群を見分ける印（意味は辞書の`route.outcome.group`が、指を置いたときの吹き出しと読み上げの名前に持つ）。生成した候補は印を持たない。 */
 const GROUP_MARKS = {
@@ -46,7 +44,7 @@ type RouteGeneration = ReturnType<typeof useRouteGeneration>;
 
 interface RouteOutcomeProps {
   results: RouteResults;
-  /** 生成の進み方・条件のずれと、スマホの旅程の帯の下の「ルート生成」。 */
+  /** 生成の進み方・条件のずれと、スマホの条件のずれに添える「ルート生成」。 */
   generation: Pick<RouteGeneration, "destinationCorrected"> & ComponentProps<typeof CreateRouteButton>["generation"];
   splice: Pick<SpliceSessionView, "panel">;
   /** 道のりのグラフに重ねるレイヤの選択（走行中の図と共有する）。 */
@@ -55,13 +53,9 @@ interface RouteOutcomeProps {
   mapTheme: MapTheme;
   /** 地図で選んでいる負荷の色分け（道のりのグラフの負荷の帯）。 */
   lens: LensId;
-  /** スマホの板に置くときの部品。PC は null で、選んだ候補の詳細（道のりのグラフ・注意・元との違い）をカードの下に続けて出す。 */
-  mobile: {
-    /** 旅程の帯。開いた段でカードの上に出し、条件を変えたらその下に「ルート生成」を添える（候補の板のまま作り直す）。 */
-    itinerary: ReactNode;
-    /** 選んだ候補の詳細を開く。詳細はここに出さず、入口（「区間ごとの負荷」）を置く。 */
-    onOpenDetail: () => void;
-  } | null;
+  /** スマホの板に置くか。スマホは条件を変えたら開いた段に「ルート生成」を添える（候補の板のまま作り直す）。選んだ候補の詳細
+   * （道のりのグラフ・注意・元との違い）は、どちらもカードの下に続けて出す（板では開いた段だけ）。 */
+  mobile: boolean;
 }
 
 /** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの負荷（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
@@ -86,7 +80,6 @@ export default function RouteOutcome({
   mobile,
 }: RouteOutcomeProps) {
   const t = useTranslations("route");
-  const closedSheet = useSheetLevel() === "closed";
   const costCatalog = useCostAxisCatalog();
   const { routes, selectedRouteId, reusedRouteId } = results;
   // 選んだカードを一覧の見える範囲へ送る（地図や「元のルートを表示」で選び直したとき・乗り換えで作った経路と同じ道だったので
@@ -134,7 +127,7 @@ export default function RouteOutcome({
   }
 
   // 候補のカードの1段で、カードを押すと候補を選ぶ。カードは所要時間・距離・負荷を持ち、開かずに見比べられる。カードの下に
-  // 詳細の入口（スマホ）か詳細（PC）を置く。「走行開始」は見出しの行が持つ。
+  // 選んだ候補の詳細を置く。「走行開始」は見出しの行が持つ。
   const best = bestCardValues(routes);
   const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
@@ -148,7 +141,6 @@ export default function RouteOutcome({
       {/* 閉じた板は、上の行と作っている間の進み方とカードだけを見せる。 */}
       {mobile && (
         <SheetOpenContent>
-          {mobile.itinerary}
           {dirty && (
             <SplitRow
               start={<WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
@@ -206,26 +198,9 @@ export default function RouteOutcome({
             );
           })}
         </ChoiceCards>
-        {selectedRoute && mobile && (
-          <SplitRow
-            start={
-              <Button
-                variant="text"
-                size="sm"
-                className={EDGE_START}
-                hidden={closedSheet}
-                onClick={mobile.onOpenDetail}
-                usage={t("outcome.detailUsage")}
-              >
-                {t("difficulty.chart")}
-                <ForwardMark />
-              </Button>
-            }
-          />
-        )}
-        {!mobile && (
+        <SheetOpenContent>
           <RouteOutcomeDetail results={results} profileLayers={profileLayers} lens={lens} mapTheme={mapTheme} />
-        )}
+        </SheetOpenContent>
       </div>
     </>
   );

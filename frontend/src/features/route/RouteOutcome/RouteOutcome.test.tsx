@@ -159,11 +159,4 @@ describe("候補の一覧", () => {
       "true",
     );
   });
-
-  it("スマホの板では、一覧の下の「区間ごとの負荷」の入口で開く", async () => {
-    const onOpenDetail = vi.fn();
-    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }), mobile: { itinerary: null, onOpenDetail } });
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }));
-    expect(onOpenDetail).toHaveBeenCalledOnce();
-  });
 });

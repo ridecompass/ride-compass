@@ -77,12 +77,12 @@ export function renderOutcome({
   results = resultsOf(),
   generation = generationOf(),
   splice = { panel: null },
-  mobile = null,
+  mobile = false,
 }: {
   results?: RouteResults;
   generation?: Generation;
   splice?: Splice;
-  /** スマホの板に置くときの部品（PC は null）。 */
+  /** スマホの板に置くか。 */
   mobile?: ComponentProps<typeof RouteOutcome>["mobile"];
 } = {}) {
   render(

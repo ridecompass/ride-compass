@@ -272,7 +272,6 @@ describe("スマホの板", () => {
       chip(translate("conditions.departure.name")),
       speedChip(),
       list,
-      board.getByRole("button", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }),
     );
     expect(board.getAllByRole("button", { name: translate("route.candidate.ride") })).toHaveLength(1);
     expect(remake()).toBeNull();
