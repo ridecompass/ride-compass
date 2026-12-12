@@ -1,11 +1,13 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
 import { List } from "@/components/ui/List/List";
-import { Button } from "@/components/ui/Button/Button";
+import { Button, buttonVariants, MapCtrlLabel } from "@/components/ui/Button/Button";
+import { RideModeIcon } from "@/components/ui/icons/lucideIcons";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { textVariants } from "@/components/ui/Text/Text";
 import { errorMessage } from "@/lib/apiError";
@@ -48,15 +50,29 @@ export default function RideLog({ trackMap }: RideLogProps) {
   if (!status.signed_in)
     return (
       <section className="flex flex-col gap-3">
-        <p className={cn(textVariants({ variant: "body" }), "m-0")}>{t("ride.log.signInPrompt")}</p>
-        {status.google_client_id === null ? (
-          <p className={cn(textVariants({ variant: "hint" }), "m-0")}>{t("account.signInUnavailable")}</p>
-        ) : (
-          <GoogleSignInButton
-            clientId={status.google_client_id}
-            onCredential={(credential) => signIn.mutate(credential)}
-          />
-        )}
+        {/* ログインすると出る走行ログの一覧を薄い見本の行で見せ、その上にログインのボタンを重ねる（一覧がログインの向こうにある形。
+            文は読み上げにだけ持たせる）。 */}
+        <div className="relative">
+          <div aria-hidden="true" className="flex flex-col opacity-70 blur-[1.5px]">
+            <GhostRideRow />
+            <GhostRideRow />
+            <GhostRideRow />
+            <GhostRideRow />
+          </div>
+          <div className="absolute inset-0 flex items-center justify-center">
+            {status.google_client_id === null ? (
+              <p className={cn(textVariants({ variant: "hint" }), "m-0 bg-surface px-2")}>
+                {t("account.signInUnavailable")}
+              </p>
+            ) : (
+              <GoogleSignInButton
+                clientId={status.google_client_id}
+                onCredential={(credential) => signIn.mutate(credential)}
+              />
+            )}
+          </div>
+        </div>
+        <p className="sr-only">{t("ride.log.signInPrompt")}</p>
         {signIn.error && <ErrorText error={signIn.error} />}
       </section>
     );
@@ -76,7 +92,7 @@ function RideList({ trackMap }: RideLogProps) {
 
   if (rides.error) return <ErrorText error={rides.error} />;
   if (rides.data === undefined) return <Loading />;
-  if (rides.data.length === 0) return <p className={cn(textVariants({ variant: "hint" }), "m-0")}>{t("empty")}</p>;
+  if (rides.data.length === 0) return <EmptyRides />;
   return (
     <List aria-label={t("list")}>
       {rides.data.map((ride) => (
@@ -94,6 +110,47 @@ function RideList({ trackMap }: RideLogProps) {
         </li>
       ))}
     </List>
+  );
+}
+
+/** 走行ログの1行の形だけの見本（走りの印と、日時・距離・時間の場所の薄い棒）。 */
+function GhostRideRow() {
+  const bar = "h-2.5 rounded-full bg-border-strong";
+  return (
+    <span className="flex min-h-9 flex-auto items-center justify-between gap-3 px-2 text-muted">
+      <span className="flex items-center gap-2">
+        <RideModeIcon />
+        <span className={cn(bar, "w-28")} />
+      </span>
+      <span className="flex gap-3">
+        <span className={cn(bar, "w-10")} />
+        <span className={cn(bar, "w-8")} />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * 走りがまだ無い間の一覧: 空いた枠（走行ログの行の薄い見本）の左に、地図の「走行モード」のボタンと同じ形の入口を置く。押すと地図の画面へ
+ * 戻る。文は読み上げにだけ持たせる。
+ */
+function EmptyRides() {
+  const t = useTranslations();
+  return (
+    <div role="status" className="flex items-center gap-2 rounded-sm border border-dashed border-border-strong p-2">
+      <Link
+        href="/"
+        aria-label={t("ride.mode.label")}
+        className={buttonVariants({ variant: "mapCtrl", size: "mapCtrl" })}
+      >
+        <RideModeIcon />
+        <MapCtrlLabel>{t("ride.mode.short")}</MapCtrlLabel>
+      </Link>
+      <span aria-hidden="true" className="flex flex-auto opacity-60">
+        <GhostRideRow />
+      </span>
+      <span className="sr-only">{t("ride.log.empty")}</span>
+    </div>
   );
 }
 

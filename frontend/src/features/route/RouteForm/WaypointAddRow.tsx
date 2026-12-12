@@ -22,8 +22,8 @@ interface WaypointAddRowProps {
   adding: boolean;
   /** 経由地を上限まで置いたか。 */
   full: boolean;
-  /** 置き方の文（行の名前の所に出す短い文と、使い方の文）。 */
-  howToPlace: { short: string; sentence: string };
+  /** 置き方の文（使い方の文が読む）。 */
+  howToPlace: string;
   onAdd: () => void;
   onCancel: () => void;
 }
@@ -39,8 +39,8 @@ export default function WaypointAddRow({ row, adding, full, howToPlace, onAdd, o
         {...row}
         title={t("route.points.newWaypoint")}
         name={null}
-        placeholder={t("route.pointList.newWaypointPlaceholder", { howToPlace: howToPlace.short })}
-        usage={t("route.pointList.newWaypointUsage", { howToPlace: howToPlace.sentence })}
+        placeholder={t("route.pointList.newWaypointPlaceholder")}
+        usage={t("route.pointList.newWaypointUsage", { howToPlace })}
       >
         <Button
           variant="ghost"

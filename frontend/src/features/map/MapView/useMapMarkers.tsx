@@ -67,6 +67,8 @@ interface MapMarkersInputs {
   onDestinationMove: (coordinates: Coordinates) => void;
   /** 動かせる間に地点の印を押したとき（その地点を選ぶ）。動かせない間の押しは地図へ通す。 */
   onPointSelect: (target: PointTarget) => void;
+  /** 選んでいる地点の印の横に添える操作（指定した地点の保存）。無ければnull。 */
+  pointAction: { target: PointTarget; node: ReactNode } | null;
 }
 
 /**
@@ -75,7 +77,7 @@ interface MapMarkersInputs {
  */
 export function useMapMarkers(
   mapRef: RefObject<MapLibreMap | null>,
-  { location, locationSource, waypoints, destination, pointsEditable, ...handlers }: MapMarkersInputs,
+  { location, locationSource, waypoints, destination, pointsEditable, pointAction, ...handlers }: MapMarkersInputs,
 ): ReactNode {
   const markerRef = useRef<Marker | null>(null);
   // 出発地点の印に当てた色の元。Markerは位置の更新で色を変えられないため、色が変わるときだけ作り直す。
@@ -197,14 +199,42 @@ export function useMapMarkers(
     runWhenStyleReady(map, applyDestinationMarker);
   }, [mapRef, destination]);
 
+  // 選んでいる地点の印の横（右）に、その地点への操作を添える（印の器の中に置き、印と一緒に動く）。
+  const actionFor = (target: PointTarget) =>
+    pointAction !== null &&
+    (pointAction.target.role === "waypoint" && target.role === "waypoint"
+      ? pointAction.target.index === target.index
+      : pointAction.target.role === target.role) ? (
+      <span className="absolute top-1/2 left-full ml-1.5 -translate-y-1/2">{pointAction.node}</span>
+    ) : null;
   return (
     <>
       {originMark !== null &&
-        createPortal(<PinMark role="origin" size={20} originColor={originMark.color} />, originMark.element)}
+        createPortal(
+          <>
+            <PinMark role="origin" size={20} originColor={originMark.color} />
+            {actionFor({ role: "origin" })}
+          </>,
+          originMark.element,
+        )}
       {waypointMarks.map((element, index) =>
-        createPortal(<PinMark role="waypoint" label={String(index + 1)} size={20} />, element, `waypoint-${index}`),
+        createPortal(
+          <>
+            <PinMark role="waypoint" label={String(index + 1)} size={20} />
+            {actionFor({ role: "waypoint", index })}
+          </>,
+          element,
+          `waypoint-${index}`,
+        ),
       )}
-      {destinationMark !== null && createPortal(<PinMark role="destination" size={20} />, destinationMark)}
+      {destinationMark !== null &&
+        createPortal(
+          <>
+            <PinMark role="destination" size={20} />
+            {actionFor({ role: "destination" })}
+          </>,
+          destinationMark,
+        )}
     </>
   );
 }

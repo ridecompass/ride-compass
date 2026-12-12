@@ -95,6 +95,8 @@ interface MapViewProps {
   onPointPlace: (coordinates: Coordinates, spot: PlaceCandidate | null) => void;
   /** 地点の意味の間にピンを押したとき（その地点を選ぶ）。 */
   onPointSelect: (target: PointTarget) => void;
+  /** 選んでいる地点のピンの横に添える操作（指定した地点の保存）。無ければnull。 */
+  pointAction?: { target: PointTarget; node: React.ReactNode } | null;
   /** 出発地のピンをつかんで動かしたとき。 */
   onOriginMove: (coordinates: Coordinates) => void;
   /** 経由地のピンをつかんで動かしたとき（該当indexの座標を差し替え）。 */
@@ -201,6 +203,7 @@ export default function MapView({
   selectionOwner,
   onPointPlace,
   onPointSelect,
+  pointAction = null,
   onOriginMove,
   onWaypointMove,
   onDestinationMove,
@@ -353,6 +356,7 @@ export default function MapView({
     onWaypointMove,
     onDestinationMove,
     onPointSelect,
+    pointAction: tapMode === "points" && !tapsLocked ? pointAction : null,
   });
 
   const rideControls = useRideFollow(mapRef, ride, here);

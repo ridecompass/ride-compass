@@ -43,15 +43,18 @@ export function usePointRows({ conditions, origin, originManual, originLocated, 
 
   const selectedIndex = targets.findIndex(isSelected);
   // 選んでいる行に置いている地点を、保存する形で（探して置いた地点はその候補のまま、地図で置いた地点は辺りを名前と辺りにする）。
+  const selectedAt = selectedIndex < 0 ? null : rowPoints[selectedIndex];
+  const selectedName = selectedIndex < 0 ? null : rowNames[selectedIndex];
+  const selectedFound = selectedAt === null ? null : selected.role === "origin" ? originFound : foundAt(selectedAt);
   const selectedPlaced = ((): PlaceCandidate | null => {
-    const at = selectedIndex < 0 ? null : rowPoints[selectedIndex];
-    const name = selectedIndex < 0 ? null : rowNames[selectedIndex];
-    if (at === null || name === null) return null;
-    const found = selected.role === "origin" ? originFound : foundAt(at);
-    if (found !== null) return found;
-    const area = areaOf(at);
-    return pointCandidate(at, area ?? name, area);
+    if (selectedAt === null || selectedName === null) return null;
+    if (selectedFound !== null) return selectedFound;
+    const area = areaOf(selectedAt);
+    return pointCandidate(selectedAt, area ?? selectedName, area);
   })();
+  // そのうち地図で置いた地点（探して置いた地点と、現在地の出発地を除く）。
+  const selectedMapPlaced =
+    selectedFound === null && (selected.role !== "origin" || originManual) ? selectedPlaced : null;
 
-  return { targets, rowNames, isSelected, selectedPlaced };
+  return { targets, rowNames, isSelected, selectedPlaced, selectedMapPlaced };
 }

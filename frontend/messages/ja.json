@@ -63,8 +63,8 @@
       "unsupported": "この端末では位置情報を取得できません。",
       "denied": "現在地を取得できませんでした。\n位置情報を許可してください。",
       "failed": "現在地を取得できませんでした。\n場所を変えてお試しください。",
-      "howToPlaceOrigin": "出発地の行を押して探すか、地図をタップして指定する",
-      "effect": "現在地が分からないため、天候・警報を出していません。"
+      "effect": "現在地が分からないため、天候・警報を出していません。",
+      "howToPlaceOrigin": "出発地の行を押して探すか、地図をタップして指定する"
     },
     "previousRun": {
       "all": "{from}から先は、前の予報の値です。",
@@ -175,9 +175,8 @@
   },
   "route": {
     "pointList": {
-      "howToPlaceShort": "{placing, select, true {か、地図をタップ} other {}}",
       "howToPlaceSentence": "{placing, select, true {住所・施設で探すか、地図をタップして指定します。} other {住所・施設で探して指定します。}}",
-      "newWaypointPlaceholder": "経由地を検索{howToPlace}",
+      "newWaypointPlaceholder": "経由地を検索",
       "newWaypointUsage": "足す経由地を、{howToPlace}",
       "cancelAdding": "経由地の追加をキャンセル",
       "cancelAddingUsage": "経由地を足すのをやめます。",
@@ -187,7 +186,7 @@
       "waypointCount": "経由地 {count}件",
       "waypointCountUsage": "経由地の行を広げて見せます。",
       "order": "地点の順序",
-      "originPlaceholder": "出発地を検索{howToPlace}",
+      "originPlaceholder": "出発地を検索",
       "rowUsage": "{title}を選び、{howToPlace}",
       "resetOrigin": "出発地を現在地に戻す",
       "resetOriginUsage": "現在地を取得し直して、そこから出発します。",
@@ -316,8 +315,8 @@
       "name": "{title} {name}",
       "placeOnMap": "{title}を地図で指定",
       "placeOnMapLabel": "地図で指定",
+      "savePlaced": "指定した地点を保存",
       "placeOnMapUsage": "{title}を選びます。{howTo}",
-      "noSaved": "保存した地点がありません。地点を指定すると、ここから保存できます。",
       "chooseSavedUsage": "保存した地点の一覧を開きます。選ぶと{result}。{placed, select, true {一覧の上の☆で、いま指定している地点を保存できます。} other {}}"
     },
     "settingsTabs": {
@@ -381,7 +380,6 @@
       "historyUsage": "前に検索で選んだ地点です。選ぶと{result}。",
       "forgetHistory": "「{name}」を履歴から削除",
       "forgetHistoryUsage": "この地点を検索の履歴から消します。",
-      "minLength": "{min}文字以上入れると、候補が出ます。",
       "searching": "検索中…",
       "noCandidates": "該当する住所・施設がありません。",
       "candidates": "検索結果",

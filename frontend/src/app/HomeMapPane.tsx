@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type ComponentProps, useRef, useState } from "react";
 import FirstVisitIntro, { type useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import UsageGuide from "@/components/UsageGuide/UsageGuide";
 import UsageTooltip from "@/components/UsageGuide/UsageTooltip";
@@ -63,6 +63,8 @@ interface HomeMapPaneProps {
   onUsageGuideEnd: () => void;
   firstVisitIntro: ReturnType<typeof useFirstVisitIntro>;
   rideKeep: RideKeep;
+  /** 選んでいる地点のピンの横に添える操作（指定した地点の保存）。 */
+  pointAction: ComponentProps<typeof MapView>["pointAction"];
 }
 
 /** 地図と、地図の上に重ねる操作。 */
@@ -86,6 +88,7 @@ export default function HomeMapPane({
   onUsageGuideEnd,
   firstVisitIntro,
   rideKeep,
+  pointAction,
 }: HomeMapPaneProps) {
   const costCatalog = useCostAxisCatalog();
   const { results, splice } = route;
@@ -161,6 +164,7 @@ export default function HomeMapPane({
         selectionOwner={selectionOwner}
         onPointPlace={conditions.placeAtSelected}
         onPointSelect={conditions.selectPoint}
+        pointAction={pointAction}
         onOriginMove={place.setManualLocation}
         onWaypointMove={conditions.moveWaypoint}
         onDestinationMove={conditions.setDestination}

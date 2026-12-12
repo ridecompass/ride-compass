@@ -114,12 +114,8 @@ export default function PointList({
   // 開いている小窓（住所・施設で探すか、保存した地点から選ぶか）。閉じていれば null。
   const [opened, setOpened] = useState<"search" | "saved" | null>(null);
   const searching = opened !== null;
-  // 置き方の文。見える文（出発地が仮の地点のままの間の出発地の行と、足そうとしている経由地の行の名前の所）と使い方の文が読み、
-  // 地図で置けない間は地図を言わない。
-  const howToPlace = {
-    short: t("route.pointList.howToPlaceShort", { placing: String(placing) }),
-    sentence: t("route.pointList.howToPlaceSentence", { placing: String(placing) }),
-  };
+  // 置き方の文（使い方の文が読む。地図で置けない間は地図を言わない）。地図で置けることは、地図に出す置ける印が形で示す。
+  const howToPlace = t("route.pointList.howToPlaceSentence", { placing: String(placing) });
 
   function closeSearch() {
     lookup.clear();
@@ -219,8 +215,8 @@ export default function PointList({
               {...rowOf(target)}
               title={title}
               name={name}
-              placeholder={isOrigin ? t("route.pointList.originPlaceholder", { howToPlace: howToPlace.short }) : ""}
-              usage={t("route.pointList.rowUsage", { title, howToPlace: howToPlace.sentence })}
+              placeholder={isOrigin ? t("route.pointList.originPlaceholder") : ""}
+              usage={t("route.pointList.rowUsage", { title, howToPlace })}
               end={isOrigin && originEnd}
               below={isOrigin && originBelow}
               ref={isOrigin ? originRowRef : undefined}
