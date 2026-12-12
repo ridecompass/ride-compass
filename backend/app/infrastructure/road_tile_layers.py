@@ -17,8 +17,9 @@ from app.domain.map_display import (
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES
 from app.domain.region import DENSE_POINT_MIN_ZOOM, ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS, draws_dense_points
 from app.domain.registry import TileKind
-from app.domain.road_classes import class_columns, class_rows, layer_columns, selected_rows
-from app.domain.road_conditions import conditions_match
+from app.domain.attributes import CategoricalColumn
+from app.domain.road_classes import _class_column, class_columns, class_rows, layer_columns, selected_rows
+from app.domain.road_conditions import _term_matches, conditions_match
 from app.domain.road_network import RoadNetwork, edge_key, key_row_ranges, key_rows, positions_in, rows_in_bbox
 from app.domain.road_network_build import blocked_one_way
 from app.domain.search_graph import range_positions
@@ -62,7 +63,7 @@ class RoadTileLayer:
 
 #: ズームごとに描く区間を道路網の配列から選ぶもの（`domain/road_features.py: drawn_rows`）。路面タイルと参考の層が同じ区間を描く。
 _DRAWN_ROWS = (NETWORK_SHAPE, dict(ROAD_SURFACE_TILE_HIGHWAYS), ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, *(inspect.getsource(code) for code in (
-    road_features, edge_key, key_row_ranges, key_rows, range_positions, selected_rows, class_rows, conditions_match, ColumnsOrEmpty)))
+    road_features, edge_key, key_row_ranges, key_rows, range_positions, selected_rows, class_rows, conditions_match, _term_matches, CategoricalColumn.matches, ColumnsOrEmpty)))
 
 #: 名前→道の線のタイル。
 ROAD_TILE_LAYERS: Mapping[str, RoadTileLayer] = MappingProxyType({
@@ -72,7 +73,7 @@ ROAD_TILE_LAYERS: Mapping[str, RoadTileLayer] = MappingProxyType({
         RoadTileLayer(ROAD_SURFACE_TILE, ROAD_SURFACE_LAYER_NAME, timed=True, baked=(
             ROAD_SURFACE_TILE_MVT_SQL, PROHIBITED_RULES, DIRECTED_PROHIBITED_RULES, DENSE_POINT_MIN_ZOOM, *_DRAWN_ROWS, *(inspect.getsource(code) for code in (
                 timed_regulations, traffic_regulation, hard_filters, turn_signs, draws_dense_points, turn_deg, to_degrees,
-                rows_in_bbox, positions_in, class_columns, layer_columns, blocked_one_way,
+                rows_in_bbox, positions_in, class_columns, _class_column, layer_columns, blocked_one_way,
                 *(RoadNetwork.__dict__[name].func for name in ("edge_first_rows", "turn_hit_rows")))))),
         # 警察の台帳の規制の当たりを、路面タイルと同じ区間に描く。
         RoadTileLayer(REGULATION_REFERENCE_TILE, REGULATION_REFERENCE_LAYER_NAME, timed=False, baked=(

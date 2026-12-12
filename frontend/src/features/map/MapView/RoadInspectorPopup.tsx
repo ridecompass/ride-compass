@@ -45,7 +45,12 @@ const hintClass = cn(textVariants({ variant: "hint" }), "m-0");
 
 // 地図の道をクリックしたときの中身。答えるのは「この道は何者で、どれだけの負荷か」。開いたら負荷を取りに行く。
 // 開いたときに見せるのは上の帯（名前・路面など）と負荷だけで、属性は畳む（地図の上の小さな枠に収めるため）。
-export default function RoadInspectorPopup({ properties, tracks, conditions, costPreference }: RoadInspectorPopupProps) {
+export default function RoadInspectorPopup({
+  properties,
+  tracks,
+  conditions,
+  costPreference,
+}: RoadInspectorPopupProps) {
   const t = useTranslations("map.roadInspector");
   const tCommon = useTranslations("common");
   // 負荷は道・走行の条件・利用者の値ごとに持つ（値を変えたら取り直す）。条件は開いたときのものに留める——出発時刻は「今」へ

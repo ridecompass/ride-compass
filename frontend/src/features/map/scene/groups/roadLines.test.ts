@@ -179,6 +179,18 @@ describe("2つ以上の区分に当たる道", () => {
     expect(colorOf(choice)).toBe("#222222");
     expect(colorOf(choice, ["gravel"])).toBeNull();
     expect(colorOf(choice, ["paved"])).toBe("#222222");
+    // 強さは段の倍率の順（配られた段の並び）: 少し好む（倍率は好むの平方根）は好むより強い。backend の避け方と同じ区分が決める。
+    const preferring = avoidanceChoiceOf(
+      roadClassCatalog({
+        avoidance: {
+          levels: AVOIDANCE_LEVELS,
+          rows: [avoidanceRow("surface.paved", "surface"), avoidanceRow("surface.gravel", "surface")],
+        },
+      }).avoidance,
+      { "surface.paved": "prefer", "surface.gravel": "slight_prefer" },
+      "light",
+    );
+    expect(colorOf(preferring)).toBe("#222222");
     expect(shownRoadTracksOf(properties, [layer], { surface: true }, choice).map(({ key }) => key)).toEqual([
       "gravel",
       "paved",

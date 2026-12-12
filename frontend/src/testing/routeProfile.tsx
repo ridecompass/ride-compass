@@ -103,7 +103,9 @@ export function profileElement(props: Partial<Props> = {}) {
 /** `profileElement`を描き、出す情報を切り替える知らせの受け口と、描き直す関数を返す。 */
 export function renderProfile(props: Partial<Props> = {}) {
   const toggle = vi.fn();
-  const { rerender } = render(profileElement({ layers: { ids: ["elevation"], avoidance: { levels: [], rows: [] }, toggle }, ...props }));
+  const { rerender } = render(
+    profileElement({ layers: { ids: ["elevation"], avoidance: { levels: [], rows: [] }, toggle }, ...props }),
+  );
   return { toggle, rerender };
 }
 

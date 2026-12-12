@@ -86,10 +86,14 @@ class CategoricalColumn:
     @classmethod
     def encode(cls, values: Iterable[str | None]) -> "CategoricalColumn":
         """値の並び（値なしはNone）を、現れた順に番号を振った列にする。値に並んだ値は組にする（`value_members`）。"""
+        rows = list(values)
         code_of: dict[str | None, int] = {None: 0}
-        codes = np.fromiter((code_of.setdefault(None if value is None else combined_value(value_members(value)), len(code_of))
-                             for value in values), dtype=np.int16)
-        return cls(codes, tuple(code_of))
+        # 組にするのは異なる生の値ごとに1回で、行は生の値から番号を引くだけにする。
+        raw_code: dict[str | None, int] = {None: 0}
+        for value in dict.fromkeys(rows):
+            if value is not None:
+                raw_code[value] = code_of.setdefault(combined_value(value_members(value)), len(code_of))
+        return cls(np.fromiter(map(raw_code.__getitem__, rows), dtype=np.int16, count=len(rows)), tuple(code_of))
 
     def __len__(self) -> int:
         return len(self.codes)

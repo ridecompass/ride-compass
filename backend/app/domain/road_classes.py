@@ -239,12 +239,12 @@ def class_columns(
 
 def _class_column(classification: RoadClassification, columns: Mapping[str, MaterialColumn], n: int) -> CategoricalColumn:
     keys = list(classification.classes)
-    hits = np.zeros((n, len(keys)), dtype=np.bool_)
+    # 区間ごとに、当たった区分をビットに立てた数（区分 i が i 番目のビット）。組の種類は区分の数よりずっと少なく、組ごとに番号を振る。
+    bits = np.zeros(n, dtype=np.int64)
     for i, road_class in enumerate(classification.classes.values()):
-        hits[:, i] = conditions_match(road_class.conditions, columns, n)
-    # 当たった区分の組ごとに番号を振る（組の種類は区分の数よりずっと少なく、区間ごとの組を文字にしない）。
-    combos, codes = np.unique(hits, axis=0, return_inverse=True)
-    vocab = [combined_value(key for key, hit in zip(keys, combo, strict=True) if hit) for combo in combos]
+        bits |= conditions_match(road_class.conditions, columns, n).astype(np.int64) << i
+    combos, codes = np.unique(bits, return_inverse=True)
+    vocab = [combined_value(key for i, key in enumerate(keys) if int(combo) >> i & 1) for combo in combos]
     code_of = {value: code for code, value in enumerate(dict.fromkeys([None, *vocab]))}
     return CategoricalColumn(np.array([code_of[value] for value in vocab], dtype=np.int16)[codes.reshape(-1)],
                              tuple(code_of))

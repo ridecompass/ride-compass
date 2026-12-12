@@ -57,8 +57,8 @@ export function avoidanceChoiceOf(
   return { levels, rows };
 }
 
-/** 道の線の層`layer`の区分の鍵を、今の段で強い順に並べたもの（同じ強さなら層の区分の並び＝管理データの並び。塗る段の行の無い
- * 区分は一番弱い）。区間が層の2つ以上の区分に当たれば、先の区分の色・凡例の行で描く。 */
+/** 道の線の層`layer`の区分の鍵を、今の段で強い順（`AvoidanceChoice.levels`の後ろの段ほど強い）に並べたもの（同じ強さなら層の区分の
+ * 並び＝管理データの並び。塗る段の行の無い区分は一番弱い）。区間が層の2つ以上の区分に当たれば、先の区分の色・凡例の行で描く。 */
 export function classKeysByStrength(choice: AvoidanceChoice, layer: RoadMapLayerView): readonly string[] {
   const strength = new Map<string, number>();
   for (const row of choice.rows) {

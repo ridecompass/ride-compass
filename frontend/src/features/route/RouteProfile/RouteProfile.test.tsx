@@ -93,7 +93,10 @@ describe("RouteProfile", () => {
       road_classes: { surface: [{ distance_km: 1, value: "gravel" }], tunnel: [{ distance_km: 1, value: null }] },
     };
     const { container } = render(
-      profileElement({ segments: [paved, gravel], layers: { ids: ["surface", "tunnel"], avoidance: { levels: [], rows: [] }, toggle: vi.fn() } }),
+      profileElement({
+        segments: [paved, gravel],
+        layers: { ids: ["surface", "tunnel"], avoidance: { levels: [], rows: [] }, toggle: vi.fn() },
+      }),
     );
     // 道の層は画面の設定が届いてから出る。
     const surfaceBand = await waitFor(() => {

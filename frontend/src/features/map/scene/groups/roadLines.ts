@@ -138,7 +138,9 @@ function valueOf(layerId: string): unknown {
 /** 層の値で描く区分の式。区分の組は`order`で一番先の区分の鍵で、区分の外とデータなしは値のまま。 */
 function drawnValueOf(layer: RoadMapLayerView, order: readonly string[]): unknown {
   const value = valueOf(layer.id);
-  return order.length === 0 ? value : ["case", ...order.flatMap((key) => [hasMemberExpression(value, key), key]), value];
+  return order.length === 0
+    ? value
+    : ["case", ...order.flatMap((key) => [hasMemberExpression(value, key), key]), value];
 }
 
 /** 道の地図の線の層の値（層のid→値。地図の線の色と同じ値）で、「地図に表示する情報」で出している道の層の先頭の層で入る凡例の行の
