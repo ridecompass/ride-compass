@@ -9,7 +9,7 @@ const CHAR_WIDTH_EM = 0.65;
 const LABEL_GAP_EM = 0.5;
 
 /** 刻みの目盛り1つ。`ratio`は見せている範囲の左端からの割合（0〜1）で、札はその位置の真ん中に置く。 */
-export type DistanceTick = { readonly km: number; readonly label: string; readonly ratio: number };
+type DistanceTick = { readonly km: number; readonly label: string; readonly ratio: number };
 
 /** 距離の目盛りの札。`start`は左端に左寄せで、`end`は右端に右寄せで置く。 */
 export type DistanceAxis = { readonly start: string; readonly ticks: readonly DistanceTick[]; readonly end: string };
