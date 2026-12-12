@@ -100,7 +100,6 @@ from app.domain.material_coverage_spec import (
 )
 from app.domain.material_value_labels import (
     ACCESS_VALUE_LABELS,
-    BARRIER_VALUE_LABELS,
     CLASS_BICYCLE_VALUE_LABELS,
     CYCLEWAY_VALUE_LABELS,
     FOOTWAY_VALUE_LABELS,
@@ -602,19 +601,6 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         "class:bicycle", "自転車での走りやすさの評価",
         "地図を描いた人が付けた、ふつうの自転車乗りにとってその道を選びたいかの主観の評価（-3〜3。大きいほど選びたい）。",
         CLASS_BICYCLE_VALUE_LABELS, ATTR_CYCLEWAY, "unknown",
-    ),
-    "barrier": MaterialSpec(
-        material_id="barrier",
-        label="道の上の柵・車止め等",
-        description="区間の上（途中と両端）の点に置かれた柵・車止め・門・段等の種類（OSMの点のタグbarrierの値）。"
-                    "止まる回数に数えないもの（縁石・料金所等）も含みます。2つ以上の種類がある区間は、自転車を止める強さの一番強い種類です。"
-                    "道の分かれ目の点は含みません。",
-        dtype="categorical",
-        tile_property=None,
-        primary_attribute=ATTR_STOP_POI,
-        value_labels=BARRIER_VALUE_LABELS,
-        value_sql="em.barrier",
-        coverage=_EDGE_COUNTS_COVERAGE,
     ),
     **{
         tag.replace(":", "_"): _tag_fact_material(

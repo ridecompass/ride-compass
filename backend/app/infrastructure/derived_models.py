@@ -247,13 +247,10 @@ class EdgeLandcoverRow(_EdgeKey, _Landcover, Base):
 
 
 class EdgeCountsRow(_EdgeKey, _Counts, Base):
-    """区間に付く数（交差点・停止要因）と、区間の上の柵・車止め等の点の種類。全区間が行を持つ。"""
+    """区間に付く数（交差点・停止要因）。全区間が行を持つ。"""
 
     __tablename__ = "edge_counts"
     __table_args__ = (_edge_key("edge_counts"), *_count_checks("edge_counts"), {"info": DERIVED})
-
-    #: 区間の上（途中と両端）の点のタグ`barrier`の値（2つ以上の種類があれば、自転車を止める強さの一番強いもの）。点が無い区間はNULL。
-    barrier: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 def _minutes_check(table: str, start: str, end: str) -> CheckConstraint:

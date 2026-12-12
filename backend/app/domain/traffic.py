@@ -51,39 +51,57 @@ _RAILWAY_STOP_KINDS: dict[str, _StopPoiKind] = {
     "tram_crossing": "railway_crossing",
 }
 
-#: 柵・車止め・門・段等の点のタグ。止まる出来事に数える値は、そのうちの一部（`_BARRIER_STOP_VALUES`）。
-BARRIER_TAG = "barrier"
+#: 柵・車止め・門・段等の点（`barrier=*`）の種別（`node_kinds.kind`）。
+BARRIER_KIND: _StopPoiKind = "barrier"
 
-# 車止め・ゲート類（`barrier=*`）のうち、**自転車が止まる・降りる・すり抜けで大きく減速する
-# ものだけ**を対象にする。値の網羅ではなく「進行を物理的に妨げる点か」で選んでおり、
-# 次のものは意図的に外している:
-# `kerb`（段差。lowered/flushが過半で停止要因として識別力が無い）・`toll_booth`
-# （自動車専用道路上で、取込対象の道路には乗らない）・`entrance`（塀・柵の開口部＝通れる）・
-# `fence`/`wall`/`guard_rail`/`jersey_barrier`（道に沿う構造物で、渡る点ではない）。
-_BARRIER_STOP_VALUES: frozenset[str] = frozenset(
-    {
-        "cycle_barrier",
-        "bollard",
-        "gate",
-        "lift_gate",
-        "swing_gate",
-        "sliding_gate",
-        "bump_gate",
-        "hampshire_gate",
-        "kissing_gate",
-        "wicket_gate",
-        "stile",
-        "turnstile",
-        "block",
-        "chain",
-        "rope",
-        "log",
-        "planter",
-        "height_restrictor",
-        "motorcycle_barrier",
-        "yes",
-    }
-)
+
+@dataclass(frozen=True)
+class BarrierValue:
+    """`barrier`の値1つの性質。"""
+
+    #: 画面の名前。
+    label: str
+    #: 自転車が止まる・降りる・すり抜けで大きく減速する出来事（停止要因）に数えるか。
+    stops: bool
+
+
+#: `barrier`の値ごとの性質。名前は OSM wiki の Key:barrier（https://wiki.openstreetmap.org/wiki/Key:barrier ）の値ごとの定義による。
+#: 止まる出来事に数えるかは、値の網羅ではなく「進行を物理的に妨げる点か」で選ぶ。数えないもの: 縁石の段（lowered・flush が過半で、
+#: 停止要因として識別力が無い）・料金所（自動車専用道路の上で、取込の道には乗らない）・塀や柵の切れ目（通れる）・道に沿う構造物
+#: （柵・壁・ガードレール・防護柵。渡る点ではない）。国境の検問・崩れた土砂・地面の突起は、数えるかを決めていない（数えない）。
+BARRIER_VALUES: dict[str, BarrierValue] = {
+    "block": BarrierValue("車止めのブロック", True),
+    "bollard": BarrierValue("車止めの杭", True),
+    "border_control": BarrierValue("国境の検問", False),
+    "bump_gate": BarrierValue("車で押し開ける門", True),
+    "chain": BarrierValue("鎖", True),
+    "cycle_barrier": BarrierValue("自転車止めの柵", True),
+    "debris": BarrierValue("崩れた土砂等", False),
+    "entrance": BarrierValue("塀・柵の切れ目", False),
+    "fence": BarrierValue("柵", False),
+    "gate": BarrierValue("門・ゲート", True),
+    "guard_rail": BarrierValue("ガードレール", False),
+    "hampshire_gate": BarrierValue("外せる針金の柵の門", True),
+    "height_restrictor": BarrierValue("高さ制限の枠", True),
+    "jersey_barrier": BarrierValue("コンクリートの防護柵", False),
+    "kerb": BarrierValue("縁石の段", False),
+    "kissing_gate": BarrierValue("人だけが通れる囲いの門", True),
+    "lift_gate": BarrierValue("遮断機", True),
+    "log": BarrierValue("丸太", True),
+    "motorcycle_barrier": BarrierValue("オートバイ止めの柵", True),
+    "planter": BarrierValue("植木鉢", True),
+    "rope": BarrierValue("ロープ", True),
+    "sliding_gate": BarrierValue("引き戸の門", True),
+    "spikes": BarrierValue("入るのを止める地面の突起", False),
+    "stile": BarrierValue("踏み越し段", True),
+    "swing_gate": BarrierValue("開き戸の門", True),
+    "toll_booth": BarrierValue("料金所", False),
+    "turnstile": BarrierValue("回転式の改札", True),
+    "wall": BarrierValue("壁", False),
+    "wicket_gate": BarrierValue("人だけが通る小門", True),
+    "yes": BarrierValue("柵・車止め等[種類不明]", True),
+}
+_BARRIER_STOP_VALUES = frozenset(value for value, spec in BARRIER_VALUES.items() if spec.stops)
 
 # 減速構造（`traffic_calming=*`）。停止ではなく減速のため車止めとは別kindで持つが、
 # 集計キーは同じ（`COUNT_KIND_OF`）。`island`（中央島）・`no`は
@@ -331,7 +349,7 @@ _ONEWAY_JUNCTION_VALUES = {"roundabout", "circular"}
 _TAG_KIND_GROUPS: tuple[tuple[str, dict[str, str]], ...] = (
     ("railway", dict(_RAILWAY_STOP_KINDS)),
     ("highway", dict(_HIGHWAY_STOP_KINDS)),
-    (BARRIER_TAG, {value: "barrier" for value in sorted(_BARRIER_STOP_VALUES)}),
+    ("barrier", {value: BARRIER_KIND for value in sorted(_BARRIER_STOP_VALUES)}),
     ("traffic_calming", {v: "traffic_calming" for v in sorted(_TRAFFIC_CALMING_VALUES)}),
     ("amenity", dict(_AMENITY_SUPPLY_KINDS)),
 )
