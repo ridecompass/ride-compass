@@ -269,7 +269,7 @@ async def read_osm_ways(spec: SourceSpec, profile: SourceProfile, inputs: Adapte
             if len(points) != len(node_ids):
                 incomplete += 1
                 return
-            if len(points) < 2 or not any(target.contains(lat, lon) for lat, lon in points):
+            if len(points) < 2 or target.first_inside(points) is None:
                 return
             handoff.put(SourceRecord(
                 natural_key=str(way["id"]),
@@ -383,8 +383,8 @@ async def _read_relations(
     spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs, origin: dict[str, Any], what: str,
     anchors: Callable[[list[tuple[str, str, int]]], list["RelationAnchor"]],
 ) -> AsyncIterator[SourceRecord]:
-    """`rows`の条件に合う関係を、タグとメンバーの並び込みで、位置の候補（`anchors`がメンバーの並びから選ぶ。並びの順に見る）の
-    うち範囲に入る最初の位置に置いて返す。範囲もこの位置で絞り、どの候補の位置もPBFに無い関係は落として数える。"""
+    """`rows`の条件に合う関係を、タグとメンバーの並び込みで、位置の候補（`anchors`がメンバーの並びから選ぶ。道の候補はその道の
+    点の並び）のうち範囲に入る最初の点に置いて返す。範囲もこの点で絞り、どの候補の位置もPBFに無い関係は落として数える。"""
     from app.batch.pbf_source import stream_relations
 
     (path,) = inputs.files
@@ -399,13 +399,12 @@ async def _read_relations(
         return anchors(members) if matches(tags) else []
 
     def work(handoff: _Handoff) -> None:
-        def sink(relation: dict, locations: list[tuple[float, float] | None]) -> None:
+        def sink(relation: dict, locations: list[tuple[float, float]]) -> None:
             nonlocal unplaced
-            located = [location for location in locations if location is not None]
-            if not located:
+            if not locations:
                 unplaced += 1
                 return
-            inside = next(((lat, lon) for lat, lon in located if target.contains(lat, lon)), None)
+            inside = target.first_inside(locations)
             if inside is None:
                 return
             lat, lon = inside
@@ -448,11 +447,12 @@ async def read_osm_restrictions(spec: SourceSpec, profile: SourceProfile, inputs
                   inputs=referenced_pbf_inputs)
 async def read_osm_routes(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
                           origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
-    """ルートの関係を、メンバーの道のうち最初の点が範囲に入る最初の道の、その最初の点に置いて返す。
+    """ルートの関係を、メンバーの道の点を並びの順に見て範囲に入る最初の点に置いて返す。
 
-    道の行をたどる読み手（派生の段）は位置を読まない。位置は範囲で絞るためと、生データの表が位置を必ず持つためにあり、範囲の端を
-    またぐルートを落とさないよう、メンバーの最初の道ではなく範囲に入る最初の道で決める。道の点にするのでPBFを道でも1回読む
-    （`batch/pbf_source.py: stream_relations`）が、持つのはメンバーの道の最初の点だけで、道の全部の点の位置は持たない。
+    道の行をたどる読み手（派生の段）は位置を読まない。位置は範囲で絞るためと、生データの表が位置を必ず持つためにある。範囲の判定を
+    道のソース（点が1つでも範囲に入る道を採る）とそろえ、道路網に入る道を持つルートを落とさない——範囲の外から描き始めた道だけが
+    メンバーのルートも採る。そのためメンバーの道の全部の点の位置を持つが、採る関係が少なく、持つ点は道路網の点のごく一部に収まる
+    （実測は docs/modules/backend/static-road-attributes.md「取込の持つ量」）。
     """
     async for record in _read_relations(spec, profile, inputs, origin, "ルートの関係", _member_ways):
         yield record

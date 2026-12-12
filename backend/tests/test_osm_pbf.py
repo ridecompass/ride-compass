@@ -62,6 +62,8 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
     4: ([1, 99], {"highway": "residential"}),
     # 範囲の外の道。
     5: ([14, 16], {"highway": "residential"}),
+    # 範囲の外から描き始めて中へ入る、道でない線（自転車ルートのメンバー）。
+    6: ([16, 5], {}),
 }
 
 
@@ -80,6 +82,8 @@ RELATIONS: dict[int, tuple[list[tuple[str, str, int]], dict[str, str]]] = {
     106: ([("w", "", 5)], {"type": "route", "route": "bicycle"}),
     107: ([("w", "", 98)], {"type": "route", "route": "bicycle"}),
     108: ([("w", "", 1)], {"type": "route", "route": "hiking"}),
+    # 自転車ルート: メンバーの道が範囲の外から描き始めて中へ入る。
+    109: ([("w", "", 6)], {"type": "route", "route": "bicycle"}),
 }
 _MEMBER_TYPES = {"n": "node", "w": "way", "r": "relation"}
 
@@ -183,16 +187,17 @@ async def test_turn_restrictions_through_one_node_are_placed_at_that_node_with_t
         ("100", Point(_position(3)), tags, osm_pbf.relation_payload(members))]
 
 
-async def test_bicycle_routes_are_placed_at_the_first_node_of_their_first_way_inside_the_area(tmp_path, monkeypatch):
-    """自転車ルートの関係が、全部のタグとメンバーの並びを持って、メンバーの道のうち最初の点が範囲に入る最初の道の、その最初の点に
-    入る（範囲の端をまたぐルートを落とさない）。道が範囲の外だけの関係・道がファイルに無い関係・自転車でないルートは入らない。"""
+async def test_bicycle_routes_are_placed_at_the_first_point_of_their_member_ways_inside_the_area(tmp_path, monkeypatch):
+    """自転車ルートの関係が、全部のタグとメンバーの並びを持って、メンバーの道の点を並びの順に見て範囲に入る最初の点に入る
+    （範囲の端をまたぐルートも、範囲の外から描き始めた道だけのルートも落とさない）。道が範囲の外だけの関係・道がファイルに無い関係・
+    自転車でないルートは入らない。"""
     profile = _profile(tmp_path, monkeypatch)
     spec = profile.source("osm_bicycle_route")
     records = [r async for r in osm_pbf.read_osm_routes(spec, profile, osm_pbf.referenced_pbf_inputs(spec, profile), {})]
 
     assert [(r.natural_key, shapely.from_wkb(r.geom_wkb), r.attrs, r.payload) for r in records] == [
         (str(relation_id), Point(_position(node_id)), RELATIONS[relation_id][1], osm_pbf.relation_payload(RELATIONS[relation_id][0]))
-        for relation_id, node_id in ((102, 1), (105, 4))]
+        for relation_id, node_id in ((102, 1), (105, 4), (109, 5))]
 
 
 def test_stopping_reading_partway_does_not_hang(tmp_path, monkeypatch):

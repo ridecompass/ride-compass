@@ -36,11 +36,12 @@ PACIFIC = "太平洋岸自転車道"
 FOREST = "林のコース"
 
 #: 関係 → (メンバーの道（役割, 道）, タグ)。道100は地元のルートだけ、道200は地元・国・種類の無いルート、道300は種類の無い
-#: ルートだけに入り、道400はどれにも入らない。道999は道路網に無い。同じ道が往復の役割で2回並ぶこともある。
+#: ルートだけに入り、道400はどれにも入らない。道999は道路網に無い。同じ道が往復の役割で2回並ぶこともある。種類の綴りは
+#: 大文字のこともある。
 _RELATIONS = {
     9001: ([("forward", 100), ("backward", 100), ("", 200), ("", 999)],
            {"type": "route", "route": "bicycle", "network": "lcn", "name": ARAKAWA}),
-    9002: ([("", 200)], {"type": "route", "route": "bicycle", "network": "ncn", "name": PACIFIC}),
+    9002: ([("", 200)], {"type": "route", "route": "bicycle", "network": "NCN", "name": PACIFIC}),
     9003: ([("", 200), ("", 300)], {"type": "route", "route": "mtb", "name": FOREST}),
 }
 
@@ -61,8 +62,8 @@ async def _derive() -> None:
 @on_test_db
 async def test_each_way_carries_the_widest_network_and_all_names_of_its_routes_and_a_road_class_reads_them(
         road_graph_engine, road_network_root):
-    """道ごとに、入っているか・一番広い種類・全部の名前（種類の広い順）が材料になる。種類の無いルートにだけ入る道も「入っている」で、
-    どのルートにも入らない道は値を持たない。管理DBの道の区分「自転車ルート」が、入っているかの事実で道を選べる。"""
+    """道ごとに、入っているか・一番広い種類（大文字と小文字を区別せずに比べ、元の綴りで持つ）・全部の名前（種類の広い順）が
+    材料になる。種類の無いルートにだけ入る道も「入っている」で、どのルートにも入らない道は値を持たない。管理DBの道の区分「自転車ルート」が、入っているかの事実で道を選べる。"""
     await _derive()
     await road_network_store.ensure_current(async_sessionmaker(road_graph_engine))
     network = road_network_store.current()
@@ -76,7 +77,7 @@ async def test_each_way_carries_the_widest_network_and_all_names_of_its_routes_a
         for row, way in enumerate(network.edge_way_id)}
     assert by_way == {
         100: (True, "lcn", ARAKAWA, "route"),
-        200: (True, "ncn", NAME_SEPARATOR.join((PACIFIC, ARAKAWA, FOREST)), "route"),
+        200: (True, "NCN", NAME_SEPARATOR.join((PACIFIC, ARAKAWA, FOREST)), "route"),
         300: (True, None, FOREST, "route"),
         400: (False, None, None, None),
     }

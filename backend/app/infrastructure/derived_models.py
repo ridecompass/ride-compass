@@ -401,16 +401,17 @@ class WayDirectionRow(_WayKey, Base):
 
 
 class WayBicycleRouteRow(_WayKey, Base):
-    """道が入っている自転車ルートの関係。関係に入った道だけが行を持ち、行が無いのはどの関係にも入っていないこと。"""
+    """道が入っている自転車ルートの関係。関係に入った道だけが行を持つ（行と列が無いときの意味は
+    docs/modules/backend/static-road-attributes.md「値が無ければNULL」）。"""
 
     __tablename__ = "way_bicycle_routes"
     __table_args__ = ({"info": DERIVED},)
 
     #: 道が入っている関係の id（昇順）。
     route_relation_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
-    #: 入っている関係の種類（`network`）のうち一番広いもの。種類を持つ関係に入っていなければ値が無い。
+    #: 入っている関係の種類（`network`）のうち一番広いもの。
     route_network: Mapped[str | None] = mapped_column(String, nullable=True)
-    #: 入っている関係の名前（`name`）を、広い種類の関係の名前から順に区切りでつないだもの。名前を持つ関係に入っていなければ値が無い。
+    #: 入っている関係の名前（`name`）を、広い種類の関係の名前から順に区切りでつないだもの。
     route_name: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
