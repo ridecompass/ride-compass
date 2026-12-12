@@ -116,11 +116,15 @@ describe("▾の凡例", () => {
     expect(hidden).toHaveTextContent(translate("map.legend.hidden"));
   });
 
-  it("案内文があれば、凡例の有無にかかわらず凡例の代わりに案内文を出す", async () => {
+  it("今は地図に描かない層（案内文がある）は、▾の中に凡例だけを出し、案内文はチェックの読み上げの説明にだけ渡す", async () => {
+    const notice = "拡大すると表示します";
     const { panel } = await openDetails(
-      chip("layer", { on: true, notice: "拡大すると表示します", legendDetails: [legend("a", ["1"])] }),
+      chip("layer", { on: true, notice, dataStatus: "empty", legendDetails: [legend("a", ["1"])] }),
     );
-    expect(within(panel).queryByText("項目1")).not.toBeInTheDocument();
+    expect(within(panel).getByText("項目1")).toBeInTheDocument();
+    expect(within(panel).queryByText(notice)).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "layer" })).toHaveAccessibleDescription(notice);
   });
 
   it("取得状態があれば、凡例の上へ同じ文言を出す（凡例が無くても▾を出す）", async () => {

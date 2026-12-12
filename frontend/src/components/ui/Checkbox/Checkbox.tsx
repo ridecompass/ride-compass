@@ -5,6 +5,7 @@ interface CheckboxProps {
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
   "aria-label"?: string;
+  "aria-description"?: string;
 }
 
 export function Checkbox({ checked, onCheckedChange, ...props }: CheckboxProps) {
