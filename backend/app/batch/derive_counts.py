@@ -49,29 +49,39 @@ SELECT osm_node_id, count_kind, geom, skips_junction,
 FROM classified
 """
 
+#: 点が道の構成ノードに現れる所（道1本の中の1回ごとに1行。`way_end`は道の端か）。
+_STOP_OCCURRENCES_SQL = f"""
+CREATE TEMP TABLE _stop_occurrences ON COMMIT DROP AS
+SELECT s.count_kind, s.cluster_id, s.osm_node_id, s.geom, s.skips_junction, w.osm_way_id,
+       i IN (0, {way_node_count_sql("w.payload")} - 1) AS way_end
+FROM _stop_nodes s
+JOIN {ways_source_sql(extra_columns=("payload",))} w ON w.geom && s.geom AND ST_Intersects(w.geom, s.geom)
+CROSS JOIN LATERAL generate_series(0, {way_node_count_sql("w.payload")} - 1) AS i
+WHERE {way_node_id_sql("w.payload", "i")} = s.osm_node_id
+"""
+
 #: 点が乗る区間。点は、その id を構成ノードに持つ道（道路網に入れる道の生データ）の区間に乗る。構成ノードを持つ道は点と交わるので、
 #: 点と交わる道に絞ってから構成ノードの id で当てる——交わるだけでは、点を構成に持たない道（点の上を跨ぐ橋等）にも付く。区間の形は
 #: 道の構成ノードの座標をそのまま頂点に持つので、道の区間のうち点と交わるものが、その点を頂点に持つ区間になる。点が区間の端点なら
 #: `at_end`。
 #:
 #: 柵等の点（`skips_junction`）は、道の分かれ目（区間を持つ道（`road_ways`）の構成ノードに3回以上現れるか、2回のうち道の途中の
-#: ものがある点）ならどの区間にも乗せない。道路網に入らない道（行き止まりの枝・車道に付く歩道等）が付くだけの点は分かれ目でない。OSM は分かれ目に barrier を置かないと決めており（https://wiki.openstreetmap.org/wiki/Key:barrier ）、
+#: ものがある点）ならどの区間にも乗せない。道路網に入らない道（行き止まりの枝・車道に付く歩道等）が付くだけの点は分かれ目でない。
+#: OSM は分かれ目に barrier を置かないと決めており（https://wiki.openstreetmap.org/wiki/Key:barrier ）、
 #: GraphHopper も分かれ目の barrier を読まない（https://github.com/graphhopper/graphhopper/blob/3291b1fc347362ee14c84d10178fa05b61bb1ac1/core/src/main/java/com/graphhopper/reader/osm/WaySegmentParser.java#L147-L219
 #: の`JUNCTION_NODE`）——乗せると、枝の道の入口の門が本線で数えられる。信号等のほかの点は分かれ目にも乗せる（信号は交差点の点に
 #: 置く。https://wiki.openstreetmap.org/wiki/Tag:highway%3Dtraffic_signals ）。
-_STOP_TOUCHES_SQL = f"""
+#:
+#: 区間を持つ道との突き合わせは、現れる所を表にして件数を数えてから行う——点と道の突き合わせの件数の見積もりが1行へ外れ、
+#: 同じ文の中で区間を持つ道を突き合わせると、区間を持つ道を点の数だけ読み直す計画になる。
+_STOP_TOUCHES_SQL = """
 CREATE TEMP TABLE _stop_touches ON COMMIT DROP AS
 SELECT DISTINCT o.count_kind, o.cluster_id, o.osm_node_id, e.osm_way_id, e.segment_index,
        e.from_node_id, e.to_node_id, o.osm_node_id IN (e.from_node_id, e.to_node_id) AS at_end
 FROM (
-    SELECT s.count_kind, s.cluster_id, s.osm_node_id, s.geom, s.skips_junction, w.osm_way_id,
-           count(*) OVER node AS passes, bool_and(i IN (0, {way_node_count_sql("w.payload")} - 1)) OVER node AS at_way_ends
-    FROM _stop_nodes s
-    JOIN {ways_source_sql(extra_columns=("payload",))} w ON w.geom && s.geom AND ST_Intersects(w.geom, s.geom)
-    JOIN road_ways r ON r.osm_way_id = w.osm_way_id
-    CROSS JOIN LATERAL generate_series(0, {way_node_count_sql("w.payload")} - 1) AS i
-    WHERE {way_node_id_sql("w.payload", "i")} = s.osm_node_id
-    WINDOW node AS (PARTITION BY s.osm_node_id)
+    SELECT o.*, count(*) OVER node AS passes, bool_and(o.way_end) OVER node AS at_way_ends
+    FROM _stop_occurrences o JOIN road_ways r USING (osm_way_id)
+    WINDOW node AS (PARTITION BY o.osm_node_id)
 ) o
 JOIN road_edges e ON e.osm_way_id = o.osm_way_id AND ST_Intersects(e.geom, o.geom)
 WHERE NOT o.skips_junction OR o.passes = 1 OR o.passes = 2 AND o.at_way_ends
@@ -153,6 +163,8 @@ async def derive(conn: asyncpg.Connection, *, cluster_distance_m: float) -> None
     async with conn.transaction():
         await conn.execute(_CLUSTER_SQL, cluster_distance_m)
         await conn.execute("ANALYZE _stop_nodes")
+        await conn.execute(_STOP_OCCURRENCES_SQL)
+        await conn.execute("ANALYZE _stop_occurrences")
         await conn.execute(_STOP_TOUCHES_SQL)
         await conn.execute("ANALYZE _stop_touches")
         [stops] = await conn.fetch(
