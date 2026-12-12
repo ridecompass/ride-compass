@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 
+import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { List } from "@/components/ui/List/List";
 import { textVariants } from "@/components/ui/Text/Text";
 import { useClientConfig } from "@/hooks/useClientConfig";
@@ -69,7 +70,15 @@ export default function RailReason({ segment }: { segment: RouteSegmentDetail })
       })}
       {segment.regulation_margin && (
         // ルートは通る見込みの時間帯を前後に広げて交通規制を見込むので、地図（出発の時刻そのもので塗る）では規制の外に見える道もある。
-        <li className={textVariants({ variant: "hint" })}>{t("route.segment.regulationMargin")}</li>
+        <li className={textVariants({ variant: "hint" })}>
+          <InfoPopover
+            label={t("route.segment.regulationMarginLabel")}
+            labelClassName="inline-flex items-center gap-1"
+            triggerAriaLabel={t("common.infoOf", { name: t("route.segment.regulationMarginLabel") })}
+          >
+            {t("route.segment.regulationMargin")}
+          </InfoPopover>
+        </li>
       )}
     </List>
   );

@@ -7,6 +7,7 @@ import {
   WindDirectionArrowIcon,
   WindIcon,
 } from "@/components/ui/icons/lucideIcons";
+import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cardinalLabel, downwindOnMapDeg } from "@/lib/cardinalLabel";
 import { cn } from "@/lib/cn";
@@ -46,6 +47,7 @@ function RowHead({ name, children }: { name: string; children: ReactNode }) {
 // 最も高い・低い値は、並べた1時間ごとの値の幅として出し、日の最高・最低気温と読める名前にしない。
 export default function GridPointToday({ today, error, mapBearingDeg }: GridPointTodayProps) {
   const t = useTranslations("conditions.gridPoint");
+  const tCommon = useTranslations("common");
   if (!today) {
     if (!error) return null;
     return <p className={cn(textVariants({ variant: "note" }), "mt-2 pt-2 border-t border-border")}>{t("failed")}</p>;
@@ -60,6 +62,9 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
     <section aria-label={t("label")} className="mt-2 pt-2 border-t border-border">
       <p className={cn(textVariants({ variant: "note" }), "flex items-center gap-2")}>
         <span className="tracking-wide font-bold">{t("today")}</span>
+        <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("label") })}>
+          {mapDisplay.modelValueDisclaimer}
+        </InfoPopover>
         <span className="inline-flex items-center gap-0.5 tabular-nums">
           <SelectedSpotIcon size={12} />
           {cardinalLabel(today.bearing_deg)}
@@ -147,7 +152,6 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
       {showsPreviousRun && (
         <p className={cn(textVariants({ variant: "warning" }), "mt-1")}>{previousRunNotice(today.latest_run_end)}</p>
       )}
-      <p className={cn(textVariants({ variant: "note" }), "mt-1")}>{mapDisplay.modelValueDisclaimer}</p>
     </section>
   );
 }

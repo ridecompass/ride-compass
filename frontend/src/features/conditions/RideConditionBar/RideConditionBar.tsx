@@ -122,7 +122,7 @@ export function DepartureSetting({
   );
 }
 
-/** 巡航速度の部品: 見出しと目盛り（針の上の札で数値も打てる）、何の速さかの補足。 */
+/** 巡航速度の部品: 見出しと、何の速さかを開く(i)と、目盛り（針の上の札で数値も打てる）。 */
 export function SpeedSetting({
   speedKmh,
   onSpeedKmhChange,
@@ -130,7 +130,16 @@ export function SpeedSetting({
   const t = useTranslations("conditions");
   return (
     <section className="flex flex-col gap-1">
-      <h2 className={textVariants({ variant: "label" })}>{t("speed.name")}</h2>
+      <div className="flex items-center gap-1">
+        <h2 className={textVariants({ variant: "label" })}>{t("speed.name")}</h2>
+        <InfoPopover triggerAriaLabel={t("speed.info")}>
+          <p>
+            <GuideText
+              text={t("speed.notAverage", { cruise: CRUISE_SPEED_LABEL, travelModel: TRAVEL_MODEL_WORDING })}
+            />
+          </p>
+        </InfoPopover>
+      </div>
       <Ruler
         frames={SPEED_FRAMES}
         index={speedKmh - MIN_SPEED_KMH}
@@ -142,16 +151,6 @@ export function SpeedSetting({
         majorTickEvery={SPEED_MAJOR_TICK_EVERY}
         tickSpacingPx={SPEED_TICK_SPACING_PX}
       />
-      <div className="flex items-center gap-1">
-        <p className={textVariants({ variant: "hint" })}>{CRUISE_SPEED_LABEL}</p>
-        <InfoPopover triggerAriaLabel={t("speed.info")}>
-          <p>
-            <GuideText
-              text={t("speed.notAverage", { cruise: CRUISE_SPEED_LABEL, travelModel: TRAVEL_MODEL_WORDING })}
-            />
-          </p>
-        </InfoPopover>
-      </div>
     </section>
   );
 }

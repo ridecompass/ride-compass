@@ -7,6 +7,7 @@ import { HeaderStat, StatValue, WindValue } from "@/components/HeaderStat/Header
 import { RaindropIcon, ThermometerIcon } from "@/components/ui/icons/lucideIcons";
 import { NotFetchedMark } from "@/features/conditions/NotFetchedMark/NotFetchedMark";
 import { Button } from "@/components/ui/Button/Button";
+import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { formatJstHourMinute } from "@/lib/time";
 import { cn } from "@/lib/cn";
 import type { AmedasObservation, GridPointToday as GridPointTodayValues } from "@/types/weather";
@@ -52,6 +53,7 @@ function Divider() {
 
 export default function WeatherPanel({ amedas, error, today, todayError, mapBearingDeg }: WeatherPanelProps) {
   const t = useTranslations("conditions.weather");
+  const tCommon = useTranslations("common");
   // 手元に観測値があるなら、直近の取り直しが失敗していてもそちらを出す（失敗の文言で
   // 値を置き換えない）。取得は一定間隔で続くため、回復すれば表示も戻る。
   if (!amedas) {
@@ -148,7 +150,10 @@ export default function WeatherPanel({ amedas, error, today, todayError, mapBear
         </Button>
       </PopoverTrigger>
       <PopoverContent layer="header" className="w-72 max-w-[calc(100vw-2*var(--space-3))]" side="bottom" align="start">
-        <p className={cn(textVariants({ variant: "note" }), "tracking-wide font-bold")}>{t("amedas")}</p>
+        <p className={cn(textVariants({ variant: "note" }), "flex items-center gap-1 tracking-wide font-bold")}>
+          {t("amedas")}
+          <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("amedas") })}>{t("amedasNote")}</InfoPopover>
+        </p>
         <p className={textVariants({ variant: "heading" })}>
           {amedas.station_name}
           <span className="ml-2 tabular-nums">{formatJstHourMinute(new Date(amedas.observed_at))}</span>
@@ -161,7 +166,6 @@ export default function WeatherPanel({ amedas, error, today, todayError, mapBear
             </div>
           ))}
         </dl>
-        <p className={cn(textVariants({ variant: "note" }), "mt-1")}>{t("amedasNote")}</p>
         {amedas.twilight !== null && (
           <dl className="text-body mt-2 grid grid-cols-[auto_1fr] gap-x-3 pt-2 border-t border-border">
             <dt className="text-muted">{t("twilight")}</dt>

@@ -118,7 +118,7 @@ describe("▾の凡例", () => {
 
   it("案内文があれば、凡例の有無にかかわらず凡例の代わりに案内文を出す", async () => {
     const { panel } = await openDetails(
-      chip("layer", { on: true, notice: "ズームインすると表示されます", legendDetails: [legend("a", ["1"])] }),
+      chip("layer", { on: true, notice: "拡大すると表示します", legendDetails: [legend("a", ["1"])] }),
     );
     expect(within(panel).queryByText("項目1")).not.toBeInTheDocument();
   });

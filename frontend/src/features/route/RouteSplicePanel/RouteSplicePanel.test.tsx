@@ -233,12 +233,12 @@ describe("RouteSplicePanel 軸別の差", () => {
 
 describe("RouteSplicePanel 案内", () => {
   it.each([
-    ["入れ替え先があれば", true, "choosing"],
-    ["入れ替え先が無ければ", false, "no-alternatives"],
-  ] as const)("入れ替える前で%s、案内は「%s」", (_state, hasAlternatives, hint) => {
+    ["入れ替え先があれば押し方を書かず（(i)が言う）", true, []],
+    ["入れ替え先が無ければその知らせを出す", false, ["no-alternatives"]],
+  ] as const)("入れ替える前で%s", (_state, hasAlternatives, hints) => {
     renderPanel({ appliedCount: 0, hasAlternatives });
 
-    expect(hintStates()).toEqual([hint]);
+    expect(hintStates()).toEqual(hints);
   });
 
   it("スマホの板の結果の1行は、評価の前は元の候補の名前と時間と距離、評価のあとは入れ替えたあとの時間と距離と元との時間の差", () => {

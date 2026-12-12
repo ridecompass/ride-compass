@@ -270,7 +270,7 @@
       "heading": "区間の入れ替え",
       "info": "区間の入れ替えの説明",
       "guide": "分かれて出る線を押すと、その道へ入れ替えます。棒は左ほど負荷が減ります。",
-      "applied": "（{count}回）",
+      "applied": "{count}回入れ替えました",
       "undo": "1つ前に戻す",
       "undoUsage": "直前の入れ替えを1つ取り消します。",
       "reset": "すべて元に戻す",
@@ -287,7 +287,6 @@
       "summaryBase": "{name}: {figures}",
       "summaryAfter": "入れ替えたあと: {figures}",
       "summaryDelta": "（前より {delta}）",
-      "tapHint": "ルートから分かれて出る線を押すと、その区間を入れ替えます",
       "noAlternatives": "他の候補と別の道を通る区間がありません",
       "deltaSeparator": "、",
       "notEvaluated": "組み合わせたルートを評価できませんでした",
@@ -306,6 +305,7 @@
       "max": "最大 {grade}",
       "railReasons": "ルート沿いの線の凡例",
       "railKind": "{avoided, select, true {避けた道} other {好んだ道}}",
+      "regulationMarginLabel": "時間で変わる交通規制",
       "regulationMargin": "通る見込みの時間帯（前後に幅を持たせたもの）に、時間で変わる交通規制が効くとみなしました"
     },
     "pointRow": {
@@ -539,7 +539,7 @@
       "closesIn": "{seconds}秒で閉じます"
     },
     "log": {
-      "signInPrompt": "Google でログインすると、残した走りを見返せます。",
+      "signInPrompt": "ログインすると、残した走りを見返せます。",
       "empty": "まだ走りがありません。走行モードで案内を終えると、ここに残ります。",
       "list": "走行ログの一覧",
       "noTrack": "この走りには位置が残っていません。",
@@ -563,8 +563,8 @@
       "restUsage": "現在地の取得と画面の常時点灯を止め、電池の減りを抑えます。\n・ルートと進み具合は残り、再読み込みしても休止中のまま戻ります。\n・地図の下の「{resume}」で再開できます。",
       "end": "案内を終了",
       "endUsage": "走行モードを止めて、走る前の画面に戻します。進み具合は消え、続きからは走れません。",
-      "wakeLockUnavailable": "この端末では画面を点けたままにできません。\n画面が消えると現在地も届かなくなるので、自動ロックの設定を確かめてください。",
-      "headingNeedsGesture": "現在地のマーカーにスマホの向きを表示するには、向きの取得を許可する必要があります。",
+      "wakeLockUnavailable": "画面を点けたままにできません。自動ロックの設定を確かめてください。",
+      "headingNeedsGesture": "スマホの向きを出すには、許可が要ります。",
       "requestHeading": "向きを表示",
       "requestHeadingUsage": "スマホの向きを取得する許可を求めます。許可すると、現在地のマーカーにスマホが向いている方角を表示します。",
       "closeNoticeUsage": "このお知らせを閉じます。",
@@ -794,7 +794,6 @@
       "panelHintWithDetail": "{description}。\n{detail}"
     },
     "itemChooser": {
-      "hint": "一覧に並べる項目を選びます。地図には表示しません。",
       "listItem": "{label}を一覧に並べる",
       "listItemUsage": "目が開いた項目を一覧に並べ、閉じた項目は並べません。地図に表示するかは一覧のチェックで選びます。",
       "done": "完了",
@@ -849,7 +848,7 @@
       "error": "データを取得できませんでした。しばらくしてから再読み込みしてください"
     },
     "layerNotice": {
-      "zoomTooWide": "ズームインすると表示されます",
+      "zoomTooWide": "拡大すると表示します",
       "thinRoadsOmitted": "細い道は、拡大すると色が付きます"
     },
     "years": {

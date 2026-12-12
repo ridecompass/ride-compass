@@ -22,7 +22,6 @@ export default function ItemChooser({
   const t = useTranslations("map.itemChooser");
   return (
     <div className="my-0.5 px-2 py-1 bg-surface-hover rounded-sm">
-      <p className="text-caption m-0 text-muted">{t("hint")}</p>
       <List textRows>
         {members.map((member) => {
           const listed = isListed(member);
