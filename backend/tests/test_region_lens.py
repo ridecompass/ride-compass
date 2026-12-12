@@ -339,24 +339,38 @@ async def test_an_axis_with_a_scale_paints_bands_cut_by_its_fact_from_green_to_r
 EDGE_WEIGHT = 0.6192
 
 
-@pytest.mark.parametrize("burden", [
-    linear_burden(BAD_MATERIAL, EDGE_WEIGHT),
-    {"kind": "categorical", "material": SURFACE_CLASS, "per_km": {"asphalt": 0.0, "gravel": EDGE_WEIGHT}},
-], ids=["事実の値", "区分"])
-async def test_a_road_right_at_the_red_end_is_painted_in_the_last_band(burden, client, road_network_root):
-    """事実の値が赤の端ちょうどの道（数値の材料は赤の端の値、区分の材料は赤の端の区分の道）は、一番上の段（一番濃い赤）に入る。
-    地図は道の値を境目以上の段に入れるので、丸めて配る道の値が丸めない境目に届かないと、端の道が1つ下の色になる。"""
+def _edge_axis(burden: dict):
+    return cost_axes(rolling_class="asphalt", burden={"edge": burden})
+
+
+def _faint_ascent():
+    """緑の端（平ら）から赤の端までのどの刻みも、1kmあたりの秒がタイルの値の1刻みの半分に届かない登坂の軸。"""
+    axes = cost_axes(rolling_class="asphalt")
+    return axes.model_copy(update={"effort": {
+        **axes.effort, "ascent": axes.effort["ascent"].model_copy(update={"scale": LensScale(green=0.0, red=0.0001)})}})
+
+
+@pytest.mark.parametrize("axes, lens_id, key, band", [
+    (_edge_axis(linear_burden(BAD_MATERIAL, EDGE_WEIGHT)), "edge", "50-2", -1),
+    (_edge_axis({"kind": "categorical", "material": SURFACE_CLASS, "per_km": {"asphalt": 0.0, "gravel": EDGE_WEIGHT}}),
+     "edge", "50-2", -1),
+    (_faint_ascent(), "ascent", "50-0-3", 0),
+], ids=["事実の値が赤の端", "区分が赤の端", "緑の端の近くに刻みが詰まった軸の平らな道"])
+async def test_a_road_at_an_end_of_the_scale_is_painted_in_the_band_of_that_end(axes, lens_id, key, band, client, road_network_root):
+    """事実の値が赤の端ちょうどの道（数値の材料は赤の端の値、区分の材料は赤の端の区分の道）は一番上の段（一番濃い赤）に、緑の端の
+    道はいつも最初の段（緑）に入る。地図は道の値を境目以上の段に入れ、道の値は丸めて配るので、境目が丸めた値とずれると、赤の端の
+    道が1つ下の色になり、刻みの詰まった軸では平らな道まで緑でなくなる。"""
     await serve_road_network(road_network_root, _partly_rough_network())
     surface = rolling_road_classes(road_classes({"surface": classification({"asphalt": [], "gravel": []})}), "surface", "asphalt")
-    with replaced_road_classes(surface), cost_axes_declared(cost_axes(rolling_class="asphalt", burden={"edge": burden})):
+    with replaced_road_classes(surface), cost_axes_declared(axes):
         catalog = (await client.get("/api/cost-axes")).json()
         x, y = (int(v) for v in tile_position(*_middle_of_rough_segment(), Z))
-        response = await client.get(f"/api/region/lens-tiles/edge/{Z}/{x}/{y}.pbf", params={"speed_kmh": ASSUMED_SPEED_KMH})
-    [thresholds] = [axis["lens"]["thresholds"] for axis in catalog["axes"] if axis["axis_id"] == "edge"]
+        response = await client.get(f"/api/region/lens-tiles/{lens_id}/{Z}/{x}/{y}.pbf", params={"speed_kmh": ASSUMED_SPEED_KMH})
+    [thresholds] = [axis["lens"]["thresholds"] for axis in catalog["axes"] if axis["axis_id"] == lens_id]
 
     assert response.status_code == 200, response.text
-    value = _decoded(response.content)["50-2"][LENS_ALONG_LEAF]
-    assert bisect.bisect_right(thresholds, value) == len(thresholds), (value, thresholds)
+    value = _decoded(response.content)[key][LENS_ALONG_LEAF]
+    assert bisect.bisect_right(thresholds, value) == range(len(thresholds) + 1)[band], (value, thresholds)
 
 
 def _kickoffs_per_stop() -> float:

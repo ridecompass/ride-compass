@@ -10,7 +10,7 @@
 - ほかの体力の費目（転がり抵抗の分け方）と区分の材料の道のストレスの軸は、緑の端の区分から赤の端の区分までの区分の秒に境目を置く。
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 import numpy as np
 
@@ -21,7 +21,7 @@ from app.domain.cost_preference import CostPreference
 from app.domain.cycling_speed import STANDARD_TEMPERATURE_C, RiderProfile, SegmentSpeedModel, crr_for_surface
 from app.domain.elevation_profile import FLAT, NO_GRADE_LIMIT, ElevationProfiles, ProfileSpans, along_fractions, profile_spans
 from app.domain.ledger_costs import LedgerCosts, LedgerParameters, ledger_parameters
-from app.domain.lens_total import TOTAL_LENS_ID, round_lens_values
+from app.domain.lens_total import TOTAL_LENS_ID, lens_band_edges, round_lens_values
 from app.domain.model_settings import ModelSettings
 from app.domain.route_request import ASSUMED_SPEED_KMH
 from app.domain.tuning import BASE_CRR_ID, LENS_SCALE_STEPS_ID
@@ -63,20 +63,25 @@ def lens_bands(settings: ModelSettings) -> dict[str, LensBands]:
 
 
 def _numeric(scale: LensScale, steps: int, seconds_of: Callable[[np.ndarray], np.ndarray]) -> LensBands:
-    """緑の端から赤の端までを`steps`に等分した事実の値（緑の端を除く）ごとに、レンズの値の桁へ丸めた秒の境目を置いた段。前の境目と
-    同じ秒の境目は置かない（緑の端より小さい値は最初の段、赤の端より大きい値は最後の段に入る）。"""
+    """緑の端から赤の端までを`steps`に等分した事実の値（緑の端を除く）ごとに境目を置いた段（`_bands`。緑の端より小さい値は
+    最初の段、赤の端より大きい値は最後の段に入る）。"""
     ticks = np.linspace(float(scale.green), float(scale.red), steps + 1)
-    seconds = np.maximum.accumulate(round_lens_values(seconds_of(ticks)))
-    return LensBands(thresholds=sorted({float(value) for value in seconds[1:]}))
+    seconds = np.maximum.accumulate(np.asarray(seconds_of(ticks), dtype=np.float64))
+    return _bands(float(seconds[0]), seconds[1:])
 
 
 def _classes(scale: LensScale, keys: list[str], seconds: np.ndarray) -> LensBands:
-    """緑の端の区分から赤の端の区分までの、レンズの値の桁へ丸めた区分の秒に境目を置いた段（丸めて同じ秒の区分は同じ段。端より
-    軽い・重い区分は端の段）。"""
-    by_key = dict(zip(keys, round_lens_values(seconds).tolist(), strict=True))
+    """緑の端の区分から赤の端の区分までの区分の秒に境目を置いた段（`_bands`。端より軽い・重い区分は端の段）。"""
+    by_key = dict(zip(keys, (float(value) for value in seconds), strict=True))
     low, high = sorted((by_key[str(scale.green)], by_key[str(scale.red)]))
-    values = sorted({min(max(value, low), high) for value in by_key.values()})
-    return LensBands(thresholds=values[1:])
+    return _bands(low, [min(max(value, low), high) for value in by_key.values()])
+
+
+def _bands(green: float, edges: Iterable[float]) -> LensBands:
+    """緑の端の秒`green`と境目の秒`edges`の段。境目は`domain/lens_total.py: lens_band_edges`で切り下げ、同じ境目を重ねず、緑の端の
+    道の値（`domain/lens_total.py: round_lens_values`で丸めたもの）以下の境目は置かない——緑の端の道はいつも最初の段に入る。"""
+    painted_green = float(round_lens_values(green))
+    return LensBands(thresholds=sorted({edge for edge in lens_band_edges(list(edges)).tolist() if edge > painted_green}))
 
 
 def _axis_seconds_per_km(settings: ModelSettings, parameters: LedgerParameters, axis_id: str, *,

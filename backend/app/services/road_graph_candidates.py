@@ -23,6 +23,7 @@ from app.domain.route import (
     COST_SECONDS_DECIMALS,
     PenaltyBreakdown,
     merge_penalty_breakdowns,
+    penalty_seconds_per_km,
     EdgeSegment,
     EvaluatedRoute,
     RouteTurn,
@@ -299,6 +300,9 @@ def _build_candidate(
         segments=bins,
         cost_seconds=round(orientation.cost_seconds, COST_SECONDS_DECIMALS),
         penalty=penalty,
+        penalty_seconds_per_km=penalty_seconds_per_km(
+            orientation.cost_seconds, orientation.turn_penalty_seconds, duration_seconds,
+            sum(edge.distance_m for edge in edges_in_path)),
         # 所要時間＝区間の走行時間＋停止の待ち＋ターンの待ち（最後の区間を抜けた時刻）。
         estimated_duration_seconds=duration_seconds,
         wind_previous_run_from=context.composer.previous_run_from((duration_seconds or 0.0) / 3600),
@@ -352,6 +356,7 @@ def _build_segment_details(
                 end_latitude=end_lat,
                 end_longitude=end_lon,
                 distance_km=orientation.distances_km[index],
+                length_m=edge.distance_m,
                 sustained_gradient_percent=steepest_signed_percent(elevation_attr),
                 average_gradient_percent=elevation_attr.average_grade if elevation_attr else None,
                 estimated_arrival_time=(

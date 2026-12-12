@@ -6248,6 +6248,17 @@
           "penalty": {
             "$ref": "#/components/schemas/PenaltyBreakdown"
           },
+          "penalty_seconds_per_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Penalty Seconds Per Km"
+          },
           "missing_travel_data_share": {
             "anyOf": [
               {
@@ -6321,18 +6332,6 @@
               }
             ],
             "title": "Network Revision"
-          },
-          "penalty_seconds_per_km": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Penalty Seconds Per Km",
-            "readOnly": true
           }
         },
         "additionalProperties": false,
@@ -6348,6 +6347,7 @@
           "wind_previous_run_from",
           "cost_seconds",
           "penalty",
+          "penalty_seconds_per_km",
           "missing_travel_data_share",
           "edge_ids",
           "edge_point_offsets",
@@ -6357,8 +6357,7 @@
           "id",
           "kind",
           "is_fastest",
-          "network_revision",
-          "penalty_seconds_per_km"
+          "network_revision"
         ],
         "title": "RouteCandidate"
       },
@@ -6798,6 +6797,20 @@
           "penalty": {
             "$ref": "#/components/schemas/PenaltyBreakdown"
           },
+          "lens_seconds_per_km": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens Seconds Per Km"
+          },
           "road_classes": {
             "additionalProperties": {
               "items": {
@@ -6818,21 +6831,6 @@
           "regulation_margin": {
             "type": "boolean",
             "title": "Regulation Margin"
-          },
-          "lens_seconds_per_km": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "number"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lens Seconds Per Km",
-            "readOnly": true
           }
         },
         "additionalProperties": false,
@@ -6849,10 +6847,10 @@
           "average_gradient_percent",
           "estimated_arrival_time",
           "penalty",
+          "lens_seconds_per_km",
           "road_classes",
           "avoidance_stretches",
-          "regulation_margin",
-          "lens_seconds_per_km"
+          "regulation_margin"
         ],
         "title": "RouteSegmentDetail"
       },

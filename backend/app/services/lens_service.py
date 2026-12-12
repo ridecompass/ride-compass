@@ -25,6 +25,7 @@ from app.domain.lens_values import (
     LensFactInputs,
     LENS_AGAINST_LEAF,
     LENS_ALONG_LEAF,
+    LENS_ROAD_BEARING_DECIMALS,
     LensFeatures,
     LensInspection,
     LensTable,
@@ -251,11 +252,11 @@ _LEAVES = (LENS_ALONG_LEAF, LENS_AGAINST_LEAF, ROAD_BEARING_LEAF)
 
 
 def _lens_leaves(table: LensTable, values: np.ndarray) -> np.ndarray:
-    """レンズの値`values`（`(フィーチャー, 辿る向き)`）の、フィーチャーごとのレンズの材料（`_LEAVES`の列。どの列も
-    `domain/lens_total.py: round_lens_values`で丸める）。NaN（辿れない向き・方位の無い道）と無限大（長さの無い区間）は値の無い材料（NaN）にする（タイルの
+    """レンズの値`values`（`(フィーチャー, 辿る向き)`）の、フィーチャーごとのレンズの材料（`_LEAVES`の列。値は
+    `domain/lens_total.py: round_lens_values`、道の向きは`LENS_ROAD_BEARING_DECIMALS`の桁で丸める）。NaN（辿れない向き・方位の無い道）と無限大（長さの無い区間）は値の無い材料（NaN）にする（タイルの
     値は有限の数だけ）。"""
-    leaves = np.column_stack([values, table.features.bearing_deg])
-    return np.where(np.isfinite(leaves), round_lens_values(leaves), np.nan)
+    leaves = np.column_stack([round_lens_values(values), np.round(table.features.bearing_deg, LENS_ROAD_BEARING_DECIMALS)])
+    return np.where(np.isfinite(leaves), leaves, np.nan)
 
 
 def _painted_features(network: RoadNetwork, tile: _TileEdges, table: LensTable, values: np.ndarray

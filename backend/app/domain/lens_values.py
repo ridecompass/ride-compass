@@ -49,6 +49,8 @@ from app.domain.way_value_formula import (
 #: 道ごとの材料の名前（地図の式の木の葉）。道の向きに辿った値・逆向きに辿った値。
 LENS_ALONG_LEAF = "lens_along"
 LENS_AGAINST_LEAF = "lens_against"
+#: タイルへ焼く道の向き（度）の小数の桁。
+LENS_ROAD_BEARING_DECIMALS = 1
 
 
 class MapLens(StrictModel):

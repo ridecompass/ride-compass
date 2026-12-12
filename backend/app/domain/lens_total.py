@@ -13,12 +13,21 @@ import numpy.typing as npt
 TOTAL_LENS_ID = "total"
 #: レンズの値（1kmあたりの代償の秒）を配る小数の桁。いちばん細かい段の幅（数秒/km）に対して色が変わらない桁にとどめ、タイルを小さくする。
 LENS_VALUE_DECIMALS = 1
+#: 境目を切り下げる前に足す、桁の1刻みに対する割合。刻みちょうどの境目が浮動小数の差で刻みのわずかに下に出ても、1刻み下へ落とさない。
+_EDGE_SLACK = 1e-6
 
 
 def round_lens_values(values: npt.ArrayLike) -> np.ndarray:
-    """レンズの値と段の境目を`LENS_VALUE_DECIMALS`の桁へ丸める。どちらもこの1つの丸めに通す——丸めは大小を逆にしないので、
-    丸める前に境目以上の値は丸めたあとも境目以上のまま（桁か丸め方が違うと、境目ちょうどの値が丸めで境目の下へ落ちうる）。"""
+    """レンズの値を`LENS_VALUE_DECIMALS`の桁へ丸める。"""
     return np.round(np.asarray(values, dtype=np.float64), LENS_VALUE_DECIMALS)
+
+
+def lens_band_edges(edges: npt.ArrayLike) -> np.ndarray:
+    """段の境目を`LENS_VALUE_DECIMALS`の桁の刻みへ切り下げる（ずれは1刻みより小さい）。値は`round_lens_values`で丸めるので、
+    境目以上の値は、境目より刻みの半分足らずだけ小さく求まっても（境目を求める1kmの道と、本当の区間の浮動小数の差）、
+    丸めたあと切り下げた境目以上になる。"""
+    scale = 10.0 ** LENS_VALUE_DECIMALS
+    return np.floor(np.asarray(edges, dtype=np.float64) * scale + _EDGE_SLACK) / scale
 
 
 def lens_values_with_total[T: (float, np.ndarray)](per_axis: Mapping[str, T], zero: T) -> dict[str, T]:

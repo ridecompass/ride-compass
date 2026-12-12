@@ -1,12 +1,14 @@
 """`domain/route.py`——区間（交差点の間）を`SEGMENT_BIN_DISTANCE_KM`ごとのビンへ束ねる`aggregate_segments_into_bins`と、
 区間の続く坂の斜度と平均勾配。
 
-入口は`aggregate_segments_into_bins`・`steepest_signed_percent`。
+入口は`aggregate_segments_into_bins`（ビンの地図のレンズと同じ量も）・`steepest_signed_percent`。
 応答の型（`RouteCandidate`等）の検証はPydanticが持つ。
 
 ここで見ないもの:
 - 区間の値をコスト配列から読んで区間を組み立てること、区間とビンと候補の代償の秒の内訳 → `test_route_generation_segments.py`
 """
+
+from bisect import bisect_right
 
 import pytest
 from hypothesis import given
@@ -14,6 +16,7 @@ from hypothesis import strategies as st
 
 from app.domain import route
 from app.domain.attributes import ElevationAttribute
+from app.domain.lens_total import lens_band_edges
 from app.domain.route import EdgeSegment, RouteSegmentDetail
 
 WIDTH = route.SEGMENT_BIN_DISTANCE_KM
@@ -27,7 +30,7 @@ def _segments(distances: list[float], **fields_per_segment) -> list[EdgeSegment]
             start_latitude=35.0, start_longitude=139.0 + i * 0.01,
             end_latitude=35.0, end_longitude=139.0 + (i + 1) * 0.01,
             distance_km=distance,
-            **({"geometry": None, "point_distances_m": None, "sustained_gradient_percent": None,
+            **({"length_m": distance * 1000, "geometry": None, "point_distances_m": None, "sustained_gradient_percent": None,
                 "average_gradient_percent": None, "estimated_arrival_time": "2026-09-22T08:10:00+09:00",
                 "axis_seconds": {}, "preferred_seconds": 0.0, "avoided_seconds": 0.0, "deciding_row": None,
                 "road_classes": {}, "regulation_margin": False}
@@ -56,6 +59,17 @@ def test_a_bin_sums_the_length_and_the_seconds_of_the_roads_whose_avoidance_chan
         ("highway.primary", "slight_avoid", 0.2, 15.0),
         ("highway.cycleway", "slight_prefer", 0.1, -3.0),
     ]
+
+
+def test_a_short_road_is_painted_from_its_seconds_and_length_before_rounding():
+    """50mの道の線の値（地図のレンズと同じ量）は、丸める前の秒と長さから求める。丸めた秒（0.1秒）と距離（10m）から求めると
+    1kmあたり1秒近くずれ、本当の値が境目ちょうどの道が1つ下の色になる。"""
+    seconds, length_m = 0.307, 49.6
+    [bin_] = _binned(_segments([0.05], length_m=[length_m], axis_seconds=[{"axis_a": seconds}]))
+
+    assert bin_.lens_seconds_per_km is not None
+    edges = lens_band_edges([seconds / (length_m / 1000)]).tolist()
+    assert bisect_right(edges, bin_.lens_seconds_per_km["axis_a"]) == 1, (bin_.lens_seconds_per_km, edges)
 
 
 def test_a_bin_closes_as_soon_as_it_reaches_the_width_and_the_rest_stays():
