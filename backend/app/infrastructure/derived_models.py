@@ -252,8 +252,8 @@ class EdgeCountsRow(_EdgeKey, _Counts, Base):
     __tablename__ = "edge_counts"
     __table_args__ = (_edge_key("edge_counts"), *_count_checks("edge_counts"), {"info": DERIVED})
 
-    #: 区間の上（途中と両端）の点のタグ`barrier`の値。点が無い区間はNULL。
-    barriers: Mapped[str | None] = mapped_column(String, nullable=True)
+    #: 区間の上（途中と両端）の点のタグ`barrier`の値（2つ以上の種類があれば、自転車を止める強さの一番強いもの）。点が無い区間はNULL。
+    barrier: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 def _minutes_check(table: str, start: str, end: str) -> CheckConstraint:

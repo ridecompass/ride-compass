@@ -53,8 +53,11 @@ CLOSURE, ONE_WAY = RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY
     # 狭い乗り物の鍵は、向きの無いものでも広い乗り物の向きつきの決まりを上書きする。向きつきの開く値は一方通行を外さない。
     ({"vehicle:backward": "no", "bicycle": "yes"}, "both", None, [], 0),
     ({"oneway": "yes", "bicycle:backward": "yes"}, "both", "oneway", [OsmRegulation(ONE_WAY, False, ())], 0),
-    # 一方通行のタグと逆の向きを閉じる道（どちらの向きも閉じる）は、一方通行のタグだけを読む。
-    ({"oneway": "yes", "bicycle:forward": "no"}, "both", "oneway", [OsmRegulation(ONE_WAY, False, ())], 0),
+    # 向きつきの許す値は、向きの無い閉じる値からその向きだけを開く。
+    ({"access": "no", "bicycle:forward": "yes"}, "both", None, [OsmRegulation(ONE_WAY, False, ())], 0),
+    # 通れる向きが残らない道（両方の向きを閉じる・一方通行のタグと逆の向きを閉じる）は、通行止め1つ。
+    ({"vehicle:forward": "no", "vehicle:backward": "no"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
+    ({"oneway": "yes", "bicycle:forward": "no"}, "both", "oneway", [OsmRegulation(CLOSURE, None, ())], 0),
     ({"access": "private"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     # 農林業・配達の車だけの道は、自転車には通行止め。
     ({"vehicle": "forestry"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),

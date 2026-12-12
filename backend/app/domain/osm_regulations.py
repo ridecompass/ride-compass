@@ -5,13 +5,16 @@
 - 一方通行: `oneway`（`oneway:bicycle`が自転車について上書きする）と`oneway:conditional`。上下線の片側・ランプ・環状交差点は物理の
   通行方向（`way_directions.direction`）で既に片向きなので作らない。`oneway:bicycle`のある道は、自転車の向きがそれで決まるので、
   車の時間帯（`oneway:conditional`）を読まない。
-  向きつきの決まり（`access`・`vehicle`・`bicycle`に`:forward`・`:backward`を付けた鍵。forward は道の形の向き）が自転車を片方の向きだけ
-  閉じる道も、一方通行にする（https://wiki.openstreetmap.org/wiki/Conditional_restrictions の「向きつきの決まりは、同じ乗り物の向きの無い
-  決まりを上書きする」）。向きつきの決まりは`oneway:bicycle`では外れず（`oneway:bicycle`が外すのは`oneway`だけ）、向きつきの開く値は一方通行を
-  外さない（https://wiki.openstreetmap.org/wiki/Key:oneway の「一方通行の例外は、通行の決まりでなく一方通行のタグで書く」）。
+  向きつきの決まり（`access`・`vehicle`・`bicycle`に`:forward`・`:backward`を付けた鍵。forward は道の形の向き）で自転車が片方の向きだけ
+  通れる道も、一方通行にする。向きつきの決まりは、同じ乗り物の向きの無い決まりをその向きでだけ上書きする——向きつきの閉じる値は
+  その向きを閉じ、向きつきの許す値は向きの無い閉じる値からその向きを開く（https://wiki.openstreetmap.org/wiki/Conditional_restrictions の
+  「向きつきの決まりは、同じ乗り物の向きの無い決まりを上書きする」）。向きつきの決まりは`oneway:bicycle`では外れず（`oneway:bicycle`が
+  外すのは`oneway`だけ）、向きつきの開く値は一方通行を外さない（https://wiki.openstreetmap.org/wiki/Key:oneway の「一方通行の例外は、
+  通行の決まりでなく一方通行のタグで書く」）。
 - 通行止め: `access`・`vehicle`・`bicycle`の閉じる値（`_CLOSED_VALUES`。私道も、ルートで案内する場面が無いので通行止めに含める）と、その
   `:conditional`。`bicycle`は自転車について一番狭い対象で、許す値（`yes`・`destination`等）も閉じる値も広い対象のタグを上書きする。
-  `bicycle=no`は法の決まりの自転車通行禁止が読むので作らない。
+  `bicycle=no`は法の決まりの自転車通行禁止が読むので作らない。向きつきの決まりと一方通行のタグを合わせて通れる向きが残らない道
+  （両方の向きを閉じる道・一方通行のタグと逆の向きを閉じる道）も通行止めにする。
 - 曲がる所の禁止: 曲がりの禁止の関係（`type=restriction`。https://wiki.openstreetmap.org/wiki/Relation:restriction）の`restriction`は
   自転車にも効くと読み（OSM の説明は既定の対象を書かない。日本の指定方向外進行禁止・転回禁止の標識は、補助標識で除かない限り
   軽車両にも効く）、`except`に`bicycle`があれば作らない。乗り物別の鍵は`restriction:vehicle`と`restriction:bicycle`だけを読み
@@ -133,48 +136,50 @@ def _narrower(keys: tuple[str, ...], tags: Mapping[str, str]) -> tuple[tuple[str
     return (keys[keys.index(present[-1]):], present[-1]) if present else (keys, None)
 
 
-def _closure(tags: Mapping[str, str], conditionals: Conditionals) -> tuple[OsmRegulation | None, bool]:
-    """通行止めの規制と、読めない時間帯つきの値があったか。"""
+def _closed(tags: Mapping[str, str]) -> bool:
+    """時間の無いタグ`tags`が、自転車をいつでも閉じるか。自転車を許す・閉じる`bicycle`は広い対象のタグを上書きし、どちらでもない
+    `bicycle`の値（`dismount`等）は広い対象のタグを残す。"""
+    bicycle = tags.get(_BICYCLE_KEY)
+    if bicycle in _OPEN_VALUES or bicycle in _CLOSED_VALUES:
+        return bicycle in _CLOSED_VALUES
+    _, decisive = _narrower(_CLOSURE_KEYS, tags)
+    return decisive is not None and tags[decisive] in _CLOSED_VALUES
+
+
+def _open_directions(tags: Mapping[str, str]) -> tuple[str, ...]:
+    """時間の無いタグで自転車が通れる向き（`_TRAVEL_DIRECTIONS`のうち）。向きごとに、向きつきの鍵（`<鍵>:<向き>`）が同じ乗り物の
+    向きの無い鍵を上書きした値で読む。"""
+    return tuple(direction for direction in _TRAVEL_DIRECTIONS if not _closed({
+        key: value for key in (*_CLOSURE_KEYS, _BICYCLE_KEY)
+        if (value := tags.get(f"{key}:{direction}", tags.get(key))) is not None}))
+
+
+def _closure(tags: Mapping[str, str], conditionals: Conditionals, always: bool) -> tuple[OsmRegulation | None, bool]:
+    """通行止めの規制と、読めない時間帯つきの値があったか。`always`は、時間の無いタグで自転車が通れる向きが無いか。"""
     bicycle = tags.get(_BICYCLE_KEY)
     if bicycle == "no":
         return None, False
     # 自転車を許す・閉じる`bicycle`は、広い対象のタグを時間帯つきの値ごと上書きする。
-    narrower, decisive = _narrower(_CLOSURE_KEYS, tags)
-    bicycle_open = bicycle in _OPEN_VALUES
-    bicycle_closed = bicycle in _CLOSED_VALUES
-    layers = _layers((() if bicycle_open or bicycle_closed else narrower) + (_BICYCLE_KEY,), conditionals)
-    always = bicycle_closed or decisive is not None and tags[decisive] in _CLOSED_VALUES and not bicycle_open
+    narrower, _ = _narrower(_CLOSURE_KEYS, tags)
+    layers = _layers((() if bicycle in _OPEN_VALUES or bicycle in _CLOSED_VALUES else narrower) + (_BICYCLE_KEY,), conditionals)
     slots, unreadable = _timed(always, layers, lambda _key, value: (
         True if value in _CLOSED_VALUES else False if value in _OPEN_VALUES else None))
     return (None if slots is None else OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, slots)), unreadable
 
 
-def _open_direction(tags: Mapping[str, str]) -> str | None:
-    """時間の無い向きつきの決まりが自転車を片方の向きだけ閉じる道の、通れる向き。両方の向きが同じ（どちらも閉じる・開く）ならNone。
-    向きごとに、乗り物の対象の狭い鍵が先に効き、同じ乗り物では向きつきの鍵が向きの無い鍵より先に効く。"""
-    open_directions = []
-    for direction in _TRAVEL_DIRECTIONS:
-        _, decisive = _narrower(tuple(name for key in (*_CLOSURE_KEYS, _BICYCLE_KEY) for name in (key, f"{key}:{direction}")), tags)
-        if decisive is None or tags[decisive] not in _CLOSED_VALUES:
-            open_directions.append(direction)
-    return open_directions[0] if len(open_directions) == 1 else None
-
-
-def _one_way(tags: Mapping[str, str], conditionals: Conditionals, physical: str,
-             decided_by: str | None) -> tuple[OsmRegulation | None, bool]:
+def _one_way(tags: Mapping[str, str], conditionals: Conditionals, physical: str, decided_by: str | None,
+             tagged: str | None, opened: tuple[str, ...]) -> tuple[OsmRegulation | None, bool]:
     """一方通行の規制と、読めない時間帯つきの値があったか。`physical`は物理の通行方向、`decided_by`は道の通行方向を決めたタグ
-    （`domain/traffic.py: DIRECTION_RULES`の引き当てで当たったタグ。当たらなければNone）。時間帯つきの値は、値が一方通行の値の
-    タグ（`ONEWAY_KEYS`）のうち、決めたタグとそれより自転車について狭い対象のタグのものを読む。
+    （`domain/traffic.py: DIRECTION_RULES`の引き当てで当たったタグ。当たらなければNone）、`tagged`はその向き、`opened`は時間の無い
+    タグで自転車が通れる向き。時間帯つきの値は、値が一方通行の値のタグ（`ONEWAY_KEYS`）のうち、決めたタグとそれより自転車について
+    狭い対象のタグのものを読む。
 
-    向きつきの決まりが片方の向きを閉じる道は、一方通行のタグの向きがそれと同じか両方向なら、いつでも効く一方通行にする（閉じる向きは
-    一方通行のタグの時間帯によらず閉じる）。一方通行のタグが逆の向きなら、どちらの向きも閉じることになり、向きつきの規制1つでは表せないので、
-    一方通行のタグだけを読む。"""
+    向きつきの決まりが片方の向きだけを開く道は、一方通行のタグの向きがそれと同じか両方向なら、いつでも効く一方通行にする（閉じる向きは
+    一方通行のタグの時間帯によらず閉じる）。"""
     if physical != DIRECTION_BOTH:
         return None, False
-    tagged = DIRECTION_BOTH if decided_by is None else tag_direction(decided_by, tags[decided_by])
-    opened = _open_direction(tags)
-    if opened is not None and tagged in (DIRECTION_BOTH, opened):
-        return OsmRegulation(RegulationKind.ONE_WAY, opened == DIRECTION_BACKWARD, ()), False
+    if len(opened) == 1 and tagged in (DIRECTION_BOTH, *opened):
+        return OsmRegulation(RegulationKind.ONE_WAY, opened[0] == DIRECTION_BACKWARD, ()), False
     rank = len(DIRECTION_KEYS) if decided_by is None else DIRECTION_KEYS.index(decided_by)
     # `ONEWAY_KEYS`は狭い対象のタグから並ぶ。
     layers = _layers([key for key in reversed(ONEWAY_KEYS) if DIRECTION_KEYS.index(key) <= rank], conditionals)
@@ -195,8 +200,15 @@ def _one_way(tags: Mapping[str, str], conditionals: Conditionals, physical: str,
 def way_regulations(tags: Mapping[str, str], conditionals: Conditionals, physical: str,
                     decided_by: str | None) -> tuple[list[OsmRegulation], int]:
     """道の時間の無いタグ`tags`と時間帯つきの値`conditionals`（`READ_KEYS`の値。物理の通行方向は`physical`、通行方向を決めたタグは
-    `decided_by`）から作る規制と、読めなかった時間帯つきの値を持つ規制の数。読めない値があっても、時間の無いタグで決まる規制（いつでも効く）は作る。"""
-    built = [_closure(tags, conditionals), _one_way(tags, conditionals, physical, decided_by)]
+    `decided_by`）から作る規制と、読めなかった時間帯つきの値を持つ規制の数。読めない値があっても、時間の無いタグで決まる規制（いつでも効く）は作る。
+
+    時間の無いタグで通れる向きが、一方通行のタグの向きに1つも無い道は、いつでも効く通行止めにし、一方通行を作らない。"""
+    tagged = DIRECTION_BOTH if decided_by is None else tag_direction(decided_by, tags[decided_by])
+    opened = _open_directions(tags)
+    closure = _closure(tags, conditionals, not any(tagged in (DIRECTION_BOTH, direction) for direction in opened))
+    built = [closure]
+    if closure[0] is None or closure[0].slots:
+        built.append(_one_way(tags, conditionals, physical, decided_by, tagged, opened))
     return [regulation for regulation, _ in built if regulation is not None], sum(unreadable for _, unreadable in built)
 
 

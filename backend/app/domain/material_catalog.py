@@ -607,12 +607,13 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         material_id="barrier",
         label="道の上の柵・車止め等",
         description="区間の上（途中と両端）の点に置かれた柵・車止め・門・段等の種類（OSMの点のタグbarrierの値）。"
-                    "止まる回数に数えないもの（縁石・料金所等）も含みます。2つ以上の種類がある区間は、種類を名前の順に「;」でつないだ値です。",
+                    "止まる回数に数えないもの（縁石・料金所等）も含みます。2つ以上の種類がある区間は、自転車を止める強さの一番強い種類です。"
+                    "道の分かれ目の点は含みません。",
         dtype="categorical",
         tile_property=None,
         primary_attribute=ATTR_STOP_POI,
         value_labels=BARRIER_VALUE_LABELS,
-        value_sql="em.barriers",
+        value_sql="em.barrier",
         coverage=_EDGE_COUNTS_COVERAGE,
     ),
     **{

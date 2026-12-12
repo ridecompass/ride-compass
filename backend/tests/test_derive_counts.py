@@ -119,24 +119,29 @@ async def test_rerun_on_changed_input_keeps_no_count_the_input_no_longer_support
     assert after == 0
 
 
-async def test_segments_carry_every_kind_of_barrier_point_on_them(counts_conn):
-    """区間の上（途中と両端）の柵等の点は、止まる回数に数えない種類（縁石）も、点の値に並べた種類も、違う種類を名前の順に`;`で
-    つないで区間に付く（道の区分の条件が種類ごとに読む）。両端の点は、そこに端を持つ区間のどれにも付く。点の無い区間は値を持たない。"""
+async def test_segments_carry_the_strongest_barrier_on_them_away_from_junctions(counts_conn):
+    """区間の上の柵等の点（止まる回数に数えない縁石も、点の値に並べた種類も）のうち、自転車を止める強さの一番強い種類が区間に付く
+    （道の区分の条件が種類で読む）。道が端どうしで2本つながる点の柵は両方の区間に付き、道の分かれ目の柵と、道の形の上にあっても道を
+    構成しない点（橋の下等）は付かない（付けると、枝の道の入口の門や橋の下の柵で本線を避ける）。点の無い区間は値を持たない。"""
     await _derive_with_nodes(counts_conn, {
         2: (zigzag_point(2), {"barrier": "kerb"}),
         0: (zigzag_point(0), {"barrier": "Gate; bollard"}),
-        TIED_NODE: (zigzag_point(TIED_NODE), {"barrier": "cycle_barrier"}),
+        5: (zigzag_point(5), {"barrier": "lift_gate"}),
+        TIED_NODE: (zigzag_point(TIED_NODE), {"barrier": "wall"}),
+        9: (BESIDE_WAY, {"barrier": "wall"}),
     })
 
-    rows = await counts_conn.fetch("SELECT osm_way_id, barriers FROM edge_counts")
-    assert {r["osm_way_id"]: r["barriers"] for r in rows} == {
-        500: "bollard;gate;kerb", 100: "cycle_barrier", 200: "cycle_barrier", 300: "cycle_barrier", 400: None}
+    rows = await counts_conn.fetch("SELECT osm_way_id, barrier FROM edge_counts")
+    assert {r["osm_way_id"]: r["barrier"] for r in rows} == {
+        500: "gate", 100: "lift_gate", 400: "lift_gate", 200: None, 300: None}
 
 
-async def test_a_stop_point_on_no_segment_is_not_counted(counts_conn):
-    """どの区間にも乗らない停止要因の点（取り込んでいない道の上の点等）は、すぐ隣の道にも数えない。数えるものの無い区間も0の行を
-    持つ（行が無いと、その区間は材料の欠損に数えられ、地図では値の無い道に塗られる。どの道も区間は1本）。"""
-    await _derive_with_nodes(counts_conn, {9: (_north_of_way(5.0), CROSSING)})
+@pytest.mark.parametrize("position", [_north_of_way(5.0), BESIDE_WAY])
+async def test_a_stop_point_on_no_segment_is_not_counted(counts_conn, position):
+    """どの区間にも乗らない停止要因の点（取り込んでいない道の上の点・道の形の上にあっても道を構成しない点）は、すぐ隣や真上の道にも
+    数えない。数えるものの無い区間も0の行を持つ（行が無いと、その区間は材料の欠損に数えられ、地図では値の無い道に塗られる。どの道も
+    区間は1本）。"""
+    await _derive_with_nodes(counts_conn, {9: (position, CROSSING)})
 
     assert await _stop_counts(counts_conn) == {100: {}, 200: {}, 300: {}, 400: {}, 500: {}}
 

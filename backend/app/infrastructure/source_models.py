@@ -260,6 +260,20 @@ def ways_source_sql(sampling: str = "", *, extra_columns: tuple[str, ...] = ()) 
 WAYS_SOURCE_SQL = ways_source_sql()
 
 
+def way_node_count_sql(payload: str) -> str:
+    """道の生データの構成ノードの並び`payload`の、ノードの数の式。"""
+    return f"(octet_length({payload}) / 8)"
+
+
+def way_node_id_sql(payload: str, index: str) -> str:
+    """道の生データの構成ノードの並び`payload`の、0から数えて`index`番目（`way_node_count_sql`未満）のノードの id の式。
+
+    `payload`はリトルエンディアンの符号付き64bit整数を並べたもの（取込の`source_adapters/osm_pbf.py: way_payload`が書く）。
+    最上位バイトのシフトは桁あふれを折り返すが、それが符号付き64bitの解釈そのものなので値は正しい。
+    """
+    return "(" + " | ".join(f"(get_byte({payload}, {index} * 8 + {byte})::bigint << {8 * byte})" for byte in range(7, -1, -1)) + ")"
+
+
 def ways_lookup_sql(key_expr: str) -> str:
     """道路網に入れる道を1本だけ引くときの副問い合わせ（LATERALの中に置く）。道路網に入れない道の id では行を返さない。
 
