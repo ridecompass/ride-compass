@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { ZoomToShowButton } from "@/components/ZoomToShowButton/ZoomToShowButton";
+import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { List } from "@/components/ui/List/List";
 import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
@@ -66,7 +67,7 @@ export default function HardFilterPanel({
             {/* 押せる四方の中に描いた四角を印の列に置く（四方の広さと印の列の幅の差の半分ずつ、両側へ出す）。 */}
             <span className="-mx-1.75 flex">
               {roadTabMap.notice ? (
-                <ZoomToShowButton target={t("route.hardFilter.map")} onPress={roadTabMap.onZoomToMap} />
+                <ZoomToShowButton target={MAP_OVERLAY_GROUP_LABELS.road} onPress={roadTabMap.onZoomToMap} />
               ) : (
                 <Checkbox
                   checked={roadTabMap.on}

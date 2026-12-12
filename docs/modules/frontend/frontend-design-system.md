@@ -11,7 +11,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 
 | レイヤー | ファイル |
 |---|---|
-| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。消す前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`と、見えている範囲いっぱいに開く窓`Dialog/Dialog.tsx: ScreenDialogContent`も持つ）・`Checkbox/Checkbox.tsx`・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、真ん中に固めた針に合わせたコマを選ぶ。選んだ値は針の上の丸い札に、線の行へ重ねて出す（札の中身は呼ぶ側が押せるものへ替えられる）。線は等間隔（間隔は刻みの粗さに合わせて呼ぶ側が目盛りごとに渡す）で短・中・長の3段の長さを下の基線に揃え、段はコマの位置と長い線の周期から部品が決め（呼ぶ側は段を渡さない）、数字は長い線の下にだけ書き、目盛りの枠の端にかかって切れる数字は出さず、両端は線だけを薄く消す（数字は薄くしない）。並びの外（選べない）は空白にせず、薄い短い線と基線で枠の端まで続ける。針はどのコマでも真ん中から動かさず、先頭・末尾の近くでも並びの外の空きを見せたまま目盛りを流す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ）・`SplitRow/SplitRow.tsx`（左に名前・戻る操作、右に操作の組を置く1行。右の組が入らなければ組ごと次の段の右へ下げる）・`ControlRow/ControlRow.tsx`（名前と操作を並べる一覧の1行。名前を左の列で折り返し、操作を右の列に揃える）・`List/List.tsx`（同じ種類の行を縦に並べる一覧。行と行の間にだけ線を引く。行が文字だけなら`List/List.tsx: textRows`で線の上下を空ける） |
+| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。操作の前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`と、見えている範囲いっぱいに開く窓`Dialog/Dialog.tsx: ScreenDialogContent`も持つ）・`Checkbox/Checkbox.tsx`・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、真ん中に固めた針に合わせたコマを選ぶ。選んだ値は針の上の丸い札に、線の行へ重ねて出す（札の中身は呼ぶ側が押せるものへ替えられる）。線は等間隔（間隔は刻みの粗さに合わせて呼ぶ側が目盛りごとに渡す）で短・中・長の3段の長さを下の基線に揃え、段はコマの位置と長い線の周期から部品が決め（呼ぶ側は段を渡さない）、数字は長い線の下にだけ書き、目盛りの枠の端にかかって切れる数字は出さず、両端は線だけを薄く消す（数字は薄くしない）。並びの外（選べない）は空白にせず、薄い短い線と基線で枠の端まで続ける。針はどのコマでも真ん中から動かさず、先頭・末尾の近くでも並びの外の空きを見せたまま目盛りを流す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ）・`SplitRow/SplitRow.tsx`（左に名前・戻る操作、右に操作の組を置く1行。右の組が入らなければ組ごと次の段の右へ下げる）・`ControlRow/ControlRow.tsx`（名前と操作を並べる一覧の1行。名前を左の列で折り返し、操作を右の列に揃える）・`List/List.tsx`（同じ種類の行を縦に並べる一覧。行と行の間にだけ線を引く。行が文字だけなら`List/List.tsx: textRows`で線の上下を空ける） |
 | lib | `cn.ts`（`cn.ts: clsx`で条件付きclassNameをまとめ、`tailwind-merge`で同じプロパティを指すクラスの後勝ちを解決する）・`paletteCssVariables.ts`（backendが配る色のうちCSSから参照するものを、CSS変数として流す） |
 | 画面の文の辞書 | `frontend/messages/ja.json`（画面の文を名前空間ごとの ID で持つ。部品は`next-intl`の`useTranslations`、非同期の Server の部品は`getTranslations`で引く。backend が配る文は写さない）・`i18n/config.ts`（辞書と言語の設定。部品の外で引く口`i18n/config.ts: translate`）・`i18n/request.ts`（Server の部品へ辞書を渡す`next-intl`の口）・`i18n/appConfig.d.ts`（辞書の形を`next-intl`の型へ渡し、誤った ID・足りない差し込みの値を型で止める）。差し込みの値の型の宣言`messages/ja.d.json.ts`は`next dev`・`next build`・`next typegen`が書き出す生成物で、リポジトリに持たない |
 | app | `globals.css`（デザイントークン・`@theme`登録・リセット・レスポンシブレイアウト・MapLibreのDOM上書き。下記8節） |
@@ -89,6 +89,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | `--z-header-popover` | 46 | ヘッダー由来のポップオーバー（メニュー・警報バッジ・観測のパネル） |
 | `--z-floating-panel` | 50 | 開発者向けFloatingPanel・`ui/Dialog` |
 | `--z-top-popover` | 60 | 開いた時点で必ず見えるべき浮きパネル（`ui/Popover`の既定・「地図に表示する情報」の一覧・レンズ一覧・走行条件） |
+| `--z-confirm-dialog` | 62 | 確認の窓（`Dialog/Dialog.tsx: ConfirmDialog`）。浮きパネルの中の操作から開いても、その上に出す |
 | `--z-usage-guide` | 70 | 使い方の説明（案内の小窓・説明・部品の枠。開いているどの浮きパネルの部品を押しても、その上に出す） |
 
 1つの部品の内側だけで重なる要素（読み込みオーバーレイ・sticky列見出し等）はこのスケールの
@@ -134,6 +135,8 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 - **消すと戻せず、作り直しに手間のかかるものを消す操作は、`Dialog/Dialog.tsx: ConfirmDialog`を通す**（確かめるボタンを
   押したときだけ消す）。押し間違い1回で失わせないため。消した後に戻す知らせ（元に戻す）は持たない——知らせは数秒で消え、
   走行中のスマホでは見落とすと戻せない。すぐ置き直せるもの（地点の行から経由地・目的地を1つ消す・保存した地点〔探せば1回押して保存し直せる〕等）には付けない。保存した地点や履歴を消す印は、確かめるかに依らずごみ箱にする（✕は閉じる・選択の解除の印。「5-1」）。
+  押し間違いで地図が大きく動き、見ていた所を見失う操作（拡大の印`components/ZoomToShowButton/ZoomToShowButton.tsx: ZoomToShowButton`で
+  描ける拡大率まで拡大する）も、同じ窓で確かめてから動かす（確かめるボタンは消す操作の赤でなく、主操作の青）。
   開くボタンには`aria-haspopup="dialog"`と、窓が開いている間`true`の`aria-expanded`を付ける（全状態の走査がこれで窓を辿る。
   [testing-e2e.md](../../../.claude/rules/testing-e2e.md)パターン4「走査する画面の状態は、画面から辿る」）。
 
@@ -293,7 +296,7 @@ Material Design 3 のページは画面を描くのにスクリプトが要り�
 - **操作の仕方とその結果（〜すると〜します）を画面の文で説明しない。** 今できない・今は出ていないことは、行や部品の見た目
   （薄くする・押せなくする・印を出す等）と動きで伝え、文は読み上げ（`aria-description`等）にだけ持たせる。文で説明すると、
   利用者は開いて読んで初めて分かる。今できないことを今できる形へ戻す操作があるなら、印そのものをその操作にする。例: 今の拡大率で
-  地図に描かない層の行は、チェックの代わりに拡大の印（`components/ui/icons/lucideIcons.tsx: ZoomRequiredIcon`）を置き、押すと描ける
+  地図に描かない層の行は、チェックの代わりに拡大の印（`components/ui/icons/lucideIcons.tsx: ZoomRequiredIcon`）を置き、押すと確かめてから描ける
   拡大率まで地図を拡大する（`components/ZoomToShowButton/ZoomToShowButton.tsx: ZoomToShowButton`。読み上げの名前は「拡大して表示」）。
   印は透かして薄くせず、うすい色の語で出す（暗い地で「5-1」のコントラストを下回る）。
 

@@ -19,16 +19,22 @@ export const DialogDescription = RadixDialog.Description;
 interface DialogContentProps {
   title: string;
   children: React.ReactNode;
+  /** 重なり順（globals.cssの--z-*）。`confirm`は確認の窓で、開いた浮きパネル（「地図に表示する情報」の一覧等）の中から開いても
+   * その上に出す。 */
+  layer?: "panel" | "confirm";
 }
 
-export function DialogContent({ title, children }: DialogContentProps) {
+const DIALOG_LAYER = { panel: "z-(--z-floating-panel)", confirm: "z-(--z-confirm-dialog)" };
+
+export function DialogContent({ title, children, layer = "panel" }: DialogContentProps) {
   const t = useTranslations("common");
   return (
     <RadixDialog.Portal>
-      <RadixDialog.Overlay className="fixed inset-0 z-(--z-floating-panel) bg-black/40" />
+      <RadixDialog.Overlay className={cn("fixed inset-0 bg-black/40", DIALOG_LAYER[layer])} />
       <RadixDialog.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-(--z-floating-panel) w-[min(90vw,28rem)] -translate-x-1/2 -translate-y-1/2",
+          "fixed left-1/2 top-1/2 w-[min(90vw,28rem)] -translate-x-1/2 -translate-y-1/2",
+          DIALOG_LAYER[layer],
           cardVariants({ variant: "float" }),
           "p-4 text-foreground",
         )}
@@ -73,15 +79,26 @@ interface ConfirmDialogProps {
   title: string;
   /** 確かめるボタンの文言（「削除」等）。 */
   confirmLabel: string;
+  /** 確かめるボタンの段。消す等の取り消せない操作は既定の`danger`、取り消せる操作（地図を拡大する等）は`primary`。 */
+  confirmVariant?: "danger" | "primary";
   onConfirm: () => void;
   /** キャンセル・✕・Esc・外側の押下のどれで閉じても呼ばれる。 */
   onCancel: () => void;
-  children: React.ReactNode;
+  /** 見出しの問いに添える本文。問いだけで足りれば渡さない。 */
+  children?: React.ReactNode;
 }
 
-// 消すなど取り消せない操作の前の確認の窓。確かめるボタンを押したときだけonConfirmを呼び、閉じるのは呼び出し側が
-// openを下ろして行う。
-export function ConfirmDialog({ open, title, confirmLabel, onConfirm, onCancel, children }: ConfirmDialogProps) {
+// 消す等の取り消せない操作や、事故で起きると困る操作の前の確認の窓。確かめるボタンを押したときだけonConfirmを呼び、閉じるのは
+// 呼び出し側がopenを下ろして行う。
+export function ConfirmDialog({
+  open,
+  title,
+  confirmLabel,
+  confirmVariant = "danger",
+  onConfirm,
+  onCancel,
+  children,
+}: ConfirmDialogProps) {
   const t = useTranslations("common");
   return (
     <DialogRoot
@@ -90,13 +107,13 @@ export function ConfirmDialog({ open, title, confirmLabel, onConfirm, onCancel, 
         if (!next) onCancel();
       }}
     >
-      <DialogContent title={title}>
-        <p className={textVariants({ variant: "hint" })}>{children}</p>
-        <div className="mt-3 flex justify-end gap-2">
+      <DialogContent title={title} layer="confirm">
+        {children && <p className={cn(textVariants({ variant: "hint" }), "mb-3")}>{children}</p>}
+        <div className="flex justify-end gap-2">
           <Button usage={t("dialog.cancelUsage")} onClick={onCancel}>
             {t("cancel")}
           </Button>
-          <Button usage={t("dialog.confirmUsage")} variant="danger" onClick={onConfirm}>
+          <Button usage={t("dialog.confirmUsage")} variant={confirmVariant} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>
