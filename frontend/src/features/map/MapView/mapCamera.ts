@@ -6,7 +6,7 @@ import type { Coordinates } from "@/types/route";
 import { runWhenStyleReady } from "@/features/map/layers/mapStyleOps";
 import { debugLog } from "@/lib/debugLog";
 import type { RouteFitObscuredPx } from "@/lib/mapOverlayEdges";
-import { computePathBounds, visibleCenterOffset, visiblePadding } from "@/lib/routeFit";
+import { cameraPadding, computePathBounds, visibleCenterOffset } from "@/lib/routeFit";
 
 import type { ScreenBox } from "./popupPlacement";
 
@@ -20,7 +20,7 @@ export function revealPath(map: MapLibreMap, path: readonly Position[], reserveB
   if (bounds === null) return;
 
   runWhenStyleReady(map, () => {
-    const visible = visiblePadding(map.getCanvas());
+    const visible = cameraPadding(map.getCanvas());
     const padding = { ...visible, bottom: visible.bottom + reserveBelowPx };
     debugLog("map:viewport", "線を見せる余白", { padding });
     const box = visibleScreenBox(map, padding);
@@ -33,19 +33,19 @@ export function revealPath(map: MapLibreMap, path: readonly Position[], reserveB
   });
 }
 
-/** 線を全部、見えている所に収める。`revealPath`と違い、今より寄ることもある（寄る上限は`maxZoom`）。 */
-export function fitPaths(map: MapLibreMap, paths: readonly (readonly Position[])[], maxZoom: number) {
+/** 線を全部、見えている所に収める。`revealPath`と違い、今より寄ることもある（寄る上限は`maxZoom`。渡さなければ地図の上限）。 */
+export function fitPaths(map: MapLibreMap, paths: readonly (readonly Position[])[], maxZoom?: number) {
   const bounds = computePathBounds(paths);
   if (bounds === null) return;
   runWhenStyleReady(map, () => {
-    map.fitBounds(bounds, { padding: visiblePadding(map.getCanvas()), maxZoom });
+    map.fitBounds(bounds, { padding: cameraPadding(map.getCanvas()), ...(maxZoom === undefined ? {} : { maxZoom }) });
   });
 }
 
-/** 地図の上に重ねた部品を避けた、見えている所（画面のpx）。 */
+/** 地図の上に重ねた部品を避けた、見えている所（画面のpx）。余白を渡さなければ、寄せる・収めるときの余白（`cameraPadding`）で決める。 */
 export function visibleScreenBox(
   map: MapLibreMap,
-  padding: Required<RouteFitObscuredPx> = visiblePadding(map.getCanvas()),
+  padding: Required<RouteFitObscuredPx> = cameraPadding(map.getCanvas()),
 ): ScreenBox {
   const canvas = map.getCanvas();
   return {
