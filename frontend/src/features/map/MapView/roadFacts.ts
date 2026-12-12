@@ -25,6 +25,12 @@ export function roadFeatureKey(properties: RoadAtProperties): string | null {
   return textColumn(properties, COLUMNS.feature_key);
 }
 
+/** 押した道の OSM の way id。 */
+export function roadWayId(properties: RoadAtProperties): number | null {
+  const value = properties[COLUMNS.way_id];
+  return typeof value === "number" ? value : null;
+}
+
 export interface RoadFactRow {
   label: string;
   value: string;
