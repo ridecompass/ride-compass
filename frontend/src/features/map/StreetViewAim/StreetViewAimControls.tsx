@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
-import { Button, buttonVariants, MapCtrlLabel } from "@/components/ui/Button/Button";
+import { Button, buttonVariants, CloseButton, MapCtrlLabel } from "@/components/ui/Button/Button";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { StreetViewIcon } from "@/components/ui/icons/lucideIcons";
@@ -38,7 +38,7 @@ export function StreetViewAimButton({
   );
 }
 
-/** 矢印を出している間の帯: やめる・決め方を開く(i)・開く。 */
+/** 矢印を出している間の帯: 決め方を開く(i)・開く・閉じる(×)。 */
 export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: () => void }) {
   const t = useTranslations("map.streetView");
   const tCommon = useTranslations("common");
@@ -48,27 +48,22 @@ export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: ()
       aria-label={t("bar")}
       className={cn(
         cardVariants({ variant: "float" }),
-        "text-body pointer-events-auto flex w-[min(20rem,calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width)))] flex-col gap-2 p-3 rounded-lg",
+        "text-body pointer-events-auto flex w-[min(20rem,calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width)))] items-center gap-2 p-3 rounded-lg",
       )}
     >
-      <div className="flex justify-between gap-2">
-        <span className="flex items-center gap-1">
-          <Button variant="secondary" usage={t("cancelUsage")} onClick={onEnd}>
-            {tCommon("cancel")}
-          </Button>
-          <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("bar") })}>{t("hint")}</InfoPopover>
-        </span>
-        {/* 押す前に決まったリンクにする（押してから開くと、iPhone の Safari が新しい窓を止め、Android の Chrome がアプリを開かない）。 */}
-        <a
-          href={streetViewUrl(aim, onAndroid())}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-usage={t("openUsage")}
-          className={buttonVariants({ variant: "primary" })}
-        >
-          {t("open")}
-        </a>
-      </div>
+      <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("bar") })}>{t("hint")}</InfoPopover>
+      {/* 押す前に決まったリンクにする（押してから開くと、iPhone の Safari が新しい窓を止め、Android の Chrome がアプリを開かない）。
+          帯の幅に入らない狭い画面では、名前を折り返して帯に収める。 */}
+      <a
+        href={streetViewUrl(aim, onAndroid())}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-usage={t("openUsage")}
+        className={cn(buttonVariants({ variant: "primary" }), "ml-auto min-w-0 shrink whitespace-normal text-center")}
+      >
+        {t("open")}
+      </a>
+      <CloseButton usage={t("closeUsage")} aria-label={tCommon("close")} onClick={onEnd} />
     </div>
   );
 }

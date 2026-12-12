@@ -376,7 +376,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 どこか1か所だけ別の値を持つと、その継ぎ目だけ間隔や幅がずれる。誰でも分かる記号（拡大・縮小・現在地）でないボタンは、アイコンの下に短い名前
 （`Button/Button.tsx: MapCtrlLabel`）を添え、読み上げの名前はその文字を含める。地図の下側には操作を浮かせない（スマホで地図の下の板を開いても、右の列のボタンが残る）。
 **Street View の矢印**: 右の列のボタンを押すと、地図の真ん中に Street View を開く地点と向きの矢印を出し
-（`features/map/MapView/useStreetViewAim.ts: useStreetViewAim`）、上端の左の積みの「地図に表示する情報」の下に、「キャンセル」・決め方を開く(i)・「ストリートビューを開く」の帯を出す
+（`features/map/MapView/useStreetViewAim.ts: useStreetViewAim`）、上端の左の積みの「地図に表示する情報」の下に、決め方を開く(i)・「ストリートビューを開く」・閉じる印（×）の帯を出す
 （地図の下側には操作を浮かせないので、帯も上に置く）。向きは、選んでいるルートの線が真ん中の近く（画面の上の隔たり。
 `features/map/StreetViewAim/streetViewAim.ts: ROUTE_NEAR_PX`）を通ればその辺の進む向き、通らなければ画面の上。真ん中の点をつまむと地点が、輪の上のつまみを
 回す（鍵盤なら矢印の鍵）と向きが変わる。点かつまみを離すと、道の小窓と同じ問い（`features/map/MapView/mapTaps.ts: fetchRoadsNear`）で近くの道を引き、点をその道の線の上へ、向きをその道を生成が辿れる向き（応答の`travel_along`・`travel_against`）のうち近い方へ寄せ、寄せた道を道の強調と同じ太い線で出す（`features/map/StreetViewAim/streetViewAim.ts: snapAim`）。近い順に見て、辿れる向きが今の向きから`features/map/StreetViewAim/streetViewAim.ts: ROAD_TURN_MAX_DEG`の内にある最初の道へ寄せ、どの道も外れなら向きは変えず、点だけを一番近い道へ寄せる——上下線の分かれた道は片側ずつ走る向きだけを持つので、向きに合う側へ寄る。鍵盤で回したときは寄せない。点とつまみの上の押しは地図へ通さず、地図を動かさず小窓も開かない。矢印は地図と一緒に回り、地図を回しても同じ
