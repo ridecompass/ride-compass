@@ -427,11 +427,13 @@ class LegSearch:
     start_states: np.ndarray
     reverse: bool
 
-    def tree(self, context: RoadGraphContext, *, cost_limit: float = np.inf) -> TurnExpandedTree:
+    def tree(
+        self, context: RoadGraphContext, *, cost_limit: float = np.inf, node_lower_bound: np.ndarray | None = None,
+    ) -> TurnExpandedTree:
         """この入力の一対全の木（`build_turn_expanded_tree`）。"""
         return build_turn_expanded_tree(
             context.turn_structure, self.edge_cost, context.statics.edge_length_m, self.start_states,
-            context.statics.csr.node_count, reverse=self.reverse, cost_limit=cost_limit,
+            context.statics.csr.node_count, reverse=self.reverse, cost_limit=cost_limit, node_lower_bound=node_lower_bound,
             edge_seconds=self.edge_seconds, bin_seconds=self.bin_seconds, transition_cost=self.transition_cost,
         )
 
