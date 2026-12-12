@@ -3,17 +3,21 @@
 import { useTranslations } from "next-intl";
 import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
+import { Dot } from "@/components/ui/Dot/Dot";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
 import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
 import { GenerateSplitButton, type SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import { MobileSpliceSheet } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
+import { CONDITIONS_DIRTY_TEXT } from "@/features/route/useRouteGeneration";
 import { ChangeConditionsIcon } from "@/components/ui/icons/lucideIcons";
+import { cn } from "@/lib/cn";
 import { DetailsHeader, outcomeParts, type RoutePanelsProps } from "./RoutePanels";
 
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルートの候補」の顔で出し、顔の間は見出しの行の
  * 「条件変更」「候補へ戻る」で移る。候補の顔の見出しの左は「条件変更」と「クリア」で、どちらも流れを前へ戻る操作として並べる。
+ * 候補を作ったあとに条件を変えた間は、「条件変更」に「ルート生成」と同じ角の印を付ける（作り直す口を候補の顔に重ねない）。
  * 走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
@@ -58,6 +62,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   const outcome = outcomeParts(props);
+  const dirty = route.generation.conditionsDirty;
   return (
     <BottomSheet
       {...sheetProps}
@@ -69,10 +74,14 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               <Button
                 variant="text"
                 size="sm"
-                className={EDGE_START}
+                className={cn("relative", EDGE_START)}
+                aria-label={
+                  dirty ? t("route.panels.changeConditionsDirty", { dirty: CONDITIONS_DIRTY_TEXT }) : undefined
+                }
                 usage={t("route.panels.changeConditionsUsage")}
                 onClick={() => panels.setMobileFace("routeSettings")}
               >
+                {dirty && <Dot tone="warning" placement="corner" aria-hidden="true" />}
                 <ChangeConditionsIcon />
                 {t("route.panels.changeConditions")}
               </Button>

@@ -98,7 +98,7 @@ export async function openMobileApp(page: Page, options: OpenOptions = {}): Prom
  * 「候補へ戻る」は候補の件数が続く）。 */
 const MOBILE_FACE_SWITCH: Record<MobileSheetName, RegExp> = {
   settings: new RegExp(`^${translate("route.panels.changeConditions")}`),
-  outcome: new RegExp(`^${translate("route.panels.backToOutcome")}`),
+  outcome: new RegExp(`^${translate("route.panels.backToOutcomeCount", { count: "\\d+" })}`),
 };
 
 /** 条件の列の出発時刻のボタン（名前の後ろに今の値が続く）。 */

@@ -1,14 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useLayoutEffect, useRef, type ComponentProps } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
 
 import { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
-import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
@@ -26,7 +25,6 @@ import type { RouteListGroup } from "@/features/route/routeTabLabel";
 import RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
 import WarningText from "@/features/route/WarningText/WarningText";
-import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
 import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route/useRouteGeneration";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
@@ -44,8 +42,8 @@ type RouteGeneration = ReturnType<typeof useRouteGeneration>;
 
 interface RouteOutcomeProps {
   results: RouteResults;
-  /** 生成の進み方・条件のずれと、スマホの条件のずれに添える「ルート生成」。 */
-  generation: Pick<RouteGeneration, "destinationCorrected"> & ComponentProps<typeof CreateRouteButton>["generation"];
+  /** 生成の進み方・条件のずれ・目的地の補正。 */
+  generation: Pick<RouteGeneration, "destinationCorrected" | "conditionsDirty" | "running" | "progressLabel">;
   splice: Pick<SpliceSessionView, "panel">;
   /** 道のりのグラフに重ねるレイヤの選択（走行中の図と共有する）。 */
   profileLayers: ProfileLayerSelection;
@@ -53,8 +51,7 @@ interface RouteOutcomeProps {
   mapTheme: MapTheme;
   /** 地図で選んでいる負荷の色分け（道のりのグラフの負荷の帯）。 */
   lens: LensId;
-  /** スマホの板に置くか。スマホは条件を変えたら開いた段に「ルート生成」を添える（候補の板のまま作り直す）。選んだ候補の詳細
-   * （道のりのグラフ・注意・元との違い）は、どちらもカードの下に続けて出す（板では開いた段だけ）。 */
+  /** スマホの板に置くか。スマホの板では、条件のずれを文で出さない。 */
   mobile: boolean;
 }
 
@@ -131,7 +128,6 @@ export default function RouteOutcome({
   const best = bestCardValues(routes);
   const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
-  const dirty = generation.conditionsDirty;
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,
   );
@@ -139,19 +135,9 @@ export default function RouteOutcome({
   return (
     <>
       {/* 閉じた板は、上の行と作っている間の進み方とカードだけを見せる。 */}
-      {mobile && (
-        <SheetOpenContent>
-          {dirty && (
-            <SplitRow
-              start={<WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
-              end={<CreateRouteButton generation={generation} markDirty={false} />}
-            />
-          )}
-        </SheetOpenContent>
-      )}
       {progress}
       <SheetOpenContent>
-        {dirty && !mobile && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
+        {generation.conditionsDirty && !mobile && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
         {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
         {windNotice !== null && <WarningText>{windNotice}</WarningText>}
         {reusedRouteId !== null && (

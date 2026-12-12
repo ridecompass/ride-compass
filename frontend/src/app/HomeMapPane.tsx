@@ -57,6 +57,8 @@ interface HomeMapPaneProps {
   isMobile: boolean;
   /** スマホで地図の下の板を開いているか。 */
   sheetExpanded: boolean;
+  /** 地図でルートの区間を押して選んだ。 */
+  onRouteSegmentPick: () => void;
   usageGuideActive: boolean;
   onUsageGuideEnd: () => void;
   firstVisitIntro: ReturnType<typeof useFirstVisitIntro>;
@@ -79,6 +81,7 @@ export default function HomeMapPane({
   onFocusPoint,
   isMobile,
   sheetExpanded,
+  onRouteSegmentPick,
   usageGuideActive,
   onUsageGuideEnd,
   firstVisitIntro,
@@ -141,7 +144,10 @@ export default function HomeMapPane({
         costPreference={mapView.costPreference}
         selectedRouteSegment={results.selectedRouteSegment}
         routeFocus={results.routeFocus}
-        onRouteSegmentSelect={results.selectSegment}
+        onRouteSegmentSelect={(segment) => {
+          results.selectSegment(segment);
+          if (segment !== null) onRouteSegmentPick();
+        }}
         segmentFocus={results.segmentFocus}
         onSegmentOutsideChange={results.setSegmentOutsideMap}
         // 選んでいる区間の小窓（道のりのグラフの表示の断面）。

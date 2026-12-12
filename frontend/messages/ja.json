@@ -481,10 +481,10 @@
       "open": "パネルを開く",
       "close": "パネルを閉じる",
       "toggleUsage": "左のパネルを畳んで、地図を広く見せます。もう一度押すと開きます。",
-      "backToOutcome": "候補へ戻る",
       "backToOutcomeCount": "候補へ戻る {count}件",
       "backToOutcomeUsage": "作った候補の一覧へ戻ります。",
       "changeConditions": "条件変更",
+      "changeConditionsDirty": "条件変更（{dirty}）",
       "changeConditionsUsage": "ルートを作る条件へ移ります。いまの候補は残り、あとで戻れます。",
       "stored": {
         "sheetLevel": "パネルの高さ"

@@ -173,26 +173,9 @@ function HomeMap({ open }: { open: boolean }) {
     linkedSpeed: mapView.lensConditions.includes("speed_kmh"),
   };
   const rideChips = {
-    departure: (disclosure: boolean, changed?: string) => (
-      <DepartureChip ride={rideConditionProps} disclosure={disclosure} changed={changed} />
-    ),
-    speed: (disclosure: boolean, changed?: string) => (
-      <SpeedChip ride={rideConditionProps} disclosure={disclosure} changed={changed} />
-    ),
+    departure: (disclosure: boolean) => <DepartureChip ride={rideConditionProps} disclosure={disclosure} />,
+    speed: (disclosure: boolean) => <SpeedChip ride={rideConditionProps} disclosure={disclosure} />,
   };
-
-  // スマホの板の横の旅程の帯（条件の顔の閉じた段）。経由地の丸を押すと、条件の顔の経由地の行を開いた段で見せる。
-  const closedItinerary = (
-    <ClosedItinerary
-      ride={rideChips}
-      conditions={conditions}
-      originLocated={originLocated}
-      onOpenWaypoints={() => {
-        openConditions();
-        panels.setSheetLevel("open");
-      }}
-    />
-  );
 
   const routePanelsProps = {
     panels,
@@ -224,7 +207,18 @@ function HomeMap({ open }: { open: boolean }) {
         savedPlaces={savedPlaces}
         placing={tapMode === "points"}
         ride={rideChips}
-        closedItinerary={closedItinerary}
+        // スマホの板の閉じた段の横の旅程の帯。経由地の丸を押すと、経由地の行を開いた段で見せる。
+        closedItinerary={
+          <ClosedItinerary
+            ride={rideChips}
+            conditions={conditions}
+            originLocated={originLocated}
+            onOpenWaypoints={() => {
+              openConditions();
+              panels.setSheetLevel("open");
+            }}
+          />
+        }
       />
     ),
     detailsBody: <RouteDetailsForm conditions={conditions} roadTabMap={mapView.roadTabMap} />,
@@ -293,6 +287,10 @@ function HomeMap({ open }: { open: boolean }) {
             onFocusPoint={setFocusPoint}
             isMobile={isMobile}
             sheetExpanded={sheetExpanded}
+            // スマホは板を開いた段にし、押した区間を道のりのグラフで選んだ形で見せる。
+            onRouteSegmentPick={() => {
+              if (isMobile) panels.setSheetLevel("open");
+            }}
             usageGuideActive={usageGuideActive}
             onUsageGuideEnd={() => setUsageGuideActive(false)}
             // 最初の画面の後ろでは、初回の案内を出さない（済んでから地図の上に出す）。
