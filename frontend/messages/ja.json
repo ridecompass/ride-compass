@@ -473,7 +473,6 @@
       "count": "候補数",
       "countValue": "{count}件",
       "countNamedValue": "候補 {count}件",
-      "countWithValue": "候補数（{count}件）",
       "countUsage": "一度に作る候補の数を選びます。",
       "chooseCount": "候補数の選択",
       "chooseCountUsage": "一度に作る候補の数を選びます。選ぶと小窓を閉じます。",

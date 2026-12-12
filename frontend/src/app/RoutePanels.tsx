@@ -6,7 +6,6 @@ import { BackButton } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
-import type RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
 import type { GenerateSplitButton, SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
 import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
@@ -22,10 +21,8 @@ export interface RoutePanelsProps {
   isMobile: boolean;
   navigating: boolean;
   route: ReturnType<typeof useRoutePlanner>;
-  /** 生成の条件（スマホの板の見出しの形の選び手と、PC の詳細設定の見出しの候補数と、「クリア」で消す地点）。 */
-  conditions: ComponentProps<typeof GenerateSplitButton>["conditions"] &
-    ComponentProps<typeof RouteCountPicker>["routeCount"] &
-    Pick<GenerationConditionsState, "clearPoints">;
+  /** 生成の条件（スマホの板の見出しの形の選び手と、「クリア」で消す地点）。 */
+  conditions: ComponentProps<typeof GenerateSplitButton>["conditions"] & Pick<GenerationConditionsState, "clearPoints">;
   profileLayers: ProfileLayerSelection;
   /** 地図の地の明るさ（候補のカードの帯と道のりのグラフの負荷の帯の色の組）。 */
   mapTheme: MapTheme;
@@ -82,13 +79,12 @@ export function outcomeParts({ route, conditions, profileLayers, mapTheme, lens,
 }
 
 /**
- * 詳細設定の見出し: 1行目に条件へ戻る口と`generate`（スマホの「▼周回｜ルート生成」）、2行目にタブ列と`end`（PC の候補数）を置く。
+ * 詳細設定の見出し: 1行目に条件へ戻る口と`generate`（スマホの「▼周回｜ルート生成」）、2行目にタブ列を置く。
  */
 export function DetailsHeader({
   onSettingsTabChange,
   generate,
-  end,
-}: Pick<RoutePanelsProps, "onSettingsTabChange"> & { generate?: ReactNode; end?: ReactNode }) {
+}: Pick<RoutePanelsProps, "onSettingsTabChange"> & { generate?: ReactNode }) {
   const t = useTranslations("route.settingsTabs");
   return (
     <div className="flex flex-col gap-2">
@@ -100,7 +96,7 @@ export function DetailsHeader({
         }
         end={generate}
       />
-      <SplitRow start={<SettingsTabsList />} end={end} />
+      <SplitRow start={<SettingsTabsList />} />
     </div>
   );
 }

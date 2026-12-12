@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
-import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import { PANEL_NEUTRAL_ATTRIBUTE, type Panel } from "./usePagePanels";
 import { CloseMark, MenuMark } from "@/components/ui/icons/marks";
@@ -71,10 +70,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
             {...panels.touchPanel("routeSettings")}
             className="group/panel absolute top-(--map-top-left-second) left-[calc(var(--app-sidebar-width)+var(--map-top-left-inset))] z-(--z-map-control) flex max-h-[calc(100%-var(--map-top-left-second)-var(--map-top-left-inset))] w-(--app-sidebar-width) flex-col gap-2 overflow-y-auto rounded-md border border-border bg-surface p-4 shadow-float"
           >
-            <DetailsHeader
-              onSettingsTabChange={onSettingsTabChange}
-              end={<RouteCountPicker routeCount={props.conditions} named />}
-            />
+            <DetailsHeader onSettingsTabChange={onSettingsTabChange} />
             {detailsBody}
           </section>
         </Tabs>
