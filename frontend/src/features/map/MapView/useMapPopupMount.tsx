@@ -16,8 +16,11 @@ import type { SelectedRouteSegment } from "@/types/route";
 /** 押した物と小窓の間を空ける幅（px）。 */
 const POPUP_GAP_PX = 8;
 
+/** 小窓と地図の左右の枠の間に空ける幅（px）。 */
+const POPUP_EDGE_PX = 12;
+
 /** 小窓の幅の上限（Popup の`maxWidth`。`%`は地図の幅）。中身に合わせて広がり、地図の幅を超えるときだけ折り返す。 */
-const POPUP_MAX_WIDTH = "calc(100% - 1.5rem)";
+const POPUP_MAX_WIDTH = `calc(100% - ${POPUP_EDGE_PX * 2}px)`;
 
 /**
  * ずらした小窓が、見えている所に残す幅と高さ（px）。上の帯の右端の操作（区間の小窓の「この地点を中心に表示」と×。
@@ -173,7 +176,8 @@ export function useMapPopupMount(
       } else placeFree(moved);
       popup.setLngLat(lngLat);
       const box = popupBox();
-      const inside = popupInsideVisible(box, visible, moved === null ? undefined : DRAGGED_POPUP_KEEP_PX);
+      const frame = { left: POPUP_EDGE_PX, right: shownMap.getCanvas().clientWidth - POPUP_EDGE_PX };
+      const inside = popupInsideVisible(box, visible, frame, moved === null ? undefined : DRAGGED_POPUP_KEEP_PX);
       if (inside === null || (inside.left === box.left && inside.top === box.top)) return;
       const at = shownMap.project(lngLat);
       placeFree([inside.left - at.x, inside.top - at.y]);
