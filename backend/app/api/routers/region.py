@@ -34,10 +34,11 @@ from app.domain.region import (
 )
 from app.infrastructure.media_types import PNG_CONTENT_TYPE
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
+from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
 from app.domain.time_frames import TimeFrameKey
 from app.services.lens_service import LensService
 from app.services.time_frame_service import TimeFrames, TimeFrameService
-from app.services.region_service import ROAD_TILE_LAYERS, RegionService, RoadInspectorService
+from app.services.region_service import RegionService, RoadInspectorService
 from app.domain.strict_model import StrictModel
 
 router = APIRouter()
@@ -60,7 +61,7 @@ async def region_road_tile(
     region_service: RegionService = Depends(get_region_service),
     time_frames: TimeFrameService = Depends(get_time_frame_service),
 ) -> Response:
-    """道の区間の線のタイル（`services/region_service.py: ROAD_TILE_LAYERS`の名前）。宣言に無いレイヤーは404。ズームの型はどの層も配れる範囲で、レイヤーの一番引いたズームより手前は、型の検査と
+    """道の区間の線のタイル（`infrastructure/road_tile_layers.py: ROAD_TILE_LAYERS`の名前）。宣言に無いレイヤーは404。ズームの型はどの層も配れる範囲で、レイヤーの一番引いたズームより手前は、型の検査と
     同じ422で断る。レート制限のキーはレイヤーごとに分ける。
 
     出発の時刻を含む路面タイルのコマの印`frame`（`/api/region/time-frames`の`road_surface`）は、時刻で変わる規制を焼く層
@@ -79,7 +80,7 @@ async def region_road_tile(
     validate_tile_coords(z, x, y)
     # 上限を超えた分は429にせず待たせる。キャッシュヒットはすぐ解放するので、待ち行列を作るのはPostGIS問い合わせを伴う要求だけ。
     async with region_tile_semaphore:
-        tile = await road_layer.read(region_service, road_layer, z, x, y, frame, time_frames)
+        tile = await region_service.get_road_tile(road_layer, z, x, y, frame, time_frames)
     return tile_response(tile)
 
 
@@ -101,7 +102,7 @@ async def region_point_tile(
     check_tile_rate_limit(request, f"{layer}-tile")
     validate_tile_coords(z, x, y)
     async with region_tile_semaphore:
-        tile = await region_service.get_point_tile(point_layer, z, x, y)
+        tile = await region_service.get_sql_tile(point_layer.name, point_layer.source_layer, point_layer.sql, z, x, y)
     return tile_response(tile)
 
 
