@@ -1,7 +1,7 @@
 """道が入っている自転車ルートの関係（`batch/derive_bicycle_routes.py`が書く`way_bicycle_routes`）が、道路網の材料
-（入っているか・種類・名前）になり、道の区分の条件が事実として読めること。
+（入っているか・種類）になって道の区分の条件が事実として読めることと、道ごとに関係ごとの名前を引けること。
 
-生データを取込の入口から入れ、派生の作り直し（`batch/derive_cli.py: run`）を本物のまま通して、作り直しが置いた道路網の配列で見る。
+生データを取込の入口から入れ、派生の作り直し（`batch/derive_cli.py: run`）を本物のまま通して、作り直しが置いた道路網の配列と表で見る。
 道路網の置き場はテストごとの一時ディレクトリ（`backend/tests/conftest.py: road_network_root`）。
 
 ここで見ないもの:
@@ -15,7 +15,6 @@ from shapely.geometry import Point
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.batch import derive_cli
-from app.batch.derive_bicycle_routes import NAME_SEPARATOR
 from app.batch.ingest import SourceRecord
 from app.batch.source_adapters.osm_pbf import relation_payload
 from app.domain.road_classes import class_material_id
@@ -37,12 +36,13 @@ FOREST = "林のコース"
 
 #: 関係 → (メンバーの道（役割, 道）, タグ)。道100は地元のルートだけ、道200は地元・国・種類の無いルート、道300は種類の無い
 #: ルートだけに入り、道400はどれにも入らない。道999は道路網に無い。同じ道が往復の役割で2回並ぶこともある。種類の綴りは
-#: 大文字のこともある。
+#: 大文字のことも、名前の無い関係もある。
 _RELATIONS = {
     9001: ([("forward", 100), ("backward", 100), ("", 200), ("", 999)],
            {"type": "route", "route": "bicycle", "network": "lcn", "name": ARAKAWA}),
     9002: ([("", 200)], {"type": "route", "route": "bicycle", "network": "NCN", "name": PACIFIC}),
     9003: ([("", 200), ("", 300)], {"type": "route", "route": "mtb", "name": FOREST}),
+    9004: ([("", 300)], {"type": "route", "route": "mtb"}),
 }
 
 
@@ -60,10 +60,11 @@ async def _derive() -> None:
 
 
 @on_test_db
-async def test_each_way_carries_the_widest_network_and_all_names_of_its_routes_and_a_road_class_reads_them(
+async def test_each_way_carries_its_widest_network_and_the_name_of_each_route_and_a_road_class_reads_them(
         road_graph_engine, road_network_root):
-    """道ごとに、入っているか・一番広い種類（大文字と小文字を区別せずに比べ、元の綴りで持つ）・全部の名前（種類の広い順）が
-    材料になる。種類の無いルートにだけ入る道も「入っている」で、どのルートにも入らない道は値を持たない。管理DBの道の区分「自転車ルート」が、入っているかの事実で道を選べる。"""
+    """道ごとに、入っているか・一番広い種類（小文字にそろえる）が材料になる。種類の無いルートにだけ入る道も「入っている」で、
+    どのルートにも入らない道は値を持たない。管理DBの道の区分「自転車ルート」が、入っているかの事実で道を選べる。名前は関係ごとに
+    関係の id と同じ並びで引ける。"""
     await _derive()
     await road_network_store.ensure_current(async_sessionmaker(road_graph_engine))
     network = road_network_store.current()
@@ -73,11 +74,18 @@ async def test_each_way_carries_the_widest_network_and_all_names_of_its_routes_a
         "kind": classification({"route": [fact_is("bicycle_route", "true")]})}))
     by_way = {
         int(way): (bool(facts["bicycle_route"][row] == 1.0), facts["bicycle_route_network"].value_at(row),
-                   facts["bicycle_route_name"].value_at(row), classes[class_material_id("kind")].value_at(row))
+                   classes[class_material_id("kind")].value_at(row))
         for row, way in enumerate(network.edge_way_id)}
     assert by_way == {
-        100: (True, "lcn", ARAKAWA, "route"),
-        200: (True, "NCN", NAME_SEPARATOR.join((PACIFIC, ARAKAWA, FOREST)), "route"),
-        300: (True, None, FOREST, "route"),
-        400: (False, None, None, None),
+        100: (True, "lcn", "route"),
+        200: (True, "ncn", "route"),
+        300: (True, None, "route"),
+        400: (False, None, None),
+    }
+    async with raw_connection() as conn:
+        rows = await conn.fetch("SELECT osm_way_id, route_relation_ids, route_names FROM way_bicycle_routes")
+    assert {row["osm_way_id"]: (row["route_relation_ids"], row["route_names"]) for row in rows} == {
+        100: ([9001], [ARAKAWA]),
+        200: ([9001, 9002, 9003], [ARAKAWA, PACIFIC, FOREST]),
+        300: ([9003, 9004], [FOREST, None]),
     }

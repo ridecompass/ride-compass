@@ -411,8 +411,8 @@ class WayBicycleRouteRow(_WayKey, Base):
     route_relation_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
     #: 入っている関係の種類（`network`）のうち一番広いもの。
     route_network: Mapped[str | None] = mapped_column(String, nullable=True)
-    #: 入っている関係の名前（`name`）を、広い種類の関係の名前から順に区切りでつないだもの。
-    route_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    #: 入っている関係ごとの名前（`name`。`route_relation_ids`と同じ並びで、名前の無い関係の要素は値が無い）。
+    route_names: Mapped[list[str | None]] = mapped_column(ARRAY(String), nullable=False)
 
 
 class NodeKindRow(Base):

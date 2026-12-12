@@ -149,7 +149,6 @@ _LIT_YES = ("lit", "yes")
 _MOTOR_VEHICLE_NO = ("motor_vehicle", "no")
 #: 生データの道は親の表のCHECK（`infrastructure/source_models.py: source_features_way_has_kind`）でhighwayを必ず持つ。
 _HIGHWAY_ALWAYS_PRESENT = "生データの道はDBの制約でhighwayタグを必ず持ち、欠損が無い"
-#: 自転車ルートの関係から求めた材料は、関係に入った道だけが値を持つ（`infrastructure/derived_models.py: WayBicycleRouteRow`）。
 _EDGE_COUNTS_COVERAGE = EdgeMaterialCoverageSpec(
     present_condition="em.intersection_count IS NOT NULL",
     source="区間の数の表（edge_counts）に行があるか",
@@ -555,18 +554,6 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_sql="wm.route_network",
         coverage=CoverageExcluded(
             reason="値が無いのは、自転車ルートの関係に入っていないか、入っている関係のどれも種類（network）のタグを持たないこと",
-            missing_semantics="definite",
-        ),
-    ),
-    "bicycle_route_name": MaterialSpec(
-        material_id="bicycle_route_name",
-        label="自転車ルートの名前",
-        description="道が入っている自転車ルートの関係の名前。2つ以上の関係に入る道は、種類の広い関係の名前から順につなぎます。",
-        dtype="categorical",
-        tile_property=None,
-        value_sql="wm.route_name",
-        coverage=CoverageExcluded(
-            reason="値が無いのは、自転車ルートの関係に入っていないか、入っている関係のどれも名前（name）のタグを持たないこと",
             missing_semantics="definite",
         ),
     ),

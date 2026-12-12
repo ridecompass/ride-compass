@@ -182,7 +182,8 @@ def stream_relations(
 
     pyosmium の`FileProcessor.with_locations`は読んだノードの位置を全部メモリに持つので使わず、要る点の位置だけを持つ。そのため
     PBFを候補の種類の分だけ読む: 関係だけを読んで候補を集め、道の候補があれば道だけを読んでその点の並びを持ち、nodeだけを読んで
-    点の位置を持つ。持つのは採った関係と、候補の道の点の並びと、それらの点の位置だけ。
+    点の位置を持つ。持つのは採った関係と、候補の道の点の並びと、それらの点の位置だけ。道と点は、要るidだけをpyosmiumの
+    `osmium.filter.IdFilter`で通す（Pythonの側で全部の道・点を受けて捨てない）。
     """
     path = str(pbf_path)
     taken: list[tuple[dict, list[RelationAnchor]]] = []
@@ -197,17 +198,17 @@ def stream_relations(
     wanted_ways = {ref for _, candidates in taken for kind, ref in candidates if kind == "w"}
     way_nodes: dict[int, array] = {}
     if wanted_ways:
-        for way in osmium.FileProcessor(path, osmium.osm.WAY):
-            if isinstance(way, osmium.osm.Way) and way.id in wanted_ways:
+        for way in osmium.FileProcessor(path, osmium.osm.WAY).with_filter(osmium.filter.IdFilter(wanted_ways)):
+            if isinstance(way, osmium.osm.Way):
                 way_nodes[way.id] = array("q", (node.ref for node in way.nodes))
 
     def anchor_nodes(candidates: list[RelationAnchor]) -> list[int]:
         return [node_id for kind, ref in candidates for node_id in ((ref,) if kind == "n" else way_nodes.get(ref, ()))]
 
-    positions = NodePositions(np.unique(np.array(
-        [node_id for _, candidates in taken for node_id in anchor_nodes(candidates)], dtype=np.int64)))
+    wanted_nodes = np.unique(np.array([node_id for _, candidates in taken for node_id in anchor_nodes(candidates)], dtype=np.int64))
+    positions = NodePositions(wanted_nodes)
     batch = _PositionBatch(positions)
-    for node in osmium.FileProcessor(path, osmium.osm.NODE):
+    for node in osmium.FileProcessor(path, osmium.osm.NODE).with_filter(osmium.filter.IdFilter(wanted_nodes.tolist())):
         if isinstance(node, osmium.osm.Node) and node.location.valid():
             batch.add(node.id, node.location)
     batch.flush()
