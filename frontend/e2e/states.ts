@@ -199,7 +199,7 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
  * 消え、戻る口は別の部品なので、開いたものを閉じて戻す辿り方では入れない。顔が初めて出る段階の段取りのあとに入り、そこを土台にする。
  */
 const SHEET_FACES = {
-  詳しい条件: {
+  詳細設定: {
     phase: "生成前",
     enter: async (page: Page) => {
       await openMobileDetails(page);

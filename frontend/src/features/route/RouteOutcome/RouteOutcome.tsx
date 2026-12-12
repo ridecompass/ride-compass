@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
 
-import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
+import { SheetOpenContent, useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
@@ -57,7 +57,7 @@ interface RouteOutcomeProps {
   lens: LensId;
   /** スマホの板に置くときの部品。PC は null で、選んだ候補の詳細（道のりのグラフ・注意・元との違い）をカードの下に続けて出す。 */
   mobile: {
-    /** 旅程の帯。小の段からカードの上に出し、条件を変えたらその下に「ルート生成」を添える（候補の板のまま作り直す）。 */
+    /** 旅程の帯。開いた段でカードの上に出し、条件を変えたらその下に「ルート生成」を添える（候補の板のまま作り直す）。 */
     itinerary: ReactNode;
     /** 選んだ候補の詳細を開く。詳細はここに出さず、入口（「区間ごとの負荷」）を置く。 */
     onOpenDetail: () => void;
@@ -147,7 +147,7 @@ export default function RouteOutcome({
     <>
       {/* 閉じた板は、上の行と作っている間の進み方とカードだけを見せる。 */}
       {mobile && (
-        <div className="contents" hidden={closedSheet}>
+        <SheetOpenContent>
           {mobile.itinerary}
           {dirty && (
             <SplitRow
@@ -155,10 +155,10 @@ export default function RouteOutcome({
               end={<CreateRouteButton generation={generation} markDirty={false} />}
             />
           )}
-        </div>
+        </SheetOpenContent>
       )}
       {progress}
-      <div className="contents" hidden={closedSheet}>
+      <SheetOpenContent>
         {dirty && !mobile && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
         {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
         {windNotice !== null && <WarningText>{windNotice}</WarningText>}
@@ -167,7 +167,7 @@ export default function RouteOutcome({
             {t("outcome.reused", { name: nameOf(reusedRouteId) })}
           </p>
         )}
-      </div>
+      </SheetOpenContent>
       <div className="flex flex-col gap-2">
         {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
             板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}

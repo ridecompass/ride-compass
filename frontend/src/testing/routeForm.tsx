@@ -1,4 +1,5 @@
 // 「ルート設定」の条件（`features/route/RouteForm/RouteForm.tsx`）を描いて操る足場。生成の条件とほかの props の既定を置き、
+// プリセットの選び手が読む費用の軸の一覧に既定の応答を与え（画面の設定の応答は、見たい値に合わせてテストが与える）、
 // 選んでいる地点と地点の検索の欄の中身を持つ親の代わりで包んで描き、上げた操作を受け取る関数と、地図の真ん中を変えて描き直す関数を返す。
 // 保存した地点を渡さなければ本物の置き場（この端末の保存）を通すので、保存した地点・検索の履歴を見るテストは`beforeEach`で
 // `window.localStorage.clear()`を呼ぶ。
@@ -14,6 +15,8 @@ import { translate } from "@/i18n/config";
 import type { Coordinates, PointTarget } from "@/types/route";
 import { DepartureChip, SpeedChip } from "@/features/conditions/RideConditionBar/RideConditionChips";
 import { rideConditionsOf } from "@/testing/rideConditions";
+import { STANDARD_PROFILE_SETTINGS } from "@/features/route/routeProfiles";
+import { serveCostAxisCatalog } from "@/testing/backendServer";
 
 /** 旅程の札が見る走行条件（札の中は見ない）。 */
 const RIDE = rideConditionsOf({ departureTime: new Date("2026-06-01T08:00:00+09:00") });
@@ -48,6 +51,8 @@ const BASE = {
   distanceInput: "30",
   distanceTargeted: true,
   maxRoutesInput: "8",
+  costPreference: STANDARD_PROFILE_SETTINGS.cost_preference,
+  roadAvoidance: STANDARD_PROFILE_SETTINGS.road_avoidance,
   waypoints: [],
   destination: null,
   origin: ORIGIN,
@@ -100,10 +105,13 @@ function Selecting({
 }
 
 export function renderForm({ isMobile = false, ...options }: Options = {}, mapCenter: Coordinates = ORIGIN) {
+  serveCostAxisCatalog();
   const handlers = {
     setDistanceInput: vi.fn(),
     setDistanceTargeted: vi.fn(),
     setMaxRoutesInput: vi.fn(),
+    setCostPreference: vi.fn(),
+    setRoadAvoidance: vi.fn(),
     switchShape: vi.fn(),
     removeWaypoint: vi.fn(),
     reorderPoints: vi.fn(),

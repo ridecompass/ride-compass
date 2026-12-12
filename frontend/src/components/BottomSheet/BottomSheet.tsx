@@ -6,23 +6,12 @@ import { Button } from "@/components/ui/Button/Button";
 import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
 
-/** 板の止まる段。閉じるは見出しの行と主役の1行、小は中身の頭、中はその続きまでを見せる。段ごとに何を出すかは中身が決め、
+/** 板の止まる段。閉じるは見出しの行と主役の1行、開くはその続きまでを見せる。段ごとに何を出すかは中身が決め、
  * 板の高さは出した中身に合う。 */
-export type SheetLevel = "closed" | "small" | "medium";
+export type SheetLevel = "closed" | "open";
 
-/** 低い順の段。払う・引くと、今の段から1つずつ上下する。 */
-const LEVELS: readonly SheetLevel[] = ["closed", "small", "medium"];
-
-/** `level`から`up`の向きへ1段動かした段（端では動かない）。 */
-function stepLevel(level: SheetLevel, up: boolean): SheetLevel {
-  const index = LEVELS.indexOf(level) + (up ? 1 : -1);
-  return LEVELS[Math.min(LEVELS.length - 1, Math.max(0, index))];
-}
-
-/** 板の高さの上限（画面の高さに対する割合）。中の段でも地図を4割残し、越える中身は板の中で送る。 */
+/** 板の高さの上限（画面の高さに対する割合）。開いた段でも地図を4割残し、越える中身は板の中で送る。 */
 const MAX_HEIGHT_RATIO = 0.6;
-/** 小の段の高さの上限。小で隠す中身を持たない顔（詳しい条件・区間の入れ替え）でも、小は中より低く止まり、越える中身は板の中で送る。 */
-const SMALL_MAX_HEIGHT = "max(40vh, 17.5rem)";
 
 const SWIPE_THRESHOLD_PX = 60;
 
@@ -36,11 +25,10 @@ interface BottomSheetProps {
   children: React.ReactNode;
 }
 
-/** つまんだ指が`clientY`にあるときの高さ（px）。上限までの間で伸び縮みし、閉じるからは上へだけ、中からは下へだけ動く。 */
+/** つまんだ指が`clientY`にあるときの高さ（px）。上限までの間で伸び縮みし、閉じるからは上へだけ、開くからは下へだけ動く。 */
 function draggedHeightPx(level: SheetLevel, startHeightPx: number, startClientY: number, clientY: number): number {
   const px = Math.min(window.innerHeight * MAX_HEIGHT_RATIO, Math.max(0, startHeightPx + startClientY - clientY));
-  if (level === "closed") return Math.max(startHeightPx, px);
-  return level === "medium" ? Math.min(startHeightPx, px) : px;
+  return level === "closed" ? Math.max(startHeightPx, px) : Math.min(startHeightPx, px);
 }
 
 const SheetLevelContext = createContext<SheetLevel | null>(null);
@@ -50,13 +38,22 @@ export function useSheetLevel(): SheetLevel | null {
   return useContext(SheetLevelContext);
 }
 
+/** 板を閉じた段では隠す中身。隠すだけで残し、開き直したときに中の状態を失わない。 */
+export function SheetOpenContent({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="contents" hidden={useSheetLevel() === "closed"}>
+      {children}
+    </div>
+  );
+}
+
 /** 地図の下の隅に置く物（全体図・地図の帰属表示）を板の上へ上げるための、板が覆う高さ。板が出ている間だけ置く。 */
 const COVERED_HEIGHT_PROPERTY = "--mobile-sheet-height";
 
 /**
- * モバイルの地図の下に置く板。閉じる・小・中の3段で止まり、閉じても見出しの行と主役の1行は残す（地図だけにしても、開き直す口と
+ * モバイルの地図の下に置く板。閉じる・開くの2段で止まり、閉じても見出しの行と主役の1行は残す（地図だけにしても、開き直す口と
  * 主役の操作を失わない）。暗幕を敷かず、板の外を押しても何も変えない（出したまま地図を動かせる）。つまみと見出しの行は、引くか払うと
- * 1段ずつ上下し、つまみを押すと 閉じる→小→中→小 と送る。
+ * その向きの段へ動き、つまみを押すと閉じると開くを切り替える。
  */
 export default function BottomSheet({ title, level, onLevelChange, header, children }: BottomSheetProps) {
   const t = useTranslations("common");
@@ -111,7 +108,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
     const dy = e.clientY - drag.startClientY;
     if (Math.abs(dy) <= TAP_SLOP_PX) return;
     draggedRef.current = true;
-    onLevelChange(stepLevel(level, dy < 0));
+    onLevelChange(dy < 0 ? "open" : "closed");
   }
 
   // 端末がつまみの操作を取り上げた（OSのジェスチャー等）ら、つまむ前の段へ戻す。
@@ -126,7 +123,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
       draggedRef.current = false;
       return;
     }
-    onLevelChange(level === "small" ? "medium" : "small");
+    onLevelChange(level === "open" ? "closed" : "open");
   }
 
   function handleTouchStart(e: React.TouchEvent) {
@@ -142,7 +139,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
     const touch = e.changedTouches[0];
     const dy = touch.clientY - start.y;
     if (Math.abs(dy) <= SWIPE_THRESHOLD_PX || Math.abs(dy) <= Math.abs(touch.clientX - start.x)) return;
-    onLevelChange(stepLevel(level, dy < 0));
+    onLevelChange(dy < 0 ? "open" : "closed");
   }
 
   return (
@@ -153,7 +150,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
       data-level={level}
       {...mapOverlayEdge("bottom")}
       style={{
-        maxHeight: level === "small" && draggingPx === null ? SMALL_MAX_HEIGHT : `${MAX_HEIGHT_RATIO * 100}vh`,
+        maxHeight: `${MAX_HEIGHT_RATIO * 100}vh`,
         height: draggingPx === null ? undefined : `${draggingPx}px`,
       }}
     >
@@ -168,7 +165,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
         size="bare"
         className="relative h-6 min-h-6 w-full flex-shrink-0 cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-border-strong before:content-[''] after:absolute after:inset-x-0 after:-top-5 after:bottom-0 after:content-['']"
         aria-label={t("bottomSheet.handle")}
-        aria-expanded={level === "medium"}
+        aria-expanded={level === "open"}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

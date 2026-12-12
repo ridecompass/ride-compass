@@ -2,7 +2,7 @@
 
 import type { ComponentProps, ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import BottomSheet from "@/components/BottomSheet/BottomSheet";
+import BottomSheet, { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
@@ -29,7 +29,7 @@ interface RoutePanelsProps {
   isMobile: boolean;
   navigating: boolean;
   route: ReturnType<typeof useRoutePlanner>;
-  /** 生成の条件（スマホの板の見出しの形の選び手と、詳しい条件の見出しの候補数と、「クリア」で消す地点）。 */
+  /** 生成の条件（スマホの板の見出しの形の選び手と、詳細設定の見出しの候補数と、「クリア」で消す地点）。 */
   conditions: ComponentProps<typeof GenerateSplitButton>["conditions"] &
     ComponentProps<typeof RouteCountPicker>["routeCount"] &
     Pick<GenerationConditionsState, "clearPoints">;
@@ -38,12 +38,12 @@ interface RoutePanelsProps {
   mapTheme: MapTheme;
   /** 地図で選んでいる負荷の色分け（道のりのグラフの負荷の帯）。 */
   lens: LensId;
-  /** 「ルート設定」の顔（`generate` は条件、ほかは詳しい条件のタブ）。タブ列は見出し、中身は本文に描くため、両方を囲むここで持つ。 */
+  /** 「ルート設定」の顔（`generate` は条件、ほかは詳細設定のタブ）。タブ列は見出し、中身は本文に描くため、両方を囲むここで持つ。 */
   settingsTab: SettingsTab;
   onSettingsTabChange: (tab: SettingsTab) => void;
   /** 条件（`features/route/RouteForm/RouteForm.tsx: RouteForm`）。 */
   conditionsBody: ReactNode;
-  /** 詳しい条件のタブの中身（`features/route/RouteForm/RouteDetailsForm.tsx: RouteDetailsForm`）。 */
+  /** 詳細設定のタブの中身（`features/route/RouteForm/RouteDetailsForm.tsx: RouteDetailsForm`）。 */
   detailsBody: ReactNode;
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
@@ -94,7 +94,7 @@ function outcomeParts({
                 itinerary: outcomeItinerary,
                 onOpenDetail: () => {
                   panels.setOutcomeDetail(true);
-                  panels.setSheetLevel("medium");
+                  panels.setSheetLevel("open");
                 },
               }
             : null
@@ -112,7 +112,7 @@ function outcomeParts({
 }
 
 /**
- * 詳しい条件の見出し: 1行目に条件へ戻る口と`generate`（スマホの「▼周回｜ルート生成」）、2行目にタブ列と`end`（候補数）を置く。
+ * 詳細設定の見出し: 1行目に条件へ戻る口と`generate`（スマホの「▼周回｜ルート生成」）、2行目にタブ列と`end`（候補数）を置く。
  */
 function DetailsHeader({
   onSettingsTabChange,
@@ -136,7 +136,7 @@ function DetailsHeader({
 }
 
 /**
- * デスクトップの左の列と、詳しい条件の板。列は上から条件（「ルート生成」まで）・候補を流れの順に並べ、詳しい条件は「詳しい条件 ›」から
+ * デスクトップの左の列と、詳細設定の板。列は上から条件（「ルート生成」まで）・候補を流れの順に並べ、詳細設定は「詳細設定 ›」から
  * 地図の上に2枚目の板として開く（列の条件を見たまま決める）。
  */
 export function DesktopRoutePanels(props: RoutePanelsProps) {
@@ -264,9 +264,9 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       </BackButton>
     );
     const generate = <GenerateSplitButton conditions={props.conditions} generation={route.generation} />;
-    // どの段でも、一番上の行の右に「▼周回｜ルート生成」を置く。条件の顔は左に候補へ戻る口を置く。詳しい条件の顔は「詳しい条件」から
-    // 開き、左の戻る口で条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。条件は詳しい条件の間も隠すだけで
-    // 残す（探しかけの地点の下書きを失わない）。詳しい条件の中身も、条件の顔の間はタブが隠す。
+    // どの段でも、一番上の行の右に「▼周回｜ルート生成」を置く。条件の顔は左に候補へ戻る口を置く。詳細設定の顔は「詳細設定」から
+    // 開き、左の戻る口で条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。条件は詳細設定の間も隠すだけで
+    // 残す（探しかけの地点の下書きを失わない）。詳細設定の中身も、条件の顔の間はタブが隠す。
     const details = settingsTab !== "generate";
     return (
       <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
@@ -321,14 +321,14 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
           />
         }
       >
-        <div className="contents" hidden={panels.sheetLevel === "closed"}>
+        <SheetOpenContent>
           <RouteOutcomeDetail
             results={results}
             profileLayers={props.profileLayers}
             lens={props.lens}
             mapTheme={props.mapTheme}
           />
-        </div>
+        </SheetOpenContent>
       </BottomSheet>
     );
   }

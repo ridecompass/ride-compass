@@ -6,8 +6,9 @@
  * 候補の板の上の行に「走行開始」を置き、その下の旅程の帯で条件を変えると、変えた札に印を付け、候補の板のまま作り直せること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は旅程の距離の札で目盛りを開いて選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
- * 閉じた段は旅程を横の帯で出し、札を押すとその部品だけを開き、経由地は段ごとに畳み方を変えること・
- * 中の段の間は地図の左下の全体図を出さないこと。閉じている間に候補が出たら小の段で開き、最後の段を開き直しても覚えていること
+ * 閉じた段は旅程を横の帯で出し、札を押すとその部品だけを開き、経由地は件数の丸に畳み、帯の終わりにプリセットの名前を出すこと・
+ * 開いた段でプリセットを選ぶと負荷と道路がまとめて替わり、変えるとカスタムになること・
+ * 開いた段の間は地図の左下の全体図を出さないこと。閉じている間に候補が出たら開き、最後の段を開き直しても覚えていること
  * （閉じた板の見え方は CSS で決まるので、画面の撮影で見る）。
  *
  * ここで見ないもの: つまみと見出しの行の払いで段が変わること → `components/BottomSheet/BottomSheet.test.tsx`。ルートを収めるときに板を避けることは実寸が要るので`e2e/mobile-route-result.spec.ts`が見る。走行中のスマホの板は
@@ -19,7 +20,8 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { translate } from "@/i18n/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { onBackend } from "@/testing/backendServer";
+import { onBackend, serveClientConfig } from "@/testing/backendServer";
+import { clientConfigResponse } from "@/testing/clientConfig";
 import { installGeolocation } from "@/testing/geolocation";
 import {
   ELSEWHERE,
@@ -63,7 +65,7 @@ const CHANGE_CONDITIONS = new RegExp(`^${translate("route.panels.changeCondition
 const BACK_TO_OUTCOME = /^候補へ戻る/;
 const grip = () => screen.getByRole("button", { name: translate("common.bottomSheet.handle") });
 const boardLevel = (board: HTMLElement) => board.getAttribute("data-level");
-/** つまみを下へ引いて、板を1段下げる。 */
+/** つまみを下へ引いて、板を閉じる。 */
 function pullGripDown() {
   fireEvent.pointerDown(grip(), { pointerId: 1, clientY: 500 });
   fireEvent.pointerMove(grip(), { pointerId: 1, clientY: 700 });
@@ -81,7 +83,7 @@ describe("スマホの板", () => {
     // 候補が無い間は、候補へ戻る口を出さない。
     expect(within(settingsBoard()).queryByRole("button", { name: BACK_TO_OUTCOME })).toBeNull();
 
-    // 出発地が仮の地点のまま押すと、窓も出さず、出発地の行へ寄せ、置き方を言う（閉じた板からなら小の段まで開く）。
+    // 出発地が仮の地点のまま押すと、窓も出さず、出発地の行へ寄せ、置き方を言う（閉じた板からなら開く）。
     pullGripDown();
     expect(boardLevel(settingsBoard())).toBe("closed");
     await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.generate.name") }));
@@ -91,18 +93,15 @@ describe("スマホの板", () => {
       .closest("li");
     expect(originRow).toHaveFocus();
     expect(originRow).toHaveAttribute("data-asked", "true");
-    expect(boardLevel(settingsBoard())).toBe("small");
+    expect(boardLevel(settingsBoard())).toBe("open");
 
-    // ほかのタブは「詳しい条件」から開き、開いている間は地図で地点を扱わない。見出しの戻る口で条件へ戻る。
+    // ほかのタブは「詳細設定」から開き、開いている間は地図で地点を扱わない。見出しの戻る口で条件へ戻る。
     expect(originMark().draggable).toBe(true);
-    // 候補数は条件の顔には出さず、詳しい条件の顔に名前つきで出す。
+    // 候補数は条件の顔には出さず、詳細設定の顔に名前つきで出す。
     const namedCount = {
       name: translate("route.generate.countNamedValue", { count: String(routeGenerateConfig.default_max_routes) }),
     };
     expect(within(settingsBoard()).queryByRole("button", namedCount)).not.toBeInTheDocument();
-    // 「詳しい条件」と「経由地を追加」は中の段で出す。
-    expect(within(settingsBoard()).queryByRole("button", { name: translate("route.routeForm.details") })).toBeNull();
-    await user.click(grip());
     await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
     expect(originMark().draggable).toBe(false);
     expect(within(settingsBoard()).getByRole("button", namedCount)).toBeVisible();
@@ -303,12 +302,13 @@ describe("スマホの板", () => {
     expect(remake()).toBeNull();
   });
 
-  it("スマホで板を中の段へ広げている間は、地図の左下の全体図を出さず、小へ戻すと出す", async () => {
+  it("スマホで板を開いている間は、地図の左下の全体図を出さず、閉じると出す", async () => {
     onBackend("GET", "/api/weather/msm-grid", () =>
       Response.json({ times: [], latitude_step_deg: 0.05, longitude_step_deg: 0.0625, points: [] }),
     );
     useMobileLayout();
     const { user } = renderHome();
+    pullGripDown();
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(screen.getByRole("checkbox", { name: "風" }));
     await user.keyboard("{Escape}");
@@ -322,7 +322,7 @@ describe("スマホの板", () => {
     expect(await screen.findByRole("region", { name: translate("map.overview.name") })).toBeInTheDocument();
   });
 
-  it("閉じた段は旅程を横の帯で出し、札を押すとその部品だけを吹き出しで開く。経由地は閉じた段では件数の丸、小の段では件数の1行、中の段では1件1行で出し、丸を押すと中の段へ開く", async () => {
+  it("閉じた段は旅程を横の帯で出し、札を押すとその部品だけを吹き出しで開く。経由地は閉じた段では件数の丸、開いた段では1件1行で出し、丸を押すと開く", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const board = () => within(settingsBoard());
@@ -338,30 +338,57 @@ describe("スマホの板", () => {
     await user.keyboard("{Escape}");
     expect(board().queryByRole("button", { name: waypointCount })).toBeNull();
 
-    // 経由地を1つ置く（中の段で行を足し、小窓を閉じてから地図を押す）。
+    // 経由地を1つ置く（開いた段で行を足し、小窓を閉じてから地図を押す）。
     await user.click(grip());
-    await user.click(grip());
-    expect(boardLevel(settingsBoard())).toBe("medium");
+    expect(boardLevel(settingsBoard())).toBe("open");
     await user.click(board().getByRole("button", { name: translate("route.pointList.addWaypoint") }));
     await user.keyboard("{Escape}");
     clickMap(ELSEWHERE);
     expect(waypointRow()).toBeInTheDocument();
 
-    // 小の段は経由地の行と「経由地を追加」を隠し、件数の1行で出す。
-    pullGripDown();
-    expect(boardLevel(settingsBoard())).toBe("small");
-    expect(waypointRow()).toBeNull();
-    expect(board().queryByRole("button", { name: translate("route.pointList.addWaypoint") })).toBeNull();
-    expect(board().getByText(waypointCount)).toBeInTheDocument();
-
     pullGripDown();
     expect(boardLevel(settingsBoard())).toBe("closed");
     await user.click(board().getByRole("button", { name: waypointCount }));
-    expect(boardLevel(settingsBoard())).toBe("medium");
-    expect(board().queryByText(waypointCount)).toBeNull();
+    expect(boardLevel(settingsBoard())).toBe("open");
+    expect(waypointRow()).toBeVisible();
   });
 
-  it("板を閉じている間に候補が出たら小の段で開く。最後の段は開き直しても覚えている", async () => {
+  it("閉じた帯の終わりに今のプリセットの名前の札を出し、押すと一覧を開いて選べる。開いた段では「出発地へ戻る」の下に選び手を出す", async () => {
+    serveClientConfig(
+      clientConfigResponse({
+        route_profiles: [
+          {
+            name: "夜",
+            description: "",
+            cost_preference: { strength: 1.5, multipliers: {}, disabled_axes: [] },
+            road_avoidance: {},
+          },
+        ],
+      }),
+    );
+    useMobileLayout();
+    const { user } = renderHome();
+    const board = () => within(settingsBoard());
+    const picker = (name: string) =>
+      board().findByRole("button", { name: translate("route.profilePicker.value", { name }) });
+    pullGripDown();
+
+    await user.click(await picker(translate("route.settings.standard")));
+    await user.click(
+      within(screen.getByRole("radiogroup", { name: translate("route.profilePicker.listName") })).getByRole("radio", {
+        name: "夜",
+      }),
+    );
+    expect(await picker("夜")).toBeVisible();
+
+    await user.click(grip());
+    const loopEnd = board().getByText(translate("route.pointList.backToOrigin"));
+    expect(loopEnd.compareDocumentPosition(await picker("夜")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    expect((await generate(user)).cost_preference).toEqual({ strength: 1.5, multipliers: {}, disabled_axes: [] });
+  });
+
+  it("板を閉じている間に候補が出たら開く。最後の段は開き直しても覚えている", async () => {
     useMobileLayout();
     const { user, unmount } = renderHome();
     pullGripDown();
@@ -370,7 +397,7 @@ describe("スマホの板", () => {
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     await screen.findByRole("region", { name: translate("route.outcome.list") });
-    expect(boardLevel(outcomeBoard())).toBe("small");
+    expect(boardLevel(outcomeBoard())).toBe("open");
     expect(within(outcomeBoard()).getByRole("list", { name: translate("route.outcome.list") })).toBeInTheDocument();
 
     pullGripDown();

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
+import RouteProfilePicker, { type ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import PointList from "./PointList";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
@@ -17,24 +18,25 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/Toggle
 import { cn } from "@/lib/cn";
 import { DisclosureMark, ForwardMark } from "@/components/ui/icons/marks";
 import type { DistanceConditions } from "./DistanceSetting";
-import { DistanceChip, FoldedWaypointsRow, ItineraryLine, type ItineraryRide } from "./Itinerary";
+import { DistanceChip, ItineraryLine, type ItineraryRide } from "./Itinerary";
 
-/** 「ルート設定」の顔。`generate` は条件の顔で、ほかは「詳しい条件」のタブ（タブ列は `SettingsTabsList.tsx`、中身は `RouteDetailsForm.tsx`）。 */
+/** 「ルート設定」の顔。`generate` は条件の顔で、ほかは「詳細設定」のタブ（タブ列は `SettingsTabsList.tsx`、中身は `RouteDetailsForm.tsx`）。 */
 export type SettingsTab = "generate" | "weights" | "exclusions";
 
 type PointListProps = ComponentProps<typeof PointList>;
 
 interface RouteFormProps extends Omit<
   PointListProps,
-  "conditions" | "footer" | "underlay" | "originEnd" | "originBelow" | "afterOrigin"
+  "conditions" | "footer" | "underlay" | "originEnd" | "originBelow"
 > {
   /** 生成の条件と、それを変える操作。距離・候補数は入力のままの文字列で受け取り、文字列で上げる。 */
   conditions: PointListProps["conditions"] &
     DistanceConditions &
+    ProfileConditions &
     Pick<GenerationConditionsState, "switchShape" | "maxRoutesInput" | "setMaxRoutesInput">;
   /** 「ルート生成」が作る生成（PC は条件の下の「▼周回｜ルート生成」に渡す）。 */
   generation: ComponentProps<typeof CreateRouteButton>["generation"];
-  /** 「詳しい条件 ›」を押した。 */
+  /** 「詳細設定 ›」を押した。 */
   onOpenDetails: () => void;
   /** 旅程の札が変える走行条件。 */
   ride: ItineraryRide;
@@ -43,9 +45,9 @@ interface RouteFormProps extends Omit<
 }
 
 /**
- * 「ルート設定」の条件の顔。旅程の形にする: 地点の行を縦の線でつなぎ、出発地の行に出発時刻・巡航速度・距離の札を置く。スマホの
- * 閉じた段は横の1本の帯にし、小の段は経由地を件数の1行に畳む。形の切り替えと「ルート生成」（`GenerateSplitButton`）は、
- * スマホは板の見出しが持ち、PC は条件の下に置く（条件を決めてから押す流れの順）。
+ * 「ルート設定」の条件の顔。旅程の形にする: 地点の行を縦の線でつなぎ、出発地の行に出発時刻・巡航速度・距離の札を置き、その下の行の
+ * 左に負荷と道路のプリセット、右に「詳細設定 ›」を置く。スマホの閉じた段は横の1本の帯にする。形の切り替えと「ルート生成」
+ * （`GenerateSplitButton`）は、スマホは板の見出しが持ち、PC は条件の下に置く（条件を決めてから押す流れの順）。
  */
 export default function RouteForm({
   conditions,
@@ -57,15 +59,18 @@ export default function RouteForm({
 }: RouteFormProps) {
   const t = useTranslations();
   const isMobile = useIsMobile();
-  const details = (
-    <Button variant="text" size="sm" onClick={onOpenDetails} usage={t("route.routeForm.detailsUsage")}>
-      {t("route.routeForm.details")}
-      <ForwardMark />
-    </Button>
+  const footer = (
+    <SplitRow
+      start={<RouteProfilePicker conditions={conditions} />}
+      end={
+        <Button variant="text" size="sm" onClick={onOpenDetails} usage={t("route.routeForm.detailsUsage")}>
+          {t("route.routeForm.details")}
+          <ForwardMark />
+        </Button>
+      }
+    />
   );
-  const sheetLevel = useSheetLevel();
-  const closed = sheetLevel === "closed";
-  const folded = sheetLevel === "small" && conditions.waypoints.length > 0;
+  const closed = useSheetLevel() === "closed";
   return (
     <>
       {closed && closedItinerary}
@@ -74,7 +79,7 @@ export default function RouteForm({
         <PointList
           conditions={conditions}
           {...points}
-          footer={details}
+          footer={footer}
           underlay={!closed && <ItineraryLine />}
           originEnd={!closed && ride.departure(true)}
           originBelow={
@@ -85,7 +90,6 @@ export default function RouteForm({
               </>
             )
           }
-          afterOrigin={folded && <FoldedWaypointsRow count={conditions.waypoints.length} />}
         />
       </div>
       {!isMobile && (

@@ -26,6 +26,9 @@ interface ValueChipProps {
   changed?: string;
   /** 札の文字。 */
   label: ReactNode;
+  /** 吹き出しを開いているか（選ぶと閉じる中身のときに、呼ぶ側が持つ）。無ければ札が持つ。 */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** 吹き出しの中の部品。 */
   children: ReactNode;
 }
@@ -34,10 +37,20 @@ interface ValueChipProps {
  * 値の札: 押すと、その値の部品だけを吹き出しで板の上に開く。開いている札は、押した部品と分かるよう選んだ見た目にする
  * （Radix が付ける `data-state=open` を Button の見た目が読む）。
  */
-export function ValueChip({ name, usage, disclosure, linked = false, changed, label, children }: ValueChipProps) {
+export function ValueChip({
+  name,
+  usage,
+  disclosure,
+  linked = false,
+  changed,
+  label,
+  open,
+  onOpenChange,
+  children,
+}: ValueChipProps) {
   const description = [linked ? LENS_LINK_DESCRIPTION : undefined, changed].filter(Boolean).join(" ");
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button
           variant="secondary"

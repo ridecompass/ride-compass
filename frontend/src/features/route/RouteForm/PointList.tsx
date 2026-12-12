@@ -1,12 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, type ReactNode, type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 
-import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { List } from "@/components/ui/List/List";
 import { Popover } from "@/components/ui/Popover/Popover";
-import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import PointMark, { type PointMarkSize } from "@/components/PinMark/PointMark";
 import PointSearch from "@/features/route/PlaceSearch/PointSearch";
 import { searchFillsScreen } from "@/features/route/PlaceSearch/SearchScreen";
@@ -70,7 +68,7 @@ export interface PointListProps {
   savedPlaces: SavedPlacesState;
   /** 地図をタップすると選んでいる地点を置けるか（置けない間は、置き方の文と小窓の「地図で指定」から地図を外す）。 */
   placing: boolean;
-  /** 一覧の下の行の右に置く操作。 */
+  /** 一覧の下に置く行。 */
   footer?: ReactNode;
   /** 一覧の後ろに描くもの（一覧が位置の基準で、行が上に描かれる）。 */
   underlay?: ReactNode;
@@ -78,8 +76,6 @@ export interface PointListProps {
   originEnd?: ReactNode;
   /** 出発地の行の名前の下の段に置くもの。 */
   originBelow?: ReactNode;
-  /** 出発地の行のすぐ下に置く行。 */
-  afterOrigin?: ReactNode;
 }
 
 /**
@@ -110,12 +106,9 @@ export default function PointList({
   underlay,
   originEnd,
   originBelow,
-  afterOrigin,
 }: PointListProps) {
   const t = useTranslations();
   const isMobile = useIsMobile();
-  // スマホの小の段は出発地と終点だけを見せる（経由地を見る・足すのは中の段）。
-  const smallSheet = useSheetLevel() === "small";
   const { loop, waypoints, removeWaypoint, reorderPoints, clearDestination } = conditions;
   const selected = conditions.selectedPoint;
   // 開いている小窓（住所・施設で探すか、保存した地点から選ぶか）。閉じていれば null。
@@ -234,7 +227,6 @@ export default function PointList({
               tabIndex={asked ? -1 : undefined}
               data-point-row
               data-asked={asked}
-              hidden={target.role === "waypoint" && smallSheet}
               className={cn(
                 asked && "border-warning! inset-ring inset-ring-warning",
                 drag.dragging === index
@@ -261,14 +253,11 @@ export default function PointList({
               />
             </PointRow>
           );
-          const rows: ReactNode[] = [row];
-          if (index === 0 && afterOrigin) rows.push(<Fragment key="afterOrigin">{afterOrigin}</Fragment>);
-          if (index === waypoints.length) rows.push(addRow);
-          return rows;
+          return index === waypoints.length ? [row, addRow] : row;
         })}
         {loop && <LoopEndRow />}
       </List>
-      {footer && !smallSheet && <SplitRow start={null} end={footer} />}
+      {footer}
       {popover && <PointPopoverAnchor listRef={listRef} />}
       {searching && (
         <PointSearch

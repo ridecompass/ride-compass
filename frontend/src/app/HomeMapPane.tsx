@@ -55,7 +55,7 @@ interface HomeMapPaneProps {
   focusPoint: PointFocus | null;
   onFocusPoint: (focus: PointFocus) => void;
   isMobile: boolean;
-  /** スマホで地図の下の板を中の段へ広げているか。 */
+  /** スマホで地図の下の板を開いているか。 */
   sheetExpanded: boolean;
   usageGuideActive: boolean;
   onUsageGuideEnd: () => void;

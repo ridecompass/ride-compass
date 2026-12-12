@@ -173,7 +173,7 @@ describe("ルートを作る", () => {
     });
   });
 
-  it("ひな形を押すと負荷と道路の段がまとめてその設定になって生成の要求に載り、タブで変えると押した印が外れ、「標準」で両方とも標準に戻る", async () => {
+  it("プリセットの一覧で選ぶと負荷と道路の段がまとめてその設定になって生成の要求に載り、タブで変えるとカスタムが押された形で一覧の末に出て、「標準」で両方とも標準に戻る", async () => {
     serveCostAxisCatalog();
     serveClientConfig(
       clientConfigResponse({
@@ -195,27 +195,32 @@ describe("ルートを作る", () => {
       }),
     );
     const { user } = renderHome();
-    await openDetails(user, translate("route.settingsTabs.weights"));
-    const profiles = () =>
-      within(screen.getAllByRole("radiogroup", { name: translate("route.profilePicker.label") })[0]);
-    const pressed = () => profiles().getByRole("radio", { checked: true }).textContent;
+    const picker = (name: string) =>
+      screen.findByRole("button", { name: translate("route.profilePicker.value", { name }) });
+    const profiles = () => within(screen.getByRole("radiogroup", { name: translate("route.profilePicker.listName") }));
+    const pressed = () => profiles().getByRole("radio", { checked: true });
 
-    expect(await screen.findAllByRole("radio", { name: "夜" })).not.toHaveLength(0);
-    expect(pressed()).toBe(translate("route.settings.standard"));
+    await user.click(await picker(translate("route.settings.standard")));
+    expect(pressed()).toHaveAccessibleName(translate("route.settings.standard"));
     await user.click(profiles().getByRole("radio", { name: "夜" }));
+    // 選ぶと一覧を閉じる。
+    expect(screen.queryByRole("radiogroup", { name: translate("route.profilePicker.listName") })).toBeNull();
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
     const request = await generate(user);
     expect(request.cost_preference).toEqual({ strength: 1.5, multipliers: { vibration: 2 }, disabled_axes: [] });
     expect(request.road_avoidance).toEqual({ "surface.gravel": "avoid" });
-    expect(pressed()).toBe("夜");
 
+    // 夜から総合の段を変えると、どのプリセットとも違い、標準からは総合・振動・砂利の3件が違う。
+    await openDetails(user, translate("route.settingsTabs.weights"));
     await user.click(
       within(await totalScale()).getByRole("radio", {
         name: costLevelLabel(COST_STRENGTH_LEVELS, 2),
       }),
     );
-    expect(profiles().queryByRole("radio", { checked: true })).toBeNull();
+    await backToConditions(user);
+    await user.click(await picker(translate("route.profilePicker.custom")));
+    expect(pressed()).toHaveAccessibleName(translate("route.profilePicker.customChanged", { count: "3" }));
 
     await user.click(profiles().getByRole("radio", { name: translate("route.settings.standard") }));
     jobs.respond([FIRST], LOOP_CONDITIONS);

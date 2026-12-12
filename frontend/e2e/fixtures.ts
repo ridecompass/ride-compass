@@ -139,14 +139,14 @@ export async function openMobileSheet(page: Page, name: MobileSheetName) {
   return sheet;
 }
 
-/** 開いている地図の下の板を中の段へ広げる（経由地・行の右の操作・「詳しい条件」は中の段でだけ出る。閉じた段からは2度押す）。 */
+/** 出ている地図の下の板を開いた段にする（経由地・行の右の操作・「詳細設定」は開いた段でだけ出る）。 */
 export async function expandMobileSheet(sheet: Locator) {
   const grip = sheet.getByRole("button", { name: translate("common.bottomSheet.handle") });
-  for (let i = 0; i < 2 && (await grip.getAttribute("aria-expanded")) !== "true"; i++) await grip.click();
+  if ((await grip.getAttribute("aria-expanded")) !== "true") await grip.click();
   await expect(grip).toHaveAttribute("aria-expanded", "true");
 }
 
-/** 地図の下の板を「ルート設定」の顔の中の段にし、「詳しい条件」を押して、その板を返す。 */
+/** 地図の下の板を「ルート設定」の顔の開いた段にし、「詳細設定」を押して、その板を返す。 */
 export async function openMobileDetails(page: Page): Promise<Locator> {
   const sheet = await openMobileSheet(page, "settings");
   await expandMobileSheet(sheet);
@@ -154,8 +154,8 @@ export async function openMobileDetails(page: Page): Promise<Locator> {
   return sheet;
 }
 
-/** 地図の下の板を「ルート設定」の顔の中の段にし、`tab`（`route.settingsTabs` の名前）のタブを選んで、その板を返す。タブは、
- * 中の段の「詳しい条件」から出る。 */
+/** 地図の下の板を「ルート設定」の顔の開いた段にし、`tab`（`route.settingsTabs` の名前）のタブを選んで、その板を返す。タブは、
+ * 開いた段の「詳細設定」から出る。 */
 export async function openMobileSettingsTab(page: Page, tab: string): Promise<Locator> {
   const sheet = await openMobileSheet(page, "settings");
   await expandMobileSheet(sheet);
