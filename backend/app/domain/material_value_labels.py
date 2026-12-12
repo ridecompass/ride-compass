@@ -77,7 +77,7 @@ SMOOTHNESS_VALUE_LABELS: dict[str, str] = {
 }
 
 # 道の区分を決める事実（タグの値を束ねずに持つ材料）の対訳。値の意味はOSM wikiのKey:access・Key:cycleway・
-# Key:segregated・Key:motorroad・Key:footway・Key:serviceの定義による。
+# Key:segregated・Key:motorroad・Key:footway・Key:service・Key:rampの定義による。
 ACCESS_VALUE_LABELS: dict[str, str] = {
     "yes": "通ってよい",
     "no": "通行禁止",
@@ -114,3 +114,6 @@ SERVICE_VALUE_LABELS: dict[str, str] = {
     "drive-through": "ドライブスルーの通路",
     "emergency_access": "緊急車両の通路",
 }
+RAMP_VALUE_LABELS: dict[str, str] = {"yes": "斜面あり", "no": "斜面なし", "separate": "斜面を別の道として描いた"}
+RAMP_BICYCLE_VALUE_LABELS: dict[str, str] = {"yes": "自転車を押して通れる溝", "automatic": "自転車を運ぶ動く溝", "no": "自転車の溝なし"}
+RAMP_STROLLER_VALUE_LABELS: dict[str, str] = {"yes": "ベビーカーを押して通れる溝", "no": "ベビーカーの溝なし"}
