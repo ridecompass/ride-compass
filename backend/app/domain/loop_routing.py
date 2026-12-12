@@ -25,6 +25,24 @@ class LoopTurnaround:
 
 
 @dataclass
+class LoopTurnarounds:
+    """`select_loop_turnarounds`の結果。`singles`は中継点1つの周回の候補を試す順に並べたもの。`pairs`は中継点2つの
+    周回の組を段ごとに引き出すための計画で、型は探索の実装が決める（作らないときはNone）。"""
+
+    singles: list[LoopTurnaround]
+    pairs: Any
+
+
+@dataclass
+class PairStage:
+    """`select_pair_turnarounds`の1段の結果。`turnarounds`はこの段で新しく組み立てる組。`exhausted`は、1つ目の点も
+    1つ目ごとの2つ目もすべて出し切り、数を倍にしても新しい組が無いこと。"""
+
+    turnarounds: list[LoopTurnaround]
+    exhausted: bool
+
+
+@dataclass
 class TracedLoop:
     """`trace_loop_from_turnaround`/`select_via_nodes`等、探索が確定した1本の経路。距離フィルタに必要な情報と、
     `evaluate_loops`が`EvaluatedRoute`を組み立てるための経路（探索用グラフの区間の番号列。

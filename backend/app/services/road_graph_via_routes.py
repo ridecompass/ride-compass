@@ -157,11 +157,10 @@ async def select_via_nodes(
     # 周回の折返し点選定と同じく、経路長・1kmあたりの費用の秒のパレート非劣解を先に並べる
     # （目的地ルートは目標距離を持たず代わりの道の費用の伸び率の上限（較正値）以内という上限だけが効くぶん、
     # 1kmあたりの費用だけで並べると伸び率上限いっぱいの遠回りが上位を占めやすい）。
-    ranking = rank_by_pareto_layers(
+    ranked = candidates[rank_by_pareto_layers(
         candidates, junction.length_m[candidates], junction.cost[candidates], junction.length_m[candidates],
-        max_items=max_routes, max_examined=_MAX_VIA_NODE_CANDIDATES_EXAMINED, tie_by_distance=False, tuning=context.tuning,
-    )
-    ranked = candidates[ranking.order].tolist()
+        max_items=max_routes, max_examined=_MAX_VIA_NODE_CANDIDATES_EXAMINED, tuning=context.tuning,
+    )].tolist()
     if len(candidates) > _MAX_VIA_NODE_CANDIDATES_EXAMINED:
         logger.warning(
             "via-node候補を打ち切りました within_stretch=%d examined=%d "

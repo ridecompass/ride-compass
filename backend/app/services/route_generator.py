@@ -19,6 +19,7 @@
 """
 
 import logging
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -28,7 +29,7 @@ from app.services.generation_slots import run_step
 from app.domain.stopwatch import elapsed_ms, start_timer, steps_note
 from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.geo import haversine_distance_km
-from app.domain.loop_routing import TracedLoop
+from app.domain.loop_routing import LoopTurnaround, TracedLoop
 from app.domain.no_route_reasons import (
     NO_ROAD_DATA_FOR_SPLICED_REASON,
     NO_ROAD_DATA_REASON,
@@ -72,6 +73,10 @@ logger = logging.getLogger("ridecompass.generate")
 _TURNAROUND_POOL_FACTOR = 3
 _TURNAROUND_POOL_MIN = 12
 _TURNAROUND_POOL_MAX = 40
+
+#: 中継点2つの周回を組み立てる最初の段の、1つ目の点の数と、1つ目ごとの2つ目の点の数。段ごとに両方を倍にする。
+_PAIR_FIRST_COUNT = 12
+_PAIR_SECOND_COUNT = 2
 
 
 def turnaround_pool_size(max_routes: int) -> int:
@@ -125,6 +130,16 @@ class _Selection:
     @staticmethod
     def empty(reason: str, summary: str) -> "_Selection":
         return _Selection(traced=[], arrange=lambda drafts: [], summary=summary, no_candidates_reason=reason)
+
+
+@dataclass
+class _TraceTally:
+    """距離ありの仕上げで組み立てた候補の数と、落ちた理由ごとの数（常時のサマリログへ載せる）。"""
+
+    examined: int = 0
+    failed: int = 0
+    filtered_out: int = 0
+    dedup_skipped: int = 0
 
 
 @dataclass(frozen=True)
@@ -186,67 +201,104 @@ class _DistanceFinish:
         )
 
     async def select(self, engine: "RoadGraphEngine", context: "RoadGraphContext", fixed: "FixedLegs") -> _Selection:
-        # 中継点候補を往路の軸的な良さの順に選定する（一対全木、エンジン側）。
+        """中継点1つの周回を見込みの順に組み立て、合格が`max_routes`件に達したら止める。中継点2つの周回は、1つ目と2つ目の
+        数を`_PAIR_FIRST_COUNT`・`_PAIR_SECOND_COUNT`から段ごとに倍にして組み立て、倍にした段で2つの形の最安の1kmあたりの
+        費用が下がらなければ止める。最後に両方の合格を、組み立てた1kmあたりの費用の安い順に1つの列にし、似たものを
+        飛ばして`max_routes`件にする。"""
         pool_size = turnaround_pool_size(self.max_routes)
         select_started = start_timer()
-        turnarounds = await engine.select_loop_turnarounds(
+        found = await engine.select_loop_turnarounds(
             context, fixed, self.distance_km, self.distance_tolerance_km, pool_size
         )
         select_ms = elapsed_ms(select_started)
-        if not turnarounds:
+        if not found.singles and found.pairs is None:
             ring_m = None
             if not self.points.waypoints and fixed.closes:
-                ring_lower_m, ring_upper_m, _ = turnaround_ring_m(
-                    self.distance_km, self.distance_tolerance_km, engine.settings.tuning)
-                ring_m = (ring_lower_m, ring_upper_m)
+                ring_m = turnaround_ring_m(self.distance_km, self.distance_tolerance_km, engine.settings.tuning)
             return _Selection.empty(
                 no_turnaround_reason(self.distance_km, ring_m),
                 f"turnarounds=0 {_pool_note(0, pool_size)} select_ms={select_ms}",
             )
 
-        # 候補はランク順に逐次処理し、距離フィルタ合格がmax_routes件に達した時点で停止する（並べると、止めたあとの候補の
-        # 探索が無駄になる）。
         trace_started = start_timer()
-        traced: list[TracedLoop] = []
-        examined = 0
-        failed = 0
-        filtered_out = 0
-        dedup_skipped = 0
-        for turnaround in turnarounds:
-            if len(traced) >= self.max_routes:
-                break
-            examined += 1
+        tally = _TraceTally()
+
+        async def assemble(turnaround: LoopTurnaround) -> tuple[float, TracedLoop] | None:
+            """組み立てて距離フィルタに通ったものを、組み立てた1kmあたりの費用と組にする。"""
+            tally.examined += 1
             try:
                 loop = await engine.trace_loop_from_turnaround(context, fixed, turnaround)
             except RoutingError as exc:
                 # 個々の候補の失敗は準正常(道路網次第で起きる)。件数はINFOサマリに含め、
                 # 理由はDEBUGで補足する。全滅した場合のみ後段でWARNINGになる。
-                failed += 1
+                tally.failed += 1
                 logger.debug("trace turnaround bearing=%d failed: %s", turnaround.bearing, exc)
-                continue
+                return None
             if not fits_loop_distance(loop.distance_km, self.distance_km, self.distance_tolerance_km):
-                filtered_out += 1
+                tally.filtered_out += 1
                 logger.debug(
                     "distance filter rejected bearing=%d distance_km=%.1f (target=%.1f±%.1f)",
                     loop.bearing, loop.distance_km, self.distance_km, self.distance_tolerance_km,
                 )
+                return None
+            return await run_step(engine.loop_cost_per_km, context, loop), loop
+
+        # 中継点1つの候補は見込みの順に逐次処理し、合格が`max_routes`件に達した時点で停止する（並べると、止めたあとの
+        # 候補の探索が無駄になる）。
+        singles: list[tuple[float, TracedLoop]] = []
+        for turnaround in found.singles:
+            if len(singles) >= self.max_routes:
+                break
+            assembled = await assemble(turnaround)
+            if assembled is None:
                 continue
-            # 採用済みの候補と前段のあとの道（往路＋帰り、進行方向は無視）で重複しすぎるものは
-            # 捨て、プールの次の中継点へ進む。
+            # 採用済みの候補と前段のあとの道（往路＋帰り、進行方向は無視）で重複しすぎるものは捨て、プールの次の中継点へ進む。
+            if singles and engine.is_loop_too_similar(context, fixed, assembled[1], [loop for _, loop in singles]):
+                tally.dedup_skipped += 1
+                continue
+            singles.append(assembled)
+
+        pairs: list[tuple[float, TracedLoop]] = []
+        counts = (_PAIR_FIRST_COUNT, _PAIR_SECOND_COUNT)
+        stages = 0
+        if found.pairs is not None:
+            best_single = min((per_km for per_km, _ in singles), default=math.inf)
+            previous = (0, 0)
+            best_pair = math.inf
+            while True:
+                stage = await engine.select_pair_turnarounds(context, fixed, found.pairs, counts, previous, best_single)
+                stages += 1
+                for turnaround in stage.turnarounds:
+                    assembled = await assemble(turnaround)
+                    if assembled is not None:
+                        pairs.append(assembled)
+                stage_best = min((per_km for per_km, _ in pairs), default=math.inf)
+                if stage.exhausted or (stages > 1 and stage_best >= best_pair):
+                    break
+                best_pair = stage_best
+                previous = counts
+                counts = (counts[0] * 2, counts[1] * 2)
+
+        traced: list[TracedLoop] = []
+        for _, loop in sorted([*singles, *pairs], key=lambda assembled: assembled[0]):
+            if len(traced) >= self.max_routes:
+                break
             if traced and engine.is_loop_too_similar(context, fixed, loop, traced):
-                dedup_skipped += 1
+                tally.dedup_skipped += 1
                 continue
             traced.append(loop)
         trace_ms = elapsed_ms(trace_started)
 
         summary = (
-            f"turnarounds={len(turnarounds)} {_pool_note(len(turnarounds), pool_size)} examined={examined} trace_failed={failed} "
-            f"filtered_out={filtered_out} dedup_skipped={dedup_skipped} select_ms={select_ms} trace_ms={trace_ms} "
+            f"turnarounds={len(found.singles)} {_pool_note(len(found.singles), pool_size)} "
+            f"pair_stages={stages} pair_counts={counts[0]}x{counts[1]} pairs_passed={len(pairs)} "
+            f"examined={tally.examined} trace_failed={tally.failed} filtered_out={tally.filtered_out} "
+            f"dedup_skipped={tally.dedup_skipped} select_ms={select_ms} trace_ms={trace_ms} "
             f"({steps_note(context.trace_steps_ms)})"
         )
         if not traced:
             return _Selection.empty(
-                no_traced_reason(failed, filtered_out, self.distance_km, self.distance_tolerance_km), summary)
+                no_traced_reason(tally.failed, tally.filtered_out, self.distance_km, self.distance_tolerance_km), summary)
 
         def arrange(drafts: list[EvaluatedRoute]) -> list[RouteCandidate]:
             # 同点は評価前に付けた「目標距離に近い順」を安定ソートで引き継ぐ。周回の名前はエンジンが方位から付けたもの
