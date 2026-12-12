@@ -286,7 +286,7 @@ def evaluated_route(*, distance_km: float, estimated_duration_seconds: float | N
         "direction_label": "", "geometry": {"type": "LineString", "coordinates": []}, "point_distances_m": [],
         "elevation_gain_m": None, "segments": [], "wind_previous_run_from": None,
         "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0, turn_penalty_seconds=0.0),
-        "missing_travel_data_share": None, "edge_ids": [], "edge_point_offsets": [],
+        "penalty_seconds_per_km": None, "missing_travel_data_share": None, "edge_ids": [], "edge_point_offsets": [],
         "node_ids": [], "turns": [], "waypoint_distances_km": [],
         "distance_km": distance_km, "estimated_duration_seconds": estimated_duration_seconds, "cost_seconds": cost_seconds,
         **fields,

@@ -12,6 +12,8 @@
 - 持ちの鍵の組み立て（`infrastructure/cache_identity.py: dynamic_tile_key`）は、ここで入口から当たり外れを見る
 """
 
+import bisect
+
 import httpx
 import mapbox_vector_tile
 import numpy as np
@@ -26,7 +28,8 @@ from app.domain.region import tile_position
 from app.domain.route_request import ASSUMED_SPEED_KMH
 from app.domain.traffic import POI_COUNT_KINDS, stop_event
 from app.domain.gradient import ROAD_BEARING_LEAF
-from app.domain.lens_values import LENS_AGAINST_LEAF, LENS_ALONG_LEAF, LENS_MATERIAL_DECIMALS
+from app.domain.lens_total import LENS_VALUE_DECIMALS
+from app.domain.lens_values import LENS_AGAINST_LEAF, LENS_ALONG_LEAF
 from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.road_features import feature_key_of
 from app.domain.route import AxisFact
@@ -46,7 +49,7 @@ from app.domain.road_network_build import NetworkRegulations
 from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.infrastructure.msm_client import MsmUnavailableError
 from tests.bound_fake import bound
-from tests.cost_axes_fixture import ROLLING_AXIS, cost_axes, linear_burden, rolling_road_classes, rolling_scale
+from tests.cost_axes_fixture import ROLLING_AXIS, cost_axes, cost_axes_declared, linear_burden, rolling_road_classes, rolling_scale
 from tests.road_class_fixture import classification, replaced_road_classes, road_classes
 from tests.fake_external_log import record_external_calls
 from tests.road_network_fixture import road_network as build_road_network
@@ -67,11 +70,13 @@ NORTH_WIND = replace(CALM, speed_ms=np.full_like(CALM.speed_ms, 6.0))
 Z = 12
 X, Y = (int(v) for v in tile_position(COORDINATES[CENTER][1], COORDINATES[CENTER][0], Z))
 #: タイルへ焼く材料の丸めの幅。丸めた値どうしの和は、足した数だけこの幅の半分ずつずれうる。
-STEP = 10.0 ** -LENS_MATERIAL_DECIMALS
+STEP = 10.0 ** -LENS_VALUE_DECIMALS
 #: どれも格子の真ん中のノードに接する道（タイルの端で切れない）。201は南から北へ、103は西から東へ向く。
 FLAT_ROUGH_WAY, CLIMBING_WAY, STOPPING_WAY = 103, 201, 104
-#: 格子の真ん中から東へ4区間（どれも約90m）の道。区間2だけが避けたい材料1で、路面が砂利。
+#: 格子の真ん中から東へ4区間（どれも約90m）の道。区間2だけが避けたい材料1で、路面（とその区分`SURFACE_CLASS`）が砂利。
 PARTLY_ROUGH_WAY = 50
+#: 路面の区分の材料（分け方「surface」。区分の鍵は路面の値のまま）。
+SURFACE_CLASS = "class:surface"
 _PART_NODES = {500 + i: (COORDINATES[CENTER][0], round(COORDINATES[CENTER][1] + i * 0.001, 7)) for i in range(5)}
 _PART_SEGMENTS = {(PARTLY_ROUGH_WAY, i): (500 + i, 501 + i) for i in range(4)}
 
@@ -82,12 +87,14 @@ def _key(way: int) -> str:
 
 
 def _partly_rough_network():
+    def surface(rows):
+        return ["gravel" if segment == 2 else "asphalt" for segment in rows.segment.tolist()]
+
     return build_road_network(
         _PART_NODES, _PART_SEGMENTS, elevation_of={edge: (0.0, 0.0) for edge in _PART_SEGMENTS},
         numeric={BAD_MATERIAL: lambda rows: (rows.segment == 2).astype(float),
                  **{material: lambda rows: np.zeros(len(rows.way)) for material in stop_count_material_ids()}},
-        categorical={"highway": lambda rows: ["residential"] * len(rows.way),
-                     "surface": lambda rows: ["gravel" if segment == 2 else "asphalt" for segment in rows.segment.tolist()]})
+        categorical={"highway": lambda rows: ["residential"] * len(rows.way), "surface": surface, SURFACE_CLASS: surface})
 
 
 def _middle_of_rough_segment() -> tuple[float, float]:
@@ -326,6 +333,44 @@ async def test_an_axis_with_a_scale_paints_bands_cut_by_its_fact_from_green_to_r
     # 止まる所の密度1/kmの道は、漕ぎ出す回数が種類の数ぶん。秒は回数に比例する。
     one_stop = stopping[_key(STOPPING_WAY)][LENS_ALONG_LEAF] / _kickoffs_per_stop()
     assert lens["stopping"]["thresholds"][0] == pytest.approx(one_stop, rel=0.02)
+
+
+#: 赤の端の秒が、タイルの値の桁の間に落ちる重さ（較正値の1kmあたりの秒を掛けると、小数2桁目より下が端数で残る）。
+EDGE_WEIGHT = 0.6192
+
+
+def _edge_axis(burden: dict):
+    return cost_axes(rolling_class="asphalt", burden={"edge": burden})
+
+
+def _faint_ascent():
+    """緑の端（平ら）から赤の端までのどの刻みも、1kmあたりの秒がタイルの値の1刻みの半分に届かない登坂の軸。"""
+    axes = cost_axes(rolling_class="asphalt")
+    return axes.model_copy(update={"effort": {
+        **axes.effort, "ascent": axes.effort["ascent"].model_copy(update={"scale": LensScale(green=0.0, red=0.0001)})}})
+
+
+@pytest.mark.parametrize("axes, lens_id, key, band", [
+    (_edge_axis(linear_burden(BAD_MATERIAL, EDGE_WEIGHT)), "edge", "50-2", -1),
+    (_edge_axis({"kind": "categorical", "material": SURFACE_CLASS, "per_km": {"asphalt": 0.0, "gravel": EDGE_WEIGHT}}),
+     "edge", "50-2", -1),
+    (_faint_ascent(), "ascent", "50-0-3", 0),
+], ids=["事実の値が赤の端", "区分が赤の端", "緑の端の近くに刻みが詰まった軸の平らな道"])
+async def test_a_road_at_an_end_of_the_scale_is_painted_in_the_band_of_that_end(axes, lens_id, key, band, client, road_network_root):
+    """事実の値が赤の端ちょうどの道（数値の材料は赤の端の値、区分の材料は赤の端の区分の道）は一番上の段（一番濃い赤）に、緑の端の
+    道はいつも最初の段（緑）に入る。地図は道の値を境目以上の段に入れ、道の値は丸めて配るので、境目が丸めた値とずれると、赤の端の
+    道が1つ下の色になり、刻みの詰まった軸では平らな道まで緑でなくなる。"""
+    await serve_road_network(road_network_root, _partly_rough_network())
+    surface = rolling_road_classes(road_classes({"surface": classification({"asphalt": [], "gravel": []})}), "surface", "asphalt")
+    with replaced_road_classes(surface), cost_axes_declared(axes):
+        catalog = (await client.get("/api/cost-axes")).json()
+        x, y = (int(v) for v in tile_position(*_middle_of_rough_segment(), Z))
+        response = await client.get(f"/api/region/lens-tiles/{lens_id}/{Z}/{x}/{y}.pbf", params={"speed_kmh": ASSUMED_SPEED_KMH})
+    [thresholds] = [axis["lens"]["thresholds"] for axis in catalog["axes"] if axis["axis_id"] == lens_id]
+
+    assert response.status_code == 200, response.text
+    value = _decoded(response.content)[key][LENS_ALONG_LEAF]
+    assert bisect.bisect_right(thresholds, value) == range(len(thresholds) + 1)[band], (value, thresholds)
 
 
 def _kickoffs_per_stop() -> float:
