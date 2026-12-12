@@ -56,7 +56,8 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）の1つ
 
 **中継点は、周回の見込みの1kmあたりの費用の安い順に試す**（`domain/route_search.py: order_by_cost_per_km`）。経由地の無い周回でも
 終点（出発地）への逆向きの木を作り、点ごとの見込みを「往路と帰りの費用の和÷長さの和」にする。帰りの木を作らずに往路だけで
-並べると、往路は易しいが帰りの重い点が上位に来る。並べた点を、採った点と往路が重なりすぎるもの・近すぎるものを飛ばしてプールに
+並べると、往路は易しいが帰りの重い点が上位に来る。帰りの木が届かない点（一方通行・時間で変わる規制で戻れない点）は帯に入れない
+（`domain/route_search.py: turnaround_band`）——見込みが求まらず、組み立ても帰りの道が無いで落ちる。並べた点を、採った点と往路が重なりすぎるもの・近すぎるものを飛ばしてプールに
 採る（[ルート生成エンジン](routing-engine.md)「`select_loop_turnarounds`（中継点・折返し点選定）」）。距離は帯（リング）に入るかで
 切るだけで、並びには混ぜない。
 
@@ -64,12 +65,15 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）の1つ
 費用最小の木の経路に限られ、木の経路がまっすぐ外へ向かう網では全長の約半分まで出て戻る細長い形にしかならず、出発地の近くを回る
 道を通らない。1つ目は往路の長さが目標の較正値の範囲（`domain/route_search.py: two_relay_first_range_m`）に入る点を見込みの順に
 並べ、先に採った点から近すぎる点を飛ばす（`domain/route_search.py: two_relay_firsts`）。2つ目は1つ目ごとに、1つ目からの木を
-「1つの形を組み立てた最安の1kmあたりの費用×長さの上限」から1つ目までの費用を引いた値で打ち切って探し、3つの区間の和が帯に
-入る点を見込みの順に並べる（`domain/route_search.py: two_relay_seconds`）。打ち切った先の組は、見込みの時点で1つの形の最安より高い。
+「打ち切りの1kmあたりの費用×長さの上限」から1つ目までの費用を引いた値で打ち切って探し、3つの区間の和が帯に
+入る点を見込みの順に並べる（`domain/route_search.py: two_relay_seconds`）。打ち切りの1kmあたりの費用は、1つの形の合格が
+`max_routes`件に届いたときだけ、その中で一番高いもので、届かなければ打ち切らない——届いていればそれより高い2つの形は候補に入らず、
+届かなければどの2つの形も候補の空きを埋めうる。1つの形を先に組み立てて、打ち切りを決める。
 
-組の数は段ごとに増やす: 1つ目`_PAIR_FIRST_COUNT`点・1つ目ごとに2つ目`_PAIR_SECOND_COUNT`点から始め、段ごとに両方を倍にして、
-前の段で組み立てた組は作り直さない。倍にした段で2つの形の最安の1kmあたりの費用が下がらなければ（または組を出し切ったら）止める。
-1つの形を先に組み立てて、その最安を2つ目の木の打ち切りに使う。
+組の数は段ごとに2倍にする（`services/route_generator.py: next_pair_counts`）: 1つ目・1つ目ごとの2つ目の数を
+`services/route_generator.py: PAIR_START_COUNTS`から始め、段ごとに1つ目と2つ目を交互に（1つ目から）倍にする。両方を倍にすると組の数が
+段ごとに4倍になる。1つ目を出し切ったあとは2つ目だけを倍にする。前の段で組み立てた組は作り直さない。増やした段で2つの形の最安の
+1kmあたりの費用が下がらなければ（または組を出し切ったら）止める。
 
 **候補は、1つの形と2つの形を、組み立てた周回の1kmあたりの費用の安い順に1つの列にする**（`RoadGraphEngine.loop_cost_per_km`）。
 列の上から、採った候補と似すぎるもの（`is_loop_too_similar`）を飛ばして
@@ -100,8 +104,8 @@ RouteGenerator.generate_loops(origin, distance_km, distance_tolerance_km, max_ro
         │  前段のあとの道（往路＋帰り、進行方向無視）で重複しすぎると判定した候補を飛ばし（「同じ周回の逆回り」等を弾く）、
         │  合格がmax_routes件に達した時点で打ち切る
         ▼
-  段ごとに: engine.select_pair_turnarounds(context, fixed, pairs, counts, previous, best_single_per_km)
-        │  中継点2つの組を返し、上と同じく組み立てる。倍にした段で最安が下がらなければ止める
+  段ごとに: engine.select_pair_turnarounds(context, fixed, pairs, counts, previous, per_km_cap)
+        │  中継点2つの組を返し、上と同じく組み立てる。増やした段で最安が下がらなければ止める
         ▼
   engine.loop_cost_per_km(context, loop)の順に1つの列にし、似すぎる候補を飛ばしてmax_routes件
         ▼

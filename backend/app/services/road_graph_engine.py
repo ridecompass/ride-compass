@@ -104,7 +104,6 @@ from app.services.road_graph_context import (
     last_step,
     LastStep,
     prohibited_turns_along,
-    measured_detour_ratio,
     traveled_columns,
     physical_segments,
 )
@@ -156,7 +155,6 @@ class _TurnaroundSelection:
     帯の点の数、`reached_nodes`は往路の木が届いた点の数。"""
 
     ring_nodes: int
-    detour_ratio_median: float
     turnarounds: LoopTurnarounds
     reached_nodes: int
 
@@ -194,13 +192,13 @@ def _turnaround(
 
 
 def _pair_seconds(
-    context: RoadGraphContext, fixed: FixedLegs, pairs: _PairPlan, first: int, best_single_per_km: float,
+    context: RoadGraphContext, fixed: FixedLegs, pairs: _PairPlan, first: int, per_km_cap: float,
 ) -> np.ndarray:
     """1つ目`first`に対する2つ目を、試す順に並べたもの（`RoadGraphEngine.select_pair_turnarounds`）。"""
     tree = pairs.tree
     first_cost = float(tree.node_cost[first])
     first_length_m = float(tree.node_length_m[first])
-    cost_cap = best_single_per_km * pairs.band.upper_m / 1000 - first_cost
+    cost_cap = per_km_cap * pairs.band.upper_m / 1000 - first_cost
     outbound_edges = turn_expanded_path_edge_indices(tree, first)
     if cost_cap <= 0 or not outbound_edges:
         return np.zeros(0, dtype=np.int64)
@@ -581,7 +579,9 @@ class RoadGraphEngine:
             loop_cost = tree.node_cost + backward_tree.node_cost
             loop_length_m = length + backward_tree.node_length_m
             if uses_ring:
-                in_band = turnaround_band(length, distance_km, distance_tolerance_km, context.tuning)
+                in_band = turnaround_band(
+                    length, backward_tree.node_length_m, distance_km, distance_tolerance_km, context.tuning,
+                )
             else:
                 in_band = relay_band(
                     fixed_m, length, backward_tree.node_length_m, distance_km, distance_tolerance_km, context.tuning,
@@ -614,11 +614,8 @@ class RoadGraphEngine:
                         candidates=candidates, firsts=firsts,
                         band=LengthBand.from_km(distance_km, distance_tolerance_km),
                     )
-            detour_ratio_median = (
-                measured_detour_ratio(context, start_node, band, length[band]) if len(band) else float("nan")
-            )
             return _TurnaroundSelection(
-                len(band), detour_ratio_median, LoopTurnarounds(singles, pairs), int(np.isfinite(tree.node_cost).sum()),
+                len(band), LoopTurnarounds(singles, pairs), int(np.isfinite(tree.node_cost).sum()),
             )
 
         # 木のあとの処理（帯・並べ・間引き・往路の取り出し）は帯の点の数だけ重いので、スレッドの先で流す。
@@ -627,23 +624,23 @@ class RoadGraphEngine:
         firsts = 0 if turnarounds.pairs is None else len(turnarounds.pairs.firsts)
         logger.info(
             "select_turnarounds ring_nodes=%d selected=%d two_relay_firsts=%d pool=%d reached=%d "
-            "ring_km=[%.1f,%.1f] fixed_km=%.1f detour_ratio_median=%.2f tree_ms=%d total_ms=%d",
+            "ring_km=[%.1f,%.1f] fixed_km=%.1f tree_ms=%d total_ms=%d",
             selection.ring_nodes, len(turnarounds.singles), firsts, pool_size, selection.reached_nodes,
-            band_km[0], band_km[1], fixed_m / 1000, selection.detour_ratio_median, tree_ms,
+            band_km[0], band_km[1], fixed_m / 1000, tree_ms,
             elapsed_ms(tree_started),
         )
         return turnarounds
 
     async def select_pair_turnarounds(
         self, context: RoadGraphContext, fixed: FixedLegs, pairs: "_PairPlan", counts: tuple[int, int],
-        previous: tuple[int, int], best_single_per_km: float,
+        previous: tuple[int, int], per_km_cap: float,
     ) -> PairStage:
         """中継点2つの周回の組のうち、1つ目を見込みの順に`counts[0]`点、1つ目ごとに2つ目を`counts[1]`点まで取ったもので、
         前の段（`previous`の数）で返していない組を返す。
 
         2つ目の並びは1つ目ごとに1回だけ作り、計画`pairs`に残して次の段で使い回す。1つ目からの一対全木（走った道に罰を
-        置いた帰りのレグ）を、1つの形を組み立てた最安の1kmあたりの費用`best_single_per_km`×長さの上限から1つ目までの往路の
-        費用を引いた値で打ち切る——それより高い真ん中を持つ組は、見込みの時点で1つの形の最安より高い。2つ目は3つの区間の
+        置いた帰りのレグ）を、1kmあたりの費用の打ち切り`per_km_cap`（打ち切らないなら無限大）×長さの上限から1つ目までの往路の
+        費用を引いた値で打ち切る——それより高い真ん中を持つ組は、見込みの時点で`per_km_cap`より高い。2つ目は3つの区間の
         見込み（`domain/route_search.py: two_relay_seconds`）の安い順に並べる。
         """
         first_count, second_count = counts
@@ -652,17 +649,17 @@ class RoadGraphEngine:
         for position, first in enumerate(pairs.firsts[:first_count]):
             seconds = pairs.seconds.get(first)
             if seconds is None:
-                seconds = await run_step(_pair_seconds, context, fixed, pairs, first, best_single_per_km)
+                seconds = await run_step(_pair_seconds, context, fixed, pairs, first, per_km_cap)
                 pairs.seconds[first] = seconds
             skip = previous_seconds if position < previous_firsts else 0
             for second in seconds[skip:second_count].tolist():
                 turnaround = _turnaround(context, pairs.tree, first, second)
                 if turnaround is not None:
                     turnarounds.append(turnaround)
-        exhausted = first_count >= len(pairs.firsts) and all(
-            len(pairs.seconds[first]) <= second_count for first in pairs.firsts
-        )
-        return PairStage(turnarounds, exhausted)
+        # 1つ目を出し切った段では、どの1つ目の2つ目の並びも作り終えている。
+        all_firsts = first_count >= len(pairs.firsts)
+        exhausted = all_firsts and all(len(seconds) <= second_count for seconds in pairs.seconds.values())
+        return PairStage(turnarounds, all_firsts, exhausted)
 
     def loop_cost_per_km(self, context: RoadGraphContext, loop: TracedLoop) -> float:
         """組み立てた周回の、組み立てた向きの1kmあたりの費用（秒）。候補を評価する前に並べるのに使う。"""

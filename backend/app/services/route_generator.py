@@ -74,9 +74,20 @@ _TURNAROUND_POOL_FACTOR = 3
 _TURNAROUND_POOL_MIN = 12
 _TURNAROUND_POOL_MAX = 40
 
-#: 中継点2つの周回を組み立てる最初の段の、1つ目の点の数と、1つ目ごとの2つ目の点の数。段ごとに両方を倍にする。
-_PAIR_FIRST_COUNT = 12
-_PAIR_SECOND_COUNT = 2
+#: 中継点2つの周回を組み立てる最初の段の、1つ目の点の数と、1つ目ごとの2つ目の点の数（`next_pair_counts`が段ごとに増やす）。
+PAIR_START_COUNTS = (12, 2)
+
+
+def next_pair_counts(counts: tuple[int, int], all_firsts: bool) -> tuple[int, int]:
+    """中継点2つの周回の次の段の、1つ目の点の数と1つ目ごとの2つ目の点の数。1つ目と2つ目を段ごとに交互に（1つ目から）倍にし、
+    組の数を段ごとに2倍にする——両方を倍にすると組の数が段ごとに4倍になる。1つ目を出し切ったあと（`all_firsts`）は2つ目だけを
+    倍にする。"""
+    first, second = counts
+    start_first, start_second = PAIR_START_COUNTS
+    # 1つ目を倍にした回数が2つ目を倍にした回数を超えていなければ、1つ目の番。
+    if not all_firsts and first * start_second <= second * start_first:
+        return first * 2, second
+    return first, second * 2
 
 
 def turnaround_pool_size(max_routes: int) -> int:
@@ -202,7 +213,7 @@ class _DistanceFinish:
 
     async def select(self, engine: "RoadGraphEngine", context: "RoadGraphContext", fixed: "FixedLegs") -> _Selection:
         """中継点1つの周回を見込みの順に組み立て、合格が`max_routes`件に達したら止める。中継点2つの周回は、1つ目と2つ目の
-        数を`_PAIR_FIRST_COUNT`・`_PAIR_SECOND_COUNT`から段ごとに倍にして組み立て、倍にした段で2つの形の最安の1kmあたりの
+        数を`PAIR_START_COUNTS`から段ごとに増やして（`next_pair_counts`）組み立て、増やした段で2つの形の最安の1kmあたりの
         費用が下がらなければ止める。最後に両方の合格を、組み立てた1kmあたりの費用の安い順に1つの列にし、似たものを
         飛ばして`max_routes`件にする。"""
         pool_size = turnaround_pool_size(self.max_routes)
@@ -259,14 +270,16 @@ class _DistanceFinish:
             singles.append(assembled)
 
         pairs: list[tuple[float, TracedLoop]] = []
-        counts = (_PAIR_FIRST_COUNT, _PAIR_SECOND_COUNT)
+        counts = PAIR_START_COUNTS
         stages = 0
         if found.pairs is not None:
-            best_single = min((per_km for per_km, _ in singles), default=math.inf)
+            # 1つの形の合格が候補数に届いていれば、その一番高いもの（`max_routes`番目に安いもの）より高い2つの形は候補に
+            # 入らない。届いていなければ、どの2つの形も候補の空きを埋めうるので打ち切らない。
+            per_km_cap = max(per_km for per_km, _ in singles) if len(singles) >= self.max_routes else math.inf
             previous = (0, 0)
             best_pair = math.inf
             while True:
-                stage = await engine.select_pair_turnarounds(context, fixed, found.pairs, counts, previous, best_single)
+                stage = await engine.select_pair_turnarounds(context, fixed, found.pairs, counts, previous, per_km_cap)
                 stages += 1
                 for turnaround in stage.turnarounds:
                     assembled = await assemble(turnaround)
@@ -277,7 +290,7 @@ class _DistanceFinish:
                     break
                 best_pair = stage_best
                 previous = counts
-                counts = (counts[0] * 2, counts[1] * 2)
+                counts = next_pair_counts(counts, stage.all_firsts)
 
         traced: list[TracedLoop] = []
         for _, loop in sorted([*singles, *pairs], key=lambda assembled: assembled[0]):
@@ -289,9 +302,9 @@ class _DistanceFinish:
             traced.append(loop)
         trace_ms = elapsed_ms(trace_started)
 
+        pair_note = f"pair_stages={stages} pair_counts={counts[0]}x{counts[1]} pairs_passed={len(pairs)} " if stages else ""
         summary = (
-            f"turnarounds={len(found.singles)} {_pool_note(len(found.singles), pool_size)} "
-            f"pair_stages={stages} pair_counts={counts[0]}x{counts[1]} pairs_passed={len(pairs)} "
+            f"turnarounds={len(found.singles)} {_pool_note(len(found.singles), pool_size)} {pair_note}"
             f"examined={tally.examined} trace_failed={tally.failed} filtered_out={tally.filtered_out} "
             f"dedup_skipped={tally.dedup_skipped} select_ms={select_ms} trace_ms={trace_ms} "
             f"({steps_note(context.trace_steps_ms)})"

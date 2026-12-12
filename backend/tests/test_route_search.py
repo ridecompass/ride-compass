@@ -54,6 +54,7 @@ from app.domain.route_search import (
     reverse_leg_assignment,
     route_passages,
     transition_values_along,
+    turnaround_band,
     turnaround_ring_m,
     turnaround_separation,
     two_relay_first_range_m,
@@ -370,6 +371,16 @@ def test_turnaround_ring_is_centered_on_the_target_when_the_tolerance_is_too_nar
     先は見込みの中央で割った目標±許容で、見込みの下限で割ると往路が長い側に偏り、周回のほとんどが長すぎて落ちる。
     既定の見込み1.8〜2.2で目標10km±0.1kmの往路は、9.9km÷2.0〜10.1km÷2.0。"""
     assert turnaround_ring_m(10.0, 0.1, TUNED) == pytest.approx((4950.0, 5050.0))
+
+
+@pytest.mark.parametrize(("return_m", "in_band"), [(5000.0, True), (np.inf, False)], ids=["returns", "cannot_return"])
+def test_a_turnaround_from_which_the_end_cannot_be_reached_is_not_in_the_band(return_m, in_band):
+    """往路がリングに入っても、終点へ帰れない（一方通行の先等）点は帯に入らない。入ると、周回の見込みが求まらないまま
+    見込みの順の先頭に並んでプールを埋め、組み立てがどれも帰りの道が無いで落ちて、周回が返らない。"""
+    outbound_m = sum(turnaround_ring_m(10.0, 1.0, TUNED)) / 2
+
+    (inside,) = turnaround_band(np.array([outbound_m]), np.array([return_m]), 10.0, 1.0, TUNED)
+    assert bool(inside) is in_band
 
 
 @pytest.mark.parametrize(

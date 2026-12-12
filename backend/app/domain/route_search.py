@@ -130,13 +130,16 @@ def relay_band(
         return (low_m >= band.lower_m) & (high_m <= band.upper_m)
 
 
-def turnaround_band(outbound_m: np.ndarray, distance_km: float, tolerance_km: float, tuning: Tuning) -> np.ndarray:
+def turnaround_band(
+    outbound_m: np.ndarray, return_m: np.ndarray, distance_km: float, tolerance_km: float, tuning: Tuning,
+) -> np.ndarray:
     """経由地の無い周回の、折返し点の帯（折返し点ごとの真偽）。往路の実距離`outbound_m`がリング（`turnaround_ring_m`）に
-    入る点を帯に入れる。届かない（長さが有限でない）点は帯に入らない。"""
+    入る点を帯に入れる。往路が届かない点と、帰りの最短`return_m`が届かない（一方通行・時間で変わる規制で終点へ戻れない）点は
+    帯に入らない——帰れない点は周回の見込みが求まらず、組み立ても帰りの道が無いで落ちる。"""
     lower_m, upper_m = turnaround_ring_m(distance_km, tolerance_km, tuning)
     length_m = np.asarray(outbound_m, dtype=float)
     with np.errstate(invalid="ignore"):
-        return (length_m >= lower_m) & (length_m <= upper_m)
+        return (length_m >= lower_m) & (length_m <= upper_m) & np.isfinite(np.asarray(return_m, dtype=float))
 
 
 def two_relay_first_range_m(distance_km: float, tuning: Tuning) -> tuple[float, float]:

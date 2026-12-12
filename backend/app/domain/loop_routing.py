@@ -35,10 +35,12 @@ class LoopTurnarounds:
 
 @dataclass
 class PairStage:
-    """`select_pair_turnarounds`の1段の結果。`turnarounds`はこの段で新しく組み立てる組。`exhausted`は、1つ目の点も
-    1つ目ごとの2つ目もすべて出し切り、数を倍にしても新しい組が無いこと。"""
+    """`select_pair_turnarounds`の1段の結果。`turnarounds`はこの段で新しく組み立てる組。`all_firsts`は、1つ目の点を
+    すべて出し切り、1つ目の数を倍にしても新しい1つ目が無いこと。`exhausted`は、1つ目の点も1つ目ごとの2つ目もすべて
+    出し切り、数を倍にしても新しい組が無いこと。"""
 
     turnarounds: list[LoopTurnaround]
+    all_firsts: bool
     exhausted: bool
 
 
