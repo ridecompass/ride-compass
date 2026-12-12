@@ -9,11 +9,12 @@
 - 並びの鍵の中身（周回の1kmあたりの代償の秒・所要時間の無い候補を末尾へ回すこと） → `test_route_search.py`
 
 エンジンの代役は、各メソッドを`RoadGraphEngine`の同名メソッドの署名へ当ててから呼ぶ（`bound`）。応答を返すだけで、呼ばれ方を記録しない。
-代役が返す探索結果・経路は本物の型（`TracedLoop`・`LoopTurnaround`・`EvaluatedRoute`・`FixedLegs`・`ResolvedEnd`）で作る。
+代役が返す探索結果・経路は本物の型（`TracedLoop`・`LoopTurnarounds`・`PairStage`・`EvaluatedRoute`・`FixedLegs`・`ResolvedEnd`）で作る。
 探索の文脈（`context`）は戦略層にとって中身を読まない値で、読むのは評価とたどる段の段ごとの所要時間（`evaluate_steps_ms`・
 `trace_steps_ms`）だけのため、その属性だけを持つ器で渡す。
 """
 
+import dataclasses
 import logging
 from datetime import datetime
 from types import SimpleNamespace
@@ -21,7 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchMemoryBusyError
-from app.domain.loop_routing import LoopShape, LoopTurnaround, TracedLoop
+from app.domain.loop_routing import LoopShape, LoopTurnaround, LoopTurnarounds, PairStage, TracedLoop
 from app.domain.model_settings import ModelSettings
 from app.domain.route import Coordinates, EvaluatedRoute, RouteCandidate
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
@@ -81,10 +82,13 @@ def _as_engine(fake):
 
 class FakeEngine:
     """`RoadGraphEngine`の代役（層の境目）。`routes`は評価の答え（経路の鍵 → 候補）。終点は、`closes`を渡さなければ
-    目的地を置かないときだけ出発地（`True`を渡すと、目的地が出発地のNodeへ寄ったときの前段）。"""
+    目的地を置かないときだけ出発地（`True`を渡すと、目的地が出発地のNodeへ寄ったときの前段）。`pair_stages`は中継点2つの
+    周回の段の答えを順に並べたもので、出し切ったあとは組の無い出し切った段を返す。段の組のうち1kmあたりの費用が打ち切りの値を
+    超えるものは返さない（本物は見込みで打ち切る）。組み立てた1kmあたりの費用は、評価の答えの1kmあたりの費用。"""
 
     def __init__(self, *, routes=None, context=..., prepare_error=None, turnarounds=(), similar=(),
-                 fixed_error=None, via=(), fastest=None, build_error=None, drop_evaluated=False, closes=None):
+                 fixed_error=None, via=(), fastest=None, build_error=None, drop_evaluated=False, closes=None,
+                 pair_stages=None):
         self.settings = ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes())
         self.routes = routes or {}
         self.context = SimpleNamespace(evaluate_steps_ms={}, trace_steps_ms={}) if context is ... else context
@@ -97,6 +101,7 @@ class FakeEngine:
         self.build_error = build_error
         self.drop_evaluated = drop_evaluated
         self.closes = closes
+        self.pair_stages = None if pair_stages is None else iter(pair_stages)
 
     @_as_engine
     async def prepare(self, origin, points, radius_km, now, *, covering_edge_ids):
@@ -119,7 +124,21 @@ class FakeEngine:
 
     @_as_engine
     async def select_loop_turnarounds(self, context, fixed, distance_km, distance_tolerance_km, pool_size):
-        return list(self.turnarounds)
+        return LoopTurnarounds(list(self.turnarounds), self.pair_stages)
+
+    @_as_engine
+    async def select_pair_turnarounds(self, context, fixed, pairs, counts, previous, per_km_cap):
+        stage = next(pairs, PairStage([], all_firsts=True, exhausted=True))
+        kept = [turnaround for turnaround in stage.turnarounds if self._per_km(turnaround.data) <= per_km_cap]
+        return dataclasses.replace(stage, turnarounds=kept)
+
+    @_as_engine
+    def loop_cost_per_km(self, context, loop):
+        return self._per_km(loop)
+
+    def _per_km(self, loop):
+        route = self.routes[loop.data[0]]
+        return route.cost_seconds / route.distance_km
 
     @_as_engine
     async def trace_loop_from_turnaround(self, context, fixed, turnaround):
@@ -330,6 +349,70 @@ async def test_loops_that_all_fall_out_say_why(outcomes, reason, caplog):
 
     assert result.no_candidates_reason == reason + RETRY
     assert _warned(caplog)
+
+
+def _pairs(*stages: tuple[list[str], bool]) -> list[PairStage]:
+    """段ごとに（組み立てる組の鍵・出し切ったか）。"""
+    return [PairStage([_turnaround(_route(k)) for k in keys], exhausted, exhausted) for keys, exhausted in stages]
+
+
+async def test_loops_of_one_and_two_relays_are_taken_in_the_order_of_their_assembled_cost():
+    """中継点1つの周回が先に候補数だけ合格しても、組み立てた1kmあたりの費用がより安い2つの形があれば、高い1つの形と
+    入れ替わる。並べなければ、先に組み立てた形だけが返る。"""
+    penalties = {"single-dear": 30.0, "single-cheap": 10.0, "pair": 20.0}
+    engine = FakeEngine(turnarounds=[_turnaround(_route(k)) for k in ("single-dear", "single-cheap")],
+                        pair_stages=_pairs((["pair"], True)),
+                        routes={k: _candidate(k, p) for k, p in penalties.items()})
+
+    assert _keys((await _loops(engine, max_routes=2)).candidates) == ["single-cheap", "pair"]
+
+
+async def test_two_relay_loops_dearer_than_every_one_relay_loop_fill_the_candidates_left_empty():
+    """中継点1つの周回の合格が候補数に満たなければ、1つの形のどれより高い2つの形も候補の空きを埋める。1つの形の最安で
+    打ち切ると、出せる周回があるのに頼んだ数より少なく返る。"""
+    engine = FakeEngine(turnarounds=[_turnaround(_route("single"))], pair_stages=_pairs((["pair"], True)),
+                        routes={"single": _candidate("single", 10.0), "pair": _candidate("pair", 20.0)})
+
+    assert _keys((await _loops(engine, max_routes=2)).candidates) == ["single", "pair"]
+
+
+@pytest.mark.parametrize(
+    ("all_firsts", "stages"),
+    [(False, [(24, 2), (24, 4), (48, 4), (48, 8)]), (True, [(12, 4), (12, 8), (12, 16), (12, 32)])],
+    ids=["alternating", "firsts_used_up"],
+)
+def test_each_two_relay_stage_doubles_the_pairs_by_doubling_the_firsts_and_the_seconds_in_turn(all_firsts, stages):
+    """組の数が段ごとに4倍に増えると、生成の組み立ての時間が段ごとに4倍に伸びる。1つ目を出し切ったあとに1つ目を倍にすると、
+    新しい組が無いまま最安が下がらずに止まり、2つ目を増やした組を試さない。"""
+    counts, taken = route_generator.PAIR_START_COUNTS, []
+    for _ in stages:
+        counts = route_generator.next_pair_counts(counts, all_firsts)
+        taken.append(counts)
+
+    assert taken == stages
+
+
+@pytest.mark.parametrize(
+    ("second_stage", "third_taken"),
+    [(25.0, False), (15.0, True)],
+    ids=["no_cheaper_stops", "cheaper_goes_on"],
+)
+async def test_two_relay_stages_stop_once_a_doubled_stage_finds_nothing_cheaper(second_stage, third_taken):
+    """倍にした段で2つの形の最安が下がらなければ、次の段を組み立てない。下がれば続ける。止めないと、組の数が倍々に増え、
+    組み立ての時間が際限なく伸びる。"""
+    penalties = {"first": 20.0, "second": second_stage, "third": 5.0}
+    engine = FakeEngine(pair_stages=_pairs((["first"], False), (["second"], False), (["third"], False)),
+                        routes={k: _candidate(k, p) for k, p in penalties.items()})
+
+    assert ("third" in _keys((await _loops(engine, max_routes=3)).candidates)) is third_taken
+
+
+async def test_two_relay_stages_stop_when_every_pair_has_been_given():
+    """組を出し切った段のあとは、最安が下がっていても次の段を求めない。"""
+    engine = FakeEngine(pair_stages=_pairs((["first"], True), (["second"], False)),
+                        routes={k: _candidate(k) for k in ("first", "second")})
+
+    assert _keys((await _loops(engine)).candidates) == ["first"]
 
 
 # ---- 距離あり・置いた点あり ----

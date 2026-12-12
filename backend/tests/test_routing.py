@@ -17,7 +17,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from app.domain import routing, tree_paths
+from app.domain import route_search, routing, tree_paths
 from tests.search_graph_world import (
     LINE_EDGES,
     LINE_NODES,
@@ -101,6 +101,47 @@ def test_tree_cost_bound_cuts_no_state_within_the_length(seed, length_m):
     assert (full.state_cost[within] <= bound).all()
     cut = tree(cost_limit=bound)
     np.testing.assert_array_equal(cut.state_cost[within], full.state_cost[within])
+
+
+@given(seed=st.integers(0, 2**32 - 1), cap=st.floats(0.0, 800.0))
+def test_a_lower_bound_to_the_end_keeps_the_second_relays_within_the_cap(seed, cap):
+    """中継点2つの周回の2つ目を選ぶ木に、終点への下界（`cost_lower_bounds_to`）を足して`cap`で打ち切っても、見込み（真ん中の木＋
+    帰りの木）が`cap`以下の2つ目は、打ち切らない木と同じ見込みで同じ順に並ぶ。崩れると、打ち切りの内側で選ばれる2つ目が変わる。
+    真ん中は帰りと違う時刻ビンを引き、走った道の罰で高くなり、帰りの木は見込みに入らない2つ目での曲がりを含む——どれも
+    帰りの木の費用を下限にすると崩れる所なので、入力に持たせる。"""
+    rng = np.random.default_rng(seed)
+    lazy, _, structure = build_all(make_grid(6), TURN_SPEC)
+    states = structure.state_count
+    cost = rng.uniform(0.0, 50.0, (2, states))
+    cost[rng.random((2, states)) < 0.1] = np.inf
+    middle_cost = cost + np.where(rng.random(states) < 0.2, rng.uniform(0.0, 100.0, states), 0.0)
+    edge_length_m = rng.uniform(1.0, 200.0, states)
+    edge_seconds = rng.uniform(1.0, 10.0, (2, states))
+    end = lazy.node_id_to_index["n0_0"]
+    returning = routing.build_turn_expanded_tree(
+        structure, cost[0], edge_length_m, np.flatnonzero(structure.edge_to == end), lazy.node_count, reverse=True,
+        edge_seconds=edge_seconds[0], transition_cost=structure.turn_seconds,
+    )
+    bound = routing.cost_lower_bounds_to(routing.relaxed_graph(structure.edge_from, structure.edge_to, cost, lazy.node_count), end)
+    band = route_search.LengthBand(target_m=2000.0, tolerance_m=1500.0)
+
+    def within_cap(**kwargs):
+        middle = routing.build_turn_expanded_tree(
+            structure, middle_cost, edge_length_m, out_states(lazy, "n5_5"), lazy.node_count,
+            edge_seconds=edge_seconds, bin_seconds=20.0, transition_cost=structure.turn_seconds, **kwargs,
+        )
+        ids = np.flatnonzero(np.isfinite(middle.node_cost))
+        ordered = route_search.two_relay_seconds(
+            ids, 0.0, 0.0, middle.node_cost[ids], middle.node_length_m[ids],
+            returning.node_cost[ids], returning.node_length_m[ids], band,
+        )
+        estimate = middle.node_cost[ordered] + returning.node_cost[ordered]
+        return ordered[estimate <= cap], estimate[estimate <= cap]
+
+    full_ids, full_estimate = within_cap()
+    cut_ids, cut_estimate = within_cap(cost_limit=cap, node_lower_bound=bound)
+    np.testing.assert_array_equal(cut_ids, full_ids)
+    np.testing.assert_array_equal(cut_estimate, full_estimate)
 
 
 def test_tree_cost_bound_covers_the_waits_and_the_dearest_time_bin():

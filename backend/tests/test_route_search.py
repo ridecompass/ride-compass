@@ -5,7 +5,7 @@
 
 - 表示値の部品（ジオメトリの連結・標高の集約と逆回りの付け替え・周回の向きの比較）
 - 候補の並びの鍵（目的地の費用・周回の1kmあたりの代償の秒）
-- 探索の部品（繋ぎ目の候補・同点グループの試行順・中継点の帯）
+- 探索の部品（繋ぎ目の候補・中継点の帯と並べ方）
 - 経路の区間ごとの時刻（`route_passages`）を、探索の木が同じ経路へ付けた所要時間と突き合わせる
 
 ここでは見ないもの:
@@ -43,7 +43,6 @@ from app.domain.route_search import (
     alternative_via_nodes,
     candidate_order,
     leg_of_edge_by_half,
-    order_by_bearing_spread,
     order_by_cost_per_km,
     PER_KM_QUANTUM,
     prefers_reverse,
@@ -51,19 +50,22 @@ from app.domain.route_search import (
     relay_band,
     retrace_penalized,
     return_length_ratios,
-    second_relay_fits,
     distance_tolerance_km,
     reverse_leg_assignment,
     route_passages,
     transition_values_along,
+    turnaround_band,
     turnaround_ring_m,
     turnaround_separation,
-    two_relay_band,
+    two_relay_first_range_m,
+    two_relay_firsts,
+    two_relay_seconds,
+    LengthBand,
 )
 from app.domain.leg_costs import LegCostArrays
 from app.domain.routing import TurnExpandedTree, build_turn_expanded_tree
 from app.domain.tree_paths import NodeJunction, add_terminal_candidate
-from app.domain.geo import KM_PER_DEGREE_LATITUDE, LatLonPoint
+from app.domain.geo import KM_PER_DEGREE_LATITUDE
 from tests.tuning_fixture import TUNED, TUNING
 from tests.route_world import evaluated_route
 from tests.search_graph_world import LINE_EDGES, LINE_NODES, build_all, make_graph, state_index
@@ -305,51 +307,30 @@ def test_add_terminal_candidate_copies_every_field_from_the_forward_tree(node_be
 
 
 # --------------------------------------------------------------------------------------
-# 同点グループ内の試行順（方位の散らし）
-# --------------------------------------------------------------------------------------
-
-
-def test_order_by_bearing_spread_uses_ring_centre_closeness_before_anything_is_selected():
-    order = order_by_bearing_spread(
-        [10, 11, 12], [], {10: 0.0, 11: 90.0, 12: 180.0}, {10: 500.0, 11: 10.0, 12: 100.0}
-    )
-    assert order == [11, 12, 10]
-
-
-def test_order_by_bearing_spread_puts_the_most_distant_bearing_on_the_circle_first():
-    """同点候補が同じ方角に並ぶと、周回一覧が「似た向き」ばかりになる。方位の差は360度を跨ぐ——単純な
-    引き算だと350度と10度が「遠い」と誤判定される。"""
-    order = order_by_bearing_spread(
-        [10, 11], [99], {10: 10.0, 11: 90.0, 99: 350.0}, {10: 0.0, 11: 0.0}
-    )
-    assert order == [11, 10]
-
-
-# --------------------------------------------------------------------------------------
 # 候補の並べ方と、折返し点を探す範囲
 # --------------------------------------------------------------------------------------
 
 
-def _ranked_ids(ids, distance, cost_per_km, *, tie_by_distance):
+def _ranked_ids(ids, distance, cost_per_km):
     """どの候補も道のり2kmで、1kmあたりの費用（所要時間と代償の和）が`cost_per_km`秒。"""
-    ranking = rank_by_pareto_layers(
+    order = rank_by_pareto_layers(
         np.array(ids), np.array(distance, dtype=float), 2 * np.array(cost_per_km, dtype=float),
-        np.full(len(ids), 2000.0), max_items=10, max_examined=10, tie_by_distance=tie_by_distance, tuning=TUNED
+        np.full(len(ids), 2000.0), max_items=10, max_examined=10, tuning=TUNED
     )
-    return np.array(ids)[ranking.order].tolist()
+    return np.array(ids)[order].tolist()
 
 
 def test_rank_puts_the_pareto_layer_before_the_cost():
     """遠回りして負荷を避けた候補（7）だけが上位を占めず、近くて負荷を通る候補（5）も一覧に残る。
     両方に負ける候補（9）は費用が真ん中でも後ろへ回る。"""
-    assert _ranked_ids([5, 7, 9], [0.0, 2000.0, 2000.0], [50.0, 10.0, 30.0], tie_by_distance=False) == [7, 5, 9]
+    assert _ranked_ids([5, 7, 9], [0.0, 2000.0, 2000.0], [50.0, 10.0, 30.0]) == [7, 5, 9]
 
 
 def test_rank_treats_distances_within_the_calibrated_quantum_as_the_same():
     """距離の差が較正値の粒度に満たない候補は同じ距離とみなされ、費用だけで並ぶ。"""
     near = 0.4 * TUNING["search.pareto_distance_quantum_m"]
 
-    assert _ranked_ids([5, 7, 9], [0.0, near, near], [50.0, 10.0, 30.0], tie_by_distance=False) == [7, 9, 5]
+    assert _ranked_ids([5, 7, 9], [0.0, near, near], [50.0, 10.0, 30.0]) == [7, 9, 5]
 
 
 def test_alternative_routes_are_at_most_the_calibrated_stretch_of_the_cost_of_the_best():
@@ -372,12 +353,6 @@ def test_a_turnaround_closer_than_the_calibrated_separation_to_an_accepted_one_i
     assert (far_enough(2, [1]), far_enough(3, [1])) == (False, True)
 
 
-@pytest.mark.parametrize(("tie_by_distance", "expected"), [(True, [8, 3]), (False, [3, 8])])
-def test_rank_breaks_ties_by_distance_only_when_asked(tie_by_distance, expected):
-    """同じ層・同じ費用の中は、周回なら距離の鍵（リング中心からのずれ）の順、目的地なら番号の順。"""
-    assert _ranked_ids([3, 8], [60.0, 10.0], [20.0, 20.0], tie_by_distance=tie_by_distance) == expected
-
-
 def test_turnaround_ring_is_made_for_every_target_with_the_default_tolerance_and_estimate():
     """既定の許容の割合と周回の全長の見込みで、リングのどの往路から見込んだ全長も目標±許容に収まる。範囲が反転すると
     往路が見込みで全長を外れ、継いだ周回が距離の判定で落ちる。許容もリングも目標に比例するので、目標は1つで足りる。"""
@@ -385,7 +360,7 @@ def test_turnaround_ring_is_made_for_every_target_with_the_default_tolerance_and
     return_min, return_max = return_length_ratios(TUNED)
     tolerance_km = distance_tolerance_km(distance_km, TUNED)
 
-    lower_m, upper_m, _ = turnaround_ring_m(distance_km, tolerance_km, TUNED)
+    lower_m, upper_m = turnaround_ring_m(distance_km, tolerance_km, TUNED)
     assert lower_m < upper_m
     assert lower_m * (1.0 + return_min) >= (distance_km - tolerance_km) * 1000.0 - 1e-6
     assert upper_m * (1.0 + return_max) <= (distance_km + tolerance_km) * 1000.0 + 1e-6
@@ -395,15 +370,17 @@ def test_turnaround_ring_is_centered_on_the_target_when_the_tolerance_is_too_nar
     """許容が見込みの幅より狭いと`[(目標-許容)/MIN, (目標+許容)/MAX]`が逆転し、折返し点が1つも見つからない。置き直す
     先は見込みの中央で割った目標±許容で、見込みの下限で割ると往路が長い側に偏り、周回のほとんどが長すぎて落ちる。
     既定の見込み1.8〜2.2で目標10km±0.1kmの往路は、9.9km÷2.0〜10.1km÷2.0。"""
-    lower_m, upper_m, center_m = turnaround_ring_m(10.0, 0.1, TUNED)
-    assert (lower_m, upper_m, center_m) == pytest.approx((4950.0, 5050.0, 5000.0))
+    assert turnaround_ring_m(10.0, 0.1, TUNED) == pytest.approx((4950.0, 5050.0))
 
 
-def test_turnaround_ring_center_lies_inside_the_ring():
-    """折返し点の候補はリング中心に近い順に並ぶ。中心がリングの外にあると、リングの端の候補ばかりが先に試される。
-    許容が狭くリングが戻る場合は、リングだけが広がり中心は動かないので、ここでは戻らない許容で見る。"""
-    lower_m, upper_m, center_m = turnaround_ring_m(10.0, 2.0, TUNED)
-    assert lower_m <= center_m <= upper_m
+@pytest.mark.parametrize(("return_m", "in_band"), [(5000.0, True), (np.inf, False)], ids=["returns", "cannot_return"])
+def test_a_turnaround_from_which_the_end_cannot_be_reached_is_not_in_the_band(return_m, in_band):
+    """往路がリングに入っても、終点へ帰れない（一方通行の先等）点は帯に入らない。入ると、周回の見込みが求まらないまま
+    見込みの順の先頭に並んでプールを埋め、組み立てがどれも帰りの道が無いで落ちて、周回が返らない。"""
+    outbound_m = sum(turnaround_ring_m(10.0, 1.0, TUNED)) / 2
+
+    (inside,) = turnaround_band(np.array([outbound_m]), np.array([return_m]), 10.0, 1.0, TUNED)
+    assert bool(inside) is in_band
 
 
 @pytest.mark.parametrize(
@@ -423,61 +400,54 @@ def test_turnaround_ring_center_lies_inside_the_ring():
 def test_relay_band_takes_relays_whose_whole_estimate_of_the_route_fits_the_distance(outbound_m, shortest_m, in_band):
     """目標20km±1km、前段2km。テストの較正値の周回の見込み1.8〜2.2で、全長の見込みは前段＋往路＋帰りの最短×0.8〜1.2。
     帯から外れた中継点を選ぶと、帰りを探したあとの距離フィルタで落ち、候補が減る。"""
-    (inside,), _ = relay_band(2000.0, np.array([outbound_m]), np.array([shortest_m]), 20.0, 1.0, TUNED)
+    (inside,) = relay_band(2000.0, np.array([outbound_m]), np.array([shortest_m]), 20.0, 1.0, TUNED)
     assert bool(inside) is in_band
-
-
-def test_relay_band_ranks_relays_by_how_far_the_middle_of_the_estimate_is_from_the_target():
-    """見込みの中央（テストの較正値の周回の見込み1.8〜2.2で、帰り×1.0）が目標から遠いほど後ろに並ぶ。短すぎる経路も
-    長すぎる経路も同じに扱う。"""
-    _, closeness_m = relay_band(2000.0, np.array([2000.0, 4000.0]), np.array([5000.0, 5000.0]), 10.0, 1.0, TUNED)
-    assert closeness_m == pytest.approx([1000.0, 1000.0])
-
-
-@pytest.mark.parametrize(
-    ("outbound_m", "in_band", "closeness_m"),
-    [
-        (5999.0, False, 1001.0),  # 目標21km±3kmの1/3（6〜8km）より短い
-        (6000.0, True, 1000.0),
-        (8000.0, True, 1000.0),
-        (8001.0, False, 1001.0),
-        (np.nan, False, np.nan),  # 木が届かない点
-    ],
-)
-def test_two_relay_band_takes_relays_a_third_of_the_target_away(outbound_m, in_band, closeness_m):
-    """中継点2つの周回の中継点は、往路が全長の約1/3の点。外れた点を選ぶと、3つの区間を継いだ全長が目標に届かないか越える。"""
-    (inside,), (closeness,) = two_relay_band(np.array([outbound_m]), 21.0, 3.0)
-    assert bool(inside) is in_band
-    assert closeness == pytest.approx(closeness_m, nan_ok=True)
-
-
-@pytest.mark.parametrize(
-    ("straight_km", "outbound_m", "fits"),
-    [
-        # 帰り4km×0.8〜1.2の幅で見込む: 6 + 8.0×1.25 + 3.2〜4.8 = 19.2〜20.8km は目標20km±1kmに入る
-        (8.0, 4000.0, True),
-        (7.7, 4000.0, False),  # 下端18.825kmが短い（帰りを往路の1倍の1点で見込むと19.625kmで入ってしまう）
-        # 帰り6km×0.4の幅が許容の幅より広いので、全長を見込みの中央（6 + 直線×1.25 + 6）の1点で見る
-        (5.5, 6000.0, False),  # 18.875kmが短い
-        (7.1, 6000.0, True),  # 20.875km
-        (6.0, np.nan, False),  # 木が届かない点
-    ],
-)
-def test_second_relay_fits_when_the_estimate_of_the_whole_loop_fits_the_distance(straight_km, outbound_m, fits):
-    """1つ目の中継点（往路6km）から真北へ`straight_km`の点を、迂回率1.25で見込む（テストの較正値の周回の見込み1.8〜2.2）。
-    見込みが外れる組を選ぶと、継いだ周回が距離の足切りで落ち、探索が無駄になる。"""
-    first = LatLonPoint(35.0, 139.0)
-    (result,) = second_relay_fits(
-        6000.0, first, np.array([outbound_m]), np.array([35.0 + straight_km / KM_PER_DEGREE_LATITUDE]), np.array([139.0]),
-        1.25, 20.0, 1.0, TUNED,
-    )
-    assert bool(result) is fits
 
 
 def test_cost_per_km_order_treats_differences_below_the_quantum_as_ties():
     """1kmあたりの費用が刻み（`PER_KM_QUANTUM`）より小さく違う点は同点で、番号の順に並ぶ。刻みより大きく違えば費用の順。
-    中継点2つの周回の2つ目の点を、候補を選ぶほかの所と同じ同点の扱いで選ぶ。"""
+    刻みより細かい差で並びが入れ替わると、同じ条件の生成で返る周回が実行ごとに変わる。"""
     length_m = np.array([1000.0, 1000.0, 1000.0])
     cost = np.array([100.0 + PER_KM_QUANTUM * 0.2, 100.0, 100.0 - PER_KM_QUANTUM * 2])
     order = order_by_cost_per_km(np.array([4, 7, 9]), cost, length_m)
     assert np.array([4, 7, 9])[order].tolist() == [9, 4, 7]
+
+
+@pytest.mark.parametrize(("outbound_side", "chosen"), [("below", False), ("lower", True), ("upper", True), ("above", False)])
+def test_a_first_relay_of_two_is_taken_only_within_the_calibrated_range_of_the_target(outbound_side, chosen):
+    """中継点2つの周回の1つ目は、往路の実距離が目標の較正値の割合の範囲（両端を含む）に入る点。外の点から組むと、
+    3つの区間を継いだ全長が目標に届かないか越える。"""
+    lower_m, upper_m = two_relay_first_range_m(20.0, TUNED)
+    outbound_m = {"below": lower_m - 1.0, "lower": lower_m, "upper": upper_m, "above": upper_m + 1.0}[outbound_side]
+    firsts = two_relay_firsts(
+        np.array([3]), np.array([1000.0]), np.array([10000.0]), np.array([outbound_m]), np.array([35.0]),
+        np.array([139.0]), 20.0, TUNED,
+    )
+    assert (firsts == [3]) is chosen
+
+
+def test_first_relays_of_two_go_in_the_order_of_the_estimate_skipping_those_near_one_already_taken():
+    """1つ目は見込みの1kmあたりの費用の安い順に並び、先に並べた点から直線で目標×較正値の割合より近い点は飛ばす。
+    近い1つ目から組んだ周回は、同じ周回の変種にしかならない。"""
+    distance_km = 20.0
+    separation_km = distance_km * TUNING["search.two_relay_first_separation_ratio"]
+    north_km = np.array([separation_km - 0.1, separation_km + 0.1, 0.0])
+    outbound_m = np.full(3, sum(two_relay_first_range_m(distance_km, TUNED)) / 2)
+    firsts = two_relay_firsts(
+        np.array([1, 2, 3]), np.array([2000.0, 3000.0, 1000.0]), np.full(3, 10000.0), outbound_m,
+        35.0 + north_km / KM_PER_DEGREE_LATITUDE, np.full(3, 139.0), distance_km, TUNED,
+    )
+    assert firsts == [3, 2]
+
+
+def test_second_relays_go_in_the_order_of_the_estimate_of_the_three_legs_within_the_band():
+    """2つ目は、往路・1つ目から2つ目・帰りの見込みの長さの和が帯（両端を含む）に入る点を、費用の和の1kmあたりの安い順に
+    並べる。帯を外れる組・どこかの区間が届かない組を組み立てると、距離の判定で落ちるか探索が無駄になる。"""
+    band = LengthBand.from_km(20.0, 1.0)
+    ids = np.array([1, 2, 3, 4])
+    middle_length_m = np.array([7000.0, band.lower_m - 13000.0, band.upper_m - 13000.0 + 1.0, 7000.0])
+    seconds = two_relay_seconds(
+        ids, 1000.0, 6000.0, np.array([1000.0, 500.0, 500.0, np.inf]), middle_length_m,
+        np.full(4, 1000.0), np.full(4, 7000.0), band,
+    )
+    assert seconds.tolist() == [2, 1]

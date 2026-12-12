@@ -158,7 +158,16 @@ def _trace(
     leg_of_edge: list[int],
     waypoint_offsets: list[int],
 ) -> _Traced:
+    entries, turn_kickoffs, penalties, passages, cost = _path_cost(context, path, leg_of_edge)
     rows = [slice_row_of(context, index) for index in path]
+    return _Traced(edges_in_path, path, leg_of_edge, waypoint_offsets, rows, entries, turn_kickoffs,
+                   sum(penalties), passages, cost)
+
+
+def _path_cost(
+    context: RoadGraphContext, path: list[int], leg_of_edge: list[int],
+) -> tuple[list[int | None], list[float], list[float], list[EdgePassage], float]:
+    """経路の遷移の位置・漕ぎ出し・曲がる所の罰・区間の通過と、経路の費用（`domain/route_search.py: route_cost`）。"""
     entries = context.turn_structure.entries_along(path)
     # 経路を探索と同じ規則でたどった区間ごとの時刻。区間の到達予想と候補の所要時間が同じ時計を使う。
     turn_waits = transition_values_along(context.turn_structure.turn_seconds, entries)
@@ -166,9 +175,12 @@ def _trace(
     turn_kickoffs = transition_values_along(context.turn_structure.turn_kickoffs, entries)
     passages = route_passages(context.legs, turn_waits, path, leg_of_edge)
     turn_search = [wait + penalty for wait, penalty in zip(turn_waits, penalties, strict=True)]
-    cost = route_cost(passages, turn_search, turn_kickoffs, context.composer)
-    return _Traced(edges_in_path, path, leg_of_edge, waypoint_offsets, rows, entries, turn_kickoffs,
-                   sum(penalties), passages, cost)
+    return entries, turn_kickoffs, penalties, passages, route_cost(passages, turn_search, turn_kickoffs, context.composer)
+
+
+def traced_cost_seconds(context: RoadGraphContext, traced: TracedLoop) -> float:
+    """探索が組み立てた経路の、組み立てた向きの費用（秒）。評価で逆回りを比べる前の値で、候補を評価する前に並べるのに使う。"""
+    return _path_cost(context, traced.data, traced.leg_of_edge)[-1]
 
 
 def _orientation(context: RoadGraphContext, traced: _Traced) -> _Orientation:

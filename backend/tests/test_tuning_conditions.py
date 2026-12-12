@@ -72,7 +72,7 @@ def _speed_model() -> None:
 def _pareto() -> None:
     one = np.zeros(1)
     route_search.rank_by_pareto_layers(np.array([0]), one, one, np.ones(1),
-                                       max_items=1, max_examined=None, tie_by_distance=False, tuning=current_tuning())
+                                       max_items=1, max_examined=1, tuning=current_tuning())
 
 
 #: 使う所（入口が写した束を受ける計算）と、そこで計算が成り立たない値。
@@ -89,6 +89,10 @@ _UNUSABLE = [
     ("speed.walking_kmh", 0.0, _speed_model),
     ("search.retrace_penalty_multiplier", 0.5, lambda: route_search.retrace_penalized(np.zeros(1), np.zeros(1), current_tuning())),
     ("search.pareto_distance_quantum_m", 0.0, _pareto),
+    ("search.two_relay_first_min_ratio", -0.1, lambda: route_search.two_relay_first_range_m(20.0, current_tuning())),
+    ("search.two_relay_first_max_ratio", 0.0, lambda: route_search.two_relay_first_range_m(20.0, current_tuning())),
+    ("search.two_relay_first_separation_ratio", 0.0, lambda: route_search.two_relay_firsts(
+        *(np.zeros(0),) * 6, 20.0, current_tuning())),
     ("search.alternative_max_cost_stretch", 0.5,
      lambda: route_search.alternative_via_nodes(np.ones(1), np.ones(1, dtype=bool), current_tuning())),
     ("avoidance.avoid_cost_multiplier", 0.5, lambda: level_multipliers(current_tuning())),
