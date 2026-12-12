@@ -50,15 +50,17 @@ function CardValue({ text, best }: { text: string; best: boolean }) {
   );
 }
 
-/** カードの名前の下の、見比べる値の列（所要時間・距離・負荷）。`best`は`bestCardValues`が一覧の候補から出したもの。 */
+/** カードの見比べる値。2列の格子の項目として、所要時間を右の列へ寄せ、距離・負荷を2列にまたがせる。`best`は`bestCardValues`が一覧の候補から出したもの。 */
 export function CandidateCardFigures({ route, best }: { route: RouteCandidate; best: BestCardValues }) {
   const t = useTranslations("route");
   const tCommon = useTranslations("common");
   const textOf = (column: RouteFigure) => cardFigure(column, route)?.text ?? "—";
   return (
     <>
-      <CardValue text={textOf("duration")} best={best.duration.has(route.id)} />{" "}
-      <span className="text-caption font-normal text-muted">
+      <span className="justify-self-end">
+        <CardValue text={textOf("duration")} best={best.duration.has(route.id)} />
+      </span>{" "}
+      <span className="text-caption col-span-2 font-normal text-muted">
         <CardValue text={textOf("distance")} best={best.distance.has(route.id)} />
         {tCommon("listSeparator")}
         {t.rich("outcome.burden", {

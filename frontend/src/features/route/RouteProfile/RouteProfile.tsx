@@ -24,8 +24,8 @@ import { bandLegendRows, layerBand, layerLine, layerValueAtKm, type BandLayer, t
 import ProfileLayerPicker, { ProfilePickerButton } from "./ProfileLayerPicker";
 import { useChosenProfileLayers, type ProfileLayerSelection } from "./useProfileLayers";
 
-/** 段ごとの図の高さ。標高の図は走行中に遠目で読むので、結果の図より高くする。 */
-const ELEVATION_HEIGHT = { result: "4rem", riding: "4.5rem" } as const;
+/** 段ごとの図の高さ。結果の標高の図は2本指で広げる指を置けるよう高くし、走行中の図は地図を広く残すよう低くする。 */
+const ELEVATION_HEIGHT = { result: "7rem", riding: "4.5rem" } as const;
 const BURDEN_HEIGHT = "0.9rem";
 const BAND_HEIGHT = "0.6rem";
 /** 標高の線の上下に空ける余白（描画の縦座標）。最高・最低の点が枠に貼り付かないようにする。 */
