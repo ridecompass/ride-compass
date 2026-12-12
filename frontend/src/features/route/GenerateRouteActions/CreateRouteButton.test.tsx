@@ -16,24 +16,21 @@ import CreateRouteButton from "./CreateRouteButton";
 const PROGRESS = translate("route.generation.running", { seconds: "3" });
 
 describe("生成", () => {
-  it.each<[string, { running: boolean; conditionsDirty: boolean; markDirty?: boolean }, string]>([
+  it.each<[string, { running: boolean; conditionsDirty: boolean }, string]>([
     ["作っている間は、進み方", { running: true, conditionsDirty: false }, PROGRESS],
     [
       "条件を変えたあとは、変えたことを添えた名前",
       { running: false, conditionsDirty: true },
-      translate("route.generate.nameDirty", { dirty: CONDITIONS_DIRTY_TEXT }),
-    ],
-    [
-      "条件を変えても知らせを外せば、ボタンの名前",
-      { running: false, conditionsDirty: true, markDirty: false },
-      translate("route.generate.name"),
+      translate("route.generation.dirtyName", {
+        name: translate("route.generate.name"),
+        dirty: CONDITIONS_DIRTY_TEXT,
+      }),
     ],
     ["それ以外は、ボタンの名前", { running: false, conditionsDirty: false }, translate("route.generate.name")],
-  ])("名前は、%s", (_, { markDirty, ...state }, name) => {
+  ])("名前は、%s", (_, state, name) => {
     render(
       <CreateRouteButton
         generation={{ ...IDLE_GENERATION, ...state, progressLabel: state.running ? PROGRESS : undefined }}
-        markDirty={markDirty}
       />,
     );
     expect(screen.getByRole("button", { name })).toBeInTheDocument();

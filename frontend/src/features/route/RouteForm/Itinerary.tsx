@@ -7,37 +7,26 @@ import PointMark from "@/components/PinMark/PointMark";
 import { Button } from "@/components/ui/Button/Button";
 import { LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ValueChip } from "@/components/ValueChip/ValueChip";
-import type { ComparedField } from "@/features/route/generationRequest";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
-import { CONDITIONS_DIRTY_TEXT } from "@/features/route/useRouteGeneration";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { type DistanceConditions, DistanceSetting, distanceText } from "./DistanceSetting";
 import { POINT_ROW_FRAME } from "./PointRow";
 
-/** 旅程に置く走行条件の札（出発時刻・巡航速度）。走行条件は別の機能が持つので、ページが札を組んで渡す。`disclosure` は ▽ を付けるか、
- * `changed` は候補を作ったときから変えたことの読み上げの文（あれば札を注意の色にする）。 */
+/** 旅程に置く走行条件の札（出発時刻・巡航速度）。走行条件は別の機能が持つので、ページが札を組んで渡す。`disclosure` は ▽ を付けるか。 */
 export interface ItineraryRide {
-  departure: (disclosure: boolean, changed?: string) => ReactNode;
-  speed: (disclosure: boolean, changed?: string) => ReactNode;
+  departure: (disclosure: boolean) => ReactNode;
+  speed: (disclosure: boolean) => ReactNode;
 }
 
-export function DistanceChip({
-  conditions,
-  disclosure,
-  changed,
-}: {
-  conditions: DistanceConditions;
-  disclosure: boolean;
-  changed?: string;
-}) {
+export function DistanceChip({ conditions, disclosure }: { conditions: DistanceConditions; disclosure: boolean }) {
   const t = useTranslations("route.routeForm");
   const label = t("distanceChip", {
     loop: String(conditions.loop),
     value: distanceText(conditions.distanceTargeted, conditions.distanceInput),
   });
   return (
-    <ValueChip name={label} usage={t("distanceUsage")} disclosure={disclosure} changed={changed} label={label}>
+    <ValueChip name={label} usage={t("distanceUsage")} disclosure={disclosure} label={label}>
       <DistanceSetting conditions={conditions} />
     </ValueChip>
   );
@@ -108,32 +97,23 @@ interface ClosedItineraryProps {
   originLocated: boolean;
   /** 経由地の丸を押した（経由地の行を見せる段へ上げる）。 */
   onOpenWaypoints: () => void;
-  /** 表示中の候補を作ったときから変えた条件。札に出る欄を注意の色にする（候補の板）。 */
-  changedConditions?: readonly ComparedField[];
 }
 
 /**
  * スマホの板の閉じた段の旅程: 出発の印・出発時刻 → 巡航速度・距離 → 経由地の件数 → 終わりの印を横の1本の線に並べる。経由地の名前は
  * 出さず件数の丸1つにするので、経由地の数と名前の長さで帯の幅と高さは変わらない。
  */
-export function ClosedItinerary({
-  ride,
-  conditions,
-  originLocated,
-  onOpenWaypoints,
-  changedConditions = [],
-}: ClosedItineraryProps) {
+export function ClosedItinerary({ ride, conditions, originLocated, onOpenWaypoints }: ClosedItineraryProps) {
   const t = useTranslations("route.pointList");
   const { loop, waypoints, destination } = conditions;
   const pending = !loop && destination === null;
-  const changed = (field: ComparedField) => (changedConditions.includes(field) ? CONDITIONS_DIRTY_TEXT : undefined);
   return (
     <div className="flex items-center gap-0.5">
       <PointMark role="origin" originLocated={originLocated} size="mark" />
-      {ride.departure(false, changed("startTime"))}
+      {ride.departure(false)}
       <Leg />
-      {ride.speed(false, changed("assumedSpeedKmh"))}
-      <DistanceChip conditions={conditions} disclosure={false} changed={changed("distanceKm")} />
+      {ride.speed(false)}
+      <DistanceChip conditions={conditions} disclosure={false} />
       <Leg pending={pending} />
       {waypoints.length > 0 && (
         <>

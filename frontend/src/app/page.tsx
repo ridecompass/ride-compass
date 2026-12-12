@@ -7,7 +7,6 @@ import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import RouteForm from "@/features/route/RouteForm/RouteForm";
 import { ClosedItinerary } from "@/features/route/RouteForm/Itinerary";
-import type { ComparedField } from "@/features/route/generationRequest";
 import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
@@ -174,28 +173,9 @@ function HomeMap({ open }: { open: boolean }) {
     linkedSpeed: mapView.lensConditions.includes("speed_kmh"),
   };
   const rideChips = {
-    departure: (disclosure: boolean, changed?: string) => (
-      <DepartureChip ride={rideConditionProps} disclosure={disclosure} changed={changed} />
-    ),
-    speed: (disclosure: boolean, changed?: string) => (
-      <SpeedChip ride={rideConditionProps} disclosure={disclosure} changed={changed} />
-    ),
+    departure: (disclosure: boolean) => <DepartureChip ride={rideConditionProps} disclosure={disclosure} />,
+    speed: (disclosure: boolean) => <SpeedChip ride={rideConditionProps} disclosure={disclosure} />,
   };
-
-  // スマホの板の横の旅程の帯（条件の顔の閉じた段と、候補の顔）。`changedConditions` は候補を作ったときから変えた条件（候補の顔）。
-  // 経由地の丸を押すと、条件の顔の経由地の行を開いた段で見せる。
-  const closedItinerary = (changedConditions?: readonly ComparedField[]) => (
-    <ClosedItinerary
-      ride={rideChips}
-      conditions={conditions}
-      originLocated={originLocated}
-      onOpenWaypoints={() => {
-        openConditions();
-        panels.setSheetLevel("open");
-      }}
-      changedConditions={changedConditions}
-    />
-  );
 
   const routePanelsProps = {
     panels,
@@ -227,10 +207,20 @@ function HomeMap({ open }: { open: boolean }) {
         savedPlaces={savedPlaces}
         placing={tapMode === "points"}
         ride={rideChips}
-        closedItinerary={closedItinerary()}
+        // スマホの板の閉じた段の横の旅程の帯。経由地の丸を押すと、経由地の行を開いた段で見せる。
+        closedItinerary={
+          <ClosedItinerary
+            ride={rideChips}
+            conditions={conditions}
+            originLocated={originLocated}
+            onOpenWaypoints={() => {
+              openConditions();
+              panels.setSheetLevel("open");
+            }}
+          />
+        }
       />
     ),
-    outcomeItinerary: closedItinerary(route.generation.changedConditions),
     detailsBody: <RouteDetailsForm conditions={conditions} roadTabMap={mapView.roadTabMap} />,
     // 「走行開始」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は
     // 出さない（選び直すと走行モードはそのまま新しい候補を追う）。
@@ -297,6 +287,11 @@ function HomeMap({ open }: { open: boolean }) {
             onFocusPoint={setFocusPoint}
             isMobile={isMobile}
             sheetExpanded={sheetExpanded}
+            // スマホで候補の板を出している間は開いた段にし、押した区間を道のりのグラフで選んだ形で見せる。ほかの顔・板を出していない
+            // 間は、覚えた段を変えない。
+            onRouteSegmentPick={() => {
+              if (isMobile && panels.panelsShown && panels.mobileFace === "routeOutcome") panels.setSheetLevel("open");
+            }}
             usageGuideActive={usageGuideActive}
             onUsageGuideEnd={() => setUsageGuideActive(false)}
             // 最初の画面の後ろでは、初回の案内を出さない（済んでから地図の上に出す）。

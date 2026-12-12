@@ -9,8 +9,6 @@ import {
   routeGenerateResponseFixture,
 } from "./fixtures";
 
-/** 区間ごとの負荷の図を開くボタンの名前（後ろに「›」が付くので、名前がこれで始まる）。 */
-const STARTS_WITH_DIFFICULTY_CHART = new RegExp(`^${translate("route.difficulty.chart")}`);
 /** 道のりのグラフの、なぞって地点を選ぶ図の名前（後ろに今の地点が付く）。 */
 const STARTS_WITH_PROFILE_CHART = new RegExp(`^${translate("route.profile.chart")}`);
 const SHOW_SEGMENT = translate("route.segment.showOnMap");
@@ -73,15 +71,13 @@ test("モバイル: 標高グラフの図は見出しのボタンに隠れず、
   const rideBox = (await ride.boundingBox())!;
   expect(rideBox.x + rideBox.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
 
-  // スマホのグラフは、候補の顔の「区間ごとの負荷 ›」で開く詳細の顔にある。
-  await sheet.getByRole("button", { name: STARTS_WITH_DIFFICULTY_CHART }).click();
+  // スマホのグラフは、候補の顔の開いた段のカードの下にある。
   const resultGraph = (await sheet.getByRole("slider", { name: STARTS_WITH_PROFILE_CHART }).boundingBox())!;
   const picker = (await sheet.getByRole("button", { name: translate("route.profile.layerPicker") }).boundingBox())!;
   // 見出しのボタンは図の上の段にあり、板の右端からはみ出さない。
   expect(picker.y + picker.height).toBeLessThanOrEqual(resultGraph.y);
   expect(picker.x + picker.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
 
-  await sheet.getByRole("button", { name: translate("route.panels.backToOutcome") }).click();
   await ride.click();
   const rideGraph = (await page
     .getByRole("region", { name: translate("ride.bottom.profile") })
@@ -106,7 +102,6 @@ test.describe("タッチ端末", () => {
     await page.setViewportSize({ ...MOBILE_VIEWPORT, height: 320 });
     const sheet = await generateRoutes(page);
     await expandMobileSheet(sheet);
-    await sheet.getByRole("button", { name: STARTS_WITH_DIFFICULTY_CHART }).click();
     const graph = sheet.getByRole("slider", { name: STARTS_WITH_PROFILE_CHART });
 
     const scrollBody = (to?: number) =>

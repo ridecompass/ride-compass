@@ -52,8 +52,6 @@ export function usePagePanels({
   const [chosenFace, setMobileFace] = useState<Panel>("routeSettings");
   // 候補が無い間（全部消した・最初の生成が0件だった）は、候補の顔を選んでいても条件の顔で見せる。
   const mobileFace: Panel = hasRoutes ? chosenFace : "routeSettings";
-  // 候補の顔で、選んだ候補の詳細（区間ごとの負荷・注意）を出しているか。新しい候補が届いたら、候補のカードへ戻す。
-  const [outcomeDetail, setOutcomeDetail] = useState(false);
   useEffect(() => removeStoredValue(RETIRED_SHEET_LEVEL_STORAGE_KEY), []);
   const [sheetLevel, setSheetLevel] = useStoredState<SheetLevel>(
     SHEET_LEVEL_STORAGE_KEY,
@@ -71,7 +69,6 @@ export function usePagePanels({
   // モバイルの板を候補の顔で開いて見せる。
   const showMobileOutcome = useCallback(() => {
     setMobileFace("routeOutcome");
-    setOutcomeDetail(false);
     setSheetLevel("open");
   }, [setSheetLevel]);
 
@@ -134,8 +131,6 @@ export function usePagePanels({
     toggleSidebar: () => setSidebarCollapsed((v) => !v),
     mobileFace,
     setMobileFace,
-    outcomeDetail,
-    setOutcomeDetail,
     sheetLevel,
     setSheetLevel,
     toggleRidePanel,

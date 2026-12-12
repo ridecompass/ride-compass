@@ -22,8 +22,6 @@ interface ValueChipProps {
   /** ▽ を付け、押すと開くことを示す。付けない札は狭い横の帯向けで、左右の余白も詰める。 */
   disclosure: boolean;
   linked?: boolean;
-  /** 候補を作ったときから値を変えたことの読み上げの文。あれば札を注意の色にする。 */
-  changed?: string;
   /** 札の文字。 */
   label: ReactNode;
   /** 吹き出しの中の部品。 */
@@ -34,23 +32,16 @@ interface ValueChipProps {
  * 値の札: 押すと、その値の部品だけを吹き出しで板の上に開く。開いている札は、押した部品と分かるよう選んだ見た目にする
  * （Radix が付ける `data-state=open` を Button の見た目が読む）。
  */
-export function ValueChip({ name, usage, disclosure, linked = false, changed, label, children }: ValueChipProps) {
-  const description = [linked ? LENS_LINK_DESCRIPTION : undefined, changed].filter(Boolean).join(" ");
+export function ValueChip({ name, usage, disclosure, linked = false, label, children }: ValueChipProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button
           variant="secondary"
           size="md"
-          className={cn(
-            "flex-none gap-1 tabular-nums",
-            disclosure ? "px-2" : "px-1",
-            linked && LENS_LINK_CLASS,
-            changed !== undefined && "border-warning-strong bg-warning-soft",
-          )}
+          className={cn("flex-none gap-1 tabular-nums", disclosure ? "px-2" : "px-1", linked && LENS_LINK_CLASS)}
           aria-label={name}
-          aria-description={description || undefined}
-          data-changed={changed !== undefined || undefined}
+          aria-description={linked ? LENS_LINK_DESCRIPTION : undefined}
           usage={usage}
         >
           {label}
