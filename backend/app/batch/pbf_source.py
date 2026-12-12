@@ -20,8 +20,12 @@ from app.domain.geo import to_degrees
 #: way1件ぶんの生データ（id・タグ・参照ノードid列）と、要るノードの位置（参照ノードの座標は`NodePositions.lookup`で引く）。
 _WaySink = Callable[[dict, "NodePositions"], None]
 
-#: 関係1件ぶんの生データ（id・タグ・メンバーの並び（種類`n`・`w`・`r`, 役割, id））と、選んだ点の位置（緯度, 経度。PBFに無ければNone）。
-_RelationSink = Callable[[dict, tuple[float, float] | None], None]
+#: 関係の位置の候補にするメンバー（種類`n`の点か`w`の道か`r`の関係, id）。
+RelationAnchor = tuple[str, int]
+
+#: 関係1件ぶんの生データ（id・タグ・メンバーの並び（種類`n`・`w`・`r`, 役割, id））と、位置の候補の点の位置（緯度, 経度。
+#: 候補の並びのまま、道の候補はその道の点の並びに開く。PBFに位置の無い点は入らない）。
+_RelationSink = Callable[[dict, list[tuple[float, float]]], None]
 
 #: node1件ぶんの生データ（id・タグ・座標）と、要るノードの位置（tag_filterを通ったwayが参照するかは`NodePositions.wants`）。
 _NodeSink = Callable[[dict, "NodePositions"], None]
@@ -170,28 +174,55 @@ def stream_ways(
 
 def stream_relations(
     pbf_path: str | Path,
-    anchor: Callable[[dict[str, str], list[tuple[str, str, int]]], int | None],
+    anchors: Callable[[dict[str, str], list[tuple[str, str, int]]], list[RelationAnchor]],
     sink: _RelationSink,
 ) -> None:
-    """PBF内の関係のうち、`anchor`（タグとメンバーの並びから、位置を持たせる点のidを返す。採らない関係はNone）が点を選んだものを、
-    その点の位置と一緒にsinkへ流す（ブロッキング）。1回目で関係だけを読んで点を集め、2回目でnodeだけを読んでその点の位置を持つ
-    （pyosmium の`FileProcessor.with_locations`は読んだノードの位置を全部メモリに持つので使わず、選んだ点の位置だけを持つ）。
+    """PBF内の関係のうち、`anchors`（タグとメンバーの並びから、位置の候補にするメンバーの並びを返す。採らない関係は空）が候補を
+    選んだものを、候補の点の位置と一緒にsinkへ流す（ブロッキング）。道の候補は、その道の全部の点を並びの順に候補にする。関係の候補
+    は、その関係も採っていれば、その候補をたどった先の点を候補にする（同じ関係を2回たどらないので、輪になっていても止まる）。
+
+    pyosmium の`FileProcessor.with_locations`は読んだノードの位置を全部メモリに持つので使わず、要る点の位置だけを持つ。そのため
+    PBFを候補の種類の分だけ読む: 関係だけを読んで候補を集め、道の候補があれば道だけを読んでその点の並びを持ち、nodeだけを読んで
+    点の位置を持つ。持つのは採った関係と、候補の道の点の並びと、それらの点の位置だけ。pyosmiumのidの絞り
+    （`osmium.filter.IdFilter`）は件数でなくidの幅で大きくなるので使わず、点は`NodePositions`の二分探索で、道はidの集合で絞る。
     """
     path = str(pbf_path)
-    taken: list[tuple[dict, int]] = []
+    taken: dict[int, tuple[dict, list[RelationAnchor]]] = {}
     for relation in osmium.FileProcessor(path, osmium.osm.RELATION):
         if not isinstance(relation, osmium.osm.Relation):
             continue
         tags = _tags(relation)
         members = [(member.type, member.role, member.ref) for member in relation.members]
-        node_id = anchor(tags, members)
-        if node_id is not None:
-            taken.append(({"id": relation.id, "tags": tags, "members": members}, node_id))
-    positions = NodePositions(np.unique(np.array([node_id for _, node_id in taken], dtype=np.int64)))
+        candidates = anchors(tags, members)
+        if candidates:
+            taken[relation.id] = ({"id": relation.id, "tags": tags, "members": members}, candidates)
+    wanted_ways = {ref for _, candidates in taken.values() for kind, ref in candidates if kind == "w"}
+    way_nodes: dict[int, array] = {}
+    if wanted_ways:
+        for way in osmium.FileProcessor(path, osmium.osm.WAY):
+            if isinstance(way, osmium.osm.Way) and way.id in wanted_ways:
+                way_nodes[way.id] = array("q", (node.ref for node in way.nodes))
+
+    def anchor_nodes(candidates: list[RelationAnchor], visited: set[int]) -> list[int]:
+        nodes: list[int] = []
+        for kind, ref in candidates:
+            if kind == "n":
+                nodes.append(ref)
+            elif kind == "w":
+                nodes.extend(way_nodes.get(ref, ()))
+            elif ref in taken and ref not in visited:
+                visited.add(ref)
+                nodes.extend(anchor_nodes(taken[ref][1], visited))
+        return nodes
+
+    relation_nodes = [(raw, anchor_nodes(candidates, {raw["id"]})) for raw, candidates in taken.values()]
+    positions = NodePositions(np.unique(np.array(
+        [node_id for _, nodes in relation_nodes for node_id in nodes], dtype=np.int64)))
     batch = _PositionBatch(positions)
     for node in osmium.FileProcessor(path, osmium.osm.NODE):
         if isinstance(node, osmium.osm.Node) and node.location.valid():
             batch.add(node.id, node.location)
     batch.flush()
-    for raw, node_id in taken:
-        sink(raw, positions.lookup([node_id]).get(node_id))
+    for raw, nodes in relation_nodes:
+        located = positions.lookup(nodes)
+        sink(raw, [located[node_id] for node_id in nodes if node_id in located])

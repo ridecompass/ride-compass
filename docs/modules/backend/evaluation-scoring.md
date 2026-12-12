@@ -263,7 +263,7 @@
 | `w` | 生の道（`source_features`の`source='osm_way'`のうち道路網に入れる道［`domain/traffic.py: route_network_way_sql`］を、よく引くタグを列へ出した副問い合わせ。`infrastructure/source_models.py: ways_source_sql`） | `surface`・`lit`・`maxspeed_kmh`・`bridge`・`smoothness`等 |
 | `re` | 区間の行（`road_edges`） | `highway`・距離（密度の分母） |
 | `em` | 区間に付く値（主キーが区間の鍵の派生の表） | 標高・件数の密度・区間単位の土地被覆 |
-| `wm` | 道1本に付く値（主キーが道の鍵の派生の表） | way単位の土地被覆・道の曲がり具合等 |
+| `wm` | 道1本に付く値（主キーが道の鍵の派生の表） | way単位の土地被覆・道の曲がり具合・自転車ルートの関係等 |
 
 `em`・`wm`を与えるJOINは、どの経路でも`material_joins.py: material_from_clause`が組み立てる。式が読む列を
 宣言（`derived_models.py`）から引き、その列を持つ表だけを主キーで外部結合する。宣言に無い列を読む式は組み立てる時点で

@@ -60,6 +60,7 @@ class Source(StrEnum):
     OSM_WAY = "osm_way"
     OSM_NODE = "osm_node"
     OSM_RESTRICTION = "osm_restriction"
+    OSM_BICYCLE_ROUTE = "osm_bicycle_route"
     ACCIDENT = "accident"
     OVERTURE_PLACE = "overture_place"
     BUNKA_HERITAGE = "bunka_heritage"
@@ -279,10 +280,17 @@ _NODES_SELECT = f"SELECT natural_key::bigint AS osm_node_id, geom, attrs AS tags
 NODES_SOURCE_SQL = f"({_NODES_SELECT} WHERE source = '{Source.OSM_NODE}')"
 
 
-#: 曲がりの禁止の関係の生データの全行（関係の id・タグ・メンバーの並びの JSON の文字。並びは
-#: `batch/source_adapters/osm_pbf.py: relation_payload`の形）。
-OSM_RESTRICTIONS_SOURCE_SQL = (f"(SELECT natural_key::bigint AS relation_id, attrs AS tags, convert_from(payload, 'UTF8') AS members"
-                               f" FROM {_TABLE} WHERE source = '{Source.OSM_RESTRICTION}')")
+def _relations_sql(source: Source) -> str:
+    """関係のソースの生データの全行（関係の id・タグ・メンバーの並びの JSON の文字。並びは
+    `batch/source_adapters/osm_pbf.py: relation_payload`の形）。"""
+    return (f"(SELECT natural_key::bigint AS relation_id, attrs AS tags, convert_from(payload, 'UTF8') AS members"
+            f" FROM {_TABLE} WHERE source = '{source}')")
+
+
+#: 曲がりの禁止の関係の生データの全行。
+OSM_RESTRICTIONS_SOURCE_SQL = _relations_sql(Source.OSM_RESTRICTION)
+#: 自転車ルートの関係の生データの全行。
+OSM_BICYCLE_ROUTES_SOURCE_SQL = _relations_sql(Source.OSM_BICYCLE_ROUTE)
 
 
 def nodes_lookup_sql(key_expr: str) -> str:

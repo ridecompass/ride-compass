@@ -55,6 +55,7 @@ from sqlalchemy import text
 
 from app.batch import (
     derive_addresses,
+    derive_bicycle_routes,
     derive_counts,
     derive_elevation,
     derive_landcover,
@@ -151,6 +152,8 @@ STAGES: tuple[DeriveStage, ...] = (
     DeriveStage("directions", derive_way_directions, frozenset({Source.OSM_WAY}), ("topology",), ("way_directions",),
                 {"named_gap_m": DIVIDED_NAMED_GAP_ID, "geometric_gap_m": DIVIDED_GEOMETRIC_GAP_ID,
                  "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID}),
+    DeriveStage("bicycle_routes", derive_bicycle_routes, frozenset({Source.OSM_BICYCLE_ROUTE}), ("topology",),
+                ("way_bicycle_routes",)),
     # 交通規制の段は、道の物理の通行方向を向きの段の表から読む。
     DeriveStage("traffic_regulations", derive_traffic_regulations,
                 frozenset({Source.JARTIC_REGULATION, Source.OSM_WAY, Source.OSM_RESTRICTION}),

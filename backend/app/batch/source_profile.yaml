@@ -39,6 +39,21 @@ sources:
     rows:
       # osm_way と同じ PBF を読む。
       referenced_by: osm_way
+      # どれか1つの条件に合う関係を採る。1つの条件の中はAND。
+      any_of:
+        - type: restriction
+
+  # 自転車ルートの関係（荒川サイクリングロード等）。タグとメンバーの並びを全部持ち、どの道がどのルートに入るかは派生が読む。
+  # 条件は`domain/bicycle_routes.py: ROUTE_RELATION_RULES`と同じでなければ読み込みで落ちる。条件に合うルートのほかに、ルートの一部に
+  # なりうる関係（`domain/bicycle_routes.py: is_route_part`）も採る。
+  # 位置はメンバーの道の点を並びの順に見て範囲に入る最初の点で、範囲もその点で絞る（道のソースと同じく、点が1つでも入れば採る）。
+  - name: osm_bicycle_route
+    adapter: osm_pbf_route
+    rows:
+      referenced_by: osm_way
+      any_of:
+        - type: [route, superroute]
+          route: [bicycle, mtb]
 
   # --- 年次の統計 -----------------------------------------------------------
   # 絞りは target.bbox で行う。行政区画で絞ると採番の異なるコード表（警察庁独自 vs JIS）の
