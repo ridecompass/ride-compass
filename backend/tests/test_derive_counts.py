@@ -23,6 +23,7 @@ from tests.source_ingest import (
     derive_nodes_at_default_radius,
     ingest_records,
     point_record,
+    way_record,
     zigzag_point,
     zigzag_way_record,
 )
@@ -35,7 +36,7 @@ BASE_LON, BASE_LAT = WAY_ORIGIN
 
 
 #: (wayのid, 参照ノードid列)。道100〜300はノード3で接し、道400・500が輪を閉じる（区間を作る段は行き止まりの枝を
-#: 道路網に入れない）。
+#: 道路網に入れない）。道600は、道500の途中のノード2から南へ出る行き止まりの枝で、道路網に入らない。
 WAYS: tuple[tuple[int, list[int]], ...] = (
     (300, [1, 3]),
     (200, [3, 4]),
@@ -43,6 +44,7 @@ WAYS: tuple[tuple[int, list[int]], ...] = (
     (400, [4, 5]),
     (500, [4, 2, 0, 1]),
 )
+DEAD_END = 600
 TIED_NODE = 3
 #: 道300（ノード1から3へ東西に延びる）の中ほど。ほかの道はここから約90m以上離れる。
 BESIDE_WAY = (BASE_LON + WAY_STEP * 2, BASE_LAT + WAY_STEP)
@@ -78,7 +80,10 @@ async def _stop_counts(conn: asyncpg.Connection) -> dict[int, dict[str, float]]:
 async def counts_conn(derive_conn):
     """テストごとに同じ生データから作り直す。どのテストも生データと派生の表を書き換えるため。"""
     await empty_ingested_tables(derive_conn)
-    await ingest_records("osm_way", [zigzag_way_record(*way) for way in WAYS], conn=derive_conn)
+    lon, lat = zigzag_point(2)
+    await ingest_records("osm_way", [
+        *(zigzag_way_record(*way) for way in WAYS),
+        way_record(DEAD_END, [(lon, lat), (lon, lat - WAY_STEP)], [2, DEAD_END])], conn=derive_conn)
     await derive_topology.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
     await derive_counts_at_default_tuning(derive_conn)
     return derive_conn
@@ -121,14 +126,16 @@ async def test_rerun_on_changed_input_keeps_no_count_the_input_no_longer_support
 
 async def test_a_barrier_at_a_junction_is_not_counted(counts_conn):
     """車止め・ゲート類の点は、道が端どうしで2本つながる点なら両方の区間で数え、道の分かれ目の点は数えない（数えると、枝の道の入口の
-    門を本線で数える）。分かれ目のほかの停止要因は数える（`test_a_crossing_near_a_signal_is_counted_as_a_signal`）。"""
+    門を本線で数える）。分かれ目は道路網の道で数え、道路網に入らない枝（ノード2の道600）が付くだけの点は分かれ目でない。分かれ目の
+    ほかの停止要因は数える（`test_a_crossing_near_a_signal_is_counted_as_a_signal`）。"""
     await _derive_with_nodes(counts_conn, {
         5: (zigzag_point(5), {"barrier": "lift_gate"}),
         TIED_NODE: (zigzag_point(TIED_NODE), {"barrier": "bollard"}),
+        2: (zigzag_point(2), {"barrier": "gate"}),
     })
 
     assert await _stop_counts(counts_conn) == {
-        100: {"barrier": 0.5}, 400: {"barrier": 0.5}, 200: {}, 300: {}, 500: {}}
+        100: {"barrier": 0.5}, 400: {"barrier": 0.5}, 500: {"barrier": 1.0}, 200: {}, 300: {}}
 
 
 @pytest.mark.parametrize("position", [_north_of_way(5.0), BESIDE_WAY])

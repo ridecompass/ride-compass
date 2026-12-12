@@ -58,16 +58,29 @@ CLOSURE, ONE_WAY = RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY
     # 通れる向きが残らない道（両方の向きを閉じる・一方通行のタグと逆の向きを閉じる）は、通行止め1つ。
     ({"vehicle:forward": "no", "vehicle:backward": "no"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     ({"oneway": "yes", "bicycle:forward": "no"}, "both", "oneway", [OsmRegulation(CLOSURE, None, ())], 0),
+    # 時間帯つきの値は、向きごとに合わせる。両方の向きが閉じる時間は通行止め、片方の向きだけが閉じる時間は一方通行。
+    ({"oneway": "yes", "oneway:conditional": "no @ (22:00-06:00)", "bicycle:forward": "no"}, "both", "oneway", [
+        OsmRegulation(CLOSURE, None, (RegulationSlot(True, except_hours_from=1320, except_hours_to=360),)),
+        OsmRegulation(ONE_WAY, True, ())], 0),
+    ({"oneway": "no", "oneway:conditional": "-1 @ (07:00-09:00)", "bicycle:backward": "no"}, "both", "oneway", [
+        OsmRegulation(CLOSURE, None, (RegulationSlot(True, hours_from=420, hours_to=540),)), OsmRegulation(ONE_WAY, False, ())], 0),
+    ({"access": "no", "bicycle:forward": "yes", "access:conditional": "yes @ (sa,su)"}, "both", None,
+     [OsmRegulation(ONE_WAY, False, (RegulationSlot(True, except_days=WEEKEND),))], 0),
+    # 両方の向きが別の時間帯に閉じる道は、両方が閉じる時間を組の並びで表せないので、規制を作らず数える。
+    ({"vehicle:forward": "no", "bicycle:conditional": "yes @ (07:00-09:00)", "oneway:conditional": "yes @ (17:00-19:00)"},
+     "both", None, [], 1),
     ({"access": "private"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     # 農林業・配達の車だけの道は、自転車には通行止め。
     ({"vehicle": "forestry"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     ({"access:conditional": "delivery @ (00:00-06:00)"}, "both", None,
      [OsmRegulation(CLOSURE, None, (RegulationSlot(True, hours_from=0, hours_to=360),))], 0),
-    # 狭い対象のタグが広い対象のタグを上書きする。自転車の禁止は法の決まりの自転車通行禁止が読む。
+    # 狭い対象のタグが広い対象のタグを上書きする。
     ({"access": "no", "bicycle": "yes"}, "both", None, [], 0),
     ({"access": "no", "vehicle": "yes"}, "both", None, [], 0),
     ({"access": "yes", "vehicle": "no"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
-    ({"access": "no", "bicycle": "no"}, "both", None, [], 0),
+    ({"access": "no", "bicycle": "no"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
+    # 自転車の禁止も、向きつきの許す値がその向きを開く。
+    ({"bicycle": "no", "bicycle:forward": "yes"}, "both", None, [OsmRegulation(ONE_WAY, False, ())], 0),
     ({"access": "no", "bicycle": "designated"}, "both", None, [], 0),
     # 自転車を閉じる`bicycle`も、広い対象のタグと時間帯つきの値を上書きする。
     ({"access": "yes", "bicycle": "private"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),

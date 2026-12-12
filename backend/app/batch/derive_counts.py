@@ -54,8 +54,8 @@ FROM classified
 #: 道の構成ノードの座標をそのまま頂点に持つので、道の区間のうち点と交わるものが、その点を頂点に持つ区間になる。点が区間の端点なら
 #: `at_end`。
 #:
-#: 柵等の点（`skips_junction`）は、道の分かれ目（道路網の道の構成ノードに3回以上現れるか、2回のうち道の途中のものがある点）なら
-#: どの区間にも乗せない。OSM は分かれ目に barrier を置かないと決めており（https://wiki.openstreetmap.org/wiki/Key:barrier ）、
+#: 柵等の点（`skips_junction`）は、道の分かれ目（区間を持つ道（`road_ways`）の構成ノードに3回以上現れるか、2回のうち道の途中の
+#: ものがある点）ならどの区間にも乗せない。道路網に入らない道（行き止まりの枝・車道に付く歩道等）が付くだけの点は分かれ目でない。OSM は分かれ目に barrier を置かないと決めており（https://wiki.openstreetmap.org/wiki/Key:barrier ）、
 #: GraphHopper も分かれ目の barrier を読まない（https://github.com/graphhopper/graphhopper/blob/3291b1fc347362ee14c84d10178fa05b61bb1ac1/core/src/main/java/com/graphhopper/reader/osm/WaySegmentParser.java#L147-L219
 #: の`JUNCTION_NODE`）——乗せると、枝の道の入口の門が本線で数えられる。信号等のほかの点は分かれ目にも乗せる（信号は交差点の点に
 #: 置く。https://wiki.openstreetmap.org/wiki/Tag:highway%3Dtraffic_signals ）。
@@ -68,6 +68,7 @@ FROM (
            count(*) OVER node AS passes, bool_and(i IN (0, {way_node_count_sql("w.payload")} - 1)) OVER node AS at_way_ends
     FROM _stop_nodes s
     JOIN {ways_source_sql(extra_columns=("payload",))} w ON w.geom && s.geom AND ST_Intersects(w.geom, s.geom)
+    JOIN road_ways r ON r.osm_way_id = w.osm_way_id
     CROSS JOIN LATERAL generate_series(0, {way_node_count_sql("w.payload")} - 1) AS i
     WHERE {way_node_id_sql("w.payload", "i")} = s.osm_node_id
     WINDOW node AS (PARTITION BY s.osm_node_id)
