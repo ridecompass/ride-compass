@@ -173,14 +173,20 @@ describe("行の印", () => {
     expect(rowTitle("normal")).toBe("説明");
   });
 
-  it("凡例の一部を隠しているONの行だけ、titleに「絞り込み中」を添える", async () => {
+  it("凡例の一部を隠しているONの行だけ、titleに「絞り込み中」を添える（今の拡大率で描かない行には添えない）", async () => {
     await setup([
       chip("filtered", { on: true, legendDetails: [legend("a", ["1"], ["1"])] }),
       chip("filtered_but_off", { legendDetails: [legend("a", ["1"], ["1"])] }),
+      chip("filtered_but_not_drawn", {
+        on: true,
+        notice: "拡大すると表示します",
+        legendDetails: [legend("a", ["1"], ["1"])],
+      }),
       chip("unfiltered", { on: true, legendDetails: [legend("a", ["1"])] }),
     ]);
     expect(rowTitle("filtered")).toBe(translate("map.overlay.filtered"));
     expect(rowTitle("filtered_but_off")).toBeNull();
+    expect(rowTitle("filtered_but_not_drawn")).toBeNull();
     expect(rowTitle("unfiltered")).toBeNull();
   });
 

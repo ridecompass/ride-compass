@@ -1,6 +1,7 @@
 import * as RadixCheckbox from "@radix-ui/react-checkbox";
 
 import type { MapIconComponent } from "@/components/ui/icons/icons";
+import { cn } from "@/lib/cn";
 
 interface CheckboxProps {
   checked: boolean;
@@ -25,12 +26,16 @@ export function Checkbox({
       onCheckedChange={(state) => onCheckedChange(state === true)}
       // p-0・min-h-0とsize-9は、docs/modules/frontend/frontend-design-system.mdの「`components/ui/`コンポーネント
       // 自身の自己防衛」「押せる所の広さは、部品が自分で持つ」。見た目の四角は行の高さ（36px）の四方の中に小さく描く。
-      className="group flex size-9 min-h-0 shrink-0 items-center justify-center border-0 bg-transparent p-0 disabled:opacity-40"
+      // 押せない理由の印は、透かさずうすい色の語で塗る（透かすと暗い地で輪郭の対比が足りない）。
+      className={cn(
+        "group flex size-9 min-h-0 shrink-0 items-center justify-center border-0 bg-transparent p-0",
+        !UnavailableIcon && "disabled:opacity-40",
+      )}
       disabled={disabled || UnavailableIcon !== undefined}
       {...props}
     >
       {UnavailableIcon ? (
-        <span aria-hidden="true" className="flex size-4.5 items-center justify-center">
+        <span aria-hidden="true" className="flex size-4.5 items-center justify-center text-muted">
           <UnavailableIcon size={18} />
         </span>
       ) : (

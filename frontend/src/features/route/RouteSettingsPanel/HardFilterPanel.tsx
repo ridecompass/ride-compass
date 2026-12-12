@@ -186,7 +186,7 @@ function AvoidanceLevelRow({
       name={
         <>
           {zoomRequired && (
-            <span aria-hidden="true" className="inline-flex flex-none opacity-40">
+            <span aria-hidden="true" className="inline-flex flex-none text-muted">
               <ZoomRequiredIcon size={16} />
             </span>
           )}

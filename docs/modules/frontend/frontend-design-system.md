@@ -293,7 +293,8 @@ Material Design 3 のページは画面を描くのにスクリプトが要り�
 - **操作の仕方とその結果（〜すると〜します）を画面の文で説明しない。** 今できない・今は出ていないことは、行や部品の見た目
   （薄くする・押せなくする・印を出す等）と動きで伝え、文は読み上げ（`aria-description`等）にだけ持たせる。文で説明すると、
   利用者は開いて読んで初めて分かる。例: 今の拡大率で地図に描かない層の行は、チェックの代わりに拡大の印
-  （`components/ui/icons/lucideIcons.tsx: ZoomRequiredIcon`）を薄く出して押せなくする（`Checkbox/Checkbox.tsx: unavailableIcon`）。
+  （`components/ui/icons/lucideIcons.tsx: ZoomRequiredIcon`）をうすい色の語で出して押せなくする（`Checkbox/Checkbox.tsx: unavailableIcon`）。
+  印は透かして薄くしない（暗い地で「5-1」のコントラストを下回る）。
 
 ## 5-4. 画面の語
 

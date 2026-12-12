@@ -65,9 +65,9 @@ export function FilteredMark({ className }: { className?: string }) {
   );
 }
 
-/** ONのレイヤーが凡例の絞り込みで一部を隠しているか。OFFの間は地図に何も出さないため数えない。 */
+/** ONのレイヤーが凡例の絞り込みで一部を隠しているか。OFFの間と、今の拡大率で描かない間（`notice`）は地図に何も出さないため数えない。 */
 export function isLegendFiltered(layer: OverlayLayerChip): boolean {
-  return layer.on && (layer.legendDetails ?? []).some((axis) => axis.hiddenKeys.length > 0);
+  return layer.on && !layer.notice && (layer.legendDetails ?? []).some((axis) => axis.hiddenKeys.length > 0);
 }
 
 /** ▾で開く凡例の中身。無ければ▾自体を出さない（開いても空になる）。 */
