@@ -10,8 +10,15 @@ from collections.abc import Mapping
 
 from app.domain.material_sql import sql_literals
 
+#: 関係の乗り物のタグ。
+ROUTE_TAG = "route"
+#: 計画中のルートの乗り物を、接頭辞で書くタグ（https://wiki.openstreetmap.org/wiki/Key:state ）。
+PROPOSED_ROUTE_TAG = "proposed:route"
 #: 関係を、自分の性質を持つルートにするタグ（乗り物）。
-ROUTE_TAGS = ("route", "proposed:route")
+ROUTE_TAGS = (ROUTE_TAG, PROPOSED_ROUTE_TAG)
+#: 今ある自転車ルートと MTB のルートの乗り物の値。材料はこの2つを分けて持つ。
+BICYCLE = "bicycle"
+MTB = "mtb"
 #: 親のルートの一部としてたどる子の`type`（無い子もたどる）。
 ROUTE_PART_TYPES = ("route", "superroute")
 
