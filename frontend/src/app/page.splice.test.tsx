@@ -201,8 +201,8 @@ describe("スマホの区間の入れ替えの画面", () => {
     await open(user);
     const sheet = () => within(screenSheet());
     const bar = () => within(topBar());
-    // 戻す2つは上の帯、評価と決定は下の板の小の段にある。
-    expect(screenSheet().getAttribute("data-level")).toBe("small");
+    // 戻す2つは上の帯、評価と決定は下の板の閉じた段にある。
+    expect(screenSheet().getAttribute("data-level")).toBe("closed");
     pressBand();
     await waitFor(() => expect(bar().getByRole("button", { name: UNDO })).toBeEnabled());
     await user.click(bar().getByRole("button", { name: UNDO }));
@@ -221,10 +221,10 @@ describe("スマホの区間の入れ替えの画面", () => {
       expect(sheet().getByRole("button", { name: PREVIEW })).not.toHaveAttribute("aria-busy", "true"),
     );
     expect(jobs.submitted).toHaveLength(submitted + 1);
-    // 小の段の結果の1行が、入れ替えたあとの時間と距離に替わる。
+    // 閉じた段の結果の1行が、入れ替えたあとの時間と距離に替わる。
     expect(screenSheet().querySelector("p[data-state=evaluated]")).not.toBeNull();
     await user.click(sheet().getByRole("button", { name: translate("common.bottomSheet.handle") }));
-    expect(screenSheet().getAttribute("data-level")).toBe("medium");
+    expect(screenSheet().getAttribute("data-level")).toBe("open");
     expect(sheet().getByText(translate("route.figures.distance"), { selector: "dt" })).toBeInTheDocument();
 
     await user.click(sheet().getByRole("button", { name: APPLY }));

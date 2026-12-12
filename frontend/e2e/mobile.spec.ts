@@ -115,16 +115,14 @@ test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じ�
   const searchBox = page.getByRole("searchbox", { name: translate("route.search.input", { title: newWaypoint }) });
   await choosePlace(searchBox, "王子", OJI_CANDIDATE.name);
 
-  // つまみを下へ引くと1段ずつ下がる（中 → 小 → 閉じた段）。
+  // つまみを下へ引くと閉じた段になる。
   const count = sheet.getByRole("button", { name: translate("route.pointList.waypointCount", { count: "1" }) });
   const grip = sheet.getByRole("button", { name: translate("common.bottomSheet.handle") });
-  for (let i = 0; i < 2; i++) {
-    const g = (await grip.boundingBox())!;
-    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 120, { steps: 10 });
-    await page.mouse.up();
-  }
+  const g = (await grip.boundingBox())!;
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 120, { steps: 10 });
+  await page.mouse.up();
   await expect(count).toBeVisible();
   await expect(
     sheet.getByRole("button", {

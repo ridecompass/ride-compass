@@ -1,7 +1,7 @@
 /**
  * `RouteForm/RouteForm.tsx`——「ルート設定」の条件（ルートの形・距離の目標・地点の一覧）。
  *
- * ここで見ないもの: 条件と「ルート生成」・候補の並び、詳しい条件の板の開き方と、閉じても中身を外さないこと → `app/page.layout.test.tsx`。距離の札の名前と、
+ * ここで見ないもの: 条件と「ルート生成」・候補の並び、詳細設定の板の開き方と、閉じても中身を外さないこと → `app/page.layout.test.tsx`。距離の札の名前と、
  * スマホの板での開き方 → `app/page.mobile.test.tsx`。
  * 書いた定数や受け取った値をそのまま渡すもの（今の値と km の表記・候補の距離の幅、(i)の奥の文）。
  * 周回か目的地かの2択と地点の一覧 → `RouteForm/RouteForm.points.test.tsx`。地点を探す小窓 → `PlaceSearch/PointSearch.test.tsx`。

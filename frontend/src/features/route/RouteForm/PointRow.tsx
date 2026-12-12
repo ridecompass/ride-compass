@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps, ReactNode } from "react";
 
-import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SavedPlaceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -35,9 +34,9 @@ interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   onPlaceOnMap: () => void;
   /** 右に続ける、行ごとに違う操作。 */
   children: ReactNode;
-  /** 名前の右に置き、スマホの小の段でも見せるもの（出発地の行の出発時刻の札）。 */
+  /** 名前の右に置くもの（出発地の行の出発時刻の札）。 */
   end?: ReactNode;
-  /** 名前の下の段に置き、スマホの小の段でも見せるもの（出発地の行の巡航速度と距離の札）。 */
+  /** 名前の下の段に置くもの（出発地の行の巡航速度と距離の札）。 */
   below?: ReactNode;
 }
 
@@ -67,7 +66,6 @@ export default function PointRow({
   // 地点を置いていない行で保存した地点も無ければ、☆で選ぶ地点も保存する地点も無い。
   const t = useTranslations();
   const nothingToStar = noSaved && name === null;
-  const smallSheet = useSheetLevel() === "small";
   return (
     <li
       {...rowProps}
@@ -102,12 +100,10 @@ export default function PointRow({
         </span>
       </Button>
       {end}
-      {/* 行ごとの操作は名前と同じ段の右に置く。スマホの小の段では隠し、行を押して開く小窓と中の段に任せる。 */}
-      <div className="ml-auto flex flex-none items-center gap-0.5" hidden={smallSheet}>
-        {children}
-      </div>
+      {/* 行ごとの操作は名前と同じ段の右に置く。 */}
+      <div className="ml-auto flex flex-none items-center gap-0.5">{children}</div>
       {selected && (
-        <div className="flex basis-full items-center gap-2 pl-name" hidden={smallSheet}>
+        <div className="flex basis-full items-center gap-2 pl-name">
           {placing && (
             <Button
               variant="text"

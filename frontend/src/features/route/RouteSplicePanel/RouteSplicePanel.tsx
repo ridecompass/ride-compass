@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 
-import BottomSheet, { type SheetLevel } from "@/components/BottomSheet/BottomSheet";
+import BottomSheet, { SheetOpenContent, type SheetLevel } from "@/components/BottomSheet/BottomSheet";
 
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
@@ -230,7 +230,7 @@ function SpliceDecision({
   );
 }
 
-/** 結果の1行（スマホの板の小の段は詳しい比べの表を隠すので、所要時間と距離をここで読ませる）。 */
+/** 結果の1行（スマホの板の閉じた段は詳しい比べの表を隠すので、所要時間と距離をここで読ませる）。 */
 function SpliceSummary({
   displayed,
   preview,
@@ -322,13 +322,13 @@ export function MobileSpliceBar(props: Omit<RouteSplicePanelProps, "nameOf" | "c
 }
 
 /**
- * スマホの区間の入れ替えの画面の下の板。地図を広く残すため小の段で開き、小の段は結果の1行と「評価する」「この形で決める」だけにし、
- * 距離・時間・負荷の表と要因ごとの差の棒は引き上げた中の段にだけ出す。段は候補の板と分けて持ち、開くたびに小から始める。
+ * スマホの区間の入れ替えの画面の下の板。地図を広く残すため閉じた段で始め、閉じた段は結果の1行と「評価する」「この形で決める」だけにし、
+ * 距離・時間・負荷の表と要因ごとの差の棒は開いた段にだけ出す。段は候補の板と分けて持ち、開くたびに閉じた段から始める。
  */
 export function MobileSpliceSheet(props: Omit<RouteSplicePanelProps, "catalog">) {
   const t = useTranslations("route.splice");
   const catalog = useCostAxisCatalog();
-  const [level, setLevel] = useState<SheetLevel>("small");
+  const [level, setLevel] = useState<SheetLevel>("closed");
   return (
     <BottomSheet
       level={level}
@@ -336,9 +336,9 @@ export function MobileSpliceSheet(props: Omit<RouteSplicePanelProps, "catalog">)
       title={t("heading")}
       header={<SpliceDecision {...props} mobile />}
     >
-      <div hidden={level !== "medium"}>
+      <SheetOpenContent>
         <SpliceComparison {...props} catalog={catalog} />
-      </div>
+      </SheetOpenContent>
     </BottomSheet>
   );
 }
