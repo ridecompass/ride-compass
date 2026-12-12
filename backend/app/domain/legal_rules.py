@@ -56,7 +56,7 @@ PROHIBITED_RULES: dict[str, LegalRule] = {
     "closure": _regulated(
         RegulationKind.TRAFFIC_CLOSURE,
         "通行止め・私道",
-        "通行止めの道と私道。時間を決めた通行止めは、その時間に通るときだけ外します。",
+        "車両の通行止めや私道など、自転車も通れないと書かれた道。時間を決めた通行止めは、その時間に通るときだけ外します。",
     ),
 }
 
