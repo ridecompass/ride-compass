@@ -186,8 +186,10 @@ def travel_inputs(materials: Mapping[str, MaterialColumn], distance_m: np.ndarra
         waits += count * event.expected_seconds
         kickoffs += count * event.kickoffs
     crr = crr_for_surface(surface, settings.road_classes, settings.tuning)
+    road_classes = settings.road_classes
     model = SegmentSpeedModel(RiderProfile.standard(speed_kmh, settings.tuning), spans, distance_m, crr, kickoffs,
-                              settings.tuning, class_rows(materials, settings.road_classes.walking_classes, len(distance_m)))
+                              settings.tuning, class_rows(materials, road_classes.walking_classes, len(distance_m)),
+                              class_rows(materials, road_classes.carrying_classes, len(distance_m)))
     return TravelInputs(model, waits)
 
 
