@@ -11,7 +11,7 @@
 
 | レイヤー | ファイル |
 |---|---|
-| domain | `way_value_formula.py`（中立の式の木の型と、numpyでの評価）・`gradient.py`（道を辿る向きを走行方位で選ぶ木と、勾配の桁）・`lens_values.py`（タイルのフィーチャーと辿る向きで網の行を束ね、1kmあたりの代償の秒にする・地図の式の木・押した道の区間の秒と事実）・`lens_equivalents.py`（色の物差しの緑の端〜赤の端を、事実の値で刻んだ段にする）・`lens_total.py`（総合のレンズのidと、軸ごとの値から総合を出す決まり。ルートの線も読む）・`feature_materials.py`（地図のフィーチャーごとの材料の型と、押した道の小窓へタイルの名前で出す材料）・`time_frames.py`（時刻で変わる値のコマの型と、範囲と、印からコマを引くこと）・`road_features.py`（地図のフィーチャーの区間を道路網の配列から選び、載せる値の同じ隣り合う区間をつなぐこと（範囲・押した所の近く・押した鍵）と形と、配列の行と道の向きに走った材料と、地図の線の層の値） |
+| domain | `way_value_formula.py`（中立の式の木の型と、numpyでの評価）・`gradient.py`（道を辿る向きを走行方位で選ぶ木と、勾配の桁）・`lens_values.py`（タイルのフィーチャーと辿る向きで網の行を束ね、1kmあたりの代償の秒にする・地図の式の木・押した道の区間の秒と事実）・`lens_equivalents.py`（色の物差しの緑の端〜赤の端を、事実の値で刻んだ段にする）・`lens_total.py`（総合のレンズのidと、軸ごとの値から総合を出す決まりと、レンズの値と段の境目を丸める桁。ルートの線も読む）・`feature_materials.py`（地図のフィーチャーごとの材料の型と、押した道の小窓へタイルの名前で出す材料）・`time_frames.py`（時刻で変わる値のコマの型と、範囲と、印からコマを引くこと）・`road_features.py`（地図のフィーチャーの区間を道路網の配列から選び、載せる値の同じ隣り合う区間をつなぐこと（範囲・押した所の近く・押した鍵）と形と、配列の行と道の向きに走った材料と、地図の線の層の値） |
 | services | `lens_service.py`（タイル1枚のレンズの値と、押した道のレンズの値と事実）・`region_service.py: RegionService.encode_lens_tile`（レンズのタイルを路面タイルと同じ焼き方で組む）・`region_service.py: RoadInspectorService`（道の窓）・`time_frame_service.py`（時刻で変わる値（路面タイル・レンズ）のコマの一覧と、要求の印を判定の時刻へ戻すこと） |
 | api | `region.py`（`GET /api/region/lens-tiles/{lens_id}/...`・`POST /api/region/road-inspector`）・`dependencies.py`（`dependencies.py: get_lens_service`・`dependencies.py: get_road_inspector_service`） |
 
@@ -63,7 +63,7 @@ SQLと式の木の材料では作れない体力（走行の模型）を、backe
   どのタイルも同じ予報から引くので、タイルごとに配らない）。
 - **段**（`domain/lens_equivalents.py: lens_bands`）: 軸の定義は、色の物差し（緑の端と一番濃い赤の端を軸の事実の値で。
   `domain/cost_axes.py: LensScale`）を持つ。端の値は較正で、本番の定義が持つ。`GET /api/cost-axes`は、緑から赤までを事実の値で較正値の数に刻んだ所に
-  境目を置いた段（境目は標準の人・標準の利用者の値・無風の1kmの道の秒。段に名前を付けない——地図は色で大小を見せ、色の理由を文で言わない）を配る。事実の値の道を同じ費用の式へ
+  境目を置いた段（境目は標準の人・標準の利用者の値・無風の1kmの道の秒を、地図の道の値と同じ桁へ丸めたもの。段に名前を付けない——地図は色で大小を見せ、色の理由を文で言わない）を配る。事実の値の道を同じ費用の式へ
   通して秒を求める——別の換算の式を持たない。物差しはどの軸の定義にも要る（路面の抵抗の軸と区分の軸は、端を区分の鍵で書く）。レンズの量の名前と単位
   （`domain/cost_axes.py: LENS_QUANTITY_LABEL`・`domain/cost_axes.py: LENS_UNIT`）は、生成物`route-generate-config.json`で画面へ配る。
 - **応答はプロセスの中で持つ**（`services/lens_service.py: new_response_cache`）: 応答のタイルのバイト列を、バイト数の上限つき
@@ -80,8 +80,8 @@ SQLと式の木の材料では作れない体力（走行の模型）を、backe
   （画面の出発の時刻を含む路面タイルのコマ。省くと時刻で変わらない規制だけ）の時刻に、路面タイルが0次ハードフィルタの名前を焼かないか
   （両向きとも規制で塞がる区間も焼く）で決め（`domain/road_features.py: routable`）、焼く区間は載せない——載せると、地図が通れない道と
   描く道を負荷の色で塗る。今の一覧に無い印は断る（口は409）。どちらの向きにも値の無いフィーチャーは鍵だけを持つ道として載り、地図はそれを値の無い
-  道として描く。材料は`domain/lens_values.py: LENS_MATERIAL_DECIMALS`の桁に丸める——
-  いちばん細かい段の幅（数秒/km）に対して色が変わらない桁にとどめ、タイルを小さくする。
+  道として描く。材料は`domain/lens_total.py: round_lens_values`で丸める（段の境目とルートの区間・候補の値も同じ丸めに通すので、
+  丸めで境目の値の道が下の段へ落ちない）。
 
 ## 道の窓（`services/region_service.py: RoadInspectorService`）
 

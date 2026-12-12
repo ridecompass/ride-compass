@@ -8,7 +8,7 @@ import numpy as np
 from pydantic import WithJsonSchema, computed_field
 
 from app.domain.attributes import ElevationAttribute
-from app.domain.lens_total import lens_values_with_total
+from app.domain.lens_total import lens_values_with_total, round_lens_values
 from app.domain.msm_grid import ForecastTime
 from app.domain.geo import Latitude, Longitude, haversine_distance_km_pairs, length_weighted_mean
 from app.domain.gradient import GRADIENT_VALUE_DECIMALS
@@ -100,7 +100,7 @@ def lens_seconds_per_km(penalty: PenaltyBreakdown, distance_km: float) -> dict[s
     if not distance_km > 0:
         return None
     per_km = lens_values_with_total({axis_id: seconds / distance_km for axis_id, seconds in penalty.axis_seconds.items()}, 0.0)
-    return {lens_id: round(value, COST_SECONDS_DECIMALS) for lens_id, value in per_km.items()}
+    return dict(zip(per_km, round_lens_values(list(per_km.values())).tolist(), strict=True))
 
 
 class PenaltyParts(Protocol):
@@ -282,9 +282,9 @@ class EvaluatedRoute(StrictModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def penalty_seconds_per_km(self) -> float | None:
-        """`penalty_per_km`を応答の秒の桁へ丸めたもの。候補の帯はこれで塗る。"""
+        """`penalty_per_km`をレンズの値の桁へ丸めたもの。候補の帯はこれで塗る。"""
         per_km = self.penalty_per_km()
-        return None if per_km is None else round(per_km, COST_SECONDS_DECIMALS)
+        return None if per_km is None else float(round_lens_values(per_km))
 
     # 所要時間の見積もりで、値が欠けて埋めた長さの、距離に対する割合（0〜1。数え方は
     # `domain/leg_costs.py: LegCostComposer.missing_travel_data_share`）。画面が利用者へ知らせる。区間が無ければNone。
