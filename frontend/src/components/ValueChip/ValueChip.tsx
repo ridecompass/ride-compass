@@ -26,6 +26,8 @@ interface ValueChipProps {
   changed?: string;
   /** 札の文字。 */
   label: ReactNode;
+  /** 並びに入らない幅では、ほかの札より先に縮めて文字の終わりを省く（長さの決まらない名前を出す札）。 */
+  truncate?: boolean;
   /** 吹き出しを開いているか（選ぶと閉じる中身のときに、呼ぶ側が持つ）。無ければ札が持つ。 */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -44,6 +46,7 @@ export function ValueChip({
   linked = false,
   changed,
   label,
+  truncate = false,
   open,
   onOpenChange,
   children,
@@ -57,6 +60,7 @@ export function ValueChip({
           size="md"
           className={cn(
             "flex-none gap-1 tabular-nums",
+            truncate && "min-w-0 flex-[0_1_auto]",
             disclosure ? "px-2" : "px-1",
             linked && LENS_LINK_CLASS,
             changed !== undefined && "border-warning-strong bg-warning-soft",
@@ -66,7 +70,7 @@ export function ValueChip({
           data-changed={changed !== undefined || undefined}
           usage={usage}
         >
-          {label}
+          {truncate ? <span className="min-w-0 truncate">{label}</span> : label}
           {disclosure && <DisclosureMark />}
         </Button>
       </PopoverTrigger>

@@ -166,6 +166,7 @@ export function RouteProfileChip({ conditions, changed }: { conditions: ProfileC
       disclosure={false}
       changed={changed}
       label={choice.name}
+      truncate
       open={open}
       onOpenChange={setOpen}
     >
