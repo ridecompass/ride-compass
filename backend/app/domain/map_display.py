@@ -13,7 +13,7 @@ from app.domain.landcover import LANDCOVER_TILE_MIN_ZOOM
 from app.domain.msm_grid import MSM_GRID_MIN_ZOOM
 from app.domain.place_search import ADDRESS_AREA_ATTRIBUTIONS
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES, PRIMARY_ATTRIBUTES_BY_ID
-from app.domain.registry import DisplayAxisSpec
+from app.domain.registry import DisplayAxisSpec, TileKind
 from app.domain.region import FOOTPATH_TILE_MIN_ZOOM, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
 from app.domain.weather_elements import (
     MSM_FORECAST_HOURS,
@@ -75,29 +75,43 @@ class MapLayerDataSource(NamedTuple):
     min_zoom: int | None = None
 
 
-#: タイルで配る一次属性の系統（`domain/registry.py: TileKind`の名前）。道の線の層の情報源は`_ROAD_LAYER_DATA_SOURCE`。
+class RoadTileSource(NamedTuple):
+    """道の線のタイル（`/api/region/road-tiles/{layer}`）1つの絵の出所。名前が配信のパスとタイルのキャッシュの系統を兼ね、
+    配信の宣言（`infrastructure/road_tile_layers.py: ROAD_TILE_LAYERS`）は名前と最小ズームをここから読む。"""
+
+    name: TileKind
+    #: 配る一番引いたズーム。
+    min_zoom: int
+
+    @property
+    def data_source(self) -> MapLayerDataSource:
+        return MapLayerDataSource(self.name, self.min_zoom)
+
+
+#: 道の線の層（管理DBの区分を描く）の絵の出所。
+ROAD_SURFACE_TILE = RoadTileSource("road_surface", ROAD_SURFACE_TILE_MIN_ZOOM)
+#: 参考の層（警察の台帳の交通規制）の絵の出所。
+REGULATION_REFERENCE_TILE = RoadTileSource("regulation_reference", ROAD_TILE_MIN_ZOOM)
+#: 歩行者用の道の層の絵の出所。
+FOOTPATH_TILE = RoadTileSource("footpath", FOOTPATH_TILE_MIN_ZOOM)
+
+#: タイルで配る一次属性の系統（`domain/registry.py: TileKind`の名前）。道の線の層の情報源は`ROAD_SURFACE_TILE`。
 #: 情報源の名前にそのまま使う。
 _TILE_KINDS: tuple[str, ...] = tuple(
     dict.fromkeys(attr.tile_kind for attr in PRIMARY_ATTRIBUTES if attr.tile_kind is not None)
 )
 
-#: 道の線の層（管理DBの区分を描く）の絵の出所。
-_ROAD_LAYER_DATA_SOURCE = "road_surface"
 #: 費用の軸のレンズのレイヤーの絵の出所（`/api/region/lens-tiles`。路面タイルと同じ道の形に道ごとの材料を載せたタイル）。
 _LENS_DATA_SOURCE = "lens"
-#: 参考の層（警察の台帳の交通規制）の絵の出所（`/api/region/road-tiles/{layer}`の`regulation_reference`）。
-_REFERENCE_DATA_SOURCE = "regulation_reference"
-#: 歩行者用の道の層の絵の出所（`/api/region/road-tiles/{layer}`の`footpath`）。
-_FOOTPATH_DATA_SOURCE = "footpath"
 
 #: レイヤーの絵がどこから来るか。取得状態（読み込み中・空・失敗）の判定はここから導く。
 #: 最小ズームは配信の性質なので情報源の側で持つ——レイヤーごとに書くと、同じタイルを
 #: 読むレイヤーの1つだけ書き忘れても型が通り、その行だけ案内が出ない。
 MAP_LAYER_DATA_SOURCES: tuple[MapLayerDataSource, ...] = (
-    MapLayerDataSource(_ROAD_LAYER_DATA_SOURCE, ROAD_SURFACE_TILE_MIN_ZOOM),
+    ROAD_SURFACE_TILE.data_source,
     MapLayerDataSource(_LENS_DATA_SOURCE, ROAD_TILE_MIN_ZOOM),
-    MapLayerDataSource(_REFERENCE_DATA_SOURCE, ROAD_TILE_MIN_ZOOM),
-    MapLayerDataSource(_FOOTPATH_DATA_SOURCE, FOOTPATH_TILE_MIN_ZOOM),
+    REGULATION_REFERENCE_TILE.data_source,
+    FOOTPATH_TILE.data_source,
     *(MapLayerDataSource(kind, ROAD_TILE_MIN_ZOOM) for kind in _TILE_KINDS),
     MapLayerDataSource("gsiRelief"),
     MapLayerDataSource("landcoverRaster", LANDCOVER_TILE_MIN_ZOOM),
@@ -358,7 +372,7 @@ _MSM_REACH = reach_text(MSM_FORECAST_HOURS * 60)
 _LAYER_SPECS: dict[str, MapLayerSpec] = {
     # いつも通れない道と、一方通行の走れる向きは、背景の地図が道を描く限りいつも示す（最初に出す。切れば覚える）。
     BICYCLE_RESTRICTION_LAYER_ID: MapLayerSpec(
-        _ROAD_LAYER_DATA_SOURCE,
+        ROAD_SURFACE_TILE.name,
         "roadCondition",
         initially_shown=True,
         label=BICYCLE_RESTRICTION_LABEL,
@@ -366,7 +380,7 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
     ),
     # 警察の台帳は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
     REGULATION_REFERENCE_LAYER_ID: MapLayerSpec(
-        _REFERENCE_DATA_SOURCE,
+        REGULATION_REFERENCE_TILE.name,
         "roadCondition",
         initially_shown=False,
         label="警察の規制情報（参考）",
@@ -374,7 +388,7 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
     ),
     # 自転車で通れない橋を渡る歩道橋のような、自転車を降りて通る道を見つけられるようにする（最初に出す）。
     FOOTPATH_LAYER_ID: MapLayerSpec(
-        _FOOTPATH_DATA_SOURCE,
+        FOOTPATH_TILE.name,
         "roadCondition",
         initially_shown=True,
         label="歩行者用の道",
@@ -495,7 +509,7 @@ def segment_series_layer(series: SegmentSeries) -> str:
 AXIS_LAYER_SPECS: dict[str, MapLayerSpec] = {
     # レンズのタイルは、押した所の道と同じ縮尺から配る。
     "dedicated": MapLayerSpec(_LENS_DATA_SOURCE, None, data_nature="dynamic", draw_min_zoom=ROAD_TILE_MIN_ZOOM),
-    "road": MapLayerSpec(_ROAD_LAYER_DATA_SOURCE, None, initially_shown=False),
+    "road": MapLayerSpec(ROAD_SURFACE_TILE.name, None, initially_shown=False),
 }
 
 

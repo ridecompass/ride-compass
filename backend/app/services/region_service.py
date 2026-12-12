@@ -7,22 +7,19 @@ from functools import partial
 
 import numpy as np
 import shapely
+from sqlalchemy import TextClause
 
 from app.domain.cost_preference import CostPreference
 from app.domain.lens_values import RoadInspection
-from app.domain.map_display import TRAFFIC_REGULATION_ATTRIBUTION
+from app.domain.map_display import FOOTPATH_TILE, REGULATION_REFERENCE_TILE, ROAD_SURFACE_TILE, RoadTileSource
 from app.domain.region import (
     ROAD_AT_PROPERTIES,
-    FOOTPATH_TILE_MIN_ZOOM,
-    ROAD_SURFACE_TILE_MIN_ZOOM,
-    ROAD_TILE_MIN_ZOOM,
     ROADS_AT_LIMIT,
     BoundingBox,
     RoadAt,
     draws_dense_points,
     tile_bounds_lonlat,
 )
-from app.domain.primary_attributes import PRIMARY_ATTRIBUTES
 from app.domain.registry import TileKind
 from app.domain.regulation_reference import reference_features
 from app.domain.road_classes import RoadClassDefinitions
@@ -52,12 +49,10 @@ from app.domain.strict_model import StrictModel
 from app.domain.tuning import REBUILT_CLIENT_TUNING_IDS, client_tuning_values
 from app.infrastructure.debug_log import log_external_call
 from app.infrastructure.footpath_tile_sql import FOOTPATH_TILE_MVT_SQL
-from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS, PointTileLayer, check_point_tile_layers
 from app.infrastructure.road_graph_repository import RoadGraphRepository
+from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS, RoadTileLayer
 from app.infrastructure import road_network_store
-from app.infrastructure.vector_tile import (
-    FOOTPATH_LAYER_NAME, LENS_LAYER_NAME, REGULATION_REFERENCE_LAYER_NAME, ROAD_SURFACE_LAYER_NAME, encode_empty_tile,
-)
+from app.infrastructure.vector_tile import LENS_LAYER_NAME, encode_empty_tile
 from app.infrastructure.media_types import MVT_CONTENT_TYPE
 from app.infrastructure.region_tile_cache import MVT_TILE_GENERATIONS, serve_region_tile
 from app.services.lens_service import LensService
@@ -67,24 +62,6 @@ logger = logging.getLogger("ridecompass.region_service")
 
 # z・x・yとその範囲（経度・緯度）から、PostGISが生成したタイル1枚を返す読み出し。
 _TileReader = Callable[[int, int, int, BoundingBox], Awaitable[bytes | None]]
-
-
-@dataclass(frozen=True)
-class RoadTileLayer:
-    """道の線のタイル1つ（`/api/region/road-tiles/{name}`）。どの層も同じキャッシュで配る。焼く関数`read`は、この宣言を受け取って
-    名前とレイヤー名を読む。"""
-
-    #: 配信のパス・キャッシュのパスに入る名前。
-    name: TileKind
-    #: タイルの中のレイヤー名（MapLibreのsource-layer）。
-    source_layer: str
-    #: 配る一番引いたズーム。
-    min_zoom: int
-    #: 出発の時刻を含む路面タイルのコマの印`frame`を読むか。読まない層は時刻によらず焼き、印を付けた要求を断る。
-    timed: bool
-    read: Callable[["RegionService", "RoadTileLayer", int, int, int, str | None, TimeFrameService], Awaitable[bytes]]
-    #: その層を地図に出している間だけ出す出典（ルートと常設の表示には使わない出典）。無ければNone。
-    attribution: str | None = None
 
 
 @dataclass(frozen=True)
@@ -217,23 +194,19 @@ class RegionService:
                                                                shapes, materials)
         return encode_empty_tile(LENS_LAYER_NAME) if tile is None else tile
 
-    async def get_footpath_tile(self, layer: RoadTileLayer, z: int, x: int, y: int) -> bytes:
-        """地図の歩行者用の道の層（`domain/footpaths.py`）のタイル。"""
-        return await self._get_tile(
-            read_tile=partial(self._repository.get_tile_mvt, FOOTPATH_TILE_MVT_SQL, layer.source_layer),
-            kind=layer.name,
-            empty_tile=encode_empty_tile(layer.source_layer),
-            external_call_name=f"region:{layer.name}-tile",
-            z=z, x=x, y=y,
-        )
+    async def get_road_tile(self, layer: RoadTileLayer, z: int, x: int, y: int, frame: str | None,
+                            time_frames: TimeFrameService) -> bytes:
+        """道の線のタイル1つ。焼く口は層ごとに`_ROAD_TILE_READS`が決める。"""
+        return await _ROAD_TILE_READS[layer.tile](self, layer, z, x, y, frame, time_frames)
 
-    async def get_point_tile(self, layer: PointTileLayer, z: int, x: int, y: int) -> bytes:
-        """点のレイヤー（`infrastructure/point_tile_layers.py`）のタイル。どのレイヤーも同じ道で配る。"""
+    async def get_sql_tile(self, kind: TileKind, source_layer: str, sql: TextClause, z: int, x: int, y: int) -> bytes:
+        """SQL 1本（`RoadGraphRepository.get_tile_mvt`の口）で焼くタイル。点のレイヤー（`infrastructure/point_tile_layers.py`）と
+        歩行者用の道の層（`domain/footpaths.py`）が使う。"""
         return await self._get_tile(
-            read_tile=partial(self._repository.get_tile_mvt, layer.sql, layer.source_layer),
-            kind=layer.name,
-            empty_tile=encode_empty_tile(layer.source_layer),
-            external_call_name=f"region:{layer.name}-tile",
+            read_tile=partial(self._repository.get_tile_mvt, sql, source_layer),
+            kind=kind,
+            empty_tile=encode_empty_tile(source_layer),
+            external_call_name=f"region:{kind}-tile",
             z=z, x=x, y=y,
         )
 
@@ -301,23 +274,18 @@ class RegionService:
             return area
 
 
-#: 名前→道の区間の線のタイル。
-ROAD_TILE_LAYERS: dict[str, RoadTileLayer] = {
-    layer.name: layer
-    for layer in (
-        RoadTileLayer(name="road_surface", source_layer=ROAD_SURFACE_LAYER_NAME, min_zoom=ROAD_SURFACE_TILE_MIN_ZOOM, timed=True,
-                      read=lambda service, layer, z, x, y, frame, time_frames: service.get_road_surface_tile(layer, z, x, y, frame,
-                                                                                                             time_frames)),
-        RoadTileLayer(name="regulation_reference", source_layer=REGULATION_REFERENCE_LAYER_NAME, min_zoom=ROAD_TILE_MIN_ZOOM,
-                      timed=False,
-                      read=lambda service, layer, z, x, y, _frame, _time_frames: service.get_regulation_reference_tile(layer, z, x, y),
-                      attribution=TRAFFIC_REGULATION_ATTRIBUTION),
-        RoadTileLayer(name="footpath", source_layer=FOOTPATH_LAYER_NAME, min_zoom=FOOTPATH_TILE_MIN_ZOOM, timed=False,
-                      read=lambda service, layer, z, x, y, _frame, _time_frames: service.get_footpath_tile(layer, z, x, y)),
-    )
+#: 道の線のタイルの系統→焼く口。
+_ROAD_TILE_READS: dict[RoadTileSource, Callable[[RegionService, RoadTileLayer, int, int, int, str | None, TimeFrameService],
+                                                Awaitable[bytes]]] = {
+    ROAD_SURFACE_TILE: lambda service, layer, z, x, y, frame, time_frames: service.get_road_surface_tile(layer, z, x, y, frame,
+                                                                                                         time_frames),
+    REGULATION_REFERENCE_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_regulation_reference_tile(
+        layer, z, x, y),
+    FOOTPATH_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_sql_tile(
+        layer.name, layer.source_layer, FOOTPATH_TILE_MVT_SQL, z, x, y),
 }
-
-check_point_tile_layers(POINT_TILE_LAYERS, PRIMARY_ATTRIBUTES, [layer.source_layer for layer in ROAD_TILE_LAYERS.values()])
+if _ROAD_TILE_READS.keys() != {layer.tile for layer in ROAD_TILE_LAYERS.values()}:
+    raise ValueError("道の線のタイルの宣言と焼く口が合わない")
 
 
 def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: float, definitions: RoadClassDefinitions,

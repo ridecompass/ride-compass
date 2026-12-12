@@ -4,7 +4,6 @@ from sqlalchemy import text
 
 from app.domain.road_features import ONE_WAY_PROPERTY
 from app.domain.traffic_regulation import RegulationPlace
-from app.infrastructure.cache_identity import shape_digest
 from app.infrastructure.source_models import COVERAGE_SQL, ways_lookup_sql
 from app.infrastructure.vector_tile import TILE_BUFFER
 
@@ -75,11 +74,6 @@ WAY_NAMES_SQL = text(
     JOIN LATERAL {ways_lookup_sql('ids.osm_way_id')} w ON true
     """
 )
-
-
-#: タイルのディスク／Redisキャッシュの鍵に入る**形の署名**。焼き込むSQLから導出するため、
-#: 列や分類タグを変えれば自動的に別の鍵になる。DBの中身が作り直されたことは署名では表せない。
-ROAD_SURFACE_TILE_SHAPE = shape_digest(ROAD_SURFACE_TILE_MVT_SQL)
 
 
 #: 枠（`:xmin`〜`:ymax`）に掛かる区間に当たった、出どころ`:source`の規制の当たりと描く形（区間の当たりは区間の線、区間の終わり・曲がる所の
