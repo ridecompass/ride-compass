@@ -69,7 +69,6 @@ export function outcomeParts({ route, conditions, profileLayers, mapTheme, lens,
         profileLayers={profileLayers}
         mapTheme={mapTheme}
         lens={lens}
-        mobile={isMobile}
       />
     ),
     actions: results.hasRoutes ? (

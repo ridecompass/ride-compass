@@ -53,12 +53,12 @@ describe("候補が無い間", () => {
 });
 
 describe("候補の上の知らせ", () => {
-  it.each([true, false])("条件のずれ・目的地の補正を、それぞれの間だけ知らせる（当たる: %s）", (on) => {
+  it.each([true, false])("目的地の補正を、その間だけ知らせる（当たる: %s）", (on) => {
     renderOutcome({
       results: resultsOf({ generated: [FAST] }),
-      generation: generationOf({ conditionsDirty: on, destinationCorrected: on }),
+      generation: generationOf({ destinationCorrected: on }),
     });
-    expect(screen.queryAllByRole("status")).toHaveLength(on ? 2 : 0);
+    expect(screen.queryAllByRole("status")).toHaveLength(on ? 1 : 0);
   });
 
   it("作り直している間は、並んでいる候補の上に進み方を出す", () => {

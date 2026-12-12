@@ -25,7 +25,7 @@ import type { RouteListGroup } from "@/features/route/routeTabLabel";
 import RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
 import WarningText from "@/features/route/WarningText/WarningText";
-import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route/useRouteGeneration";
+import type { useRouteGeneration } from "@/features/route/useRouteGeneration";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { RouteCandidate } from "@/types/route";
@@ -42,8 +42,8 @@ type RouteGeneration = ReturnType<typeof useRouteGeneration>;
 
 interface RouteOutcomeProps {
   results: RouteResults;
-  /** 生成の進み方・条件のずれ・目的地の補正。 */
-  generation: Pick<RouteGeneration, "destinationCorrected" | "conditionsDirty" | "running" | "progressLabel">;
+  /** 生成の進み方・目的地の補正。 */
+  generation: Pick<RouteGeneration, "destinationCorrected" | "running" | "progressLabel">;
   splice: Pick<SpliceSessionView, "panel">;
   /** 道のりのグラフに重ねるレイヤの選択（走行中の図と共有する）。 */
   profileLayers: ProfileLayerSelection;
@@ -51,8 +51,6 @@ interface RouteOutcomeProps {
   mapTheme: MapTheme;
   /** 地図で選んでいる負荷の色分け（道のりのグラフの負荷の帯）。 */
   lens: LensId;
-  /** スマホの板に置くか。スマホの板では、条件のずれを文で出さない。 */
-  mobile: boolean;
 }
 
 /** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの負荷（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
@@ -74,7 +72,6 @@ export default function RouteOutcome({
   profileLayers,
   mapTheme,
   lens,
-  mobile,
 }: RouteOutcomeProps) {
   const t = useTranslations("route");
   const costCatalog = useCostAxisCatalog();
@@ -137,7 +134,6 @@ export default function RouteOutcome({
       {/* 閉じた板は、上の行と作っている間の進み方とカードだけを見せる。 */}
       {progress}
       <SheetOpenContent>
-        {generation.conditionsDirty && !mobile && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
         {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
         {windNotice !== null && <WarningText>{windNotice}</WarningText>}
         {reusedRouteId !== null && (
@@ -196,7 +192,7 @@ export default function RouteOutcome({
  * 選んだ候補の詳細: 推定の注意・道のりのグラフ・元との違い（編集で作ったルート）。グラフは地図と連動する（なぞると地図に地点と
  * 区間を出し、地図で押した区間をグラフで選ぶ）。
  */
-export function RouteOutcomeDetail({
+function RouteOutcomeDetail({
   results,
   profileLayers,
   lens,

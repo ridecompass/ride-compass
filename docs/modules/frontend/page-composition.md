@@ -656,8 +656,7 @@ CSSの変数`--mobile-sheet-height`へ置き、地図の帰属表示と左下の
 比べる値は並び順に依存しない形でJSON化する——`road_avoidance`・`cost_preference`は保存値からの
 復元や組み直しでプロパティの並びが変わりうるため。
 
-タブ列の上には、条件変更後の未反映（`conditionsDirty`）を知らせるヒントに加え、
-目的地に指定した地点が自転車で行ける道路に繋がっていなかったため
+タブ列の上には、目的地に指定した地点が自転車で行ける道路に繋がっていなかったため
 backendが最寄りのアクセス可能な地点へ補正した場合のヒントを出す（`useRouteGeneration.ts`の
 `destinationCorrected`）。補正時は地図上の目的地ピンも
 生成が実際に使われた地点（`conditions.corrected_destination`）へ動かす

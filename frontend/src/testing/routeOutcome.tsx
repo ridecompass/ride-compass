@@ -77,13 +77,10 @@ export function renderOutcome({
   results = resultsOf(),
   generation = generationOf(),
   splice = { panel: null },
-  mobile = false,
 }: {
   results?: RouteResults;
   generation?: Generation;
   splice?: Splice;
-  /** スマホの板に置くか。 */
-  mobile?: ComponentProps<typeof RouteOutcome>["mobile"];
 } = {}) {
   render(
     <RouteOutcome
@@ -93,7 +90,6 @@ export function renderOutcome({
       profileLayers={{ ids: ["elevation"], toggle: vi.fn() }}
       lens="unselected"
       mapTheme="light"
-      mobile={mobile}
     />,
   );
   return { results, splice };
