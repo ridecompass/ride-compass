@@ -12,12 +12,12 @@ import {
 import { useRowDescription, useRowDetails } from "@/features/map/LegendCheckboxList/LegendRow";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
-import { ZoomRequiredIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { ControlRow } from "@/components/ui/ControlRow/ControlRow";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
+import { ZoomToShowButton } from "@/components/ZoomToShowButton/ZoomToShowButton";
 import { textVariants } from "@/components/ui/Text/Text";
 import { translate } from "@/i18n/config";
 import LegendDetails, { type LegendFilterSummaryAxis } from "./LegendDetails";
@@ -29,8 +29,8 @@ export interface OverlayLayerChip {
   on: boolean;
   /** 行のtitle（ONにすると何が出るか）。 */
   title?: string;
-  /** 「ONにしても今は地図に何も出ない」理由（例:「拡大すると表示します」）。画面に文として出さず、行と▾の中の凡例のチェックの
-   * 読み上げの説明にだけ渡す。 */
+  /** 「ONにしても今は地図に何も出ない」理由（例:「拡大すると表示します」）。ある間は、行と▾の中の凡例のチェックを、押すと描ける
+   * 拡大率まで地図を拡大する拡大の印にする（文は画面に出さない）。 */
   notice?: string | null;
   /** ▾を開いたときの、軸ごとの全カテゴリの内訳（表示中・非表示のどちらも含む）。 */
   legendDetails?: readonly LegendFilterSummaryAxis[];
@@ -48,6 +48,8 @@ export interface LegendHandlers {
   onLegendEntryToggle: (axisId: string, key: string) => void;
   /** ▾の中の1軸をまとめて表示/非表示にする。 */
   onLegendAxisSetHidden: (axisId: string, hiddenKeys: string[]) => void;
+  /** 層`id`を描ける拡大率まで地図を拡大する（中心は動かさない）。 */
+  onZoomToLayer: (id: MapLayerId) => void;
 }
 
 export const FILTERED_LABEL = translate("map.overlay.filtered");
@@ -91,7 +93,7 @@ function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): Rea
         axes={axes}
         onEntryToggle={handlers.onLegendEntryToggle}
         onAxisSetHidden={handlers.onLegendAxisSetHidden}
-        zoomRequired={layer.notice}
+        onZoomToShow={layer.notice ? () => handlers.onZoomToLayer(layer.id) : undefined}
       />
     </>
   );
@@ -112,7 +114,7 @@ export default function OverlayLayerRow({
   const dataStatus = useShownDataStatus(layer.dataStatus);
   const description = useRowDescription(layer.label, layer.panelHint, t("layerInfoUsage"));
   const details = useRowDetails(layer.label, panelContentFor({ ...layer, dataStatus }, handlers));
-  // 今は地図に描かない層は、チェックをON/OFFによらず拡大の印にして押せなくし、アイコンと名前を薄くし、取得状態の丸を出さない。
+  // 今は地図に描かない層は、チェックをON/OFFによらず押すと拡大する拡大の印にし、アイコンと名前を薄くし、取得状態の丸を出さない。
   const outOfZoom = Boolean(layer.notice);
   const showStatusDot = layer.on && dataStatus != null && !outOfZoom;
   const filtered = isLegendFiltered(layer);
@@ -127,17 +129,16 @@ export default function OverlayLayerRow({
     <li className="text-body flex flex-col">
       <ControlRow
         name={
-          <label
-            className={cn("flex min-w-0 flex-1 items-center gap-1.5", outOfZoom ? "cursor-default" : "cursor-pointer")}
-            title={title}
-          >
-            <Checkbox
-              checked={layer.on}
-              onCheckedChange={() => onToggle(layer.id, !layer.on)}
-              unavailableIcon={outOfZoom ? ZoomRequiredIcon : undefined}
-              aria-label={layer.label}
-              aria-description={layer.notice ?? undefined}
-            />
+          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5" title={title}>
+            {outOfZoom ? (
+              <ZoomToShowButton target={layer.label} onPress={() => handlers.onZoomToLayer(layer.id)} />
+            ) : (
+              <Checkbox
+                checked={layer.on}
+                onCheckedChange={() => onToggle(layer.id, !layer.on)}
+                aria-label={layer.label}
+              />
+            )}
             <span
               aria-hidden="true"
               className={cn("inline-flex w-5 flex-shrink-0 justify-center", outOfZoom && "opacity-50")}

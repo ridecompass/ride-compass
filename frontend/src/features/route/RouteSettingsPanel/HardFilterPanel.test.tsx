@@ -62,7 +62,15 @@ function renderPanel(
       avoidance={avoidance}
       roadAvoidance={roadAvoidance}
       onRoadAvoidanceChange={onRoadAvoidanceChange}
-      roadTabMap={{ on: true, onChange: vi.fn(), notice: null, detailRowsNotice: null, ...map }}
+      roadTabMap={{
+        on: true,
+        onChange: vi.fn(),
+        notice: null,
+        detailRowsNotice: null,
+        onZoomToMap: vi.fn(),
+        onZoomToDetailRows: vi.fn(),
+        ...map,
+      }}
     />,
   );
   return { ...view, onRoadAvoidanceChange };
@@ -122,9 +130,10 @@ describe("HardFilterPanel", () => {
     expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({ private: "avoid", gravel: "exclude" });
   });
 
-  it("引いた地図で描かない区分の行に色を付けない間は、その行の目盛りにだけ理由を読み上げの説明として渡し、目盛りは選べるままにする", async () => {
+  it("引いた地図で描かない区分の行に色を付けない間は、その行の名前の前に押すと拡大する印を出し、目盛りにだけ理由を読み上げの説明として渡し、目盛りは選べるままにする", async () => {
     const notice = "細い道は塗らない";
-    const { onRoadAvoidanceChange } = renderPanel({}, AVOIDANCE, { detailRowsNotice: notice });
+    const onZoomToDetailRows = vi.fn();
+    const { onRoadAvoidanceChange } = renderPanel({}, AVOIDANCE, { detailRowsNotice: notice, onZoomToDetailRows });
     await userEvent.click(sectionTrigger("路面"));
     const scale = (label: string) =>
       screen.getByRole("radiogroup", { name: translate("route.hardFilter.scale", { label }) });
@@ -133,16 +142,23 @@ describe("HardFilterPanel", () => {
     expect(scale("未舗装")).not.toHaveAccessibleDescription();
     await userEvent.click(within(scale("砂利")).getByRole("radio", { name: avoidanceLevelName("exclude") }));
     expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({ gravel: "exclude" });
+    const zoomTo = screen.getByRole("button", { name: translate("map.zoomToShow.label") });
+    expect(zoomTo).toHaveAccessibleDescription("砂利");
+    await userEvent.click(zoomTo);
+    expect(onZoomToDetailRows).toHaveBeenCalledOnce();
   });
 
-  it("拡大が足りず塗れない間は、「地図に表示」を押せなくし、ON/OFFを保ったまま理由を読み上げの説明に渡す", () => {
-    const notice = "拡大が足りない";
-    renderPanel({}, AVOIDANCE, { notice });
+  it("拡大が足りず塗れない間は、「地図に表示」のチェックを、押すと道の線を塗れる拡大率へ寄せる拡大の印にする", async () => {
+    const onZoomToMap = vi.fn();
+    const onChange = vi.fn();
+    renderPanel({}, AVOIDANCE, { notice: "拡大が足りない", onZoomToMap, onChange });
 
-    const onMap = screen.getByRole("checkbox", { name: translate("route.hardFilter.map") });
-    expect(onMap).toBeDisabled();
-    expect(onMap).toBeChecked();
-    expect(onMap).toHaveAccessibleDescription(notice);
+    expect(screen.queryByRole("checkbox", { name: translate("route.hardFilter.map") })).not.toBeInTheDocument();
+    const zoomTo = screen.getByRole("button", { name: translate("map.zoomToShow.label") });
+    expect(zoomTo).toHaveAccessibleDescription(translate("route.hardFilter.map"));
+    await userEvent.click(zoomTo);
+    expect(onZoomToMap).toHaveBeenCalledOnce();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("既定から変えた行がある節は、畳んだ見出しに変えた行の数を出す", () => {

@@ -8,8 +8,8 @@ import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
+import { ZoomToShowButton } from "@/components/ZoomToShowButton/ZoomToShowButton";
 import { Dot } from "@/components/ui/Dot/Dot";
-import { ZoomRequiredIcon } from "@/components/ui/icons/lucideIcons";
 import { List } from "@/components/ui/List/List";
 import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
 import {
@@ -65,13 +65,15 @@ export default function HardFilterPanel({
           <label className="text-body flex items-center gap-2" data-usage={t("route.hardFilter.mapUsage")}>
             {/* 押せる四方の中に描いた四角を印の列に置く（四方の広さと印の列の幅の差の半分ずつ、両側へ出す）。 */}
             <span className="-mx-1.75 flex">
-              <Checkbox
-                checked={roadTabMap.on}
-                onCheckedChange={roadTabMap.onChange}
-                unavailableIcon={roadTabMap.notice ? ZoomRequiredIcon : undefined}
-                aria-label={t("route.hardFilter.map")}
-                aria-description={roadTabMap.notice ?? undefined}
-              />
+              {roadTabMap.notice ? (
+                <ZoomToShowButton target={t("route.hardFilter.map")} onPress={roadTabMap.onZoomToMap} />
+              ) : (
+                <Checkbox
+                  checked={roadTabMap.on}
+                  onCheckedChange={roadTabMap.onChange}
+                  aria-label={t("route.hardFilter.map")}
+                />
+              )}
             </span>
             {t("route.hardFilter.map")}
           </label>
@@ -115,7 +117,11 @@ export default function HardFilterPanel({
                     <AvoidanceLevelRow
                       label={row.label}
                       description={row.description}
-                      zoomRequired={row.detail ? (roadTabMap?.detailRowsNotice ?? null) : null}
+                      zoomToShow={
+                        row.detail && roadTabMap?.detailRowsNotice
+                          ? { notice: roadTabMap.detailRowsNotice, onPress: roadTabMap.onZoomToDetailRows }
+                          : null
+                      }
                       levels={levels}
                       level={levelOf(row)}
                       onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
@@ -164,16 +170,16 @@ function RowName({ label, description }: { label: string; description: string })
 function AvoidanceLevelRow({
   label,
   description,
-  zoomRequired,
+  zoomToShow,
   levels,
   level,
   onLevelChange,
 }: {
   label: string;
   description: string;
-  /** 今の拡大率では地図に色を付けない理由の文。ある間は名前の前に拡大の印を薄く出し、文は目盛りの読み上げの説明にだけ渡す
-   * （目盛りは地図の色によらずルートに効くので、押せるままにする）。 */
-  zoomRequired: string | null;
+  /** 今の拡大率では地図に色を付けない間だけある。名前の前に、押すと`onPress`で地図を拡大する拡大の印を出し、理由の文`notice`は
+   * 目盛りの読み上げの説明にだけ渡す（目盛りは地図の色によらずルートに効くので、押せるままにする）。 */
+  zoomToShow: { notice: string; onPress: () => void } | null;
   levels: RoadAvoidanceView["levels"];
   level: AvoidanceLevel;
   onLevelChange: (level: AvoidanceLevel) => void;
@@ -185,16 +191,12 @@ function AvoidanceLevelRow({
     <LevelRow
       name={
         <>
-          {zoomRequired && (
-            <span aria-hidden="true" className="inline-flex flex-none text-muted">
-              <ZoomRequiredIcon size={16} />
-            </span>
-          )}
+          {zoomToShow && <ZoomToShowButton inline target={label} onPress={zoomToShow.onPress} />}
           <RowName label={label} description={description} />
         </>
       }
       aria-label={t("route.hardFilter.scale", { label })}
-      aria-description={zoomRequired ?? undefined}
+      aria-description={zoomToShow?.notice}
       usage={t("route.hardFilter.scaleUsage", {
         wording: routeGenerateConfig.avoidance_multiplier_wording,
         prefers: String(prefers),

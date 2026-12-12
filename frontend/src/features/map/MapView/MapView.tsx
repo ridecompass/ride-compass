@@ -21,7 +21,7 @@ import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { useJmaTileIndex } from "@/features/map/useJmaTileIndex";
 import MapNavigationControl from "@/features/map/MapNavigationControl/MapNavigationControl";
 import MapLoadStatus from "@/features/map/MapView/MapLoadStatus";
-import { type PointFocus, revealPath, revealPoint } from "@/features/map/MapView/mapCamera";
+import { type PointFocus, type ZoomFocus, revealPath, revealPoint } from "@/features/map/MapView/mapCamera";
 import { bindMapTaps } from "@/features/map/MapView/mapTaps";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { useMapLifecycle } from "@/features/map/MapView/useMapLifecycle";
@@ -98,6 +98,8 @@ interface MapViewProps {
   segmentDetail: ReactNode | null;
   /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。新しい値を渡すたびにそこへ動かす。 */
   focusPoint: PointFocus | null;
+  /** 地図を寄せる拡大率（拡大の印を押したとき）。新しい値を渡すたびに、中心を動かさずにその拡大率へ寄せる。 */
+  zoomFocus: ZoomFocus | null;
   /** 走っていない間に点を出す現在地。出さなければnull（出発地のピンが現在地にあるとき等）。 */
   here: Coordinates | null;
   /** 走行モードの間だけ値がある。現在地の点を出し、追っている間は地図を現在地へ動かし続ける。 */
@@ -152,6 +154,7 @@ export default function MapView({
   onRouteSelect,
   segmentDetail,
   focusPoint,
+  zoomFocus,
   here,
   ride,
   travelledKm,
@@ -300,6 +303,10 @@ export default function MapView({
     if (!map || !focusPoint) return;
     revealPoint(map, focusPoint.point, focusPoint.evenIfVisible);
   }, [focusPoint]);
+
+  useEffect(() => {
+    if (zoomFocus) mapRef.current?.easeTo({ zoom: zoomFocus.zoom });
+  }, [zoomFocus]);
 
   // 基礎地図の見え方は、作るたびに新しくなる組でなく値で依存に入れる。
   const { theme: basemapTheme, muted: basemapMuted } = basemapLookOf(look);

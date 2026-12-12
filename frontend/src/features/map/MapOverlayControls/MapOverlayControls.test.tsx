@@ -28,7 +28,7 @@ function legend(axisId: string | undefined, keys: string[], hiddenKeys: string[]
 }
 
 /** 行のtitle（行の名前のチェックボックスを包むラベルが持つ）。 */
-const rowTitle = (name: string) => screen.getByRole("checkbox", { name }).closest("label")?.getAttribute("title");
+const rowTitle = (name: string) => screen.getByText(name).closest("label")?.getAttribute("title");
 
 afterEach(() => {
   window.localStorage.clear();
@@ -116,21 +116,21 @@ describe("▾の凡例", () => {
     expect(hidden).toHaveTextContent(translate("map.legend.hidden"));
   });
 
-  it("今は地図に描かない層（案内文がある）は、行と凡例のチェックを押せなくし、取得状態の丸を出さず、▾の中に凡例だけを出し、案内文はチェックの読み上げの説明にだけ渡す", async () => {
+  it("今は地図に描かない層（案内文がある）は、行と凡例のチェックを押すとその層を描ける拡大率へ寄せる拡大の印にし、取得状態の丸を出さず、▾の中に凡例だけを出し、案内文を出さない", async () => {
     const notice = "拡大すると表示します";
-    const { panel } = await openDetails(
+    const { user, props, panel } = await openDetails(
       chip("layer", { on: true, notice, dataStatus: "empty", legendDetails: [legend("a", ["1"])] }),
     );
     expect(within(panel).getByText("項目1")).toBeInTheDocument();
     expect(within(panel).queryByText(notice)).not.toBeInTheDocument();
     expect(within(panel).queryByRole("status")).not.toBeInTheDocument();
-    for (const checkbox of [
-      screen.getByRole("checkbox", { name: "layer" }),
-      ...within(panel).getAllByRole("checkbox"),
-    ]) {
-      expect(checkbox).toBeDisabled();
-      expect(checkbox).toHaveAccessibleDescription(notice);
-    }
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    const zoomTo = { name: translate("map.zoomToShow.label") };
+    const [row, ...legendRows] = screen.getAllByRole("button", zoomTo);
+    expect(row).toHaveAccessibleDescription("layer");
+    expect(legendRows).toEqual(within(panel).getAllByRole("button", zoomTo));
+    for (const button of [row, ...legendRows]) await user.click(button);
+    expect(props.onZoomToLayer.mock.calls).toEqual([row, ...legendRows].map(() => ["layer"]));
     expect(rowTitle("layer") ?? "").not.toContain(LAYER_DATA_STATUS_LABELS.empty);
   });
 

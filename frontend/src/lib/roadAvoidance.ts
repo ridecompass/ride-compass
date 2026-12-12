@@ -20,6 +20,10 @@ export interface RoadTabMap {
   notice: string | null;
   /** 塗っている間、引いた地図で描かない区分の行（`detail`）だけを塗らない理由。塗れば null。 */
   detailRowsNotice: string | null;
+  /** 道の線を塗れる拡大率まで地図を拡大する（中心は動かさない）。 */
+  onZoomToMap: () => void;
+  /** 引いた地図で描かない区分の道を塗れる拡大率まで地図を拡大する（中心は動かさない）。 */
+  onZoomToDetailRows: () => void;
 }
 
 /** 段が地図に塗る色を持つか。持たない段は何も指定していない扱い。 */

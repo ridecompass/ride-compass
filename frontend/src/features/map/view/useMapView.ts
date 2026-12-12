@@ -23,6 +23,7 @@ import {
   type MapLayerVisibility,
 } from "@/features/map/layers/mapLayers";
 import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
+import type { ZoomFocus } from "@/features/map/MapView/mapCamera";
 import type MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
 import { isLegendFiltered } from "@/features/map/MapOverlayControls/OverlayLayerRow";
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -82,6 +83,8 @@ interface MapViewState {
   /** 押した人の地図だけを、スタイルから取り直して組み直す。 */
   redrawMap: () => void;
   roadTabMap: RoadTabMap;
+  /** 拡大の印を押したときに地図を寄せる拡大率。まだ押していなければnull。 */
+  zoomFocus: ZoomFocus | null;
   /** 地図の見えている範囲の真ん中。地図がまだ範囲を知らせていなければnull。 */
   center: Coordinates | null;
   /** 地図が今映している範囲。地図がまだ範囲を知らせていなければnull。 */
@@ -171,6 +174,11 @@ export function useMapView({
     mapLayerStatus,
     thinRoadsOmitted: thinRoadsOmitted(mapDisplay.axisLayers.dedicated.dataSource),
   });
+  // 拡大の印を押したときに地図を寄せる拡大率。押すたびに新しい組にして、同じ拡大率でも寄せ直す。
+  const [zoomFocus, setZoomFocus] = useState<ZoomFocus | null>(null);
+  const zoomTo = (zoom: number | null | undefined) => {
+    if (zoom != null) setZoomFocus({ zoom });
+  };
   const [roadTabOnMap, setRoadTabOnMap] = useStoredState("ridecompass:road-tab-on-map", t("stored.roadTabOnMap"), true);
   // 道路タブを出していて「地図に表示」がONの間だけ、段を地図の道に塗る。段の値は出し入れで作り直さない。
   const roadAvoidanceShown = roadTabShown && roadTabOnMap;
@@ -273,6 +281,7 @@ export function useMapView({
       onToggle: setShown,
       onLegendEntryToggle: toggleHiddenFor,
       onLegendAxisSetHidden: setHiddenFor,
+      onZoomToLayer: (id) => zoomTo(mapCatalog.layers.find((layer) => layer.id === id)?.minZoom),
       onHideAllLayers: () =>
         setLayerVisibility((prev) => ({
           ...prev,
@@ -289,7 +298,10 @@ export function useMapView({
       onChange: setRoadTabOnMap,
       notice: roadTabMapNotice,
       detailRowsNotice: roadTabDetailRowsNotice,
+      onZoomToMap: () => zoomTo(ROAD_LINE_MIN_ZOOM),
+      onZoomToDetailRows: () => zoomTo(config.roadClasses.detail_classes_min_zoom),
     },
+    zoomFocus,
     center,
     viewport,
     bearing: viewport?.bearing ?? 0,
