@@ -34,6 +34,7 @@
 """
 
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 from numba import njit
@@ -549,7 +550,7 @@ class _Spans:
     rows: int
     foot_speed: np.ndarray  # float32、点の間ごとの押して歩く速さ（m/s。走る点の間は0）
 
-    @property
+    @cached_property
     def walking(self) -> np.ndarray:
-        """点の間ごとの押して歩くか。"""
+        """点の間ごとの押して歩くか（風・気温を変えて解くたびに読むので、1回だけ求める）。"""
         return self.foot_speed > 0

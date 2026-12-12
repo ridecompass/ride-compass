@@ -387,6 +387,8 @@ def test_a_steep_road_stops_at_the_limit_of_the_calibrated_value(grade, limit):
         lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
                                   np.zeros(3), TUNED, np.zeros(1, dtype=bool)),
         lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
+                                  np.zeros(3), TUNED, None, np.zeros(1, dtype=bool)),
+        lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
                                   np.zeros(3), TUNED).travel_seconds(np.zeros(1), np.zeros(3), _standard(3)),
         lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
                                   np.zeros(3), TUNED).travel_seconds(np.zeros(3), np.zeros(3), _standard(1)),

@@ -384,7 +384,7 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     TuningParameter(
         "speed.carrying_kmh",
         "担いで運ぶ速度", "km/h", TuningEffect.IMMEDIATE,
-        "道の区分で担いで運ぶとした道（押せない階段等）を、自転車を担いで進む水平の速さ。上りにも下りにも使う。"
+        "道の区分で担いで運ぶとした道（押せない階段等）を、自転車を担いで進む水平の速度。上りにも下りにも使う。"
         "根拠と、担ぐ重さで遅くなる分を推測で置いたことは docs/modules/backend/routing-engine.md「較正値（走ってみて決める値）」。",
     ),
     TuningParameter(
