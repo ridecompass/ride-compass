@@ -100,6 +100,7 @@ from app.domain.material_coverage_spec import (
 )
 from app.domain.material_value_labels import (
     ACCESS_VALUE_LABELS,
+    BICYCLE_ROUTE_NETWORK_VALUE_LABELS,
     CYCLEWAY_VALUE_LABELS,
     FOOTWAY_VALUE_LABELS,
     HIGHWAY_VALUE_LABELS,
@@ -529,6 +530,44 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         primary_attribute=ATTR_CYCLEWAY,
         value_sql=tag_absent_is_false_sql(SHARED_PEDESTRIAN_PATH_SQL),
         coverage=_tag_coverage(BICYCLE_NORMALIZED_SQL, f"bicycle（{SHARED_PEDESTRIAN_PATH_NOTE}で判定、タグ不在は非該当扱い）", "definite"),
+    ),
+    # --- 自転車ルートの関係（道が入っている関係から求めた値。`way_bicycle_routes`） ---
+    "bicycle_route": MaterialSpec(
+        material_id="bicycle_route",
+        label="自転車ルートに入る",
+        description="OSMの自転車ルートの関係（荒川サイクリングロード等の、名前の付いた自転車の道の連なり）に入っている道かどうか。",
+        dtype="boolean",
+        tile_property=None,
+        value_sql="coalesce(wm.in_bicycle_route, false)",
+        coverage=CoverageExcluded(
+            reason="自転車ルートの関係に入っていない道は偽で、値が欠けることが無い",
+            missing_semantics="definite",
+        ),
+    ),
+    "mtb_route": MaterialSpec(
+        material_id="mtb_route",
+        label="MTBのルートに入る",
+        description="OSMのMTB（マウンテンバイク）のルートの関係に入っている道かどうか。",
+        dtype="boolean",
+        tile_property=None,
+        value_sql="coalesce(wm.in_mtb_route, false)",
+        coverage=CoverageExcluded(
+            reason="MTBのルートの関係に入っていない道は偽で、値が欠けることが無い",
+            missing_semantics="definite",
+        ),
+    ),
+    "bicycle_route_network": MaterialSpec(
+        material_id="bicycle_route_network",
+        label="自転車ルートの種類",
+        description="道が入っている自転車・MTBのルートと、それを束ねる親のルートの種類（OSMの関係のタグnetwork）のうち、一番広いもの。",
+        dtype="categorical",
+        tile_property=None,
+        value_labels=BICYCLE_ROUTE_NETWORK_VALUE_LABELS,
+        value_sql="wm.route_network",
+        coverage=CoverageExcluded(
+            reason="値が無いのは、自転車ルートの関係に入っていないか、入っている関係と束ねる親のどれも種類（network）のタグを持たないこと",
+            missing_semantics="definite",
+        ),
     ),
     # --- 道の区分を決める事実（タグの値を束ねずに持つ）。道の区分の条件はこれらを読む ---
     **{

@@ -117,3 +117,11 @@ SERVICE_VALUE_LABELS: dict[str, str] = {
 RAMP_VALUE_LABELS: dict[str, str] = {"yes": "斜面あり", "no": "斜面なし", "separate": "斜面を別の道として描いた"}
 RAMP_BICYCLE_VALUE_LABELS: dict[str, str] = {"yes": "自転車を押して通れる溝", "automatic": "自転車を運ぶ動く溝", "no": "自転車の溝なし"}
 RAMP_STROLLER_VALUE_LABELS: dict[str, str] = {"yes": "ベビーカーを押して通れる溝", "no": "ベビーカーの溝なし"}
+
+#: 自転車ルートの関係の種類（`network`。https://wiki.openstreetmap.org/wiki/Cycle_routes ）。並びは種類の広さの順（広い順）。
+BICYCLE_ROUTE_NETWORK_VALUE_LABELS: dict[str, str] = {
+    "icn": "国をまたぐ自転車ルート",
+    "ncn": "国の自転車ルート",
+    "rcn": "広域の自転車ルート",
+    "lcn": "地元の自転車ルート",
+}
