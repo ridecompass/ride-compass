@@ -48,14 +48,21 @@ export default function MapPopupContent({
   onFocus,
 }: MapPopupContentProps) {
   const t = useTranslations("map.popup");
+  const focusInHeader = popup.kind === "segment";
+  // 上の帯では虫眼鏡だけにする（名前は読み上げと長押しの説明が出す`aria-label`が持つ）——文字を並べると、上の帯の幅が小窓を押し広げる。
   const focus =
     shape !== null && shape.length > 0 ? (
-      <Button variant="ghost" size="sm" aria-label={t("focus")} usage={t("focusUsage")} onClick={() => onFocus(shape)}>
+      <Button
+        variant="ghost"
+        size={focusInHeader ? "iconSm" : "sm"}
+        aria-label={t("focus")}
+        usage={t("focusUsage")}
+        onClick={() => onFocus(shape)}
+      >
         <ShowSectionOnMapIcon />
-        {t("focusShort")}
+        {!focusInHeader && t("focusShort")}
       </Button>
     ) : null;
-  const focusInHeader = popup.kind === "segment";
   return (
     // 高さに上限を付け、あふれたら中でスクロールする——地図の上の枠は、中身が伸びても画面の外へ出てはいけない。縦をスクロールに
     // すると横も切り取られるので、端に接する見本の枠（箱の1px外に描く`ring`）が欠けないよう、四辺に1pxの余白を置く。

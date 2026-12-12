@@ -1,6 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { translate } from "@/i18n/config";
-import { clickFeature, doneJobFixture, generateRoutes, openMobileApp, routeGenerateResponseFixture } from "./fixtures";
+import { AVOIDANCE_LEVELS, avoidanceRow, roadClassCatalog } from "@/testing/clientConfig";
+import { TWO_COST_AXES } from "@/testing/costAxes";
+import {
+  clickFeature,
+  clientConfigFixture,
+  doneJobFixture,
+  E2E_ROAD_LAYERS,
+  generateRoutes,
+  openMobileApp,
+  routeGenerateResponseFixture,
+} from "./fixtures";
 
 const SEGMENT_HEADER = translate("route.segment.header");
 
@@ -119,4 +129,66 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
   await expect(popup).toBeVisible();
   await expect.poll(async () => (await settled()) && (await covered()).length === 0, { timeout: 15_000 }).toBe(true);
   expect(await camera()).not.toEqual(zoomedIn);
+});
+
+// 観点1（収まる）: 名前の長い道を通る区間の小窓でも、小窓は地図の枠に収まり、脇の線の理由の分と負荷の行の分は小窓の中に見える。
+// 小窓の幅は中身の文字の実寸で決まり、地図の上に重ねた部品の幅を引いた見えている所より広くなる。
+test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠に収まり、道ごとの分と負荷の分が切れない", async ({ page }) => {
+  const config = clientConfigFixture({
+    road_classes: roadClassCatalog({
+      map_layers: E2E_ROAD_LAYERS,
+      avoidance: {
+        levels: AVOIDANCE_LEVELS,
+        sections: [{ key: "highway", label: "道路の種類" }],
+        rows: [
+          avoidanceRow("highway.footway_bicycle", "highway", { label: "歩行者専用道（自転車可）" }),
+          avoidanceRow("highway.parking", "highway", { label: "駐車場・私道の出入口" }),
+          avoidanceRow("highway.secondary", "highway", { label: "県道・2車線の道" }),
+        ],
+      },
+    }),
+  });
+  const generated = routeGenerateResponseFixture();
+  for (const route of generated.routes)
+    for (const segment of route.segments) {
+      segment.avoidance_stretches = [
+        { row_key: "highway.footway_bicycle", level: "slight_prefer", distance_km: 1.25, seconds: -75 },
+        { row_key: "highway.parking", level: "slight_avoid", distance_km: 0.85, seconds: 130 },
+        { row_key: "highway.secondary", level: "avoid", distance_km: 12.6, seconds: 610 },
+      ];
+      segment.penalty.axis_seconds = Object.fromEntries(TWO_COST_AXES.axes.map(({ axis_id }) => [axis_id, 640]));
+    }
+  await openMobileApp(page, {
+    routes: async (page) => {
+      await page.route("**/api/client-config*", (route) => route.fulfill({ json: config }));
+      await page.route("**/api/routes/generate/*", (route) => route.fulfill({ json: doneJobFixture(generated) }));
+    },
+  });
+  await generateRoutes(page);
+  await expect
+    .poll(() => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded()), { timeout: 15_000 })
+    .toBe(true);
+  await clickFeature(page, "routeSegment");
+
+  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
+  const reasons = popup.getByRole("list", { name: translate("route.segment.railReasons") }).getByRole("listitem");
+  await expect(reasons).toHaveCount(3);
+  // 分は行の最後の要素、負荷の行は軸ごとの要素。
+  const minutes = [
+    ...(await reasons.locator("> :last-child").all()),
+    ...(await popup
+      .getByRole("group", { name: translate("common.mapPopup.burdenBreakdown") })
+      .locator("> *")
+      .all()),
+  ];
+  expect(minutes).toHaveLength(3 + TWO_COST_AXES.axes.length);
+  const content = (await popup.locator(".maplibregl-popup-content").boundingBox())!;
+  const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
+  expect(content.x).toBeGreaterThanOrEqual(canvas.x);
+  expect(content.x + content.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+  for (const minute of minutes) {
+    const box = (await minute.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(content.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(content.x + content.width);
+  }
 });
