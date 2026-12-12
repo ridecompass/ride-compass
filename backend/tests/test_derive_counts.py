@@ -1,6 +1,6 @@
 """区間に付く数の値（`batch/derive_counts.py`）が、意図した区間へ数を付けること。
 
-見るもの: 道路網に乗らない停止要因、信号の近くの横断歩道を信号として数える呼び出し、流し直しで数が0へ戻ること、
+見るもの: 道路網に乗らない停止要因、分かれ目の車止め・ゲート類を数えないこと、信号の近くの横断歩道を信号として数える呼び出し、流し直しで数が0へ戻ること、
 数えるものの無い区間も0の行を持つこと。
 見ないもの: 停止要因と交差点の数え方（場所1つを経路の上で1回） → `test_derive_stop_counts.py`。タグから
 種別・数える種別への読み替えの両側 → `test_tag_classification.py`。生データから消えた道の行が残らないことは
@@ -23,6 +23,7 @@ from tests.source_ingest import (
     derive_nodes_at_default_radius,
     ingest_records,
     point_record,
+    way_record,
     zigzag_point,
     zigzag_way_record,
 )
@@ -35,7 +36,7 @@ BASE_LON, BASE_LAT = WAY_ORIGIN
 
 
 #: (wayのid, 参照ノードid列)。道100〜300はノード3で接し、道400・500が輪を閉じる（区間を作る段は行き止まりの枝を
-#: 道路網に入れない）。
+#: 道路網に入れない）。道600は、道500の途中のノード2から南へ出る行き止まりの枝で、道路網に入らない。
 WAYS: tuple[tuple[int, list[int]], ...] = (
     (300, [1, 3]),
     (200, [3, 4]),
@@ -43,6 +44,7 @@ WAYS: tuple[tuple[int, list[int]], ...] = (
     (400, [4, 5]),
     (500, [4, 2, 0, 1]),
 )
+DEAD_END = 600
 TIED_NODE = 3
 #: 道300（ノード1から3へ東西に延びる）の中ほど。ほかの道はここから約90m以上離れる。
 BESIDE_WAY = (BASE_LON + WAY_STEP * 2, BASE_LAT + WAY_STEP)
@@ -78,7 +80,10 @@ async def _stop_counts(conn: asyncpg.Connection) -> dict[int, dict[str, float]]:
 async def counts_conn(derive_conn):
     """テストごとに同じ生データから作り直す。どのテストも生データと派生の表を書き換えるため。"""
     await empty_ingested_tables(derive_conn)
-    await ingest_records("osm_way", [zigzag_way_record(*way) for way in WAYS], conn=derive_conn)
+    lon, lat = zigzag_point(2)
+    await ingest_records("osm_way", [
+        *(zigzag_way_record(*way) for way in WAYS),
+        way_record(DEAD_END, [(lon, lat), (lon, lat - WAY_STEP)], [2, DEAD_END])], conn=derive_conn)
     await derive_topology.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
     await derive_counts_at_default_tuning(derive_conn)
     return derive_conn
@@ -119,10 +124,26 @@ async def test_rerun_on_changed_input_keeps_no_count_the_input_no_longer_support
     assert after == 0
 
 
-async def test_a_stop_point_on_no_segment_is_not_counted(counts_conn):
-    """どの区間にも乗らない停止要因の点（取り込んでいない道の上の点等）は、すぐ隣の道にも数えない。数えるものの無い区間も0の行を
-    持つ（行が無いと、その区間は材料の欠損に数えられ、地図では値の無い道に塗られる。どの道も区間は1本）。"""
-    await _derive_with_nodes(counts_conn, {9: (_north_of_way(5.0), CROSSING)})
+async def test_a_barrier_at_a_junction_is_not_counted(counts_conn):
+    """車止め・ゲート類の点は、道が端どうしで2本つながる点なら両方の区間で数え、道の分かれ目の点は数えない（数えると、枝の道の入口の
+    門を本線で数える）。分かれ目は道路網の道で数え、道路網に入らない枝（ノード2の道600）が付くだけの点は分かれ目でない。分かれ目の
+    ほかの停止要因は数える（`test_a_crossing_near_a_signal_is_counted_as_a_signal`）。"""
+    await _derive_with_nodes(counts_conn, {
+        5: (zigzag_point(5), {"barrier": "lift_gate"}),
+        TIED_NODE: (zigzag_point(TIED_NODE), {"barrier": "bollard"}),
+        2: (zigzag_point(2), {"barrier": "gate"}),
+    })
+
+    assert await _stop_counts(counts_conn) == {
+        100: {"barrier": 0.5}, 400: {"barrier": 0.5}, 500: {"barrier": 1.0}, 200: {}, 300: {}}
+
+
+@pytest.mark.parametrize("position", [_north_of_way(5.0), BESIDE_WAY])
+async def test_a_stop_point_on_no_segment_is_not_counted(counts_conn, position):
+    """どの区間にも乗らない停止要因の点（取り込んでいない道の上の点・道の形の上にあっても道を構成しない点）は、すぐ隣や真上の道にも
+    数えない。数えるものの無い区間も0の行を持つ（行が無いと、その区間は材料の欠損に数えられ、地図では値の無い道に塗られる。どの道も
+    区間は1本）。"""
+    await _derive_with_nodes(counts_conn, {9: (position, CROSSING)})
 
     assert await _stop_counts(counts_conn) == {100: {}, 200: {}, 300: {}, 400: {}, 500: {}}
 

@@ -5,9 +5,18 @@
 - 一方通行: `oneway`（`oneway:bicycle`が自転車について上書きする）と`oneway:conditional`。上下線の片側・ランプ・環状交差点は物理の
   通行方向（`way_directions.direction`）で既に片向きなので作らない。`oneway:bicycle`のある道は、自転車の向きがそれで決まるので、
   車の時間帯（`oneway:conditional`）を読まない。
-- 通行止め: `access`・`vehicle`・`bicycle`の閉じる値（`_CLOSED_VALUES`。私道も、ルートで案内する場面が無いので通行止めに含める）と、その
-  `:conditional`。`bicycle`は自転車について一番狭い対象で、許す値（`yes`・`destination`等）も閉じる値も広い対象のタグを上書きする。
-  `bicycle=no`は法の決まりの自転車通行禁止が読むので作らない。
+  向きつきの決まり（`access`・`vehicle`・`bicycle`に`:forward`・`:backward`を付けた鍵。forward は道の形の向き）は、同じ乗り物の
+  向きの無い決まりを、その向きでだけ時間帯つきの値ごと上書きする——向きつきの閉じる値はその向きを閉じ、向きつきの許す値は向きの無い
+  閉じる値からその向きを開く（https://wiki.openstreetmap.org/wiki/Conditional_restrictions の「向きつきの決まりは、同じ乗り物の
+  向きの無い決まりを上書きする」）。向きつきの決まりは`oneway:bicycle`では外れず（`oneway:bicycle`が外すのは`oneway`だけ）、向きつきの
+  開く値は一方通行を外さない（https://wiki.openstreetmap.org/wiki/Key:oneway の「一方通行の例外は、通行の決まりでなく一方通行の
+  タグで書く」）。
+- 通行止め: `access`・`vehicle`・`bicycle`の閉じる値（`_CLOSED_VALUES`。`bicycle=no`を含む。私道も、ルートで案内する場面が無いので
+  通行止めに含める）と、その`:conditional`。`bicycle`は自転車について一番狭い対象で、許す値（`yes`・`destination`等）も閉じる値も
+  広い対象のタグを上書きする。
+- 向きごとの合わせ方: 向きごとに、通行止めのタグ（向きつきの決まりで上書きしたもの）と一方通行のタグがその向きを閉じる時間を
+  合わせる。両方の向きが閉じる時間を通行止めにし、片方の向きだけが閉じる時間を、その向きを閉じる一方通行にする。両方の向きが
+  別の時間帯に閉じる道は、両方が閉じる時間を組の並びで表せない（規制は道1本に種類ごとに1つ）ので、規制を作らず読めないと数える。
 - 曲がる所の禁止: 曲がりの禁止の関係（`type=restriction`。https://wiki.openstreetmap.org/wiki/Relation:restriction）の`restriction`は
   自転車にも効くと読み（OSM の説明は既定の対象を書かない。日本の指定方向外進行禁止・転回禁止の標識は、補助標識で除かない限り
   軽車両にも効く）、`except`に`bicycle`があれば作らない。乗り物別の鍵は`restriction:vehicle`と`restriction:bicycle`だけを読み
@@ -25,7 +34,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from app.domain.traffic import (
-    BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_BOTH, DIRECTION_KEYS, ONEWAY_KEYS, tag_direction)
+    BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_BOTH, DIRECTION_FORWARD, DIRECTION_KEYS, ONEWAY_KEYS, tag_direction,
+    travel_allowed)
 from app.domain.traffic_regulation import RegulationKind, RegulationSlot, excepting
 
 #: 通行止めとして読む値。農林業・配達の車だけに許す値は、自転車には通行止めと同じ。
@@ -35,6 +45,8 @@ _OPEN_VALUES = BICYCLE_ALLOWED_VALUES | {"permit", "destination"}
 #: 通行止めを読むタグ。後ろのタグほど自転車について先に効く（OSM はより狭い対象のタグが広い対象のタグを上書きする）。
 _CLOSURE_KEYS = ("access", "vehicle")
 _BICYCLE_KEY = "bicycle"
+#: 向きつきの決まりの鍵（`<鍵>:<向き>`）の向き。値は通行方向の値と同じ綴りで、道の形の向きに通る（forward）か逆か。
+_TRAVEL_DIRECTIONS = (DIRECTION_FORWARD, DIRECTION_BACKWARD)
 #: 時間帯つきの値の鍵の接尾辞（`<タグ>:conditional`）。
 CONDITIONAL_SUFFIX = ":conditional"
 
@@ -55,7 +67,8 @@ RESTRICTION_READ_KEYS: tuple[str, ...] = (
 
 #: 道から規制を作るときに読むタグ（どれも無い道は規制を持たない）。
 READ_KEYS: tuple[str, ...] = (
-    *DIRECTION_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY, *(key + CONDITIONAL_SUFFIX for key in (*ONEWAY_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY)))
+    *DIRECTION_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY, *(key + CONDITIONAL_SUFFIX for key in (*ONEWAY_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY)),
+    *(f"{key}:{direction}" for key in (*_CLOSURE_KEYS, _BICYCLE_KEY) for direction in _TRAVEL_DIRECTIONS))
 
 #: 組の並び。
 Slots = tuple[RegulationSlot, ...]
@@ -126,25 +139,30 @@ def _narrower(keys: tuple[str, ...], tags: Mapping[str, str]) -> tuple[tuple[str
     return (keys[keys.index(present[-1]):], present[-1]) if present else (keys, None)
 
 
-def _closure(tags: Mapping[str, str], conditionals: Conditionals) -> tuple[OsmRegulation | None, bool]:
-    """通行止めの規制と、読めない時間帯つきの値があったか。"""
+def _toward(direction: str, tags: Mapping[str, str], conditionals: Conditionals) -> tuple[dict[str, str], Conditionals]:
+    """向き`direction`に通るときに読む時間の無いタグと時間帯つきの値。向きつきの鍵（`<鍵>:<向き>`）は、同じ乗り物の向きの無い鍵を
+    時間帯つきの値ごと上書きする。"""
+    overridden = {key for key in (*_CLOSURE_KEYS, _BICYCLE_KEY) if f"{key}:{direction}" in tags}
+    return ({**tags, **{key: tags[f"{key}:{direction}"] for key in overridden}},
+            {key: rules for key, rules in conditionals.items() if key.removesuffix(CONDITIONAL_SUFFIX) not in overridden})
+
+
+def _closure(tags: Mapping[str, str], conditionals: Conditionals) -> tuple[Slots | None, bool]:
+    """通行止めのタグが自転車を閉じる条件の組（閉じなければNone。空ならいつでも）と、読めない時間帯つきの値があったか。"""
     bicycle = tags.get(_BICYCLE_KEY)
-    if bicycle == "no":
-        return None, False
     # 自転車を許す・閉じる`bicycle`は、広い対象のタグを時間帯つきの値ごと上書きする。
     narrower, decisive = _narrower(_CLOSURE_KEYS, tags)
     bicycle_open = bicycle in _OPEN_VALUES
     bicycle_closed = bicycle in _CLOSED_VALUES
     layers = _layers((() if bicycle_open or bicycle_closed else narrower) + (_BICYCLE_KEY,), conditionals)
     always = bicycle_closed or decisive is not None and tags[decisive] in _CLOSED_VALUES and not bicycle_open
-    slots, unreadable = _timed(always, layers, lambda _key, value: (
+    return _timed(always, layers, lambda _key, value: (
         True if value in _CLOSED_VALUES else False if value in _OPEN_VALUES else None))
-    return (None if slots is None else OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, slots)), unreadable
 
 
 def _one_way(tags: Mapping[str, str], conditionals: Conditionals, physical: str,
              decided_by: str | None) -> tuple[OsmRegulation | None, bool]:
-    """一方通行の規制と、読めない時間帯つきの値があったか。`physical`は物理の通行方向、`decided_by`は道の通行方向を決めたタグ
+    """一方通行のタグの規制と、読めない時間帯つきの値があったか。`physical`は物理の通行方向、`decided_by`は道の通行方向を決めたタグ
     （`domain/traffic.py: DIRECTION_RULES`の引き当てで当たったタグ。当たらなければNone）。時間帯つきの値は、値が一方通行の値の
     タグ（`ONEWAY_KEYS`）のうち、決めたタグとそれより自転車について狭い対象のタグのものを読む。"""
     if physical != DIRECTION_BOTH:
@@ -167,12 +185,45 @@ def _one_way(tags: Mapping[str, str], conditionals: Conditionals, physical: str,
     return (None if slots is None else OsmRegulation(RegulationKind.ONE_WAY, direction == DIRECTION_BACKWARD, slots)), unreadable
 
 
+def _either(first: Slots | None, second: Slots | None) -> Slots | None:
+    """どちらかの組が効く間に効く組（どちらも効かなければNone）。"""
+    if first is None:
+        return second
+    if second is None:
+        return first
+    return first + second if first and second else ()
+
+
 def way_regulations(tags: Mapping[str, str], conditionals: Conditionals, physical: str,
                     decided_by: str | None) -> tuple[list[OsmRegulation], int]:
     """道の時間の無いタグ`tags`と時間帯つきの値`conditionals`（`READ_KEYS`の値。物理の通行方向は`physical`、通行方向を決めたタグは
-    `decided_by`）から作る規制と、読めなかった時間帯つきの値を持つ規制の数。読めない値があっても、時間の無いタグで決まる規制（いつでも効く）は作る。"""
-    built = [_closure(tags, conditionals), _one_way(tags, conditionals, physical, decided_by)]
-    return [regulation for regulation, _ in built if regulation is not None], sum(unreadable for _, unreadable in built)
+    `decided_by`）から作る規制と、読めなかった時間帯つきの値を持つ規制の数。読めない値があっても、時間の無いタグで決まる規制（いつでも効く）は
+    作る。向きごとの合わせ方はモジュールの説明。"""
+    one_way, one_way_unreadable = _one_way(tags, conditionals, physical, decided_by)
+    closures = [_closure(*_toward(direction, tags, conditionals)) for direction in _TRAVEL_DIRECTIONS]
+    unreadable = one_way_unreadable + any(failed for _, failed in closures)
+    possible = dict(zip(_TRAVEL_DIRECTIONS, travel_allowed(physical), strict=True))
+    # 一方通行のタグが閉じる向きと、その組。
+    one_way_closes = {} if one_way is None else {DIRECTION_FORWARD if one_way.forward else DIRECTION_BACKWARD: one_way.slots}
+    # 向きごとの、自転車がその向きに通れない条件の組。物理で通れない向きはいつでも通れない。
+    closed = {direction: _either(slots, one_way_closes.get(direction)) if possible[direction] else ()
+              for direction, (slots, _) in zip(_TRAVEL_DIRECTIONS, closures, strict=True)}
+    # 両方の向きが閉じる組。片方がいつでもか、片方の組の並びがもう片方に含まれるときだけ決まる。
+    forward, backward = closed.values()
+    if forward is None or backward is None:
+        both = None
+    elif not forward or not backward:
+        both = forward or backward
+    elif set(forward) <= set(backward):
+        both = forward
+    elif set(backward) <= set(forward):
+        both = backward
+    else:
+        return [], unreadable + 1
+    built = [] if both is None else [OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, both)]
+    built += [OsmRegulation(RegulationKind.ONE_WAY, direction == DIRECTION_FORWARD, slots) for direction, slots in closed.items()
+              if possible[direction] and slots is not None and slots != both]
+    return built, unreadable
 
 
 @dataclass(frozen=True)

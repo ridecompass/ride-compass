@@ -117,3 +117,13 @@ SERVICE_VALUE_LABELS: dict[str, str] = {
 RAMP_VALUE_LABELS: dict[str, str] = {"yes": "斜面あり", "no": "斜面なし", "separate": "斜面を別の道として描いた"}
 RAMP_BICYCLE_VALUE_LABELS: dict[str, str] = {"yes": "自転車を押して通れる溝", "automatic": "自転車を運ぶ動く溝", "no": "自転車の溝なし"}
 RAMP_STROLLER_VALUE_LABELS: dict[str, str] = {"yes": "ベビーカーを押して通れる溝", "no": "ベビーカーの溝なし"}
+#: OSM wiki の Key:class:bicycle の値ごとの定義による。並びは走りよい順。
+CLASS_BICYCLE_VALUE_LABELS: dict[str, str] = {
+    "3": "遠回りしても通る値打ちがある",
+    "2": "自転車でとても走りやすい",
+    "1": "選ぶとよい",
+    "0": "ほかの道と変わらない",
+    "-1": "ほかの道を選ぶほうがよい",
+    "-2": "目的地へ行くときだけ使う[向かない]",
+    "-3": "どうしても避ける",
+}
