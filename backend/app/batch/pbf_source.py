@@ -176,11 +176,13 @@ def stream_relations(
     pbf_path: str | Path,
     anchors: Callable[[dict[str, str], list[tuple[str, str, int]]], list[RelationAnchor]],
     sink: _RelationSink,
+    nested: Callable[[dict[str, str], list[tuple[str, str, int]]], list[RelationAnchor]] | None = None,
 ) -> None:
     """PBF内の関係のうち、`anchors`（タグとメンバーの並びから、位置の候補にするメンバーの並びを返す。採らない関係は空）が候補を
     選んだものを、候補の点の位置と一緒にsinkへ流す（ブロッキング）。道の候補は、その道の全部の点を並びの順に候補にする。関係の候補
-    （入れ子の関係）は、タグを問わずその関係もsinkへ流し、その関係の道と関係のメンバーを候補にして、たどった先の点も親の候補にする。
-    同じ関係を2回たどらないので、関係が輪になっていても止まる。
+    （入れ子の関係）は、`anchors`がまだ採っていなければ`nested`（`anchors`と同じ形。採らない子は空）で選び直し、採った子もsinkへ
+    流して、たどった先の点も親の候補にする。同じ関係を2回たどらないので、関係が輪になっていても止まる。`nested`が無ければ入れ子は
+    たどらない。
 
     pyosmium の`FileProcessor.with_locations`は読んだノードの位置を全部メモリに持つので使わず、要る点の位置だけを持つ。そのため
     PBFを候補の種類の分だけ読む: 関係だけを読んで候補を集め（入れ子の関係があれば、その深さの分だけ関係を読み直す）、道の候補が
@@ -203,10 +205,10 @@ def stream_relations(
 
     read_relations(lambda _, tags, members: anchors(tags, members) or None)
     pending = {ref for _, candidates in taken.values() for kind, ref in candidates if kind == "r"} - taken.keys()
-    while pending:
-        wanted = pending
-        read_relations(lambda relation_id, _, members: (
-            [(kind, ref) for kind, _, ref in members if kind in ("w", "r")] if relation_id in wanted else None))
+    while pending and nested is not None:
+        wanted, choose_nested = pending, nested
+        read_relations(lambda relation_id, tags, members: (
+            choose_nested(tags, members) or None) if relation_id in wanted else None)
         pending = {ref for relation_id in wanted if relation_id in taken
                    for kind, ref in taken[relation_id][1] if kind == "r"} - taken.keys()
     wanted_ways = {ref for _, candidates in taken.values() for kind, ref in candidates if kind == "w"}
