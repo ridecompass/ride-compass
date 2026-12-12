@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import type { ComponentProps, ReactNode } from "react";
 
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
-import { SavedPlaceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
+import { SavedPlaceIcon, SavePlaceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
 import { chooseResultOf, placeOnMapUsage } from "@/features/route/pointNames";
 import { cn } from "@/lib/cn";
@@ -126,14 +126,15 @@ export default function PointRow({
             onClick={(event) => onOpen("saved", event.currentTarget)}
             usage={
               nothingToStar
-                ? t("route.pointRow.noSaved")
+                ? t("route.search.noSaved")
                 : t("route.pointRow.chooseSavedUsage", {
                     result: chooseResultOf(target),
                     placed: String(name !== null),
                   })
             }
           >
-            <SavedPlaceIcon />
+            {/* 保存した地点が無い間は、保存するときに押す星（塗らない）にし、1つでも保存したら塗った星にする。 */}
+            {noSaved ? <SavePlaceIcon /> : <SavedPlaceIcon />}
             {t("route.search.findSavedLabel")}
           </Button>
         </div>

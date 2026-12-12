@@ -1,5 +1,7 @@
 "use client";
 
+import { usePointRows } from "@/features/route/RouteForm/usePointRows";
+import SavePointButton from "@/features/route/SavePointButton/SavePointButton";
 import { DepartureChip, SpeedChip } from "@/features/conditions/RideConditionBar/RideConditionChips";
 import { useEffect, useMemo, useRef, useState } from "react";
 import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice";
@@ -61,6 +63,14 @@ function HomeMap({ open }: { open: boolean }) {
   const conditions = useGenerationConditions({ onOriginPlace: setManualLocation, originLocated });
   // 出発地が、探して置いたときの位置のままなら、その候補（名前を出す）。
   const originFound = originManual ? conditions.foundAt(location) : null;
+  // 選んでいる地点が地図で置いた地点なら、その候補（地図のピンの横の「指定した地点を保存」が保存する）。
+  const { selectedMapPlaced } = usePointRows({
+    conditions,
+    origin: location,
+    originManual,
+    originLocated,
+    originFound,
+  });
   // 地図を寄せる地点（住所の検索で置いた地点・取り直した現在地）。住所の検索で置くたびにそこへ寄せる（ピンを直すのは
   // 地図の上なので）。
   const [focusPoint, setFocusPoint] = useState<PointFocus | null>(null);
@@ -297,6 +307,14 @@ function HomeMap({ open }: { open: boolean }) {
             // 最初の画面の後ろでは、初回の案内を出さない（済んでから地図の上に出す）。
             firstVisitIntro={{ ...firstVisitIntro, shown: firstVisitIntro.shown && open }}
             rideKeep={rideKeep}
+            pointAction={
+              selectedMapPlaced === null
+                ? null
+                : {
+                    target: conditions.selectedPoint,
+                    node: <SavePointButton place={selectedMapPlaced} savedPlaces={savedPlaces} />,
+                  }
+            }
           />
         </div>
       </div>

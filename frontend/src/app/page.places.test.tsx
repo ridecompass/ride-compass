@@ -220,6 +220,27 @@ describe("地図に置く地点", () => {
     expect(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, MAP_PLACED) })).toBeInTheDocument();
   });
 
+  it("地図で置いた地点を選んでいる間だけ、そのピンの横に地点を保存する入口を出し、現在地の出発地と探して置いた地点には出さない", async () => {
+    onBackend("GET", "/api/place-search", () => Response.json({ candidates: [SENSOJI] }));
+    const savePlaced = { name: translate("route.pointRow.savePlaced") };
+    const { user } = renderHome();
+    await selectDestination(user);
+    clickMap(DESTINATION);
+    const save = within(marksAt(DESTINATION)[0].element).getByRole("button", savePlaced);
+    await user.click(save);
+    expect(save).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, translate("common.here")) }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("button", savePlaced)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, MAP_PLACED) }));
+    const list = await searchSensoji(user, DESTINATION_NAME);
+    await user.click(within(list).getByRole("button", { name: /^浅草寺/ }));
+    expect(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, "浅草寺") })).toBeInTheDocument();
+    expect(within(marksAt(SENSOJI)[0].element).queryByRole("button", savePlaced)).toBeNull();
+  });
+
   it("候補の☆で保存済みの地点は、目的地を消したあとも小窓から選び直せる", async () => {
     onBackend("GET", "/api/place-search", () => Response.json({ candidates: [SENSOJI] }));
     const { user } = renderHome();

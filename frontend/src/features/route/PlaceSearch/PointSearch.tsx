@@ -85,7 +85,8 @@ export default function PointSearch({
   const contentRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const history = usePlaceHistory();
-  const typed = lookup.text.trim() !== "";
+  // 候補を引き始めるまで（打ちかけ・変換中）は、打つ前の一覧を打った文字で絞って出したままにし、引いたら候補に替える。
+  const typed = lookup.query !== "";
   const savedMatches = savedPlacesMatching(savedPlaces.places, lookup.text);
   const historyMatches = historyMatching(history.places, savedPlaces.places, lookup.text);
   const placedSaved = placed === null ? null : savedPlaceAt(savedPlaces.places, placed);

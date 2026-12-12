@@ -241,12 +241,11 @@ describe("RouteForm 地点の並べ替え", () => {
 
 describe("RouteForm 仮の出発地", () => {
   it.each([{ placing: true }, { placing: false }])(
-    "出発地が仮の地点のままなら、名前の所で置き方を言い、地図で置けない間（$placing）は地図を案内しない",
+    "出発地が仮の地点のままなら、名前の所に検索の欄の薄い字を出し、地図で置けない間（$placing）は地図で指定を出さない",
     async ({ placing }) => {
       renderForm({ originLocated: false, placing });
 
-      const howToPlace = translate("route.pointList.howToPlaceShort", { placing: String(placing) });
-      const guide = translate("route.pointList.originPlaceholder", { howToPlace });
+      const guide = translate("route.pointList.originPlaceholder");
       expect(
         within(screen.getByRole("list", { name: translate("route.pointList.order") })).getByText(guide),
       ).toBeVisible();
