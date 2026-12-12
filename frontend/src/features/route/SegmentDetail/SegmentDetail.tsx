@@ -96,7 +96,7 @@ export default function SegmentDetail({
   }, [segment, layers]);
   const arrival = formatSegmentArrivalTime(segment.estimated_arrival_time);
   return (
-    <div className="flex flex-col gap-2 tabular-nums">
+    <div className="flex flex-col gap-1 tabular-nums">
       <PopupHeader label={t("header")}>
         {arrival !== null && (
           <span className={cn(textVariants({ variant: "hint" }), "whitespace-nowrap")}>
