@@ -30,7 +30,7 @@ const LAYERS = profileLayers([
     classes: [roadClass("paved"), roadClass("gravel"), roadClass("soil")],
   }),
   roadMapLayer("tunnel", { classes: [roadClass("tunnel")] }),
-]);
+], { levels: [], rows: [] });
 const elevation = LAYERS.find((layer): layer is LineLayer => layer.id === "elevation")!;
 const band = (id: string) => LAYERS.find((layer): layer is BandLayer => layer.id === id)!;
 const surface = band("surface");

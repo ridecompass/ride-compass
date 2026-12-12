@@ -12,7 +12,7 @@ from typing import Annotated, Literal, Protocol, cast
 import numpy as np
 from pydantic import Field
 
-from app.domain.attributes import CategoricalColumn, MaterialColumn
+from app.domain.attributes import CategoricalColumn, MaterialColumn, combined_value
 from app.domain.display_palette import NOMINAL_TONES
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.material_catalog import MATERIAL_CATALOG, MaterialSpec
@@ -231,21 +231,23 @@ def class_material_id(classification_key: str) -> str:
 def class_columns(
     definitions: RoadClassDefinitions, columns: Mapping[str, MaterialColumn], n: int
 ) -> dict[str, CategoricalColumn]:
-    """分け方ごとの区分の列（鍵は`class_material_id`、値は区分の鍵）。どの区分にも当たらない道と、
-    2つ以上の区分に当たる道は値なし。"""
+    """分け方ごとの区分の列（鍵は`class_material_id`、値は区分の鍵）。どの区分にも当たらない道は値なしで、2つ以上の区分に
+    当たる道は当たった区分の組（`domain/attributes.py: combined_value`）。"""
     return {class_material_id(key): _class_column(classification, columns, n)
             for key, classification in definitions.classifications.items()}
 
 
 def _class_column(classification: RoadClassification, columns: Mapping[str, MaterialColumn], n: int) -> CategoricalColumn:
-    hits = np.zeros(n, dtype=np.int16)
-    codes = np.zeros(n, dtype=np.int16)
-    for code, road_class in enumerate(classification.classes.values(), start=1):
-        matched = conditions_match(road_class.conditions, columns, n)
-        hits += matched
-        codes[matched] = code
-    codes[hits != 1] = 0
-    return CategoricalColumn(codes, (None, *classification.classes))
+    keys = list(classification.classes)
+    hits = np.zeros((n, len(keys)), dtype=np.bool_)
+    for i, road_class in enumerate(classification.classes.values()):
+        hits[:, i] = conditions_match(road_class.conditions, columns, n)
+    # 当たった区分の組ごとに番号を振る（組の種類は区分の数よりずっと少なく、区間ごとの組を文字にしない）。
+    combos, codes = np.unique(hits, axis=0, return_inverse=True)
+    vocab = [combined_value(key for key, hit in zip(keys, combo, strict=True) if hit) for combo in combos]
+    code_of = {value: code for code, value in enumerate(dict.fromkeys([None, *vocab]))}
+    return CategoricalColumn(np.array([code_of[value] for value in vocab], dtype=np.int16)[codes.reshape(-1)],
+                             tuple(code_of))
 
 
 def selected_rows(definitions: RoadClassDefinitions, selection: Mapping[str, list[str]], facts: Mapping[str, MaterialColumn],
@@ -262,7 +264,7 @@ def class_rows(columns: Mapping[str, MaterialColumn], selection: Mapping[str, li
     rows = np.zeros(n, dtype=np.bool_)
     for key, class_keys in selection.items():
         column = cast(CategoricalColumn, columns[class_material_id(key)])
-        rows |= ~np.isnan(column.lookup(dict.fromkeys(class_keys, 1.0)))
+        rows |= column.matches(class_keys)
     return rows
 
 

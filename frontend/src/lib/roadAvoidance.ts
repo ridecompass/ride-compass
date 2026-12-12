@@ -1,5 +1,5 @@
 import type { MapTheme } from "@/lib/mapTheme";
-import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
+import type { RoadAvoidanceOverride, RoadAvoidanceView, RoadMapLayerView } from "@/types/route";
 
 // 道の区分の行ごとの避け方。**行・段・既定と段の色は画面の設定（`road_classes.avoidance`）が配る**。端末に覚えるのは利用者が
 // 選んだ段だけで、要求へもそのまま送る——足りない行の既定の段はbackendが今の行へ揃える（画面の設定が届く前に送っても、選んだ段が
@@ -55,4 +55,16 @@ export function avoidanceChoiceOf(
     return painted.has(level) ? [{ section: row.section, classKey: row.class_key, level }] : [];
   });
   return { levels, rows };
+}
+
+/** 道の線の層`layer`の区分の鍵を、今の段で強い順に並べたもの（同じ強さなら層の区分の並び＝管理データの並び。塗る段の行の無い
+ * 区分は一番弱い）。区間が層の2つ以上の区分に当たれば、先の区分の色・凡例の行で描く。 */
+export function classKeysByStrength(choice: AvoidanceChoice, layer: RoadMapLayerView): readonly string[] {
+  const strength = new Map<string, number>();
+  for (const row of choice.rows) {
+    if (row.section !== layer.id) continue;
+    const rank = choice.levels.findIndex(({ key }) => key === row.level);
+    strength.set(row.classKey, Math.max(rank, strength.get(row.classKey) ?? -1));
+  }
+  return layer.classes.map(({ key }) => key).sort((a, b) => (strength.get(b) ?? -1) - (strength.get(a) ?? -1));
 }

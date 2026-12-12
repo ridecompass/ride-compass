@@ -402,18 +402,18 @@ def test_arrays_of_different_lengths_are_refused_instead_of_spread_over_every_se
 
 def test_the_rolling_resistance_of_a_road_follows_the_value_of_its_class_and_the_base_value_elsewhere():
     """区分の道は、区分に結んだ較正値の転がり抵抗で走る。区分の外の道・表に無い区分は、走れないとせず基準の転がり抵抗で走る
-    （区分を足し替えるたびに経路が作れなくなると困る）。"""
+    （区分を足し替えるたびに経路が作れなくなると困る）。2つの区分に当たる道は、大きい方の転がり抵抗で走る。"""
     gravel = TUNING["speed.crr_gravel"]
     definitions = road_classes(
-        {"surface": classification({"rough": [], "smooth": []})},
+        {"surface": classification({"rough": [], "smooth": [], "paved": []})},
         rolling_resistance_classification="surface",
-        rolling_resistance_classes={"surface": {"rough": "speed.crr_gravel"}},
+        rolling_resistance_classes={"surface": {"rough": "speed.crr_gravel", "paved": "speed.crr_paving_stones"}},
     )
     base = TUNING[cycling_speed.BASE_CRR_ID]
 
-    crr = cycling_speed.crr_for_surface(CategoricalColumn.encode(["rough", "smooth", None]), definitions, TUNED)
+    crr = cycling_speed.crr_for_surface(CategoricalColumn.encode(["rough", "smooth", None, "paved;rough"]), definitions, TUNED)
 
-    assert crr.tolist() == [gravel, base, base]
+    assert crr.tolist() == [gravel, base, base, gravel]
 
 
 def test_a_road_of_a_walking_or_carrying_class_is_walked_at_its_speed_with_the_effort_of_its_climb():

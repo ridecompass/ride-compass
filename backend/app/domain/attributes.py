@@ -1,6 +1,6 @@
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, fields
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -45,10 +45,31 @@ class ElevationAttribute(StrictModel):
         )
 
 
+#: 1つの区間が2つ以上の値を持つときの、値の区切り。OSM の値の書き方（https://wiki.openstreetmap.org/wiki/Semi-colon_value_separator ）
+#: と同じ綴りにし、タグの値に並んだ値と、区間が2つ以上の区分に当たったときの区分の組を同じ形で持つ。
+VALUE_SEPARATOR = ";"
+
+
+def value_members(value: str) -> tuple[str, ...]:
+    """値`value`に並んだ値（区切りで分け、前後の空白と空の値を落とす。並びは名前の順で、重なりは1つ）。"""
+    return tuple(sorted({member.strip() for member in value.split(VALUE_SEPARATOR)} - {""}))
+
+
+def combined_value(members: Iterable[str]) -> str | None:
+    """値の並び`members`を1つの値にしたもの（`value_members`で戻る形）。値が無ければNone。"""
+    joined = VALUE_SEPARATOR.join(sorted(set(members)))
+    return joined or None
+
+
+def value_label(labels: Mapping[str, str], value: str) -> str:
+    """値`value`の名前（`labels`で引く。組なら組の値の名前を「・」でつなぐ。名前の無い値は値のまま）。"""
+    return "・".join(labels.get(member, member) for member in value_members(value))
+
+
 @dataclass(frozen=True, slots=True)
 class CategoricalColumn:
     """分類の材料1列を、区間ごとの語彙への番号（`codes`）と語彙（`vocab`）で持つ。番号0は値なしで、
-    `vocab[0]`は必ずNone。
+    `vocab[0]`は必ずNone。語彙の値は、2つ以上の値の組でもよい（`combined_value`の形。組ごとに番号を持つ）。
 
     区間ごとに値の文字列を持たない。値から数を引く（軸の対応表・転がり抵抗）のは語彙の大きさの表を
     作って番号で引くだけになり、区間ごとにPythonの辞書を引かずに済む。
@@ -64,9 +85,10 @@ class CategoricalColumn:
 
     @classmethod
     def encode(cls, values: Iterable[str | None]) -> "CategoricalColumn":
-        """値の並び（値なしはNone）を、現れた順に番号を振った列にする。"""
+        """値の並び（値なしはNone）を、現れた順に番号を振った列にする。値に並んだ値は組にする（`value_members`）。"""
         code_of: dict[str | None, int] = {None: 0}
-        codes = np.fromiter((code_of.setdefault(value, len(code_of)) for value in values), dtype=np.int16)
+        codes = np.fromiter((code_of.setdefault(None if value is None else combined_value(value_members(value)), len(code_of))
+                             for value in values), dtype=np.int16)
         return cls(codes, tuple(code_of))
 
     def __len__(self) -> int:
@@ -79,9 +101,18 @@ class CategoricalColumn:
         return self.vocab[int(self.codes[row])]
 
     def lookup(self, table: Mapping[Any, float]) -> np.ndarray:
-        """区間ごとに、値を`table`で引いた数（float64）。値なしと`table`に無い値はNaN。"""
-        per_code = np.array([np.nan if value is None else table.get(value, np.nan) for value in self.vocab])
+        """区間ごとに、値を`table`で引いた数（float64）。値の組は、組の値を引いた数のうち一番大きいもの。値なしと、どの値も
+        `table`に無い値はNaN。"""
+        per_code = np.array([np.nan] + [
+            max((table[member] for member in value_members(cast(str, value)) if member in table), default=np.nan)
+            for value in self.vocab[1:]])
         return per_code[self.codes]
+
+    def matches(self, values: Collection[str]) -> np.ndarray:
+        """区間ごとに、値（組なら組のどれか）が`values`にあるか。値なしは偽。"""
+        wanted = set(values)
+        return np.isin(self.codes, [code for code, value in enumerate(self.vocab)
+                                    if value is not None and not wanted.isdisjoint(value_members(value))])
 
 
 # 材料1列の配列の形。分類の材料は`CategoricalColumn`、それ以外は数値・真偽のnumpy配列。

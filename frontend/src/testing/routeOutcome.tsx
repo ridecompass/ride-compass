@@ -87,7 +87,7 @@ export function renderOutcome({
       results={results}
       generation={generation}
       splice={splice}
-      profileLayers={{ ids: ["elevation"], toggle: vi.fn() }}
+      profileLayers={{ ids: ["elevation"], avoidance: { levels: [], rows: [] }, toggle: vi.fn() }}
       lens="unselected"
       mapTheme="light"
     />,

@@ -85,6 +85,7 @@ from app.domain.material_sql import (
     tag_note,
 )
 from app.domain.traffic import (
+    BARRIER_VALUES,
     INTERSECTION_DEGREE_THRESHOLD,
     POI_COUNT_KINDS,
     poi_density_material_id,
@@ -573,7 +574,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     "bicycle_route_network": MaterialSpec(
         material_id="bicycle_route_network",
         label="自転車ルートの種類",
-        description="道が入っている自転車・MTBのルートと、それを束ねる親のルートの種類（OSMの関係のタグnetwork）のうち、一番広いもの。",
+        description="道が入っている自転車・MTBのルートと、それを束ねる親のルートの種類（OSMの関係のタグnetwork）。2つ以上の種類に入る道は全部の種類を持ちます。",
         dtype="categorical",
         tile_property=None,
         value_labels=BICYCLE_ROUTE_NETWORK_VALUE_LABELS,
@@ -640,6 +641,19 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         "class:bicycle", "自転車での走りやすさの評価",
         "地図を描いた人が付けた、ふつうの自転車乗りにとってその道を選びたいかの主観の評価（-3〜3。大きいほど選びたい）。",
         CLASS_BICYCLE_VALUE_LABELS, ATTR_CYCLEWAY, "unknown",
+    ),
+    "barrier": MaterialSpec(
+        material_id="barrier",
+        label="道の上の柵・車止め等",
+        description="区間の上（途中と両端）の点に置かれた柵・車止め・門・段等の種類（OSMの点のタグbarrierの値）。"
+                    "止まる回数に数えないもの（縁石・料金所等）も含み、2つ以上の種類がある区間は全部の種類を持ちます。"
+                    "道の分かれ目の点は含みません。",
+        dtype="categorical",
+        tile_property=None,
+        primary_attribute=ATTR_STOP_POI,
+        value_labels={value: spec.label for value, spec in BARRIER_VALUES.items()},
+        value_sql="em.barrier",
+        coverage=_EDGE_COUNTS_COVERAGE,
     ),
     **{
         tag.replace(":", "_"): _tag_fact_material(

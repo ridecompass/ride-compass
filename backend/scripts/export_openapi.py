@@ -61,6 +61,7 @@ from app.domain.weather_elements import (
 )
 from app.domain.cycling_speed import CRUISE_SPEED_LABEL, TRAVEL_MODEL_WORDING
 from app.domain.road_classes import NO_DATA_VALUE
+from app.domain.attributes import VALUE_SEPARATOR
 from app.domain.map_display import (
     ALWAYS_SHOWN_ATTRIBUTIONS,
     MODEL_VALUE_DISCLAIMER,
@@ -452,6 +453,8 @@ def main() -> None:
             "alwaysShownAttributions": _always_shown_attributions(),
             # 値が無い線の破線（道・レンズ・ルートで共有）。
             "noDataDash": list(NO_DATA_DASH),
+            # 1つの区間が2つ以上の値（区分の組・タグに並んだ値）を持つときの、値の区切り。
+            "valueSeparator": VALUE_SEPARATOR,
             "road": {
                 "lineWidthPx": ROAD_LINE_WIDTH_PX,
                 "trackOffsetStepPx": ROAD_TRACK_OFFSET_STEP_PX,

@@ -28,12 +28,12 @@ export type MapPopup =
       shape: Shape;
       segment: SelectedRouteSegment | null;
     }
-  /** 押した道。`track`は押した道の線が入る凡例の行（地図の道の色と道の種類の名前）。 */
+  /** 押した道。`tracks`は押した道の線が入る凡例の行の全部（地図の道の色と道の種類の名前。先頭が地図の線の色）。 */
   | {
       kind: "road";
       lngLat: [number, number];
       properties: RoadAtProperties;
-      track: RoadTrackRow | null;
+      tracks: readonly RoadTrackRow[];
       shape: Shape;
       segment: null;
     }
@@ -57,7 +57,7 @@ export interface MapPopupControls {
   /** 点を開く。区間を選んでいれば、区間の選びを残し、区間の中身へ戻れる。 */
   openPoint: (lngLat: [number, number], facilities: readonly Facility[], shape: Shape) => void;
   /** 道を開き、区間の選びを外す。 */
-  openRoad: (road: Pick<Extract<MapPopup, { kind: "road" }>, "lngLat" | "properties" | "track" | "shape">) => void;
+  openRoad: (road: Pick<Extract<MapPopup, { kind: "road" }>, "lngLat" | "properties" | "tracks" | "shape">) => void;
   /** 押した規制の層（`layerId`）の規制を開き、区間の選びを外す。 */
   openRegulation: (
     regulation: Pick<Extract<MapPopup, { kind: "regulation" }>, "layerId" | "lngLat" | "texts" | "shape">,
