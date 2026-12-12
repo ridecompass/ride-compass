@@ -38,7 +38,9 @@ export function fitPaths(map: MapLibreMap, paths: readonly (readonly Position[])
   const bounds = computePathBounds(paths);
   if (bounds === null) return;
   runWhenStyleReady(map, () => {
-    map.fitBounds(bounds, { padding: cameraPadding(map.getCanvas()), ...(maxZoom === undefined ? {} : { maxZoom }) });
+    const padding = cameraPadding(map.getCanvas());
+    debugLog("map:viewport", "線を見せる余白", { padding });
+    map.fitBounds(bounds, { padding, ...(maxZoom === undefined ? {} : { maxZoom }) });
   });
 }
 
