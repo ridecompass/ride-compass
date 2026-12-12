@@ -46,7 +46,7 @@ describe("useMapView のチップの取得の状態", () => {
     [DETAIL_ZOOM, DETAIL_ZOOM, null],
     [DETAIL_ZOOM - 0.1, null, null],
   ])(
-    "ズーム%sで細い道を描き始めるズームが%sなら、細い道を省く層（道の線・規制・参考の規制・レンズ）と道路タブに%sを出し、省かない層には出さない",
+    "ズーム%sで細い道を描き始めるズームが%sなら、細い道を省く層（道の線・規制・参考の規制・レンズ）と道路タブの細い道の行に%sを出し、省かない層には出さない",
     async (zoom, detailClassesMinZoom, notice) => {
       serve(mapViewConfig(detailClassesMinZoom));
       const { result } = renderMapView({ roadTabShown: true });
@@ -61,7 +61,8 @@ describe("useMapView のチップの取得の状態", () => {
         (id) => chip(result, id)?.caveat,
       );
       expect(caveats).toEqual([notice ?? undefined, notice ?? undefined, notice ?? undefined, undefined]);
-      expect(result.current.roadTabMap.notice).toBe(notice);
+      expect(result.current.roadTabMap.notice).toBeNull();
+      expect(result.current.roadTabMap.detailRowsNotice).toBe(notice);
       expect(result.current.lensControl.caveat).toBe(notice);
     },
   );

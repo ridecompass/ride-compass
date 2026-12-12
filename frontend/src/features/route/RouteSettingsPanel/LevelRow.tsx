@@ -18,6 +18,7 @@ interface LevelRowProps<K extends string> {
   /** 1段目（名前と(i)）。段の全幅を使う。 */
   name: ReactNode;
   "aria-label": string;
+  "aria-description"?: string;
   usage: string;
   /** 並びの順に左から置く。 */
   levels: readonly ScaleLevel<K>[];

@@ -807,6 +807,8 @@ export interface components {
             default: "pass" | "slight_prefer" | "prefer" | "slight_avoid" | "avoid" | "exclude";
             /** Selectable */
             selectable: boolean;
+            /** Detail */
+            detail: boolean;
         };
         /** AvoidanceSectionView */
         AvoidanceSectionView: {

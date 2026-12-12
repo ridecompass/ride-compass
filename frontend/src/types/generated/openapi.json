@@ -2518,6 +2518,10 @@
           "selectable": {
             "type": "boolean",
             "title": "Selectable"
+          },
+          "detail": {
+            "type": "boolean",
+            "title": "Detail"
           }
         },
         "additionalProperties": false,
@@ -2530,7 +2534,8 @@
           "label",
           "description",
           "default",
-          "selectable"
+          "selectable",
+          "detail"
         ],
         "title": "AvoidanceRowView"
       },

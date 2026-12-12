@@ -29,8 +29,8 @@ export interface OverlayLayerChip {
   on: boolean;
   /** 行のtitle（ONにすると何が出るか）。 */
   title?: string;
-  /** 「ONにしても今は地図に何も出ない」理由（例:「拡大すると表示します」）。ある間はチェック（▾の中の凡例のも）を拡大の印にして押せなくし、行を薄くし、文は画面に
-   * 出さずチェックの読み上げの説明にだけ渡す。 */
+  /** 「ONにしても今は地図に何も出ない」理由（例:「拡大すると表示します」）。画面に文として出さず、行と▾の中の凡例のチェックの
+   * 読み上げの説明にだけ渡す。 */
   notice?: string | null;
   /** ▾を開いたときの、軸ごとの全カテゴリの内訳（表示中・非表示のどちらも含む）。 */
   legendDetails?: readonly LegendFilterSummaryAxis[];

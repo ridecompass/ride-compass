@@ -18,6 +18,8 @@ export interface RoadTabMap {
   on: boolean;
   onChange: (on: boolean) => void;
   notice: string | null;
+  /** 塗っている間、引いた地図で描かない区分の行（`detail`）だけを塗らない理由。塗れば null。 */
+  detailRowsNotice: string | null;
 }
 
 /** 段が地図に塗る色を持つか。持たない段は何も指定していない扱い。 */

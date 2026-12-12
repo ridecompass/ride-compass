@@ -44,20 +44,24 @@ const AVOIDANCE: RoadAvoidanceView = {
       default: "exclude",
       selectable: false,
     }),
-    avoidanceRow("gravel", "surface", { label: "砂利" }),
+    avoidanceRow("gravel", "surface", { label: "砂利", detail: true }),
     avoidanceRow("unpaved", "surface", { label: "未舗装", default: "avoid" }),
     avoidanceRow("private", "access", { label: "私道", default: "exclude" }),
   ],
 };
 
-function renderPanel(roadAvoidance: RoadAvoidanceOverride = {}, avoidance: RoadAvoidanceView = AVOIDANCE) {
+function renderPanel(
+  roadAvoidance: RoadAvoidanceOverride = {},
+  avoidance: RoadAvoidanceView = AVOIDANCE,
+  detailRowsNotice: string | null = null,
+) {
   const onRoadAvoidanceChange = vi.fn();
   const view = render(
     <HardFilterPanel
       avoidance={avoidance}
       roadAvoidance={roadAvoidance}
       onRoadAvoidanceChange={onRoadAvoidanceChange}
-      roadTabMap={{ on: true, onChange: vi.fn(), notice: null }}
+      roadTabMap={{ on: true, onChange: vi.fn(), notice: null, detailRowsNotice }}
     />,
   );
   return { ...view, onRoadAvoidanceChange };
@@ -115,6 +119,19 @@ describe("HardFilterPanel", () => {
     );
 
     expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({ private: "avoid", gravel: "exclude" });
+  });
+
+  it("引いた地図で描かない区分の行に色を付けない間は、その行の目盛りにだけ理由を読み上げの説明として渡し、目盛りは選べるままにする", async () => {
+    const notice = "細い道は塗らない";
+    const { onRoadAvoidanceChange } = renderPanel({}, AVOIDANCE, notice);
+    await userEvent.click(sectionTrigger("路面"));
+    const scale = (label: string) =>
+      screen.getByRole("radiogroup", { name: translate("route.hardFilter.scale", { label }) });
+
+    expect(scale("砂利")).toHaveAccessibleDescription(notice);
+    expect(scale("未舗装")).not.toHaveAccessibleDescription();
+    await userEvent.click(within(scale("砂利")).getByRole("radio", { name: avoidanceLevelName("exclude") }));
+    expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({ gravel: "exclude" });
   });
 
   it("既定から変えた行がある節は、畳んだ見出しに変えた行の数を出す", () => {

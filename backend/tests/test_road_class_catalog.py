@@ -133,3 +133,22 @@ def test_the_zoom_the_detail_classes_start_to_be_drawn_is_published_only_while_s
     catalog = road_class_catalog(road_classes({"k": classification({"a": []})}, detail_classes=detail_classes), TUNED)
 
     assert catalog.detail_classes_min_zoom == min_zoom
+
+
+def test_rows_of_classes_left_out_of_zoomed_out_maps_are_marked() -> None:
+    """引いた地図で描かない区分の行だけに印が付き、同じ区分の鍵でも別の分け方の行には付かない（付け損なうと、引いた地図で色の
+    付かない道の行を、道路タブが色の付く行と見せる）。法の決まりの行は区分でないので付かない。"""
+    catalog = road_class_catalog(
+        road_classes(
+            {"k": classification({"thin": [], "wide": []}), "other": classification({"thin": []})},
+            map_layers={"k": map_layer(0), "other": map_layer(1)},
+            avoidance_classifications={
+                "k": AvoidanceClassification(overrides={}),
+                "other": AvoidanceClassification(overrides={}),
+            },
+            detail_classes={"k": ["thin"]},
+        ), TUNED)
+    rows = catalog.avoidance.rows
+    assert {row.key: row.detail for row in rows if row.section != HARD_FILTER_PROPERTY} == {
+        "k.thin": True, "k.wide": False, "other.thin": False}
+    assert not any(row.detail for row in rows if row.section == HARD_FILTER_PROPERTY)

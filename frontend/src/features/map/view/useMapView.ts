@@ -185,9 +185,11 @@ export function useMapView({
       ? null
       : ROAD_LINE_MIN_ZOOM !== undefined && viewport.zoom < ROAD_LINE_MIN_ZOOM
         ? TILE_ZOOM_TOO_WIDE_NOTICE
-        : thinRoadsOmitted(mapDisplay.axisLayers.road.dataSource)
-          ? THIN_ROADS_OMITTED_NOTICE
-          : null;
+        : null;
+  const roadTabDetailRowsNotice =
+    roadAvoidanceShown && roadTabMapNotice === null && thinRoadsOmitted(mapDisplay.axisLayers.road.dataSource)
+      ? THIN_ROADS_OMITTED_NOTICE
+      : null;
   // 式の木の条件の名前（`bearing_deg`・`speed_kmh`）で地図へ渡す。向きが無い・速度が数でない間は値の無いことにする。
   const formulaConditions = useMemo(
     () => ({
@@ -282,7 +284,12 @@ export function useMapView({
     },
     lensConditions,
     redrawMap: () => setRefreshToken((token) => token + 1),
-    roadTabMap: { on: roadTabOnMap, onChange: setRoadTabOnMap, notice: roadTabMapNotice },
+    roadTabMap: {
+      on: roadTabOnMap,
+      onChange: setRoadTabOnMap,
+      notice: roadTabMapNotice,
+      detailRowsNotice: roadTabDetailRowsNotice,
+    },
     center,
     viewport,
     bearing: viewport?.bearing ?? 0,

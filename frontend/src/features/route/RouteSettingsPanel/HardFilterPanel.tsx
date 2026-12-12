@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { Dot } from "@/components/ui/Dot/Dot";
+import { ZoomRequiredIcon } from "@/components/ui/icons/lucideIcons";
 import { List } from "@/components/ui/List/List";
 import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -118,6 +119,7 @@ export default function HardFilterPanel({
                     <AvoidanceLevelRow
                       label={row.label}
                       description={row.description}
+                      zoomRequired={row.detail ? (roadTabMap?.detailRowsNotice ?? null) : null}
                       levels={levels}
                       level={levelOf(row)}
                       onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
@@ -166,12 +168,16 @@ function RowName({ label, description }: { label: string; description: string })
 function AvoidanceLevelRow({
   label,
   description,
+  zoomRequired,
   levels,
   level,
   onLevelChange,
 }: {
   label: string;
   description: string;
+  /** 今の拡大率では地図に色を付けない理由の文。ある間は名前の前に拡大の印を薄く出し、文は目盛りの読み上げの説明にだけ渡す
+   * （目盛りは地図の色によらずルートに効くので、押せるままにする）。 */
+  zoomRequired: string | null;
   levels: RoadAvoidanceView["levels"];
   level: AvoidanceLevel;
   onLevelChange: (level: AvoidanceLevel) => void;
@@ -181,8 +187,18 @@ function AvoidanceLevelRow({
   const prefers = levels[0]?.color != null;
   return (
     <LevelRow
-      name={<RowName label={label} description={description} />}
+      name={
+        <>
+          {zoomRequired && (
+            <span aria-hidden="true" className="inline-flex flex-none opacity-40">
+              <ZoomRequiredIcon size={16} />
+            </span>
+          )}
+          <RowName label={label} description={description} />
+        </>
+      }
       aria-label={t("route.hardFilter.scale", { label })}
+      aria-description={zoomRequired ?? undefined}
       usage={t("route.hardFilter.scaleUsage", {
         wording: routeGenerateConfig.avoidance_multiplier_wording,
         prefers: String(prefers),
