@@ -74,6 +74,8 @@ export default function ProfileChart({
   const cursorKm = picked?.km ?? null;
   const positionKm = cursorKm ?? 0;
   const travelledKm = progressKm === null ? null : Math.min(routeKm, Math.max(0, progressKm));
+  // 走り終えた所と残りの境の横座標。広げた範囲の外にある現在地は図の端に寄せ、2つの切り抜きで図の幅をちょうど覆う。
+  const travelledX = travelledKm === null ? 0 : Math.min(PROFILE_VIEW_WIDTH, Math.max(0, xOf(travelledKm)));
 
   function selectAt(km: number) {
     // 横軸が候補より長いとき、候補の終わりより右は終点として選び、線も終点に引く。
@@ -150,10 +152,10 @@ export default function ProfileChart({
           <>
             <defs>
               <clipPath id={`${clipId}-travelled`}>
-                <rect x={0} y={0} width={Math.max(0, xOf(travelledKm))} height={PROFILE_VIEW_HEIGHT} />
+                <rect x={0} y={0} width={travelledX} height={PROFILE_VIEW_HEIGHT} />
               </clipPath>
               <clipPath id={`${clipId}-ahead`}>
-                <rect x={xOf(travelledKm)} y={0} width={PROFILE_VIEW_WIDTH} height={PROFILE_VIEW_HEIGHT} />
+                <rect x={travelledX} y={0} width={PROFILE_VIEW_WIDTH - travelledX} height={PROFILE_VIEW_HEIGHT} />
               </clipPath>
               <filter id={`${clipId}-gray`}>
                 <feColorMatrix type="saturate" values="0" />
