@@ -20,7 +20,7 @@ from app.domain.geo import to_degrees
 #: way1件ぶんの生データ（id・タグ・参照ノードid列）と、要るノードの位置（参照ノードの座標は`NodePositions.lookup`で引く）。
 _WaySink = Callable[[dict, "NodePositions"], None]
 
-#: 関係の位置の候補にするメンバー（種類`n`の点か`w`の道, id）。
+#: 関係の位置の候補にするメンバー（種類`n`の点か`w`の道か`r`の関係, id）。
 RelationAnchor = tuple[str, int]
 
 #: 関係1件ぶんの生データ（id・タグ・メンバーの並び（種類`n`・`w`・`r`, 役割, id））と、位置の候補の点の位置（緯度, 経度。
@@ -178,41 +178,64 @@ def stream_relations(
     sink: _RelationSink,
 ) -> None:
     """PBF内の関係のうち、`anchors`（タグとメンバーの並びから、位置の候補にするメンバーの並びを返す。採らない関係は空）が候補を
-    選んだものを、候補の点の位置と一緒にsinkへ流す（ブロッキング）。道の候補は、その道の全部の点を並びの順に候補にする。
+    選んだものを、候補の点の位置と一緒にsinkへ流す（ブロッキング）。道の候補は、その道の全部の点を並びの順に候補にする。関係の候補
+    （入れ子の関係）は、タグを問わずその関係もsinkへ流し、その関係の道と関係のメンバーを候補にして、たどった先の点も親の候補にする。
+    同じ関係を2回たどらないので、関係が輪になっていても止まる。
 
     pyosmium の`FileProcessor.with_locations`は読んだノードの位置を全部メモリに持つので使わず、要る点の位置だけを持つ。そのため
-    PBFを候補の種類の分だけ読む: 関係だけを読んで候補を集め、道の候補があれば道だけを読んでその点の並びを持ち、nodeだけを読んで
-    点の位置を持つ。持つのは採った関係と、候補の道の点の並びと、それらの点の位置だけ。pyosmiumのidの絞り
-    （`osmium.filter.IdFilter`）は件数でなくidの幅で大きくなるので使わず、点は`NodePositions`の二分探索で、道はidの集合で絞る。
+    PBFを候補の種類の分だけ読む: 関係だけを読んで候補を集め（入れ子の関係があれば、その深さの分だけ関係を読み直す）、道の候補が
+    あれば道だけを読んでその点の並びを持ち、nodeだけを読んで点の位置を持つ。持つのは採った関係と、候補の道の点の並びと、それらの点の
+    位置だけ（入れ子をたどるために全部の関係のメンバーを持たない）。pyosmiumのidの絞り（`osmium.filter.IdFilter`）は件数でなく
+    idの幅で大きくなるので使わず、点は`NodePositions`の二分探索で、道と関係はidの集合で絞る。
     """
     path = str(pbf_path)
-    taken: list[tuple[dict, list[RelationAnchor]]] = []
-    for relation in osmium.FileProcessor(path, osmium.osm.RELATION):
-        if not isinstance(relation, osmium.osm.Relation):
-            continue
-        tags = _tags(relation)
-        members = [(member.type, member.role, member.ref) for member in relation.members]
-        candidates = anchors(tags, members)
-        if candidates:
-            taken.append(({"id": relation.id, "tags": tags, "members": members}, candidates))
-    wanted_ways = {ref for _, candidates in taken for kind, ref in candidates if kind == "w"}
+    taken: dict[int, tuple[dict, list[RelationAnchor]]] = {}
+
+    def read_relations(choose: Callable[[int, dict[str, str], list[tuple[str, str, int]]], list[RelationAnchor] | None]) -> None:
+        for relation in osmium.FileProcessor(path, osmium.osm.RELATION):
+            if not isinstance(relation, osmium.osm.Relation):
+                continue
+            tags = _tags(relation)
+            members = [(member.type, member.role, member.ref) for member in relation.members]
+            candidates = choose(relation.id, tags, members)
+            if candidates is not None:
+                taken[relation.id] = ({"id": relation.id, "tags": tags, "members": members}, candidates)
+
+    read_relations(lambda _, tags, members: anchors(tags, members) or None)
+    pending = {ref for _, candidates in taken.values() for kind, ref in candidates if kind == "r"} - taken.keys()
+    while pending:
+        wanted = pending
+        read_relations(lambda relation_id, _, members: (
+            [(kind, ref) for kind, _, ref in members if kind in ("w", "r")] if relation_id in wanted else None))
+        pending = {ref for relation_id in wanted if relation_id in taken
+                   for kind, ref in taken[relation_id][1] if kind == "r"} - taken.keys()
+    wanted_ways = {ref for _, candidates in taken.values() for kind, ref in candidates if kind == "w"}
     way_nodes: dict[int, array] = {}
     if wanted_ways:
         for way in osmium.FileProcessor(path, osmium.osm.WAY):
             if isinstance(way, osmium.osm.Way) and way.id in wanted_ways:
                 way_nodes[way.id] = array("q", (node.ref for node in way.nodes))
 
-    def anchor_nodes(candidates: list[RelationAnchor]) -> list[int]:
-        return [node_id for kind, ref in candidates for node_id in ((ref,) if kind == "n" else way_nodes.get(ref, ()))]
+    def anchor_nodes(candidates: list[RelationAnchor], visited: set[int]) -> list[int]:
+        nodes: list[int] = []
+        for kind, ref in candidates:
+            if kind == "n":
+                nodes.append(ref)
+            elif kind == "w":
+                nodes.extend(way_nodes.get(ref, ()))
+            elif ref in taken and ref not in visited:
+                visited.add(ref)
+                nodes.extend(anchor_nodes(taken[ref][1], visited))
+        return nodes
 
+    relation_nodes = [(raw, anchor_nodes(candidates, {raw["id"]})) for raw, candidates in taken.values()]
     positions = NodePositions(np.unique(np.array(
-        [node_id for _, candidates in taken for node_id in anchor_nodes(candidates)], dtype=np.int64)))
+        [node_id for _, nodes in relation_nodes for node_id in nodes], dtype=np.int64)))
     batch = _PositionBatch(positions)
     for node in osmium.FileProcessor(path, osmium.osm.NODE):
         if isinstance(node, osmium.osm.Node) and node.location.valid():
             batch.add(node.id, node.location)
     batch.flush()
-    for raw, candidates in taken:
-        nodes = anchor_nodes(candidates)
+    for raw, nodes in relation_nodes:
         located = positions.lookup(nodes)
         sink(raw, [located[node_id] for node_id in nodes if node_id in located])
