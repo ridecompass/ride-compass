@@ -5,6 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { List } from "@/components/ui/List/List";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
+import { ZoomRequiredIcon } from "@/components/ui/icons/lucideIcons";
 import { hiddenAfterToggleAll } from "@/features/map/view/legendFilters";
 import { cn } from "@/lib/cn";
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
@@ -24,8 +25,8 @@ interface LegendCheckboxListProps {
   rowFallbackClassName?: string;
   /** 見本を呼び出し側が描く（既定は色の帯）。 */
   renderSwatch?: (entry: LegendEntry) => ReactNode;
-  /** 今は地図に描かない理由。渡すと、どのチェックも横棒にして押せなくし、理由を読み上げの説明に渡す。 */
-  unavailableReason?: string | null;
+  /** 今の拡大率では地図に描かない理由の文。渡すと、どのチェックも拡大の印にして押せなくし、文を読み上げの説明に渡す。 */
+  zoomRequired?: string | null;
 }
 
 /** 色見本の見た目。大きさで意味を示す行だけ、色見本の大きさを地図の点へ合わせる。 */
@@ -45,20 +46,17 @@ export default function LegendCheckboxList({
   heading,
   rowFallbackClassName,
   renderSwatch,
-  unavailableReason,
+  zoomRequired,
 }: LegendCheckboxListProps) {
   const t = useTranslations("map.legend");
-  const unavailable = {
-    disabled: Boolean(unavailableReason),
-    "aria-description": unavailableReason ?? undefined,
-  };
+  const unavailable = zoomRequired ? { unavailableIcon: ZoomRequiredIcon, "aria-description": zoomRequired } : {};
   return (
     <>
       {onSetHidden && (
-        <label className={cn("flex items-center gap-1.5", !unavailableReason && "cursor-pointer")}>
+        <label className={cn("flex items-center gap-1.5", !zoomRequired && "cursor-pointer")}>
           <Checkbox
             {...unavailable}
-            checked={unavailableReason ? "indeterminate" : hiddenKeys.length === 0}
+            checked={hiddenKeys.length === 0}
             onCheckedChange={() => onSetHidden(hiddenAfterToggleAll(legend, hiddenKeys))}
             aria-label={heading ? t("toggleAllOf", { heading }) : t("toggleAll")}
           />
@@ -72,7 +70,7 @@ export default function LegendCheckboxList({
               <label className="text-body flex items-center gap-1.5 wrap-anywhere">
                 <Checkbox
                   {...unavailable}
-                  checked={unavailableReason ? "indeterminate" : !hiddenKeys.includes(entry.key)}
+                  checked={!hiddenKeys.includes(entry.key)}
                   onCheckedChange={() => onToggle(entry.key)}
                   aria-label={entry.label}
                 />

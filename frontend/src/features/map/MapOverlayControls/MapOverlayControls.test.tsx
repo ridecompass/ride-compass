@@ -116,7 +116,7 @@ describe("▾の凡例", () => {
     expect(hidden).toHaveTextContent(translate("map.legend.hidden"));
   });
 
-  it("今は地図に描かない層（案内文がある）は、行と凡例のチェックをON/OFFによらず横棒にして押せなくし、取得状態の丸を出さず、▾の中に凡例だけを出し、案内文はチェックの読み上げの説明にだけ渡す", async () => {
+  it("今は地図に描かない層（案内文がある）は、行と凡例のチェックを押せなくし、取得状態の丸を出さず、▾の中に凡例だけを出し、案内文はチェックの読み上げの説明にだけ渡す", async () => {
     const notice = "拡大すると表示します";
     const { panel } = await openDetails(
       chip("layer", { on: true, notice, dataStatus: "empty", legendDetails: [legend("a", ["1"])] }),
@@ -129,7 +129,6 @@ describe("▾の凡例", () => {
       ...within(panel).getAllByRole("checkbox"),
     ]) {
       expect(checkbox).toBeDisabled();
-      expect(checkbox).toBePartiallyChecked();
       expect(checkbox).toHaveAccessibleDescription(notice);
     }
     expect(rowTitle("layer") ?? "").not.toContain(LAYER_DATA_STATUS_LABELS.empty);

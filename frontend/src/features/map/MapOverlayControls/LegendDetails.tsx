@@ -77,11 +77,11 @@ export default function LegendDetails({
   axes,
   onEntryToggle,
   onAxisSetHidden,
-  unavailableReason,
+  zoomRequired,
 }: {
   axes: readonly LegendFilterSummaryAxis[];
-  /** 今は地図に描かない理由。渡すと、絞り込みのチェックを横棒にして押せなくする。 */
-  unavailableReason?: string | null;
+  /** 今の拡大率では地図に描かない理由の文。渡すと、絞り込みのチェックを拡大の印にして押せなくする。 */
+  zoomRequired?: string | null;
   onEntryToggle: (axisId: string, key: string) => void;
   onAxisSetHidden: (axisId: string, hiddenKeys: string[]) => void;
 }) {
@@ -99,7 +99,7 @@ export default function LegendDetails({
               heading={axis.label}
               rowFallbackClassName={FALLBACK_ROW_CLASS}
               renderSwatch={renderSwatch}
-              unavailableReason={unavailableReason}
+              zoomRequired={zoomRequired}
             />
           ) : (
             <>
