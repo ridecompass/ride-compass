@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
+import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
 import RouteProfilePicker, { type ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import PointList from "./PointList";
@@ -45,7 +46,7 @@ interface RouteFormProps extends Omit<
 }
 
 /**
- * 「ルート設定」の条件の顔。旅程の形にする: 地点の行を縦の線でつなぎ、出発地の行に出発時刻・巡航速度・距離の札を置き、その下の行の
+ * 「ルート設定」の条件の顔。旅程の形にする: 地点の行を縦の線でつなぎ、出発地の行に出発時刻・巡航速度・距離の札（スマホは候補数も）を置き、その下の行の
  * 左に負荷と道路のプリセット、右に「詳細設定 ›」を置く。スマホの閉じた段は横の1本の帯にする。形の切り替えと「ルート生成」
  * （`GenerateSplitButton`）は、スマホは板の見出しが持ち、PC は条件の下に置く（条件を決めてから押す流れの順）。
  */
@@ -87,6 +88,7 @@ export default function RouteForm({
               <>
                 {ride.speed(true)}
                 <DistanceChip conditions={conditions} disclosure />
+                {isMobile && <RouteCountPicker routeCount={conditions} named chip />}
               </>
             )
           }

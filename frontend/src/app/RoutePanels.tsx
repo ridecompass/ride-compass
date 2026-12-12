@@ -22,7 +22,7 @@ export interface RoutePanelsProps {
   isMobile: boolean;
   navigating: boolean;
   route: ReturnType<typeof useRoutePlanner>;
-  /** 生成の条件（スマホの板の見出しの形の選び手と、詳細設定の見出しの候補数と、「クリア」で消す地点）。 */
+  /** 生成の条件（スマホの板の見出しの形の選び手と、PC の詳細設定の見出しの候補数と、「クリア」で消す地点）。 */
   conditions: ComponentProps<typeof GenerateSplitButton>["conditions"] &
     ComponentProps<typeof RouteCountPicker>["routeCount"] &
     Pick<GenerationConditionsState, "clearPoints">;
@@ -82,13 +82,13 @@ export function outcomeParts({ route, conditions, profileLayers, mapTheme, lens,
 }
 
 /**
- * 詳細設定の見出し: 1行目に条件へ戻る口と`generate`（スマホの「▼周回｜ルート生成」）、2行目にタブ列と`end`（候補数）を置く。
+ * 詳細設定の見出し: 1行目に条件へ戻る口と`generate`（スマホの「▼周回｜ルート生成」）、2行目にタブ列と`end`（PC の候補数）を置く。
  */
 export function DetailsHeader({
   onSettingsTabChange,
   generate,
   end,
-}: Pick<RoutePanelsProps, "onSettingsTabChange"> & { generate?: ReactNode; end: ReactNode }) {
+}: Pick<RoutePanelsProps, "onSettingsTabChange"> & { generate?: ReactNode; end?: ReactNode }) {
   const t = useTranslations("route.settingsTabs");
   return (
     <div className="flex flex-col gap-2">

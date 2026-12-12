@@ -218,18 +218,21 @@ export function useRouteGeneration({
   const running = generation.status === "running";
   const queued = generation.status === "running" && generation.progress?.status === "queued";
   const outcome: GenerationNotice | null = generation.status === "idle" ? generation.notice : null;
+  const progressText = (key: "route.generation.running" | "route.generation.elapsed") =>
+    runningSince === null
+      ? undefined
+      : queued
+        ? t("route.generation.queued")
+        : t(key, { seconds: String(Math.round((now - runningSince) / SECOND_MS)) });
 
   return {
     submit,
     cancel,
     running,
     /** 実行中の進み方の文言（押してからの経過秒。実行中でなければundefined）。 */
-    progressLabel:
-      runningSince === null
-        ? undefined
-        : queued
-          ? t("route.generation.queued")
-          : t("route.generation.running", { seconds: String(Math.round((now - runningSince) / SECOND_MS)) }),
+    progressLabel: progressText("route.generation.running"),
+    /** 実行中の進み方の短い文言（待っている間でなければ経過秒だけ。実行中でなければundefined）。 */
+    progressShortLabel: progressText("route.generation.elapsed"),
     /** 押した「生成」の直近の案内（候補0件の理由か失敗）。候補が出たとき・実行中・まだ押していないときはnull。 */
     outcome,
     /** 今の条件で作れない理由（作れるならnull）。 */
