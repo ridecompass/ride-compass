@@ -29,14 +29,18 @@ describe("useMapView のチップの取得の状態", () => {
     await waitFor(() => expect(chip(result, "disaster")?.dataStatus).toBe("empty"));
   });
 
-  it("道路タブを地図で見ている間は、拡大が足りず塗れないことを道路タブに出す", async () => {
-    serve();
-    const { result } = renderMapView({ roadTabShown: true });
+  it.each([true, false])(
+    "道路タブを出している間は、「地図に表示」が%sでも、拡大が足りず塗れないことを道路タブに出す",
+    async (onMap) => {
+      serve();
+      const { result } = renderMapView({ roadTabShown: true });
 
-    act(() => result.current.look.onViewportChange({ ...VIEWPORT, zoom: 8 }));
+      act(() => result.current.roadTabMap.onChange(onMap));
+      act(() => result.current.look.onViewportChange({ ...VIEWPORT, zoom: 8 }));
 
-    await waitFor(() => expect(result.current.roadTabMap.notice).toBe(TILE_ZOOM_TOO_WIDE_NOTICE));
-  });
+      await waitFor(() => expect(result.current.roadTabMap.notice).toBe(TILE_ZOOM_TOO_WIDE_NOTICE));
+    },
+  );
 
   // 細い道を描き始めるズームは画面の設定が配る。描く区分が無ければ配らない（null）。
   const DETAIL_ZOOM = 14;

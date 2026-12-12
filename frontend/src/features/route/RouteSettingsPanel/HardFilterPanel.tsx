@@ -12,7 +12,6 @@ import { Dot } from "@/components/ui/Dot/Dot";
 import { ZoomRequiredIcon } from "@/components/ui/icons/lucideIcons";
 import { List } from "@/components/ui/List/List";
 import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
-import { textVariants } from "@/components/ui/Text/Text";
 import {
   avoidanceLevelOf,
   isPainted,
@@ -69,7 +68,9 @@ export default function HardFilterPanel({
               <Checkbox
                 checked={roadTabMap.on}
                 onCheckedChange={roadTabMap.onChange}
+                unavailableIcon={roadTabMap.notice ? ZoomRequiredIcon : undefined}
                 aria-label={t("route.hardFilter.map")}
+                aria-description={roadTabMap.notice ?? undefined}
               />
             </span>
             {t("route.hardFilter.map")}
@@ -86,11 +87,6 @@ export default function HardFilterPanel({
           ))}
         </MarkLegend>
       </div>
-      {roadTabMap !== undefined && roadTabMap.notice !== null && (
-        <p className={cn(textVariants({ variant: "note" }), "pb-1")} role="status">
-          {roadTabMap.notice}
-        </p>
-      )}
       {sections.map(({ key, label, rows }) => {
         const changed = rows.filter(customized).length;
         return (

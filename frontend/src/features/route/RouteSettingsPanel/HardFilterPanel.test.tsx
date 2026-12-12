@@ -19,6 +19,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
 import { AVOIDANCE_LEVELS, avoidanceLevelName, avoidanceRow } from "@/testing/clientConfig";
+import type { RoadTabMap } from "@/lib/roadAvoidance";
 import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 
 import HardFilterPanel from "./HardFilterPanel";
@@ -53,7 +54,7 @@ const AVOIDANCE: RoadAvoidanceView = {
 function renderPanel(
   roadAvoidance: RoadAvoidanceOverride = {},
   avoidance: RoadAvoidanceView = AVOIDANCE,
-  detailRowsNotice: string | null = null,
+  map: Partial<RoadTabMap> = {},
 ) {
   const onRoadAvoidanceChange = vi.fn();
   const view = render(
@@ -61,7 +62,7 @@ function renderPanel(
       avoidance={avoidance}
       roadAvoidance={roadAvoidance}
       onRoadAvoidanceChange={onRoadAvoidanceChange}
-      roadTabMap={{ on: true, onChange: vi.fn(), notice: null, detailRowsNotice }}
+      roadTabMap={{ on: true, onChange: vi.fn(), notice: null, detailRowsNotice: null, ...map }}
     />,
   );
   return { ...view, onRoadAvoidanceChange };
@@ -123,7 +124,7 @@ describe("HardFilterPanel", () => {
 
   it("引いた地図で描かない区分の行に色を付けない間は、その行の目盛りにだけ理由を読み上げの説明として渡し、目盛りは選べるままにする", async () => {
     const notice = "細い道は塗らない";
-    const { onRoadAvoidanceChange } = renderPanel({}, AVOIDANCE, notice);
+    const { onRoadAvoidanceChange } = renderPanel({}, AVOIDANCE, { detailRowsNotice: notice });
     await userEvent.click(sectionTrigger("路面"));
     const scale = (label: string) =>
       screen.getByRole("radiogroup", { name: translate("route.hardFilter.scale", { label }) });
@@ -132,6 +133,16 @@ describe("HardFilterPanel", () => {
     expect(scale("未舗装")).not.toHaveAccessibleDescription();
     await userEvent.click(within(scale("砂利")).getByRole("radio", { name: avoidanceLevelName("exclude") }));
     expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({ gravel: "exclude" });
+  });
+
+  it("拡大が足りず塗れない間は、「地図に表示」を押せなくし、ON/OFFを保ったまま理由を読み上げの説明に渡す", () => {
+    const notice = "拡大が足りない";
+    renderPanel({}, AVOIDANCE, { notice });
+
+    const onMap = screen.getByRole("checkbox", { name: translate("route.hardFilter.map") });
+    expect(onMap).toBeDisabled();
+    expect(onMap).toBeChecked();
+    expect(onMap).toHaveAccessibleDescription(notice);
   });
 
   it("既定から変えた行がある節は、畳んだ見出しに変えた行の数を出す", () => {

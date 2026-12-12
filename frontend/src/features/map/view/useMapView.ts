@@ -178,10 +178,10 @@ export function useMapView({
     () => avoidanceChoiceOf(config.roadClasses.avoidance, roadAvoidance, mapTheme),
     [config.roadClasses.avoidance, roadAvoidance, mapTheme],
   );
-  // 道路タブで塗っている間は、拡大が足りず塗れないこと・細い道を塗らないことを道路タブに出す（道の層を出していないと、地図の上の
-  // 行の状態の印が無い）。
+  // 道路タブを出している間は、拡大が足りず塗れないこと（「地図に表示」のON/OFFによらない）と、塗っている間に細い道を塗らないことを
+  // 道路タブに出す（道の層を出していないと、地図の上の行の状態の印が無い）。
   const roadTabMapNotice =
-    !roadAvoidanceShown || viewport === null
+    !roadTabShown || viewport === null
       ? null
       : ROAD_LINE_MIN_ZOOM !== undefined && viewport.zoom < ROAD_LINE_MIN_ZOOM
         ? TILE_ZOOM_TOO_WIDE_NOTICE
