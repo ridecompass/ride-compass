@@ -164,7 +164,8 @@ export default function RouteOutcome({
                   }}
                   bandColor={penaltyColor(route)}
                 >
-                  <span className="flex flex-col items-start whitespace-nowrap">
+                  {/* 1段目の左に名前、右に所要時間、2段目に距離と負荷を置き、名前の右の空きを詰める。 */}
+                  <span className="grid grid-cols-[auto_auto] items-baseline gap-x-2 whitespace-nowrap">
                     <span className="text-caption inline-flex items-center gap-1 font-normal">
                       {mark && (
                         <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
