@@ -83,8 +83,8 @@
 | `features/route/RouteSplicePanel/SpliceDeltaBar.tsx` | 編集面の軸別の負荷の差（`features/route/RouteSplicePanel/SpliceDeltaBar.tsx: AxisDelta`。分）。軸別は2本並べず**差だけの1本**（中央が0・左が楽になった側・長さが変化量・色は軸チップと同じ） |
 | `features/route/useRouteResults.ts` | 「ルートの候補」の状態: 生成した候補・編集で作ったルート（作った順の番号と元にしたルートのid）・一覧の並びと名前（`routeTabLabel.ts: routeListEntries`。名前はカード・地図の札・「元のルートとの違い」が読む）・選んだ候補・地図で押した区間。生成の結果で入れ替えると先頭を選び、編集で作ったルート・押した区間を外す。編集で作ったルートは元を上書きせず別の1本として足して選ぶ（編集で作ったルートをさらに編集したものも、元はその編集）。そのidは作った順の番号で画面が振る（backendは合成のルートへ毎回同じidを返すため、同じ生成へ何本も足すと重なる）。タブを選び替えると押した区間を外す。乗り換えで作った経路が既にある候補と同じ道だったときは、その候補を「同じ道だったので選んだ」と分かる形で選ぶ（`features/route/useRouteResults.ts: reusedRouteId`）——選択と1つの状態に持ち、どの操作で選び直しても外れる |
 | `features/route/RouteOutcome/RouteOutcome.tsx` | 「ルートの候補」の中身: 生成前・生成中・候補0件・失敗の案内、候補の一覧（横に並ぶカード`components/ui/ChoiceCards/ChoiceCards.tsx`。群の印と区切りの線・名前と、見比べる値の列［`RouteOutcome/CandidateCardFigures.tsx: CandidateCardFigures`］）と、その下の行（スマホは詳細の入口「区間ごとの負荷 ›」だけ）、スマホで呼ぶ側が渡す旅程の帯（カードの上に出し、条件を変えたらその下に「ルート生成」を添える。閉じた段では隠す）、選んだ候補の詳細（`RouteOutcomeDetail`: データが欠けた道のりの注意・道のりのグラフ・編集で作ったルートなら`EditDifference`。デスクトップはカードの下に続け、スマホは詳細の画面に出す）、編集中は`RouteSplicePanel.tsx: RouteSplicePanel`（[ページ全体構成・状態管理](page-composition.md)「ルート結果の中身」）。費用の軸の一覧（`hooks/useCostAxisCatalog.ts: useCostAxisCatalog`）を読み、内訳の行の名前と色を引いて、子と編集面へ渡す。乗り換えで作った経路が既にある候補と同じ道で、その候補を選んだときは、一覧の上にそのことを候補の名前で出す。選んだカードは、一覧の横だけを送って見える範囲へ出す |
-| `features/route/RouteCandidateActions/RouteCandidateActions.tsx` | 選んでいる候補1本への操作の持ち主。「走行開始」（`RideRouteButton`。その候補で走行モードを始める。`app/RoutePanels.tsx`が「ルートの候補」の見出しの行に置き、走っている間は出さない）と、合成［始められるときだけ。押すと区間の選択を外す］・GPX出力の「その他（⋮）」の項目を返す`RouteCandidateActions`。後者は`RouteOutcomeHeaderActions.tsx`が自分の「その他」の奥に置く。編集の間は出さない（「その他」ごと出さない） |
-| `features/route/RouteOutcome/RouteOutcomeHeaderActions.tsx` | 「ルートの候補」の見出しの行の右: 右端の「その他」の奥の、選んでいる候補1本へのほかの操作。最初からやり直す「クリア」のボタン（`ClearRoutesButton`。確認の窓で「クリア」を押したときだけ、置き場の`app/RoutePanels.tsx`から受けた消す操作を呼ぶ） |
+| `features/route/RouteCandidateActions/RouteCandidateActions.tsx` | 選んでいる候補1本への操作の持ち主。「走行開始」（`RideRouteButton`。その候補で走行モードを始める。`app/RoutePanels.tsx: outcomeParts`が「ルートの候補」の見出しの行に置き、走っている間は出さない）と、合成［始められるときだけ。押すと区間の選択を外す］・GPX出力の「その他（⋮）」の項目を返す`RouteCandidateActions`。後者は`RouteOutcomeHeaderActions.tsx`が自分の「その他」の奥に置く。編集の間は出さない（「その他」ごと出さない） |
+| `features/route/RouteOutcome/RouteOutcomeHeaderActions.tsx` | 「ルートの候補」の見出しの行の右: 右端の「その他」の奥の、選んでいる候補1本へのほかの操作。最初からやり直す「クリア」のボタン（`ClearRoutesButton`。確認の窓で「クリア」を押したときだけ、置き場の`app/RoutePanels.tsx: outcomeParts`から受けた消す操作を呼ぶ） |
 | `features/route/useGenerationConditions.ts` | 生成の条件（「ルート設定」の入力）: 端末に保存する条件（`features/route/useStoredConditions.ts`）と地点（`features/route/usePointPlacement.ts`）を合わせて返し、生成の入力はそれを読む。形の切り替え（`features/route/useGenerationConditions.ts: switchShape`。選んでいる地点を既定へ戻す）を持つ。出発地は位置の取得と同じ持ち主（`hooks/useLocation.ts`）が持ち、地図で置いた出発地は呼び出し側へ渡す |
 | `features/route/useStoredConditions.ts` | 端末に保存する生成の条件: 周回か・距離の目標を決めるか（返すのは送るか。周回の間はいつも送り、目的地へ向かうときに選んだ値は周回の間も覚えておく）・距離・候補数・つまみと倍率・除外・道の行ごとの避け方。保存する値は読むときに今の画面が受け付ける範囲・今の項目へ揃え、倍率は今の費用の軸のものだけを送る（下記「RouteSettingsPanel.tsx」） |
 | `features/route/usePointPlacement.ts` | 地点（出発地以外。保存しない）: 経由地と目的地（周回の間は置いた目的地を覚えておくだけで、返す`features/route/usePointPlacement.ts: destination`はnull）・通る順の並び（`features/route/usePointPlacement.ts: pointSequence`。地点の一覧の行と並べ替えの番号が読む）と入れ替え（並びの席を動かし、置いた位置の役割にする。先頭が変わると新しい先頭を出発地として呼び出し側へ渡す。選んでいる地点は同じ地点に付けたまま。`features/route/usePointPlacement.ts: reorderPoints`）・地図のタップで置ける役割・住所の検索と地図の点の小窓で選んだ地点の置き方（`features/route/usePointPlacement.ts: placeFound`）・置いた経由地と目的地をまとめて消し、選んでいる地点を既定へ戻すこと（`features/route/usePointPlacement.ts: clearPoints`） |
@@ -305,13 +305,13 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 条件を決めてから作る、の順に読み下ろし、その下の候補の見出しの行に「走行開始」が来る。「詳細設定 ›」は負荷・道路のタブを、
 左の列の右の地図の上に、列と同じ幅の2枚目の板として開く（列の中に開くと、候補と選んだ候補のグラフが下へ押し出される）。板の見出しの「条件へ戻る」で閉じる。
 タブの中身（`Tabs.Content`）は`RouteDetailsForm.tsx`、タブ列は`SettingsTabsList.tsx`が描き、
-両方を囲む`Tabs.Root`（`@radix-ui/react-tabs`）は`app/RoutePanels.tsx`、選んだタブは`app/page.tsx`が持つ。タブは薄い地の
+両方を囲む`Tabs.Root`（`@radix-ui/react-tabs`）は`app/DesktopRoutePanels.tsx`と`app/MobileRoutePanels.tsx`、選んだタブは`app/page.tsx`が持つ。タブは薄い地の
 帯の上に並べ、選んだタブだけを札として浮かせる（`components/ui/Tabs/Tabs.tsx`の`segmented`。詰めた間隔でも1続きの語に読めない）。選んでいないタブの中身は描かない（どのタブも中身を条件の値から描くので、外しても失うものが無い）。
 「ルート生成」はどのタブを開いていても押せる。候補を出せなかった理由は本文でもボタンの隣でもなく窓で出す（[page-composition.md](page-composition.md)の「生成に関する
 フィードバックの置き場」参照）。生成条件が表示中の候補とずれている間は「ルート生成」の角に印（`conditionsDirty`）を重ねる——条件を変えている本人は
 設定側を見ているため（スマホの候補の板の帯の下の「ルート生成」は、隣の注意の文が同じことを言うので重ねない）。生成（`useRouteGeneration.ts: submit`）が送り、地図のレンズは要求に載らない（生成のフックは地図の見え方を読まない）。
 **候補数は詳細設定の見出しの2行目（タブ列の右）で選ぶ**（「候補 8件▾」。押すと下限から上限までの数を並べた小窓を開き、選ぶと閉じる）——
-PC の2枚目の板の見出しとスマホの板の見出しの両方に、`app/RoutePanels.tsx`が同じ選び手を置く（並びは上記「スマホの条件の顔」）。
+PC の2枚目の板の見出しとスマホの板の見出しの両方の見出し（`app/RoutePanels.tsx: DetailsHeader`）の2行目の右に、同じ選び手を置く（並びは上記「スマホの条件の顔」）。
 
 距離の目標は目盛りを横に滑らせるルーラー（`components/ui/Ruler/Ruler.tsx`。出発時刻と同じ部品で、真ん中の針に合わせたコマを選ぶ）、
 候補数は並べた数から選ぶ形にし、数値の直接入力欄は持たない（原則としてユーザーに数字を直接入力させない方針）。

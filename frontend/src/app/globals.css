@@ -285,7 +285,7 @@ html[data-consented] [data-account-gate="loading"] {
 /* ページの骨組み（page.tsx）。.app-shellは常設の天候ヘッダの下の行で、画面の高さは外側が確保し、
    ここはflex:1で残りを埋める。 */
 .app-shell {
-  /* 左の列と、その右の地図の上に開く詳細設定の板（RoutePanels.tsx）が同じ幅を使う。 */
+  /* 左の列と、その右の地図の上に開く詳細設定の板（DesktopRoutePanels.tsx）が同じ幅を使う。 */
   --app-sidebar-width: 400px;
   position: relative;
   display: flex;
