@@ -26,11 +26,14 @@ _REF_SQL = "NULLIF(btrim(w.tags->>'ref'), '')"
 #
 # カバレッジ判定も同じクエリへ畳み込み、1タイルあたりのDB往復を1回にする。CASE式は条件が
 # falseの分岐を評価しないため、カバレッジ外ではMVT生成のサブクエリ自体が実行されない。
+#
+# `features`は1回だけ求めて点と線の枝で読む。枝の形の絞り込みを`features`へ押し込ませると、配列を広げた行数の見積もりが
+# 桁で下がり、層の値との結合に入れ子のループが選ばれて、比べる回数がフィーチャーの数と層の値の数の積になる。
 ROAD_SURFACE_TILE_MVT_SQL = text(
     f"""
     WITH coverage AS ({COVERAGE_SQL}),
     layer_values AS (SELECT key AS feature_key, value AS layers FROM jsonb_each(CAST(:layer_values AS jsonb))),
-    features AS NOT MATERIALIZED (
+    features AS MATERIALIZED (
         SELECT
             ST_AsMVTGeom(
                 ST_Transform(ST_GeomFromWKB(src.shape, 4326), 3857), ST_TileEnvelope(:z, :x, :y), :extent, {TILE_BUFFER}, true
