@@ -28,8 +28,8 @@ export interface OverlayLayerChip {
   on: boolean;
   /** 行のtitle（ONにすると何が出るか）。 */
   title?: string;
-  /** 「ONにしても今は地図に何も出ない」理由（例:「拡大すると表示します」）。ある間は行の名前とアイコンを薄くし、文は画面に出さず
-   * チェックの読み上げの説明にだけ渡す。 */
+  /** 「ONにしても今は地図に何も出ない」理由（例:「拡大すると表示します」）。ある間はチェックを押せなくして行を薄くし、文は画面に
+   * 出さずチェックの読み上げの説明にだけ渡す。 */
   notice?: string | null;
   /** ▾を開いたときの、軸ごとの全カテゴリの内訳（表示中・非表示のどちらも含む）。 */
   legendDetails?: readonly LegendFilterSummaryAxis[];
@@ -110,7 +110,9 @@ export default function OverlayLayerRow({
   const dataStatus = useShownDataStatus(layer.dataStatus);
   const description = useRowDescription(layer.label, layer.panelHint, t("layerInfoUsage"));
   const details = useRowDetails(layer.label, panelContentFor({ ...layer, dataStatus }, handlers));
-  const showStatusDot = layer.on && dataStatus != null;
+  // 今は地図に描かない層は、チェックを押せなくし、アイコンと名前を薄くし、取得状態の丸を出さない。
+  const outOfZoom = Boolean(layer.notice);
+  const showStatusDot = layer.on && dataStatus != null && !outOfZoom;
   const filtered = isLegendFiltered(layer);
   const notes = [
     showStatusDot ? LAYER_DATA_STATUS_LABELS[dataStatus!] : undefined,
@@ -123,21 +125,24 @@ export default function OverlayLayerRow({
     <li className="text-body flex flex-col">
       <ControlRow
         name={
-          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5" title={title}>
+          <label
+            className={cn("flex min-w-0 flex-1 items-center gap-1.5", outOfZoom ? "cursor-default" : "cursor-pointer")}
+            title={title}
+          >
             <Checkbox
               checked={layer.on}
               onCheckedChange={() => onToggle(layer.id, !layer.on)}
+              disabled={outOfZoom}
               aria-label={layer.label}
               aria-description={layer.notice ?? undefined}
             />
-            {/* 今は地図に描かない層は、アイコンと名前を薄くする（チェックは薄めず、先にONにしておける）。 */}
             <span
               aria-hidden="true"
-              className={cn("inline-flex w-5 flex-shrink-0 justify-center", layer.notice && "opacity-50")}
+              className={cn("inline-flex w-5 flex-shrink-0 justify-center", outOfZoom && "opacity-50")}
             >
               <layer.icon size={16} />
             </span>
-            <span className={cn("min-w-0 flex-1", layer.notice && "opacity-50")}>
+            <span className={cn("min-w-0 flex-1", outOfZoom && "opacity-50")}>
               <GuideText text={layer.label} />
             </span>
             {showStatusDot && <Dot aria-hidden="true" tone={dataStatus} />}
