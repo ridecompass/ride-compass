@@ -48,7 +48,6 @@ import {
   SunDim,
   Target,
   Thermometer,
-  TrafficCone,
   Trash,
   TriangleAlert,
   Volume2,
@@ -113,8 +112,6 @@ export const ListedIcon = fromLucide(Eye);
 export const UnlistedIcon = fromLucide(EyeOff);
 /** 負荷で道を塗る（「負荷の色分け」の入口）。 */
 export const BurdenPaintIcon = fromLucide(Paintbrush);
-/** 負荷（所要時間に足す代償）の量。 */
-export const BurdenIcon = fromLucide(TrafficCone);
 export const ShieldIcon = fromLucide(Shield);
 export const TargetIcon = fromLucide(Target);
 export const ClockIcon = fromLucide(Clock);

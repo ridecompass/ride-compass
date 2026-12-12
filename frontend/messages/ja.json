@@ -119,7 +119,7 @@
       "offRoad": "道からの距離",
       "meters": "{meters}m",
       "burdenBreakdown": "負荷の内訳",
-      "burden": "負荷 ",
+      "burden": "負荷",
       "facilityCount": "{count}か所",
       "ahead": "あと{distance}",
       "behind": "{distance}手前"
