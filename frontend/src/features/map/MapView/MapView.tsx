@@ -15,13 +15,19 @@ import type {
 } from "@/types/route";
 import type { RideConditions } from "@/features/map/regionApi";
 import { applyScene } from "@/features/map/scene/applyToMap";
-import { basemapLookOf, type SpliceStretchInput } from "@/features/map/scene/sceneInputs";
+import {
+  basemapLookOf,
+  spliceEndPoints,
+  type SplicedSegmentInput,
+  type SpliceStretchInput,
+} from "@/features/map/scene/sceneInputs";
+import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { useJmaTileIndex } from "@/features/map/useJmaTileIndex";
 import MapNavigationControl from "@/features/map/MapNavigationControl/MapNavigationControl";
 import MapLoadStatus from "@/features/map/MapView/MapLoadStatus";
-import { type PointFocus, type ZoomFocus, revealPath, revealPoint } from "@/features/map/MapView/mapCamera";
+import { fitPaths, type PointFocus, type ZoomFocus, revealPath, revealPoint } from "@/features/map/MapView/mapCamera";
 import { bindMapTaps } from "@/features/map/MapView/mapTaps";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { useMapLifecycle } from "@/features/map/MapView/useMapLifecycle";
@@ -35,6 +41,7 @@ import { useStreetViewAim } from "@/features/map/MapView/useStreetViewAim";
 import { type TurnMarkPoint, useTurnMark } from "@/features/map/MapView/useTurnMark";
 import { useRouteNameTag } from "@/features/map/MapView/useRouteNameTag";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
+import { haversineKm } from "@/lib/geoDistance";
 import { observeMapFrameTimes } from "@/lib/mapFrameLog";
 import { routeSide } from "@/lib/mapDisplay/sidePoints";
 import { segmentPath } from "@/lib/routeDistance";
@@ -50,6 +57,8 @@ interface MapViewProps {
   spliceStretches: readonly SpliceStretchInput[];
   /** 編集中に「いま作っているルート」として描く座標列（編集していなければnull）。 */
   splicedRoute: readonly GeoJSON.Position[] | null;
+  /** 編集中に今のルートの代わりに描く区間（編集していなければnull）。 */
+  splicedSegments: readonly SplicedSegmentInput[] | null;
   /** 乗り換えられる区間の帯をタップしたときに呼ばれる（`SpliceStretchInput.index`）。
    * 選ぶ操作の中心を地図へ置くためのもの——パネルの行だけで選ばせると、どの行がどの帯かを
    * 目で対応づける必要がある。 */
@@ -120,6 +129,49 @@ interface MapViewProps {
  * ルートの線を入れ直す（電池を食う）ので、この刻みをまたいだときだけ動かす。刻みは寄せた倍率で現在地の印に隠れる程度の長さ。 */
 const TRAVELLED_SHADE_STEP_M = 25;
 
+/** 線の辺ごとの長さ（km）。 */
+function edgeKms(path: readonly GeoJSON.Position[]): number[] {
+  return path
+    .slice(1)
+    .map(([lng, lat], i) =>
+      haversineKm({ longitude: path[i][0], latitude: path[i][1] }, { longitude: lng, latitude: lat }),
+    );
+}
+
+/** 線の道のりの真ん中の点。 */
+function pathMiddle(path: readonly GeoJSON.Position[]): [number, number] {
+  const lengths = edgeKms(path);
+  let rest = lengths.reduce((sum, length) => sum + length, 0) / 2;
+  for (const [i, length] of lengths.entries()) {
+    if (rest <= length && length > 0) {
+      const t = rest / length;
+      const [fromLng, fromLat] = path[i];
+      const [toLng, toLat] = path[i + 1];
+      return [fromLng + (toLng - fromLng) * t, fromLat + (toLat - fromLat) * t];
+    }
+    rest -= length;
+  }
+  const [lng, lat] = path[path.length - 1];
+  return [lng, lat];
+}
+
+/** 編集中の候補の名前の札の位置: 選んでいる入れ替え先で外れる区間を除いて残る線のうち、長い方の真ん中。 */
+function splicedTagAt(
+  route: readonly GeoJSON.Position[],
+  replaced: readonly GeoJSON.Position[] | null,
+): [number, number] | null {
+  if (route.length < 2) return null;
+  const start =
+    replaced === null ? -1 : route.findIndex(([lng, lat]) => lng === replaced[0][0] && lat === replaced[0][1]);
+  const parts =
+    replaced === null || start < 0
+      ? []
+      : [route.slice(0, start + 1), route.slice(start + replaced.length - 1)].filter((part) => part.length > 1);
+  if (parts.length === 0) return pathMiddle(route);
+  const length = (part: readonly GeoJSON.Position[]) => edgeKms(part).reduce((sum, km) => sum + km, 0);
+  return pathMiddle(parts.reduce((longest, part) => (length(part) > length(longest) ? part : longest)));
+}
+
 /** 走った距離（km）を、薄める境目の刻みへ切り下げる（まだ走っていない所を薄めない）。 */
 function shadedTravelledKm(km: number): number {
   return (Math.floor((km * 1000) / TRAVELLED_SHADE_STEP_M) * TRAVELLED_SHADE_STEP_M) / 1000;
@@ -131,6 +183,7 @@ export default function MapView({
   selectedRouteName,
   spliceStretches,
   splicedRoute,
+  splicedSegments,
   onSpliceStretchSelect,
   location,
   locationSource,
@@ -190,6 +243,33 @@ export default function MapView({
   const [basemapRoadWidth, setBasemapRoadWidth] = useState<BasemapRoadWidth | null>(null);
   // 太さの式は関数なので、状態の更新の関数として呼ばれないよう包んでしまう。
   const keepBasemapRoadWidth = useCallback((width: BasemapRoadWidth) => setBasemapRoadWidth(() => width), []);
+  // 入れ替えの端の点がピンと重なるか。地図の上の画素の距離で決めるので、倍率が変わり終えるたびに見直す。
+  const [spliceEndsOnPin, setSpliceEndsOnPin] = useState<readonly boolean[]>([]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const ends = spliceEndPoints(spliceStretches);
+    const pins = [location, ...waypoints, ...(destination === null ? [] : [destination])].map(
+      ({ longitude, latitude }) => [longitude, latitude] as [number, number],
+    );
+    const update = () => {
+      const onPin = ends.map((end) => {
+        const at = map.project(end as [number, number]);
+        return pins.some((pin) => {
+          const p = map.project(pin);
+          return Math.hypot(p.x - at.x, p.y - at.y) <= mapDisplay.route.spliceEndPx.ringRadius;
+        });
+      });
+      setSpliceEndsOnPin((current) =>
+        current.length === onPin.length && current.every((value, i) => value === onPin[i]) ? current : onPin,
+      );
+    };
+    update();
+    map.on("moveend", update);
+    return () => {
+      map.off("moveend", update);
+    };
+  }, [spliceStretches, location, waypoints, destination]);
   const { scene, interactiveLayerIds } = useMapScene({
     look,
     basemapRoadWidth,
@@ -198,6 +278,8 @@ export default function MapView({
     selectedRouteId,
     spliceStretches,
     splicedRoute,
+    splicedSegments,
+    spliceEndsOnPin,
     inspectedShape,
     travelledKm: travelledKm === null ? null : shadedTravelledKm(travelledKm),
     selectedRouteSegment,
@@ -275,7 +357,18 @@ export default function MapView({
 
   const rideControls = useRideFollow(mapRef, ride, here);
   const turnMarkContent = useTurnMark(mapRef, turnPoint);
-  const routeNameTag = useRouteNameTag(mapRef, ride === null ? (side?.middle ?? null) : null, selectedRouteName);
+  const spliceTagAt = useMemo(
+    () =>
+      splicedRoute === null
+        ? null
+        : splicedTagAt(splicedRoute, spliceStretches.find((stretch) => stretch.focused)?.replaced ?? null),
+    [splicedRoute, spliceStretches],
+  );
+  const routeNameTag = useRouteNameTag(
+    mapRef,
+    ride === null ? (spliceTagAt ?? side?.middle ?? null) : null,
+    selectedRouteName,
+  );
   useStreetViewAim(mapRef, streetViewAim, onStreetViewAimChange);
   const focus = useSectionFocus(mapRef, {
     sectionPath: selectedSectionPath,
@@ -327,6 +420,19 @@ export default function MapView({
     if (!map || routeFocus === null || route === null || latest.current.ride?.following) return;
     revealPath(map, route.geometry.coordinates);
   }, [routeFocus]);
+
+  // 入れ替え先の帯が変わったら（始めた・入れ替えた・戻した）、帯と、入れ替えると外れる区間が全部入る所へ寄せる。
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || spliceStretches.length === 0) return;
+    // 選んでいる組があればその組へ、無ければ全部の入れ替え先へ寄せる。
+    const focused = spliceStretches.filter((stretch) => stretch.focused);
+    fitPaths(
+      map,
+      (focused.length > 0 ? focused : spliceStretches).flatMap((stretch) => [stretch.coordinates, stretch.replaced]),
+      mapDisplay.route.spliceFitMaxZoom,
+    );
+  }, [spliceStretches]);
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>

@@ -24,6 +24,7 @@ import { routeStretches, segmentPath, splitSegmentAt } from "@/lib/routeDistance
 import {
   ROUTE_SEGMENT_AVOIDED_PROPERTY,
   ROUTE_SEGMENT_INDEX_PROPERTY,
+  SPLICE_BAND_FOCUSED_PROPERTY,
   ROUTE_SEGMENT_PREFERRED_PROPERTY,
 } from "@/features/map/scene/groups/routeSources";
 import { tileBaseUrl } from "@/lib/tileBaseUrl";
@@ -42,10 +43,27 @@ import type { RouteState } from "./groups/routes";
 import { weatherElementKey, type WeatherState } from "./groups/weather";
 import type { SceneInputs } from "./buildScene";
 
-/** 乗り換えられる区間1本ぶんの入力。`index`は押されたときに呼び出し側が見分ける値。 */
+/** 入れ替え先1本ぶんの入力。`index`は押されたときに呼び出し側が見分ける値。 */
 export interface SpliceStretchInput {
   readonly index: number;
   readonly coordinates: readonly GeoJSON.Position[];
+  /** この入れ替え先へ入れ替えると外れる、今のルートの区間（入れ替え先が分かれる所から戻る所まで）。 */
+  readonly replaced: readonly GeoJSON.Position[];
+  /** 選んでいる入れ替え先か。選んでいる1本にだけ、外れる区間とその両端を出す。 */
+  readonly focused: boolean;
+}
+
+/** 選んでいる入れ替え先の、外れる区間の両端（分かれる所と戻る所）。 */
+export function spliceEndPoints(bands: readonly SpliceStretchInput[]): GeoJSON.Position[] {
+  return bands
+    .filter((band) => band.focused)
+    .flatMap((band) => [band.replaced[0], band.replaced[band.replaced.length - 1]]);
+}
+
+/** 作っている途中のルートの区間1つ（継いだ候補の区間と、作っている途中のルートがその区間で通る形）。 */
+export interface SplicedSegmentInput {
+  readonly segment: RouteCandidate["segments"][number];
+  readonly path: readonly GeoJSON.Position[];
 }
 
 /** 凡例の保存先id → 隠した行の鍵。 */
@@ -92,8 +110,12 @@ type SceneWiringProps = {
   readonly selectedRouteId: string | null;
   /** 比較相手が別の道を通る区間。空なら帯を出さない。 */
   readonly spliceStretches: readonly SpliceStretchInput[];
-  /** 編集中に「いま作っているルート」として描く座標列（編集していなければnull）。 */
+  /** 区間の入れ替えの編集中に作っている途中のルートの線（編集していなければnull）。選んでいるルートの線に替えて描く。 */
   readonly splicedRoute: readonly GeoJSON.Position[] | null;
+  /** 作っている途中のルートの区間（編集していなければnull）。選んでいるルートの区間に替えて、同じ描き方（区間の負荷の色）で描く。 */
+  readonly splicedSegments: readonly SplicedSegmentInput[] | null;
+  /** `spliceEndPoints`の端ごとに、地図の上でピンと重なるか（画素の距離で地図が決める）。 */
+  readonly spliceEndsOnPin: readonly boolean[];
   /** 詳細を見ている道の線の形（小窓が開いている間だけ非null）。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
   /** 選んだ候補の上で走り終えた距離（km）。走っていなければnull。 */
@@ -117,42 +139,52 @@ function routeStateFrom(props: SceneWiringProps): RouteState {
   const composite = props.splicedRoute;
   const picked = props.selectedRouteSegment;
   const pickedSegment = picked !== null && segments.includes(picked.segment) ? picked.segment : null;
+  // 地物の属性は、区間の番号と線を塗る値（色分けのモードの式が読む値）だけ。押した区間の中身は、
+  // 選んでいる候補の同じ番号の区間から引く（`docs/architecture/data-model.md`の、押したときにしか使わない詳しさは載せない決まり）。
+  const propertiesOf = (segment: RouteCandidate["segments"][number], index: number) => ({
+    [ROUTE_SEGMENT_INDEX_PROPERTY]: index,
+    [ROUTE_SEGMENT_PREFERRED_PROPERTY]: segment.penalty.preferred_seconds < 0,
+    [ROUTE_SEGMENT_AVOIDED_PROPERTY]: segment.penalty.avoided_seconds > 0,
+    [ROUTE_LENS_SECONDS_PROPERTY]: segment.lens_seconds_per_km ?? {},
+    sustained_gradient_percent: segment.sustained_gradient_percent,
+  });
+  // 編集中は、選んでいるルートの線と区間を作っている途中のルートに替える（入れ替えで外れた元の道は描かない）。
+  const spliced = props.splicedSegments;
   return {
     candidates: props.routes.map((route) => ({
       routeId: route.id,
-      path: route.geometry.coordinates,
+      path:
+        spliced !== null && composite !== null && route.id === props.selectedRouteId
+          ? composite
+          : route.geometry.coordinates,
     })),
     selectedRouteId: props.selectedRouteId,
-    segments: routeStretches(segments).flatMap(({ segment, startKm, endKm }, index) => {
-      // 地物の属性は、区間の番号と線を塗る値（色分けのモードの式が読む値）だけ。押した区間の中身は、
-      // 選んでいる候補の同じ番号の区間から引く（`docs/architecture/data-model.md`の、押したときにしか使わない詳しさは載せない決まり）。
-      const properties = {
-        [ROUTE_SEGMENT_INDEX_PROPERTY]: index,
-        [ROUTE_SEGMENT_PREFERRED_PROPERTY]: segment.penalty.preferred_seconds < 0,
-        [ROUTE_SEGMENT_AVOIDED_PROPERTY]: segment.penalty.avoided_seconds > 0,
-        [ROUTE_LENS_SECONDS_PROPERTY]: segment.lens_seconds_per_km ?? {},
-        sustained_gradient_percent: segment.sustained_gradient_percent,
-      };
-      const travelled = { ...properties, travelled: true };
-      const km = props.travelledKm;
-      if (km === null || km <= startKm) return [{ path: segmentPath(segment), properties }];
-      if (km >= endKm) return [{ path: segmentPath(segment), properties: travelled }];
-      // 走り終えた地点で区間を分け、手前だけを薄める。
-      const { before, after } = splitSegmentAt(segment, (km - startKm) / (endKm - startKm));
-      return [
-        { path: before, properties: travelled },
-        { path: after, properties },
-      ];
-    }),
+    segments:
+      spliced !== null
+        ? spliced.map(({ segment, path }, index) => ({ path, properties: propertiesOf(segment, index) }))
+        : routeStretches(segments).flatMap(({ segment, startKm, endKm }, index) => {
+            const properties = propertiesOf(segment, index);
+            const travelled = { ...properties, travelled: true };
+            const km = props.travelledKm;
+            if (km === null || km <= startKm) return [{ path: segmentPath(segment), properties }];
+            if (km >= endKm) return [{ path: segmentPath(segment), properties: travelled }];
+            // 走り終えた地点で区間を分け、手前だけを薄める。
+            const { before, after } = splitSegmentAt(segment, (km - startKm) / (endKm - startKm));
+            return [
+              { path: before, properties: travelled },
+              { path: after, properties },
+            ];
+          }),
     segmentColor: mode.colorExpression as maplibregl.ExpressionSpecification,
     ...(mode.noDataExpression === undefined
       ? {}
       : { segmentNoData: mode.noDataExpression as maplibregl.ExpressionSpecification }),
     spliceBands: bands.map((band) => ({
       path: band.coordinates,
-      properties: { index: band.index },
+      properties: { index: band.index, [SPLICE_BAND_FOCUSED_PROPERTY]: band.focused },
     })),
-    composite: composite !== null && composite.length > 1 ? { path: composite } : null,
+    spliceReplaced: bands.filter((band) => band.focused).map((band) => ({ path: band.replaced })),
+    spliceEnds: spliceEndPoints(bands).map((point, index) => ({ point, onPin: props.spliceEndsOnPin[index] === true })),
     selectedSection: pickedSegment === null ? null : segmentPath(pickedSegment),
     semantic: semanticColorsOn(look.mapTheme),
   };

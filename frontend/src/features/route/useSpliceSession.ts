@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { translate } from "@/i18n/config";
@@ -9,7 +9,7 @@ import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { buildGenerateRequest, type GenerationInput } from "@/features/route/generationRequest";
 import { generateRoutes } from "@/features/route/routeApi";
-import type { StretchAlternative } from "@/features/route/routeSplice";
+import type { SplicedSegment, StretchAlternative } from "@/features/route/routeSplice";
 import { useSpliceOptions } from "@/features/route/useSpliceOptions";
 import type RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import type { RouteCandidate } from "@/types/route";
@@ -32,6 +32,8 @@ interface SpliceSession {
   /** 適用した乗り換えを積み上げる。各要素の範囲は「適用した時点の経路」に対する位置のため、
    * 途中だけを外すことはできない（戻せるのは直前の1手）。 */
   applied: StretchAlternative[];
+  /** 地図で選んでいる入れ替え先（`spliceOptions`の位置）。入れ替え先が無ければ何も指さない。 */
+  focused: number | null;
   /** 「評価する」で評価した結果。組み合わせをキーに覚え、選び直して戻ったときに投げ直さない
    * （生成APIには回数の上限がある）。 */
   previews: Record<string, RouteCandidate>;
@@ -42,11 +44,14 @@ interface SpliceSession {
   abort: AbortController;
 }
 const NO_ALTERNATIVES: StretchAlternative[] = [];
+/** 始めたとき・入れ替えの並びが変わったときに選んでいる入れ替え先（1本目）。並びが変わると位置が別の入れ替え先を指すので、選び直す。 */
+const INITIAL_FOCUS: number | null = 0;
 
 /** 適用した乗り換えを入れ替え、前の失敗の文言を消す（処理中の状態は残す）。 */
 const withApplied = (session: SpliceSession, applied: StretchAlternative[]): SpliceSession => ({
   ...session,
   applied,
+  focused: INITIAL_FOCUS,
   task: session.task.status === "idle" ? SPLICE_IDLE : session.task,
 });
 
@@ -68,9 +73,11 @@ interface SpliceSessionInputs {
 /** 地図へ渡す乗り換えの値（`MapView`の同名のprops）。 */
 interface SpliceMapProps {
   /** 乗り換え先の帯（相手側の形）。indexは地図のタップから選択肢を引き戻す。 */
-  spliceStretches: { index: number; coordinates: GeoJSON.Position[] }[];
+  spliceStretches: { index: number; coordinates: GeoJSON.Position[]; replaced: GeoJSON.Position[]; focused: boolean }[];
   /** いま作っているルート（編集していなければnull）。 */
   splicedRoute: readonly GeoJSON.Position[] | null;
+  /** いま作っているルートの区間（今のルートと同じ描き方で描く）。編集していなければnull。 */
+  splicedSegments: readonly SplicedSegment[] | null;
   onSpliceStretchSelect: (index: number) => void;
 }
 
@@ -126,7 +133,7 @@ export function useSpliceSession({
   // 区間を割る下限（km）。**引けないときは乗り換えの候補を作らない**——ここで既定を
   // 作ると、較正したのとは別の切り方（下限なし＝共有地点すべてで割る）で黙って動く。
   const minStretchKm = clientTuningValue(clientConfig, CLIENT_TUNING_IDS.minStretchKm);
-  const { splicedShape, spliceOptions, spliceStretchFeatures } = useSpliceOptions(
+  const { splicedShape, spliceOptions, spliceStretchFeatures, splicedSegments } = useSpliceOptions(
     routes,
     editingRouteId,
     appliedAlternatives,
@@ -144,19 +151,28 @@ export function useSpliceSession({
     .map((item, index) => `${index}:${item.candidateId}:${item.stretch.start}-${item.stretch.end}`)
     .join("|");
   const splicePreview = splice?.previews[spliceChoiceKey] ?? null;
-  // 地図の帯をタップしたら、その道へ乗り換える。作成中は乗り換えない（作るのは押した時点の組み合わせで、作ると編集を閉じるため、
-  // 待つ間の乗り換えは黙って消える）。
+  // 地図の帯を押したら、その入れ替え先を選ぶだけ（入れ替えはボタンで行う）。
   const handleSpliceStretchSelect = useCallback(
     (index: number) => {
-      const option = spliceOptions[index];
-      if (!option) return;
-      setSplice(
-        (current) =>
-          current &&
-          (current.task.status === "applying" ? current : withApplied(current, [...current.applied, option])),
-      );
+      if (!spliceOptions[index]) return;
+      setSplice((current) => current && { ...current, focused: index });
     },
     [spliceOptions],
+  );
+  const focusedIndex = splice?.focused ?? null;
+  // 選んでいる入れ替え先へ入れ替える。作成中は入れ替えない（作るのは押した時点の組み合わせで、作ると編集を閉じるため、
+  // 待つ間の入れ替えは黙って消える）。
+  const handleSwapFocused = () => {
+    const option = focusedIndex === null ? undefined : spliceOptions[focusedIndex];
+    if (!option) return;
+    setSplice(
+      (current) =>
+        current && (current.task.status === "applying" ? current : withApplied(current, [...current.applied, option])),
+    );
+  };
+  const mapStretches = useMemo(
+    () => spliceStretchFeatures.map((stretch) => ({ ...stretch, focused: stretch.index === focusedIndex })),
+    [spliceStretchFeatures, focusedIndex],
   );
 
   const canEvaluate = splice !== null && splicedShape !== null && appliedAlternatives.length > 0;
@@ -252,14 +268,16 @@ export function useSpliceSession({
           basis: generatedInput,
           routeId,
           applied: [],
+          focused: INITIAL_FOCUS,
           previews: {},
           task: SPLICE_IDLE,
           abort: new AbortController(),
         });
     },
     map: {
-      spliceStretches: spliceStretchFeatures,
+      spliceStretches: mapStretches,
       splicedRoute: splicedShape ? splicedShape.coordinates : null,
+      splicedSegments: editingRoute === null ? null : splicedSegments,
       onSpliceStretchSelect: handleSpliceStretchSelect,
     },
     panel:
@@ -270,6 +288,10 @@ export function useSpliceSession({
             onCancel: () => setSplice(null),
             appliedCount: appliedAlternatives.length,
             hasAlternatives: spliceStretchFeatures.length > 0,
+            focusedIndex: focusedIndex !== null && spliceOptions[focusedIndex] !== undefined ? focusedIndex : null,
+            swapCount: spliceOptions.length,
+            onFocus: handleSpliceStretchSelect,
+            onSwap: handleSwapFocused,
             onUndo: () => changeApplied((applied) => applied.slice(0, -1)),
             onReset: () => changeApplied(() => []),
             preview: splicePreview,

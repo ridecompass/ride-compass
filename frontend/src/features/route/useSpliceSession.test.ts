@@ -1,7 +1,7 @@
 /**
  * 区間の乗り換えの編集（`useSpliceSession.ts`）の入口と編集——候補が2本以上あり、候補を選んでいて、
  * 区間を割る下限を引けるときだけ始められる。始めると元の候補を編集面と地図（いま作っているルート）へ渡し、他の候補が別の道を
- * 通る区間を乗り換え先として地図へ出す。乗り換え・1つ戻す・全部戻す・やめるができる。編集は始めたときの生成に結びつき、
+ * 通る区間を乗り換え先として地図へ出す。地図で押すと乗り換え先を選び、「この道に入れ替える」で乗り換える。1つ戻す・全部戻す・やめるができる。編集は始めたときの生成に結びつき、
  * 抜けると中身ごと消える。
  *
  * ここで見ないもの:
@@ -10,7 +10,8 @@
  * - 乗り換え先の求め方の細部（区間の割り方・下限・折り返しを出さない・重なる代替のまとめ方） → `stretchAlternatives.test.ts`、
  *   形の継ぎ方 → `routeSplice.test.ts`。ここでは分かれ道が1つずつの網で、出る・乗り換えた経路から次が出ることを見る
  * - 編集面の表示（差・戻す操作・失敗の出し方） → `RouteSplicePanel/RouteSplicePanel.test.tsx`
- * - 地図に帯が出る・消えることとタップ → `app/page.splice.test.tsx`（帯の色・線の形は`features/map/scene/groups/routes.ts`の宣言）
+ * - 地図に帯が出る・消えることとタップ → `app/page.splice.test.tsx`、選んだ帯・外れる区間・作っている途中のルートの描き方 →
+ *   `features/map/scene/scene.routes.contract.test.ts`
  * - 作った経路を結果へ足す・既存の候補を選ぶ → `useRouteResults.test.ts`・`app/page.splice.test.tsx`
  *
  * 差し替えたもの: 画面の設定の応答（網の層。`testing/spliceSession.ts`）。
@@ -39,7 +40,7 @@ import {
   renderSplice,
   startEditing,
   startWithCatalog,
-  tapStretch,
+  swapStretch,
   type SpliceProps,
 } from "@/testing/spliceSession";
 import type { RouteCandidate } from "@/types/route";
@@ -100,14 +101,14 @@ describe("編集", () => {
       (stretch) => JSON.stringify(stretch.coordinates) === JSON.stringify(line("n1", "nq", "n2")),
     );
 
-    tapStretch(rendered, viaQ);
+    swapStretch(rendered, viaQ);
     expect(rendered.result.current.panel?.appliedCount).toBe(1);
     expect(rendered.result.current.map.splicedRoute).toEqual(line("n0", "n1", "nq", "n2", "n3"));
     expect(rendered.result.current.map.spliceStretches.map((stretch) => stretch.coordinates)).toEqual([
       line("nq", "nr", "n2"),
     ]);
 
-    tapStretch(rendered);
+    swapStretch(rendered);
     expect(rendered.result.current.panel?.appliedCount).toBe(2);
     expect(rendered.result.current.map.splicedRoute).toEqual(line("n0", "n1", "nq", "nr", "n2", "n3"));
 
@@ -120,13 +121,31 @@ describe("編集", () => {
     expect(rendered.result.current.map.splicedRoute).toEqual(line("n0", "n1", "n2", "n3"));
   });
 
+  it("地図で乗り換え先を押すと選ぶだけで乗り換えず、選んだ1本に外れる区間を付ける。入れ替えると次の並びの1本目を選び直す", async () => {
+    const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
+    await startEditing(rendered);
+    const stretches = () => rendered.result.current.map.spliceStretches;
+    const focused = () => stretches().flatMap((stretch, n) => (stretch.focused ? [n] : []));
+    expect(stretches().length).toBeGreaterThan(1);
+    expect(focused()).toEqual([0]);
+
+    act(() => rendered.result.current.map.onSpliceStretchSelect(stretches()[1].index));
+    expect(focused()).toEqual([1]);
+    expect(rendered.result.current.panel).toMatchObject({ appliedCount: 0, focusedIndex: 1 });
+    expect(stretches()[1].replaced).toEqual(line("n1", "n2"));
+
+    act(() => rendered.result.current.panel?.onSwap());
+    expect(rendered.result.current.panel?.appliedCount).toBe(1);
+    expect(focused()).toEqual([0]);
+  });
+
   it("地図から知らない乗り換え先が届いても何も変えない", async () => {
     const rendered = renderSplice();
     await startEditing(rendered);
 
     act(() => rendered.result.current.map.onSpliceStretchSelect(9999));
 
-    expect(rendered.result.current.panel?.appliedCount).toBe(0);
+    expect(rendered.result.current.panel).toMatchObject({ appliedCount: 0, focusedIndex: 0 });
   });
 
   it("線の形を持たない候補（Edge idだけ）では、地図に描けない乗り換え先を出さない", async () => {
@@ -148,7 +167,7 @@ describe("編集", () => {
   it("やめると編集面も地図の乗り換え先も消え、次に始めた編集は空から始まる", async () => {
     const rendered = renderSplice();
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
 
     act(() => rendered.result.current.panel?.onCancel());
     expect(rendered.result.current.editingRoute).toBeNull();
