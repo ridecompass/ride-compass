@@ -17,7 +17,8 @@ from app.domain.geo import (
     km_per_degree_longitude,
 )
 from app.domain.leg_costs import LegCostArrays, LegCostComposer
-from app.domain.route import COST_SECONDS_DECIMALS, EvaluatedRoute, seconds_per_km
+from app.domain.lens_total import LENS_VALUE_DECIMALS
+from app.domain.route import EvaluatedRoute, seconds_per_km
 from app.domain.route_diversity import pareto_layer_index
 from app.domain.routing import time_bin_of
 from app.domain.tuning import Tuning
@@ -230,8 +231,9 @@ def retrace_penalized(costs: np.ndarray, travel_seconds: np.ndarray, tuning: Tun
     return costs + (multiplier - 1.0) * np.where(np.isinf(travel_seconds), 0.0, travel_seconds)
 
 
-#: 1kmあたりの費用の秒の、区別する最小の差。候補を選ぶパレート層と周回の並べ方は、この刻みで同点とみなす。刻みは応答に出す秒の桁。
-PER_KM_QUANTUM = 10.0 ** -COST_SECONDS_DECIMALS
+#: 1kmあたりの費用の秒の、区別する最小の差。候補を選ぶパレート層と周回の並べ方は、この刻みで同点とみなす。刻みは応答に出す1kmあたりの
+#: 秒の桁。
+PER_KM_QUANTUM = 10.0 ** -LENS_VALUE_DECIMALS
 
 
 def _per_km_key(per_km: np.ndarray) -> np.ndarray:

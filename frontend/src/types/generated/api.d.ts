@@ -1909,6 +1909,8 @@ export interface components {
             /** Cost Seconds */
             cost_seconds: number;
             penalty: components["schemas"]["PenaltyBreakdown"];
+            /** Penalty Seconds Per Km */
+            penalty_seconds_per_km: number | null;
             /** Missing Travel Data Share */
             missing_travel_data_share: number | null;
             /** Edge Ids */
@@ -1932,8 +1934,6 @@ export interface components {
             is_fastest: boolean;
             /** Network Revision */
             network_revision: number | null;
-            /** Penalty Seconds Per Km */
-            readonly penalty_seconds_per_km: number | null;
         };
         /** RouteGenerateJobCreatedResponse */
         RouteGenerateJobCreatedResponse: {
@@ -2065,6 +2065,10 @@ export interface components {
             /** Estimated Arrival Time */
             estimated_arrival_time: string | null;
             penalty: components["schemas"]["PenaltyBreakdown"];
+            /** Lens Seconds Per Km */
+            lens_seconds_per_km: {
+                [key: string]: number;
+            } | null;
             /** Road Classes */
             road_classes: {
                 [key: string]: components["schemas"]["RoadClassStretch"][];
@@ -2073,10 +2077,6 @@ export interface components {
             avoidance_stretches: components["schemas"]["AvoidanceStretch"][];
             /** Regulation Margin */
             regulation_margin: boolean;
-            /** Lens Seconds Per Km */
-            readonly lens_seconds_per_km: {
-                [key: string]: number;
-            } | null;
         };
         /** RouteTimelineRequest */
         RouteTimelineRequest: {

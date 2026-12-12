@@ -2,13 +2,13 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass
 
-from typing import Annotated, Any, Callable, Iterable, Literal, Protocol, Sequence
+from typing import Annotated, Any, Callable, Iterable, Literal, Mapping, Protocol, Sequence
 
 import numpy as np
 from pydantic import WithJsonSchema, computed_field
 
 from app.domain.attributes import ElevationAttribute
-from app.domain.lens_total import lens_values_with_total
+from app.domain.lens_total import lens_values_with_total, round_lens_values
 from app.domain.msm_grid import ForecastTime
 from app.domain.geo import Latitude, Longitude, haversine_distance_km_pairs, length_weighted_mean
 from app.domain.gradient import GRADIENT_VALUE_DECIMALS
@@ -94,13 +94,24 @@ def seconds_per_km(seconds: np.ndarray | float, length_m: np.ndarray | float) ->
     return np.where(np.isfinite(per_km), per_km, 0.0)
 
 
-def lens_seconds_per_km(penalty: PenaltyBreakdown, distance_km: float) -> dict[str, float] | None:
-    """区間の、地図のレンズと同じ量（レンズid→1kmあたりの代償の秒。総合`TOTAL_LENS_ID`は軸の和）。避け方の秒は軸の値ではないので
+def lens_seconds_per_km(axis_seconds: Mapping[str, float], length_m: float) -> dict[str, float] | None:
+    """区間の、地図のレンズと同じ量（レンズid→1kmあたりの代償の秒。総合`TOTAL_LENS_ID`は軸の和）を、丸める前の軸ごとの秒と
+    長さ（m）から求めて1回だけ丸める（丸めた秒と距離から求めると、短い区間ほどずれる）。避け方の秒は軸の値ではないので
     入れない（ルートの線と周りの道を同じ量で塗る）。長さが0ならNone。"""
-    if not distance_km > 0:
+    if not length_m > 0:
         return None
-    per_km = lens_values_with_total({axis_id: seconds / distance_km for axis_id, seconds in penalty.axis_seconds.items()}, 0.0)
-    return {lens_id: round(value, COST_SECONDS_DECIMALS) for lens_id, value in per_km.items()}
+    per_km = lens_values_with_total(
+        {axis_id: float(seconds_per_km(seconds, length_m)) for axis_id, seconds in axis_seconds.items()}, 0.0)
+    return dict(zip(per_km, round_lens_values(list(per_km.values())).tolist(), strict=True))
+
+
+def penalty_seconds_per_km(cost_seconds: float, turn_penalty_seconds: float, duration_seconds: float | None,
+                           length_m: float) -> float | None:
+    """候補全体の1kmあたりの代償の秒（`EvaluatedRoute.penalty_seconds_per_km`）を、丸める前の費用・曲がる所の罰・所要時間の秒と
+    長さ（m）から求めて1回だけ丸める。所要時間か長さが無ければNone。"""
+    if duration_seconds is None or not length_m > 0:
+        return None
+    return float(round_lens_values(seconds_per_km(cost_seconds - turn_penalty_seconds - duration_seconds, length_m)))
 
 
 class PenaltyParts(Protocol):
@@ -114,15 +125,20 @@ class PenaltyParts(Protocol):
     def avoided_seconds(self) -> float: ...
 
 
+def _summed_axis_seconds(parts: Iterable[PenaltyParts]) -> dict[str, float]:
+    """軸ごとの秒の和（丸めない）。"""
+    totals: dict[str, float] = defaultdict(float)
+    for part in parts:
+        for axis_id, seconds in part.axis_seconds.items():
+            totals[axis_id] += seconds
+    return totals
+
+
 def merge_penalty_breakdowns(parts: Iterable[PenaltyParts], turn_penalty_seconds: float) -> PenaltyBreakdown:
     """内訳を足し合わせる（秒は足せる）。`turn_penalty_seconds`は、足し合わせる範囲の曲がる所の罰の秒。"""
     present = list(parts)
-    totals: dict[str, float] = defaultdict(float)
-    for part in present:
-        for axis_id, seconds in part.axis_seconds.items():
-            totals[axis_id] += seconds
     return PenaltyBreakdown.model_construct(
-        axis_seconds={axis_id: round(seconds, COST_SECONDS_DECIMALS) for axis_id, seconds in totals.items()},
+        axis_seconds={axis_id: round(seconds, COST_SECONDS_DECIMALS) for axis_id, seconds in _summed_axis_seconds(present).items()},
         preferred_seconds=round(sum(part.preferred_seconds for part in present), COST_SECONDS_DECIMALS),
         avoided_seconds=round(sum(part.avoided_seconds for part in present), COST_SECONDS_DECIMALS),
         turn_penalty_seconds=round(turn_penalty_seconds, COST_SECONDS_DECIMALS),
@@ -175,12 +191,8 @@ class RouteSegmentDetail(StrictModel):
     estimated_arrival_time: str | None = None
     # 区間の代償の秒の内訳。
     penalty: PenaltyBreakdown
-
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def lens_seconds_per_km(self) -> dict[str, float] | None:
-        """区間の、地図のレンズと同じ量（`lens_seconds_per_km`）。ルートの線は地図のレンズと同じ段でこれを塗る。"""
-        return lens_seconds_per_km(self.penalty, self.distance_km)
+    # 区間の、地図のレンズと同じ量（`lens_seconds_per_km`）。ルートの線は地図のレンズと同じ段でこれを塗る。
+    lens_seconds_per_km: dict[str, float] | None
 
     # 分け方（地図の道の線の層のid）と「公園・水辺」の層のid→区間の始まりから並べた、区分が同じまま続く部分。部分の距離の和は区間の距離と丸めの分だけずれうる。
     road_classes: dict[str, list[RoadClassStretch]]
@@ -206,6 +218,8 @@ class EdgeSegment:
     end_latitude: float
     end_longitude: float
     distance_km: float
+    # 道の長さ（m、丸めない）。ビンの1kmあたりの値はこれで割る。
+    length_m: float
     sustained_gradient_percent: float | None
     average_gradient_percent: float | None
     estimated_arrival_time: str
@@ -268,23 +282,10 @@ class EvaluatedRoute(StrictModel):
     cost_seconds: float
     # 候補全体の代償の秒の内訳。
     penalty: PenaltyBreakdown
-
-    def penalty_per_km(self) -> float | None:
-        """候補全体の1kmあたりの代償の秒（曲がる所の漕ぎ出しと避け方の秒を含むルート全体の損）。曲がる所の
-        罰は道の負荷でないので入れない——入れると、地図のレンズの総合の段で塗る候補の帯が道の負荷とずれる。
-        候補の帯は応答の`penalty_seconds_per_km`で塗る。所要時間か
-        長さが無ければNone。"""
-        if self.estimated_duration_seconds is None or not self.distance_km > 0:
-            return None
-        return float(seconds_per_km(
-            self.cost_seconds - self.penalty.turn_penalty_seconds - self.estimated_duration_seconds, self.distance_km * 1000.0))
-
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def penalty_seconds_per_km(self) -> float | None:
-        """`penalty_per_km`を応答の秒の桁へ丸めたもの。候補の帯はこれで塗る。"""
-        per_km = self.penalty_per_km()
-        return None if per_km is None else round(per_km, COST_SECONDS_DECIMALS)
+    # 候補全体の1kmあたりの代償の秒（曲がる所の漕ぎ出しと避け方の秒を含むルート全体の損。`penalty_seconds_per_km`）。曲がる所の
+    # 罰は道の負荷でないので入れない——入れると、地図のレンズの総合の段で塗る候補の帯が道の負荷とずれる。候補の帯はこれで塗る。
+    # 所要時間か長さが無ければNone。
+    penalty_seconds_per_km: float | None
 
     # 所要時間の見積もりで、値が欠けて埋めた長さの、距離に対する割合（0〜1。数え方は
     # `domain/leg_costs.py: LegCostComposer.missing_travel_data_share`）。画面が利用者へ知らせる。区間が無ければNone。
@@ -491,6 +492,8 @@ BIN_FIELD_MERGERS: dict[str, Callable[[list[EdgeSegment]], object]] = {
     "regulation_margin": lambda segments: any(segment.regulation_margin for segment in segments),
     # 区間は道の分で、曲がる所の罰を持たない。
     "penalty": lambda segments: merge_penalty_breakdowns(segments, 0.0),
+    "lens_seconds_per_km": lambda segments: lens_seconds_per_km(
+        _summed_axis_seconds(segments), sum(segment.length_m for segment in segments)),
 }
 
 
