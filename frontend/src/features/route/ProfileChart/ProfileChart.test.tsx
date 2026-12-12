@@ -65,7 +65,7 @@ function Chart({
   decorative,
   children = null,
 }: Props) {
-  const scale = useProfileScale(segments, scaleKm);
+  const scale = useProfileScale(segments, scaleKm, null);
   return (
     <ProfileChart
       scale={scale}

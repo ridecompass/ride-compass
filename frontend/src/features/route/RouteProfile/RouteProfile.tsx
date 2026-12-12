@@ -1,14 +1,17 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { Dot } from "@/components/ui/Dot/Dot";
 import ProfileChart from "@/features/route/ProfileChart/ProfileChart";
-import { PROFILE_VIEW_HEIGHT, profileTextClass, useProfileScale } from "@/features/route/ProfileChart/profileScale";
+import ProfileOverview from "@/features/route/ProfileChart/ProfileOverview";
+import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, profileTextClass } from "@/features/route/ProfileChart/profileScale";
+import { useProfileZoom } from "@/features/route/ProfileChart/useProfileZoom";
 import { SectionOnMapButton, type SectionOnMap } from "@/features/route/SegmentDetail/SegmentDetail";
 import type { CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
+import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { cn } from "@/lib/cn";
 import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
 import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
@@ -16,6 +19,7 @@ import type { MapTheme } from "@/lib/mapTheme";
 import { formatPenalty } from "@/lib/routePenalty";
 import type { PenaltyBreakdown, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
 
+import { distanceTicks } from "./distanceTicks";
 import { bandLegendRows, layerBand, layerLine, layerValueAtKm, type BandLayer, type LineLayer } from "./profileLayers";
 import ProfileLayerPicker, { ProfilePickerButton } from "./ProfileLayerPicker";
 import { useChosenProfileLayers, type ProfileLayerSelection } from "./useProfileLayers";
@@ -27,11 +31,6 @@ const BAND_HEIGHT = "0.6rem";
 /** 標高の線の上下に空ける余白（描画の縦座標）。最高・最低の点が枠に貼り付かないようにする。 */
 const LINE_TOP = 12;
 const LINE_BOTTOM = PROFILE_VIEW_HEIGHT - 8;
-/** 距離の目盛りの刻みの候補（km）。目盛りが5つ以下になる最小の刻みを使う。 */
-const TICK_STEPS_KM = [1, 2, 5, 10, 20, 50, 100, 200];
-const MAX_TICKS = 5;
-/** 右端の終点の距離の札と重ならないよう、刻みの目盛りは横軸のこの割合より左にだけ置く。 */
-const TICK_END_RATIO = 0.9;
 
 interface RouteProfileProps {
   segments: readonly RouteSegmentDetail[];
@@ -64,13 +63,9 @@ interface RouteProfileProps {
   riding?: boolean;
 }
 
-/** 目盛りが`MAX_TICKS`以下になる最小の刻み。 */
-function tickStepKm(widthKm: number): number {
-  return TICK_STEPS_KM.find((step) => widthKm / step <= MAX_TICKS) ?? TICK_STEPS_KM[TICK_STEPS_KM.length - 1];
-}
-
 /** 道のりのグラフ。同じ横軸の段を、見出しの行とその下の図の組で上から並べる: 標高（線と薄い面）、地図で選んでいる負荷の色分けの帯
- * （地図のルートの線と同じ段の色）、選んだ道の区分の帯、距離の目盛り。選んだ地点の中身は地図の区間の小窓が出す。 */
+ * （地図のルートの線と同じ段の色）、選んだ道の区分の帯、距離の目盛り。選んだ地点の中身は地図の区間の小窓が出す。横軸を広げている間は、
+ * 目盛りの下に全体の帯を出す（広げ方は`features/route/ProfileChart/useProfileZoom.ts: useProfileZoom`）。 */
 export default function RouteProfile({
   segments,
   catalog,
@@ -90,7 +85,7 @@ export default function RouteProfile({
 }: RouteProfileProps) {
   const tp = useTranslations("route.profile");
   const tf = useTranslations("route.figures");
-  const scale = useProfileScale(segments, scaleKm);
+  const { scale, zoomed, setView, bindContainer, pinchHandlers } = useProfileZoom(segments, scaleKm, selected);
   const { available, chosen } = useChosenProfileLayers(layers.ids);
   const elevationLayer = chosen.find((layer): layer is LineLayer => layer.draw.kind === "line");
   const elevation = useMemo(
@@ -130,12 +125,45 @@ export default function RouteProfile({
         ];
   const progressValue =
     progressKm === null || elevation === null ? null : layerValueAtKm(scale.columns, elevation.runs, progressKm);
-  const linePoints = (run: readonly { km: number; value: number }[]) =>
-    run.map((point) => `${scale.xOf(point.km)},${yOf(point.value)}`).join(" ");
+  /** 標高の線と薄い面（`xOf`の横座標で描く）。 */
+  const elevationShape = (xOf: (km: number) => number) =>
+    elevation?.runs.map((run, index) => {
+      const points = run.map((point) => `${xOf(point.km)},${yOf(point.value)}`).join(" ");
+      return (
+        <g key={index}>
+          <polygon
+            points={`${xOf(run[0].km)},${PROFILE_VIEW_HEIGHT} ${points} ${xOf(run[run.length - 1].km)},${PROFILE_VIEW_HEIGHT}`}
+            className="fill-current text-muted-strong"
+            opacity={0.2}
+          />
+          <polyline
+            points={points}
+            fill="none"
+            className="stroke-current text-foreground"
+            strokeWidth={1.75}
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </g>
+      );
+    });
 
-  const stepKm = tickStepKm(scale.widthKm);
-  const tickKms: number[] = [];
-  for (let km = stepKm; km < scale.widthKm * TICK_END_RATIO; km += stepKm) tickKms.push(km);
+  // 目盛りの札は、段の幅と字の大きさから札の幅を見積もって重ならないように置く。幅と字の大きさは描いてから測る。
+  const axisRef = useRef<HTMLDivElement>(null);
+  const [axisBox, setAxisBox] = useState({ widthPx: 0, fontPx: 0 });
+  useIsomorphicLayoutEffect(() => {
+    const row = axisRef.current;
+    if (!row) return;
+    const measure = () => {
+      const next = { widthPx: row.clientWidth, fontPx: parseFloat(getComputedStyle(row).fontSize) || 0 };
+      setAxisBox((prev) => (prev.widthPx === next.widthPx && prev.fontPx === next.fontPx ? prev : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [riding]);
+  const axis = distanceTicks(scale.view, axisBox.widthPx, axisBox.fontPx);
 
   const layerRows = available.map((layer) => {
     const band = bands.find((shown) => shown.layer.id === layer.id);
@@ -184,19 +212,32 @@ export default function RouteProfile({
     progressKm,
     riding,
   });
-  const fill = (key: string | number, startKm: number, endKm: number, color: string) => (
+  const fill = (xOf: (km: number) => number, key: string | number, startKm: number, endKm: number, color: string) => (
     <rect
       key={key}
-      x={scale.xOf(startKm)}
+      x={xOf(startKm)}
       y={0}
-      width={scale.xOf(endKm) - scale.xOf(startKm)}
+      width={xOf(endKm) - xOf(startKm)}
       height={PROFILE_VIEW_HEIGHT}
       fill={color}
     />
   );
+  /** 負荷の色分けの帯（`xOf`の横座標で描く）。 */
+  const burdenShape = (xOf: (km: number) => number) =>
+    colorOf !== null &&
+    scale.columns.map((column) =>
+      fill(
+        xOf,
+        column.startKm,
+        column.startKm,
+        column.endKm,
+        colorOf(lens === null ? null : column.segment.lens_seconds_per_km?.[lens.axisId]),
+      ),
+    );
+  const wholeXOf = (km: number) => (km / scale.widthKm) * PROFILE_VIEW_WIDTH;
 
   return (
-    <div className="flex flex-col gap-0.5">
+    <div ref={bindContainer} className="flex flex-col gap-0.5" {...pinchHandlers}>
       {heading(
         tp("elevation"),
         elevationGainM === null ? undefined : tp("ascent", { value: String(Math.round(elevationGainM)) }),
@@ -228,7 +269,7 @@ export default function RouteProfile({
             arrivalAt: arrivalClock === null ? null : new Date(arrivalClock(km)),
           }))}
         >
-          {tickKms.map((km) => (
+          {axis.ticks.map(({ km }) => (
             <line
               key={km}
               x1={scale.xOf(km)}
@@ -240,23 +281,7 @@ export default function RouteProfile({
               vectorEffect="non-scaling-stroke"
             />
           ))}
-          {elevation.runs.map((run, index) => (
-            <g key={index}>
-              <polygon
-                points={`${scale.xOf(run[0].km)},${PROFILE_VIEW_HEIGHT} ${linePoints(run)} ${scale.xOf(run[run.length - 1].km)},${PROFILE_VIEW_HEIGHT}`}
-                className="fill-current text-muted-strong"
-                opacity={0.2}
-              />
-              <polyline
-                points={linePoints(run)}
-                fill="none"
-                className="stroke-current text-foreground"
-                strokeWidth={1.75}
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            </g>
-          ))}
+          {elevationShape(scale.xOf)}
         </ProfileChart>
       )}
       {heading(
@@ -269,37 +294,39 @@ export default function RouteProfile({
         ),
       )}
       <ProfileChart {...chartProps(elevation !== null)} height={BURDEN_HEIGHT}>
-        {colorOf !== null &&
-          scale.columns.map((column) =>
-            fill(
-              column.startKm,
-              column.startKm,
-              column.endKm,
-              colorOf(lens === null ? null : column.segment.lens_seconds_per_km?.[lens.axisId]),
-            ),
-          )}
+        {burdenShape(scale.xOf)}
       </ProfileChart>
       {bands.map(({ layer, pieces }) => (
         <div key={layer.id} className="flex flex-col gap-0.5" data-layer={layer.id}>
           {heading(layer.label)}
           <ProfileChart {...chartProps(true)} height={BAND_HEIGHT}>
-            {pieces.map((piece) => fill(piece.startKm, piece.startKm, piece.endKm, piece.row.color))}
+            {pieces.map((piece) => fill(scale.xOf, piece.startKm, piece.startKm, piece.endKm, piece.row.color))}
           </ProfileChart>
         </div>
       ))}
-      <div aria-hidden="true" className={cn("relative mx-1 text-muted-strong tabular-nums", riding ? "h-5" : "h-4")}>
-        <span className={cn("absolute left-0", textClass)}>0</span>
-        {tickKms.map((km) => (
-          <span
-            key={km}
-            className={cn("absolute -translate-x-1/2", textClass)}
-            style={{ left: `${(km / scale.widthKm) * 100}%` }}
-          >
-            {km}
+      <div
+        ref={axisRef}
+        aria-hidden="true"
+        data-profile-axis
+        className={cn(
+          "relative mx-1 whitespace-nowrap text-muted-strong tabular-nums",
+          riding ? "h-5" : "h-4",
+          textClass,
+        )}
+      >
+        <span className="absolute left-0">{axis.start}</span>
+        {axis.ticks.map(({ km, label, ratio }) => (
+          <span key={km} className="absolute -translate-x-1/2" style={{ left: `${ratio * 100}%` }}>
+            {label}
           </span>
         ))}
-        <span className={cn("absolute right-0", textClass)}>{scale.widthKm.toFixed(1)}km</span>
+        <span className="absolute right-0">{axis.end}</span>
       </div>
+      {zoomed && (
+        <ProfileOverview widthKm={scale.widthKm} view={scale.view} onView={setView}>
+          {elevation === null ? burdenShape(wholeXOf) : elevationShape(wholeXOf)}
+        </ProfileOverview>
+      )}
     </div>
   );
 }

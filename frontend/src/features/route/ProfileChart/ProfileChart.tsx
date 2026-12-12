@@ -4,13 +4,13 @@ import { useTranslations } from "next-intl";
 import { useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 import { roundToDigits } from "@/lib/numberFormat";
-import { kmOfPickedPoint, pointAlongSegment } from "@/lib/routeDistance";
+import { pointAlongSegment } from "@/lib/routeDistance";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 import type { SelectedRouteSegment } from "@/types/route";
 
 import ProfileMarks, { type ProfileWaypoint, type ValueTick } from "./ProfileMarks";
-import { columnAtKm, PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, type ProfileScale } from "./profileScale";
+import { columnAtKm, PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, selectedPoint, type ProfileScale } from "./profileScale";
 import { useProfileGesture } from "./useProfileGesture";
 
 /** 矢印キー1回で動く距離（全長に対する割合）。 */
@@ -65,13 +65,14 @@ export default function ProfileChart({
   const clipId = `profile${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const pointerHandlers = useProfileGesture();
   const chartRef = useRef<HTMLDivElement>(null);
-  const { columns, routeKm, widthKm, xOf } = scale;
+  const { columns, routeKm, view, xOf } = scale;
   if (routeKm <= 0) return null;
 
-  const selectedColumn = selected === null ? undefined : columns.find((column) => column.segment === selected.segment);
   // 線を引く地点。図で選んでも地図で押しても、選んだ地点を区間の道なりの形に当てた所。
-  const cursorKm = selected === null || selectedColumn === undefined ? null : kmOfPickedPoint(selectedColumn, selected);
-  const positionKm = cursorKm ?? selectedColumn?.startKm ?? 0;
+  const picked = selectedPoint(columns, selected);
+  const selectedColumn = picked?.column;
+  const cursorKm = picked?.km ?? null;
+  const positionKm = cursorKm ?? 0;
   const travelledKm = progressKm === null ? null : Math.min(routeKm, Math.max(0, progressKm));
 
   function selectAt(km: number) {
@@ -85,7 +86,8 @@ export default function ProfileChart({
 
   function kmAtPointer(event: PointerEvent<SVGSVGElement>): number {
     const rect = event.currentTarget.getBoundingClientRect();
-    return rect.width > 0 ? ((event.clientX - rect.left) / rect.width) * widthKm : 0;
+    const ratio = rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0;
+    return view.startKm + ratio * (view.endKm - view.startKm);
   }
 
   function handleKeyDown(event: KeyboardEvent<SVGSVGElement>) {
@@ -148,7 +150,7 @@ export default function ProfileChart({
           <>
             <defs>
               <clipPath id={`${clipId}-travelled`}>
-                <rect x={0} y={0} width={xOf(travelledKm)} height={PROFILE_VIEW_HEIGHT} />
+                <rect x={0} y={0} width={Math.max(0, xOf(travelledKm))} height={PROFILE_VIEW_HEIGHT} />
               </clipPath>
               <clipPath id={`${clipId}-ahead`}>
                 <rect x={xOf(travelledKm)} y={0} width={PROFILE_VIEW_WIDTH} height={PROFILE_VIEW_HEIGHT} />
@@ -214,7 +216,7 @@ export default function ProfileChart({
       <ProfileMarks
         chartRef={chartRef}
         xOf={xOf}
-        widthKm={widthKm}
+        view={view}
         waypoints={waypoints}
         travelledKm={travelledKm}
         progressMarkY={progressMarkY}
