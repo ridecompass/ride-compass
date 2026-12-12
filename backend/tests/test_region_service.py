@@ -20,7 +20,8 @@ import pytest
 from app.infrastructure.region_tile_cache import discard_region_tiles
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import ROAD_SURFACE_LAYER_NAME, encode_empty_tile
-from app.services.region_service import ROAD_TILE_LAYERS, RegionService
+from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
+from app.services.region_service import RegionService
 from app.domain.material_catalog import HIGHWAY, ONEWAY
 from app.domain.road_features import ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.region import (
@@ -58,7 +59,7 @@ def _road_surface_tile(service, frame=None):
 
 
 def _point_tile(service):
-    return service.get_point_tile(POINT_LAYER, Z, X, Y)
+    return service.get_sql_tile(POINT_LAYER.name, POINT_LAYER.source_layer, POINT_LAYER.sql, Z, X, Y)
 
 
 @pytest.mark.parametrize(("serve", "empty_tile"), [

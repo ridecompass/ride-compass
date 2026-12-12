@@ -37,7 +37,7 @@ from app.api.routers.derived_database import DERIVED_DATABASE_PATH
 from app.infrastructure.source_models import REGULATION_KIND_CODES, SOURCE_RUN_STATUS_LABELS
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import LENS_LAYER_NAME
-from app.services.region_service import ROAD_TILE_LAYERS
+from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
 from app.main import app
 from app.domain.address_area import ADDRESS_AREA_LEVELS
 from app.domain.geo import COMPASS_LABELS, EARTH_RADIUS_KM

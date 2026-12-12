@@ -36,7 +36,7 @@ from app.infrastructure import rate_limiter
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.domain.cost_preference import CostPreference
 from app.main import app
-from app.services.region_service import ROAD_TILE_LAYERS
+from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
 from app.domain.landcover import LANDCOVER_TILE_MAX_ZOOM
 from tests.bound_fake import bound
 
@@ -56,21 +56,13 @@ class FakeRegionService:
         # 頼まれた近い道（経度、緯度、z、拾う距離）
         self.roads_request = None
 
-    async def get_road_surface_tile(self, layer, z, x, y, frame, time_frames):
+    async def get_road_tile(self, layer, z, x, y, frame, time_frames):
         self.tile_request = (layer.name, z, x, y)
         self.tile_frame = frame
         return self._tile_bytes
 
-    async def get_regulation_reference_tile(self, layer, z, x, y):
-        self.tile_request = (layer.name, z, x, y)
-        return self._tile_bytes
-
-    async def get_footpath_tile(self, layer, z, x, y):
-        self.tile_request = (layer.name, z, x, y)
-        return self._tile_bytes
-
-    async def get_point_tile(self, layer, z, x, y):
-        self.tile_request = (layer.name, z, x, y)
+    async def get_sql_tile(self, kind, source_layer, sql, z, x, y):
+        self.tile_request = (kind, z, x, y)
         return self._tile_bytes
 
     async def roads_at(self, lon, lat, z, radius_m, frame, time_frames):
