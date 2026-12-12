@@ -104,6 +104,9 @@ from app.domain.material_value_labels import (
     FOOTWAY_VALUE_LABELS,
     HIGHWAY_VALUE_LABELS,
     MOTORROAD_VALUE_LABELS,
+    RAMP_BICYCLE_VALUE_LABELS,
+    RAMP_STROLLER_VALUE_LABELS,
+    RAMP_VALUE_LABELS,
     SEGREGATED_VALUE_LABELS,
     SERVICE_VALUE_LABELS,
     SMOOTHNESS_VALUE_LABELS,
@@ -567,6 +570,18 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     "service": _tag_fact_material(
         "service", "施設内通路の種類", "施設内通路（highway=service）の種類（路地・駐車場の通路・私道の出入り等）。",
         SERVICE_VALUE_LABELS, ATTR_HIGHWAY, "definite",
+    ),
+    "ramp": _tag_fact_material(
+        "ramp", "階段の斜面", "階段（highway=steps）に、自転車・ベビーカー・車椅子等を担がずに通せる斜面があるか。",
+        RAMP_VALUE_LABELS, ATTR_HIGHWAY, "definite",
+    ),
+    "ramp_bicycle": _tag_fact_material(
+        "ramp:bicycle", "階段の自転車の溝", "階段（highway=steps）に、自転車を担がずに押して上り下りできる溝があるか。",
+        RAMP_BICYCLE_VALUE_LABELS, ATTR_HIGHWAY, "definite",
+    ),
+    "ramp_stroller": _tag_fact_material(
+        "ramp:stroller", "階段のベビーカーの溝", "階段（highway=steps）に、ベビーカーや自転車を押して上がれる溝があるか。",
+        RAMP_STROLLER_VALUE_LABELS, ATTR_HIGHWAY, "definite",
     ),
     **{
         tag.replace(":", "_"): _tag_fact_material(

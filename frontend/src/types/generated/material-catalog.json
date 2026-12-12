@@ -318,6 +318,38 @@
     "tile_property": "service"
   },
   {
+    "material_id": "ramp",
+    "label": "階段の斜面 - ramp",
+    "name": "階段の斜面",
+    "value_labels": {
+      "yes": "斜面あり",
+      "no": "斜面なし",
+      "separate": "斜面を別の道として描いた"
+    },
+    "tile_property": "ramp"
+  },
+  {
+    "material_id": "ramp_bicycle",
+    "label": "階段の自転車の溝 - ramp_bicycle",
+    "name": "階段の自転車の溝",
+    "value_labels": {
+      "yes": "自転車を押して通れる溝",
+      "automatic": "自転車を運ぶ動く溝",
+      "no": "自転車の溝なし"
+    },
+    "tile_property": "ramp_bicycle"
+  },
+  {
+    "material_id": "ramp_stroller",
+    "label": "階段のベビーカーの溝 - ramp_stroller",
+    "name": "階段のベビーカーの溝",
+    "value_labels": {
+      "yes": "ベビーカーを押して通れる溝",
+      "no": "ベビーカーの溝なし"
+    },
+    "tile_property": "ramp_stroller"
+  },
+  {
     "material_id": "cycleway",
     "label": "自転車の通り道[cycleway] - cycleway",
     "name": "自転車の通り道[cycleway]",
