@@ -119,6 +119,13 @@
     "tile_property": null
   },
   {
+    "material_id": "maxspeed_kmh_value",
+    "label": "制限速度[値ごと] - maxspeed_kmh_value",
+    "name": "制限速度[値ごと]",
+    "value_labels": null,
+    "tile_property": null
+  },
+  {
     "material_id": "lanes_count",
     "label": "車線数 - lanes_count",
     "name": "車線数",
@@ -348,6 +355,59 @@
       "no": "ベビーカーの溝なし"
     },
     "tile_property": "ramp_stroller"
+  },
+  {
+    "material_id": "class_bicycle",
+    "label": "自転車での走りやすさの評価 - class_bicycle",
+    "name": "自転車での走りやすさの評価",
+    "value_labels": {
+      "3": "遠回りしても通る値打ちがある",
+      "2": "自転車でとても走りやすい",
+      "1": "選ぶとよい",
+      "0": "ほかの道と変わらない",
+      "-1": "ほかの道を選ぶほうがよい",
+      "-2": "目的地へ行くときだけ使う[向かない]",
+      "-3": "どうしても避ける"
+    },
+    "tile_property": "class_bicycle"
+  },
+  {
+    "material_id": "barrier",
+    "label": "道の上の柵・車止め等 - barrier",
+    "name": "道の上の柵・車止め等",
+    "value_labels": {
+      "bollard": "車止めの杭",
+      "gate": "門・ゲート",
+      "cycle_barrier": "自転車止めの柵",
+      "toll_booth": "料金所",
+      "kerb": "縁石の段",
+      "block": "車止めのブロック",
+      "yes": "柵・車止め等[種類不明]",
+      "lift_gate": "遮断機",
+      "chain": "鎖",
+      "turnstile": "回転式の改札",
+      "height_restrictor": "高さ制限の枠",
+      "entrance": "塀・柵の切れ目",
+      "fence": "柵",
+      "rope": "ロープ",
+      "hampshire_gate": "外せる針金の柵の門",
+      "swing_gate": "開き戸の門",
+      "stile": "踏み越し段",
+      "wicket_gate": "人だけが通る小門",
+      "jersey_barrier": "コンクリートの防護柵",
+      "planter": "植木鉢",
+      "log": "丸太",
+      "bump_gate": "車で押し開ける門",
+      "kissing_gate": "人だけが通れる囲いの門",
+      "border_control": "国境の検問",
+      "sliding_gate": "引き戸の門",
+      "guard_rail": "ガードレール",
+      "motorcycle_barrier": "オートバイ止めの柵",
+      "wall": "壁",
+      "debris": "崩れた土砂等",
+      "spikes": "入るのを止める地面の突起"
+    },
+    "tile_property": null
   },
   {
     "material_id": "cycleway",

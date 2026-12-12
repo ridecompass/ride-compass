@@ -100,6 +100,8 @@ from app.domain.material_coverage_spec import (
 )
 from app.domain.material_value_labels import (
     ACCESS_VALUE_LABELS,
+    BARRIER_VALUE_LABELS,
+    CLASS_BICYCLE_VALUE_LABELS,
     CYCLEWAY_VALUE_LABELS,
     FOOTWAY_VALUE_LABELS,
     HIGHWAY_VALUE_LABELS,
@@ -153,6 +155,7 @@ _EDGE_COUNTS_COVERAGE = EdgeMaterialCoverageSpec(
     source="区間の数の表（edge_counts）に行があるか",
     missing_semantics="unknown",
 )
+_MAXSPEED_COVERAGE = _tag_coverage(f"({MAXSPEED_KMH_CASE_SQL})", "maxspeed（数値として解釈できない値も欠損に含む）", "unknown")
 
 
 MaterialDType = Literal["numeric", "boolean", "categorical"]
@@ -435,7 +438,19 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         tile_property=None,
         primary_attribute=ATTR_MAXSPEED,
         value_sql=MAXSPEED_KMH_CASE_SQL,
-        coverage=_tag_coverage(f"({MAXSPEED_KMH_CASE_SQL})", "maxspeed（数値として解釈できない値も欠損に含む）", "unknown"),
+        coverage=_MAXSPEED_COVERAGE,
+    ),
+    # 道の区分の条件は分類と真偽の材料にだけ書けるので、制限速度を値ごとに書けるよう、同じ値を分類でも持つ。
+    "maxspeed_kmh_value": MaterialSpec(
+        material_id="maxspeed_kmh_value",
+        label="制限速度[値ごと]",
+        description="OSMの制限速度タグ(maxspeed)から解析した制限速度（km/h）を、数の大小でなく値ごとに分けて持ちます。"
+                    "道の区分の条件に値（例: 60・80）を並べて書けます。",
+        dtype="categorical",
+        tile_property=None,
+        primary_attribute=ATTR_MAXSPEED,
+        value_sql=f"({MAXSPEED_KMH_CASE_SQL})::text",
+        coverage=_MAXSPEED_COVERAGE,
     ),
     "lanes_count": MaterialSpec(
         material_id="lanes_count",
@@ -582,6 +597,23 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     "ramp_stroller": _tag_fact_material(
         "ramp:stroller", "階段のベビーカーの溝", "階段（highway=steps）に、ベビーカーや自転車を押して上がれる溝があるか。",
         RAMP_STROLLER_VALUE_LABELS, ATTR_HIGHWAY, "definite",
+    ),
+    "class_bicycle": _tag_fact_material(
+        "class:bicycle", "自転車での走りやすさの評価",
+        "地図を描いた人が付けた、ふつうの自転車乗りにとってその道を選びたいかの主観の評価（-3〜3。大きいほど選びたい）。",
+        CLASS_BICYCLE_VALUE_LABELS, ATTR_CYCLEWAY, "unknown",
+    ),
+    "barrier": MaterialSpec(
+        material_id="barrier",
+        label="道の上の柵・車止め等",
+        description="区間の上（途中と両端）の点に置かれた柵・車止め・門・段等の種類（OSMの点のタグbarrierの値）。"
+                    "止まる回数に数えないもの（縁石・料金所等）も含みます。2つ以上の種類がある区間は、種類を名前の順に「;」でつないだ値です。",
+        dtype="categorical",
+        tile_property=None,
+        primary_attribute=ATTR_STOP_POI,
+        value_labels=BARRIER_VALUE_LABELS,
+        value_sql="em.barriers",
+        coverage=_EDGE_COUNTS_COVERAGE,
     ),
     **{
         tag.replace(":", "_"): _tag_fact_material(

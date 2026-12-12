@@ -43,6 +43,18 @@ CLOSURE, ONE_WAY = RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY
     ({"oneway:conditional": "unknown @ (07:00-09:00)"}, "both", None, [], 1),
     ({"oneway": "yes", "oneway:conditional": "no @ (22:00-06:00)", "cycleway:conditional": "no @ (sa,su)"}, "both", "oneway",
      [OsmRegulation(ONE_WAY, False, (RegulationSlot(True, except_hours_from=1320, except_hours_to=360),))], 0),
+    # 片方の向きを閉じる向きつきの決まりは、いつでも効く一方通行。`oneway:bicycle`・一方通行の時間帯では外れない。
+    ({"bicycle:backward": "no"}, "both", None, [OsmRegulation(ONE_WAY, False, ())], 0),
+    ({"vehicle:forward": "no"}, "both", None, [OsmRegulation(ONE_WAY, True, ())], 0),
+    ({"oneway": "yes", "oneway:bicycle": "no", "bicycle:backward": "no"}, "both", "oneway:bicycle",
+     [OsmRegulation(ONE_WAY, False, ())], 0),
+    ({"oneway": "yes", "oneway:conditional": "no @ (22:00-06:00)", "bicycle:backward": "no"}, "both", "oneway",
+     [OsmRegulation(ONE_WAY, False, ())], 0),
+    # 狭い乗り物の鍵は、向きの無いものでも広い乗り物の向きつきの決まりを上書きする。向きつきの開く値は一方通行を外さない。
+    ({"vehicle:backward": "no", "bicycle": "yes"}, "both", None, [], 0),
+    ({"oneway": "yes", "bicycle:backward": "yes"}, "both", "oneway", [OsmRegulation(ONE_WAY, False, ())], 0),
+    # 一方通行のタグと逆の向きを閉じる道（どちらの向きも閉じる）は、一方通行のタグだけを読む。
+    ({"oneway": "yes", "bicycle:forward": "no"}, "both", "oneway", [OsmRegulation(ONE_WAY, False, ())], 0),
     ({"access": "private"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     # 農林業・配達の車だけの道は、自転車には通行止め。
     ({"vehicle": "forestry"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),

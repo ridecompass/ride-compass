@@ -1,6 +1,6 @@
 """区間に付く数の値（`batch/derive_counts.py`）が、意図した区間へ数を付けること。
 
-見るもの: 道路網に乗らない停止要因、信号の近くの横断歩道を信号として数える呼び出し、流し直しで数が0へ戻ること、
+見るもの: 道路網に乗らない停止要因、信号の近くの横断歩道を信号として数える呼び出し、流し直しで数が0へ戻ること、区間の上の柵等の種類、
 数えるものの無い区間も0の行を持つこと。
 見ないもの: 停止要因と交差点の数え方（場所1つを経路の上で1回） → `test_derive_stop_counts.py`。タグから
 種別・数える種別への読み替えの両側 → `test_tag_classification.py`。生データから消えた道の行が残らないことは
@@ -117,6 +117,20 @@ async def test_rerun_on_changed_input_keeps_no_count_the_input_no_longer_support
 
     assert before > 0
     assert after == 0
+
+
+async def test_segments_carry_every_kind_of_barrier_point_on_them(counts_conn):
+    """区間の上（途中と両端）の柵等の点は、止まる回数に数えない種類（縁石）も、点の値に並べた種類も、違う種類を名前の順に`;`で
+    つないで区間に付く（道の区分の条件が種類ごとに読む）。両端の点は、そこに端を持つ区間のどれにも付く。点の無い区間は値を持たない。"""
+    await _derive_with_nodes(counts_conn, {
+        2: (zigzag_point(2), {"barrier": "kerb"}),
+        0: (zigzag_point(0), {"barrier": "Gate; bollard"}),
+        TIED_NODE: (zigzag_point(TIED_NODE), {"barrier": "cycle_barrier"}),
+    })
+
+    rows = await counts_conn.fetch("SELECT osm_way_id, barriers FROM edge_counts")
+    assert {r["osm_way_id"]: r["barriers"] for r in rows} == {
+        500: "bollard;gate;kerb", 100: "cycle_barrier", 200: "cycle_barrier", 300: "cycle_barrier", 400: None}
 
 
 async def test_a_stop_point_on_no_segment_is_not_counted(counts_conn):

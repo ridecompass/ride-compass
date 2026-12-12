@@ -1,4 +1,4 @@
-"""区間に付く「数」の値（停止要因・交差点）を埋める（`edge_counts`）。
+"""区間に付く「数」の値（停止要因・交差点）と、区間の上の柵・車止め等の点の種類を埋める（`edge_counts`）。
 
 **停止要因は、まとまり1つを道路網の上の1つの場所として数える。**場所に端から入る区間と
 出る区間が0.5ずつ持ち、場所を通り抜ける区間が1を持つので、経路上ではどう通っても合計1回に
@@ -10,12 +10,15 @@ import time
 
 import asyncpg
 
+from app.batch.common import affected_rows
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID, require_tuning
 from app.infrastructure.source_models import (
+    NODES_SOURCE_SQL,
     WAYS_SOURCE_SQL,
     nodes_lookup_sql,
 )
 from app.domain.traffic import (
+    BARRIER_TAG,
     INTERSECTION_DEGREE_THRESHOLD,
     PLACE_SHARE_PER_END,
     POI_COUNT_KINDS,
@@ -45,17 +48,20 @@ SELECT osm_node_id, count_kind, geom,
 FROM classified
 """
 
-#: 点が乗る区間。区間の形は道の構成ノードの座標をそのまま頂点に持つので、点と交わる区間が
-#: その点を頂点に持つ区間になる。道を空間で絞ってから、その区間を主キーで引く。点が区間の
-#: 端点なら`at_end`。
-_STOP_TOUCHES_SQL = f"""
-CREATE TEMP TABLE _stop_touches ON COMMIT DROP AS
-SELECT s.count_kind, s.cluster_id, s.osm_node_id, e.osm_way_id, e.segment_index,
+def _touches_sql(points: str, carried: str) -> str:
+    """点の関係`points`（別名`s`。`osm_node_id`・`geom`を持つ）の点が乗る区間を、点の列`carried`と並べて返す文。区間の形は
+    道の構成ノードの座標をそのまま頂点に持つので、点と交わる区間がその点を頂点に持つ区間になる。道を空間で絞ってから、その区間を
+    主キーで引く。点が区間の端点なら`at_end`。"""
+    return f"""
+SELECT {carried}, s.osm_node_id, e.osm_way_id, e.segment_index,
        e.from_node_id, e.to_node_id, s.osm_node_id IN (e.from_node_id, e.to_node_id) AS at_end
-FROM _stop_nodes s
+FROM {points} s
 JOIN {WAYS_SOURCE_SQL} w ON w.geom && s.geom AND ST_Intersects(w.geom, s.geom)
 JOIN road_edges e ON e.osm_way_id = w.osm_way_id AND ST_Intersects(e.geom, s.geom)
 """
+
+
+_STOP_TOUCHES_SQL = f"CREATE TEMP TABLE _stop_touches ON COMMIT DROP AS {_touches_sql('_stop_nodes', 's.count_kind, s.cluster_id')}"
 
 #: 停止要因の件数の列。種別は`POI_COUNT_KINDS`から導く——ここで並べると、種別を足したときに
 #: 材料とタイルの列は増えるのにこの段が数えず、新しい列が0のまま残る。
@@ -106,6 +112,25 @@ FROM (
 WHERE p.osm_way_id = m.osm_way_id AND p.segment_index = m.segment_index
 """
 
+#: 柵・車止め等の点（タグの値を`;`で区切った値ごと。前後の空白を落とした小文字）。止まる出来事に数えない値も、値を選ばずに持つ。
+_BARRIER_POINTS = f"""(
+SELECT n.osm_node_id, n.geom, btrim(u.raw) AS barrier
+FROM {NODES_SOURCE_SQL} n
+CROSS JOIN LATERAL unnest(string_to_array(lower(n.tags->>'{BARRIER_TAG}'), ';')) AS u(raw)
+WHERE n.tags ? '{BARRIER_TAG}' AND btrim(u.raw) <> ''
+)"""
+
+#: 区間の上の柵等の種類。分類の材料は区間に値を1つ持つので、2つ以上の種類がある区間は、違う種類を
+#: 名前の順に`;`でつなぐ——OSM の複数の値の書き方で、どの種類も捨てず、同じ種類の組はいつも同じ値になる（語彙が組の並びで割れない）。
+_EDGE_BARRIERS = f"""
+UPDATE edge_counts m SET barriers = b.barriers
+FROM (
+    SELECT osm_way_id, segment_index, string_agg(DISTINCT barrier, ';' ORDER BY barrier) AS barriers
+    FROM ({_touches_sql(_BARRIER_POINTS, 's.barrier')}) t GROUP BY osm_way_id, segment_index
+) b
+WHERE b.osm_way_id = m.osm_way_id AND b.segment_index = m.segment_index
+"""
+
 #: 全区間の行を0で作ってから数える。停止要因が1つも無い区間は0のまま残る。
 _EDGE_ROWS = f"""
 INSERT INTO edge_counts (osm_way_id, segment_index, intersection_count,
@@ -144,7 +169,8 @@ async def derive(conn: asyncpg.Connection, *, cluster_distance_m: float) -> None
         await conn.execute("ANALYZE edge_counts")
         await conn.execute(_EDGE_STOP_COUNTS)
         await conn.execute(_EDGE_INTERSECTIONS, INTERSECTION_DEGREE_THRESHOLD)
+        barrier_edges = affected_rows(await conn.execute(_EDGE_BARRIERS))
 
-    logger.info("数の値を埋めた: 停止要因 %d点（まとまり %d・区間に乗る点 %d） / %.1f秒",
-                stops["points"], stops["clusters"], stops["on_network"],
+    logger.info("数の値を埋めた: 停止要因 %d点（まとまり %d・区間に乗る点 %d）・柵等のある区間 %d / %.1f秒",
+                stops["points"], stops["clusters"], stops["on_network"], barrier_edges,
                 time.perf_counter() - started)

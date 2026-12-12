@@ -117,3 +117,47 @@ SERVICE_VALUE_LABELS: dict[str, str] = {
 RAMP_VALUE_LABELS: dict[str, str] = {"yes": "斜面あり", "no": "斜面なし", "separate": "斜面を別の道として描いた"}
 RAMP_BICYCLE_VALUE_LABELS: dict[str, str] = {"yes": "自転車を押して通れる溝", "automatic": "自転車を運ぶ動く溝", "no": "自転車の溝なし"}
 RAMP_STROLLER_VALUE_LABELS: dict[str, str] = {"yes": "ベビーカーを押して通れる溝", "no": "ベビーカーの溝なし"}
+#: OSM wiki の Key:class:bicycle の値ごとの定義による。並びは走りよい順。
+CLASS_BICYCLE_VALUE_LABELS: dict[str, str] = {
+    "3": "遠回りしても通る値打ちがある",
+    "2": "自転車でとても走りやすい",
+    "1": "選ぶとよい",
+    "0": "ほかの道と変わらない",
+    "-1": "ほかの道を選ぶほうがよい",
+    "-2": "目的地へ行くときだけ使う[向かない]",
+    "-3": "どうしても避ける",
+}
+#: 道の上の点の barrier の値。OSM wiki の Key:barrier の値ごとの定義による。区間に2つ以上の値があるときの値（`;`でつないだもの）は
+#: 対訳を持たない。
+BARRIER_VALUE_LABELS: dict[str, str] = {
+    "bollard": "車止めの杭",
+    "gate": "門・ゲート",
+    "cycle_barrier": "自転車止めの柵",
+    "toll_booth": "料金所",
+    "kerb": "縁石の段",
+    "block": "車止めのブロック",
+    "yes": "柵・車止め等[種類不明]",
+    "lift_gate": "遮断機",
+    "chain": "鎖",
+    "turnstile": "回転式の改札",
+    "height_restrictor": "高さ制限の枠",
+    "entrance": "塀・柵の切れ目",
+    "fence": "柵",
+    "rope": "ロープ",
+    "hampshire_gate": "外せる針金の柵の門",
+    "swing_gate": "開き戸の門",
+    "stile": "踏み越し段",
+    "wicket_gate": "人だけが通る小門",
+    "jersey_barrier": "コンクリートの防護柵",
+    "planter": "植木鉢",
+    "log": "丸太",
+    "bump_gate": "車で押し開ける門",
+    "kissing_gate": "人だけが通れる囲いの門",
+    "border_control": "国境の検問",
+    "sliding_gate": "引き戸の門",
+    "guard_rail": "ガードレール",
+    "motorcycle_barrier": "オートバイ止めの柵",
+    "wall": "壁",
+    "debris": "崩れた土砂等",
+    "spikes": "入るのを止める地面の突起",
+}

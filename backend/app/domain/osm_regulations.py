@@ -5,6 +5,10 @@
 - 一方通行: `oneway`（`oneway:bicycle`が自転車について上書きする）と`oneway:conditional`。上下線の片側・ランプ・環状交差点は物理の
   通行方向（`way_directions.direction`）で既に片向きなので作らない。`oneway:bicycle`のある道は、自転車の向きがそれで決まるので、
   車の時間帯（`oneway:conditional`）を読まない。
+  向きつきの決まり（`access`・`vehicle`・`bicycle`に`:forward`・`:backward`を付けた鍵。forward は道の形の向き）が自転車を片方の向きだけ
+  閉じる道も、一方通行にする（https://wiki.openstreetmap.org/wiki/Conditional_restrictions の「向きつきの決まりは、同じ乗り物の向きの無い
+  決まりを上書きする」）。向きつきの決まりは`oneway:bicycle`では外れず（`oneway:bicycle`が外すのは`oneway`だけ）、向きつきの開く値は一方通行を
+  外さない（https://wiki.openstreetmap.org/wiki/Key:oneway の「一方通行の例外は、通行の決まりでなく一方通行のタグで書く」）。
 - 通行止め: `access`・`vehicle`・`bicycle`の閉じる値（`_CLOSED_VALUES`。私道も、ルートで案内する場面が無いので通行止めに含める）と、その
   `:conditional`。`bicycle`は自転車について一番狭い対象で、許す値（`yes`・`destination`等）も閉じる値も広い対象のタグを上書きする。
   `bicycle=no`は法の決まりの自転車通行禁止が読むので作らない。
@@ -25,7 +29,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from app.domain.traffic import (
-    BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_BOTH, DIRECTION_KEYS, ONEWAY_KEYS, tag_direction)
+    BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_BOTH, DIRECTION_FORWARD, DIRECTION_KEYS, ONEWAY_KEYS, tag_direction)
 from app.domain.traffic_regulation import RegulationKind, RegulationSlot, excepting
 
 #: 通行止めとして読む値。農林業・配達の車だけに許す値は、自転車には通行止めと同じ。
@@ -35,6 +39,8 @@ _OPEN_VALUES = BICYCLE_ALLOWED_VALUES | {"permit", "destination"}
 #: 通行止めを読むタグ。後ろのタグほど自転車について先に効く（OSM はより狭い対象のタグが広い対象のタグを上書きする）。
 _CLOSURE_KEYS = ("access", "vehicle")
 _BICYCLE_KEY = "bicycle"
+#: 向きつきの決まりの鍵（`<鍵>:<向き>`）の向き。値は通行方向の値と同じ綴りで、道の形の向きに通る（forward）か逆か。
+_TRAVEL_DIRECTIONS = (DIRECTION_FORWARD, DIRECTION_BACKWARD)
 #: 時間帯つきの値の鍵の接尾辞（`<タグ>:conditional`）。
 CONDITIONAL_SUFFIX = ":conditional"
 
@@ -55,7 +61,8 @@ RESTRICTION_READ_KEYS: tuple[str, ...] = (
 
 #: 道から規制を作るときに読むタグ（どれも無い道は規制を持たない）。
 READ_KEYS: tuple[str, ...] = (
-    *DIRECTION_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY, *(key + CONDITIONAL_SUFFIX for key in (*ONEWAY_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY)))
+    *DIRECTION_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY, *(key + CONDITIONAL_SUFFIX for key in (*ONEWAY_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY)),
+    *(f"{key}:{direction}" for key in (*_CLOSURE_KEYS, _BICYCLE_KEY) for direction in _TRAVEL_DIRECTIONS))
 
 #: 組の並び。
 Slots = tuple[RegulationSlot, ...]
@@ -142,14 +149,32 @@ def _closure(tags: Mapping[str, str], conditionals: Conditionals) -> tuple[OsmRe
     return (None if slots is None else OsmRegulation(RegulationKind.TRAFFIC_CLOSURE, None, slots)), unreadable
 
 
+def _open_direction(tags: Mapping[str, str]) -> str | None:
+    """時間の無い向きつきの決まりが自転車を片方の向きだけ閉じる道の、通れる向き。両方の向きが同じ（どちらも閉じる・開く）ならNone。
+    向きごとに、乗り物の対象の狭い鍵が先に効き、同じ乗り物では向きつきの鍵が向きの無い鍵より先に効く。"""
+    open_directions = []
+    for direction in _TRAVEL_DIRECTIONS:
+        _, decisive = _narrower(tuple(name for key in (*_CLOSURE_KEYS, _BICYCLE_KEY) for name in (key, f"{key}:{direction}")), tags)
+        if decisive is None or tags[decisive] not in _CLOSED_VALUES:
+            open_directions.append(direction)
+    return open_directions[0] if len(open_directions) == 1 else None
+
+
 def _one_way(tags: Mapping[str, str], conditionals: Conditionals, physical: str,
              decided_by: str | None) -> tuple[OsmRegulation | None, bool]:
     """一方通行の規制と、読めない時間帯つきの値があったか。`physical`は物理の通行方向、`decided_by`は道の通行方向を決めたタグ
     （`domain/traffic.py: DIRECTION_RULES`の引き当てで当たったタグ。当たらなければNone）。時間帯つきの値は、値が一方通行の値の
-    タグ（`ONEWAY_KEYS`）のうち、決めたタグとそれより自転車について狭い対象のタグのものを読む。"""
+    タグ（`ONEWAY_KEYS`）のうち、決めたタグとそれより自転車について狭い対象のタグのものを読む。
+
+    向きつきの決まりが片方の向きを閉じる道は、一方通行のタグの向きがそれと同じか両方向なら、いつでも効く一方通行にする（閉じる向きは
+    一方通行のタグの時間帯によらず閉じる）。一方通行のタグが逆の向きなら、どちらの向きも閉じることになり、向きつきの規制1つでは表せないので、
+    一方通行のタグだけを読む。"""
     if physical != DIRECTION_BOTH:
         return None, False
     tagged = DIRECTION_BOTH if decided_by is None else tag_direction(decided_by, tags[decided_by])
+    opened = _open_direction(tags)
+    if opened is not None and tagged in (DIRECTION_BOTH, opened):
+        return OsmRegulation(RegulationKind.ONE_WAY, opened == DIRECTION_BACKWARD, ()), False
     rank = len(DIRECTION_KEYS) if decided_by is None else DIRECTION_KEYS.index(decided_by)
     # `ONEWAY_KEYS`は狭い対象のタグから並ぶ。
     layers = _layers([key for key in reversed(ONEWAY_KEYS) if DIRECTION_KEYS.index(key) <= rank], conditionals)
