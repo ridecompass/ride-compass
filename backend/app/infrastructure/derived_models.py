@@ -400,6 +400,20 @@ class WayDirectionRow(_WayKey, Base):
     divided: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 
+class WayBicycleRouteRow(_WayKey, Base):
+    """道が入っている自転車ルートの関係。関係に入った道だけが行を持ち、行が無いのはどの関係にも入っていないこと。"""
+
+    __tablename__ = "way_bicycle_routes"
+    __table_args__ = ({"info": DERIVED},)
+
+    #: 道が入っている関係の id（昇順）。
+    route_relation_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
+    #: 入っている関係の種類（`network`）のうち一番広いもの。種類を持つ関係に入っていなければ値が無い。
+    route_network: Mapped[str | None] = mapped_column(String, nullable=True)
+    #: 入っている関係の名前（`name`）を、広い種類の関係の名前から順に区切りでつないだもの。名前を持つ関係に入っていなければ値が無い。
+    route_name: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
 class NodeKindRow(Base):
     """種別（信号・横断歩道・車止め・コンビニ等）の付いたノード。グラフの頂点でない点も持つ。"""
 

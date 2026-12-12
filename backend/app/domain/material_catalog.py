@@ -100,6 +100,7 @@ from app.domain.material_coverage_spec import (
 )
 from app.domain.material_value_labels import (
     ACCESS_VALUE_LABELS,
+    BICYCLE_ROUTE_NETWORK_VALUE_LABELS,
     CYCLEWAY_VALUE_LABELS,
     FOOTWAY_VALUE_LABELS,
     HIGHWAY_VALUE_LABELS,
@@ -145,6 +146,11 @@ _LIT_YES = ("lit", "yes")
 _MOTOR_VEHICLE_NO = ("motor_vehicle", "no")
 #: 生データの道は親の表のCHECK（`infrastructure/source_models.py: source_features_way_has_kind`）でhighwayを必ず持つ。
 _HIGHWAY_ALWAYS_PRESENT = "生データの道はDBの制約でhighwayタグを必ず持ち、欠損が無い"
+#: 自転車ルートの関係から求めた材料は、関係に入った道だけが値を持つ（`infrastructure/derived_models.py: WayBicycleRouteRow`）。
+_BICYCLE_ROUTE_COVERAGE = CoverageExcluded(
+    reason="自転車ルートの関係に入った道だけが値を持ち、値が無いのは関係に入っていないこと（データの欠けではない）",
+    missing_semantics="definite",
+)
 _EDGE_COUNTS_COVERAGE = EdgeMaterialCoverageSpec(
     present_condition="em.intersection_count IS NOT NULL",
     source="区間の数の表（edge_counts）に行があるか",
@@ -526,6 +532,35 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         primary_attribute=ATTR_CYCLEWAY,
         value_sql=tag_absent_is_false_sql(SHARED_PEDESTRIAN_PATH_SQL),
         coverage=_tag_coverage(BICYCLE_NORMALIZED_SQL, f"bicycle（{SHARED_PEDESTRIAN_PATH_NOTE}で判定、タグ不在は非該当扱い）", "definite"),
+    ),
+    # --- 自転車ルートの関係（道が入っている関係から求めた値。`way_bicycle_routes`） ---
+    "bicycle_route": MaterialSpec(
+        material_id="bicycle_route",
+        label="自転車ルートに入る",
+        description="OSMの自転車ルートの関係（荒川サイクリングロード等の、名前の付いた自転車の道の連なり）に入っている道かどうか。",
+        dtype="boolean",
+        tile_property=None,
+        value_sql="wm.route_relation_ids IS NOT NULL",
+        coverage=_BICYCLE_ROUTE_COVERAGE,
+    ),
+    "bicycle_route_network": MaterialSpec(
+        material_id="bicycle_route_network",
+        label="自転車ルートの種類",
+        description="道が入っている自転車ルートの関係の種類（OSMの関係のタグnetwork）。2つ以上の関係に入る道は、一番広い種類です。",
+        dtype="categorical",
+        tile_property=None,
+        value_labels=BICYCLE_ROUTE_NETWORK_VALUE_LABELS,
+        value_sql="wm.route_network",
+        coverage=_BICYCLE_ROUTE_COVERAGE,
+    ),
+    "bicycle_route_name": MaterialSpec(
+        material_id="bicycle_route_name",
+        label="自転車ルートの名前",
+        description="道が入っている自転車ルートの関係の名前。2つ以上の関係に入る道は、種類の広い関係の名前から順につなぎます。",
+        dtype="categorical",
+        tile_property=None,
+        value_sql="wm.route_name",
+        coverage=_BICYCLE_ROUTE_COVERAGE,
     ),
     # --- 道の区分を決める事実（タグの値を束ねずに持つ）。道の区分の条件はこれらを読む ---
     **{

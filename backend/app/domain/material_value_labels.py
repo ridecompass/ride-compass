@@ -114,3 +114,11 @@ SERVICE_VALUE_LABELS: dict[str, str] = {
     "drive-through": "ドライブスルーの通路",
     "emergency_access": "緊急車両の通路",
 }
+#: 自転車ルートの関係の種類（`network`。https://wiki.openstreetmap.org/wiki/Cycle_routes ）。広い順に並べる——道が入る関係の
+#: 種類のうち、この並びで一番前のものを道の値にする（`batch/derive_bicycle_routes.py`）。
+BICYCLE_ROUTE_NETWORK_VALUE_LABELS: dict[str, str] = {
+    "icn": "国をまたぐ自転車ルート",
+    "ncn": "国の自転車ルート",
+    "rcn": "広域の自転車ルート",
+    "lcn": "地元の自転車ルート",
+}

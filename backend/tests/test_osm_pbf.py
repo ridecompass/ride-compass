@@ -1,10 +1,11 @@
 """`batch/source_adapters/osm_pbf.py`——OSMのPBFのアダプタ。
 
-入口はwayとノードと曲がりの禁止の関係のソースの取込（`read_osm_ways`・`read_osm_nodes`・`read_osm_restrictions`）と、wayの条件の型
+入口はwayとノードと関係のソースの取込（`read_osm_ways`・`read_osm_nodes`・`read_osm_restrictions`・`read_osm_routes`）と、wayの条件の型
 （`OsmWayRows`）。取込は、本物の
 プロファイル（`source_profile.yaml`）で手で書いたOSMのファイルを読む。差し替えるのは読むファイルの置き場だけ。
 見るのは、wayのソースが出す行（形・参照ノードの並び・参照ノードの欠けた道を落とすこと）と、ノードのソースが採る点
-（道の頂点・道の外の補給・休憩の点と面）と、関係のソースが採る関係（経由が点1つの曲がりの禁止）と、道の種別を含まない条件を断ること。
+（道の頂点・道の外の補給・休憩の点と面）と、関係のソースが採る関係（経由が点1つの曲がりの禁止・自転車ルート）とその位置と、道の種別を含まない
+条件を断ること。
 補給・休憩かの判定（`domain/traffic.py: has_supply_poi_tag`）の空白・大文字の揃えと、何を売るかによらない自販機も、
 ほかに通すテストが無いのでここで通す。
 
@@ -44,6 +45,7 @@ NODES: dict[int, tuple[float, float, dict[str, str]]] = {
     15: (0.0005, 0.0009, {"shop": "convenience"}),
     13: (0.0005, 0.0008, {"amenity": " Toilets "}),
     14: (5.0, 0.0, {"amenity": "drinking_water"}),
+    16: (5.0, 0.001, {}),
     # 面で描かれたトイレの輪郭。
     20: (-0.001, 0.0, {}),
     21: (-0.001, 0.0004, {}),
@@ -58,6 +60,8 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
     3: ([20, 21, 22, 23, 20], {"building": "yes", "amenity": "toilets", "name": "公衆便所"}),
     # ファイルに無いノード（99）を参照する道。抽出ファイルの境界で起きる。
     4: ([1, 99], {"highway": "residential"}),
+    # 範囲の外の道。
+    5: ([14, 16], {"highway": "residential"}),
 }
 
 
@@ -65,11 +69,17 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
 RELATIONS: dict[int, tuple[list[tuple[str, str, int]], dict[str, str]]] = {
     # 採る関係: 経由が点1つの曲がりの禁止。
     100: ([("w", "from", 1), ("n", "via", 3), ("w", "to", 1)], {"type": "restriction", "restriction": "no_u_turn"}),
-    # 採らない関係: 経由が道・曲がりの禁止でない・経由の点がファイルに無い・経由の点が範囲の外。
+    # 採らない曲がりの禁止: 経由が道・経由の点がファイルに無い・経由の点が範囲の外。
     101: ([("w", "from", 1), ("w", "via", 2), ("w", "to", 1)], {"type": "restriction", "restriction": "no_u_turn"}),
-    102: ([("w", "", 1), ("n", "stop", 3)], {"type": "route", "route": "bicycle"}),
     103: ([("w", "from", 1), ("n", "via", 99), ("w", "to", 4)], {"type": "restriction", "restriction": "no_left_turn"}),
     104: ([("w", "from", 1), ("n", "via", 14), ("w", "to", 1)], {"type": "restriction", "restriction": "no_u_turn"}),
+    # 自転車ルート（曲がりの禁止のソースは採らない）: 最初の道が範囲の中・最初の道は範囲の外で次の道が範囲の中（MTB のルート）。
+    102: ([("w", "", 1), ("n", "stop", 3)], {"type": "route", "route": "bicycle"}),
+    105: ([("w", "", 5), ("w", "forward", 2)], {"type": "route", "route": "mtb", "name": "林のコース"}),
+    # 採らない自転車ルート: 道が範囲の外だけ・道がファイルに無い。採らないルート: 自転車のルートでない。
+    106: ([("w", "", 5)], {"type": "route", "route": "bicycle"}),
+    107: ([("w", "", 98)], {"type": "route", "route": "bicycle"}),
+    108: ([("w", "", 1)], {"type": "route", "route": "hiking"}),
 }
 _MEMBER_TYPES = {"n": "node", "w": "way", "r": "relation"}
 
@@ -171,6 +181,18 @@ async def test_turn_restrictions_through_one_node_are_placed_at_that_node_with_t
     members, tags = RELATIONS[100]
     assert [(r.natural_key, shapely.from_wkb(r.geom_wkb), r.attrs, r.payload) for r in records] == [
         ("100", Point(_position(3)), tags, osm_pbf.relation_payload(members))]
+
+
+async def test_bicycle_routes_are_placed_at_the_first_node_of_their_first_way_inside_the_area(tmp_path, monkeypatch):
+    """自転車ルートの関係が、全部のタグとメンバーの並びを持って、メンバーの道のうち最初の点が範囲に入る最初の道の、その最初の点に
+    入る（範囲の端をまたぐルートを落とさない）。道が範囲の外だけの関係・道がファイルに無い関係・自転車でないルートは入らない。"""
+    profile = _profile(tmp_path, monkeypatch)
+    spec = profile.source("osm_bicycle_route")
+    records = [r async for r in osm_pbf.read_osm_routes(spec, profile, osm_pbf.referenced_pbf_inputs(spec, profile), {})]
+
+    assert [(r.natural_key, shapely.from_wkb(r.geom_wkb), r.attrs, r.payload) for r in records] == [
+        (str(relation_id), Point(_position(node_id)), RELATIONS[relation_id][1], osm_pbf.relation_payload(RELATIONS[relation_id][0]))
+        for relation_id, node_id in ((102, 1), (105, 4))]
 
 
 def test_stopping_reading_partway_does_not_hang(tmp_path, monkeypatch):

@@ -1,4 +1,4 @@
-"""OSMのPBFのアダプタ（way・node・曲がりの禁止の関係）。
+"""OSMのPBFのアダプタ（way・node・関係）。
 
 **タグは絞らない**。行（どのwayを取るか）だけをプロファイルが絞る。タグは容量のごく一部
 しか占めないうえ、捨てると後から解釈を変えられなくなる——分類（POIの種別・自転車が
@@ -12,8 +12,9 @@
 wayの`payload`は参照ノードidをint64で並べた配列。属性として読める値ではないが、区間へ
 切るときに「どのwayがどのノードを共有しているか」が要る。
 
-曲がりの禁止の関係（`type=restriction`）は、経由（`via`）が点1つのものを採り、経由の点の位置に置く。`payload`はメンバーの並び
-（種類・役割・id）で、どの道からどの道へ曲がるかを派生が読む。
+関係は、どれを採るかをプロファイルの`rows.any_of`（タグの条件）が決める。`payload`はメンバーの並び（種類・役割・id）で、
+派生がそこから関係に入った道を読む。曲がりの禁止の関係は経由（`via`）が点1つのものを採って経由の点の位置に置き、ルートの関係は
+メンバーの道の点に置く。
 
 pyosmiumはコールバックで動く同期の仕組みなので、別スレッドで走らせて結果を非同期側へ
 渡す。1件ずつスレッドをまたぐと遅く、全件を溜めるとPBF1本ぶんがメモリに載るため、
@@ -26,7 +27,7 @@ import logging
 import queue
 import struct
 import threading
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -42,7 +43,7 @@ from app.infrastructure import data_paths
 from app.infrastructure.source_models import WAY_KIND_TAG, SourceFeatureRow
 
 if TYPE_CHECKING:
-    from app.batch.pbf_source import NodePositions
+    from app.batch.pbf_source import NodePositions, RelationAnchor
 
 logger = logging.getLogger("ridecompass.ingest.osm_pbf")
 
@@ -97,15 +98,17 @@ class OsmNodeRows:
 
 
 @dataclass(frozen=True)
-class OsmRestrictionRows:
-    """`osm_pbf_restriction`の`rows`。"""
+class OsmRelationRows:
+    """関係のソース（`osm_pbf_restriction`・`osm_pbf_route`）の`rows`。"""
 
     #: 関係を読むPBFを持つwayのソース。そのソースのPBFを読む。
     referenced_by: str
+    #: 採る関係の条件。どれか1つに合えば採る。1つの条件はタグ名→許容値（`*`は値を問わない）のAND。
+    any_of: list[dict[str, Any]]
 
-
-#: 曲がりの禁止の関係の`type`の値。
-_RESTRICTION_TYPE = "restriction"
+    def matches(self, tags: dict[str, str]) -> bool:
+        """関係を採るか。"""
+        return any(_matches(tags, rule) for rule in self.any_of)
 
 
 def _matches(tags: dict[str, str], rule: dict[str, Any]) -> bool:
@@ -376,38 +379,36 @@ async def read_osm_nodes(spec: SourceSpec, profile: SourceProfile, inputs: Adapt
         yield record
 
 
-def _via_node(tags: dict[str, str], members: list[tuple[str, str, int]]) -> int | None:
-    """曲がりの禁止の関係のうち、経由（`via`）が点1つのものの、その点のid。ほかの関係はNone。"""
-    if tags.get("type") != _RESTRICTION_TYPE:
-        return None
-    vias = [(kind, ref) for kind, role, ref in members if role == "via"]
-    return vias[0][1] if len(vias) == 1 and vias[0][0] == "n" else None
-
-
-@register_adapter("osm_pbf_restriction", rows=OsmRestrictionRows, required=(SourceFeatureRow.payload,),
-                  inputs=referenced_pbf_inputs)
-async def read_osm_restrictions(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
-                                origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
-    """曲がりの禁止の関係のうち経由が点1つのものを、タグとメンバーの並び込みで、経由の点の位置に置いて返す。範囲も経由の点で絞る。
-    経由の点がPBFに無い関係は落として数える。"""
+async def _read_relations(
+    spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs, origin: dict[str, Any], what: str,
+    anchors: Callable[[list[tuple[str, str, int]]], list["RelationAnchor"]],
+) -> AsyncIterator[SourceRecord]:
+    """`rows`の条件に合う関係を、タグとメンバーの並び込みで、位置の候補（`anchors`がメンバーの並びから選ぶ。並びの順に見る）の
+    うち範囲に入る最初の位置に置いて返す。範囲もこの位置で絞り、どの候補の位置もPBFに無い関係は落として数える。"""
     from app.batch.pbf_source import stream_relations
 
     (path,) = inputs.files
     _record_replication_timestamp(path, origin)
     target = profile.target
-    logger.info("OSM の曲がりの禁止の関係: %s", path.name)
+    matches = spec.rows.matches
+    logger.info("OSM の%s: %s", what, path.name)
 
     unplaced = 0
 
+    def chosen(tags: dict[str, str], members: list[tuple[str, str, int]]) -> list["RelationAnchor"]:
+        return anchors(members) if matches(tags) else []
+
     def work(handoff: _Handoff) -> None:
-        def sink(relation: dict, location: tuple[float, float] | None) -> None:
+        def sink(relation: dict, locations: list[tuple[float, float] | None]) -> None:
             nonlocal unplaced
-            if location is None:
+            located = [location for location in locations if location is not None]
+            if not located:
                 unplaced += 1
                 return
-            lat, lon = location
-            if not target.contains(lat, lon):
+            inside = next(((lat, lon) for lat, lon in located if target.contains(lat, lon)), None)
+            if inside is None:
                 return
+            lat, lon = inside
             handoff.put(SourceRecord(
                 natural_key=str(relation["id"]),
                 geom_wkb=shapely.to_wkb(Point(lon, lat)),
@@ -415,9 +416,43 @@ async def read_osm_restrictions(spec: SourceSpec, profile: SourceProfile, inputs
                 payload=relation_payload(relation["members"]),
             ))
 
-        stream_relations(path, _via_node, sink)
+        stream_relations(path, chosen, sink)
 
     async for record in _Handoff().stream(work):
         yield record
     if unplaced:
-        logger.warning("経由の点の位置が PBF に無くて取り込まなかった曲がりの禁止の関係: %d件", unplaced)
+        logger.warning("位置が PBF に無くて取り込まなかった%s: %d件", what, unplaced)
+
+
+def _via_node(members: list[tuple[str, str, int]]) -> list["RelationAnchor"]:
+    """経由（`via`）が点1つの関係の、その点。ほかの関係は空。"""
+    vias = [(kind, ref) for kind, role, ref in members if role == "via"]
+    return vias if len(vias) == 1 and vias[0][0] == "n" else []
+
+
+def _member_ways(members: list[tuple[str, str, int]]) -> list["RelationAnchor"]:
+    """メンバーの道（並びの順）。"""
+    return [(kind, ref) for kind, _, ref in members if kind == "w"]
+
+
+@register_adapter("osm_pbf_restriction", rows=OsmRelationRows, required=(SourceFeatureRow.payload,),
+                  inputs=referenced_pbf_inputs)
+async def read_osm_restrictions(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
+                                origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
+    """曲がりの禁止の関係のうち経由が点1つのものを、経由の点の位置に置いて返す。"""
+    async for record in _read_relations(spec, profile, inputs, origin, "曲がりの禁止の関係", _via_node):
+        yield record
+
+
+@register_adapter("osm_pbf_route", rows=OsmRelationRows, required=(SourceFeatureRow.payload,),
+                  inputs=referenced_pbf_inputs)
+async def read_osm_routes(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
+                          origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
+    """ルートの関係を、メンバーの道のうち最初の点が範囲に入る最初の道の、その最初の点に置いて返す。
+
+    道の行をたどる読み手（派生の段）は位置を読まない。位置は範囲で絞るためと、生データの表が位置を必ず持つためにあり、範囲の端を
+    またぐルートを落とさないよう、メンバーの最初の道ではなく範囲に入る最初の道で決める。道の点にするのでPBFを道でも1回読む
+    （`batch/pbf_source.py: stream_relations`）が、持つのはメンバーの道の最初の点だけで、道の全部の点の位置は持たない。
+    """
+    async for record in _read_relations(spec, profile, inputs, origin, "ルートの関係", _member_ways):
+        yield record
