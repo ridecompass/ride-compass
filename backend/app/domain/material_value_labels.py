@@ -127,3 +127,11 @@ CLASS_BICYCLE_VALUE_LABELS: dict[str, str] = {
     "-2": "目的地へ行くときだけ使う[向かない]",
     "-3": "どうしても避ける",
 }
+
+#: 自転車ルートの関係の種類（`network`。https://wiki.openstreetmap.org/wiki/Cycle_routes ）。並びは種類の広さの順（広い順）。
+BICYCLE_ROUTE_NETWORK_VALUE_LABELS: dict[str, str] = {
+    "icn": "国をまたぐ自転車ルート",
+    "ncn": "国の自転車ルート",
+    "rcn": "広域の自転車ルート",
+    "lcn": "地元の自転車ルート",
+}
