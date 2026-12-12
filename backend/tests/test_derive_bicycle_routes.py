@@ -27,16 +27,14 @@ from tests.source_ingest import ingest_records, point_record, way_record, zigzag
 #: ノード → (経度, 緯度)。
 _NODES = {n: zigzag_point(n) for n in (1, 2, 3, 4, 5, 6)}
 
-#: 道100〜400が輪をつくり、道500・600と、700・800のつながりと、900・901のつながりが輪の弦になる（区間を作る段は行き止まりの
-#: 枝を道路網に入れない）。道999は道路網に無い。
-_WAYS = {100: [1, 2], 200: [2, 3], 300: [3, 4], 400: [4, 1], 500: [1, 3], 600: [2, 4], 700: [1, 5], 800: [5, 3],
-         900: [1, 6], 901: [6, 3]}
+#: 道100〜400が輪をつくり、道600と、700・800のつながりと、900・901のつながりが輪の弦になる（区間を作る段は行き止まりの枝を
+#: 道路網に入れない）。道999は道路網に無い。
+_WAYS = {100: [1, 2], 200: [2, 3], 300: [3, 4], 400: [4, 1], 600: [2, 4], 700: [1, 5], 800: [5, 3], 900: [1, 6], 901: [6, 3]}
 
 ARAKAWA = "荒川サイクリングロード（右岸）"
 PACIFIC = "太平洋岸自転車道"
 FOREST = "林のコース"
 SAGAMI = "相模川サイクリングロード（左岸）"
-PLANNED = "計画中のルート"
 SECTION = "相模川サイクリングロード（左岸）の区間"
 
 #: 関係 → (メンバー（種類, 役割, id）, タグ)。並びは`domain/bicycle_routes.py`の決まりの行の順。
@@ -45,26 +43,19 @@ _RELATIONS = {
     9001: ([("w", "forward", 100), ("w", "backward", 100), ("w", "", 200), ("w", "", 999)],
            {"type": "route", "route": "bicycle", "network": "lcn", "name": ARAKAWA}),
     9002: ([("w", "", 200)], {"type": "route", "route": "bicycle", "network": "NCN", "name": PACIFIC}),
-    # 乗り物と計画中: 道300は MTB・種類も名前も無い自転車・state=proposed・proposed:route（route は別の値）の自分のルートを持つ。
+    # 乗り物: 道300は MTB と、種類も名前も無い自転車のルートを持つ。state=proposed のルートは道を入れない。
     9003: ([("w", "", 300)], {"type": "route", "route": "mtb", "network": "rcn", "name": FOREST}),
     9004: ([("w", "", 300)], {"type": "route", "route": "bicycle"}),
-    9007: ([("w", "", 300)], {"type": "route", "route": "bicycle", "state": "proposed", "name": PLANNED}),
-    9008: ([("w", "", 300)], {"type": "route", "route": "hiking", "proposed:route": "bicycle", "network": "ncn"}),
+    9007: ([("w", "", 300)], {"type": "route", "route": "bicycle", "state": "proposed", "network": "icn"}),
     # 国をまたぐ種類の superroute。一部経由・輪: タグの無い子9006（親をメンバーに持ち返す）の道400。
-    9005: ([("r", "", 9006), ("r", "", 9009), ("r", "", 9010), ("r", "", 9011), ("r", "", 9012), ("r", "", 9013),
-            ("r", "", 9017), ("r", "", 9018)],
+    9005: ([("r", "", 9006), ("r", "", 9010), ("r", "", 9012), ("r", "", 9013), ("r", "", 9018)],
            {"type": "superroute", "route": "bicycle", "network": "icn", "name": SAGAMI}),
     9006: ([("w", "", 400), ("r", "", 9005)], {}),
-    # superroute の区間・区間に種類が無い: 道800。区間に種類がある（親より狭い）: 道700。
-    9013: ([("w", "", 800)], {"type": "route", "route": "bicycle", "name": SECTION}),
-    9018: ([("w", "", 700)], {"type": "route", "route": "bicycle", "network": "ncn"}),
-    # state=proposed の親（区間9009）の下の alternate の子9016: 道900。区間の道500。
-    9009: ([("w", "", 500), ("r", "", 9016)], {"type": "route", "route": "bicycle", "state": "proposed"}),
+    # superroute の区間・区間に種類が無い: 道800と、区間の下の alternate の子9016の道900。区間に種類がある（親より狭い）: 道700。
+    9013: ([("w", "", 800), ("r", "", 9016)], {"type": "route", "route": "bicycle", "name": SECTION}),
     9016: ([("w", "", 900)], {"state": "alternate"}),
-    # 2つの道筋で違う state: 子9017の道901へ、親から直にと、state=proposed の子9011の下からの2つの道筋で届く。
-    9011: ([("r", "", 9017)], {"state": "proposed"}),
-    9017: ([("w", "", 901)], {}),
-    # multipolygon の子9012と、ほかの乗り物のルートの子9010: 道600はどれにも入らない。
+    9018: ([("w", "", 700)], {"type": "route", "route": "bicycle", "network": "ncn"}),
+    # multipolygon の子9012と、ほかの乗り物のルートの子9010: 道600はどれにも入らない。道901も入らない。
     9010: ([("w", "", 600)], {"type": "route", "route": "road"}),
     9012: ([("w", "", 600)], {"type": "multipolygon"}),
 }
@@ -86,9 +77,9 @@ async def _derive() -> None:
 @on_test_db
 async def test_each_way_carries_the_kinds_of_routes_it_is_in_and_the_name_of_each_route_and_a_road_class_reads_them(
         road_graph_engine, road_network_root):
-    """道ごとに、`domain/bicycle_routes.py`の決まりのとおりに、今ある自転車ルート・今ある MTB のルート・計画中のルートに入るかと
-    種類（小文字にそろえる）が材料になり、関係の id と名前（id と同じ並び）が表に入る。どのルートにも入らない道は値を持たない。
-    管理DBの道の区分「自転車ルート」が、入っているかの事実で道を選べる。"""
+    """道ごとに、`domain/bicycle_routes.py`の決まりのとおりに、自転車ルート・MTB のルートに入るかと種類（小文字にそろえる）が
+    材料になり、関係の id と名前（id と同じ並び）が表に入る。どのルートにも入らない道は値を持たない。管理DBの道の区分
+    「自転車ルート」が、入っているかの事実で道を選べる。"""
     await _derive()
     await road_network_store.ensure_current(async_sessionmaker(road_graph_engine))
     network = road_network_store.current()
@@ -97,31 +88,28 @@ async def test_each_way_carries_the_kinds_of_routes_it_is_in_and_the_name_of_eac
     classes, _ = road_class_columns(network, road_classes({
         "kind": classification({"route": [fact_is("bicycle_route", "true")]})}))
     by_way = {
-        int(way): (*(bool(facts[material][row] == 1.0) for material in ("bicycle_route", "mtb_route", "proposed_bicycle_route")),
+        int(way): (*(bool(facts[material][row] == 1.0) for material in ("bicycle_route", "mtb_route")),
                    facts["bicycle_route_network"].value_at(row), classes[class_material_id("kind")].value_at(row))
         for row, way in enumerate(network.edge_way_id)}
     assert by_way == {
-        100: (True, False, False, "lcn", "route"),
-        200: (True, False, False, "ncn", "route"),
-        300: (True, True, True, "ncn", "route"),
-        400: (True, False, False, "icn", "route"),
-        500: (False, False, True, "icn", None),
-        600: (False, False, False, None, None),
-        700: (True, False, False, "icn", "route"),
-        800: (True, False, False, "icn", "route"),
-        900: (False, False, True, "icn", None),
-        901: (True, False, True, "icn", "route"),
+        100: (True, False, "lcn", "route"),
+        200: (True, False, "ncn", "route"),
+        300: (True, True, "rcn", "route"),
+        400: (True, False, "icn", "route"),
+        600: (False, False, None, None),
+        700: (True, False, "icn", "route"),
+        800: (True, False, "icn", "route"),
+        900: (True, False, "icn", "route"),
+        901: (False, False, None, None),
     }
     async with raw_connection() as conn:
         rows = await conn.fetch("SELECT osm_way_id, route_relation_ids, route_names FROM way_bicycle_routes")
     assert {row["osm_way_id"]: (row["route_relation_ids"], row["route_names"]) for row in rows} == {
         100: ([9001], [ARAKAWA]),
         200: ([9001, 9002], [ARAKAWA, PACIFIC]),
-        300: ([9003, 9004, 9007, 9008], [FOREST, None, PLANNED, None]),
+        300: ([9003, 9004], [FOREST, None]),
         400: ([9005], [SAGAMI]),
-        500: ([9005, 9009], [SAGAMI, None]),
         700: ([9005, 9018], [SAGAMI, None]),
         800: ([9005, 9013], [SAGAMI, SECTION]),
-        900: ([9005, 9009], [SAGAMI, None]),
-        901: ([9005], [SAGAMI]),
+        900: ([9005, 9013], [SAGAMI, SECTION]),
     }

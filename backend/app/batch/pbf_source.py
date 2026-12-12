@@ -8,7 +8,7 @@ importしない。呼び出し側はこのモジュールを実行時にのみ�
 """
 
 from array import array
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -176,49 +176,26 @@ def stream_relations(
     pbf_path: str | Path,
     anchors: Callable[[dict[str, str], list[tuple[str, str, int]]], list[RelationAnchor]],
     sink: _RelationSink,
-    nested: Callable[[dict[str, str], list[tuple[str, str, int]]], list[RelationAnchor]] | None = None,
 ) -> None:
     """PBF内の関係のうち、`anchors`（タグとメンバーの並びから、位置の候補にするメンバーの並びを返す。採らない関係は空）が候補を
     選んだものを、候補の点の位置と一緒にsinkへ流す（ブロッキング）。道の候補は、その道の全部の点を並びの順に候補にする。関係の候補
-    （入れ子の関係）は、`anchors`がまだ採っていなければ`nested`（`anchors`と同じ形。採らない子は空）で選び直し、採った子もsinkへ
-    流して、たどった先の点も親の候補にする。同じ関係を2回たどらないので、関係が輪になっていても止まる。`nested`が無ければ入れ子は
-    たどらない。
+    は、その関係も採っていれば、その候補をたどった先の点を候補にする（同じ関係を2回たどらないので、輪になっていても止まる）。
 
     pyosmium の`FileProcessor.with_locations`は読んだノードの位置を全部メモリに持つので使わず、要る点の位置だけを持つ。そのため
-    PBFを候補の種類の分だけ読む: 関係だけを読んで候補を集め（入れ子の子を採るなら、その深さの分だけ関係を読み直す）、道の候補が
-    あれば道だけを読んでその点の並びを持ち、nodeだけを読んで点の位置を持つ。持つのは採った関係と、入れ子の子として採れる関係のid と、
-    候補の道の点の並びと、それらの点の位置だけ（入れ子をたどるために全部の関係のメンバーを持たない）。pyosmiumのidの絞り（`osmium.filter.IdFilter`）は件数でなく
-    idの幅で大きくなるので使わず、点は`NodePositions`の二分探索で、道と関係はidの集合で絞る。
+    PBFを候補の種類の分だけ読む: 関係だけを読んで候補を集め、道の候補があれば道だけを読んでその点の並びを持ち、nodeだけを読んで
+    点の位置を持つ。持つのは採った関係と、候補の道の点の並びと、それらの点の位置だけ。pyosmiumのidの絞り
+    （`osmium.filter.IdFilter`）は件数でなくidの幅で大きくなるので使わず、点は`NodePositions`の二分探索で、道はidの集合で絞る。
     """
     path = str(pbf_path)
     taken: dict[int, tuple[dict, list[RelationAnchor]]] = {}
-
-    nestable: set[int] = set()
-
-    def read_relations(choose: Callable[[dict[str, str], list[tuple[str, str, int]]], list[RelationAnchor]],
-                       wanted: set[int] | None = None) -> None:
-        for relation in osmium.FileProcessor(path, osmium.osm.RELATION):
-            if not isinstance(relation, osmium.osm.Relation) or (wanted is not None and relation.id not in wanted):
-                continue
-            tags = _tags(relation)
-            members = [(member.type, member.role, member.ref) for member in relation.members]
-            candidates = choose(tags, members)
-            if candidates:
-                taken[relation.id] = ({"id": relation.id, "tags": tags, "members": members}, candidates)
-            elif nested is not None and wanted is None and nested(tags, members):
-                nestable.add(relation.id)
-
-    def nested_children(parents: Iterable[int]) -> set[int]:
-        """`parents`の候補の関係のうち、入れ子の子として採るとPBFを一度読んで分かっているもの（抽出に無い子・採らない子のために
-        関係を読み直さない）。"""
-        return {ref for relation_id in parents if relation_id in taken
-                for kind, ref in taken[relation_id][1] if kind == "r"} & nestable
-
-    read_relations(anchors)
-    pending = nested_children(taken)
-    while pending and nested is not None:
-        read_relations(nested, pending)
-        pending = nested_children(pending) - taken.keys()
+    for relation in osmium.FileProcessor(path, osmium.osm.RELATION):
+        if not isinstance(relation, osmium.osm.Relation):
+            continue
+        tags = _tags(relation)
+        members = [(member.type, member.role, member.ref) for member in relation.members]
+        candidates = anchors(tags, members)
+        if candidates:
+            taken[relation.id] = ({"id": relation.id, "tags": tags, "members": members}, candidates)
     wanted_ways = {ref for _, candidates in taken.values() for kind, ref in candidates if kind == "w"}
     way_nodes: dict[int, array] = {}
     if wanted_ways:

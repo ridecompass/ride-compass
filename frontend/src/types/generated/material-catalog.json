@@ -237,13 +237,6 @@
     "tile_property": null
   },
   {
-    "material_id": "proposed_bicycle_route",
-    "label": "計画中の自転車ルートに入る - proposed_bicycle_route",
-    "name": "計画中の自転車ルートに入る",
-    "value_labels": null,
-    "tile_property": null
-  },
-  {
     "material_id": "bicycle_route_network",
     "label": "自転車ルートの種類 - bicycle_route_network",
     "name": "自転車ルートの種類",

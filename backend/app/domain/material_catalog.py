@@ -535,8 +535,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     "bicycle_route": MaterialSpec(
         material_id="bicycle_route",
         label="自転車ルートに入る",
-        description=("OSMの自転車ルートの関係（荒川サイクリングロード等の、名前の付いた自転車の道の連なり）のうち、今あるものに"
-                     "入っている道かどうか。MTBのルートと計画中のルートは含みません。"),
+        description="OSMの自転車ルートの関係（荒川サイクリングロード等の、名前の付いた自転車の道の連なり）に入っている道かどうか。",
         dtype="boolean",
         tile_property=None,
         value_sql="coalesce(wm.in_bicycle_route, false)",
@@ -548,7 +547,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     "mtb_route": MaterialSpec(
         material_id="mtb_route",
         label="MTBのルートに入る",
-        description="OSMのMTB（マウンテンバイク）のルートの関係のうち、今あるものに入っている道かどうか。",
+        description="OSMのMTB（マウンテンバイク）のルートの関係に入っている道かどうか。",
         dtype="boolean",
         tile_property=None,
         value_sql="coalesce(wm.in_mtb_route, false)",
@@ -557,23 +556,10 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
             missing_semantics="definite",
         ),
     ),
-    "proposed_bicycle_route": MaterialSpec(
-        material_id="proposed_bicycle_route",
-        label="計画中の自転車ルートに入る",
-        description="OSMの自転車・MTBのルートの関係のうち、計画中で標識がまだ無いものに入っている道かどうか。",
-        dtype="boolean",
-        tile_property=None,
-        value_sql="coalesce(wm.in_proposed_route, false)",
-        coverage=CoverageExcluded(
-            reason="計画中のルートの関係に入っていない道は偽で、値が欠けることが無い",
-            missing_semantics="definite",
-        ),
-    ),
     "bicycle_route_network": MaterialSpec(
         material_id="bicycle_route_network",
         label="自転車ルートの種類",
-        description=("道が入っている自転車・MTBのルートと、それを束ねる親のルートの種類（OSMの関係のタグnetwork）のうち、"
-                     "一番広いもの。計画中のルートも含みます。"),
+        description="道が入っている自転車・MTBのルートと、それを束ねる親のルートの種類（OSMの関係のタグnetwork）のうち、一番広いもの。",
         dtype="categorical",
         tile_property=None,
         value_labels=BICYCLE_ROUTE_NETWORK_VALUE_LABELS,

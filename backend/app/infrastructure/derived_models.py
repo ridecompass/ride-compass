@@ -407,18 +407,16 @@ class WayBicycleRouteRow(_WayKey, Base):
     __tablename__ = "way_bicycle_routes"
     __table_args__ = ({"info": DERIVED},)
 
-    #: 道の自分のルートと束ねる親の関係の id（昇順。`domain/bicycle_routes.py`の決まりの言葉）。
+    #: 道の自分のルートと束ねる親（`domain/bicycle_routes.py`の決まりの言葉）の関係の id（昇順）。
     route_relation_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
     #: 自分のルートと束ねる親の種類（`network`）のうち一番広いもの。
     route_network: Mapped[str | None] = mapped_column(String, nullable=True)
     #: 入っている関係ごとの名前（`name`。`route_relation_ids`と同じ並びで、名前の無い関係の要素は値が無い）。
     route_names: Mapped[list[str | None]] = mapped_column(ARRAY(String), nullable=False)
-    #: 乗り物が自転車の自分のルートへの、今ある道筋があるか。
+    #: 自分のルートに自転車のルートがあるか。
     in_bicycle_route: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    #: 乗り物が MTB の自分のルートへの、今ある道筋があるか。
+    #: 自分のルートに MTB のルートがあるか。
     in_mtb_route: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    #: 自分のルートへの、計画中の道筋があるか。
-    in_proposed_route: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 
 class NodeKindRow(Base):
