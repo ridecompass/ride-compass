@@ -44,9 +44,8 @@ CLOSURE, ONE_WAY = RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY
     ({"oneway": "yes", "oneway:conditional": "no @ (22:00-06:00)", "cycleway:conditional": "no @ (sa,su)"}, "both", "oneway",
      [OsmRegulation(ONE_WAY, False, (RegulationSlot(True, except_hours_from=1320, except_hours_to=360),))], 0),
     ({"access": "private"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
-    # 農林業・配達の車だけの道と、並ぶ自転車道を通る決まりの道は、自転車には通行止め。
+    # 農林業・配達の車だけの道は、自転車には通行止め。
     ({"vehicle": "forestry"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
-    ({"bicycle": "use_sidepath"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     ({"access:conditional": "delivery @ (00:00-06:00)"}, "both", None,
      [OsmRegulation(CLOSURE, None, (RegulationSlot(True, hours_from=0, hours_to=360),))], 0),
     # 狭い対象のタグが広い対象のタグを上書きする。自転車の禁止は法の決まりの自転車通行禁止が読む。

@@ -28,9 +28,8 @@ from app.domain.traffic import (
     BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_BOTH, DIRECTION_KEYS, ONEWAY_KEYS, tag_direction)
 from app.domain.traffic_regulation import RegulationKind, RegulationSlot, excepting
 
-#: 通行止めとして読む値。農林業・配達の車だけに許す値は、自転車には通行止めと同じ。`use_sidepath`は並ぶ自転車道を通る
-#: 決まりで、その道を自転車には閉じる。
-_CLOSED_VALUES = frozenset({"no", "private", "agricultural", "forestry", "delivery", "use_sidepath"})
+#: 通行止めとして読む値。農林業・配達の車だけに許す値は、自転車には通行止めと同じ。
+_CLOSED_VALUES = frozenset({"no", "private", "agricultural", "forestry", "delivery"})
 #: 自転車に通行を許す値（時間の無い`bicycle`も、時間帯つきの値も同じに読む）。
 _OPEN_VALUES = BICYCLE_ALLOWED_VALUES | {"permit", "destination"}
 #: 通行止めを読むタグ。後ろのタグほど自転車について先に効く（OSM はより狭い対象のタグが広い対象のタグを上書きする）。
