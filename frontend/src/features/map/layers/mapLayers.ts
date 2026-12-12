@@ -167,28 +167,11 @@ export const INITIAL_LAYER_VISIBILITY: MapLayerVisibility = Object.fromEntries(
 /** チップ下に出す、ズーム不足の案内。 */
 export const TILE_ZOOM_TOO_WIDE_NOTICE = translate("map.layerNotice.zoomTooWide");
 
-/** 細い道を描かない引いた地図で、道の線の層と道路タブに出す案内。 */
-export const THIN_ROADS_OMITTED_NOTICE = translate("map.layerNotice.thinRoadsOmitted");
-
 /** そのズームでは描かれず、ONにしても何も出ないレイヤー。軸のレイヤーはチップが無く案内の出し先が無いので含めない。 */
 export function tileZoomTooWideLayerIds(layers: readonly MapLayerDescriptor[], zoom: number): readonly MapLayerId[] {
   return layers
     .filter((layer) => !isLensLayer(layer) && layer.minZoom !== undefined && zoom < layer.minZoom)
     .map((layer) => layer.id);
-}
-
-/** 情報源`dataSource`の絵が、いまのズーム`zoom`で引いた地図で描かない区分の道を省いているか。`detailClassesMinZoom`は画面の設定の
- * `road_classes.detail_classes_min_zoom`（その道を描き始めるズーム。省く区分が無ければnull）。 */
-export function omitsThinRoads(
-  dataSource: MapLayerDataSource,
-  zoom: number,
-  detailClassesMinZoom: number | null,
-): boolean {
-  return (
-    detailClassesMinZoom !== null &&
-    zoom < detailClassesMinZoom &&
-    mapDisplay.layerDataSources.find((source) => source.key === dataSource)!.leavesOutDetailClasses
-  );
 }
 
 // レイヤーごとの取得の状態。正常なときはキー自体を持たない。

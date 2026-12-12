@@ -5609,25 +5609,13 @@
           },
           "avoidance": {
             "$ref": "#/components/schemas/RoadAvoidanceView"
-          },
-          "detail_classes_min_zoom": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail Classes Min Zoom"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "map_layers",
-          "avoidance",
-          "detail_classes_min_zoom"
+          "avoidance"
         ],
         "title": "RoadClassCatalog"
       },

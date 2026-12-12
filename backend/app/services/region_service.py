@@ -13,7 +13,7 @@ from app.domain.lens_values import RoadInspection
 from app.domain.map_display import TRAFFIC_REGULATION_ATTRIBUTION
 from app.domain.region import (
     ROAD_AT_PROPERTIES,
-    ROAD_SURFACE_ALL_WAYS_MIN_ZOOM,
+    FOOTPATH_TILE_MIN_ZOOM,
     ROAD_SURFACE_TILE_MIN_ZOOM,
     ROAD_TILE_MIN_ZOOM,
     ROADS_AT_LIMIT,
@@ -312,8 +312,7 @@ ROAD_TILE_LAYERS: dict[str, RoadTileLayer] = {
                       timed=False,
                       read=lambda service, layer, z, x, y, _frame, _time_frames: service.get_regulation_reference_tile(layer, z, x, y),
                       attribution=TRAFFIC_REGULATION_ATTRIBUTION),
-        # 地図が細い道を描き始めるズームから配る。
-        RoadTileLayer(name="footpath", source_layer=FOOTPATH_LAYER_NAME, min_zoom=ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, timed=False,
+        RoadTileLayer(name="footpath", source_layer=FOOTPATH_LAYER_NAME, min_zoom=FOOTPATH_TILE_MIN_ZOOM, timed=False,
                       read=lambda service, layer, z, x, y, _frame, _time_frames: service.get_footpath_tile(layer, z, x, y)),
     )
 }

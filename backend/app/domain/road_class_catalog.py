@@ -22,7 +22,6 @@ from app.domain.road_avoidance import (
 )
 from app.domain.tuning import Tuning
 from app.domain.map_display import BICYCLE_RESTRICTION_LABEL, BICYCLE_RESTRICTION_LAYER_ID
-from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM
 from app.domain.road_classes import (
     RoadClassDefinitions,
     by_sort_order,
@@ -101,9 +100,6 @@ class RoadAvoidanceView(StrictModel):
 class RoadClassCatalog(StrictModel):
     map_layers: list[RoadMapLayerView]
     avoidance: RoadAvoidanceView
-    #: 引いた地図で描かない区分（`domain/road_classes.py: RoadClassDefinitions.detail_classes`）の道を、地図のタイル・レンズ・
-    #: 押した道の小窓が描き始めるズーム。これより引いた地図はその道を省く。省く区分が無ければNone。
-    detail_classes_min_zoom: int | None
 
 
 def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> RoadClassCatalog:
@@ -187,5 +183,4 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             ],
             rows=rows,
         ),
-        detail_classes_min_zoom=ROAD_SURFACE_ALL_WAYS_MIN_ZOOM if definitions.detail_classes else None,
     )

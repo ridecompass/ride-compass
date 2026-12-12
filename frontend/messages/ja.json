@@ -846,8 +846,7 @@
       "error": "データを取得できませんでした。しばらくしてから再読み込みしてください"
     },
     "layerNotice": {
-      "zoomTooWide": "拡大すると表示します",
-      "thinRoadsOmitted": "細い道は、拡大すると色が付きます"
+      "zoomTooWide": "拡大すると表示します"
     },
     "years": {
       "single": "{year}年",

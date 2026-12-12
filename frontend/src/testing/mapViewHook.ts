@@ -27,13 +27,9 @@ type Inputs = Parameters<typeof useMapView>[0];
 /** 画面の設定に`config`（既定は道の層を持つ応答）で、費用の軸の一覧に`costAxes`で応え、既定で表示する
  * 災害のチップが読む配信元の時刻一覧には空で、時刻で変わる値のコマの一覧には1つのコマで応える。出発時刻の風で塗るレンズが読む予報の状態には、最新の予報が先まで
  * あるとして応える（前に出た予報の値を引くテストは、この後で自分の値を与える）。 */
-/** 足場の道の線の層を持つ画面の設定。`detailClassesMinZoom`は、引いた地図で描かない区分の道を描き始めるズーム。 */
-export function mapViewConfig(detailClassesMinZoom: number | null = null): Response {
-  return Response.json(
-    clientConfigResponse({
-      road_classes: roadClassCatalog({ map_layers: ROAD_LAYERS, detail_classes_min_zoom: detailClassesMinZoom }),
-    }),
-  );
+/** 足場の道の線の層を持つ画面の設定。 */
+export function mapViewConfig(): Response {
+  return Response.json(clientConfigResponse({ road_classes: roadClassCatalog({ map_layers: ROAD_LAYERS }) }));
 }
 
 export function serve(config?: Response, costAxes: CostAxisCatalogResponse = TWO_COST_AXES) {
