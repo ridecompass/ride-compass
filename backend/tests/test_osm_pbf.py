@@ -75,25 +75,33 @@ RELATIONS: dict[int, tuple[list[tuple[str, str, int]], dict[str, str]]] = {
     101: ([("w", "from", 1), ("w", "via", 2), ("w", "to", 1)], {"type": "restriction", "restriction": "no_u_turn"}),
     103: ([("w", "from", 1), ("n", "via", 99), ("w", "to", 4)], {"type": "restriction", "restriction": "no_left_turn"}),
     104: ([("w", "from", 1), ("n", "via", 14), ("w", "to", 1)], {"type": "restriction", "restriction": "no_u_turn"}),
-    # 自転車ルート（曲がりの禁止のソースは採らない）: 最初の道が範囲の中・最初の道は範囲の外で次の道が範囲の中（MTB のルート）。
+    # 自転車ルート（曲がりの禁止のソースは採らない）。行は`domain/bicycle_routes.py`の決まりの行の順。
+    # 自分のルートの直: 最初の道が範囲の中・最初の道は範囲の外で次の道が範囲の中（MTB のルート）・道が範囲の外から描き始めて中へ入る。
     102: ([("w", "", 1), ("n", "stop", 3)], {"type": "route", "route": "bicycle"}),
     105: ([("w", "", 5), ("w", "forward", 2)], {"type": "route", "route": "mtb", "name": "林のコース"}),
-    # 採らない自転車ルート: 道が範囲の外だけ・道がファイルに無い。採らないルート: 自転車のルートでない。
+    109: ([("w", "", 6)], {"type": "route", "route": "bicycle"}),
+    # 採らない: 道が範囲の外だけ・道がファイルに無い・自転車でないルート。
     106: ([("w", "", 5)], {"type": "route", "route": "bicycle"}),
     107: ([("w", "", 98)], {"type": "route", "route": "bicycle"}),
     108: ([("w", "", 1)], {"type": "route", "route": "hiking"}),
-    # 自転車ルート: メンバーの道が範囲の外から描き始めて中へ入る。
-    109: ([("w", "", 6)], {"type": "route", "route": "bicycle"}),
-    # 区間を束ねる親（superroute）と、その子: 道を束ねるだけのタグの無い子（親をメンバーに持ち返して輪になる）・state だけを持つ子は
-    # 採り、自分の乗り物を持つ自転車でない子・ルートの形でない子・抽出に無い子は採らない。
-    110: ([("r", "", 111), ("r", "", 113), ("r", "", 114), ("r", "", 115), ("r", "", 199)],
-          {"type": "superroute", "route": "bicycle"}),
-    111: ([("w", "", 2), ("r", "", 110)], {}),
-    113: ([("w", "", 1)], {"type": "route", "route": "road"}),
-    114: ([("w", "", 1)], {"state": "proposed"}),
-    115: ([("w", "", 1)], {"type": "multipolygon"}),
     # 計画中のルートを接頭辞で書いたもの。
     112: ([("w", "", 1)], {"type": "route", "proposed:route": "bicycle"}),
+    # superroute。一部経由・輪: タグの無い子111（親をメンバーに持ち返す）は採り、その道の点が親の位置になる。
+    110: ([("r", "", 111), ("r", "", 116), ("r", "", 117), ("r", "", 118), ("r", "", 114), ("r", "", 120), ("r", "", 113),
+           ("r", "", 115), ("r", "", 199)], {"type": "superroute", "route": "bicycle"}),
+    111: ([("w", "", 2), ("r", "", 110)], {}),
+    # superroute の区間（種類が無い・ある）: 自分でルートなので自分の行で採る。
+    116: ([("w", "", 1)], {"type": "route", "route": "bicycle"}),
+    117: ([("w", "", 1)], {"type": "route", "route": "bicycle", "network": "ncn"}),
+    # state=proposed の親（区間118）の下の alternate の子119は採る。
+    118: ([("r", "", 119)], {"type": "route", "route": "bicycle", "state": "proposed"}),
+    119: ([("w", "", 1)], {"state": "alternate"}),
+    # 2つの道筋で違う state: 子120へ、親から直にと、state=proposed の子114の下から届く。1度だけ採る。
+    114: ([("r", "", 120)], {"state": "proposed"}),
+    120: ([("w", "", 1)], {}),
+    # 採らない子: ほかの乗り物のルート・multipolygon・抽出に無い子（199）。
+    113: ([("w", "", 1)], {"type": "route", "route": "road"}),
+    115: ([("w", "", 1)], {"type": "multipolygon"}),
 }
 _MEMBER_TYPES = {"n": "node", "w": "way", "r": "relation"}
 
@@ -199,15 +207,17 @@ async def test_turn_restrictions_through_one_node_are_placed_at_that_node_with_t
 
 async def test_bicycle_routes_are_placed_at_the_first_point_of_their_member_ways_inside_the_area(tmp_path, monkeypatch):
     """自転車ルートの関係が、全部のタグとメンバーの並びを持って、メンバーの道の点を並びの順に見て範囲に入る最初の点に入る
-    （範囲の端をまたぐルートも、範囲の外から描き始めた道だけのルートも落とさない）。メンバーの関係はルートの一部なら入り、その道の点が
-    親の位置になる（輪になっていても止まる）。自分の乗り物を持つ子は自分が条件に合わなければ入らず、ルートの形でない子は入らない。道が範囲の外だけの関係・道がファイルに無い関係・自転車でないルートは入らない。"""
+    （範囲の端をまたぐルートも、範囲の外から描き始めた道だけのルートも落とさない）。入れ子の子は`domain/bicycle_routes.py`の決まりの
+    とおり、ルートの一部なら入ってその道の点が親の位置になり（輪になっていても止まり、2つの道筋で届いても1度だけ）、ルートの子は自分が
+    条件に合うときだけ入る。道が範囲の外だけの関係・道がファイルに無い関係・自転車でないルートは入らない。"""
     profile = _profile(tmp_path, monkeypatch)
     spec = profile.source("osm_bicycle_route")
     records = [r async for r in osm_pbf.read_osm_routes(spec, profile, osm_pbf.referenced_pbf_inputs(spec, profile), {})]
 
     assert [(r.natural_key, shapely.from_wkb(r.geom_wkb), r.attrs, r.payload) for r in records] == [
         (str(relation_id), Point(_position(node_id)), RELATIONS[relation_id][1], osm_pbf.relation_payload(RELATIONS[relation_id][0]))
-        for relation_id, node_id in ((102, 1), (105, 4), (109, 5), (110, 4), (112, 1), (111, 4), (114, 1))]
+        for relation_id, node_id in ((102, 1), (105, 4), (109, 5), (112, 1), (110, 4), (116, 1), (117, 1), (118, 1),
+                                     (111, 4), (119, 1), (114, 1), (120, 1))]
 
 
 def test_stopping_reading_partway_does_not_hang(tmp_path, monkeypatch):

@@ -407,17 +407,17 @@ class WayBicycleRouteRow(_WayKey, Base):
     __tablename__ = "way_bicycle_routes"
     __table_args__ = ({"info": DERIVED},)
 
-    #: 道が入っているルートの関係の id（昇順）。区間のルートの道には、それを束ねる親のルート（superroute 等）も入る。
+    #: 道の自分のルートと束ねる親の関係の id（昇順。`domain/bicycle_routes.py`の決まりの言葉）。
     route_relation_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
-    #: 入っている今ある自転車ルートと、それを束ねる親のルートの種類（`network`）のうち一番広いもの。
+    #: 自分のルートと束ねる親の種類（`network`）のうち一番広いもの。
     route_network: Mapped[str | None] = mapped_column(String, nullable=True)
     #: 入っている関係ごとの名前（`name`。`route_relation_ids`と同じ並びで、名前の無い関係の要素は値が無い）。
     route_names: Mapped[list[str | None]] = mapped_column(ARRAY(String), nullable=False)
-    #: 今ある自転車ルート（`route=bicycle`で計画中でない）に入るか。
+    #: 乗り物が自転車の自分のルートへの、今ある道筋があるか。
     in_bicycle_route: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    #: 今ある MTB のルート（`route=mtb`で計画中でない）に入るか。
+    #: 乗り物が MTB の自分のルートへの、今ある道筋があるか。
     in_mtb_route: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    #: 計画中の自転車・MTB のルートに入るか。
+    #: 自分のルートへの、計画中の道筋があるか。
     in_proposed_route: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 

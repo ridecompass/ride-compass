@@ -38,7 +38,7 @@ from shapely.geometry import LineString, Point, Polygon
 from app.batch.common import fetch_file
 from app.batch.ingest import AdapterInputs, Fetcher, SourceRecord, register_adapter
 from app.batch.source_profile import SourceProfile, SourceProfileError, SourceSpec
-from app.domain.bicycle_routes import is_route_part
+from app.domain.bicycle_routes import ROUTE_RELATION_RULES, is_route_part
 from app.domain.traffic import has_supply_poi_tag, is_route_network_way
 from app.infrastructure import data_paths
 from app.infrastructure.source_models import WAY_KIND_TAG, SourceFeatureRow
@@ -110,6 +110,21 @@ class OsmRelationRows:
     def matches(self, tags: dict[str, str]) -> bool:
         """関係を採るか。"""
         return any(_matches(tags, rule) for rule in self.any_of)
+
+
+@dataclass(frozen=True)
+class OsmRouteRows(OsmRelationRows):
+    """`osm_pbf_route`の`rows`。採る関係の条件は`domain/bicycle_routes.py: ROUTE_RELATION_RULES`と同じでなければならない——
+    派生はその決まりで取り込んだ関係を読む。"""
+
+    def __post_init__(self) -> None:
+        def normalized(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            return [{key: sorted([allowed] if isinstance(allowed, str) else allowed) for key, allowed in rule.items()}
+                    for rule in rules]
+
+        if normalized(self.any_of) != normalized(ROUTE_RELATION_RULES):
+            raise SourceProfileError(
+                f"rows.any_of は domain/bicycle_routes.py の決まり {ROUTE_RELATION_RULES} と同じにする（今: {self.any_of}）")
 
 
 def _matches(tags: dict[str, str], rule: dict[str, Any]) -> bool:
@@ -438,8 +453,8 @@ def _route_parts(members: list[tuple[str, str, int]]) -> list["RelationAnchor"]:
 
 
 def _nested_route_parts(tags: dict[str, str], members: list[tuple[str, str, int]]) -> list["RelationAnchor"]:
-    """入れ子の子のうち親のルートの一部（`domain/bicycle_routes.py: is_route_part`）の、ルートを成すメンバー。ほかの子はたどらない
-    ——自分の乗り物を持つ子は、自分が`rows`の条件に合えば自分の行で採られる。"""
+    """入れ子の子のうちルートの一部（`domain/bicycle_routes.py: is_route_part`）の、ルートを成すメンバー。ほかの子はたどらない
+    ——ルートの子は、自分が`rows`の条件に合えば自分の行で採られる。"""
     return _route_parts(members) if is_route_part(tags) else []
 
 
@@ -452,7 +467,7 @@ async def read_osm_restrictions(spec: SourceSpec, profile: SourceProfile, inputs
         yield record
 
 
-@register_adapter("osm_pbf_route", rows=OsmRelationRows, required=(SourceFeatureRow.payload,),
+@register_adapter("osm_pbf_route", rows=OsmRouteRows, required=(SourceFeatureRow.payload,),
                   inputs=referenced_pbf_inputs)
 async def read_osm_routes(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
                           origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:

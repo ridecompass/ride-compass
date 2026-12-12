@@ -572,14 +572,14 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     "bicycle_route_network": MaterialSpec(
         material_id="bicycle_route_network",
         label="自転車ルートの種類",
-        description=("道が入っている今ある自転車ルートの関係の種類（OSMの関係のタグnetwork）。2つ以上の関係に入る道は、"
-                     "一番広い種類です。"),
+        description=("道が入っている自転車・MTBのルートと、それを束ねる親のルートの種類（OSMの関係のタグnetwork）のうち、"
+                     "一番広いもの。計画中のルートも含みます。"),
         dtype="categorical",
         tile_property=None,
         value_labels=BICYCLE_ROUTE_NETWORK_VALUE_LABELS,
         value_sql="wm.route_network",
         coverage=CoverageExcluded(
-            reason="値が無いのは、今ある自転車ルートの関係に入っていないか、入っている関係のどれも種類（network）のタグを持たないこと",
+            reason="値が無いのは、自転車ルートの関係に入っていないか、入っている関係と束ねる親のどれも種類（network）のタグを持たないこと",
             missing_semantics="definite",
         ),
     ),
