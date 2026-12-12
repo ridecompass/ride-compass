@@ -17,6 +17,7 @@ import { Dot } from "@/components/ui/Dot/Dot";
 import { ControlRow } from "@/components/ui/ControlRow/ControlRow";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
+import { ZoomToShowButton } from "@/components/ZoomToShowButton/ZoomToShowButton";
 import { textVariants } from "@/components/ui/Text/Text";
 import { translate } from "@/i18n/config";
 import LegendDetails, { type LegendFilterSummaryAxis } from "./LegendDetails";
@@ -28,8 +29,8 @@ export interface OverlayLayerChip {
   on: boolean;
   /** 行のtitle（ONにすると何が出るか）。 */
   title?: string;
-  /** ▾を開いたとき**凡例の代わりに**出す案内（例:「拡大すると表示します」）。案内が出るのは
-   * 「ONにしても何も出ない」状態だけで、そのときの凡例は地図に無い色見本の表になるため。 */
+  /** 「ONにしても今は地図に何も出ない」理由（例:「拡大すると表示します」）。ある間は、行と▾の中の凡例のチェックを、押すと描ける
+   * 拡大率まで地図を拡大する拡大の印にする（文は画面に出さない）。 */
   notice?: string | null;
   /** ▾を開いたときの、軸ごとの全カテゴリの内訳（表示中・非表示のどちらも含む）。 */
   legendDetails?: readonly LegendFilterSummaryAxis[];
@@ -47,6 +48,8 @@ export interface LegendHandlers {
   onLegendEntryToggle: (axisId: string, key: string) => void;
   /** ▾の中の1軸をまとめて表示/非表示にする。 */
   onLegendAxisSetHidden: (axisId: string, hiddenKeys: string[]) => void;
+  /** 層`id`を描ける拡大率まで地図を拡大する（中心は動かさない）。 */
+  onZoomToLayer: (id: MapLayerId) => void;
 }
 
 export const FILTERED_LABEL = translate("map.overlay.filtered");
@@ -64,17 +67,18 @@ export function FilteredMark({ className }: { className?: string }) {
   );
 }
 
-/** ONのレイヤーが凡例の絞り込みで一部を隠しているか。OFFの間は地図に何も出さないため数えない。 */
+/** ONのレイヤーが凡例の絞り込みで一部を隠しているか。OFFの間と、今の拡大率で描かない間（`notice`）は地図に何も出さないため数えない。 */
 export function isLegendFiltered(layer: OverlayLayerChip): boolean {
-  return layer.on && (layer.legendDetails ?? []).some((axis) => axis.hiddenKeys.length > 0);
+  return layer.on && !layer.notice && (layer.legendDetails ?? []).some((axis) => axis.hiddenKeys.length > 0);
 }
 
 /** ▾で開く凡例の中身。無ければ▾自体を出さない（開いても空になる）。 */
 function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): ReactNode {
-  if (layer.notice) return <p className="text-body m-0 text-foreground">{layer.notice}</p>;
-  // 状態のドットの意味を文で読ませる置き場は▾の中（`title`はスマホでは出ない）。
-  const status = layer.on ? layerDataStatusNotice(layer.dataStatus) : null;
-  const caveat = layer.on ? layer.caveat : undefined;
+  // 状態のドットの意味を文で読ませる置き場は▾の中（`title`はスマホでは出ない）。地図に描かない間（`notice`）は、取得状態と
+  // 描いている値の但し書きは当たらないので出さない。
+  const drawn = layer.on && !layer.notice;
+  const status = drawn ? layerDataStatusNotice(layer.dataStatus) : null;
+  const caveat = drawn ? layer.caveat : undefined;
   const axes = layer.legendDetails ?? [];
   if (!status && !caveat && axes.length === 0) return null;
   return (
@@ -89,6 +93,7 @@ function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): Rea
         axes={axes}
         onEntryToggle={handlers.onLegendEntryToggle}
         onAxisSetHidden={handlers.onLegendAxisSetHidden}
+        onZoomToShow={layer.notice ? () => handlers.onZoomToLayer(layer.id) : undefined}
       />
     </>
   );
@@ -109,7 +114,9 @@ export default function OverlayLayerRow({
   const dataStatus = useShownDataStatus(layer.dataStatus);
   const description = useRowDescription(layer.label, layer.panelHint, t("layerInfoUsage"));
   const details = useRowDetails(layer.label, panelContentFor({ ...layer, dataStatus }, handlers));
-  const showStatusDot = layer.on && dataStatus != null;
+  // 今は地図に描かない層は、チェックをON/OFFによらず押すと拡大する拡大の印にし、アイコンと名前を薄くし、取得状態の丸を出さない。
+  const outOfZoom = Boolean(layer.notice);
+  const showStatusDot = layer.on && dataStatus != null && !outOfZoom;
   const filtered = isLegendFiltered(layer);
   const notes = [
     showStatusDot ? LAYER_DATA_STATUS_LABELS[dataStatus!] : undefined,
@@ -123,15 +130,22 @@ export default function OverlayLayerRow({
       <ControlRow
         name={
           <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5" title={title}>
-            <Checkbox
-              checked={layer.on}
-              onCheckedChange={() => onToggle(layer.id, !layer.on)}
-              aria-label={layer.label}
-            />
-            <span aria-hidden="true" className="inline-flex w-5 flex-shrink-0 justify-center">
+            {outOfZoom ? (
+              <ZoomToShowButton target={layer.label} onPress={() => handlers.onZoomToLayer(layer.id)} />
+            ) : (
+              <Checkbox
+                checked={layer.on}
+                onCheckedChange={() => onToggle(layer.id, !layer.on)}
+                aria-label={layer.label}
+              />
+            )}
+            <span
+              aria-hidden="true"
+              className={cn("inline-flex w-5 flex-shrink-0 justify-center", outOfZoom && "opacity-50")}
+            >
               <layer.icon size={16} />
             </span>
-            <span className="min-w-0 flex-1">
+            <span className={cn("min-w-0 flex-1", outOfZoom && "opacity-50")}>
               <GuideText text={layer.label} />
             </span>
             {showStatusDot && <Dot aria-hidden="true" tone={dataStatus} />}

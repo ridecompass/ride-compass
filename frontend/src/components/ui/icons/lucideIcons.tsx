@@ -156,6 +156,8 @@ export const BackToNowIcon = fromLucide(History);
 export const SearchPlaceIcon = fromLucide(Search);
 /** 選んだ区間へ地図を寄せる。 */
 export const ShowSectionOnMapIcon = fromLucide(ZoomIn);
+/** 今の拡大率では地図に描かない（拡大すると描く）。 */
+export const ZoomRequiredIcon = fromLucide(ZoomIn);
 /** Street View を開く地点と向きの矢印を出す（Google マップの Street View の人の形）。 */
 export const StreetViewIcon = fromLucide(PersonStanding);
 /** 編集で作ったルートの元にしたルートを見る。 */

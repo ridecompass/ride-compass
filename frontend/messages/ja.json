@@ -849,6 +849,10 @@
       "zoomTooWide": "拡大すると表示します",
       "thinRoadsOmitted": "細い道は、拡大すると色が付きます"
     },
+    "zoomToShow": {
+      "label": "拡大して表示",
+      "usage": "地図の中心はそのままで、表示できる拡大率まで地図を拡大します。"
+    },
     "years": {
       "single": "{year}年",
       "range": "{from}〜{to}年",

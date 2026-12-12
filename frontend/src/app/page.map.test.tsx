@@ -3,6 +3,7 @@
  *
  * 見ること: 地図を押したときに効いているパネルが何を選び・出すかと、地図の選択・収め方がパネルの選択に従うこと。地図を動かすのは
  * 見せたいもの（ルート・地点）が見えている所の外のときだけで、倍率を寄せないこと。選んでいる候補の名前の札（カードと同じ名前）。
+ * 今の拡大率で描かない情報の拡大の印を押すと、中心を動かさずにその情報を描ける拡大率へ寄せること。
  *
  * ここで見ないもの: 地図に置く地点（ピン・名前のある点・目的地・保存済みの地点）は`app/page.places.test.tsx`が、小窓がいつも1つで
  * 最後に押した物の中身を出すことと道の小窓は`app/page.popups.test.tsx`が、ルートの近くの点の描き方と点の小窓は
@@ -275,6 +276,25 @@ describe("地点を見せる", () => {
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toHaveLength(1);
     expect(mapOnScreen().eases()).toHaveLength(1);
+  });
+});
+
+describe("拡大の印", () => {
+  it("今の拡大率で描かない情報の行の拡大の印を押すと、中心を動かさずにその情報を描ける拡大率へ寄せ、寄せた拡大率では行がチェックに戻る", async () => {
+    const bounds = { west: 139.69, south: 35.64, east: 139.73, north: 35.71 };
+    const { user } = renderHome();
+    act(() => mapOnScreen().moveTo(bounds, 1));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    const [button] = screen.getAllByRole("button", { name: translate("map.zoomToShow.label") });
+    const layer = button.getAttribute("aria-description")!;
+
+    await user.click(button);
+    const [eased] = mapOnScreen().eases();
+    expect(eased).toEqual({ zoom: expect.any(Number) });
+    expect(eased.zoom).toBeGreaterThan(1);
+
+    act(() => mapOnScreen().moveTo(bounds, eased.zoom!));
+    expect(screen.getByRole("checkbox", { name: layer })).toBeInTheDocument();
   });
 });
 

@@ -77,8 +77,11 @@ export default function LegendDetails({
   axes,
   onEntryToggle,
   onAxisSetHidden,
+  onZoomToShow,
 }: {
   axes: readonly LegendFilterSummaryAxis[];
+  /** 今の拡大率では地図に描かない間だけ渡す。絞り込みのチェックを、押すとこれで地図を拡大する拡大の印にする。 */
+  onZoomToShow?: () => void;
   onEntryToggle: (axisId: string, key: string) => void;
   onAxisSetHidden: (axisId: string, hiddenKeys: string[]) => void;
 }) {
@@ -96,6 +99,7 @@ export default function LegendDetails({
               heading={axis.label}
               rowFallbackClassName={FALLBACK_ROW_CLASS}
               renderSwatch={renderSwatch}
+              onZoomToShow={onZoomToShow}
             />
           ) : (
             <>
