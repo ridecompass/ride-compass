@@ -45,7 +45,7 @@ sources:
 
   # 自転車ルートの関係（荒川サイクリングロード等）。タグとメンバーの並びを全部持ち、どの道がどのルートに入るかは派生が読む。
   # 区間を束ねる親（type=superroute）と、計画中のルートを接頭辞で書いたもの（proposed:route。https://wiki.openstreetmap.org/wiki/Key:state ）
-  # も採る。採った関係のメンバーの関係（入れ子）は、性質のタグ（`domain/bicycle_routes.py: ROUTE_NATURE_TAGS`）を持たなければ一緒に取り込む。
+  # も採る。採った関係のメンバーの関係（入れ子）は、親のルートの一部（`domain/bicycle_routes.py: is_route_part`）なら一緒に取り込む。
   # 位置はメンバーの道の点を並びの順に見て範囲に入る最初の点で、範囲もその点で絞る（道のソースと同じく、点が1つでも入れば採る）。
   - name: osm_bicycle_route
     adapter: osm_pbf_route

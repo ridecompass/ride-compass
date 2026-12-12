@@ -25,34 +25,40 @@ from tests.road_class_fixture import classification, fact_is, road_classes
 from tests.source_ingest import ingest_records, point_record, way_record, zigzag_point
 
 #: ノード → (経度, 緯度)。
-_NODES = {n: zigzag_point(n) for n in (1, 2, 3, 4)}
+_NODES = {n: zigzag_point(n) for n in (1, 2, 3, 4, 5)}
 
-#: 道100〜400が輪をつくり、道500・600が輪の弦になる（区間を作る段は行き止まりの枝を道路網に入れない）。
-_WAYS = {100: [1, 2], 200: [2, 3], 300: [3, 4], 400: [4, 1], 500: [1, 3], 600: [2, 4]}
+#: 道100〜400が輪をつくり、道500・600と、700・800のつながりが輪の弦になる（区間を作る段は行き止まりの枝を道路網に入れない）。
+_WAYS = {100: [1, 2], 200: [2, 3], 300: [3, 4], 400: [4, 1], 500: [1, 3], 600: [2, 4], 700: [1, 5], 800: [5, 3]}
 
 ARAKAWA = "荒川サイクリングロード（右岸）"
 PACIFIC = "太平洋岸自転車道"
 FOREST = "林のコース"
 SAGAMI = "相模川サイクリングロード（左岸）"
 PLANNED = "計画中のルート"
+SECTION = "相模川サイクリングロード（左岸）の区間"
 
 #: 関係 → (メンバー（種類, 役割, id）, タグ)。道100は地元のルートだけ（往復の役割で2回並ぶ）、道200は地元と国のルート（種類の
 #: 綴りは大文字）、道300は MTB・種類も名前も無い今ある自転車ルート・計画中（state と、route が別の値の接頭辞の2通り）のルートに
-#: 入る。superroute 9005 の子のうち、タグの無い子（親をメンバーに持ち返して輪になる）の道400は親のルートに入り、計画中の子の
-#: 道500は子自身の計画中のルートにだけ入り、自転車でないルートの子の道600はどれにも入らない。道999は道路網に無い。
+#: 入る。superroute 9005 の子は次のとおり: タグの無い子（親をメンバーに持ち返して輪になる）の道400は親のルートに入る。計画中の
+#: 区間のルートの道500は区間の計画中のルートにだけ入る。自転車でないルートの子と、ルートの形でない子（multipolygon）が束ねる
+#: 道600は入らない。state だけを持つ子の道700は親の乗り物で計画中になる。種類の無い区間のルートの道800は区間と親に入り、
+#: 親の種類を持つ。道999は道路網に無い。
 _RELATIONS = {
     9001: ([("w", "forward", 100), ("w", "backward", 100), ("w", "", 200), ("w", "", 999)],
            {"type": "route", "route": "bicycle", "network": "lcn", "name": ARAKAWA}),
     9002: ([("w", "", 200)], {"type": "route", "route": "bicycle", "network": "NCN", "name": PACIFIC}),
     9003: ([("w", "", 300)], {"type": "route", "route": "mtb", "network": "rcn", "name": FOREST}),
     9004: ([("w", "", 300)], {"type": "route", "route": "bicycle"}),
-    9005: ([("r", "", 9006), ("r", "", 9009), ("r", "", 9010)],
+    9005: ([("r", "", 9006), ("r", "", 9009), ("r", "", 9010), ("r", "", 9011), ("r", "", 9012), ("r", "", 9013)],
            {"type": "superroute", "route": "bicycle", "network": "rcn", "name": SAGAMI}),
     9006: ([("w", "", 400), ("r", "", 9005)], {}),
     9007: ([("w", "", 300)], {"type": "route", "route": "bicycle", "state": "proposed", "name": PLANNED}),
     9008: ([("w", "", 300)], {"type": "route", "route": "hiking", "proposed:route": "bicycle", "network": "ncn"}),
     9009: ([("w", "", 500)], {"type": "route", "route": "bicycle", "state": "proposed"}),
     9010: ([("w", "", 600)], {"type": "route", "route": "road"}),
+    9011: ([("w", "", 700)], {"state": "proposed"}),
+    9012: ([("w", "", 600)], {"type": "multipolygon"}),
+    9013: ([("w", "", 800)], {"type": "route", "route": "bicycle", "name": SECTION}),
 }
 
 
@@ -73,8 +79,9 @@ async def _derive() -> None:
 async def test_each_way_carries_the_kinds_of_routes_it_is_in_and_the_name_of_each_route_and_a_road_class_reads_them(
         road_graph_engine, road_network_root):
     """道ごとに、今ある自転車ルート・今ある MTB のルート・計画中のルートに入るかと、今ある自転車ルートの一番広い種類（小文字に
-    そろえる）が材料になる。タグの無い入れ子の子の道は親のルートに入り（輪になった関係でも止まる）、性質のタグを持つ子の道は親の
-    性質を受け継がない。種類の無いルートにだけ入る道も「入っている」で、
+    そろえる）が材料になる。ルートの一部の入れ子の子の道は親のルートに入り（輪になった関係でも止まる。state だけを持つ子は
+    自分の state で決まる）、ルートの形でない子の道は入らない。区間のルートの道は親の性質を受け継がず、親の id・名前と、自分に
+    無い種類を親から持つ。種類の無いルートにだけ入る道も「入っている」で、
     どのルートにも入らない道は値を持たない。管理DBの道の区分「自転車ルート」が、入っているかの事実で道を選べる。名前は関係ごとに
     関係の id と同じ並びで引ける。"""
     await _derive()
@@ -95,6 +102,8 @@ async def test_each_way_carries_the_kinds_of_routes_it_is_in_and_the_name_of_eac
         400: (True, False, False, "rcn", "route"),
         500: (False, False, True, None, None),
         600: (False, False, False, None, None),
+        700: (False, False, True, None, None),
+        800: (True, False, False, "rcn", "route"),
     }
     async with raw_connection() as conn:
         rows = await conn.fetch("SELECT osm_way_id, route_relation_ids, route_names FROM way_bicycle_routes")
@@ -103,5 +112,7 @@ async def test_each_way_carries_the_kinds_of_routes_it_is_in_and_the_name_of_eac
         200: ([9001, 9002], [ARAKAWA, PACIFIC]),
         300: ([9003, 9004, 9007, 9008], [FOREST, None, PLANNED, None]),
         400: ([9005], [SAGAMI]),
-        500: ([9009], [None]),
+        500: ([9005, 9009], [SAGAMI, None]),
+        700: ([9005], [SAGAMI]),
+        800: ([9005, 9013], [SAGAMI, SECTION]),
     }

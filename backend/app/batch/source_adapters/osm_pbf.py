@@ -14,7 +14,7 @@ wayの`payload`は参照ノードidをint64で並べた配列。属性として�
 
 関係は、どれを採るかをプロファイルの`rows.any_of`（タグの条件）が決める。`payload`はメンバーの並び（種類・役割・id）で、
 派生がそこから関係に入った道を読む。曲がりの禁止の関係は経由（`via`）が点1つのものを採って経由の点の位置に置き、ルートの関係は
-メンバーの道の点に置いて、性質のタグを持たないメンバーの関係（入れ子）も一緒に採る。
+メンバーの道の点に置いて、親のルートの一部のメンバーの関係（入れ子）も一緒に採る。
 
 pyosmiumはコールバックで動く同期の仕組みなので、別スレッドで走らせて結果を非同期側へ
 渡す。1件ずつスレッドをまたぐと遅く、全件を溜めるとPBF1本ぶんがメモリに載るため、
@@ -38,7 +38,7 @@ from shapely.geometry import LineString, Point, Polygon
 from app.batch.common import fetch_file
 from app.batch.ingest import AdapterInputs, Fetcher, SourceRecord, register_adapter
 from app.batch.source_profile import SourceProfile, SourceProfileError, SourceSpec
-from app.domain.bicycle_routes import ROUTE_NATURE_TAGS
+from app.domain.bicycle_routes import is_route_part
 from app.domain.traffic import has_supply_poi_tag, is_route_network_way
 from app.infrastructure import data_paths
 from app.infrastructure.source_models import WAY_KIND_TAG, SourceFeatureRow
@@ -437,11 +437,10 @@ def _route_parts(members: list[tuple[str, str, int]]) -> list["RelationAnchor"]:
     return [(kind, ref) for kind, _, ref in members if kind in ("w", "r")]
 
 
-
-def _untagged_route_parts(tags: dict[str, str], members: list[tuple[str, str, int]]) -> list["RelationAnchor"]:
-    """入れ子の子のうち、性質のタグを持たない子の、ルートを成すメンバー。性質のタグを持つ子はたどらない——その子自身が`rows`の
-    条件に合えば、自分の行で採られる。"""
-    return [] if ROUTE_NATURE_TAGS & tags.keys() else _route_parts(members)
+def _nested_route_parts(tags: dict[str, str], members: list[tuple[str, str, int]]) -> list["RelationAnchor"]:
+    """入れ子の子のうち親のルートの一部（`domain/bicycle_routes.py: is_route_part`）の、ルートを成すメンバー。ほかの子はたどらない
+    ——自分の乗り物を持つ子は、自分が`rows`の条件に合えば自分の行で採られる。"""
+    return _route_parts(members) if is_route_part(tags) else []
 
 
 @register_adapter("osm_pbf_restriction", rows=OsmRelationRows, required=(SourceFeatureRow.payload,),
@@ -457,9 +456,9 @@ async def read_osm_restrictions(spec: SourceSpec, profile: SourceProfile, inputs
                   inputs=referenced_pbf_inputs)
 async def read_osm_routes(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
                           origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
-    """ルートの関係を、メンバーの道の点を並びの順に見て範囲に入る最初の点に置いて返す。メンバーの関係（入れ子のルート。
-    https://wiki.openstreetmap.org/wiki/Relation:superroute ）のうち性質のタグを持たない子はたどって一緒に返し、その道の点も親の
-    位置の候補にする——親だけがタグを持ち、子は道を束ねるだけのこともある。
+    """ルートの関係を、メンバーの道の点を並びの順に見て範囲に入る最初の点に置いて返す。メンバーの関係（入れ子のルート）のうち
+    親のルートの一部の子はたどって一緒に返し、その道の点も親の位置の候補にする——親だけがタグを持ち、子は道を束ねるだけのことも
+    ある。
 
     道の行をたどる読み手（派生の段）は位置を読まない。位置は範囲で絞るためと、生データの表が位置を必ず持つためにある。範囲の判定を
     道のソース（点が1つでも範囲に入る道を採る）とそろえ、道路網に入る道を持つルートを落とさない——範囲の外から描き始めた道だけが
@@ -467,5 +466,5 @@ async def read_osm_routes(spec: SourceSpec, profile: SourceProfile, inputs: Adap
     （実測は docs/modules/backend/static-road-attributes.md「取込の持つ量」）。
     """
     async for record in _read_relations(spec, profile, inputs, origin, "ルートの関係", _route_parts,
-                                        _untagged_route_parts):
+                                        _nested_route_parts):
         yield record
