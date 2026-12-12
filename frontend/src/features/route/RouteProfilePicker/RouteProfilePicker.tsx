@@ -8,7 +8,6 @@ import { DisclosureMark } from "@/components/ui/icons/marks";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { textVariants } from "@/components/ui/Text/Text";
 import { RadioMark, ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
-import { ValueChip } from "@/components/ValueChip/ValueChip";
 import {
   profileDifferenceCount,
   STANDARD_PROFILE_SETTINGS,
@@ -74,8 +73,6 @@ function useProfileChoice(conditions: ProfileConditions) {
   };
 }
 
-type ProfileChoice = NonNullable<ReturnType<typeof useProfileChoice>>;
-
 /** 一覧の1行: 名前と、その下に場面の説明。 */
 function ProfileRow({ value, name, description }: { value: string; name: string; description?: string }) {
   return (
@@ -89,88 +86,57 @@ function ProfileRow({ value, name, description }: { value: string; name: string;
   );
 }
 
-/** プリセットの一覧: 標準・配るひな形・（今の設定がどれとも違えば）押された形のカスタム。選ぶと`onPicked`を呼ぶ。 */
-function ProfileList({ choice, onPicked }: { choice: ProfileChoice; onPicked: () => void }) {
-  const t = useTranslations("route");
-  return (
-    <>
-      <p className="mb-1.5 font-bold">{t("profilePicker.listName")}</p>
-      <ToggleGroup
-        variant="radioList"
-        value={choice.value}
-        onValueChange={(value) => {
-          choice.pick(value);
-          onPicked();
-        }}
-        aria-label={t("profilePicker.listName")}
-        usage={t("profilePicker.usage")}
-      >
-        <ProfileRow
-          value={STANDARD_VALUE}
-          name={t("settings.standard")}
-          description={t("profilePicker.standardUsage")}
-        />
-        {choice.profiles.map((profile) => (
-          <ProfileRow
-            key={profile.name}
-            value={profileValue(profile.name)}
-            name={profile.name}
-            description={profile.description}
-          />
-        ))}
-        {choice.custom && (
-          <ProfileRow
-            value={CUSTOM_VALUE}
-            name={t("profilePicker.customChanged", { count: String(choice.standardChanges) })}
-          />
-        )}
-      </ToggleGroup>
-    </>
-  );
-}
-
 /**
- * 「プリセット {名前} ▾」。押すと負荷と道路のプリセットの一覧を開き、選ぶと負荷と道路をまとめて入れ替えて閉じる
- * （形は候補数の選び手`features/route/GenerateRouteActions/RouteCountPicker.tsx: RouteCountPicker`にそろえる）。
+ * 「プリセット {名前} ▾」。押すと負荷と道路のプリセットの一覧（標準・配るひな形・今の設定がどれとも違えば押された形のカスタム）を開き、
+ * 選ぶと負荷と道路をまとめて入れ替えて閉じる（形は候補数の選び手`features/route/GenerateRouteActions/RouteCountPicker.tsx: RouteCountPicker`にそろえる）。
  */
 export default function RouteProfilePicker({ conditions }: { conditions: ProfileConditions }) {
-  const t = useTranslations("route.profilePicker");
+  const t = useTranslations("route");
   const choice = useProfileChoice(conditions);
   const [open, setOpen] = useState(false);
   if (choice === null) return null;
+  const label = t("profilePicker.value", { name: choice.name });
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="sm" usage={t("buttonUsage")}>
-          {t("value", { name: choice.name })}
+        <Button size="sm" usage={t("profilePicker.buttonUsage")}>
+          {label}
           <DisclosureMark className="text-muted" />
         </Button>
       </PopoverTrigger>
       <PopoverContent scroll className="w-[min(24rem,calc(100vw-1.5rem))] px-3 py-2.5" side="bottom" align="start">
-        <ProfileList choice={choice} onPicked={() => setOpen(false)} />
+        {/* 一覧の読み上げの名前は、開いたボタンの語にする。 */}
+        <ToggleGroup
+          variant="radioList"
+          value={choice.value}
+          onValueChange={(value) => {
+            choice.pick(value);
+            setOpen(false);
+          }}
+          aria-label={label}
+          usage={t("profilePicker.usage")}
+        >
+          <ProfileRow
+            value={STANDARD_VALUE}
+            name={t("settings.standard")}
+            description={t("profilePicker.standardUsage")}
+          />
+          {choice.profiles.map((profile) => (
+            <ProfileRow
+              key={profile.name}
+              value={profileValue(profile.name)}
+              name={profile.name}
+              description={profile.description}
+            />
+          ))}
+          {choice.custom && (
+            <ProfileRow
+              value={CUSTOM_VALUE}
+              name={t("profilePicker.customChanged", { count: String(choice.standardChanges) })}
+            />
+          )}
+        </ToggleGroup>
       </PopoverContent>
     </Popover>
-  );
-}
-
-/** スマホの閉じた帯の終わりの、今のプリセットの名前の札。押すと同じ一覧を開く。`changed`は候補を作ったときから負荷か道路を変えたことの文。 */
-export function RouteProfileChip({ conditions, changed }: { conditions: ProfileConditions; changed?: string }) {
-  const t = useTranslations("route.profilePicker");
-  const choice = useProfileChoice(conditions);
-  const [open, setOpen] = useState(false);
-  if (choice === null) return null;
-  return (
-    <ValueChip
-      name={t("value", { name: choice.name })}
-      usage={t("buttonUsage")}
-      disclosure={false}
-      changed={changed}
-      label={choice.name}
-      truncate
-      open={open}
-      onOpenChange={setOpen}
-    >
-      <ProfileList choice={choice} onPicked={() => setOpen(false)} />
-    </ValueChip>
   );
 }

@@ -10,7 +10,7 @@
 | ファイル | 責務 |
 |---|---|
 | `features/route/RouteForm/RouteForm.tsx` | 条件の中身: 縦の旅程（地点の一覧`RouteForm/PointList.tsx`に、旅程の縦の線と、出発地の行の出発時刻・巡航速度・距離の札を差し込む）と、その下の行の左に負荷と道路のプリセットの選び手、右に「詳細設定 ›」。スマホは閉じた段に、ページが組んで渡す横の旅程の帯（`features/route/RouteForm/Itinerary.tsx: ClosedItinerary`。候補の板の帯と同じ所で組む）を出す。周回か目的地かは「ルート生成」の左の ▼（`features/route/RouteForm/RouteForm.tsx: GenerateSplitButton`）で選び、PC はこの分割ボタンを条件の下の行に置く（並びは下記「RouteForm.tsx・RouteDetailsForm.tsx」と「スマホの条件の顔」）。 |
-| `features/route/RouteForm/Itinerary.tsx` | 旅程の部品: 距離の札、縦の旅程の線、周回の間の終点の行「出発地へ戻る」、閉じた段の横の帯（終わりにプリセットの名前の札を置く。スマホの候補の板も同じ帯を出し、候補を作ったときから変えた欄の札を注意の色にする）。距離の札の中身は`features/route/RouteForm/DistanceSetting.tsx: DistanceSetting`を使い回す。出発時刻・巡航速度の札は走行条件の機能が持つので、ページが組んで渡す（`features/route/RouteForm/Itinerary.tsx: ItineraryRide`）。帯は長い名前・経由地の数で幅と高さを変えない（経由地は件数の丸1つにまとめる） |
+| `features/route/RouteForm/Itinerary.tsx` | 旅程の部品: 距離の札、縦の旅程の線、周回の間の終点の行「出発地へ戻る」、閉じた段の横の帯（スマホの候補の板も同じ帯を出し、候補を作ったときから変えた欄の札を注意の色にする）。距離の札の中身は`features/route/RouteForm/DistanceSetting.tsx: DistanceSetting`を使い回す。出発時刻・巡航速度の札は走行条件の機能が持つので、ページが組んで渡す（`features/route/RouteForm/Itinerary.tsx: ItineraryRide`）。帯は長い名前・経由地の数で幅と高さを変えない（経由地は件数の丸1つにまとめる） |
 | `features/route/RouteSettingsPanel/LevelRow.tsx` | 道路タブと負荷タブの1行（名前の段と、その下の段）。下の段の左に選んでいる段の名前を言葉で出し、右の1本の目盛りの上の点から段を選ぶ。選んだ段は段の色の丸（色の無い段は目立たない色）と、同じ色合いで読める濃さの段の名前、選んでいない段は目盛りの線（色の無い段は長い線）か、数えない段は「–」の印。段の名前に数（倍率・割合）を出さない |
 | `lib/costPreference.ts` | 利用者の費用の好み（つまみと倍率と無効の軸）そのものの決まり: 標準・軸を数えるか・軸の倍率の引き方・地図のレンズの要求へ載せる書き方（ルートと地図の両方が読む） |
 | `features/route/RouteForm/DistanceSetting.tsx` | 距離の目標の操作: 目盛り（「指定なし」の入り切り・ルーラー〔値は針の上の札〕・(i)の奥の目標の意味と許容差）。周回はいつも長さを決めるので「指定なし」を持たない |
@@ -33,7 +33,7 @@
 | `features/route/PlaceSearch/KnownPlaces.tsx` | 地点を探す小窓に出す、保存した地点・検索の履歴の一覧（行の「保存をやめる」「削除」で1件ずつ消せる。下記「保存済みの地点」）と、小窓の一覧の1行（`features/route/PlaceSearch/KnownPlaces.tsx: PlaceRow`。保存した地点・履歴・住所と施設の候補が同じ行を使い、右に置く操作だけを渡す）と、候補の名前に辺りと現在地からの距離と方角を控えめに添える書き方（`features/route/PlaceSearch/KnownPlaces.tsx: PlaceName`）と、地図のピンと行が共有する番号の印の形（`features/route/PlaceSearch/KnownPlaces.tsx: CANDIDATE_NUMBER_CLASS`）と、一覧の代わりに出す状態の文（`features/route/PlaceSearch/KnownPlaces.tsx: StatusText`） |
 | `hooks/useCloseOnBack.ts` | 開いている間、履歴に印を付けた項目を URL を変えずに1つ積み、ブラウザの「戻る」で閉じる。「戻る」以外で閉じたら積んだ項目を戻す（下記「住所・施設名で検索」） |
 | `components/PinMark/PointMark.tsx` | 地点の一覧・探す小窓・道のりのグラフの経由地の印に出す、地図のピンと同じ図形の丸（`components/PinMark/PinMark.tsx`の中身に背景色を付けたもの。ルートの機能と地図の機能の両方が描くので共有の層に置く） |
-| `features/route/RouteProfilePicker/RouteProfilePicker.tsx` | 負荷と道路のプリセットの選び手。条件の下の行の「プリセット {名前} ▾」と、スマホの閉じた帯の名前の札（`features/route/RouteProfilePicker/RouteProfilePicker.tsx: RouteProfileChip`）が、同じ一覧（「標準」・運営が配るひな形［画面の設定の`route_profiles`］の名前と場面の説明）を開く。選ぶと負荷と道の段をまとめて入れ替えて閉じる。今のプリセットは、いまの設定と一致するもの（標準を先に見る）から導き（選んだひな形を別に覚えない）、どれとも違えば名前を「カスタム」にし、一覧の末に標準から変えた数を添えた「カスタム」を押された形で出す。配るひな形が無ければ出さない |
+| `features/route/RouteProfilePicker/RouteProfilePicker.tsx` | 負荷と道路のプリセットの選び手。条件の下の行の「プリセット {名前} ▾」で、一覧（「標準」・運営が配るひな形［画面の設定の`route_profiles`］の名前と場面の説明）を開く。選ぶと負荷と道の段をまとめて入れ替えて閉じる。今のプリセットは、いまの設定と一致するもの（標準を先に見る）から導き（選んだひな形を別に覚えない）、どれとも違えば名前を「カスタム」にし、一覧の末に標準から変えた数を添えた「カスタム」を押された形で出す。配るひな形が無ければ出さない |
 | `features/route/routeProfiles.ts` | ひな形が入れ替える設定の形と標準、2つの設定が今の軸と行の上で違う項目の数（`features/route/routeProfiles.ts: profileDifferenceCount`。総合のつまみ・軸ごとの倍率と無効・道の段の行のそれぞれを1件と数え、書いていない軸・行は標準として比べる。0なら同じ選び方） |
 | `features/route/RouteSettingsPanel/RouteSettingsPanel.tsx` | 「負荷」タブの中身: 一番上の総合の行（名前は費用の軸の一覧の`total_lens.label`）で総合のつまみの段を、その下で費用の軸ごとに倍率の段か無効を選ぶ（下記参照）。無効の軸も行として残す（無効から戻す所） |
 | `features/route/costPreference.ts` | つまみと倍率の値の扱い: 段（値と名前）・説明の文・今の軸の一覧に無い軸を捨てる |
@@ -273,7 +273,6 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 （PC も同じ）。距離は作り方の選び手で、巡航速度の札と並べる。
 
 - **閉じた段**: 旅程を横の1本の帯にする。札（36px）には ▽ を付けない。経由地は件数の丸1つ（2件以上は重ねた形）にまとめ、押すと開いた段へ開く。
-  帯の終わりに、今のプリセットの名前の札を置き、押すとプリセットの一覧を開く。
   目的地が無い間は終わりの印を薄くし、そこへの線を破線にする。長い名前・経由地の数で帯の幅と高さを変えない。
 - **開いた段**: 旅程を縦の1本の線にし、出発地の行の右に出発時刻、その下に巡航速度と距離の札を置く。経由地を1件1行で出し、最後の経由地と
   終わりの間に「経由地を追加」を置く（上限では上限の文に替える）。行の右には操作（地図で置く・☆・現在地へ戻す・消す・並べ替え）を置く。

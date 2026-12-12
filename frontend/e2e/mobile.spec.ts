@@ -11,7 +11,6 @@ import {
   setDistance,
   answerPlaceSearch,
   choosePlace,
-  clientConfigFixture,
   OJI_CANDIDATE,
 } from "./fixtures";
 
@@ -93,29 +92,16 @@ test("モバイル: 候補0件の理由の窓が、開いている「ルート�
 });
 
 // 観点1（収まる）: 板を閉じた段の旅程の帯は、札と印を縮めずに横1列に並べるので、いちばん狭い幅（320px）で経由地の丸が加わり、
-// 距離が3桁になり、帯の終わりに長い名前のプリセットを出しても、箱から横にはみ出さない。全状態の走査は経由地を置かず、
-// プリセットも配らないので、ここで置いて測る。
-test("モバイル: 幅 320px で経由地があり距離が3桁で、プリセットの名前が長くても、閉じた段の旅程の帯が箱に収まる", async ({
-  page,
-}) => {
+// 距離が3桁になっても、箱から横にはみ出さない。全状態の走査は経由地を置かないので、ここで置いて測る。
+test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じた段の旅程の帯が箱に収まる", async ({ page }) => {
   await page.setViewportSize({ ...MOBILE_VIEWPORT, width: 320 });
-  const preference = { strength: 1.5, multipliers: {}, disabled_axes: [] };
-  const config = clientConfigFixture({
-    route_profiles: [
-      { name: "ロングライド（坂と信号を避ける）", description: "", cost_preference: preference, road_avoidance: {} },
-    ],
-  });
   await openMapApp(page, {
     storedState: {
       "ridecompass:distance-km": "100",
       "ridecompass:distance-targeted": "true",
       "ridecompass:loop": "true",
-      "ridecompass:cost-preference": JSON.stringify(preference),
     },
-    routes: async (p) => {
-      await answerPlaceSearch([OJI_CANDIDATE])(p);
-      await p.route("**/api/client-config*", (route) => route.fulfill({ json: config }));
-    },
+    routes: answerPlaceSearch([OJI_CANDIDATE]),
   });
   const sheet = await openMobileSheet(page, "settings");
   await expandMobileSheet(sheet);
@@ -144,11 +130,6 @@ test("モバイル: 幅 320px で経由地があり距離が3桁で、プリセ�
         loop: "true",
         value: translate("route.routeForm.distanceValue", { distance: "100" }),
       }),
-    }),
-  ).toBeVisible();
-  await expect(
-    sheet.getByRole("button", {
-      name: translate("route.profilePicker.value", { name: config.route_profiles[0].name }),
     }),
   ).toBeVisible();
 

@@ -197,14 +197,16 @@ describe("ルートを作る", () => {
     const { user } = renderHome();
     const picker = (name: string) =>
       screen.findByRole("button", { name: translate("route.profilePicker.value", { name }) });
-    const profiles = () => within(screen.getByRole("radiogroup", { name: translate("route.profilePicker.listName") }));
+    // 一覧の読み上げの名前は、開いたボタンの語（今のプリセットの名前で変わる）。
+    const listName = new RegExp(`^${translate("route.profilePicker.value", { name: "" })}`);
+    const profiles = () => within(screen.getByRole("radiogroup", { name: listName }));
     const pressed = () => profiles().getByRole("radio", { checked: true });
 
     await user.click(await picker(translate("route.settings.standard")));
     expect(pressed()).toHaveAccessibleName(translate("route.settings.standard"));
     await user.click(profiles().getByRole("radio", { name: "夜" }));
     // 選ぶと一覧を閉じる。
-    expect(screen.queryByRole("radiogroup", { name: translate("route.profilePicker.listName") })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: listName })).toBeNull();
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
     const request = await generate(user);

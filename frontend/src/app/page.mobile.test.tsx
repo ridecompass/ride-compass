@@ -6,7 +6,7 @@
  * 候補の板の上の行に「走行開始」を置き、その下の旅程の帯で条件を変えると、変えた札に印を付け、候補の板のまま作り直せること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は旅程の距離の札で目盛りを開いて選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
- * 閉じた段は旅程を横の帯で出し、札を押すとその部品だけを開き、経由地は件数の丸に畳み、帯の終わりにプリセットの名前を出すこと・
+ * 閉じた段は旅程を横の帯で出し、札を押すとその部品だけを開き、経由地は件数の丸に畳むこと・
  * 開いた段でプリセットを選ぶと負荷と道路がまとめて替わり、変えるとカスタムになること・
  * 開いた段の間は地図の左下の全体図を出さないこと。閉じている間に候補が出たら開き、最後の段を開き直しても覚えていること
  * （閉じた板の見え方は CSS で決まるので、画面の撮影で見る）。
@@ -353,7 +353,7 @@ describe("スマホの板", () => {
     expect(waypointRow()).toBeVisible();
   });
 
-  it("閉じた帯の終わりに今のプリセットの名前の札を出し、押すと一覧を開いて選べる。開いた段では「出発地へ戻る」の下に選び手を出す", async () => {
+  it("開いた段の「出発地へ戻る」の下の選び手で、プリセットの一覧を開いて選べる", async () => {
     serveClientConfig(
       clientConfigResponse({
         route_profiles: [
@@ -369,21 +369,18 @@ describe("スマホの板", () => {
     useMobileLayout();
     const { user } = renderHome();
     const board = () => within(settingsBoard());
-    const picker = (name: string) =>
-      board().findByRole("button", { name: translate("route.profilePicker.value", { name }) });
-    pullGripDown();
+    const label = (name: string) => translate("route.profilePicker.value", { name });
+    const standard = await board().findByRole("button", { name: label(translate("route.settings.standard")) });
+    const loopEnd = board().getByText(translate("route.pointList.backToOrigin"));
+    expect(loopEnd.compareDocumentPosition(standard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    await user.click(await picker(translate("route.settings.standard")));
+    await user.click(standard);
     await user.click(
-      within(screen.getByRole("radiogroup", { name: translate("route.profilePicker.listName") })).getByRole("radio", {
+      within(screen.getByRole("radiogroup", { name: label(translate("route.settings.standard")) })).getByRole("radio", {
         name: "夜",
       }),
     );
-    expect(await picker("夜")).toBeVisible();
-
-    await user.click(grip());
-    const loopEnd = board().getByText(translate("route.pointList.backToOrigin"));
-    expect(loopEnd.compareDocumentPosition(await picker("夜")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await board().findByRole("button", { name: label("夜") })).toBeVisible();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     expect((await generate(user)).cost_preference).toEqual({ strength: 1.5, multipliers: {}, disabled_axes: [] });
   });

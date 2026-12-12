@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/Button/Button";
 import { LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ValueChip } from "@/components/ValueChip/ValueChip";
 import type { ComparedField } from "@/features/route/generationRequest";
-import { RouteProfileChip, type ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { CONDITIONS_DIRTY_TEXT } from "@/features/route/useRouteGeneration";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -105,7 +104,7 @@ export function ItineraryLine() {
 
 interface ClosedItineraryProps {
   ride: ItineraryRide;
-  conditions: DistanceConditions & ProfileConditions & Pick<GenerationConditionsState, "waypoints" | "destination">;
+  conditions: DistanceConditions & Pick<GenerationConditionsState, "waypoints" | "destination">;
   originLocated: boolean;
   /** 経由地の丸を押した（経由地の行を見せる段へ上げる）。 */
   onOpenWaypoints: () => void;
@@ -114,8 +113,8 @@ interface ClosedItineraryProps {
 }
 
 /**
- * スマホの板の閉じた段の旅程: 出発の印・出発時刻 → 巡航速度・距離 → 経由地の件数 → 終わりの印を横の1本の線に並べ、帯の終わりに
- * 負荷と道路のプリセットの名前を置く。経由地の名前は出さず件数の丸1つにするので、経由地の数と名前の長さで帯の幅と高さは変わらない。
+ * スマホの板の閉じた段の旅程: 出発の印・出発時刻 → 巡航速度・距離 → 経由地の件数 → 終わりの印を横の1本の線に並べる。経由地の名前は
+ * 出さず件数の丸1つにするので、経由地の数と名前の長さで帯の幅と高さは変わらない。
  */
 export function ClosedItinerary({
   ride,
@@ -161,7 +160,6 @@ export function ClosedItinerary({
           className={cn(pending && "opacity-40")}
         />
       )}
-      <RouteProfileChip conditions={conditions} changed={changed("costPreference") ?? changed("roadAvoidance")} />
     </div>
   );
 }
