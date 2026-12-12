@@ -79,8 +79,11 @@ interface MapViewProps {
   segmentFocus: object | null;
   /** 選んでいる区間が見えている所の外にあるかが変わりうるとき（区間を選び直した・地図が動き終えた）に呼ばれる。 */
   onSegmentOutsideChange: (outside: boolean) => void;
-  /** 選んでいるルートの全体へ収める頼み。新しい値を渡すたびに収める（走行中に追っている間は収めない）。 */
-  routeFocus: object | null;
+  /**
+   * 選んでいるルートの全体へ収める頼み。新しい値を渡すたびに収める（走行中に追っている間は収めない）。`fill`なら今より寄る場合も含めて
+   * 見えている所いっぱいに収め、でなければ全部は入っていないときだけ今より寄らずに収める。
+   */
+  routeFocus: { fill: boolean } | null;
   /** ルートの区間を押したとき・印を押して選択を外したとき・区間の小窓を閉じたか別の中身へ入れ替えたとき（null）。 */
   onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => void;
   /** 経由地（通る順）。 */
@@ -417,12 +420,13 @@ export default function MapView({
     recomputeLayerDataStatus();
   }, [scene, basemapTheme, basemapMuted, recomputeLayerDataStatus]);
 
-  // 選んでいるルートが見えている所に全部は入っていなければ収める（生成した・カードを押した・乗り換えで作ったとき）。追っている間（追う側が地図を動かす）は収めない。
+  // 選んでいるルートを収める（生成したときは見えている所いっぱいに、カードを押した・乗り換えで作ったときは全部は入っていなければ）。追っている間（追う側が地図を動かす）は収めない。
   useEffect(() => {
     const map = mapRef.current;
     const route = latest.current.selectedRoute;
     if (!map || routeFocus === null || route === null || latest.current.ride?.following) return;
-    revealPath(map, route.geometry.coordinates);
+    if (routeFocus.fill) fitPaths(map, [route.geometry.coordinates]);
+    else revealPath(map, route.geometry.coordinates);
   }, [routeFocus]);
 
   // 入れ替え先の帯が変わったら（始めた・入れ替えた・戻した）、帯と、入れ替えると外れる区間が全部入る所へ寄せる。

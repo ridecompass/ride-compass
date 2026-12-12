@@ -1,6 +1,6 @@
 import type { Position } from "geojson";
 
-import { measureMapOverlayEdges, type RouteFitObscuredPx } from "@/lib/mapOverlayEdges";
+import { mapOverlays, overlayDepths, type RouteFitObscuredPx } from "@/lib/mapOverlayEdges";
 
 // ルート全体を収めるときの基本余白（全辺）。
 const ROUTE_FIT_BASE_PADDING_PX = 40;
@@ -59,17 +59,34 @@ function computeRouteFitPadding(
   return padding;
 }
 
-/** 地図のキャンバスの上に重なる印の付いた部品（`mapOverlayEdge`）を避けた、見えている所までの辺ごとの余白。 */
+/** 地図のキャンバスの上に重なる印の付いた部品（`mapOverlayEdge`）を全部避けた、見えている所までの辺ごとの余白。小窓を置くときに使う。 */
 export function visiblePadding(canvas: HTMLElement): Required<RouteFitObscuredPx> {
-  const { top = 0, bottom = 0, left = 0, right = 0 } = measureMapOverlayEdges(canvas.getBoundingClientRect());
+  return paddingAvoiding(canvas, false);
+}
+
+/**
+ * 地図を寄せる・収めるときの、見えている所までの辺ごとの余白。辺に沿って半分以上を覆う部品（板・上の段）だけを避ける——ボタンの列の
+ * ように辺の一部しか覆わない部品を辺の全長の帯として避けると、寄せた地点が真ん中からずれ、収めた線が細い所へ押し込められる。
+ */
+export function cameraPadding(canvas: HTMLElement): Required<RouteFitObscuredPx> {
+  return paddingAvoiding(canvas, true);
+}
+
+function paddingAvoiding(canvas: HTMLElement, spanningOnly: boolean): Required<RouteFitObscuredPx> {
+  const {
+    top = 0,
+    bottom = 0,
+    left = 0,
+    right = 0,
+  } = overlayDepths(canvas.getBoundingClientRect(), mapOverlays(), spanningOnly);
   return computeRouteFitPadding(
     { top, bottom, left, right },
     { width: canvas.clientWidth, height: canvas.clientHeight },
   );
 }
 
-/** 地図の中心から、見えている所の中ほどへのずれ（px）。寄せるときの`offset`に渡す。 */
+/** 地図の中心から、寄せるときの見えている所（`cameraPadding`）の中ほどへのずれ（px）。寄せるときの`offset`に渡す。 */
 export function visibleCenterOffset(canvas: HTMLElement): [number, number] {
-  const padding = visiblePadding(canvas);
+  const padding = cameraPadding(canvas);
   return [(padding.left - padding.right) / 2, (padding.top - padding.bottom) / 2];
 }
