@@ -33,6 +33,15 @@ export function revealPath(map: MapLibreMap, path: readonly Position[], reserveB
   });
 }
 
+/** 線を全部、見えている所に収める。`revealPath`と違い、今より寄ることもある（寄る上限は`maxZoom`）。 */
+export function fitPaths(map: MapLibreMap, paths: readonly (readonly Position[])[], maxZoom: number) {
+  const bounds = computePathBounds(paths);
+  if (bounds === null) return;
+  runWhenStyleReady(map, () => {
+    map.fitBounds(bounds, { padding: visiblePadding(map.getCanvas()), maxZoom });
+  });
+}
+
 /** 地図の上に重ねた部品を避けた、見えている所（画面のpx）。 */
 export function visibleScreenBox(
   map: MapLibreMap,

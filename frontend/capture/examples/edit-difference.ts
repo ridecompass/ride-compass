@@ -10,7 +10,7 @@ const script: CaptureScript = async ({ page, expect, fixtures, states, translate
   const config = fixtures.clientConfigFixture({ client_tuning: { "splice.min_stretch_km": 0 } });
   await open({ routes: (p) => p.route("**/api/client-config*", (route) => route.fulfill({ json: config })) });
   await states.splice(page, width);
-  // 乗り換えた形で決め、入れ替えの画面が閉じるまで待つ。決めた道は編集で作ったルートとして並び、選ばれる。
+  // 入れ替えた形で決め、入れ替えの画面が閉じるまで待つ。決めた道は編集で作ったルートとして並び、選ばれる。
   await page.getByRole("button", { name: translate("route.splice.apply") }).click();
   await expect(page.getByText(translate("route.splice.applied", { count: "1" }))).toBeHidden();
   if (width === "mobile") await fixtures.expandMobileSheet(await fixtures.openMobileSheet(page, "outcome"));

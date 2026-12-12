@@ -78,6 +78,8 @@ from app.domain.map_display import (
     ROUTE_LINE_OPACITIES,
     ROUTE_LINE_WIDTHS_PX,
     ROUTE_SPLICE_DASH,
+    ROUTE_SPLICE_END_PX,
+    ROUTE_SPLICE_FIT_MAX_ZOOM,
     AREA_OPACITY,
     ELEVATION_SATURATION,
     LANDCOVER_OPACITY,
@@ -419,7 +421,7 @@ def main() -> None:
             "legendSharedRows": {key: row._asdict() for key, row in LEGEND_SHARED_ROWS.items()},
             "layerCategories": [c._asdict() for c in MAP_LAYER_CATEGORIES],
             "layerDataSources": [
-                {"key": source.key, "minZoom": source.min_zoom, "leavesOutDetailClasses": source.leaves_out_detail_classes}
+                {"key": source.key, "minZoom": source.min_zoom}
                 for source in MAP_LAYER_DATA_SOURCES
             ],
             "layerDataNatures": list(MAP_LAYER_DATA_NATURES),
@@ -506,6 +508,8 @@ def main() -> None:
                 "casingWidthsPx": ROUTE_CASING_WIDTHS_PX,
                 "opacities": ROUTE_LINE_OPACITIES,
                 "spliceDash": list(ROUTE_SPLICE_DASH),
+                "spliceEndPx": ROUTE_SPLICE_END_PX,
+                "spliceFitMaxZoom": ROUTE_SPLICE_FIT_MAX_ZOOM,
                 "arrowSpacingPx": ROUTE_ARROW_SPACING_PX,
                 "arrowHaloScale": ROUTE_ARROW_HALO_SCALE,
                 "arrowSizeByZoom": [list(pair) for pair in ROUTE_ARROW_SIZE_BY_ZOOM],

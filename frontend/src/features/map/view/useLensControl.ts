@@ -5,11 +5,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, type ComponentProps } from "react";
 
 import type LensControl from "@/features/map/LensControl/LensControl";
-import {
-  lensMapLayerId,
-  THIN_ROADS_OMITTED_NOTICE,
-  type LayerDataStatusByLayer,
-} from "@/features/map/layers/mapLayers";
+import { lensMapLayerId, type LayerDataStatusByLayer } from "@/features/map/layers/mapLayers";
 import { UNSELECTED_LENS_ID, type LensId } from "@/lib/mapDisplay/routeStyleModes";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { costLensOptions } from "@/features/map/costLens";
@@ -39,8 +35,6 @@ interface LensControlInputs {
   speedKmh: number;
   /** 地図から上がる、レイヤーごとの取得の状態。 */
   mapLayerStatus: LayerDataStatusByLayer;
-  /** レンズのタイルが、今のズームで細い道を省いているか。 */
-  thinRoadsOmitted: boolean;
 }
 
 interface LensControlState {
@@ -76,7 +70,6 @@ export function useLensControl({
   bearingDeg,
   speedKmh,
   mapLayerStatus,
-  thinRoadsOmitted,
 }: LensControlInputs): LensControlState {
   const t = useTranslations();
   const costCatalog = useCostAxisCatalog();
@@ -131,13 +124,9 @@ export function useLensControl({
       totalLabel: totalCounted ? (totalLens?.label ?? null) : null,
       legend: totalCounted ? lensLegend(lens, hasDetail, mapCatalog) : [],
       hasDetail,
-      caveat:
-        [
-          windPreviousRunNotice(paintedLens?.materialConditions.includes("at") ? frames.lensWindPreviousRunFrom : null),
-          paintedLens && thinRoadsOmitted ? THIN_ROADS_OMITTED_NOTICE : null,
-        ]
-          .filter((line) => line !== null)
-          .join(" ") || null,
+      caveat: windPreviousRunNotice(
+        paintedLens?.materialConditions.includes("at") ? frames.lensWindPreviousRunFrom : null,
+      ),
       catalogNotice: !costCatalog.loaded
         ? costCatalog.failed
           ? t("map.lens.catalogFailed")
