@@ -128,3 +128,28 @@ test("スマホ: 「ルート設定」の板を出したまま「地図に表示
   });
   expect(onTop).toBe(true);
 });
+
+// 「街並み」の帯は、右の列に重ならない幅に縛り、中の操作を1行に並べる。いちばん狭い幅でも、中の操作が帯の箱から出ないこと
+// （実寸で決まり、単体テストでは見えない。画面の全状態の走査は、押すと出る帯を辿らず、部品が親の箱から出ることも見ない）。
+test("スマホ: いちばん狭い幅でも、「街並み」の帯の中の操作は帯の箱に収まる", async ({ page }) => {
+  await openMobileApp(page);
+  await page.setViewportSize(WIDTHS.mobile);
+  await page.getByRole("button", { name: translate("map.streetView.button") }).click();
+  const bar = page.getByRole("group", { name: translate("map.streetView.bar") });
+  const frame = (await bar.boundingBox())!;
+  // 箱の位置は小数の px で返るので、丸めの分だけ許す。
+  const slack = 0.5;
+  const controls = await bar.locator("button, a").all();
+  expect(controls.length).toBeGreaterThan(0);
+  const outside: string[] = [];
+  for (const control of controls) {
+    const box = (await control.boundingBox())!;
+    const inside =
+      box.x >= frame.x - slack &&
+      box.y >= frame.y - slack &&
+      box.x + box.width <= frame.x + frame.width + slack &&
+      box.y + box.height <= frame.y + frame.height + slack;
+    if (!inside) outside.push((await control.getAttribute("aria-label")) ?? (await control.innerText()));
+  }
+  expect(outside).toEqual([]);
+});
