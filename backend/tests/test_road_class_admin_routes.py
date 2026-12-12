@@ -43,6 +43,7 @@ DEFINITIONS = road_classes(
     rolling_resistance_classification="surface",
     rolling_resistance_classes={"surface": {"paved": BASE_CRR_ID}},
     walking_classes={"surface": ["unpaved"]},
+    carrying_classes={"surface": ["paved"]},
     attached_classes={"surface": ["paved"]},
     detail_classes={"surface": ["unpaved"]},
     avoidance_classifications={

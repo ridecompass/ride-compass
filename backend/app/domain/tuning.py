@@ -382,6 +382,12 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         "登りでこれ以下になったら押して歩くとみなす。道の区分で押して歩くとした道も、この速度で歩く。" + _UNSOURCED,
     ),
     TuningParameter(
+        "speed.carrying_kmh",
+        "担いで運ぶ速度", "km/h", TuningEffect.IMMEDIATE,
+        "道の区分で担いで運ぶとした道（押せない階段等）を、自転車を担いで進む水平の速さ。上りにも下りにも使う。"
+        "根拠と、担ぐ重さで遅くなる分を推測で置いたことは docs/modules/backend/routing-engine.md「較正値（走ってみて決める値）」。",
+    ),
+    TuningParameter(
         "cost.effort_alpha",
         "体力の換算", "倍", TuningEffect.IMMEDIATE,
         "平地の出力を超えて使った体力を、平地を何秒走る分に当たるかに換算し、その秒に掛ける倍率（費用の式のα）。"

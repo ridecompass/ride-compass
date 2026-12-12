@@ -28,7 +28,8 @@
 （探索は区間ごとに費用を前もって持つ）。
 
 **押して歩く区間**（道の区分の押して歩く区分に当たる区間）は、方程式を解かずに較正値「押して歩く速度」で歩き、止まる出来事の
-漕ぎ出しを数えない。体力は、上った高さの分（重力の分）だけを、同じ点の間を自転車で上ったときと同じ量で数え、向かい風・路面の分は
+漕ぎ出しを数えない。**担いで運ぶ区間**（担いで運ぶ区分に当たる区間。押して歩く区分に当たっても）は、同じく較正値「担いで運ぶ速度」で
+進む——押せない階段を押して歩く速さで数えると、短い階段は回り道より安く数えられて選ばれる。以下、押して歩くは担いで運ぶも含む。体力は、上った高さの分（重力の分）だけを、同じ点の間を自転車で上ったときと同じ量で数え、向かい風・路面の分は
 数えない——上りを0にすると、自転車で上がれる坂より、同じ高さを担いで上る階段が楽に数えられる。
 """
 
@@ -89,7 +90,7 @@ def rolling_resistance_material_id(road_classes: RoadClassDefinitions) -> str | 
 
 
 def travel_model_material_ids(road_classes: RoadClassDefinitions) -> tuple[str, ...]:
-    """所要時間（走行方程式の路面と、押して歩く区分と、停止の待ち）が区間ごとに読む材料id。勾配は材料ではなく区間の断面の点から読む
+    """所要時間（走行方程式の路面と、押して歩く・担いで運ぶ区分と、停止の待ち）が区間ごとに読む材料id。勾配は材料ではなく区間の断面の点から読む
     （`domain/elevation_profile.py`）。
 
     探索の材料の表はこれらを**費用の軸の構成と無関係に**列として運び、欠けた表は組み立てで断る
@@ -97,8 +98,8 @@ def travel_model_material_ids(road_classes: RoadClassDefinitions) -> tuple[str, 
     非公開にした瞬間に所要時間から路面・停止の待ちが静かに消える。
     """
     rolling = rolling_resistance_material_id(road_classes)
-    walking = tuple(class_material_id(key) for key in road_classes.walking_classes)
-    return (*((rolling,) if rolling is not None else ()), *walking, *stop_count_material_ids())
+    on_foot = tuple(class_material_id(key) for key in (*road_classes.walking_classes, *road_classes.carrying_classes))
+    return (*((rolling,) if rolling is not None else ()), *on_foot, *stop_count_material_ids())
 
 
 def crr_for_surface(rolling_classes: CategoricalColumn, road_classes: RoadClassDefinitions, tuning: Tuning) -> np.ndarray:
@@ -406,15 +407,18 @@ class SegmentSpeedModel:
     """
 
     def __init__(self, profile: RiderProfile, spans: ProfileSpans, distance_m: np.ndarray,
-                 crr: np.ndarray, kickoffs: np.ndarray, tuning: Tuning, walking: np.ndarray | None = None) -> None:
+                 crr: np.ndarray, kickoffs: np.ndarray, tuning: Tuning, walking: np.ndarray | None = None,
+                 carrying: np.ndarray | None = None) -> None:
         """`spans`は区間の行ごとの点の間（`domain/elevation_profile.py: profile_spans`）、`distance_m`は区間の長さ、`crr`は
         区間ごとの転がり抵抗（`crr_for_surface`）、`kickoffs`は区間の止まる出来事の漕ぎ出しの回数（`domain/traffic.py: StopEvent.kickoffs`の和）、
-        `walking`は区間ごとの押して歩くか（Noneならどの区間も走る）。"""
+        `walking`・`carrying`は区間ごとの押して歩くか・担いで運ぶか（Noneならどの区間も当たらない）。"""
         shape = np.shape(distance_m)
-        walking_rows = np.zeros(shape, dtype=np.bool_) if walking is None else np.asarray(walking, dtype=np.bool_)
+        walking_rows, carrying_rows = (np.zeros(shape, dtype=np.bool_) if rows is None else np.asarray(rows, dtype=np.bool_)
+                                       for rows in (walking, carrying))
         mismatched = {name: np.shape(array) for name, array in (
-            ("crr", crr), ("kickoffs", kickoffs), ("walking", walking_rows), ("spans.start", spans.start),
-            ("spans.count", spans.count), ("spans.unknown_m", spans.unknown_m)) if np.shape(array) != shape}
+            ("crr", crr), ("kickoffs", kickoffs), ("walking", walking_rows), ("carrying", carrying_rows),
+            ("spans.start", spans.start), ("spans.count", spans.count), ("spans.unknown_m", spans.unknown_m),
+        ) if np.shape(array) != shape}
         if mismatched:
             raise ValueError(f"区間の配列の長さが揃っていません distance_m={shape} {mismatched}")
         distance = kernel_array(distance_m, np.float64)
@@ -432,6 +436,7 @@ class SegmentSpeedModel:
         power_per_force = tuning.checked("speed.extra_power_per_force", lambda v: v >= 0, "0以上")
         max_ratio = tuning.checked("speed.max_climb_power_ratio", lambda v: v >= 1, "1以上")
         walking_kmh = tuning.checked("speed.walking_kmh", lambda v: v > 0, "0より大きい")
+        carrying_kmh = tuning.checked("speed.carrying_kmh", lambda v: v > 0, "0より大きい")
         self._kickoff_extra_j = kickoff_extra_j(profile, tuning)
         #: 平地・無風の巡航速度のホイール出力（W）。体力を秒へ換算する基準（`domain/ledger_costs.py`）。
         self.flat_power_w = wheel_power_w(profile)
@@ -451,13 +456,14 @@ class SegmentSpeedModel:
         rider[_RIDER_CRUISE] = profile.cruise_speed_ms
         self._rider = rider
         constant_force, static_extra = _span_static(span_row, span_grade, crr, rider)
-        self._walking_rows = walking_rows
+        #: 区間の行ごとの、押して歩く速さ（m/s。走る行は0）。
+        self._foot_speed_rows = np.where(carrying_rows, np.float32(kmh_to_ms(carrying_kmh)),
+                                         np.where(walking_rows, rider[_RIDER_LOWEST], np.float32(0.0)))
         #: 区間の行ごとの、数える止まる出来事の漕ぎ出しの回数（押して歩く区間は0）。
-        self.kickoffs = np.where(walking_rows, 0.0, np.asarray(kickoffs, dtype=np.float64))
-        span_walking = walking_rows[span_row]
-        self._spans = _Spans(span_row, span_length, span_grade, carries & ~span_walking, constant_force, static_extra, crr,
-                             self.kickoffs, pressure_kpa, len(distance_m),
-                             span_walking)
+        self.kickoffs = np.where(self._foot_speed_rows > 0, 0.0, np.asarray(kickoffs, dtype=np.float64))
+        foot_speed = self._foot_speed_rows[span_row]
+        self._spans = _Spans(span_row, span_length, span_grade, carries & (foot_speed == 0), constant_force, static_extra,
+                             crr, self.kickoffs, pressure_kpa, len(distance_m), foot_speed)
 
     def travel_seconds(self, headwind_ms: np.ndarray, crosswind_ms: np.ndarray, temperature_c: np.ndarray) -> np.ndarray:
         """区間ごとの走行時間（秒、float64）。`headwind_ms`は進行方向への向かい風成分（正が向かい風）、`crosswind_ms`は横成分、
@@ -492,7 +498,7 @@ class SegmentSpeedModel:
         taken = range_positions(first, counts)
         return _Spans(position, spans.length[taken], spans.grade[taken], spans.carries[taken], spans.constant_force[taken],
                       spans.static_extra[taken], spans.crr[rows], spans.kickoffs[rows], spans.pressure_kpa[rows], len(rows),
-                      self._walking_rows[rows][position])
+                      self._foot_speed_rows[rows][position])
 
     def kickoff_effort_j(self, weight_exponent: float) -> float:
         """止まる出来事1回の漕ぎ出しの体力（J）に、上限の出力と平地の出力の比の`weight_exponent`乗の重みを掛けたもの（曲がる所の
@@ -516,19 +522,20 @@ class SegmentSpeedModel:
         air_extra_n = kernel_array(drag * drag_increases_m2_s2(headwind, cross, self._rider[_RIDER_CRUISE]), np.float32)
         speeds, powers = _span_speeds(spans.row, spans.constant_force, spans.static_extra, air_extra_n, headwind, cross,
                                       drag, self._rider)
-        # 押して歩く点の間は、勢いを引き継がずに（`carries`が偽）歩く速さで進む。
-        ridden = speeds[spans.walking]
-        speeds[spans.walking] = self._rider[_RIDER_LOWEST]
+        # 押して歩く点の間は、勢いを引き継がずに（`carries`が偽）押して歩く速さで進む。
+        walking = spans.walking
+        ridden = speeds[walking]
+        speeds[walking] = spans.foot_speed[walking]
         seconds, pushed = _carried_spans(spans.row, spans.length, spans.carries, spans.constant_force, speeds, powers,
                                          headwind, cross, drag, self._rider, spans.rows)
-        pushed[spans.walking] = spans.length[spans.walking] / ridden
+        pushed[walking] = spans.length[walking] / ridden
         return seconds, pushed, powers, air_extra_n
 
 
 @dataclass(frozen=True)
 class _Spans:
     """解く点の間の並び（`row`は点の間ごとの、結果の配列の位置。昇順）と、結果の配列の位置ごとの路面・漕ぎ出しの回数・気圧（kPa）と、
-    点の間ごとの押して歩くか。"""
+    点の間ごとの押して歩く速さ。"""
 
     row: np.ndarray
     length: np.ndarray
@@ -540,4 +547,9 @@ class _Spans:
     kickoffs: np.ndarray
     pressure_kpa: np.ndarray
     rows: int
-    walking: np.ndarray  # bool、点の間ごとの押して歩くか
+    foot_speed: np.ndarray  # float32、点の間ごとの押して歩く速さ（m/s。走る点の間は0）
+
+    @property
+    def walking(self) -> np.ndarray:
+        """点の間ごとの押して歩くか。"""
+        return self.foot_speed > 0
