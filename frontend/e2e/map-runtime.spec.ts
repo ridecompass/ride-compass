@@ -135,10 +135,11 @@ test("宣言された地図レイヤーを全部ONにしても、スタイル検
   expect(styleErrors).toEqual([]);
 });
 
-// ルートが見えているかを測り・収める余白は、地図の上に重ねた部品が覆う幅を含む（含まないと、ルートの端が操作列の下に隠れる）。
+// ルートを収める余白は、地図の上の段（「地図に表示する情報」と色分けの段）が覆う幅を含む（含まないと、ルートの端が上の段の下に隠れる）。
+// 右のボタンの列のように辺の一部しか覆わない部品は避けない（画面いっぱいに収めるため）。
 // 余白はMapLibreへ渡した値をデバッグログで読み、覆う幅は部品を名前で探して実寸で測る——余白を決めた側の印とは
 // 別の入力で確かめる。
-test("ルートを収めるとき、地図の上の操作部品が覆う所へルートの端を置かない", async ({ page }) => {
+test("ルートを収めるとき、地図の上の段が覆う所へルートの端を置かない", async ({ page }) => {
   const fit: { padding?: Record<"top" | "bottom" | "left" | "right", number> } = {};
   page.on("console", async (message) => {
     if (!message.text().includes("[map:viewport] 線を見せる余白")) return;
@@ -156,25 +157,12 @@ test("ルートを収めるとき、地図の上の操作部品が覆う所へ�
     const boxes = await Promise.all((await page.getByRole("button", { name }).all()).map((b) => b.boundingBox()));
     return boxes.filter((box) => box !== null);
   };
-  const rightControls = new RegExp(
-    `^(${[
-      translate("map.navigation.zoomIn"),
-      translate("map.navigation.zoomOut"),
-      translate("map.navigation.compass"),
-      translate("map.locate.label"),
-    ].join("|")})$`,
-  );
-  const depths = {
-    right: (await covers(rightControls)).map((box) => canvas.x + canvas.width - box.x),
-    // 負荷の色分けのボタンは、名前の後ろに今の色分けが続く。
-    top: (await covers(new RegExp(`^(${translate("common.burdenPaint")}|${translate("map.overlay.listName")}$)`))).map(
-      (box) => box.y + box.height - canvas.y,
-    ),
-  };
-  for (const [edge, values] of Object.entries(depths) as [keyof typeof depths, number[]][]) {
-    expect(values.length, `${edge}の辺を覆う部品が見つからない`).toBeGreaterThan(0);
-    expect(fit.padding![edge], `${edge}の余白`).toBeGreaterThanOrEqual(Math.max(...values));
-  }
+  // 負荷の色分けのボタンは、名前の後ろに今の色分けが続く。
+  const top = (
+    await covers(new RegExp(`^(${translate("common.burdenPaint")}|${translate("map.overlay.listName")}$)`))
+  ).map((box) => box.y + box.height - canvas.y);
+  expect(top.length, "上の辺を覆う部品が見つからない").toBeGreaterThan(0);
+  expect(fit.padding!.top, "上の余白").toBeGreaterThanOrEqual(Math.max(...top));
 });
 
 // 観点2: MapLibre のタイルの取り直し。取得に失敗したベクタタイルは、ソースの URL を替えても MapLibre だけでは取り直されず、

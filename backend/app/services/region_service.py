@@ -308,7 +308,8 @@ def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: fl
     roads = []
     for line, key, way_id, edge in zip(feature_lines(network, found), found.keys, found.way_ids.tolist(), first[picked].tolist(),
                                        strict=True):
-        properties = {ROAD_AT_PROPERTIES["feature_key"]: key, **materials.tile_properties(edge)}
+        properties = {ROAD_AT_PROPERTIES["feature_key"]: key, ROAD_AT_PROPERTIES["way_id"]: way_id,
+                      **materials.tile_properties(edge)}
         roads.append((way_id, RoadAt(properties=properties, layers=layer_values_at(layers, edge),
                                      shape=[(float(x), float(y)) for x, y in shapely.get_coordinates(line)],
                                      travel_along=bool(along[edge]), travel_against=bool(against[edge]))))

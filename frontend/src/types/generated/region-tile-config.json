@@ -22,6 +22,7 @@
   "roads_at": {
     "properties": {
       "feature_key": "feature_key",
+      "way_id": "way_id",
       "name": "name",
       "ref": "ref"
     }
