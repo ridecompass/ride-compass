@@ -211,7 +211,13 @@ def _pair_seconds(
         context.turn_structure, search.edge_cost, context.statics.edge_length_m, pairs.band.upper_m - first_length_m,
         transition_cost=search.transition_cost,
     )
-    middle = search.tree(context, cost_limit=min(length_limit, cost_cap))
+    if np.isfinite(cost_cap):
+        # 状態の費用＋そこから終点への下界が打ち切りを超える状態から先は、どの2つ目の見込みも打ち切りを超える（下界は一貫し、
+        # 見込みの帰りの費用以下）。長さの上界を超える状態は、下界を「打ち切り−長さの上界」で底上げすると同じ判定で落ちる。
+        bound = cost_lower_bound_to(context, leg_index + 1, fixed.end_node)
+        middle = search.tree(context, cost_limit=cost_cap, node_lower_bound=np.maximum(bound, cost_cap - length_limit))
+    else:
+        middle = search.tree(context, cost_limit=length_limit)
     candidates = pairs.candidates.copy()
     candidates[first] = False
     ids = np.flatnonzero(candidates & np.isfinite(middle.node_cost))
@@ -639,8 +645,8 @@ class RoadGraphEngine:
         前の段（`previous`の数）で返していない組を返す。
 
         2つ目の並びは1つ目ごとに1回だけ作り、計画`pairs`に残して次の段で使い回す。1つ目からの一対全木（走った道に罰を
-        置いた帰りのレグ）を、1kmあたりの費用の打ち切り`per_km_cap`（打ち切らないなら無限大）×長さの上限から1つ目までの往路の
-        費用を引いた値で打ち切る——それより高い真ん中を持つ組は、見込みの時点で`per_km_cap`より高い。2つ目は3つの区間の
+        置いた帰りのレグ）を、状態の費用に終点への下界を足した値で、1kmあたりの費用の打ち切り`per_km_cap`（打ち切らないなら無限大）×
+        長さの上限から1つ目までの往路の費用を引いた値で打ち切る——それより高い組は、見込みの時点で`per_km_cap`より高い。2つ目は3つの区間の
         見込み（`domain/route_search.py: two_relay_seconds`）の安い順に並べる。
         """
         first_count, second_count = counts
