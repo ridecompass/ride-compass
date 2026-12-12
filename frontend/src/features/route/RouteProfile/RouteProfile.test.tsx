@@ -218,6 +218,34 @@ describe("RouteProfile の横軸を広げる操作", () => {
     expect(overview(container)).toBeNull();
   });
 
+  it.each([
+    { name: "現在地が範囲より手前", progressKm: 1, travelled: [0, 0], ahead: [0, 1000] },
+    { name: "現在地が範囲より先", progressKm: 9, travelled: [0, 1000], ahead: [1000, 1000] },
+  ])(
+    "走行中に広げても、走り終えた所と残りの切り抜きで見ている範囲の全体を描く（$name）",
+    ({ progressKm, travelled, ahead }) => {
+      const { container } = render(
+        profileElement({ segments: TEN, scaleKm: 10, progressKm, riding: true, onSelect: vi.fn() }),
+      );
+      pinch(screen.getByRole("slider"), [80, 120], [0, 200]);
+      expect(axisEnds(container)).toEqual(["4.0", "6.0km"]);
+
+      // 図ごとの、切り抜きの横の範囲（描画の横座標 0〜1000 の中）。
+      const clipSpan = (group: Element) => {
+        const id = group.getAttribute("clip-path")!.match(/#([^)]+)/)![1];
+        const rect = container.querySelector(`[id="${id}"] rect`)!;
+        const x = Number(rect.getAttribute("x"));
+        return [x, x + Number(rect.getAttribute("width"))];
+      };
+      const charts = [...container.querySelectorAll("svg[data-pickable]")];
+      expect(charts.length).toBeGreaterThan(0);
+      for (const chart of charts) {
+        expect(clipSpan(chart.querySelector('[data-progress="travelled"]')!)).toEqual(travelled);
+        expect(clipSpan(chart.querySelector('[data-progress="ahead"]')!)).toEqual(ahead);
+      }
+    },
+  );
+
   it("広げた図を押して離すと、広げた範囲の中の距離の地点を選ぶ", () => {
     const onSelect = vi.fn();
     render(profileElement({ segments: TEN, scaleKm: 10, onSelect }));
