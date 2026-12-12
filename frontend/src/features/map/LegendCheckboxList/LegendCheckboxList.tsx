@@ -24,6 +24,8 @@ interface LegendCheckboxListProps {
   rowFallbackClassName?: string;
   /** 見本を呼び出し側が描く（既定は色の帯）。 */
   renderSwatch?: (entry: LegendEntry) => ReactNode;
+  /** 今は地図に描かない理由。渡すと、どのチェックも横棒にして押せなくし、理由を読み上げの説明に渡す。 */
+  unavailableReason?: string | null;
 }
 
 /** 色見本の見た目。大きさで意味を示す行だけ、色見本の大きさを地図の点へ合わせる。 */
@@ -43,14 +45,20 @@ export default function LegendCheckboxList({
   heading,
   rowFallbackClassName,
   renderSwatch,
+  unavailableReason,
 }: LegendCheckboxListProps) {
   const t = useTranslations("map.legend");
+  const unavailable = {
+    disabled: Boolean(unavailableReason),
+    "aria-description": unavailableReason ?? undefined,
+  };
   return (
     <>
       {onSetHidden && (
-        <label className="flex cursor-pointer items-center gap-1.5">
+        <label className={cn("flex items-center gap-1.5", !unavailableReason && "cursor-pointer")}>
           <Checkbox
-            checked={hiddenKeys.length === 0}
+            {...unavailable}
+            checked={unavailableReason ? "indeterminate" : hiddenKeys.length === 0}
             onCheckedChange={() => onSetHidden(hiddenAfterToggleAll(legend, hiddenKeys))}
             aria-label={heading ? t("toggleAllOf", { heading }) : t("toggleAll")}
           />
@@ -63,7 +71,8 @@ export default function LegendCheckboxList({
             <LegendRow entry={entry}>
               <label className="text-body flex items-center gap-1.5 wrap-anywhere">
                 <Checkbox
-                  checked={!hiddenKeys.includes(entry.key)}
+                  {...unavailable}
+                  checked={unavailableReason ? "indeterminate" : !hiddenKeys.includes(entry.key)}
                   onCheckedChange={() => onToggle(entry.key)}
                   aria-label={entry.label}
                 />

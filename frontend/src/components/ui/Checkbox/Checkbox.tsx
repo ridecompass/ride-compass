@@ -1,7 +1,8 @@
 import * as RadixCheckbox from "@radix-ui/react-checkbox";
 
 interface CheckboxProps {
-  checked: boolean;
+  /** `"indeterminate"`は入っているかを問わない状態で、レ点の代わりに横棒を出す（Radix Checkboxの`checked`の値）。 */
+  checked: boolean | "indeterminate";
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
   "aria-label"?: string;
@@ -20,9 +21,21 @@ export function Checkbox({ checked, onCheckedChange, ...props }: CheckboxProps) 
     >
       <span className="flex size-4.5 items-center justify-center rounded-sm border border-border-strong bg-surface group-data-[state=checked]:border-accent group-data-[state=checked]:bg-accent">
         <RadixCheckbox.Indicator>
-          <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
-            <path d="M1 4L3.5 6.5L9 1" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          {checked === "indeterminate" ? (
+            <svg width="10" height="2" viewBox="0 0 10 2" fill="none" aria-hidden="true">
+              <path d="M1 1H9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          ) : (
+            <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
+              <path
+                d="M1 4L3.5 6.5L9 1"
+                stroke="white"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
         </RadixCheckbox.Indicator>
       </span>
     </RadixCheckbox.Root>

@@ -28,7 +28,7 @@ export interface OverlayLayerChip {
   on: boolean;
   /** 行のtitle（ONにすると何が出るか）。 */
   title?: string;
-  /** 「ONにしても今は地図に何も出ない」理由（例:「拡大すると表示します」）。ある間はチェックを押せなくして行を薄くし、文は画面に
+  /** 「ONにしても今は地図に何も出ない」理由（例:「拡大すると表示します」）。ある間はチェック（▾の中の凡例のも）を横棒にして押せなくし、行を薄くし、文は画面に
    * 出さずチェックの読み上げの説明にだけ渡す。 */
   notice?: string | null;
   /** ▾を開いたときの、軸ごとの全カテゴリの内訳（表示中・非表示のどちらも含む）。 */
@@ -90,6 +90,7 @@ function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): Rea
         axes={axes}
         onEntryToggle={handlers.onLegendEntryToggle}
         onAxisSetHidden={handlers.onLegendAxisSetHidden}
+        unavailableReason={layer.notice}
       />
     </>
   );
@@ -110,7 +111,7 @@ export default function OverlayLayerRow({
   const dataStatus = useShownDataStatus(layer.dataStatus);
   const description = useRowDescription(layer.label, layer.panelHint, t("layerInfoUsage"));
   const details = useRowDetails(layer.label, panelContentFor({ ...layer, dataStatus }, handlers));
-  // 今は地図に描かない層は、チェックを押せなくし、アイコンと名前を薄くし、取得状態の丸を出さない。
+  // 今は地図に描かない層は、チェックをON/OFFによらず横棒にして押せなくし、アイコンと名前を薄くし、取得状態の丸を出さない。
   const outOfZoom = Boolean(layer.notice);
   const showStatusDot = layer.on && dataStatus != null && !outOfZoom;
   const filtered = isLegendFiltered(layer);
@@ -130,7 +131,7 @@ export default function OverlayLayerRow({
             title={title}
           >
             <Checkbox
-              checked={layer.on}
+              checked={outOfZoom ? "indeterminate" : layer.on}
               onCheckedChange={() => onToggle(layer.id, !layer.on)}
               disabled={outOfZoom}
               aria-label={layer.label}
