@@ -38,3 +38,22 @@ export function useProfileScale(segments: readonly RouteSegmentDetail[], scaleKm
     [columns, routeKm, widthKm],
   );
 }
+
+/** 距離`km`が入っている柱と、その柱の中の割合（0〜1）。範囲の外は端の柱へ寄せる。長さのある柱が無ければnull。 */
+export function columnAtKm<S extends { readonly startKm: number; readonly endKm: number }>(
+  columns: readonly S[],
+  km: number,
+): { column: S; fraction: number } | null {
+  const usable = columns.filter((column) => column.endKm > column.startKm);
+  if (usable.length === 0) return null;
+  let low = 0;
+  let high = usable.length - 1;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (km < usable[mid].endKm) high = mid;
+    else low = mid + 1;
+  }
+  const column = usable[low];
+  const fraction = (km - column.startKm) / (column.endKm - column.startKm);
+  return { column, fraction: Math.min(1, Math.max(0, fraction)) };
+}

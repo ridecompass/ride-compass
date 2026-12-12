@@ -17,8 +17,15 @@ export default defineConfig({
   use: {
     baseURL: process.env.CAPTURE_BASE_URL,
     actionTimeout: 15_000,
-    // 手元のビルドは本番の backend を別オリジンとして呼ぶが、本番の backend の CORS は本番の frontend のオリジンしか許さない。
-    launchOptions: localPort ? { args: ["--disable-web-security"] } : {},
+    launchOptions: {
+      args: [
+        // 部分のラスタ（変わった所だけを前のタイルの上へ描き直す）を止める。止めないと、同じ版を撮り直しても角の丸みの縁の
+        // 画素が値1だけ違うことがあり、前後の画像の画素の一致で見た目を変えない変更を確かめられない。
+        "--disable-partial-raster",
+        // 手元のビルドは本番の backend を別オリジンとして呼ぶが、本番の backend の CORS は本番の frontend のオリジンしか許さない。
+        ...(localPort ? ["--disable-web-security"] : []),
+      ],
+    },
   },
   projects: CHROMIUM_PROJECTS,
   webServer: localPort ? standaloneServer(localPort, process.env.CAPTURE_SERVER_DIR) : undefined,

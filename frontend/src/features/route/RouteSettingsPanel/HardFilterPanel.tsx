@@ -26,7 +26,7 @@ import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 // 「ルート設定」区分の「道路」タブ。道の区分の行ごとに、避け方の段を目盛りで選ぶ。行は画面の設定が配る見出しごとにまとめ、
-// 選べない行（自転車が通れない道）は目盛りを並べず「いつも通らない道」に名前だけを並べる。行・段の名前と色は画面の設定が配る。
+// 選べない行（自転車が通れない道）は目盛りを並べず名前だけを並べる。行・見出し・段の名前と色は画面の設定が配る。
 // 並びの上の「地図に表示」は、このタブを出している間に段を地図の道に塗るかを選ぶ。
 
 interface HardFilterPanelProps {
@@ -49,17 +49,17 @@ export default function HardFilterPanel({
   const t = useTranslations();
   const { levels } = avoidance;
   const levelOf = (row: AvoidanceRow) => avoidanceLevelOf(row, roadAvoidance);
-  const selectable = avoidance.rows.filter((row) => row.selectable);
-  const fixed = avoidance.rows.filter((row) => !row.selectable);
-  // 選べる行を見出しごとにまとめる（並びは見出しの並び、その中は行の並び）。
+  // 行を見出しごとにまとめる（並びは見出しの並び、その中は行の並び。行の無い見出しは出さない）。
   const sections = avoidance.sections
-    .map((section) => ({ ...section, rows: selectable.filter((row) => row.heading === section.key) }))
+    .map((section) => ({ ...section, rows: avoidance.rows.filter((row) => row.heading === section.key) }))
     .filter(({ rows }) => rows.length > 0);
-  const customized = (row: AvoidanceRow) => levelOf(row) !== row.default;
-  const standard = !selectable.some(customized);
+  const customized = (row: AvoidanceRow) => row.selectable && levelOf(row) !== row.default;
+  const standard = !avoidance.rows.some(customized);
+  const painted = levels.filter(isPainted);
   return (
     <div className="flex flex-col">
-      {/* 「地図に表示」と段の凡例を1行に並べ、収まらない幅でだけ凡例を折り返す。 */}
+      {/* 「地図に表示」と段の凡例を1行に並べ、収まらない幅でだけ凡例を折り返す。凡例は段の色の点を並べ、名前は両端の段だけを
+          見せて、読み上げには全部の段の名前を届ける。 */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1">
         {roadTabMap !== undefined && (
           <label className="text-body flex items-center gap-2" data-usage={t("route.hardFilter.mapUsage")}>
@@ -76,10 +76,11 @@ export default function HardFilterPanel({
         )}
         {/* 地図の色が段のどれかを、行と見出しに出る段の名前で見せる。 */}
         <MarkLegend role="group" aria-label={t("route.hardFilter.legend")}>
-          {levels.filter(isPainted).map(({ key, name, color }) => (
+          {painted.map(({ key, name, color }, index) => (
             <MarkLegendItem key={key}>
+              {index === 0 && <span>{name}</span>}
               <Dot tone="none" style={{ backgroundColor: color }} />
-              <span>{name}</span>
+              {index > 0 && <span className={cn(index < painted.length - 1 && "sr-only")}>{name}</span>}
             </MarkLegendItem>
           ))}
         </MarkLegend>
@@ -88,30 +89,6 @@ export default function HardFilterPanel({
         <p className={cn(textVariants({ variant: "note" }), "pb-1")} role="status">
           {roadTabMap.notice}
         </p>
-      )}
-      {fixed.length > 0 && (
-        <Disclosure
-          className="py-0.5 border-t border-border"
-          triggerClassName="text-body group flex items-center gap-2 py-1 font-bold"
-          bodyClassName="pb-1.5 pl-name"
-          usage={t("route.hardFilter.sectionUsage")}
-          summary={
-            <>
-              <span className="inline-flex w-mark flex-none justify-center">
-                <DisclosureChevron />
-              </span>
-              <span>{t("route.hardFilter.alwaysExcluded")}</span>
-            </>
-          }
-        >
-          <List textRows>
-            {fixed.map((row) => (
-              <li key={row.key} className="flex min-h-6 items-center">
-                <RowName label={row.label} description={row.description} />
-              </li>
-            ))}
-          </List>
-        </Disclosure>
       )}
       {sections.map(({ key, label, rows }) => {
         const changed = rows.filter(customized).length;
@@ -134,18 +111,25 @@ export default function HardFilterPanel({
               </>
             }
           >
-            <List>
-              {rows.map((row) => (
-                <li key={row.key}>
-                  <AvoidanceLevelRow
-                    label={row.label}
-                    description={row.description}
-                    levels={levels}
-                    level={levelOf(row)}
-                    onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
-                  />
-                </li>
-              ))}
+            <List textRows={!rows.some((row) => row.selectable)}>
+              {rows.map((row) =>
+                row.selectable ? (
+                  <li key={row.key}>
+                    <AvoidanceLevelRow
+                      label={row.label}
+                      description={row.description}
+                      levels={levels}
+                      level={levelOf(row)}
+                      onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
+                    />
+                  </li>
+                ) : (
+                  // 選べない行は、いつも既定の段で除くので、目盛りを並べず名前だけを置く。
+                  <li key={row.key} className="flex min-h-6 items-center">
+                    <RowName label={row.label} description={row.description} />
+                  </li>
+                ),
+              )}
             </List>
           </Disclosure>
         );

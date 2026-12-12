@@ -11,7 +11,7 @@ export function floorToDepartureStep(ms: number): number {
 }
 
 /** 出発時刻の表示ラベルを、日付と時刻に分けたもの。`now`と同じ日（日本時間）は`["9:30"]`、別日は`["9/6", "9:30"]`。
- * 時は0埋めしない——札は地図右上のアイコン列の幅に収める。 */
+ * 時は0埋めしない。 */
 export function departureLabelParts(time: Date, now: Date): string[] {
   const { month, day, hour } = jstParts(time);
   const hm = `${hour}:${formatJstMinute(time)}`;

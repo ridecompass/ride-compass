@@ -211,7 +211,7 @@ describe("地点", () => {
       to: 1,
       selected: { role: "destination" },
       waypoints: [D, A, B],
-      placedDestination: C,
+      destinationAfter: C,
       after: { role: "waypoint", index: 0 },
     },
     {
@@ -221,7 +221,7 @@ describe("地点", () => {
       to: 4,
       selected: { role: "waypoint", index: 0 },
       waypoints: [B, C],
-      placedDestination: A,
+      destinationAfter: A,
       after: { role: "destination" },
     },
   ] satisfies {
@@ -232,11 +232,11 @@ describe("地点", () => {
     selected: PointTarget;
     origin?: Coordinates;
     waypoints: Coordinates[];
-    placedDestination?: Coordinates;
+    destinationAfter?: Coordinates;
     after: PointTarget;
   }[])(
     "通る順を入れ替える: $label",
-    ({ destination, from, to, selected, origin, waypoints, placedDestination, after }) => {
+    ({ destination, from, to, selected, origin, waypoints, destinationAfter, after }) => {
       const { result, onOriginPlace } = renderPoints();
       addWaypoints(result, [A, B, C]);
       if (destination !== null) act(() => result.current.setDestination(destination));
@@ -245,7 +245,7 @@ describe("地点", () => {
       act(() => result.current.reorderPoints(from, to, O));
 
       expect(result.current.waypoints).toEqual(waypoints);
-      expect(result.current.placedDestination).toEqual(placedDestination ?? destination);
+      expect(result.current.destination).toEqual(destinationAfter ?? destination);
       if (origin === undefined) expect(onOriginPlace).not.toHaveBeenCalled();
       else expect(onOriginPlace).toHaveBeenCalledExactlyOnceWith(origin);
       expect(result.current.selectedPoint).toEqual(after);
@@ -263,8 +263,9 @@ describe("地点", () => {
 
     expect(onOriginPlace).toHaveBeenCalledExactlyOnceWith(A);
     expect(result.current.waypoints).toEqual([B, O]);
-    expect(result.current.placedDestination).toEqual(D);
     expect(result.current.selectedPoint).toEqual({ role: "waypoint", index: 1 });
+    rerender({ loop: false });
+    expect(result.current.destination).toEqual(D);
   });
 
   it("検索で選んだ地点はその役割で置く（経由地は番号を指せばそれを置き直し、指さなければ足してその経由地を選ぶ）", () => {

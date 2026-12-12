@@ -46,13 +46,13 @@ function writesOf(f, d, config) {
 // 1つのタスクの事実を読み、あるべき姿を決める（GitHub へは読むだけ）。change は、読んだ事実を決める前に変える関数。
 async function judge(gh, config, number, runs, change) {
   let f = change(await readFacts(gh, config, number, runs));
-  // 決め方が使う事実だけを、使うときに読んで決め直す（src/decide.js: Need）。
+  // 決め方が使う事実だけを、使うときに読んで決め直す（src/decide.js: Need）。読む口には change のあとの事実を渡す（下見が変えた本文で読む）。
   for (;;) {
     try {
       return { f, d: decide(f, config) };
     } catch (e) {
       if (!(e instanceof Need)) throw e;
-      f = { ...f, [e.fact]: await f.later[e.fact]() };
+      f = { ...f, [e.fact]: await f.later[e.fact](f) };
     }
   }
 }

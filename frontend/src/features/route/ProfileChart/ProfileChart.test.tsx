@@ -1,12 +1,12 @@
 /**
- * `features/route/ProfileChart/ProfileChart.tsx`——道のりに沿った図の枠（負荷の図と「重ねる情報」の図が中身を差し込む）。
+ * `features/route/ProfileChart/ProfileChart.tsx`——道のりに沿った図の枠（道のりのグラフの段ごとの図が中身を差し込む）。
  *
- * 見るもの: 長さのある区間が無ければ何も描かないこと、走行中の現在地の印（横の位置）と、始点からそこまで中身の色を抜いた薄め（候補の終わりより先は
+ * 見るもの: 長さのある区間が無ければ何も描かないこと、走行中の現在地の印（縦の位置を渡したときの横の位置）と、始点からそこまで中身の色を抜いた薄め（候補の終わりより先は
  * 終わりに寄せる）、経由地の縦の線と番号の印（走り終えた経由地は薄める）、選ばれた区間の帯とスライダーとしての値、キーボード（矢印・Home・End）と1本の指（マウス）で横になぞる・
  * 押して離す操作で選ぶ区間と地点、押しただけ・ボタンを押していない動き・縦に動き出した操作・2本目の指が加わった操作では
- * 選ばないこと、選んだ地点の線（図で選んでも地図で押しても、選んだ地点を区間の道なりに当てた所）、選ぶ受け口が無ければ見るだけの図にすること、結果の図だけに図の下の段へ図の名前を出すこと（名前が切り替えに重ならず、中身が名前と切り替えの上に描かれることは実寸で決まるので `frontend/e2e/mobile-route-result.spec.ts` が見る）。
+ * 選ばないこと、選んだ地点の線（図で選んでも地図で押しても、選んだ地点を区間の道なりに当てた所）、選ぶ受け口が無ければ見るだけの図にすること、読み上げない図（下の段の帯）は名前も役割も持たずに、なぞる操作で選ぶこと。
  *
- * ここで見ないもの: 図の中身（負荷の塗り・現在地の印の高さ） → `DifficultyProfile.test.tsx`・`RouteProfile.layers.test.tsx`。
+ * ここで見ないもの: 図の中身（標高の線・帯の塗り・現在地の印の高さ） → `RouteProfile.test.tsx`。
  * 区間の中の割合から地点を引く計算（道なりの形の上） → `lib/routeDistance.ts`。
  *
  * 差し替えたもの: グラフの実寸（`getBoundingClientRect`。テスト環境は実寸を返さない）。
@@ -49,6 +49,7 @@ type Props = {
   riding?: boolean;
   progressKm?: number | null;
   waypoints?: readonly ProfileWaypoint[];
+  decorative?: boolean;
   children?: ReactNode;
 };
 
@@ -61,6 +62,7 @@ function Chart({
   riding,
   progressKm = null,
   waypoints = [],
+  decorative,
   children = null,
 }: Props) {
   const scale = useProfileScale(segments, scaleKm);
@@ -68,10 +70,13 @@ function Chart({
     <ProfileChart
       scale={scale}
       label={LABEL}
+      height="4rem"
+      decorative={decorative}
       usage="なぞると地点を選ぶ"
       selected={selected}
       onSelect={onSelect}
       progressKm={progressKm}
+      progressMarkY={50}
       waypoints={waypoints}
       riding={riding}
     >
@@ -106,7 +111,7 @@ function lastSelection(onSelect: ReturnType<typeof vi.fn>): { segment: RouteSegm
 }
 
 /** グラフの実寸を、左端100px・幅200pxにする。 */
-function layOut(slider: HTMLElement) {
+function layOut(slider: Element) {
   vi.spyOn(slider, "getBoundingClientRect").mockReturnValue({ left: 100, width: 200 } as DOMRect);
 }
 
@@ -193,12 +198,15 @@ describe("ProfileChart", () => {
     ]);
   });
 
-  it.each([
-    [false, [LABEL]],
-    [true, []],
-  ])("結果の図（走行中 %s）は、図の下の段に図の名前を出す。走行中の図には出さない", (riding, headings) => {
-    const { container } = renderProfile({ riding });
-    expect([...container.querySelectorAll("p")].map((p) => p.textContent)).toEqual(headings);
+  it("読み上げない図は名前も役割も持たないが、押して離すとその地点を選ぶ", () => {
+    const { container, onSelect } = renderProfile({ decorative: true });
+    expect(within(container).queryByRole("slider")).toBeNull();
+    expect(within(container).queryByRole("img", { name: LABEL })).toBeNull();
+    const chart = container.querySelector("svg")!;
+    layOut(chart);
+    fireEvent.pointerDown(chart, { pointerId: 1, clientX: 250, buttons: 1 });
+    fireEvent.pointerUp(chart, { pointerId: 1, clientX: 250 });
+    expect(lastSelection(onSelect).segment).toBe(MISSING);
   });
 
   it("スライダーの値は、選ばれた区間の始まりの距離（選ばれていなければ0）", () => {

@@ -1,9 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
-import { columnAtKm } from "@/features/route/DifficultyProfile/profileGeometry";
 import { roundToDigits } from "@/lib/numberFormat";
 import { kmOfPickedPoint, pointAlongSegment } from "@/lib/routeDistance";
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -11,11 +10,8 @@ import palette from "@/types/generated/palette.json";
 import type { SelectedRouteSegment } from "@/types/route";
 
 import ProfileMarks, { type ProfileWaypoint, type ValueTick } from "./ProfileMarks";
-import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, type ProfileScale } from "./profileScale";
+import { columnAtKm, PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, type ProfileScale } from "./profileScale";
 import { useProfileGesture } from "./useProfileGesture";
-
-/** 結果の図の下の段のうち、図の名前の行（距離の目盛りの1remの下の2rem）。置き場が名前の右に重ねる部品は、この位置と高さに置く。 */
-export const PROFILE_FOOT_CONTROLS_CLASS = "top-[calc(var(--profile-chart-height,7rem)+1rem)] h-8";
 
 /** 矢印キー1回で動く距離（全長に対する割合）。 */
 const KEY_STEP_RATIO = 0.01;
@@ -24,6 +20,10 @@ interface ProfileChartProps {
   scale: ProfileScale;
   /** 図の名前。押せる図では、動かすとその地点を地図に出すことを添える。 */
   label: string;
+  /** 図の高さ（CSS の長さ）。 */
+  height: string;
+  /** 読み上げない図（同じ横軸の段の、名前のある図の下に並べる帯）。押せる図でも、なぞる操作だけを受ける。 */
+  decorative?: boolean;
   /** 押せる図の使い方の文のうち、図の読み方。選ぶ操作の文は後ろに足す。 */
   usage: string;
   selected: SelectedRouteSegment | null;
@@ -31,41 +31,40 @@ interface ProfileChartProps {
   onSelect?: (selection: SelectedRouteSegment) => void;
   /** 走行中の現在地のルートの上の距離。印を引き、始点からそこまでを走り終えた区間として薄める。 */
   progressKm?: number | null;
-  /** 現在地の印の縦の位置（0〜`PROFILE_VIEW_HEIGHT`）。無ければ図の中ほどに置く。 */
+  /** 現在地の丸い印の縦の位置（0〜`PROFILE_VIEW_HEIGHT`）。無ければ丸い印を出さない。 */
   progressMarkY?: number | null;
   /** 置いた経由地（置いた順）。縦の線と、地図のピンと同じ番号の印と、着く見込みの時刻を出す。走り終えた経由地は薄める。 */
-  waypoints: readonly ProfileWaypoint[];
+  waypoints?: readonly ProfileWaypoint[];
   /** 図の中身（`scale.xOf`の横座標と、0〜`PROFILE_VIEW_HEIGHT`の縦座標で描く）。 */
   children: ReactNode;
-  /** 図の下の1行。 */
-  caption?: ReactNode;
   /** 縦の値の目盛り（0〜`PROFILE_VIEW_HEIGHT`の縦の位置と文字）。図の左の端に重ねる。 */
   valueTicks?: readonly ValueTick[];
   /** 走行中の地図の下の図。目盛りの文字を大きくする。 */
   riding?: boolean;
 }
 
-/** 道のりに沿った図の枠。横が距離で、選んだ区間の帯・走行中の現在地・動かした地点の線を中身の上に引き、下に距離の目盛りを
- * 出す。1本の指（マウス）で横になぞるか押して離すと、その距離の地点を選ぶ（選ばない操作は
- * `features/route/ProfileChart/useProfileGesture.ts: useProfileGesture`が決める）。高さは置き場が CSS の変数
- * `--profile-chart-height` で決める（無ければ走行中の地図の下に出す図の高さ）。 */
+/** 道のりに沿った図の枠。横が距離で、選んだ区間の帯・走行中の現在地・動かした地点の線を中身の上に引く。1本の指（マウス）で横に
+ * なぞるか押して離すと、その距離の地点を選ぶ（選ばない操作は`features/route/ProfileChart/useProfileGesture.ts: useProfileGesture`が
+ * 決める）。 */
 export default function ProfileChart({
   scale,
   label,
+  height,
+  decorative = false,
   usage,
   selected,
   onSelect,
   progressKm = null,
   progressMarkY = null,
-  waypoints,
+  waypoints = [],
   children,
-  caption,
   valueTicks = [],
   riding = false,
 }: ProfileChartProps) {
   const t = useTranslations("route.profileChart");
   const clipId = `profile${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const pointerHandlers = useProfileGesture();
+  const chartRef = useRef<HTMLDivElement>(null);
   const { columns, routeKm, widthKm, xOf } = scale;
   if (routeKm <= 0) return null;
 
@@ -103,131 +102,125 @@ export default function ProfileChart({
     selectAt(next);
   }
 
+  const picking = onSelect === undefined ? {} : pointerHandlers((event) => selectAt(kmAtPointer(event)));
+  const naming = decorative
+    ? { "aria-hidden": true }
+    : onSelect === undefined
+      ? { role: "img", "aria-label": label }
+      : {
+          role: "slider",
+          tabIndex: 0,
+          "aria-label": t("slider", { label }),
+          "data-usage": t("sliderUsage", { usage }),
+          "aria-valuemin": 0,
+          "aria-valuemax": roundToDigits(routeKm, 1),
+          "aria-valuenow": roundToDigits(positionKm, 1),
+          "aria-valuetext": t("position", { km: positionKm.toFixed(1) }),
+          onKeyDown: handleKeyDown,
+        };
+
   return (
-    <div className="flex flex-col gap-0.5">
-      {/* 図の枠。結果の図は図の下に段を持ち、上の1remに距離の目盛り、下の2remに図の名前（読み上げは図の名前が持つ）を置き、名前の右は置き場が
-          重ねる部品に空けておく（`PROFILE_FOOT_CONTROLS_CLASS`）。目盛りと名前を棒に重ねない。走行中の図は低い高さで図を大きく見せるので段を持たず、
-          距離の目盛りを図の中の下の角に重ねる（スマホの地図の下の板の低い高さ）。 */}
-      <div className="rounded-sm bg-surface-2">
-        <div className="relative">
-          <svg
-            viewBox={`0 0 ${PROFILE_VIEW_WIDTH} ${PROFILE_VIEW_HEIGHT}`}
-            preserveAspectRatio="none"
-            // 押せる図は縦のなぞりだけをブラウザ（板・パネルのスクロール）へ渡し、横の動きは地点を選ぶ操作に使う。見るだけの図は
-            // どの動きもブラウザへ渡さない。
-            className="block h-[var(--profile-chart-height,7rem)] w-full touch-none data-[pickable=true]:touch-pan-y data-[pickable=true]:cursor-crosshair rounded-sm"
-            data-pickable={onSelect !== undefined}
-            {...(onSelect === undefined
-              ? { role: "img", "aria-label": label }
-              : {
-                  role: "slider",
-                  tabIndex: 0,
-                  "aria-label": t("slider", { label }),
-                  "data-usage": t("sliderUsage", { usage }),
-                  "aria-valuemin": 0,
-                  "aria-valuemax": roundToDigits(routeKm, 1),
-                  "aria-valuenow": roundToDigits(positionKm, 1),
-                  "aria-valuetext": t("position", { km: positionKm.toFixed(1) }),
-                  ...pointerHandlers((event) => selectAt(kmAtPointer(event))),
-                  onKeyDown: handleKeyDown,
-                })}
-          >
-            {selectedColumn !== undefined && (
-              <rect
-                x={xOf(selectedColumn.startKm)}
-                y={0}
-                width={Math.max(xOf(selectedColumn.endKm) - xOf(selectedColumn.startKm), 2)}
-                height={PROFILE_VIEW_HEIGHT}
-                fill={palette.semantic.inspected}
-                opacity={0.25}
-              />
-            )}
-            {travelledKm === null ? (
-              children
-            ) : (
-              <>
-                <defs>
-                  <clipPath id={`${clipId}-travelled`}>
-                    <rect x={0} y={0} width={xOf(travelledKm)} height={PROFILE_VIEW_HEIGHT} />
-                  </clipPath>
-                  <clipPath id={`${clipId}-ahead`}>
-                    <rect x={xOf(travelledKm)} y={0} width={PROFILE_VIEW_WIDTH} height={PROFILE_VIEW_HEIGHT} />
-                  </clipPath>
-                  <filter id={`${clipId}-gray`}>
-                    <feColorMatrix type="saturate" values="0" />
-                  </filter>
-                </defs>
-                {/* 走り終えた所は色を抜いて薄め、残りは元の色のまま描く。 */}
-                <g
-                  data-progress="travelled"
-                  clipPath={`url(#${clipId}-travelled)`}
-                  filter={`url(#${clipId}-gray)`}
-                  opacity={mapDisplay.route.opacities.travelled}
-                >
-                  {children}
-                </g>
-                <g data-progress="ahead" clipPath={`url(#${clipId}-ahead)`}>
-                  {children}
-                </g>
-              </>
-            )}
-            {waypoints.map(({ km }, index) => (
-              <line
-                key={index}
-                data-waypoint={index + 1}
-                x1={xOf(km)}
-                x2={xOf(km)}
-                y1={0}
-                y2={PROFILE_VIEW_HEIGHT}
-                className="stroke-current text-muted-strong"
-                strokeWidth={1}
-                strokeDasharray="3 2"
-                vectorEffect="non-scaling-stroke"
-                opacity={travelledKm !== null && km <= travelledKm ? mapDisplay.route.opacities.travelled : undefined}
-              />
-            ))}
-            {/* 現在地の線は、標高等の折れ線の色（青）と見分けるため文字の色で引き、青は地図の現在地と同じ丸い印だけに使う。 */}
-            {travelledKm !== null && (
-              <line
-                data-progress="position"
-                x1={xOf(travelledKm)}
-                x2={xOf(travelledKm)}
-                y1={0}
-                y2={PROFILE_VIEW_HEIGHT}
-                className="stroke-current text-foreground"
-                strokeWidth={2}
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-            {cursorKm !== null && (
-              <line
-                x1={xOf(cursorKm)}
-                x2={xOf(cursorKm)}
-                y1={0}
-                y2={PROFILE_VIEW_HEIGHT}
-                stroke={palette.semantic.inspected}
-                strokeWidth={2}
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-          </svg>
-          <ProfileMarks
-            xOf={xOf}
-            widthKm={widthKm}
-            waypoints={waypoints}
-            travelledKm={travelledKm}
-            progressMarkY={progressMarkY}
-            valueTicks={valueTicks}
-            riding={riding}
+    <div ref={chartRef} className="relative rounded-sm bg-surface-2">
+      <svg
+        viewBox={`0 0 ${PROFILE_VIEW_WIDTH} ${PROFILE_VIEW_HEIGHT}`}
+        preserveAspectRatio="none"
+        // 押せる図は縦のなぞりだけをブラウザ（板・パネルのスクロール）へ渡し、横の動きは地点を選ぶ操作に使う。見るだけの図は
+        // どの動きもブラウザへ渡さない。
+        className="block w-full touch-none data-[pickable=true]:touch-pan-y data-[pickable=true]:cursor-crosshair rounded-sm"
+        style={{ height }}
+        data-pickable={onSelect !== undefined}
+        {...naming}
+        {...picking}
+      >
+        {selectedColumn !== undefined && (
+          <rect
+            x={xOf(selectedColumn.startKm)}
+            y={0}
+            width={Math.max(xOf(selectedColumn.endKm) - xOf(selectedColumn.startKm), 2)}
+            height={PROFILE_VIEW_HEIGHT}
+            fill={palette.semantic.inspected}
+            opacity={0.25}
           />
-        </div>
-        {!riding && (
-          <p aria-hidden="true" className="text-caption mt-4 flex h-8 items-center px-1.5 text-muted-strong">
-            {label}
-          </p>
         )}
-      </div>
-      {caption}
+        {travelledKm === null ? (
+          children
+        ) : (
+          <>
+            <defs>
+              <clipPath id={`${clipId}-travelled`}>
+                <rect x={0} y={0} width={xOf(travelledKm)} height={PROFILE_VIEW_HEIGHT} />
+              </clipPath>
+              <clipPath id={`${clipId}-ahead`}>
+                <rect x={xOf(travelledKm)} y={0} width={PROFILE_VIEW_WIDTH} height={PROFILE_VIEW_HEIGHT} />
+              </clipPath>
+              <filter id={`${clipId}-gray`}>
+                <feColorMatrix type="saturate" values="0" />
+              </filter>
+            </defs>
+            {/* 走り終えた所は色を抜いて薄め、残りは元の色のまま描く。 */}
+            <g
+              data-progress="travelled"
+              clipPath={`url(#${clipId}-travelled)`}
+              filter={`url(#${clipId}-gray)`}
+              opacity={mapDisplay.route.opacities.travelled}
+            >
+              {children}
+            </g>
+            <g data-progress="ahead" clipPath={`url(#${clipId}-ahead)`}>
+              {children}
+            </g>
+          </>
+        )}
+        {waypoints.map(({ km }, index) => (
+          <line
+            key={index}
+            data-waypoint={index + 1}
+            x1={xOf(km)}
+            x2={xOf(km)}
+            y1={0}
+            y2={PROFILE_VIEW_HEIGHT}
+            className="stroke-current text-muted-strong"
+            strokeWidth={1}
+            strokeDasharray="3 2"
+            vectorEffect="non-scaling-stroke"
+            opacity={travelledKm !== null && km <= travelledKm ? mapDisplay.route.opacities.travelled : undefined}
+          />
+        ))}
+        {/* 現在地の線は文字の色で引き、青は地図の現在地と同じ丸い印だけに使う。 */}
+        {travelledKm !== null && (
+          <line
+            data-progress="position"
+            x1={xOf(travelledKm)}
+            x2={xOf(travelledKm)}
+            y1={0}
+            y2={PROFILE_VIEW_HEIGHT}
+            className="stroke-current text-foreground"
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+        {cursorKm !== null && (
+          <line
+            x1={xOf(cursorKm)}
+            x2={xOf(cursorKm)}
+            y1={0}
+            y2={PROFILE_VIEW_HEIGHT}
+            stroke={palette.semantic.inspected}
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+      </svg>
+      <ProfileMarks
+        chartRef={chartRef}
+        xOf={xOf}
+        widthKm={widthKm}
+        waypoints={waypoints}
+        travelledKm={travelledKm}
+        progressMarkY={progressMarkY}
+        valueTicks={valueTicks}
+        riding={riding}
+      />
     </div>
   );
 }

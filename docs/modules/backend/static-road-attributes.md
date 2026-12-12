@@ -611,7 +611,7 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
 フィーチャーは道の種類（`domain/footpaths.py: FootpathKind`。階段・歩道橋・地下道・それ以外）を持ち、同じ種類でつながる道を1本の線につなぐ。
 階段は橋・地下にあっても階段にする。配信は道の線のタイルの名簿（`services/region_service.py: ROAD_TILE_LAYERS`）の1つとして、ほかの層と
 同じ骨格・キャッシュで配り、全部の道を描くズーム（`domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`）から描く（引いた地図では細い道を
-見分けられない）。道の生データだけを読むので、道の区分の書き換えでは変わらない。
+見分けられない）。載る道は道路網に無い道なので、道路網から外す決まり（`batch/derive_topology.py`の、道の区分の車道に付く区分と行き止まりの枝）で決まる。道の区分の車道に付く区分を書き換えても、派生を作り直すまでは変わらず、作り直して入れ替えたあとに地域タイルを捨てる（`region_tile_cache.py: discard_region_tiles`）と変わる。
 
 ### 点のタイル（`point_tile_layers.py`・`RegionService.get_point_tile`）
 

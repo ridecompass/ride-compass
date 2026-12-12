@@ -6,7 +6,7 @@ import { translate } from "@/i18n/config";
 
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
-import { DISTANCE_STEP_KM } from "@/features/route/savedConditions";
+import { DISTANCE_STEP_KM } from "@/features/route/generationConditions";
 import { Toggle } from "@/components/ui/Toggle/Toggle";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";

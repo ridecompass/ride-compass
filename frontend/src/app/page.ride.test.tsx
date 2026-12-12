@@ -78,7 +78,7 @@ describe("走行モード", () => {
     expect(screen.getByRole("group", { name: translate("ride.bar.label") })).toBeInTheDocument();
     expect(shownWhileIdle()).toEqual([null, null, null]);
     const chart = within(rideProfile()!).getByRole("slider", {
-      name: new RegExp(`^${translate("route.difficulty.chart")}`),
+      name: new RegExp(`^${translate("route.profile.chart")}`),
     });
     expect(selectedSectionOnMap()).toEqual([]);
     fireEvent.keyDown(chart, { key: "Home" });
@@ -88,7 +88,6 @@ describe("走行モード", () => {
     clickMap(HERE);
     expect(selectedSectionOnMap()).toEqual([]);
     // グラフに表示する情報は、ページが持つ1つの選択（はじめは標高）を走行中の図にも渡す。
-    await user.click(within(rideProfile()!).getByRole("tab", { name: translate("route.profile.layerPicker") }));
     await user.click(within(rideProfile()!).getByRole("button", { name: translate("route.profile.layerPicker") }));
     expect(
       within(screen.getByRole("dialog")).getByRole("checkbox", { name: translate("route.profile.elevation") }),

@@ -218,7 +218,6 @@ def axis_facts(settings: ModelSettings, materials: Mapping[str, MaterialColumn],
                ascent_m: float | None, stops: float) -> dict[str, AxisFact]:
     """費用の軸id→その軸の秒の元になった事実（その軸の換算ルールが読む値を1つ）。数える軸（`penalty_by_axis`の軸）だけで、
     求められない事実は載せない。`materials`の列は行`rows`で引き、`distance_m`・`penalty_by_axis`は`rows`の並び。
-    ルートの事実と道の窓が、どちらもここで作る。
 
     - 数で言う体力の費目は、費目の決まり（`domain/cost_axes.py: EffortNumberFact.shown`）が登り`ascent_m`・止まる回数`stops`から
       取る値（決まりが事実を出さない費目は載せない）。
@@ -608,13 +607,6 @@ class LegCostComposer:
     def _burden_per_km(self) -> dict[str, np.ndarray]:
         """道のストレスの軸id→区間ごとの1kmあたりの重さ。"""
         return burden_weights(self._settings.cost_axes, self._parameters, self._materials, self._burden_fills)
-
-    def axis_facts(self, rows: np.ndarray, penalty_by_axis: Mapping[str, np.ndarray], ascent_m: float | None,
-                   turn_kickoffs: float) -> dict[str, AxisFact]:
-        """切り出した区間の順の行`rows`を通る経路の、軸ごとの事実（`axis_facts`）。`penalty_by_axis`は`rows`の並び。止まる回数には、
-        曲がる所の漕ぎ出し`turn_kickoffs`回を足す。"""
-        return axis_facts(self._settings, self._materials, rows, self.distance_m[rows], penalty_by_axis,
-                          ascent_m, float(self._travel_inputs.model.kickoffs[rows].sum()) + turn_kickoffs)
 
     def turn_penalty_by_axis(self, kickoffs: float) -> dict[str, float]:
         """曲がる所の漕ぎ出し`kickoffs`回の代償の秒（軸id → 秒。`LedgerCosts.turn_penalty_by_axis`）。"""

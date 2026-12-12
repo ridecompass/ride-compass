@@ -1,7 +1,7 @@
 /**
  * 生成の条件（`useGenerationConditions.ts`）——周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方を返し、
  * 形を切り替えると選んでいる地点を既定へ戻す。保存する値（地点以外）は開き直しても残る。倍率は、費用の軸の一覧が届いた後に、
- * 今の軸のものだけを送る。
+ * 今の軸のものだけを送る。名前を付けて端末に保存していたコースの値は、読み込みのときに消す。
  *
  * ここで見ないもの:
  * - 地点（出発地以外）の置き方・動かし方・消し方と、検索・名前のある点で置いた地点の候補と、周回の間に覚えておく目的地 →
@@ -42,17 +42,18 @@ beforeEach(() => {
 });
 
 describe("周回と距離の目標", () => {
-  // 距離の目標は、選んだ値（周回の間も覚えておく値）を見る。
   it.each([
-    { label: "周回", initial: true, read: "loop", set: "setLoop" },
+    { label: "周回", initial: true, read: "loop", set: "switchShape" },
     { label: "距離の目標", initial: false, read: "distanceTargeted", set: "setDistanceTargeted" },
   ] as const)("$labelは既定で $initial で、変えたことは開き直しても残る", ({ initial, read, set }) => {
     const first = renderConditions();
-    expect(first.result.current.snapshot[read]).toBe(initial);
+    // 周回の間は距離の目標をいつも送るので、目的地へ向かう形で見る（周回の行は既定を見てから切り替える）。
+    if (read === "distanceTargeted") act(() => first.result.current.switchShape(false));
+    expect(first.result.current[read]).toBe(initial);
 
     act(() => first.result.current[set](!initial));
 
-    expect(reopen(first).result.current.snapshot[read]).toBe(!initial);
+    expect(reopen(first).result.current[read]).toBe(!initial);
   });
 
   it("形を目的地へ切り替えると、出発地を選んでいても、目的地が無ければ目的地を選ぶ", () => {
@@ -104,5 +105,17 @@ describe("道ごとの避け方", () => {
     act(() => first.result.current.setRoadAvoidance({ gravel: "exclude" }));
 
     expect(reopen(first).result.current.roadAvoidance).toEqual({ gravel: "exclude" });
+  });
+});
+
+describe("保存していたコース", () => {
+  it("名前を付けて端末に保存していたコースの値は、読み込みのときに端末から消す", () => {
+    const keys = ["ridecompass:saved-courses", "ridecompass:saved-conditions"];
+    for (const key of keys)
+      window.localStorage.setItem(key, JSON.stringify([{ name: "週末", loop: true, distance: "30" }]));
+
+    renderConditions();
+
+    for (const key of keys) expect(window.localStorage.getItem(key)).toBeNull();
   });
 });

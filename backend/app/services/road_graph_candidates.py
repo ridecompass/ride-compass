@@ -22,7 +22,6 @@ from app.domain.route_road_classes import SegmentClassReader
 from app.domain.route import (
     COST_SECONDS_DECIMALS,
     PenaltyBreakdown,
-    RouteFacts,
     merge_penalty_breakdowns,
     EdgeSegment,
     EvaluatedRoute,
@@ -258,7 +257,6 @@ def _build_candidate(
         for edge in edges_in_path]))
     turns = _route_turns(context.turn_structure, orientation.path, orientation.entries, edges_in_path, along_km)
     turn_kickoffs = float(sum(orientation.turn_kickoffs))
-    facts = _route_facts(orientation, context, elevation_gain_m, turn_kickoffs)
     add_elapsed_ms(context.evaluate_steps_ms, "segments", segments_started)
     bins_started = start_timer()
     # 候補の内訳は丸める前の区間から足す（丸めたビンを足すと、丸めの分が候補の内訳へ積もる）。区間は通った道の分なので、通る道筋で
@@ -289,7 +287,6 @@ def _build_candidate(
         segments=bins,
         cost_seconds=round(orientation.cost_seconds, COST_SECONDS_DECIMALS),
         penalty=penalty,
-        facts=facts,
         # 所要時間＝区間の走行時間＋停止の待ち＋ターンの待ち（最後の区間を抜けた時刻）。
         estimated_duration_seconds=duration_seconds,
         wind_previous_run_from=context.composer.previous_run_from((duration_seconds or 0.0) / 3600),
@@ -374,18 +371,6 @@ def _segment_penalties(orientation: _Orientation) -> list[_SegmentPenalty]:
         ]
 
     return _per_segment(orientation.reads, len(orientation.edges), of)
-
-
-def _route_facts(orientation: _Orientation, context: RoadGraphContext, elevation_gain_m: float | None,
-                 turn_kickoffs: float) -> RouteFacts:
-    """経路の事実（`domain/leg_costs.py: LegCostComposer.axis_facts`）。軸ごとの秒は区間を通る時刻の値で、止まる回数には
-    曲がる所の漕ぎ出し`turn_kickoffs`回を足す。"""
-    rows = np.asarray(orientation.rows, dtype=np.int64)
-    penalty_by_axis = {axis_id: np.empty(len(rows)) for axis_id in orientation.reads[0].values.penalty_by_axis}
-    for read in orientation.reads:
-        for axis_id, seconds in penalty_by_axis.items():
-            seconds[read.indices] = read.values.penalty_by_axis[axis_id]
-    return RouteFacts(axes=context.composer.axis_facts(rows, penalty_by_axis, elevation_gain_m, turn_kickoffs))
 
 
 _TURN_DIRECTION = {TurnKind.LEFT: "left", TurnKind.RIGHT: "right", TurnKind.UTURN: "uturn"}

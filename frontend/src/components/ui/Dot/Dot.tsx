@@ -11,7 +11,6 @@ export const dotVariants = cva("inline-block size-2 shrink-0 rounded-full", {
       /** 取得したが空（中空）。 */
       empty: "border border-current opacity-70",
       error: "bg-danger",
-      accent: "bg-accent",
       warning: "bg-warning-strong",
       neutral: "bg-border",
       /** 場所だけ取って何も描かない（行の頭をそろえる）。 */

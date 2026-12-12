@@ -91,13 +91,21 @@ export function useRouteGeneration({
   }, [runningSince]);
 
   // 目的地は周回の間を外した値（覚えている目的地は送らない）。距離の目標を送るかも、周回の間はいつも送る値。
-  const { costPreference, destination, distanceTargeted } = conditions;
-  const { loop, distance, waypoints, maxRoutes, roadAvoidance } = conditions.snapshot;
+  const {
+    loop,
+    distanceTargeted,
+    distanceInput,
+    maxRoutesInput,
+    waypoints,
+    destination,
+    roadAvoidance,
+    costPreference,
+  } = conditions;
   // いまの条件から生成の入力を組み立てる。`destinationOverride`はbackendが補正した目的地。
   const buildCurrentGenerationInput = (destinationOverride?: Coordinates): GenerationInput => ({
     origin,
-    distanceKm: distanceTargeted ? Number(distance) : null,
-    maxRoutes: Number(maxRoutes),
+    distanceKm: distanceTargeted ? Number(distanceInput) : null,
+    maxRoutes: Number(maxRoutesInput),
     assumedSpeedKmh,
     startTime: departure.at,
     startTimePinned: departure.pinned,

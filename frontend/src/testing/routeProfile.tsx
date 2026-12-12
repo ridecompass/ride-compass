@@ -1,6 +1,5 @@
 // 道のりのグラフ（`features/route/RouteProfile/RouteProfile.tsx`）を描く足場。画面の設定（路面の種類・トンネルの道の層）の
-// 応答を置き、東へ1kmずつ進む区間と、既定の受け口を渡した図を組む。`RouteProfile.test.tsx`と、「重ねる情報」の図を見る
-// `RouteProfile.layers.test.tsx`が使う。
+// 応答を置き、東へ1kmずつ進む区間と、既定の受け口を渡した図を組む。`RouteProfile.test.tsx`と、区間の小窓のテストが使う。
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
@@ -8,8 +7,10 @@ import { vi } from "vitest";
 
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import { translate } from "@/i18n/config";
+import { costAxisCatalogFromResponse } from "@/hooks/useCostAxisCatalog";
 import { serveClientConfig } from "@/testing/backendServer";
 import { clientConfigResponse, roadClass, roadClassCatalog, roadMapLayer } from "@/testing/clientConfig";
+import { costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
 import { makeRouteSegment, penaltyFields } from "@/testing/routeFixtures";
 import type { RouteSegmentDetail } from "@/types/route";
 
@@ -29,18 +30,15 @@ export function serveProfileCatalog() {
   serveClientConfig(clientConfigResponse({ road_classes: roadClassCatalog({ map_layers: ROAD_LAYERS }) }));
 }
 
-/** 道のりのグラフが負荷を積む費用の軸。 */
-export const PROFILE_COST_CATALOG = {
-  axes: [
-    { axisId: "ascent", label: "登坂", iconId: "" },
-    { axisId: "vibration", label: "振動", iconId: "" },
-  ],
-  axisColors: { ascent: "rgb(18, 52, 86)", vibration: "rgb(86, 52, 18)" },
-  loaded: true,
-  failed: false,
-};
+/** 道のりのグラフの負荷の帯を塗るレンズ（総合と、登坂・振動の軸）。段の境目は、1kmあたり40秒の`CLIMB`と0秒の区間を別の段に分ける。 */
+export const PROFILE_COST_CATALOG = costAxisCatalogFromResponse(
+  costAxisCatalog(
+    costAxisEntry("ascent", { label: "登坂", lens: { thresholds: [10, 30] } }),
+    costAxisEntry("vibration", { label: "振動", lens: { thresholds: [10, 30] } }),
+  ),
+);
 
-/** ルート全体の代償の内訳（積む負荷の一覧の行）。 */
+/** ルート全体の代償の内訳（負荷の段の見出し）。 */
 const PROFILE_PENALTY = {
   axis_seconds: { ascent: 40, vibration: 0 },
   preferred_seconds: 0,
@@ -89,7 +87,9 @@ export function profileElement(props: Partial<Props> = {}) {
       segments={[CLIMB, UNKNOWN]}
       catalog={PROFILE_COST_CATALOG}
       penalty={PROFILE_PENALTY}
-      facts={{}}
+      elevationGainM={20}
+      lens="unselected"
+      mapTheme="light"
       scaleKm={2}
       selected={null}
       layers={{ ids: ["elevation"], toggle: vi.fn() }}
@@ -100,7 +100,7 @@ export function profileElement(props: Partial<Props> = {}) {
   );
 }
 
-/** `profileElement`を描き、重ねる情報を切り替える知らせの受け口と、描き直す関数を返す。 */
+/** `profileElement`を描き、出す情報を切り替える知らせの受け口と、描き直す関数を返す。 */
 export function renderProfile(props: Partial<Props> = {}) {
   const toggle = vi.fn();
   const { rerender } = render(profileElement({ layers: { ids: ["elevation"], toggle }, ...props }));
@@ -108,5 +108,5 @@ export function renderProfile(props: Partial<Props> = {}) {
 }
 
 export async function openLayers() {
-  await userEvent.click(screen.getByRole("tab", { name: translate("route.profile.layerPicker") }));
+  await userEvent.click(screen.getByRole("button", { name: translate("route.profile.layerPicker") }));
 }

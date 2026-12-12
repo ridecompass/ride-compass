@@ -4,7 +4,7 @@
  * `NO_DATA_LEGEND_BAND`から引く——凡例が別に色を持つと、地図とチップの色が静かに食い違う。
  */
 import { translate } from "@/i18n/config";
-import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
+import { dashedSwatch, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY, roadTrackRows } from "@/lib/mapDisplay/roadTracks";
 import type { RoadMapLayerView } from "@/types/route";
@@ -66,8 +66,7 @@ export function regulationLegendAxes(theme: MapTheme): SceneLegendAxis[] {
   });
 }
 
-/** 歩行者用の道の凡例。行は道の種類で、見本は地図と同じ色の線に、地図と同じ割合の破線を描く（地図の破線の長さは線の太さに
- * 掛けた倍率）。 */
+/** 歩行者用の道の凡例。行は道の種類で、見本は地図と同じ色の線に、地図と同じ割合の破線を描く。 */
 export function footpathLegendAxes(theme: MapTheme): SceneLegendAxis[] {
   const color = footpathColor(theme);
   return [
@@ -75,21 +74,14 @@ export function footpathLegendAxes(theme: MapTheme): SceneLegendAxis[] {
       layerId: FOOTPATH.layerId,
       axisId: FOOTPATH.layerId,
       label: "",
-      entries: FOOTPATH_KINDS.map(([key, spec]) => {
-        const dash = spec.dash?.map((length) => length * spec.widthPx);
-        return {
-          key,
-          label: spec.label,
-          description: spec.description,
-          color,
-          line: true as const,
-          ...(dash === undefined
-            ? {}
-            : {
-                pattern: `repeating-linear-gradient(90deg, ${color} 0 ${dash[0]}px, transparent ${dash[0]}px ${dash[0] + dash[1]}px)`,
-              }),
-        };
-      }),
+      entries: FOOTPATH_KINDS.map(([key, spec]) => ({
+        key,
+        label: spec.label,
+        description: spec.description,
+        color,
+        line: true as const,
+        ...(spec.dash === null ? {} : { pattern: dashedSwatch(color, spec.dash, spec.widthPx) }),
+      })),
     },
   ];
 }
