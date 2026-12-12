@@ -20,8 +20,11 @@ const PLACES: Places = {
   W: [139.03, 34.99],
 };
 
+/** 地点の名前の並び（1文字ずつ）を通る経路（区間は隣の地点どうし）。 */
+export const through = (names: string) => routeThrough(PLACES, [...names]);
+
 /** 地点の名前の並び（1文字ずつ）を通る経路の形。 */
-export const shape = (names: string) => routeShape(routeThrough(PLACES, [...names]));
+export const shape = (names: string) => routeShape(through(names));
 
 export const candidate = (id: string, names: string) => ({ id, shape: shape(names) });
 

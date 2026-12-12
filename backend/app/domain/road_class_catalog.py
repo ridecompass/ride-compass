@@ -22,7 +22,6 @@ from app.domain.road_avoidance import (
 )
 from app.domain.tuning import Tuning
 from app.domain.map_display import BICYCLE_RESTRICTION_LABEL, BICYCLE_RESTRICTION_LAYER_ID
-from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM
 from app.domain.road_classes import (
     RoadClassDefinitions,
     by_sort_order,
@@ -87,9 +86,6 @@ class AvoidanceRowView(StrictModel):
     default: AvoidanceLevel
     #: 選べない行（0次ハードフィルタ。いつも`default`の段で、要求の段を読まない）か。
     selectable: bool
-    #: 引いた地図（`RoadClassCatalog.detail_classes_min_zoom`より引いた地図）で描かない区分
-    #: （`domain/road_classes.py: RoadClassDefinitions.detail_classes`）の行か。法の決まりの行は区分でないので偽。
-    detail: bool
 
 
 class RoadAvoidanceView(StrictModel):
@@ -104,9 +100,6 @@ class RoadAvoidanceView(StrictModel):
 class RoadClassCatalog(StrictModel):
     map_layers: list[RoadMapLayerView]
     avoidance: RoadAvoidanceView
-    #: 引いた地図で描かない区分（`domain/road_classes.py: RoadClassDefinitions.detail_classes`）の道を、地図のタイル・レンズ・
-    #: 押した道の小窓が描き始めるズーム。これより引いた地図はその道を省く。省く区分が無ければNone。
-    detail_classes_min_zoom: int | None
 
 
 def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> RoadClassCatalog:
@@ -154,7 +147,6 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             description=spec.description,
             default="exclude",
             selectable=False,
-            detail=False,
         )
         for name, spec in ALWAYS_EXCLUDED_RULES.items()
     ]
@@ -168,7 +160,6 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             description=row.road_class.description,
             default=row.default_level,
             selectable=True,
-            detail=row.class_key in definitions.detail_classes.get(row.classification_key, ()),
         )
         for row in avoidance
     ]
@@ -192,5 +183,4 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             ],
             rows=rows,
         ),
-        detail_classes_min_zoom=ROAD_SURFACE_ALL_WAYS_MIN_ZOOM if definitions.detail_classes else None,
     )

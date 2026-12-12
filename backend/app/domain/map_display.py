@@ -14,7 +14,7 @@ from app.domain.msm_grid import MSM_GRID_MIN_ZOOM
 from app.domain.place_search import ADDRESS_AREA_ATTRIBUTIONS
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES, PRIMARY_ATTRIBUTES_BY_ID
 from app.domain.registry import DisplayAxisSpec, TileKind
-from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
+from app.domain.region import FOOTPATH_TILE_MIN_ZOOM, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
 from app.domain.weather_elements import (
     MSM_FORECAST_HOURS,
     WEATHER_LAYER_GROUPS,
@@ -73,8 +73,6 @@ class MapLayerDataSource(NamedTuple):
     key: str
     #: このズーム未満では配信されない（ONにしても地図には何も出ない）。無いものはNone。
     min_zoom: int | None = None
-    #: 引いた地図で描かない区分（`domain/road_classes.py: RoadClassDefinitions.detail_classes`）の道を、路面タイルと同じズームまで省くか。
-    leaves_out_detail_classes: bool = False
 
 
 class RoadTileSource(NamedTuple):
@@ -84,20 +82,18 @@ class RoadTileSource(NamedTuple):
     name: TileKind
     #: 配る一番引いたズーム。
     min_zoom: int
-    #: 引いた地図で描かない区分の道を、路面タイルと同じズームまで省くか。
-    leaves_out_detail_classes: bool = False
 
     @property
     def data_source(self) -> MapLayerDataSource:
-        return MapLayerDataSource(self.name, self.min_zoom, self.leaves_out_detail_classes)
+        return MapLayerDataSource(self.name, self.min_zoom)
 
 
 #: 道の線の層（管理DBの区分を描く）の絵の出所。
-ROAD_SURFACE_TILE = RoadTileSource("road_surface", ROAD_SURFACE_TILE_MIN_ZOOM, leaves_out_detail_classes=True)
+ROAD_SURFACE_TILE = RoadTileSource("road_surface", ROAD_SURFACE_TILE_MIN_ZOOM)
 #: 参考の層（警察の台帳の交通規制）の絵の出所。
-REGULATION_REFERENCE_TILE = RoadTileSource("regulation_reference", ROAD_TILE_MIN_ZOOM, leaves_out_detail_classes=True)
-#: 歩行者用の道の層の絵の出所。地図が細い道を描き始めるズームから配る。
-FOOTPATH_TILE = RoadTileSource("footpath", ROAD_SURFACE_ALL_WAYS_MIN_ZOOM)
+REGULATION_REFERENCE_TILE = RoadTileSource("regulation_reference", ROAD_TILE_MIN_ZOOM)
+#: 歩行者用の道の層の絵の出所。
+FOOTPATH_TILE = RoadTileSource("footpath", FOOTPATH_TILE_MIN_ZOOM)
 
 #: タイルで配る一次属性の系統（`domain/registry.py: TileKind`の名前）。道の線の層の情報源は`ROAD_SURFACE_TILE`。
 #: 情報源の名前にそのまま使う。
@@ -113,7 +109,7 @@ _LENS_DATA_SOURCE = "lens"
 #: 読むレイヤーの1つだけ書き忘れても型が通り、その行だけ案内が出ない。
 MAP_LAYER_DATA_SOURCES: tuple[MapLayerDataSource, ...] = (
     ROAD_SURFACE_TILE.data_source,
-    MapLayerDataSource(_LENS_DATA_SOURCE, ROAD_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
+    MapLayerDataSource(_LENS_DATA_SOURCE, ROAD_TILE_MIN_ZOOM),
     REGULATION_REFERENCE_TILE.data_source,
     FOOTPATH_TILE.data_source,
     *(MapLayerDataSource(kind, ROAD_TILE_MIN_ZOOM) for kind in _TILE_KINDS),
@@ -595,6 +591,13 @@ ROUTE_LINE_OPACITIES: dict[str, float] = {
 
 #: 破線の刻み。実線との違いが読める最小の組み合わせ。
 ROUTE_SPLICE_DASH: tuple[float, ...] = (2, 1.5)
+
+#: 区間の入れ替えで、選んでいる入れ替え先が分かれる所と戻る所の印（px）。点はルートの線の上に置く。輪は地点のピンと
+#: 重なる端に置く——ピンは地図の上に重なる部品でどの層より前に出るので、輪の半径はピンより大きくし、ピンの外へはみ出して見せる。
+#: ピンと重なるかは、地図の上で端とピンの間が輪の半径以内かで決める。
+ROUTE_SPLICE_END_PX: dict[str, float] = {"dotRadius": 6, "dotStroke": 2, "ringRadius": 24, "ringStroke": 4}
+#: 区間の入れ替えで、選んでいる入れ替え先と外れる区間へ寄せるときの倍率の上限。短い区間で寄りすぎて、周りの道が分からなくならない所。
+ROUTE_SPLICE_FIT_MAX_ZOOM = 17
 
 #: 進行方向の矢印。大きさはズームに追従させる——固定ピクセルだと、拡大するほど
 #: 周囲の道路だけが太くなり矢印が相対的に小さく見える。

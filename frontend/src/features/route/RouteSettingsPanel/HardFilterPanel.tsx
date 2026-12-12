@@ -117,11 +117,6 @@ export default function HardFilterPanel({
                     <AvoidanceLevelRow
                       label={row.label}
                       description={row.description}
-                      zoomToShow={
-                        row.detail && roadTabMap?.detailRowsNotice
-                          ? { notice: roadTabMap.detailRowsNotice, onPress: roadTabMap.onZoomToDetailRows }
-                          : null
-                      }
                       levels={levels}
                       level={levelOf(row)}
                       onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
@@ -170,16 +165,12 @@ function RowName({ label, description }: { label: string; description: string })
 function AvoidanceLevelRow({
   label,
   description,
-  zoomToShow,
   levels,
   level,
   onLevelChange,
 }: {
   label: string;
   description: string;
-  /** 今の拡大率では地図に色を付けない間だけある。名前の前に、押すと`onPress`で地図を拡大する拡大の印を出し、理由の文`notice`は
-   * 目盛りの読み上げの説明にだけ渡す（目盛りは地図の色によらずルートに効くので、押せるままにする）。 */
-  zoomToShow: { notice: string; onPress: () => void } | null;
   levels: RoadAvoidanceView["levels"];
   level: AvoidanceLevel;
   onLevelChange: (level: AvoidanceLevel) => void;
@@ -189,14 +180,8 @@ function AvoidanceLevelRow({
   const prefers = levels[0]?.color != null;
   return (
     <LevelRow
-      name={
-        <>
-          {zoomToShow && <ZoomToShowButton inline target={label} onPress={zoomToShow.onPress} />}
-          <RowName label={label} description={description} />
-        </>
-      }
+      name={<RowName label={label} description={description} />}
       aria-label={t("route.hardFilter.scale", { label })}
-      aria-description={zoomToShow?.notice}
       usage={t("route.hardFilter.scaleUsage", {
         wording: routeGenerateConfig.avoidance_multiplier_wording,
         prefers: String(prefers),

@@ -266,8 +266,7 @@
       "cancel": "キャンセル",
       "cancelUsage": "区間の入れ替えをやめて、候補へ戻ります。入れ替えた区間は元に戻ります。",
       "heading": "区間の入れ替え",
-      "info": "区間の入れ替えの説明",
-      "guide": "分かれて出る線を押すと、その道へ入れ替えます。棒は左ほど負荷が減ります。",
+      "guide": "地図の線か左右の矢印で入れ替え先を選び、「{swap}」で入れ替えます。棒は左ほど負荷が減ります。",
       "applied": "{count}回入れ替えました",
       "undo": "1つ前に戻す",
       "undoUsage": "直前の入れ替えを1つ取り消します。",
@@ -275,6 +274,14 @@
       "resetUsage": "入れ替えをすべて取り消して、元の候補に戻します。",
       "preview": "評価する",
       "previewUsage": "いまの入れ替えを評価し、距離・所要時間・負荷が元の候補からどう変わるかを出します。",
+      "previousSwap": "前の入れ替え先",
+      "previousSwapUsage": "1つ前の入れ替え先を選び、地図をそこへ寄せます。",
+      "nextSwap": "次の入れ替え先",
+      "nextSwapUsage": "次の入れ替え先を選び、地図をそこへ寄せます。",
+      "swapPosition": "{index}/{count}",
+      "swapPositionLabel": "入れ替え先 {count}件中{index}件目",
+      "swap": "この道に入れ替える",
+      "swapUsage": "地図で選んだ道へ、今のルートの灰色の区間を入れ替えます。",
       "apply": "この形で決める",
       "applyUsage": "いまの入れ替えで作ったルートを、組み合わせたルートに加えます。元のルートは残ります。",
       "unavailable": "この候補には通る道の情報が無いため、入れ替えられる区間を表示できません。",
@@ -282,7 +289,6 @@
       "switchToSame": "「{name}」に切り替える",
       "switchToSameUsage": "区間の入れ替えを閉じて、この組み合わせと同じ道の候補を選びます。",
       "noChange": "どの種類の負荷も、元のルートとほぼ変わりません",
-      "summaryBase": "{name}: {figures}",
       "summaryAfter": "入れ替えたあと: {figures}",
       "summaryDelta": "（前より {delta}）",
       "noAlternatives": "他の候補と別の道を通る区間がありません",
@@ -848,8 +854,7 @@
       "error": "データを取得できませんでした。しばらくしてから再読み込みしてください"
     },
     "layerNotice": {
-      "zoomTooWide": "拡大すると表示します",
-      "thinRoadsOmitted": "細い道は、拡大すると色が付きます"
+      "zoomTooWide": "拡大すると表示します"
     },
     "zoomToShow": {
       "label": "拡大して表示",
