@@ -36,7 +36,7 @@ interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   children: ReactNode;
   /** 名前の右に置くもの（出発地の行の出発時刻の札）。 */
   end?: ReactNode;
-  /** 名前の下の段に置くもの（出発地の行の巡航速度と距離の札）。 */
+  /** 名前の下の段に置くもの。入らない幅では次の段へ折り返す。 */
   below?: ReactNode;
 }
 
@@ -138,7 +138,7 @@ export default function PointRow({
           </Button>
         </div>
       )}
-      {below && <div className="flex basis-full items-center gap-1 py-1 pl-name">{below}</div>}
+      {below && <div className="flex basis-full flex-wrap items-center gap-1 py-1 pl-name">{below}</div>}
     </li>
   );
 }
