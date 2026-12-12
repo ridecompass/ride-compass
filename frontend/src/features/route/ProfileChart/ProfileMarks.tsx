@@ -9,7 +9,7 @@ import { formatJstHourMinute } from "@/lib/time";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 
 import { placeArrivalLabels, type Box, type LabelShift } from "./arrivalLabels";
-import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, profileTextClass } from "./profileScale";
+import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, profileTextClass, type ProfileView } from "./profileScale";
 
 /** 置いた経由地を通る所のルートの上の距離と、そこへ着く見込みの時刻（計画の時刻が欠けていればnull）。 */
 export type ProfileWaypoint = { readonly km: number; readonly arrivalAt: Date | null };
@@ -38,8 +38,8 @@ interface ProfileMarksProps {
   chartRef: RefObject<HTMLDivElement | null>;
   /** 距離を描画の横座標へ。 */
   xOf: (km: number) => number;
-  /** 横軸の右端の距離。 */
-  widthKm: number;
+  /** 図の幅に見せている範囲。外の経由地と現在地の印は出さない。 */
+  view: ProfileView;
   waypoints: readonly ProfileWaypoint[];
   /** 走行中の現在地の距離（ルートの長さの中へ寄せたもの）。走行中でなければnull。 */
   travelledKm: number | null;
@@ -53,7 +53,7 @@ interface ProfileMarksProps {
 export default function ProfileMarks({
   chartRef,
   xOf,
-  widthKm,
+  view,
   waypoints,
   travelledKm,
   progressMarkY,
@@ -71,7 +71,7 @@ export default function ProfileMarks({
   );
   // 札の大きさは文字と文字の大きさで決まり、描いてからでないと分からないので、描いたあとに測って置き直す。
   const [shifts, setShifts] = useState<readonly LabelShift[]>([]);
-  const layoutKey = `${widthKm}|${riding}|${waypoints.map(({ km }, index) => `${km}:${arrivals[index]}`).join(",")}`;
+  const layoutKey = `${view.startKm}-${view.endKm}|${riding}|${waypoints.map(({ km }, index) => `${km}:${arrivals[index]}`).join(",")}`;
   useIsomorphicLayoutEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
@@ -107,9 +107,13 @@ export default function ProfileMarks({
     return () => observer.disconnect();
   }, [layoutKey]);
 
+  // 印は図の内側へ寄せて置くので、見せている範囲の外の地点は図の縁に寄った偽の位置に出てしまう。
+  const inView = (km: number) => km >= view.startKm && km <= view.endKm;
+
   return (
     <>
       {waypoints.map(({ km }, index) => {
+        if (!inView(km)) return null;
         const travelled = travelledKm !== null && km <= travelledKm;
         const arrival = arrivals[index];
         const left = `${(xOf(km) / PROFILE_VIEW_WIDTH) * 100}%`;
@@ -162,7 +166,7 @@ export default function ProfileMarks({
           </Fragment>
         );
       })}
-      {travelledKm !== null && progressMarkY !== null && (
+      {travelledKm !== null && progressMarkY !== null && inView(travelledKm) && (
         <span
           role="img"
           aria-label={tc("here")}

@@ -199,14 +199,16 @@
     },
     "profile": {
       "chart": "標高グラフ",
-      "chartUsage": "横は道のりです。上から標高、負荷、選んだ道の区分を並べます。",
+      "chartUsage": "横は道のりです。上から標高、負荷、選んだ道の区分を並べます。2本指で広げるか、Ctrlキーを押しながらホイールを回すと拡大します。",
       "ascent": "登り {value}m",
       "layerPicker": "グラフに表示する情報",
       "layerPickerLabel": "情報",
       "layerPickerUsage": "グラフに出す情報[標高・道の区分等]を選ぶ一覧を開きます。数字は今出している数です。",
       "layerRowUsage": "チェックした情報を、グラフに出します。",
       "legend": "{layer}の凡例",
-      "elevation": "標高"
+      "elevation": "標高",
+      "showWhole": "全体を表示",
+      "showWholeUsage": "拡大したグラフを、ルート全体が収まる表示に戻します。左のルート全体の図で枠をなぞると、拡大したまま表示する範囲を動かします。"
     },
     "profileChart": {
       "slider": "{label}（動かすと、その地点を地図に表示）",
