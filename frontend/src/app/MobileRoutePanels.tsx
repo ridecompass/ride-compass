@@ -1,21 +1,22 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import BottomSheet, { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
+import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
 import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
 import { GenerateSplitButton, type SettingsTab } from "@/features/route/RouteForm/RouteForm";
-import { RouteOutcomeDetail } from "@/features/route/RouteOutcome/RouteOutcome";
 import { MobileSpliceSheet } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
+import { conditionsDirtyMark } from "@/features/route/GenerateRouteActions/conditionsDirtyMark";
 import { ChangeConditionsIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants } from "@/components/ui/Text/Text";
+import { cn } from "@/lib/cn";
 import { DetailsHeader, outcomeParts, type RoutePanelsProps } from "./RoutePanels";
 
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルートの候補」の顔で出し、顔の間は見出しの行の
  * 「条件変更」「候補へ戻る」で移る。候補の顔の見出しの左は「条件変更」と「クリア」で、どちらも流れを前へ戻る操作として並べる。
+ * 候補を作ったあとに条件を変えた間は、「条件変更」に「ルート生成」と同じ角の印を付ける（作り直す口を候補の顔に重ねない）。
  * 走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
@@ -59,48 +60,8 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       </Tabs>
     );
   }
-  // 選んだ候補の詳細の顔。地図で区間を押したときも開く（その区間を、区間ごとの負荷で選んだ形で見せる）。地図は見えたままで、
-  // 区間ごとの負荷と地図は連動する。
-  if (panels.outcomeDetail || results.selectedRouteSegment !== null) {
-    return (
-      <BottomSheet
-        {...sheetProps}
-        title={t("route.outcome.list")}
-        header={
-          <SplitRow
-            start={
-              <BackButton
-                usage={t("route.panels.backToOutcomeUsage")}
-                onClick={() => {
-                  panels.setOutcomeDetail(false);
-                  results.selectSegment(null);
-                }}
-              >
-                {t("route.panels.backToOutcome")}
-              </BackButton>
-            }
-            end={
-              results.shownCandidate && (
-                <span className={textVariants({ variant: "heading" })}>
-                  {results.nameOf(results.shownCandidate.id)}
-                </span>
-              )
-            }
-          />
-        }
-      >
-        <SheetOpenContent>
-          <RouteOutcomeDetail
-            results={results}
-            profileLayers={props.profileLayers}
-            lens={props.lens}
-            mapTheme={props.mapTheme}
-          />
-        </SheetOpenContent>
-      </BottomSheet>
-    );
-  }
   const outcome = outcomeParts(props);
+  const dirty = conditionsDirtyMark(route.generation.conditionsDirty, t("route.panels.changeConditions"));
   return (
     <BottomSheet
       {...sheetProps}
@@ -112,10 +73,12 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               <Button
                 variant="text"
                 size="sm"
-                className={EDGE_START}
+                className={cn(dirty.className, EDGE_START)}
+                aria-label={dirty["aria-label"]}
                 usage={t("route.panels.changeConditionsUsage")}
                 onClick={() => panels.setMobileFace("routeSettings")}
               >
+                {dirty.dot}
                 <ChangeConditionsIcon />
                 {t("route.panels.changeConditions")}
               </Button>

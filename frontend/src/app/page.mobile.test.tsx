@@ -3,7 +3,8 @@
  *
  * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件変更」「候補へ戻る」で顔が移ること・
  * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補の板へ移り、作り直しをやめると条件の板に残ること・
- * 候補の板の上の行に「走行開始」を置き、その下の旅程の帯で条件を変えると、変えた札に印を付け、候補の板のまま作り直せること・
+ * 候補の板の上の行に「走行開始」を置き、開いた段だけカードの下に選んだ候補のグラフを出し、条件を変える口は「条件変更」1つで、変えた間は
+ * その名前で知らせること・地図でルートの区間を押すと板を開くこと・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は旅程の距離の札で目盛りを開いて選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
  * 閉じた段は旅程を横の帯で出し、札を押すとその部品だけを開き、経由地は件数の丸に畳むこと・
@@ -32,6 +33,7 @@ import {
   LOOP_CONDITIONS,
   chooseShape,
   clickMap,
+  clickSegment,
   clearAll,
   generate,
   marksAt,
@@ -63,6 +65,8 @@ const settingsBoard = () => screen.getByRole("region", { name: translate("route.
 const outcomeBoard = () => screen.getByRole("region", { name: translate("route.outcome.list") });
 const CHANGE_CONDITIONS = new RegExp(`^${translate("route.panels.changeConditions")}`);
 const BACK_TO_OUTCOME = /^候補へ戻る/;
+/** 道のりのグラフ（なぞって地点を選ぶ図。名前の後ろに今の地点が続く）。 */
+const PROFILE_CHART = new RegExp(`^${translate("route.profile.chart")}`);
 const grip = () => screen.getByRole("button", { name: translate("common.bottomSheet.handle") });
 const boardLevel = (board: HTMLElement) => board.getAttribute("data-level");
 /** つまみを下へ引いて、板を閉じる。 */
@@ -205,7 +209,8 @@ describe("スマホの板", () => {
     );
     const board = () => within(settingsBoard());
     const remake = () => board().getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) });
-    const dirtyName = translate("route.generate.nameDirty", {
+    const dirtyName = translate("route.generation.dirtyName", {
+      name: translate("route.generate.name"),
       dirty: translate("route.generation.conditionsDirty"),
     });
     const longerLoop = async () => {
@@ -242,21 +247,19 @@ describe("スマホの板", () => {
     expect(remake()).toBeEnabled();
   });
 
-  it("候補の板は、上の行に「条件変更」「クリア」と「走行開始」・右端の ⋮ を置き、カードの下は「区間ごとの負荷 ›」だけにする。上の行の下に生成の板と同じ旅程の帯を出し、札で条件を変えるとその札に印を付け、帯の下に「ルート生成」を出し（変えたことは隣の文が言うので、名前には足さない）、押すと候補の板のまま作り直す", async () => {
+  it("候補の板は、上の行に「条件変更」「クリア」と「走行開始」・右端の ⋮ を置き、その下にカード、開いた段だけカードの下に選んだ候補の道のりのグラフを出す。条件を変える口は「条件変更」だけで、候補を作ったときから条件を変えた間はその名前で変えたことを言う。閉じた段で地図のルートの区間を押すと、板を開いてグラフを出す", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     const board = within(await screen.findByRole("region", { name: translate("route.outcome.list") }));
-    const list = board.getByRole("list", { name: translate("route.outcome.list") });
-    const ride = board.getByRole("button", { name: translate("route.candidate.ride") });
-    const chip = (name: string) =>
-      board.getByRole("button", {
-        name: new RegExp(`^${translate("conditions.bar.withValue", { name, value: "" })}`),
-      });
-    const speedChip = () => chip(translate("conditions.speed.name"));
-    const remake = () => board.queryByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) });
-    /** 画面の並び（上の行・帯・カード・カードの下の行）を、要素の前後で見る。 */
+    const changeConditions = () => within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS });
+    const graph = () => within(outcomeBoard()).queryByRole("slider", { name: PROFILE_CHART });
+    const dirtyName = translate("route.generation.dirtyName", {
+      name: translate("route.panels.changeConditions"),
+      dirty: translate("route.generation.conditionsDirty"),
+    });
+    /** 画面の並び（上の行・カード・グラフ）を、要素の前後で見る。 */
     const expectOrder = (...elements: HTMLElement[]) =>
       elements
         .slice(1)
@@ -265,41 +268,52 @@ describe("スマホの板", () => {
         );
 
     expectOrder(
-      board.getByRole("button", { name: CHANGE_CONDITIONS }),
+      changeConditions(),
       board.getByRole("button", { name: translate("route.outcome.clear") }),
-      ride,
+      board.getByRole("button", { name: translate("route.candidate.ride") }),
       board.getByRole("button", { name: translate("common.moreMenu") }),
-      chip(translate("conditions.departure.name")),
-      speedChip(),
-      list,
-      board.getByRole("button", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }),
+      board.getByRole("list", { name: translate("route.outcome.list") }),
+      graph()!,
     );
-    expect(board.getAllByRole("button", { name: translate("route.candidate.ride") })).toHaveLength(1);
-    expect(remake()).toBeNull();
+    expect(board.queryByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) })).toBeNull();
+    expect(changeConditions()).toHaveAccessibleName(translate("route.panels.changeConditions"));
 
-    // 帯の札は、生成の板と同じく押した部品だけを開く。
-    await user.click(speedChip());
-    expect(speedChip()).toHaveAttribute("aria-expanded", "true");
-    await user.click(
-      await screen.findByRole("button", { name: translate("conditions.speed.typeLabel", { value: "20km/h" }) }),
-    );
-    const speed = screen.getByRole("spinbutton", { name: translate("conditions.speed.input") });
-    await user.clear(speed);
-    await user.type(speed, "25");
+    // 条件の顔で条件を変えて戻ると、「条件変更」が変えたことを言い、候補の板には作り直すボタンを出さない。
+    await user.click(changeConditions());
+    await user.click(within(settingsBoard()).getByRole("button", { name: new RegExp(`^${chipName(true, "")}`) }));
+    act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());
+    await user.keyboard("{ArrowRight}");
     await user.keyboard("{Escape}");
-    expect(speedChip()).toHaveAttribute("data-changed", "true");
-    expect(chip(translate("conditions.departure.name"))).not.toHaveAttribute("data-changed");
-    expect(remake()).toHaveAccessibleName(translate("route.generate.name"));
+    await user.click(within(settingsBoard()).getByRole("button", { name: BACK_TO_OUTCOME }));
+    expect(changeConditions()).toHaveAccessibleName(dirtyName);
+    expect(
+      within(outcomeBoard()).queryByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }),
+    ).toBeNull();
 
-    jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
-    const before = jobs.submitted.length;
-    await user.click(remake()!);
-    await waitFor(() => expect(jobs.submitted).toHaveLength(before + 1));
-    expect(jobs.submitted[before].body).toMatchObject({ assumed_speed_kmh: 25 });
-    await waitFor(() => expect(candidateCards()).toHaveLength(2));
-    expect(outcomeBoard()).toBeInTheDocument();
-    expect(speedChip()).not.toHaveAttribute("data-changed");
-    expect(remake()).toBeNull();
+    // 閉じた段ではグラフを隠し、地図で区間を押すと開いてグラフを出す。
+    pullGripDown();
+    expect(graph()).toBeNull();
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
+    await waitFor(() => expect(boardLevel(outcomeBoard())).toBe("open"));
+    expect(graph()).toBeVisible();
+  });
+
+  it("地図のルートの区間を押して板を開くのは、候補の顔を出している間だけで、詳細設定の顔の閉じた板は閉じたまま", async () => {
+    useMobileLayout();
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await user.click(
+      within(await screen.findByRole("region", { name: translate("route.outcome.list") })).getByRole("button", {
+        name: CHANGE_CONDITIONS,
+      }),
+    );
+    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
+    pullGripDown();
+    expect(boardLevel(settingsBoard())).toBe("closed");
+
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
+    expect(boardLevel(settingsBoard())).toBe("closed");
   });
 
   it("スマホで板を開いている間は、地図の左下の全体図を出さず、閉じると出す", async () => {

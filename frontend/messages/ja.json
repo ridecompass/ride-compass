@@ -215,9 +215,6 @@
       "waypoint": "{name}（{km}km地点）",
       "waypointArrival": "{name}（{km}km地点・{arrival}）"
     },
-    "difficulty": {
-      "chart": "区間ごとの負荷"
-    },
     "figures": {
       "distance": "距離",
       "duration": "所要時間",
@@ -231,7 +228,6 @@
       "list": "ルートの候補",
       "burden": "負荷 <amount></amount>",
       "best": "（候補で最小）",
-      "detailUsage": "選んだ候補の区間ごとの負荷と注意を開きます。グラフをなぞると地図にその地点を出します。",
       "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n{marks}",
       "marks": "・稲妻の印: 最速ルート\n・組み合わせの印: 候補の区間を入れ替えて組み合わせたルート\n・印なし: 生成した候補",
       "group": {
@@ -440,6 +436,7 @@
     },
     "generation": {
       "conditionsDirty": "生成条件が変更されています",
+      "dirtyName": "{name}（{dirty}）",
       "noCandidates": "条件に合うルート候補が見つかりませんでした。条件を変えて試してください。",
       "unknownError": "不明なエラーが発生しました",
       "queued": "待機中…",
@@ -478,14 +475,12 @@
       "chooseCount": "候補数の選択",
       "chooseCountUsage": "一度に作る候補の数を選びます。選ぶと小窓を閉じます。",
       "name": "ルート生成",
-      "nameDirty": "ルート生成（{dirty}）",
       "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・負荷の種類・{road}でルートの候補を作ります。候補は「{outcome}」に並び、地図に線が出ます。"
     },
     "panels": {
       "open": "パネルを開く",
       "close": "パネルを閉じる",
       "toggleUsage": "左のパネルを畳んで、地図を広く見せます。もう一度押すと開きます。",
-      "backToOutcome": "候補へ戻る",
       "backToOutcomeCount": "候補へ戻る {count}件",
       "backToOutcomeUsage": "作った候補の一覧へ戻ります。",
       "changeConditions": "条件変更",

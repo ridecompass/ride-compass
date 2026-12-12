@@ -187,7 +187,6 @@ describe("条件のずれ", () => {
     });
 
     expect(rendered.result.current.generation.running).toBe(true);
-    expect(rendered.result.current.generation.changedConditions).toEqual([]);
     expect(rendered.result.current.generation.conditionsDirty).toBe(false);
   });
 });

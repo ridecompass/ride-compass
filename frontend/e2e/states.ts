@@ -205,13 +205,6 @@ const SHEET_FACES = {
       await openMobileDetails(page);
     },
   },
-  候補の詳細: {
-    phase: "生成後",
-    enter: async (page: Page) => {
-      const sheet = await openMobileSheet(page, "outcome");
-      await sheet.getByRole("button", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }).click();
-    },
-  },
 } satisfies Record<string, { phase: Phase; enter: (page: Page) => Promise<void> }>;
 type SheetFace = keyof typeof SHEET_FACES;
 

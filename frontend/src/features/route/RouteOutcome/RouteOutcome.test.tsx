@@ -10,7 +10,6 @@
  * 差し替えたもの: 画面の設定と費用の軸の一覧の応答（網の層）。結果の状態は値で組む（`testing/routeOutcome.tsx`）。
  */
 import { screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EditedRoute } from "@/features/route/useRouteResults";
@@ -53,12 +52,12 @@ describe("候補が無い間", () => {
 });
 
 describe("候補の上の知らせ", () => {
-  it.each([true, false])("条件のずれ・目的地の補正を、それぞれの間だけ知らせる（当たる: %s）", (on) => {
+  it.each([true, false])("目的地の補正を、その間だけ知らせる（当たる: %s）", (on) => {
     renderOutcome({
       results: resultsOf({ generated: [FAST] }),
-      generation: generationOf({ conditionsDirty: on, destinationCorrected: on }),
+      generation: generationOf({ destinationCorrected: on }),
     });
-    expect(screen.queryAllByRole("status")).toHaveLength(on ? 2 : 0);
+    expect(screen.queryAllByRole("status")).toHaveLength(on ? 1 : 0);
   });
 
   it("作り直している間は、並んでいる候補の上に進み方を出す", () => {
@@ -158,12 +157,5 @@ describe("候補の一覧", () => {
       "aria-pressed",
       "true",
     );
-  });
-
-  it("スマホの板では、一覧の下の「区間ごとの負荷」の入口で開く", async () => {
-    const onOpenDetail = vi.fn();
-    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }), mobile: { itinerary: null, onOpenDetail } });
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }));
-    expect(onOpenDetail).toHaveBeenCalledOnce();
   });
 });

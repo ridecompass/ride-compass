@@ -13,15 +13,7 @@ import {
 } from "./RideConditionBar";
 
 /** 出発時刻の札（旅程の出発地の行）。押すと出発時刻の部品だけを開く。 */
-export function DepartureChip({
-  ride,
-  disclosure,
-  changed,
-}: {
-  ride: RideConditionBarProps;
-  disclosure: boolean;
-  changed?: string;
-}) {
+export function DepartureChip({ ride, disclosure }: { ride: RideConditionBarProps; disclosure: boolean }) {
   const t = useTranslations("conditions");
   const parts = useDepartureLabel(ride.departureTime);
   return (
@@ -30,7 +22,6 @@ export function DepartureChip({
       usage={t("departure.usage")}
       disclosure={disclosure}
       linked={ride.linkedDeparture}
-      changed={changed}
       label={
         // 別の日は日付も付くので、日付を時刻の上に小さく2段で入れ、札の幅を時刻だけのときと揃える。
         <span className="flex flex-col items-center leading-none">
@@ -58,15 +49,7 @@ export function DepartureChip({
 }
 
 /** 巡航速度の札（旅程の出発地の行）。押すと巡航速度の部品だけを開く。 */
-export function SpeedChip({
-  ride,
-  disclosure,
-  changed,
-}: {
-  ride: RideConditionBarProps;
-  disclosure: boolean;
-  changed?: string;
-}) {
+export function SpeedChip({ ride, disclosure }: { ride: RideConditionBarProps; disclosure: boolean }) {
   const t = useTranslations("conditions");
   const value = speedText(ride.speedKmh);
   return (
@@ -75,7 +58,6 @@ export function SpeedChip({
       usage={t("speed.usage", { cruise: CRUISE_SPEED_LABEL })}
       disclosure={disclosure}
       linked={ride.linkedSpeed}
-      changed={changed}
       label={value}
     >
       <SpeedSetting speedKmh={ride.speedKmh} onSpeedKmhChange={ride.onSpeedKmhChange} />

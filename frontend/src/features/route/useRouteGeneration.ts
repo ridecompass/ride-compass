@@ -7,12 +7,7 @@ import { debugLog } from "@/lib/debugLog";
 import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { SECOND_MS } from "@/lib/duration";
-import {
-  buildGenerateRequest,
-  changedConditions,
-  type ComparedField,
-  type GenerationInput,
-} from "@/features/route/generationRequest";
+import { buildGenerateRequest, changedConditions, type GenerationInput } from "@/features/route/generationRequest";
 import { generateRoutes, type GenerationProgress } from "@/features/route/routeApi";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { Coordinates, GenerationConditions, RouteCandidate } from "@/types/route";
@@ -115,12 +110,13 @@ export function useRouteGeneration({
     destination: destinationOverride ?? destination,
   });
 
-  // 表示中の候補を作った条件から変えた欄。変えただけでは何も起きないことを知らせる。候補が無い間と、押した新しい条件で
+  // 表示中の候補を作った条件から変えたか。変えただけでは何も起きないことを知らせる。候補が無い間と、押した新しい条件で
   // 作り直している間は変えていないとする。
-  const changed: readonly ComparedField[] =
-    generatedConditions != null && hasRoutes && runningSince === null
-      ? changedConditions(generatedConditions.input, buildCurrentGenerationInput())
-      : [];
+  const conditionsDirty =
+    generatedConditions != null &&
+    hasRoutes &&
+    runningSince === null &&
+    changedConditions(generatedConditions.input, buildCurrentGenerationInput()).length > 0;
 
   async function generate() {
     const startedAt = performance.now();
@@ -239,9 +235,7 @@ export function useRouteGeneration({
     /** 今の条件で作れない理由（作れるならnull）。 */
     blocked,
     /** 表示中の候補を作った条件から、条件を変えたか。 */
-    conditionsDirty: changed.length > 0,
-    /** 表示中の候補を作った条件から変えた欄。 */
-    changedConditions: changed,
+    conditionsDirty,
     destinationCorrected: generatedConditions?.destinationCorrected ?? false,
     /** 表示中の候補を作った生成の入力（生成していなければnull）。 */
     generatedInput: generatedConditions?.input ?? null,
