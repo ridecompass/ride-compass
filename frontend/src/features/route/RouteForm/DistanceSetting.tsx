@@ -46,11 +46,9 @@ export function distanceText(distanceTargeted: boolean, distanceInput: string): 
     : translate("route.routeForm.noDistance");
 }
 
-// 割合も長さも小数1桁へ丸める（0.15×100は15.000000000000002になる）。
-function toleranceSentence(ratio: number, distanceInput: string): string {
-  const percent = Math.round(ratio * 1000) / 10;
-  const km = Math.round(Number(distanceInput) * ratio * 10) / 10;
-  return translate("route.routeForm.tolerance", { percent: String(percent), distance: distanceInput, km: String(km) });
+// 割合は小数1桁へ丸める（0.15×100は15.000000000000002になる）。
+function toleranceNote(ratio: number): string {
+  return translate("route.routeForm.tolerance", { percent: String(Math.round(ratio * 1000) / 10) });
 }
 
 /**
@@ -95,15 +93,10 @@ export function DistanceSetting({ conditions }: { conditions: DistanceConditions
       </div>
       <InfoPopover triggerAriaLabel={t("common.infoOf", { name: lengthName })} triggerClassName="flex-none mb-1">
         <GuideText
-          text={[
-            t("route.routeForm.distanceGuide"),
-            ...(distanceToleranceRatio === undefined ? [] : [toleranceSentence(distanceToleranceRatio, distanceInput)]),
-            t("route.routeForm.distanceGuideOff", {
-              costWording: routeGenerateConfig.cost_wording,
-              noDistance: t("route.routeForm.noDistance"),
-            }),
-            t("route.routeForm.distanceGuideBusy", { km: String(routeGenerateConfig.busy_safe_distance_km) }),
-          ].join("\n")}
+          text={t("route.routeForm.distanceGuide", {
+            tolerance: distanceToleranceRatio === undefined ? "" : toleranceNote(distanceToleranceRatio),
+            noDistance: t("route.routeForm.noDistance"),
+          })}
         />
       </InfoPopover>
     </div>

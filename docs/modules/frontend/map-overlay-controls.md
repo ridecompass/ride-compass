@@ -15,7 +15,7 @@
 |---|---|
 | `features/map/MapOverlayControls/MapOverlayControls.tsx` | 地図の左上の「地図に表示する情報」のボタンと、押すと開く地図に出す情報の一覧（下記「最上位グルーピング」）。群への束ね方と並びはレイヤーカタログ（`features/map/MapOverlayControls/MapOverlayControls.tsx: mapOverlayGroupFor`・`mapLayers.ts: MAP_OVERLAY_GROUP_ORDER`）から導く。一覧は「項目」と「見た目」のタブに分ける。「項目」は群の見出しで中身をたため、群ごとに一覧に並べる項目を選べ、末尾にまとめて戻す操作（下記「まとめて戻す操作」）を並べる。「見た目」は`features/map/MapOverlayControls/MapLookSettings.tsx`が描く |
 | `features/map/MapOverlayControls/MapLookSettings.tsx` | 「地図に表示する情報」の「見た目」のタブ。表示する範囲（ルート沿い・地図全体。[地図: 静的レイヤー・道路表示](static-map-layers.md)「ルートの近くの点」）と地図の色（明るい・暗い。[地図: 配色と濃さ](map-colors.md)「暗い地図」）を2択で選び、説明は見出しのⓘで行のすぐ下に開く |
-| `features/map/MapOverlayControls/OverlayLayerRow.tsx` | 一覧の1行（`features/map/MapOverlayControls/OverlayLayerRow.tsx: OverlayLayerChip`）。行のチェックでON/OFFし、行の右端の▾で説明と、凡例の内訳か案内・取得状態を行のすぐ下に開く。絞り込みの合図（漏斗の印と`features/map/MapOverlayControls/OverlayLayerRow.tsx: isLegendFiltered`）も持つ |
+| `features/map/MapOverlayControls/OverlayLayerRow.tsx` | 一覧の1行（`features/map/MapOverlayControls/OverlayLayerRow.tsx: OverlayLayerChip`）。行のチェックでON/OFFし、行の右端の（i）で説明を、▾で凡例の内訳か案内・取得状態を行のすぐ下に開く。絞り込みの合図（漏斗の印と`features/map/MapOverlayControls/OverlayLayerRow.tsx: isLegendFiltered`）も持つ |
 | `features/map/useShownDataStatus.ts` | 一覧の行とレンズのピルが描く取得の状態。待ちは少し続いてから出す（下記「レイヤーのデータ取得状態（地図上チップの状態ドット）」） |
 | `features/map/MapOverlayControls/LegendDetails.tsx` | ▾の中の凡例の内訳（`features/map/MapOverlayControls/LegendDetails.tsx: LegendFilterSummaryAxis`）と、地図と同じ形の色見本。`features/map/MapOverlayControls/LegendDetails.tsx: axisId`を持つ軸はその場で絞り込める |
 | `features/map/MapOverlayControls/ItemChooser.tsx`・`useOverlayGroupChoices.ts` | 群ごとに一覧へ並べる項目を選ぶ一覧と、群のたたみ・外した項目の保存（下記「最上位グルーピング」の保存の鍵） |
@@ -26,7 +26,7 @@
 | `features/map/MapView/layerDataSources.ts` | レイヤーのデータ取得状態の算出元（`features/map/MapView/layerDataSources.ts: buildLayerDataSources`）。レイヤーカタログの情報源の名前を、取得を見るMapLibreのソースへ引く |
 | `components/ui/InfoPopover/InfoPopover.tsx` | 見出し脇の(i)アイコン→ポップオーバーという外枠の共通部品（開閉state・開閉に追随するアクセシブル名「◯◯を表示/隠す」・任意の見出し文言を含む）。中身はchildrenで呼び出し側が渡す。(i)→Popoverを出す箇所（例: `RouteSettingsPanel`・管理画面の集計のカード`features/admin/AdminPanels/ReportCard.tsx`）はこれを使い、組み立てを自前で持たない |
 | `features/map/LegendCheckboxList/LegendCheckboxList.tsx` | 凡例のチェックボックスの縦の一覧（チェックボックス+色見本+ラベル）と、渡されたときは先頭の全段階をまとめて切り替える見出しのチェックの共通部品（`LensControl`・`MapOverlayControls`の▾の内訳で共用）。見本は呼び出し側が描き替えられる |
-| `features/map/LegendCheckboxList/LegendRow.tsx` | 凡例の1行と、行の右端の（i）から行のすぐ下に開く説明（`legendFilter.ts: LegendEntry.description`）。絞り込める凡例（`LegendCheckboxList`）と表示専用の凡例（▾の内訳）が同じ部品を通る。浮きパネルにしないのは、凡例が浮きパネル（「地図に表示する情報」の一覧・「負荷の色分け」の一覧）の中にあるため。行の（i）と説明の開閉（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDescription`。「負荷の色分け」の一覧の行が使う）と、▾で説明と凡例をまとめて開く開閉（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDetails`。「地図に表示する情報」の一覧の行が使う）も持つ。印を1つにするのは、行の右端に（i）と▾を並べると、どちらを押すと何が開くかを覚えさせることになるため |
+| `features/map/LegendCheckboxList/LegendRow.tsx` | 凡例の1行と、行の右端の（i）から行のすぐ下に開く説明（`legendFilter.ts: LegendEntry.description`）。絞り込める凡例（`LegendCheckboxList`）と表示専用の凡例（▾の内訳）が同じ部品を通る。浮きパネルにしないのは、凡例が浮きパネル（「地図に表示する情報」の一覧・「負荷の色分け」の一覧）の中にあるため。行の（i）と説明の開閉（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDescription`。「負荷の色分け」と「地図に表示する情報」の一覧の行が使う）と、▾で凡例を開く開閉（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDetails`。「地図に表示する情報」の一覧の行が使う）も持つ。説明はどこでも（i）で開き、▾は凡例だけを開く（▾を開いたとき、説明を読まずに凡例が見える） |
 
 ## 表示専用の凡例（`MapLayerDescriptor.readOnlyLegend`）
 
@@ -49,7 +49,7 @@
 「データなし」も同じ行なので、レンズの凡例にも（i）が出る。数の範囲の段（降水・風・レンズの段）と、名前が説明そのものの
 行（災害の段と、要素の説明を行の名前に出す線状降水帯）は（i）を出さない。説明が空でないことは、道と点の分類の行では源泉の型
 （`DisplayCategorySpec.description`の`min_length=1`）が、受け皿の行では`LEGEND_SHARED_ROWS`の宣言が保証する。
-源泉で説明を省ける災害の要素の行（`WeatherElement.description`は`str | None`）は`domain/map_display.py: _disaster_by_frame_rule`が、
+源泉で説明を省ける災害の要素の行（`WeatherElement.description`は`str | None`）は`domain/weather_elements.py: check_weather_elements`が、
 土地被覆の凡例の全行は`domain/landcover.py: check_landcover_classes`が、読み込みの時点で断る。
 
 ## レイヤーのデータ取得状態（地図上チップの状態ドット）
@@ -92,7 +92,7 @@
 両者はキーが重ならない（`buildLayerDataSources`は動的気象レイヤーを含まない）ため、
 マージの優先順位を気にする必要はない。
 
-## 「ズームインすると表示されます」の案内
+## 「拡大すると表示します」の案内
 
 ベクタタイルは配信元が決めた最小ズーム未満では要求されないため、そのズームでは
 ONにしても何も塗られない。「データが無い地域」と区別できるよう案内を出す。
@@ -120,7 +120,7 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 情報源（生成物`mapDisplay.ts`の`layerDataSources`の`leavesOutDetailClasses`）の絵に出ない。省く区分が無ければその値はnullで、どのズームでも省かない。
 地図に出ない細い道を「区分の外」「データなし」「負荷でない」と読ませないよう、省いている間は、その情報源を読む層のチップへ凡例の上の但し書きとして
 `mapLayers.ts: THIN_ROADS_OMITTED_NOTICE`を出し（どの層が当たるかは`mapLayers.ts: omitsThinRoads`が情報源から決め、層を名指さない）、塗っているレンズの
-但し書きにも添える（`useLensControl.ts`）。道は描かれているので、上の「ズームインすると表示されます」と違い凡例を隠さない。
+但し書きにも添える（`useLensControl.ts`）。道は描かれているので、上の「拡大すると表示します」と違い凡例を隠さない。
 道路タブで段を地図に塗っている間は、同じ文を道路タブの拡大の案内の置き場（`useMapView.ts`の`roadTabMap.notice`）にも出す。
 
 ## 最上位グルーピング（道路/環境/スポット）
@@ -153,7 +153,7 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 そこから導かれるため。ルートの線は「地図に表示する情報」で出し入れせず、いつも出す（作った結果の線で、場所の情報の層ではない）。
 線の色と、その凡例の絞り込みは「負荷の色分け」（`LensControl`）が持つ。
 
-行の▾（説明と凡例の内訳）は、行のすぐ下に開いて一覧の中で送る。一覧の上へ別の浮きパネルを重ねると、スマホの幅では
+行の（i）の説明と▾の凡例の内訳は、行のすぐ下に開いて一覧の中で送る。一覧の上へ別の浮きパネルを重ねると、スマホの幅では
 一覧の右に出す余地が無く、重ねた窓が行そのものを覆い、下端で切れる。一覧は地図の下の板より上に重ねる（`ui/Popover`の既定の層）
 ——画面の下端まで伸びた一覧がその下へ潜ると、潜った行を押せない。
 

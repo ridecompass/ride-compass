@@ -73,16 +73,12 @@ _STANDARD_AIR_DENSITY_KG_M3 = _air_density_kg_m3(_air_pressure_kpa(0.0), STANDAR
 # `domain/route_request.py: MAX_ASSUMED_SPEED_KMH`）で、12回で幅は初期区間の4096分の1（巡航速度が上限でも0.01km/h程度）まで縮む。粗くすると平地・無風で巡航速度に一致しなくなる。
 _SPEED_SOLVE_ITERATIONS = 12
 
-#: 区間ごとに速度を変える道と天気の条件の、画面で呼ぶ名前（走行方程式の重力・空気抵抗・転がり抵抗の順）。
-#: 方程式に条件を足したら、ここにも足す。
-SEGMENT_SPEED_CONDITIONS: tuple[str, ...] = ("坂", "風", "気温", "標高", "路面")
-
 #: 利用者が入れる巡航速度が何の速さかを、利用者に言う名前（出力を逆算する条件、`wheel_power_w`）。
 CRUISE_SPEED_LABEL = "平地・無風で巡航する速さ"
 
 
 #: 巡航速度から区間の速度を決める決まりを、利用者に言う文。較正値とその根拠は利用者が読むものでないので出さない。
-TRAVEL_MODEL_WORDING = f"所要時間は、区間ごとの{'・'.join(SEGMENT_SPEED_CONDITIONS)}に合わせて速度を変えて計算します。"
+TRAVEL_MODEL_WORDING = "坂や風の分は所要時間で見込みます。"
 
 
 def rolling_resistance_material_id(road_classes: RoadClassDefinitions) -> str | None:

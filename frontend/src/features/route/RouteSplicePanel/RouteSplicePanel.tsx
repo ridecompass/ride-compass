@@ -80,8 +80,8 @@ const unavailableFor = (displayed: RouteCandidate) => displayed.edge_ids.length 
 const HEADING_ID = "splice-heading";
 
 /**
- * 区間の入れ替えの画面の上の帯: 左に「キャンセル」、真ん中に題と(i)、右に「1つ前に戻す」「すべて元に戻す」。その下に押し方の一言
- * （入れ替えられないときはその理由）と、入れ替えた回数。スマホはページの上の帯に替えて出し、PC は編集面の頭に置く。
+ * 区間の入れ替えの画面の上の帯: 左に「キャンセル」、真ん中に題と(i)、右に「1つ前に戻す」「すべて元に戻す」。その下に、入れ替えられない
+ * ときはその理由と、入れ替えた回数（押し方は(i)が言う）。スマホはページの上の帯に替えて出し、PC は編集面の頭に置く。
  */
 function SpliceScreenBar({
   displayed,
@@ -97,6 +97,7 @@ function SpliceScreenBar({
 }) {
   const t = useTranslations("route.splice");
   const hint = unavailableFor(displayed) ? "unavailable" : hasAlternatives ? "choosing" : "no-alternatives";
+  const notice = hint === "unavailable" ? t("unavailable") : hint === "no-alternatives" ? t("noAlternatives") : null;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center">
@@ -141,10 +142,12 @@ function SpliceScreenBar({
           </Button>
         </div>
       </div>
-      <p className={textVariants({ variant: "hint" })} data-state={hint}>
-        {t(hint === "unavailable" ? "unavailable" : hint === "choosing" ? "tapHint" : "noAlternatives")}
-        {appliedCount > 0 && <span>{t("applied", { count: String(appliedCount) })}</span>}
-      </p>
+      {(notice !== null || appliedCount > 0) && (
+        <p className={textVariants({ variant: "hint" })} data-state={hint}>
+          {notice !== null && <span className="block">{notice}</span>}
+          {appliedCount > 0 && <span className="block">{t("applied", { count: String(appliedCount) })}</span>}
+        </p>
+      )}
     </div>
   );
 }

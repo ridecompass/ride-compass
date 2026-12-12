@@ -27,8 +27,6 @@ export const CLIENT_TUNING_IDS = {
   maxDescentKmh: "speed.max_descent_kmh",
   /** 距離の目標からの許容差（目標の距離に対する割合）。距離の目標の説明文に出す。 */
   distanceToleranceRatio: "search.distance_tolerance_ratio",
-  /** 土地被覆を数える帯の外の幅（m）。作り直しに使った値が届く。土地被覆の層の説明文に出す。 */
-  landcoverRingOuterM: "landcover.ring_outer_m",
 } as const satisfies Record<string, ClientTuningId>;
 
 /** 較正値を1つ引く。**引けなければ`undefined`**——ここで既定を作らない。既定を作ると、

@@ -269,8 +269,8 @@
       "cancelUsage": "区間の入れ替えをやめて、候補へ戻ります。入れ替えた区間は元に戻ります。",
       "heading": "区間の入れ替え",
       "info": "区間の入れ替えの説明",
-      "guide": "地図の上で、いま作っているルートから分かれて出る線が、入れ替えられる道です。\n・その線を押すと入れ替え、先に分かれ道があれば次の線が出ます。\n・負荷の棒は真ん中が0で、左[−]ほど負荷が減り、右[＋]ほど増えます。",
-      "applied": "（{count}回）",
+      "guide": "分かれて出る線を押すと、その道へ入れ替えます。棒は左ほど負荷が減ります。",
+      "applied": "{count}回入れ替えました",
       "undo": "1つ前に戻す",
       "undoUsage": "直前の入れ替えを1つ取り消します。",
       "reset": "すべて元に戻す",
@@ -287,7 +287,6 @@
       "summaryBase": "{name}: {figures}",
       "summaryAfter": "入れ替えたあと: {figures}",
       "summaryDelta": "（前より {delta}）",
-      "tapHint": "ルートから分かれて出る線を押すと、その区間を入れ替えます",
       "noAlternatives": "他の候補と別の道を通る区間がありません",
       "deltaSeparator": "、",
       "notEvaluated": "組み合わせたルートを評価できませんでした",
@@ -306,6 +305,7 @@
       "max": "最大 {grade}",
       "railReasons": "ルート沿いの線の凡例",
       "railKind": "{avoided, select, true {避けた道} other {好んだ道}}",
+      "regulationMarginLabel": "時間で変わる交通規制",
       "regulationMargin": "通る見込みの時間帯（前後に幅を持たせたもの）に、時間で変わる交通規制が効くとみなしました"
     },
     "pointRow": {
@@ -392,7 +392,7 @@
       "saveCandidateUsage": "この地点をこの端末に保存します。保存した地点は、地点の検索を開くと出ます。"
     },
     "routeForm": {
-      "tolerance": "・候補は、この長さの±{percent}%[{distance}kmなら±{km}km]に収まるものだけを作ります。",
+      "tolerance": "[±{percent}%]",
       "shape": "ルートの種類",
       "shapeUsage": "周回は出発地へ戻るルートを、目的地は目的地へ向かうルートを作ります。",
       "distanceUsage": "ルート全体の距離の目標を、目盛りを横に滑らせて決めます。",
@@ -400,9 +400,7 @@
       "noDistance": "指定なし",
       "noDistanceUsage": "オンにすると、距離を指定せずにルートを作ります。目盛りに触れると、距離の指定に戻ります。",
       "distanceChip": "{loop, select, true {1周} other {距離}} {value}",
-      "distanceGuide": "ルート全体の距離の目標です。",
-      "distanceGuideOff": "・目的地へ向かうときは「{noDistance}」を選べます。選ぶと距離を決めず、{costWording}が小さい道で目的地へ向かいます。周回はいつも距離を決めます。",
-      "distanceGuideBusy": "・{km}kmより長い目標は、混み合っているときに作れないことがあります。",
+      "distanceGuide": "ルート全体の距離の目標です{tolerance}。目的地へ向かうときは「{noDistance}」も選べます。",
       "loopLength": "1周の距離",
       "routeLength": "総距離",
       "details": "詳細設定",
@@ -412,14 +410,7 @@
       "fetchFailed": "{label}を取得できませんでした。{effect}",
       "retryUsage": "取得できなかった{label}を、もう一度取得します。",
       "loading": "{label}を読み込んでいます。",
-      "totalGuide": {
-        "intro": "すべての種類の負荷を、どれだけの割合で数えるかを決めます。",
-        "penalty": "・負荷{axisNames}は、{penaltyWording}です。",
-        "cost": "・道は、{costWording}が小さくなるように選びます。",
-        "standard": "・長い目盛りが「{standard}」で、右へ寄せるほど、所要時間が延びても負荷の小さい道を選びやすくなります。",
-        "disabled": "・「{disabled}」にすると負荷を数えず、所要時間だけで選びます[結果にも地図にも負荷を出しません]。",
-        "multiplies": "・下の種類ごとの割合は、この割合にさらに掛かります。"
-      },
+      "totalGuide": "右ほど、時間が延びても負荷の小さい道を選びます。「{disabled}」なら時間だけで選びます。",
       "totalScale": "{total}の割合",
       "totalScaleUsage": "すべての種類の負荷を、どれだけの割合で数えるかを選びます。",
       "axesUnused": "{total}が「{disabled}」のため、種類ごとの段は使いません。",
@@ -551,7 +542,7 @@
       "closesIn": "{seconds}秒で閉じます"
     },
     "log": {
-      "signInPrompt": "Google でログインすると、残した走りを見返せます。",
+      "signInPrompt": "ログインすると、残した走りを見返せます。",
       "empty": "まだ走りがありません。走行モードで案内を終えると、ここに残ります。",
       "list": "走行ログの一覧",
       "noTrack": "この走りには位置が残っていません。",
@@ -575,8 +566,8 @@
       "restUsage": "現在地の取得と画面の常時点灯を止め、電池の減りを抑えます。\n・ルートと進み具合は残り、再読み込みしても休止中のまま戻ります。\n・地図の下の「{resume}」で再開できます。",
       "end": "案内を終了",
       "endUsage": "走行モードを止めて、走る前の画面に戻します。進み具合は消え、続きからは走れません。",
-      "wakeLockUnavailable": "この端末では画面を点けたままにできません。\n画面が消えると現在地も届かなくなるので、自動ロックの設定を確かめてください。",
-      "headingNeedsGesture": "現在地のマーカーにスマホの向きを表示するには、向きの取得を許可する必要があります。",
+      "wakeLockUnavailable": "画面を点けたままにできません。自動ロックの設定を確かめてください。",
+      "headingNeedsGesture": "スマホの向きを出すには、許可が要ります。",
       "requestHeading": "向きを表示",
       "requestHeadingUsage": "スマホの向きを取得する許可を求めます。許可すると、現在地のマーカーにスマホが向いている方角を表示します。",
       "closeNoticeUsage": "このお知らせを閉じます。",
@@ -660,7 +651,7 @@
       "typeUsage": "押すと、巡航速度の数値の入力欄に切り替わります。",
       "inputUsage": "{cruise}を数値で入力します。Enter キーを押すか、欄の外を押すと確定します。",
       "info": "巡航速度の説明",
-      "notAverage": "{cruise}です。信号待ちや坂を含めた普段の平均速度ではありません。"
+      "notAverage": "{cruise}で、平均速度ではありません。{travelModel}"
     },
     "timeSlider": {
       "step": "{name}の刻み",
@@ -776,7 +767,7 @@
     },
     "headingDial": {
       "guide": "地図の向きの使い方",
-      "guideText": "輪をなぞると地図が回ります。真ん中の針を押すと、北が上に戻ります。\n・「{burdenPaint}」の周りの道の色と道の詳細は、地図を回しても変わりません。坂や風のように向きで変わる負荷は、きつい向きの値で示します[走行中は進む向きの値]。\n・ルートの負荷は、実際に走る向きで決まります。",
+      "guideText": "輪をなぞると地図が回り、真ん中の針を押すと北が上に戻ります。",
       "degrees": "{degrees}°",
       "value": "{label} {degrees}°",
       "dialUsage": "輪をなぞると地図が回ります。",
@@ -806,7 +797,6 @@
       "panelHintWithDetail": "{description}。\n{detail}"
     },
     "itemChooser": {
-      "hint": "一覧に並べる項目を選びます。地図には表示しません。",
       "listItem": "{label}を一覧に並べる",
       "listItemUsage": "目が開いた項目を一覧に並べ、閉じた項目は並べません。地図に表示するかは一覧のチェックで選びます。",
       "done": "完了",
@@ -816,7 +806,7 @@
       "infoUsage": "この設定の説明を、行のすぐ下に開きます。",
       "range": "表示する範囲",
       "rangeTargets": "「{burdenPaint}」の道と{spot}",
-      "rangeDescription": "ルートを選んでいる間、{targets}をルート沿いだけに表示するか、地図全体に表示するかを選びます。\n・ルートを選ぶまでは、地図全体に表示します。",
+      "rangeDescription": "ルートを選んでいる間の、{targets}を出す範囲です。",
       "rangeUsage": "押すと、{targets}を表示する範囲が切り替わります。",
       "routeOnly": "ルート沿い",
       "wholeMap": "地図全体",
@@ -831,8 +821,9 @@
       "toggleAll": "凡例の全段階をまとめて表示/非表示",
       "toggleAllOf": "{heading}をまとめて表示/非表示",
       "descriptionToggle": "{label}の説明を{open, select, true {非表示} other {表示}}",
-      "rowDetails": "{label}の説明と凡例",
-      "rowDetailsUsage": "この情報の説明と凡例を、行のすぐ下に開きます。凡例のチェックを外した段階は地図から隠れます。",
+      "rowDetails": "{label}の凡例",
+      "rowDetailsUsage": "この情報の凡例を、行のすぐ下に開きます。チェックを外した段階は地図から隠れます。",
+      "layerInfoUsage": "この情報の説明を、行のすぐ下に開きます。",
       "entryInfoUsage": "この段階の意味を、行のすぐ下に開きます。",
       "detailsUsage": "チェックを外した段階は地図から隠れます。見出しのチェックで、その全部をまとめて切り替えます。",
       "hidden": "非表示",
@@ -860,7 +851,7 @@
       "error": "データを取得できませんでした。しばらくしてから再読み込みしてください"
     },
     "layerNotice": {
-      "zoomTooWide": "ズームインすると表示されます",
+      "zoomTooWide": "拡大すると表示します",
       "thinRoadsOmitted": "細い道は、拡大すると色が付きます"
     },
     "years": {

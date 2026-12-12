@@ -302,7 +302,7 @@ describe("走行モード", () => {
       });
     try {
       const { user } = renderHome();
-      const HEADING_NOTICE = /向きの取得を許可する必要があります/;
+      const HEADING_NOTICE = translate("ride.mode.headingNeedsGesture");
       await screen.findByText(HEADING_NOTICE);
       geolocation.deliver(RIDDEN_MIDDLE);
       turnPhone();

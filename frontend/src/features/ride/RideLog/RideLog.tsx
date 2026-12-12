@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 
 import { List } from "@/components/ui/List/List";
 import { Button } from "@/components/ui/Button/Button";
+import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { textVariants } from "@/components/ui/Text/Text";
 import { errorMessage } from "@/lib/apiError";
 import { cn } from "@/lib/cn";
@@ -169,6 +170,7 @@ function RideOpened({
 
 function AccountSection({ consented }: { consented: boolean }) {
   const t = useTranslations("ride.log");
+  const tCommon = useTranslations("common");
   const client = getQueryClient();
   const refresh = () => {
     client.removeQueries({ queryKey: RIDES_KEY });
@@ -180,17 +182,13 @@ function AccountSection({ consented }: { consented: boolean }) {
   return (
     <section className="flex flex-col gap-3 pt-4 border-t border-border">
       {consented ? (
-        <div className="flex flex-col gap-2">
-          <p className={cn(textVariants({ variant: "hint" }), "m-0")}>{t("withdrawWarning")}</p>
-          <Button
-            usage={null}
-            variant="ghost"
-            className="self-start"
-            disabled={withdraw.isPending}
-            onClick={() => withdraw.mutate()}
-          >
+        <div className="flex items-center gap-1">
+          <Button usage={null} variant="ghost" disabled={withdraw.isPending} onClick={() => withdraw.mutate()}>
             {t("withdraw")}
           </Button>
+          <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("withdraw") })}>
+            {t("withdrawWarning")}
+          </InfoPopover>
         </div>
       ) : (
         <p className={cn(textVariants({ variant: "hint" }), "m-0")}>{t("withdrawn")}</p>

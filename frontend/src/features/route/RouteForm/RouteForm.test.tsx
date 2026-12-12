@@ -9,7 +9,7 @@
  *
  * 差し替えたもの: 辺りの口の応答（網の層）。テストが応答を渡さなければ辺り無しと答える。
  */
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -62,7 +62,7 @@ describe("RouteForm 距離の目標", () => {
     expect(screen.queryByRole("button", { name: translate("route.routeForm.noDistance") })).toBeNull();
   });
 
-  /** 距離の目標の(i)を開き、奥の箇条書きの行を返す。 */
+  /** 距離の目標の(i)を開き、奥の説明の文を返す。 */
   async function openDistanceGuide(clientTuning: Record<string, number>) {
     serveClientConfig(clientConfigResponse({ client_tuning: clientTuning }));
     await renderDistance({ distanceInput: "30" });
@@ -71,20 +71,18 @@ describe("RouteForm 距離の目標", () => {
     await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${info}`) }));
     // 距離の札の吹き出しの上に、(i)の吹き出しが後から開く。
     const dialogs = await screen.findAllByRole("dialog");
-    return within(dialogs[dialogs.length - 1]).getAllByRole("listitem");
+    return dialogs[dialogs.length - 1].textContent ?? "";
   }
 
-  it("(i)の奥に、画面の設定が配る許容差を、割合と今の目標での長さで書く", async () => {
-    const line = translate("route.routeForm.tolerance", { percent: "15", distance: "30", km: "4.5" });
-    const items = await openDistanceGuide({ [CLIENT_TUNING_IDS.distanceToleranceRatio]: 0.15 });
-    expect(items.some((item) => item.textContent?.includes(line))).toBe(true);
+  it("(i)の奥に、画面の設定が配る許容差を割合で書く", async () => {
+    const tolerance = translate("route.routeForm.tolerance", { percent: "15" });
+    expect(await openDistanceGuide({ [CLIENT_TUNING_IDS.distanceToleranceRatio]: 0.15 })).toContain(tolerance);
   });
 
-  it("許容差が配られなければ、どの割合でも許容差の行を書かない", async () => {
+  it("許容差が配られなければ、どの割合でも許容差を書かない", async () => {
     // 差し込む値の手前までの文で探し、既定の割合で書く壊れ方も落とす。
-    const head = translate("route.routeForm.tolerance", { percent: "\0", distance: "\0", km: "\0" }).split("\0")[0];
-    const items = await openDistanceGuide({});
-    expect(items.some((item) => item.textContent?.includes(head))).toBe(false);
+    const head = translate("route.routeForm.tolerance", { percent: "\0" }).split("\0")[0];
+    expect(await openDistanceGuide({})).not.toContain(head);
   });
 
   it("ルーラーを1コマ動かすと、隣の値を文字列のまま上げ、外していた距離を決める", async () => {

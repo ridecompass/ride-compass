@@ -17,10 +17,7 @@ from app.domain.registry import DisplayAxisSpec
 from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
 from app.domain.weather_elements import (
     MSM_FORECAST_HOURS,
-    WEATHER_ELEMENTS,
     WEATHER_LAYER_GROUPS,
-    FrameRuleKind,
-    forecast_reach,
     reach_text,
 )
 
@@ -68,7 +65,7 @@ LEGEND_SHARED_ROWS: dict[str, _LegendSharedRow] = {
     ),
     "noData": _LegendSharedRow(
         "データなし",
-        "元にする地図のデータに値が無く、どの行にも分けられない道。道が無いのではなく、値が分からない。",
+        "地図のデータに値が無い道です[道が無いのではありません]。",
     ),
 }
 
@@ -264,8 +261,8 @@ _MAP_LAYER_IDS: tuple[str, ...] = (BICYCLE_RESTRICTION_LAYER_ID, REGULATION_REFE
 
 
 #: 説明の文の差し込み口の名前。どれも実行時の応答（画面の設定・費用の軸の一覧）から来る値で、画面が埋める。
-#: `accidentYears`は事故の収録年、`landcoverRingOuterM`は土地被覆の割合を数えた帯の外の幅（m。作り直しに使った値）。
-LayerTextSlotName = Literal["accidentYears", "landcoverRingOuterM"]
+#: `accidentYears`は事故の収録年。
+LayerTextSlotName = Literal["accidentYears"]
 
 
 class LayerTextSlot(NamedTuple):
@@ -337,21 +334,6 @@ def _tile_layer(
     )
 
 
-def _first_axis(attr_id: str) -> DisplayAxisSpec:
-    """一次属性の先頭の見方（色を決める軸）。"""
-    return PRIMARY_ATTRIBUTES_BY_ID[attr_id].display_axes[0]
-
-
-def _point_kind_list(attr_id: str) -> str:
-    """説明へ差し込む点の種別名の並び（凡例と同じ、先頭の軸の行）。区切りが読点なのは、名前が中黒を含むため。"""
-    return "、".join(category.label for category in _first_axis(attr_id).categories)
-
-
-def _row_label(attr_id: str, key: str) -> str:
-    """説明へ差し込む凡例の行の名前（先頭の軸の行）。"""
-    return next(category.label for category in _first_axis(attr_id).categories if category.key == key)
-
-
 def _size_text(attr_id: str) -> str:
     """大きさで示す見方の文。半径を宣言した軸の、半径の最も大きい行の名前から組む。"""
     attribute = PRIMARY_ATTRIBUTES_BY_ID[attr_id]
@@ -370,51 +352,8 @@ def size_sentence(axis: DisplayAxisSpec) -> str:
     return f"{largest.label}は円を大きく表示します。"
 
 
-
-def _source_jma_elements(source: str) -> tuple[str, ...]:
-    """名前付きソースが段に並べる配信要素（同じソースを名乗る要素をすべて合わせる）。"""
-    return tuple(e for element in WEATHER_ELEMENTS if element.source == source for e in element.jma_elements)
-
-
-#: 降水の段の境目（配信の宣言の、予測が届く先）。降水は近い段から高解像度降水ナウキャスト・降水短時間予報と継ぐ。
-_NOWCAST_REACH, _SHORT_RANGE_REACH = (forecast_reach(e) for e in _source_jma_elements("main"))
 #: MSMの格子点の値を描く先（読み出しが予報を切る長さ）。
 _MSM_REACH = reach_text(MSM_FORECAST_HOURS * 60)
-
-
-def _label_list(labels: list[str]) -> str:
-    """名前の並び。同じ名前を名乗る要素（描き方違いの同じ名前付きソース）は1つにする。"""
-    return "・".join(dict.fromkeys(labels))
-
-
-#: 災害の要素を、描くコマの規則ごとに言う語。並びが説明の並びになる。
-_DISASTER_FRAME_RULE_WORDING: dict[FrameRuleKind, str] = {
-    "nearest": "は{reach}先まで時刻に連動します。",
-    "latestObservation": "は最新の観測だけを出します。",
-    "current": "は現在の危険度で、時刻に連動しません。",
-}
-
-def _disaster_by_frame_rule() -> list[tuple[str, str]]:
-    """災害の要素の名前を、描くコマの規則ごとにまとめた並び（要素の無い規則は出さない）。説明の`{reach}`には、
-    その規則の要素の予測が届く先を入れる。"""
-    disaster = [element for element in WEATHER_ELEMENTS if element.group == "disaster"]
-    if unworded := sorted({element.frame_rule.kind for element in disaster} - set(_DISASTER_FRAME_RULE_WORDING)):
-        raise ValueError(f"災害の要素のコマの規則に、説明の語が無い: {unworded}")
-    # 災害の凡例は名前付きソースごとの行が（i）から説明を開く。要素の説明は省ける欄なので、ここで断る。
-    if undescribed := sorted(element.label for element in disaster if not (element.description or "").strip()):
-        raise ValueError(f"災害の要素に、凡例の行が開く説明が無い: {undescribed}")
-    rows = []
-    for kind, detail in _DISASTER_FRAME_RULE_WORDING.items():
-        elements = [element for element in disaster if element.frame_rule.kind == kind]
-        if not elements:
-            continue
-        if "{reach}" in detail:
-            detail = detail.format(reach=forecast_reach(*(e for element in elements for e in element.jma_elements)))
-        rows.append((_label_list([element.label for element in elements]), detail))
-    return rows
-
-
-_DISASTER_BY_FRAME_RULE = _disaster_by_frame_rule()
 
 
 #: `_MAP_LAYER_IDS`の1つずつの宣言。並びが一覧の行の並び（種別の中の順）になる。**過不足は生成の時点で落ちる**（`MAP_LAYERS`）。
@@ -425,11 +364,7 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         "roadCondition",
         initially_shown=True,
         label=BICYCLE_RESTRICTION_LABEL,
-        description=("自転車が通れない道と、一方通行の道で走れる向きと、交差点で曲がれる向きを示します",),
-        panel_hint=(
-            "・時間を決めて通れなくなる道と曲がれる向きは、出発時刻の時点で効くものだけを出します。\n"
-            "・上下線が分かれた道の片側には、走れる向きを出しません。",
-        ),
+        description=("自転車が通れない道と、走れる向き・曲がれる向きです[時間を決めた規制は出発時刻のもの]",),
     ),
     # 警察の台帳は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
     REGULATION_REFERENCE_LAYER_ID: MapLayerSpec(
@@ -437,7 +372,7 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         "roadCondition",
         initially_shown=False,
         label="警察の規制情報（参考）",
-        description=("警察の交通規制の台帳（JARTIC の配布）に載る、自転車にも効く規制です。参考として出し、ルートと所要時間には使っていません",),
+        description=("警察の交通規制の台帳に載る規制です。参考で、ルートには使っていません",),
     ),
     # 自転車で通れない橋を渡る歩道橋のような、自転車を降りて通る道を見つけられるようにする（最初に出す）。
     FOOTPATH_LAYER_ID: MapLayerSpec(
@@ -460,38 +395,26 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         initially_shown=False,
         segment_series="landcoverClass",
         description=("畑・草地・林・水辺など、土地の使われ方を色で見られます",),
-        panel_hint=(
-            f"・ルートの結果の「{PRIMARY_ATTRIBUTES_BY_ID['landcover'].label}」は道の周り",
-            LayerTextSlot("landcoverRingOuterM", after="m"),
-            "の割合で、この地図の色とは別に求めています。",
-        ),
     ),
     "stop_poi": _tile_layer(
         "stop_poi",
         "trafficSafety",
         initially_shown=False,
-        description=(f"止まったり減速したりする所[{_point_kind_list('stop_poi')}]です",),
+        description=("信号・一時停止・踏切など、止まったり減速したりする所です",),
     ),
     "supply_poi": _tile_layer(
         "supply_poi",
         "amenity",
         initially_shown=False,
-        description=(f"{_point_kind_list('supply_poi')}の場所です",),
-        panel_hint=(
-            f"・「{_row_label('supply_poi', 'vending_drinks')}」は飲み物を売るもの、"
-            f"「{_row_label('supply_poi', 'vending_unknown')}」は売るものが分からないものです。\n"
-            f"・{_row_label('supply_poi', 'convenience')}はチェーンの店だけです。\n・閉店・撤去が反映されていないことがあります。",
-        ),
+        description=("コンビニ・自販機・トイレ・給水などの場所です",),
+        panel_hint=("・コンビニはチェーンの店だけです。",),
     ),
     "stop_place": _tile_layer(
         "stop_place",
         "amenity",
         initially_shown=False,
-        description=(f"{_point_kind_list('stop_place')}の場所です",),
-        panel_hint=(
-            "・寺社は国の文化財の建物を持つものです。\n"
-            "・閉店にデータが追いついていないことがあり、現地と違う場合があります。",
-        ),
+        description=("飲食店・銭湯・景色などの場所です",),
+        panel_hint=("・寺社は国の文化財の建物を持つものです。",),
     ),
     "accident_point": _tile_layer(
         "accident_point",
@@ -506,12 +429,8 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         initially_shown=False,
         data_nature="dynamic",
         label="雨雲",
-        description=("雨の降っている所と、この先の雨雲を、時刻を動かして見られます",),
-        panel_hint=(
-            f"・{_NOWCAST_REACH}先までは実況に近い予測、{_SHORT_RANGE_REACH}先までは短時間予報、"
-            f"{_MSM_REACH}先までは数値予報モデルの値です。\n・{MODEL_VALUE_DISCLAIMER}\n"
-            "・取得に失敗することがあります。",
-        ),
+        description=(f"雨雲を{_MSM_REACH}先まで見られます",),
+        panel_hint=(f"・{MODEL_VALUE_DISCLAIMER}",),
     ),
     # 「負荷を色で見る」の道路の塗り（向かい風・追い風）と見分けられる名前にする。
     "windVector": MapLayerSpec(
@@ -520,26 +439,19 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         initially_shown=False,
         data_nature="dynamic",
         label="風",
-        description=("風の向きと強さを、矢印で見られます",),
-        panel_hint=(
-            "・矢印は風の吹いていく向きで、長く太いほど強い風です。\n"
-            f"・{_MSM_REACH}先まで時刻で切り替えられます。\n・{MODEL_VALUE_DISCLAIMER}",
-        ),
+        description=(f"{_MSM_REACH}先までの風の向きと強さです",),
+        panel_hint=(f"・{MODEL_VALUE_DISCLAIMER}",),
     ),
     # 回避するしかない危険なので、費用には入れず表示だけにする。
-    # 要素の名前と、時刻に対する振る舞いは要素の宣言から組み立てる。段の数と名前は凡例に並ぶので文に書かない。
+    # 要素の名前と段は凡例に並ぶので文に書かない。
     "disaster": MapLayerSpec(
         "ownFetch",
         "disaster",
         initially_shown=False,
         data_nature="dynamic",
         label="災害の危険度",
-        description=("気象庁の防災情報の危険度を地図に出します",),
-        panel_hint=(
-            "・危険の無いときは何も出ません。\n"
-            + "".join(f"・{labels}{detail}\n" for labels, detail in _DISASTER_BY_FRAME_RULE)
-            + "・取得に失敗することがあります。",
-        ),
+        description=("気象庁の防災情報の危険度です",),
+        panel_hint=("・危険の無いときは何も出ません。",),
     ),
 }
 
