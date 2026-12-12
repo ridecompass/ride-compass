@@ -61,6 +61,7 @@ TUNING = {
     'speed.mass_kg': 80.0,
     'speed.max_descent_kmh': 45.0,
     'speed.walking_kmh': 4.5,
+    'speed.carrying_kmh': 1.8,
     'cost.effort_alpha': 0.7,
     'cost.burden_seconds_per_km': 126.0,
     'cost.effort_weight_exponent': 1.0,

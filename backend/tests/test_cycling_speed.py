@@ -2,7 +2,7 @@
 区間の所要時間と、平地を越えて踏んだ体力の内訳にする走行モデル。空気抵抗の密度は区間の標高と気温から出す。
 
 入口は`RiderProfile`・`wheel_power_w`・`top_speed_kmh`・`SegmentSpeedModel`（`travel_seconds`・`ride`）・
-`crr_for_surface`。押して歩く区間は、押して歩く区分の判定（`domain/road_classes.py: class_rows`）を通して渡す。
+`crr_for_surface`。押して歩く・担いで運ぶ区間は、区分の判定（`domain/road_classes.py: class_rows`）を通して渡す。
 期待値は走行方程式（公開の物理）と、モデルが約束する性質（平地・無風なら巡航速度に戻る・向かい風で遅くなる・上下限で止まる）から書く。
 
 ここで見ないもの:
@@ -387,6 +387,8 @@ def test_a_steep_road_stops_at_the_limit_of_the_calibrated_value(grade, limit):
         lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
                                   np.zeros(3), TUNED, np.zeros(1, dtype=bool)),
         lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
+                                  np.zeros(3), TUNED, None, np.zeros(1, dtype=bool)),
+        lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
                                   np.zeros(3), TUNED).travel_seconds(np.zeros(1), np.zeros(3), _standard(3)),
         lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
                                   np.zeros(3), TUNED).travel_seconds(np.zeros(3), np.zeros(3), _standard(1)),
@@ -414,28 +416,35 @@ def test_the_rolling_resistance_of_a_road_follows_the_value_of_its_class_and_the
     assert crr.tolist() == [gravel, base, base]
 
 
-def test_a_road_of_a_walking_class_is_walked_at_the_walking_speed_with_the_effort_of_its_climb():
-    """押して歩く区分の道は、坂と向かい風によらず較正値「押して歩く速度」で歩き、止まる出来事の漕ぎ出しを数えない。上った高さの
-    体力は自転車で上ったのと同じだけ数え、向かい風・路面の分は数えない。区分は分け方ごとに持ち、どれかの分け方で当たれば歩く。区間の行を選んで解いても、全部を解いたその行と同じ。"""
+def test_a_road_of_a_walking_or_carrying_class_is_walked_at_its_speed_with_the_effort_of_its_climb():
+    """押して歩く区分の道は較正値「押して歩く速度」で、担いで運ぶ区分の道は較正値「担いで運ぶ速度」で、坂と向かい風によらず進み、
+    止まる出来事の漕ぎ出しを数えない。担いで運ぶ区分に当たる道は、押して歩く区分にも当たっても担いで運ぶ速さで進む。上った高さの
+    体力は自転車で上ったのと同じだけ数え、向かい風・路面の分は数えない。区分は分け方ごとに持ち、どれかの分け方で当たれば当たる。
+    区間の行を選んで解いても、全部を解いたその行と同じ。"""
     definitions = road_classes(
-        {"kind": classification({"steps": [], "road": []}), "access": classification({"push": [], "ride": []})},
+        {"kind": classification({"steps": [], "carried_steps": [], "road": []}),
+         "access": classification({"push": [], "ride": []})},
         walking_classes={"kind": ["steps"], "access": ["push"]},
+        carrying_classes={"kind": ["carried_steps"]},
     )
-    columns = {"class:kind": CategoricalColumn.encode(["steps", "road", "road"]),
-               "class:access": CategoricalColumn.encode([None, "push", "ride"])}
-    walking = class_rows(columns, definitions.walking_classes, 3)
-    model = SegmentSpeedModel(RIDER, profile_spans(road_profiles(*[[0.0, 40.0]] * 3), np.full(3, 500.0)), np.full(3, 500.0),
-                              np.full(3, RIDER.crr), np.ones(3), TUNED, walking)
-    headwind = np.full(3, 5.0)
+    columns = {"class:kind": CategoricalColumn.encode(["steps", "road", "road", "carried_steps", "carried_steps"]),
+               "class:access": CategoricalColumn.encode([None, "push", "ride", None, "push"])}
+    walking = class_rows(columns, definitions.walking_classes, 5)
+    carrying = class_rows(columns, definitions.carrying_classes, 5)
+    model = SegmentSpeedModel(RIDER, profile_spans(road_profiles(*[[0.0, 40.0]] * 5), np.full(5, 500.0)), np.full(5, 500.0),
+                              np.full(5, RIDER.crr), np.ones(5), TUNED, walking, carrying)
+    headwind = np.full(5, 5.0)
 
-    ride = model.ride(headwind, np.zeros(3), _standard(3), 1.0)
-    picked = model.ride(headwind[:1], np.zeros(1), _standard(1), 1.0, rows=np.array([0]))
+    ride = model.ride(headwind, np.zeros(5), _standard(5), 1.0)
+    picked = model.ride(headwind[3:4], np.zeros(1), _standard(1), 1.0, rows=np.array([3]))
 
-    assert walking.tolist() == [True, True, False]
-    assert ride.seconds[:2].tolist() == pytest.approx([500.0 / _kmh("speed.walking_kmh")] * 2)
+    assert ride.seconds.tolist() == pytest.approx([500.0 / _kmh("speed.walking_kmh")] * 2 + [ride.seconds[2]]
+                                                  + [500.0 / _kmh("speed.carrying_kmh")] * 2)
     assert ride.gravity_extra_j[2] > 0
-    assert float(ride.gravity_extra_j[1]) == pytest.approx(float(ride.gravity_extra_j[2]))
-    assert [float(ride.air_extra_j[1]), float(ride.rolling_extra_j[1]), float(ride.inertia_extra_j[1])] == [0.0, 0.0, 0.0]
+    assert ride.gravity_extra_j[[0, 1, 3, 4]].tolist() == pytest.approx([float(ride.gravity_extra_j[2])] * 4)
+    on_foot = [0, 1, 3, 4]
+    assert [ride.air_extra_j[on_foot].tolist(), ride.rolling_extra_j[on_foot].tolist(),
+            ride.inertia_extra_j[on_foot].tolist()] == [[0.0] * 4] * 3
     assert ride.inertia_extra_j[2] > 0
-    assert model.kickoffs.tolist() == [0.0, 0.0, 1.0]
-    assert picked.seconds[0] == pytest.approx(ride.seconds[0])
+    assert model.kickoffs.tolist() == [0.0, 0.0, 1.0, 0.0, 0.0]
+    assert picked.seconds[0] == pytest.approx(ride.seconds[3])

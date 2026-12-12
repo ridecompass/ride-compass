@@ -18,6 +18,7 @@ import {
   roadFactSummary,
   roadFeatureKey,
   roadTagRows,
+  roadWayId,
   type RoadFactRow,
   type RoadAtProperties,
 } from "./roadFacts";
@@ -53,6 +54,7 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
   const name = roadDisplayName(properties);
   const summary = roadFactSummary(properties);
   const featureKey = roadFeatureKey(properties);
+  const wayId = roadWayId(properties);
   const inspectable = featureKey != null;
   const inspector = useQuery(
     {
@@ -111,6 +113,7 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
       )}
       {result !== null && <LensValues lens={result.lens} />}
       <RoadAttributeRows properties={properties} result={result} />
+      {isDebugEnabled() && wayId != null && <p className={hintClass}>{t("wayId", { id: String(wayId) })}</p>}
       {isDebugEnabled() && featureKey != null && <p className={hintClass}>{t("featureKey", { key: featureKey })}</p>}
     </div>
   );

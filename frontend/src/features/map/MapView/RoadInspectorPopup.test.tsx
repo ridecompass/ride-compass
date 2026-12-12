@@ -155,20 +155,21 @@ describe("風の予報を読めないとき", () => {
 });
 
 describe("道の識別子", () => {
-  // 一般の利用者には読めない値なので既定では出さず、デバッグログONなら地図で押した1本をそのままbackendの調査へ渡せるように出す。
+  // 一般の利用者には読めない値なので既定では出さず、デバッグログONなら、現地で確かめるときに押した道がどの OSM の道かを引けるよう
+  // way id を、地図で押した1本をそのままbackendの調査へ渡せるようフィーチャーの鍵を出す。
+  const SHOWN = [
+    translate("map.roadInspector.wayId", { id: "4242" }),
+    translate("map.roadInspector.featureKey", { key: "4242-0-3" }),
+  ];
   it.each([
     [false, []],
-    [true, [translate("map.roadInspector.featureKey", { key: "4242-0-3" })]],
+    [true, SHOWN],
   ])("デバッグログが%sなら、出すのは%j", (debug, shown) => {
     setDebugEnabled(debug);
     serveInspector(inspectorResult());
-    renderPopup({ feature_key: "4242-0-3" });
+    renderPopup({ feature_key: "4242-0-3", way_id: 4242 });
 
-    expect(
-      screen
-        .queryAllByText(translate("map.roadInspector.featureKey", { key: "4242-0-3" }))
-        .map((element) => element.textContent),
-    ).toEqual(shown);
+    expect(SHOWN.flatMap((text) => screen.queryAllByText(text)).map((element) => element.textContent)).toEqual(shown);
     setDebugEnabled(false);
   });
 });

@@ -28,6 +28,7 @@ import {
   serveHome,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
+import { VIEW } from "@/components/TurnArrow/turnArrowLayout";
 import { translate } from "@/i18n/config";
 
 /** 案内が告げる曲がり方。 */
@@ -46,7 +47,7 @@ function arrowPaths(element: Element) {
   return [...element.querySelectorAll("path")].map((path) => path.getAttribute("d"));
 }
 
-/** 絵の線`path`の端の点（絵の単位。真ん中が交差点で、`y`は下が正）。 */
+/** 絵の線`path`の端の点（絵の単位。`y`は下が正）。 */
 function endsOf(path: Element) {
   const points = [...path.getAttribute("d")!.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => ({
     x: Number(x),
@@ -86,10 +87,13 @@ describe("走行モードの案内", () => {
     const [route] = [...card.querySelectorAll("svg > path")].map(endsOf);
     expect(route.first.y).toBeGreaterThan(36);
     expect(route.last.y).toBeLessThan(20);
-    const otherRoads = [...card.querySelectorAll("g[opacity] path")].map((path) => endsOf(path).last);
+    // ほかの道は交差点から枠の左右の縁まで、水平に伸びる。
+    const otherRoads = [...card.querySelectorAll("g[opacity] path")]
+      .map(endsOf)
+      .map(({ first, last }) => ({ x: last.x, rise: last.y - first.y }));
     expect(otherRoads).toEqual([
-      { x: expect.closeTo(4, 0), y: expect.closeTo(24, 0) },
-      { x: expect.closeTo(44, 0), y: expect.closeTo(24, 0) },
+      { x: expect.closeTo(0, 0), rise: expect.closeTo(0, 0) },
+      { x: expect.closeTo(VIEW, 0), rise: expect.closeTo(0, 0) },
     ]);
     // 札の絵は入る向き（東）を上に描くので、北を上にした地図では東を上から右へ回し、札の中の道を真下の地図の道とそろえる。
     // 地図を回しても、回した分だけ戻して地図の道とそろったままにする。

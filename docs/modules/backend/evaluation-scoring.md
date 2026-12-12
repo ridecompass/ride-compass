@@ -151,7 +151,7 @@
   今の費用の軸を全部書いた形（`CostPreference.resolved`）を返す。
 - **費用を述べる文**: 避け方の倍率が何に掛かるかの名詞句（`domain/road_avoidance.py: AVOIDANCE_MULTIPLIER_WORDING`）は
   式の横に置き、生成物`route-generate-config.json`で配る。式を変えるときは、同じファイルの文を直す。
-- **組み立ての部品**: 走行の模型の入力（転がり抵抗・押して歩く区間・止まる出来事の待ちと漕ぎ出し・断面。`domain/leg_costs.py: travel_inputs`）と
+- **組み立ての部品**: 走行の模型の入力（転がり抵抗・押して歩く区間・担いで運ぶ区間・止まる出来事の待ちと漕ぎ出し・断面。`domain/leg_costs.py: travel_inputs`）と
   道のストレスの1kmあたりの重さ（`domain/leg_costs.py: burden_weights`）は、材料の列（材料id→区間の列）から組む関数で、探索の合成と
   地図のレンズ（[レンズ・フィーチャー値配信](dynamic-way-values.md)「費用の軸のレンズ」）が同じものを呼ぶ。代償の秒は軸ごとの内訳
   （`domain/ledger_costs.py: LedgerCosts.penalty_by_axis`）を持ち、その和が区間の代償の秒（`LedgerCosts.penalty_seconds`）になる。
@@ -175,7 +175,7 @@
 
 ## 管理DBの定義（道の区分・費用の軸）
 
-道の分け方と区分（条件）・地図の線の層・転がり抵抗の較正値の割り当て・押して歩く区分・車道に付く区分・引いた地図で描かない区分・道路タブに出す分け方と区分ごとの既定は、管理DBの表
+道の分け方と区分（条件）・地図の線の層・転がり抵抗の較正値の割り当て・押して歩く区分・担いで運ぶ区分・車道に付く区分・引いた地図で描かない区分・道路タブに出す分け方と区分ごとの既定は、管理DBの表
 （`infrastructure/road_class_models.py`）が、費用の軸は上の表`cost_axis_definitions`が正本で、コードは写しも既定も持たない。
 
 - **形の良し悪しは表の制約だけが決める**（[設計原則](../../architecture/design-principles.md)構造仕様15）。鍵の綴り・参照先の実在・

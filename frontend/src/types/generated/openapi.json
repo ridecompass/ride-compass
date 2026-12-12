@@ -5682,6 +5682,17 @@
             "type": "object",
             "title": "Walking Classes"
           },
+          "carrying_classes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1
+            },
+            "type": "object",
+            "title": "Carrying Classes"
+          },
           "attached_classes": {
             "additionalProperties": {
               "items": {
@@ -5720,6 +5731,7 @@
           "rolling_resistance_classification",
           "rolling_resistance_classes",
           "walking_classes",
+          "carrying_classes",
           "attached_classes",
           "detail_classes",
           "avoidance_classifications"

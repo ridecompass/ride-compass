@@ -208,7 +208,7 @@ describe("地図で扱えること", () => {
 });
 
 describe("ルートを収める", () => {
-  it("ルートが見えている所の外なら、生成すると選んでいる先頭の1本へ今より寄らずに収め、候補のカード（今選んでいるカードも）を押すとその1本へ収め直し、地図の候補の線を押して選んだときは収め直さない", async () => {
+  it("生成すると選んでいる先頭の1本を今より寄ることも含めて見えている所いっぱいに収め、ルートが見えている所の外なら候補のカード（今選んでいるカードも）を押すとその1本へ今より寄らずに収め直し、地図の候補の線を押して選んだときは収め直さない", async () => {
     const { user } = renderHome();
     act(() => mapOnScreen().moveTo(FAR_VIEW, 12));
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
@@ -221,15 +221,17 @@ describe("ルートを収める", () => {
           [139.7, 35.7],
           [139.71, 35.7],
         ],
-        maxZoom: 12,
       }),
     );
 
     await user.click(candidateCards()[1]);
-    expect(mapOnScreen().fits().at(-1)?.bounds).toEqual([
-      [139.7, 35.7],
-      [139.7, 35.71],
-    ]);
+    expect(mapOnScreen().fits().at(-1)).toEqual({
+      bounds: [
+        [139.7, 35.7],
+        [139.7, 35.71],
+      ],
+      maxZoom: 12,
+    });
 
     await user.click(candidateCards()[0]);
     // 今選んでいるカードを押しても、そのルートの全体へ収め直す。
@@ -251,14 +253,15 @@ describe("ルートを収める", () => {
     expect(mapOnScreen().fits()).toHaveLength(fitted);
   });
 
-  it("ルートが見えている所に全部入っていれば、生成してもカードを押しても地図を動かさない", async () => {
+  it("ルートが見えている所に全部入っていても、生成すると見えている所いっぱいに収め、カードを押しても地図を動かさない", async () => {
     const { user } = renderHome();
     act(() => mapOnScreen().moveTo({ west: 139.69, south: 35.69, east: 139.72, north: 35.72 }, 15));
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(2));
+    await waitFor(() => expect(mapOnScreen().fits()).toHaveLength(1));
     await user.click(candidateCards()[1]);
-    expect(mapOnScreen().fits()).toEqual([]);
+    expect(mapOnScreen().fits()).toHaveLength(1);
     expect(mapOnScreen().zoom()).toBe(15);
   });
 });

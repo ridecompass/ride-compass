@@ -1742,6 +1742,10 @@ export interface components {
             walking_classes: {
                 [key: string]: string[];
             };
+            /** Carrying Classes */
+            carrying_classes: {
+                [key: string]: string[];
+            };
             /** Attached Classes */
             attached_classes: {
                 [key: string]: string[];

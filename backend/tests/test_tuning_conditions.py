@@ -87,6 +87,7 @@ _UNUSABLE = [
     ("speed.extra_power_per_force", -1.0, _speed_model),
     ("speed.max_climb_power_ratio", 0.5, _speed_model),
     ("speed.walking_kmh", 0.0, _speed_model),
+    ("speed.carrying_kmh", 0.0, _speed_model),
     ("search.retrace_penalty_multiplier", 0.5, lambda: route_search.retrace_penalized(np.zeros(1), np.zeros(1), current_tuning())),
     ("search.pareto_distance_quantum_m", 0.0, _pareto),
     ("search.two_relay_first_min_ratio", -0.1, lambda: route_search.two_relay_first_range_m(20.0, current_tuning())),

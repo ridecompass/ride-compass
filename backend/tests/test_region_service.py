@@ -229,7 +229,8 @@ async def test_a_tile_too_far_out_for_turn_signs_is_baked_once_for_frames_differ
 
 async def test_a_pressed_road_carries_the_layer_values_of_the_frame_the_map_paints(road_network_root):
     """押した所に近い道は、地図が塗っているコマの時刻の層の値を載せ（小窓の層の行が地図の線の色と同じ値になる）、その値も同じ
-    区間をつなぐ。一方通行の区間0を押すと、昼はその区間だけが片向きの線、夜は道の2区間がつながった両向きの線になる。"""
+    区間をつなぐ。一方通行の区間0を押すと、昼はその区間だけが片向きの線、夜は道の2区間がつながった両向きの線になる。どちらも
+    押した道の OSM の way id を載せる（無いと、現地で確かめるときに押した道がどの OSM の道かを引けない）。"""
     await serve_road_network(road_network_root, _daytime_one_way_network())
     service, time_frames = RegionService(repository=_BakedValues()), TimeFrameService(Weather(), new_frame_cache())
     day, night = await _day_and_night_frames(time_frames)
@@ -238,8 +239,9 @@ async def test_a_pressed_road_carries_the_layer_values_of_the_frame_the_map_pain
     pressed = {frame: (await service.roads_at(lon + 0.0005, lat, ROAD_TILE_MIN_ZOOM, 10.0, frame, time_frames))[0]
                for frame in (day, night)}
 
-    assert [(road.properties[ROAD_AT_PROPERTIES["feature_key"]], road.travel_against)
-            for road in (pressed[day], pressed[night])] == [("900-0", False), ("900-0-1", True)]
+    assert [(road.properties[ROAD_AT_PROPERTIES["feature_key"]], road.properties[ROAD_AT_PROPERTIES["way_id"]],
+             road.travel_against)
+            for road in (pressed[day], pressed[night])] == [("900-0", 900, False), ("900-0-1", 900, True)]
 
 
 # --- 道の窓 ---

@@ -889,6 +889,7 @@
       "loading": "この道の値を読み込み中です",
       "failed": "この道の値を取得できませんでした。",
       "retryUsage": "取得できなかったこの道の値を、もう一度取得します。",
+      "wayId": "OSM way id: {id}",
       "featureKey": "フィーチャーの鍵: {key}",
       "addedSeconds": "+{seconds}秒",
       "closedDirection": "この向きには走れません。",

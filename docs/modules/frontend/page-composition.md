@@ -24,7 +24,7 @@
 | features/route | `routeApi.ts`（ルート生成API。ジョブを投げ、終わるかやめるまで問い合わせる）・`generationRequest.ts`（生成リクエストのpayloadと、前に作ったときから条件を変えたかを同じ入力から導出する純関数）・`routeSplice.ts`（候補どうしが別々の道を通る区間を`edge_ids`の集合演算で求め、表示中の側と相手側を対応づけ、選んだ区間を差し替えた経路を組み立て、その経路を継いだ候補の区間で切り出す純関数。差し替えた経路の評価はbackendが行うため計算式は持たない）・`stretchAlternatives.ts`（元の経路の区間ごとに、全候補から乗り換えられる道を集める純関数。区間を割る下限は持たず呼び出し側から受け取る［backendの較正値で、管理画面から変えられる］） |
 | features/conditions | `useRideConditions.ts`（走行条件: 出発時刻・巡航速度。巡航速度だけを保存し、保存値は画面の範囲内の整数だけを受け入れる）・`useDepartureTime.ts`（出発時刻。選ぶまでは5分刻みの「今」へ追従し、選んだ時刻は動かさない）・`rideConditions.ts`（走行条件の出発時刻ラベルと出発時刻の刻み。巡航速度の範囲と丸めは`lib/assumedSpeed.ts`） |
 | types | `types/route.ts`（`types/route.ts: RouteCandidate`等の生成APIレスポンス型）・`types/generated/api.d.ts`（backendのOpenAPIから生成した口の型。下記の呼び出し口が型を推論する元）・`types/fetchFailure.ts`（常設ヘッダーの「未取得」の印に並ぶ項目の型。下記「失敗・空・待ちの伝え方」） |
-| components（特定モジュールの責務ではない共通部品） | `BottomSheet/BottomSheet.tsx`（モバイルの地図の下の板、下記「モバイル/デスクトップのレイアウト分岐」節参照）・`Disclosure/Disclosure.tsx`（折りたたみ表示、[ルート設定・結果パネル](route-settings-and-results.md)等が使う）・`UsageGuide/UsageGuide.tsx`（説明を見る状態。下記「使い方の説明」）・`UsageGuide/UsageTooltip.tsx`（アイコンだけの部品の長押し・マウスを重ねたときのツールチップ。下記「長押しのツールチップ」）・`UsageGuide/usageTarget.ts`（押された要素から説明する部品・名前・使い方の文を引き、アイコンだけで見えている部品かを決める。出している間に部品の中が変わると引き直す）・`FirstVisitIntro/FirstVisitIntro.tsx`（初めて開いたときに出す案内と、閉じたかを覚えるフック`components/FirstVisitIntro/FirstVisitIntro.tsx: useFirstVisitIntro`。下記「初回の案内」）・`TurnArrow/TurnArrow.tsx`（曲がる所の絵と読み上げの言葉。曲がる所のカードと地図の曲がる所の札が同じ絵を出す）・`TurnArrow/turnShape.ts`（曲がる所の前後のルートの形を、交差点へ入る向きを上にした平面へ写し、ほかの道の向きを同じ向きへ回す）・`GoogleSignInButton/GoogleSignInButton.tsx`（Google のログインのボタン。最初の画面と走行ログが使う）・`MoreMenu/MoreMenu.tsx`（置き場に入らない操作をまとめる「その他（⋮）」。[デザイン基盤](frontend-design-system.md)「5-1. 押せる所とボタンの形」の「部品の形」）・`ValueChip/ValueChip.tsx`（値を出す札。押すとその値の部品だけを札の上の吹き出しで開き、開いている札は選んだ見た目にする。旅程の札〔出発時刻・巡航速度・距離〕が使い、走行条件とルートの2つの機能から使うので共有の層に置く）・`ZoomToShowButton/ZoomToShowButton.tsx`（今の拡大率では地図に描かないもののチェックの代わりに置く拡大の印。押すと確かめてから描ける拡大率まで地図を拡大する。地図の情報の一覧と道路タブの2つの機能から使うので共有の層に置く）・`HeaderStat/HeaderStat.tsx`（画面の上の1行の数字1つ・数値と単位・風の矢印と速さ。同じ枠に入れ替わって出る天気の帯と走りの帯が同じに読めるよう、両方がこれで描く） |
+| components（特定モジュールの責務ではない共通部品） | `BottomSheet/BottomSheet.tsx`（モバイルの地図の下の板、下記「モバイル/デスクトップのレイアウト分岐」節参照）・`Disclosure/Disclosure.tsx`（折りたたみ表示、[ルート設定・結果パネル](route-settings-and-results.md)等が使う）・`UsageGuide/UsageGuide.tsx`（説明を見る状態。下記「使い方の説明」）・`UsageGuide/UsageTooltip.tsx`（アイコンだけの部品の長押し・マウスを重ねたときのツールチップ。下記「長押しのツールチップ」）・`UsageGuide/usageTarget.ts`（押された要素から説明する部品・名前・使い方の文を引き、アイコンだけで見えている部品かを決める。出している間に部品の中が変わると引き直す）・`FirstVisitIntro/FirstVisitIntro.tsx`（初めて開いたときに出す案内と、閉じたかを覚えるフック`components/FirstVisitIntro/FirstVisitIntro.tsx: useFirstVisitIntro`。下記「初回の案内」）・`TurnArrow/TurnArrow.tsx`（曲がる所の絵と読み上げの言葉。曲がる所のカードと地図の曲がる所の札が同じ絵を出す）・`TurnArrow/turnArrowLayout.ts`（曲がる所の絵の縮尺と位置を選び、ルートの線・矢じり・ほかの道を絵の単位へ置く）・`TurnArrow/turnShape.ts`（曲がる所の前後のルートの形を、交差点へ入る向きを上にした平面へ写し、ほかの道の向きを同じ向きへ回す）・`GoogleSignInButton/GoogleSignInButton.tsx`（Google のログインのボタン。最初の画面と走行ログが使う）・`MoreMenu/MoreMenu.tsx`（置き場に入らない操作をまとめる「その他（⋮）」。[デザイン基盤](frontend-design-system.md)「5-1. 押せる所とボタンの形」の「部品の形」）・`ValueChip/ValueChip.tsx`（値を出す札。押すとその値の部品だけを札の上の吹き出しで開き、開いている札は選んだ見た目にする。旅程の札〔出発時刻・巡航速度・距離〕が使い、走行条件とルートの2つの機能から使うので共有の層に置く）・`ZoomToShowButton/ZoomToShowButton.tsx`（今の拡大率では地図に描かないもののチェックの代わりに置く拡大の印。押すと確かめてから描ける拡大率まで地図を拡大する。地図の情報の一覧と道路タブの2つの機能から使うので共有の層に置く）・`HeaderStat/HeaderStat.tsx`（画面の上の1行の数字1つ・数値と単位・風の矢印と速さ。同じ枠に入れ替わって出る天気の帯と走りの帯が同じに読めるよう、両方がこれで描く） |
 | features/conditions/RideConditionBar | `RideConditionBar.tsx`（出発時刻・巡航速度の札の中身の部品。出発時刻はドラッグ式タイムライン（「今」の目盛りを選ぶと追従へ戻す。刻みは端末に覚える）＋`input[type=datetime-local]`の直接指定[日本時間で読み書きする]、巡航速度は目盛り（1km/h刻み、5km/hごとに数字。針の上の札を押すと、その場で数値を打てる欄に替わる）[平地・無風の巡航速度であることを添え、(i)の奥に、区間ごとの速度の決め方を生成物の`travel_model_wording`から書く。較正値とその根拠は利用者に出さない]）・`RideConditionChips.tsx`（旅程に置く出発時刻・巡航速度の札。押すと`RideConditionBar.tsx`の部品を1つずつ吹き出しで開く。別の日の出発は日付を時刻の上に小さく2段で入れる）・`DepartureRuler.tsx`（出発時刻を選ぶルーラー（`components/ui/Ruler/Ruler.tsx`。選んだ日時は針の上の札に出る）に、刻みの切り替え・1コマ送り・現在へ戻すボタンを添えたタイムラインUI）・`departureTimeline.ts`（出発時刻ポップオーバーのドラッグタイムライン用の目盛り生成。気象レイヤーの実フレームには依存しない自己完結した合成タイムライン） |
 | features/map/LocateButton | `LocateButton.tsx`（地図の右の列の「現在地に移動」のボタンと、取れなかったときの文） |
 | features/map/StreetViewAim | `StreetViewAimControls.tsx`（地図の右の列の Street View の矢印を出すボタンと、出している間の帯）・`streetViewAim.ts`（矢印を出し始める地点と向きと、離した矢印を近くの道へ寄せること）。地図に載せる矢印は`features/map/MapView/useStreetViewAim.ts`（下記「Street View の矢印」） |
@@ -399,7 +399,7 @@ propを新設しない」）。塗る段（種類・単位・しきい値・段�
 点けたままにする頼み・向きの許し・タブを捨てること）は[tech-stack.md](../../architecture/tech-stack.md)「走行モードが頼るブラウザの制約」が持つ。
 右の列の末尾のボタンか、「ルートの候補」の見出しの行の「走行開始」（選んでいる候補で始め、スマホは地図の下の板を下げる）で
 始め、ブラウザの位置の受け取り（`watchPosition`）を続けて、地図の中心を現在地へ動かし続ける
-（`features/map/MapView/useRideFollow.ts`。重なる部品を避けた見えている所の中ほどへ寄せる）。走行モードの間に右の列のボタンを押すと、
+（`features/map/MapView/useRideFollow.ts`。寄せるときの見えている所〔下の「`MapView`との境界」〕の中ほどへ寄せる）。走行モードの間に右の列のボタンを押すと、
 「一時停止」と「案内を終了」を選ばせる（`RideModeButton/RideModeButton.tsx`）。休むを選ぶと、走行モードのまま位置の受け取りと画面を点けたままにする
 頼みをやめて電池を守り、ルートと進み具合（ルートの上の現在地）と一時保存は残す。休む長さは分からないので、到着予想は出さない。
 地図を1本指で動かすと、追うのだけを休む。追っている間は2本指で回すのを止め（`touchZoomRotate.disableRotation`。傾けは
@@ -495,7 +495,7 @@ MapLibreの`GeolocateControl`を使わないのは、地図を進む向きへ回
   （作り直しは利用者の操作だけ）。位置の誤差が分からない端末では外れを決めない。
 - **曲がる所の案内**: ルートの上の現在地より先でいちばん近い曲がる所（候補の`turns`。backend が分かれ道で曲がる所だけを
   入れる）を選び（`nextTurn.ts`）、地図の左上のカード（「地図に表示する情報」を出していればその下）に曲がる所の絵と距離だけを出し（`TurnCard/TurnCard.tsx`。向きの言葉は
-  読み上げの名前で伝える）、その地点に、カードと同じ絵の角丸の札を出す（`features/map/MapView/useTurnMark.tsx`。札は文字の色の地に地の色の絵で、現在地の強調色の丸と形も明るさも逆にし、現在地の印を上に重ねる。札は交差点へ入る向きの分だけ回して地図の面に合わせ、札の中の道を真下の地図の道とそろえる（地図を回せば札も回る。カードは入る向きを上のまま）。絵は曲がる所の前後のルートの線を、交差点へ入る向きを上にして描き、その交差点に集まるほかの道（候補の`turns`の`other_road_bearings_deg`）を薄く描き足す。ルートの線は進む向きの左へずらし、同じ道を引き返すUターンを行きと帰りの2本に見せる。絵と言葉は、カードと札が同じ部品（`components/TurnArrow/TurnArrow.tsx`）を読む。曲がる所を全部過ぎたら出さず、
+  読み上げの名前で伝える）、その地点に、カードと同じ絵の角丸の札を出す（`features/map/MapView/useTurnMark.tsx`。札は文字の色の地に地の色の絵で、現在地の強調色の丸と形も明るさも逆にし、現在地の印を上に重ねる。札は交差点へ入る向きの分だけ回して地図の面に合わせ、札の中の道を真下の地図の道とそろえる（地図を回せば札も回る。カードは入る向きを上のまま）。絵は曲がる所の前後のルートの線を、交差点へ入る向きを上にして描き、その交差点に集まるほかの道（候補の`turns`の`other_road_bearings_deg`）を薄く描き足す。ルートの線は進む向きの左へずらし、同じ道を引き返すUターンを行きと帰りの2本に見せる。縮尺と位置は曲がる所ごとに、ルートの線と矢じりが枠に収まる一番大きいもの（交差点を真ん中に置いた縮尺の3倍まで）を選び、交差点は真ん中から外れてよい。線の太さ・矢じり・左へのずらしは枠に対して決まっていて縮尺で変わらず、ほかの道は交差点から枠の縁まで描いて縁で切る。絵と言葉は、カードと札が同じ部品（`components/TurnArrow/TurnArrow.tsx`）を読む。曲がる所を全部過ぎたら出さず、
   ルートを外れている間も計画どおりに走っていないので出さない。
 - **今の位置の天気・警報**: 走行中は、天気・観測・警報等を出発地ではなく走行モードが受けた位置で取る
   （`features/conditions/useWeatherConditions.ts`の`following`）。位置が届くたびには取り直さない（backend の回数の制限に
@@ -691,9 +691,12 @@ backendが最寄りのアクセス可能な地点へ補正した場合のヒン�
 **地図の倍率を変えるのは利用者の操作（つまむ・＋−・走行モードの倍率のボタン）だけ。** アプリが地図を動かすのは、見せたいものが
 見えている所の外にあるときだけにする——置いた地点・出発地は、外にあれば倍率を変えずに見えている所の中ほどへ動かし
 （`features/map/MapView/mapCamera.ts: revealPoint`）、ルート・区間は、全部は入っていなければ今より寄らずに全部入るよう動かす
-（入りきらなければ引く。`features/map/MapView/mapCamera.ts: revealPath`）。見えていれば動かさない。例外は地図の「現在地に移動」で、
+（入りきらなければ引く。`features/map/MapView/mapCamera.ts: revealPath`）。見えていれば動かさない。例外はルートを生成したときで、
+選んでいる先頭の1本の全体を、今より寄る場合も含めて見えている所いっぱいに収める（`features/map/MapView/mapCamera.ts: fitPaths`。
+生成は利用者が結果を見に行く操作なので、小さく出したままにしない。カードを押すたびには寄せない——押すたびに倍率が変わると、利用者が
+合わせた倍率が崩れる）。もう1つの例外は地図の「現在地に移動」で、
 利用者がそこへ動かすよう押したので、取れた現在地が見えていても倍率を変えずに見えている所の真ん中へ動かす（`app/HomeMapPane.tsx`が
-`evenIfVisible`を立てた`PointFocus`を`MapView`の`focusPoint`へ渡す）。もう1つの例外は区間の入れ替えの編集中で、入れ替え先の並びか選びが
+`evenIfVisible`を立てた`PointFocus`を`MapView`の`focusPoint`へ渡す）。さらにもう1つの例外は区間の入れ替えの編集中で、入れ替え先の並びか選びが
 変わるたびに、選んでいる入れ替え先と外れる区間へ寄せる（今より寄ることもある。灰色の区間と両端の点が読める大きさで見せ、利用者が線を探して
 地図を動かさずに済むようにする。寄る上限は`backend/app/domain/map_display.py: ROUTE_SPLICE_FIT_MAX_ZOOM`、寄せは`features/map/MapView/mapCamera.ts: fitPaths`）。
 
@@ -702,10 +705,13 @@ backendが最寄りのアクセス可能な地点へ補正した場合のヒン�
 タブ等で選び直した1本へ収める。地図の線を押して選んだときは利用者がもうその範囲を見ているので、走行モードで追っている間は追う側が
 地図を動かすので、収め直さない）と選んだ区間へ寄せるとき（`features/map/MapView/mapCamera.ts: revealPath`。出している地図の小窓の高さを上に足して空ける）と置いた地点へ寄せるとき（`features/map/MapView/mapCamera.ts: revealPoint`）に覆われた領域へ
 収めてしまわないよう、覆う部品の側に「どの辺を覆うか」の印（`mapOverlayEdge`）を付け、`MapView`がその瞬間に印の付いた
-部品の実寸を辺ごとに測る（`lib/mapOverlayEdges.ts: measureMapOverlayEdges`）——`MapView`は板の存在を知らない
+部品の実寸を辺ごとに測る（`lib/mapOverlayEdges.ts: overlayDepths`）——`MapView`は板の存在を知らない
 ままでいられ、画面の寸法を状態として持ち続けなくてよく、部品を足す人は印を1つ付ければよい。測った幅は基本余白へ足し、
 対向する2辺が地図の縦・横を食い尽くす場合だけ可視領域が残るところまで縮める（`lib/routeFit.ts: computeRouteFitPadding`）。フィット自体は
 候補一覧が変わったときだけ行う（板の顔・段の変更では地図を動かさない）。
-左右の列は縦に長い箱として辺ごとの1つの余白になり、列の部品の箱だけを避ける形にはしていない（MapLibreの`fitBounds`の
-`padding`は辺ごとに1つの値で、長方形の見えている所しか表せない）。印は位置取りを持つ要素（`absolute`で置いた外枠）に付ける。中の小さい要素に付けると、覆う幅を
+MapLibreの`fitBounds`の`padding`は辺ごとに1つの値で、長方形の見えている所しか表せないので、地図を寄せる・収めるとき
+（`lib/routeFit.ts: cameraPadding`）は辺に沿って半分以上を覆う部品（下の板・上の段の帯）だけを避け、右のボタンの列のように辺の一部しか
+覆わない部品は数えない——辺の全長の帯として避けると、寄せた地点が真ん中から列の幅の半分だけずれ、収めた線が細い所へ押し込められる。
+そのため、収めた線の端が列の下へかかることがある（どの辺も縁から基本余白の分は離す）。地図の小窓を置くとき（`lib/routeFit.ts: visiblePadding`）は、小窓がボタンに重なると
+押せないので、印の付いた部品を全部避ける。印は位置取りを持つ要素（`absolute`で置いた外枠）に付ける。中の小さい要素に付けると、覆う幅を
 小さく測る。
