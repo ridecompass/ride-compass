@@ -5,7 +5,6 @@ import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
-import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
 import { GenerateSplitButton, type SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import { MobileSpliceSheet } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import { conditionsDirtyMark } from "@/features/route/GenerateRouteActions/conditionsDirtyMark";
@@ -44,11 +43,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
           title={t("route.settingsTabs.label")}
           header={
             details ? (
-              <DetailsHeader
-                onSettingsTabChange={onSettingsTabChange}
-                generate={generate}
-                end={<RouteCountPicker routeCount={props.conditions} named />}
-              />
+              <DetailsHeader onSettingsTabChange={onSettingsTabChange} generate={generate} />
             ) : (
               <SplitRow start={backToOutcome || undefined} end={generate} />
             )

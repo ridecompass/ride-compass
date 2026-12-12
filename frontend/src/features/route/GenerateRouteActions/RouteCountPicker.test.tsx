@@ -20,7 +20,7 @@ describe("候補数", () => {
     render(<RouteCountPicker routeCount={{ maxRoutesInput: "8", setMaxRoutesInput }} />);
 
     await userEvent.click(
-      screen.getByRole("button", { name: translate("route.generate.countWithValue", { count: "8" }) }),
+      screen.getByRole("button", { name: translate("route.generate.countNamedValue", { count: "8" }) }),
     );
     const menu = within(screen.getByRole("dialog", CHOOSE_COUNT));
     expect(menu.getByRole("radio", { checked: true })).toHaveAccessibleName(
