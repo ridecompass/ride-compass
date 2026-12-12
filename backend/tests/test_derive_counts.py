@@ -76,14 +76,18 @@ async def _stop_counts(conn: asyncpg.Connection) -> dict[int, dict[str, float]]:
     return {r["osm_way_id"]: {kind: r[c] for kind, c in columns.items() if r[c]} for r in rows}
 
 
+def _way_records():
+    """足場の道（`WAYS`と道600）。"""
+    lon, lat = zigzag_point(2)
+    return [*(zigzag_way_record(*way) for way in WAYS),
+            way_record(DEAD_END, [(lon, lat), (lon, lat - WAY_STEP)], [2, DEAD_END])]
+
+
 @pytest_asyncio.fixture(loop_scope="module")
 async def counts_conn(derive_conn):
     """テストごとに同じ生データから作り直す。どのテストも生データと派生の表を書き換えるため。"""
     await empty_ingested_tables(derive_conn)
-    lon, lat = zigzag_point(2)
-    await ingest_records("osm_way", [
-        *(zigzag_way_record(*way) for way in WAYS),
-        way_record(DEAD_END, [(lon, lat), (lon, lat - WAY_STEP)], [2, DEAD_END])], conn=derive_conn)
+    await ingest_records("osm_way", _way_records(), conn=derive_conn)
     await derive_topology.derive(derive_conn, road_classes=EMPTY_ROAD_CLASSES)
     await derive_counts_at_default_tuning(derive_conn)
     return derive_conn
@@ -136,6 +140,22 @@ async def test_a_barrier_at_a_junction_is_not_counted(counts_conn):
 
     assert await _stop_counts(counts_conn) == {
         100: {"barrier": 0.5}, 400: {"barrier": 0.5}, 500: {"barrier": 1.0}, 200: {}, 300: {}}
+
+
+async def test_a_barrier_where_a_pruned_branch_left_two_roads_is_counted(counts_conn):
+    """分かれ目は区間を作る段が行き止まりの枝を刈った後の道路網で決める。道800（ノード5→80→81）の80→81は行き止まりとして刈られ、
+    ノード80には道800と、道路網へつながる道810（80→4）の2本だけが残るので、80の門は両方の区間で数える。"""
+    lon, lat = zigzag_point(5)
+    gate, dead_end = (lon + WAY_STEP, lat + 2 * WAY_STEP), (lon + 2 * WAY_STEP, lat + 3 * WAY_STEP)
+    await ingest_records("osm_way", [
+        *_way_records(), way_record(800, [(lon, lat), gate, dead_end], [5, 80, 81]),
+        way_record(810, [gate, zigzag_point(4)], [80, 4])], conn=counts_conn)
+    await derive_topology.derive(counts_conn, road_classes=EMPTY_ROAD_CLASSES)
+    await _derive_with_nodes(counts_conn, {80: (gate, {"barrier": "gate"})})
+
+    counts = await _stop_counts(counts_conn)
+
+    assert (counts[800], counts[810]) == ({"barrier": 0.5}, {"barrier": 0.5})
 
 
 @pytest.mark.parametrize("position", [_north_of_way(5.0), BESIDE_WAY])

@@ -271,7 +271,7 @@ def way_node_id_sql(payload: str, index: str) -> str:
     `payload`はリトルエンディアンの符号付き64bit整数を並べたもの（取込の`source_adapters/osm_pbf.py: way_payload`が書く）。
     最上位バイトのシフトは桁あふれを折り返すが、それが符号付き64bitの解釈そのものなので値は正しい。
     """
-    return "(" + " | ".join(f"(get_byte({payload}, {index} * 8 + {byte})::bigint << {8 * byte})" for byte in range(7, -1, -1)) + ")"
+    return "(" + " | ".join(f"(get_byte({payload}, ({index}) * 8 + {byte})::bigint << {8 * byte})" for byte in range(7, -1, -1)) + ")"
 
 
 def ways_lookup_sql(key_expr: str) -> str:

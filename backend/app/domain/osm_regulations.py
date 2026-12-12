@@ -6,7 +6,8 @@
   通行方向（`way_directions.direction`）で既に片向きなので作らない。`oneway:bicycle`のある道は、自転車の向きがそれで決まるので、
   車の時間帯（`oneway:conditional`）を読まない。
   向きつきの決まり（`access`・`vehicle`・`bicycle`に`:forward`・`:backward`を付けた鍵。forward は道の形の向き）は、同じ乗り物の
-  向きの無い決まりを、その向きでだけ時間帯つきの値ごと上書きする——向きつきの閉じる値はその向きを閉じ、向きつきの許す値は向きの無い
+  向きの無い決まりを、その向きでだけ上書きする（その向きでの同じ乗り物の時間帯つきの値と、向きつきの時間帯つきの値は読めないと
+  数える）——向きつきの閉じる値はその向きを閉じ、向きつきの許す値は向きの無い
   閉じる値からその向きを開く（https://wiki.openstreetmap.org/wiki/Conditional_restrictions の「向きつきの決まりは、同じ乗り物の
   向きの無い決まりを上書きする」）。向きつきの決まりは`oneway:bicycle`では外れず（`oneway:bicycle`が外すのは`oneway`だけ）、向きつきの
   開く値は一方通行を外さない（https://wiki.openstreetmap.org/wiki/Key:oneway の「一方通行の例外は、通行の決まりでなく一方通行の
@@ -68,7 +69,8 @@ RESTRICTION_READ_KEYS: tuple[str, ...] = (
 #: 道から規制を作るときに読むタグ（どれも無い道は規制を持たない）。
 READ_KEYS: tuple[str, ...] = (
     *DIRECTION_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY, *(key + CONDITIONAL_SUFFIX for key in (*ONEWAY_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY)),
-    *(f"{key}:{direction}" for key in (*_CLOSURE_KEYS, _BICYCLE_KEY) for direction in _TRAVEL_DIRECTIONS))
+    *(f"{key}:{direction}{suffix}" for key in (*_CLOSURE_KEYS, _BICYCLE_KEY) for direction in _TRAVEL_DIRECTIONS
+      for suffix in ("", CONDITIONAL_SUFFIX)))
 
 #: 組の並び。
 Slots = tuple[RegulationSlot, ...]
@@ -141,10 +143,13 @@ def _narrower(keys: tuple[str, ...], tags: Mapping[str, str]) -> tuple[tuple[str
 
 def _toward(direction: str, tags: Mapping[str, str], conditionals: Conditionals) -> tuple[dict[str, str], Conditionals]:
     """向き`direction`に通るときに読む時間の無いタグと時間帯つきの値。向きつきの鍵（`<鍵>:<向き>`）は、同じ乗り物の向きの無い鍵を
-    時間帯つきの値ごと上書きする。"""
-    overridden = {key for key in (*_CLOSURE_KEYS, _BICYCLE_KEY) if f"{key}:{direction}" in tags}
-    return ({**tags, **{key: tags[f"{key}:{direction}"] for key in overridden}},
-            {key: rules for key, rules in conditionals.items() if key.removesuffix(CONDITIONAL_SUFFIX) not in overridden})
+    その向きで上書きする。向きつきの時間帯つきの値と、向きつきの鍵と同じ乗り物の向きの無い時間帯つきの値は、向きと時間のどちらの
+    狭い対象が先に効くかを決めないので、その乗り物の時間帯つきの値を読めないものにする。"""
+    directed = [key for key in (*_CLOSURE_KEYS, _BICYCLE_KEY) if f"{key}:{direction}" in tags]
+    unread = [key for key in (*_CLOSURE_KEYS, _BICYCLE_KEY)
+              if f"{key}:{direction}" in conditionals or key in directed and key in conditionals]
+    return ({**tags, **{key: tags[f"{key}:{direction}"] for key in directed}},
+            {**conditionals, **dict.fromkeys(unread)})
 
 
 def _closure(tags: Mapping[str, str], conditionals: Conditionals) -> tuple[Slots | None, bool]:

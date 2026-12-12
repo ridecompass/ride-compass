@@ -66,6 +66,10 @@ CLOSURE, ONE_WAY = RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY
         OsmRegulation(CLOSURE, None, (RegulationSlot(True, hours_from=420, hours_to=540),)), OsmRegulation(ONE_WAY, False, ())], 0),
     ({"access": "no", "bicycle:forward": "yes", "access:conditional": "yes @ (sa,su)"}, "both", None,
      [OsmRegulation(ONE_WAY, False, (RegulationSlot(True, except_days=WEEKEND),))], 0),
+    # 向きつきの時間帯つきの値と、向きつきの鍵と同じ乗り物の向きの無い時間帯つきの値は、その向きで読めないと数える。
+    ({"bicycle:backward:conditional": "no @ (07:00-09:00)"}, "both", None, [], 1),
+    ({"access": "no", "bicycle:forward": "yes", "bicycle:conditional": "no @ (07:00-09:00)"}, "both", None,
+     [OsmRegulation(ONE_WAY, False, ())], 1),
     # 両方の向きが別の時間帯に閉じる道は、両方が閉じる時間を組の並びで表せないので、規制を作らず数える。
     ({"vehicle:forward": "no", "bicycle:conditional": "yes @ (07:00-09:00)", "oneway:conditional": "yes @ (17:00-19:00)"},
      "both", None, [], 1),
