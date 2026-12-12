@@ -55,6 +55,7 @@ import {
   Wind,
   Zap,
   ZoomIn,
+  Focus,
   type LucideIcon,
 } from "lucide-react";
 import { LUCIDE_STROKE_WIDTH, type IconProps, type MapIconComponent } from "./icons";
@@ -152,7 +153,7 @@ export const BackToNowIcon = fromLucide(History);
 /** 地点を住所・施設で探す。 */
 export const SearchPlaceIcon = fromLucide(Search);
 /** 選んだ区間へ地図を寄せる。 */
-export const ShowSectionOnMapIcon = fromLucide(ZoomIn);
+export const ShowSectionOnMapIcon = fromLucide(Focus);
 /** 今の拡大率では地図に描かない（拡大すると描く）。 */
 export const ZoomRequiredIcon = fromLucide(ZoomIn);
 /** Street View を開く地点と向きの矢印を出す（Google マップの Street View の人の形）。 */

@@ -20,6 +20,8 @@ import { describe, expect, it, vi } from "vitest";
 import { translate } from "@/i18n/config";
 import { AVOIDANCE_LEVELS, avoidanceLevelName, avoidanceRow } from "@/testing/clientConfig";
 import type { RoadTabMap } from "@/lib/roadAvoidance";
+import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
+import { answerZoomConfirm, ZOOM_TO_SHOW } from "@/testing/zoomToShow";
 import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 
 import HardFilterPanel from "./HardFilterPanel";
@@ -134,9 +136,10 @@ describe("HardFilterPanel", () => {
     renderPanel({}, AVOIDANCE, { notice: "拡大が足りない", onZoomToMap, onChange });
 
     expect(screen.queryByRole("checkbox", { name: translate("route.hardFilter.map") })).not.toBeInTheDocument();
-    const zoomTo = screen.getByRole("button", { name: translate("map.zoomToShow.label") });
-    expect(zoomTo).toHaveAccessibleDescription(translate("route.hardFilter.map"));
+    const zoomTo = screen.getByRole("button", { name: ZOOM_TO_SHOW });
+    expect(zoomTo).toHaveAccessibleDescription(MAP_OVERLAY_GROUP_LABELS.road);
     await userEvent.click(zoomTo);
+    await answerZoomConfirm(userEvent, MAP_OVERLAY_GROUP_LABELS.road, true);
     expect(onZoomToMap).toHaveBeenCalledOnce();
     expect(onChange).not.toHaveBeenCalled();
   });

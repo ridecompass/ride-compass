@@ -3,7 +3,7 @@
  *
  * 見ること: 地図を押したときに効いているパネルが何を選び・出すかと、地図の選択・収め方がパネルの選択に従うこと。地図を動かすのは
  * 見せたいもの（ルート・地点）が見えている所の外のときだけで、倍率を寄せないこと。選んでいる候補の名前の札（カードと同じ名前）。
- * 今の拡大率で描かない情報の拡大の印を押すと、中心を動かさずにその情報を描ける拡大率へ寄せること。
+ * 今の拡大率で描かない情報の拡大の印を押すと確認を出し、「拡大」を選んだときだけ、中心を動かさずにその情報を描ける拡大率へ寄せること。
  *
  * ここで見ないもの: 地図に置く地点（ピン・名前のある点・目的地・保存済みの地点）は`app/page.places.test.tsx`が、小窓がいつも1つで
  * 最後に押した物の中身を出すことと道の小窓は`app/page.popups.test.tsx`が、ルートの近くの点の描き方と点の小窓は
@@ -43,6 +43,7 @@ import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { installGeolocation } from "@/testing/geolocation";
 import { makeGenerationConditions, makeRouteSegment } from "@/testing/routeFixtures";
 import { translate } from "@/i18n/config";
+import { answerZoomConfirm, ZOOM_TO_SHOW } from "@/testing/zoomToShow";
 
 /** 地点の呼び名。 */
 const ORIGIN_NAME = translate("common.pin.origin");
@@ -280,15 +281,20 @@ describe("地点を見せる", () => {
 });
 
 describe("拡大の印", () => {
-  it("今の拡大率で描かない情報の行の拡大の印を押すと、中心を動かさずにその情報を描ける拡大率へ寄せ、寄せた拡大率では行がチェックに戻る", async () => {
+  it("今の拡大率で描かない情報の行の拡大の印を押すと、その情報を表示できる拡大率まで拡大するかを確かめ、キャンセルなら地図を動かさず、拡大なら中心を動かさずにその拡大率へ寄せ、寄せた拡大率では行がチェックに戻る", async () => {
     const bounds = { west: 139.69, south: 35.64, east: 139.73, north: 35.71 };
     const { user } = renderHome();
     act(() => mapOnScreen().moveTo(bounds, 1));
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
-    const [button] = screen.getAllByRole("button", { name: translate("map.zoomToShow.label") });
+    const [button] = screen.getAllByRole("button", { name: ZOOM_TO_SHOW });
     const layer = button.getAttribute("aria-description")!;
 
     await user.click(button);
+    await answerZoomConfirm(user, layer, false);
+    expect(mapOnScreen().eases()).toEqual([]);
+
+    await user.click(button);
+    await answerZoomConfirm(user, layer, true);
     const [eased] = mapOnScreen().eases();
     expect(eased).toEqual({ zoom: expect.any(Number) });
     expect(eased.zoom).toBeGreaterThan(1);

@@ -17,6 +17,7 @@ import type { LegendFilterSummaryAxis } from "./LegendDetails";
 import type { OverlayLayerChip } from "./OverlayLayerRow";
 import { LAYER_DATA_STATUS_LABELS } from "@/features/map/layers/mapLayers";
 import { translate } from "@/i18n/config";
+import { answerZoomConfirm, ZOOM_TO_SHOW } from "@/testing/zoomToShow";
 
 function legend(axisId: string | undefined, keys: string[], hiddenKeys: string[] = []): LegendFilterSummaryAxis {
   return {
@@ -125,11 +126,14 @@ describe("▾の凡例", () => {
     expect(within(panel).queryByText(notice)).not.toBeInTheDocument();
     expect(within(panel).queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    const zoomTo = { name: translate("map.zoomToShow.label") };
+    const zoomTo = { name: ZOOM_TO_SHOW };
     const [row, ...legendRows] = screen.getAllByRole("button", zoomTo);
     expect(row).toHaveAccessibleDescription("layer");
     expect(legendRows).toEqual(within(panel).getAllByRole("button", zoomTo));
-    for (const button of [row, ...legendRows]) await user.click(button);
+    for (const button of [row, ...legendRows]) {
+      await user.click(button);
+      await answerZoomConfirm(user, button.getAttribute("aria-description")!, true);
+    }
     expect(props.onZoomToLayer.mock.calls).toEqual([row, ...legendRows].map(() => ["layer"]));
     expect(rowTitle("layer") ?? "").not.toContain(LAYER_DATA_STATUS_LABELS.empty);
   });
