@@ -7,7 +7,7 @@ import { translate } from "@/i18n/config";
 export const ZOOM_TO_SHOW = translate("map.zoomToShow.label");
 
 /** 拡大の印を押して出る、`target`を表示できる拡大率まで拡大するかを問う確認の窓。 */
-export const zoomConfirm = (target: string) =>
+const zoomConfirm = (target: string) =>
   screen.getByRole("dialog", { name: translate("map.zoomToShow.confirmTitle", { target }) });
 
 /** 確認の窓で「拡大」か「キャンセル」を押す。 */
