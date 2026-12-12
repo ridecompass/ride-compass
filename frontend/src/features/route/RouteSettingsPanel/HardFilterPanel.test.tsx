@@ -45,7 +45,7 @@ const AVOIDANCE: RoadAvoidanceView = {
       default: "exclude",
       selectable: false,
     }),
-    avoidanceRow("gravel", "surface", { label: "砂利", detail: true }),
+    avoidanceRow("gravel", "surface", { label: "砂利" }),
     avoidanceRow("unpaved", "surface", { label: "未舗装", default: "avoid" }),
     avoidanceRow("private", "access", { label: "私道", default: "exclude" }),
   ],
@@ -66,9 +66,7 @@ function renderPanel(
         on: true,
         onChange: vi.fn(),
         notice: null,
-        detailRowsNotice: null,
         onZoomToMap: vi.fn(),
-        onZoomToDetailRows: vi.fn(),
         ...map,
       }}
     />,
@@ -128,24 +126,6 @@ describe("HardFilterPanel", () => {
     );
 
     expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({ private: "avoid", gravel: "exclude" });
-  });
-
-  it("引いた地図で描かない区分の行に色を付けない間は、その行の名前の前に押すと拡大する印を出し、目盛りにだけ理由を読み上げの説明として渡し、目盛りは選べるままにする", async () => {
-    const notice = "細い道は塗らない";
-    const onZoomToDetailRows = vi.fn();
-    const { onRoadAvoidanceChange } = renderPanel({}, AVOIDANCE, { detailRowsNotice: notice, onZoomToDetailRows });
-    await userEvent.click(sectionTrigger("路面"));
-    const scale = (label: string) =>
-      screen.getByRole("radiogroup", { name: translate("route.hardFilter.scale", { label }) });
-
-    expect(scale("砂利")).toHaveAccessibleDescription(notice);
-    expect(scale("未舗装")).not.toHaveAccessibleDescription();
-    await userEvent.click(within(scale("砂利")).getByRole("radio", { name: avoidanceLevelName("exclude") }));
-    expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({ gravel: "exclude" });
-    const zoomTo = screen.getByRole("button", { name: translate("map.zoomToShow.label") });
-    expect(zoomTo).toHaveAccessibleDescription("砂利");
-    await userEvent.click(zoomTo);
-    expect(onZoomToDetailRows).toHaveBeenCalledOnce();
   });
 
   it("拡大が足りず塗れない間は、「地図に表示」のチェックを、押すと道の線を塗れる拡大率へ寄せる拡大の印にする", async () => {

@@ -419,7 +419,7 @@ def main() -> None:
             "legendSharedRows": {key: row._asdict() for key, row in LEGEND_SHARED_ROWS.items()},
             "layerCategories": [c._asdict() for c in MAP_LAYER_CATEGORIES],
             "layerDataSources": [
-                {"key": source.key, "minZoom": source.min_zoom, "leavesOutDetailClasses": source.leaves_out_detail_classes}
+                {"key": source.key, "minZoom": source.min_zoom}
                 for source in MAP_LAYER_DATA_SOURCES
             ],
             "layerDataNatures": list(MAP_LAYER_DATA_NATURES),

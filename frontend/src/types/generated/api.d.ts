@@ -807,8 +807,6 @@ export interface components {
             default: "pass" | "slight_prefer" | "prefer" | "slight_avoid" | "avoid" | "exclude";
             /** Selectable */
             selectable: boolean;
-            /** Detail */
-            detail: boolean;
         };
         /** AvoidanceSectionView */
         AvoidanceSectionView: {
@@ -1721,8 +1719,6 @@ export interface components {
             /** Map Layers */
             map_layers: components["schemas"]["RoadMapLayerView"][];
             avoidance: components["schemas"]["RoadAvoidanceView"];
-            /** Detail Classes Min Zoom */
-            detail_classes_min_zoom: number | null;
         };
         /** RoadClassDefinitions */
         RoadClassDefinitions: {

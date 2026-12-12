@@ -12,14 +12,10 @@ import { useMemo, useState, type ComponentProps } from "react";
 import type LensControl from "@/features/map/LensControl/LensControl";
 import {
   INITIAL_LAYER_VISIBILITY,
-  isLensLayer,
-  omitsThinRoads,
   ROAD_LINE_MIN_ZOOM,
   TILE_ZOOM_TOO_WIDE_NOTICE,
-  THIN_ROADS_OMITTED_NOTICE,
   tileZoomTooWideLayerIds,
   type LayerDataStatusByLayer,
-  type MapLayerDataSource,
   type MapLayerVisibility,
 } from "@/features/map/layers/mapLayers";
 import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
@@ -160,9 +156,6 @@ export function useMapView({
   const bearingDeg = riding === null ? null : snapDeg(riding.bearingDeg, WAY_BEARING_STEP_DEG);
   const speedKmh = riding?.speedKmh ?? ride.speedKmh;
   const frames = useTimeFrames(ride.at);
-  // 引いた地図では、細い道を描かない層がある（地図に出ない道を「区分の外」・「負荷でない」と読ませない）。
-  const thinRoadsOmitted = (dataSource: MapLayerDataSource) =>
-    viewport !== null && omitsThinRoads(dataSource, viewport.zoom, config.roadClasses.detail_classes_min_zoom);
   const { lens, totalCounted, lensTileUrl, wayConditions, lensConditions, control } = useLensControl({
     hasDetail,
     costPreference,
@@ -172,12 +165,11 @@ export function useMapView({
     bearingDeg,
     speedKmh,
     mapLayerStatus,
-    thinRoadsOmitted: thinRoadsOmitted(mapDisplay.axisLayers.dedicated.dataSource),
   });
   // 拡大の印を押したときに地図を寄せる拡大率。押すたびに新しい組にして、同じ拡大率でも寄せ直す。
   const [zoomFocus, setZoomFocus] = useState<ZoomFocus | null>(null);
-  const zoomTo = (zoom: number | null | undefined) => {
-    if (zoom != null) setZoomFocus({ zoom });
+  const zoomTo = (zoom: number | undefined) => {
+    if (zoom !== undefined) setZoomFocus({ zoom });
   };
   const [roadTabOnMap, setRoadTabOnMap] = useStoredState("ridecompass:road-tab-on-map", t("stored.roadTabOnMap"), true);
   // 道路タブを出していて「地図に表示」がONの間だけ、段を地図の道に塗る。段の値は出し入れで作り直さない。
@@ -186,17 +178,11 @@ export function useMapView({
     () => avoidanceChoiceOf(config.roadClasses.avoidance, roadAvoidance, mapTheme),
     [config.roadClasses.avoidance, roadAvoidance, mapTheme],
   );
-  // 道路タブを出している間は、拡大が足りず塗れないこと（「地図に表示」のON/OFFによらない）と、塗っている間に細い道を塗らないことを
-  // 道路タブに出す（道の層を出していないと、地図の上の行の状態の印が無い）。
+  // 道路タブを出している間は、拡大が足りず塗れないことを道路タブに出す（「地図に表示」のON/OFFによらない。道の層を出していないと、
+  // 地図の上の行の状態の印が無い）。
   const roadTabMapNotice =
-    !roadTabShown || viewport === null
-      ? null
-      : ROAD_LINE_MIN_ZOOM !== undefined && viewport.zoom < ROAD_LINE_MIN_ZOOM
-        ? TILE_ZOOM_TOO_WIDE_NOTICE
-        : null;
-  const roadTabDetailRowsNotice =
-    roadAvoidanceShown && roadTabMapNotice === null && thinRoadsOmitted(mapDisplay.axisLayers.road.dataSource)
-      ? THIN_ROADS_OMITTED_NOTICE
+    roadTabShown && viewport !== null && ROAD_LINE_MIN_ZOOM !== undefined && viewport.zoom < ROAD_LINE_MIN_ZOOM
+      ? TILE_ZOOM_TOO_WIDE_NOTICE
       : null;
   // 式の木の条件の名前（`bearing_deg`・`speed_kmh`）で地図へ渡す。向きが無い・速度が数でない間は値の無いことにする。
   const formulaConditions = useMemo(
@@ -253,14 +239,7 @@ export function useMapView({
     visibility: layerVisibility,
     hidden,
     dataStatus: { ...mapLayerStatus, ...weather.dynamicWeatherDataStatus },
-    caveats: {
-      ...Object.fromEntries(
-        mapCatalog.layers
-          .filter((layer) => !isLensLayer(layer) && thinRoadsOmitted(layer.dataSource))
-          .map((layer) => [layer.id, THIN_ROADS_OMITTED_NOTICE]),
-      ),
-      ...weather.dynamicWeatherNotices,
-    },
+    caveats: weather.dynamicWeatherNotices,
     zoomTooWideLayerIds: viewport ? tileZoomTooWideLayerIds(mapCatalog.layers, viewport.zoom) : [],
   });
   const setShown = (id: string, on: boolean) => setLayerVisibility((prev) => ({ ...prev, [id]: on }));
@@ -297,9 +276,7 @@ export function useMapView({
       on: roadTabOnMap,
       onChange: setRoadTabOnMap,
       notice: roadTabMapNotice,
-      detailRowsNotice: roadTabDetailRowsNotice,
       onZoomToMap: () => zoomTo(ROAD_LINE_MIN_ZOOM),
-      onZoomToDetailRows: () => zoomTo(config.roadClasses.detail_classes_min_zoom),
     },
     zoomFocus,
     center,

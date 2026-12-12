@@ -29,7 +29,7 @@ _ARTERIAL_HIGHWAYS = (
     "motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link",
     CYCLEWAY_HIGHWAY)
 #: 路面タイルが、ズームごとに描く道の種別（OSMの`highway`の値）。表に無いズームは、`ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`より
-#: 引いていれば引いた地図で描かない区分の道を除いて描き、そこからは全部の道を描く。引いた地図では細い道が見分けられない
+#: 引いていれば引いた地図で描かない区分の道を除いて描き、そこからは全部の道を描く。背景の地図もこの縮尺では細い道を描かない
 #: 一方、細い道がフィーチャーの大半を占めてタイルを焼く時間を決める。道を押した小窓・レンズ・参考の層の規制も、
 #: そのズームのタイルが描く道だけを読む（`domain/road_features.py: drawn_rows`）。
 ROAD_SURFACE_TILE_HIGHWAYS: Mapping[int, tuple[str, ...]] = MappingProxyType({
@@ -38,10 +38,14 @@ ROAD_SURFACE_TILE_HIGHWAYS: Mapping[int, tuple[str, ...]] = MappingProxyType({
 })
 assert max(ROAD_SURFACE_TILE_HIGHWAYS) < ROAD_TILE_MIN_ZOOM
 #: 路面タイルが全部の道を描く、いちばん引いたズーム。ここより引いた地図は、引いた地図で描かない区分の道（路地・札の無い
-#: 遊歩道・階段等。`domain/road_classes.py: RoadClassDefinitions.detail_classes`）を描かない——ズーム12で細い道は見分けられない
-#: のに、都心の道のタイルの区間の約4分の1を占め、タイルを重くする。道を押した小窓・レンズも同じ道だけを読む。
-ROAD_SURFACE_ALL_WAYS_MIN_ZOOM = 14
+#: 遊歩道・階段等。`domain/road_classes.py: RoadClassDefinitions.detail_classes`）を描かない。道を押した小窓・レンズも同じ道だけを
+#: 読む。背景の地図が細い道を描き始めるズームに合わせる（根拠は docs/modules/backend/static-road-attributes.md「路面タイルが焼くもの」）。
+ROAD_SURFACE_ALL_WAYS_MIN_ZOOM = 12
 assert ROAD_TILE_MIN_ZOOM <= ROAD_SURFACE_ALL_WAYS_MIN_ZOOM <= ROAD_TILE_MAX_ZOOM
+#: 歩行者用の道の層（道路網に無い歩いて通る道）を配り始めるズーム。背景の地図が遊歩道・小道を描き始めるズームに合わせる
+#: （根拠は docs/modules/backend/static-road-attributes.md「路面タイルが焼くもの」）。
+FOOTPATH_TILE_MIN_ZOOM = 14
+assert ROAD_TILE_MIN_ZOOM <= FOOTPATH_TILE_MIN_ZOOM <= ROAD_TILE_MAX_ZOOM
 
 
 def draws_dense_points(z: int) -> bool:

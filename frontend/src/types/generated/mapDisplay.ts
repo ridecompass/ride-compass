@@ -60,58 +60,47 @@ export const mapDisplay = {
   "layerDataSources": [
     {
       "key": "road_surface",
-      "minZoom": 10,
-      "leavesOutDetailClasses": true
+      "minZoom": 10
     },
     {
       "key": "lens",
-      "minZoom": 12,
-      "leavesOutDetailClasses": true
+      "minZoom": 12
     },
     {
       "key": "regulation_reference",
-      "minZoom": 12,
-      "leavesOutDetailClasses": true
+      "minZoom": 12
     },
     {
       "key": "footpath",
-      "minZoom": 14,
-      "leavesOutDetailClasses": false
+      "minZoom": 14
     },
     {
       "key": "poi",
-      "minZoom": 12,
-      "leavesOutDetailClasses": false
+      "minZoom": 12
     },
     {
       "key": "accident",
-      "minZoom": 12,
-      "leavesOutDetailClasses": false
+      "minZoom": 12
     },
     {
       "key": "stop_place",
-      "minZoom": 12,
-      "leavesOutDetailClasses": false
+      "minZoom": 12
     },
     {
       "key": "gsiRelief",
-      "minZoom": null,
-      "leavesOutDetailClasses": false
+      "minZoom": null
     },
     {
       "key": "landcoverRaster",
-      "minZoom": 6,
-      "leavesOutDetailClasses": false
+      "minZoom": 6
     },
     {
       "key": "ownFetch",
-      "minZoom": null,
-      "leavesOutDetailClasses": false
+      "minZoom": null
     },
     {
       "key": "msmGrid",
-      "minZoom": 8,
-      "leavesOutDetailClasses": false
+      "minZoom": 8
     }
   ],
   "layerDataNatures": [
