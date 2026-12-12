@@ -151,4 +151,6 @@ def test_rows_of_classes_left_out_of_zoomed_out_maps_are_marked() -> None:
     rows = catalog.avoidance.rows
     assert {row.key: row.detail for row in rows if row.section != HARD_FILTER_PROPERTY} == {
         "k.thin": True, "k.wide": False, "other.thin": False}
-    assert not any(row.detail for row in rows if row.section == HARD_FILTER_PROPERTY)
+    legal = [row for row in rows if row.section == HARD_FILTER_PROPERTY]
+    assert legal, "法の決まりの行が1件も無い"
+    assert not any(row.detail for row in legal)
