@@ -331,7 +331,7 @@ export async function clearAll(user: User, scope: HTMLElement = document.body) {
   await user.click(within(dialog).getByRole("button", { name: translate("route.outcome.clearConfirm") }));
 }
 
-/** 「詳しい条件 ›」を押して2枚目の板を開き、`tab`のタブを選ぶ。 */
+/** 「詳細設定 ›」を押して2枚目の板を開き、`tab`のタブを選ぶ。 */
 export async function openDetails(user: User, tab: string) {
   await user.click(screen.getByRole("button", { name: translate("route.routeForm.details") }));
   await user.click(screen.getByRole("tab", { name: tab }));

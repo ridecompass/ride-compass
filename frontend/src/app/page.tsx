@@ -96,8 +96,8 @@ function HomeMap({ open }: { open: boolean }) {
 
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("generate");
 
-  // スマホで地図の下の板を中の段へ広げているか。
-  const sheetExpanded = isMobile && panels.panelsShown && panels.sheetLevel === "medium";
+  // スマホで地図の下の板を開いているか。
+  const sheetExpanded = isMobile && panels.panelsShown && panels.sheetLevel === "open";
   function openConditions() {
     setSettingsTab("generate");
     panels.showRouteSettings();
@@ -182,7 +182,7 @@ function HomeMap({ open }: { open: boolean }) {
   };
 
   // スマホの板の横の旅程の帯（条件の顔の閉じた段と、候補の顔）。`changedConditions` は候補を作ったときから変えた条件（候補の顔）。
-  // 経由地の丸を押すと、条件の顔の経由地の行を中の段で見せる。
+  // 経由地の丸を押すと、条件の顔の経由地の行を開いた段で見せる。
   const closedItinerary = (changedConditions?: readonly ComparedField[]) => (
     <ClosedItinerary
       ride={rideChips}
@@ -190,7 +190,7 @@ function HomeMap({ open }: { open: boolean }) {
       originLocated={originLocated}
       onOpenWaypoints={() => {
         openConditions();
-        panels.setSheetLevel("medium");
+        panels.setSheetLevel("open");
       }}
       changedConditions={changedConditions}
     />

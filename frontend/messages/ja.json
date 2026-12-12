@@ -405,7 +405,7 @@
       "distanceGuideBusy": "・{km}kmより長い目標は、混み合っているときに作れないことがあります。",
       "loopLength": "1周の距離",
       "routeLength": "総距離",
-      "details": "詳しい条件",
+      "details": "詳細設定",
       "detailsUsage": "負荷・道路の避け方と候補の数を決めます。"
     },
     "settings": {
@@ -440,9 +440,12 @@
       "scaleUsage": "この行に当たる道の{wording}を、目盛りの点を押して選びます。\n・長い目盛りは指定なしです。{prefers, select, true {\n・左ほど好んで通ります[遠回りでも選びやすくなります]。} other {}}\n・右ほど避けます[遠回りが小さければ別の道を通ります]。\n・右端は経路から完全に外します。"
     },
     "profilePicker": {
-      "label": "プリセット",
+      "value": "プリセット {name}",
+      "buttonUsage": "負荷と道路の設定をまとめたプリセットを選びます。",
       "usage": "選ぶと、負荷と道路の設定をまとめて入れ替えます。いまの設定と同じものが押された状態になります。",
-      "standardUsage": "負荷の割合と、道路の段を、すべて標準に戻します。"
+      "standardUsage": "負荷の割合と、道路の段を、すべて標準に戻します。",
+      "custom": "カスタム",
+      "customChanged": "カスタム（標準から{count}件を変更）"
     },
     "generation": {
       "conditionsDirty": "生成条件が変更されています",

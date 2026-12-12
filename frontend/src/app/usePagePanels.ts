@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { useStoredState } from "@/hooks/useStoredState";
+import { removeStoredValue } from "@/lib/safeStorage";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
@@ -12,14 +13,16 @@ import type { RouteOutcomeKind } from "@/features/route/useRouteGeneration";
 /** 区分の中に置いても、押して区分の操作に数えない部品に付ける印（`touchPanel`が見る）。 */
 export const PANEL_NEUTRAL_ATTRIBUTE = "data-panel-neutral";
 
-const SHEET_LEVEL_STORAGE_KEY = "ridecompass:sheet-level";
+const SHEET_LEVEL_STORAGE_KEY = "ridecompass:sheet-open";
+// 閉じる・小・中の3段で板の段を保存していた鍵。読む者がいないので、読み込みのときに消す。
+const RETIRED_SHEET_LEVEL_STORAGE_KEY = "ridecompass:sheet-level";
 
 /** パネルの区分（モバイルは板の顔、デスクトップは左のパネルの区分）。 */
 export type Panel = "routeSettings" | "routeOutcome";
 
 /**
  * 地図を押したときの意味を、効いているパネルから決める（地図を触った副作用で、いま見ていない面の状態が変わらない）。
- * 「ルート設定」で条件を出している間（詳しい条件の板を開いていない）は地点、編集中は乗り換える区間、ほかは押した物を開く（走行中も同じ）。
+ * 「ルート設定」で条件を出している間（詳細設定の板を開いていない）は地点、編集中は乗り換える区間、ほかは押した物を開く（走行中も同じ）。
  */
 export function mapTapModeOf(panel: Panel | null, settingsTab: SettingsTab, editing: boolean): MapTapMode {
   if (editing) return "splice";
@@ -51,10 +54,11 @@ export function usePagePanels({
   const mobileFace: Panel = hasRoutes ? chosenFace : "routeSettings";
   // 候補の顔で、選んだ候補の詳細（区間ごとの負荷・注意）を出しているか。新しい候補が届いたら、候補のカードへ戻す。
   const [outcomeDetail, setOutcomeDetail] = useState(false);
+  useEffect(() => removeStoredValue(RETIRED_SHEET_LEVEL_STORAGE_KEY), []);
   const [sheetLevel, setSheetLevel] = useStoredState<SheetLevel>(
     SHEET_LEVEL_STORAGE_KEY,
     t("panels.stored.sheetLevel"),
-    "small",
+    "open",
   );
   // 走行中に帯の「ルート」でパネルを出しているか。走り始めと止めたときに閉じる。
   const [ridePanelOpen, setRidePanelOpen] = useState(false);
@@ -64,16 +68,12 @@ export function usePagePanels({
     setRidePanelOpen(false);
   }
 
-  // モバイルの板を候補の顔で見せる。閉じていれば小の段まで開く。
-  const openClosedSheet = useCallback(
-    () => setSheetLevel((level) => (level === "closed" ? "small" : level)),
-    [setSheetLevel],
-  );
+  // モバイルの板を候補の顔で開いて見せる。
   const showMobileOutcome = useCallback(() => {
     setMobileFace("routeOutcome");
     setOutcomeDetail(false);
-    openClosedSheet();
-  }, [openClosedSheet]);
+    setSheetLevel("open");
+  }, [setSheetLevel]);
 
   // 生成と乗り換えの結果が出たら、デスクトップは「ルートの候補」の区分を地図で効かせ、モバイルは候補が出たときだけ板を候補の顔で
   // 見せる。候補0件と失敗では、板は条件の顔のまま（直す条件をそのまま見せる）。
@@ -122,7 +122,7 @@ export function usePagePanels({
   // パネルを出す。
   const showRouteSettings = () => {
     setMobileFace("routeSettings");
-    openClosedSheet();
+    setSheetLevel("open");
     setLastTouchedPanel("routeSettings");
     setSidebarCollapsed(false);
     if (navigating) setRidePanelOpen(true);

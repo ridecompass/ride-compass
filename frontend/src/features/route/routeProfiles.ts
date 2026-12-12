@@ -14,16 +14,17 @@ export const STANDARD_PROFILE_SETTINGS: ProfileSettings = {
   road_avoidance: STANDARD_ROAD_AVOIDANCE,
 };
 
-/** 2つの設定が、今の軸`axisIds`と行`rows`の上で同じ選び方か（書いていない軸・行は標準として比べる）。 */
-export function sameProfileSettings(
+/** 2つの設定が、今の軸`axisIds`と行`rows`の上で違う項目の数。総合のつまみ・軸ごとの倍率と無効・道の段の行のそれぞれを1件と数え、
+ * 書いていない軸・行は標準として比べる（0なら同じ選び方）。 */
+export function profileDifferenceCount(
   a: ProfileSettings,
   b: ProfileSettings,
   axisIds: readonly string[],
   rows: readonly AvoidanceRow[],
-): boolean {
+): number {
   return (
-    a.cost_preference.strength === b.cost_preference.strength &&
-    axisIds.every((id) => axisSettingOf(a.cost_preference, id) === axisSettingOf(b.cost_preference, id)) &&
-    rows.every((row) => avoidanceLevelOf(row, a.road_avoidance) === avoidanceLevelOf(row, b.road_avoidance))
+    Number(a.cost_preference.strength !== b.cost_preference.strength) +
+    axisIds.filter((id) => axisSettingOf(a.cost_preference, id) !== axisSettingOf(b.cost_preference, id)).length +
+    rows.filter((row) => avoidanceLevelOf(row, a.road_avoidance) !== avoidanceLevelOf(row, b.road_avoidance)).length
   );
 }

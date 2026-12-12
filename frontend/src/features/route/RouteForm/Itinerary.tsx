@@ -102,17 +102,6 @@ export function ItineraryLine() {
   );
 }
 
-/** 縦の旅程の、経由地の行を畳んだ「経由地 {count}件」の1行（スマホの小の段）。 */
-export function FoldedWaypointsRow({ count }: { count: number }) {
-  const t = useTranslations("route.pointList");
-  return (
-    <li className={cn("flex min-h-row items-center gap-2", POINT_ROW_FRAME)}>
-      <WaypointCountMark count={count} />
-      <span className={textVariants({ variant: "body" })}>{t("waypointCount", { count: String(count) })}</span>
-    </li>
-  );
-}
-
 interface ClosedItineraryProps {
   ride: ItineraryRide;
   conditions: DistanceConditions & Pick<GenerationConditionsState, "waypoints" | "destination">;

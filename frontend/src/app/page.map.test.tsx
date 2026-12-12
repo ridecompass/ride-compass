@@ -61,7 +61,7 @@ const heading = (which: "settings" | "outcome") =>
   });
 
 describe("地図で扱えること", () => {
-  it("地図を押したときの意味は効いているパネルで決まる: 「ルート設定」で条件を出している間は選んでいる地点を置き、詳しい条件のタブ・畳んでいる間は置かない", async () => {
+  it("地図を押したときの意味は効いているパネルで決まる: 「ルート設定」で条件を出している間は選んでいる地点を置き、詳細設定のタブ・畳んでいる間は置かない", async () => {
     const { user } = renderHome();
     await selectDestination(user);
     clickMap(DESTINATION);

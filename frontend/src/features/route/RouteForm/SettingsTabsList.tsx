@@ -9,7 +9,7 @@ import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { SettingsTab } from "./RouteForm";
 
-/** 「詳しい条件」のタブ（中身は `RouteDetailsForm.tsx` が描く）。`axisNames` は費用の軸の名前の並び（`costAxisNamesNote`）。 */
+/** 「詳細設定」のタブ（中身は `RouteDetailsForm.tsx` が描く）。`axisNames` は費用の軸の名前の並び（`costAxisNamesNote`）。 */
 const settingsTabs = (
   axisNames: string,
 ): readonly { value: Exclude<SettingsTab, "generate">; label: string; usage: string }[] => [
@@ -27,7 +27,7 @@ const settingsTabs = (
   },
 ];
 
-/** 「詳しい条件」のタブ列。条件の顔へはタブでなく戻る口で戻る。 */
+/** 「詳細設定」のタブ列。条件の顔へはタブでなく戻る口で戻る。 */
 export default function SettingsTabsList() {
   const t = useTranslations();
   const tabs = settingsTabs(costAxisNamesNote(useCostAxisCatalog()));

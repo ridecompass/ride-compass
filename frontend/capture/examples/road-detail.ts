@@ -4,7 +4,7 @@ import type { CaptureScript } from "../context";
 //   node frontend/scripts/capture.mjs --app production --script frontend/capture/examples/road-detail.ts
 //   node frontend/scripts/capture.mjs --api <本番の backend> --script frontend/capture/examples/road-detail.ts
 
-// スマホの幅で撮る。地図を押した物を開く意味にするため「ルート設定」を負荷のタブへ移し、板を小の段へ戻して地図を広く見せる。
+// スマホの幅で撮る。地図を押した物を開く意味にするため「ルート設定」を負荷のタブへ移し、板を閉じて地図を広く見せる。
 
 const script: CaptureScript = async ({ page, expect, fixtures, translate, open, longPressRoad, settle, shot }) => {
   await open({ layers: ["surface"] });

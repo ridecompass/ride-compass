@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
 
-import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { Button, EDGE_START } from "@/components/ui/Button/Button";
 import { AddMark, RemoveMark } from "@/components/ui/icons/marks";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -31,16 +30,13 @@ interface WaypointAddRowProps {
 
 /**
  * 地点の一覧の、足そうとしている経由地の行か「経由地を追加」。上限まで置いたら、その場所で足せないことを言う。
- * スマホの小の段では出さない（足すのは中の段）。
  */
 export default function WaypointAddRow({ row, adding, full, howToPlace, onAdd, onCancel }: WaypointAddRowProps) {
   const t = useTranslations();
-  const hidden = useSheetLevel() === "small";
   if (adding)
     return (
       <PointRow
         {...row}
-        hidden={hidden}
         title={t("route.points.newWaypoint")}
         name={null}
         placeholder={t("route.pointList.newWaypointPlaceholder", { howToPlace: howToPlace.short })}
@@ -61,7 +57,7 @@ export default function WaypointAddRow({ row, adding, full, howToPlace, onAdd, o
     );
   return (
     // 地点の行と同じ余白と縁の内側で、名前の列から始める。
-    <li className={cn("flex min-h-row items-center", POINT_ROW_FRAME)} hidden={hidden}>
+    <li className={cn("flex min-h-row items-center", POINT_ROW_FRAME)}>
       <div className="flex items-center pl-name">
         {full ? (
           <p className={textVariants({ variant: "hint" })}>{t("route.pointList.waypointsFull")}</p>

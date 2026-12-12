@@ -216,9 +216,9 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 - **ボタンの文字は短い動詞**: 「保存」「走る」のように言い切り、折り返さず、「…」で切らない。入らない幅では、文字を
   縮めずに置き場（行・段・「その他」の奥）を変える。
 - **下のタブは画面の行き来にだけ使う**: 手順の段（設定する・作る・選ぶ）や、今の画面に効く操作には使わない。
-- **地図の上の板**: 上につまみを付け（引いて高さを変え、押すと段を送る。見た目は細い帯にし、押せる範囲は板の上の縁から地図の側へ見えない縁で広げる）、止まる高さは閉じる・小・中の3段にする。
-  閉じても見出しの行と主役の1行は残し、地図だけにしても開き直す口と主役の操作を失わない。払うと1段ずつ上下する。段の高さは出した中身に合わせ（決め打ちの高さにすると、中身が短いと下が空く）、中の段は画面の高さの
-  6割を上限にして、越える中身は板の中で送る。小の段も上限（画面の4割と17.5remの大きい方）を持ち、小で隠す中身を持たない顔でも小は中より低く止まる（`components/BottomSheet/BottomSheet.tsx: SMALL_MAX_HEIGHT`）。込み入った設定は板に詰めず、専用の画面に出す。地図に重ねる板は同時に1つ。
+- **地図の上の板**: 上につまみを付け（引いて高さを変え、押すと段を送る。見た目は細い帯にし、押せる範囲は板の上の縁から地図の側へ見えない縁で広げる）、止まる高さは閉じる・開くの2段にする（どの顔でも、段を足して見え方の同じ段を作らない）。
+  閉じても見出しの行と主役の1行は残し、地図だけにしても開き直す口と主役の操作を失わない。払うとその向きの段へ動く。段の高さは出した中身に合わせ（決め打ちの高さにすると、中身が短いと下が空く）、開いた段は画面の高さの
+  6割を上限にして、越える中身は板の中で送る。込み入った設定は板に詰めず、専用の画面に出す。地図に重ねる板は同時に1つ。
 - **文字の大きさ**: 本文は14px、補足（単位・注記）は12px以上、入力欄は16px（iOS Safari が入れるときに拡大しない大きさ）。板の中の組は「5-0」の文字の主従の型。
   アプリ全体で1つの段（「3. Design Token」）から選び、スマホの幅で詰めない。画面（`components/ui`の外）は文字の役割の名前（`text-caption`等）を
   選ぶだけで、大きさを値で書かない。
@@ -250,7 +250,7 @@ Material Design 3 のページは画面を描くのにスクリプトが要り�
 | アイコンだけのボタンを限る・長押しに頼らない | Apple [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)（タブにも文字の名前を付ける）／Material 3 [Buttons](https://m3.material.io/components/buttons)・[Icon buttons](https://m3.material.io/components/icon-buttons) |
 | 目立つボタンは1つ・差は見た目の強さ・消す操作を青にしない | Apple [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)（目立つ形は最もありそうな操作に使い、数を少なく保つ。選ばせたいものは大きさでなく形で示す。消す操作に主の役割を与えない）／Material 3 [Buttons](https://m3.material.io/components/buttons) |
 | 下のタブは画面の行き来だけ | Apple [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)（操作を置かず、行き来に使う）／Material 3 [Navigation bar](https://m3.material.io/components/navigation-bar)（行き先は3〜5。[実装の文書](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomNavigation.md)） |
-| 板のつまみ・3段・払って上下する・板は1つ | Apple [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)（高さを変えられる板にはつまみを付ける。止まる高さは中と大。中の段で段を踏んで見せる）／Material 3 [Bottom sheets](https://m3.material.io/components/bottom-sheets)（つまみは押せる範囲48dpを取る。[実装の文書](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomSheet.md)）／Apple [Maps](https://developer.apple.com/design/human-interface-guidelines/maps) |
+| 板のつまみ・段・払って上下する・板は1つ | Apple [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)（高さを変えられる板にはつまみを付ける。止まる高さは中と大。中の段で段を踏んで見せる）／Material 3 [Bottom sheets](https://m3.material.io/components/bottom-sheets)（つまみは押せる範囲48dpを取る。[実装の文書](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomSheet.md)）／Apple [Maps](https://developer.apple.com/design/human-interface-guidelines/maps) |
 | 文字の大きさ | 本アプリの値。Apple [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（iOS の本文の既定は17pt、最小は11pt）の間で、板に一覧が収まる大きさにした |
 | コントラスト・色だけで伝えない | WCAG 2.2 [1.4.3](https://www.w3.org/TR/WCAG22/#contrast-minimum)（文字4.5:1、大きな文字は3:1。大きな文字は18pt以上か太字の14pt以上）・[1.4.11](https://www.w3.org/TR/WCAG22/#non-text-contrast)（部品と図の要る部分は3:1）・[1.4.1](https://www.w3.org/TR/WCAG22/#use-of-color)／Apple [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)（4.5:1。ライトとダークの両方）・[Maps](https://developer.apple.com/design/human-interface-guidelines/maps)（地図の上の部品と地図の色の差） |
 | 読み上げの名前に見えている文字 | WCAG 2.2 [2.5.3](https://www.w3.org/TR/WCAG22/#label-in-name) |
@@ -334,6 +334,9 @@ backendのdomainの宣言が持つ名前（ハードフィルタ・凡例の行�
 | ルート全体の長さと、生成で合わせるその目標（「ルート設定」の距離の目盛り・候補のカード） | 距離（目標は「距離の目標」。全体は「総距離」、周回の1周は「1周の距離」） | 全長・長さ |
 | 目盛りを横に滑らせて値を選ぶ部品（距離の目標・出発時刻・巡航速度。`components/ui/Ruler/Ruler.tsx`） | 目盛り | ルーラー・スライダー・定規・物差し |
 | 一度に作る候補の数と、出てきた候補の数 | 件（「8件」「候補 8件」） | 本 |
+| 運営が名前を付けて配る、負荷と道路の設定の組（標準も1つに数える。条件の下の選び手と、管理画面のタブ） | プリセット（選び手は「プリセット {名前}」） | ひな形・走り方・テンプレート |
+| 負荷と道路の設定が、標準とどのプリセットとも違うこと（選び手の名前と、一覧の末の押された行「カスタム（標準から N 件を変更）」） | カスタム | 自分で調整・ユーザー設定 |
+| 負荷・道路のタブと候補数を開く入口と、その板（「ルート設定」の条件の下の「詳細設定 ›」） | 詳細設定 | 詳しい条件 |
 | 地図に点で出す場所（停止要因・補給・事故） | スポット | POI |
 | 利用者が変えていないときに使う値 | 既定（既定値。総合と種類ごとの段では「標準」） | デフォルト・サーバー既定 |
 | ルートを作り、データを配る側 | アプリ（主語に要るときだけ。名前は辞書の`common.appName`） | サーバー・ジョブ |
