@@ -48,18 +48,18 @@ export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: ()
       aria-label={t("bar")}
       className={cn(
         cardVariants({ variant: "float" }),
-        "text-body pointer-events-auto flex w-[min(20rem,calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width)))] items-center gap-2 p-3 rounded-lg",
+        "text-body pointer-events-auto flex max-w-[calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width))] items-center gap-2 p-3 rounded-lg",
       )}
     >
       <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("bar") })}>{t("hint")}</InfoPopover>
       {/* 押す前に決まったリンクにする（押してから開くと、iPhone の Safari が新しい窓を止め、Android の Chrome がアプリを開かない）。
-          帯の幅に入らない狭い画面では、名前を折り返して帯に収める。 */}
+          帯は中身の幅にし、右の列の手前までに入らない狭い画面では、名前を折り返して帯に収める。 */}
       <a
         href={streetViewUrl(aim, onAndroid())}
         target="_blank"
         rel="noopener noreferrer"
         data-usage={t("openUsage")}
-        className={cn(buttonVariants({ variant: "primary" }), "ml-auto min-w-0 shrink whitespace-normal text-center")}
+        className={cn(buttonVariants({ variant: "primary" }), "min-w-0 shrink whitespace-normal text-center")}
       >
         {t("open")}
       </a>
