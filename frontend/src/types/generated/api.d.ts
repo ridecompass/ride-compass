@@ -778,6 +778,8 @@ export interface components {
             color: string | null;
             /** Color On Dark */
             color_on_dark: string | null;
+            /** Strength */
+            strength: number;
         };
         /** AvoidanceOverride */
         AvoidanceOverride: {

@@ -176,7 +176,7 @@ function solidFilter(layer: RoadMapLayerView, value: unknown, hiddenKeys: readon
 
 /** 塗る段ごとの、色とその段の塗る行（`shown`）に当たる道の条件（強い段から。行の無い段は無い）。どの行にも当たらない道は塗らない。 */
 function avoidanceConditions(choice: AvoidanceChoice): readonly (readonly [string, unknown])[] {
-  return [...choice.levels].reverse().flatMap(({ key: level, color }) => {
+  return choice.levels.flatMap(({ key: level, color }) => {
     // タイルのプロパティごとに、この段にした値（プロパティ1つにつき比べ1つ）。
     const classKeys = new Map<string, string[]>();
     for (const row of choice.rows) {
