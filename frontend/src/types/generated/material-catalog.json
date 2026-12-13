@@ -77,30 +77,9 @@
     "tile_property": null
   },
   {
-    "material_id": "lit",
-    "label": "街灯あり - lit",
-    "name": "街灯あり",
-    "value_labels": null,
-    "tile_property": null
-  },
-  {
     "material_id": "has_tunnel",
-    "label": "トンネル - has_tunnel",
-    "name": "トンネル",
-    "value_labels": null,
-    "tile_property": "tunnel"
-  },
-  {
-    "material_id": "bridge",
-    "label": "橋・高架 - bridge",
-    "name": "橋・高架",
-    "value_labels": null,
-    "tile_property": "bridge"
-  },
-  {
-    "material_id": "motor_vehicle_no",
-    "label": "自動車通行不可 - motor_vehicle_no",
-    "name": "自動車通行不可",
+    "label": "トンネル[地中を通るか] - has_tunnel",
+    "name": "トンネル[地中を通るか]",
     "value_labels": null,
     "tile_property": null
   },
@@ -115,13 +94,6 @@
     "material_id": "maxspeed_kmh",
     "label": "制限速度 - maxspeed_kmh",
     "name": "制限速度",
-    "value_labels": null,
-    "tile_property": null
-  },
-  {
-    "material_id": "maxspeed_kmh_value",
-    "label": "制限速度[値ごと] - maxspeed_kmh_value",
-    "name": "制限速度[値ごと]",
     "value_labels": null,
     "tile_property": null
   },
@@ -195,41 +167,6 @@
     "tile_property": "surface"
   },
   {
-    "material_id": "highway_is_cycleway",
-    "label": "道路種別が自転車専用道 - highway_is_cycleway",
-    "name": "道路種別が自転車専用道",
-    "value_labels": null,
-    "tile_property": null
-  },
-  {
-    "material_id": "cycleway_has_track",
-    "label": "自転車道(track)を併設 - cycleway_has_track",
-    "name": "自転車道(track)を併設",
-    "value_labels": null,
-    "tile_property": null
-  },
-  {
-    "material_id": "cycleway_has_lane",
-    "label": "自転車レーン(lane)を併設 - cycleway_has_lane",
-    "name": "自転車レーン(lane)を併設",
-    "value_labels": null,
-    "tile_property": null
-  },
-  {
-    "material_id": "cycleway_has_shared",
-    "label": "バス共用等の自転車レーンを併設 - cycleway_has_shared",
-    "name": "バス共用等の自転車レーンを併設",
-    "value_labels": null,
-    "tile_property": null
-  },
-  {
-    "material_id": "shared_pedestrian_path",
-    "label": "歩行者自転車共用道 - shared_pedestrian_path",
-    "name": "歩行者自転車共用道",
-    "value_labels": null,
-    "tile_property": null
-  },
-  {
     "material_id": "bicycle_route",
     "label": "自転車ルートに入る - bicycle_route",
     "name": "自転車ルートに入る",
@@ -272,6 +209,80 @@
       "bicycle": "規制中（自転車もこの向きに通れない）"
     },
     "tile_property": null
+  },
+  {
+    "material_id": "lit",
+    "label": "街灯 - lit",
+    "name": "街灯",
+    "value_labels": {
+      "yes": "夜に点く",
+      "24/7": "一日中点く",
+      "automatic": "人が来ると点く",
+      "limited": "夜の一部だけ点く",
+      "interval": "点滅する",
+      "disused": "あるが使われていない",
+      "no": "なし"
+    },
+    "tile_property": "lit"
+  },
+  {
+    "material_id": "tunnel",
+    "label": "トンネル - tunnel",
+    "name": "トンネル",
+    "value_labels": {
+      "yes": "トンネル",
+      "avalanche_protector": "雪崩・落石よけの覆い",
+      "building_passage": "建物の下の通り抜け",
+      "culvert": "道の下の水路"
+    },
+    "tile_property": "tunnel"
+  },
+  {
+    "material_id": "bridge",
+    "label": "橋・高架 - bridge",
+    "name": "橋・高架",
+    "value_labels": {
+      "yes": "橋",
+      "viaduct": "高架橋",
+      "boardwalk": "木道",
+      "aqueduct": "水路橋",
+      "covered": "屋根付きの橋",
+      "movable": "可動橋",
+      "cantilever": "片持ちの橋",
+      "trestle": "架台の上の橋",
+      "low_water_crossing": "沈下橋"
+    },
+    "tile_property": "bridge"
+  },
+  {
+    "material_id": "maxspeed",
+    "label": "制限速度[タグの値] - maxspeed",
+    "name": "制限速度[タグの値]",
+    "value_labels": null,
+    "tile_property": "maxspeed"
+  },
+  {
+    "material_id": "width",
+    "label": "道幅 - width",
+    "name": "道幅",
+    "value_labels": null,
+    "tile_property": "width"
+  },
+  {
+    "material_id": "motor_vehicle",
+    "label": "自動車の通行 - motor_vehicle",
+    "name": "自動車の通行",
+    "value_labels": {
+      "yes": "通ってよい",
+      "no": "通行禁止",
+      "designated": "通行を指定",
+      "permissive": "所有者の許しで通ってよい",
+      "dismount": "降りて押して通る",
+      "use_sidepath": "並ぶ専用の道を使う",
+      "destination": "目的地へ行くときだけ通ってよい",
+      "private": "関係者だけ"
+    },
+    "tile_property": "motor_vehicle"
   },
   {
     "material_id": "bicycle",
@@ -502,6 +513,76 @@
       "no": "なし"
     },
     "tile_property": "cycleway_both"
+  },
+  {
+    "material_id": "bicycle_road",
+    "label": "自転車のための道 - bicycle_road",
+    "name": "自転車のための道",
+    "value_labels": {
+      "yes": "自転車のために指定した道",
+      "no": "自転車のための指定なし"
+    },
+    "tile_property": "bicycle_road"
+  },
+  {
+    "material_id": "sidewalk",
+    "label": "歩道[sidewalk] - sidewalk",
+    "name": "歩道[sidewalk]",
+    "value_labels": {
+      "both": "両側にある",
+      "left": "左側にある",
+      "right": "右側にある",
+      "yes": "ある",
+      "separate": "別の道として描いた",
+      "lane": "車道に塗った歩行者の帯",
+      "no": "なし"
+    },
+    "tile_property": "sidewalk"
+  },
+  {
+    "material_id": "sidewalk_left",
+    "label": "歩道[sidewalk:left] - sidewalk_left",
+    "name": "歩道[sidewalk:left]",
+    "value_labels": {
+      "both": "両側にある",
+      "left": "左側にある",
+      "right": "右側にある",
+      "yes": "ある",
+      "separate": "別の道として描いた",
+      "lane": "車道に塗った歩行者の帯",
+      "no": "なし"
+    },
+    "tile_property": "sidewalk_left"
+  },
+  {
+    "material_id": "sidewalk_right",
+    "label": "歩道[sidewalk:right] - sidewalk_right",
+    "name": "歩道[sidewalk:right]",
+    "value_labels": {
+      "both": "両側にある",
+      "left": "左側にある",
+      "right": "右側にある",
+      "yes": "ある",
+      "separate": "別の道として描いた",
+      "lane": "車道に塗った歩行者の帯",
+      "no": "なし"
+    },
+    "tile_property": "sidewalk_right"
+  },
+  {
+    "material_id": "sidewalk_both",
+    "label": "歩道[sidewalk:both] - sidewalk_both",
+    "name": "歩道[sidewalk:both]",
+    "value_labels": {
+      "both": "両側にある",
+      "left": "左側にある",
+      "right": "右側にある",
+      "yes": "ある",
+      "separate": "別の道として描いた",
+      "lane": "車道に塗った歩行者の帯",
+      "no": "なし"
+    },
+    "tile_property": "sidewalk_both"
   },
   {
     "material_id": "smoothness",

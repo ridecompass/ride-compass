@@ -36,7 +36,7 @@ export function lensDirection(totalSeconds: number | null, overrides: Partial<Le
 export function inspectorResult(lens: Partial<LensInspection> = {}): RoadInspection {
   return {
     highway: "residential",
-    tags: { lit: "yes", name: "明治通り" },
+    tags: { toll: "yes", name: "明治通り" },
     lens: { painted: "along", along: lensDirection(12), against: lensDirection(3), ...lens },
   };
 }

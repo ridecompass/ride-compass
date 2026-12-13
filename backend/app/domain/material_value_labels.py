@@ -77,7 +77,45 @@ SMOOTHNESS_VALUE_LABELS: dict[str, str] = {
 }
 
 # 道の区分を決める事実（タグの値を束ねずに持つ材料）の対訳。値の意味はOSM wikiのKey:access・Key:cycleway・
-# Key:segregated・Key:motorroad・Key:footway・Key:service・Key:rampの定義による。
+# Key:segregated・Key:motorroad・Key:footway・Key:service・Key:ramp・Key:lit・Key:tunnel・Key:bridge・Key:sidewalk・
+# Key:bicycle_roadの定義による。
+LIT_VALUE_LABELS: dict[str, str] = {
+    "yes": "夜に点く",
+    "24/7": "一日中点く",
+    "automatic": "人が来ると点く",
+    "limited": "夜の一部だけ点く",
+    "interval": "点滅する",
+    "disused": "あるが使われていない",
+    "no": "なし",
+}
+TUNNEL_VALUE_LABELS: dict[str, str] = {
+    "yes": "トンネル",
+    "avalanche_protector": "雪崩・落石よけの覆い",
+    "building_passage": "建物の下の通り抜け",
+    "culvert": "道の下の水路",
+}
+BRIDGE_VALUE_LABELS: dict[str, str] = {
+    "yes": "橋",
+    "viaduct": "高架橋",
+    "boardwalk": "木道",
+    "aqueduct": "水路橋",
+    "covered": "屋根付きの橋",
+    "movable": "可動橋",
+    "cantilever": "片持ちの橋",
+    "trestle": "架台の上の橋",
+    "low_water_crossing": "沈下橋",
+}
+#: 側ごとのタグ（`sidewalk:left`等）も同じ表で読む（側ごとのタグは yes・no・separate を持つ）。
+SIDEWALK_VALUE_LABELS: dict[str, str] = {
+    "both": "両側にある",
+    "left": "左側にある",
+    "right": "右側にある",
+    "yes": "ある",
+    "separate": "別の道として描いた",
+    "lane": "車道に塗った歩行者の帯",
+    "no": "なし",
+}
+BICYCLE_ROAD_VALUE_LABELS: dict[str, str] = {"yes": "自転車のために指定した道", "no": "自転車のための指定なし"}
 ACCESS_VALUE_LABELS: dict[str, str] = {
     "yes": "通ってよい",
     "no": "通行禁止",

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import materialCatalog from "@/types/generated/material-catalog.json";
 
-import { roadDisplayName, roadFactRows } from "./roadFacts";
+import { roadDisplayName, roadFactRows, roadTagRows } from "./roadFacts";
 
 /** 項目名は材料カタログの名前（テストでも書き写さない）。 */
 const materialOf = (materialId: string) => materialCatalog.find((m) => m.material_id === materialId)!;
@@ -28,8 +28,9 @@ describe("roadFactRows", () => {
   });
 
   it("該当しない項目は行ごと出さない（「なし」が並ぶと該当する項目が埋もれる）", () => {
-    const labels = roadFactRows({ tunnel: true }).map((row) => row.label);
-    expect(labels).toEqual([labelOf("surface"), labelOf("has_tunnel")]);
+    // 橋・トンネルの no は「橋・トンネルではない」と明記した値で、当てはまらない事実。
+    const labels = roadFactRows({ oneway: true, bridge: "no", tunnel: "no" }).map((row) => row.label);
+    expect(labels).toEqual([labelOf("surface"), labelOf("oneway")]);
   });
 
   it("値は呼び名で出し、対訳の無い値は生値のまま出す", () => {
@@ -42,5 +43,15 @@ describe("roadFactRows", () => {
   it("タグに並べた値（`;`）は値ごとの呼び名を並べる", () => {
     const [first, second] = Object.entries(materialOf("surface").value_labels ?? {});
     expect(roadFactRows({ surface: `${first![0]}; ${second![0]}` })[0]?.value).toBe(`${first![1]}・${second![1]}`);
+  });
+});
+
+describe("roadTagRows", () => {
+  it("側ごとのタグ（キーに`:`を含む）も材料の名前と対訳で読む", () => {
+    const [value, label] = labeledValueOf("sidewalk_left");
+    expect(roadTagRows({ "sidewalk:left": value })).toEqual({
+      rows: [{ label: labelOf("sidewalk_left"), value: label }],
+      raw: [],
+    });
   });
 });
