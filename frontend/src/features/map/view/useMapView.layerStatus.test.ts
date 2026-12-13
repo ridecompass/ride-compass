@@ -1,5 +1,5 @@
 /**
- * 地図の見え方のフックが、「地図に表示する情報」の一覧のチップと道路タブへ、レイヤーのデータの取得の状態と案内を出すこと（地図から上がる状態・
+ * 地図の見え方のフックが、「地図に表示する情報」の一覧のチップと「避ける道」のタブへ、レイヤーのデータの取得の状態と案内を出すこと（地図から上がる状態・
  * 気象の取得・縮尺）。画面の設定は網の層で応え、取得のフックも間引きも本物を通す。
  *
  * ここで見ないもの: レンズ・表示・凡例で隠した行の状態 → `useMapView.test.ts`
@@ -34,18 +34,15 @@ describe("useMapView のチップの取得の状態", () => {
     expect(chip(result, "surface")?.notice).toBeNull();
   });
 
-  it.each([true, false])(
-    "道路タブを出している間は、「地図に表示」が%sでも、拡大が足りず塗れないことを道路タブに出し、拡大の印で道の線を塗れる拡大率へ寄せる",
-    async (onMap) => {
-      serve();
-      const { result } = renderMapView({ roadTabShown: true });
+  it("拡大が足りず道を塗れない間は、「避ける道」のタブにその理由を渡し、拡大の印で道の線を塗れる拡大率へ寄せる", async () => {
+    serve();
+    const { result } = renderMapView();
+    const avoided = () => result.current.overlayControls.avoidedRoads;
 
-      act(() => result.current.roadTabMap.onChange(onMap));
-      act(() => result.current.look.onViewportChange({ ...VIEWPORT, zoom: 8 }));
+    act(() => result.current.look.onViewportChange({ ...VIEWPORT, zoom: 8 }));
 
-      await waitFor(() => expect(result.current.roadTabMap.notice).toBe(TILE_ZOOM_TOO_WIDE_NOTICE));
-      act(() => result.current.roadTabMap.onZoomToMap());
-      expect(result.current.zoomFocus).toEqual({ zoom: ROAD_LINE_MIN_ZOOM });
-    },
-  );
+    await waitFor(() => expect(avoided().notice).toBe(TILE_ZOOM_TOO_WIDE_NOTICE));
+    act(() => avoided().onZoomToMap());
+    expect(result.current.zoomFocus).toEqual({ zoom: ROAD_LINE_MIN_ZOOM });
+  });
 });

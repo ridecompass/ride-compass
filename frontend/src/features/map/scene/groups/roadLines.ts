@@ -1,4 +1,4 @@
-/** 道の線の層（画面の設定の`road_classes.map_layers`。分け方1つが層1つ）と、道路タブを地図で見ている間に道路タブの段を道に
+/** 道の線の層（画面の設定の`road_classes.map_layers`。分け方1つが層1つ）と、「避ける道」のタブでチェックした道に道路タブの段を
  * 塗る線と、詳細を見ている道の強調。
  *
  * 道の層の値（区分の鍵か「データなし」）はbackendが決めて路面タイルに焼き（層のidのプロパティ。区分の外の道は持たない）、地図は
@@ -118,7 +118,7 @@ export type RoadLineState = {
   readonly hiddenKeys: Readonly<Record<string, readonly string[]>>;
   /** 地図の道に塗る、道路タブの段。 */
   readonly avoidance: AvoidanceChoice;
-  /** 道路タブを地図で見ているか（道路タブを出していて「地図に表示」がON）。見ている間は、どの道も段の色で塗り、下の地図を薄める。 */
+  /** 段を塗る行があるか（「避ける道」のタブでチェックした塗れる行が1つでもある）。ある間は、その行の道を段の色で塗り、下の地図を薄める。 */
   readonly avoidanceShown: boolean;
   /** 詳細を見ている道の線の形（経度, 緯度）。開いていなければ null。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;

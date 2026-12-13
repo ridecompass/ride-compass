@@ -5,7 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { List } from "@/components/ui/List/List";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
-import { ZoomToShowButton } from "@/components/ZoomToShowButton/ZoomToShowButton";
+import { ZoomToShowButton } from "@/features/map/ZoomToShowButton/ZoomToShowButton";
 import { hiddenAfterToggleAll } from "@/features/map/view/legendFilters";
 import { cn } from "@/lib/cn";
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";

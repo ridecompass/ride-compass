@@ -138,9 +138,6 @@ export function usePagePanels({
     panelsShown,
     desktopPanels,
     spliceScreen: isMobile && panelsShown ? splicePanel : null,
-    // 「ルート設定」が画面に見えているか（モバイルは板が条件の顔、デスクトップは出していて畳んでいない左の列）。地図で効いている
-    // 区分（`activePanel`）と違い、もう一方の区分を触っても変わらない。
-    routeSettingsShown: isMobile ? activePanel === "routeSettings" : desktopPanels,
     activePanel,
     touchPanel,
   };

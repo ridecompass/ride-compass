@@ -7,28 +7,20 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
-import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
-import { ZoomToShowButton } from "@/components/ZoomToShowButton/ZoomToShowButton";
-import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
-import { Dot } from "@/components/ui/Dot/Dot";
 import { List } from "@/components/ui/List/List";
-import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
 import {
   avoidanceLevelOf,
-  isPainted,
+  avoidanceSections,
   STANDARD_ROAD_AVOIDANCE,
   type AvoidanceLevel,
   type AvoidanceRow,
-  type RoadTabMap,
 } from "@/lib/roadAvoidance";
-import { cn } from "@/lib/cn";
 import LevelRow, { type ScaleLevel } from "./LevelRow";
 import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 // 「ルート設定」区分の「道路」タブ。道の区分の行ごとに、避け方の段を目盛りで選ぶ。行は画面の設定が配る見出しごとにまとめ、
 // 選べない行（自転車が通れない道）は目盛りを並べず名前だけを並べる。行・見出し・段の名前と色は画面の設定が配る。
-// 並びの上の「地図に表示」は、このタブを出している間に段を地図の道に塗るかを選ぶ。
 
 interface HardFilterPanelProps {
   /** 行（選べない行を含む）・段と、行をまとめる見出し（画面の設定が配る。届くまでは行も段も無い）。 */
@@ -36,60 +28,36 @@ interface HardFilterPanelProps {
   /** 選んだ段（選んでいない行は無い）。 */
   roadAvoidance: RoadAvoidanceOverride;
   onRoadAvoidanceChange: (next: RoadAvoidanceOverride) => void;
-  /** 「地図に表示」（このタブを出している間、段を地図の道に塗るか）と、塗れない理由。地図の無い所（管理画面のひな形の編集）では
-   * 渡さず、「地図に表示」を出さない。 */
-  roadTabMap?: RoadTabMap;
+  /** 段を地図で見る口（地図の「避ける道」のタブを開く）。地図の無い所（管理画面のひな形の編集）では渡さず、口を出さない。 */
+  onShowOnMap?: () => void;
 }
 
 export default function HardFilterPanel({
   avoidance,
   roadAvoidance,
   onRoadAvoidanceChange,
-  roadTabMap,
+  onShowOnMap,
 }: HardFilterPanelProps) {
   const t = useTranslations();
   const { levels } = avoidance;
   const levelOf = (row: AvoidanceRow) => avoidanceLevelOf(row, roadAvoidance);
-  // 行を見出しごとにまとめる（並びは見出しの並び、その中は行の並び。行の無い見出しは出さない）。
-  const sections = avoidance.sections
-    .map((section) => ({ ...section, rows: avoidance.rows.filter((row) => row.heading === section.key) }))
-    .filter(({ rows }) => rows.length > 0);
+  const sections = avoidanceSections(avoidance);
   const customized = (row: AvoidanceRow) => row.selectable && levelOf(row) !== row.default;
   const standard = !avoidance.rows.some(customized);
-  const painted = levels.filter(isPainted);
   return (
     <div className="flex flex-col">
-      {/* 「地図に表示」と段の凡例を1行に並べ、収まらない幅でだけ凡例を折り返す。凡例は段の色の点を並べ、名前は両端の段だけを
-          見せて、読み上げには全部の段の名前を届ける。 */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1">
-        {roadTabMap !== undefined && (
-          <label className="text-body flex items-center gap-2" data-usage={t("route.hardFilter.mapUsage")}>
-            {/* 押せる四方の中に描いた四角を印の列に置く（四方の広さと印の列の幅の差の半分ずつ、両側へ出す）。 */}
-            <span className="-mx-1.75 flex">
-              {roadTabMap.notice ? (
-                <ZoomToShowButton target={MAP_OVERLAY_GROUP_LABELS.road} onPress={roadTabMap.onZoomToMap} />
-              ) : (
-                <Checkbox
-                  checked={roadTabMap.on}
-                  onCheckedChange={roadTabMap.onChange}
-                  aria-label={t("route.hardFilter.map")}
-                />
-              )}
-            </span>
-            {t("route.hardFilter.map")}
-          </label>
-        )}
-        {/* 地図の色が段のどれかを、行と見出しに出る段の名前で見せる。 */}
-        <MarkLegend role="group" aria-label={t("route.hardFilter.legend")}>
-          {painted.map(({ key, name, color }, index) => (
-            <MarkLegendItem key={key}>
-              {index === 0 && <span>{name}</span>}
-              <Dot tone="none" style={{ backgroundColor: color }} />
-              {index > 0 && <span className={cn(index < painted.length - 1 && "sr-only")}>{name}</span>}
-            </MarkLegendItem>
-          ))}
-        </MarkLegend>
-      </div>
+      {/* 段は地図の「避ける道」のタブで地図に塗って見る。ここは段を選ぶだけで、先頭にそのタブへの口を置く。 */}
+      {onShowOnMap !== undefined && (
+        <Button
+          usage={t("route.hardFilter.showOnMapUsage")}
+          variant="text"
+          size="sm"
+          className="self-end"
+          onClick={onShowOnMap}
+        >
+          {t("route.hardFilter.showOnMap")}
+        </Button>
+      )}
       {sections.map(({ key, label, rows }) => {
         const changed = rows.filter(customized).length;
         return (

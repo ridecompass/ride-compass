@@ -287,14 +287,17 @@ describe("ルートを作る", () => {
     expect(names).toContain("登坂");
   });
 
-  it("「道路」タブの段は、タブを出していて「地図に表示」がONの間だけ地図の道に塗る", async () => {
+  it("「避ける道」のタブは道路タブの段を見出しごとに並べ、チェックした道だけを地図に塗り、道路タブと互いに開ける", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
           avoidance: {
             levels: AVOIDANCE_LEVELS,
             sections: [{ key: "surface", label: "路面" }],
-            rows: [avoidanceRow("surface.gravel", "surface", { default: "avoid" })],
+            rows: [
+              avoidanceRow("surface.gravel", "surface", { label: "砂利", default: "avoid" }),
+              avoidanceRow("surface.paved", "surface", { label: "舗装" }),
+            ],
           },
         }),
       }),
@@ -302,15 +305,34 @@ describe("ルートを作る", () => {
     const { user } = renderHome();
     const painted = () =>
       mapOnScreen().visibleLayerIds().includes(sceneLayerId(ROAD_LINE_SOURCE_ID, ROAD_AVOIDANCE_ROLE));
-    const onMap = () => screen.getByRole("checkbox", { name: translate("route.hardFilter.map") });
+    const list = () => screen.getByRole("dialog", { name: translate("map.overlay.listName") });
 
+    // 道路タブは段を選ぶだけで、出していても地図を塗らない。「地図で見る」で「避ける道」のタブを開く。
     await openDetails(user, MAP_OVERLAY_GROUP_LABELS.road);
+    await user.click(screen.getByRole("button", { name: translate("route.hardFilter.showOnMap") }));
+    expect(within(list()).getByRole("tab", { name: translate("map.avoidedRoads.tab") })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(painted()).toBe(false);
+
+    // 初めは避ける段の行だけを並べ、末尾の開け閉めで避けない段の行も並べる。
+    await user.click(within(list()).getByRole("button", { name: /^路面/ }));
+    expect(within(list()).queryByText("舗装")).toBeNull();
+    await user.click(within(list()).getByRole("button", { name: translate("map.avoidedRoads.allLevels") }));
+    expect(within(list()).getByText("舗装")).toBeInTheDocument();
+
+    await user.click(within(list()).getByRole("checkbox", { name: "砂利" }));
     await waitFor(() => expect(painted()).toBe(true));
-    await user.click(onMap());
-    expect(painted()).toBe(false);
-    await user.click(onMap());
-    expect(painted()).toBe(true);
+
+    // 塗った道は、道路タブを離れても塗ったまま。一覧を開き直すと「避ける道」のタブのままで、「道路の段を変える」で一覧を閉じて
+    // 道路タブを開く。
     await backToConditions(user);
-    expect(painted()).toBe(false);
+    expect(painted()).toBe(true);
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await user.click(within(list()).getByRole("button", { name: translate("map.avoidedRoads.openRoadTab") }));
+    expect(screen.queryByRole("dialog", { name: translate("map.overlay.listName") })).toBeNull();
+    expect(screen.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road })).toHaveAttribute("aria-selected", "true");
+    expect(painted()).toBe(true);
   });
 });

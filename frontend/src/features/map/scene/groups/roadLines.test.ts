@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** 道の線の層と道路タブの段の線が、backendが路面タイルに焼く層の値（地物のプロパティ）から1本の道をどう描くか（色・濃淡・
- * データなしの破線・道路タブの段の色・凡例で隠した行）。いつ段を塗るか（道路タブを出していて「地図に表示」がONの間）は `app/page.test.tsx` が見る。
+ * データなしの破線・道路タブの段の色・凡例で隠した行）。どの行を塗るか（「避ける道」のタブでチェックした行）は、塗る行の絞り込みをここで、タブの操作を `app/page.test.tsx` で見る。
  * 式はMapLibreと同じ評価器で評価する。値の決め方（区分の条件）は backend の `test_road_classes.py` が見る。
  * 道の区間の線のタイルの宣言（生成物の`road_layers`）から、層ごとの配信先と地図のソースを作ること。差し替えるのはタイルのオリジンの
  * 読み取り口（`lib/tileBaseUrl.ts: tileBaseUrl`）だけ。 */
@@ -102,6 +102,8 @@ describe("道路タブの段", () => {
       ],
     },
   }).avoidance;
+  // 「避ける道」のタブで全部の行をチェックした形。
+  const SHOWN = avoidance.rows.map((row) => row.key);
   // 好む道・好む道かつ避ける道・通らない道かつ避ける道・選べない行の道かつ好む道・どの行にも当たらない道。
   const roads = [
     { surface: "gravel" },
@@ -135,7 +137,7 @@ describe("道路タブの段", () => {
     const chosen = { "surface.gravel": "prefer", "surface.dirt": "exclude", "fixed.closed": "pass" } as const;
     for (const theme of ["light", "dark"] as const) {
       const [prefer, avoid, exclude] = (["prefer", "avoid", "exclude"] as const).map((key) => colorOf(key, theme));
-      expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, theme)), theme).toEqual([
+      expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, theme, SHOWN)), theme).toEqual([
         prefer,
         avoid,
         exclude,
@@ -144,7 +146,16 @@ describe("道路タブの段", () => {
       ]);
     }
     expect(paintedColors({ levels: [], rows: [] })).toEqual([null, null, null, null, null]);
-    expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light"), false)).toBeNull();
+    // チェックした行だけを塗る（砂利だけなら、幹線に当たる道も砂利の段で塗り、土の道は描かない）。
+    const prefer = colorOf("prefer");
+    expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", ["surface.gravel"]))).toEqual([
+      prefer,
+      prefer,
+      null,
+      prefer,
+      null,
+    ]);
+    expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", SHOWN), false)).toBeNull();
   });
 });
 
