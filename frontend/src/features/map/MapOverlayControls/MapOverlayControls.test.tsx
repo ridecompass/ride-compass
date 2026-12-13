@@ -11,7 +11,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { chip, LIST_NAME, propsOf, setup } from "@/testing/mapOverlayControls";
+import { categoriesOf, chip, LIST_NAME, propsOf, ROAD, setup } from "@/testing/mapOverlayControls";
+import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import MapOverlayControls from "./MapOverlayControls";
 import type { LegendFilterSummaryAxis } from "./LegendDetails";
 import type { OverlayLayerChip } from "./OverlayLayerRow";
@@ -208,13 +209,29 @@ describe("行の印", () => {
     expect(screen.getByRole("button", { name: LIST_NAME })).toHaveAccessibleDescription(
       [unfiltered, translate("map.overlay.filtered")].join(translate("common.listSeparator")),
     );
+  });
+});
 
-    // 「避ける道」で道を塗っている間は、それも1件に数える。
-    const props = propsOf([chip("on", { on: true })]);
-    rerender(<MapOverlayControls {...props} avoidedRoads={{ ...props.avoidedRoads, painted: true }} />);
-    expect(screen.getByRole("button", { name: LIST_NAME })).toHaveAccessibleDescription(
-      translate("map.overlay.buttonDescription", { list: LIST_NAME, count: "2" }),
-    );
+describe("道路の色", () => {
+  const BY_CLASS = translate("map.overlay.roadColoringByClass");
+  const BY_AVOIDANCE = translate("map.overlay.roadColoringByAvoidance");
+  const OPEN_ROAD_TAB = translate("map.overlay.openRoadTab");
+  const layers = [chip("highway"), chip("elevation", { category: categoriesOf("environment")[0] })];
+  const group = (list: HTMLElement, key: string) =>
+    within(list).getByRole("region", { name: MAP_OVERLAY_GROUP_LABELS[key] });
+
+  it("避け方の行のある層を持つまとまりにだけ切り替えを置き、選ぶと知らせ、避け方ごとの間だけ「避け方を変える」で道路タブを開く", async () => {
+    const byClass = await setup(layers, { roadColoring: { value: "class", layerIds: ["highway"] } });
+    expect(within(group(byClass.list, ROAD)).getByRole("radio", { name: BY_CLASS })).toBeChecked();
+    expect(within(group(byClass.list, "environment")).queryByRole("radio", { name: BY_CLASS })).toBeNull();
+    expect(within(byClass.list).queryByRole("button", { name: OPEN_ROAD_TAB })).toBeNull();
+    await byClass.user.click(within(byClass.list).getByRole("radio", { name: BY_AVOIDANCE }));
+    expect(byClass.props.roadColoring.onChange).toHaveBeenCalledWith("avoidance");
+    byClass.unmount();
+
+    const byAvoidance = await setup(layers, { roadColoring: { value: "avoidance", layerIds: ["highway"] } });
+    await byAvoidance.user.click(within(group(byAvoidance.list, ROAD)).getByRole("button", { name: OPEN_ROAD_TAB }));
+    expect(byAvoidance.props.roadColoring.onOpenRoadTab).toHaveBeenCalledOnce();
   });
 });
 

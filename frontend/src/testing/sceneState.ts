@@ -33,6 +33,7 @@ export function sceneState(overrides: SceneStateOverrides = {}): SceneState {
       costsCounted: true,
       surroundingsShown: true,
       roadAvoidance: { levels: [], rows: [] },
+      roadColorByAvoidance: false,
       roadAvoidanceShown: false,
       lensTileUrl: undefined,
       wayConditions: {},

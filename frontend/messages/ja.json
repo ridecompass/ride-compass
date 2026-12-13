@@ -424,9 +424,9 @@
     },
     "hardFilter": {
       "showOnMap": "地図で見る",
-      "showOnMapUsage": "地図の「地図に表示する情報」を開き、道の種類ごとの段を地図で見ます。",
+      "showOnMapUsage": "道の種類ごとの避け方を、地図の道の色で確かめます。",
       "sectionUsage": "このまとまりの行ごとの避け方を開きます。",
-      "resetUsage": "道の種類ごとの段を、すべて標準に戻します。",
+      "resetUsage": "道の種類ごとの避け方を、すべて標準に戻します。",
       "changed": "標準から{count}件変更",
       "scale": "{label}の避け方",
       "scaleUsage": "この行に当たる道の{wording}を、目盛りの点を押して選びます。\n・長い目盛りは指定なしです。{prefers, select, true {\n・左ほど好んで通ります[遠回りでも選びやすくなります]。} other {}}\n・右ほど避けます[遠回りが小さければ別の道を通ります]。\n・右端は経路から完全に外します。"
@@ -435,7 +435,7 @@
       "value": "プリセット {name}",
       "buttonUsage": "負荷と道路の設定をまとめたプリセットを選びます。",
       "usage": "選ぶと、負荷と道路の設定をまとめて入れ替えます。いまの設定と同じものが押された状態になります。",
-      "standardUsage": "負荷の割合と、道路の段を、すべて標準に戻します。",
+      "standardUsage": "負荷の割合と、道路の避け方を、すべて標準に戻します。",
       "custom": "カスタム",
       "customChanged": "カスタム（標準から{count}件を変更）"
     },
@@ -774,17 +774,6 @@
       "resetNorth": "北を上にする",
       "resetNorthUsage": "押すと北が上に戻ります。"
     },
-    "avoidedRoads": {
-      "tab": "避ける道",
-      "tabUsage": "道路タブで選んだ、道の種類ごとの避け方を見ます。チェックを入れた道を、その段の色で地図に表示し、下の地図を薄めます。選んだものはこの端末に保存します。",
-      "sectionUsage": "このまとまりの道の種類を開きます。",
-      "rowUsage": "チェックを入れた道を、その段の色で地図に表示します。見出しのチェックで、まとまりの道をまとめて切り替えます。",
-      "allLevels": "避けない道も並べる",
-      "avoidedOnly": "避ける道だけにする",
-      "allLevelsUsage": "道路タブで避けると選んでいない道の種類も、一覧に並べるかを切り替えます。",
-      "openRoadTab": "道路の段を変える",
-      "openRoadTabUsage": "ルート設定の道路タブを開き、道の種類ごとの段を変えます。"
-    },
     "overlay": {
       "listName": "地図に表示する情報",
       "listUsage": "チェックを入れた情報を地図に重ね、外すと非表示にします。\n・行の右の開閉の印で説明と凡例を開くと、段階ごとに隠せます。\n・漏斗の印は、一部を隠していることを示します。",
@@ -799,6 +788,12 @@
       "layersTabUsage": "地図に重ねる情報を選びます。",
       "lookTab": "見た目",
       "lookTabUsage": "重ねた情報を表示する範囲と、地図の色を選びます。",
+      "roadColoring": "道路の色",
+      "roadColoringByClass": "種類ごと",
+      "roadColoringByAvoidance": "避け方ごと",
+      "roadColoringUsage": "道路の色分けを選びます。避け方ごとにすると、選んだ避け方の色で道を表示し、下の地図を薄くします。",
+      "openRoadTab": "避け方を変える",
+      "openRoadTabUsage": "道の種類ごとの避け方を変える画面を開きます。",
       "hideAll": "表示中の情報をすべて非表示",
       "hideAllUsage": "この一覧でONにした情報を、まとめてOFFにします。",
       "clearFilters": "絞り込みをすべて解除",
@@ -938,7 +933,7 @@
       "theme": "地図の明暗",
       "keepSurroundings": "ルート沿い以外も表示するか",
       "hiddenLegendKeys": "凡例で隠した項目",
-      "avoidanceShownRows": "避ける道のうち地図に表示する道",
+      "roadColoring": "道路の色の分け方",
       "lens": "色分けする負荷",
       "collapsedGroups": "たたんだまとまり",
       "unlistedItems": "一覧から外した項目"

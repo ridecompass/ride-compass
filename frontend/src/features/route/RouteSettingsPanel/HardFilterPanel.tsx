@@ -23,12 +23,12 @@ import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 // 選べない行（自転車が通れない道）は目盛りを並べず名前だけを並べる。行・見出し・段の名前と色は画面の設定が配る。
 
 interface HardFilterPanelProps {
-  /** 行（選べない行を含む）・段と、行をまとめる見出し（画面の設定が配る。届くまでは行も段も無い）。 */
+  /** 行（選べない行を含む）・避け方と、行をまとめる見出し（画面の設定が配る。届くまでは行も避け方も無い）。 */
   avoidance: RoadAvoidanceView;
-  /** 選んだ段（選んでいない行は無い）。 */
+  /** 選んだ避け方（選んでいない行は無い）。 */
   roadAvoidance: RoadAvoidanceOverride;
   onRoadAvoidanceChange: (next: RoadAvoidanceOverride) => void;
-  /** 段を地図で見る口（地図の「避ける道」のタブを開く）。地図の無い所（管理画面のひな形の編集）では渡さず、口を出さない。 */
+  /** 避け方を地図で見る口。地図の無い所（管理画面のひな形の編集）では渡さず、口を出さない。 */
   onShowOnMap?: () => void;
 }
 
@@ -46,7 +46,7 @@ export default function HardFilterPanel({
   const standard = !avoidance.rows.some(customized);
   return (
     <div className="flex flex-col">
-      {/* 段は地図の「避ける道」のタブで地図に塗って見る。ここは段を選ぶだけで、先頭にそのタブへの口を置く。 */}
+      {/* 避け方は地図の道の色で見る。ここは避け方を選ぶだけで、先頭に地図で見る口を置く。 */}
       {onShowOnMap !== undefined && (
         <Button
           usage={t("route.hardFilter.showOnMapUsage")}

@@ -31,6 +31,8 @@ export interface LegendEntry {
   badge?: HazardBadge;
   /** 値が無いものの受け皿（不明・データなし）の行か。段の並びには数えない。 */
   isFallback?: boolean;
+  /** 行の右に添える短い語（道路の色を避け方ごとにしたときの、その道の避け方の名前）。 */
+  note?: string;
 }
 
 /** 凡例の色見本の縁取り（className）。見本を描くところはどれもこれを付ける。 */

@@ -1,4 +1,4 @@
-/** 道の線の層（画面の設定の`road_classes.map_layers`。分け方1つが層1つ）と、「避ける道」のタブでチェックした道に道路タブの段を
+/** 道の線の層（画面の設定の`road_classes.map_layers`。分け方1つが層1つ）と、道路の色を避け方ごとにしている間に道路タブの避け方を
  * 塗る線と、詳細を見ている道の強調。
  *
  * 道の層の値（区分の鍵か「データなし」）はbackendが決めて路面タイルに焼き（層のidのプロパティ。区分の外の道は持たない）、地図は
@@ -32,7 +32,7 @@ import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/fea
 
 const ROAD = mapDisplay.road;
 
-/** 道路タブの段を地図の道に塗る線の役割。 */
+/** 道路タブの避け方を地図の道に塗る線の役割。 */
 export const ROAD_AVOIDANCE_ROLE = "roadAvoidance";
 
 /** 道の区間の線のタイル（名前`layer`）のソース。同じタイルを読む部品は、このソースを分け合う。 */
@@ -117,9 +117,11 @@ export type RoadLineState = {
   readonly visible: Readonly<Record<string, boolean>>;
   /** 層の鍵ごとの、凡例で隠した行の鍵。 */
   readonly hiddenKeys: Readonly<Record<string, readonly string[]>>;
-  /** 地図の道に塗る、道路タブの段。 */
+  /** 地図の道に塗る、道路タブの避け方。 */
   readonly avoidance: AvoidanceChoice;
-  /** 段を塗る行があるか（「避ける道」のタブでチェックした塗れる行が1つでもある）。ある間は、その行の道を段の色で塗り、下の地図を薄める。 */
+  /** 道路の色を避け方ごとにしているか。している間は、道の線の層を区分の色で描かない（避け方の色の線だけを描く）。 */
+  readonly byAvoidance: boolean;
+  /** 避け方を塗る行があるか（`avoidance`の`shown`の行が1つでもある）。ある間は、その行の道を避け方の色で塗り、下の地図を薄める。 */
   readonly avoidanceShown: boolean;
   /** 詳細を見ている道の線の形（経度, 緯度）。開いていなければ null。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
@@ -235,7 +237,8 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
 
   const sources: readonly SceneSourceEntry[] = [inspectedSource, roadTileSource(ROAD_LINE_TILE_LAYER, tiles)];
 
-  const shown = state.layers.filter((layer) => state.visible[layer.id] === true);
+  // 区分の色で描く層。道路の色を避け方ごとにしている間は無い。
+  const shown = state.byAvoidance ? [] : state.layers.filter((layer) => state.visible[layer.id] === true);
   const offsets = offsetsFor(shown.length);
   const offsetOf = new Map(shown.map((layer, index) => [layer.id, offsets[index] ?? 0]));
 
@@ -247,7 +250,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
   } as const;
   const layers: SceneLayerEntry[] = state.layers.flatMap((layer) => {
     const hiddenKeys = state.hiddenKeys[layer.id] ?? [];
-    const visible = state.visible[layer.id] === true;
+    const visible = shown.includes(layer);
     const offset = offsetOf.get(layer.id) ?? 0;
     const drawn = drawnValueOf(layer, classKeysByStrength(state.avoidance, layer));
     return [
@@ -280,8 +283,8 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     ];
   });
 
-  // 道路タブの段。道ごとの一番強い段の色で、道の線の層の上を不透明に塗る（段の色が道の層の色に混ざらない）。太さは背景の地図が
-  // その道を描く太さに、横に分けて並べた道の線の層を覆う幅を足す。
+  // 道路タブの避け方。道ごとの一番強い避け方の色で不透明に塗る。太さは背景の地図がその道を描く太さに、横に分けて並べた道の線の層を
+  // 覆う幅を足す。
   const tracksSpread = 2 * Math.max(0, ...offsets.map(Math.abs));
   const avoided = avoidanceConditions(state.avoidance);
   const width = state.basemapRoadWidth;

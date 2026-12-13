@@ -7,7 +7,7 @@ import type { RoadAvoidanceOverride, RoadAvoidanceView, RoadMapLayerView } from 
 
 export type AvoidanceLevel = RoadAvoidanceOverride[string];
 export type AvoidanceRow = RoadAvoidanceView["rows"][number];
-export type AvoidanceLevelView = RoadAvoidanceView["levels"][number];
+type AvoidanceLevelView = RoadAvoidanceView["levels"][number];
 
 /** 標準（どの行も既定の段）。選んだ段だけを書くので、空で表す。 */
 export const STANDARD_ROAD_AVOIDANCE: RoadAvoidanceOverride = {};
@@ -18,18 +18,11 @@ function isPainted(level: AvoidanceLevelView): level is AvoidanceLevelView & { c
 }
 
 /** 段を地図に塗る色（地の明るさに合わせる）。 */
-export function paintColorOf(level: AvoidanceLevelView & { color: string }, theme: MapTheme): string {
+function paintColorOf(level: AvoidanceLevelView & { color: string }, theme: MapTheme): string {
   return theme === "dark" ? (level.color_on_dark ?? level.color) : level.color;
 }
 
-/** 段が道を避ける側か。段は倍率の小さい順に並ぶので、塗らない段（何も指定していない段）より後ろの段が避ける側。 */
-export function avoidsRoad(levels: readonly AvoidanceLevelView[], level: AvoidanceLevel): boolean {
-  const neutral = levels.findIndex((candidate) => !isPainted(candidate));
-  return neutral >= 0 && levels.findIndex((candidate) => candidate.key === level) > neutral;
-}
-
-/** 行を見出しごとにまとめる（並びは見出しの並び、その中は行の並び。行の無い見出しは出さない）。道路タブと地図の「避ける道」の
- * タブが同じ並びで出す。 */
+/** 行を見出しごとにまとめる（並びは見出しの並び、その中は行の並び。行の無い見出しは出さない）。 */
 export function avoidanceSections(avoidance: RoadAvoidanceView) {
   return avoidance.sections
     .map((section) => ({ ...section, rows: avoidance.rows.filter((row) => row.heading === section.key) }))
@@ -42,16 +35,12 @@ export function avoidanceLevelOf(row: AvoidanceRow, chosen: RoadAvoidanceOverrid
 }
 
 /** 行を地図に塗れるか。利用者が選べる行で、段が色を持つもの——選べない行（いつも通れない道）は利用者が決めた禁止ではない。 */
-export function paintsRow(
-  row: AvoidanceRow,
-  level: AvoidanceLevelView,
-): level is AvoidanceLevelView & { color: string } {
+function paintsRow(row: AvoidanceRow, level: AvoidanceLevelView): level is AvoidanceLevelView & { color: string } {
   return row.selectable && isPainted(level);
 }
 
-/** 地図に塗る段（強い順。1つの道がいくつもの行に当たれば先の段が効く。`color`は地の明るさに合わせた色）と、段ごとにその段にした行（タイルのプロパティ`section`の値`classKey`）。行は塗れる行（`paintsRow`）の全部で、
- * 2つ以上の区分に当たる道の強さ（`classKeysByStrength`）はどの行も数え、段の線で塗るのは`shown`の行（地図の「避ける道」のタブで
- * チェックした行）だけ。 */
+/** 地図に塗る避け方（強い順。1つの道がいくつもの行に当たれば先の避け方が効く。`color`は地の明るさに合わせた色）と、避け方ごとにその避け方にした行（タイルのプロパティ`section`の値`classKey`）。行は塗れる行（`paintsRow`）の全部で、
+ * 2つ以上の区分に当たる道の強さ（`classKeysByStrength`）はどの行も数え、避け方の色で塗るのは`shown`の行だけ。 */
 export interface AvoidanceChoice {
   readonly levels: readonly { readonly key: AvoidanceLevel; readonly color: string }[];
   readonly rows: readonly {
@@ -66,7 +55,7 @@ export function avoidanceChoiceOf(
   avoidance: RoadAvoidanceView,
   chosen: RoadAvoidanceOverride,
   theme: MapTheme,
-  shownRows: readonly string[] = [],
+  isShown: (row: AvoidanceRow) => boolean = () => false,
 ): AvoidanceChoice {
   const levels = avoidance.levels
     .filter(isPainted)
@@ -75,7 +64,7 @@ export function avoidanceChoiceOf(
   const rows = avoidance.rows.flatMap((row) => {
     const level = avoidance.levels.find(({ key }) => key === avoidanceLevelOf(row, chosen));
     return level && paintsRow(row, level)
-      ? [{ section: row.section, classKey: row.class_key, level: level.key, shown: shownRows.includes(row.key) }]
+      ? [{ section: row.section, classKey: row.class_key, level: level.key, shown: isShown(row) }]
       : [];
   });
   return { levels, rows };
@@ -93,4 +82,23 @@ export function classKeysByStrength(choice: AvoidanceChoice, layer: RoadMapLayer
     rank.set(row.classKey, Math.min(index, rank.get(row.classKey) ?? weakest));
   }
   return layer.classes.map(({ key }) => key).sort((a, b) => (rank.get(a) ?? weakest) - (rank.get(b) ?? weakest));
+}
+
+/** 道の線の層の区分ごとの、今の避け方の名前と、地図に塗る色（塗らない避け方はnull）。 */
+export type ClassAvoidance = ReadonlyMap<string, { readonly name: string; readonly color: string | null }>;
+
+/** 道の線の層`layerId`の区分ごとの避け方。避け方の行の無い区分は持たない。 */
+export function classAvoidanceOf(
+  avoidance: RoadAvoidanceView,
+  chosen: RoadAvoidanceOverride,
+  theme: MapTheme,
+  layerId: string,
+): ClassAvoidance {
+  return new Map(
+    avoidance.rows.flatMap((row) => {
+      const level = avoidance.levels.find(({ key }) => key === avoidanceLevelOf(row, chosen));
+      if (row.section !== layerId || level === undefined) return [];
+      return [[row.class_key, { name: level.name, color: paintsRow(row, level) ? paintColorOf(level, theme) : null }]];
+    }),
+  );
 }

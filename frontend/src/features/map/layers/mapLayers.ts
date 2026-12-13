@@ -108,8 +108,6 @@ function declaredLayer(spec: {
 
 /** レンズの層が描き始める縮尺（源泉の宣言。押した所の道と同じ縮尺）。 */
 export const LENS_LAYER_MIN_ZOOM = declaredLayer(mapDisplay.axisLayers.dedicated).minZoom;
-/** 道の線の層（道路タブの段も同じ路面タイルを塗る）が描き始める縮尺。 */
-export const ROAD_LINE_MIN_ZOOM = declaredLayer(mapDisplay.axisLayers.road).minZoom;
 
 /** レイヤーの一覧を組むのに要る項目。 */
 type LayerCatalog = Pick<MapCatalog, "lenses" | "accidentYears" | "roadLayers">;

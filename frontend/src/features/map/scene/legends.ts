@@ -7,6 +7,7 @@ import { translate } from "@/i18n/config";
 import { dashedSwatch, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY, roadTrackRows } from "@/lib/mapDisplay/roadTracks";
+import type { ClassAvoidance } from "@/lib/roadAvoidance";
 import type { RoadMapLayerView } from "@/types/route";
 
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -33,15 +34,31 @@ export type SceneLegendAxis = {
   readonly entries: readonly LegendEntry[];
 };
 
-/** 道の線の層ごとの凡例。鍵は層の鍵（チップのidと、隠した行を覚えておく鍵を兼ねる）。 */
-export function roadLegendAxes(layers: readonly RoadMapLayerView[]): readonly SceneLegendAxis[] {
-  return layers.map((layer) => ({
-    layerId: layer.id,
-    axisId: layer.id,
-    // 見出しはチップ名で足りる（軸が1本しかない）。
-    label: "",
-    entries: roadTrackRows(layer).map((row) => ({ ...row, line: true as const })),
-  }));
+/** 道の線の層ごとの凡例。鍵は層の鍵（チップのidと、隠した行を覚えておく鍵を兼ねる）。`avoidanceOf`を渡すと（道路の色を避け方ごと
+ * にしている間）、見本を区分の今の避け方の色にし（塗らない避け方と、避け方の無い行は塗らない）、行の右に避け方の名前を添える。 */
+export function roadLegendAxes(
+  layers: readonly RoadMapLayerView[],
+  avoidanceOf?: (layerId: string) => ClassAvoidance,
+): readonly SceneLegendAxis[] {
+  return layers.map((layer) => {
+    const avoidance = avoidanceOf?.(layer.id);
+    return {
+      layerId: layer.id,
+      axisId: layer.id,
+      // 見出しはチップ名で足りる（軸が1本しかない）。
+      label: "",
+      entries: roadTrackRows(layer).map((row) => {
+        const entry = { ...row, line: true as const };
+        if (avoidance === undefined) return entry;
+        const level = avoidance.get(row.key);
+        return {
+          ...entry,
+          color: level?.color ?? palette.semantic.hidden,
+          ...(level === undefined ? {} : { note: level.name }),
+        };
+      }),
+    };
+  });
 }
 
 /** 道に規制を描く層ごとの凡例。どの種類にも当たらない縞の行（宣言にあれば先頭）と、規制の種類ごとの行（並びと名前は種類の

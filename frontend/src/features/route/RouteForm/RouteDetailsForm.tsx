@@ -12,7 +12,7 @@ import { TabsContent } from "@/components/ui/Tabs/Tabs";
 
 interface RouteDetailsFormProps {
   conditions: GenerationConditionsState;
-  /** 「道路」タブの段を地図で見る（地図の「避ける道」のタブを開く）。 */
+  /** 「道路」タブの避け方を地図で見る（道路の色を避け方ごとにして、地図の「地図に表示する情報」を開く）。 */
   onShowRoadsOnMap: () => void;
 }
 
