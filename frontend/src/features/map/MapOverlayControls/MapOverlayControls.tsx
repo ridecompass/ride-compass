@@ -34,6 +34,7 @@ import OverlayLayerRow, {
   type OverlayLayerChip,
 } from "./OverlayLayerRow";
 import ItemChooser from "./ItemChooser";
+import AvoidedRoadsTab, { type AvoidedRoads } from "./AvoidedRoadsTab";
 import MapLookSettings, { type MapLookSettingsProps } from "./MapLookSettings";
 import { useOverlayGroupChoices } from "./useOverlayGroupChoices";
 import { AddMark, DisclosureMark } from "@/components/ui/icons/marks";
@@ -47,7 +48,16 @@ interface MapOverlayControlsProps extends LegendHandlers, MapLookSettingsProps {
   anyLegendHidden: boolean;
   /** 凡例で隠した行を全部戻す。 */
   onShowAllLegendRows: () => void;
+  /** 一覧を開いているかと、開いているタブ（呼ぶ側が持つ。道路タブから「避ける道」のタブを開く）。 */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  tab: MapOverlayTab;
+  onTabChange: (tab: MapOverlayTab) => void;
+  avoidedRoads: AvoidedRoads;
 }
+
+/** 一覧のタブ。 */
+export type MapOverlayTab = "layers" | "look" | "avoided";
 
 const MAP_OVERLAY_GROUP_ICONS: Record<MapOverlayGroup, (props: { size?: number }) => ReactElement> = {
   road: RoadIcon,
@@ -76,18 +86,23 @@ export default function MapOverlayControls({
   onHideAllLayers,
   anyLegendHidden,
   onShowAllLegendRows,
+  open,
+  onOpenChange,
+  tab,
+  onTabChange,
+  avoidedRoads,
 }: MapOverlayControlsProps) {
   const t = useTranslations("map.overlay");
   const tCommon = useTranslations("common");
+  const tMap = useTranslations("map");
   // 画面の名前（「情報」のボタンが開く一覧の見出し）。
   const listName = t("listName");
   const handlers = { onLegendEntryToggle, onLegendAxisSetHidden, onZoomToLayer };
-  const shownCount = layers.filter((layer) => layer.on).length;
+  // 「避ける道」で道を塗っている間は、それも地図に出している情報の1件に数える。
+  const shownCount = layers.filter((layer) => layer.on).length + (avoidedRoads.painted ? 1 : 0);
   const anyFiltered = layers.some(isLegendFiltered);
   const { isCollapsed, toggleCollapsed, isListed, toggleListed } = useOverlayGroupChoices(onToggle);
   const [choosingGroup, setChoosingGroup] = useState<MapOverlayGroup | null>(null);
-  // 開いていたタブは、一覧を閉じても覚えておく（走行中に地図の色を切り替え直すときに、タブを押し直さない）。
-  const [tab, setTab] = useState("layers");
 
   const groups = MAP_OVERLAY_GROUP_ORDER.flatMap((group) => {
     const members = MAP_LAYER_CATEGORY_ORDER.flatMap((category) =>
@@ -150,7 +165,7 @@ export default function MapOverlayControls({
   });
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button
           variant="float"
@@ -184,7 +199,7 @@ export default function MapOverlayControls({
         className={cn(FLOATING_PANEL_CLASS, "w-72")}
       >
         <p className={cn(textVariants({ variant: "heading" }), "m-0")}>{listName}</p>
-        <Tabs value={tab} onValueChange={setTab}>
+        <Tabs value={tab} onValueChange={(value) => onTabChange(value as MapOverlayTab)}>
           <TabsList className="mt-1 mb-3">
             <TabsTrigger value="layers" usage={t("layersTabUsage")}>
               {t("layersTab")}
@@ -192,7 +207,13 @@ export default function MapOverlayControls({
             <TabsTrigger value="look" usage={t("lookTabUsage")}>
               {t("lookTab")}
             </TabsTrigger>
+            <TabsTrigger value="avoided" usage={tMap("avoidedRoads.tabUsage")}>
+              {tMap("avoidedRoads.tab")}
+            </TabsTrigger>
           </TabsList>
+          <TabsContent value="avoided">
+            <AvoidedRoadsTab {...avoidedRoads} mapTheme={mapTheme.value} />
+          </TabsContent>
           <TabsContent value="look">
             <MapLookSettings range={range} mapTheme={mapTheme} />
           </TabsContent>

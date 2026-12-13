@@ -84,7 +84,7 @@ export interface SceneLook {
   readonly surroundingsShown: boolean;
   /** 地図の道に塗る、道路タブの段。 */
   readonly roadAvoidance: AvoidanceChoice;
-  /** 道路タブを地図で見ているか。 */
+  /** 道路タブの段を道に塗っているか（「避ける道」のタブでチェックした塗れる行がある）。 */
   readonly roadAvoidanceShown: boolean;
   /** 塗っているレンズのタイルのURL（`lensTiles.ts: useLensTileUrl`。取れない間はnullかundefined）。 */
   readonly lensTileUrl: string | null | undefined;

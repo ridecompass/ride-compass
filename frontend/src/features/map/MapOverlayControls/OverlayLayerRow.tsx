@@ -17,7 +17,7 @@ import { Dot } from "@/components/ui/Dot/Dot";
 import { ControlRow } from "@/components/ui/ControlRow/ControlRow";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
-import { ZoomToShowButton } from "@/components/ZoomToShowButton/ZoomToShowButton";
+import { ZoomToShowButton } from "@/features/map/ZoomToShowButton/ZoomToShowButton";
 import { textVariants } from "@/components/ui/Text/Text";
 import { translate } from "@/i18n/config";
 import LegendDetails, { type LegendFilterSummaryAxis } from "./LegendDetails";

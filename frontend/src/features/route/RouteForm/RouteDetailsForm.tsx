@@ -1,7 +1,5 @@
 "use client";
 
-import type { RoadTabMap } from "@/lib/roadAvoidance";
-
 import RouteSettingsPanel from "@/features/route/RouteSettingsPanel/RouteSettingsPanel";
 import HardFilterPanel from "@/features/route/RouteSettingsPanel/HardFilterPanel";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
@@ -14,12 +12,12 @@ import { TabsContent } from "@/components/ui/Tabs/Tabs";
 
 interface RouteDetailsFormProps {
   conditions: GenerationConditionsState;
-  /** 「道路」タブの「地図に表示」と、塗れない理由。 */
-  roadTabMap: RoadTabMap;
+  /** 「道路」タブの段を地図で見る（地図の「避ける道」のタブを開く）。 */
+  onShowRoadsOnMap: () => void;
 }
 
 /** 「詳細設定」のタブの中身（負荷・道路）を、生成の条件につないで描く。 */
-export default function RouteDetailsForm({ conditions, roadTabMap }: RouteDetailsFormProps) {
+export default function RouteDetailsForm({ conditions, onShowRoadsOnMap }: RouteDetailsFormProps) {
   const avoidance = useClientConfig().roadClasses.avoidance;
   return (
     <>
@@ -35,7 +33,7 @@ export default function RouteDetailsForm({ conditions, roadTabMap }: RouteDetail
           avoidance={avoidance}
           roadAvoidance={conditions.roadAvoidance}
           onRoadAvoidanceChange={conditions.setRoadAvoidance}
-          roadTabMap={roadTabMap}
+          onShowOnMap={onShowRoadsOnMap}
         />
       </DetailsTabContent>
     </>

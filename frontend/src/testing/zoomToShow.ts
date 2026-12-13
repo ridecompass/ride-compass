@@ -3,7 +3,7 @@ import type { UserEvent } from "@testing-library/user-event";
 
 import { translate } from "@/i18n/config";
 
-/** 拡大の印（`components/ZoomToShowButton/ZoomToShowButton.tsx`）の読み上げの名前。 */
+/** 拡大の印（`features/map/ZoomToShowButton/ZoomToShowButton.tsx`）の読み上げの名前。 */
 export const ZOOM_TO_SHOW = translate("map.zoomToShow.label");
 
 /** 拡大の印を押して出る、`target`を表示できる拡大率まで拡大するかを問う確認の窓。 */

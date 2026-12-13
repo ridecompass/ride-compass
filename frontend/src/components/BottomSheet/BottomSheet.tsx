@@ -22,6 +22,8 @@ interface BottomSheetProps {
   onLevelChange: (level: SheetLevel) => void;
   /** つまみの下の見出しの行に置くもの（無ければ見出しの行を出さない）。 */
   header: React.ReactNode | null;
+  /** 閉じた段で中身が何も出さない顔は false にする（中身の枠を出さず、見出しの行の下に余白を残さない）。 */
+  closedBody?: boolean;
   children: React.ReactNode;
 }
 
@@ -55,7 +57,14 @@ const COVERED_HEIGHT_PROPERTY = "--mobile-sheet-height";
  * 主役の操作を失わない）。暗幕を敷かず、板の外を押しても何も変えない（出したまま地図を動かせる）。つまみと見出しの行は、引くか払うと
  * その向きの段へ動き、つまみを押すと閉じると開くを切り替える。
  */
-export default function BottomSheet({ title, level, onLevelChange, header, children }: BottomSheetProps) {
+export default function BottomSheet({
+  title,
+  level,
+  onLevelChange,
+  header,
+  closedBody = true,
+  children,
+}: BottomSheetProps) {
   const t = useTranslations("common");
   const titleId = useId();
   const sectionRef = useRef<HTMLElement>(null);
@@ -181,7 +190,10 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
           {header}
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-2 pb-3">
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-2 pb-3"
+        hidden={level === "closed" && !closedBody}
+      >
         <SheetLevelContext value={level}>{children}</SheetLevelContext>
       </div>
     </section>

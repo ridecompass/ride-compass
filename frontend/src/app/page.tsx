@@ -153,7 +153,10 @@ function HomeMap({ open }: { open: boolean }) {
     now: ride.departure.now,
     costPreference: mapCostPreference,
     roadAvoidance: conditions.roadAvoidance,
-    roadTabShown: panels.routeSettingsShown && settingsTab === "exclusions",
+    onOpenRoadTab: () => {
+      setSettingsTab("exclusions");
+      panels.showRouteSettings();
+    },
   });
 
   // 道のりのグラフに重ねるレイヤは、結果のパネルと走行中の図が同時に出ても1つの選択を共有する。
@@ -231,7 +234,16 @@ function HomeMap({ open }: { open: boolean }) {
         }
       />
     ),
-    detailsBody: <RouteDetailsForm conditions={conditions} roadTabMap={mapView.roadTabMap} />,
+    detailsBody: (
+      <RouteDetailsForm
+        conditions={conditions}
+        // スマホは板を閉じた段へ下げ、地図を広く見せる（道路タブは閉じた段の見出しに残る）。
+        onShowRoadsOnMap={() => {
+          if (isMobile) panels.setSheetLevel("closed");
+          mapView.showAvoidedRoads();
+        }}
+      />
+    ),
     // 「走行開始」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は
     // 出さない（選び直すと走行モードはそのまま新しい候補を追う）。
     onRide: navigating

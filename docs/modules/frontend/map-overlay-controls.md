@@ -13,7 +13,9 @@
 
 | ファイル | 責務 |
 |---|---|
-| `features/map/MapOverlayControls/MapOverlayControls.tsx` | 地図の左上の「地図に表示する情報」のボタンと、押すと開く地図に出す情報の一覧（下記「最上位グルーピング」）。群への束ね方と並びはレイヤーカタログ（`features/map/MapOverlayControls/MapOverlayControls.tsx: mapOverlayGroupFor`・`mapLayers.ts: MAP_OVERLAY_GROUP_ORDER`）から導く。一覧は「項目」と「見た目」のタブに分ける。「項目」は群の見出しで中身をたため、群ごとに一覧に並べる項目を選べ、末尾にまとめて戻す操作（下記「まとめて戻す操作」）を並べる。「見た目」は`features/map/MapOverlayControls/MapLookSettings.tsx`が描く |
+| `features/map/MapOverlayControls/MapOverlayControls.tsx` | 地図の左上の「地図に表示する情報」のボタンと、押すと開く地図に出す情報の一覧（下記「最上位グルーピング」）。群への束ね方と並びはレイヤーカタログ（`features/map/MapOverlayControls/MapOverlayControls.tsx: mapOverlayGroupFor`・`mapLayers.ts: MAP_OVERLAY_GROUP_ORDER`）から導く。一覧は「項目」「見た目」「避ける道」のタブに分ける。「項目」は群の見出しで中身をたため、群ごとに一覧に並べる項目を選べ、末尾にまとめて戻す操作（下記「まとめて戻す操作」）を並べる。「見た目」は`features/map/MapOverlayControls/MapLookSettings.tsx`が、「避ける道」は`features/map/MapOverlayControls/AvoidedRoadsTab.tsx`が描く。一覧の開け閉めと開くタブは`useMapView.ts`が持つ（道路タブの「地図で見る」が「避ける道」のタブで開く） |
+| `features/map/MapOverlayControls/AvoidedRoadsTab.tsx` | 「地図に表示する情報」の「避ける道」のタブ（下記「避ける道のタブ」） |
+| `features/map/ZoomToShowButton/ZoomToShowButton.tsx` | 今の拡大率では地図に描かないもののチェックの代わりに置く拡大の印。押すと確かめてから描ける拡大率まで地図を拡大する（下記「「拡大すると表示します」の案内」） |
 | `features/map/MapOverlayControls/MapLookSettings.tsx` | 「地図に表示する情報」の「見た目」のタブ。表示する範囲（ルート沿い・地図全体。[地図: 静的レイヤー・道路表示](static-map-layers.md)「ルートの近くの点」）と地図の色（明るい・暗い。[地図: 配色と濃さ](map-colors.md)「暗い地図」）を2択で選び、説明は見出しのⓘで行のすぐ下に開く |
 | `features/map/MapOverlayControls/OverlayLayerRow.tsx` | 一覧の1行（`features/map/MapOverlayControls/OverlayLayerRow.tsx: OverlayLayerChip`）。行のチェックでON/OFFし、行の右端の（i）で説明を、▾で凡例の内訳か案内・取得状態を行のすぐ下に開く。絞り込みの合図（漏斗の印と`features/map/MapOverlayControls/OverlayLayerRow.tsx: isLegendFiltered`）も持つ |
 | `features/map/useShownDataStatus.ts` | 一覧の行とレンズのピルが描く取得の状態。待ちは少し続いてから出す（下記「レイヤーのデータ取得状態（地図上チップの状態ドット）」） |
@@ -112,8 +114,8 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 表示ON/OFFでは出し分けない。ONにする前に「いまの縮尺では出ない」と分かる方が、ONにして
 から何も起きない理由を探すより早い。
 
-道路タブを出している間、道の線を塗れないズームでは、道路タブの「地図に表示」のチェックも同じ拡大の印にし（ON/OFFによらない。
-`useMapView.ts`の`roadTabMap.notice`）、押すと道の線を描き始めるズーム（`mapLayers.ts: ROAD_LINE_MIN_ZOOM`）まで拡大する。
+道の線を塗れないズームでは、「避ける道」のタブのチェックも同じ拡大の印にし（`useMapView.ts`の`avoidedRoads.notice`）、押すと道の線を
+描き始めるズーム（`mapLayers.ts: ROAD_LINE_MIN_ZOOM`）まで拡大する。
 
 **暗黙の前提**: レンズの層（レンズの線）は`features/map/regionApi.ts: ROAD_TILE_MIN_ZOOM`から
 描く（`scene/groups/axisLines.ts`の層の`minzoom`）が、地図上チップを持たないため案内の出し先が無い。
@@ -122,6 +124,22 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 
 引いた地図で描かない区分（管理データ）の道は、背景の地図も細い道を描かない縮尺でだけ道の線から省く（`domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`）。
 背景に写らない道なので、省いていることの案内（層のチップ・レンズの但し書き・道路タブの行の印）は出さない。背景が細い道を描く縮尺で省くと、背景に写る色の無い細い道が「規制が無い」「路面が良い」と読まれる。
+
+## 避ける道のタブ
+
+道路タブ（[ルート設定・結果パネル](route-settings-and-results.md)「除外」）は段を選ぶだけで、選んだ段を地図で見るのはこのタブが持つ
+（2026-12-13 tasks#1986。道路タブを出したまま地図を見ると、スマホでは板が地図を覆う）。段はここでは変えない——段はルートを変え、
+チェックは地図の見え方だけを変えるので、同じ所に置くと取り違える。
+
+- **並び**: 道路タブと同じ見出しと行の並び（見出しは畳んで始める）。行ごとに、道路タブで選んでいる段の名前と、地図に塗る色の線を出す。
+- **絞り込み**: 初めは道を避ける段（段の並びで塗らない段より後ろ。`lib/roadAvoidance.ts: avoidsRoad`）の行だけを並べ、末尾の
+  「避けない道も並べる」で残りの行も並べる（一覧を短くする）。塗っている行は、段を変えて避ける段でなくなっても並べる（隠すと外せない）。
+- **チェック**: 地図に塗れる行（`lib/roadAvoidance.ts: paintsRow`。選べる行で、段が色を持つ）だけがチェックを持ち、チェックした行の道を
+  段の色で塗る（[地図: 静的レイヤー](static-map-layers.md)の「道路タブの段」）。既定は全部外し、チェックは端末に覚える。見出しの左には、
+  その見出しの塗れる行をまとめて入れ外しするチェックを置く。このタブの上に「地図に表示」は置かない（地図に出す一覧なので要らない）。
+  塗っている間は、情報のボタンの件数に1件と数え、「表示中の情報をすべて非表示」で全部外す（一覧を閉じても地図が薄いままの理由が分かる）。
+- **行き来**: 末尾の「道路の段を変える」は一覧を閉じてルート設定の道路タブを開き、道路タブの先頭の「地図で見る」はこのタブで一覧を開く
+  （スマホは板を閉じた段へ下げる）。
 
 ## 最上位グルーピング（道路/環境/スポット）
 

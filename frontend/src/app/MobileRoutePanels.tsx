@@ -34,12 +34,14 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     const generate = <GenerateSplitButton conditions={props.conditions} generation={route.generation} />;
     // どの段でも、一番上の行の右に「▼周回｜ルート生成」を置く。条件の顔は左に候補へ戻る口を置く。詳細設定の顔は「詳細設定」から
     // 開き、左の戻る口で条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。条件は詳細設定の間も隠すだけで
-    // 残す（探しかけの地点の下書きを失わない）。詳細設定の中身も、条件の顔の間はタブが隠す。
+    // 残す（探しかけの地点の下書きを失わない）。詳細設定の中身も、条件の顔の間はタブが隠す。詳細設定の閉じた段は、
+    // 見出しの2行だけにする（タブの中身はどれも隠すので、中身の枠を出さない）。
     const details = settingsTab !== "generate";
     return (
       <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
         <BottomSheet
           {...sheetProps}
+          closedBody={!details}
           title={t("route.settingsTabs.label")}
           header={
             details ? (

@@ -208,6 +208,13 @@ describe("行の印", () => {
     expect(screen.getByRole("button", { name: LIST_NAME })).toHaveAccessibleDescription(
       [unfiltered, translate("map.overlay.filtered")].join(translate("common.listSeparator")),
     );
+
+    // 「避ける道」で道を塗っている間は、それも1件に数える。
+    const props = propsOf([chip("on", { on: true })]);
+    rerender(<MapOverlayControls {...props} avoidedRoads={{ ...props.avoidedRoads, painted: true }} />);
+    expect(screen.getByRole("button", { name: LIST_NAME })).toHaveAccessibleDescription(
+      translate("map.overlay.buttonDescription", { list: LIST_NAME, count: "2" }),
+    );
   });
 });
 
