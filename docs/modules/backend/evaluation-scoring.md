@@ -199,6 +199,11 @@
   除外に出す分け方は地図の線の層でなければならない（外部キー）——凡例に無い見出しを作らない。法の決まりの行（0次ハードフィルタの
   行）は先頭の1つの見出しにまとめ、見出しは地図の層「自転車の通行規制」（`domain/map_display.py: BICYCLE_RESTRICTION_LAYER_ID`・
   `BICYCLE_RESTRICTION_LABEL`）と同じにする。行の`heading`が見出しを指し、`section`・`class_key`は路面タイルから道を引く鍵のまま。
+- **区分の小見出しは管理DBの小見出しの表が持つ**（表`road_class_groups`。分け方ごとの小見出しの名前と並び）。区分は入る小見出しの鍵
+  （`road_classes.group_key`。Noneは小見出しの無い区分）だけを持ち、名前を区分の行ごとに写さない。区分の並びは小見出しの無い区分が先で、
+  続いて小見出しの並び→その中の区分の`sort_order`（`domain/road_classes.py: RoadClassification.ordered_classes`）。凡例の区分
+  （`RoadClassView.group`）と道路タブの行（`AvoidanceRowView.group`）は同じ並びで小見出しの名前を持つので、どちらも同じ小見出しで並ぶ。
+  小見出しは見せ方だけで、振り分け・段の決め方・行の鍵には効かない。
 - **地図の線の層の値もbackendが決める**（`domain/road_classes.py: layer_columns`）。値は区分の鍵か「データなし」で、地図の線
   （路面タイルに焼く）とルートの区間の帯が同じ値を読む。地図は条件を当てない。
 - **本番へは管理APIで全体を入れる**（`PUT /api/admin/road-classes`・`PUT /api/admin/cost-axes`）。全体のJSONは本番の今の全体

@@ -798,6 +798,8 @@ export interface components {
             class_key: string;
             /** Heading */
             heading: string;
+            /** Group */
+            group: string | null;
             /** Label */
             label: string;
             /** Description */
@@ -1711,6 +1713,8 @@ export interface components {
             description: string;
             /** Sort Order */
             sort_order: number;
+            /** Group Key */
+            group_key: string | null;
             /** Conditions */
             conditions: {
                 [key: string]: components["schemas"]["ConditionTerm"];
@@ -1761,6 +1765,13 @@ export interface components {
                 [key: string]: components["schemas"]["AvoidanceClassification"];
             };
         };
+        /** RoadClassGroup */
+        RoadClassGroup: {
+            /** Label */
+            label: string;
+            /** Sort Order */
+            sort_order: number;
+        };
         /** RoadClassStretch */
         RoadClassStretch: {
             /** Distance Km */
@@ -1780,6 +1791,8 @@ export interface components {
             color: string;
             /** Color On Dark */
             color_on_dark: string;
+            /** Group */
+            group: string | null;
         };
         /** RoadClassification */
         RoadClassification: {
@@ -1792,6 +1805,10 @@ export interface components {
             /** Classes */
             classes: {
                 [key: string]: components["schemas"]["RoadClass"];
+            };
+            /** Groups */
+            groups: {
+                [key: string]: components["schemas"]["RoadClassGroup"];
             };
         };
         /** RoadInspection */

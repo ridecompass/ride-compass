@@ -73,6 +73,22 @@ class RoadClassificationRow(Base):
     description: Mapped[str] = mapped_column(String, nullable=False)
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False)
     classes: Mapped[dict[str, "RoadClassRow"]] = _children("class_key", "RoadClassRow.class_key")
+    groups: Mapped[dict[str, "RoadClassGroupRow"]] = _children("group_key", "RoadClassGroupRow.group_key")
+
+
+class RoadClassGroupRow(Base):
+    """分け方の中で区分を束ねる小見出し1つ。"""
+
+    __tablename__ = "road_class_groups"
+    __table_args__ = (
+        CheckConstraint(f"group_key ~ '{_KEY_PATTERN}'", name="road_class_groups_group_key_check"),
+        UniqueConstraint("classification_key", "sort_order", name="road_class_groups_classification_key_sort_order_key", **_IMMEDIATE),
+    )
+
+    classification_key: Mapped[str] = mapped_column(String, _classification_fk(ondelete="CASCADE"), primary_key=True)
+    group_key: Mapped[str] = mapped_column(String, primary_key=True)
+    label: Mapped[str] = mapped_column(String, nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class RoadClassRow(Base):
@@ -82,6 +98,11 @@ class RoadClassRow(Base):
     __table_args__ = (
         CheckConstraint(f"class_key ~ '{_KEY_PATTERN}'", name="road_classes_class_key_check"),
         UniqueConstraint("classification_key", "sort_order", name="road_classes_classification_key_sort_order_key", **_IMMEDIATE),
+        ForeignKeyConstraint(
+            ["classification_key", "group_key"],
+            ["road_class_groups.classification_key", "road_class_groups.group_key"],
+            **_DEFERRED,
+        ),
     )
 
     classification_key: Mapped[str] = mapped_column(String, _classification_fk(ondelete="CASCADE"), primary_key=True)
@@ -90,6 +111,8 @@ class RoadClassRow(Base):
     #: 意味の文だけ。
     description: Mapped[str] = mapped_column(String, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: 入る小見出し。Noneは小見出しの無い区分。
+    group_key: Mapped[str | None] = mapped_column(String, nullable=True)
     condition_rows: Mapped[list["RoadClassConditionRow"]] = _children(None, "RoadClassConditionRow.condition_id")
 
     @property

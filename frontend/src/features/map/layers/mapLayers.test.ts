@@ -62,6 +62,25 @@ describe("buildMapLayers（レイヤーの一覧）", () => {
     expect(layer(layers, "unknown").icon).toBe(layer(layers, "known").icon);
   });
 
+  it("「ルート設定」の道路タブの見出しになっている層は、見出しの並びで先に並び、ほかの層は宣言の並びのまま後に続く", () => {
+    const [firstStatic, secondStatic] = staticLayerIds;
+    const layers = buildMapLayers(
+      mapCatalogFor(undefined, {
+        road_classes: roadClassCatalog({
+          map_layers: [roadMapLayer("early"), roadMapLayer("late")],
+          avoidance: {
+            sections: [
+              { key: "late", label: "" },
+              { key: secondStatic!, label: "" },
+              { key: "early", label: "" },
+            ],
+          },
+        }),
+      }),
+    ).filter((entry) => !isLensLayer(entry));
+    expect(layers.map((entry) => entry.id).slice(0, 4)).toEqual(["late", secondStatic, "early", firstStatic]);
+  });
+
   it("災害の凡例は、要素が塗る段ごとに1つ並び、見出しにその段で塗る要素の名前が入る", () => {
     const blocks = layer(layers, "disaster").readOnlyLegend ?? [];
     const scaled = mapDisplay.weatherElements.filter((element) => element.group === "disaster" && element.levelScale);

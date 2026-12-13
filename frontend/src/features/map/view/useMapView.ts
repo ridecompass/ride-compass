@@ -27,7 +27,13 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useDynamicWeatherLayers } from "@/features/map/useDynamicWeatherLayers";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { Coordinates, RoadAvoidanceOverride } from "@/types/route";
-import { avoidanceChoiceOf, classAvoidanceOf, levelPaintOf, type AvoidanceRow } from "@/lib/roadAvoidance";
+import {
+  avoidanceChoiceOf,
+  classAvoidanceOf,
+  levelPaintOf,
+  unlayeredAvoidanceEntries,
+  type AvoidanceRow,
+} from "@/lib/roadAvoidance";
 import { FOOTPATH } from "@/features/map/scene/groups/footpaths";
 import { removeStoredValue } from "@/lib/safeStorage";
 import type { MapTheme } from "@/lib/mapTheme";
@@ -188,7 +194,7 @@ export function useMapView({
   const byAvoidance = roadColoring === "avoidance";
   useEffect(() => RETIRED_STORAGE_KEYS.forEach(removeStoredValue), []);
   const avoidance = config.roadClasses.avoidance;
-  const avoidanceChoice = useMemo(() => {
+  const { avoidanceChoice, paintingLayerIds } = useMemo(() => {
     // 道の線の層の行は、その層を出していて凡例で隠していない間に塗る。
     const roadLayerIds = new Set(mapCatalog.roadLayers.map((layer) => layer.id));
     const shownInLayer = (row: AvoidanceRow) =>
@@ -196,11 +202,17 @@ export function useMapView({
       roadLayerIds.has(row.heading) &&
       layerVisibility[row.heading] === true &&
       !hiddenKeysOf(debouncedHidden, row.heading).includes(row.class_key);
-    // 道の線の層に無い行（いつも通れない道）は、道の線の層のどれかを塗っている間、どの区分の道でも塗る。
-    const anyShown = avoidance.rows.some(shownInLayer);
-    return avoidanceChoiceOf(avoidance, roadAvoidance, mapTheme, (row) =>
-      roadLayerIds.has(row.heading) ? shownInLayer(row) : anyShown,
+    // 道の線の層に無い行（いつも通れない道）は、区分を塗っている層が1つでもある間、どの区分の道でも塗る（凡例は区分を塗る層の
+    // 先頭にこの行を隠せない行として並べる）。
+    const painting = [...roadLayerIds].filter((id) =>
+      avoidance.rows.some((row) => row.heading === id && shownInLayer(row)),
     );
+    return {
+      avoidanceChoice: avoidanceChoiceOf(avoidance, roadAvoidance, mapTheme, (row) =>
+        roadLayerIds.has(row.heading) ? shownInLayer(row) : painting.length > 0,
+      ),
+      paintingLayerIds: painting,
+    };
   }, [avoidance, roadAvoidance, mapTheme, byAvoidance, layerVisibility, debouncedHidden, mapCatalog.roadLayers]);
   const roadAvoidanceShown = avoidanceChoice.rows.some((row) => row.shown);
   const footpathAvoidance = useMemo(
@@ -280,13 +292,32 @@ export function useMapView({
       ? {
           avoidance: {
             classesOf: (layerId: string) => classAvoidanceOf(avoidance, roadAvoidance, mapTheme, layerId),
+            unlayeredOf: (layerId: string) =>
+              paintingLayerIds.includes(layerId)
+                ? unlayeredAvoidanceEntries(
+                    avoidance,
+                    roadAvoidance,
+                    mapTheme,
+                    new Set(mapCatalog.roadLayers.map((layer) => layer.id)),
+                  )
+                : [],
             footpath: footpathAvoidance,
           },
         }
       : {}),
   });
   const setShown = (id: string, on: boolean) => setLayerVisibility((prev) => ({ ...prev, [id]: on }));
-  const setHiddenFor = (key: string, keys: readonly string[]) => setHidden((prev) => withHiddenKeys(prev, key, keys));
+  // 凡例に出ていない行の鍵（道路の色を避け方ごとにしている間の区分の外の行等）は、凡例でまとめて切り替えても残す。
+  const setHiddenFor = (key: string, keys: readonly string[]) => {
+    const listed = new Set(
+      chips
+        .flatMap((chip) => (chip.legendDetails ?? []).filter((axis) => axis.axisId === key))
+        .flatMap((axis) => axis.legend.map((entry) => entry.key)),
+    );
+    setHidden((prev) =>
+      withHiddenKeys(prev, key, [...hiddenKeysOf(prev, key).filter((rowKey) => !listed.has(rowKey)), ...keys]),
+    );
+  };
   const toggleHiddenFor = (key: string, rowKey: string) => setHidden((prev) => toggleHiddenKey(prev, key, rowKey));
 
   return {

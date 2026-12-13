@@ -163,9 +163,7 @@ export default function OverlayLayerRow({
             {filtered && <FilteredMark />}
           </label>
         }
-        control={
-          details.toggle
-        }
+        control={details.toggle}
       />
       {details.region}
     </li>

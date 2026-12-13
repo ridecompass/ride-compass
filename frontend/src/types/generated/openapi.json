@@ -2500,6 +2500,17 @@
             "type": "string",
             "title": "Heading"
           },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
           "label": {
             "type": "string",
             "title": "Label"
@@ -2532,6 +2543,7 @@
           "section",
           "class_key",
           "heading",
+          "group",
           "label",
           "description",
           "default",
@@ -5582,6 +5594,17 @@
             "type": "integer",
             "title": "Sort Order"
           },
+          "group_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Key"
+          },
           "conditions": {
             "items": {
               "additionalProperties": {
@@ -5599,6 +5622,7 @@
           "label",
           "description",
           "sort_order",
+          "group_key",
           "conditions"
         ],
         "title": "RoadClass"
@@ -5743,6 +5767,25 @@
         ],
         "title": "RoadClassDefinitions"
       },
+      "RoadClassGroup": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "sort_order"
+        ],
+        "title": "RoadClassGroup"
+      },
       "RoadClassStretch": {
         "properties": {
           "distance_km": {
@@ -5790,6 +5833,17 @@
           "color_on_dark": {
             "type": "string",
             "title": "Color On Dark"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
           }
         },
         "additionalProperties": false,
@@ -5799,7 +5853,8 @@
           "label",
           "description",
           "color",
-          "color_on_dark"
+          "color_on_dark",
+          "group"
         ],
         "title": "RoadClassView"
       },
@@ -5823,6 +5878,13 @@
             },
             "type": "object",
             "title": "Classes"
+          },
+          "groups": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RoadClassGroup"
+            },
+            "type": "object",
+            "title": "Groups"
           }
         },
         "additionalProperties": false,
@@ -5831,7 +5893,8 @@
           "label",
           "description",
           "is_published",
-          "classes"
+          "classes",
+          "groups"
         ],
         "title": "RoadClassification"
       },

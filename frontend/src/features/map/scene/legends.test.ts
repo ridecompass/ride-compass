@@ -111,6 +111,23 @@ describe("道の線の凡例の受け皿", () => {
   });
 });
 
+// 道路の色を避け方ごとにしている間は、地図が塗るもの（避け方の行のある区分と、層の凡例へ添える層に無い行）だけを凡例に並べる。
+describe("避け方ごとの道の線の凡例", () => {
+  it("先頭に層の凡例へ添える層に無い行を並べ、避け方の行のある区分だけを避け方の色と名前で続ける", () => {
+    const unlayered = [
+      { key: "fixed.motorway", label: "高速道路", color: "#aa0000", note: "通らない", fixed: true as const },
+    ];
+    const [axis] = roadLegendAxes([SURFACE_LAYER], {
+      classesOf: () => new Map([["unpaved", { name: "避ける", color: "#aa5500" }]]),
+      unlayeredOf: () => unlayered,
+    });
+    expect(axis!.entries.map(({ key, color, note }) => ({ key, color, note }))).toEqual([
+      { key: "fixed.motorway", color: "#aa0000", note: "通らない" },
+      { key: "unpaved", color: "#aa5500", note: "避ける" },
+    ]);
+  });
+});
+
 // 区分の外の道を隠す層は、値の無い道の行（データなしを分ける層ではデータなし、分けない層では該当なし）を最初から隠す。
 describe("最初に隠す行", () => {
   it("区分の外の道を隠す層だけが、値の無い道の行を隠す", () => {

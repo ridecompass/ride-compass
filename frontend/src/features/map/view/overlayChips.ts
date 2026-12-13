@@ -15,6 +15,7 @@ import {
 } from "@/features/map/layers/mapLayers";
 import type { RoadMapLayerView } from "@/types/route";
 import type { LegendFilterSummaryAxis } from "@/features/map/MapOverlayControls/LegendDetails";
+import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import type { OverlayLayerChip } from "@/features/map/MapOverlayControls/OverlayLayerRow";
 import {
   disasterSourceLegendAxis,
@@ -35,16 +36,8 @@ type ChipLegend = Omit<LegendFilterSummaryAxis, "hiddenKeys">;
 // 点・災害・道に規制を描く層の凡例は生成物の宣言と地の明るさ（規制の見本は地図と同じ色で描く）だけから決まるので、地の明るさごとに
 // 一度だけ組む。
 const DECLARED_LEGEND_AXES_ON: Readonly<Record<MapTheme, readonly SceneLegendAxis[]>> = {
-  light: [
-    ...pointLegendAxes(),
-    disasterSourceLegendAxis(),
-    ...regulationLegendAxes("light"),
-  ],
-  dark: [
-    ...pointLegendAxes(),
-    disasterSourceLegendAxis(),
-    ...regulationLegendAxes("dark"),
-  ],
+  light: [...pointLegendAxes(), disasterSourceLegendAxis(), ...regulationLegendAxes("light")],
+  dark: [...pointLegendAxes(), disasterSourceLegendAxis(), ...regulationLegendAxes("dark")],
 };
 
 function chipLegends(layer: ChipLayerDescriptor, legendAxes: readonly SceneLegendAxis[]): ChipLegend[] {
@@ -73,13 +66,17 @@ export function overlayChips(options: {
   zoomTooWideLayerIds: readonly MapLayerId[];
   /** 地図の地の明るさ。凡例の見本を地図と同じ色にする。 */
   mapTheme: MapTheme;
-  /** 道路の色を避け方ごとにしている間だけ渡す、道の線の層の区分ごとの避け方と、歩行者用の道の扱いの段。道の凡例を避け方の色と
-   * 名前にする。 */
-  avoidance?: { readonly classesOf: (layerId: string) => ClassAvoidance; readonly footpath: LevelPaint | null };
+  /** 道路の色を避け方ごとにしている間だけ渡す、道の線の層の区分ごとの避け方、層の凡例へ添える層に無い行（いつも通れない道）と、
+   * 歩行者用の道の扱いの段。道の凡例を避け方の色と名前にする。 */
+  avoidance?: {
+    readonly classesOf: (layerId: string) => ClassAvoidance;
+    readonly unlayeredOf: (layerId: string) => readonly LegendEntry[];
+    readonly footpath: LevelPaint | null;
+  };
 }): OverlayLayerChip[] {
   const { hidden, avoidance } = options;
   const legendAxes = [
-    ...roadLegendAxes(options.roadLayers, avoidance?.classesOf),
+    ...roadLegendAxes(options.roadLayers, avoidance),
     ...footpathLegendAxes(options.mapTheme, avoidance?.footpath ?? null),
     ...DECLARED_LEGEND_AXES_ON[options.mapTheme],
   ];

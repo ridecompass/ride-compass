@@ -23,8 +23,11 @@ export function toggleHiddenKey(store: HiddenLegendKeys, axisId: string, key: st
 
 /** 凡例の全段をまとめて切り替えたあとの隠す段。1つのチェックで両方向を兼ねる（全部表示中なら全部隠し、1つでも
  * 隠れていれば全部出す）。 */
-export function hiddenAfterToggleAll(legend: readonly { key: string }[], hidden: readonly string[]): string[] {
-  return hidden.length === 0 ? legend.map((entry) => entry.key) : [];
+export function hiddenAfterToggleAll(
+  legend: readonly { key: string; fixed?: true }[],
+  hidden: readonly string[],
+): string[] {
+  return hidden.length === 0 ? legend.filter((entry) => entry.fixed !== true).map((entry) => entry.key) : [];
 }
 
 /** いま描いている凡例に実在する鍵だけ。保存先は段の綴りや段数が変わる前の値も持ちうるため、

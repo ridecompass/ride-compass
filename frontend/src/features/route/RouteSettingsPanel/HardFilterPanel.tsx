@@ -8,6 +8,7 @@ import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { List } from "@/components/ui/List/List";
+import { groupRuns } from "@/lib/groupRuns";
 import {
   avoidanceLevelOf,
   avoidanceSections,
@@ -20,7 +21,8 @@ import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 // 「ルート設定」区分の「道路」タブ。道の区分の行ごとに、避け方の段を目盛りで選ぶ。行は画面の設定が配る見出しごとにまとめ、
-// 選べない行（自転車が通れない道）は目盛りを並べず名前だけを並べる。行・見出し・段の名前と色は画面の設定が配る。
+// 見出しの中は行の小見出しで分け、選べない行（自転車が通れない道）は目盛りを並べず名前だけを並べる。行・見出し・小見出し・段の名前と
+// 色は画面の設定が配る。
 
 interface HardFilterPanelProps {
   /** 行（選べない行を含む）・避け方と、行をまとめる見出し（画面の設定が配る。届くまでは行も避け方も無い）。 */
@@ -79,26 +81,31 @@ export default function HardFilterPanel({
               </>
             }
           >
-            <List textRows={!rows.some((row) => row.selectable)}>
-              {rows.map((row) =>
-                row.selectable ? (
-                  <li key={row.key}>
-                    <AvoidanceLevelRow
-                      label={row.label}
-                      description={row.description}
-                      levels={levels}
-                      level={levelOf(row)}
-                      onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
-                    />
-                  </li>
-                ) : (
-                  // 選べない行は、いつも既定の段で除くので、目盛りを並べず名前だけを置く。
-                  <li key={row.key} className="flex min-h-6 items-center">
-                    <RowName label={row.label} description={row.description} />
-                  </li>
-                ),
-              )}
-            </List>
+            {groupRuns(rows, (row) => row.group).map((run, index) => (
+              <section key={`${index}:${run.group}`}>
+                {run.group !== null && <h4 className="text-caption pt-1.5 font-bold text-muted">{run.group}</h4>}
+                <List textRows={!run.items.some((row) => row.selectable)}>
+                  {run.items.map((row) =>
+                    row.selectable ? (
+                      <li key={row.key}>
+                        <AvoidanceLevelRow
+                          label={row.label}
+                          description={row.description}
+                          levels={levels}
+                          level={levelOf(row)}
+                          onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
+                        />
+                      </li>
+                    ) : (
+                      // 選べない行は、いつも既定の段で除くので、目盛りを並べず名前だけを置く。
+                      <li key={row.key} className="flex min-h-6 items-center">
+                        <RowName label={row.label} description={row.description} />
+                      </li>
+                    ),
+                  )}
+                </List>
+              </section>
+            ))}
           </Disclosure>
         );
       })}
