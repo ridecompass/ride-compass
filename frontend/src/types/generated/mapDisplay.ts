@@ -953,6 +953,7 @@ export const mapDisplay = {
     "roadLayer": "footpath",
     "kindProperty": "kind",
     "color": "footpath",
+    "avoidanceLevel": "exclude",
     "kinds": {
       "bridge": {
         "label": "歩道橋",

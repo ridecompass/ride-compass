@@ -7,7 +7,7 @@ import { translate } from "@/i18n/config";
 import { dashedSwatch, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY, roadTrackRows } from "@/lib/mapDisplay/roadTracks";
-import type { ClassAvoidance } from "@/lib/roadAvoidance";
+import type { ClassAvoidance, LevelPaint } from "@/lib/roadAvoidance";
 import type { RoadMapLayerView } from "@/types/route";
 
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -53,6 +53,7 @@ export function roadLegendAxes(
         const level = avoidance.get(row.key);
         return {
           ...entry,
+          // 避け方の行の無い区分（いつも通れない道）は、この層では塗らない。
           color: level?.color ?? palette.semantic.hidden,
           ...(level === undefined ? {} : { note: level.name }),
         };
@@ -83,9 +84,10 @@ export function regulationLegendAxes(theme: MapTheme): SceneLegendAxis[] {
   });
 }
 
-/** 歩行者用の道の凡例。行は道の種類で、見本は地図と同じ色の線に、地図と同じ割合の破線を描く。 */
-export function footpathLegendAxes(theme: MapTheme): SceneLegendAxis[] {
-  const color = footpathColor(theme);
+/** 歩行者用の道の凡例。行は道の種類で、見本は地図と同じ色の線に、地図と同じ割合の破線を描く。道路の色を避け方ごとにしている間
+ * （`avoidance`はこの道の扱いの段）は、見本をその段の色にし、行の右に段の名前を出す。 */
+export function footpathLegendAxes(theme: MapTheme, avoidance: LevelPaint | null): SceneLegendAxis[] {
+  const color = footpathColor(theme, avoidance);
   return [
     {
       layerId: FOOTPATH.layerId,
@@ -97,6 +99,7 @@ export function footpathLegendAxes(theme: MapTheme): SceneLegendAxis[] {
         description: spec.description,
         color,
         line: true as const,
+        ...(avoidance === null ? {} : { note: avoidance.name }),
         ...(spec.dash === null ? {} : { pattern: dashedSwatch(color, spec.dash, spec.widthPx) }),
       })),
     },

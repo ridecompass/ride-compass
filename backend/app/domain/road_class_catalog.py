@@ -59,7 +59,7 @@ class AvoidanceLevelView(StrictModel):
     key: AvoidanceLevel
     #: 段の画面の名前（好む・避ける等）。
     name: str
-    #: この段の行に当たる道を地図に塗る色と、暗い地図の上に塗る色。無い段は何も指定していない扱いで、塗らない。
+    #: この段の行に当たる道を地図に塗る色と、暗い地図の上に塗る色。無い段は何も指定していない扱い。
     color: str | None
     color_on_dark: str | None
     #: 段の強さの順位（大きいほど強い。`domain/road_avoidance.py: level_strengths`）。区間が2つ以上の行に当たれば一番強い段が効く。
@@ -175,7 +175,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
                 AvoidanceLevelView(
                     key=level,
                     name=AVOIDANCE_LEVEL_NAMES[level],
-                    # 色の役割は`road_avoidance_<段>`。役割の無い段（通る）は塗らない。
+                    # 色の役割は`road_avoidance_<段>`。役割の無い段（通る）は色を持たない。
                     color=SEMANTIC_COLORS.get(f"road_avoidance_{level}"),
                     color_on_dark=SEMANTIC_COLORS_ON_DARK.get(f"road_avoidance_{level}"),
                     strength=strengths[level],

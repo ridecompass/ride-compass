@@ -27,7 +27,8 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useDynamicWeatherLayers } from "@/features/map/useDynamicWeatherLayers";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { Coordinates, RoadAvoidanceOverride } from "@/types/route";
-import { avoidanceChoiceOf, classAvoidanceOf } from "@/lib/roadAvoidance";
+import { avoidanceChoiceOf, classAvoidanceOf, levelPaintOf, type AvoidanceRow } from "@/lib/roadAvoidance";
+import { FOOTPATH } from "@/features/map/scene/groups/footpaths";
 import { removeStoredValue } from "@/lib/safeStorage";
 import type { MapTheme } from "@/lib/mapTheme";
 import type { RideConditions } from "@/features/map/regionApi";
@@ -187,20 +188,25 @@ export function useMapView({
   const byAvoidance = roadColoring === "avoidance";
   useEffect(() => RETIRED_STORAGE_KEYS.forEach(removeStoredValue), []);
   const avoidance = config.roadClasses.avoidance;
-  const avoidanceChoice = useMemo(
-    () =>
-      avoidanceChoiceOf(
-        avoidance,
-        roadAvoidance,
-        mapTheme,
-        (row) =>
-          byAvoidance &&
-          layerVisibility[row.section] === true &&
-          !hiddenKeysOf(debouncedHidden, row.section).includes(row.class_key),
-      ),
-    [avoidance, roadAvoidance, mapTheme, byAvoidance, layerVisibility, debouncedHidden],
-  );
+  const avoidanceChoice = useMemo(() => {
+    // 道の線の層の行は、その層を出していて凡例で隠していない間に塗る。
+    const roadLayerIds = new Set(mapCatalog.roadLayers.map((layer) => layer.id));
+    const shownInLayer = (row: AvoidanceRow) =>
+      byAvoidance &&
+      roadLayerIds.has(row.heading) &&
+      layerVisibility[row.heading] === true &&
+      !hiddenKeysOf(debouncedHidden, row.heading).includes(row.class_key);
+    // 道の線の層に無い行（いつも通れない道）は、道の線の層のどれかを塗っている間、どの区分の道でも塗る。
+    const anyShown = avoidance.rows.some(shownInLayer);
+    return avoidanceChoiceOf(avoidance, roadAvoidance, mapTheme, (row) =>
+      roadLayerIds.has(row.heading) ? shownInLayer(row) : anyShown,
+    );
+  }, [avoidance, roadAvoidance, mapTheme, byAvoidance, layerVisibility, debouncedHidden, mapCatalog.roadLayers]);
   const roadAvoidanceShown = avoidanceChoice.rows.some((row) => row.shown);
+  const footpathAvoidance = useMemo(
+    () => (byAvoidance ? (levelPaintOf(avoidance, FOOTPATH.avoidanceLevel, mapTheme) ?? null) : null),
+    [byAvoidance, avoidance, mapTheme],
+  );
   // 避け方の行を持つ道の層（道路の色の切り替えが効く層）。
   const avoidanceLayerIds = useMemo(
     () =>
@@ -231,6 +237,7 @@ export function useMapView({
       roadAvoidance: avoidanceChoice,
       roadColorByAvoidance: byAvoidance,
       roadAvoidanceShown,
+      footpathAvoidance,
       lensTileUrl,
       wayConditions: formulaConditions,
       roadSurfaceFrame: frames.roadSurface,
@@ -250,6 +257,7 @@ export function useMapView({
       avoidanceChoice,
       byAvoidance,
       roadAvoidanceShown,
+      footpathAvoidance,
       lensTileUrl,
       formulaConditions,
       frames.roadSurface,
@@ -269,7 +277,12 @@ export function useMapView({
     caveats: weather.dynamicWeatherNotices,
     zoomTooWideLayerIds: viewport ? tileZoomTooWideLayerIds(mapCatalog.layers, viewport.zoom) : [],
     ...(byAvoidance
-      ? { roadAvoidanceOf: (layerId: string) => classAvoidanceOf(avoidance, roadAvoidance, mapTheme, layerId) }
+      ? {
+          avoidance: {
+            classesOf: (layerId: string) => classAvoidanceOf(avoidance, roadAvoidance, mapTheme, layerId),
+            footpath: footpathAvoidance,
+          },
+        }
       : {}),
   });
   const setShown = (id: string, on: boolean) => setLayerVisibility((prev) => ({ ...prev, [id]: on }));
@@ -318,9 +331,12 @@ export function useMapView({
     redrawMap: () => setRefreshToken((token) => token + 1),
     showRoadAvoidance: () => {
       setRoadColoring("avoidance");
-      // 避け方の層を1つも出していなければ、塗る行のある層を出す（出さないと何も塗られない）。
+      // 避け方の層を1つも出していなければ、指定のある段（色を持つ段）の行のある層を出す。
       if (!avoidanceLayerIds.some((id) => layerVisibility[id] === true)) {
-        const painted = avoidanceLayerIds.filter((id) => avoidanceChoice.rows.some((row) => row.section === id));
+        const designated = new Set(avoidance.levels.filter(({ color }) => color !== null).map(({ key }) => key));
+        const painted = avoidanceLayerIds.filter((id) =>
+          avoidanceChoice.rows.some((row) => row.section === id && designated.has(row.level)),
+        );
         setLayerVisibility((prev) => ({ ...prev, ...Object.fromEntries(painted.map((id) => [id, true])) }));
       }
       setOverlayTab("layers");

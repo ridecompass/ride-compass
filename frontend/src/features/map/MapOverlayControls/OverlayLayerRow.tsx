@@ -1,6 +1,5 @@
 "use client";
 
-import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import {
   LAYER_DATA_STATUS_LABELS,
@@ -9,7 +8,7 @@ import {
   type MapLayerCategory,
   type MapLayerId,
 } from "@/features/map/layers/mapLayers";
-import { useRowDescription, useRowDetails } from "@/features/map/LegendCheckboxList/LegendRow";
+import { useRowDetails } from "@/features/map/LegendCheckboxList/LegendRow";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { cn } from "@/lib/cn";
@@ -35,7 +34,7 @@ export interface OverlayLayerChip {
   /** ▾を開いたときの、軸ごとの全カテゴリの内訳（表示中・非表示のどちらも含む）。 */
   legendDetails?: readonly LegendFilterSummaryAxis[];
   category?: MapLayerCategory;
-  /** 行の（i）から開く説明（短い説明を頭の文に、補足を次の行からつないだ文）。 */
+  /** 行の▾から凡例の上に開く説明（短い説明を頭の文に、補足を次の行からつないだ文）。 */
   panelHint?: string;
   /** データの取得状態。ONの間だけ状態のドットと▾の中の一文で出す。 */
   dataStatus?: LayerDataStatus;
@@ -99,8 +98,8 @@ function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): Rea
   );
 }
 
-/** 一覧の1行。チェックで地図に出し入れし、（i）で説明を、▾で凡例を行のすぐ下に開く。（i）と▾はチェックの`label`の外に
- * 置く——中に置くと、押したときに出し入れまで切り替わる。 */
+/** 一覧の1行。チェックで地図に出し入れし、▾で説明と凡例を行のすぐ下に開く。▾はチェックの`label`の外に置く——中に置くと、
+ * 押したときに出し入れまで切り替わる。 */
 export default function OverlayLayerRow({
   layer,
   handlers,
@@ -110,10 +109,22 @@ export default function OverlayLayerRow({
   handlers: LegendHandlers;
   onToggle: (id: MapLayerId, on: boolean) => void;
 }) {
-  const t = useTranslations("map.legend");
   const dataStatus = useShownDataStatus(layer.dataStatus);
-  const description = useRowDescription(layer.label, layer.panelHint, t("layerInfoUsage"));
-  const details = useRowDetails(layer.label, panelContentFor({ ...layer, dataStatus }, handlers));
+  // 説明と凡例は、行の右の開閉の印1つで一緒に開く（説明を上、凡例を下）。
+  const legend = panelContentFor({ ...layer, dataStatus }, handlers);
+  const details = useRowDetails(
+    layer.label,
+    layer.panelHint || legend ? (
+      <>
+        {layer.panelHint && (
+          <p className={cn(textVariants({ variant: "note" }), "mb-1.5 whitespace-normal text-muted")}>
+            <GuideText text={layer.panelHint} />
+          </p>
+        )}
+        {legend}
+      </>
+    ) : null,
+  );
   // 今は地図に描かない層は、チェックをON/OFFによらず押すと拡大する拡大の印にし、アイコンと名前を薄くし、取得状態の丸を出さない。
   const outOfZoom = Boolean(layer.notice);
   const showStatusDot = layer.on && dataStatus != null && !outOfZoom;
@@ -126,7 +137,7 @@ export default function OverlayLayerRow({
     .join(translate("common.listSeparator"));
   const title = notes ? (layer.title ? `${layer.title}[${notes}]` : notes) : layer.title;
   return (
-    <li className="text-body flex flex-col">
+    <li className="text-hint flex flex-col">
       <ControlRow
         name={
           <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5" title={title}>
@@ -153,13 +164,9 @@ export default function OverlayLayerRow({
           </label>
         }
         control={
-          <>
-            {description.toggle}
-            {details.toggle}
-          </>
+          details.toggle
         }
       />
-      {description.text}
       {details.region}
     </li>
   );
