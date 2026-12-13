@@ -54,7 +54,6 @@ from app.domain.primary_attributes import (
 )
 
 from app.domain.material_sql import (
-    TUNNEL_STRUCTURE_VALUES,
     LANES_COUNT_CASE_SQL,
     MAXSPEED_KMH_CASE_SQL,
     SMOOTHNESS_NORMALIZED_SQL,
@@ -63,8 +62,6 @@ from app.domain.material_sql import (
     landcover_value_sql,
     poi_count_value_sql,
     HIGHWAY_SQL,
-    IS_TUNNEL_SQL,
-    TUNNEL_NORMALIZED_SQL,
     normalized_tag_sql,
 )
 from app.domain.traffic import (
@@ -180,8 +177,7 @@ class MaterialSpec(StrictModel):
     per_km: bool = False
     # 欠損率の測り方（`/admin`の材料タブ）。`CoverageExcluded`を含む3択で、**どれかを必ず
     # 持つ**——「どちらの一覧にも載っていない材料」を型として作れなくする。中身は
-    # `value_sql`から導けない（「値がいくつか」と「元データがあるか」は別の問い。
-    # 例: `has_tunnel`の値は欠損をfalseへ畳むが、欠損率はタグの有無を数える）。
+    # `value_sql`から導けない（「値がいくつか」と「元データがあるか」は別の問い）。
     coverage: MaterialCoverage
     # 材料の値（OSMタグ生値）ごとの日本語ラベル対訳表（タグ値→ラベル）。
     # highway/surface/smoothnessのようなオープンエンドな多値材料だけが持つ（他は空dict）。
@@ -370,17 +366,6 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_sql="em.intersection_count",
         per_km=True,
         coverage=_EDGE_COUNTS_COVERAGE,
-    ),
-    # 本番の道の区分（トンネルの分け方）が名指す間は残す。区分を材料`tunnel`の値で書き直したら消す。
-    "has_tunnel": MaterialSpec(
-        material_id="has_tunnel",
-        label="トンネル[地中を通るか]",
-        description=f"OSMのトンネルタグが地中を通るもの(tunnel={'・'.join(TUNNEL_STRUCTURE_VALUES)})に該当する区間はtrue。",
-        dtype="boolean",
-        tile_property=None,
-        primary_attribute=ATTR_TUNNEL,
-        value_sql=IS_TUNNEL_SQL,
-        coverage=_tag_coverage(TUNNEL_NORMALIZED_SQL, "tunnel（タグ不在は非該当扱い）", "definite"),
     ),
     ONEWAY: MaterialSpec(
         material_id=ONEWAY,

@@ -219,7 +219,7 @@ async def test_each_segment_carries_its_road_classes(engine_over):
     definitions = road_classes(
         {
             "kind": classification({"local": [fact_is(HIGHWAY, "residential")]}),
-            "tunnel": classification({"yes": [fact_is(TUNNEL, TRUE_FACT_VALUE)]}),
+            "tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]}),
         },
         map_layers={"kind": map_layer(0), "tunnel": map_layer(1)},
     )
@@ -278,7 +278,7 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
     definitions = road_classes(
         {
             "kind": classification({"local": [fact_is(HIGHWAY, "residential")]}),
-            "tunnel": classification({"yes": [fact_is(TUNNEL, TRUE_FACT_VALUE)]}),
+            "tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]}),
             "bad": classification({"yes": [fact_is(BAD_MATERIAL, TRUE_FACT_VALUE)]}),
         },
         map_layers={"kind": map_layer(0), "tunnel": map_layer(1), "bad": map_layer(2)},

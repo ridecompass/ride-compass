@@ -26,7 +26,7 @@ import pytest
 
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, haversine_distance_km, km_per_degree_longitude
 from app.domain.graph import edge_id_of, node_key
-from app.domain.road_conditions import TRUE_FACT_VALUE, ConditionTerm
+from app.domain.road_conditions import ConditionTerm
 from app.domain.road_network import RoadNetwork
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
 from app.domain.route import Coordinates
@@ -409,8 +409,8 @@ async def test_a_detour_on_preferred_roads_is_taken_when_it_costs_less_than_the_
     （巡航を速さの上限と同じにして、緩めない見込みを平地の所要時間に近づける）。"""
     definitions = road_classes(
         {"tunnel": classification({
-            "yes": [fact_is(TUNNEL, TRUE_FACT_VALUE)],
-            "no": [{TUNNEL: ConditionTerm(fact_values=[TRUE_FACT_VALUE], negated=True, matches_absent=True)}],
+            "yes": [fact_is(TUNNEL, "yes")],
+            "no": [{TUNNEL: ConditionTerm(fact_values=["yes"], negated=True, matches_absent=True)}],
         })},
         map_layers={"tunnel": map_layer()},
         avoidance_classifications={"tunnel": AvoidanceClassification(overrides={})},
