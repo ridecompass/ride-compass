@@ -7,6 +7,7 @@ import { translate } from "@/i18n/config";
 import { LANDCOVER_CLASSES } from "@/lib/mapDisplay/landcoverClasses";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { isUnclassifiedRow, roadTrackRowOf, roadTrackRows, type RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
+import { classKeysByStrength, type AvoidanceChoice } from "@/lib/roadAvoidance";
 import { segmentPointKms, type RouteSegmentShape, type RouteStretch } from "@/lib/routeDistance";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { RoadMapLayerView, RouteSegmentDetail } from "@/types/route";
@@ -108,16 +109,23 @@ const DECLARED_LAYERS = mapDisplay.layers.flatMap((layer): BandLayer[] =>
       ],
 );
 
-/** グラフに重ねられるレイヤ。道の帯は、画面の設定が配る道の線の層（地図のチップと同じ並び）から作る。 */
-export function profileLayers(roadLayers: readonly RoadMapLayerView[]): readonly ProfileLayer[] {
+/** グラフに重ねられるレイヤ。道の帯は、画面の設定が配る道の線の層（地図のチップと同じ並び）から作り、2つ以上の区分に当たる区間は
+ * 道路タブの今の段`avoidance`で一番強い区分の行で描く。 */
+export function profileLayers(
+  roadLayers: readonly RoadMapLayerView[],
+  avoidance: AvoidanceChoice,
+): readonly ProfileLayer[] {
   return [
     ELEVATION_LAYER,
     ...DECLARED_LAYERS,
-    ...roadLayers.map((layer): BandLayer => ({
-      id: layer.id,
-      label: layer.label,
-      draw: { kind: "band", rows: roadTrackRows(layer), rowOf: (value) => roadTrackRowOf(layer, value) },
-    })),
+    ...roadLayers.map((layer): BandLayer => {
+      const order = classKeysByStrength(avoidance, layer);
+      return {
+        id: layer.id,
+        label: layer.label,
+        draw: { kind: "band", rows: roadTrackRows(layer), rowOf: (value) => roadTrackRowOf(layer, value, order) },
+      };
+    }),
   ];
 }
 

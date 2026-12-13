@@ -48,15 +48,10 @@ PROHIBITED_RULES: dict[str, LegalRule] = {
         "高速道路と、自動車専用の一般道[バイパス等]。自転車は通れず、いつも外します。",
         [_fact_is("highway", "motorway", "motorway_link"), _fact_is("motorroad", "yes")],
     ),
-    "no_bicycle": LegalRule(
-        "自転車通行禁止",
-        "自転車の通行が禁止された道。いつも経路から外します。",
-        [_fact_is("bicycle", "no")],
-    ),
     "closure": _regulated(
         RegulationKind.TRAFFIC_CLOSURE,
-        "通行止め・私道",
-        "車両の通行止めや私道など、自転車も通れないと書かれた道。時間を決めた通行止めは、その時間に通るときだけ外します。",
+        "通行止め・自転車通行禁止・私道",
+        "車両や自転車の通行止め・私道など、自転車が通れないと書かれた道。時間を決めた通行止めは、その時間に通るときだけ外します。",
     ),
 }
 

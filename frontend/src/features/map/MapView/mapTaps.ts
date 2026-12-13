@@ -18,7 +18,7 @@ import {
 import { ROUTE_SEGMENT_INDEX_PROPERTY } from "@/features/map/scene/groups/routeSources";
 import { POINT_HIT_TARGET } from "@/features/map/scene/groups/points";
 import { REGULATION_TAP_TARGETS } from "@/features/map/scene/groups/regulationLayers";
-import { shownRoadTrackOf } from "@/features/map/scene/groups/roadLines";
+import { shownRoadTracksOf } from "@/features/map/scene/groups/roadLines";
 import { withFreshFrames } from "@/features/map/useTimeFrames";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { distinctFacilities, facilityOf } from "@/components/MapPopup/facilityRows";
@@ -242,7 +242,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     if (ask !== roadAsk || road === null) return;
     const { look, roadLayers } = latest.current;
     popups.openRoad({
-      track: shownRoadTrackOf(road.layers, roadLayers, look.layerVisibility),
+      tracks: shownRoadTracksOf(road.layers, roadLayers, look.layerVisibility, look.roadAvoidance),
       lngLat,
       shape: road.shape,
       properties: road.properties,

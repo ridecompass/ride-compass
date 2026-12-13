@@ -14,7 +14,8 @@ TRUE_FACT_VALUE = "true"
 
 
 class ConditionTerm(StrictModel):
-    """条件の項1つ。当たる ⇔ (事実あり ∧ (値 ∈ `fact_values`) ≠ `negated`) ∨ (事実なし ∧ `matches_absent`)。"""
+    """条件の項1つ。当たる ⇔ (事実あり ∧ (値 ∈ `fact_values`) ≠ `negated`) ∨ (事実なし ∧ `matches_absent`)。値が組なら、
+    「値 ∈ `fact_values`」は組のどれかが`fact_values`にあることで、否定は組のどれも無いこと。"""
 
     fact_values: list[str]
     negated: bool
@@ -35,7 +36,7 @@ def _term_matches(term: ConditionTerm, column: MaterialColumn, n: int) -> np.nda
     """区間ごとに項が当たるか。"""
     present = fact_present(column)
     if isinstance(column, CategoricalColumn):
-        listed = np.isin(column.codes, [code for code, value in enumerate(column.vocab) if value in term.fact_values])
+        listed = column.matches(term.fact_values)
     else:
         listed = np.full(n, TRUE_FACT_VALUE in term.fact_values)
     return (present & (listed != term.negated)) | (~present & term.matches_absent)

@@ -73,9 +73,25 @@ def test_terms_and_conditions_combine() -> None:
     assert _classes(c=[both, {"cat_a": _term([], matches_absent=True)}]) == ["c", "c", None]
 
 
-def test_overlapping_classes_leave_road_unclassified() -> None:
-    """2つの区分に当たる道は、どちらか一方へ黙って寄せず区分なしにする（並びの順で勝ち負けを決めない）。"""
-    assert _classes(ab=[{"cat_a": _term(["a", "b"])}], b=[{"cat_a": _term(["b"])}]) == [None, "ab", None]
+def test_overlapping_classes_are_all_kept() -> None:
+    """2つの区分に当たる道は、当たった区分を全部持つ（どちらか一方へ寄せると、もう一方の区分の避け方・重さが効かない）。"""
+    assert _classes(ab=[{"cat_a": _term(["a", "b"])}], b=[{"cat_a": _term(["b"])}]) == [None, "ab", "ab;b"]
+
+
+@pytest.mark.parametrize(
+    ("term", "hit"),
+    [
+        (_term(["b"]), True),
+        (_term(["b"], negated=True), False),
+        (_term(["c"], negated=True), True),
+    ],
+)
+def test_a_fact_with_several_values_matches_on_any_of_them(term: ConditionTerm, hit: bool) -> None:
+    """タグに値を並べた道（`surface=a;b`）は、並んだ値のどれかが一覧にあれば当たり、否定はどれも無いときだけ当たる。"""
+    definitions = road_classes({"k": classification({"c": [{"cat_a": term}]})})
+    columns = {"cat_a": CategoricalColumn.encode(["a; b"])}
+    column = class_columns(definitions, ColumnsOrEmpty(columns, 1, definitions), 1)[class_material_id("k")]
+    assert (column.value_at(0) == "c") == hit
 
 
 def test_layer_values_split_roads_outside_classes_by_the_no_data_fact() -> None:

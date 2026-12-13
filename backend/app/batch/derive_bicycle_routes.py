@@ -5,9 +5,8 @@
 
 - 関係の id・名前: 自分のルートと束ねる親の全部（id の昇順で、名前は id と同じ並び。名前の無い関係の要素は値が無い）。
 - 乗り物（自転車・MTB）: 自分のルートの値の和。束ねる親からは受け継がない——区間は自分の乗り物を持つ別のルートである。
-- 種類（`network`）: 自分のルートと束ねる親の全部の中で一番広いもの（広い順は
-  `domain/material_value_labels.py: BICYCLE_ROUTE_NETWORK_VALUE_LABELS`の並びで、並びに無い値はその後ろで綴りの順）。全国の
-  ルートが superroute で描かれ、種類を親だけが持つときも取りこぼさない。前後の空白を落として小文字にそろえて持ち、区分の条件と値の
+- 種類（`network`）: 自分のルートと束ねる親の全部（`domain/attributes.py: VALUE_SEPARATOR`でつなぐ）。全国のルートが
+  superroute で描かれ、種類を親だけが持つときも取りこぼさない。前後の空白を落として小文字にそろえて持ち、区分の条件と値の
   名前が綴りの揺れで割れないようにする（元の綴りは生データのタグに残る）。
 
 道を持つメンバーの役割は問わない（向きや本線との関係を表すが、どれもルートの一部である。
@@ -20,9 +19,8 @@ import logging
 import asyncpg
 
 from app.batch.common import affected_rows
+from app.domain.attributes import VALUE_SEPARATOR
 from app.domain.bicycle_routes import BICYCLE, MTB, ROUTE_TAG, route_part_sql, route_sql
-from app.domain.material_sql import sql_literals
-from app.domain.material_value_labels import BICYCLE_ROUTE_NETWORK_VALUE_LABELS
 from app.infrastructure.source_models import OSM_BICYCLE_ROUTES_SOURCE_SQL
 
 logger = logging.getLogger("ridecompass.derive_bicycle_routes")
@@ -72,9 +70,7 @@ FROM (
 ) k
 JOIN (
   SELECT wh.osm_way_id, array_agg(wh.holder_id ORDER BY wh.holder_id) AS ids, array_agg(r.name ORDER BY wh.holder_id) AS names,
-         (array_agg(r.network ORDER BY coalesce(array_position(ARRAY[{sql_literals(BICYCLE_ROUTE_NETWORK_VALUE_LABELS)}],
-                                                               r.network), {len(BICYCLE_ROUTE_NETWORK_VALUE_LABELS) + 1}),
-                               r.network) FILTER (WHERE r.network IS NOT NULL))[1] AS network
+         string_agg(DISTINCT r.network, '{VALUE_SEPARATOR}' ORDER BY r.network) AS network
   FROM way_holders wh JOIN relations r ON r.relation_id = wh.holder_id
   GROUP BY wh.osm_way_id
 ) h USING (osm_way_id)

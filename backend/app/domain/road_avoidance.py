@@ -126,7 +126,8 @@ def road_avoidance_masks(
     n: int,
 ) -> RoadAvoidanceMasks:
     """区分の列（`domain/road_classes.py: class_material_id`の鍵）と、行→段と、段→倍率（`level_multipliers`）から、区間ごとに
-    当たる行の倍率のうち一番大きいものを求める。列の無い分け方の行と、列の語彙に無い区分の行は、どの区間にも当たらない。"""
+    当たる行の倍率のうち一番大きいものを求める。区間が分け方の2つ以上の区分に当たれば、当たった区分の行のどれにも当たる。列の無い
+    分け方の行と、どの区間も当たらない区分の行は、どの区間にも当たらない。"""
     largest = np.full(n, np.nan)
     deciding = np.full(n, -1, dtype=np.int32)
     keys: list[str] = []
@@ -136,9 +137,9 @@ def road_avoidance_masks(
             continue
         classification_key, _, class_key = key.partition(".")
         column = classes.get(class_material_id(classification_key))
-        if column is None or class_key not in column.vocab:
+        if column is None:
             continue
-        hit = column.codes == column.vocab.index(class_key)
+        hit = column.matches({class_key})
         # 当たる行の倍率が今までの一番より大きい区間だけ、この行が決める（まだ当たっていない区間の NaN との比べは偽）。
         wins = hit & ~(largest >= multipliers[level])
         largest[wins] = multipliers[level]

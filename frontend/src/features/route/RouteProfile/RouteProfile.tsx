@@ -86,7 +86,7 @@ export default function RouteProfile({
   const tp = useTranslations("route.profile");
   const tf = useTranslations("route.figures");
   const { scale, zoomed, setView, bindContainer, pinchHandlers } = useProfileZoom(segments, scaleKm, selected);
-  const { available, chosen } = useChosenProfileLayers(layers.ids);
+  const { available, chosen } = useChosenProfileLayers(layers);
   const elevationLayer = chosen.find((layer): layer is LineLayer => layer.draw.kind === "line");
   const elevation = useMemo(
     () => (elevationLayer === undefined ? null : layerLine(scale.columns, elevationLayer)),

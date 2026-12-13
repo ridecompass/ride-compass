@@ -187,7 +187,7 @@ export function useMapView({
     () => avoidanceChoiceOf(config.roadClasses.avoidance, roadAvoidance, mapTheme, avoidanceShownRows),
     [config.roadClasses.avoidance, roadAvoidance, mapTheme, avoidanceShownRows],
   );
-  const roadAvoidanceShown = avoidanceChoice.rows.length > 0;
+  const roadAvoidanceShown = avoidanceChoice.rows.some((row) => row.shown);
   const avoidanceNotice =
     viewport !== null && ROAD_LINE_MIN_ZOOM !== undefined && viewport.zoom < ROAD_LINE_MIN_ZOOM
       ? TILE_ZOOM_TOO_WIDE_NOTICE

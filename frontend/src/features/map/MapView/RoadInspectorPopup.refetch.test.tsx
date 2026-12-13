@@ -14,7 +14,7 @@ import { translate } from "@/i18n/config";
 
 const props = {
   properties: { feature_key: "1-0" },
-  track: null,
+  tracks: [],
   ...RIDE,
 };
 

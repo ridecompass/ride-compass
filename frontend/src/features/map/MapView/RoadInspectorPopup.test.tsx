@@ -32,7 +32,7 @@ const SURFACED_ROAD: RoadAtProperties = {
 };
 
 function renderPopup(properties: RoadAtProperties = SURFACED_ROAD) {
-  return render(<RoadInspectorPopup properties={properties} track={null} {...RIDE} />);
+  return render(<RoadInspectorPopup properties={properties} tracks={[]} {...RIDE} />);
 }
 
 describe("RoadInspectorPopup", () => {
@@ -45,7 +45,7 @@ describe("RoadInspectorPopup", () => {
     render(
       <RoadInspectorPopup
         properties={properties}
-        track={{ key: "residential", label: "住宅街の道", color: "#123456" }}
+        tracks={[{ key: "residential", label: "住宅街の道", color: "#123456" }]}
         {...RIDE}
       />,
     );
@@ -140,7 +140,7 @@ describe("風の予報を読めないとき", () => {
     render(
       <RoadInspectorPopup
         properties={SURFACED_ROAD}
-        track={null}
+        tracks={[]}
         costPreference={RIDE.costPreference}
         conditions={{ ...RIDE.conditions, lensFrame: null }}
       />,

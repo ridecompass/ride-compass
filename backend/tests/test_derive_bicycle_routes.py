@@ -39,7 +39,7 @@ SECTION = "相模川サイクリングロード（左岸）の区間"
 
 #: 関係 → (メンバー（種類, 役割, id）, タグ)。並びは`domain/bicycle_routes.py`の決まりの行の順。
 _RELATIONS = {
-    # 自分のルートの直: 道100（往復の役割で2回並ぶ）。道200は2つの自分のルートの種類のうち広い方（綴りは大文字）。
+    # 自分のルートの直: 道100（往復の役割で2回並ぶ）。道200は2つの自分のルートの種類の両方（綴りは大文字）。
     9001: ([("w", "forward", 100), ("w", "backward", 100), ("w", "", 200), ("w", "", 999)],
            {"type": "route", "route": "bicycle", "network": "lcn", "name": ARAKAWA}),
     9002: ([("w", "", 200)], {"type": "route", "route": "bicycle", "network": "NCN", "name": PACIFIC}),
@@ -51,7 +51,7 @@ _RELATIONS = {
     9005: ([("r", "", 9006), ("r", "", 9010), ("r", "", 9012), ("r", "", 9013), ("r", "", 9018)],
            {"type": "superroute", "route": "bicycle", "network": "icn", "name": SAGAMI}),
     9006: ([("w", "", 400), ("r", "", 9005)], {}),
-    # superroute の区間・区間に種類が無い: 道800と、区間の下の alternate の子9016の道900。区間に種類がある（親より狭い）: 道700。
+    # superroute の区間・区間に種類が無い: 道800と、区間の下の alternate の子9016の道900。区間にも種類がある: 道700。
     9013: ([("w", "", 800), ("r", "", 9016)], {"type": "route", "route": "bicycle", "name": SECTION}),
     9016: ([("w", "", 900)], {"state": "alternate"}),
     9018: ([("w", "", 700)], {"type": "route", "route": "bicycle", "network": "ncn"}),
@@ -93,11 +93,11 @@ async def test_each_way_carries_the_kinds_of_routes_it_is_in_and_the_name_of_eac
         for row, way in enumerate(network.edge_way_id)}
     assert by_way == {
         100: (True, False, "lcn", "route"),
-        200: (True, False, "ncn", "route"),
+        200: (True, False, "lcn;ncn", "route"),
         300: (True, True, "rcn", "route"),
         400: (True, False, "icn", "route"),
         600: (False, False, None, None),
-        700: (True, False, "icn", "route"),
+        700: (True, False, "icn;ncn", "route"),
         800: (True, False, "icn", "route"),
         900: (True, False, "icn", "route"),
         901: (False, False, None, None),

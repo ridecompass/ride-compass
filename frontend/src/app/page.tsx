@@ -56,9 +56,6 @@ function HomeMap({ open }: { open: boolean }) {
   const { location, originLocated, setManualLocation, resetOriginToCurrent } = place;
   const originManual = place.locationSource === "manual";
 
-  // 道のりのグラフに重ねるレイヤは、結果のパネルと走行中の図が同時に出ても1つの選択を共有する。
-  const profileLayers = useProfileLayers();
-
   // 生成の条件（「ルート設定」の入力）と走行条件。
   const conditions = useGenerationConditions({ onOriginPlace: setManualLocation, originLocated });
   // 出発地が、探して置いたときの位置のままなら、その候補（名前を出す）。
@@ -161,6 +158,9 @@ function HomeMap({ open }: { open: boolean }) {
       panels.showRouteSettings();
     },
   });
+
+  // 道のりのグラフに重ねるレイヤは、結果のパネルと走行中の図が同時に出ても1つの選択を共有する。
+  const profileLayers = useProfileLayers(mapView.look.roadAvoidance);
 
   // 地図は出発地を真ん中にして開くので、地図が範囲を知らせる前は出発地が真ん中。
   const placeLookup = usePlaceLookup(mapView.center ?? location);

@@ -6,6 +6,7 @@
 
 import { PRIMARY_ATTRIBUTE_LABELS } from "@/features/map/layers/primaryAttributes";
 import { translate } from "@/i18n/config";
+import { valueMembers } from "@/lib/valueMembers";
 import materialCatalog from "@/types/generated/material-catalog.json";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
@@ -41,9 +42,14 @@ export interface RoadFactRow {
 type Material = (typeof materialCatalog)[number];
 const MATERIALS = new Map(materialCatalog.map((material) => [material.material_id, material]));
 const materialLabel = (materialId: string) => MATERIALS.get(materialId)!.name;
-/** 材料の値の対訳。対訳が無ければundefined。 */
-const translatedValue = (material: Material | undefined, value: string) =>
-  (material?.value_labels as Record<string, string> | undefined)?.[value];
+/** 材料の値の対訳（タグに並べた値は値ごとの対訳を並べる）。対訳の無い値があればundefined。 */
+function translatedValue(material: Material | undefined, value: string): string | undefined {
+  const labels = material?.value_labels as Record<string, string> | undefined;
+  const members = valueMembers(value).map((member) => labels?.[member]);
+  return members.length > 0 && members.every((label) => label !== undefined)
+    ? members.join(translate("common.listSeparator"))
+    : undefined;
+}
 const valueLabel = (materialId: string, value: string) => translatedValue(MATERIALS.get(materialId), value) ?? value;
 
 /** 値の呼び名で出す事実（材料）。**路面の種類は値が無くても「不明」として出す**——
