@@ -105,12 +105,12 @@ BRIDGE_VALUE_LABELS: dict[str, str] = {
     "trestle": "架台の上の橋",
     "low_water_crossing": "沈下橋",
 }
-#: 片側のタグ（`sidewalk:left`等）も同じ値を持つ。
+#: 側ごとのタグ（`sidewalk:left`等）も同じ表で読む（側ごとのタグは yes・no・separate を持つ）。
 SIDEWALK_VALUE_LABELS: dict[str, str] = {
     "both": "両側にある",
     "left": "左側にある",
     "right": "右側にある",
-    "yes": "ある[側は不明]",
+    "yes": "ある",
     "separate": "別の道として描いた",
     "lane": "車道に塗った歩行者の帯",
     "no": "なし",

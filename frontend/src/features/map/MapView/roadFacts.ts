@@ -56,6 +56,8 @@ const valueLabel = (materialId: string, value: string) => translatedValue(MATERI
  * どの道でも最初に見たい項目で、行ごと消すと「舗装されていない」と読める。 */
 const ALWAYS_SHOWN_VALUE_MATERIAL = "surface";
 const VALUE_FACT_MATERIALS = ["tracktype", "smoothness", "tunnel", "bridge"] as const;
+/** OSM で「これではない」と明記する値（`bridge=no`・`tunnel=no`）。当てはまらない事実なので行に出さない。 */
+const NOT_THIS_VALUE = "no";
 
 /** 当てはまるときだけ「あり」と出す事実（真偽の材料）。タイルのどの属性を読むかは材料の宣言が持つ。 */
 const PRESENT_FACT_MATERIALS = ["oneway"] as const;
@@ -90,7 +92,7 @@ export function roadFactRows(properties: RoadAtProperties): RoadFactRow[] {
   ];
   for (const material of VALUE_FACT_MATERIALS) {
     const value = tileValue(properties, material);
-    if (typeof value === "string" && value) {
+    if (typeof value === "string" && value && value !== NOT_THIS_VALUE) {
       rows.push({ label: materialLabel(material), value: valueLabel(material, value) });
     }
   }
@@ -106,7 +108,7 @@ export function roadFactSummary(properties: RoadAtProperties): string[] {
   return roadFactRows(properties).map((row) => (row.present ? row.label : row.value));
 }
 
-/** 材料の宣言をタイルの属性の名前（OSMのキーと同じ綴り）で引く。 */
+/** 材料の宣言をタイルの属性の名前で引く。属性の名前は、OSMのキーの`:`を`_`にした綴り（`sidewalk:left`→`sidewalk_left`）。 */
 const MATERIAL_BY_TILE_PROPERTY = new Map(
   materialCatalog.flatMap((material) => (material.tile_property === null ? [] : [[material.tile_property, material]])),
 );
@@ -117,7 +119,7 @@ export function roadTagRows(tags: Readonly<Record<string, string>>): { rows: Roa
   const rows: RoadFactRow[] = [];
   const raw: RoadFactRow[] = [];
   for (const [key, value] of Object.entries(tags)) {
-    const material = MATERIAL_BY_TILE_PROPERTY.get(key);
+    const material = MATERIAL_BY_TILE_PROPERTY.get(key.replace(/:/g, "_"));
     const translated = translatedValue(material, value);
     const label = PRIMARY_ATTRIBUTE_LABELS[key];
     if (material !== undefined && translated !== undefined) rows.push({ label: material.name, value: translated });
