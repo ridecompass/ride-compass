@@ -1,5 +1,5 @@
 /**
- * 地図の見え方のフックが、「地図に表示する情報」の一覧のチップと「避ける道」のタブへ、レイヤーのデータの取得の状態と案内を出すこと（地図から上がる状態・
+ * 地図の見え方のフックが、「地図に表示する情報」の一覧のチップへ、レイヤーのデータの取得の状態と案内を出すこと（地図から上がる状態・
  * 気象の取得・縮尺）。画面の設定は網の層で応え、取得のフックも間引きも本物を通す。
  *
  * ここで見ないもの: レンズ・表示・凡例で隠した行の状態 → `useMapView.test.ts`
@@ -7,7 +7,7 @@
 import { act, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ROAD_LINE_MIN_ZOOM, TILE_ZOOM_TOO_WIDE_NOTICE } from "@/features/map/layers/mapLayers";
+import { TILE_ZOOM_TOO_WIDE_NOTICE } from "@/features/map/layers/mapLayers";
 import { chip, renderMapView, serve, VIEWPORT } from "@/testing/mapViewHook";
 
 afterEach(() => {
@@ -32,17 +32,5 @@ describe("useMapView のチップの取得の状態", () => {
     const zoom = result.current.zoomFocus!.zoom;
     act(() => result.current.look.onViewportChange({ ...VIEWPORT, zoom }));
     expect(chip(result, "surface")?.notice).toBeNull();
-  });
-
-  it("拡大が足りず道を塗れない間は、「避ける道」のタブにその理由を渡し、拡大の印で道の線を塗れる拡大率へ寄せる", async () => {
-    serve();
-    const { result } = renderMapView();
-    const avoided = () => result.current.overlayControls.avoidedRoads;
-
-    act(() => result.current.look.onViewportChange({ ...VIEWPORT, zoom: 8 }));
-
-    await waitFor(() => expect(avoided().notice).toBe(TILE_ZOOM_TOO_WIDE_NOTICE));
-    act(() => avoided().onZoomToMap());
-    expect(result.current.zoomFocus).toEqual({ zoom: ROAD_LINE_MIN_ZOOM });
   });
 });

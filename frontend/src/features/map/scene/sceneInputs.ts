@@ -82,9 +82,11 @@ export interface SceneLook {
   readonly costsCounted: boolean;
   /** 道に付く層（塗る負荷の周りの道・点の層）を地図全体に出すか。偽の間は、周りの道を塗らず、点はルート沿いだけに出す。 */
   readonly surroundingsShown: boolean;
-  /** 地図の道に塗る、道路タブの段。 */
+  /** 地図の道に塗る、道路タブの避け方。 */
   readonly roadAvoidance: AvoidanceChoice;
-  /** 道路タブの段を道に塗っているか（「避ける道」のタブでチェックした塗れる行がある）。 */
+  /** 道路の色を避け方ごとにしているか。している間は、道の線の層を区分の色で描かず、避け方の色で塗る。 */
+  readonly roadColorByAvoidance: boolean;
+  /** 道路タブの避け方を道に塗っているか（避け方ごとの間に、出している層に塗る行がある）。 */
   readonly roadAvoidanceShown: boolean;
   /** 塗っているレンズのタイルのURL（`lensTiles.ts: useLensTileUrl`。取れない間はnullかundefined）。 */
   readonly lensTileUrl: string | null | undefined;
@@ -247,6 +249,7 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       visible,
       hiddenKeys,
       avoidance: props.look.roadAvoidance,
+      byAvoidance: props.look.roadColorByAvoidance,
       avoidanceShown: props.look.roadAvoidanceShown,
       inspectedShape: props.inspectedShape,
       basemapRoadWidth: props.basemapRoadWidth,

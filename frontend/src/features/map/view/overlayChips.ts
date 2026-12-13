@@ -25,6 +25,7 @@ import {
   type SceneLegendAxis,
 } from "@/features/map/scene/legends";
 import type { MapTheme } from "@/lib/mapTheme";
+import type { ClassAvoidance } from "@/lib/roadAvoidance";
 
 import { hiddenKeysOf, presentHiddenKeys } from "./legendFilters";
 import type { HiddenLegendKeys } from "./mapLook";
@@ -74,9 +75,14 @@ export function overlayChips(options: {
   zoomTooWideLayerIds: readonly MapLayerId[];
   /** 地図の地の明るさ。凡例の見本を地図と同じ色にする。 */
   mapTheme: MapTheme;
+  /** 道路の色を避け方ごとにしている間だけ渡す、道の線の層の区分ごとの避け方。道の凡例を避け方の色と名前にする。 */
+  roadAvoidanceOf?: (layerId: string) => ClassAvoidance;
 }): OverlayLayerChip[] {
   const { hidden } = options;
-  const legendAxes = [...roadLegendAxes(options.roadLayers), ...DECLARED_LEGEND_AXES_ON[options.mapTheme]];
+  const legendAxes = [
+    ...roadLegendAxes(options.roadLayers, options.roadAvoidanceOf),
+    ...DECLARED_LEGEND_AXES_ON[options.mapTheme],
+  ];
   return options.layers
     .filter((layer): layer is ChipLayerDescriptor => !isLensLayer(layer))
     .map((layer) => ({

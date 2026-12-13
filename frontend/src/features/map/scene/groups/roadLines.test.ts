@@ -1,6 +1,6 @@
 // @vitest-environment node
-/** 道の線の層と道路タブの段の線が、backendが路面タイルに焼く層の値（地物のプロパティ）から1本の道をどう描くか（色・濃淡・
- * データなしの破線・道路タブの段の色・凡例で隠した行）。どの行を塗るか（「避ける道」のタブでチェックした行）は、塗る行の絞り込みをここで、タブの操作を `app/page.test.tsx` で見る。
+/** 道の線の層と道路タブの避け方の線が、backendが路面タイルに焼く層の値（地物のプロパティ）から1本の道をどう描くか（色・濃淡・
+ * データなしの破線・道路タブの避け方の色・凡例で隠した行）。どの行を塗るか（出している層と凡例のチェック）は、塗る行の絞り込みをここで、道路の色の切り替えの操作を `app/page.test.tsx` で見る。
  * 式はMapLibreと同じ評価器で評価する。値の決め方（区分の条件）は backend の `test_road_classes.py` が見る。
  * 道の区間の線のタイルの宣言（生成物の`road_layers`）から、層ごとの配信先と地図のソースを作ること。差し替えるのはタイルのオリジンの
  * 読み取り口（`lib/tileBaseUrl.ts: tileBaseUrl`）だけ。 */
@@ -29,6 +29,7 @@ function build(state: Partial<RoadLineState>) {
     visible: { surface: true },
     hiddenKeys: {},
     avoidance: { levels: [], rows: [] },
+    byAvoidance: false,
     avoidanceShown: false,
     inspectedShape: null,
     basemapRoadWidth: null,
@@ -102,8 +103,8 @@ describe("道路タブの段", () => {
       ],
     },
   }).avoidance;
-  // 「避ける道」のタブで全部の行をチェックした形。
-  const SHOWN = avoidance.rows.map((row) => row.key);
+  // 全部の行を塗る形。
+  const SHOWN = () => true;
   // 好む道・好む道かつ避ける道・通らない道かつ避ける道・選べない行の道かつ好む道・どの行にも当たらない道・好む区分と通らない区分の
   // 両方に当たる道。
   const roads = [
@@ -149,17 +150,21 @@ describe("道路タブの段", () => {
       ]);
     }
     expect(paintedColors({ levels: [], rows: [] })).toEqual([null, null, null, null, null, null]);
-    // チェックした行だけを塗る（砂利だけなら、幹線や土にも当たる道も砂利の段で塗り、土と幹線だけの道は描かない）。
+    // 塗る行だけを塗る（砂利だけなら、幹線や土にも当たる道も砂利の段で塗り、土と幹線だけの道は描かない）。
     const prefer = colorOf("prefer");
-    expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", ["surface.gravel"]))).toEqual([
-      prefer,
-      prefer,
-      null,
-      prefer,
-      null,
-      prefer,
-    ]);
+    expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", (row) => row.key === "surface.gravel"))).toEqual(
+      [prefer, prefer, null, prefer, null, prefer],
+    );
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", SHOWN), false)).toBeNull();
+  });
+
+  it("道路の色を避け方ごとにしている間は、出している層も区分の色の線（実線・データなしの破線）を描かない", () => {
+    const roles = (byAvoidance: boolean) =>
+      build({ byAvoidance })
+        .layers.filter((layer) => layer.visible)
+        .map((layer) => layer.role);
+    expect(roles(false)).toEqual(["surface", "surface-no-data"]);
+    expect(roles(true)).toEqual([]);
   });
 });
 

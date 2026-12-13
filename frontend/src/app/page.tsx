@@ -240,7 +240,7 @@ function HomeMap({ open }: { open: boolean }) {
         // スマホは板を閉じた段へ下げ、地図を広く見せる（道路タブは閉じた段の見出しに残る）。
         onShowRoadsOnMap={() => {
           if (isMobile) panels.setSheetLevel("closed");
-          mapView.showAvoidedRoads();
+          mapView.showRoadAvoidance();
         }}
       />
     ),

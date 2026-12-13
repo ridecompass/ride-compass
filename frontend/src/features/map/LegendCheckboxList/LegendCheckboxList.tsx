@@ -89,7 +89,14 @@ export default function LegendCheckboxList({
                     style={legendSwatchStyle(entry)}
                   />
                 )}
-                {entry.label}
+                {entry.note === undefined ? (
+                  entry.label
+                ) : (
+                  <>
+                    <span className="min-w-0 flex-1">{entry.label}</span>
+                    <span className="text-caption flex-none text-muted">{entry.note}</span>
+                  </>
+                )}
               </label>
             </LegendRow>
           </li>
