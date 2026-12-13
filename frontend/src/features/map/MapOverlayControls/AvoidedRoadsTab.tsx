@@ -85,7 +85,7 @@ export default function AvoidedRoadsTab({
                 // 塗れる行の無い見出しも、チェックの幅を空けて見出しの名前を揃える。
                 <span aria-hidden="true" className="order-first size-9 flex-none" />
               ) : (
-                <span className="order-first flex">
+                <span className="order-first flex" data-usage={t("avoidedRoads.rowUsage")}>
                   {notice ? (
                     <ZoomToShowButton target={label} onPress={onZoomToMap} />
                   ) : (
@@ -110,7 +110,7 @@ export default function AvoidedRoadsTab({
             <List textRows>
               {rows.map(({ row, level, color }) => (
                 <li key={row.key}>
-                  <label className="text-body flex items-center gap-1.5">
+                  <label className="text-body flex items-center gap-1.5" data-usage={t("avoidedRoads.rowUsage")}>
                     {color === null ? (
                       // 塗らない行はチェックを持たず、名前の位置だけを揃える。
                       <span aria-hidden="true" className="size-9 flex-none" />
