@@ -12,10 +12,13 @@ import asyncpg
 
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID, require_tuning
 from app.infrastructure.source_models import (
-    WAYS_SOURCE_SQL,
     nodes_lookup_sql,
+    way_node_count_sql,
+    way_node_id_sql,
+    ways_source_sql,
 )
 from app.domain.traffic import (
+    BARRIER_KIND,
     INTERSECTION_DEGREE_THRESHOLD,
     PLACE_SHARE_PER_END,
     POI_COUNT_KINDS,
@@ -33,28 +36,34 @@ logger = logging.getLogger("ridecompass.derive_counts")
 _CLUSTER_SQL = f"""
 CREATE TEMP TABLE _stop_nodes ON COMMIT DROP AS
 WITH classified AS (
-    SELECT nm.osm_node_id, {count_kind_sql("nm", "sp.place_id")} AS count_kind, sp.place_id, n.geom
+    SELECT nm.osm_node_id, {count_kind_sql("nm", "sp.place_id")} AS count_kind, sp.place_id, n.geom,
+           nm.kind = '{BARRIER_KIND}' AS skips_junction
     FROM node_kinds nm
     LEFT JOIN signal_place_nodes sp ON sp.osm_node_id = nm.osm_node_id
     JOIN LATERAL {nodes_lookup_sql("nm.osm_node_id")} n ON true
     WHERE {count_kind_sql("nm", "sp.place_id")} IS NOT NULL
 )
-SELECT osm_node_id, count_kind, geom,
+SELECT osm_node_id, count_kind, geom, skips_junction,
        CASE WHEN count_kind = '{SIGNAL_COUNT_KIND}' THEN place_id
             ELSE {stop_cluster_sql("geom", "$1", "count_kind")} END AS cluster_id
 FROM classified
 """
 
-#: 点が乗る区間。区間の形は道の構成ノードの座標をそのまま頂点に持つので、点と交わる区間が
-#: その点を頂点に持つ区間になる。道を空間で絞ってから、その区間を主キーで引く。点が区間の
-#: 端点なら`at_end`。
+#: 点が乗る区間。点は、その id を構成ノードに持つ道の区間のうち、点と交わるものに乗る（区間の形は道の構成ノードの座標をそのまま
+#: 頂点に持つ）。交わるだけでは、点を構成に持たない道（点の上を跨ぐ橋等）にも付く。道を空間で絞ってから、その区間を主キーで引く。
+#: 点が区間の端点なら`at_end`。柵等の点（`skips_junction`）は、道路網の分かれ目（`node_branches`の道の本数が`$1`以上の頂点）なら
+#: どの区間にも乗せない。
 _STOP_TOUCHES_SQL = f"""
 CREATE TEMP TABLE _stop_touches ON COMMIT DROP AS
 SELECT s.count_kind, s.cluster_id, s.osm_node_id, e.osm_way_id, e.segment_index,
        e.from_node_id, e.to_node_id, s.osm_node_id IN (e.from_node_id, e.to_node_id) AS at_end
 FROM _stop_nodes s
-JOIN {WAYS_SOURCE_SQL} w ON w.geom && s.geom AND ST_Intersects(w.geom, s.geom)
+JOIN {ways_source_sql(extra_columns=("payload",))} w ON w.geom && s.geom AND ST_Intersects(w.geom, s.geom)
 JOIN road_edges e ON e.osm_way_id = w.osm_way_id AND ST_Intersects(e.geom, s.geom)
+WHERE EXISTS (SELECT FROM generate_series(0, {way_node_count_sql("w.payload")} - 1) AS i
+              WHERE {way_node_id_sql("w.payload", "i")} = s.osm_node_id)
+  AND NOT (s.skips_junction AND EXISTS (
+      SELECT FROM node_branches b WHERE b.osm_node_id = s.osm_node_id AND b.branch_count >= $1))
 """
 
 #: 停止要因の件数の列。種別は`POI_COUNT_KINDS`から導く——ここで並べると、種別を足したときに
@@ -133,7 +142,7 @@ async def derive(conn: asyncpg.Connection, *, cluster_distance_m: float) -> None
     async with conn.transaction():
         await conn.execute(_CLUSTER_SQL, cluster_distance_m)
         await conn.execute("ANALYZE _stop_nodes")
-        await conn.execute(_STOP_TOUCHES_SQL)
+        await conn.execute(_STOP_TOUCHES_SQL, INTERSECTION_DEGREE_THRESHOLD)
         await conn.execute("ANALYZE _stop_touches")
         [stops] = await conn.fetch(
             "SELECT (SELECT count(*) FROM _stop_nodes) AS points,"

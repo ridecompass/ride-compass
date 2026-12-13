@@ -104,12 +104,12 @@ def test_the_layer_values_of_a_road_surface_tile_are_served_per_feature_without_
     載せると、地図はその道を区分の色で塗れない値として受け取る。"""
     definitions = road_classes({"k": classification({"is_a": [fact_is("cat_a", "a")]})}, map_layers={"k": map_layer()})
     network = road_network(_COORDINATES, _SEGMENTS, categorical={
-        "cat_a": _by_edge({(10, 0): "a", (10, 1): "b"}), "bicycle": _by_edge({(20, 0): "no"})})
+        "cat_a": _by_edge({(10, 0): "a", (10, 1): "b"}), "motorroad": _by_edge({(20, 0): "yes"})})
 
-    assert _painted(network, definitions) == {"10-0": {"k": "is_a"}, "20-0": {HARD_FILTER_PROPERTY: "no_bicycle"}}
+    assert _painted(network, definitions) == {"10-0": {"k": "is_a"}, "20-0": {HARD_FILTER_PROPERTY: "motorway"}}
 
 
-#: 道30は東へ4区間（どれも約91m）。区間2だけが通行止め、区間3だけが自転車の通行禁止。
+#: 道30は東へ4区間（どれも約91m）。区間2だけが通行止め、区間3だけが自動車専用道路。
 _PARTIAL_COORDINATES = {30 + node: (35.0, 139.000 + node * 0.001) for node in range(5)}
 _PARTIAL_SEGMENTS = {(30, segment): (30 + segment, 31 + segment) for segment in range(4)}
 
@@ -119,12 +119,12 @@ def test_a_rule_on_a_part_of_a_road_is_drawn_only_on_that_part_at_every_zoom(z):
     """通行禁止は、当たる区間だけに付き、どのズームでも同じ範囲に出る（道1本にまとめると、1区間の通行止めが道全体の縞になる）。
     値の同じ続いた区間は1本につなぐ。"""
     network = road_network(_PARTIAL_COORDINATES, _PARTIAL_SEGMENTS, categorical={
-        RegulationKind.TRAFFIC_CLOSURE.value: _by_edge({(30, 2): BICYCLE_PROHIBITED}), "bicycle": _by_edge({(30, 3): "no"})})
+        RegulationKind.TRAFFIC_CLOSURE.value: _by_edge({(30, 2): BICYCLE_PROHIBITED}), "motorroad": _by_edge({(30, 3): "yes"})})
 
     features, values = road_surface_features(network, z, rows_in_bbox(network, *_ALL), road_classes({}), None)
 
     assert features.keys == ("30-0-1", "30-2", "30-3")
-    assert values == {"30-2": {HARD_FILTER_PROPERTY: "closure"}, "30-3": {HARD_FILTER_PROPERTY: "no_bicycle"}}
+    assert values == {"30-2": {HARD_FILTER_PROPERTY: "closure"}, "30-3": {HARD_FILTER_PROPERTY: "motorway"}}
 
 
 def test_a_network_without_segments_has_no_features():
@@ -180,7 +180,7 @@ def test_a_one_way_road_carries_the_direction_the_route_can_follow():
         numeric={ONEWAY: lambda rows: [flags[(int(w), int(s))] for w, s in zip(rows.way, rows.segment, strict=True)]},
         categorical={
             HIGHWAY: lambda rows: ["residential"] * len(rows.way),
-            "bicycle": lambda rows: ["no" if int(w) == 20 else None for w in rows.way],
+            "motorroad": lambda rows: ["yes" if int(w) == 20 else None for w in rows.way],
         },
     )
 
@@ -188,7 +188,7 @@ def test_a_one_way_road_carries_the_direction_the_route_can_follow():
     assert _painted(network, road_classes({})) == {
         "10-0": {**road, ONE_WAY_PROPERTY: ONE_WAY_ALONG},
         "10-1": {**road, ONE_WAY_PROPERTY: ONE_WAY_AGAINST},
-        "20-0": {**road, HARD_FILTER_PROPERTY: "no_bicycle"},
+        "20-0": {**road, HARD_FILTER_PROPERTY: "motorway"},
     }
 
 

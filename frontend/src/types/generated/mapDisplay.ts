@@ -838,7 +838,7 @@ export const mapDisplay = {
         "stop": null,
         "tap": null,
         "rest": {
-          "label": "高速道路・自動車専用道路・自転車通行禁止",
+          "label": "高速道路・自動車専用道路",
           "description": "自転車がいつも通れない道です。ルートは通りません。"
         },
         "markDescriptions": {

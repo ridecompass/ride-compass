@@ -51,6 +51,9 @@ _RAILWAY_STOP_KINDS: dict[str, _StopPoiKind] = {
     "tram_crossing": "railway_crossing",
 }
 
+#: 柵・車止め・門・段等の点（`barrier=*`）の種別（`node_kinds.kind`）。
+BARRIER_KIND: _StopPoiKind = "barrier"
+
 # 車止め・ゲート類（`barrier=*`）のうち、**自転車が止まる・降りる・すり抜けで大きく減速する
 # ものだけ**を対象にする。値の網羅ではなく「進行を物理的に妨げる点か」で選んでおり、
 # 次のものは意図的に外している:
@@ -328,7 +331,7 @@ _ONEWAY_JUNCTION_VALUES = {"roundabout", "circular"}
 _TAG_KIND_GROUPS: tuple[tuple[str, dict[str, str]], ...] = (
     ("railway", dict(_RAILWAY_STOP_KINDS)),
     ("highway", dict(_HIGHWAY_STOP_KINDS)),
-    ("barrier", {value: "barrier" for value in sorted(_BARRIER_STOP_VALUES)}),
+    ("barrier", {value: BARRIER_KIND for value in sorted(_BARRIER_STOP_VALUES)}),
     ("traffic_calming", {v: "traffic_calming" for v in sorted(_TRAFFIC_CALMING_VALUES)}),
     ("amenity", dict(_AMENITY_SUPPLY_KINDS)),
 )
@@ -367,13 +370,13 @@ TRAFFIC_SIGNAL_SQL = (
 )
 
 #: 道の形の向き（始点→終点）にだけ通れる道・逆にだけ通れる道の通行方向。
-_DIRECTION_FORWARD = "forward"
+DIRECTION_FORWARD = "forward"
 DIRECTION_BACKWARD = "backward"
 #: どの規則にも当たらない道は両方向。
 DIRECTION_BOTH = "both"
 
 _ONEWAY_DIRECTIONS: dict[str, str] = {
-    **{value: _DIRECTION_FORWARD for value in sorted(_ONEWAY_FORWARD_ONLY)},
+    **{value: DIRECTION_FORWARD for value in sorted(_ONEWAY_FORWARD_ONLY)},
     **{value: DIRECTION_BACKWARD for value in sorted(_ONEWAY_BACKWARD_ONLY)},
     **{value: DIRECTION_BOTH for value in sorted(_ONEWAY_BIDIRECTIONAL)},
 }
@@ -385,7 +388,7 @@ _DIRECTION_GROUPS: tuple[tuple[str, dict[str, str]], ...] = (
     ("oneway:bicycle", _ONEWAY_DIRECTIONS),
     ("cycleway", {value: DIRECTION_BOTH for value in ("opposite", "opposite_lane", "opposite_share_busway", "opposite_track")}),
     ("oneway", _ONEWAY_DIRECTIONS),
-    ("junction", {value: _DIRECTION_FORWARD for value in sorted(_ONEWAY_JUNCTION_VALUES)}),
+    ("junction", {value: DIRECTION_FORWARD for value in sorted(_ONEWAY_JUNCTION_VALUES)}),
 )
 
 #: (タグ名, 値, 通行方向, 優先順位)。
@@ -431,7 +434,7 @@ def physical_direction_sql(tagged: str, highway: str, junction: str, divided: st
 
 def travel_allowed(direction: str) -> tuple[bool, bool]:
     """通行方向`direction`の道を、道の形の向き（始点→終点）に通れるか・逆に通れるか。"""
-    return direction != DIRECTION_BACKWARD, direction != _DIRECTION_FORWARD
+    return direction != DIRECTION_BACKWARD, direction != DIRECTION_FORWARD
 
 
 #: 信号の読み替え。信号の交差点に入る（`signal_place_nodes`）これらの種別の点は、利用者から
