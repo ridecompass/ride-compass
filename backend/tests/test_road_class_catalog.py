@@ -96,12 +96,13 @@ def test_avoidance_rows_are_grouped_under_their_map_layers() -> None:
 
 
 def test_levels_are_ordered_by_the_calibrated_multipliers_and_named_by_their_key():
-    """段の並びは区間の所要時間に掛ける倍率の順で、名前は段の鍵ごとに決まる（取り違えると、道路タブが好む道を避けると読ませる）。"""
+    """段の並びは区間の所要時間に掛ける倍率の順で、名前は段の鍵ごとに決まる（取り違えると、道路タブが好む道を避けると読ませる）。
+    強さの順位は探索が効かせる段と同じ順（違うと、2つ以上の行に当たる道を地図が効いていない段で塗る）。"""
     catalog = road_class_catalog(EMPTY_ROAD_CLASSES, TUNED)
 
-    assert [(level.key, level.name) for level in catalog.avoidance.levels] == [
-        ("prefer", "好む"), ("slight_prefer", "少し好む"), ("pass", "通る"),
-        ("slight_avoid", "少し避ける"), ("avoid", "なるべく避ける"), ("exclude", "通らない"),
+    assert [(level.key, level.name, level.strength) for level in catalog.avoidance.levels] == [
+        ("prefer", "好む", 2), ("slight_prefer", "少し好む", 1), ("pass", "通る", 0),
+        ("slight_avoid", "少し避ける", 3), ("avoid", "なるべく避ける", 4), ("exclude", "通らない", 5),
     ]
 
 

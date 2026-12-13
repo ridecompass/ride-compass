@@ -49,8 +49,7 @@ export function paintsRow(
   return row.selectable && isPainted(level);
 }
 
-/** 地図に塗る段（並びは画面の設定の`levels`の並びで、1つの道がいくつもの行に当たれば後ろの段が効く。`color`は地の明るさに
- * 合わせた色）と、段ごとにその段にした行（タイルのプロパティ`section`の値`classKey`）。行は塗れる行（`paintsRow`）の全部で、
+/** 地図に塗る段（強い順。1つの道がいくつもの行に当たれば先の段が効く。`color`は地の明るさに合わせた色）と、段ごとにその段にした行（タイルのプロパティ`section`の値`classKey`）。行は塗れる行（`paintsRow`）の全部で、
  * 2つ以上の区分に当たる道の強さ（`classKeysByStrength`）はどの行も数え、段の線で塗るのは`shown`の行（地図の「避ける道」のタブで
  * チェックした行）だけ。 */
 export interface AvoidanceChoice {
@@ -71,6 +70,7 @@ export function avoidanceChoiceOf(
 ): AvoidanceChoice {
   const levels = avoidance.levels
     .filter(isPainted)
+    .sort((a, b) => b.strength - a.strength)
     .map((level) => ({ key: level.key, color: paintColorOf(level, theme) }));
   const rows = avoidance.rows.flatMap((row) => {
     const level = avoidance.levels.find(({ key }) => key === avoidanceLevelOf(row, chosen));
@@ -81,14 +81,16 @@ export function avoidanceChoiceOf(
   return { levels, rows };
 }
 
-/** 道の線の層`layer`の区分の鍵を、今の段で強い順（`AvoidanceChoice.levels`の後ろの段ほど強い）に並べたもの（同じ強さなら層の区分の
+/** 道の線の層`layer`の区分の鍵を、今の段で強い順（`AvoidanceChoice.levels`の先の段ほど強い）に並べたもの（同じ強さなら層の区分の
  * 並び＝管理データの並び。塗る段の行の無い区分は一番弱い）。区間が層の2つ以上の区分に当たれば、先の区分の色・凡例の行で描く。 */
 export function classKeysByStrength(choice: AvoidanceChoice, layer: RoadMapLayerView): readonly string[] {
-  const strength = new Map<string, number>();
+  // 区分ごとの、当たる行の段のうち一番強い段の`choice.levels`での位置（小さいほど強い。行の無い区分は段の数）。
+  const weakest = choice.levels.length;
+  const rank = new Map<string, number>();
   for (const row of choice.rows) {
     if (row.section !== layer.id) continue;
-    const rank = choice.levels.findIndex(({ key }) => key === row.level);
-    strength.set(row.classKey, Math.max(rank, strength.get(row.classKey) ?? -1));
+    const index = choice.levels.findIndex(({ key }) => key === row.level);
+    rank.set(row.classKey, Math.min(index, rank.get(row.classKey) ?? weakest));
   }
-  return layer.classes.map(({ key }) => key).sort((a, b) => (strength.get(b) ?? -1) - (strength.get(a) ?? -1));
+  return layer.classes.map(({ key }) => key).sort((a, b) => (rank.get(a) ?? weakest) - (rank.get(b) ?? weakest));
 }

@@ -22,7 +22,7 @@ from app.domain.road_classes import (
 )
 from app.domain.tuning import Tuning
 
-#: 避け方の段。1つの区間が複数の行に当たれば、倍率の大きい段を取る。「通る」は何も指定していない扱いで、ほかの行の段を
+#: 避け方の段。1つの区間が複数の行に当たれば、強い段（`level_strengths`）を取る。「通る」は何も指定していない扱いで、ほかの行の段を
 #: 打ち消さない。
 AvoidanceLevel = Literal["pass", "slight_prefer", "prefer", "slight_avoid", "avoid", "exclude"]
 AVOIDANCE_LEVELS: tuple[AvoidanceLevel, ...] = get_args(AvoidanceLevel)
@@ -52,6 +52,18 @@ def level_multipliers(tuning: Tuning) -> dict[AvoidanceLevel, float]:
         "avoid": avoid,
         "exclude": math.inf,
     }
+
+
+def level_strengths(multipliers: Mapping[AvoidanceLevel, float]) -> dict[AvoidanceLevel, int]:
+    """段→強さの順位（大きいほど強い）。強さは「通る」から所要時間を変える大きさ（倍率の対数の絶対値。「通らない」は何より強い）で、
+    好む側と避ける側で同じなら避ける側を強くする。同じ強さの段は同じ順位。較正値は10進で入るので、対数は丸めて比べる（10進で
+    逆数の組が、浮動小数の誤差で分かれない）。"""
+    def strength(level: AvoidanceLevel) -> tuple[float, bool]:
+        multiplier = multipliers[level]
+        return round(abs(math.log(multiplier)), 9), multiplier > 1
+
+    order = sorted({strength(level) for level in multipliers})
+    return {level: order.index(strength(level)) for level in multipliers}
 
 
 #: `level_multipliers`の倍率が何に掛かるかを、利用者に言う名詞句。掛かる先を変えたら、ここも変える。
@@ -105,9 +117,9 @@ class RoadAvoidanceMasks:
 
     #: 「通らない」の行に当たる区間。
     excluded: np.ndarray
-    #: 区間の費用に掛ける倍率（当たる行の段の倍率のうち一番大きいもの。どの行にも当たらない区間と、通らない区間は1）。
+    #: 区間の費用に掛ける倍率（当たる行の段のうち一番強い段の倍率。どの行にも当たらない区間と、通らない区間は1）。
     cost_scale: np.ndarray
-    #: 区間ごとの、倍率を決めた行（`deciding_keys`の位置。どの行にも当たらない区間は-1）。同じ倍率の行がいくつも当たれば先の行。
+    #: 区間ごとの、倍率を決めた行（`deciding_keys`の位置。どの行にも当たらない区間は-1）。同じ強さの行がいくつも当たれば先の行。
     deciding_row: np.ndarray
     #: `deciding_row`が指す行の鍵（`段の行の鍵`）と、その行の段。
     deciding_keys: tuple[str, ...]
@@ -126,9 +138,11 @@ def road_avoidance_masks(
     n: int,
 ) -> RoadAvoidanceMasks:
     """区分の列（`domain/road_classes.py: class_material_id`の鍵）と、行→段と、段→倍率（`level_multipliers`）から、区間ごとに
-    当たる行の倍率のうち一番大きいものを求める。区間が分け方の2つ以上の区分に当たれば、当たった区分の行のどれにも当たる。列の無い
-    分け方の行と、どの区間も当たらない区分の行は、どの区間にも当たらない。"""
-    largest = np.full(n, np.nan)
+    当たる行の段のうち一番強いもの（`level_strengths`）の倍率を求める。区間が分け方の2つ以上の区分に当たれば、当たった区分の行の
+    どれにも当たる。列の無い分け方の行と、どの区間も当たらない区分の行は、どの区間にも当たらない。"""
+    strengths = level_strengths(multipliers)
+    strongest = np.full(n, -1, dtype=np.int32)
+    scale = np.ones(n)
     deciding = np.full(n, -1, dtype=np.int32)
     keys: list[str] = []
     deciding_levels: list[AvoidanceLevel] = []
@@ -140,12 +154,13 @@ def road_avoidance_masks(
         if column is None:
             continue
         hit = column.matches({class_key})
-        # 当たる行の倍率が今までの一番より大きい区間だけ、この行が決める（まだ当たっていない区間の NaN との比べは偽）。
-        wins = hit & ~(largest >= multipliers[level])
-        largest[wins] = multipliers[level]
+        # 当たる行の段が今までの一番より強い区間だけ、この行が決める。
+        wins = hit & (strongest < strengths[level])
+        strongest[wins] = strengths[level]
+        scale[wins] = multipliers[level]
         deciding[wins] = len(keys)
         keys.append(key)
         deciding_levels.append(level)
-    excluded = np.isinf(largest)
-    return RoadAvoidanceMasks(excluded=excluded, cost_scale=np.where(np.isnan(largest) | excluded, 1.0, largest),
+    excluded = np.isinf(scale)
+    return RoadAvoidanceMasks(excluded=excluded, cost_scale=np.where(excluded, 1.0, scale),
                               deciding_row=deciding, deciding_keys=tuple(keys), deciding_levels=tuple(deciding_levels))

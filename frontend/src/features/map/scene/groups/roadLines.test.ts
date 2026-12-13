@@ -135,7 +135,7 @@ describe("道路タブの段", () => {
     return theme === "dark" ? level.color_on_dark : level.color;
   };
 
-  it("道路タブの段（選んでいなければ既定）のうち後ろの段の色で、地の明るさに合わせて塗り、選べない行（いつも通れない道。縞が示す）とどの行にも当たらない道（色の無い段）は描かず、見ていなければ線を出さない", () => {
+  it("道路タブの段（選んでいなければ既定）のうち強い段の色で、地の明るさに合わせて塗り、選べない行（いつも通れない道。縞が示す）とどの行にも当たらない道（色の無い段）は描かず、見ていなければ線を出さない", () => {
     const chosen = { "surface.gravel": "prefer", "surface.dirt": "exclude", "fixed.closed": "pass" } as const;
     for (const theme of ["light", "dark"] as const) {
       const [prefer, avoid, exclude] = (["prefer", "avoid", "exclude"] as const).map((key) => colorOf(key, theme));
@@ -191,7 +191,7 @@ describe("2つ以上の区分に当たる道", () => {
     expect(colorOf(choice)).toBe("#222222");
     expect(colorOf(choice, ["gravel"])).toBeNull();
     expect(colorOf(choice, ["paved"])).toBe("#222222");
-    // 強さは段の倍率の順（配られた段の並び）: 少し好む（倍率は好むの平方根）は好むより強い。backend の避け方と同じ区分が決める。
+    // 強さは画面の設定が配る段の強さの順位: 好むは少し好むより強い（並びは倍率の順で、少し好むが後ろ）。backend の避け方と同じ区分が決める。
     const preferring = avoidanceChoiceOf(
       roadClassCatalog({
         avoidance: {
@@ -202,7 +202,7 @@ describe("2つ以上の区分に当たる道", () => {
       { "surface.paved": "prefer", "surface.gravel": "slight_prefer" },
       "light",
     );
-    expect(colorOf(preferring)).toBe("#222222");
+    expect(colorOf(preferring)).toBe("#111111");
     expect(shownRoadTracksOf(properties, [layer], { surface: true }, choice).map(({ key }) => key)).toEqual([
       "gravel",
       "paved",

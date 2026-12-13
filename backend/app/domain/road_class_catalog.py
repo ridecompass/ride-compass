@@ -19,6 +19,7 @@ from app.domain.road_avoidance import (
     AvoidanceLevel,
     avoidance_rows,
     level_multipliers,
+    level_strengths,
 )
 from app.domain.tuning import Tuning
 from app.domain.map_display import BICYCLE_RESTRICTION_LABEL, BICYCLE_RESTRICTION_LAYER_ID
@@ -61,6 +62,9 @@ class AvoidanceLevelView(StrictModel):
     #: この段の行に当たる道を地図に塗る色と、暗い地図の上に塗る色。無い段は何も指定していない扱いで、塗らない。
     color: str | None
     color_on_dark: str | None
+    #: 段の強さの順位（大きいほど強い。`domain/road_avoidance.py: level_strengths`）。区間が2つ以上の行に当たれば一番強い段が効く。
+    #: 倍率の数は配らない。
+    strength: int
 
 
 class AvoidanceSectionView(StrictModel):
@@ -89,7 +93,7 @@ class AvoidanceRowView(StrictModel):
 
 
 class RoadAvoidanceView(StrictModel):
-    #: 並びは倍率の小さい順。1つの道がいくつもの行に当たれば、後ろの段が効く。
+    #: 並びは倍率の小さい順。1つの道がいくつもの行に当たれば、強さ（`AvoidanceLevelView.strength`）の一番大きい段が効く。
     levels: list[AvoidanceLevelView]
     #: 行の見出し。並びは行の並び（法の決まりの行が先で、管理DBの分け方は地図の線の層の並び）。行の無い見出しは出さない。
     sections: list[AvoidanceSectionView]
@@ -136,6 +140,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
         )
     avoidance = avoidance_rows(definitions)
     multipliers = level_multipliers(tuning)
+    strengths = level_strengths(multipliers)
     # 0次ハードフィルタの行（向きの通行禁止も、いつも探索から除く）。
     fixed = [
         AvoidanceRowView(
@@ -173,6 +178,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
                     # 色の役割は`road_avoidance_<段>`。役割の無い段（通る）は塗らない。
                     color=SEMANTIC_COLORS.get(f"road_avoidance_{level}"),
                     color_on_dark=SEMANTIC_COLORS_ON_DARK.get(f"road_avoidance_{level}"),
+                    strength=strengths[level],
                 )
                 for level in sorted(AVOIDANCE_LEVELS, key=multipliers.__getitem__)
             ],
