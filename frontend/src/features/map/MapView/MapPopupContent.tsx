@@ -71,7 +71,7 @@ export default function MapPopupContent({
         {popup.kind === "road" ? (
           <RoadInspectorPopup
             properties={popup.properties}
-            track={popup.track}
+            tracks={popup.tracks}
             conditions={rideConditions}
             costPreference={costPreference}
           />

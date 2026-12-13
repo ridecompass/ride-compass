@@ -108,7 +108,7 @@ export default function HomeMapPane({
   // 走行中の道のりのグラフ（候補が無ければ出さない。結果の図と同じくなぞると地点を選び、地図にその区間の小窓を出す）。
   const profile = selected !== null && selected.segments.length > 0 ? selected : null;
   // 区間の小窓に値を出す、グラフで選んでいる層。
-  const chosenLayers = useChosenProfileLayers(profileLayers.ids).chosen;
+  const chosenLayers = useChosenProfileLayers(profileLayers).chosen;
   // スマホで目的地へ向かうのに目的地が無い間、地図をタップすると目的地が置かれることを、板のすぐ上の地図で知らせる。
   const destinationHint =
     isMobile &&

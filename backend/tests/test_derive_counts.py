@@ -1,6 +1,6 @@
 """区間に付く数の値（`batch/derive_counts.py`）が、意図した区間へ数を付けること。
 
-見るもの: 道路網に乗らない停止要因、分かれ目の車止め・ゲート類を数えないこと、信号の近くの横断歩道を信号として数える呼び出し、流し直しで数が0へ戻ること、
+見るもの: 道路網に乗らない停止要因、分かれ目の車止め・ゲート類を数えないこと、区間の上の柵等の種類、信号の近くの横断歩道を信号として数える呼び出し、流し直しで数が0へ戻ること、
 数えるものの無い区間も0の行を持つこと。
 見ないもの: 停止要因と交差点の数え方（場所1つを経路の上で1回） → `test_derive_stop_counts.py`。タグから
 種別・数える種別への読み替えの両側 → `test_tag_classification.py`。生データから消えた道の行が残らないことは
@@ -12,6 +12,7 @@ import pytest
 import pytest_asyncio
 
 from app.batch import derive_topology
+from app.domain.attributes import CategoricalColumn
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.geo import KM_PER_DEGREE_LATITUDE
 from app.domain.traffic import POI_COUNT_KINDS, poi_count_column
@@ -156,6 +157,24 @@ async def test_a_barrier_where_a_pruned_branch_left_two_roads_is_counted(counts_
     counts = await _stop_counts(counts_conn)
 
     assert (counts[800], counts[810]) == ({"barrier": 0.5}, {"barrier": 0.5})
+
+
+async def test_segments_carry_every_kind_of_barrier_on_them_away_from_junctions(counts_conn):
+    """区間の上の柵等の点の種類（止まる回数に数えない縁石も、点の値に並べた種類も）を全部、区間が持つ（道の区分の条件が種類で
+    読む）。道が端どうしで2本つながる点の柵は両方の区間に付き、道の分かれ目の柵と、道の形の上にあっても道を構成しない点（橋の下等）は
+    付かない（付けると、枝の道の入口の門や橋の下の柵で本線を避ける）。点の無い区間は値を持たない。"""
+    await _derive_with_nodes(counts_conn, {
+        2: (zigzag_point(2), {"barrier": "kerb"}),
+        0: (zigzag_point(0), {"barrier": "Gate; bollard"}),
+        5: (zigzag_point(5), {"barrier": "lift_gate"}),
+        TIED_NODE: (zigzag_point(TIED_NODE), {"barrier": "wall"}),
+        9: (BESIDE_WAY, {"barrier": "wall"}),
+    })
+
+    rows = await counts_conn.fetch("SELECT osm_way_id, barrier FROM edge_counts")
+    column = CategoricalColumn.encode(r["barrier"] for r in rows)
+    assert {r["osm_way_id"]: column.value_at(i) for i, r in enumerate(rows)} == {
+        500: "bollard;gate;kerb", 100: "lift_gate", 400: "lift_gate", 200: None, 300: None}
 
 
 @pytest.mark.parametrize("position", [_north_of_way(5.0), BESIDE_WAY])

@@ -764,6 +764,7 @@ export const mapDisplay = {
     1,
     2
   ],
+  "valueSeparator": ";",
   "road": {
     "lineWidthPx": 3,
     "trackOffsetStepPx": 2,

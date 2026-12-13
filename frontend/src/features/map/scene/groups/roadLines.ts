@@ -2,8 +2,8 @@
  * 塗る線と、詳細を見ている道の強調。
  *
  * 道の層の値（区分の鍵か「データなし」）はbackendが決めて路面タイルに焼き（層のidのプロパティ。区分の外の道は持たない）、地図は
- * それを読んで塗るだけにする——ルートの区間の帯と同じ値になる。凡例で隠した行は絞り込みで落とし、データなしの道は破線だけの
- * 線で描く（実線は落とす）。
+ * それを読んで塗るだけにする——ルートの区間の帯と同じ値になる。2つ以上の区分に当たる道（値が区分の組）は、道路タブの今の段で
+ * 一番強い区分の色・凡例の行で描く。凡例で隠した行は絞り込みで落とし、データなしの道は破線だけの線で描く（実線は落とす）。
  *
  * 道の層の線は**同じ路面タイルのソース**を共有する。レンズの線も同じソースを読むため、
  * ソースの宣言は合成（`composeScene`）が1本へ畳む。道の線は押せない——道は押した所に近い道を backend に問うて開く
@@ -21,8 +21,9 @@ import palette from "@/types/generated/palette.json";
 
 import { sceneSourceId, valueInExpression, type SceneSourceId } from "@/features/map/scene/sceneBuilders";
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
-import { ROAD_OTHER_KEY, roadTrackRowOf, type RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
-import type { AvoidanceChoice } from "@/lib/roadAvoidance";
+import { ROAD_OTHER_KEY, roadTrackRowsOf, type RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
+import { classKeysByStrength, type AvoidanceChoice } from "@/lib/roadAvoidance";
+import { hasMemberExpression } from "@/lib/valueMembers";
 import { ROAD_TILE_MAX_ZOOM, roadTileUrl } from "@/features/map/regionApi";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import type { RoadMapLayerView } from "@/types/route";
@@ -134,29 +135,35 @@ function valueOf(layerId: string): unknown {
   return ["to-string", ["get", layerId]];
 }
 
-/** 道の地図の線の層の値（層のid→値。地図の線の色と同じ値）で、「地図に表示する情報」で出している道の層の先頭の層で入る凡例の行。道の層を
- * 出していなければ null。 */
-export function shownRoadTrackOf(
+/** 層の値で描く区分の式。区分の組は`order`で一番先の区分の鍵で、区分の外とデータなしは値のまま。 */
+function drawnValueOf(layer: RoadMapLayerView, order: readonly string[]): unknown {
+  const value = valueOf(layer.id);
+  return order.length === 0
+    ? value
+    : ["case", ...order.flatMap((key) => [hasMemberExpression(value, key), key]), value];
+}
+
+/** 道の地図の線の層の値（層のid→値。地図の線の色と同じ値）で、「地図に表示する情報」で出している道の層の先頭の層で入る凡例の行の
+ * 全部（2つ以上の区分に当たる道は、道路タブの今の段で強い順）。道の層を出していなければ空。 */
+export function shownRoadTracksOf(
   values: Readonly<Record<string, string>>,
   layers: readonly RoadMapLayerView[],
   visible: Readonly<Record<string, boolean>>,
-): RoadTrackRow | null {
+  avoidance: AvoidanceChoice,
+): readonly RoadTrackRow[] {
   const layer = layers.find((candidate) => visible[candidate.id] === true);
-  if (layer === undefined) return null;
-  return roadTrackRowOf(layer, values[layer.id] ?? null);
+  if (layer === undefined) return [];
+  return roadTrackRowsOf(layer, values[layer.id] ?? null, classKeysByStrength(avoidance, layer));
 }
 
 /** 区分ごとの色。区分の外（その他）は薄い灰。 */
-function colorExpression(layer: RoadMapLayerView): unknown {
+function colorExpression(layer: RoadMapLayerView, value: unknown): unknown {
   const pairs = layer.classes.flatMap((roadClass) => [roadClass.key, roadClass.color]);
-  return pairs.length === 0
-    ? palette.semantic.no_data
-    : ["match", valueOf(layer.id), ...pairs, palette.semantic.no_data];
+  return pairs.length === 0 ? palette.semantic.no_data : ["match", value, ...pairs, palette.semantic.no_data];
 }
 
 /** 実線が描く道。凡例で隠した行と、データなしの道（破線の線が描く）を落とす。 */
-function solidFilter(layer: RoadMapLayerView, hiddenKeys: readonly string[]): FilterSpecification {
-  const value = valueOf(layer.id);
+function solidFilter(layer: RoadMapLayerView, value: unknown, hiddenKeys: readonly string[]): FilterSpecification {
   const classKeys = layer.classes.map((roadClass) => roadClass.key);
   const hiddenClasses = classKeys.filter((key) => hiddenKeys.includes(key));
   return [
@@ -182,18 +189,21 @@ function avoidanceConditions(choice: AvoidanceChoice): readonly (readonly [strin
       : [
           [
             color,
-            ["any", ...[...classKeys].map(([section, keys]) => valueInExpression(valueOf(section), keys))],
+            [
+              "any",
+              ...[...classKeys].flatMap(([section, keys]) =>
+                keys.map((key) => hasMemberExpression(valueOf(section), key)),
+              ),
+            ],
           ] as const,
         ];
   });
 }
 
 /** 区分に入る道は濃く、それ以外（その他・データなし）は薄く（消さずに薄くする）。 */
-function opacityExpression(layer: RoadMapLayerView): unknown {
+function opacityExpression(layer: RoadMapLayerView, value: unknown): unknown {
   const keys = layer.classes.map((roadClass) => roadClass.key);
-  return keys.length === 0
-    ? ROAD.unknownOpacity
-    : ["match", valueOf(layer.id), keys, ROAD.knownOpacity, ROAD.unknownOpacity];
+  return keys.length === 0 ? ROAD.unknownOpacity : ["match", value, keys, ROAD.knownOpacity, ROAD.unknownOpacity];
 }
 
 /** 出ている本数から、対称に割り付けた横位置。1本なら0。 */
@@ -239,17 +249,18 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     const hiddenKeys = state.hiddenKeys[layer.id] ?? [];
     const visible = state.visible[layer.id] === true;
     const offset = offsetOf.get(layer.id) ?? 0;
+    const drawn = drawnValueOf(layer, classKeysByStrength(state.avoidance, layer));
     return [
       {
         ...line,
         role: layer.id,
         paint: {
-          "line-color": colorExpression(layer),
+          "line-color": colorExpression(layer, drawn),
           "line-width": ROAD.lineWidthPx,
-          "line-opacity": opacityExpression(layer),
+          "line-opacity": opacityExpression(layer, drawn),
           "line-offset": offset,
         },
-        filter: solidFilter(layer, hiddenKeys),
+        filter: solidFilter(layer, drawn, hiddenKeys),
         visible,
       },
       // データなしの道だけを、薄い破線で描く。

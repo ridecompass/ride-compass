@@ -38,4 +38,9 @@ describe("roadFactRows", () => {
     expect(rows.find((row) => row.label === labelOf("tracktype"))?.value).toBe(label);
     expect(rows.find((row) => row.label === labelOf("smoothness"))?.value).toBe("未知の値");
   });
+
+  it("タグに並べた値（`;`）は値ごとの呼び名を並べる", () => {
+    const [first, second] = Object.entries(materialOf("surface").value_labels ?? {});
+    expect(roadFactRows({ surface: `${first![0]}; ${second![0]}` })[0]?.value).toBe(`${first![1]}・${second![1]}`);
+  });
 });

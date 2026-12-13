@@ -20,7 +20,7 @@ import numpy as np
 from numba import njit
 
 from app.domain.stopwatch import add_elapsed_ms, elapsed_ms, start_timer, steps_note
-from app.domain.attributes import CategoricalColumn, MaterialColumn
+from app.domain.attributes import CategoricalColumn, MaterialColumn, value_label
 from app.domain.cycling_speed import (
     STANDARD_TEMPERATURE_C,
     RiderProfile,
@@ -267,7 +267,7 @@ def _material_fact(material_id: str, settings: ModelSettings, materials: Mapping
     by_seconds = np.bincount(codes, weights=seconds, minlength=size)[candidates]
     by_length = np.bincount(codes, weights=distance_m, minlength=size)[candidates]
     key = cast(str, column.vocab[candidates[np.lexsort((by_length, by_seconds))[-1]]])
-    return AxisFact(label=spec.value_labels[key], value=None, unit="")
+    return AxisFact(label=value_label(spec.value_labels, key), value=None, unit="")
 
 
 @njit(cache=True, nogil=True)

@@ -33,8 +33,8 @@ import { factText, penaltyRows } from "@/lib/routePenalty";
 
 interface RoadInspectorPopupProps {
   properties: RoadAtProperties;
-  /** 押した道の線が入る凡例の行（上の帯の線の見本の色）。引けなければnull。 */
-  track: RoadTrackRow | null;
+  /** 押した道の線が入る凡例の行の全部（上の帯の線の見本の色。2つ以上の区分に当たる道は区分ごとに並べる）。 */
+  tracks: readonly RoadTrackRow[];
   /** 地図が今指定している走行の条件。レンズの値はこの条件で求める。 */
   conditions: RideConditions;
   /** 利用者のつまみと倍率（ルート生成へ送るのと同じもの）。費用のレンズの値をこの値で求める。 */
@@ -45,7 +45,12 @@ const hintClass = cn(textVariants({ variant: "hint" }), "m-0");
 
 // 地図の道をクリックしたときの中身。答えるのは「この道は何者で、どれだけの負荷か」。開いたら負荷を取りに行く。
 // 開いたときに見せるのは上の帯（名前・路面など）と負荷だけで、属性は畳む（地図の上の小さな枠に収めるため）。
-export default function RoadInspectorPopup({ properties, track, conditions, costPreference }: RoadInspectorPopupProps) {
+export default function RoadInspectorPopup({
+  properties,
+  tracks,
+  conditions,
+  costPreference,
+}: RoadInspectorPopupProps) {
   const t = useTranslations("map.roadInspector");
   const tCommon = useTranslations("common");
   // 負荷は道・走行の条件・利用者の値ごとに持つ（値を変えたら取り直す）。条件は開いたときのものに留める——出発時刻は「今」へ
@@ -87,13 +92,14 @@ export default function RoadInspectorPopup({ properties, track, conditions, cost
   return (
     <div className="flex max-w-68 flex-col gap-1">
       <PopupHeader label={t("header")}>
-        {track !== null && (
+        {tracks.map((track) => (
           <span
+            key={track.key}
             aria-hidden="true"
             className={cn("inline-block h-1.5 w-4 flex-none rounded-sm", LEGEND_SWATCH_RING_CLASS)}
             style={{ background: legendSwatchBackground(track) }}
           />
-        )}
+        ))}
         <span className="min-w-0 wrap-anywhere">
           {name !== null && <span className="font-bold">{name}</span>}
           {summary.length > 0 && (

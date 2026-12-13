@@ -18,7 +18,7 @@ import { ROAD_TILE_MAX_ZOOM } from "@/features/map/regionApi";
 
 vi.mock("@/lib/tileBaseUrl", () => ({ tileBaseUrl: () => "https://tiles.example" }));
 
-import { ROAD_AVOIDANCE_ROLE, roadLineGroup, roadTilesFrom, type RoadLineState } from "./roadLines";
+import { ROAD_AVOIDANCE_ROLE, roadLineGroup, roadTilesFrom, shownRoadTracksOf, type RoadLineState } from "./roadLines";
 
 const LAYER = roadMapLayer("surface", { has_no_data: true, classes: [roadClass("paved", { color: "#123456" })] });
 
@@ -102,13 +102,15 @@ describe("道路タブの段", () => {
       ],
     },
   }).avoidance;
-  // 好む道・好む道かつ避ける道・通らない道かつ避ける道・選べない行の道かつ好む道・どの行にも当たらない道。
+  // 好む道・好む道かつ避ける道・通らない道かつ避ける道・選べない行の道かつ好む道・どの行にも当たらない道・好む区分と通らない区分の
+  // 両方に当たる道。
   const roads = [
     { surface: "gravel" },
     { surface: "gravel", highway: "trunk" },
     { surface: "dirt", highway: "trunk" },
     { surface: "gravel", fixed: "closed" },
     {},
+    { surface: "dirt;gravel" },
   ];
 
   /** 道ごとに段の線が塗る色（描かない道は null）。線を出していなければ null。 */
@@ -141,10 +143,58 @@ describe("道路タブの段", () => {
         exclude,
         prefer,
         null,
+        exclude,
       ]);
     }
-    expect(paintedColors({ levels: [], rows: [] })).toEqual([null, null, null, null, null]);
+    expect(paintedColors({ levels: [], rows: [] })).toEqual([null, null, null, null, null, null]);
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light"), false)).toBeNull();
+  });
+});
+
+describe("2つ以上の区分に当たる道", () => {
+  const layer = roadMapLayer("surface", {
+    classes: [roadClass("paved", { color: "#111111" }), roadClass("gravel", { color: "#222222" })],
+  });
+  const properties = { surface: "gravel;paved" };
+  const choice = avoidanceChoiceOf(
+    roadClassCatalog({
+      avoidance: {
+        levels: AVOIDANCE_LEVELS,
+        rows: [avoidanceRow("surface.paved", "surface"), avoidanceRow("surface.gravel", "surface")],
+      },
+    }).avoidance,
+    { "surface.gravel": "avoid" },
+    "light",
+  );
+
+  function colorOf(avoidance: AvoidanceChoice, hidden: readonly string[] = []) {
+    const solid = build({ layers: [layer], avoidance, hiddenKeys: { surface: hidden } }).layers.find(
+      (candidate) => candidate.role === "surface",
+    )!;
+    return matchesFilter(solid.filter, properties) ? evaluate(solid.paint["line-color"], properties) : null;
+  }
+
+  it("道路タブの今の段で一番強い区分（同じ強さなら管理データの並びで先）の色と凡例の行で描き、押した道には全部の区分の行を強い順に出す", () => {
+    expect(colorOf({ levels: [], rows: [] })).toBe("#111111");
+    expect(colorOf(choice)).toBe("#222222");
+    expect(colorOf(choice, ["gravel"])).toBeNull();
+    expect(colorOf(choice, ["paved"])).toBe("#222222");
+    // 強さは段の倍率の順（配られた段の並び）: 少し好む（倍率は好むの平方根）は好むより強い。backend の避け方と同じ区分が決める。
+    const preferring = avoidanceChoiceOf(
+      roadClassCatalog({
+        avoidance: {
+          levels: AVOIDANCE_LEVELS,
+          rows: [avoidanceRow("surface.paved", "surface"), avoidanceRow("surface.gravel", "surface")],
+        },
+      }).avoidance,
+      { "surface.paved": "prefer", "surface.gravel": "slight_prefer" },
+      "light",
+    );
+    expect(colorOf(preferring)).toBe("#222222");
+    expect(shownRoadTracksOf(properties, [layer], { surface: true }, choice).map(({ key }) => key)).toEqual([
+      "gravel",
+      "paved",
+    ]);
   });
 });
 

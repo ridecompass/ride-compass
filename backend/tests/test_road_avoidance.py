@@ -1,4 +1,5 @@
-"""`domain/road_avoidance.py: resolve_road_avoidance`——要求の避け方を、今の区分の行へ揃える規則。
+"""`domain/road_avoidance.py: resolve_road_avoidance`——要求の避け方を、今の区分の行へ揃える規則と、
+`road_avoidance_masks`——区間が2つ以上の区分に当たったときに効く段。
 
 ここで見ないもの:
 - 段の結果がいつも除く道と合わさって探索から除く区間になること → `test_hard_filters.py`
@@ -8,7 +9,8 @@
 
 import pytest
 
-from app.domain.road_avoidance import avoidance_rows, resolve_road_avoidance
+from app.domain.attributes import CategoricalColumn
+from app.domain.road_avoidance import avoidance_rows, resolve_road_avoidance, road_avoidance_masks
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification, AvoidanceOverride
 from tests.road_class_fixture import classification, map_layer, road_classes
 
@@ -43,3 +45,22 @@ def test_requested_levels_are_aligned_to_the_current_rows(requested, expected):
     code_rows = {row.key for row in avoidance_rows(EMPTY_ROAD_CLASSES)}
     resolved = resolve_road_avoidance(requested, DEFINITIONS)
     assert {key: level for key, level in resolved.items() if key not in code_rows} == expected
+
+
+MULTIPLIERS = {"pass": 1.0, "slight_prefer": 0.9, "prefer": 0.8, "slight_avoid": 1.2, "avoid": 1.5, "exclude": float("inf")}
+
+
+@pytest.mark.parametrize(
+    ("levels", "scale"),
+    [
+        ({"kind.a": "avoid", "kind.b": "prefer"}, 1.5),
+        ({"kind.a": "pass", "kind.b": "prefer"}, 0.8),
+        ({"kind.a": "slight_prefer", "kind.b": "prefer"}, 0.9),
+    ],
+    ids=["大きい倍率", "通るは打ち消さない", "好むの間も大きい倍率"],
+)
+def test_a_segment_in_two_classes_takes_the_largest_multiplier_of_their_rows(levels, scale):
+    """1つの分け方の2つの区分に当たる区間は、分け方をまたいで当たる区間と同じく、当たった行の倍率のうち一番大きいものになる
+    （「通る」は何も選んでいない扱いで、ほかの行の段を打ち消さない）。一方の区分だけで決めると、もう一方の避け方が効かない。"""
+    masks = road_avoidance_masks({"class:kind": CategoricalColumn.encode(["a;b"])}, levels, MULTIPLIERS, 1)
+    assert masks.cost_scale.tolist() == [scale]
