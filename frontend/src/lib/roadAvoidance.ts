@@ -13,7 +13,7 @@ export type AvoidanceLevelView = RoadAvoidanceView["levels"][number];
 export const STANDARD_ROAD_AVOIDANCE: RoadAvoidanceOverride = {};
 
 /** 段が地図に塗る色を持つか。持たない段は何も指定していない扱い。 */
-export function isPainted(level: AvoidanceLevelView): level is AvoidanceLevelView & { color: string } {
+function isPainted(level: AvoidanceLevelView): level is AvoidanceLevelView & { color: string } {
   return level.color !== null;
 }
 

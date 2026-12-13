@@ -69,7 +69,7 @@ export function propsOf(
 }
 
 /** 一覧の開け閉めとタブを持つ描き方（呼ぶ側の地図の見え方の代わり）。 */
-export function ControlledOverlay(props: ComponentProps<typeof MapOverlayControls>) {
+function ControlledOverlay(props: ComponentProps<typeof MapOverlayControls>) {
   const [open, setOpen] = useState(props.open);
   const [tab, setTab] = useState<MapOverlayTab>(props.tab);
   return <MapOverlayControls {...props} open={open} onOpenChange={setOpen} tab={tab} onTabChange={setTab} />;
