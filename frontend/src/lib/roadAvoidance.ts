@@ -42,7 +42,10 @@ export function avoidanceLevelOf(row: AvoidanceRow, chosen: RoadAvoidanceOverrid
 }
 
 /** 行を地図に塗れるか。利用者が選べる行で、段が色を持つもの——選べない行（いつも通れない道）は利用者が決めた禁止ではない。 */
-export function paintsRow(row: AvoidanceRow, level: AvoidanceLevelView): level is AvoidanceLevelView & { color: string } {
+export function paintsRow(
+  row: AvoidanceRow,
+  level: AvoidanceLevelView,
+): level is AvoidanceLevelView & { color: string } {
   return row.selectable && isPainted(level);
 }
 

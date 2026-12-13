@@ -49,10 +49,7 @@ const AVOIDANCE: RoadAvoidanceView = {
   ],
 };
 
-function renderPanel(
-  roadAvoidance: RoadAvoidanceOverride = {},
-  avoidance: RoadAvoidanceView = AVOIDANCE,
-) {
+function renderPanel(roadAvoidance: RoadAvoidanceOverride = {}, avoidance: RoadAvoidanceView = AVOIDANCE) {
   const onRoadAvoidanceChange = vi.fn();
   const view = render(
     <HardFilterPanel

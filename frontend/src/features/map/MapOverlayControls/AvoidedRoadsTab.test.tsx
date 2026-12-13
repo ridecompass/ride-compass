@@ -77,7 +77,10 @@ describe("AvoidedRoadsTab", () => {
 
   it("塗っている行は、段を変えて避ける段でなくなっても並べ続ける（隠すと外せない）", async () => {
     const user = userEvent.setup();
-    renderTab({ roadAvoidance: { "surface.gravel": "prefer", "surface.dirt": "prefer" }, shownRows: ["surface.gravel"] });
+    renderTab({
+      roadAvoidance: { "surface.gravel": "prefer", "surface.dirt": "prefer" },
+      shownRows: ["surface.gravel"],
+    });
     await user.click(screen.getByRole("button", { name: /^路面/ }));
 
     expect(screen.getByRole("checkbox", { name: "砂利" })).toBeChecked();
