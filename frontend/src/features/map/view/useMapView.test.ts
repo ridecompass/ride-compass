@@ -33,9 +33,10 @@ afterEach(() => {
 });
 
 describe("useMapView", () => {
-  it("ルートの区間が確定するまでは範囲を選べず地図全体に出し、確定後は既定でルート沿いだけ、地図全体を選べば地図全体に出す", () => {
+  it("ルートの区間が確定するまでは範囲を選べず地図全体に出し、確定後は既定でルート沿いだけ、地図全体を選べば地図全体に出す", async () => {
     serve();
     const { result, rerender } = renderMapView();
+    await waitFor(() => expect(result.current.lensControl.axisOptions).toHaveLength(LENS_COUNT));
     act(() => result.current.lensControl.onLensChange("ascent"));
     expect(result.current.look).toMatchObject({ lens: "ascent", surroundingsShown: true });
     expect(result.current.overlayControls.range).toMatchObject({ routeOnly: false, selectable: false });

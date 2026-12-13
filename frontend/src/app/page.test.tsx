@@ -46,7 +46,7 @@ import {
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import { TWO_COST_AXES, costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
-import { inspectorResult } from "@/testing/roadInspector";
+import { inspectorResult, serveInspector } from "@/testing/roadInspector";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -232,22 +232,51 @@ describe("ルートを作る", () => {
     expect(reset.road_avoidance).toEqual({});
   });
 
-  it("端末に残った、今の費用の軸の一覧に無い軸の倍率と無効は、生成の要求に載らない（載せると backend が断る）", async () => {
-    localStorage.setItem(
-      "ridecompass:cost-preference",
-      JSON.stringify({ strength: 1, multipliers: { ascent: 2, removed: 2 }, disabled_axes: ["gone", "vibration"] }),
-    );
-    const { user } = renderHome();
-    await openDetails(user, translate("route.settingsTabs.weights"));
-    await vibrationScale();
+  // 管理で消した費用の軸の id が、端末の保存値に残った形（今の一覧`TWO_COST_AXES`に無い）。
+  const RETIRED_AXIS = "retired_axis";
+  it.each([
+    {
+      stored: "選んだレンズ",
+      key: "ridecompass:route-style-mode",
+      value: RETIRED_AXIS,
+      sentPreference: { strength: 1, multipliers: {}, disabled_axes: [] },
+    },
+    {
+      stored: "軸ごとの倍率と無効",
+      key: "ridecompass:cost-preference",
+      value: { strength: 1, multipliers: { ascent: 2, [RETIRED_AXIS]: 2 }, disabled_axes: [RETIRED_AXIS, "vibration"] },
+      sentPreference: { strength: 1, multipliers: { ascent: 2 }, disabled_axes: ["vibration"] },
+    },
+  ])(
+    "端末に残った保存値（$stored）が今の費用の軸の一覧に無い軸を指していても、その鍵を画面に出さず、道の窓と生成の要求に載せない（今ある軸の選びは載る）",
+    async ({ key, value, sentPreference }) => {
+      localStorage.setItem(key, JSON.stringify(value));
+      const inspections = serveInspector(inspectorResult());
+      serveRoadsAt([{ at: HERE, properties: { feature_key: "1-0" } }]);
+      const { user } = renderHome();
 
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    expect((await generate(user)).cost_preference).toEqual({
-      strength: 1,
-      multipliers: { ascent: 2 },
-      disabled_axes: ["vibration"],
-    });
-  });
+      // 一覧が届いて選べるレンズが並んでも、どれも選んでいない状態のまま。
+      await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
+      const options = await screen.findByRole("radiogroup", { name: translate("common.burdenPaint") });
+      expect(await within(options).findAllByRole("radio")).not.toHaveLength(0);
+      expect(within(options).queryByRole("radio", { checked: true })).toBeNull();
+      await user.keyboard("{Escape}");
+      expect(
+        screen.getByRole("button", { name: translate("map.lens.pill", { name: translate("common.burdenPaint") }) }),
+      ).toBeInTheDocument();
+      expect(document.body.textContent).not.toContain(RETIRED_AXIS);
+
+      await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
+      rightClickMap(HERE);
+      expect(await screen.findByText(translate("map.roadInspector.addedSeconds", { seconds: "12" }))).toBeVisible();
+      expect(JSON.stringify(inspections[0].body)).not.toContain(RETIRED_AXIS);
+      expect(inspections[0].body).toMatchObject({ cost_preference: sentPreference });
+
+      await user.click(screen.getByRole("button", { name: translate("route.panels.open") }));
+      jobs.respond([FIRST], LOOP_CONDITIONS);
+      expect((await generate(user)).cost_preference).toEqual(sentPreference);
+    },
+  );
 
   it("負荷を説明する文の軸の並びと、ルートの後に選ばずに塗る総合の名前は、費用の軸の一覧の名前で出る", async () => {
     const catalog = costAxisCatalog(costAxisEntry("first", { label: "甲" }), costAxisEntry("second", { label: "乙" }));
