@@ -94,7 +94,7 @@ describe("RoadInspectorPopup", () => {
 
   it("属性は畳み、日本語の値だけを項目ごとに1度出し、英語の生の値と登録外のタグは「その他のタグ」にさらに畳む", async () => {
     const user = userEvent.setup();
-    serveInspector({ ...inspectorResult(), tags: { surface: SURFACE_VALUE, lit: "yes", name: "明治通り" } });
+    serveInspector({ ...inspectorResult(), tags: { surface: SURFACE_VALUE, toll: "yes", name: "明治通り" } });
     renderPopup();
 
     const attributes = screen.getByText(translate("map.roadInspector.attributes")).closest("details")!;

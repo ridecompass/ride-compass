@@ -35,7 +35,7 @@ export function roadWayId(properties: RoadAtProperties): number | null {
 export interface RoadFactRow {
   label: string;
   value: string;
-  /** 値を持たず、当てはまるかだけの項目（トンネル等）。当てはまる行だけを並べるので、あれば常に真。 */
+  /** 値を持たず、当てはまるかだけの項目（一方通行）。当てはまる行だけを並べるので、あれば常に真。 */
   present?: true;
 }
 
@@ -55,10 +55,10 @@ const valueLabel = (materialId: string, value: string) => translatedValue(MATERI
 /** 値の呼び名で出す事実（材料）。**路面の種類は値が無くても「不明」として出す**——
  * どの道でも最初に見たい項目で、行ごと消すと「舗装されていない」と読める。 */
 const ALWAYS_SHOWN_VALUE_MATERIAL = "surface";
-const VALUE_FACT_MATERIALS = ["tracktype", "smoothness"] as const;
+const VALUE_FACT_MATERIALS = ["tracktype", "smoothness", "tunnel", "bridge"] as const;
 
-/** 当てはまるときだけ「あり」と出す事実（材料）。タイルのどの属性を読むかは材料の宣言が持つ。 */
-const PRESENT_FACT_MATERIALS = ["has_tunnel", "bridge", "oneway"] as const;
+/** 当てはまるときだけ「あり」と出す事実（真偽の材料）。タイルのどの属性を読むかは材料の宣言が持つ。 */
+const PRESENT_FACT_MATERIALS = ["oneway"] as const;
 
 /** 材料をタイルの属性から読む。属性の名前は材料カタログの`tile_property`。 */
 function tileValue(properties: RoadAtProperties, materialId: string): unknown {
@@ -101,7 +101,7 @@ export function roadFactRows(properties: RoadAtProperties): RoadFactRow[] {
   return rows;
 }
 
-/** 上の帯に小さく添える、この道の事実の短い並び（路面・等級・状態の値と、当てはまるトンネル等の名前）。 */
+/** 上の帯に小さく添える、この道の事実の短い並び（路面・等級・状態・トンネル・橋の値と、当てはまる一方通行の名前）。 */
 export function roadFactSummary(properties: RoadAtProperties): string[] {
   return roadFactRows(properties).map((row) => (row.present ? row.label : row.value));
 }

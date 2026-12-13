@@ -9,8 +9,7 @@ SQLの中の条件はPythonのカバレッジに現れないので、式をテ�
 - 区間（`re`）・区間の値（`em`）: 派生の段が書く表の行の型（`road_edges`と、区間の値の表を並べたもの）で値を与える。
   値そのものの出し方（件数を数える等）は派生の段の責務なので、ここでは作らない。
 
-部品の節は架空のタグで確かめる。カタログの節は、カタログに直に書かれた式（部品を使わないもの）を
-本物の材料のidで引く——そこでは、その材料が何を返すかがテストの関心である。
+部品の節は架空のタグで確かめる。
 
 カタログの全部の式が、読み出しの各経路（`infrastructure/road_graph_repository.py: RoadGraphRepository`の区間の材料・
 道1本・道の標本・路面タイル・押した所に近い道・土地被覆の内訳）の中で実在の列だけを読むことも見る。上の節は別名を値で与えるので、
@@ -29,7 +28,6 @@ import pytest
 from sqlalchemy import text
 
 from app.domain import material_sql
-from app.domain.material_catalog import material_value_sql
 from app.domain.region import BoundingBox
 from app.infrastructure.source_models import WAYS_SOURCE_SQL
 from tests.source_ingest import ingest_records, parallel_way_record
@@ -82,8 +80,12 @@ async def test_a_number_tag_has_a_value_only_when_it_is_a_positive_number(road_g
     assert values == {1: expected}
 
 
+#: 真偽の式の例（タグ`tag_a`が`yes`か）。
+_TAG_A_IS_YES = material_sql.tag_absent_is_false_sql(f"{material_sql.normalized_tag_sql('tag_a')} = 'yes'")
+
+
 async def test_a_tag_with_the_value_is_true_and_an_absent_tag_is_false(road_graph_session):
-    values = await _way_values(road_graph_session, material_sql.tag_is_value_sql("tag_a", "yes"),
+    values = await _way_values(road_graph_session, _TAG_A_IS_YES,
                                {1: {"tag_a": " Yes "}, 2: {"tag_a": "no"}, 3: {}})
 
     assert values == {1: True, 2: False, 3: False}
@@ -93,41 +95,10 @@ async def test_a_tag_condition_is_unknown_where_the_road_has_no_raw_way(road_gra
     """取込で消えた道を、派生を作り直すまで区間が指し続ける（区間の材料の読み手は`w`を外部結合する）。
     道が無いことは、タグが無いこと（非該当）ではない。"""
     row = await road_graph_session.execute(text(
-        f"SELECT ({material_sql.tag_is_value_sql('tag_a', 'yes')})"
+        f"SELECT ({_TAG_A_IS_YES})"
         f" FROM (VALUES (1)) AS edge(id) LEFT JOIN {WAYS_SOURCE_SQL} w ON false"))
 
     assert row.scalar_one() is None
-
-
-async def test_a_cycleway_value_on_any_side_counts(road_graph_session):
-    values = await _way_values(road_graph_session, material_sql.cycleway_has_value_sql("value_a", "value_b"), {
-        1: {"cycleway:both": " Value_B "},
-        # 値の無い道も同じ側（NULLだけの配列との`&&`もfalse）。
-        2: {"cycleway": "no", "cycleway:left": "other"},
-    })
-
-    assert values == {1: True, 2: False}
-
-
-# --- カタログに直に書かれた式（domain/material_catalog.py） -----------------------------
-
-
-async def test_a_road_is_a_cycleway_by_its_own_kind(road_graph_session):
-    values = await _way_values(road_graph_session, material_value_sql()["highway_is_cycleway"],
-                               {1: {"highway": "cycleway"}, 2: {"highway": "residential", "cycleway": "track"}})
-
-    assert values == {1: True, 2: False}
-
-
-async def test_a_shared_pedestrian_path_is_a_footway_or_path_that_lets_bicycles_in(road_graph_session):
-    """歩道・小道のうち、自転車の札が yes・designated のものだけが共用道（大文字・前後の空白は揃えて読む）。"""
-    values = await _way_values(road_graph_session, material_value_sql()["shared_pedestrian_path"], {
-        1: {"highway": "path", "bicycle": " Designated "},
-        2: {"highway": "footway", "bicycle": "permissive"},
-        4: {"highway": "residential", "bicycle": "yes"},
-    })
-
-    assert values == {1: True, 2: False, 4: False}
 
 
 # --- 読み出しの経路（infrastructure/road_graph_repository.py） -----------------------------

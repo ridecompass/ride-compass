@@ -275,7 +275,7 @@
 
 **行の有無と値の有無を分ける。** `w`の行が無い（求めた区間がDBに無い・取込で消えた道を、派生を
 作り直すまでの区間が指す）ときはタグ由来の材料が不明（NULL）になり、行があればタグが無くても非該当（false）として
-確定する（`tag_absent_is_false_sql`。真偽の材料（照明・橋・トンネル・自転車道の有無等）が使う）。探索の配列でも
+確定する（`tag_absent_is_false_sql`。タグから作る真偽の材料が使う）。探索の配列でも
 真偽の材料は数値の行列に1.0/0.0で載り、不明は`NaN`のまま届く（`material_catalog.material_array_columns`）——真偽の行列に
 載せると欠損を持てず、不明が非該当に化ける。件数も同じで、集計行が無ければ不明、行があれば
 載っていないキーは0件。集計前を0件として読むと、全区間が「停止要因ゼロ」と扱われてルート選択が静かに歪む。
@@ -319,7 +319,7 @@
   扱われる）。宣言はタグの不在の意味で、値の式がそれに合わせて`NULL`か`false`を返し、配列では読み替えない
   （真偽の材料はどちらでも数値の行列へ載り、`NULL`を`NaN`で持つ）。地図の不明の帯（`domain/material_catalog.py: display_axis_missing_semantics`）もこの宣言から引く。
 - `CoverageExcluded(reason=...)`: 集計対象外の材料とその理由（NOT NULL列由来の`oneway`、生データの道のCHECK
-  `source_features_way_has_kind`でhighwayを必ず持つ`highway`・`highway_is_cycleway`等）。
+  `source_features_way_has_kind`でhighwayを必ず持つ`highway`等）。
   欠損し得ない材料を集計対象へ置かない——欠損の判定が常に0件を数える式になり、DBが持つ前提を式の側でもう一度持つことになる。
   管理画面はこの理由をそのまま表示する。
 - **どちらか一方を必ず持つことは型が保証する**: `MaterialSpec.coverage`は必須で、

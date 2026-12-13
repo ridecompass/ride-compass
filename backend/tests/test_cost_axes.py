@@ -97,9 +97,9 @@ def test_a_weight_for_a_class_the_classification_does_not_have_is_surplus_not_a_
 
 def test_a_curve_over_a_material_that_is_not_a_number_is_reported():
     definitions = CostAxisDefinitions.model_validate(
-        _definitions(lighting=_axis("照明", kind="linear", material="lit", points=[[0.0, 1.0]])))
+        _definitions(lighting=_axis("照明", kind="linear", material="oneway", points=[[0.0, 1.0]])))
 
-    assert check_cost_axes(definitions, SURFACE) == ["lighting: 折れ線は数値の材料にだけ書ける: lit（boolean）"]
+    assert check_cost_axes(definitions, SURFACE) == ["lighting: 折れ線は数値の材料にだけ書ける: oneway（boolean）"]
 
 
 @pytest.mark.parametrize(

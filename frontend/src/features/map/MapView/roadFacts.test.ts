@@ -28,15 +28,17 @@ describe("roadFactRows", () => {
   });
 
   it("該当しない項目は行ごと出さない（「なし」が並ぶと該当する項目が埋もれる）", () => {
-    const labels = roadFactRows({ tunnel: true }).map((row) => row.label);
-    expect(labels).toEqual([labelOf("surface"), labelOf("has_tunnel")]);
+    const labels = roadFactRows({ oneway: true }).map((row) => row.label);
+    expect(labels).toEqual([labelOf("surface"), labelOf("oneway")]);
   });
 
   it("値は呼び名で出し、対訳の無い値は生値のまま出す", () => {
     const [value, label] = labeledValueOf("tracktype");
-    const rows = roadFactRows({ tracktype: value, smoothness: "未知の値" });
+    // 橋はタグの値ごとの事実で、「橋でない」値（no）を「あり」と出さない。
+    const rows = roadFactRows({ tracktype: value, smoothness: "未知の値", bridge: "no" });
     expect(rows.find((row) => row.label === labelOf("tracktype"))?.value).toBe(label);
     expect(rows.find((row) => row.label === labelOf("smoothness"))?.value).toBe("未知の値");
+    expect(rows.find((row) => row.label === labelOf("bridge"))?.value).toBe("no");
   });
 
   it("タグに並べた値（`;`）は値ごとの呼び名を並べる", () => {

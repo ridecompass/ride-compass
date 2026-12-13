@@ -70,16 +70,7 @@ def like_escaped_sql(text_expr: str) -> str:
 SMOOTHNESS_NORMALIZED_SQL = normalized_tag_sql("smoothness")
 MAXSPEED_KMH_CASE_SQL = positive_integer_tag_sql("maxspeed")
 LANES_COUNT_CASE_SQL = positive_integer_tag_sql("lanes")
-LIT_NORMALIZED_SQL = normalized_tag_sql("lit")
 TUNNEL_NORMALIZED_SQL = normalized_tag_sql("tunnel")
-BRIDGE_NORMALIZED_SQL = normalized_tag_sql("bridge")
-MOTOR_VEHICLE_NORMALIZED_SQL = normalized_tag_sql("motor_vehicle")
-BICYCLE_NORMALIZED_SQL = normalized_tag_sql("bicycle")
-
-# 自転車の走る所の材料（highway_is_cycleway以外）が参照するcyclewayタグの完全な集合。
-CYCLEWAY_TAG_NAMES = ("cycleway", "cycleway:left", "cycleway:right", "cycleway:both")
-# 上記いずれかに値があるかを見るARRAY式（どのタグにも値が無い場合のみ欠損）。
-_CYCLEWAY_TAGS_ARRAY_SQL = "ARRAY[" + ", ".join(normalized_tag_sql(tag) for tag in CYCLEWAY_TAG_NAMES) + "]"
 
 
 def tag_absent_is_false_sql(condition: str) -> str:
@@ -89,46 +80,16 @@ def tag_absent_is_false_sql(condition: str) -> str:
     return f"CASE WHEN w.osm_way_id IS NOT NULL THEN COALESCE({condition}, false) END"
 
 
-def tag_is_value_sql(tag: str, expected: str) -> str:
-    return tag_absent_is_false_sql(f"{normalized_tag_sql(tag)} = '{expected}'")
-
-
-def tag_note(tag: str, *values: str) -> str:
-    """説明の文がタグの条件を指す書き方（`cycleway=share_busway・shared_lane`）。条件の式と同じ値から作る。"""
-    return f"{tag}={'・'.join(values)}"
-
-
 # 橋・トンネルとみなすのは、道が地面から浮いているか地中にある値だけ（値の意味は OSM wiki の
-# Key:bridge・Key:tunnel）。地図の「橋・高架」「トンネル」と、勾配で地表を拾わない区間
+# Key:bridge・Key:tunnel）。地図の歩行者用の道の橋・トンネルと、勾配で地表を拾わない区間
 # （`batch/derive_elevation.py` が両端だけを引く区間）が同じ道を指すよう、両方がここを読む。
 # 建物の下の通路（building_passage）・道の下の水路（culvert）・水面すれすれの低い橋
 # （low_water_crossing）は道が地表にあり、載っていない値も普通の道として扱う——知らない値を
 # 構造物に入れると、地図に誤った橋・トンネルが出る。
 BRIDGE_STRUCTURE_VALUES = ("yes", "viaduct", "cantilever", "covered", "suspension_bridge", "boardwalk")
 TUNNEL_STRUCTURE_VALUES = ("yes", "avalanche_protector")
-IS_BRIDGE_SQL = tag_absent_is_false_sql(f"{BRIDGE_NORMALIZED_SQL} IN ({sql_literals(BRIDGE_STRUCTURE_VALUES)})")
+IS_BRIDGE_SQL = tag_absent_is_false_sql(f"{normalized_tag_sql('bridge')} IN ({sql_literals(BRIDGE_STRUCTURE_VALUES)})")
 IS_TUNNEL_SQL = tag_absent_is_false_sql(f"{TUNNEL_NORMALIZED_SQL} IN ({sql_literals(TUNNEL_STRUCTURE_VALUES)})")
-
-
-def cycleway_has_value_sql(*values: str) -> str:
-    return tag_absent_is_false_sql(f"{_CYCLEWAY_TAGS_ARRAY_SQL} && ARRAY[{sql_literals(values)}]")
-
-
-#: 自転車のためのタグの値。条件の式と説明の文の両方がここから作る。
-CYCLEWAY_HIGHWAY = "cycleway"
-CYCLEWAY_TRACK_VALUES = ("track",)
-CYCLEWAY_LANE_VALUES = ("lane",)
-CYCLEWAY_SHARED_VALUES = ("share_busway", "shared_lane")
-_SHARED_PATH_HIGHWAYS = ("footway", "path")
-_SHARED_PATH_BICYCLE = ("yes", "designated")
-
-#: 車道と分けられた歩行者道のうち、自転車も通ってよい道（河川敷のサイクリングロード等）。
-SHARED_PEDESTRIAN_PATH_SQL = (
-    f"{HIGHWAY_SQL} IN ({sql_literals(_SHARED_PATH_HIGHWAYS)}) "
-    f"AND {BICYCLE_NORMALIZED_SQL} IN ({sql_literals(_SHARED_PATH_BICYCLE)})"
-)
-#: `SHARED_PEDESTRIAN_PATH_SQL`の条件を説明の文で指す書き方。
-SHARED_PEDESTRIAN_PATH_NOTE = f"{tag_note('highway', *_SHARED_PATH_HIGHWAYS)} かつ {tag_note('bicycle', *_SHARED_PATH_BICYCLE)}"
 
 
 def poi_count_value_sql(kind: str) -> str:

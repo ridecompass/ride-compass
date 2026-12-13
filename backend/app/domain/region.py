@@ -10,7 +10,6 @@ from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, Latitude, LatLon, Longitude, km_per_degree_longitude
-from app.domain.material_sql import CYCLEWAY_HIGHWAY
 from app.domain.strict_model import StrictModel
 
 _Coordinate = TypeVar("_Coordinate", float, NDArray[np.float64])
@@ -27,7 +26,7 @@ DENSE_POINT_MIN_ZOOM = ROAD_TILE_MAX_ZOOM
 ROAD_SURFACE_TILE_MIN_ZOOM = 10
 _ARTERIAL_HIGHWAYS = (
     "motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link",
-    CYCLEWAY_HIGHWAY)
+    "cycleway")
 #: 路面タイルが、ズームごとに描く道の種別（OSMの`highway`の値）。表に無いズームは、`ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`より
 #: 引いていれば引いた地図で描かない区分の道を除いて描き、そこからは全部の道を描く。背景の地図もこの縮尺では細い道を描かない
 #: 一方、細い道がフィーチャーの大半を占めてタイルを焼く時間を決める。道を押した小窓・レンズ・参考の層の規制も、

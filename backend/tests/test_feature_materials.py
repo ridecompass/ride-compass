@@ -139,10 +139,10 @@ def test_a_network_without_segments_has_no_features():
 def test_the_popup_shows_the_values_by_their_tile_names_and_only_true_flags():
     """小窓は無い値を「値なし」として読むので、値の無い材料と非該当の真偽は出さない。"""
     materials = FeatureMaterials(feature_keys=("1", "2"), columns={
-        "bridge": np.array([1.0, 0.0]), "surface": CategoricalColumn.encode(["asphalt", None]),
+        "oneway": np.array([1.0, 0.0]), "surface": CategoricalColumn.encode(["asphalt", None]),
     })
 
-    assert [materials.tile_properties(row) for row in range(2)] == [{"bridge": True, "surface": "asphalt"}, {}]
+    assert [materials.tile_properties(row) for row in range(2)] == [{"oneway": True, "surface": "asphalt"}, {}]
 
 
 def test_a_time_paints_the_roads_a_timed_regulation_reaches_by_the_regulations_active_then():
