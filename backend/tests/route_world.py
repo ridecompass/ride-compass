@@ -34,7 +34,7 @@ from app.domain.road_network_build import NetworkRegulations
 from tests.road_network_fixture import place_road_network, road_network as build_road_network
 
 #: 道の区分の条件と0次ハードフィルタが読む事実の列。
-HIGHWAY, TUNNEL = "highway", "has_tunnel"
+HIGHWAY, TUNNEL = "highway", "tunnel"
 #: 経由地も目的地も置かない周回の指定。
 NO_POINTS = FixedPoints(waypoints=[], destination=None)
 
@@ -144,10 +144,12 @@ def road_network(
         oneway=[(way, 0) for way in oneway_ways], elevation_of={(way, 0): pair for way, pair in elevation.items()},
         numeric={
             BAD_MATERIAL: bad, **{material: stop_count for material in stop_count_material_ids()},
-            TUNNEL: lambda rows: np.isin(rows.way, list(tunnel_ways)).astype(float),
             **{c.percent_field: landcover(c.percent_field) for c in LANDCOVER_CLASSES},
         },
-        categorical={HIGHWAY: lambda rows: ["motorway" if way in motorway_ways else "residential" for way in rows.way]},
+        categorical={
+            HIGHWAY: lambda rows: ["motorway" if way in motorway_ways else "residential" for way in rows.way],
+            TUNNEL: lambda rows: ["yes" if way in tunnel_ways else None for way in rows.way],
+        },
         regulations=regulations,
     )
 
