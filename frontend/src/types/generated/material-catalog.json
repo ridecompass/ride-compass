@@ -161,8 +161,8 @@
   },
   {
     "material_id": "bicycle_route",
-    "label": "自転車ルートに入る - bicycle_route",
-    "name": "自転車ルートに入る",
+    "label": "サイクリングルートに入る - bicycle_route",
+    "name": "サイクリングルートに入る",
     "value_labels": null,
     "tile_property": null
   },
@@ -175,13 +175,13 @@
   },
   {
     "material_id": "bicycle_route_network",
-    "label": "自転車ルートの種類 - bicycle_route_network",
-    "name": "自転車ルートの種類",
+    "label": "サイクリングルートの種類 - bicycle_route_network",
+    "name": "サイクリングルートの種類",
     "value_labels": {
-      "icn": "国をまたぐ自転車ルート",
-      "ncn": "国の自転車ルート",
-      "rcn": "広域の自転車ルート",
-      "lcn": "地元の自転車ルート"
+      "icn": "国をまたぐサイクリングルート",
+      "ncn": "国のサイクリングルート",
+      "rcn": "広域のサイクリングルート",
+      "lcn": "地元のサイクリングルート"
     },
     "tile_property": null
   },
@@ -441,8 +441,8 @@
   },
   {
     "material_id": "cycleway",
-    "label": "自転車の通り道[cycleway] - cycleway",
-    "name": "自転車の通り道[cycleway]",
+    "label": "自転車レーン・帯[cycleway] - cycleway",
+    "name": "自転車レーン・帯[cycleway]",
     "value_labels": {
       "track": "自転車道[車道と分離]",
       "lane": "自転車レーン",
@@ -458,8 +458,8 @@
   },
   {
     "material_id": "cycleway_left",
-    "label": "自転車の通り道[cycleway:left] - cycleway_left",
-    "name": "自転車の通り道[cycleway:left]",
+    "label": "自転車レーン・帯[cycleway:left] - cycleway_left",
+    "name": "自転車レーン・帯[cycleway:left]",
     "value_labels": {
       "track": "自転車道[車道と分離]",
       "lane": "自転車レーン",
@@ -475,8 +475,8 @@
   },
   {
     "material_id": "cycleway_right",
-    "label": "自転車の通り道[cycleway:right] - cycleway_right",
-    "name": "自転車の通り道[cycleway:right]",
+    "label": "自転車レーン・帯[cycleway:right] - cycleway_right",
+    "name": "自転車レーン・帯[cycleway:right]",
     "value_labels": {
       "track": "自転車道[車道と分離]",
       "lane": "自転車レーン",
@@ -492,8 +492,8 @@
   },
   {
     "material_id": "cycleway_both",
-    "label": "自転車の通り道[cycleway:both] - cycleway_both",
-    "name": "自転車の通り道[cycleway:both]",
+    "label": "自転車レーン・帯[cycleway:both] - cycleway_both",
+    "name": "自転車レーン・帯[cycleway:both]",
     "value_labels": {
       "track": "自転車道[車道と分離]",
       "lane": "自転車レーン",
