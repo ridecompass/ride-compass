@@ -100,7 +100,7 @@ class AvoidanceRowView(StrictModel):
 
 
 class RoadAvoidanceView(StrictModel):
-    #: 並びは倍率の小さい順。1つの道がいくつもの行に当たれば、強さ（`AvoidanceLevelView.strength`）の一番大きい段が効く。
+    #: 並びは倍率の小さい順。1つの道がいくつもの行に当たったときの組み方は`AvoidanceLevelView`の`strength`と`step`。
     levels: list[AvoidanceLevelView]
     #: 行の見出し。並びは行の並び（法の決まりの行が先で、管理DBの分け方は地図の線の層の並び）。行の無い見出しは出さない。
     sections: list[AvoidanceSectionView]

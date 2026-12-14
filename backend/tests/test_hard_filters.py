@@ -43,11 +43,11 @@ MULTIPLIERS = level_multipliers(TUNED)
         ({"kind.national": "pass"}, False, "pass", None),
         ({"kind.national": "avoid"}, False, "avoid", ("kind.national", "avoid")),
         ({"kind.national": "exclude"}, True, "pass", ("kind.national", "exclude")),
-        # 1つの道が2つの行に当たれば強い段（どの段が強いかは`test_road_avoidance.py`）。
+        # 1つの道が2つの分け方の行に当たれば、段を組んだ段（組み方は`test_road_avoidance.py`）。
         ({"kind.national": "slight_prefer", "surface.gravel": "prefer"}, False, "prefer", ("surface.gravel", "prefer")),
     ],
 )
-def test_the_strongest_level_of_the_rows_of_a_road_decides_how_its_segments_are_searched(levels, excluded, scaled_by, deciding):
+def test_the_combined_level_of_the_rows_of_a_road_decides_how_its_segments_are_searched(levels, excluded, scaled_by, deciding):
     """「通らない」を選んでも国道を通る・「通る」を選んでも国道を避けると、選んだ避け方が探索に効かない。"""
     matrix = build_search_materials(
         edge(facts={class_material_id("kind"): "national", class_material_id("surface"): "gravel"}), {}, (),

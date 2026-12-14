@@ -183,8 +183,9 @@ function anyRowExpression(rows: readonly ChoiceRow[]): unknown {
   return ["any", ...rows.map((row) => hasMemberExpression(valueOf(row.section), row.classKey))];
 }
 
-/** 道ごとの段の色の式。費用と同じ組み方で、全部の行（`shown`によらない）を数える: 層（`section`）の中は当たる行の段のうち強いものを
- * 取り、層どうしは段の数（`step`）を足して、配られた段の数の両端で止めた段の色。段の数の無い段（通らない）の行に当たる道は、その段の色。 */
+/** 道ごとの段の色の式。全部の行（`shown`によらない）を数える: 層（`section`）の中は当たる行の段のうち強いもの（`strength`）を
+ * 取り、層どうしは段の数（`step`）を足して、配られた段の数の両端で止めた段の色。段の数の無い段（通らない）の行に当たる道は、その段の色。
+ * 探索の倍率の段と同じ答えになることは、backend が出す表（`road-avoidance-expectations.json`）の全行で確かめる。 */
 function avoidanceColorExpression(choice: AvoidanceChoice): unknown {
   const rowsOf = (level: ChoiceRow["level"], section?: string) =>
     choice.rows.filter((row) => row.level === level && (section === undefined || row.section === section));

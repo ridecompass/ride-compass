@@ -93,16 +93,16 @@ def test_a_segment_in_two_rows_of_one_classification_takes_the_level_that_change
     ("levels", "scale", "excluded", "deciding"),
     [
         ({"highway.primary": "slight_avoid", "cycleway.lane": "prefer"}, [CALIBRATED["slight_prefer"], CALIBRATED["slight_avoid"]],
-         [False, False], ["cycleway.lane", "highway.primary"]),
+         [False, False], [("cycleway.lane", "slight_prefer"), ("highway.primary", "slight_avoid")]),
         ({"highway.primary": "slight_avoid", "cycleway.lane": "slight_prefer"}, [1.0, CALIBRATED["slight_avoid"]],
-         [False, False], [None, "highway.primary"]),
+         [False, False], [None, ("highway.primary", "slight_avoid")]),
         ({"highway.primary": "avoid", "cycleway.lane": "slight_prefer"}, [CALIBRATED["slight_avoid"], CALIBRATED["avoid"]],
-         [False, False], ["highway.primary", "highway.primary"]),
+         [False, False], [("highway.primary", "slight_avoid"), ("highway.primary", "avoid")]),
         ({"highway.primary": "avoid", "cycleway.lane": "slight_avoid"}, [CALIBRATED["avoid"], CALIBRATED["avoid"]],
-         [False, False], ["highway.primary", "highway.primary"]),
+         [False, False], [("highway.primary", "avoid")] * 2),
         ({"highway.primary": "prefer", "cycleway.lane": "prefer"}, [CALIBRATED["prefer"], CALIBRATED["prefer"]],
-         [False, False], ["highway.primary", "highway.primary"]),
-        ({"highway.primary": "exclude", "cycleway.lane": "prefer"}, [1.0, 1.0], [True, True], ["highway.primary", "highway.primary"]),
+         [False, False], [("highway.primary", "prefer")] * 2),
+        ({"highway.primary": "exclude", "cycleway.lane": "prefer"}, [1.0, 1.0], [True, True], [("highway.primary", "exclude")] * 2),
     ],
     ids=["国道を少し避けても車線を好めば少し好む", "少し避けると少し好むは通る", "なるべく避けると少し好むは少し避ける",
          "避ける段を足しても、なるべく避けるより強くしない", "好む段を足しても、好むより強くしない", "通らないは足さずに除く"],
@@ -110,9 +110,10 @@ def test_a_segment_in_two_rows_of_one_classification_takes_the_level_that_change
 def test_levels_of_rows_in_different_classifications_add_up(levels, scale, excluded, deciding):
     """区間が分け方をまたいで2つ以上の行に当たれば、段の数を足して両端で止めた段が効く。足さないと、自転車レーンを好んでも、同じ道の
     国道の避け方が和らがない。止めないと、分け方の数だけ倍率が強くなる。区間は自転車レーンのある国道と、無い国道。倍率を決めた行は、
-    組んだ段と同じ向きで一番強い行（組んで「通る」なら無い）。"""
+    組んだ段と同じ向きで一番強い行（組んで「通る」なら無い）で、区間の小窓がその行の名前と組んだ段を出す（行の段を出すと、地図の色と
+    所要時間の差が組んだ段なのに、小窓の段だけが違う）。"""
     columns = {"class:highway": CategoricalColumn.encode(["primary", "primary"]),
                "class:cycleway": CategoricalColumn.encode(["lane", None])}
     masks = road_avoidance_masks(columns, levels, CALIBRATED, 2)
     assert (masks.cost_scale.tolist(), masks.excluded.tolist()) == (scale, excluded)
-    assert masks.deciding_at(np.array([0, 1])) == [None if key is None else (key, levels[key]) for key in deciding]
+    assert masks.deciding_at(np.array([0, 1])) == deciding

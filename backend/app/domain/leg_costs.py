@@ -92,7 +92,7 @@ class LegValues:
     penalty_by_axis: dict[str, np.ndarray]
     preferred_seconds: np.ndarray
     avoided_seconds: np.ndarray
-    # 区間ごとの、避け方の倍率を決めた行の鍵と段（`RoadAvoidanceMasks.deciding_at`。どの行にも当たらなければNone）。
+    # 区間ごとの、避け方の倍率を決めた行の代表の鍵と組んだ段（`RoadAvoidanceMasks.deciding_at`。どの行にも当たらなければNone）。
     deciding_rows: list[tuple[str, AvoidanceLevel] | None]
 
 

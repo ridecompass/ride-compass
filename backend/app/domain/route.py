@@ -158,7 +158,7 @@ class AxisFact(StrictModel):
 class AvoidanceStretch(StrictModel):
     """区間の中で、避け方の倍率を決めた行が同じ道をまとめたもの。"""
 
-    # 道の区分の行の鍵（要求の`road_avoidance`の鍵）と、使った段。
+    # 道の区分の行の鍵（要求の`road_avoidance`の鍵）と、使った段（当たる行の段を組んだ段。その行の段とは限らない）。
     row_key: str
     level: AvoidanceLevel
     distance_km: float
@@ -227,7 +227,7 @@ class EdgeSegment:
     axis_seconds: dict[str, float]
     preferred_seconds: float
     avoided_seconds: float
-    # 避け方の倍率を決めた行の鍵と段（どの行にも当たらなければNone）。ビンへは`_merge_avoidance_stretches`で畳む。
+    # 避け方の倍率を決めた行の代表の鍵と、組んだ段（どの行にも当たらなければNone）。ビンへは`_merge_avoidance_stretches`で畳む。
     deciding_row: tuple[str, AvoidanceLevel] | None
     # 層のid→この道の区分の鍵（区分に入らない道はNone）。道1本の中で区分は変わらない。
     road_classes: dict[str, str | None]

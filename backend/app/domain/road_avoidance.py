@@ -46,9 +46,10 @@ def level_multipliers(tuning: Tuning) -> dict[AvoidanceLevel, float]:
     「通らない」は探索から除くので無限大。段の数（`AVOIDANCE_LEVEL_STEPS`）の端の段がそれぞれの較正値で、間の段は対数で等分する。"""
     avoid = tuning.checked("avoidance.avoid_cost_multiplier", lambda v: v >= 1, "1以上")
     prefer = tuning.checked("avoidance.prefer_cost_multiplier", lambda v: 0 < v <= 1, "0より大きく1以下")
-    top = max(AVOIDANCE_LEVEL_STEPS.values())
+    lowest, highest = min(AVOIDANCE_LEVEL_STEPS.values()), max(AVOIDANCE_LEVEL_STEPS.values())
     return {
-        **{level: (avoid if step > 0 else prefer) ** (abs(step) / top) for level, step in AVOIDANCE_LEVEL_STEPS.items()},
+        **{level: avoid ** (step / highest) if step > 0 else prefer ** (step / lowest)
+           for level, step in AVOIDANCE_LEVEL_STEPS.items()},
         "exclude": math.inf,
     }
 
@@ -120,14 +121,16 @@ class RoadAvoidanceMasks:
     cost_scale: np.ndarray
     #: 区間ごとの、倍率を決めた行の代表（`deciding_keys`の位置。組んだ段が「通る」の区間と、どの行にも当たらない区間は-1）。
     deciding_row: np.ndarray
-    #: `deciding_row`が指す行の鍵（`段の行の鍵`）と、その行の段。
+    #: 区間ごとの、組んだ段（`AVOIDANCE_LEVELS`の位置。`deciding_row`が-1の区間は-1）。
+    deciding_level: np.ndarray
+    #: `deciding_row`が指す行の鍵（`段の行の鍵`）。
     deciding_keys: tuple[str, ...]
-    deciding_levels: tuple[AvoidanceLevel, ...]
 
     def deciding_at(self, rows: np.ndarray) -> list[tuple[str, AvoidanceLevel] | None]:
-        """区間`rows`ごとの、倍率を決めた行の鍵と段（どの行にも当たらなければNone）。"""
-        return [None if code < 0 else (self.deciding_keys[code], self.deciding_levels[code])
-                for code in self.deciding_row[np.asarray(rows, dtype=np.int64)].tolist()]
+        """区間`rows`ごとの、倍率を決めた行の代表の鍵と、組んだ段（どの行にも当たらなければNone）。"""
+        rows = np.asarray(rows, dtype=np.int64)
+        return [None if code < 0 else (self.deciding_keys[code], AVOIDANCE_LEVELS[level])
+                for code, level in zip(self.deciding_row[rows].tolist(), self.deciding_level[rows].tolist(), strict=True)]
 
 
 def road_avoidance_masks(
@@ -156,7 +159,9 @@ def road_avoidance_masks(
         column = classes.get(class_material_id(classification_key))
         if column is None:
             continue
-        strongest, taken = axes.setdefault(classification_key, (np.full(n, -1, dtype=np.int32), np.full(n, -1, dtype=np.int32)))
+        if classification_key not in axes:
+            axes[classification_key] = (np.full(n, -1, dtype=np.int32), np.full(n, -1, dtype=np.int32))
+        strongest, taken = axes[classification_key]
         # 当たる行の段がその分け方の今までの一番より強い区間だけ、この行を取る。
         wins = column.matches({class_key}) & (strongest < strengths[level])
         strongest[wins] = strengths[level]
@@ -173,9 +178,12 @@ def road_avoidance_masks(
         total += row_steps[taken]
     lowest, highest = min(AVOIDANCE_LEVEL_STEPS.values()), max(AVOIDANCE_LEVEL_STEPS.values())
     combined = np.clip(total, lowest, highest)
-    # 段の数の小さい順の倍率（段の数は両端の間に隙間なく並ぶ）。
-    scale_of_step = np.array([multipliers[level] for level in sorted(AVOIDANCE_LEVEL_STEPS, key=AVOIDANCE_LEVEL_STEPS.__getitem__)])
-    scale = np.where(excluded, 1.0, scale_of_step[combined - lowest])
+    # 段の数の小さい順の段（両端の間の数に段が無ければ、ここで落ちる）。
+    level_of_step = {step: level for level, step in AVOIDANCE_LEVEL_STEPS.items()}
+    combined_levels = [level_of_step[step] for step in range(lowest, highest + 1)]
+    scale = np.where(excluded, 1.0, np.array([multipliers[level] for level in combined_levels])[combined - lowest])
+    combined_level = np.where(excluded, AVOIDANCE_LEVELS.index("exclude"),
+                              np.array([AVOIDANCE_LEVELS.index(level) for level in combined_levels])[combined - lowest])
     deciding = np.full(n, -1, dtype=np.int32)
     best = np.full(n, -1, dtype=np.int32)
     for strongest, taken in axes.values():
@@ -183,5 +191,5 @@ def road_avoidance_masks(
         wins = (taken >= 0) & same_way & (strongest > best)
         best[wins] = strongest[wins]
         deciding[wins] = taken[wins]
-    return RoadAvoidanceMasks(excluded=excluded, cost_scale=scale,
-                              deciding_row=deciding, deciding_keys=tuple(keys), deciding_levels=tuple(row_levels))
+    return RoadAvoidanceMasks(excluded=excluded, cost_scale=scale, deciding_row=deciding,
+                              deciding_level=np.where(deciding < 0, -1, combined_level).astype(np.int8), deciding_keys=tuple(keys))
