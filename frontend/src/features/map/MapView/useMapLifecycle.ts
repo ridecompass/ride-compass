@@ -9,7 +9,7 @@ import { createBaseMap, whenBaseMapSettled } from "@/components/BaseMap/baseMap"
 import { hasBaseMapStyle } from "@/components/BaseMap/baseMapStage";
 import { BASEMAP_STYLE_URL } from "@/components/BaseMap/basemapStyle";
 import { basemapRoadWidthExpression, type BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
-import { reloadStyle } from "@/features/map/layers/mapStyleOps";
+import { deliveredBasemapLayers, reloadStyle } from "@/features/map/layers/mapStyleOps";
 import { registerJmaTileProtocol } from "@/features/map/layers/jmaTileProtocol";
 import type { MapLook, MapViewport } from "@/features/map/view/mapLook";
 import { lensMapLayerId, type LayerDataStatusByLayer, type MapLayerDescriptor } from "@/features/map/layers/mapLayers";
@@ -214,9 +214,9 @@ export function useMapLifecycle(
   return { mapBearing, styleLoadFailed, initialTilesLoading, recomputeLayerDataStatus: layerDataStatus.recompute };
 }
 
-/** 読み込んだ背景の地図から道の太さの式を作って知らせる。作れなければ（背景の地図の書き方が変わった）、知らせずにログへ残す。 */
+/** 配信元の背景の地図（道の線の層をまとめる前の形）から道の太さの式を作って知らせる。作れなければ（背景の地図の書き方が変わった）、知らせずにログへ残す。 */
 function reportBasemapRoadWidth(map: MapLibreMap, onBasemapRoadWidth: (width: BasemapRoadWidth) => void): void {
-  const { layers } = map.getStyle();
+  const layers = deliveredBasemapLayers(map);
   try {
     // 読めない背景の地図は、描くたびでなく読み込んだときに知らせる。
     basemapRoadWidthExpression(layers);

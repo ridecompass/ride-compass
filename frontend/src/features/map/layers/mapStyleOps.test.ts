@@ -1,8 +1,15 @@
+import {
+  Color,
+  createPropertyExpression,
+  latest,
+  type StylePropertySpecification,
+} from "@maplibre/maplibre-gl-style-spec";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { describe, expect, it, vi } from "vitest";
 
 import { mapOnScreen } from "@/testing/maplibre";
 import { LIBERTY_POI_LAYERS } from "@/testing/libertyPoiLayers";
+import { LIBERTY_ROAD_LAYERS } from "@/testing/libertyRoadLayers";
 import { matchesFilter } from "@/testing/mapExpressions";
 import type { StyleLayer } from "@/testing/mapTrace/recordingMap";
 import palette from "@/types/generated/palette.json";
@@ -119,6 +126,35 @@ describe("基礎地図の細い道の縁取り", () => {
     }
     expect(screen.layerPaint("road_secondary_tertiary_casing")?.["line-color"]).toBeUndefined();
     expect(screen.layerPaint("road_minor")?.["line-color"]).toBeUndefined();
+  });
+});
+
+describe("基礎地図の道の線", () => {
+  // 描いた画素が変わらないことは basemapRoadLines.test.ts が見る。ここは手当てが地図の層を置き換えることを見る。
+  it("並びが続き道の種類が重ならない層を、元の位置で1つの層に置き換え、細い道の縁取りの描き替えを保つ", () => {
+    const { map, screen, order } = drawMap(LIBERTY_ROAD_LAYERS);
+
+    prepareBasemap(map);
+
+    expect(order().filter((id) => id.includes("+"))).toEqual([
+      "tunnel_motorway_link_casing+tunnel_service_track_casing",
+      "tunnel_secondary_tertiary_casing+tunnel_trunk_primary_casing",
+      "tunnel_trunk_primary+tunnel_motorway",
+      "road_secondary_tertiary_casing+road_trunk_primary_casing",
+      "bridge_motorway_link_casing+bridge_service_track_casing+bridge_link_casing",
+      "bridge_secondary_tertiary_casing+bridge_trunk_primary_casing+bridge_motorway_casing",
+      "bridge_trunk_primary+bridge_motorway",
+    ]);
+    expect(order()).toHaveLength(LIBERTY_ROAD_LAYERS.length - 9);
+    const color = createPropertyExpression(
+      screen.layerPaint("tunnel_motorway_link_casing+tunnel_service_track_casing")?.["line-color"],
+      "line-color",
+      latest.paint_line["line-color"] as unknown as StylePropertySpecification,
+    );
+    if (color.result !== "success") throw new Error(JSON.stringify(color.value));
+    const at = (properties: object) => color.value.evaluate({ zoom: 15 } as never, { type: 2, properties } as never);
+    expect(at({ class: "service" })).toEqual(Color.parse(palette.semantic.basemap_minor_road_casing));
+    expect(at({ class: "motorway" })).not.toEqual(Color.parse(palette.semantic.basemap_minor_road_casing));
   });
 });
 
