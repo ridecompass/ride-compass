@@ -108,7 +108,7 @@ describe("レイヤーを横断する要求", () => {
     expect(handle.layerOrder()).toEqual(before);
   });
 
-  // 式の誤りは例外にならず、そのレイヤーだけが黙って描かれない（代役地図は式を検証しない）。
+  // 地図の部品は足すときに宣言を検査せず、誤りはそのレイヤーだけが黙って描かれない形でしか出ない（代役地図は式を検証しない）。
   // 出せるものを全部出した状態の宣言を、MapLibreと同じ版のstyle検証へ通す。
   it("地図へ渡すソースとレイヤーは、すべてMapLibreのstyle検証を通る", () => {
     const { map, handle } = createRecordingMap();

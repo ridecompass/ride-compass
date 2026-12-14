@@ -14,7 +14,7 @@ export interface ViewBounds {
   readonly north: number;
 }
 
-/** 地図の中身（ソース・レイヤー・地物の状態）を記録する操作。ここから先は `recordingMap` へそのまま渡す。 */
+/** 地図の中身（ソース・レイヤー・地物の状態）を記録する操作と、足す口を持つ `style`。ここから先は `recordingMap` へそのまま渡す。 */
 const STYLE_OPERATIONS = [
   "getStyle",
   "getLayer",
@@ -30,6 +30,8 @@ const STYLE_OPERATIONS = [
   "setPaintProperty",
   "setLayoutProperty",
   "setFilter",
+  "style",
+  "_update",
 ] as const;
 
 const drawn: StandInMap[] = [];
