@@ -10,8 +10,6 @@
 - −10000mを下回る標高の扱い → 地理院の値の範囲（日本の陸地と湖底）では起きない
 """
 
-import io
-
 import numpy as np
 from hypothesis import given
 from hypothesis import strategies as st
