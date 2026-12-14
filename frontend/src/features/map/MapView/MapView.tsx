@@ -15,11 +15,7 @@ import type {
 } from "@/types/route";
 import type { RideConditions } from "@/features/map/regionApi";
 import { applyScene } from "@/features/map/scene/applyToMap";
-import {
-  spliceEndPoints,
-  type SplicedSegmentInput,
-  type SpliceStretchInput,
-} from "@/features/map/scene/sceneInputs";
+import { spliceEndPoints, type SplicedSegmentInput, type SpliceStretchInput } from "@/features/map/scene/sceneInputs";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { useMapCatalog } from "@/features/map/useMapCatalog";
