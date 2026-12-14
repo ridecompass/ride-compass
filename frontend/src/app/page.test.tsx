@@ -366,13 +366,14 @@ describe("ルートを作る", () => {
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
     expect(drawn("surface")).toBe(false);
 
-    // 凡例の行に避け方を添え、凡例のチェックで塗る道を絞る（塗る行の砂利を外すと、何も塗らない）。
+    // 凡例の行に避け方を添え、凡例のチェックで塗る道を絞る（通るの舗装も灰で塗るので、両方を外すと何も塗らない）。
     await user.click(
       within(list()).getByRole("button", { name: translate("map.legend.rowDetails", { label: "路面" }) }),
     );
     expect(within(list()).getByText(avoidanceLevelName("avoid"))).toBeInTheDocument();
     expect(within(list()).getByText(avoidanceLevelName("pass"))).toBeInTheDocument();
     await user.click(within(list()).getByRole("checkbox", { name: "砂利" }));
+    await user.click(within(list()).getByRole("checkbox", { name: "舗装" }));
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
     await user.click(within(list()).getByRole("checkbox", { name: "砂利" }));
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
