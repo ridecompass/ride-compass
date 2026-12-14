@@ -120,10 +120,5 @@
     ],
     "saturation_scale": 0.6,
     "icon_opacity_scale": 0.5
-  },
-  "basemap_muted": {
-    "saturation_scale": 0.1,
-    "ground_pull": 0.5,
-    "icon_opacity_scale": 0.4
   }
 }

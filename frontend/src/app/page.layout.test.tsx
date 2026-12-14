@@ -175,7 +175,7 @@ describe("画面の枠", () => {
     expect(painted(ROAD_CLASS_COLOR.light)).toBe(true);
 
     await chooseMapColor(translate("map.look.dark"));
-    const dark = themedPaint({ theme: "dark", muted: false }, basemap[0].paint)["background-color"];
+    const dark = themedPaint("dark", basemap[0].paint)["background-color"];
     expect(ground()).toBe(dark);
     expect([painted(ROAD_CLASS_COLOR.dark), painted(ROAD_CLASS_COLOR.light)]).toEqual([true, false]);
     await redraw();
@@ -197,7 +197,7 @@ describe("画面の枠", () => {
   it("地図の色を暗いにして開き直すと、基礎地図が描ける（`load`）前のスタイルが読めた時点で、本体の地図も全体図も基礎地図が暗い", async () => {
     serveWind();
     const basemap = [{ id: "background", type: "background", paint: { "background-color": "#f8f4f0" } }];
-    const dark = themedPaint({ theme: "dark", muted: false }, basemap[0].paint)["background-color"];
+    const dark = themedPaint("dark", basemap[0].paint)["background-color"];
     const { user, unmount } = renderHome();
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(screen.getByRole("checkbox", { name: "風" }));

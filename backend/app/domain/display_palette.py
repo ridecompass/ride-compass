@@ -161,7 +161,7 @@ SEMANTIC_COLORS: dict[str, str] = {
     # 道路タブで好む・避けるにした道の両脇の線。負荷の塗り（緑→赤）・選んだ区間の紫・乗り換えの橙と重ならない色にする。
     "avoidance_preferred": "#0d9488",
     "avoidance_avoided": "#db2777",
-    # 道路タブを地図で見ている間に、道路タブの段ごとに道を塗る線。灰色に薄めた基礎地図の上で段を読ませるので、
+    # 道路タブを地図で見ている間に、道路タブの段ごとに道を塗る線。基礎地図の道の白・灰の上で段を読ませるので、
     # 好む＝緑・避ける＝橙・通らない＝赤の信号の並びにし、「少し」の段は同じ色相の薄い色にする。詳細を見ている道の強調（`inspected`）の黄みと
     # 離すため、避けるは赤寄りの橙。色を持たない段（指定なし）の道は、色の付く段より沈む灰（`road_avoidance_unset`）で塗る。
     "road_avoidance_prefer": "#16a34a",
@@ -205,14 +205,6 @@ BASEMAP_DARK_SATURATION_SCALE = 0.6
 #: 暗い地図の基礎地図の絵の印（道の番号の標識・バス停・施設の印等）の不透明度に掛ける割合。絵は画像で色を変えられないので、
 #: 透かして暗い地へ沈める（1のままだと白い標識が暗い地図の上で光る）。
 BASEMAP_DARK_ICON_OPACITY_SCALE = 0.5
-#: 道路タブを地図で見ている間の、灰色に薄めた基礎地図。地の明るさ（明るい地図・暗い地図）で作った塗りの色の彩度に割合を
-#: 掛け、明るさを地色（`SEMANTIC_COLORS["basemap_ground"]`を同じ地の明るさで作った色）の明るさへ割合だけ寄せる（生成物
-#: `palette.json`の`basemap_muted`で配り、当てるのは画面）。地色へ寄せるので、暗い地図と重ねても暗いまま薄まる。絵の印は色を
-#: 変えられないので、不透明度に割合を掛けて沈める。
-BASEMAP_MUTED_SATURATION_SCALE = 0.1
-BASEMAP_MUTED_GROUND_PULL = 0.5
-BASEMAP_MUTED_ICON_OPACITY_SCALE = 0.4
-
 #: 暗い地図の上の役割の色。暗い地に対してコントラスト比3:1を割る色だけを差し替える（差し替えない色は`GROUND_CONTRAST_EXEMPTIONS`）。
 SEMANTIC_COLORS_ON_DARK: dict[str, str] = {
     **SEMANTIC_COLORS,

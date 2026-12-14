@@ -2,13 +2,13 @@
 
 ## 責務
 
-地図に重ねる色・濃さの読み方と、基礎地図の見え方（暗い地図・道路タブの段を道に塗る間の薄めた地図）。色と寸法の値は backend が宣言し、画面はどの値を使うかだけを持つ。
+地図に重ねる色・濃さの読み方と、基礎地図の見え方（暗い地図）。色と寸法の値は backend が宣言し、画面はどの値を使うかだけを持つ。
 
 **対象ファイル**
 
 | ファイル | 責務 |
 |---|---|
-| `features/map/basemapTheme.ts`・`lib/mapTheme.ts` | 基礎地図の色の塗りを見え方（地の明るさと、道路タブの段を塗っている間の灰色に薄めた地図）に合わせる（下記「暗い地図」・[地図: 静的レイヤー・道路表示](static-map-layers.md)「道路タブの段」）。地の明るさの型は、メニュー（`components/`）も読むので`lib/`に置く |
+| `features/map/basemapTheme.ts`・`lib/mapTheme.ts` | 基礎地図の色の塗りを地の明るさに合わせる（下記「暗い地図」）。地の明るさの型は、メニュー（`components/`）も読むので`lib/`に置く |
 | `lib/rgbHsl.ts` | 色の16進とRGB・HSLの読み替え（`lib/rgbHsl.ts: hexToRgb`・`lib/rgbHsl.ts: rgbToHsl`）。基礎地図を暗くする規則（`basemapTheme.ts`）と、値の段の両端の色の間を補う所（`lib/mapDisplay/valueScale.ts`）が同じ読み替えを使う |
 
 ## 地図全体で共有する配色の読み方
@@ -165,8 +165,4 @@ ON/OFFで入れ替わる）。
   （`lib/mapTheme.ts: semanticColorsOn`。ルートの線）と、`features/map/scene/groups/regulationLayers.ts`（規制の参考の層の縞・帯・点。地図の絵は地の明るさごとに別のidで作る——同じidの絵は描き直されない）と、`features/map/scene/groups/footpaths.ts: footpathColor`（歩行者用の道の線）。
   縁取りを持たずに地へ直に塗る役割の色は、どちらの地に対してもコントラスト比3:1を割らない。割ってよい役割と地は、理由とともに`domain/display_palette.py: GROUND_CONTRAST_EXEMPTIONS`が持つ（縁取り・白い縁の上に描く印、絵の台の上の色、片方の地でだけ描く色等）。
   道のりのグラフ等、地図の外の部品はパネルの上にあるので、明るい地用の色を使う。
-- **道路タブの段を塗っている間は、基礎地図を灰色に薄める**（`features/map/scene/sceneInputs.ts: basemapLookOf`）。地の明るさで作った塗りの色の
-  彩度を落とし、明るさを地色（`basemap_ground`を同じ地の明るさで作った色）の明るさへ寄せ、絵の印をさらに透かす。規則の値は
-  `domain/display_palette.py: BASEMAP_MUTED_SATURATION_SCALE`・`BASEMAP_MUTED_GROUND_PULL`・`BASEMAP_MUTED_ICON_OPACITY_SCALE`が持ち、
-  `palette.json`の`basemap_muted`で届く。地色へ寄せるので、暗い地図と重ねても暗いまま薄まる。当てる道は暗い地図と同じ（`themeBasemap`が
-  今当てている見え方と比べ、違えば記録から当て直す）。
+- **道路タブの段を道に塗っている間も、基礎地図はそのまま出す**（灰色に薄めると、塗った道の周りの地図が読めなくなる）。

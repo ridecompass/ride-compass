@@ -178,8 +178,7 @@ export function useMapView({
     if (zoom !== undefined) setZoomFocus({ zoom });
   };
   const debouncedHidden = useDebouncedValue(hidden, LEGEND_FILTER_DEBOUNCE_MS);
-  // 道路の色を避け方ごとにしているか。している間は、出している道の層の道（凡例で隠した行を除く）を道路タブの避け方の色で塗り、
-  // 下の地図を薄める。
+  // 道路の色を避け方ごとにしているか。している間は、出している道の層の道（凡例で隠した行を除く）を道路タブの避け方の色で塗る。
   const [roadColoring, setRoadColoring] = useStoredState<RoadColoring>(
     "ridecompass:road-coloring",
     t("stored.roadColoring"),
