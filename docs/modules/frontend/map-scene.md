@@ -25,7 +25,8 @@
 | `components/BaseMap/StaticMap.tsx` | 線の範囲へ寄せて出す小さな基礎地図の枠（地図を作る・描けるまで読み込み中の札・範囲へ寄せる・片付け）。地点の検索の候補の地図（`features/route/PlaceSearch/CandidatesMap.tsx`）と走行ログの地図（`features/map/RideTrackMap/RideTrackMap.tsx`）が使い、載せるもの（印・線）は呼ぶ側が作った地図へ当てる。線が変わったら地図を作り直す |
 | `components/BaseMap/MapLoadingBadge.tsx` | 基礎地図が描けるまで地図の中央に出す読み込み中の札（一般の地図・全体図・小さな静的地図が使う） |
 | `components/BaseMap/locationMark.ts` | 現在地の印の要素（青い点と白い縁、スマホが向いている方角の扇形）。一般の地図の走行モード（`useRideFollow.ts`）と地点の検索の候補の地図が使う |
-| `features/map/layers/mapStyleOps.ts` | 地図インスタンスへの低水準操作（スタイル読み込み後の実行・面レイヤーの差し込み位置・基礎地図の細い道の縁取りの描き替え・基礎地図の見え方・ズーム依存のicon-size式）。このアプリのどのレイヤーかを知らないものだけを置く |
+| `features/map/layers/mapStyleOps.ts` | 地図インスタンスへの低水準操作（スタイル読み込み後の実行・面レイヤーの差し込み位置・基礎地図の細い道の縁取りの描き替え・基礎地図の道の線の層のまとめ・基礎地図の見え方・ズーム依存のicon-size式）。このアプリのどのレイヤーかを知らないものだけを置く。まとめる前の配信元の層は`features/map/layers/mapStyleOps.ts: deliveredBasemapLayers`が返す |
+| `features/map/layers/basemapRoadLines.ts` | 基礎地図の道の線の層のうち、描いた画素を変えずにまとめられる組と、まとめた層の形を求める（`features/map/layers/basemapRoadLines.ts: mergeRoadLines`）。地図を触らない |
 
 ## 表示層の実装（`scene/applyMapScene.ts`）
 
@@ -95,6 +96,14 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 より細い道が目立って地図の釣り合いが崩れるので、その比を割らない範囲で明るさを留める。色別標高図はタイルの画素ごとに
 色が違うので、そこでは測らない。層はidで名指す——縁取りかどうかはスキーマの語彙（`class`）では分からず、配信元のスタイルの
 層の並びにしか無い。スタイルが層を改名すると黙って当たらなくなる。
+
+**基礎地図の道の線は、描いた画素を変えずに層の数を減らす**。MapLibreは層ごと・タイルごとに描く手間がかかるので、絞り込みだけが違う
+道の線の層が並ぶほど地図を動かすのが重くなる。`prepareBasemap`は細い道の縁取りを描き替えたあと、並びが続く道の線の層のうち
+まとめても描いた画素が変わらない組を、組の最後の層の位置で1つの層に置き換える（組の決め方は`features/map/layers/basemapRoadLines.ts: mergeRoadLines`）。
+層ごとに違う値は道の種類（`class`）で引く式にし、層の前後は`line-sort-key`で保つ。地物ごとに引く値のうちズームでも変わるものは、
+MapLibreがタイルのズームとその1つ上でだけ求めて間を結ぶので、ズームの区切りが整数でない値を持つ層はまとめない（まとめるとその前後の
+ズームで太さ・濃さが変わる）。まとめた層のidは元の層のidを`+`でつないだもので、元の層のidで基礎地図の層を名指す処理
+（道の太さの読み取り等）は、まとめる前の配信元の層を読む。
 
 同じ`prepareBasemap`が、基礎地図の店・施設（`source-layer`が`poi`のレイヤー全部。libertyでは`poi_r1`・`poi_r7`・
 `poi_r20`・`poi_transit`）の配信元の絞りを記録する。**このアプリの点の層の行が出ている間だけ、同じ種類の基礎地図の印を隠す**

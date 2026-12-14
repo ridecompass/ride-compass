@@ -33,7 +33,7 @@ const ROAD_NETWORK_SOURCE_LAYER = "transportation";
 /** 橋・トンネルでない道の線の層（縁取りがあれば縁取り。縁取りが道の外側の太さ）。橋・トンネルの層も同じ太さで描く。 */
 const ROAD_LINE_LAYER_ID = /^road_/;
 
-type Stops = { readonly base: number; readonly stops: readonly (readonly [number, number])[] };
+export type Stops = { readonly base: number; readonly stops: readonly (readonly [number, number])[] };
 
 /** 背景の地図の線の太さの式（ズームの指数の補間）を、底と区切りに読む。ほかの形は読めないので投げる（背景の地図の書き方が変わった
  * ことを、太さを黙って変えずに知らせる）。 */
@@ -75,7 +75,7 @@ function widthLayerOf(layers: readonly LayerSpecification[], basemapClass: strin
 
 /** 区切り`stops`の指数`base`の補間の、ズーム`zoom`の値（区切りの外は端の値。地図のライブラリの補間と同じ式）。式の評価器
  * （`@maplibre/maplibre-gl-style-spec`）は開発の依存にしか無く、画面に積むと地図のライブラリの中身と二重になるので自前で持つ。 */
-function valueAt({ base, stops }: Stops, zoom: number): number {
+export function valueAt({ base, stops }: Stops, zoom: number): number {
   const [first, last] = [stops[0], stops[stops.length - 1]];
   if (zoom <= first[0]) return first[1];
   if (zoom >= last[0]) return last[1];
