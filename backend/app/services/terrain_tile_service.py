@@ -4,7 +4,7 @@
 タイルに値の無い画素がある間だけ、次の製品のタイルを読んで埋める。欠けの無い所が読むのは1枚。
 **下の製品の値は、上の製品との差を足してから埋める**（`_filled`）。上の製品が空ける画素の多くは川・池の水面で、10mの製品
 （等高線から作る格子）は狭く深い川の溝を拾えず、そのまま埋めると川が両岸より高い台になる。差は両方に値のある画素で測り、
-空いた画素へはGDALの穴埋め（逆距離の重み）で広げる——川は両岸の上の製品の値に寄り、上の製品の整備区域の外では
+空いた画素へはGDALの穴埋め（逆距離の重み）で広げてならす——川は両岸の上の製品の値に寄り、上の製品の整備区域の外では
 製品どうしの差（陸ではわずか）を足すだけで下の製品の起伏が残る。製品の上限より細かいズームでは、
 その製品の上限のズームのタイルの、そのタイルに当たる部分を引き伸ばして使う。どの製品にも値の無い画素は海抜0mにする
 （`infrastructure/gsi_dem_png.py`）。置き場の標高タイルを点で引く`infrastructure/dem_elevation.py: elevations_at`へは寄せない
@@ -34,7 +34,7 @@ from app.infrastructure.gsi_tile_client import GsiTileClient  # noqa: E402
 from app.infrastructure.http_client import UPSTREAM_NOT_FOUND, UpstreamNotFound  # noqa: E402
 
 #: 配るタイルのURLへ入る版。ブラウザはタイルを`immutable`で覚えるので、同じ座標の画素を変える変換の変更のたびに上げる。
-TERRAIN_TILE_REVISION = "2"
+TERRAIN_TILE_REVISION = "3"
 
 
 def _grid(png: bytes, z: int, x: int, y: int, zoom: int) -> tuple[np.ndarray, np.ndarray]:
@@ -63,8 +63,11 @@ def _filled(signed: np.ndarray, missing: np.ndarray, values: np.ndarray, absent:
     known = ~missing & ~absent
     delta = np.where(known, signed - values, 0).astype(np.float32)
     if known.any():
-        # 探す距離をタイルの対角線にして、どの空いた画素にも差を届ける（届かない画素は0のまま残る）。
-        delta = fillnodata(delta, mask=known.astype(np.uint8), max_search_distance=math.hypot(*signed.shape))
+        # 探す距離をタイルの対角線にして、どの空いた画素にも差を届ける（届かない画素は0のまま残る）。穴埋めは4方向の円錐で
+        # 値を探して岸の1画素の凹凸を直線に沿って運び、陰影に放射状の筋を出すので、埋めた画素をならして消す（ならす回数の根拠は
+        # docs/modules/backend/weather-dynamic-layers.md「標高タイルの変換」）。
+        delta = fillnodata(delta, mask=known.astype(np.uint8), max_search_distance=math.hypot(*signed.shape),
+                           smoothing_iterations=50)
     return np.where(missing & ~absent, values + np.rint(delta).astype(np.int64), signed)
 
 
