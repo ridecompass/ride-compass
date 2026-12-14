@@ -19,16 +19,9 @@ from hypothesis.extra.numpy import arrays
 from PIL import Image
 
 from tests.source_ingest import gsi_dem_png
-from tests.tile_images import encode, terrain_rgb
+from tests.tile_images import encode, terrain_rgb, terrain_rgb_meters
 
 GSI_NO_DATA = (128, 0, 0)
-
-
-def terrain_rgb_meters(png: bytes) -> np.ndarray:
-    with Image.open(io.BytesIO(png)) as image:
-        assert image.mode == "RGB"
-        rgb = np.asarray(image, dtype=np.int64)
-    return -10000 + (rgb[:, :, 0] * 256 * 256 + rgb[:, :, 1] * 256 + rgb[:, :, 2]) * 0.1
 
 
 # 日本の湖底（−400m程度）から富士山頂（3776m）までを余裕を持って覆う。

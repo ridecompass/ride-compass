@@ -142,6 +142,7 @@ from app.domain.display_palette import (
     resolved_display_axes,
 )
 from app.api.routers.gsi_tile import TERRAIN_TILE_URL
+from app.services.terrain_tile_service import TERRAIN_TILE_REVISION
 from app.domain.gsi_tiles import (
     GSI_TILE_SIZE_PX,
     RELIEF_ATTRIBUTION,
@@ -366,7 +367,8 @@ def main() -> None:
                     "attribution": RELIEF_ATTRIBUTION,
                 },
                 "terrain": {
-                    "tile_url": TERRAIN_TILE_URL,
+                    # 変換の版をURLに入れ、ブラウザが覚えた前の変換のタイルを読ませない。
+                    "tile_url": f"{TERRAIN_TILE_URL}?v={TERRAIN_TILE_REVISION}",
                     "max_zoom": TERRAIN_MAX_ZOOM,
                     # 陰影の口は、元の標高タイルを同じ一辺のまま Terrain-RGB へ移して返す。
                     "tile_size_px": GSI_TILE_SIZE_PX,
