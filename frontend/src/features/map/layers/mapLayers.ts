@@ -110,7 +110,7 @@ function declaredLayer(spec: {
 export const LENS_LAYER_MIN_ZOOM = declaredLayer(mapDisplay.axisLayers.dedicated).minZoom;
 
 /** レイヤーの一覧を組むのに要る項目。 */
-type LayerCatalog = Pick<MapCatalog, "lenses" | "accidentYears" | "roadLayers">;
+type LayerCatalog = Pick<MapCatalog, "lenses" | "accidentYears" | "roadLayers" | "avoidanceHeadings">;
 
 const CATEGORY_KEYS: ReadonlySet<string> = new Set(MAP_LAYER_CATEGORY_ORDER);
 
@@ -119,7 +119,12 @@ function knownCategory(key: string): MapLayerCategory | null {
   return CATEGORY_KEYS.has(key) ? (key as MapLayerCategory) : null;
 }
 
-export function buildMapLayers({ lenses, accidentYears, roadLayers }: LayerCatalog): readonly MapLayerDescriptor[] {
+export function buildMapLayers({
+  lenses,
+  accidentYears,
+  roadLayers,
+  avoidanceHeadings,
+}: LayerCatalog): readonly MapLayerDescriptor[] {
   // 取れていないときは年に触れない（既定の年を出すと、それが正しいように見える）。
   const accidentCoverage = coverageYearsLabel(accidentYears);
   const staticLayers = mapDisplay.layers.map((layer): ChipLayerDescriptor => {
@@ -142,9 +147,13 @@ export function buildMapLayers({ lenses, accidentYears, roadLayers }: LayerCatal
     description: layer.description.join(""),
     panelHint: layer.panel_hint.length > 0 ? layer.panel_hint : undefined,
   }));
+  // 道路タブの見出しになっている層は、見出しの並びで先に置く（ほかの層は宣言の並びのまま後に続く）。一覧と道路タブの並びが揃う。
+  const headingRank = (layer: ChipLayerDescriptor) => {
+    const index = avoidanceHeadings.indexOf(layer.id);
+    return index < 0 ? avoidanceHeadings.length : index;
+  };
   return [
-    ...staticLayers,
-    ...roadLayerChips,
+    ...[...staticLayers, ...roadLayerChips].sort((a, b) => headingRank(a) - headingRank(b)),
     // レンズは費用の軸の一覧から作る。チップには出ないが、地図の組み立てが情報源をここから引く（無いと描く時点で落ちる）。
     ...lenses.map((lens): LensLayerDescriptor => ({
       id: lensMapLayerId(lens.lensId),

@@ -130,7 +130,7 @@ export default function MapOverlayControls({
     return [
       <section key={group} aria-label={label} className="flex flex-col">
         <div className="flex items-center gap-1">
-          <h3 className={cn(textVariants({ variant: "label" }), "m-0 min-w-0 flex-1")}>
+          <h3 className={cn(textVariants({ variant: "note" }), "m-0 min-w-0 flex-1 font-bold")}>
             <Button
               variant="ghost"
               size="bare"
@@ -147,7 +147,7 @@ export default function MapOverlayControls({
             </Button>
           </h3>
           {!choosing && (
-            <Button variant="text" size="xs" onClick={() => setChoosingGroup(group)} usage={t("chooseItemsUsage")}>
+            <Button variant="ghost" size="xs" onClick={() => setChoosingGroup(group)} usage={t("chooseItemsUsage")}>
               <AddMark />
               {unlistedCount > 0 ? t("chooseItemsWithHidden", { count: String(unlistedCount) }) : t("chooseItems")}
             </Button>
@@ -167,6 +167,7 @@ export default function MapOverlayControls({
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1">
                   <span className="text-caption font-bold text-muted">{t("roadColoring")}</span>
                   <ToggleGroup
+                    variant="compact"
                     value={roadColoring.value}
                     onValueChange={(next) => roadColoring.onChange(next === "avoidance" ? "avoidance" : "class")}
                     aria-label={t("roadColoring")}
@@ -235,9 +236,9 @@ export default function MapOverlayControls({
         align="start"
         aria-label={listName}
         scroll
-        className={cn(FLOATING_PANEL_CLASS, "w-72")}
+        className={cn(FLOATING_PANEL_CLASS, "w-80")}
       >
-        <p className={cn(textVariants({ variant: "heading" }), "m-0")}>{listName}</p>
+        <p className={cn(textVariants({ variant: "body" }), "m-0 font-bold")}>{listName}</p>
         <Tabs value={tab} onValueChange={(value) => onTabChange(value as MapOverlayTab)}>
           <TabsList className="mt-1 mb-3">
             <TabsTrigger value="layers" usage={t("layersTabUsage")}>

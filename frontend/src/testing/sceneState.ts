@@ -35,6 +35,7 @@ export function sceneState(overrides: SceneStateOverrides = {}): SceneState {
       roadAvoidance: { levels: [], rows: [] },
       roadColorByAvoidance: false,
       roadAvoidanceShown: false,
+      footpathAvoidance: null,
       lensTileUrl: undefined,
       wayConditions: {},
       roadSurfaceFrame: undefined,

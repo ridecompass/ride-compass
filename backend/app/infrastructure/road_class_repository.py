@@ -19,6 +19,7 @@ from app.infrastructure.road_class_models import (
     RoadAvoidanceOverrideRow,
     RoadClassConditionRow,
     RoadClassConditionTermRow,
+    RoadClassGroupRow,
     RoadClassificationRow,
     RoadClassRoleRow,
     RoadClassRow,
@@ -77,7 +78,7 @@ async def replace_road_class_rows(session: AsyncSession, definitions: RoadClassD
     for row_type in (
         RoadClassConditionTermRow, RoadClassConditionRow, RoadRollingResistanceClassRow, RoadRollingResistanceRow,
         RoadClassRoleRow, RoadAvoidanceOverrideRow, RoadAvoidanceClassificationRow, RoadMapLayerRow,
-        RoadClassRow, RoadClassificationRow,
+        RoadClassRow, RoadClassGroupRow, RoadClassificationRow,
     ):
         await session.execute(delete(row_type))
     session.add_all([
@@ -89,7 +90,7 @@ async def replace_road_class_rows(session: AsyncSession, definitions: RoadClassD
                 for condition in r.conditions
             ])
             for class_key, r in c.classes.items()
-        })
+        }, groups={group_key: _row(RoadClassGroupRow, g, group_key=group_key) for group_key, g in c.groups.items()})
         for key, c in definitions.classifications.items()
     ])
     session.add_all(_row(RoadMapLayerRow, layer, classification_key=key) for key, layer in definitions.map_layers.items())

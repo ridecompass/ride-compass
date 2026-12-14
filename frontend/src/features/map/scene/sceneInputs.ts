@@ -38,7 +38,7 @@ import { POINT_TILE_LAYERS } from "./groups/points";
 import { FOOTPATH } from "./groups/footpaths";
 import { ROAD_LINE_TILE_LAYER, roadTilesFrom } from "./groups/roadLines";
 import type { BasemapLook } from "@/features/map/basemapTheme";
-import type { AvoidanceChoice } from "@/lib/roadAvoidance";
+import type { AvoidanceChoice, LevelPaint } from "@/lib/roadAvoidance";
 import type { RouteState } from "./groups/routes";
 import { weatherElementKey, type WeatherState } from "./groups/weather";
 import type { SceneInputs } from "./buildScene";
@@ -88,6 +88,8 @@ export interface SceneLook {
   readonly roadColorByAvoidance: boolean;
   /** 道路タブの避け方を道に塗っているか（避け方ごとの間に、出している層に塗る行がある）。 */
   readonly roadAvoidanceShown: boolean;
+  /** 道路の色を避け方ごとにしている間の、歩行者用の道の扱いの段（`mapDisplay.footpath.avoidanceLevel`）。していなければ null。 */
+  readonly footpathAvoidance: LevelPaint | null;
   /** 塗っているレンズのタイルのURL（`lensTiles.ts: useLensTileUrl`。取れない間はnullかundefined）。 */
   readonly lensTileUrl: string | null | undefined;
   /** 道の値の式が読む走る条件。 */
@@ -266,6 +268,7 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       visible,
       hiddenKeys,
       theme: props.look.mapTheme,
+      avoidance: props.look.footpathAvoidance,
     },
     axis: axisStateFrom(props),
     point: {

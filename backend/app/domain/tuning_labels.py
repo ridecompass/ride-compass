@@ -5,7 +5,7 @@
 """
 
 from app.domain.model_settings import ModelSettings
-from app.domain.road_classes import RoadClassDefinitions, by_sort_order
+from app.domain.road_classes import RoadClassDefinitions
 from app.domain.strict_model import StrictModel
 from app.domain.traffic import stop_parameter_subjects
 from app.domain.tuning import Tuning, TuningParameter, tuning_parameters_by_effect
@@ -33,7 +33,7 @@ def _rolling_resistance_subjects(definitions: RoadClassDefinitions) -> dict[str,
         return {}
     ids = definitions.rolling_resistance_tuning_ids()
     subjects: dict[str, tuple[str, ...]] = {}
-    for class_key, road_class in by_sort_order(definitions.classifications[key].classes):
+    for class_key, road_class in definitions.classifications[key].ordered_classes():
         if (tuning_id := ids.get(class_key)) is not None:
             subjects[tuning_id] = (*subjects.get(tuning_id, ()), road_class.label)
     return subjects

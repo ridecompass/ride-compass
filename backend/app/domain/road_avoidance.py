@@ -16,7 +16,6 @@ from app.domain.road_classes import (
     AvoidanceOverride,
     RoadClass,
     RoadClassDefinitions,
-    by_sort_order,
     class_material_id,
     published_map_layers,
 )
@@ -96,7 +95,7 @@ def avoidance_rows(definitions: RoadClassDefinitions) -> list[AvoidanceRow]:
         avoidance = definitions.avoidance_classifications.get(key)
         if avoidance is None:
             continue
-        for class_key, road_class in by_sort_order(definitions.classifications[key].classes):
+        for class_key, road_class in definitions.classifications[key].ordered_classes():
             override = avoidance.overrides.get(class_key)
             if override is None or override.selectable:
                 rows.append(AvoidanceRow(key, class_key, road_class, override))

@@ -162,13 +162,14 @@ SEMANTIC_COLORS: dict[str, str] = {
     "avoidance_preferred": "#0d9488",
     "avoidance_avoided": "#db2777",
     # 道路タブを地図で見ている間に、道路タブの段ごとに道を塗る線。灰色に薄めた基礎地図の上で段を読ませるので、
-    # 好む＝緑・避ける＝橙・通らない＝赤の信号の並びにし、「少し」の段は同じ色相の薄い色にする（通るは塗らない）。詳細を見ている道の強調（`inspected`）の黄みと
-    # 離すため、避けるは赤寄りの橙。
+    # 好む＝緑・避ける＝橙・通らない＝赤の信号の並びにし、「少し」の段は同じ色相の薄い色にする。詳細を見ている道の強調（`inspected`）の黄みと
+    # 離すため、避けるは赤寄りの橙。色を持たない段（指定なし）の道は、色の付く段より沈む灰（`road_avoidance_unset`）で塗る。
     "road_avoidance_prefer": "#16a34a",
     "road_avoidance_slight_prefer": "#86efac",
     "road_avoidance_slight_avoid": "#fdba74",
     "road_avoidance_avoid": "#ea580c",
     "road_avoidance_exclude": "#dc2626",
+    "road_avoidance_unset": "#9ca3af",
     # 自転車がいつも通れない道の縞（赤白。工事の柵と同じ模様で「入るな」と読ませる）と、一方通行の道の走れる向きの帯（一方通行の
     # 標識と同じ青の帯に白の山形）。どちらも道にかぶせる模様で、ほかの層の線の色（負荷の緑〜赤・道の区分の色）と模様で見分ける。
     "legal_stripe": "#dc2626",
@@ -248,6 +249,7 @@ GROUND_CONTRAST_EXEMPTIONS: dict[str, GroundContrastExemption] = {
     "inspected": GroundContrastExemption(("light",), "詳細を見ている道の黄は、濃くすると道路タブの避けるの橙に寄る"),
     "road_avoidance_slight_prefer": GroundContrastExemption(("light",), "「少し好む」は好むの緑の薄い色で段を示す"),
     "road_avoidance_slight_avoid": GroundContrastExemption(("light",), "「少し避ける」は避けるの橙の薄い色で段を示す"),
+    "road_avoidance_unset": GroundContrastExemption(("light",), "指定の無い道は、色の付く段より沈ませる"),
     # 地に直に塗らない色。
     "no_data": GroundContrastExemption(("light",), "値が無い道は薄く描き、線が見える下限を別に持つ"),
     "neutral": GroundContrastExemption(("light",), "ルートの線の色で、暗い縁取りの上に描く"),

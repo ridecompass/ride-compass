@@ -20,6 +20,7 @@ function build(state: Partial<FootpathState> = {}) {
     visible: { [FOOTPATH.layerId]: true },
     hiddenKeys: {},
     theme: "light",
+    avoidance: null,
     ...state,
   });
 }
@@ -43,7 +44,7 @@ describe("歩行者用の道の層", () => {
   });
 
   it("凡例で隠した行の種類と、層を切っている間は描かない", () => {
-    const [legend] = footpathLegendAxes("light");
+    const [legend] = footpathLegendAxes("light", null);
     const hiddenKey = legend!.entries[0]!.key;
 
     expect(drawn({ hiddenKeys: { [legend!.axisId]: [hiddenKey] } }).map((lines) => lines.length)).toEqual(
@@ -58,5 +59,18 @@ describe("歩行者用の道の層", () => {
     );
 
     expect(colors).toEqual(new Set([palette.semantic_on_dark[FOOTPATH.color]]));
+  });
+
+  it("道路の色を避け方ごとにしている間は、この道の扱いの段の色で描き、凡例の行にその段の名前を添える", () => {
+    const avoidance = { name: "段の名前", color: "#123456" };
+    const colors = new Set(
+      build({ avoidance }).layers.flatMap((layer) => (layer.type === "line" ? [layer.paint["line-color"]] : [])),
+    );
+    const [legend] = footpathLegendAxes("light", avoidance);
+
+    expect(colors).toEqual(new Set([avoidance.color]));
+    expect(legend!.entries.map((entry) => [entry.color, entry.note])).toEqual(
+      KINDS.map(() => [avoidance.color, avoidance.name]),
+    );
   });
 });
