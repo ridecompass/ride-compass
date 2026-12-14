@@ -15,7 +15,7 @@ import { mapDisplay } from "@/types/generated/mapDisplay";
 
 import { POINT_LAYERS, type PointLayer } from "@/lib/mapDisplay/pointLayers";
 
-import { POINT_IMAGES, pointGroup } from "./points";
+import { POINT_ICONS, pointGroup } from "./points";
 
 /** 寄せた地図の倍率。 */
 const NEAR_ZOOM = 20;
@@ -42,7 +42,7 @@ function representative(layer: PointLayer, count?: number): Record<string, unkno
 }
 
 describe("重なった印", () => {
-  const registered = new Set(POINT_IMAGES.map((image) => image.id));
+  const registered = new Set(POINT_ICONS.map((icon) => icon.id));
 
   // 登録していない名前の絵を引くと点が出ない。重なりの設定（`icon-allow-overlap`等）は既定（ぶつかる印は描かない）を上書きしない
   // ——上書きすると、重なった印が積み重なり、残す順も効かなくなる。
