@@ -1,4 +1,3 @@
-import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";
 import type { RoadAvoidanceOverride, RoadAvoidanceView, RoadMapLayerView } from "@/types/route";
 
@@ -100,34 +99,6 @@ export function classKeysByStrength(choice: AvoidanceChoice, layer: RoadMapLayer
 
 /** 道の線の層の区分ごとの、今の避け方の名前と、地図に塗る色。 */
 export type ClassAvoidance = ReadonlyMap<string, LevelPaint>;
-
-/** 道の線の層（`layerIds`）に無い行（見出しが層でない行。いつも通れない道）の、避け方ごとの凡例の行。小見出しは行の見出しの名前で、
- * 見本と添えは行の段の色と名前。道路タブで選べない行と同じく、凡例でも隠せない。配られていない段の行は出さない。 */
-export function unlayeredAvoidanceEntries(
-  avoidance: RoadAvoidanceView,
-  chosen: RoadAvoidanceOverride,
-  theme: MapTheme,
-  layerIds: ReadonlySet<string>,
-): readonly LegendEntry[] {
-  const headings = new Map(avoidance.sections.map((section) => [section.key, section.label]));
-  return avoidance.rows.flatMap((row) => {
-    const paint = layerIds.has(row.heading) ? undefined : levelPaintOf(avoidance, avoidanceLevelOf(row, chosen), theme);
-    return paint === undefined
-      ? []
-      : [
-          {
-            key: row.key,
-            label: row.label,
-            description: row.description,
-            color: paint.color,
-            note: paint.name,
-            line: true as const,
-            group: headings.get(row.heading) ?? null,
-            fixed: true as const,
-          },
-        ];
-  });
-}
 
 /** 道の線の層`layerId`の区分ごとの避け方。避け方の行の無い区分は持たない。 */
 export function classAvoidanceOf(

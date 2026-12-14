@@ -38,8 +38,7 @@ function legendSwatchStyle(entry: LegendEntry): CSSProperties {
 }
 
 /** 凡例をチェックボックスの縦の一覧として描く。行の中身はチェックボックス+見本+ラベルと、行の説明の（i）（`LegendRow`）。
- * 小見出し（`LegendEntry.group`）を持つ行は、続く同じ小見出しの下にまとめる。隠せない行（`LegendEntry.fixed`）はチェックを出さず、
- * 同じ幅を空けて見本の位置を揃える。
+ * 小見出し（`LegendEntry.group`）を持つ行は、続く同じ小見出しの下にまとめる。
  * ラベルは言葉の切れ目で折り、切れ目の無い長い語だけ語の中で折る（狭い凡例の箱から横にはみ出さない）。添え（`note`）は
  * 縮めず同じ行の右に置く。 */
 export default function LegendCheckboxList({
@@ -79,9 +78,7 @@ export default function LegendCheckboxList({
               <li key={entry.key} className={entry.isFallback ? rowFallbackClassName : undefined}>
                 <LegendRow entry={entry}>
                   <label className="text-caption flex items-center gap-1.5 break-words">
-                    {entry.fixed ? (
-                      <span aria-hidden="true" className="size-7 flex-none" />
-                    ) : onZoomToShow ? (
+                    {onZoomToShow ? (
                       <ZoomToShowButton target={entry.label} onPress={onZoomToShow} />
                     ) : (
                       <Checkbox

@@ -220,7 +220,7 @@ describe("useMapView", () => {
     expect(result.current.overlayControls.anyLegendHidden).toBe(true);
   });
 
-  it("道路の色を避け方ごとにすると、区分を塗る層の凡例の先頭に層に無い行（いつも通れない道）が隠せない行として並んでどの区分の道でも塗り、層の区分を全部隠すと行も塗りも消える", async () => {
+  it("道路の色を避け方ごとにすると、層に無い行（いつも通れない道）は道の凡例に並べずにどの区分の道でも塗り、層の区分を全部隠すと塗りも消える", async () => {
     const layer = roadMapLayer("surface", { category: "roadCondition", classes: [roadClass("paved")] });
     serve(
       Response.json(
@@ -248,18 +248,12 @@ describe("useMapView", () => {
     act(() => result.current.overlayControls.onToggle("surface", true));
     const motorwayShown = () => result.current.look.roadAvoidance.rows.find((row) => row.section === "fixed")?.shown;
 
-    const legendKeys = () =>
-      chip(result, "surface")?.legendDetails?.[0].legend.map(({ key, fixed }) => ({ key, fixed }));
-    expect(legendKeys()).toEqual([
-      { key: "fixed.motorway", fixed: true },
-      { key: "paved", fixed: undefined },
-    ]);
+    expect(chip(result, "surface")?.legendDetails?.[0].legend.map(({ key }) => key)).toEqual(["paved"]);
     expect(motorwayShown()).toBe(true);
 
     act(() => result.current.overlayControls.onLegendEntryToggle("surface", "paved"));
 
     await waitFor(() => expect(motorwayShown()).toBe(false));
-    expect(legendKeys()).toEqual([{ key: "paved", fixed: undefined }]);
   });
 
   it("値の無い道の行を最初は隠す層は、「データなし」を地図でも凡例でも隠して始め、凡例で出すと次に開いたときも出たまま", async () => {
