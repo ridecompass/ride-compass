@@ -2443,6 +2443,17 @@
           "strength": {
             "type": "integer",
             "title": "Strength"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
           }
         },
         "additionalProperties": false,
@@ -2452,7 +2463,8 @@
           "name",
           "color",
           "color_on_dark",
-          "strength"
+          "strength",
+          "step"
         ],
         "title": "AvoidanceLevelView"
       },

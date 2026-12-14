@@ -1,5 +1,5 @@
 """`domain/road_avoidance.py: resolve_road_avoidance`——要求の避け方を、今の区分の行へ揃える規則と、
-`road_avoidance_masks`——区間が2つ以上の行に当たったときに効く段。
+`road_avoidance_masks`——区間が2つ以上の行に当たったときの段の組み方。
 
 ここで見ないもの:
 - 段の結果がいつも除く道と合わさって探索から除く区間になること → `test_hard_filters.py`
@@ -80,9 +80,39 @@ SYMMETRIC = multipliers(1.024, 0.9765625)
     ids=["少し好むと好むは好む", "通るは打ち消さない", "好むより大きく変える少し避ける", "少し避けるとなるべく避けるはなるべく避ける",
          "通らないは何より強い", "同じだけ変える反対側は避ける側", "少しの段でも同じだけ変える反対側は避ける側", "同じ段は先の行"],
 )
-def test_a_segment_in_two_rows_takes_the_level_that_changes_the_travel_time_most(levels, multiplier_of, scale, excluded, deciding):
-    """1つの区間が2つ以上の行に当たれば（分け方をまたいでも、1つの分け方の2つの区分でも）、「通る」から所要時間を一番大きく変える
-    段（倍率の対数の絶対値）が効く。弱い段が勝つと、同じ道に当たるもう一方の行の好み・避けが効かない。"""
+def test_a_segment_in_two_rows_of_one_classification_takes_the_level_that_changes_the_travel_time_most(
+        levels, multiplier_of, scale, excluded, deciding):
+    """1つの区間が1つの分け方の2つ以上の区分の行に当たれば、「通る」から所要時間を一番大きく変える段（倍率の対数の絶対値）が効く。
+    足すと、同じ道を2つの区分に入れた分け方ほど強く効く。"""
     masks = road_avoidance_masks({"class:kind": CategoricalColumn.encode(["a;b"])}, levels, multiplier_of, 1)
     assert (masks.cost_scale.tolist(), masks.excluded.tolist()) == ([scale], [excluded])
     assert masks.deciding_at(np.array([0])) == [(deciding, levels[deciding])]
+
+
+@pytest.mark.parametrize(
+    ("levels", "scale", "excluded", "deciding"),
+    [
+        ({"highway.primary": "slight_avoid", "cycleway.lane": "prefer"}, [CALIBRATED["slight_prefer"], CALIBRATED["slight_avoid"]],
+         [False, False], ["cycleway.lane", "highway.primary"]),
+        ({"highway.primary": "slight_avoid", "cycleway.lane": "slight_prefer"}, [1.0, CALIBRATED["slight_avoid"]],
+         [False, False], [None, "highway.primary"]),
+        ({"highway.primary": "avoid", "cycleway.lane": "slight_prefer"}, [CALIBRATED["slight_avoid"], CALIBRATED["avoid"]],
+         [False, False], ["highway.primary", "highway.primary"]),
+        ({"highway.primary": "avoid", "cycleway.lane": "slight_avoid"}, [CALIBRATED["avoid"], CALIBRATED["avoid"]],
+         [False, False], ["highway.primary", "highway.primary"]),
+        ({"highway.primary": "prefer", "cycleway.lane": "prefer"}, [CALIBRATED["prefer"], CALIBRATED["prefer"]],
+         [False, False], ["highway.primary", "highway.primary"]),
+        ({"highway.primary": "exclude", "cycleway.lane": "prefer"}, [1.0, 1.0], [True, True], ["highway.primary", "highway.primary"]),
+    ],
+    ids=["国道を少し避けても車線を好めば少し好む", "少し避けると少し好むは通る", "なるべく避けると少し好むは少し避ける",
+         "避ける段を足しても、なるべく避けるより強くしない", "好む段を足しても、好むより強くしない", "通らないは足さずに除く"],
+)
+def test_levels_of_rows_in_different_classifications_add_up(levels, scale, excluded, deciding):
+    """区間が分け方をまたいで2つ以上の行に当たれば、段の数を足して両端で止めた段が効く。足さないと、自転車レーンを好んでも、同じ道の
+    国道の避け方が和らがない。止めないと、分け方の数だけ倍率が強くなる。区間は自転車レーンのある国道と、無い国道。倍率を決めた行は、
+    組んだ段と同じ向きで一番強い行（組んで「通る」なら無い）。"""
+    columns = {"class:highway": CategoricalColumn.encode(["primary", "primary"]),
+               "class:cycleway": CategoricalColumn.encode(["lane", None])}
+    masks = road_avoidance_masks(columns, levels, CALIBRATED, 2)
+    assert (masks.cost_scale.tolist(), masks.excluded.tolist()) == (scale, excluded)
+    assert masks.deciding_at(np.array([0, 1])) == [None if key is None else (key, levels[key]) for key in deciding]

@@ -21,10 +21,14 @@ from app.domain.road_classes import (
 )
 from app.domain.tuning import Tuning
 
-#: 避け方の段。1つの区間が複数の行に当たれば、強い段（`level_strengths`）を取る。「通る」は何も指定していない扱いで、ほかの行の段を
+#: 避け方の段。1つの区間が複数の行に当たったときの組み方は`road_avoidance_masks`。「通る」は何も指定していない扱いで、ほかの行の段を
 #: 打ち消さない。
 AvoidanceLevel = Literal["pass", "slight_prefer", "prefer", "slight_avoid", "avoid", "exclude"]
 AVOIDANCE_LEVELS: tuple[AvoidanceLevel, ...] = get_args(AvoidanceLevel)
+#: 段→段の数（避ける側が正）。分け方をまたいで当たる行の段は、この数を足して両端で止めた段にする（`road_avoidance_masks`）。
+#: 「少し」の段は倍率の対数で「通る」との真ん中（`level_multipliers`）なので、数は半分。「通らない」は足さずに必ず効くので数を持たない。
+AVOIDANCE_LEVEL_STEPS: dict[AvoidanceLevel, int] = {"prefer": -2, "slight_prefer": -1, "pass": 0, "slight_avoid": 1, "avoid": 2}
+_LEVEL_OF_STEP: dict[int, AvoidanceLevel] = {step: level for level, step in AVOIDANCE_LEVEL_STEPS.items()}
 #: 段の画面の名前。
 AVOIDANCE_LEVEL_NAMES: dict[AvoidanceLevel, str] = {
     "pass": "通る",
@@ -40,15 +44,12 @@ def level_multipliers(tuning: Tuning) -> dict[AvoidanceLevel, float]:
     """段→その段の区間の所要時間に掛けて探索の費用にする倍率（代償には掛けない。`domain/ledger_costs.py`の費用の式）。
     「なるべく避ける」と「好む」はそれぞれの較正値（標準の人の好みの定義）で、「好む」は避ける側の逆数にしない——避けるのと
     好むのとで、道を選び替える強さが同じである理由は無い。「少し」の段はそれぞれの平方根（倍率の対数で「通る」との真ん中）。
-    「通らない」は探索から除くので無限大。"""
+    「通らない」は探索から除くので無限大。段の数（`AVOIDANCE_LEVEL_STEPS`）の端の段がそれぞれの較正値で、間の段は対数で等分する。"""
     avoid = tuning.checked("avoidance.avoid_cost_multiplier", lambda v: v >= 1, "1以上")
     prefer = tuning.checked("avoidance.prefer_cost_multiplier", lambda v: 0 < v <= 1, "0より大きく1以下")
+    top = max(AVOIDANCE_LEVEL_STEPS.values())
     return {
-        "pass": 1.0,
-        "slight_prefer": math.sqrt(prefer),
-        "prefer": prefer,
-        "slight_avoid": math.sqrt(avoid),
-        "avoid": avoid,
+        **{level: (avoid if step > 0 else prefer) ** (abs(step) / top) for level, step in AVOIDANCE_LEVEL_STEPS.items()},
         "exclude": math.inf,
     }
 
@@ -116,9 +117,9 @@ class RoadAvoidanceMasks:
 
     #: 「通らない」の行に当たる区間。
     excluded: np.ndarray
-    #: 区間の費用に掛ける倍率（当たる行の段のうち一番強い段の倍率。どの行にも当たらない区間と、通らない区間は1）。
+    #: 区間の費用に掛ける倍率（当たる行の段を組んだ段の倍率。`road_avoidance_masks`。どの行にも当たらない区間と、通らない区間は1）。
     cost_scale: np.ndarray
-    #: 区間ごとの、倍率を決めた行（`deciding_keys`の位置。どの行にも当たらない区間は-1）。同じ強さの行がいくつも当たれば先の行。
+    #: 区間ごとの、倍率を決めた行の代表（`deciding_keys`の位置。組んだ段が「通る」の区間と、どの行にも当たらない区間は-1）。
     deciding_row: np.ndarray
     #: `deciding_row`が指す行の鍵（`段の行の鍵`）と、その行の段。
     deciding_keys: tuple[str, ...]
@@ -137,14 +138,18 @@ def road_avoidance_masks(
     n: int,
 ) -> RoadAvoidanceMasks:
     """区分の列（`domain/road_classes.py: class_material_id`の鍵）と、行→段と、段→倍率（`level_multipliers`）から、区間ごとに
-    当たる行の段のうち一番強いもの（`level_strengths`）の倍率を求める。区間が分け方の2つ以上の区分に当たれば、当たった区分の行の
-    どれにも当たる。列の無い分け方の行と、どの区間も当たらない区分の行は、どの区間にも当たらない。"""
+    当たる行の段を組んだ倍率を求める。組み方は、分け方の中では当たる行の段のうち一番強いもの（`level_strengths`）を取り、分け方
+    どうしはその段の数（`AVOIDANCE_LEVEL_STEPS`）を足して両端で止めた段にする——道の種類を避けても、同じ道の自転車レーンを好めば
+    和らぐ。「通らない」の行に当たる区間は足さずに除く。区間が分け方の2つ以上の区分に当たれば、当たった区分の行のどれにも当たる。
+    列の無い分け方の行と、どの区間も当たらない区分の行は、どの区間にも当たらない。
+
+    倍率を決めた行の代表は、分け方ごとに取った行のうち、組んだ段と同じ向き（除く区間は「通らない」の行）で一番強い行（同じ強さなら
+    先の分け方の行）。"""
     strengths = level_strengths(multipliers)
-    strongest = np.full(n, -1, dtype=np.int32)
-    scale = np.ones(n)
-    deciding = np.full(n, -1, dtype=np.int32)
     keys: list[str] = []
-    deciding_levels: list[AvoidanceLevel] = []
+    row_levels: list[AvoidanceLevel] = []
+    # 分け方→区間ごとの、取った行の強さと位置（`keys`の位置。当たらない区間は-1）。
+    axes: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     for key, level in levels.items():
         if level == "pass":
             continue
@@ -152,14 +157,31 @@ def road_avoidance_masks(
         column = classes.get(class_material_id(classification_key))
         if column is None:
             continue
-        hit = column.matches({class_key})
-        # 当たる行の段が今までの一番より強い区間だけ、この行が決める。
-        wins = hit & (strongest < strengths[level])
+        strongest, taken = axes.setdefault(classification_key, (np.full(n, -1, dtype=np.int32), np.full(n, -1, dtype=np.int32)))
+        # 当たる行の段がその分け方の今までの一番より強い区間だけ、この行を取る。
+        wins = column.matches({class_key}) & (strongest < strengths[level])
         strongest[wins] = strengths[level]
-        scale[wins] = multipliers[level]
-        deciding[wins] = len(keys)
+        taken[wins] = len(keys)
         keys.append(key)
-        deciding_levels.append(level)
-    excluded = np.isinf(scale)
-    return RoadAvoidanceMasks(excluded=excluded, cost_scale=np.where(excluded, 1.0, scale),
-                              deciding_row=deciding, deciding_keys=tuple(keys), deciding_levels=tuple(deciding_levels))
+        row_levels.append(level)
+    # 行の位置→段の数・通らないか。末尾に足した要素は、行を取らなかった区間（位置-1）が読む。
+    row_steps = np.array([AVOIDANCE_LEVEL_STEPS.get(level, 0) for level in row_levels] + [0])
+    row_excludes = np.array([level == "exclude" for level in row_levels] + [False])
+    excluded = np.zeros(n, dtype=bool)
+    total = np.zeros(n, dtype=np.int64)
+    for _, taken in axes.values():
+        excluded |= row_excludes[taken]
+        total += row_steps[taken]
+    lowest, highest = min(_LEVEL_OF_STEP), max(_LEVEL_OF_STEP)
+    combined = np.clip(total, lowest, highest)
+    scale_of_step = np.array([multipliers[_LEVEL_OF_STEP[step]] for step in range(lowest, highest + 1)])
+    scale = np.where(excluded, 1.0, scale_of_step[combined - lowest])
+    deciding = np.full(n, -1, dtype=np.int32)
+    best = np.full(n, -1, dtype=np.int32)
+    for strongest, taken in axes.values():
+        same_way = np.where(excluded, row_excludes[taken], (np.sign(row_steps[taken]) == np.sign(combined)) & (combined != 0))
+        wins = (taken >= 0) & same_way & (strongest > best)
+        best[wins] = strongest[wins]
+        deciding[wins] = taken[wins]
+    return RoadAvoidanceMasks(excluded=excluded, cost_scale=scale,
+                              deciding_row=deciding, deciding_keys=tuple(keys), deciding_levels=tuple(row_levels))

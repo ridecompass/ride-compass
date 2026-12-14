@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY } from "@/lib/mapDisplay/roadTracks";
 import { evaluateExpression as evaluate, matchesFilter } from "@/testing/mapExpressions";
+import { semanticColorsOn } from "@/lib/mapTheme";
 import { avoidanceChoiceOf, type AvoidanceChoice } from "@/lib/roadAvoidance";
 import { AVOIDANCE_LEVELS, avoidanceRow, roadClass, roadClassCatalog, roadMapLayer } from "@/testing/clientConfig";
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -136,27 +137,30 @@ describe("道路タブの段", () => {
     return theme === "dark" ? level.color_on_dark : level.color;
   };
 
-  it("道路タブの段（選んでいなければ既定。選べない行＝いつも通れない道も数える）のうち強い段の色で、地の明るさに合わせて塗り、色の無い段の道は灰で塗り、どの行にも当たらない道は描かず、見ていなければ線を出さない", () => {
+  it("道路タブの段（選んでいなければ既定。選べない行＝いつも通れない道も数える）を費用と同じに組んだ段（層の中は強い段、層どうしは段の数を足して両端で止め、通らないは必ず効く）の色で、地の明るさに合わせて塗り、色の無い段の道は灰で塗り、どの行にも当たらない道は描かず、見ていなければ線を出さない", () => {
     const chosen = { "surface.gravel": "prefer", "surface.dirt": "exclude", "fixed.closed": "pass" } as const;
+    const unset = palette.semantic.road_avoidance_unset;
     for (const theme of ["light", "dark"] as const) {
-      const [prefer, avoid, exclude] = (["prefer", "avoid", "exclude"] as const).map((key) => colorOf(key, theme));
+      const [prefer, exclude] = (["prefer", "exclude"] as const).map((key) => colorOf(key, theme));
+      // 砂利を好み幹線をなるべく避ける道は、打ち消し合って通る。
       expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, theme, SHOWN)), theme).toEqual([
         prefer,
-        avoid,
+        semanticColorsOn(theme).road_avoidance_unset,
         exclude,
         exclude,
         null,
         exclude,
       ]);
     }
-    expect(paintedColors(avoidanceChoiceOf(avoidance, { "surface.gravel": "pass" }, "light", SHOWN))?.[0]).toBe(
-      palette.semantic.road_avoidance_unset,
+    expect(paintedColors(avoidanceChoiceOf(avoidance, { "surface.gravel": "pass" }, "light", SHOWN))?.[0]).toBe(unset);
+    // 少し避けるとなるべく避けるを足しても、なるべく避けるより強くしない。
+    expect(paintedColors(avoidanceChoiceOf(avoidance, { "surface.gravel": "slight_avoid" }, "light", SHOWN))?.[1]).toBe(
+      colorOf("avoid"),
     );
     expect(paintedColors({ levels: [], rows: [] })).toEqual([null, null, null, null, null, null]);
-    // 塗る行だけを塗る（砂利だけなら、幹線や土にも当たる道も砂利の段で塗り、土と幹線だけの道は描かない）。
-    const prefer = colorOf("prefer");
+    // 塗る行に当たる道だけを塗り、色は塗らない行も組んだ段（砂利だけなら、土と幹線だけの道は描かず、砂利と幹線の道は通るの灰）。
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", (row) => row.key === "surface.gravel"))).toEqual(
-      [prefer, prefer, null, prefer, null, prefer],
+      [colorOf("prefer"), unset, null, colorOf("exclude"), null, colorOf("exclude")],
     );
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", SHOWN), false)).toBeNull();
   });

@@ -176,30 +176,39 @@ function solidFilter(layer: RoadMapLayerView, value: unknown, hiddenKeys: readon
   ] as unknown as FilterSpecification;
 }
 
-/** 塗る段ごとの、色とその段の塗る行（`shown`）に当たる道の条件（強い段から。行の無い段は無い）。どの行にも当たらない道は塗らない。 */
-function avoidanceConditions(choice: AvoidanceChoice): readonly (readonly [string, unknown])[] {
-  return choice.levels.flatMap(({ key: level, color }) => {
-    // タイルのプロパティごとに、この段にした値（プロパティ1つにつき比べ1つ）。
-    const classKeys = new Map<string, string[]>();
-    for (const row of choice.rows) {
-      if (row.shown && row.level === level) {
-        classKeys.set(row.section, [...(classKeys.get(row.section) ?? []), row.classKey]);
-      }
-    }
-    return classKeys.size === 0
-      ? []
-      : [
-          [
-            color,
-            [
-              "any",
-              ...[...classKeys].flatMap(([section, keys]) =>
-                keys.map((key) => hasMemberExpression(valueOf(section), key)),
-              ),
-            ],
-          ] as const,
-        ];
+type ChoiceRow = AvoidanceChoice["rows"][number];
+
+/** 行の並び`rows`のどれかに当たる道の条件。 */
+function anyRowExpression(rows: readonly ChoiceRow[]): unknown {
+  return ["any", ...rows.map((row) => hasMemberExpression(valueOf(row.section), row.classKey))];
+}
+
+/** 道ごとの段の色の式。費用と同じ組み方で、全部の行（`shown`によらない）を数える: 層（`section`）の中は当たる行の段のうち強いものを
+ * 取り、層どうしは段の数（`step`）を足して、配られた段の数の両端で止めた段の色。段の数の無い段（通らない）の行に当たる道は、その段の色。 */
+function avoidanceColorExpression(choice: AvoidanceChoice): unknown {
+  const rowsOf = (level: ChoiceRow["level"], section?: string) =>
+    choice.rows.filter((row) => row.level === level && (section === undefined || row.section === section));
+  // 層ごとの、取った段の数（強い段から当てる。当たらなければ0）。
+  const sectionSteps = [...new Set(choice.rows.map((row) => row.section))].flatMap((section) => {
+    const cases = choice.levels.flatMap(({ key, step }) => {
+      const rows = step === null || step === 0 ? [] : rowsOf(key, section);
+      return rows.length === 0 ? [] : [anyRowExpression(rows), step];
+    });
+    return cases.length === 0 ? [] : [["case", ...cases, 0]];
   });
+  const steps = choice.levels.flatMap(({ step }) => (step === null ? [] : [step]));
+  const sum = sectionSteps.length <= 1 ? (sectionSteps[0] ?? 0) : ["+", ...sectionSteps];
+  const byStep = [
+    "match",
+    ["max", Math.min(...steps), ["min", Math.max(...steps), sum]],
+    ...choice.levels.flatMap(({ step, color }) => (step === null ? [] : [step, color])),
+    palette.semantic.hidden,
+  ];
+  const absolute = choice.levels.flatMap(({ key, step, color }) => {
+    const rows = step === null ? rowsOf(key) : [];
+    return rows.length === 0 ? [] : [anyRowExpression(rows), color];
+  });
+  return absolute.length === 0 ? byStep : ["case", ...absolute, byStep];
 }
 
 /** 区分に入る道は濃く、それ以外（その他・データなし）は薄く（消さずに薄くする）。 */
@@ -283,24 +292,21 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     ];
   });
 
-  // 道路タブの避け方。道ごとの一番強い避け方の色で不透明に塗る。太さは背景の地図がその道を描く太さに、横に分けて並べた道の線の層を
+  // 道路タブの避け方。道ごとの組んだ段の色で不透明に塗る。太さは背景の地図がその道を描く太さに、横に分けて並べた道の線の層を
   // 覆う幅を足す。
   const tracksSpread = 2 * Math.max(0, ...offsets.map(Math.abs));
-  const avoided = avoidanceConditions(state.avoidance);
+  const shownRows = state.avoidance.rows.filter((row) => row.shown);
   const width = state.basemapRoadWidth;
   layers.push({
     ...line,
     role: ROAD_AVOIDANCE_ROLE,
     paint: {
-      // 当たる段のうち一番強いものの色（強い段から順に当てる）。描くのはどれかの段の行に当たる道だけ（下の絞り込み）。
-      "line-color":
-        avoided.length === 0
-          ? palette.semantic.hidden
-          : ["case", ...avoided.flatMap(([color, condition]) => [condition, color]), palette.semantic.hidden],
+      // 描くのは塗る行（`shown`）のどれかに当たる道だけ（下の絞り込み）。
+      "line-color": shownRows.length === 0 ? palette.semantic.hidden : avoidanceColorExpression(state.avoidance),
       ...(width === null ? {} : { "line-width": width((widthPx) => widthPx + tracksSpread) }),
       "line-opacity": 1,
     },
-    filter: ["any", ...avoided.map(([, condition]) => condition)] as unknown as FilterSpecification,
+    filter: anyRowExpression(shownRows) as FilterSpecification,
     visible: state.avoidanceShown,
   });
 
