@@ -9,11 +9,13 @@ import { describe, expect, it, vi } from "vitest";
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY } from "@/lib/mapDisplay/roadTracks";
 import { evaluateExpression as evaluate, matchesFilter } from "@/testing/mapExpressions";
+import { semanticColorsOn } from "@/lib/mapTheme";
 import { avoidanceChoiceOf, type AvoidanceChoice } from "@/lib/roadAvoidance";
 import { AVOIDANCE_LEVELS, avoidanceRow, roadClass, roadClassCatalog, roadMapLayer } from "@/testing/clientConfig";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
+import roadAvoidanceExpectations from "@/types/generated/road-avoidance-expectations.json";
 import { ROAD_TILE_MAX_ZOOM } from "@/features/map/regionApi";
 
 vi.mock("@/lib/tileBaseUrl", () => ({ tileBaseUrl: () => "https://tiles.example" }));
@@ -136,27 +138,26 @@ describe("道路タブの段", () => {
     return theme === "dark" ? level.color_on_dark : level.color;
   };
 
-  it("道路タブの段（選んでいなければ既定。選べない行＝いつも通れない道も数える）のうち強い段の色で、地の明るさに合わせて塗り、色の無い段の道は灰で塗り、どの行にも当たらない道は描かず、見ていなければ線を出さない", () => {
+  it("道路タブの段（選んでいなければ既定。選べない行＝いつも通れない道も数える）を費用と同じに組んだ段（層の中は強い段、層どうしは段の数を足して両端で止め、通らないは必ず効く）の色で、地の明るさに合わせて塗り、色の無い段の道は灰で塗り、どの行にも当たらない道は描かず、見ていなければ線を出さない", () => {
     const chosen = { "surface.gravel": "prefer", "surface.dirt": "exclude", "fixed.closed": "pass" } as const;
+    const unset = palette.semantic.road_avoidance_unset;
     for (const theme of ["light", "dark"] as const) {
-      const [prefer, avoid, exclude] = (["prefer", "avoid", "exclude"] as const).map((key) => colorOf(key, theme));
+      const [prefer, exclude] = (["prefer", "exclude"] as const).map((key) => colorOf(key, theme));
+      // 砂利を好み幹線をなるべく避ける道は、打ち消し合って通る。
       expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, theme, SHOWN)), theme).toEqual([
         prefer,
-        avoid,
+        semanticColorsOn(theme).road_avoidance_unset,
         exclude,
         exclude,
         null,
         exclude,
       ]);
     }
-    expect(paintedColors(avoidanceChoiceOf(avoidance, { "surface.gravel": "pass" }, "light", SHOWN))?.[0]).toBe(
-      palette.semantic.road_avoidance_unset,
-    );
+    expect(paintedColors(avoidanceChoiceOf(avoidance, { "surface.gravel": "pass" }, "light", SHOWN))?.[0]).toBe(unset);
     expect(paintedColors({ levels: [], rows: [] })).toEqual([null, null, null, null, null, null]);
-    // 塗る行だけを塗る（砂利だけなら、幹線や土にも当たる道も砂利の段で塗り、土と幹線だけの道は描かない）。
-    const prefer = colorOf("prefer");
+    // 塗る行に当たる道だけを塗り、色は塗らない行も組んだ段（砂利だけなら、土と幹線だけの道は描かず、砂利と幹線の道は通るの灰）。
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", (row) => row.key === "surface.gravel"))).toEqual(
-      [prefer, prefer, null, prefer, null, prefer],
+      [colorOf("prefer"), unset, null, colorOf("exclude"), null, colorOf("exclude")],
     );
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", SHOWN), false)).toBeNull();
   });
@@ -169,6 +170,40 @@ describe("道路タブの段", () => {
     expect(roles(false)).toEqual(["surface", "surface-no-data"]);
     expect(roles(true)).toEqual([]);
   });
+});
+
+describe("backend が出す段の組み方の表", () => {
+  // 表の全行で、地図の道の色が backend が組んだ段（探索の倍率の段）の色になる（testing-frontend.md「パターン11」）。強さと段の数は
+  // 表を作った backend の値で、色はこの足場の色。食い違うと、地図の色と、ルートが避けた・好んだ道とが違う。
+  const levels = AVOIDANCE_LEVELS.map((level) => {
+    const { strength, step } = roadAvoidanceExpectations.levels.find((candidate) => candidate.key === level.key)!;
+    return { ...level, strength, step };
+  });
+
+  it.each(roadAvoidanceExpectations.rows.map((row) => [JSON.stringify(row.levels), row] as const))(
+    "%s",
+    (_name, row) => {
+      const rowLevels = row.levels as unknown as Record<string, (typeof AVOIDANCE_LEVELS)[number]["key"]>;
+      const choice = avoidanceChoiceOf(
+        roadClassCatalog({
+          avoidance: { levels, rows: Object.keys(rowLevels).map((key) => avoidanceRow(key, key.split(".")[0]!)) },
+        }).avoidance,
+        rowLevels,
+        "light",
+        () => true,
+      );
+      const layer = build({
+        layers: Object.keys(row.road).map((section) => roadMapLayer(section)),
+        avoidance: choice,
+        avoidanceShown: true,
+        basemapRoadWidth: () => ["literal", 1],
+      }).layers.find((candidate) => candidate.role === ROAD_AVOIDANCE_ROLE)!;
+      expect(matchesFilter(layer.filter, row.road)).toBe(true);
+      expect(evaluate(layer.paint["line-color"], row.road)).toBe(
+        choice.levels.find((level) => level.key === row.level)!.color,
+      );
+    },
+  );
 });
 
 describe("2つ以上の区分に当たる道", () => {

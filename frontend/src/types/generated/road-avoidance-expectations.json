@@ -1,0 +1,149 @@
+{
+  "levels": [
+    {
+      "key": "prefer",
+      "strength": 3,
+      "step": -2
+    },
+    {
+      "key": "slight_prefer",
+      "strength": 1,
+      "step": -1
+    },
+    {
+      "key": "pass",
+      "strength": 0,
+      "step": 0
+    },
+    {
+      "key": "slight_avoid",
+      "strength": 2,
+      "step": 1
+    },
+    {
+      "key": "avoid",
+      "strength": 4,
+      "step": 2
+    },
+    {
+      "key": "exclude",
+      "strength": 5,
+      "step": null
+    }
+  ],
+  "rows": [
+    {
+      "levels": {
+        "highway.primary": "avoid",
+        "cycleway.lane": "slight_prefer"
+      },
+      "road": {
+        "highway": "primary",
+        "cycleway": "lane"
+      },
+      "level": "slight_avoid"
+    },
+    {
+      "levels": {
+        "highway.primary": "slight_avoid",
+        "cycleway.lane": "prefer"
+      },
+      "road": {
+        "highway": "primary",
+        "cycleway": "lane"
+      },
+      "level": "slight_prefer"
+    },
+    {
+      "levels": {
+        "highway.primary": "slight_avoid",
+        "cycleway.lane": "slight_prefer"
+      },
+      "road": {
+        "highway": "primary",
+        "cycleway": "lane"
+      },
+      "level": "pass"
+    },
+    {
+      "levels": {
+        "highway.primary": "avoid",
+        "cycleway.lane": "slight_avoid"
+      },
+      "road": {
+        "highway": "primary",
+        "cycleway": "lane"
+      },
+      "level": "avoid"
+    },
+    {
+      "levels": {
+        "highway.primary": "prefer",
+        "cycleway.lane": "prefer",
+        "surface.paved": "slight_prefer"
+      },
+      "road": {
+        "highway": "primary",
+        "cycleway": "lane",
+        "surface": "paved"
+      },
+      "level": "prefer"
+    },
+    {
+      "levels": {
+        "highway.primary": "avoid",
+        "cycleway.lane": "prefer",
+        "surface.gravel": "slight_avoid"
+      },
+      "road": {
+        "highway": "primary",
+        "cycleway": "lane",
+        "surface": "gravel"
+      },
+      "level": "slight_avoid"
+    },
+    {
+      "levels": {
+        "surface.gravel": "prefer",
+        "surface.dirt": "slight_avoid",
+        "highway.primary": "slight_avoid"
+      },
+      "road": {
+        "surface": "dirt;gravel",
+        "highway": "primary"
+      },
+      "level": "slight_prefer"
+    },
+    {
+      "levels": {
+        "surface.gravel": "slight_prefer",
+        "surface.dirt": "avoid"
+      },
+      "road": {
+        "surface": "dirt;gravel"
+      },
+      "level": "avoid"
+    },
+    {
+      "levels": {
+        "highway.primary": "exclude",
+        "cycleway.lane": "prefer"
+      },
+      "road": {
+        "highway": "primary",
+        "cycleway": "lane"
+      },
+      "level": "exclude"
+    },
+    {
+      "levels": {
+        "highway.primary": "pass",
+        "cycleway.lane": "slight_prefer"
+      },
+      "road": {
+        "highway": "primary"
+      },
+      "level": "pass"
+    }
+  ]
+}

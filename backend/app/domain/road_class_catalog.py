@@ -15,6 +15,7 @@ from app.domain.display_palette import (
 from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.road_avoidance import (
     AVOIDANCE_LEVEL_NAMES,
+    AVOIDANCE_LEVEL_STEPS,
     AVOIDANCE_LEVELS,
     AvoidanceLevel,
     avoidance_rows,
@@ -63,9 +64,12 @@ class AvoidanceLevelView(StrictModel):
     #: この段の行に当たる道を地図に塗る色と、暗い地図の上に塗る色。無い段は何も指定していない扱い。
     color: str | None
     color_on_dark: str | None
-    #: 段の強さの順位（大きいほど強い。`domain/road_avoidance.py: level_strengths`）。区間が2つ以上の行に当たれば一番強い段が効く。
-    #: 倍率の数は配らない。
+    #: 段の強さの順位（大きいほど強い。`domain/road_avoidance.py: level_strengths`）。区間が1つの分け方の2つ以上の行に当たれば、
+    #: 一番強い段を取る。倍率の数は配らない。
     strength: int
+    #: 段の数（`domain/road_avoidance.py: AVOIDANCE_LEVEL_STEPS`）。分け方ごとに取った段の数を足し、配った段の数の両端で止めた段が
+    #: 区間に効く。無い段（通らない）は足さずに必ず効く。
+    step: int | None
 
 
 class AvoidanceSectionView(StrictModel):
@@ -96,7 +100,7 @@ class AvoidanceRowView(StrictModel):
 
 
 class RoadAvoidanceView(StrictModel):
-    #: 並びは倍率の小さい順。1つの道がいくつもの行に当たれば、強さ（`AvoidanceLevelView.strength`）の一番大きい段が効く。
+    #: 並びは倍率の小さい順。1つの道がいくつもの行に当たったときの組み方は`AvoidanceLevelView`の`strength`と`step`。
     levels: list[AvoidanceLevelView]
     #: 行の見出し。並びは行の並び（法の決まりの行が先で、管理DBの分け方は地図の線の層の並び）。行の無い見出しは出さない。
     sections: list[AvoidanceSectionView]
@@ -185,6 +189,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
                     color=SEMANTIC_COLORS.get(f"road_avoidance_{level}"),
                     color_on_dark=SEMANTIC_COLORS_ON_DARK.get(f"road_avoidance_{level}"),
                     strength=strengths[level],
+                    step=AVOIDANCE_LEVEL_STEPS.get(level),
                 )
                 for level in sorted(AVOIDANCE_LEVELS, key=multipliers.__getitem__)
             ],
