@@ -27,13 +27,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useDynamicWeatherLayers } from "@/features/map/useDynamicWeatherLayers";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { Coordinates, RoadAvoidanceOverride } from "@/types/route";
-import {
-  avoidanceChoiceOf,
-  classAvoidanceOf,
-  levelPaintOf,
-  unlayeredAvoidanceEntries,
-  type AvoidanceRow,
-} from "@/lib/roadAvoidance";
+import { avoidanceChoiceOf, classAvoidanceOf, levelPaintOf, type AvoidanceRow } from "@/lib/roadAvoidance";
 import { FOOTPATH } from "@/features/map/scene/groups/footpaths";
 import { removeStoredValue } from "@/lib/safeStorage";
 import type { MapTheme } from "@/lib/mapTheme";
@@ -194,7 +188,7 @@ export function useMapView({
   const byAvoidance = roadColoring === "avoidance";
   useEffect(() => RETIRED_STORAGE_KEYS.forEach(removeStoredValue), []);
   const avoidance = config.roadClasses.avoidance;
-  const { avoidanceChoice, paintingLayerIds } = useMemo(() => {
+  const avoidanceChoice = useMemo(() => {
     // 道の線の層の行は、その層を出していて凡例で隠していない間に塗る。
     const roadLayerIds = new Set(mapCatalog.roadLayers.map((layer) => layer.id));
     const shownInLayer = (row: AvoidanceRow) =>
@@ -202,17 +196,12 @@ export function useMapView({
       roadLayerIds.has(row.heading) &&
       layerVisibility[row.heading] === true &&
       !hiddenKeysOf(debouncedHidden, row.heading).includes(row.class_key);
-    // 道の線の層に無い行（いつも通れない道）は、区分を塗っている層が1つでもある間、どの区分の道でも塗る（凡例は区分を塗る層の
-    // 先頭にこの行を隠せない行として並べる）。
-    const painting = [...roadLayerIds].filter((id) =>
-      avoidance.rows.some((row) => row.heading === id && shownInLayer(row)),
+    // 道の線の層に無い行（いつも通れない道）は、区分を塗っている層が1つでもある間、どの区分の道でも塗る（意味は自転車の通行規制の
+    // 縞が示すので、道の凡例には並べない）。
+    const painting = avoidance.rows.some((row) => shownInLayer(row));
+    return avoidanceChoiceOf(avoidance, roadAvoidance, mapTheme, (row) =>
+      roadLayerIds.has(row.heading) ? shownInLayer(row) : painting,
     );
-    return {
-      avoidanceChoice: avoidanceChoiceOf(avoidance, roadAvoidance, mapTheme, (row) =>
-        roadLayerIds.has(row.heading) ? shownInLayer(row) : painting.length > 0,
-      ),
-      paintingLayerIds: painting,
-    };
   }, [avoidance, roadAvoidance, mapTheme, byAvoidance, layerVisibility, debouncedHidden, mapCatalog.roadLayers]);
   const roadAvoidanceShown = avoidanceChoice.rows.some((row) => row.shown);
   const footpathAvoidance = useMemo(
@@ -292,15 +281,6 @@ export function useMapView({
       ? {
           avoidance: {
             classesOf: (layerId: string) => classAvoidanceOf(avoidance, roadAvoidance, mapTheme, layerId),
-            unlayeredOf: (layerId: string) =>
-              paintingLayerIds.includes(layerId)
-                ? unlayeredAvoidanceEntries(
-                    avoidance,
-                    roadAvoidance,
-                    mapTheme,
-                    new Set(mapCatalog.roadLayers.map((layer) => layer.id)),
-                  )
-                : [],
             footpath: footpathAvoidance,
           },
         }

@@ -130,7 +130,7 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 画面は段も行も名指さない。道の値に当たる行の段のうち一番強いもの（費用と同じ決め方。強さの順位は画面の設定の段の`strength`）の色を、強い段から順に当てる式で決め、色を
 持たない段（通る）の道は、色の付く段より沈む灰（`palette.semantic.road_avoidance_unset`）で塗る（塗らないと、道があることも消える）。
 選べない行（0次ハードフィルタ。いつも通れない道。行の`section`は路面タイルの`hard-filter`）も同じ式で通らないの色に塗る。この行は道の線の
-層に無いので、区分を塗っている層が1つでもある間は、どの区分の道でも塗る（凡例は区分を塗る層の先頭にこの行を隠せない行として並べる。
+層に無いので、区分を塗っている層が1つでもある間は、どの区分の道でも塗る（道の凡例には並べない。
 `lib/roadAvoidance.ts: avoidanceChoiceOf`・`features/map/view/useMapView.ts`）。道の区分と規制の決まりを名前で結ばない。自転車の通行規制の縞は上に重なるので、縞を出している間は縞が見える。
 太さは背景の地図がその道を描く太さに、横に並べた道の線の層を覆う幅を足す（下の「背景の地図の道の太さ」）。チェックした行は端末に覚え（既定は無し）、
 チェックした行が1つでもある間だけ塗って下の地図を薄める（`features/map/view/useMapView.ts`）。
@@ -267,7 +267,7 @@ MSMを配るOpen-MeteoのCC BY 4.0も、リンク付きのクレジット・ラ�
 この層は、宣言した描き始める縮尺（`domain/registry.py: PrimaryAttributeSpec.point_min_zoom`）より引いた縮尺では描かない——道に沿って並ぶ
 信号や事故を引いた縮尺で描くと、地図が絵で埋まる。
 事故の「死亡事故か」は絵の大きさで示し（`lib/mapDisplay/pointLayers.ts: pointIconScales`。凡例の見本も同じ倍率を読む）、凡例の見本も地図と同じ絵で出す。
-絵は行ごとにsceneの絵として宣言し（`scene/groups/points.ts: POINT_IMAGES`）、記号は行の値から絵の名前を引く——丸のレイヤー（`circle`）は
+絵は行ごとにsceneの絵として宣言し（`scene/groups/points.ts: pointImagesOf`。出している層の分だけ宣言するので、隠した層の絵は描かない）、記号は行の値から絵の名前を引く——丸のレイヤー（`circle`）は
 MapLibre の重なりの判定に加わらないので、点はどれも絵の印で描く。
 近い点はタイルの側で凡例の行ごとに代表点へ束ねて届く（[静的道路属性](../backend/static-road-attributes.md)「点のタイル」）。
 **重なる印は地図が省く**: 点の層は MapLibre の重なりの既定（ほかの記号とぶつかる印は描かない）を上書きしない（`scene/groups/points.ts: pointLook`）。

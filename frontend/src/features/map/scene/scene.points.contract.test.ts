@@ -5,13 +5,13 @@
  *
  * ここで見ないもの: 面・道路の線・ルート → `scene.state.contract.test.ts`
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LIBERTY_POI_LAYERS } from "@/testing/libertyPoiLayers";
-import { matchesFilter, matchesFilterAtPoint } from "@/testing/mapExpressions";
+import { evaluateExpressionAtZoom, matchesFilter, matchesFilterAtPoint } from "@/testing/mapExpressions";
 import { createRecordingMap, type StyleLayer } from "@/testing/mapTrace/recordingMap";
 import { rebuild, shown } from "@/testing/sceneContract";
-import { POINT_TILE_SOURCES, pointAxisKey } from "@/features/map/scene/groups/points";
+import { POINT_ICONS, POINT_TILE_SOURCES, pointAxisKey } from "@/features/map/scene/groups/points";
 import { POINT_LAYERS } from "@/lib/mapDisplay/pointLayers";
 import { applyScene } from "@/features/map/scene/applyToMap";
 import { sceneInputsFrom } from "@/features/map/scene/sceneInputs";
@@ -78,6 +78,45 @@ describe("点（事故・停止要因POI・補給休憩POI）", () => {
       [139.705, 35.705],
     ];
     expect(at.map((lngLat) => matchesFilterAtPoint(filter, CONVENIENCE, lngLat))).toEqual(near);
+  });
+});
+
+describe("点の絵", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** 地図が持つ絵を数える地図。絵を描く canvas はブラウザのものなので、何も描かない代役に差し替える。 */
+  function mapHoldingImages() {
+    const noOpContext = new Proxy({}, { get: (_, name) => (name === "getImageData" ? () => ({}) : () => {}) });
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => noOpContext }) });
+    vi.stubGlobal("Path2D", class {});
+    const recording = createRecordingMap();
+    const images = new Set<string>();
+    Object.assign(recording.map, {
+      hasImage: (id: string) => images.has(id),
+      addImage: (id: string) => images.add(id),
+    });
+    return { ...recording, images };
+  }
+
+  const POINT_ICON_IDS = POINT_ICONS.map((icon) => icon.id);
+
+  it("点の層を1つも出していない起動では点の絵を足さず、出すと、その層が引く絵が足されて点が描かれる", () => {
+    const { map, handle, images } = mapHoldingImages();
+
+    rebuild(map, shown({}));
+    expect(POINT_ICON_IDS.filter((id) => images.has(id))).toEqual([]);
+
+    applyScene(map as never, buildMapScene(sceneInputsFrom(shown({ stop_poi: true }))));
+    const layer = handle.layer(pointLayerId("stop_poi"))!;
+    expect(layer.visibility).toBe("visible");
+    const stopPoi = POINT_LAYERS.find((candidate) => candidate.attr_id === "stop_poi")!;
+    const axis = stopPoi.display_axes[0];
+    const drawn = axis.categories.map((category) =>
+      evaluateExpressionAtZoom(layer.layout["icon-image"], { [axis.property]: category.values[0] }, 20),
+    );
+    expect(POINT_ICON_IDS.filter((id) => images.has(id)).sort()).toEqual([...new Set(drawn)].sort());
   });
 });
 

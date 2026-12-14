@@ -35,14 +35,10 @@ export type SceneLegendAxis = {
 };
 
 /** 道の線の層ごとの凡例。鍵は層の鍵（チップのidと、隠した行を覚えておく鍵を兼ねる）。`avoidance`を渡すと（道路の色を避け方ごと
- * にしている間）、避け方の行のある区分だけを、見本を今の避け方の色にし行の右に避け方の名前を添えて並べ（地図もその区分だけを塗る）、
- * 先頭に層の凡例へ添える層に無い行（`unlayeredOf`。いつも通れない道）を並べる。 */
+ * にしている間）、避け方の行のある区分だけを、見本を今の避け方の色にし行の右に避け方の名前を添えて並べる（地図もその区分だけを塗る）。 */
 export function roadLegendAxes(
   layers: readonly RoadMapLayerView[],
-  avoidance?: {
-    readonly classesOf: (layerId: string) => ClassAvoidance;
-    readonly unlayeredOf: (layerId: string) => readonly LegendEntry[];
-  },
+  avoidance?: { readonly classesOf: (layerId: string) => ClassAvoidance },
 ): readonly SceneLegendAxis[] {
   return layers.map((layer) => {
     const rows = roadTrackRows(layer).map((row) => ({ ...row, line: true as const }));
@@ -55,13 +51,10 @@ export function roadLegendAxes(
       entries:
         avoidance === undefined || classes === undefined
           ? rows
-          : [
-              ...avoidance.unlayeredOf(layer.id),
-              ...rows.flatMap((row) => {
-                const level = classes.get(row.key);
-                return level === undefined ? [] : [{ ...row, color: level.color, note: level.name }];
-              }),
-            ],
+          : rows.flatMap((row) => {
+              const level = classes.get(row.key);
+              return level === undefined ? [] : [{ ...row, color: level.color, note: level.name }];
+            }),
     };
   });
 }

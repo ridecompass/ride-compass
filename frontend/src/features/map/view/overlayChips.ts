@@ -15,7 +15,6 @@ import {
 } from "@/features/map/layers/mapLayers";
 import type { RoadMapLayerView } from "@/types/route";
 import type { LegendFilterSummaryAxis } from "@/features/map/MapOverlayControls/LegendDetails";
-import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import type { OverlayLayerChip } from "@/features/map/MapOverlayControls/OverlayLayerRow";
 import {
   disasterSourceLegendAxis,
@@ -66,11 +65,10 @@ export function overlayChips(options: {
   zoomTooWideLayerIds: readonly MapLayerId[];
   /** 地図の地の明るさ。凡例の見本を地図と同じ色にする。 */
   mapTheme: MapTheme;
-  /** 道路の色を避け方ごとにしている間だけ渡す、道の線の層の区分ごとの避け方、層の凡例へ添える層に無い行（いつも通れない道）と、
-   * 歩行者用の道の扱いの段。道の凡例を避け方の色と名前にする。 */
+  /** 道路の色を避け方ごとにしている間だけ渡す、道の線の層の区分ごとの避け方と、歩行者用の道の扱いの段。道の凡例を避け方の色と
+   * 名前にする。 */
   avoidance?: {
     readonly classesOf: (layerId: string) => ClassAvoidance;
-    readonly unlayeredOf: (layerId: string) => readonly LegendEntry[];
     readonly footpath: LevelPaint | null;
   };
 }): OverlayLayerChip[] {
