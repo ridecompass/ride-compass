@@ -47,7 +47,7 @@
       "attribution": "<a href=\"https://maps.gsi.go.jp/development/ichiran.html\" target=\"_blank\" rel=\"noreferrer\">地理院タイル(色別標高図)</a>"
     },
     "terrain": {
-      "tile_url": "/api/gsi-terrain-tile/{z}/{x}/{y}.png",
+      "tile_url": "/api/gsi-terrain-tile/{z}/{x}/{y}.png?v=2",
       "max_zoom": 15,
       "tile_size_px": 256,
       "rgb_unit_m": 0.1,
