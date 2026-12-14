@@ -28,7 +28,6 @@ AVOIDANCE_LEVELS: tuple[AvoidanceLevel, ...] = get_args(AvoidanceLevel)
 #: 段→段の数（避ける側が正）。分け方をまたいで当たる行の段は、この数を足して両端で止めた段にする（`road_avoidance_masks`）。
 #: 「少し」の段は倍率の対数で「通る」との真ん中（`level_multipliers`）なので、数は半分。「通らない」は足さずに必ず効くので数を持たない。
 AVOIDANCE_LEVEL_STEPS: dict[AvoidanceLevel, int] = {"prefer": -2, "slight_prefer": -1, "pass": 0, "slight_avoid": 1, "avoid": 2}
-_LEVEL_OF_STEP: dict[int, AvoidanceLevel] = {step: level for level, step in AVOIDANCE_LEVEL_STEPS.items()}
 #: 段の画面の名前。
 AVOIDANCE_LEVEL_NAMES: dict[AvoidanceLevel, str] = {
     "pass": "通る",
@@ -172,9 +171,10 @@ def road_avoidance_masks(
     for _, taken in axes.values():
         excluded |= row_excludes[taken]
         total += row_steps[taken]
-    lowest, highest = min(_LEVEL_OF_STEP), max(_LEVEL_OF_STEP)
+    lowest, highest = min(AVOIDANCE_LEVEL_STEPS.values()), max(AVOIDANCE_LEVEL_STEPS.values())
     combined = np.clip(total, lowest, highest)
-    scale_of_step = np.array([multipliers[_LEVEL_OF_STEP[step]] for step in range(lowest, highest + 1)])
+    # 段の数の小さい順の倍率（段の数は両端の間に隙間なく並ぶ）。
+    scale_of_step = np.array([multipliers[level] for level in sorted(AVOIDANCE_LEVEL_STEPS, key=AVOIDANCE_LEVEL_STEPS.__getitem__)])
     scale = np.where(excluded, 1.0, scale_of_step[combined - lowest])
     deciding = np.full(n, -1, dtype=np.int32)
     best = np.full(n, -1, dtype=np.int32)
