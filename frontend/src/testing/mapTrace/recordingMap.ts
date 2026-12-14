@@ -106,7 +106,7 @@ export function createRecordingMap(options: { basemapLayerIds?: readonly string[
     else layers.splice(at, 0, layer);
   };
 
-  const map = {
+  const operations = {
     getStyle: () =>
       styleLoading
         ? undefined
@@ -230,6 +230,15 @@ export function createRecordingMap(options: { basemapLayerIds?: readonly string[
       else layer.filter = filter;
     },
   };
+  // `Map.style` の足す口は検査を外す引数を受けるだけで、`Map` の足す口と同じものを載せる。代役は描かないので、描き直しの合図は何もしない。
+  const map = Object.assign(operations, {
+    style: {
+      addSource: (id: string, spec: unknown, _options: unknown) => operations.addSource(id, spec),
+      addLayer: (spec: Parameters<typeof operations.addLayer>[0], beforeId: string | undefined, _options: unknown) =>
+        operations.addLayer(spec, beforeId),
+    },
+    _update: (_updateStyle: boolean) => {},
+  });
   // 一度描けた地図として始まる。
   markBaseMapLoaded(map as unknown as MapLibreMap);
 

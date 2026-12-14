@@ -45,8 +45,12 @@ for (const { name, steps, expected } of MAP_CONTRACT) {
         // 名指しした相手が無い等で断った呼び出しは、エラーの出来事になる。聞かないと画面のコンソールへ出るだけなので聞いて捨てる
         // （断ったことは、載っているものに出る）。
         map.on("error", () => {});
-        for (const { call, args, source } of steps) {
-          const target = (source === undefined ? map : map.getSource(source)) as unknown as Callable;
+        for (const { call, args, source, onStyle } of steps) {
+          const target = (source !== undefined
+            ? map.getSource(source)
+            : onStyle
+              ? map.style
+              : map) as unknown as Callable;
           target[call](...args);
         }
         // 地物の状態の消去は、次の描画で効く。

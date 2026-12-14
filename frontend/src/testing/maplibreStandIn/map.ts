@@ -30,6 +30,8 @@ const STYLE_OPERATIONS = [
   "setPaintProperty",
   "setLayoutProperty",
   "setFilter",
+  "style",
+  "_update",
 ] as const;
 
 const drawn: StandInMap[] = [];

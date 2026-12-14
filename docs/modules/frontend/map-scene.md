@@ -36,6 +36,13 @@
 DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの入力へ渡すだけで、
 レイヤーを直接は触らない。
 
+**ソース・レイヤーは、足すたびの地図全体の検査を外して足す。** `Map.addSource`・`Map.addLayer`は検査を外す引数を持たず、
+足すたびに地図全体を書き出して検査するので、層の数の2乗で時間が伸びる。`applyMapScene`は
+`Map.style`の足す口へ`{ validate: false }`を渡し、`Map`の足す口と同じく`_update(true)`（MapLibreの`@internal`の口）で
+描き直させる。宣言の誤りは`scene.allLayers.contract.test.ts`が出せるものを全部出した状態の宣言をMapLibreの検査に通して見る。
+`Map.style`と`_update`の名前や形が変わると、本物の`Map`を`features/map/scene/applyMapScene.ts: MapSceneTarget`として渡す所が
+型検査で落ち、振る舞いは`e2e/recording-map.spec.ts`が本物の地図で見る。
+
 **記号の絵もsceneが宣言し、地図に同じidの絵が無いときだけ足す。** 記号のレイヤーが名指す絵は、そのレイヤーを
 宣言するグループがsceneの`images`として返し、`applyMapScene`が記号のレイヤーより先に足す。足すかは前回の宣言ではなく
 地図に有るか（`hasImage`）で決める——スタイルを差分で差し替えても絵は地図に残り、同じidを足し直すとMapLibreは

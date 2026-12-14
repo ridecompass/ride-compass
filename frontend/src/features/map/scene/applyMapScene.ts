@@ -1,4 +1,4 @@
-import type { FilterSpecification, LayerSpecification, SourceSpecification } from "maplibre-gl";
+import type { FilterSpecification, LayerSpecification, SourceSpecification, StyleSetterOptions } from "maplibre-gl";
 
 import {
   basemapAnchorOf,
@@ -10,12 +10,18 @@ import {
   type MapSceneSource,
 } from "./mapScene";
 
+// 足すたびの地図全体の検査を外す。理由と、宣言の誤り・口の変化の見張りは docs/modules/frontend/map-scene.md「表示層の実装」。
+const WITHOUT_VALIDATION: StyleSetterOptions = { validate: false };
+
 /** 地図のうち scene が使う口だけを表した形。MapLibre の `Map` はそのまま渡せる。 */
 export type MapSceneTarget = {
   getSource(id: string): unknown;
-  addSource(id: string, source: SourceSpecification): unknown;
+  readonly style: {
+    addSource(id: string, source: SourceSpecification, options: StyleSetterOptions): unknown;
+    addLayer(layer: LayerSpecification, beforeId: string | undefined, options: StyleSetterOptions): unknown;
+  };
+  _update(updateStyle: boolean): unknown;
   removeSource(id: string): unknown;
-  addLayer(layer: LayerSpecification, beforeId?: string): unknown;
   removeLayer(id: string): unknown;
   setFilter(layerId: string, filter?: FilterSpecification | null): unknown;
   setPaintProperty(layerId: string, name: string, value: unknown): unknown;
@@ -87,7 +93,8 @@ export function applyMapScene(map: MapSceneTarget, options: ApplyMapSceneOptions
   for (const source of scene.sources) {
     const before = recreated.has(source.id) ? undefined : previousSources.get(source.id);
     if (before === undefined) {
-      map.addSource(source.id, sourceSpecFor(source));
+      map.style.addSource(source.id, sourceSpecFor(source), WITHOUT_VALIDATION);
+      map._update(true);
     } else if (!isSameValue(before.content?.spec, source.content?.spec)) {
       source.content?.replace(map.getSource(source.id));
     }
@@ -100,7 +107,9 @@ export function applyMapScene(map: MapSceneTarget, options: ApplyMapSceneOptions
       updateLayer(map, layer, before);
       return;
     }
-    map.addLayer(layerSpecFor(layer), anchorFor(layer, ordered.slice(index + 1), present, basemapAnchors));
+    const beforeId = anchorFor(layer, ordered.slice(index + 1), present, basemapAnchors);
+    map.style.addLayer(layerSpecFor(layer), beforeId, WITHOUT_VALIDATION);
+    map._update(true);
     present.add(id);
   });
 }
