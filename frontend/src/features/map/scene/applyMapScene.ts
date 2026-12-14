@@ -1,4 +1,10 @@
-import type { FilterSpecification, LayerSpecification, SourceSpecification, StyleSetterOptions } from "maplibre-gl";
+import {
+  ErrorEvent,
+  type FilterSpecification,
+  type LayerSpecification,
+  type SourceSpecification,
+  type StyleSetterOptions,
+} from "maplibre-gl";
 
 import {
   basemapAnchorOf,
@@ -21,7 +27,7 @@ export type MapSceneTarget = {
     addLayer(layer: LayerSpecification, beforeId: string | undefined, options: StyleSetterOptions): unknown;
   };
   _update(updateStyle: boolean): unknown;
-  fire(type: "error", properties: { error: unknown }): unknown;
+  fire(event: ErrorEvent): unknown;
   removeSource(id: string): unknown;
   removeLayer(id: string): unknown;
   setFilter(layerId: string, filter?: FilterSpecification | null): unknown;
@@ -108,7 +114,14 @@ export function applyMapScene(map: MapSceneTarget, options: ApplyMapSceneOptions
       return;
     }
     const beforeId = anchorFor(layer, ordered.slice(index + 1), present, basemapAnchors);
-    addWithoutValidation(map, (style) => style.addLayer(layerSpecFor(layer), beforeId, WITHOUT_VALIDATION));
+    addWithoutValidation(map, (style) => {
+      // 検査を外すと、無いソースを名指す層は地図に入ってから投げ、その層への後の操作もすべて投げる。
+      const sourceId = sourceIdOf(layer.spec);
+      if (sourceId !== undefined && map.getSource(sourceId) === undefined) {
+        throw new Error(`Source "${sourceId}" of layer "${id}" is not on the map.`);
+      }
+      style.addLayer(layerSpecFor(layer), beforeId, WITHOUT_VALIDATION);
+    });
     present.add(id);
   });
 }
@@ -121,7 +134,8 @@ function addWithoutValidation(map: MapSceneTarget, add: (style: MapSceneTarget["
   try {
     add(map.style);
   } catch (error) {
-    map.fire("error", { error });
+    // 聞く者の無い地図でもコンソールへ出るよう、MapLibre が検査で断ったときと同じ形の出来事にする。
+    map.fire(new ErrorEvent(error as Error));
     return;
   }
   map._update(true);
