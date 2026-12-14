@@ -233,11 +233,13 @@ export function createRecordingMap(options: { basemapLayerIds?: readonly string[
   // `Map.style` の足す口は検査を外す引数を受けるだけで、`Map` の足す口と同じものを載せる。代役は描かないので、描き直しの合図は何もしない。
   const map = Object.assign(operations, {
     style: {
-      addSource: (id: string, spec: unknown, _options: unknown) => operations.addSource(id, spec),
-      addLayer: (spec: Parameters<typeof operations.addLayer>[0], beforeId: string | undefined, _options: unknown) =>
+      addSource: (id: string, spec: unknown) => operations.addSource(id, spec),
+      addLayer: (spec: Parameters<typeof operations.addLayer>[0], beforeId: string | undefined) =>
         operations.addLayer(spec, beforeId),
     },
-    _update: (_updateStyle: boolean) => {},
+    _update: () => {},
+    // 代役の足す口は宣言を検査せず投げないので、誤りの出来事は起きない。
+    fire: () => {},
   });
   // 一度描けた地図として始まる。
   markBaseMapLoaded(map as unknown as MapLibreMap);

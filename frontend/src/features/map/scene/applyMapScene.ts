@@ -21,6 +21,7 @@ export type MapSceneTarget = {
     addLayer(layer: LayerSpecification, beforeId: string | undefined, options: StyleSetterOptions): unknown;
   };
   _update(updateStyle: boolean): unknown;
+  fire(type: "error", properties: { error: unknown }): unknown;
   removeSource(id: string): unknown;
   removeLayer(id: string): unknown;
   setFilter(layerId: string, filter?: FilterSpecification | null): unknown;
@@ -93,8 +94,7 @@ export function applyMapScene(map: MapSceneTarget, options: ApplyMapSceneOptions
   for (const source of scene.sources) {
     const before = recreated.has(source.id) ? undefined : previousSources.get(source.id);
     if (before === undefined) {
-      map.style.addSource(source.id, sourceSpecFor(source), WITHOUT_VALIDATION);
-      map._update(true);
+      addWithoutValidation(map, (style) => style.addSource(source.id, sourceSpecFor(source), WITHOUT_VALIDATION));
     } else if (!isSameValue(before.content?.spec, source.content?.spec)) {
       source.content?.replace(map.getSource(source.id));
     }
@@ -108,10 +108,23 @@ export function applyMapScene(map: MapSceneTarget, options: ApplyMapSceneOptions
       return;
     }
     const beforeId = anchorFor(layer, ordered.slice(index + 1), present, basemapAnchors);
-    map.style.addLayer(layerSpecFor(layer), beforeId, WITHOUT_VALIDATION);
-    map._update(true);
+    addWithoutValidation(map, (style) => style.addLayer(layerSpecFor(layer), beforeId, WITHOUT_VALIDATION));
     present.add(id);
   });
+}
+
+/**
+ * 検査を外した足す口は、誤った宣言（絞り込み・塗りの式等）で例外を投げる。検査があるときと同じく、その1つだけを足さずに
+ * 地図の誤りの出来事にし、残りを足し続ける（投げたまま上へ返すと、残りの層が当たらず頁ごと誤りの画面になる）。
+ */
+function addWithoutValidation(map: MapSceneTarget, add: (style: MapSceneTarget["style"]) => unknown): void {
+  try {
+    add(map.style);
+  } catch (error) {
+    map.fire("error", { error });
+    return;
+  }
+  map._update(true);
 }
 
 /**

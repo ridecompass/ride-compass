@@ -105,8 +105,8 @@ test("地図が描ける（Workerが動き、ソースの面が画素になる�
   await expect.poll(() => probeFillRatio(page), { timeout: 20_000 }).toBeGreaterThan(0.5);
 });
 
-// sceneが組むレイヤーの式は、MapLibreのスタイル検証（addLayer時）を実ブラウザでしか通らない。
-// 検証に落ちても例外にはならず、map.on("error")へ出てそのレイヤーだけが黙って描かれない
+// sceneが組むレイヤーの式は、MapLibreが層を作るとき（式の組み立て）と、塗り・絞り込みを変えるときの検証を実ブラウザでしか通らない。
+// 誤りは例外にならず、map.on("error")へ出てそのレイヤーだけが黙って描かれない
 // （docs/modules/frontend/map-scene.md「MapLibreの式を組むときの前提」）。
 // 宣言されたレイヤーを全部ONにして、
 // 取得の失敗（sourceIdを持つ）以外の地図のエラーが1件も出ないことを見る。

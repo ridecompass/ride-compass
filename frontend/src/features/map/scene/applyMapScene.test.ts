@@ -149,4 +149,26 @@ describe("applyMapScene", () => {
 
     expect(snapshot(stepwise.handle)).toEqual(snapshot(direct.handle));
   });
+
+  it("地図の部品が足すときに投げた層は載らず、残りの層は載り、投げた誤りは地図の誤りの出来事になる", () => {
+    const { map, handle } = recordingMap();
+    const broken = new Error("誤った式");
+    const fired: unknown[] = [];
+    const target: MapSceneTarget = {
+      ...map,
+      style: {
+        ...map.style,
+        addLayer: (layer, beforeId) => {
+          if (layer.id === "surface-line") throw broken;
+          return map.style.addLayer(layer, beforeId);
+        },
+      },
+      fire: (type, properties) => fired.push({ type, ...properties }),
+    };
+
+    applied(target, scene(SCENE_LAYERS));
+
+    expect(handle.layerOrder()).toEqual(EXPECTED_ORDER.filter((id) => id !== "surface-line"));
+    expect(fired).toEqual([{ type: "error", error: broken }]);
+  });
 });
