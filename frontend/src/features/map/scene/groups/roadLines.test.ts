@@ -105,8 +105,8 @@ describe("道路タブの段", () => {
   }).avoidance;
   // 全部の行を塗る形。
   const SHOWN = () => true;
-  // 好む道・好む道かつ避ける道・通らない道かつ避ける道・選べない行の道かつ好む道・どの行にも当たらない道・好む区分と通らない区分の
-  // 両方に当たる道。
+  // 好む道・好む道かつ避ける道・通らない道かつ避ける道・選べない行（通らない）の道かつ好む道・どの行にも当たらない道・好む区分と
+  // 通らない区分の両方に当たる道。
   const roads = [
     { surface: "gravel" },
     { surface: "gravel", highway: "trunk" },
@@ -136,7 +136,7 @@ describe("道路タブの段", () => {
     return theme === "dark" ? level.color_on_dark : level.color;
   };
 
-  it("道路タブの段（選んでいなければ既定）のうち強い段の色で、地の明るさに合わせて塗り、選べない行（いつも通れない道。縞が示す）とどの行にも当たらない道（色の無い段）は描かず、見ていなければ線を出さない", () => {
+  it("道路タブの段（選んでいなければ既定。選べない行＝いつも通れない道も数える）のうち強い段の色で、地の明るさに合わせて塗り、色の無い段の道は灰で塗り、どの行にも当たらない道は描かず、見ていなければ線を出さない", () => {
     const chosen = { "surface.gravel": "prefer", "surface.dirt": "exclude", "fixed.closed": "pass" } as const;
     for (const theme of ["light", "dark"] as const) {
       const [prefer, avoid, exclude] = (["prefer", "avoid", "exclude"] as const).map((key) => colorOf(key, theme));
@@ -144,11 +144,14 @@ describe("道路タブの段", () => {
         prefer,
         avoid,
         exclude,
-        prefer,
+        exclude,
         null,
         exclude,
       ]);
     }
+    expect(paintedColors(avoidanceChoiceOf(avoidance, { "surface.gravel": "pass" }, "light", SHOWN))?.[0]).toBe(
+      palette.semantic.road_avoidance_unset,
+    );
     expect(paintedColors({ levels: [], rows: [] })).toEqual([null, null, null, null, null, null]);
     // 塗る行だけを塗る（砂利だけなら、幹線や土にも当たる道も砂利の段で塗り、土と幹線だけの道は描かない）。
     const prefer = colorOf("prefer");

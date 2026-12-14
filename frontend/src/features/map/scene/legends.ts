@@ -7,7 +7,7 @@ import { translate } from "@/i18n/config";
 import { dashedSwatch, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY, roadTrackRows } from "@/lib/mapDisplay/roadTracks";
-import type { ClassAvoidance } from "@/lib/roadAvoidance";
+import type { ClassAvoidance, LevelPaint } from "@/lib/roadAvoidance";
 import type { RoadMapLayerView } from "@/types/route";
 
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -34,29 +34,34 @@ export type SceneLegendAxis = {
   readonly entries: readonly LegendEntry[];
 };
 
-/** 道の線の層ごとの凡例。鍵は層の鍵（チップのidと、隠した行を覚えておく鍵を兼ねる）。`avoidanceOf`を渡すと（道路の色を避け方ごと
- * にしている間）、見本を区分の今の避け方の色にし（塗らない避け方と、避け方の無い行は塗らない）、行の右に避け方の名前を添える。 */
+/** 道の線の層ごとの凡例。鍵は層の鍵（チップのidと、隠した行を覚えておく鍵を兼ねる）。`avoidance`を渡すと（道路の色を避け方ごと
+ * にしている間）、避け方の行のある区分だけを、見本を今の避け方の色にし行の右に避け方の名前を添えて並べ（地図もその区分だけを塗る）、
+ * 先頭に層の凡例へ添える層に無い行（`unlayeredOf`。いつも通れない道）を並べる。 */
 export function roadLegendAxes(
   layers: readonly RoadMapLayerView[],
-  avoidanceOf?: (layerId: string) => ClassAvoidance,
+  avoidance?: {
+    readonly classesOf: (layerId: string) => ClassAvoidance;
+    readonly unlayeredOf: (layerId: string) => readonly LegendEntry[];
+  },
 ): readonly SceneLegendAxis[] {
   return layers.map((layer) => {
-    const avoidance = avoidanceOf?.(layer.id);
+    const rows = roadTrackRows(layer).map((row) => ({ ...row, line: true as const }));
+    const classes = avoidance?.classesOf(layer.id);
     return {
       layerId: layer.id,
       axisId: layer.id,
       // 見出しはチップ名で足りる（軸が1本しかない）。
       label: "",
-      entries: roadTrackRows(layer).map((row) => {
-        const entry = { ...row, line: true as const };
-        if (avoidance === undefined) return entry;
-        const level = avoidance.get(row.key);
-        return {
-          ...entry,
-          color: level?.color ?? palette.semantic.hidden,
-          ...(level === undefined ? {} : { note: level.name }),
-        };
-      }),
+      entries:
+        avoidance === undefined || classes === undefined
+          ? rows
+          : [
+              ...avoidance.unlayeredOf(layer.id),
+              ...rows.flatMap((row) => {
+                const level = classes.get(row.key);
+                return level === undefined ? [] : [{ ...row, color: level.color, note: level.name }];
+              }),
+            ],
     };
   });
 }
@@ -83,9 +88,10 @@ export function regulationLegendAxes(theme: MapTheme): SceneLegendAxis[] {
   });
 }
 
-/** 歩行者用の道の凡例。行は道の種類で、見本は地図と同じ色の線に、地図と同じ割合の破線を描く。 */
-export function footpathLegendAxes(theme: MapTheme): SceneLegendAxis[] {
-  const color = footpathColor(theme);
+/** 歩行者用の道の凡例。行は道の種類で、見本は地図と同じ色の線に、地図と同じ割合の破線を描く。道路の色を避け方ごとにしている間
+ * （`avoidance`はこの道の扱いの段）は、見本をその段の色にし、行の右に段の名前を出す。 */
+export function footpathLegendAxes(theme: MapTheme, avoidance: LevelPaint | null): SceneLegendAxis[] {
+  const color = footpathColor(theme, avoidance);
   return [
     {
       layerId: FOOTPATH.layerId,
@@ -97,6 +103,7 @@ export function footpathLegendAxes(theme: MapTheme): SceneLegendAxis[] {
         description: spec.description,
         color,
         line: true as const,
+        ...(avoidance === null ? {} : { note: avoidance.name }),
         ...(spec.dash === null ? {} : { pattern: dashedSwatch(color, spec.dash, spec.widthPx) }),
       })),
     },

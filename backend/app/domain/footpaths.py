@@ -8,6 +8,7 @@ from typing import Any, NamedTuple
 
 from app.domain.map_display import FOOTPATH_LAYER_ID, MAP_LAYERS
 from app.domain.material_sql import HIGHWAY_SQL, IS_BRIDGE_SQL, IS_TUNNEL_SQL, sql_literals
+from app.domain.road_avoidance import AvoidanceLevel
 
 #: 層に載せる道（OSM の`highway`の値）。道路網の道（表`road_ways`）に入った道は載せない（地図の道の線が描く）。敷地の中の道・
 #: 駐車場の通路（`service`）は載せない。この組は地図に歩く道として描くかを決め、走らずに押して歩くかを決める区分
@@ -57,14 +58,20 @@ FOOTPATH_WAY_SQL = f"{HIGHWAY_SQL} IN ({sql_literals(FOOTPATH_HIGHWAYS)})"
 assert _STEPS_HIGHWAY in FOOTPATH_HIGHWAYS
 
 
+#: 歩行者用の道の、道路タブの段で言う扱い。
+FOOTPATH_AVOIDANCE_LEVEL: AvoidanceLevel = "exclude"
+
+
 def footpath_display() -> dict[str, Any]:
     """生成物（`mapDisplay.footpath`）に載せる描き方。`layerId`は地図の層、`roadLayer`は読む道の線のタイルの名前、`color`は色の名前
-    （`domain/display_palette.py: SEMANTIC_COLORS`）。"""
+    （`domain/display_palette.py: SEMANTIC_COLORS`）、`avoidanceLevel`は道路タブの段で言うこの道の扱い（道路網に入れていないので、
+    ルートはいつも通らない）。"""
     return {
         "layerId": FOOTPATH_LAYER_ID,
         "roadLayer": dict(MAP_LAYERS)[FOOTPATH_LAYER_ID].data_source,
         "kindProperty": FOOTPATH_KIND_PROPERTY,
         "color": "footpath",
+        "avoidanceLevel": FOOTPATH_AVOIDANCE_LEVEL,
         "kinds": {
             kind.value: {"label": spec.label, "description": spec.description, "widthPx": spec.width_px,
                          "dash": None if spec.dash is None else list(spec.dash), "opacity": spec.opacity}

@@ -7,7 +7,7 @@
 """
 
 from collections.abc import Mapping
-from typing import Annotated, Literal, Protocol, cast
+from typing import Annotated, Literal, cast
 
 import numpy as np
 from pydantic import Field
@@ -31,10 +31,19 @@ NO_DATA_VALUE = "-"
 class RoadClass(StrictModel):
     label: str
     description: str
-    #: 凡例・道路タブ・帯で共通の並び。色もこの順で決まる。振り分けには使わない。
+    #: 分け方の中で一意の数で、小見出しの中の並び（`RoadClassification.ordered_classes`）に使う。振り分けには使わない。
     sort_order: int
+    #: 入る小見出し（`RoadClassification.groups`の鍵）。Noneは小見出しの無い区分で、小見出しのある区分より先に並ぶ。
+    group_key: str | None
     #: 区分は、条件のどれかに当たる道。
     conditions: list[Condition]
+
+
+class RoadClassGroup(StrictModel):
+    """分け方の中で区分を束ねる小見出し1つ。凡例と道路タブが同じ小見出しで区分を並べる。"""
+
+    label: str
+    sort_order: int
 
 
 class RoadClassification(StrictModel):
@@ -42,6 +51,25 @@ class RoadClassification(StrictModel):
     description: str
     is_published: bool
     classes: dict[str, RoadClass]
+    groups: dict[str, RoadClassGroup]
+
+    def ordered_classes(self) -> list[tuple[str, RoadClass]]:
+        """区分を、凡例・道路タブ・帯で共通の並び（小見出しの並び、その中は区分の`sort_order`）で。色もこの順で決まる。"""
+
+        def position(item: tuple[str, RoadClass]) -> tuple[int, int, int]:
+            group = self._group_of(item[1])
+            return (0, 0, item[1].sort_order) if group is None else (1, group.sort_order, item[1].sort_order)
+
+        return sorted(self.classes.items(), key=position)
+
+    def group_label(self, road_class: RoadClass) -> str | None:
+        """区分の小見出しの名前（小見出しの無い区分はNone）。"""
+        group = self._group_of(road_class)
+        return None if group is None else group.label
+
+    def _group_of(self, road_class: RoadClass) -> RoadClassGroup | None:
+        # 無い小見出しを指す区分は表の外部キーが断る。断る前（入れ替えの途中）にも読むので、ここでは小見出しの無い区分と同じに扱う。
+        return None if road_class.group_key is None else self.groups.get(road_class.group_key)
 
 
 class _RoadMapLayerFields(StrictModel):
@@ -194,15 +222,6 @@ def replace_road_classes(definitions: RoadClassDefinitions) -> None:
     """プロセス内の全体を差し替える。束縛を1回替えるだけなので、別スレッドの読みは前か後の全体のどちらかを見る。"""
     global _current
     _current = definitions
-
-
-class _Sorted(Protocol):
-    sort_order: int
-
-
-def by_sort_order[T: _Sorted](items: Mapping[str, T]) -> list[tuple[str, T]]:
-    """鍵と値を`sort_order`の順に。"""
-    return sorted(items.items(), key=lambda item: item[1].sort_order)
 
 
 def published_map_layers(definitions: RoadClassDefinitions) -> list[tuple[str, RoadMapLayer]]:

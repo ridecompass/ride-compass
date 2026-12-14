@@ -68,15 +68,13 @@ describe("一覧の行", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("説明は▾でなく（i）が行のすぐ下に開き、凡例の無い行は▾を出さない", async () => {
-    const { user, list } = await setup([chip("with_hint", { panelHint: "説明文" })]);
+  it("説明は凡例と一緒に行の▾1つで行のすぐ下に開き、説明も凡例も無い行は▾を出さない", async () => {
+    const { user, list } = await setup([chip("with_hint", { panelHint: "説明文" }), chip("bare")]);
     expect(
-      within(list).queryByRole("button", { name: translate("map.legend.rowDetails", { label: "with_hint" }) }),
+      within(list).queryByRole("button", { name: translate("map.legend.rowDetails", { label: "bare" }) }),
     ).not.toBeInTheDocument();
     await user.click(
-      within(list).getByRole("button", {
-        name: translate("map.legend.descriptionToggle", { label: "with_hint", open: "false" }),
-      }),
+      within(list).getByRole("button", { name: translate("map.legend.rowDetails", { label: "with_hint" }) }),
     );
     expect(within(list).getByText("説明文")).toBeVisible();
   });

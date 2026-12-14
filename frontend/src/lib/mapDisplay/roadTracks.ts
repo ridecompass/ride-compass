@@ -17,6 +17,8 @@ export type RoadTrackRow = {
   readonly description?: string;
   readonly color: string;
   readonly isFallback?: boolean;
+  /** 区分の小見出しの名前（区分の外の行と、小見出しの無い区分は持たない）。 */
+  readonly group?: string | null;
 };
 
 /** 区分に入らない道の行。データなしを分けない層では、区分の外の道は全部「該当しない」ことそのものなので呼び方を変える。 */

@@ -110,7 +110,7 @@ export default function LegendDetails({
                   return (
                     <li key={entry.key} className={cn(entry.isFallback && FALLBACK_ROW_CLASS)}>
                       <LegendRow entry={entry}>
-                        <div className={cn("text-body flex items-center gap-1.5", hidden && "opacity-50")}>
+                        <div className={cn("text-caption flex items-center gap-1.5", hidden && "opacity-50")}>
                           {renderSwatch(entry)}
                           <span className="min-w-0 flex-1">{entry.label}</span>
                           {hidden && <span className={badgeVariants({ variant: "outline" })}>{t("hidden")}</span>}

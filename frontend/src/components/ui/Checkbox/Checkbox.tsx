@@ -1,20 +1,27 @@
 import * as RadixCheckbox from "@radix-ui/react-checkbox";
 
+import { cn } from "@/lib/cn";
+
 interface CheckboxProps {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
   "aria-label"?: string;
+  /** 押せる四方の大きさ。凡例の行（一段奥の行）は28px。 */
+  size?: "row" | "compact";
 }
 
-export function Checkbox({ checked, onCheckedChange, ...props }: CheckboxProps) {
+export function Checkbox({ checked, onCheckedChange, size = "row", ...props }: CheckboxProps) {
   return (
     <RadixCheckbox.Root
       checked={checked}
       onCheckedChange={(state) => onCheckedChange(state === true)}
-      // p-0・min-h-0とsize-9は、docs/modules/frontend/frontend-design-system.mdの「`components/ui/`コンポーネント
-      // 自身の自己防衛」「押せる所の広さは、部品が自分で持つ」。見た目の四角は行の高さ（36px）の四方の中に小さく描く。
-      className="group flex size-9 min-h-0 shrink-0 items-center justify-center border-0 bg-transparent p-0 disabled:opacity-40"
+      // p-0・min-h-0と四方の大きさは、docs/modules/frontend/frontend-design-system.mdの「`components/ui/`コンポーネント
+      // 自身の自己防衛」「押せる所の広さは、部品が自分で持つ」。見た目の四角は行の高さ（36px・一段奥の行は28px）の四方の中に小さく描く。
+      className={cn(
+        "group flex min-h-0 shrink-0 items-center justify-center border-0 bg-transparent p-0 disabled:opacity-40",
+        size === "compact" ? "size-7" : "size-9",
+      )}
       {...props}
     >
       <span className="flex size-4.5 items-center justify-center rounded-sm border border-border-strong bg-surface group-data-[state=checked]:border-accent group-data-[state=checked]:bg-accent">

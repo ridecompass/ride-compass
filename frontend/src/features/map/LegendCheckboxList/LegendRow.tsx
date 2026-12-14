@@ -41,8 +41,7 @@ export function useRowDescription(label: string, description: string | undefined
   };
 }
 
-/** 行の右端の▾（`toggle`）と、押すと行のすぐ下に開く`label`の凡例（`panel`）の置き場（`region`）。凡例が無ければ▾を出さない。
- * 行の説明は▾に入れず、（i）（`useRowDescription`）で開く。 */
+/** 行の右端の▾（`toggle`）と、押すと行のすぐ下に開く`label`の中身（`panel`）の置き場（`region`）。中身が無ければ▾を出さない。 */
 export function useRowDetails(label: string, panel: ReactNode) {
   const t = useTranslations("map.legend");
   const [open, setOpen] = useState(false);

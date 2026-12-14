@@ -22,6 +22,7 @@ from app.domain.road_classes import (
     EMPTY_ROAD_CLASSES,
     AvoidanceClassification,
     AvoidanceOverride,
+    RoadClassGroup,
 )
 from app.infrastructure import tile_cache
 from app.infrastructure.cache_identity import region_tile_key
@@ -36,9 +37,14 @@ PATH = "/api/admin/road-classes"
 #: 区分の条件の事実。車道に付く区分の条件は道のタグから読む事実だけを読むので、そこから選ぶ。
 FACT_A, FACT_B = [m for m, spec in MATERIAL_CATALOG.items() if spec.value_sql is not None and reads_way_only(spec.value_sql)][:2]
 
-#: 子の行（区分・条件・項・除外の上書き）を持つ表にも行がある全体。
+_SURFACE = classification({"paved": [fact_is(FACT_A, "asphalt"), fact_is(FACT_B, "x")], "unpaved": []})
+
+#: 子の行（区分・小見出し・条件・項・除外の上書き）を持つ表にも行がある全体。
 DEFINITIONS = road_classes(
-    {"surface": classification({"paved": [fact_is(FACT_A, "asphalt"), fact_is(FACT_B, "x")], "unpaved": []})},
+    {"surface": _SURFACE.model_copy(update={
+        "groups": {"main": RoadClassGroup(label="主な道", sort_order=0)},
+        "classes": {key: c.model_copy(update={"group_key": "main"}) for key, c in _SURFACE.classes.items()},
+    })},
     map_layers={"surface": map_layer().model_copy(update={"group_key": MAP_LAYER_CATEGORIES[0].key})},
     rolling_resistance_classification="surface",
     rolling_resistance_classes={"surface": {"paved": BASE_CRR_ID}},
@@ -99,6 +105,17 @@ async def test_avoidance_sections_follow_classification_labels_and_layer_order(c
     assert await served_sections() == [("a", "A"), ("b", "B")]
     assert (await client.put(PATH, json=_two_avoidance_layers(("A2", "B"), (1, 0)), headers=AUTH_HEADERS)).status_code == 200
     assert await served_sections() == [("b", "B"), ("a", "A2")]
+
+
+async def test_replacement_naming_a_missing_group_is_refused(client):
+    """区分が分け方に無い小見出しを指す入れ替えは断り、何も変えない。"""
+    surface = DEFINITIONS["classifications"]["surface"]
+    misnamed = {**DEFINITIONS, "classifications": {"surface": {
+        **surface, "classes": {**surface["classes"], "paved": {**surface["classes"]["paved"], "group_key": "no_such_group"}},
+    }}}
+    response = await client.put(PATH, json=misnamed, headers=AUTH_HEADERS)
+    assert response.status_code == 409
+    assert (await client.get(PATH, headers=AUTH_HEADERS)).json() == EMPTY_ROAD_CLASSES.model_dump(mode="json")
 
 
 async def test_replacement_naming_an_undeclared_tuning_value_is_refused(client):
