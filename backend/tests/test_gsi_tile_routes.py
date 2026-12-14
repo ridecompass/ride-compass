@@ -10,6 +10,7 @@
 - 回数制限の数え方そのもの → `test_rate_limiter.py`
 """
 
+import numpy as np
 from fastapi.testclient import TestClient
 
 from app.api.cache_policy import GSI_TILE_NOT_FOUND
@@ -108,6 +109,24 @@ def test_a_band_the_upper_product_leaves_empty_is_filled_from_its_banks_not_rais
     band = terrain_rgb_meters(client.get(TERRAIN_TILE).content)[:, 1:4]
 
     assert ((band >= 10.0) & (band <= 12.0)).all(), band
+
+
+def test_a_bump_on_the_bank_does_not_draw_a_streak_across_the_filled_water(override_dependency):
+    """平らな水面は、岸の1画素の出っ張りを直線に沿って奥まで運ぶと、陰影に筋が出る。岸から3画素より奥の水面では、
+    隣どうしの差がTerrain-RGBの1刻み（0.1m）に収まる。"""
+    bank = [10.0] * 32
+    bank[16] = 12.0
+    upper = [[left] + [None] * 30 + [10.0] for left in bank]
+    upstream = FakeGsiTileClient(by_path={
+        "xyz/dem5a_png/13/7276/3225.png": (gsi_dem_png(upper), "image/png"),
+        "xyz/dem_png/13/7276/3225.png": (gsi_dem_png([[19.0] * 32] * 32), "image/png"),
+    })
+    override_dependency(get_gsi_tile_client, lambda: upstream)
+
+    water = terrain_rgb_meters(client.get(TERRAIN_TILE).content)[:, 3:29]
+
+    assert np.abs(np.diff(water, axis=0)).max() <= 0.1 + 1e-9, water
+    assert np.abs(np.diff(water, axis=1)).max() <= 0.1 + 1e-9, water
 
 
 def test_a_zoom_finer_than_a_product_stretches_the_part_of_its_finest_tile(override_dependency):
