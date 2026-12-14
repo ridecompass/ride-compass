@@ -8,9 +8,10 @@ import type {
   StyleSpecification,
 } from "maplibre-gl";
 import { hasBaseMapLoaded, hasBaseMapStyle } from "@/components/BaseMap/baseMapStage";
-import { themedPaint, type BasemapLook } from "@/features/map/basemapTheme";
+import { themedPaint } from "@/features/map/basemapTheme";
 import { mergeRoadLines } from "@/features/map/layers/basemapRoadLines";
 import { debugLog } from "@/lib/debugLog";
+import type { MapTheme } from "@/lib/mapTheme";
 import palette from "@/types/generated/palette.json";
 
 /** 「面で塗る」レイヤー種。地図の一区画を色で覆い、下にあるものを隠す描き方をまとめて指す
@@ -95,8 +96,8 @@ interface BasemapTag {
   __rcBasemapDeliveredLayers?: readonly LayerSpecification[];
   /** 基礎地図の層の、明るい地図の色の塗り（id → `*-color`の名前 → 値）。 */
   __rcBasemapPaint?: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
-  /** 基礎地図の色の塗りへ今当てている見え方。 */
-  __rcBasemapLook?: BasemapLook;
+  /** 基礎地図の色の塗りへ今当てている地の明るさ。 */
+  __rcBasemapTheme?: MapTheme;
 }
 
 function tagOf(map: MapLibreMap): BasemapTag {
@@ -160,7 +161,7 @@ export function prepareBasemap(map: MapLibreMap): void {
       return Object.keys(paint).length === 0 ? [] : [[layer.id, paint] as const];
     }),
   );
-  tagged.__rcBasemapLook = { theme: "light", muted: false };
+  tagged.__rcBasemapTheme = "light";
   const anchorIndex = areaLayerAnchorIndex(layers);
   const anchorId = anchorIndex < 0 ? undefined : layers[anchorIndex].id;
   tagged.__rcAreaLayerAnchorId = anchorId;
@@ -173,23 +174,21 @@ export function prepareBasemap(map: MapLibreMap): void {
   debugLog("map:lifecycle", "面レイヤーの差し込み位置", { anchorId, lowered });
 }
 
-/** 基礎地図の色の塗りと絵の印の不透明度を見え方（地の明るさ・灰色に薄めるか）に合わせる（`prepareBasemap`が記録した明るい地図の
- * 値から求める）。今当てている見え方と同じなら何もしない——塗りが式で道の種類ごとに色を分ける層は、塗りを変えるとタイルを
- * 組み直すため。 */
-export function themeBasemap(map: MapLibreMap, look: BasemapLook): void {
+/** 基礎地図の色の塗りと絵の印の不透明度を地の明るさに合わせる（`prepareBasemap`が記録した明るい地図の値から求める）。
+ * 今当てている地の明るさと同じなら何もしない——塗りが式で道の種類ごとに色を分ける層は、塗りを変えるとタイルを組み直すため。 */
+export function themeBasemap(map: MapLibreMap, theme: MapTheme): void {
   const tagged = tagOf(map);
   const recorded = tagged.__rcBasemapPaint;
-  const current = tagged.__rcBasemapLook;
-  if (recorded === undefined || (current?.theme === look.theme && current.muted === look.muted)) return;
+  if (recorded === undefined || tagged.__rcBasemapTheme === theme) return;
   for (const [layerId, paint] of recorded)
-    for (const [name, value] of Object.entries(themedPaint(look, paint)))
+    for (const [name, value] of Object.entries(themedPaint(theme, paint)))
       map.setPaintProperty(
         layerId,
         name as Parameters<MapLibreMap["setPaintProperty"]>[1],
         value as Parameters<MapLibreMap["setPaintProperty"]>[2],
       );
-  tagged.__rcBasemapLook = look;
-  debugLog("map:lifecycle", "基礎地図の見え方", { ...look, layers: recorded.size });
+  tagged.__rcBasemapTheme = theme;
+  debugLog("map:lifecycle", "基礎地図の地の明るさ", { theme, layers: recorded.size });
 }
 
 /** 配信元のスタイルの層（`prepareBasemap`が層をまとめる前の形）。手当ての前ならいまのスタイルの層。 */

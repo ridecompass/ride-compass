@@ -121,7 +121,7 @@ export type RoadLineState = {
   readonly avoidance: AvoidanceChoice;
   /** 道路の色を避け方ごとにしているか。している間は、道の線の層を区分の色で描かない（避け方の色の線だけを描く）。 */
   readonly byAvoidance: boolean;
-  /** 避け方を塗る行があるか（`avoidance`の`shown`の行が1つでもある）。ある間は、その行の道を避け方の色で塗り、下の地図を薄める。 */
+  /** 避け方を塗る行があるか（`avoidance`の`shown`の行が1つでもある）。ある間は、その行の道を避け方の色で塗る。 */
   readonly avoidanceShown: boolean;
   /** 詳細を見ている道の線の形（経度, 緯度）。開いていなければ null。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;

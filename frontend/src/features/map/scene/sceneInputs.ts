@@ -37,7 +37,6 @@ import type { WayConditions } from "./wayValueFormula";
 import { POINT_TILE_LAYERS } from "./groups/points";
 import { FOOTPATH } from "./groups/footpaths";
 import { ROAD_LINE_TILE_LAYER, roadTilesFrom } from "./groups/roadLines";
-import type { BasemapLook } from "@/features/map/basemapTheme";
 import type { AvoidanceChoice, LevelPaint } from "@/lib/roadAvoidance";
 import type { RouteState } from "./groups/routes";
 import { weatherElementKey, type WeatherState } from "./groups/weather";
@@ -280,11 +279,6 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
     weather: weatherStateFrom(props.look.dynamicWeather, props.look.hazardRanges),
     route: routeStateFrom(props),
   };
-}
-
-/** 基礎地図の見え方。道路タブの段を道に塗っている間は、塗った道を読ませるため灰色に薄める。 */
-export function basemapLookOf(look: Pick<SceneLook, "mapTheme" | "roadAvoidanceShown">): BasemapLook {
-  return { theme: look.mapTheme, muted: look.roadAvoidanceShown };
 }
 
 // 負荷を数える軸が無い間と、費用の軸の一覧が届く前・失敗の間（モードが0件）のルートの線。値を読まず中立色の1色で塗り、凡例を持たない。

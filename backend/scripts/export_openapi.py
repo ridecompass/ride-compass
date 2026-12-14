@@ -134,9 +134,6 @@ from app.domain.display_palette import (
     BASEMAP_DARK_ICON_OPACITY_SCALE,
     BASEMAP_DARK_LIGHTNESS_RANGE,
     BASEMAP_DARK_SATURATION_SCALE,
-    BASEMAP_MUTED_GROUND_PULL,
-    BASEMAP_MUTED_ICON_OPACITY_SCALE,
-    BASEMAP_MUTED_SATURATION_SCALE,
     SEMANTIC_COLORS,
     SEMANTIC_COLORS_ON_DARK,
     resolved_display_axes,
@@ -401,11 +398,6 @@ def main() -> None:
                 "lightness_range": list(BASEMAP_DARK_LIGHTNESS_RANGE),
                 "saturation_scale": BASEMAP_DARK_SATURATION_SCALE,
                 "icon_opacity_scale": BASEMAP_DARK_ICON_OPACITY_SCALE,
-            },
-            "basemap_muted": {
-                "saturation_scale": BASEMAP_MUTED_SATURATION_SCALE,
-                "ground_pull": BASEMAP_MUTED_GROUND_PULL,
-                "icon_opacity_scale": BASEMAP_MUTED_ICON_OPACITY_SCALE,
             },
         },
     )
