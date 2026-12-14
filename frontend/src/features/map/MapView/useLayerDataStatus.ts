@@ -16,7 +16,7 @@ interface DataStatusMapLike {
   style: { tileManagers: Record<string, TileManagerLike | undefined> };
 }
 
-// MapLibre 6.11 の文書に無い値（`querySourceFeatures`が読むのと同じ、描くタイルとその地物の索引）。形は MapLibre の型定義と照らされる。
+// MapLibre の文書に無い内部の値（描くタイルと、その地物の索引）。形は MapLibre の型定義と照らされる。
 interface TileManagerLike {
   getRenderableIds(): string[];
   getTileByID(id: string):
@@ -29,9 +29,8 @@ interface TileManagerLike {
     | undefined;
 }
 
-// 描くタイルのどれかに source-layer の地物が1つでもあるか。`querySourceFeatures`と同じタイルを見るが、地物をほどかずに
-// 層の見出しの件数だけを読み、1つ見つけたら止める（`querySourceFeatures`は全タイルの地物を主スレッドでほどき、
-// 道のタイルでは地図が止まるたびに重い）。
+// ベクタタイルのソースで、描くタイルのどれかに source-layer の地物が1つでもあるか。地物をほどかずに層の見出しの件数だけを読み、
+// 1つ見つけたら止める（`querySourceFeatures`は全タイルの地物を主スレッドでほどき、道のタイルでは地図が止まるたびに重い）。
 function sourceLayerHasFeatures(map: DataStatusMapLike, sourceId: string, sourceLayer: string): boolean {
   const tileManager = map.style.tileManagers[sourceId];
   if (!tileManager) return false;
