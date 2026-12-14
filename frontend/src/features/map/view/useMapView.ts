@@ -39,6 +39,7 @@ import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { initiallyHiddenLegendKeys } from "@/features/map/scene/legends";
 import { WAY_BEARING_STEP_DEG } from "@/features/map/mapHeading";
 
+import { hiddenAfterLevelCheck, levelChecksOf } from "./avoidanceLevelChecks";
 import { hiddenKeysOf, toggleHiddenKey, withHiddenKeys } from "./legendFilters";
 import type { HiddenLegendKeys, MapLook } from "./mapLook";
 import { overlayChips } from "./overlayChips";
@@ -298,6 +299,9 @@ export function useMapView({
     );
   };
   const toggleHiddenFor = (key: string, rowKey: string) => setHidden((prev) => toggleHiddenKey(prev, key, rowKey));
+  // 段ごとのチェックは、出している避け方の層の凡例の行をまとめて読み書きする。
+  const shownAvoidanceLayerIds = avoidanceLayerIds.filter((id) => layerVisibility[id] === true);
+  const levelChecks = levelChecksOf(avoidance, roadAvoidance, mapTheme, shownAvoidanceLayerIds, hidden);
 
   return {
     look,
@@ -335,6 +339,10 @@ export function useMapView({
           setOverlayOpen(false);
           onOpenRoadTab();
         },
+        levels: levelChecks.levels,
+        allLevels: levelChecks.all,
+        onLevelCheck: (level, on) =>
+          setHidden((prev) => hiddenAfterLevelCheck(avoidance, roadAvoidance, shownAvoidanceLayerIds, prev, level, on)),
       },
     },
     lensConditions,

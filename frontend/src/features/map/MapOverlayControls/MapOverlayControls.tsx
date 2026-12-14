@@ -10,6 +10,8 @@ import {
   type MapOverlayGroup,
 } from "@/features/map/layers/mapLayers";
 import { List } from "@/components/ui/List/List";
+import type { LevelCheck, LevelCheckState } from "@/features/map/view/avoidanceLevelChecks";
+import type { AvoidanceLevel } from "@/lib/roadAvoidance";
 import {
   ClearAllFiltersIcon,
   ClearAllLayersIcon,
@@ -34,6 +36,7 @@ import OverlayLayerRow, {
   type LegendHandlers,
   type OverlayLayerChip,
 } from "./OverlayLayerRow";
+import AvoidanceLevelChecks from "./AvoidanceLevelChecks";
 import ItemChooser from "./ItemChooser";
 import MapLookSettings, { type MapLookSettingsProps } from "./MapLookSettings";
 import { useOverlayGroupChoices } from "./useOverlayGroupChoices";
@@ -69,6 +72,10 @@ interface RoadColoringControl {
   layerIds: readonly string[];
   /** ルート設定の道路タブを開く。 */
   onOpenRoadTab: () => void;
+  /** 避け方ごとの間の、段ごとのチェックと全部の段のチェック（出している層の凡例の行をまとめて切り替える）。 */
+  levels: readonly LevelCheck[];
+  allLevels: LevelCheckState | null;
+  onLevelCheck: (level: AvoidanceLevel | null, on: boolean) => void;
 }
 
 const MAP_OVERLAY_GROUP_ICONS: Record<MapOverlayGroup, (props: { size?: number }) => ReactElement> = {
@@ -177,6 +184,13 @@ export default function MapOverlayControls({
                     <ToggleGroupItem value="avoidance">{t("roadColoringByAvoidance")}</ToggleGroupItem>
                   </ToggleGroup>
                 </div>
+              )}
+              {colorable && byAvoidance && (
+                <AvoidanceLevelChecks
+                  levels={roadColoring.levels}
+                  all={roadColoring.allLevels}
+                  onCheck={roadColoring.onLevelCheck}
+                />
               )}
               <div data-usage={t("listUsage")}>
                 <List>

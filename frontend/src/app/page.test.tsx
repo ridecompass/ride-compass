@@ -324,7 +324,7 @@ describe("ルートを作る", () => {
     expect(names).toContain("登坂");
   });
 
-  it("道路タブの「地図で見る」で道路の色を避け方ごとにし、出している道の層を避け方の色で塗って凡例に避け方を添え、凡例のチェックで塗る道を絞れ、「避け方を変える」で道路タブを開く", async () => {
+  it("道路タブの「地図で見る」で道路の色を避け方ごとにし、出している道の層を避け方の色で塗って凡例に避け方を添え、凡例のチェックと段ごとのチェックで塗る道を絞れ、「避け方を変える」で道路タブを開く", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -376,6 +376,27 @@ describe("ルートを作る", () => {
     await user.click(within(list()).getByRole("checkbox", { name: "舗装" }));
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
     await user.click(within(list()).getByRole("checkbox", { name: "砂利" }));
+    await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
+
+    // 段ごとのチェックは、出している層のその段の行のチェックをまとめて切り替え、押した段の名前を短く出す。右端は全部の段。
+    const levels = () => within(list()).getByRole("group", { name: translate("map.overlay.levelChecks") });
+    const level = (key: "prefer" | "pass" | "avoid") =>
+      within(levels()).getByRole("checkbox", { name: avoidanceLevelName(key) });
+    const allLevels = () => within(levels()).getByRole("checkbox", { name: translate("map.overlay.allLevels") });
+    const row = (label: string) => within(list()).getByRole("checkbox", { name: label });
+    expect(level("avoid")).toBeChecked();
+    expect(level("pass")).not.toBeChecked();
+    expect(level("prefer")).toBeDisabled();
+    expect(allLevels()).toHaveAttribute("aria-checked", "mixed");
+    await user.click(allLevels());
+    expect(row("舗装")).toBeChecked();
+    await user.click(allLevels());
+    expect(row("砂利")).not.toBeChecked();
+    await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
+    await user.click(level("avoid"));
+    expect(within(levels()).getByText(avoidanceLevelName("avoid"))).toBeInTheDocument();
+    expect(row("砂利")).toBeChecked();
+    expect(row("舗装")).not.toBeChecked();
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
 
     // 種類ごとに戻すと、区分の色で描き、避け方を変える口を出さない。

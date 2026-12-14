@@ -63,7 +63,14 @@ export function propsOf(
     onOpenChange: vi.fn(),
     tab: "layers" as const,
     onTabChange: vi.fn(),
-    roadColoring: { ...roadColoring, onChange: vi.fn(), onOpenRoadTab: vi.fn() },
+    roadColoring: {
+      ...roadColoring,
+      onChange: vi.fn(),
+      onOpenRoadTab: vi.fn(),
+      levels: [],
+      allLevels: null,
+      onLevelCheck: vi.fn(),
+    },
     ...overrides,
   };
 }
