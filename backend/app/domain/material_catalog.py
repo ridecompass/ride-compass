@@ -431,13 +431,14 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     # --- 自転車ルートの関係（道が入っている関係から求めた値。`way_bicycle_routes`） ---
     "bicycle_route": MaterialSpec(
         material_id="bicycle_route",
-        label="自転車ルートに入る",
-        description="OSMの自転車ルートの関係（荒川サイクリングロード等の、名前の付いた自転車の道の連なり）に入っている道かどうか。",
+        label="サイクリングルートに入る",
+        description="OSMのサイクリングルート（route=bicycle の関係。荒川サイクリングロード等の、名前の付いた自転車の道の連なり）に入っている道かどうか。"
+                    "車と同じ一般道を通る区間も含みます。",
         dtype="boolean",
         tile_property=None,
         value_sql="coalesce(wm.in_bicycle_route, false)",
         coverage=CoverageExcluded(
-            reason="自転車ルートの関係に入っていない道は偽で、値が欠けることが無い",
+            reason="サイクリングルートに入っていない道は偽で、値が欠けることが無い",
             missing_semantics="definite",
         ),
     ),
@@ -455,14 +456,14 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     ),
     "bicycle_route_network": MaterialSpec(
         material_id="bicycle_route_network",
-        label="自転車ルートの種類",
-        description="道が入っている自転車・MTBのルートと、それを束ねる親のルートの種類（OSMの関係のタグnetwork）。2つ以上の種類に入る道は全部の種類を持ちます。",
+        label="サイクリングルートの種類",
+        description="道が入っているサイクリングルート・MTBのルートと、それを束ねる親のルートの種類（OSMの関係のタグnetwork）。2つ以上の種類に入る道は全部の種類を持ちます。",
         dtype="categorical",
         tile_property=None,
         value_labels=BICYCLE_ROUTE_NETWORK_VALUE_LABELS,
         value_sql="wm.route_network",
         coverage=CoverageExcluded(
-            reason="値が無いのは、自転車ルートの関係に入っていないか、入っている関係と束ねる親のどれも種類（network）のタグを持たないこと",
+            reason="値が無いのは、サイクリングルートに入っていないか、入っている関係と束ねる親のどれも種類（network）のタグを持たないこと",
             missing_semantics="definite",
         ),
     ),
@@ -551,7 +552,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         coverage=_EDGE_COUNTS_COVERAGE,
     ),
     **_side_tag_materials(
-        "cycleway", "自転車の通り道", "道に沿う自転車の通り道（レーン・分離した自転車道・共用の帯等）",
+        "cycleway", "自転車レーン・帯", "道に沿って自転車の走る所（レーン・分離した自転車道・共用の帯等）",
         CYCLEWAY_VALUE_LABELS, ATTR_CYCLEWAY, "definite",
     ),
     "bicycle_road": _tag_fact_material(
