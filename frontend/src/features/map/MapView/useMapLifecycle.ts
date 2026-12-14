@@ -158,8 +158,7 @@ export function useMapLifecycle(
       layerDataStatusRef.current.settleViewport();
       reportViewport();
     }
-    // 読み込み済みになった直後の一瞬は地物がまだ引けず、そこで数えると「空」に確定しうるため、"idle"でも数え直す（取得失敗の印は
-    // 外さない。`useLayerDataStatus.ts: settleViewport`）。
+    // 地図が落ち着いたら、0件かまで数え直す（取得失敗の印は外さない。`useLayerDataStatus.ts: settleViewport`）。
     function handleIdleRecompute() {
       layerDataStatusRef.current.recompute();
     }

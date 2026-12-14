@@ -1,6 +1,7 @@
 /**
  * `useLayerDataStatus.ts`——表示中のレイヤーごとに取得状態（取得中・空・失敗）を地図のソースから数え、変わったときだけ
- * 知らせ、失敗は新しい取得が始まったときか、範囲が動いて読み込みが落ち着いたときにだけ解除すること。
+ * 知らせ、失敗は新しい取得が始まったときか、範囲が動いて読み込みが落ち着いたときにだけ解除すること。空かはタイルが
+ * 届くたびには数えないこと（数えると、地図をずらす・項目を切り替えるたびに読み込み済みの全タイルの地物をほどいて重くなる）。
  *
  * 地図は状態を読む3つのメソッドだけを持つ模擬で与える。
  *
@@ -60,7 +61,10 @@ describe("useLayerDataStatus（数え方）", () => {
   it("表示中のレイヤーだけを、失敗＞取得中＞空の順で判定し、正常なものはキーを持たない", () => {
     const state = { unloaded: ["points"], empty: ["road/lines"] };
     const all = renderStatus(state);
-    act(() => all.hook().markSourceErrored("relief"));
+    act(() => {
+      all.hook().markSourceErrored("relief");
+      all.hook().recompute();
+    });
     expect(all.onChange).toHaveBeenLastCalledWith({ a: "empty", b: "empty", c: "loading", raster: "error" });
 
     const onlyC = renderStatus(state, { [id("c")]: true });
@@ -80,18 +84,27 @@ describe("useLayerDataStatus（数え方）", () => {
 });
 
 describe("useLayerDataStatus（知らせ方と解除）", () => {
-  it("新しい取得が始まったら失敗を解除し、届いた取得で数え直す", () => {
-    const { hook, onChange, state } = renderStatus({});
+  it("新しい取得が始まったら失敗を解除する。0件かはタイルが届くたびには数えず、数え直すまで前の判定のまま", () => {
+    const { hook, onChange, state } = renderStatus({ empty: ["road/lines"] });
     act(() => hook().markSourceErrored("road"));
     act(() => hook().clearSourceLoading("road"));
+    act(() => {
+      for (let i = 0; i < 5; i++) hook().notifySourceData("road");
+    });
     expect(onChange).toHaveBeenLastCalledWith({});
-    state.empty = ["road/lines"];
+    act(() => hook().recompute());
+    expect(onChange).toHaveBeenLastCalledWith({ a: "empty", b: "empty" });
+
+    state.empty = [];
     act(() => hook().notifySourceData("road"));
     expect(onChange).toHaveBeenLastCalledWith({ a: "empty", b: "empty" });
+    act(() => hook().recompute());
+    expect(onChange).toHaveBeenLastCalledWith({});
   });
 
-  it("同じレイヤーの状態だけが変わったときも知らせる（失敗から空へ）", () => {
+  it("前に空と数えたソースが失敗から戻ると、数え直さずに空へ戻す", () => {
     const { hook, onChange } = renderStatus({ empty: ["road/lines"] });
+    act(() => hook().recompute());
     act(() => hook().markSourceErrored("road"));
     expect(onChange).toHaveBeenLastCalledWith({ a: "error", b: "error" });
     act(() => hook().clearSourceLoading("road"));
