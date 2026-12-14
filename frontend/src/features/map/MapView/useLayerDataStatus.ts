@@ -13,15 +13,38 @@ export interface LayerDataSourceEntry {
 interface DataStatusMapLike {
   getSource(id: string): unknown;
   isSourceLoaded(id: string): boolean;
-  querySourceFeatures(id: string, options: { sourceLayer: string }): unknown[];
+  style: { tileManagers: Record<string, TileManagerLike | undefined> };
+}
+
+// MapLibre の文書に無い内部の値（描くタイルと、その地物の索引）。形は MapLibre の型定義と照らされる。
+interface TileManagerLike {
+  getRenderableIds(): string[];
+  getTileByID(id: string):
+    | {
+        latestFeatureIndex?: {
+          rawTileData?: unknown;
+          loadVTLayers(): Record<string, { length: number } | undefined>;
+        } | null;
+      }
+    | undefined;
+}
+
+// ベクタタイルのソースで、描くタイルのどれかに source-layer の地物が1つでもあるか。地物をほどかずに層の見出しの件数だけを読み、
+// 1つ見つけたら止める（`querySourceFeatures`は全タイルの地物を主スレッドでほどき、道のタイルでは地図が止まるたびに重い）。
+function sourceLayerHasFeatures(map: DataStatusMapLike, sourceId: string, sourceLayer: string): boolean {
+  const tileManager = map.style.tileManagers[sourceId];
+  if (!tileManager) return false;
+  return tileManager.getRenderableIds().some((id) => {
+    const featureIndex = tileManager.getTileByID(id)?.latestFeatureIndex;
+    return !!featureIndex?.rawTileData && (featureIndex.loadVTLayers()[sourceLayer]?.length ?? 0) > 0;
+  });
 }
 
 // 表示ON中のレイヤーだけを対象に、(source, source-layer)ごとの現在状態から
 // loading/empty/errorを判定する純粋関数。判定順序: エラー中 > 未読込(loading) > 読込済みだが0件(empty)。
 // 正常時（既知件数のデータが描画できている状態）はキー自体を持たない。
 // 0件かは`countFeatures`のときだけ数えて`emptyBySourceLayer`へ書き、そうでないときは前に数えた値を使う。
-// querySourceFeaturesは読み込み済みの全タイルの地物を主スレッドでほどく。sourcedataはタイル1枚ごとに来るので、
-// そのたびに数えると地図をずらす・項目を切り替えるたびに重くなる。
+// sourcedataはタイル1枚ごとに来るので、そのたびに数えると地図をずらす・項目を切り替えるたびに数える回数が増える。
 function computeLayerDataStatus(
   map: DataStatusMapLike,
   erroredSourceIds: ReadonlySet<string>,
@@ -47,7 +70,7 @@ function computeLayerDataStatus(
     if (!sourceLayer) continue;
     const cacheKey = `${sourceId} ${sourceLayer}`;
     if (countFeatures && !counted.has(cacheKey)) {
-      emptyBySourceLayer.set(cacheKey, map.querySourceFeatures(sourceId, { sourceLayer }).length === 0);
+      emptyBySourceLayer.set(cacheKey, !sourceLayerHasFeatures(map, sourceId, sourceLayer));
       counted.add(cacheKey);
     }
     if (emptyBySourceLayer.get(cacheKey)) status[key] = "empty";

@@ -1,9 +1,10 @@
 /**
  * `useLayerDataStatus.ts`——表示中のレイヤーごとに取得状態（取得中・空・失敗）を地図のソースから数え、変わったときだけ
  * 知らせ、失敗は新しい取得が始まったときか、範囲が動いて読み込みが落ち着いたときにだけ解除すること。空かはタイルが
- * 届くたびには数えないこと（数えると、地図をずらす・項目を切り替えるたびに読み込み済みの全タイルの地物をほどいて重くなる）。
+ * 届くたびには数えないこと（数えると、地図をずらす・項目を切り替えるたびに数える回数が増える）。空かは描くタイルの地物の
+ * 索引の件数で決め、地物をほどかないこと（ほどくと、地図が止まるたびに読み込み済みの全タイルの地物をほどいて重くなる）。
  *
- * 地図は状態を読む3つのメソッドだけを持つ模擬で与える。
+ * 地図は状態を読むメソッドと、描くタイルの地物の索引（層ごとの件数だけで、地物をほどく口を持たない）の模擬で与える。
  *
  * ここで見ないもの:
  * - 同じタイルを分け合うレイヤーの地物を1回だけ数えること → 地図を読むだけの呼び出しの回数で、知らせる状態に出ない
@@ -25,11 +26,30 @@ interface FakeMapState {
   empty?: string[];
 }
 
-function fakeMap(state: FakeMapState): NonNullable<Args["mapRef"]["current"]> {
+type FakeMap = NonNullable<Args["mapRef"]["current"]>;
+
+/** 描くタイルは2枚で、1枚目はいつもその層が0件、2枚目は空と言われていなければ地物を持つ。まだ届いていないタイルも1枚混ぜる。 */
+function fakeTileIndex(state: FakeMapState): FakeMap["style"] {
+  const tiles = (sourceId: string, sourceLayer: string) => ({
+    getRenderableIds: () => ["pending", "zero", "some"],
+    getTileByID: (tileId: string) => {
+      if (tileId === "pending") return { latestFeatureIndex: null };
+      const length = tileId === "some" && !(state.empty ?? []).includes(`${sourceId}/${sourceLayer}`) ? 3 : 0;
+      return { latestFeatureIndex: { rawTileData: {}, loadVTLayers: () => ({ [sourceLayer]: { length } }) } };
+    },
+  });
+  return {
+    tileManagers: Object.fromEntries(
+      SOURCES.flatMap(({ sourceId, sourceLayer }) => (sourceLayer ? [[sourceId, tiles(sourceId, sourceLayer)]] : [])),
+    ),
+  };
+}
+
+function fakeMap(state: FakeMapState): FakeMap {
   return {
     getSource: (id) => (state.added === undefined || state.added.includes(id) ? {} : undefined),
     isSourceLoaded: (id) => !(state.unloaded ?? []).includes(id),
-    querySourceFeatures: (id, { sourceLayer }) => ((state.empty ?? []).includes(`${id}/${sourceLayer}`) ? [] : [{}]),
+    style: fakeTileIndex(state),
   };
 }
 
