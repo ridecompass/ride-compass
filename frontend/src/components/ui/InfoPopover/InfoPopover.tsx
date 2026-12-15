@@ -5,7 +5,6 @@ import { useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { Button } from "@/components/ui/Button/Button";
-import { NO_NAME_TOOLTIP_ATTRIBUTE } from "@/components/ui/usageMarks";
 
 interface InfoPopoverProps {
   /** 置き場に合わせた余白・大きさ（見た目の土台は(i)のボタン）。 */
@@ -43,7 +42,6 @@ export default function InfoPopover({
         className={triggerClassName}
         aria-label={t(open ? "info.hide" : "info.show", { name: triggerAriaLabel })}
         usage={t("info.usage")}
-        {...{ [NO_NAME_TOOLTIP_ATTRIBUTE]: "" }}
       >
         {triggerContent ?? <InfoIcon />}
       </Button>

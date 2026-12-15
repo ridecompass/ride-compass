@@ -1,6 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { forwardRef } from "react";
 import { BackMark, CloseMark } from "@/components/ui/icons/marks";
+import { NO_NAME_TOOLTIP_ATTRIBUTE } from "@/components/ui/usageMarks";
 import { cn } from "@/lib/cn";
 
 // 押すと1回動く操作のボタン。画面のボタンはすべてこれか、押して切り替える`Toggle`・
@@ -110,6 +111,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       className={cn(buttonVariants({ variant, size }), className)}
       data-usage={usage ?? undefined}
+      {...(variant === "info" && { [NO_NAME_TOOLTIP_ATTRIBUTE]: "" })}
       {...props}
     />
   );

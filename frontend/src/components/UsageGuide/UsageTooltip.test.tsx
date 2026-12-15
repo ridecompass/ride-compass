@@ -216,16 +216,24 @@ describe("UsageTooltip", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("欠損の割合の説明");
   });
 
-  it("説明を見る状態の間は、重ねても長押ししても出さない", () => {
-    render(
+  it("説明を見る状態を始めると出しているものを閉じ、その間は重ねても長押ししても出さない", () => {
+    const screenWith = (guide: boolean) => (
       <>
         <Button size="icon" aria-label="ルート生成" usage="いまの条件で候補を作ります。">
           <svg aria-hidden="true" />
         </Button>
-        <UsageGuide onEnd={vi.fn()} />
+        {guide && <UsageGuide onEnd={vi.fn()} />}
         <UsageTooltip />
-      </>,
+      </>
     );
+    const { rerender } = render(screenWith(false));
+    touchDown(button("ルート生成"));
+    wait(LONG_PRESS_MS);
+    expect(tooltip()).not.toBeNull();
+
+    // キーで始めると、押し始めが無いまま説明を見る状態になる。
+    rerender(screenWith(true));
+    expect(tooltip()).toBeNull();
 
     fireEvent.pointerOver(button("ルート生成"), { pointerType: "mouse" });
     wait(LONG_PRESS_MS);

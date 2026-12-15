@@ -248,11 +248,11 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 
 説明を見る状態の外では、**アイコンだけで見えている部品**を長押し（約0.5秒。PCはマウスを重ねる）すると、部品の上に名前と使い方の文を
 ツールチップで出す。全部のページの枠（`app/layout.tsx`）に1つ置くので、地図の画面・管理画面・走行ログ等のどこでも同じに出る。
-説明を見る状態の間は、案内（印`data-usage-guide`）が出ているのを見て出さない（押した部品の説明はそちらが出す）。
+説明を見る状態の間は聞かず、出しているものも閉じる（押した部品の説明はそちらが出す。出している間は`components/UsageGuide/UsageGuide.tsx: useUsageGuideShown`が知らせる）。
 
 - **アイコンだけかは見え方で決める**（`usageTarget.ts: iconTargetOf`）: 部品の引き方は説明を見る状態と同じで、アイコン（`svg`）を含み、
   見えている文字が無い部品だけに出す。読み上げから隠した文字（件数の札）・読み上げにだけ出す文字は数えない。文字を出す部品は
-  名前が見えているので出さず、アイコンの無い部品（つまみ等）も出さない。(i)（`components/ui/InfoPopover/InfoPopover.tsx`）は印
+  名前が見えているので出さず、アイコンの無い部品（つまみ等）も出さない。(i)（`components/ui/Button/Button.tsx: Button`の`info`）は印
   `data-usage-no-tooltip`を付けて外す——重ねて出る名前が中身より先に出るので、タップかクリックで中身を開くだけにする。押せる部品で
   ない絵（`role="img"`の見本等）には出さず、名前は読み上げと`title`が持つ。
 - **長押しのあとは押した扱いにしない**: 出したあと、離して届く押し操作（pointerup・mousedown・mouseup・click・contextmenu）を、
