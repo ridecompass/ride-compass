@@ -25,9 +25,9 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const { results } = route;
   if (panels.spliceScreen) return <MobileSpliceSheet {...panels.spliceScreen} nameOf={results.nameOf} />;
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
-  if (panels.mobileFace === "routeSettings") {
+  if (panels.shownPanel === "routeSettings") {
     const backToOutcome = results.hasRoutes && (
-      <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.setMobileFace("routeOutcome")}>
+      <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.choosePanel("routeOutcome")}>
         {t("route.panels.backToOutcomeCount", { count: String(results.routes.length) })}
       </BackButton>
     );
@@ -73,7 +73,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
                 className={cn(dirty.className, EDGE_START)}
                 aria-label={dirty["aria-label"]}
                 usage={t("route.panels.changeConditionsUsage")}
-                onClick={() => panels.setMobileFace("routeSettings")}
+                onClick={() => panels.choosePanel("routeSettings")}
               >
                 {dirty.dot}
                 <ChangeConditionsIcon />

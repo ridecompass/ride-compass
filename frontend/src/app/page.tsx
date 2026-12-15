@@ -317,7 +317,7 @@ function HomeMap({ open }: { open: boolean }) {
             // スマホで候補の板を出している間は開いた段にし、押した区間を道のりのグラフで選んだ形で見せる。ほかの顔・板を出していない
             // 間は、覚えた段を変えない。
             onRouteSegmentPick={() => {
-              if (isMobile && panels.panelsShown && panels.mobileFace === "routeOutcome") panels.setSheetLevel("open");
+              if (isMobile && panels.panelsShown && panels.shownPanel === "routeOutcome") panels.setSheetLevel("open");
             }}
             usageGuideActive={usageGuideActive}
             onUsageGuideEnd={() => setUsageGuideActive(false)}
