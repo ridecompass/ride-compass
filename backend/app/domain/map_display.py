@@ -571,7 +571,7 @@ ROUTE_LINE_WIDTHS_PX: dict[str, float] = {
     "detail": 6,
     # 選んだ区間の範囲の縁取り。選んだ候補の縁取り（`selectedHalo`）の外へはみ出す太さにする。
     "selectedSection": _SELECTED_SECTION_WIDTH_PX,
-    # その外を両側へ3pxずつ囲む白い縁。道の色分けの紫・青の線と、縁取りの紫を切り離す。
+    # その外を一回り囲む白い縁。道の色分けの紫・青の線と、縁取りの紫を切り離す。
     "selectedSectionEdge": _SELECTED_SECTION_WIDTH_PX + 6,
 }
 
