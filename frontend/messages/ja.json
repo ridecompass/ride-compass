@@ -763,7 +763,8 @@
       "reverse": "向きを逆",
       "reverseUsage": "この線の向きを逆にします。描いた向きに走る道だけを短く見積もります。",
       "remove": "消す",
-      "removeUsage": "この線を消します。"
+      "removeUsage": "この線を消します。",
+      "closeUsage": "この札を閉じて、線を選ぶのをやめます。"
     },
     "locate": {
       "label": "現在地に移動",

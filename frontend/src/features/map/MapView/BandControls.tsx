@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowLeftRight, Pencil, Trash2, Undo2, X } from "lucide-react";
+import { ArrowLeftRight, Pencil, Trash2, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { Button } from "@/components/ui/Button/Button";
+import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { textVariants } from "@/components/ui/Text/Text";
 
 /** 描く間の丸ボタン（地図の下の中央）の形。指で押しやすい大きさにする。 */
@@ -106,9 +106,7 @@ export function SelectedBandCard({
           <Trash2 />
           {t("remove")}
         </Button>
-        <Button variant="ghost" size="iconSm" usage={null} aria-label={tc("close")} onClick={onClose}>
-          <X />
-        </Button>
+        <CloseButton usage={t("closeUsage")} aria-label={tc("close")} onClick={onClose} />
       </div>
     </div>
   );
