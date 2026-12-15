@@ -75,6 +75,7 @@ describe("RouteProfile", () => {
     expect(elevation).toBeChecked();
     await userEvent.click(elevation);
     expect(toggle).toHaveBeenCalledWith("elevation");
+    await userEvent.keyboard("{Escape}");
 
     rerender(profileElement({ layers: { ids: [], avoidance: { levels: [], rows: [] }, toggle } }));
     const chart = screen.getByRole("img", { name: CHART });

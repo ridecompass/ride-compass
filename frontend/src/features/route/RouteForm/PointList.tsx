@@ -192,7 +192,7 @@ export default function PointList({
   );
 
   return (
-    // 小窓を開いている間の地図のタップは、小窓を閉じるだけで選んだ地点を置かない（吹き出しの器が外の押しを下へ届けない）。
+    // 小窓を開いている間の地図のタップは、小窓を閉じるだけで選んだ地点を置かない（吹き出しの器が`modal`で開く）。
     <Popover
       open={popover}
       onOpenChange={(next) => {

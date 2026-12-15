@@ -1,4 +1,5 @@
 /** 地図（`Map`）の代役。中身は `../mapTrace/recordingMap.ts` へ記録し、描いた地図を `lastDrawnMap` で引ける。 */
+import { hittable } from "@/testing/hitTest";
 import type { Coordinates } from "@/types/route";
 
 import { matchesFilterAtPoint } from "../mapExpressions";
@@ -318,6 +319,13 @@ export class StandInMap extends Evented {
     if (undrawn.length > 0) {
       throw new Error(`描かれていないレイヤーの地物は押せない: ${undrawn.map((feature) => feature.layer).join(", ")}`);
     }
+    // 地図の絵が`pointer-events: none`の中にある間（Radix の`modal`の吹き出しが開いている間）は、ブラウザは押しを文書の根に当て、
+    // 地図には何も届かない。
+    if (!hittable(this.canvas)) {
+      document.documentElement.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+      document.documentElement.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+      return;
+    }
     // MapLibre の地物はいつも形を持つ。テストが形を渡さなければ、押した位置の点を形にする。
     const withGeometry = features.map((feature): PointedFeature =>
       feature.geometry === undefined
@@ -326,19 +334,10 @@ export class StandInMap extends Evented {
     );
     this.pointed = withGeometry;
     try {
-      // UI Events は、`click`・`contextmenu`の前にいつも`pointerdown`・`mousedown`を出す。押すのは地図の絵の上。MapLibre は描画面の
-      // DOM の出来事から地図の出来事を作るので、DOM の上の段（窓の捕捉）で止めた押しは地図へ届かない。
+      // UI Events は、`click`・`contextmenu`の前にいつも`mousedown`を出す。押すのは地図の絵の上。
       const event = { lngLat: { lng: lngLat.longitude, lat: lngLat.latitude }, point: { x: 0, y: 0 } };
-      this.canvas.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
       this.fire("mousedown", { ...event, originalEvent: { target: this.getCanvas() } }, withGeometry);
-      let reached = false;
-      const reach = () => (reached = true);
-      this.container.addEventListener(type, reach, { once: true });
-      this.canvas.dispatchEvent(
-        new MouseEvent(type, { bubbles: true, cancelable: true, button: type === "contextmenu" ? 2 : 0 }),
-      );
-      this.container.removeEventListener(type, reach);
-      if (reached) this.fire(type, event, withGeometry);
+      this.fire(type, event, withGeometry);
     } finally {
       this.pointed = [];
     }

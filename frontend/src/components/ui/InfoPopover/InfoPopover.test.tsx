@@ -7,6 +7,7 @@
  * ここで見ないもの: トリガーの中身の差し替え（`triggerContent`）——ボタンの中へそのまま置くだけ。
  * 浮きパネルの置き方（`side`）——Radix Popoverの振る舞いで、テスト環境に実寸が無い。
  */
+import { pressAt } from "@/testing/hitTest";
 import { translate } from "@/i18n/config";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -26,8 +27,10 @@ describe("InfoPopover", () => {
     );
     expect(await screen.findByText("説明の文")).toBeInTheDocument();
 
-    await userEvent.click(
-      screen.getByRole("button", { name: translate("common.info.hide", { name: "欠損割合の見方" }) }),
+    // 開いている間、(i) は押せない部品で、押し直しは外の押しになる（`modal`）。
+    await pressAt(
+      userEvent.setup(),
+      screen.getByRole("button", { name: translate("common.info.hide", { name: "欠損割合の見方" }), hidden: true }),
     );
 
     expect(screen.queryByText("説明の文")).not.toBeInTheDocument();

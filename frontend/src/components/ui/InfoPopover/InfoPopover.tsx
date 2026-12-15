@@ -1,12 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useState, type ReactNode } from "react";
+import { useContext, useId, useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { Button } from "@/components/ui/Button/Button";
 import { textVariants } from "@/components/ui/Text/Text";
-import { useInsideFloating } from "@/components/ui/windowLayers";
+import { InsideFloating } from "@/components/ui/windowLayers";
 import { cn } from "@/lib/cn";
 
 interface InfoPopoverProps {
@@ -38,7 +38,7 @@ export default function InfoPopover({
 }: InfoPopoverProps) {
   const t = useTranslations("common");
   const [open, setOpen] = useState(false);
-  const inside = useInsideFloating();
+  const inside = useContext(InsideFloating);
   const noteId = useId();
   const button = (props: Partial<React.ComponentProps<typeof Button>>) => (
     <Button

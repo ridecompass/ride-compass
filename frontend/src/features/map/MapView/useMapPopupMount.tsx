@@ -12,7 +12,7 @@ import MapPopupContent, { type MapPopupContentProps } from "@/features/map/MapVi
 import { popupBesideLine, popupInsideVisible, type ScreenBox } from "@/features/map/MapView/popupPlacement";
 import type { MapPopup, MapPopupControls, PopupTarget, Shape } from "@/features/map/MapView/useMapPopups";
 import type { SelectedRouteSegment } from "@/types/route";
-import { InsideFloatingProvider, useEscapeToClose, useFloatingWindow } from "@/components/ui/windowLayers";
+import { InsideFloating, useEscapeToClose, useFloatingWindow } from "@/components/ui/windowLayers";
 
 /** 押した物と小窓の間を空ける幅（px）。 */
 const POPUP_GAP_PX = 8;
@@ -79,13 +79,11 @@ export function useMapPopupMount(
   const popupElement = useRef<HTMLElement | null>(null);
   const lockedNow = useRef(locked);
   // 地図の小窓は浮く窓の1つ（ほかの吹き出しを開くと閉じ、開くと吹き出しを閉じる）。地図の別の物を押したときは、その物を開く
-  // （押した意味は`mapTaps.ts`が決める）ので、外の押しは止めない。
-  useFloatingWindow(onMap !== null, {
-    close: controls.close,
-    contains: (target) => popupElement.current?.contains(target) === true,
-    holdsOutsidePress: false,
-  });
-  useEscapeToClose(onMap !== null, controls.close);
+  // （押した意味は`mapTaps.ts`が決める）ので、外の押しは止めない。ロックの間は座を外し、吹き出しを開いても閉じない（地図を押して
+  // 開き直せず、鍵のボタンには雨粒も当たる）。
+  useFloatingWindow(onMap !== null && !locked, controls.close);
+  // 中身を替えたときも、新しく開いた窓として Esc の順の最後へ積み直す。
+  useEscapeToClose(onMap !== null, controls.close, mountKey);
   useEffect(() => {
     lockedNow.current = locked;
     if (popupElement.current !== null) popupElement.current.inert = locked;
@@ -273,7 +271,7 @@ export function useMapPopupMount(
 
   if (onMap === null || mount?.key !== mountKey) return null;
   return createPortal(
-    <InsideFloatingProvider value>
+    <InsideFloating value>
       <MapPopupContent
         popup={onMap}
         shape={targetOf(onMap, segmentPath).shape}
@@ -285,7 +283,7 @@ export function useMapPopupMount(
         onFocus={onFocus}
         onSpotPlace={onSpotPlace}
       />
-    </InsideFloatingProvider>,
+    </InsideFloating>,
     mount.container,
   );
 }

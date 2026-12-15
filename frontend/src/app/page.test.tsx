@@ -98,10 +98,9 @@ describe("ルートを作る", () => {
     await user.click(distanceChip());
     act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());
     await user.keyboard("{ArrowRight}");
+    await user.keyboard("{Escape}");
     expect(dirtyGenerate()).toBeInTheDocument();
     const changedDistance = distanceChip().textContent;
-    // 吹き出しを開いている間の外の押しは閉じるだけなので、閉じてから押す。
-    await user.keyboard("{Escape}");
     await clearAll(user);
     expect(dirtyGenerate()).toBeNull();
     expect(screen.getByRole("button", { name: translate("route.generate.name") })).toBeInTheDocument();

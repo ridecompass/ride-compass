@@ -8,7 +8,7 @@ import { cardVariants } from "@/components/ui/Card/Card";
 import { cn } from "@/lib/cn";
 import { mapOverlays } from "@/lib/mapOverlayEdges";
 import { ReorderHandleIcon } from "@/components/ui/icons/lucideIcons";
-import { WINDOW_ATTRIBUTE, useEscapeToClose } from "@/components/ui/windowLayers";
+import { useEscapeToClose } from "@/components/ui/windowLayers";
 
 interface FloatingPanelProps {
   open: boolean;
@@ -66,18 +66,20 @@ export default function FloatingPanel({
     const el = panelRef.current;
     if (!rnd || !el) return;
     const rootFontSizePx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const width = el.getBoundingClientRect().width;
+    const { width, height } = el.getBoundingClientRect();
     const top = topRem * rootFontSizePx;
+    const y = belowMapTop
+      ? Math.max(
+          top,
+          ...mapOverlays().flatMap(({ edge, rect }) =>
+            edge === "top" ? [rect.bottom + BELOW_MAP_TOP_GAP_REM * rootFontSizePx] : [],
+          ),
+        )
+      : top;
+    // 低い画面でも、×まで画面の中に置く。
     rnd.updatePosition({
       x: Math.max(0, (window.innerWidth - width) / 2),
-      y: belowMapTop
-        ? Math.max(
-            top,
-            ...mapOverlays().flatMap(({ edge, rect }) =>
-              edge === "top" ? [rect.bottom + BELOW_MAP_TOP_GAP_REM * rootFontSizePx] : [],
-            ),
-          )
-        : top,
+      y: Math.max(0, Math.min(y, window.innerHeight - height)),
     });
     // `bounds`はドラッグの間しか効かないので、画面の大きさが変わったら（端末の回転等）画面の中へ寄せ直す。
     const keepInside = () => {
@@ -106,7 +108,6 @@ export default function FloatingPanel({
     >
       <div
         ref={panelRef}
-        {...{ [WINDOW_ATTRIBUTE]: "" }}
         className={cn(cardVariants({ variant: "float" }), "text-caption flex flex-col text-foreground")}
         style={{
           width: widthRem === undefined ? "max-content" : `min(${widthRem}rem, ${PANEL_MAX_WIDTH})`,

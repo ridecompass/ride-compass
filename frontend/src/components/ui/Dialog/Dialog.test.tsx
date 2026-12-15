@@ -3,7 +3,7 @@
  *
  * 見るもの: 確認の窓が見出しを名前に持つダイアログとして中身を出し、確かめるボタンでだけ確かめた知らせが上がり、
  * キャンセルと✕では取り消しの知らせだけが上がること（見出しの付いた枠は確認の窓を通して見る）。スマホの「戻る」で、重ねた窓のうち
- * 上の窓だけを閉じること。
+ * 上の窓だけを閉じ、閉じている確認の窓は受けないこと。
  *
  * ここで見ないもの: 閉じている間は出さないこと・Escや外側の押下で閉じる・フォーカスを閉じ込める——Radix Dialogの振る舞い。
  */
@@ -72,5 +72,21 @@ describe("スマホの「戻る」", () => {
 
     act(() => window.history.back());
     await waitFor(() => expect(onScreenClose).toHaveBeenCalledOnce());
+  });
+
+  it("閉じている確認の窓は受けず、開いている窓を閉じる", async () => {
+    const onScreenClose = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <DialogRoot open onOpenChange={(open) => !open && onScreenClose()}>
+        <ScreenDialogContent title="地点を探す">
+          <ConfirmDialog open={false} title="消しますか?" confirmLabel="消す" onConfirm={vi.fn()} onCancel={onCancel} />
+        </ScreenDialogContent>
+      </DialogRoot>,
+    );
+
+    act(() => window.history.back());
+    await waitFor(() => expect(onScreenClose).toHaveBeenCalledOnce());
+    expect(onCancel).not.toHaveBeenCalled();
   });
 });

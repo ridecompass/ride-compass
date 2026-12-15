@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ComponentProps } from "react";
+import { createContext, useContext, useMemo, type ComponentProps } from "react";
 
 import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
@@ -14,27 +14,23 @@ import { useCloseOnBack } from "@/components/ui/windowLayers";
 // ドラッグしない単純なモーダル（窓の層の「全面の窓」の器）。titleを必須にして、アクセシブルな名前を型で強いる。
 // ×・Esc・外を押すで閉じるのはRadix Dialogが、スマホの「戻る」で閉じるのは`components/ui/windowLayers.ts`が持つ。呼ぶ側は閉じ方を書かない。
 
-const DialogCloseContext = createContext<(() => void) | null>(null);
+/** 根の開け閉め。中身は閉じている間も描かれるので、開いているかは根から受ける。 */
+const DialogStateContext = createContext<Pick<ComponentProps<typeof RadixDialog.Root>, "open" | "onOpenChange">>({});
 
 /** 根。開け閉めは呼ぶ側が持つ（`open`・`onOpenChange`）。 */
 export function DialogRoot({ open, onOpenChange, ...props }: ComponentProps<typeof RadixDialog.Root>) {
-  const latest = useRef(onOpenChange);
-  useEffect(() => {
-    latest.current = onOpenChange;
-  });
-  const close = useMemo(() => () => latest.current?.(false), []);
+  const state = useMemo(() => ({ open, onOpenChange }), [open, onOpenChange]);
   return (
-    <DialogCloseContext.Provider value={close}>
+    <DialogStateContext.Provider value={state}>
       <RadixDialog.Root open={open} onOpenChange={onOpenChange} {...props} />
-    </DialogCloseContext.Provider>
+    </DialogStateContext.Provider>
   );
 }
 
-/** 中身を出している間、スマホの「戻る」で窓を閉じる。 */
+/** 開いている間、スマホの「戻る」で窓を閉じる。 */
 function useBackClosesDialog() {
-  const close = useContext(DialogCloseContext);
-  const onBack = useCallback(() => close?.(), [close]);
-  useCloseOnBack(true, onBack);
+  const { open = false, onOpenChange } = useContext(DialogStateContext);
+  useCloseOnBack(open, () => onOpenChange?.(false));
 }
 /** 窓を開いたときに見出しと一緒に読み上げる本文。 */
 export const DialogDescription = RadixDialog.Description;
