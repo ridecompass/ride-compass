@@ -47,17 +47,18 @@ export function usePagePanels({
 }) {
   const t = useTranslations("route");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  // 地図で効く区分。幅によらず1つで、モバイルは板の顔に選んだもの、デスクトップは左の列で最後に触った区分。候補が出たら「ルートの候補」。
+  // 走る前に地図で効く区分。幅によらず1つで、モバイルは板の顔に選んだもの、デスクトップは左の列で最後に触った区分。候補が出たら「ルートの候補」。
   const [chosenPanel, setChosenPanel] = useState<Panel>("routeSettings");
-  // 候補が無い間（全部消した・最初の生成が0件だった）は、候補を選んでいても「ルート設定」を効かせる。
-  const shownPanel: Panel = hasRoutes ? chosenPanel : "routeSettings";
   // モバイルの板の段は最後に使ったものを覚え、開き直したときもその段で出す。
   useEffect(() => removeStoredValue(RETIRED_SHEET_LEVEL_STORAGE_KEY), []);
-  const [sheetLevel, setSheetLevel] = useStoredState<SheetLevel>(
+  const [chosenLevel, setChosenLevel] = useStoredState<SheetLevel>(
     SHEET_LEVEL_STORAGE_KEY,
     t("panels.stored.sheetLevel"),
     "open",
   );
+  // 走行中に帯の「ルート」で出すパネルの区分と板の段は、走り始める前のものと別に持つ（走り終えたら、走り始めたときの区分と段へ戻る）。
+  const [ridePanel, setRidePanel] = useState<Panel>("routeOutcome");
+  const [rideLevel, setRideLevel] = useState<SheetLevel>("open");
   // 走行中に帯の「ルート」でパネルを出しているか。走り始めと止めたときに閉じる。
   const [ridePanelOpen, setRidePanelOpen] = useState(false);
   const [wasNavigating, setWasNavigating] = useState(navigating);
@@ -65,12 +66,17 @@ export function usePagePanels({
     setWasNavigating(navigating);
     setRidePanelOpen(false);
   }
+  const choosePanel = navigating ? setRidePanel : setChosenPanel;
+  const setSheetLevel = navigating ? setRideLevel : setChosenLevel;
+  const sheetLevel = navigating ? rideLevel : chosenLevel;
+  // 候補が無い間（全部消した・最初の生成が0件だった）は、候補を選んでいても「ルート設定」を効かせる。
+  const shownPanel: Panel = hasRoutes ? (navigating ? ridePanel : chosenPanel) : "routeSettings";
 
   // 「ルートの候補」を地図で効かせ、モバイルの板を候補の顔で開いて見せる。
   const showOutcome = useCallback(() => {
-    setChosenPanel("routeOutcome");
+    choosePanel("routeOutcome");
     setSheetLevel("open");
-  }, [setSheetLevel]);
+  }, [choosePanel, setSheetLevel]);
 
   // 生成と乗り換えの結果が出たら、候補が出たときだけ「ルートの候補」を効かせる。候補0件と失敗では効く区分を変えない（「生成」を
   // 押した「ルート設定」が効いたまま、直す条件を見せて地図で地点を置き直せる）。
@@ -93,7 +99,7 @@ export function usePagePanels({
   // （移すと、前の区分で地図に出した選択を外してしまう）。
   const touch = (panel: Panel) => (event: { target: EventTarget }) => {
     if (event.target instanceof Element && event.target.closest(`[${PANEL_NEUTRAL_ATTRIBUTE}]`)) return;
-    setChosenPanel(panel);
+    choosePanel(panel);
   };
   const touchPanel = (panel: Panel) => ({
     className: "group/panel",
@@ -111,7 +117,7 @@ export function usePagePanels({
   // 「ルート設定」を地図で効く区分にして見せる（地点を置いたあと、置いた地点の行を見せる）。走行中は帯の「ルート」で出す
   // パネルを出す。
   const showRouteSettings = () => {
-    setChosenPanel("routeSettings");
+    choosePanel("routeSettings");
     setSheetLevel("open");
     setSidebarCollapsed(false);
     if (navigating) setRidePanelOpen(true);
@@ -122,7 +128,7 @@ export function usePagePanels({
     sidebarCollapsed,
     toggleSidebar: () => setSidebarCollapsed((v) => !v),
     shownPanel,
-    choosePanel: setChosenPanel,
+    choosePanel,
     sheetLevel,
     setSheetLevel,
     toggleRidePanel,

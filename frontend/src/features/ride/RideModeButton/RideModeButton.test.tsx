@@ -19,6 +19,7 @@ function props(overrides: Partial<Props> = {}): Props {
   return {
     status: "following",
     error: null,
+    onDismissError: () => {},
     screenWakeLock: "off",
     onRequestHeading: null,
     onPress: () => {},

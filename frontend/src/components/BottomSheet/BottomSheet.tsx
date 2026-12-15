@@ -77,7 +77,7 @@ export default function BottomSheet({
     const section = sectionRef.current;
     if (!section) return;
     const root = document.documentElement.style;
-    // 顔を移ると板が作り直される。観測の知らせを待たずに今の高さを置き、隅の物が板の下へ一瞬もぐらないようにする。
+    // 板を出したとき、観測の知らせを待たずに今の高さを置き、隅の物が板の下へ一瞬もぐらないようにする。
     root.setProperty(COVERED_HEIGHT_PROPERTY, `${section.offsetHeight}px`);
     const observer = new ResizeObserver(() => root.setProperty(COVERED_HEIGHT_PROPERTY, `${section.offsetHeight}px`));
     observer.observe(section);

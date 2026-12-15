@@ -93,6 +93,9 @@
       "closeUsage": "このパネルを閉じます。",
       "closeOf": "{title}を閉じる"
     },
+    "notice": {
+      "closeUsage": "このお知らせを閉じます。"
+    },
     "dialog": {
       "closeUsage": "この窓を閉じます。",
       "cancelUsage": "何もせずに、この窓を閉じます。",
@@ -570,7 +573,6 @@
       "headingNeedsGesture": "スマホの向きを出すには、許可が要ります。",
       "requestHeading": "向きを表示",
       "requestHeadingUsage": "スマホの向きを取得する許可を求めます。許可すると、現在地のマーカーにスマホが向いている方角を表示します。",
-      "closeNoticeUsage": "このお知らせを閉じます。",
       "unavailable": "この端末では位置情報を受け取れないため、走行モードを使えません。",
       "permissionDenied": "位置情報の利用が許可されていないため、走行モードを止めました。\nブラウザか端末の設定で、このサイトの位置情報を許可してください。"
     },
