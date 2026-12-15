@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installGeolocation, removeGeolocation, type PendingRequest } from "@/testing/geolocation";
 import type { Coordinates } from "@/types/route";
 
-import { LOCATE_ERROR_SHOWN_MS, useLocation } from "./useLocation";
+import { useLocation } from "./useLocation";
 
 const HERE: Coordinates = { latitude: 35.6812, longitude: 139.7671 };
 const THERE: Coordinates = { latitude: 34.7025, longitude: 135.4959 };
@@ -128,17 +128,19 @@ describe("「現在地に移動」の取り直し", () => {
     expect(result.current.locating).toBe(true);
   });
 
-  it("失敗の文は、読み終える長さが経つと消える", () => {
+  it("失敗の文は時間では消えず、現在地が取れると消える", () => {
     vi.useFakeTimers();
     try {
-      const { result } = renderHook(() => useLocation(null, true));
+      const { result, rerender } = renderHook(({ ridingAt }) => useLocation(ridingAt, true), {
+        initialProps: { ridingAt: null as typeof HERE | null },
+      });
       requests[0].succeed(HERE);
       act(() => result.current.locateMe());
       requests[1].fail();
 
-      act(() => vi.advanceTimersByTime(LOCATE_ERROR_SHOWN_MS - 1));
+      act(() => vi.advanceTimersByTime(60_000));
       expect(result.current.locateError).toBe(DENIED);
-      act(() => vi.advanceTimersByTime(1));
+      rerender({ ridingAt: THERE });
       expect(result.current.locateError).toBeNull();
     } finally {
       vi.useRealTimers();

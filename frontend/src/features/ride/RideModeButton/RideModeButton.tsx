@@ -4,8 +4,8 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 
-import { Button, CloseButton, MapCtrlLabel } from "@/components/ui/Button/Button";
-import { GuideText } from "@/components/ui/GuideText/GuideText";
+import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
+import { FloatNotice } from "@/components/ui/FloatNotice/FloatNotice";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { dotVariants } from "@/components/ui/Dot/Dot";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
@@ -18,7 +18,9 @@ import type { ScreenWakeLockStatus } from "../useScreenWakeLock";
 
 interface RideModeButtonProps {
   status: RideStatus;
+  /** 始められなかった理由。×で閉じる（`onDismissError`）。 */
   error: string | null;
+  onDismissError: () => void;
   screenWakeLock: ScreenWakeLockStatus;
   /** スマホの向きを読む許しを求め直す。求め直しが要る間だけ値がある。 */
   onRequestHeading: (() => void) | null;
@@ -33,11 +35,12 @@ interface RideModeButtonProps {
 }
 
 /** 地図の右の列の走行モードのボタン。走行モードの間に押すと、案内を終えるか、休む（休んでいれば続きから走る）かを選ばせる。始められなかった理由と、
- * スマホの向きを読む許しを求め直すボタンと、画面を点けたままにできない端末であることを、ボタンの横（`noticeHost`があればその中）に出す。最後のものは走っている間ずっと地図を覆わないよう閉じられ、
+ * スマホの向きを読む許しを求め直すボタンと、画面を点けたままにできない端末であることを、ボタンの横（`noticeHost`があればその中）に出す。始められなかった理由と最後のものは×で閉じられ、最後のものは
  * 閉じたあとはボタンの角の印と読み上げの説明に残す。 */
 export default function RideModeButton({
   status,
   error,
+  onDismissError,
   screenWakeLock,
   onRequestHeading,
   onPress,
@@ -64,16 +67,7 @@ export default function RideModeButton({
   );
   const notice =
     error !== null ? (
-      <p
-        className={cn(
-          cardVariants({ variant: "float" }),
-          textVariants({ variant: "error" }),
-          "pointer-events-none",
-          noticePlace,
-        )}
-      >
-        <GuideText text={error} />
-      </p>
+      <FloatNotice text={error} tone="error" onClose={onDismissError} className={noticePlace} />
     ) : onRequestHeading !== null ? (
       <div
         className={cn(
@@ -90,19 +84,12 @@ export default function RideModeButton({
     ) : (
       wakeLockUnavailable &&
       !wakeNoticeClosed && (
-        <div
-          className={cn(cardVariants({ variant: "float" }), "pointer-events-auto flex items-start gap-1", noticePlace)}
-        >
-          <p role="status" className={textVariants({ variant: "hint" })}>
-            <GuideText text={t("ride.mode.wakeLockUnavailable")} />
-          </p>
-          <CloseButton
-            usage={t("ride.mode.closeNoticeUsage")}
-            onClick={() => setWakeNoticeClosed(true)}
-            aria-label={t("common.close")}
-            className="flex-none"
-          />
-        </div>
+        <FloatNotice
+          text={t("ride.mode.wakeLockUnavailable")}
+          tone="hint"
+          onClose={() => setWakeNoticeClosed(true)}
+          className={noticePlace}
+        />
       )
     );
 

@@ -1,12 +1,12 @@
 /**
  * `app/page.tsx`——トップページのヘッダーとメニュー。
  *
- * 見ること: ヘッダーの「未取得」に並ぶ出所と「現在地に移動」の失敗、観測値の失敗の印を取り直しの間も保つこと、「現在地に移動」が
+ * 見ること: ヘッダーの「未取得」に並ぶ出所と「現在地に移動」の失敗（×で閉じる）、観測値の失敗の印を取り直しの間も保つこと、「現在地に移動」が
  * 出発地を変えずに地図を寄せて現在地に点を出すこと、メニューから入る使い方の説明とデバッグログ、閉じた初回の案内をメニューから出し直すこと。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setDebugEnabled } from "@/lib/debugLog";
@@ -46,9 +46,10 @@ describe("ヘッダーとメニュー", () => {
     expect(missing()).not.toHaveAccessibleName(new RegExp(jma));
 
     await user.click(screen.getByRole("button", { name: translate("map.locate.label") }));
-    expect(screen.getByRole("alert")).toBeInTheDocument();
-    // 地図に触れたら、文が地図を覆い続けないように消す。
+    // 時間でも地図に触れても消えず、×で閉じる。
     act(() => mapOnScreen().touch());
+    const alert = screen.getByRole("alert");
+    await user.click(within(alert.parentElement!).getByRole("button", { name: translate("common.close") }));
     expect(screen.queryByRole("alert")).toBeNull();
 
     clickMap(HERE);

@@ -56,8 +56,9 @@ interface RideOnMap {
 
 interface UseRideModeResult {
   status: RideStatus;
-  /** 走行モードを始められなかった・止めた理由。次に始めると消える。 */
+  /** 走行モードを始められなかった・止めた理由。時間では消えず、`dismissError`か、次に始めると消える。 */
   error: string | null;
+  dismissError: () => void;
   /** 今の速さ（時速km）。位置が速さを持たない・走行モードでない間はnull。 */
   speedKmh: number | null;
   /** 最後に受けた位置を測った時刻（エポックからのms）。位置をまだ受けていない・走行モードでない間はnull。 */
@@ -284,6 +285,7 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
   return {
     status,
     error,
+    dismissError: useCallback(() => setError(null), []),
     speedKmh,
     fixedAtMs: fix?.fixedAtMs ?? null,
     accuracyM: fix?.accuracyM ?? null,
