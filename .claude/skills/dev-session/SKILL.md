@@ -16,6 +16,7 @@ description: "開発機の対話のセッションでタスクを進める決ま
 | 依存 | 担当のワークフローが入れてある | 要る道具を動かすときだけ、作業ツリーごとに `npm ci --prefix frontend` から入れる（docs/architecture/setup.md「作業ツリーどうしで node_modules を共有しない」）。backend は .claude/skills/run-checks/SKILL.md「開発機でのbackendテストの回し方」 |
 | 本番 | 接続情報を持たない（`docs/conventions/flow.md`「自動で進めないもの」） | 読める（`run_probe.py`）。書くのは下の「本番へ書く」 |
 | マージ | 検証担当がマージする | 検証担当と同じ確かめ（.claude/skills/task-work/SKILL.md「検証担当」の1〜5）を自分でして、満たしていれば聞かずにマージする |
+| code-review | 作る担当と確かめる担当が、それぞれ差分の全体へ当てる（別の目なので2回になる） | 作るのと確かめるのが同じ目なので、Pull Request の差分の全体へは1回だけ当てる。マージの前（検証担当の1）には、前に当てたあとに足したコミットの差分にだけ当てる（下の「指摘を直して止める」） |
 | 答え | 回答フォーム | ユーザーがチャットで決めたことを、Claude が issue に記録する（.claude/skills/ask/SKILL.md「答え」。答えを待つ問いがあれば `answer.mjs` で） |
 
 - **決まりの出どころ**: どちらも CLAUDE.md と、そこから指す docs/・`.claude/` の rules・skills・commands と `.claude/settings.json` のフックを読む。
@@ -28,6 +29,10 @@ description: "開発機の対話のセッションでタスクを進める決ま
   外したらゲートが決めるステータスを出す（前提が開いていれば待機で、確かめは前提が閉じてから問われる）。
   対話作業の issue（開発機でしかできない約束のある作業）も同じに持ち、果たした条件にチェックを付ける（条件が全部済めばゲートが閉じる）。
   持っている issue の本文を直すときは `body.mjs` で書く（.claude/skills/file-issue/SKILL.md「issue の形」の「本文を書き直す」）。
+- **指摘を直して止める**: code-review の指摘の直しは、直す前に落ちて直したあとに通る入口のテスト（.claude/rules/testing.md「挙動を変えたら、
+  入口で確かめる」）で確かめ、レビューは当て直さない（直すたびに当て直すと、直しに付く指摘で終わりが決まらない）。直しで設計
+  （持ち主・形・流れ）が変わったときだけ、その直しのコミットの差分にだけ1回当てる。そこで新しく出た指摘が nit だけなら、直さずに
+  タスクの issue へ書いて止める。
 - **待ちを見張る**: Pull Request の CI・マージのコミットの master の CI・担当の実行・本番への反映を待つときは、止まって待たずに裏で見張り
   （`gh pr checks <番号> -R ridecompass/ride-compass --watch`、`gh run watch <id> -R ridecompass/ride-compass --exit-status`、担当の実行は
   `gh run list -R ridecompass/ride-compass -w claude-task.yml` を終わるまで繰り返す）、通れば次の手（マージ・確かめ）へ進み、区切りごとに知らせる。
