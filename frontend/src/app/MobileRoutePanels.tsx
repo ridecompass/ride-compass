@@ -27,7 +27,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   if (panels.spliceScreen) return <MobileSpliceSheet {...panels.spliceScreen} nameOf={results.nameOf} />;
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   const generate = <GenerateSplitButton conditions={props.conditions} generation={route.generation} />;
-  const settingsFace = panels.mobileFace === "routeSettings";
+  const settingsFace = panels.shownPanel === "routeSettings";
   // 詳細設定の顔は「詳細設定」から開き、左の戻る口で条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。
   const details = settingsFace && settingsTab !== "generate";
   let header: ReactNode;
@@ -35,7 +35,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     header = <DetailsHeader onSettingsTabChange={onSettingsTabChange} generate={generate} />;
   } else if (settingsFace) {
     const backToOutcome = results.hasRoutes && (
-      <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.setMobileFace("routeOutcome")}>
+      <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.choosePanel("routeOutcome")}>
         {t("route.panels.backToOutcomeCount", { count: String(results.routes.length) })}
       </BackButton>
     );
@@ -55,7 +55,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               className={cn(dirty.className, EDGE_START)}
               aria-label={dirty["aria-label"]}
               usage={t("route.panels.changeConditionsUsage")}
-              onClick={() => panels.setMobileFace("routeSettings")}
+              onClick={() => panels.choosePanel("routeSettings")}
             >
               {dirty.dot}
               <ChangeConditionsIcon />
