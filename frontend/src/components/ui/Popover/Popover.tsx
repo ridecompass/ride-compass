@@ -17,7 +17,7 @@ import { InsideFloating, useFloatingWindow } from "@/components/ui/windowLayers"
 const PopoverStateContext = createContext({ open: false, close: () => {} });
 
 /** 根。開け閉めは呼ぶ側が持っても（`open`・`onOpenChange`）、任せてもよい。開いている間は、ページのほかを押しても閉じるだけ
- * （`modal`）。説明を見る状態の間に開いたものは、説明を見る状態が押しを受けるので`modal`にしない。 */
+ * （`modal`）。説明を見る状態の間に開いたものは、説明を見る状態が押しを受けるので`modal`にせず、閉じるまでそのままにする。 */
 export function Popover({
   open,
   defaultOpen = false,
@@ -35,10 +35,22 @@ export function Popover({
     [onOpenChange],
   );
   const shown = open ?? own;
+  // `modal`は開いた時点で決め、開いている間は変えない（変えると Radix が中身を作り直し、打った文字やフォーカスを失う）。
+  const [openedModal, setOpenedModal] = useState(!guideShown);
+  const [wasShown, setWasShown] = useState(shown);
+  if (shown !== wasShown) {
+    setWasShown(shown);
+    if (shown) setOpenedModal(!guideShown);
+  }
   const state = useMemo(() => ({ open: shown, close: () => setOpen(false) }), [shown, setOpen]);
   return (
     <PopoverStateContext.Provider value={state}>
-      <RadixPopover.Root open={shown} onOpenChange={setOpen} modal={modal ?? !guideShown} {...props} />
+      <RadixPopover.Root
+        open={shown}
+        onOpenChange={setOpen}
+        modal={modal ?? (shown ? openedModal : !guideShown)}
+        {...props}
+      />
     </PopoverStateContext.Provider>
   );
 }

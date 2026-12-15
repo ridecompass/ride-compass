@@ -79,11 +79,14 @@ export function useMapPopupMount(
   const popupElement = useRef<HTMLElement | null>(null);
   const lockedNow = useRef(locked);
   // 地図の小窓は浮く窓の1つ（ほかの吹き出しを開くと閉じ、開くと吹き出しを閉じる）。地図の別の物を押したときは、その物を開く
-  // （押した意味は`mapTaps.ts`が決める）ので、外の押しは止めない。ロックの間は座を外し、吹き出しを開いても閉じない（地図を押して
-  // 開き直せず、鍵のボタンには雨粒も当たる）。
-  useFloatingWindow(onMap !== null && !locked, controls.close);
-  // 中身を替えたときも、新しく開いた窓として Esc の順の最後へ積み直す。
-  useEscapeToClose(onMap !== null, controls.close, mountKey);
+  // （押した意味は`mapTaps.ts`が決める）ので、外の押しは止めない。座は押して開いたときに取り、中身を読み込む間も持つ（読み込み
+  // 終えたときに、間に開いた吹き出しを閉じない）。ロックの間は、吹き出しを開いても閉じない（地図を押して開き直せず、鍵のボタンには
+  // 雨粒も当たる）。
+  useFloatingWindow(shown !== null, () => {
+    if (!lockedNow.current) controls.close();
+  });
+  // 中身を替えたときも、新しく開いた窓として Esc の順の最後へ積み直す。ロックの間は Esc でも閉じない。
+  useEscapeToClose(onMap !== null && !locked, controls.close, mountKey);
   useEffect(() => {
     lockedNow.current = locked;
     if (popupElement.current !== null) popupElement.current.inert = locked;

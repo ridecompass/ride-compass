@@ -16,7 +16,8 @@ let floating: (() => void) | null = null;
 let listening = false;
 
 function onKeyDown(event: KeyboardEvent) {
-  if (event.key !== "Escape" || event.defaultPrevented) return;
+  // 変換中の Esc は、変換を取り消す操作で、窓を閉じない。
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
   const top = escapeStack.at(-1);
   if (top === undefined) return;
   event.preventDefault();
@@ -78,11 +79,23 @@ function onMarkedEntry(): boolean {
   return typeof state === "object" && state !== null && BACK_MARK in state;
 }
 
+/** 今いる項目を、この文書が積んだか。読み込み直す前の文書が積んだ印は残るが、そこから戻ると文書をまたいでページを読み込み直す。 */
+let pushedHere = false;
+
+function onOwnEntry(): boolean {
+  return pushedHere && onMarkedEntry();
+}
+
 function pushMarkedEntry() {
-  if (!onMarkedEntry()) window.history.pushState({ [BACK_MARK]: true }, "");
+  if (onOwnEntry()) return;
+  // 読み込み直す前の印が残っていれば外してから積む（残すと、そこへ戻った「戻る」を、窓を閉じる操作と読めない）。
+  if (onMarkedEntry()) window.history.replaceState(null, "");
+  window.history.pushState({ [BACK_MARK]: true }, "");
+  pushedHere = true;
 }
 
 function onPopState() {
+  if (!onMarkedEntry()) pushedHere = false;
   if (goingBack) {
     goingBack = false;
     if (backStack.length > 0) pushMarkedEntry();
@@ -113,7 +126,7 @@ export function useCloseOnBack(open: boolean, close: () => void) {
       if (at !== -1) backStack.splice(at, 1);
       if (backStack.length > 0) return;
       // 「戻る」で閉じたときは、印の項目はもう抜けている。
-      if (goingBack || !onMarkedEntry()) return;
+      if (goingBack || !onOwnEntry()) return;
       goingBack = true;
       window.history.back();
     };
