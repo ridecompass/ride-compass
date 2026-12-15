@@ -1,7 +1,16 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
 import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
@@ -18,6 +27,26 @@ const VALUE_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "
 /** 部品を動かすマウス・タッチの出来事。止めるだけにし、タッチは既定の動き（スクロール）を残す。 */
 const MOUSE_EVENTS = ["mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu"] as const;
 const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend"] as const;
+
+/** 出している説明を見る状態の数と、その変わり目を聞く口。 */
+let shownGuides = 0;
+const shownListeners = new Set<() => void>();
+
+function subscribeShown(listener: () => void) {
+  shownListeners.add(listener);
+  return () => {
+    shownListeners.delete(listener);
+  };
+}
+
+/** 説明を見る状態を出している間か。 */
+export function useUsageGuideShown(): boolean {
+  return useSyncExternalStore(
+    subscribeShown,
+    () => shownGuides > 0,
+    () => false,
+  );
+}
 
 interface UsageGuideProps {
   /** 説明を見る状態を終える（×・Escのときだけ）。 */
@@ -50,6 +79,15 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
   /** 自分で押す click を止めずに届ける間か。 */
   const passing = useRef(false);
   const end = useEffectEvent(() => onEnd());
+
+  useEffect(() => {
+    shownGuides += 1;
+    for (const listener of shownListeners) listener();
+    return () => {
+      shownGuides -= 1;
+      for (const listener of shownListeners) listener();
+    };
+  }, []);
 
   useEffect(() => {
     let down: { x: number; y: number } | null = null;

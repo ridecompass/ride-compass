@@ -64,6 +64,7 @@ export function useMapPopupMount(
     travelledKm,
     onBackToSegment,
     onFocus,
+    onSpotPlace,
     tappedSegment,
     onMakeRoom,
     locked,
@@ -282,6 +283,7 @@ export function useMapPopupMount(
         travelledKm={travelledKm}
         onBackToSegment={onBackToSegment}
         onFocus={onFocus}
+        onSpotPlace={onSpotPlace}
       />
     </InsideFloatingProvider>,
     mount.container,

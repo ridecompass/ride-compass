@@ -7,7 +7,7 @@
  * 届いた現在地がプロファイルの印と地図のルート線の薄めと走りの帯の残りへ同じ距離で渡り、到着予想が位置を受けた時刻と選んだ候補の計画から出ること、この先の経由地の印に同じ見込みの時刻が添わること、
  * ルートを外れた・戻ったことが走りの帯に出ること、読み込み直しても走行モードが続くこと、
  * 読み込み直しで iPhone がスマホの向きを読む許しを聞けなかったら、走行中の知らせから求め直して現在地の印に向きを出せること、
- * 走行中も左下に全体図を出すこと。走り始め・追い直しで倍率を変えないこと（倍率のボタンが段を回すことは e2e の`ride-mode-touch.spec.ts`が見る）。
+ * 走行中も左下に全体図を出すこと。位置情報を断られて止めた知らせを×か始め直しで閉じること。走り始め・追い直しで倍率を変えないこと（倍率のボタンが段を回すことは e2e の`ride-mode-touch.spec.ts`が見る）。
  *
  * ここで見ないもの: 休む・帯の「ルート」で出したパネル・地図を押すこと・「走行開始」・スマホで走行中に地図の下の板を下げることは`app/page.rideControl.test.tsx`が見る。
  * 次に曲がる所のカードと札・音声案内・黒の画面は`app/page.rideGuidance.test.tsx`が見る。
@@ -316,5 +316,26 @@ describe("走行モード", () => {
     } finally {
       setOrientationPermission(undefined);
     }
+  });
+
+  it("位置情報を断られて走行モードを止めた知らせは、時間では消えず×で閉じ、走行モードを始め直すと閉じる", async () => {
+    const geolocation = installGeolocation(HERE);
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
+
+    await user.click(rideButton());
+    geolocation.fail(1);
+    expect(rideButton()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    await user.click(rideButton());
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    geolocation.fail(1);
+    const alert = screen.getByRole("alert");
+    await user.click(within(alert.parentElement!).getByRole("button", { name: translate("common.close") }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

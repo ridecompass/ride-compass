@@ -89,8 +89,10 @@ interface MapViewProps {
   tapMode: MapTapMode;
   /** 地図に出した一時の選択の持ち主。変わると、開いている小窓を閉じる。 */
   selectionOwner: string | null;
-  /** 地点の意味の間に押した所（名前のある点の上なら、その点の位置と候補）を、選んでいる地点として置く。 */
-  onPointPlace: (coordinates: Coordinates, spot: PlaceCandidate | null) => void;
+  /** 地点の意味の間に何も無い所を押した所を、選んでいる地点として置く。 */
+  onPointPlace: (coordinates: Coordinates) => void;
+  /** 点の小窓の「ここを地点にする」で、その施設を選んでいる地点として置く（小窓は閉じる）。 */
+  onSpotPlace: (spot: PlaceCandidate) => void;
   /** 地点の意味の間にピンを押したとき（その地点を選ぶ）。 */
   onPointSelect: (target: PointTarget) => void;
   /** 選んでいる地点のピンの横に添える操作（指定した地点の保存）。無ければnull。 */
@@ -200,6 +202,7 @@ export default function MapView({
   tapMode,
   selectionOwner,
   onPointPlace,
+  onSpotPlace,
   onPointSelect,
   pointAction = null,
   onOriginMove,
@@ -297,6 +300,7 @@ export default function MapView({
     interactiveLayerIds,
     tapMode,
     tapsLocked,
+    popupShown: popup !== null,
     onPointPlace,
     onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => {
       tappedSegment.current = selection;
@@ -389,6 +393,10 @@ export default function MapView({
     travelledKm,
     onBackToSegment: backToSegment,
     onFocus: focus,
+    onSpotPlace: (spot: PlaceCandidate) => {
+      popups.close();
+      onSpotPlace(spot);
+    },
     tappedSegment,
     onMakeRoom: focus,
     locked: tapsLocked,

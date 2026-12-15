@@ -19,7 +19,9 @@ export function useRideKeep() {
   const send = useCallback(async () => {
     if (endedRideIds().length === 0) return;
     setStep("sending");
-    setStep((await sendRideTracks()) ? "kept" : "failed");
+    const result = (await sendRideTracks()) ? "kept" : "failed";
+    // 送っている間に閉じたカードは、送り終えても出し直さない。
+    setStep((now) => (now === "sending" ? result : now));
   }, []);
 
   const close = useCallback(() => setStep("hidden"), []);

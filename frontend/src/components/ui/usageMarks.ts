@@ -10,3 +10,6 @@ export function isInUsageGuide(target: EventTarget | null): boolean {
 
 /** 押すと浮きパネルを開く部品の印（`Popover/Popover.tsx: PopoverTrigger`が付ける）。 */
 export const USAGE_OPENS_ATTRIBUTE = "data-usage-opens";
+
+/** 長押し（マウスは重ねる）の名前の吹き出しを出さない部品の印。押して中身を開く(i)（`components/ui/Button/Button.tsx: Button`の`info`）が付ける（重ねて出る名前が、中身より先に出る）。 */
+export const NO_NAME_TOOLTIP_ATTRIBUTE = "data-usage-no-tooltip";

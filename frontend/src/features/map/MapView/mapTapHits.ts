@@ -1,6 +1,5 @@
 import type { MapGeoJSONFeature } from "maplibre-gl";
 
-import type { PlaceCandidate } from "@/types/route";
 import { sceneHitTargetsOfLayer, type MapScene } from "@/features/map/scene/mapScene";
 import {
   ROUTE_HIT_TARGET_CANDIDATE,
@@ -10,21 +9,24 @@ import {
 import { POINT_HIT_TARGET, pointLayerOfSceneLayer } from "@/features/map/scene/groups/points";
 import { REGULATION_TAP_TARGETS } from "@/features/map/scene/groups/regulationLayers";
 import { REGULATION_LAYERS } from "@/lib/mapDisplay/regulationLayers";
-import { pointPlaceName } from "@/lib/mapDisplay/pointLayers";
-import { pointCandidate } from "@/lib/placeCandidate";
 
 /**
- * 地図を押したときの意味。地点: 選んでいる地点を置く・ピンを押すとその地点を選ぶ。乗り換え: 乗り換える区間を選ぶ。開く: 押した物
- * （点・選んでいるルートの区間）の小窓を開き、候補の線を押すとそのルートを選び、長押しすると押した所に近い道を開く（決まりは
- * `docs/modules/frontend/map-popups.md`「地図を押したときと地図の小窓」）。
+ * 地図を押したときの意味（どの意味でも、点・規制を押すとその小窓を開き、長押しすると押した所に近い道を開く）。地点: 何も無い所を
+ * 押すと選んでいる地点を置き、ピンを押すとその地点を選ぶ。乗り換え: 乗り換える区間を選ぶ。開く: 選んでいるルートの区間の小窓を開き、
+ * 候補の線を押すとそのルートを選ぶ。受けない: ルートの線を押しても何もしない（決まりは `docs/modules/frontend/map-popups.md`
+ * 「地図を押したときと地図の小窓」）。
  */
-export type MapTapMode = "points" | "splice" | "open";
+export type MapTapMode = "points" | "splice" | "open" | "none";
+
+/** 板の状態によらず押して開く物。 */
+const ALWAYS_OPENABLE = [POINT_HIT_TARGET, ...REGULATION_TAP_TARGETS];
 
 /** 押して受ける物。 */
 const OPENABLE_TARGETS: Record<MapTapMode, ReadonlySet<string>> = {
-  points: new Set(),
-  splice: new Set([ROUTE_HIT_TARGET_SPLICE_BAND]),
-  open: new Set([ROUTE_HIT_TARGET_SEGMENT, POINT_HIT_TARGET, ROUTE_HIT_TARGET_CANDIDATE, ...REGULATION_TAP_TARGETS]),
+  points: new Set(ALWAYS_OPENABLE),
+  splice: new Set([ROUTE_HIT_TARGET_SPLICE_BAND, ...ALWAYS_OPENABLE]),
+  none: new Set(ALWAYS_OPENABLE),
+  open: new Set([ROUTE_HIT_TARGET_SEGMENT, ROUTE_HIT_TARGET_CANDIDATE, ...ALWAYS_OPENABLE]),
 };
 
 /**
@@ -74,14 +76,4 @@ export function pointsAmong(features: readonly MapGeoJSONFeature[]) {
     const [lng, lat] = feature.geometry.coordinates;
     return [{ layer, feature, at: [lng, lat] as [number, number] }];
   });
-}
-
-/** 名前のある点（店など）の地物なら、探して選んだ施設と同じ形の候補（辺りは置いた位置から引く）。 */
-export function namedSpotOf(feature: MapGeoJSONFeature): PlaceCandidate | null {
-  const point = pointLayerOfSceneLayer(feature.layer.id);
-  if (point === undefined || feature.geometry.type !== "Point") return null;
-  const name = pointPlaceName(point, feature.properties);
-  if (name === null) return null;
-  const [longitude, latitude] = feature.geometry.coordinates;
-  return pointCandidate({ latitude, longitude }, name);
 }

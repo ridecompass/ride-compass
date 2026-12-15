@@ -326,11 +326,11 @@ export class StandInMap extends Evented {
     );
     this.pointed = withGeometry;
     try {
-      // UI Events は、`click`・`contextmenu`の前にいつも`pointerdown`・`mousedown`を出す。MapLibre は描画面の DOM の出来事から地図の
-      // 出来事を作るので、DOM の上の段（窓の捕捉）で止めた押しは地図へ届かない。
+      // UI Events は、`click`・`contextmenu`の前にいつも`pointerdown`・`mousedown`を出す。押すのは地図の絵の上。MapLibre は描画面の
+      // DOM の出来事から地図の出来事を作るので、DOM の上の段（窓の捕捉）で止めた押しは地図へ届かない。
       const event = { lngLat: { lng: lngLat.longitude, lat: lngLat.latitude }, point: { x: 0, y: 0 } };
       this.canvas.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
-      this.fire("mousedown", event, withGeometry);
+      this.fire("mousedown", { ...event, originalEvent: { target: this.getCanvas() } }, withGeometry);
       let reached = false;
       const reach = () => (reached = true);
       this.container.addEventListener(type, reach, { once: true });

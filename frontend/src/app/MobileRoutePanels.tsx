@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
@@ -25,68 +26,62 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const { results } = route;
   if (panels.spliceScreen) return <MobileSpliceSheet {...panels.spliceScreen} nameOf={results.nameOf} />;
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
-  if (panels.mobileFace === "routeSettings") {
+  const generate = <GenerateSplitButton conditions={props.conditions} generation={route.generation} />;
+  const settingsFace = panels.shownPanel === "routeSettings";
+  // 詳細設定の顔は「詳細設定」から開き、左の戻る口で条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。
+  const details = settingsFace && settingsTab !== "generate";
+  let header: ReactNode;
+  if (details) {
+    header = <DetailsHeader onSettingsTabChange={onSettingsTabChange} generate={generate} />;
+  } else if (settingsFace) {
     const backToOutcome = results.hasRoutes && (
-      <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.setMobileFace("routeOutcome")}>
+      <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.choosePanel("routeOutcome")}>
         {t("route.panels.backToOutcomeCount", { count: String(results.routes.length) })}
       </BackButton>
     );
-    const generate = <GenerateSplitButton conditions={props.conditions} generation={route.generation} />;
-    // どの段でも、一番上の行の右に「▼周回｜ルート生成」を置く。条件の顔は左に候補へ戻る口を置く。詳細設定の顔は「詳細設定」から
-    // 開き、左の戻る口で条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。条件は詳細設定の間も隠すだけで
-    // 残す（探しかけの地点の下書きを失わない）。詳細設定の中身も、条件の顔の間はタブが隠す。詳細設定の閉じた段は、
-    // 見出しの2行だけにする（タブの中身はどれも隠すので、中身の枠を出さない）。
-    const details = settingsTab !== "generate";
-    return (
-      <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
-        <BottomSheet
-          {...sheetProps}
-          closedBody={!details}
-          title={t("route.settingsTabs.label")}
-          header={
-            details ? (
-              <DetailsHeader onSettingsTabChange={onSettingsTabChange} generate={generate} />
-            ) : (
-              <SplitRow start={backToOutcome || undefined} end={generate} />
-            )
-          }
-        >
-          <div hidden={details}>{conditionsBody}</div>
-          {detailsBody}
-        </BottomSheet>
-      </Tabs>
+    // どの段でも、一番上の行の右に「▼周回｜ルート生成」を置く。条件の顔は左に候補へ戻る口を置く。
+    header = <SplitRow start={backToOutcome || undefined} end={generate} />;
+  }
+  const outcome = settingsFace ? null : outcomeParts(props);
+  if (outcome) {
+    const dirty = conditionsDirtyMark(route.generation.conditionsDirty, t("route.panels.changeConditions"));
+    header = (
+      <SplitRow
+        start={
+          <>
+            <Button
+              variant="text"
+              size="sm"
+              className={cn(dirty.className, EDGE_START)}
+              aria-label={dirty["aria-label"]}
+              usage={t("route.panels.changeConditionsUsage")}
+              onClick={() => panels.choosePanel("routeSettings")}
+            >
+              {dirty.dot}
+              <ChangeConditionsIcon />
+              {t("route.panels.changeConditions")}
+            </Button>
+            {outcome.clear}
+          </>
+        }
+        end={outcome.actions}
+      />
     );
   }
-  const outcome = outcomeParts(props);
-  const dirty = conditionsDirtyMark(route.generation.conditionsDirty, t("route.panels.changeConditions"));
+  // 条件は、詳細設定と候補の顔の間も隠すだけで同じ位置に残す（開いている地点の検索と打ちかけの文字を、顔が替わっても失わない）。
+  // 詳細設定の中身も、条件の顔の間はタブが隠す。詳細設定の閉じた段は、見出しの2行だけにする（タブの中身はどれも隠すので、
+  // 中身の枠を出さない）。
   return (
-    <BottomSheet
-      {...sheetProps}
-      title={t("route.outcome.list")}
-      header={
-        <SplitRow
-          start={
-            <>
-              <Button
-                variant="text"
-                size="sm"
-                className={cn(dirty.className, EDGE_START)}
-                aria-label={dirty["aria-label"]}
-                usage={t("route.panels.changeConditionsUsage")}
-                onClick={() => panels.setMobileFace("routeSettings")}
-              >
-                {dirty.dot}
-                <ChangeConditionsIcon />
-                {t("route.panels.changeConditions")}
-              </Button>
-              {outcome.clear}
-            </>
-          }
-          end={outcome.actions}
-        />
-      }
-    >
-      {outcome.body}
-    </BottomSheet>
+    <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
+      <BottomSheet
+        {...sheetProps}
+        closedBody={!details}
+        title={t(settingsFace ? "route.settingsTabs.label" : "route.outcome.list")}
+        header={header}
+      >
+        <div hidden={!settingsFace || details}>{conditionsBody}</div>
+        {outcome ? outcome.body : detailsBody}
+      </BottomSheet>
+    </Tabs>
   );
 }

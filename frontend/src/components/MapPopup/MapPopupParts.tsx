@@ -56,7 +56,7 @@ export function BackToSegmentButton({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** 地図の印と同じ見本。読み上げと長押しの説明に区分の名前を持たせる。 */
+/** 地図の印と同じ見本。区分の名前は、読み上げとマウスを重ねたときの題（`title`）が持つ。 */
 function KindSwatch({ color, glyph, label }: { color: string; glyph: PointGlyph; label: string }) {
   return (
     <span role="img" aria-label={label} title={label} className="inline-flex flex-none items-center">
@@ -65,7 +65,7 @@ function KindSwatch({ color, glyph, label }: { color: string; glyph: PointGlyph;
   );
 }
 
-/** アイコンと値の小さな組。何の値かは読み上げと長押しの説明が持つ。 */
+/** アイコンと値の小さな組。何の値かは、読み上げとマウスを重ねたときの題（`title`）が持つ。 */
 function IconValue({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
     <span title={label} className={cn(hintClass, "inline-flex flex-none items-center gap-0.5 whitespace-nowrap")}>
@@ -103,9 +103,12 @@ function FacilityName({ name, lngLat }: { name: string; lngLat: readonly [number
 export function FacilityRows({
   facilities,
   travelledKm,
+  rowAction,
 }: {
   facilities: readonly Facility[];
   travelledKm: number | null;
+  /** 行の右端に置く操作。置かない行は null。 */
+  rowAction?: (facility: Facility) => ReactNode;
 }) {
   const t = useTranslations("common.mapPopup");
   return (
@@ -140,6 +143,7 @@ export function FacilityRows({
               value={t("meters", { meters: String(Math.round(facility.offsetM)) })}
             />
           )}
+          {rowAction?.(facility)}
         </li>
       ))}
     </List>

@@ -3,7 +3,6 @@
 import { type ComponentProps, useRef, useState } from "react";
 import FirstVisitIntro, { type useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import UsageGuide from "@/components/UsageGuide/UsageGuide";
-import UsageTooltip from "@/components/UsageGuide/UsageTooltip";
 import { cardVariants } from "@/components/ui/Card/Card";
 import LensControl from "@/features/map/LensControl/LensControl";
 import LocateButton from "@/features/map/LocateButton/LocateButton";
@@ -35,6 +34,7 @@ import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { useLocation } from "@/hooks/useLocation";
 import { FIT_NATURAL_ATTRIBUTE, useCramped } from "@/hooks/useCramped";
 import { cn } from "@/lib/cn";
+import type { PlaceCandidate } from "@/types/route";
 import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
 import type { useRideGuidance } from "./useRideGuidance";
 
@@ -63,6 +63,8 @@ interface HomeMapPaneProps {
   onUsageGuideEnd: () => void;
   firstVisitIntro: ReturnType<typeof useFirstVisitIntro>;
   rideKeep: RideKeep;
+  /** 点の小窓の「ここを地点にする」で、その施設を選んでいる地点として置く。 */
+  onSpotPlace: (spot: PlaceCandidate) => void;
   /** 選んでいる地点のピンの横に添える操作（指定した地点の保存）。 */
   pointAction: ComponentProps<typeof MapView>["pointAction"];
 }
@@ -88,6 +90,7 @@ export default function HomeMapPane({
   onUsageGuideEnd,
   firstVisitIntro,
   rideKeep,
+  onSpotPlace,
   pointAction,
 }: HomeMapPaneProps) {
   const costCatalog = useCostAxisCatalog();
@@ -133,7 +136,7 @@ export default function HomeMapPane({
     ) : null;
 
   return (
-    <div ref={paneRef} className="app-map-pane relative min-h-0 flex-1" onPointerDown={place.dismissLocateError}>
+    <div ref={paneRef} className="app-map-pane relative min-h-0 flex-1">
       <MapView
         routes={route.mapRoutes}
         {...splice.map}
@@ -162,7 +165,8 @@ export default function HomeMapPane({
         destination={conditions.destination}
         tapMode={tapMode}
         selectionOwner={selectionOwner}
-        onPointPlace={conditions.placeAtSelected}
+        onPointPlace={(point) => conditions.placeAtSelected(point, null)}
+        onSpotPlace={onSpotPlace}
         onPointSelect={conditions.selectPoint}
         pointAction={pointAction}
         onOriginMove={place.setManualLocation}
@@ -228,19 +232,19 @@ export default function HomeMapPane({
           {overview}
         </div>
       )}
-      {/* 案内を終えた走りを送った結果のカードは、初回の案内と同じ所に出し、出している間は初回の案内を出さない。 */}
-      {!navigating &&
-        (rideKeep.step !== "hidden" ? (
-          <RideKeepCard rideKeep={rideKeep} />
-        ) : (
-          <FirstVisitIntro
-            shown={firstVisitIntro.shown}
-            onClose={firstVisitIntro.close}
-            originLocateFailed={place.locationFailure !== null}
-          />
-        ))}
+      {/* 案内を終えた走りを送った結果のカードは、走行中のほかは初回の案内と同じ所に出し、出している間は初回の案内を出さない。
+          初回の案内は走行中も出す。 */}
+      {!navigating && rideKeep.step !== "hidden" ? (
+        <RideKeepCard rideKeep={rideKeep} />
+      ) : (
+        <FirstVisitIntro
+          shown={firstVisitIntro.shown}
+          onClose={firstVisitIntro.close}
+          originLocateFailed={place.locationFailure !== null}
+        />
+      )}
 
-      {usageGuideActive ? <UsageGuide onEnd={onUsageGuideEnd} /> : <UsageTooltip />}
+      {usageGuideActive && <UsageGuide onEnd={onUsageGuideEnd} />}
 
       {/* 地図の拡大・縮小と方位磁針の列の直下に、現在地と走行モード（走行中はその下にロック）を積む。 */}
       <div
@@ -255,6 +259,7 @@ export default function HomeMapPane({
             <LocateButton
               locating={place.locating}
               error={place.locateError}
+              onDismissError={place.dismissLocateError}
               onLocate={() => place.locateMe((point) => onFocusPoint({ point, evenIfVisible: true }))}
             />
             <StreetViewAimButton
@@ -273,6 +278,7 @@ export default function HomeMapPane({
         <RideModeButton
           status={riding.status}
           error={riding.error}
+          onDismissError={riding.dismissError}
           screenWakeLock={riding.screenWakeLock}
           onRequestHeading={riding.requestHeadingAgain}
           onPress={riding.press}

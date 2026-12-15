@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { USAGE_OPENS_ATTRIBUTE } from "@/components/ui/usageMarks";
+import { NO_NAME_TOOLTIP_ATTRIBUTE, USAGE_OPENS_ATTRIBUTE } from "@/components/ui/usageMarks";
 
 /** 使い方の文を持たせる印。共有部品は`usage`の値をここへ書き、素の要素は置く箇所でこの属性を直に付ける。 */
 const USAGE_ATTRIBUTE = "data-usage";
@@ -98,10 +98,14 @@ function isVisibleText(node: Node, part: Element): boolean {
   return true;
 }
 
-/** 押された要素から、アイコンだけで見えている部品を引く。文字を出す部品・アイコンの無い部品（つまみ等）ならnull。 */
+/**
+ * 押された要素から、アイコンだけで見えている部品を引く。文字を出す部品・アイコンの無い部品（つまみ等）・
+ * 吹き出しを出さない印の部品ならnull。
+ */
 export function iconTargetOf(pressed: Element): UsageTarget | null {
   const target = usageTargetOf(pressed);
   if (target === null || target.element.querySelector("svg") === null) return null;
+  if (target.element.hasAttribute(NO_NAME_TOOLTIP_ATTRIBUTE)) return null;
   const texts = target.element.ownerDocument.createTreeWalker(target.element, NodeFilter.SHOW_TEXT);
   for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
     if (isVisibleText(node, target.element)) return null;

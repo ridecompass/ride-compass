@@ -93,6 +93,9 @@
       "closeUsage": "このパネルを閉じます。",
       "closeOf": "{title}を閉じる"
     },
+    "notice": {
+      "closeUsage": "このお知らせを閉じます。"
+    },
     "dialog": {
       "closeUsage": "この窓を閉じます。",
       "cancelUsage": "何もせずに、この窓を閉じます。",
@@ -569,7 +572,6 @@
       "headingNeedsGesture": "スマホの向きを出すには、許可が要ります。",
       "requestHeading": "向きを表示",
       "requestHeadingUsage": "スマホの向きを取得する許可を求めます。許可すると、現在地のマーカーにスマホが向いている方角を表示します。",
-      "closeNoticeUsage": "このお知らせを閉じます。",
       "unavailable": "この端末では位置情報を受け取れないため、走行モードを使えません。",
       "permissionDenied": "位置情報の利用が許可されていないため、走行モードを止めました。\nブラウザか端末の設定で、このサイトの位置情報を許可してください。"
     },
@@ -888,7 +890,9 @@
       "focusShort": "この地点を中心に表示",
       "focusUsage": "地図を動かして、この道や地点を画面に収めます。道や地点を押して詳細を開いただけでは、地図は動きません。",
       "regulationHeader": "規制の詳細の見出し",
-      "pointHeader": "地点の詳細の見出し"
+      "pointHeader": "地点の詳細の見出し",
+      "placeSpot": "ここを地点にする",
+      "placeSpotUsage": "この施設の位置に、選んでいる地点（出発地・経由地・目的地）をこの施設の名前で置き、ルート設定を開きます。"
     },
     "roadInspector": {
       "header": "道の詳細の見出し",

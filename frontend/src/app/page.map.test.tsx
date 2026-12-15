@@ -11,7 +11,7 @@
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POINT_TILE_SOURCES } from "@/features/map/scene/groups/points";
@@ -113,6 +113,20 @@ describe("地図で扱えること", () => {
     expect(marksAt(ELSEWHERE)).toHaveLength(1);
   });
 
+  it("PC でも、作り直しが0件なら「ルート設定」が効いたままで、地図を押すとスマホと同じに地点を置く", async () => {
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+
+    jobs.respond([], LOOP_CONDITIONS, "起点の近くに道路データがありません");
+    await generate(user);
+    const notice = await screen.findByRole("dialog", { name: translate("route.generation.noticeTitle.remade") });
+    await user.click(within(notice).getByRole("button", { name: translate("common.close") }));
+    clickMap(ELSEWHERE);
+    expect(marksAt(ELSEWHERE)).toHaveLength(1);
+  });
+
   it("区間を押すと、「ルートの候補」が効いている間も閉じている間も地図の小窓に中身を出し、「ルート設定」が効いている間は出さない", async () => {
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -177,7 +191,7 @@ describe("地図で扱えること", () => {
       properties: { name: "角の店", kind: "convenience" },
       geometry: { type: "Point", coordinates: [DESTINATION.longitude, DESTINATION.latitude] },
     };
-    clickMap(DESTINATION, [shop]);
+    clickMap(DESTINATION);
     jobs.respond(
       [FIRST],
       makeGenerationConditions({ latitude: HERE.latitude, longitude: HERE.longitude, destination: DESTINATION }),
