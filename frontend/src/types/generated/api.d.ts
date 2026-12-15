@@ -1144,6 +1144,8 @@ export interface components {
             /** Waypoints */
             waypoints: components["schemas"]["Coordinates"][] | null;
             destination: components["schemas"]["Coordinates"] | null;
+            /** Map Marks */
+            map_marks: components["schemas"]["RideBandMark"][];
             corrected_destination: components["schemas"]["Coordinates"] | null;
         };
         /** GoogleLoginRequest */
@@ -1537,6 +1539,8 @@ export interface components {
             preferred_seconds: number;
             /** Avoided Seconds */
             avoided_seconds: number;
+            /** Ride Band Seconds */
+            ride_band_seconds: number;
             /** Turn Penalty Seconds */
             turn_penalty_seconds: number;
             /** Total Seconds */
@@ -1589,6 +1593,18 @@ export interface components {
             road_avoidance: {
                 [key: string]: "pass" | "slight_prefer" | "prefer" | "slight_avoid" | "avoid" | "exclude";
             };
+        };
+        /** RideBandMark */
+        RideBandMark: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "ride_band";
+            /** Path */
+            path: components["schemas"]["Coordinates"][];
+            /** Width M */
+            width_m: number;
         };
         /** RideDetail */
         RideDetail: {
@@ -1944,6 +1960,8 @@ export interface components {
             turns: components["schemas"]["RouteTurn"][];
             /** Waypoint Distances Km */
             waypoint_distances_km: number[];
+            /** Ride Band Km */
+            ride_band_km: number[];
             /** Id */
             id: string;
             /**
@@ -2012,6 +2030,8 @@ export interface components {
             start_time: string;
             /** Spliced Edge Ids */
             spliced_edge_ids?: string[] | null;
+            /** Map Marks */
+            map_marks?: components["schemas"]["RideBandMark"][] | null;
         };
         /** RouteGenerateResponse */
         RouteGenerateResponse: {

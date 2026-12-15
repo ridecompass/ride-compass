@@ -71,6 +71,7 @@ def assemble_route_generation_setup(
         weather_service,
         cost_preference=applied.cost_preference,
         road_avoidance=applied.road_avoidance,
+        ride_bands=requested.map_marks,
         assumed_speed_kmh=applied.assumed_speed_kmh,
         settings=settings,
     )

@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * `features/route/generationRequest.ts`——生成の入力から、backendへ送る値と、前に作ったときから条件を変えたかを決める。
- * - `buildGenerateRequest`: 決まった項目（つまみと倍率を含む）は常に送り、目標距離・経由地・目的地は値があるときだけ送る
+ * - `buildGenerateRequest`: 決まった項目（つまみと倍率を含む）は常に送り、目標距離・経由地・目的地・描いた帯は値があるときだけ送る
  * - `changedConditions`: 送る値のうち、利用者が選んでいない出発時刻を除いて変わった欄。倍率・除外の項目の並びは比べない
  *
  * ここで見ないもの:
@@ -25,6 +25,7 @@ const LOOP: GenerationInput = {
   costPreference: STANDARD_COST_PREFERENCE,
   waypoints: [],
   destination: null,
+  rideBands: [],
   startTimePinned: false,
 };
 
@@ -56,6 +57,16 @@ describe("buildGenerateRequest", () => {
     expect(request).not.toHaveProperty("distance_km");
     expect(request.waypoints).toEqual(waypoints);
     expect(request.destination).toEqual({ latitude: 35.75, longitude: 139.85 });
+  });
+
+  it("描いた帯を、描いた向きの線と幅のまま地図の印として送る", () => {
+    const path = [
+      { latitude: 35.7, longitude: 139.8 },
+      { latitude: 35.71, longitude: 139.81 },
+    ];
+    expect(buildGenerateRequest({ ...LOOP, rideBands: [{ path, widthM: 120 }] }).map_marks).toEqual([
+      { kind: "ride_band", path, width_m: 120 },
+    ]);
   });
 });
 

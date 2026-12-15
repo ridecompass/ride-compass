@@ -74,6 +74,8 @@ class PenaltyBreakdown(StrictModel):
     # 上乗せした秒（0以上）。
     preferred_seconds: float
     avoided_seconds: float
+    # 地図に描いた走りたい帯の倍率が、避け方の倍率を掛けた所要時間から下げた秒（0以下）。
+    ride_band_seconds: float
     # 曲がる所の罰（選ばせないために置く秒。Uターン）の和（0以上）。実際に失う時間ではないので所要時間に入らず、道の負荷でも
     # ないので1kmあたりの代償にも入らない。区間（道1本の分）は曲がる所を持たないので0。
     turn_penalty_seconds: float
@@ -81,10 +83,10 @@ class PenaltyBreakdown(StrictModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def total_seconds(self) -> float:
-        """代償の秒の和（軸ごとの秒と避け方の秒と曲がる所の罰の秒）。所要時間に足すと、候補を並べた費用になる。好む道を通ると負に
-        なりうる。"""
-        return round(sum(self.axis_seconds.values(), self.preferred_seconds + self.avoided_seconds + self.turn_penalty_seconds),
-                     COST_SECONDS_DECIMALS)
+        """代償の秒の和（軸ごとの秒と避け方の秒と帯の秒と曲がる所の罰の秒）。所要時間に足すと、候補を並べた費用になる。好む道や
+        帯に沿う道を通ると負になりうる。"""
+        return round(sum(self.axis_seconds.values(), self.preferred_seconds + self.avoided_seconds + self.ride_band_seconds
+                         + self.turn_penalty_seconds), COST_SECONDS_DECIMALS)
 
 
 def seconds_per_km(seconds: np.ndarray | float, length_m: np.ndarray | float) -> np.ndarray:
@@ -123,6 +125,8 @@ class PenaltyParts(Protocol):
     def preferred_seconds(self) -> float: ...
     @property
     def avoided_seconds(self) -> float: ...
+    @property
+    def ride_band_seconds(self) -> float: ...
 
 
 def _summed_axis_seconds(parts: Iterable[PenaltyParts]) -> dict[str, float]:
@@ -141,6 +145,7 @@ def merge_penalty_breakdowns(parts: Iterable[PenaltyParts], turn_penalty_seconds
         axis_seconds={axis_id: round(seconds, COST_SECONDS_DECIMALS) for axis_id, seconds in _summed_axis_seconds(present).items()},
         preferred_seconds=round(sum(part.preferred_seconds for part in present), COST_SECONDS_DECIMALS),
         avoided_seconds=round(sum(part.avoided_seconds for part in present), COST_SECONDS_DECIMALS),
+        ride_band_seconds=round(sum(part.ride_band_seconds for part in present), COST_SECONDS_DECIMALS),
         turn_penalty_seconds=round(turn_penalty_seconds, COST_SECONDS_DECIMALS),
     )
 
@@ -227,6 +232,7 @@ class EdgeSegment:
     axis_seconds: dict[str, float]
     preferred_seconds: float
     avoided_seconds: float
+    ride_band_seconds: float
     # 避け方の倍率を決めた行の代表の鍵と、組んだ段（どの行にも当たらなければNone）。ビンへは`_merge_avoidance_stretches`で畳む。
     deciding_row: tuple[str, AvoidanceLevel] | None
     # 層のid→この道の区分の鍵（区分に入らない道はNone）。道1本の中で区分は変わらない。
@@ -312,6 +318,8 @@ class EvaluatedRoute(StrictModel):
     # 置いた経由地を通る所の始点からの道のり（km）を、置いた順に。線の点ごとの道のり（`point_distances_m`）と同じ物差し。
     # 区間の乗り換えで組んだ経路が置いた経由地を1つでも通らなければ空のまま（何番目が何番目の経由地かを崩さないため、一部だけ抜かない）。
     waypoint_distances_km: list[float]
+    # 要求の地図に描いた走りたい帯ごとの、帯の近くを描いた向きに沿って通った長さ（km、帯の並び。帯が無ければ空）。
+    ride_band_km: list[float]
 
 
 class RouteCandidate(EvaluatedRoute):

@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.domain.map_marks import MAX_MAP_MARKS, MAX_RIDE_BAND_POINTS, MAX_RIDE_BAND_WIDTH_M, MIN_RIDE_BAND_WIDTH_M
 from app.domain.route_request import (
     ASSUMED_SPEED_KMH,
     DEFAULT_MAX_ROUTES,
@@ -643,6 +644,11 @@ def main() -> None:
             "default_assumed_speed_kmh": ASSUMED_SPEED_KMH,
             # 画面は経由地をこの数まで置け、超える点は置かない。
             "max_waypoints": MAX_WAYPOINTS,
+            # 要求が運べる走りたい帯の数と、帯1本の線の点の数・幅の範囲。外れた要求は断る。
+            "max_map_marks": MAX_MAP_MARKS,
+            "max_ride_band_points": MAX_RIDE_BAND_POINTS,
+            "min_ride_band_width_m": MIN_RIDE_BAND_WIDTH_M,
+            "max_ride_band_width_m": MAX_RIDE_BAND_WIDTH_M,
             # 住所の検索の欄が打ちかけで引き始める長さと、打つのが止まってから引くまでの間。口の回数制限はこの間から導く。
             "place_prediction_min_length": PLACE_PREDICTION_MIN_LENGTH,
             "place_prediction_delay_seconds": PLACE_PREDICTION_DELAY_SECONDS,

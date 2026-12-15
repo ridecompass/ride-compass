@@ -11,6 +11,7 @@ from pydantic import RootModel
 from app.config import settings
 from app.domain.cost_preference import CostPreference
 from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESSAGE
+from app.domain.map_marks import RideBandMark
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.road_network import RoadNetwork
 from app.domain.route import Coordinates, RouteCandidate
@@ -52,6 +53,8 @@ class GenerationConditions(StrictModel):
     waypoints: list[Coordinates] | None
     # 指定された目的地（未指定はNone、経由地のみなら起点に戻る周回）。
     destination: Coordinates | None
+    # 地図に描いた印（要求のまま。印が無ければ空）。
+    map_marks: list[RideBandMark]
     # `destination`の一番近いNodeから出て戻れない（メインの道路網から孤立した歩道橋・私有地内通路、
     # 一方通行の袋等）ため、出て戻れる最寄りNodeへ寄せ直して探索した場合の座標。寄せ直さなかった
     # （`destination`をそのまま使えた）場合はNone。
@@ -95,6 +98,7 @@ async def generate_route_response(
             assumed_speed_kmh=applied.assumed_speed_kmh,
             waypoints=waypoints,
             destination=destination,
+            map_marks=list(requested.map_marks),
             corrected_destination=generated.corrected_destination,
         ),
     )

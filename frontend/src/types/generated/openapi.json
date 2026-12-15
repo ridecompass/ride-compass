@@ -3772,6 +3772,13 @@
               }
             ]
           },
+          "map_marks": {
+            "items": {
+              "$ref": "#/components/schemas/RideBandMark"
+            },
+            "type": "array",
+            "title": "Map Marks"
+          },
           "corrected_destination": {
             "anyOf": [
               {
@@ -3796,6 +3803,7 @@
           "assumed_speed_kmh",
           "waypoints",
           "destination",
+          "map_marks",
           "corrected_destination"
         ],
         "title": "GenerationConditions"
@@ -5036,6 +5044,10 @@
             "type": "number",
             "title": "Avoided Seconds"
           },
+          "ride_band_seconds": {
+            "type": "number",
+            "title": "Ride Band Seconds"
+          },
           "turn_penalty_seconds": {
             "type": "number",
             "title": "Turn Penalty Seconds"
@@ -5052,6 +5064,7 @@
           "axis_seconds",
           "preferred_seconds",
           "avoided_seconds",
+          "ride_band_seconds",
           "turn_penalty_seconds",
           "total_seconds"
         ],
@@ -5218,6 +5231,38 @@
           "road_avoidance"
         ],
         "title": "PublishedRouteProfile"
+      },
+      "RideBandMark": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "ride_band",
+            "title": "Kind"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 2,
+            "title": "Path"
+          },
+          "width_m": {
+            "type": "number",
+            "maximum": 600.0,
+            "minimum": 40.0,
+            "title": "Width M"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "path",
+          "width_m"
+        ],
+        "title": "RideBandMark"
       },
       "RideDetail": {
         "properties": {
@@ -6397,6 +6442,13 @@
             "type": "array",
             "title": "Waypoint Distances Km"
           },
+          "ride_band_km": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Ride Band Km"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -6446,6 +6498,7 @@
           "node_ids",
           "turns",
           "waypoint_distances_km",
+          "ride_band_km",
           "id",
           "kind",
           "is_fastest",
@@ -6616,6 +6669,21 @@
               }
             ],
             "title": "Spliced Edge Ids"
+          },
+          "map_marks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RideBandMark"
+                },
+                "type": "array",
+                "maxItems": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Marks"
           }
         },
         "additionalProperties": false,

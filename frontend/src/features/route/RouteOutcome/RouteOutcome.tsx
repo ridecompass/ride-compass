@@ -20,7 +20,7 @@ import { routeClock } from "@/lib/routeClock";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import { bestCardValues, CandidateCardFigures } from "@/features/route/RouteOutcome/CandidateCardFigures";
-import { MissingTravelDataNotice } from "@/features/route/RouteOutcome/CandidateFigureNotes";
+import { MissingTravelDataNotice, RideBandNote } from "@/features/route/RouteOutcome/CandidateFigureNotes";
 import type { RouteListGroup } from "@/features/route/routeTabLabel";
 import RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
@@ -213,6 +213,7 @@ function RouteOutcomeDetail({
       className="flex flex-col gap-2"
     >
       <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
+      <RideBandNote kms={selectedRoute.ride_band_km} />
       {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。 */}
       {selectedRoute.segments.length > 0 && (
         <RouteProfile

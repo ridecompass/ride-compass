@@ -316,6 +316,11 @@ class RoadSlice:
     def node_lon(self) -> np.ndarray:
         return to_degrees(self.network.node_lon_e7[self.nodes])
 
+    def edge_ends(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """区間ごとの始点の緯度・経度と終点の緯度・経度（度。切り出した区間の順。行の向きで走ったときの始点と終点）。"""
+        lat, lon = self.node_lat, self.node_lon
+        return lat[self.edge_from], lon[self.edge_from], lat[self.edge_to], lon[self.edge_to]
+
 
 @dataclass(frozen=True)
 class MaterialFills:

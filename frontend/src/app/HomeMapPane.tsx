@@ -1,6 +1,10 @@
 "use client";
 
 import { type ComponentProps, useRef, useState } from "react";
+import { Pencil } from "lucide-react";
+import { useTranslations } from "next-intl";
+
+import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import FirstVisitIntro, { type useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import UsageGuide from "@/components/UsageGuide/UsageGuide";
 import { cardVariants } from "@/components/ui/Card/Card";
@@ -94,6 +98,7 @@ export default function HomeMapPane({
   pointAction,
 }: HomeMapPaneProps) {
   const costCatalog = useCostAxisCatalog();
+  const tBand = useTranslations("map.band");
   const { results, splice } = route;
   const { progress, upcomingTurn, voice, remaining } = guidance;
   const navigating = riding.status !== "off";
@@ -162,6 +167,13 @@ export default function HomeMapPane({
         }
         onRouteSelect={results.selectRoute}
         waypoints={conditions.waypoints}
+        bands={conditions.bands}
+        drawing={conditions.drawing}
+        onBandDrawn={conditions.addBand}
+        onBandUndo={conditions.undoBand}
+        onDrawFinish={() => conditions.setDrawing(false)}
+        onBandReverse={conditions.reverseBand}
+        onBandRemove={conditions.removeBand}
         destination={conditions.destination}
         tapMode={tapMode}
         selectionOwner={selectionOwner}
@@ -187,6 +199,7 @@ export default function HomeMapPane({
           （小さいので走りの邪魔にならず、走りながら重ねる情報を替えられる）。知らせを右の列から左へ伸ばすと、狭い幅でカードの距離を覆う。 */}
       <div
         {...mapOverlayEdge("top")}
+        style={conditions.drawing ? { display: "none" } : undefined}
         className="pointer-events-none absolute top-(--map-top-left-inset) left-(--map-top-left-inset) z-(--z-map-control) flex flex-col items-start gap-(--map-top-left-gap)"
       >
         <MapOverlayControls {...mapView.overlayControls} />
@@ -201,6 +214,7 @@ export default function HomeMapPane({
           「地図に表示する情報」の横に収まらない間（`hooks/useCramped.ts: useCramped`）は、「地図に表示する情報」の下の段へ下げ、余白は変えずに箱を左へずらして左端を「地図に表示する情報」の左端にそろえる（余白のクラスを上書きしない）。 */}
       <div
         {...mapOverlayEdge("top")}
+        style={conditions.drawing ? { display: "none" } : undefined}
         ref={lensRowRef}
         className="group/fit pointer-events-none absolute inset-x-0 top-(--map-top-left-inset) z-(--z-map-control) flex justify-center px-(--map-top-center-side)"
       >
@@ -216,6 +230,7 @@ export default function HomeMapPane({
       {!navigating && (overview !== null || destinationHint) && (
         <div
           {...mapOverlayEdge("bottom")}
+          style={conditions.drawing ? { display: "none" } : undefined}
           className={cn(
             "pointer-events-none absolute inset-x-3 z-(--z-map-control) flex flex-col items-start gap-2",
             isMobile ? "bottom-[calc(var(--mobile-sheet-height,0px)_+_0.75rem)]" : "bottom-3",
@@ -249,6 +264,7 @@ export default function HomeMapPane({
       {/* 地図の拡大・縮小と方位磁針の列の直下に、現在地と走行モード（走行中はその下にロック）を積む。 */}
       <div
         {...mapOverlayEdge("right")}
+        style={conditions.drawing ? { display: "none" } : undefined}
         className={cn(
           "pointer-events-none absolute right-(--map-ctrl-margin) z-(--z-map-control) flex flex-col gap-(--map-ctrl-stack-gap)",
           navigating ? "top-(--map-ctrl-ride-stack-top)" : "top-(--map-ctrl-stack-top)",
@@ -256,6 +272,17 @@ export default function HomeMapPane({
       >
         {!navigating && (
           <>
+            <Button
+              variant="mapCtrl"
+              size="mapCtrl"
+              aria-label={tBand("drawLabel")}
+              title={tBand("drawLabel")}
+              usage={tBand("drawUsage")}
+              onClick={() => conditions.setDrawing(true)}
+            >
+              <Pencil />
+              <MapCtrlLabel>{tBand("draw")}</MapCtrlLabel>
+            </Button>
             <LocateButton
               locating={place.locating}
               error={place.locateError}

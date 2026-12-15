@@ -14,6 +14,7 @@ import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPi
 import RouteProfilePicker, { type ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import PointList from "./PointList";
+import BandSection from "./BandSection";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
@@ -34,7 +35,7 @@ interface RouteFormProps extends Omit<
   conditions: PointListProps["conditions"] &
     DistanceConditions &
     ProfileConditions &
-    Pick<GenerationConditionsState, "switchShape" | "maxRoutesInput" | "setMaxRoutesInput">;
+    Pick<GenerationConditionsState, "switchShape" | "maxRoutesInput" | "setMaxRoutesInput" | "bands" | "setDrawing">;
   /** 「ルート生成」が作る生成（PC は条件の下の「▼周回｜ルート生成」に渡す）。 */
   generation: ComponentProps<typeof CreateRouteButton>["generation"];
   /** 「詳細設定 ›」を押した。 */
@@ -93,6 +94,7 @@ export default function RouteForm({
             )
           }
         />
+        <BandSection conditions={conditions} />
       </div>
       {!isMobile && (
         <SplitRow start={null} end={<GenerateSplitButton conditions={conditions} generation={generation} />} />

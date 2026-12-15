@@ -19,6 +19,7 @@ from app.domain.graph import edge_id_of, node_key, parse_edge_id
 from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.traffic import stop_count_material_ids
 from app.domain.cost_preference import CostPreference
+from app.domain.map_marks import RideBandMark
 from app.domain.model_settings import current_model_settings
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.road_network import RoadNetwork
@@ -196,6 +197,7 @@ async def serve_road_network(root: Path, network: RoadNetwork | None) -> None:
 async def generator_for(
     root: Path, network: RoadNetwork, wind: WeatherForecastSeries = CALM,
     *, assumed_speed_kmh: float = 20.0, road_avoidance: dict[str, AvoidanceLevel] | None = None,
+    map_marks: tuple[RideBandMark, ...] = (),
 ):
     """道路網を全体の配列として置き場へ置き、本物の`GraphService`とエンジンの上に戦略層（`RouteGenerator`）を組む。"""
     await serve_road_network(root, network)
@@ -203,7 +205,7 @@ async def generator_for(
         GraphService(SearchMemory(), road_network_store.current()), Weather(wind),
         RequestedConditions(
             cost_preference=CostPreference(), road_avoidance=road_avoidance or {}, assumed_speed_kmh=assumed_speed_kmh,
-            settings=current_model_settings(),
+            map_marks=map_marks, settings=current_model_settings(),
         ),
     ).generator
 
@@ -287,9 +289,10 @@ def evaluated_route(*, distance_km: float, estimated_duration_seconds: float | N
     return EvaluatedRoute(**{
         "direction_label": "", "geometry": {"type": "LineString", "coordinates": []}, "point_distances_m": [],
         "elevation_gain_m": None, "segments": [], "wind_previous_run_from": None,
-        "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0, turn_penalty_seconds=0.0),
+        "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0, ride_band_seconds=0.0,
+                                    turn_penalty_seconds=0.0),
         "penalty_seconds_per_km": None, "missing_travel_data_share": None, "edge_ids": [], "edge_point_offsets": [],
-        "node_ids": [], "turns": [], "waypoint_distances_km": [],
+        "node_ids": [], "turns": [], "waypoint_distances_km": [], "ride_band_km": [],
         "distance_km": distance_km, "estimated_duration_seconds": estimated_duration_seconds, "cost_seconds": cost_seconds,
         **fields,
     })

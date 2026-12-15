@@ -17,7 +17,7 @@ import {
   type LensId,
   type RouteStyleMode,
 } from "@/lib/mapDisplay/routeStyleModes";
-import type { RoadMapLayerView, RouteCandidate, SelectedRouteSegment } from "@/types/route";
+import type { RideBand, RoadMapLayerView, RouteCandidate, SelectedRouteSegment } from "@/types/route";
 import { valueBands } from "@/lib/mapDisplay/valueScale";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { routeStretches, segmentPath, splitSegmentAt } from "@/lib/routeDistance";
@@ -129,6 +129,8 @@ type SceneWiringProps = {
   readonly routePath: readonly (readonly [number, number])[] | null;
   /** 背景の地図が道を描く太さの式。背景の地図を読み込むまでは null。 */
   readonly basemapRoadWidth: BasemapRoadWidth | null;
+  /** 走りたい所として描いた帯（描いた順）。 */
+  readonly bands: readonly RideBand[];
 };
 
 function routeStateFrom(props: SceneWiringProps): RouteState {
@@ -278,6 +280,7 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
     },
     weather: weatherStateFrom(props.look.dynamicWeather, props.look.hazardRanges),
     route: routeStateFrom(props),
+    band: { bands: props.bands, semantic: semanticColorsOn(props.look.mapTheme) },
   };
 }
 

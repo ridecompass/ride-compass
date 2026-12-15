@@ -276,7 +276,7 @@ def _build_candidate(
     # 決まる曲がる所の漕ぎ出しを、その費目を持つ軸の秒として足し、曲がる所の罰を罰の欄に入れる。
     turn_kickoff = PenaltyBreakdown.model_construct(
         axis_seconds=context.composer.turn_penalty_by_axis(turn_kickoffs), preferred_seconds=0.0, avoided_seconds=0.0,
-        turn_penalty_seconds=0.0)
+        ride_band_seconds=0.0, turn_penalty_seconds=0.0)
     penalty = merge_penalty_breakdowns([*segments, turn_kickoff], orientation.turn_penalty_seconds)
     # 返すsegmentsは集約する。Edge単位のままだとペイロードとフロントの描画費用が嵩む。
     bins = aggregate_segments_into_bins(segments, orientation.bin_slices)
@@ -311,10 +311,12 @@ def _build_candidate(
             if orientation.rows else None
         ),
         elevation_gain_m=elevation_gain_m,
+        ride_band_km=[round(km, DISTANCE_KM_DECIMALS)
+                      for km in context.composer.ride_bands.km_on(orientation.rows, context.composer.distance_m)],
     )
 
-#: 区間の代償の秒の内訳: 軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒・避け方の倍率を決めた行。
-_SegmentPenalty = tuple[dict[str, float], float, float, tuple[str, AvoidanceLevel] | None]
+#: 区間の代償の秒の内訳: 軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒・帯で下げた秒・避け方の倍率を決めた行。
+_SegmentPenalty = tuple[dict[str, float], float, float, float, tuple[str, AvoidanceLevel] | None]
 
 
 def _build_segment_details(
@@ -336,7 +338,7 @@ def _build_segment_details(
     coordinates, point_distances_m, offsets = line
     for index, (edge, row) in enumerate(zip(orientation.edges, orientation.rows)):
         elevation_attr = elevation_by_edge.get(edge.edge_id)
-        axis_seconds, preferred_seconds, avoided_seconds, deciding_row = penalties[index]
+        axis_seconds, preferred_seconds, avoided_seconds, ride_band_seconds, deciding_row = penalties[index]
         start_lat, start_lon = edge.geometry[0]
         end_lat, end_lon = edge.geometry[-1]
         # 2点未満のEdgeは形状にならないためNone（フロントは始点・終点の直線で代替描画する）。
@@ -364,6 +366,7 @@ def _build_segment_details(
                 axis_seconds=axis_seconds,
                 preferred_seconds=preferred_seconds,
                 avoided_seconds=avoided_seconds,
+                ride_band_seconds=ride_band_seconds,
                 deciding_row=deciding_row,
                 road_classes=road_classes.values_at(row, judgement := context.legs[orientation.leg_of_edge[index]].judgement),
                 regulation_margin=judgement is not None and judgement.timed_at(row),
@@ -374,16 +377,17 @@ def _build_segment_details(
 
 
 def _segment_penalties(orientation: _Orientation) -> list[_SegmentPenalty]:
-    """区間ごとの代償の秒の内訳（通った道の分。`LegValues.penalty_by_axis`）。軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒と、
-    避け方の倍率を決めた行の組。"""
+    """区間ごとの代償の秒の内訳（通った道の分。`LegValues.penalty_by_axis`）。軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒・
+    帯で下げた秒と、避け方の倍率を決めた行の組。"""
 
     def of(read: _RowRead) -> list[_SegmentPenalty]:
         values = read.values
         axis_lists = {axis_id: seconds.tolist() for axis_id, seconds in values.penalty_by_axis.items()}
         preferred, avoided = values.preferred_seconds.tolist(), values.avoided_seconds.tolist()
+        bands = values.ride_band_seconds.tolist()
         return [
             ({axis_id: seconds[position] for axis_id, seconds in axis_lists.items()}, preferred[position], avoided[position],
-             values.deciding_rows[position])
+             bands[position], values.deciding_rows[position])
             for position in range(len(read.indices))
         ]
 

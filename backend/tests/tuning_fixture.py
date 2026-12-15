@@ -69,6 +69,7 @@ TUNING = {
     'speed.max_climb_power_ratio': 2.5,
     'avoidance.avoid_cost_multiplier': 2.0,
     'avoidance.prefer_cost_multiplier': 0.8,
+    'avoidance.ride_band_cost_multiplier': 0.6,
     'search.turnaround_max_overlap_ratio': 0.6,
     'search.turnaround_relaxed_overlap_ratio': 0.85,
     'search.min_turnaround_separation_km': 1.5,

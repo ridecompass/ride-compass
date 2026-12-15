@@ -95,6 +95,7 @@ export function useRouteGeneration({
     destination,
     roadAvoidance,
     costPreference,
+    bands,
   } = conditions;
   // いまの条件から生成の入力を組み立てる。`destinationOverride`はbackendが補正した目的地。
   const buildCurrentGenerationInput = (destinationOverride?: Coordinates): GenerationInput => ({
@@ -108,6 +109,7 @@ export function useRouteGeneration({
     costPreference,
     waypoints,
     destination: destinationOverride ?? destination,
+    rideBands: bands,
   });
 
   // 表示中の候補を作った条件から変えたか。変えただけでは何も起きないことを知らせる。候補が無い間と、押した新しい条件で

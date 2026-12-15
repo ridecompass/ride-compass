@@ -28,6 +28,7 @@ from app.domain.ledger_costs import LedgerParameters
 from app.domain.leg_costs import LegCostArrays, LegCostComposer, LegValues, axis_facts
 from app.domain.model_settings import ModelSettings
 from app.domain.road_network import MaterialFills
+from app.domain.map_marks import RideBandRows
 from app.domain.road_avoidance import RoadAvoidanceMasks
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_labels
 from app.domain.wind_height import WindHeights
@@ -89,7 +90,7 @@ CALM_SERIES = weather_forecast(START, [0.0, 0.0])
 
 def _composer(matrix: SearchMaterials, *, excluded=None, cost_scale=None, series=CALM_SERIES, lazy=None,
               fills=NO_FILLS, burden_fills=NO_BURDEN_FILLS, axes: CostAxisDefinitions | None = None,
-              parameters=NO_PENALTY) -> LegCostComposer:
+              parameters=NO_PENALTY, band_scale=None) -> LegCostComposer:
     n = len(matrix.distance_m)
     masks = RoadAvoidanceMasks(
         excluded=np.zeros(n, dtype=bool) if excluded is None else np.asarray(excluded, dtype=bool),
@@ -100,6 +101,8 @@ def _composer(matrix: SearchMaterials, *, excluded=None, cost_scale=None, series
         matrix, masks, series, START, CRUISE_KMH,
         np.arange(n) if lazy is None else np.asarray(lazy), material_fills=fills, burden_fills=burden_fills,
         settings=ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes() if axes is None else axes), parameters=parameters,
+        ride_bands=RideBandRows(hits=np.zeros((0, n), dtype=bool),
+                                cost_scale=np.ones(n) if band_scale is None else np.asarray(band_scale, dtype=float)),
     )
 
 
@@ -180,6 +183,23 @@ def test_the_avoidance_multiplier_scales_only_the_travel_time_in_the_cost():
     assert leg.cost_lazy.tolist() == pytest.approx([scale * travel + penalty for scale in scales])
     assert shown.avoided_seconds.tolist() == pytest.approx([(COST_SCALE - 1.0) * travel, 0.0, 0.0])
     assert shown.preferred_seconds.tolist() == pytest.approx([0.0, 0.0, (1.0 / COST_SCALE - 1.0) * travel])
+
+
+def test_the_ride_band_multiplier_stacks_on_the_avoidance_multiplier_only_on_the_travel_time():
+    """走りたい帯の倍率は、避け方の倍率を掛けた所要時間に重ねて掛かり、代償にも予想の所要時間にも掛からない。区間の内訳の帯の秒は、
+    避け方の秒とは別に、避け方を掛けた所要時間を帯で下げた分で、2つの和が費用の中の倍率の分になる。"""
+    matrix = _matrix(2, categories={"class:surface_estimate": ["gravel"] * 2})
+    band = 0.5
+
+    leg, shown = _shown(matrix, cost_scale=[COST_SCALE, 1.0], band_scale=[band, band], axes=VIBRATION_AXES,
+                        parameters=STRENGTH)
+
+    travel = leg.travel_seconds_lazy[1]
+    penalty = 0.5 * 100.0 * 1.0  # つまみ × β × 重さ × km
+    assert leg.travel_seconds_lazy.tolist() == pytest.approx([travel] * 2)
+    assert leg.cost_lazy.tolist() == pytest.approx([COST_SCALE * band * travel + penalty, band * travel + penalty])
+    assert shown.avoided_seconds.tolist() == pytest.approx([(COST_SCALE - 1.0) * travel, 0.0])
+    assert shown.ride_band_seconds.tolist() == pytest.approx([COST_SCALE * (band - 1.0) * travel, (band - 1.0) * travel])
 
 
 @pytest.mark.parametrize(("values", "expected"), [([np.nan, 0.5], 0.5), ([np.nan, 0.0], None)])

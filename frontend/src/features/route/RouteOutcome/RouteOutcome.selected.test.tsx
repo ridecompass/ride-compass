@@ -2,7 +2,7 @@
  * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルートの候補」の中身のうち、選んだ候補の中身。
  *
  * 見るもの: 編集で作ったルートの「元のルートとの違い」の元と名前、道のりのグラフ（横軸・押した区間・動かして選ぶこと）、経由地の着く見込みの時刻、
- * データが欠けた道のりの注意、編集中は編集面だけを出し、
+ * データが欠けた道のりの注意、走りたい所を通った長さ、編集中は編集面だけを出し、
  * 同じ道の候補を一覧の名前で渡すこと。
  *
  * ここで見ないもの: 候補が無い間の案内・候補の上の知らせ・候補の一覧 → `RouteOutcome.test.tsx`。選んだ区間の中身
@@ -137,6 +137,16 @@ describe("選んだ候補の中身", () => {
       expect(await screen.findByText(wordingHead)).toBeInTheDocument();
     },
   );
+
+  it("走りたい所を描いて作った候補は、描いた所ごとに通った長さを並べ、通らなかった所はそう書く（描いていなければ出さない）", () => {
+    const candidate = route("fast", { ride_band_km: [2.04, 0] });
+    renderOutcome({ results: resultsOf({ generated: [candidate, SLOW], selectedRouteId: "fast" }) });
+    const passed = translate("route.outcome.rideBand", { number: "1", passed: "true", km: "2.0" });
+    const skipped = translate("route.outcome.rideBand", { number: "2", passed: "false", km: "0.0" });
+    expect(
+      screen.getByText(translate("route.outcome.rideBands", { list: `${passed}・${skipped}` }), { exact: false }),
+    ).toBeVisible();
+  });
 
   it("編集している間は、一覧の代わりに編集面だけを出し、同じ道の候補は一覧の名前で渡す", () => {
     const panel: Splice["panel"] = {
