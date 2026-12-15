@@ -101,7 +101,7 @@ describe("HeaderMenu", () => {
     expect(
       screen.queryByRole("button", { name: translate("common.headerMenu.rideMetrics", { copied: "false" }) }),
     ).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
+    await userEvent.keyboard("{Escape}");
 
     startRideMetrics();
     stopRideMetrics();

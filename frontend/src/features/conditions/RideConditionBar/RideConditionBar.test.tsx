@@ -127,7 +127,7 @@ describe("走行条件の札 出発時刻", () => {
     renderBar({ departureTime: jst("2026-09-24T09:05") });
     const trigger = conditionButton(DEPARTURE);
     await userEvent.click(trigger);
-    await userEvent.click(trigger);
+    await userEvent.keyboard("{Escape}");
     vi.setSystemTime(jst("2026-09-24T10:02"));
     await userEvent.click(trigger);
     // 目盛りは開き直した10:00から始まり、9:05に最も近いのは先頭の10:00。

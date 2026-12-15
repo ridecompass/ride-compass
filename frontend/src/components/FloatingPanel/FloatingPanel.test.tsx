@@ -1,7 +1,8 @@
 /**
  * `components/FloatingPanel/FloatingPanel.tsx`——開発者向けパネルと使い方の説明の案内の、画面に浮かぶ殻。
  *
- * 見るもの: 閉じている間は何も出さないこと、閉じるボタン（名前は見出しから作る。文字を渡せばその文字）で閉じる操作が上がること、
+ * 見るもの: 閉じている間は何も出さないこと、閉じるボタン（✕。名前は見出しから作る）と Esc で閉じる操作が上がること
+ * （上に吹き出しを開いている間の Esc は、吹き出しだけを閉じること）、
  * 開いたときに横は画面の中央・縦は指定の高さへ置くこと、画面の大きさが変わったら画面の中へ寄せ直すこと。
  *
  * ここで見ないもの: 見出し・見出しの操作・中身・本文の高さの上限・重なり順——受け取ったものをそのまま置くだけ。
@@ -14,6 +15,8 @@ import { translate } from "@/i18n/config";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { Popover, PopoverContent } from "@/components/ui/Popover/Popover";
 
 import FloatingPanel from "./FloatingPanel";
 
@@ -65,15 +68,33 @@ describe("FloatingPanel", () => {
     expect(view.container).toBeEmptyDOMElement();
   });
 
-  it.each([
-    ["文字を渡さなければ✕", undefined, translate("common.floatingPanel.closeOf", { title: "デバッグログ" })],
-    ["文字を渡せばその文字", "やめる", "やめる"],
-  ])("閉じるボタン（%s）を押すと、閉じる操作が上がる", async (_, closeLabel, name) => {
-    const { onClose } = renderPanel({ closeLabel });
+  it("閉じるボタン（✕。名前は見出しから作る）を押すと、閉じる操作が上がる", async () => {
+    const { onClose } = renderPanel();
 
-    await userEvent.click(screen.getByRole("button", { name }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("common.floatingPanel.closeOf", { title: "デバッグログ" }) }),
+    );
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("Esc で閉じる操作が上がる。上に吹き出しを開いている間の Esc は、吹き出しだけを閉じる", async () => {
+    const onClose = vi.fn();
+    render(
+      <>
+        {panel({ onClose })}
+        <Popover defaultOpen>
+          <PopoverContent aria-label="吹き出し">中身</PopoverContent>
+        </Popover>
+      </>,
+    );
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "吹き出し" })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("開くと、横は画面の中央・縦は指定の高さ（rem）へ置く", () => {

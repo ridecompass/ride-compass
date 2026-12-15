@@ -291,6 +291,8 @@ describe("地点を見せる", () => {
     expect(mapOnScreen().zoom()).toBe(12);
 
     await user.click(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, translate("common.here")) }));
+    // 地点の小窓を開いている間に地図を押すと、閉じるだけで置かないので、閉じてから押す。
+    await user.keyboard("{Escape}");
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toHaveLength(1);
     expect(mapOnScreen().eases()).toHaveLength(1);

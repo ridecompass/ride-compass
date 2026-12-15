@@ -171,6 +171,8 @@ describe("スマホの板", () => {
     );
     act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());
     await user.keyboard("{ArrowRight}");
+    // 吹き出しを開いている間の外の押しは閉じるだけなので、閉じてから作る。
+    await user.keyboard("{Escape}");
     jobs.respond([], LOOP_CONDITIONS, "起点の近くに道路データがありません");
     await generate(user);
     const empty = screen.getByRole("dialog", { name: translate("route.generation.noticeTitle.empty") });
@@ -190,8 +192,8 @@ describe("スマホの板", () => {
 
     await user.click(chip(true));
     expect(screen.getByRole("slider", { name: loopLength })).toBeInTheDocument();
-    expect(createRoute()).toBeEnabled();
     await user.keyboard("{Escape}");
+    expect(createRoute()).toBeEnabled();
 
     // 目的地を置く案内は、板の外の地図の上に出る。
     const placeHint = () => within(document.querySelector<HTMLElement>(".app-map-pane")!).queryByRole("status");
@@ -203,8 +205,8 @@ describe("スマホの板", () => {
     expect(chip(false)).toHaveAccessibleName(chipName(false, noDistance));
     await user.click(chip(false));
     await user.click(screen.getByRole("button", { name: noDistance }));
-    expect(chip(false)).toHaveAccessibleName(new RegExp(`^${chipName(false, "")}[0-9]+km$`));
     await user.keyboard("{Escape}");
+    expect(chip(false)).toHaveAccessibleName(new RegExp(`^${chipName(false, "")}[0-9]+km$`));
 
     // 目的地が無い間は、何も選ばずに地図を押すと目的地が置かれる。
     clickMap(ELSEWHERE);
@@ -377,7 +379,6 @@ describe("スマホの板", () => {
 
     pullGripDown();
     await user.click(departure());
-    expect(departure()).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(board().queryByRole("button", { name: waypointCount })).toBeNull();

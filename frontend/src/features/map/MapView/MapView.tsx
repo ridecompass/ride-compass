@@ -399,6 +399,7 @@ export default function MapView({
     },
     tappedSegment,
     onMakeRoom: focus,
+    locked: tapsLocked,
   });
 
   useEffect(() => {

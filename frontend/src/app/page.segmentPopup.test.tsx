@@ -2,7 +2,7 @@
  * `app/page.tsx`——トップページのうち、地図で押した区間の小窓の中身。
  *
  * 見ること: 区間の小窓が上の帯に到達予想を、その下に負荷の内訳を出し、寄せるアイコンで区間へ寄せること。ルートの脇の線のある区間では、
- * 避け方の倍率を決めた道ごとに脇の線の理由を出すこと。
+ * 避け方の倍率を決めた道ごとに脇の線の理由を出すこと。小窓の中の(i)は、吹き出しを重ねずに小窓の中へ説明を展開すること。
  *
  * ここで見ないもの: 小窓がいつも1つで最後に押した物の中身を出すことは`app/page.popups.test.tsx`が、
  * 区間を押したときにどのパネルが小窓を出すかは`app/page.map.test.tsx`が、「区間を地図に表示」で寄せることは`app/page.sectionOnMap.test.tsx`が、
@@ -142,5 +142,29 @@ describe("区間の小窓", () => {
         `^主要地方道300m${avoidanceLevelName("slight_avoid")}\\+1分自転車の道100m${avoidanceLevelName("slight_prefer")}${translate("route.segment.railKind", { avoided: "false" })}$`,
       ),
     );
+  });
+
+  it("小窓の中の(i)は、吹き出しを重ねずに、押すと小窓の中へ説明を展開する", async () => {
+    const segment = makeRouteSegment({
+      avoidance_stretches: [{ row_key: "highway.primary", level: "slight_avoid", distance_km: 0.3, seconds: 60 }],
+      regulation_margin: true,
+    });
+    const { user } = renderHome();
+    jobs.respond([route("one", { segments: [segment] })], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
+    const popup = await screen.findByRole("group", { name: translate("route.segment.header") });
+    const name = translate("common.infoOf", { name: translate("route.segment.regulationMarginLabel") });
+
+    const info = within(popup.parentElement!).getByRole("button", { name: translate("common.info.show", { name }) });
+    await user.click(info);
+
+    // 説明は、小窓の中身の後ろの置き場（中身と同じ小窓の器）に開く。
+    const note = document.getElementById(info.getAttribute("aria-controls")!)!;
+    expect(note).toHaveTextContent(translate("route.segment.regulationMargin"));
+    expect(note.parentElement!.parentElement!.contains(popup)).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
   });
 });

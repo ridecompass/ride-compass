@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useEscapeToClose } from "@/components/ui/windowLayers";
 
 import { Button, buttonVariants, CloseButton, MapCtrlLabel } from "@/components/ui/Button/Button";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
@@ -38,10 +39,11 @@ export function StreetViewAimButton({
   );
 }
 
-/** 矢印を出している間の帯: 決め方を開く(i)・開く・閉じる(×)。 */
+/** 矢印を出している間の帯: 決め方を開く(i)・開く・閉じる(×。Esc でも閉じる)。 */
 export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: () => void }) {
   const t = useTranslations("map.streetView");
   const tCommon = useTranslations("common");
+  useEscapeToClose(true, onEnd);
   return (
     <div
       role="group"

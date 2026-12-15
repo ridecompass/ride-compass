@@ -3,7 +3,7 @@
  *
  * 見ること: 次に曲がる所がカードと地図の札に出ること、音声案内を入れると次に曲がる所を初めて知ったときと手前の段ごとに読み、
  * ルートを外れた・戻ったことを読むこと（読み上げを持たない端末ではボタンを出さないこと）、音声案内を入れている間に入れる黒の画面が
- * 次に曲がる所（外れている間は外れたこと、曲がる所が無ければ残り）と音声案内の入り切りだけを出し、その間も読み上げが続くこと。
+ * 次に曲がる所（外れている間は外れたこと、曲がる所が無ければ残り）と音声案内の入り切りだけを出し、その間も読み上げが続き、触れるか Esc で地図に戻ること。
  *
  * ここで見ないもの: 走っている間の配置・現在地の当て方・ルートを外れたことの帯は`app/page.ride.test.tsx`が見る。
  * 次に曲がる所の選び方・読み上げの段と言葉は`features/ride/`の各テストが見る。
@@ -182,7 +182,7 @@ describe("走行モードの案内", () => {
     vi.unstubAllGlobals();
   });
 
-  it("音声案内を入れている間は黒の画面へ入れ、黒の画面は次に曲がる所の絵（カードと同じ）と距離と向き（外れている間は外れたこと、曲がる所が無ければ残り）と音声案内の入り切りだけを出し、その間も位置を受けて読み上げ、触れると地図に戻る", async () => {
+  it("音声案内を入れている間は黒の画面へ入れ、黒の画面は次に曲がる所の絵（カードと同じ）と距離と向き（外れている間は外れたこと、曲がる所が無ければ残り）と音声案内の入り切りだけを出し、その間も位置を受けて読み上げ、触れるか Esc で地図に戻る", async () => {
     const geolocation = installGeolocation(HERE);
     const speech = installSpeechSynthesis();
     const { user } = renderHome();
@@ -234,6 +234,10 @@ describe("走行モードの案内", () => {
     expect(dark).toHaveTextContent(translate("ride.darkScreen.remaining", { distance: "1.2km" }));
 
     await user.click(within(dark).getByRole("button", { name: translate("ride.darkScreen.exit") }));
+    expect(screen.queryByRole("dialog", { name: translate("ride.darkScreen.label") })).toBeNull();
+    // Esc でも地図に戻る。
+    await user.click(screen.getByRole("button", { name: translate("ride.darkScreen.label") }));
+    await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: translate("ride.darkScreen.label") })).toBeNull();
     await user.click(screen.getByRole("button", { name: translate("ride.voice.label") }));
     vi.unstubAllGlobals();

@@ -64,7 +64,7 @@ describe("UsageGuide", () => {
       await userEvent.click(screen.getByRole("button", { name: translate("common.usageGuide.openInside") }));
     }
 
-    it("開くボタンの説明の「中を見る」で開き、中の部品は動かずに説明が出て、✕でも開いたまま", async () => {
+    it("開くボタンの説明の「中を見る」で開き、中の部品は動かずに説明が出て、✕でも外の部品を押しても開いたまま", async () => {
       const { onEnd, onSpeed } = renderPopoverScreen();
 
       await openInside();
@@ -81,13 +81,22 @@ describe("UsageGuide", () => {
       await userEvent.click(screen.getByRole("button", { name: "速く" }));
       expect(explanation()).toHaveTextContent("速さを1つ上げます。");
       expect(popover()).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "生成" }));
+      expect(explanation()).toHaveTextContent("いまの条件で候補を作ります。");
+      expect(popover()).toBeInTheDocument();
       expect(onEnd).not.toHaveBeenCalled();
     });
 
     it.each([
       [
-        "「キャンセル」で",
-        async () => userEvent.click(screen.getByRole("button", { name: translate("common.usageGuide.end") })),
+        "×で",
+        async () =>
+          userEvent.click(
+            screen.getByRole("button", {
+              name: translate("common.floatingPanel.closeOf", { title: translate("common.usageGuide.title") }),
+            }),
+          ),
       ],
       ["Escで", async () => userEvent.keyboard("{Escape}")],
     ])("%s終えても、浮きパネルは開いたまま残る", async (_, operate) => {

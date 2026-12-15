@@ -92,13 +92,16 @@ describe("ヘッダーとメニュー", () => {
     expect(marksAt(HERE).map(({ element }) => element.getAttribute("aria-label"))).toEqual([translate("common.here")]);
   });
 
-  it("メニューから使い方の説明に入って「キャンセル」で抜け、デバッグログをメニューから開いてログの側から閉じられる", async () => {
+  it("メニューから使い方の説明に入って×で抜け、デバッグログをメニューから開いてログの側から閉じられる", async () => {
     const { user } = renderHome();
     // 地図を開いたあとに入れる（代役の地図は基礎地図の道路を持たず、地図がそのことをデバッグログへ警告する）。
     act(() => setDebugEnabled(true));
     await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
     await user.click(screen.getByRole("button", { name: translate("common.headerMenu.usageGuide") }));
-    const endGuide = () => screen.queryByRole("button", { name: translate("common.usageGuide.end") });
+    const endGuide = () =>
+      screen.queryByRole("button", {
+        name: translate("common.floatingPanel.closeOf", { title: translate("common.usageGuide.title") }),
+      });
     await user.click(endGuide()!);
     expect(endGuide()).toBeNull();
 
@@ -106,6 +109,8 @@ describe("ヘッダーとメニュー", () => {
     await user.click(
       screen.getByRole("button", { name: translate("common.headerMenu.debugConsole", { shown: "false" }) }),
     );
+    // ログの出し入れはメニューを開いたまま切り替わるので、メニューを閉じてからログを触る。
+    await user.keyboard("{Escape}");
     const levelSelect = () => screen.queryByRole("combobox", { name: translate("common.debugConsole.level") });
     expect(levelSelect()).toBeInTheDocument();
     // 見出しの件数はログの数で変わるので、件数の所を数字なら何でもよい形にして閉じるボタンを引く。

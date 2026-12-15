@@ -6,7 +6,7 @@
  * 道（backend の答え。地図が塗るコマの印で問い、古い印で断られたら開かずにコマの一覧を読み直す）を開き、道のタイルを読まずにその道の線を強調すること。
  * 名前の無い点も押すと種類の名前で並べ、重なった点と、束ねた代表点の中の点（名前の無い残りは数）は全部並べること。区間の中身から点を開くと区間へ戻れ、道へ
  * 入れ替えると区間の選びを外し、開ける物の無い所を押すと閉じること。押せる物のタップは待たずに開き、
- * 何も無い所を続けて2回押しても閉じないこと。
+ * 何も無い所を続けて2回押しても閉じないこと。地図の小窓と吹き出しは合わせて1つで、吹き出しを開くと地図の小窓を閉じること。
  *
  * ここで見ないもの: 区間の小窓の中身は`app/page.segmentPopup.test.tsx`が、ルートの近くの点の小窓（区間へ戻る）は`app/page.routePoints.test.tsx`が、地図を押したときの
  * 意味をどのパネルが決めるかは`app/page.map.test.tsx`が見る。触れた操作がタップか長押しか地図を動かす操作か（指の長押し・
@@ -234,5 +234,14 @@ describe("地図の小窓", () => {
 
     expect(asked.map(({ body }) => (body as { frame?: string }).frame)).toEqual([WIDE_TIME_FRAMES.road_surface[0].key]);
     expect(header(translate("map.roadInspector.header"))).toBeNull();
+  });
+
+  it("地図の小窓を開いたまま吹き出しを開くと、地図の小窓を閉じる", async () => {
+    const user = await openSegmentPopup();
+
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+
+    expect(header(translate("route.segment.header"))).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "補給・休憩" })).toBeInTheDocument();
   });
 });

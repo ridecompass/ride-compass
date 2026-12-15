@@ -98,6 +98,7 @@ describe("ルートを作る", () => {
     await user.click(distanceChip());
     act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());
     await user.keyboard("{ArrowRight}");
+    await user.keyboard("{Escape}");
     expect(dirtyGenerate()).toBeInTheDocument();
     const changedDistance = distanceChip().textContent;
     await clearAll(user);
@@ -153,6 +154,7 @@ describe("ルートを作る", () => {
     fireEvent.change(await screen.findByLabelText(translate("conditions.departure.input")), {
       target: { value: "2026-10-05T09:00" },
     });
+    await user.keyboard("{Escape}");
 
     serveRoadsAt([{ at: HERE, properties: { feature_key: "1-0" } }]);
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));

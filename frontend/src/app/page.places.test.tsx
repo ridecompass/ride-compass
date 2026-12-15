@@ -3,11 +3,12 @@
  *
  * 見ること: ピンを押しても消えずルート設定ではその地点を選ぶこと、閉じている間は地点の名前のあるピンだけが小窓を開き押せる見た目を
  * 持つこと、名前のある点は押すと置かずに小窓を開き、その「ここを地点にする」でどの画面からでも置いた地点が地図に立ち、行にその名前が出ること、地点の行を押して開く小窓で探した候補をその役割で
- * 地図に立てること、小窓を開いている間のブラウザの「戻る」で小窓だけを閉じること、周回の間は置いた目的地を地図にも行にも出さず
- * 地図を押しても目的地にしないで、外すと戻すこと、保存済みの地点を小窓から選び直せること。
+ * 地図に立てること、スマホで地点を探す画面を開いている間のブラウザの「戻る」でその画面だけを閉じること、周回の間は置いた目的地を地図にも行にも出さず
+ * 地図を押しても目的地にしないで、外すと戻すこと、保存済みの地点を小窓から選び直せること。条件の札の吹き出しを開いたまま地図を
+ * 押すと、吹き出しを閉じるだけで地点を置かないこと。
  *
- * ここで見ないもの: 地図を押したときの意味をどのパネルが決めるか・区間を押したときは`app/page.map.test.tsx`が見る。小窓を開いたまま
- * 地図を押すと閉じるだけで置かないことは、小窓が外の押下を止めるのがブラウザの当たり判定なので`e2e/destination.spec.ts`が見る。
+ * ここで見ないもの: 地図を押したときの意味をどのパネルが決めるか・区間を押したときは`app/page.map.test.tsx`が見る。地点の小窓を開いたまま
+ * 実ブラウザの地図を押すと閉じるだけで置かないことは`e2e/destination.spec.ts`が見る。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
@@ -24,6 +25,7 @@ import {
   clickMap,
   marksAt,
   renderHome,
+  useMobileLayout,
   selectDestination,
   serveHome,
   type User,
@@ -189,7 +191,8 @@ describe("地図に置く地点", () => {
     },
   );
 
-  it("小窓を開いている間にブラウザの「戻る」を押すと、小窓だけを閉じて打った文字を消す", async () => {
+  it("スマホで地点を探す画面を開いている間にブラウザの「戻る」を押すと、その画面だけを閉じて打った文字を消す", async () => {
+    useMobileLayout();
     onBackend("GET", "/api/place-search", () => Response.json({ candidates: [SENSOJI] }));
     const { user } = renderHome();
     await chooseShape(user, "destination");
@@ -211,6 +214,25 @@ describe("地図に置く地点", () => {
     expect(
       screen.getByRole("searchbox", { name: translate("route.search.input", { title: DESTINATION_NAME }) }),
     ).toHaveValue("");
+  });
+
+  it("条件の札の吹き出しを開いたまま地図を押すと、吹き出しを閉じるだけで地点を置かず、閉じてから押すと置く", async () => {
+    const { user } = renderHome();
+    await addWaypointRow(user);
+    await user.click(
+      screen.getByRole("button", {
+        name: new RegExp(`^${translate("route.routeForm.distanceChip", { loop: "true", value: "" })}`),
+      }),
+    );
+    const loopLength = () => screen.queryByRole("slider", { name: translate("route.routeForm.loopLength") });
+    expect(loopLength()).toBeInTheDocument();
+
+    clickMap(ELSEWHERE);
+    expect(loopLength()).toBeNull();
+    expect(marksAt(ELSEWHERE)).toEqual([]);
+
+    clickMap(ELSEWHERE);
+    expect(marksAt(ELSEWHERE)).toHaveLength(1);
   });
 
   it("周回にすると置いた目的地を地図にも地点の行にも出さず、地図を押しても目的地にせず、周回を外すとその目的地が戻る", async () => {

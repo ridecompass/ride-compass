@@ -11,7 +11,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 
 | レイヤー | ファイル |
 |---|---|
-| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`FloatNotice/FloatNotice.tsx`（地図の上の部品の横に浮かべる知らせ。文と×を1つのカードに置き、時間では消さない）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。操作の前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`と、見えている範囲いっぱいに開く窓`Dialog/Dialog.tsx: ScreenDialogContent`も持つ）・`Checkbox/Checkbox.tsx`（チェック。一部だけ入っている印と、色で何のチェックかを示す枠と塗りを持てる）・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、真ん中に固めた針に合わせたコマを選ぶ。選んだ値は針の上の丸い札に、線の行へ重ねて出す（札の中身は呼ぶ側が押せるものへ替えられる）。線は等間隔（間隔は刻みの粗さに合わせて呼ぶ側が目盛りごとに渡す）で短・中・長の3段の長さを下の基線に揃え、段はコマの位置と長い線の周期から部品が決め（呼ぶ側は段を渡さない）、数字は長い線の下にだけ書き、目盛りの枠の端にかかって切れる数字は出さず、両端は線だけを薄く消す（数字は薄くしない）。並びの外（選べない）は空白にせず、薄い短い線と基線で枠の端まで続ける。針はどのコマでも真ん中から動かさず、先頭・末尾の近くでも並びの外の空きを見せたまま目盛りを流す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ）・`SplitRow/SplitRow.tsx`（左に名前・戻る操作、右に操作の組を置く1行。右の組が入らなければ組ごと次の段の右へ下げる）・`ControlRow/ControlRow.tsx`（名前と操作を並べる一覧の1行。名前を左の列で折り返し、操作を右の列に揃える）・`List/List.tsx`（同じ種類の行を縦に並べる一覧。行と行の間にだけ線を引く。行が文字だけなら`List/List.tsx: textRows`で線の上下を空ける） |
+| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル（吹き出しの器。開け閉めは「5-6」）。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`FloatNotice/FloatNotice.tsx`（地図の上の部品の横に浮かべる知らせ。文と×を1つのカードに置き、時間では消さない）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。操作の前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`と、見えている範囲いっぱいに開く窓`Dialog/Dialog.tsx: ScreenDialogContent`も持つ。開け閉めは「5-6」）・`windowLayers.ts`（窓の開け閉めの決まり。浮く窓を1つにすること・Esc・スマホの「戻る」を器へ配る。「5-6」）・`Checkbox/Checkbox.tsx`（チェック。一部だけ入っている印と、色で何のチェックかを示す枠と塗りを持てる）・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、真ん中に固めた針に合わせたコマを選ぶ。選んだ値は針の上の丸い札に、線の行へ重ねて出す（札の中身は呼ぶ側が押せるものへ替えられる）。線は等間隔（間隔は刻みの粗さに合わせて呼ぶ側が目盛りごとに渡す）で短・中・長の3段の長さを下の基線に揃え、段はコマの位置と長い線の周期から部品が決め（呼ぶ側は段を渡さない）、数字は長い線の下にだけ書き、目盛りの枠の端にかかって切れる数字は出さず、両端は線だけを薄く消す（数字は薄くしない）。並びの外（選べない）は空白にせず、薄い短い線と基線で枠の端まで続ける。針はどのコマでも真ん中から動かさず、先頭・末尾の近くでも並びの外の空きを見せたまま目盛りを流す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ）・`SplitRow/SplitRow.tsx`（左に名前・戻る操作、右に操作の組を置く1行。右の組が入らなければ組ごと次の段の右へ下げる）・`ControlRow/ControlRow.tsx`（名前と操作を並べる一覧の1行。名前を左の列で折り返し、操作を右の列に揃える）・`List/List.tsx`（同じ種類の行を縦に並べる一覧。行と行の間にだけ線を引く。行が文字だけなら`List/List.tsx: textRows`で線の上下を空ける） |
 | lib | `cn.ts`（`cn.ts: clsx`で条件付きclassNameをまとめ、`tailwind-merge`で同じプロパティを指すクラスの後勝ちを解決する）・`paletteCssVariables.ts`（backendが配る色のうちCSSから参照するものを、CSS変数として流す） |
 | 画面の文の辞書 | `frontend/messages/ja.json`（画面の文を名前空間ごとの ID で持つ。部品は`next-intl`の`useTranslations`、非同期の Server の部品は`getTranslations`で引く。backend が配る文は写さない）・`i18n/config.ts`（辞書と言語の設定。部品の外で引く口`i18n/config.ts: translate`）・`i18n/request.ts`（Server の部品へ辞書を渡す`next-intl`の口）・`i18n/appConfig.d.ts`（辞書の形を`next-intl`の型へ渡し、誤った ID・足りない差し込みの値を型で止める）。差し込みの値の型の宣言`messages/ja.d.json.ts`は`next dev`・`next build`・`next typegen`が書き出す生成物で、リポジトリに持たない |
 | app | `globals.css`（デザイントークン・`@theme`登録・リセット・レスポンシブレイアウト・MapLibreのDOM上書き。下記8節） |
@@ -388,6 +388,28 @@ backendのdomainの宣言が持つ名前（ハードフィルタ・凡例の行�
   ルートへ`passive: true`で委譲されるため、合成イベントの中で呼んでもコンソール警告に
   なるだけで止まらない。止めたいときは`useEffect`でDOMへ直に
   `addEventListener(..., { passive: false })`で張る。
+
+## 5-6. 窓の開け閉め
+
+窓の開け閉めは、窓ごとに書かず、層の器が1か所で決める（`components/ui/windowLayers.ts`と、器にした Radix の部品の標準）。窓を作る所は器を選んで中身を置くだけで、
+閉じ方を書かない。同じ窓は、画面の状態によらず同じ操作で開き、同じ操作で閉じる。
+
+| 層 | 器 | 開く | 閉じる |
+|---|---|---|---|
+| 浮く窓 | 吹き出し（`Popover/Popover.tsx`）・地図の小窓（`features/map/MapView/useMapPopupMount.tsx`） | 押した物が開く。アプリ全体で同時に1つで、新しく開くと前の窓を閉じる | ×・外の押下・Esc・開いた部品の押し直し |
+| 浮いた板 | `components/FloatingPanel/FloatingPanel.tsx` | メニュー等から開く | ×・Esc |
+| 確認の窓 | `Dialog/Dialog.tsx: ConfirmDialog` | 操作の前に開く | 選ぶ・×・Esc・スマホの「戻る」 |
+| 全面の窓 | `Dialog/Dialog.tsx: ScreenDialogContent`（と`Dialog/Dialog.tsx: DialogContent`） | 操作の結果で開く | ×・Esc・スマホの「戻る」 |
+
+- **吹き出しを開いている間は、ページのほかの部品と地図を押せず、外の押下は吹き出しを閉じるだけ**（Radix Popover の`modal`。
+  開いている間、ほかは読み上げからも隠れる）。吹き出しを含む窓の中でも、別の窓でも同じ。説明を見る状態の間の押しは部品の説明を選ぶ
+  操作なので、その間の吹き出しは`modal`にせず、押しで窓を閉じない。地図の小窓の外の押下は届く（地図の別の物を押すと、その物を開く）。
+- **浮く窓の中の吹き出しは窓の一部として開き、浮く窓を取り合わない。中の(i)は、吹き出しを重ねずに窓の中へ説明を展開する。**
+- **Esc は、最後に開いた窓だけを閉じる。** 上に吹き出しがあれば吹き出しだけを閉じる。地図の小窓の中身を替えたときは、新しく開いた窓に数える。
+- **スマホの「戻る」は、全面の窓と確認の窓のうち最後に開いた窓だけを閉じる。** 開いている間、URL を変えない印の付いた履歴の項目を1つ積んで
+  受ける（積まないとアプリから離れる）。「戻る」以外で全部閉じたら積んだ項目を戻す（残すと、閉じたあとの「戻る」が何も起こさない）。Next.js の
+  App Router は`pushState`を自分の履歴として扱うので、ルーターを通さずに積める。
+- **走行中のロックの間は、地図の小窓の中身を押せず、吹き出しを開いても地図の小窓は閉じない**（地図を押して開き直せず、鍵のボタンには雨粒も当たる。[ページ全体構成](page-composition.md)「走行モード」の「ロック」）。
 
 ## 6. テストパターン
 

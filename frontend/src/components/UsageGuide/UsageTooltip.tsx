@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
-import { useUsageGuideShown } from "./UsageGuide";
+import { useUsageGuideShown } from "@/components/ui/usageMarks";
 import { iconTargetOf, useLiveTarget } from "./usageTarget";
 
 /** 押し続けて（マウスは重ねて）からツールチップを出すまでの時間。 */
@@ -111,8 +111,10 @@ export default function UsageTooltip() {
   const anchor = useMemo(() => ({ current: target?.element ?? null }), [target]);
 
   return (
+    // 名前を出しても、ページの操作は止めない。
     <Popover
       open={target !== null}
+      modal={false}
       onOpenChange={(open) => {
         if (!open) setTarget(null);
       }}

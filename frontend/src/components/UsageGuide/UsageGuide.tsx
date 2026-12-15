@@ -1,16 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type RefObject,
-} from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
 import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
@@ -18,7 +9,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import FloatingPanel from "@/components/FloatingPanel/FloatingPanel";
 import { cn } from "@/lib/cn";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
-import { USAGE_GUIDE_ATTRIBUTE, isInUsageGuide } from "@/components/ui/usageMarks";
+import { USAGE_GUIDE_ATTRIBUTE, isInUsageGuide, showUsageGuide } from "@/components/ui/usageMarks";
 import { isUnselectedTab, usageTargetOf, useLiveTarget } from "./usageTarget";
 
 /** 値を動かすキー。説明を見る状態では、フォーカスのある部品の値を変えさせない。 */
@@ -28,28 +19,8 @@ const VALUE_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "
 const MOUSE_EVENTS = ["mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu"] as const;
 const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend"] as const;
 
-/** 出している説明を見る状態の数と、その変わり目を聞く口。 */
-let shownGuides = 0;
-const shownListeners = new Set<() => void>();
-
-function subscribeShown(listener: () => void) {
-  shownListeners.add(listener);
-  return () => {
-    shownListeners.delete(listener);
-  };
-}
-
-/** 説明を見る状態を出している間か。 */
-export function useUsageGuideShown(): boolean {
-  return useSyncExternalStore(
-    subscribeShown,
-    () => shownGuides > 0,
-    () => false,
-  );
-}
-
 interface UsageGuideProps {
-  /** 説明を見る状態を終える（「キャンセル」・Escのときだけ）。 */
+  /** 説明を見る状態を終える（×・Escのときだけ）。 */
   onEnd: () => void;
 }
 
@@ -68,7 +39,7 @@ function pressThrough(element: Element, passing: RefObject<boolean>) {
 /**
  * 説明を見る状態。出している間は、画面のどの部品を押しても部品は動かず、押した部品の使い方を出す。
  * 押す操作は窓の捕捉段階で1か所で止めるので、部品の側は止め方を持たない（持つのは使い方の文だけ）。
- * 終えるのは案内の「キャンセル」とEscだけで、ほかの抜け方（部品の外を押す・説明の外へのフォーカス）は説明だけを閉じる。
+ * 終えるのは案内の×とEscだけで、ほかの抜け方（部品の外を押す・説明の外へのフォーカス）は説明だけを閉じる。
  * 案内は画面の上の中央に浮かべ、つまみで動かせる。説明の面は部品の下に出し、置き方はRadixの位置取りに任せる。
  */
 export default function UsageGuide({ onEnd }: UsageGuideProps) {
@@ -80,14 +51,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
   const passing = useRef(false);
   const end = useEffectEvent(() => onEnd());
 
-  useEffect(() => {
-    shownGuides += 1;
-    for (const listener of shownListeners) listener();
-    return () => {
-      shownGuides -= 1;
-      for (const listener of shownListeners) listener();
-    };
-  }, []);
+  useEffect(() => showUsageGuide(), []);
 
   useEffect(() => {
     let down: { x: number; y: number } | null = null;
@@ -186,16 +150,8 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
   return (
     <>
       <div {...{ [USAGE_GUIDE_ATTRIBUTE]: "" }} role="status">
-        {/* 案内は見出しと「キャンセル」の1行だけ。部品の上に重なってよい（つまみで動かせる）。浮きパネルを開いている間も、その上に出す。 */}
-        <FloatingPanel
-          open
-          onClose={onEnd}
-          title={t("usageGuide.title")}
-          closeLabel={t("usageGuide.end")}
-          layer="guide"
-          topRem={4.25}
-          widthRem={11}
-        />
+        {/* 案内は見出しと×の1行だけ。地図の上の段（「負荷で色分け」等）の下に開き、つまみで動かせる。浮きパネルを開いている間も、その上に出す。 */}
+        <FloatingPanel open onClose={onEnd} title={t("usageGuide.title")} layer="guide" topRem={4.25} belowMapTop />
       </div>
       {target && highlight?.element === target.element && (
         <div
@@ -211,6 +167,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
       )}
       <Popover
         open={target !== null}
+        modal={false}
         // 説明の外へのフォーカスでも、説明だけを閉じる。
         onOpenChange={(open) => {
           if (!open) setTarget(null);
