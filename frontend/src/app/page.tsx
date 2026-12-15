@@ -285,7 +285,10 @@ function HomeMap({ open }: { open: boolean }) {
           mapBearingDeg={mapView.bearing}
           onRedrawMap={mapView.redrawMap}
           onStartUsageGuide={() => setUsageGuideActive(true)}
-          onShowIntro={firstVisitIntro.reopen}
+          onShowIntro={() => {
+            rideKeep.close();
+            firstVisitIntro.reopen();
+          }}
           panelsShown={panels.panelsShown}
           onToggleRidePanel={panels.toggleRidePanel}
         />

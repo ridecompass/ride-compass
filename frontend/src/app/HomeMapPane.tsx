@@ -133,7 +133,7 @@ export default function HomeMapPane({
     ) : null;
 
   return (
-    <div ref={paneRef} className="app-map-pane relative min-h-0 flex-1" onPointerDown={place.dismissLocateError}>
+    <div ref={paneRef} className="app-map-pane relative min-h-0 flex-1">
       <MapView
         routes={route.mapRoutes}
         {...splice.map}
@@ -227,17 +227,17 @@ export default function HomeMapPane({
           {overview}
         </div>
       )}
-      {/* 案内を終えた走りを送った結果のカードは、初回の案内と同じ所に出し、出している間は初回の案内を出さない。 */}
-      {!navigating &&
-        (rideKeep.step !== "hidden" ? (
-          <RideKeepCard rideKeep={rideKeep} />
-        ) : (
-          <FirstVisitIntro
-            shown={firstVisitIntro.shown}
-            onClose={firstVisitIntro.close}
-            originLocateFailed={place.locationFailure !== null}
-          />
-        ))}
+      {/* 案内を終えた走りを送った結果のカードは、走行中のほかは初回の案内と同じ所に出し、出している間は初回の案内を出さない。
+          初回の案内は走行中も出す。 */}
+      {!navigating && rideKeep.step !== "hidden" ? (
+        <RideKeepCard rideKeep={rideKeep} />
+      ) : (
+        <FirstVisitIntro
+          shown={firstVisitIntro.shown}
+          onClose={firstVisitIntro.close}
+          originLocateFailed={place.locationFailure !== null}
+        />
+      )}
 
       {usageGuideActive ? <UsageGuide onEnd={onUsageGuideEnd} /> : <UsageTooltip />}
 
@@ -254,6 +254,7 @@ export default function HomeMapPane({
             <LocateButton
               locating={place.locating}
               error={place.locateError}
+              onDismissError={place.dismissLocateError}
               onLocate={() => place.locateMe((point) => onFocusPoint({ point, evenIfVisible: true }))}
             />
             <StreetViewAimButton
@@ -272,6 +273,7 @@ export default function HomeMapPane({
         <RideModeButton
           status={riding.status}
           error={riding.error}
+          onDismissError={riding.dismissError}
           screenWakeLock={riding.screenWakeLock}
           onRequestHeading={riding.requestHeadingAgain}
           onPress={riding.press}

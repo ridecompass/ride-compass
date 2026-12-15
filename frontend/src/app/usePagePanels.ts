@@ -49,15 +49,16 @@ export function usePagePanels({
   // デスクトップの左の列で、地図で効く区分（最後に触った区分。結果が届いたら「ルートの候補」）。
   const [lastTouchedPanel, setLastTouchedPanel] = useState<Panel>("routeSettings");
   // モバイルの板が見せている顔（条件か候補）と段。段は最後に使ったものを覚え、開き直したときもその段で出す。
-  const [chosenFace, setMobileFace] = useState<Panel>("routeSettings");
-  // 候補が無い間（全部消した・最初の生成が0件だった）は、候補の顔を選んでいても条件の顔で見せる。
-  const mobileFace: Panel = hasRoutes ? chosenFace : "routeSettings";
+  const [chosenFace, setChosenFace] = useState<Panel>("routeSettings");
   useEffect(() => removeStoredValue(RETIRED_SHEET_LEVEL_STORAGE_KEY), []);
-  const [sheetLevel, setSheetLevel] = useStoredState<SheetLevel>(
+  const [chosenLevel, setChosenLevel] = useStoredState<SheetLevel>(
     SHEET_LEVEL_STORAGE_KEY,
     t("panels.stored.sheetLevel"),
     "open",
   );
+  // 走行中に帯の「ルート」で出す板の顔と段は、走り始める前のものと別に持つ（走り終えたら、走り始めたときの顔と段へ戻る）。
+  const [rideFace, setRideFace] = useState<Panel>("routeOutcome");
+  const [rideLevel, setRideLevel] = useState<SheetLevel>("open");
   // 走行中に帯の「ルート」でパネルを出しているか。走り始めと止めたときに閉じる。
   const [ridePanelOpen, setRidePanelOpen] = useState(false);
   const [wasNavigating, setWasNavigating] = useState(navigating);
@@ -65,12 +66,17 @@ export function usePagePanels({
     setWasNavigating(navigating);
     setRidePanelOpen(false);
   }
+  const setMobileFace = navigating ? setRideFace : setChosenFace;
+  const setSheetLevel = navigating ? setRideLevel : setChosenLevel;
+  const sheetLevel = navigating ? rideLevel : chosenLevel;
+  // 候補が無い間（全部消した・最初の生成が0件だった）は、候補の顔を選んでいても条件の顔で見せる。
+  const mobileFace: Panel = hasRoutes ? (navigating ? rideFace : chosenFace) : "routeSettings";
 
   // モバイルの板を候補の顔で開いて見せる。
   const showMobileOutcome = useCallback(() => {
     setMobileFace("routeOutcome");
     setSheetLevel("open");
-  }, [setSheetLevel]);
+  }, [setMobileFace, setSheetLevel]);
 
   // 生成と乗り換えの結果が出たら、デスクトップは「ルートの候補」の区分を地図で効かせ、モバイルは候補が出たときだけ板を候補の顔で
   // 見せる。候補0件と失敗では、板は条件の顔のまま（直す条件をそのまま見せる）。

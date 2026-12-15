@@ -1,6 +1,6 @@
 /**
  * `app/page.tsx`——トップページの走行モードのうち、走りの記録。走行モードの間の位置・候補と生成の条件・見せた予報・休むが1つの走りとして
- * 溜まり、案内を終了と何も聞かずに送られ、送れなければ端末に残して次に一緒に送ること。地図の画面はログインして同意した人にだけ開くので、
+ * 溜まり、案内を終了と何も聞かずに送られ、送れなければ端末に残して次に一緒に送ること。送った結果のカードと初回の案内の出し分け。地図の画面はログインして同意した人にだけ開くので、
  * ログインして同意した人として開く（最初の画面は`app/page.account.test.tsx`が見る）。
  *
  * ここで見ないもの: 読み込み直したときに走りの記録が同じ走りを続けること——記録中の走りはモジュールが持ち、テストの中で描き直してもモジュールは
@@ -91,5 +91,33 @@ describe("走りの記録", () => {
     await waitFor(() => expect(pendingRideUploads().length).toBe(0));
     expect(await gunzippedJson(sent[1])).toEqual(ride);
     expect(await screen.findByRole("heading", { name: translate("ride.keepCard.title.kept") })).toBeInTheDocument();
+  });
+  it("初回の案内は走り始めても出たままで、走りの記録のカードが出ている間は出ず、メニューから出し直すとカードを閉じて出る", async () => {
+    onSameOrigin("GET", "/api/version", () => Response.json({ commit: "abc1234", started_at: "2026-11-16T00:00:00Z" }));
+    onUrl("*/api/rides", () => new Response(null, { status: 204 }));
+    installGeolocation(HERE);
+    const { user } = renderHome();
+    jobs.respond([RIDDEN], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    const intro = () => screen.queryByRole("region", { name: translate("common.appName") });
+    const keptCard = () => screen.queryByRole("heading", { name: translate("ride.keepCard.title.kept") });
+    const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
+    const showIntroFromMenu = async () => {
+      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
+      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.intro") }));
+    };
+    expect(intro()).toBeInTheDocument();
+
+    await user.click(rideButton());
+    expect(intro()).toBeInTheDocument();
+
+    await user.click(rideButton());
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
+    await waitFor(() => expect(keptCard()).toBeInTheDocument());
+    expect(intro()).not.toBeInTheDocument();
+    await showIntroFromMenu();
+    expect(intro()).toBeInTheDocument();
+    expect(keptCard()).not.toBeInTheDocument();
   });
 });

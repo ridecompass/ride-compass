@@ -19,8 +19,8 @@ export const DialogDescription = RadixDialog.Description;
 interface DialogContentProps {
   title: string;
   children: React.ReactNode;
-  /** 重なり順（globals.cssの--z-*）。`confirm`は確認の窓で、開いた浮きパネル（「地図に表示する情報」の一覧等）の中から開いても
-   * その上に出す。 */
+  /** 重なり順（globals.cssの--z-*）。`confirm`は確認の窓と、利用者の操作の結果を知らせる窓で、開いた浮きパネル（「地図に表示する
+   * 情報」の一覧・地点の小窓・全面の画面等）があってもその上に出す。 */
   layer?: "panel" | "confirm";
 }
 

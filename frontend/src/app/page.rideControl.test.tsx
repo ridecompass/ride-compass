@@ -4,7 +4,7 @@
  * 見ること: スマホで走行中は地図の下の板を下げること・休んでいる間は位置を受けずにルートと進み具合を残し、「再開」で続けること・地図を指で動かした間だけ
  * 「現在地へ戻る」を出すこと、走行中に帯の「ルート」で開いたパネルで選び直す・作り直すと走行モードが新しい候補を追い（地図をその候補へ収め直さない）、
  * パネルを出していない間は地図で何も変えも開きもしないこと、「走行開始」でその候補で走り始めて板を下げ、
- * 止めると走る前の板へ戻ること。パネルの中で区間を選んでも追い続けて地図を動かさず、「区間を地図に表示」で追うのを休んでその区間へ寄せ、選びを外すと追い直すこと。
+ * 止めると走る前の板へ戻ること（帯の「ルート」で板を出したあとも、走り始めたときの顔と段へ戻る）。パネルの中で区間を選んでも追い続けて地図を動かさず、「区間を地図に表示」で追うのを休んでその区間へ寄せ、選びを外すと追い直すこと。
  *
  * ここで見ないもの: 走っている間に見えるもの（帯・プロファイル・進み具合）は`app/page.ride.test.tsx`、次に曲がる所の案内は
  * `app/page.rideGuidance.test.tsx`、走りの記録は`app/page.rideTrack.test.tsx`、ロックは`app/page.rideLock.test.tsx`が見る。
@@ -194,6 +194,29 @@ describe("走行モードの操作", () => {
     await user.click(routePanel);
     expect(screen.queryByRole("region", { name: ROUTE_SHEET })).toBeNull();
     expect(screen.getByRole("group", { name: translate("ride.bar.label") })).toBeInTheDocument();
+  });
+
+  it("スマホで走行中に帯の「ルート」で候補の板を出してから走り終えると、走り始めたときの板の顔と段へ戻る", async () => {
+    useMobileLayout();
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    const outcome = await screen.findByRole("region", { name: translate("route.outcome.list") });
+    await user.click(
+      within(outcome).getByRole("button", { name: new RegExp(`^${translate("route.panels.changeConditions")}`) }),
+    );
+    await user.click(screen.getByRole("button", { name: translate("common.bottomSheet.handle") }));
+    const settings = () => screen.getByRole("region", { name: translate("route.settingsTabs.label") });
+    expect(settings()).toHaveAttribute("data-level", "closed");
+    const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
+    await user.click(rideButton());
+
+    await user.click(screen.getByRole("button", { name: translate("ride.routePanels") }));
+    expect(screen.getByRole("region", { name: translate("route.outcome.list") })).toHaveAttribute("data-level", "open");
+    await user.click(rideButton());
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
+
+    expect(settings()).toHaveAttribute("data-level", "closed");
   });
 
   it("走行中も、地図を押しても地点を置かず、押した物は走っていない間と同じに扱い（線を押すとそのルートを選び、区間を押すと小窓を出す）、ピンは押せる物に数えない", async () => {

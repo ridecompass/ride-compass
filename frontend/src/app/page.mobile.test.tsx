@@ -5,6 +5,7 @@
  * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補の板へ移り、作り直しをやめると条件の板に残ること・
  * 候補の板の上の行に「走行開始」を置き、開いた段だけカードの下に選んだ候補のグラフを出し、条件を変える口は「条件変更」1つで、変えた間は
  * その名前で知らせること・地図でルートの区間を押すと板を開くこと・
+ * 地点の検索の画面を開いている間に候補が出ても、検索の画面と打ちかけの文字が残ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は旅程の距離の札で目盛りを開いて選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
  * 閉じた段は旅程を横の帯で出し、札を押すとその部品だけを開き、経由地は件数の丸に畳むこと・
@@ -21,7 +22,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { translate } from "@/i18n/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { onBackend, serveClientConfig } from "@/testing/backendServer";
+import { heldReplies, onBackend, serveClientConfig } from "@/testing/backendServer";
 import { clientConfigResponse } from "@/testing/clientConfig";
 import { installGeolocation } from "@/testing/geolocation";
 import {
@@ -77,6 +78,35 @@ function pullGripDown() {
 }
 
 describe("スマホの板", () => {
+  it("地点の検索の画面を開いて打っている間に候補が出ても、板は候補の顔へ移り、検索の画面と打ちかけの文字は残る", async () => {
+    onBackend("GET", "/api/place-search", () => Response.json({ candidates: [] }));
+    useMobileLayout();
+    const { user } = renderHome();
+    const held = heldReplies();
+    jobs.answerWith(held.reply);
+    await generate(user);
+    await user.click(
+      within(settingsBoard()).getByRole("button", { name: new RegExp(`^${pointRowName(ORIGIN_NAME, "")}`) }),
+    );
+    const searchBox = screen.getByRole("searchbox", { name: translate("route.search.input", { title: ORIGIN_NAME }) });
+    await user.type(searchBox, "浅草");
+
+    await held.answer(
+      0,
+      Response.json({
+        status: "done",
+        result: { routes: [FIRST], conditions: LOOP_CONDITIONS, no_candidates_reason: null },
+      }),
+    );
+
+    // 全面の検索の画面の後ろは読み上げから隠れる。
+    await screen.findByRole("region", { name: translate("route.outcome.list"), hidden: true });
+    expect(
+      screen.getByRole("dialog", { name: translate("route.search.find", { title: ORIGIN_NAME }) }),
+    ).toBeInTheDocument();
+    expect(searchBox).toHaveValue("浅草");
+  });
+
   it("スマホでは板1枚に、生成の前は条件、候補が出たら候補を出し、「条件変更」「候補へ戻る」で移る。地図で地点を扱えるのは条件の顔で条件を出している間だけ。全消去で条件の顔へ戻り、候補を出せなかった理由は窓で出して条件の顔のまま。出発地が仮の地点のまま押すと、窓を出さずに出発地の行へ導く", async () => {
     installGeolocation(null);
     useMobileLayout();
