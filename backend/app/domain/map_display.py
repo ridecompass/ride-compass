@@ -559,6 +559,8 @@ def zoom_curve(*stops: tuple[float, float]) -> tuple[tuple[float, float], ...]:
     return stops
 
 
+_SELECTED_SECTION_WIDTH_PX = 18
+
 #: 利用者が作った線の太さ（px）。役割ごとに違うのは、同じ道の上へ重ねたときに
 #: どれが手前かを太さで読ませるため。
 ROUTE_LINE_WIDTHS_PX: dict[str, float] = {
@@ -568,7 +570,9 @@ ROUTE_LINE_WIDTHS_PX: dict[str, float] = {
     "composite": 7,
     "detail": 6,
     # 選んだ区間の範囲の縁取り。選んだ候補の縁取り（`selectedHalo`）の外へはみ出す太さにする。
-    "selectedSection": 18,
+    "selectedSection": _SELECTED_SECTION_WIDTH_PX,
+    # その外を両側へ3pxずつ囲む白い縁。道の色分けの紫・青の線と、縁取りの紫を切り離す。
+    "selectedSectionEdge": _SELECTED_SECTION_WIDTH_PX + 6,
 }
 
 #: 縁取りは線の両側へ一定を足す。**個別に書かない**——線の太さを変えたときに縁取りだけ
@@ -586,7 +590,6 @@ ROUTE_LINE_OPACITIES: dict[str, float] = {
     "candidate": 0.65,
     "arrowHalo": 0.95,
     "travelled": 0.35,
-    "selectedSection": 0.45,
 }
 
 #: 破線の刻み。実線との違いが読める最小の組み合わせ。
