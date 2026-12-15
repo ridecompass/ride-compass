@@ -326,9 +326,9 @@ export class StandInMap extends Evented {
     );
     this.pointed = withGeometry;
     try {
-      // UI Events は、`click`・`contextmenu`の前にいつも`mousedown`を出す。
+      // UI Events は、`click`・`contextmenu`の前にいつも`mousedown`を出す。押すのは地図の絵の上。
       const event = { lngLat: { lng: lngLat.longitude, lat: lngLat.latitude }, point: { x: 0, y: 0 } };
-      this.fire("mousedown", event, withGeometry);
+      this.fire("mousedown", { ...event, originalEvent: { target: this.getCanvas() } }, withGeometry);
       this.fire(type, event, withGeometry);
     } finally {
       this.pointed = [];

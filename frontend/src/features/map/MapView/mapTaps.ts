@@ -115,14 +115,21 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
 
   // 渡す地図の出来事は、MapLibre の型が約束するものだけ。指の数は元の出来事の`touches`から数える（MapLibre の`points`は、`touchend`
   // では離した指を数える）。
-  const touch = (type: "touchstart" | "touchmove" | "touchend" | "touchcancel") => (e: MapTouchEvent) =>
+  const touch = (type: "touchmove" | "touchend" | "touchcancel") => (e: MapTouchEvent) =>
     act(gestures.handle({ type, at: e.point, fingers: e.originalEvent.touches.length }), e);
+  // 地図の上に置いた部品（地点のピン等）から地図の器へ伝わった押しは、元の出来事の的が地図の絵でない。
+  const onMap = (e: MapTouchEvent | MapMouseEvent) => e.originalEvent.target === map.getCanvas();
   const subscriptions: Subscription[] = [
-    map.on("touchstart", touch("touchstart")),
+    map.on("touchstart", (e) =>
+      act(
+        gestures.handle({ type: "touchstart", at: e.point, fingers: e.originalEvent.touches.length, onMap: onMap(e) }),
+        e,
+      ),
+    ),
     map.on("touchmove", touch("touchmove")),
     map.on("touchend", touch("touchend")),
     map.on("touchcancel", touch("touchcancel")),
-    map.on("mousedown", (e) => act(gestures.handle({ type: "mousedown", at: e.point }), e)),
+    map.on("mousedown", (e) => act(gestures.handle({ type: "mousedown", at: e.point, onMap: onMap(e) }), e)),
     map.on("click", (e) => {
       // ロックの間は何もしないので、押した所の地物を引かない。
       const tap = latest.current.tapsLocked ? null : tapAt(e);

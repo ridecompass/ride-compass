@@ -46,12 +46,6 @@ function addPointMarker(
   element.addEventListener("click", (event) => {
     if (handlers.onPress()) event.stopPropagation();
   });
-  // 長押し（PC は右クリック）は地図へ通さず、ピンの下の道を開かない——ピンを押さえるのはピンを動かすつもりのことが多い。動かせる間は
-  // MapLibre の`Marker`が指の押しを止めて`contextmenu`が出ないが、動かせない間は出て、地図まで届く。
-  element.addEventListener("contextmenu", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-  });
   return marker;
 }
 
