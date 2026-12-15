@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stopRideTrack } from "@/lib/rideTrack";
 import { pendingRideUploads, type RideUploadBody } from "@/lib/rideTrackStore";
-import { gunzippedJson, inTurn, onSameOrigin, onUrl } from "@/testing/backendServer";
+import { gunzippedJson, heldReplies, inTurn, onSameOrigin, onUrl } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
 import {
   HERE,
@@ -92,16 +92,18 @@ describe("走りの記録", () => {
     expect(await gunzippedJson(sent[1])).toEqual(ride);
     expect(await screen.findByRole("heading", { name: translate("ride.keepCard.title.kept") })).toBeInTheDocument();
   });
-  it("初回の案内は走り始めても出たままで、走りの記録のカードが出ている間は出ず、メニューから出し直すとカードを閉じて出る", async () => {
+  it("初回の案内は走り始めても出たままで、走りの記録のカードが出ている間は出ず、メニューから出し直すとカードを閉じて出し、送り終えてもカードは戻らない", async () => {
     onSameOrigin("GET", "/api/version", () => Response.json({ commit: "abc1234", started_at: "2026-11-16T00:00:00Z" }));
-    onUrl("*/api/rides", () => new Response(null, { status: 204 }));
+    const upload = heldReplies();
+    onUrl("*/api/rides", upload.reply);
     installGeolocation(HERE);
     const { user } = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const intro = () => screen.queryByRole("region", { name: translate("common.appName") });
-    const keptCard = () => screen.queryByRole("heading", { name: translate("ride.keepCard.title.kept") });
+    const keepCard = (step: "sending" | "kept") =>
+      screen.queryByRole("heading", { name: translate(`ride.keepCard.title.${step}`) });
     const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
     const showIntroFromMenu = async () => {
       await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
@@ -114,10 +116,16 @@ describe("走りの記録", () => {
 
     await user.click(rideButton());
     await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
-    await waitFor(() => expect(keptCard()).toBeInTheDocument());
+    await waitFor(() => expect(keepCard("sending")).toBeInTheDocument());
     expect(intro()).not.toBeInTheDocument();
     await showIntroFromMenu();
     expect(intro()).toBeInTheDocument();
-    expect(keptCard()).not.toBeInTheDocument();
+    expect(keepCard("sending")).not.toBeInTheDocument();
+
+    // 送り終えても、閉じたカードは戻らず、出し直した案内を隠さない。
+    await upload.answer(0, new Response(null, { status: 204 }));
+    await waitFor(() => expect(pendingRideUploads().length).toBe(0));
+    expect(keepCard("kept")).not.toBeInTheDocument();
+    expect(intro()).toBeInTheDocument();
   });
 });
