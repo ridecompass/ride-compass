@@ -100,6 +100,8 @@ describe("ルートを作る", () => {
     await user.keyboard("{ArrowRight}");
     expect(dirtyGenerate()).toBeInTheDocument();
     const changedDistance = distanceChip().textContent;
+    // 吹き出しを開いている間の外の押しは閉じるだけなので、閉じてから押す。
+    await user.keyboard("{Escape}");
     await clearAll(user);
     expect(dirtyGenerate()).toBeNull();
     expect(screen.getByRole("button", { name: translate("route.generate.name") })).toBeInTheDocument();
@@ -153,6 +155,7 @@ describe("ルートを作る", () => {
     fireEvent.change(await screen.findByLabelText(translate("conditions.departure.input")), {
       target: { value: "2026-10-05T09:00" },
     });
+    await user.keyboard("{Escape}");
 
     serveRoadsAt([{ at: HERE, properties: { feature_key: "1-0" } }]);
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));

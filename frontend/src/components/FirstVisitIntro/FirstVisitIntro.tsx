@@ -1,6 +1,7 @@
 "use client";
 
 import { translate } from "@/i18n/config";
+import { useEscapeToClose } from "@/components/ui/windowLayers";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { Button, CloseButton } from "@/components/ui/Button/Button";
@@ -50,6 +51,7 @@ export default function FirstVisitIntro({ shown, onClose, originLocateFailed }: 
   const [mounted, setMounted] = useState(false);
   const titleId = useId();
   useIsomorphicLayoutEffect(() => setMounted(true), []);
+  useEscapeToClose(mounted && shown, onClose);
 
   if (!mounted || !shown) return null;
 

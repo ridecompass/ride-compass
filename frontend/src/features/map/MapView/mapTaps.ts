@@ -1,5 +1,6 @@
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent, MapTouchEvent, Subscription } from "maplibre-gl";
 
+import { takeOutsidePress } from "@/components/ui/windowLayers";
 import type {
   Coordinates,
   PlaceCandidate,
@@ -150,6 +151,8 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
   // 長押しは、開く意味の間だけ受け、上に点や区間が描かれていても押した所に近い道を開く（どこにでも点が描かれる所で、道を
   // 開けなくならないように）。
   function handleLongPress(e: PointedAt) {
+    // タッチの長押しは MapLibre が時間で作り、DOM の contextmenu を経ないので、吹き出しを閉じた押しかをここで読む。
+    if (takeOutsidePress()) return;
     if (latest.current.tapMode !== "open") return;
     roadAsk += 1;
     popups.close();

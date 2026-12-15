@@ -17,7 +17,6 @@ import { placeOnMapUsage } from "@/features/route/pointNames";
 import { historyMatching, savedPlaceAt, savedPlacesMatching } from "@/features/route/savedPlaces";
 import { usePlaceHistory } from "@/features/route/usePlaceHistory";
 import { toggleSaved, type SavedPlacesState } from "@/features/route/useSavedPlaces";
-import { useCloseOnBack } from "@/hooks/useCloseOnBack";
 import { cn } from "@/lib/cn";
 import type { Coordinates, PlaceCandidate } from "@/types/route";
 
@@ -92,8 +91,6 @@ export default function PointSearch({
   const placedSaved = placed === null ? null : savedPlaceAt(savedPlaces.places, placed);
   const fillsScreen = searchFillsScreen(isMobile, savedOnly);
   const listClassName = fillsScreen ? SCREEN_LIST : undefined;
-
-  useCloseOnBack(true, onClose);
 
   function choose(candidate: PlaceCandidate) {
     onChoose(candidate);

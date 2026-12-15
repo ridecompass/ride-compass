@@ -5,6 +5,7 @@ import { GoalFlagIcon, OffRouteIcon } from "@/components/ui/icons/icons";
 import { DarkScreenIcon, VoiceOffIcon, VoiceOnIcon } from "@/components/ui/icons/lucideIcons";
 import { formatAlongDistance } from "@/lib/geoDistance";
 import { useTranslations } from "next-intl";
+import { useEscapeToClose } from "@/components/ui/windowLayers";
 
 import type { UpcomingTurn } from "../nextTurn";
 
@@ -44,6 +45,7 @@ export default function RideDarkScreen({
   onExit,
 }: RideDarkScreenProps) {
   const t = useTranslations("ride");
+  useEscapeToClose(true, onExit);
   return (
     <div
       role="dialog"

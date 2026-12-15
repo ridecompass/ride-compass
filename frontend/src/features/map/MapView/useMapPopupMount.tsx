@@ -12,6 +12,7 @@ import MapPopupContent, { type MapPopupContentProps } from "@/features/map/MapVi
 import { popupBesideLine, popupInsideVisible, type ScreenBox } from "@/features/map/MapView/popupPlacement";
 import type { MapPopup, MapPopupControls, PopupTarget, Shape } from "@/features/map/MapView/useMapPopups";
 import type { SelectedRouteSegment } from "@/types/route";
+import { InsideFloatingProvider, useEscapeToClose, useFloatingWindow } from "@/components/ui/windowLayers";
 
 /** 押した物と小窓の間を空ける幅（px）。 */
 const POPUP_GAP_PX = 8;
@@ -40,6 +41,8 @@ type MapPopupMountOptions = Omit<MapPopupContentProps, "popup" | "shape"> & {
   tappedSegment: RefObject<SelectedRouteSegment | null>;
   /** 区間の小窓が区間の上にも下にも入らないとき、区間の形の下に小窓の高さを空けて地図を動かす。 */
   onMakeRoom: (shape: Shape, reserveBelowPx: number) => void;
+  /** 走行中に地図への触れを受け付けないロックの間か。小窓の中（×・つまみ・寄せるボタン）も押せない。 */
+  locked: boolean;
 };
 
 function targetOf(popup: MapPopup, segmentPath: Shape | null): PopupTarget {
@@ -63,6 +66,7 @@ export function useMapPopupMount(
     onFocus,
     tappedSegment,
     onMakeRoom,
+    locked,
   }: MapPopupMountOptions,
 ): ReactNode {
   const onMap = shown !== null && (shown.kind !== "segment" || segmentDetail !== null) ? shown : null;
@@ -70,6 +74,21 @@ export function useMapPopupMount(
   // （前の中身の部品の状態を、新しい中身へ持ち越さない）。
   const mountKey: MapPopup | "segment" | null = onMap === null ? null : onMap.kind === "segment" ? "segment" : onMap;
   const [mount, setMount] = useState<{ key: MapPopup | "segment"; container: HTMLDivElement } | null>(null);
+  /** 地図に載せた小窓の要素（MapLibre の×を含む）。ロックの間は中を押せなくする。 */
+  const popupElement = useRef<HTMLElement | null>(null);
+  const lockedNow = useRef(locked);
+  // 地図の小窓は浮く窓の1つ（ほかの吹き出しを開くと閉じ、開くと吹き出しを閉じる）。地図の別の物を押したときは、その物を開く
+  // （押した意味は`mapTaps.ts`が決める）ので、外の押しは止めない。
+  useFloatingWindow(onMap !== null, {
+    close: controls.close,
+    contains: (target) => popupElement.current?.contains(target) === true,
+    holdsOutsidePress: false,
+  });
+  useEscapeToClose(onMap !== null, controls.close);
+  useEffect(() => {
+    lockedNow.current = locked;
+    if (popupElement.current !== null) popupElement.current.inert = locked;
+  }, [locked]);
   // 器を作ったあとに変わる値（区間の選び・区間の形）は、置き直すときに読む。
   const latest = useRef({ onMap, segmentPath, onMakeRoom });
   const placeRef = useRef<(() => void) | null>(null);
@@ -96,9 +115,11 @@ export function useMapPopupMount(
       .setLngLat(firstLngLat)
       .setDOMContent(container)
       .addTo(map);
-    setMount({ key: mountKey, container });
     const shownMap = map;
     const element = popup.getElement();
+    element.inert = lockedNow.current;
+    popupElement.current = element;
+    setMount({ key: mountKey, container });
     // 上の帯をつまんでずらした小窓の、指す地点から見た左上のずれ（px）。ずらすまではnull。
     let moved: [number, number] | null = null;
 
@@ -244,22 +265,25 @@ export function useMapPopupMount(
       popup.off("close", controls.close);
       popup.remove();
       placeRef.current = null;
+      popupElement.current = null;
       setMount(null);
     };
   }, [mapRef, mountKey, controls, tappedSegment]);
 
   if (onMap === null || mount?.key !== mountKey) return null;
   return createPortal(
-    <MapPopupContent
-      popup={onMap}
-      shape={targetOf(onMap, segmentPath).shape}
-      segmentDetail={segmentDetail}
-      rideConditions={rideConditions}
-      costPreference={costPreference}
-      travelledKm={travelledKm}
-      onBackToSegment={onBackToSegment}
-      onFocus={onFocus}
-    />,
+    <InsideFloatingProvider value>
+      <MapPopupContent
+        popup={onMap}
+        shape={targetOf(onMap, segmentPath).shape}
+        segmentDetail={segmentDetail}
+        rideConditions={rideConditions}
+        costPreference={costPreference}
+        travelledKm={travelledKm}
+        onBackToSegment={onBackToSegment}
+        onFocus={onFocus}
+      />
+    </InsideFloatingProvider>,
     mount.container,
   );
 }

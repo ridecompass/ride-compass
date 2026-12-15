@@ -2,16 +2,17 @@
  * `components/ui/Dialog/Dialog.tsx`——見出しの付いたモーダルの枠と、消す前の確認の窓。
  *
  * 見るもの: 確認の窓が見出しを名前に持つダイアログとして中身を出し、確かめるボタンでだけ確かめた知らせが上がり、
- * キャンセルと✕では取り消しの知らせだけが上がること（見出しの付いた枠は確認の窓を通して見る）。
+ * キャンセルと✕では取り消しの知らせだけが上がること（見出しの付いた枠は確認の窓を通して見る）。スマホの「戻る」で、重ねた窓のうち
+ * 上の窓だけを閉じること。
  *
  * ここで見ないもの: 閉じている間は出さないこと・Escや外側の押下で閉じる・フォーカスを閉じ込める——Radix Dialogの振る舞い。
  */
 import { translate } from "@/i18n/config";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { ConfirmDialog } from "./Dialog";
+import { ConfirmDialog, DialogRoot, ScreenDialogContent } from "./Dialog";
 
 describe("ConfirmDialog", () => {
   function renderConfirm() {
@@ -51,4 +52,25 @@ describe("ConfirmDialog", () => {
       expect(onConfirm).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("スマホの「戻る」", () => {
+  it("重ねた窓のうち上の窓だけを閉じ、もう一度戻ると下の窓を閉じる", async () => {
+    const onScreenClose = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <DialogRoot open onOpenChange={(open) => !open && onScreenClose()}>
+        <ScreenDialogContent title="地点を探す">
+          <ConfirmDialog open title="消しますか?" confirmLabel="消す" onConfirm={vi.fn()} onCancel={onCancel} />
+        </ScreenDialogContent>
+      </DialogRoot>,
+    );
+
+    act(() => window.history.back());
+    await waitFor(() => expect(onCancel).toHaveBeenCalledOnce());
+    expect(onScreenClose).not.toHaveBeenCalled();
+
+    act(() => window.history.back());
+    await waitFor(() => expect(onScreenClose).toHaveBeenCalledOnce());
+  });
 });

@@ -74,8 +74,8 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
   expect(distance(destination, target)).toBeLessThan(distance(OJI_CANDIDATE, target) / 20);
 });
 
-// 地点を探す小窓を開いている間は、外の押下をブラウザの当たり判定で止める（地図の canvas に押下が届かない）。単体テストの代役の地図は
-// 当たり判定を持たないので、ここで見る。
+// 地点を探す小窓を開いている間の外の押下は、閉じるだけで地図に届かない。実ブラウザの MapLibre が DOM の押しから地図の押しを作る所まで
+// 止まることを、ここで見る。
 test("小窓を開いたまま地図を押すと小窓を閉じるだけで地点を置かず、閉じてから押すと置く", async ({ page }) => {
   await openMapApp(page);
   await chooseShape(page, "destination");

@@ -104,7 +104,6 @@
     },
     "usageGuide": {
       "title": "説明モード",
-      "end": "キャンセル",
       "popover": "使い方の説明",
       "unnamed": "この項目",
       "close": "説明を閉じる",

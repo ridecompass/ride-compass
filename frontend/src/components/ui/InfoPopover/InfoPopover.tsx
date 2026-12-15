@@ -1,10 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { Button } from "@/components/ui/Button/Button";
+import { textVariants } from "@/components/ui/Text/Text";
+import { useInsideFloating } from "@/components/ui/windowLayers";
+import { cn } from "@/lib/cn";
 
 interface InfoPopoverProps {
   /** 置き場に合わせた余白・大きさ（見た目の土台は(i)のボタン）。 */
@@ -23,7 +26,8 @@ interface InfoPopoverProps {
   children: ReactNode;
 }
 
-/** 見出し脇の(i)を押すと、言葉・数値の意味を短い説明で開く。 */
+/** 見出し脇の(i)を押すと、言葉・数値の意味を短い説明で開く。浮く窓（吹き出し・地図の小窓）の中では吹き出しを重ねず、
+ * (i)のすぐ後ろに説明を展開する（説明は行いっぱいの幅を取るので、折り返す行なら次の段に置かれる）。 */
 export default function InfoPopover({
   triggerClassName,
   triggerAriaLabel,
@@ -34,29 +38,51 @@ export default function InfoPopover({
 }: InfoPopoverProps) {
   const t = useTranslations("common");
   const [open, setOpen] = useState(false);
-  const trigger = (
-    <PopoverTrigger asChild>
-      <Button
-        variant="info"
-        size="bare"
-        className={triggerClassName}
-        aria-label={t(open ? "info.hide" : "info.show", { name: triggerAriaLabel })}
-        usage={t("info.usage")}
-      >
-        {triggerContent ?? <InfoIcon />}
-      </Button>
-    </PopoverTrigger>
+  const inside = useInsideFloating();
+  const noteId = useId();
+  const button = (props: Partial<React.ComponentProps<typeof Button>>) => (
+    <Button
+      variant="info"
+      size="bare"
+      className={triggerClassName}
+      aria-label={t(open ? "info.hide" : "info.show", { name: triggerAriaLabel })}
+      usage={t("info.usage")}
+      {...props}
+    >
+      {triggerContent ?? <InfoIcon />}
+    </Button>
   );
+  const labelled = (trigger: ReactNode) =>
+    label === undefined ? (
+      trigger
+    ) : (
+      <span className={labelClassName}>
+        {label}
+        {trigger}
+      </span>
+    );
+
+  if (inside) {
+    return (
+      <>
+        {labelled(
+          button({
+            "aria-expanded": open,
+            "aria-controls": open ? noteId : undefined,
+            onClick: () => setOpen((current) => !current),
+          }),
+        )}
+        {open && (
+          <span id={noteId} className={cn(textVariants({ variant: "hint" }), "block basis-full whitespace-normal")}>
+            {children}
+          </span>
+        )}
+      </>
+    );
+  }
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      {label === undefined ? (
-        trigger
-      ) : (
-        <span className={labelClassName}>
-          {label}
-          {trigger}
-        </span>
-      )}
+      {labelled(<PopoverTrigger asChild>{button({})}</PopoverTrigger>)}
       <PopoverContent tone="note" side="bottom" align="start">
         {children}
       </PopoverContent>

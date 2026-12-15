@@ -141,6 +141,8 @@ describe("スマホの板", () => {
     );
     act(() => screen.getByRole("slider", { name: translate("route.routeForm.loopLength") }).focus());
     await user.keyboard("{ArrowRight}");
+    // 吹き出しを開いている間の外の押しは閉じるだけなので、閉じてから作る。
+    await user.keyboard("{Escape}");
     jobs.respond([], LOOP_CONDITIONS, "起点の近くに道路データがありません");
     await generate(user);
     const empty = screen.getByRole("dialog", { name: translate("route.generation.noticeTitle.empty") });

@@ -1,7 +1,7 @@
 /**
  * `components/UsageGuide/UsageGuide.tsx`の終え方と説明の閉じ方。
  *
- * 見るもの: 終えるのは案内の「キャンセル」（押す・キー）とEscだけなこと、部品の外を押したとき（押し操作が外へ届かないことも）、
+ * 見るもの: 終えるのは案内の×（押す・キー）とEscだけなこと、部品の外を押したとき（押し操作が外へ届かないことも）、
  * 説明の✕・部品の外・説明の外へのフォーカスのどれでも説明だけを閉じて部品を選ぶ続きへ戻ること。
  */
 import { translate } from "@/i18n/config";
@@ -72,9 +72,13 @@ describe("UsageGuide 終える・説明を閉じる", () => {
       expect(latest).toHaveBeenCalledTimes(1);
     });
 
-    it("案内の「キャンセル」を押すと（キーで押しても）、終える操作が上がる", async () => {
+    it("案内の×を押すと（キーで押しても）、終える操作が上がる", async () => {
       const { onEnd } = renderScreen();
-      screen.getByRole("button", { name: translate("common.usageGuide.end") }).focus();
+      screen
+        .getByRole("button", {
+          name: translate("common.floatingPanel.closeOf", { title: translate("common.usageGuide.title") }),
+        })
+        .focus();
 
       await userEvent.keyboard("{Enter}");
 
@@ -84,7 +88,7 @@ describe("UsageGuide 終える・説明を閉じる", () => {
 
   it("説明の✕を押すと、説明と枠だけを閉じ、続けて別の部品の説明を出せる", async () => {
     const { onEnd, onGenerate } = renderScreen();
-    const frame = () => document.querySelector<HTMLElement>('[aria-hidden="true"][style]');
+    const frame = () => document.querySelector<HTMLElement>('div[aria-hidden="true"][style]');
     await userEvent.click(screen.getByRole("button", { name: "地図の色分け" }));
     expect(frame()).not.toBeNull();
 
@@ -93,7 +97,11 @@ describe("UsageGuide 終える・説明を閉じる", () => {
     expect(onEnd).not.toHaveBeenCalled();
     expect(explanation()).toBeNull();
     expect(frame()).toBeNull();
-    expect(screen.getByRole("button", { name: translate("common.usageGuide.end") })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: translate("common.floatingPanel.closeOf", { title: translate("common.usageGuide.title") }),
+      }),
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "生成" }));
 

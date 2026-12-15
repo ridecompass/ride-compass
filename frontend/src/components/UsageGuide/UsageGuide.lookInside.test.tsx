@@ -86,8 +86,13 @@ describe("UsageGuide", () => {
 
     it.each([
       [
-        "「キャンセル」で",
-        async () => userEvent.click(screen.getByRole("button", { name: translate("common.usageGuide.end") })),
+        "×で",
+        async () =>
+          userEvent.click(
+            screen.getByRole("button", {
+              name: translate("common.floatingPanel.closeOf", { title: translate("common.usageGuide.title") }),
+            }),
+          ),
       ],
       ["Escで", async () => userEvent.keyboard("{Escape}")],
     ])("%s終えても、浮きパネルは開いたまま残る", async (_, operate) => {

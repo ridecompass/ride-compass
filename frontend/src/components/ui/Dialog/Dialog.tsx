@@ -2,17 +2,40 @@
 
 import { useTranslations } from "next-intl";
 import * as RadixDialog from "@radix-ui/react-dialog";
-import type { ComponentProps } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ComponentProps } from "react";
 
 import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { textVariants } from "@/components/ui/Text/Text";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { cn } from "@/lib/cn";
+import { useCloseOnBack } from "@/components/ui/windowLayers";
 
-// ドラッグしない単純なモーダル。titleを必須にして、アクセシブルな名前を型で強いる。
+// ドラッグしない単純なモーダル（窓の層の「全面の窓」の器）。titleを必須にして、アクセシブルな名前を型で強いる。
+// ×・Esc・外を押すで閉じるのはRadix Dialogが、スマホの「戻る」で閉じるのは`components/ui/windowLayers.ts`が持つ。呼ぶ側は閉じ方を書かない。
 
-export const DialogRoot = RadixDialog.Root;
+const DialogCloseContext = createContext<(() => void) | null>(null);
+
+/** 根。開け閉めは呼ぶ側が持つ（`open`・`onOpenChange`）。 */
+export function DialogRoot({ open, onOpenChange, ...props }: ComponentProps<typeof RadixDialog.Root>) {
+  const latest = useRef(onOpenChange);
+  useEffect(() => {
+    latest.current = onOpenChange;
+  });
+  const close = useMemo(() => () => latest.current?.(false), []);
+  return (
+    <DialogCloseContext.Provider value={close}>
+      <RadixDialog.Root open={open} onOpenChange={onOpenChange} {...props} />
+    </DialogCloseContext.Provider>
+  );
+}
+
+/** 中身を出している間、スマホの「戻る」で窓を閉じる。 */
+function useBackClosesDialog() {
+  const close = useContext(DialogCloseContext);
+  const onBack = useCallback(() => close?.(), [close]);
+  useCloseOnBack(true, onBack);
+}
 /** 窓を開いたときに見出しと一緒に読み上げる本文。 */
 export const DialogDescription = RadixDialog.Description;
 
@@ -28,6 +51,7 @@ const DIALOG_LAYER = { panel: "z-(--z-floating-panel)", confirm: "z-(--z-confirm
 
 export function DialogContent({ title, children, layer = "panel" }: DialogContentProps) {
   const t = useTranslations("common");
+  useBackClosesDialog();
   return (
     <RadixDialog.Portal>
       <RadixDialog.Overlay className={cn("fixed inset-0 bg-black/40", DIALOG_LAYER[layer])} />
@@ -59,6 +83,7 @@ type ScreenDialogContentProps = Omit<ComponentProps<typeof RadixDialog.Content>,
  */
 export function ScreenDialogContent({ title, children, ...props }: ScreenDialogContentProps) {
   const visible = useVisualViewport();
+  useBackClosesDialog();
   return (
     <RadixDialog.Portal>
       <RadixDialog.Content
