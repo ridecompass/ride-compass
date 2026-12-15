@@ -157,7 +157,9 @@ SEMANTIC_COLORS: dict[str, str] = {
     "pin_waypoint": "#2563eb",
     "pin_destination": "#059669",
     # 道のりのグラフ・地図で選んだ区間の範囲の縁取り。ルートの線の下に敷いても線の色（評価・候補・乗り換え）に溶けない紫にする。
+    # 地図では外を白い縁（`selected_section_edge`）で囲み、周りの道の色分けの紫・青の線から切り離す。
     "selected_section": "#7c3aed",
+    "selected_section_edge": "#ffffff",
     # 道路タブで好む・避けるにした道の両脇の線。負荷の塗り（緑→赤）・選んだ区間の紫・乗り換えの橙と重ならない色にする。
     "avoidance_preferred": "#0d9488",
     "avoidance_avoided": "#db2777",
@@ -255,6 +257,7 @@ GROUND_CONTRAST_EXEMPTIONS: dict[str, GroundContrastExemption] = {
         _BOTH_GROUNDS, "入れ替えると外れる区間を沈ませる色で、残る線と入れ替え先より目立たせない"
     ),
     "route_arrow_halo": GroundContrastExemption(_BOTH_GROUNDS, "白い矢印の縁取り"),
+    "selected_section_edge": GroundContrastExemption(_BOTH_GROUNDS, "選んだ区間の紫の縁取りの外の白い縁で、地との差は紫が持つ"),
     "mark_halo": GroundContrastExemption(_BOTH_GROUNDS, "白い縁の外の暗い細線"),
     "mark_stroke": GroundContrastExemption(_BOTH_GROUNDS, "印の線の外の白い縁で、外に暗い細線を引く"),
     "mark_ink": GroundContrastExemption(_BOTH_GROUNDS, "白い縁と暗い細線の内側に塗る印の線"),

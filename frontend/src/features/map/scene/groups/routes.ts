@@ -156,13 +156,22 @@ export const routeGroup = declareGroup<RouteState>((state) => {
   // 背面から前面。
   const layers: readonly SceneLayerEntry[] = [
     // 選んだ区間の範囲は、どのルートの線より後ろに太く敷き、線の外側へはみ出た所で示す——線の上に重ねると、区間の色分けを隠す。
+    // 帯は不透明にし、その外を白い縁で囲む——半透明の帯だけでは、下に透ける道の色分けの紫・青の線に紛れる。
+    lineLayer(
+      "selectedSectionEdge",
+      SOURCE.selectedSection,
+      {
+        "line-color": state.semantic.selected_section_edge,
+        "line-width": ROUTE.lineWidthsPx.selectedSectionEdge,
+      },
+      { visible: state.selectedSection !== null, layout: ROUND_CAP },
+    ),
     lineLayer(
       "selectedSection",
       SOURCE.selectedSection,
       {
         "line-color": state.semantic.selected_section,
         "line-width": ROUTE.lineWidthsPx.selectedSection,
-        "line-opacity": ROUTE.opacities.selectedSection,
       },
       { visible: state.selectedSection !== null, layout: ROUND_CAP },
     ),

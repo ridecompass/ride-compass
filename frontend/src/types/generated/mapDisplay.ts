@@ -1070,7 +1070,8 @@ export const mapDisplay = {
       "splice": 3,
       "composite": 7,
       "detail": 6,
-      "selectedSection": 18
+      "selectedSection": 18,
+      "selectedSectionEdge": 24
     },
     "casingWidthsPx": {
       "composite": 11,
@@ -1081,8 +1082,7 @@ export const mapDisplay = {
       "splice": 0.75,
       "candidate": 0.65,
       "arrowHalo": 0.95,
-      "travelled": 0.35,
-      "selectedSection": 0.45
+      "travelled": 0.35
     },
     "spliceDash": [
       2,
