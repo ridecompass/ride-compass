@@ -21,6 +21,7 @@ import {
   clickMap,
   clickSegment,
   generate,
+  rightClickMap,
   linesOn,
   marksAt,
   renderHome,
@@ -32,7 +33,11 @@ import {
   serveRoadsAt,
   useMobileLayout,
 } from "@/testing/homePage";
+import { POINT_TILE_SOURCES } from "@/features/map/scene/groups/points";
+import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
+import { onBackend } from "@/testing/backendServer";
 import { mapOnScreen } from "@/testing/maplibre";
+import { inspectorResult } from "@/testing/roadInspector";
 import { makeGenerationConditions, routeThrough, type Places } from "@/testing/routeFixtures";
 import type { RouteCandidate } from "@/types/route";
 import { translate } from "@/i18n/config";
@@ -108,6 +113,24 @@ describe("区間の入れ替え", () => {
     jobs.respond([BASE, OTHER], DESTINATION_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(mapOnScreen().sourceFeatures("route-splice-bands")).toEqual([]));
+  });
+
+  it("編集している間も、点を押すと点の小窓を開き、長押しで近い道を開く", async () => {
+    serveRoadsAt([{ at: ELSEWHERE, properties: { feature_key: "1-0" } }]);
+    onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
+    const { user } = renderHome();
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await user.click(screen.getByRole("checkbox", { name: "補給・休憩" }));
+    await user.keyboard("{Escape}");
+    await generateTwo(user);
+    await startEditing(user);
+
+    clickMap(ELSEWHERE, [
+      { layer: sceneLayerId(POINT_TILE_SOURCES.poi.sourceId, "supply_poi"), properties: { kind: "toilets" } },
+    ]);
+    expect(screen.getByRole("group", { name: translate("map.popup.pointHeader") })).toBeInTheDocument();
+    rightClickMap(ELSEWHERE);
+    expect(await screen.findByRole("group", { name: translate("map.roadInspector.header") })).toBeInTheDocument();
   });
 
   it("入れ替えの帯が区間と道に重なった所を押すと、帯を選ぶだけで入れ替えず、区間も道も開かない。選んだ帯へ外れる区間と両端を移す", async () => {

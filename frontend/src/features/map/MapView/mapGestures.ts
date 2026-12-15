@@ -13,15 +13,16 @@ import { TAP_TOLERANCE_PX } from "@/components/BaseMap/baseMap";
 
 type Point = { readonly x: number; readonly y: number };
 
-/** 受ける地図の出来事。`fingers`は今触れている指の数（`TouchEvent.touches`）。`hitsTarget`は押した所に押せる物があるか。
- * `byUser`は利用者の操作で動いたか（元の出来事を持つか）。 */
+/** 受ける地図の出来事。`fingers`は今触れている指の数（`TouchEvent.touches`）。`onMap`は押し始めが地図の絵の上か（地図の上に
+ * 置いた部品（地点のピン等）の上でないか）。`hitsTarget`は押した所に押せる物があるか。`byUser`は利用者の操作で動いたか（元の出来事を持つか）。 */
 export type MapGestureEvent =
+  | { readonly type: "touchstart"; readonly at: Point; readonly fingers: number; readonly onMap: boolean }
   | {
-      readonly type: "touchstart" | "touchmove" | "touchend" | "touchcancel";
+      readonly type: "touchmove" | "touchend" | "touchcancel";
       readonly at: Point;
       readonly fingers: number;
     }
-  | { readonly type: "mousedown"; readonly at: Point }
+  | { readonly type: "mousedown"; readonly at: Point; readonly onMap: boolean }
   | { readonly type: "click"; readonly hitsTarget: boolean }
   | { readonly type: "contextmenu" | "moveend" }
   | { readonly type: "movestart"; readonly byUser: boolean };
@@ -33,6 +34,8 @@ interface Press {
   readonly start: Point;
   /** 指を置いている間（指の押しだけ）。 */
   held: boolean;
+  /** 地図の絵の上で押し始めたか。 */
+  readonly onMap: boolean;
   /** タップにも長押しにもしない押し（ずらした・2本の指・流れている地図を止めた・長押しになった）。 */
   spent: boolean;
 }
@@ -51,7 +54,7 @@ export class MapGestures {
       case "touchstart":
         this.awaitingCompatMouse = false;
         if (event.fingers > 1) this.spend();
-        else this.startPress(event.at, true);
+        else this.startPress(event.at, true, event.onMap);
         return null;
       case "touchmove":
         if (press?.held === true && !press.spent) {
@@ -68,7 +71,7 @@ export class MapGestures {
         return null;
       case "mousedown":
         if (this.awaitingCompatMouse) this.awaitingCompatMouse = false;
-        else this.startPress(event.at, false);
+        else this.startPress(event.at, false, event.onMap);
         return null;
       case "movestart":
         if (event.byUser) this.userMoving = true;
@@ -80,16 +83,17 @@ export class MapGestures {
         if (press?.spent === true) return null;
         return event.hitsTarget ? "tap" : "waitTap";
       case "contextmenu":
-        // 長押しになった押しは、離したあとのクリックをタップにしない。
+        // 長押しになった押しは、離したあとのクリックをタップにしない。地図の上に置いた部品で始めた押しは、地図の長押しにしない
+        // （MapLibre は、部品から地図の器へ伝わった指の押しも、置き続ければ`contextmenu`にする）。
         if (press?.spent === true) return null;
         this.spend();
-        return "longPress";
+        return press?.onMap === false ? null : "longPress";
     }
   }
 
   /** 押しを始める。押し始めに地図が流れていたら、流れを止めた触れで、タップにも長押しにもならない。 */
-  private startPress(at: Point, held: boolean) {
-    this.press = { start: at, held, spent: this.userMoving };
+  private startPress(at: Point, held: boolean, onMap: boolean) {
+    this.press = { start: at, held, onMap, spent: this.userMoving };
   }
 
   private spend() {

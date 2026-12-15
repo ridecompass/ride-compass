@@ -4,12 +4,10 @@ import type { CaptureScript } from "../context";
 //   node frontend/scripts/capture.mjs --app production --script frontend/capture/examples/road-detail.ts
 //   node frontend/scripts/capture.mjs --api <本番の backend> --script frontend/capture/examples/road-detail.ts
 
-// スマホの幅で撮る。地図を押した物を開く意味にするため「ルート設定」を負荷のタブへ移し、板を閉じて地図を広く見せる。
+// スマホの幅で撮る。
 
-const script: CaptureScript = async ({ page, expect, fixtures, translate, open, longPressRoad, settle, shot }) => {
+const script: CaptureScript = async ({ page, expect, translate, open, longPressRoad, settle, shot }) => {
   await open({ layers: ["surface"] });
-  const sheet = await fixtures.openMobileSettingsTab(page, translate("route.settingsTabs.weights"));
-  await sheet.getByRole("button", { name: translate("common.bottomSheet.handle") }).click();
   await longPressRoad();
   const popup = page.locator(".maplibregl-popup");
   await expect(popup).toBeVisible();

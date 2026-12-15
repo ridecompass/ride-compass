@@ -103,9 +103,12 @@ function FacilityName({ name, lngLat }: { name: string; lngLat: readonly [number
 export function FacilityRows({
   facilities,
   travelledKm,
+  rowAction,
 }: {
   facilities: readonly Facility[];
   travelledKm: number | null;
+  /** 行の右端に置く操作。置かない行は null。 */
+  rowAction?: (facility: Facility) => ReactNode;
 }) {
   const t = useTranslations("common.mapPopup");
   return (
@@ -140,6 +143,7 @@ export function FacilityRows({
               value={t("meters", { meters: String(Math.round(facility.offsetM)) })}
             />
           )}
+          {rowAction?.(facility)}
         </li>
       ))}
     </List>

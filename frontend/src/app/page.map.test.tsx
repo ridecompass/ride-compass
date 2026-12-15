@@ -191,7 +191,7 @@ describe("地図で扱えること", () => {
       properties: { name: "角の店", kind: "convenience" },
       geometry: { type: "Point", coordinates: [DESTINATION.longitude, DESTINATION.latitude] },
     };
-    clickMap(DESTINATION, [shop]);
+    clickMap(DESTINATION);
     jobs.respond(
       [FIRST],
       makeGenerationConditions({ latitude: HERE.latitude, longitude: HERE.longitude, destination: DESTINATION }),

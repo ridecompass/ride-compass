@@ -23,7 +23,7 @@ export type Panel = "routeSettings" | "routeOutcome";
 /**
  * 地図を押したときの意味を、効いているパネルから決める（地図を触った副作用で、いま見ていない面の状態が変わらない）。
  * 「ルート設定」で条件を出している間（詳細設定の板を開いていない）は地点、編集中はパネルを出している間だけ乗り換える区間を選び
- * 出していない間は何も受けず、ほかは押した物を開く（走行中も同じ）。
+ * 出していない間はルートの線を受けず、ほかはルートの線を開く（走行中も同じ）。
  */
 export function mapTapModeOf(panel: Panel | null, settingsTab: SettingsTab, editing: boolean): MapTapMode {
   if (editing) return panel === null ? "none" : "splice";

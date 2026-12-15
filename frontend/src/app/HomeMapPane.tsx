@@ -34,6 +34,7 @@ import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { useLocation } from "@/hooks/useLocation";
 import { FIT_NATURAL_ATTRIBUTE, useCramped } from "@/hooks/useCramped";
 import { cn } from "@/lib/cn";
+import type { PlaceCandidate } from "@/types/route";
 import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
 import type { useRideGuidance } from "./useRideGuidance";
 
@@ -62,6 +63,8 @@ interface HomeMapPaneProps {
   onUsageGuideEnd: () => void;
   firstVisitIntro: ReturnType<typeof useFirstVisitIntro>;
   rideKeep: RideKeep;
+  /** 点の小窓の「ここを地点にする」で、その施設を選んでいる地点として置く。 */
+  onSpotPlace: (spot: PlaceCandidate) => void;
   /** 選んでいる地点のピンの横に添える操作（指定した地点の保存）。 */
   pointAction: ComponentProps<typeof MapView>["pointAction"];
 }
@@ -87,6 +90,7 @@ export default function HomeMapPane({
   onUsageGuideEnd,
   firstVisitIntro,
   rideKeep,
+  onSpotPlace,
   pointAction,
 }: HomeMapPaneProps) {
   const costCatalog = useCostAxisCatalog();
@@ -161,7 +165,8 @@ export default function HomeMapPane({
         destination={conditions.destination}
         tapMode={tapMode}
         selectionOwner={selectionOwner}
-        onPointPlace={conditions.placeAtSelected}
+        onPointPlace={(point) => conditions.placeAtSelected(point, null)}
+        onSpotPlace={onSpotPlace}
         onPointSelect={conditions.selectPoint}
         pointAction={pointAction}
         onOriginMove={place.setManualLocation}

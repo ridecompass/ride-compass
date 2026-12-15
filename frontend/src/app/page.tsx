@@ -122,6 +122,11 @@ function HomeMap({ open }: { open: boolean }) {
     setFocusPoint({ point: { latitude: candidate.latitude, longitude: candidate.longitude }, evenIfVisible: false });
     showConditions();
   }
+  // 点の小窓の「ここを地点にする」は、どの画面からでもルート設定の条件へ移って、選んでいる地点を置く。
+  function placeSpot(spot: PlaceCandidate) {
+    conditions.placeAtSelected({ latitude: spot.latitude, longitude: spot.longitude }, spot);
+    openConditions();
+  }
   function placeAt(target: PointTarget, candidate: PlaceCandidate) {
     placeFound(target.role, candidate, target.role === "waypoint" ? target.index : null);
   }
@@ -322,6 +327,7 @@ function HomeMap({ open }: { open: boolean }) {
             // 最初の画面の後ろでは、初回の案内を出さない（済んでから地図の上に出す）。
             firstVisitIntro={{ ...firstVisitIntro, shown: firstVisitIntro.shown && open }}
             rideKeep={rideKeep}
+            onSpotPlace={placeSpot}
             pointAction={
               selectedMapPlaced === null
                 ? null
