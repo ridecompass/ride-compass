@@ -3,7 +3,6 @@
 import { type ComponentProps, useRef, useState } from "react";
 import FirstVisitIntro, { type useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import UsageGuide from "@/components/UsageGuide/UsageGuide";
-import UsageTooltip from "@/components/UsageGuide/UsageTooltip";
 import { cardVariants } from "@/components/ui/Card/Card";
 import LensControl from "@/features/map/LensControl/LensControl";
 import LocateButton from "@/features/map/LocateButton/LocateButton";
@@ -239,7 +238,7 @@ export default function HomeMapPane({
           />
         ))}
 
-      {usageGuideActive ? <UsageGuide onEnd={onUsageGuideEnd} /> : <UsageTooltip />}
+      {usageGuideActive && <UsageGuide onEnd={onUsageGuideEnd} />}
 
       {/* 地図の拡大・縮小と方位磁針の列の直下に、現在地と走行モード（走行中はその下にロック）を積む。 */}
       <div

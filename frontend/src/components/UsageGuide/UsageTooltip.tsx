@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
+import { isUsageGuideShown } from "@/components/ui/usageMarks";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
 import { iconTargetOf, useLiveTarget } from "./usageTarget";
 
@@ -16,6 +17,7 @@ const PRESS_EVENTS = ["pointerup", "mousedown", "mouseup", "click", "contextmenu
  * アイコンだけの部品の名前と使い方を出すツールチップ。タッチ・ペンは長押しで出し、ほかを押すまで残す。
  * 長押しのあとの押し操作は、次に押すかキーを打つまで窓の捕捉段階で止める（部品の側は止め方を持たない）。
  * マウスは重ねて出し、外す・押すと消す。文字を出す部品は、名前が見えているので出さない。
+ * 説明を見る状態（`UsageGuide.tsx`）の間は出さない（押した部品の説明はそちらが出す）。
  */
 export default function UsageTooltip() {
   // 文字が出てアイコンだけでなくなったら閉じる。
@@ -43,7 +45,7 @@ export default function UsageTooltip() {
     const onPointerDown = (event: PointerEvent) => {
       hide();
       swallowing = false;
-      if (event.pointerType === "mouse" || !(event.target instanceof Element)) return;
+      if (event.pointerType === "mouse" || !(event.target instanceof Element) || isUsageGuideShown()) return;
       const icon = iconTargetOf(event.target);
       if (icon === null) return;
       pressStart = { x: event.clientX ?? 0, y: event.clientY ?? 0 };
@@ -73,7 +75,7 @@ export default function UsageTooltip() {
     };
     const onPointerOver = (event: PointerEvent) => {
       if (event.pointerType !== "mouse" || !(event.target instanceof Element)) return;
-      const icon = iconTargetOf(event.target);
+      const icon = isUsageGuideShown() ? null : iconTargetOf(event.target);
       if (icon?.element === hovered) return;
       hide();
       if (icon === null) return;
