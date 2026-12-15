@@ -22,12 +22,11 @@ export type Panel = "routeSettings" | "routeOutcome";
 
 /**
  * 地図を押したときの意味を、効いているパネルから決める（地図を触った副作用で、いま見ていない面の状態が変わらない）。
- * 「ルート設定」で条件を出している間（詳細設定の板を開いていない）は地点、パネルを出している編集中は乗り換える区間、ほかは押した物を
- * 開く（走行中も同じ）。
+ * 「ルート設定」で条件を出している間（詳細設定の板を開いていない）は地点、編集中はパネルを出している間だけ乗り換える区間を選び
+ * 出していない間は何も受けず、ほかは押した物を開く（走行中も同じ）。
  */
 export function mapTapModeOf(panel: Panel | null, settingsTab: SettingsTab, editing: boolean): MapTapMode {
-  if (panel === null) return "open";
-  if (editing) return "splice";
+  if (editing) return panel === null ? "none" : "splice";
   return panel === "routeSettings" && settingsTab === "generate" ? "points" : "open";
 }
 
@@ -73,8 +72,8 @@ export function usePagePanels({
     setSheetLevel("open");
   }, [setSheetLevel]);
 
-  // 生成と乗り換えの結果が出たら、候補が出たときだけ「ルートの候補」を効かせる。候補0件と失敗では「ルート設定」のまま（直す条件を
-  // そのまま見せ、地図で地点を置き直せる）。
+  // 生成と乗り換えの結果が出たら、候補が出たときだけ「ルートの候補」を効かせる。候補0件と失敗では効く区分を変えない（「生成」を
+  // 押した「ルート設定」が効いたまま、直す条件を見せて地図で地点を置き直せる）。
   const notifyRouteOutcome = useCallback(
     (outcome: RouteOutcomeKind) => {
       if (outcome === "fresh") showOutcome();
@@ -122,8 +121,8 @@ export function usePagePanels({
     notifyRouteOutcome,
     sidebarCollapsed,
     toggleSidebar: () => setSidebarCollapsed((v) => !v),
-    mobileFace: shownPanel,
-    setMobileFace: setChosenPanel,
+    shownPanel,
+    choosePanel: setChosenPanel,
     sheetLevel,
     setSheetLevel,
     toggleRidePanel,

@@ -2,7 +2,7 @@
  * `app/page.tsx`——トップページのうち、「ルートの候補」で候補の区間を入れ替えて新しいルートを作る編集と地図の受け渡し。
  *
  * 見ること: 編集の間は地図で地点も区間も扱わず全部の候補を重ね、「ルートの候補」の見出しに候補1本への操作を出さず、
- * 作り直すと編集が終わること、入れ替えの帯を押すと帯だけを選び（外れる区間と両端を出し）、左の列を畳んでいる間は選ばないこと、「この道に入れ替える」で入れ替えると
+ * 作り直すと編集が終わること、入れ替えの帯を押すと帯だけを選び（外れる区間と両端を出し）、左の列を畳んでいる間は帯を選ばず区間も開かないこと、「この道に入れ替える」で入れ替えると
  * 作っている途中のルートを今のルートと同じ描き方で描くこと、作り直しの失敗を窓で知らせること、
  * 組み合わせたルートを選んでいる間は元のルートだけを重ねること。スマホでは候補の板の代わりに上の帯と下の板の専用の画面を出し、
  * 地図の帯と板の中の入れ替えの操作・上の帯の戻す操作・板の中の操作で入れ替えから決めるまでができること。
@@ -136,7 +136,7 @@ describe("区間の入れ替え", () => {
     expect(selectedSectionOnMap()).toEqual([]);
   });
 
-  it("左の列を畳んでいる間は、入れ替えの帯を押しても帯を選ばない", async () => {
+  it("左の列を畳んでいる間は、入れ替えの帯を押しても選ばず、区間を押しても開かない", async () => {
     const { user } = renderHome();
     await generateTwo(user);
     await startEditing(user);
@@ -147,11 +147,14 @@ describe("区間の入れ替え", () => {
       clickMap(HERE, [
         { layer: "route-splice-bands-spliceBandHit", properties: viaR.properties ?? {}, geometry: viaR.geometry },
       ]);
+    const [segment] = mapOnScreen().sourceFeatures("route-segments");
     const replaced = linesOn("route-splice-replaced");
     expect(replaced).not.toEqual([path(["P3", "P4"])]);
 
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     clickViaR();
+    clickSegment(segment, ELSEWHERE);
+    expect(screen.queryByRole("group", { name: translate("route.segment.header") })).toBeNull();
     await user.click(screen.getByRole("button", { name: translate("route.panels.open") }));
     expect(linesOn("route-splice-replaced")).toEqual(replaced);
     clickViaR();
