@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import type { CostPreference } from "@/types/route";
+import type { CostPreference, PlaceCandidate } from "@/types/route";
 import { BackToSegmentButton, FacilityRows, PopupHeader, PopupHeaderAction } from "@/components/MapPopup/MapPopupParts";
 import { List } from "@/components/ui/List/List";
 import { Button } from "@/components/ui/Button/Button";
@@ -11,6 +11,7 @@ import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { ShowSectionOnMapIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
 import { mapDisplay } from "@/types/generated/mapDisplay";
+import { pointCandidate } from "@/lib/placeCandidate";
 import { REGULATION_LAYERS } from "@/lib/mapDisplay/regulationLayers";
 import type { RideConditions } from "@/features/map/regionApi";
 import RoadInspectorPopup from "@/features/map/MapView/RoadInspectorPopup";
@@ -31,6 +32,8 @@ export interface MapPopupContentProps {
   onBackToSegment: () => void;
   /** 寄せるアイコンを押したとき。押した物の形へ地図を寄せる。 */
   onFocus: (shape: Shape) => void;
+  /** 点の小窓の名前のある施設を、選んでいる地点として置く。 */
+  onSpotPlace: (spot: PlaceCandidate) => void;
 }
 
 /**
@@ -46,6 +49,7 @@ export default function MapPopupContent({
   travelledKm,
   onBackToSegment,
   onFocus,
+  onSpotPlace,
 }: MapPopupContentProps) {
   const t = useTranslations("map.popup");
   const focusInHeader = popup.kind === "segment";
@@ -80,7 +84,7 @@ export default function MapPopupContent({
         ) : popup.kind === "regulation" ? (
           <RegulationContent layerId={popup.layerId} texts={popup.texts} />
         ) : (
-          <PointContent popup={popup} travelledKm={travelledKm} onBack={onBackToSegment} />
+          <PointContent popup={popup} travelledKm={travelledKm} onBack={onBackToSegment} onSpotPlace={onSpotPlace} />
         )}
       </PopupHeaderAction.Provider>
       {!focusInHeader && focus !== null && <div className="flex justify-end">{focus}</div>}
@@ -109,15 +113,18 @@ function RegulationContent({ layerId, texts }: { layerId: string; texts: readonl
   );
 }
 
-/** 点の中身: 施設の行。区間を選んでいる間に開いたなら、上の帯に区間の中身へ戻る操作を置く。 */
+/** 点の中身: 施設の行と、名前のある施設の行ごとの「ここを地点にする」。区間を選んでいる間に開いたなら、上の帯に区間の中身へ
+ * 戻る操作を置く。 */
 function PointContent({
   popup,
   travelledKm,
   onBack,
+  onSpotPlace,
 }: {
   popup: Extract<MapPopup, { kind: "point" }>;
   travelledKm: number | null;
   onBack: () => void;
+  onSpotPlace: (spot: PlaceCandidate) => void;
 }) {
   const t = useTranslations("map.popup");
   return (
@@ -125,7 +132,22 @@ function PointContent({
       <PopupHeader label={t("pointHeader")}>
         {popup.segment !== null && <BackToSegmentButton onBack={onBack} />}
       </PopupHeader>
-      <FacilityRows facilities={popup.facilities} travelledKm={travelledKm} />
+      <FacilityRows
+        facilities={popup.facilities}
+        travelledKm={travelledKm}
+        rowAction={({ name, lngLat: [longitude, latitude] }) =>
+          name === null ? null : (
+            <Button
+              variant="ghost"
+              size="sm"
+              usage={t("placeSpotUsage")}
+              onClick={() => onSpotPlace(pointCandidate({ latitude, longitude }, name))}
+            >
+              {t("placeSpot")}
+            </Button>
+          )
+        }
+      />
     </div>
   );
 }

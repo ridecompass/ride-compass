@@ -61,6 +61,7 @@ export function useMapPopupMount(
     travelledKm,
     onBackToSegment,
     onFocus,
+    onSpotPlace,
     tappedSegment,
     onMakeRoom,
   }: MapPopupMountOptions,
@@ -259,6 +260,7 @@ export function useMapPopupMount(
       travelledKm={travelledKm}
       onBackToSegment={onBackToSegment}
       onFocus={onFocus}
+      onSpotPlace={onSpotPlace}
     />,
     mount.container,
   );

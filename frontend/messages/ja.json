@@ -889,7 +889,9 @@
       "focusShort": "この地点を中心に表示",
       "focusUsage": "地図を動かして、この道や地点を画面に収めます。道や地点を押して詳細を開いただけでは、地図は動きません。",
       "regulationHeader": "規制の詳細の見出し",
-      "pointHeader": "地点の詳細の見出し"
+      "pointHeader": "地点の詳細の見出し",
+      "placeSpot": "ここを地点にする",
+      "placeSpotUsage": "この施設の位置に、選んでいる地点（出発地・経由地・目的地）をこの施設の名前で置き、ルート設定を開きます。"
     },
     "roadInspector": {
       "header": "道の詳細の見出し",

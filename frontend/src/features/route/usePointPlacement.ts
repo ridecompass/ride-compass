@@ -126,9 +126,9 @@ export function usePointPlacement({ loop, onOriginPlace, originLocated }: PointP
   // 名前の所ではなくなる）。
   const [found, setFound] = useState<PlaceCandidate[]>([]);
 
-  // 地図のタップで、選んでいる地点を置く。新しい経由地を選んでいる間は足して、足した経由地を選ぶ（探して置いたときと同じ。
-  // 次の空の行を足さず、板を低く保つ）が、生成が受け付ける数を超える点は置かない。名前のある点（店など）を押したなら、その点の
-  // 候補として置く。
+  // 地図のタップ・点の小窓の「ここを地点にする」で、選んでいる地点を置く。新しい経由地を選んでいる間は足して、足した経由地を選ぶ
+  // （探して置いたときと同じ。次の空の行を足さず、板を低く保つ）が、生成が受け付ける数を超える点は置かない。名前のある点（店など）
+  // から置いたなら、その点の候補として置く。
   const placeAtSelected = useCallback(
     (point: Coordinates, spot: PlaceCandidate | null) => {
       if (selectedPoint.role === "origin") onOriginPlace(point);

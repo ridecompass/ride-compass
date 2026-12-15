@@ -1,7 +1,7 @@
 /**
  * `app/page.tsx`——トップページのうち、地図の小窓。
  *
- * 見ること: 「ルートの候補」を開いていても、区間・道・地図の点のどれを押しても小窓は1つだけで、最後に押した物の中身を出すこと。
+ * 見ること: 「ルートの候補」を開いていても、区間・道・地図の点のどれを押しても小窓は1つだけで、最後に押した物の中身を出すこと。「ルート設定」の条件や編集の間も、点・規制は押すと開き、道は長押しで開き、近くに道が無ければ開いていた小窓を残すこと。
  * 点・区間はタップで開き、道はタップでは開かず、長押し（ここでは同じに受けるマウスの右ボタン）で、点の上でも、道の層を出していなくても押した所に近い
  * 道（backend の答え。地図が塗るコマの印で問い、古い印で断られたら開かずにコマの一覧を読み直す）を開き、道のタイルを読まずにその道の線を強調すること。
  * 名前の無い点も押すと種類の名前で並べ、重なった点と、束ねた代表点の中の点（名前の無い残りは数）は全部並べること。区間の中身から点を開くと区間へ戻れ、道へ
@@ -18,6 +18,8 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POINT_TILE_SOURCES } from "@/features/map/scene/groups/points";
+import { roadTileSourceId } from "@/features/map/scene/groups/roadLines";
+import { REGULATION_LAYERS } from "@/lib/mapDisplay/regulationLayers";
 import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
@@ -33,6 +35,7 @@ import {
   doubleClickMap,
   generate,
   rightClickMap,
+  marksAt,
   renderHome,
   selectedSectionOnMap,
   serveHome,
@@ -165,10 +168,45 @@ describe("地図の小窓", () => {
     expect(mapOnScreen().sourceFeatures("road-inspected")).toEqual([]);
   });
 
-  it("道のタイルより寄せた倍率で押すと、道のタイルがあるいちばん寄ったズームで近くの道を問う", async () => {
+  it("「ルート設定」の条件を出して地点を置く間も、点・規制を押すと置かずに小窓を開き、長押しで近い道を開き、近くに道が無ければ開いていた小窓を残す", async () => {
+    serveRoadsAt([{ at: ELSEWHERE, properties: { feature_key: "1-0" } }]);
+    onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
+    const regulation = REGULATION_LAYERS.find((layer) => layer.tap !== null)!;
+    const regulated: PointedFeature = {
+      layer: sceneLayerId(roadTileSourceId(regulation.roadLayer), `${regulation.id}-line-hit`),
+      properties: { [regulation.kindProperty]: "x", [regulation.tap!.textProperty]: "7-9時" },
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [HERE.longitude, HERE.latitude],
+          [ELSEWHERE.longitude, ELSEWHERE.latitude],
+        ],
+      },
+    };
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await user.click(screen.getByRole("checkbox", { name: "補給・休憩" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: mapDisplay.layers.find((layer) => layer.id === regulation.id)!.label }),
+    );
+    await user.keyboard("{Escape}");
+
+    clickMap(ELSEWHERE, [shop]);
+    expect(header(translate("map.popup.pointHeader"))).toBeInTheDocument();
+    clickMap(HERE, [regulated]);
+    expect(header(translate("map.popup.regulationHeader"))).toBeInTheDocument();
+    expect(marksAt(ELSEWHERE)).toEqual([]);
+    expect(marksAt(HERE)).toHaveLength(1);
+
+    rightClickMap(ELSEWHERE, [shop]);
+    expect(await screen.findByRole("group", { name: translate("map.roadInspector.header") })).toBeInTheDocument();
+    rightClickMap(HERE);
     await settle();
+    expect(header(translate("map.roadInspector.header"))).toBeInTheDocument();
+  });
+
+  it("道のタイルより寄せた倍率で押すと、道のタイルがあるいちばん寄ったズームで近くの道を問う", async () => {
+    renderHome();
     const asked = onBackend("POST", "/api/region/roads-at", () => Response.json([]));
     const around = {
       west: ELSEWHERE.longitude - 0.001,
