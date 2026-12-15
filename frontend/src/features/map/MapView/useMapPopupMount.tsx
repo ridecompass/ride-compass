@@ -12,7 +12,7 @@ import MapPopupContent, { type MapPopupContentProps } from "@/features/map/MapVi
 import { popupBesideLine, popupInsideVisible, type ScreenBox } from "@/features/map/MapView/popupPlacement";
 import type { MapPopup, MapPopupControls, PopupTarget, Shape } from "@/features/map/MapView/useMapPopups";
 import type { SelectedRouteSegment } from "@/types/route";
-import { InsideFloating, useEscapeToClose, useFloatingWindow } from "@/components/ui/windowLayers";
+import { FloatingWindowBody, useEscapeToClose, useFloatingWindow } from "@/components/ui/windowLayers";
 
 /** 押した物と小窓の間を空ける幅（px）。 */
 const POPUP_GAP_PX = 8;
@@ -274,7 +274,7 @@ export function useMapPopupMount(
 
   if (onMap === null || mount?.key !== mountKey) return null;
   return createPortal(
-    <InsideFloating value>
+    <FloatingWindowBody>
       <MapPopupContent
         popup={onMap}
         shape={targetOf(onMap, segmentPath).shape}
@@ -286,7 +286,7 @@ export function useMapPopupMount(
         onFocus={onFocus}
         onSpotPlace={onSpotPlace}
       />
-    </InsideFloating>,
+    </FloatingWindowBody>,
     mount.container,
   );
 }

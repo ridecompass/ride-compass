@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useContext, useId, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { Button } from "@/components/ui/Button/Button";
@@ -27,7 +28,7 @@ interface InfoPopoverProps {
 }
 
 /** 見出し脇の(i)を押すと、言葉・数値の意味を短い説明で開く。浮く窓（吹き出し・地図の小窓）の中では吹き出しを重ねず、
- * (i)のすぐ後ろに説明を展開する（説明は行いっぱいの幅を取るので、折り返す行なら次の段に置かれる）。 */
+ * 窓の中身の後ろの置き場に説明を展開する。 */
 export default function InfoPopover({
   triggerClassName,
   triggerAriaLabel,
@@ -62,7 +63,7 @@ export default function InfoPopover({
       </span>
     );
 
-  if (inside) {
+  if (inside !== null) {
     return (
       <>
         {labelled(
@@ -72,11 +73,14 @@ export default function InfoPopover({
             onClick: () => setOpen((current) => !current),
           }),
         )}
-        {open && (
-          <span id={noteId} className={cn(textVariants({ variant: "hint" }), "block basis-full whitespace-normal")}>
-            {children}
-          </span>
-        )}
+        {open &&
+          inside.notes !== null &&
+          createPortal(
+            <p id={noteId} className={cn(textVariants({ variant: "hint" }), "m-0 whitespace-normal")}>
+              {children}
+            </p>,
+            inside.notes,
+          )}
       </>
     );
   }

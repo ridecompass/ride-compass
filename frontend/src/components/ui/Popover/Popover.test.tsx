@@ -2,15 +2,17 @@
  * `components/ui/Popover/Popover.tsx`——押すと開く浮きパネル（窓の層の「吹き出し」の器）。
  *
  * 見るもの: 説明を見る状態の間（吹き出しは`modal`にならない）に外へフォーカスが移ったとき、移った先が説明を見る状態の案内なら開いたままにして呼ぶ側の受け口へ渡さず、
- * ほかの所なら閉じて受け口へ渡すこと。その間に開いた吹き出しは、説明を見る状態を抜けても開いた形のままのこと。吹き出しはアプリ全体で1つで、別の吹き出しが開くと前の吹き出しを閉じること。
+ * ほかの所なら閉じて受け口へ渡すこと。その間に開いた吹き出しは、説明を見る状態を抜けても開いた形のままのこと。吹き出しはアプリ全体で1つで（閉じる求めに応じずに残った窓も、次に開くときにまた閉じる）、別の吹き出しが開くと前の吹き出しを閉じること。
  *
  * ここで見ないもの: 位置取り・Escで閉じること・開いている間は外を押しても閉じるだけのこと（Radix Popover の`modal`が持つ）。重なり順と見た目の段（クラスを並べるだけ）。
  */
 import { act, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { USAGE_GUIDE_ATTRIBUTE, showUsageGuide } from "@/components/ui/usageMarks";
+import { useFloatingWindow } from "@/components/ui/windowLayers";
 
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
 
@@ -86,5 +88,40 @@ describe("Popover 浮く窓", () => {
     act(() => hideGuide());
 
     expect(screen.getByRole("textbox", { name: "欄" })).toHaveValue("上野");
+  });
+
+  it("閉じる求めに応じずに残った浮く窓も、次に吹き出しが開くときにまた閉じる", async () => {
+    const onStubbornClose = vi.fn();
+    function Stubborn({ refuse }: { refuse: boolean }) {
+      const [open, setOpen] = useState(true);
+      useFloatingWindow(open, () => {
+        onStubbornClose();
+        if (!refuse) setOpen(false);
+      });
+      return open ? <p>残る窓</p> : null;
+    }
+    function Page({ refuse, first, second }: { refuse: boolean; first: boolean; second: boolean }) {
+      return (
+        <>
+          <Stubborn refuse={refuse} />
+          <Popover open={first}>
+            <PopoverTrigger>1つ目</PopoverTrigger>
+            <PopoverContent aria-label="1つ目の小窓">中身</PopoverContent>
+          </Popover>
+          <Popover open={second}>
+            <PopoverTrigger>2つ目</PopoverTrigger>
+            <PopoverContent aria-label="2つ目の小窓">中身</PopoverContent>
+          </Popover>
+        </>
+      );
+    }
+    const { rerender } = render(<Page refuse first={false} second={false} />);
+    rerender(<Page refuse first second={false} />);
+    expect(screen.getByText("残る窓")).toBeInTheDocument();
+    rerender(<Page refuse={false} first={false} second={false} />);
+
+    rerender(<Page refuse={false} first={false} second />);
+
+    expect(screen.queryByText("残る窓")).toBeNull();
   });
 });

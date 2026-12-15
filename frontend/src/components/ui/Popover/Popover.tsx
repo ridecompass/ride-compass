@@ -6,7 +6,7 @@ import { createContext, forwardRef, useCallback, useContext, useMemo, useState }
 import { cardVariants } from "@/components/ui/Card/Card";
 import { cn } from "@/lib/cn";
 import { USAGE_OPENS_ATTRIBUTE, isInUsageGuide, useUsageGuideShown } from "@/components/ui/usageMarks";
-import { InsideFloating, useFloatingWindow } from "@/components/ui/windowLayers";
+import { FloatingWindowBody, InsideFloating, useFloatingWindow } from "@/components/ui/windowLayers";
 
 // 押すと開く浮きパネル（窓の層の「吹き出し」の器）。位置取り・Escで閉じる・外の押しを閉じるだけにする（`modal`）はRadix Popoverが持ち、
 // 浮く窓を1つにすることは`components/ui/windowLayers.ts`が持つ。呼ぶ側は閉じ方を書かない。
@@ -110,7 +110,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(fu
   const { open, close } = useContext(PopoverStateContext);
   // 使い方の説明は、ほかの窓の上に重ねる層で、浮く窓を取り合わない。浮く窓の中で開く吹き出しは、その窓の一部として開く。
   const insideFloating = useContext(InsideFloating);
-  useFloatingWindow(open && layer !== "guide" && !insideFloating, close);
+  useFloatingWindow(open && layer !== "guide" && insideFloating === null, close);
   return (
     <RadixPopover.Portal>
       <RadixPopover.Content
@@ -129,7 +129,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(fu
         }}
         {...props}
       >
-        <InsideFloating value={layer !== "guide"}>{children}</InsideFloating>
+        {layer === "guide" ? children : <FloatingWindowBody>{children}</FloatingWindowBody>}
       </RadixPopover.Content>
     </RadixPopover.Portal>
   );

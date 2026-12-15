@@ -157,11 +157,13 @@ describe("区間の小窓", () => {
     const popup = await screen.findByRole("group", { name: translate("route.segment.header") });
     const name = translate("common.infoOf", { name: translate("route.segment.regulationMarginLabel") });
 
-    await user.click(
-      within(popup.parentElement!).getByRole("button", { name: translate("common.info.show", { name }) }),
-    );
+    const info = within(popup.parentElement!).getByRole("button", { name: translate("common.info.show", { name }) });
+    await user.click(info);
 
-    expect(within(popup.parentElement!).getByText(translate("route.segment.regulationMargin"))).toBeInTheDocument();
+    // 説明は、小窓の中身の後ろの置き場（中身と同じ小窓の器）に開く。
+    const note = document.getElementById(info.getAttribute("aria-controls")!)!;
+    expect(note).toHaveTextContent(translate("route.segment.regulationMargin"));
+    expect(note.parentElement!.parentElement!.contains(popup)).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
   });

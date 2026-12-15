@@ -1,23 +1,34 @@
 "use client";
 
-import { createContext, useEffect, useEffectEvent } from "react";
+import { createContext, createElement, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 // 窓の開け閉めの決まりを1か所で持つ。窓を作る所は器（吹き出し・地図の小窓・浮いた板・確認の窓・全面の窓）を選ぶだけで、
 // 閉じ方を書かない。器はここの口に載る。
 // - 浮く窓（吹き出し・地図の小窓）はアプリ全体で同時に1つ。新しく開くと、前の窓を閉じる。
 // - Esc は、自分で Esc を受けない器のうち、最後に開いた窓を閉じる。Radix の器は自分で受け、受けたら`preventDefault`する。
-// - スマホの「戻る」は、全面の窓のうち最後に開いた窓を閉じる。
+// - スマホの「戻る」は、全面の窓と確認の窓のうち最後に開いた窓を閉じる。
 
-/** 浮く窓の中か（中の吹き出しは窓の一部として開き、浮く窓を取り合わない。中の(i)は窓の中に展開する）。 */
-export const InsideFloating = createContext(false);
+/** 浮く窓の中か（中の吹き出しは窓の一部として開き、浮く窓を取り合わない）と、中の(i)の説明を開く置き場。 */
+export const InsideFloating = createContext<{ notes: HTMLElement | null } | null>(null);
 
-/** 浮く窓の座にいる窓を閉じる手続き。 */
-let floating: (() => void) | null = null;
+/** 浮く窓の中身を包む。中の(i)の説明は、中身の後ろの置き場に開く（(i)の行の中に開くと、折り返さない行を押し縮める）。 */
+export function FloatingWindowBody({ children }: { children: ReactNode }) {
+  const [notes, setNotes] = useState<HTMLElement | null>(null);
+  return createElement(
+    InsideFloating,
+    { value: { notes } },
+    children,
+    createElement("div", { ref: setNotes, className: "empty:hidden" }),
+  );
+}
+
+/** 開いている浮く窓を閉じる手続き。ふつうは1つで、閉じる求めに応じない窓（ロックの間の地図の小窓）だけが残る。 */
+const floating: (() => void)[] = [];
 let listening = false;
 
 function onKeyDown(event: KeyboardEvent) {
-  // 変換中の Esc は、変換を取り消す操作で、窓を閉じない。
-  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+  // 変換中の Esc は、変換を取り消す操作で、窓を閉じない（Safari は変換を終えてから keydown を出し、変換中の印の代わりに 229 を付ける）。
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
   const top = escapeStack.at(-1);
   if (top === undefined) return;
   event.preventDefault();
@@ -32,7 +43,7 @@ function listen() {
 }
 
 /**
- * `open`の間、浮く窓としてアプリ全体の1つの座を取る。前に座っていた窓は閉じる。
+ * `open`の間、浮く窓として開く。開いているほかの浮く窓は閉じる（応じずに残った窓も、次に浮く窓が開くときにまた閉じる）。
  */
 export function useFloatingWindow(open: boolean, close: () => void) {
   // 閉じる手続きは、開いている間に変わっても最新のもので呼ぶ。
@@ -40,11 +51,11 @@ export function useFloatingWindow(open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return;
     const mine = () => closeNow();
-    const previous = floating;
-    floating = mine;
-    previous?.();
+    for (const other of [...floating]) other();
+    floating.push(mine);
     return () => {
-      if (floating === mine) floating = null;
+      const at = floating.indexOf(mine);
+      if (at !== -1) floating.splice(at, 1);
     };
   }, [open]);
 }
