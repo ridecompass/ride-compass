@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import "./globals.css";
+import UsageTooltip from "@/components/UsageGuide/UsageTooltip";
 import { CONSENT_MARK_SCRIPT } from "@/lib/consentMark";
 import { paletteCssText } from "@/lib/paletteCssVariables";
 import { translate } from "@/i18n/config";
@@ -30,7 +31,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <style>{paletteCssText()}</style>
       </head>
       <body>
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          {children}
+          <UsageTooltip />
+        </NextIntlClientProvider>
       </body>
     </html>
   );
