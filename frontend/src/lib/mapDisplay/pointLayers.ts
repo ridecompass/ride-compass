@@ -46,7 +46,7 @@ export function pointIconScales(axis: PointAxis): readonly number[] {
 }
 
 /** 点の名前（`point_name_property`の値）。名前を宣言しない点・値の無い点はnull。 */
-export function pointPlaceName(
+function pointPlaceName(
   layer: { point_name_property: string | null },
   properties: Readonly<Record<string, unknown>>,
 ): string | null {
