@@ -156,9 +156,13 @@ test("モバイル: 道路タブの「地図で見る」で、板を閉じた段
     "true",
   );
   await expect(list.getByRole("radio", { name: translate("map.overlay.roadColoringByAvoidance") })).toBeChecked();
-  // 閉じた段の板は、見出しの行（タブの並びを持つ行）の下端で終わる（中身の枠の余白を残さない）。
-  await expect(sheet.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road, exact: true })).toBeVisible();
-  const gap = await sheet.evaluate((section) => {
+  // 閉じた段の板は、見出しの行（タブの並びを持つ行）の下端で終わる（中身の枠の余白を残さない）。一覧は吹き出し（`modal`）で、
+  // 開いている間ほかは読み上げから隠れるので、隠れた板も引く。
+  const lowered = page.getByRole("region", { name: translate("route.settingsTabs.label"), includeHidden: true });
+  await expect(
+    lowered.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road, exact: true, includeHidden: true }),
+  ).toBeVisible();
+  const gap = await lowered.evaluate((section) => {
     const header = [...section.children].find((child) => child.querySelector("[role=tablist]"))!;
     return section.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom;
   });

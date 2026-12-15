@@ -105,7 +105,7 @@ test("スマホ: 「ルート設定」の板を出したまま「地図に表示
   page,
 }) => {
   await openMobileApp(page);
-  const sheet = await openMobileSheet(page, "settings");
+  await openMobileSheet(page, "settings");
   const layers = translate("map.overlay.listName");
   await page.getByRole("button", { name: layers, exact: true }).click();
   const list = page.getByRole("dialog", { name: layers, exact: true });
@@ -118,7 +118,9 @@ test("スマホ: 「ルート設定」の板を出したまま「地図に表示
   const last = list.getByRole("button", { name: translate("map.overlay.clearFilters") });
   await last.scrollIntoViewIfNeeded();
 
-  const sheetTop = (await sheet.boundingBox())!.y;
+  // 一覧は吹き出し（`modal`）で、開いている間ほかは読み上げから隠れるので、隠れた板も引く。
+  const lowered = page.getByRole("region", { name: translate("route.settingsTabs.label"), includeHidden: true });
+  const sheetTop = (await lowered.boundingBox())!.y;
   const lastBox = (await last.boundingBox())!;
   expect(lastBox.y + lastBox.height / 2).toBeGreaterThan(sheetTop);
   const onTop = await last.evaluate((el) => {
