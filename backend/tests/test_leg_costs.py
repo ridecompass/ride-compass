@@ -185,9 +185,9 @@ def test_the_avoidance_multiplier_scales_only_the_travel_time_in_the_cost():
     assert shown.preferred_seconds.tolist() == pytest.approx([0.0, 0.0, (1.0 / COST_SCALE - 1.0) * travel])
 
 
-def test_the_ride_band_multiplier_stacks_on_the_avoidance_multiplier_only_on_the_travel_time():
-    """走りたい帯の倍率は、避け方の倍率を掛けた所要時間に重ねて掛かり、代償にも予想の所要時間にも掛からない。区間の内訳の帯の秒は、
-    避け方の秒とは別に、避け方を掛けた所要時間を帯で下げた分で、2つの和が費用の中の倍率の分になる。"""
+def test_the_ride_band_multiplier_scales_the_whole_cost_but_not_the_travel_time():
+    """走りたい帯の倍率は、避け方の倍率を掛けた所要時間と代償の和（区間の費用）に掛かり、予想の所要時間には掛からない。区間の内訳の
+    帯の秒は、避け方の秒とは別に、その和を帯で下げた分で、所要時間と内訳の和が費用になる。"""
     matrix = _matrix(2, categories={"class:surface_estimate": ["gravel"] * 2})
     band = 0.5
 
@@ -197,9 +197,10 @@ def test_the_ride_band_multiplier_stacks_on_the_avoidance_multiplier_only_on_the
     travel = leg.travel_seconds_lazy[1]
     penalty = 0.5 * 100.0 * 1.0  # つまみ × β × 重さ × km
     assert leg.travel_seconds_lazy.tolist() == pytest.approx([travel] * 2)
-    assert leg.cost_lazy.tolist() == pytest.approx([COST_SCALE * band * travel + penalty, band * travel + penalty])
+    assert leg.cost_lazy.tolist() == pytest.approx([band * (COST_SCALE * travel + penalty), band * (travel + penalty)])
     assert shown.avoided_seconds.tolist() == pytest.approx([(COST_SCALE - 1.0) * travel, 0.0])
-    assert shown.ride_band_seconds.tolist() == pytest.approx([COST_SCALE * (band - 1.0) * travel, (band - 1.0) * travel])
+    assert shown.ride_band_seconds.tolist() == pytest.approx(
+        [(band - 1.0) * (COST_SCALE * travel + penalty), (band - 1.0) * (travel + penalty)])
 
 
 @pytest.mark.parametrize(("values", "expected"), [([np.nan, 0.5], 0.5), ([np.nan, 0.0], None)])

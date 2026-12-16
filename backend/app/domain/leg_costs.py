@@ -93,7 +93,7 @@ class LegValues:
     penalty_by_axis: dict[str, np.ndarray]
     preferred_seconds: np.ndarray
     avoided_seconds: np.ndarray
-    # 走りたい帯の倍率が、避け方の倍率を掛けた所要時間から下げた秒（0以下。`domain/map_marks.py: RideBandRows`）。
+    # 走りたい帯の倍率が、区間の費用（避け方の倍率を掛けた所要時間と代償の和）から下げた秒（0以下。`domain/map_marks.py: RideBandRows`）。
     ride_band_seconds: np.ndarray
     # 区間ごとの、避け方の倍率を決めた行の代表の鍵と組んだ段（`RoadAvoidanceMasks.deciding_at`。どの行にも当たらなければNone）。
     deciding_rows: list[tuple[str, AvoidanceLevel] | None]
@@ -282,11 +282,20 @@ def avoidance_seconds(cost_scale: float | np.ndarray, travel_seconds: float | np
 
 
 @njit(cache=True, nogil=True)
+def ride_band_seconds(band_scale: float | np.ndarray, cost_seconds: float | np.ndarray) -> float | np.ndarray:
+    """走りたい帯の倍率`band_scale`が、区間の費用`cost_seconds`（避け方の倍率を掛けた所要時間と代償の和）から下げる秒（0以下）。
+    帯は所要時間だけでなく代償にも掛ける（信号や交通量の重い道でも、帯に沿えば同じ割合で安くなる）。探索の費用（`_bin_costs`）と
+    区間の内訳（`LegCostComposer.values_at_rows`）が同じ式を読む。"""
+    return (band_scale - 1.0) * cost_seconds
+
+
+@njit(cache=True, nogil=True)
 def _bin_costs(
     travel_seconds: np.ndarray,
     wait_seconds: np.ndarray,
     excluded: np.ndarray,
     cost_scale: np.ndarray,
+    band_scale: np.ndarray,
     added_seconds: np.ndarray,
     full_row_index: np.ndarray,
     lazy_count: int,
@@ -295,7 +304,7 @@ def _bin_costs(
 
     所要時間は走行時間に停止の待ちを足したもの。探索から除く区間は所要時間も費用も
     無限大にする（探索から見た通行可否をコストの下地だけで表すため）。費用は所要時間に避け方の秒（`avoidance_seconds`）と代償の秒
-    （`domain/ledger_costs.py: LedgerCosts.bin_seconds`）を足したもの。計算はfloat64で行い、
+    （`domain/ledger_costs.py: LedgerCosts.bin_seconds`）を足し、帯の秒（`ride_band_seconds`）を足したもの。計算はfloat64で行い、
     最後に`EDGE_VALUE_DTYPE`へ丸める。`full_row_index`は切り出した区間の行→探索の行（載らない区間は-1）。
     """
     cost_lazy = np.empty(lazy_count, dtype=EDGE_VALUE_DTYPE)
@@ -310,6 +319,7 @@ def _bin_costs(
         else:
             seconds = travel_seconds[row] + wait_seconds[row]
             cost = seconds + avoidance_seconds(cost_scale[row], seconds) + added_seconds[row]
+            cost += ride_band_seconds(band_scale[row], cost)
         cost_lazy[lazy] = cost
         travel_lazy[lazy] = seconds
     return cost_lazy, travel_lazy
@@ -317,12 +327,12 @@ def _bin_costs(
 
 def _bin_cost_arrays(
     travel_seconds: np.ndarray, wait_seconds: np.ndarray, excluded: np.ndarray, cost_scale: np.ndarray,
-    added_seconds: np.ndarray, full_row_index: np.ndarray, lazy_count: int,
+    band_scale: np.ndarray, added_seconds: np.ndarray, full_row_index: np.ndarray, lazy_count: int,
 ) -> tuple[np.ndarray, np.ndarray]:
     """`_bin_costs`を、配列の型を揃えて呼ぶ（`domain/search_graph.py: kernel_array`）。"""
     return _bin_costs(
         kernel_array(travel_seconds, np.float64), kernel_array(wait_seconds, np.float64),
-        kernel_array(excluded, np.bool_), kernel_array(cost_scale, np.float64),
+        kernel_array(excluded, np.bool_), kernel_array(cost_scale, np.float64), kernel_array(band_scale, np.float64),
         kernel_array(added_seconds, np.float64), kernel_array(full_row_index, np.int64), lazy_count,
     )
 
@@ -336,8 +346,9 @@ def compile_leg_cost_kernels(tuning: Tuning) -> None:
                               np.zeros(1), np.zeros(1), tuning)
     seconds = model.travel_seconds(np.zeros(1), np.zeros(1), np.full(1, STANDARD_TEMPERATURE_C))
     model.ride(np.zeros(1), np.zeros(1), np.full(1, STANDARD_TEMPERATURE_C), 1.0)
-    _bin_cost_arrays(seconds, np.zeros(1), np.zeros(1, dtype=bool), np.ones(1), np.zeros(1), np.zeros(1, dtype=int), 1)
+    _bin_cost_arrays(seconds, np.zeros(1), np.zeros(1, dtype=bool), np.ones(1), np.ones(1), np.zeros(1), np.zeros(1, dtype=int), 1)
     avoidance_seconds(np.ones(1), np.ones(1))  # 区間の内訳（`LegCostComposer.values_at_rows`）が配列で呼ぶ形
+    ride_band_seconds(np.ones(1), np.ones(1))
 
 
 class LegCostComposer:
@@ -363,7 +374,7 @@ class LegCostComposer:
     ) -> None:
         """`material_fills`は取込の範囲全体の材料の分布、`burden_fills`は道のストレスの軸id→取込の範囲全体の重さの平均
         （`burden_fills`。どちらも欠けた材料を埋める）。費用は費目の帳簿の式（`domain/ledger_costs.py`）で、`settings`の費用の軸と
-        `parameters`の強さで組む。`ride_bands`は走りたい帯に沿う区間と倍率で、避け方の倍率に掛けて所要時間に掛ける。`regulations`は時刻で変わる交通規制の判定（Noneなら、規制は時刻で変わらない組だけが効く）。"""
+        `parameters`の強さで組む。`ride_bands`は走りたい帯に沿う区間と倍率で、区間の費用（避け方の倍率を掛けた所要時間と代償の和）に掛ける。`regulations`は時刻で変わる交通規制の判定（Noneなら、規制は時刻で変わらない組だけが効く）。"""
         self._search_materials = search_materials
         self._material_fills = material_fills
         self._burden_fills = burden_fills
@@ -562,14 +573,16 @@ class LegCostComposer:
         headwind, crosswind, temperature = self._weather.take(rows).components(time.take(rows).forecast)
         inputs = self._travel_inputs
         travel_seconds, penalty_by_axis = self._ledger.row_seconds(inputs.model, headwind, crosswind, temperature, rows)
-        # 探索の費用（`_bin_costs`。倍率は避け方と帯の積）のうち、避け方の倍率が所要時間から足し引きした分と、帯の倍率が
-        # 避け方の倍率を掛けた所要時間から下げた分（2つの和が積の倍率の分）。探索と同じ式で、float64で求める。
+        # 探索の費用（`_bin_costs`）のうち、避け方の倍率が所要時間から足し引きした分と、帯の倍率が区間の費用（避け方を掛けた
+        # 所要時間と代償の和）から下げた分。探索と同じ式で、float64で求める。
         cost_scale = avoidance.cost_scale[rows].astype(np.float64)
         seconds = np.asarray(travel_seconds + inputs.wait_seconds[rows], dtype=np.float64)
         scaled = avoidance_seconds(cost_scale, seconds)
+        penalty = sum((np.asarray(axis, dtype=np.float64) for axis in penalty_by_axis.values()), np.zeros(len(rows)))
         return LegValues(penalty_by_axis=penalty_by_axis,
                          preferred_seconds=np.minimum(scaled, 0.0), avoided_seconds=np.maximum(scaled, 0.0),
-                         ride_band_seconds=np.asarray(avoidance_seconds(self.ride_bands.cost_scale[rows], cost_scale * seconds)),
+                         ride_band_seconds=np.asarray(ride_band_seconds(self.ride_bands.cost_scale[rows],
+                                                                        seconds + scaled + penalty)),
                          deciding_rows=avoidance.deciding_at(rows))
 
     @property
@@ -636,7 +649,7 @@ class LegCostComposer:
         add_elapsed_ms(steps_ms, "speed", started)
         started = start_timer()
         cost, travel = _bin_cost_arrays(
-            travel_seconds, self._travel_inputs.wait_seconds, avoidance.excluded, avoidance.cost_scale * self.ride_bands.cost_scale,
+            travel_seconds, self._travel_inputs.wait_seconds, avoidance.excluded, avoidance.cost_scale, self.ride_bands.cost_scale,
             added_seconds,
             self._full_row_index, len(self._lazy_row_index),
         )

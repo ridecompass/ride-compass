@@ -462,6 +462,23 @@ async def test_a_ride_band_draws_the_route_along_it_only_in_the_direction_it_was
     assert against.ride_band_km == [0.0]
 
 
+async def test_a_ride_band_discounts_the_penalty_of_the_roads_along_it_too(engine_over):
+    """帯の倍率は、帯に沿う道の所要時間だけでなく代償（負担の重い道の秒）にも掛かる。信号や交通量の重い街中の道に描いた帯でも、
+    所要時間だけを割り引くと代償の差に負けて帯に沿う道を通らないが、費用ごと割り引けば帯に沿う道が選ばれる。"""
+    generator = await engine_over(grid_network(bad_ways={102, 103}), map_marks=(_band_along_the_middle(west_to_east=True),),
+                                  avoid_weight=RIDE_BAND_PENALTY_WEIGHT)
+
+    route = (await generator.generate_via_waypoints(
+        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates[0]
+
+    assert ways_of(route) == ALONG_THE_MIDDLE
+
+
+#: 帯に沿う2kmの代償が約125秒になる強さ。所要時間だけを帯で4割下げると代償の分に負け（約94秒を越えると負ける）、費用ごと下げれば
+#: 勝つ（約157秒まで勝つ）間に置く。
+RIDE_BAND_PENALTY_WEIGHT = 0.5
+
+
 def _clustered_ring_network() -> tuple[RoadNetwork, Coordinates]:
     """易しい折返し点が1か所に数千点固まる道路網（関東の網で、易しい往路の先の住宅地の細かい網が上位を占める形）と出発地。
 
