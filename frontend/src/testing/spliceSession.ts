@@ -57,6 +57,7 @@ export const BASIS: GenerationInput = {
   costPreference: STANDARD_COST_PREFERENCE,
   waypoints: [],
   destination: { latitude: 35.6, longitude: 139.73 },
+  rideBands: [],
 };
 
 // 評価の応答に付く生成の条件（乗り換えは読まない）。

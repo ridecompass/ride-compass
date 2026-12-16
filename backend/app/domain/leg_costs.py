@@ -36,6 +36,7 @@ from app.domain.cost_axes import (
     EffortFactInputs,
 )
 from app.domain.geo import length_weighted_mean
+from app.domain.map_marks import RideBandRows
 from app.domain.material_catalog import MaterialSpec
 from app.domain.model_settings import ModelSettings
 from app.domain.road_classes import class_rows, material_spec
@@ -92,6 +93,8 @@ class LegValues:
     penalty_by_axis: dict[str, np.ndarray]
     preferred_seconds: np.ndarray
     avoided_seconds: np.ndarray
+    # 走りたい帯の倍率が、避け方の倍率を掛けた所要時間から下げた秒（0以下。`domain/map_marks.py: RideBandRows`）。
+    ride_band_seconds: np.ndarray
     # 区間ごとの、避け方の倍率を決めた行の代表の鍵と組んだ段（`RoadAvoidanceMasks.deciding_at`。どの行にも当たらなければNone）。
     deciding_rows: list[tuple[str, AvoidanceLevel] | None]
 
@@ -355,11 +358,12 @@ class LegCostComposer:
         burden_fills: Mapping[str, float],
         settings: ModelSettings,
         parameters: LedgerParameters,
+        ride_bands: RideBandRows,
         regulations: TimedRegulations | None = None,
     ) -> None:
         """`material_fills`は取込の範囲全体の材料の分布、`burden_fills`は道のストレスの軸id→取込の範囲全体の重さの平均
         （`burden_fills`。どちらも欠けた材料を埋める）。費用は費目の帳簿の式（`domain/ledger_costs.py`）で、`settings`の費用の軸と
-        `parameters`の強さで組む。`regulations`は時刻で変わる交通規制の判定（Noneなら、規制は時刻で変わらない組だけが効く）。"""
+        `parameters`の強さで組む。`ride_bands`は走りたい帯に沿う区間と倍率で、避け方の倍率に掛けて所要時間に掛ける。`regulations`は時刻で変わる交通規制の判定（Noneなら、規制は時刻で変わらない組だけが効く）。"""
         self._search_materials = search_materials
         self._material_fills = material_fills
         self._burden_fills = burden_fills
@@ -373,9 +377,10 @@ class LegCostComposer:
         # 探索から除く区間（費用を無限大にする）と、避け方の倍率（時刻で変わらない規制だけが効く。レグの判定がある区間は
         # レグの判定が替わる）。倍率は所要時間に掛けて探索の費用にし、予想の所要時間と代償には掛けない。
         self._avoidance = search_masks
-        #: 区間の費用が所要時間に対して下がる最小の倍率（好む側の段の区間があればその倍率、無ければ1）。探索の見込み
+        self.ride_bands = ride_bands
+        #: 区間の費用が所要時間に対して下がる最小の倍率（好む側の段と走りたい帯の最小の倍率の積。どちらも無ければ1）。探索の見込み
         #: （`domain/route_search.py: heuristic_seconds`）を、費用の下界に保つよう緩める。レグの規制の判定で下がれば、そこで緩める。
-        self.min_cost_scale = float(search_masks.cost_scale.min(initial=1.0))
+        self.min_cost_scale = float(search_masks.cost_scale.min(initial=1.0)) * ride_bands.min_cost_scale
         self._weather_series = weather_series
         # 区間ごとに風と気温を引く入力（切り出した区間の順）。
         self._weather = WeatherContext.of(weather_series, search_materials)
@@ -519,7 +524,8 @@ class LegCostComposer:
                                             self.start + timedelta(hours=hours[1]) + margin)
         if judgement is not None:
             # 探索の見込みが費用の下界のままであるよう、好む側の段が規制で増えたら緩める。
-            self.min_cost_scale = min(self.min_cost_scale, float(judgement.masks.cost_scale.min(initial=1.0)))
+            self.min_cost_scale = min(self.min_cost_scale,
+                                      float(judgement.masks.cost_scale.min(initial=1.0)) * self.ride_bands.min_cost_scale)
         return judgement
 
     def excluded_during(self, hours: tuple[float, float]) -> np.ndarray:
@@ -556,11 +562,14 @@ class LegCostComposer:
         headwind, crosswind, temperature = self._weather.take(rows).components(time.take(rows).forecast)
         inputs = self._travel_inputs
         travel_seconds, penalty_by_axis = self._ledger.row_seconds(inputs.model, headwind, crosswind, temperature, rows)
-        # 探索の費用（`_bin_costs`）のうち、避け方の倍率が所要時間から足し引きした分。探索と同じ式で、float64で求める。
-        scaled = avoidance_seconds(avoidance.cost_scale[rows].astype(np.float64),
-                                   np.asarray(travel_seconds + inputs.wait_seconds[rows], dtype=np.float64))
+        # 探索の費用（`_bin_costs`。倍率は避け方と帯の積）のうち、避け方の倍率が所要時間から足し引きした分と、帯の倍率が
+        # 避け方の倍率を掛けた所要時間から下げた分（2つの和が積の倍率の分）。探索と同じ式で、float64で求める。
+        cost_scale = avoidance.cost_scale[rows].astype(np.float64)
+        seconds = np.asarray(travel_seconds + inputs.wait_seconds[rows], dtype=np.float64)
+        scaled = avoidance_seconds(cost_scale, seconds)
         return LegValues(penalty_by_axis=penalty_by_axis,
                          preferred_seconds=np.minimum(scaled, 0.0), avoided_seconds=np.maximum(scaled, 0.0),
+                         ride_band_seconds=np.asarray(avoidance_seconds(self.ride_bands.cost_scale[rows], cost_scale * seconds)),
                          deciding_rows=avoidance.deciding_at(rows))
 
     @property
@@ -627,7 +636,8 @@ class LegCostComposer:
         add_elapsed_ms(steps_ms, "speed", started)
         started = start_timer()
         cost, travel = _bin_cost_arrays(
-            travel_seconds, self._travel_inputs.wait_seconds, avoidance.excluded, avoidance.cost_scale, added_seconds,
+            travel_seconds, self._travel_inputs.wait_seconds, avoidance.excluded, avoidance.cost_scale * self.ride_bands.cost_scale,
+            added_seconds,
             self._full_row_index, len(self._lazy_row_index),
         )
         add_elapsed_ms(steps_ms, "finish", started)

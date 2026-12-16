@@ -96,6 +96,8 @@
 | `features/route/useSpliceOptions.ts` | 区間の乗り換えの編集で、いまの組み合わせ（元の候補へ適用した乗り換えを当てた形。`features/route/routeSplice.ts: buildSplicedShape`）と、そこから次に選べる乗り換え先（`features/route/stretchAlternatives.ts: stretchAlternativeGroups`）と地図の帯（入れ替えると外れる今のルートの区間を添える）と、いま作っているルートを継いだ候補の区間で描く並び（`features/route/routeSplice.ts: splicedSegments`）を導く。区間を割る下限が無い間は乗り換え先を作らない |
 | `features/map/scene/groups/routes.ts`（乗り換え帯の箇所） | 他の候補が別の道を通る区間を地図へ帯で描き、**押すとその道を選べる**（`onSpliceStretchSelect`。選ぶ操作の中心を地図へ置く——パネルの行だけで選ばせると、どの行がどの帯かを目で対応づける必要がある。帯と当たり判定は役割`features/map/scene/groups/routes.ts: spliceBandLine`・`features/map/scene/groups/routes.ts: spliceBandHit`として宣言する）。選んでいない帯は破線、選んだ1本は帯の色の実線で描き、選んだ1本にだけ、入れ替えると外れる今のルートの区間を灰色で、その両端を帯の色の点で添える（端がピンと画面の上で重なると、ピンを隠さないよう輪にする。重なりは画素の距離で`MapView.tsx`が測る）。入れ替えた先は帯ではなく、いま作っているルートの区間として今のルートと同じ描き方で描かれ、外れた元の道は描かない。破線の刻みと点・輪の大きさは`backend/app/domain/map_display.py: ROUTE_SPLICE_DASH`・`backend/app/domain/map_display.py: ROUTE_SPLICE_END_PX`が持つ |
 | `features/map/scene/groups/routes.ts` | ルート候補・選択中ルート・区間色分け・乗り換え帯・選んだ区間の範囲の縁取りの宣言。状態から載るべきレイヤーの並びを返すだけで、地図を直接は触らない |
+| `features/map/scene/groups/bands.ts` | 走りたい所の帯の宣言（描いた幅の地上の長さの半透明の線・番号・描いた向きの矢印と、押す当たり）。ルートの線を覆わないよう、ルートの層より下に描く（`features/map/scene/buildScene.ts`の群の順） |
+| `features/map/MapView/useBandDrawing.ts`・`MapView/BandControls.tsx` | 走りたい所を描くモード（Terra Draw の自由描画を地図へ付け外しし、描き終えた線を幅と間引いた点にして返す）と、その間の操作の丸ボタン・押した帯の札（下記「走りたい所を描く」） |
 | `features/map/scene/groups/routeSources.ts` | ルートの線のソース（候補の参考線・選択中・区間・乗り換え帯・入れ替えると外れる区間とその両端・選んだ区間）の名前と中身（`features/map/scene/groups/routeSources.ts: routeSourceEntries`）。どのレイヤーがどのソースを描くかは`routes.ts`が決める |
 
 ## RouteSettingsPanel.tsx（一般向けメイン設定面）
@@ -167,6 +169,9 @@
   丸めて1%以上なら、その百分率に生成物`route-generate-config.json`の`missing_travel_data_heading`を続けた1行をカードのすぐ下に出し、どう埋めたかは
   隣の(i)の中に同じ生成物の`missing_travel_data_wording`で出す——埋めた値で出した所要時間を黙って見せない。文は画面で書き直さない。
   0%は判断の材料にならないため出さない。
+- **走りたい所を通った長さ**（`RideBandNote`）: 走りたい所を描いて作った候補は、描いた所ごとに、近くを描いた向きに沿って通った長さ
+  （`RouteCandidate.ride_band_km`）を番号の順に並べ、0の所は「通らない」と書く。走りたい所は通る目安で、描いた線どおりに通ると
+  思わせないため（(i)の中にその決まりを書く）。描いていなければ出さない。
 - 候補タブの並び順は、最速の印の1本が比べる基準として先頭、残りはbackendの費用の順（`routeTabLabel.ts: routeListEntries`。
   [ページ全体構成・状態管理](page-composition.md)参照）。
 
@@ -336,6 +341,21 @@ distance・maxRoutesはいずれもstring stateのまま`useStoredConditions.ts`
 置き方の文（「押して探すか、地図をタップ」）にする。出発地が実際の位置になったら強調を外す。出発地を選んでいるので、地図を押せば出発地になる（下記「地点の指定」）。仮の地点そのものは地図の最初の
 中心として残す（天候・警報は仮の地点では取らない。page-composition.md「失敗・空・待ちの伝え方」）。巡航速度は旅程の札で
 変える（上記「スマホの条件の顔」。PC も同じ札）。
+
+### 走りたい所を描く（`RouteForm/BandSection.tsx`・`MapView/BandControls.tsx`・`MapView/useBandDrawing.ts`）
+
+地点の一覧の下の1行（「走りたい所を描く」と描いた数）と、地図の右の列の「描く」から、地図に走りたい所を太い線で描くモードに入る。
+走りたい所は経由地と違い、通る点でも順でもなく、近くを描いた向きに走る道を短く見積もる目安（[評価モデル](../../architecture/evaluation-model.md)の「走りたい帯」）なので、
+経由地の一覧に混ぜず別の行に置く。
+
+- **描くモード**: 地図の上の部品（スマホは下の板も）を隠し、地図を広く使う。下の中央の丸ボタンで、ペン・1本戻す・完了を操作する。
+  ペンを入れている間だけ1本の指（マウス）でなぞって描け（地図をなぞる部品は Terra Draw の自由描画。MapLibre に線を描く部品が
+  無いので使い、自前で作らない）、離すと1本描き終えてペンが切れる。切っている間は地図を動かせる——描くと動かすを同じ指の
+  操作で分けると、地図を動かすつもりで線を描いてしまう。
+- **帯**: 描いた線は、描いたときの線の太さを描いた倍率で地面の m に直した幅（backend が受ける幅の間に収める。生成物
+  `route-generate-config.json`）の半透明の帯で、番号と描いた向きの矢印を付けて地図に残す。線は backend が受ける点の数まで
+  等間隔に間引いて送る。描ける数まで描いた間はペンを押せず、上の案内でそう言う（1本戻すか消すと描ける）。
+- **直す**: 条件を出している間に地図の帯の芯（指の幅）か番号の丸を押すと、向きを逆にする・消すの札を出す。帯の幅いっぱいを押せる所にすると、帯の中の道に地点を置けない。描く順と番号は、帯を見分けるためだけのもの。
 
 ### 地点の指定（出発地・経由地・目的地）
 

@@ -26,6 +26,7 @@ export function sceneState(overrides: SceneStateOverrides = {}): SceneState {
     selectedRouteSegment: null,
     routePath: null,
     basemapRoadWidth: null,
+    bands: [],
     ...rest,
     look: {
       dynamicWeather: {},

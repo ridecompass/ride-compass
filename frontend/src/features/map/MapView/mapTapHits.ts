@@ -8,6 +8,7 @@ import {
 } from "@/features/map/scene/groups/routes";
 import { POINT_HIT_TARGET, pointLayerOfSceneLayer } from "@/features/map/scene/groups/points";
 import { REGULATION_TAP_TARGETS } from "@/features/map/scene/groups/regulationLayers";
+import { BAND_HIT_TARGET } from "@/features/map/scene/groups/bands";
 import { REGULATION_LAYERS } from "@/lib/mapDisplay/regulationLayers";
 
 /**
@@ -23,7 +24,7 @@ const ALWAYS_OPENABLE = [POINT_HIT_TARGET, ...REGULATION_TAP_TARGETS];
 
 /** 押して受ける物。 */
 const OPENABLE_TARGETS: Record<MapTapMode, ReadonlySet<string>> = {
-  points: new Set(ALWAYS_OPENABLE),
+  points: new Set([BAND_HIT_TARGET, ...ALWAYS_OPENABLE]),
   splice: new Set([ROUTE_HIT_TARGET_SPLICE_BAND, ...ALWAYS_OPENABLE]),
   none: new Set(ALWAYS_OPENABLE),
   open: new Set([ROUTE_HIT_TARGET_SEGMENT, ROUTE_HIT_TARGET_CANDIDATE, ...ALWAYS_OPENABLE]),

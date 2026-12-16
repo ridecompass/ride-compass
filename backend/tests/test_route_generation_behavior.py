@@ -29,6 +29,7 @@ from app.domain.graph import edge_id_of, node_key
 from app.domain.road_conditions import ConditionTerm
 from app.domain.road_network import RoadNetwork
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
+from app.domain.map_marks import RideBandMark
 from app.domain.route import Coordinates
 from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.wind import WeatherForecastSeries
@@ -428,6 +429,37 @@ async def test_a_detour_on_preferred_roads_is_taken_when_it_costs_less_than_the_
     assert others
     for candidate in others:
         assert ways_of(candidate)[:len(THROUGH_THE_MIDDLE)] == THROUGH_THE_MIDDLE
+
+
+#: 格子の真ん中の横の道（西→東）を通って南西から北東へ行く道。南の縁か西の縁を回る道と同じ4kmで、曲がる所が1つ多い。
+ALONG_THE_MIDDLE = [200, 102, 103, 205]
+
+
+def _band_along_the_middle(*, west_to_east: bool) -> RideBandMark:
+    """格子の真ん中の横の道の、約50m北に描いた帯（幅200m）。"""
+    lat = BASE_LAT + LAT_STEP + 0.0005
+    path = [Coordinates(latitude=lat, longitude=BASE_LON + col * LON_STEP) for col in (0, 1, 2)]
+    return RideBandMark(kind="ride_band", path=path if west_to_east else path[::-1], width_m=200.0)
+
+
+async def test_a_ride_band_draws_the_route_along_it_only_in_the_direction_it_was_drawn(engine_over):
+    """帯の近くを描いた向きに沿って走る道は、帯の倍率の分だけ安く見積もられ、同じ長さの道より先に選ばれる。帯は通る点ではない
+    ので、反対向きに描いた帯はその道を安くせず、帯の無いときと同じ費用の道が一番安い。"""
+    async def cheapest(*marks: RideBandMark):
+        generator = await engine_over(grid_network(), map_marks=marks)
+        return (await generator.generate_via_waypoints(
+            at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates[0]
+
+    plain, along, against = [await cheapest(*marks) for marks in (
+        (), (_band_along_the_middle(west_to_east=True),), (_band_along_the_middle(west_to_east=False),))]
+
+    assert ways_of(plain) != ALONG_THE_MIDDLE
+    assert ways_of(along) == ALONG_THE_MIDDLE
+    assert along.ride_band_km == [pytest.approx(2.0, abs=0.05)]
+    assert along.penalty.ride_band_seconds < 0
+    assert along.cost_seconds < plain.cost_seconds
+    assert against.cost_seconds == plain.cost_seconds
+    assert against.ride_band_km == [0.0]
 
 
 def _clustered_ring_network() -> tuple[RoadNetwork, Coordinates]:

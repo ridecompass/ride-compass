@@ -127,6 +127,10 @@ SEMANTIC_COLORS: dict[str, str] = {
     "route_arrow_halo": "#111827",
     # 走行ログで見返す、実際に走った線。予定の線（参考線・乗り換え・合成）と見分ける。
     "ride_track": "#1d4ed8",
+    # 利用者が地図に描いた走りたい所。半透明の太い帯にして下のルートの線を透かし、ルートの線（寒色の灰・暖色）と見分ける紫。
+    # 帯の上の番号の丸と向きの矢印は、同じ色相の濃い紫。
+    "ride_band": "#7f77dd",
+    "ride_band_mark": "#3c3489",
     # 記号の縁取り。天気の印（風の矢印・落雷）は、線の色の外に白い縁（mark_stroke）、その外に暗い細線（mark_halo）を引く。
     "mark_halo": "rgba(31, 41, 55, 0.85)",
     "mark_stroke": "#ffffff",
@@ -249,6 +253,7 @@ GROUND_CONTRAST_EXEMPTIONS: dict[str, GroundContrastExemption] = {
     "no_data": GroundContrastExemption(("light",), "値が無い道は薄く描き、線が見える下限を別に持つ"),
     "neutral": GroundContrastExemption(("light",), "ルートの線の色で、暗い縁取りの上に描く"),
     "ride_track": GroundContrastExemption(("dark",), "走行ログの地図は明るい地図だけで描く"),
+    "ride_band_mark": GroundContrastExemption(("dark",), "帯の上に描く番号の丸と矢印で、暗い地との差は帯の紫が持つ"),
     "hidden": GroundContrastExemption(_BOTH_GROUNDS, "透明で、何も描かない"),
     "hit": GroundContrastExemption(_BOTH_GROUNDS, "不透明度0で塗る当たり"),
     "basemap_ground": GroundContrastExemption(_BOTH_GROUNDS, "地そのものの色"),

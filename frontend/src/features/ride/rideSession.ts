@@ -39,8 +39,12 @@ export function saveRideProgress(session: RideSession | null, savedAt: number): 
 
 /** 保存した走行中のルートを読む。保存が無い・期限を過ぎていればnull。 */
 export function readRideSession(now: number): RideSession | null {
-  const route = readStored<RouteCandidate>(RIDE_ROUTE_STORAGE_KEY, LABEL);
+  // 走りたい所を通った長さ（`ride_band_km`）は、それを持たない前の版で保存したルートには無いので、空で補う。
+  const route = readStored<Omit<RouteCandidate, "ride_band_km"> & Partial<Pick<RouteCandidate, "ride_band_km">>>(
+    RIDE_ROUTE_STORAGE_KEY,
+    LABEL,
+  );
   const progress = readStored<Omit<RideSession, "route"> & { savedAt: number }>(RIDE_PROGRESS_STORAGE_KEY, LABEL);
   if (route === null || progress === null || now - progress.savedAt > RIDE_SESSION_TTL_MS) return null;
-  return { route, km: progress.km, resting: progress.resting };
+  return { route: { ...route, ride_band_km: route.ride_band_km ?? [] }, km: progress.km, resting: progress.resting };
 }

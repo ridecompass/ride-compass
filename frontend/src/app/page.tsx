@@ -340,7 +340,10 @@ function HomeMap({ open }: { open: boolean }) {
         </div>
       </div>
 
-      <MobileRoutePanels {...routePanelsProps} />
+      {/* 地図に描いている間は、スマホの下の板を隠して地図を画面いっぱいに出す。 */}
+      <div hidden={conditions.drawing}>
+        <MobileRoutePanels {...routePanelsProps} />
+      </div>
       <GenerationNotice
         notice={route.generation.outcome}
         hasRoutes={results.hasRoutes}

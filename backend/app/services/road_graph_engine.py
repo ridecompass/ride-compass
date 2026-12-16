@@ -35,6 +35,7 @@ from app.domain.search_materials import ColumnsOrEmpty, SearchMaterials, build_s
 from app.domain.timed_regulations import TimedRegulations
 from app.domain.hard_filters import compute_routable_nodes, compute_search_exclusion
 from app.domain.leg_costs import LegCostArrays, LegCostComposer
+from app.domain.map_marks import RideBandMark, RideBandRows, ride_band_cost_multiplier
 from app.domain.cost_axes import burden_material_ids
 from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import ledger_parameters
@@ -238,6 +239,7 @@ class RoadGraphEngine:
         *,
         cost_preference: CostPreference,
         road_avoidance: Mapping[str, AvoidanceLevel],
+        ride_bands: Sequence[RideBandMark],
         assumed_speed_kmh: float,
         settings: ModelSettings,
     ):
@@ -254,6 +256,9 @@ class RoadGraphEngine:
         self._settings = settings
         # 避け方の段→区間の費用の倍率。
         self._avoidance_multipliers = level_multipliers(settings.tuning)
+        # 地図に描いた走りたい帯（要求の印の並び）と、帯に沿う区間の費用の倍率。
+        self._ride_bands = ride_bands
+        self._ride_band_multiplier = ride_band_cost_multiplier(settings.tuning)
         # 交差点でのターンの費用（秒）。
         self._turn_cost = turn_cost(settings.tuning)
         self._cost_axes = settings.cost_axes
@@ -318,6 +323,7 @@ class RoadGraphEngine:
                 burden_fills=network_burden_fills(road.network, self._settings),
                 settings=self._settings,
                 parameters=ledger_parameters(self._cost_preference, self._settings.tuning),
+                ride_bands=RideBandRows.of(self._ride_bands, road.edge_ends(), self._ride_band_multiplier),
                 regulations=regulations,
             )
             # 準備の往路は所要の見込みを持たない（届く先が決まらない）ので、規制は最初の置いた点（無ければ届く見込みの半径）までの

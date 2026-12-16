@@ -26,6 +26,7 @@ export function useMapScene({
   travelledKm,
   selectedRouteSegment,
   routePath,
+  bands,
 }: MapSceneSources) {
   const sceneInputs = useMemo<SceneInputs>(
     () =>
@@ -43,6 +44,7 @@ export function useMapScene({
         travelledKm,
         selectedRouteSegment,
         routePath,
+        bands,
       }),
     [
       look,
@@ -58,6 +60,7 @@ export function useMapScene({
       travelledKm,
       selectedRouteSegment,
       routePath,
+      bands,
     ],
   );
   const scene = useMemo(() => buildMapScene(sceneInputs), [sceneInputs]);

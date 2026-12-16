@@ -33,6 +33,7 @@ from app.domain.route_request import (
     check_waypoint_count,
     nothing_to_generate_error,
 )
+from app.domain.map_marks import MAX_MAP_MARKS, RideBandMark, check_map_mark_count
 from app.domain.geo import Latitude, Longitude, haversine_distance_km
 from app.domain.errors import GENERATION_BUSY_MESSAGE
 from app.domain.route import Coordinates
@@ -79,6 +80,9 @@ class RouteGenerateRequest(CostPreferenceRequest):
     # 生成と同じコスト曲線（`prepare`が支配的）のため、別エンドポイントにせず同じ
     # ジョブ機構へ載せる。
     spliced_edge_ids: list[str] | None = Field(default=None, min_length=1, max_length=MAX_SPLICED_EDGES)
+    # 地図に描いた印（今は走りたい帯だけ）。帯は通る点にならず、帯の近くを描いた向きに沿って走る道を安く見積もるだけ
+    # （`domain/map_marks.py`）。区間の乗り換えでも、評価し直す費用に効く。
+    map_marks: list[RideBandMark] | None = Field(default=None, max_length=MAX_MAP_MARKS)
 
     # 画面の操作で届く上限は、制約（英語の文を返す）より先に日本語で止める。制約は契約に載せるため残す。
     @field_validator("waypoints", mode="before")
@@ -86,6 +90,13 @@ class RouteGenerateRequest(CostPreferenceRequest):
     def _check_waypoint_count(cls, value: object) -> object:
         if isinstance(value, list):
             check_waypoint_count(len(value))
+        return value
+
+    @field_validator("map_marks", mode="before")
+    @classmethod
+    def _check_map_mark_count(cls, value: object) -> object:
+        if isinstance(value, list):
+            check_map_mark_count(len(value))
         return value
 
     @field_validator("spliced_edge_ids", mode="before")
@@ -175,6 +186,7 @@ async def generate_routes(
             cost_preference=request.cost_preference,
             road_avoidance=dict(request.road_avoidance.root),
             assumed_speed_kmh=request.assumed_speed_kmh,
+            map_marks=tuple(request.map_marks or ()),
             settings=request.settings,
         ),
         origin=Coordinates(latitude=request.latitude, longitude=request.longitude),

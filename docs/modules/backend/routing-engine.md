@@ -303,8 +303,9 @@ dataclassのフィールド既定値に置く）と、実行時に変えた値�
 費用の式・0次フィルタが読んだ材料だけを、読まれたときに切り出す。分類の材料は語彙への番号のまま）から
 `build_search_materials`で組む（ログの`materials_ms`。内訳は表への詰め直しの`stack_ms`）。表はキャッシュしない
 ——費用の軸の定義の入れ替えがそのまま次の生成に効き、定義の世代を突き合わせる仕組みが要らない。
-続けて0次フィルタの除外と道の行ごとの避け方（`compute_search_exclusion`）を決めて
-`LegCostComposer`を組み、費目の帳簿の式でコスト配列を合成する（[費用・材料](evaluation-scoring.md)「費目の帳簿の式」）。合成結果はレグ（往路/復路）ごとに`LegCostArrays`
+続けて0次フィルタの除外と道の行ごとの避け方（`compute_search_exclusion`）と、要求の地図の印の走りたい帯に沿う区間と倍率
+（`domain/map_marks.py: RideBandRows`。区間の両端が帯の線から幅の半分以内で、向きが描いた向きに沿う区間。帯は探索の範囲を
+広げないので、範囲の外の帯は効かない）を決めて`LegCostComposer`を組み、費目の帳簿の式でコスト配列を合成する（[費用・材料](evaluation-scoring.md)「費目の帳簿の式」）。合成結果はレグ（往路/復路）ごとに`LegCostArrays`
 （`cost_lazy`[区間の番号順]と、各ビンの時刻`bin_times`）へ
 まとまり、`RoadGraphContext.legs`が保持する（下記「レグ別コスト配列」節）。並行Edge
 （同一Node間の複数Edge）は、`build_lazy_road_graph`が元の行（切り出した区間の順＝道路網全体の行の昇順）が
@@ -495,7 +496,7 @@ infにはしない——帰りが走った道を戻る以外に道が無い区�
 どちらも帰りのレグで評価する。1つ目→2つ目は向かう先が候補ごとに違うので、下の締まった下界を2つ目の中継点ごとに求めて探す。下界を求める探索は1つ目の中継点を確定した所で打ち切り、そこより遠い所はその値にする（A*が開くのはほぼその内側なので、道路網の全体をたどらずに済む）。行き先と出発が候補ごとに違うので、求めた下界は持たない。
 
 A*のヒューリスティックは、直線距離÷出せる最大速度（所要時間の下界）に、その要求で区間の費用が所要時間に対して下がる最小の
-倍率（`domain/leg_costs.py: LegCostComposer.min_cost_scale`。1より小さい倍率の区間があればその最小、無ければ1）を掛けた費用の下界
+倍率（`domain/leg_costs.py: LegCostComposer.min_cost_scale`。避け方の倍率の最小と走りたい帯の倍率の最小の積。どちらも無ければ1）を掛けた費用の下界
 （`domain/route_search.py: heuristic_seconds`）。好む道の費用は所要時間を下回るので、倍率を掛けずに所要時間の下界のままだと
 見込みが費用を上回り、好む道の回り道を取りこぼす。向かう先は1回の生成で決まっているため、ヒューリスティック配列は向かう先と
 倍率ごとに1回だけ計算し、区間の探索・全候補の帰りの探索（費用で探す）と最速の経路（所要時間で探すので倍率1）がそれぞれ共有する
@@ -756,7 +757,7 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
 ### `domain/route.py`
 
 - `Coordinates`・`RouteSegmentDetail`（`road_classes`は道の区分のレイヤごとに、区間の中で値が同じまま続く部分を並べる。`avoidance_stretches`は避け方の倍率を決めた行ごとに、
-  区間の中の長さと足し引きした秒を、区間で最初に通る順に並べる）・`EvaluatedRoute`（エンジンが評価した経路。費用・代償の内訳を持つ）・`RouteCandidate`（`EvaluatedRoute`に
+  区間の中の長さと足し引きした秒を、区間で最初に通る順に並べる）・`EvaluatedRoute`（エンジンが評価した経路。費用・代償の内訳と、走りたい帯ごとに帯に沿って通った長さ`ride_band_km`を持つ）・`RouteCandidate`（`EvaluatedRoute`に
   応答のid・種類・最速の印を足したもの）・`PenaltyBreakdown`（代償の秒の内訳とその和。地図のレンズと同じ1kmあたりの量は区間と候補が内訳と距離から導く。区間とビンと候補が同じ形で持つ）。
 - `aggregate_segments_into_bins`（Edge単位の区間`EdgeSegment`を500mのビンの`RouteSegmentDetail`へ畳む）・`_merge_segment_bin`・`merge_penalty_breakdowns`（代償の秒は足す）。
   **`RouteSegmentDetail`のフィールドは、ビンへの畳み方（`BIN_FIELD_MERGERS`）を必ず宣言する**。`_merge_segment_bin`は

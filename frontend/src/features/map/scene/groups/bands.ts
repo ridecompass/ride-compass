@@ -1,0 +1,141 @@
+/** 走りたい所として描いた帯。描いた幅（地上の長さ）の太い半透明の線と、見分ける番号（描いた順。走る順ではない）と、描いた向きの矢印で出す。 */
+import type { ExpressionSpecification } from "maplibre-gl";
+
+import type { RideBand } from "@/types/route";
+import { groundMetersPerPixel } from "@/lib/mapScale";
+import type { SemanticColors } from "@/lib/mapTheme";
+
+import { declareGroup } from "@/features/map/scene/mapSceneGroups";
+import { sceneSourceId } from "@/features/map/scene/sceneBuilders";
+import { HIT_WIDTH_PX, ROUTE_ARROW_IMAGE } from "@/features/map/scene/groups/routes";
+
+const SOURCE = { lines: sceneSourceId("ride-bands"), starts: sceneSourceId("ride-band-starts") };
+const ROUND_CAP = { "line-cap": "round", "line-join": "round" } as const;
+
+/** 帯の塗りの不透明度。下のルートの線と基礎地図を透かす。 */
+export const BAND_OPACITY = 0.4;
+
+const WIDTH_AT_ZOOM_0 = "w0";
+const NUMBER = "n";
+
+/** 帯を押して選ぶ当たり判定の対象。地物の`n`は1から数えた帯の番号。 */
+export const BAND_HIT_TARGET = "rideBand";
+export const BAND_NUMBER_PROPERTY = NUMBER;
+
+/** 帯の幅を、どの拡大でも同じ地上の長さに見える線の太さにする式（緯度は帯の始まりで決める）。 */
+const BAND_WIDTH: ExpressionSpecification = [
+  "interpolate",
+  ["exponential", 2],
+  ["zoom"],
+  0,
+  ["get", WIDTH_AT_ZOOM_0],
+  24,
+  ["*", ["get", WIDTH_AT_ZOOM_0], 2 ** 24],
+];
+
+export type BandState = { readonly bands: readonly RideBand[]; readonly semantic: SemanticColors };
+
+export const bandGroup = declareGroup<BandState>(({ bands, semantic }) => ({
+  sources: [
+    {
+      id: SOURCE.lines,
+      spec: { type: "geojson" },
+      data: {
+        type: "FeatureCollection",
+        features: bands.map((band, index) => {
+          const metersPerPx = groundMetersPerPixel(band.path[0]?.latitude ?? 0, 0);
+          return {
+            type: "Feature",
+            geometry: { type: "LineString", coordinates: band.path.map((p) => [p.longitude, p.latitude]) },
+            properties: { [WIDTH_AT_ZOOM_0]: band.widthM / metersPerPx, [NUMBER]: index + 1 },
+          };
+        }),
+      },
+    },
+    {
+      id: SOURCE.starts,
+      spec: { type: "geojson" },
+      data: {
+        type: "FeatureCollection",
+        features: bands.flatMap((band, index) =>
+          band.path.length === 0
+            ? []
+            : [
+                {
+                  type: "Feature" as const,
+                  geometry: { type: "Point" as const, coordinates: [band.path[0].longitude, band.path[0].latitude] },
+                  properties: { [NUMBER]: index + 1 },
+                },
+              ],
+        ),
+      },
+    },
+  ],
+  layers: [
+    {
+      role: "band",
+      tier: "route",
+      source: SOURCE.lines,
+      type: "line",
+      visible: bands.length > 0,
+      layout: ROUND_CAP,
+      paint: { "line-color": semantic.ride_band, "line-opacity": BAND_OPACITY, "line-width": BAND_WIDTH },
+    },
+    // 押す当たりは帯の芯の指の幅だけ（と番号の丸）。帯の幅いっぱいにすると、帯の中の道に地点を置けない。
+    {
+      role: "bandHit",
+      tier: "route",
+      source: SOURCE.lines,
+      type: "line",
+      visible: bands.length > 0,
+      layout: ROUND_CAP,
+      paint: { "line-color": semantic.hit, "line-opacity": 0, "line-width": HIT_WIDTH_PX },
+      hitTargets: [BAND_HIT_TARGET],
+    },
+    {
+      role: "bandArrow",
+      tier: "route",
+      source: SOURCE.lines,
+      type: "symbol",
+      visible: bands.length > 0,
+      layout: {
+        "icon-image": ROUTE_ARROW_IMAGE.id,
+        "symbol-placement": "line",
+        "symbol-spacing": 80,
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+      },
+      paint: { "icon-color": semantic.ride_band_mark, "icon-opacity": 0.9 },
+    },
+    {
+      role: "bandNumberDisc",
+      tier: "route",
+      source: SOURCE.starts,
+      type: "circle",
+      visible: bands.length > 0,
+      paint: {
+        "circle-color": semantic.ride_band_mark,
+        "circle-radius": 11,
+        "circle-stroke-color": semantic.mark_stroke,
+        "circle-stroke-width": 2,
+      },
+      hitTargets: [BAND_HIT_TARGET],
+    },
+    {
+      role: "bandNumber",
+      tier: "route",
+      source: SOURCE.starts,
+      type: "symbol",
+      visible: bands.length > 0,
+      layout: {
+        "text-field": ["to-string", ["get", NUMBER]],
+        "text-font": ["Noto Sans Bold"],
+        "text-size": 13,
+        "text-allow-overlap": true,
+        "text-ignore-placement": true,
+      },
+      paint: { "text-color": semantic.mark_glyph },
+    },
+  ],
+  images: [ROUTE_ARROW_IMAGE],
+}));

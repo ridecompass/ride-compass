@@ -1,4 +1,4 @@
-import type { Coordinates, CostPreference, RoadAvoidanceOverride, RouteGenerateRequest } from "@/types/route";
+import type { Coordinates, CostPreference, RideBand, RoadAvoidanceOverride, RouteGenerateRequest } from "@/types/route";
 
 // 生成リクエストのpayloadと、前に作ったときから変えた条件（`changedConditions`）を**同じ入力から**決める。
 // 比べるのは入力の欄の全部（出発時刻だけは選んだときだけ）なので、送るのに比べない値を作れない。
@@ -18,6 +18,8 @@ export interface GenerationInput {
   /** 置いた経由地（通る順）と目的地。目的地が無ければ出発地へ戻る。 */
   waypoints: readonly Coordinates[];
   destination: Coordinates | null;
+  /** 地図に描いた走りたい帯（描いた順。帯は通る点でなく、近くを描いた向きに走る道を安く見積もる目安）。 */
+  rideBands: readonly RideBand[];
   /** 利用者が出発時刻を明示的に選んだか。falseの間の`startTime`は「今」へ張り付いて
    * 5分ごとに勝手に進むため、条件の比較には使えない（下記`changedConditions`）。 */
   startTimePinned: boolean;
@@ -36,6 +38,15 @@ export function buildGenerateRequest(input: GenerationInput): RouteGenerateReque
     cost_preference: input.costPreference,
     ...(input.waypoints.length > 0 ? { waypoints: [...input.waypoints] } : {}),
     ...(input.destination !== null ? { destination: input.destination } : {}),
+    ...(input.rideBands.length > 0
+      ? {
+          map_marks: input.rideBands.map((band) => ({
+            kind: "ride_band" as const,
+            path: [...band.path],
+            width_m: band.widthM,
+          })),
+        }
+      : {}),
   };
 }
 

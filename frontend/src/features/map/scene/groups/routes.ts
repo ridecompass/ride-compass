@@ -30,7 +30,7 @@ const ROUTE = mapDisplay.route;
 
 /** 指の接地面。**見た目の線がどれだけ細くても押せる幅にする**ので、線の太さからは導けない
  * ——媒体（指の大きさ）が決める値で、配信側は知らない。 */
-const HIT_WIDTH_PX = 24;
+export const HIT_WIDTH_PX = 24;
 
 const TRAVELLED_OPACITY: ExpressionSpecification = [
   "case",
@@ -77,7 +77,7 @@ export type RouteState = {
 };
 
 /** 進行方向の矢印の絵。色を持たないシルエットで、色はレイヤーが決める。 */
-const ROUTE_ARROW_IMAGE: MapSceneImage = {
+export const ROUTE_ARROW_IMAGE: MapSceneImage = {
   id: ROUTE_ARROW_ICON_ID,
   draw: () => ({ data: createRouteArrowIcon(), options: { sdf: true } }),
 };

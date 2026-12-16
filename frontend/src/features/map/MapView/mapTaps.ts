@@ -1,3 +1,4 @@
+import { BAND_HIT_TARGET, BAND_NUMBER_PROPERTY } from "@/features/map/scene/groups/bands";
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent, MapTouchEvent, Subscription } from "maplibre-gl";
 
 import type { Coordinates, RoadMapLayerView, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
@@ -57,6 +58,8 @@ export interface MapTapState {
   sidePointAlong: (lngLat: readonly [number, number]) => { km: number; offsetM: number } | null;
   onSpliceStretchSelect: (index: number) => void;
   onRouteSelect: (routeId: string) => void;
+  /** 地図に描いた帯を押したとき（0から数えた帯の番号）。 */
+  onBandSelect: (index: number) => void;
 }
 
 // 区間の当たり判定は見た目の線より広いため、区間の小窓を置く点を区間の線上の最寄りの点へ寄せる。区間の距離なら
@@ -274,6 +277,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     [ROUTE_HIT_TARGET_SEGMENT, openRouteSegment],
     [ROUTE_HIT_TARGET_CANDIDATE, openRouteCandidate],
     [POINT_HIT_TARGET, openPoint],
+    [BAND_HIT_TARGET, (feature) => latest.current.onBandSelect(Number(feature.properties[BAND_NUMBER_PROPERTY]) - 1)],
     ...REGULATION_TAP_TARGETS.map((target) => [target, openRegulation] as const),
   ]);
 

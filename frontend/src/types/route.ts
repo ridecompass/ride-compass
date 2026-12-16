@@ -16,6 +16,12 @@ export type PinRole = "origin" | "waypoint" | "destination";
 /** 選んでいる地点。地図のタップはこの地点を置く。経由地の`index`がnullなのは、新しく足す経由地。 */
 export type PointTarget = { role: "origin" } | { role: "destination" } | { role: "waypoint"; index: number | null };
 
+/** 走りたい所として地図に描いた帯。線は描いた向き（描き始めが始まり）で、幅は描いたときの指の太さを地上の長さにしたもの。 */
+export interface RideBand {
+  readonly path: readonly Coordinates[];
+  readonly widthM: number;
+}
+
 /** 位置情報の出所。"manual"は地図のタップで出発地点を置いたもの。 */
 export type LocationSource = "geolocation" | "default" | "manual";
 
