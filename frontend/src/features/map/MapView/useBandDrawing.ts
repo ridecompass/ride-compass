@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import { useTranslations } from "next-intl";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { TerraDraw, TerraDrawFreehandLineStringMode } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
@@ -10,16 +11,34 @@ import { BAND_OPACITY } from "@/features/map/scene/groups/bands";
 import palette from "@/types/generated/palette.json";
 import { groundMetersPerPixel } from "@/lib/mapScale";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
+import { useStoredState } from "@/hooks/useStoredState";
 
-/** 描く線の太さ（画面のpx）。指でなぞる太さに合わせる。 */
-const BAND_WIDTH_PX = 22;
+/**
+ * ペンの太さの段（`key`は辞書の`map.band.widthLevel`の鍵、`px`は画面の太さ）。細は指でなぞる太さで、川の上をなぞって両岸の道まで
+ * 入れたいときは太くする。
+ */
+const PEN_WIDTHS = [
+  { key: "thin", px: 22 },
+  { key: "middle", px: 44 },
+  { key: "thick", px: 66 },
+] as const;
+export type PenWidth = (typeof PEN_WIDTHS)[number];
+const PEN_WIDTH_STORAGE_KEY = "ridecompass:ride-band-pen-width";
+
+/** 選んでいるペンの太さの段（端末に覚える）と、次の段へ回す操作。保存値が段の外なら細にする。 */
+export function usePenWidth(): { width: PenWidth; next: () => void } {
+  const t = useTranslations("map.band");
+  const [stored, setStored] = useStoredState(PEN_WIDTH_STORAGE_KEY, t("widthStored"), 0);
+  const level = Number.isInteger(stored) && stored >= 0 && stored < PEN_WIDTHS.length ? stored : 0;
+  return { width: PEN_WIDTHS[level], next: () => setStored((level + 1) % PEN_WIDTHS.length) };
+}
 
 /** 描いた太さを、描いた倍率で地面の m に直し、backend が受ける幅の間に収める。 */
-function bandWidthM(map: MapLibreMap, latitude: number): number {
+function bandWidthM(map: MapLibreMap, latitude: number, widthPx: number): number {
   const metersPerPx = groundMetersPerPixel(latitude, map.getZoom());
   return Math.min(
     routeGenerateConfig.max_ride_band_width_m,
-    Math.max(routeGenerateConfig.min_ride_band_width_m, BAND_WIDTH_PX * metersPerPx),
+    Math.max(routeGenerateConfig.min_ride_band_width_m, widthPx * metersPerPx),
   );
 }
 
@@ -31,12 +50,13 @@ function thinned(path: Coordinates[]): Coordinates[] {
 }
 
 /**
- * 描いている間（`active`）、地図をなぞって帯を描く。指（マウス）を離すと1本描き終わり、`onDrawn`へ渡して描いた線を消す
+ * 描いている間（`active`）、地図を太さ`widthPx`でなぞって帯を描く。指（マウス）を離すと1本描き終わり、`onDrawn`へ渡して描いた線を消す
  * （描き終えた帯は地図の宣言が描く）。地図をなぞる操作は Terra Draw の自由描画（押したままなぞる）に任せる。
  */
 export function useBandDrawing(
   mapRef: RefObject<MapLibreMap | null>,
   active: boolean,
+  widthPx: number,
   onDrawn: (band: RideBand) => void,
 ): void {
   const latest = useRef(onDrawn);
@@ -53,7 +73,7 @@ export function useBandDrawing(
           drawInteraction: "click-drag",
           styles: {
             lineStringColor: palette.semantic.ride_band as `#${string}`,
-            lineStringWidth: BAND_WIDTH_PX,
+            lineStringWidth: widthPx,
             lineStringOpacity: BAND_OPACITY,
           },
         }),
@@ -67,8 +87,8 @@ export function useBandDrawing(
       if (feature?.geometry.type !== "LineString") return;
       const path = feature.geometry.coordinates.map(([longitude, latitude]) => ({ latitude, longitude }));
       if (path.length < 2) return;
-      latest.current({ path: thinned(path), widthM: bandWidthM(map, path[0].latitude) });
+      latest.current({ path: thinned(path), widthM: bandWidthM(map, path[0].latitude, widthPx) });
     });
     return () => draw.stop();
-  }, [mapRef, active]);
+  }, [mapRef, active, widthPx]);
 }

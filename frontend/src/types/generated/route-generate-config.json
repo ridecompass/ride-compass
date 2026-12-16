@@ -8,7 +8,7 @@
   "max_map_marks": 8,
   "max_ride_band_points": 1000,
   "min_ride_band_width_m": 40.0,
-  "max_ride_band_width_m": 600.0,
+  "max_ride_band_width_m": 1000.0,
   "place_prediction_min_length": 1,
   "place_prediction_delay_seconds": 0.4,
   "standard_cost_factor": 1.0,

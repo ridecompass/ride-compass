@@ -25,7 +25,7 @@ MAX_MAP_MARKS = 8
 MAX_RIDE_BAND_POINTS = 1000
 # 帯の幅（m）の下限と上限（同じ生成物で配る）。
 MIN_RIDE_BAND_WIDTH_M = 40.0
-MAX_RIDE_BAND_WIDTH_M = 600.0
+MAX_RIDE_BAND_WIDTH_M = 1000.0
 # 区間の向きと、帯の一番近い所の向きの差がこの角度以内なら、描いた向きに沿って走るとみなす。曲がった帯を斜めに
 # 抜ける区間は沿わない扱いにし、川沿いの道のように帯の向きへ続く区間だけを安くする。
 RIDE_BAND_ALIGNED_DEG = 60.0
