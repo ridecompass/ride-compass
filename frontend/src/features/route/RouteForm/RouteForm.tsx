@@ -18,6 +18,7 @@ import BandSection from "./BandSection";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
+import { textVariants } from "@/components/ui/Text/Text";
 import { DisclosureMark, ForwardMark } from "@/components/ui/icons/marks";
 import type { DistanceConditions } from "./DistanceSetting";
 import { DistanceChip, ItineraryLine, type ItineraryRide } from "./Itinerary";
@@ -78,23 +79,22 @@ export default function RouteForm({
       {closed && closedItinerary}
       {/* 閉じた段でも隠すだけで残す（探しかけの地点の下書きを失わない）。札は帯と二重に描かないよう、閉じた段では描かない。 */}
       <div hidden={closed}>
+        {/* モック A: 見出しで「どこを走る」と「どう走る」に分ける。 */}
+        <h3 className={cn(textVariants({ variant: "label" }), "mb-1")}>どこを走る</h3>
         <PointList
           conditions={conditions}
           {...points}
-          footer={footer}
+          footer={<BandSection conditions={conditions} />}
           underlay={!closed && <ItineraryLine />}
-          originEnd={!closed && ride.departure(true)}
-          originBelow={
-            !closed && (
-              <>
-                {ride.speed(true)}
-                <DistanceChip conditions={conditions} disclosure />
-                <RouteCountPicker routeCount={conditions} />
-              </>
-            )
-          }
         />
-        <BandSection conditions={conditions} />
+        <h3 className={cn(textVariants({ variant: "label" }), "mt-3 mb-1.5 border-t border-border pt-3")}>どう走る</h3>
+        <div className="flex flex-wrap gap-1.5">
+          {ride.departure(true)}
+          {ride.speed(true)}
+          <DistanceChip conditions={conditions} disclosure />
+          <RouteCountPicker routeCount={conditions} />
+        </div>
+        {footer}
       </div>
       {!isMobile && (
         <SplitRow start={null} end={<GenerateSplitButton conditions={conditions} generation={generation} />} />
