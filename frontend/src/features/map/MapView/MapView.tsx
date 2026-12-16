@@ -16,7 +16,7 @@ import type {
 } from "@/types/route";
 import type { RideConditions } from "@/features/map/regionApi";
 import { BandDrawingControls, SelectedBandCard } from "@/features/map/MapView/BandControls";
-import { useBandDrawing } from "@/features/map/MapView/useBandDrawing";
+import { useBandDrawing, usePenWidth } from "@/features/map/MapView/useBandDrawing";
 import { applyScene } from "@/features/map/scene/applyToMap";
 import { spliceEndPoints, type SplicedSegmentInput, type SpliceStretchInput } from "@/features/map/scene/sceneInputs";
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -395,7 +395,8 @@ export default function MapView({
   // 描く間のペン。入れている間だけ1本指でなぞると描け、切ると1本指で地図を動かせる。1本描き終えると切れる。
   const [pen, setPen] = useState(false);
   if (!drawing && pen) setPen(false);
-  useBandDrawing(mapRef, drawing && pen, (band) => {
+  const penWidth = usePenWidth();
+  useBandDrawing(mapRef, drawing && pen, penWidth.width.px, (band) => {
     onBandDrawn(band);
     setPen(false);
   });
@@ -524,6 +525,8 @@ export default function MapView({
         <BandDrawingControls
           pen={pen}
           onPenChange={setPen}
+          penWidth={penWidth.width}
+          onPenWidthNext={penWidth.next}
           limit={routeGenerateConfig.max_map_marks}
           full={bands.length >= routeGenerateConfig.max_map_marks}
           canUndo={bands.length > 0}

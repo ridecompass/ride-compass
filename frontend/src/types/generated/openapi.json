@@ -5250,7 +5250,7 @@
           },
           "width_m": {
             "type": "number",
-            "maximum": 600.0,
+            "maximum": 1000.0,
             "minimum": 40.0,
             "title": "Width M"
           }
