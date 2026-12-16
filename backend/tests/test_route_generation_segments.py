@@ -336,5 +336,4 @@ async def test_a_u_turn_penalty_goes_into_the_cost_and_its_own_row_but_not_into_
         assert (penalty.turn_penalty_seconds, penalty.avoided_seconds) == pytest.approx(
             (TUNING["turn.uturn_share"] * TUNING["turn.uturn_seconds"], 0.0))
         assert candidate.estimated_duration_seconds + penalty.total_seconds == pytest.approx(candidate.cost_seconds, abs=0.5)
-        road_penalty = penalty.total_seconds - penalty.turn_penalty_seconds
-        assert candidate.penalty_seconds_per_km == pytest.approx(road_penalty / candidate.distance_km, abs=0.1)
+        assert candidate.penalty_seconds_per_km == pytest.approx(penalty.burden_seconds / candidate.distance_km, abs=0.1)

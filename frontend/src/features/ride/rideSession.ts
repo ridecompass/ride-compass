@@ -39,12 +39,14 @@ export function saveRideProgress(session: RideSession | null, savedAt: number): 
 
 /** 保存した走行中のルートを読む。保存が無い・期限を過ぎていればnull。 */
 export function readRideSession(now: number): RideSession | null {
-  // 走りたい所を通った長さ（`ride_band_km`）は、それを持たない前の版で保存したルートには無いので、空で補う。
-  const route = readStored<Omit<RouteCandidate, "ride_band_km"> & Partial<Pick<RouteCandidate, "ride_band_km">>>(
-    RIDE_ROUTE_STORAGE_KEY,
-    LABEL,
-  );
+  // 走りたい所を通った長さ（`ride_band_km`）と負担の秒（`burden_seconds`）は、それを持たない前の版で保存したルートには無いので、
+  // 空と内訳の和で補う。
+  type Penalty = RouteCandidate["penalty"];
+  type Stored = Omit<RouteCandidate, "ride_band_km" | "penalty"> &
+    Partial<Pick<RouteCandidate, "ride_band_km">> & { penalty: Omit<Penalty, "burden_seconds"> & Partial<Penalty> };
+  const route = readStored<Stored>(RIDE_ROUTE_STORAGE_KEY, LABEL);
   const progress = readStored<Omit<RideSession, "route"> & { savedAt: number }>(RIDE_PROGRESS_STORAGE_KEY, LABEL);
   if (route === null || progress === null || now - progress.savedAt > RIDE_SESSION_TTL_MS) return null;
-  return { route: { ...route, ride_band_km: route.ride_band_km ?? [] }, km: progress.km, resting: progress.resting };
+  const penalty = { ...route.penalty, burden_seconds: route.penalty.burden_seconds ?? route.penalty.total_seconds };
+  return { route: { ...route, penalty, ride_band_km: route.ride_band_km ?? [] }, km: progress.km, resting: progress.resting };
 }

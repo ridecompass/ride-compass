@@ -56,6 +56,7 @@ describe("区間の小窓", () => {
         ride_band_seconds: 0,
         turn_penalty_seconds: 0,
         total_seconds: 149,
+        burden_seconds: 149,
       },
     });
     const { user } = renderHome();
@@ -68,6 +69,7 @@ describe("区間の小窓", () => {
         ride_band_seconds: 0,
         turn_penalty_seconds: 0,
         total_seconds: 58,
+        burden_seconds: 58,
       },
     });
     jobs.respond([route("one", { segments: [segment, slight] })], LOOP_CONDITIONS);
@@ -129,6 +131,7 @@ describe("区間の小窓", () => {
         ride_band_seconds: 0,
         turn_penalty_seconds: 0,
         total_seconds: 31,
+        burden_seconds: 0,
       },
     });
     const { user } = renderHome();
