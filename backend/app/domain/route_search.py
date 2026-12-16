@@ -322,7 +322,7 @@ def heuristic_seconds(straight_m: np.ndarray, cruise_speed_kmh: float, cost_scal
     （`domain/leg_costs.py: LegCostComposer.min_cost_scale`）。所要時間で探すときも同じ値で、下界のまま緩むだけ。
 
     実経路は直線より長く、実際の速度は走行モデルの速度の上限以下のため、直線距離÷速度の上限は真の
-    所要時間を上回らない。区間の費用は所要時間に避け方の倍率を掛けて代償（0以上）を足したもので、所要時間の`cost_scale`倍を
+    所要時間を上回らない。区間の費用は所要時間に避け方の倍率を掛けて代償（0以上）を足し、帯の倍率を掛けたもので、所要時間の`cost_scale`倍を
     下回らないので、それを掛けた値は費用の下界になる＝A*のヒューリスティックとして使える（admissible）。曲がる所の費用も
     0以上なので、下界のまま。
     """
