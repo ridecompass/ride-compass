@@ -92,9 +92,16 @@ export default function RouteForm({
           {ride.departure(true)}
           {ride.speed(true)}
           <DistanceChip conditions={conditions} disclosure />
-          <RouteCountPicker routeCount={conditions} />
         </div>
-        {footer}
+        <SplitRow
+          start={
+            <span className="flex gap-1.5">
+              <RouteCountPicker routeCount={conditions} />
+              <RouteProfilePicker conditions={conditions} />
+            </span>
+          }
+          end={footer.props.end}
+        />
       </div>
       {!isMobile && (
         <SplitRow start={null} end={<GenerateSplitButton conditions={conditions} generation={generation} />} />
