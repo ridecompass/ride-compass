@@ -48,5 +48,9 @@ export function readRideSession(now: number): RideSession | null {
   const progress = readStored<Omit<RideSession, "route"> & { savedAt: number }>(RIDE_PROGRESS_STORAGE_KEY, LABEL);
   if (route === null || progress === null || now - progress.savedAt > RIDE_SESSION_TTL_MS) return null;
   const penalty = { ...route.penalty, burden_seconds: route.penalty.burden_seconds ?? route.penalty.total_seconds };
-  return { route: { ...route, penalty, ride_band_km: route.ride_band_km ?? [] }, km: progress.km, resting: progress.resting };
+  return {
+    route: { ...route, penalty, ride_band_km: route.ride_band_km ?? [] },
+    km: progress.km,
+    resting: progress.resting,
+  };
 }
