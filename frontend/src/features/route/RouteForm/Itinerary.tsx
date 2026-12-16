@@ -109,11 +109,9 @@ export function ClosedItinerary({ ride, conditions, originLocated, onOpenWaypoin
   const pending = !loop && destination === null;
   return (
     <div className="flex items-center gap-0.5">
+      {/* モック B: 出発（印と出発時刻）→ 経由地 → 終わりを先に、走り方（速さ・距離）を区切りの後に並べる。 */}
       <PointMark role="origin" originLocated={originLocated} size="mark" />
       {ride.departure(false)}
-      <Leg />
-      {ride.speed(false)}
-      <DistanceChip conditions={conditions} disclosure={false} />
       <Leg pending={pending} />
       {waypoints.length > 0 && (
         <>
@@ -140,6 +138,9 @@ export function ClosedItinerary({ ride, conditions, originLocated, onOpenWaypoin
           className={cn(pending && "opacity-40")}
         />
       )}
+      <span aria-hidden="true" className="mx-1.5 h-6 w-px flex-none bg-border" />
+      {ride.speed(false)}
+      <DistanceChip conditions={conditions} disclosure={false} />
     </div>
   );
 }

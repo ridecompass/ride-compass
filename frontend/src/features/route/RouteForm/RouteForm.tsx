@@ -78,23 +78,24 @@ export default function RouteForm({
       {closed && closedItinerary}
       {/* 閉じた段でも隠すだけで残す（探しかけの地点の下書きを失わない）。札は帯と二重に描かないよう、閉じた段では描かない。 */}
       <div hidden={closed}>
+        {/* モック B: 見出しを付けず、地点の旅程（出発時刻つき）と走りたい所を上に、走り方の札を区切りの下の1つの帯にまとめる。 */}
         <PointList
           conditions={conditions}
           {...points}
-          footer={footer}
+          footer={<BandSection conditions={conditions} />}
           underlay={!closed && <ItineraryLine />}
           originEnd={!closed && ride.departure(true)}
-          originBelow={
-            !closed && (
-              <>
-                {ride.speed(true)}
-                <DistanceChip conditions={conditions} disclosure />
-                <RouteCountPicker routeCount={conditions} />
-              </>
-            )
-          }
         />
-        <BandSection conditions={conditions} />
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border pt-3">
+          {ride.speed(true)}
+          <DistanceChip conditions={conditions} disclosure />
+          <RouteCountPicker routeCount={conditions} />
+          <RouteProfilePicker conditions={conditions} />
+          <Button variant="text" size="sm" className="ml-auto" onClick={onOpenDetails} usage={t("route.routeForm.detailsUsage")}>
+            {t("route.routeForm.details")}
+            <ForwardMark />
+          </Button>
+        </div>
       </div>
       {!isMobile && (
         <SplitRow start={null} end={<GenerateSplitButton conditions={conditions} generation={generation} />} />
