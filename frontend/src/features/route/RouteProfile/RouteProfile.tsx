@@ -106,7 +106,7 @@ export default function RouteProfile({
     lens === null
       ? undefined
       : lens === catalog.lenses?.totalLens
-        ? penalty.total_seconds
+        ? penalty.burden_seconds
         : penalty.axis_seconds[lens.axisId];
   const textClass = profileTextClass(riding);
 

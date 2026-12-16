@@ -88,6 +88,13 @@ class PenaltyBreakdown(StrictModel):
         return round(sum(self.axis_seconds.values(), self.preferred_seconds + self.avoided_seconds + self.ride_band_seconds
                          + self.turn_penalty_seconds), COST_SECONDS_DECIMALS)
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def burden_seconds(self) -> float:
+        """負担の秒（軸ごとの代償の秒の和）。好む・避ける・走りたい帯・曲がる所の罰の秒は、候補を選ぶための補正で道の負担ではない
+        ので入れない（帯を描く・好みを変えるで、同じ道の負担が変わらない）。画面の「負荷」はこれを出す。"""
+        return round(sum(self.axis_seconds.values(), 0.0), COST_SECONDS_DECIMALS)
+
 
 def seconds_per_km(seconds: np.ndarray | float, length_m: np.ndarray | float) -> np.ndarray:
     """秒（費用・代償）を、1kmあたりにしたもの（数を渡すと0次元の配列）。求まらない要素（長さ0・到達不能）は0。"""
@@ -107,13 +114,12 @@ def lens_seconds_per_km(axis_seconds: Mapping[str, float], length_m: float) -> d
     return dict(zip(per_km, round_lens_values(list(per_km.values())).tolist(), strict=True))
 
 
-def penalty_seconds_per_km(cost_seconds: float, turn_penalty_seconds: float, duration_seconds: float | None,
-                           length_m: float) -> float | None:
-    """候補全体の1kmあたりの代償の秒（`EvaluatedRoute.penalty_seconds_per_km`）を、丸める前の費用・曲がる所の罰・所要時間の秒と
+def penalty_seconds_per_km(burden_seconds: float, duration_seconds: float | None, length_m: float) -> float | None:
+    """候補全体の1kmあたりの負担の秒（`EvaluatedRoute.penalty_seconds_per_km`）を、負担の秒（`PenaltyBreakdown.burden_seconds`）と
     長さ（m）から求めて1回だけ丸める。所要時間か長さが無ければNone。"""
     if duration_seconds is None or not length_m > 0:
         return None
-    return float(round_lens_values(seconds_per_km(cost_seconds - turn_penalty_seconds - duration_seconds, length_m)))
+    return float(round_lens_values(seconds_per_km(burden_seconds, length_m)))
 
 
 class PenaltyParts(Protocol):
@@ -288,8 +294,8 @@ class EvaluatedRoute(StrictModel):
     cost_seconds: float
     # 候補全体の代償の秒の内訳。
     penalty: PenaltyBreakdown
-    # 候補全体の1kmあたりの代償の秒（曲がる所の漕ぎ出しと避け方の秒を含むルート全体の損。`penalty_seconds_per_km`）。曲がる所の
-    # 罰は道の負荷でないので入れない——入れると、地図のレンズの総合の段で塗る候補の帯が道の負荷とずれる。候補の帯はこれで塗る。
+    # 候補全体の1kmあたりの負担の秒（曲がる所の漕ぎ出しを含むルート全体の負担。`penalty_seconds_per_km`）。好む・避ける・走りたい帯・
+    # 曲がる所の罰の秒は道の負担でないので入れない——入れると、地図のレンズの総合の段で塗る候補の帯が道の負担とずれる。候補の帯はこれで塗る。
     # 所要時間か長さが無ければNone。
     penalty_seconds_per_km: float | None
 

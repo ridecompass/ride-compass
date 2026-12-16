@@ -301,8 +301,7 @@ def _build_candidate(
         cost_seconds=round(orientation.cost_seconds, COST_SECONDS_DECIMALS),
         penalty=penalty,
         penalty_seconds_per_km=penalty_seconds_per_km(
-            orientation.cost_seconds, orientation.turn_penalty_seconds, duration_seconds,
-            sum(edge.distance_m for edge in edges_in_path)),
+            penalty.burden_seconds, duration_seconds, sum(edge.distance_m for edge in edges_in_path)),
         # 所要時間＝区間の走行時間＋停止の待ち＋ターンの待ち（最後の区間を抜けた時刻）。
         estimated_duration_seconds=duration_seconds,
         wind_previous_run_from=context.composer.previous_run_from((duration_seconds or 0.0) / 3600),

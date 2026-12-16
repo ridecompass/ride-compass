@@ -46,6 +46,7 @@ const PROFILE_PENALTY = {
   ride_band_seconds: 0,
   turn_penalty_seconds: 0,
   total_seconds: 40,
+  burden_seconds: 40,
 };
 
 // 北緯35度の上を東へ1kmずつ進む2区間。前は登坂だけが効き、標高を持つ。後ろは負荷の内訳も標高も無い。

@@ -8,7 +8,7 @@ import type { RouteCandidate } from "@/types/route";
 export const ROUTE_FIGURES = {
   distance: (route: RouteCandidate): number | null => route.distance_km,
   duration: (route: RouteCandidate): number | null => route.estimated_duration_seconds,
-  burden: (route: RouteCandidate): number | null => route.penalty.total_seconds,
+  burden: (route: RouteCandidate): number | null => route.penalty.burden_seconds,
 };
 export type RouteFigure = keyof typeof ROUTE_FIGURES;
 

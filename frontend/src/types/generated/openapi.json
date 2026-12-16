@@ -5056,6 +5056,11 @@
             "type": "number",
             "title": "Total Seconds",
             "readOnly": true
+          },
+          "burden_seconds": {
+            "type": "number",
+            "title": "Burden Seconds",
+            "readOnly": true
           }
         },
         "additionalProperties": false,
@@ -5066,7 +5071,8 @@
           "avoided_seconds",
           "ride_band_seconds",
           "turn_penalty_seconds",
-          "total_seconds"
+          "total_seconds",
+          "burden_seconds"
         ],
         "title": "PenaltyBreakdown"
       },

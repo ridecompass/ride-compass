@@ -1545,6 +1545,8 @@ export interface components {
             turn_penalty_seconds: number;
             /** Total Seconds */
             readonly total_seconds: number;
+            /** Burden Seconds */
+            readonly burden_seconds: number;
         };
         /** PlaceArea */
         PlaceArea: {
