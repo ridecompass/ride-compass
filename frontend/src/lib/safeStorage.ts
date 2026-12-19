@@ -42,6 +42,27 @@ export function removeStoredValue(key: string): void {
   localStorage.removeItem(key);
 }
 
+/**
+ * 使わなくなった保存値の鍵。読む者がいないので、画面を開いたときに端末から消す（`removeRetiredStoredValues`）。
+ * 行は`removeAfter`の日を過ぎたら外す（それまでに開いた端末からは消えている。開かなかった端末に残っても、読む者がいないので害は無い）。
+ * 鍵を退けたら、退けた日から3か月後を`removeAfter`にして行を足す。
+ */
+const RETIRED_STORED_KEYS: readonly { key: string; removeAfter: string }[] = [
+  // 板の段（閉じる・小・中の3段）。
+  { key: "ridecompass:sheet-level", removeAfter: "2027-03-12" },
+  // 道路タブの「地図に表示」と、地図の「避ける道」のタブでチェックした行。
+  { key: "ridecompass:road-tab-on-map", removeAfter: "2027-03-13" },
+  { key: "ridecompass:avoidance-shown-rows", removeAfter: "2027-03-13" },
+  // 名前を付けて保存したコース。
+  { key: "ridecompass:saved-courses", removeAfter: "2027-03-12" },
+  { key: "ridecompass:saved-conditions", removeAfter: "2027-03-12" },
+];
+
+/** 使わなくなった保存値を端末から消す。 */
+export function removeRetiredStoredValues(): void {
+  for (const { key } of RETIRED_STORED_KEYS) removeStoredValue(key);
+}
+
 /** 端末の保存値を、鍵が`keepPrefixes`のどれかで始まるものを除いて全部消し、保存されていない状態へ戻す（画面のエラーの境目が出す。
  * 古い形の保存値で落ちたときも、どの値かを知らずに抜けられる）。 */
 export function clearStoredValues(keepPrefixes: readonly string[]): void {

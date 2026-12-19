@@ -603,6 +603,9 @@ def main() -> None:
                 "value_labels": dict(spec.value_labels) if spec.value_labels else None,
                 # 路面タイルがこの材料を載せる属性の名前（載せない材料はnull）。
                 "tile_property": spec.tile_property,
+                "osm_key": spec.osm_key,
+                "not_applicable_values": sorted(spec.not_applicable_values),
+                "road_fact": spec.road_fact.model_dump() if spec.road_fact else None,
             }
             for spec in MATERIAL_CATALOG.values()
         ],

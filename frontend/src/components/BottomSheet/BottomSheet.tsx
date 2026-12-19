@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
-import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
+import { useMapOverlayEdge } from "@/hooks/useMapOverlayEdge";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
 
 /** 板の止まる段。閉じるは見出しの行と主役の1行、開くはその続きまでを見せる。段ごとに何を出すかは中身が決め、
@@ -66,6 +66,7 @@ export default function BottomSheet({
   children,
 }: BottomSheetProps) {
   const t = useTranslations("common");
+  const mapOverlayEdge = useMapOverlayEdge();
   const titleId = useId();
   const sectionRef = useRef<HTMLElement>(null);
   // つまんで引いている間の高さ。持ち主へ上げないので、動かす間に持ち主は描き直されない。

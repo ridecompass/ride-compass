@@ -322,11 +322,16 @@ def is_route_network_way(tags: Mapping[str, str]) -> bool:
             and all(tags.get(key, "no").strip(" ").lower() == "no" for key in NOT_ROAD_TAGS))
 
 
+def normalized_text_sql(value: str) -> str:
+    """OSM のタグの値の式`value`を、比べる形（前後の空白を落とした小文字）にした式。"""
+    return f"lower(btrim({value}))"
+
+
 def route_network_way_sql(tags: str) -> str:
     """OSMのタグのjsonbの式`tags`の道を道路網に入れるかのSQL式（`is_route_network_way`と同じ判断）。タグが無いときは偽
     （NULLにすると、否定した式も偽になり、入れない道を読む側から漏れる）。"""
     return (f"COALESCE(({tags}->>'highway') NOT IN ({', '.join(map(_quote, sorted(NOT_ROAD_HIGHWAYS)))})"
-            + "".join(f" AND lower(btrim(COALESCE({tags}->>{_quote(key)}, 'no'))) = 'no'" for key in NOT_ROAD_TAGS)
+            + "".join(f" AND {normalized_text_sql(f'COALESCE({tags}->>{_quote(key)}, {_quote("no")})')} = 'no'" for key in NOT_ROAD_TAGS)
             + ", false)")
 
 
@@ -448,7 +453,7 @@ def physical_direction_sql(tagged: str, highway: str, junction: str, divided: st
     タグの通行方向`tagged`（`DIRECTION_RULES`）、ほかは両方向。`junction`はタグ`junction`の値。標識の一方通行は法規で、ここでは読まない。"""
     junctions = ", ".join(map(_quote, sorted(_ONEWAY_JUNCTION_VALUES)))
     return (f"(CASE WHEN {divided} OR {highway} LIKE '%\\_link'"
-            f" OR lower(btrim(coalesce({junction}, ''))) IN ({junctions}) THEN {tagged}"
+            f" OR {normalized_text_sql(f"coalesce({junction}, '')")} IN ({junctions}) THEN {tagged}"
             f" ELSE {_quote(DIRECTION_BOTH)} END)")
 
 
@@ -508,7 +513,7 @@ def rule_match_sql(source: str, rules: tuple[tuple[str, str, str, int], ...]) ->
     SELECT s.id, r.result, r.tag_key, r.priority
     FROM {source} s JOIN (VALUES {_values_clause(rules)})
                  AS r(tag_key, tag_value, result, priority)
-      ON lower(btrim(s.tags->>r.tag_key)) = r.tag_value"""
+      ON {normalized_text_sql('s.tags->>r.tag_key')} = r.tag_value"""
 
 
 def first_rule_sql(matched: str) -> str:
@@ -522,10 +527,10 @@ def vending_kind_sql(tags: str) -> str:
     `vending`が無い・空なら`vending_unknown`。
     """
     vending = ", ".join(_quote(v) for v in sorted(_SUPPLY_VENDING_VALUES))
-    return f"""(CASE WHEN lower(btrim({tags}->>{_quote(_VENDING_MACHINE[0])})) = {_quote(_VENDING_MACHINE[1])} THEN (
+    return f"""(CASE WHEN {normalized_text_sql(f'{tags}->>{_quote(_VENDING_MACHINE[0])}')} = {_quote(_VENDING_MACHINE[1])} THEN (
         SELECT CASE WHEN coalesce(array_length(q.vals, 1), 0) = 0 THEN 'vending_unknown'
                     WHEN q.vals && ARRAY[{vending}] THEN 'vending_drinks' END
-        FROM (SELECT array_remove(array_agg(nullif(btrim(lower(t)), '')), NULL) AS vals
+        FROM (SELECT array_remove(array_agg(nullif({normalized_text_sql('t')}, '')), NULL) AS vals
               FROM unnest(string_to_array(coalesce({tags}->>'vending', ''), ';')) AS t) q) END)"""
 
 

@@ -142,7 +142,7 @@ test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じ�
   expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);
 });
 
-test("モバイル: 道路タブの「地図で見る」で、板を閉じた段へ下げて道路の色を避け方ごとにした項目のタブを開き、閉じた段は見出しの行の下に空きを残さない", async ({
+test("モバイル: 道路タブの「地図に表示」で、板を閉じた段へ下げ、閉じた段は見出しの行の下に空きを残さない", async ({
   page,
 }) => {
   await openMobileApp(page);
@@ -150,18 +150,9 @@ test("モバイル: 道路タブの「地図で見る」で、板を閉じた段
 
   await sheet.getByRole("button", { name: translate("route.hardFilter.showOnMap") }).click();
 
-  const list = page.getByRole("dialog", { name: translate("map.overlay.listName") });
-  await expect(list.getByRole("tab", { name: translate("map.overlay.layersTab") })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(list.getByRole("radio", { name: translate("map.overlay.roadColoringByAvoidance") })).toBeChecked();
-  // 閉じた段の板は、見出しの行（タブの並びを持つ行）の下端で終わる（中身の枠の余白を残さない）。一覧は吹き出し（`modal`）で、
-  // 開いている間ほかは読み上げから隠れるので、隠れた板も引く。
-  const lowered = page.getByRole("region", { name: translate("route.settingsTabs.label"), includeHidden: true });
-  await expect(
-    lowered.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road, exact: true, includeHidden: true }),
-  ).toBeVisible();
+  // 閉じた段の板は、見出しの行（タブの並びを持つ行）の下端で終わる（中身の枠の余白を残さない）。
+  const lowered = page.getByRole("region", { name: translate("route.settingsTabs.label") });
+  await expect(lowered.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road, exact: true })).toBeVisible();
   const gap = await lowered.evaluate((section) => {
     const header = [...section.children].find((child) => child.querySelector("[role=tablist]"))!;
     return section.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom;

@@ -24,7 +24,7 @@ interface FloatingPanelProps {
   widthRem?: number;
   /** 本文の最大の高さ（px）。超えたぶんは本文の中でスクロールする。 */
   maxHeightPx?: number;
-  /** 開くときの上端を、`topRem`より下でも、地図の上の段の部品（`lib/mapOverlayEdges.ts: mapOverlayEdge`の上の辺の印）の下にするか。 */
+  /** 開くときの上端を、`topRem`より下でも、地図の上の段の部品（`hooks/useMapOverlayEdge.ts: useMapOverlayEdge`の上の辺の印）の下にするか。 */
   belowMapTop?: boolean;
   /** 重なり順（globals.cssの--z-*）。`guide`は使い方の説明の案内で、開いているほかの浮きパネルより上に出す。 */
   layer?: "panel" | "guide";

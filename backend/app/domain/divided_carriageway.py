@@ -7,7 +7,7 @@ OSMは中央分離帯のある道路の上下線を別々のwayとして持ち�
 """
 
 from app.domain.geo import bearing_sql, degrees_covering_m, turn_deg_sql
-from app.domain.material_sql import sql_literals
+from app.domain.material_sql import normalized_tag_sql, sql_literals
 from app.domain.traffic import DIRECTION_BACKWARD, one_way_sql
 from app.domain.tuning import DIVIDED_GEOMETRIC_GAP_ID, DIVIDED_NAMED_GAP_ID, TUNING_PARAMETERS_BY_ID
 
@@ -30,7 +30,7 @@ def facts_sql(way: str, direction: str) -> str:
 
     `way`は道の行（`tags`・`geom`を持つ）、`direction`はその道の通行方向の式。
     """
-    return f"""lower(btrim(coalesce({way}.tags->>'carriageway', ''))) AS carriageway,
+    return f"""coalesce({normalized_tag_sql('carriageway', f'{way}.tags')}, '') AS carriageway,
        {ident_sql(way)} AS ident,
        {bearing_sql(f"ST_StartPoint({way}.geom)", f"ST_EndPoint({way}.geom)")}
            + CASE WHEN {direction} = '{DIRECTION_BACKWARD}' THEN 180 ELSE 0 END AS travel_deg"""

@@ -20,6 +20,8 @@ paths:
 - **backend側のAPIルーター・Pydanticモデル・レジストリ・domain定数を変更したら**、
   `backend/scripts/export_openapi.py`→`cd frontend && npm run generate:api`を実行し、
   `git diff --exit-code -- frontend/src/types/generated/`がクリーンであることを確認する。
+  応答のルートの候補（`RouteCandidate`）の欄を足す・消す・意味を変えたら、`frontend/src/features/ride/rideSession.ts: RIDE_ROUTE_VERSION`を
+  1つ上げる（上げないと、走行中に端末へ保存した前の形の候補を今の形として読む）。
 - **API・ドメイン概念・レイヤー種を新設するタスクは、完了条件へ
   docs/architecture/・docs/modules/の追従を既定で含める**（書き分けはdocs/architecture/README.md「書き分け」）。
   どちらもコード変更と同一コミットで更新する。

@@ -4,7 +4,7 @@
 （`OsmWayRows`）。取込は、本物の
 プロファイル（`source_profile.yaml`）で手で書いたOSMのファイルを読む。差し替えるのは読むファイルの置き場だけ。
 見るのは、wayのソースが出す行（形・参照ノードの並び・参照ノードの欠けた道を落とすこと）と、ノードのソースが採る点
-（道の頂点・道の外の補給・休憩の点と面）と、関係のソースが採る関係（経由が点1つの曲がりの禁止・自転車ルート）とその位置と、道の種別を含まない
+（道の頂点・道の外の補給・休憩の点と面）と、関係のソースが採る関係（経由が点1つの曲がりの禁止・自転車ルート）・採らない関係（経由が点2つの禁止・type の無い関係・route の無い superroute）と位置と、道の種別を含まない
 条件を断ること。
 補給・休憩かの判定（`domain/traffic.py: has_supply_poi_tag`）の空白・大文字の揃えと、何を売るかによらない自販機も、
 ほかに通すテストが無いのでここで通す。
@@ -71,8 +71,9 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
 RELATIONS: dict[int, tuple[list[tuple[str, str, int]], dict[str, str]]] = {
     # 採る関係: 経由が点1つの曲がりの禁止。
     100: ([("w", "from", 1), ("n", "via", 3), ("w", "to", 1)], {"type": "restriction", "restriction": "no_u_turn"}),
-    # 採らない曲がりの禁止: 経由が道・経由の点がファイルに無い・経由の点が範囲の外。
+    # 採らない曲がりの禁止: 経由が道・経由が点2つ・経由の点がファイルに無い・経由の点が範囲の外。
     101: ([("w", "from", 1), ("w", "via", 2), ("w", "to", 1)], {"type": "restriction", "restriction": "no_u_turn"}),
+    124: ([("w", "from", 1), ("n", "via", 1), ("n", "via", 3), ("w", "to", 1)], {"type": "restriction", "restriction": "no_u_turn"}),
     103: ([("w", "from", 1), ("n", "via", 99), ("w", "to", 4)], {"type": "restriction", "restriction": "no_left_turn"}),
     104: ([("w", "from", 1), ("n", "via", 14), ("w", "to", 1)], {"type": "restriction", "restriction": "no_u_turn"}),
     # 自転車ルート（曲がりの禁止のソースは採らない）。行は`domain/bicycle_routes.py`の決まりの行の順。
@@ -86,19 +87,24 @@ RELATIONS: dict[int, tuple[list[tuple[str, str, int]], dict[str, str]]] = {
     108: ([("w", "", 1)], {"type": "route", "route": "hiking"}),
     # 計画中のルートを接頭辞で書いたものは採らない。
     112: ([("w", "", 1)], {"type": "route", "proposed:route": "bicycle"}),
-    # superroute。一部経由・輪: タグの無い子111（親をメンバーに持ち返す）は採り、その道の点が親の位置になる。
-    110: ([("r", "", 111), ("r", "", 116), ("r", "", 117), ("r", "", 113), ("r", "", 115), ("r", "", 199)],
+    # superroute。一部経由・輪: 一部の子111（親をメンバーに持ち返す）は採り、その道の点が親の位置になる。
+    110: ([("r", "", 111), ("r", "", 116), ("r", "", 117), ("r", "", 113), ("r", "", 115), ("r", "", 122), ("r", "", 123),
+           ("r", "", 199)],
           {"type": "superroute", "route": "bicycle"}),
-    111: ([("w", "", 2), ("r", "", 110)], {}),
+    111: ([("w", "", 2), ("r", "", 110)], {"type": "route"}),
     # superroute の区間（種類が無い・ある）と、区間の下の alternate の子119。
     116: ([("w", "", 1), ("r", "", 119)], {"type": "route", "route": "bicycle"}),
     117: ([("w", "", 1)], {"type": "route", "route": "bicycle", "network": "ncn"}),
-    119: ([("w", "", 1)], {"state": "alternate"}),
-    # 採らない子: ほかの乗り物のルート・multipolygon・抽出に無い子（199）。
+    119: ([("w", "", 1)], {"type": "route", "state": "alternate"}),
+    # 採らない子: ほかの乗り物のルート・multipolygon・`type`の無い関係・`route`の無い superroute・抽出に無い子（199）。
     113: ([("w", "", 1)], {"type": "route", "route": "road"}),
     115: ([("w", "", 1)], {"type": "multipolygon"}),
-    # ルートの一部になりうる関係は、どのルートの子でなくても採る（どのルートの一部かは派生がたどる）。
+    122: ([("w", "", 1)], {"state": "alternate"}),
+    123: ([("r", "", 117)], {"type": "superroute", "network": "icn"}),
+    # ルートの一部になりうる関係は、どのルートの子でなくても採る（どのルートの一部かは派生がたどる）。道がファイルに無い一部は
+    # 落とすが、置けなかったルートとしては数えない。
     121: ([("w", "", 1)], {"type": "route"}),
+    125: ([("w", "", 98)], {"type": "route"}),
 }
 _MEMBER_TYPES = {"n": "node", "w": "way", "r": "relation"}
 
@@ -190,8 +196,8 @@ async def test_supply_area_becomes_one_point_inside_it_keyed_by_the_negated_way_
 
 
 async def test_turn_restrictions_through_one_node_are_placed_at_that_node_with_their_members(tmp_path, monkeypatch):
-    """曲がりの禁止の関係のうち経由が点1つのものが、経由の点の位置に、全部のタグとメンバーの並びを持って入る。経由が道の関係・曲がりの
-    禁止でない関係・経由の点がファイルに無い関係・経由の点が範囲の外の関係は入らない。"""
+    """曲がりの禁止の関係のうち経由が点1つのものが、経由の点の位置に、全部のタグとメンバーの並びを持って入る。経由が道・点2つの関係・
+    曲がりの禁止でない関係・経由の点がファイルに無い関係・経由の点が範囲の外の関係は入らない。"""
     profile = _profile(tmp_path, monkeypatch)
     spec = profile.source("osm_restriction")
     records = [r async for r in osm_pbf.read_osm_restrictions(
@@ -202,10 +208,11 @@ async def test_turn_restrictions_through_one_node_are_placed_at_that_node_with_t
         ("100", Point(_position(3)), tags, osm_pbf.relation_payload(members))]
 
 
-async def test_bicycle_routes_are_placed_at_the_first_point_of_their_member_ways_inside_the_area(tmp_path, monkeypatch):
+async def test_bicycle_routes_are_placed_at_the_first_point_of_their_member_ways_inside_the_area(tmp_path, monkeypatch, caplog):
     """自転車ルートの関係と、ルートの一部になりうる関係（`domain/bicycle_routes.py: is_route_part`）が、全部のタグとメンバーの
     並びを持って、メンバーの道の点を並びの順に見て範囲に入る最初の点に入る（範囲の端をまたぐルートも、範囲の外から描き始めた道だけの
-    ルートも落とさない）。採った子の道の点も親の位置の候補になる（輪になっていても止まる）。"""
+    ルートも落とさない）。採った子の道の点も親の位置の候補になる（輪になっていても止まる）。置けずに落としたと知らせる数は、
+    ルートだけを数える（数えたルートを取り直す人が、どのルートの子でもない一部まで探さずに済む）。"""
     profile = _profile(tmp_path, monkeypatch)
     spec = profile.source("osm_bicycle_route")
     records = [r async for r in osm_pbf.read_osm_routes(spec, profile, osm_pbf.referenced_pbf_inputs(spec, profile), {})]
@@ -213,6 +220,7 @@ async def test_bicycle_routes_are_placed_at_the_first_point_of_their_member_ways
     assert [(r.natural_key, shapely.from_wkb(r.geom_wkb), r.attrs, r.payload) for r in records] == [
         (str(relation_id), Point(_position(node_id)), RELATIONS[relation_id][1], osm_pbf.relation_payload(RELATIONS[relation_id][0]))
         for relation_id, node_id in ((102, 1), (105, 4), (109, 5), (110, 4), (111, 4), (116, 1), (117, 1), (119, 1), (121, 1))]
+    assert "取り込まなかったルートの関係: 1件" in caplog.text
 
 
 def test_stopping_reading_partway_does_not_hang(tmp_path, monkeypatch):
