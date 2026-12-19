@@ -279,18 +279,17 @@ _REFERENCES = ReferenceRegulations(
     notes=_REFERENCE_NOTES)
 
 
-@pytest.mark.parametrize(("path", "directed", "expected"), [
-    ([(1, 0, True), (1, 1, True), (2, 0, True)], True, [(0, 1), (1, 2), ()]),
-    ([(2, 0, False), (1, 1, False), (1, 0, False)], True, [(), (1,), (1,)]),
-    ([(1, 0, True), (1, 1, True)], True, [(0, 1), (1,)]),
-    ([(1, 0, False), (1, 1, False)], False, [(0, 1), (1, 2)]),
-], ids=["走る向きと曲がる先の規制", "逆向きの一方通行と曲がる先の違う規制は数えない", "曲がらずに終わる", "押した道は向きと曲がる先によらない"])
-def test_the_reference_regulations_along_roads_follow_the_way_they_are_ridden(path, directed, expected):
+@pytest.mark.parametrize(("path", "ridden", "pressed"), [
+    ([(1, 0, True), (1, 1, True), (2, 0, True)], [(0, 1), (1, 2), ()], [(0, 1), (1, 2), ()]),
+    ([(2, 0, False), (1, 1, False), (1, 0, False)], [(), (1,), (1,)], [(), (1, 2), (0, 1)]),
+], ids=["一方通行の向きに走り、規制のある曲がる先へ入る", "逆向きに走り、曲がる先へは入らない"])
+def test_the_reference_regulations_along_roads_follow_the_way_they_are_ridden(path, ridden, pressed):
     """ルートの区間（`directed`）は、走る向きに効く規制と、ルートが実際に曲がる所の規制だけを数える——正しい向きに走る一方通行や
     曲がらない交差点の規制を出すと、ルートが規制を破るように読める。押した道は、向きが決まらないので全部を数える。同じ規制は1つ。"""
     network = road_network({1: (35.0, 139.000), 2: (35.0, 139.001), 3: (35.0, 139.002), 4: (35.0, 139.003)},
                            {(1, 0): (1, 2), (1, 1): (2, 3), (2, 0): (3, 4)}, references=_REFERENCES)
     rows = [edge_row_of(network, way, segment, forward) for way, segment, forward in path]
 
-    assert reference_notes_along(network, rows, directed=directed) == [
-        tuple(_REFERENCE_NOTES[note] for note in notes) for notes in expected]
+    for directed, expected in ((True, ridden), (False, pressed)):
+        assert reference_notes_along(network, rows, directed=directed) == [
+            tuple(_REFERENCE_NOTES[note] for note in notes) for notes in expected]
