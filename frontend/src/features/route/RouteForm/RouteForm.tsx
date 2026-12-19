@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
 import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
-import { useProfileChoice, type ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
+import { useStandardChanges, type ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import PointList from "./PointList";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
@@ -46,8 +46,7 @@ interface RouteFormProps extends Omit<PointListProps, "conditions" | "underlay">
 /** 帯の終わりの「詳細設定」の区画。値は標準から変えたかを文字で出す（色の点だけで伝えない）。別の画面へ移るので先へ進む印を付ける。 */
 function DetailsTile({ conditions, onOpen }: { conditions: ProfileConditions; onOpen: () => void }) {
   const t = useTranslations("route");
-  const choice = useProfileChoice(conditions);
-  const value = choice !== null && choice.standardChanges > 0 ? t("routeForm.detailsChanged") : t("settings.standard");
+  const value = useStandardChanges(conditions) > 0 ? t("routeForm.detailsChanged") : t("settings.standard");
   return (
     <ValueTile
       caption={t("routeForm.details")}
