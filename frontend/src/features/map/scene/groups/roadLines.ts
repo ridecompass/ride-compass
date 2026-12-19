@@ -189,17 +189,20 @@ function anyRowExpression(rows: readonly ChoiceRow[]): unknown {
   return ["any", ...rows.map((row) => hasMemberExpression(valueOf(row.section), row.classKey))];
 }
 
-/** 道ごとの組んだ段の鍵の式。全部の行（`shown`によらない）を数える: 層（`section`）の中は当たる行の段のうち強いもの（`strength`）を
+/** 道ごとの組んだ段の鍵の式。全部の行（`shown`によらない）を数える: 層（`section`）の中は当たる行の段のうち強いもの（`strength`。同じ強さなら行の並びで先）を
  * 取り、層どうしは段の数（`step`）を足して、配られた段の数の両端で止めた段。段の数の無い段（通らない）の行に当たる道は、その段。
  * 探索の倍率の段と同じ答えになることは、backend が出す表（`road-avoidance-expectations.json`）の全行で確かめる。 */
 function avoidanceLevelExpression(choice: AvoidanceChoice): unknown {
-  const rowsOf = (level: ChoiceRow["level"], section?: string) =>
-    choice.rows.filter((row) => row.level === level && (section === undefined || row.section === section));
-  // 層ごとの、取った段の数（強い段から当てる。当たらなければ0）。
+  const levelOf = new Map(choice.levels.map((level) => [level.key, level]));
+  // 強い段の行から当てる（sort は安定なので、同じ強さなら配られた行の並びで先の行）。
+  const byStrength = [...choice.rows].sort((a, b) => levelOf.get(b.level)!.strength - levelOf.get(a.level)!.strength);
+  // 層ごとの、取った段の数（当たらなければ0）。
   const sectionSteps = [...new Set(choice.rows.map((row) => row.section))].flatMap((section) => {
-    const cases = choice.levels.flatMap(({ key, step }) => {
-      const rows = step === null || step === 0 ? [] : rowsOf(key, section);
-      return rows.length === 0 ? [] : [anyRowExpression(rows), step];
+    const cases = byStrength.flatMap((row) => {
+      const { step } = levelOf.get(row.level)!;
+      return row.section !== section || step === null || step === 0
+        ? []
+        : [hasMemberExpression(valueOf(row.section), row.classKey), step];
     });
     return cases.length === 0 ? [] : [["case", ...cases, 0]];
   });
@@ -215,7 +218,7 @@ function avoidanceLevelExpression(choice: AvoidanceChoice): unknown {
           "",
         ];
   const absolute = choice.levels.flatMap(({ key, step }) => {
-    const rows = step === null ? rowsOf(key) : [];
+    const rows = step === null ? choice.rows.filter((row) => row.level === key) : [];
     return rows.length === 0 ? [] : [anyRowExpression(rows), key];
   });
   return absolute.length === 0 ? byStep : ["case", ...absolute, byStep];

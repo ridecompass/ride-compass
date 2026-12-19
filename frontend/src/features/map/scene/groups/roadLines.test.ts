@@ -185,35 +185,40 @@ describe("道路タブの段", () => {
 describe("backend が出す段の組み方の表", () => {
   // 表の全行で、地図の道の色が backend が組んだ段（探索の倍率の段）の色になる（testing-frontend.md「パターン11」）。強さと段の数は
   // 表を作った backend の値で、色はこの足場の色。食い違うと、地図の色と、ルートが避けた・好んだ道とが違う。
-  const levels = AVOIDANCE_LEVELS.map((level) => {
-    const { strength, step } = roadAvoidanceExpectations.levels.find((candidate) => candidate.key === level.key)!;
-    return { ...level, strength, step };
+  // 較正値の組ごとの行（同じ強さの段がある組を含む）。
+  const cases = roadAvoidanceExpectations.tables.flatMap((table) => {
+    const levels = AVOIDANCE_LEVELS.map((level) => {
+      const { strength, step } = table.levels.find((candidate) => candidate.key === level.key)!;
+      return { ...level, strength, step };
+    });
+    return table.rows.map((row) => [JSON.stringify(row.levels), levels, row] as const);
   });
 
-  it.each(roadAvoidanceExpectations.rows.map((row) => [JSON.stringify(row.levels), row] as const))(
-    "%s",
-    (_name, row) => {
-      const rowLevels = row.levels as unknown as Record<string, (typeof AVOIDANCE_LEVELS)[number]["key"]>;
-      const choice = avoidanceChoiceOf(
-        roadClassCatalog({
-          avoidance: { levels, rows: Object.keys(rowLevels).map((key) => avoidanceRow(key, key.split(".")[0]!)) },
-        }).avoidance,
-        rowLevels,
-        "light",
-        () => true,
-      );
-      const layer = build({
-        layers: Object.keys(row.road).map((section) => roadMapLayer(section)),
-        avoidance: choice,
-        avoidanceShown: true,
-        basemapRoadWidth: () => ["literal", 1],
-      }).layers.find((candidate) => candidate.role === ROAD_AVOIDANCE_ROLE)!;
-      expect(matchesFilter(layer.filter, row.road)).toBe(true);
-      expect(evaluate(layer.paint["line-color"], row.road)).toBe(
-        choice.levels.find((level) => level.key === row.level)!.color,
-      );
-    },
-  );
+  it("表は空でない", () => {
+    expect(cases.length).toBeGreaterThan(0);
+  });
+
+  it.each(cases)("%s", (_name, levels, row) => {
+    const rowLevels = row.levels as unknown as Record<string, (typeof AVOIDANCE_LEVELS)[number]["key"]>;
+    const choice = avoidanceChoiceOf(
+      roadClassCatalog({
+        avoidance: { levels, rows: Object.keys(rowLevels).map((key) => avoidanceRow(key, key.split(".")[0]!)) },
+      }).avoidance,
+      rowLevels,
+      "light",
+      () => true,
+    );
+    const layer = build({
+      layers: Object.keys(row.road).map((section) => roadMapLayer(section)),
+      avoidance: choice,
+      avoidanceShown: true,
+      basemapRoadWidth: () => ["literal", 1],
+    }).layers.find((candidate) => candidate.role === ROAD_AVOIDANCE_ROLE)!;
+    expect(matchesFilter(layer.filter, row.road)).toBe(true);
+    expect(evaluate(layer.paint["line-color"], row.road)).toBe(
+      choice.levels.find((level) => level.key === row.level)!.color,
+    );
+  });
 });
 
 describe("2つ以上の区分に当たる道", () => {
