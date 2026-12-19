@@ -154,7 +154,7 @@ describe("ルートを作る", () => {
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     rightClickMap(HERE);
     // 時刻は、出発時刻を含むレンズのコマの印で送る。
-    await waitFor(() => expect(inspections[0]?.body).toMatchObject({ speed_kmh: 25, frame: "departure" }));
+    await waitFor(() => expect(inspections.at(-1)?.body).toMatchObject({ speed_kmh: 25, frame: "departure" }));
     await user.click(screen.getByRole("button", { name: translate("route.panels.open") }));
     jobs.respond([FIRST], LOOP_CONDITIONS);
     expect(await generate(user)).toMatchObject({ assumed_speed_kmh: 25, start_time: departure.toISOString() });
