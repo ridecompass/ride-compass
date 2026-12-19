@@ -70,7 +70,7 @@ export default function PointRow({
       <Button
         variant="menu"
         size="bare"
-        className="min-h-[calc(var(--spacing-row)-2*var(--spacing-row-border))] min-w-0 flex-[1_1_12rem] shrink gap-2 text-left whitespace-normal leading-normal"
+        className="min-h-[calc(var(--spacing-row)-2*var(--spacing-row-border))] min-w-0 flex-[1_1_10rem] shrink gap-2 text-left whitespace-normal leading-normal"
         aria-label={t("route.pointRow.name", { title, name: name ?? t("route.points.unset") })}
         aria-pressed={selected}
         onClick={() => onOpen("search", null)}
