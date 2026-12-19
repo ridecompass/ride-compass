@@ -105,9 +105,9 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
       { line: NORTH_SOUTH_SEGMENT, header: SEGMENT_HEADER },
     );
 
-  // 区間の下か上に小窓が入るなら、地図は動かない。生成で収めた区間は板の上の空きいっぱいに映り小窓の入る所が無いので、2段引いて作る。
+  // 区間の下か上に小窓が入るなら、地図は動かない。生成で収めた区間は板の上の空きいっぱいに映り小窓の入る所が無いので、引いて作る（2段では、小窓の下のボタンの段の分だけ入らない）。
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
-  await page.evaluate(() => window.__liveMap().jumpTo({ zoom: window.__liveMap().getZoom() - 2 }));
+  await page.evaluate(() => window.__liveMap().jumpTo({ zoom: window.__liveMap().getZoom() - 3 }));
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
   const fitted = await camera();
   await clickFeature(page, "routeSegment");
