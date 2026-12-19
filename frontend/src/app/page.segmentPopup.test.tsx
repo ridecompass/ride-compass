@@ -203,7 +203,7 @@ describe("区間の小窓", () => {
     expect([xs[0], xs[xs.length - 1]]).toEqual([0, width]);
   });
 
-  it("規制のタブは、道を通る間の規制を先に、交差点の規制を番号付きで後に1件1行で並べ、交差点の位置に同じ番号の印を地図に出す", async () => {
+  it("規制のタブは、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、その所に同じ番号の印を地図に出す", async () => {
     const noPlace = { latitude: null, longitude: null, bearing_deg: null, exit_bearing_deg: null };
     const regulated = makeRouteSegment({
       regulations: [
@@ -217,6 +217,15 @@ describe("区間の小窓", () => {
           exit_bearing_deg: null,
         },
         { label: "通行止め", when: "月〜金 7:30〜9:00", place: "edge", ...noPlace },
+        {
+          label: "一方通行",
+          when: "いつも",
+          place: "edge",
+          latitude: 35.02,
+          longitude: 139.03,
+          bearing_deg: 90,
+          exit_bearing_deg: null,
+        },
         {
           label: "右折禁止",
           when: "いつも",
@@ -250,7 +259,8 @@ describe("区間の小窓", () => {
     ).toEqual([
       ["", "通行止め", "月〜金 7:30〜9:00"],
       ["1", "一時停止", `いつも ${translate("route.segment.regulationHeading", { direction: "南西" })}`],
-      ["2", "右折禁止", "いつも"],
+      ["2", "一方通行", "いつも"],
+      ["3", "右折禁止", "いつも"],
     ]);
     expect(
       within(panel).getByRole("button", {
@@ -268,7 +278,8 @@ describe("区間の小窓", () => {
     await waitFor(() =>
       expect(marks()).toEqual([
         ["1", { latitude: 35.01, longitude: 139.02 }],
-        ["2", { latitude: 35.03, longitude: 139.04 }],
+        ["2", { latitude: 35.02, longitude: 139.03 }],
+        ["3", { latitude: 35.03, longitude: 139.04 }],
       ]),
     );
 
