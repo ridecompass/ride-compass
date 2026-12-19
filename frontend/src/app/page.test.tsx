@@ -377,14 +377,18 @@ describe("ルートを作る", () => {
     const row = (label: string) => within(list()).getByRole("checkbox", { name: label });
     expect(level("pass")).toBeChecked();
     expect(allLevels()).toBeChecked();
+    const clearFilters = () => within(list()).getByRole("button", { name: translate("map.overlay.clearFilters") });
+    await user.click(row("舗装"));
+    expect(clearFilters()).toBeDisabled();
     await user.click(allLevels());
     expect(level("avoid")).not.toBeChecked();
+    expect(clearFilters()).toBeEnabled();
     expect(row("砂利")).toBeChecked();
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
     await user.click(level("avoid"));
     expect(within(levels()).getByText(avoidanceLevelName("avoid"))).toBeInTheDocument();
     expect(allLevels()).toHaveAttribute("aria-checked", "mixed");
-    expect(row("舗装")).not.toBeChecked();
+    expect(row("舗装")).toBeChecked();
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
 
     // 種類ごとに戻すと、区分の色で描き、避け方を変える口を出さない。

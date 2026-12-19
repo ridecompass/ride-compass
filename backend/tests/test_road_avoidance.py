@@ -71,9 +71,11 @@ SYMMETRIC = multipliers(1.024, 0.9765625)
     [
         (1.131401115077934, 0.8838598324442317,
          [{"pass"}, {"slight_prefer"}, {"slight_avoid"}, {"prefer"}, {"avoid"}, {"exclude"}]),
+        (1.0000001415482356, 0.9999998584517844,
+         [{"pass"}, {"slight_prefer"}, {"slight_avoid"}, {"prefer"}, {"avoid"}, {"exclude"}]),
         (1.0, 0.8, [{"pass", "slight_avoid", "avoid"}, {"slight_prefer"}, {"prefer"}, {"exclude"}]),
     ],
-    ids=["小数第9位の丸めの境を挟む逆数の組", "なるべく避けるを1倍にした段"],
+    ids=["小数第9位の丸めの境を挟む逆数の組", "1に近い逆数の組", "なるべく避けるを1倍にした段"],
 )
 def test_levels_that_change_the_travel_time_equally_are_equally_strong(avoid, prefer, weakest_first):
     """所要時間を同じだけ変える好む段と避ける段は避ける側が強く（1つ目。強さが浮動小数の誤差で分かれると、同じ道で効く段が

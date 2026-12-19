@@ -55,8 +55,8 @@ def level_multipliers(tuning: Tuning) -> dict[AvoidanceLevel, float]:
     }
 
 
-#: 倍率の対数の絶対値を同じ強さと見る相対の幅。10進で逆数の組の較正値が浮動小数で分かれる差（数ulp）より広く、較正値として
-#: 意味のある差より狭い。
+#: 倍率の対数の絶対値を同じ強さと見る差の幅。10進で逆数の組の較正値が浮動小数で分かれる差（倍率の数ulpで、1に近い倍率でも
+#: 対数の差の絶対の大きさは変わらないので、相対でなく絶対で取る）より広く、較正値として意味のある差より狭い。
 SAME_STRENGTH_TOLERANCE = 1e-9
 
 
@@ -71,7 +71,7 @@ def level_strengths(multipliers: Mapping[AvoidanceLevel, float]) -> dict[Avoidan
     # 同じ強さの組の、一番小さい大きさ（小さい順）。
     groups: list[float] = []
     for value in sorted(map(magnitude, multipliers)):
-        if not groups or not math.isclose(value, groups[-1], rel_tol=SAME_STRENGTH_TOLERANCE):
+        if not groups or not math.isclose(value, groups[-1], rel_tol=0, abs_tol=SAME_STRENGTH_TOLERANCE):
             groups.append(value)
 
     def strength(level: AvoidanceLevel) -> tuple[int, bool]:

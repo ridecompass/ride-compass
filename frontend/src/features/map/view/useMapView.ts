@@ -284,7 +284,7 @@ export function useMapView({
           ...Object.fromEntries(chips.map((chip) => [chip.id, false])),
         }));
       },
-      anyLegendHidden: chips.some(isLegendFiltered),
+      anyLegendHidden: chips.some(isLegendFiltered) || avoidanceColoring.levelsFiltered,
       // 最初に隠す行を持つ層も、空の並びで「出す」と覚える。
       onShowAllLegendRows: () => setHidden((prev) => Object.fromEntries(Object.keys(prev).map((key) => [key, []]))),
       open: overlayOpen,
