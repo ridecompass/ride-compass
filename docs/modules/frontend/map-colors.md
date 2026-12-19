@@ -165,4 +165,3 @@ ON/OFFで入れ替わる）。
   （`lib/mapTheme.ts: semanticColorsOn`。ルートの線）と、`features/map/scene/groups/regulationLayers.ts`（規制の参考の層の縞・帯・点。地図の絵は地の明るさごとに別のidで作る——同じidの絵は描き直されない）と、`features/map/scene/groups/footpaths.ts: footpathColor`（歩行者用の道の線）。
   縁取りを持たずに地へ直に塗る役割の色は、どちらの地に対してもコントラスト比3:1を割らない。割ってよい役割と地は、理由とともに`domain/display_palette.py: GROUND_CONTRAST_EXEMPTIONS`が持つ（縁取り・白い縁の上に描く印、絵の台の上の色、片方の地でだけ描く色等）。
   道のりのグラフ等、地図の外の部品はパネルの上にあるので、明るい地用の色を使う。
-- **道路タブの段を道に塗っている間も、基礎地図はそのまま出す**（灰色に薄めると、塗った道の周りの地図が読めなくなる）。
