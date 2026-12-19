@@ -50,7 +50,7 @@ function createOnFootMark(): maplibregl.Marker {
 export function useTurnMark(mapRef: RefObject<MapLibreMap | null>, turn: TurnMarkPoint | null): ReactNode {
   const at: [number, number] | null = turn === null ? null : [turn.longitude, turn.latitude];
   const element = useMapMarker(mapRef, at, createTurnMark, turn?.shape.upDeg ?? 0);
-  // 札の後に置き、札の上に重ねる。
+  // 札より後に置くので、札の上に重なる。
   const badge = useMapMarker(mapRef, turn?.onFoot ? at : null, createOnFootMark);
   const direction = turn?.direction ?? null;
   const onFoot = turn?.onFoot ?? false;
