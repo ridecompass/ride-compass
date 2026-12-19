@@ -325,6 +325,7 @@ function HomeMap({ open }: { open: boolean }) {
               profileLayers={profileLayers}
               rideArrivalClock={warningRoute?.clock ?? null}
               tapMode={tapMode}
+              routeMarksShown={panels.routeMarksShown}
               selectionOwner={mapSelectionOwner}
               focusPoint={focusPoint}
               onFocusPoint={setFocusPoint}

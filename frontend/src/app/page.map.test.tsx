@@ -89,6 +89,26 @@ describe("地図で扱えること", () => {
     expect(spotButton("destination")).toBeEnabled();
   });
 
+  it("地点のピンは「ルート設定」を出している間だけ（列を畳んでも）出してつかめ、候補を見ている間は出さない", async () => {
+    const { user } = renderHome();
+    await placeOnMap(user, DESTINATION, "destination");
+    const pin = () => marksAt(DESTINATION)[0];
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
+    expect(pin()).toMatchObject({
+      draggable: true,
+      element: expect.objectContaining({ style: expect.objectContaining({ visibility: "visible" }) }),
+    });
+
+    await user.click(screen.getByRole("button", { name: translate("route.panels.open") }));
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(heading("outcome")).toHaveAccessibleDescription(translate("common.operatingOnMap")));
+    expect(pin()).toMatchObject({
+      draggable: false,
+      element: expect.objectContaining({ style: expect.objectContaining({ visibility: "hidden" }) }),
+    });
+  });
+
   it("PC の左の列は最後に触った区分が効いてその題に添える", async () => {
     const { user } = renderHome();
     expect(heading("outcome")).not.toHaveAccessibleDescription();

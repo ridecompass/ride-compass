@@ -96,7 +96,7 @@
 | `features/route/useSpliceOptions.ts` | 区間の乗り換えの編集で、いまの組み合わせ（元の候補へ適用した乗り換えを当てた形。`features/route/routeSplice.ts: buildSplicedShape`）と、そこから次に選べる乗り換え先（`features/route/stretchAlternatives.ts: stretchAlternativeGroups`）と地図の帯（入れ替えると外れる今のルートの区間を添える）と、いま作っているルートを継いだ候補の区間で描く並び（`features/route/routeSplice.ts: splicedSegments`）を導く。区間を割る下限が無い間は乗り換え先を作らない |
 | `features/map/scene/groups/routes.ts`（乗り換え帯の箇所） | 他の候補が別の道を通る区間を地図へ帯で描き、**押すとその道を選べる**（`onSpliceStretchSelect`。選ぶ操作の中心を地図へ置く——パネルの行だけで選ばせると、どの行がどの帯かを目で対応づける必要がある。帯と当たり判定は役割`features/map/scene/groups/routes.ts: spliceBandLine`・`features/map/scene/groups/routes.ts: spliceBandHit`として宣言する）。選んでいない帯は破線、選んだ1本は帯の色の実線で描き、選んだ1本にだけ、入れ替えると外れる今のルートの区間を灰色で、その両端を帯の色の点で添える（端がピンと画面の上で重なると、ピンを隠さないよう輪にする。重なりは画素の距離で`MapView.tsx`が測る）。入れ替えた先は帯ではなく、いま作っているルートの区間として今のルートと同じ描き方で描かれ、外れた元の道は描かない。破線の刻みと点・輪の大きさは`backend/app/domain/map_display.py: ROUTE_SPLICE_DASH`・`backend/app/domain/map_display.py: ROUTE_SPLICE_END_PX`が持つ |
 | `features/map/scene/groups/routes.ts` | ルート候補・選択中ルート・区間色分け・乗り換え帯・選んだ区間の範囲の縁取りの宣言。状態から載るべきレイヤーの並びを返すだけで、地図を直接は触らない |
-| `features/map/scene/groups/bands.ts` | 走りたい所の帯の宣言（描いた幅の地上の長さの半透明の線・番号・描いた向きの矢印と、押す当たり）。ルートの線を覆わないよう、ルートの層より下に描く（`features/map/scene/buildScene.ts`の群の順） |
+| `features/map/scene/groups/bands.ts` | 走りたい所の帯の宣言（描いた幅の地上の長さの半透明の線・番号・描いた向きの矢印と、押す当たり）。ピンと同じく「ルート設定」を出している間だけ描く。ルートの線を覆わないよう、ルートの層より下に描く（`features/map/scene/buildScene.ts`の群の順） |
 | `features/map/MapView/useBandDrawing.ts`・`MapView/BandControls.tsx` | 走りたい所を描くモード（Terra Draw の自由描画を地図へ付け外しし、描き終えた線を幅と間引いた点にして返す）と、その間の操作の丸ボタン・押した帯の札、描く・選ぶ状態〔ペン・選んだ帯〕を持つフック`features/map/MapView/BandControls.tsx: useBandEditing`。`MapView`は帯の口を1つの値で受けてこのフックへ渡す（下記「走りたい所を描く」） |
 | `features/route/RouteForm/BandSection.tsx` | 条件の板の「走りたい所」の1行。押すと地図に描き始める（下記「走りたい所を描く」） |
 | `features/map/scene/groups/routeSources.ts` | ルートの線のソース（候補の参考線・選択中・区間・乗り換え帯・入れ替えると外れる区間とその両端・選んだ区間）の名前と中身（`features/map/scene/groups/routeSources.ts: routeSourceEntries`）。どのレイヤーがどのソースを描くかは`routes.ts`が決める |
@@ -378,8 +378,10 @@ distance・maxRoutesはいずれもstring stateのまま`useStoredConditions.ts`
 - 地図のピンは3つとも同じ白い丸（地図はダークの表示でも明るいので、テーマによらない。`features/map/MapView/useMapMarkers.tsx: createPinElement`）で、
   役割は中の記号とその色で見分ける（出発地はスタートの旗・経由地は番号・目的地はゴールの旗。出発地の記号は「現在地に移動」の現在地の記号と
   分ける——走行モードでは本物の現在地の印も出るため）。ピンは役割の名前（「出発地」「経由地 1」「目的地」）を読み上げ名に持ち、
-  区間の入れ替えの編集の間と走行中のロックの間を除いて**どれもつかんで動かせ**、動かすと「ルート設定」の条件へ移る。押すとピンの位置の地点の小窓を開く
-  （押しただけでは動かさず消さない。消すのは行の✕）。ほかの間はつかめず、押しても地図へそのまま通す。**行頭の印と地図のピンは同じ図形を使う**（`components/PinMark/PinMark.tsx`が中身・面・色を持ち、地図側は
+  **「ルート設定」を出している間（列や板を畳んでも）だけ出す**——ピンと走りたい所の帯は条件を置くためのもので、候補を見ている間と走行中に
+  出すと、地図を動かすつもりの指がピンをずらして条件を変える（`usePagePanels.ts: routeMarksShown`）。出ている間は、区間の入れ替えの編集の間と
+  走行中のロックの間を除いて**どれもつかんで動かせ**、動かすと「ルート設定」の条件へ移る。押すとピンの位置の地点の小窓を開く
+  （押しただけでは動かさず消さない。消すのは行の✕）。つかめない間は、押しても地図へそのまま通す。出発地のピンが現在地にあって出ていない間は、現在地の点を出す。**行頭の印と地図のピンは同じ図形を使う**（`components/PinMark/PinMark.tsx`が中身・面・色を持ち、地図側は
   Markerへ渡す要素へ中身をportalで描く）——同じものを2箇所で描くと、片方だけ直したときに
   行とピンが違う見た目になる。動かした終わりの押しは、MapLibre の`Marker`が動かす間ピンに押しを当てないので、
   選び直しや小窓にならない。

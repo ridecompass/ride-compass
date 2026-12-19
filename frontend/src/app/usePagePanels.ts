@@ -88,6 +88,9 @@ export function usePagePanels({
   // 走行中に帯の「ルート」で出した列は畳めない。
   const desktopPanels = !isMobile && panelsShown && (navigating || !sidebarCollapsed);
   const activePanel: Panel | null = (isMobile ? panelsShown : desktopPanels) ? shownPanel : null;
+  // 地図にルート設定の印（地点のピン・走りたい所の帯）を出すか。ルート設定を出している間で、畳んでも出す（設定しながら地図を
+  // 広げても、置いた所が見える）。候補を見ている間と、走行中にパネルを閉じている間は出さない。
+  const routeMarksShown = panelsShown && shownPanel === "routeSettings";
   // 区分の中を押す・中へ移ると、その区分が地図で効く。効いているかは包む要素の印で見せ、区分のクラスは変えない（変えると中の
   // 部品の見た目の見分けが、押すたびに変わる）。
   // 区分の中に置いても区分の操作に数えない部品（`PANEL_NEUTRAL_ATTRIBUTE`。パネル全体を畳む✕等）は、効いている区分を移さない
@@ -132,6 +135,7 @@ export function usePagePanels({
     desktopPanels,
     spliceScreen: isMobile && panelsShown ? splicePanel : null,
     activePanel,
+    routeMarksShown,
     touchPanel,
   };
 }

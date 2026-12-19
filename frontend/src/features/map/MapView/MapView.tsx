@@ -88,6 +88,8 @@ interface MapViewProps {
   destination: Coordinates | null;
   /** 地図を押したときの意味（効いているパネルが決める）。 */
   tapMode: MapTapMode;
+  /** 地点のピン（出発地・経由地・目的地）と走りたい所の帯を出すか。出さない間は、ピンと帯の押しも無い。 */
+  routeMarksShown: boolean;
   /** 地図に出した一時の選択の持ち主。変わると、開いている小窓を閉じる。 */
   selectionOwner: string | null;
   /** 地点の小窓のボタンで、押した所を出発地・経由地・目的地に置く・保存する（小窓は閉じる）。`name`は置く地点の名前。 */
@@ -202,6 +204,7 @@ export default function MapView({
   bandEditing,
   destination,
   tapMode,
+  routeMarksShown,
   selectionOwner,
   onSpotPlace,
   spotState,
@@ -253,9 +256,8 @@ export default function MapView({
     const map = mapRef.current;
     if (!map) return;
     const ends = spliceEndPoints(spliceStretches);
-    const pins = [location, ...waypoints, ...(destination === null ? [] : [destination])].map(
-      ({ longitude, latitude }) => [longitude, latitude] as [number, number],
-    );
+    const shownPins = routeMarksShown ? [location, ...waypoints, ...(destination === null ? [] : [destination])] : [];
+    const pins = shownPins.map(({ longitude, latitude }) => [longitude, latitude] as [number, number]);
     const update = () => {
       const onPin = ends.map((end) => {
         const at = map.project(end as [number, number]);
@@ -273,7 +275,7 @@ export default function MapView({
     return () => {
       map.off("moveend", update);
     };
-  }, [spliceStretches, location, waypoints, destination]);
+  }, [spliceStretches, routeMarksShown, location, waypoints, destination]);
   const { scene, interactiveLayerIds } = useMapScene({
     look,
     basemapRoadWidth,
@@ -288,10 +290,11 @@ export default function MapView({
     travelledKm: travelledKm === null ? null : shadedTravelledKm(travelledKm),
     selectedRouteSegment,
     routePath: side?.path ?? null,
-    bands: bandEditing.bands,
+    bands: routeMarksShown ? bandEditing.bands : [],
   });
   const tapsLocked = (ride?.locked ?? false) || bandEditing.drawing;
-  const bandEditor = useBandEditing(mapRef, bandEditing);
+  // 帯を出さない間は、選んだ帯の札も閉じる。
+  const bandEditor = useBandEditing(mapRef, routeMarksShown ? bandEditing : { ...bandEditing, bands: [] });
   // 地図で押して選んだ区間（グラフで選んだ区間と見分ける。グラフをなぞるたびに地図が跳ぶと、見ていた所を見失う）。
   const tappedSegment = useRef<SelectedRouteSegment | null>(null);
   // 地図のイベント（初期化のeffectで一度だけ登録する）が、いまのpropsを読むための参照。
@@ -355,7 +358,8 @@ export default function MapView({
     locationSource,
     waypoints,
     destination,
-    pointsEditable: tapMode === "open" && !tapsLocked,
+    pointsShown: routeMarksShown,
+    pointsEditable: routeMarksShown && tapMode === "open" && !tapsLocked,
     onOriginMove,
     onWaypointMove,
     onDestinationMove,

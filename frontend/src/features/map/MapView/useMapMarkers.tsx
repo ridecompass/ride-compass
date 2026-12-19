@@ -25,18 +25,31 @@ function createPinElement(role: PinRole, label?: string): HTMLDivElement {
   return el;
 }
 
-/** 地点の印を地図へ置き、つかんで動かす・押す操作を結ぶ。つかめるかは動かせる間だけで、あとから切り替える。 */
+/** 印を出すか・つかめるかを、印を作り直さずに当てる（出さない印は押しも受けない）。 */
+function applyPinState(marker: Marker, { shown, editable }: PinState) {
+  marker.setDraggable(editable);
+  const element = marker.getElement();
+  element.style.cursor = pinCursor(editable);
+  element.style.visibility = shown ? "visible" : "hidden";
+}
+
+interface PinState {
+  shown: boolean;
+  editable: boolean;
+}
+
+/** 地点の印を地図へ置き、つかんで動かす・押す操作を結ぶ。出すか・つかめるかは、あとから切り替える。 */
 function addPointMarker(
   map: MapLibreMap,
   point: Coordinates,
   element: HTMLDivElement,
-  editable: boolean,
+  state: PinState,
   handlers: { onMove: (coordinates: Coordinates) => void; onPress: (at: Coordinates) => boolean },
 ): Marker {
-  const marker = new maplibregl.Marker({ element, anchor: "center", draggable: editable })
+  const marker = new maplibregl.Marker({ element, anchor: "center" })
     .setLngLat([point.longitude, point.latitude])
     .addTo(map);
-  element.style.cursor = pinCursor(editable);
+  applyPinState(marker, state);
   marker.on("dragend", () => {
     const lngLat = marker.getLngLat();
     handlers.onMove({ latitude: lngLat.lat, longitude: lngLat.lng });
@@ -61,6 +74,8 @@ interface MapMarkersInputs {
   locationSource: LocationSource;
   waypoints: Coordinates[];
   destination: Coordinates | null;
+  /** 地点の印を出すか。 */
+  pointsShown: boolean;
   /** 地点をつかんで動かせ、押すとその地点の小窓を開くか。falseの間、印の押しは地図へ通す。 */
   pointsEditable: boolean;
   onOriginMove: (coordinates: Coordinates) => void;
@@ -76,7 +91,7 @@ interface MapMarkersInputs {
  */
 export function useMapMarkers(
   mapRef: RefObject<MapLibreMap | null>,
-  { location, locationSource, waypoints, destination, pointsEditable, ...handlers }: MapMarkersInputs,
+  { location, locationSource, waypoints, destination, pointsShown, pointsEditable, ...handlers }: MapMarkersInputs,
 ): ReactNode {
   const markerRef = useRef<Marker | null>(null);
   // 出発地点の印に当てた色の元。Markerは位置の更新で色を変えられないため、色が変わるときだけ作り直す。
@@ -89,14 +104,14 @@ export function useMapMarkers(
   const [waypointMarks, setWaypointMarks] = useState<HTMLDivElement[]>([]);
   const [destinationMark, setDestinationMark] = useState<HTMLDivElement | null>(null);
   // 印の操作（作ったときに一度だけ結ぶ）が、いまのpropsを読むための参照。
-  const latestProps = { pointsEditable, ...handlers };
+  const latestProps = { pinState: { shown: pointsShown, editable: pointsEditable }, ...handlers };
   const latest = useRef(latestProps);
   useEffect(() => {
     latest.current = latestProps;
   });
   // 印を押したとき。動かせる間だけ受けてその地点の小窓を開き、受けなければ地図へ通す。
   const pressPoint = (at: Coordinates) => {
-    if (!latest.current.pointsEditable) return false;
+    if (!latest.current.pinState.editable) return false;
     latest.current.onPinPress(at);
     return true;
   };
@@ -133,7 +148,7 @@ export function useMapMarkers(
         const color = originMarkColor(locationSource !== "default");
         const element = createPinElement("origin");
         setOriginMark({ element, color });
-        markerRef.current = addPointMarker(map, location, element, latest.current.pointsEditable, {
+        markerRef.current = addPointMarker(map, location, element, latest.current.pinState, {
           onMove: (coordinates) => {
             skipNextRevealRef.current = true;
             latest.current.onOriginMove(coordinates);
@@ -156,7 +171,7 @@ export function useMapMarkers(
       waypointMarkersRef.current.forEach((marker) => marker.remove());
       const elements = waypoints.map((_, index) => createPinElement("waypoint", String(index + 1)));
       waypointMarkersRef.current = waypoints.map((point, index) =>
-        addPointMarker(map, point, elements[index], latest.current.pointsEditable, {
+        addPointMarker(map, point, elements[index], latest.current.pinState, {
           onMove: (coordinates) => latest.current.onWaypointMove(index, coordinates),
           onPress: pressPoint,
         }),
@@ -167,14 +182,13 @@ export function useMapMarkers(
     runWhenStyleReady(map, applyWaypointMarkers);
   }, [mapRef, waypoints]);
 
-  // 印のつかめる/つかめないは、印を作り直さずに切り替える——出発地の印を作り直すeffect（上）はカメラ移動を伴うため、
+  // 印を出すか・つかめるかは、印を作り直さずに切り替える——出発地の印を作り直すeffect（上）はカメラ移動を伴うため、
   // パネルを切り替えるたびに地図が飛んでしまう。
   useEffect(() => {
     for (const marker of [markerRef.current, ...waypointMarkersRef.current, destinationMarkerRef.current]) {
-      marker?.setDraggable(pointsEditable);
-      if (marker) marker.getElement().style.cursor = pinCursor(pointsEditable);
+      if (marker) applyPinState(marker, { shown: pointsShown, editable: pointsEditable });
     }
-  }, [pointsEditable]);
+  }, [pointsShown, pointsEditable]);
 
   // 目的地の印。
   useEffect(() => {
@@ -189,7 +203,7 @@ export function useMapMarkers(
       const element = createPinElement("destination");
       setDestinationMark(element);
 
-      destinationMarkerRef.current = addPointMarker(map, destination, element, latest.current.pointsEditable, {
+      destinationMarkerRef.current = addPointMarker(map, destination, element, latest.current.pinState, {
         onMove: (coordinates) => latest.current.onDestinationMove(coordinates),
         onPress: pressPoint,
       });

@@ -53,6 +53,8 @@ interface HomeMapPaneProps {
   /** 走行中に、選んだ候補の上の距離を通る見込みの時刻（ms）を返す関数（走行の帯の到着予想と同じもの）。無ければnull。 */
   rideArrivalClock: ((km: number) => number) | null;
   tapMode: MapTapMode;
+  /** 地図に地点のピンと走りたい所の帯を出すか。 */
+  routeMarksShown: boolean;
   /** 地図に出した一時の選択（選んだ区間・小窓）の持ち主のパネル。 */
   selectionOwner: string | null;
   /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。 */
@@ -86,6 +88,7 @@ export default function HomeMapPane({
   profileLayers,
   rideArrivalClock,
   tapMode,
+  routeMarksShown,
   selectionOwner,
   focusPoint,
   onFocusPoint,
@@ -184,6 +187,7 @@ export default function HomeMapPane({
         }}
         destination={conditions.destination}
         tapMode={tapMode}
+        routeMarksShown={routeMarksShown}
         selectionOwner={selectionOwner}
         onSpotPlace={onSpotPlace}
         spotState={spotState}
@@ -201,8 +205,8 @@ export default function HomeMapPane({
         }}
         focusPoint={focusPoint}
         zoomFocus={mapView.zoomFocus}
-        // 出発地のピンが現在地にあるときは、ピンが現在地を示すので点を重ねない。
-        here={place.originAtHere ? null : place.here}
+        // 出発地のピンが現在地にあって出ているときは、ピンが現在地を示すので点を重ねない。
+        here={place.originAtHere && routeMarksShown ? null : place.here}
         ride={riding.map}
         travelledKm={progress.km}
         turnPoint={upcomingTurn}
