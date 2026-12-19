@@ -33,7 +33,7 @@ export function ValueTile({ caption, value, quiet = false, className, ...props }
       variant="ghost"
       size="bare"
       className={cn(
-        "min-h-9 min-w-0 flex-none flex-col items-start justify-center gap-1 rounded-sm border-0 px-1 text-left first:-ml-1 last:-mr-1 hover:enabled:bg-surface-hover data-[state=open]:bg-accent-bg",
+        "min-h-9 min-w-0 flex-none flex-col items-start justify-center gap-1 rounded-sm border-0 px-1 text-left first:-ml-1 hover:enabled:bg-surface-hover data-[state=open]:bg-accent-bg",
         className,
       )}
       {...props}
