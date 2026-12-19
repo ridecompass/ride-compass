@@ -284,6 +284,8 @@ class RouteTurn(StrictModel):
     # その交差点に集まる道のうち、経路が入る道と出る道でないものの、交差点から離れる向き（真北から時計回りの度。昇順）。
     # 交差点から進めない道も入る。曲がる所の絵に、入らない道として描くための値。
     other_road_bearings_deg: list[float]
+    # 曲がった先の区間が、自転車を降りて進む（押して歩く・担いで運ぶ）区分か。
+    on_foot: bool
 
 
 class EvaluatedRoute(StrictModel):

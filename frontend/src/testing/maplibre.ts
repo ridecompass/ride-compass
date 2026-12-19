@@ -67,8 +67,14 @@ export interface MapOnScreen {
   sourceIds(): string[];
   /** GeoJSON のソースへ最後に渡された地物。ソースが無ければ空。 */
   sourceFeatures(sourceId: string): GeoJSON.Feature[];
-  /** 地図に置いた印。`screenRotationDeg`は画面で印を回している角度（上から時計回りの度）。 */
-  markers(): { coordinates: Coordinates; draggable: boolean; element: HTMLElement; screenRotationDeg: number }[];
+  /** 地図に置いた印。`screenRotationDeg`は画面で印を回している角度（上から時計回りの度）、`offset`は地点から画面でずらす量（右と下へのピクセル）。 */
+  markers(): {
+    coordinates: Coordinates;
+    draggable: boolean;
+    element: HTMLElement;
+    screenRotationDeg: number;
+    offset: [number, number];
+  }[];
   /** 地図を範囲へ寄せた（`fitBounds`）ときの範囲と倍率の上限を、寄せた順に。 */
   fits(): readonly FittedBounds[];
   /** 地図を`easeTo`で動かしたときの中心と倍率を、動かした順に。 */
@@ -124,6 +130,7 @@ function onScreen(map: StandInMap): MapOnScreen {
         draggable: marker.draggable,
         element: marker.element,
         screenRotationDeg: marker.screenRotationDeg(),
+        offset: marker.offset,
       })),
     fits: () => map.fits,
     eases: () => map.eases,

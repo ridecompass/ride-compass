@@ -222,7 +222,12 @@ export default function HomeMapPane({
         <MapOverlayControls {...mapView.overlayControls} />
         {streetViewAim !== null && <StreetViewAimBar aim={streetViewAim} onEnd={() => setStreetViewAim(null)} />}
         {upcomingTurn !== null && (
-          <TurnCard direction={upcomingTurn.direction} distanceM={upcomingTurn.distanceM} shape={upcomingTurn.shape} />
+          <TurnCard
+            direction={upcomingTurn.direction}
+            distanceM={upcomingTurn.distanceM}
+            shape={upcomingTurn.shape}
+            onFoot={upcomingTurn.onFoot}
+          />
         )}
         {navigating && <div ref={setRideNoticeHost} className="empty:hidden" />}
       </div>

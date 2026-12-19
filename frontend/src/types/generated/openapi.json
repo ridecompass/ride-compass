@@ -6908,6 +6908,10 @@
             },
             "type": "array",
             "title": "Other Road Bearings Deg"
+          },
+          "on_foot": {
+            "type": "boolean",
+            "title": "On Foot"
           }
         },
         "additionalProperties": false,
@@ -6917,7 +6921,8 @@
           "direction",
           "latitude",
           "longitude",
-          "other_road_bearings_deg"
+          "other_road_bearings_deg",
+          "on_foot"
         ],
         "title": "RouteTurn"
       },
