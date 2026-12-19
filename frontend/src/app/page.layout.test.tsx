@@ -225,7 +225,7 @@ describe("画面の枠", () => {
     expect(inset.layerPaint("background")?.["background-color"]).toBe(dark);
   });
 
-  it("PC の左の列は上から条件（距離の札）・「ルート生成」・候補の見出しの「走行開始」・カード・道のりのグラフの順に並び、負荷・道路は「詳細設定 ›」で地図の上の2枚目の板に開き、「条件へ戻る」で閉じる", async () => {
+  it("PC の左の列は上から条件（距離の札）・「ルート生成」・候補の見出しの「走行開始」・カード・道のりのグラフの順に並び、負荷・道路は「詳細設定」で地図の上の2枚目の板に開き、「条件へ戻る」で閉じる", async () => {
     jobs.respond([FIRST], LOOP_CONDITIONS);
     const { user } = renderHome();
     await generate(user);
