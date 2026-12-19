@@ -32,6 +32,7 @@ from app.domain.attributes import (
 from app.domain.elevation_profile import ProfileSpans
 from app.domain.graph import LeanEdge, edge_id_of, node_key
 from app.domain.geo import (
+    COORDINATE_DECIMALS,
     COORDINATE_UNITS_PER_DEGREE,
     KM_PER_DEGREE_LATITUDE,
     LatLon,
@@ -43,10 +44,12 @@ from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.msm import MsmGrid
 from app.domain.place_cells import covering_cell_ranges
 from app.domain.region import BoundingBox, SearchDisc, bbox_covering_points
+from app.domain.route import ROAD_BEARING_DEG_DECIMALS, RegulationNote
 from app.domain.road_classes import RoadClassDefinitions, class_columns, layer_columns
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.search_graph import EdgeValues, range_positions, run_starts
 from app.domain.stopwatch import elapsed_ms, start_timer
+from app.domain.traffic_regulation import RegulationPlace
 from app.domain.tuning import RIDER_HEIGHT_ID, ROUGHNESS_CAP_ID, Tuning
 from app.domain.wind_height import ROUGHNESS_LENGTH_M, WindHeights, height_factors
 
@@ -183,8 +186,8 @@ class RoadNetwork:
     reference_hit_forward: NDArray[np.int8]
     reference_hit_exit_key: NDArray[np.int64]
     reference_hit_note: NDArray[np.int32]
-    # 規制1件の（種類の名前, 効く時の文）（`domain/regulation_reference.py: reference_note`）。同じ組は1つにまとめてある。
-    reference_notes: tuple[tuple[str, str], ...]
+    # 規制1件の（種類の名前, 効く時の文, 当たる所）（`domain/regulation_reference.py: reference_note`）。同じ組は1つにまとめてある。
+    reference_notes: tuple[tuple[str, str, str], ...]
 
     # 場所の升目（`domain/place_cells.py`）ごとの区間の行の範囲。升目の鍵の昇順で、外接矩形の入る升目が同じ道の行は
     # `[place_cell_start, place_cell_start + place_cell_count)`に続いて並ぶ。
@@ -626,27 +629,69 @@ def edge_key(way: np.ndarray, segment: np.ndarray) -> np.ndarray:
     return np.asarray(way, dtype=np.int64) * _SEGMENT_SPAN + np.asarray(segment, dtype=np.int64)
 
 
-def reference_notes_along(network: RoadNetwork, rows: Sequence[int], *, directed: bool) -> list[tuple[tuple[str, str], ...]]:
-    """区間の行の並び`rows`の行ごとの、警察の台帳の写しの規制の（種類の名前, 効く時の文）（同じ組は1つ、当たりの順）。`directed`なら
-    並びを走る向きの道筋とみなし、その向きに効く当たりと、次の行へ曲がる所の当たりだけを数える（ルートの区間）。でなければ、
-    区間に当たった規制を向きと曲がる先によらず全部数える（地図で押した道）。"""
+def reference_notes_along(network: RoadNetwork, rows: Sequence[int], *, directed: bool) -> list[tuple[RegulationNote, ...]]:
+    """区間の行の並び`rows`の行ごとの、警察の台帳の写しの規制（同じものは1つ、当たりの順）。`directed`なら並びを走る向きの道筋と
+    みなし、その向きに効く当たりと、次の行へ曲がる所の当たりだけを数える（ルートの区間）。でなければ、区間に当たった規制を向きと
+    曲がる先によらず全部数える（地図で押した道）。"""
     hit_keys = network.reference_hit_key
     keys = edge_key(network.edge_way_id[list(rows)], network.edge_segment[list(rows)]) if len(rows) else np.zeros(0, np.int64)
     low, high = np.searchsorted(hit_keys, keys, side="left"), np.searchsorted(hit_keys, keys, side="right")
     found = []
     for index, (row, start, stop) in enumerate(zip(rows, low.tolist(), high.tolist(), strict=True)):
-        notes: dict[int, None] = {}
+        notes: dict[RegulationNote, None] = {}
         for hit in range(start, stop):
+            forward = int(network.reference_hit_forward[hit])
+            exit_key = int(network.reference_hit_exit_key[hit])
             if directed:
-                forward = int(network.reference_hit_forward[hit])
                 if forward != HIT_BOTH_WAYS and forward != int(network.edge_forward[row]):
                     continue
-                exit_key = int(network.reference_hit_exit_key[hit])
                 if exit_key >= 0 and (index + 1 >= len(rows) or exit_key != int(keys[index + 1])):
                     continue
-            notes[int(network.reference_hit_note[hit])] = None
-        found.append(tuple(network.reference_notes[note] for note in notes))
+            notes[_placed_reference_note(network, row, forward, exit_key, network.reference_notes[int(network.reference_hit_note[hit])])] = None
+        found.append(tuple(notes))
     return found
+
+
+def _placed_reference_note(network: RoadNetwork, row: int, forward: int, exit_key: int, note: tuple[str, str, str]) -> RegulationNote:
+    """区間の行`row`の区間に、効く向き`forward`・出る区間の鍵`exit_key`で当たった規制`note`（`reference_notes`の組）の、地図で指す所と向き。"""
+    label, when, place_value = note
+    place = RegulationPlace(place_value)
+    unplaced = RegulationNote(label=label, when=when, place=place, latitude=None, longitude=None, bearing_deg=None,
+                              exit_bearing_deg=None)
+    if forward == HIT_BOTH_WAYS:
+        return unplaced
+    # 当たりの向きが行の向きと同じか（違えば、同じ区間の逆向きの行として読む）。
+    along = forward == int(network.edge_forward[row])
+    if place is RegulationPlace.EDGE:
+        # 区間の規制が効く（通れない）のは当たりの向きなので、走れるのはその逆。
+        return unplaced.model_copy(update={
+            "latitude": _rounded_degrees(network.mid_lat_e7[row]), "longitude": _rounded_degrees(network.mid_lon_e7[row]),
+            "bearing_deg": _compass_deg(float(network.bearing_deg[row]) + (180.0 if along else 0.0))})
+    node = int(network.edge_to[row] if along else network.edge_from[row])
+    arrival = float(network.edge_end_bearing_deg[row]) if along else float(network.edge_start_bearing_deg[row]) + 180.0
+    return unplaced.model_copy(update={
+        "latitude": _rounded_degrees(network.node_lat_e7[node]), "longitude": _rounded_degrees(network.node_lon_e7[node]),
+        "bearing_deg": _compass_deg(arrival), "exit_bearing_deg": None if exit_key < 0 else _leaving_deg(network, exit_key, node)})
+
+
+def _leaving_deg(network: RoadNetwork, key: int, node: int) -> float | None:
+    """鍵`key`の区間を、ノード`node`から出ていく向き（度）。区間がそのノードにつながっていなければNone。"""
+    start, end = key_row_ranges(network, np.array([key]), np.array([key + 1]))
+    for row in range(int(start[0]), int(end[0])):
+        if int(network.edge_from[row]) == node:
+            return _compass_deg(float(network.edge_start_bearing_deg[row]))
+        if int(network.edge_to[row]) == node:
+            return _compass_deg(float(network.edge_end_bearing_deg[row]) + 180.0)
+    return None
+
+
+def _compass_deg(degrees: float) -> float | None:
+    """北から時計回りの`[0, 360)`の度（応答の桁へ丸める）。決まらない向き（NaN）はNone。"""
+    return None if np.isnan(degrees) else round(degrees % 360.0, ROAD_BEARING_DEG_DECIMALS) % 360.0
+
+
+def _rounded_degrees(value_e7: int) -> float:
+    return round(float(to_degrees(value_e7)), COORDINATE_DECIMALS)
 
 
 def key_rows(network: RoadNetwork, keys: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

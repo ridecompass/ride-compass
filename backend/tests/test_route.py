@@ -9,6 +9,7 @@
 """
 
 from bisect import bisect_right
+from functools import partial
 
 import pytest
 from hypothesis import given
@@ -177,3 +178,14 @@ def test_a_bin_lists_the_road_classes_of_its_segments_joining_equal_neighbours_a
     assert [b.road_classes for b in bins] == [
         {"surface": [stretch(distance_km=0.3, value="paved"), stretch(distance_km=0.3, value=None)]}]
 
+
+
+def test_a_bin_shows_a_one_way_along_its_roads_once_and_each_crossing_regulation_by_its_place():
+    """一方通行の道は区間ごとに当たるので、区間の数だけ並べると規制のタブも地図の番号の印も同じ規制で埋まる。交差点の規制は、
+    同じ種類でも交差点ごとに地図の別の所を指すので別に出す。"""
+    note = partial(route.RegulationNote, when="いつも", bearing_deg=90.0, exit_bearing_deg=None)
+    one_ways = [note(label="一方通行", place="edge", latitude=35.0, longitude=139.005 + i * 0.01) for i in range(3)]
+    stops = [note(label="一時停止", place="edge_end", latitude=35.0, longitude=139.01 + i * 0.01) for i in range(2)]
+    bins = _binned(_segments([0.1, 0.1, 0.1], regulations=[(one_ways[0], stops[0]), (one_ways[1], stops[1]), (one_ways[2],)]))
+
+    assert bins[0].regulations == [one_ways[1], stops[0], stops[1]]

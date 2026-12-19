@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Annotated, Any, Callable, Iterable, Literal, Mapping, Protocol, Sequence
 
 import numpy as np
-from pydantic import WithJsonSchema, computed_field
+from pydantic import ConfigDict, WithJsonSchema, computed_field
 
 from app.domain.attributes import ElevationAttribute
 from app.domain.lens_total import lens_values_with_total, round_lens_values
@@ -15,6 +15,7 @@ from app.domain.gradient import GRADIENT_VALUE_DECIMALS
 from app.domain.graph import LeanEdge
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.strict_model import StrictModel
+from app.domain.traffic_regulation import RegulationPlace
 
 #: 応答の距離（km）の桁。区間・ビン・候補の距離をこの桁へ丸める。
 DISTANCE_KM_DECIMALS = 2
@@ -167,12 +168,25 @@ class AvoidanceStretch(StrictModel):
 
 
 class RegulationNote(StrictModel):
-    """道の並びに当たった、警察の台帳の写しの規制1件（`domain/regulation_reference.py: reference_note`）。ルートは読まない参考。"""
+    """道の並びに当たった、警察の台帳の写しの規制1件（`domain/regulation_reference.py: reference_note`）。ルートは読まない参考。
+    同じ規制でも当たる所（区間・交差点）が違えば別の1件。"""
+
+    model_config = ConfigDict(frozen=True)
 
     # 規制の種類の名前（例: 「通行止め」）。
     label: str
     # 普通自転車も対象の組の効く時（例: 「月〜金 7:30〜9:00」「いつも」）。
     when: str
+    place: RegulationPlace
+    # 地図で規制を指す所: 区間を通る間の向きのある規制（一方通行）は区間の真ん中、区間の終わり・曲がる所は交差点。向きを持たない
+    # 区間の規制は道の全体に効くので、指す所を持たない（None）。
+    latitude: Latitude | None
+    longitude: Longitude | None
+    # 指す所での規制の向き（北から時計回りの度）。一方通行は走れる向き、区間の終わり・曲がる所は交差点へ入る向き。指す所が無いか、
+    # 向きが決まらなければNone。
+    bearing_deg: float | None
+    # 曲がる所の規制の、曲がってはいけない出る向き（度）。曲がる所でないか、出る区間を持たない当たりはNone。
+    exit_bearing_deg: float | None
 
 
 class SectionFacts(StrictModel):
@@ -241,8 +255,8 @@ class EdgeFacts:
     average_gradient_percent: float | None
     # 層のid→この道の区分の鍵（区分に入らない道はNone）。道1本の中で区分は変わらない。
     road_classes: dict[str, str | None]
-    # この道の規制の（種類の名前, 効く時の文）。
-    regulations: tuple[tuple[str, str], ...]
+    # この道の規制（`domain/road_network.py: reference_notes_along`）。
+    regulations: tuple[RegulationNote, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -514,6 +528,15 @@ def _merge_average_gradients(segments: Sequence[EdgeFacts]) -> float | None:
     return None if mean is None else round(mean, GRADIENT_VALUE_DECIMALS) + 0.0
 
 
+def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
+    """道の並びの規制（同じものは1つ、道の並びの順）。区間を通る間の規制は続く区間ごとに当たる（一方通行の道は区間の数だけ）ので、
+    種類と効く時が同じものを1つにし、当たった区間の真ん中のものの指す所を使う。"""
+    runs: dict[object, list[RegulationNote]] = {}
+    for note in dict.fromkeys(note for segment in segments for note in segment.regulations):
+        runs.setdefault((note.label, note.when) if note.place is RegulationPlace.EDGE else note, []).append(note)
+    return [run[len(run) // 2] for run in runs.values()]
+
+
 #: 道の事実のフィールドと、道の並びからその値を作る畳み方。`merge_section_facts`はこの表だけから道の事実を組み立てる。
 FACT_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeFacts]], object]] = {
     "geometry": _concat_segment_geometries,
@@ -526,8 +549,7 @@ FACT_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeFacts]], object]] = {
     "sustained_gradient_percent": _merge_sustained_gradients,
     "average_gradient_percent": _merge_average_gradients,
     "road_classes": _merge_road_classes,
-    "regulations": lambda segments: [{"label": label, "when": when} for label, when in dict.fromkeys(
-        note for segment in segments for note in segment.regulations)],
+    "regulations": _merge_regulations,
 }
 
 #: ビンのフィールドと、ビンに入る区間の並びからその値を作る畳み方。`_merge_segment_bin`はこの表だけからビンを組み立てる。
@@ -565,11 +587,11 @@ def facts_of_edges(
     line: tuple[list[list[float]], list[float], list[int]],
     elevation: Sequence[ElevationAttribute | None],
     road_classes: Sequence[dict[str, str | None]],
-    regulations: Sequence[tuple[tuple[str, str], ...]],
+    regulations: Sequence[tuple[RegulationNote, ...]],
 ) -> list[EdgeFacts]:
     """道の並び`edges`の、道1本ずつの事実。線と点ごとの道のりは、並び全体の線（`line`は`concat_edge_geometries`の点・道のり・
     道の境界の位置）から道の境界で切り出す——別に組むと、道と全体の点がずれる。`elevation`（標高属性）と`road_classes`
-    （層のid→区分）と`regulations`（規制の（種類の名前, 効く時の文）。`domain/road_network.py: reference_notes_along`）は道の並びと同じ並び。"""
+    （層のid→区分）と`regulations`（`domain/road_network.py: reference_notes_along`）は道の並びと同じ並び。"""
     coordinates, point_distances_m, offsets = line
     facts = []
     for index, edge in enumerate(edges):

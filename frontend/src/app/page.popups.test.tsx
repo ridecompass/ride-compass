@@ -113,7 +113,10 @@ describe("地図の小窓", () => {
     // 重なった点は全部並べ、名前の無い点は種類の名前で並べる（名前の無い点は選べない）。
     clickMap(ELSEWHERE, [toilet, shop, cafe]);
     await waitFor(() => expect(pointPopupNames()).toEqual(["角の店", "峠の茶屋"]));
-    expect(within(pointPopup()).getByText(/^トイレ/)).toBeInTheDocument();
+    expect(within(pointPopup()).getByText(/^トイレ/, { selector: "li" })).toBeInTheDocument();
+    // 名前の無い点だけの小窓も、上の帯に種類を出す。
+    clickMap(ELSEWHERE, [toilet]);
+    await waitFor(() => expect(header(translate("map.popup.pointHeader"))).toHaveTextContent(/トイレ$/));
     // 束ねた代表点は、中の名前のある店を1行ずつ、名前の無い残りを数を添えた1行で並べる。
     clickMap(ELSEWHERE, [
       supplyPoint({
@@ -130,10 +133,13 @@ describe("地図の小窓", () => {
     expect(
       within(pointPopup()).getByText(translate("common.mapPopup.facilityCount", { count: "2" }), { exact: false }),
     ).toBeInTheDocument();
-    // 束ねた点は、行を押して選ぶまで置けず、選ぶとその点の元データの鍵を出す。
-    expect(spotButton("destination")).toBeDisabled();
+    // ルートを作った後は出発・経由・目的に置けず、保存だけを出す。束ねた点は、行を押して選ぶまで保存できず、選ぶとその点の元データの鍵を出す。
+    expect(
+      within(screen.getByRole("group", { name: translate("map.popup.spotActions") })).getAllByRole("button"),
+    ).toEqual([spotButton("save")]);
+    expect(spotButton("save")).toBeDisabled();
     await user.click(within(pointPopup()).getByRole("button", { name: "駅前の店" }));
-    expect(spotButton("destination")).toBeEnabled();
+    expect(spotButton("save")).toBeEnabled();
     expect(within(pointPopup()).getByText("overture_place/2")).toBeInTheDocument();
 
     clickMap(ELSEWHERE);

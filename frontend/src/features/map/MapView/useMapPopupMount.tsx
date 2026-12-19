@@ -5,12 +5,13 @@ import { createPortal } from "react-dom";
 import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
-import { POPUP_HANDLE_ATTRIBUTE } from "@/components/MapPopup/MapPopupParts";
-import { visiblePadding } from "@/lib/routeFit";
+import { POPUP_HANDLE_ATTRIBUTE, type PopupMapMark } from "@/components/MapPopup/MapPopupParts";
+import { cameraPadding, visiblePadding } from "@/lib/routeFit";
 import { visibleScreenBox } from "@/features/map/MapView/mapCamera";
 import MapPopupContent, { type MapPopupContentProps } from "@/features/map/MapView/MapPopupContent";
 import { popupBesideLine, popupInsideVisible, type ScreenBox } from "@/features/map/MapView/popupPlacement";
 import { INSPECTED_POINT_EXTENT_PX } from "@/features/map/scene/groups/roadLines";
+import { POPUP_MAP_MARK_EXTENT_PX, POPUP_MAP_MARK_RADIUS_PX } from "@/features/map/MapView/usePopupMapMarks";
 import type { MapPopup, MapPopupControls, PopupTarget, Shape } from "@/features/map/MapView/useMapPopups";
 import type { SelectedRouteSegment } from "@/types/route";
 import { FloatingWindowBody, useEscapeToClose, useFloatingWindow } from "@/components/ui/windowLayers";
@@ -30,10 +31,15 @@ const POPUP_EDGE_PX = 12;
 const POPUP_MAX_WIDTH = `calc(100% - ${POPUP_EDGE_PX * 2}px)`;
 
 /**
- * ずらした小窓が、見えている所に残す幅と高さ（px）。上の帯の右端の操作（「この地点を地図の中心に表示」と×。
- * `components/MapPopup/MapPopupParts.tsx: PopupHeader`）より広く残し、つまんで戻せる所が見えているようにする。
+ * ずらした小窓が、地図の枠の中で下の板より上に残す、左上からの幅と高さ（px）。幅は上の帯の右端の操作（「この地点を地図の中心に表示」と×。
+ * `components/MapPopup/MapPopupParts.tsx: PopupHeader`）より広く、高さは上の帯の高さより高く残し、つまんで戻せる所が見えているようにする。
  */
-const DRAGGED_POPUP_KEEP_PX = 224;
+const DRAGGED_POPUP_KEEP = { width: 224, height: 48 };
+
+/** ずらした小窓を押し込める所: 地図の枠のうち、下の板（下の辺に沿って半分以上を覆う部品）より上。 */
+function draggedArea(canvas: HTMLElement): ScreenBox {
+  return { left: 0, top: 0, right: canvas.clientWidth, bottom: canvas.clientHeight - cameraPadding(canvas).bottom };
+}
 
 /** 押した所を指さない（ずらした・押し込めた）小窓に付ける印。矢印を隠す（`app/globals.css`）。 */
 const FREE_POPUP_CLASS = "map-popup-free";
@@ -49,6 +55,8 @@ type MapPopupMountOptions = Omit<MapPopupContentProps, "popup" | "shape"> & {
   onMakeRoom: (shape: Shape, reserveBelowPx: number) => void;
   /** 走行中に地図への触れを受け付けないロックの間か。小窓の中（×・つまみ・寄せるボタン）も押せない。 */
   locked: boolean;
+  /** 地図に出している番号の印。小窓が印を指すときは、印の分だけ離す（区間の小窓は区間の端の交差点を指しうる）。 */
+  mapMarks: readonly PopupMapMark[];
 };
 
 function targetOf(popup: MapPopup, segmentPath: Shape | null): PopupTarget {
@@ -72,9 +80,12 @@ export function useMapPopupMount(
     onFocus,
     onSpotPlace,
     spotState,
+    placing,
     tappedSegment,
     onMakeRoom,
     locked,
+    mapMarks,
+    onMapMarks,
   }: MapPopupMountOptions,
 ): ReactNode {
   const onMap = shown !== null && (shown.kind !== "segment" || segmentDetail !== null) ? shown : null;
@@ -99,12 +110,12 @@ export function useMapPopupMount(
     if (popupElement.current !== null) popupElement.current.inert = locked;
   }, [locked]);
   // 器を作ったあとに変わる値（区間の選び・区間の形）は、置き直すときに読む。
-  const latest = useRef({ onMap, segmentPath, onMakeRoom });
+  const latest = useRef({ onMap, segmentPath, onMakeRoom, mapMarks });
   const placeRef = useRef<(() => void) | null>(null);
   useEffect(() => {
-    latest.current = { onMap, segmentPath, onMakeRoom };
+    latest.current = { onMap, segmentPath, onMakeRoom, mapMarks };
     placeRef.current?.();
-  }, [onMap, segmentPath, onMakeRoom]);
+  }, [onMap, segmentPath, onMakeRoom, mapMarks]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -188,7 +199,8 @@ export function useMapPopupMount(
     // 一番下か一番上の点を指し、その外側へ出す（MapLibreの小窓は点を指すだけで、線を避けない）。ずらした後は、押した所からのずれを
     // 保つ（地図を動かすと一緒に動く）。ずらす前は、見えている所からはみ出す分を内側へ押し込める——MapLibreは向きを選ぶだけで中へは
     // ずらさないので、上にも下にも収まらない背の高い小窓や、端の近くで開いた小窓が画面の外へ出る。ずらした後は、上の帯の一部が
-    // 見えている所に残る分だけ押し込める——全体を押し込めると、地図の幅いっぱいの小窓は横へずらせない。
+    // 地図の枠の中で下の板より上に残る分だけ押し込め、上の段・右の列の操作には重ねてよい——全体を押し込めると、地図の幅いっぱいの
+    // 小窓は横へずらせず、重ねた部品を避けると利用者が見たい所へ置けない。
     function place() {
       const current = latest.current.onMap;
       if (current === null) return;
@@ -202,15 +214,27 @@ export function useMapPopupMount(
         popup.options.anchor = beside?.anchor;
         if (beside !== null) lngLat = beside.lngLat;
         popup.removeClassName(FREE_POPUP_CLASS);
-        popup.setOffset(popupGapOf(current));
+        popup.setOffset(popupGapOf(current) + (markedAt(lngLat) ? POPUP_MAP_MARK_EXTENT_PX : 0));
       } else placeFree(moved);
       popup.setLngLat(lngLat);
       const box = popupBox();
-      const frame = { left: POPUP_EDGE_PX, right: shownMap.getCanvas().clientWidth - POPUP_EDGE_PX };
-      const inside = popupInsideVisible(box, visible, frame, moved === null ? undefined : DRAGGED_POPUP_KEEP_PX);
+      const canvas = shownMap.getCanvas();
+      const frame = { left: POPUP_EDGE_PX, right: canvas.clientWidth - POPUP_EDGE_PX };
+      const inside =
+        moved === null
+          ? popupInsideVisible(box, visible, frame)
+          : popupInsideVisible(box, draggedArea(canvas), frame, DRAGGED_POPUP_KEEP);
       if (inside === null || (inside.left === box.left && inside.top === box.top)) return;
       const at = shownMap.project(lngLat);
       placeFree([inside.left - at.x, inside.top - at.y]);
+    }
+    /** 地点`at`に番号の印があるか（画面で印の丸に重なるか）。 */
+    function markedAt(at: [number, number]): boolean {
+      const point = shownMap.project(at);
+      return latest.current.mapMarks.some(({ longitude, latitude }) => {
+        const mark = shownMap.project([longitude, latitude]);
+        return Math.hypot(mark.x - point.x, mark.y - point.y) <= POPUP_MAP_MARK_RADIUS_PX;
+      });
     }
     placeRef.current = place;
     place();
@@ -293,6 +317,8 @@ export function useMapPopupMount(
         onFocus={onFocus}
         onSpotPlace={onSpotPlace}
         spotState={spotState}
+        placing={placing}
+        onMapMarks={onMapMarks}
       />
     </FloatingWindowBody>,
     mount.container,
