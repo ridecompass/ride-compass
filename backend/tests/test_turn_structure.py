@@ -415,8 +415,8 @@ def test_a_turn_takes_its_share_of_the_wait_and_of_the_kickoff():
 @pytest.mark.parametrize(("pair", "expected"), [
     (("SC", "CN"), (43.0, 1.0)),  # 走る道から直進で入る
     (("EC", "CN"), (3.0 + 43.0, 1.0)),  # 右折で入る: 曲がりの減速に足し、漕ぎ出しは乗り直す1回
-    (("WC", "CN"), (5.0, 0.75)),  # 押して歩く道どうし: 降りたままなので足さない
-    (("NC", "CE"), (5.0, 0.75)),  # 押して歩く道から出る: 乗り直しは入る所で数え済み
+    (("WC", "CN"), (5.0, 0.0)),  # 押して歩く道どうし: 降りたままなので足さず、漕ぎ出しも無い
+    (("NC", "CE"), (5.0, 0.0)),  # 押して歩く道から出る: 乗り直しは入る所で数え済み
 ])
 def test_entering_a_road_ridden_on_foot_adds_one_dismount(pair, expected):
     graph = make_graph(PLUS_NODES, PLUS_EDGES)

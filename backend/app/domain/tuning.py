@@ -168,7 +168,7 @@ ELEVATION_PROFILE_TOLERANCE_ID = "elevation.profile_tolerance_m"
 
 
 TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
-    # --- 曲がる所の出来事（方位差で決まる。種類は`domain/stop_events.py: STOP_EVENT_KINDS`が正本） ---
+    # --- 道から道へ移る所の出来事（方位差と入る道で決まる。種類は`domain/stop_events.py: STOP_EVENT_KINDS`が正本） ---
     *_event_group_parameters("turn"),
     TuningParameter(
         "turn.straight_max_deg",

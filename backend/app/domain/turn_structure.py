@@ -174,7 +174,7 @@ def build_turn_expanded_structure(
 
     `on_foot`は状態ごとの、自転車を降りて進む道（押して歩く・担いで運ぶ区分）か。降りて進まない状態から降りて進む状態への遷移に、降りて乗る出来事（`TurnCostSpec.dismount`）の時間を足す。乗り直す所は数えないので、降りて進む道が
     何本に分かれていても1回になる。漕ぎ出しは乗り直す1回で、入る所で止まる曲がりの漕ぎ出しは起きない（降りて歩き出す）ので、
-    曲がる所の漕ぎ出しと大きい方を数える。
+    曲がる所の漕ぎ出しと大きい方を数える。降りて進む道からの遷移（道の中と出る所）は、乗り直しを入る所で数え済みなので漕ぎ出しを数えない。
 
     ターンの費用に要る入力はすべて引数で受け取り、**`None`を受け取らない**。既定を持たせても
     実行時に`None`を許しても、渡し忘れた呼び出しが「待ちの表の升が引かれない」構造を
@@ -262,7 +262,9 @@ def _expand_turns(
             group = inside if in_place else group_of_facts[int(signal), int(large), int(below)]
             code = kind + _KIND_COUNT * group
             seconds, kickoffs = seconds_table[code], kickoffs_table[code]
-            if on_foot[target] and not on_foot[state]:
+            if on_foot[state]:
+                kickoffs = 0.0
+            elif on_foot[target]:
                 seconds += dismount_seconds
                 kickoffs = max(kickoffs, dismount_kickoffs)
             target_state[position + k] = target
