@@ -25,6 +25,12 @@ import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 // 見出しの中は行の小見出しで分け、選べない行（自転車が通れない道）は目盛りを並べず名前だけを並べる。行・見出し・小見出し・段の名前と
 // 色は画面の設定が配る。
 
+/** 避け方を地図の道の色で表示する切り替え。 */
+export interface OnMapToggle {
+  pressed: boolean;
+  onPressedChange: (pressed: boolean) => void;
+}
+
 interface HardFilterPanelProps {
   /** 行（選べない行を含む）・避け方と、行をまとめる見出し（画面の設定が配る。届くまでは行も避け方も無い）。 */
   avoidance: RoadAvoidanceView;
@@ -32,7 +38,7 @@ interface HardFilterPanelProps {
   roadAvoidance: RoadAvoidanceOverride;
   onRoadAvoidanceChange: (next: RoadAvoidanceOverride) => void;
   /** 避け方を地図の道の色で表示するか。地図の無い所（管理画面のひな形の編集）では渡さず、切り替えを出さない。 */
-  onMap?: { pressed: boolean; onPressedChange: (pressed: boolean) => void };
+  onMap?: OnMapToggle;
 }
 
 export default function HardFilterPanel({

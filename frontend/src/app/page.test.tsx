@@ -368,6 +368,14 @@ describe("ルートを作る", () => {
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
     await user.click(onMap());
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
+    // 押している間に一覧で層を隠すと、「地図に表示」が外れて一覧の設定が効く。
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await user.click(within(list()).getByRole("checkbox", { name: "路面" }));
+    await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
+    await user.keyboard("{Escape}");
+    expect(onMap()).toHaveAttribute("aria-pressed", "false");
+    await user.click(onMap());
+    await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
     await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
     await user.click(screen.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road }));

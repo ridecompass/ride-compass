@@ -309,7 +309,12 @@ export function useMapView({
         }
       : {}),
   });
-  const setShown = (id: string, on: boolean) => setLayerVisibility((prev) => ({ ...prev, [id]: on }));
+  // 一覧で層を出し入れしたら、「地図に表示」を外して一覧の設定を効かせる（外さないと、地図にだけ出した層を一覧で隠せない）。
+  const setShownLayers = (update: (prev: MapLayerVisibility) => MapLayerVisibility) => {
+    setLayerVisibility(update);
+    setRoadsOnMap(false);
+  };
+  const setShown = (id: string, on: boolean) => setShownLayers((prev) => ({ ...prev, [id]: on }));
   // 凡例に出ていない行の鍵（道路の色を避け方ごとにしている間の区分の外の行等）は、凡例でまとめて切り替えても残す。
   const setHiddenFor = (key: string, keys: readonly string[]) => {
     const listed = new Set(
@@ -342,7 +347,7 @@ export function useMapView({
       onLegendAxisSetHidden: setHiddenFor,
       onZoomToLayer: (id) => zoomTo(mapCatalog.layers.find((layer) => layer.id === id)?.minZoom),
       onHideAllLayers: () => {
-        setLayerVisibility((prev) => ({
+        setShownLayers((prev) => ({
           ...prev,
           ...Object.fromEntries(chips.map((chip) => [chip.id, false])),
         }));
