@@ -349,7 +349,6 @@ export default function HomeMapPane({
                 elevationGainM={profile.elevation_gain_m}
                 lens={mapView.look.lens}
                 mapTheme={mapView.look.mapTheme}
-                scaleKm={profile.distance_km}
                 progressKm={progress.km}
                 waypointKms={profile.waypoint_distances_km}
                 arrivalClock={rideArrivalClock}

@@ -72,7 +72,10 @@ describe("選んだ候補の中身", () => {
     const second = makeRouteSegment({ distance_km: 1 });
     const { results } = renderOutcome({
       results: resultsOf({
-        generated: [route("fast", { distance_km: 2, segments: [first, second] }), SLOW],
+        generated: [
+          route("fast", { distance_km: 2, segments: [first, second] }),
+          route("slow", { distance_km: 20, segments: [makeRouteSegment({ distance_km: 20 })] }),
+        ],
         selectedRouteSegment: { segment: second, latitude: 35, longitude: 139 },
       }),
     });
@@ -84,6 +87,29 @@ describe("選んだ候補の中身", () => {
     graph.focus();
     await userEvent.keyboard("{Home}");
     expect(results.selectSegment).toHaveBeenCalledWith(expect.objectContaining({ segment: first }));
+  });
+
+  it.each([
+    ["周回の短い候補", "origin", "loop", "fast"],
+    ["目的地までの短い候補", "destination", "destination", "fast"],
+    ["横軸の右端まで続く一番長い候補", null, "loop", "slow"],
+  ] as const)("%sを選ぶと、道のりのグラフの終わりに地図のピン（%s）を置く", (_, endRole, kind, selectedRouteId) => {
+    const segments = (km: number) => [makeRouteSegment({ distance_km: km })];
+    renderOutcome({
+      results: resultsOf({
+        generated: [
+          route("fast", { kind, distance_km: 2, segments: segments(2) }),
+          // 応答の距離は丸めた値で、区間の点ごとの道のりより少し長いことがある。
+          route("slow", { kind, distance_km: 5.004, segments: segments(5) }),
+        ],
+        selectedRouteId,
+      }),
+    });
+    const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) });
+    const pins = (["origin", "destination"] as const).filter((role) =>
+      within(graph.parentElement!).queryByRole("img", { name: pinMarkName(role) }),
+    );
+    expect(pins).toEqual(endRole === null ? [] : [endRole]);
   });
 
   it("道のりのグラフの経由地の印に、選んだ候補の区間の到着予想と所要時間から読んだ、着く見込みの時刻を添える", () => {

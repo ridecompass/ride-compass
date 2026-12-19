@@ -82,7 +82,7 @@ export const PAVED: RouteSegmentDetail = {
 
 type Props = ComponentProps<typeof RouteProfile>;
 
-/** `CLIMB`・`UNKNOWN`を2kmの横軸で描き、標高を重ねた図（`props`で上書きする）。 */
+/** `CLIMB`・`UNKNOWN`を描き、標高を重ねた図（`props`で上書きする）。 */
 export function profileElement(props: Partial<Props> = {}) {
   return (
     <RouteProfile
@@ -92,7 +92,6 @@ export function profileElement(props: Partial<Props> = {}) {
       elevationGainM={20}
       lens="unselected"
       mapTheme="light"
-      scaleKm={2}
       selected={null}
       layers={{ ids: ["elevation"], avoidance: { levels: [], rows: [] }, toggle: vi.fn() }}
       waypointKms={[]}
