@@ -17,15 +17,11 @@ export interface MapOverlay {
   rect: ScreenRect;
 }
 
-const MAP_OVERLAY_EDGE_ATTRIBUTE = "data-map-overlay-edge";
+/** 地図の上に重ねる部品へ付ける、覆う辺の印の属性。ルートを地図へ収めるとき・地点へ寄せるとき、印の部品がその辺から覆う幅を避ける。 */
+export const MAP_OVERLAY_EDGE_ATTRIBUTE = "data-map-overlay-edge";
 
 /** 辺に沿ってこの割合以上を覆う部品を、辺の全長を覆う帯（板・上の段）とみなす。 */
 const SPANNING_SHARE = 0.5;
-
-/** 地図の上に重ねる部品へ付ける印。ルートを地図へ収めるとき・地点へ寄せるとき、この部品が`edge`の辺から覆う幅を避ける。 */
-export function mapOverlayEdge(edge: Edge): { [MAP_OVERLAY_EDGE_ATTRIBUTE]: Edge } {
-  return { [MAP_OVERLAY_EDGE_ATTRIBUTE]: edge };
-}
 
 /** 印の付いた部品の今の箱。大きさの無い（隠れている）部品は除く。 */
 export function mapOverlays(): MapOverlay[] {

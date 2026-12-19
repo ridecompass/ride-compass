@@ -729,7 +729,7 @@ backendが最寄りのアクセス可能な地点へ補正した場合のヒン�
 下にも描画される。選んでいるルートへのフィット（`features/map/MapView/mapCamera.ts: revealPath`。生成直後の先頭の1本と、
 タブ等で選び直した1本へ収める。地図の線を押して選んだときは利用者がもうその範囲を見ているので、走行モードで追っている間は追う側が
 地図を動かすので、収め直さない）と選んだ区間へ寄せるとき（`features/map/MapView/mapCamera.ts: revealPath`。出している地図の小窓の高さを上に足して空ける）と置いた地点へ寄せるとき（`features/map/MapView/mapCamera.ts: revealPoint`）に覆われた領域へ
-収めてしまわないよう、覆う部品の側に「どの辺を覆うか」の印（`mapOverlayEdge`）を付け、`MapView`がその瞬間に印の付いた
+収めてしまわないよう、覆う部品の側に「どの辺を覆うか」の印（`lib/mapOverlayEdges.ts: MAP_OVERLAY_EDGE_ATTRIBUTE`の属性）を付け、`MapView`がその瞬間に印の付いた
 部品の実寸を辺ごとに測る（`lib/mapOverlayEdges.ts: overlayDepths`）——`MapView`は板の存在を知らない
 ままでいられ、画面の寸法を状態として持ち続けなくてよく、部品を足す人は印を1つ付ければよい。部品は印を`hooks/useMapOverlayEdge.ts: useMapOverlayEdge`で付け、
 地図に走りたい所を描いている間は、同じ印で隠れる（描く間に隠すかを部品ごとに決めない）。測った幅は基本余白へ足し、
