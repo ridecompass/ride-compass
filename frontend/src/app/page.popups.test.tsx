@@ -5,7 +5,7 @@
  * 点・区間はタップで開き、道はタップでは開かず、長押し（ここでは同じに受けるマウスの右ボタン）で、点の上でも、道の層を出していなくても押した所に近い
  * 道（backend の答え。地図が塗るコマの印で問い、古い印で断られたら開かずにコマの一覧を読み直す）を開き、道のタイルを読まずにその道の線を強調すること。
  * 名前の無い点も押すと種類の名前で並べ、重なった点と、束ねた代表点の中の点（名前の無い残りは数）は全部並べ、束ねた点は行を押して選ぶまで置けず、
- * 選ぶとその点の元データの鍵を出すこと。区間の中身から点を開くと区間へ戻れ、道へ
+ * 選ぶとその点の元データの鍵を出し、地点の情報を見せない層の点が重なっても名前のある点を出し、名前のある点が無ければ押した所の点を置けること。区間の中身から点を開くと区間へ戻れ、道へ
  * 入れ替えると区間の選びを外し、開ける物の無い所を押すと閉じること。押せる物のタップは待たずに開き、
  * 何も無い所を続けて2回押しても閉じないこと。地図の小窓と吹き出しは合わせて1つで、吹き出しを開くと地図の小窓を閉じること。
  *
@@ -109,7 +109,7 @@ describe("地図の小窓", () => {
     // 重なった点は全部並べ、名前の無い点は種類の名前で並べる（名前の無い点は選べない）。
     clickMap(ELSEWHERE, [toilet, shop, cafe]);
     await waitFor(() => expect(pointPopupNames()).toEqual(["角の店", "峠の茶屋"]));
-    expect(within(pointPopup()).getByText("トイレ")).toBeInTheDocument();
+    expect(within(pointPopup()).getByText(/^トイレ/)).toBeInTheDocument();
     // 束ねた代表点は、中の名前のある店を1行ずつ、名前の無い残りを数を添えた1行で並べる。
     clickMap(ELSEWHERE, [
       supplyPoint({
@@ -135,6 +135,27 @@ describe("地図の小窓", () => {
     clickMap(ELSEWHERE);
     await settle();
     expect(header(translate("map.popup.pointHeader"))).toBeNull();
+  });
+
+  it("地点の情報を見せない層の点（信号）が先に重なっても名前のある店を題と一覧に出し、名前のある点が無ければ押した所の点を置ける", async () => {
+    const { user } = renderHome();
+    // 信号は縮尺15から描く層。
+    act(() => mapOnScreen().moveTo({ west: 139.71, south: 35.64, east: 139.73, north: 35.66 }, 16));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    for (const name of ["信号・一時停止", "補給・休憩"]) await user.click(screen.getByRole("checkbox", { name }));
+    await user.keyboard("{Escape}");
+    const signal = {
+      ...supplyPoint({ kind: "traffic_signals" }),
+      layer: sceneLayerId(POINT_TILE_SOURCES.poi.sourceId, "stop_poi"),
+    };
+
+    clickMap(ELSEWHERE, [signal, shop]);
+    await waitFor(() => expect(pointPopupNames()).toEqual(["角の店"]));
+    expect(header(translate("map.popup.pointHeader"))).toHaveTextContent("コンビニ");
+    expect(spotButton("destination")).toBeEnabled();
+    clickMap(ELSEWHERE);
+    clickMap(ELSEWHERE, [signal, toilet]);
+    await waitFor(() => expect(spotButton("destination")).toBeEnabled());
   });
 
   it("道は長押しで、点の上でも押した所に近い道（backend の答え）を開いて区間の選びを外し、その道の線を強調し、タップでは開かず、近くに道の無い所では開かない", async () => {

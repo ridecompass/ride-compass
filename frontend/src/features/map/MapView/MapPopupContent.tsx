@@ -155,11 +155,13 @@ function PointContent({
   const t = useTranslations("map.popup");
   const tCommon = useTranslations("common.mapPopup");
   const { facilities } = popup;
-  const [lead] = facilities;
-  const named = facilities.filter(({ name }) => name !== null);
+  // 一覧に並べるのは、地点の情報を見せる層の点だけ（重なった事故・信号等は並べない）。
+  const listed = facilities.filter(({ informative }) => informative);
+  const named = listed.filter(({ name }) => name !== null);
   const [chosenKey, setChosenKey] = useState(named.length === 1 ? named[0].key : null);
-  // 置く点: 名前のある点を選んでいればそれ、点が1つ（名前の無い点・まとめた点）ならその印。
-  const chosen = named.find(({ key }) => key === chosenKey) ?? (facilities.length === 1 ? lead : null);
+  // 置く点: 名前のある点があれば選んだ点（選ぶまで置けない）、無ければ押した所の先頭の点（重なった点は同じ所にある）。
+  const chosen = named.find(({ key }) => key === chosenKey) ?? (named.length === 0 ? facilities[0] : null);
+  const kinds = [...new Set(named.map(({ kindLabel }) => kindLabel))];
   const positionOf = (facility: Facility) => [
     ...(facility.km !== null && travelledKm !== null ? [facilityPosition(facility.km, travelledKm)] : []),
     ...(facility.offsetM !== null ? [tCommon("offRoadShort", { meters: String(Math.round(facility.offsetM)) })] : []),
@@ -171,18 +173,18 @@ function PointContent({
     <div className="flex w-max max-w-56 flex-col gap-1.5">
       <PopupHeader label={t("pointHeader")}>
         {popup.segment !== null && <BackToSegmentButton onBack={onBack} />}
-        {lead.informative && named.length > 0 && (
+        {named.length > 0 && (
           <>
             <span className="inline-flex flex-none">
-              <PointIconSwatch color={lead.color} glyph={lead.glyph} />
+              <PointIconSwatch color={named[0].color} glyph={named[0].glyph} />
             </span>
-            <span className={textVariants({ variant: "heading" })}>{lead.kindLabel}</span>
+            <span className={textVariants({ variant: "heading" })}>{kinds.join(separator)}</span>
           </>
         )}
       </PopupHeader>
-      {lead.informative && (
+      {listed.length > 0 && (
         <List className="tabular-nums">
-          {facilities.map((facility) =>
+          {listed.map((facility) =>
             facility.name !== null ? (
               <li key={facility.key} className="flex flex-col">
                 <span className="flex items-center gap-1">

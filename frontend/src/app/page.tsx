@@ -9,7 +9,9 @@ import RouteForm from "@/features/route/RouteForm/RouteForm";
 import { ClosedItinerary } from "@/features/route/RouteForm/Itinerary";
 import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
-import { toggleSaved, useSavedPlaces } from "@/features/route/useSavedPlaces";
+import { useSavedPlaces } from "@/features/route/useSavedPlaces";
+import { placeAreaQuery } from "@/features/route/usePlaceAreas";
+import { getQueryClient } from "@/lib/queryClient";
 import { savedPlaceAt } from "@/features/route/savedPlaces";
 import { waypointsFull } from "@/features/route/usePointPlacement";
 import type { Coordinates, PinRole, PlaceCandidate, PointTarget, SpotPlacement } from "@/types/route";
@@ -125,11 +127,15 @@ function HomeMap({ open }: { open: boolean }) {
     placePoint(target.role, at, candidate, target.role === "waypoint" ? target.index : null);
   }
   // 地図の小窓のボタンで置く。保存は、地点を変えずにこの端末に保存する（保存済みなら保存をやめる）。
-  function placeSpot(at: Coordinates, name: string | null, as: SpotPlacement) {
-    const spot = name === null ? null : pointCandidate(at, name);
-    if (as !== "save") return placePoint(as, at, spot, null);
-    const place = spot ?? pointCandidate(at, translate("route.points.mapPlaced"));
-    toggleSaved(savedPlaces, place, savedPlaceAt(savedPlaces.places, place));
+  async function placeSpot(at: Coordinates, name: string | null, as: SpotPlacement) {
+    if (as !== "save") return placePoint(as, at, name === null ? null : pointCandidate(at, name), null);
+    const saved = savedPlaceAt(savedPlaces.places, at);
+    if (saved !== null) return savedPlaces.remove(saved);
+    // 辺りを添え、名前の無い所は辺りを名前にする（同じ名前の保存は置き換わるので、決まった名前で保存すると前の保存が消える）。
+    const area = await getQueryClient()
+      .fetchQuery(placeAreaQuery(at))
+      .catch(() => null);
+    savedPlaces.save(pointCandidate(at, name ?? area ?? translate("route.points.mapPlaced"), area));
   }
   // 出発地が仮の地点のまま「生成」を押した回数（押すたびに出発地の行へ寄せ直す）。出発地が実際の位置になったら0に戻す。
   const [originAsks, setOriginAsks] = useState(0);

@@ -230,17 +230,26 @@ describe("地図に置く地点", () => {
     expect(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, MAP_PLACED) })).toBeInTheDocument();
   });
 
-  it("地図の小窓の「保存」は、押した所をピンを立てずに保存し、保存済みの所では押されている形で出して、押すと保存をやめる", async () => {
+  it("地図の小窓の「保存」は、押した所をピンを立てずに辺りの名前で保存し（名前の無い所を2か所保存しても両方残る）、保存済みの所では押されている形で出して、押すと保存をやめる", async () => {
+    const NEAR = { ...ELSEWHERE, latitude: ELSEWHERE.latitude + 0.001 };
+    onBackend("GET", "/api/place-area", ({ query }) =>
+      Response.json({ area: Number(query.latitude) === NEAR.latitude ? "大手町" : "丸の内" }),
+    );
     const { user } = renderHome();
     clickMap(ELSEWHERE);
     expect(spotButton("save")).toHaveAttribute("aria-pressed", "false");
     await user.click(spotButton("save"));
     expect(marksAt(ELSEWHERE)).toEqual([]);
+    await placeOnMap(user, NEAR, "save");
 
     clickMap(ELSEWHERE);
-    expect(spotButton("save")).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(spotButton("save")).toHaveAttribute("aria-pressed", "true"));
     await user.click(spotButton("save"));
+    clickMap(NEAR);
+    expect(spotButton("save")).toHaveAttribute("aria-pressed", "true");
 
+    // 開いている小窓は、何も無い所を押すと閉じるだけ。
+    clickMap(ELSEWHERE);
     clickMap(ELSEWHERE);
     expect(spotButton("save")).toHaveAttribute("aria-pressed", "false");
   });
