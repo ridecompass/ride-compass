@@ -107,6 +107,10 @@ export function roadTileSource(layer: string, tiles: RoadTiles): SceneSourceEntr
 export const ROAD_LINE_TILE_LAYER = mapDisplay.axisLayers.road.dataSource;
 export const ROAD_LINE_SOURCE_ID = roadTileSourceId(ROAD_LINE_TILE_LAYER);
 const ROAD_INSPECTED_SOURCE_ID = sceneSourceId("road-inspected");
+const INSPECTED_POINT_RADIUS_PX = 6;
+const INSPECTED_POINT_STROKE_PX = 3;
+/** 地点・点の小窓が指す丸の、中心から縁の外までの半径（px）。小窓はこの分だけ離して置く。 */
+export const INSPECTED_POINT_EXTENT_PX = INSPECTED_POINT_RADIUS_PX + INSPECTED_POINT_STROKE_PX;
 
 export type RoadLineState = {
   /** 道の線の層。**画面の設定が届くまでは空**。 */
@@ -123,7 +127,7 @@ export type RoadLineState = {
   readonly byAvoidance: boolean;
   /** 避け方を塗る行があるか（`avoidance`の`shown`の行が1つでもある）。ある間は、その行の道を避け方の色で塗る。 */
   readonly avoidanceShown: boolean;
-  /** 詳細を見ている道の線の形（経度, 緯度）。開いていなければ null。 */
+  /** 詳細を見ている道の線の形か、地点・点の小窓が指す1点（経度, 緯度）。開いていなければ null。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
   /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は道路タブの段の線を
    * 地図のライブラリの既定の太さで描く。 */
@@ -232,7 +236,16 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
       features:
         state.inspectedShape === null
           ? []
-          : [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: state.inspectedShape } }],
+          : [
+              {
+                type: "Feature",
+                properties: {},
+                geometry:
+                  state.inspectedShape.length === 1
+                    ? { type: "Point", coordinates: state.inspectedShape[0] }
+                    : { type: "LineString", coordinates: state.inspectedShape },
+              },
+            ],
     },
   };
   const inspected: SceneLayerEntry = {
@@ -241,6 +254,22 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     source: ROAD_INSPECTED_SOURCE_ID,
     type: "line",
     paint: { "line-color": palette.semantic.inspected, "line-width": ROAD.inspectedWidthPx, "line-opacity": 1 },
+    filter: ["==", ["geometry-type"], "LineString"],
+    visible: state.inspectedShape !== null,
+  };
+  // 地点・点の小窓が指す所。選んだ道と同じ色の丸に、地図の上で見分ける縁を付ける。
+  const inspectedPoint: SceneLayerEntry = {
+    role: "inspectedPoint",
+    tier: "observedLine",
+    source: ROAD_INSPECTED_SOURCE_ID,
+    type: "circle",
+    paint: {
+      "circle-color": palette.semantic.inspected,
+      "circle-radius": INSPECTED_POINT_RADIUS_PX,
+      "circle-stroke-color": palette.semantic.mark_stroke,
+      "circle-stroke-width": INSPECTED_POINT_STROKE_PX,
+    },
+    filter: ["==", ["geometry-type"], "Point"],
     visible: state.inspectedShape !== null,
   };
   const tiles = state.tiles;
@@ -311,7 +340,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     visible: state.avoidanceShown,
   });
 
-  layers.push(inspected);
+  layers.push(inspected, inspectedPoint);
 
   return { sources, layers };
 });

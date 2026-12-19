@@ -32,7 +32,7 @@ from app.batch.source_adapters.osm_pbf import relation_payload
 from app.domain.region import BoundingBox
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.infrastructure.road_graph_repository import RoadGraphRepository
-from app.domain.traffic_regulation import (HOLIDAY_BIT, REGULATION_KINDS, RegulationKind, RegulationPlace, RegulationSlot,
+from app.domain.traffic_regulation import (HOLIDAY_BIT, REGULATION_KINDS, REGULATION_SPECS, RegulationKind, RegulationPlace, RegulationSlot,
                                           weekday_bits)
 from tests.source_ingest import ingest_records, jartic_regulation, stage_tuning, way_record
 
@@ -413,7 +413,7 @@ async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
 
 async def test_the_reference_layer_reads_jartic_hits_in_the_shapes_it_draws(derived, road_graph_engine):
     """地図の参考の層は JARTIC の規制だけを読む（ルートが守る OSM の規制と重ねない）。区間に当たる規制は区間の線で、一時停止は止まる向きに
-    通って着く区間の端（十字路の道は交差点から外へ描くので、交差点の点）で描き、押したときの文のために条件の組も、地図が道の太さの外へ
+    通って着く区間の端（十字路の道は交差点から外へ描くので、交差点の点）で描き、自転車を対象にしない規制を除くために条件の組も、地図が道の太さの外へ
     ずらすために区間の道の種別も読む。点を読まないとき（引いたズーム）は、区間に当たる規制だけを読む。"""
     bbox = BoundingBox(min_latitude=LAT - 0.05, min_longitude=139.0, max_latitude=LAT + 0.05, max_longitude=141.0)
     # 段を流した表をファイルのテストで分け合うので、後で全行を消す`road_graph_session`は使わない。
@@ -442,6 +442,22 @@ async def test_routes_read_only_osm_regulations(derived, road_graph_engine):
                 (ONE_WAY_ALONG, RegulationKind.ONE_WAY), (ONE_WAY_AGAINST, RegulationKind.ONE_WAY)]),
         sorted({(TURN_SOUTH, TURN_WEST), (TURN_EAST, TURN_SOUTH), (TURN_EAST, TURN_NORTH), (TURN_EAST, TURN_EAST),
                 (TURN_NORTH, TURN_WEST), (TURN_WEST, TURN_SOUTH), (TURN_WEST, TURN_WEST)}))
+
+
+async def test_the_road_network_keeps_the_jartic_regulations_bicycles_are_bound_by(derived, road_graph_engine):
+    """道と区間の事実が見せる台帳の規制（道路網の配列の元）は、出どころ JARTIC の規制のうち普通自転車も対象のものの全部の当たり
+    （区間・区間の終わり・曲がる所）で、当たりごとに効く向きと曲がる先、規制の種類の名前と効く時の文を持つ。"""
+    async with AsyncSession(road_graph_engine) as session:
+        references = await RoadGraphRepository(session).get_reference_regulations_of_network()
+    hits = await derived.fetch(
+        "SELECT regulation_id, kind, osm_way_id, forward, exit_osm_way_id FROM edge_traffic_regulations WHERE true" + _JARTIC)
+    when = {"around_timed": "8:00〜20:00"}
+
+    assert sorted(zip(references.hit_way.tolist(), references.hit_forward.tolist(), references.hit_exit_way.tolist(),
+                      (references.notes[note] for note in references.hit_note.tolist()))) == sorted(
+        (row["osm_way_id"], -1 if row["forward"] is None else int(row["forward"]), row["exit_osm_way_id"] or -1,
+         (REGULATION_SPECS[RegulationKind(row["kind"])].label, when.get(row["regulation_id"], "いつも")))
+        for row in hits if row["regulation_id"] != "around")
 
 
 async def test_osm_tags_become_regulations_on_the_edges_they_bind(derived, derive_logs):

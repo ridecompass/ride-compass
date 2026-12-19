@@ -231,8 +231,13 @@ export default function MapView({
     backToSegment,
   } = useMapPopups(selectionOwner, selectedRouteSegment, onRouteSegmentSelect);
   const mapCatalog = useMapCatalog(look.mapTheme);
-  // 詳細を見ている道か、Street View の矢印を寄せた道。強調も scene の一部として当てる。
-  const inspectedShape = popup?.kind === "road" ? popup.shape : (streetViewAim?.road ?? null);
+  // 詳細を見ている道か、地点・点の小窓が指す所か、Street View の矢印を寄せた道。強調も scene の一部として当てる。
+  const inspectedShape =
+    popup?.kind === "road"
+      ? popup.shape
+      : popup?.kind === "spot" || popup?.kind === "point"
+        ? [popup.lngLat]
+        : (streetViewAim?.road ?? null);
   // 選んでいる区間（選んでいる候補の区間のときだけ）と、その形。
   const selectedRoute = routes.find((route) => route.id === selectedRouteId) ?? null;
   const selectedSegments = selectedRoute?.segments;

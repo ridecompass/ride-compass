@@ -18,6 +18,7 @@ const ROAD_SECTION: NonNullable<RoadInspection["section"]> = {
   distance_km: 0.09,
   sustained_gradient_percent: 0,
   average_gradient_percent: 0,
+  regulations: [],
   road_classes: {},
 };
 

@@ -119,7 +119,7 @@ type SceneWiringProps = {
   readonly splicedSegments: readonly SplicedSegmentInput[] | null;
   /** `spliceEndPoints`の端ごとに、地図の上でピンと重なるか（画素の距離で地図が決める）。 */
   readonly spliceEndsOnPin: readonly boolean[];
-  /** 詳細を見ている道の線の形（小窓が開いている間だけ非null）。 */
+  /** 詳細を見ている道の線の形か、地点・点の小窓が指す1点（小窓が開いている間だけ非null）。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
   /** 選んだ候補の上で走り終えた距離（km）。走っていなければnull。 */
   readonly travelledKm: number | null;

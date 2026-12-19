@@ -42,8 +42,6 @@ export type RegulationLayer = {
   readonly beside: { readonly gapPx: number; readonly bandWidthPx: number } | null;
   readonly turn: RegulationTurnStyle;
   readonly stop: { readonly radiusPx: number } | null;
-  /** 押したときの小窓の文のプロパティと断り。null なら押せない。 */
-  readonly tap: { readonly textProperty: string; readonly notice: string } | null;
   /** どの種類の値でもない縞の行。null ならその縞を描かない。 */
   readonly rest: { readonly label: string; readonly description: string } | null;
   readonly markDescriptions: Readonly<Partial<Record<RegulationMark, string>>>;

@@ -74,7 +74,8 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
 
     regulation_fields, regulation_codes = regulation_arrays(
         np.asarray(way), np.asarray(segment), np.asarray(forward), await repository.get_network_regulations())
-    for name, values in regulation_fields.items():
+    references = await repository.get_reference_regulations_of_network()
+    for name, values in (regulation_fields | references.fields()).items():
         put(columns, name, values)
     ids = materials.result()
     vocab = list(ids["categorical_vocab"])
@@ -88,6 +89,7 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
     columns["numeric_values"][one_way_rows(np.asarray(way), np.asarray(segment), blocked), ids["numeric_ids"].index(ONEWAY)] = 1
     network = build_road_network(columns, ordered, revision=revision, numeric_ids=ids["numeric_ids"],
                                  categorical_ids=ids["categorical_ids"], categorical_vocab=tuple(vocab),
+                                 reference_notes=references.notes,
                                  max_grade=tuning[MAX_PLAUSIBLE_GRADE_ID] / 100.0,
                                  steepest_min_interval_m=tuning[STEEPEST_MIN_INTERVAL_ID])
     logger.info("道路網の配列を組みました %.0f秒 %s", time.monotonic() - started - read_s, memory_note())

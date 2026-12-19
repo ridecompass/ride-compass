@@ -837,7 +837,6 @@ export const mapDisplay = {
           "setbackPx": 22
         },
         "stop": null,
-        "tap": null,
         "rest": {
           "label": "高速道路・自動車専用道路",
           "description": "自転車がいつも通れない道です。ルートは通りません。"
@@ -889,10 +888,6 @@ export const mapDisplay = {
         },
         "stop": {
           "radiusPx": 3.5
-        },
-        "tap": {
-          "textProperty": "reference-text",
-          "notice": "警察の台帳（JARTIC）の写しで参考です。現地の標識に従ってください。"
         },
         "rest": null,
         "markDescriptions": {

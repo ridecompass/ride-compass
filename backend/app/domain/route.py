@@ -166,6 +166,15 @@ class AvoidanceStretch(StrictModel):
     seconds: float
 
 
+class RegulationNote(StrictModel):
+    """道の並びに当たった、警察の台帳の写しの規制1件（`domain/regulation_reference.py: reference_note`）。ルートは読まない参考。"""
+
+    # 規制の種類の名前（例: 「通行止め」）。
+    label: str
+    # 普通自転車も対象の組の効く時（例: 「月〜金 7:30〜9:00」「いつも」）。
+    when: str
+
+
 class SectionFacts(StrictModel):
     """道の並び（ルートの1区間か、地図で押した道）の、どう走るかによらない事実: 形と標高・勾配・道の区分。ルートの区間の小窓と
     道の小窓は同じ事実を読む（同じ`facts_of_edges`と`merge_section_facts`で作る）。勾配は道を並べた向き（ルートなら走る向き）の符号つき。
@@ -191,6 +200,9 @@ class SectionFacts(StrictModel):
     average_gradient_percent: float | None = None
     # 分け方（地図の道の線の層のid）と「公園・水辺」の層のid→区間の始まりから並べた、区分が同じまま続く部分。部分の距離の和は区間の距離と丸めの分だけずれうる。
     road_classes: dict[str, list[RoadClassStretch]]
+    # 道の並びに当たった警察の台帳の写しの規制（同じものは1つ、道の並びの順）。ルートの区間なら、走る向きに効くものと、ルートが
+    # 曲がる所のものだけ（`domain/road_network.py: reference_notes_along`）。
+    regulations: list[RegulationNote]
 
 
 class RouteSegmentDetail(SectionFacts):
@@ -229,6 +241,8 @@ class EdgeFacts:
     average_gradient_percent: float | None
     # 層のid→この道の区分の鍵（区分に入らない道はNone）。道1本の中で区分は変わらない。
     road_classes: dict[str, str | None]
+    # この道の規制の（種類の名前, 効く時の文）。
+    regulations: tuple[tuple[str, str], ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -510,6 +524,8 @@ FACT_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeFacts]], object]] = {
     "sustained_gradient_percent": _merge_sustained_gradients,
     "average_gradient_percent": _merge_average_gradients,
     "road_classes": _merge_road_classes,
+    "regulations": lambda segments: [{"label": label, "when": when} for label, when in dict.fromkeys(
+        note for segment in segments for note in segment.regulations)],
 }
 
 #: ビンのフィールドと、ビンに入る区間の並びからその値を作る畳み方。`_merge_segment_bin`はこの表だけからビンを組み立てる。
@@ -547,10 +563,11 @@ def facts_of_edges(
     line: tuple[list[list[float]], list[float], list[int]],
     elevation: Sequence[ElevationAttribute | None],
     road_classes: Sequence[dict[str, str | None]],
+    regulations: Sequence[tuple[tuple[str, str], ...]],
 ) -> list[EdgeFacts]:
     """道の並び`edges`の、道1本ずつの事実。線と点ごとの道のりは、並び全体の線（`line`は`concat_edge_geometries`の点・道のり・
     道の境界の位置）から道の境界で切り出す——別に組むと、道と全体の点がずれる。`elevation`（標高属性）と`road_classes`
-    （層のid→区分）は道の並びと同じ並び。"""
+    （層のid→区分）と`regulations`（規制の（種類の名前, 効く時の文）。`domain/road_network.py: reference_notes_along`）は道の並びと同じ並び。"""
     coordinates, point_distances_m, offsets = line
     facts = []
     for index, edge in enumerate(edges):
@@ -570,6 +587,7 @@ def facts_of_edges(
             sustained_gradient_percent=steepest_signed_percent(attribute),
             average_gradient_percent=attribute.average_grade if attribute else None,
             road_classes=road_classes[index],
+            regulations=regulations[index],
         ))
     return facts
 

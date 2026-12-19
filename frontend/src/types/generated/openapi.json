@@ -5111,6 +5111,25 @@
         ],
         "title": "PublishedRouteProfile"
       },
+      "RegulationNote": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "when": {
+            "type": "string",
+            "title": "When"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "when"
+        ],
+        "title": "RegulationNote"
+      },
       "RideBandMark": {
         "properties": {
           "kind": {
@@ -6772,6 +6791,13 @@
             "type": "object",
             "title": "Road Classes"
           },
+          "regulations": {
+            "items": {
+              "$ref": "#/components/schemas/RegulationNote"
+            },
+            "type": "array",
+            "title": "Regulations"
+          },
           "estimated_arrival_time": {
             "anyOf": [
               {
@@ -6825,6 +6851,7 @@
           "sustained_gradient_percent",
           "average_gradient_percent",
           "road_classes",
+          "regulations",
           "estimated_arrival_time",
           "penalty",
           "lens_seconds_per_km",
@@ -7008,6 +7035,13 @@
             },
             "type": "object",
             "title": "Road Classes"
+          },
+          "regulations": {
+            "items": {
+              "$ref": "#/components/schemas/RegulationNote"
+            },
+            "type": "array",
+            "title": "Regulations"
           }
         },
         "additionalProperties": false,
@@ -7022,7 +7056,8 @@
           "distance_km",
           "sustained_gradient_percent",
           "average_gradient_percent",
-          "road_classes"
+          "road_classes",
+          "regulations"
         ],
         "title": "SectionFacts"
       },

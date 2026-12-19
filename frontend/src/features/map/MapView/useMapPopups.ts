@@ -37,15 +37,6 @@ export type MapPopup =
       shape: Shape;
       segment: null;
     }
-  /** 押した所に描かれている、道に規制を描く層（`layerId`）の規制。`texts`は規制1件ずつの条件の文（重なりを除いた）。 */
-  | {
-      kind: "regulation";
-      layerId: string;
-      lngLat: [number, number];
-      texts: readonly string[];
-      shape: Shape;
-      segment: null;
-    }
   /** 押した所（何も無い所・道）。 */
   | { kind: "spot"; lngLat: [number, number]; shape: Shape; segment: null }
   /** 選んでいる区間（中身はページが描く）。 */
@@ -60,10 +51,6 @@ export interface MapPopupControls {
   openPoint: (lngLat: [number, number], facilities: readonly Facility[], shape: Shape) => void;
   /** 道を開き、区間の選びを外す。 */
   openRoad: (road: Pick<Extract<MapPopup, { kind: "road" }>, "lngLat" | "properties" | "tracks" | "shape">) => void;
-  /** 押した規制の層（`layerId`）の規制を開き、区間の選びを外す。 */
-  openRegulation: (
-    regulation: Pick<Extract<MapPopup, { kind: "regulation" }>, "layerId" | "lngLat" | "texts" | "shape">,
-  ) => void;
   /** 押した所（何も無い所・道）の地点の小窓を開き、区間の選びを外す。 */
   openSpot: (lngLat: [number, number]) => void;
   /** 小窓を閉じ、区間の選びを外す。 */
@@ -107,10 +94,6 @@ export function useMapPopups(
         setOpened({ kind: "point", lngLat, facilities, shape, segment: latest.current.selectedRouteSegment }),
       openRoad: (road) => {
         setOpened({ kind: "road", ...road, segment: null });
-        deselect();
-      },
-      openRegulation: (regulation) => {
-        setOpened({ kind: "regulation", ...regulation, segment: null });
         deselect();
       },
       openSpot: (lngLat) => {

@@ -204,6 +204,40 @@ describe("区間の小窓", () => {
     expect([xs[0], xs[xs.length - 1]]).toEqual([0, width]);
   });
 
+  it("規制のタブは、区間にかかる台帳の規制を1件1行の種類と効く時で並べて参考と断り、規制の無い区間では記録が無いと言う", async () => {
+    const regulated = makeRouteSegment({
+      regulations: [
+        { label: "通行止め", when: "月〜金 7:30〜9:00" },
+        { label: "一方通行", when: "いつも" },
+      ],
+    });
+    const { user } = renderHome();
+    jobs.respond([route("one", { segments: [regulated, makeRouteSegment()] })], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
+
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
+    await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.regulation") }));
+
+    const panel = screen.getByRole("tabpanel");
+    expect(
+      within(panel)
+        .getAllByRole("term")
+        .map((term) => [term.textContent, term.nextElementSibling?.textContent]),
+    ).toEqual([
+      ["通行止め", "月〜金 7:30〜9:00"],
+      ["一方通行", "いつも"],
+    ]);
+    expect(panel).toHaveTextContent(translate("route.segment.regulationReference"));
+
+    // 次に押した区間も同じタブで開く。
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[1], HERE);
+    await waitFor(() =>
+      expect(screen.getByRole("tabpanel")).toHaveTextContent(translate("route.segment.regulationNone")),
+    );
+  });
+
   it("小窓の中の(i)は、吹き出しを重ねずに、押すと小窓の中へ説明を展開する", async () => {
     const segment = makeRouteSegment({
       avoidance_stretches: [{ row_key: "highway.primary", level: "slight_avoid", distance_km: 0.3, seconds: 60 }],

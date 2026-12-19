@@ -9,15 +9,28 @@ import { fetchRoadInspection, type RoadInspection } from "@/features/map/regionA
 import type { SectionFacts } from "@/types/route";
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground } from "@/lib/mapDisplay/legendFilter";
 import type { RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
-import { roadDisplayName, roadFactSummary, roadFeatureKey, roadWayId, type RoadAtProperties } from "./roadFacts";
+import {
+  roadDisplayName,
+  roadFactRows,
+  roadFeatureKey,
+  roadWayId,
+  type RoadAtProperties,
+  type RoadFactRow,
+} from "./roadFacts";
 import { Button } from "@/components/ui/Button/Button";
 import { RetryIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
-/** 押した道の事実（届く前はnull）を、上の帯の名前`label`と頭に置くもの`lead`と一緒に描く（ページが区間の小窓と同じ部品で描く）。
- * 届く前も同じ部品で上の帯を描かせる——届いたときに上の帯を作り直すと、読み上げの位置と押した要素が外れる。 */
-export type RoadSectionView = (section: SectionFacts | null, label: string, lead: ReactNode) => ReactNode;
+/** 押した道の事実（届く前はnull）を、上の帯の名前`label`と頭に置くもの`lead`、「道路」のタブの区分の下に並べる道の事実`facts`
+ * （路面等）と一緒に描く（ページが区間の小窓と同じ部品で描く）。届く前も同じ部品で上の帯を描かせる——届いたときに上の帯を作り直すと、
+ * 読み上げの位置と押した要素が外れる。 */
+export type RoadSectionView = (
+  section: SectionFacts | null,
+  label: string,
+  lead: ReactNode,
+  facts: readonly RoadFactRow[],
+) => ReactNode;
 
 interface RoadInspectorPopupProps {
   properties: RoadAtProperties;
@@ -34,7 +47,7 @@ export default function RoadInspectorPopup({ properties, tracks, section }: Road
   const t = useTranslations("map.roadInspector");
   const tCommon = useTranslations("common");
   const name = roadDisplayName(properties);
-  const summary = roadFactSummary(properties);
+  const facts = roadFactRows(properties);
   const featureKey = roadFeatureKey(properties);
   const wayId = roadWayId(properties);
   const inspector = useQuery(
@@ -62,18 +75,15 @@ export default function RoadInspectorPopup({ properties, tracks, section }: Road
           style={{ background: legendSwatchBackground(track) }}
         />
       ))}
-      <span className="min-w-0 wrap-anywhere">
-        {name !== null && <span className="font-bold">{name}</span>}
-        {summary.length > 0 && (
-          <span className={cn(hintClass, "ml-1.5")}>{summary.join(tCommon("listSeparator"))}</span>
-        )}
-      </span>
+      {/* 題は名前だけにし、長い名前は小窓を広げずに折り返す（幅0から伸ばし、小窓の幅をタブの幅で決める。路面等の事実は「道路」の
+          タブに並べる）。 */}
+      {name !== null && <span className="w-0 min-w-0 flex-1 font-bold wrap-anywhere">{name}</span>}
     </>
   );
 
   return (
     <div className="flex max-w-68 flex-col gap-1">
-      {section(result?.section ?? null, t("header"), lead)}
+      {section(result?.section ?? null, t("header"), lead, facts)}
       {featureKey !== null && inspector.isPending && <p className={hintClass}>{t("loading")}</p>}
       {inspector.isError && (
         <p className={cn(hintClass, "flex items-center gap-1.5")}>
