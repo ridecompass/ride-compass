@@ -109,8 +109,10 @@ export const ROAD_LINE_SOURCE_ID = roadTileSourceId(ROAD_LINE_TILE_LAYER);
 const ROAD_INSPECTED_SOURCE_ID = sceneSourceId("road-inspected");
 const INSPECTED_POINT_RADIUS_PX = 6;
 const INSPECTED_POINT_STROKE_PX = 3;
+const INSPECTED_POINT_HALO_PX = 1;
 /** 地点・点の小窓が指す丸の、中心から縁の外までの半径（px）。小窓はこの分だけ離して置く。 */
-export const INSPECTED_POINT_EXTENT_PX = INSPECTED_POINT_RADIUS_PX + INSPECTED_POINT_STROKE_PX;
+export const INSPECTED_POINT_EXTENT_PX =
+  INSPECTED_POINT_RADIUS_PX + INSPECTED_POINT_STROKE_PX + INSPECTED_POINT_HALO_PX;
 
 export type RoadLineState = {
   /** 道の線の層。**画面の設定が届くまでは空**。 */
@@ -257,7 +259,17 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     filter: ["==", ["geometry-type"], "LineString"],
     visible: state.inspectedShape !== null,
   };
-  // 地点・点の小窓が指す所。選んだ道と同じ色の丸に、地図の上で見分ける縁を付ける。
+  // 地点・点の小窓が指す所。選んだ道と同じ色の丸に白い縁を付け、その外に暗い細線を引く（白い縁だけでは淡い地図の地に溶ける）。
+  // MapLibre の丸の縁は1本なので、暗い細線は一回り大きい丸を下に敷いて描く。
+  const inspectedPointHalo: SceneLayerEntry = {
+    role: "inspectedPointHalo",
+    tier: "observedLine",
+    source: ROAD_INSPECTED_SOURCE_ID,
+    type: "circle",
+    paint: { "circle-color": palette.semantic.mark_halo, "circle-radius": INSPECTED_POINT_EXTENT_PX },
+    filter: ["==", ["geometry-type"], "Point"],
+    visible: state.inspectedShape !== null,
+  };
   const inspectedPoint: SceneLayerEntry = {
     role: "inspectedPoint",
     tier: "observedLine",
@@ -340,7 +352,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     visible: state.avoidanceShown,
   });
 
-  layers.push(inspected, inspectedPoint);
+  layers.push(inspected, inspectedPointHalo, inspectedPoint);
 
   return { sources, layers };
 });
