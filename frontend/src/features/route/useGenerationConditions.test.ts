@@ -107,15 +107,3 @@ describe("道ごとの避け方", () => {
     expect(reopen(first).result.current.roadAvoidance).toEqual({ gravel: "exclude" });
   });
 });
-
-describe("保存していたコース", () => {
-  it("名前を付けて端末に保存していたコースの値は、読み込みのときに端末から消す", () => {
-    const keys = ["ridecompass:saved-courses", "ridecompass:saved-conditions"];
-    for (const key of keys)
-      window.localStorage.setItem(key, JSON.stringify([{ name: "週末", loop: true, distance: "30" }]));
-
-    renderConditions();
-
-    for (const key of keys) expect(window.localStorage.getItem(key)).toBeNull();
-  });
-});

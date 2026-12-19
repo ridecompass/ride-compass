@@ -7,7 +7,7 @@
  * 軸の一覧は共有の源泉から読む。
  */
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 
 import type LensControl from "@/features/map/LensControl/LensControl";
 import {
@@ -35,7 +35,6 @@ import {
   type AvoidanceRow,
 } from "@/lib/roadAvoidance";
 import { FOOTPATH } from "@/features/map/scene/groups/footpaths";
-import { removeStoredValue } from "@/lib/safeStorage";
 import type { MapTheme } from "@/lib/mapTheme";
 import type { RideConditions } from "@/features/map/regionApi";
 import { useTimeFrames } from "@/features/map/useTimeFrames";
@@ -104,10 +103,6 @@ interface MapViewState {
   /** 費用のレンズを塗っている利用者の値（入力の`costPreference`）。道を押したときの費用のレンズの値にも同じ値を渡す。 */
   costPreference: CostPreference;
 }
-
-/** 使わなくなった保存値。道路タブにあった「地図に表示」と、地図の「避ける道」のタブでチェックした行（どちらも項目のタブの
- * 道路の色の切り替えへ移した）。 */
-const RETIRED_STORAGE_KEYS = ["ridecompass:road-tab-on-map", "ridecompass:avoidance-shown-rows"];
 
 export function useMapView({
   hasDetail,
@@ -216,7 +211,6 @@ export function useMapView({
     "class",
   );
   const byAvoidance = roadColoring === "avoidance" || roadsOnMap;
-  useEffect(() => RETIRED_STORAGE_KEYS.forEach(removeStoredValue), []);
   const avoidanceChoice = useMemo(() => {
     // 道の線の層の行は、その層を出していて凡例で隠していない間に塗る。
     const roadLayerIds = new Set(mapCatalog.roadLayers.map((layer) => layer.id));

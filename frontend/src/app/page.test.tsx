@@ -238,18 +238,18 @@ describe("ルートを作る", () => {
   });
 
   // 管理で消した費用の軸の id が、端末の保存値に残った形（今の一覧`TWO_COST_AXES`に無い）。
-  const RETIRED_AXIS = "retired_axis";
+  const REMOVED_AXIS = "retired_axis";
   it.each([
     {
       stored: "選んだレンズ",
       key: "ridecompass:route-style-mode",
-      value: RETIRED_AXIS,
+      value: REMOVED_AXIS,
       sentPreference: { strength: 1, multipliers: {}, disabled_axes: [] },
     },
     {
       stored: "軸ごとの倍率と無効",
       key: "ridecompass:cost-preference",
-      value: { strength: 1, multipliers: { ascent: 2, [RETIRED_AXIS]: 2 }, disabled_axes: [RETIRED_AXIS, "vibration"] },
+      value: { strength: 1, multipliers: { ascent: 2, [REMOVED_AXIS]: 2 }, disabled_axes: [REMOVED_AXIS, "vibration"] },
       sentPreference: { strength: 1, multipliers: { ascent: 2 }, disabled_axes: ["vibration"] },
     },
   ])(
@@ -272,13 +272,13 @@ describe("ルートを作る", () => {
       // 軸ごとの値は「負荷」タブが出すので、タブを開いて軸が並んでから見る。
       await openDetails(user, translate("route.settingsTabs.weights"));
       await vibrationScale();
-      expect(document.body.textContent).not.toContain(RETIRED_AXIS);
+      expect(document.body.textContent).not.toContain(REMOVED_AXIS);
       await backToConditions(user);
 
       await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
       rightClickMap(HERE);
       await waitFor(() => expect(inspections).not.toHaveLength(0));
-      expect(JSON.stringify(inspections[0].body)).not.toContain(RETIRED_AXIS);
+      expect(JSON.stringify(inspections[0].body)).not.toContain(REMOVED_AXIS);
       expect(inspections[0].body).toMatchObject({ cost_preference: sentPreference });
 
       await user.click(screen.getByRole("button", { name: translate("route.panels.open") }));
@@ -434,5 +434,15 @@ describe("ルートを作る", () => {
     expect(screen.queryByRole("dialog", { name: translate("map.overlay.listName") })).toBeNull();
     expect(screen.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road })).toHaveAttribute("aria-selected", "true");
     expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true);
+  });
+});
+
+describe("端末の保存値", () => {
+  it("使わなくなった保存値は、画面を開くと端末から消す", () => {
+    localStorage.setItem("ridecompass:saved-courses", JSON.stringify([{ name: "週末", loop: true, distance: "30" }]));
+
+    renderHome();
+
+    expect(localStorage.getItem("ridecompass:saved-courses")).toBeNull();
   });
 });
