@@ -61,8 +61,8 @@ class FakeRegionService:
         self.tile_frame = frame
         return self._tile_bytes
 
-    async def get_sql_tile(self, kind, source_layer, sql, z, x, y):
-        self.tile_request = (kind, z, x, y)
+    async def get_point_tile(self, layer, z, x, y):
+        self.tile_request = (layer.name, z, x, y)
         return self._tile_bytes
 
     async def roads_at(self, lon, lat, z, radius_m, frame, time_frames):
