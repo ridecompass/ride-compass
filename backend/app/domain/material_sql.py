@@ -33,9 +33,14 @@ def reads_way_only(expression: str) -> bool:
     return set(_ALIAS_REFERENCE.findall(expression)) <= {"w"}
 
 
-def normalized_tag_sql(tag: str) -> str:
-    """`tags`JSONBの1キーを正規化して参照する式（小文字化・前後空白除去）。"""
-    return f"lower(btrim(w.tags->>'{tag}'))"
+def normalized_text_sql(value: str) -> str:
+    """OSM のタグの値の式`value`を、比べる形（前後の空白を落とした小文字）にした式。"""
+    return f"lower(btrim({value}))"
+
+
+def normalized_tag_sql(tag: str, tags: str = "w.tags") -> str:
+    """タグの JSONB の式`tags`の1キーを、比べる形にして参照する式。"""
+    return normalized_text_sql(f"{tags}->>'{tag}'")
 
 
 def positive_integer_tag_sql(tag: str) -> str:
@@ -53,7 +58,7 @@ def positive_integer_tag_sql(tag: str) -> str:
 
 
 HIGHWAY_SQL = "w.highway"
-SURFACE_NORMALIZED_SQL = "lower(btrim(w.surface))"
+SURFACE_NORMALIZED_SQL = normalized_text_sql("w.surface")
 TRACKTYPE_NORMALIZED_SQL = normalized_tag_sql("tracktype")
 
 

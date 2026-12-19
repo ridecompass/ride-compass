@@ -16,11 +16,12 @@ import asyncpg
 
 from app.batch.derive_way_directions import direction_sql
 from app.batch.regulation_rows import copy_regulations
-from app.domain.material_sql import sql_literals
+from app.domain.material_sql import normalized_text_sql, sql_literals
 from app.domain.osm_regulations import (
     OSM_TURN_REGULATION_KIND,
     READ_KEYS,
     RESTRICTION_READ_KEYS,
+    VIA_ROLE,
     turn_restriction,
     way_regulations,
 )
@@ -36,8 +37,8 @@ def _keys_sql(keys: tuple[str, ...]) -> str:
 
 
 def _read_tags_sql(tags: str, keys: tuple[str, ...]) -> str:
-    """タグの JSON`tags`のうち鍵`keys`の値だけを、前後の空白を落とした小文字にした JSON の文字（タグの通行方向の引き当てと同じ正規化）。"""
-    return (f"(SELECT jsonb_object_agg(key, lower(btrim(value))) FROM jsonb_each_text({tags})"
+    """タグの JSON`tags`のうち鍵`keys`の値だけを、比べる形（`domain/material_sql.py: normalized_text_sql`）にした JSON の文字。"""
+    return (f"(SELECT jsonb_object_agg(key, {normalized_text_sql('value')}) FROM jsonb_each_text({tags})"
             f" WHERE key = ANY({_keys_sql(keys)}))::text")
 
 #: OSM の規制を作るかもしれない道（規制を作るタグのどれかを持つ道路網の道）と、物理の通行方向・通行方向を決めたタグ。タグは`READ_KEYS`の
@@ -135,7 +136,7 @@ async def _write_osm_restrictions(conn: asyncpg.Connection) -> tuple[int, int, i
         if built is None:
             continue
         members = json.loads(row["members"])
-        (via,) = (ref for _, role, ref in members if role == "via")
+        (via,) = (ref for _, role, ref in members if role == VIA_ROLE)
         regulation_id = f"osm-restriction-{row['relation_id']}"
         regulations.append((regulation_id, OSM_TURN_REGULATION_KIND.value, RegulationShape.POINT.value, RegulationSource.OSM.value))
         slots.extend((regulation_id, number, *astuple(slot)) for number, slot in enumerate(built.slots, start=1))
