@@ -92,8 +92,8 @@ def test_only_changes_that_reach_production_deploy(tmp_path, monkeypatch):
     assert gate.main(["gate", deployed, changed_image]) == 0
     assert gate.main(["gate", changed_image, changed_host]) == 0
     assert gate.main(["gate", changed_host, changed_origins]) == 0
-    assert [line for line in output.read_text(encoding="utf-8").splitlines() if line.startswith("deploy=")] == [
-        "deploy=false", "deploy=false", "deploy=true", "deploy=true", "deploy=true"
+    assert output.read_text(encoding="utf-8").splitlines() == [
+        *["deploy=false", "verify=false"] * 2, *["deploy=true", "verify=true"] * 3
     ]
 
 
