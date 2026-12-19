@@ -6,6 +6,7 @@
 """
 
 import itertools
+import math
 from datetime import datetime
 import shutil
 from dataclasses import replace
@@ -27,6 +28,7 @@ from app.domain.wind import ForecastTimes
 from app.domain.route import Coordinates, EvaluatedRoute, PenaltyBreakdown
 from app.domain.route_request import FixedPoints, RequestedConditions
 from app.domain.time_zone import JST
+from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.weather_forecast import weather_forecast
 from app.infrastructure import road_network_store
@@ -231,6 +233,23 @@ def edges_of(candidate) -> list[tuple[int, int, bool]]:
     return edges
 
 
+#: 中央の縦の道（南の半分201・北の半分204）。
+_MIDDLE_SOUTH, _MIDDLE_NORTH = 201, 204
+
+
+def straight_through_the_center_prohibited(slot: RegulationSlot) -> RoadNetwork:
+    """中央の交差点で、南から入って北へ直進する曲がりだけを`slot`の間禁じる規制（指定方向外進行禁止）を持つ格子。南の道そのものも
+    北の道そのものも塞がない（区間の規制にすると、曲がって抜ける経路まで消える）。"""
+    return grid_network(regulations=replace(
+        NetworkRegulations.none(), regulation_count=1,
+        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
+        slot_regulation=np.array([0]), slot_values=np.array([slot.as_values()], dtype=np.int16),
+        turns=np.array([[_MIDDLE_SOUTH, 0, 1, _MIDDLE_NORTH, 0, 0]])))
+
+
+STRAIGHT_THROUGH_THE_CENTER = (edge_id_of(_MIDDLE_SOUTH, 0, True), edge_id_of(_MIDDLE_NORTH, 0, True))
+
+
 #: 置いた点（経由地・目的地）を通る生成を見る格子（6×6、1辺約1km）。3×3では、置いた点を通っても候補が分かれ、
 #: 距離に合わせる長さが無い。
 LATTICE = lattice_network(6)
@@ -271,6 +290,17 @@ def ways_of(candidate) -> list[int]:
 def nodes_of(candidate) -> list[int]:
     """候補が通るノードのOSMのid（`node_key`の逆）を、通る順に。"""
     return [int(node_id.rsplit("-", 1)[1]) for node_id in candidate.node_ids]
+
+
+def assert_connected(candidate, start: int, end: int) -> None:
+    """経路が`start`から始まり`end`で終わり、区間どうしが途切れずにつながる。"""
+    assert candidate.node_ids[0] == node_key(start)
+    assert candidate.node_ids[-1] == node_key(end)
+    assert len(candidate.node_ids) == len(candidate.edge_ids) + 1
+    nodes = nodes_of(candidate)
+    lengths = [haversine_distance_km(at(a), at(b)) for a, b in zip(nodes, nodes[1:])]
+    assert all(length > 0 for length in lengths)
+    assert math.isclose(sum(lengths), candidate.distance_km, abs_tol=0.02)
 
 
 #: 生成の出発時刻。

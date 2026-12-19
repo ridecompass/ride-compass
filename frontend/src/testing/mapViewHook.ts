@@ -49,6 +49,7 @@ export function renderMapView(inputs: Partial<Inputs> = {}) {
       costPreference: STANDARD_COST_PREFERENCE,
       roadAvoidance: {},
       onOpenRoadTab: () => {},
+      roadTabShown: false,
       ...inputs,
       ...props,
     }),

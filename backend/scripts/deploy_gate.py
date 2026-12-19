@@ -6,7 +6,9 @@
 コミットから出したいコミットまでの変更に、本番へ届くファイル（`deploy_paths`。イメージの中身は`DOCKERFILE`から
 導く）のうち`NOT_DEPLOYED`に当たらないものが1つでもあれば出す（backend）。当てるのはgitのpathspec（`git diff --name-only`）。`--any-change`は
 ファイルを当てずに出す（frontend。届く変更があるかは、呼ぶ前に`ci.yml`の`changes`が決めている）。
-判定と理由を1行で出し、GitHub Actionsの中では`$GITHUB_OUTPUT`へ`deploy=true|false`を書く。
+判定と理由を1行で出し、GitHub Actionsの中では`$GITHUB_OUTPUT`へ`deploy=true|false`と`verify=true|false`を書く。
+`verify`は入れ替えの後の確かめを走らせるかで、出すときと、本番が既にこのコミットで動いているときに立つ（打ち直した実行が、
+入れ替えずに確かめだけをやり直す。確かめで落ちた実行の打ち直しを、確かめずに成功にしない）。
 
 **差分の起点を「直前のpush」ではなく「本番で動いているコミット」に取る。** CIが赤で出せなかった
 変更は、次にCIを通ったコミットの差分へそのまま含まれる（直前のpushとの差分では、テストだけを
@@ -139,6 +141,7 @@ def main(argv: list[str]) -> int:
     if output:
         with open(output, "a", encoding="utf-8") as f:
             f.write(f"deploy={'true' if deploy else 'false'}\n")
+            f.write(f"verify={'true' if deploy or relation == 'same' else 'false'}\n")
     return 0
 
 

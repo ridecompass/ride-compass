@@ -164,6 +164,9 @@ function HomeMap({ open }: { open: boolean }) {
       setSettingsTab("exclusions");
       panels.showRouteSettings();
     },
+    roadTabShown:
+      settingsTab === "exclusions" &&
+      (isMobile ? panels.panelsShown && panels.shownPanel === "routeSettings" : panels.desktopPanels),
   });
 
   // 道のりのグラフに重ねるレイヤは、結果のパネルと走行中の図が同時に出ても1つの選択を共有する。
@@ -244,10 +247,13 @@ function HomeMap({ open }: { open: boolean }) {
     detailsBody: (
       <RouteDetailsForm
         conditions={conditions}
-        // スマホは板を閉じた段へ下げ、地図を広く見せる（道路タブは閉じた段の見出しに残る）。
-        onShowRoadsOnMap={() => {
-          if (isMobile) panels.setSheetLevel("closed");
-          mapView.showRoadAvoidance();
+        // 押したら、スマホは板を閉じた段へ下げ、地図を広く見せる（道路タブは閉じた段の見出しに残る）。
+        roadsOnMap={{
+          pressed: mapView.roadsOnMap.pressed,
+          onPressedChange: (pressed) => {
+            if (pressed && isMobile) panels.setSheetLevel("closed");
+            mapView.roadsOnMap.onPressedChange(pressed);
+          },
         }}
       />
     ),

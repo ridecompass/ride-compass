@@ -58,7 +58,7 @@ export async function recentRuns(gh, config) {
 }
 
 // 検査は、コミットに付いた検査のワークフロー（flow.config.json: checks.workflow）の実行（check suite）のうち、最も新しく始まった1本を読む。
-// 説明文を書き直すと同じコミットで打ち直し、前の実行は取り消されて残る。ほかのワークフロー（担当・必須でない検査）の実行は数えない。
+// 説明文を書き直すと同じコミットでもう1本走る（前の実行の終わりを待ってから始まる）。ほかのワークフロー（担当・必須でない検査）の実行は数えない。
 const SUITES = "checkSuites(last:30){nodes{status conclusion createdAt workflowRun{file{path}}}}";
 const checkRuns = (config, commit) => (commit?.checkSuites.nodes ?? []).filter((s) => s.workflowRun?.file?.path.endsWith(`/${config.checks.workflow}`));
 const query = () => `query($to:String!,$tn:String!,$n:Int!,$co:String!,$cn:String!,$head:String!){
