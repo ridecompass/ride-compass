@@ -36,7 +36,9 @@ from app.domain.road_network import (
     MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_facts, edge_key, edge_row_of, elevation_attribute, key_row_ranges,
     key_rows, lean_edge_at,
 )
-from app.domain.route import SectionFacts, concat_edge_geometries, facts_of_edges, merge_section_facts
+from app.domain.route import (
+    SectionFacts, concat_edge_geometries, facts_of_edges, merge_section_facts, steepest_grade_percent,
+)
 from app.domain.route_road_classes import SegmentClassReader
 from app.domain.strict_model import StrictModel
 from app.domain.road_network_build import along_way, blocked_one_way
@@ -445,27 +447,36 @@ class RoadInspection(StrictModel):
 
 def feature_rows(network: RoadNetwork, key: str) -> list[int] | None:
     """鍵`key`（`feature_key_of`）の区間の行を、道を走れる向きに並べたもの。両向きに走れれば道の向き（OSMの点の順）、一方通行の
-    逆向きにしか走れなければ逆向きの行を道の逆の順に。鍵の形が違うか、範囲の区間が配列に無いか、両方の向きが混ざればNone。"""
+    逆向きにしか走れなければ逆向きの行を道の逆の順に。鍵の形が違うか、範囲の区間が配列に無いか、両方の向きが混ざればNone。
+    鍵は区間の番号の上限まで範囲を書けるので、無い区間に当たったらその向きを読むのをやめる（引く数を道の区間の数で抑える）。"""
     parsed = parse_feature_key(key)
     if parsed is None:
         return None
     way, first, last = parsed
     segments = range(first, last + 1)
     for forward, order in ((True, segments), (False, reversed(segments))):
-        rows = [edge_row_of(network, way, segment, forward) for segment in order]
-        if all(row is not None for row in rows):
-            return cast(list[int], rows)
+        rows: list[int] = []
+        for segment in order:
+            row = edge_row_of(network, way, segment, forward)
+            if row is None:
+                break
+            rows.append(row)
+        else:
+            return rows
     return None
 
 
 def feature_section(network: RoadNetwork, rows: list[int], classes: SegmentClassReader) -> SectionFacts:
     """区間の行`rows`（`feature_rows`）をつないだ道の事実。ルートの区間と同じ部品（`domain/route.py: facts_of_edges`・
-    `merge_section_facts`）で作る。道の区分は、区間の行を昇順に切り出した`classes`から、時刻で変わる規制を見込まずに読む。"""
+    `merge_section_facts`）で作る。道の区分は、区間の行を昇順に切り出した`classes`から、時刻で変わる規制を見込まずに読む。
+    走る向きが決まらないので、続く坂は登りと下りのうち急なほうの大きさ（`domain/route.py: steepest_grade_percent`）にする。"""
     edges = [lean_edge_at(network, row) for row in rows]
     geometry, offsets, distances = concat_edge_geometries(edges)
     position = {row: index for index, row in enumerate(classes.road.rows.tolist())}
-    return merge_section_facts(facts_of_edges(
-        edges, (geometry["coordinates"], distances, offsets),
-        [elevation_attribute(network, row, edge.edge_id) for row, edge in zip(rows, edges, strict=True)],
+    elevations = [elevation_attribute(network, row, edge.edge_id) for row, edge in zip(rows, edges, strict=True)]
+    facts = merge_section_facts(facts_of_edges(
+        edges, (geometry["coordinates"], distances, offsets), elevations,
         [classes.values_at(position[row], None) for row in rows],
     ))
+    steepest = [grade for elevation in elevations if (grade := steepest_grade_percent(elevation)) is not None]
+    return facts.model_copy(update={"sustained_gradient_percent": max(steepest, default=None)})

@@ -127,10 +127,11 @@ _LANDCOVER_LAYER = segment_series_layer("landcoverClass")
         "区間の番号が鍵へ詰められない", "道の番号が鍵へ詰められない", "桁の長すぎる数"])
 def test_a_pressed_road_tells_the_facts_of_its_segments_in_the_direction_it_can_be_ridden(key, line, classes):
     """押した道の小窓は、送られた鍵の範囲の区間（押した線と同じ範囲）をつないだ線で、標高・勾配・道の区分を出す。走る向きの決まる
-    前に見るので、両向きに走れる道は道の向きに、一方通行は走れる向きに並べる（勾配の符号はその向き）。区間が配列に無い・形の違う
+    前に見るので、両向きに走れる道は道の向きに、一方通行は走れる向きに並べる（平均勾配の符号はその向き）。続く坂は、どちら向きに
+    走っても出会う坂なので、登りと下りのうち急なほうの大きさ（緩い登りと急な下りの道で登りを出すと、急な坂を見落とす）。区間が配列に無い・形の違う
     鍵では出さない——出すと、押していない区間の値を見せる。区間の鍵へ詰められない番号は、詰めると別の道の区間に重なるので読まず、
     桁の長すぎる数は数へ直す前に断る。"""
-    network = _network(elevation_of={(1, 0): (10.0, 14.0), (1, 1): (14.0, 12.0), (2, 0): (30.0, 33.0)},
+    network = _network(elevation_of={(1, 0): (10.0, 12.0), (1, 1): (12.0, 6.0), (2, 0): (30.0, 33.0)},
                        numeric={c.percent_field: (lambda rows, field=c.percent_field: np.where(
                            (rows.way == 1) & (rows.segment == 1) & (field == _PARK), 80.0, np.nan))
                                 for c in LANDCOVER_CLASSES})
@@ -146,8 +147,9 @@ def test_a_pressed_road_tells_the_facts_of_its_segments_in_the_direction_it_can_
     assert [tuple(point[:2]) for point in section.geometry["coordinates"]] == pytest.approx(line)
     assert [stretch.value for stretch in section.road_classes[_LANDCOVER_LAYER]] == classes
     length = float(network.distance_m[0])
-    rise = {"1-0-1": 2.0 / 2, "1-1": -2.0, "2-0": -3.0}[key]
+    rise, steepest = {"1-0-1": (-4.0 / 2, 6.0), "1-1": (-6.0, 6.0), "2-0": (-3.0, 3.0)}[key]
     assert section.average_gradient_percent == pytest.approx(rise / length * 100, abs=0.05)
+    assert section.sustained_gradient_percent == pytest.approx(steepest / length * 100, abs=0.05)
 
 
 @pytest.mark.parametrize(("values", "expected"), [

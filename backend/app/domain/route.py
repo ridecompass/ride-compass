@@ -456,6 +456,14 @@ def steepest_signed_percent(elevation: ElevationAttribute | None) -> float | Non
     return 0.0
 
 
+def steepest_grade_percent(elevation: ElevationAttribute | None) -> float | None:
+    """道1本の続く坂の斜度の大きさ（%）。走る向きの決まらない道では、登りと下りのうち急なほう（どちら向きに走っても出会う坂）。
+    値が無ければNone。"""
+    if elevation is None or elevation.steepest_gain_percent is None or elevation.steepest_loss_percent is None:
+        return None
+    return round(max(elevation.steepest_gain_percent, elevation.steepest_loss_percent), GRADIENT_VALUE_DECIMALS)
+
+
 def _merge_avoidance_stretches(segments: Sequence[EdgeSegment]) -> list[AvoidanceStretch]:
     """区間の並びの、避け方の倍率が秒を足し引きした道を、倍率を決めた行ごとに長さと秒を足して畳む（区間で最初に通る順）。"""
     merged: dict[tuple[str, AvoidanceLevel], tuple[list[float], list[float]]] = {}
