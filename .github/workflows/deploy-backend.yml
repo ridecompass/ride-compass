@@ -61,7 +61,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = workflow_dispatch ]; then
             echo "出す: 手動の起動"
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            printf 'deploy=true\nverify=true\n' >> "$GITHUB_OUTPUT"
           else
             python3 backend/scripts/deploy_gate.py "${{ steps.deployed.outputs.sha }}" "${{ github.sha }}"
           fi
@@ -175,6 +175,15 @@ jobs:
               --env-file /home/ubuntu/ridecompass-backend.env \
               -e GIT_COMMIT="$GIT_COMMIT" \
               ridecompass-backend:latest
+          EOF
+      # 入れ替えの後の確かめ。本番が既にこのコミットで動いているとき（確かめで落ちた実行の打ち直し）も、入れ替えずにここから走る。
+      - name: VMの中で入れ替えたコンテナを確かめる
+        id: health
+        if: steps.gate.outputs.verify == 'true'
+        run: |
+          ssh prod bash -s <<'EOF'
+            set -e
+            GIT_COMMIT=${{ github.sha }}
             # 入れ替えたコンテナが今ビルドしたコミットとして/healthに応答するまで待つ。`docker run -d`は
             # 起動の成否を見ないため、起動が止まった（作り直しや再起動を繰り返す）コンテナでもUpのまま
             # 成功扱いになる。上限までに応答しなければ、ログの末尾を出してジョブを失敗させる。
@@ -197,19 +206,19 @@ jobs:
       # 落ちたらジョブが失敗し、GitHub Actionsの失敗の知らせが届く（出したものは戻さない）。
       # 何を見るか・上限の根拠は docs/architecture/tech-stack.md「本番でルートを作る確かめ」。
       # 生成の既定の条件と、レンズが区間のどの値を塗るかは、backendの宣言から読む。
-      - if: steps.gate.outputs.deploy == 'true'
+      - if: steps.gate.outputs.verify == 'true'
         uses: ./.github/actions/python
         with:
           requirements: requirements.txt
       - name: 本番でルートを作って区間の値を見る
-        if: steps.gate.outputs.deploy == 'true'
+        if: steps.gate.outputs.verify == 'true'
         timeout-minutes: 3
         run: python backend/scripts/prod_route_check.py
       # 出したbackendで、点の密な所の点のタイルが上限の中で空でなく返るかを外から見る。DBの上限で空へ倒れたタイルは
       # 点の無い所と同じ見た目で、画面からは気づけない。上のルートの確かめとは別の段にし、互いの失敗で飛ばさない。
       # 何を見るか・上限の根拠は docs/architecture/tech-stack.md「本番の点のタイルの確かめ」。
       - name: 本番の点の密な所の点のタイルを見る
-        if: ${{ !cancelled() && steps.gate.outputs.deploy == 'true' && steps.deploy.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.health.outcome == 'success' }}
         timeout-minutes: 3
         run: python backend/scripts/prod_point_tile_check.py
       # 本番のスキーマと、今出したコードのORMの宣言の差を測る。新しいコードの読み書きを壊しうる差があれば終了コード1で
@@ -222,7 +231,7 @@ jobs:
       # 同じ段の後ろに確かめを置くと、その間ずっと確かめが回らない。
       # `public`には書かない（一時スキーマへ宣言を作って巻き戻す）。
       - name: 本番のスキーマとORMの宣言の差を測る
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.health.outcome == 'success' }}
         run: |
           ssh prod sudo docker run --rm \
             --network=host \
