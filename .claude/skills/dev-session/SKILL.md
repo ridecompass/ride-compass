@@ -34,13 +34,18 @@ description: "開発機の対話のセッションでタスクを進める決ま
   （持ち主・形・流れ）が変わったときだけ、その直しのコミットの差分にだけ1回当てる。そこで新しく出た指摘が nit だけなら、直さずに
   タスクの issue へ書いて止める。
 - **待ちを見張る**: Pull Request の CI・マージのコミットの master の CI・担当の実行・本番への反映を待つときは、止まって待たずに裏で見張り
-  （`gh pr checks <番号> -R ridecompass/ride-compass --watch`、`gh run watch <id> -R ridecompass/ride-compass --exit-status`、担当の実行は
+  （`gh pr checks <番号> -R ridecompass/ride-compass --watch`。push の直後は検査がまだ登録されておらず `no checks reported` ですぐ抜けるので、
+  `--watch` を付けずに打って行が出てから付ける。`gh run watch <id> -R ridecompass/ride-compass --exit-status`、担当の実行は
   `gh run list -R ridecompass/ride-compass -w claude-task.yml` を終わるまで繰り返す）、通れば次の手（マージ・確かめ）へ進み、区切りごとに知らせる。
   デスクトップアプリの CI の見張りは、CI が通っても会話を起こさない。
 - **止める**: 起こした issue・担当の実行が誤っていると気づいたら、その場で `node .claude/skills/dev-session/scripts/stop.mjs <番号>`
   （`GH_TOKEN=$FLOW_BOT_TOKEN` を付ける）で保留にする。保留を見たゲートが担当の実行を取り消す。止めたことと理由を issue に書き、保留を解くのは
   ユーザーに任せる。
 - **裏の作業役に任せる**: その場で手順を書き起こさず、task-work の担当の手順で進めるよう渡し、対話作業の issue を閉じない・問いを書かない、とだけ足す。
+  - 作業役を立てる前に、同じ作業を持つ作業役が動いていないかを確かめる。止まったように見える作業役も、続きを頼めば続きから動くので、
+    新しく立てずにその作業役へ頼む（新しく立てると、同じ作業が2つ並ぶ）。
+  - 組み合わせで振る舞いが決まる対象（入れ子の関係・丸めと境目等）で、直しのたびに別の形の指摘が出たら、指摘1件ずつ直しを頼まない
+    （塞いだ所の隣が開く）。満たす約束を場合ごとの表にして渡し、テストを表の行ごとに並べさせる。
 - **広く複雑な作り直しは手元で通す**: 1つの親の下で部品と画面をまたいで作り直すもの（部品を作り、その部品で画面を組む子が多いもの）は、
   子を担当へ振り出さず、全部の子を持って（上の「持つ」）止まらずに進める——子ごとに担当へ渡すと、部品の持ち主と使い方が子ごとにずれ、
   問いのたびに流れが止まる。子ごとに Pull Request を出し、出す前に .claude/skills/simplify/SKILL.md・code-review・親で決めた持ち主から
