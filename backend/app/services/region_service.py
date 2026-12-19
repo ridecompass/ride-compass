@@ -7,7 +7,6 @@ from functools import partial
 
 import numpy as np
 import shapely
-from sqlalchemy import TextClause
 
 from app.domain.cost_preference import CostPreference
 from app.domain.lens_values import RoadInspection
@@ -20,7 +19,6 @@ from app.domain.region import (
     draws_dense_points,
     tile_bounds_lonlat,
 )
-from app.domain.registry import TileKind
 from app.domain.regulation_reference import reference_features
 from app.domain.road_classes import RoadClassDefinitions
 from app.domain.geo import degrees_covering_m
@@ -49,6 +47,7 @@ from app.domain.strict_model import StrictModel
 from app.domain.tuning import REBUILT_CLIENT_TUNING_IDS, client_tuning_values
 from app.infrastructure.debug_log import log_external_call
 from app.infrastructure.footpath_tile_sql import FOOTPATH_TILE_MVT_SQL
+from app.infrastructure.point_tile_layers import PointTileLayer
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS, RoadTileLayer
 from app.infrastructure import road_network_store
@@ -93,11 +92,8 @@ class RegionService:
 
     async def _get_tile(
         self,
-        *,
+        layer: RoadTileLayer | PointTileLayer,
         read_tile: _TileReader,
-        kind: TileKind,
-        empty_tile: bytes,
-        external_call_name: str,
         z: int, x: int, y: int,
         variant: str = "",
     ) -> bytes:
@@ -118,13 +114,13 @@ class RegionService:
             return tile_bytes
 
         return await serve_region_tile(
-            kind=kind,
-            generation=MVT_TILE_GENERATIONS[kind],
+            kind=layer.name,
+            generation=MVT_TILE_GENERATIONS[layer.name],
             z=z, x=x, y=y,
             extension="pbf",
-            empty_tile=empty_tile,
+            empty_tile=encode_empty_tile(layer.source_layer),
             content_type=MVT_CONTENT_TYPE,
-            external_call_name=external_call_name,
+            external_call_name=f"region:{layer.name}-tile",
             fetch_tile=fetch_tile,
             variant=variant,
         )
@@ -156,13 +152,7 @@ class RegionService:
             return await self._repository.get_road_feature_tile_mvt(layer.source_layer, z, x, y, bbox, keys, shapes,
                                                                     layer_values)
 
-        return await self._get_tile(
-            read_tile=read_tile,
-            kind=layer.name,
-            empty_tile=encode_empty_tile(layer.source_layer),
-            external_call_name=f"region:{layer.name}-tile",
-            z=z, x=x, y=y, variant=variant,
-        )
+        return await self._get_tile(layer, read_tile, z, x, y, variant)
 
     async def get_regulation_reference_tile(self, layer: RoadTileLayer, z: int, x: int, y: int) -> bytes:
         """地図の参考の層（警察の台帳の交通規制）のタイル。一時停止と曲がる所の点は、密な点を載せるズーム（`domain/region.py: draws_dense_points`）だけに載せる。
@@ -178,13 +168,7 @@ class RegionService:
             keys, shapes, values = reference_features(hits, slots)
             return await self._repository.get_road_feature_tile_mvt(layer.source_layer, z, x, y, bbox, keys, shapes, values)
 
-        return await self._get_tile(
-            read_tile=read_tile,
-            kind=layer.name,
-            empty_tile=encode_empty_tile(layer.source_layer),
-            external_call_name=f"region:{layer.name}-tile",
-            z=z, x=x, y=y,
-        )
+        return await self._get_tile(layer, read_tile, z, x, y)
 
     async def encode_lens_tile(self, z: int, x: int, y: int, keys: Sequence[str], shapes: Sequence[bytes],
                                materials: Mapping[str, Mapping[str, float]]) -> bytes:
@@ -199,16 +183,14 @@ class RegionService:
         """道の線のタイル1つ。焼く口は層ごとに`_ROAD_TILE_READS`が決める。"""
         return await _ROAD_TILE_READS[layer.tile](self, layer, z, x, y, frame, time_frames)
 
-    async def get_sql_tile(self, kind: TileKind, source_layer: str, sql: TextClause, z: int, x: int, y: int) -> bytes:
-        """SQL 1本（`RoadGraphRepository.get_tile_mvt`の口）で焼くタイル。点のレイヤー（`infrastructure/point_tile_layers.py`）と
-        歩行者用の道の層（`domain/footpaths.py`）が使う。"""
-        return await self._get_tile(
-            read_tile=partial(self._repository.get_tile_mvt, sql, source_layer),
-            kind=kind,
-            empty_tile=encode_empty_tile(source_layer),
-            external_call_name=f"region:{kind}-tile",
-            z=z, x=x, y=y,
-        )
+    async def get_point_tile(self, layer: PointTileLayer, z: int, x: int, y: int) -> bytes:
+        """点のレイヤー（`infrastructure/point_tile_layers.py`）のタイル。レイヤーの SQL 1本で焼く。"""
+        return await self._get_tile(layer, partial(self._repository.get_tile_mvt, layer.sql, layer.source_layer), z, x, y)
+
+    async def get_footpath_tile(self, layer: RoadTileLayer, z: int, x: int, y: int) -> bytes:
+        """歩行者用の道の層（`domain/footpaths.py`）のタイル。"""
+        return await self._get_tile(layer, partial(self._repository.get_tile_mvt, FOOTPATH_TILE_MVT_SQL, layer.source_layer),
+                                    z, x, y)
 
     async def inspected_road(self, osm_way_id: int) -> _InspectedRoad | None:
         """道の窓が出す、押した道の一次属性。
@@ -281,8 +263,7 @@ _ROAD_TILE_READS: dict[RoadTileSource, Callable[[RegionService, RoadTileLayer, i
                                                                                                          time_frames),
     REGULATION_REFERENCE_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_regulation_reference_tile(
         layer, z, x, y),
-    FOOTPATH_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_sql_tile(
-        layer.name, layer.source_layer, FOOTPATH_TILE_MVT_SQL, z, x, y),
+    FOOTPATH_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_footpath_tile(layer, z, x, y),
 }
 if _ROAD_TILE_READS.keys() != {layer.tile for layer in ROAD_TILE_LAYERS.values()}:
     raise ValueError("道の線のタイルの宣言と焼く口が合わない")
