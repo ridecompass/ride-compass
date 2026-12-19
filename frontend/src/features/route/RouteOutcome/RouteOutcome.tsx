@@ -224,8 +224,7 @@ function RouteOutcomeDetail({
           elevationGainM={selectedRoute.elevation_gain_m}
           lens={lens}
           mapTheme={mapTheme}
-          scaleKm={Math.max(0, longest.distance_km)}
-          beyond={{ segments: longest.segments, endRole }}
+          longest={{ segments: longest.segments, endRole }}
           waypointKms={selectedRoute.waypoint_distances_km}
           arrivalClock={routeClock(selectedRoute)}
           selected={selectedRouteSegment}

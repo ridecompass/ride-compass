@@ -45,8 +45,6 @@ interface RouteProfileProps {
   lens: LensId;
   /** 地図の地の明るさ。負荷の帯を地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
-  /** 横軸の右端の距離。 */
-  scaleKm: number;
   selected: SelectedRouteSegment | null;
   /** なぞる・押して離すと、その地点の区間を選ぶ。無ければ見るだけの図にする。 */
   onSelect?: (selection: SelectedRouteSegment | null) => void;
@@ -62,9 +60,9 @@ interface RouteProfileProps {
   layers: ProfileLayerSelection;
   /** 走行中の地図の下の図。文字と標高の図を大きくする。 */
   riding?: boolean;
-  /** 横軸の右端まで続く候補の区間と、このルートの終わりの地図のピンの役。このルートが横軸より短いとき、終わりにピンと縦の線を
-   * 置き、その先にこの候補の標高を点線で描いて、空きが別の候補の長さの分だと分かるようにする。 */
-  beyond?: { segments: readonly RouteSegmentDetail[]; endRole: PinRole } | null;
+  /** 横軸の右端を決める候補の区間と、このルートの終わりの地図のピンの役。無ければ横軸はこのルートの長さ。このルートがその候補より
+   * 短いとき、終わりにピンと縦の線を置き、その先にその候補の標高を点線で描いて、空きが別の候補の長さの分だと分かるようにする。 */
+  longest?: { segments: readonly RouteSegmentDetail[]; endRole: PinRole } | null;
 }
 
 /** 道のりのグラフ。同じ横軸の段を、見出しの行とその下の図の組で上から並べる: 標高（線と薄い面）、地図で選んでいる負荷の色分けの帯
@@ -77,7 +75,6 @@ export default function RouteProfile({
   elevationGainM,
   lens: lensId,
   mapTheme,
-  scaleKm,
   selected,
   onSelect,
   segmentOnMap,
@@ -86,28 +83,41 @@ export default function RouteProfile({
   arrivalClock,
   layers,
   riding = false,
-  beyond = null,
+  longest = null,
 }: RouteProfileProps) {
   const tp = useTranslations("route.profile");
   const tf = useTranslations("route.figures");
-  const { scale, zoomed, setView, bindContainer, pinchHandlers } = useProfileZoom(segments, scaleKm, selected);
+  // 横軸の右端は、選んだルートの長さと同じ求め方（区間の点ごとの道のり）で取り、一番長い候補を選んだときに終わりの印を出さない。
+  const longestSegments = longest?.segments ?? null;
+  const longestColumns = useMemo(
+    () => (longestSegments === null ? [] : routeStretches(longestSegments)),
+    [longestSegments],
+  );
+  const { scale, zoomed, setView, bindContainer, pinchHandlers } = useProfileZoom(
+    segments,
+    longestColumns.at(-1)?.endKm ?? 0,
+    selected,
+  );
   const { available, chosen } = useChosenProfileLayers(layers);
   const elevationLayer = chosen.find((layer): layer is LineLayer => layer.draw.kind === "line");
   const elevation = useMemo(
     () => (elevationLayer === undefined ? null : layerLine(scale.columns, elevationLayer)),
     [scale, elevationLayer],
   );
-  // 横軸の右端まで続く候補の標高のうち、このルートの終わりより先にかかる区間の分。
-  const beyondElevation = useMemo(
-    () =>
-      beyond === null || elevationLayer === undefined || scale.routeKm >= scale.widthKm
-        ? null
-        : layerLine(
-            routeStretches(beyond.segments).filter((column) => column.endKm > scale.routeKm),
-            elevationLayer,
-          ),
-    [beyond, elevationLayer, scale.routeKm, scale.widthKm],
-  );
+  // 一番長い候補の標高のうち、このルートの終わりより先にかかる区間の分と、終わりより先の値の幅。このルートに標高が無ければ、
+  // 縦の幅が決まらず点線が平らに見えるので描かない。
+  const beyondElevation = useMemo(() => {
+    if (elevationLayer === undefined || elevation?.range == null || scale.routeKm >= scale.widthKm) return null;
+    const { runs } = layerLine(
+      longestColumns.filter((column) => column.endKm > scale.routeKm),
+      elevationLayer,
+    );
+    const values = runs
+      .flat()
+      .filter((point) => point.km >= scale.routeKm)
+      .map((point) => point.value);
+    return { runs, range: values.length === 0 ? null : { min: Math.min(...values), max: Math.max(...values) } };
+  }, [elevation, elevationLayer, longestColumns, scale.routeKm, scale.widthKm]);
   const beyondClipId = `beyond${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const bands = useMemo(
     () =>
@@ -127,7 +137,7 @@ export default function RouteProfile({
         : penalty.axis_seconds[lens.axisId];
   const textClass = profileTextClass(riding);
 
-  // 縦の幅は、点線で描く先の標高も入るように取る。
+  // 縦の幅は点線で描く先の標高も入るように取り、値の目盛りはこのルートの最高・最低に置く。
   const ownRange = elevation?.range ?? null;
   const beyondRange = beyondElevation?.range ?? null;
   const range =
@@ -140,11 +150,11 @@ export default function RouteProfile({
       : LINE_BOTTOM - ((value - range.min) / (range.max - range.min)) * (LINE_BOTTOM - LINE_TOP);
   const unit = elevationLayer?.draw.unit ?? "";
   const valueTicks =
-    range === null
+    ownRange === null
       ? []
       : [
-          { y: yOf(range.max), label: `${Math.round(range.max)}${unit}` },
-          { y: yOf(range.min), label: `${Math.round(range.min)}${unit}` },
+          { y: yOf(ownRange.max), label: `${Math.round(ownRange.max)}${unit}` },
+          { y: yOf(ownRange.min), label: `${Math.round(ownRange.min)}${unit}` },
         ];
   const progressValue =
     progressKm === null || elevation === null ? null : layerValueAtKm(scale.columns, elevation.runs, progressKm);
@@ -285,7 +295,7 @@ export default function RouteProfile({
         <ProfileChart
           {...chartProps(false)}
           height={riding ? ELEVATION_HEIGHT.riding : ELEVATION_HEIGHT.result}
-          endRole={beyond?.endRole ?? null}
+          endRole={longest?.endRole ?? null}
           progressMarkY={progressValue === null ? null : yOf(progressValue)}
           valueTicks={valueTicks}
           waypoints={waypointKms.map((km) => ({

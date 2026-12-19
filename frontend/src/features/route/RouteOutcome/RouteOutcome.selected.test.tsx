@@ -72,7 +72,10 @@ describe("選んだ候補の中身", () => {
     const second = makeRouteSegment({ distance_km: 1 });
     const { results } = renderOutcome({
       results: resultsOf({
-        generated: [route("fast", { distance_km: 2, segments: [first, second] }), SLOW],
+        generated: [
+          route("fast", { distance_km: 2, segments: [first, second] }),
+          route("slow", { distance_km: 20, segments: [makeRouteSegment({ distance_km: 20 })] }),
+        ],
         selectedRouteSegment: { segment: second, latitude: 35, longitude: 139 },
       }),
     });
@@ -96,7 +99,8 @@ describe("選んだ候補の中身", () => {
       results: resultsOf({
         generated: [
           route("fast", { kind, distance_km: 2, segments: segments(2) }),
-          route("slow", { kind, distance_km: 5, segments: segments(5) }),
+          // 応答の距離は丸めた値で、区間の点ごとの道のりより少し長いことがある。
+          route("slow", { kind, distance_km: 5.004, segments: segments(5) }),
         ],
         selectedRouteId,
       }),
