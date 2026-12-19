@@ -467,6 +467,8 @@ def way_value_expectations() -> dict[str, list[dict]]:
 _AVOIDANCE_MULTIPLIERS: dict[AvoidanceLevel, float] = {
     "prefer": 0.7, "slight_prefer": math.sqrt(0.7), "pass": 1.0, "slight_avoid": math.sqrt(2.0), "avoid": 2.0, "exclude": math.inf,
 }
+#: 「なるべく避ける」を「少し避ける」と同じ倍率にした較正値。同じ強さで段の数が違う段がある。
+_TIED_AVOIDANCE_MULTIPLIERS: dict[AvoidanceLevel, float] = {**_AVOIDANCE_MULTIPLIERS, "avoid": math.sqrt(2.0)}
 #: 行→段と、1本の道の区分（分け方→区分。2つ以上の区分は`;`でつなぐ）。分け方の中の強い段・分け方どうしの足し算・両端での止め・
 #: 打ち消して通る・通らないが、地図の式と食い違いうる場面。
 _AVOIDANCE_CASES: list[tuple[dict[str, AvoidanceLevel], dict[str, str]]] = [
@@ -484,21 +486,34 @@ _AVOIDANCE_CASES: list[tuple[dict[str, AvoidanceLevel], dict[str, str]]] = [
     ({"highway.primary": "exclude", "cycleway.lane": "prefer"}, {"highway": "primary", "cycleway": "lane"}),
     ({"highway.primary": "pass", "cycleway.lane": "slight_prefer"}, {"highway": "primary"}),
 ]
+#: 同じ強さの段が1つの分け方で並ぶ道。行の並びで先の段を取る（入れ替えると組んだ段が変わる）。
+_TIED_AVOIDANCE_CASES: list[tuple[dict[str, AvoidanceLevel], dict[str, str]]] = [
+    ({"highway.trunk": "avoid", "highway.primary": "slight_avoid", "surface.gravel": "prefer"},
+     {"highway": "primary;trunk", "surface": "gravel"}),
+    ({"highway.primary": "slight_avoid", "highway.trunk": "avoid", "surface.gravel": "prefer"},
+     {"highway": "primary;trunk", "surface": "gravel"}),
+]
 
 
 def road_avoidance_expectations() -> dict[str, list[dict]]:
-    """道路タブの段を、1本の道が当たる行で組んだ段（探索の倍率と地図の道の色が同じ段になる）。組んで「通る」の道は`pass`。"""
-    strengths = level_strengths(_AVOIDANCE_MULTIPLIERS)
-    rows = []
-    for levels, road in _AVOIDANCE_CASES:
-        columns = {class_material_id(classification): CategoricalColumn.encode([value]) for classification, value in road.items()}
-        decided = road_avoidance_masks(columns, levels, _AVOIDANCE_MULTIPLIERS, 1).deciding_at(np.array([0]))[0]
-        rows.append({"levels": levels, "road": road, "level": "pass" if decided is None else decided[1]})
-    return {
-        "levels": [{"key": level, "strength": strengths[level], "step": AVOIDANCE_LEVEL_STEPS.get(level)}
-                   for level in _AVOIDANCE_MULTIPLIERS],
-        "rows": rows,
-    }
+    """道路タブの段を、1本の道が当たる行で組んだ段（探索の倍率と地図の道の色が同じ段になる）。較正値の組ごとに、段の強さと段の数と、
+    行の並びで組んだ段を出す。組んで「通る」の道は`pass`。"""
+    tables = []
+    for multipliers, cases in ((_AVOIDANCE_MULTIPLIERS, _AVOIDANCE_CASES),
+                               (_TIED_AVOIDANCE_MULTIPLIERS, _TIED_AVOIDANCE_CASES)):
+        strengths = level_strengths(multipliers)
+        rows = []
+        for levels, road in cases:
+            columns = {class_material_id(classification): CategoricalColumn.encode([value])
+                       for classification, value in road.items()}
+            decided = road_avoidance_masks(columns, levels, multipliers, 1).deciding_at(np.array([0]))[0]
+            rows.append({"levels": levels, "road": road, "level": "pass" if decided is None else decided[1]})
+        tables.append({
+            "levels": [{"key": level, "strength": strengths[level], "step": AVOIDANCE_LEVEL_STEPS.get(level)}
+                       for level in multipliers],
+            "rows": rows,
+        })
+    return {"tables": tables}
 
 
 #: 組の名前 → 表を作る関数。組を足すときはここに1行足す（書き出しと置き場の名前はこれから決まる）。

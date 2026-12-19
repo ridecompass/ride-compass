@@ -80,7 +80,8 @@
   「好む」の行に当たる区間は較正値`avoidance.prefer_cost_multiplier`を掛けて費用にし、「少し」の段はそれぞれの平方根を掛ける
   （倍率の対数で「通る」との真ん中。`domain/road_avoidance.py: level_multipliers`・`domain/leg_costs.py: LegCostComposer`）。
   倍率は代償には掛けない。好むと避けるは別の定義で、避ける側の逆数にしない。1つの区間が複数の行に当たれば、分け方の中では
-  「通る」から所要時間を一番大きく変える段（倍率の対数の絶対値。好む側と避ける側で同じなら避ける側）を取り、分け方どうしは
+  「通る」から所要時間を一番大きく変える段（倍率の対数の絶対値。差が浮動小数の誤差に収まる段は同じに見て、好む側と避ける側で同じなら
+  避ける側）を取り、分け方どうしは
   取った段の数（好む −2〜なるべく避ける +2。`domain/road_avoidance.py: AVOIDANCE_LEVEL_STEPS`）を足して両端で止めた段が効く
   （通らないは足さずに必ず効き、通るは何も指定していない扱い。`domain/road_avoidance.py: level_strengths`・`domain/road_avoidance.py: road_avoidance_masks`）。
   道の種類を避けても、同じ道の自転車レーンを好めば和らぎ、分け方の数だけ強くはならない。どの場面でどの行を優先するかを個別に

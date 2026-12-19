@@ -12,7 +12,7 @@ const PRESSED_NAME_MS = 1500;
 
 interface AvoidanceLevelChecksProps {
   levels: readonly LevelCheck[];
-  all: LevelCheckState | null;
+  all: LevelCheckState;
   /** 段`level`（null は全部の段）の道を塗るか。 */
   onCheck: (level: AvoidanceLevel | null, on: boolean) => void;
 }
@@ -28,12 +28,11 @@ export default function AvoidanceLevelChecks({ levels, all, onCheck }: Avoidance
     const timer = setTimeout(() => setPressed(null), PRESSED_NAME_MS);
     return () => clearTimeout(timer);
   }, [pressed]);
-  const check = (name: string, checked: LevelCheckState | null, on: (next: boolean) => void, color?: string) => (
+  const check = (name: string, checked: LevelCheckState, on: (next: boolean) => void, color?: string) => (
     <span key={name} className="relative flex">
       <Checkbox
         size="compact"
-        checked={checked ?? false}
-        disabled={checked === null}
+        checked={checked}
         onCheckedChange={(next) => {
           setPressed(name);
           on(next);
