@@ -33,8 +33,12 @@ from app.domain.road_classes import (
 )
 from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS, draws_dense_points
 from app.domain.road_network import (
-    MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_facts, edge_key, key_row_ranges, key_rows,
+    MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_facts, edge_key, edge_row_of, elevation_attribute, key_row_ranges,
+    key_rows, lean_edge_at,
 )
+from app.domain.route import SectionFacts, concat_edge_geometries, facts_of_edges, merge_section_facts
+from app.domain.route_road_classes import SegmentClassReader
+from app.domain.strict_model import StrictModel
 from app.domain.road_network_build import along_way, blocked_one_way
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions
 from app.domain.search_materials import ColumnsOrEmpty
@@ -228,17 +232,6 @@ def routable(network: RoadNetwork, edges: MapFeatures, at: datetime | None) -> n
     n = len(materials)
     columns = ColumnsOrEmpty(_columns_at(network, edges, at, materials), n, EMPTY_ROAD_CLASSES)
     return _hard_filters(columns, n, travel_rows(network, edges, at)).codes == 0
-
-
-def routable_feature_of(network: RoadNetwork, key: str, at: datetime | None) -> MapFeatures | None:
-    """鍵`key`（`feature_key_of`）の区間をつないだフィーチャー。鍵の形が違うか、範囲の区間が1つでも配列に無いか時刻`at`に生成が
-    通らない（`routable`）なら None（範囲の区間をつないで、鍵と同じ範囲のフィーチャー1つにならない）。"""
-    parsed = parse_feature_key(key)
-    if parsed is None:
-        return None
-    edges = edge_features(network, _range_edges(network, *(np.array([value], dtype=np.int64) for value in parsed)))
-    features, _ = map_features(edges, np.ones(len(edges), dtype=bool), np.zeros((len(edges), 0)), routable(network, edges, at))
-    return features if features.keys == (feature_key_of(*parsed),) else None
 
 
 def nearest_features(network: RoadNetwork, features: MapFeatures, lon: float, lat: float, radius_m: float,
@@ -439,3 +432,40 @@ def road_surface_tile(network: RoadNetwork, z: int, rows: np.ndarray, definition
     sign_keys, sign_shapes, sign_values = turn_sign_features(network, z, drawn_rows(network, z, rows, definitions), at)
     return ((*features.keys, *sign_keys), shapely.to_wkb(feature_lines(network, features)).tolist() + sign_shapes,
             {**layer_values, **sign_values})
+
+
+class RoadInspection(StrictModel):
+    """道の窓（地図の道を押すと出る）。押した道の一次属性（OSMのタグ）と、押したフィーチャーの道の事実（区間が道路網に無ければ
+    None）。"""
+
+    highway: str
+    tags: dict[str, str]
+    section: SectionFacts | None
+
+
+def feature_rows(network: RoadNetwork, key: str) -> list[int] | None:
+    """鍵`key`（`feature_key_of`）の区間の行を、道を走れる向きに並べたもの。両向きに走れれば道の向き（OSMの点の順）、一方通行の
+    逆向きにしか走れなければ逆向きの行を道の逆の順に。鍵の形が違うか、範囲の区間が配列に無いか、両方の向きが混ざればNone。"""
+    parsed = parse_feature_key(key)
+    if parsed is None:
+        return None
+    way, first, last = parsed
+    segments = range(first, last + 1)
+    for forward, order in ((True, segments), (False, reversed(segments))):
+        rows = [edge_row_of(network, way, segment, forward) for segment in order]
+        if all(row is not None for row in rows):
+            return cast(list[int], rows)
+    return None
+
+
+def feature_section(network: RoadNetwork, rows: list[int], classes: SegmentClassReader) -> SectionFacts:
+    """区間の行`rows`（`feature_rows`）をつないだ道の事実。ルートの区間と同じ部品（`domain/route.py: facts_of_edges`・
+    `merge_section_facts`）で作る。道の区分は、区間の行を昇順に切り出した`classes`から、時刻で変わる規制を見込まずに読む。"""
+    edges = [lean_edge_at(network, row) for row in rows]
+    geometry, offsets, distances = concat_edge_geometries(edges)
+    position = {row: index for index, row in enumerate(classes.road.rows.tolist())}
+    return merge_section_facts(facts_of_edges(
+        edges, (geometry["coordinates"], distances, offsets),
+        [elevation_attribute(network, row, edge.edge_id) for row, edge in zip(rows, edges, strict=True)],
+        [classes.values_at(position[row], None) for row in rows],
+    ))

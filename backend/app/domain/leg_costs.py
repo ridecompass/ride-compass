@@ -20,7 +20,7 @@ import numpy as np
 from numba import njit
 
 from app.domain.stopwatch import add_elapsed_ms, elapsed_ms, start_timer, steps_note
-from app.domain.attributes import CategoricalColumn, MaterialColumn, value_label
+from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.cycling_speed import (
     STANDARD_TEMPERATURE_C,
     RiderProfile,
@@ -29,18 +29,13 @@ from app.domain.cycling_speed import (
     rolling_resistance_material_id,
 )
 from app.domain.cost_axes import (
-    EFFORT_AXES,
-    EFFORT_ITEM_RULES,
     Burden,
     CostAxisDefinitions,
-    EffortFactInputs,
 )
 from app.domain.geo import length_weighted_mean
 from app.domain.map_marks import RideBandRows
-from app.domain.material_catalog import MaterialSpec
 from app.domain.model_settings import ModelSettings
-from app.domain.road_classes import class_rows, material_spec
-from app.domain.route import AxisFact
+from app.domain.road_classes import class_rows
 from app.domain.elevation_profile import FLAT, NO_GRADE_LIMIT, ElevationProfiles, ProfileSpans, along_fractions, profile_spans
 from app.domain.search_materials import SearchMaterials
 from app.domain.ledger_costs import LedgerCosts, LedgerParameters
@@ -216,61 +211,6 @@ def burden_weights(axes: CostAxisDefinitions, parameters: LedgerParameters, mate
     読む）。"""
     weights = {axis_id: axis.burden.weights(materials) for axis_id, axis in axes.burden.items() if parameters.counts(axis_id)}
     return {axis_id: np.where(np.isnan(w), fills[axis_id], w) for axis_id, w in weights.items()}
-
-
-def axis_facts(settings: ModelSettings, materials: Mapping[str, MaterialColumn],
-               rows: np.ndarray, distance_m: np.ndarray, penalty_by_axis: Mapping[str, np.ndarray],
-               ascent_m: float | None, stops: float) -> dict[str, AxisFact]:
-    """費用の軸id→その軸の秒の元になった事実（その軸の換算ルールが読む値を1つ）。数える軸（`penalty_by_axis`の軸）だけで、
-    求められない事実は載せない。`materials`の列は行`rows`で引き、`distance_m`・`penalty_by_axis`は`rows`の並び。
-
-    - 数で言う体力の費目は、費目の決まり（`domain/cost_axes.py: EffortNumberFact.shown`）が登り`ascent_m`・止まる回数`stops`から
-      取る値（決まりが事実を出さない費目は載せない）。
-    - ほかの体力の費目（転がり抵抗の分け方）と道のストレスの軸（定義の材料）は、読む材料の値（`_material_fact`）。
-    """
-    axes = settings.cost_axes
-    inputs = EffortFactInputs(ascent_m, stops)
-    facts: dict[str, AxisFact] = {}
-    for axis_id, seconds in penalty_by_axis.items():
-        item = EFFORT_AXES.get(axis_id)
-        number = None if item is None else EFFORT_ITEM_RULES[item].number
-        fact: AxisFact | None
-        if number is not None:
-            value = None if number.shown is None else number.shown.value(inputs)
-            fact = None if number.shown is None or value is None else AxisFact(
-                label=number.shown.label, value=value, unit=number.shown.unit)
-        else:
-            material = (axes.burden[axis_id].burden.material if item is None
-                        else rolling_resistance_material_id(settings.road_classes))
-            fact = None if material is None else _material_fact(material, settings, materials, rows, seconds, distance_m)
-        if fact is not None:
-            facts[axis_id] = fact
-    return facts
-
-
-def _material_fact(material_id: str, settings: ModelSettings, materials: Mapping[str, MaterialColumn],
-                   rows: np.ndarray, seconds: np.ndarray, distance_m: np.ndarray) -> AxisFact | None:
-    """材料`material_id`の、秒`seconds`に一番効いた所の値（名前と単位は材料の宣言から）。区分の列なら区分の名前（秒が同じなら長い
-    区分。値なしの区間しか無ければNone）、数の列なら材料の値のある区間のうち一番効いた区間の値（材料の無い区間の秒は取込の範囲全体の
-    重さの平均から出て、その区間の値で説明できないので選ばない。値のある区間の秒がどれも0なら、効いた区間が無いのでNone）。"""
-    spec = cast(MaterialSpec, material_spec(material_id, settings.road_classes))
-    column = materials[material_id]
-    if not isinstance(column, CategoricalColumn):
-        values = np.asarray(column[rows], dtype=np.float64)
-        known_seconds = np.where(np.isnan(values), 0.0, seconds)
-        top = int(np.argmax(known_seconds))
-        return AxisFact(label=spec.label, value=float(values[top]), unit=spec.unit) if known_seconds[top] > 0 else None
-    codes = column.codes[rows]
-    size = len(column.vocab)
-    present = np.bincount(codes, minlength=size) > 0
-    present[0] = False  # 値なし（区分の名前が無い）
-    candidates = np.flatnonzero(present)
-    if not len(candidates):
-        return None
-    by_seconds = np.bincount(codes, weights=seconds, minlength=size)[candidates]
-    by_length = np.bincount(codes, weights=distance_m, minlength=size)[candidates]
-    key = cast(str, column.vocab[candidates[np.lexsort((by_length, by_seconds))[-1]]])
-    return AxisFact(label=value_label(spec.value_labels, key), value=None, unit="")
 
 
 @njit(cache=True, nogil=True)

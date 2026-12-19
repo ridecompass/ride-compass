@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { PopupHeader } from "@/components/MapPopup/MapPopupParts";
 import { Button } from "@/components/ui/Button/Button";
 import { Dot } from "@/components/ui/Dot/Dot";
@@ -19,11 +19,12 @@ import { cn } from "@/lib/cn";
 import { reachesMinute } from "@/lib/duration";
 import { formatPenalty, penaltyRows } from "@/lib/routePenalty";
 import { formatJstHourMinute } from "@/lib/time";
-import type { RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
+import type { RouteSegmentDetail, SectionFacts } from "@/types/route";
 import { segmentRoadRows, type SegmentRoadRow } from "./segmentSummary";
 
-/** 勾配（%）を符号つきで。 */
-const formatGrade = (grade: number) => `${grade >= 0 ? "+" : ""}${grade.toFixed(1)}%`;
+/** 勾配（%）。向きが決まっていれば符号つきで、決まっていなければ大きさだけ。 */
+const formatGrade = (grade: number, signed: boolean) =>
+  signed ? `${grade >= 0 ? "+" : ""}${grade.toFixed(1)}%` : `${Math.abs(grade).toFixed(1)}%`;
 
 /** 区間へ入る見込みの時刻（日本時間）。無ければ null。 */
 function formatSegmentArrivalTime(iso: string | null): string | null {
@@ -59,6 +60,8 @@ export function SectionOnMapButton({ onMap }: { onMap: SectionOnMap }) {
 
 const TAB_STORAGE_KEY = "ridecompass:segment-detail-tab";
 const TABS = ["elevation", "burden", "road"] as const;
+/** ルートで決まるもの（負荷）を持たない道の並びのタブ。 */
+const FACT_TABS = ["elevation", "road"] as const;
 type SegmentTab = (typeof TABS)[number];
 /** 「道」と「負荷」のタブに並べる行の数の上限。タブの中身の高さを、どの区間・どのタブでも同じにする。 */
 const MAX_ROWS = 4;
@@ -69,16 +72,16 @@ const SURROUNDINGS_SHARE = 0.3;
 const SPARK_WIDTH = 160;
 const SPARK_HEIGHT = 48;
 
-/** 区間の平均勾配の言葉（ほぼ平坦・ゆるい登り・登り・急な登り、下りも同じ）。 */
-function slopeWord(t: ReturnType<typeof useTranslations<"route.segment">>, mean: number): string {
+/** 区間の平均勾配の言葉（ほぼ平坦・ゆるい登り・登り・急な登り、下りも同じ）。走る向きが決まっていなければ登りと下りを言わない（坂）。 */
+function slopeWord(t: ReturnType<typeof useTranslations<"route.segment">>, mean: number, signed: boolean): string {
   const size = Math.abs(mean);
   if (size < SLOPE_STEPS[0]) return t("slopeFlat");
   const step = size < SLOPE_STEPS[1] ? "gentle" : size < SLOPE_STEPS[2] ? "plain" : "steep";
-  return t("slope", { step, up: String(mean > 0) });
+  return t("slope", { step, up: signed ? String(mean > 0) : "unknown" });
 }
 
 /** 区間の標高の形（形の点の標高を点ごとの道のりで結ぶ）。標高の無い区間は null。 */
-function elevationPath(segment: RouteSegmentDetail): string | null {
+function elevationPath(segment: SectionFacts): string | null {
   const meters = segment.point_distances_m;
   const points = segment.geometry?.coordinates ?? [];
   if (meters === null || points.length < 2 || points.some((point) => point.length < 3)) return null;
@@ -140,7 +143,7 @@ function RoadTab({ rows }: { rows: readonly SegmentRoadRow[] }) {
   );
 }
 
-function ElevationTab({ segment }: { segment: RouteSegmentDetail }) {
+function ElevationTab({ segment, signed }: { segment: SectionFacts; signed: boolean }) {
   const t = useTranslations("route.segment");
   const mean = segment.average_gradient_percent;
   const path = elevationPath(segment);
@@ -153,12 +156,12 @@ function ElevationTab({ segment }: { segment: RouteSegmentDetail }) {
           <path d={path} fill="none" stroke="currentColor" strokeWidth={1.5} />
         </svg>
       )}
-      <span className="font-bold">{slopeWord(t, mean)}</span>
+      <span className="font-bold">{slopeWord(t, mean, signed)}</span>
       {/* 平均は登って下る区間で打ち消し合うので、続く坂の最大を添えて坂の強さを伝える。 */}
       <span className={cn(textVariants({ variant: "hint" }), "inline-flex gap-2")}>
-        <span>{t("mean", { grade: formatGrade(mean) })}</span>
+        <span>{t("mean", { grade: formatGrade(mean, signed) })}</span>
         {segment.sustained_gradient_percent !== null && (
-          <span>{t("max", { grade: formatGrade(segment.sustained_gradient_percent) })}</span>
+          <span>{t("max", { grade: formatGrade(segment.sustained_gradient_percent, signed) })}</span>
         )}
       </span>
     </div>
@@ -209,20 +212,31 @@ function BurdenTab({ segment }: { segment: RouteSegmentDetail }) {
  * 見せ（標高＝区間の標高の形と坂の言葉、負荷＝分に丸めて1分以上の種類と分、道路＝区分と占める長さ）、タブの中身の高さはどのタブ・どの区間でも同じにする——
  * 区間を押し比べても小窓の大きさが変わらない。選んだタブは端末に覚え、次に押した区間でも同じタブで開く。 */
 export default function SegmentDetail({
-  selection,
+  segment,
   layers,
+  label,
+  children,
 }: {
-  selection: SelectedRouteSegment;
+  /** ルートの区間か、地図で押した道の事実（届く前はnullで、上の帯だけを出す）。押した道はルートで決まるもの（到着予定・負荷・
+   * 規制の見込み・走る向き）を持たないので、負荷のタブを出さず、勾配は向きを付けずに言う。 */
+  segment: SectionFacts | RouteSegmentDetail | null;
   /** グラフに重ねられる層の全部（「道路」のタブは、グラフで選んでいるかによらず帯の層の全部から組む）。 */
   layers: readonly ProfileLayer[];
+  /** 上の帯の名前（読み上げ）。省くと区間の詳細。 */
+  label?: string;
+  /** 上の帯の頭に置くもの（押した道の線の見本と名前）。 */
+  children?: ReactNode;
 }) {
   const t = useTranslations();
-  const { segment } = selection;
-  const [tab, setTab] = useStoredState<SegmentTab>(TAB_STORAGE_KEY, t("route.segment.tabs"), "road");
-  const arrival = formatSegmentArrivalTime(segment.estimated_arrival_time);
+  const route = segment !== null && "penalty" in segment ? segment : null;
+  const tabs = route === null ? FACT_TABS : TABS;
+  const [stored, setTab] = useStoredState<SegmentTab>(TAB_STORAGE_KEY, t("route.segment.tabs"), "road");
+  const tab = (tabs as readonly SegmentTab[]).includes(stored) ? stored : "road";
+  const arrival = formatSegmentArrivalTime(route?.estimated_arrival_time ?? null);
   const { map_layers: roadLayers, avoidance } = useClientConfig().roadClasses;
   // 「道路」のタブの行と、区間の周りの様子（公園・水辺）の一番多い区分。
   const { roads, surroundings } = useMemo(() => {
+    if (segment === null) return { roads: [], surroundings: null };
     const rows = segmentRoadRows(
       segment,
       layers,
@@ -237,7 +251,8 @@ export default function SegmentDetail({
   }, [segment, layers, avoidance.rows, roadLayers]);
   return (
     <div className="flex flex-col gap-1 tabular-nums">
-      <PopupHeader label={t("route.segment.header")}>
+      <PopupHeader label={label ?? t("route.segment.header")}>
+        {children}
         {arrival !== null && (
           <span className={cn(textVariants({ variant: "hint" }), "whitespace-nowrap")}>
             <span className="sr-only">{t("route.segment.arrivalPrefix")}</span>
@@ -250,28 +265,37 @@ export default function SegmentDetail({
           </span>
         )}
       </PopupHeader>
-      <Tabs value={tab} onValueChange={(value) => setTab(value as SegmentTab)} className="w-48">
-        {/* 小窓の外枠（地図のボタンと同じ四角に近い角）に合わせ、帯と札の角も同じ小さな丸みにする。 */}
-        <TabsList variant="segmented" aria-label={t("route.segment.tabs")} className="rounded-xs">
-          {TABS.map((value) => (
-            <TabsTrigger key={value} value={value} usage={t(`route.segment.tabUsage.${value}`)} className="rounded-xs">
-              {t(`route.segment.tab.${value}`)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <div className="mt-1.5 h-[6.25rem] overflow-hidden">
-          <TabsContent value="road">
-            <RoadTab rows={roads} />
-          </TabsContent>
-          <TabsContent value="elevation">
-            <ElevationTab segment={segment} />
-          </TabsContent>
-          <TabsContent value="burden">
-            <BurdenTab segment={segment} />
-          </TabsContent>
-        </div>
-      </Tabs>
-      {segment.regulation_margin && (
+      {segment !== null && (
+        <Tabs value={tab} onValueChange={(value) => setTab(value as SegmentTab)} className="w-48">
+          {/* 小窓の外枠（地図のボタンと同じ四角に近い角）に合わせ、帯と札の角も同じ小さな丸みにする。 */}
+          <TabsList variant="segmented" aria-label={t("route.segment.tabs")} className="rounded-xs">
+            {tabs.map((value) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                usage={t(`route.segment.tabUsage.${value}`)}
+                className="rounded-xs"
+              >
+                {t(`route.segment.tab.${value}`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <div className="mt-1.5 h-[6.25rem] overflow-hidden">
+            <TabsContent value="road">
+              <RoadTab rows={roads} />
+            </TabsContent>
+            <TabsContent value="elevation">
+              <ElevationTab segment={segment} signed={route !== null} />
+            </TabsContent>
+            {route !== null && (
+              <TabsContent value="burden">
+                <BurdenTab segment={route} />
+              </TabsContent>
+            )}
+          </div>
+        </Tabs>
+      )}
+      {route?.regulation_margin && (
         // ルートは通る見込みの時間帯を前後に広げて交通規制を見込むので、地図（出発の時刻そのもので塗る）では規制の外に見える道もある。
         <span className={textVariants({ variant: "hint" })}>
           <InfoPopover

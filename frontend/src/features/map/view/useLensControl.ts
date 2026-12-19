@@ -12,7 +12,6 @@ import { costLensOptions } from "@/features/map/costLens";
 import { useLensTileUrl } from "@/features/map/lensTiles";
 import { windPreviousRunNotice } from "@/lib/previousRun";
 import { useStoredState } from "@/hooks/useStoredState";
-import type { RideConditions } from "@/features/map/regionApi";
 import type { useTimeFrames } from "@/features/map/useTimeFrames";
 import type { WayValueCondition } from "@/lib/mapDisplay/mapLens";
 import { countsAxis, DISABLED_LABEL } from "@/lib/costPreference";
@@ -44,8 +43,6 @@ interface LensControlState {
   totalCounted: boolean;
   /** 塗っているレンズのタイルのURL（`useLensTileUrl`）。 */
   lensTileUrl: string | null | undefined;
-  /** 地図の道の値を取る走る条件。 */
-  wayConditions: RideConditions;
   /** 周りの道を塗っているレンズが使う走る条件。 */
   lensConditions: readonly WayValueCondition[];
   control: ComponentProps<typeof LensControl>;
@@ -97,14 +94,8 @@ export function useLensControl({
   // タイルは、全道路を塗っているレンズの分だけ取る（塗っていないレンズの値は地図に出ない）。
   const paintedLens = lenses.find((candidate) => candidate.lensId === painted);
   const wayConditions = useMemo(
-    () => ({
-      bearingDeg,
-      lensFrame: frames.lens,
-      roadSurfaceFrame: frames.roadSurface,
-      speedKmh,
-      paintedLensId: painted,
-    }),
-    [bearingDeg, frames.lens, frames.roadSurface, speedKmh, painted],
+    () => ({ lensFrame: frames.lens, roadSurfaceFrame: frames.roadSurface, speedKmh }),
+    [frames.lens, frames.roadSurface, speedKmh],
   );
   const lensTileUrl = useLensTileUrl(paintedLens, wayConditions, costPreference, totalLens?.axisId ?? null);
 
@@ -112,7 +103,6 @@ export function useLensControl({
     lens,
     totalCounted,
     lensTileUrl,
-    wayConditions,
     // 走る向きで塗りが変わるのは、走る向きを渡している走行中だけ。
     lensConditions: (paintedLens?.conditions ?? []).filter(
       (condition) => condition !== "bearing_deg" || bearingDeg !== null,

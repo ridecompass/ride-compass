@@ -151,9 +151,7 @@ export default function HomeMapPane({
         location={place.location}
         locationSource={place.locationSource}
         look={mapView.look}
-        rideConditions={mapView.wayConditions}
         compassLinked={mapView.lensConditions.includes("bearing_deg")}
-        costPreference={mapView.costPreference}
         selectedRouteSegment={results.selectedRouteSegment}
         routeFocus={results.routeFocus}
         onRouteSegmentSelect={(segment) => {
@@ -165,9 +163,15 @@ export default function HomeMapPane({
         // 選んでいる区間の小窓（道のりのグラフの表示の断面）。
         segmentDetail={
           selection !== null && selected !== null ? (
-            <SegmentDetail selection={selection} layers={segmentLayers} />
+            <SegmentDetail segment={selection.segment} layers={segmentLayers} />
           ) : null
         }
+        // 押した道の小窓の中身（区間の小窓と同じ部品で、道の事実だけを描く）。
+        roadSection={(section, label, lead) => (
+          <SegmentDetail segment={section} layers={segmentLayers} label={label}>
+            {lead}
+          </SegmentDetail>
+        )}
         onRouteSelect={results.selectRoute}
         waypoints={conditions.waypoints}
         bandEditing={{

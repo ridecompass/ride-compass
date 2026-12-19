@@ -24,7 +24,7 @@ const POPUP_EDGE_PX = 12;
 const POPUP_MAX_WIDTH = `calc(100% - ${POPUP_EDGE_PX * 2}px)`;
 
 /**
- * ずらした小窓が、見えている所に残す幅と高さ（px）。上の帯の右端の操作（区間の小窓の「この地点を中心に表示」と×。
+ * ずらした小窓が、見えている所に残す幅と高さ（px）。上の帯の右端の操作（「この地点を地図の中心に表示」と×。
  * `components/MapPopup/MapPopupParts.tsx: PopupHeader`）より広く残し、つまんで戻せる所が見えているようにする。
  */
 const DRAGGED_POPUP_KEEP_PX = 224;
@@ -59,8 +59,7 @@ export function useMapPopupMount(
     controls,
     segmentDetail,
     segmentPath,
-    rideConditions,
-    costPreference,
+    roadSection,
     travelledKm,
     onBackToSegment,
     onFocus,
@@ -279,8 +278,7 @@ export function useMapPopupMount(
         popup={onMap}
         shape={targetOf(onMap, segmentPath).shape}
         segmentDetail={segmentDetail}
-        rideConditions={rideConditions}
-        costPreference={costPreference}
+        roadSection={roadSection}
         travelledKm={travelledKm}
         onBackToSegment={onBackToSegment}
         onFocus={onFocus}

@@ -11,7 +11,7 @@ const script: CaptureScript = async ({ page, expect, translate, open, longPressR
   await longPressRoad();
   const popup = page.locator(".maplibregl-popup");
   await expect(popup).toBeVisible();
-  await popup.getByText(translate("map.roadInspector.attributes"), { exact: true }).click();
+  await popup.getByText(translate("map.roadInspector.osmTags"), { exact: true }).click();
   await settle();
   await shot("道の詳細");
 };

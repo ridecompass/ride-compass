@@ -8,8 +8,7 @@ from functools import partial
 import numpy as np
 import shapely
 
-from app.domain.cost_preference import CostPreference
-from app.domain.lens_values import RoadInspection
+from app.domain.road_features import RoadInspection
 from app.domain.map_display import FOOTPATH_TILE, REGULATION_REFERENCE_TILE, ROAD_SURFACE_TILE, RoadTileSource
 from app.domain.region import (
     ROAD_AT_PROPERTIES,
@@ -20,11 +19,15 @@ from app.domain.region import (
     tile_bounds_lonlat,
 )
 from app.domain.regulation_reference import reference_features
-from app.domain.road_classes import RoadClassDefinitions
+from app.domain.road_classes import RoadClassDefinitions, current_road_classes
 from app.domain.geo import degrees_covering_m
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
-from app.domain.road_network import RoadNetwork, rows_in_bbox, rows_in_bounds
+from app.domain.road_network import RoadNetwork, rows_in_bbox, rows_in_bounds, slice_rows
+from app.domain.route import SectionFacts
+from app.domain.route_road_classes import SegmentClassReader
 from app.domain.road_features import (
+    feature_rows,
+    feature_section,
     drawn_regulation_variant,
     feature_lines,
     feature_materials,
@@ -40,7 +43,7 @@ from app.domain.road_features import (
     travel_rows,
     undrawn_edges,
 )
-from app.domain.model_settings import ModelSettings, current_model_settings
+from app.domain.model_settings import current_model_settings
 from app.domain.road_class_catalog import RoadClassCatalog, road_class_catalog
 from app.domain.route_profiles import PublishedRouteProfile, current_route_profiles
 from app.domain.strict_model import StrictModel
@@ -54,7 +57,7 @@ from app.infrastructure import road_network_store
 from app.infrastructure.vector_tile import LENS_LAYER_NAME, encode_empty_tile
 from app.infrastructure.media_types import MVT_CONTENT_TYPE
 from app.infrastructure.region_tile_cache import MVT_TILE_GENERATIONS, serve_region_tile
-from app.services.lens_service import LensService
+from app.services.graph_service import network_classes
 from app.services.time_frame_service import TimeFrameService
 
 logger = logging.getLogger("ridecompass.region_service")
@@ -298,26 +301,28 @@ def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: fl
 
 
 class RoadInspectorService:
-    """道の窓。押したフィーチャー（押した線の区間）の道の一次属性と、その区間のレンズの値を、地図のレンズと同じ部品
-    （`services/lens_service.py: LensService.inspect`）から出す——押した線の区間で地図と同じ1kmあたりの秒を足した値になる。"""
+    """道の窓。押したフィーチャー（押した線の区間）の道の一次属性（OSMのタグ）と、その区間をつないだ道の事実（ルートの区間と同じ
+    部品で作る。`domain/road_features.py: feature_section`）。"""
 
-    def __init__(self, region_service: RegionService, lens: LensService):
+    def __init__(self, region_service: RegionService):
         self._region_service = region_service
-        self._lens = lens
 
-    async def inspect(
-        self, feature_key: str, bearing_deg: float | None, lens_id: str | None, frame: str | None,
-        road_surface_frame: str | None, wind: bool, speed_kmh: float, cost_preference: CostPreference, settings: ModelSettings,
-    ) -> RoadInspection | None:
-        """押したフィーチャー`feature_key`の道が見つからないか、鍵の形が違う・区間が配列に無い・路面タイルのコマの印
-        `road_surface_frame`（省略すると時刻で変わらない規制だけ）の時刻に生成が通らない区間を含めば
-        （`domain/road_features.py: routable_feature_of`）None。路面タイルのコマの印が今の一覧に無ければ投げる。"""
+    async def inspect(self, feature_key: str) -> RoadInspection | None:
+        """押したフィーチャー`feature_key`の道が見つからないか、鍵の形が違えばNone。道の事実は、区間が配列に無ければNone。"""
         parsed = parse_feature_key(feature_key)
         road = None if parsed is None else await self._region_service.inspected_road(parsed[0])
         if road is None:
             return None
-        lens = await self._lens.inspect(feature_key, bearing_deg, lens_id, frame, road_surface_frame, wind, speed_kmh,
-                                        cost_preference, settings)
-        if lens is None:
-            return None
-        return RoadInspection(highway=road.highway, tags=road.tags, lens=lens)
+        network = await asyncio.to_thread(road_network_store.current)
+        section = await asyncio.to_thread(_pressed_section, network, feature_key)
+        return RoadInspection(highway=road.highway, tags=road.tags, section=section)
+
+
+def _pressed_section(network: RoadNetwork, key: str) -> SectionFacts | None:
+    """押したフィーチャーの鍵`key`の道の事実。区間が配列に無ければNone。取込範囲全体の区分の列を初回に求めるのを含むので、
+    イベントループの外で呼ぶ。"""
+    rows = feature_rows(network, key)
+    if rows is None:
+        return None
+    classes = network_classes(network, current_road_classes())
+    return feature_section(network, rows, SegmentClassReader.of(slice_rows(network, classes, np.array(sorted(rows)))))

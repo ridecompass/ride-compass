@@ -14,7 +14,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Annotated, Literal, NamedTuple, cast, get_args
+from typing import Annotated, Literal, cast, get_args
 
 import numpy as np
 from pydantic import Field, field_validator, model_validator
@@ -26,7 +26,6 @@ from app.domain.display_palette import cost_series_colors
 from app.domain.lens_total import TOTAL_LENS_ID
 from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.road_classes import CLASS_MATERIAL_PREFIX, RoadClassDefinitions
-from app.domain.route import STOP_COUNT_DECIMALS
 from app.domain.strict_model import StrictModel
 from app.domain.way_value_formula import RIDE_CONDITION_ORDER, WayValueConditionName
 
@@ -41,28 +40,10 @@ EFFORT_AXES: dict[str, EffortItem] = {
     "friction": "rolling",
 }
 
-class EffortFactInputs(NamedTuple):
-    """体力の費目の数で言う事実の元（区間かルートのまとまり1つ）。"""
-
-    ascent_m: float | None
-    stops: float
-
-
-@dataclass(frozen=True)
-class EffortShownFact:
-    """道の窓が出す、数で言う体力の費目の事実の名前・単位・値。"""
-
-    label: str
-    unit: str
-    value: Callable[[EffortFactInputs], float | None]
-
-
 @dataclass(frozen=True)
 class EffortNumberFact:
-    """数で言う体力の費目の事実（道の窓）と、地図のレンズの色の物差しの事実（1kmの道の値）。"""
+    """数で言う体力の費目の、地図のレンズの色の物差しの事実（1kmの道の値）。"""
 
-    #: Noneの費目は、道の窓に事実を出さない（秒だけを出す）。
-    shown: EffortShownFact | None
     #: 物差しの事実の値を、`domain/lens_equivalents.py`の1kmの道のどの事実として渡すか。
     lens_road: Literal["grade_percent", "headwind_ms", "kickoffs"]
 
@@ -92,16 +73,13 @@ _TIMELESS = tuple(name for name in RIDE_CONDITION_ORDER if name != "at")
 EFFORT_ITEM_RULES: dict[EffortItem, EffortItemRule] = {
     "gravity": EffortItemRule(
         ride_j=lambda ride: ride.gravity_extra_j, conditions=_TIMELESS,
-        number=EffortNumberFact(shown=EffortShownFact(label="登り", unit="m", value=lambda inputs: inputs.ascent_m),
-                                lens_road="grade_percent")),
+        number=EffortNumberFact(lens_road="grade_percent")),
     "air": EffortItemRule(
         ride_j=lambda ride: ride.air_extra_j, conditions=RIDE_CONDITION_ORDER,
-        number=EffortNumberFact(shown=None, lens_road="headwind_ms")),
+        number=EffortNumberFact(lens_road="headwind_ms")),
     "inertia": EffortItemRule(
         ride_j=lambda ride: ride.inertia_extra_j, conditions=("speed_kmh",), kickoff=True,
-        number=EffortNumberFact(
-            shown=EffortShownFact(label="止まる回数", unit="回", value=lambda inputs: round(inputs.stops, STOP_COUNT_DECIMALS)),
-            lens_road="kickoffs")),
+        number=EffortNumberFact(lens_road="kickoffs")),
     "rolling": EffortItemRule(ride_j=lambda ride: ride.rolling_extra_j, conditions=_TIMELESS, number=None),
 }
 if set(EFFORT_ITEM_RULES) != set(get_args(EffortItem)) or set(EFFORT_AXES.values()) != set(get_args(EffortItem)):

@@ -17,7 +17,7 @@ OSM由来の道路データ（PBF取込）・警察庁事故データ・土地�
 | api | `region.py`（路面/点/土地被覆タイル・押した所に近い道）・`_tile_http.py`（タイルの口が共有する座標検証・型で表せない断りの422の形・応答組み立て・レート制限と同時実行の上限）・`db_status.py`（`GET /api/admin/db-status`、Basic認証必須）・`derived_database.py`（`GET /api/derived-database`、認証なし。置いてある書き出しを返す） |
 | batch | `ingest.py`（外部ソースの共通取込経路。アダプタから受けた1件ずつをステージングへ積み、そのソースのパーティションだけを入れ替え、`source_runs`へ適用した絞り込みごと記録する。runを開く記録と失敗の記録は入れ替えと別のトランザクションで書き、成功の記録は入れ替えと同じトランザクションで書く——失敗した取込は行を元のまま残して`failed`のrunが残り、`succeeded`のrunの行は必ず入っている）・`ingest_cli.py`（その入口）・`source_profile.py`／`source_profile.yaml`（取り込む母集団の宣言。実装には範囲を書かない）・`source_adapters/`（外部の形を開いて1件ずつ返す実装と、その入力を上流から手元へ写す取得（`ingest.py: Fetcher`で登録する。取って置くだけで DB へ取り込まないソースは`ingest.py: register_fetch_only`で取得だけを登録し、取込の入口と`--all`はそのソースを飛ばす）。`overture_places.py`はOverture Mapsの地点のGeoParquet（DuckDBで読む。取込は配信元を叩かず手元にあるものを読み、範囲・確からしさ・名前で母集団の外の地点を落とす。分類では落とさない。出どころが出典の表`domain/map_display.py: OVERTURE_PLACE_SOURCES`に無い地点を見たら取込を失敗にする）、`bunka_heritages.py`は国の文化財の建造物（ジャパンサーチの項目を1行1件のJSONで並べたもの。範囲・指定の別・位置の有無で落とし、寺社かは見ない）、`jartic_regulation.py`はJARTICの交通規制情報（都道府県ごとの zip の CSV。範囲に掛かる都道府県は住所の生データと同じく ABR の市区町村の代表点で決める。種類の読み替え（`infrastructure/source_models.py: REGULATION_KIND_CODES`）にある共通規制種別コードの規制のうち、種類の宣言の取り込む形にあるものを点・線・面にして、範囲の枠に掛かるものだけを返す。自分と交わる面は面に直し、形が読めない規制（点が2つに満たない線・面に直すと面が残らない面）は飛ばして件数と鍵を警告に出す）、`npa_honhyo.py`は警察庁の本票CSV（取込は配信元を叩かず、手元にあるものを読む。度分秒をつないだ数字列の緯度・経度を度へ読み、日本の範囲を外れた値は壊れた値として落とす）、`osm_pbf.py`はOSMのPBF（way・node・関係。タグを絞らず全部持つ。wayは道を種類を問わず全部採り、nodeは道路網に入れる道［`domain/traffic.py: is_route_network_way`］の頂点を採り、関係は domain の宣言（`domain/osm_regulations.py: takes_restriction`・`domain/bicycle_routes.py: takes_relation`）が採るものをメンバーの並びを持たせて採り、曲がりの禁止は経由の点の位置に、ルートの関係（自転車ルート）はメンバーの道の点を並びの順に見て範囲に入る最初の点に置き（範囲の判定は道と同じく`source_profile.py: Target.first_inside`）、ルートの一部になりうる関係（`domain/bicycle_routes.py: is_route_part`）も一緒に採って、採った子の道の点も親の位置の候補にする。位置が無くて落とした数は、ルートだけを数える。PBFの読み取り自体は`pbf_source.py`が持ち、pyosmiumへの依存をそこへ閉じ込める）、`io_lulc_tile.py`は土地被覆ラスタをタイルへ切って1枚を1行として返す（面のタイルは`raster_wkb.py`がPostGISの`raster`へ包む。位置・画素の大きさ・型・欠測値をその値自身に持たせ、読み手が属性から形を組み立てなくてよいようにする）・`derive_cli.py`（派生を作り直す入口。段の順番と、段ごとの入力（読むソース・前の段・書く表・較正値）の宣言はここだけが持つ。較正値と道の区分は始めにDBの表から読み、段へ値で渡す。作り直す段は引数で選び（選ばなければ全部の段）、流す段の表だけを作業用のスキーマで作り、道路網の配列まで作ってから`public`の表と入れ替えて世代を進める。配列は毎回作る。コマンドとして打つと、終わりに派生データベースを書き出す）・`derive_topology.py`（生データから区間`road_edges`・区間を持つ道の鍵・区間の端点・頂点に集まる道の本数を導く。道の区分の車道に付く区分に当たる道と行き止まりの枝は道路網に入れず、切る位置は残る道の2本以上が通るノード。区分の判定は`domain/road_classes.py: selected_rows`で、道の事実の値の組ごとに当てる）・`derive_nodes.py`（ノードの種別と、頂点の信号の有無・集まる道の最大階級。種別の判断は取込ではなくここで行うため、判断が変わっても生データは取り直さない）・`derive_counts.py`（区間と道に付く数の値。停止要因はまとまり1つを経路上で1回になるよう区間へ割り振り、道の値は区間の和から導くため地図と評価で食い違わない）・`derive_elevation.py`（置き場の標高タイルを線へ落とす。区間を等しい刻みに分けた点で測る）・`derive_landcover.py`（土地被覆の画像を線へ落とす。中心線の周りの帯に落ちる画素を数える）・`derive_traffic_regulations.py`（交通規制の段の入口。表を空にして種類を書き、出どころごとの当て方を呼ぶ）・`osm_regulation_hits.py`（OSM のタグと曲がりの禁止の関係から規制を作って区間と曲がる所へ当てる。判断は domain の`osm_regulations.py`）・`jartic_regulation_hits.py`（JARTIC の規制の線を帯と向きで区間へ当て、点を一番近い区間へ当て、面を区間へ重ねる）・`regulation_rows.py`（両方の当て方が規制と条件の組を書く口。規制1件の判断はdomainの`traffic_regulation.py`・`osm_regulations.py`・`jartic_acceptance.py`が、配布のコードの読み替えは`source_models.py: jartic_slots`が持つ）・`derive_way_directions.py`（道1本の性質。通行方向をタグから決め、上下線分離は逆向きに並走する相方の有無で判定する）・`derive_bicycle_routes.py`（道が入っている自転車ルートの関係。1本の道が2つ以上の関係に入るときの種類と名前の決め方もここが持つ）・`derive_places.py`（地点。下の「地点」）・`common.py`（バッチ間共通ヘルパ。asyncpg用DSN変換・`common.py: SOURCE_DATA_LOCK`［取込と派生の作り直しが同時に走らないよう両方が取る鍵の名前。DBのバックアップも書き出す間は持つ］・`common.py: place_file`［取得が配布元から取ったものを置く共通の手順。一時ファイル経由で置き、手元の同じ名前のものは置き換える。中身は開いて確かめず、読めないことはそれを読む取込が知らせる。URLの1ファイルを写す`common.py: fetch_file`はこの上に乗り、通信の一時の失敗（接続を切られた等）ではファイルを初めから取り直す］・`common.py: fetch_timeout`［配布元から1つのファイルを取るときのタイムアウト。応答の途中で黙ってよい秒数だけを取得が渡す］・`common.py: FetchError`［取得が断るときの例外。入口が失敗の終了コードにする］・`common.py: batch_session_factory`[エンジン生成と破棄。表を先に探すスキーマを指定できる]・`common.py: run_batch_cli`[DBを書く入口（例: `ingest_cli.py`・`derive_cli.py`・`scripts/bootstrap_database.py`）の骨格。ログの設定・`--database-url`の読み取りを持ち、入口は自分の引数と本体だけを書く]・`configure_cli_logging`[バッチと取得が端末へ出すログの書式]）・`fetch_cli.py`（取得の入口。プロファイルの並び順にアダプタの取得を呼び、置き場ごとに、取る前からあって置き換わらなかったファイルを取り終えたあとに消す。取得を持たないアダプタのソースは飛ばす。取込が入れた行を読む取得（`ingest.py: Fetcher.after_ingest`）は、`--after-ingest`の回（取込の後）にだけ取る。取得の道具の骨格（`fetch_cli.py: run_fetch_cli`。ログの設定・終了コード・通信の失敗の1行）も持つ）・`scripts/bootstrap_database.py`（まっさらなDBを使える状態まで立ち上げる。スキーマ→取込→派生の順はここだけが持ち、途中から流し直せる） |
 
-`api/routers/region.py`のうちレンズ・道の窓のエンドポイントは
+`api/routers/region.py`のうちレンズのエンドポイントは
 [レンズ・道ごとの値の配信](dynamic-way-values.md)の管轄、`infrastructure/road_graph_repository.py`の
 `RoadGraphRepository`本体は[道路網の配列と切り出し](road-network.md)の
 管轄。本モジュールは同じ`region.py`ファイル内の路面/点のタイル部分と、
@@ -539,7 +539,7 @@ OSMは中央分離帯のある道路の上下線を別々のwayとして持ち�
 
 フィーチャーの鍵は区間の範囲を持つ（`domain/road_features.py: feature_key_of`。
 `道の番号-始まりの区間-終わりの区間`、1区間なら`道の番号-区間`）。鍵はタイルへ焼かず（タイルの中で層の値を結ぶのに使うだけ）、押した所に近い道の口が`feature_key`で返す。その鍵を道の窓へそのまま送ると、窓はその範囲の
-区間で値を求める（`domain/road_features.py: routable_feature_of`）。
+区間の事実を返す（下の「道の窓」）。
 
 **暗黙の前提**: 値の配信側が別のソースから鍵を組み立てると、層の値と形が噛み合わず色が付かない。
 鍵の一覧も値も形も、同じ`domain/road_features.py: map_edges`の区間をつないだフィーチャーから引くこと。地図が描く道は道路網の配列にある道
@@ -623,11 +623,22 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
   データ**のため、埋め込む側は必ずエスケープする（[地図: 押したときと地図の小窓](../frontend/map-popups.md)）。
 - `inspected_road(osm_way_id)`（道の窓）: 押したフィーチャーの鍵の道の番号で道を完全一致で引き直し（緯度経度
   からの空間マッチ最近傍だと、交差点付近で実際にクリックされたフィーチャーとは別の道路を拾いうるため採用しない）、
-  一次属性（`highway`・タグ）を返す。レンズの値は同じファイルの`RoadInspectorService.inspect`が地図のレンズと同じ口から足す
-  （[レンズ・道ごとの値の配信](dynamic-way-values.md)「道の窓」）。部品を束ねるのは`api/dependencies.py: get_road_inspector_service`。
+  一次属性（`highway`・タグ）を返す。押した範囲の区間の事実は同じファイルの`RoadInspectorService.inspect`が足す（下の「道の窓」）。
 - `get_accident_years()`: 事故データの収録年（成功した最新の事故の取込が読んだ年。「事故の点」）。
   `GET /api/client-config`がそのまま地図の説明文へ配る。
 - DB障害は空へ倒さず投げ、503になる（[横断インフラ](cross-cutting-infrastructure.md)「DB障害として扱う例外」節）。
+
+### 道の窓（`services/region_service.py: RoadInspectorService`）
+
+道を押したときの窓（`POST /api/region/road-inspector`）は、押した所に近い道の口（`POST /api/region/roads-at`）が返したフィーチャーの
+鍵（`feature_key`）だけを本文で受け、押した道の一次属性（`highway`・タグ。OSMの表記のまま）と、**押したフィーチャー**（鍵の範囲の区間。
+押した線と同じ範囲）の事実を返す。事実はルートの区間と同じ型と同じ畳み方（`domain/route.py: SectionFacts`・
+`domain/route.py: merge_section_facts`。区間1つの事実は`domain/route.py: facts_of_edges`）で作り、ルートが決まってから意味を持つ値
+（到着予定・代償・規制の見込み）は持たない——道を押したときと区間を押したときの違いを、ルートを決める前か後かだけにする。
+同じ理由で、走る条件（時刻・速度・風・利用者の値）を受けない。区間は道の向きに並べ、道の向きに辿れない区間しか無ければ逆向きの行を
+道の向きへ返して並べる（`domain/road_features.py: feature_rows`）。鍵の形が違うか、範囲の区間が道路網の配列に無ければ事実は`null`、
+道が見つからなければ応答が`null`。押すたびの単発の要求なので、タイルと別のレート制限の枠を持つ。部品を束ねるのは
+`api/dependencies.py: get_road_inspector_service`。
 
 ### 歩行者用の道のタイル（`infrastructure/footpath_tile_sql.py: FOOTPATH_TILE_MVT_SQL`）
 

@@ -211,10 +211,10 @@ def get_lens_service(weather_service: WeatherService = Depends(get_weather_servi
     return LensService(weather_service, _lens_responses, time_frames)
 
 
-async def get_road_inspector_service(tile_sessions: TileSessions, lens_service: LensService = Depends(get_lens_service)):
+async def get_road_inspector_service(tile_sessions: TileSessions):
     """道の窓。道の一次属性をDBから引く。"""
     async with _open_region_service(tile_sessions) as region_service:
-        yield RoadInspectorService(region_service, lens_service)
+        yield RoadInspectorService(region_service)
 
 
 def get_jma_tile_client():

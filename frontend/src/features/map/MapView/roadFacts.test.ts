@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import materialCatalog from "@/types/generated/material-catalog.json";
 
-import { roadDisplayName, roadFactRows, roadTagRows } from "./roadFacts";
+import { roadDisplayName, roadFactRows } from "./roadFacts";
 
 /** 項目名は材料カタログの名前（テストでも書き写さない）。 */
 const materialOf = (materialId: string) => materialCatalog.find((m) => m.material_id === materialId)!;
@@ -61,15 +61,5 @@ describe("roadFactRows", () => {
   it("タグに並べた値（`;`）は値ごとの呼び名を並べる", () => {
     const [first, second] = Object.entries(materialOf("surface").value_labels ?? {});
     expect(roadFactRows({ surface: `${first![0]}; ${second![0]}` })[0]?.value).toBe(`${first![1]}・${second![1]}`);
-  });
-});
-
-describe("roadTagRows", () => {
-  it("側ごとのタグ（キーに`:`を含む）も材料の名前と対訳で読む", () => {
-    const [value, label] = labeledValueOf("sidewalk_left");
-    expect(roadTagRows({ "sidewalk:left": value })).toEqual({
-      rows: [{ label: labelOf("sidewalk_left"), value: label }],
-      raw: [],
-    });
   });
 });

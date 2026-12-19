@@ -1,4 +1,4 @@
-"""`services/region_service.py`——地域のレイヤー（路面・点のタイル）の配信と、道の窓・押した所に近い道・事故の収録年。
+"""`services/region_service.py`——地域のレイヤー（路面・点のタイル）の配信と、押した所に近い道・事故の収録年。
 
 確かめるのは、焼けなかったタイル（範囲外）の空タイル、焼いたタイルを捨てるまでディスクから配るか。差し替えるのはDBの口だけで、
 路面タイルが焼く地図の線の層の値の元の道路網は、本番と同じ置き場から読ませる（`tests/route_world.py: serve_road_network`）。
@@ -8,7 +8,7 @@
 - 作り直し・区分の書き換えが捨てること → `test_derive_cli.py`・`test_road_class_admin_routes.py`
 - 焼き込むSQLが出す点 → `test_point_tiles.py`
 - HTTPの受け渡し → `test_region_routes.py`
-- 道の窓のレンズの値（地図のレンズと同じ値） → `test_region_lens.py`
+- 押した道の事実 → `test_map_features.py`
 """
 
 import dataclasses
@@ -243,15 +243,6 @@ async def test_a_pressed_road_carries_the_layer_values_of_the_frame_the_map_pain
              road.travel_against)
             for road in (pressed[day], pressed[night])] == [("900-0", 900, False), ("900-0-1", 900, True)]
 
-
-# --- 道の窓 ---
-
-
-class _UnusedLens:
-    """道が見つからなければ、レンズの値は求めない。"""
-
-    async def inspect(self, *args):
-        raise AssertionError("道の見つからない窓のレンズを求めた")
 
 # --- 事故データ収録年数 ---
 

@@ -61,11 +61,6 @@ def combined_value(members: Iterable[str]) -> str | None:
     return joined or None
 
 
-def value_label(labels: Mapping[str, str], value: str) -> str:
-    """値`value`の名前（`labels`で引く。組なら組の値の名前を「・」でつなぐ。名前の無い値は値のまま）。"""
-    return "・".join(labels.get(member, member) for member in value_members(value))
-
-
 @dataclass(frozen=True, slots=True)
 class CategoricalColumn:
     """分類の材料1列を、区間ごとの語彙への番号（`codes`）と語彙（`vocab`）で持つ。番号0は値なしで、

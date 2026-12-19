@@ -132,13 +132,18 @@ describe("地図の小窓", () => {
 
   it("道は長押しで、点の上でも押した所に近い道（backend の答え）を開いて区間の選びを外し、その道の線を強調し、タップでは開かず、近くに道の無い所では開かない", async () => {
     const asked = serveRoadsAt([{ at: ELSEWHERE, properties: { feature_key: "1-0" } }]);
-    // 道の小窓は開いたら負荷を取りに行く。
+    // 道の小窓は開いたら道の事実を取りに行く。
     onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
     await openSegmentPopup();
 
     rightClickMap(ELSEWHERE, [toilet]);
     expect(await screen.findByRole("group", { name: translate("map.roadInspector.header") })).toBeInTheDocument();
     expect(header(translate("route.segment.header"))).toBeNull();
+    // 道の事実は区間の小窓と同じタブで見せ、ルートで決まる負荷のタブは出さない。
+    expect((await screen.findAllByRole("tab")).map((tab) => tab.textContent)).toEqual([
+      translate("route.segment.tab.elevation"),
+      translate("route.segment.tab.road"),
+    ]);
     // 小窓の層の行（地図の線の色）は、地図が今塗っている路面タイルのコマの値で backend が求める。
     expect(asked.at(-1)?.body).toMatchObject({ frame: WIDE_TIME_FRAMES.road_surface[0].key });
     expect(
