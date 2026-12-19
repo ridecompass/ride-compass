@@ -92,7 +92,7 @@ def test_only_changes_that_reach_production_deploy(tmp_path, monkeypatch):
     assert gate.main(["gate", deployed, changed_image]) == 0
     assert gate.main(["gate", changed_image, changed_host]) == 0
     assert gate.main(["gate", changed_host, changed_origins]) == 0
-    assert output.read_text(encoding="utf-8").splitlines() == [
+    assert [line for line in output.read_text(encoding="utf-8").splitlines() if line.startswith("deploy=")] == [
         "deploy=false", "deploy=false", "deploy=true", "deploy=true", "deploy=true"
     ]
 
@@ -122,4 +122,18 @@ def test_any_change_deploys_without_matching_paths(tmp_path, monkeypatch):
 
     assert gate.main(["gate", "--any-change", deployed, target]) == 0
     assert gate.main(["gate", "--any-change", target, deployed]) == 0
-    assert output.read_text(encoding="utf-8").splitlines() == ["deploy=true", "deploy=false"]
+    assert output.read_text(encoding="utf-8").splitlines() == ["deploy=true", "verify=true", "deploy=false", "verify=false"]
+
+
+def test_rerun_on_deployed_commit_verifies_without_swapping(tmp_path, monkeypatch):
+    """本番が既にこのコミットで動いている（入れ替えの後の確かめで落ちた実行の打ち直し）とき、入れ替えずに確かめだけを走らせる。
+    確かめを飛ばすと、打ち直しが確かめずに成功になる。"""
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    target = _commit(tmp_path, "frontend/src/app/page.tsx")
+    output = tmp_path / "github_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.chdir(tmp_path)
+
+    assert gate.main(["gate", target, target]) == 0
+    assert gate.main(["gate", "--any-change", target, target]) == 0
+    assert output.read_text(encoding="utf-8").splitlines() == ["deploy=false", "verify=true"] * 2

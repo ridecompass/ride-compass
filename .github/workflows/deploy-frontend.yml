@@ -76,7 +76,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = workflow_dispatch ]; then
             echo "出す: 手動の起動"
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            printf 'deploy=true\nverify=true\n' >> "$GITHUB_OUTPUT"
           else
             python3 backend/scripts/deploy_gate.py --any-change "$DEPLOYED" "$GITHUB_SHA"
           fi
@@ -127,6 +127,16 @@ jobs:
               --log-driver=journald \
               --env-file "$FRONT_ENV" \
               "$IMAGE:$COMMIT"
+          EOF
+      # 入れ替えの後の確かめ。本番が既にこのコミットで動いているとき（確かめで落ちた実行の打ち直し）も、入れ替えずにここから走る。
+      - name: VMの中で入れ替えたコンテナを確かめる
+        if: steps.gate.outputs.verify == 'true'
+        run: |
+          ssh prod bash -s <<'EOF'
+            set -e
+            IMAGE=${{ env.IMAGE }}
+            COMMIT=${{ github.sha }}
+            FRONT_ENV=/home/ubuntu/ridecompass-frontend.env
             # 入れ替えたコンテナが今のコミットとして/api/versionに応答するまで待つ。`docker run -d`は起動の成否を見ない。
             WAIT_SECONDS=60
             WAIT_STARTED=$SECONDS
@@ -154,7 +164,7 @@ jobs:
             sudo docker image prune -f > /dev/null
           EOF
       - name: 本番の宛先の/api/versionがこのコミットになるのを見る
-        if: steps.gate.outputs.deploy == 'true'
+        if: steps.gate.outputs.verify == 'true'
         run: |
           # VMの中では応答している。ここでは外から nginx・TLS・名前を通って届くかを見る。
           curl -fsS --max-time 30 --retry 5 --retry-all-errors --retry-delay 5 "$VERSION_URL" | tee /dev/stderr | grep -qF "\"commit\":\"$GITHUB_SHA\""
