@@ -254,7 +254,7 @@ export default function SegmentDetail({
         {/* 小窓の外枠（地図のボタンと同じ四角に近い角）に合わせ、帯と札の角も同じ小さな丸みにする。 */}
         <TabsList variant="segmented" aria-label={t("route.segment.tabs")} className="rounded-xs">
           {TABS.map((value) => (
-            <TabsTrigger key={value} value={value} usage={null} className="rounded-xs">
+            <TabsTrigger key={value} value={value} usage={t(`route.segment.tabUsage.${value}`)} className="rounded-xs">
               {t(`route.segment.tab.${value}`)}
             </TabsTrigger>
           ))}
