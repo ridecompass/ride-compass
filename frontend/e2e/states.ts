@@ -165,7 +165,9 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   if (settings) await expandMobileSheet(settings);
   const destination = translate("common.pin.destination");
   // 地図を押すと地点の小窓が開き、「目的」でそこを目的地に置く（周回なら目的地へ向かう形に替わる）。スマホ幅は板の上の
-  // 見えている地図を押す。
+  // 見えている地図を押す。初回の案内は「はじめる」で閉じてから地図を使い（閉じずに押すと、開いた小窓を案内が覆う）、置いたら
+  // メニューから出し直して、走査する状態をほかの段階と同じ「案内を出したまま」にそろえる。
+  await page.getByRole("button", { name: translate("common.firstVisitIntro.start") }).click();
   await clickVisible(page, SPLICE_PLACES.D);
   await page
     .locator(".maplibregl-popup")
@@ -174,6 +176,8 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   await expect(
     scope.getByRole("button", { name: translate("route.pointList.remove", { title: destination }) }),
   ).toBeEnabled();
+  await page.getByRole("button", { name: translate("common.headerMenu.label") }).click();
+  await page.getByRole("button", { name: translate("common.headerMenu.intro") }).click();
   // 区間の入れ替えは「ルートの候補」の見出しの「その他」の奥にある（中身は body の直下へ開く）。
   if (settings) {
     const sheet = await generateInMobileSheet(page, settings);
