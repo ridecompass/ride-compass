@@ -25,7 +25,7 @@ type ValueTileProps = Omit<ComponentProps<typeof Button>, "children" | "variant"
 
 /**
  * 帯の1区画（`ValueTileStrip`の中に置く）: 上に何の値かの名前、下に今の値を押せる文字の色で出す。箱と区切りの線を持たず、高さは行の段（36px）。
- * 両端の区画は内の余白を外へ出し、文字を板の端にそろえる。
+ * 先頭の区画は左の内の余白を外へ出し、文字を板の左端にそろえる（帯は両端揃えなので、終わりの区画の右へ出すと箱からはみ出す）。
  */
 export function ValueTile({ caption, value, quiet = false, className, ...props }: ValueTileProps) {
   return (
