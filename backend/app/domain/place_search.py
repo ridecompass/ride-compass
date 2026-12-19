@@ -104,6 +104,11 @@ def allot_candidates(addresses: list[PlaceCandidate], facilities: list[PlaceCand
 _PLACE_NAME_MAX_LENGTH = 200
 PlaceName = Annotated[str, StringConstraints(min_length=1, max_length=_PLACE_NAME_MAX_LENGTH)]
 
+#: 地図の点から地点の表の同じ名前の地点を引くときの、点の位置と地点の位置のずれの上限（地面の m）。タイルの座標は1枚を4096に刻むので、
+#: ズーム10でも1刻みが約10m（関東の緯度）。束ねた点の小窓は束ねた点ごとの位置を持つ。同じ名前の別の店がこの距離の中に並ぶことは無いとみる。
+PLACE_LINK_MATCH_RADIUS_M = 100.0
+
+
 class PlaceLink(StrictModel):
     """地図の点の名前から開く外の地図のリンク。"""
 

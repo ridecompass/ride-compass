@@ -5,8 +5,8 @@
 //
 // --app は開く版: production は本番の frontend をそのまま開く（本番の backend を使うので --api を受けない）。worktree（既定）は
 // 作業ツリーの版を、<git の版>（例: origin/master）はその版を一時のディレクトリへ取り出して（作業ツリーは切り替えない）、ビルドして
-// 手元で起動する。取り出しは版の commit ごとに、ビルドは版の中身と渡す環境変数の組が前のビルドと同じときだけ使い回す（作業ツリーの
-// 版は、git が無視しない frontend のファイルの中身で見分ける）。撮る手順（capture/・playwright.capture.config.ts）とモック（e2e/）と
+// 手元で起動する。<git の版> の取り出し（依存・ビルドごと）は撮り終えたら消し、同じ版でも撮るたびに取り出し直す。作業ツリーの版の
+// ビルドは、中身（git が無視しない frontend のファイル）と渡す環境変数の組が前のビルドと同じときだけ使い回す。撮る手順（capture/・playwright.capture.config.ts）とモック（e2e/）と
 // Playwright も開く版のものを使い（脚本はその版の口に合わせて書く）、その版の撮る手順が受けない引数は撮る前に断る。
 // --api は応答: mock（既定）は e2e/apiMocks.ts: installApiMocks（backend も外部も要らない）。<backend のオリジン> は本物の backend で、
 // 地図の塗り（道路タイル）はこちらでしか出ない（本番の宛先は docs/architecture/tech-stack.md「本番の宛先」）。

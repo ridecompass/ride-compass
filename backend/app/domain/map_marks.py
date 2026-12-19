@@ -7,6 +7,7 @@
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Literal
 
 import numpy as np
@@ -67,8 +68,13 @@ class RideBandRows:
 
     #: (帯の数, 区間の数)の真偽。帯の並びは要求の印の並び。
     hits: np.ndarray
-    #: 区間の費用に掛ける倍率（どれかの帯に当たる区間は較正値の倍率、ほかは1。帯が重なっても1回だけ掛ける）。
-    cost_scale: np.ndarray
+    #: 帯に当たる区間の費用に掛ける較正値の倍率（`ride_band_cost_multiplier`）。
+    multiplier: float
+
+    @cached_property
+    def cost_scale(self) -> np.ndarray:
+        """区間の費用に掛ける倍率（どれかの帯に当たる区間は`multiplier`、ほかは1。帯が重なっても1回だけ掛ける）。"""
+        return np.where(self.hits.any(axis=0), self.multiplier, 1.0)
 
     @classmethod
     def of(cls, bands: Sequence[RideBandMark], ends: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
@@ -78,7 +84,7 @@ class RideBandRows:
         hits = np.zeros((len(bands), len(from_lat)), dtype=bool)
         for index, band in enumerate(bands):
             hits[index] = _band_hits(band, from_lat, from_lon, to_lat, to_lon)
-        return cls(hits=hits, cost_scale=np.where(hits.any(axis=0), multiplier, 1.0))
+        return cls(hits=hits, multiplier=multiplier)
 
     @property
     def min_cost_scale(self) -> float:
