@@ -33,7 +33,7 @@ export function ValueTile({ caption, value, quiet = false, className, ...props }
       variant="ghost"
       size="bare"
       className={cn(
-        "min-h-9 min-w-0 flex-none flex-col items-start justify-center gap-1 rounded-sm border-0 px-1.5 text-left first:-ml-1.5 last:-mr-1.5 hover:enabled:bg-surface-hover data-[state=open]:bg-accent-bg",
+        "min-h-9 min-w-0 flex-none flex-col items-start justify-center gap-1 rounded-sm border-0 px-1 text-left first:-ml-1 last:-mr-1 hover:enabled:bg-surface-hover data-[state=open]:bg-accent-bg",
         className,
       )}
       {...props}
@@ -53,7 +53,7 @@ export function ValueTile({ caption, value, quiet = false, className, ...props }
 
 /** 区画を1行に並べ、両端を板の端にそろえて間を等しく空ける。 */
 export function ValueTileStrip({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 flex-1 items-center justify-between gap-2">{children}</div>;
+  return <div className="flex min-w-0 flex-1 items-center justify-between gap-1">{children}</div>;
 }
 
 interface ValueChipProps {
