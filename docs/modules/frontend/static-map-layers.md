@@ -127,7 +127,7 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 **道路タブの避け方**: 「地図に表示する情報」の道路の色を避け方ごとにしている間（[地図: 情報の一覧](map-overlay-controls.md)「道路の色」）、出している層の
 凡例で隠していない行の道を、今の道路タブの避け方（`lib/roadAvoidance.ts: avoidanceLevelOf`。選んでいない行は既定の段）の色で不透明の線で塗り、
 層の区分の色の線（実線・データなしの破線）は描かない。下の基礎地図はそのまま出す。道路タブが画面に見えているかによらず、塗る行が1つでもあれば塗る。段の名前・並び・色（明るい地と暗い地の別）は画面の設定の`road_classes.avoidance.levels`が配り、行の鍵は`<タイルのプロパティ>.<値>`なので、
-画面は段も行も名指さない。道の値に当たる行の段を費用と同じに組んだ段（層の中は強い段を取り、層どうしは段の数を足して、配られた段の数の
+画面は段も行も名指さない。道の値に当たる行の段を費用と同じに組んだ段（層の中は強い段（同じ強さなら行の並びで先）を取り、層どうしは段の数を足して、配られた段の数の
 両端で止める。強さの順位と段の数は画面の設定の段の`strength`・`step`。段の数の無い段＝通らないは必ず効く）の色を式で決める。組むときは
 塗らない行（凡例で隠した行・出していない層の行）も数え、塗る道を選ぶのは塗る行だけ——色は、ルートの探索がその道に掛ける段と同じになる。
 同じ組み方をbackendの探索（`domain/road_avoidance.py: road_avoidance_masks`）も持つので、backendが出す表（`types/generated/road-avoidance-expectations.json`）の
@@ -135,9 +135,10 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 持たない段（通る）の道は、色の付く段より沈む灰（`palette.semantic.road_avoidance_unset`）で塗る（塗らないと、道があることも消える）。
 選べない行（0次ハードフィルタ。いつも通れない道。行の`section`は路面タイルの`hard-filter`）も同じ式で通らないの色に塗る。この行は道の線の
 層に無いので、区分を塗っている層が1つでもある間は、どの区分の道でも塗る（道の凡例には並べない。
-`lib/roadAvoidance.ts: avoidanceChoiceOf`・`features/map/view/useMapView.ts`）。道の区分と規制の決まりを名前で結ばない。自転車の通行規制の縞は上に重なるので、縞を出している間は縞が見える。
+`lib/roadAvoidance.ts: avoidanceChoiceOf`・`features/map/view/useRoadAvoidanceColoring.ts`）。道の区分と規制の決まりを名前で結ばない。自転車の通行規制の縞は上に重なるので、縞を出している間は縞が見える。
 太さは背景の地図がその道を描く太さに、横に並べた道の線の層を覆う幅を足す（下の「背景の地図の道の太さ」）。チェックした行は端末に覚え（既定は無し）、
-チェックした行が1つでもある間だけ塗る（`features/map/view/useMapView.ts`）。
+チェックした行が1つでもある間だけ塗る（`features/map/view/useRoadAvoidanceColoring.ts`）。一覧の段ごとのチェックを外した段は、組んだ段がその段になる道を
+塗らない（[地図: オーバーレイ・凡例](map-overlay-controls.md)「道路の色」）。
 
 **道に規制を描く層**（地図の層「自転車の通行規制」と「警察の規制情報（参考）」。backend の宣言`mapDisplay.regulation.layers`）:
 どの層も同じ形の宣言を持ち、同じ部品（`features/map/scene/groups/regulationLayers.ts`・絵は`features/map/layers/regulationPatterns.ts`）で

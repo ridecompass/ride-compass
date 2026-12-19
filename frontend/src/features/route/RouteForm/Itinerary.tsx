@@ -6,27 +6,31 @@ import type { ReactNode } from "react";
 import PointMark from "@/components/PinMark/PointMark";
 import { Button } from "@/components/ui/Button/Button";
 import { LoopRouteIcon } from "@/components/ui/icons/icons";
-import { ValueChip } from "@/components/ValueChip/ValueChip";
+import { ValueChip, ValueTileStrip } from "@/components/ValueChip/ValueChip";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { type DistanceConditions, DistanceSetting, distanceText } from "./DistanceSetting";
 import { POINT_ROW_FRAME } from "./PointRow";
 
-/** 旅程に置く走行条件の札（出発時刻・巡航速度）。走行条件は別の機能が持つので、ページが札を組んで渡す。`disclosure` は ▽ を付けるか。 */
+/** 旅程に置く走行条件の札（出発時刻・巡航速度）。走行条件は別の機能が持つので、ページが札を組んで渡す。 */
 export interface ItineraryRide {
-  departure: (disclosure: boolean) => ReactNode;
-  speed: (disclosure: boolean) => ReactNode;
+  departure: ReactNode;
+  speed: ReactNode;
 }
 
-export function DistanceChip({ conditions, disclosure }: { conditions: DistanceConditions; disclosure: boolean }) {
-  const t = useTranslations("route.routeForm");
-  const label = t("distanceChip", {
-    loop: String(conditions.loop),
-    value: distanceText(conditions.distanceTargeted, conditions.distanceInput),
-  });
+/** 距離の札。目的地へ向かうときは距離を決めずに作るのがふつうなので、値をうすくする。 */
+export function DistanceChip({ conditions }: { conditions: DistanceConditions }) {
+  const t = useTranslations("route");
+  const value = distanceText(conditions.distanceTargeted, conditions.distanceInput);
   return (
-    <ValueChip name={label} usage={t("distanceUsage")} disclosure={disclosure} label={label}>
+    <ValueChip
+      name={t("routeForm.distanceChip", { loop: String(conditions.loop), value })}
+      usage={t("routeForm.distanceUsage")}
+      caption={conditions.loop ? t("routeForm.loopLength") : t("figures.distance")}
+      quiet={!conditions.loop}
+      label={value}
+    >
       <DistanceSetting conditions={conditions} />
     </ValueChip>
   );
@@ -100,8 +104,8 @@ interface ClosedItineraryProps {
 }
 
 /**
- * スマホの板の閉じた段の旅程: 出発の印・出発時刻 → 巡航速度・距離 → 経由地の件数 → 終わりの印を横の1本の線に並べる。経由地の名前は
- * 出さず件数の丸1つにするので、経由地の数と名前の長さで帯の幅と高さは変わらない。
+ * スマホの板の閉じた段の旅程: 出発の印 → 経由地の件数 → 終わりの印を横の線でつなぎ、右に出発時刻・巡航速度・距離の札を開いた段と同じ
+ * 帯の区画で並べる。経由地の名前は出さず件数の丸1つにするので、経由地の数と名前の長さで帯の幅と高さは変わらない。
  */
 export function ClosedItinerary({ ride, conditions, originLocated, onOpenWaypoints }: ClosedItineraryProps) {
   const t = useTranslations("route.pointList");
@@ -110,10 +114,6 @@ export function ClosedItinerary({ ride, conditions, originLocated, onOpenWaypoin
   return (
     <div className="flex items-center gap-0.5">
       <PointMark role="origin" originLocated={originLocated} size="mark" />
-      {ride.departure(false)}
-      <Leg />
-      {ride.speed(false)}
-      <DistanceChip conditions={conditions} disclosure={false} />
       <Leg pending={pending} />
       {waypoints.length > 0 && (
         <>
@@ -140,6 +140,13 @@ export function ClosedItinerary({ ride, conditions, originLocated, onOpenWaypoin
           className={cn(pending && "opacity-40")}
         />
       )}
+      <span className="ml-4 flex min-w-0 grow-[12]">
+        <ValueTileStrip>
+          {ride.departure}
+          {ride.speed}
+          <DistanceChip conditions={conditions} />
+        </ValueTileStrip>
+      </span>
     </div>
   );
 }
