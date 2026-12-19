@@ -72,7 +72,7 @@ class RouteProfileAdminService:
                     else missing_references(profiles, cost_axes, await read_road_classes(session)))
         if problems:
             await session.rollback()
-            raise RouteProfilesRejectedError(f"ひな形が通りません（{'／'.join(problems)}）")
+            raise RouteProfilesRejectedError(f"プリセットが通りません（{'／'.join(problems)}）")
         await replace_route_profiles_row(session, profiles)
         await session.commit()
         replace_route_profiles(profiles)
