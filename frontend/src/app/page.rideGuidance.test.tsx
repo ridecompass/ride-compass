@@ -281,9 +281,16 @@ describe("走行モードの案内", () => {
       name: translate("ride.turnCard", { distance: "600m", label: RIGHT, onFoot: "true" }),
     });
     expect(within(card).getByRole("img", { name: onFoot })).toBeInTheDocument();
-    expect(marksAt(turnPoint)[0].element).toHaveAccessibleName(
-      translate("map.turnMark", { label: RIGHT, onFoot: "true" }),
-    );
+    const [mark, badge] = marksAt(turnPoint);
+    expect(mark.element).toHaveAccessibleName(translate("map.turnMark", { label: RIGHT, onFoot: "true" }));
+    // 札は入る向きに回るが、足あとの印は回さずに札の右上へずらし、地図を回しても正立のまま右上に出す。
+    expect(badge.element.querySelector("svg")).not.toBeNull();
+    expect(mark.screenRotationDeg).toBeCloseTo(90, 0);
+    expect(badge.screenRotationDeg).toBe(0);
+    expect(badge.offset[0]).toBeGreaterThan(0);
+    expect(badge.offset[1]).toBeLessThan(0);
+    act(() => mapOnScreen().rotateByHand(90));
+    expect(marksAt(turnPoint)[1].screenRotationDeg).toBe(0);
 
     await user.click(screen.getByRole("button", { name: translate("ride.voice.label") }));
     expect(speech.texts().at(-1)).toBe(

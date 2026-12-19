@@ -29,18 +29,29 @@ function createTurnMark(): maplibregl.Marker {
   return new maplibregl.Marker({ element, rotationAlignment: "map", pitchAlignment: "viewport" });
 }
 
+// 押して歩く道へ曲がる札の右上に添える、足あとの丸い印の器。札と同じ地と文字の色の組を逆にする。札は地図に合わせて回るので、
+// 印は札と別の、回さない印にして画面のずらし（右・上へ）で札の右上の角へ重ね、いつも正立で出す。札の名前が押して歩く道を告げるので、
+// 読み上げには出さない。
+function createOnFootMark(): maplibregl.Marker {
+  const element = document.createElement("div");
+  element.setAttribute("aria-hidden", "true");
+  element.style.cssText =
+    "pointer-events:none; width:20px; height:20px; border-radius:50%; background:var(--background); " +
+    "color:var(--foreground); border:1.5px solid var(--foreground); display:flex; align-items:center; " +
+    "justify-content:center; box-sizing:border-box;";
+  return new maplibregl.Marker({ element, offset: [17, -17], pitchAlignment: "viewport" });
+}
+
 /**
  * 走行中、次に曲がる所`turn`の地点に、曲がる所の絵（カードと同じ絵）の札を出す。無ければ出さない。
  * 札は交差点へ入る向きの分だけ回して地図の面に合わせ、札の中の道が真下の地図の道と同じ向きに並ぶ（地図を回すとMapLibreが札を一緒に回す）。
- * 傾けた地図でも札は画面に立てる。返す中身は地図の部品が描く。
+ * 傾けた地図でも札は画面に立てる。曲がった先が押して歩く道なら、札の右上に足あとの印を添える。返す中身は地図の部品が描く。
  */
 export function useTurnMark(mapRef: RefObject<MapLibreMap | null>, turn: TurnMarkPoint | null): ReactNode {
-  const element = useMapMarker(
-    mapRef,
-    turn === null ? null : [turn.longitude, turn.latitude],
-    createTurnMark,
-    turn?.shape.upDeg ?? 0,
-  );
+  const at: [number, number] | null = turn === null ? null : [turn.longitude, turn.latitude];
+  const element = useMapMarker(mapRef, at, createTurnMark, turn?.shape.upDeg ?? 0);
+  // 札の後に置き、札の上に重ねる。
+  const badge = useMapMarker(mapRef, turn?.onFoot ? at : null, createOnFootMark);
   const direction = turn?.direction ?? null;
   const onFoot = turn?.onFoot ?? false;
   useEffect(() => {
@@ -51,35 +62,10 @@ export function useTurnMark(mapRef: RefObject<MapLibreMap | null>, turn: TurnMar
       );
   }, [element, direction, onFoot]);
   if (element === null || turn === null) return null;
-  return createPortal(
-    <>
-      <TurnArrow shape={turn.shape} size={30} />
-      {turn.onFoot && <OnFootBadge />}
-    </>,
-    element,
-  );
-}
-
-// 押して歩く道へ曲がる札の右上に添える、足あとの丸い印。札と同じ地と文字の色の組を逆にして、札の縁の外へ少しはみ出させる。
-function OnFootBadge() {
   return (
-    <span
-      style={{
-        position: "absolute",
-        top: -9,
-        right: -9,
-        width: 20,
-        height: 20,
-        borderRadius: "50%",
-        background: "var(--background)",
-        color: "var(--foreground)",
-        border: "1.5px solid var(--foreground)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <FootpathIcon size={13} />
-    </span>
+    <>
+      {createPortal(<TurnArrow shape={turn.shape} size={30} />, element)}
+      {badge !== null && createPortal(<FootpathIcon size={13} />, badge)}
+    </>
   );
 }
