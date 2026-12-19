@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 
-import type { Coordinates, LocationSource, PinRole, PointTarget } from "@/types/route";
+import type { Coordinates, LocationSource, PinRole } from "@/types/route";
 import { originMarkColor, PIN_MARK_BACKGROUND, PinMark, pinMarkName } from "@/components/PinMark/PinMark";
 import { runWhenStyleReady } from "@/features/map/layers/mapStyleOps";
 
@@ -31,7 +31,7 @@ function addPointMarker(
   point: Coordinates,
   element: HTMLDivElement,
   editable: boolean,
-  handlers: { onMove: (coordinates: Coordinates) => void; onPress: () => boolean },
+  handlers: { onMove: (coordinates: Coordinates) => void; onPress: (at: Coordinates) => boolean },
 ): Marker {
   const marker = new maplibregl.Marker({ element, anchor: "center", draggable: editable })
     .setLngLat([point.longitude, point.latitude])
@@ -44,12 +44,13 @@ function addPointMarker(
   // 押しを受けた（true）ときは地図へ通さない。受けなければ地図へ通し、印の下の物を地図の押しとして開かせる（印は地図の器の中に
   // あり、止めなければ地図の押しになる）。つかんで動かした終わりの押しは、MapLibre の`Marker`が動かす間印に押しを当てないので来ない。
   element.addEventListener("click", (event) => {
-    if (handlers.onPress()) event.stopPropagation();
+    const { lat, lng } = marker.getLngLat();
+    if (handlers.onPress({ latitude: lat, longitude: lng })) event.stopPropagation();
   });
   return marker;
 }
 
-/** 動かせる間はつかめる形。動かせない間、ピンは押せる物に数えない（位置と呼び名以上の情報を持たない）ので押せる形にしない。 */
+/** 動かせる間はつかめる形。動かせない間（区間の入れ替え・走行中のロック）は、押しを地図へ通すので押せる形にしない。 */
 function pinCursor(editable: boolean): string {
   return editable ? "grab" : "default";
 }
@@ -60,15 +61,13 @@ interface MapMarkersInputs {
   locationSource: LocationSource;
   waypoints: Coordinates[];
   destination: Coordinates | null;
-  /** 地点をつかんで動かせるか。falseの間、印はつかめない（押すことはできる）。 */
+  /** 地点をつかんで動かせ、押すとその地点の小窓を開くか。falseの間、印の押しは地図へ通す。 */
   pointsEditable: boolean;
   onOriginMove: (coordinates: Coordinates) => void;
   onWaypointMove: (index: number, coordinates: Coordinates) => void;
   onDestinationMove: (coordinates: Coordinates) => void;
-  /** 動かせる間に地点の印を押したとき（その地点を選ぶ）。動かせない間の押しは地図へ通す。 */
-  onPointSelect: (target: PointTarget) => void;
-  /** 選んでいる地点の印の横に添える操作（指定した地点の保存）。無ければnull。 */
-  pointAction: { target: PointTarget; node: ReactNode } | null;
+  /** 動かせる間に地点の印を押したとき（印の位置）。 */
+  onPinPress: (at: Coordinates) => void;
 }
 
 /**
@@ -77,7 +76,7 @@ interface MapMarkersInputs {
  */
 export function useMapMarkers(
   mapRef: RefObject<MapLibreMap | null>,
-  { location, locationSource, waypoints, destination, pointsEditable, pointAction, ...handlers }: MapMarkersInputs,
+  { location, locationSource, waypoints, destination, pointsEditable, ...handlers }: MapMarkersInputs,
 ): ReactNode {
   const markerRef = useRef<Marker | null>(null);
   // 出発地点の印に当てた色の元。Markerは位置の更新で色を変えられないため、色が変わるときだけ作り直す。
@@ -95,10 +94,10 @@ export function useMapMarkers(
   useEffect(() => {
     latest.current = latestProps;
   });
-  // 印を押したとき。動かせる間だけ受けてその地点を選び、受けなければ地図へ通す。
-  const pressPoint = (target: PointTarget) => {
+  // 印を押したとき。動かせる間だけ受けてその地点の小窓を開き、受けなければ地図へ通す。
+  const pressPoint = (at: Coordinates) => {
     if (!latest.current.pointsEditable) return false;
-    latest.current.onPointSelect(target);
+    latest.current.onPinPress(at);
     return true;
   };
   // 出発地点をドラッグで動かした直後の1回だけ、位置の更新でカメラを動かさない（重ねた部品の下へ置いても、指で置いた所から動かさない）。
@@ -139,7 +138,7 @@ export function useMapMarkers(
             skipNextRevealRef.current = true;
             latest.current.onOriginMove(coordinates);
           },
-          onPress: () => pressPoint({ role: "origin" }),
+          onPress: pressPoint,
         });
         appliedMarkerSourceRef.current = locationSource;
       }
@@ -159,7 +158,7 @@ export function useMapMarkers(
       waypointMarkersRef.current = waypoints.map((point, index) =>
         addPointMarker(map, point, elements[index], latest.current.pointsEditable, {
           onMove: (coordinates) => latest.current.onWaypointMove(index, coordinates),
-          onPress: () => pressPoint({ role: "waypoint", index }),
+          onPress: pressPoint,
         }),
       );
       setWaypointMarks(elements);
@@ -192,49 +191,21 @@ export function useMapMarkers(
 
       destinationMarkerRef.current = addPointMarker(map, destination, element, latest.current.pointsEditable, {
         onMove: (coordinates) => latest.current.onDestinationMove(coordinates),
-        onPress: () => pressPoint({ role: "destination" }),
+        onPress: pressPoint,
       });
     };
 
     runWhenStyleReady(map, applyDestinationMarker);
   }, [mapRef, destination]);
 
-  // 選んでいる地点の印の横（右）に、その地点への操作を添える（印の器の中に置き、印と一緒に動く）。
-  const actionFor = (target: PointTarget) =>
-    pointAction !== null &&
-    (pointAction.target.role === "waypoint" && target.role === "waypoint"
-      ? pointAction.target.index === target.index
-      : pointAction.target.role === target.role) ? (
-      <span className="absolute top-1/2 left-full ml-1.5 -translate-y-1/2">{pointAction.node}</span>
-    ) : null;
   return (
     <>
       {originMark !== null &&
-        createPortal(
-          <>
-            <PinMark role="origin" size={20} originColor={originMark.color} />
-            {actionFor({ role: "origin" })}
-          </>,
-          originMark.element,
-        )}
+        createPortal(<PinMark role="origin" size={20} originColor={originMark.color} />, originMark.element)}
       {waypointMarks.map((element, index) =>
-        createPortal(
-          <>
-            <PinMark role="waypoint" label={String(index + 1)} size={20} />
-            {actionFor({ role: "waypoint", index })}
-          </>,
-          element,
-          `waypoint-${index}`,
-        ),
+        createPortal(<PinMark role="waypoint" label={String(index + 1)} size={20} />, element, `waypoint-${index}`),
       )}
-      {destinationMark !== null &&
-        createPortal(
-          <>
-            <PinMark role="destination" size={20} />
-            {actionFor({ role: "destination" })}
-          </>,
-          destinationMark,
-        )}
+      {destinationMark !== null && createPortal(<PinMark role="destination" size={20} />, destinationMark)}
     </>
   );
 }

@@ -63,7 +63,6 @@ const BASE = {
   originAtHere: true,
   selectedPoint: { role: "origin" },
   here: ORIGIN,
-  placing: true,
   foundAt: () => null,
   originFound: null,
   closedItinerary: null,
@@ -151,7 +150,6 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
       generation,
       savedPlaces,
       here,
-      placing,
       selectedPoint,
       selectPoint,
       ...conditions
@@ -181,7 +179,6 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
             lookup={lookup}
             onPlace={onPlace}
             savedPlaces={savedPlaces ?? storedPlaces}
-            placing={placing}
           />
         )}
       </Selecting>

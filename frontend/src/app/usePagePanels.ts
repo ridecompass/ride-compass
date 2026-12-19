@@ -6,7 +6,6 @@ import type { SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
-import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import type { RouteOutcomeKind } from "@/features/route/useRouteGeneration";
 
 /** 区分の中に置いても、押して区分の操作に数えない部品に付ける印（`touchPanel`が見る）。 */
@@ -19,12 +18,12 @@ export type Panel = "routeSettings" | "routeOutcome";
 
 /**
  * 地図を押したときの意味を、効いているパネルから決める（地図を触った副作用で、いま見ていない面の状態が変わらない）。
- * 「ルート設定」で条件を出している間（詳細設定の板を開いていない）は地点、編集中はパネルを出している間だけ乗り換える区間を選び
- * 出していない間はルートの線を受けず、ほかはルートの線を開く（走行中も同じ）。
+ * 区間の入れ替えの編集中は、パネルを出している間だけ乗り換える区間を選び、出していない間はルートの線を受けない。ほかは開く
+ * （走行中も同じ）。
  */
-export function mapTapModeOf(panel: Panel | null, settingsTab: SettingsTab, editing: boolean): MapTapMode {
+export function mapTapModeOf(panel: Panel | null, editing: boolean): MapTapMode {
   if (editing) return panel === null ? "none" : "splice";
-  return panel === "routeSettings" && settingsTab === "generate" ? "points" : "open";
+  return "open";
 }
 
 /**

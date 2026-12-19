@@ -7,8 +7,8 @@
 常に真にする。`:layer_name`・`:extent`・タイル座標（`:z`・`:x`・`:y`・`:xmin`等）は読み出しの側が渡す。
 
 どのレイヤーも、タイルの中の近い点を凡例の行ごとに1つの代表点へ束ねて焼き、代表点は束ねた点の数
-（`domain/map_display.py: POINT_COUNT_PROPERTY`）と、2点以上なら束ねた名前のある点の名前と位置
-（`domain/map_display.py: POINT_MEMBERS_PROPERTY`）を持つ。
+（`domain/map_display.py: POINT_COUNT_PROPERTY`）と、2点以上なら束ねた名前のある点の名前と位置と元データの鍵
+（`domain/map_display.py: POINT_MEMBERS_PROPERTY`）、1点だけなら元データの鍵（`domain/map_display.py: POINT_SOURCE_KEY_PROPERTY`）を持つ。
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -29,7 +29,7 @@ from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
 from app.infrastructure.cache_identity import shape_digest
 from app.infrastructure.derived_data_meta import recorded_tuning_sql
 from app.infrastructure.derived_models import grouped_place_sql
-from app.infrastructure.source_models import COVERAGE_SQL, NODES_SOURCE_SQL, accidents_within_sql
+from app.infrastructure.source_models import COVERAGE_SQL, NODES_SOURCE_SQL, Source, accidents_within_sql
 from app.infrastructure.vector_tile import TILE_BUFFER
 
 
@@ -86,13 +86,14 @@ _DEGREES_PER_M = degrees_covering_m(1.0)
 # 同じ交差点が隣り合うタイルで別々の点になるので、境目の外をまとめる距離の`domain/traffic.py: STOP_CLUSTER_REACH_STEPS`倍まで読む（式の間隔は地面のmを
 # 下回らないので、地面のmで覆えば足りる）。
 _POI_POINTS_SQL = f"""
-    SELECT grouped.kind, grouped.map_group, grouped.name, grouped.geom
+    SELECT grouped.kind, grouped.map_group, grouped.name, grouped.geom, grouped.source_key
     FROM (
-        -- まとめた点の種別はどれを代表にしても凡例の同じ行に入る。
+        -- まとめた点の種別はどれを代表にしても凡例の同じ行に入る。元データの鍵は、まとめた点の全部を並べる。
         SELECT min(clustered.kind) AS kind,
                clustered.map_group,
                min(clustered.name) AS name,
-               ST_Centroid(ST_Collect(clustered.geom)) AS geom
+               ST_Centroid(ST_Collect(clustered.geom)) AS geom,
+               string_agg(DISTINCT clustered.source_key, ' ' ORDER BY clustered.source_key) AS source_key
         FROM (
             SELECT {_POI_KIND_EXPR} AS kind,
                    {_POI_GROUP_EXPR} AS map_group,
@@ -103,7 +104,8 @@ _POI_POINTS_SQL = f"""
                         WHEN nm.kind = ANY(:stop_kinds) THEN
                        'c' || {stop_cluster_sql("p.geom", "(SELECT eps_m FROM cluster)", _POI_GROUP_EXPR)}
                    ELSE 'n' || p.osm_node_id END AS cluster_key,
-                   NULL::text AS name
+                   NULL::text AS name,
+                   'node/' || p.osm_node_id AS source_key
             FROM {NODES_SOURCE_SQL} p
             JOIN node_kinds nm ON nm.osm_node_id = p.osm_node_id
             LEFT JOIN signal_place_nodes sp ON sp.osm_node_id = p.osm_node_id
@@ -116,7 +118,7 @@ _POI_POINTS_SQL = f"""
             UNION ALL
             -- 補給POIの凡例の行に入る立ち寄り先の群（コンビニ）は地点の表から出す。群の値が種別の値。
             SELECT s.place_group, s.place_group, s.geom,
-                   's' || s.source || ':' || s.source_key, s.name
+                   's' || s.source || ':' || s.source_key, s.name, s.source || '/' || s.source_key
             FROM places s
             WHERE {_PLACE_POINTS_WHERE}
         ) clustered
@@ -143,17 +145,18 @@ _POI_TILE_MVT_SQL = text(
     *_CLUSTER_PARAMS,
 )
 
-# 事故。表示に使う値（死亡事故か・自転車が絡むか・発生年）は生データの列から都度導く。判定の
-# 規則は`domain/accident.py`が持つ。束ねた代表点は、一番新しい事故の発生年を持つ。
+# 事故。表示に使う値（死亡事故か・自転車が絡むか）は生データの列から都度導く。判定の
+# 規則は`domain/accident.py`が持つ。束ねた代表点は、一番新しい事故にする。
 _ACCIDENT_POINTS_SQL = f"""
-    SELECT a.geom, NULL::text AS name, {BICYCLE_SQL} AS involves_bicycle, {FATAL_SQL} AS fatal, a.occurred_year
+    SELECT a.geom, NULL::text AS name, '{Source.ACCIDENT}/' || a.natural_key AS source_key,
+           {BICYCLE_SQL} AS involves_bicycle, {FATAL_SQL} AS fatal, a.occurred_year
     FROM {accidents_within_sql("ST_MakeEnvelope(:xmin, :ymin, :xmax, :ymax, 4326)")} a
 """
 
 _ACCIDENT_CLUSTERED_SQL = _clustered_mvt_sql(
     _ACCIDENT_POINTS_SQL,
     rows=("involves_bicycle", "fatal"),
-    properties=("involves_bicycle", "fatal", "occurred_year"),
+    properties=("involves_bicycle", "fatal"),
     preference="celled.occurred_year DESC NULLS LAST",
 )
 
@@ -168,7 +171,7 @@ _ACCIDENT_TILE_MVT_SQL = text(
 # 立ち寄り先。地点の表（`batch/derive_places.py`）のうち、補給の点のタイルが出さない群の行をそのまま出す。代表点は確からしい
 # 地点を先に選ぶ。
 _STOP_PLACE_POINTS_SQL = f"""
-    SELECT s.geom, s.name, s.place_group AS "group", s.confidence
+    SELECT s.geom, s.name, s.source || '/' || s.source_key AS source_key, s.place_group AS "group", s.confidence
     FROM places s
     WHERE {_PLACE_POINTS_WHERE}
 """

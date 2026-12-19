@@ -9,7 +9,6 @@ import palette from "@/types/generated/palette.json";
 type FacilityLayer = {
   attr_id: string;
   display_axes: readonly PointAxis[];
-  point_facts: readonly { property: string; label: string }[];
   point_name_property: string | null;
 };
 
@@ -26,44 +25,43 @@ export type Facility = {
   readonly name: string | null;
   /** 点の位置（経度・緯度）。外の地図のリンクを引くときに名前と一緒に渡す。 */
   readonly lngLat: readonly [number, number];
-  /** 宣言が点に添える事実（「<名前> <値>」）。値の無い事実は持たない。数か所をまとめた行は、事実の代わりに数（「3か所」）を持つ。 */
-  readonly facts: readonly string[];
+  /** この行がまとめた点の数（1つの点なら1）。 */
+  readonly count: number;
   /** ルートの上の位置（候補の始点からの道のりkm。画面には走行中の現在地から見た前後で出す）と、道からの距離（m）。
    * ルートを選んでいる間だけ持つ。 */
   readonly km: number | null;
   readonly offsetM: number | null;
+  /** 地点の情報（名前・ルートから見た位置・数）を見せる点か。名前を持ちうる層（補給・立ち寄り先）の点だけが見せる。 */
+  readonly informative: boolean;
+  /** 元データの鍵（元の表記のまま）。数か所をまとめた行は null。 */
+  readonly sourceKey: string | null;
 };
 
-/** 点の中身`member`の行。区分と事実は点の属性`properties`から、区分の名前は凡例と同じ宣言から引く（値は分類器が付ける
- * 内部名で、そのまま画面へ出さない）。数か所をまとめた中身は、代表点の事実がほかの点に当たらないので、事実を添えない。 */
+/** 点の中身`member`の行。区分は点の属性`properties`から、区分の名前は凡例と同じ宣言から引く（値は分類器が付ける
+ * 内部名で、そのまま画面へ出さない）。 */
 export function facilityOf(
   layer: FacilityLayer,
   properties: Readonly<Record<string, unknown>>,
   member: PointMember,
   along: { km: number; offsetM: number } | null = null,
 ): Facility {
-  const { name, at: lngLat, count } = member;
+  const { name, at: lngLat, count, sourceKey } = member;
   const first = pointCategoryOf(layer.display_axes[0], properties);
   const kindLabel = layer.display_axes
     .map((axis) => pointCategoryOf(axis, properties)?.label ?? translate("common.unknown"))
     .join(translate("common.listSeparator"));
-  const facts =
-    count > 1
-      ? [translate("common.mapPopup.facilityCount", { count: String(count) })]
-      : layer.point_facts.flatMap((fact) => {
-          const value = properties[fact.property];
-          return value == null ? [] : [`${fact.label} ${String(value)}`];
-        });
   return {
-    key: [layer.attr_id, kindLabel, name ?? "", ...facts, lngLat[0].toFixed(6), lngLat[1].toFixed(6)].join("|"),
+    key: [layer.attr_id, kindLabel, name ?? "", String(count), lngLat[0].toFixed(6), lngLat[1].toFixed(6)].join("|"),
     color: first !== undefined && "color" in first ? first.color : palette.semantic.no_data,
     glyph: first !== undefined && "glyph" in first ? first.glyph : "question",
     kindLabel,
     name,
     lngLat,
-    facts,
+    count,
     km: along?.km ?? null,
     offsetM: along?.offsetM ?? null,
+    informative: layer.point_name_property !== null,
+    sourceKey,
   };
 }
 

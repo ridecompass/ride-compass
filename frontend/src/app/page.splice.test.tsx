@@ -27,7 +27,7 @@ import {
   renderHome,
   route,
   routeLinesOnMap,
-  selectDestination,
+  placeOnMap,
   selectedSectionOnMap,
   serveHome,
   serveRoadsAt,
@@ -77,8 +77,7 @@ describe("区間の入れ替え", () => {
 
   /** 目的地を置いて2本の候補を作る。 */
   async function generateTwo(user: User) {
-    await selectDestination(user);
-    clickMap(DESTINATION);
+    await placeOnMap(user, DESTINATION, "destination");
     jobs.respond([BASE, OTHER], DESTINATION_CONDITIONS);
     await generate(user);
   }
@@ -265,8 +264,7 @@ describe("スマホの区間の入れ替えの画面", () => {
   it("候補の板の代わりに上の帯と下の板を出し、やめると候補へ戻る。上の帯で戻し、板の中で評価・引き上げ・決めるができる", async () => {
     useMobileLayout();
     const { user } = renderHome();
-    await selectDestination(user);
-    clickMap(DESTINATION);
+    await placeOnMap(user, DESTINATION, "destination");
     jobs.respond([BASE, OTHER], CONDITIONS);
     await generate(user);
     await open(user);

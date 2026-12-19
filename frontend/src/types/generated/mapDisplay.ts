@@ -1006,7 +1006,8 @@ export const mapDisplay = {
     },
     "segmentNearbyMaxDistanceM": 100.0,
     "countProperty": "count",
-    "membersProperty": "members"
+    "membersProperty": "members",
+    "sourceKeyProperty": "source_key"
   },
   "area": {
     "opacity": 0.35,

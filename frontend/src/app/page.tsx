@@ -1,7 +1,5 @@
 "use client";
 
-import { usePointRows } from "@/features/route/RouteForm/usePointRows";
-import SavePointButton from "@/features/route/SavePointButton/SavePointButton";
 import { DepartureChip, SpeedChip } from "@/features/conditions/RideConditionBar/RideConditionChips";
 import { useEffect, useMemo, useRef, useState } from "react";
 import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice";
@@ -11,8 +9,12 @@ import RouteForm from "@/features/route/RouteForm/RouteForm";
 import { ClosedItinerary } from "@/features/route/RouteForm/Itinerary";
 import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
-import { useSavedPlaces } from "@/features/route/useSavedPlaces";
-import type { PinRole, PlaceCandidate, PointTarget } from "@/types/route";
+import { toggleSaved, useSavedPlaces } from "@/features/route/useSavedPlaces";
+import { savedPlaceAt } from "@/features/route/savedPlaces";
+import { waypointsFull } from "@/features/route/usePointPlacement";
+import type { Coordinates, PinRole, PlaceCandidate, PointTarget, SpotPlacement } from "@/types/route";
+import { pointCandidate } from "@/lib/placeCandidate";
+import { translate } from "@/i18n/config";
 import { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
@@ -60,17 +62,9 @@ function HomeMap({ open }: { open: boolean }) {
   const originManual = place.locationSource === "manual";
 
   // 生成の条件（「ルート設定」の入力）と走行条件。
-  const conditions = useGenerationConditions({ onOriginPlace: setManualLocation, originLocated });
+  const conditions = useGenerationConditions({ onOriginPlace: setManualLocation });
   // 出発地が、探して置いたときの位置のままなら、その候補（名前を出す）。
   const originFound = originManual ? conditions.foundAt(location) : null;
-  // 選んでいる地点が地図で置いた地点なら、その候補（地図のピンの横の「指定した地点を保存」が保存する）。
-  const { selectedMapPlaced } = usePointRows({
-    conditions,
-    origin: location,
-    originManual,
-    originLocated,
-    originFound,
-  });
   // 地図を寄せる地点（住所の検索で置いた地点・取り直した現在地）。住所の検索で置くたびにそこへ寄せる（ピンを直すのは
   // 地図の上なので）。
   const [focusPoint, setFocusPoint] = useState<PointFocus | null>(null);
@@ -117,21 +111,25 @@ function HomeMap({ open }: { open: boolean }) {
     if (isMobile && !panels.panelsShown) return;
     openConditions();
   }
-  // 探した・保存した地点を置いたら、置いた地点を選んで「ルート設定」の条件にその行を見せる（ピンを地図でつかんで直す
-  // ため。足した経由地は`conditions.placeFound`が選ぶ）。
-  function placeFound(role: PinRole, candidate: PlaceCandidate, waypointIndex: number | null) {
-    conditions.placeFound(role, candidate, waypointIndex);
-    if (role !== "waypoint") conditions.selectPoint({ role });
-    setFocusPoint({ point: { latitude: candidate.latitude, longitude: candidate.longitude }, evenIfVisible: false });
+  // 地点を置いたら、どの画面からでも「ルート設定」の条件へ移り、置いた地点を選んでその行を見せ、地図をそこへ寄せる（ピンを地図で
+  // つかんで直すため。足した経由地は`conditions.placePoint`が選ぶ）。目的地は、周回なら目的地へ向かう形に替えてから置く。
+  function placePoint(role: PinRole, at: Coordinates, spot: PlaceCandidate | null, waypointIndex: number | null) {
+    if (role === "destination" && conditions.loop) conditions.switchShape(false);
+    conditions.placePoint(role, at, spot, waypointIndex);
+    setFocusPoint({ point: at, evenIfVisible: false });
     showConditions();
   }
-  // 点の小窓の「ここを地点にする」は、どの画面からでもルート設定の条件へ移って、選んでいる地点を置く。
-  function placeSpot(spot: PlaceCandidate) {
-    conditions.placeAtSelected({ latitude: spot.latitude, longitude: spot.longitude }, spot);
-    openConditions();
-  }
+  // 探した・保存した地点を、地点の一覧の行`target`に置く。
   function placeAt(target: PointTarget, candidate: PlaceCandidate) {
-    placeFound(target.role, candidate, target.role === "waypoint" ? target.index : null);
+    const at = { latitude: candidate.latitude, longitude: candidate.longitude };
+    placePoint(target.role, at, candidate, target.role === "waypoint" ? target.index : null);
+  }
+  // 地図の小窓のボタンで置く。保存は、地点を変えずにこの端末に保存する（保存済みなら保存をやめる）。
+  function placeSpot(at: Coordinates, name: string | null, as: SpotPlacement) {
+    const spot = name === null ? null : pointCandidate(at, name);
+    if (as !== "save") return placePoint(as, at, spot, null);
+    const place = spot ?? pointCandidate(at, translate("route.points.mapPlaced"));
+    toggleSaved(savedPlaces, place, savedPlaceAt(savedPlaces.places, place));
   }
   // 出発地が仮の地点のまま「生成」を押した回数（押すたびに出発地の行へ寄せ直す）。出発地が実際の位置になったら0に戻す。
   const [originAsks, setOriginAsks] = useState(0);
@@ -176,7 +174,7 @@ function HomeMap({ open }: { open: boolean }) {
   // 地図は出発地を真ん中にして開くので、地図が範囲を知らせる前は出発地が真ん中。
   const placeLookup = usePlaceLookup(mapView.center ?? location);
 
-  const tapMode = mapTapModeOf(panels.activePanel, settingsTab, route.splice.editingRoute !== null);
+  const tapMode = mapTapModeOf(panels.activePanel, route.splice.editingRoute !== null);
   // 地図に出した一時の選択（選んだ区間・小窓）の持ち主。地図を押した意味は効いているパネルで決まるので、前に効いていたのと別の
   // パネルが効いたら（閉じてから別のパネルを開いたときも）、前のパネルで出した選択を外す。閉じるだけなら外さない（地図だけを
   // 見て、選んだ区間を小窓で読む）。
@@ -229,7 +227,6 @@ function HomeMap({ open }: { open: boolean }) {
         lookup={placeLookup}
         onPlace={placeAt}
         savedPlaces={savedPlaces}
-        placing={tapMode === "points"}
         ride={rideChips}
         // スマホの板の閉じた段の横の旅程の帯。経由地の丸を押すと、経由地の行を開いた段で見せる。
         closedItinerary={
@@ -339,14 +336,11 @@ function HomeMap({ open }: { open: boolean }) {
               firstVisitIntro={{ ...firstVisitIntro, shown: firstVisitIntro.shown && open }}
               rideKeep={rideKeep}
               onSpotPlace={placeSpot}
-              pointAction={
-                selectedMapPlaced === null
-                  ? null
-                  : {
-                      target: conditions.selectedPoint,
-                      node: <SavePointButton place={selectedMapPlaced} savedPlaces={savedPlaces} />,
-                    }
-              }
+              spotState={(at) => ({
+                saved: savedPlaceAt(savedPlaces.places, at) !== null,
+                waypointsFull: waypointsFull(conditions.waypoints),
+              })}
+              onPointMove={showConditions}
             />
           </div>
         </div>

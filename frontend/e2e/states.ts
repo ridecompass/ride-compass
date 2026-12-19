@@ -164,16 +164,13 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   const scope = settings ?? page;
   if (settings) await expandMobileSheet(settings);
   const destination = translate("common.pin.destination");
-  await chooseShape(scope, "destination");
-  await scope
-    .getByRole("button", {
-      name: translate("route.pointRow.name", { title: destination, name: translate("route.points.unset") }),
-      exact: true,
-    })
-    .click();
-  await page.getByRole("button", { name: translate("route.search.onMap") }).click();
-  // スマホ幅は、条件の顔の間だけ地図で地点を置けるので、板の上の見えている地図を押す。
+  // 地図を押すと地点の小窓が開き、「目的」でそこを目的地に置く（周回なら目的地へ向かう形に替わる）。スマホ幅は板の上の
+  // 見えている地図を押す。
   await clickVisible(page, SPLICE_PLACES.D);
+  await page
+    .locator(".maplibregl-popup")
+    .getByRole("button", { name: translate("map.popup.spotDestination"), exact: true })
+    .click();
   await expect(
     scope.getByRole("button", { name: translate("route.pointList.remove", { title: destination }) }),
   ).toBeEnabled();

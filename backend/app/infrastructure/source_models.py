@@ -332,7 +332,7 @@ def _accidents_sql(rows: str) -> str:
     死者数と発生年はゼロ埋めの数字列で入っている。
     """
     return (
-        "(SELECT geom,"
+        "(SELECT geom, natural_key,"
         " (attrs->>'死者数')::int AS deaths,"
         f" {_party_type_sql('当事者種別（当事者A）')} AS party_type_a,"
         f" {_party_type_sql('当事者種別（当事者B）')} AS party_type_b,"
@@ -353,7 +353,7 @@ def accidents_within_sql(envelope: str) -> str:
     範囲の絞りは空間の索引が効くよう内側に置く。
     """
     return _accidents_sql(
-        f"(SELECT geom, '{{}}'::jsonb || attrs AS attrs FROM {_TABLE}"
+        f"(SELECT geom, natural_key, '{{}}'::jsonb || attrs AS attrs FROM {_TABLE}"
         f" WHERE source = '{Source.ACCIDENT}' AND ST_Intersects(geom, {envelope}) OFFSET 0) expanded"
     )
 

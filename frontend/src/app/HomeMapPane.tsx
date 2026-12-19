@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentProps, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -33,13 +33,13 @@ import { useChosenProfileLayers, type ProfileLayerSelection } from "@/features/r
 import SegmentDetail from "@/features/route/SegmentDetail/SegmentDetail";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
-import { placeOnMapUsage, pointTitle } from "@/features/route/pointNames";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { useLocation } from "@/hooks/useLocation";
 import { FIT_NATURAL_ATTRIBUTE, useCramped } from "@/hooks/useCramped";
 import { useMapOverlayEdge } from "@/hooks/useMapOverlayEdge";
 import { cn } from "@/lib/cn";
-import type { PlaceCandidate } from "@/types/route";
+import type { Coordinates, PlaceCandidate, SpotPlacement, SpotState } from "@/types/route";
+import { usePlaceAreas } from "@/features/route/usePlaceAreas";
 import type { useRideGuidance } from "./useRideGuidance";
 
 interface HomeMapPaneProps {
@@ -67,10 +67,12 @@ interface HomeMapPaneProps {
   onUsageGuideEnd: () => void;
   firstVisitIntro: ReturnType<typeof useFirstVisitIntro>;
   rideKeep: RideKeep;
-  /** 点の小窓の「ここを地点にする」で、その施設を選んでいる地点として置く。 */
-  onSpotPlace: (spot: PlaceCandidate) => void;
-  /** 選んでいる地点のピンの横に添える操作（指定した地点の保存）。 */
-  pointAction: ComponentProps<typeof MapView>["pointAction"];
+  /** 地図の小窓のボタンで、押した所を出発地・経由地・目的地に置く・保存する。 */
+  onSpotPlace: (at: Coordinates, name: string | null, as: SpotPlacement) => void;
+  /** 押した所`at`の、小窓のボタンが要る状態（保存しているか・経由地をまだ足せないか）。 */
+  spotState: (at: Coordinates) => SpotState;
+  /** ピンをつかんで動かしたあと。 */
+  onPointMove: () => void;
 }
 
 /** 地図と、地図の上に重ねる操作。 */
@@ -95,7 +97,8 @@ export default function HomeMapPane({
   firstVisitIntro,
   rideKeep,
   onSpotPlace,
-  pointAction,
+  spotState,
+  onPointMove,
 }: HomeMapPaneProps) {
   const costCatalog = useCostAxisCatalog();
   const tBand = useTranslations("map.band");
@@ -118,12 +121,6 @@ export default function HomeMapPane({
   const profile = selected !== null && selected.segments.length > 0 ? selected : null;
   // 区間の小窓の「道路」のタブが組む、グラフに重ねられる層の全部（グラフで選んでいるかによらない）。
   const segmentLayers = useChosenProfileLayers(profileLayers).available;
-  // スマホで目的地へ向かうのに目的地が無い間、地図をタップすると目的地が置かれることを、板のすぐ上の地図で知らせる。
-  const destinationHint =
-    isMobile &&
-    tapMode === "points" &&
-    conditions.destination === null &&
-    conditions.selectedPoint.role === "destination";
   const paneRef = useRef<HTMLDivElement>(null);
   const { viewport } = mapView;
   const overview =
@@ -166,6 +163,8 @@ export default function HomeMapPane({
             <SegmentDetail segment={selection.segment} layers={segmentLayers} />
           ) : null
         }
+        // 押した所の地点の小窓の題: 探して置いた地点のピンならその名前、ほかは辺り。
+        spotArea={(at, render) => <PlaceAreaOf at={at} found={conditions.foundAt(at)} render={render} />}
         // 押した道の小窓の中身（区間の小窓と同じ部品で、道の事実だけを描く）。
         roadSection={(section, label, lead) => (
           <SegmentDetail segment={section} layers={segmentLayers} label={label}>
@@ -186,13 +185,20 @@ export default function HomeMapPane({
         destination={conditions.destination}
         tapMode={tapMode}
         selectionOwner={selectionOwner}
-        onPointPlace={(point) => conditions.placeAtSelected(point, null)}
         onSpotPlace={onSpotPlace}
-        onPointSelect={conditions.selectPoint}
-        pointAction={pointAction}
-        onOriginMove={place.setManualLocation}
-        onWaypointMove={conditions.moveWaypoint}
-        onDestinationMove={conditions.setDestination}
+        spotState={spotState}
+        onOriginMove={(point) => {
+          place.setManualLocation(point);
+          onPointMove();
+        }}
+        onWaypointMove={(index, point) => {
+          conditions.moveWaypoint(index, point);
+          onPointMove();
+        }}
+        onDestinationMove={(point) => {
+          conditions.setDestination(point);
+          onPointMove();
+        }}
         focusPoint={focusPoint}
         zoomFocus={mapView.zoomFocus}
         // 出発地のピンが現在地にあるときは、ピンが現在地を示すので点を重ねない。
@@ -233,8 +239,8 @@ export default function HomeMapPane({
           <LensControl {...mapView.lensControl} />
         </div>
       </div>
-      {/* 全体図は左下に置く。スマホでは地図の下の板の上へ上げ、目的地を置く案内をその上の中央に積む（重ねない）。走行中は、下の道のりのグラフ等の上へ積む。 */}
-      {!navigating && (overview !== null || destinationHint) && (
+      {/* 全体図は左下に置く。スマホでは地図の下の板の上へ上げる。走行中は、下の道のりのグラフ等の上へ積む。 */}
+      {!navigating && overview !== null && (
         <div
           {...mapOverlayEdge("bottom")}
           className={cn(
@@ -242,14 +248,6 @@ export default function HomeMapPane({
             isMobile ? "bottom-[calc(var(--mobile-sheet-height,0px)_+_0.75rem)]" : "bottom-3",
           )}
         >
-          {destinationHint && (
-            <p
-              role="status"
-              className={cn(cardVariants({ variant: "float" }), "text-body self-center px-3 py-2 text-center")}
-            >
-              {placeOnMapUsage(pointTitle({ role: "destination" }))}
-            </p>
-          )}
           {overview}
         </div>
       )}
@@ -363,4 +361,18 @@ export default function HomeMapPane({
       )}
     </div>
   );
+}
+
+/** 位置`at`の題を`render`へ渡して描く: 探して置いた地点`found`ならその名前、ほかは引いた辺り（引いている間・引けなければ null）。 */
+function PlaceAreaOf({
+  at,
+  found,
+  render,
+}: {
+  at: Coordinates;
+  found: PlaceCandidate | null;
+  render: (title: string | null) => ReactNode;
+}) {
+  const area = usePlaceAreas(found === null ? [at] : [])(at);
+  return render(found?.name ?? area);
 }

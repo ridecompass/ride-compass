@@ -37,7 +37,7 @@ interface FirstVisitIntroProps {
   shown: boolean;
   onClose: () => void;
   /** 最初の位置の取得が決着して、位置が分からないと分かったか。真の間は出発地の印が灰色の仮の地点なので、
-   * 地図をタップして置く手順を案内する（決着するまでは「はじめは現在地」のまま）。 */
+   * 地図で押した所の小窓から置く手順を案内する（決着するまでは「はじめは現在地」のまま）。 */
   originLocateFailed: boolean;
 }
 

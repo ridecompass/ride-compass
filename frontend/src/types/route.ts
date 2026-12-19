@@ -12,6 +12,11 @@ export type Coordinates = Schemas["Coordinates"];
 
 /** 地点（出発地・経由地・目的地）の役割。 */
 export type PinRole = "origin" | "waypoint" | "destination";
+/** 地図の小窓から置く先。役のどれか・この端末に保存。 */
+export type SpotPlacement = PinRole | "save";
+/** 地図の小窓のボタンが要る、押した所の状態: この端末に保存しているか（「保存」は、保存済みなら押すと保存をやめる）・
+ * 経由地が生成の受け付ける数に達しているか（「経由」を押せない）。 */
+export type SpotState = { saved: boolean; waypointsFull: boolean };
 
 /** 選んでいる地点。地図のタップはこの地点を置く。経由地の`index`がnullなのは、新しく足す経由地。 */
 export type PointTarget = { role: "origin" } | { role: "destination" } | { role: "waypoint"; index: number | null };

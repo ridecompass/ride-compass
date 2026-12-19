@@ -8,11 +8,14 @@ import type {
   Coordinates,
   LocationSource,
   PlaceCandidate,
+  SpotPlacement,
+  SpotState,
   PointTarget,
   RouteCandidate,
   SelectedRouteSegment,
 } from "@/types/route";
 import type { RoadSectionView } from "@/features/map/MapView/RoadInspectorPopup";
+import type { SpotAreaView } from "@/features/map/MapView/MapPopupContent";
 import { type BandEditing, useBandEditing } from "@/features/map/MapView/BandControls";
 import { applyScene } from "@/features/map/scene/applyToMap";
 import { spliceEndPoints, type SplicedSegmentInput, type SpliceStretchInput } from "@/features/map/scene/sceneInputs";
@@ -87,14 +90,10 @@ interface MapViewProps {
   tapMode: MapTapMode;
   /** 地図に出した一時の選択の持ち主。変わると、開いている小窓を閉じる。 */
   selectionOwner: string | null;
-  /** 地点の意味の間に何も無い所を押した所を、選んでいる地点として置く。 */
-  onPointPlace: (coordinates: Coordinates) => void;
-  /** 点の小窓の「ここを地点にする」で、その施設を選んでいる地点として置く（小窓は閉じる）。 */
-  onSpotPlace: (spot: PlaceCandidate) => void;
-  /** 地点の意味の間にピンを押したとき（その地点を選ぶ）。 */
-  onPointSelect: (target: PointTarget) => void;
-  /** 選んでいる地点のピンの横に添える操作（指定した地点の保存）。無ければnull。 */
-  pointAction?: { target: PointTarget; node: React.ReactNode } | null;
+  /** 地点の小窓のボタンで、押した所を出発地・経由地・目的地に置く・保存する（小窓は閉じる）。`name`は置く地点の名前。 */
+  onSpotPlace: (at: Coordinates, name: string | null, as: SpotPlacement) => void;
+  /** 押した所`at`の、小窓のボタンが要る状態（保存しているか・経由地をまだ足せないか）。 */
+  spotState: (at: Coordinates) => SpotState;
   /** 出発地のピンをつかんで動かしたとき。 */
   onOriginMove: (coordinates: Coordinates) => void;
   /** 経由地のピンをつかんで動かしたとき（該当indexの座標を差し替え）。 */
@@ -107,6 +106,8 @@ interface MapViewProps {
   segmentDetail: ReactNode | null;
   /** 押した道の事実を描く（ページが描く。区間の小窓と同じ部品）。 */
   roadSection: RoadSectionView;
+  /** 押した所の辺りを引いて描く（ページが描く）。 */
+  spotArea: SpotAreaView;
   /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。新しい値を渡すたびにそこへ動かす。 */
   focusPoint: PointFocus | null;
   /** 地図を寄せる拡大率（拡大の印を押したとき）。新しい値を渡すたびに、中心を動かさずにその拡大率へ寄せる。 */
@@ -191,6 +192,7 @@ export default function MapView({
   locationSource,
   look,
   roadSection,
+  spotArea,
   selectedRouteSegment,
   segmentFocus,
   onSegmentOutsideChange,
@@ -201,10 +203,8 @@ export default function MapView({
   destination,
   tapMode,
   selectionOwner,
-  onPointPlace,
   onSpotPlace,
-  onPointSelect,
-  pointAction = null,
+  spotState,
   onOriginMove,
   onWaypointMove,
   onDestinationMove,
@@ -303,7 +303,6 @@ export default function MapView({
     tapMode,
     tapsLocked,
     popupShown: popup !== null,
-    onPointPlace,
     onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => {
       tappedSegment.current = selection;
       onRouteSegmentSelect(selection);
@@ -356,12 +355,11 @@ export default function MapView({
     locationSource,
     waypoints,
     destination,
-    pointsEditable: tapMode === "points" && !tapsLocked,
+    pointsEditable: tapMode === "open" && !tapsLocked,
     onOriginMove,
     onWaypointMove,
     onDestinationMove,
-    onPointSelect,
-    pointAction: tapMode === "points" && !tapsLocked ? pointAction : null,
+    onPinPress: ({ latitude, longitude }) => popups.openSpot([longitude, latitude]),
   });
 
   const rideControls = useRideFollow(mapRef, ride, here);
@@ -392,13 +390,15 @@ export default function MapView({
     segmentDetail,
     segmentPath: selectedSectionPath,
     roadSection,
+    spotArea,
     travelledKm,
     onBackToSegment: backToSegment,
     onFocus: focus,
-    onSpotPlace: (spot: PlaceCandidate) => {
+    onSpotPlace: (at: Coordinates, name: string | null, as: SpotPlacement) => {
       popups.close();
-      onSpotPlace(spot);
+      onSpotPlace(at, name, as);
     },
+    spotState,
     tappedSegment,
     onMakeRoom: focus,
     locked: tapsLocked,

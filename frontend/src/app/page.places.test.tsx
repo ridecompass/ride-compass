@@ -1,14 +1,14 @@
 /**
  * `app/page.tsx`——トップページのうち、地図に置く地点。
  *
- * 見ること: ピンを押しても消えずルート設定ではその地点を選ぶこと、閉じている間は地点の名前のあるピンだけが小窓を開き押せる見た目を
- * 持つこと、名前のある点は押すと置かずに小窓を開き、その「ここを地点にする」でどの画面からでも置いた地点が地図に立ち、行にその名前が出ること、地点の行を押して開く小窓で探した候補をその役割で
- * 地図に立てること、スマホで地点を探す画面を開いている間のブラウザの「戻る」でその画面だけを閉じること、周回の間は置いた目的地を地図にも行にも出さず
- * 地図を押しても目的地にしないで、外すと戻すこと、保存済みの地点を小窓から選び直せること。条件の札の吹き出しを開いたまま地図を
- * 押すと、吹き出しを閉じるだけで地点を置かないこと。
+ * 見ること: ピンを押すとその位置の地点の小窓を開き、立て直さないこと、名前のある点は押すと置かずに小窓を開き、そのボタンでどの画面からでも
+ * 置いた地点が地図に立ち、行にその名前が出ること、小窓の「保存」で押した所を保存・保存をやめること、地点の行を押して開く小窓で探した
+ * 候補をその役割で地図に立てること、スマホで地点を探す画面を開いている間のブラウザの「戻る」でその画面だけを閉じること、周回の間は
+ * 置いた目的地を地図にも行にも出さず、外すと戻すこと、保存済みの地点を小窓から選び直せること。条件の札の吹き出しを開いたまま地図を
+ * 押すと、吹き出しを閉じるだけで地点の小窓を開かないこと。
  *
- * ここで見ないもの: 地図を押したときの意味をどのパネルが決めるか・区間を押したときは`app/page.map.test.tsx`が見る。地点の小窓を開いたまま
- * 実ブラウザの地図を押すと閉じるだけで置かないことは`e2e/destination.spec.ts`が見る。
+ * ここで見ないもの: 何も無い所・区間を押したときは`app/page.map.test.tsx`が見る。地点を探す小窓を開いたまま実ブラウザの地図を押すと
+ * 閉じるだけなことは`e2e/destination.spec.ts`が見る。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
@@ -26,8 +26,9 @@ import {
   marksAt,
   renderHome,
   useMobileLayout,
-  selectDestination,
+  placeOnMap,
   serveHome,
+  spotButton,
   type User,
   pointRowName,
 } from "@/testing/homePage";
@@ -70,29 +71,20 @@ async function searchSensoji(user: User, title: string) {
 }
 
 describe("地図に置く地点", () => {
-  it("ピンを押しただけでは消えず、ルート設定ではその地点を選び、閉じている間は呼び名しか無いピンは小窓を開かず押せる見た目にもしない", async () => {
+  it("ピンを押すと、板を閉じている間もその位置の地点の小窓を開き、ピンを立て直さない。小窓のボタンでそこにほかの地点も置ける", async () => {
     const { user } = renderHome();
-    await selectDestination(user);
-    clickMap(DESTINATION);
-    await user.click(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, translate("common.here")) }));
-    await user.keyboard("{Escape}");
-
-    const [destinationPin] = marksAt(DESTINATION);
-    await user.click(destinationPin.element);
-    expect(marksAt(DESTINATION)).toHaveLength(1);
-    expect(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, MAP_PLACED) })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-
+    await placeOnMap(user, DESTINATION, "destination");
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
-    await user.click(destinationPin.element);
+
+    await user.click(marksAt(DESTINATION)[0].element);
     expect(marksAt(DESTINATION)).toHaveLength(1);
-    expect(screen.queryByRole("group", { name: translate("map.popup.pointHeader") })).toBeNull();
-    expect(destinationPin.element.style.cursor).toBe("default");
+    await user.click(spotButton("origin"));
+
+    expect(marksAt(DESTINATION)).toHaveLength(2);
+    expect(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, MAP_PLACED) })).toBeInTheDocument();
   });
 
-  it("名前のある点を押すと小窓を開き、「ここを地点にする」でどの画面からでもルート設定へ移って、選んでいる地点をその点へその名前で置く。小窓を開いている間に何も無い所を押すと閉じるだけ", async () => {
+  it("名前のある点を押すと小窓を開き、そのボタンでどの画面からでもルート設定へ移って、その点へその名前で置く。小窓を開いている間に何も無い所を押すと閉じるだけ", async () => {
     const shop: Coordinates = { latitude: 35.71, longitude: 139.71 };
     const pointed = [
       {
@@ -102,14 +94,12 @@ describe("地図に置く地点", () => {
       } satisfies PointedFeature,
     ];
     const pointPopup = () => screen.queryByRole("group", { name: translate("map.popup.pointHeader") });
-    const placeSpot = () => user.click(screen.getByRole("button", { name: translate("map.popup.placeSpot") }));
     const { user } = renderHome();
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(screen.getByRole("checkbox", { name: "補給・休憩" }));
     await user.keyboard("{Escape}");
 
-    await addWaypointRow(user);
-    // 条件のタブでも、点を押すと置かずに小窓を開く。開いている間に何も無い所を押すと、閉じるだけで置かない。
+    // 点を押すと置かずに小窓を開く。開いている間に何も無い所を押すと、閉じるだけ。
     clickMap(ELSEWHERE, pointed);
     expect(pointPopup()).toBeInTheDocument();
     clickMap(ELSEWHERE);
@@ -118,16 +108,15 @@ describe("地図に置く地点", () => {
 
     // 押した所は絵の端でも、点そのものの位置へ置く。
     clickMap(ELSEWHERE, pointed);
-    await placeSpot();
+    await user.click(spotButton("waypoint"));
     expect(pointPopup()).toBeNull();
     expect(marksAt(shop)).toHaveLength(1);
     expect(screen.getByRole("button", { name: pointRowName(WAYPOINT_1_NAME, "角の店") })).toBeInTheDocument();
 
-    // 板を閉じている間に開いた小窓からも置け、ルート設定の条件へ移る。
-    await selectDestination(user);
+    // 板を閉じている間に開いた小窓からも置け、ルート設定の条件へ移る（周回なら目的地へ向かう形に替える）。
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     clickMap(shop, pointed);
-    await placeSpot();
+    await user.click(spotButton("destination"));
     expect(marksAt(shop)).toHaveLength(2);
     expect(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, "角の店") })).toBeInTheDocument();
     // 地図の印は役割の名前で見分けられる。
@@ -135,12 +124,6 @@ describe("地図に置く地点", () => {
     expect(waypointMark).toHaveAccessibleName(WAYPOINT_1_NAME);
     expect(destinationMark).toHaveAccessibleName(DESTINATION_NAME);
     expect(screen.getByRole("img", { name: ORIGIN_NAME })).toBeInTheDocument();
-
-    // 閉じている間、ピンは押せる物に数えない（呼び名と名前は、ピンの形と地点の行で分かる）。
-    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
-    expect(destinationMark.style.cursor).toBe("default");
-    await user.click(destinationMark);
-    expect(pointPopup()).toBeNull();
   });
 
   it.each([
@@ -161,8 +144,7 @@ describe("地図に置く地点", () => {
     [
       WAYPOINT_1_NAME,
       async (user: User) => {
-        await addWaypointRow(user);
-        clickMap(ELSEWHERE);
+        await placeOnMap(user, ELSEWHERE, "waypoint");
         await user.click(screen.getByRole("button", { name: pointRowName(WAYPOINT_1_NAME, MAP_PLACED) }));
       },
       pointRowName(WAYPOINT_1_NAME, "浅草寺"),
@@ -216,9 +198,9 @@ describe("地図に置く地点", () => {
     ).toHaveValue("");
   });
 
-  it("条件の札の吹き出しを開いたまま地図を押すと、吹き出しを閉じるだけで地点を置かず、閉じてから押すと置く", async () => {
+  it("条件の札の吹き出しを開いたまま地図を押すと、吹き出しを閉じるだけで地点の小窓を開かず、閉じてから押すと開く", async () => {
     const { user } = renderHome();
-    await addWaypointRow(user);
+    const spotActions = () => screen.queryByRole("group", { name: translate("map.popup.spotActions") });
     await user.click(
       screen.getByRole("button", {
         name: new RegExp(`^${translate("route.routeForm.distanceChip", { loop: "true", value: "" })}`),
@@ -229,48 +211,38 @@ describe("地図に置く地点", () => {
 
     clickMap(ELSEWHERE);
     expect(loopLength()).toBeNull();
-    expect(marksAt(ELSEWHERE)).toEqual([]);
+    expect(spotActions()).toBeNull();
 
     clickMap(ELSEWHERE);
-    expect(marksAt(ELSEWHERE)).toHaveLength(1);
+    expect(spotActions()).toBeInTheDocument();
   });
 
-  it("周回にすると置いた目的地を地図にも地点の行にも出さず、地図を押しても目的地にせず、周回を外すとその目的地が戻る", async () => {
+  it("周回にすると置いた目的地を地図にも地点の行にも出さず、周回を外すとその目的地が戻る", async () => {
     const { user } = renderHome();
-    await selectDestination(user);
-    clickMap(DESTINATION);
+    await placeOnMap(user, DESTINATION, "destination");
 
     await chooseShape(user, "loop");
     expect(marksAt(DESTINATION)).toEqual([]);
     expect(screen.queryByRole("button", { name: new RegExp(`^${pointRowName(DESTINATION_NAME, "")}`) })).toBeNull();
-    clickMap(ELSEWHERE);
-    expect(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, MAP_PLACED) })).toBeInTheDocument();
-    expect(marksAt(DESTINATION)).toEqual([]);
 
     await chooseShape(user, "destination");
     expect(marksAt(DESTINATION)).toHaveLength(1);
     expect(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, MAP_PLACED) })).toBeInTheDocument();
   });
 
-  it("地図で置いた地点を選んでいる間だけ、そのピンの横に地点を保存する入口を出し、現在地の出発地と探して置いた地点には出さない", async () => {
-    onBackend("GET", "/api/place-search", () => Response.json({ candidates: [SENSOJI] }));
-    const savePlaced = { name: translate("route.pointRow.savePlaced") };
+  it("地図の小窓の「保存」は、押した所をピンを立てずに保存し、保存済みの所では押されている形で出して、押すと保存をやめる", async () => {
     const { user } = renderHome();
-    await selectDestination(user);
-    clickMap(DESTINATION);
-    const save = within(marksAt(DESTINATION)[0].element).getByRole("button", savePlaced);
-    await user.click(save);
-    expect(save).toHaveAttribute("aria-pressed", "true");
+    clickMap(ELSEWHERE);
+    expect(spotButton("save")).toHaveAttribute("aria-pressed", "false");
+    await user.click(spotButton("save"));
+    expect(marksAt(ELSEWHERE)).toEqual([]);
 
-    await user.click(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, translate("common.here")) }));
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("button", savePlaced)).toBeNull();
+    clickMap(ELSEWHERE);
+    expect(spotButton("save")).toHaveAttribute("aria-pressed", "true");
+    await user.click(spotButton("save"));
 
-    await user.click(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, MAP_PLACED) }));
-    const list = await searchSensoji(user, DESTINATION_NAME);
-    await user.click(within(list).getByRole("button", { name: /^浅草寺/ }));
-    expect(screen.getByRole("button", { name: pointRowName(DESTINATION_NAME, "浅草寺") })).toBeInTheDocument();
-    expect(within(marksAt(SENSOJI)[0].element).queryByRole("button", savePlaced)).toBeNull();
+    clickMap(ELSEWHERE);
+    expect(spotButton("save")).toHaveAttribute("aria-pressed", "false");
   });
 
   it("候補の☆で保存済みの地点は、目的地を消したあとも小窓から選び直せる", async () => {

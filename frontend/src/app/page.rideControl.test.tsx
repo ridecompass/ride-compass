@@ -30,7 +30,6 @@ import {
   clickSegment,
   generate,
   linesOn,
-  marksAt,
   pointRowName,
   renderHome,
   route,
@@ -223,7 +222,7 @@ describe("走行モードの操作", () => {
     expect(settings()).toHaveAttribute("data-level", "closed");
   });
 
-  it("走行中も、地図を押しても地点を置かず、押した物は走っていない間と同じに扱い（線を押すとそのルートを選び、区間を押すと小窓を出す）、ピンは押せる物に数えない。PC で帯の「ルート」でパネルを出すと、前に「ルート設定」を触っていても「ルートの候補」が効く", async () => {
+  it("走行中も、押した物は走っていない間と同じに扱い（線を押すとそのルートを選び、区間を押すと小窓を出す）、PC で帯の「ルート」でパネルを出すと、前に「ルート設定」を触っていても「ルートの候補」が効く", async () => {
     const { user } = renderHome();
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
@@ -242,13 +241,8 @@ describe("走行モードの操作", () => {
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
     await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
 
-    clickMap(ELSEWHERE);
-    expect(marksAt(ELSEWHERE)).toEqual([]);
     clickSegment(drawnSegment, HERE);
     expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
-    const [originPin] = marksAt(HERE);
-    expect(originPin.draggable).toBe(false);
-    expect(originPin.element.style.cursor).toBe("default");
     clickSecondLine();
     expect(linesOn("route-selected")).toEqual([SECOND.geometry.coordinates]);
 
@@ -258,8 +252,9 @@ describe("走行モードの操作", () => {
     await user.keyboard("{Escape}");
     await user.click(routePanel);
     await user.click(routePanel);
-    clickMap(ELSEWHERE);
-    expect(marksAt(ELSEWHERE)).toEqual([]);
+    expect(screen.getByRole("heading", { name: translate("route.outcome.list") })).toHaveAccessibleDescription(
+      translate("common.operatingOnMap"),
+    );
   });
 
   it("走行中に帯の「ルート」で開いたパネルの中で区間を選んでも追い続け、「区間を地図に表示」を押すと追うのを休んでその区間へ寄せ、選びを外すと追い直す", async () => {

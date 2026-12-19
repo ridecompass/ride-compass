@@ -80,7 +80,7 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
 
 // 地点を探す小窓を開いている間の外の押下は、閉じるだけで地図に届かない。実ブラウザの MapLibre が DOM の押しから地図の押しを作る所まで
 // 止まることを、ここで見る。
-test("小窓を開いたまま地図を押すと小窓を閉じるだけで地点を置かず、閉じてから押すと置く", async ({ page }) => {
+test("探す小窓を開いたまま地図を押すと小窓を閉じるだけで、閉じてから押すと地点の小窓を開く", async ({ page }) => {
   await openMapApp(page);
   await chooseShape(page, "destination");
   await page.getByRole("button", { name: UNSET_ROW, exact: true }).click();
@@ -89,14 +89,13 @@ test("小窓を開いたまま地図を押すと小窓を閉じるだけで地�
   const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const at = { x: canvas.x + canvas.width * 0.75, y: canvas.y + canvas.height / 2 };
 
+  const spot = page.locator(".maplibregl-popup");
   await page.mouse.click(at.x, at.y);
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: UNSET_ROW, exact: true })).toBeVisible();
+  await expect(spot).toHaveCount(0);
 
   await page.mouse.click(at.x, at.y);
-  await expect(
-    page.getByRole("button", { name: destinationRow(translate("route.points.mapPlaced")), exact: true }),
-  ).toBeVisible();
+  await expect(spot.getByRole("button", { name: translate("map.popup.spotDestination"), exact: true })).toBeVisible();
 });
 
 /**
