@@ -422,6 +422,11 @@ class LegCostComposer:
         return travel_inputs(self._materials, self._search_materials.distance_m, self._search_materials.elevation_spans,
                              self.speed_kmh, self._material_fills, self._settings)
 
+    @property
+    def on_foot(self) -> np.ndarray:
+        """区間ごとの、自転車を降りて進む（押して歩く・担いで運ぶ）か（切り出した区間の順）。"""
+        return self._travel_inputs.model.on_foot
+
     def bin_time(self, hours: float) -> BinTime:
         """全区間を出発から`hours`時間後の時刻で合成するビンの、時刻の入力（`BinTime`）。"""
         return BinTime(self._weather_series.time_index(self.start, hours))

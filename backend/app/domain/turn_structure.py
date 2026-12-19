@@ -40,6 +40,8 @@ class TurnCostSpec:
     slow_left: StopEvent
     slow_right: StopEvent
     uturn: StopEvent
+    # 走る道から押して歩く・担いで運ぶ道へ入る遷移の、降りて乗る出来事。
+    dismount: StopEvent
     straight_max_deg: float
     # 待ちの表の全部の升（信号, 大きさ, 立場, 動き）→ 出来事。基準の通り方（`REFERENCE_PASSAGES`）は何も起きない出来事。
     waits: Mapping[Passage, StopEvent]
@@ -51,6 +53,7 @@ def turn_cost(tuning: Tuning) -> TurnCostSpec:
         slow_left=stop_event("turn", "slow_left", tuning),
         slow_right=stop_event("turn", "slow_right", tuning),
         uturn=stop_event("turn", "uturn", tuning),
+        dismount=stop_event("turn", "dismount", tuning),
         straight_max_deg=tuning.value("turn.straight_max_deg"),
         waits={**{passage: NO_EVENT for passage in REFERENCE_PASSAGES},
                **{passage: stop_event("turn", wait_event_name(passage), tuning) for passage in WAIT_PASSAGES}},
@@ -148,6 +151,7 @@ def build_turn_expanded_structure(
     node_signal_place: np.ndarray,
     node_rank: np.ndarray,
     node_branch_count: np.ndarray,
+    on_foot: np.ndarray,
 ) -> TurnExpandedStructure:
     """`CsrGraphStructure`から、状態＝有向Edgeの遷移構造を組む。
 
@@ -167,6 +171,10 @@ def build_turn_expanded_structure(
     負）。入る区間の始点も同じ信号の交差点の分かれ道なら、同じ交差点の中を進む区間とみなして表を引かない——上下線の分かれた道を
     渡ると、信号の頂点を2つ続けて通る。始点が分かれ道でない（道のデータの継ぎ目。信号の交差点は半径で点を入れるので、継ぎ目も
     入る）なら、そこは交差点ではないので数える。曲がりの減速は、曲がった頂点で数える。
+
+    `on_foot`は状態ごとの、自転車を降りて進む道（押して歩く・担いで運ぶ区分）か。降りて進まない状態から降りて進む状態への遷移に、降りて乗る出来事（`TurnCostSpec.dismount`）の時間を足す。乗り直す所は数えないので、降りて進む道が
+    何本に分かれていても1回になる。漕ぎ出しは乗り直す1回で、入る所で止まる曲がりの漕ぎ出しは起きない（降りて歩き出す）ので、
+    曲がる所の漕ぎ出しと大きい方を数える。
 
     ターンの費用に要る入力はすべて引数で受け取り、**`None`を受け取らない**。既定を持たせても
     実行時に`None`を許しても、渡し忘れた呼び出しが「待ちの表の升が引かれない」構造を
@@ -191,6 +199,7 @@ def build_turn_expanded_structure(
         np.asarray(start_bearing_deg, dtype=np.float64), np.asarray(end_bearing_deg, dtype=np.float64),
         np.asarray(edge_rank, dtype=np.int64), np.asarray(node_signal_place, dtype=np.int64),
         np.asarray(node_rank, dtype=np.int64), np.asarray(node_branch_count, dtype=np.int64),
+        np.asarray(on_foot, dtype=np.bool_), spec.dismount.expected_seconds, spec.dismount.kickoffs,
         float(spec.straight_max_deg), INTERSECTION_DEGREE_THRESHOLD, MAJOR_CROSSING_MIN_RANK,
         _GROUP_OF_FACTS, _INSIDE, seconds_table, kickoffs_table,
         indptr, target_state, turn_seconds, turn_kickoffs, turn_kind,
@@ -211,7 +220,8 @@ _KIND_COUNT = len(TurnKind)
 @njit(cache=True)
 def _expand_turns(
     out_start, out_node, out_state, edge_from, edge_to, start_bearing_deg, end_bearing_deg, edge_rank,
-    node_signal_place, node_rank, node_branch_count, straight_max_deg, branch_threshold, major_rank,
+    node_signal_place, node_rank, node_branch_count, on_foot, dismount_seconds, dismount_kickoffs,
+    straight_max_deg, branch_threshold, major_rank,
     group_of_facts, inside, seconds_table, kickoffs_table,
     indptr, target_state, turn_seconds, turn_kickoffs, turn_kind,
 ):
@@ -251,9 +261,13 @@ def _expand_turns(
             below = branch and not uturn and node_rank[via] > edge_rank[state]
             group = inside if in_place else group_of_facts[int(signal), int(large), int(below)]
             code = kind + _KIND_COUNT * group
+            seconds, kickoffs = seconds_table[code], kickoffs_table[code]
+            if on_foot[target] and not on_foot[state]:
+                seconds += dismount_seconds
+                kickoffs = max(kickoffs, dismount_kickoffs)
             target_state[position + k] = target
-            turn_seconds[position + k] = seconds_table[code]
-            turn_kickoffs[position + k] = kickoffs_table[code]
+            turn_seconds[position + k] = seconds
+            turn_kickoffs[position + k] = kickoffs
             turn_kind[position + k] = side if branch and kind == _STRAIGHT and abs(delta) > straightest else kind
 
 

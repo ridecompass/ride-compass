@@ -13,6 +13,8 @@ TUNING = {
     'turn.slow_right_seconds': 12.0,
     'turn.uturn_share': 1.0,
     'turn.uturn_seconds': 60.0,
+    'turn.dismount_share': 1.0,
+    'turn.dismount_seconds': 10.0,
     'turn.straight_max_deg': 30.0,
     'stop.signal_share': 0.5,
     'stop.signal_seconds': 42.0,

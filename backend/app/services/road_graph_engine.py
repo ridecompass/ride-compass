@@ -399,6 +399,7 @@ class RoadGraphEngine:
             np.asarray(network.node_signal_place[road.nodes], dtype=np.int32),
             np.asarray(network.node_max_rank[road.nodes], dtype=np.int64),
             np.asarray(network.node_branch_count[road.nodes], dtype=np.int16),
+            search.composer.on_foot[lazy_graph.edge_rows],
         )
 
     async def prepare(
