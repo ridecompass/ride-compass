@@ -21,7 +21,7 @@
 import re
 from collections.abc import Iterable
 
-from app.domain.traffic import poi_count_column
+from app.domain.traffic import normalized_text_sql, poi_count_column
 
 
 #: 式の中の別名の参照（`別名.`）。
@@ -31,11 +31,6 @@ _ALIAS_REFERENCE = re.compile(r"(?<![\w.])([a-z_]+)\.(?=[a-z_])")
 def reads_way_only(expression: str) -> bool:
     """式が別名`w`（道の生データ）のほかを読まないか。そうなら値は道1本ごとに決まり、派生の段の表を待たずに求められる。"""
     return set(_ALIAS_REFERENCE.findall(expression)) <= {"w"}
-
-
-def normalized_text_sql(value: str) -> str:
-    """OSM のタグの値の式`value`を、比べる形（前後の空白を落とした小文字）にした式。"""
-    return f"lower(btrim({value}))"
 
 
 def normalized_tag_sql(tag: str, tags: str = "w.tags") -> str:

@@ -75,7 +75,8 @@ pyosmiumのidの絞り（`osmium.filter.IdFilter`）は件数でなくidの幅�
 ### 取り込む母集団の宣言（`source_profile.yaml`）
 
 範囲・行の絞り込み・格子の指定はこのファイルだけが持つ。実装に範囲を書かない——広げる
-ときに直す場所が1つになり、適用した内容をそのまま`source_runs.profile`へ記録できる。
+ときに直す場所が1つになり、適用した内容をそのまま`source_runs.profile`へ記録できる。例外は派生が読み方を前提にする
+OSMの頂点と関係で、どれを採るかは domain の宣言が持ち（対象ファイル表の`osm_pbf.py`の行）、`source_runs.profile`には載らない。
 狭い範囲で試すときは`ingest_cli.py --profile`で別のファイルを指す（引数で範囲を上書き
 できるようにすると、宣言がファイルの外へ散る）。
 

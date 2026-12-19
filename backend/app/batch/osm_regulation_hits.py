@@ -16,7 +16,7 @@ import asyncpg
 
 from app.batch.derive_way_directions import direction_sql
 from app.batch.regulation_rows import copy_regulations
-from app.domain.material_sql import normalized_text_sql, sql_literals
+from app.domain.material_sql import sql_literals
 from app.domain.osm_regulations import (
     OSM_TURN_REGULATION_KIND,
     READ_KEYS,
@@ -25,6 +25,7 @@ from app.domain.osm_regulations import (
     turn_restriction,
     way_regulations,
 )
+from app.domain.traffic import normalized_text_sql
 from app.domain.traffic_regulation import RegulationPlace, RegulationShape, RegulationSource
 from app.infrastructure.osm_conditional import read_conditionals
 from app.infrastructure.source_models import OSM_RESTRICTIONS_SOURCE_SQL, WAYS_SOURCE_SQL
@@ -37,7 +38,7 @@ def _keys_sql(keys: tuple[str, ...]) -> str:
 
 
 def _read_tags_sql(tags: str, keys: tuple[str, ...]) -> str:
-    """タグの JSON`tags`のうち鍵`keys`の値だけを、比べる形（`domain/material_sql.py: normalized_text_sql`）にした JSON の文字。"""
+    """タグの JSON`tags`のうち鍵`keys`の値だけを、比べる形（`domain/traffic.py: normalized_text_sql`）にした JSON の文字。"""
     return (f"(SELECT jsonb_object_agg(key, {normalized_text_sql('value')}) FROM jsonb_each_text({tags})"
             f" WHERE key = ANY({_keys_sql(keys)}))::text")
 
