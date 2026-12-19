@@ -36,8 +36,10 @@ import { mapTapModeOf, usePagePanels } from "./usePagePanels";
 import { useRideGuidance } from "./useRideGuidance";
 import { countRideMetric } from "@/lib/rideMetrics";
 import AccountGate from "@/features/account/AccountGate/AccountGate";
+import { removeRetiredStoredValues } from "@/lib/safeStorage";
 
 export default function Home() {
+  useEffect(removeRetiredStoredValues, []);
   return <AccountGate>{(open) => <HomeMap open={open} />}</AccountGate>;
 }
 

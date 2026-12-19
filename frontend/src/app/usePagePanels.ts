@@ -1,10 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { useStoredState } from "@/hooks/useStoredState";
-import { removeStoredValue } from "@/lib/safeStorage";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
@@ -14,8 +13,6 @@ import type { RouteOutcomeKind } from "@/features/route/useRouteGeneration";
 export const PANEL_NEUTRAL_ATTRIBUTE = "data-panel-neutral";
 
 const SHEET_LEVEL_STORAGE_KEY = "ridecompass:sheet-open";
-// 閉じる・小・中の3段で板の段を保存していた鍵。読む者がいないので、読み込みのときに消す。
-const RETIRED_SHEET_LEVEL_STORAGE_KEY = "ridecompass:sheet-level";
 
 /** パネルの区分（モバイルは板の顔、デスクトップは左のパネルの区分）。 */
 export type Panel = "routeSettings" | "routeOutcome";
@@ -50,7 +47,6 @@ export function usePagePanels({
   // 走る前に地図で効く区分。幅によらず1つで、モバイルは板の顔に選んだもの、デスクトップは左の列で最後に触った区分。候補が出たら「ルートの候補」。
   const [chosenPanel, setChosenPanel] = useState<Panel>("routeSettings");
   // モバイルの板の段は最後に使ったものを覚え、開き直したときもその段で出す。
-  useEffect(() => removeStoredValue(RETIRED_SHEET_LEVEL_STORAGE_KEY), []);
   const [chosenLevel, setChosenLevel] = useStoredState<SheetLevel>(
     SHEET_LEVEL_STORAGE_KEY,
     t("panels.stored.sheetLevel"),
