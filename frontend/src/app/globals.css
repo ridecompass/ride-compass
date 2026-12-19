@@ -332,7 +332,7 @@ html[data-consented] [data-account-gate="loading"] {
   -webkit-backdrop-filter: blur(6px);
   color: var(--foreground);
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-xs);
   box-shadow: var(--shadow-float);
   padding: var(--space-1) var(--space-2);
 }
@@ -397,7 +397,7 @@ html[data-consented] [data-account-gate="loading"] {
 }
 
 .maplibregl-popup.map-popup-free > .maplibregl-popup-content {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-xs);
 }
 
 /* MapLibreの帰属表示（ライセンス上必須）は地図の下の隅に絶対配置され、スマホ幅では地図の下の板に

@@ -355,7 +355,7 @@ backendの宣言で別の呼び方をすることになる）。
 - `routeArrowIcon.ts`（周回ルートの順回り/逆回り矢印、選択中ルートにのみ描画）は
   「選択中ルート」に紐づく動的データを扱う。対象ファイル表に含まれているが、責務としては
   [ページ構成](page-composition.md)・[地図: レンズ・ルート色分け](map-axis-coloring.md)に近い。
-  区間クリック時の詳細の中身（到達予想・グラフで選んでいる層の値・負荷の内訳）は区間の小窓の中身
+  区間クリック時の詳細の中身（到達予想・標高・負荷・道路のタブ）は区間の小窓の中身
   （`features/route/SegmentDetail/SegmentDetail.tsx`。[ルート設定・結果パネル](route-settings-and-results.md)「区間クリック詳細」）が持ち、
   地図上は、押された区間を`features/map/MapView/mapTaps.ts: openRouteSegment`が選んだ区間として渡し、
   `scene/groups/routes.ts`が区間の範囲を縁取る。押された区間から読み戻す`feature.properties`は、負荷の内訳等の

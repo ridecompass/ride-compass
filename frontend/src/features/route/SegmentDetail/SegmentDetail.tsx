@@ -3,30 +3,24 @@
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { PopupHeader } from "@/components/MapPopup/MapPopupParts";
-import { List } from "@/components/ui/List/List";
 import { Button } from "@/components/ui/Button/Button";
 import { Dot } from "@/components/ui/Dot/Dot";
-import { GradientAxisIcon } from "@/components/ui/icons/layerIcons";
+import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
+import { AxisMark } from "@/components/ui/icons/axisIconPalette";
 import { ShowSectionOnMapIcon } from "@/components/ui/icons/lucideIcons";
+import { roadLayerIcon } from "@/components/ui/icons/mapLayerIcons";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { textVariants } from "@/components/ui/Text/Text";
-import {
-  segmentBandShares,
-  segmentGrades,
-  type BandLayer,
-  type LineLayer,
-  type ProfileLayer,
-} from "@/features/route/RouteProfile/profileLayers";
-import PenaltyBreakdown from "@/components/MapPopup/PenaltyBreakdown";
+import type { ProfileLayer } from "@/features/route/RouteProfile/profileLayers";
+import { useClientConfig } from "@/hooks/useClientConfig";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
+import { useStoredState } from "@/hooks/useStoredState";
 import { cn } from "@/lib/cn";
 import { reachesMinute } from "@/lib/duration";
 import { formatPenalty, penaltyRows } from "@/lib/routePenalty";
-import type { RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
 import { formatJstHourMinute } from "@/lib/time";
-import type { SelectedRouteSegment } from "@/types/route";
-import RailReason from "./RailReason";
-
-const isLineLayer = (layer: ProfileLayer): layer is LineLayer => layer.draw.kind === "line";
+import type { RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
+import { segmentRoadRows, type SegmentRoadRow } from "./segmentSummary";
 
 /** 勾配（%）を符号つきで。 */
 const formatGrade = (grade: number) => `${grade >= 0 ? "+" : ""}${grade.toFixed(1)}%`;
@@ -63,86 +57,226 @@ export function SectionOnMapButton({ onMap }: { onMap: SectionOnMap }) {
   );
 }
 
-/** 選んだ区間の小窓（道のりのグラフの表示の断面）。上の帯に到達予想、その下にグラフで選んでいる層の区間の値（線の層は平均と最大の
- * 勾配、帯の層は区間に占める区分の割合の多い順）と、分に丸めて1分以上になる軸の負荷を出す。1分に満たない負荷は、どの軸でも
- * 区間を避けるかの判断を変えないので出さない。 */
+const TAB_STORAGE_KEY = "ridecompass:segment-detail-tab";
+const TABS = ["elevation", "burden", "road"] as const;
+type SegmentTab = (typeof TABS)[number];
+/** 「道」と「負荷」のタブに並べる行の数の上限。タブの中身の高さを、どの区間・どのタブでも同じにする。 */
+const MAX_ROWS = 4;
+/** 坂の言葉の区切り（平均勾配の絶対値、%）。区切りの間は「ゆるい」「（言葉なし）」「急な」の順。 */
+const SLOPE_STEPS = [1, 3, 6] as const;
+/** 区間の周りの様子を上の帯の語で示すのは、その区分が区間のこの割合以上を占めるときだけ。 */
+const SURROUNDINGS_SHARE = 0.3;
+const SPARK_WIDTH = 160;
+const SPARK_HEIGHT = 48;
+
+/** 区間の平均勾配の言葉（ほぼ平坦・ゆるい登り・登り・急な登り、下りも同じ）。 */
+function slopeWord(t: ReturnType<typeof useTranslations<"route.segment">>, mean: number): string {
+  const size = Math.abs(mean);
+  if (size < SLOPE_STEPS[0]) return t("slopeFlat");
+  const step = size < SLOPE_STEPS[1] ? "gentle" : size < SLOPE_STEPS[2] ? "plain" : "steep";
+  return t("slope", { step, up: String(mean > 0) });
+}
+
+/** 区間の標高の形（形の点の標高を点ごとの道のりで結ぶ）。標高の無い区間は null。 */
+function elevationPath(segment: RouteSegmentDetail): string | null {
+  const kms = segment.point_distances_m;
+  const points = segment.geometry?.coordinates ?? [];
+  if (kms === null || points.length < 2 || points.some((point) => point.length < 3)) return null;
+  const heights = points.map((point) => point[2]);
+  const low = Math.min(...heights);
+  // 平らな区間を画面いっぱいの坂に見せないよう、縦の幅は最低でも20mを取る。
+  const span = Math.max(Math.max(...heights) - low, 20);
+  const length = kms[kms.length - 1] || 1;
+  return heights
+    .map((height, i) => {
+      const x = (kms[i] / length) * SPARK_WIDTH;
+      const y = SPARK_HEIGHT - 2 - ((height - low) / span) * (SPARK_HEIGHT - 4);
+      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+}
+
+function RoadTab({ rows }: { rows: readonly SegmentRoadRow[] }) {
+  const t = useTranslations("route.segment");
+  const { map_layers: roadLayers, avoidance } = useClientConfig().roadClasses;
+  if (rows.length === 0) return <p className="text-muted">{t("roadUnknown")}</p>;
+  return (
+    <ul className="flex flex-col gap-1">
+      {rows.map((row, index) => {
+        const level =
+          row.level === null ? undefined : avoidance.levels.find((candidate) => candidate.key === row.level);
+        const layer = roadLayers.find((candidate) => candidate.id === row.layer);
+        // 層のまとまりの頭にだけ層の絵を置き、まとまりの間を少し空ける（道路の種類と路面のような違う話を、同じ並びに見せない）。
+        const head = index === 0 || rows[index - 1].layer !== row.layer;
+        const Icon = layer && head ? roadLayerIcon(layer.icon) : null;
+        return (
+          <li
+            key={row.key}
+            className={cn("grid grid-cols-[1rem_minmax(0,1fr)_3rem] items-center gap-1.5", head && index > 0 && "mt-1")}
+          >
+            <span aria-hidden="true" className="inline-flex text-muted">
+              {Icon && <Icon size={14} />}
+            </span>
+            <span className="flex min-w-0 items-center gap-1">
+              {level?.color && <Dot tone="none" style={{ backgroundColor: level.color }} />}
+              <span className="truncate">{row.label}</span>
+              {level && <span className="sr-only">{t("roadLevel", { level: level.name })}</span>}
+            </span>
+            {row.share !== null && (
+              <span
+                role="img"
+                aria-label={t("roadShare", { percent: Math.round(row.share * 100) })}
+                className="h-1.5 overflow-hidden rounded-sm bg-surface-hover"
+              >
+                <span className="block h-full" style={{ width: `${row.share * 100}%`, backgroundColor: row.color }} />
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ElevationTab({ segment }: { segment: RouteSegmentDetail }) {
+  const t = useTranslations("route.segment");
+  const mean = segment.average_gradient_percent;
+  const path = elevationPath(segment);
+  if (mean === null) return <p className="text-muted">{t("slopeUnknown")}</p>;
+  return (
+    <div className="flex flex-col gap-1">
+      {path !== null && (
+        <svg aria-hidden="true" width={SPARK_WIDTH} height={SPARK_HEIGHT} className="text-muted-strong">
+          <path d={`${path} L${SPARK_WIDTH},${SPARK_HEIGHT} L0,${SPARK_HEIGHT} Z`} className="fill-surface-hover" />
+          <path d={path} fill="none" stroke="currentColor" strokeWidth={1.5} />
+        </svg>
+      )}
+      <span className="inline-flex items-baseline gap-1.5">
+        <span className="font-bold">{slopeWord(t, mean)}</span>
+        <span className={textVariants({ variant: "hint" })}>{t("mean", { grade: formatGrade(mean) })}</span>
+      </span>
+    </div>
+  );
+}
+
+function BurdenTab({ segment }: { segment: RouteSegmentDetail }) {
+  const t = useTranslations("route.segment");
+  const costCatalog = useCostAxisCatalog();
+  const { preferred_seconds, avoided_seconds } = segment.penalty;
+  const rows = [
+    ...penaltyRows(segment.penalty.axis_seconds, costCatalog).map((row) => ({
+      key: row.id,
+      mark: <AxisMark iconId={row.iconId} color={row.color} />,
+      label: row.label,
+      seconds: row.seconds,
+    })),
+    { key: "avoidance", mark: null, label: t("burdenAvoidance"), seconds: preferred_seconds + avoided_seconds },
+  ]
+    .filter((row) => reachesMinute(row.seconds))
+    .sort((a, b) => Math.abs(b.seconds) - Math.abs(a.seconds));
+  if (rows.length === 0) return <p className="text-muted">{t("burdenNone")}</p>;
+  const shown = rows.length > MAX_ROWS ? rows.slice(0, MAX_ROWS - 1) : rows;
+  const rest = rows.slice(shown.length);
+  return (
+    <ul className="flex flex-col gap-1">
+      {shown.map((row) => (
+        <li key={row.key} className="flex items-center gap-1">
+          <span className="inline-flex w-4 justify-center">{row.mark}</span>
+          <span className="truncate">{row.label}</span>
+          <span className="ml-auto pl-2 font-bold whitespace-nowrap">{formatPenalty(row.seconds)}</span>
+        </li>
+      ))}
+      {rest.length > 0 && (
+        <li className="flex items-center gap-1 text-muted">
+          <span className="w-4" />
+          <span>{t("burdenRest", { count: rest.length })}</span>
+          <span className="ml-auto pl-2 whitespace-nowrap">
+            {formatPenalty(rest.reduce((sum, row) => sum + row.seconds, 0))}
+          </span>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/** 選んだ区間の小窓。上の帯に到着予定、その下に標高グラフの段と同じ「標高・負荷・道路」のタブ。1つのタブは1つのことだけを1つの形で
+ * 見せ（標高＝区間の標高の形と坂の言葉、負荷＝分に丸めて1分以上の種類と分、道路＝区分と占める長さ）、タブの中身の高さはどのタブ・どの区間でも同じにする——
+ * 区間を押し比べても小窓の大きさが変わらない。選んだタブは端末に覚え、次に押した区間でも同じタブで開く。 */
 export default function SegmentDetail({
   selection,
   layers,
 }: {
   selection: SelectedRouteSegment;
-  /** グラフで選んでいる層。 */
+  /** グラフに重ねられる層の全部（「道路」のタブは、グラフで選んでいるかによらず帯の層の全部から組む）。 */
   layers: readonly ProfileLayer[];
 }) {
-  const t = useTranslations("route.segment");
-  const tFigures = useTranslations("route.figures");
-  const costCatalog = useCostAxisCatalog();
+  const t = useTranslations();
   const { segment } = selection;
-  // 区間の層の値。値の無い線の層は出さない。
-  const { lines, bands } = useMemo(() => {
-    const found = {
-      lines: [] as { layer: LineLayer; mean: number; sustained: number | null }[],
-      bands: [] as { layer: BandLayer; row: RoadTrackRow; share: number }[],
-    };
-    for (const layer of layers) {
-      if (isLineLayer(layer)) {
-        const grades = segmentGrades(segment, layer);
-        if (grades !== null) found.lines.push({ layer, ...grades });
-      } else {
-        for (const { row, share } of segmentBandShares(segment, layer)) found.bands.push({ layer, row, share });
-      }
-    }
-    return found;
-  }, [segment, layers]);
+  const [tab, setTab] = useStoredState<SegmentTab>(TAB_STORAGE_KEY, t("route.segment.tabs"), "road");
   const arrival = formatSegmentArrivalTime(segment.estimated_arrival_time);
+  const { map_layers: roadLayers, avoidance } = useClientConfig().roadClasses;
+  // 「道路」のタブの行と、区間の周りの様子（公園・水辺）の一番多い区分。
+  const { roads, surroundings } = useMemo(() => {
+    const rows = segmentRoadRows(
+      segment,
+      layers,
+      avoidance.rows,
+      roadLayers.map((layer) => layer.id),
+    );
+    return {
+      roads: rows.filter((row) => !row.surroundings).slice(0, MAX_ROWS),
+      surroundings:
+        rows.find((row) => row.surroundings && row.share !== null && row.share >= SURROUNDINGS_SHARE) ?? null,
+    };
+  }, [segment, layers, avoidance.rows, roadLayers]);
   return (
     <div className="flex flex-col gap-1 tabular-nums">
-      <PopupHeader label={t("header")}>
+      <PopupHeader label={t("route.segment.header")}>
         {arrival !== null && (
           <span className={cn(textVariants({ variant: "hint" }), "whitespace-nowrap")}>
-            <span className="sr-only">{t("arrivalPrefix")}</span>
-            {tFigures("arrival", { time: arrival })}
+            <span className="sr-only">{t("route.segment.arrivalPrefix")}</span>
+            {t("route.figures.arrival", { time: arrival })}
+          </span>
+        )}
+        {surroundings && (
+          <span className={cn(textVariants({ variant: "hint" }), "whitespace-nowrap")}>
+            {t("route.segment.along", { label: surroundings.label })}
           </span>
         )}
       </PopupHeader>
-      <RailReason segment={segment} />
-      {(lines.length > 0 || bands.length > 0) && (
-        <div role="group" aria-label={t("layerValues")} className="flex flex-col gap-1">
-          {lines.map(({ layer, mean, sustained }) => (
-            <span key={layer.id} className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="inline-flex text-muted">
-                <GradientAxisIcon size={14} />
-              </span>
-              <span className="sr-only">{t("layerGrade", { layer: layer.label })}</span>
-              <span className="font-bold">{t("mean", { grade: formatGrade(mean) })}</span>
-              {sustained !== null && (
-                <span className={textVariants({ variant: "hint" })}>{t("max", { grade: formatGrade(sustained) })}</span>
-              )}
-            </span>
+      <Tabs value={tab} onValueChange={(value) => setTab(value as SegmentTab)} className="w-48">
+        {/* 小窓の外枠（地図のボタンと同じ四角に近い角）に合わせ、帯と札の角も同じ小さな丸みにする。 */}
+        <TabsList variant="segmented" aria-label={t("route.segment.tabs")} className="rounded-xs">
+          {TABS.map((value) => (
+            <TabsTrigger key={value} value={value} usage={null} className="rounded-xs">
+              {t(`route.segment.tab.${value}`)}
+            </TabsTrigger>
           ))}
-          {bands.length > 0 && (
-            // 負荷の内訳の行と同じ形の行で並べる。札にして横へ並べると、小窓の幅が札の行で決まって広がる。
-            <List textRows className="text-body">
-              {bands.map(({ layer, row, share }) => (
-                <li key={`${layer.id}-${row.key}`} className="flex items-baseline gap-1.5">
-                  <Dot tone="none" style={{ backgroundColor: row.color }} />
-                  <span>
-                    <span className="sr-only">{layer.label} </span>
-                    {row.label}
-                  </span>
-                  <span className="ml-auto pl-2">{Math.round(share * 100)}%</span>
-                </li>
-              ))}
-            </List>
-          )}
+        </TabsList>
+        <div className="mt-1.5 h-[6.25rem] overflow-hidden">
+          <TabsContent value="road">
+            <RoadTab rows={roads} />
+          </TabsContent>
+          <TabsContent value="elevation">
+            <ElevationTab segment={segment} />
+          </TabsContent>
+          <TabsContent value="burden">
+            <BurdenTab segment={segment} />
+          </TabsContent>
         </div>
+      </Tabs>
+      {segment.regulation_margin && (
+        // ルートは通る見込みの時間帯を前後に広げて交通規制を見込むので、地図（出発の時刻そのもので塗る）では規制の外に見える道もある。
+        <span className={textVariants({ variant: "hint" })}>
+          <InfoPopover
+            label={t("route.segment.regulationMarginLabel")}
+            labelClassName="inline-flex items-center gap-1"
+            triggerAriaLabel={t("common.infoOf", { name: t("route.segment.regulationMarginLabel") })}
+          >
+            {t("route.segment.regulationMargin")}
+          </InfoPopover>
+        </span>
       )}
-      <PenaltyBreakdown
-        total={null}
-        items={penaltyRows(segment.penalty.axis_seconds, costCatalog).flatMap((row) =>
-          reachesMinute(row.seconds) ? [{ row, text: formatPenalty(row.seconds) }] : [],
-        )}
-      />
     </div>
   );
 }

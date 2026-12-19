@@ -105,9 +105,9 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
       { line: NORTH_SOUTH_SEGMENT, header: SEGMENT_HEADER },
     );
 
-  // 区間の下か上に小窓が入るなら、地図は動かない。生成で収めた区間は板の上の空きいっぱいに映り小窓の入る所が無いので、1段引いて作る。
+  // 区間の下か上に小窓が入るなら、地図は動かない。生成で収めた区間は板の上の空きいっぱいに映り小窓の入る所が無いので、2段引いて作る。
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
-  await page.evaluate(() => window.__liveMap().jumpTo({ zoom: window.__liveMap().getZoom() - 1 }));
+  await page.evaluate(() => window.__liveMap().jumpTo({ zoom: window.__liveMap().getZoom() - 2 }));
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
   const fitted = await camera();
   await clickFeature(page, "routeSegment");
@@ -131,9 +131,11 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
   expect(await camera()).not.toEqual(zoomedIn);
 });
 
-// 観点1（収まる）: 名前の長い道を通る区間の小窓でも、小窓は地図の枠に収まり、脇の線の理由の分と負荷の行の分は小窓の中に見える。
-// 小窓の幅は中身の文字の実寸で決まり、地図の上に重ねた部品の幅を引いた見えている所より広くなる。
-test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠に収まり、道ごとの分と負荷の分が切れない", async ({ page }) => {
+// 観点1（収まる）: 名前の長い道を通る区間の小窓でも、小窓は地図の枠に収まり、道路と負荷のタブの行は小窓の中に見える。
+// 名前が切れるか・行が枠に収まるかは、文字の実寸でしか決まらない。
+test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠に収まり、道路と負荷のタブの行が小窓からはみ出さない", async ({
+  page,
+}) => {
   const config = clientConfigFixture({
     road_classes: roadClassCatalog({
       map_layers: E2E_ROAD_LAYERS,
@@ -157,6 +159,8 @@ test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠
         { row_key: "highway.secondary", level: "avoid", distance_km: 12.6, seconds: 610 },
       ];
       segment.penalty.axis_seconds = Object.fromEntries(TWO_COST_AXES.axes.map(({ axis_id }) => [axis_id, 640]));
+      segment.penalty.preferred_seconds = -75;
+      segment.penalty.avoided_seconds = 740;
     }
   await openMobileApp(page, {
     routes: async (page) => {
@@ -171,24 +175,28 @@ test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠
   await clickFeature(page, "routeSegment");
 
   const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
-  const reasons = popup.getByRole("list", { name: translate("route.segment.railReasons") }).getByRole("listitem");
-  await expect(reasons).toHaveCount(3);
-  // 分は行の最後の要素、負荷の行は軸ごとの要素。
-  const minutes = [
-    ...(await reasons.locator("> :last-child").all()),
-    ...(await popup
-      .getByRole("group", { name: translate("common.mapPopup.burdenBreakdown") })
-      .locator("> *")
-      .all()),
-  ];
-  expect(minutes).toHaveLength(3 + TWO_COST_AXES.axes.length);
-  const content = (await popup.locator(".maplibregl-popup-content").boundingBox())!;
-  const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
-  expect(content.x).toBeGreaterThanOrEqual(canvas.x);
-  expect(content.x + content.width).toBeLessThanOrEqual(canvas.x + canvas.width);
-  for (const minute of minutes) {
-    const box = (await minute.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(content.x);
-    expect(box.x + box.width).toBeLessThanOrEqual(content.x + content.width);
-  }
+  const rows = popup.getByRole("tabpanel").getByRole("listitem");
+  // 小窓は開いたあとに置き直されるので、枠は行を見るたびに測る。
+  const rowsInside = async () => {
+    await expect.poll(() => page.evaluate(() => !window.__liveMap().isMoving()), { timeout: 15_000 }).toBe(true);
+    const content = (await popup.locator(".maplibregl-popup-content").boundingBox())!;
+    const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
+    expect(content.x).toBeGreaterThanOrEqual(canvas.x);
+    expect(content.x + content.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+    for (const row of await rows.all()) {
+      const box = (await row.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(content.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(content.x + content.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(content.y + content.height);
+    }
+  };
+
+  // 道路のタブ: 好む・避けるにした道は、道の種類の層から2つまで。
+  await popup.getByRole("tab", { name: translate("route.segment.tab.road") }).click();
+  await expect(rows).toHaveCount(2);
+  await rowsInside();
+  // 負荷のタブ: 軸ごとの行と、好む・避ける道の行。
+  await popup.getByRole("tab", { name: translate("route.segment.tab.burden") }).click();
+  await expect(rows).toHaveCount(TWO_COST_AXES.axes.length + 1);
+  await rowsInside();
 });

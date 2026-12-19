@@ -1,0 +1,89 @@
+// 区間の小窓の「道路」のタブの行（その区間がどんな道か）を、区間の道の区分の並び（応答の`road_classes`）と好む・避けるにした道
+// （応答の`avoidance_stretches`）から組む。道の名前は応答に無いので、区分の名前で言う。
+
+import { segmentBandShares, type BandLayer, type ProfileLayer } from "@/features/route/RouteProfile/profileLayers";
+import type { RoadAvoidanceView, RouteSegmentDetail } from "@/types/route";
+
+/** 区間の中で、この割合に満たない区分は出さない（通り過ぎるだけの短い道で、区間の様子を言わない）。 */
+const MIN_SHARE = 0.1;
+/** 1つの層から出す区分の数の上限（道の種類だけでタブが埋まらず、路面・自転車レーン・周りの行が残る）。 */
+const MAX_PER_LAYER = 2;
+/** 言わなくても利用者が前提にしている区分（舗装した路面・建物の多い所）。出しても区間の様子を何も伝えない。鍵は層のidと区分の鍵。 */
+const ASSUMED: Readonly<Record<string, readonly string[]>> = {
+  surface: ["paved"],
+  landcover: ["built_percent"],
+};
+
+export type SegmentRoadRow = {
+  /** 層のidと区分の鍵を`.`でつないだもの（好む・避けるの行の鍵`row_key`と同じ形）。 */
+  readonly key: string;
+  /** 区分の層のid（道の線の層か、周りの様子の層）。 */
+  readonly layer: string;
+  readonly label: string;
+  /** 区分の色（地図の道の線・標高グラフの帯と同じ）。 */
+  readonly color: string;
+  /** 区間に占める割合。好む・避けるにした道で、区分の並びに出てこないものはnull。 */
+  readonly share: number | null;
+  /** 周りの様子（公園・水辺）の区分か。道そのものでないので「沿い」を付けて言う。 */
+  readonly surroundings: boolean;
+  /** 好む・避けるにした道なら、その段の鍵。 */
+  readonly level: string | null;
+};
+
+const isBandLayer = (layer: ProfileLayer): layer is BandLayer => layer.draw.kind === "band";
+
+/** 「道路」のタブの行を、道の層（画面の設定の並び）ごとに割合の多い順、そのあとに周りの様子を。好む・避けるにした道で割合では出ないものは、
+ * 同じ層の行の後ろに足す（地図の両脇の線の理由を、道路のタブで名指す）。1つの層は、足した道を含めて上限の行まで。 */
+export function segmentRoadRows(
+  segment: Pick<RouteSegmentDetail, "road_classes" | "avoidance_stretches">,
+  layers: readonly ProfileLayer[],
+  avoidanceRows: RoadAvoidanceView["rows"],
+  /** 道の線の層のid（画面の設定の`road_classes.map_layers`）。ほかの帯の層は道の周りの様子。 */
+  roadLayerIds: readonly string[],
+): SegmentRoadRow[] {
+  const levelOf = new Map(segment.avoidance_stretches.map((stretch) => [stretch.row_key, stretch.level]));
+  const rowsOf = (layer: BandLayer, surroundings: boolean): SegmentRoadRow[] => {
+    const assumed = ASSUMED[layer.id] ?? [];
+    return segmentBandShares(segment, layer)
+      .filter(({ row, share }) => share >= MIN_SHARE && !assumed.includes(row.key))
+      .slice(0, MAX_PER_LAYER)
+      .map(({ row, share }) => {
+        const key = `${layer.id}.${row.key}`;
+        return {
+          key,
+          layer: layer.id,
+          label: row.label,
+          color: row.color,
+          share,
+          surroundings,
+          level: levelOf.get(key) ?? null,
+        };
+      });
+  };
+  const bands = layers.filter(isBandLayer);
+  const roads = bands.filter((layer) => roadLayerIds.includes(layer.id)).flatMap((layer) => rowsOf(layer, false));
+  const unlisted = segment.avoidance_stretches.flatMap((stretch): SegmentRoadRow[] => {
+    if (roads.some((row) => row.key === stretch.row_key)) return [];
+    const row = avoidanceRows.find((candidate) => candidate.key === stretch.row_key);
+    return [
+      {
+        key: stretch.row_key,
+        layer: row?.section ?? "",
+        label: row?.label ?? stretch.row_key,
+        color: "",
+        share: null,
+        surroundings: false,
+        level: stretch.level,
+      },
+    ];
+  });
+  const surroundings = bands
+    .filter((layer) => !roadLayerIds.includes(layer.id))
+    .flatMap((layer) => rowsOf(layer, true));
+  const layerOrder = (row: SegmentRoadRow) => roadLayerIds.indexOf(row.layer);
+  // 溢れた好む・避けるの道の分は、負荷のタブの「好む・避ける道」の行が持つ。
+  const grouped = [...roads, ...unlisted]
+    .sort((a, b) => layerOrder(a) - layerOrder(b))
+    .filter((row, _, rows) => rows.filter((other) => other.layer === row.layer).indexOf(row) < MAX_PER_LAYER);
+  return [...grouped, ...surroundings];
+}

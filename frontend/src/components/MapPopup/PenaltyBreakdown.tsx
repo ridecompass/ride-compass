@@ -7,11 +7,11 @@ import type { PenaltyRow } from "@/lib/routePenalty";
 interface PenaltyBreakdownProps {
   /** 負荷の合計の文。合計を出さない（軸ごとの事実だけを並べる）ならnull。 */
   total: string | null;
-  /** 出す軸と、その値の文（区間は分、道は秒か事実。呼ぶ側が値の無い軸を外す）。 */
+  /** 出す軸と、その値の文（秒か事実。呼ぶ側が値の無い軸を外す）。 */
   items: readonly { row: PenaltyRow; text: string }[];
 }
 
-/** 負荷の内訳の1行（区間の小窓と道の小窓）: 合計と、軸ごとの絵（軸の色）・名前・値。絵の意味を知らなくても読めるよう名前を出す。
+/** 道の小窓の負荷の内訳の1行: 合計と、軸ごとの絵（軸の色）・名前・値。絵の意味を知らなくても読めるよう名前を出す。
  * 行は小窓の幅を決めず（上の行が決める）、その幅の中で軸のまとまりごとに折り返す。 */
 export default function PenaltyBreakdown({ total, items }: PenaltyBreakdownProps) {
   const t = useTranslations("common.mapPopup");
