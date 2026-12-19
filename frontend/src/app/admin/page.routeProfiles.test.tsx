@@ -111,7 +111,7 @@ describe("AdminPage ひな形", () => {
       "PUT",
       PATH,
       inTurn(
-        Response.json({ detail: "ひな形が通りません（夜: 無い軸）" }, { status: 409 }),
+        Response.json({ detail: "プリセットが通りません（夜: 無い軸）" }, { status: 409 }),
         Response.json({ profiles: [{ ...NIGHT, name: "雨" }] }),
       ),
     );
@@ -121,7 +121,7 @@ describe("AdminPage ひな形", () => {
     );
     await user.click(screen.getByRole("button", { name: SAVE }));
 
-    expect(await screen.findByText("ひな形が通りません（夜: 無い軸）")).toBeInTheDocument();
+    expect(await screen.findByText("プリセットが通りません（夜: 無い軸）")).toBeInTheDocument();
     expect(
       screen
         .getAllByRole("textbox", { name: translate("admin.routeProfiles.name") })
