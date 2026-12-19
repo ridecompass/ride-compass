@@ -2,6 +2,8 @@
 // 先に付けてから担当の実行（flow.config.json: workflow）を読み、その issue の実行が動いていれば、ラベルを外して断る（読んでから付けると、
 // その間に振り出された実行を見落とす）。触り終えたら --release で外す。外す前に、外したあとの事実でゲートの決め方を下見し（src/gate.js: preview）、
 // 行き先の無い項目・言葉か、見る所と要点が無いか埋めていない確かめる条件が残れば（ゲートが確かめを問わず・閉じずに実装担当へ戻す）、外さずに断る。
+// ただし作る前のタスク（対話作業でなく、Pull Request が開いてもマージされてもいない）の見る所と要点は、作った担当が Pull Request を出すときに
+// 埋めるので断らない。
 // 外したら、ゲートが決めるステータスを出す（前提が開いていて待機になる等を、その場で見せる）。
 // 使い方: node .claude/skills/dev-session/scripts/hold.mjs <issue の番号> [--release]
 import { execFileSync } from "node:child_process";
@@ -15,7 +17,7 @@ const gh = bot();
 const label = (op, issue, id) => graphqlData(gh, `mutation($i:ID!,$l:[ID!]!){${op}(input:{labelableId:$i,labelIds:$l}){clientMutationId}}`, { i: issue, l: [id] });
 if (flag === "--release") {
   const { facts: f, decision: d } = await preview(gh, number, (x) => ({ ...x, dev: false, labels: x.labels.filter((l) => l !== config.devLabel) }));
-  const why = lacks(d, true);
+  const why = lacks(d, f.dialog || f.pr || f.merged);
   if (why) {
     console.error(`#${number}: ${why}ので、外すとゲートが確かめを問わず・閉じずに実装担当へ戻す。本文を直してから打ち直す`);
     process.exit(1);

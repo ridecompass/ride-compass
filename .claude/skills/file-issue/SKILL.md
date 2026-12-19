@@ -66,6 +66,7 @@ description: "流れの摩擦の記録の仕方、起票の仕方、issue の本
   決まった。ユーザーの答えか、要らないと分かった事実を理由に書く）のどれかで書く。起票のときに決まらなければ、着手した実装担当が書く（対話作業は実装担当へ振り出されないので、`new-issue.mjs` は行き先の無い項目と言葉を断る）。
   行き先の無い項目が残る間は、完了の条件が全部済んでも、残りがユーザーの確かめだけでも、ゲートが完成で閉じず・確かめを問わず、知らせて実装担当へ渡す（`tools/flow-gate/src/body.js: unboundSteps`）。
   そうなる書き込み（最後の条件の印・答え・札外し）は、`.claude/skills/task-work/scripts/check.mjs`・`.claude/skills/ask/scripts/answer.mjs`・`.claude/skills/dev-session/scripts/hold.mjs --release` が書く前にゲートの決め方を下見して断る（`tools/flow-gate/src/gate.js: preview`）。
+  書くとゲートが閉じるのに、その issue の担当の実行が外で動いていれば、`.claude/skills/task-work/scripts/check.mjs`・`.claude/skills/ask/scripts/answer.mjs`・`.claude/skills/file-issue/scripts/body.mjs` は書かずに断る（`tools/flow-gate/src/bot.js: closesUnder`）。
   書いた行き先がどれにも当たらなければ、`new-issue.mjs` は起こさず、`.claude/skills/task-work/scripts/check.mjs` は印を付けずに断る（`tools/flow-gate/src/body.js: misboundSteps`）。
 - **本文を書き直す**: 起こしたあとの本文を開発機で直すときは、`node .claude/skills/file-issue/scripts/body.mjs <番号> --pull <ファイル>` で
   今の本文をファイルへ出し、直してから `node .claude/skills/file-issue/scripts/body.mjs <番号> <ファイル>` で書く（当たらない行き先と、読んだあとに

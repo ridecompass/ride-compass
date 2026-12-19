@@ -109,9 +109,17 @@ export const withValues = (body, q, yes) => (q.header !== "### 確かめるこ�
 // 次遷移はいつも要り、案は問いの案のどれかか、選ばない（選ばずに次遷移だけでも受ける）。YES の行は問いの YES／NO で答える行のどれか。
 export function answerProblem(q, { next, plan, yes = [] }) {
   if (!Object.hasOwn(NEXT, next ?? "")) return `この issue をどうするか（${Object.values(NEXT).join("・")}）を選んでください。`;
-  if (plan && !plansOf(q).includes(plan)) return `案にない答えです（案: ${plansOf(q).join(" / ")}）。`;
+  if (plan && !plansOf(q).includes(plan)) return plansOf(q).length ? `案にない答えです（案: ${plansOf(q).join(" / ")}）。` : "この問いに案はありません。";
   const rows = valued(q) ? q.rows.map((r) => r.text) : [];
-  return yes.some((c) => !rows.includes(c)) ? `問いにない行です（${rows.join(" / ") || "YES／NO で答える行はありません"}）。` : null;
+  return yes.some((c) => !rows.includes(c)) ? `問いにない行です（文の頭がちょうど1つに当たる行: ${rows.join(" / ") || "YES／NO で答える行はありません"}）。` : null;
+}
+// 文の頭で指した YES の行と案を、問いの行のちょうど1つへ当てて全文にする。当たらないか2つ以上に当たる頭は全文として残し、answerProblem が断る。
+export function byHeads(q, { plan, yes = [] }) {
+  const full = (head) => {
+    const hits = q.rows.map((r) => r.text).filter((t) => t.startsWith(head.trim()));
+    return hits.length === 1 ? hits[0] : head;
+  };
+  return { plan: plan && full(plan), yes: yes.map(full) };
 }
 // 答えのコメント（.claude/skills/ask/SKILL.md「答え」の形）。次遷移・選んだ案・コメントの3つの欄を、空でも省かずに置く。済ませることは、行ごとに値を
 // 「- YES: <行>」「- NO: <行>」で並べる。コメントは「コメント:」の行のあとに形を付けずにそのまま置き、ゲートは読まない。
