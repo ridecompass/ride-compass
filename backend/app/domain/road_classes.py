@@ -7,12 +7,12 @@
 """
 
 from collections.abc import Mapping
-from typing import Annotated, Literal, Protocol, cast
+from typing import Annotated, Literal, cast
 
 import numpy as np
 from pydantic import Field
 
-from app.domain.attributes import CategoricalColumn, MaterialColumn
+from app.domain.attributes import CategoricalColumn, MaterialColumn, combined_value
 from app.domain.display_palette import NOMINAL_TONES
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.material_catalog import MATERIAL_CATALOG, MaterialSpec
@@ -31,10 +31,19 @@ NO_DATA_VALUE = "-"
 class RoadClass(StrictModel):
     label: str
     description: str
-    #: 凡例・道路タブ・帯で共通の並び。色もこの順で決まる。振り分けには使わない。
+    #: 分け方の中で一意の数で、小見出しの中の並び（`RoadClassification.ordered_classes`）に使う。振り分けには使わない。
     sort_order: int
+    #: 入る小見出し（`RoadClassification.groups`の鍵）。Noneは小見出しの無い区分で、小見出しのある区分より先に並ぶ。
+    group_key: str | None
     #: 区分は、条件のどれかに当たる道。
     conditions: list[Condition]
+
+
+class RoadClassGroup(StrictModel):
+    """分け方の中で区分を束ねる小見出し1つ。凡例と道路タブが同じ小見出しで区分を並べる。"""
+
+    label: str
+    sort_order: int
 
 
 class RoadClassification(StrictModel):
@@ -42,6 +51,25 @@ class RoadClassification(StrictModel):
     description: str
     is_published: bool
     classes: dict[str, RoadClass]
+    groups: dict[str, RoadClassGroup]
+
+    def ordered_classes(self) -> list[tuple[str, RoadClass]]:
+        """区分を、凡例・道路タブ・帯で共通の並び（小見出しの並び、その中は区分の`sort_order`）で。色もこの順で決まる。"""
+
+        def position(item: tuple[str, RoadClass]) -> tuple[int, int, int]:
+            group = self._group_of(item[1])
+            return (0, 0, item[1].sort_order) if group is None else (1, group.sort_order, item[1].sort_order)
+
+        return sorted(self.classes.items(), key=position)
+
+    def group_label(self, road_class: RoadClass) -> str | None:
+        """区分の小見出しの名前（小見出しの無い区分はNone）。"""
+        group = self._group_of(road_class)
+        return None if group is None else group.label
+
+    def _group_of(self, road_class: RoadClass) -> RoadClassGroup | None:
+        # 無い小見出しを指す区分は表の外部キーが断る。断る前（入れ替えの途中）にも読むので、ここでは小見出しの無い区分と同じに扱う。
+        return None if road_class.group_key is None else self.groups.get(road_class.group_key)
 
 
 class _RoadMapLayerFields(StrictModel):
@@ -98,6 +126,9 @@ class RoadClassDefinitions(StrictModel):
     #: 分け方 → 押して歩く区分の鍵。どれかの分け方で押して歩く区分に当たる道は、走らずに較正値「押して歩く速度」で歩く
     #: （`class_rows`）。空の分け方は表の行にならず読み戻せないので、型が断る。
     walking_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
+    #: 分け方 → 担いで運ぶ区分の鍵。どれかの分け方で担いで運ぶ区分に当たる道は、押して歩く区分に当たるかに依らず、走らずに
+    #: 較正値「担いで運ぶ速度」で進む（`class_rows`）。空の分け方は表の行にならず読み戻せないので、型が断る。
+    carrying_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     #: 分け方 → 車道に付く区分の鍵。どれかの分け方で車道に付く区分に当たる道（車道の一部を別の線で描いた歩道・横断歩道等）は、
     #: 道路網に入れない（`batch/derive_topology.py`）。道ごとに派生の作り直しで決まるので、条件は道のタグから読む事実だけを
     #: 読む（`undeclared_references`）。空の分け方は表の行にならず読み戻せないので、型が断る。
@@ -119,6 +150,7 @@ EMPTY_ROAD_CLASSES = RoadClassDefinitions(
     rolling_resistance_classification=None,
     rolling_resistance_classes={},
     walking_classes={},
+    carrying_classes={},
     attached_classes={},
     detail_classes={},
     avoidance_classifications={},
@@ -192,15 +224,6 @@ def replace_road_classes(definitions: RoadClassDefinitions) -> None:
     _current = definitions
 
 
-class _Sorted(Protocol):
-    sort_order: int
-
-
-def by_sort_order[T: _Sorted](items: Mapping[str, T]) -> list[tuple[str, T]]:
-    """鍵と値を`sort_order`の順に。"""
-    return sorted(items.items(), key=lambda item: item[1].sort_order)
-
-
 def published_map_layers(definitions: RoadClassDefinitions) -> list[tuple[str, RoadMapLayer]]:
     """公開した分け方の地図の線の層を、画面が出す並び（群は`domain/map_display.py: MAP_LAYER_CATEGORIES`の順、その中は層の
     `sort_order`の順）で。凡例と道路タブの見出しが同じ並びに従う。知らない群の層は最後に置く。"""
@@ -227,21 +250,23 @@ def class_material_id(classification_key: str) -> str:
 def class_columns(
     definitions: RoadClassDefinitions, columns: Mapping[str, MaterialColumn], n: int
 ) -> dict[str, CategoricalColumn]:
-    """分け方ごとの区分の列（鍵は`class_material_id`、値は区分の鍵）。どの区分にも当たらない道と、
-    2つ以上の区分に当たる道は値なし。"""
+    """分け方ごとの区分の列（鍵は`class_material_id`、値は区分の鍵）。どの区分にも当たらない道は値なしで、2つ以上の区分に
+    当たる道は当たった区分の組（`domain/attributes.py: combined_value`）。"""
     return {class_material_id(key): _class_column(classification, columns, n)
             for key, classification in definitions.classifications.items()}
 
 
 def _class_column(classification: RoadClassification, columns: Mapping[str, MaterialColumn], n: int) -> CategoricalColumn:
-    hits = np.zeros(n, dtype=np.int16)
-    codes = np.zeros(n, dtype=np.int16)
-    for code, road_class in enumerate(classification.classes.values(), start=1):
-        matched = conditions_match(road_class.conditions, columns, n)
-        hits += matched
-        codes[matched] = code
-    codes[hits != 1] = 0
-    return CategoricalColumn(codes, (None, *classification.classes))
+    keys = list(classification.classes)
+    # 区間ごとに、当たった区分をビットに立てた数（区分 i が i 番目のビット）。組の種類は区分の数よりずっと少なく、組ごとに番号を振る。
+    bits = np.zeros(n, dtype=np.int64)
+    for i, road_class in enumerate(classification.classes.values()):
+        bits |= conditions_match(road_class.conditions, columns, n).astype(np.int64) << i
+    combos, codes = np.unique(bits, return_inverse=True)
+    vocab = [combined_value(key for i, key in enumerate(keys) if int(combo) >> i & 1) for combo in combos]
+    code_of = {value: code for code, value in enumerate(dict.fromkeys([None, *vocab]))}
+    return CategoricalColumn(np.array([code_of[value] for value in vocab], dtype=np.int16)[codes.reshape(-1)],
+                             tuple(code_of))
 
 
 def selected_rows(definitions: RoadClassDefinitions, selection: Mapping[str, list[str]], facts: Mapping[str, MaterialColumn],
@@ -258,7 +283,7 @@ def class_rows(columns: Mapping[str, MaterialColumn], selection: Mapping[str, li
     rows = np.zeros(n, dtype=np.bool_)
     for key, class_keys in selection.items():
         column = cast(CategoricalColumn, columns[class_material_id(key)])
-        rows |= ~np.isnan(column.lookup(dict.fromkeys(class_keys, 1.0)))
+        rows |= column.matches(class_keys)
     return rows
 
 

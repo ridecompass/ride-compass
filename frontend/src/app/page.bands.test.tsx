@@ -1,0 +1,176 @@
+/**
+ * `app/page.tsx`——トップページのうち、走りたい所を地図に描くこと。
+ *
+ * 見ること: 地図の「描く」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、ペンを入れてなぞった線を、
+ * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くとペンが切れること。条件を出している間に地図の線を押すと札が出て、
+ * 向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
+ *
+ * ここで見ないもの: 線をなぞる操作そのもの（地図をなぞる部品 Terra Draw に任せる）——描き終えた合図だけを代役で起こす。
+ * 描いた線がどの道を安くするか → backend の `tests/test_map_marks.py`・`tests/test_route_generation_behavior.py`。
+ * 要求の形 → `features/route/generationRequest.test.ts`。
+ *
+ * 差し替えたもの: backend の応答（網の層）、地図の描画（`maplibre-gl`）、地図をなぞる部品（`terra-draw`）。
+ */
+import { translate } from "@/i18n/config";
+import { act, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { BAND_NUMBER_PROPERTY } from "@/features/map/scene/groups/bands";
+import { sceneLayerId, sceneSourceId } from "@/features/map/scene/sceneBuilders";
+import {
+  FIRST,
+  pointRowName,
+  HERE,
+  LOOP_CONDITIONS,
+  candidateCards,
+  clickMap,
+  generate,
+  renderHome,
+  serveHome,
+} from "@/testing/homePage";
+import { mapOnScreen } from "@/testing/maplibre";
+import type { Coordinates, RouteGenerateRequest } from "@/types/route";
+
+vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
+
+/** 地図をなぞる部品の代役が受けた、描き終えたときの手続きと、そのとき返す線。 */
+const drawing = vi.hoisted(() => ({
+  finish: null as ((id: string) => void) | null,
+  line: null as unknown,
+}));
+
+vi.mock("terra-draw", () => ({
+  TerraDraw: class {
+    on(event: string, listener: (id: string) => void) {
+      if (event === "finish") drawing.finish = listener;
+    }
+    start() {}
+    stop() {
+      drawing.finish = null;
+    }
+    setMode() {}
+    getSnapshotFeature() {
+      return drawing.line;
+    }
+    removeFeatures() {}
+  },
+  TerraDrawFreehandLineStringMode: class {},
+}));
+vi.mock("terra-draw-maplibre-gl-adapter", () => ({ TerraDrawMapLibreGLAdapter: class {} }));
+
+/** 描いた線（西から東へ）。 */
+const PATH: Coordinates[] = [
+  { latitude: HERE.latitude, longitude: HERE.longitude },
+  { latitude: HERE.latitude + 0.001, longitude: HERE.longitude + 0.01 },
+];
+const BAND_LAYER = sceneLayerId(sceneSourceId("ride-bands"), "bandHit");
+/** 帯の幅が上限・下限で止まらない倍率で見る範囲（王子駅のあたり）。 */
+const NEAR = { west: 139.73, south: 35.75, east: 139.75, north: 35.76 };
+
+/** 地図をなぞって`path`を描き終える（ペンが入っている間だけ、なぞる部品が動いている）。 */
+function drawLine(path: Coordinates[]) {
+  drawing.line = { geometry: { type: "LineString", coordinates: path.map((p) => [p.longitude, p.latitude]) } };
+  act(() => drawing.finish!("line"));
+}
+
+let jobs: ReturnType<typeof serveHome>;
+
+beforeEach(() => {
+  jobs = serveHome();
+});
+
+/** PC の左の列で「ルート設定」を触って、地図を押したときの意味を条件の側にする。 */
+async function touchConditions(user: ReturnType<typeof renderHome>["user"]) {
+  await user.click(
+    screen.getByRole("button", { name: pointRowName(translate("common.pin.origin"), translate("common.here")) }),
+  );
+  await user.keyboard("{Escape}");
+}
+
+function sentBands(): RouteGenerateRequest["map_marks"] {
+  return (jobs.submitted.at(-1)!.body as RouteGenerateRequest).map_marks;
+}
+
+describe("走りたい所を描く", () => {
+  it("描くモードで描いた線を地図に残して生成の要求に描いた向きで載せ、地図の線を押すと向きを逆にでき、消すと載せない", async () => {
+    const { user } = renderHome();
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+
+    // 描く間は地図の上の部品を隠し、ペンを入れている間だけなぞれる。1本描くとペンが切れる。
+    expect(screen.queryByRole("button", { name: translate("map.locate.label") })).toBeNull();
+    const pen = screen.getByRole("button", { name: translate("map.band.pen") });
+    expect(drawing.finish).toBeNull();
+    await user.click(pen);
+    drawLine(PATH);
+    expect(pen).toHaveAttribute("aria-pressed", "false");
+    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
+    expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(1);
+
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    expect(sentBands()).toEqual([{ kind: "ride_band", path: PATH, width_m: expect.any(Number) }]);
+
+    // 線を直すのは条件を触っている間（候補を見ている間に地図を押すと、区間の小窓が開く）。
+    await touchConditions(user);
+    clickMap(PATH[0], [{ layer: BAND_LAYER, properties: { [BAND_NUMBER_PROPERTY]: 1 } }]);
+    await user.click(screen.getByRole("button", { name: translate("map.band.reverse") }));
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(jobs.submitted).toHaveLength(2));
+    expect(sentBands()?.[0].path).toEqual([...PATH].reverse());
+
+    await touchConditions(user);
+    clickMap(PATH[0], [{ layer: BAND_LAYER, properties: { [BAND_NUMBER_PROPERTY]: 1 } }]);
+    await user.click(screen.getByRole("button", { name: translate("map.band.remove") }));
+    expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(0);
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(jobs.submitted).toHaveLength(3));
+    expect(sentBands()).toBeUndefined();
+  });
+
+  it("走行中に帯の「ルート」で出したパネルから描き始めても、走りの下の帯ごと地図の上の部品を隠し、描き終えると戻す", async () => {
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    const rideProfile = () => screen.queryByRole("region", { name: translate("ride.bottom.profile") });
+    expect(rideProfile()).not.toBeNull();
+
+    await user.click(screen.getByRole("button", { name: translate("ride.routePanels") }));
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("map.band.section")}`) }));
+    expect(rideProfile()).toBeNull();
+    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
+    expect(rideProfile()).not.toBeNull();
+  });
+
+  it("ペンの太さを1段太くして描くと、同じ倍率でも太さの比だけ広い帯を送る", async () => {
+    const { user } = renderHome();
+    act(() => mapOnScreen().moveTo(NEAR, 15));
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    const pen = screen.getByRole("button", { name: translate("map.band.pen") });
+    await user.click(pen);
+    drawLine(PATH);
+    await user.click(
+      screen.getByRole("button", {
+        name: translate("map.band.width", { level: translate("map.band.widthLevel.thin") }),
+      }),
+    );
+    expect(
+      screen.getByRole("button", {
+        name: translate("map.band.width", { level: translate("map.band.widthLevel.middle") }),
+      }),
+    ).toBeInTheDocument();
+    await user.click(pen);
+    drawLine(PATH);
+    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
+
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    const [thin, middle] = sentBands()!.map((band) => band.width_m);
+    expect(middle / thin).toBeCloseTo(2);
+  });
+});

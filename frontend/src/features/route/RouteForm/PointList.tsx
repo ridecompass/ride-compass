@@ -1,12 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, type ReactNode, type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 
-import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { List } from "@/components/ui/List/List";
 import { Popover } from "@/components/ui/Popover/Popover";
-import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import PointMark, { type PointMarkSize } from "@/components/PinMark/PointMark";
 import PointSearch from "@/features/route/PlaceSearch/PointSearch";
 import { searchFillsScreen } from "@/features/route/PlaceSearch/SearchScreen";
@@ -68,9 +66,7 @@ export interface PointListProps {
   onPlace: (target: PointTarget, candidate: PlaceCandidate) => void;
   /** 保存した地点（検索の打つ前に出し、候補の☆で保存する）。 */
   savedPlaces: SavedPlacesState;
-  /** 地図をタップすると選んでいる地点を置けるか（置けない間は、置き方の文と小窓の「地図で指定」から地図を外す）。 */
-  placing: boolean;
-  /** 一覧の下の行の右に置く操作。 */
+  /** 一覧の下に置く行。 */
   footer?: ReactNode;
   /** 一覧の後ろに描くもの（一覧が位置の基準で、行が上に描かれる）。 */
   underlay?: ReactNode;
@@ -78,18 +74,15 @@ export interface PointListProps {
   originEnd?: ReactNode;
   /** 出発地の行の名前の下の段に置くもの。 */
   originBelow?: ReactNode;
-  /** 出発地の行のすぐ下に置く行。 */
-  afterOrigin?: ReactNode;
 }
 
 /**
  * 地点の縦の一覧: 出発地 → 経由地 → 終点（目的地なら目的地、周回なら押せない「出発地へ戻る」）を並べ、最後の経由地（無ければ出発地）と終点の間に「経由地を追加」を置く。
  * 行を押すとその地点を選び、その地点の検索を開く（PC は行に付く小窓、スマホは住所・施設の検索を画面いっぱいに開き、保存した地点の
  * 小窓を行の上に開く）。
- * 検索を閉じている間は、地図をタップすると選んだ地点を置く。
  * 経由地と目的地は右の✕で消し、つまみを押さえて上下へ動かすと通る順を入れ替える（一番上が出発地、一番下が目的地）。
- * 「経由地を追加」は目的地の手前に足す経由地の行を出す（ほかの行と同じく、名前で探すか、地図で置くか、保存した地点から選ぶ）。
- * 行の「地図で指定」は小窓を開かずにその地点を選び（地図をタップすると置く）、☆は保存した地点だけの小窓を開く。
+ * 「経由地を追加」は目的地の手前に足す経由地の行を出す（ほかの行と同じく、名前で探すか、保存した地点から選ぶ）。
+ * 行の☆は保存した地点だけの小窓を開く。
  */
 export default function PointList({
   conditions,
@@ -105,28 +98,20 @@ export default function PointList({
   lookup,
   onPlace,
   savedPlaces,
-  placing,
   footer,
   underlay,
   originEnd,
   originBelow,
-  afterOrigin,
 }: PointListProps) {
   const t = useTranslations();
   const isMobile = useIsMobile();
-  // スマホの小の段は出発地と終点だけを見せる（経由地を見る・足すのは中の段）。
-  const smallSheet = useSheetLevel() === "small";
   const { loop, waypoints, removeWaypoint, reorderPoints, clearDestination } = conditions;
   const selected = conditions.selectedPoint;
   // 開いている小窓（住所・施設で探すか、保存した地点から選ぶか）。閉じていれば null。
   const [opened, setOpened] = useState<"search" | "saved" | null>(null);
   const searching = opened !== null;
-  // 置き方の文。見える文（出発地が仮の地点のままの間の出発地の行と、足そうとしている経由地の行の名前の所）と使い方の文が読み、
-  // 地図で置けない間は地図を言わない。
-  const howToPlace = {
-    short: t("route.pointList.howToPlaceShort", { placing: String(placing) }),
-    sentence: t("route.pointList.howToPlaceSentence", { placing: String(placing) }),
-  };
+  // 置き方の文（使い方の文が読む）。
+  const howToPlace = t("route.pointList.howToPlaceSentence");
 
   function closeSearch() {
     lookup.clear();
@@ -172,18 +157,13 @@ export default function PointList({
     setOpened(kind);
   };
 
-  // 行の共通の操作（名前のボタン・地図で置く・☆）に渡すもの。
+  // 行の共通の操作（名前のボタン・☆）に渡すもの。
   const rowOf = (target: PointTarget) => ({
     target,
     selected: isSelected(target),
     mark: markOf(target, "mark"),
-    placing,
     noSaved: savedPlaces.places.length === 0,
     onOpen: (kind: "search" | "saved", opener: HTMLElement | null) => openSearch(kind, target, opener),
-    onPlaceOnMap: () => {
-      conditions.selectPoint(target);
-      setOpened(null);
-    },
   });
 
   // 足そうとしている経由地の行と「経由地を追加」は、最後の経由地（無ければ出発地）のすぐ下（終点の手前）に出す。
@@ -203,9 +183,8 @@ export default function PointList({
   );
 
   return (
-    // 小窓を開いている間は外の操作を止める（地図のタップは小窓を閉じるだけで、選んだ地点を置かない。置くのは閉じてから）。
+    // 小窓を開いている間の地図のタップは、小窓を閉じるだけで選んだ地点を置かない（吹き出しの器が`modal`で開く）。
     <Popover
-      modal
       open={popover}
       onOpenChange={(next) => {
         if (!next) closeSearch();
@@ -226,15 +205,14 @@ export default function PointList({
               {...rowOf(target)}
               title={title}
               name={name}
-              placeholder={isOrigin ? t("route.pointList.originPlaceholder", { howToPlace: howToPlace.short }) : ""}
-              usage={t("route.pointList.rowUsage", { title, howToPlace: howToPlace.sentence })}
+              placeholder={isOrigin ? t("route.pointList.originPlaceholder") : ""}
+              usage={t("route.pointList.rowUsage", { title, howToPlace })}
               end={isOrigin && originEnd}
               below={isOrigin && originBelow}
               ref={isOrigin ? originRowRef : undefined}
               tabIndex={asked ? -1 : undefined}
               data-point-row
               data-asked={asked}
-              hidden={target.role === "waypoint" && smallSheet}
               className={cn(
                 asked && "border-warning! inset-ring inset-ring-warning",
                 drag.dragging === index
@@ -261,14 +239,11 @@ export default function PointList({
               />
             </PointRow>
           );
-          const rows: ReactNode[] = [row];
-          if (index === 0 && afterOrigin) rows.push(<Fragment key="afterOrigin">{afterOrigin}</Fragment>);
-          if (index === waypoints.length) rows.push(addRow);
-          return rows;
+          return index === waypoints.length ? [row, addRow] : row;
         })}
         {loop && <LoopEndRow />}
       </List>
-      {footer && !smallSheet && <SplitRow start={null} end={footer} />}
+      {footer}
       {popover && <PointPopoverAnchor listRef={listRef} />}
       {searching && (
         <PointSearch
@@ -279,7 +254,6 @@ export default function PointList({
           lookup={lookup}
           savedPlaces={savedPlaces}
           isMobile={isMobile}
-          placing={placing}
           placed={selectedPlaced}
           onChoose={(candidate) => onPlace(selected, candidate)}
           here={here}

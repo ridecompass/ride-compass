@@ -32,6 +32,7 @@ describe("右上の方位磁針と拡大・縮小", () => {
     const { user } = renderHome();
     await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
     await user.click(await screen.findByRole("radio", { name: /登坂/ }));
+    await user.keyboard("{Escape}");
 
     expect(
       screen.getByRole("button", { name: translate("map.navigation.compass") }).getAttribute("aria-description"),

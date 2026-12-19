@@ -13,6 +13,19 @@
   無いかを照らしてから、取得や設計に入る（下の「使わないと決めたソース」の Mapillary は、これを読まずに作り始めた）。
 - **既存のソースの使い方を変える前**（表示だけだったものを評価・ルート計算へ使う、
   取得したものを再配布する等）に、その行の条件がその使い方を許すかを読み直す。
+- **OSM の情報の取り方と使い方は、README.md「大事にしていること」に従う**: 自転車が通れる・走りやすい・走りにくい・
+  通れないことを示しうる情報（道・頂点のタグと関係）は、取り込みの段階で捨てない。どれを取り込みどう使うかは、
+  症状に合わせてそのつど足さず、公開の自転車の経路探索エンジンの設定と OSM wiki の自転車の項が読む情報と照らして決める。
+  通さない（ハードフィルタ）のは、データに禁止と書かれた所（私有地・通行禁止等）だけにし、走りにくい所は重さで比べる。
+- **OSM の値は、生データと材料の層では元の意味のまま持ち、見せ方の層でだけまとめる**（README.md「大事にしていること」の「捨てない」を層ごとに言ったもの）。
+  - **生データと材料**（取り込み・`backend/app/domain/material_catalog.py`）: タグの値をそのまま（小文字にし前後の空白を落とすだけ）区間へ写す。
+    意味の違う値を1つにまとめず（真偽へ畳む・値を選ぶ・数に読めない値を落とすことをしない）、値を捨てず、事実に見込み（別の値から推した値）を混ぜない。
+    例外は止まる点を数える種別（`backend/app/domain/traffic.py: COUNT_KIND_OF`）で、区間ごとの件数の材料は、止まる割合と待ちを違えたい単位でしか列を分けないので、
+    意味の違う種別（譲れと一時停止・車止めと減速の構造等）を1つの数へまとめる。点の種別はノードの種別の表（`node_kinds`）に元のまま分けて持つので、
+    分け直すときは取り込みを変えずに、`COUNT_KIND_OF`を変えて派生を作り直せば済む。
+  - **見せ方**（道の区分・地図の凡例・道路タブ・既定の段。本番 DB の管理データ）: 材料だけから組み、分かりやすさのために値をまとめてよい。
+    好む・避けるの評価と分かりやすさは、ここ（区分の分け方・見出し・既定の段）で決める。混ぜ方を変えるのはコードでなく管理データ
+    （`/api/admin/road-classes`）で、材料が元の値を持つので、混ぜ方を変えても材料と取り込みは変えない。
 - **OSM の値を使う材料・配信を足す・変える前**と、OSM 以外の値を道へ結ぶ前に、下の「OSM から作った値と独自の層」の持ち方に合うかを見る。
   道へ結ぶ OSM 以外のソースは、利用条件の欄に、道ごとの値へ加工して ODbL の派生データベースに含めて配れるかを書く。
 - 表記の要件は画面の出典表記（[static-map-layers.md](../modules/frontend/static-map-layers.md)
@@ -40,7 +53,7 @@ git grep -h -o -E "https?://[a-zA-Z0-9.-]+" -- backend/app backend/scripts front
 
 | ソース | 取りに行く場所（アダプタは取得と取込の両方を持つ） | 利用条件 | 商用 | 表記の要件 | 公式ページ | 確認日 |
 |---|---|---|---|---|---|---|
-| OpenStreetMap（Geofabrikの抽出PBF） | アダプタ`osm_pbf_way`・`osm_pbf_node`・`osm_pbf_restriction` | ODbL 1.0 | 可 | 「© OpenStreetMap contributors」と、ODbLで提供されている旨（`/copyright`へのリンクで可）。DBそのものを配布するなら同じライセンスで出す義務がある | [copyright](https://www.openstreetmap.org/copyright) | 2026-09-23 |
+| OpenStreetMap（Geofabrikの抽出PBF） | アダプタ`osm_pbf_way`・`osm_pbf_node`・`osm_pbf_restriction`・`osm_pbf_route` | ODbL 1.0 | 可 | 「© OpenStreetMap contributors」と、ODbLで提供されている旨（`/copyright`へのリンクで可）。DBそのものを配布するなら同じライセンスで出す義務がある | [copyright](https://www.openstreetmap.org/copyright) | 2026-09-23 |
 | 地理院タイル（標高タイル・色別標高図） | アダプタ`gsi_dem_tile`（取得だけ）、`backend/app/infrastructure/dem_tile_store.py`、`backend/app/infrastructure/gsi_tile_client.py`（標高タイル）、`backend/app/domain/gsi_tiles.py: RELIEF_TILE_URL`（色別標高図。画面が直に読む） | 国土地理院コンテンツ利用規約（公共データ利用規約PDL1.0準拠）。加工したものの利用・再配布を、ライセンスを問わず認める（求めるのは出典と加工した旨・加工した主体の表示）ので、勾配へ加工して ODbL の派生データベースに含めて配れる（2026-10-19確認） | 可 | 出典（「地理院タイル」＋一覧ページへのリンク）。加工した場合は出典とは別に**加工した旨**。アプリからの実時間読み込みは申請不要 | [利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html)・[タイル一覧](https://maps.gsi.go.jp/development/ichiran.html) | 2026-09-23 |
 | 気象庁 予報区等GISデータ（「市町村等（気象警報等）」の区域の境界） | `backend/scripts/fetch_jma_area_boundaries.py`（取得・変換）、`backend/app/infrastructure/jma_area_boundaries.py`（警報・洪水予報の区域を引く） | 配布ページが「気象庁ホームページの利用規約を遵守」と明記し、その規約（PDL1.0準拠）に従う。GISデータについての別段の定めは規約に無い。境界は簡略化して使う（加工に当たる） | 可 | 出典＋**加工した旨**（規約の記載例: 「気象庁『図・写真等の名称』（当該ページのURL）を加工して作成」） | [予報区等GISデータ](https://www.data.jma.go.jp/developer/gis.html)・[利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html) | 2026-09-27 |
 | 交通事故統計オープンデータ（警察庁） | アダプタ`npa_honhyo` | 警察庁ウェブサイト利用規約（PDL1.0準拠）。取り込む年数・量の定めは無い（公開している全年を取り込む）。PDL1.0 のとおり、区間ごとの件数へ加工して ODbL の派生データベースに含めて配れる（2026-10-19確認） | 可 | 出典＋**加工した旨** | [利用規約](https://www.npa.go.jp/rules/index.html)・[オープンデータ](https://www.npa.go.jp/publications/statistics/koutsuu/opendata/index_opendata.html) | 2026-09-27 |
@@ -290,6 +303,7 @@ ODbL 1.0 と指針に**書いてあること**（[ODbL 1.0](https://opendatacomm
 | ソース | 理由 | 公式ページ | 確認日 |
 |---|---|---|---|
 | Mapillary（道の写真から見つけた物の点・写真を撮った線） | 利用規約 5.1 が、実時間のナビゲーションやルート案内（機器の位置に同期した turn-by-turn）のアプリと一緒に Mapillary のサービスを使うことを、例外なしに禁じる。このアプリは走行モードでその案内を持つ。ほかに、範囲の全部をタイルで読んで保存する使い方は、5.1 の承認されていない抽出・写しの禁止に当たりうる（公式の SDK も同じ z14 のタイルを1枚ずつ読む。本番の VM から 2.2枚/秒で読むと 8,693枚目で断られた） | [利用規約](https://www.mapillary.com/terms) | 2026-11-15 |
+| Google Maps Platform のストリートビュー（Maps Embed API・Street View Static API 等の Core Services） | 利用規約 3.2.3(e) が、Core Services を Google 以外の地図と一緒に・その近くで使うことを禁じ、例にストリートビューの画像と Google 以外の地図を同じ画面に出すことを挙げる。このアプリの地図は Google 以外の地図なので、地図の上の小窓にも、同じアプリの中の全画面にも出せない。鍵を使わず Google マップそのものを開く Maps URLs のリンクは Core Services の一覧に無く、この条項の対象ではない | [利用規約](https://cloud.google.com/maps-platform/terms/)・[Core Services の一覧](https://cloud.google.com/maps-platform/terms/maps-services/) | 2026-12-19 |
 | 国土数値情報 緊急輸送道路（N10）・重要物流道路（N12） | 使用許諾条件が「非商用」 | [N10](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N10-v2_0.html)・[N12](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N12-2021.html)・[非商用の定義](https://nlftp.mlit.go.jp/ksj/other/agreement_02.html) | 2026-09-23 |
 
 国土数値情報は**データごとに**使用許諾条件が違う（商用可のものもある）。国土数値情報から

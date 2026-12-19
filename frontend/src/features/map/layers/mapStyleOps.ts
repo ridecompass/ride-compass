@@ -3,12 +3,15 @@ import type {
   ErrorEvent as MapLibreErrorEvent,
   ExpressionSpecification,
   FilterSpecification,
+  LayerSpecification,
   Map as MapLibreMap,
   StyleSpecification,
 } from "maplibre-gl";
-import { hasBaseMapLoaded, hasBaseMapStyle } from "@/components/BaseMap/baseMap";
-import { themedPaint, type BasemapLook } from "@/features/map/basemapTheme";
+import { hasBaseMapLoaded, hasBaseMapStyle } from "@/components/BaseMap/baseMapStage";
+import { themedPaint } from "@/features/map/basemapTheme";
+import { mergeRoadLines } from "@/features/map/layers/basemapRoadLines";
 import { debugLog } from "@/lib/debugLog";
+import type { MapTheme } from "@/lib/mapTheme";
 import palette from "@/types/generated/palette.json";
 
 /** 「面で塗る」レイヤー種。地図の一区画を色で覆い、下にあるものを隠す描き方をまとめて指す
@@ -89,10 +92,12 @@ interface BasemapTag {
   __rcAreaLayerAnchorId?: string;
   /** 基礎地図の店・施設を描くレイヤーの配信元の絞り（id → 絞り）。 */
   __rcBasemapPoiFilters?: ReadonlyMap<string, FilterSpecification | undefined>;
+  /** 配信元のスタイルの層（手当ての前の形）。 */
+  __rcBasemapDeliveredLayers?: readonly LayerSpecification[];
   /** 基礎地図の層の、明るい地図の色の塗り（id → `*-color`の名前 → 値）。 */
   __rcBasemapPaint?: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
-  /** 基礎地図の色の塗りへ今当てている見え方。 */
-  __rcBasemapLook?: BasemapLook;
+  /** 基礎地図の色の塗りへ今当てている地の明るさ。 */
+  __rcBasemapTheme?: MapTheme;
 }
 
 function tagOf(map: MapLibreMap): BasemapTag {
@@ -100,10 +105,10 @@ function tagOf(map: MapLibreMap): BasemapTag {
 }
 
 /** 基礎地図をこのアプリの層を重ねられる形にする。同じスタイルに対しては1度しか実行しない。
+ * - 細い道の縁取りを源泉の濃い灰へ描き替え、道の線の層を描いた画素を変えずにまとめる（`features/map/layers/basemapRoadLines.ts: mergeRoadLines`）
  * - 店・施設を描くレイヤーの配信元の絞りを記録する（隠すのは`hideBasemapPois`）
  * - 面レイヤーの差し込み位置を求めて記録し、基礎地図が道路より後ろに置いている面をその手前へ動かす
  * - 文字に場所を譲る点の差し込み位置を求めて記録する
- * - 細い道の縁取りを源泉の濃い灰へ描き替える
  * - 描き替えたあとの色の塗りを、明るい地図の色として記録する（見え方を当てるのは`themeBasemap`）
  *
  * 建物を道路より前へ動かすと、基礎地図そのものの見た目も「建物の上に道路」へ変わる。
@@ -121,18 +126,28 @@ export function prepareBasemap(map: MapLibreMap): void {
   const style: StyleSpecification | undefined = map.getStyle();
   if (style === undefined) return;
   tagged.__rcBasemapPrepared = true;
+  tagged.__rcBasemapDeliveredLayers = style.layers;
 
-  const { layers } = style;
+  const recolored = style.layers.filter((layer) => MINOR_ROAD_CASING_LAYER_ID.test(layer.id)).map((layer) => layer.id);
+  for (const layerId of recolored) {
+    map.setPaintProperty(layerId, "line-color", palette.semantic.basemap_minor_road_casing);
+  }
+  debugLog("map:lifecycle", "基礎地図の細い道の縁取りを描き替えた層", { layers: recolored });
+  const merged = mergeRoadLines(map.getStyle().layers);
+  for (const { layer, members } of merged) {
+    const order = map.getLayersOrder();
+    const before = order[order.indexOf(members[members.length - 1]) + 1];
+    for (const member of members) map.removeLayer(member);
+    map.addLayer(layer, before);
+  }
+  debugLog("map:lifecycle", "基礎地図の道の線をまとめた層", { layers: merged.map(({ layer }) => layer.id) });
+
+  const { layers } = map.getStyle();
   tagged.__rcBasemapPoiFilters = new Map(
     layers.flatMap((layer) =>
       "source-layer" in layer && layer["source-layer"] === POI_SOURCE_LAYER ? [[layer.id, layer.filter] as const] : [],
     ),
   );
-  const recolored = layers.filter((layer) => MINOR_ROAD_CASING_LAYER_ID.test(layer.id)).map((layer) => layer.id);
-  for (const layerId of recolored) {
-    map.setPaintProperty(layerId, "line-color", palette.semantic.basemap_minor_road_casing);
-  }
-  debugLog("map:lifecycle", "基礎地図の細い道の縁取りを描き替えた層", { layers: recolored });
   // ラスタの層は画像なので記録しない（libertyでは縮尺7未満だけに出る陰影の画像で、暗い地図でも明るいまま）。絵の印（道の番号の
   // 標識・バス停等）は不透明度を記録する（書かれていなければ既定の1）。
   tagged.__rcBasemapPaint = new Map(
@@ -141,13 +156,12 @@ export function prepareBasemap(map: MapLibreMap): void {
       const paint = Object.fromEntries(
         Object.entries(layer.paint ?? {}).filter(([name]) => name.endsWith("-color")),
       ) as Record<string, unknown>;
-      if (recolored.includes(layer.id)) paint["line-color"] = palette.semantic.basemap_minor_road_casing;
       if (layer.type === "symbol" && layer.layout?.["icon-image"] !== undefined)
         paint["icon-opacity"] = layer.paint?.["icon-opacity"] ?? 1;
       return Object.keys(paint).length === 0 ? [] : [[layer.id, paint] as const];
     }),
   );
-  tagged.__rcBasemapLook = { theme: "light", muted: false };
+  tagged.__rcBasemapTheme = "light";
   const anchorIndex = areaLayerAnchorIndex(layers);
   const anchorId = anchorIndex < 0 ? undefined : layers[anchorIndex].id;
   tagged.__rcAreaLayerAnchorId = anchorId;
@@ -160,23 +174,27 @@ export function prepareBasemap(map: MapLibreMap): void {
   debugLog("map:lifecycle", "面レイヤーの差し込み位置", { anchorId, lowered });
 }
 
-/** 基礎地図の色の塗りと絵の印の不透明度を見え方（地の明るさ・灰色に薄めるか）に合わせる（`prepareBasemap`が記録した明るい地図の
- * 値から求める）。今当てている見え方と同じなら何もしない——塗りが式で道の種類ごとに色を分ける層は、塗りを変えるとタイルを
- * 組み直すため。 */
-export function themeBasemap(map: MapLibreMap, look: BasemapLook): void {
+/** 基礎地図の色の塗りと絵の印の不透明度を地の明るさに合わせる（`prepareBasemap`が記録した明るい地図の値から求める）。
+ * 今当てている地の明るさと同じなら何もしない——塗りが式で道の種類ごとに色を分ける層は、塗りを変えるとタイルを組み直すため。 */
+export function themeBasemap(map: MapLibreMap, theme: MapTheme): void {
   const tagged = tagOf(map);
   const recorded = tagged.__rcBasemapPaint;
-  const current = tagged.__rcBasemapLook;
-  if (recorded === undefined || (current?.theme === look.theme && current.muted === look.muted)) return;
+  if (recorded === undefined || tagged.__rcBasemapTheme === theme) return;
   for (const [layerId, paint] of recorded)
-    for (const [name, value] of Object.entries(themedPaint(look, paint)))
+    for (const [name, value] of Object.entries(themedPaint(theme, paint)))
       map.setPaintProperty(
         layerId,
         name as Parameters<MapLibreMap["setPaintProperty"]>[1],
         value as Parameters<MapLibreMap["setPaintProperty"]>[2],
       );
-  tagged.__rcBasemapLook = look;
-  debugLog("map:lifecycle", "基礎地図の見え方", { ...look, layers: recorded.size });
+  tagged.__rcBasemapTheme = theme;
+  debugLog("map:lifecycle", "基礎地図の地の明るさ", { theme, layers: recorded.size });
+}
+
+/** 配信元のスタイルの層（`prepareBasemap`が層をまとめる前の形）。手当ての前ならいまのスタイルの層。 */
+export function deliveredBasemapLayers(map: MapLibreMap): readonly LayerSpecification[] {
+  const tagged = tagOf(map);
+  return (tagged.__rcBasemapPrepared ? tagged.__rcBasemapDeliveredLayers : undefined) ?? map.getStyle().layers;
 }
 
 /** 面レイヤーの差し込み位置（`prepareBasemap`が記録したもの）。記録が無い・今のスタイルに無いときは

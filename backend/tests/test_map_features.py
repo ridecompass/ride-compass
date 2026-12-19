@@ -1,5 +1,5 @@
 """地図のフィーチャーの選び方とつなぎ方と形と辿れる向き（`domain/road_features.py`の`map_edges`・`map_features`・`feature_lines`・
-`nearest_features`・`routable_feature_of`・`travel_rows`）。路面タイル・レンズ・押した所の道は、どれもここで選んでつないだ
+`nearest_features`・`travel_rows`）と、押した道の事実（`feature_rows`・`feature_section`）。路面タイル・レンズ・押した所の道は、どれもここで選んでつないだ
 フィーチャーを読む（派生データベースの書き出しは区間ごとのフィーチャーを1行ずつ読み、つながない）。
 
 ここで見ないもの:
@@ -12,17 +12,21 @@ import pytest
 import shapely
 
 from app.domain.material_catalog import HIGHWAY
-from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM
+from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_TILE_MAX_ZOOM
 from app.domain.road_features import (
     feature_lines,
+    feature_rows,
+    feature_section,
     map_edges,
     map_features,
     nearest_features,
-    routable_feature_of,
     travel_rows,
 )
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
-from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, rows_in_bbox
+from app.domain.landcover import LANDCOVER_CLASSES
+from app.domain.map_display import segment_series_layer
+from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, rows_in_bbox, slice_rows
+from app.domain.route_road_classes import SegmentClassReader
 from tests.road_class_fixture import classification, fact_is, road_classes
 from tests.road_network_fixture import road_network
 
@@ -104,30 +108,48 @@ def test_the_roads_near_the_pressed_place_come_nearest_first(radius_m, limit, ex
     assert [features.keys[i] for i in picked.tolist()] == expected
 
 
-@pytest.mark.parametrize(("key", "expected"), [
-    ("1-0-1", [*_ROAD_1_0, *_ROAD_1_1]),
-    ("1-1", _ROAD_1_1),
-    ("1-1-1", _ROAD_1_1),
-    ("1-0-2", None),
-    ("1-1-0", None),
-    ("2-0", None),
-    ("1", None),
-    (f"1-0-{MAX_KEYED_SEGMENT + 1}", None),
-    (f"{MAX_KEYED_WAY + 1}-0", None),
-    ("9" * 5000 + "-0", None),
-], ids=["つないだ区間", "1区間", "1区間を範囲で書いた鍵", "配列に無い区間を含む", "終わりが始まりより前", "生成が通らない道",
-        "道の番号だけ", "区間の番号が鍵へ詰められない", "道の番号が鍵へ詰められない", "桁の長すぎる数"])
-def test_a_pressed_key_is_the_line_of_its_segments_the_route_can_take(key, expected):
-    """押した道の小窓は、送られた鍵の範囲の区間（押した線と同じ範囲）で値を出す。区間が配列に無い・生成が通らない（0次ハード
-    フィルタ。ここでは高速道路の道2）・形の違う鍵では出さない——出すと、押していない区間や走れない道の値を見せる。区間の鍵へ
-    詰められない番号は、詰めると別の道の区間に重なるので読まず、桁の長すぎる数は数へ直す前に断る。"""
-    network = _network(categorical={HIGHWAY: lambda rows: ["motorway" if int(way) == 2 else "residential"
-                                                           for way in rows.way]})
+#: 道1の区間1だけ公園（「公園・水辺」で一番多いクラス）。
+_PARK = LANDCOVER_CLASSES[0].percent_field
+_LANDCOVER_LAYER = segment_series_layer("landcoverClass")
 
-    feature = routable_feature_of(network, key, None)
 
-    assert (None if feature is None else next(iter(_lines(network, feature).values()))) == (
-        None if expected is None else pytest.approx(expected))
+@pytest.mark.parametrize(("key", "line", "classes"), [
+    ("1-0-1", [*_ROAD_1_0, _ROAD_1_1[1]], [None, _PARK]),
+    ("1-1", _ROAD_1_1, [_PARK]),
+    ("2-0", _ROAD_2_0[::-1], [None]),
+    ("1-0-2", None, None),
+    ("1-1-0", None, None),
+    ("1", None, None),
+    (f"1-0-{MAX_KEYED_SEGMENT + 1}", None, None),
+    (f"{MAX_KEYED_WAY + 1}-0", None, None),
+    ("9" * 5000 + "-0", None, None),
+], ids=["つないだ区間は道の向き", "1区間", "一方通行は走れる向き", "配列に無い区間を含む", "終わりが始まりより前", "道の番号だけ",
+        "区間の番号が鍵へ詰められない", "道の番号が鍵へ詰められない", "桁の長すぎる数"])
+def test_a_pressed_road_tells_the_facts_of_its_segments_in_the_direction_it_can_be_ridden(key, line, classes):
+    """押した道の小窓は、送られた鍵の範囲の区間（押した線と同じ範囲）をつないだ線で、標高・勾配・道の区分を出す。走る向きの決まる
+    前に見るので、両向きに走れる道は道の向きに、一方通行は走れる向きに並べる（平均勾配の符号はその向き）。続く坂は、どちら向きに
+    走っても出会う坂なので、登りと下りのうち急なほうの大きさ（緩い登りと急な下りの道で登りを出すと、急な坂を見落とす）。区間が配列に無い・形の違う
+    鍵では出さない——出すと、押していない区間の値を見せる。区間の鍵へ詰められない番号は、詰めると別の道の区間に重なるので読まず、
+    桁の長すぎる数は数へ直す前に断る。"""
+    network = _network(elevation_of={(1, 0): (10.0, 12.0), (1, 1): (12.0, 6.0), (2, 0): (30.0, 33.0)},
+                       numeric={c.percent_field: (lambda rows, field=c.percent_field: np.where(
+                           (rows.way == 1) & (rows.segment == 1) & (field == _PARK), 80.0, np.nan))
+                                for c in LANDCOVER_CLASSES})
+
+    rows = feature_rows(network, key)
+
+    if line is None:
+        assert rows is None
+        return
+    assert rows is not None
+    section = feature_section(network, rows, SegmentClassReader.of(slice_rows(network, ({}, {}), np.array(sorted(rows)))))
+    assert section.geometry is not None
+    assert [tuple(point[:2]) for point in section.geometry["coordinates"]] == pytest.approx(line)
+    assert [stretch.value for stretch in section.road_classes[_LANDCOVER_LAYER]] == classes
+    length = float(network.distance_m[0])
+    rise, steepest = {"1-0-1": (-4.0 / 2, 6.0), "1-1": (-6.0, 6.0), "2-0": (-3.0, 3.0)}[key]
+    assert section.average_gradient_percent == pytest.approx(rise / length * 100, abs=0.05)
+    assert section.sustained_gradient_percent == pytest.approx(steepest / length * 100, abs=0.05)
 
 
 @pytest.mark.parametrize(("values", "expected"), [
@@ -165,20 +187,20 @@ def test_a_zoomed_out_map_draws_only_the_main_roads_and_cycleways():
 
 
 def test_a_zoomed_out_map_leaves_out_the_ways_of_the_detail_classes():
-    """引いた地図で描かない区分（管理データ）に当たる細い道は、全部の道を描くズームより引くと描かない（押しても小窓に出ず、レンズも
-    塗らない）。描くと、見分けられない細い道が都心のタイルを重くする。寄せれば描く。"""
-    kinds = {1: "residential", 2: "footway"}
+    """引いた地図で描かない区分（管理データ）に当たる道は、全部の道を描くズームより引くと描かない（押しても小窓に出ず、レンズも
+    塗らない）。描くと、見分けられない細い道が引いた地図のタイルを重くする。寄せれば描く。"""
+    kinds = {1: "primary", 2: "tertiary"}
     network = road_network({way * 10 + end: (35.0 + way * 0.001, 139.0 + end * 0.001) for way in kinds for end in (0, 1)},
                            {(way, 0): (way * 10, way * 10 + 1) for way in kinds},
                            categorical={HIGHWAY: lambda rows: [kinds[way] for way in rows.way.tolist()]})
-    definitions = road_classes({"kind": classification({"road": [fact_is(HIGHWAY, "residential")],
-                                                        "walk": [fact_is(HIGHWAY, "footway")]})},
-                               detail_classes={"kind": ["walk"]})
+    definitions = road_classes({"kind": classification({"main": [fact_is(HIGHWAY, "primary")],
+                                                        "narrow": [fact_is(HIGHWAY, "tertiary")]})},
+                               detail_classes={"kind": ["narrow"]})
 
     def drawn(z: int) -> set[str]:
         edges = _edges(network, z, (138.99, 34.99, 139.01, 35.01), definitions=definitions)[0]
         return {kinds[way] for way in edges.way_ids.tolist()}
 
-    assert [drawn(z) for z in (ROAD_TILE_MIN_ZOOM, ROAD_SURFACE_ALL_WAYS_MIN_ZOOM - 1, ROAD_SURFACE_ALL_WAYS_MIN_ZOOM)] == [
-        {"residential"}, {"residential"}, {"residential", "footway"},
+    assert [drawn(z) for z in (ROAD_SURFACE_ALL_WAYS_MIN_ZOOM - 1, ROAD_SURFACE_ALL_WAYS_MIN_ZOOM)] == [
+        {"primary"}, {"primary", "tertiary"},
     ]

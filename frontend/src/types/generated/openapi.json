@@ -2439,6 +2439,21 @@
               }
             ],
             "title": "Color On Dark"
+          },
+          "strength": {
+            "type": "integer",
+            "title": "Strength"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
           }
         },
         "additionalProperties": false,
@@ -2447,7 +2462,9 @@
           "key",
           "name",
           "color",
-          "color_on_dark"
+          "color_on_dark",
+          "strength",
+          "step"
         ],
         "title": "AvoidanceLevelView"
       },
@@ -2495,6 +2512,17 @@
             "type": "string",
             "title": "Heading"
           },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
           "label": {
             "type": "string",
             "title": "Label"
@@ -2527,6 +2555,7 @@
           "section",
           "class_key",
           "heading",
+          "group",
           "label",
           "description",
           "default",
@@ -2589,37 +2618,6 @@
           "seconds"
         ],
         "title": "AvoidanceStretch"
-      },
-      "AxisFact": {
-        "properties": {
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value"
-          },
-          "unit": {
-            "type": "string",
-            "title": "Unit"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "label",
-          "value",
-          "unit"
-        ],
-        "title": "AxisFact"
       },
       "AxisPresentation": {
         "properties": {
@@ -3743,6 +3741,13 @@
               }
             ]
           },
+          "map_marks": {
+            "items": {
+              "$ref": "#/components/schemas/RideBandMark"
+            },
+            "type": "array",
+            "title": "Map Marks"
+          },
           "corrected_destination": {
             "anyOf": [
               {
@@ -3767,6 +3772,7 @@
           "assumed_speed_kmh",
           "waypoints",
           "destination",
+          "map_marks",
           "corrected_destination"
         ],
         "title": "GenerationConditions"
@@ -4284,25 +4290,6 @@
         ],
         "title": "LatestRunCounts"
       },
-      "LensAxisSeconds": {
-        "properties": {
-          "axis_id": {
-            "type": "string",
-            "title": "Axis Id"
-          },
-          "seconds": {
-            "type": "number",
-            "title": "Seconds"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "axis_id",
-          "seconds"
-        ],
-        "title": "LensAxisSeconds"
-      },
       "LensBands": {
         "properties": {
           "thresholds": {
@@ -4319,83 +4306,6 @@
           "thresholds"
         ],
         "title": "LensBands"
-      },
-      "LensDirection": {
-        "properties": {
-          "total_seconds": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Total Seconds"
-          },
-          "axes": {
-            "items": {
-              "$ref": "#/components/schemas/LensAxisSeconds"
-            },
-            "type": "array",
-            "title": "Axes"
-          },
-          "facts": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/AxisFact"
-            },
-            "type": "object",
-            "title": "Facts"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "total_seconds",
-          "axes",
-          "facts"
-        ],
-        "title": "LensDirection"
-      },
-      "LensInspection": {
-        "properties": {
-          "painted": {
-            "type": "string",
-            "enum": [
-              "along",
-              "against"
-            ],
-            "title": "Painted"
-          },
-          "along": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LensDirection"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "against": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LensDirection"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "painted",
-          "along",
-          "against"
-        ],
-        "title": "LensInspection"
       },
       "LensScale": {
         "properties": {
@@ -5007,6 +4917,10 @@
             "type": "number",
             "title": "Avoided Seconds"
           },
+          "ride_band_seconds": {
+            "type": "number",
+            "title": "Ride Band Seconds"
+          },
           "turn_penalty_seconds": {
             "type": "number",
             "title": "Turn Penalty Seconds"
@@ -5014,6 +4928,11 @@
           "total_seconds": {
             "type": "number",
             "title": "Total Seconds",
+            "readOnly": true
+          },
+          "burden_seconds": {
+            "type": "number",
+            "title": "Burden Seconds",
             "readOnly": true
           }
         },
@@ -5023,8 +4942,10 @@
           "axis_seconds",
           "preferred_seconds",
           "avoided_seconds",
+          "ride_band_seconds",
           "turn_penalty_seconds",
-          "total_seconds"
+          "total_seconds",
+          "burden_seconds"
         ],
         "title": "PenaltyBreakdown"
       },
@@ -5189,6 +5110,57 @@
           "road_avoidance"
         ],
         "title": "PublishedRouteProfile"
+      },
+      "RegulationNote": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "when": {
+            "type": "string",
+            "title": "When"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "when"
+        ],
+        "title": "RegulationNote"
+      },
+      "RideBandMark": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "ride_band",
+            "title": "Kind"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 2,
+            "title": "Path"
+          },
+          "width_m": {
+            "type": "number",
+            "maximum": 1000.0,
+            "minimum": 40.0,
+            "title": "Width M"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "path",
+          "width_m"
+        ],
+        "title": "RideBandMark"
       },
       "RideDetail": {
         "properties": {
@@ -5577,6 +5549,17 @@
             "type": "integer",
             "title": "Sort Order"
           },
+          "group_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Key"
+          },
           "conditions": {
             "items": {
               "additionalProperties": {
@@ -5594,6 +5577,7 @@
           "label",
           "description",
           "sort_order",
+          "group_key",
           "conditions"
         ],
         "title": "RoadClass"
@@ -5609,25 +5593,13 @@
           },
           "avoidance": {
             "$ref": "#/components/schemas/RoadAvoidanceView"
-          },
-          "detail_classes_min_zoom": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail Classes Min Zoom"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "map_layers",
-          "avoidance",
-          "detail_classes_min_zoom"
+          "avoidance"
         ],
         "title": "RoadClassCatalog"
       },
@@ -5694,6 +5666,17 @@
             "type": "object",
             "title": "Walking Classes"
           },
+          "carrying_classes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1
+            },
+            "type": "object",
+            "title": "Carrying Classes"
+          },
           "attached_classes": {
             "additionalProperties": {
               "items": {
@@ -5732,11 +5715,31 @@
           "rolling_resistance_classification",
           "rolling_resistance_classes",
           "walking_classes",
+          "carrying_classes",
           "attached_classes",
           "detail_classes",
           "avoidance_classifications"
         ],
         "title": "RoadClassDefinitions"
+      },
+      "RoadClassGroup": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "sort_order"
+        ],
+        "title": "RoadClassGroup"
       },
       "RoadClassStretch": {
         "properties": {
@@ -5785,6 +5788,17 @@
           "color_on_dark": {
             "type": "string",
             "title": "Color On Dark"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
           }
         },
         "additionalProperties": false,
@@ -5794,7 +5808,8 @@
           "label",
           "description",
           "color",
-          "color_on_dark"
+          "color_on_dark",
+          "group"
         ],
         "title": "RoadClassView"
       },
@@ -5818,6 +5833,13 @@
             },
             "type": "object",
             "title": "Classes"
+          },
+          "groups": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RoadClassGroup"
+            },
+            "type": "object",
+            "title": "Groups"
           }
         },
         "additionalProperties": false,
@@ -5826,7 +5848,8 @@
           "label",
           "description",
           "is_published",
-          "classes"
+          "classes",
+          "groups"
         ],
         "title": "RoadClassification"
       },
@@ -5843,8 +5866,15 @@
             "type": "object",
             "title": "Tags"
           },
-          "lens": {
-            "$ref": "#/components/schemas/LensInspection"
+          "section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectionFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -5852,88 +5882,21 @@
         "required": [
           "highway",
           "tags",
-          "lens"
+          "section"
         ],
         "title": "RoadInspection"
       },
       "RoadInspectorRequest": {
         "properties": {
-          "cost_preference": {
-            "$ref": "#/components/schemas/CostPreference-Input"
-          },
           "feature_key": {
             "type": "string",
             "title": "Feature Key"
-          },
-          "bearing_deg": {
-            "anyOf": [
-              {
-                "type": "number",
-                "exclusiveMaximum": 360.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bearing Deg"
-          },
-          "lens_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lens Id"
-          },
-          "frame": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64,
-                "minLength": 1,
-                "pattern": "^[0-9A-Za-z-]+$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Frame"
-          },
-          "road_surface_frame": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64,
-                "minLength": 1,
-                "pattern": "^[0-9A-Za-z-]+$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Road Surface Frame"
-          },
-          "wind": {
-            "type": "boolean",
-            "title": "Wind",
-            "default": true
-          },
-          "speed_kmh": {
-            "type": "number",
-            "maximum": 60.0,
-            "minimum": 5.0,
-            "title": "Speed Kmh"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "feature_key",
-          "speed_kmh"
+          "feature_key"
         ],
         "title": "RoadInspectorRequest"
       },
@@ -6260,8 +6223,16 @@
           "penalty": {
             "$ref": "#/components/schemas/PenaltyBreakdown"
           },
-          "facts": {
-            "$ref": "#/components/schemas/RouteFacts"
+          "penalty_seconds_per_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Penalty Seconds Per Km"
           },
           "missing_travel_data_share": {
             "anyOf": [
@@ -6309,6 +6280,13 @@
             "type": "array",
             "title": "Waypoint Distances Km"
           },
+          "ride_band_km": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Ride Band Km"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -6336,18 +6314,6 @@
               }
             ],
             "title": "Network Revision"
-          },
-          "penalty_seconds_per_km": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Penalty Seconds Per Km",
-            "readOnly": true
           }
         },
         "additionalProperties": false,
@@ -6363,37 +6329,20 @@
           "wind_previous_run_from",
           "cost_seconds",
           "penalty",
-          "facts",
+          "penalty_seconds_per_km",
           "missing_travel_data_share",
           "edge_ids",
           "edge_point_offsets",
           "node_ids",
           "turns",
           "waypoint_distances_km",
+          "ride_band_km",
           "id",
           "kind",
           "is_fastest",
-          "network_revision",
-          "penalty_seconds_per_km"
+          "network_revision"
         ],
         "title": "RouteCandidate"
-      },
-      "RouteFacts": {
-        "properties": {
-          "axes": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/AxisFact"
-            },
-            "type": "object",
-            "title": "Axes"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "axes"
-        ],
-        "title": "RouteFacts"
       },
       "RouteGenerateJobCreatedResponse": {
         "properties": {
@@ -6558,6 +6507,21 @@
               }
             ],
             "title": "Spliced Edge Ids"
+          },
+          "map_marks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RideBandMark"
+                },
+                "type": "array",
+                "maxItems": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Marks"
           }
         },
         "additionalProperties": false,
@@ -6817,6 +6781,23 @@
             ],
             "title": "Average Gradient Percent"
           },
+          "road_classes": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/RoadClassStretch"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Road Classes"
+          },
+          "regulations": {
+            "items": {
+              "$ref": "#/components/schemas/RegulationNote"
+            },
+            "type": "array",
+            "title": "Regulations"
+          },
           "estimated_arrival_time": {
             "anyOf": [
               {
@@ -6831,27 +6812,6 @@
           "penalty": {
             "$ref": "#/components/schemas/PenaltyBreakdown"
           },
-          "road_classes": {
-            "additionalProperties": {
-              "items": {
-                "$ref": "#/components/schemas/RoadClassStretch"
-              },
-              "type": "array"
-            },
-            "type": "object",
-            "title": "Road Classes"
-          },
-          "avoidance_stretches": {
-            "items": {
-              "$ref": "#/components/schemas/AvoidanceStretch"
-            },
-            "type": "array",
-            "title": "Avoidance Stretches"
-          },
-          "regulation_margin": {
-            "type": "boolean",
-            "title": "Regulation Margin"
-          },
           "lens_seconds_per_km": {
             "anyOf": [
               {
@@ -6864,8 +6824,18 @@
                 "type": "null"
               }
             ],
-            "title": "Lens Seconds Per Km",
-            "readOnly": true
+            "title": "Lens Seconds Per Km"
+          },
+          "avoidance_stretches": {
+            "items": {
+              "$ref": "#/components/schemas/AvoidanceStretch"
+            },
+            "type": "array",
+            "title": "Avoidance Stretches"
+          },
+          "regulation_margin": {
+            "type": "boolean",
+            "title": "Regulation Margin"
           }
         },
         "additionalProperties": false,
@@ -6880,12 +6850,13 @@
           "distance_km",
           "sustained_gradient_percent",
           "average_gradient_percent",
+          "road_classes",
+          "regulations",
           "estimated_arrival_time",
           "penalty",
-          "road_classes",
+          "lens_seconds_per_km",
           "avoidance_stretches",
-          "regulation_margin",
-          "lens_seconds_per_km"
+          "regulation_margin"
         ],
         "title": "RouteSegmentDetail"
       },
@@ -6966,6 +6937,129 @@
           "areas"
         ],
         "title": "RouteWarningTimeline"
+      },
+      "SectionFacts": {
+        "properties": {
+          "geometry": {
+            "anyOf": [
+              {
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "LineString"
+                  },
+                  "coordinates": {
+                    "items": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "type",
+                  "coordinates"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geometry"
+          },
+          "point_distances_m": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Distances M"
+          },
+          "start_latitude": {
+            "type": "number",
+            "title": "Start Latitude"
+          },
+          "start_longitude": {
+            "type": "number",
+            "title": "Start Longitude"
+          },
+          "end_latitude": {
+            "type": "number",
+            "title": "End Latitude"
+          },
+          "end_longitude": {
+            "type": "number",
+            "title": "End Longitude"
+          },
+          "distance_km": {
+            "type": "number",
+            "title": "Distance Km"
+          },
+          "sustained_gradient_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sustained Gradient Percent"
+          },
+          "average_gradient_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Gradient Percent"
+          },
+          "road_classes": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/RoadClassStretch"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Road Classes"
+          },
+          "regulations": {
+            "items": {
+              "$ref": "#/components/schemas/RegulationNote"
+            },
+            "type": "array",
+            "title": "Regulations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "geometry",
+          "point_distances_m",
+          "start_latitude",
+          "start_longitude",
+          "end_latitude",
+          "end_longitude",
+          "distance_km",
+          "sustained_gradient_percent",
+          "average_gradient_percent",
+          "road_classes",
+          "regulations"
+        ],
+        "title": "SectionFacts"
       },
       "SucceededRunCounts": {
         "properties": {

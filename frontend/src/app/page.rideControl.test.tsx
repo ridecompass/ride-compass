@@ -2,9 +2,9 @@
  * `app/page.tsx`——トップページの走行モードのうち、走っている間の操作。
  *
  * 見ること: スマホで走行中は地図の下の板を下げること・休んでいる間は位置を受けずにルートと進み具合を残し、「再開」で続けること・地図を指で動かした間だけ
- * 「現在地へ戻る」を出すこと、走行中に帯の「ルート」で開いたパネルで選び直す・作り直すと走行モードが新しい候補を追い（地図をその候補へ収め直さない）、
+ * 「現在地へ戻る」を出すこと、走行中に帯の「ルート」で開いたパネルは「ルートの候補」が効き、そのパネルで選び直す・作り直すと走行モードが新しい候補を追い（地図をその候補へ収め直さない）、
  * パネルを出していない間は地図で何も変えも開きもしないこと、「走行開始」でその候補で走り始めて板を下げ、
- * 止めると走る前の板へ戻ること。パネルの中で区間を選んでも追い続けて地図を動かさず、「区間を地図に表示」で追うのを休んでその区間へ寄せ、選びを外すと追い直すこと。
+ * 止めると走る前の板へ戻ること（帯の「ルート」で板を出したあとも、走り始めたときの顔と段へ戻る）。パネルの中で区間を選んでも追い続けて地図を動かさず、「区間を地図に表示」で追うのを休んでその区間へ寄せ、選びを外すと追い直すこと。
  *
  * ここで見ないもの: 走っている間に見えるもの（帯・プロファイル・進み具合）は`app/page.ride.test.tsx`、次に曲がる所の案内は
  * `app/page.rideGuidance.test.tsx`、走りの記録は`app/page.rideTrack.test.tsx`、ロックは`app/page.rideLock.test.tsx`が見る。
@@ -30,7 +30,7 @@ import {
   clickSegment,
   generate,
   linesOn,
-  marksAt,
+  pointRowName,
   renderHome,
   route,
   serveHome,
@@ -39,6 +39,9 @@ import {
 import { mapOnScreen } from "@/testing/maplibre";
 import { makeRouteSegment } from "@/testing/routeFixtures";
 import { translate } from "@/i18n/config";
+
+/** 地点の呼び名。 */
+const ORIGIN_NAME = translate("common.pin.origin");
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -196,7 +199,30 @@ describe("走行モードの操作", () => {
     expect(screen.getByRole("group", { name: translate("ride.bar.label") })).toBeInTheDocument();
   });
 
-  it("走行中も、地図を押しても地点を置かず、押した物は走っていない間と同じに扱い（線を押すとそのルートを選び、区間を押すと小窓を出す）、ピンは押せる物に数えない", async () => {
+  it("スマホで走行中に帯の「ルート」で候補の板を出してから走り終えると、走り始めたときの板の顔と段へ戻る", async () => {
+    useMobileLayout();
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    const outcome = await screen.findByRole("region", { name: translate("route.outcome.list") });
+    await user.click(
+      within(outcome).getByRole("button", { name: new RegExp(`^${translate("route.panels.changeConditions")}`) }),
+    );
+    await user.click(screen.getByRole("button", { name: translate("common.bottomSheet.handle") }));
+    const settings = () => screen.getByRole("region", { name: translate("route.settingsTabs.label") });
+    expect(settings()).toHaveAttribute("data-level", "closed");
+    const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
+    await user.click(rideButton());
+
+    await user.click(screen.getByRole("button", { name: translate("ride.routePanels") }));
+    expect(screen.getByRole("region", { name: translate("route.outcome.list") })).toHaveAttribute("data-level", "open");
+    await user.click(rideButton());
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
+
+    expect(settings()).toHaveAttribute("data-level", "closed");
+  });
+
+  it("走行中も、押した物は走っていない間と同じに扱い（線を押すとそのルートを選び、区間を押すと小窓を出す）、PC で帯の「ルート」でパネルを出すと、前に「ルート設定」を触っていても「ルートの候補」が効く", async () => {
     const { user } = renderHome();
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
@@ -215,15 +241,20 @@ describe("走行モードの操作", () => {
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
     await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
 
-    clickMap(ELSEWHERE);
-    expect(marksAt(ELSEWHERE)).toEqual([]);
     clickSegment(drawnSegment, HERE);
     expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
-    const [originPin] = marksAt(HERE);
-    expect(originPin.draggable).toBe(false);
-    expect(originPin.element.style.cursor).toBe("default");
     clickSecondLine();
     expect(linesOn("route-selected")).toEqual([SECOND.geometry.coordinates]);
+
+    const routePanel = screen.getByRole("button", { name: translate("ride.routePanels") });
+    await user.click(routePanel);
+    await user.click(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, translate("common.here")) }));
+    await user.keyboard("{Escape}");
+    await user.click(routePanel);
+    await user.click(routePanel);
+    expect(screen.getByRole("heading", { name: translate("route.outcome.list") })).toHaveAccessibleDescription(
+      translate("common.operatingOnMap"),
+    );
   });
 
   it("走行中に帯の「ルート」で開いたパネルの中で区間を選んでも追い続け、「区間を地図に表示」を押すと追うのを休んでその区間へ寄せ、選びを外すと追い直す", async () => {

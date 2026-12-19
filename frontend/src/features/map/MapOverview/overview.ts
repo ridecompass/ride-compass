@@ -53,7 +53,7 @@ export function anyWeatherShown(dynamicWeather: SceneLook["dynamicWeather"]): bo
   );
 }
 
-/** 全体図を出すか。気象の層を1つも出していない・本体の地図が引いている・スマホで地図の下の板を中の段へ広げている間は出さない。 */
+/** 全体図を出すか。気象の層を1つも出していない・本体の地図が引いている・スマホで地図の下の板を開いている間は出さない。 */
 export function overviewShown({
   weatherShown,
   zoom,

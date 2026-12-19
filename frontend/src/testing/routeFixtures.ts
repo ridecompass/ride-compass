@@ -20,15 +20,23 @@ export function makeRouteCandidate(overrides: Partial<RouteCandidate> = {}): Rou
     estimated_duration_seconds: null,
     wind_previous_run_from: null,
     cost_seconds: 0,
-    penalty: { axis_seconds: {}, preferred_seconds: 0, avoided_seconds: 0, turn_penalty_seconds: 0, total_seconds: 0 },
+    penalty: {
+      axis_seconds: {},
+      preferred_seconds: 0,
+      avoided_seconds: 0,
+      ride_band_seconds: 0,
+      turn_penalty_seconds: 0,
+      total_seconds: 0,
+      burden_seconds: 0,
+    },
     penalty_seconds_per_km: null,
-    facts: { axes: {} },
     missing_travel_data_share: null,
     edge_ids: [],
     edge_point_offsets: [],
     node_ids: [],
     turns: [],
     waypoint_distances_km: [],
+    ride_band_km: [],
     ...overrides,
   };
 }
@@ -111,6 +119,7 @@ export function makeGenerationConditions(overrides: Partial<GenerationConditions
     assumed_speed_kmh: 0,
     waypoints: null,
     destination: null,
+    map_marks: [],
     corrected_destination: null,
     ...overrides,
   };
@@ -127,8 +136,17 @@ export function makeRouteSegment(overrides: Partial<RouteSegmentDetail> = {}): R
     end_longitude: 0,
     distance_km: 0,
     estimated_arrival_time: null,
-    penalty: { axis_seconds: {}, preferred_seconds: 0, avoided_seconds: 0, turn_penalty_seconds: 0, total_seconds: 0 },
+    penalty: {
+      axis_seconds: {},
+      preferred_seconds: 0,
+      avoided_seconds: 0,
+      ride_band_seconds: 0,
+      turn_penalty_seconds: 0,
+      total_seconds: 0,
+      burden_seconds: 0,
+    },
     lens_seconds_per_km: null,
+    regulations: [],
     average_gradient_percent: null,
     sustained_gradient_percent: null,
     road_classes: {},
@@ -158,7 +176,7 @@ export const FACILITY_CANDIDATE: PlaceCandidate = {
   longitude: 139.7967,
 };
 
-/** 区間の代償の内訳（`penalty`）と、backend がそれから導く和（`total_seconds`）と地図のレンズと同じ1kmあたりの値
+/** 区間の代償の内訳（`penalty`）と、backend がそれから導く和（`total_seconds`）・負担の秒（`burden_seconds`）と地図のレンズと同じ1kmあたりの値
  * （`lens_seconds_per_km`。避ける道で上乗せした秒は入れない。`backend/app/domain/route.py`）を対で返す。足場は内訳だけ・1kmあたりだけの
  * backend が返さない組を作らない。 */
 export function penaltyFields(
@@ -172,8 +190,10 @@ export function penaltyFields(
       axis_seconds: axisSeconds,
       preferred_seconds: 0,
       avoided_seconds: avoidedSeconds,
+      ride_band_seconds: 0,
       turn_penalty_seconds: 0,
       total_seconds: axisTotal + avoidedSeconds,
+      burden_seconds: axisTotal,
     },
     lens_seconds_per_km: {
       total: axisTotal / distanceKm,
@@ -182,13 +202,13 @@ export function penaltyFields(
   };
 }
 
-/** 候補の代償の内訳（`penalty`）と、backend がそれから導く和（`total_seconds`）とルート全体の1kmあたりの代償の秒
- * （`penalty_seconds_per_km`。避ける道で上乗せした秒も入れる。`backend/app/domain/route.py`）を対で返す。 */
+/** 候補の代償の内訳（`penalty`）と、backend がそれから導く和（`total_seconds`）とルート全体の1kmあたりの負担の秒
+ * （`penalty_seconds_per_km`。避ける道で上乗せした秒は入れない。`backend/app/domain/route.py`）を対で返す。 */
 export function candidatePenaltyFields(
   axisSeconds: Record<string, number>,
   distanceKm: number,
   avoidedSeconds = 0,
 ): Pick<RouteCandidate, "penalty" | "penalty_seconds_per_km"> {
   const { penalty } = penaltyFields(axisSeconds, distanceKm, avoidedSeconds);
-  return { penalty, penalty_seconds_per_km: penalty.total_seconds / distanceKm };
+  return { penalty, penalty_seconds_per_km: penalty.burden_seconds / distanceKm };
 }

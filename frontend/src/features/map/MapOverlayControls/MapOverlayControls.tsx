@@ -10,6 +10,8 @@ import {
   type MapOverlayGroup,
 } from "@/features/map/layers/mapLayers";
 import { List } from "@/components/ui/List/List";
+import type { LevelCheck, LevelCheckState } from "@/features/map/view/avoidanceLevelChecks";
+import type { AvoidanceLevel } from "@/lib/roadAvoidance";
 import {
   ClearAllFiltersIcon,
   ClearAllLayersIcon,
@@ -22,6 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/T
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
 import { textVariants } from "@/components/ui/Text/Text";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
@@ -33,6 +36,7 @@ import OverlayLayerRow, {
   type LegendHandlers,
   type OverlayLayerChip,
 } from "./OverlayLayerRow";
+import AvoidanceLevelChecks from "./AvoidanceLevelChecks";
 import ItemChooser from "./ItemChooser";
 import MapLookSettings, { type MapLookSettingsProps } from "./MapLookSettings";
 import { useOverlayGroupChoices } from "./useOverlayGroupChoices";
@@ -47,6 +51,31 @@ interface MapOverlayControlsProps extends LegendHandlers, MapLookSettingsProps {
   anyLegendHidden: boolean;
   /** 凡例で隠した行を全部戻す。 */
   onShowAllLegendRows: () => void;
+  /** 一覧を開いているかと、開いているタブ（呼ぶ側が持つ。道路タブから項目のタブで開く）。 */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  tab: MapOverlayTab;
+  onTabChange: (tab: MapOverlayTab) => void;
+  roadColoring: RoadColoringControl;
+}
+
+/** 一覧のタブ。 */
+export type MapOverlayTab = "layers" | "look";
+
+/** 道路の色の分け方。種類ごと（層の区分の色）か、避け方ごと（道路タブで選んだ避け方の色）。 */
+export type RoadColoring = "class" | "avoidance";
+
+interface RoadColoringControl {
+  value: RoadColoring;
+  onChange: (value: RoadColoring) => void;
+  /** 切り替えが効く層（道路タブに避け方の行のある層）。この層を持つ群の見出しの下に切り替えを置く。 */
+  layerIds: readonly string[];
+  /** ルート設定の道路タブを開く。 */
+  onOpenRoadTab: () => void;
+  /** 避け方ごとの間の、段ごとのチェックと全部の段のチェック（出している層の凡例の行をまとめて切り替える）。 */
+  levels: readonly LevelCheck[];
+  allLevels: LevelCheckState | null;
+  onLevelCheck: (level: AvoidanceLevel | null, on: boolean) => void;
 }
 
 const MAP_OVERLAY_GROUP_ICONS: Record<MapOverlayGroup, (props: { size?: number }) => ReactElement> = {
@@ -72,21 +101,25 @@ export default function MapOverlayControls({
   onToggle,
   onLegendEntryToggle,
   onLegendAxisSetHidden,
+  onZoomToLayer,
   onHideAllLayers,
   anyLegendHidden,
   onShowAllLegendRows,
+  open,
+  onOpenChange,
+  tab,
+  onTabChange,
+  roadColoring,
 }: MapOverlayControlsProps) {
   const t = useTranslations("map.overlay");
   const tCommon = useTranslations("common");
   // 画面の名前（「情報」のボタンが開く一覧の見出し）。
   const listName = t("listName");
-  const handlers = { onLegendEntryToggle, onLegendAxisSetHidden };
+  const handlers = { onLegendEntryToggle, onLegendAxisSetHidden, onZoomToLayer };
   const shownCount = layers.filter((layer) => layer.on).length;
   const anyFiltered = layers.some(isLegendFiltered);
   const { isCollapsed, toggleCollapsed, isListed, toggleListed } = useOverlayGroupChoices(onToggle);
   const [choosingGroup, setChoosingGroup] = useState<MapOverlayGroup | null>(null);
-  // 開いていたタブは、一覧を閉じても覚えておく（走行中に地図の色を切り替え直すときに、タブを押し直さない）。
-  const [tab, setTab] = useState("layers");
 
   const groups = MAP_OVERLAY_GROUP_ORDER.flatMap((group) => {
     const members = MAP_LAYER_CATEGORY_ORDER.flatMap((category) =>
@@ -99,10 +132,12 @@ export default function MapOverlayControls({
     const choosing = choosingGroup === group;
     const listed = members.filter((member) => isListed(group, members, member));
     const unlistedCount = members.length - listed.length;
+    const colorable = members.some((member) => roadColoring.layerIds.includes(member.id));
+    const byAvoidance = roadColoring.value === "avoidance";
     return [
       <section key={group} aria-label={label} className="flex flex-col">
         <div className="flex items-center gap-1">
-          <h3 className={cn(textVariants({ variant: "label" }), "m-0 min-w-0 flex-1")}>
+          <h3 className={cn(textVariants({ variant: "note" }), "m-0 min-w-0 flex-1 font-bold")}>
             <Button
               variant="ghost"
               size="bare"
@@ -119,7 +154,7 @@ export default function MapOverlayControls({
             </Button>
           </h3>
           {!choosing && (
-            <Button variant="text" size="xs" onClick={() => setChoosingGroup(group)} usage={t("chooseItemsUsage")}>
+            <Button variant="ghost" size="xs" onClick={() => setChoosingGroup(group)} usage={t("chooseItemsUsage")}>
               <AddMark />
               {unlistedCount > 0 ? t("chooseItemsWithHidden", { count: String(unlistedCount) }) : t("chooseItems")}
             </Button>
@@ -134,14 +169,49 @@ export default function MapOverlayControls({
           />
         ) : (
           !collapsed && (
-            <div data-usage={t("listUsage")}>
-              <List>
-                {listed.map((member) => (
-                  // 凡例はON/OFFに関わらず開ける（OFFの間に「ONにすると何が出るか」を先に確かめられる）。
-                  <OverlayLayerRow key={member.id} layer={member} handlers={handlers} onToggle={onToggle} />
-                ))}
-              </List>
-            </div>
+            <>
+              {colorable && (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1">
+                  <span className="text-caption font-bold text-muted">{t("roadColoring")}</span>
+                  <ToggleGroup
+                    variant="compact"
+                    value={roadColoring.value}
+                    onValueChange={(next) => roadColoring.onChange(next === "avoidance" ? "avoidance" : "class")}
+                    aria-label={t("roadColoring")}
+                    usage={t("roadColoringUsage")}
+                  >
+                    <ToggleGroupItem value="class">{t("roadColoringByClass")}</ToggleGroupItem>
+                    <ToggleGroupItem value="avoidance">{t("roadColoringByAvoidance")}</ToggleGroupItem>
+                  </ToggleGroup>
+                </div>
+              )}
+              {colorable && byAvoidance && (
+                <AvoidanceLevelChecks
+                  levels={roadColoring.levels}
+                  all={roadColoring.allLevels}
+                  onCheck={roadColoring.onLevelCheck}
+                />
+              )}
+              <div data-usage={t("listUsage")}>
+                <List>
+                  {listed.map((member) => (
+                    // 凡例はON/OFFに関わらず開ける（OFFの間に「ONにすると何が出るか」を先に確かめられる）。
+                    <OverlayLayerRow key={member.id} layer={member} handlers={handlers} onToggle={onToggle} />
+                  ))}
+                </List>
+              </div>
+              {colorable && byAvoidance && (
+                <Button
+                  variant="text"
+                  size="sm"
+                  className="self-end"
+                  onClick={roadColoring.onOpenRoadTab}
+                  usage={t("openRoadTabUsage")}
+                >
+                  {t("openRoadTab")}
+                </Button>
+              )}
+            </>
           )
         )}
       </section>,
@@ -149,7 +219,7 @@ export default function MapOverlayControls({
   });
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button
           variant="float"
@@ -180,10 +250,10 @@ export default function MapOverlayControls({
         align="start"
         aria-label={listName}
         scroll
-        className={cn(FLOATING_PANEL_CLASS, "w-72")}
+        className={cn(FLOATING_PANEL_CLASS, "w-80")}
       >
-        <p className={cn(textVariants({ variant: "heading" }), "m-0")}>{listName}</p>
-        <Tabs value={tab} onValueChange={setTab}>
+        <p className={cn(textVariants({ variant: "body" }), "m-0 font-bold")}>{listName}</p>
+        <Tabs value={tab} onValueChange={(value) => onTabChange(value as MapOverlayTab)}>
           <TabsList className="mt-1 mb-3">
             <TabsTrigger value="layers" usage={t("layersTabUsage")}>
               {t("layersTab")}

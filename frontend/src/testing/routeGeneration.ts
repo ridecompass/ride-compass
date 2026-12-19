@@ -37,7 +37,7 @@ export function renderGeneration(props: Partial<GenerationProps> = {}) {
   const onOriginMissing = vi.fn();
   const rendered = renderHook(
     (p: GenerationProps) => {
-      const conditions = useGenerationConditions({ onOriginPlace: () => {}, originLocated: p.originLocated });
+      const conditions = useGenerationConditions({ onOriginPlace: () => {} });
       const generation = useRouteGeneration({
         conditions,
         origin: ORIGIN,
@@ -61,7 +61,7 @@ export async function submit({ result }: RenderedGeneration) {
 
 /** 周回を外して目的地を置く（既定は周回で、周回の間の目的地は送らない）。 */
 export function placeDestination({ result }: RenderedGeneration, at: Coordinates) {
-  act(() => result.current.conditions.setLoop(false));
+  act(() => result.current.conditions.switchShape(false));
   act(() => result.current.conditions.setDestination(at));
 }
 

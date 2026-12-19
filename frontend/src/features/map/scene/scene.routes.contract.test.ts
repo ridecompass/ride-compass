@@ -29,7 +29,8 @@ const NO_ROUTES: RouteState = {
   segments: [],
   segmentColor: "#16a34a",
   spliceBands: [],
-  composite: null,
+  spliceReplaced: [],
+  spliceEnds: [],
   selectedSection: null,
   semantic: semanticColorsOn("light"),
 };

@@ -9,7 +9,7 @@ import { LocateIcon } from "@/components/ui/icons/icons";
 import { RideModeIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
-import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
+import { useMapOverlayEdge } from "@/hooks/useMapOverlayEdge";
 import type { RideStatus } from "@/features/ride/useRideMode";
 
 interface RideBottomProps {
@@ -30,6 +30,7 @@ interface RideBottomProps {
  */
 export default function RideBottom({ status, offRoute, onResume, profile, overview }: RideBottomProps) {
   const t = useTranslations("ride");
+  const mapOverlayEdge = useMapOverlayEdge();
   const awayNotice = status === "following" && offRoute;
   const resumable = status === "paused" || status === "resting";
   if (profile === null && overview === null && !resumable && !awayNotice) return null;

@@ -45,7 +45,6 @@ interface HeadingDialProps {
 export default function HeadingDial({ bearing, heading, onBearingChange, onResetNorth }: HeadingDialProps) {
   const t = useTranslations("map.headingDial");
   const tNavigation = useTranslations("map.navigation");
-  const tCommon = useTranslations("common");
   const dialRef = useRef<HTMLDivElement>(null);
   // なぞっている間にwindowへ付けた受け手を外す。なぞる途中でダイヤルを閉じても（Escape等）外す。
   const endDragRef = useRef<(() => void) | null>(null);
@@ -94,7 +93,7 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
     <div className="flex flex-col gap-1" style={{ width: DIAL_SIZE_PX }}>
       <div className="flex items-center justify-between">
         <InfoPopover triggerAriaLabel={t("guide")}>
-          <GuideText text={t("guideText", { burdenPaint: tCommon("burdenPaint") })} />
+          <GuideText text={t("guideText")} />
         </InfoPopover>
         <span className="tabular-nums">
           <span className={cn(textVariants({ variant: "heading" }), "text-accent-text")}>{heading.label}</span>{" "}

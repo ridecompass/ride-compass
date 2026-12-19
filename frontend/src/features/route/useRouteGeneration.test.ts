@@ -53,10 +53,8 @@ describe("送る要求", () => {
     act(() => conditions.setDistanceTargeted(true));
     act(() => rendered.result.current.conditions.setMaxRoutesInput("3"));
     placeDestination(rendered, A);
-    act(() => rendered.result.current.conditions.selectPoint({ role: "waypoint", index: null }));
-    act(() => rendered.result.current.conditions.placeAtSelected(B, null));
-    act(() => rendered.result.current.conditions.selectPoint({ role: "waypoint", index: null }));
-    act(() => rendered.result.current.conditions.placeAtSelected(A, null));
+    act(() => rendered.result.current.conditions.placePoint("waypoint", B, null, null));
+    act(() => rendered.result.current.conditions.placePoint("waypoint", A, null, null));
     // 選んでいない行はbackendが今の行へ揃えるので、選んだ段をそのまま送る。
     const avoidance = { gravel: "exclude", "retired.row": "avoid" } as const;
     act(() => rendered.result.current.conditions.setRoadAvoidance(avoidance));
@@ -187,7 +185,6 @@ describe("条件のずれ", () => {
     });
 
     expect(rendered.result.current.generation.running).toBe(true);
-    expect(rendered.result.current.generation.changedConditions).toEqual([]);
     expect(rendered.result.current.generation.conditionsDirty).toBe(false);
   });
 });

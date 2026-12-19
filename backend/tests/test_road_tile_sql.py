@@ -12,6 +12,8 @@
 - HTTPの受け渡し・距離の範囲 → `test_region_routes.py`。DB障害の倒し方 → `test_region_service.py`
 """
 
+import time
+
 import mapbox_vector_tile
 import pytest
 import shapely
@@ -113,6 +115,27 @@ async def test_points_stay_points_beside_the_joined_lines(road_graph_repository,
     tile = await _tile(road_graph_repository, z, [_WEST_HALF, *points], {"1": _SAME, "2": _SAME, "3": _SAME})
 
     assert sorted(tile, key=str) == [("LineString", _SAME), ("Point", _SAME), ("Point", _SAME)]
+
+
+async def test_a_wide_tile_with_many_roads_is_baked_in_seconds(road_graph_repository):
+    """保存の無いタイルは開いた人の前で焼くので、広い縮尺に道が多くても待たせない。焼く手間はフィーチャーの数に比例する——
+    フィーチャーと層の値を総当たりで比べる形になると、本番の広い縮尺のタイル（1枚に1万本前後）で十数秒、地図に道の線が出ない。
+    手法: この数で、総当たりの形は5秒前後、比例する形は0.3秒前後かかるので、間の時間を上限にして両者を分ける。"""
+    await _ingest_two_ways()
+    count = 10_000
+    x, y = (int(v) for v in tile_position(LON, LAT, ROAD_SURFACE_TILE_MIN_ZOOM))
+    bbox = tile_bounds_lonlat(ROAD_SURFACE_TILE_MIN_ZOOM, x, y)
+    step = (bbox.max_longitude - bbox.min_longitude) / count
+    shapes = [shapely.to_wkb(shapely.LineString([(bbox.min_longitude + step * i, bbox.min_latitude),
+                                                (bbox.min_longitude + step * i, bbox.max_latitude)])) for i in range(count)]
+    keys = [str(i) for i in range(count)]
+
+    started = time.perf_counter()
+    await road_graph_repository.get_road_feature_tile_mvt(
+        ROAD_SURFACE_LAYER_NAME, ROAD_SURFACE_TILE_MIN_ZOOM, x, y, bbox, keys, shapes,
+        {key: {"layer_a": f"class_{int(key) % 6}"} for key in keys})
+
+    assert time.perf_counter() - started < 2.0
 
 
 async def test_the_names_of_the_roads_are_read_by_way(road_graph_repository):

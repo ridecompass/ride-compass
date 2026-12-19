@@ -16,6 +16,12 @@ const LABEL = translate("ride.storedSession");
 /** 最後に保存してから、この時間を過ぎた保存は使わない（1日の長い走行と休憩を覆い、翌朝は前日のルートを出さない）。 */
 export const RIDE_SESSION_TTL_MS = 12 * HOUR_MS;
 
+/**
+ * 保存したルートの形の版。ルートの候補（`RouteCandidate`）の形が変わる版では1つ上げ、前の版の保存を補わずに読まないようにする
+ * （前の版の保存は、出してから`RIDE_SESSION_TTL_MS`の内にしか残らない）。
+ */
+const RIDE_ROUTE_VERSION = 2;
+
 /** 走行中のルート。 */
 export interface RideSession {
   route: RouteCandidate;
@@ -28,7 +34,7 @@ export interface RideSession {
 /** ルートを保存する（nullなら消す）。 */
 export function saveRideRoute(route: RouteCandidate | null): void {
   if (route === null) removeStoredValue(RIDE_ROUTE_STORAGE_KEY);
-  else writeStored(RIDE_ROUTE_STORAGE_KEY, LABEL, route);
+  else writeStored(RIDE_ROUTE_STORAGE_KEY, LABEL, { version: RIDE_ROUTE_VERSION, route });
 }
 
 /** 距離と休んでいるかを保存する（nullなら消す）。`savedAt`は保存した時刻（ミリ秒）。 */
@@ -37,10 +43,11 @@ export function saveRideProgress(session: RideSession | null, savedAt: number): 
   else writeStored(RIDE_PROGRESS_STORAGE_KEY, LABEL, { km: session.km, resting: session.resting, savedAt });
 }
 
-/** 保存した走行中のルートを読む。保存が無い・期限を過ぎていればnull。 */
+/** 保存した走行中のルートを読む。保存が無い・期限を過ぎた・形の版が今と違えばnull。 */
 export function readRideSession(now: number): RideSession | null {
-  const route = readStored<RouteCandidate>(RIDE_ROUTE_STORAGE_KEY, LABEL);
+  const saved = readStored<{ version?: unknown; route: RouteCandidate }>(RIDE_ROUTE_STORAGE_KEY, LABEL);
   const progress = readStored<Omit<RideSession, "route"> & { savedAt: number }>(RIDE_PROGRESS_STORAGE_KEY, LABEL);
-  if (route === null || progress === null || now - progress.savedAt > RIDE_SESSION_TTL_MS) return null;
-  return { route, km: progress.km, resting: progress.resting };
+  if (saved === null || progress === null || now - progress.savedAt > RIDE_SESSION_TTL_MS) return null;
+  if (saved.version !== RIDE_ROUTE_VERSION) return null;
+  return { route: saved.route, km: progress.km, resting: progress.resting };
 }

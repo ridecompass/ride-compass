@@ -28,7 +28,7 @@ export const mapDisplay = {
     },
     "noData": {
       "label": "データなし",
-      "description": "元にする地図のデータに値が無く、どの行にも分けられない道。道が無いのではなく、値が分からない。"
+      "description": "地図のデータに値が無い道です[道が無いのではありません]。"
     }
   },
   "layerCategories": [
@@ -60,58 +60,47 @@ export const mapDisplay = {
   "layerDataSources": [
     {
       "key": "road_surface",
-      "minZoom": 10,
-      "leavesOutDetailClasses": true
+      "minZoom": 10
     },
     {
       "key": "lens",
-      "minZoom": 12,
-      "leavesOutDetailClasses": true
+      "minZoom": 12
     },
     {
       "key": "regulation_reference",
-      "minZoom": 12,
-      "leavesOutDetailClasses": true
+      "minZoom": 12
     },
     {
       "key": "footpath",
-      "minZoom": 14,
-      "leavesOutDetailClasses": false
+      "minZoom": 14
     },
     {
       "key": "poi",
-      "minZoom": 12,
-      "leavesOutDetailClasses": false
+      "minZoom": 12
     },
     {
       "key": "accident",
-      "minZoom": 12,
-      "leavesOutDetailClasses": false
+      "minZoom": 12
     },
     {
       "key": "stop_place",
-      "minZoom": 12,
-      "leavesOutDetailClasses": false
+      "minZoom": 12
     },
     {
       "key": "gsiRelief",
-      "minZoom": null,
-      "leavesOutDetailClasses": false
+      "minZoom": null
     },
     {
       "key": "landcoverRaster",
-      "minZoom": 6,
-      "leavesOutDetailClasses": false
+      "minZoom": 6
     },
     {
       "key": "ownFetch",
-      "minZoom": null,
-      "leavesOutDetailClasses": false
+      "minZoom": null
     },
     {
       "key": "msmGrid",
-      "minZoom": 8,
-      "leavesOutDetailClasses": false
+      "minZoom": 8
     }
   ],
   "layerDataNatures": [
@@ -128,11 +117,9 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": true,
       "description": [
-        "自転車が通れない道と、一方通行の道で走れる向きと、交差点で曲がれる向きを示します"
+        "自転車が通れない道と、走れる向き・曲がれる向きです[時間を決めた規制は出発時刻のもの]"
       ],
-      "panelHint": [
-        "・時間を決めて通れなくなる道と曲がれる向きは、出発時刻にかかっているものだけを出します。\n・上下線が分かれた道の片側には、走れる向きを出しません。"
-      ],
+      "panelHint": null,
       "hideMissingRows": false,
       "segmentSeries": null
     },
@@ -145,7 +132,7 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": false,
       "description": [
-        "警察の交通規制情報（JARTIC）にある、自転車にもかかる規制です。参考として出し、ルートと所要時間には使っていません"
+        "警察の交通規制情報（JARTIC）に載る規制です。参考で、ルートには使っていません"
       ],
       "panelHint": null,
       "hideMissingRows": false,
@@ -192,15 +179,7 @@ export const mapDisplay = {
       "description": [
         "畑・草地・林・水辺など、土地の使われ方を色で見られます"
       ],
-      "panelHint": [
-        "・ルートの結果の「公園・水辺」は道の周り",
-        {
-          "name": "landcoverRingOuterM",
-          "before": "",
-          "after": "m"
-        },
-        "の割合で、この地図の色とは別に求めています。"
-      ],
+      "panelHint": null,
       "hideMissingRows": false,
       "segmentSeries": "landcoverClass"
     },
@@ -213,7 +192,7 @@ export const mapDisplay = {
       "drawMinZoom": 15,
       "initiallyShown": false,
       "description": [
-        "止まったり減速したりする所[信号、横断歩道、一時停止、徐行、踏切、車止め・ゲート、ハンプ・狭さく]です"
+        "信号・一時停止・踏切など、止まったり減速したりする所です"
       ],
       "panelHint": null,
       "hideMissingRows": false,
@@ -228,10 +207,10 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": false,
       "description": [
-        "コンビニ、飲料自販機、自販機（種類不明）、トイレ、給水、駐輪場の場所です"
+        "コンビニ・自販機・トイレ・給水などの場所です"
       ],
       "panelHint": [
-        "・「飲料自販機」は飲み物を売るもの、「自販機（種類不明）」は売るものが分からないものです。\n・コンビニはチェーンの店だけです。\n・閉店・撤去が反映されていないことがあります。"
+        "・コンビニはチェーンの店だけです。"
       ],
       "hideMissingRows": false,
       "segmentSeries": null
@@ -245,10 +224,10 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": false,
       "description": [
-        "飲食店、銭湯・温泉、自転車、景色・名所、宿、寺社の場所です"
+        "飲食店・銭湯・景色などの場所です"
       ],
       "panelHint": [
-        "・寺社は国の文化財の建物を持つものです。\n・閉店にデータが追いついていないことがあり、現地と違う場合があります。"
+        "・寺社は国の文化財の建物を持つものです。"
       ],
       "hideMissingRows": false,
       "segmentSeries": null
@@ -284,10 +263,10 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": false,
       "description": [
-        "雨の降っている所と、この先の雨雲を、時刻を動かして見られます"
+        "雨雲を48時間先まで見られます"
       ],
       "panelHint": [
-        "・60分先までは実況に近い予測、15時間先までは短時間予報、48時間先までは数値予報モデルの値です。\n・数値予報モデルの計算結果で、大きな誤差を含む可能性があります。予報ではありません。\n・取得に失敗することがあります。"
+        "・数値予報モデルの計算結果で、大きな誤差を含む可能性があります。予報ではありません。"
       ],
       "hideMissingRows": false,
       "segmentSeries": null
@@ -301,10 +280,10 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": false,
       "description": [
-        "風の向きと強さを、矢印で見られます"
+        "48時間先までの風の向きと強さです"
       ],
       "panelHint": [
-        "・矢印は風の吹いていく向きで、長く太いほど強い風です。\n・48時間先まで時刻で切り替えられます。\n・数値予報モデルの計算結果で、大きな誤差を含む可能性があります。予報ではありません。"
+        "・数値予報モデルの計算結果で、大きな誤差を含む可能性があります。予報ではありません。"
       ],
       "hideMissingRows": false,
       "segmentSeries": null
@@ -318,10 +297,10 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": false,
       "description": [
-        "気象庁の防災情報の危険度を地図に出します"
+        "気象庁の防災情報の危険度です"
       ],
       "panelHint": [
-        "・危険の無いときは何も出ません。\n・雷ナウキャスト・竜巻発生確度は60分先まで時刻に連動します。\n・落雷[発生地点]は最新の観測だけを出します。\n・大雨キキクル・土砂災害キキクル・浸水キキクル・洪水キキクル[河川]は現在の危険度で、時刻に連動しません。\n・取得に失敗することがあります。"
+        "・危険の無いときは何も出ません。"
       ],
       "hideMissingRows": false,
       "segmentSeries": null
@@ -600,7 +579,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "risk_levels",
-      "description": "短い時間の強い雨で、道路や低い土地が水につかる危険度の高まりを段階で示す気象庁の情報。",
+      "description": "強い雨で、道路や低い土地が水につかる危険度[気象庁]。",
       "legendColor": null,
       "initiallyHidden": false,
       "jmaElements": [
@@ -634,7 +613,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "thunder_activity",
-      "description": "雷の激しさと雷が起こる可能性を、活動度の段階で示す気象庁の実況と60分先までの予測。",
+      "description": "雷の激しさと起こる可能性[気象庁の実況と60分先の予測]。",
       "legendColor": null,
       "initiallyHidden": false,
       "jmaElements": [
@@ -668,7 +647,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "tornado_potential",
-      "description": "竜巻などの激しい突風が起こりやすい所を、確度の段階で示す気象庁の実況と60分先までの予測。",
+      "description": "竜巻などの突風の起こりやすさ[気象庁の実況と60分先の予測]。",
       "legendColor": null,
       "initiallyHidden": false,
       "jmaElements": [
@@ -785,6 +764,7 @@ export const mapDisplay = {
     1,
     2
   ],
+  "valueSeparator": ";",
   "road": {
     "lineWidthPx": 3,
     "trackOffsetStepPx": 2,
@@ -857,15 +837,14 @@ export const mapDisplay = {
           "setbackPx": 22
         },
         "stop": null,
-        "tap": null,
         "rest": {
-          "label": "高速道路・自動車専用道路・自転車通行禁止",
+          "label": "高速道路・自動車専用道路",
           "description": "自転車がいつも通れない道です。ルートは通りません。"
         },
         "markDescriptions": {
-          "stripe": "自転車が通れない道です。ルートは通りません（時間を決めた規制は、その時間に通る見込みのとき）。",
-          "band": "決まった向きにだけ走れます。ルートは逆向きに走りません（時間を決めた規制は、その時間に通る見込みのとき）。",
-          "turn": "交差点の手前の標識の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。"
+          "stripe": "自転車が通れない道で、ルートは通りません。",
+          "band": "決まった向きにだけ走れ、ルートは逆に走りません。",
+          "turn": "標識の矢印の向きにだけ曲がれ、ルートもそれに従います。"
         },
         "kinds": {
           "traffic_closure": {
@@ -910,15 +889,11 @@ export const mapDisplay = {
         "stop": {
           "radiusPx": 3.5
         },
-        "tap": {
-          "textProperty": "reference-text",
-          "notice": "警察の交通規制情報（JARTIC）で、参考です。ルートと所要時間には使っていません。現地の標識に従ってください。"
-        },
         "rest": null,
         "markDescriptions": {
-          "stripe": "交通規制情報で、自転車が通れない道です（時間を決めた規制もいつも出します。押すと規制のかかる時間が分かります）。",
-          "band": "交通規制情報で、決まった向きにだけ走れる道です（時間を決めた規制もいつも出します。押すと規制のかかる時間が分かります）。",
-          "stop": "交通規制情報で、自転車も一時停止する所です。",
+          "stripe": "交通規制情報で自転車が通れない道です。押すと規制のかかる時間が分かります。",
+          "band": "交通規制情報で一方通行の道です。押すと規制のかかる時間が分かります。",
+          "stop": "交通規制情報で自転車も一時停止する所です。",
           "turn": "交通規制情報で、交差点へ入るこの道から曲がれる向きが決まっている所です。"
         },
         "kinds": {
@@ -973,6 +948,7 @@ export const mapDisplay = {
     "roadLayer": "footpath",
     "kindProperty": "kind",
     "color": "footpath",
+    "avoidanceLevel": "exclude",
     "kinds": {
       "bridge": {
         "label": "歩道橋",
@@ -1025,7 +1001,8 @@ export const mapDisplay = {
     },
     "segmentNearbyMaxDistanceM": 100.0,
     "countProperty": "count",
-    "membersProperty": "members"
+    "membersProperty": "members",
+    "sourceKeyProperty": "source_key"
   },
   "area": {
     "opacity": 0.35,
@@ -1089,7 +1066,8 @@ export const mapDisplay = {
       "splice": 3,
       "composite": 7,
       "detail": 6,
-      "selectedSection": 18
+      "selectedSection": 18,
+      "selectedSectionEdge": 24
     },
     "casingWidthsPx": {
       "composite": 11,
@@ -1100,13 +1078,19 @@ export const mapDisplay = {
       "splice": 0.75,
       "candidate": 0.65,
       "arrowHalo": 0.95,
-      "travelled": 0.35,
-      "selectedSection": 0.45
+      "travelled": 0.35
     },
     "spliceDash": [
       2,
       1.5
     ],
+    "spliceEndPx": {
+      "dotRadius": 6,
+      "dotStroke": 2,
+      "ringRadius": 24,
+      "ringStroke": 4
+    },
+    "spliceFitMaxZoom": 17,
     "arrowSpacingPx": 80,
     "arrowHaloScale": 1.5,
     "arrowSizeByZoom": [

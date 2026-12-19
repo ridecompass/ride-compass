@@ -20,28 +20,26 @@ import {
   runWhenStyleReady,
   themeBasemap,
 } from "@/features/map/layers/mapStyleOps";
-import type { BasemapLook } from "@/features/map/basemapTheme";
+import type { MapTheme } from "@/lib/mapTheme";
 
 import { applyMapScene } from "./applyMapScene";
 import { EMPTY_MAP_SCENE, hiddenBasemapPois, type MapScene } from "./mapScene";
 
-const LIGHT_BASEMAP: BasemapLook = { theme: "light", muted: false };
-
 /** 地図へ当てた宣言を地図ごとに覚える。スタイルを差し替えた後は `reset` で作り直す。 */
 const appliedScene = new WeakMap<MapLibreMap, MapScene>();
 
-/** `basemap`は基礎地図の見え方（省けば明るい地図）。スタイルを差し替えると基礎地図は明るい地図へ戻るので、暗い・薄めた地図を
+/** `basemap`は基礎地図の地の明るさ（省けば明るい地図）。スタイルを差し替えると基礎地図は明るい地図へ戻るので、暗い地図を
  * 出す地図は当てるたびに渡す。 */
 export function applyScene(
   map: MapLibreMap,
   scene: MapScene,
-  options: { readonly basemap?: BasemapLook; readonly reset?: boolean } = {},
+  options: { readonly basemap?: MapTheme; readonly reset?: boolean } = {},
 ) {
   // 下の`applyMapScene`は`prepareBasemap`が記録した差し込み位置を読む。同じ出来事では先に登録した方が先に走るので、この順で足りる。
   runWhenStyleLoaded(map, () => {
     prepareBasemap(map);
     hideBasemapPois(map, hiddenBasemapPois(scene));
-    themeBasemap(map, options.basemap ?? LIGHT_BASEMAP);
+    themeBasemap(map, options.basemap ?? "light");
   });
   runWhenStyleReady(map, () => {
     applyMapScene(map, {

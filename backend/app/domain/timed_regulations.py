@@ -113,14 +113,17 @@ class TimedRegulations:
         masks = road_avoidance_masks(classes, self._levels, self._multipliers, n)
         excluded = masks.excluded | hard_filtered(facts, n)
         base = self._base_masks
-        full_excluded, full_scale, full_deciding = base.excluded.copy(), base.cost_scale.copy(), base.deciding_row.copy()
+        full_excluded, full_scale = base.excluded.copy(), base.cost_scale.copy()
+        full_deciding, full_deciding_level = base.deciding_row.copy(), base.deciding_level.copy()
         full_excluded[self.rows] = excluded
         full_scale[self.rows] = np.where(excluded, 1.0, masks.cost_scale)
         full_deciding[self.rows] = masks.deciding_row
+        full_deciding_level[self.rows] = masks.deciding_level
         entry, exit_, regulation = self._turns
         prohibited = prohibited_turns(network, regulation, between)
         return RegulationJudgement(
-            key=key, cost_key=cost_key, masks=replace(base, excluded=full_excluded, cost_scale=full_scale, deciding_row=full_deciding),
+            key=key, cost_key=cost_key, masks=replace(base, excluded=full_excluded, cost_scale=full_scale, deciding_row=full_deciding,
+                                                  deciding_level=full_deciding_level),
             rows=self.rows, layers=layer_columns(self._definitions, {**facts, **classes}),
             timed=np.logical_or.reduce([kind_codes != 0 for kind_codes in timed.values()]),
             turns=np.stack([entry[prohibited], exit_[prohibited]], axis=1))

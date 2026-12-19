@@ -2,33 +2,59 @@
 
 import { useTranslations } from "next-intl";
 import * as RadixDialog from "@radix-ui/react-dialog";
-import type { ComponentProps } from "react";
+import { createContext, useContext, useMemo, type ComponentProps } from "react";
 
 import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { textVariants } from "@/components/ui/Text/Text";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { cn } from "@/lib/cn";
+import { useCloseOnBack } from "@/components/ui/windowLayers";
 
-// ドラッグしない単純なモーダル。titleを必須にして、アクセシブルな名前を型で強いる。
+// ドラッグしない単純なモーダル（窓の層の「全面の窓」の器）。titleを必須にして、アクセシブルな名前を型で強いる。
+// ×・Esc・外を押すで閉じるのはRadix Dialogが、スマホの「戻る」で閉じるのは`components/ui/windowLayers.ts`が持つ。呼ぶ側は閉じ方を書かない。
 
-export const DialogRoot = RadixDialog.Root;
+/** 根の開け閉め。中身は閉じている間も描かれるので、開いているかは根から受ける。 */
+const DialogStateContext = createContext<Pick<ComponentProps<typeof RadixDialog.Root>, "open" | "onOpenChange">>({});
+
+/** 根。開け閉めは呼ぶ側が持つ（`open`・`onOpenChange`）。 */
+export function DialogRoot({ open, onOpenChange, ...props }: ComponentProps<typeof RadixDialog.Root>) {
+  const state = useMemo(() => ({ open, onOpenChange }), [open, onOpenChange]);
+  return (
+    <DialogStateContext.Provider value={state}>
+      <RadixDialog.Root open={open} onOpenChange={onOpenChange} {...props} />
+    </DialogStateContext.Provider>
+  );
+}
+
+/** 開いている間、スマホの「戻る」で窓を閉じる。 */
+function useBackClosesDialog() {
+  const { open = false, onOpenChange } = useContext(DialogStateContext);
+  useCloseOnBack(open, () => onOpenChange?.(false));
+}
 /** 窓を開いたときに見出しと一緒に読み上げる本文。 */
 export const DialogDescription = RadixDialog.Description;
 
 interface DialogContentProps {
   title: string;
   children: React.ReactNode;
+  /** 重なり順（globals.cssの--z-*）。`confirm`は確認の窓と、利用者の操作の結果を知らせる窓で、開いた浮きパネル（「地図に表示する
+   * 情報」の一覧・地点の小窓・全面の画面等）があってもその上に出す。 */
+  layer?: "panel" | "confirm";
 }
 
-export function DialogContent({ title, children }: DialogContentProps) {
+const DIALOG_LAYER = { panel: "z-(--z-floating-panel)", confirm: "z-(--z-confirm-dialog)" };
+
+export function DialogContent({ title, children, layer = "panel" }: DialogContentProps) {
   const t = useTranslations("common");
+  useBackClosesDialog();
   return (
     <RadixDialog.Portal>
-      <RadixDialog.Overlay className="fixed inset-0 z-(--z-floating-panel) bg-black/40" />
+      <RadixDialog.Overlay className={cn("fixed inset-0 bg-black/40", DIALOG_LAYER[layer])} />
       <RadixDialog.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-(--z-floating-panel) w-[min(90vw,28rem)] -translate-x-1/2 -translate-y-1/2",
+          "fixed left-1/2 top-1/2 w-[min(90vw,28rem)] -translate-x-1/2 -translate-y-1/2",
+          DIALOG_LAYER[layer],
           cardVariants({ variant: "float" }),
           "p-4 text-foreground",
         )}
@@ -53,6 +79,7 @@ type ScreenDialogContentProps = Omit<ComponentProps<typeof RadixDialog.Content>,
  */
 export function ScreenDialogContent({ title, children, ...props }: ScreenDialogContentProps) {
   const visible = useVisualViewport();
+  useBackClosesDialog();
   return (
     <RadixDialog.Portal>
       <RadixDialog.Content
@@ -73,15 +100,26 @@ interface ConfirmDialogProps {
   title: string;
   /** 確かめるボタンの文言（「削除」等）。 */
   confirmLabel: string;
+  /** 確かめるボタンの段。消す等の取り消せない操作は既定の`danger`、取り消せる操作（地図を拡大する等）は`primary`。 */
+  confirmVariant?: "danger" | "primary";
   onConfirm: () => void;
   /** キャンセル・✕・Esc・外側の押下のどれで閉じても呼ばれる。 */
   onCancel: () => void;
-  children: React.ReactNode;
+  /** 見出しの問いに添える本文。問いだけで足りれば渡さない。 */
+  children?: React.ReactNode;
 }
 
-// 消すなど取り消せない操作の前の確認の窓。確かめるボタンを押したときだけonConfirmを呼び、閉じるのは呼び出し側が
-// openを下ろして行う。
-export function ConfirmDialog({ open, title, confirmLabel, onConfirm, onCancel, children }: ConfirmDialogProps) {
+// 消す等の取り消せない操作や、事故で起きると困る操作の前の確認の窓。確かめるボタンを押したときだけonConfirmを呼び、閉じるのは
+// 呼び出し側がopenを下ろして行う。
+export function ConfirmDialog({
+  open,
+  title,
+  confirmLabel,
+  confirmVariant = "danger",
+  onConfirm,
+  onCancel,
+  children,
+}: ConfirmDialogProps) {
   const t = useTranslations("common");
   return (
     <DialogRoot
@@ -90,13 +128,13 @@ export function ConfirmDialog({ open, title, confirmLabel, onConfirm, onCancel, 
         if (!next) onCancel();
       }}
     >
-      <DialogContent title={title}>
-        <p className={textVariants({ variant: "hint" })}>{children}</p>
-        <div className="mt-3 flex justify-end gap-2">
+      <DialogContent title={title} layer="confirm">
+        {children && <p className={cn(textVariants({ variant: "hint" }), "mb-3")}>{children}</p>}
+        <div className="flex justify-end gap-2">
           <Button usage={t("dialog.cancelUsage")} onClick={onCancel}>
             {t("cancel")}
           </Button>
-          <Button usage={t("dialog.confirmUsage")} variant="danger" onClick={onConfirm}>
+          <Button usage={t("dialog.confirmUsage")} variant={confirmVariant} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>

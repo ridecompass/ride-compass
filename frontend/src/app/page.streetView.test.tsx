@@ -3,7 +3,7 @@
  *
  * 見ること: 右の列のボタンで画面の真ん中に矢印を出し、向きは真ん中の近くを通るルートの進む向き、通らなければ画面の上にすること。
  * 点をつまんで地点を、つまみを回して（鍵盤でも）向きを変えると、帯の「ストリートビューを開く」がその地点と向きを開くこと（Android では
- * アプリへ向きが届く`intent:`）。離すと近くの道へ寄り、寄せた道を地図に太く出すこと。「キャンセル」とボタンの押し直しでしまうこと。
+ * アプリへ向きが届く`intent:`）。離すと近くの道へ寄り、寄せた道を地図に太く出すこと。帯の閉じる印（×）とボタンの押し直しと Esc でしまうこと。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
@@ -88,7 +88,7 @@ describe("Street View の矢印", () => {
         `S.browser_fallback_url=${encodeURIComponent(mapsUrl.replace("heading=180", "heading=195"))};end`,
     );
 
-    await user.click(within(bar()!).getByRole("button", { name: translate("common.cancel") }));
+    await user.click(within(bar()!).getByRole("button", { name: translate("common.close") }));
     expect(aimMark()).toBeNull();
     expect(bar()).toBeNull();
   });
@@ -151,7 +151,7 @@ describe("Street View の矢印", () => {
     expect(aimMark()).toMatchObject({ screenRotationDeg: expect.closeTo(0, 6) });
   });
 
-  it("真ん中の近くをルートが通らなければ、回した地図の画面の上へ向けて出し、ボタンを押し直すとしまう", async () => {
+  it("真ん中の近くをルートが通らなければ、回した地図の画面の上へ向けて出し、ボタンを押し直すか Esc でしまう", async () => {
     const { user } = renderHome();
     act(() => mapOnScreen().rotateByHand(30));
     act(() => mapOnScreen().moveTo(VIEW, 15));
@@ -164,6 +164,11 @@ describe("Street View の矢印", () => {
     );
 
     await user.click(aimButton());
+    expect(aimMark()).toBeNull();
+    expect(bar()).toBeNull();
+
+    await user.click(aimButton());
+    await user.keyboard("{Escape}");
     expect(aimMark()).toBeNull();
     expect(bar()).toBeNull();
   });

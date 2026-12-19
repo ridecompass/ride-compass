@@ -63,8 +63,8 @@
       "unsupported": "この端末では位置情報を取得できません。",
       "denied": "現在地を取得できませんでした。\n位置情報を許可してください。",
       "failed": "現在地を取得できませんでした。\n場所を変えてお試しください。",
-      "howToPlaceOrigin": "出発地の行を押して探すか、地図をタップして指定する",
-      "effect": "現在地が分からないため、天候・警報を出していません。"
+      "effect": "現在地が分からないため、天候・警報を出していません。",
+      "howToPlaceOrigin": "出発地の行を押して探すか、地図で押した所のポップアップから指定する"
     },
     "previousRun": {
       "all": "{from}から先は、前の予報の値です。",
@@ -93,6 +93,9 @@
       "closeUsage": "このパネルを閉じます。",
       "closeOf": "{title}を閉じる"
     },
+    "notice": {
+      "closeUsage": "このお知らせを閉じます。"
+    },
     "dialog": {
       "closeUsage": "この画面を閉じます。",
       "cancelUsage": "何もせずに、この画面を閉じます。",
@@ -100,11 +103,10 @@
     },
     "bottomSheet": {
       "handle": "パネルを広げる",
-      "handleUsage": "引くと、パネルが閉じる・小・中の間で1段ずつ変わります。押すと、閉じているときは小へ、小と中は入れ替わります。"
+      "handleUsage": "引くか押すと、パネルが閉じる・開くの間で切り替わります。"
     },
     "usageGuide": {
       "title": "説明モード",
-      "end": "キャンセル",
       "popover": "使い方の説明",
       "unnamed": "この項目",
       "close": "説明を閉じる",
@@ -115,14 +117,11 @@
       "backToSegment": "区間",
       "backToSegmentUsage": "選んでいる区間のポップアップへ戻ります。",
       "facilityLinkUsage": "この施設を別のタブの地図で開きます。",
-      "fromHere": "現在地から",
-      "offRoad": "道からの距離",
-      "meters": "{meters}m",
-      "burdenBreakdown": "負荷の内訳",
-      "burden": "負荷 ",
       "facilityCount": "{count}か所",
       "ahead": "あと{distance}",
-      "behind": "{distance}手前"
+      "behind": "{distance}手前",
+      "openOutside": "外の地図で見る",
+      "offRoadShort": "道から{meters}m"
     },
     "firstVisitIntro": {
       "close": "案内を閉じる",
@@ -175,19 +174,18 @@
   },
   "route": {
     "pointList": {
-      "howToPlaceShort": "{placing, select, true {か、地図をタップ} other {}}",
-      "howToPlaceSentence": "{placing, select, true {住所・施設で探すか、地図をタップして指定します。} other {住所・施設で探して指定します。}}",
-      "newWaypointPlaceholder": "経由地を検索{howToPlace}",
+      "howToPlaceSentence": "住所・施設で探すか、地図で押した所のポップアップから指定します。",
+      "newWaypointPlaceholder": "経由地を検索",
       "newWaypointUsage": "足す経由地を、{howToPlace}",
       "cancelAdding": "経由地の追加をキャンセル",
       "cancelAddingUsage": "経由地を足すのをやめます。",
       "addWaypoint": "経由地を追加",
-      "addWaypointUsage": "目的地の手前に経由地を足す行を出します。行を押して探すか、{placing, select, true {地図で指定するか、} other {}}保存した地点から選びます。",
+      "addWaypointUsage": "目的地の手前に経由地を足す行を出します。行を押して探すか、保存した地点から選びます。",
       "waypointsFull": "経由地はこれ以上指定できません。",
       "waypointCount": "経由地 {count}件",
       "waypointCountUsage": "経由地の行を広げて見せます。",
       "order": "地点の順序",
-      "originPlaceholder": "出発地を検索{howToPlace}",
+      "originPlaceholder": "出発地を検索",
       "rowUsage": "{title}を選び、{howToPlace}",
       "resetOrigin": "出発地を現在地に戻す",
       "resetOriginUsage": "現在地を取得し直して、そこから出発します。",
@@ -198,27 +196,17 @@
       "backToOrigin": "出発地へ戻る"
     },
     "profile": {
-      "tabs": "標高グラフ",
-      "layerTabUsage": "選んだ情報[標高・道路の種類等]を、道のりに沿って出します。",
-      "lensTabUsage": "区間ごとの{quantity}を、負荷の種類ごとの色で積んで道のりに沿って出します。",
-      "lensGuideText": "チェックした種類を積み上げます。高さは区間ごとの{quantity}、色の面積はその種類の負荷の合計です。",
-      "lensPicker": "グラフに表示する負荷",
-      "lensPickerLabel": "負荷の種類",
-      "lensPickerUsage": "グラフに積む負荷の種類を選ぶ一覧を開きます。数字は今積んでいる数です。",
-      "lensRowUsage": "チェックした種類の負荷を、グラフに積みます。選んだ種類はこの端末に保存します。",
+      "chart": "標高グラフ",
+      "chartUsage": "横は道のりです。上から標高、負荷、選んだ情報の色分けを並べます。2本指で広げるか、Ctrlキーを押しながらホイールを回すと拡大します。",
+      "ascent": "登り {value}m",
       "layerPicker": "グラフに表示する情報",
       "layerPickerLabel": "情報",
-      "layerPickerUsage": "グラフに重ねる情報[標高・道路の種類等]を選ぶ一覧を開きます。数字は今重ねている数です。",
-      "tabPickerUsage": "選んでいる方をもう一度押すと、グラフに出すものを選ぶ一覧を開きます。数字は今出している数です。",
-      "layerRowUsage": "チェックした情報を、グラフに重ねて出します。",
+      "layerPickerUsage": "グラフに出す情報[標高・道路の種類等]を選ぶ一覧を開きます。数字は今出している数です。",
+      "layerRowUsage": "チェックした情報を、グラフに出します。",
       "legend": "{layer}の凡例",
-      "layerChart": "ルート沿いの情報",
-      "layerChartUsage": "横が道のり、縦が選んだ情報の値、下の帯は、選んだ情報の色分けです。",
-      "chooseLayers": "出す情報を選んでください。",
-      "noValues": "{layer}の値がありません。",
-      "range": "{layer} 最高 {max}{unit}・最低 {min}{unit}",
       "elevation": "標高",
-      "layerTab": "重ねる情報"
+      "showWhole": "全体を表示",
+      "showWholeUsage": "拡大したグラフを、ルート全体が収まる表示に戻します。左のルート全体の図で枠をなぞると、拡大したまま表示する範囲を動かします。"
     },
     "profileChart": {
       "slider": "{label}（動かすと、その地点を地図に表示）",
@@ -226,10 +214,6 @@
       "position": "{km} km地点",
       "waypoint": "{name}（{km}km地点）",
       "waypointArrival": "{name}（{km}km地点・{arrival}）"
-    },
-    "difficulty": {
-      "chart": "区間ごとの負荷",
-      "usage": "横は道のり、縦はその区間の{quantity}です。色ごとの面積は、その種類の負荷をルート全体で合計した値を表します。"
     },
     "figures": {
       "distance": "距離",
@@ -244,7 +228,6 @@
       "list": "ルートの候補",
       "burden": "負荷 <amount></amount>",
       "best": "（候補で最小）",
-      "detailUsage": "選んだ候補の区間ごとの負荷と注意を開きます。グラフをなぞると地図にその地点を出します。",
       "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n{marks}",
       "marks": "・稲妻の印: 最速ルート\n・組み合わせの印: 候補の区間を入れ替えて組み合わせたルート\n・印なし: 生成した候補",
       "group": {
@@ -253,9 +236,13 @@
       },
       "missingTravelData": "{percent}%の{heading}",
       "missingTravelDataInfo": "データが欠けた道のりの説明",
+      "rideBands": "走りたい所を通った長さ: {list}",
+      "rideBand": "{number, select, other {{number}}} {passed, select, true {{km}km} other {通らない}}",
+      "rideBandsInfo": "走りたい所の説明",
+      "rideBandsGuide": "走りたい所は、通る目安です。近くの道を描いた向きに走るときだけ短く見積もるので、回り道になる所や、条件で避けた道は通らないことがあります。",
       "clear": "クリア",
-      "clearUsage": "作った候補と、地図に置いた経由地・目的地を消して、最初からやり直します。出発地と距離などの条件は残ります。",
-      "clearTitle": "候補と経由地・目的地をクリアしますか?",
+      "clearUsage": "作った候補と、地図に置いた経由地・目的地・走りたい所を消して、最初からやり直します。出発地と距離などの条件は残ります。",
+      "clearTitle": "候補と経由地・目的地・走りたい所をクリアしますか?",
       "clearConfirm": "クリア",
       "clearWarning": "作った候補と、地図に置いた経由地・目的地を消します。消した候補は元に戻せません。出発地と距離などの条件は残ります。"
     },
@@ -281,15 +268,22 @@
       "cancel": "キャンセル",
       "cancelUsage": "区間の入れ替えをやめて、候補へ戻ります。入れ替えた区間は元に戻ります。",
       "heading": "区間の入れ替え",
-      "info": "区間の入れ替えの説明",
-      "guide": "地図の上で、いま作っているルートから分かれて出る線が、入れ替えられる道です。\n・その線を押すと入れ替え、先に分かれ道があれば次の線が出ます。\n・負荷の棒は真ん中が0で、左[−]ほど負荷が減り、右[＋]ほど増えます。",
-      "applied": "（{count}回）",
+      "guide": "地図の線か左右の矢印で入れ替え先を選び、「{swap}」で入れ替えます。棒は左ほど負荷が減ります。",
+      "applied": "{count}回入れ替えました",
       "undo": "1つ前に戻す",
       "undoUsage": "直前の入れ替えを1つ取り消します。",
       "reset": "すべて元に戻す",
       "resetUsage": "入れ替えをすべて取り消して、元の候補に戻します。",
       "preview": "評価する",
       "previewUsage": "いまの入れ替えを評価し、距離・所要時間・負荷が元の候補からどう変わるかを出します。",
+      "previousSwap": "前の入れ替え先",
+      "previousSwapUsage": "1つ前の入れ替え先を選び、地図をそこへ寄せます。",
+      "nextSwap": "次の入れ替え先",
+      "nextSwapUsage": "次の入れ替え先を選び、地図をそこへ寄せます。",
+      "swapPosition": "{index}/{count}",
+      "swapPositionLabel": "入れ替え先 {count}件中{index}件目",
+      "swap": "この道に入れ替える",
+      "swapUsage": "地図で選んだ道へ、今のルートの灰色の区間を入れ替えます。",
       "apply": "この形で決める",
       "applyUsage": "いまの入れ替えで作ったルートを、組み合わせたルートに加えます。元のルートは残ります。",
       "unavailable": "この候補には通る道の情報が無いため、入れ替えられる区間を表示できません。",
@@ -297,10 +291,8 @@
       "switchToSame": "「{name}」に切り替える",
       "switchToSameUsage": "区間の入れ替えを閉じて、この組み合わせと同じ道の候補を選びます。",
       "noChange": "どの種類の負荷も、元のルートとほぼ変わりません",
-      "summaryBase": "{name}: {figures}",
       "summaryAfter": "入れ替えたあと: {figures}",
       "summaryDelta": "（前より {delta}）",
-      "tapHint": "ルートから分かれて出る線を押すと、その区間を入れ替えます",
       "noAlternatives": "他の候補と別の道を通る区間がありません",
       "deltaSeparator": "、",
       "notEvaluated": "組み合わせたルートを評価できませんでした",
@@ -313,20 +305,40 @@
       "outsideMap": "区間は地図の外です",
       "header": "区間の詳細の見出し",
       "arrivalPrefix": "到着予定 ",
-      "layerValues": "グラフの情報の値",
-      "layerGrade": "{layer}の勾配 ",
+      "tabs": "区間の詳細の表示",
+      "tab": {
+        "elevation": "標高",
+        "burden": "負荷",
+        "road": "道路",
+        "regulation": "規制"
+      },
+      "tabUsage": {
+        "elevation": "この区間の標高の形と、坂の言葉・勾配を出します。次に押した区間もこのタブで開きます。",
+        "burden": "この区間で1分以上効いている負荷を、大きい順に出します。次に押した区間もこのタブで開きます。",
+        "road": "この区間の道路の種類・路面等の区分と、区間に占める長さを出します。次に押した区間もこのタブで開きます。",
+        "regulation": "この区間にかかる交通規制（警察の交通規制情報）を、種類とかかる時間で出します。次に押した区間もこのタブで開きます。"
+      },
+      "roadUnknown": "道路の種類の情報なし",
+      "roadLevel": "（{level}）",
+      "roadShare": "区間の{percent, number}%",
+      "slope": "{step, select, gentle {ゆるい} steep {急な} other {}}{up, select, true {登り} false {下り} other {坂}}",
+      "slopeFlat": "ほぼ平坦",
+      "slopeUnknown": "勾配の情報なし",
+      "burdenAvoidance": "好む・避ける道",
+      "burdenRest": "ほか{count, number}種類",
+      "burdenNone": "1分以上の負荷なし",
+      "regulationNone": "規制の記録なし",
+      "regulationRest": "ほか{count, number}件",
+      "regulationReference": "参考（ルートは読まない）",
+      "regulationReferenceNotice": "警察の交通規制情報（JARTIC）で、参考です。ルートはこの規制を読みません。現地の標識に従ってください。",
+      "along": "{label}沿い",
       "mean": "平均 {grade}",
       "max": "最大 {grade}",
-      "railReasons": "ルート沿いの線の凡例",
-      "railKind": "{avoided, select, true {避けた道} other {好んだ道}}",
+      "regulationMarginLabel": "時間で変わる交通規制",
       "regulationMargin": "通る見込みの時間帯（前後に幅を持たせたもの）に、時間で変わる交通規制がかかるとみなしました"
     },
     "pointRow": {
       "name": "{title} {name}",
-      "placeOnMap": "{title}を地図で指定",
-      "placeOnMapLabel": "地図で指定",
-      "placeOnMapUsage": "{title}を選びます。{howTo}",
-      "noSaved": "保存した地点がありません。地点を指定すると、ここから保存できます。",
       "chooseSavedUsage": "保存した地点の一覧を開きます。選ぶと{result}。{placed, select, true {一覧の上の☆で、いま指定している地点を保存できます。} other {}}"
     },
     "settingsTabs": {
@@ -334,8 +346,6 @@
       "weights": "負荷",
       "weightsUsage": "負荷{axisNames}をどれだけ重く見るかを、全体と種類ごとに決めます。",
       "exclusionsUsage": "道路の種類ごとに、区間の{wording}を選びます。",
-      "saved": "保存済み",
-      "savedUsage": "名前を付けて保存したコースを並べ、適用します。",
       "backToGenerate": "条件へ戻る",
       "backToGenerateUsage": "ルートの形・距離の目標と、通る地点の画面へ戻ります。"
     },
@@ -350,7 +360,6 @@
       "unset": "未設定",
       "newWaypoint": "新しい経由地",
       "replace": "{title}を変更します",
-      "placeOnMapUsage": "地図をタップすると、そこを{title}にします。",
       "placing": {
         "origin": {
           "result": "出発地にします"
@@ -362,47 +371,6 @@
           "result": "目的地にします"
         }
       }
-    },
-    "savedList": {
-      "empty": "保存したコースはまだありません。",
-      "howToSave": "コースの保存の仕方",
-      "removeUsage": "この項目をこの端末から消します。消す前に、確かめる画面を開きます。",
-      "remove": "「{name}」を削除",
-      "removeLabel": "削除",
-      "removeTitle": "「{name}」を削除しますか?",
-      "removeConfirm": "削除",
-      "irreversible": "消したコースは元に戻せません。"
-    },
-    "savedConditions": {
-      "storedName": "保存済みのコース",
-      "course": "コース",
-      "save": "現在のコースを保存",
-      "saveSummary": "出発地・経由地・目的地と、周回か・距離・候補数を保存します。{weights}と{road}は含みません。",
-      "saveUsage": "現在のコースを確かめる画面を開き、名前を付けてこの端末に保存します。\n・{weights}と{road}は保存しません。それぞれのタブのプリセットで選びます。",
-      "notSaved": "{weights}と{road}は保存しません。",
-      "origin": "出発地",
-      "originChoice": "保存する出発地",
-      "originChoiceUsage": "保存するコースの出発地を、適用した時の現在地にするか、現在の出発地に固定するかを選びます。",
-      "originCurrentUsage": "適用するたびに、その時いる場所から作ります。",
-      "originFix": "現在の出発地に固定",
-      "originFixUsage": "現在の出発地を保存して、いつもそこから作ります。",
-      "originKind": "{fixed, select, true {保存した地点に固定} other {適用した時の現在地}}",
-      "name": "保存する名前",
-      "nameUsage": "現在のコースに付ける名前です。初めに入っている名前のままでも保存できます。",
-      "submit": "{overwriting, select, true {上書き保存} other {保存}}",
-      "submitUsage": "上に並べたコースを、この名前でこの端末に保存します。同じ名前があれば上書きします。",
-      "recalled": "「{name}」を適用しました。",
-      "howToSave": "上の「{save}」で、現在のコースに名前を付けて保存します。\n・保存したコースは、名前を押すと条件に適用できます。{weights}と{road}は変わりません。",
-      "recall": "「{name}」を適用",
-      "recallUsage": "このコースの内容を確かめる画面を開きます。\n・「{apply}」を押すと、条件の値と地図の地点を置き換えます。{weights}と{road}は変えません。\n・ルートは、その後に「{generate}」で作ります。",
-      "recallTitle": "「{name}」を適用しますか?",
-      "notChanged": "{weights}と{road}は、現在の設定のまま変わりません。",
-      "cancelUsage": "適用せずに、この画面を閉じます。",
-      "apply": "適用",
-      "applyUsage": "このコースで、条件の値と地図の地点を入れ替えます。{weights}と{road}は変えません。",
-      "waypoints": "経由{count}地点",
-      "distance": "{distance}km",
-      "maxRoutes": "候補 {count}件"
     },
     "savedPlaces": {
       "storedName": "保存済みの地点"
@@ -422,8 +390,6 @@
       "clear": "入力をクリア",
       "clearUsage": "入力した文字を消します。",
       "hereUsage": "現在地を{title}にします。",
-      "onMap": "地図で指定",
-      "onMapUsage": "検索を閉じます。{placeOnMap}",
       "save": "「{name}」を保存",
       "savePlacedUsage": "いま{title}に指定している地点を、この端末に保存します（中が埋まった☆は保存済みで、押すと保存をやめます）。保存した地点は、地点の行の☆と地点の検索から選べます。",
       "savedUsage": "保存した地点です。選ぶと{result}。",
@@ -433,7 +399,6 @@
       "historyUsage": "前に検索で選んだ地点です。選ぶと{result}。",
       "forgetHistory": "「{name}」を履歴から削除",
       "forgetHistoryUsage": "この地点を検索の履歴から消します。",
-      "minLength": "{min}文字以上入れると、候補が出ます。",
       "searching": "検索中…",
       "noCandidates": "該当する住所・施設がありません。",
       "candidates": "検索結果",
@@ -448,7 +413,7 @@
       "saveCandidateUsage": "この地点をこの端末に保存します。保存した地点は、地点の検索を開くと出ます。"
     },
     "routeForm": {
-      "tolerance": "・候補は、この長さの±{percent}%[{distance}kmなら±{km}km]に収まるものだけを作ります。",
+      "tolerance": "[±{percent}%]",
       "shape": "ルートの種類",
       "shapeUsage": "周回は出発地へ戻るルートを、目的地は目的地へ向かうルートを作ります。",
       "distanceUsage": "ルート全体の距離の目標を、目盛りを横に滑らせて決めます。",
@@ -456,26 +421,17 @@
       "noDistance": "指定なし",
       "noDistanceUsage": "オンにすると、距離を指定せずにルートを作ります。目盛りに触れると、距離の指定に戻ります。",
       "distanceChip": "{loop, select, true {1周} other {距離}} {value}",
-      "distanceGuide": "ルート全体の距離の目標です。",
-      "distanceGuideOff": "・目的地へ向かうときは「{noDistance}」を選べます。選ぶと距離を決めず、{costWording}が小さい道で目的地へ向かいます。周回はいつも距離を決めます。",
-      "distanceGuideBusy": "・{km}kmより長い目標は、混み合っているときに作れないことがあります。",
+      "distanceGuide": "ルート全体の距離の目標です{tolerance}。目的地へ向かうときは「{noDistance}」も選べます。",
       "loopLength": "1周の距離",
       "routeLength": "総距離",
-      "details": "詳しい条件",
-      "detailsUsage": "負荷・道路の避け方と候補の数を決め、保存したコースを適用します。"
+      "details": "詳細設定",
+      "detailsUsage": "負荷・道路の避け方と候補の数を決めます。"
     },
     "settings": {
       "fetchFailed": "{label}を取得できませんでした。{effect}",
       "retryUsage": "取得できなかった{label}を、もう一度取得します。",
       "loading": "{label}を読み込んでいます。",
-      "totalGuide": {
-        "intro": "すべての種類の負荷を、どれだけ重く見るかを決めます。",
-        "penalty": "・負荷{axisNames}は、{penaltyWording}です。",
-        "cost": "・道は、{costWording}が小さくなるように選びます。",
-        "standard": "・長い目盛りが「{standard}」で、右へ寄せるほど、所要時間が延びても負荷の小さい道を選びやすくなります。",
-        "disabled": "・「{disabled}」にすると負荷を含めず、所要時間だけで選びます[結果にも地図にも負荷を出しません]。",
-        "multiplies": "・下の種類ごとの割合は、この割合にさらに掛かります。"
-      },
+      "totalGuide": "右ほど、時間が延びても負荷の小さい道を選びます。「{disabled}」なら時間だけで選びます。",
       "totalScale": "{total}の割合",
       "totalScaleUsage": "すべての種類の負荷を、どれだけ重く見るかを選びます。",
       "axesUnused": "{total}が「{disabled}」のため、種類ごとの設定は使いません。",
@@ -486,27 +442,30 @@
       "standard": "標準"
     },
     "hardFilter": {
-      "mapUsage": "このタブを出している間、地図の道を選んだ避け方の色で表示し、下の地図を灰色に薄めます。選んだものはこの端末に保存します。",
-      "map": "地図に表示",
-      "legend": "避け方の凡例",
+      "showOnMap": "地図に表示",
+      "showOnMapUsage": "このタブを開いている間、道路の種類ごとの避け方を地図の道の色で表示します。もう一度押すか、このタブを閉じると、元の地図の色に戻ります。",
       "sectionUsage": "このグループの行ごとの避け方を開きます。",
       "resetUsage": "道路の種類ごとの避け方を、すべて標準に戻します。",
       "changed": "標準から{count}件変更",
-      "alwaysExcluded": "いつも通らない道",
       "scale": "{label}の避け方",
       "scaleUsage": "この行に当たる道の{wording}を、目盛りの点を押して選びます。\n・長い目盛りは指定なしです。{prefers, select, true {\n・左ほど好んで通ります[遠回りでも選びやすくなります]。} other {}}\n・右ほど避けます[遠回りが小さければ別の道を通ります]。\n・右端は経路から完全に外します。"
     },
     "profilePicker": {
-      "label": "プリセット",
+      "value": "プリセット {name}",
+      "buttonUsage": "負荷と道路の設定をまとめたプリセットを選びます。",
       "usage": "選ぶと、負荷と道路の設定をまとめて入れ替えます。いまの設定と同じものが押された状態になります。",
-      "standardUsage": "負荷の設定と、道路の避け方を、すべて標準に戻します。"
+      "standardUsage": "負荷の設定と、道路の避け方を、すべて標準に戻します。",
+      "custom": "カスタム",
+      "customChanged": "カスタム（標準から{count}件を変更）"
     },
     "generation": {
       "conditionsDirty": "生成条件が変更されています",
+      "dirtyName": "{name}（{dirty}）",
       "noCandidates": "条件に合うルート候補が見つかりませんでした。条件を変えて試してください。",
       "unknownError": "不明なエラーが発生しました",
       "queued": "待機中…",
       "running": "生成中…（{seconds}秒経過）",
+      "elapsed": "{seconds}秒",
       "cancel": "キャンセル",
       "cancelUsage": "ルートを作るのをやめて、作る前の画面に戻ります。",
       "cancelErrorLabel": "ルート生成のキャンセル",
@@ -536,19 +495,16 @@
       "count": "候補数",
       "countValue": "{count}件",
       "countNamedValue": "候補 {count}件",
-      "countWithValue": "候補数（{count}件）",
       "countUsage": "一度に作る候補の数を選びます。",
       "chooseCount": "候補数の選択",
       "chooseCountUsage": "一度に作る候補の数を選びます。選ぶと一覧を閉じます。",
       "name": "ルート生成",
-      "nameDirty": "ルート生成（{dirty}）",
       "usage": "{dirty, select, true {{dirtyText}。表示中の候補は変更前の条件で作ったものです。\n} other {}}いまの条件・負荷の種類・{road}でルートの候補を作ります。候補は「{outcome}」に並び、地図に線が出ます。"
     },
     "panels": {
       "open": "パネルを開く",
       "close": "パネルを閉じる",
       "toggleUsage": "左のパネルを畳んで、地図を広く見せます。もう一度押すと開きます。",
-      "backToOutcome": "候補へ戻る",
       "backToOutcomeCount": "候補へ戻る {count}件",
       "backToOutcomeUsage": "作った候補の一覧へ戻ります。",
       "changeConditions": "条件変更",
@@ -605,7 +561,7 @@
       "closesIn": "{seconds}秒で閉じます"
     },
     "log": {
-      "signInPrompt": "Google でログインすると、残した走行ログを見返せます。",
+      "signInPrompt": "ログインすると、残した走行ログを見返せます。",
       "empty": "まだ走行ログがありません。走行モードで案内を終えると、ここに残ります。",
       "list": "走行ログの一覧",
       "noTrack": "この走行ログには位置が残っていません。",
@@ -629,11 +585,10 @@
       "restUsage": "現在地の取得と画面の常時点灯を止め、電池の減りを抑えます。\n・ルートと進み具合は残り、再読み込みしても一時停止中のまま戻ります。\n・地図の下の「{resume}」で再開できます。",
       "end": "案内を終了",
       "endUsage": "走行モードを止めて、走る前の画面に戻します。進み具合は消え、続きからは走れません。",
-      "wakeLockUnavailable": "この端末では画面を点けたままにできません。\n画面が消えると現在地も届かなくなるので、自動ロックの設定を確かめてください。",
-      "headingNeedsGesture": "現在地のマーカーにスマホの向きを表示するには、向きの取得を許可する必要があります。",
+      "wakeLockUnavailable": "画面を点けたままにできません。自動ロックの設定を確かめてください。",
+      "headingNeedsGesture": "スマホの向きを出すには、許可が要ります。",
       "requestHeading": "向きを表示",
       "requestHeadingUsage": "スマホの向きを取得する許可を求めます。許可すると、現在地のマーカーにスマホが向いている方角を表示します。",
-      "closeNoticeUsage": "このお知らせを閉じます。",
       "unavailable": "この端末では位置情報を受け取れないため、走行モードを使えません。",
       "permissionDenied": "位置情報の利用が許可されていないため、走行モードを止めました。\nブラウザか端末の設定で、このサイトの位置情報を許可してください。"
     },
@@ -714,7 +669,7 @@
       "typeUsage": "押すと、巡航速度の数値の入力欄に切り替わります。",
       "inputUsage": "{cruise}を数値で入力します。Enter キーを押すか、欄の外を押すと確定します。",
       "info": "巡航速度の説明",
-      "notAverage": "{cruise}です。信号待ちや坂を含めた普段の平均速度ではありません。"
+      "notAverage": "{cruise}で、平均速度ではありません。{travelModel}"
     },
     "timeSlider": {
       "step": "{name}の刻み",
@@ -802,9 +757,39 @@
       "toggleAttribution": "出典の表示を切り替える",
       "mapFeedback": "地図の誤りを報告する"
     },
+    "band": {
+      "draw": "描く",
+      "drawLabel": "走りたい所を地図に描く",
+      "drawUsage": "地図に、走りたい所をなぞって描きます。描いた所の近くを描いた向きに走る道を短く見積もって、ルートを作ります。描いた所を必ず通るわけではありません。",
+      "section": "走りたい所を描く",
+      "count": "{count}か所（地図で押して直す）",
+      "pen": "ペン",
+      "penUsage": "入れている間は、地図をなぞると線を描けます。切っている間は、地図を動かせます。1本描くと切れます。",
+      "penHint": "なぞって描く（離すと1本）",
+      "moveHint": "地図を動かして、ペンで描く",
+      "fullHint": "描けるのは{limit}本までです（1本戻すと描けます）",
+      "width": "ペンの太さ: {level}",
+      "widthUsage": "押すたびに、描く線の太さを細・中・太で切り替えます。太いほど、描いた所の近くの広い範囲の道を短く見積もります。川の上をなぞって両岸の道まで入れたいときは太くします。",
+      "widthStored": "走りたい所のペンの太さ",
+      "widthLevel": {
+        "thin": "細",
+        "middle": "中",
+        "thick": "太"
+      },
+      "undo": "1本戻す",
+      "undoUsage": "最後に描いた線を消します。",
+      "finish": "完了",
+      "finishUsage": "描くのをやめて、元の画面に戻ります。",
+      "selected": "走りたい所 {number}",
+      "reverse": "向きを逆",
+      "reverseUsage": "この線の向きを逆にします。描いた向きに走る道だけを短く見積もります。",
+      "remove": "消す",
+      "removeUsage": "この線を消します。",
+      "closeUsage": "この札を閉じて、線を選ぶのをやめます。"
+    },
     "locate": {
       "label": "現在地に移動",
-      "usage": "現在地を取得し直して、地図をそこへ動かします。出発地は変えません。"
+      "usage": "現在地を取得し直して、倍率はそのままで地図の真ん中へ動かします。出発地は変えません。"
     },
     "navigation": {
       "headingShort": "向き",
@@ -830,7 +815,7 @@
     },
     "headingDial": {
       "guide": "地図の向きの使い方",
-      "guideText": "輪をなぞると地図が回ります。真ん中の針を押すと、北が上に戻ります。\n・「{burdenPaint}」の周りの道の色と道の詳細は、地図を回しても変わりません。坂や風のように向きで変わる負荷は、きつい向きの値で示します[走行中は進む向きの値]。\n・ルートの負荷は、実際に走る向きで決まります。",
+      "guideText": "輪をなぞると地図が回り、真ん中の針を押すと北が上に戻ります。",
       "degrees": "{degrees}°",
       "value": "{label} {degrees}°",
       "dialUsage": "輪をなぞると地図が回ります。",
@@ -851,16 +836,24 @@
       "layersTabUsage": "地図に重ねる情報を選びます。",
       "lookTab": "見た目",
       "lookTabUsage": "重ねた情報を表示する範囲と、地図の色を選びます。",
+      "roadColoring": "道路の色",
+      "roadColoringByClass": "種類ごと",
+      "roadColoringByAvoidance": "避け方ごと",
+      "roadColoringUsage": "道路の色分けを選びます。避け方ごとにすると、選んだ避け方の色で道を表示します。",
+      "levelChecks": "表示する避け方",
+      "allLevels": "すべての避け方",
+      "openRoadTab": "避け方を変える",
+      "openRoadTabUsage": "道路の種類ごとの避け方を変える画面を開きます。",
       "hideAll": "表示中の情報をすべて非表示",
       "hideAllUsage": "この一覧でONにした情報を、まとめてOFFにします。",
       "clearFilters": "絞り込みをすべて解除",
       "clearFiltersUsage": "この一覧の凡例のチェックを外して隠した項目を、まとめて地図に戻します。",
       "filtered": "絞り込み中",
       "panelHint": "{description}。",
+      "avoidanceDescription": "道を、避け方ごとの色で描きます",
       "panelHintWithDetail": "{description}。\n{detail}"
     },
     "itemChooser": {
-      "hint": "一覧に並べる項目を選びます。地図には表示しません。",
       "listItem": "{label}を一覧に並べる",
       "listItemUsage": "目のアイコンをオンにした項目を一覧に並べ、オフにした項目は並べません。地図に表示するかは一覧のチェックで選びます。",
       "done": "完了",
@@ -870,7 +863,7 @@
       "infoUsage": "この設定の説明を、行のすぐ下に開きます。",
       "range": "表示する範囲",
       "rangeTargets": "「{burdenPaint}」の道と{spot}",
-      "rangeDescription": "ルートを選んでいる間、{targets}をルート沿いだけに表示するか、地図全体に表示するかを選びます。\n・ルートを選ぶまでは、地図全体に表示します。",
+      "rangeDescription": "ルートを選んでいる間の、{targets}を出す範囲です。",
       "rangeUsage": "押すと、{targets}を表示する範囲が切り替わります。",
       "routeOnly": "ルート沿い",
       "wholeMap": "地図全体",
@@ -885,8 +878,8 @@
       "toggleAll": "凡例の全項目をまとめて表示/非表示",
       "toggleAllOf": "{heading}をまとめて表示/非表示",
       "descriptionToggle": "{label}の説明を{open, select, true {非表示} other {表示}}",
-      "rowDetails": "{label}の説明と凡例",
-      "rowDetailsUsage": "この情報の説明と凡例を、行のすぐ下に開きます。凡例のチェックを外した項目は地図から隠れます。",
+      "rowDetails": "{label}の詳細",
+      "rowDetailsUsage": "この情報の説明と凡例を、行のすぐ下に開きます。チェックを外した項目は地図から隠れます。",
       "entryInfoUsage": "この項目の意味を、行のすぐ下に開きます。",
       "detailsUsage": "チェックを外した項目は地図から隠れます。見出しのチェックで、その全部をまとめて切り替えます。",
       "hidden": "非表示",
@@ -914,8 +907,12 @@
       "error": "データを取得できませんでした。しばらくしてから再読み込みしてください"
     },
     "layerNotice": {
-      "zoomTooWide": "ズームインすると表示されます",
-      "thinRoadsOmitted": "細い道は、拡大すると色が付きます"
+      "zoomTooWide": "拡大すると表示します"
+    },
+    "zoomToShow": {
+      "label": "拡大して表示",
+      "usage": "表示できる拡大率まで地図を拡大するかを確かめます。拡大しても地図の中心は動きません。",
+      "confirmTitle": "「{target}」を表示できる拡大率まで、地図を拡大しますか?"
     },
     "years": {
       "single": "{year}年",
@@ -937,10 +934,18 @@
     },
     "popup": {
       "focus": "この地点を地図の中心に表示",
-      "focusShort": "この地点を中心に表示",
       "focusUsage": "地図を動かして、この道や地点を画面に収めます。道や地点を押して詳細を開いただけでは、地図は動きません。",
-      "regulationHeader": "規制の詳細の見出し",
-      "pointHeader": "地点の詳細の見出し"
+      "pointHeader": "地点の詳細の見出し",
+      "sourceKey": "元データ",
+      "sourceKeyUsage": "この点の元データの鍵を、元の表記のまま開きます。点の情報が違うとき、元データの側で同じ点を引けます。",
+      "spotActions": "この地点の使い方",
+      "spotOrigin": "出発",
+      "spotWaypoint": "経由",
+      "spotDestination": "目的",
+      "spotSave": "保存",
+      "spotUsage": "この地点を{role}地に置き、ルート設定を開きます。",
+      "spotSaveUsage": "{saved, select, true {この地点の保存をやめます。} other {この地点をこの端末に保存します。保存した地点は、地点の検索から選べます。}}",
+      "chooseFacilityUsage": "この点を選びます。選んだ点を、下のボタンで地点に置けます。"
     },
     "roadInspector": {
       "header": "道の詳細の見出し",
@@ -948,22 +953,10 @@
       "failed": "この道の値を取得できませんでした。",
       "retryUsage": "取得できなかったこの道の値を、もう一度取得します。",
       "featureKey": "道の番号: {key}",
-      "addedSeconds": "+{seconds}秒",
-      "closedDirection": "この向きには走れません。",
-      "noWind": "風の予報を読めないため、風に依る負荷と合計は出せません。",
-      "along": "道の向き",
-      "against": "逆向き",
-      "view": "負荷の表示方法",
-      "viewUsage": "種類ごとの負荷を、秒で出すか、秒にする前の元の値{facts}で出すかを切り替えます。",
-      "viewFacts": "[{facts}]",
-      "secondsView": "秒",
-      "factsView": "元の値",
-      "attributes": "この道の属性",
-      "attributesUsage": "この道の属性の一覧を開きます。",
-      "otherTags": "その他の情報",
-      "otherTagsUsage": "上に並べていない、この道の情報を開きます。",
       "unknown": "不明",
-      "present": "あり"
+      "present": "あり",
+      "osmTags": "OSM のタグ",
+      "osmTagsUsage": "この道の OSM の way id とタグを、OSM の表記のまま開きます。道の情報が違うとき、OSM の側で同じ道を探せます。"
     },
     "streetView": {
       "button": "街並み（ストリートビューの地点と向きを指定）",
@@ -971,7 +964,7 @@
       "buttonUsage": "地図の真ん中に矢印を表示します。点をつまんで地点を、輪の白い丸を回して向きを決め、その地点と向きでストリートビューを開けます。もう一度押すと非表示にします。",
       "bar": "ストリートビューの地点と向き",
       "hint": "青い点で場所、白い丸で向きを決めます。",
-      "cancelUsage": "矢印を非表示にします。",
+      "closeUsage": "矢印を非表示にします。",
       "open": "ストリートビューを開く",
       "openUsage": "矢印の地点と向きの Street View を、別のタブ（スマホでは Google マップのアプリ）で開きます。",
       "point": "ストリートビューを開く地点",
@@ -985,7 +978,7 @@
       "theme": "地図の明暗",
       "keepSurroundings": "ルート沿い以外も表示するか",
       "hiddenLegendKeys": "凡例で隠した項目",
-      "roadTabOnMap": "道路タブを地図に表示するか",
+      "roadColoring": "道路の色の分け方",
       "lens": "色分けする負荷",
       "collapsedGroups": "たたんだグループ",
       "unlistedItems": "一覧から外した項目"
@@ -1078,7 +1071,7 @@
     "tabs": {
       "materials": "材料",
       "tuning": "較正値",
-      "routeProfiles": "ひな形",
+      "routeProfiles": "プリセット",
       "maintenance": "データ保守",
       "developer": "開発者"
     },
@@ -1096,8 +1089,8 @@
       "dbStatus": "DB状態の取得",
       "tuningList": "較正値の取得",
       "tuningSave": "較正値の保存",
-      "routeProfilesList": "ひな形の取得",
-      "routeProfilesSave": "ひな形の保存",
+      "routeProfilesList": "プリセットの取得",
+      "routeProfilesSave": "プリセットの保存",
       "logs": "ログの取得",
       "debugStats": "システム状況",
       "healthFailure": "バックエンドへの疎通確認に失敗しました"
@@ -1138,9 +1131,9 @@
     },
     "routeProfiles": {
       "info": "名前を付けた負荷と道路の設定です。公開にしたものが、利用者の画面の「{weights}」「{road}」タブの頭に並び、選ぶとその設定へ まとめて入れ替わります。書いていない種類と道路は標準です。",
-      "add": "ひな形を足す",
+      "add": "プリセットを足す",
       "unsaved": "未保存",
-      "empty": "ひな形はまだありません。",
+      "empty": "プリセットはまだありません。",
       "name": "名前",
       "publish": "{name}を公開",
       "published": "公開",
@@ -1149,8 +1142,8 @@
       "remove": "消す",
       "description": "説明",
       "descriptionPlaceholder": "説明（利用者が札を押す前に読む）",
-      "newName": "新しいひな形",
-      "newNameNumbered": "新しいひな形{number}",
+      "newName": "新しいプリセット",
+      "newNameNumbered": "新しいプリセット{number}",
       "weights": "負荷"
     },
     "dbStatus": {

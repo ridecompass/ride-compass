@@ -42,7 +42,7 @@
 | `features/ride/useRideKeep.ts` | 案内を終えた走りを、聞かずに送る（送っていない走りがあるときだけ）。送っている・送れた・送れなかったを結果のカードへ渡す（下記「走りの記録」） | 案内を終えたとき（`useRideMode.ts`の終えたときの知らせを`app/page.tsx`が渡す） |
 | `features/ride/RideKeepCard/RideKeepCard.tsx` | 送った結果の地図の上のカード（残している・残した〔走行ログを「表示」〕・残せなかった） | `app/HomeMapPane.tsx`が、走行モードでない間に初回の案内と同じ所へ出す |
 | `components/GoogleSignInButton/GoogleSignInButton.tsx` | Google Identity Services の公式のログインのボタン（スクリプトを1回だけ読み、初期化を1回だけ呼ぶ） | 最初の画面（`features/account/AccountGate/AccountGate.tsx`）と走行ログ（`features/ride/RideLog/RideLog.tsx`） |
-| `app/ride-log/page.tsx`・`app/ride-log/RideLogWithMap.tsx`・`features/ride/RideLog/RideLog.tsx` | 走行ログのページ（下記「走りの記録」）: ログインした人の走りの一覧（始めた日時・距離・かかった時間）と、押した1件の走った線の地図と消す操作、記録をやめる・ログアウト。ログインしていなければ Google のログインのボタンを出す（地図の画面を通らずに直に開いたとき）。地図は機能をまたぐので、ページが走行ログの部品へ地図を描く関数を渡す | ヘッダーのメニュー（`components/HeaderMenu/HeaderMenu.tsx`）の「走行ログとアカウント」と、残したときのカードの「表示」が開く |
+| `app/ride-log/page.tsx`・`app/ride-log/RideLogWithMap.tsx`・`features/ride/RideLog/RideLog.tsx` | 走行ログのページ（下記「走りの記録」）: ログインした人の走りの一覧（始めた日時・距離・かかった時間）と、押した1件の走った線の地図と消す操作、記録をやめる・ログアウト。ログインしていなければ、走行ログの行の薄い見本の下に Google のログインのボタンを出す（地図の画面を通らずに直に開いたとき）。走りがまだ無い間は、空いた枠の中に地図の「走行モード」のボタンと同じ形の入口（押すと地図の画面へ戻る）を置く。どちらも文は読み上げにだけ持たせる。地図は機能をまたぐので、ページが走行ログの部品へ地図を描く関数を渡す | ヘッダーのメニュー（`components/HeaderMenu/HeaderMenu.tsx`）の「走行ログとアカウント」と、残したときのカードの「表示」が開く |
 | `features/map/RideTrackMap/RideTrackMap.tsx`・`features/map/scene/groups/rideTrack.ts` | 走行ログで1件の走った線を描く地図（線の範囲へ寄せる）と、その場面の群（休むごとに分かれた線を、つながずに予定の線と違う色で描く） | `app/ride-log/RideLogWithMap.tsx` |
 | `app/terms/page.tsx`・`app/privacy/page.tsx`・`components/LegalPage/LegalPage.tsx` | 利用規約とプライバシーポリシーのページと、その骨組み・運営者と問い合わせの節 | ログインしなくても開ける。最初の画面・同意のカード・ヘッダーのメニューと規約のページどうしがリンクする |
 | `components/AppPage/AppPage.tsx` | 地図の画面の外に開くページ（規約のページ・走行ログ）の骨組み: トップへ戻るリンクと見出し | `components/LegalPage/LegalPage.tsx`・`app/ride-log/page.tsx` |
@@ -58,7 +58,7 @@
 | `scripts/prepare-standalone.mjs` | standalone構成のビルド成果物へ`.next/static`と`public`を写し、手元・CIのE2Eで本番と同じ入口を起こせるようにする |
 | `scripts/image.mjs` | 本番のfrontendの像を作る（CIと、frontendのデプロイの手動の起動が呼ぶ）。像へ渡す環境変数の組は撮影の道具も同じものを使う |
 | `scripts/capture.mjs`・`scripts/capture/` | 画面を、選んだ版と応答で開き、脚本で進めた状態を撮る（[デザイン基盤](frontend-design-system.md)「7. 実機確認の方法」） |
-| `capture/` | 撮影の段（Playwright）の足場。`scripts/capture.mjs`が渡した脚本を流して撮る段と、脚本へ渡す道具（画面の操作・キーボードを重ねた画像・本物の backend への要求の取り次ぎ（作業ツリーの backend への振り向けと、回数の上限で断られた要求の取り直し）・画像の名前）と、脚本の例（`capture/examples/`）を持つ |
+| `capture/` | 撮影の段（Playwright）の足場。`scripts/capture.mjs`が渡した脚本を流して撮る段と、脚本へ渡す道具（画面の操作・キーボードを重ねた画像・本物の backend への要求の取り次ぎ（作業ツリーの backend への振り向けと、回数の上限で断られた要求の取り直し）・画像の名前）と、脚本の例（`capture/examples/`）を持つ。同じ版を撮り直した画像がバイトで一致するように、撮るときは時計（`Date.now`）を止め（モックの応答なら決まった時刻、本物の backend ならその時の正時）、Chromium の部分のラスタを止める（`playwright.capture.config.ts`） |
 | `capture/ride-simulation.ts` | 模擬走行の脚本（`scripts/capture.mjs --script`で流す）。ルートを作って走行モードを始め、選んだルートの線に沿って毎秒1点ずつ位置と、Android の Chrome と同じ向きの出来事を届け、走行の記録（下記「走行の計測」）とページの CPU の時間を出力へ書く。直す前と後を同じ条件で比べるためのもので、地図を GPU を使わずに描くので時間の絶対値はスマホと合わない（回数で比べる）。打ち方は脚本の先頭 |
 | `scripts/dev-prod-data.mjs` | 開発機の画面を本番のbackendのデータで開く開発サーバーを起こす（[setup.md](../../architecture/setup.md)「開発機の画面を本番のデータで開く」）。取り次ぎの向け先とAPIの宛先は`next.config.ts`が切り替えから決める |
 | `scripts/structure-population.mjs`・`scripts/structure-population/` | 画面がbackendの宣言を持ち直している形の候補を構文木から列挙する（周期レビューの「構造の問い」のfrontendの母集団）。候補を出すだけで判じない。語彙（生成物の値・現象の語・軸名）の読み取りと、字句の置かれた文脈の判定は`scripts/structure-population/`の下に分けて持つ |

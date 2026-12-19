@@ -77,11 +77,10 @@ def test_pareto_layers_do_not_depend_on_the_order_of_the_candidates():
         ([0.0, 0.0, 0.0, 0.0, 0.0], [0, 0, 0, 0, 0]),  # 完全に同点の候補群は、max_items件を超えても丸ごと入る
     ],
 )
-def test_pareto_cuts_a_distance_step_at_max_items_counting_tie_groups_not_candidates(b, expected):
+def test_pareto_cuts_a_distance_step_at_max_items_counting_ties_as_one(b, expected):
     """同じ距離段階の中は、bの小さい順にmax_items個の同点グループまでしか層に入らない。
 
-    点単位で切ると、全方位が等距離・同じ負荷の地形で候補が層からこぼれ、後段の方位分散が
-    働く同点グループが壊れる。
+    点単位で切ると、全方位が等距離・同じ負荷の地形で、同点の候補の一部が番号の順だけで層からこぼれる。
     """
     layer = route_diversity.pareto_layer_index(
         np.zeros(len(b)), np.array(b), quantum_a=1.0, quantum_b=1.0, max_items=2
@@ -148,30 +147,3 @@ def test_select_diverse_stops_at_max_count_without_trying_looser_thresholds():
         ["a", "b"], route_diversity.EdgeSetOverlap(edges.__getitem__, DIVERSE_LENGTHS, 1), [0.5, 1.0], max_count=1
     )
     assert selected == ["a"]
-
-
-def test_select_diverse_reruns_prefer_after_every_acceptance():
-    """同点グループ内の試行順は、1件採用するたびに採用済みを見て決め直す。
-
-    採用済み集合に依存する優先順（どれだけ離れているか）を、走査した候補の数ではなく
-    採用件数ぶんの回数だけ計算すれば済ませるための契約。
-    """
-    edges = {"a": [0], "b": [1], "c": [2]}
-    selected = route_diversity.select_diverse_by_overlap(
-        [], route_diversity.EdgeSetOverlap(edges.__getitem__, DIVERSE_LENGTHS, 3), [1.0], max_count=3,
-        tie_groups=[["a", "b", "c"]], prefer=lambda remaining, chosen: list(reversed(remaining)),
-    )
-    # 1度だけ決めるなら c, b, a。
-    assert selected == ["c", "a", "b"]
-
-
-def test_select_diverse_drops_candidates_passed_over_before_an_acceptance():
-    """採用した候補より前で飛ばしたものは、そのグループの残り候補から外れる。"""
-    edges = {"a": [0], "b": [1], "c": [2]}
-    selected = route_diversity.select_diverse_by_overlap(
-        [], route_diversity.EdgeSetOverlap(edges.__getitem__, DIVERSE_LENGTHS, 3), [1.0], max_count=3,
-        is_compatible=lambda item, chosen: item != "c",
-        tie_groups=[["a", "b", "c"]],
-        prefer=lambda remaining, chosen: ["c", *[x for x in remaining if x != "c"]],
-    )
-    assert selected == ["a", "b"]

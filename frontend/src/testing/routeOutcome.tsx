@@ -77,22 +77,19 @@ export function renderOutcome({
   results = resultsOf(),
   generation = generationOf(),
   splice = { panel: null },
-  mobile = null,
 }: {
   results?: RouteResults;
   generation?: Generation;
   splice?: Splice;
-  /** スマホの板に置くときの部品（PC は null）。 */
-  mobile?: ComponentProps<typeof RouteOutcome>["mobile"];
 } = {}) {
   render(
     <RouteOutcome
       results={results}
       generation={generation}
       splice={splice}
-      profileLayers={{ ids: ["elevation"], toggle: vi.fn() }}
+      profileLayers={{ ids: ["elevation"], avoidance: { levels: [], rows: [] }, toggle: vi.fn() }}
+      lens="unselected"
       mapTheme="light"
-      mobile={mobile}
     />,
   );
   return { results, splice };

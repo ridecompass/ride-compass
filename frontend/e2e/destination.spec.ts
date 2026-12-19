@@ -9,7 +9,11 @@ import {
   openMobileSheet,
   answerPlaceSearch,
   choosePlace,
+  doneJobFixture,
+  MOBILE_VIEWPORT,
   OJI_CANDIDATE,
+  routeGenerateResponseFixture,
+  setDistance,
 } from "./fixtures";
 
 const DESTINATION = translate("common.pin.destination");
@@ -74,9 +78,9 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
   expect(distance(destination, target)).toBeLessThan(distance(OJI_CANDIDATE, target) / 20);
 });
 
-// 地点を探す小窓を開いている間は、外の押下をブラウザの当たり判定で止める（地図の canvas に押下が届かない）。単体テストの代役の地図は
-// 当たり判定を持たないので、ここで見る。
-test("小窓を開いたまま地図を押すと小窓を閉じるだけで地点を置かず、閉じてから押すと置く", async ({ page }) => {
+// 地点を探す小窓を開いている間の外の押下は、閉じるだけで地図に届かない。実ブラウザの MapLibre が DOM の押しから地図の押しを作る所まで
+// 止まることを、ここで見る。
+test("探す小窓を開いたまま地図を押すと小窓を閉じるだけで、閉じてから押すと地点の小窓を開く", async ({ page }) => {
   await openMapApp(page);
   await chooseShape(page, "destination");
   await page.getByRole("button", { name: UNSET_ROW, exact: true }).click();
@@ -85,14 +89,13 @@ test("小窓を開いたまま地図を押すと小窓を閉じるだけで地�
   const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const at = { x: canvas.x + canvas.width * 0.75, y: canvas.y + canvas.height / 2 };
 
+  const spot = page.locator(".maplibregl-popup");
   await page.mouse.click(at.x, at.y);
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: UNSET_ROW, exact: true })).toBeVisible();
+  await expect(spot).toHaveCount(0);
 
   await page.mouse.click(at.x, at.y);
-  await expect(
-    page.getByRole("button", { name: destinationRow(translate("route.points.mapPlaced")), exact: true }),
-  ).toBeVisible();
+  await expect(spot.getByRole("button", { name: translate("map.popup.spotDestination"), exact: true })).toBeVisible();
 });
 
 /**
@@ -187,3 +190,64 @@ test("モバイル: 小窓を開いている間の「戻る」は小窓だけを
   await page.goBack();
   await expect(page).toHaveURL("about:blank");
 });
+
+// 観点1（押せる）: 生成を待つ間に開いた地点の検索（スマホは全面の画面、PC は小窓）があっても、押した「生成」の結果の窓は
+// その前に出て、閉じられる。閉じたあとも、地点の検索は開いたまま残る。
+for (const [layout, viewport] of [
+  ["スマホ", MOBILE_VIEWPORT],
+  ["PC", null],
+] as const) {
+  test(`${layout}: 生成を待つ間に地点の検索を開いても、候補0件の理由の窓がその前に出て閉じられる`, async ({ page }) => {
+    if (viewport) await page.setViewportSize(viewport);
+    let releaseJob: () => void = () => {};
+    const jobReleased = new Promise<void>((resolve) => {
+      releaseJob = resolve;
+    });
+    await openMapApp(page, {
+      routes: (page) =>
+        page.route("**/api/routes/generate/*", async (route) => {
+          await jobReleased;
+          await route.fulfill({
+            json: doneJobFixture({ ...routeGenerateResponseFixture(), routes: [], no_candidates_reason: "候補なし" }),
+          });
+        }),
+    });
+    const sheet = await openMobileSheet(page, "settings");
+    await setDistance(sheet, 20);
+    await sheet.getByRole("button", { name: translate("route.generate.name") }).click();
+    const origin = translate("common.pin.origin");
+    await sheet
+      .getByRole("button", { name: new RegExp(`^${translate("route.pointRow.name", { title: origin, name: "" })}`) })
+      .click();
+    const searchBox = page.getByRole("searchbox", { name: translate("route.search.input", { title: origin }) });
+    await searchBox.fill("浅草");
+    // 窓が開くと後ろは読み上げの木から外れて役割で引けないので、開く前に要素をつかんでおく。
+    const searchInput = (await searchBox.elementHandle())!;
+
+    releaseJob();
+    const notice = page.getByRole("dialog", { name: translate("route.generation.noticeTitle.empty") });
+    const close = notice.getByRole("button", { name: translate("common.close") });
+    await expect(close).toBeVisible();
+    const onTop = await close.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return hit !== null && el.contains(hit);
+    });
+    expect(onTop).toBe(true);
+    // 窓が開いている間は後ろの当たり判定が切られ（`pointer-events: none`）、重ならない所の小窓は当たり判定では見えないので、
+    // 描く順で比べる。body の直下へ出た層どうしは、計算後の`z-index`、同じなら並びの後ろが前に描かれる。
+    const drawOrder = (el: Element) => {
+      let layer = el;
+      while (layer.parentElement !== document.body) layer = layer.parentElement!;
+      return [Number(getComputedStyle(layer).zIndex) || 0, [...document.body.children].indexOf(layer)];
+    };
+    const [noticeOrder, searchOrder] = await Promise.all([notice.evaluate(drawOrder), searchInput.evaluate(drawOrder)]);
+    expect(
+      noticeOrder[0] > searchOrder[0] || (noticeOrder[0] === searchOrder[0] && noticeOrder[1] > searchOrder[1]),
+    ).toBe(true);
+
+    await close.click();
+    await expect(notice).toBeHidden();
+    await expect(searchBox).toHaveValue("浅草");
+  });
+}

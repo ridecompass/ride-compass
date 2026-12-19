@@ -8,7 +8,7 @@ import { RideZoomIcon } from "@/components/ui/icons/icons";
 import { ZoomInIcon, ZoomOutIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
 import { LENS_LINK_CLASS, LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
-import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
+import { useMapOverlayEdge } from "@/hooks/useMapOverlayEdge";
 
 import { headingOf } from "../mapHeading";
 import { nearestRideZoomStep, RIDE_ZOOM_STEPS } from "../MapView/rideZoom";
@@ -49,6 +49,7 @@ export default function MapNavigationControl({
   ride,
 }: MapNavigationControlProps) {
   const t = useTranslations("map.navigation");
+  const mapOverlayEdge = useMapOverlayEdge();
   const heading = headingOf(bearing);
   // 北が上でないことを縁で示す（走行モードの間は、進む向きが上の間）。
   const turned = ride !== null ? ride.headingUp : heading.degrees !== 0;

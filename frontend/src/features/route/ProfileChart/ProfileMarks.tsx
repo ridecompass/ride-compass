@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import { Fragment, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useState, type CSSProperties, type RefObject } from "react";
 
 import { pinMarkName } from "@/components/PinMark/PinMark";
 import PointMark from "@/components/PinMark/PointMark";
@@ -9,7 +9,7 @@ import { formatJstHourMinute } from "@/lib/time";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 
 import { placeArrivalLabels, type Box, type LabelShift } from "./arrivalLabels";
-import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, profileTextClass } from "./profileScale";
+import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, profileTextClass, type ProfileView } from "./profileScale";
 
 /** 置いた経由地を通る所のルートの上の距離と、そこへ着く見込みの時刻（計画の時刻が欠けていればnull）。 */
 export type ProfileWaypoint = { readonly km: number; readonly arrivalAt: Date | null };
@@ -34,10 +34,12 @@ const insideChart = (at: string, sizePx: number) =>
 export type ValueTick = { readonly y: number; readonly label: string };
 
 interface ProfileMarksProps {
+  /** 印を重ねる図の枠。着く時刻の札は、この枠の中で値の目盛りを避けて置く。 */
+  chartRef: RefObject<HTMLDivElement | null>;
   /** 距離を描画の横座標へ。 */
   xOf: (km: number) => number;
-  /** 横軸の右端の距離。 */
-  widthKm: number;
+  /** 図の幅に見せている範囲。外の経由地と現在地の印は出さない。 */
+  view: ProfileView;
   waypoints: readonly ProfileWaypoint[];
   /** 走行中の現在地の距離（ルートの長さの中へ寄せたもの）。走行中でなければnull。 */
   travelledKm: number | null;
@@ -46,11 +48,12 @@ interface ProfileMarksProps {
   riding: boolean;
 }
 
-/** 道のりの図の上に重ねる印と文字（経由地の番号・現在地の丸・値の目盛り・距離の目盛り）。図の絵（SVG）は横へ伸ばして
+/** 道のりの図の上に重ねる印と文字（経由地の番号・現在地の丸・値の目盛り）。図の絵（SVG）は横へ伸ばして
  * 描くので、形の崩れる印と文字は図の上へ重ねた要素で出す。 */
 export default function ProfileMarks({
+  chartRef,
   xOf,
-  widthKm,
+  view,
   waypoints,
   travelledKm,
   progressMarkY,
@@ -66,12 +69,11 @@ export default function ProfileMarks({
       ? null
       : tFigures("arrival", { time: formatJstHourMinute(arrivalAt) }),
   );
-  const axisRef = useRef<HTMLDivElement>(null);
   // 札の大きさは文字と文字の大きさで決まり、描いてからでないと分からないので、描いたあとに測って置き直す。
   const [shifts, setShifts] = useState<readonly LabelShift[]>([]);
-  const layoutKey = `${widthKm}|${riding}|${waypoints.map(({ km }, index) => `${km}:${arrivals[index]}`).join(",")}`;
+  const layoutKey = `${view.startKm}-${view.endKm}|${riding}|${waypoints.map(({ km }, index) => `${km}:${arrivals[index]}`).join(",")}`;
   useIsomorphicLayoutEffect(() => {
-    const chart = axisRef.current?.parentElement;
+    const chart = chartRef.current;
     if (!chart) return;
     const place = () => {
       const origin = chart.getBoundingClientRect();
@@ -105,9 +107,13 @@ export default function ProfileMarks({
     return () => observer.disconnect();
   }, [layoutKey]);
 
+  // 印は図の内側へ寄せて置くので、見せている範囲の外の地点は図の縁に寄った偽の位置に出てしまう。
+  const inView = (km: number) => km >= view.startKm && km <= view.endKm;
+
   return (
     <>
       {waypoints.map(({ km }, index) => {
+        if (!inView(km)) return null;
         const travelled = travelledKm !== null && km <= travelledKm;
         const arrival = arrivals[index];
         const left = `${(xOf(km) / PROFILE_VIEW_WIDTH) * 100}%`;
@@ -160,7 +166,7 @@ export default function ProfileMarks({
           </Fragment>
         );
       })}
-      {travelledKm !== null && (
+      {travelledKm !== null && progressMarkY !== null && inView(travelledKm) && (
         <span
           role="img"
           aria-label={tc("here")}
@@ -171,7 +177,7 @@ export default function ProfileMarks({
           )}
           style={{
             ...insideChart(`${(xOf(travelledKm) / PROFILE_VIEW_WIDTH) * 100}%`, PROGRESS_MARK_PX),
-            top: `${((progressMarkY ?? PROFILE_VIEW_HEIGHT / 2) / PROFILE_VIEW_HEIGHT) * 100}%`,
+            top: `${(progressMarkY / PROFILE_VIEW_HEIGHT) * 100}%`,
           }}
         />
       )}
@@ -185,21 +191,6 @@ export default function ProfileMarks({
           {tick.label}
         </span>
       ))}
-      {/* 距離の目盛りも、縦の目盛りと同じ札にし、グラフの色の上で読めるようにする。結果の図では図のすぐ下の段（1rem）に置き、棒に重ねない。 */}
-      <div
-        ref={axisRef}
-        className={cn(
-          "pointer-events-none absolute inset-x-1 flex justify-between",
-          riding ? "bottom-0" : "top-full h-4 items-center",
-        )}
-      >
-        <span data-profile-text className={cn(LABEL_CLASS, profileTextClass(riding))}>
-          0
-        </span>
-        <span data-profile-text className={cn(LABEL_CLASS, profileTextClass(riding))}>
-          {widthKm.toFixed(1)}km
-        </span>
-      </div>
     </>
   );
 }

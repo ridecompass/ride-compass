@@ -19,12 +19,14 @@
 | `features/map/MapView/MapView.tsx`（静的レイヤーの箇所のみ） | 画面の状態をsceneの入力へ渡し、組んだ宣言を地図へ当てる配線。レイヤーの描画コードは持たない |
 | `features/map/MapView/useMapScene.ts` | 地図に載るもの全部の入力から scene を組む唯一の口と、そこから押せるレイヤーを引く |
 | `components/BaseMap/maplibreWorker.ts` | MapLibreのWorkerの場所を、ビルド前に静的配信へ複製したもの（`scripts/copy-maplibre-worker.mjs`）へ向ける。地図を作る前に呼ばないと、Workerがバンドラの解決できないURLを読みに行き、スタイル処理とタイル取得が止まる |
-| `components/BaseMap/baseMap.ts` | 基礎地図のスタイル・出典の表記・MapLibreの部品の日本語の文言で地図を作る（`components/BaseMap/baseMap.ts: createBaseMap`）。一般の地図（`MapView.tsx`）・全体図・小さな静的地図が使い、載せるものは呼ぶ側が当てる。読み込み中の札を外す時（[初期表示の読み込み中の札](#初期表示の読み込み中の札initialtilesloading)）と、地図がスタイルを一度でも取れたか・一度でも描けたかの印（`components/BaseMap/baseMap.ts: hasBaseMapStyle`・`components/BaseMap/baseMap.ts: hasBaseMapLoaded`。`mapStyleOps.ts`の、読み込みを待って実行する口が読む）と、地図をずらし始める幅（`components/BaseMap/baseMap.ts: TAP_TOLERANCE_PX`。MapLibre の`clickTolerance`へ渡す）もここが持ち、押したかの判断（`mapGestures.ts`）が同じ値を読む。全体図（`features/map/MapOverview/MapOverview.tsx`）は`inset`で、操作を受けず出典の表記を持たない地図として作る（出典は同じ画面の本体の地図が出す）。基礎地図の文字は薄れさせずに出し入れする（MapLibre の`fadeDuration`を0にする）——薄れる間は地図全体を描き直し続けるので、ずらすたびに操作が重くなる |
+| `components/BaseMap/baseMap.ts` | 基礎地図のスタイル・出典の表記・MapLibreの部品の日本語の文言で地図を作る（`components/BaseMap/baseMap.ts: createBaseMap`）。一般の地図（`MapView.tsx`）・全体図・小さな静的地図が使い、載せるものは呼ぶ側が当てる。読み込み中の札を外す時（[初期表示の読み込み中の札](#初期表示の読み込み中の札initialtilesloading)）と、地図をずらし始める幅（`components/BaseMap/baseMap.ts: TAP_TOLERANCE_PX`。MapLibre の`clickTolerance`へ渡す）もここが持ち、押したかの判断（`mapGestures.ts`）が同じ値を読む。全体図（`features/map/MapOverview/MapOverview.tsx`）は`inset`で、操作を受けず出典の表記を持たない地図として作る（出典は同じ画面の本体の地図が出す）。基礎地図の文字は薄れさせずに出し入れする（MapLibre の`fadeDuration`を0にする）——薄れる間は地図全体を描き直し続けるので、ずらすたびに操作が重くなる |
+| `components/BaseMap/baseMapStage.ts` | 地図がスタイルを一度でも取れたか・一度でも描けたかの印（`components/BaseMap/baseMapStage.ts: hasBaseMapStyle`・`components/BaseMap/baseMapStage.ts: hasBaseMapLoaded`）。`baseMap.ts`が付け、`mapStyleOps.ts`の、読み込みを待って実行する口が読む。`maplibre-gl`を実行時に読まないので、MapLibre の代役（`frontend/src/testing/mapTrace/recordingMap.ts`）も同じ関数で印を付ける |
 | `components/BaseMap/basemapStyle.ts` | 基礎地図のスタイルの住所（`components/BaseMap/basemapStyle.ts: BASEMAP_STYLE_URL`）。地図ライブラリを読み込まないので、E2E（`frontend/e2e/apiMocks.ts`）も配信元への要求を差し替えるのに読む |
 | `components/BaseMap/StaticMap.tsx` | 線の範囲へ寄せて出す小さな基礎地図の枠（地図を作る・描けるまで読み込み中の札・範囲へ寄せる・片付け）。地点の検索の候補の地図（`features/route/PlaceSearch/CandidatesMap.tsx`）と走行ログの地図（`features/map/RideTrackMap/RideTrackMap.tsx`）が使い、載せるもの（印・線）は呼ぶ側が作った地図へ当てる。線が変わったら地図を作り直す |
 | `components/BaseMap/MapLoadingBadge.tsx` | 基礎地図が描けるまで地図の中央に出す読み込み中の札（一般の地図・全体図・小さな静的地図が使う） |
 | `components/BaseMap/locationMark.ts` | 現在地の印の要素（青い点と白い縁、スマホが向いている方角の扇形）。一般の地図の走行モード（`useRideFollow.ts`）と地点の検索の候補の地図が使う |
-| `features/map/layers/mapStyleOps.ts` | 地図インスタンスへの低水準操作（スタイル読み込み後の実行・面レイヤーの差し込み位置・基礎地図の細い道の縁取りの描き替え・基礎地図の見え方・ズーム依存のicon-size式）。このアプリのどのレイヤーかを知らないものだけを置く |
+| `features/map/layers/mapStyleOps.ts` | 地図インスタンスへの低水準操作（スタイル読み込み後の実行・面レイヤーの差し込み位置・基礎地図の細い道の縁取りの描き替え・基礎地図の道の線の層のまとめ・基礎地図の見え方・ズーム依存のicon-size式）。このアプリのどのレイヤーかを知らないものだけを置く。まとめる前の配信元の層は`features/map/layers/mapStyleOps.ts: deliveredBasemapLayers`が返す |
+| `features/map/layers/basemapRoadLines.ts` | 基礎地図の道の線の層のうち、描いた画素を変えずにまとめられる組と、まとめた層の形を求める（`features/map/layers/basemapRoadLines.ts: mergeRoadLines`）。地図を触らない |
 
 ## 表示層の実装（`scene/applyMapScene.ts`）
 
@@ -33,6 +35,14 @@
 `scene/groups/*.ts`は色分け式・分類の**宣言**のみを持ち、
 DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの入力へ渡すだけで、
 レイヤーを直接は触らない。
+
+**ソース・レイヤーは、足すたびの地図全体の検査を外して足す。** `Map.addSource`・`Map.addLayer`は検査を外す引数を持たず、
+足すたびに地図全体を書き出して検査するので、層の数の2乗で時間が伸びる。`applyMapScene`は
+`Map.style`の足す口へ`{ validate: false }`を渡し、`Map`の足す口と同じく`_update(true)`（MapLibreの`@internal`の口）で
+描き直させる。検査を外した足す口は誤った式の層で例外を投げるので、`applyMapScene`はそれを拾って地図の誤りの出来事
+（`map.on("error")`）にし、その1つだけを載せずに残りを足し続ける。宣言の誤りは`scene.allLayers.contract.test.ts`が出せるものを全部出した状態の宣言をMapLibreの検査に通して見る。
+`Map.style`と`_update`の名前や形が変わると、本物の`Map`を`features/map/scene/applyMapScene.ts: MapSceneTarget`として渡す所が
+型検査で落ち、振る舞いは`e2e/recording-map.spec.ts`が本物の地図で見る。
 
 **記号の絵もsceneが宣言し、地図に同じidの絵が無いときだけ足す。** 記号のレイヤーが名指す絵は、そのレイヤーを
 宣言するグループがsceneの`images`として返し、`applyMapScene`が記号のレイヤーより先に足す。足すかは前回の宣言ではなく
@@ -94,6 +104,14 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 より細い道が目立って地図の釣り合いが崩れるので、その比を割らない範囲で明るさを留める。色別標高図はタイルの画素ごとに
 色が違うので、そこでは測らない。層はidで名指す——縁取りかどうかはスキーマの語彙（`class`）では分からず、配信元のスタイルの
 層の並びにしか無い。スタイルが層を改名すると黙って当たらなくなる。
+
+**基礎地図の道の線は、描いた画素を変えずに層の数を減らす**。MapLibreは層ごと・タイルごとに描く手間がかかるので、絞り込みだけが違う
+道の線の層が並ぶほど地図を動かすのが重くなる。`prepareBasemap`は細い道の縁取りを描き替えたあと、並びが続く道の線の層のうち
+まとめても描いた画素が変わらない組を、組の最後の層の位置で1つの層に置き換える（組の決め方は`features/map/layers/basemapRoadLines.ts: mergeRoadLines`）。
+層ごとに違う値は道の種類（`class`）で引く式にし、層の前後は`line-sort-key`で保つ。地物ごとに引く値のうちズームでも変わるものは、
+MapLibreがタイルのズームとその1つ上でだけ求めて間を結ぶので、ズームの区切りが整数でない値を持つ層はまとめない（まとめるとその前後の
+ズームで太さ・濃さが変わる）。まとめた層のidは元の層のidを`+`でつないだもので、元の層のidで基礎地図の層を名指す処理
+（道の太さの読み取り等）は、まとめる前の配信元の層を読む。
 
 同じ`prepareBasemap`が、基礎地図の店・施設（`source-layer`が`poi`のレイヤー全部。libertyでは`poi_r1`・`poi_r7`・
 `poi_r20`・`poi_transit`）の配信元の絞りを記録する。**このアプリの点の層の行が出ている間だけ、同じ種類の基礎地図の印を隠す**
@@ -201,9 +219,9 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 
 ## MapLibreの式を組むときの前提
 
-**スタイル式の誤りは例外にならない。** `addLayer`や`setPaintProperty`が式を受け付けなくても
+**スタイル式の誤りは例外にならない。** `applyMapScene`が足すときや`setPaintProperty`が式を受け付けなくても
 JSの例外は飛ばず、`map.on("error")`にしか出ない。画面上は**そのレイヤーだけが黙って
-描かれない**。記録用の代役地図は式を検証しないため、`scene/scene.allLayers.contract.test.ts`が
+描かれない**。足すときは検査を外すので、層を作るときに投げない誤りは`map.on("error")`にも出ない。記録用の代役地図は式を検証しないため、`scene/scene.allLayers.contract.test.ts`が
 出せるものを全部出した状態の宣言（凡例の絞り込みを含む）をMapLibreと同じ版のstyle検証
 （`@maplibre/maplibre-gl-style-spec: validateStyleMin`）へ通す。実際のアプリの配線（カタログ・
 保存されたレイヤーのON/OFFから組まれたもの）が本物の地図の`addLayer`を通ることは、

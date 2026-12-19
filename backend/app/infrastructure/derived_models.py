@@ -247,10 +247,13 @@ class EdgeLandcoverRow(_EdgeKey, _Landcover, Base):
 
 
 class EdgeCountsRow(_EdgeKey, _Counts, Base):
-    """区間に付く数（交差点・停止要因）。全区間が行を持つ。"""
+    """区間に付く数（交差点・停止要因）と、区間の上の柵・車止め等の点の種類。全区間が行を持つ。"""
 
     __tablename__ = "edge_counts"
     __table_args__ = (_edge_key("edge_counts"), *_count_checks("edge_counts"), {"info": DERIVED})
+
+    #: 区間の上（途中と両端）の点のタグ`barrier`の値（2つ以上あれば全部を`domain/attributes.py: VALUE_SEPARATOR`でつなぐ）。
+    barrier: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 def _minutes_check(table: str, start: str, end: str) -> CheckConstraint:
@@ -398,6 +401,25 @@ class WayDirectionRow(_WayKey, Base):
 
     #: 上下線が分かれた道の片側か。
     divided: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
+class WayBicycleRouteRow(_WayKey, Base):
+    """道が入っている自転車ルートの関係。関係に入った道だけが行を持つ（行と列が無いときの意味は
+    docs/modules/backend/static-road-attributes.md「値が無ければNULL」）。"""
+
+    __tablename__ = "way_bicycle_routes"
+    __table_args__ = ({"info": DERIVED},)
+
+    #: 道の自分のルートと束ねる親（`domain/bicycle_routes.py`の決まりの言葉）の関係の id（昇順）。
+    route_relation_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
+    #: 自分のルートと束ねる親の種類（`network`）の全部（`domain/attributes.py: VALUE_SEPARATOR`でつなぐ）。
+    route_network: Mapped[str | None] = mapped_column(String, nullable=True)
+    #: 入っている関係ごとの名前（`name`。`route_relation_ids`と同じ並びで、名前の無い関係の要素は値が無い）。
+    route_names: Mapped[list[str | None]] = mapped_column(ARRAY(String), nullable=False)
+    #: 自分のルートに自転車のルートがあるか。
+    in_bicycle_route: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    #: 自分のルートに MTB のルートがあるか。
+    in_mtb_route: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 
 class NodeKindRow(Base):

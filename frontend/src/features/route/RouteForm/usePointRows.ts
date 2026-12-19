@@ -1,6 +1,7 @@
 import { pointNames } from "@/features/route/pointNames";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { usePlaceAreas } from "@/features/route/usePlaceAreas";
+import { pointSequence, samePointTarget } from "@/features/route/usePointPlacement";
 import { pointCandidate } from "@/lib/placeCandidate";
 import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 
@@ -30,32 +31,26 @@ export function usePointRows({ conditions, origin, originManual, originLocated, 
     areas: { origin, areaOf },
   });
 
-  const targets: PointTarget[] = [
-    { role: "origin" },
-    ...waypoints.map((_, index) => ({ role: "waypoint" as const, index })),
-    ...(loop ? [] : [{ role: "destination" as const }]),
-  ];
-  const rowNames: (string | null)[] = [
-    originLocated ? names.origin : null,
-    ...names.waypoints,
-    ...(loop ? [] : [destination === null ? null : names.destination]),
-  ];
-  const rowPoints: (Coordinates | null)[] = [originPlaced, ...waypoints, ...(loop ? [] : [destination])];
-
-  const isSelected = (target: PointTarget) =>
-    target.role === selected.role &&
-    (target.role !== "waypoint" || (selected.role === "waypoint" && target.index === selected.index));
+  const sequence = pointSequence(loop, { origin: originPlaced, waypoints, destination });
+  const targets = sequence.map((slot) => slot.target);
+  const rowPoints = sequence.map((slot) => slot.at);
+  const rowNames = pointSequence<string | null>(loop, {
+    origin: originLocated ? names.origin : null,
+    waypoints: names.waypoints,
+    destination: destination === null ? null : names.destination,
+  }).map((slot) => slot.at);
+  const isSelected = (target: PointTarget) => samePointTarget(target, selected);
 
   const selectedIndex = targets.findIndex(isSelected);
   // 選んでいる行に置いている地点を、保存する形で（探して置いた地点はその候補のまま、地図で置いた地点は辺りを名前と辺りにする）。
+  const selectedAt = selectedIndex < 0 ? null : rowPoints[selectedIndex];
+  const selectedName = selectedIndex < 0 ? null : rowNames[selectedIndex];
+  const selectedFound = selectedAt === null ? null : selected.role === "origin" ? originFound : foundAt(selectedAt);
   const selectedPlaced = ((): PlaceCandidate | null => {
-    const at = selectedIndex < 0 ? null : rowPoints[selectedIndex];
-    const name = selectedIndex < 0 ? null : rowNames[selectedIndex];
-    if (at === null || name === null) return null;
-    const found = selected.role === "origin" ? originFound : foundAt(at);
-    if (found !== null) return found;
-    const area = areaOf(at);
-    return pointCandidate(at, area ?? name, area);
+    if (selectedAt === null || selectedName === null) return null;
+    if (selectedFound !== null) return selectedFound;
+    const area = areaOf(selectedAt);
+    return pointCandidate(selectedAt, area ?? selectedName, area);
   })();
 
   return { targets, rowNames, isSelected, selectedPlaced };

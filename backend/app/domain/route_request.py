@@ -12,6 +12,7 @@ from pydantic import Field
 from pydantic_core import PydanticCustomError
 
 from app.domain.cost_preference import CostPreference
+from app.domain.map_marks import RideBandMark
 from app.domain.model_settings import ModelSettings
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.route import Coordinates
@@ -20,10 +21,6 @@ from app.domain.route import Coordinates
 # 長時間止まりうる。30km規模までの検証実績に余裕を見た値。経由地・目的地は出発地からこの
 # 距離の中に置く。
 MAX_ROUTE_DISTANCE_KM = 100
-# 都心の出発地でも、同時に動く生成の上限の本数がそろって探索範囲を読める全長の目標（km）。探索範囲の区間数は目標の
-# 2乗で増え、これを超える目標はほかの生成と重なると`services/graph_service.py: SearchMemory`の予算を超えて混み合いで
-# 断られうる。受け付けは`MAX_ROUTE_DISTANCE_KM`まで残し、画面の全長の目標の説明がこの値を出す。
-BUSY_SAFE_DISTANCE_KM = 60
 # 経由地の数の上限。経由地ごとにレグの探索が1本増える。
 MAX_WAYPOINTS = 8
 # 区間の乗り換えで受け取るEdge idの上限。1本の候補が数百Edgeで、区間を差し替えても
@@ -39,7 +36,7 @@ MAX_ROUTES = 15
 ASSUMED_SPEED_KMH = 20.0
 MIN_ASSUMED_SPEED_KMH = 5.0
 MAX_ASSUMED_SPEED_KMH = 60.0
-# 巡航速度の値の範囲。速度を受けるどの入口（ルート生成・地図の配信・道の窓）もこの型で書く。範囲の検査は
+# 巡航速度の値の範囲。速度を受けるどの入口（ルート生成・地図の配信）もこの型で書く。範囲の検査は
 # NaN・無限大も断る。
 AssumedSpeedKmh = Annotated[float, Field(ge=MIN_ASSUMED_SPEED_KMH, le=MAX_ASSUMED_SPEED_KMH)]
 
@@ -128,5 +125,7 @@ class RequestedConditions:
     # 避け方を選べる行→段（`domain/road_avoidance.py: resolve_road_avoidance`が今の行へ揃える）。
     road_avoidance: Mapping[str, AvoidanceLevel]
     assumed_speed_kmh: float
+    # 地図に描いた印（今は走りたい帯だけ。要求の並び）。
+    map_marks: tuple[RideBandMark, ...]
     # 生成が読む較正値・区分・軸の定義の写し。生成の間はこれだけを読み、管理APIが書いた全体を読み直さない。
     settings: ModelSettings

@@ -28,7 +28,7 @@ import {
   renderSplice,
   serveSpliceEvaluations,
   startEditing,
-  tapStretch,
+  swapStretch,
 } from "@/testing/spliceSession";
 import { translate } from "@/i18n/config";
 
@@ -43,7 +43,7 @@ describe("作成", () => {
   it("評価の間は作成中で、評価した経路を元の候補と一緒に渡して編集を終える", async () => {
     const rendered = renderSplice();
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     const created = evaluated(ELSEWHERE);
     const pending = evaluations.deferred();
     let applying: unknown;
@@ -65,14 +65,14 @@ describe("作成", () => {
   it("作成中に地図の乗り換え先を押しても乗り換えない（押した時点の組み合わせで作って編集を閉じるので、押した乗り換えが黙って消える）", async () => {
     const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     const pending = evaluations.deferred();
     let applying: unknown;
     act(() => {
       applying = rendered.result.current.panel?.onApply();
     });
 
-    tapStretch(rendered);
+    swapStretch(rendered);
     expect(rendered.result.current.panel?.appliedCount).toBe(1);
 
     await act(async () => {
@@ -84,7 +84,7 @@ describe("作成", () => {
   it("差分を見た組み合わせは、作るときに投げ直さず、見た評価で作る", async () => {
     const rendered = renderSplice();
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     const created = evaluated(ELSEWHERE);
     evaluations.respond([created]);
 
@@ -107,13 +107,13 @@ describe("作成", () => {
     async ({ tapBetween, submitted }) => {
       const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
       await startEditing(rendered);
-      tapStretch(rendered);
+      swapStretch(rendered);
       const previewEvaluation = evaluations.deferred();
       let previewing: unknown;
       act(() => {
         previewing = rendered.result.current.panel?.onPreview();
       });
-      if (tapBetween) tapStretch(rendered);
+      if (tapBetween) swapStretch(rendered);
       const created = evaluated(ELSEWHERE);
       if (tapBetween) evaluations.respond([created]);
 
@@ -139,7 +139,7 @@ describe("作成", () => {
   it("作った経路が既にある候補と同じ道なら、作らずにその候補を渡す", async () => {
     const rendered = renderSplice();
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     evaluations.respond([evaluated(VIA_Q.edge_ids)]);
 
     await press(rendered.result.current.panel?.onApply);
@@ -150,7 +150,7 @@ describe("作成", () => {
   it("評価を待っている間に作り直して編集を始め直したら、作らず、始め直した編集を閉じない", async () => {
     const rendered = renderSplice();
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     evaluations.deferred();
     let applying: unknown;
     act(() => {
@@ -178,7 +178,7 @@ describe("作成", () => {
   ])("「$label」と、編集を続けたまま理由を出し、もう一度作れる", async ({ outcome, message }) => {
     const rendered = renderSplice();
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     outcome();
 
     await press(rendered.result.current.panel?.onApply);

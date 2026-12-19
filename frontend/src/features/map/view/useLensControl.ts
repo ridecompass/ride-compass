@@ -5,18 +5,13 @@ import { useTranslations } from "next-intl";
 import { useMemo, type ComponentProps } from "react";
 
 import type LensControl from "@/features/map/LensControl/LensControl";
-import {
-  lensMapLayerId,
-  THIN_ROADS_OMITTED_NOTICE,
-  type LayerDataStatusByLayer,
-} from "@/features/map/layers/mapLayers";
+import { lensMapLayerId, type LayerDataStatusByLayer } from "@/features/map/layers/mapLayers";
 import { UNSELECTED_LENS_ID, type LensId } from "@/lib/mapDisplay/routeStyleModes";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { costLensOptions } from "@/features/map/costLens";
 import { useLensTileUrl } from "@/features/map/lensTiles";
 import { windPreviousRunNotice } from "@/lib/previousRun";
 import { useStoredState } from "@/hooks/useStoredState";
-import type { RideConditions } from "@/features/map/regionApi";
 import type { useTimeFrames } from "@/features/map/useTimeFrames";
 import type { WayValueCondition } from "@/lib/mapDisplay/mapLens";
 import { countsAxis, DISABLED_LABEL } from "@/lib/costPreference";
@@ -39,19 +34,15 @@ interface LensControlInputs {
   speedKmh: number;
   /** 地図から上がる、レイヤーごとの取得の状態。 */
   mapLayerStatus: LayerDataStatusByLayer;
-  /** レンズのタイルが、今のズームで細い道を省いているか。 */
-  thinRoadsOmitted: boolean;
 }
 
 interface LensControlState {
-  /** 選んでいるレンズ（数えない軸を選んでいたら、選んでいない状態）。 */
+  /** 選んでいるレンズ（選べるレンズに無いものを選んでいたら、選んでいない状態）。 */
   lens: LensId;
   /** 数える軸が1つでもあるか。無い間は総合も数えない。 */
   totalCounted: boolean;
   /** 塗っているレンズのタイルのURL（`useLensTileUrl`）。 */
   lensTileUrl: string | null | undefined;
-  /** 地図の道の値を取る走る条件。 */
-  wayConditions: RideConditions;
   /** 周りの道を塗っているレンズが使う走る条件。 */
   lensConditions: readonly WayValueCondition[];
   control: ComponentProps<typeof LensControl>;
@@ -76,7 +67,6 @@ export function useLensControl({
   bearingDeg,
   speedKmh,
   mapLayerStatus,
-  thinRoadsOmitted,
 }: LensControlInputs): LensControlState {
   const t = useTranslations();
   const costCatalog = useCostAxisCatalog();
@@ -93,22 +83,19 @@ export function useLensControl({
     t("map.stored.lens"),
     UNSELECTED_LENS_ID,
   );
-  // 選んでいたレンズの軸をあとから数えなくしたら、選んでいない状態として扱う（選びは残し、数え直せばまた塗る）。
-  const lens = lensCounted(storedLens, costPreference, totalLens?.axisId, totalCounted)
-    ? storedLens
-    : UNSELECTED_LENS_ID;
-  const painted = surroundingsShown ? lens : null;
+  // 選べるレンズは、総合と、数える軸（無効の軸は地図のどこにも出さない）。
+  const selectable = lenses.filter((candidate) =>
+    lensCounted(candidate.lensId, costPreference, totalLens?.axisId, totalCounted),
+  );
+  // 選んでいたレンズが選べるレンズに無ければ（軸をあとから数えなくした・今の費用の軸の一覧に無い・一覧が届く前）、選んでいない
+  // 状態として扱う（選びは残し、また選べるようになれば塗る）。
+  const lens = selectable.some((candidate) => candidate.lensId === storedLens) ? storedLens : UNSELECTED_LENS_ID;
+  const painted = surroundingsShown && lens !== UNSELECTED_LENS_ID ? lens : null;
   // タイルは、全道路を塗っているレンズの分だけ取る（塗っていないレンズの値は地図に出ない）。
   const paintedLens = lenses.find((candidate) => candidate.lensId === painted);
   const wayConditions = useMemo(
-    () => ({
-      bearingDeg,
-      lensFrame: frames.lens,
-      roadSurfaceFrame: frames.roadSurface,
-      speedKmh,
-      paintedLensId: painted,
-    }),
-    [bearingDeg, frames.lens, frames.roadSurface, speedKmh, painted],
+    () => ({ lensFrame: frames.lens, roadSurfaceFrame: frames.roadSurface, speedKmh }),
+    [frames.lens, frames.roadSurface, speedKmh],
   );
   const lensTileUrl = useLensTileUrl(paintedLens, wayConditions, costPreference, totalLens?.axisId ?? null);
 
@@ -116,7 +103,6 @@ export function useLensControl({
     lens,
     totalCounted,
     lensTileUrl,
-    wayConditions,
     // 走る向きで塗りが変わるのは、走る向きを渡している走行中だけ。
     lensConditions: (paintedLens?.conditions ?? []).filter(
       (condition) => condition !== "bearing_deg" || bearingDeg !== null,
@@ -124,20 +110,13 @@ export function useLensControl({
     control: {
       lens,
       onLensChange: setLens,
-      // 選べるレンズは、総合と、数える軸（無効の軸は地図のどこにも出さない）。
-      axisOptions: costLensOptions(
-        lenses.filter((candidate) => lensCounted(candidate.lensId, costPreference, totalLens?.axisId, totalCounted)),
-      ),
+      axisOptions: costLensOptions(selectable),
       totalLabel: totalCounted ? (totalLens?.label ?? null) : null,
       legend: totalCounted ? lensLegend(lens, hasDetail, mapCatalog) : [],
       hasDetail,
-      caveat:
-        [
-          windPreviousRunNotice(paintedLens?.materialConditions.includes("at") ? frames.lensWindPreviousRunFrom : null),
-          paintedLens && thinRoadsOmitted ? THIN_ROADS_OMITTED_NOTICE : null,
-        ]
-          .filter((line) => line !== null)
-          .join(" ") || null,
+      caveat: windPreviousRunNotice(
+        paintedLens?.materialConditions.includes("at") ? frames.lensWindPreviousRunFrom : null,
+      ),
       catalogNotice: !costCatalog.loaded
         ? costCatalog.failed
           ? t("map.lens.catalogFailed")

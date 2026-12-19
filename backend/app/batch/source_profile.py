@@ -45,6 +45,10 @@ class Target:
         min_lat, min_lon, max_lat, max_lon = self.bbox
         return min_lat <= lat <= max_lat and min_lon <= lon <= max_lon
 
+    def first_inside(self, points: Iterable[tuple[float, float]]) -> tuple[float, float] | None:
+        """点（緯度, 経度）の並びのうち、範囲に入る最初の点。無ければNone。線や点の集まりは、点が1つでも範囲に入れば範囲に掛かる。"""
+        return next(((lat, lon) for lat, lon in points if self.contains(lat, lon)), None)
+
     def prefectures(self, points: Iterable[tuple[str, float, float]]) -> list[str]:
         """範囲に掛かる都道府県のコード。`points`は都道府県の中の点の (都道府県コード, 緯度, 経度) で、範囲の中に
         点を1つも持たない都道府県は、範囲が端に掛かっていても入らない。"""

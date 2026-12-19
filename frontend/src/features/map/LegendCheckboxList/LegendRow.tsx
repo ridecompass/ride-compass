@@ -41,13 +41,12 @@ export function useRowDescription(label: string, description: string | undefined
   };
 }
 
-/** 行の右端の▾（`toggle`）と、押すと行のすぐ下に開く`label`の説明（`description`）と凡例（`panel`）の置き場（`region`）。
- * どちらも無ければ▾を出さない。説明は凡例の上に置き、行の名前にそろえて字下げする。 */
-export function useRowDetails(label: string, description: string | undefined, panel: ReactNode) {
+/** 行の右端の▾（`toggle`）と、押すと行のすぐ下に開く`label`の中身（`panel`）の置き場（`region`）。中身が無ければ▾を出さない。 */
+export function useRowDetails(label: string, panel: ReactNode) {
   const t = useTranslations("map.legend");
   const [open, setOpen] = useState(false);
   const id = useId();
-  if (!description && !panel) return { toggle: null, region: null };
+  if (!panel) return { toggle: null, region: null };
   return {
     toggle: (
       <Button
@@ -70,11 +69,6 @@ export function useRowDetails(label: string, description: string | undefined, pa
         aria-label={t("rowDetails", { label })}
         className="mt-0.5 mb-1.5 ml-9 pl-2 border-l-2 border-border"
       >
-        {description && (
-          <p className={cn(textVariants({ variant: "hint" }), "mb-1.5 whitespace-normal")}>
-            <GuideText text={description} />
-          </p>
-        )}
         {panel}
       </div>
     ),

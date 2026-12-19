@@ -1,6 +1,6 @@
 /**
  * 走行モードのボタン（`features/ride/RideModeButton/RideModeButton.tsx`）——入切を示し、走行モードの間に
- * 押すと案内を終えるか、休む（休んでいれば続きから走る）かを選ばせ、始められなかった理由と、画面を点けたままにできない端末であることを横に出す。
+ * 押すと案内を終えるか、休む（休んでいれば続きから走る）かを選ばせ（押し直すと選ばずに閉じる）、始められなかった理由と、画面を点けたままにできない端末であることを横に出す。
  *
  * ここで見ないもの: 止まっている間に押すと始めること・走っている間に押して休む・案内を終えること・入切の `aria-pressed` → `app/page.rideControl.test.tsx`、
  * スマホの向きを読む許しを求め直す札 → `page.ride.test.tsx`
@@ -19,6 +19,7 @@ function props(overrides: Partial<Props> = {}): Props {
   return {
     status: "following",
     error: null,
+    onDismissError: () => {},
     screenWakeLock: "off",
     onRequestHeading: null,
     onPress: () => {},
@@ -48,6 +49,19 @@ describe("RideModeButton", () => {
     expect(handlers.onPress).toHaveBeenCalledTimes(1);
     expect(handlers.onResume).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: translate("ride.resume") })).toBeNull();
+  });
+
+  it("選びを開いている間にボタンを押し直すと、何も選ばずに閉じる", async () => {
+    const handlers = { onPress: vi.fn(), onRest: vi.fn(), onResume: vi.fn() };
+    render(<RideModeButton {...props({ status: "resting", ...handlers })} />);
+    const button = screen.getByRole("button");
+
+    await userEvent.click(button);
+    await userEvent.click(button);
+
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: translate("ride.resume") })).toBeNull();
+    expect(Object.values(handlers).every((handler) => handler.mock.calls.length === 0)).toBe(true);
   });
 
   it("画面を点けたままにできない端末では、文を出し、閉じても印と読み上げの説明は残す。頼めていれば何も出さない", async () => {

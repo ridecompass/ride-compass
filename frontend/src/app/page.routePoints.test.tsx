@@ -183,10 +183,9 @@ describe("ルートの近くの点", () => {
     const asked = onBackend("GET", "/api/place-link", () => Response.json({ url: "https://maps.example/familymart" }));
     const familyMart = drawn("ファミリーマート");
     clickMap(ELSEWHERE, [familyMart]);
-    const link = await screen.findByRole("link", { name: "ファミリーマート" });
-    expect(link.closest("li")!.textContent).toBe(
-      `ファミリーマート${translate("common.mapPopup.offRoad")} ${translate("common.mapPopup.meters", { meters: "8" })}`,
-    );
+    const row = (await screen.findByRole("button", { name: "ファミリーマート" })).closest("li")!;
+    const link = await within(row).findByRole("link", { name: translate("common.mapPopup.openOutside") });
+    expect(row.textContent).toBe(`ファミリーマート${translate("common.mapPopup.offRoadShort", { meters: "8" })}`);
     // 外の地図のリンクは、点の名前と位置で backend に引いた先を開く。
     expect(link).toHaveAttribute("href", "https://maps.example/familymart");
     const [longitude, latitude] = (familyMart.geometry as GeoJSON.Point).coordinates;
@@ -219,23 +218,19 @@ describe("ルートの近くの点", () => {
         .drawnTileFeatures(SUPPLY)
         .find((feature) => feature.properties?.name === "ファミリーマート")!;
       clickMap(ELSEWHERE, [{ layer: SUPPLY, properties: familyMart.properties ?? {}, geometry: familyMart.geometry }]);
-      return (await screen.findByRole("link", { name: "ファミリーマート" })).closest("li")!.textContent;
+      return (await screen.findByRole("button", { name: "ファミリーマート" })).closest("li")!.textContent;
     };
+    const position = (distance: string) =>
+      `ファミリーマート${translate("common.mapPopup.ahead", { distance })}${translate("common.listSeparator")}${translate("common.mapPopup.offRoadShort", { meters: "11" })}`;
 
     // 行きの0.4kmの所。
     rideTo(139.704, 1000);
     await waitFor(() => expect(pointsOnMap()).toHaveProperty(SUPPLY));
-    expect(await familyMartPosition()).toBe(
-      `ファミリーマート${translate("common.mapPopup.fromHere")} ${translate("common.mapPopup.ahead", { distance: "100m" })}${translate("common.mapPopup.offRoad")} ${translate("common.mapPopup.meters", { meters: "11" })}`,
-    );
+    expect(await familyMartPosition()).toBe(position("100m"));
 
     // 折り返して帰りの1.3kmの所。
     rideTo(139.71, 2000);
     rideTo(139.707, 3000);
-    await waitFor(async () =>
-      expect(await familyMartPosition()).toBe(
-        `ファミリーマート${translate("common.mapPopup.fromHere")} ${translate("common.mapPopup.ahead", { distance: "200m" })}${translate("common.mapPopup.offRoad")} ${translate("common.mapPopup.meters", { meters: "11" })}`,
-      ),
-    );
+    await waitFor(async () => expect(await familyMartPosition()).toBe(position("200m")));
   });
 });

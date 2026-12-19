@@ -37,8 +37,8 @@ import {
   Paintbrush,
   PersonStanding,
   Plus,
+  SquareArrowOutUpRight,
   RotateCw,
-  Save,
   Search,
   Shield,
   SlidersHorizontal,
@@ -49,7 +49,6 @@ import {
   SunDim,
   Target,
   Thermometer,
-  TrafficCone,
   Trash,
   TriangleAlert,
   Volume2,
@@ -57,6 +56,7 @@ import {
   Wind,
   Zap,
   ZoomIn,
+  Focus,
   type LucideIcon,
 } from "lucide-react";
 import { LUCIDE_STROKE_WIDTH, type IconProps, type MapIconComponent } from "./icons";
@@ -92,12 +92,12 @@ export const SnowflakeIcon = fromLucide(Snowflake);
 export const ClearRoutesIcon = fromLucide(Trash);
 /** ルートを作る条件へ移る。 */
 export const ChangeConditionsIcon = fromLucide(SlidersHorizontal);
-/** 保存した設定を消す。 */
+/** 保存した地点・検索の履歴を消す。 */
 export const DeleteSavedIcon = fromLucide(Trash);
-/** いまの設定を名前を付けて保存する。 */
-export const SaveConditionsIcon = fromLucide(Save);
 /** 地点を保存する（まだ保存していない地点）。 */
 export const SavePlaceIcon = fromLucide(Star);
+/** 外の地図で開く。 */
+export const ExternalLinkIcon = fromLucide(SquareArrowOutUpRight);
 /** 保存した地点（塗った星。保存していない地点の`SavePlaceIcon`と対で、保存したかを形で見分ける）。 */
 export function SavedPlaceIcon({ size = 16 }: IconProps) {
   return <Star size={size} strokeWidth={LUCIDE_STROKE_WIDTH} fill="currentColor" />;
@@ -116,8 +116,6 @@ export const ListedIcon = fromLucide(Eye);
 export const UnlistedIcon = fromLucide(EyeOff);
 /** 負荷で道を塗る（「負荷の色分け」の入口）。 */
 export const BurdenPaintIcon = fromLucide(Paintbrush);
-/** 負荷（所要時間に足す代償）の量。 */
-export const BurdenIcon = fromLucide(TrafficCone);
 export const ShieldIcon = fromLucide(Shield);
 export const TargetIcon = fromLucide(Target);
 export const ClockIcon = fromLucide(Clock);
@@ -158,7 +156,9 @@ export const BackToNowIcon = fromLucide(History);
 /** 地点を住所・施設で探す。 */
 export const SearchPlaceIcon = fromLucide(Search);
 /** 選んだ区間へ地図を寄せる。 */
-export const ShowSectionOnMapIcon = fromLucide(ZoomIn);
+export const ShowSectionOnMapIcon = fromLucide(Focus);
+/** 今の拡大率では地図に描かない（拡大すると描く）。 */
+export const ZoomRequiredIcon = fromLucide(ZoomIn);
 /** Street View を開く地点と向きの矢印を出す（Google マップの Street View の人の形）。 */
 export const StreetViewIcon = fromLucide(PersonStanding);
 /** 編集で作ったルートの元にしたルートを見る。 */
@@ -167,5 +167,3 @@ export const ShowOriginIcon = fromLucide(CornerUpLeft);
 export const OverviewMapIcon = fromLucide(MapShape);
 /** 地図の層「歩行者用の道」（自転車を降りて歩く道）。 */
 export const FootpathIcon = fromLucide(Footprints);
-/** 施設の道からの距離（道を外れて歩く距離）。 */
-export const OffRoadDistanceIcon = fromLucide(Footprints);

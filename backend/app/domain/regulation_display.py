@@ -10,7 +10,7 @@ from typing import Any
 from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.legal_rules import TURN_PROHIBITED_RULES
 from app.domain.map_display import BICYCLE_RESTRICTION_LAYER_ID, MAP_LAYERS, REGULATION_REFERENCE_LAYER_ID
-from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY, REFERENCE_TEXT_PROPERTY
+from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY
 from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.traffic_regulation import REGULATION_SPECS, RegulationKind, RegulationPlace
 from app.domain.turn_signs import TURN_SIGN_BEARING_PROPERTY, TURN_SIGN_PROPERTY, TURN_SIGN_VALUES
@@ -29,9 +29,9 @@ TURN_SIGN_SETBACK_PX = 22
 #: ルートが守る規制の層の凡例の、規制の種類に当たらない通行禁止の縞の行の説明。
 LEGAL_STRIPE_DESCRIPTION = "自転車がいつも通れない道です。ルートは通りません。"
 #: 同じ凡例の、規制の種類の行の説明。行の名前は種類の宣言が持ち、説明は種類を描く絵（縞・一方通行の帯・曲がる所の標識）ごとに持つ。
-REGULATION_STRIPE_DESCRIPTION = "自転車が通れない道です。ルートは通りません（時間を決めた規制は、その時間に通る見込みのとき）。"
-ONE_WAY_BAND_DESCRIPTION = "決まった向きにだけ走れます。ルートは逆向きに走りません（時間を決めた規制は、その時間に通る見込みのとき）。"
-TURN_SIGN_DESCRIPTION = "交差点の手前の標識の矢印の向きにだけ曲がれます。ルートはほかの向きへ曲がりません。"
+REGULATION_STRIPE_DESCRIPTION = "自転車が通れない道で、ルートは通りません。"
+ONE_WAY_BAND_DESCRIPTION = "決まった向きにだけ走れ、ルートは逆に走りません。"
+TURN_SIGN_DESCRIPTION = "標識の矢印の向きにだけ曲がれ、ルートもそれに従います。"
 
 #: 規制の種類を地図に描く絵。区間の規制は、向きを持つ種類は一方通行の帯（`band`）、ほかは通れない道の縞（`stripe`）。曲がる所は
 #: 標識か印（`turn`）、区間の終わり（一時停止）は印（`stop`）。
@@ -47,12 +47,10 @@ REGULATION_REFERENCE_BAND_WIDTH_PX = 6
 REGULATION_REFERENCE_RING_WIDTH_PX = 2.5
 REGULATION_REFERENCE_STOP_RADIUS_PX = 3.5
 REGULATION_REFERENCE_TURN_RADIUS_PX = 6.5
-#: 参考の層を押したときの小窓の頭に出す断り。
-REGULATION_REFERENCE_NOTICE = "警察の交通規制情報（JARTIC）で、参考です。ルートと所要時間には使っていません。現地の標識に従ってください。"
 #: 参考の層の凡例の、種類を描く絵（縞・帯・一時停止の印・曲がる所の印）ごとの説明。時間を決めた規制も時刻によらず描く。
-REGULATION_REFERENCE_STRIPE_DESCRIPTION = "交通規制情報で、自転車が通れない道です（時間を決めた規制もいつも出します。押すと規制のかかる時間が分かります）。"
-REGULATION_REFERENCE_BAND_DESCRIPTION = "交通規制情報で、決まった向きにだけ走れる道です（時間を決めた規制もいつも出します。押すと規制のかかる時間が分かります）。"
-REGULATION_REFERENCE_STOP_DESCRIPTION = "交通規制情報で、自転車も一時停止する所です。"
+REGULATION_REFERENCE_STRIPE_DESCRIPTION = "交通規制情報で自転車が通れない道です。押すと規制のかかる時間が分かります。"
+REGULATION_REFERENCE_BAND_DESCRIPTION = "交通規制情報で一方通行の道です。押すと規制のかかる時間が分かります。"
+REGULATION_REFERENCE_STOP_DESCRIPTION = "交通規制情報で自転車も一時停止する所です。"
 REGULATION_REFERENCE_TURN_DESCRIPTION = "交通規制情報で、交差点へ入るこの道から曲がれる向きが決まっている所です。"
 
 _DATA_SOURCES = {layer_id: spec.data_source for layer_id, spec in MAP_LAYERS}
@@ -62,7 +60,7 @@ _DATA_SOURCES = {layer_id: spec.data_source for layer_id, spec in MAP_LAYERS}
 #: 層ごとの宣言（並びは地図の重なりと凡例の並び）の`roadLayer`は読む道の区間の線のタイルの名前で、層の絵の出所
 #: （`domain/map_display.py: MapLayerSpec.data_source`）。`kindProperty`は行（規制の種類）を引くプロパティで、種類の`values`はその値。
 #: `colors`は色の名前（`domain/display_palette.py: SEMANTIC_COLORS`）、`beside`は道の脇へずらして細く描く寸法（無ければ道の上に道の
-#: 太さで描く）、`turn`は曲がる所の描き方、`stop`は一時停止の丸、`tap`は押したときの小窓の文のプロパティと断り（無ければ押せない）、
+#: 太さで描く）、`turn`は曲がる所の描き方、`stop`は一時停止の丸、
 #: `rest`はどの種類の値でもない縞の行（無ければ描かない）。
 def regulation_display(reference_kinds: Collection[RegulationKind]) -> dict[str, Any]:
     """道に規制を描く層の描き方。`reference_kinds`は参考の層に描く規制の種類（警察の交通規制情報から取り込む種類）。"""
@@ -88,7 +86,6 @@ def regulation_display(reference_kinds: Collection[RegulationKind]) -> dict[str,
                          "values": {value: list(kinds) for value, kinds in TURN_SIGN_VALUES.items()},
                          "sizePx": TURN_SIGN_SIZE_PX, "setbackPx": TURN_SIGN_SETBACK_PX},
                 "stop": None,
-                "tap": None,
                 # 規制の種類に当たらない通行禁止（いつも通れない道）の縞の行。名前は決まりの名前を並べる。
                 "rest": {"label": "・".join(rule.label for rule in ALWAYS_EXCLUDED_RULES.values() if rule.regulation is None),
                          "description": LEGAL_STRIPE_DESCRIPTION},
@@ -110,7 +107,6 @@ def regulation_display(reference_kinds: Collection[RegulationKind]) -> dict[str,
                 "turn": {"style": "ring", "radiusPx": REGULATION_REFERENCE_TURN_RADIUS_PX,
                          "widthPx": REGULATION_REFERENCE_RING_WIDTH_PX},
                 "stop": {"radiusPx": REGULATION_REFERENCE_STOP_RADIUS_PX},
-                "tap": {"textProperty": REFERENCE_TEXT_PROPERTY, "notice": REGULATION_REFERENCE_NOTICE},
                 "rest": None,
                 "markDescriptions": {"stripe": REGULATION_REFERENCE_STRIPE_DESCRIPTION,
                                      "band": REGULATION_REFERENCE_BAND_DESCRIPTION,

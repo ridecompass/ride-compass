@@ -16,12 +16,7 @@ import {
   countsCosts,
   withAxisSetting,
 } from "@/lib/costPreference";
-import {
-  costAxisCatalogFetchFailure,
-  costAxisNamesNote,
-  retryCostAxisCatalogFetch,
-  useCostAxisCatalog,
-} from "@/hooks/useCostAxisCatalog";
+import { costAxisCatalogFetchFailure, retryCostAxisCatalogFetch, useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { CostPreference } from "@/types/route";
 import { Button } from "@/components/ui/Button/Button";
 import { RetryIcon } from "@/components/ui/icons/lucideIcons";
@@ -30,7 +25,6 @@ import { cn } from "@/lib/cn";
 import { textVariants } from "@/components/ui/Text/Text";
 import { calloutVariants } from "@/components/ui/Callout/Callout";
 import { COST_AXIS_CATALOG_LABEL } from "@/services/costAxisCatalogApi";
-import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 // 部品にせず関数で描く。部品の本体で`axisIconFor`の戻りを描くとreact-hooks/static-componentsが誤検知し、
 // パネルの本体の中で部品を定義すると、描き直しのたびにアイコンが作り直される。
@@ -110,19 +104,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
               </span>
               <span className="font-bold">{totalLens.label}</span>
               <InfoPopover triggerAriaLabel={t("common.infoOf", { name: totalLens.label })}>
-                <GuideText
-                  text={[
-                    t("route.settings.totalGuide.intro"),
-                    t("route.settings.totalGuide.penalty", {
-                      axisNames: costAxisNamesNote(catalog),
-                      penaltyWording: routeGenerateConfig.penalty_wording,
-                    }),
-                    t("route.settings.totalGuide.cost", { costWording: routeGenerateConfig.cost_wording }),
-                    t("route.settings.totalGuide.standard", { standard: STANDARD_LABEL ?? "" }),
-                    t("route.settings.totalGuide.disabled", { disabled: DISABLED_LABEL }),
-                    t("route.settings.totalGuide.multiplies"),
-                  ].join("\n")}
-                />
+                <GuideText text={t("route.settings.totalGuide", { disabled: DISABLED_LABEL })} />
               </InfoPopover>
             </>
           }

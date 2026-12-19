@@ -7,7 +7,7 @@
   /* スマホ幅の境目。**この値を持つのはここだけ**——メディアクエリはカスタム
    * プロパティを条件に使えないので、各ファイルは`theme()`で引く（ビルド時に
    * 実値へ置き換わる）。JS側は値を持たず、`--is-mobile`の旗を読む。
-   * 値はデスクトップの配置が始まる幅で、これより狭ければスマホ幅（839pxまで）。PCは左の列と詳しい条件の板の2枚を並べても地図が残る幅から。Tailwindの`max-mobile:`も
+   * 値はデスクトップの配置が始まる幅で、これより狭ければスマホ幅（839pxまで）。PCは左の列と詳細設定の板の2枚を並べても地図が残る幅から。Tailwindの`max-mobile:`も
    * 同じ「これより狭い」で判定するので、メディアクエリも`width <`で書く（`max-width`は境目を含んで割れる）。 */
   --breakpoint-mobile: 840px;
 
@@ -130,6 +130,7 @@
   --z-header-popover: 46;
   --z-floating-panel: 50;
   --z-top-popover: 60;
+  --z-confirm-dialog: 62;
   --z-ride-dark: 65;
   --z-usage-guide: 70;
 
@@ -139,10 +140,10 @@
   --map-ctrl-margin: 10px;
   --map-ctrl-stack-gap: 4px;
   /* 右上の列（拡大・縮小と方位磁針と、その下に積むボタン）の共通の幅。
-   * 値を中に出すボタン（走行条件）の「20km/h」と、アイコンの下に添える名前（3文字）を収められる幅にそろえる。 */
+   * アイコンの下に添える名前（3文字）を収められる幅にそろえる。 */
   --map-ctrl-column-width: 44px;
   --map-ctrl-icon-size: 16px;
-  /* 走行条件のボタンを積み始める位置。拡大・縮小・方位磁針の3つを1まとまりに縦へ並べた
+  /* 拡大・縮小と方位磁針の下に積むボタンを積み始める位置。拡大・縮小・方位磁針の3つを1まとまりに縦へ並べた
    * （features/map/MapNavigationControl/MapNavigationControl.tsx）下端から、同じ間隔で続ける。走行モードの間は、
    * 拡大・縮小の代わりの倍率のボタンと方位磁針の2つの下端から続ける。 */
   --map-ctrl-stack-top: calc(var(--map-ctrl-margin) + 3 * var(--map-ctrl-button-size) + var(--map-ctrl-stack-gap));
@@ -285,7 +286,7 @@ html[data-consented] [data-account-gate="loading"] {
 /* ページの骨組み（page.tsx）。.app-shellは常設の天候ヘッダの下の行で、画面の高さは外側が確保し、
    ここはflex:1で残りを埋める。 */
 .app-shell {
-  /* 左の列と、その右の地図の上に開く詳しい条件の板（RoutePanels.tsx）が同じ幅を使う。 */
+  /* 左の列と、その右の地図の上に開く詳細設定の板（DesktopRoutePanels.tsx）が同じ幅を使う。 */
   --app-sidebar-width: 400px;
   position: relative;
   display: flex;
@@ -295,8 +296,8 @@ html[data-consented] [data-account-gate="loading"] {
 
 .app-sidebar {
   /* デスクトップ専用（スマホ幅は地図の下の板）。ルートの候補が「左に候補一覧・右に
-     その中身」の2列になるので、狭くすると右の中身が1語ずつ折り返す。「ルート生成」の行（詳しい条件・候補数・生成）と、
-     同じ幅で開く詳しい条件の板のタブ列も、1行に収まる幅が要る。 */
+     その中身」の2列になるので、狭くすると右の中身が1語ずつ折り返す。「ルート生成」の行（詳細設定・候補数・生成）と、
+     同じ幅で開く詳細設定の板のタブ列も、1行に収まる幅が要る。 */
   width: var(--app-sidebar-width);
   flex-shrink: 0;
   overflow-y: auto;
@@ -331,9 +332,9 @@ html[data-consented] [data-account-gate="loading"] {
   -webkit-backdrop-filter: blur(6px);
   color: var(--foreground);
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-xs);
   box-shadow: var(--shadow-float);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-2);
 }
 
 /* 既定は個別のz-index指定が無くDOM順で積み重なるため、地図上の操作系
@@ -343,12 +344,11 @@ html[data-consented] [data-account-gate="loading"] {
   z-index: var(--z-map-popup);
 }
 
-/* 地図ポップアップの×に、32px四方の押す所を持たせる（セレクタの詳細度の理由は上と同じ）。幅は左に並ぶ寄せるアイコンと
-   同じに詰め、上の帯のつまめる所を広く残す。MapLibreは×を本文の器（.maplibregl-popup-content）の中の右上に置くので、
-   本文の上の帯は×の幅だけ右を空ける。 */
+/* 地図ポップアップの×に、脇の操作の段（28px四方）の押す所を持たせる（セレクタの詳細度の理由は上と同じ）。MapLibreは×を
+   本文の器（.maplibregl-popup-content）の中の右上に置くので、本文の上の帯は×の幅だけ右を空ける。 */
 .maplibregl-popup-content > .maplibregl-popup-close-button {
-  width: 2rem;
-  height: 2rem;
+  width: 1.75rem;
+  height: 1.75rem;
   padding: 0;
   display: flex;
   align-items: center;
@@ -397,7 +397,7 @@ html[data-consented] [data-account-gate="loading"] {
 }
 
 .maplibregl-popup.map-popup-free > .maplibregl-popup-content {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-xs);
 }
 
 /* MapLibreの帰属表示（ライセンス上必須）は地図の下の隅に絶対配置され、スマホ幅では地図の下の板に

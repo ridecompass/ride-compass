@@ -2,8 +2,8 @@
  * `components/FirstVisitIntro/FirstVisitIntro.tsx`——初めて開いたときに地図の上に出す案内と、閉じたかを覚えるフック。
  *
  * 見るもの: 閉じたことが無ければ見出しを名前に持つ案内を出すこと、
- * 位置が分からないと分かったら出発地の手順を地図をタップして置く手順にすること、
- * ✕と「はじめる」のどちらで閉じても消え、この端末では次に開いても出ず、もう一度出す操作で出ること。
+ * 位置が分からないと分かったら出発地の手順を地図で押した所の小窓から置く手順にすること、
+ * ✕と「はじめる」と Esc のどれで閉じても消え、この端末では次に開いても出ず、もう一度出す操作で出ること。
  *
  * ここで見ないもの:
  * - 目的・出発地の印・使い方の場所の文言——部品の宣言で、書き写して突き合わせるだけになる
@@ -50,21 +50,28 @@ describe("FirstVisitIntro", () => {
     expect(screen.getAllByRole("listitem")[0]).toHaveTextContent(originStep);
   });
 
-  it.each([translate("common.firstVisitIntro.close"), translate("common.firstVisitIntro.start")])(
-    "「%s」を押すと消え、次に開いても出ず、もう一度出す操作で出る",
-    async (name) => {
-      const view = render(<Intro />);
-      expect(intro()).toBeInTheDocument();
+  it.each([
+    [
+      `「${translate("common.firstVisitIntro.close")}」を押す`,
+      () => userEvent.click(screen.getByRole("button", { name: translate("common.firstVisitIntro.close") })),
+    ],
+    [
+      `「${translate("common.firstVisitIntro.start")}」を押す`,
+      () => userEvent.click(screen.getByRole("button", { name: translate("common.firstVisitIntro.start") })),
+    ],
+    ["Esc を押す", () => userEvent.keyboard("{Escape}")],
+  ])("%sと消え、次に開いても出ず、もう一度出す操作で出る", async (_, dismiss) => {
+    const view = render(<Intro />);
+    expect(intro()).toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("button", { name }));
+    await dismiss();
 
-      expect(intro()).not.toBeInTheDocument();
-      view.unmount();
-      render(<Intro />);
-      expect(intro()).not.toBeInTheDocument();
+    expect(intro()).not.toBeInTheDocument();
+    view.unmount();
+    render(<Intro />);
+    expect(intro()).not.toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("button", { name: "もう一度出す" }));
-      expect(intro()).toBeInTheDocument();
-    },
-  );
+    await userEvent.click(screen.getByRole("button", { name: "もう一度出す" }));
+    expect(intro()).toBeInTheDocument();
+  });
 });

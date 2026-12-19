@@ -1,6 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { translate } from "@/i18n/config";
-import { clickFeature, doneJobFixture, generateRoutes, openMobileApp, routeGenerateResponseFixture } from "./fixtures";
+import { AVOIDANCE_LEVELS, avoidanceRow, roadClass, roadClassCatalog, roadMapLayer } from "@/testing/clientConfig";
+import { TWO_COST_AXES } from "@/testing/costAxes";
+import {
+  clickFeature,
+  clientConfigFixture,
+  doneJobFixture,
+  E2E_ROAD_LAYERS,
+  generateRoutes,
+  openMobileApp,
+  routeGenerateResponseFixture,
+} from "./fixtures";
 
 const SEGMENT_HEADER = translate("route.segment.header");
 
@@ -95,9 +105,9 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
       { line: NORTH_SOUTH_SEGMENT, header: SEGMENT_HEADER },
     );
 
-  // 区間の下か上に小窓が入るなら、地図は動かない。生成で収めた区間は板の上の空きいっぱいに映り小窓の入る所が無いので、1段引いて作る。
+  // 区間の下か上に小窓が入るなら、地図は動かない。生成で収めた区間は板の上の空きいっぱいに映り小窓の入る所が無いので、引いて作る（2段では、小窓の下のボタンの段の分だけ入らない）。
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
-  await page.evaluate(() => window.__liveMap().jumpTo({ zoom: window.__liveMap().getZoom() - 1 }));
+  await page.evaluate(() => window.__liveMap().jumpTo({ zoom: window.__liveMap().getZoom() - 3 }));
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
   const fitted = await camera();
   await clickFeature(page, "routeSegment");
@@ -119,4 +129,87 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
   await expect(popup).toBeVisible();
   await expect.poll(async () => (await settled()) && (await covered()).length === 0, { timeout: 15_000 }).toBe(true);
   expect(await camera()).not.toEqual(zoomedIn);
+});
+
+// 観点1（収まる）: 名前の長い道を通る区間の小窓でも、小窓は地図の枠に収まり、道路と負荷のタブの行はタブの中身の枠の中に見える。
+// 名前が切れるか・行が枠に収まるかは、文字の実寸でしか決まらない。道路のタブは、行の数が上限で層のまとまりが一番多い形（まとまりの間の空きが一番多い）にする。
+test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠に収まり、道路と負荷のタブの行が枠で切れない", async ({
+  page,
+}) => {
+  const config = clientConfigFixture({
+    road_classes: roadClassCatalog({
+      map_layers: [
+        roadMapLayer("highway", {
+          icon: "highway",
+          classes: [roadClass("footway_bicycle", { label: "歩行者専用道（自転車可）" })],
+        }),
+        ...E2E_ROAD_LAYERS,
+        roadMapLayer("cycleway", {
+          icon: "cycleway",
+          classes: [roadClass("lane", { label: "自転車レーン（車道の端）" })],
+        }),
+        roadMapLayer("tunnel", { icon: "tunnel", classes: [roadClass("tunnel", { label: "トンネル" })] }),
+      ],
+      avoidance: {
+        levels: AVOIDANCE_LEVELS,
+        sections: [{ key: "highway", label: "道路の種類" }],
+        rows: [avoidanceRow("highway.footway_bicycle", "highway", { label: "歩行者専用道（自転車可）" })],
+      },
+    }),
+  });
+  const generated = routeGenerateResponseFixture();
+  for (const route of generated.routes)
+    for (const segment of route.segments) {
+      segment.road_classes = {
+        highway: [{ value: "footway_bicycle", distance_km: 1 }],
+        surface: [{ value: "unpaved", distance_km: 1 }],
+        cycleway: [{ value: "lane", distance_km: 1 }],
+        tunnel: [{ value: "tunnel", distance_km: 1 }],
+      };
+      segment.avoidance_stretches = [
+        { row_key: "highway.footway_bicycle", level: "slight_prefer", distance_km: 1, seconds: -75 },
+      ];
+      segment.penalty.axis_seconds = Object.fromEntries(TWO_COST_AXES.axes.map(({ axis_id }) => [axis_id, 640]));
+      segment.penalty.preferred_seconds = -75;
+      segment.penalty.avoided_seconds = 740;
+    }
+  await openMobileApp(page, {
+    routes: async (page) => {
+      await page.route("**/api/client-config*", (route) => route.fulfill({ json: config }));
+      await page.route("**/api/routes/generate/*", (route) => route.fulfill({ json: doneJobFixture(generated) }));
+    },
+  });
+  await generateRoutes(page);
+  await expect
+    .poll(() => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded()), { timeout: 15_000 })
+    .toBe(true);
+  await clickFeature(page, "routeSegment");
+
+  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
+  const panel = popup.getByRole("tabpanel");
+  const rows = panel.getByRole("listitem");
+  // 小窓は開いたあとに置き直されるので、枠は行を見るたびに測る。行を切るのはタブの中身を包む枠（タブの中身の親）。
+  const rowsInside = async () => {
+    await expect.poll(() => page.evaluate(() => !window.__liveMap().isMoving()), { timeout: 15_000 }).toBe(true);
+    const content = (await popup.locator(".maplibregl-popup-content").boundingBox())!;
+    const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
+    expect(content.x).toBeGreaterThanOrEqual(canvas.x);
+    expect(content.x + content.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+    const clip = (await panel.locator("..").boundingBox())!;
+    for (const row of await rows.all()) {
+      const box = (await row.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(clip.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(clip.x + clip.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(clip.y + clip.height);
+    }
+  };
+
+  // 道路のタブ: 道の種類・路面・自転車レーン・トンネルの4つのまとまりに1行ずつ。
+  await popup.getByRole("tab", { name: translate("route.segment.tab.road") }).click();
+  await expect(rows).toHaveCount(4);
+  await rowsInside();
+  // 負荷のタブ: 軸ごとの行と、好む・避ける道の行。
+  await popup.getByRole("tab", { name: translate("route.segment.tab.burden") }).click();
+  await expect(rows).toHaveCount(TWO_COST_AXES.axes.length + 1);
+  await rowsInside();
 });

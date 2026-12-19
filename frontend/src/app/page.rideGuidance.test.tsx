@@ -3,7 +3,7 @@
  *
  * 見ること: 次に曲がる所がカードと地図の札に出ること、音声案内を入れると次に曲がる所を初めて知ったときと手前の段ごとに読み、
  * ルートを外れた・戻ったことを読むこと（読み上げを持たない端末ではボタンを出さないこと）、音声案内を入れている間に入れる黒の画面が
- * 次に曲がる所（外れている間は外れたこと、曲がる所が無ければ残り）と音声案内の入り切りだけを出し、その間も読み上げが続くこと。
+ * 次に曲がる所（外れている間は外れたこと、曲がる所が無ければ残り）と音声案内の入り切りだけを出し、その間も読み上げが続き、触れるか Esc で地図に戻ること。
  *
  * ここで見ないもの: 走っている間の配置・現在地の当て方・ルートを外れたことの帯は`app/page.ride.test.tsx`が見る。
  * 次に曲がる所の選び方・読み上げの段と言葉は`features/ride/`の各テストが見る。
@@ -28,6 +28,7 @@ import {
   serveHome,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
+import { VIEW } from "@/components/TurnArrow/turnArrowLayout";
 import { translate } from "@/i18n/config";
 
 /** 案内が告げる曲がり方。 */
@@ -46,7 +47,7 @@ function arrowPaths(element: Element) {
   return [...element.querySelectorAll("path")].map((path) => path.getAttribute("d"));
 }
 
-/** 絵の線`path`の端の点（絵の単位。真ん中が交差点で、`y`は下が正）。 */
+/** 絵の線`path`の端の点（絵の単位。`y`は下が正）。 */
 function endsOf(path: Element) {
   const points = [...path.getAttribute("d")!.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => ({
     x: Number(x),
@@ -86,10 +87,13 @@ describe("走行モードの案内", () => {
     const [route] = [...card.querySelectorAll("svg > path")].map(endsOf);
     expect(route.first.y).toBeGreaterThan(36);
     expect(route.last.y).toBeLessThan(20);
-    const otherRoads = [...card.querySelectorAll("g[opacity] path")].map((path) => endsOf(path).last);
+    // ほかの道は交差点から枠の左右の縁まで、水平に伸びる。
+    const otherRoads = [...card.querySelectorAll("g[opacity] path")]
+      .map(endsOf)
+      .map(({ first, last }) => ({ x: last.x, rise: last.y - first.y }));
     expect(otherRoads).toEqual([
-      { x: expect.closeTo(4, 0), y: expect.closeTo(24, 0) },
-      { x: expect.closeTo(44, 0), y: expect.closeTo(24, 0) },
+      { x: expect.closeTo(0, 0), rise: expect.closeTo(0, 0) },
+      { x: expect.closeTo(VIEW, 0), rise: expect.closeTo(0, 0) },
     ]);
     // 札の絵は入る向き（東）を上に描くので、北を上にした地図では東を上から右へ回し、札の中の道を真下の地図の道とそろえる。
     // 地図を回しても、回した分だけ戻して地図の道とそろったままにする。
@@ -178,7 +182,7 @@ describe("走行モードの案内", () => {
     vi.unstubAllGlobals();
   });
 
-  it("音声案内を入れている間は黒の画面へ入れ、黒の画面は次に曲がる所の絵（カードと同じ）と距離と向き（外れている間は外れたこと、曲がる所が無ければ残り）と音声案内の入り切りだけを出し、その間も位置を受けて読み上げ、触れると地図に戻る", async () => {
+  it("音声案内を入れている間は黒の画面へ入れ、黒の画面は次に曲がる所の絵（カードと同じ）と距離と向き（外れている間は外れたこと、曲がる所が無ければ残り）と音声案内の入り切りだけを出し、その間も位置を受けて読み上げ、触れるか Esc で地図に戻る", async () => {
     const geolocation = installGeolocation(HERE);
     const speech = installSpeechSynthesis();
     const { user } = renderHome();
@@ -230,6 +234,10 @@ describe("走行モードの案内", () => {
     expect(dark).toHaveTextContent(translate("ride.darkScreen.remaining", { distance: "1.2km" }));
 
     await user.click(within(dark).getByRole("button", { name: translate("ride.darkScreen.exit") }));
+    expect(screen.queryByRole("dialog", { name: translate("ride.darkScreen.label") })).toBeNull();
+    // Esc でも地図に戻る。
+    await user.click(screen.getByRole("button", { name: translate("ride.darkScreen.label") }));
+    await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: translate("ride.darkScreen.label") })).toBeNull();
     await user.click(screen.getByRole("button", { name: translate("ride.voice.label") }));
     vi.unstubAllGlobals();

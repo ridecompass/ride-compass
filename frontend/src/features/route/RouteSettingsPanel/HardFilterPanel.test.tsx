@@ -1,13 +1,13 @@
 /**
  * `RouteSettingsPanel/HardFilterPanel.tsx`——「道路」タブ。道の区分の行ごとの避け方の選びと、自転車が通れない道の固定の行。
  *
- * 見るもの: 「地図に表示」の下の段の凡例が、地図に塗る段（色を持つ段）だけを並べること。選べない行を「いつも通らない道」に名前だけで並べ、選ぶ操作を持たないこと。行の避け方を
- * 節ごとに畳んで並べ（行の無い節は出さない）、目盛りに段を置き、選ぶとその行だけを変えた値を上げ、既定から変えた行の数を
+ * 見るもの: 選べない行を配られた見出しの節に名前だけで並べ、選ぶ操作を持たないこと。行の避け方を
+ * 節ごとに畳んで並べ（行の無い節は出さない）、節の中は行の小見出しの下にまとめ、目盛りに段を置き、選ぶとその行だけを変えた値を上げ、既定から変えた行の数を
  * 畳んだ見出しに出すこと。
  * 見出しの行を持たないこと。末尾の「標準に戻す」が標準の間は押せず、押すと標準の値を上げること。
  *
  * ここで見ないもの: 保存値を読むこと → `features/route/useGenerationConditions.test.ts`。生成の要求へ載せること →
- * `features/route/useRouteGeneration.test.ts`。
+ * `features/route/useRouteGeneration.test.ts`。先頭の「地図に表示」で避け方の色を地図に表示すること → `app/page.test.tsx`。
  * (i)の奥の文（配られた説明を写すだけ）。
  *
  * 行・段・節は画面の設定が配る（本番の値は管理DBと0次ハードフィルタの宣言が持つ）ので、テストが組む。
@@ -56,7 +56,7 @@ function renderPanel(roadAvoidance: RoadAvoidanceOverride = {}, avoidance: RoadA
       avoidance={avoidance}
       roadAvoidance={roadAvoidance}
       onRoadAvoidanceChange={onRoadAvoidanceChange}
-      roadTabMap={{ on: true, onChange: vi.fn(), notice: null }}
+      onMap={{ pressed: false, onPressedChange: vi.fn() }}
     />,
   );
   return { ...view, onRoadAvoidanceChange };
@@ -70,22 +70,12 @@ const checkedLevel = (row: string) =>
   );
 
 describe("HardFilterPanel", () => {
-  it("段の凡例は、地図に塗る段（色を持つ段）だけを並べる", () => {
-    renderPanel();
-
-    const painted = AVOIDANCE_LEVELS.filter(({ color }) => color !== null);
-    expect(screen.getByRole("group", { name: translate("route.hardFilter.legend") }).childElementCount).toBe(
-      painted.length,
-    );
-  });
-
-  it("選べない行は、見出しの節に置かず「いつも通らない道」に名前と説明だけを並べ、選び直す操作を持たず、標準から変えたことに数えない", async () => {
+  it("選べない行は、配られた見出しの節に名前と説明だけを並べ、選び直す操作を持たず、標準から変えたことに数えない", async () => {
     renderPanel({ "fixed.motorway": "pass" });
 
-    // 選べない行だけの見出しは節にならない。
-    expect(screen.queryByRole("button", { name: /^決まり/ })).toBeNull();
     expect(screen.getByRole("button", { name: translate("route.settings.reset") })).toBeDisabled();
-    await userEvent.click(sectionTrigger(translate("route.hardFilter.alwaysExcluded")));
+    expect(sectionTrigger("決まり")).not.toHaveTextContent(translate("route.hardFilter.changed", { count: "1" }));
+    await userEvent.click(sectionTrigger("決まり"));
     for (const label of ["高速道路", "自転車禁止"]) {
       expect(
         screen.getByRole("button", {
@@ -111,6 +101,35 @@ describe("HardFilterPanel", () => {
     );
 
     expect(onRoadAvoidanceChange).toHaveBeenCalledExactlyOnceWith({ private: "avoid", gravel: "exclude" });
+  });
+
+  it("節の中の行は、配られた小見出しの下に並び、小見出しの無い行は小見出しを付けずに並ぶ", async () => {
+    renderPanel(
+      {},
+      {
+        ...AVOIDANCE,
+        rows: [
+          avoidanceRow("loose", "surface", { label: "小見出しの無い行" }),
+          avoidanceRow("asphalt", "surface", { label: "アスファルト", group: "舗装" }),
+          avoidanceRow("concrete", "surface", { label: "コンクリート", group: "舗装" }),
+          avoidanceRow("gravel", "surface", { label: "砂利", group: "未舗装" }),
+        ],
+      },
+    );
+    await userEvent.click(sectionTrigger("路面"));
+
+    expect(screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual([
+      "舗装",
+      "未舗装",
+    ]);
+    const under = (group: string) =>
+      within(screen.getByRole("heading", { name: group }).closest("section")!)
+        .getAllByRole("radiogroup")
+        .map((scale) => scale.getAttribute("aria-label"));
+    expect(under("舗装")).toEqual(
+      ["アスファルト", "コンクリート"].map((label) => translate("route.hardFilter.scale", { label })),
+    );
+    expect(under("未舗装")).toEqual([translate("route.hardFilter.scale", { label: "砂利" })]);
   });
 
   it("既定から変えた行がある節は、畳んだ見出しに変えた行の数を出す", () => {

@@ -30,11 +30,6 @@ import {
   type RegulationMark,
 } from "@/lib/mapDisplay/regulationLayers";
 
-/** 押して小窓を開く対象（押せる層の id）。 */
-export const REGULATION_TAP_TARGETS: readonly string[] = REGULATION_LAYERS.filter((layer) => layer.tap !== null).map(
-  (layer) => layer.id,
-);
-
 export type RegulationState = {
   /** 道の区間の線のタイルの名前ごとの配信先。 */
   readonly tiles: Readonly<Record<RoadTileLayer, RoadTiles>>;
@@ -172,36 +167,6 @@ function regulationParts({ layer, patterns }: Layered, state: RegulationState) {
           visible: turnShown,
         },
   );
-  if (layer.tap !== null) {
-    const lineKinds = kindsOf(layer, LINE_MARKS, hiddenKeys);
-    const pointKinds = kindsOf(layer, POINT_MARKS, hiddenKeys);
-    layers.push(
-      {
-        ...base,
-        role: "line-hit",
-        type: "line",
-        paint: {
-          "line-color": palette.semantic.hit,
-          "line-opacity": 0,
-          "line-width": HIT_LINE_WIDTH_PX,
-          ...offsetPaint,
-        },
-        filter: valueInExpression(["get", layer.kindProperty], kindValues(lineKinds)) as FilterSpecification,
-        visible: shown && lineKinds.length > 0,
-        hitTargets: [layer.id],
-      },
-      {
-        ...base,
-        role: "mark-hit",
-        type: "circle",
-        minzoom: DENSE_POINT_MIN_ZOOM,
-        paint: { "circle-color": palette.semantic.hit, "circle-opacity": 0, "circle-radius": HIT_RADIUS_PX },
-        filter: valueInExpression(["get", layer.kindProperty], kindValues(pointKinds)) as FilterSpecification,
-        visible: shown && pointKinds.length > 0,
-        hitTargets: [layer.id],
-      },
-    );
-  }
   return {
     source: roadTileSource(layer.roadLayer, tiles),
     layers: layers.map((entry) => ({ ...entry, role: `${layer.id}-${entry.role}` })),

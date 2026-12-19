@@ -8,11 +8,13 @@
 
 import math
 from collections.abc import Callable
-
 from datetime import UTC, datetime
 
-from app.domain.gradient import ROAD_BEARING_LEAF, travel_direction_formula
+import numpy as np
+
+from app.domain.attributes import CategoricalColumn
 from app.domain.geo import COMPASS_LABELS, LatLonPoint, compass_label, haversine_distance_km
+from app.domain.gradient import ROAD_BEARING_LEAF, travel_direction_formula
 from app.domain.jma_tile_specs import (
     JMA_ELEMENTS,
     JmaFrame,
@@ -22,6 +24,8 @@ from app.domain.jma_tile_specs import (
     read_target_times,
 )
 from app.domain.region import tile_bounds_lonlat, tile_position
+from app.domain.road_avoidance import AVOIDANCE_LEVEL_STEPS, AvoidanceLevel, level_strengths, road_avoidance_masks
+from app.domain.road_classes import class_material_id
 from app.domain.time_zone import jst_local_text
 from app.domain.way_value_formula import (
     Binary,
@@ -459,6 +463,44 @@ def way_value_expectations() -> dict[str, list[dict]]:
     }
 
 
+#: 道路タブの段を組む表の倍率（較正値の形: 「少し」の段はそれぞれの平方根）。強さの順位はこの倍率から決まる。
+_AVOIDANCE_MULTIPLIERS: dict[AvoidanceLevel, float] = {
+    "prefer": 0.7, "slight_prefer": math.sqrt(0.7), "pass": 1.0, "slight_avoid": math.sqrt(2.0), "avoid": 2.0, "exclude": math.inf,
+}
+#: 行→段と、1本の道の区分（分け方→区分。2つ以上の区分は`;`でつなぐ）。分け方の中の強い段・分け方どうしの足し算・両端での止め・
+#: 打ち消して通る・通らないが、地図の式と食い違いうる場面。
+_AVOIDANCE_CASES: list[tuple[dict[str, AvoidanceLevel], dict[str, str]]] = [
+    ({"highway.primary": "avoid", "cycleway.lane": "slight_prefer"}, {"highway": "primary", "cycleway": "lane"}),
+    ({"highway.primary": "slight_avoid", "cycleway.lane": "prefer"}, {"highway": "primary", "cycleway": "lane"}),
+    ({"highway.primary": "slight_avoid", "cycleway.lane": "slight_prefer"}, {"highway": "primary", "cycleway": "lane"}),
+    ({"highway.primary": "avoid", "cycleway.lane": "slight_avoid"}, {"highway": "primary", "cycleway": "lane"}),
+    ({"highway.primary": "prefer", "cycleway.lane": "prefer", "surface.paved": "slight_prefer"},
+     {"highway": "primary", "cycleway": "lane", "surface": "paved"}),
+    ({"highway.primary": "avoid", "cycleway.lane": "prefer", "surface.gravel": "slight_avoid"},
+     {"highway": "primary", "cycleway": "lane", "surface": "gravel"}),
+    ({"surface.gravel": "prefer", "surface.dirt": "slight_avoid", "highway.primary": "slight_avoid"},
+     {"surface": "dirt;gravel", "highway": "primary"}),
+    ({"surface.gravel": "slight_prefer", "surface.dirt": "avoid"}, {"surface": "dirt;gravel"}),
+    ({"highway.primary": "exclude", "cycleway.lane": "prefer"}, {"highway": "primary", "cycleway": "lane"}),
+    ({"highway.primary": "pass", "cycleway.lane": "slight_prefer"}, {"highway": "primary"}),
+]
+
+
+def road_avoidance_expectations() -> dict[str, list[dict]]:
+    """道路タブの段を、1本の道が当たる行で組んだ段（探索の倍率と地図の道の色が同じ段になる）。組んで「通る」の道は`pass`。"""
+    strengths = level_strengths(_AVOIDANCE_MULTIPLIERS)
+    rows = []
+    for levels, road in _AVOIDANCE_CASES:
+        columns = {class_material_id(classification): CategoricalColumn.encode([value]) for classification, value in road.items()}
+        decided = road_avoidance_masks(columns, levels, _AVOIDANCE_MULTIPLIERS, 1).deciding_at(np.array([0]))[0]
+        rows.append({"levels": levels, "road": road, "level": "pass" if decided is None else decided[1]})
+    return {
+        "levels": [{"key": level, "strength": strengths[level], "step": AVOIDANCE_LEVEL_STEPS.get(level)}
+                   for level in _AVOIDANCE_MULTIPLIERS],
+        "rows": rows,
+    }
+
+
 #: 組の名前 → 表を作る関数。組を足すときはここに1行足す（書き出しと置き場の名前はこれから決まる）。
 EXPECTATIONS: dict[str, Callable[[], dict[str, list[dict]]]] = {
     "geo": geo_expectations,
@@ -466,4 +508,5 @@ EXPECTATIONS: dict[str, Callable[[], dict[str, list[dict]]]] = {
     "time": time_expectations,
     "jma": jma_expectations,
     "way-value": way_value_expectations,
+    "road-avoidance": road_avoidance_expectations,
 }

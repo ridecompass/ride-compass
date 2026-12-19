@@ -38,6 +38,7 @@ from app.domain.graph import node_key, parse_edge_id
 from app.domain.road_network import RoadNetwork
 from app.domain.road_avoidance import avoidance_rows
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification
+from app.domain.map_marks import MAX_MAP_MARKS, MAX_RIDE_BAND_POINTS
 from app.domain.route_request import ASSUMED_SPEED_KMH, DEFAULT_MAX_ROUTES, MAX_SPLICED_EDGES, MAX_WAYPOINTS
 from app.infrastructure import rate_limiter, road_network_store
 from app.infrastructure.job_registry import JOB_WAIT_MAX_SECONDS
@@ -83,6 +84,10 @@ ALWAYS_SENT = {
 def _point(osm_node_id):
     coordinates = at(osm_node_id)
     return {"latitude": coordinates.latitude, "longitude": coordinates.longitude}
+
+
+#: 地図に描いた走りたい帯（格子の真ん中から北東へ、幅100m）。
+RIDE_BAND = {"kind": "ride_band", "path": [_point(CENTER), _point(NORTH_EAST)], "width_m": 100.0}
 
 
 class World:
@@ -297,7 +302,7 @@ async def test_the_defaults_that_were_applied_are_echoed(client):
 
 async def test_the_overrides_that_were_sent_are_echoed(client, bad_axis):
     """保存したレスポンスの条件をそのまま送り直せば、同じ条件で生成し直せる。書いていない軸の倍率は標準で、無効にした軸は
-    倍率でなく無効の側に返る。"""
+    倍率でなく無効の側に返る。地図に描いた印は送ったまま返る。"""
     definitions = road_classes(
         {"kind": classification({"local": [fact_is(HIGHWAY, "residential")]})},
         map_layers={"kind": map_layer()},
@@ -306,7 +311,7 @@ async def test_the_overrides_that_were_sent_are_echoed(client, bad_axis):
     with replaced_road_classes(definitions):
         conditions = (await _generate(
             client, cost_preference={"strength": 2.0, "multipliers": {BAD_AXIS: 0.5}, "disabled_axes": ["headwind"]},
-            road_avoidance={"kind.local": "avoid"}, assumed_speed_kmh=25.0,
+            road_avoidance={"kind.local": "avoid"}, assumed_speed_kmh=25.0, map_marks=[RIDE_BAND],
         ))["result"]["conditions"]
 
     assert conditions["cost_preference"] == {
@@ -317,6 +322,7 @@ async def test_the_overrides_that_were_sent_are_echoed(client, bad_axis):
     assert {key: level for key, level in conditions["road_avoidance"].items()
             if key not in code_rows} == {"kind.local": "avoid"}
     assert conditions["assumed_speed_kmh"] == 25.0
+    assert conditions["map_marks"] == [RIDE_BAND]
 
 
 # --- つまみと倍率 ---
@@ -342,7 +348,7 @@ async def test_the_strength_and_the_multipliers_weigh_the_cost_of_the_roads(clie
 
 
 async def test_a_disabled_axis_appears_nowhere_in_the_routes(client, world, bad_axis):
-    """無効にした軸（道のストレスの軸と停止）は、候補の内訳・区間の内訳と1kmあたり・事実のどこにも出ない。停止を無効にすると、
+    """無効にした軸（道のストレスの軸と停止）は、候補の内訳・区間の内訳と1kmあたりのどこにも出ない。停止を無効にすると、
     曲がる所の漕ぎ出しも数えないので、内訳の和は費用に合ったまま。"""
     await world.serve(grid_network(bad_ways={100, 101}, stop_density_of={101: 3.0}))
     disabled = {BAD_AXIS, "stopping"}
@@ -354,7 +360,7 @@ async def test_a_disabled_axis_appears_nowhere_in_the_routes(client, world, bad_
 
     assert routes
     for route in routes:
-        shown = {*route["penalty"]["axis_seconds"], *route["facts"]["axes"]}
+        shown = set(route["penalty"]["axis_seconds"])
         for segment in route["segments"]:
             shown |= {*segment["penalty"]["axis_seconds"], *(segment["lens_seconds_per_km"] or {})}
         assert not shown & disabled
@@ -416,6 +422,8 @@ async def test_a_preference_naming_an_unknown_or_an_ambiguous_axis_is_refused_be
     {"waypoints": [_point(CENTER)] * (MAX_WAYPOINTS + 1)},
     {"destination": BEYOND_REACH},
     {"destination": _point(NORTH_EAST), "spliced_edge_ids": ["way-100-seg0-fwd"] * (MAX_SPLICED_EDGES + 1)},
+    {"map_marks": [RIDE_BAND] * (MAX_MAP_MARKS + 1)},
+    {"map_marks": [{**RIDE_BAND, "path": [_point(CENTER)] * (MAX_RIDE_BAND_POINTS + 1)}]},
 ])
 async def test_a_request_the_screen_can_send_is_refused_in_words_the_rider_reads(client, body):
     """画面は誤りの文をそのまま結果欄へ出す。前置き（「Value error, 」）の付かない日本語の文だけが返る。"""

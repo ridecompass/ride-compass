@@ -1,5 +1,5 @@
 // 利用者の費用の好み（つまみと軸ごとの倍率と無効の軸。backendの`domain/cost_preference.py: CostPreference`）そのものの決まり。
-// ルートの条件（生成の要求・保存）と地図（レンズ・道の窓）の両方が読むものだけをここに置き、ルートの条件の画面だけが読むもの
+// ルートの条件（生成の要求・保存）と地図のレンズの両方が読むものだけをここに置き、ルートの条件の画面だけが読むもの
 // （段・保存した値の読み方・一覧に依る送る形と説明）は`features/route/costPreference.ts`が持つ。
 import type { CostPreference } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";

@@ -60,6 +60,7 @@ class Source(StrEnum):
     OSM_WAY = "osm_way"
     OSM_NODE = "osm_node"
     OSM_RESTRICTION = "osm_restriction"
+    OSM_BICYCLE_ROUTE = "osm_bicycle_route"
     ACCIDENT = "accident"
     OVERTURE_PLACE = "overture_place"
     BUNKA_HERITAGE = "bunka_heritage"
@@ -260,6 +261,20 @@ def ways_source_sql(sampling: str = "", *, extra_columns: tuple[str, ...] = ()) 
 WAYS_SOURCE_SQL = ways_source_sql()
 
 
+def way_node_count_sql(payload: str) -> str:
+    """道の生データの構成ノードの並び`payload`の、ノードの数の式。"""
+    return f"(octet_length({payload}) / 8)"
+
+
+def way_node_id_sql(payload: str, index: str) -> str:
+    """道の生データの構成ノードの並び`payload`の、0から数えて`index`番目（`way_node_count_sql`未満）のノードの id の式。
+
+    `payload`はリトルエンディアンの符号付き64bit整数を並べたもの（取込の`source_adapters/osm_pbf.py: way_payload`が書く）。
+    最上位バイトのシフトは桁あふれを折り返すが、それが符号付き64bitの解釈そのものなので値は正しい。
+    """
+    return "(" + " | ".join(f"(get_byte({payload}, ({index}) * 8 + {byte})::bigint << {8 * byte})" for byte in range(7, -1, -1)) + ")"
+
+
 def ways_lookup_sql(key_expr: str) -> str:
     """道路網に入れる道を1本だけ引くときの副問い合わせ（LATERALの中に置く）。道路網に入れない道の id では行を返さない。
 
@@ -279,10 +294,17 @@ _NODES_SELECT = f"SELECT natural_key::bigint AS osm_node_id, geom, attrs AS tags
 NODES_SOURCE_SQL = f"({_NODES_SELECT} WHERE source = '{Source.OSM_NODE}')"
 
 
-#: 曲がりの禁止の関係の生データの全行（関係の id・タグ・メンバーの並びの JSON の文字。並びは
-#: `batch/source_adapters/osm_pbf.py: relation_payload`の形）。
-OSM_RESTRICTIONS_SOURCE_SQL = (f"(SELECT natural_key::bigint AS relation_id, attrs AS tags, convert_from(payload, 'UTF8') AS members"
-                               f" FROM {_TABLE} WHERE source = '{Source.OSM_RESTRICTION}')")
+def _relations_sql(source: Source) -> str:
+    """関係のソースの生データの全行（関係の id・タグ・メンバーの並びの JSON の文字。並びは
+    `batch/source_adapters/osm_pbf.py: relation_payload`の形）。"""
+    return (f"(SELECT natural_key::bigint AS relation_id, attrs AS tags, convert_from(payload, 'UTF8') AS members"
+            f" FROM {_TABLE} WHERE source = '{source}')")
+
+
+#: 曲がりの禁止の関係の生データの全行。
+OSM_RESTRICTIONS_SOURCE_SQL = _relations_sql(Source.OSM_RESTRICTION)
+#: 自転車ルートの関係の生データの全行。
+OSM_BICYCLE_ROUTES_SOURCE_SQL = _relations_sql(Source.OSM_BICYCLE_ROUTE)
 
 
 def nodes_lookup_sql(key_expr: str) -> str:
@@ -310,7 +332,7 @@ def _accidents_sql(rows: str) -> str:
     死者数と発生年はゼロ埋めの数字列で入っている。
     """
     return (
-        "(SELECT geom,"
+        "(SELECT geom, natural_key,"
         " (attrs->>'死者数')::int AS deaths,"
         f" {_party_type_sql('当事者種別（当事者A）')} AS party_type_a,"
         f" {_party_type_sql('当事者種別（当事者B）')} AS party_type_b,"
@@ -331,7 +353,7 @@ def accidents_within_sql(envelope: str) -> str:
     範囲の絞りは空間の索引が効くよう内側に置く。
     """
     return _accidents_sql(
-        f"(SELECT geom, '{{}}'::jsonb || attrs AS attrs FROM {_TABLE}"
+        f"(SELECT geom, natural_key, '{{}}'::jsonb || attrs AS attrs FROM {_TABLE}"
         f" WHERE source = '{Source.ACCIDENT}' AND ST_Intersects(geom, {envelope}) OFFSET 0) expanded"
     )
 

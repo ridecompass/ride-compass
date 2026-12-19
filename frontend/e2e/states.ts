@@ -72,15 +72,20 @@ export async function generate(page: Page, width: WidthName): Promise<void> {
   await settle(page);
 }
 
-// 乗り換え後の段階の段取り。目的地へ向かう2候補が途中の1区間だけ別の道（N1 → VIA → N2）を通り、その区間が乗り換え先になる。
+// 乗り換え後の段階の段取り。目的地へ向かう2候補が途中の2区間で別の道（N1 → VIA → N2 と N2 → X → D）を通り、前の区間が乗り換え先になる。
+// 2区間で分かれるので、1つ目だけを乗り換えた道はどちらの候補とも違い、決めると編集で作ったルートとして並ぶ。
 // 地点は出発地（installApiMocks の現在地）の近くに置く。
 const SPLICE_PLACES: Places = {
   S: [139.7387, 35.7597],
   N1: [139.7406, 35.7604],
   VIA: [139.7421, 35.7634],
   N2: [139.7436, 35.7613],
+  X: [139.7451, 35.76],
   D: [139.7466, 35.7622],
 };
+
+/** 入れ替えの評価の要求（`spliced_edge_ids`を持つ生成）に返すジョブの id。 */
+const SPLICED_JOB_ID = "e2e-spliced-job";
 
 /** 走査の費用の軸の一覧が持つ道のストレスの軸の数。公開の軸が増えると見込む最大の数で、軸が並ぶ部品の溢れをこの数で見る。 */
 const SCAN_BURDEN_AXES = 25;
@@ -128,41 +133,51 @@ export async function clickVisible(page: Page, lngLat: readonly [number, number]
   await clickMap(page, lngLat as [number, number]);
 }
 
-/** 目的地を置いて2候補を生成し、1つ目の候補で合成を始めて乗り換え先を1つ押し、基本の状態へ戻して落ち着くまで待つ。 */
+/** 目的地へ向かい、`SPLICE_PLACES` の地点を順に通る候補。距離は通る区間の長さの和。 */
+function spliceRoute(id: string, names: readonly string[]) {
+  const shape = routeThrough(SPLICE_PLACES, names);
+  const distanceKm = shape.segments.reduce((km, segment) => km + segment.distance_km, 0);
+  return makeRouteCandidate({ ...shape, id, kind: "destination", distance_km: distanceKm });
+}
+
+/** 目的地を置いて2候補を生成し、1つ目の候補で合成を始めて地図で入れ替え先を1つ選び、「この道に入れ替える」で入れ替えて落ち着くまで待つ。 */
 export async function splice(page: Page, width: WidthName): Promise<void> {
   const result = routeGenerateResponseFixture();
   result.routes = [
-    makeRouteCandidate({
-      ...routeThrough(SPLICE_PLACES, ["S", "N1", "N2", "D"]),
-      id: "route-1",
-      kind: "destination",
-      distance_km: 3.1,
-    }),
-    makeRouteCandidate({
-      ...routeThrough(SPLICE_PLACES, ["S", "N1", "VIA", "N2", "D"]),
-      id: "route-2",
-      kind: "destination",
-      distance_km: 3.6,
-    }),
+    spliceRoute("route-1", ["S", "N1", "N2", "D"]),
+    spliceRoute("route-2", ["S", "N1", "VIA", "N2", "X", "D"]),
   ];
+  // 入れ替えの評価には、渡した辺の並びを通る1本を返す。辺の id は `routeThrough` の「<始めの地点>-<終わりの地点>」なので、
+  // 並びから通る地点を戻す。
+  let spliced: string[] = [];
+  await page.route(`${API_BASE}/api/routes/generate`, async (route) => {
+    const edges = (route.request().postDataJSON() as { spliced_edge_ids?: string[] | null }).spliced_edge_ids;
+    if (!edges) return route.fallback();
+    spliced = [edges[0].split("-")[0], ...edges.map((edge) => edge.split("-")[1])];
+    await route.fulfill({ status: 202, json: { job_id: SPLICED_JOB_ID } });
+  });
   await page.route(`${API_BASE}/api/routes/generate/*`, (route) => route.fulfill({ json: doneJobFixture(result) }));
+  await page.route(`${API_BASE}/api/routes/generate/${SPLICED_JOB_ID}*`, (route) =>
+    route.fulfill({ json: doneJobFixture({ ...result, routes: [spliceRoute("spliced", spliced)] }) }),
+  );
   const settings = width === "mobile" ? await openMobileSheet(page, "settings") : null;
   const scope = settings ?? page;
   if (settings) await expandMobileSheet(settings);
   const destination = translate("common.pin.destination");
-  await chooseShape(scope, "destination");
-  await scope
-    .getByRole("button", {
-      name: translate("route.pointRow.name", { title: destination, name: translate("route.points.unset") }),
-      exact: true,
-    })
-    .click();
-  await page.getByRole("button", { name: translate("route.search.onMap") }).click();
-  // スマホ幅は、条件の顔の間だけ地図で地点を置けるので、板の上の見えている地図を押す。
+  // 地図を押すと地点の小窓が開き、「目的」でそこを目的地に置く（周回なら目的地へ向かう形に替わる）。スマホ幅は板の上の
+  // 見えている地図を押す。初回の案内は「はじめる」で閉じてから地図を使い（閉じずに押すと、開いた小窓を案内が覆う）、置いたら
+  // メニューから出し直して、走査する状態をほかの段階と同じ「案内を出したまま」にそろえる。
+  await page.getByRole("button", { name: translate("common.firstVisitIntro.start") }).click();
   await clickVisible(page, SPLICE_PLACES.D);
+  await page
+    .locator(".maplibregl-popup")
+    .getByRole("button", { name: translate("map.popup.spotDestination"), exact: true })
+    .click();
   await expect(
     scope.getByRole("button", { name: translate("route.pointList.remove", { title: destination }) }),
   ).toBeEnabled();
+  await page.getByRole("button", { name: translate("common.headerMenu.label") }).click();
+  await page.getByRole("button", { name: translate("common.headerMenu.intro") }).click();
   // 区間の入れ替えは「ルートの候補」の見出しの「その他」の奥にある（中身は body の直下へ開く）。
   if (settings) {
     const sheet = await generateInMobileSheet(page, settings);
@@ -174,6 +189,7 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   await page.getByRole("button", { name: translate("route.candidate.splice") }).click();
   await settle(page);
   await clickVisible(page, SPLICE_PLACES.VIA);
+  await page.getByRole("button", { name: translate("route.splice.swap") }).click();
   await settle(page);
   // 回数は、スマホでも PC でも上の帯の押し方の一言の後ろに出る。
   await expect(page.getByText(translate("route.splice.applied", { count: "1" }))).toBeVisible();
@@ -185,17 +201,10 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
  * 消え、戻る口は別の部品なので、開いたものを閉じて戻す辿り方では入れない。顔が初めて出る段階の段取りのあとに入り、そこを土台にする。
  */
 const SHEET_FACES = {
-  詳しい条件: {
+  詳細設定: {
     phase: "生成前",
     enter: async (page: Page) => {
       await openMobileDetails(page);
-    },
-  },
-  候補の詳細: {
-    phase: "生成後",
-    enter: async (page: Page) => {
-      const sheet = await openMobileSheet(page, "outcome");
-      await sheet.getByRole("button", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }).click();
     },
   },
 } satisfies Record<string, { phase: Phase; enter: (page: Page) => Promise<void> }>;
@@ -309,7 +318,7 @@ export async function traverse(
         current = opened;
       }
       const restoreId = members[0].restoreId;
-      // 一巡して元の状態に戻っていれば押さない（選んでいるタブをもう一度押すと一覧を開くタブもある）。
+      // 一巡して元の状態に戻っていれば押さない。
       if (!moved || current === base) continue;
       if (restoreId === null) {
         problems.push(`選ばれていたタブが無く、タブ列を元へ戻せない: ${path}`);

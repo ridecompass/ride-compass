@@ -8,12 +8,6 @@ function toLngLat(value: readonly [number, number] | LngLat): LngLat {
   return "lng" in value ? { lng: value.lng, lat: value.lat } : { lng: value[0], lat: value[1] };
 }
 
-export class LngLatBounds {
-  extend() {
-    return this;
-  }
-}
-
 export class Marker extends Evented {
   readonly element: HTMLElement;
   draggable: boolean;

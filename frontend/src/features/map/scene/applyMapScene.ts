@@ -1,4 +1,10 @@
-import type { FilterSpecification, LayerSpecification, SourceSpecification } from "maplibre-gl";
+import {
+  ErrorEvent,
+  type FilterSpecification,
+  type LayerSpecification,
+  type SourceSpecification,
+  type StyleSetterOptions,
+} from "maplibre-gl";
 
 import {
   basemapAnchorOf,
@@ -10,12 +16,19 @@ import {
   type MapSceneSource,
 } from "./mapScene";
 
+// 足すたびの地図全体の検査を外す。理由と、宣言の誤り・口の変化の見張りは docs/modules/frontend/map-scene.md「表示層の実装」。
+const WITHOUT_VALIDATION: StyleSetterOptions = { validate: false };
+
 /** 地図のうち scene が使う口だけを表した形。MapLibre の `Map` はそのまま渡せる。 */
 export type MapSceneTarget = {
   getSource(id: string): unknown;
-  addSource(id: string, source: SourceSpecification): unknown;
+  readonly style: {
+    addSource(id: string, source: SourceSpecification, options: StyleSetterOptions): unknown;
+    addLayer(layer: LayerSpecification, beforeId: string | undefined, options: StyleSetterOptions): unknown;
+  };
+  _update(updateStyle: boolean): unknown;
+  fire(event: ErrorEvent): unknown;
   removeSource(id: string): unknown;
-  addLayer(layer: LayerSpecification, beforeId?: string): unknown;
   removeLayer(id: string): unknown;
   setFilter(layerId: string, filter?: FilterSpecification | null): unknown;
   setPaintProperty(layerId: string, name: string, value: unknown): unknown;
@@ -87,7 +100,7 @@ export function applyMapScene(map: MapSceneTarget, options: ApplyMapSceneOptions
   for (const source of scene.sources) {
     const before = recreated.has(source.id) ? undefined : previousSources.get(source.id);
     if (before === undefined) {
-      map.addSource(source.id, sourceSpecFor(source));
+      addWithoutValidation(map, (style) => style.addSource(source.id, sourceSpecFor(source), WITHOUT_VALIDATION));
     } else if (!isSameValue(before.content?.spec, source.content?.spec)) {
       source.content?.replace(map.getSource(source.id));
     }
@@ -100,9 +113,32 @@ export function applyMapScene(map: MapSceneTarget, options: ApplyMapSceneOptions
       updateLayer(map, layer, before);
       return;
     }
-    map.addLayer(layerSpecFor(layer), anchorFor(layer, ordered.slice(index + 1), present, basemapAnchors));
+    const beforeId = anchorFor(layer, ordered.slice(index + 1), present, basemapAnchors);
+    addWithoutValidation(map, (style) => {
+      // 検査を外すと、無いソースを名指す層は地図に入ってから投げ、その層への後の操作もすべて投げる。
+      const sourceId = sourceIdOf(layer.spec);
+      if (sourceId !== undefined && map.getSource(sourceId) === undefined) {
+        throw new Error(`Source "${sourceId}" of layer "${id}" is not on the map.`);
+      }
+      style.addLayer(layerSpecFor(layer), beforeId, WITHOUT_VALIDATION);
+    });
     present.add(id);
   });
+}
+
+/**
+ * 検査を外した足す口は、誤った宣言（絞り込み・塗りの式等）で例外を投げる。検査があるときと同じく、その1つだけを足さずに
+ * 地図の誤りの出来事にし、残りを足し続ける（投げたまま上へ返すと、残りの層が当たらず頁ごと誤りの画面になる）。
+ */
+function addWithoutValidation(map: MapSceneTarget, add: (style: MapSceneTarget["style"]) => unknown): void {
+  try {
+    add(map.style);
+  } catch (error) {
+    // 聞く者の無い地図でもコンソールへ出るよう、MapLibre が検査で断ったときと同じ形の出来事にする。
+    map.fire(new ErrorEvent(error as Error));
+    return;
+  }
+  map._update(true);
 }
 
 /**

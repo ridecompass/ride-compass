@@ -16,8 +16,8 @@ import numpy as np
 
 from app.domain.errors import RoutingError
 from app.domain.leg_costs import LegCostArrays, LegCostComposer
-from app.domain.graph import LeanEdge, edge_id_of, node_key, parse_edge_id
-from app.domain.road_network import RoadSlice, edge_profile, edge_row_of, edge_shape
+from app.domain.graph import LeanEdge, node_key, parse_edge_id
+from app.domain.road_network import RoadSlice, edge_row_of, lean_edge_at
 from app.domain.route import (
     Coordinates,
     DISTANCE_KM_DECIMALS,
@@ -250,21 +250,8 @@ def path_km(context: RoadGraphContext, path: list[int]) -> float:
 
 
 def lean_edge(context: RoadGraphContext, index: int) -> LeanEdge:
-    """区間の番号から`LeanEdge`（区間の文字列の鍵・両端のノードの鍵・形・断面の点付き）を作る。"""
-    road, lazy_graph = context.road, context.lazy_graph
-    network = road.network
-    row = network_row_of(context, index)
-    return LeanEdge(
-        edge_id=edge_id_of(int(network.edge_way_id[row]), int(network.edge_segment[row]), bool(network.edge_forward[row])),
-        from_node_id=node_key_of(road, int(lazy_graph.edge_from[index])),
-        to_node_id=node_key_of(road, int(lazy_graph.edge_to[index])),
-        geometry=edge_shape(network, row),
-        profile=edge_profile(network, row),
-        distance_m=float(network.distance_m[row]),
-        osm_way_id=int(network.edge_way_id[row]),
-        segment_index=int(network.edge_segment[row]),
-        forward=bool(network.edge_forward[row]),
-    )
+    """区間の番号から`LeanEdge`を作る（`domain/road_network.py: lean_edge_at`）。"""
+    return lean_edge_at(context.road.network, network_row_of(context, index))
 
 
 def lazy_index_of(context: RoadGraphContext, edge_id: str) -> int | None:
@@ -427,11 +414,13 @@ class LegSearch:
     start_states: np.ndarray
     reverse: bool
 
-    def tree(self, context: RoadGraphContext, *, cost_limit: float = np.inf) -> TurnExpandedTree:
+    def tree(
+        self, context: RoadGraphContext, *, cost_limit: float = np.inf, node_lower_bound: np.ndarray | None = None,
+    ) -> TurnExpandedTree:
         """この入力の一対全の木（`build_turn_expanded_tree`）。"""
         return build_turn_expanded_tree(
             context.turn_structure, self.edge_cost, context.statics.edge_length_m, self.start_states,
-            context.statics.csr.node_count, reverse=self.reverse, cost_limit=cost_limit,
+            context.statics.csr.node_count, reverse=self.reverse, cost_limit=cost_limit, node_lower_bound=node_lower_bound,
             edge_seconds=self.edge_seconds, bin_seconds=self.bin_seconds, transition_cost=self.transition_cost,
         )
 

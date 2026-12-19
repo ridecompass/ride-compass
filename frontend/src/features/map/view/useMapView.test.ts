@@ -20,6 +20,14 @@ import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
 import { lensMapLayerId } from "@/features/map/layers/mapLayers";
 import { chip, renderMapView, serve, VIEWPORT } from "@/testing/mapViewHook";
 import { BEARING_FORMULA, costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
+import {
+  AVOIDANCE_LEVELS,
+  avoidanceRow,
+  clientConfigResponse,
+  roadClass,
+  roadClassCatalog,
+  roadMapLayer,
+} from "@/testing/clientConfig";
 
 import type { useMapView } from "./useMapView";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
@@ -33,9 +41,10 @@ afterEach(() => {
 });
 
 describe("useMapView", () => {
-  it("ルートの区間が確定するまでは範囲を選べず地図全体に出し、確定後は既定でルート沿いだけ、地図全体を選べば地図全体に出す", () => {
+  it("ルートの区間が確定するまでは範囲を選べず地図全体に出し、確定後は既定でルート沿いだけ、地図全体を選べば地図全体に出す", async () => {
     serve();
     const { result, rerender } = renderMapView();
+    await waitFor(() => expect(result.current.lensControl.axisOptions).toHaveLength(LENS_COUNT));
     act(() => result.current.lensControl.onLensChange("ascent"));
     expect(result.current.look).toMatchObject({ lens: "ascent", surroundingsShown: true });
     expect(result.current.overlayControls.range).toMatchObject({ routeOnly: false, selectable: false });
@@ -209,6 +218,42 @@ describe("useMapView", () => {
     act(() => result.current.overlayControls.onToggle("surface", true));
 
     expect(result.current.overlayControls.anyLegendHidden).toBe(true);
+  });
+
+  it("道路の色を避け方ごとにすると、層に無い行（いつも通れない道）は道の凡例に並べずにどの区分の道でも塗り、層の区分を全部隠すと塗りも消える", async () => {
+    const layer = roadMapLayer("surface", { category: "roadCondition", classes: [roadClass("paved")] });
+    serve(
+      Response.json(
+        clientConfigResponse({
+          road_classes: roadClassCatalog({
+            map_layers: [layer],
+            avoidance: {
+              levels: AVOIDANCE_LEVELS,
+              sections: [
+                { key: "legal", label: "決まり" },
+                { key: "surface", label: "路面" },
+              ],
+              rows: [
+                avoidanceRow("fixed.motorway", "fixed", { heading: "legal", default: "exclude", selectable: false }),
+                avoidanceRow("surface.paved", "surface", { default: "avoid" }),
+              ],
+            },
+          }),
+        }),
+      ),
+    );
+    const { result } = renderMapView();
+    await waitFor(() => expect(chip(result, "surface")).toBeDefined());
+    act(() => result.current.overlayControls.roadColoring.onChange("avoidance"));
+    act(() => result.current.overlayControls.onToggle("surface", true));
+    const motorwayShown = () => result.current.look.roadAvoidance.rows.find((row) => row.section === "fixed")?.shown;
+
+    expect(chip(result, "surface")?.legendDetails?.[0].legend.map(({ key }) => key)).toEqual(["paved"]);
+    expect(motorwayShown()).toBe(true);
+
+    act(() => result.current.overlayControls.onLegendEntryToggle("surface", "paved"));
+
+    await waitFor(() => expect(motorwayShown()).toBe(false));
   });
 
   it("値の無い道の行を最初は隠す層は、「データなし」を地図でも凡例でも隠して始め、凡例で出すと次に開いたときも出たまま", async () => {

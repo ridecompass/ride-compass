@@ -22,9 +22,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.domain.map_marks import MAX_MAP_MARKS, MAX_RIDE_BAND_POINTS, MAX_RIDE_BAND_WIDTH_M, MIN_RIDE_BAND_WIDTH_M
 from app.domain.route_request import (
     ASSUMED_SPEED_KMH,
-    BUSY_SAFE_DISTANCE_KM,
     DEFAULT_MAX_ROUTES,
     MAX_ASSUMED_SPEED_KMH,
     MAX_ROUTE_DISTANCE_KM,
@@ -38,7 +38,7 @@ from app.api.routers.derived_database import DERIVED_DATABASE_PATH
 from app.infrastructure.source_models import REGULATION_KIND_CODES, SOURCE_RUN_STATUS_LABELS
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import LENS_LAYER_NAME
-from app.services.region_service import ROAD_TILE_LAYERS
+from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
 from app.main import app
 from app.domain.address_area import ADDRESS_AREA_LEVELS
 from app.domain.geo import COMPASS_LABELS, EARTH_RADIUS_KM
@@ -62,6 +62,7 @@ from app.domain.weather_elements import (
 )
 from app.domain.cycling_speed import CRUISE_SPEED_LABEL, TRAVEL_MODEL_WORDING
 from app.domain.road_classes import NO_DATA_VALUE
+from app.domain.attributes import VALUE_SEPARATOR
 from app.domain.map_display import (
     ALWAYS_SHOWN_ATTRIBUTIONS,
     MODEL_VALUE_DISCLAIMER,
@@ -79,6 +80,8 @@ from app.domain.map_display import (
     ROUTE_LINE_OPACITIES,
     ROUTE_LINE_WIDTHS_PX,
     ROUTE_SPLICE_DASH,
+    ROUTE_SPLICE_END_PX,
+    ROUTE_SPLICE_FIT_MAX_ZOOM,
     AREA_OPACITY,
     ELEVATION_SATURATION,
     LANDCOVER_OPACITY,
@@ -101,6 +104,7 @@ from app.domain.map_display import (
     POINT_ICON_SIZE_PX,
     POINT_COUNT_PROPERTY,
     POINT_MEMBERS_PROPERTY,
+    POINT_SOURCE_KEY_PROPERTY,
     POINT_STROKE_WIDTH_PX,
     SEGMENT_NEARBY_POINT_MAX_DISTANCE_M,
     ROAD_INSPECTED_WIDTH_PX,
@@ -132,14 +136,12 @@ from app.domain.display_palette import (
     BASEMAP_DARK_ICON_OPACITY_SCALE,
     BASEMAP_DARK_LIGHTNESS_RANGE,
     BASEMAP_DARK_SATURATION_SCALE,
-    BASEMAP_MUTED_GROUND_PULL,
-    BASEMAP_MUTED_ICON_OPACITY_SCALE,
-    BASEMAP_MUTED_SATURATION_SCALE,
     SEMANTIC_COLORS,
     SEMANTIC_COLORS_ON_DARK,
     resolved_display_axes,
 )
 from app.api.routers.gsi_tile import TERRAIN_TILE_URL
+from app.services.terrain_tile_service import TERRAIN_TILE_REVISION
 from app.domain.gsi_tiles import (
     GSI_TILE_SIZE_PX,
     RELIEF_ATTRIBUTION,
@@ -167,7 +169,6 @@ from app.domain.region import (
     ROAD_TILE_MIN_ZOOM,
 )
 from app.domain.leg_costs import MISSING_TRAVEL_DATA_HEADING, MISSING_TRAVEL_DATA_WORDING
-from app.domain.ledger_costs import COST_WORDING, PENALTY_WORDING
 from app.domain.road_avoidance import AVOIDANCE_MULTIPLIER_WORDING
 from app.domain.cost_axes import LENS_QUANTITY_LABEL, LENS_UNIT
 from app.config import Settings
@@ -365,7 +366,8 @@ def main() -> None:
                     "attribution": RELIEF_ATTRIBUTION,
                 },
                 "terrain": {
-                    "tile_url": TERRAIN_TILE_URL,
+                    # 変換の版をURLに入れ、ブラウザが覚えた前の変換のタイルを読ませない。
+                    "tile_url": f"{TERRAIN_TILE_URL}?v={TERRAIN_TILE_REVISION}",
                     "max_zoom": TERRAIN_MAX_ZOOM,
                     # 陰影の口は、元の標高タイルを同じ一辺のまま Terrain-RGB へ移して返す。
                     "tile_size_px": GSI_TILE_SIZE_PX,
@@ -399,11 +401,6 @@ def main() -> None:
                 "saturation_scale": BASEMAP_DARK_SATURATION_SCALE,
                 "icon_opacity_scale": BASEMAP_DARK_ICON_OPACITY_SCALE,
             },
-            "basemap_muted": {
-                "saturation_scale": BASEMAP_MUTED_SATURATION_SCALE,
-                "ground_pull": BASEMAP_MUTED_GROUND_PULL,
-                "icon_opacity_scale": BASEMAP_MUTED_ICON_OPACITY_SCALE,
-            },
         },
     )
     # 地図に出すものの最上位の束ね方（domain/map_display.py）。並びが地図に重ねる情報の一覧の並び順。
@@ -421,7 +418,7 @@ def main() -> None:
             "legendSharedRows": {key: row._asdict() for key, row in LEGEND_SHARED_ROWS.items()},
             "layerCategories": [c._asdict() for c in MAP_LAYER_CATEGORIES],
             "layerDataSources": [
-                {"key": source.key, "minZoom": source.min_zoom, "leavesOutDetailClasses": source.leaves_out_detail_classes}
+                {"key": source.key, "minZoom": source.min_zoom}
                 for source in MAP_LAYER_DATA_SOURCES
             ],
             "layerDataNatures": list(MAP_LAYER_DATA_NATURES),
@@ -452,6 +449,8 @@ def main() -> None:
             "alwaysShownAttributions": _always_shown_attributions(),
             # 値が無い線の破線（道・レンズ・ルートで共有）。
             "noDataDash": list(NO_DATA_DASH),
+            # 1つの区間が2つ以上の値（区分の組・タグに並んだ値）を持つときの、値の区切り。
+            "valueSeparator": VALUE_SEPARATOR,
             "road": {
                 "lineWidthPx": ROAD_LINE_WIDTH_PX,
                 "trackOffsetStepPx": ROAD_TRACK_OFFSET_STEP_PX,
@@ -479,6 +478,7 @@ def main() -> None:
                 "segmentNearbyMaxDistanceM": SEGMENT_NEARBY_POINT_MAX_DISTANCE_M,
                 "countProperty": POINT_COUNT_PROPERTY,
                 "membersProperty": POINT_MEMBERS_PROPERTY,
+                "sourceKeyProperty": POINT_SOURCE_KEY_PROPERTY,
             },
             "area": {
                 "opacity": AREA_OPACITY,
@@ -508,6 +508,8 @@ def main() -> None:
                 "casingWidthsPx": ROUTE_CASING_WIDTHS_PX,
                 "opacities": ROUTE_LINE_OPACITIES,
                 "spliceDash": list(ROUTE_SPLICE_DASH),
+                "spliceEndPx": ROUTE_SPLICE_END_PX,
+                "spliceFitMaxZoom": ROUTE_SPLICE_FIT_MAX_ZOOM,
                 "arrowSpacingPx": ROUTE_ARROW_SPACING_PX,
                 "arrowHaloScale": ROUTE_ARROW_HALO_SCALE,
                 "arrowSizeByZoom": [list(pair) for pair in ROUTE_ARROW_SIZE_BY_ZOOM],
@@ -603,6 +605,9 @@ def main() -> None:
                 "value_labels": dict(spec.value_labels) if spec.value_labels else None,
                 # 路面タイルがこの材料を載せる属性の名前（載せない材料はnull）。
                 "tile_property": spec.tile_property,
+                "osm_key": spec.osm_key,
+                "not_applicable_values": sorted(spec.not_applicable_values),
+                "road_fact": spec.road_fact.model_dump() if spec.road_fact else None,
             }
             for spec in MATERIAL_CATALOG.values()
         ],
@@ -638,14 +643,17 @@ def main() -> None:
         ROUTE_GENERATE_CONFIG_PATH,
         {
             "max_distance_km": MAX_ROUTE_DISTANCE_KM,
-            # これより長い全長の目標は、混み合っているときに作れないことがある。全長の目標の説明が差し込む。
-            "busy_safe_distance_km": BUSY_SAFE_DISTANCE_KM,
             "min_routes": MIN_ROUTES,
             "max_routes": MAX_ROUTES,
             "default_max_routes": DEFAULT_MAX_ROUTES,
             "default_assumed_speed_kmh": ASSUMED_SPEED_KMH,
             # 画面は経由地をこの数まで置け、超える点は置かない。
             "max_waypoints": MAX_WAYPOINTS,
+            # 要求が運べる走りたい帯の数と、帯1本の線の点の数・幅の範囲。外れた要求は断る。
+            "max_map_marks": MAX_MAP_MARKS,
+            "max_ride_band_points": MAX_RIDE_BAND_POINTS,
+            "min_ride_band_width_m": MIN_RIDE_BAND_WIDTH_M,
+            "max_ride_band_width_m": MAX_RIDE_BAND_WIDTH_M,
             # 住所の検索の欄が打ちかけで引き始める長さと、打つのが止まってから引くまでの間。口の回数制限はこの間から導く。
             "place_prediction_min_length": PLACE_PREDICTION_MIN_LENGTH,
             "place_prediction_delay_seconds": PLACE_PREDICTION_DELAY_SECONDS,
@@ -662,9 +670,7 @@ def main() -> None:
             # 利用者が入れる巡航速度の名前と、区間の速度の決め方の文。
             "cruise_speed_label": CRUISE_SPEED_LABEL,
             "travel_model_wording": TRAVEL_MODEL_WORDING,
-            # 難所が何を数えるかと、費用の式と、道の避け方の倍率が何に掛かるかの文（名詞句）。費用を述べる画面の文が差し込む。
-            "penalty_wording": PENALTY_WORDING,
-            "cost_wording": COST_WORDING,
+            # 道の避け方の倍率が何に掛かるかの文（名詞句）。避け方を述べる画面の文が差し込む。
             "avoidance_multiplier_wording": AVOIDANCE_MULTIPLIER_WORDING,
             # データが欠けた道のりの割合（百分率）に続ける注意の文と、所要時間の計算が値の無い区間をどう数えるかの文。
             "missing_travel_data_heading": MISSING_TRAVEL_DATA_HEADING,

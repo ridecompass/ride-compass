@@ -1,42 +1,28 @@
-// 押した道の詳細（`features/map/MapView/RoadInspectorPopup.tsx`）へ渡す走行の条件と、道の窓の応答（backend
-// `POST /api/region/road-inspector`）を組み立てる道具。
-import { onBackend, serveCostAxisCatalog } from "@/testing/backendServer";
-import { TWO_COST_AXES } from "@/testing/costAxes";
+// 道の窓の応答（backend `POST /api/region/road-inspector`）を組み立てる道具。
 import type { RoadInspection } from "@/features/map/regionApi";
-import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
-import type { CostAxisCatalogResponse } from "@/types/route";
 
-type LensInspection = RoadInspection["lens"];
-type LensDirection = NonNullable<LensInspection["along"]>;
-
-/** 道の窓の応答を返す。負荷の名前は費用の軸の一覧から引くので、一覧（既定は`TWO_COST_AXES`）も返す。 */
-export function serveInspector(result: RoadInspection, costAxes: CostAxisCatalogResponse = TWO_COST_AXES) {
-  serveCostAxisCatalog(costAxes);
-  return onBackend("POST", "/api/region/road-inspector", () => Response.json(result));
-}
-
-/** 地図がいつも渡す走行の条件と利用者の値（標準）。 */
-export const RIDE = {
-  costPreference: STANDARD_COST_PREFERENCE,
-  conditions: {
-    bearingDeg: 0,
-    lensFrame: "v1-2026092409",
-    roadSurfaceFrame: "0-abc",
-    speedKmh: 20,
-    paintedLensId: null,
+/** 押した道の事実（東へ約90m、平らで、道の区分の並びは無い）。 */
+const ROAD_SECTION: NonNullable<RoadInspection["section"]> = {
+  geometry: {
+    type: "LineString",
+    coordinates: [
+      [139.7, 35.68, 10],
+      [139.701, 35.68, 10],
+    ],
   },
+  point_distances_m: [0, 90],
+  start_latitude: 35.68,
+  start_longitude: 139.7,
+  end_latitude: 35.68,
+  end_longitude: 139.701,
+  distance_km: 0.09,
+  sustained_gradient_percent: 0,
+  average_gradient_percent: 0,
+  regulations: [],
+  road_classes: {},
 };
 
-/** 1つの向きの負荷。軸ごとの秒と元の事実は、見たい呼び出し側が書く。合計がnullなら風を読めずに求めた負荷。 */
-export function lensDirection(totalSeconds: number | null, overrides: Partial<LensDirection> = {}): LensDirection {
-  return { total_seconds: totalSeconds, axes: [], facts: {}, ...overrides };
-}
-
-/** 道の向きを塗る道の応答。レンズの値は一部だけを上書きできる。 */
-export function inspectorResult(lens: Partial<LensInspection> = {}): RoadInspection {
-  return {
-    highway: "residential",
-    tags: { lit: "yes", name: "明治通り" },
-    lens: { painted: "along", along: lensDirection(12), against: lensDirection(3), ...lens },
-  };
+/** 道の窓の応答。 */
+export function inspectorResult(overrides: Partial<RoadInspection> = {}): RoadInspection {
+  return { highway: "residential", tags: { toll: "yes", name: "明治通り" }, section: ROAD_SECTION, ...overrides };
 }

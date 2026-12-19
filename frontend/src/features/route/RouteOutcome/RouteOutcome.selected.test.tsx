@@ -2,14 +2,14 @@
  * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルートの候補」の中身のうち、選んだ候補の中身。
  *
  * 見るもの: 編集で作ったルートの「元のルートとの違い」の元と名前、道のりのグラフ（横軸・押した区間・動かして選ぶこと）、経由地の着く見込みの時刻、
- * データが欠けた道のりの注意、編集中は編集面だけを出し、
+ * データが欠けた道のりの注意、走りたい所を通った長さ、編集中は編集面だけを出し、
  * 同じ道の候補を一覧の名前で渡すこと。
  *
  * ここで見ないもの: 候補が無い間の案内・候補の上の知らせ・候補の一覧 → `RouteOutcome.test.tsx`。選んだ区間の中身
  * （地図の区間の小窓）→ `app/page.segmentPopup.test.tsx`、区間の値の計算 → `features/route/RouteProfile/profileLayers.test.ts`。子の部品（道のりのグラフ・
  * 内訳・元との違い・編集面）は本物を描き、ここでは受け渡し（親の値が子のどこに出るか・子の操作で親の
  * 何が変わるか）だけを見る。子が値をどう描くか（書式・並び・空のときの案内）は各部品のテストが見る。道のりのグラフの塗り
- * （積む軸の並び・色）は読み上げに出ないので見ない。
+ * （負荷の帯の色）は読み上げに出ないので見ない。
  *
  * 差し替えたもの: 画面の設定と費用の軸の一覧の応答（網の層）。結果の状態は値で組む（`testing/routeOutcome.tsx`）。
  */
@@ -76,7 +76,7 @@ describe("選んだ候補の中身", () => {
         selectedRouteSegment: { segment: second, latitude: 35, longitude: 139 },
       }),
     });
-    const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.difficulty.chart")}`) });
+    const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) });
     expect(graph).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "1.0" }));
     // 横軸の右端（カードの距離とは別に、グラフの目盛りに出す）。
     const axisEnd = screen.getAllByText("20.0km").filter((element) => !element.closest("ul"));
@@ -138,11 +138,25 @@ describe("選んだ候補の中身", () => {
     },
   );
 
+  it("走りたい所を描いて作った候補は、描いた所ごとに通った長さを並べ、通らなかった所はそう書く（描いていなければ出さない）", () => {
+    const candidate = route("fast", { ride_band_km: [2.04, 0] });
+    renderOutcome({ results: resultsOf({ generated: [candidate, SLOW], selectedRouteId: "fast" }) });
+    const passed = translate("route.outcome.rideBand", { number: "1", passed: "true", km: "2.0" });
+    const skipped = translate("route.outcome.rideBand", { number: "2", passed: "false", km: "0.0" });
+    expect(
+      screen.getByText(translate("route.outcome.rideBands", { list: `${passed}・${skipped}` }), { exact: false }),
+    ).toBeVisible();
+  });
+
   it("編集している間は、一覧の代わりに編集面だけを出し、同じ道の候補は一覧の名前で渡す", () => {
     const panel: Splice["panel"] = {
       displayed: { ...FAST, edge_ids: ["e1"] },
       appliedCount: 0,
       hasAlternatives: true,
+      focusedIndex: null,
+      swapCount: 0,
+      onFocus: vi.fn(),
+      onSwap: vi.fn(),
       onUndo: vi.fn(),
       onReset: vi.fn(),
       preview: null,

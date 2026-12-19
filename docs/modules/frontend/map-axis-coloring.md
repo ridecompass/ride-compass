@@ -33,7 +33,6 @@
 | `features/map/lensTiles.ts` | 塗っているレンズのタイルのURL（レンズが依る条件と利用者の値を載せる。下記「lensTiles.ts」） |
 | `features/map/useTimeFrames.ts` | 時刻で変わる値のコマの一覧（backend `GET /api/region/time-frames`）を読み直しながら持ち、出発時刻を含むコマの印を値の種類（路面タイル・レンズ）ごとに選ぶ。要求には時刻ではなくこの印を載せる |
 | `features/map/regionApi.ts`（`features/map/regionApi.ts: lensTileUrl`・`features/map/regionApi.ts: fetchRoadInspection`） | backend APIラッパーとタイルのURL |
-| `features/map/MapView/RoadInspectorPopup.tsx` | 道を押したときの窓。開いたら道の負荷を取りに行き、地図が塗っている向きの区間の合計と負荷のある軸ごとの秒を、区間の小窓と同じ1行（`components/MapPopup/PenaltyBreakdown.tsx`）で並べる。「秒／元の値」の切り替えで、軸ごとの秒の元の事実（backendが名前と単位を付けたもの。区分の事実は区分の名前だけ）に替える。向きは地図が塗っているレンズの塗り方で選ばせ、出発時刻の路面タイルのコマの印も送る。走行の条件は開いたときのものに留め、開いている間にコマが切れて断られたときだけ、読み直したコマの今の条件で取り直す。出発時刻の風のコマが無ければ、今の風で求めずに風を読まないで取らせ、風に依らない負荷だけを合計なしで出し、風に依る負荷と合計を出せないことを1行で言う。属性は畳む |
 
 **`MapView.tsx`は路面タイル・動的気象（降水/雷/竜巻）・POI等のロジックも持つ
 ファイルで、それらは[地図: 静的レイヤー・道路表示](static-map-layers.md)・[地図: 宣言と地図への当て方](map-scene.md)・
@@ -176,7 +175,8 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
   MapLibreは上のレイヤーから順にシンボルを配置するため、衝突判定を有効にすると主層の矢印と
   同位置・大きめのハロー層が全て落ち、色分け線が紺系の段では同色の矢印が線に沈む。
 - **選んだ区間の範囲の縁取り**（役割`selectedSection`）は、ルートの段のいちばん後ろに置く。選んでいる候補の縁取り
-  （役割`selectedHalo`）より太い半透明の線で、どのルートの線にも隠されない外側へはみ出た所で範囲を示す（中身は
+  （役割`selectedHalo`）より太い不透明の紫の線で、どのルートの線にも隠されない外側へはみ出た所で範囲を示し、そのさらに後ろに
+  一回り太い白い縁（役割`selectedSectionEdge`）を敷く。半透明の帯だけでは、下に透ける道の色分けの紫・青の線に紛れる（中身は
   [ルート設定・結果パネル](route-settings-and-results.md)「区間クリック詳細（selectedRouteSegment）」）。
 - **走り終えた所は薄める**: 走行モードの間、選択中候補の区間を走り終えた地点（刻みへ切り下げる）で分け、手前の色分け線と縁取りを
   `mapDisplay.route.opacities.travelled`の濃さにする（区間の属性`travelled`で見分ける）。距離の決め方はpage-composition.md「走行モード」。

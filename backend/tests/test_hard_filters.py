@@ -43,16 +43,11 @@ MULTIPLIERS = level_multipliers(TUNED)
         ({"kind.national": "pass"}, False, "pass", None),
         ({"kind.national": "avoid"}, False, "avoid", ("kind.national", "avoid")),
         ({"kind.national": "exclude"}, True, "pass", ("kind.national", "exclude")),
-        # 1つの道が2つの行に当たれば倍率の大きい方: 「通る」は何も指定していない扱いで、避ける側は好む側より大きい。
-        ({"kind.national": "pass", "surface.gravel": "prefer"}, False, "prefer", ("surface.gravel", "prefer")),
-        ({"kind.national": "avoid", "surface.gravel": "prefer"}, False, "avoid", ("kind.national", "avoid")),
-        ({"kind.national": "slight_prefer", "surface.gravel": "prefer"}, False, "slight_prefer",
-         ("kind.national", "slight_prefer")),
-        # 同じ段の行がいくつも当たれば、先の行が決めた行になる。
-        ({"kind.national": "avoid", "surface.gravel": "avoid"}, False, "avoid", ("kind.national", "avoid")),
+        # 1つの道が2つの分け方の行に当たれば、段を組んだ段（組み方は`test_road_avoidance.py`）。
+        ({"kind.national": "slight_prefer", "surface.gravel": "prefer"}, False, "prefer", ("surface.gravel", "prefer")),
     ],
 )
-def test_the_largest_multiplier_of_the_rows_of_a_road_decides_how_its_segments_are_searched(levels, excluded, scaled_by, deciding):
+def test_the_combined_level_of_the_rows_of_a_road_decides_how_its_segments_are_searched(levels, excluded, scaled_by, deciding):
     """「通らない」を選んでも国道を通る・「通る」を選んでも国道を避けると、選んだ避け方が探索に効かない。"""
     matrix = build_search_materials(
         edge(facts={class_material_id("kind"): "national", class_material_id("surface"): "gravel"}), {}, (),
@@ -69,11 +64,10 @@ def test_the_largest_multiplier_of_the_rows_of_a_road_decides_how_its_segments_a
     ({"highway": "motorway"}, True),
     ({"highway": "trunk", "motorroad": "yes"}, True),
     ({"highway": "trunk"}, False),
-    ({"highway": "secondary", "bicycle": "no"}, True),
     # 通行止め・一方通行は、OSM のタグから作った交通規制の材料（組が効く区間）で決まる。
     ({RegulationKind.TRAFFIC_CLOSURE.value: BICYCLE_PROHIBITED}, True),
     ({RegulationKind.ONE_WAY.value: BICYCLE_PROHIBITED}, True),
-], ids=["高速道路", "自動車専用道路", "標識の無い国道", "自転車通行禁止", "通行止め", "一方通行の逆向き"])
+], ids=["高速道路", "自動車専用道路", "標識の無い国道", "通行止め", "一方通行の逆向き"])
 def test_only_the_roads_cyclists_may_not_ride_are_always_excluded(tags, excluded):
     """自動車専用道路・通行止め・一方通行の逆向きを通るルートを作ると走れず、標識の無い国道まで外すと遠回りになる。法の決まりなので、
     避け方の段では変わらない。"""

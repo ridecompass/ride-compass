@@ -131,7 +131,7 @@ function OverviewMap({
     [dynamicWeather, zoom, center.latitude, center.longitude],
   );
   useEffect(() => {
-    if (mapRef.current) applyScene(mapRef.current, scene, { basemap: { theme, muted: false } });
+    if (mapRef.current) applyScene(mapRef.current, scene, { basemap: theme });
   }, [scene, theme]);
 
   useEffect(() => {

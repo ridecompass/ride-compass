@@ -1,38 +1,34 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useLayoutEffect, useRef, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
 
-import { useSheetLevel } from "@/components/BottomSheet/BottomSheet";
-import { Button, EDGE_START } from "@/components/ui/Button/Button";
+import { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
-import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
-import { costLensPaint } from "@/lib/mapDisplay/costLensPaint";
+import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
-import { bandAt, valueBands } from "@/lib/mapDisplay/valueScale";
+import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import { bestCardValues, CandidateCardFigures } from "@/features/route/RouteOutcome/CandidateCardFigures";
-import { MissingTravelDataNotice } from "@/features/route/RouteOutcome/CandidateFigureNotes";
+import { MissingTravelDataNotice, RideBandNote } from "@/features/route/RouteOutcome/CandidateFigureNotes";
 import type { RouteListGroup } from "@/features/route/routeTabLabel";
 import RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
 import WarningText from "@/features/route/WarningText/WarningText";
-import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
-import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route/useRouteGeneration";
+import type { useRouteGeneration } from "@/features/route/useRouteGeneration";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { RouteCandidate } from "@/types/route";
-import { ForwardMark } from "@/components/ui/icons/marks";
 
 /** 名前の列で群を見分ける印（意味は辞書の`route.outcome.group`が、指を置いたときの吹き出しと読み上げの名前に持つ）。生成した候補は印を持たない。 */
 const GROUP_MARKS = {
@@ -46,30 +42,21 @@ type RouteGeneration = ReturnType<typeof useRouteGeneration>;
 
 interface RouteOutcomeProps {
   results: RouteResults;
-  /** 生成の進み方・条件のずれと、スマホの旅程の帯の下の「ルート生成」。 */
-  generation: Pick<RouteGeneration, "destinationCorrected"> & ComponentProps<typeof CreateRouteButton>["generation"];
+  /** 生成の進み方・目的地の補正。 */
+  generation: Pick<RouteGeneration, "destinationCorrected" | "running" | "progressLabel">;
   splice: Pick<SpliceSessionView, "panel">;
   /** 道のりのグラフに重ねるレイヤの選択（走行中の図と共有する）。 */
   profileLayers: ProfileLayerSelection;
-  /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
+  /** 地図の地の明るさ。カードの帯と道のりのグラフの負荷の帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
-  /** スマホの板に置くときの部品。PC は null で、選んだ候補の詳細（道のりのグラフ・注意・元との違い）をカードの下に続けて出す。 */
-  mobile: {
-    /** 旅程の帯。小の段からカードの上に出し、条件を変えたらその下に「ルート生成」を添える（候補の板のまま作り直す）。 */
-    itinerary: ReactNode;
-    /** 選んだ候補の詳細を開く。詳細はここに出さず、入口（「区間ごとの負荷」）を置く。 */
-    onOpenDetail: () => void;
-  } | null;
+  /** 地図で選んでいる負荷の色分け（道のりのグラフの負荷の帯）。 */
+  lens: LensId;
 }
 
-/** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの負荷（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
- * 示す。値が無ければ値なしの色。段の表は候補ごとに作り直さず、1度作って候補ごとに引く。 */
+/** カードの下の帯の色。ルート全体の1kmあたりの負担（`penalty_seconds_per_km`）を、総合のレンズの段で示す。値が無ければ値なしの色。 */
 function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: RouteCandidate) => string {
-  const bands = catalog.lenses === null ? null : valueBands(costLensPaint(catalog.lenses.totalLens, ground));
-  return (route) =>
-    bands === null || route.penalty_seconds_per_km === null
-      ? NO_DATA_LEGEND_BAND.color
-      : bandAt(bands, route.penalty_seconds_per_km).color;
+  const colorOf = catalog.lenses === null ? null : costLensColorOf(catalog.lenses.totalLens, ground);
+  return (route) => (colorOf === null ? NO_DATA_LEGEND_BAND.color : colorOf(route.penalty_seconds_per_km));
 }
 
 /**
@@ -83,10 +70,9 @@ export default function RouteOutcome({
   splice,
   profileLayers,
   mapTheme,
-  mobile,
+  lens,
 }: RouteOutcomeProps) {
   const t = useTranslations("route");
-  const closedSheet = useSheetLevel() === "closed";
   const costCatalog = useCostAxisCatalog();
   const { routes, selectedRouteId, reusedRouteId } = results;
   // 選んだカードを一覧の見える範囲へ送る（地図や「元のルートを表示」で選び直したとき・乗り換えで作った経路と同じ道だったので
@@ -134,11 +120,10 @@ export default function RouteOutcome({
   }
 
   // 候補のカードの1段で、カードを押すと候補を選ぶ。カードは所要時間・距離・負荷を持ち、開かずに見比べられる。カードの下に
-  // 詳細の入口（スマホ）か詳細（PC）を置く。「走行開始」は見出しの行が持つ。
+  // 選んだ候補の詳細を置く。「走行開始」は見出しの行が持つ。
   const best = bestCardValues(routes);
   const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
-  const dirty = generation.conditionsDirty;
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,
   );
@@ -146,20 +131,8 @@ export default function RouteOutcome({
   return (
     <>
       {/* 閉じた板は、上の行と作っている間の進み方とカードだけを見せる。 */}
-      {mobile && (
-        <div className="contents" hidden={closedSheet}>
-          {mobile.itinerary}
-          {dirty && (
-            <SplitRow
-              start={<WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
-              end={<CreateRouteButton generation={generation} markDirty={false} />}
-            />
-          )}
-        </div>
-      )}
       {progress}
-      <div className="contents" hidden={closedSheet}>
-        {dirty && !mobile && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
+      <SheetOpenContent>
         {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
         {windNotice !== null && <WarningText>{windNotice}</WarningText>}
         {reusedRouteId !== null && (
@@ -167,7 +140,7 @@ export default function RouteOutcome({
             {t("outcome.reused", { name: nameOf(reusedRouteId) })}
           </p>
         )}
-      </div>
+      </SheetOpenContent>
       <div className="flex flex-col gap-2">
         {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
             板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
@@ -190,7 +163,8 @@ export default function RouteOutcome({
                   }}
                   bandColor={penaltyColor(route)}
                 >
-                  <span className="flex flex-col items-start whitespace-nowrap">
+                  {/* 1段目の左に名前、右に所要時間、2段目に距離と負荷を置き、名前の右の空きを詰める。 */}
+                  <span className="grid grid-cols-[auto_auto] items-baseline gap-x-2 whitespace-nowrap">
                     <span className="text-caption inline-flex items-center gap-1 font-normal">
                       {mark && (
                         <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
@@ -206,24 +180,9 @@ export default function RouteOutcome({
             );
           })}
         </ChoiceCards>
-        {selectedRoute && mobile && (
-          <SplitRow
-            start={
-              <Button
-                variant="text"
-                size="sm"
-                className={EDGE_START}
-                hidden={closedSheet}
-                onClick={mobile.onOpenDetail}
-                usage={t("outcome.detailUsage")}
-              >
-                {t("difficulty.chart")}
-                <ForwardMark />
-              </Button>
-            }
-          />
-        )}
-        {!mobile && <RouteOutcomeDetail results={results} profileLayers={profileLayers} />}
+        <SheetOpenContent>
+          <RouteOutcomeDetail results={results} profileLayers={profileLayers} lens={lens} mapTheme={mapTheme} />
+        </SheetOpenContent>
       </div>
     </>
   );
@@ -233,7 +192,12 @@ export default function RouteOutcome({
  * 選んだ候補の詳細: 推定の注意・道のりのグラフ・元との違い（編集で作ったルート）。グラフは地図と連動する（なぞると地図に地点と
  * 区間を出し、地図で押した区間をグラフで選ぶ）。
  */
-export function RouteOutcomeDetail({ results, profileLayers }: Pick<RouteOutcomeProps, "results" | "profileLayers">) {
+function RouteOutcomeDetail({
+  results,
+  profileLayers,
+  lens,
+  mapTheme,
+}: Pick<RouteOutcomeProps, "results" | "profileLayers" | "lens" | "mapTheme">) {
   const costCatalog = useCostAxisCatalog();
   const { routes, shownCandidate: selectedRoute, selectedEdit, selectedRouteSegment, nameOf } = results;
   if (!selectedRoute) return null;
@@ -245,19 +209,19 @@ export function RouteOutcomeDetail({ results, profileLayers }: Pick<RouteOutcome
     <div
       // 候補を選び直したら、中身を新しく組む（前の候補のグラフの状態を持ち越さない）。
       key={selectedRoute.id}
-      // 結果の中の道のりのグラフ（下の名前の段を除く高さ）は、板を低く保つため走行中の地図の下の図より低くする。
       className="flex flex-col gap-2"
-      style={{ "--profile-chart-height": "6rem" } as CSSProperties}
     >
       <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
-      {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。選んでいる間は、その地点の
-          詳しくをグラフが自分の下に出す。 */}
+      <RideBandNote kms={selectedRoute.ride_band_km} />
+      {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。 */}
       {selectedRoute.segments.length > 0 && (
         <RouteProfile
           segments={selectedRoute.segments}
           catalog={costCatalog}
           penalty={selectedRoute.penalty}
-          facts={selectedRoute.facts.axes}
+          elevationGainM={selectedRoute.elevation_gain_m}
+          lens={lens}
+          mapTheme={mapTheme}
           scaleKm={longestDistanceKm}
           waypointKms={selectedRoute.waypoint_distances_km}
           arrivalClock={routeClock(selectedRoute)}

@@ -30,6 +30,7 @@ from app.domain.attributes import (
     MaterialColumn,
 )
 from app.domain.elevation_profile import ProfileSpans
+from app.domain.graph import LeanEdge, edge_id_of, node_key
 from app.domain.geo import (
     COORDINATE_UNITS_PER_DEGREE,
     KM_PER_DEGREE_LATITUDE,
@@ -58,7 +59,11 @@ logger = logging.getLogger("ridecompass.graph")
 #: 行数が区間でも頂点でもなく、点（形・断面の点・点の間）の数の欄の頭。
 _POINT_PREFIXES = ("profile_", "shape_", "span_", "regulation_")
 #: 行が有向の区間でない欄の名前の頭（`_POINT_PREFIXES`のほか）と、その行数を決める欄。同じ頭の欄は行数が揃う。
-_OTHER_ROWS = (("node_", "node_osm_id"), ("place_", "place_cell_key"), ("sorted_", "sorted_edge_key"))
+_OTHER_ROWS = (("node_", "node_osm_id"), ("place_", "place_cell_key"), ("sorted_", "sorted_edge_key"),
+               ("reference_", "reference_hit_key"))
+
+#: 両向きに効く当たり（規制の当たりの効く向きの欄。1なら道の形の向き、0ならその逆）。
+HIT_BOTH_WAYS = -1
 
 #: 区間の行ごとの点の並び: (始まりの位置の欄, 点の数の欄, 点の欄)。点は区間の行の順に並び、両向きの行が同じ点を指すことがある。
 EDGE_POINT_RUNS = (("edge_profile_start", "edge_profile_points", ("profile_elevation_m", "profile_position")),
@@ -170,6 +175,16 @@ class RoadNetwork:
     regulation_turn_entry_forward: NDArray[np.bool_]
     regulation_turn_exit_key: NDArray[np.int64]
     regulation_turn_index: NDArray[np.int32]
+    # 警察の台帳（JARTIC）の写しの規制のうち普通自転車も対象のもの（`domain/regulation_reference.py`）。ルートと所要時間は読まず、
+    # 道と区間の事実の「規制」で見せるだけ（`reference_notes_along`）。当たりごとに、当たった区間の鍵（`edge_key`。曲がる所なら入る
+    # 区間）の昇順と、効く向き（`HIT_BOTH_WAYS`か、1なら道の形の向き、0ならその逆）、出る区間の鍵（曲がる所でなければ-1）、
+    # `reference_notes`の番号。
+    reference_hit_key: NDArray[np.int64]
+    reference_hit_forward: NDArray[np.int8]
+    reference_hit_exit_key: NDArray[np.int64]
+    reference_hit_note: NDArray[np.int32]
+    # 規制1件の（種類の名前, 効く時の文）（`domain/regulation_reference.py: reference_note`）。同じ組は1つにまとめてある。
+    reference_notes: tuple[tuple[str, str], ...]
 
     # 場所の升目（`domain/place_cells.py`）ごとの区間の行の範囲。升目の鍵の昇順で、外接矩形の入る升目が同じ道の行は
     # `[place_cell_start, place_cell_start + place_cell_count)`に続いて並ぶ。
@@ -315,6 +330,11 @@ class RoadSlice:
     @property
     def node_lon(self) -> np.ndarray:
         return to_degrees(self.network.node_lon_e7[self.nodes])
+
+    def edge_ends(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """区間ごとの始点の緯度・経度と終点の緯度・経度（度。切り出した区間の順。行の向きで走ったときの始点と終点）。"""
+        lat, lon = self.node_lat, self.node_lon
+        return lat[self.edge_from], lon[self.edge_from], lat[self.edge_to], lon[self.edge_to]
 
 
 @dataclass(frozen=True)
@@ -547,6 +567,22 @@ def edge_profile(network: RoadNetwork, row: int) -> tuple[tuple[float, float | N
                  for at, elevation in zip(network.profile_position[points], network.profile_elevation_m[points]))
 
 
+def lean_edge_at(network: RoadNetwork, row: int) -> LeanEdge:
+    """全体の行`row`の区間の`LeanEdge`（区間の文字列の鍵・両端のノードの鍵・走る向きの形・断面の点付き）。"""
+    way, segment, forward = int(network.edge_way_id[row]), int(network.edge_segment[row]), bool(network.edge_forward[row])
+    return LeanEdge(
+        edge_id=edge_id_of(way, segment, forward),
+        from_node_id=node_key(int(network.node_osm_id[network.edge_from[row]])),
+        to_node_id=node_key(int(network.node_osm_id[network.edge_to[row]])),
+        geometry=edge_shape(network, row),
+        profile=edge_profile(network, row),
+        distance_m=float(network.distance_m[row]),
+        osm_way_id=way,
+        segment_index=segment,
+        forward=forward,
+    )
+
+
 def edge_row_of(network: RoadNetwork, osm_way_id: int, segment_index: int, forward: bool) -> int | None:
     """`(道, 区間番号, 向き)`の区間の全体の行。無ければNone（一方通行の逆向き・取込範囲の外）。"""
     key = edge_key(np.array([osm_way_id]), np.array([segment_index]))
@@ -588,6 +624,29 @@ MAX_KEYED_WAY = int(np.iinfo(np.int64).max) // _SEGMENT_SPAN - 1
 def edge_key(way: np.ndarray, segment: np.ndarray) -> np.ndarray:
     """区間の`(道, 区間番号)`を、並びを保つ1つの整数にしたもの（番号の上限は`MAX_KEYED_WAY`・`MAX_KEYED_SEGMENT`）。"""
     return np.asarray(way, dtype=np.int64) * _SEGMENT_SPAN + np.asarray(segment, dtype=np.int64)
+
+
+def reference_notes_along(network: RoadNetwork, rows: Sequence[int], *, directed: bool) -> list[tuple[tuple[str, str], ...]]:
+    """区間の行の並び`rows`の行ごとの、警察の台帳の写しの規制の（種類の名前, 効く時の文）（同じ組は1つ、当たりの順）。`directed`なら
+    並びを走る向きの道筋とみなし、その向きに効く当たりと、次の行へ曲がる所の当たりだけを数える（ルートの区間）。でなければ、
+    区間に当たった規制を向きと曲がる先によらず全部数える（地図で押した道）。"""
+    hit_keys = network.reference_hit_key
+    keys = edge_key(network.edge_way_id[list(rows)], network.edge_segment[list(rows)]) if len(rows) else np.zeros(0, np.int64)
+    low, high = np.searchsorted(hit_keys, keys, side="left"), np.searchsorted(hit_keys, keys, side="right")
+    found = []
+    for index, (row, start, stop) in enumerate(zip(rows, low.tolist(), high.tolist(), strict=True)):
+        notes: dict[int, None] = {}
+        for hit in range(start, stop):
+            if directed:
+                forward = int(network.reference_hit_forward[hit])
+                if forward != HIT_BOTH_WAYS and forward != int(network.edge_forward[row]):
+                    continue
+                exit_key = int(network.reference_hit_exit_key[hit])
+                if exit_key >= 0 and (index + 1 >= len(rows) or exit_key != int(keys[index + 1])):
+                    continue
+            notes[int(network.reference_hit_note[hit])] = None
+        found.append(tuple(network.reference_notes[note] for note in notes))
+    return found
 
 
 def key_rows(network: RoadNetwork, keys: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

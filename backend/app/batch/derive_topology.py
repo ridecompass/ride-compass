@@ -30,18 +30,14 @@ from app.domain.geo import bearing_sql
 from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.road_classes import RoadClassDefinitions, attached_fact_keys, selected_rows
 from app.infrastructure.road_graph_repository import float_array
-from app.infrastructure.source_models import ways_source_sql
+from app.infrastructure.source_models import way_node_count_sql, way_node_id_sql, ways_source_sql
 
 logger = logging.getLogger("ridecompass.derive_topology")
 
 
 def _decode_ways_sql(fact_keys: list[str]) -> str:
     """道路網に入れる道を、参照ノード列・区間に切る範囲（参照ノード列の順の位置。はじめは全部）・車道に付く区分の判定が読む
-    事実の値の組（`fact_keys`の順に並べた JSON の文字）とともに読む文。
-
-    `payload`はリトルエンディアンの符号付き64bit整数を並べたもの（取込の`source_adapters/osm_pbf.py: way_payload`が書く）。
-    最上位バイトのシフトは桁あふれを折り返すが、それが符号付き64bitの解釈そのものなので値は正しい。
-    """
+    事実の値の組（`fact_keys`の順に並べた JSON の文字）とともに読む文。"""
     facts = ", ".join(f"({MATERIAL_CATALOG[key].value_sql})" for key in fact_keys)
     return f"""
 CREATE TEMP TABLE _way ON COMMIT DROP AS
@@ -49,16 +45,8 @@ SELECT w.osm_way_id AS way_id, d.node_ids, w.geom, 1 AS first_ord, cardinality(d
        jsonb_build_array({facts})::text AS facts
 FROM {ways_source_sql(extra_columns=("payload",))} w
 CROSS JOIN LATERAL (
-  SELECT array_agg(
-           ((get_byte(w.payload, i * 8 + 7)::bigint << 56)
-          | (get_byte(w.payload, i * 8 + 6)::bigint << 48)
-          | (get_byte(w.payload, i * 8 + 5)::bigint << 40)
-          | (get_byte(w.payload, i * 8 + 4)::bigint << 32)
-          | (get_byte(w.payload, i * 8 + 3)::bigint << 24)
-          | (get_byte(w.payload, i * 8 + 2)::bigint << 16)
-          | (get_byte(w.payload, i * 8 + 1)::bigint <<  8)
-          |  get_byte(w.payload, i * 8    )::bigint) ORDER BY i) AS node_ids
-  FROM generate_series(0, octet_length(w.payload) / 8 - 1) AS i
+  SELECT array_agg({way_node_id_sql("w.payload", "i")} ORDER BY i) AS node_ids
+  FROM generate_series(0, {way_node_count_sql("w.payload")} - 1) AS i
 ) d
 """
 

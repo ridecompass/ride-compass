@@ -6,7 +6,7 @@ import { useCallback } from "react";
 import { useStoredState } from "@/hooks/useStoredState";
 import { withSavedPlace, type SavedPlace } from "@/features/route/savedPlaces";
 
-// 保存先はこの端末のブラウザの中だけ（保存した設定と同じ）。
+// 保存先はこの端末のブラウザの中だけ。
 export const SAVED_PLACES_STORAGE_KEY = "ridecompass:saved-places";
 
 /** 保存した地点の一覧と、保存・削除。 */

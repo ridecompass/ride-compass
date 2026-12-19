@@ -31,11 +31,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import app.domain.elevation_profile
 import app.domain.place_cells
+import app.domain.regulation_reference
 import app.domain.road_network_build
 import app.domain.traffic_regulation
 import app.infrastructure.road_network_columns
 from app.domain.road_network_build import NetworkColumns
-from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
+from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays, combined_value, value_members
 from app.domain.geo import bearings_between, to_coordinate_units, to_degrees
 from app.domain.material_catalog import MATERIAL_CATALOG, material_array_columns
 from app.domain.road_network import EDGE_POINT_RUNS, RoadNetwork, edge_key, is_edge_row_field, positions_in
@@ -245,8 +246,9 @@ NETWORK_SHAPE = shape_digest(
         inspect.getsource(code) for code in (
             road_network_assembly, app.infrastructure.road_network_columns, app.domain.road_network_build, app.domain.elevation_profile,
             app.domain.traffic_regulation, app.domain.place_cells, edge_key,
-            RoadGraphRepository.get_network_regulations, bearings_between, run_starts, range_positions,
-            highway_rank, travel_allowed, positions_in, EdgeMaterialArrays, CategoricalColumn.encode, float_array,
+            RoadGraphRepository.get_network_regulations, RoadGraphRepository.get_reference_regulations_of_network,
+            app.domain.regulation_reference, bearings_between, run_starts, range_positions,
+            highway_rank, travel_allowed, positions_in, EdgeMaterialArrays, CategoricalColumn.encode, value_members, combined_value, float_array,
             RoadGraphRepository.stream_network_nodes, RoadGraphRepository.stream_network_edges,
             RoadGraphRepository.get_network_tuning, RoadGraphRepository.get_edge_material_arrays,
             RoadGraphRepository.get_edge_elevation_profiles, to_coordinate_units, to_degrees,

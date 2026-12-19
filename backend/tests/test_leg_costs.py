@@ -28,21 +28,21 @@ from app.domain.ledger_costs import LedgerParameters
 from app.domain.leg_costs import LegCostArrays, LegCostComposer, LegValues
 from app.domain.model_settings import ModelSettings
 from app.domain.road_network import MaterialFills
-from app.domain.road_avoidance import RoadAvoidanceMasks
-from app.domain.road_classes import EMPTY_ROAD_CLASSES
+from app.domain.map_marks import RideBandRows, ride_band_cost_multiplier
+from app.domain.road_avoidance import AvoidanceLevel, level_multipliers, road_avoidance_masks
+from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_material_id
 from app.domain.wind_height import WindHeights
-from app.domain.material_catalog import MATERIAL_CATALOG
-from app.domain.route import AxisFact
 from tests.weather_forecast import weather_forecast
-from tests.cost_axes_fixture import BAD_AXIS, GRAVEL_BURDEN, cost_axes
-from tests.route_world import BAD_MATERIAL
+from tests.cost_axes_fixture import GRAVEL_BURDEN, cost_axes
 from tests.profile_fixture import grade_spans, profiles
 from tests.tuning_fixture import TUNED
 
 START = datetime(2026, 10, 3, 9, 0)
 CRUISE_KMH = 20.0
-#: 避け方の倍率の例（避ける側の区間の費用に掛ける）。
-COST_SCALE = 3.0
+#: 段→避け方の倍率と、走りたい帯の倍率（テストの較正値から本番の関数で導く）。
+MULTIPLIERS = level_multipliers(TUNED)
+AVOID, PREFER = MULTIPLIERS["avoid"], MULTIPLIERS["prefer"]
+RIDE_BAND = ride_band_cost_multiplier(TUNED)
 SURFACE = "class:rolling"
 STOP_DENSITY = dict(zip(leg_costs.POI_COUNT_KINDS, leg_costs.stop_count_material_ids(), strict=True))
 NORTH, SOUTH = 0.0, 180.0
@@ -86,19 +86,19 @@ def _matrix(n: int, *, distance=1000.0, gradient=0.0, bearing=NORTH, surface="pa
 CALM_SERIES = weather_forecast(START, [0.0, 0.0])
 
 
-def _composer(matrix: SearchMaterials, *, excluded=None, cost_scale=None, series=CALM_SERIES, lazy=None,
+def _composer(matrix: SearchMaterials, *, levels: list[AvoidanceLevel] | None = None, series=CALM_SERIES, lazy=None,
               fills=NO_FILLS, burden_fills=NO_BURDEN_FILLS, axes: CostAxisDefinitions | None = None,
-              parameters=NO_PENALTY) -> LegCostComposer:
+              parameters=NO_PENALTY, on_band: list[bool] | None = None) -> LegCostComposer:
+    """`levels`は区間ごとの避け方の段（区間ごとに、その段の行に当たる区分を置く）、`on_band`は区間ごとに走りたい帯に当たるか。"""
     n = len(matrix.distance_m)
-    masks = RoadAvoidanceMasks(
-        excluded=np.zeros(n, dtype=bool) if excluded is None else np.asarray(excluded, dtype=bool),
-        cost_scale=np.ones(n) if cost_scale is None else np.asarray(cost_scale, dtype=float),
-        deciding_row=np.full(n, -1, dtype=np.int32), deciding_keys=(), deciding_levels=(),
-    )
+    levels = ["pass"] * n if levels is None else levels
+    masks = road_avoidance_masks({class_material_id("kind"): CategoricalColumn.encode(levels)},
+                                 {f"kind.{level}": level for level in levels}, MULTIPLIERS, n)
     return LegCostComposer(
         matrix, masks, series, START, CRUISE_KMH,
         np.arange(n) if lazy is None else np.asarray(lazy), material_fills=fills, burden_fills=burden_fills,
         settings=ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes() if axes is None else axes), parameters=parameters,
+        ride_bands=RideBandRows(hits=np.array([[False] * n if on_band is None else on_band]), multiplier=RIDE_BAND),
     )
 
 
@@ -158,7 +158,7 @@ def test_each_stop_on_a_segment_adds_its_share_of_the_wait():
 
 
 def test_an_excluded_segment_cannot_be_passed():
-    leg = _snapshot(_matrix(2), parameters=STRENGTH, excluded=[True, False])
+    leg = _snapshot(_matrix(2), parameters=STRENGTH, levels=["exclude", "pass"])
 
     assert np.isinf(leg.travel_seconds_lazy[0]) and np.isinf(leg.cost_lazy[0])
     assert np.isfinite(leg.cost_lazy[1])
@@ -169,34 +169,32 @@ def test_the_avoidance_multiplier_scales_only_the_travel_time_in_the_cost():
     負荷の大きい道ほど「好む」で大きく割り引かれ、避ける・好むの強さが道の負荷で変わる。所要時間に混ざると、避けた道・好む道を
     通った候補の所要時間と到着の予想が延び縮みする。区間の内訳の避け方の秒も、所要時間に倍率を掛けた分だけ。"""
     matrix = _matrix(3, categories={"class:surface_estimate": ["gravel"] * 3})
-    scales = [COST_SCALE, 1.0, 1.0 / COST_SCALE]
+    scales = [AVOID, 1.0, PREFER]
 
-    leg, shown = _shown(matrix, cost_scale=scales, axes=VIBRATION_AXES, parameters=STRENGTH)
+    leg, shown = _shown(matrix, levels=["avoid", "pass", "prefer"], axes=VIBRATION_AXES, parameters=STRENGTH)
 
     travel = leg.travel_seconds_lazy[1]
     penalty = 0.5 * 100.0 * 1.0  # つまみ × β × 重さ × km
     assert leg.travel_seconds_lazy.tolist() == pytest.approx([travel] * 3)
     assert leg.cost_lazy.tolist() == pytest.approx([scale * travel + penalty for scale in scales])
-    assert shown.avoided_seconds.tolist() == pytest.approx([(COST_SCALE - 1.0) * travel, 0.0, 0.0])
-    assert shown.preferred_seconds.tolist() == pytest.approx([0.0, 0.0, (1.0 / COST_SCALE - 1.0) * travel])
+    assert shown.avoided_seconds.tolist() == pytest.approx([(AVOID - 1.0) * travel, 0.0, 0.0])
+    assert shown.preferred_seconds.tolist() == pytest.approx([0.0, 0.0, (PREFER - 1.0) * travel])
 
 
-@pytest.mark.parametrize(("values", "expected"), [([np.nan, 0.5], 0.5), ([np.nan, 0.0], None)])
-def test_the_fact_of_a_numeric_axis_is_the_value_of_the_road_that_has_it_and_weighs_most(values, expected):
-    """数の材料の軸の事実は、材料の値のある区間のうち、その軸の秒に一番効いた区間の値。材料の無い区間の秒は取込の範囲全体の重さの
-    平均から出て、その区間に値が無いので、事実にすると負荷の秒を説明しない値（材料の値の平均等）を見せる。値のある区間の秒が
-    どれも0なら、事実を出さない。"""
-    matrix = _matrix(2, materials={BAD_MATERIAL: values})
-    composer = _composer(matrix, axes=cost_axes(BAD_MATERIAL), parameters=STRENGTH, burden_fills={BAD_AXIS: 2.0})
-    leg = composer.compose("leg", 0.0, +1)
-    rows = np.arange(2)
-    shown = composer.values_at_rows(rows, leg.bin_times[0], None)
-    assert shown.penalty_by_axis[BAD_AXIS][0] > shown.penalty_by_axis[BAD_AXIS][1]  # 材料の無い区間のほうが重い
+def test_the_ride_band_multiplier_scales_the_whole_cost_but_not_the_travel_time():
+    """走りたい帯の倍率は、避け方の倍率を掛けた所要時間と代償の和（区間の費用）に掛かり、予想の所要時間には掛からない。区間の内訳の
+    帯の秒は、避け方の秒とは別に、その和を帯で下げた分で、所要時間と内訳の和が費用になる。"""
+    matrix = _matrix(2, categories={"class:surface_estimate": ["gravel"] * 2})
+    leg, shown = _shown(matrix, levels=["avoid", "pass"], on_band=[True, True], axes=VIBRATION_AXES,
+                        parameters=STRENGTH)
 
-    facts = composer.axis_facts(rows, shown.penalty_by_axis, None, 0.0)
-
-    bad = MATERIAL_CATALOG[BAD_MATERIAL]
-    assert facts.get(BAD_AXIS) == (None if expected is None else AxisFact(label=bad.label, value=expected, unit=bad.unit))
+    travel = leg.travel_seconds_lazy[1]
+    penalty = 0.5 * 100.0 * 1.0  # つまみ × β × 重さ × km
+    assert leg.travel_seconds_lazy.tolist() == pytest.approx([travel] * 2)
+    assert leg.cost_lazy.tolist() == pytest.approx([RIDE_BAND * (AVOID * travel + penalty), RIDE_BAND * (travel + penalty)])
+    assert shown.avoided_seconds.tolist() == pytest.approx([(AVOID - 1.0) * travel, 0.0])
+    assert shown.ride_band_seconds.tolist() == pytest.approx(
+        [(RIDE_BAND - 1.0) * (AVOID * travel + penalty), (RIDE_BAND - 1.0) * (travel + penalty)])
 
 
 # --- 探索の行順 ---------------------------------------------------------------
@@ -354,7 +352,7 @@ def test_composing_compiles_nothing_after_baking_whatever_arrays_the_matrix_hold
 
     with event.install_recorder("numba:compile") as compiled:
         for each in matrices:
-            _composer(each, parameters=STRENGTH, cost_scale=[COST_SCALE, 1.0, 1.0],
+            _composer(each, parameters=STRENGTH, levels=["avoid", "pass", "pass"],
                       series=weather_forecast(START, [0.0, 3.0])).compose("leg", 0.0, +1, duration_hours=2.0)
 
     assert compiled.buffer == []

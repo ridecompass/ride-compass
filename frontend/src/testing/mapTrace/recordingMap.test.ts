@@ -19,8 +19,8 @@ type Callable = Record<string, (...args: readonly unknown[]) => unknown>;
 describe("地図の代役は、本物と同じ呼び出しで同じものを載せる", () => {
   it.each(MAP_CONTRACT)("$name", ({ steps, expected }) => {
     const { map, handle } = createRecordingMap();
-    for (const { call, args, source } of steps) {
-      const target = (source === undefined ? map : map.getSource(source)) as unknown as Callable;
+    for (const { call, args, source, onStyle } of steps) {
+      const target = (source !== undefined ? map.getSource(source) : onStyle ? map.style : map) as unknown as Callable;
       target[call](...args);
     }
 

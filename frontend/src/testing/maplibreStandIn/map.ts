@@ -1,4 +1,5 @@
 /** 地図（`Map`）の代役。中身は `../mapTrace/recordingMap.ts` へ記録し、描いた地図を `lastDrawnMap` で引ける。 */
+import { hittable } from "@/testing/hitTest";
 import type { Coordinates } from "@/types/route";
 
 import { matchesFilterAtPoint } from "../mapExpressions";
@@ -14,7 +15,7 @@ export interface ViewBounds {
   readonly north: number;
 }
 
-/** 地図の中身（ソース・レイヤー・地物の状態）を記録する操作。ここから先は `recordingMap` へそのまま渡す。 */
+/** 地図の中身（ソース・レイヤー・地物の状態）を記録する操作と、足す口を持つ `style`。ここから先は `recordingMap` へそのまま渡す。 */
 const STYLE_OPERATIONS = [
   "getStyle",
   "getLayer",
@@ -30,6 +31,8 @@ const STYLE_OPERATIONS = [
   "setPaintProperty",
   "setLayoutProperty",
   "setFilter",
+  "style",
+  "_update",
 ] as const;
 
 const drawn: StandInMap[] = [];
@@ -181,15 +184,7 @@ export class StandInMap extends Evented {
     this.fire("moveend", {});
   }
 
-  addControl() {
-    return this;
-  }
-
   resize() {
-    return this;
-  }
-
-  flyTo() {
     return this;
   }
 
@@ -324,6 +319,13 @@ export class StandInMap extends Evented {
     if (undrawn.length > 0) {
       throw new Error(`描かれていないレイヤーの地物は押せない: ${undrawn.map((feature) => feature.layer).join(", ")}`);
     }
+    // 地図の絵が`pointer-events: none`の中にある間（Radix の`modal`の吹き出しが開いている間）は、ブラウザは押しを文書の根に当て、
+    // 地図には何も届かない。
+    if (!hittable(this.canvas)) {
+      document.documentElement.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+      document.documentElement.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+      return;
+    }
     // MapLibre の地物はいつも形を持つ。テストが形を渡さなければ、押した位置の点を形にする。
     const withGeometry = features.map((feature): PointedFeature =>
       feature.geometry === undefined
@@ -332,9 +334,9 @@ export class StandInMap extends Evented {
     );
     this.pointed = withGeometry;
     try {
-      // UI Events は、`click`・`contextmenu`の前にいつも`mousedown`を出す。
+      // UI Events は、`click`・`contextmenu`の前にいつも`mousedown`を出す。押すのは地図の絵の上。
       const event = { lngLat: { lng: lngLat.longitude, lat: lngLat.latitude }, point: { x: 0, y: 0 } };
-      this.fire("mousedown", event, withGeometry);
+      this.fire("mousedown", { ...event, originalEvent: { target: this.getCanvas() } }, withGeometry);
       this.fire(type, event, withGeometry);
     } finally {
       this.pointed = [];

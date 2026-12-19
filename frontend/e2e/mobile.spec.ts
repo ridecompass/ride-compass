@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { translate } from "@/i18n/config";
+import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
@@ -7,6 +8,7 @@ import {
   openMapApp,
   openMobileApp,
   openMobileSheet,
+  openMobileSettingsTab,
   routeGenerateResponseFixture,
   setDistance,
   answerPlaceSearch,
@@ -115,16 +117,14 @@ test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じ�
   const searchBox = page.getByRole("searchbox", { name: translate("route.search.input", { title: newWaypoint }) });
   await choosePlace(searchBox, "王子", OJI_CANDIDATE.name);
 
-  // つまみを下へ引くと1段ずつ下がる（中 → 小 → 閉じた段）。
+  // つまみを下へ引くと閉じた段になる。
   const count = sheet.getByRole("button", { name: translate("route.pointList.waypointCount", { count: "1" }) });
   const grip = sheet.getByRole("button", { name: translate("common.bottomSheet.handle") });
-  for (let i = 0; i < 2; i++) {
-    const g = (await grip.boundingBox())!;
-    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 120, { steps: 10 });
-    await page.mouse.up();
-  }
+  const g = (await grip.boundingBox())!;
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 120, { steps: 10 });
+  await page.mouse.up();
   await expect(count).toBeVisible();
   await expect(
     sheet.getByRole("button", {
@@ -140,4 +140,22 @@ test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じ�
     return { scrollWidth: row.scrollWidth, clientWidth: row.clientWidth };
   });
   expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);
+});
+
+test("モバイル: 道路タブの「地図に表示」で、板を閉じた段へ下げ、閉じた段は見出しの行の下に空きを残さない", async ({
+  page,
+}) => {
+  await openMobileApp(page);
+  const sheet = await openMobileSettingsTab(page, MAP_OVERLAY_GROUP_LABELS.road);
+
+  await sheet.getByRole("button", { name: translate("route.hardFilter.showOnMap") }).click();
+
+  // 閉じた段の板は、見出しの行（タブの並びを持つ行）の下端で終わる（中身の枠の余白を残さない）。
+  const lowered = page.getByRole("region", { name: translate("route.settingsTabs.label") });
+  await expect(lowered.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road, exact: true })).toBeVisible();
+  const gap = await lowered.evaluate((section) => {
+    const header = [...section.children].find((child) => child.querySelector("[role=tablist]"))!;
+    return section.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom;
+  });
+  expect(gap).toBeLessThanOrEqual(1);
 });

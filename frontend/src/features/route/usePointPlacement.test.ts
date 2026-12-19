@@ -1,11 +1,11 @@
 /**
- * 地点（`usePointPlacement.ts`。出発地以外）——地図のタップで置く地点の選び（経由地は足すか、何番目を
- * 置き直すか）と、経由地・目的地を動かす・消すこと、出発地・経由地・目的地の通る順の入れ替えと、検索・名前のある点で置いた地点の候補（その位置のままの間だけ）と、周回の間に覚えておく目的地。
+ * 地点（`usePointPlacement.ts`。出発地以外）——役を指して置くこと（経由地は足すか、何番目を置き直すか）と、経由地・目的地を
+ * 動かす・消すこと、出発地・経由地・目的地の通る順の入れ替えと選んでいる行、検索・名前のある点で置いた地点の候補（その位置のままの
+ * 間だけ）と、周回の間に覚えておく目的地。
  *
  * ここで見ないもの:
- * - 形を切り替えたときの選んでいる地点 → `useGenerationConditions.test.ts`
- * - 地図で置いた出発地を位置の持ち主が受け取ったあと → `hooks/useLocation.test.ts`
- * - 地図のタップが選んだ地点を置く場面（「ルート設定」の条件が効いている間だけ） → `app/page.map.test.tsx`
+ * - 置いた出発地を位置の持ち主が受け取ったあと → `hooks/useLocation.test.ts`
+ * - 地図の小窓から置く場面 → `app/page.map.test.tsx`
  * - 条件を生成へ送る形 → `useRouteGeneration.test.ts`
  */
 import { act, renderHook } from "@testing-library/react";
@@ -24,9 +24,9 @@ const D: Coordinates = { latitude: 35.4, longitude: 139.4 };
 const O: Coordinates = { latitude: 35.5, longitude: 139.5 };
 
 /** 目的地を置くのは周回を外した間なので、既定は周回を外しておく。 */
-function renderPoints(originLocated = true) {
+function renderPoints() {
   const onOriginPlace = vi.fn();
-  const rendered = renderHook(({ loop }) => usePointPlacement({ loop, onOriginPlace, originLocated }), {
+  const rendered = renderHook(({ loop }) => usePointPlacement({ loop, onOriginPlace }), {
     initialProps: { loop: false },
   });
   return { ...rendered, onOriginPlace };
@@ -41,95 +41,42 @@ function point(index: number): Coordinates {
   return { latitude: 35 + index / 100, longitude: 139 };
 }
 
-/** 「＋ 経由地」を押してから地図で置くのを、地点ごとに繰り返す。 */
+/** 経由地を、地点ごとに足す。 */
 function addWaypoints(result: ReturnType<typeof renderPoints>["result"], points: Coordinates[]) {
-  for (const at of points) {
-    act(() => result.current.selectPoint({ role: "waypoint", index: null }));
-    act(() => result.current.placeAtSelected(at, null));
-  }
+  for (const at of points) act(() => result.current.placePoint("waypoint", at, null, null));
 }
 
 describe("地点", () => {
-  it("選んだ地点を置き、選んだままにする（続けて置くとその地点を置き直す）", () => {
-    const { result } = renderPoints();
-    act(() => result.current.selectPoint({ role: "destination" }));
-
-    act(() => result.current.placeAtSelected(A, null));
-    act(() => result.current.placeAtSelected(B, null));
-
-    expect(result.current.destination).toEqual(B);
-    expect(result.current.selectedPoint).toEqual({ role: "destination" });
-  });
-
-  it("目的地へ向かうのに目的地が無い間は、何も選ばなくても目的地を選んでいて、置いたあとも選んだままにする", () => {
-    const { result } = renderPoints();
-
-    act(() => result.current.placeAtSelected(A, null));
-    act(() => result.current.placeAtSelected(B, null));
-
-    expect(result.current.destination).toEqual(B);
-    expect(result.current.selectedPoint).toEqual({ role: "destination" });
-  });
-
-  it("出発地が分からない間は、目的地へ向かうのに目的地が無くても、何も選ばずに置くと出発地を置く（位置が取れないときの案内のとおり）", () => {
-    const { result, onOriginPlace } = renderPoints(false);
-
-    act(() => result.current.placeAtSelected(A, null));
-
-    expect(onOriginPlace).toHaveBeenCalledExactlyOnceWith(A);
-    expect(result.current.destination).toBeNull();
-  });
-
-  it("新しい経由地を選んで置くと足して、足した経由地を選ぶ（次の空の行を足さない）", () => {
-    const { result } = renderPoints();
-    addWaypoints(result, [A]);
-    expect(result.current.selectedPoint).toEqual({ role: "waypoint", index: 0 });
-
-    act(() => result.current.placeAtSelected(B, null));
-    expect(result.current.waypoints).toEqual([B]);
-  });
-
-  it("生成が受け付ける数に達したら、地図でも検索でもそれ以上は経由地を足さない（開いた候補の一覧から、達した後にも選べる）", () => {
+  it("生成が受け付ける数に達したら、それ以上は経由地を足さない（開いた候補の一覧から、達した後にも選べる）", () => {
     const max = routeGenerateConfig.max_waypoints;
     const { result } = renderPoints();
     addWaypoints(result, [...Array(max + 1).keys()].map(point));
-    act(() => result.current.selectPoint({ role: "waypoint", index: null }));
-    act(() => result.current.placeFound("waypoint", candidateAt(A, "寄る店"), null));
+    act(() => result.current.placePoint("waypoint", A, candidateAt(A, "寄る店"), null));
 
     expect(result.current.waypoints).toEqual([...Array(max).keys()].map(point));
     expect(result.current.foundAt(A)).toBeNull();
   });
 
-  it("番号を指した経由地を選ぶと、その経由地を置き直す", () => {
-    const { result } = renderPoints();
-    addWaypoints(result, [A, B]);
-
-    act(() => result.current.selectPoint({ role: "waypoint", index: 0 }));
-    act(() => result.current.placeAtSelected(C, null));
-
-    expect(result.current.waypoints).toEqual([C, B]);
-  });
-
-  it("店など名前のある点に置くと、その点の候補として置く（名前はその位置のままの間だけ返す）", () => {
+  it("店など名前のある点に置くと、置いた地点を選び、その点の候補として置く（名前はその位置のままの間だけ返す）", () => {
     const { result } = renderPoints();
     const shop = candidateAt(C, "着く店");
-    act(() => result.current.selectPoint({ role: "destination" }));
 
-    act(() => result.current.placeAtSelected(C, shop));
+    act(() => result.current.placePoint("destination", C, shop, null));
     expect(result.current.destination).toEqual(C);
+    expect(result.current.selectedPoint).toEqual({ role: "destination" });
     expect(result.current.foundAt(result.current.destination)).toEqual(shop);
 
-    act(() => result.current.placeAtSelected(point(0), null));
+    act(() => result.current.setDestination(point(0)));
     expect(result.current.foundAt(result.current.destination)).toBeNull();
   });
 
   it.each([
-    // 番号を詰めた後ろの経由地を選んだままにすると、地図のタップが選んでいない経由地を動かす。
+    // 番号を詰めた後ろの経由地を選んだままにすると、選んでいない経由地の行を選んだことになる。
     {
-      label: "選んだ経由地が消えたら、何も選んでいないときの地点（目的地が無い間は目的地）に戻る",
+      label: "選んだ経由地が消えたら、出発地の行に戻る",
       selected: 1,
       removed: 1,
-      after: { role: "destination" },
+      after: { role: "origin" },
     },
     {
       label: "前の経由地が消えたら、選んだ経由地の番号を詰める",
@@ -155,7 +102,7 @@ describe("地点", () => {
   });
 
   // 置いた地点が置いた位置の役割になり（先頭は位置の持ち主へ出発地として渡す）、選んでいた地点は番号・役割が
-  // 変わっても同じ地点を選んだままにする（番号のままだと、選んだ行と地図のタップが入れ替わった別の地点を指す）。並びは
+  // 変わっても同じ地点を選んだままにする（番号のままだと、選んだ行が入れ替わった別の地点を指す）。並びは
   // 出発地O・経由地A・B・C・目的地（置いていれば）。
   it.each([
     {
@@ -211,7 +158,7 @@ describe("地点", () => {
       to: 1,
       selected: { role: "destination" },
       waypoints: [D, A, B],
-      placedDestination: C,
+      destinationAfter: C,
       after: { role: "waypoint", index: 0 },
     },
     {
@@ -221,7 +168,7 @@ describe("地点", () => {
       to: 4,
       selected: { role: "waypoint", index: 0 },
       waypoints: [B, C],
-      placedDestination: A,
+      destinationAfter: A,
       after: { role: "destination" },
     },
   ] satisfies {
@@ -232,11 +179,11 @@ describe("地点", () => {
     selected: PointTarget;
     origin?: Coordinates;
     waypoints: Coordinates[];
-    placedDestination?: Coordinates;
+    destinationAfter?: Coordinates;
     after: PointTarget;
   }[])(
     "通る順を入れ替える: $label",
-    ({ destination, from, to, selected, origin, waypoints, placedDestination, after }) => {
+    ({ destination, from, to, selected, origin, waypoints, destinationAfter, after }) => {
       const { result, onOriginPlace } = renderPoints();
       addWaypoints(result, [A, B, C]);
       if (destination !== null) act(() => result.current.setDestination(destination));
@@ -245,7 +192,7 @@ describe("地点", () => {
       act(() => result.current.reorderPoints(from, to, O));
 
       expect(result.current.waypoints).toEqual(waypoints);
-      expect(result.current.placedDestination).toEqual(placedDestination ?? destination);
+      expect(result.current.destination).toEqual(destinationAfter ?? destination);
       if (origin === undefined) expect(onOriginPlace).not.toHaveBeenCalled();
       else expect(onOriginPlace).toHaveBeenCalledExactlyOnceWith(origin);
       expect(result.current.selectedPoint).toEqual(after);
@@ -263,26 +210,26 @@ describe("地点", () => {
 
     expect(onOriginPlace).toHaveBeenCalledExactlyOnceWith(A);
     expect(result.current.waypoints).toEqual([B, O]);
-    expect(result.current.placedDestination).toEqual(D);
     expect(result.current.selectedPoint).toEqual({ role: "waypoint", index: 1 });
+    rerender({ loop: false });
+    expect(result.current.destination).toEqual(D);
   });
 
-  it("検索で選んだ地点はその役割で置く（経由地は番号を指せばそれを置き直し、指さなければ足してその経由地を選ぶ）", () => {
+  it("地点はその役割で置く（経由地は番号を指せばそれを置き直し、指さなければ足してその経由地を選ぶ）", () => {
     const { result, onOriginPlace } = renderPoints();
     const originShop = candidateAt(A, "出発の店");
-    act(() => result.current.placeFound("origin", originShop, null));
+    act(() => result.current.placePoint("origin", A, originShop, null));
     expect(onOriginPlace).toHaveBeenCalledWith(A);
     expect(result.current.foundAt({ ...A })).toEqual(originShop);
 
-    act(() => result.current.selectPoint({ role: "waypoint", index: null }));
-    act(() => result.current.placeFound("waypoint", candidateAt(B, "寄る店"), null));
+    act(() => result.current.placePoint("waypoint", B, candidateAt(B, "寄る店"), null));
     expect(result.current.waypoints).toEqual([B]);
     expect(result.current.selectedPoint).toEqual({ role: "waypoint", index: 0 });
 
-    act(() => result.current.placeFound("destination", candidateAt(C, "着く店"), null));
+    act(() => result.current.placePoint("destination", C, candidateAt(C, "着く店"), null));
     expect(result.current.destination).toEqual(C);
 
-    act(() => result.current.placeFound("waypoint", candidateAt(A, "寄り直す店"), 0));
+    act(() => result.current.placePoint("waypoint", A, candidateAt(A, "寄り直す店"), 0));
     expect(result.current.waypoints).toEqual([A]);
   });
 });

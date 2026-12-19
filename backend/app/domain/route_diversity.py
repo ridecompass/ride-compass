@@ -198,9 +198,6 @@ def select_diverse_by_overlap(
     max_overlap_ratios: Sequence[float],
     max_count: int,
     is_compatible: Callable[[T, list[T]], bool] | None = None,
-    *,
-    tie_groups: Sequence[Sequence[T]] | None = None,
-    prefer: Callable[[Sequence[T], list[T]], Sequence[T]] | None = None,
 ) -> list[T]:
     """ランク順の`items`を先頭から貪欲に採用し、採用済みのいずれかとの経路の重複率
     （`overlap`が測る）が閾値を超えるもの、または`is_compatible(item, 採用済みリスト)`がFalseのものを
@@ -211,62 +208,27 @@ def select_diverse_by_overlap(
     経路が無いために飛ばした候補は、閾値を緩めても結果が変わらないため
     再検査しない。`max_count`件に達すれば以降の閾値は試さない。決定的（入力順と同じ
     規則でしか選ばない）。
-
-    `tie_groups`を渡すと`items`の代わりに「同点グループ列」（ランク順に並んだグループの
-    列、各グループは順位の付かない同点候補の集合）を走査する。グループ内の試行順は
-    `prefer(残り候補, 採用済みリスト)`が返す順で、1件採用するたびに（採用済みが変わった
-    時点で）残り候補に対して呼び直す——「採用済み候補に対してどれだけ離れているか」の
-    ような、採用済み集合に依存する優先順を、走査した候補の数ではなく採用件数
-    （`max_count`以下）の回数だけ計算すれば済むようにするため。`prefer`が無ければ
-    グループ内は与えられた順。`tie_groups`無しの呼び出しは各itemを1件のグループとして
-    扱うため挙動は変わらない。
     """
     selected: list[T] = []
-
-    def try_accept(item: T, max_overlap_ratio: float, rejected: list[T] | None) -> bool | None:
-        ratio = overlap.max_ratio(item)
-        if ratio is None:
-            return None
-        if ratio > max_overlap_ratio:
-            if rejected is not None:
-                rejected.append(item)
-            return False
-        overlap.accept(item)
-        selected.append(item)
-        return True
-
-    groups: list[list[T]] = (
-        [list(group) for group in tie_groups] if tie_groups is not None else [[item] for item in items]
-    )
-    for ratio_index, max_overlap_ratio in enumerate(max_overlap_ratios):
-        is_last_ratio = ratio_index == len(max_overlap_ratios) - 1
-        rejected_groups: list[list[T]] | None = None if is_last_ratio else []
-        for group in groups:
+    remaining: Sequence[T] = items
+    for max_overlap_ratio in max_overlap_ratios:
+        rejected: list[T] = []
+        for item in remaining:
             if len(selected) >= max_count:
-                break
-            rejected_in_group: list[T] | None = None if is_last_ratio else []
-            remaining: list[T] = group
-            while remaining and len(selected) < max_count:
-                ordered = list(prefer(remaining, selected)) if prefer is not None else remaining
-                accepted_at: int | None = None
-                for position, item in enumerate(ordered):
-                    if len(selected) >= max_count:
-                        break
-                    if is_compatible is not None and not is_compatible(item, selected):
-                        continue
-                    if try_accept(item, max_overlap_ratio, rejected_in_group):
-                        accepted_at = position
-                        break
-                if accepted_at is None:
-                    break
-                # 採用より前に飛ばした候補は、採用済みが増えても結果が変わらない（重複率は
-                # 増える一方、非互換・経路無しは不変）ため残り候補から外す。
-                remaining = ordered[accepted_at + 1:]
-            if rejected_groups is not None and rejected_in_group:
-                rejected_groups.append(rejected_in_group)
-        if len(selected) >= max_count or not rejected_groups:
+                return selected
+            if is_compatible is not None and not is_compatible(item, selected):
+                continue
+            ratio = overlap.max_ratio(item)
+            if ratio is None:
+                continue
+            if ratio > max_overlap_ratio:
+                rejected.append(item)
+                continue
+            overlap.accept(item)
+            selected.append(item)
+        if len(selected) >= max_count or not rejected:
             break
-        groups = rejected_groups
+        remaining = rejected
     return selected
 
 

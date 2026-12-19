@@ -6,7 +6,7 @@ import type { Coordinates } from "@/types/route";
 import { runWhenStyleReady } from "@/features/map/layers/mapStyleOps";
 import { debugLog } from "@/lib/debugLog";
 import type { RouteFitObscuredPx } from "@/lib/mapOverlayEdges";
-import { computePathBounds, visibleCenterOffset, visiblePadding } from "@/lib/routeFit";
+import { cameraPadding, computePathBounds, visibleCenterOffset } from "@/lib/routeFit";
 
 import type { ScreenBox } from "./popupPlacement";
 
@@ -20,7 +20,7 @@ export function revealPath(map: MapLibreMap, path: readonly Position[], reserveB
   if (bounds === null) return;
 
   runWhenStyleReady(map, () => {
-    const visible = visiblePadding(map.getCanvas());
+    const visible = cameraPadding(map.getCanvas());
     const padding = { ...visible, bottom: visible.bottom + reserveBelowPx };
     debugLog("map:viewport", "線を見せる余白", { padding });
     const box = visibleScreenBox(map, padding);
@@ -33,10 +33,21 @@ export function revealPath(map: MapLibreMap, path: readonly Position[], reserveB
   });
 }
 
-/** 地図の上に重ねた部品を避けた、見えている所（画面のpx）。 */
+/** 線を全部、見えている所に収める。`revealPath`と違い、今より寄ることもある（寄る上限は`maxZoom`。渡さなければ地図の上限）。 */
+export function fitPaths(map: MapLibreMap, paths: readonly (readonly Position[])[], maxZoom?: number) {
+  const bounds = computePathBounds(paths);
+  if (bounds === null) return;
+  runWhenStyleReady(map, () => {
+    const padding = cameraPadding(map.getCanvas());
+    debugLog("map:viewport", "線を見せる余白", { padding });
+    map.fitBounds(bounds, { padding, ...(maxZoom === undefined ? {} : { maxZoom }) });
+  });
+}
+
+/** 地図の上に重ねた部品を避けた、見えている所（画面のpx）。余白を渡さなければ、寄せる・収めるときの余白（`cameraPadding`）で決める。 */
 export function visibleScreenBox(
   map: MapLibreMap,
-  padding: Required<RouteFitObscuredPx> = visiblePadding(map.getCanvas()),
+  padding: Required<RouteFitObscuredPx> = cameraPadding(map.getCanvas()),
 ): ScreenBox {
   const canvas = map.getCanvas();
   return {
@@ -58,13 +69,19 @@ export function pathInView(map: MapLibreMap, path: readonly Position[]): boolean
   return path.some((point) => onScreen(map, point, visible));
 }
 
+/** 地図に見せる地点。`evenIfVisible`なら、見えている所の中にあっても真ん中へ寄せる。 */
+export type PointFocus = { point: Coordinates; evenIfVisible: boolean };
+
+/** 地図を寄せる拡大率（中心は動かさない）。 */
+export type ZoomFocus = { zoom: number };
+
 /**
- * 地点が見えている所の外にあれば、倍率を変えずに見えている所の中ほどへ動かす。中にあれば動かさない。`easeTo`の`padding`は
- * 動かしたあとも地図に残るので、残らない`offset`でずらす。
+ * 地点を倍率を変えずに見えている所の真ん中へ動かす。`evenIfVisible`でなければ、見えている所の中にあるときは動かさない。
+ * `easeTo`の`padding`は動かしたあとも地図に残るので、残らない`offset`でずらす。
  */
-export function revealPoint(map: MapLibreMap, point: Coordinates) {
+export function revealPoint(map: MapLibreMap, point: Coordinates, evenIfVisible = false) {
   runWhenStyleReady(map, () => {
-    if (pathInView(map, [[point.longitude, point.latitude]])) return;
+    if (!evenIfVisible && pathInView(map, [[point.longitude, point.latitude]])) return;
     map.easeTo({ center: [point.longitude, point.latitude], offset: visibleCenterOffset(map.getCanvas()) });
   });
 }

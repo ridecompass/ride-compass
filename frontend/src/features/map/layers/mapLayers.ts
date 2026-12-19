@@ -9,7 +9,6 @@ import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { MAP_LAYER_ICONS, roadLayerIcon, type StaticMapLayerId } from "@/components/ui/icons/mapLayerIcons";
 import type { MapCatalog } from "@/features/map/mapCatalog";
 import { translate } from "@/i18n/config";
-import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { READ_ONLY_LEGENDS, type ReadOnlyLegendBlock } from "./readOnlyLegends";
 import { coverageYearsLabel, fillLayerText } from "./layerText";
 
@@ -109,11 +108,9 @@ function declaredLayer(spec: {
 
 /** レンズの層が描き始める縮尺（源泉の宣言。押した所の道と同じ縮尺）。 */
 export const LENS_LAYER_MIN_ZOOM = declaredLayer(mapDisplay.axisLayers.dedicated).minZoom;
-/** 道の線の層（道路タブの段も同じ路面タイルを塗る）が描き始める縮尺。 */
-export const ROAD_LINE_MIN_ZOOM = declaredLayer(mapDisplay.axisLayers.road).minZoom;
 
 /** レイヤーの一覧を組むのに要る項目。 */
-type LayerCatalog = Pick<MapCatalog, "lenses" | "accidentYears" | "clientTuning" | "roadLayers">;
+type LayerCatalog = Pick<MapCatalog, "lenses" | "accidentYears" | "roadLayers" | "avoidanceHeadings">;
 
 const CATEGORY_KEYS: ReadonlySet<string> = new Set(MAP_LAYER_CATEGORY_ORDER);
 
@@ -125,15 +122,13 @@ function knownCategory(key: string): MapLayerCategory | null {
 export function buildMapLayers({
   lenses,
   accidentYears,
-  clientTuning,
   roadLayers,
+  avoidanceHeadings,
 }: LayerCatalog): readonly MapLayerDescriptor[] {
   // 取れていないときは年に触れない（既定の年を出すと、それが正しいように見える）。
   const accidentCoverage = coverageYearsLabel(accidentYears);
-  // 取れていないときは帯の幅に触れない（既定の幅を出すと、作り直しに使った幅と食い違いうる）。
-  const landcoverRingOuterM = String(clientTuningValue({ clientTuning }, CLIENT_TUNING_IDS.landcoverRingOuterM) ?? "");
   const staticLayers = mapDisplay.layers.map((layer): ChipLayerDescriptor => {
-    const slots = { accidentYears: accidentCoverage, landcoverRingOuterM };
+    const slots = { accidentYears: accidentCoverage };
     return {
       id: layer.id,
       label: layer.label,
@@ -152,9 +147,13 @@ export function buildMapLayers({
     description: layer.description.join(""),
     panelHint: layer.panel_hint.length > 0 ? layer.panel_hint : undefined,
   }));
+  // 道路タブの見出しになっている層は、見出しの並びで先に置く（ほかの層は宣言の並びのまま後に続く）。一覧と道路タブの並びが揃う。
+  const headingRank = (layer: ChipLayerDescriptor) => {
+    const index = avoidanceHeadings.indexOf(layer.id);
+    return index < 0 ? avoidanceHeadings.length : index;
+  };
   return [
-    ...staticLayers,
-    ...roadLayerChips,
+    ...[...staticLayers, ...roadLayerChips].sort((a, b) => headingRank(a) - headingRank(b)),
     // レンズは費用の軸の一覧から作る。チップには出ないが、地図の組み立てが情報源をここから引く（無いと描く時点で落ちる）。
     ...lenses.map((lens): LensLayerDescriptor => ({
       id: lensMapLayerId(lens.lensId),
@@ -175,28 +174,11 @@ export const INITIAL_LAYER_VISIBILITY: MapLayerVisibility = Object.fromEntries(
 /** チップ下に出す、ズーム不足の案内。 */
 export const TILE_ZOOM_TOO_WIDE_NOTICE = translate("map.layerNotice.zoomTooWide");
 
-/** 細い道を描かない引いた地図で、道の線の層と道路タブに出す案内。 */
-export const THIN_ROADS_OMITTED_NOTICE = translate("map.layerNotice.thinRoadsOmitted");
-
 /** そのズームでは描かれず、ONにしても何も出ないレイヤー。軸のレイヤーはチップが無く案内の出し先が無いので含めない。 */
 export function tileZoomTooWideLayerIds(layers: readonly MapLayerDescriptor[], zoom: number): readonly MapLayerId[] {
   return layers
     .filter((layer) => !isLensLayer(layer) && layer.minZoom !== undefined && zoom < layer.minZoom)
     .map((layer) => layer.id);
-}
-
-/** 情報源`dataSource`の絵が、いまのズーム`zoom`で引いた地図で描かない区分の道を省いているか。`detailClassesMinZoom`は画面の設定の
- * `road_classes.detail_classes_min_zoom`（その道を描き始めるズーム。省く区分が無ければnull）。 */
-export function omitsThinRoads(
-  dataSource: MapLayerDataSource,
-  zoom: number,
-  detailClassesMinZoom: number | null,
-): boolean {
-  return (
-    detailClassesMinZoom !== null &&
-    zoom < detailClassesMinZoom &&
-    mapDisplay.layerDataSources.find((source) => source.key === dataSource)!.leavesOutDetailClasses
-  );
 }
 
 // レイヤーごとの取得の状態。正常なときはキー自体を持たない。

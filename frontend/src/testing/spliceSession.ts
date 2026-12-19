@@ -57,6 +57,7 @@ export const BASIS: GenerationInput = {
   costPreference: STANDARD_COST_PREFERENCE,
   waypoints: [],
   destination: { latitude: 35.6, longitude: 139.73 },
+  rideBands: [],
 };
 
 // 評価の応答に付く生成の条件（乗り換えは読まない）。
@@ -105,10 +106,11 @@ export async function startEditing(rendered: RenderedSplice, routeId = "base") {
   await waitFor(() => expect(rendered.result.current.map.spliceStretches.length).toBeGreaterThan(0));
 }
 
-/** 地図に出ているn番目の乗り換え先をタップする。 */
-export function tapStretch(rendered: RenderedSplice, n = 0) {
+/** 地図に出ているn番目の入れ替え先を押して選び、「この道に入れ替える」で入れ替える。 */
+export function swapStretch(rendered: RenderedSplice, n = 0) {
   const { index } = rendered.result.current.map.spliceStretches[n];
   act(() => rendered.result.current.map.onSpliceStretchSelect(index));
+  act(() => rendered.result.current.panel?.onSwap());
 }
 
 export function evaluated(edgeIds: string[], id = "spliced"): RouteCandidate {

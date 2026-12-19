@@ -3,7 +3,7 @@
  *
  * 見ること: 地図の表示をまとめて戻す操作（「地図に表示する情報」の一覧の末尾と右上のメニュー）、地図を読み込み中の札が基礎地図の描けたときに外れること（全体図も）、
  * 層の取得状態の数え直しと再描画の失敗の案内、「地図に表示する情報」の「見た目」で地図を暗くすること（基礎地図の色を暗くし、描き直しても保ち、
- * 覚え、開き直すと本体の地図も全体図も基礎地図が描ける前から暗い）、PC の左の列の並びと「詳しい条件」の2枚目の板（閉じても中身を外さない）、左下の全体図（気象の層を出して寄せると、はじめは畳んだボタンが出て、開くと道路を消した下地に同じ気象の層を描き、
+ * 覚え、開き直すと本体の地図も全体図も基礎地図が描ける前から暗い）、PC の左の列の並びと「詳細設定」の2枚目の板（閉じても中身を外さない）、左下の全体図（気象の層を出して寄せると、はじめは畳んだボタンが出て、開くと道路を消した下地に同じ気象の層を描き、
  * 引くと消え、開け閉めを覚える）。
  *
  * ここで見ないもの: スマホの地図の下の板は`app/page.mobile.test.tsx`が、右上の方位磁針と拡大・縮小は
@@ -175,7 +175,7 @@ describe("画面の枠", () => {
     expect(painted(ROAD_CLASS_COLOR.light)).toBe(true);
 
     await chooseMapColor(translate("map.look.dark"));
-    const dark = themedPaint({ theme: "dark", muted: false }, basemap[0].paint)["background-color"];
+    const dark = themedPaint("dark", basemap[0].paint)["background-color"];
     expect(ground()).toBe(dark);
     expect([painted(ROAD_CLASS_COLOR.dark), painted(ROAD_CLASS_COLOR.light)]).toEqual([true, false]);
     await redraw();
@@ -197,7 +197,7 @@ describe("画面の枠", () => {
   it("地図の色を暗いにして開き直すと、基礎地図が描ける（`load`）前のスタイルが読めた時点で、本体の地図も全体図も基礎地図が暗い", async () => {
     serveWind();
     const basemap = [{ id: "background", type: "background", paint: { "background-color": "#f8f4f0" } }];
-    const dark = themedPaint({ theme: "dark", muted: false }, basemap[0].paint)["background-color"];
+    const dark = themedPaint("dark", basemap[0].paint)["background-color"];
     const { user, unmount } = renderHome();
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(screen.getByRole("checkbox", { name: "風" }));
@@ -225,7 +225,7 @@ describe("画面の枠", () => {
     expect(inset.layerPaint("background")?.["background-color"]).toBe(dark);
   });
 
-  it("PC の左の列は上から条件（距離の札）・「ルート生成」・候補の見出しの「走行開始」・カード・区間ごとの負荷の順に並び、負荷・道路・保存済みは「詳しい条件 ›」で地図の上の2枚目の板に開き、「条件へ戻る」で閉じ、閉じても書きかけの中身は残る", async () => {
+  it("PC の左の列は上から条件（距離の札）・「ルート生成」・候補の見出しの「走行開始」・カード・道のりのグラフの順に並び、負荷・道路は「詳細設定 ›」で地図の上の2枚目の板に開き、「条件へ戻る」で閉じる", async () => {
     jobs.respond([FIRST], LOOP_CONDITIONS);
     const { user } = renderHome();
     await generate(user);
@@ -239,7 +239,7 @@ describe("画面の枠", () => {
       column.getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }),
       column.getByRole("button", { name: translate("route.candidate.ride") }),
       column.getByRole("list", { name: translate("route.outcome.list") }),
-      column.getByRole("tablist", { name: translate("route.profile.tabs") }),
+      column.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) }),
     ];
     topToBottom.slice(1).forEach((below, i) => {
       expect(topToBottom[i].compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -247,31 +247,13 @@ describe("画面の枠", () => {
 
     const detailsBoard = () => screen.queryByRole("region", { name: translate("route.routeForm.details") });
     expect(detailsBoard()).toBeNull();
-    for (const tab of [
-      translate("route.settingsTabs.weights"),
-      MAP_OVERLAY_GROUP_LABELS.road,
-      translate("route.settingsTabs.saved"),
-    ]) {
+    for (const tab of [translate("route.settingsTabs.weights"), MAP_OVERLAY_GROUP_LABELS.road]) {
       await openDetails(user, tab);
       expect(within(detailsBoard()!).getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
       expect(column.queryByRole("tab", { name: tab })).toBeNull();
     }
-    // 板の中身は閉じても外さないので、書きかけの保存の名前はタブを替えても、条件へ戻っても残る。
-    const nameDraft = async () => {
-      await user.click(screen.getByRole("button", { name: translate("route.savedConditions.save") }));
-      const dialog = screen.getByRole("dialog", { name: translate("route.savedConditions.save") });
-      return within(dialog).getByRole("textbox", { name: translate("route.savedConditions.name") });
-    };
-    const name = await nameDraft();
-    await user.clear(name);
-    await user.type(name, "書きかけの名前");
-    await user.keyboard("{Escape}");
-    await openDetails(user, translate("route.settingsTabs.weights"));
     await backToConditions(user);
     expect(detailsBoard()).toBeNull();
-
-    await openDetails(user, translate("route.settingsTabs.saved"));
-    expect(await nameDraft()).toHaveValue("書きかけの名前");
   });
 
   it("気象の層を出して寄せると、左下に道路を消した全体図が出て同じ気象の層を描き、引くと消える。全体図の読み込み中の札は、描けたときか描ける前の失敗で外れる。はじめは丸いボタンに畳んでいて、開くと出て、開け閉めを次に開いたときも覚えている", async () => {

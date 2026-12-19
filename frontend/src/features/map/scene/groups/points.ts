@@ -150,14 +150,19 @@ function pointIconId(layer: PointLayer, category: GlyphCategory): string {
   return `point-icon:${layer.attr_id}:${category.key}`;
 }
 
-/** 点の絵（名前・下地の色・絵記号）。 */
-export const POINT_ICONS: readonly { id: string; color: string; glyph: PointGlyph }[] = POINT_LAYERS.flatMap((layer) =>
-  glyphCategories(layer).map((category) => ({
+type PointIcon = { readonly id: string; readonly color: string; readonly glyph: PointGlyph };
+
+/** その層の点の絵（名前・下地の色・絵記号）。 */
+function pointIconsOf(layer: PointLayer): readonly PointIcon[] {
+  return glyphCategories(layer).map((category) => ({
     id: pointIconId(layer, category),
     color: category.color,
     glyph: category.glyph,
-  })),
-);
+  }));
+}
+
+/** 点の絵の全部。 */
+export const POINT_ICONS: readonly PointIcon[] = POINT_LAYERS.flatMap(pointIconsOf);
 
 function iconImageExpression(layer: PointLayer, categories: readonly GlyphCategory[]): unknown {
   const axis = layer.display_axes[0];
@@ -195,14 +200,16 @@ const STACKED_POINT_LAYERS: readonly PointLayer[] = [...POINT_LAYERS].sort(
   (a, b) => a.point_priority - b.point_priority,
 );
 
-/** 色を焼き込んだ絵なので、記号のレイヤーは色を付けない。 */
-export const POINT_IMAGES: readonly MapSceneImage[] = POINT_ICONS.map((icon) => ({
-  id: icon.id,
-  draw: () => {
-    const { data, pixelRatio } = drawPointIcon(icon.color, icon.glyph);
-    return { data, options: { pixelRatio } };
-  },
-}));
+/** その層の地図へ登録する絵。色を焼き込んだ絵なので、記号のレイヤーは色を付けない。 */
+function pointImagesOf(layer: PointLayer): readonly MapSceneImage[] {
+  return pointIconsOf(layer).map((icon) => ({
+    id: icon.id,
+    draw: () => {
+      const { data, pixelRatio } = drawPointIcon(icon.color, icon.glyph);
+      return { data, options: { pixelRatio } };
+    },
+  }));
+}
 
 /** 束ねた点の数の字の大きさ（画素）。 */
 const COUNT_TEXT_SIZE_PX = 12;
@@ -244,6 +251,7 @@ function pointLook(
 
 export const pointGroup = declareGroup<PointState>((state) => {
   const tiles = state.tiles;
+  const shows = (layer: PointLayer) => state.visible[layer.attr_id] === true;
 
   const sources: readonly SceneSourceEntry[] = POINT_TILE_LAYERS.map((name) => ({
     id: POINT_TILE_SOURCES[name].sourceId,
@@ -256,10 +264,14 @@ export const pointGroup = declareGroup<PointState>((state) => {
     role: layer.attr_id,
     tier: "point",
     ...pointLook(layer),
-    visible: state.visible[layer.attr_id] === true,
+    visible: shows(layer),
     filter: layerFilter(layer, state.hiddenKeys, state.nearPath),
     hidesBasemapPois: basemapPoisHiddenBy(layer, state.hiddenKeys[pointAxisKey(layer, layer.display_axes[0])] ?? []),
   }));
 
-  return { sources, layers: points, images: POINT_IMAGES };
+  // 絵は出している層の分だけ宣言する。隠した層の絵まで宣言すると、起動のたびに全部を canvas で描いて重い。
+  // 地図の求めで描く `setMissingStyleImageResolver` は地図に1つの口で、宣言の外に置き場が要るので使わない。
+  const images = STACKED_POINT_LAYERS.filter(shows).flatMap(pointImagesOf);
+
+  return { sources, layers: points, images };
 });

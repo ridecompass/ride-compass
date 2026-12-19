@@ -103,6 +103,10 @@ STOP_EVENT_KINDS: tuple[StopEventKind, ...] = (
         "探索の費用（所要時間だけで選ぶ経路の重みも）にだけ足す。"),
     *(_wait_kind(passage) for passage in WAIT_PASSAGES),
     StopEventKind(
+        "turn", "dismount", "押し歩きの降り乗り", False,
+        "走る道から押して歩く・担いで運ぶ道へ入る所で、止まって降り、その道を出て乗り直すまでに失う時間（止まる前後の減速と"
+        "加速を含む）。押して歩く道が何本に分かれていても、入る所で1回だけ数える。"),
+    StopEventKind(
         "stop", "signal", "信号", False,
         "信号のある交差点（と横断歩道の信号）を通るたびに、どう通っても失う時間（止まる前後の減速と加速を含む）。止まる割合は"
         "赤の割合。"),

@@ -197,7 +197,7 @@ WEATHER_ELEMENTS: tuple[WeatherElement, ...] = (
         _INUNDATION_LABEL,
         FrameRule("current"),
         level_scale="risk_levels",
-        description="短い時間の強い雨で、道路や低い土地が水につかる危険度の高まりを段階で示す気象庁の情報。",
+        description="強い雨で、道路や低い土地が水につかる危険度[気象庁]。",
     ),
     WeatherElement(
         "disaster",
@@ -207,7 +207,7 @@ WEATHER_ELEMENTS: tuple[WeatherElement, ...] = (
         "雷ナウキャスト",
         _NEAREST,
         level_scale="thunder_activity",
-        description=f"雷の激しさと雷が起こる可能性を、活動度の段階で示す気象庁の実況と{forecast_reach('thns')}先までの予測。",
+        description=f"雷の激しさと起こる可能性[気象庁の実況と{forecast_reach('thns')}先の予測]。",
     ),
     WeatherElement(
         "disaster",
@@ -217,7 +217,7 @@ WEATHER_ELEMENTS: tuple[WeatherElement, ...] = (
         "竜巻発生確度",
         _NEAREST,
         level_scale="tornado_potential",
-        description=f"竜巻などの激しい突風が起こりやすい所を、確度の段階で示す気象庁の実況と{forecast_reach('trns')}先までの予測。",
+        description=f"竜巻などの突風の起こりやすさ[気象庁の実況と{forecast_reach('trns')}先の予測]。",
     ),
     WeatherElement(
         "disaster",
@@ -326,6 +326,9 @@ def check_weather_elements(elements: Sequence[WeatherElement]) -> None:
             raise ValueError(f"同じ名前付きソースの要素で、呼び名・コマの規則・説明・凡例の色・既定で隠すかが食い違う: {name}")
         if element.legend_color is not None and element.description is None:
             raise ValueError(f"凡例の色を持つ要素に、凡例の行に出す説明が無い: {name}")
+        # 災害の凡例は名前付きソースごとの行が（i）から説明を開く。
+        if element.group == "disaster" and not (element.description or "").strip():
+            raise ValueError(f"災害の要素に、凡例の行が開く説明が無い: {name}")
         if bool(element.jma_elements) == (element.grid_value is not None):
             raise ValueError(f"配信元から取る段とMSMの格子点で読む値の、ちょうど一方を持たない: {name}")
         if element.jma_elements:

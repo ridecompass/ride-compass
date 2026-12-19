@@ -2,11 +2,7 @@ import { expect, test } from "@playwright/test";
 import { translate } from "@/i18n/config";
 import { branch, expectNoOwnFailures, externalErrors, fetchCatalog, openLive, reportExternal } from "./live";
 import { chooseLens, currentLensLabel, lensSourceId, renderedRoads, settleMap } from "./mapReads";
-import { allLayersOn, longPressRoad, openMobileSettingsTab } from "../e2e/fixtures";
-import materialCatalog from "@/types/generated/material-catalog.json";
-
-/** 道の詳細が必ず持つ行（路面の種類）の項目名。名前は材料カタログが持つ。 */
-const SURFACE_ROW_LABEL = materialCatalog.find((material) => material.material_id === "surface")!.name;
+import { allLayersOn, longPressRoad } from "../e2e/fixtures";
 
 // S1 地図の描画（生成前）。実データが式・部品へ入って初めて壊れるもの（レンズの道ごとの材料が届かず地図に出ない・
 // 巻き添えで消える、取得の失敗が空で返る、道を押すと例外で開かない）を見る。
@@ -59,20 +55,19 @@ test("S1 地図の描画（生成前）", async ({ page }) => {
     );
   }
 
-  // G: 道を1本長押しする → 道の詳細が開き、例外・エラー表示が無い。地図を押した物を開く意味にするため、負荷のタブへ移してから押す。
+  // G: 道を1本長押しする → 道の詳細が開き、例外・エラー表示が無い。
   const popup = page.locator(".maplibregl-popup");
   await branch(
     page,
     "道を押す",
     async () => {
       const errorsBefore = watch.pageErrors.length;
-      await openMobileSettingsTab(page, translate("route.settingsTabs.weights"));
       await longPressRoad(page);
       await expect(popup).toBeVisible({ timeout: 10_000 });
-      // 開いたのが道の詳細であること（道の詳細は路面の種類の行を必ず持つ。属性は畳んで開くので、開いてから見る）。
+      // 開いたのが道の詳細であること（道の詳細は OSM のタグに`highway`を必ず持つ。タグは畳んで開くので、開いてから見る）。
       // 描画の例外はエラー境界（app/error.tsx）が受けてページの例外にならないので、中身が出たかで見る。
-      await popup.getByText(translate("map.roadInspector.attributes"), { exact: true }).click();
-      await expect(popup.getByText(SURFACE_ROW_LABEL, { exact: true })).toBeVisible();
+      await popup.getByText(translate("map.roadInspector.osmTags"), { exact: true }).click();
+      await expect(popup.getByText("highway", { exact: true })).toBeVisible();
       await settleMap(page);
       expect.soft(watch.pageErrors.slice(errorsBefore), "道を押したあとのページの例外").toEqual([]);
       await expect.soft(popup.getByRole("alert")).toHaveCount(0);
@@ -83,12 +78,6 @@ test("S1 地図の描画（生成前）", async ({ page }) => {
         await page.locator(".maplibregl-popup-close-button").click();
       }
       await expect(popup).toBeHidden();
-      // 本体が途中で止まっても戻せるよう、移した所だけを戻す。
-      const sheet = page.getByRole("region", { name: translate("route.settingsTabs.label") });
-      const back = sheet.getByRole("button", { name: translate("route.settingsTabs.backToGenerate"), exact: true });
-      if (await back.isVisible()) await back.click();
-      const grip = sheet.getByRole("button", { name: translate("common.bottomSheet.handle") });
-      if ((await grip.getAttribute("aria-expanded")) === "true") await grip.click();
     },
   );
 

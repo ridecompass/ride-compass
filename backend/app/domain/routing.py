@@ -174,13 +174,15 @@ def _turn_expanded_dijkstra(
     bin_seconds: float,
     entry_states: np.ndarray,
     cost_limit: float,
+    node_of_state: np.ndarray,
+    node_lower_bound: np.ndarray,
     capacity: int,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """状態＝有向区間・辺＝ターンの一対全Dijkstra（JITコンパイル）。
 
     `entry_states`（始点から出る区間、または目的地へ入る区間）をその区間自身のコストで
-    種にし、コスト`cost_limit`を超えた時点で打ち切る。実距離と素の所要時間は緩和のたびに
-    そのまま積むため、前任者を遡り直す積算が要らない。
+    種にし、コストに状態のNode（`node_of_state`）の下限`node_lower_bound`を足した値が`cost_limit`を超える状態を木に入れない。
+    実距離と素の所要時間は緩和のたびにそのまま積むため、前任者を遡り直す積算が要らない。
 
     `edge_cost`・`edge_seconds`は`(時刻ビン, 状態)`。`_turn_expanded_astar`と同じ1ラベル法で、
     状態ごとにコスト最小の1本だけを保つ。
@@ -197,7 +199,7 @@ def _turn_expanded_dijkstra(
     for i in range(entry_states.shape[0]):
         state = entry_states[i]
         g = edge_cost[0, state]
-        if not np.isfinite(g) or g > cost_limit or g >= best[state]:
+        if not np.isfinite(g) or g + node_lower_bound[node_of_state[state]] > cost_limit or g >= best[state]:
             continue
         best[state] = g
         arrival[state] = edge_seconds[0, state]
@@ -216,7 +218,7 @@ def _turn_expanded_dijkstra(
             if not np.isfinite(cost):
                 continue
             next_g = g + cost + turn_cost[entry]
-            if next_g > cost_limit or next_g >= best[nxt]:
+            if next_g + node_lower_bound[node_of_state[nxt]] > cost_limit or next_g >= best[nxt]:
                 continue
             best[nxt] = next_g
             arrival[nxt] = travelled + edge_seconds[time_bin, nxt] + turn_seconds[entry]
@@ -262,6 +264,7 @@ def build_turn_expanded_tree(
     *,
     reverse: bool = False,
     cost_limit: float = np.inf,
+    node_lower_bound: np.ndarray | None = None,
     edge_seconds: np.ndarray,
     bin_seconds: float = np.inf,
     transition_cost: np.ndarray,
@@ -277,6 +280,10 @@ def build_turn_expanded_tree(
     `edge_seconds`を同じ形で渡す。ビンが2本以上なら`bin_seconds`も渡す（`turn_expanded_shortest_path`と
     同じ契約）。**逆向きの木は時刻ビンを使えない**——目的地から遡るため各状態の到達時刻が決まらない。
     呼び出し元は1本のビンで呼ぶこと（`reverse=True`へ複数ビンを渡すと`ValueError`）。
+
+    `cost_limit`を超える状態は木に入れない。`node_lower_bound`（Node index順）を渡すと、状態の費用にその状態のNode（前向きは
+    着くNode、逆向きは出るNode）の値を足して`cost_limit`と比べる。そこから先の費用の一貫した下界（区間`u→v`で下限(u) ≤
+    区間の費用＋下限(v)）を渡すと、木の費用＋下限(n)が`cost_limit`以下のNode nの費用は、渡さない木と同じになる。
     """
     state_count = structure.state_count
     cost_bins, seconds_bins = time_bin_arrays(
@@ -296,6 +303,10 @@ def build_turn_expanded_tree(
         transition_seconds, transition_cost = transition_seconds[order], np.asarray(transition_cost)[order]
     else:
         indptr, target_state = structure.indptr, structure.target_state
+    # Nodeごとに最小コストの状態を1つ選ぶ（正方向はNodeへ入る状態、逆方向は出る状態）。
+    incoming = structure.edge_from if reverse else structure.edge_to
+    if node_lower_bound is None:
+        node_lower_bound = np.zeros(node_count)
     started = start_timer()
     state_cost, predecessor, state_length_m, state_seconds = _turn_expanded_dijkstra(
         kernel_array(indptr, SEARCH_INDEX_DTYPE), kernel_array(target_state, SEARCH_INDEX_DTYPE),
@@ -303,13 +314,12 @@ def build_turn_expanded_tree(
         kernel_array(cost_bins, EDGE_VALUE_DTYPE), kernel_array(seconds_bins, EDGE_VALUE_DTYPE),
         kernel_array(edge_length_m, np.float64), float(bin_seconds),
         kernel_array(entry_state_indices, np.int64), float(cost_limit),
+        kernel_array(incoming, np.int64), kernel_array(node_lower_bound, np.float64),
         len(entry_state_indices) + HEAP_INITIAL_SLACK,
     )
     dijkstra_ms = elapsed_ms(started)
 
     fold_started = start_timer()
-    # Nodeごとに最小コストの状態を1つ選ぶ（正方向はNodeへ入る状態、逆方向は出る状態）。
-    incoming = structure.edge_from if reverse else structure.edge_to
     node_best_state = _node_best_states(kernel_array(incoming, np.int64), state_cost, int(node_count))
     reached = np.flatnonzero(node_best_state >= 0)
     best = node_best_state[reached]

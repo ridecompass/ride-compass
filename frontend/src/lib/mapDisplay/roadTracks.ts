@@ -6,6 +6,7 @@ import palette from "@/types/generated/palette.json";
 import type { RoadMapLayerView } from "@/types/route";
 
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
+import { valueMembers } from "@/lib/valueMembers";
 
 /** 凡例の「その他」（どの区分にも入らない道）の鍵。 */
 export const ROAD_OTHER_KEY = "other";
@@ -16,6 +17,8 @@ export type RoadTrackRow = {
   readonly description?: string;
   readonly color: string;
   readonly isFallback?: boolean;
+  /** 区分の小見出しの名前（区分の外の行と、小見出しの無い区分は持たない）。 */
+  readonly group?: string | null;
 };
 
 /** 区分に入らない道の行。データなしを分けない層では、区分の外の道は全部「該当しない」ことそのものなので呼び方を変える。 */
@@ -34,8 +37,22 @@ export function roadTrackRows(layer: RoadMapLayerView): readonly RoadTrackRow[] 
   return [...layer.classes, otherRow(layer), ...(layer.has_no_data ? [NO_DATA_LEGEND_BAND] : [])];
 }
 
-/** 層の値`classKey`（区分の鍵か「データなし」）が入る凡例の行。nullと知らない鍵は、区分の外の道の行（その他・該当なし）。 */
-export function roadTrackRowOf(layer: RoadMapLayerView, classKey: string | null): RoadTrackRow {
-  if (classKey === mapDisplay.road.noDataValue) return NO_DATA_LEGEND_BAND;
-  return layer.classes.find((candidate) => candidate.key === classKey) ?? otherRow(layer);
+/** 層の値`value`（区分の鍵・区分の組・「データなし」）が入る凡例の行の全部。区分の組は組の区分の行を`order`（区分の鍵を強い順に
+ * 並べたもの。`lib/roadAvoidance.ts: classKeysByStrength`）の並びで返す。nullと知らない鍵は、区分の外の道の行（その他・該当なし）。 */
+export function roadTrackRowsOf(
+  layer: RoadMapLayerView,
+  value: string | null,
+  order: readonly string[],
+): readonly RoadTrackRow[] {
+  if (value === mapDisplay.road.noDataValue) return [NO_DATA_LEGEND_BAND];
+  const members = value === null ? [] : valueMembers(value);
+  const rows = order.flatMap((key) =>
+    members.includes(key) ? layer.classes.filter((candidate) => candidate.key === key) : [],
+  );
+  return rows.length === 0 ? [otherRow(layer)] : rows;
+}
+
+/** 層の値`value`で描く凡例の行（区分の組なら`order`で一番先の区分の行）。 */
+export function roadTrackRowOf(layer: RoadMapLayerView, value: string | null, order: readonly string[]): RoadTrackRow {
+  return roadTrackRowsOf(layer, value, order)[0]!;
 }

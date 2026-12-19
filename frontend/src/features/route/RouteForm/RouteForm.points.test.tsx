@@ -4,14 +4,13 @@
  *
  * 見るもの: 2択（選んでいる側と、押して上げる値）、地点の一覧（出発地・経由地・終点を通る順に並べ、周回の間の終点は押せない
  * 「出発地へ戻る」）、行を押すとその地点を選んで上げ、その地点を探す小窓を開くこと、行の✕で消すこと、「経由地を追加」で目的地の手前に
- * 足す行を出し、✕でやめること・上限で押せないこと、「地図で指定」は選んでいる行にだけ出し、押すと小窓を開かずにその地点を選ぶこと、つまみを押さえて上下へ動かす並べ替えと、動かせない行。仮の出発地の置き方の文と、
- * 地図で置けない間は地図を案内しないこと。キーボードで小窓へ入って出られること。
+ * 足す行を出し、✕でやめること・上限で押せないこと、つまみを押さえて上下へ動かす並べ替えと、動かせない行。仮の出発地の置き方の文。
+ * キーボードで小窓へ入って出られること。
  *
  * ここで見ないもの: 選んでいる地点をどう決めるか・並べ替えで地点の役割がどう変わるか →
  * `features/route/usePointPlacement.test.ts`。小窓の中身 → `PlaceSearch/PointSearch.test.tsx`。説明を見る状態の案内へ移っても小窓を閉じないこと →
  * `components/ui/Popover/Popover.test.tsx`。
- * 生成を押したときに出発地の行を強調してフォーカスを移すこと・小窓を開いたまま地図を押すと閉じるだけで置かないこと →
- * `app/page.places.test.tsx`。
+ * 生成を押したときに出発地の行を強調してフォーカスを移すこと → `app/page.places.test.tsx`。
  *
  * 差し替えたもの: 辺りの口の応答（網の層）。辺り無しと答える。行の枠（テスト環境はレイアウトを持たない）。
  */
@@ -96,27 +95,6 @@ describe("RouteForm 地点の一覧", () => {
     expect(handlers[raised]).toHaveBeenCalledExactlyOnceWith(...args);
   });
 
-  it("行の「地図で指定」は選んでいる行にだけ出し、押すと小窓を開かずにその地点を選んで上げる", async () => {
-    const { selectPoint } = renderForm({ waypoints: waypointsOf(1), selectedPoint: { role: "waypoint", index: 0 } });
-    expect(
-      screen.queryByRole("button", { name: translate("route.pointRow.placeOnMap", { title: "出発地" }) }),
-    ).toBeNull();
-
-    await userEvent.click(button(translate("route.pointRow.placeOnMap", { title: "経由地1" })));
-
-    expect(selectPoint).toHaveBeenCalledExactlyOnceWith({ role: "waypoint", index: 0 });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(button(row("経由地1", MAP_PLACED))).toHaveAttribute("aria-pressed", "true");
-  });
-
-  it("地図で置けない間は、行の「地図で指定」を出さない", () => {
-    renderForm({ waypoints: waypointsOf(1), placing: false });
-
-    expect(
-      screen.queryByRole("button", { name: translate("route.pointRow.placeOnMap", { title: "経由地1" }) }),
-    ).toBeNull();
-  });
-
   it("置いていない目的地は消せず、出発地の行には消す✕を出さない", () => {
     renderForm({ waypoints: waypointsOf(1) });
 
@@ -134,7 +112,6 @@ describe("RouteForm 経由地を足す", () => {
     expect(selectPoint).toHaveBeenLastCalledWith({ role: "waypoint", index: null });
     expect(screen.queryByRole("dialog")).toBeNull();
     const added = translate("route.points.newWaypoint");
-    expect(button(translate("route.pointRow.placeOnMap", { title: added }))).toBeInTheDocument();
     expect(button(translate("route.search.findSaved", { title: added }))).toBeInTheDocument();
     expect(pointRows()).toEqual([
       row("出発地", CURRENT),
@@ -240,21 +217,15 @@ describe("RouteForm 地点の並べ替え", () => {
 });
 
 describe("RouteForm 仮の出発地", () => {
-  it.each([{ placing: true }, { placing: false }])(
-    "出発地が仮の地点のままなら、名前の所で置き方を言い、地図で置けない間（$placing）は地図を案内しない",
-    async ({ placing }) => {
-      renderForm({ originLocated: false, placing });
+  it("出発地が仮の地点のままなら、名前の所に検索の欄の薄い字を出す", () => {
+    renderForm({ originLocated: false });
 
-      const howToPlace = translate("route.pointList.howToPlaceShort", { placing: String(placing) });
-      const guide = translate("route.pointList.originPlaceholder", { howToPlace });
-      expect(
-        within(screen.getByRole("list", { name: translate("route.pointList.order") })).getByText(guide),
-      ).toBeVisible();
-      expect(pointRows()[0]).toBe(row("出発地", translate("route.points.unset")));
-      await openPointSearch("出発地");
-      expect(screen.queryByRole("button", { name: translate("route.search.onMap") }) !== null).toBe(placing);
-    },
-  );
+    const guide = translate("route.pointList.originPlaceholder");
+    expect(
+      within(screen.getByRole("list", { name: translate("route.pointList.order") })).getByText(guide),
+    ).toBeVisible();
+    expect(pointRows()[0]).toBe(row("出発地", translate("route.points.unset")));
+  });
 });
 
 describe("RouteForm 小窓のフォーカス", () => {

@@ -9,7 +9,7 @@ import { List } from "@/components/ui/List/List";
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import CandidatesMap from "@/features/route/PlaceSearch/CandidatesMap";
 import { PlaceRow, StatusText } from "@/features/route/PlaceSearch/KnownPlaces";
-import { PREDICTION_MIN_LENGTH, type usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
+import type { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import { savedPlaceAt } from "@/features/route/savedPlaces";
 import { toggleSaved, type SavedPlacesState } from "@/features/route/useSavedPlaces";
 import { translate } from "@/i18n/config";
@@ -50,12 +50,8 @@ export default function Candidates({
   const t = useTranslations("route.search");
   const [onMap, setOnMap] = useState(false);
   const { search } = lookup;
-  if (lookup.query === "" || (search.isFetching && !search.isPlaceholderData && search.data === undefined)) {
-    return (
-      <StatusText>
-        {lookup.query === "" ? t("minLength", { min: String(PREDICTION_MIN_LENGTH) }) : t("searching")}
-      </StatusText>
-    );
+  if (search.isFetching && !search.isPlaceholderData && search.data === undefined) {
+    return <StatusText>{t("searching")}</StatusText>;
   }
   if (search.isError) return <ErrorText>{search.error.message}</ErrorText>;
   const candidates = search.data ?? [];

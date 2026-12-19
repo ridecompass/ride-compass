@@ -7,8 +7,13 @@
  * vitest を読み込まない。
  */
 
-/** 地図の口を1つ呼ぶ。`source` があれば、そのソース（`getSource` の戻り値）の口を呼ぶ。 */
-export type MapStep = { readonly call: string; readonly args: readonly unknown[]; readonly source?: string };
+/** 地図の口を1つ呼ぶ。`source` があれば、そのソース（`getSource` の戻り値）の口を呼び、`onStyle` なら `Map.style` の口を呼ぶ。 */
+export type MapStep = {
+  readonly call: string;
+  readonly args: readonly unknown[];
+  readonly source?: string;
+  readonly onStyle?: true;
+};
 
 /** 載っているレイヤー1枚（背面から前面の順）。`paint` は名指しした項目だけを読む。 */
 type MapLayerReading = {
@@ -96,6 +101,23 @@ export const MAP_CONTRACT: readonly MapContractCase[] = [
     expected: {
       layers: [{ id: "a", visibility: "visible", paint: { "circle-radius": undefined }, filter: undefined }],
       sourceData: [],
+    },
+  },
+  {
+    name: "検査を外して Map.style へ足したソースとレイヤーも、Map へ足したものと同じに載る",
+    steps: [
+      { ...ADD_POINTS, onStyle: true, args: [...ADD_POINTS.args, { validate: false }] },
+      { call: "addLayer", onStyle: true, args: [circle("a"), undefined, { validate: false }] },
+      { call: "addLayer", onStyle: true, args: [circle("b"), "a", { validate: false }] },
+      { call: "_update", args: [true] },
+      { call: "setData", source: "points", args: [{ ...EMPTY, features: [point(1)] }] },
+    ],
+    expected: {
+      layers: [
+        { id: "b", visibility: "visible", paint: {}, filter: undefined },
+        { id: "a", visibility: "visible", paint: {}, filter: undefined },
+      ],
+      sourceData: [{ source: "points", data: { ...EMPTY, features: [point(1)] } }],
     },
   },
   {
