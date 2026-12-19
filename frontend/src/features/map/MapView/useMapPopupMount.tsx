@@ -31,7 +31,7 @@ const POPUP_EDGE_PX = 12;
 const POPUP_MAX_WIDTH = `calc(100% - ${POPUP_EDGE_PX * 2}px)`;
 
 /**
- * ずらした小窓が、地図の枠の中で下の板より上に残す、左上からの幅と高さ（px）。幅は上の帯の右端の操作（「この地点を地図の中心に表示」と×。
+ * ずらした小窓が、地図の枠の中で下の板より上に残す、左右どちらかの端からの幅と上からの高さ（px）。幅は上の帯の右端の操作（「この地点を地図の中心に表示」と×。
  * `components/MapPopup/MapPopupParts.tsx: PopupHeader`）より広く、高さは上の帯の高さより高く残し、つまんで戻せる所が見えているようにする。
  */
 const DRAGGED_POPUP_KEEP = { width: 224, height: 48 };
@@ -179,18 +179,20 @@ export function useMapPopupMount(
       popup.setOffset(POPUP_GAP_PX);
       popup.setLngLat(tapped);
       const height = element.getBoundingClientRect().height;
+      // 付ける点に番号の印があれば、置くときに印の分だけ離す。どの点に付くかは測った後で決まるので、印があれば離す分を見込んで測る。
+      const gap = POPUP_GAP_PX + (latest.current.mapMarks.length > 0 ? POPUP_MAP_MARK_EXTENT_PX : 0);
       const beside = popupBesideLine(
         path.map((point) => shownMap.project(point)),
         height,
         visible,
-        POPUP_GAP_PX,
+        gap,
       );
       // 中身を描く前（器を作った直後）の高さでは、入るかを決めない。
       const justTapped = container.firstChild !== null && current.segment === tappedSegment.current;
       if (justTapped) tappedSegment.current = null;
       if (beside !== null) return { lngLat: path[beside.index], anchor: beside.anchor };
       // 小窓が見えている所より高ければ、地図を動かしても入らない。
-      const reserve = height + POPUP_GAP_PX * 2;
+      const reserve = height + gap * 2;
       if (justTapped && visible.bottom - visible.top > reserve) latest.current.onMakeRoom(path, reserve);
       return null;
     }

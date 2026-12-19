@@ -530,11 +530,29 @@ def _merge_average_gradients(segments: Sequence[EdgeFacts]) -> float | None:
 
 def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
     """道の並びの規制（同じものは1つ、道の並びの順）。区間を通る間の規制は続く区間ごとに当たる（一方通行の道は区間の数だけ）ので、
-    種類と効く時が同じものを1つにし、当たった区間の真ん中のものの指す所を使う。"""
-    runs: dict[object, list[RegulationNote]] = {}
-    for note in dict.fromkeys(note for segment in segments for note in segment.regulations):
-        runs.setdefault((note.label, note.when) if note.place is RegulationPlace.EDGE else note, []).append(note)
-    return [run[len(run) // 2] for run in runs.values()]
+    種類と効く時が同じものが続けて当たる区間の塊を1つにし、塊の真ん中の区間のものの指す所を使う。間を置いてまた当たれば別の塊。"""
+    runs: list[list[RegulationNote]] = []
+    seen: set[RegulationNote] = set()
+    open_runs: dict[tuple[str, str], list[RegulationNote]] = {}
+    for segment in segments:
+        continued: dict[tuple[str, str], list[RegulationNote]] = {}
+        for note in segment.regulations:
+            if note.place is not RegulationPlace.EDGE:
+                if note not in seen:
+                    seen.add(note)
+                    runs.append([note])
+                continue
+            key = (note.label, note.when)
+            if key in continued:
+                continue
+            run = open_runs.get(key)
+            if run is None:
+                run = []
+                runs.append(run)
+            run.append(note)
+            continued[key] = run
+        open_runs = continued
+    return [run[len(run) // 2] for run in runs]
 
 
 #: 道の事実のフィールドと、道の並びからその値を作る畳み方。`merge_section_facts`はこの表だけから道の事実を組み立てる。
