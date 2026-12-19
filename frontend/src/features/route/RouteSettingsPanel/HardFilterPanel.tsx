@@ -7,6 +7,7 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
+import { Toggle } from "@/components/ui/Toggle/Toggle";
 import { List } from "@/components/ui/List/List";
 import { groupRuns } from "@/lib/groupRuns";
 import {
@@ -30,15 +31,15 @@ interface HardFilterPanelProps {
   /** 選んだ避け方（選んでいない行は無い）。 */
   roadAvoidance: RoadAvoidanceOverride;
   onRoadAvoidanceChange: (next: RoadAvoidanceOverride) => void;
-  /** 避け方を地図で見る口。地図の無い所（管理画面のひな形の編集）では渡さず、口を出さない。 */
-  onShowOnMap?: () => void;
+  /** 避け方を地図の道の色で表示するか。地図の無い所（管理画面のひな形の編集）では渡さず、切り替えを出さない。 */
+  onMap?: { pressed: boolean; onPressedChange: (pressed: boolean) => void };
 }
 
 export default function HardFilterPanel({
   avoidance,
   roadAvoidance,
   onRoadAvoidanceChange,
-  onShowOnMap,
+  onMap,
 }: HardFilterPanelProps) {
   const t = useTranslations();
   const { levels } = avoidance;
@@ -48,17 +49,17 @@ export default function HardFilterPanel({
   const standard = !avoidance.rows.some(customized);
   return (
     <div className="flex flex-col">
-      {/* 避け方は地図の道の色で見る。ここは避け方を選ぶだけで、先頭に地図で見る口を置く。 */}
-      {onShowOnMap !== undefined && (
-        <Button
+      {/* 避け方は地図の道の色で見る。ここは避け方を選ぶだけで、先頭に地図に表示する切り替えを置く。 */}
+      {onMap !== undefined && (
+        <Toggle
           usage={t("route.hardFilter.showOnMapUsage")}
-          variant="text"
-          size="sm"
+          variant="outline"
           className="self-end"
-          onClick={onShowOnMap}
+          pressed={onMap.pressed}
+          onClick={() => onMap.onPressedChange(!onMap.pressed)}
         >
           {t("route.hardFilter.showOnMap")}
-        </Button>
+        </Toggle>
       )}
       {sections.map(({ key, label, rows }) => {
         const changed = rows.filter(customized).length;

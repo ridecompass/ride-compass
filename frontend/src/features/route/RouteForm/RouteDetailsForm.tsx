@@ -12,12 +12,12 @@ import { TabsContent } from "@/components/ui/Tabs/Tabs";
 
 interface RouteDetailsFormProps {
   conditions: GenerationConditionsState;
-  /** 「道路」タブの避け方を地図で見る（道路の色を避け方ごとにして、地図の「地図に表示する情報」を開く）。 */
-  onShowRoadsOnMap: () => void;
+  /** 「道路」タブの避け方を地図の道の色で表示するか。 */
+  roadsOnMap: { pressed: boolean; onPressedChange: (pressed: boolean) => void };
 }
 
 /** 「詳細設定」のタブの中身（負荷・道路）を、生成の条件につないで描く。 */
-export default function RouteDetailsForm({ conditions, onShowRoadsOnMap }: RouteDetailsFormProps) {
+export default function RouteDetailsForm({ conditions, roadsOnMap }: RouteDetailsFormProps) {
   const avoidance = useClientConfig().roadClasses.avoidance;
   return (
     <>
@@ -33,7 +33,7 @@ export default function RouteDetailsForm({ conditions, onShowRoadsOnMap }: Route
           avoidance={avoidance}
           roadAvoidance={conditions.roadAvoidance}
           onRoadAvoidanceChange={conditions.setRoadAvoidance}
-          onShowOnMap={onShowRoadsOnMap}
+          onMap={roadsOnMap}
         />
       </DetailsTabContent>
     </>
