@@ -3,11 +3,12 @@
 import { useTranslations } from "next-intl";
 import { useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
+import { cn } from "@/lib/cn";
 import { roundToDigits } from "@/lib/numberFormat";
 import { pointAlongSegment } from "@/lib/routeDistance";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
-import type { SelectedRouteSegment } from "@/types/route";
+import type { PinRole, SelectedRouteSegment } from "@/types/route";
 
 import ProfileMarks, { type ProfileWaypoint, type ValueTick } from "./ProfileMarks";
 import { columnAtKm, PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, selectedPoint, type ProfileScale } from "./profileScale";
@@ -41,6 +42,8 @@ interface ProfileChartProps {
   valueTicks?: readonly ValueTick[];
   /** 走行中の地図の下の図。目盛りの文字を大きくする。 */
   riding?: boolean;
+  /** ルートが横軸より短いとき、終わりに置く地図と同じピンの役。無ければピンを置かない（縦の線は引く）。 */
+  endRole?: PinRole | null;
 }
 
 /** 道のりに沿った図の枠。横が距離で、選んだ区間の帯・走行中の現在地・動かした地点の線を中身の上に引く。1本の指（マウス）で横に
@@ -60,13 +63,19 @@ export default function ProfileChart({
   children,
   valueTicks = [],
   riding = false,
+  endRole = null,
 }: ProfileChartProps) {
   const t = useTranslations("route.profileChart");
   const clipId = `profile${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const pointerHandlers = useProfileGesture();
   const chartRef = useRef<HTMLDivElement>(null);
-  const { columns, routeKm, view, xOf } = scale;
+  const { columns, routeKm, widthKm, view, xOf } = scale;
   if (routeKm <= 0) return null;
+  const endsEarly = routeKm < widthKm;
+  const clampX = (x: number) => Math.min(PROFILE_VIEW_WIDTH, Math.max(0, x));
+  // ルートが横軸より短いときは、地をルートのある所にだけ敷き、終わりより右の空きをデータの欠けに見せない。
+  const groundStartX = clampX(xOf(0));
+  const groundEndX = clampX(xOf(routeKm));
 
   // 線を引く地点。図で選んでも地図で押しても、選んだ地点を区間の道なりの形に当てた所。
   const picked = selectedPoint(columns, selected);
@@ -75,7 +84,7 @@ export default function ProfileChart({
   const positionKm = cursorKm ?? 0;
   const travelledKm = progressKm === null ? null : Math.min(routeKm, Math.max(0, progressKm));
   // 走り終えた所と残りの境の横座標。広げた範囲の外にある現在地は図の端に寄せ、2つの切り抜きで図の幅をちょうど覆う。
-  const travelledX = travelledKm === null ? 0 : Math.min(PROFILE_VIEW_WIDTH, Math.max(0, xOf(travelledKm)));
+  const travelledX = travelledKm === null ? 0 : clampX(xOf(travelledKm));
 
   function selectAt(km: number) {
     // 横軸が候補より長いとき、候補の終わりより右は終点として選び、線も終点に引く。
@@ -124,7 +133,7 @@ export default function ProfileChart({
         };
 
   return (
-    <div ref={chartRef} className="relative rounded-sm bg-surface-2">
+    <div ref={chartRef} className={cn("relative rounded-sm", !endsEarly && "bg-surface-2")}>
       <svg
         viewBox={`0 0 ${PROFILE_VIEW_WIDTH} ${PROFILE_VIEW_HEIGHT}`}
         preserveAspectRatio="none"
@@ -136,6 +145,15 @@ export default function ProfileChart({
         {...naming}
         {...picking}
       >
+        {endsEarly && (
+          <rect
+            x={groundStartX}
+            y={0}
+            width={groundEndX - groundStartX}
+            height={PROFILE_VIEW_HEIGHT}
+            className="fill-current text-surface-2"
+          />
+        )}
         {selectedColumn !== undefined && (
           <rect
             x={xOf(selectedColumn.startKm)}
@@ -190,6 +208,17 @@ export default function ProfileChart({
             opacity={travelledKm !== null && km <= travelledKm ? mapDisplay.route.opacities.travelled : undefined}
           />
         ))}
+        {endsEarly && (
+          <line
+            x1={xOf(routeKm)}
+            x2={xOf(routeKm)}
+            y1={0}
+            y2={PROFILE_VIEW_HEIGHT}
+            className="stroke-current text-foreground"
+            strokeWidth={1.5}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
         {/* 現在地の線は文字の色で引き、青は地図の現在地と同じ丸い印だけに使う。 */}
         {travelledKm !== null && (
           <line
@@ -224,6 +253,7 @@ export default function ProfileChart({
         progressMarkY={progressMarkY}
         valueTicks={valueTicks}
         riding={riding}
+        end={endsEarly && endRole !== null ? { km: routeKm, role: endRole } : null}
       />
     </div>
   );

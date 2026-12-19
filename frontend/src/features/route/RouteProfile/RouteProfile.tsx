@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { Dot } from "@/components/ui/Dot/Dot";
@@ -16,8 +16,9 @@ import { cn } from "@/lib/cn";
 import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
 import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
+import { routeStretches } from "@/lib/routeDistance";
 import { formatPenalty } from "@/lib/routePenalty";
-import type { PenaltyBreakdown, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
+import type { PenaltyBreakdown, PinRole, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
 
 import { distanceTicks } from "./distanceTicks";
 import { bandLegendRows, layerBand, layerLine, layerValueAtKm, type BandLayer, type LineLayer } from "./profileLayers";
@@ -61,6 +62,9 @@ interface RouteProfileProps {
   layers: ProfileLayerSelection;
   /** 走行中の地図の下の図。文字と標高の図を大きくする。 */
   riding?: boolean;
+  /** 横軸の右端まで続く候補の区間と、このルートの終わりの地図のピンの役。このルートが横軸より短いとき、終わりにピンと縦の線を
+   * 置き、その先にこの候補の標高を点線で描いて、空きが別の候補の長さの分だと分かるようにする。 */
+  beyond?: { segments: readonly RouteSegmentDetail[]; endRole: PinRole } | null;
 }
 
 /** 道のりのグラフ。同じ横軸の段を、見出しの行とその下の図の組で上から並べる: 標高（線と薄い面）、地図で選んでいる負荷の色分けの帯
@@ -82,6 +86,7 @@ export default function RouteProfile({
   arrivalClock,
   layers,
   riding = false,
+  beyond = null,
 }: RouteProfileProps) {
   const tp = useTranslations("route.profile");
   const tf = useTranslations("route.figures");
@@ -92,6 +97,18 @@ export default function RouteProfile({
     () => (elevationLayer === undefined ? null : layerLine(scale.columns, elevationLayer)),
     [scale, elevationLayer],
   );
+  // 横軸の右端まで続く候補の標高のうち、このルートの終わりより先にかかる区間の分。
+  const beyondElevation = useMemo(
+    () =>
+      beyond === null || elevationLayer === undefined || scale.routeKm >= scale.widthKm
+        ? null
+        : layerLine(
+            routeStretches(beyond.segments).filter((column) => column.endKm > scale.routeKm),
+            elevationLayer,
+          ),
+    [beyond, elevationLayer, scale.routeKm, scale.widthKm],
+  );
+  const beyondClipId = `beyond${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const bands = useMemo(
     () =>
       chosen
@@ -110,7 +127,13 @@ export default function RouteProfile({
         : penalty.axis_seconds[lens.axisId];
   const textClass = profileTextClass(riding);
 
-  const range = elevation?.range ?? null;
+  // 縦の幅は、点線で描く先の標高も入るように取る。
+  const ownRange = elevation?.range ?? null;
+  const beyondRange = beyondElevation?.range ?? null;
+  const range =
+    ownRange === null || beyondRange === null
+      ? ownRange
+      : { min: Math.min(ownRange.min, beyondRange.min), max: Math.max(ownRange.max, beyondRange.max) };
   const yOf = (value: number) =>
     range === null || range.max <= range.min
       ? (LINE_TOP + LINE_BOTTOM) / 2
@@ -262,6 +285,7 @@ export default function RouteProfile({
         <ProfileChart
           {...chartProps(false)}
           height={riding ? ELEVATION_HEIGHT.riding : ELEVATION_HEIGHT.result}
+          endRole={beyond?.endRole ?? null}
           progressMarkY={progressValue === null ? null : yOf(progressValue)}
           valueTicks={valueTicks}
           waypoints={waypointKms.map((km) => ({
@@ -282,6 +306,31 @@ export default function RouteProfile({
             />
           ))}
           {elevationShape(scale.xOf)}
+          {beyondElevation !== null && (
+            <g clipPath={`url(#${beyondClipId})`}>
+              <defs>
+                <clipPath id={beyondClipId}>
+                  <rect
+                    x={scale.xOf(scale.routeKm)}
+                    y={0}
+                    width={Math.max(0, PROFILE_VIEW_WIDTH - scale.xOf(scale.routeKm))}
+                    height={PROFILE_VIEW_HEIGHT}
+                  />
+                </clipPath>
+              </defs>
+              {beyondElevation.runs.map((run, index) => (
+                <polyline
+                  key={index}
+                  points={run.map((point) => `${scale.xOf(point.km)},${yOf(point.value)}`).join(" ")}
+                  fill="none"
+                  className="stroke-current text-muted"
+                  strokeWidth={1.25}
+                  strokeDasharray="4 3"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+            </g>
+          )}
         </ProfileChart>
       )}
       {heading(

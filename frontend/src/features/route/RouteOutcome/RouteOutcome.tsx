@@ -203,8 +203,10 @@ function RouteOutcomeDetail({
   if (!selectedRoute) return null;
   // 先頭を出している間（まだ選んでいない）は、先頭が生成した候補なので元との違いは無い。
   const origin = selectedEdit?.origin;
-  // 道のりのグラフの横軸の右端。候補どうしで同じ物差しにし、面積（負荷）を見比べられるようにする。
-  const longestDistanceKm = Math.max(0, ...routes.map((route) => route.distance_km));
+  // 道のりのグラフの横軸の右端は一番長い候補。候補どうしで同じ物差しにし、面積（負荷）を見比べられるようにする。
+  const longest = routes.reduce((a, b) => (b.distance_km > a.distance_km ? b : a), selectedRoute);
+  // 1回の生成の候補は全部が周回か全部が目的地までで、組み合わせたルートも元の形のまま終わる。
+  const endRole = routes.some((route) => route.kind === "destination") ? "destination" : "origin";
   return (
     <div
       // 候補を選び直したら、中身を新しく組む（前の候補のグラフの状態を持ち越さない）。
@@ -222,7 +224,8 @@ function RouteOutcomeDetail({
           elevationGainM={selectedRoute.elevation_gain_m}
           lens={lens}
           mapTheme={mapTheme}
-          scaleKm={longestDistanceKm}
+          scaleKm={Math.max(0, longest.distance_km)}
+          beyond={{ segments: longest.segments, endRole }}
           waypointKms={selectedRoute.waypoint_distances_km}
           arrivalClock={routeClock(selectedRoute)}
           selected={selectedRouteSegment}
