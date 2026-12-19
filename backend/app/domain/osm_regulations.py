@@ -66,6 +66,17 @@ OSM_TURN_REGULATION_KIND = RegulationKind.TURN_PROHIBITION
 RESTRICTION_READ_KEYS: tuple[str, ...] = (
     *_RESTRICTION_KEYS, *(key + CONDITIONAL_SUFFIX for key in _RESTRICTION_KEYS), _EXCEPT_KEY, *_OLD_TIME_KEYS)
 
+#: 曲がりの禁止の関係の、経由のメンバーの役割。
+VIA_ROLE = "via"
+
+
+def takes_restriction(tags: Mapping[str, str], members: Sequence[tuple[str, str, int]]) -> bool:
+    """取込が曲がりの禁止のソースへ採る関係か（`members`はメンバーの並び（種類`n`・`w`・`r`, 役割, id））。採った関係はどれも、
+    `type`が`restriction`で、経由のメンバーがちょうど1つの点である——派生は経由を点1つとして読み、曲がりをその点で当てる。経由が
+    道の関係（https://wiki.openstreetmap.org/wiki/Relation:restriction ）は当て方を持たないので採らない。"""
+    return tags.get("type") == "restriction" and [kind for kind, role, _ in members if role == VIA_ROLE] == ["n"]
+
+
 #: 道から規制を作るときに読むタグ（どれも無い道は規制を持たない）。
 READ_KEYS: tuple[str, ...] = (
     *DIRECTION_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY, *(key + CONDITIONAL_SUFFIX for key in (*ONEWAY_KEYS, *_CLOSURE_KEYS, _BICYCLE_KEY)),

@@ -10,8 +10,7 @@
   名前が綴りの揺れで割れないようにする（元の綴りは生データのタグに残る）。
 
 道を持つメンバーの役割は問わない（向きや本線との関係を表すが、どれもルートの一部である。
-https://wiki.openstreetmap.org/wiki/Tag:route%3Dbicycle ）。名前は区分の条件に使うと、重なった区間（名前の付いた関係が2つ以上の
-道）を落とすので材料にせず、どのルートの区間かを引くためにだけ持つ。
+https://wiki.openstreetmap.org/wiki/Tag:route%3Dbicycle ）。
 """
 
 import logging
@@ -21,6 +20,7 @@ import asyncpg
 from app.batch.common import affected_rows
 from app.domain.attributes import VALUE_SEPARATOR
 from app.domain.bicycle_routes import BICYCLE, MTB, ROUTE_TAG, route_part_sql, route_sql
+from app.domain.material_sql import normalized_tag_sql
 from app.infrastructure.source_models import OSM_BICYCLE_ROUTES_SOURCE_SQL
 
 logger = logging.getLogger("ridecompass.derive_bicycle_routes")
@@ -29,7 +29,7 @@ _INSERT_SQL = f"""
 INSERT INTO way_bicycle_routes (osm_way_id, route_relation_ids, route_network, route_names, in_bicycle_route, in_mtb_route)
 WITH RECURSIVE relations AS (
   SELECT relation_id, members::jsonb AS members, tags->>'{ROUTE_TAG}' AS route, {route_sql("tags")} AS is_route,
-         {route_part_sql("tags")} AS part, nullif(lower(btrim(tags->>'network')), '') AS network,
+         {route_part_sql("tags")} AS part, nullif({normalized_tag_sql('network', 'tags')}, '') AS network,
          nullif(btrim(tags->>'name'), '') AS name
   FROM {OSM_BICYCLE_ROUTES_SOURCE_SQL} r
 ),
