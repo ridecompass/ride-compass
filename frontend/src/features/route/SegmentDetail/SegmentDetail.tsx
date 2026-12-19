@@ -18,7 +18,6 @@ import { useStoredState } from "@/hooks/useStoredState";
 import { cn } from "@/lib/cn";
 import { reachesMinute } from "@/lib/duration";
 import { formatPenalty, penaltyRows } from "@/lib/routePenalty";
-import { cardinalLabel } from "@/lib/cardinalLabel";
 import { formatJstHourMinute } from "@/lib/time";
 import type { RouteSegmentDetail, SectionFacts } from "@/types/route";
 import { segmentRoadRows, type SegmentRoadRow } from "./segmentSummary";
@@ -211,16 +210,7 @@ function RegulationTab({ segment }: { segment: SectionFacts }) {
             <div key={`${row.label}\n${row.when}\n${number}`} className="contents">
               {number === null ? <span className="size-5" aria-hidden="true" /> : <PopupMarkNumber number={number} />}
               <dt className="font-bold whitespace-nowrap">{row.label}</dt>
-              <dd className="m-0">
-                {row.when}
-                {/* 区間の終わりの規制は、交差点へどちら向きに進んで着くときに効くかで分かれる。 */}
-                {row.place === "edge_end" && row.bearing_deg !== null && (
-                  <span className="text-muted">
-                    {" "}
-                    {t("regulationHeading", { direction: cardinalLabel(row.bearing_deg) })}
-                  </span>
-                )}
-              </dd>
+              <dd className="m-0">{row.when}</dd>
             </div>
           ))}
         </dl>

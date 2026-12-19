@@ -331,7 +331,6 @@
       "regulationRest": "ほか{count, number}件",
       "regulationReference": "参考",
       "regulationReferenceNotice": "ルートに反映しない参考情報です。",
-      "regulationHeading": "{direction}行き",
       "along": "{label}沿い",
       "mean": "平均 {grade}",
       "max": "最大 {grade}",
