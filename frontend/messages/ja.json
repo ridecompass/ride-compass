@@ -64,7 +64,7 @@
       "denied": "現在地を取得できませんでした。\n位置情報を許可してください。",
       "failed": "現在地を取得できませんでした。\n場所を変えてお試しください。",
       "effect": "現在地が分からないため、天候・警報を出していません。",
-      "howToPlaceOrigin": "出発地の行を押して探すか、地図をタップして指定する"
+      "howToPlaceOrigin": "出発地の行を押して探すか、地図で押した所の小窓から指定する"
     },
     "previousRun": {
       "all": "{from}から先は、前の予報の値です。",
@@ -117,12 +117,11 @@
       "backToSegment": "区間",
       "backToSegmentUsage": "選んでいる区間の小窓へ戻ります。",
       "facilityLinkUsage": "この施設を別のタブの地図で開きます。",
-      "fromHere": "現在地から",
-      "offRoad": "道からの距離",
-      "meters": "{meters}m",
       "facilityCount": "{count}か所",
       "ahead": "あと{distance}",
-      "behind": "{distance}手前"
+      "behind": "{distance}手前",
+      "openOutside": "外の地図で見る",
+      "offRoadShort": "道から{meters}m"
     },
     "firstVisitIntro": {
       "close": "案内を閉じる",
@@ -175,13 +174,13 @@
   },
   "route": {
     "pointList": {
-      "howToPlaceSentence": "{placing, select, true {住所・施設で探すか、地図をタップして指定します。} other {住所・施設で探して指定します。}}",
+      "howToPlaceSentence": "住所・施設で探すか、地図で押した所の小窓から指定します。",
       "newWaypointPlaceholder": "経由地を検索",
       "newWaypointUsage": "足す経由地を、{howToPlace}",
       "cancelAdding": "経由地の追加をキャンセル",
       "cancelAddingUsage": "経由地を足すのをやめます。",
       "addWaypoint": "経由地を追加",
-      "addWaypointUsage": "目的地の手前に経由地を足す行を出します。行を押して探すか、{placing, select, true {地図で指定するか、} other {}}保存した地点から選びます。",
+      "addWaypointUsage": "目的地の手前に経由地を足す行を出します。行を押して探すか、保存した地点から選びます。",
       "waypointsFull": "経由地はこれ以上指定できません。",
       "waypointCount": "経由地 {count}件",
       "waypointCountUsage": "経由地の行を広げて見せます。",
@@ -334,10 +333,6 @@
     },
     "pointRow": {
       "name": "{title} {name}",
-      "placeOnMap": "{title}を地図で指定",
-      "placeOnMapLabel": "地図で指定",
-      "savePlaced": "指定した地点を保存",
-      "placeOnMapUsage": "{title}を選びます。{howTo}",
       "chooseSavedUsage": "保存した地点の一覧を開きます。選ぶと{result}。{placed, select, true {一覧の上の☆で、いま指定している地点を保存できます。} other {}}"
     },
     "settingsTabs": {
@@ -359,7 +354,6 @@
       "unset": "未設定",
       "newWaypoint": "新しい経由地",
       "replace": "{title}を変更します",
-      "placeOnMapUsage": "地図をタップすると、そこを{title}にします。",
       "placing": {
         "origin": {
           "result": "出発地にします"
@@ -390,8 +384,6 @@
       "clear": "入力をクリア",
       "clearUsage": "入力した文字を消します。",
       "hereUsage": "現在地を{title}にします。",
-      "onMap": "地図で指定",
-      "onMapUsage": "検索を閉じます。{placeOnMap}",
       "save": "「{name}」を保存",
       "savePlacedUsage": "いま{title}に指定している地点を、この端末に保存します（中が埋まった☆は保存済みで、押すと保存をやめます）。保存した地点は、地点の行の☆と地点の検索から選べます。",
       "savedUsage": "保存した地点です。選ぶと{result}。",
@@ -939,8 +931,16 @@
       "focusUsage": "地図を動かして、この道や地点を画面に収めます。道や地点を押して詳細を開いただけでは、地図は動きません。",
       "regulationHeader": "規制の詳細の見出し",
       "pointHeader": "地点の詳細の見出し",
-      "placeSpot": "ここを地点にする",
-      "placeSpotUsage": "この施設の位置に、選んでいる地点（出発地・経由地・目的地）をこの施設の名前で置き、ルート設定を開きます。"
+      "sourceKey": "元データ",
+      "sourceKeyUsage": "この点の元データの鍵を、元の表記のまま開きます。点の情報が違うとき、元データの側で同じ点を引けます。",
+      "spotActions": "この地点の使い方",
+      "spotOrigin": "出発",
+      "spotWaypoint": "経由",
+      "spotDestination": "目的",
+      "spotSave": "保存",
+      "spotUsage": "この地点を{role}地に置き、ルート設定を開きます。",
+      "spotSaveUsage": "{saved, select, true {この地点の保存をやめます。} other {この地点をこの端末に保存します。保存した地点は、地点の検索から選べます。}}",
+      "chooseFacilityUsage": "この点を選びます。選んだ点を、下のボタンで地点に置けます。"
     },
     "roadInspector": {
       "header": "道の詳細の見出し",

@@ -104,6 +104,7 @@ from app.domain.map_display import (
     POINT_ICON_SIZE_PX,
     POINT_COUNT_PROPERTY,
     POINT_MEMBERS_PROPERTY,
+    POINT_SOURCE_KEY_PROPERTY,
     POINT_STROKE_WIDTH_PX,
     SEGMENT_NEARBY_POINT_MAX_DISTANCE_M,
     ROAD_INSPECTED_WIDTH_PX,
@@ -477,6 +478,7 @@ def main() -> None:
                 "segmentNearbyMaxDistanceM": SEGMENT_NEARBY_POINT_MAX_DISTANCE_M,
                 "countProperty": POINT_COUNT_PROPERTY,
                 "membersProperty": POINT_MEMBERS_PROPERTY,
+                "sourceKeyProperty": POINT_SOURCE_KEY_PROPERTY,
             },
             "area": {
                 "opacity": AREA_OPACITY,

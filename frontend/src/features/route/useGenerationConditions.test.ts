@@ -1,6 +1,6 @@
 /**
- * 生成の条件（`useGenerationConditions.ts`）——周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方を返し、
- * 形を切り替えると選んでいる地点を既定へ戻す。保存する値（地点以外）は開き直しても残る。倍率は、費用の軸の一覧が届いた後に、
+ * 生成の条件（`useGenerationConditions.ts`）——周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方を返す。
+ * 保存する値（地点以外）は開き直しても残る。倍率は、費用の軸の一覧が届いた後に、
  * 今の軸のものだけを送る。名前を付けて端末に保存していたコースの値は、読み込みのときに消す。
  *
  * ここで見ないもの:
@@ -8,8 +8,8 @@
  *   `usePointPlacement.test.ts`
  * - 一覧が届かない間に倍率を送らないこと → `useRouteGeneration.result.test.ts`
  * - 保存の読み書きそのもの → `hooks/useStoredState.test.tsx`
- * - 地図で置いた出発地を位置の持ち主が受け取ったあと → `hooks/useLocation.test.ts`
- * - 地図のタップが選んだ地点を置く場面（「ルート設定」の条件が効いている間だけ） → `app/page.map.test.tsx`
+ * - 置いた出発地を位置の持ち主が受け取ったあと → `hooks/useLocation.test.ts`
+ * - 地図の小窓から置く場面 → `app/page.map.test.tsx`
  * - 条件を生成へ送る形 → `useRouteGeneration.test.ts`
  *
  * 差し替えたもの: 費用の軸の一覧の応答（網の層）。保存はテスト環境の`localStorage`を
@@ -25,7 +25,7 @@ import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 
 function renderConditions() {
   const onOriginPlace = vi.fn();
-  const rendered = renderHook(() => useGenerationConditions({ onOriginPlace, originLocated: true }));
+  const rendered = renderHook(() => useGenerationConditions({ onOriginPlace }));
   return { ...rendered, onOriginPlace };
 }
 
@@ -54,15 +54,6 @@ describe("周回と距離の目標", () => {
     act(() => first.result.current[set](!initial));
 
     expect(reopen(first).result.current[read]).toBe(!initial);
-  });
-
-  it("形を目的地へ切り替えると、出発地を選んでいても、目的地が無ければ目的地を選ぶ", () => {
-    const { result } = renderConditions();
-    act(() => result.current.selectPoint({ role: "origin" }));
-
-    act(() => result.current.switchShape(false));
-
-    expect(result.current.selectedPoint).toEqual({ role: "destination" });
   });
 });
 

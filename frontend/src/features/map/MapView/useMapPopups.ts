@@ -46,6 +46,8 @@ export type MapPopup =
       shape: Shape;
       segment: null;
     }
+  /** 押した所（何も無い所・道）。 */
+  | { kind: "spot"; lngLat: [number, number]; shape: Shape; segment: null }
   /** 選んでいる区間（中身はページが描く）。 */
   | { kind: "segment"; segment: SelectedRouteSegment };
 
@@ -62,6 +64,8 @@ export interface MapPopupControls {
   openRegulation: (
     regulation: Pick<Extract<MapPopup, { kind: "regulation" }>, "layerId" | "lngLat" | "texts" | "shape">,
   ) => void;
+  /** 押した所（何も無い所・道）の地点の小窓を開き、区間の選びを外す。 */
+  openSpot: (lngLat: [number, number]) => void;
   /** 小窓を閉じ、区間の選びを外す。 */
   close: () => void;
 }
@@ -107,6 +111,10 @@ export function useMapPopups(
       },
       openRegulation: (regulation) => {
         setOpened({ kind: "regulation", ...regulation, segment: null });
+        deselect();
+      },
+      openSpot: (lngLat) => {
+        setOpened({ kind: "spot", lngLat, shape: [lngLat], segment: null });
         deselect();
       },
       close: () => {

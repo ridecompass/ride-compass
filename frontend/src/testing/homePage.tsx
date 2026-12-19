@@ -24,7 +24,7 @@ import { installGeolocation } from "@/testing/geolocation";
 import { TAP_CONFIRM_MS } from "@/features/map/MapView/mapTaps";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { makeGenerationConditions, makeRouteCandidate, makeRouteSegment } from "@/testing/routeFixtures";
-import type { Coordinates, RouteCandidate } from "@/types/route";
+import type { Coordinates, RouteCandidate, SpotPlacement } from "@/types/route";
 import type { AmedasObservation, GridPointToday } from "@/types/weather";
 
 export const HERE: Coordinates = { latitude: 35.7, longitude: 139.7 };
@@ -284,16 +284,24 @@ export async function chooseShape(user: User, shape: "loop" | "destination") {
   await user.click(screen.getByRole("radio", { name: translate(`route.shape.${shape}`) }));
 }
 
-/** 「目的地」に切り替え、地点の一覧で目的地の行を押して開いた小窓の「地図で指定」で閉じる（「ルート設定」が効いている間、小窓を
- * 閉じていれば地図を押すと選んでいる地点を置く。何も押していなければ出発地。既定の周回の間は目的地を選べない）。 */
-export async function selectDestination(user: User) {
-  await chooseShape(user, "destination");
-  await user.click(
-    screen.getByRole("button", {
-      name: pointRowName(translate("common.pin.destination"), translate("route.points.unset")),
-    }),
-  );
-  await user.click(screen.getByRole("button", { name: translate("route.search.onMap") }));
+const SPOT_LABELS = {
+  origin: "map.popup.spotOrigin",
+  waypoint: "map.popup.spotWaypoint",
+  destination: "map.popup.spotDestination",
+  save: "map.popup.spotSave",
+} as const;
+
+/** 開いている地図の小窓の、出発・経由・目的・保存のボタン。 */
+export function spotButton(as: SpotPlacement) {
+  return within(screen.getByRole("group", { name: translate("map.popup.spotActions") })).getByRole("button", {
+    name: translate(SPOT_LABELS[as]),
+  });
+}
+
+/** 地図の何も無い所`at`を押して地点の小窓を開き、ボタン`as`でそこを置く・保存する（目的地は、周回なら目的地へ向かう形に替えて置く）。 */
+export async function placeOnMap(user: User, at: Coordinates, as: SpotPlacement) {
+  clickMap(at);
+  await user.click(spotButton(as));
 }
 
 /** 地図に表示する情報の一覧で道路のレイヤー（路面の種類）を出す。 */

@@ -12,22 +12,21 @@ import { BAND_HIT_TARGET } from "@/features/map/scene/groups/bands";
 import { REGULATION_LAYERS } from "@/lib/mapDisplay/regulationLayers";
 
 /**
- * 地図を押したときの意味（どの意味でも、点・規制を押すとその小窓を開き、長押しすると押した所に近い道を開く）。地点: 何も無い所を
- * 押すと選んでいる地点を置き、ピンを押すとその地点を選ぶ。乗り換え: 乗り換える区間を選ぶ。開く: 選んでいるルートの区間の小窓を開き、
- * 候補の線を押すとそのルートを選ぶ。受けない: ルートの線を押しても何もしない（決まりは `docs/modules/frontend/map-popups.md`
+ * 地図を押したときの意味（どの意味でも、点・規制を押すとその小窓を開き、長押しすると押した所に近い道を開く）。開く: 何も無い所・
+ * ピンを押すとその地点の小窓を、選んでいるルートの区間を押すと区間の小窓を開き、候補の線を押すとそのルートを、帯を押すとその帯を
+ * 選ぶ。乗り換え: 乗り換える区間を選ぶ。受けない: ルートの線を押しても何もしない（決まりは `docs/modules/frontend/map-popups.md`
  * 「地図を押したときと地図の小窓」）。
  */
-export type MapTapMode = "points" | "splice" | "open" | "none";
+export type MapTapMode = "open" | "splice" | "none";
 
 /** 板の状態によらず押して開く物。 */
 const ALWAYS_OPENABLE = [POINT_HIT_TARGET, ...REGULATION_TAP_TARGETS];
 
 /** 押して受ける物。 */
 const OPENABLE_TARGETS: Record<MapTapMode, ReadonlySet<string>> = {
-  points: new Set([BAND_HIT_TARGET, ...ALWAYS_OPENABLE]),
+  open: new Set([BAND_HIT_TARGET, ROUTE_HIT_TARGET_SEGMENT, ROUTE_HIT_TARGET_CANDIDATE, ...ALWAYS_OPENABLE]),
   splice: new Set([ROUTE_HIT_TARGET_SPLICE_BAND, ...ALWAYS_OPENABLE]),
   none: new Set(ALWAYS_OPENABLE),
-  open: new Set([ROUTE_HIT_TARGET_SEGMENT, ROUTE_HIT_TARGET_CANDIDATE, ...ALWAYS_OPENABLE]),
 };
 
 /**

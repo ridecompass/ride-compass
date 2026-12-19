@@ -50,7 +50,6 @@ export interface MapTapState {
   tapsLocked: boolean;
   /** 地図の小窓を開いているか。開いている間に何も無い所を押すと、小窓を閉じるだけにする。 */
   popupShown: boolean;
-  onPointPlace: (coordinates: Coordinates) => void;
   onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => void;
   /** 選んでいる候補。押した区間は、この候補の同じ番号の区間。 */
   selectedRoute: { readonly segments: readonly RouteSegmentDetail[] } | null;
@@ -172,11 +171,8 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     const hit = openableAt(features);
     if (hit !== null) return { hitsTarget: true, run: () => openHit(hit, e, features) };
     const { popupShown, tapMode } = latest.current;
-    if (popupShown || tapMode !== "points") return { hitsTarget: false, run: popups.close };
-    return {
-      hitsTarget: false,
-      run: () => latest.current.onPointPlace({ latitude: e.lngLat.lat, longitude: e.lngLat.lng }),
-    };
+    if (popupShown || tapMode !== "open") return { hitsTarget: false, run: popups.close };
+    return { hitsTarget: false, run: () => popups.openSpot([e.lngLat.lng, e.lngLat.lat]) };
   }
 
   function handleTap(tap: (() => void) | undefined) {
@@ -283,7 +279,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
 
   function handleMouseMove(e: MapMouseEvent) {
     const hit = openableAt(interactiveFeaturesAt(e.point));
-    map.getCanvas().style.cursor = hit !== null ? "pointer" : latest.current.tapMode === "points" ? "crosshair" : "";
+    map.getCanvas().style.cursor = hit !== null ? "pointer" : "";
   }
 
   subscriptions.push(map.on("mousemove", handleMouseMove));

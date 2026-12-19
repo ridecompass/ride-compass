@@ -5,7 +5,7 @@ import { useRef } from "react";
 
 import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { LocateIcon } from "@/components/ui/icons/icons";
-import { PlaceHistoryIcon, SavedPlaceIcon, SavePlaceIcon, SelectedSpotIcon } from "@/components/ui/icons/lucideIcons";
+import { PlaceHistoryIcon, SavedPlaceIcon, SavePlaceIcon } from "@/components/ui/icons/lucideIcons";
 import { PopoverArrow, PopoverContent } from "@/components/ui/Popover/Popover";
 import { textVariants } from "@/components/ui/Text/Text";
 import Candidates from "@/features/route/PlaceSearch/Candidates";
@@ -13,7 +13,6 @@ import KnownPlaces, { StatusText } from "@/features/route/PlaceSearch/KnownPlace
 import SearchForm from "@/features/route/PlaceSearch/SearchForm";
 import SearchScreen, { searchFillsScreen } from "@/features/route/PlaceSearch/SearchScreen";
 import type { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
-import { placeOnMapUsage } from "@/features/route/pointNames";
 import { historyMatching, savedPlaceAt, savedPlacesMatching } from "@/features/route/savedPlaces";
 import { usePlaceHistory } from "@/features/route/usePlaceHistory";
 import { toggleSaved, type SavedPlacesState } from "@/features/route/useSavedPlaces";
@@ -38,8 +37,6 @@ interface PointSearchProps {
   savedPlaces: SavedPlacesState;
   /** スマホか。スマホの住所・施設の検索は画面いっぱいに開いて欄へ移り、キーボードを出す。PC は行の右に開き、行を三角で指す。 */
   isMobile: boolean;
-  /** 地図をタップすると、この地点を置けるか（置けない間は「地図で指定」を出さない）。 */
-  placing: boolean;
   /** 最後に取れた現在地（取れていなければ null）。住所・施設の候補に、ここからの距離と方角を添え、地図に印を出す。 */
   here: Coordinates | null;
   /** いま置いている地点（置いていなければ null で、保存のチップを出さない）。 */
@@ -48,14 +45,14 @@ interface PointSearchProps {
   onChoose: (candidate: PlaceCandidate) => void;
   /** 現在地をこの地点にする（現在地を取れていなければ null で、押せない）。 */
   onHere: (() => void) | null;
-  /** 小窓を閉じる（「地図で指定」も、閉じて地図を見せる）。 */
+  /** 小窓を閉じる。 */
   onClose: () => void;
   /** 閉じたときにフォーカスを戻す（目印は押した部品ではないので、Radix は戻す先を知らない）。 */
   onCloseAutoFocus: (event: Event) => void;
 }
 
 /**
- * 地点の行を押すと開く、その地点を探す小窓（呼ぶ側が `components/ui/Popover/Popover.tsx: Popover` と目印を持つ）。打つ前は「現在地」「地図で指定」と、☆と名前でいまの地点を保存する
+ * 地点の行を押すと開く、その地点を探す小窓（呼ぶ側が `components/ui/Popover/Popover.tsx: Popover` と目印を持つ）。打つ前は「現在地」と、☆と名前でいまの地点を保存する
  * チップを出し、保存した地点・検索の履歴を打った文字で絞って出し、打つと住所・施設の候補を出す（候補の☆でその地点を保存する）。候補を押すと、その地点に置いて
  * 閉じる。保存した地点と履歴は、行のごみ箱でその場で消せる。開いた時点で、PC は小窓そのものへフォーカスを移す（Tab で中へ進める）。
  * ✕・選ぶで閉じる（小窓の外と Escape は、呼ぶ側の `components/ui/Popover/Popover.tsx: Popover` が閉じる）。
@@ -70,7 +67,6 @@ export default function PointSearch({
   lookup,
   savedPlaces,
   isMobile,
-  placing,
   here,
   placed,
   onChoose,
@@ -162,20 +158,12 @@ export default function PointSearch({
     />
   );
 
-  /** 「現在地」と、地図をタップして置けるなら「地図で指定」（画面いっぱいは一覧の行、小窓はチップ）。 */
-  const placeButtons = (variant?: "menu") => (
-    <>
-      <Button variant={variant} disabled={onHere === null} onClick={chooseHere} usage={t("hereUsage", { title })}>
-        <LocateIcon />
-        {tCommon("here")}
-      </Button>
-      {placing && (
-        <Button variant={variant} onClick={onClose} usage={t("onMapUsage", { placeOnMap: placeOnMapUsage(title) })}>
-          <SelectedSpotIcon />
-          {t("onMap")}
-        </Button>
-      )}
-    </>
+  /** 「現在地」（画面いっぱいは一覧の行、小窓はチップ）。 */
+  const hereButton = (variant?: "menu") => (
+    <Button variant={variant} disabled={onHere === null} onClick={chooseHere} usage={t("hereUsage", { title })}>
+      <LocateIcon />
+      {tCommon("here")}
+    </Button>
   );
 
   if (fillsScreen) {
@@ -191,7 +179,7 @@ export default function PointSearch({
           candidates
         ) : (
           <>
-            <div className={cn("flex flex-col", SCREEN_LIST)}>{placeButtons("menu")}</div>
+            <div className={cn("flex flex-col", SCREEN_LIST)}>{hereButton("menu")}</div>
             {savedList}
             {historyList}
           </>
@@ -224,7 +212,7 @@ export default function PointSearch({
       {!savedOnly && searchForm(t("placeholder"), "flex-none")}
       {!typed && (!savedOnly || placed !== null) && (
         <div className="flex flex-wrap gap-1">
-          {!savedOnly && placeButtons()}
+          {!savedOnly && hereButton()}
           {placed !== null && (
             <Button
               aria-label={t("save", { name: placed.name })}

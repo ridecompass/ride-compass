@@ -60,10 +60,12 @@ export function useMapPopupMount(
     segmentDetail,
     segmentPath,
     roadSection,
+    spotArea,
     travelledKm,
     onBackToSegment,
     onFocus,
     onSpotPlace,
+    spotState,
     tappedSegment,
     onMakeRoom,
     locked,
@@ -279,10 +281,12 @@ export function useMapPopupMount(
         shape={targetOf(onMap, segmentPath).shape}
         segmentDetail={segmentDetail}
         roadSection={roadSection}
+        spotArea={spotArea}
         travelledKm={travelledKm}
         onBackToSegment={onBackToSegment}
         onFocus={onFocus}
         onSpotPlace={onSpotPlace}
+        spotState={spotState}
       />
     </FloatingWindowBody>,
     mount.container,

@@ -15,7 +15,7 @@ import refreshIntervals from "@/types/generated/refresh-intervals.json";
 import { heldReplies, onBackend } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
 import { mapOnScreen } from "@/testing/maplibre";
-import { ELSEWHERE, HERE, clickMap, marksAt, renderHome, serveHome } from "@/testing/homePage";
+import { ELSEWHERE, HERE, marksAt, placeOnMap, renderHome, serveHome } from "@/testing/homePage";
 import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
@@ -52,7 +52,7 @@ describe("ヘッダーとメニュー", () => {
     await user.click(within(alert.parentElement!).getByRole("button", { name: translate("common.close") }));
     expect(screen.queryByRole("alert")).toBeNull();
 
-    clickMap(HERE);
+    await placeOnMap(user, HERE, "origin");
     await waitFor(() => expect(missing()).toHaveAccessibleName(new RegExp(jma)));
     expect(missing()).not.toHaveAccessibleName(new RegExp(here));
   });
@@ -82,7 +82,7 @@ describe("ヘッダーとメニュー", () => {
 
   it("「現在地に移動」は現在地を取り直して地図を寄せ、出発地は変えずに現在地に点を出す", async () => {
     const { user } = renderHome();
-    clickMap(ELSEWHERE);
+    await placeOnMap(user, ELSEWHERE, "origin");
     expect(marksAt(ELSEWHERE)).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: translate("map.locate.label") }));

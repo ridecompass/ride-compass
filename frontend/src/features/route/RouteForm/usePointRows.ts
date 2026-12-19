@@ -52,9 +52,6 @@ export function usePointRows({ conditions, origin, originManual, originLocated, 
     const area = areaOf(selectedAt);
     return pointCandidate(selectedAt, area ?? selectedName, area);
   })();
-  // そのうち地図で置いた地点（探して置いた地点と、現在地の出発地を除く）。
-  const selectedMapPlaced =
-    selectedFound === null && (selected.role !== "origin" || originManual) ? selectedPlaced : null;
 
-  return { targets, rowNames, isSelected, selectedPlaced, selectedMapPlaced };
+  return { targets, rowNames, isSelected, selectedPlaced };
 }

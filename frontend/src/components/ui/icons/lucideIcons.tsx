@@ -37,6 +37,7 @@ import {
   Paintbrush,
   PersonStanding,
   Plus,
+  SquareArrowOutUpRight,
   RotateCw,
   Search,
   Shield,
@@ -95,6 +96,8 @@ export const ChangeConditionsIcon = fromLucide(SlidersHorizontal);
 export const DeleteSavedIcon = fromLucide(Trash);
 /** 地点を保存する（まだ保存していない地点）。 */
 export const SavePlaceIcon = fromLucide(Star);
+/** 外の地図で開く。 */
+export const ExternalLinkIcon = fromLucide(SquareArrowOutUpRight);
 /** 保存した地点（塗った星。保存していない地点の`SavePlaceIcon`と対で、保存したかを形で見分ける）。 */
 export function SavedPlaceIcon({ size = 16 }: IconProps) {
   return <Star size={size} strokeWidth={LUCIDE_STROKE_WIDTH} fill="currentColor" />;
@@ -164,5 +167,3 @@ export const ShowOriginIcon = fromLucide(CornerUpLeft);
 export const OverviewMapIcon = fromLucide(MapShape);
 /** 地図の層「歩行者用の道」（自転車を降りて歩く道）。 */
 export const FootpathIcon = fromLucide(Footprints);
-/** 施設の道からの距離（道を外れて歩く距離）。 */
-export const OffRoadDistanceIcon = fromLucide(Footprints);

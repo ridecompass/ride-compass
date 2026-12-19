@@ -41,7 +41,7 @@ import {
   HERE,
   LOOP_CONDITIONS,
   candidateCards,
-  clickMap,
+  placeOnMap,
   backToConditions,
   clearAll,
   generate,
@@ -84,8 +84,7 @@ describe("ルートを作る", () => {
       screen.getByRole("button", {
         name: new RegExp(`^${translate("route.routeForm.distanceChip", { loop: "true", value: "" })}`),
       });
-    await user.click(screen.getByRole("button", { name: translate("route.pointList.addWaypoint") }));
-    clickMap(ELSEWHERE);
+    await placeOnMap(user, ELSEWHERE, "waypoint");
     expect(marksAt(ELSEWHERE)).toHaveLength(1);
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
