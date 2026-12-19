@@ -59,7 +59,7 @@ function computeRouteFitPadding(
   return padding;
 }
 
-/** 地図のキャンバスの上に重なる印の付いた部品（`mapOverlayEdge`）を全部避けた、見えている所までの辺ごとの余白。小窓を置くときに使う。 */
+/** 地図のキャンバスの上に重なる印の付いた部品（`MAP_OVERLAY_EDGE_ATTRIBUTE`）を全部避けた、見えている所までの辺ごとの余白。小窓を置くときに使う。 */
 export function visiblePadding(canvas: HTMLElement): Required<RouteFitObscuredPx> {
   return paddingAvoiding(canvas, false);
 }

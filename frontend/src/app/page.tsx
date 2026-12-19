@@ -18,6 +18,7 @@ import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useLocation } from "@/hooks/useLocation";
+import { MapDrawingContext } from "@/hooks/useMapOverlayEdge";
 import { useRideConditions } from "@/features/conditions/useRideConditions";
 import { useProfileLayers } from "@/features/route/RouteProfile/useProfileLayers";
 import { rideClock } from "@/features/ride/rideRemaining";
@@ -279,84 +280,84 @@ function HomeMap({ open }: { open: boolean }) {
   }, [plan, progressKm, riding.fixedAtMs]);
 
   return (
-    <div className="flex h-dvh flex-col">
-      {/* 区間の入れ替えの間、スマホはページの上の帯を入れ替えの画面の帯に替え、地図を広く残す（専用の画面）。ページの上の帯は
+    <MapDrawingContext value={conditions.drawing}>
+      <div className="flex h-dvh flex-col">
+        {/* 区間の入れ替えの間、スマホはページの上の帯を入れ替えの画面の帯に替え、地図を広く残す（専用の画面）。ページの上の帯は
           天気の取得等を持つので、外さずに隠す（付け直すと取り直す）。 */}
-      {panels.spliceScreen && <MobileSpliceBar {...panels.spliceScreen} />}
-      <div className={panels.spliceScreen ? "hidden" : "contents"}>
-        <HomeHeader
-          ride={
-            navigating
-              ? { remaining: guidance.remaining, offRoute: guidance.progress.offRoute, speedKmh: riding.speedKmh }
-              : null
-          }
-          location={location}
-          originLocated={originLocated}
-          ridingAt={navigating ? ridePosition : null}
-          warningRoute={warningRoute}
-          locationFailure={place.locationFailure}
-          mapBearingDeg={mapView.bearing}
-          onRedrawMap={mapView.redrawMap}
-          onStartUsageGuide={() => setUsageGuideActive(true)}
-          onShowIntro={() => {
-            rideKeep.close();
-            firstVisitIntro.reopen();
-          }}
-          panelsShown={panels.panelsShown}
-          onToggleRidePanel={panels.toggleRidePanel}
-        />
-      </div>
-
-      <div className="app-shell">
-        <DesktopRoutePanels {...routePanelsProps} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <HomeMapPane
-            route={route}
-            conditions={conditions}
-            place={place}
-            riding={riding}
-            guidance={guidance}
-            mapView={mapView}
-            profileLayers={profileLayers}
-            rideArrivalClock={warningRoute?.clock ?? null}
-            tapMode={tapMode}
-            selectionOwner={mapSelectionOwner}
-            focusPoint={focusPoint}
-            onFocusPoint={setFocusPoint}
-            isMobile={isMobile}
-            sheetExpanded={sheetExpanded}
-            // スマホで候補の板を出している間は開いた段にし、押した区間を道のりのグラフで選んだ形で見せる。ほかの顔・板を出していない
-            // 間は、覚えた段を変えない。
-            onRouteSegmentPick={() => {
-              if (isMobile && panels.panelsShown && panels.shownPanel === "routeOutcome") panels.setSheetLevel("open");
-            }}
-            usageGuideActive={usageGuideActive}
-            onUsageGuideEnd={() => setUsageGuideActive(false)}
-            // 最初の画面の後ろでは、初回の案内を出さない（済んでから地図の上に出す）。
-            firstVisitIntro={{ ...firstVisitIntro, shown: firstVisitIntro.shown && open }}
-            rideKeep={rideKeep}
-            onSpotPlace={placeSpot}
-            pointAction={
-              selectedMapPlaced === null
-                ? null
-                : {
-                    target: conditions.selectedPoint,
-                    node: <SavePointButton place={selectedMapPlaced} savedPlaces={savedPlaces} />,
-                  }
+        {panels.spliceScreen && <MobileSpliceBar {...panels.spliceScreen} />}
+        <div className={panels.spliceScreen ? "hidden" : "contents"}>
+          <HomeHeader
+            ride={
+              navigating
+                ? { remaining: guidance.remaining, offRoute: guidance.progress.offRoute, speedKmh: riding.speedKmh }
+                : null
             }
+            location={location}
+            originLocated={originLocated}
+            ridingAt={navigating ? ridePosition : null}
+            warningRoute={warningRoute}
+            locationFailure={place.locationFailure}
+            mapBearingDeg={mapView.bearing}
+            onRedrawMap={mapView.redrawMap}
+            onStartUsageGuide={() => setUsageGuideActive(true)}
+            onShowIntro={() => {
+              rideKeep.close();
+              firstVisitIntro.reopen();
+            }}
+            panelsShown={panels.panelsShown}
+            onToggleRidePanel={panels.toggleRidePanel}
           />
         </div>
-      </div>
 
-      {/* 地図に描いている間は、スマホの下の板を隠して地図を画面いっぱいに出す。 */}
-      <div hidden={conditions.drawing}>
+        <div className="app-shell">
+          <DesktopRoutePanels {...routePanelsProps} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <HomeMapPane
+              route={route}
+              conditions={conditions}
+              place={place}
+              riding={riding}
+              guidance={guidance}
+              mapView={mapView}
+              profileLayers={profileLayers}
+              rideArrivalClock={warningRoute?.clock ?? null}
+              tapMode={tapMode}
+              selectionOwner={mapSelectionOwner}
+              focusPoint={focusPoint}
+              onFocusPoint={setFocusPoint}
+              isMobile={isMobile}
+              sheetExpanded={sheetExpanded}
+              // スマホで候補の板を出している間は開いた段にし、押した区間を道のりのグラフで選んだ形で見せる。ほかの顔・板を出していない
+              // 間は、覚えた段を変えない。
+              onRouteSegmentPick={() => {
+                if (isMobile && panels.panelsShown && panels.shownPanel === "routeOutcome")
+                  panels.setSheetLevel("open");
+              }}
+              usageGuideActive={usageGuideActive}
+              onUsageGuideEnd={() => setUsageGuideActive(false)}
+              // 最初の画面の後ろでは、初回の案内を出さない（済んでから地図の上に出す）。
+              firstVisitIntro={{ ...firstVisitIntro, shown: firstVisitIntro.shown && open }}
+              rideKeep={rideKeep}
+              onSpotPlace={placeSpot}
+              pointAction={
+                selectedMapPlaced === null
+                  ? null
+                  : {
+                      target: conditions.selectedPoint,
+                      node: <SavePointButton place={selectedMapPlaced} savedPlaces={savedPlaces} />,
+                    }
+              }
+            />
+          </div>
+        </div>
+
         <MobileRoutePanels {...routePanelsProps} />
+        <GenerationNotice
+          notice={route.generation.outcome}
+          hasRoutes={results.hasRoutes}
+          onClose={route.generation.clearNotice}
+        />
       </div>
-      <GenerationNotice
-        notice={route.generation.outcome}
-        hasRoutes={results.hasRoutes}
-        onClose={route.generation.clearNotice}
-      />
-    </div>
+    </MapDrawingContext>
   );
 }
