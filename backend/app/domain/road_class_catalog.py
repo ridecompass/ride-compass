@@ -34,6 +34,8 @@ from app.domain.strict_model import StrictModel
 class RoadClassView(StrictModel):
     key: str
     label: str
+    #: 狭い所（凡例・区間の小窓）に出す短い名前。Noneは`label`をそのまま出す。
+    short_label: str | None
     description: str
     color: str
     #: 暗い地図の上に塗る色。
@@ -93,6 +95,8 @@ class AvoidanceRowView(StrictModel):
     #: 見出しの中で行を束ねる小見出しの名前（無い行はNone）。同じ小見出しの行は続けて並ぶ。
     group: str | None
     label: str
+    #: 狭い所に出す短い名前（区分の略名）。Noneは`label`をそのまま出す。
+    short_label: str | None
     description: str
     default: AvoidanceLevel
     #: 選べない行（0次ハードフィルタ。いつも`default`の段で、要求の段を読まない）か。
@@ -137,6 +141,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
                     RoadClassView(
                         key=class_key,
                         label=road_class.label,
+                        short_label=road_class.short_label,
                         description=road_class.description,
                         color=color,
                         color_on_dark=color_on_dark,
@@ -158,6 +163,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             heading=BICYCLE_RESTRICTION_LAYER_ID,
             group=None,
             label=spec.label,
+            short_label=None,
             description=spec.description,
             default="exclude",
             selectable=False,
@@ -172,6 +178,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             heading=row.classification_key,
             group=definitions.classifications[row.classification_key].group_label(row.road_class),
             label=row.road_class.label,
+            short_label=row.road_class.short_label,
             description=row.road_class.description,
             default=row.default_level,
             selectable=True,

@@ -14,6 +14,8 @@ export interface LegendEntry {
   key: string;
   color: string;
   label: string;
+  /** 行に見せる短い名前。持つ行も、読み上げと（i）は`label`で呼ぶ。 */
+  shortLabel?: string | null;
   /** 行の（i）から開く、この行に何が入るかの説明。行を宣言しているbackendの宣言が持ち、画面は書かない。
    * 持たない行（数の範囲の段・名前が説明そのものの行）には（i）を出さない。 */
   description?: string;

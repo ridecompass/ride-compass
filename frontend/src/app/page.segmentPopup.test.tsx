@@ -105,15 +105,15 @@ describe("区間の小窓", () => {
     await waitFor(() => expect(mapOnScreen().fits()).toHaveLength(fitsBefore + 1));
   });
 
-  it("道路のタブは、道の層ごとに区間の1割以上を占める区分を多い順に2つまで並べ、割合で出ない好む・避けるにした道を同じ層に足し、周りの様子は上の帯に出す", async () => {
+  it("道路のタブは、道の層ごとに区間の1割以上を占める区分を多い順に2つまで略名で並べ、割合で出ない好む・避けるにした道を同じ層に足し、周りの様子は上の帯に出す", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
           map_layers: [
             roadMapLayer("highway", {
               classes: [
-                roadClass("residential", { label: "住宅街の道" }),
-                roadClass("primary", { label: "主要地方道" }),
+                roadClass("residential", { label: "住宅街の道", short_label: "住宅街" }),
+                roadClass("primary", { label: "主要地方道", short_label: "主要" }),
                 roadClass("footway", { label: "歩道" }),
               ],
             }),
@@ -124,7 +124,7 @@ describe("区間の小窓", () => {
           avoidance: {
             levels: AVOIDANCE_LEVELS,
             sections: [{ key: "highway", label: "道路の種類" }],
-            rows: [avoidanceRow("highway.primary", "highway", { label: "主要地方道" })],
+            rows: [avoidanceRow("highway.primary", "highway", { label: "主要地方道", short_label: "主要" })],
           },
         }),
       }),
@@ -157,9 +157,12 @@ describe("区間の小窓", () => {
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
     await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.road") }));
 
-    // 道の名前は画面の設定の区分の名前で、好む・避けるにした道の段は読み上げが持つ。
+    // 道は画面の設定の区分の略名（無い区分は名前）で見せ、読み上げは名前のまま。好む・避けるにした道の段は読み上げが持つ。
     const rows = within(screen.getByRole("tabpanel")).getAllByRole("listitem");
-    expect(rows.map((row) => row.textContent)).toEqual([
+    const unread = (row: HTMLElement) =>
+      [...row.querySelectorAll('[aria-hidden="true"]')].map((element) => element.textContent).join("");
+    expect(rows.map(unread)).toEqual(["住宅街", "主要", ""]);
+    expect(rows.map((row) => row.textContent!.replace(unread(row), ""))).toEqual([
       "住宅街の道",
       `主要地方道（${avoidanceLevelName("slight_avoid")}）`,
       "砂利",

@@ -5,6 +5,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { Dot } from "@/components/ui/Dot/Dot";
+import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
 import ProfileChart from "@/features/route/ProfileChart/ProfileChart";
 import ProfileOverview from "@/features/route/ProfileChart/ProfileOverview";
 import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, profileTextClass } from "@/features/route/ProfileChart/profileScale";
@@ -185,7 +186,7 @@ export default function RouteProfile({
             {bandLegendRows(band.layer, band.pieces).map((legend) => (
               <li key={legend.key} className="flex items-center gap-1">
                 <Dot tone="none" style={{ backgroundColor: legend.color }} />
-                <span>{legend.label}</span>
+                <ShortLabel label={legend.label} short={legend.shortLabel} />
               </li>
             ))}
           </ul>
