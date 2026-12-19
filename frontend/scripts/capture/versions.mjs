@@ -22,9 +22,18 @@ export function checkoutRef(ref) {
   // 置き場は実行ごとに別に作り、撮り終えたら（途中で止まっても）消す: 版1つで 1GB 近くあり、残すと開発機の空きを食い尽くす。
   // 実行ごとに分けるのは、同じ版を並行して撮るほかの実行の置き場を消さないため。
   const root = mkdtempSync(path.join(os.tmpdir(), `ridecompass-capture-${commit.slice(0, 12)}-`));
-  process.on("exit", () => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
-  // 既定では Ctrl+C・kill で止まると exit の後始末が走らない。
-  for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(1));
+  process.on("exit", () => {
+    // 投げると、後に登録したほかの後始末（起こした backend を止める等）が走らない。
+    try {
+      rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+    } catch (error) {
+      console.error(`[capture] 版の置き場を消せない（手で消す）: ${root}: ${error.message}`);
+    }
+  });
+  // 既定では、シグナル（Ctrl+C・kill・端末を閉じる）で止まると exit の後始末が走らない。
+  // SIGBREAK は Windows にしか無い。
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"].filter((name) => name in os.constants.signals))
+    process.once(signal, () => process.exit(128 + os.constants.signals[signal]));
   const dir = path.join(root, "frontend");
   mkdirSync(dir);
   // git archive はサブディレクトリから打つとその下へ絞るので、リポジトリの根から打つ。
