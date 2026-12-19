@@ -261,7 +261,7 @@ def _static_layer_ids() -> tuple[str, ...]:
 BICYCLE_RESTRICTION_LAYER_ID = "bicycleRestriction"
 #: その層の名前。道路タブの法の決まりの行の見出しも同じ名前にする。
 BICYCLE_RESTRICTION_LABEL = "自転車の通行規制"
-#: 警察の台帳（JARTIC）の写しの交通規制を参考に描く層。ルートと所要時間はこの規制を読まないので、ルートが守る規制の層
+#: 警察の交通規制情報（JARTIC）を参考に描く層。ルートと所要時間はこの規制を読まないので、ルートが守る規制の層
 #: （`BICYCLE_RESTRICTION_LAYER_ID`）と別の層・別の描き方にする。描く値は`domain/regulation_reference.py`が作る。
 REGULATION_REFERENCE_LAYER_ID = "regulationReference"
 #: 道路網に入れていない、歩いて通る道（歩道・階段・歩道橋・地下道等。`domain/footpaths.py`）を描く層。
@@ -378,13 +378,13 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         label=BICYCLE_RESTRICTION_LABEL,
         description=("自転車が通れない道と、走れる向き・曲がれる向きです[時間を決めた規制は出発時刻のもの]",),
     ),
-    # 警察の台帳は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
+    # 警察の交通規制情報は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
     REGULATION_REFERENCE_LAYER_ID: MapLayerSpec(
         REGULATION_REFERENCE_TILE.name,
         "roadCondition",
         initially_shown=False,
         label="警察の規制情報（参考）",
-        description=("警察の交通規制の台帳に載る規制です。参考で、ルートには使っていません",),
+        description=("警察の交通規制情報（JARTIC）に載る規制です。参考で、ルートには使っていません",),
     ),
     # 自転車で通れない橋を渡る歩道橋のような、自転車を降りて通る道を見つけられるようにする（最初に出す）。
     FOOTPATH_LAYER_ID: MapLayerSpec(

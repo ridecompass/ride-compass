@@ -19,6 +19,7 @@ import { translate } from "@/i18n/config";
 import { pinMarkName } from "@/components/PinMark/PinMark";
 import { makeRouteSegment } from "@/testing/routeFixtures";
 import { mapDisplay } from "@/types/generated/mapDisplay";
+import palette from "@/types/generated/palette.json";
 import type { RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
 import ProfileChart from "./ProfileChart";
 import type { ProfileWaypoint } from "./ProfileMarks";
@@ -250,7 +251,7 @@ describe("ProfileChart", () => {
   it("選ばれた区間が短くても、帯は見える幅で描く", () => {
     const short = makeRouteSegment({ ...FIRST, distance_km: 0.001 });
     const { slider } = renderProfile({ segments: [short, MISSING], selected: selection(short) });
-    expect(slider?.querySelector("rect")).toHaveAttribute("width", "2");
+    expect(slider?.querySelector(`rect[fill="${palette.semantic.inspected}"]`)).toHaveAttribute("width", "2");
   });
 
   it("横軸が候補より長いとき、候補の終わりより右を押すと終点を選び、線も終点に引く", () => {

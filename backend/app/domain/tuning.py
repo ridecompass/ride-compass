@@ -179,7 +179,7 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     *_event_group_parameters("stop"),
     TuningParameter(
         "stop.slowed_speed_ratio", "減速の出来事で残る速さの割合", "", TuningEffect.IMMEDIATE,
-        "止まらず減速する出来事（左折・車止め等）で、巡航速度のうち残る速さの割合。漕ぎ出しの体力は、止まる出来事の"
+        "止まらずに減速する所（左折・車止め等）で、巡航速度のうち残る速さの割合。漕ぎ出しの体力は、止まる出来事の"
         "（1 − 割合²）倍になる。",
     ),
     # --- 交差点と停止の点 ---
