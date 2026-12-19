@@ -12,6 +12,7 @@ import asyncpg
 
 from app.batch.common import affected_rows
 from app.domain.attributes import VALUE_SEPARATOR
+from app.domain.material_sql import normalized_tag_sql
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID, require_tuning
 from app.infrastructure.source_models import (
     NODES_SOURCE_SQL,
@@ -77,7 +78,7 @@ _STOP_TOUCHES_SQL = ("CREATE TEMP TABLE _stop_touches ON COMMIT DROP AS "
 
 #: 柵・車止め等の点（止まる出来事に数えない値も、値を選ばずに持つ）。
 _BARRIER_POINTS = f"""(
-SELECT n.osm_node_id, n.geom, true AS skips_junction, lower(n.tags->>'{BARRIER_TAG}') AS barrier
+SELECT n.osm_node_id, n.geom, true AS skips_junction, {normalized_tag_sql(BARRIER_TAG, 'n.tags')} AS barrier
 FROM {NODES_SOURCE_SQL} n WHERE n.tags ? '{BARRIER_TAG}'
 )"""
 

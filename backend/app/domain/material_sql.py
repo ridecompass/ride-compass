@@ -21,7 +21,7 @@
 import re
 from collections.abc import Iterable
 
-from app.domain.traffic import poi_count_column
+from app.domain.traffic import normalized_text_sql, poi_count_column
 
 
 #: 式の中の別名の参照（`別名.`）。
@@ -33,9 +33,9 @@ def reads_way_only(expression: str) -> bool:
     return set(_ALIAS_REFERENCE.findall(expression)) <= {"w"}
 
 
-def normalized_tag_sql(tag: str) -> str:
-    """`tags`JSONBの1キーを正規化して参照する式（小文字化・前後空白除去）。"""
-    return f"lower(btrim(w.tags->>'{tag}'))"
+def normalized_tag_sql(tag: str, tags: str = "w.tags") -> str:
+    """タグの JSONB の式`tags`の1キーを、比べる形にして参照する式。"""
+    return normalized_text_sql(f"{tags}->>'{tag}'")
 
 
 def positive_integer_tag_sql(tag: str) -> str:
@@ -53,7 +53,7 @@ def positive_integer_tag_sql(tag: str) -> str:
 
 
 HIGHWAY_SQL = "w.highway"
-SURFACE_NORMALIZED_SQL = "lower(btrim(w.surface))"
+SURFACE_NORMALIZED_SQL = normalized_text_sql("w.surface")
 TRACKTYPE_NORMALIZED_SQL = normalized_tag_sql("tracktype")
 
 

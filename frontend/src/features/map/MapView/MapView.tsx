@@ -9,18 +9,15 @@ import type {
   LocationSource,
   PlaceCandidate,
   PointTarget,
-  RideBand,
   RouteCandidate,
   CostPreference,
   SelectedRouteSegment,
 } from "@/types/route";
 import type { RideConditions } from "@/features/map/regionApi";
-import { BandDrawingControls, SelectedBandCard } from "@/features/map/MapView/BandControls";
-import { useBandDrawing, usePenWidth } from "@/features/map/MapView/useBandDrawing";
+import { type BandEditing, useBandEditing } from "@/features/map/MapView/BandControls";
 import { applyScene } from "@/features/map/scene/applyToMap";
 import { spliceEndPoints, type SplicedSegmentInput, type SpliceStretchInput } from "@/features/map/scene/sceneInputs";
 import { mapDisplay } from "@/types/generated/mapDisplay";
-import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { useJmaTileIndex } from "@/features/map/useJmaTileIndex";
@@ -87,20 +84,8 @@ interface MapViewProps {
   onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => void;
   /** 経由地（通る順）。 */
   waypoints: Coordinates[];
-  /** 走りたい所として描いた帯（描いた順）。 */
-  bands: readonly RideBand[];
-  /** 地図に帯を描いている間か（地図を押す・長押し・ピン・小窓を止め、なぞると帯を描く）。 */
-  drawing: boolean;
-  /** 帯を1本描き終えたとき。 */
-  onBandDrawn: (band: RideBand) => void;
-  /** 描いている間の「戻す」（最後の帯を消す）。 */
-  onBandUndo: () => void;
-  /** 描いている間の「完了」。 */
-  onDrawFinish: () => void;
-  /** 地図で選んだ帯の向きを逆にする。 */
-  onBandReverse: (index: number) => void;
-  /** 地図で選んだ帯を消す。 */
-  onBandRemove: (index: number) => void;
+  /** 走りたい所として描いた帯と、描く・直す操作。 */
+  bandEditing: BandEditing;
   /** 目的地（あれば片道のルート）。 */
   destination: Coordinates | null;
   /** 地図を押したときの意味（効いているパネルが決める）。 */
@@ -216,13 +201,7 @@ export default function MapView({
   routeFocus,
   onRouteSegmentSelect,
   waypoints,
-  bands,
-  drawing,
-  onBandDrawn,
-  onBandUndo,
-  onDrawFinish,
-  onBandReverse,
-  onBandRemove,
+  bandEditing,
   destination,
   tapMode,
   selectionOwner,
@@ -313,12 +292,10 @@ export default function MapView({
     travelledKm: travelledKm === null ? null : shadedTravelledKm(travelledKm),
     selectedRouteSegment,
     routePath: side?.path ?? null,
-    bands,
+    bands: bandEditing.bands,
   });
-  const tapsLocked = (ride?.locked ?? false) || drawing;
-  // 地図で押して選んだ帯（0から数えた番号）。消えた帯は選びから外す。
-  const [selectedBand, setSelectedBand] = useState<number | null>(null);
-  if (selectedBand !== null && selectedBand >= bands.length) setSelectedBand(null);
+  const tapsLocked = (ride?.locked ?? false) || bandEditing.drawing;
+  const bandEditor = useBandEditing(mapRef, bandEditing);
   // 地図で押して選んだ区間（グラフで選んだ区間と見分ける。グラフをなぞるたびに地図が跳ぶと、見ていた所を見失う）。
   const tappedSegment = useRef<SelectedRouteSegment | null>(null);
   // 地図のイベント（初期化のeffectで一度だけ登録する）が、いまのpropsを読むための参照。
@@ -338,7 +315,7 @@ export default function MapView({
     sidePointAlong: (lngLat: readonly [number, number]) => side?.locate(lngLat, travelledKm) ?? null,
     onSpliceStretchSelect,
     onRouteSelect,
-    onBandSelect: setSelectedBand,
+    onBandSelect: bandEditor.onBandSelect,
     ride,
     selectedRoute,
   };
@@ -392,14 +369,6 @@ export default function MapView({
   });
 
   const rideControls = useRideFollow(mapRef, ride, here);
-  // 描く間のペン。入れている間だけ1本指でなぞると描け、切ると1本指で地図を動かせる。1本描き終えると切れる。
-  const [pen, setPen] = useState(false);
-  if (!drawing && pen) setPen(false);
-  const penWidth = usePenWidth();
-  useBandDrawing(mapRef, drawing && pen, penWidth.width.px, (band) => {
-    onBandDrawn(band);
-    setPen(false);
-  });
   const turnMarkContent = useTurnMark(mapRef, turnPoint);
   const spliceTagAt = useMemo(
     () =>
@@ -486,54 +455,29 @@ export default function MapView({
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <div ref={mapContainerRef} style={{ width: "100%", height: "100%" }} />
-      {!drawing && (
-        <MapNavigationControl
-          bearing={mapBearing}
-          onZoomIn={() => mapRef.current?.zoomIn()}
-          onZoomOut={() => mapRef.current?.zoomOut()}
-          onBearingChange={(bearing) => mapRef.current?.setBearing(bearing)}
-          onResetNorth={() => mapRef.current?.easeTo({ bearing: 0 })}
-          linked={compassLinked}
-          ride={
-            ride && {
-              headingUp: ride.headingUp,
-              following: ride.following,
-              onCompass: rideControls.onCompass,
-              zoomBase: ride.zoomBase,
-              onNextZoom: rideControls.onNextZoom,
-            }
+      <MapNavigationControl
+        bearing={mapBearing}
+        onZoomIn={() => mapRef.current?.zoomIn()}
+        onZoomOut={() => mapRef.current?.zoomOut()}
+        onBearingChange={(bearing) => mapRef.current?.setBearing(bearing)}
+        onResetNorth={() => mapRef.current?.easeTo({ bearing: 0 })}
+        linked={compassLinked}
+        ride={
+          ride && {
+            headingUp: ride.headingUp,
+            following: ride.following,
+            onCompass: rideControls.onCompass,
+            zoomBase: ride.zoomBase,
+            onNextZoom: rideControls.onNextZoom,
           }
-        />
-      )}
+        }
+      />
       <MapLoadStatus loading={initialTilesLoading} failed={styleLoadFailed} />
       {popupContent}
       {markerContents}
       {turnMarkContent}
       {routeNameTag}
-      {!drawing && selectedBand !== null && (
-        <SelectedBandCard
-          number={selectedBand + 1}
-          onReverse={() => onBandReverse(selectedBand)}
-          onRemove={() => {
-            onBandRemove(selectedBand);
-            setSelectedBand(null);
-          }}
-          onClose={() => setSelectedBand(null)}
-        />
-      )}
-      {drawing && (
-        <BandDrawingControls
-          pen={pen}
-          onPenChange={setPen}
-          penWidth={penWidth.width}
-          onPenWidthNext={penWidth.next}
-          limit={routeGenerateConfig.max_map_marks}
-          full={bands.length >= routeGenerateConfig.max_map_marks}
-          canUndo={bands.length > 0}
-          onUndo={onBandUndo}
-          onFinish={onDrawFinish}
-        />
-      )}
+      {bandEditor.controls}
     </div>
   );
 }

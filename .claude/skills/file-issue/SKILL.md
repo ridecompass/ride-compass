@@ -55,23 +55,26 @@ description: "流れの摩擦の記録の仕方、起票の仕方、issue の本
 | 8 | 規模と優先度の根拠 | 札と見積もりの根拠 | それぞれ1行 |
 
 - **完了の条件は、マージの時点で Actions の担当が確かめられる形で書く**: 開発機にしか無いもので確かめる条件は、テスト DB・CI で確かめる
-  形（前後の SQL 文の比べ・テストの期待値等）で書き、書けなければ対話作業の issue を起こして前提に張る（「分ける」の「開発機でしかできない作業」）（マージのあとの残りにだけ要るなら起こさない）。
+  形（前後の SQL 文の比べ・テストの期待値等）で書き、書けなければ対話作業の issue を起こして前提に張る（「分ける」の「開発機でしかできない作業」）。
   マージの前に済ませる本番への書き込み（.claude/rules/deployment-sync.md「コミットと同時に揃えるもの」）は、済ませたことを条件の1行に書く。
   本番での前後の比べは、何をどう測るかを書いたマージのあとの残りの1行にする（前の値はマージの前に検証担当が取る）。マージのあとに
-  しかできない作業（本番での操作・長い観測）は、自動にするか別の issue にして blocked by でつなぐ。
+  しかできない作業（本番での操作・長い観測）は、自動にするか、マージのあとの残りの1行にする。その行が開発機でしかできない作業なら、
+  対話作業の issue はマージのあとに残りがそれだけになった実装担当が起こして前提に張る（マージの前に張ると、その issue がマージを待ち、
+  マージがその issue を待って、どちらも動かない）。起票した者は、やることに対話作業の issue を起こす・張る時点を書かない（この項が決める）。
 - **やることの行き先**: 項目（節の中の字下げの無い番号付きの行）ごとに、どこで果たすかを `- 行き先: 完了の条件「<条件の文の頭>」`（自分の
   完了の条件の行。文の頭は今の条件の文に当たること）・`- 行き先: #<番号>`（ほかの issue へ寄せた・分けた）・`- 行き先: 見送り（<理由>）`（やらないと
   決まった。ユーザーの答えか、要らないと分かった事実を理由に書く）のどれかで書く。起票のときに決まらなければ、着手した実装担当が書く（対話作業は実装担当へ振り出されないので、`new-issue.mjs` は行き先の無い項目と言葉を断る）。
   行き先の無い項目が残る間は、完了の条件が全部済んでも、残りがユーザーの確かめだけでも、ゲートが完成で閉じず・確かめを問わず、知らせて実装担当へ渡す（`tools/flow-gate/src/body.js: unboundSteps`）。
-  そうなる書き込み（最後の条件の印・答え・札外し）は、`check.mjs`・`answer.mjs`・`hold.mjs --release` が書く前にゲートの決め方を下見して断る（`tools/flow-gate/src/gate.js: preview`）。
-  書いた行き先がどれにも当たらなければ、`new-issue.mjs` は起こさず、`check.mjs` は印を付けずに断る（`tools/flow-gate/src/body.js: misboundSteps`）。
+  そうなる書き込み（最後の条件の印・答え・札外し）は、`.claude/skills/task-work/scripts/check.mjs`・`.claude/skills/ask/scripts/answer.mjs`・`.claude/skills/dev-session/scripts/hold.mjs --release` が書く前にゲートの決め方を下見して断る（`tools/flow-gate/src/gate.js: preview`）。
+  書くとゲートが閉じるのに、その issue の担当の実行が外で動いていれば、`.claude/skills/task-work/scripts/check.mjs`・`.claude/skills/ask/scripts/answer.mjs`・`.claude/skills/file-issue/scripts/body.mjs` は書かずに断る（`tools/flow-gate/src/bot.js: closesUnder`）。
+  書いた行き先がどれにも当たらなければ、`new-issue.mjs` は起こさず、`.claude/skills/task-work/scripts/check.mjs` は印を付けずに断る（`tools/flow-gate/src/body.js: misboundSteps`）。
 - **本文を書き直す**: 起こしたあとの本文を開発機で直すときは、`node .claude/skills/file-issue/scripts/body.mjs <番号> --pull <ファイル>` で
   今の本文をファイルへ出し、直してから `node .claude/skills/file-issue/scripts/body.mjs <番号> <ファイル>` で書く（当たらない行き先と、読んだあとに
   ほかの者が書いた本文を断る）。`gh api`・`gh issue edit --body` で直に書かない（行き先が照らされない）。
 - **ユーザーの言葉の行き先**（`docs/conventions/flow.md`「原則」の10）: 数える言葉は、本文の要望・回答の「選んだ案:」と「コメント:」・
   Claude が issue へ引いたチャットの言葉。「続ける」「進めて」だけの答え・ステータスの操作・進め方の指示（CLAUDE.md「作業ツリーの安全」）は数えない。
   行き先の書き方はやることと同じ3つで、見送りにするのはユーザーの答えを理由に書くときだけ。行き先の無い行が残る間のゲートと、当たらない
-  行き先を断る `new-issue.mjs`・`check.mjs` も、やることと同じに扱う（`tools/flow-gate/src/body.js: unboundSteps`・`misboundSteps`）。
+  行き先を断る `new-issue.mjs`・`.claude/skills/task-work/scripts/check.mjs` も、やることと同じに扱う（`tools/flow-gate/src/body.js: unboundSteps`・`misboundSteps`）。
   確かめの問いには、条件ごとにその条件を行き先にした言葉を、見る所と要点の前に並べる（`tools/flow-gate/src/body.js: confirmConditions`）。言葉の範囲を狭める・後へ回すなら、作る前に問う
   （.claude/skills/ask/SKILL.md「答え」）。行は、起票した者・答えを記録した者（同じく「答え」）・ユーザーの後の文を読んだ担当
   （.claude/skills/task-work/SKILL.md の実装担当の3）が、その場で足す。閉じた issue へは遡って足さず、開いている issue は次に触る者が足す。
@@ -90,6 +93,7 @@ description: "流れの摩擦の記録の仕方、起票の仕方、issue の本
   .claude/skills/task-work/SKILL.md の実装担当の5。1枚でも違えば、作った担当がユーザーが確かめる条件へ書き換える。
 - **本番で人が見つけた不具合**は、2 に拾えなかった層（CI のテスト・e2e・e2e-live・デプロイの確かめ等）ごとに、何を見ていてなぜ見なかったかを1行書く。
 - **誰がやっても同じ品質になるように書く**: 会話でしか共有していない判断基準・母集団の決め方・測り方も書き、issue だけで再現できるようにする。
+  起票の本文に測った値を書くときも、.claude/skills/task-work/SKILL.md の冒頭の「測った値を書く」のとおり、脚本の全文と打った引数を値と同じ所に貼る。
   1つの Pull Request に収まらない・方針を選ぶタスクは、着手したら最初に背景・方針を書く。
 - **長く残る形は、作る前に合意する**: 新しい表・保存の鍵・公開する API の形（作ったあとに変えると、本番の作り直しか読む側の書き換えが要るもの）を
   作るタスクは、起票か着手の最初に、やることへ設計の項を書く——近い仕組み（同じ事実・同じ用途を持つ表・鍵・API）との関係、今の用途の

@@ -10,6 +10,7 @@
   ときに候補が空になることまでを見る
 - 材料の値の求め方 → `test_material_values.py`
 - 候補の区間の表示（到達予想・曲がる所・道のり・標高・区分）と費用の内訳 → `test_route_generation_segments.py`
+- 乗り換えでつないだ経路を評価する入口 → `test_route_splice_behavior.py`
 
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ（HTTPの入口のテストと共有）。
 """
@@ -17,7 +18,6 @@
 import dataclasses
 import logging
 import math
-import re
 from contextlib import ExitStack
 from itertools import accumulate
 
@@ -25,7 +25,7 @@ import numpy as np
 import pytest
 
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, haversine_distance_km, km_per_degree_longitude
-from app.domain.graph import edge_id_of, node_key
+from app.domain.graph import node_key
 from app.domain.road_conditions import ConditionTerm
 from app.domain.road_network import RoadNetwork
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
@@ -57,7 +57,9 @@ from tests.route_world import (
     SOUTH_EAST,
     SOUTH_WEST,
     TUNNEL,
+    STRAIGHT_THROUGH_THE_CENTER,
     WAYS,
+    assert_connected,
     at,
     edges_of,
     fastest_of,
@@ -66,12 +68,12 @@ from tests.route_world import (
     lattice_at,
     lattice_network,
     lattice_node,
-    lattice_ring_edges,
     lattice_ways,
     node_point,
     nodes_of,
     passes_in_order,
     road_network,
+    straight_through_the_center_prohibited,
     ways_of,
 )
 
@@ -96,22 +98,6 @@ def engine_over(road_network_root):
             return await generator_for(road_network_root, network, wind, **conditions)
 
         yield build
-
-
-# ---------------------------------------------------------------------------------------
-
-
-def assert_connected(candidate, start: int, end: int) -> None:
-    """経路が`start`から始まり`end`で終わり、区間どうしが途切れずにつながる。"""
-    assert candidate.node_ids[0] == node_key(start)
-    assert candidate.node_ids[-1] == node_key(end)
-    assert len(candidate.node_ids) == len(candidate.edge_ids) + 1
-    nodes = nodes_of(candidate)
-    lengths = [haversine_distance_km(at(a), at(b)) for a, b in zip(nodes, nodes[1:])]
-    assert all(length > 0 for length in lengths)
-    assert math.isclose(sum(lengths), candidate.distance_km, abs_tol=0.02)
-
-
 
 
 async def test_destination_route_runs_from_origin_to_destination(engine_over):
@@ -179,23 +165,6 @@ async def test_a_directed_regulation_closes_only_the_direction_it_applies_to(
     assert any(way in middle and not forward for c in candidates for way, _, forward in edges_of(c)) == rides_down_the_middle
 
 
-#: 中央の縦の道（南の半分201・北の半分204）。
-MIDDLE_SOUTH, MIDDLE_NORTH = 201, 204
-
-
-def _straight_through_the_center_prohibited(slot: RegulationSlot) -> RoadNetwork:
-    """中央の交差点で、南から入って北へ直進する曲がりだけを`slot`の間禁じる規制（指定方向外進行禁止）を持つ格子。南の道そのものも
-    北の道そのものも塞がない（区間の規制にすると、曲がって抜ける経路まで消える）。"""
-    return grid_network(regulations=dataclasses.replace(
-        NetworkRegulations.none(), regulation_count=1,
-        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
-        slot_regulation=np.array([0]), slot_values=np.array([slot.as_values()], dtype=np.int16),
-        turns=np.array([[MIDDLE_SOUTH, 0, 1, MIDDLE_NORTH, 0, 0]])))
-
-
-_STRAIGHT_THROUGH_THE_CENTER = (edge_id_of(MIDDLE_SOUTH, 0, True), edge_id_of(MIDDLE_NORTH, 0, True))
-
-
 @pytest.mark.parametrize("waypoints", [
     pytest.param([], id="経由地なし"),
     # 経由地の前後のレグは別々に探すので、つなぎ目の曲がりも照らさないと、前のレグが入った向きから禁止の向きへ走り出す。
@@ -208,7 +177,7 @@ _STRAIGHT_THROUGH_THE_CENTER = (edge_id_of(MIDDLE_SOUTH, 0, True), edge_id_of(MI
 async def test_a_turn_regulation_closes_the_prohibited_turn_while_it_applies(
         engine_over, waypoints, slot, rides_straight):
     """南→北の目的地ルートは、規制が効く間は中央の交差点を直進せず回り道をし、効かない間は一番短い直進を通る。"""
-    generator = await engine_over(_straight_through_the_center_prohibited(slot))
+    generator = await engine_over(straight_through_the_center_prohibited(slot))
 
     candidates = (await generator.generate_via_waypoints(
         at(NODE_OF[0, 1]), [at(node) for node in waypoints], destination=at(NODE_OF[2, 1]), max_routes=3,
@@ -217,37 +186,8 @@ async def test_a_turn_regulation_closes_the_prohibited_turn_while_it_applies(
     assert candidates
     for candidate in candidates:
         assert_connected(candidate, NODE_OF[0, 1], NODE_OF[2, 1])
-    straight = list(_STRAIGHT_THROUGH_THE_CENTER)
+    straight = list(STRAIGHT_THROUGH_THE_CENTER)
     assert any(c.edge_ids[i:i + 2] == straight for c in candidates for i in range(len(c.edge_ids))) == rides_straight
-
-
-async def test_a_spliced_route_through_a_prohibited_turn_is_refused(engine_over):
-    """乗り換えでつないだ経路の継ぎ目が禁止の曲がりなら、通れる経路として所要時間を付けて返さない。"""
-    generator = await engine_over(_straight_through_the_center_prohibited(RegulationSlot(True)))
-
-    assert (await generator.generate_spliced_route(
-        at(NODE_OF[0, 1]), FixedPoints(waypoints=[], destination=at(NODE_OF[2, 1])), _STRAIGHT_THROUGH_THE_CENTER,
-        start_time=DEPARTURE)).candidates == []
-
-
-@pytest.mark.parametrize(("slot", "refused"), [
-    pytest.param(RegulationSlot(True, hours_from=7 * 60, hours_to=8 * 60 + 30), False,
-                 id="走り始めの時間帯だけの禁止なら、後で通る曲がりを断らない"),
-    pytest.param(RegulationSlot(True, hours_from=9 * 60 + 30, hours_to=11 * 60), True,
-                 id="曲がりを通る時間帯の禁止なら断る"),
-])
-async def test_a_spliced_route_with_waypoints_checks_each_turn_at_the_hours_it_is_ridden(engine_over, slot, refused):
-    """時速1kmで、南西→南の中央（経由地）→北の中央（経由地）→北東→東の中央と走る。中央の交差点の直進は出発（8:10）から
-    2時間ほどあとに通る。出発の頃の時間帯で照らすと、通れる経路を断る。"""
-    generator = await engine_over(_straight_through_the_center_prohibited(slot), assumed_speed_kmh=1.0)
-    edge_ids = (edge_id_of(100, 0, True), *_STRAIGHT_THROUGH_THE_CENTER, edge_id_of(105, 0, True),
-                edge_id_of(205, 0, False))
-
-    candidates = (await generator.generate_spliced_route(
-        at(SOUTH_WEST), FixedPoints(waypoints=[at(NODE_OF[0, 1]), at(NODE_OF[2, 1])], destination=at(NODE_OF[1, 2])),
-        edge_ids, start_time=DEPARTURE)).candidates
-
-    assert (candidates == []) == refused
 
 
 async def test_motorway_is_never_used_even_when_short(engine_over):
@@ -262,67 +202,6 @@ async def test_motorway_is_never_used_even_when_short(engine_over):
     for candidate in candidates:
         assert_connected(candidate, SOUTH_WEST, NODE_OF[0, 2])
         assert not set(ways_of(candidate)) & motorway
-
-
-async def test_spliced_route_is_evaluated_as_sent(engine_over):
-    generator = await engine_over(grid_network())
-    (candidate, *_) = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=1, start_time=DEPARTURE)).candidates
-
-    spliced = (await generator.generate_spliced_route(
-        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), candidate.edge_ids, start_time=DEPARTURE)).candidates
-
-    assert [c.edge_ids for c in spliced] == [candidate.edge_ids]
-
-
-@pytest.mark.parametrize(
-    ("origin", "destination", "edges"),
-    [
-        (SOUTH_WEST, NORTH_EAST, lambda edge_ids: edge_ids[:1] + edge_ids[2:]),  # 途中で途切れる
-        (CENTER, NORTH_EAST, lambda edge_ids: edge_ids),  # 起点が違う
-        (SOUTH_WEST, SOUTH_EAST, lambda edge_ids: edge_ids),  # 終点が違う
-        (SOUTH_WEST, None, lambda edge_ids: edge_ids),  # 目的地が無いのに出発地へ戻らない
-        (SOUTH_WEST, NORTH_EAST, lambda edge_ids: [*edge_ids, "way-999-seg0-fwd"]),  # 道路網に無い区間を含む
-    ],
-)
-async def test_a_spliced_route_the_road_network_cannot_trace_is_refused(
-        engine_over, caplog, origin, destination, edges):
-    """断った理由は常時のログに残すが、ノード・区間のOSMのidは詳しい記録（DEBUG）にだけ載せる（公開の地図で場所をそのまま引けるため）。"""
-    generator = await engine_over(grid_network())
-    (candidate, *_) = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=1, start_time=DEPARTURE)).candidates
-
-    with caplog.at_level(logging.DEBUG):
-        assert (await generator.generate_spliced_route(
-            at(origin), FixedPoints(waypoints=[], destination=None if destination is None else at(destination)),
-            edges(candidate.edge_ids),
-            start_time=DEPARTURE)).candidates == []
-
-    levels = [r.levelno for r in caplog.records if re.search(r"osm-node-|way-\d", r.getMessage())]
-    assert levels and set(levels) == {logging.DEBUG}
-
-
-async def test_a_spliced_route_through_a_road_the_search_excludes_is_refused(engine_over):
-    """管理APIで区分を書き換えた直後等に、通れない道を含む経路を送られても、普通の道として所要時間を付けて返さない。"""
-    generator = await engine_over(grid_network(motorway_ways={100}))
-    through_motorway = (edge_id_of(100, 0, True), edge_id_of(101, 0, True), edge_id_of(202, 0, True), edge_id_of(205, 0, True))
-
-    assert (await generator.generate_spliced_route(
-        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), through_motorway,
-        start_time=DEPARTURE)).candidates == []
-
-
-async def test_a_spliced_route_is_refused_when_the_destination_cannot_be_snapped(engine_over):
-    """終点を寄せられない目的地で照合を飛ばすと、目的地へ着かない経路がそのまま評価されて候補に並ぶ。"""
-    generator = await engine_over(grid_network())
-    (candidate, *_) = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=1, start_time=DEPARTURE)).candidates
-    corner = at(NORTH_EAST)
-    # 寄せてよい距離より北の、道の無い地点。
-    nowhere = Coordinates(latitude=corner.latitude + 2 * TUNING["search.max_snap_correction_km"] / KM_PER_DEGREE_LATITUDE, longitude=corner.longitude)
-
-    assert (await generator.generate_spliced_route(
-        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=nowhere), candidate.edge_ids, start_time=DEPARTURE)).candidates == []
 
 
 # --- 候補の選び方 ---
@@ -872,42 +751,6 @@ async def test_a_destination_that_snaps_to_the_origin_without_a_distance_or_wayp
 
     assert generated.candidates == []
     assert generated.no_candidates_reason is not None
-
-
-def _spliced_at_a_shared_node(candidates) -> list[str]:
-    """候補の1本の前半と、別の1本の後半を、両方が途中で通るノードでつないだ経路（どちらの候補とも違うもの）。"""
-    for first in candidates:
-        for second in candidates:
-            for i, node in enumerate(first.node_ids[1:-1], start=1):
-                for j, other in enumerate(second.node_ids[1:-1], start=1):
-                    edges = [*first.edge_ids[:i], *second.edge_ids[j:]]
-                    if node == other and edges not in ([*c.edge_ids] for c in candidates):
-                        return edges
-    raise AssertionError("途中で同じノードを通る候補の組が無い")
-
-
-async def test_loops_spliced_together_are_evaluated_as_one_route_back_to_the_origin(engine_over):
-    """周回の候補どうしを途中で乗り換えた経路も、出発地から出て出発地へ戻る1本として、送ったとおりに評価する。"""
-    generator = await engine_over(grid_network())
-    candidates = (await generator.generate_loops(
-        at(CENTER), 4.0, 1.5, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
-    edges = _spliced_at_a_shared_node(candidates)
-
-    (spliced,) = (await generator.generate_spliced_route(at(CENTER), NO_POINTS, tuple(edges), start_time=DEPARTURE)).candidates
-
-    assert spliced.edge_ids == edges
-    assert_connected(spliced, CENTER, CENTER)
-
-
-async def test_a_spliced_loop_running_far_from_the_origin_is_evaluated(engine_over):
-    """経由地を置かない周回の乗り換えでも、出発地から探索の最小の余白（約2km）より遠くを走る経路を評価する。範囲を
-    出発地のまわりだけで作ると、遠い区間が未知として断られ、評価が出ない。"""
-    generator = await engine_over(LATTICE)
-    edges = lattice_ring_edges(4)
-
-    (spliced,) = (await generator.generate_spliced_route(lattice_at(0, 0), NO_POINTS, tuple(edges), start_time=DEPARTURE)).candidates
-
-    assert spliced.edge_ids == edges
 
 
 @pytest.mark.parametrize(

@@ -75,9 +75,11 @@ on:
 # 新しい実行が来ると古い待ちは取り消される。GitHub の公式の文書「Control the concurrency of workflows and jobs」）。
 # 後のコミットは前の変更を全部含むので、古いコミットの実行は要らない。Pull Request は走っている実行も取り消し、
 # master は走っている実行を最後まで走らせる（デプロイは同じ実行の中で走るので、途中で切らない）。
+# 説明文の書き直し（edited）は中身を変えないので、走っている実行を取り消さずに終わりを待ち、その成功を changes の tested で使う
+# （取り消すかは入ってきた実行の値で決まる。公式の文書の cancel-in-progress の例）。
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'edited' }}
 
 jobs:
   changes:
@@ -191,7 +193,8 @@ jobs:
             echo "取り込んだ Pull Request: ${num:-無し}・その CI で検査済みの中身: $tested"
           fi
           # Pull Request の題名・説明文の書き直し（edited）は中身を変えないので、同じ先頭の Pull Request の実行が成功していれば、検査を回し直さない
-          # （説明文の形の flow-gate と、いつも走るジョブは走る）。前の実行が走っている間に書き直すと、前の実行は取り消されて成功が無いので、回す。
+          # （説明文の形の flow-gate と、いつも走るジョブは走る）。前の実行が走っている間の書き直しは、その終わりを待ってから始まる（上の concurrency）。
+          # 前の実行が落ちた・待ちのまま置き換わって走らなかったときは、成功が無いので回す。
           if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$(jq -r .action "$GITHUB_EVENT_PATH")" = edited ] && [ "$jobs" = '[]' ]; then
             head=$(jq -r .pull_request.head.sha "$GITHUB_EVENT_PATH")
             n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&status=success&per_page=1" --jq .total_count) || n=0

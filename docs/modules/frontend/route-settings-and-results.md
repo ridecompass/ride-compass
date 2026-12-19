@@ -39,9 +39,10 @@
 | `hooks/useCostAxisCatalog.ts` | `GET /api/cost-axes`の取得。費用の軸（名前・説明・アイコン・地図のレンズ）を`hooks/useCostAxisCatalog.ts: useCostAxisCatalog`が返す（届くまで・失敗の間は軸0件。レンズの読み方は[地図: レンズ・ルート色分け](map-axis-coloring.md)）。軸ごとの色（`hooks/useCostAxisCatalog.ts: CostAxisCatalog.axisColors`）と、取れていないことの項目（`hooks/useCostAxisCatalog.ts: costAxisCatalogFetchFailure`。常設ヘッダーの印と負荷タブの告知）もここが持つ |
 | `hooks/useSharedCatalog.ts` | 画面の総合が読む一覧（画面の設定・費用の軸の一覧）の取得の共通の形: 読み手の間で1つの取得を共有し、マウントのたびに取り直し、届いた応答を後の失敗で巻き戻さない（`hooks/useSharedCatalog.ts: useSharedCatalog`）。まだ届いていないときだけ取り直す再試行（`hooks/useSharedCatalog.ts: retrySharedCatalogFetch`） |
 | `services/costAxisCatalogApi.ts` | 上記フックが叩くbackend APIの薄いラッパー |
-| `features/route/RouteSettingsPanel/HardFilterPanel.tsx` | 「道路」タブの中身。地図の道のレイヤの凡例の行ごとの避け方を1つの並びに出し、自転車が通れない道の行は「通らない」に固定して鍵を付ける（下記「除外」）。選べる行の鍵・名前・既定の段と行をまとめる節・節の中の小見出し（行の`group`。続く同じ小見出しの行を1つの小見出しの下に並べる。`lib/groupRuns.ts`）は画面の設定の`road_classes.avoidance`が、選べない行（自転車が通れない道）も同じ一覧に`selectable`が偽の行として載り、名前をフロントに持たない——キーと名前を別々に持つと、足した行に名前が無く内部名が出る。画面の設定が届くまでは選べる行を出さない。並びの上に「地図で見る」（地図の道路の色を避け方ごとにして「地図に表示する情報」を開く）を置く |
+| `features/route/RouteSettingsPanel/HardFilterPanel.tsx` | 「道路」タブの中身。地図の道のレイヤの凡例の行ごとの避け方を1つの並びに出し、自転車が通れない道の行は「通らない」に固定して鍵を付ける（下記「除外」）。選べる行の鍵・名前・既定の段と行をまとめる節・節の中の小見出し（行の`group`。続く同じ小見出しの行を1つの小見出しの下に並べる。`lib/groupRuns.ts`）は画面の設定の`road_classes.avoidance`が、選べない行（自転車が通れない道）も同じ一覧に`selectable`が偽の行として載り、名前をフロントに持たない——キーと名前を別々に持つと、足した行に名前が無く内部名が出る。画面の設定が届くまでは選べる行を出さない。並びの上に「地図に表示」（押している間、避け方を地図の道の色で表示する切り替え）を置く |
 | `lib/roadAvoidance.ts` | 画面に出す行の段を決める（`lib/roadAvoidance.ts: avoidanceLevelOf`。地図の道路の層の凡例と、地図の道へ塗る避け方も同じ決め方で読む。選んでいなければ既定の段）。要求には選んだ段をそのまま送り、行の増減はbackendが揃える |
 | `features/route/useSavedPlaces.ts` | 保存した地点の一覧（この端末の`localStorage`）と、保存・削除と、☆の押下で保存するか保存をやめるかの切り替え（`features/route/useSavedPlaces.ts: toggleSaved`） |
+| `features/route/SavePointButton/SavePointButton.tsx` | 地図の選んでいる地点のピンの横に添える、その地点を保存する・保存をやめるボタン（下記「保存した地点」） |
 | `features/route/savedPlaces.ts` | 保存した地点の形（探した候補と同じ形）と、同じ名前と同じ位置の置き換え・打った文字での絞り込み。検索で選んだ地点の履歴の入れ方（同じ位置の置き換えと件数の上限）・消し方・出す件（保存した地点と同じ位置を除く） |
 | `features/route/usePlaceHistory.ts` | 検索で選んだ地点の履歴（この端末の`localStorage`。保存した地点と同じ読み方）と、入れる・1件を消す。地点を探す小窓（`PlaceSearch/PointSearch.tsx`）が使う |
 | `features/route/generationConditions.ts` | ルートの形の名前。距離の刻み（`DISTANCE_STEP_KM`。5km刻みで、下限も1刻み分）は画面だけの値で、`RouteForm`のルーラーのコマも読む。候補数の下限・上限は生成物`route-generate-config.json`から読む |
@@ -98,7 +99,8 @@
 | `features/map/scene/groups/routes.ts`（乗り換え帯の箇所） | 他の候補が別の道を通る区間を地図へ帯で描き、**押すとその道を選べる**（`onSpliceStretchSelect`。選ぶ操作の中心を地図へ置く——パネルの行だけで選ばせると、どの行がどの帯かを目で対応づける必要がある。帯と当たり判定は役割`features/map/scene/groups/routes.ts: spliceBandLine`・`features/map/scene/groups/routes.ts: spliceBandHit`として宣言する）。選んでいない帯は破線、選んだ1本は帯の色の実線で描き、選んだ1本にだけ、入れ替えると外れる今のルートの区間を灰色で、その両端を帯の色の点で添える（端がピンと画面の上で重なると、ピンを隠さないよう輪にする。重なりは画素の距離で`MapView.tsx`が測る）。入れ替えた先は帯ではなく、いま作っているルートの区間として今のルートと同じ描き方で描かれ、外れた元の道は描かない。破線の刻みと点・輪の大きさは`backend/app/domain/map_display.py: ROUTE_SPLICE_DASH`・`backend/app/domain/map_display.py: ROUTE_SPLICE_END_PX`が持つ |
 | `features/map/scene/groups/routes.ts` | ルート候補・選択中ルート・区間色分け・乗り換え帯・選んだ区間の範囲の縁取りの宣言。状態から載るべきレイヤーの並びを返すだけで、地図を直接は触らない |
 | `features/map/scene/groups/bands.ts` | 走りたい所の帯の宣言（描いた幅の地上の長さの半透明の線・番号・描いた向きの矢印と、押す当たり）。ルートの線を覆わないよう、ルートの層より下に描く（`features/map/scene/buildScene.ts`の群の順） |
-| `features/map/MapView/useBandDrawing.ts`・`MapView/BandControls.tsx` | 走りたい所を描くモード（Terra Draw の自由描画を地図へ付け外しし、描き終えた線を幅と間引いた点にして返す）と、その間の操作の丸ボタン・押した帯の札（下記「走りたい所を描く」） |
+| `features/map/MapView/useBandDrawing.ts`・`MapView/BandControls.tsx` | 走りたい所を描くモード（Terra Draw の自由描画を地図へ付け外しし、描き終えた線を幅と間引いた点にして返す）と、その間の操作の丸ボタン・押した帯の札、描く・選ぶ状態〔ペン・選んだ帯〕を持つフック`features/map/MapView/BandControls.tsx: useBandEditing`。`MapView`は帯の口を1つの値で受けてこのフックへ渡す（下記「走りたい所を描く」） |
+| `features/route/RouteForm/BandSection.tsx` | 条件の板の「走りたい所」の1行。押すと地図に描き始める（下記「走りたい所を描く」） |
 | `features/map/scene/groups/routeSources.ts` | ルートの線のソース（候補の参考線・選択中・区間・乗り換え帯・入れ替えると外れる区間とその両端・選んだ区間）の名前と中身（`features/map/scene/groups/routeSources.ts: routeSourceEntries`）。どのレイヤーがどのソースを描くかは`routes.ts`が決める |
 
 ## RouteSettingsPanel.tsx（一般向けメイン設定面）
@@ -125,14 +127,14 @@
 - 向きを選ぶ操作はこのパネルには存在しない。風・勾配で周りの道を塗るときは、ルートの前は両向きのきつい向き、走行中は進む向きで塗る
   （[ページ全体構成・状態管理](page-composition.md)「走る条件で変わる道の値（風・勾配）の状態別表現契約」の「地図の向き」）。
 - 道の避け方は独立したタブ（`HardFilterPanel`。名前は「道路」）に置き、道ごとの避け方を1つの並びにする。負荷のタブと同じく見出しの行を持たず、タブを開くと
-  「地図で見る」の下からすぐ並びが始まる。行は負荷タブと同じ部品（`LevelRow.tsx: LevelRow`）で、段を倍率の順に並べた
+  「地図に表示」の下からすぐ並びが始まる。行は負荷タブと同じ部品（`LevelRow.tsx: LevelRow`）で、段を倍率の順に並べた
   1本の目盛り（真ん中の長い目盛りが「通る」、左ほど好む・右ほど避ける）と、選んでいる段の名前。段の名前に倍率の数は出さない。段の並びと色は配られたまま使い、
   1つの道が複数の行に当たるときにどの段が効くかを画面は書き写さない。将来の除外条件もこのタブへ足す。
   - **見出し**: 行は配られた見出し（行の`heading`）ごとに畳んでまとめ、見出しの名前と並びは配られたまま使う。行の無い見出しは出さず、見出しが配られない行は出さない。
   - **選べない行**: 選べない行（自転車が通れない道）は、配られた見出し（本番は「自転車の通行規制」）の下に、目盛りを置かず名前を1行に1つずつ並べる（名前ごとの説明は名前の横の(i)の奥）。
     backendはこの道をいつも除き、要求でも変えられない。
-  - **地図で見る**: このタブは避け方を選ぶだけで、地図の道を塗らない。避け方を地図で見るのは地図の項目のタブの道路の色（[地図: 情報の一覧](map-overlay-controls.md)「道路の色」）で、
-    先頭の「地図で見る」が避け方ごとにしてそのタブを開く。
+  - **地図に表示**: このタブは避け方を選ぶだけで、地図の道を塗らない。避け方を地図で見るのは地図の項目のタブの道路の色（[地図: 情報の一覧](map-overlay-controls.md)「道路の色」）で、
+    先頭の「地図に表示」（押して切り替える）を押している間は、端末に覚えた地図の設定（道路の色・層の表示）を変えずに、このタブを出している間だけ避け方ごとに塗る（`useMapView.ts`）。
   - **選べる行**: 地図の道のレイヤの凡例の行を、配られた行のままレイヤごとに畳んで並べ（見出しの名前と並びは凡例のレイヤと同じものが配られる）、行ごとに倍率の段（好む・少し好む・通る・少し避ける・なるべく避ける・通らない）を
     選ぶ。行は20近くあり全部を開くとスマホで長くなるので、レイヤは畳んで始め、畳んだ見出しには既定から変えた行の数だけを
     添えて1行に収める（段ごとの内訳は出さない。何を選んだかは開いた行の段の名前と地図の塗りで分かる）。名前は既定から変えた行も太くしない。行の説明は行の名前の(i)の奥に置く。
@@ -225,8 +227,8 @@
 ## 保存した地点（useSavedPlaces.ts・usePlaceHistory.ts・PointSearch.tsx・KnownPlaces.tsx）
 
 よく行く場所をこの端末に保存し、探し直さずに出発地・経由地・目的地に置ける（ログインは要らず、保存先は
-この端末のブラウザの`localStorage`だけで、別の端末とは共有しない）。保存した地点が1つも無い間は、行の「保存済みの地点」の星を塗らない星（保存するときに押す星と同じ）にし、地図で置いた地点を選んでいる間は（探して置いた地点と現在地の出発地は、検索の小窓から保存するので除く）、地図のそのピンの右に「指定した地点を保存」（`features/route/SavePointButton/SavePointButton.tsx`。☆、保存すると塗った星。もう一度押すと保存をやめる）を添え、地図の上から保存できるようにする（ピンの印の器の中に置き、ピンと一緒に動く）。端末に残る、もう読まない保存の鍵（`features/route/useStoredConditions.ts: RETIRED_COURSE_STORAGE_KEYS`）は、
-読み込みのときに消す。保存・呼び出し・保存をやめるのは、どれも地点を探す小窓で行う。
+この端末のブラウザの`localStorage`だけで、別の端末とは共有しない）。保存した地点が1つも無い間は、行の「保存済みの地点」の星を塗らない星（保存するときに押す星と同じ）にし、地図で置いた地点を選んでいる間は（探して置いた地点と現在地の出発地は、検索の小窓から保存するので除く）、地図のそのピンの右に「指定した地点を保存」（`features/route/SavePointButton/SavePointButton.tsx`。☆、保存すると塗った星。もう一度押すと保存をやめる）を添え、地図の上から保存できるようにする（ピンの印の器の中に置き、ピンと一緒に動く）。端末に残る、もう読まない保存の鍵は、
+画面を開いたときに`lib/safeStorage.ts: removeRetiredStoredValues`が消す。保存・呼び出し・保存をやめるのは、どれも地点を探す小窓で行う。
 
 - **保存**: 小窓の住所・施設の候補の右の「保存」でその候補を、地点を置いてある行の小窓の打つ前の保存のチップ（☆と名前だけで、文字で「保存済み」と言わない——☆の塗りで保存したかを見せ、言葉に頼らず読める）でいま置いている地点を、
   その名前のまま保存する（名前を付ける窓は出さない——探すついでに1回押すだけで残す）。チップは、探して置いた地点ならその候補（辺り・種類・段も）を、

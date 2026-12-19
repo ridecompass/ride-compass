@@ -32,28 +32,21 @@ sources:
       # 道の頂点でなくても採る。面で描かれたものは面の内側の1点にする。
       standalone_supply_poi: true
 
-  # 曲がりの禁止の関係（type=restriction）のうち、経由（via）が点1つのもの。位置は経由の点で、範囲も経由の点で絞る。
+  # 曲がりの禁止の関係。位置は経由の点で、範囲も経由の点で絞る。
   # 自転車に効くかでは絞らない（取込はタグを絞らない。読み方を変えても取り直さずに済む）。
   - name: osm_restriction
     adapter: osm_pbf_restriction
     rows:
-      # osm_way と同じ PBF を読む。
+      # osm_way と同じ PBF を読む。どの関係を採るかは`domain/osm_regulations.py: takes_restriction`が決める。
       referenced_by: osm_way
-      # どれか1つの条件に合う関係を採る。1つの条件の中はAND。
-      any_of:
-        - type: restriction
 
   # 自転車ルートの関係（荒川サイクリングロード等）。タグとメンバーの並びを全部持ち、どの道がどのルートに入るかは派生が読む。
-  # 条件は`domain/bicycle_routes.py: ROUTE_RELATION_RULES`と同じでなければ読み込みで落ちる。条件に合うルートのほかに、ルートの一部に
-  # なりうる関係（`domain/bicycle_routes.py: is_route_part`）も採る。
+  # どの関係を採るか（ルートと、ルートの一部になりうる関係）は`domain/bicycle_routes.py: takes_relation`が決める。
   # 位置はメンバーの道の点を並びの順に見て範囲に入る最初の点で、範囲もその点で絞る（道のソースと同じく、点が1つでも入れば採る）。
   - name: osm_bicycle_route
     adapter: osm_pbf_route
     rows:
       referenced_by: osm_way
-      any_of:
-        - type: [route, superroute]
-          route: [bicycle, mtb]
 
   # --- 年次の統計 -----------------------------------------------------------
   # 絞りは target.bbox で行う。行政区画で絞ると採番の異なるコード表（警察庁独自 vs JIS）の

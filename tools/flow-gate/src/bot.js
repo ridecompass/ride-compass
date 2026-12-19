@@ -68,3 +68,8 @@ export const preview = (gh, number, change) => judge({
 // 下見で決めた姿（decision）が、閉じず・確かめを問わずに実装担当へ戻す理由（行き先の無い項目・言葉と、hollow を渡せば見る所と要点の無い・
 // 埋めていない確かめる条件）。無ければ空の文。
 export const lacks = (d, hollow = false) => [d.unbound.length && unboundText(d.unbound), hollow && d.hollow.length && hollowText(d.hollow)].filter(Boolean).join("・");
+// 下見で閉じると決まった書き込みを、その issue の担当の実行の外（開発機のセッション等）から打つなら、動いている担当の実行（facts の runs）の URL を
+// 並べた文。無ければ空の文。ゲートは Claude の名義の書き込みで閉じた issue の実行を、書いたのはその実行自身と読んで取り消さない
+// （src/decide.js: status）ので、外から閉じると担当は閉じた issue で動き続ける。担当の実行の中では、Actions が GITHUB_RUN_ID に自分の実行の ID を置く。
+export const closesUnder = (f, d) => (f.open && !d.open ? f.runs.filter((r) => String(r.id) !== process.env.GITHUB_RUN_ID)
+  .map((r) => `https://github.com/${config.code}/actions/runs/${r.id}`).join("・") : "");

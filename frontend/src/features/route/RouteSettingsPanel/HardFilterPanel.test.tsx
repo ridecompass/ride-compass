@@ -7,7 +7,7 @@
  * 見出しの行を持たないこと。末尾の「標準に戻す」が標準の間は押せず、押すと標準の値を上げること。
  *
  * ここで見ないもの: 保存値を読むこと → `features/route/useGenerationConditions.test.ts`。生成の要求へ載せること →
- * `features/route/useRouteGeneration.test.ts`。先頭の「地図で見る」が地図の道路の色を避け方ごとにして一覧を開くこと → `app/page.test.tsx`。
+ * `features/route/useRouteGeneration.test.ts`。先頭の「地図に表示」で避け方の色を地図に表示すること → `app/page.test.tsx`。
  * (i)の奥の文（配られた説明を写すだけ）。
  *
  * 行・段・節は画面の設定が配る（本番の値は管理DBと0次ハードフィルタの宣言が持つ）ので、テストが組む。
@@ -56,7 +56,7 @@ function renderPanel(roadAvoidance: RoadAvoidanceOverride = {}, avoidance: RoadA
       avoidance={avoidance}
       roadAvoidance={roadAvoidance}
       onRoadAvoidanceChange={onRoadAvoidanceChange}
-      onShowOnMap={vi.fn()}
+      onMap={{ pressed: false, onPressedChange: vi.fn() }}
     />,
   );
   return { ...view, onRoadAvoidanceChange };

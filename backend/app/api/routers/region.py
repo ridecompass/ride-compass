@@ -102,7 +102,7 @@ async def region_point_tile(
     check_tile_rate_limit(request, f"{layer}-tile")
     validate_tile_coords(z, x, y)
     async with region_tile_semaphore:
-        tile = await region_service.get_sql_tile(point_layer.name, point_layer.source_layer, point_layer.sql, z, x, y)
+        tile = await region_service.get_point_tile(point_layer, z, x, y)
     return tile_response(tile)
 
 
