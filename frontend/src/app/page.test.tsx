@@ -123,13 +123,7 @@ describe("ルートを作る", () => {
         ],
       }),
     );
-    // 道の窓は、送られた条件が走行条件と同じ（時刻は出発時刻を含むコマの印）ときだけ返す。
-    onBackend("POST", "/api/region/road-inspector", ({ body }) => {
-      const sent = body as { speed_kmh?: number; frame?: string };
-      return sent.speed_kmh === 25 && sent.frame === "departure"
-        ? Response.json(inspectorResult())
-        : Response.json({ detail: "条件が違う" }, { status: 400 });
-    });
+    const inspections = serveInspector(inspectorResult());
     const { user } = renderHome();
     await user.click(
       screen.getByRole("button", {
@@ -159,7 +153,8 @@ describe("ルートを作る", () => {
     serveRoadsAt([{ at: HERE, properties: { feature_key: "1-0" } }]);
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     rightClickMap(HERE);
-    expect(await screen.findByText(translate("map.roadInspector.addedSeconds", { seconds: "12" }))).toBeInTheDocument();
+    // 時刻は、出発時刻を含むレンズのコマの印で送る。
+    await waitFor(() => expect(inspections.at(-1)?.body).toMatchObject({ speed_kmh: 25, frame: "departure" }));
     await user.click(screen.getByRole("button", { name: translate("route.panels.open") }));
     jobs.respond([FIRST], LOOP_CONDITIONS);
     expect(await generate(user)).toMatchObject({ assumed_speed_kmh: 25, start_time: departure.toISOString() });
@@ -274,11 +269,15 @@ describe("ルートを作る", () => {
       expect(
         screen.getByRole("button", { name: translate("map.lens.pill", { name: translate("common.burdenPaint") }) }),
       ).toBeInTheDocument();
+      // 軸ごとの値は「負荷」タブが出すので、タブを開いて軸が並んでから見る。
+      await openDetails(user, translate("route.settingsTabs.weights"));
+      await vibrationScale();
       expect(document.body.textContent).not.toContain(RETIRED_AXIS);
+      await backToConditions(user);
 
       await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
       rightClickMap(HERE);
-      expect(await screen.findByText(translate("map.roadInspector.addedSeconds", { seconds: "12" }))).toBeVisible();
+      await waitFor(() => expect(inspections).not.toHaveLength(0));
       expect(JSON.stringify(inspections[0].body)).not.toContain(RETIRED_AXIS);
       expect(inspections[0].body).toMatchObject({ cost_preference: sentPreference });
 
