@@ -1,4 +1,4 @@
-"""道の区分の全体（区分・地図の線の層・転がり抵抗・押して歩く区分・車道に付く区分・引いた地図で描かない区分・除外の設定）と、区分に道を振り分ける式。
+"""道の区分の全体（区分・地図の線の層・転がり抵抗・押して歩く区分・車道に付く区分・引いた地図で描かない区分・区間の小窓で言わない区分・除外の設定）と、区分に道を振り分ける式。
 
 正本は管理DBの表（`infrastructure/road_class_models.py`）で、コードは写しも既定も持たない——表が空なら区分は0件。
 型は表の行を写すだけで、表の制約が守る形（鍵の綴り・参照先の実在・並びの重なり）をもう一度確かめない。制約で表せない
@@ -137,6 +137,10 @@ class RoadClassDefinitions(StrictModel):
     #: `domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`より引いた地図の道の線・レンズ・押した道の小窓に出さない
     #: （`domain/road_features.py: drawn_rows`）。ルートの生成は読まない。空の分け方は表の行にならず読み戻せないので、型が断る。
     detail_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
+    #: 分け方 → 区間の小窓で言わない区分の鍵。言わなくても利用者が前提にしている区分（舗装した路面等）で、出しても区間の様子を
+    #: 何も伝えない。画面の設定の区分の項（`domain/road_class_catalog.py: RoadClassView.assumed`）で配るだけで、振り分けにも
+    #: ルートの生成にも効かない。空の分け方は表の行にならず読み戻せないので、型が断る。
+    assumed_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     avoidance_classifications: dict[str, AvoidanceClassification]
 
     def rolling_resistance_tuning_ids(self) -> dict[str, str]:
@@ -153,6 +157,7 @@ EMPTY_ROAD_CLASSES = RoadClassDefinitions(
     carrying_classes={},
     attached_classes={},
     detail_classes={},
+    assumed_classes={},
     avoidance_classifications={},
 )
 

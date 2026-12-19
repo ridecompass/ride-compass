@@ -19,6 +19,8 @@ export type RoadTrackRow = {
   readonly isFallback?: boolean;
   /** 区分の小見出しの名前（区分の外の行と、小見出しの無い区分は持たない）。 */
   readonly group?: string | null;
+  /** 区間の小窓で言わない区分か（言わなくても利用者が前提にしている区分）。区分の外の行は持たない。 */
+  readonly assumed?: boolean;
 };
 
 /** 区分に入らない道の行。データなしを分けない層では、区分の外の道は全部「該当しない」ことそのものなので呼び方を変える。 */

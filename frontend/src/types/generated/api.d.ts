@@ -1750,6 +1750,10 @@ export interface components {
             detail_classes: {
                 [key: string]: string[];
             };
+            /** Assumed Classes */
+            assumed_classes: {
+                [key: string]: string[];
+            };
             /** Avoidance Classifications */
             avoidance_classifications: {
                 [key: string]: components["schemas"]["AvoidanceClassification"];
@@ -1783,6 +1787,8 @@ export interface components {
             color_on_dark: string;
             /** Group */
             group: string | null;
+            /** Assumed */
+            assumed: boolean;
         };
         /** RoadClassification */
         RoadClassification: {

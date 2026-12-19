@@ -8,11 +8,6 @@ import type { RoadAvoidanceView, RouteSegmentDetail, SectionFacts } from "@/type
 const MIN_SHARE = 0.1;
 /** 1つの層から出す区分の数の上限（道の種類だけでタブが埋まらず、路面・自転車レーン・周りの行が残る）。 */
 const MAX_PER_LAYER = 2;
-/** 言わなくても利用者が前提にしている区分（舗装した路面・建物の多い所）。出しても区間の様子を何も伝えない。鍵は層のidと区分の鍵。 */
-const ASSUMED: Readonly<Record<string, readonly string[]>> = {
-  surface: ["paved"],
-  landcover: ["built_percent"],
-};
 
 export type SegmentRoadRow = {
   /** 層のidと区分の鍵を`.`でつないだもの（好む・避けるの行の鍵`row_key`と同じ形）。 */
@@ -44,9 +39,8 @@ export function segmentRoadRows(
   const stretches = segment.avoidance_stretches ?? [];
   const levelOf = new Map(stretches.map((stretch) => [stretch.row_key, stretch.level]));
   const rowsOf = (layer: BandLayer, surroundings: boolean): SegmentRoadRow[] => {
-    const assumed = ASSUMED[layer.id] ?? [];
     return segmentBandShares(segment, layer)
-      .filter(({ row, share }) => share >= MIN_SHARE && !assumed.includes(row.key))
+      .filter(({ row, share }) => share >= MIN_SHARE && row.assumed !== true)
       .slice(0, MAX_PER_LAYER)
       .map(({ row, share }) => {
         const key = `${layer.id}.${row.key}`;

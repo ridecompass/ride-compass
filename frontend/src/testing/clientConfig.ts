@@ -24,7 +24,16 @@ export function clientConfigResponse(overrides: Partial<ClientConfigResponse> = 
 
 /** 区分1つ。 */
 export function roadClass(key: string, overrides: Partial<RoadClassView> = {}): RoadClassView {
-  return { key, label: key, description: "", color: "#000000", color_on_dark: "#ffffff", group: null, ...overrides };
+  return {
+    key,
+    label: key,
+    description: "",
+    color: "#000000",
+    color_on_dark: "#ffffff",
+    group: null,
+    assumed: false,
+    ...overrides,
+  };
 }
 
 /** 道の線の層1つ。区分は無い。 */

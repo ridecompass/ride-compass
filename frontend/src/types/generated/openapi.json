@@ -5699,6 +5699,17 @@
             "type": "object",
             "title": "Detail Classes"
           },
+          "assumed_classes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1
+            },
+            "type": "object",
+            "title": "Assumed Classes"
+          },
           "avoidance_classifications": {
             "additionalProperties": {
               "$ref": "#/components/schemas/AvoidanceClassification"
@@ -5718,6 +5729,7 @@
           "carrying_classes",
           "attached_classes",
           "detail_classes",
+          "assumed_classes",
           "avoidance_classifications"
         ],
         "title": "RoadClassDefinitions"
@@ -5799,6 +5811,10 @@
               }
             ],
             "title": "Group"
+          },
+          "assumed": {
+            "type": "boolean",
+            "title": "Assumed"
           }
         },
         "additionalProperties": false,
@@ -5809,7 +5825,8 @@
           "description",
           "color",
           "color_on_dark",
-          "group"
+          "group",
+          "assumed"
         ],
         "title": "RoadClassView"
       },
