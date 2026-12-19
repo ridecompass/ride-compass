@@ -325,7 +325,7 @@ describe("ルートを作る", () => {
     expect(names).toContain("登坂");
   });
 
-  it("道路タブの「地図で見る」で道路の色を避け方ごとにし、出している道の層を避け方の色で塗って凡例に避け方を添え、凡例のチェックと段ごとのチェックで塗る道を絞れ、「避け方を変える」で道路タブを開く", async () => {
+  it("道路タブの「地図に表示」を押している間だけ、保存した地図の設定を変えずに避け方の色で塗り、一覧で道路の色を避け方ごとにすると、出している道の層を避け方の色で塗って凡例に避け方を添え、凡例のチェックと段ごとのチェックで塗る道を絞れ、「避け方を変える」で道路タブを開く", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -353,17 +353,39 @@ describe("ルートを作る", () => {
     const coloring = (key: "roadColoringByClass" | "roadColoringByAvoidance") =>
       within(list()).getByRole("radio", { name: translate(`map.overlay.${key}`) });
 
-    // 道路タブは避け方を選ぶだけで、出していても地図を塗らない。「地図で見る」で避け方ごとにして項目のタブを開き、避け方の層を
-    // 出していなければ、塗る行のある層を出す。
+    // 道路タブは避け方を選ぶだけで、出していても地図を塗らない。「地図に表示」を押している間は一覧を開かずに避け方ごとに塗り、
+    // 避け方の層を出していなければ、塗る行のある層を出す。もう一度押すか、道路タブを閉じると元の色に戻り、保存した地図の設定は変わらない。
     await openDetails(user, MAP_OVERLAY_GROUP_LABELS.road);
     expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false);
-    await user.click(screen.getByRole("button", { name: translate("route.hardFilter.showOnMap") }));
-    expect(within(list()).getByRole("tab", { name: translate("map.overlay.layersTab") })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(coloring("roadColoringByAvoidance")).toBeChecked();
-    expect(within(list()).getByRole("checkbox", { name: "路面" })).toBeChecked();
+    const onMap = () => screen.getByRole("button", { name: translate("route.hardFilter.showOnMap") });
+    await user.click(onMap());
+    expect(onMap()).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("dialog", { name: translate("map.overlay.listName") })).toBeNull();
+    await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
+    expect(drawn("surface")).toBe(false);
+    await user.click(onMap());
+    await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
+    await user.click(onMap());
+    await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
+    // 押している間に一覧で層を隠すと、「地図に表示」が外れて一覧の設定が効く。
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await user.click(within(list()).getByRole("checkbox", { name: "路面" }));
+    await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
+    await user.keyboard("{Escape}");
+    expect(onMap()).toHaveAttribute("aria-pressed", "false");
+    await user.click(onMap());
+    await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
+    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
+    await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
+    await user.click(screen.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road }));
+    expect(onMap()).toHaveAttribute("aria-pressed", "false");
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    expect(coloring("roadColoringByClass")).toBeChecked();
+    expect(within(list()).getByRole("checkbox", { name: "路面" })).not.toBeChecked();
+
+    // 一覧で避け方ごとにして層を出すと、避け方の色で塗る。
+    await user.click(coloring("roadColoringByAvoidance"));
+    await user.click(within(list()).getByRole("checkbox", { name: "路面" }));
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
     expect(drawn("surface")).toBe(false);
 
