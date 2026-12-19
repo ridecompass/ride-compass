@@ -105,6 +105,11 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 色が違うので、そこでは測らない。層はidで名指す——縁取りかどうかはスキーマの語彙（`class`）では分からず、配信元のスタイルの
 層の並びにしか無い。スタイルが層を改名すると黙って当たらなくなる。
 
+**基礎地図の階段は、歩行者用の道の層の階段と同じ形で描く**。libertyは階段（`transportation`の`subclass=steps`）を歩道と同じ白い破線で描き、
+ほかの歩く道と見分けられない。`prepareBasemap`がスタイルごとに1度、歩く道の層（`mapStyleOps.ts: PATH_LAYER_ID`）の直後に階段だけを絞った線の層
+（`mapStyleOps.ts: BASEMAP_STEPS_LAYER_ID`）を足し、太さ・破線・濃さは`mapDisplay.footpath`の階段の宣言、色は歩く道の色を地の明るさで選ぶ
+（`themeBasemap`が明るさを当てるたびに色を当て直す）。歩く道の層が無いスタイルでは足さない。
+
 **基礎地図の道の線は、描いた画素を変えずに層の数を減らす**。MapLibreは層ごと・タイルごとに描く手間がかかるので、絞り込みだけが違う
 道の線の層が並ぶほど地図を動かすのが重くなる。`prepareBasemap`は細い道の縁取りを描き替えたあと、並びが続く道の線の層のうち
 まとめても描いた画素が変わらない組を、組の最後の層の位置で1つの層に置き換える（組の決め方は`features/map/layers/basemapRoadLines.ts: mergeRoadLines`）。

@@ -2097,6 +2097,8 @@ export interface components {
             longitude: number;
             /** Other Road Bearings Deg */
             other_road_bearings_deg: number[];
+            /** On Foot */
+            on_foot: boolean;
         };
         /** RouteWarningTimeline */
         RouteWarningTimeline: {

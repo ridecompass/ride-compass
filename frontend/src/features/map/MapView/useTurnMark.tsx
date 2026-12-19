@@ -6,14 +6,15 @@ import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
 import { TurnArrow, turnLabel } from "@/components/TurnArrow/TurnArrow";
+import { FootpathIcon } from "@/components/ui/icons/lucideIcons";
 import type { TurnShape } from "@/components/TurnArrow/turnShape";
 import { translate } from "@/i18n/config";
 import type { Coordinates, RouteTurn } from "@/types/route";
 
 import { useMapMarker } from "./useMapMarker";
 
-/** 走行中に次に曲がる所。地点と曲がる向きと絵の形。 */
-export type TurnMarkPoint = Coordinates & Pick<RouteTurn, "direction"> & { shape: TurnShape };
+/** 走行中に次に曲がる所。地点と曲がる向きと絵の形と、曲がった先が押して歩く道か。 */
+export type TurnMarkPoint = Coordinates & Pick<RouteTurn, "direction"> & { shape: TurnShape; onFoot: boolean };
 
 // 走行中に次に曲がる所の印の器: 文字の色の角丸の札に、地の色の縁と曲がる所の絵（中の絵はReactでportalして描く）。現在地の青い丸・
 // ルートの線の評価の色と、形（四角と丸）も明るさも逆にして見分ける。地の色と文字の色はダークモードで入れ替わるので、どちらの
@@ -41,10 +42,44 @@ export function useTurnMark(mapRef: RefObject<MapLibreMap | null>, turn: TurnMar
     turn?.shape.upDeg ?? 0,
   );
   const direction = turn?.direction ?? null;
+  const onFoot = turn?.onFoot ?? false;
   useEffect(() => {
     if (element !== null && direction !== null)
-      element.setAttribute("aria-label", translate("map.turnMark", { label: turnLabel(direction) }));
-  }, [element, direction]);
+      element.setAttribute(
+        "aria-label",
+        translate("map.turnMark", { label: turnLabel(direction), onFoot: String(onFoot) }),
+      );
+  }, [element, direction, onFoot]);
   if (element === null || turn === null) return null;
-  return createPortal(<TurnArrow shape={turn.shape} size={30} />, element);
+  return createPortal(
+    <>
+      <TurnArrow shape={turn.shape} size={30} />
+      {turn.onFoot && <OnFootBadge />}
+    </>,
+    element,
+  );
+}
+
+// 押して歩く道へ曲がる札の右上に添える、足あとの丸い印。札と同じ地と文字の色の組を逆にして、札の縁の外へ少しはみ出させる。
+function OnFootBadge() {
+  return (
+    <span
+      style={{
+        position: "absolute",
+        top: -9,
+        right: -9,
+        width: 20,
+        height: 20,
+        borderRadius: "50%",
+        background: "var(--background)",
+        color: "var(--foreground)",
+        border: "1.5px solid var(--foreground)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <FootpathIcon size={13} />
+    </span>
+  );
 }

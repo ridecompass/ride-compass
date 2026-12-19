@@ -518,7 +518,8 @@
     "offRoute": "ルートを外れています",
     "resume": "再開",
     "followAgain": "現在地へ戻る",
-    "turnCard": "{distance}先で{label}",
+    "turnCard": "{distance}先で{label}{onFoot, select, true {、押して歩く道} other {}}",
+    "onFoot": "押して歩く道",
     "storedSession": "走行中のルート",
     "bar": {
       "label": "走行データ",
@@ -603,7 +604,8 @@
       "kilometers": "{km}キロ",
       "callNear": "まもなく{label}です",
       "callFirst": "次は{distance}先、{label}です",
-      "call": "{distance}先、{label}です"
+      "call": "{distance}先、{label}です",
+      "withOnFoot": "{call}。押して歩く道です"
     },
     "routePanels": "ルート",
     "routePanelsUsage": "走行モードのまま「{settings}」と「{outcome}」を開きます。\n・候補を選び直したり作り直したりすると、走行モードはその候補に切り替わります。\n・もう一度押すと閉じます。"
@@ -972,7 +974,7 @@
       "heading": "ストリートビューの向き",
       "headingUsage": "輪に沿って回すと、ストリートビューのカメラの向きが変わります。"
     },
-    "turnMark": "曲がる所: {label}",
+    "turnMark": "曲がる所: {label}{onFoot, select, true {（押して歩く道）} other {}}",
     "rideTrack": "走行ログの地図",
     "stored": {
       "theme": "地図の明暗",
