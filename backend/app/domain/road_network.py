@@ -691,7 +691,7 @@ def _compass_deg(degrees: float) -> float | None:
 
 
 def _rounded_degrees(value_e7: int) -> float:
-    return round(float(to_degrees(value_e7)), COORDINATE_DECIMALS)
+    return round(float(to_degrees(np.asarray(value_e7))), COORDINATE_DECIMALS)
 
 
 def key_rows(network: RoadNetwork, keys: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
