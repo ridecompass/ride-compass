@@ -41,6 +41,7 @@ import {
   serveHome,
   useMobileLayout,
   pointRowName,
+  DETAILS_TILE_NAME,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
@@ -132,7 +133,7 @@ describe("スマホの板", () => {
       name: translate("route.generate.countNamedValue", { count: String(routeGenerateConfig.default_max_routes) }),
     };
     expect(within(settingsBoard()).getByRole("button", namedCount)).toBeVisible();
-    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
+    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
     expect(within(settingsBoard()).queryByRole("button", namedCount)).toBeNull();
     await user.click(
       within(settingsBoard()).getByRole("button", { name: translate("route.settingsTabs.backToGenerate") }),
@@ -324,7 +325,7 @@ describe("スマホの板", () => {
         name: CHANGE_CONDITIONS,
       }),
     );
-    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
+    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
     pullGripDown();
     expect(boardLevel(settingsBoard())).toBe("closed");
 
@@ -378,7 +379,7 @@ describe("スマホの板", () => {
     expect(waypointRow()).toBeVisible();
   });
 
-  it("開いた段の「出発地へ戻る」の下の選び手で、プリセットの一覧を開いて選べる", async () => {
+  it("詳細設定の顔の見出しで、タブ列の右の選び手からプリセットの一覧を開いて選べる", async () => {
     serveClientConfig(
       clientConfigResponse({
         route_profiles: [
@@ -395,9 +396,10 @@ describe("スマホの板", () => {
     const { user } = renderHome();
     const board = () => within(settingsBoard());
     const label = (name: string) => translate("route.profilePicker.value", { name });
+    await user.click(await board().findByRole("button", { name: DETAILS_TILE_NAME }));
     const standard = await board().findByRole("button", { name: label(translate("route.settings.standard")) });
-    const loopEnd = board().getByText(translate("route.pointList.backToOrigin"));
-    expect(loopEnd.compareDocumentPosition(standard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tabs = board().getByRole("tablist", { name: translate("route.routeForm.details") });
+    expect(tabs.compareDocumentPosition(standard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.click(standard);
     await user.click(

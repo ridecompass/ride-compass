@@ -150,7 +150,7 @@ export async function expandMobileSheet(sheet: Locator) {
 export async function openMobileDetails(page: Page): Promise<Locator> {
   const sheet = await openMobileSheet(page, "settings");
   await expandMobileSheet(sheet);
-  await sheet.getByRole("button", { name: translate("route.routeForm.details"), exact: true }).click();
+  await sheet.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.details")} `) }).click();
   return sheet;
 }
 

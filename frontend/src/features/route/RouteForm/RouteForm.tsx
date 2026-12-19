@@ -11,13 +11,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
 import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
-import RouteProfilePicker, { type ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
+import { useProfileChoice, type ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import PointList from "./PointList";
-import BandSection from "./BandSection";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
+import { ValueTile, ValueTileStrip } from "@/components/ValueChip/ValueChip";
 import { DisclosureMark, ForwardMark } from "@/components/ui/icons/marks";
 import type { DistanceConditions } from "./DistanceSetting";
 import { DistanceChip, ItineraryLine, type ItineraryRide } from "./Itinerary";
@@ -27,10 +27,7 @@ export type SettingsTab = "generate" | "weights" | "exclusions";
 
 type PointListProps = ComponentProps<typeof PointList>;
 
-interface RouteFormProps extends Omit<
-  PointListProps,
-  "conditions" | "footer" | "underlay" | "originEnd" | "originBelow"
-> {
+interface RouteFormProps extends Omit<PointListProps, "conditions" | "underlay"> {
   /** 生成の条件と、それを変える操作。距離・候補数は入力のままの文字列で受け取り、文字列で上げる。 */
   conditions: PointListProps["conditions"] &
     DistanceConditions &
@@ -38,7 +35,7 @@ interface RouteFormProps extends Omit<
     Pick<GenerationConditionsState, "switchShape" | "maxRoutesInput" | "setMaxRoutesInput" | "bands" | "setDrawing">;
   /** 「ルート生成」が作る生成（PC は条件の下の「▼周回｜ルート生成」に渡す）。 */
   generation: ComponentProps<typeof CreateRouteButton>["generation"];
-  /** 「詳細設定 ›」を押した。 */
+  /** 帯の「詳細設定」を押した。 */
   onOpenDetails: () => void;
   /** 旅程の札が変える走行条件。 */
   ride: ItineraryRide;
@@ -46,10 +43,31 @@ interface RouteFormProps extends Omit<
   closedItinerary: ReactNode;
 }
 
+/** 帯の終わりの「詳細設定」の区画。値は標準から変えたかを文字で出す（色の点だけで伝えない）。別の画面へ移るので先へ進む印を付ける。 */
+function DetailsTile({ conditions, onOpen }: { conditions: ProfileConditions; onOpen: () => void }) {
+  const t = useTranslations("route");
+  const choice = useProfileChoice(conditions);
+  const value = choice !== null && choice.standardChanges > 0 ? t("routeForm.detailsChanged") : t("settings.standard");
+  return (
+    <ValueTile
+      caption={t("routeForm.details")}
+      value={
+        <>
+          {value}
+          <ForwardMark />
+        </>
+      }
+      aria-label={t("routeForm.detailsNamedValue", { value })}
+      usage={t("routeForm.detailsUsage")}
+      onClick={onOpen}
+    />
+  );
+}
+
 /**
- * 「ルート設定」の条件の顔。旅程の形にする: 地点の行を縦の線でつなぎ、出発地の行に出発時刻・巡航速度・距離の札と候補数を置き、その下の行の
- * 左に負荷と道路のプリセット、右に「詳細設定 ›」を置く。スマホの閉じた段は横の1本の帯にする。形の切り替えと「ルート生成」
- * （`GenerateSplitButton`）は、スマホは板の見出しが持ち、PC は条件の下に置く（条件を決めてから押す流れの順）。
+ * 「ルート設定」の条件の顔: 地点の行を縦の線でつないだ旅程の下に、どう走るか（出発時刻・巡航速度・距離・候補数・詳細設定）を1本の帯に並べる。
+ * スマホの閉じた段は横の1本の帯にする。形の切り替えと「ルート生成」（`GenerateSplitButton`）は、スマホは板の見出しが持ち、PC は条件の下に
+ * 置く（条件を決めてから押す流れの順）。
  */
 export default function RouteForm({
   conditions,
@@ -59,42 +77,25 @@ export default function RouteForm({
   closedItinerary,
   ...points
 }: RouteFormProps) {
-  const t = useTranslations();
   const isMobile = useIsMobile();
-  const footer = (
-    <SplitRow
-      start={<RouteProfilePicker conditions={conditions} />}
-      end={
-        <Button variant="text" size="sm" onClick={onOpenDetails} usage={t("route.routeForm.detailsUsage")}>
-          {t("route.routeForm.details")}
-          <ForwardMark />
-        </Button>
-      }
-    />
-  );
   const closed = useSheetLevel() === "closed";
   return (
     <>
       {closed && closedItinerary}
       {/* 閉じた段でも隠すだけで残す（探しかけの地点の下書きを失わない）。札は帯と二重に描かないよう、閉じた段では描かない。 */}
       <div hidden={closed}>
-        <PointList
-          conditions={conditions}
-          {...points}
-          footer={footer}
-          underlay={!closed && <ItineraryLine />}
-          originEnd={!closed && ride.departure(true)}
-          originBelow={
-            !closed && (
-              <>
-                {ride.speed(true)}
-                <DistanceChip conditions={conditions} disclosure />
-                <RouteCountPicker routeCount={conditions} />
-              </>
-            )
-          }
-        />
-        <BandSection conditions={conditions} />
+        <PointList conditions={conditions} {...points} underlay={!closed && <ItineraryLine />} />
+        {!closed && (
+          <div className="mt-2 flex">
+            <ValueTileStrip>
+              {ride.departure}
+              {ride.speed}
+              <DistanceChip conditions={conditions} />
+              <RouteCountPicker routeCount={conditions} />
+              <DetailsTile conditions={conditions} onOpen={onOpenDetails} />
+            </ValueTileStrip>
+          </div>
+        )}
       </div>
       {!isMobile && (
         <SplitRow start={null} end={<GenerateSplitButton conditions={conditions} generation={generation} />} />

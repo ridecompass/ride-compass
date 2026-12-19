@@ -201,8 +201,8 @@ function HomeMap({ open }: { open: boolean }) {
     linkedSpeed: mapView.lensConditions.includes("speed_kmh"),
   };
   const rideChips = {
-    departure: (disclosure: boolean) => <DepartureChip ride={rideConditionProps} disclosure={disclosure} />,
-    speed: (disclosure: boolean) => <SpeedChip ride={rideConditionProps} disclosure={disclosure} />,
+    departure: <DepartureChip ride={rideConditionProps} />,
+    speed: <SpeedChip ride={rideConditionProps} />,
   };
 
   const routePanelsProps = {

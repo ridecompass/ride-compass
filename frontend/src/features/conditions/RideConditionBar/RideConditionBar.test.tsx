@@ -49,8 +49,8 @@ function renderBar(overrides: Partial<Props> = {}) {
   const props = rideConditionsOf({ departureTime: jst("2026-09-24T09:05"), ...overrides });
   render(
     <>
-      <DepartureChip ride={props} disclosure={false} />
-      <SpeedChip ride={props} disclosure={false} />
+      <DepartureChip ride={props} />
+      <SpeedChip ride={props} />
     </>,
   );
   return props;
@@ -65,16 +65,12 @@ async function openRuler(step?: DepartureStep) {
 
 describe("走行条件の札 出発時刻", () => {
   it.each([
-    ["今日は「発」を添えた時刻だけを1行", "2026-09-24T09:05", [expect.stringContaining("9:05")]],
-    [
-      "別の日は日付と時刻を2行に分けて（列の幅に収める）",
-      "2026-09-25T13:00",
-      ["9/25", expect.stringContaining("13:00")],
-    ],
+    ["今日は時刻だけを1行", "2026-09-24T09:05", ["9:05"]],
+    ["別の日は日付と時刻を2行に分けて（列の幅に収める）", "2026-09-25T13:00", ["9/25", "13:00"]],
   ])("出発時刻を、%s出す", (_case, departure, lines) => {
     renderBar({ departureTime: jst(departure) });
     const button = conditionButton(DEPARTURE);
-    expect([...button.lastElementChild!.children].map((line) => line.textContent)).toEqual(lines);
+    expect([...button.lastElementChild!.firstElementChild!.children].map((line) => line.textContent)).toEqual(lines);
   });
 
   it("開くと、見出し「出発時刻」と日時の入力欄に日本時間で今の出発時刻を入れて出し、直接指定した日時を日本時間として渡す", async () => {

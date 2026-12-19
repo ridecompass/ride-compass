@@ -339,9 +339,12 @@ export async function clearAll(user: User, scope: HTMLElement = document.body) {
   await user.click(within(dialog).getByRole("button", { name: translate("route.outcome.clearConfirm") }));
 }
 
-/** 「詳細設定 ›」を押して2枚目の板を開き、`tab`のタブを選ぶ。 */
+/** 条件の帯の「詳細設定」の区画（読み上げの名前は値まで含むので、頭で当てる）。 */
+export const DETAILS_TILE_NAME = new RegExp(`^${translate("route.routeForm.details")} `);
+
+/** 「詳細設定」の区画を押して2枚目の板を開き、`tab`のタブを選ぶ。 */
 export async function openDetails(user: User, tab: string) {
-  await user.click(screen.getByRole("button", { name: translate("route.routeForm.details") }));
+  await user.click(screen.getByRole("button", { name: DETAILS_TILE_NAME }));
   await user.click(screen.getByRole("tab", { name: tab }));
 }
 

@@ -186,6 +186,7 @@ describe("ルートを作る", () => {
     const profiles = () => within(screen.getByRole("radiogroup", { name: listName }));
     const pressed = () => profiles().getByRole("radio", { checked: true });
 
+    await openDetails(user, translate("route.settingsTabs.weights"));
     await user.click(await picker(translate("route.settings.standard")));
     expect(pressed()).toHaveAccessibleName(translate("route.settings.standard"));
     await user.click(profiles().getByRole("radio", { name: "夜" }));
@@ -198,13 +199,11 @@ describe("ルートを作る", () => {
     expect(request.road_avoidance).toEqual({ "surface.gravel": "avoid" });
 
     // 夜から総合の段を変えると、どのプリセットとも違い、標準からは総合・振動・砂利の3件が違う。
-    await openDetails(user, translate("route.settingsTabs.weights"));
     await user.click(
       within(await totalScale()).getByRole("radio", {
         name: costLevelLabel(COST_STRENGTH_LEVELS, 2),
       }),
     );
-    await backToConditions(user);
     await user.click(await picker(translate("route.profilePicker.custom")));
     expect(pressed()).toHaveAccessibleName(translate("route.profilePicker.customChanged", { count: "3" }));
 

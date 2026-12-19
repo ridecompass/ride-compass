@@ -1,9 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
-import { DisclosureMark } from "@/components/ui/icons/marks";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { cn } from "@/lib/cn";
 import { LENS_LINK_CLASS, LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
@@ -15,38 +14,80 @@ function focusPopoverItself(event: Event) {
   (event.currentTarget as HTMLElement).focus({ preventScroll: true });
 }
 
+type ValueTileProps = Omit<ComponentProps<typeof Button>, "children" | "variant" | "size" | "value"> & {
+  /** 上に出す、何の値かの名前。 */
+  caption: ReactNode;
+  /** 今の値。 */
+  value: ReactNode;
+  /** 値をうすくする（今の作り方では効かない値）。 */
+  quiet?: boolean;
+};
+
+/**
+ * 帯の1区画（`ValueTileStrip`の中に置く）: 上に何の値かの名前、下に今の値を押せる文字の色で出す。箱と区切りの線を持たず、高さは行の段（36px）。
+ * 両端の区画は内の余白を外へ出し、文字を板の端にそろえる。
+ */
+export function ValueTile({ caption, value, quiet = false, className, ...props }: ValueTileProps) {
+  return (
+    <Button
+      variant="ghost"
+      size="bare"
+      className={cn(
+        "min-h-9 min-w-0 flex-none flex-col items-start justify-center gap-1 rounded-sm border-0 px-1.5 text-left first:-ml-1.5 last:-mr-1.5 hover:enabled:bg-surface-hover data-[state=open]:bg-accent-bg",
+        className,
+      )}
+      {...props}
+    >
+      <span className="text-caption text-muted leading-none">{caption}</span>
+      <span
+        className={cn(
+          "text-body inline-flex items-center gap-0.5 leading-none tabular-nums",
+          quiet ? "text-muted" : "font-semibold text-accent-text",
+        )}
+      >
+        {value}
+      </span>
+    </Button>
+  );
+}
+
+/** 区画を1行に並べ、両端を板の端にそろえて間を等しく空ける。 */
+export function ValueTileStrip({ children }: { children: ReactNode }) {
+  return <div className="flex min-w-0 flex-1 items-center justify-between gap-2">{children}</div>;
+}
+
 interface ValueChipProps {
   /** 読み上げの名前（何の値か）。 */
   name: string;
   usage: string;
-  /** ▽ を付け、押すと開くことを示す。付けない札は狭い横の帯向けで、左右の余白も詰める。 */
-  disclosure: boolean;
+  /** 区画の上に出す、何の値かの名前。 */
+  caption: ReactNode;
+  /** 値をうすくする（今の作り方では効かない値）。 */
+  quiet?: boolean;
   linked?: boolean;
-  /** 札の文字。 */
+  /** 今の値。 */
   label: ReactNode;
   /** 吹き出しの中の部品。 */
   children: ReactNode;
 }
 
 /**
- * 値の札: 押すと、その値の部品だけを吹き出しで板の上に開く。開いている札は、押した部品と分かるよう選んだ見た目にする
- * （Radix が付ける `data-state=open` を Button の見た目が読む）。
+ * 値の札: 帯の1区画。押すと、その値の部品だけを吹き出しで板の上に開く。開いている札は、押した部品と分かるよう
+ * 選んだ見た目にする（Radix が付ける `data-state=open` を読む）。
  */
-export function ValueChip({ name, usage, disclosure, linked = false, label, children }: ValueChipProps) {
+export function ValueChip({ name, usage, caption, quiet = false, linked = false, label, children }: ValueChipProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant="secondary"
-          size="md"
-          className={cn("flex-none gap-1 tabular-nums", disclosure ? "px-2" : "px-1", linked && LENS_LINK_CLASS)}
+        <ValueTile
+          caption={caption}
+          value={label}
+          quiet={quiet}
+          className={cn(linked && LENS_LINK_CLASS)}
           aria-label={name}
           aria-description={linked ? LENS_LINK_DESCRIPTION : undefined}
           usage={usage}
-        >
-          {label}
-          {disclosure && <DisclosureMark />}
-        </Button>
+        />
       </PopoverTrigger>
       <PopoverContent
         side="top"

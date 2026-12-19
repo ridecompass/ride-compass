@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps, ReactNode } from "react";
 
-import { Button, EDGE_START } from "@/components/ui/Button/Button";
+import { Button } from "@/components/ui/Button/Button";
 import { SavedPlaceIcon, SavePlaceIcon } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
 import { chooseResultOf } from "@/features/route/pointNames";
@@ -30,10 +30,6 @@ interface PointRowProps extends Omit<ComponentProps<"li">, "children"> {
   onOpen: (kind: "search" | "saved", opener: HTMLElement | null) => void;
   /** 右に続ける、行ごとに違う操作。 */
   children: ReactNode;
-  /** 名前の右に置くもの（出発地の行の出発時刻の札）。 */
-  end?: ReactNode;
-  /** 名前の下の段に置くもの。入らない幅では次の段へ折り返す。 */
-  below?: ReactNode;
 }
 
 /**
@@ -52,8 +48,6 @@ export default function PointRow({
   noSaved,
   onOpen,
   children,
-  end,
-  below,
   className,
   ...rowProps
 }: PointRowProps) {
@@ -93,34 +87,28 @@ export default function PointRow({
           {name ?? (placeholder || title)}
         </span>
       </Button>
-      {end}
-      {/* 行ごとの操作は名前と同じ段の右に置く。 */}
-      <div className="ml-auto flex flex-none items-center gap-0.5">{children}</div>
-      {selected && (
-        <div className="flex basis-full items-center gap-2 pl-name">
-          <Button
-            variant="text"
-            size="sm"
-            className={EDGE_START}
-            aria-label={t("route.search.findSaved", { title })}
-            disabled={nothingToStar}
-            onClick={(event) => onOpen("saved", event.currentTarget)}
-            usage={
-              nothingToStar
-                ? t("route.search.noSaved")
-                : t("route.pointRow.chooseSavedUsage", {
-                    result: chooseResultOf(target),
-                    placed: String(name !== null),
-                  })
-            }
-          >
-            {/* 保存した地点が無い間は、保存するときに押す星（塗らない）にし、1つでも保存したら塗った星にする。 */}
-            {noSaved ? <SavePlaceIcon /> : <SavedPlaceIcon />}
-            {t("route.search.findSavedLabel")}
-          </Button>
-        </div>
-      )}
-      {below && <div className="flex basis-full flex-wrap items-center gap-1 py-1 pl-name">{below}</div>}
+      {/* ☆（保存済みから選ぶ）と行ごとの操作は、名前と同じ段の右に置く。 */}
+      <div className="ml-auto flex flex-none items-center gap-0.5">
+        <Button
+          variant="ghost"
+          size="iconSm"
+          className="flex-none"
+          aria-label={t("route.search.findSaved", { title })}
+          disabled={nothingToStar}
+          onClick={(event) => onOpen("saved", event.currentTarget)}
+          usage={
+            nothingToStar
+              ? t("route.search.noSaved")
+              : t("route.pointRow.chooseSavedUsage", {
+                  result: chooseResultOf(target),
+                  placed: String(name !== null),
+                })
+          }
+        >
+          {noSaved ? <SavePlaceIcon /> : <SavedPlaceIcon />}
+        </Button>
+        {children}
+      </div>
     </li>
   );
 }

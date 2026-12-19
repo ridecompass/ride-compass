@@ -37,7 +37,7 @@ export type ProfileConditions = Pick<
  * 今の設定がどのプリセットか。選んだひな形を別に覚えず、今の設定と一致するもの（標準を先に見る）から導き、どれとも違えば
  * カスタムにする。配るひな形が無ければ null（選び手を出さない）。
  */
-function useProfileChoice(conditions: ProfileConditions) {
+export function useProfileChoice(conditions: ProfileConditions) {
   const t = useTranslations("route");
   const profiles = useClientConfigSelect(selectRouteProfiles).data ?? NO_PROFILES;
   const rows = useClientConfig().roadClasses.avoidance.rows;

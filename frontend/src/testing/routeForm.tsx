@@ -125,8 +125,8 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
     onPlace: vi.fn(),
     onOpenDetails: vi.fn(),
     ride: {
-      departure: (disclosure: boolean) => <DepartureChip ride={RIDE} disclosure={disclosure} />,
-      speed: (disclosure: boolean) => <SpeedChip ride={RIDE} disclosure={disclosure} />,
+      departure: <DepartureChip ride={RIDE} />,
+      speed: <SpeedChip ride={RIDE} />,
     },
   };
   if (isMobile) {
