@@ -144,6 +144,17 @@ MaterialDType = Literal["numeric", "boolean", "categorical"]
 _MaterialSource = Literal["db", "road_class", "profile", "regulation"]
 
 
+class RoadFact(StrictModel):
+    """押した道の窓に「この道の事実」として材料を出すときの出し方。分類の材料は値の呼び名で、真偽の材料は当てはまるときだけ出す。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    # 窓の行の順（小さいほど上）。
+    order: int
+    # 値が無くても「不明」として出すか。行ごと消すと「当てはまらない」と読める項目に付ける。
+    shown_when_missing: bool = False
+
+
 class MaterialSpec(StrictModel):
     model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
 
@@ -183,6 +194,13 @@ class MaterialSpec(StrictModel):
     # highway/surface/smoothnessのようなオープンエンドな多値材料だけが持つ（他は空dict）。
     # 値ごとの表示ラベルの単一ソース。
     value_labels: dict[str, str] = {}
+    # 値をそのまま持つ OSM のタグのキー（例: `sidewalk:left`）。評価で届くタグをこの材料の名前と対訳で読む。Noneは
+    # タグの値をそのまま持たない材料。
+    osm_key: str | None = None
+    # OSM で「これではない」と明記する値（`bridge=no`等）。当てはまらない事実なので、押した道の窓に出さない。
+    not_applicable_values: frozenset[str] = frozenset()
+    # 押した道の窓に事実として出すか・どう出すか。Noneは出さない。
+    road_fact: RoadFact | None = None
 
     def full_label(self) -> str:
         """材料名を「論理名 - 物理名」形式の表示用ラベルにする（例: "道路種別 - highway"）。"""
@@ -206,6 +224,10 @@ class MaterialSpec(StrictModel):
         if self.tile_property is not None and self.source == "road_class":
             # タイルの名前で出す値は、道路網の配列の列から読む。道の区分から作る材料は配列に列が無い。
             raise ValueError(f"{self.material_id}: 道の区分から作る材料はタイルの名前を持たない")
+        if self.not_applicable_values and self.dtype != "categorical":
+            raise ValueError(f"{self.material_id}: not_applicable_valuesはcategorical材料の値にだけ付く")
+        if self.road_fact is not None and (self.dtype == "numeric" or self.tile_property is None):
+            raise ValueError(f"{self.material_id}: 窓に出す材料は、タイルの名前を持つ分類か真偽の材料")
         return self
 
     @model_validator(mode="after")
@@ -229,6 +251,9 @@ def _tag_fact_material(
     value_labels: dict[str, str],
     primary_attribute: PrimaryAttributeSpec | None,
     missing_semantics: MissingSemantics,
+    *,
+    not_applicable_values: frozenset[str] = frozenset(),
+    road_fact: RoadFact | None = None,
 ) -> MaterialSpec:
     """道の区分を決める事実として、タグの値を区分へ束ねずに持つ材料。タイルにも道路網にも載せ、
     束ね方を変えてもタイルと道路網を作り直さずに済むようにする。"""
@@ -244,6 +269,9 @@ def _tag_fact_material(
         value_labels=value_labels,
         value_sql=value_sql,
         coverage=_tag_coverage(value_sql, tag, missing_semantics),
+        osm_key=tag,
+        not_applicable_values=not_applicable_values,
+        road_fact=road_fact,
     )
 
 
@@ -271,6 +299,10 @@ def _side_tag_materials(
         for suffix, note in _SIDE_NOTES.items()
     )
     return {material.material_id: material for material in materials}
+
+
+#: 橋・トンネルのように「これではない」を`no`で明記するタグの、当てはまらない値。
+_NOT_THIS = frozenset({"no"})
 
 
 #: 帯の幅は作り直しで変わるので、説明は値ではなく較正値の名前で帯を指す。
@@ -382,6 +414,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
             reason="way_directions.directionはNOT NULL列で、タグ不在は双方向(both)に解決済み（欠損の概念が無い）",
             missing_semantics="definite",
         ),
+        road_fact=RoadFact(order=5),
     ),
     "maxspeed_kmh": MaterialSpec(
         material_id="maxspeed_kmh",
@@ -415,6 +448,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_labels=HIGHWAY_VALUE_LABELS,
         value_sql=HIGHWAY_SQL,
         coverage=CoverageExcluded(reason=_HIGHWAY_ALWAYS_PRESENT, missing_semantics="unknown"),
+        osm_key="highway",
     ),
     "surface": MaterialSpec(
         material_id="surface",
@@ -427,6 +461,9 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_labels=SURFACE_VALUE_LABELS,
         value_sql=SURFACE_NORMALIZED_SQL,
         coverage=_tag_coverage(SURFACE_NORMALIZED_SQL, "surface", "unknown"),
+        osm_key="surface",
+        # どの道でも最初に見たい項目で、行ごと消すと「舗装されていない」と読める。
+        road_fact=RoadFact(order=0, shown_when_missing=True),
     ),
     # --- 自転車ルートの関係（道が入っている関係から求めた値。`way_bicycle_routes`） ---
     "bicycle_route": MaterialSpec(
@@ -487,8 +524,10 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     "lit": _tag_fact_material("lit", "街灯", "道に街灯があるか・いつ点くか。", LIT_VALUE_LABELS, ATTR_LIT, "unknown"),
     "tunnel": _tag_fact_material(
         "tunnel", "トンネル", "道が地中・覆いの下・建物の下を通るか、その種類。", TUNNEL_VALUE_LABELS, ATTR_TUNNEL, "definite",
+        not_applicable_values=_NOT_THIS, road_fact=RoadFact(order=3),
     ),
-    "bridge": _tag_fact_material("bridge", "橋・高架", "道が橋・高架の上を通るか、その種類。", BRIDGE_VALUE_LABELS, None, "definite"),
+    "bridge": _tag_fact_material("bridge", "橋・高架", "道が橋・高架の上を通るか、その種類。", BRIDGE_VALUE_LABELS, None, "definite",
+                                 not_applicable_values=_NOT_THIS, road_fact=RoadFact(order=4)),
     "maxspeed": _tag_fact_material(
         "maxspeed", "制限速度[タグの値]", "制限速度（数の値のほか、単位付きの値・記号の値も含む）。", {}, ATTR_MAXSPEED, "unknown",
     ),
@@ -573,6 +612,8 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_labels=SMOOTHNESS_VALUE_LABELS,
         value_sql=SMOOTHNESS_NORMALIZED_SQL,
         coverage=_tag_coverage(SMOOTHNESS_NORMALIZED_SQL, "smoothness", "unknown"),
+        osm_key="smoothness",
+        road_fact=RoadFact(order=2),
     ),
     "tracktype": MaterialSpec(
         material_id="tracktype",
@@ -589,6 +630,8 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_labels=TRACKTYPE_VALUE_LABELS,
         value_sql=TRACKTYPE_NORMALIZED_SQL,
         coverage=_tag_coverage(TRACKTYPE_NORMALIZED_SQL, "tracktype", "unknown"),
+        osm_key="tracktype",
+        road_fact=RoadFact(order=1),
     ),
     # --- 停止要因POIの種別別密度。`domain/traffic.py: POI_COUNT_KINDS`から生成する ---
     **{
@@ -611,10 +654,10 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
 
 
 def check_material_catalog(catalog: dict[str, MaterialSpec]) -> None:
-    """カタログが材料を1つの名前・1つのタイルの列で配ることを確かめ、外れれば`ValueError`。
+    """カタログが材料を1つの名前・1つのタイルの列・1つの OSM のキーで配り、押した道の窓の行の順が決まることを確かめ、外れれば`ValueError`。
 
-    読む側は鍵で引き、引いた材料の`material_id`を書き出すので、食い違うと別の名前で配られる。同じタイルの列に
-    2つの材料が焼かれると、地図はどちらか一方の値で塗る。"""
+    読む側は鍵で引き、引いた材料の`material_id`を書き出すので、食い違うと別の名前で配られる。同じタイルの列・同じキーに
+    2つの材料が当たると、地図と窓はどちらか一方の値で出す。"""
     misfiled = sorted(key for key, material in catalog.items() if key != material.material_id)
     if misfiled:
         raise ValueError(f"鍵と材料のidが食い違う: {misfiled}")
@@ -622,6 +665,14 @@ def check_material_catalog(catalog: dict[str, MaterialSpec]) -> None:
     shared = sorted(prop for prop, n in properties.items() if n > 1)
     if shared:
         raise ValueError(f"2つ以上の材料が同じタイルの列に焼かれる: {shared}")
+    orders = Counter(material.road_fact.order for material in catalog.values() if material.road_fact)
+    tied = sorted(order for order, n in orders.items() if n > 1)
+    if tied:
+        raise ValueError(f"押した道の窓の行の順が2つ以上の材料で同じ: {tied}")
+    keys = Counter(material.osm_key for material in catalog.values() if material.osm_key)
+    shared_keys = sorted(key for key, n in keys.items() if n > 1)
+    if shared_keys:
+        raise ValueError(f"2つ以上の材料が同じ OSM のタグのキーを持つ: {shared_keys}")
 
 
 check_material_catalog(MATERIAL_CATALOG)
