@@ -116,8 +116,8 @@ export default function HomeMapPane({
   const selection = results.selectedRouteSegment;
   // 走行中の道のりのグラフ（候補が無ければ出さない。結果の図と同じくなぞると地点を選び、地図にその区間の小窓を出す）。
   const profile = selected !== null && selected.segments.length > 0 ? selected : null;
-  // 区間の小窓に値を出す、グラフで選んでいる層。
-  const chosenLayers = useChosenProfileLayers(profileLayers).chosen;
+  // 区間の小窓の「道路」のタブが組む、グラフに重ねられる層の全部（グラフで選んでいるかによらない）。
+  const segmentLayers = useChosenProfileLayers(profileLayers).available;
   // スマホで目的地へ向かうのに目的地が無い間、地図をタップすると目的地が置かれることを、板のすぐ上の地図で知らせる。
   const destinationHint =
     isMobile &&
@@ -164,7 +164,9 @@ export default function HomeMapPane({
         onSegmentOutsideChange={results.setSegmentOutsideMap}
         // 選んでいる区間の小窓（道のりのグラフの表示の断面）。
         segmentDetail={
-          selection !== null && selected !== null ? <SegmentDetail selection={selection} layers={chosenLayers} /> : null
+          selection !== null && selected !== null ? (
+            <SegmentDetail selection={selection} layers={segmentLayers} />
+          ) : null
         }
         onRouteSelect={results.selectRoute}
         waypoints={conditions.waypoints}

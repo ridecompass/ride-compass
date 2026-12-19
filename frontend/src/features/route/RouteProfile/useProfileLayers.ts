@@ -37,7 +37,7 @@ export function useProfileLayers(avoidance: AvoidanceChoice): ProfileLayerSelect
   return useMemo(() => ({ ids, avoidance, toggle }), [ids, avoidance, toggle]);
 }
 
-/** 重ねられるレイヤと、そのうち選んでいるレイヤ（道のりのグラフと区間の小窓が同じ選びを読む）。 */
+/** 重ねられるレイヤと、そのうち選んでいるレイヤ。 */
 export function useChosenProfileLayers({ ids, avoidance }: ProfileLayerSelection): {
   readonly available: readonly ProfileLayer[];
   readonly chosen: readonly ProfileLayer[];

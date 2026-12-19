@@ -18,7 +18,6 @@ import {
   layerValueAtKm,
   profileLayers,
   segmentBandShares,
-  segmentGrades,
   type BandLayer,
   type LineLayer,
 } from "./profileLayers";
@@ -149,31 +148,6 @@ describe("layerValueAtKm", () => {
   });
 });
 
-describe("segmentGrades", () => {
-  // 平均と最大はどちらもbackendが区間ごとに作る値で、道の両端の標高から作り直さない——作り直すと、公道としてありえない間を
-  // 外すbackendの平均と食い違い、数十mの道の跳ね上がりを最大に拾う。
-  it.each<[string, number | null, number | null, { mean: number; sustained: number | null } | null]>([
-    ["区間の平均勾配と続く坂の斜度", -1, 3.5, { mean: -1, sustained: 3.5 }],
-    ["平均勾配が無ければ出さない", null, 3.5, null],
-  ])("%s", (_, mean, sustained, grades) => {
-    // 形の点の標高は平均と合わない値にしておく（点から作り直すと+10%）。
-    const segment = makeRouteSegment({
-      distance_km: 0.1,
-      geometry: {
-        type: "LineString",
-        coordinates: [
-          [139, 35, 10],
-          [139.001, 35, 20],
-        ],
-      },
-      point_distances_m: [0, 100],
-      average_gradient_percent: mean,
-      sustained_gradient_percent: sustained,
-    });
-    expect(segmentGrades(segment, elevation)).toEqual(grades);
-  });
-});
-
 type Stretch = { distance_km: number; value: string | null };
 
 function classed(id: string, ...segments: [Stretch[] | undefined, number][]) {
@@ -225,7 +199,7 @@ describe("layerBand", () => {
 describe("segmentBandShares", () => {
   it.each<[string, Stretch[] | undefined, [string, number][]]>([
     [
-      "区分の付く道だけで割り、同じ行をまとめて多い順に並べる。どの区分にも入らない道は数えない",
+      "区間の層の値の付いた長さ全体で割り、同じ行をまとめて多い順に並べる。どの区分にも入らない道は行に出さず、分母には数える",
       [
         { distance_km: 0.3, value: "paved" },
         { distance_km: 0.4, value: "unknown_class" },
@@ -233,8 +207,8 @@ describe("segmentBandShares", () => {
         { distance_km: 0.4, value: "paved" },
       ],
       [
-        ["paved", 0.875],
-        ["gravel", 0.125],
+        ["paved", 0.583333],
+        ["gravel", 0.083333],
       ],
     ],
     [
