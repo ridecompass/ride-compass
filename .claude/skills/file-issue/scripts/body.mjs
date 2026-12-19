@@ -5,7 +5,7 @@
 // 使い方: node .claude/skills/file-issue/scripts/body.mjs <issue の番号> --pull <ファイル>
 //         node .claude/skills/file-issue/scripts/body.mjs <issue の番号> <ファイル>
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { bot, config, isNumber, lacks, preview, usage } from "../../../../tools/flow-gate/src/bot.js";
+import { bot, closesUnder, config, isNumber, lacks, preview, usage } from "../../../../tools/flow-gate/src/bot.js";
 import { bodyFacts, misboundSteps, norm, splitBody } from "../../../../tools/flow-gate/src/body.js";
 
 const USAGE = "node .claude/skills/file-issue/scripts/body.mjs <issue の番号> [--pull] <ファイル>";
@@ -24,10 +24,11 @@ async function write(gh, number, file) {
   const misbound = misboundSteps(after, Number(number));
   if (misbound.length) return { error: `書かない: ${misbound.join("・")} の行き先が、完了の条件の文の頭・#<番号>・見送り（<理由>）のどれにも当たらない（行き先を直してから打ち直す）` };
   let now;
-  const { decision: d } = await preview(gh, number, (f) => {
+  const { facts: f, decision: d } = await preview(gh, number, (f) => {
     now = trim(f.body);
     return { ...f, ...bodyFacts(after, Number(number)) };
   });
+  if (closesUnder(f, d)) return { error: `書かない: 書くとゲートが閉じるが、担当の実行が動いている（${closesUnder(f, d)}。終わってから打ち直す）` };
   if (now !== before) return { error: `#${number} の本文が読んだあとに変わったので、上書きしない（--pull で読み直して直し直す）` };
   // REST で書けば1回で済む（gh issue edit は issue を引く1回と書く1回を打つ）。
   gh(["api", `repos/${config.tasks}/issues/${number}`, "-X", "PATCH", "-F", "body=@-", "--silent"], after);

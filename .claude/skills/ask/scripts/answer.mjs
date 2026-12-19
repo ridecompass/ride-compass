@@ -3,12 +3,13 @@
 // （tools/flow-gate/src/gate.js: preview）、行き先の無い項目・言葉が残ってゲートが確かめを問わず・閉じずに実装担当へ戻すなら断る。
 // 使い方: node .claude/skills/ask/scripts/answer.mjs <issue の番号> --next <続ける|保留|見送り> [--plan <選んだ案>] [--yes <行>]... [--text <書いた文のファイル>]
 //   --next は回答フォームの「この issue を」。--yes は確かめること・済ませることのうちユーザーが YES と答えた行（行ごとに1つ。ほかは NO）。
+//   --yes と --plan は、行と案を文の頭で指す（ちょうど1つに当たる頭だけを受ける）。
 //   確かめることの値は、答えと同じ1回の要求で本文の約束へ書く（回答フォームと同じ。tools/flow-gate/src/questions.js: withValues）。書いた文のファイルには、ユーザーの言葉の引用を含めて書く。
 import { readFileSync } from "node:fs";
-import { bot, comment, config, graphqlData, isNumber, lacks, preview, usage } from "../../../../tools/flow-gate/src/bot.js";
+import { bot, closesUnder, comment, config, graphqlData, isNumber, lacks, preview, usage } from "../../../../tools/flow-gate/src/bot.js";
 import { norm } from "../../../../tools/flow-gate/src/body.js";
 import { bodyFacts } from "../../../../tools/flow-gate/src/body.js";
-import { answerBody, answerProblem, askerOf, isQuestion, latestQuestion, withValues } from "../../../../tools/flow-gate/src/questions.js";
+import { answerBody, answerProblem, askerOf, byHeads, isQuestion, latestQuestion, withValues } from "../../../../tools/flow-gate/src/questions.js";
 
 // 本文と、コメントと書いた者を新しい方から1ページ読む。今の問いは末尾にあるので、読んだ中に問いが無いときだけ前のページを足す。
 const READ = "query($owner:String!,$name:String!,$number:Int!,$before:String){repository(owner:$owner,name:$name){issue(number:$number){id body " +
@@ -49,7 +50,7 @@ async function main() {
     console.error(`#${number} に、答えていない問いがありません`);
     process.exit(1);
   }
-  const problem = answerProblem(q, opts);
+  const problem = answerProblem(q, Object.assign(opts, byHeads(q, opts)));
   if (problem) {
     console.error(`答えを書かない: ${problem}`);
     process.exit(1);
@@ -57,7 +58,11 @@ async function main() {
   const after = withValues(body, q, opts.yes);
   // 答えは Claude が書くので、ゲートは読んだものとして当てる（src/facts.js: readFacts の answerRead）。
   const answered = latestQuestion([...nodes.map((c) => c.body), answerBody(q, opts)], config.questionForms, asker);
-  const { decision: d } = await preview(gh, number, (f) => ({ ...f, ...bodyFacts(after, Number(number)), question: answered, answerRead: true }));
+  const { facts: f, decision: d } = await preview(gh, number, (f) => ({ ...f, ...bodyFacts(after, Number(number)), question: answered, answerRead: true }));
+  if (closesUnder(f, d)) {
+    console.error(`答えを書かない: 答えるとゲートが閉じるが、担当の実行が動いている（${closesUnder(f, d)}。終わってから打ち直す）`);
+    process.exit(1);
+  }
   if (lacks(d)) {
     console.error(`答えを書かない: ${lacks(d)}ので、答えるとゲートが確かめを問わず・閉じずに実装担当へ戻す（行き先を書いてから打ち直す）`);
     process.exit(1);
