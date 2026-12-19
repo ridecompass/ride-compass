@@ -212,8 +212,8 @@ export function layerBand(columns: readonly RouteStretch<LayerSegment>[], layer:
   return pieces;
 }
 
-/** 区間の区分の付く道に占める、区分の行と割合（0〜1）を、割合の多い順に。どの区分にも入らない道（その他・該当なし・データなし）は
- * 行にも分母にも数えない。整数の%に丸めて0%になる行は出さない。 */
+/** 区間の層の値の付いた長さに占める、区分の行と割合（0〜1）を、割合の多い順に。どの区分にも入らない道（その他・該当なし・データなし）は
+ * 行に出さず、分母には数える（一部しか占めない区分を、区間の大半に見せない）。整数の%に丸めて0%になる行は出さない。 */
 export function segmentBandShares(
   segment: Pick<LayerSegment, "road_classes">,
   layer: BandLayer,
@@ -221,11 +221,11 @@ export function segmentBandShares(
   const kmByRow = new Map<string, { row: RoadTrackRow; km: number }>();
   let totalKm = 0;
   for (const { distance_km, value } of segment.road_classes[layer.id] ?? []) {
+    totalKm += distance_km;
     const row = layer.draw.rowOf(value);
     if (isUnclassifiedRow(row)) continue;
     const counted = kmByRow.get(row.key);
     kmByRow.set(row.key, { row, km: (counted?.km ?? 0) + distance_km });
-    totalKm += distance_km;
   }
   if (totalKm <= 0) return [];
   return [...kmByRow.values()]

@@ -199,7 +199,7 @@ describe("layerBand", () => {
 describe("segmentBandShares", () => {
   it.each<[string, Stretch[] | undefined, [string, number][]]>([
     [
-      "区分の付く道だけで割り、同じ行をまとめて多い順に並べる。どの区分にも入らない道は数えない",
+      "区間の層の値の付いた長さ全体で割り、同じ行をまとめて多い順に並べる。どの区分にも入らない道は行に出さず、分母には数える",
       [
         { distance_km: 0.3, value: "paved" },
         { distance_km: 0.4, value: "unknown_class" },
@@ -207,8 +207,8 @@ describe("segmentBandShares", () => {
         { distance_km: 0.4, value: "paved" },
       ],
       [
-        ["paved", 0.875],
-        ["gravel", 0.125],
+        ["paved", 0.583333],
+        ["gravel", 0.083333],
       ],
     ],
     [

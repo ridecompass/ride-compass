@@ -325,6 +325,7 @@
       "burdenNone": "1分以上の負荷なし",
       "along": "{label}沿い",
       "mean": "平均 {grade}",
+      "max": "最大 {grade}",
       "regulationMarginLabel": "時間で変わる交通規制",
       "regulationMargin": "通る見込みの時間帯（前後に幅を持たせたもの）に、時間で変わる交通規制が効くとみなしました"
     },

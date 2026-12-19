@@ -79,17 +79,19 @@ function slopeWord(t: ReturnType<typeof useTranslations<"route.segment">>, mean:
 
 /** 区間の標高の形（形の点の標高を点ごとの道のりで結ぶ）。標高の無い区間は null。 */
 function elevationPath(segment: RouteSegmentDetail): string | null {
-  const kms = segment.point_distances_m;
+  const meters = segment.point_distances_m;
   const points = segment.geometry?.coordinates ?? [];
-  if (kms === null || points.length < 2 || points.some((point) => point.length < 3)) return null;
+  if (meters === null || points.length < 2 || points.some((point) => point.length < 3)) return null;
   const heights = points.map((point) => point[2]);
   const low = Math.min(...heights);
   // 平らな区間を画面いっぱいの坂に見せないよう、縦の幅は最低でも20mを取る。
   const span = Math.max(Math.max(...heights) - low, 20);
-  const length = kms[kms.length - 1] || 1;
+  // 点ごとの道のりはルートの始まりからなので、区間の始まりを左端にする。
+  const start = meters[0];
+  const length = meters[meters.length - 1] - start || 1;
   return heights
     .map((height, i) => {
-      const x = (kms[i] / length) * SPARK_WIDTH;
+      const x = ((meters[i] - start) / length) * SPARK_WIDTH;
       const y = SPARK_HEIGHT - 2 - ((height - low) / span) * (SPARK_HEIGHT - 4);
       return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
     })
@@ -101,7 +103,7 @@ function RoadTab({ rows }: { rows: readonly SegmentRoadRow[] }) {
   const { map_layers: roadLayers, avoidance } = useClientConfig().roadClasses;
   if (rows.length === 0) return <p className="text-muted">{t("roadUnknown")}</p>;
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="flex flex-col gap-0.5">
       {rows.map((row, index) => {
         const level =
           row.level === null ? undefined : avoidance.levels.find((candidate) => candidate.key === row.level);
@@ -151,9 +153,13 @@ function ElevationTab({ segment }: { segment: RouteSegmentDetail }) {
           <path d={path} fill="none" stroke="currentColor" strokeWidth={1.5} />
         </svg>
       )}
-      <span className="inline-flex items-baseline gap-1.5">
-        <span className="font-bold">{slopeWord(t, mean)}</span>
-        <span className={textVariants({ variant: "hint" })}>{t("mean", { grade: formatGrade(mean) })}</span>
+      <span className="font-bold">{slopeWord(t, mean)}</span>
+      {/* 平均は登って下る区間で打ち消し合うので、続く坂の最大を添えて坂の強さを伝える。 */}
+      <span className={cn(textVariants({ variant: "hint" }), "inline-flex gap-2")}>
+        <span>{t("mean", { grade: formatGrade(mean) })}</span>
+        {segment.sustained_gradient_percent !== null && (
+          <span>{t("max", { grade: formatGrade(segment.sustained_gradient_percent) })}</span>
+        )}
       </span>
     </div>
   );

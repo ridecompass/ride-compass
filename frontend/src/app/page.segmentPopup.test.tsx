@@ -169,6 +169,41 @@ describe("区間の小窓", () => {
     );
   });
 
+  it("標高のタブは、区間の標高の形を区間の幅いっぱいに描き、平均勾配の言葉と、平均と最大の勾配を出す", async () => {
+    // ルートの2つ目の区間（点ごとの道のりはルートの始まりから）。登って下るので平均はほぼ0で、最大の勾配が坂を伝える。
+    const segment = makeRouteSegment({
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [0, 0, 10],
+          [0, 0.001, 25],
+          [0, 0.002, 10],
+        ],
+      },
+      point_distances_m: [10_000, 10_250, 10_500],
+      average_gradient_percent: 0.2,
+      sustained_gradient_percent: 6,
+    });
+    const { user } = renderHome();
+    jobs.respond([route("one", { segments: [makeRouteSegment(), segment] })], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
+
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[1], HERE);
+    await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.elevation") }));
+
+    const panel = screen.getByRole("tabpanel");
+    expect(panel).toHaveTextContent(translate("route.segment.slopeFlat"));
+    expect(panel).toHaveTextContent(translate("route.segment.mean", { grade: "+0.2%" }));
+    expect(panel).toHaveTextContent(translate("route.segment.max", { grade: "+6.0%" }));
+    // 形の線は区間の始まりを左端、終わりを右端に描く。
+    const line = panel.querySelector("svg path:last-child")!.getAttribute("d")!;
+    const xs = [...line.matchAll(/[ML](-?[\d.]+),/g)].map((match) => Number(match[1]));
+    const width = Number(panel.querySelector("svg")!.getAttribute("width"));
+    expect([xs[0], xs[xs.length - 1]]).toEqual([0, width]);
+  });
+
   it("小窓の中の(i)は、吹き出しを重ねずに、押すと小窓の中へ説明を展開する", async () => {
     const segment = makeRouteSegment({
       avoidance_stretches: [{ row_key: "highway.primary", level: "slight_avoid", distance_km: 0.3, seconds: 60 }],
