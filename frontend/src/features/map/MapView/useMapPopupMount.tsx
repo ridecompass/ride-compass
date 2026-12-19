@@ -10,12 +10,18 @@ import { visiblePadding } from "@/lib/routeFit";
 import { visibleScreenBox } from "@/features/map/MapView/mapCamera";
 import MapPopupContent, { type MapPopupContentProps } from "@/features/map/MapView/MapPopupContent";
 import { popupBesideLine, popupInsideVisible, type ScreenBox } from "@/features/map/MapView/popupPlacement";
+import { INSPECTED_POINT_EXTENT_PX } from "@/features/map/scene/groups/roadLines";
 import type { MapPopup, MapPopupControls, PopupTarget, Shape } from "@/features/map/MapView/useMapPopups";
 import type { SelectedRouteSegment } from "@/types/route";
 import { FloatingWindowBody, useEscapeToClose, useFloatingWindow } from "@/components/ui/windowLayers";
 
 /** 押した物と小窓の間を空ける幅（px）。 */
 const POPUP_GAP_PX = 8;
+
+/** 小窓と指す所の間（px）。地点・点の小窓は指す所に丸い印を描くので、印の分だけ離す。 */
+function popupGapOf(popup: MapPopup): number {
+  return popup.kind === "spot" || popup.kind === "point" ? POPUP_GAP_PX + INSPECTED_POINT_EXTENT_PX : POPUP_GAP_PX;
+}
 
 /** 小窓と地図の左右の枠の間に空ける幅（px）。 */
 const POPUP_EDGE_PX = 12;
@@ -113,7 +119,7 @@ export function useMapPopupMount(
       closeOnClick: false,
       maxWidth: POPUP_MAX_WIDTH,
       padding: visiblePadding(map.getCanvas()),
-      offset: POPUP_GAP_PX,
+      offset: popupGapOf(first),
     })
       .setLngLat(firstLngLat)
       .setDOMContent(container)
@@ -196,7 +202,7 @@ export function useMapPopupMount(
         popup.options.anchor = beside?.anchor;
         if (beside !== null) lngLat = beside.lngLat;
         popup.removeClassName(FREE_POPUP_CLASS);
-        popup.setOffset(POPUP_GAP_PX);
+        popup.setOffset(popupGapOf(current));
       } else placeFree(moved);
       popup.setLngLat(lngLat);
       const box = popupBox();

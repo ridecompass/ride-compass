@@ -83,8 +83,3 @@ export function roadFactRows(properties: RoadAtProperties): RoadFactRow[] {
   }
   return rows;
 }
-
-/** 上の帯に小さく添える、この道の事実の短い並び（値の呼び名と、当てはまる真偽の項目の名前）。 */
-export function roadFactSummary(properties: RoadAtProperties): string[] {
-  return roadFactRows(properties).map((row) => (row.present ? row.label : row.value));
-}

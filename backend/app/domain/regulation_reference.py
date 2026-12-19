@@ -1,7 +1,8 @@
-"""地図の参考の層: 警察の台帳（JARTIC）の写しの交通規制を、道路網の区間に当てたとおりに描くフィーチャーと、押したときの文。
+"""警察の台帳（JARTIC）の写しの交通規制を見せる: 地図の参考の層が道路網の区間に当てたとおりに描くフィーチャーと、道と区間の事実の
+「規制」に出す、規制1件の種類と効く時（`reference_note`）。
 
-ルートと所要時間は JARTIC の規制を読まない（`domain/traffic_regulation.py: RegulationSource`）。この層は見せるだけで、規制が通る時刻に
-効くかを判断しない——時間帯つきの規制もいつも描き、条件を文で出す。描くのは普通自転車も対象の組を持つ規制だけ。
+ルートと所要時間は JARTIC の規制を読まない（`domain/traffic_regulation.py: RegulationSource`）。見せるだけで、規制が通る時刻に
+効くかを判断しない——時間帯つきの規制もいつも描き、条件を文で出す。見せるのは普通自転車も対象の組を持つ規制だけ。
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -21,8 +22,6 @@ from app.domain.traffic_regulation import (
 
 #: タイルが規制の種類（`RegulationKind`の値）を載せるプロパティ。
 REFERENCE_KIND_PROPERTY = "reference-kind"
-#: 押したときに出す、規制1件の条件の文を載せるプロパティ。
-REFERENCE_TEXT_PROPERTY = "reference-text"
 
 _WEEKDAY_NAMES = "月火水木金土日"
 
@@ -84,10 +83,13 @@ def _slot_text(slot: RegulationSlot) -> str:
     return f"{text}（{excluded}を除く）" if excluded else text
 
 
-def reference_text(kind: RegulationKind, slots: Sequence[RegulationSlot]) -> str:
-    """規制1件の、普通自転車も対象の組の条件の文（例: 「通行止め: 月〜金 7:30〜9:00（自転車も対象）」）。組を持たない規制はいつも効く。"""
+def reference_note(kind: RegulationKind, slots: Sequence[RegulationSlot]) -> tuple[str, str] | None:
+    """規制1件の、種類の名前と、普通自転車も対象の組の効く時の文（例: (「通行止め」, 「月〜金 7:30〜9:00」)）。組を持たない規制は
+    いつも効く。いつでも普通自転車を対象にしない規制（`excepts_bicycles`）は見せないのでNone。"""
+    if excepts_bicycles(slots):
+        return None
     conditions = dict.fromkeys(_slot_text(slot) for slot in slots if slot.applies_to_bicycles) or {"いつも": None}
-    return f"{REGULATION_SPECS[kind].label}: {'／'.join(conditions)}（自転車も対象）"
+    return REGULATION_SPECS[kind].label, "／".join(conditions)
 
 
 def reference_features(hits: Iterable[ReferenceHit], slots: Mapping[str, Sequence[RegulationSlot]]
@@ -103,8 +105,7 @@ def reference_features(hits: Iterable[ReferenceHit], slots: Mapping[str, Sequenc
         key = f"{hit.regulation_id}/{hit.osm_way_id}/{hit.segment_index}"
         if excepts_bicycles(regulation_slots) or key in values:
             continue
-        properties: dict[str, str | float] = {
-            REFERENCE_KIND_PROPERTY: hit.kind.value, REFERENCE_TEXT_PROPERTY: reference_text(hit.kind, regulation_slots)}
+        properties: dict[str, str | float] = {REFERENCE_KIND_PROPERTY: hit.kind.value}
         if hit.highway is not None:
             properties[HIGHWAY_PROPERTY] = hit.highway
         if hit.place is RegulationPlace.EDGE and hit.forward is not None:

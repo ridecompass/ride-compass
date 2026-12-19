@@ -18,7 +18,7 @@ from app.domain.leg_costs import LegValues
 from app.domain.geo import compass_label
 from app.domain.graph import LeanEdge
 from app.domain.road_avoidance import AvoidanceLevel
-from app.domain.road_network import elevation_attribute
+from app.domain.road_network import elevation_attribute, reference_notes_along
 from app.domain.route_road_classes import SegmentClassReader
 from app.domain.route import (
     COST_SECONDS_DECIMALS,
@@ -339,6 +339,7 @@ def _build_segment_details(
         orientation.edges, line,
         [elevation_by_edge.get(edge.edge_id) for edge in orientation.edges],
         [road_classes.values_at(row, judgement) for row, judgement in zip(orientation.rows, judgements, strict=True)],
+        reference_notes_along(context.road.network, context.road.rows[orientation.rows].tolist(), directed=True),
     )
     segments = []
     for index, fact in enumerate(facts):

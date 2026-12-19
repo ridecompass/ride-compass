@@ -30,8 +30,8 @@ from app.domain.material_catalog import (
     material_value_sql,
 )
 from app.domain.region import BoundingBox
-from app.domain.regulation_reference import ReferenceHit
-from app.domain.road_network_build import HIT_BOTH_WAYS, TURN_COLUMNS, NetworkRegulations
+from app.domain.regulation_reference import ReferenceHit, reference_note
+from app.domain.road_network_build import HIT_BOTH_WAYS, TURN_COLUMNS, NetworkRegulations, ReferenceRegulations
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.traffic_regulation import (
     REGULATION_KINDS,
@@ -182,6 +182,16 @@ JOIN LATERAL {nodes_lookup_sql("rn.osm_node_id")} n ON true
 ORDER BY rn.osm_node_id
 """)
 
+#: 道路網の配列に置く、JARTIC の規制の当たり（`RoadGraphRepository.get_reference_regulations_of_network`）。条件の組を持たない規制の
+#: 文は種類だけで決まるので、種類を一緒に読む。
+_REFERENCE_NETWORK_HITS_SQL = text("""
+SELECT h.regulation_id, h.kind, h.osm_way_id, h.segment_index, h.forward, h.exit_osm_way_id, h.exit_segment_index
+FROM edge_traffic_regulations h
+WHERE h.regulation_id IN (SELECT regulation_id FROM traffic_regulations WHERE source = :source)
+""")
+#: `_REFERENCE_NETWORK_HITS_SQL`を流す1束の行数。
+_REFERENCE_HIT_CHUNK = 200_000
+
 #: 取込範囲全体の道路網（`infrastructure/road_network_assembly.py`）を作る読み出し。置き場の
 #: 形の署名はここから導く——材料の式を変えると、作り直すべき置き場が別名になる。較正値は文に値で入れず引数で渡す：
 #: 較正値は派生の世代に結ばれ（作り直すと世代が進む）、署名に値を入れると、値を変えてから作り直すまで読み手の
@@ -191,6 +201,7 @@ NETWORK_SQL_SOURCES = (
     _NETWORK_NODES_SQL,
     _EDGE_MATERIAL_ARRAYS_SQL,
     _EDGE_ELEVATION_PROFILES_SQL,
+    _REFERENCE_NETWORK_HITS_SQL,
 )
 
 def float_array(values: list) -> np.ndarray:
@@ -296,6 +307,40 @@ class RoadGraphRepository:
                 -1, len(SLOT_FIELDS)),
             turns=np.array([(*row[:5], index[row.regulation_id]) for row in turns], dtype=np.int64).reshape(-1, len(TURN_COLUMNS)),
         )
+
+    async def get_reference_regulations_of_network(self) -> ReferenceRegulations:
+        """道路網の配列に置く、区間と曲がる所に当たった JARTIC の規制のうち普通自転車も対象のもの。当たりは百万件を超えるので、
+        条件の組を持つ規制の文だけを先に作り、当たりは束ごとに流して配列へ書く（組を持たない規制はいつも効く）。"""
+        source: dict[str, object] = {"source": RegulationSource.JARTIC.value}
+        slots: dict[str, list[RegulationSlot]] = {}
+        for row in await self._session.execute(text(
+                f"SELECT regulation_id, {', '.join(SLOT_FIELDS)} FROM traffic_regulation_slots WHERE regulation_id IN"
+                " (SELECT regulation_id FROM traffic_regulations WHERE source = :source) ORDER BY regulation_id, slot"), source):
+            slots.setdefault(row.regulation_id, []).append(RegulationSlot(*row[1:]))
+        notes: dict[tuple[str, str], int] = {}
+
+        def note_index(kind: str, regulation_slots: Sequence[RegulationSlot]) -> int:
+            note = reference_note(RegulationKind(kind), regulation_slots)
+            return -1 if note is None else notes.setdefault(note, len(notes))
+
+        note_of_slotted = {regulation_id: note_index(kind, slots[regulation_id]) for regulation_id, kind in (await self._session.execute(text(
+                               "SELECT regulation_id, kind FROM traffic_regulations WHERE regulation_id = ANY(:ids)"),
+                               {"ids": list(slots)})).all()}
+        del slots
+        columns: list[list[np.ndarray]] = [[] for _ in range(6)]
+        async for chunk in self._stream(_REFERENCE_NETWORK_HITS_SQL, _REFERENCE_HIT_CHUNK, source):
+            note = np.array([note_of_slotted[row.regulation_id] if row.regulation_id in note_of_slotted
+                             else note_index(row.kind, ()) for row in chunk], dtype=np.int32)
+            keep = note >= 0
+            for column, values in zip(columns, (
+                    [row.osm_way_id for row in chunk], [row.segment_index for row in chunk],
+                    [HIT_BOTH_WAYS if row.forward is None else int(row.forward) for row in chunk],
+                    [-1 if row.exit_osm_way_id is None else row.exit_osm_way_id for row in chunk],
+                    [-1 if row.exit_segment_index is None else row.exit_segment_index for row in chunk], note), strict=True):
+                column.append(np.asarray(values, dtype=np.int64)[keep])
+        way, segment, forward, exit_way, exit_segment, hit_note = (
+            np.concatenate(column) if column else np.zeros(0, dtype=np.int64) for column in columns)
+        return ReferenceRegulations(way, segment, forward, exit_way, exit_segment, hit_note, tuple(notes))
 
     async def get_reference_regulations(self, bbox: BoundingBox, *, points: bool
                                         ) -> tuple[list[ReferenceHit], dict[str, list[RegulationSlot]]]:

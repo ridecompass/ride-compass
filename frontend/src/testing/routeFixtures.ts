@@ -146,6 +146,7 @@ export function makeRouteSegment(overrides: Partial<RouteSegmentDetail> = {}): R
       burden_seconds: 0,
     },
     lens_seconds_per_km: null,
+    regulations: [],
     average_gradient_percent: null,
     sustained_gradient_percent: null,
     road_classes: {},

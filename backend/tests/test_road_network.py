@@ -28,7 +28,7 @@ from hypothesis import strategies as st
 
 from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.road_classes import class_material_id
-from app.domain.road_network_build import filled_bearings
+from app.domain.road_network_build import ReferenceRegulations, filled_bearings
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, LatLonPoint, km_per_degree_longitude, to_degrees
 from app.domain.road_network import (
     bbox_covering_edges,
@@ -36,7 +36,9 @@ from app.domain.road_network import (
     edge_row_of,
     edge_shape,
     elevation_attribute,
+    HIT_BOTH_WAYS,
     material_arrays_of,
+    reference_notes_along,
     road_class_columns,
     rows_in_bbox,
     rows_in_disc,
@@ -45,6 +47,7 @@ from app.domain.road_network import (
 )
 from app.domain.region import SearchDisc
 from tests.east_west_network import EDGES, NODES, network
+from tests.road_network_fixture import road_network
 from tests.road_class_fixture import classification, fact_is, road_classes
 from tests.tuning_fixture import TUNED
 
@@ -265,3 +268,28 @@ def test_only_an_edge_whose_shape_gives_no_bearing_faces_from_its_start_node_to_
 
     assert bearing[0] == 10.0
     assert bearing[1] == pytest.approx(90.0, abs=0.01)  # 東の頂点へ向かう
+
+
+#: 道1（区間0・1）と道2（区間0）がつながる道と、そこへ当てた台帳の写しの規制。道1区間0の一方通行は道の形の向きに効き、
+#: 通行止めは両向きに効く。曲がる所の規制は道1区間1から道2区間0へ入るときだけ効く。
+_REFERENCE_NOTES = (("一方通行", "いつも"), ("通行止め", "月〜金 7:30〜9:00"), ("指定方向外進行禁止", "いつも"))
+_REFERENCES = ReferenceRegulations(
+    hit_way=np.array([1, 1, 1, 1]), hit_segment=np.array([0, 0, 1, 1]), hit_forward=np.array([1, HIT_BOTH_WAYS, HIT_BOTH_WAYS, 1]),
+    hit_exit_way=np.array([-1, -1, -1, 2]), hit_exit_segment=np.array([-1, -1, -1, 0]), hit_note=np.array([0, 1, 1, 2]),
+    notes=_REFERENCE_NOTES)
+
+
+@pytest.mark.parametrize(("path", "ridden", "pressed"), [
+    ([(1, 0, True), (1, 1, True), (2, 0, True)], [(0, 1), (1, 2), ()], [(0, 1), (1, 2), ()]),
+    ([(2, 0, False), (1, 1, False), (1, 0, False)], [(), (1,), (1,)], [(), (1, 2), (0, 1)]),
+], ids=["一方通行の向きに走り、規制のある曲がる先へ入る", "逆向きに走り、曲がる先へは入らない"])
+def test_the_reference_regulations_along_roads_follow_the_way_they_are_ridden(path, ridden, pressed):
+    """ルートの区間（`directed`）は、走る向きに効く規制と、ルートが実際に曲がる所の規制だけを数える——正しい向きに走る一方通行や
+    曲がらない交差点の規制を出すと、ルートが規制を破るように読める。押した道は、向きが決まらないので全部を数える。同じ規制は1つ。"""
+    network = road_network({1: (35.0, 139.000), 2: (35.0, 139.001), 3: (35.0, 139.002), 4: (35.0, 139.003)},
+                           {(1, 0): (1, 2), (1, 1): (2, 3), (2, 0): (3, 4)}, references=_REFERENCES)
+    rows = [edge_row_of(network, way, segment, forward) for way, segment, forward in path]
+
+    for directed, expected in ((True, ridden), (False, pressed)):
+        assert reference_notes_along(network, rows, directed=directed) == [
+            tuple(_REFERENCE_NOTES[note] for note in notes) for notes in expected]

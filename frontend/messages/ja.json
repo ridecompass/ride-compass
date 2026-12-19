@@ -309,12 +309,14 @@
       "tab": {
         "elevation": "標高",
         "burden": "負荷",
-        "road": "道路"
+        "road": "道路",
+        "regulation": "規制"
       },
       "tabUsage": {
         "elevation": "この区間の標高の形と、坂の言葉・勾配を出します。次に押した区間もこのタブで開きます。",
         "burden": "この区間で1分以上効いている負荷を、大きい順に出します。次に押した区間もこのタブで開きます。",
-        "road": "この区間の道の種類・路面等の区分と、区間に占める長さを出します。次に押した区間もこのタブで開きます。"
+        "road": "この区間の道の種類・路面等の区分と、区間に占める長さを出します。次に押した区間もこのタブで開きます。",
+        "regulation": "この区間にかかる交通規制（警察の台帳の写し）を、種類と効く時で出します。次に押した区間もこのタブで開きます。"
       },
       "roadUnknown": "道の種類の情報なし",
       "roadLevel": "（{level}）",
@@ -325,6 +327,10 @@
       "burdenAvoidance": "好む・避ける道",
       "burdenRest": "ほか{count, number}種類",
       "burdenNone": "1分以上の負荷なし",
+      "regulationNone": "規制の記録なし",
+      "regulationRest": "ほか{count, number}件",
+      "regulationReference": "参考（ルートは読まない）",
+      "regulationReferenceNotice": "警察の台帳（JARTIC）の写しで参考です。ルートはこの規制を読みません。現地の標識に従ってください。",
       "along": "{label}沿い",
       "mean": "平均 {grade}",
       "max": "最大 {grade}",
@@ -929,7 +935,6 @@
     "popup": {
       "focus": "この地点を地図の中心に表示",
       "focusUsage": "地図を動かして、この道や地点を画面に収めます。道や地点を押して詳細を開いただけでは、地図は動きません。",
-      "regulationHeader": "規制の詳細の見出し",
       "pointHeader": "地点の詳細の見出し",
       "sourceKey": "元データ",
       "sourceKeyUsage": "この点の元データの鍵を、元の表記のまま開きます。点の情報が違うとき、元データの側で同じ点を引けます。",

@@ -100,8 +100,6 @@ export default function MapPopupContent({
           spotArea({ latitude: popup.lngLat[1], longitude: popup.lngLat[0] }, (title) => (
             <SpotContent at={popup.lngLat} title={title} spot={spot} />
           ))
-        ) : popup.kind === "regulation" ? (
-          <RegulationContent layerId={popup.layerId} texts={popup.texts} />
         ) : (
           <PointContent
             key={popup.facilities.map(({ key }) => key).join("\n")}
@@ -112,27 +110,6 @@ export default function MapPopupContent({
           />
         )}
       </PopupHeaderAction.Provider>
-    </div>
-  );
-}
-
-/** 規制の層`layerId`の小窓の中身: 層の名前（チップの名前と同じ）と、層の宣言の断りを開く(i)と、規制1件ずつの条件の文。 */
-function RegulationContent({ layerId, texts }: { layerId: string; texts: readonly string[] }) {
-  const label = mapDisplay.layers.find((layer) => layer.id === layerId)?.label ?? "";
-  const notice = REGULATION_LAYERS.find((layer) => layer.id === layerId)?.tap?.notice;
-  const t = useTranslations("map.popup");
-  const tCommon = useTranslations("common");
-  return (
-    <div className="flex flex-col gap-1">
-      <PopupHeader label={t("regulationHeader")}>
-        <span className={textVariants({ variant: "heading" })}>{label}</span>
-        {notice && <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: label })}>{notice}</InfoPopover>}
-      </PopupHeader>
-      <List textRows>
-        {texts.map((text) => (
-          <li key={text}>{text}</li>
-        ))}
-      </List>
     </div>
   );
 }

@@ -34,7 +34,7 @@ from app.domain.road_classes import (
 from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS, draws_dense_points
 from app.domain.road_network import (
     MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_facts, edge_key, edge_row_of, elevation_attribute, key_row_ranges,
-    key_rows, lean_edge_at,
+    key_rows, lean_edge_at, reference_notes_along,
 )
 from app.domain.route import (
     SectionFacts, concat_edge_geometries, facts_of_edges, merge_section_facts, steepest_grade_percent,
@@ -469,6 +469,7 @@ def feature_rows(network: RoadNetwork, key: str) -> list[int] | None:
 def feature_section(network: RoadNetwork, rows: list[int], classes: SegmentClassReader) -> SectionFacts:
     """区間の行`rows`（`feature_rows`）をつないだ道の事実。ルートの区間と同じ部品（`domain/route.py: facts_of_edges`・
     `merge_section_facts`）で作る。道の区分は、区間の行を昇順に切り出した`classes`から、時刻で変わる規制を見込まずに読む。
+    台帳の写しの規制は、区間に当たったものを向きによらず全部出す。
     走る向きが決まらないので、続く坂は登りと下りのうち急なほうの大きさ（`domain/route.py: steepest_grade_percent`）にする。"""
     edges = [lean_edge_at(network, row) for row in rows]
     geometry, offsets, distances = concat_edge_geometries(edges)
@@ -476,7 +477,7 @@ def feature_section(network: RoadNetwork, rows: list[int], classes: SegmentClass
     elevations = [elevation_attribute(network, row, edge.edge_id) for row, edge in zip(rows, edges, strict=True)]
     facts = merge_section_facts(facts_of_edges(
         edges, (geometry["coordinates"], distances, offsets), elevations,
-        [classes.values_at(position[row], None) for row in rows],
+        [classes.values_at(position[row], None) for row in rows], reference_notes_along(network, rows, directed=False),
     ))
     steepest = [grade for elevation in elevations if (grade := steepest_grade_percent(elevation)) is not None]
     return facts.model_copy(update={"sustained_gradient_percent": max(steepest, default=None)})

@@ -1559,6 +1559,13 @@ export interface components {
                 [key: string]: "pass" | "slight_prefer" | "prefer" | "slight_avoid" | "avoid" | "exclude";
             };
         };
+        /** RegulationNote */
+        RegulationNote: {
+            /** Label */
+            label: string;
+            /** When */
+            when: string;
+        };
         /** RideBandMark */
         RideBandMark: {
             /**
@@ -2056,6 +2063,8 @@ export interface components {
             road_classes: {
                 [key: string]: components["schemas"]["RoadClassStretch"][];
             };
+            /** Regulations */
+            regulations: components["schemas"]["RegulationNote"][];
             /** Estimated Arrival Time */
             estimated_arrival_time: string | null;
             penalty: components["schemas"]["PenaltyBreakdown"];
@@ -2122,6 +2131,8 @@ export interface components {
             road_classes: {
                 [key: string]: components["schemas"]["RoadClassStretch"][];
             };
+            /** Regulations */
+            regulations: components["schemas"]["RegulationNote"][];
         };
         /** SucceededRunCounts */
         SucceededRunCounts: {

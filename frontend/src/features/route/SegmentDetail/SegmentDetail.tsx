@@ -59,9 +59,9 @@ export function SectionOnMapButton({ onMap }: { onMap: SectionOnMap }) {
 }
 
 const TAB_STORAGE_KEY = "ridecompass:segment-detail-tab";
-const TABS = ["elevation", "burden", "road"] as const;
+const TABS = ["elevation", "burden", "road", "regulation"] as const;
 /** ルートで決まるもの（負荷）を持たない道の並びのタブ。 */
-const FACT_TABS = ["elevation", "road"] as const;
+const FACT_TABS = ["elevation", "road", "regulation"] as const;
 type SegmentTab = (typeof TABS)[number];
 /** 「道」と「負荷」のタブに並べる行の数の上限。タブの中身の高さを、どの区間・どのタブでも同じにする。 */
 const MAX_ROWS = 4;
@@ -101,10 +101,34 @@ function elevationPath(segment: SectionFacts): string | null {
     .join(" ");
 }
 
-function RoadTab({ rows }: { rows: readonly SegmentRoadRow[] }) {
+/** 道の事実の行（「路面 アスファルト」の項目と値）。 */
+export interface RoadFactLine {
+  readonly label: string;
+  readonly value: string;
+}
+
+function RoadTab({ rows, facts }: { rows: readonly SegmentRoadRow[]; facts: readonly RoadFactLine[] }) {
+  const t = useTranslations("route.segment");
+  return (
+    <div className="flex flex-col gap-1">
+      {rows.length === 0 ? <p className="text-muted">{t("roadUnknown")}</p> : <RoadRows rows={rows} />}
+      {facts.length > 0 && (
+        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
+          {facts.map((fact) => (
+            <div key={fact.label} className="contents">
+              <dt className="text-muted">{fact.label}</dt>
+              <dd className="m-0 truncate">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
+function RoadRows({ rows }: { rows: readonly SegmentRoadRow[] }) {
   const t = useTranslations("route.segment");
   const { map_layers: roadLayers, avoidance } = useClientConfig().roadClasses;
-  if (rows.length === 0) return <p className="text-muted">{t("roadUnknown")}</p>;
   return (
     <ul className="flex flex-col gap-0.5">
       {rows.map((row, index) => {
@@ -140,6 +164,44 @@ function RoadTab({ rows }: { rows: readonly SegmentRoadRow[] }) {
         );
       })}
     </ul>
+  );
+}
+
+/** 「規制」のタブに並べる規制の数の上限（下の断りの行の分を空ける）。 */
+const MAX_REGULATION_ROWS = MAX_ROWS - 1;
+
+/** 道の並びに当たった警察の台帳の写しの規制を、1件1行の種類と効く時で並べ、参考であることを1回だけ断る。 */
+function RegulationTab({ segment }: { segment: SectionFacts }) {
+  const t = useTranslations();
+  const rows = segment.regulations;
+  const shown = rows.length > MAX_REGULATION_ROWS ? rows.slice(0, MAX_REGULATION_ROWS - 1) : rows;
+  return (
+    <div className="flex flex-col gap-1">
+      {rows.length === 0 ? (
+        <p className="text-muted">{t("route.segment.regulationNone")}</p>
+      ) : (
+        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-0.5">
+          {shown.map((row) => (
+            <div key={`${row.label}\n${row.when}`} className="contents">
+              <dt className="font-bold whitespace-nowrap">{row.label}</dt>
+              <dd className="m-0 truncate">{row.when}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {shown.length < rows.length && (
+        <p className="text-muted">{t("route.segment.regulationRest", { count: rows.length - shown.length })}</p>
+      )}
+      <span className={textVariants({ variant: "hint" })}>
+        <InfoPopover
+          label={t("route.segment.regulationReference")}
+          labelClassName="inline-flex items-center gap-1"
+          triggerAriaLabel={t("common.infoOf", { name: t("route.segment.regulationReference") })}
+        >
+          {t("route.segment.regulationReferenceNotice")}
+        </InfoPopover>
+      </span>
+    </div>
   );
 }
 
@@ -208,13 +270,15 @@ function BurdenTab({ segment }: { segment: RouteSegmentDetail }) {
   );
 }
 
-/** 選んだ区間の小窓。上の帯に到着予定、その下に標高グラフの段と同じ「標高・負荷・道路」のタブ。1つのタブは1つのことだけを1つの形で
- * 見せ（標高＝区間の標高の形と坂の言葉、負荷＝分に丸めて1分以上の種類と分、道路＝区分と占める長さ）、タブの中身の高さはどのタブ・どの区間でも同じにする——
+/** 選んだ区間の小窓。上の帯に到着予定、その下に「標高・負荷・道路・規制」のタブ。1つのタブは1つのことだけを1つの形で
+ * 見せ（標高＝区間の標高の形と坂の言葉、負荷＝分に丸めて1分以上の種類と分、道路＝区分と占める長さ、規制＝区間にかかる警察の台帳の
+ * 写しの規制の種類と効く時）、タブの中身の高さはどのタブ・どの区間でも同じにする——
  * 区間を押し比べても小窓の大きさが変わらない。選んだタブは端末に覚え、次に押した区間でも同じタブで開く。 */
 export default function SegmentDetail({
   segment,
   layers,
   label,
+  facts = [],
   children,
 }: {
   /** ルートの区間か、地図で押した道の事実（届く前はnullで、上の帯だけを出す）。押した道はルートで決まるもの（到着予定・負荷・
@@ -224,6 +288,8 @@ export default function SegmentDetail({
   layers: readonly ProfileLayer[];
   /** 上の帯の名前（読み上げ）。省くと区間の詳細。 */
   label?: string;
+  /** 「道路」のタブの区分の下に並べる道の事実（押した道の路面等）。 */
+  facts?: readonly RoadFactLine[];
   /** 上の帯の頭に置くもの（押した道の線の見本と名前）。 */
   children?: ReactNode;
 }) {
@@ -282,7 +348,7 @@ export default function SegmentDetail({
           </TabsList>
           <div className="mt-1.5 h-[6.25rem] overflow-hidden">
             <TabsContent value="road">
-              <RoadTab rows={roads} />
+              <RoadTab rows={roads} facts={facts} />
             </TabsContent>
             <TabsContent value="elevation">
               <ElevationTab segment={segment} signed={route !== null} />
@@ -292,6 +358,9 @@ export default function SegmentDetail({
                 <BurdenTab segment={route} />
               </TabsContent>
             )}
+            <TabsContent value="regulation">
+              <RegulationTab segment={segment} />
+            </TabsContent>
           </div>
         </Tabs>
       )}
