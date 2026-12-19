@@ -20,7 +20,8 @@
 | `features/map/useShownDataStatus.ts` | 一覧の行とレンズのピルが描く取得の状態。待ちは少し続いてから出す（下記「レイヤーのデータ取得状態（地図上チップの状態ドット）」） |
 | `features/map/MapOverlayControls/LegendDetails.tsx` | ▾の中の凡例の内訳（`features/map/MapOverlayControls/LegendDetails.tsx: LegendFilterSummaryAxis`）と、地図と同じ形の色見本。`features/map/MapOverlayControls/LegendDetails.tsx: axisId`を持つ軸はその場で絞り込める |
 | `features/map/MapOverlayControls/AvoidanceLevelChecks.tsx` | 道路の色を避け方ごとにしている間の、避け方の段ごとのチェックと全部の段のチェックの並び。押した段の名前を短く出す（下記「道路の色」） |
-| `features/map/view/avoidanceLevelChecks.ts` | 段ごとのチェックの状態を、出している層の凡例の行のうち今その段の行のチェックから読み（`features/map/view/avoidanceLevelChecks.ts: levelChecksOf`）、押したあとに隠す行を返す（`features/map/view/avoidanceLevelChecks.ts: hiddenAfterLevelCheck`）。段ごとに別の値を覚えない |
+| `features/map/view/avoidanceLevelChecks.ts` | 段ごとのチェックの状態を、凡例で隠す鍵の保存先に覚えた塗らない段から読み（`features/map/view/avoidanceLevelChecks.ts: levelChecksOf`）、押したあとの塗らない段を返す（`features/map/view/avoidanceLevelChecks.ts: hiddenAfterLevelCheck`） |
+| `features/map/view/useRoadAvoidanceColoring.ts` | 道路の色を避け方ごとにするか（一覧の切り替えと道路タブの「地図に表示」）と、している間に地図の道へ塗る避け方・層の表示・段ごとのチェック（下記「道路の色」） |
 | `features/map/MapOverlayControls/ItemChooser.tsx`・`useOverlayGroupChoices.ts` | 群ごとに一覧へ並べる項目を選ぶ一覧と、群のたたみ・外した項目の保存（下記「最上位グルーピング」の保存の鍵） |
 | `features/map/scene/legends.ts` | 上の宣言から凡例の行を作る（色と分類の正本はグループにしかない）。災害チップの要素ごとの表示切替の行も、源泉の要素の宣言（backend `domain/weather_elements.py: WEATHER_ELEMENTS`の`features/map/scene/legends.ts: label`、色見本は塗る段`level_scale`）から作る |
 | `lib/mapDisplay/legendFilter.ts` | 凡例の行の型（`lib/mapDisplay/legendFilter.ts: LegendEntry`）と、凡例で隠した行を落とす絞り込み式の組み立て（ルート線のモードが使う） |
@@ -130,7 +131,7 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 凡例の行と同じなので、別のタブに同じ並びを持たない）。避け方はここでは変えない——避け方はルートを変え、凡例のチェックは地図の見え方だけを変える。
 
 - **切り替え**: 道路タブに避け方の行のある層（画面の設定の`road_classes.avoidance.rows`の`section`が層のid）を持つ群の見出しの下に、
-  「道路の色」（種類ごと／避け方ごと）を置く（`MapOverlayControls.tsx`の`roadColoring`）。選んだ分け方は端末に覚える（`useMapView.ts`）。
+  「道路の色」（種類ごと／避け方ごと）を置く（`MapOverlayControls.tsx`の`roadColoring`）。選んだ分け方は端末に覚える（`features/map/view/useRoadAvoidanceColoring.ts`）。
 - **避け方ごと**: 出している層の道（凡例で隠した行を除く）を、道路タブの今の避け方の色で塗り、層の区分の色の線は描かない
   （[地図: 静的レイヤー](static-map-layers.md)の「道路タブの避け方」）。凡例は地図が塗るものだけを並べ（避け方の行の無い区分と区分の外の
   行は出さない）、見本を避け方の色にし、行の右に避け方の名前を同じ行に添え、層の説明は避け方の色で描くことを言う文にする
@@ -140,9 +141,9 @@ ONにしても何も塗られない。「データが無い地域」と区別で
   歩行者用の道は、宣言の段（`mapDisplay.footpath.avoidanceLevel`。ルートは通らない）の色で塗り、凡例にその段の名前を添える。
 - **段ごとのチェック**: 避け方ごとの間は、切り替えの下に、避け方の段ごとのチェックを道路タブの目盛りと同じ並び（画面の設定の段の並び）で
   1本の線の上に並べ、仕切りの右に全部の段のチェックを置く（`MapOverlayControls/AvoidanceLevelChecks.tsx`。「なるべく避ける
-  だけ」を、凡例の行を1つずつ外さずに選ぶ）。段のチェックは別の値を覚えず、出している避け方の層の凡例の行のうち今その段の行のチェックを
-  まとめて読み書きする（全部出ていれば入り、一部なら一部の印、その段の行が無ければ押せない。`view/avoidanceLevelChecks.ts`）。
-  道路タブで避け方を変えても、凡例の行のチェックは付け直さない。チェックは段の色で、名前は長押しの説明と読み上げに持ち、押したときだけ
+  だけ」を、凡例の行を1つずつ外さずに選ぶ）。段のチェックは、道に当たる行の段を組んだ段がその段になる道を塗るかで、凡例の行のチェックは
+  変えない（行の段で選ぶと、2つ以上の行に当たる道が組んだ段の色で塗られ、選んだ段と違う色の道が残る）。塗らない段は凡例で隠す鍵の保存先に
+  覚え（既定は全部の段を塗る。`view/avoidanceLevelChecks.ts`）、道路タブで避け方を変えても付け直さない。チェックは段の色で、名前は長押しの説明と読み上げに持ち、押したときだけ
   押したチェックの上に短く出す（6つの段の名前を並べると、スマホの一覧の幅に1行で収まらない）。
   警察の規制情報は分け方によらない。
 - **行き来**: 避け方ごとの間は、群の末尾の「避け方を変える」が一覧を閉じてルート設定の道路タブを開く。道路タブの先頭の「地図に表示」を

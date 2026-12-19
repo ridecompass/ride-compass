@@ -189,10 +189,10 @@ function anyRowExpression(rows: readonly ChoiceRow[]): unknown {
   return ["any", ...rows.map((row) => hasMemberExpression(valueOf(row.section), row.classKey))];
 }
 
-/** 道ごとの段の色の式。全部の行（`shown`によらない）を数える: 層（`section`）の中は当たる行の段のうち強いもの（`strength`）を
- * 取り、層どうしは段の数（`step`）を足して、配られた段の数の両端で止めた段の色。段の数の無い段（通らない）の行に当たる道は、その段の色。
+/** 道ごとの組んだ段の鍵の式。全部の行（`shown`によらない）を数える: 層（`section`）の中は当たる行の段のうち強いもの（`strength`）を
+ * 取り、層どうしは段の数（`step`）を足して、配られた段の数の両端で止めた段。段の数の無い段（通らない）の行に当たる道は、その段。
  * 探索の倍率の段と同じ答えになることは、backend が出す表（`road-avoidance-expectations.json`）の全行で確かめる。 */
-function avoidanceColorExpression(choice: AvoidanceChoice): unknown {
+function avoidanceLevelExpression(choice: AvoidanceChoice): unknown {
   const rowsOf = (level: ChoiceRow["level"], section?: string) =>
     choice.rows.filter((row) => row.level === level && (section === undefined || row.section === section));
   // 層ごとの、取った段の数（強い段から当てる。当たらなければ0）。
@@ -205,15 +205,18 @@ function avoidanceColorExpression(choice: AvoidanceChoice): unknown {
   });
   const steps = choice.levels.flatMap(({ step }) => (step === null ? [] : [step]));
   const sum = sectionSteps.length <= 1 ? (sectionSteps[0] ?? 0) : ["+", ...sectionSteps];
-  const byStep = [
-    "match",
-    ["max", Math.min(...steps), ["min", Math.max(...steps), sum]],
-    ...choice.levels.flatMap(({ step, color }) => (step === null ? [] : [step, color])),
-    palette.semantic.hidden,
-  ];
-  const absolute = choice.levels.flatMap(({ key, step, color }) => {
+  const byStep =
+    steps.length === 0
+      ? ""
+      : [
+          "match",
+          ["max", Math.min(...steps), ["min", Math.max(...steps), sum]],
+          ...choice.levels.flatMap(({ key, step }) => (step === null ? [] : [step, key])),
+          "",
+        ];
+  const absolute = choice.levels.flatMap(({ key, step }) => {
     const rows = step === null ? rowsOf(key) : [];
-    return rows.length === 0 ? [] : [anyRowExpression(rows), color];
+    return rows.length === 0 ? [] : [anyRowExpression(rows), key];
   });
   return absolute.length === 0 ? byStep : ["case", ...absolute, byStep];
 }
@@ -338,17 +341,33 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
   // 覆う幅を足す。
   const tracksSpread = 2 * Math.max(0, ...offsets.map(Math.abs));
   const shownRows = state.avoidance.rows.filter((row) => row.shown);
+  const avoidanceLevel = avoidanceLevelExpression(state.avoidance);
   const width = state.basemapRoadWidth;
   layers.push({
     ...line,
     role: ROAD_AVOIDANCE_ROLE,
     paint: {
-      // 描くのは塗る行（`shown`）のどれかに当たる道だけ（下の絞り込み）。
-      "line-color": shownRows.length === 0 ? palette.semantic.hidden : avoidanceColorExpression(state.avoidance),
+      // 描くのは塗る行（`shown`）のどれかに当たり、組んだ段が塗る段（`shown`）の道だけ（下の絞り込み）。
+      "line-color":
+        shownRows.length === 0
+          ? palette.semantic.hidden
+          : [
+              "match",
+              avoidanceLevel,
+              ...state.avoidance.levels.flatMap(({ key, color }) => [key, color]),
+              palette.semantic.hidden,
+            ],
       ...(width === null ? {} : { "line-width": width((widthPx) => widthPx + tracksSpread) }),
       "line-opacity": 1,
     },
-    filter: anyRowExpression(shownRows) as FilterSpecification,
+    filter: [
+      "all",
+      anyRowExpression(shownRows),
+      valueInExpression(
+        avoidanceLevel,
+        state.avoidance.levels.flatMap(({ key, shown }) => (shown ? [key] : [])),
+      ),
+    ] as unknown as FilterSpecification,
     visible: state.avoidanceShown,
   });
 

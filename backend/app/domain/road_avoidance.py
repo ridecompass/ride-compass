@@ -4,6 +4,7 @@
 法の決まりの通行禁止（交通規制の種類に当たるものも）は段を選べず、いつも探索から除く（`domain/hard_filters.py`）。
 """
 
+import bisect
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -54,13 +55,27 @@ def level_multipliers(tuning: Tuning) -> dict[AvoidanceLevel, float]:
     }
 
 
+#: 倍率の対数の絶対値を同じ強さと見る相対の幅。10進で逆数の組の較正値が浮動小数で分かれる差（数ulp）より広く、較正値として
+#: 意味のある差より狭い。
+SAME_STRENGTH_TOLERANCE = 1e-9
+
+
 def level_strengths(multipliers: Mapping[AvoidanceLevel, float]) -> dict[AvoidanceLevel, int]:
-    """段→強さの順位（大きいほど強い）。強さは「通る」から所要時間を変える大きさ（倍率の対数の絶対値。「通らない」は何より強い）で、
-    好む側と避ける側で同じなら避ける側を強くする。同じ強さの段は同じ順位。較正値は10進で入るので、対数は丸めて比べる（10進で
-    逆数の組が、浮動小数の誤差で分かれない）。"""
-    def strength(level: AvoidanceLevel) -> tuple[float, bool]:
-        multiplier = multipliers[level]
-        return round(abs(math.log(multiplier)), 9), multiplier > 1
+    """段→強さの順位（大きいほど強い）。段の強さを決めるのはここだけ。強さは「通る」から所要時間を変える大きさ（倍率の対数の
+    絶対値。「通らない」は何より強い）で、好む側と避ける側で同じなら避ける側を強くする。同じ強さの段は同じ順位。大きさの差が
+    `SAME_STRENGTH_TOLERANCE`に収まる段は同じ強さと見る（10進で逆数の組が、浮動小数の誤差で分かれない。決まった桁へ丸めると、
+    丸めの境を挟む組が分かれる）。"""
+    def magnitude(level: AvoidanceLevel) -> float:
+        return abs(math.log(multipliers[level]))
+
+    # 同じ強さの組の、一番小さい大きさ（小さい順）。
+    groups: list[float] = []
+    for value in sorted(map(magnitude, multipliers)):
+        if not groups or not math.isclose(value, groups[-1], rel_tol=SAME_STRENGTH_TOLERANCE):
+            groups.append(value)
+
+    def strength(level: AvoidanceLevel) -> tuple[int, bool]:
+        return bisect.bisect_right(groups, magnitude(level)) - 1, multipliers[level] > 1
 
     order = sorted({strength(level) for level in multipliers})
     return {level: order.index(strength(level)) for level in multipliers}

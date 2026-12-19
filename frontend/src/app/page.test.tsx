@@ -370,24 +370,20 @@ describe("ルートを作る", () => {
     await user.click(within(list()).getByRole("checkbox", { name: "砂利" }));
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
 
-    // 段ごとのチェックは、出している層のその段の行のチェックをまとめて切り替え、押した段の名前を短く出す。右端は全部の段。
+    // 段ごとのチェックは、組んだ段がその段になる道を塗るかで、凡例の行のチェックは変えない。押した段の名前を短く出す。右端は全部の段。
     const levels = () => within(list()).getByRole("group", { name: translate("map.overlay.levelChecks") });
-    const level = (key: "prefer" | "pass" | "avoid") =>
-      within(levels()).getByRole("checkbox", { name: avoidanceLevelName(key) });
+    const level = (key: "pass" | "avoid") => within(levels()).getByRole("checkbox", { name: avoidanceLevelName(key) });
     const allLevels = () => within(levels()).getByRole("checkbox", { name: translate("map.overlay.allLevels") });
     const row = (label: string) => within(list()).getByRole("checkbox", { name: label });
-    expect(level("avoid")).toBeChecked();
-    expect(level("pass")).not.toBeChecked();
-    expect(level("prefer")).toBeDisabled();
-    expect(allLevels()).toHaveAttribute("aria-checked", "mixed");
+    expect(level("pass")).toBeChecked();
+    expect(allLevels()).toBeChecked();
     await user.click(allLevels());
-    expect(row("舗装")).toBeChecked();
-    await user.click(allLevels());
-    expect(row("砂利")).not.toBeChecked();
+    expect(level("avoid")).not.toBeChecked();
+    expect(row("砂利")).toBeChecked();
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
     await user.click(level("avoid"));
     expect(within(levels()).getByText(avoidanceLevelName("avoid"))).toBeInTheDocument();
-    expect(row("砂利")).toBeChecked();
+    expect(allLevels()).toHaveAttribute("aria-checked", "mixed");
     expect(row("舗装")).not.toBeChecked();
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
 

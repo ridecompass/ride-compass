@@ -72,9 +72,9 @@ interface RoadColoringControl {
   layerIds: readonly string[];
   /** ルート設定の道路タブを開く。 */
   onOpenRoadTab: () => void;
-  /** 避け方ごとの間の、段ごとのチェックと全部の段のチェック（出している層の凡例の行をまとめて切り替える）。 */
+  /** 避け方ごとの間の、段ごとのチェックと全部の段のチェック（組んだ段がその段になる道を塗るか）。 */
   levels: readonly LevelCheck[];
-  allLevels: LevelCheckState | null;
+  allLevels: LevelCheckState;
   onLevelCheck: (level: AvoidanceLevel | null, on: boolean) => void;
 }
 

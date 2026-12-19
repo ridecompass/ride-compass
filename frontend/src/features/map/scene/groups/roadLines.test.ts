@@ -162,6 +162,16 @@ describe("道路タブの段", () => {
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", SHOWN), false)).toBeNull();
   });
 
+  it("段のチェックは組んだ段で絞る: 行の段と組んだ段が違う道（砂利を好み幹線をなるべく避けて通る）は、組んだ段を隠すと消え、行の段を隠しても残る", () => {
+    const chosen = { "surface.gravel": "prefer" } as const;
+    const hiding = (level: string) => paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", SHOWN, [level]));
+    const unset = palette.semantic.road_avoidance_unset;
+
+    expect(hiding("pass")?.slice(0, 2)).toEqual([colorOf("prefer"), null]);
+    expect(hiding("prefer")?.slice(0, 2)).toEqual([null, unset]);
+    expect(hiding("avoid")?.slice(0, 2)).toEqual([colorOf("prefer"), unset]);
+  });
+
   it("道路の色を避け方ごとにしている間は、出している層も区分の色の線（実線・データなしの破線）を描かない", () => {
     const roles = (byAvoidance: boolean) =>
       build({ byAvoidance })
@@ -246,6 +256,22 @@ describe("2つ以上の区分に当たる道", () => {
       "light",
     );
     expect(colorOf(preferring)).toBe("#111111");
+    // 配られた強さが同じ段は、管理データの並びで先の区分（倍率が違っても、強さの順位だけで決める）。
+    const levelsOf = (avoidStrength: number) =>
+      AVOIDANCE_LEVELS.map((level) => (level.key === "avoid" ? { ...level, strength: avoidStrength } : level));
+    const avoidingOf = (avoidStrength: number) =>
+      avoidanceChoiceOf(
+        roadClassCatalog({
+          avoidance: {
+            levels: levelsOf(avoidStrength),
+            rows: [avoidanceRow("surface.paved", "surface"), avoidanceRow("surface.gravel", "surface")],
+          },
+        }).avoidance,
+        { "surface.paved": "slight_avoid", "surface.gravel": "avoid" },
+        "light",
+      );
+    expect(colorOf(avoidingOf(4))).toBe("#222222");
+    expect(colorOf(avoidingOf(3))).toBe("#111111");
     expect(shownRoadTracksOf(properties, [layer], { surface: true }, choice).map(({ key }) => key)).toEqual([
       "gravel",
       "paved",
