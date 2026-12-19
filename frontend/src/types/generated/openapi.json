@@ -2619,37 +2619,6 @@
         ],
         "title": "AvoidanceStretch"
       },
-      "AxisFact": {
-        "properties": {
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value"
-          },
-          "unit": {
-            "type": "string",
-            "title": "Unit"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "label",
-          "value",
-          "unit"
-        ],
-        "title": "AxisFact"
-      },
       "AxisPresentation": {
         "properties": {
           "label": {
@@ -4321,25 +4290,6 @@
         ],
         "title": "LatestRunCounts"
       },
-      "LensAxisSeconds": {
-        "properties": {
-          "axis_id": {
-            "type": "string",
-            "title": "Axis Id"
-          },
-          "seconds": {
-            "type": "number",
-            "title": "Seconds"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "axis_id",
-          "seconds"
-        ],
-        "title": "LensAxisSeconds"
-      },
       "LensBands": {
         "properties": {
           "thresholds": {
@@ -4356,83 +4306,6 @@
           "thresholds"
         ],
         "title": "LensBands"
-      },
-      "LensDirection": {
-        "properties": {
-          "total_seconds": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Total Seconds"
-          },
-          "axes": {
-            "items": {
-              "$ref": "#/components/schemas/LensAxisSeconds"
-            },
-            "type": "array",
-            "title": "Axes"
-          },
-          "facts": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/AxisFact"
-            },
-            "type": "object",
-            "title": "Facts"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "total_seconds",
-          "axes",
-          "facts"
-        ],
-        "title": "LensDirection"
-      },
-      "LensInspection": {
-        "properties": {
-          "painted": {
-            "type": "string",
-            "enum": [
-              "along",
-              "against"
-            ],
-            "title": "Painted"
-          },
-          "along": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LensDirection"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "against": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LensDirection"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "painted",
-          "along",
-          "against"
-        ],
-        "title": "LensInspection"
       },
       "LensScale": {
         "properties": {
@@ -5974,8 +5847,15 @@
             "type": "object",
             "title": "Tags"
           },
-          "lens": {
-            "$ref": "#/components/schemas/LensInspection"
+          "section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectionFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -5983,88 +5863,21 @@
         "required": [
           "highway",
           "tags",
-          "lens"
+          "section"
         ],
         "title": "RoadInspection"
       },
       "RoadInspectorRequest": {
         "properties": {
-          "cost_preference": {
-            "$ref": "#/components/schemas/CostPreference-Input"
-          },
           "feature_key": {
             "type": "string",
             "title": "Feature Key"
-          },
-          "bearing_deg": {
-            "anyOf": [
-              {
-                "type": "number",
-                "exclusiveMaximum": 360.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bearing Deg"
-          },
-          "lens_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lens Id"
-          },
-          "frame": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64,
-                "minLength": 1,
-                "pattern": "^[0-9A-Za-z-]+$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Frame"
-          },
-          "road_surface_frame": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64,
-                "minLength": 1,
-                "pattern": "^[0-9A-Za-z-]+$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Road Surface Frame"
-          },
-          "wind": {
-            "type": "boolean",
-            "title": "Wind",
-            "default": true
-          },
-          "speed_kmh": {
-            "type": "number",
-            "maximum": 60.0,
-            "minimum": 5.0,
-            "title": "Speed Kmh"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "feature_key",
-          "speed_kmh"
+          "feature_key"
         ],
         "title": "RoadInspectorRequest"
       },
@@ -6949,6 +6762,16 @@
             ],
             "title": "Average Gradient Percent"
           },
+          "road_classes": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/RoadClassStretch"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Road Classes"
+          },
           "estimated_arrival_time": {
             "anyOf": [
               {
@@ -6977,16 +6800,6 @@
             ],
             "title": "Lens Seconds Per Km"
           },
-          "road_classes": {
-            "additionalProperties": {
-              "items": {
-                "$ref": "#/components/schemas/RoadClassStretch"
-              },
-              "type": "array"
-            },
-            "type": "object",
-            "title": "Road Classes"
-          },
           "avoidance_stretches": {
             "items": {
               "$ref": "#/components/schemas/AvoidanceStretch"
@@ -7011,10 +6824,10 @@
           "distance_km",
           "sustained_gradient_percent",
           "average_gradient_percent",
+          "road_classes",
           "estimated_arrival_time",
           "penalty",
           "lens_seconds_per_km",
-          "road_classes",
           "avoidance_stretches",
           "regulation_margin"
         ],
@@ -7097,6 +6910,121 @@
           "areas"
         ],
         "title": "RouteWarningTimeline"
+      },
+      "SectionFacts": {
+        "properties": {
+          "geometry": {
+            "anyOf": [
+              {
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "LineString"
+                  },
+                  "coordinates": {
+                    "items": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "type",
+                  "coordinates"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geometry"
+          },
+          "point_distances_m": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Distances M"
+          },
+          "start_latitude": {
+            "type": "number",
+            "title": "Start Latitude"
+          },
+          "start_longitude": {
+            "type": "number",
+            "title": "Start Longitude"
+          },
+          "end_latitude": {
+            "type": "number",
+            "title": "End Latitude"
+          },
+          "end_longitude": {
+            "type": "number",
+            "title": "End Longitude"
+          },
+          "distance_km": {
+            "type": "number",
+            "title": "Distance Km"
+          },
+          "sustained_gradient_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sustained Gradient Percent"
+          },
+          "average_gradient_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Gradient Percent"
+          },
+          "road_classes": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/RoadClassStretch"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Road Classes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "geometry",
+          "point_distances_m",
+          "start_latitude",
+          "start_longitude",
+          "end_latitude",
+          "end_longitude",
+          "distance_km",
+          "sustained_gradient_percent",
+          "average_gradient_percent",
+          "road_classes"
+        ],
+        "title": "SectionFacts"
       },
       "SucceededRunCounts": {
         "properties": {

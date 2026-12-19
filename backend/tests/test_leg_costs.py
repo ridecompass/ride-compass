@@ -25,19 +25,15 @@ from app.domain.search_materials import SearchMaterials
 from app.domain.cost_axes import CostAxisDefinitions
 from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import LedgerParameters
-from app.domain.leg_costs import LegCostArrays, LegCostComposer, LegValues, axis_facts
+from app.domain.leg_costs import LegCostArrays, LegCostComposer, LegValues
 from app.domain.model_settings import ModelSettings
 from app.domain.road_network import MaterialFills
 from app.domain.map_marks import RideBandRows, ride_band_cost_multiplier
 from app.domain.road_avoidance import AvoidanceLevel, level_multipliers, road_avoidance_masks
-from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_labels, class_material_id
+from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_material_id
 from app.domain.wind_height import WindHeights
-from app.domain.material_catalog import MATERIAL_CATALOG
-from app.domain.route import AxisFact
 from tests.weather_forecast import weather_forecast
-from tests.cost_axes_fixture import BAD_AXIS, GRAVEL_BURDEN, cost_axes
-from tests.route_world import BAD_MATERIAL
-from tests.road_class_fixture import classification, road_classes
+from tests.cost_axes_fixture import GRAVEL_BURDEN, cost_axes
 from tests.profile_fixture import grade_spans, profiles
 from tests.tuning_fixture import TUNED
 
@@ -200,45 +196,6 @@ def test_the_ride_band_multiplier_scales_the_whole_cost_but_not_the_travel_time(
     assert shown.ride_band_seconds.tolist() == pytest.approx(
         [(RIDE_BAND - 1.0) * (AVOID * travel + penalty), (RIDE_BAND - 1.0) * (travel + penalty)])
 
-
-@pytest.mark.parametrize(("values", "expected"), [([np.nan, 0.5], 0.5), ([np.nan, 0.0], None)])
-def test_the_fact_of_a_numeric_axis_is_the_value_of_the_road_that_has_it_and_weighs_most(values, expected):
-    """数の材料の軸の事実は、材料の値のある区間のうち、その軸の秒に一番効いた区間の値。材料の無い区間の秒は取込の範囲全体の重さの
-    平均から出て、その区間に値が無いので、事実にすると負荷の秒を説明しない値（材料の値の平均等）を見せる。値のある区間の秒が
-    どれも0なら、事実を出さない。"""
-    settings = ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes(BAD_MATERIAL))
-    rows = np.arange(2)
-    # 材料の無い区間のほうが重く、値のある区間の秒はその値に比べる（値が0なら秒も0）。
-    seconds = np.array([2.0, 2.0 * values[1]])
-    facts = axis_facts(settings, {BAD_MATERIAL: np.asarray(values)}, rows, np.full(2, 1000.0), {BAD_AXIS: seconds}, None, 0.0)
-
-    bad = MATERIAL_CATALOG[BAD_MATERIAL]
-    assert facts.get(BAD_AXIS) == (None if expected is None else AxisFact(label=bad.label, value=expected, unit=bad.unit))
-
-
-
-@pytest.mark.parametrize(("seconds", "distance", "expected"), [
-    ([1.0, 2.0], [1000.0, 1000.0], "gravel"), ([1.0, 1.0], [2000.0, 1000.0], "paved")])
-def test_the_fact_of_a_class_axis_is_the_class_that_weighs_most_and_on_a_tie_the_longer(seconds, distance, expected):
-    """区分で数える軸の事実は、その軸の秒の合計が一番大きい区分の名前で、秒が同じなら長い区分。"""
-    surface = road_classes({"surface_estimate": classification({"paved": [], "gravel": []})})
-    settings = ModelSettings(TUNED, surface, VIBRATION_AXES)
-    column = CategoricalColumn.encode(["paved", "gravel"])
-    facts = axis_facts(settings, {"class:surface_estimate": column}, np.arange(2), np.asarray(distance),
-                       {"vibration": np.asarray(seconds)}, None, 0.0)
-
-    labels = class_labels(surface.classifications["surface_estimate"])
-    assert facts["vibration"] == AxisFact(label=labels[expected], value=None, unit="")
-
-
-def test_the_facts_of_the_effort_axes_counted_by_number_are_the_ascent_and_the_stops():
-    """数で言う体力の軸の事実は、登りと止まる回数。向かい風は事実を出さない。"""
-    settings = ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes())
-    seconds = np.ones(1)
-    facts = axis_facts(settings, {}, np.arange(1), np.full(1, 1000.0),
-                       {"ascent": seconds, "headwind": seconds, "stopping": seconds}, 120.0, 3.0)
-
-    assert {axis_id: fact.value for axis_id, fact in facts.items()} == {"ascent": 120.0, "stopping": 3.0}
 
 # --- 探索の行順 ---------------------------------------------------------------
 

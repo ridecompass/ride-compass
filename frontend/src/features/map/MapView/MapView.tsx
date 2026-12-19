@@ -10,10 +10,9 @@ import type {
   PlaceCandidate,
   PointTarget,
   RouteCandidate,
-  CostPreference,
   SelectedRouteSegment,
 } from "@/types/route";
-import type { RideConditions } from "@/features/map/regionApi";
+import type { RoadSectionView } from "@/features/map/MapView/RoadInspectorPopup";
 import { type BandEditing, useBandEditing } from "@/features/map/MapView/BandControls";
 import { applyScene } from "@/features/map/scene/applyToMap";
 import { spliceEndPoints, type SplicedSegmentInput, type SpliceStretchInput } from "@/features/map/scene/sceneInputs";
@@ -65,10 +64,6 @@ interface MapViewProps {
   /** 地図の見え方（`features/map/view/useMapView`）。状態そのものと地図からのイベントだけで、
    * 画面の設定のような共有の源泉から導けるものはここで読む。 */
   look: MapLook;
-  /** 地図を塗るのに使っている走行の条件。道を押したときの内訳にも同じ値を渡す（揃えないと色と数字が食い違う）。 */
-  rideConditions: RideConditions;
-  /** 地図のレンズを塗っている利用者の値（つまみと倍率）。道を押したときの費用のレンズの値にも同じ値を渡す。 */
-  costPreference: CostPreference;
   /** 押して選んでいる区間。地図は押した地点に印を立て、その区間の範囲を縁取る（選んでも地図は動かさない）。 */
   selectedRouteSegment: SelectedRouteSegment | null;
   /** 選んでいる区間へ寄せる頼み。新しい値を渡すたびに寄せる。走行中は追うのを休んで寄せ、区間の選びを外すと追い直す。 */
@@ -110,6 +105,8 @@ interface MapViewProps {
   onRouteSelect: (routeId: string) => void;
   /** 選んでいる区間の小窓の中身（ページが描く）。出さなければnull。地図で押しても、グラフで選んでも出す。 */
   segmentDetail: ReactNode | null;
+  /** 押した道の事実を描く（ページが描く。区間の小窓と同じ部品）。 */
+  roadSection: RoadSectionView;
   /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。新しい値を渡すたびにそこへ動かす。 */
   focusPoint: PointFocus | null;
   /** 地図を寄せる拡大率（拡大の印を押したとき）。新しい値を渡すたびに、中心を動かさずにその拡大率へ寄せる。 */
@@ -193,8 +190,7 @@ export default function MapView({
   location,
   locationSource,
   look,
-  rideConditions,
-  costPreference,
+  roadSection,
   selectedRouteSegment,
   segmentFocus,
   onSegmentOutsideChange,
@@ -395,8 +391,7 @@ export default function MapView({
     controls: popups,
     segmentDetail,
     segmentPath: selectedSectionPath,
-    rideConditions,
-    costPreference,
+    roadSection,
     travelledKm,
     onBackToSegment: backToSegment,
     onFocus: focus,

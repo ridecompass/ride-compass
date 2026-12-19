@@ -36,7 +36,7 @@ MAX_ROUTES = 15
 ASSUMED_SPEED_KMH = 20.0
 MIN_ASSUMED_SPEED_KMH = 5.0
 MAX_ASSUMED_SPEED_KMH = 60.0
-# 巡航速度の値の範囲。速度を受けるどの入口（ルート生成・地図の配信・道の窓）もこの型で書く。範囲の検査は
+# 巡航速度の値の範囲。速度を受けるどの入口（ルート生成・地図の配信）もこの型で書く。範囲の検査は
 # NaN・無限大も断る。
 AssumedSpeedKmh = Annotated[float, Field(ge=MIN_ASSUMED_SPEED_KMH, le=MAX_ASSUMED_SPEED_KMH)]
 

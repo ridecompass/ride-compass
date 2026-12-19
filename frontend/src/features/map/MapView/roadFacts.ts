@@ -4,7 +4,6 @@
 // 値の対訳は生成物（materialCatalog）と点の分類の宣言から引く——
 // 手書きで持つと、同じ値を地図のポップアップと管理画面で別の呼び方をすることになる。
 
-import { PRIMARY_ATTRIBUTE_LABELS } from "@/features/map/layers/primaryAttributes";
 import { translate } from "@/i18n/config";
 import { valueMembers } from "@/lib/valueMembers";
 import materialCatalog from "@/types/generated/material-catalog.json";
@@ -88,25 +87,4 @@ export function roadFactRows(properties: RoadAtProperties): RoadFactRow[] {
 /** 上の帯に小さく添える、この道の事実の短い並び（値の呼び名と、当てはまる真偽の項目の名前）。 */
 export function roadFactSummary(properties: RoadAtProperties): string[] {
   return roadFactRows(properties).map((row) => (row.present ? row.label : row.value));
-}
-
-/** 材料の宣言を、値をそのまま持つ OSM のタグのキー（`osm_key`）で引く。 */
-const MATERIAL_BY_OSM_KEY = new Map(
-  materialCatalog.flatMap((material) => (material.osm_key === null ? [] : [[material.osm_key, material]])),
-);
-
-/** 評価を取ったときに届くタグ（OSMのキー→値）を、日本語で読める行と、そのままの値に分ける。材料の対訳がある値は材料の名前と
- * 対訳で、数の値は一次属性の名前で行にする。ほかの値（英語の生の値・登録外のキー）は、キーと値のまま返す。 */
-export function roadTagRows(tags: Readonly<Record<string, string>>): { rows: RoadFactRow[]; raw: RoadFactRow[] } {
-  const rows: RoadFactRow[] = [];
-  const raw: RoadFactRow[] = [];
-  for (const [key, value] of Object.entries(tags)) {
-    const material = MATERIAL_BY_OSM_KEY.get(key);
-    const translated = translatedValue(material, value);
-    const label = PRIMARY_ATTRIBUTE_LABELS[key];
-    if (material !== undefined && translated !== undefined) rows.push({ label: material.name, value: translated });
-    else if (label !== undefined && value !== "" && Number.isFinite(Number(value))) rows.push({ label, value });
-    else raw.push({ label: key, value });
-  }
-  return { rows, raw };
 }

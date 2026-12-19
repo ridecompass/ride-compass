@@ -36,7 +36,6 @@ import {
 } from "@/lib/roadAvoidance";
 import { FOOTPATH } from "@/features/map/scene/groups/footpaths";
 import type { MapTheme } from "@/lib/mapTheme";
-import type { RideConditions } from "@/features/map/regionApi";
 import { useTimeFrames } from "@/features/map/useTimeFrames";
 import { snapDeg } from "@/lib/cardinalLabel";
 import type { WayValueCondition } from "@/lib/mapDisplay/mapLens";
@@ -98,10 +97,6 @@ interface MapViewState {
   viewport: MapViewport | null;
   /** 地図が今当てている向き（北から時計回りの度）。地図がまだ範囲を知らせていなければ0（北が上）。 */
   bearing: number;
-  /** 地図の道の値を取る走る条件。道を押したときの内訳にも同じ値を使う。 */
-  wayConditions: RideConditions;
-  /** 費用のレンズを塗っている利用者の値（入力の`costPreference`）。道を押したときの費用のレンズの値にも同じ値を渡す。 */
-  costPreference: CostPreference;
 }
 
 export function useMapView({
@@ -183,12 +178,11 @@ export function useMapView({
   // ルートを選んでいる間は、地図全体に出す設定のときだけ道に付く層（周りの道の塗り・点の層）を地図全体に出す。
   const surroundingsShown = !hasDetail || keepSurroundings;
   // 走る向きは走行中の進む向きだけ。ルートの前はどちら向きに走るか決まらないので渡さない（式の木はどの道も両向きのきつい方で
-  // 塗る）。向きを段に丸めるのは、走行中の細かな向きの揺れのたびに式の木を解き直さないため。式の木と道の窓は同じ丸めた向きで
-  // 値を求める。
+  // 塗る）。向きを段に丸めるのは、走行中の細かな向きの揺れのたびに式の木を解き直さないため。
   const bearingDeg = riding === null ? null : snapDeg(riding.bearingDeg, WAY_BEARING_STEP_DEG);
   const speedKmh = riding?.speedKmh ?? ride.speedKmh;
   const frames = useTimeFrames(ride.at);
-  const { lens, totalCounted, lensTileUrl, wayConditions, lensConditions, control } = useLensControl({
+  const { lens, totalCounted, lensTileUrl, lensConditions, control } = useLensControl({
     hasDetail,
     costPreference,
     surroundingsShown,
@@ -378,7 +372,5 @@ export function useMapView({
     center,
     viewport,
     bearing: viewport?.bearing ?? 0,
-    wayConditions,
-    costPreference,
   };
 }

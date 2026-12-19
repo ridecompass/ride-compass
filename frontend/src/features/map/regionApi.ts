@@ -1,6 +1,5 @@
 import { translate } from "@/i18n/config";
 import type { components, paths } from "@/types/generated/api";
-import type { CostPreference } from "@/types/route";
 import { apiPath } from "@/lib/apiPath";
 import { tileBaseUrl } from "@/lib/tileBaseUrl";
 import { backendApi, requestApi } from "@/lib/apiClient";
@@ -44,15 +43,11 @@ export const DENSE_POINT_MIN_ZOOM = regionTileConfig.dense_point_min_zoom;
  * これを送らないと**1本の道が往復2方向で違う値を持つ**軸を算出できない。時刻は、出発の時刻を含むレンズのコマの印
  * （`useTimeFrames`。一覧がまだ届いていなければundefined、その時刻のコマが無ければnull）。 */
 export interface RideConditions {
-  /** 走行中の進む向き。走っていなければnull（ルートの前はどちら向きに走るか決まらない）。 */
-  bearingDeg: number | null;
   lensFrame: string | null | undefined;
-  /** 出発の時刻を含む路面タイルのコマの印（`useTimeFrames`。届くまでundefined、コマが無ければnull）。レンズと道の窓の値を出す道を、
+  /** 出発の時刻を含む路面タイルのコマの印（`useTimeFrames`。届くまでundefined、コマが無ければnull）。レンズの値を出す道を、
    * このコマの規制で決めさせる。 */
   roadSurfaceFrame: string | null | undefined;
   speedKmh: number;
-  /** 地図が道を塗っているレンズ（塗っていなければnull）。道の窓は、このレンズの塗り方で向きを出す。 */
-  paintedLensId: string | null;
 }
 
 export type RoadInspection = components["schemas"]["RoadInspection"];
@@ -77,24 +72,9 @@ export async function fetchRoadsAt(
 }
 
 /** 地図で押したフィーチャー（押した線の区間）の道の一次属性と、その区間のレンズの値を取る。 */
-export async function fetchRoadInspection(
-  featureKey: string,
-  conditions: RideConditions,
-  costPreference: CostPreference,
-): Promise<RoadInspection | null> {
-  const body = {
-    // 費用のレンズの値を求める利用者の値（地図のレンズ・ルート生成と同じもの）。
-    cost_preference: costPreference,
-    // 押したフィーチャーの鍵（押した所に近い道の答えの`feature_key`。押した線の区間の範囲）。
-    feature_key: featureKey,
-    ...(conditions.bearingDeg !== null ? { bearing_deg: conditions.bearingDeg } : {}),
-    ...(conditions.paintedLensId !== null ? { lens_id: conditions.paintedLensId } : {}),
-    ...(conditions.lensFrame ? { frame: conditions.lensFrame } : {}),
-    ...(conditions.roadSurfaceFrame ? { road_surface_frame: conditions.roadSurfaceFrame } : {}),
-    // 出発時刻の風のコマが無ければ（予報の範囲の外・予報を読めない）、今の風で求めずに風に依らない負荷だけを取る。
-    wind: conditions.lensFrame !== null,
-    speed_kmh: conditions.speedKmh,
-  };
+export async function fetchRoadInspection(featureKey: string): Promise<RoadInspection | null> {
+  // 押したフィーチャーの鍵（押した所に近い道の答えの`feature_key`。押した線の区間の範囲）。
+  const body = { feature_key: featureKey };
   return requestApi((init) => backendApi.POST("/api/region/road-inspector", { body, ...init }), {
     category: "api:road-inspector",
     messages: {

@@ -26,14 +26,14 @@ export interface RideBand {
 export type LocationSource = "geolocation" | "default" | "manual";
 
 export type RouteSegmentDetail = Schemas["RouteSegmentDetail"];
+/** 道の並び（ルートの区間か、地図で押した道）の、どう走るかによらない事実。`RouteSegmentDetail`はこれにルートで決まるものを足したもの。 */
+export type SectionFacts = Schemas["SectionFacts"];
 
 export type RouteCandidate = Schemas["RouteCandidate"];
 export type RouteTurn = Schemas["RouteTurn"];
 /** 住所の検索で当たった地点の候補。 */
 export type PlaceCandidate = Schemas["PlaceCandidate"];
 export type PenaltyBreakdown = Schemas["PenaltyBreakdown"];
-/** 費用の軸1つの損の元になった事実（名前と単位つき）。 */
-export type AxisFact = Schemas["AxisFact"];
 
 /** 地図上で押された区間と、押された地点（マーカーを置く位置）。区間は地図のfeatureのpropertiesから
  * 組み直すので、`segment.geometry`はnull。 */

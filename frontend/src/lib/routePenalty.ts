@@ -3,10 +3,8 @@
 
 import { translate } from "@/i18n/config";
 import { formatDurationShort, formatMinutes } from "@/lib/duration";
-import { formatLensNumber } from "@/lib/mapDisplay/costLensPaint";
 import { signMark } from "@/lib/numberFormat";
 import palette from "@/types/generated/palette.json";
-import type { AxisFact } from "@/types/route";
 
 /** 内訳の行の名前と色を引く、費用の軸の一覧（`hooks/useCostAxisCatalog.ts: CostAxisCatalog`が満たす）。 */
 export interface PenaltyCatalog {
@@ -60,14 +58,6 @@ export function costAxisColor(
   const color = catalog.axisColors[axisId];
   if (color === undefined) throw new Error(`要因 ${axisId} の色が一覧にありません`);
   return color;
-}
-
-/** 軸`axisLabel`の行に添える、事実の名前と値と単位（区分の事実は値を持たず、名前が区分の名前）。事実の名前が軸の名前と同じなら
- * 名前を省く（「向かい風 向かい風 2.3m/s」と重ねない）。ルートの一覧と道の窓が同じ書き方で出す。 */
-export function factText(fact: AxisFact, axisLabel: string): string {
-  if (fact.value === null) return fact.label;
-  const value = `${formatLensNumber(fact.value)}${fact.unit}`;
-  return fact.label === axisLabel ? value : `${fact.label} ${value}`;
 }
 
 /** 内訳の行: 軸を一覧の順に（一覧が届くまでは応答の順）。秒が0の軸も残す（効くはずの軸が効かなかったことも判断の材料に

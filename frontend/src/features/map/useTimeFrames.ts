@@ -38,7 +38,7 @@ function untilCurrentFramesEnd(frames: TimeFrames | undefined, now: number): num
 }
 
 /**
- * 時刻で変わる値（路面タイル・風に依るレンズと道の窓）のコマの一覧（`GET /api/region/time-frames`）から、出発時刻`at`を含む
+ * 時刻で変わる値（路面タイル・風に依るレンズ）のコマの一覧（`GET /api/region/time-frames`）から、出発時刻`at`を含む
  * コマの印を値の種類ごとに選ぶ。要求には時刻そのものではなくこの印を載せ、コマが変わったときだけ取り直す（コマが何で変わるかは
  * backendが決め、画面は知らない）。一覧は今のコマが終わったときと一定の間隔で読み直す。
  */
@@ -76,17 +76,12 @@ export function refreshTimeFramesIfStale(status: number | undefined): void {
   if (status === STALE_FRAME_STATUS) refreshTimeFrames();
 }
 
-/** `error`が、古い印で断られた要求の失敗か。 */
-export function isStaleFrameError(error: unknown): boolean {
-  return error instanceof ApiHttpError && error.status === STALE_FRAME_STATUS;
-}
-
 /** `request`が古い印で断られたら、コマの一覧を読み直してから失敗を返す。 */
 export async function withFreshFrames<T>(request: Promise<T>): Promise<T> {
   try {
     return await request;
   } catch (error) {
-    if (isStaleFrameError(error)) refreshTimeFrames();
+    if (error instanceof ApiHttpError && error.status === STALE_FRAME_STATUS) refreshTimeFrames();
     throw error;
   }
 }

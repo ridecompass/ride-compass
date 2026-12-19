@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import type { CostPreference, PlaceCandidate } from "@/types/route";
+import type { PlaceCandidate } from "@/types/route";
 import { BackToSegmentButton, FacilityRows, PopupHeader, PopupHeaderAction } from "@/components/MapPopup/MapPopupParts";
 import { List } from "@/components/ui/List/List";
 import { Button } from "@/components/ui/Button/Button";
@@ -13,8 +13,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import { pointCandidate } from "@/lib/placeCandidate";
 import { REGULATION_LAYERS } from "@/lib/mapDisplay/regulationLayers";
-import type { RideConditions } from "@/features/map/regionApi";
-import RoadInspectorPopup from "@/features/map/MapView/RoadInspectorPopup";
+import RoadInspectorPopup, { type RoadSectionView } from "@/features/map/MapView/RoadInspectorPopup";
 import type { MapPopup, Shape } from "@/features/map/MapView/useMapPopups";
 
 export interface MapPopupContentProps {
@@ -24,8 +23,8 @@ export interface MapPopupContentProps {
   shape: Shape | null;
   /** 選んでいる区間の中身（ページが描く）。出さなければnullで、区間の小窓を出さない。 */
   segmentDetail: ReactNode | null;
-  rideConditions: RideConditions;
-  costPreference: CostPreference;
+  /** 押した道の事実を描く（ページが描く）。 */
+  roadSection: RoadSectionView;
   /** 走行中の現在地の道のり（km）。施設の位置をここから見た前後で言う。走っていない間はnull。 */
   travelledKm: number | null;
   /** 点の小窓から区間の中身へ戻る。 */
@@ -37,48 +36,40 @@ export interface MapPopupContentProps {
 }
 
 /**
- * 地図の小窓の中身: 押した物ごとの中身と「この地点を中心に表示」。寄せる操作の置き場は docs/modules/frontend/map-popups.md
+ * 地図の小窓の中身: 押した物ごとの中身と「この地点を地図の中心に表示」。寄せる操作の置き場は docs/modules/frontend/map-popups.md
  * 「地図を押したときと地図の小窓」の「小窓はいつも1つで、作りは同じ」。
  */
 export default function MapPopupContent({
   popup,
   shape,
   segmentDetail,
-  rideConditions,
-  costPreference,
+  roadSection,
   travelledKm,
   onBackToSegment,
   onFocus,
   onSpotPlace,
 }: MapPopupContentProps) {
   const t = useTranslations("map.popup");
-  const focusInHeader = popup.kind === "segment";
   // 上の帯では虫眼鏡だけにする（名前は読み上げと長押しの説明が出す`aria-label`が持つ）——文字を並べると、上の帯の幅が小窓を押し広げる。
   const focus =
     shape !== null && shape.length > 0 ? (
       <Button
         variant="ghost"
-        size={focusInHeader ? "iconSm" : "sm"}
+        size="iconSm"
         aria-label={t("focus")}
         usage={t("focusUsage")}
         onClick={() => onFocus(shape)}
       >
         <ShowSectionOnMapIcon />
-        {!focusInHeader && t("focusShort")}
       </Button>
     ) : null;
   return (
     // 高さに上限を付け、あふれたら中でスクロールする——地図の上の枠は、中身が伸びても画面の外へ出てはいけない。縦をスクロールに
     // すると横も切り取られるので、端に接する見本の枠（箱の1px外に描く`ring`）が欠けないよう、四辺に1pxの余白を置く。
     <div className="text-body max-h-[min(24rem,50vh)] overflow-y-auto p-px">
-      <PopupHeaderAction.Provider value={focusInHeader ? focus : null}>
+      <PopupHeaderAction.Provider value={focus}>
         {popup.kind === "road" ? (
-          <RoadInspectorPopup
-            properties={popup.properties}
-            tracks={popup.tracks}
-            conditions={rideConditions}
-            costPreference={costPreference}
-          />
+          <RoadInspectorPopup properties={popup.properties} tracks={popup.tracks} section={roadSection} />
         ) : popup.kind === "segment" ? (
           segmentDetail
         ) : popup.kind === "regulation" ? (
@@ -87,7 +78,6 @@ export default function MapPopupContent({
           <PointContent popup={popup} travelledKm={travelledKm} onBack={onBackToSegment} onSpotPlace={onSpotPlace} />
         )}
       </PopupHeaderAction.Provider>
-      {!focusInHeader && focus !== null && <div className="flex justify-end">{focus}</div>}
     </div>
   );
 }

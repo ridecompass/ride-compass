@@ -1,4 +1,4 @@
-"""地図のレンズの、道ごとの値（ルートを出す前の地図の道と道の窓が読む）。
+"""地図のレンズの、道ごとの値（ルートを出す前の地図の道が読む）。
 
 取込範囲全体の道の網（`domain/road_network.py: RoadNetwork`）の有向の区間を、地図のフィーチャー（同じ道の続いた区間。どの
 フィーチャーかは呼ぶ側が渡す）と辿る向き（道の向き・逆向き）で束ね、
@@ -14,7 +14,6 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
 
 import numpy as np
 
@@ -24,9 +23,9 @@ from app.domain.road_classes import CLASS_MATERIAL_PREFIX
 from app.domain.cycling_speed import STANDARD_TEMPERATURE_C
 from app.domain.lens_total import TOTAL_LENS_ID, lens_values_with_total
 from app.domain.elevation_profile import ProfileSpans
-from app.domain.gradient import ROAD_BEARING_LEAF, travel_direction_formula
+from app.domain.gradient import travel_direction_formula
 from app.domain.ledger_costs import LedgerCosts, LedgerParameters
-from app.domain.leg_costs import axis_facts, burden_weights, travel_inputs
+from app.domain.leg_costs import burden_weights, travel_inputs
 from app.domain.model_settings import ModelSettings
 from app.domain.geo import bearings_between, to_degrees
 from app.domain.road_features import MapFeatures, TravelRows, feature_row_ranges
@@ -34,14 +33,12 @@ from app.domain.search_graph import range_positions
 from app.domain.road_network import MaterialFills, RoadNetwork
 from app.domain.strict_model import StrictModel
 from app.domain.tuning import Tuning
-from app.domain.route import AxisFact, elevation_gain
 from app.domain.way_value_formula import (
     RIDE_CONDITION_ORDER,
     Unary,
     WayValueConditionName,
     WayValueFormula,
     case,
-    evaluate_formula,
     feature,
 )
 
@@ -147,34 +144,12 @@ class LensTable:
     values: Mapping[str, np.ndarray]
 
 
-@dataclass(frozen=True)
-class LensFactInputs:
-    """道の窓が出す区間の秒と事実の入力（配列はどれも`features.rows`の行の順）。"""
-
-    settings: ModelSettings
-    #: 材料id→列（`domain/leg_costs.py: axis_facts`が読む）。
-    materials: Mapping[str, MaterialColumn]
-    distance_m: np.ndarray
-    #: 数える軸id→行ごとの代償の秒（レンズの値と同じ秒）。
-    penalties: Mapping[str, np.ndarray]
-    #: 行ごとの総合の秒（総合のレンズと同じ秒）。
-    total: np.ndarray
-    #: 行の向きの登り（m、NaNは標高が無い）。
-    elevation_gain_m: np.ndarray
-    #: 止まってから漕ぎ出す回数（探索・停止の軸と同じ量。`domain/cycling_speed.py: SegmentSpeedModel.kickoffs`）。
-    stops: np.ndarray
-    #: 風を読んで求めたか。偽なら、風で変わる軸と総合の秒は無風・標準の気温のもので、道の窓は載せない。
-    wind: bool
-
-
 def lens_table(features: LensFeatures, materials: Mapping[str, MaterialColumn], distance_m: np.ndarray,
                spans: ProfileSpans, settings: ModelSettings, parameters: LedgerParameters, speed_kmh: float,
                fills: MaterialFills, burden_fills: Mapping[str, float],
-               weather: tuple[np.ndarray, np.ndarray, np.ndarray] | None,
-               elevation_gain_m: np.ndarray) -> tuple[LensTable, LensFactInputs]:
+               weather: tuple[np.ndarray, np.ndarray, np.ndarray] | None) -> LensTable:
     """`features.rows`の行の順の材料・長さ・断面・風の成分と気温（向かい風・横風・気温。Noneは風を読まなかったとき。
-    無風・`STANDARD_TEMPERATURE_C`で解く）・行の向きの登りから、
-    レンズの値と、道の窓が出す区間の秒と事実の入力を求める。"""
+    無風・`STANDARD_TEMPERATURE_C`で解く）から、レンズの値を求める。"""
     travel = travel_inputs(materials, distance_m, spans, speed_kmh, fills, settings)
     axes = settings.cost_axes
     ledger = LedgerCosts.for_model(parameters, travel.model, burden_weights(axes, parameters, materials, burden_fills))
@@ -190,9 +165,7 @@ def lens_table(features: LensFeatures, materials: Mapping[str, MaterialColumn], 
     with np.errstate(invalid="ignore", divide="ignore"):
         per_km = {axis_id: _summed_by_direction(features, seconds) / km for axis_id, seconds in penalties.items()}
         total_per_km = _summed_by_direction(features, total) / km
-    return (LensTable(features=features, values={TOTAL_LENS_ID: total_per_km, **per_km}),
-            LensFactInputs(settings, materials, travel.model.distance_m, penalties, total, elevation_gain_m, travel.model.kickoffs,
-                           wind=weather is not None))
+    return LensTable(features=features, values={TOTAL_LENS_ID: total_per_km, **per_km})
 
 
 def _summed_by_direction(features: LensFeatures, per_row: np.ndarray) -> np.ndarray:
@@ -202,73 +175,3 @@ def _summed_by_direction(features: LensFeatures, per_row: np.ndarray) -> np.ndar
     total = np.bincount(slot, weights=np.asarray(per_row, dtype=np.float64), minlength=size)
     present = np.bincount(slot, minlength=size) > 0
     return np.where(present, total, np.nan).reshape(len(features), 2)
-
-
-class LensAxisSeconds(StrictModel):
-    axis_id: str
-    seconds: float
-
-
-class LensDirection(StrictModel):
-    """押したフィーチャーを1つの向きに辿ったときの代償の秒（地図のレンズと同じ秒を、区間の長さぶん足したもの）と、その元の事実。"""
-
-    #: 風を読めなければNone（風で変わる軸の秒と事実も載せない）。
-    total_seconds: float | None
-    #: 数える軸ごとの秒（体力の軸をコードの表の順、続けて道のストレスの軸。予報が無風・標準の気温なら和が総合）。
-    axes: list[LensAxisSeconds]
-    #: 軸id→その軸の事実（`domain/leg_costs.py: axis_facts`）。
-    facts: dict[str, AxisFact]
-
-
-class LensInspection(StrictModel):
-    """押したフィーチャーの、両方の向きの秒と事実。"""
-
-    #: 地図がレンズを塗っている向き（`along`は道の向き）。
-    painted: Literal["along", "against"]
-    #: 辿れない向き（一方通行の逆）はNone。
-    along: LensDirection | None
-    against: LensDirection | None
-
-
-class RoadInspection(StrictModel):
-    """道の窓（地図の道を押すと出る）。押した道の一次属性と、押したフィーチャー（押した線の区間）の
-    代償の秒と事実。"""
-
-    highway: str
-    tags: dict[str, str]
-    lens: LensInspection
-
-
-def painted_direction(lens: MapLens, bearing_deg: float, road_bearing_deg: float, along: float, against: float
-                      ) -> Literal["along", "against"]:
-    """走行方位`bearing_deg`（無ければNaN）で、地図がレンズ`lens`の木で、道の向きが`road_bearing_deg`で道の向き・逆向きの値が`along`・`against`
-    （辿れない向きはNaN）のフィーチャーを塗る向き。木は値で向きを選びうる（直角に近い道・ルートの前はきつい向き）ので、地図と同じ
-    値を入れて、木の値がどちらの向きの値かで決める。両向きが同じ値なら、逆向きをわずかに大きくして木が選んだ向きを見分ける（塗る
-    色はどちらでも同じで、きつい向きを選ぶ道は逆向きになる）。木は辿れない向き（一方通行の逆）を選ばない。"""
-    against = float(np.nextafter(against, np.inf)) if against == along else against
-    leaves = {LENS_ALONG_LEAF: along, LENS_AGAINST_LEAF: against, ROAD_BEARING_LEAF: road_bearing_deg}
-    value = float(evaluate_formula(lens.formula.value, leaves, {"bearing_deg": bearing_deg}, 1)[0])
-    return "along" if value == along else "against"
-
-
-def lens_inspection(features: LensFeatures, index: int, painted: Literal["along", "against"],
-                    facts: LensFactInputs) -> LensInspection:
-    """`features`のフィーチャー`index`の両方の向きの秒と、`facts`から引いた事実。風を読まずに求めたなら、風で変わる軸と総合を
-    載せない（無風の値は風の日の値と違う）。"""
-    of_feature = features.feature == index
-    windy = set() if facts.wind else _wind_lens_ids(facts.settings.cost_axes)
-
-    def direction(slot: int) -> LensDirection | None:
-        rows = np.flatnonzero(of_feature & (features.direction == slot))
-        if not len(rows):
-            return None
-        seconds = {axis_id: per_row[rows] for axis_id, per_row in facts.penalties.items() if axis_id not in windy}
-        sums = {axis_id: float(values.sum()) for axis_id, values in seconds.items()}
-        return LensDirection(
-            total_seconds=float(facts.total[rows].sum()) if facts.wind else None,
-            axes=[LensAxisSeconds(axis_id=axis_id, seconds=value) for axis_id, value in sums.items()],
-            facts=axis_facts(facts.settings, facts.materials, rows, facts.distance_m[rows], seconds,
-                             elevation_gain(facts.elevation_gain_m[rows]), float(facts.stops[rows].sum())),
-        )
-
-    return LensInspection(painted=painted, along=direction(ALONG), against=direction(AGAINST))

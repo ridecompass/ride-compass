@@ -4,6 +4,7 @@
 - **標高・風は探索フェーズで読んだ材料の中にある。** 経路確定後に外部へ取りに行かない。
 """
 
+import dataclasses
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -24,6 +25,7 @@ from app.domain.route import (
     PenaltyBreakdown,
     merge_penalty_breakdowns,
     penalty_seconds_per_km,
+    EdgeFacts,
     EdgeSegment,
     EvaluatedRoute,
     RouteTurn,
@@ -31,7 +33,7 @@ from app.domain.route import (
     ROAD_BEARING_DEG_DECIMALS,
     aggregate_segments_into_bins,
     route_bin_slices,
-    steepest_signed_percent,
+    facts_of_edges,
     along_route_km,
     concat_edge_geometries,
     reverse_elevation_by_edge,
@@ -331,47 +333,27 @@ def _build_segment_details(
     代償の秒は値の組（`_Orientation.reads`）から読む。到達予想時刻は経路を探索と同じ規則でたどった時刻（`passages`）。
     """
     penalties = _segment_penalties(orientation)
-
-    segments = []
     road_classes = SegmentClassReader.of(context.road)
-    coordinates, point_distances_m, offsets = line
-    for index, (edge, row) in enumerate(zip(orientation.edges, orientation.rows)):
-        elevation_attr = elevation_by_edge.get(edge.edge_id)
+    judgements = [context.legs[leg].judgement for leg in orientation.leg_of_edge]
+    facts = facts_of_edges(
+        orientation.edges, line,
+        [elevation_by_edge.get(edge.edge_id) for edge in orientation.edges],
+        [road_classes.values_at(row, judgement) for row, judgement in zip(orientation.rows, judgements, strict=True)],
+    )
+    segments = []
+    for index, fact in enumerate(facts):
         axis_seconds, preferred_seconds, avoided_seconds, ride_band_seconds, deciding_row = penalties[index]
-        start_lat, start_lon = edge.geometry[0]
-        end_lat, end_lon = edge.geometry[-1]
-        # 2点未満のEdgeは形状にならないためNone（フロントは始点・終点の直線で代替描画する）。
-        cut = slice(offsets[index], offsets[index + 1] + 1)
-        segment_coordinates = coordinates[cut]
-
-        segments.append(
-            EdgeSegment(
-                geometry=(
-                    {"type": "LineString", "coordinates": segment_coordinates}
-                    if len(segment_coordinates) >= 2
-                    else None
-                ),
-                point_distances_m=point_distances_m[cut] if len(segment_coordinates) >= 2 else None,
-                start_latitude=start_lat,
-                start_longitude=start_lon,
-                end_latitude=end_lat,
-                end_longitude=end_lon,
-                distance_km=orientation.distances_km[index],
-                length_m=edge.distance_m,
-                sustained_gradient_percent=steepest_signed_percent(elevation_attr),
-                average_gradient_percent=elevation_attr.average_grade if elevation_attr else None,
-                estimated_arrival_time=(
-                    start_time + timedelta(seconds=orientation.passages[index].elapsed_seconds)).isoformat(),
-                axis_seconds=axis_seconds,
-                preferred_seconds=preferred_seconds,
-                avoided_seconds=avoided_seconds,
-                ride_band_seconds=ride_band_seconds,
-                deciding_row=deciding_row,
-                road_classes=road_classes.values_at(row, judgement := context.legs[orientation.leg_of_edge[index]].judgement),
-                regulation_margin=judgement is not None and judgement.timed_at(row),
-            )
-        )
-
+        judgement = judgements[index]
+        segments.append(EdgeSegment(
+            **{field.name: getattr(fact, field.name) for field in dataclasses.fields(EdgeFacts)},
+            estimated_arrival_time=(start_time + timedelta(seconds=orientation.passages[index].elapsed_seconds)).isoformat(),
+            axis_seconds=axis_seconds,
+            preferred_seconds=preferred_seconds,
+            avoided_seconds=avoided_seconds,
+            ride_band_seconds=ride_band_seconds,
+            deciding_row=deciding_row,
+            regulation_margin=judgement is not None and judgement.timed_at(orientation.rows[index]),
+        ))
     return segments
 
 

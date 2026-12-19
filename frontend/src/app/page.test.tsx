@@ -18,7 +18,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { onBackend, serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
+import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
 import {
   AVOIDANCE_LEVELS,
   avoidanceLevelName,
@@ -49,12 +49,9 @@ import {
   openDetails,
   renderHome,
   serveHome,
-  serveRoadsAt,
-  rightClickMap,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import { TWO_COST_AXES, costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
-import { inspectorResult, serveInspector } from "@/testing/roadInspector";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -110,20 +107,8 @@ describe("ルートを作る", () => {
     expect(distanceChip()).toHaveTextContent(changedDistance ?? "");
   });
 
-  it("走行条件の巡航速度と出発時刻を変えると、生成の要求と地図の道の詳細へ同じ値が渡る", async () => {
+  it("走行条件の巡航速度と出発時刻を変えると、生成の要求へその値が渡る", async () => {
     const departure = new Date("2026-10-05T09:00:00+09:00");
-    // レンズのコマは、出発時刻を含むものだけが別の印を持つ。
-    onBackend("GET", "/api/region/time-frames", () =>
-      Response.json({
-        road_surface: [{ start: "2000-01-01T00:00:00+09:00", end: "2100-01-01T00:00:00+09:00", key: "road" }],
-        lens: [
-          { start: "2000-01-01T00:00:00+09:00", end: "2026-10-05T08:30:00+09:00", key: "before" },
-          { start: "2026-10-05T08:30:00+09:00", end: "2026-10-05T09:30:00+09:00", key: "departure" },
-          { start: "2026-10-05T09:30:00+09:00", end: "2100-01-01T00:00:00+09:00", key: "after" },
-        ],
-      }),
-    );
-    const inspections = serveInspector(inspectorResult());
     const { user } = renderHome();
     await user.click(
       screen.getByRole("button", {
@@ -150,12 +135,6 @@ describe("ルートを作る", () => {
     });
     await user.keyboard("{Escape}");
 
-    serveRoadsAt([{ at: HERE, properties: { feature_key: "1-0" } }]);
-    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
-    rightClickMap(HERE);
-    // 時刻は、出発時刻を含むレンズのコマの印で送る。
-    await waitFor(() => expect(inspections.at(-1)?.body).toMatchObject({ speed_kmh: 25, frame: "departure" }));
-    await user.click(screen.getByRole("button", { name: translate("route.panels.open") }));
     jobs.respond([FIRST], LOOP_CONDITIONS);
     expect(await generate(user)).toMatchObject({ assumed_speed_kmh: 25, start_time: departure.toISOString() });
   });
@@ -253,11 +232,9 @@ describe("ルートを作る", () => {
       sentPreference: { strength: 1, multipliers: { ascent: 2 }, disabled_axes: ["vibration"] },
     },
   ])(
-    "端末に残った保存値（$stored）が今の費用の軸の一覧に無い軸を指していても、その鍵を画面に出さず、道の窓と生成の要求に載せない（今ある軸の選びは載る）",
+    "端末に残った保存値（$stored）が今の費用の軸の一覧に無い軸を指していても、その鍵を画面に出さず、生成の要求に載せない（今ある軸の選びは載る）",
     async ({ key, value, sentPreference }) => {
       localStorage.setItem(key, JSON.stringify(value));
-      const inspections = serveInspector(inspectorResult());
-      serveRoadsAt([{ at: HERE, properties: { feature_key: "1-0" } }]);
       const { user } = renderHome();
 
       // 一覧が届いて選べるレンズが並んでも、どれも選んでいない状態のまま。
@@ -275,13 +252,6 @@ describe("ルートを作る", () => {
       expect(document.body.textContent).not.toContain(REMOVED_AXIS);
       await backToConditions(user);
 
-      await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
-      rightClickMap(HERE);
-      await waitFor(() => expect(inspections).not.toHaveLength(0));
-      expect(JSON.stringify(inspections[0].body)).not.toContain(REMOVED_AXIS);
-      expect(inspections[0].body).toMatchObject({ cost_preference: sentPreference });
-
-      await user.click(screen.getByRole("button", { name: translate("route.panels.open") }));
       jobs.respond([FIRST], LOOP_CONDITIONS);
       expect((await generate(user)).cost_preference).toEqual(sentPreference);
     },

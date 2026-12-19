@@ -30,6 +30,7 @@ from app.domain.attributes import (
     MaterialColumn,
 )
 from app.domain.elevation_profile import ProfileSpans
+from app.domain.graph import LeanEdge, edge_id_of, node_key
 from app.domain.geo import (
     COORDINATE_UNITS_PER_DEGREE,
     KM_PER_DEGREE_LATITUDE,
@@ -550,6 +551,22 @@ def edge_profile(network: RoadNetwork, row: int) -> tuple[tuple[float, float | N
     flip = not bool(network.edge_forward[row])
     return tuple((1.0 - float(at) if flip else float(at), _optional_float(elevation))
                  for at, elevation in zip(network.profile_position[points], network.profile_elevation_m[points]))
+
+
+def lean_edge_at(network: RoadNetwork, row: int) -> LeanEdge:
+    """全体の行`row`の区間の`LeanEdge`（区間の文字列の鍵・両端のノードの鍵・走る向きの形・断面の点付き）。"""
+    way, segment, forward = int(network.edge_way_id[row]), int(network.edge_segment[row]), bool(network.edge_forward[row])
+    return LeanEdge(
+        edge_id=edge_id_of(way, segment, forward),
+        from_node_id=node_key(int(network.node_osm_id[network.edge_from[row]])),
+        to_node_id=node_key(int(network.node_osm_id[network.edge_to[row]])),
+        geometry=edge_shape(network, row),
+        profile=edge_profile(network, row),
+        distance_m=float(network.distance_m[row]),
+        osm_way_id=way,
+        segment_index=segment,
+        forward=forward,
+    )
 
 
 def edge_row_of(network: RoadNetwork, osm_way_id: int, segment_index: int, forward: bool) -> int | None:

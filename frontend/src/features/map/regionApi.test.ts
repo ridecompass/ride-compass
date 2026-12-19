@@ -20,7 +20,6 @@ import regionTileConfig from "@/types/generated/region-tile-config.json";
 vi.mock("@/lib/tileBaseUrl", () => ({ tileBaseUrl: () => "https://tiles.example" }));
 
 import * as api from "./regionApi";
-import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 
 describe("タイルのURL", () => {
   it("道の区間の線のタイルは、1つの配信のパスにレイヤー名と、地図ライブラリが埋める{z}/{x}/{y}を持つ", () => {
@@ -42,50 +41,13 @@ describe("タイルのURL", () => {
   });
 });
 
-describe("押した道の内訳（fetchAxisInspector）", () => {
-  const CONDITIONS = {
-    bearingDeg: 270,
-    lensFrame: "v1-2026100110",
-    roadSurfaceFrame: "7-abc",
-    speedKmh: 22,
-    paintedLensId: null,
-  };
+describe("押した道の事実（fetchRoadInspection）", () => {
+  it("押した地物の鍵を backend の項目名で送り、答えを返す", async () => {
+    const result = { highway: "residential", tags: {}, section: null };
+    const sent = onBackend("POST", "/api/region/road-inspector", () => Response.json(result));
 
-  it.each([{ ...STANDARD_COST_PREFERENCE, strength: 2, multipliers: { vibration: 0.5 }, disabled_axes: ["ascent"] }])(
-    "押した地物の鍵と走行の条件と利用者の値を backend の項目名で送る: $strength",
-    async (preference) => {
-      const result = {
-        highway: "residential",
-        tags: {},
-        lens: { painted: "along", along: null, against: null, surface: null },
-      };
-      const sent = onBackend("POST", "/api/region/road-inspector", () => Response.json(result));
+    await expect(api.fetchRoadInspection("123-4")).resolves.toEqual(result);
 
-      await expect(api.fetchRoadInspection("123-4", CONDITIONS, preference)).resolves.toEqual(result);
-
-      expect(sent.map(({ body }) => body)).toEqual([
-        {
-          cost_preference: preference,
-          feature_key: "123-4",
-          bearing_deg: 270,
-          frame: "v1-2026100110",
-          road_surface_frame: "7-abc",
-          wind: true,
-          speed_kmh: 22,
-        },
-      ]);
-    },
-  );
-
-  it("塗っているレンズを送り、出発時刻の風のコマが無ければ風を読まずに求めさせる", async () => {
-    const sent = onBackend("POST", "/api/region/road-inspector", () => Response.json(null));
-
-    await api.fetchRoadInspection(
-      "123-4",
-      { ...CONDITIONS, paintedLensId: "ascent", lensFrame: null },
-      STANDARD_COST_PREFERENCE,
-    );
-
-    expect(sent.map(({ body }) => body)).toEqual([expect.objectContaining({ lens_id: "ascent", wind: false })]);
+    expect(sent.map(({ body }) => body)).toEqual([{ feature_key: "123-4" }]);
   });
 });

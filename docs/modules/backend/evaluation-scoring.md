@@ -176,8 +176,7 @@
   （`services/graph_service.py: network_burden_fills`。軸の名前やレンズの段を直しても求め直さない）。道路網の層は材料ごとの値
   （`domain/road_network.py: network_material_column`）だけを渡し、軸ごとの重さは費用の層が求める。道のストレスを材料の値の平均で
   埋めて折れ線に通すと、折れ線が曲がる所で道の重さの平均と食い違うので、区分の材料も数値の材料も重さにしてから平均する
-  （`domain/cost_axes.py: LinearBurden.weights`等）。数の材料の軸の事実は、材料の値のある区間から選ぶ（材料の無い区間の秒は平均の
-  重さから出て、その区間の値で説明できない。`domain/leg_costs.py: axis_facts`）。
+  （`domain/cost_axes.py: LinearBurden.weights`等）。
   停止要因の密度は所要時間（待ち）と体力（漕ぎ出し）の両方に同じ値を使う。
 
 ## 管理DBの定義（道の区分・費用の軸）
