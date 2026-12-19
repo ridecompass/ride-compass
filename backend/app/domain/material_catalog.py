@@ -145,7 +145,7 @@ _MaterialSource = Literal["db", "road_class", "profile", "regulation"]
 
 
 class RoadFact(StrictModel):
-    """押した道の窓に「この道の事実」として材料を出すときの出し方。分類の材料は値の呼び名で、真偽の材料は当てはまるときだけ出す。"""
+    """押した道の窓に「この道の事実」として材料を出すときの、並びと値が無いときの扱い。"""
 
     model_config = ConfigDict(frozen=True)
 
@@ -194,7 +194,7 @@ class MaterialSpec(StrictModel):
     # highway/surface/smoothnessのようなオープンエンドな多値材料だけが持つ（他は空dict）。
     # 値ごとの表示ラベルの単一ソース。
     value_labels: dict[str, str] = {}
-    # 値をそのまま持つ OSM のタグのキー（例: `sidewalk:left`）。評価で届くタグをこの材料の名前と対訳で読む。Noneは
+    # 値をそのまま持つ OSM のタグのキー（例: `sidewalk:left`）。OSM のタグからこの材料を引く鍵として配る。Noneは
     # タグの値をそのまま持たない材料。
     osm_key: str | None = None
     # OSM で「これではない」と明記する値（`bridge=no`等）。当てはまらない事実なので、押した道の窓に出さない。

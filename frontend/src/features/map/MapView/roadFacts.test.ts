@@ -32,7 +32,12 @@ describe("roadFactRows", () => {
       .filter((m) => m.road_fact !== null)
       .sort((a, b) => a.road_fact!.order - b.road_fact!.order);
     const properties = Object.fromEntries(
-      facts.map((m) => [m.tile_property!, m.value_labels ? Object.keys(m.value_labels)[0]! : true]),
+      facts.map((m) => [
+        m.tile_property!,
+        m.value_labels
+          ? Object.keys(m.value_labels).find((v) => !(m.not_applicable_values as string[]).includes(v))!
+          : true,
+      ]),
     );
     expect(roadFactRows(properties).map((row) => row.label)).toEqual(facts.map((m) => m.name));
   });
