@@ -106,7 +106,7 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 層の並びにしか無い。スタイルが層を改名すると黙って当たらなくなる。
 
 **基礎地図の階段は、歩行者用の道の層の階段と同じ形で描く**。libertyは階段（`transportation`の`subclass=steps`）を歩道と同じ白い破線で描き、
-ほかの歩く道と見分けられない。`prepareBasemap`がスタイルごとに1度、歩く道の層（`mapStyleOps.ts: PATH_LAYER_ID`）の直後に階段だけを絞った線の層
+ほかの歩く道と見分けられない。`prepareBasemap`がスタイルごとに1度、歩く道の層（`mapStyleOps.ts: PATH_LAYER_ID`）の直後に、その層の絞りに重ねて階段だけを絞った線の層（橋・トンネルの階段は配信元の描き方のまま）
 （`mapStyleOps.ts: BASEMAP_STEPS_LAYER_ID`）を足し、太さ・破線・濃さは`mapDisplay.footpath`の階段の宣言、色は歩く道の色を地の明るさで選ぶ
 （`themeBasemap`が明るさを当てるたびに色を当て直す）。歩く道の層が無いスタイルでは足さない。
 

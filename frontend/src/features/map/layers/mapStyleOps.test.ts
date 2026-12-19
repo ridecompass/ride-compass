@@ -166,6 +166,7 @@ describe("基礎地図の階段", () => {
   // 背景の地図は階段をふつうの歩道と同じ白い破線で描くので、ルートに使う階段が歩道と見分けられない。
   const STEPS = { class: "path", subclass: "steps", brunnel: "none" };
   const FOOTWAY = { class: "path", subclass: "footway", brunnel: "none" };
+  const UNDERGROUND_STEPS = { ...STEPS, brunnel: "tunnel" };
 
   it("地上の歩く道の線の直後に、階段だけを歩行者用の道の層の階段の形で描き、地の明るさで色を替える", () => {
     const { map, screen, order } = drawMap(LIBERTY_ROAD_LAYERS);
@@ -176,7 +177,11 @@ describe("基礎地図の階段", () => {
     expect(layers[layers.indexOf("road_path_pedestrian") + 1]).toBe(BASEMAP_STEPS_LAYER_ID);
     const layer = map.getStyle().layers.find((entry) => entry.id === BASEMAP_STEPS_LAYER_ID)!;
     const filter = "filter" in layer ? layer.filter : undefined;
-    expect([matchesFilter(filter, STEPS, 2), matchesFilter(filter, FOOTWAY, 2)]).toEqual([true, false]);
+    expect([STEPS, FOOTWAY, UNDERGROUND_STEPS].map((properties) => matchesFilter(filter, properties, 2))).toEqual([
+      true,
+      false,
+      false,
+    ]);
     const { widthPx, dash } = mapDisplay.footpath.kinds.steps;
     expect(screen.layerPaint(BASEMAP_STEPS_LAYER_ID)).toMatchObject({
       "line-color": palette.semantic.footpath,

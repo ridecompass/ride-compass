@@ -206,7 +206,12 @@ function addStepsLayer(map: MapLibreMap, layers: readonly LayerSpecification[]):
       source: path.source,
       "source-layer": ROAD_NETWORK_SOURCE_LAYER,
       ...(path.minzoom === undefined ? {} : { minzoom: path.minzoom }),
-      filter: ["==", ["get", "subclass"], "steps"],
+      // 歩く道の線の層の絞り（地上の線だけ）に重ねて、橋・トンネルの階段は配信元の描き方のままにする。
+      filter: [
+        "all",
+        ...(path.filter === undefined ? [] : [path.filter]),
+        ["==", ["get", "subclass"], "steps"],
+      ] as FilterSpecification,
       paint: {
         "line-color": stepsColor("light"),
         "line-width": STEPS.widthPx,
