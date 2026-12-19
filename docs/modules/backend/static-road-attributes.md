@@ -638,7 +638,7 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
 階段は橋・地下にあっても階段にする。配信は道の線のタイルの名簿（`infrastructure/road_tile_layers.py: ROAD_TILE_LAYERS`）の1つとして、ほかの層と
 同じ骨格・キャッシュで配り、背景の地図が遊歩道・小道を描き始めるズーム（`domain/region.py: FOOTPATH_TILE_MIN_ZOOM`。上の「路面タイルが焼くもの」）から描く。載る道は道路網に無い道なので、道路網から外す決まり（`batch/derive_topology.py`の、道の区分の車道に付く区分と行き止まりの枝）で決まる。道の区分の車道に付く区分を書き換えても、派生を作り直すまでは変わらず、作り直して入れ替えたあとに地域タイルを捨てる（`region_tile_cache.py: discard_region_tiles`）と変わる。
 
-### 点のタイル（`point_tile_layers.py`・`RegionService.get_sql_tile`）
+### 点のタイル（`point_tile_layers.py`・`RegionService.get_point_tile`）
 
 停止要因・補給休憩のPOIと事故のように、点を焼くタイルは**1つの配信（`GET /api/region/point-tiles/{layer}/...`）と
 1つのレジストリ（`point_tile_layers.py: POINT_TILE_LAYERS`）**で配る。レイヤーごとに違うのは、名前・source-layer名・

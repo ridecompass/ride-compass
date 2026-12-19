@@ -57,7 +57,7 @@ def _road_surface_tile(service, frame=None):
 
 
 def _point_tile(service):
-    return service.get_sql_tile(POINT_LAYER.name, POINT_LAYER.source_layer, POINT_LAYER.sql, Z, X, Y)
+    return service.get_point_tile(POINT_LAYER, Z, X, Y)
 
 
 @pytest.mark.parametrize(("serve", "empty_tile"), [
