@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
 
 import GoogleSignInButton from "@/components/GoogleSignInButton/GoogleSignInButton";
+import { Callout } from "@/components/ui/Callout/Callout";
 import { Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
@@ -55,7 +56,7 @@ export default function AccountGate({ children }: { children: (open: boolean) =>
 
 const WELCOME_POINTS = ["loopOrGoal", "roads", "rideMode", "rideLog"] as const;
 
-const CARD_CLASS = cn(cardVariants({ variant: "float" }), "flex w-full max-w-md flex-col gap-3 p-4");
+const CARD_CLASS = cn(cardVariants({ variant: "window" }), "flex w-full max-w-md flex-col gap-3 p-4");
 
 // 自分の状態を読むまでも、アプリの説明と規約へのリンクは出す（ログインしなくても読めるホームページとして、Google のブランドの確認が求める）。
 function Welcome({
@@ -107,9 +108,9 @@ function Welcome({
       </p>
       {account.error ? (
         <>
-          <p role="alert" className={cn(textVariants({ variant: "error" }), "m-0")}>
+          <Callout role="alert" tone="danger">
             {errorMessage(account.error)}
-          </p>
+          </Callout>
           <Button
             usage={t("account.welcome.retryUsage")}
             variant="primary"
@@ -131,9 +132,9 @@ function Welcome({
         />
       )}
       {signIn.error && (
-        <p role="alert" className={cn(textVariants({ variant: "error" }), "m-0")}>
+        <Callout role="alert" tone="danger">
           {errorMessage(signIn.error)}
-        </p>
+        </Callout>
       )}
     </section>
   );
@@ -184,9 +185,9 @@ function ConsentCard({ status }: { status: AccountStatus }) {
         {t("account.consent.agree")}
       </Button>
       {consent.error && (
-        <p role="alert" className={cn(textVariants({ variant: "error" }), "m-0")}>
+        <Callout role="alert" tone="danger">
           {errorMessage(consent.error)}
-        </p>
+        </Callout>
       )}
     </section>
   );
