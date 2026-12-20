@@ -21,7 +21,7 @@ import {
 import { clientConfigResponse, roadClass, roadClassCatalog, roadMapLayer } from "@/testing/clientConfig";
 import { serveGenerationJobs } from "@/testing/generationJobs";
 import { installGeolocation } from "@/testing/geolocation";
-import { TAP_CONFIRM_MS } from "@/features/map/MapView/mapTaps";
+import { TAP_CONFIRM_MS } from "@/features/map/MapView/tapConfirm";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { makeGenerationConditions, makeRouteCandidate, makeRouteSegment } from "@/testing/routeFixtures";
 import type { Coordinates, RouteCandidate, SpotPlacement } from "@/types/route";

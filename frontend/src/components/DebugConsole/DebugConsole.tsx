@@ -59,7 +59,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
     <FloatingPanel
       open={open}
       onClose={onClose}
-      title={t("title", { visible: String(visibleEntries.length), total: String(entries.length) })}
+      title={t("title")}
       topRem={4.25}
       widthRem={22}
       maxHeightPx={420}

@@ -66,7 +66,10 @@
   --color-accent: var(--color-accent);
   --color-accent-bg: var(--color-accent-bg);
   --color-accent-soft: var(--color-accent-soft);
-  --color-best-soft: var(--color-best-soft);
+  --color-mark-recommended: var(--color-mark-recommended);
+  --color-mark-fastest: var(--color-mark-fastest);
+  --color-mark-lightest: var(--color-mark-lightest);
+  --color-mark-distance: var(--color-mark-distance);
   --color-surface-hover: var(--color-surface-hover);
   --color-muted: var(--color-muted);
   --color-muted-strong: var(--color-muted-strong);
@@ -100,8 +103,11 @@
   --color-accent-bg: #eff6ff;
   /* 選択中の行の面（不透明な--color-accent-bgと違い、下の面へ重ねて使う）。 */
   --color-accent-soft: rgba(37, 99, 235, 0.12);
-  /* 候補どうしで比べて、いちばん良い値の下敷き（候補のカード）。 */
-  --color-best-soft: rgba(22, 163, 74, 0.16);
+  /* 候補のカードの上の縁の印（おすすめは塗った丸の地、ほかは白地の丸の図標）。印どうしを色でも見分ける。 */
+  --color-mark-recommended: #16a34a;
+  --color-mark-fastest: #d97706;
+  --color-mark-lightest: #0d9488;
+  --color-mark-distance: #7c3aed;
   /* ホバー中の面。地の色に依存せず「少し沈む」を表す。 */
   --color-surface-hover: rgba(0, 0, 0, 0.05);
   --color-muted: #666666;
@@ -187,7 +193,10 @@
     --color-warning-strong: #fbbf24;
     --color-warning-soft: rgba(251, 191, 36, 0.18);
     --color-accent-soft: rgba(96, 165, 250, 0.18);
-    --color-best-soft: rgba(74, 222, 128, 0.2);
+    --color-mark-recommended: #16a34a;
+    --color-mark-fastest: #fbbf24;
+    --color-mark-lightest: #2dd4bf;
+    --color-mark-distance: #a78bfa;
     --color-danger-muted: #4a1d1d;
     /* 暗い面の上では「沈む」ではなく「浮く」方向でホバーを表す。 */
     --color-surface-hover: rgba(255, 255, 255, 0.07);

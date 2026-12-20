@@ -58,6 +58,8 @@ import {
   ZoomIn,
   Focus,
   type LucideIcon,
+  Feather,
+  Ruler,
 } from "lucide-react";
 import { LUCIDE_STROKE_WIDTH, type IconProps, type MapIconComponent } from "./icons";
 
@@ -121,6 +123,14 @@ export const TargetIcon = fromLucide(Target);
 export const ClockIcon = fromLucide(Clock);
 /** 最も早く着くルート。 */
 export const FastestRouteIcon = fromLucide(Zap);
+/** 負荷が最も少ないルート。 */
+export const LightestRouteIcon = fromLucide(Feather);
+/** 距離で選んだルート（頼んだ距離に最も近い・最短）。 */
+export const DistanceRouteIcon = fromLucide(Ruler);
+/** おすすめの1番のルート（塗った星）。 */
+export function RecommendedRouteIcon({ size = 16 }: IconProps) {
+  return <Star size={size} strokeWidth={LUCIDE_STROKE_WIDTH} fill="currentColor" />;
+}
 export const LayersStackIcon = fromLucide(Layers);
 export const MenuIcon = fromLucide(EllipsisVertical);
 export const DownloadIcon = fromLucide(Download);

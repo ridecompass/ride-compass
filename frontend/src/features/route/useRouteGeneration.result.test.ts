@@ -40,13 +40,13 @@ afterEach(() => {
 });
 
 describe("生成の結果", () => {
-  it("候補をbackendの並び（費用の順）のまま渡し、新しい結果として知らせる。案内・目的地の補正は出さない", async () => {
+  it("候補をbackendの並び（費用の順）のまま、生成に使った距離の目標と渡し、新しい結果として知らせる。案内・目的地の補正は出さない", async () => {
     const rendered = renderGeneration();
-    backend.respond([route("slow", 3600), route("fast", 1800)], used());
+    backend.respond([route("slow", 3600), route("fast", 1800)], used({ distance_km: 25 }));
 
     await submit(rendered);
 
-    expect(rendered.onGenerated).toHaveBeenCalledWith([route("slow", 3600), route("fast", 1800)]);
+    expect(rendered.onGenerated).toHaveBeenCalledWith([route("slow", 3600), route("fast", 1800)], 25);
     expect(rendered.onOutcome).toHaveBeenCalledWith("fresh");
     expect(rendered.result.current.generation.outcome).toBeNull();
     expect(rendered.result.current.generation.destinationCorrected).toBe(false);
@@ -58,7 +58,7 @@ describe("生成の結果", () => {
 
     await submit(rendered);
 
-    expect(rendered.onGenerated).toHaveBeenCalledWith([]);
+    expect(rendered.onGenerated).toHaveBeenCalledWith([], expect.anything());
     expect(rendered.onOutcome).toHaveBeenCalledWith("empty");
     expect(rendered.result.current.generation.outcome).toEqual({
       kind: "empty",

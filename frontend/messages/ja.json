@@ -156,7 +156,7 @@
       "version": "バージョン"
     },
     "debugConsole": {
-      "title": "デバッグログ[{visible}/{total}件]",
+      "title": "デバッグログ",
       "level": "表示するログレベルの下限",
       "levelUsage": "出すログの重要度の下限を選びます。下限より低いログは隠れます。",
       "levels": {
@@ -228,11 +228,37 @@
       "reused": "作った組み合わせは既存の候補「{name}」と同じ道のため、その候補を選びました",
       "list": "ルートの候補",
       "burden": "負荷 <amount></amount>",
-      "best": "（候補で最小）",
+      "sort": {
+        "label": "並べ替え",
+        "current": "並び: {order}",
+        "usage": "生成した候補のカードの並べ方を選びます。候補の名前（番号）はおすすめの順のまま変わりません。",
+        "recommended": "おすすめ順",
+        "duration": "速い順",
+        "burden": "負荷の少ない順",
+        "distance": {
+          "nearest": "距離（近い順）",
+          "shortest": "距離（短い順）"
+        }
+      },
+      "mark": {
+        "legend": {
+          "recommended": "おすすめ",
+          "fastest": "最速",
+          "lightest": "負荷",
+          "nearest": "近い",
+          "shortest": "最短"
+        },
+        "meaning": {
+          "recommended": "おすすめの1番の候補",
+          "fastest": "最速の候補",
+          "lightest": "負荷が最も少ない候補",
+          "nearest": "距離の目標に最も近い候補",
+          "shortest": "距離が最も短い候補"
+        }
+      },
       "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n{marks}",
-      "marks": "・稲妻の印: 最速ルート\n・組み合わせの印: 候補の区間を入れ替えて組み合わせたルート\n・印なし: 生成した候補",
+      "marks": "・星の印: おすすめの1番の候補（候補の番号がおすすめの順）\n・稲妻・羽根・定規の印: 最速・負荷が最も少ない・距離で選んだ候補\n・組み合わせの印: 候補の区間を入れ替えて組み合わせたルート",
       "group": {
-        "fastest": "最速ルート",
         "spliced": "組み合わせたルート"
       },
       "missingTravelData": "{percent}%の{heading}",
@@ -241,6 +267,14 @@
       "rideBand": "{number, select, other {{number}}} {passed, select, true {{km}km} other {通らない}}",
       "rideBandsInfo": "走りたい所の説明",
       "rideBandsGuide": "走りたい所は、通る目安です。近くの道を描いた向きに走るときだけ短く見積もるので、回り道になる所や、条件で避けた道は通らないことがあります。",
+      "reason": {
+        "line": "おすすめの理由: {terms} ≒ {total}",
+        "perKm": "おすすめの理由: {terms} ≒ {total}（{perKm} {unit}）",
+        "first": "{label} {value}",
+        "term": "{sign} {label} {value}",
+        "rideBand": "走りたい所",
+        "uturn": "Uターン"
+      },
       "clear": "クリア",
       "clearUsage": "作った候補と、地図に置いた経由地・目的地・走りたい所を消して、最初からやり直します。出発地と距離などの条件は残ります。",
       "clearTitle": "候補と経由地・目的地・走りたい所をクリアしますか?",
@@ -495,7 +529,6 @@
       }
     },
     "tabLabel": {
-      "fastest": "最速",
       "generated": "候補{number}",
       "spliced": "組み合わせ{number}"
     },

@@ -176,8 +176,6 @@ test("モバイル: いちばん狭い幅でも、デバッグログの板の見
   await openMapApp(page, { storedState: { "ridecompass:debug-enabled": "1" } });
   await page.getByRole("button", { name: translate("common.headerMenu.label") }).click();
   await page.getByRole("button", { name: translate("common.headerMenu.debugConsole", { shown: "false" }) }).click();
-  // 開いたままのメニューは、ほかの部品を読み上げの木から隠す。
-  await page.keyboard.press("Escape");
   const level = page.getByRole("combobox", { name: translate("common.debugConsole.level") });
   await expect(level).toBeVisible();
 
