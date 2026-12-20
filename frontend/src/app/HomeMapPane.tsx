@@ -21,11 +21,9 @@ import type { useMapView } from "@/features/map/view/useMapView";
 import RideBottom from "@/features/ride/RideBottom/RideBottom";
 import RideDarkScreen, { RideDarkScreenButton } from "@/features/ride/RideDarkScreen/RideDarkScreen";
 import RideLockButton from "@/features/ride/RideLockButton/RideLockButton";
-import RideKeepCard from "@/features/ride/RideKeepCard/RideKeepCard";
 import RideModeButton from "@/features/ride/RideModeButton/RideModeButton";
 import RideVoiceButton from "@/features/ride/RideVoiceButton/RideVoiceButton";
 import TurnCard from "@/features/ride/TurnCard/TurnCard";
-import type { RideKeep } from "@/features/ride/useRideKeep";
 import type { useRideMode } from "@/features/ride/useRideMode";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import { useChosenProfileLayers, type ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
@@ -67,7 +65,6 @@ interface HomeMapPaneProps {
   usageGuideActive: boolean;
   onUsageGuideEnd: () => void;
   firstVisitIntro: ReturnType<typeof useFirstVisitIntro>;
-  rideKeep: RideKeep;
   /** 地図の小窓のボタンで、押した所を出発地・経由地・目的地に置く・保存する。 */
   onSpotPlace: (at: Coordinates, name: string | null, as: SpotPlacement) => void;
   /** 押した所`at`の、小窓のボタンが要る状態（保存しているか・経由地をまだ足せないか）。 */
@@ -99,7 +96,6 @@ export default function HomeMapPane({
   usageGuideActive,
   onUsageGuideEnd,
   firstVisitIntro,
-  rideKeep,
   onSpotPlace,
   spotState,
   onPointMove,
@@ -264,17 +260,12 @@ export default function HomeMapPane({
           {overview}
         </div>
       )}
-      {/* 案内を終えた走りを送った結果のカードは、走行中のほかは初回の案内と同じ所に出し、出している間は初回の案内を出さない。
-          初回の案内は走行中も出す。 */}
-      {!navigating && rideKeep.step !== "hidden" ? (
-        <RideKeepCard rideKeep={rideKeep} />
-      ) : (
-        <FirstVisitIntro
-          shown={firstVisitIntro.shown}
-          onClose={firstVisitIntro.close}
-          originLocateFailed={place.locationFailure !== null}
-        />
-      )}
+      {/* 初回の案内は走行中も出す。 */}
+      <FirstVisitIntro
+        shown={firstVisitIntro.shown}
+        onClose={firstVisitIntro.close}
+        originLocateFailed={place.locationFailure !== null}
+      />
 
       {usageGuideActive && <UsageGuide onEnd={onUsageGuideEnd} />}
 
