@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 import type { RouteCandidate } from "@/types/route";
 
 interface EditDifferenceProps {
-  /** 元にしたルートの一覧での名前（例: `2`・`組み合わせ1`・`最速`）。 */
+  /** 元にしたルートの一覧での名前（例: `候補2`・`組み合わせ1`）。 */
   originName: string;
   origin: RouteCandidate;
   edited: RouteCandidate;

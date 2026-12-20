@@ -228,7 +228,8 @@
       "list": "ルートの候補",
       "burden": "負荷 <amount></amount>",
       "best": "（候補で最小）",
-      "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n{marks}",
+      "recommended": "おすすめ",
+      "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。生成した候補は、左ほどおすすめの順に並びます。\n{marks}",
       "marks": "・稲妻の印: 最速ルート\n・組み合わせの印: 候補の区間を入れ替えて組み合わせたルート\n・印なし: 生成した候補",
       "group": {
         "fastest": "最速ルート",
@@ -494,7 +495,6 @@
       }
     },
     "tabLabel": {
-      "fastest": "最速",
       "generated": "候補{number}",
       "spliced": "組み合わせ{number}"
     },

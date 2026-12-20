@@ -22,7 +22,6 @@ import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import { bestCardValues, CandidateCardFigures } from "@/features/route/RouteOutcome/CandidateCardFigures";
 import { MissingTravelDataNotice, RideBandNote } from "@/features/route/RouteOutcome/CandidateFigureNotes";
-import type { RouteListGroup } from "@/features/route/routeTabLabel";
 import RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
 import WarningText from "@/features/route/WarningText/WarningText";
@@ -30,14 +29,6 @@ import type { useRouteGeneration } from "@/features/route/useRouteGeneration";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { RouteCandidate } from "@/types/route";
-
-/** 名前の列で群を見分ける印（意味は辞書の`route.outcome.group`が、指を置いたときの吹き出しと読み上げの名前に持つ）。生成した候補は印を持たない。 */
-const GROUP_MARKS = {
-  fastest: FastestRouteIcon,
-  spliced: RouteSpliceIcon,
-} as const satisfies Partial<Record<RouteListGroup, typeof FastestRouteIcon>>;
-
-const hasMark = (group: RouteListGroup): group is keyof typeof GROUP_MARKS => group in GROUP_MARKS;
 
 type RouteGeneration = ReturnType<typeof useRouteGeneration>;
 
@@ -147,8 +138,18 @@ export default function RouteOutcome({
             板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
         <ChoiceCards ref={listRef} aria-label={t("outcome.list")}>
           {entries.map(({ route, group, name }, index) => {
-            const mark = hasMark(group) ? { Icon: GROUP_MARKS[group], meaning: t(`outcome.group.${group}`) } : null;
+            // 名前の列の印（意味は辞書の`route.outcome.group`が、指を置いたときの吹き出しと読み上げの名前に持つ）。最速は backend が付けた
+            // `is_fastest`で決める。
+            const markKind =
+              group === "spliced"
+                ? ({ Icon: RouteSpliceIcon, kind: "spliced" } as const)
+                : route.is_fastest
+                  ? ({ Icon: FastestRouteIcon, kind: "fastest" } as const)
+                  : null;
+            const mark = markKind && { Icon: markKind.Icon, meaning: t(`outcome.group.${markKind.kind}`) };
             const selected = route.id === selectedRoute?.id;
+            // 生成した候補はおすすめの順に並ぶので、比べる相手があれば先頭に札を付ける。
+            const recommended = group === "generated" && index === 0 && results.generated.length > 1;
             return (
               <Fragment key={route.id}>
                 {index > 0 && group !== entries[index - 1].group && <ChoiceCardsDivider />}
@@ -167,6 +168,11 @@ export default function RouteOutcome({
                   {/* 1段目の左に名前、右に所要時間、2段目に距離と負荷を置き、名前の右の空きを詰める。 */}
                   <span className="grid grid-cols-[auto_auto] items-baseline gap-x-2 whitespace-nowrap">
                     <span className="text-caption inline-flex items-center gap-1 font-normal">
+                      {recommended && (
+                        <span className="rounded-xs bg-best-soft px-1 font-bold text-foreground">
+                          {t("outcome.recommended")}
+                        </span>
+                      )}
                       {mark && (
                         <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
                           <mark.Icon />

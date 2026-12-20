@@ -29,6 +29,7 @@ afterEach(() => {
 const LIST = translate("route.outcome.list");
 const burden = (amount: string) => translate.markup("route.outcome.burden", { amount: () => amount });
 const BEST = translate("route.outcome.best");
+const RECOMMENDED = translate("route.outcome.recommended");
 const nameOf = (number: number) => translate("route.tabLabel.generated", { number: String(number) });
 
 function listTexts(): string[] {
@@ -91,16 +92,16 @@ describe("候補の上の知らせ", () => {
 });
 
 describe("候補の一覧", () => {
-  it("最速の印の無い生成は最速を分けず、名前・所要時間・距離・負荷で並べ、いちばん小さい値は読み上げにも添え、区切りの線も群の印も出さない", () => {
+  it("最速の印の無い生成は、先頭におすすめの札を付けて名前・所要時間・距離・負荷で並べ、いちばん小さい値は読み上げにも添え、区切りの線も群の印も出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
     expect(listTexts()).toEqual([
-      `${nameOf(1)} 30分${BEST} 10.0km${BEST}・${burden("+5分")}`,
+      `${RECOMMENDED}${nameOf(1)} 30分${BEST} 10.0km${BEST}・${burden("+5分")}`,
       `${nameOf(2)} 42分 20.0km・${burden(`+0分${BEST}`)}`,
     ]);
     expect(within(screen.getByRole("list", { name: LIST })).queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("最速・生成した候補・合成がそろうと、その順に並べて群の間に線を引き、最速と合成は名前の列の印に意味を持ち、どのカードも自分の所要時間を出す", () => {
+  it("生成した候補は届いた順（おすすめの順）のまま並べて最速の1本も前へ動かさず、合成との間に線を引き、最速と合成は名前の列の印に意味を持ち、どのカードも自分の所要時間を出す", () => {
     const edit: EditedRoute = {
       route: route("spliced-1", { distance_km: 12, estimated_duration_seconds: 1620 }),
       originId: "fast",
@@ -108,13 +109,12 @@ describe("候補の一覧", () => {
     };
     renderOutcome({ results: resultsOf({ generated: [SLOW, { ...FAST, is_fastest: true }], edits: [edit] }) });
     expect(listTexts().map((text) => text.split(" ").slice(0, 2).join(" "))).toEqual([
-      `${translate("route.tabLabel.fastest")} 30分`,
-      "―",
-      `${nameOf(1)} 42分`,
+      `${RECOMMENDED}${nameOf(1)} 42分`,
+      `${nameOf(2)} 30分`,
       "―",
       `${translate("route.tabLabel.spliced", { number: "1" })} 27分${BEST}`,
     ]);
-    const [fastest, , spliced] = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));
+    const [, fastest, spliced] = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));
     for (const [card, group] of [
       [fastest, "fastest"],
       [spliced, "spliced"],
@@ -122,6 +122,11 @@ describe("候補の一覧", () => {
       const meaning = translate(`route.outcome.group.${group}`);
       expect(within(card).getByRole("img", { name: meaning })).toHaveAttribute("title", meaning);
     }
+  });
+
+  it("生成した候補が1本だけなら、比べる相手が無いのでおすすめの札を付けない", () => {
+    renderOutcome({ results: resultsOf({ generated: [FAST] }) });
+    expect(screen.queryByText(RECOMMENDED)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -153,7 +158,7 @@ describe("候補の一覧", () => {
     [null, 1],
   ])("選んだ候補（%s。無ければ先頭）のカードが押された形になる", (selectedRouteId, number) => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId }) });
-    expect(screen.getByRole("button", { name: new RegExp(`^${nameOf(number)} `) })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: new RegExp(`(^| )${nameOf(number)} `) })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
