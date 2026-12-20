@@ -18,7 +18,6 @@ import {
 import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { cn } from "@/lib/cn";
-import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { getQueryClient } from "@/lib/queryClient";
 
 const ROUTE_PROFILES_QUERY_KEY = ["route-profiles"];
@@ -29,7 +28,7 @@ export type RouteProfileSettings = Pick<RouteProfile, "cost_preference" | "road_
 interface RouteProfilesPanelProps {
   /** 足したひな形の設定（標準）。 */
   standard: RouteProfileSettings;
-  /** ひな形1つの設定を編集する部品（利用者の画面の「負荷」「道路」タブと同じ並びで選ぶ）。 */
+  /** ひな形1つの設定を編集する部品（利用者の画面の詳細設定と同じ並びで選ぶ）。 */
   renderSettingsEditor: (
     settings: RouteProfileSettings,
     onChange: (next: RouteProfileSettings) => void,
@@ -43,7 +42,7 @@ interface RouteProfilesPanelProps {
  * 全体はbackendが断り、その文をここに出す。 */
 export default function RouteProfilesPanel({ standard, renderSettingsEditor }: RouteProfilesPanelProps) {
   const t = useTranslations("admin");
-  const tTabs = useTranslations("route.settingsTabs");
+  const tRouteForm = useTranslations("route.routeForm");
   const client = getQueryClient();
   const query = useQuery({ queryKey: ROUTE_PROFILES_QUERY_KEY, queryFn: getRouteProfiles }, client);
   const saved = query.data ?? null;
@@ -84,7 +83,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
         <span className="flex items-center gap-1">
           <h2 className={textVariants({ variant: "heading" })}>{t("tabs.routeProfiles")}</h2>
           <InfoPopover triggerAriaLabel={t("infoLabel", { name: t("tabs.routeProfiles") })}>
-            <p>{t("routeProfiles.info", { weights: tTabs("weights"), road: MAP_OVERLAY_GROUP_LABELS.road })}</p>
+            <p>{t("routeProfiles.info", { details: tRouteForm("details") })}</p>
           </InfoPopover>
         </span>
         {saved && (

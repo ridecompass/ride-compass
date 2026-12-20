@@ -27,7 +27,7 @@ export function hiddenLevelsOf(hidden: HiddenLegendKeys): readonly string[] {
   return hiddenKeysOf(hidden, AVOIDANCE_LEVELS_LEGEND_KEY);
 }
 
-/** 段ごとのチェック（並びは道路タブの段の並び）と、全部の段のチェック。 */
+/** 段ごとのチェック（並びは詳細設定の道路の段の並び）と、全部の段のチェック。 */
 export function levelChecksOf(
   avoidance: RoadAvoidanceView,
   theme: MapTheme,

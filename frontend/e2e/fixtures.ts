@@ -146,24 +146,35 @@ export async function expandMobileSheet(sheet: Locator) {
   await expect(grip).toHaveAttribute("aria-expanded", "true");
 }
 
-/** 地図の下の板を「ルート設定」の顔の開いた段にし、「詳細設定」を押して、その板を返す。 */
+/** 箱の位置は小数の px で返るので、箱の中かを比べるときに許す丸めの分。 */
+export const BOX_SLACK = 0.5;
+
+/** `frame`の中の操作（ボタン・リンク）のうち、`frame`の箱から出ているものの名前。操作が1つも無ければ落とす。 */
+export async function controlsOutside(frame: Locator): Promise<string[]> {
+  const outer = (await frame.boundingBox())!;
+  const controls = await frame.locator("button, a").all();
+  expect(controls.length).toBeGreaterThan(0);
+  const outside: string[] = [];
+  for (const control of controls) {
+    const box = (await control.boundingBox())!;
+    const inside =
+      box.x >= outer.x - BOX_SLACK &&
+      box.y >= outer.y - BOX_SLACK &&
+      box.x + box.width <= outer.x + outer.width + BOX_SLACK &&
+      box.y + box.height <= outer.y + outer.height + BOX_SLACK;
+    if (!inside) outside.push((await control.getAttribute("aria-label")) ?? (await control.innerText()));
+  }
+  return outside;
+}
+
+/** 地図の下の板を「ルート設定」の顔の開いた段にし、「詳細設定」を押して、開いた詳細設定の窓を返す。 */
 export async function openMobileDetails(page: Page): Promise<Locator> {
   const sheet = await openMobileSheet(page, "settings");
   await expandMobileSheet(sheet);
   await sheet.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.details")} `) }).click();
-  return sheet;
-}
-
-/** 地図の下の板を「ルート設定」の顔の開いた段にし、`tab`（`route.settingsTabs` の名前）のタブを選んで、その板を返す。タブは、
- * 開いた段の「詳細設定」から出る。 */
-export async function openMobileSettingsTab(page: Page, tab: string): Promise<Locator> {
-  const sheet = await openMobileSheet(page, "settings");
-  await expandMobileSheet(sheet);
-  const trigger = sheet.getByRole("tab", { name: tab, exact: true });
-  if (!(await trigger.isVisible())) await openMobileDetails(page);
-  await trigger.click();
-  await expect(trigger).toHaveAttribute("aria-selected", "true");
-  return sheet;
+  const details = page.getByRole("dialog", { name: translate("route.routeForm.details") });
+  await expect(details).toBeVisible();
+  return details;
 }
 
 /**

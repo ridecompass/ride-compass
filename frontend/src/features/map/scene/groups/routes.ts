@@ -209,7 +209,7 @@ export const routeGroup = declareGroup<RouteState>((state) => {
       "line-opacity": TRAVELLED_OPACITY,
       ...(state.segmentNoData === undefined ? {} : { "line-dasharray": noDataDashExpression(state.segmentNoData) }),
     }),
-    // 道路タブで好む・避けるにした道を通った区間の両脇の線。選んだ区間の帯（線の後ろに太く敷く）と形で見分ける。
+    // 詳細設定の道路で好む・避けるにした道を通った区間の両脇の線。選んだ区間の帯（線の後ろに太く敷く）と形で見分ける。
     railLayer("preferredRail", ROUTE_SEGMENT_PREFERRED_PROPERTY, state.semantic.avoidance_preferred, false),
     railLayer("avoidedRail", ROUTE_SEGMENT_AVOIDED_PROPERTY, state.semantic.avoidance_avoided, true),
     // 外れる区間は、区間の色分けの上へ縁取りの太さで重ね、縁取りごと沈ませる（残る線と見分ける）。

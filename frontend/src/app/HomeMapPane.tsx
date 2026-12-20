@@ -74,6 +74,8 @@ interface HomeMapPaneProps {
   spotState: (at: Coordinates) => SpotState;
   /** ピンをつかんで動かしたあと。 */
   onPointMove: () => void;
+  /** 地図の左上の段に積む札（スマホで、詳細設定の道路の「地図に表示」で地図へ出た間）。 */
+  mapNotice: ReactNode;
 }
 
 /** 地図と、地図の上に重ねる操作。 */
@@ -101,6 +103,7 @@ export default function HomeMapPane({
   onSpotPlace,
   spotState,
   onPointMove,
+  mapNotice,
 }: HomeMapPaneProps) {
   const costCatalog = useCostAxisCatalog();
   const tBand = useTranslations("map.band");
@@ -220,6 +223,7 @@ export default function HomeMapPane({
         className="pointer-events-none absolute top-(--map-top-left-inset) left-(--map-top-left-inset) z-(--z-map-control) flex flex-col items-start gap-(--map-top-left-gap)"
       >
         <MapOverlayControls {...mapView.overlayControls} />
+        {mapNotice}
         {streetViewAim !== null && <StreetViewAimBar aim={streetViewAim} onEnd={() => setStreetViewAim(null)} />}
         {upcomingTurn !== null && (
           <TurnCard

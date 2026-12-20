@@ -66,7 +66,7 @@ export function propsOf(
     roadColoring: {
       ...roadColoring,
       onChange: vi.fn(),
-      onOpenRoadTab: vi.fn(),
+      onOpenRoadSettings: vi.fn(),
       levels: [],
       allLevels: true,
       onLevelCheck: vi.fn(),

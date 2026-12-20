@@ -4,7 +4,6 @@ import { DepartureChip, SpeedChip } from "@/features/conditions/RideConditionBar
 import { useEffect, useMemo, useRef, useState } from "react";
 import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice";
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
-import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import RouteForm from "@/features/route/RouteForm/RouteForm";
 import { ClosedItinerary } from "@/features/route/RouteForm/Itinerary";
 import RouteDetailsForm from "@/features/route/RouteForm/RouteDetailsForm";
@@ -36,6 +35,8 @@ import HomeHeader from "./HomeHeader";
 import HomeMapPane from "./HomeMapPane";
 import { DesktopRoutePanels } from "./DesktopRoutePanels";
 import { MobileRoutePanels } from "./MobileRoutePanels";
+import { RoadsOnMapNotice } from "./MobileDetailsWindow";
+import type { DetailsShown } from "./RoutePanels";
 import { MobileSpliceBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import { mapTapModeOf, usePagePanels } from "./usePagePanels";
 import { useRideGuidance } from "./useRideGuidance";
@@ -100,12 +101,18 @@ function HomeMap({ open }: { open: boolean }) {
     splicePanel: route.splice.panel,
   });
 
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>("generate");
+  const [details, setDetails] = useState<DetailsShown>("closed");
+  // 詳細設定の「道路」を見せるよう求めた回数。「詳細設定」の区画から開くと0に戻す（窓を開き直しても道路へ送らない）。
+  const [roadsAsks, setRoadsAsks] = useState(0);
+  function showRoads() {
+    setDetails("open");
+    setRoadsAsks((asks) => asks + 1);
+  }
 
   // スマホで地図の下の板を開いているか。
   const sheetExpanded = isMobile && panels.panelsShown && panels.sheetLevel === "open";
   function openConditions() {
-    setSettingsTab("generate");
+    setDetails("closed");
     panels.showRouteSettings();
   }
   // スマホで走行中に隠している板は出さない（探す・置くとき、パネルの出し入れは利用者に任せる）。
@@ -165,13 +172,12 @@ function HomeMap({ open }: { open: boolean }) {
     now: ride.departure.now,
     costPreference: mapCostPreference,
     roadAvoidance: conditions.roadAvoidance,
-    onOpenRoadTab: () => {
-      setSettingsTab("exclusions");
+    onOpenRoadSettings: () => {
+      showRoads();
       panels.showRouteSettings();
     },
-    roadTabShown:
-      settingsTab === "exclusions" &&
-      (isMobile ? panels.panelsShown && panels.shownPanel === "routeSettings" : panels.desktopPanels),
+    // スマホは窓か地図の上の札を出している間、PC は詳細設定の板を出している間。
+    detailsShown: details !== "closed" && (isMobile || panels.desktopPanels),
   });
 
   // 道のりのグラフに重ねるレイヤは、結果のパネルと走行中の図が同時に出ても1つの選択を共有する。
@@ -214,13 +220,16 @@ function HomeMap({ open }: { open: boolean }) {
     profileLayers,
     mapTheme: mapView.look.mapTheme,
     lens: mapView.look.lens,
-    settingsTab,
-    onSettingsTabChange: setSettingsTab,
+    details,
+    onDetailsClose: () => setDetails("closed"),
     conditionsBody: (
       <RouteForm
         conditions={conditions}
         generation={route.generation}
-        onOpenDetails={() => setSettingsTab("weights")}
+        onOpenDetails={() => {
+          setDetails("open");
+          setRoadsAsks(0);
+        }}
         origin={location}
         originManual={originManual}
         originLocated={originLocated}
@@ -251,11 +260,15 @@ function HomeMap({ open }: { open: boolean }) {
     detailsBody: (
       <RouteDetailsForm
         conditions={conditions}
-        // 押したら、スマホは板を閉じた段へ下げ、地図を広く見せる（道路タブは閉じた段の見出しに残る）。
+        roadsAsks={roadsAsks}
+        // 押したら、スマホは窓を閉じて板を閉じた段へ下げ、地図を広く見せる（地図の上の札から窓を開き直す）。
         roadsOnMap={{
           pressed: mapView.roadsOnMap.pressed,
           onPressedChange: (pressed) => {
-            if (pressed && isMobile) panels.setSheetLevel("closed");
+            if (pressed && isMobile) {
+              setDetails("map");
+              panels.setSheetLevel("closed");
+            }
             mapView.roadsOnMap.onPressedChange(pressed);
           },
         }}
@@ -348,6 +361,18 @@ function HomeMap({ open }: { open: boolean }) {
                 waypointsFull: waypointsFull(conditions.waypoints),
               })}
               onPointMove={showConditions}
+              mapNotice={
+                isMobile &&
+                details === "map" && (
+                  <RoadsOnMapNotice
+                    onOpen={showRoads}
+                    onStop={() => {
+                      mapView.roadsOnMap.onPressedChange(false);
+                      setDetails("closed");
+                    }}
+                  />
+                )
+              }
             />
           </div>
         </div>

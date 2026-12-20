@@ -124,7 +124,7 @@ export function useLensControl({
         : totalCounted
           ? null
           : t("map.lens.noCountedAxis", {
-              tab: t("route.settingsTabs.weights"),
+              details: t("route.routeForm.details"),
               total: totalLens?.label ?? "",
               disabled: DISABLED_LABEL,
             }),

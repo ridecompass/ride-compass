@@ -60,13 +60,13 @@ interface MapViewInputs {
   /** 費用のレンズを塗る利用者のつまみと倍率（生成の要求へ送る形）。ルートを出している間はそのルートを生成したときの値、
    * 無ければ今の設定——ルートの線と周りの道を同じ量で塗る。 */
   costPreference: CostPreference;
-  /** 道路タブの今の避け方（選んだ避け方だけ。選んでいない行は既定の避け方）。道路の色を避け方ごとにしている間、出している道の
+  /** 詳細設定の道路の今の避け方（選んだ避け方だけ。選んでいない行は既定の避け方）。道路の色を避け方ごとにしている間、出している道の
    * 層の道にその避け方を塗る。 */
   roadAvoidance: RoadAvoidanceOverride;
-  /** ルート設定の道路タブを開く（項目のタブの「避け方を変える」）。 */
-  onOpenRoadTab: () => void;
-  /** ルート設定の道路タブを出しているか。道路タブの「地図に表示」は、出している間だけ効く。 */
-  roadTabShown: boolean;
+  /** 詳細設定の道路を開く（項目のタブの「避け方を変える」）。 */
+  onOpenRoadSettings: () => void;
+  /** 詳細設定を出しているか（スマホは窓か、窓から地図へ出た間の札）。道路の「地図に表示」は、出している間だけ効く。 */
+  detailsShown: boolean;
 }
 
 interface MapViewState {
@@ -77,8 +77,8 @@ interface MapViewState {
   lensConditions: readonly WayValueCondition[];
   /** 押した人の地図だけを、スタイルから取り直して組み直す。 */
   redrawMap: () => void;
-  /** 道路タブの「地図に表示」。押している間は、保存した地図の設定を変えずに道路の色を避け方ごとにし（避け方の層を1つも出して
-   * いなければ、塗る行のある層も出す）、道路タブを閉じると外れる。 */
+  /** 詳細設定の道路の「地図に表示」。押している間は、保存した地図の設定を変えずに道路の色を避け方ごとにし（避け方の層を1つも出して
+   * いなければ、塗る行のある層も出す）、詳細設定を閉じると外れる。 */
   roadsOnMap: { pressed: boolean; onPressedChange: (pressed: boolean) => void };
   /** 拡大の印を押したときに地図を寄せる拡大率。まだ押していなければnull。 */
   zoomFocus: ZoomFocus | null;
@@ -97,8 +97,8 @@ export function useMapView({
   now,
   costPreference,
   roadAvoidance,
-  onOpenRoadTab,
-  roadTabShown,
+  onOpenRoadSettings,
+  detailsShown,
 }: MapViewInputs): MapViewState {
   const t = useTranslations("map");
   // 暗い地図は利用者がメニューで選ぶ（いつ暗くするかを自動では決めない）。
@@ -133,7 +133,7 @@ export function useMapView({
     shownLayers,
     roadAvoidance,
     mapTheme,
-    roadTabShown,
+    detailsShown,
     hidden,
     debouncedHidden,
     setHidden,
@@ -293,9 +293,9 @@ export function useMapView({
       onTabChange: setOverlayTab,
       roadColoring: {
         ...avoidanceColoring.control,
-        onOpenRoadTab: () => {
+        onOpenRoadSettings: () => {
           setOverlayOpen(false);
-          onOpenRoadTab();
+          onOpenRoadSettings();
         },
       },
     },

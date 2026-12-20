@@ -218,7 +218,7 @@ describe("道路の色", () => {
   const group = (list: HTMLElement, key: string) =>
     within(list).getByRole("region", { name: MAP_OVERLAY_GROUP_LABELS[key] });
 
-  it("避け方の行のある層を持つまとまりにだけ切り替えを置き、選ぶと知らせ、避け方ごとの間だけ「避け方を変える」で道路タブを開く", async () => {
+  it("避け方の行のある層を持つまとまりにだけ切り替えを置き、選ぶと知らせ、避け方ごとの間だけ「避け方を変える」で詳細設定の道路を開く", async () => {
     const byClass = await setup(layers, { roadColoring: { value: "class", layerIds: ["highway"] } });
     expect(within(group(byClass.list, ROAD)).getByRole("radio", { name: BY_CLASS })).toBeChecked();
     expect(within(group(byClass.list, "environment")).queryByRole("radio", { name: BY_CLASS })).toBeNull();
@@ -229,7 +229,7 @@ describe("道路の色", () => {
 
     const byAvoidance = await setup(layers, { roadColoring: { value: "avoidance", layerIds: ["highway"] } });
     await byAvoidance.user.click(within(group(byAvoidance.list, ROAD)).getByRole("button", { name: OPEN_ROAD_TAB }));
-    expect(byAvoidance.props.roadColoring.onOpenRoadTab).toHaveBeenCalledOnce();
+    expect(byAvoidance.props.roadColoring.onOpenRoadSettings).toHaveBeenCalledOnce();
   });
 });
 

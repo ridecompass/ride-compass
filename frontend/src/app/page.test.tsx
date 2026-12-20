@@ -30,7 +30,6 @@ import {
 } from "@/testing/clientConfig";
 import { ROAD_AVOIDANCE_ROLE, ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
 import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
-import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { translate } from "@/i18n/config";
 import { DISABLED_LABEL } from "@/lib/costPreference";
 import { COST_STRENGTH_LEVELS } from "@/features/route/costPreference";
@@ -57,12 +56,12 @@ vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
 let jobs: ReturnType<typeof serveHome>;
 
-/** 「負荷」タブの、総合の割合の選択肢。 */
+/** 詳細設定の「負荷」の、総合の割合の選択肢。 */
 const totalScale = () =>
   screen.findByRole("radiogroup", {
     name: translate("route.settings.totalScale", { total: TWO_COST_AXES.total_lens.label }),
   });
-/** 「負荷」タブの、振動の軸の倍率の選択肢。 */
+/** 詳細設定の「負荷」の、振動の軸の倍率の選択肢。 */
 const vibrationScale = () =>
   screen.findByRole("radiogroup", { name: translate("route.settings.axisScale", { axis: "振動" }) });
 
@@ -138,10 +137,10 @@ describe("ルートを作る", () => {
     expect(await generate(user)).toMatchObject({ assumed_speed_kmh: 25, start_time: departure.toISOString() });
   });
 
-  it("「負荷」タブで選んだ総合の割合と無効にした軸が、生成の要求に載る", async () => {
+  it("詳細設定の「負荷」で選んだ総合の割合と無効にした軸が、生成の要求に載る", async () => {
     serveCostAxisCatalog();
     const { user } = renderHome();
-    await openDetails(user, translate("route.settingsTabs.weights"));
+    await openDetails(user);
     await user.click(
       within(await totalScale()).getByRole("radio", {
         name: costLevelLabel(COST_STRENGTH_LEVELS, 1.5),
@@ -157,7 +156,7 @@ describe("ルートを作る", () => {
     });
   });
 
-  it("プリセットの一覧で選ぶと負荷と道路の段がまとめてその設定になって生成の要求に載り、タブで変えるとカスタムが押された形で一覧の末に出て、「標準」で両方とも標準に戻る", async () => {
+  it("プリセットの一覧で選ぶと負荷と道路の段がまとめてその設定になって生成の要求に載り、段を変えるとカスタムが押された形で一覧の末に出て、「標準」で両方とも標準に戻る", async () => {
     serveCostAxisCatalog();
     serveClientConfig(
       clientConfigResponse({
@@ -186,7 +185,7 @@ describe("ルートを作る", () => {
     const profiles = () => within(screen.getByRole("radiogroup", { name: listName }));
     const pressed = () => profiles().getByRole("radio", { checked: true });
 
-    await openDetails(user, translate("route.settingsTabs.weights"));
+    await openDetails(user);
     await user.click(await picker(translate("route.settings.standard")));
     expect(pressed()).toHaveAccessibleName(translate("route.settings.standard"));
     await user.click(profiles().getByRole("radio", { name: "夜" }));
@@ -244,8 +243,8 @@ describe("ルートを作る", () => {
       expect(
         screen.getByRole("button", { name: translate("map.lens.pill", { name: translate("common.burdenPaint") }) }),
       ).toBeInTheDocument();
-      // 軸ごとの値は「負荷」タブが出すので、タブを開いて軸が並んでから見る。
-      await openDetails(user, translate("route.settingsTabs.weights"));
+      // 軸ごとの値は詳細設定の「負荷」が出すので、詳細設定を開いて軸が並んでから見る。
+      await openDetails(user);
       await vibrationScale();
       expect(document.body.textContent).not.toContain(REMOVED_AXIS);
       await backToConditions(user);
@@ -255,18 +254,10 @@ describe("ルートを作る", () => {
     },
   );
 
-  it("負荷を説明する文の軸の並びと、ルートの後に選ばずに塗る総合の名前は、費用の軸の一覧の名前で出る", async () => {
+  it("ルートの後に選ばずに塗る総合の名前は、費用の軸の一覧の名前で出る", async () => {
     const catalog = costAxisCatalog(costAxisEntry("first", { label: "甲" }), costAxisEntry("second", { label: "乙" }));
     serveCostAxisCatalog({ ...catalog, total_lens: { ...catalog.total_lens, label: "全部" } });
     const { user } = renderHome();
-
-    await openDetails(user, translate("route.settingsTabs.weights"));
-    await waitFor(() =>
-      expect(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") })).toHaveAttribute(
-        "data-usage",
-        expect.stringContaining("[甲・乙]"),
-      ),
-    );
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
@@ -277,9 +268,9 @@ describe("ルートを作る", () => {
     ).toBeInTheDocument();
   });
 
-  it("「負荷」タブで無効にした軸は、「負荷の色分け」の一覧に出ない", async () => {
+  it("詳細設定の「負荷」で無効にした軸は、「負荷の色分け」の一覧に出ない", async () => {
     const { user } = renderHome();
-    await openDetails(user, translate("route.settingsTabs.weights"));
+    await openDetails(user);
     await user.click(within(await vibrationScale()).getByRole("radio", { name: DISABLED_LABEL }));
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
@@ -293,7 +284,7 @@ describe("ルートを作る", () => {
     expect(names).toContain("登坂");
   });
 
-  it("道路タブの「地図に表示」を押している間だけ、保存した地図の設定を変えずに避け方の色で塗り、一覧で道路の色を避け方ごとにすると、出している道の層を避け方の色で塗って凡例に避け方を添え、凡例のチェックと段ごとのチェックで塗る道を絞れ、「避け方を変える」で道路タブを開く", async () => {
+  it("詳細設定の道路の「地図に表示」を押している間だけ、保存した地図の設定を変えずに避け方の色で塗り、一覧で道路の色を避け方ごとにすると、出している道の層を避け方の色で塗って凡例に避け方を添え、凡例のチェックと段ごとのチェックで塗る道を絞れ、「避け方を変える」で詳細設定を開く", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -321,13 +312,20 @@ describe("ルートを作る", () => {
     const coloring = (key: "roadColoringByClass" | "roadColoringByAvoidance") =>
       within(list()).getByRole("radio", { name: translate(`map.overlay.${key}`) });
 
-    // 道路タブは避け方を選ぶだけで、出していても地図を塗らない。「地図に表示」を押している間は一覧を開かずに避け方ごとに塗り、
-    // 避け方の層を出していなければ、塗る行のある層を出す。もう一度押すか、道路タブを閉じると元の色に戻り、保存した地図の設定は変わらない。
-    await openDetails(user, MAP_OVERLAY_GROUP_LABELS.road);
+    // 詳細設定の道路は避け方を選ぶだけで、出していても地図を塗らない。「地図に表示」を押している間は一覧を開かずに避け方ごとに塗り、
+    // 避け方の層を出していなければ、塗る行のある層を出す。もう一度押すか、詳細設定を閉じると元の色に戻り、保存した地図の設定は変わらない。
+    await openDetails(user);
     expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false);
-    const onMap = () => screen.getByRole("button", { name: translate("route.hardFilter.showOnMap") });
+    // 読み上げの名前は、押す前と押したあとで替わる見えている文字のまま。
+    const onMap = () =>
+      screen.getByRole("button", {
+        name: new RegExp(
+          `^(${translate("route.hardFilter.showOnMap")}|${translate("route.hardFilter.showingOnMap")})$`,
+        ),
+      });
     await user.click(onMap());
     expect(onMap()).toHaveAttribute("aria-pressed", "true");
+    expect(onMap()).toHaveAccessibleName(translate("route.hardFilter.showingOnMap"));
     expect(screen.queryByRole("dialog", { name: translate("map.overlay.listName") })).toBeNull();
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
     expect(drawn("surface")).toBe(false);
@@ -343,9 +341,9 @@ describe("ルートを作る", () => {
     expect(onMap()).toHaveAttribute("aria-pressed", "false");
     await user.click(onMap());
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
-    await user.click(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") }));
+    await backToConditions(user);
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
-    await user.click(screen.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road }));
+    await openDetails(user);
     expect(onMap()).toHaveAttribute("aria-pressed", "false");
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     expect(coloring("roadColoringByClass")).toBeChecked();
@@ -396,11 +394,14 @@ describe("ルートを作る", () => {
     expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false);
     expect(within(list()).queryByRole("button", { name: translate("map.overlay.openRoadTab") })).toBeNull();
 
-    // 「避け方を変える」で一覧を閉じて道路タブを開く。
+    // 「避け方を変える」で一覧を閉じ、閉じていた詳細設定を開く。
     await user.click(coloring("roadColoringByAvoidance"));
+    await user.keyboard("{Escape}");
+    await backToConditions(user);
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(within(list()).getByRole("button", { name: translate("map.overlay.openRoadTab") }));
     expect(screen.queryByRole("dialog", { name: translate("map.overlay.listName") })).toBeNull();
-    expect(screen.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("region", { name: translate("route.routeForm.details") })).toBeVisible();
     expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true);
   });
 });

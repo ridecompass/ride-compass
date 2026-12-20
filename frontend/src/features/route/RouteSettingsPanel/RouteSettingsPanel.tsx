@@ -25,6 +25,7 @@ import { cn } from "@/lib/cn";
 import { textVariants } from "@/components/ui/Text/Text";
 import { calloutVariants } from "@/components/ui/Callout/Callout";
 import { COST_AXIS_CATALOG_LABEL } from "@/services/costAxisCatalogApi";
+import DetailsGroupHeader from "./DetailsGroupHeader";
 
 // 部品にせず関数で描く。部品の本体で`axisIconFor`の戻りを描くとreact-hooks/static-componentsが誤検知し、
 // パネルの本体の中で部品を定義すると、描き直しのたびにアイコンが作り直される。
@@ -33,7 +34,7 @@ function renderIcon(iconId: string) {
   return <Icon size={14} />;
 }
 
-/** 段`levels`を目盛りの段にする。0の段は無効（数えない）。色は道路タブの段と同じく宣言が配る明るい地の色。 */
+/** 段`levels`を目盛りの段にする。0の段は無効（数えない）。色は詳細設定の道路の段と同じく宣言が配る明るい地の色。 */
 function scaleLevels(levels: readonly CostLevel[]): ScaleLevel<string>[] {
   return levels.map(({ value, label, color }) => ({ key: String(value), label, color, off: value === 0 }));
 }
@@ -55,7 +56,7 @@ interface RouteSettingsPanelProps {
 // 行の頭の絵を印の列に置き、名前を名前の列から始める（並びの間は印の列の後だけ広げる）。
 const markColumn = "mr-1 inline-flex w-mark flex-none justify-center";
 
-/** 「ルート設定」の「負荷」タブ。一番上の総合のレンズの行で負荷の全部を数える割合を選び、その下で費用の軸ごとに、割合の段か無効（数えない）を選ぶ。 */
+/** 詳細設定の「負荷」のまとまり。一番上の総合のレンズの行で負荷の全部を数える割合を選び、その下で費用の軸ごとに、割合の段か無効（数えない）を選ぶ。 */
 export default function RouteSettingsPanel({ costPreference, onCostPreferenceChange }: RouteSettingsPanelProps) {
   const t = useTranslations();
   const catalog = useCostAxisCatalog();
@@ -65,7 +66,24 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
   const totalLens = catalog.lenses?.totalLens ?? null;
 
   return (
-    <div className="text-body flex flex-col gap-3">
+    <div className="text-body flex flex-col gap-2">
+      <DetailsGroupHeader
+        title={t("route.settingsTabs.weights")}
+        actions={
+          totalLens !== null &&
+          catalog.axes.length > 0 && (
+            <Button
+              usage={t("route.settings.resetUsage", { standard: STANDARD_LABEL ?? "", total: totalLens.label })}
+              variant="text"
+              size="sm"
+              disabled={standard}
+              onClick={() => onCostPreferenceChange({ ...STANDARD_COST_PREFERENCE, strength: costPreference.strength })}
+            >
+              {t("route.settings.reset")}
+            </Button>
+          )
+        }
+      />
       {/* 倍率を触っている人へ、何が起きるかと再試行を見せる。 */}
       {catalogFailure !== null && (
         <p
@@ -149,18 +167,6 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           );
         })}
       </List>
-      {totalLens !== null && catalog.axes.length > 0 && (
-        <Button
-          usage={t("route.settings.resetUsage", { standard: STANDARD_LABEL ?? "", total: totalLens.label })}
-          variant="text"
-          size="sm"
-          className="self-end"
-          disabled={standard}
-          onClick={() => onCostPreferenceChange({ ...STANDARD_COST_PREFERENCE, strength: costPreference.strength })}
-        >
-          {t("route.settings.reset")}
-        </Button>
-      )}
     </div>
   );
 }

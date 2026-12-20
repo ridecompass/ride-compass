@@ -22,9 +22,6 @@ import { DisclosureMark, ForwardMark } from "@/components/ui/icons/marks";
 import type { DistanceConditions } from "./DistanceSetting";
 import { DistanceChip, ItineraryLine, type ItineraryRide } from "./Itinerary";
 
-/** 「ルート設定」の顔。`generate` は条件の顔で、ほかは「詳細設定」のタブ（タブ列は `SettingsTabsList.tsx`、中身は `RouteDetailsForm.tsx`）。 */
-export type SettingsTab = "generate" | "weights" | "exclusions";
-
 type PointListProps = ComponentProps<typeof PointList>;
 
 interface RouteFormProps extends Omit<PointListProps, "conditions" | "underlay"> {

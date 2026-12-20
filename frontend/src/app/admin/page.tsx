@@ -11,11 +11,8 @@ import MaterialCoveragePanel from "@/features/admin/AdminPanels/MaterialCoverage
 import DbStatusPanel from "@/features/admin/AdminPanels/DbStatusPanel";
 import TuningPanel from "@/features/admin/AdminPanels/TuningPanel";
 import RouteProfilesPanel, { type RouteProfileSettings } from "@/features/admin/AdminPanels/RouteProfilesPanel";
-import RouteSettingsPanel from "@/features/route/RouteSettingsPanel/RouteSettingsPanel";
-import HardFilterPanel from "@/features/route/RouteSettingsPanel/HardFilterPanel";
+import { DetailsGroups } from "@/features/route/RouteForm/RouteDetailsForm";
 import { STANDARD_PROFILE_SETTINGS } from "@/features/route/routeProfiles";
-import { useClientConfig } from "@/hooks/useClientConfig";
-import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { buttonVariants } from "@/components/ui/Button/Button";
 import { Toggle } from "@/components/ui/Toggle/Toggle";
@@ -25,7 +22,7 @@ import { cardVariants } from "@/components/ui/Card/Card";
 
 const TAB_PANEL_CLASS = cn(cardVariants({ variant: "outline" }), "flex flex-col gap-3");
 
-/** ひな形1つの設定を、利用者の画面の「負荷」「道路」タブと同じ部品で選ぶ（利用者が選んだときに見る並びのまま作る）。 */
+/** ひな形1つの設定を、利用者の画面の詳細設定と同じ部品で選ぶ（利用者が選んだときに見る並びのまま作る）。 */
 function RouteProfileSettingsEditor({
   settings,
   onChange,
@@ -33,32 +30,13 @@ function RouteProfileSettingsEditor({
   settings: RouteProfileSettings;
   onChange: (next: RouteProfileSettings) => void;
 }) {
-  const t = useTranslations("admin");
-  const avoidance = useClientConfig().roadClasses.avoidance;
   return (
-    <Tabs defaultValue="weights">
-      <TabsList>
-        <TabsTrigger usage={null} value="weights">
-          {t("routeProfiles.weights")}
-        </TabsTrigger>
-        <TabsTrigger usage={null} value="exclusions">
-          {MAP_OVERLAY_GROUP_LABELS.road}
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent value="weights" className="pt-2">
-        <RouteSettingsPanel
-          costPreference={settings.cost_preference}
-          onCostPreferenceChange={(cost_preference) => onChange({ ...settings, cost_preference })}
-        />
-      </TabsContent>
-      <TabsContent value="exclusions" className="pt-2">
-        <HardFilterPanel
-          avoidance={avoidance}
-          roadAvoidance={settings.road_avoidance}
-          onRoadAvoidanceChange={(road_avoidance) => onChange({ ...settings, road_avoidance })}
-        />
-      </TabsContent>
-    </Tabs>
+    <DetailsGroups
+      costPreference={settings.cost_preference}
+      onCostPreferenceChange={(cost_preference) => onChange({ ...settings, cost_preference })}
+      roadAvoidance={settings.road_avoidance}
+      onRoadAvoidanceChange={(road_avoidance) => onChange({ ...settings, road_avoidance })}
+    />
   );
 }
 

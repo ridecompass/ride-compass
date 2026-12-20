@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { forwardRef } from "react";
 import { cn } from "@/lib/cn";
 
-import { pressable } from "@/components/ui/Button/Button";
+import { buttonVariants, pressable } from "@/components/ui/Button/Button";
 
 // 押して切り替えるボタン（ON/OFF）。押下状態の表示（aria-pressed・data-state）とキーボード操作は
 // Radix Toggleが持つ。
@@ -21,6 +21,9 @@ const toggleVariants = cva(cn(pressable, "justify-center gap-1 border disabled:t
       /** 枠の付いた文字の入り切り（距離の「指定なし」）。ONの間は薄いアクセントの地と枠。 */
       outline:
         "text-body min-h-9 rounded-sm border-border-strong bg-transparent px-3.5 text-inherit data-[state=on]:border-accent data-[state=on]:bg-accent-bg data-[state=on]:text-accent-text",
+      /** 見出しの行の脇の文字の入り切り（詳細設定の道路の「地図に表示」）。見た目は隣に並ぶ`Button`の`text`・`sm`と同じで、枠も
+       * 面も持たない。ONの間の印と文字は呼び出し側が替える（色だけで伝えない）。 */
+      text: buttonVariants({ variant: "text", size: "sm" }),
       /** 形を中身と呼び出し側に任せる（アイコン＋ラベルの地図チップ等）。 */
       plain: "border-0 bg-transparent text-inherit [&_svg]:size-auto",
     },

@@ -1,14 +1,10 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
-import { useTranslations } from "next-intl";
-import { BackButton } from "@/components/ui/Button/Button";
-import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
-import type { GenerateSplitButton, SettingsTab } from "@/features/route/RouteForm/RouteForm";
-import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
-import RouteProfilePicker, { type ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
+import type { GenerateSplitButton } from "@/features/route/RouteForm/RouteForm";
+import type { ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
 import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions, { ClearRoutesButton } from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import { RideRouteButton } from "@/features/route/RouteCandidateActions/RouteCandidateActions";
@@ -16,6 +12,9 @@ import type { ProfileLayerSelection } from "@/features/route/RouteProfile/usePro
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import type { usePagePanels } from "./usePagePanels";
+
+/** 詳細設定の開け閉め。`map` はスマホで、道路の「地図に表示」で窓を閉じ、地図の上の札から開き直せる間。 */
+export type DetailsShown = "closed" | "open" | "map";
 
 export interface RoutePanelsProps {
   panels: ReturnType<typeof usePagePanels>;
@@ -31,12 +30,13 @@ export interface RoutePanelsProps {
   mapTheme: MapTheme;
   /** 地図で選んでいる負荷の色分け（道のりのグラフの負荷の帯）。 */
   lens: LensId;
-  /** 「ルート設定」の顔（`generate` は条件、ほかは詳細設定のタブ）。タブ列は見出し、中身は本文に描くため、両方を囲むここで持つ。 */
-  settingsTab: SettingsTab;
-  onSettingsTabChange: (tab: SettingsTab) => void;
+  /** 詳細設定の開け閉め（PC は地図の上の板、スマホは画面いっぱいの窓で出す）。 */
+  details: DetailsShown;
+  /** 詳細設定を閉じる（PC の「条件へ戻る」・スマホの窓の ✕）。 */
+  onDetailsClose: () => void;
   /** 条件（`features/route/RouteForm/RouteForm.tsx: RouteForm`）。 */
   conditionsBody: ReactNode;
-  /** 詳細設定のタブの中身（`features/route/RouteForm/RouteDetailsForm.tsx: RouteDetailsForm`）。 */
+  /** 詳細設定の中身（`features/route/RouteForm/RouteDetailsForm.tsx: RouteDetailsForm`）。 */
   detailsBody: ReactNode;
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
@@ -79,29 +79,4 @@ export function outcomeParts({ route, conditions, profileLayers, mapTheme, lens,
       </>
     ) : null,
   };
-}
-
-/**
- * 詳細設定の見出し: 1行目に条件へ戻る口と`generate`（スマホの「▼周回｜ルート生成」）、2行目にタブ列を置く。
- */
-export function DetailsHeader({
-  onSettingsTabChange,
-  generate,
-  conditions,
-}: Pick<RoutePanelsProps, "onSettingsTabChange" | "conditions"> & { generate?: ReactNode }) {
-  const t = useTranslations("route.settingsTabs");
-  return (
-    <div className="flex flex-col gap-2">
-      <SplitRow
-        start={
-          <BackButton usage={t("backToGenerateUsage")} onClick={() => onSettingsTabChange("generate")}>
-            {t("backToGenerate")}
-          </BackButton>
-        }
-        end={generate}
-      />
-      {/* 1つずつ変える負荷・道路のタブと、両方をまとめて入れ替えるプリセットを1行に置く。 */}
-      <SplitRow start={<SettingsTabsList />} end={<RouteProfilePicker conditions={conditions} />} />
-    </div>
-  );
 }

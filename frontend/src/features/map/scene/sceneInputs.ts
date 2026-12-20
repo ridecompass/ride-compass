@@ -81,11 +81,11 @@ export interface SceneLook {
   readonly costsCounted: boolean;
   /** 道に付く層（塗る負荷の周りの道・点の層）を地図全体に出すか。偽の間は、周りの道を塗らず、点はルート沿いだけに出す。 */
   readonly surroundingsShown: boolean;
-  /** 地図の道に塗る、道路タブの避け方。 */
+  /** 地図の道に塗る、詳細設定の道路の避け方。 */
   readonly roadAvoidance: AvoidanceChoice;
   /** 道路の色を避け方ごとにしているか。している間は、道の線の層を区分の色で描かず、避け方の色で塗る。 */
   readonly roadColorByAvoidance: boolean;
-  /** 道路タブの避け方を道に塗っているか（避け方ごとの間に、出している層に塗る行がある）。 */
+  /** 詳細設定の道路の避け方を道に塗っているか（避け方ごとの間に、出している層に塗る行がある）。 */
   readonly roadAvoidanceShown: boolean;
   /** 道路の色を避け方ごとにしている間の、歩行者用の道の扱いの段（`mapDisplay.footpath.avoidanceLevel`）。していなければ null。 */
   readonly footpathAvoidance: LevelPaint | null;

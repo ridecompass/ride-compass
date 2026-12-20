@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { translate } from "@/i18n/config";
-import { openMapApp, openMobileApp, openMobileSheet } from "./fixtures";
+import { controlsOutside, openMapApp, openMobileApp, openMobileSheet } from "./fixtures";
 import { WIDTHS } from "./states";
 
 // 地図の右の列（拡大・縮小か走行中の縮尺から、走行モードまで）のボタンが、ほかの部品の下に潜らず押せ、互いに重ならないこと（パターン4 観点1）。
@@ -138,20 +138,5 @@ test("スマホ: いちばん狭い幅でも、「街並み」の帯の中の操
   await page.setViewportSize(WIDTHS.mobile);
   await page.getByRole("button", { name: translate("map.streetView.button") }).click();
   const bar = page.getByRole("group", { name: translate("map.streetView.bar") });
-  const frame = (await bar.boundingBox())!;
-  // 箱の位置は小数の px で返るので、丸めの分だけ許す。
-  const slack = 0.5;
-  const controls = await bar.locator("button, a").all();
-  expect(controls.length).toBeGreaterThan(0);
-  const outside: string[] = [];
-  for (const control of controls) {
-    const box = (await control.boundingBox())!;
-    const inside =
-      box.x >= frame.x - slack &&
-      box.y >= frame.y - slack &&
-      box.x + box.width <= frame.x + frame.width + slack &&
-      box.y + box.height <= frame.y + frame.height + slack;
-    if (!inside) outside.push((await control.getAttribute("aria-label")) ?? (await control.innerText()));
-  }
-  expect(outside).toEqual([]);
+  expect(await controlsOutside(bar)).toEqual([]);
 });

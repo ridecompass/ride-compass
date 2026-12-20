@@ -8,13 +8,16 @@ import {
   openMapApp,
   openMobileApp,
   openMobileSheet,
-  openMobileSettingsTab,
+  openMobileDetails,
+  BOX_SLACK,
+  controlsOutside,
   routeGenerateResponseFixture,
   setDistance,
   answerPlaceSearch,
   choosePlace,
   OJI_CANDIDATE,
 } from "./fixtures";
+import { WIDTHS } from "./states";
 
 // モバイル（390px）で、要素が幅に収まり押せること（パターン4 観点1）。要素は画面外へ
 // 出てもアクセシビリティツリーに残るため、役割・名前では捕まらない。幅と座標を実測する。
@@ -142,20 +145,24 @@ test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じ�
   expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);
 });
 
-test("モバイル: 道路タブの「地図に表示」で、板を閉じた段へ下げ、閉じた段は見出しの行の下に空きを残さない", async ({
+// 詳細設定の道路を地図に表示した間の札は、右の列に重ならない幅に縛る。いちばん狭い幅でも、札が右の列の手前で終わり、中の操作が札の
+// 箱から出ないこと（実寸で決まり、単体テストでは見えない。画面の全状態の走査は、窓の中の切り替えを押して出る札を辿らない）。
+test("モバイル: いちばん狭い幅でも、詳細設定の道路を地図に表示した間の札は右の列に重ならず、中の操作が札の箱に収まる", async ({
   page,
 }) => {
   await openMobileApp(page);
-  const sheet = await openMobileSettingsTab(page, MAP_OVERLAY_GROUP_LABELS.road);
+  await page.setViewportSize(WIDTHS.mobile);
+  const details = await openMobileDetails(page);
+  await details.getByRole("button", { name: translate("route.hardFilter.showOnMap"), exact: true }).click();
+  await expect(details).toBeHidden();
 
-  await sheet.getByRole("button", { name: translate("route.hardFilter.showOnMap") }).click();
-
-  // 閉じた段の板は、見出しの行（タブの並びを持つ行）の下端で終わる（中身の枠の余白を残さない）。
-  const lowered = page.getByRole("region", { name: translate("route.settingsTabs.label") });
-  await expect(lowered.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road, exact: true })).toBeVisible();
-  const gap = await lowered.evaluate((section) => {
-    const header = [...section.children].find((child) => child.querySelector("[role=tablist]"))!;
-    return section.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom;
+  const notice = page.getByRole("group", {
+    name: translate("route.detailsWindow.roadsShowing", { road: MAP_OVERLAY_GROUP_LABELS.road }),
   });
-  expect(gap).toBeLessThanOrEqual(1);
+  const frame = (await notice.boundingBox())!;
+  const column = (await page
+    .getByRole("button", { name: translate("map.navigation.zoomIn"), exact: true })
+    .boundingBox())!;
+  expect(frame.x + frame.width).toBeLessThanOrEqual(column.x + BOX_SLACK);
+  expect(await controlsOutside(notice)).toEqual([]);
 });

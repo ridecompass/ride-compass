@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { Ref } from "react";
 
 import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
@@ -8,7 +9,9 @@ import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Toggle } from "@/components/ui/Toggle/Toggle";
+import { ListedIcon, OverviewMapIcon } from "@/components/ui/icons/lucideIcons";
 import { List } from "@/components/ui/List/List";
+import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { groupRuns } from "@/lib/groupRuns";
 import {
   avoidanceLevelOf,
@@ -17,11 +20,12 @@ import {
   type AvoidanceLevel,
   type AvoidanceRow,
 } from "@/lib/roadAvoidance";
+import DetailsGroupHeader from "./DetailsGroupHeader";
 import LevelRow, { type ScaleLevel } from "./LevelRow";
 import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
-// 「ルート設定」区分の「道路」タブ。道の区分の行ごとに、避け方の段を目盛りで選ぶ。行は画面の設定が配る見出しごとにまとめ、
+// 詳細設定の「道路」のまとまり。道の区分の行ごとに、避け方の段を目盛りで選ぶ。行は画面の設定が配る見出しごとにまとめ、
 // 見出しの中は行の小見出しで分け、選べない行（自転車が通れない道）は目盛りを並べず名前だけを並べる。行・見出し・小見出し・段の名前と
 // 色は画面の設定が配る。
 
@@ -32,6 +36,8 @@ export interface OnMapToggle {
 }
 
 interface HardFilterPanelProps {
+  /** 見出しの要素（呼ぶ側が見出しへフォーカスを移して、まとまりを見せる）。 */
+  headingRef?: Ref<HTMLHeadingElement>;
   /** 行（選べない行を含む）・避け方と、行をまとめる見出し（画面の設定が配る。届くまでは行も避け方も無い）。 */
   avoidance: RoadAvoidanceView;
   /** 選んだ避け方（選んでいない行は無い）。 */
@@ -42,6 +48,7 @@ interface HardFilterPanelProps {
 }
 
 export default function HardFilterPanel({
+  headingRef,
   avoidance,
   roadAvoidance,
   onRoadAvoidanceChange,
@@ -54,79 +61,88 @@ export default function HardFilterPanel({
   const customized = (row: AvoidanceRow) => row.selectable && levelOf(row) !== row.default;
   const standard = !avoidance.rows.some(customized);
   return (
-    <div className="flex flex-col">
-      {/* 避け方は地図の道の色で見る。ここは避け方を選ぶだけで、先頭に地図に表示する切り替えを置く。 */}
-      {onMap !== undefined && (
-        <Toggle
-          usage={t("route.hardFilter.showOnMapUsage")}
-          variant="outline"
-          className="self-end"
-          pressed={onMap.pressed}
-          onClick={() => onMap.onPressedChange(!onMap.pressed)}
-        >
-          {t("route.hardFilter.showOnMap")}
-        </Toggle>
-      )}
-      {sections.map(({ key, label, rows }) => {
-        const changed = rows.filter(customized).length;
-        return (
-          <Disclosure
-            key={key}
-            className="py-0.5 border-t border-border"
-            triggerClassName="text-body group flex items-center gap-2 py-1 font-bold"
-            bodyClassName="pb-1.5 pl-name"
-            usage={t("route.hardFilter.sectionUsage")}
-            summary={
-              <>
-                <span className="inline-flex w-mark flex-none justify-center">
-                  <DisclosureChevron />
-                </span>
-                <span>{label}</span>
-                {changed > 0 && (
-                  <Badge variant="outline">{t("route.hardFilter.changed", { count: String(changed) })}</Badge>
-                )}
-              </>
-            }
-          >
-            {groupRuns(rows, (row) => row.group).map((run, index) => (
-              <section key={`${index}:${run.group}`}>
-                {run.group !== null && <h4 className="text-caption pt-1.5 font-bold text-muted">{run.group}</h4>}
-                <List textRows={!run.items.some((row) => row.selectable)}>
-                  {run.items.map((row) =>
-                    row.selectable ? (
-                      <li key={row.key}>
-                        <AvoidanceLevelRow
-                          label={row.label}
-                          description={row.description}
-                          levels={levels}
-                          level={levelOf(row)}
-                          onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
-                        />
-                      </li>
-                    ) : (
-                      // 選べない行は、いつも既定の段で除くので、目盛りを並べず名前だけを置く。
-                      <li key={row.key} className="flex min-h-6 items-center">
-                        <RowName label={row.label} description={row.description} />
-                      </li>
-                    ),
-                  )}
-                </List>
-              </section>
-            ))}
-          </Disclosure>
-        );
-      })}
-      {/* 負荷のタブと同じ形で、末尾に「標準に戻す」を置く（見出しの行は持たない）。 */}
-      <Button
-        usage={t("route.hardFilter.resetUsage")}
-        variant="text"
-        size="sm"
-        className="self-end"
-        disabled={standard}
-        onClick={() => onRoadAvoidanceChange(STANDARD_ROAD_AVOIDANCE)}
-      >
-        {t("route.settings.reset")}
-      </Button>
+    <div className="flex flex-col gap-1">
+      {/* 避け方は地図の道の色で見る。ここは避け方を選ぶだけで、見出しの行に地図に表示する切り替えと「標準に戻す」を置く。 */}
+      <DetailsGroupHeader
+        title={MAP_OVERLAY_GROUP_LABELS.road}
+        headingRef={headingRef}
+        actions={
+          <>
+            {onMap !== undefined && (
+              <Toggle
+                usage={t("route.hardFilter.showOnMapUsage", { details: t("route.routeForm.details") })}
+                variant="text"
+                pressed={onMap.pressed}
+                onClick={() => onMap.onPressedChange(!onMap.pressed)}
+              >
+                {/* 押している間は、印を地図から目へ、文字を「地図に表示中」へ替える（色だけで伝えない）。 */}
+                {onMap.pressed ? <ListedIcon /> : <OverviewMapIcon />}
+                {t(onMap.pressed ? "route.hardFilter.showingOnMap" : "route.hardFilter.showOnMap")}
+              </Toggle>
+            )}
+            <Button
+              usage={t("route.hardFilter.resetUsage")}
+              variant="text"
+              size="sm"
+              disabled={standard}
+              onClick={() => onRoadAvoidanceChange(STANDARD_ROAD_AVOIDANCE)}
+            >
+              {t("route.settings.reset")}
+            </Button>
+          </>
+        }
+      />
+      <List>
+        {sections.map(({ key, label, rows }) => {
+          const changed = rows.filter(customized).length;
+          return (
+            <li key={key}>
+              <Disclosure
+                triggerClassName="text-body group flex items-center gap-2 font-bold"
+                bodyClassName="pb-1 pl-name"
+                usage={t("route.hardFilter.sectionUsage")}
+                summary={
+                  <>
+                    <span className="inline-flex w-mark flex-none justify-center">
+                      <DisclosureChevron />
+                    </span>
+                    <span>{label}</span>
+                    {changed > 0 && (
+                      <Badge variant="outline">{t("route.hardFilter.changed", { count: String(changed) })}</Badge>
+                    )}
+                  </>
+                }
+              >
+                {groupRuns(rows, (row) => row.group).map((run, index) => (
+                  <section key={`${index}:${run.group}`}>
+                    {run.group !== null && <h4 className="text-caption pt-1 font-bold text-muted">{run.group}</h4>}
+                    <List textRows={!run.items.some((row) => row.selectable)}>
+                      {run.items.map((row) =>
+                        row.selectable ? (
+                          <li key={row.key}>
+                            <AvoidanceLevelRow
+                              label={row.label}
+                              description={row.description}
+                              levels={levels}
+                              level={levelOf(row)}
+                              onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
+                            />
+                          </li>
+                        ) : (
+                          // 選べない行は、いつも既定の段で除くので、目盛りを並べず名前だけを置く。
+                          <li key={row.key} className="flex min-h-6 items-center">
+                            <RowName label={row.label} description={row.description} />
+                          </li>
+                        ),
+                      )}
+                    </List>
+                  </section>
+                ))}
+              </Disclosure>
+            </li>
+          );
+        })}
+      </List>
     </div>
   );
 }

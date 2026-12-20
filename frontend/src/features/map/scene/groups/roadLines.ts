@@ -1,8 +1,8 @@
-/** 道の線の層（画面の設定の`road_classes.map_layers`。分け方1つが層1つ）と、道路の色を避け方ごとにしている間に道路タブの避け方を
+/** 道の線の層（画面の設定の`road_classes.map_layers`。分け方1つが層1つ）と、道路の色を避け方ごとにしている間に詳細設定の道路の避け方を
  * 塗る線と、詳細を見ている道の強調。
  *
  * 道の層の値（区分の鍵か「データなし」）はbackendが決めて路面タイルに焼き（層のidのプロパティ。区分の外の道は持たない）、地図は
- * それを読んで塗るだけにする——ルートの区間の帯と同じ値になる。2つ以上の区分に当たる道（値が区分の組）は、道路タブの今の段で
+ * それを読んで塗るだけにする——ルートの区間の帯と同じ値になる。2つ以上の区分に当たる道（値が区分の組）は、詳細設定の道路の今の段で
  * 一番強い区分の色・凡例の行で描く。凡例で隠した行は絞り込みで落とし、データなしの道は破線だけの線で描く（実線は落とす）。
  *
  * 道の層の線は**同じ路面タイルのソース**を共有する。レンズの線も同じソースを読むため、
@@ -32,7 +32,7 @@ import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/fea
 
 const ROAD = mapDisplay.road;
 
-/** 道路タブの避け方を地図の道に塗る線の役割。 */
+/** 詳細設定の道路の避け方を地図の道に塗る線の役割。 */
 export const ROAD_AVOIDANCE_ROLE = "roadAvoidance";
 
 /** 道の区間の線のタイル（名前`layer`）のソース。同じタイルを読む部品は、このソースを分け合う。 */
@@ -123,7 +123,7 @@ export type RoadLineState = {
   readonly visible: Readonly<Record<string, boolean>>;
   /** 層の鍵ごとの、凡例で隠した行の鍵。 */
   readonly hiddenKeys: Readonly<Record<string, readonly string[]>>;
-  /** 地図の道に塗る、道路タブの避け方。 */
+  /** 地図の道に塗る、詳細設定の道路の避け方。 */
   readonly avoidance: AvoidanceChoice;
   /** 道路の色を避け方ごとにしているか。している間は、道の線の層を区分の色で描かない（避け方の色の線だけを描く）。 */
   readonly byAvoidance: boolean;
@@ -131,7 +131,7 @@ export type RoadLineState = {
   readonly avoidanceShown: boolean;
   /** 詳細を見ている道の線の形か、地点・点の小窓が指す1点（経度, 緯度）。開いていなければ null。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
-  /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は道路タブの段の線を
+  /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は詳細設定の道路の段の線を
    * 地図のライブラリの既定の太さで描く。 */
   readonly basemapRoadWidth: BasemapRoadWidth | null;
 };
@@ -152,7 +152,7 @@ function drawnValueOf(layer: RoadMapLayerView, order: readonly string[]): unknow
 }
 
 /** 道の地図の線の層の値（層のid→値。地図の線の色と同じ値）で、「地図に表示する情報」で出している道の層の先頭の層で入る凡例の行の
- * 全部（2つ以上の区分に当たる道は、道路タブの今の段で強い順）。道の層を出していなければ空。 */
+ * 全部（2つ以上の区分に当たる道は、詳細設定の道路の今の段で強い順）。道の層を出していなければ空。 */
 export function shownRoadTracksOf(
   values: Readonly<Record<string, string>>,
   layers: readonly RoadMapLayerView[],
@@ -340,7 +340,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     ];
   });
 
-  // 道路タブの避け方。道ごとの組んだ段の色で不透明に塗る。太さは背景の地図がその道を描く太さに、横に分けて並べた道の線の層を
+  // 詳細設定の道路の避け方。道ごとの組んだ段の色で不透明に塗る。太さは背景の地図がその道を描く太さに、横に分けて並べた道の線の層を
   // 覆う幅を足す。
   const tracksSpread = 2 * Math.max(0, ...offsets.map(Math.abs));
   const shownRows = state.avoidance.rows.filter((row) => row.shown);

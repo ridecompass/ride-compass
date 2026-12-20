@@ -5,13 +5,13 @@ import { useTranslations } from "next-intl";
 import BottomSheet from "@/components/BottomSheet/BottomSheet";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
-import { Tabs } from "@/components/ui/Tabs/Tabs";
-import { GenerateSplitButton, type SettingsTab } from "@/features/route/RouteForm/RouteForm";
+import { GenerateSplitButton } from "@/features/route/RouteForm/RouteForm";
 import { MobileSpliceSheet } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import { conditionsDirtyMark } from "@/features/route/GenerateRouteActions/conditionsDirtyMark";
 import { ChangeConditionsIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
-import { DetailsHeader, outcomeParts, type RoutePanelsProps } from "./RoutePanels";
+import { outcomeParts, type RoutePanelsProps } from "./RoutePanels";
+import { MobileDetailsWindow } from "./MobileDetailsWindow";
 
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルートの候補」の顔で出し、顔の間は見出しの行の
@@ -20,7 +20,7 @@ import { DetailsHeader, outcomeParts, type RoutePanelsProps } from "./RoutePanel
  * 走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
-  const { panels, isMobile, route, settingsTab, onSettingsTabChange, conditionsBody, detailsBody } = props;
+  const { panels, isMobile, route, details, onDetailsClose, conditionsBody, detailsBody } = props;
   const t = useTranslations();
   if (!isMobile || !panels.panelsShown) return null;
   const { results } = route;
@@ -28,14 +28,8 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   const generate = <GenerateSplitButton conditions={props.conditions} generation={route.generation} />;
   const settingsFace = panels.shownPanel === "routeSettings";
-  // 詳細設定の顔は「詳細設定」から開き、左の戻る口で条件の顔へ戻る。戻る口が2つ並ばないよう、この顔では候補へ戻る口を出さない。
-  const details = settingsFace && settingsTab !== "generate";
   let header: ReactNode;
-  if (details) {
-    header = (
-      <DetailsHeader onSettingsTabChange={onSettingsTabChange} generate={generate} conditions={props.conditions} />
-    );
-  } else if (settingsFace) {
+  if (settingsFace) {
     const backToOutcome = results.hasRoutes && (
       <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.choosePanel("routeOutcome")}>
         {t("route.panels.backToOutcomeCount", { count: String(results.routes.length) })}
@@ -70,20 +64,23 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
       />
     );
   }
-  // 条件は、詳細設定と候補の顔の間も隠すだけで同じ位置に残す（開いている地点の検索と打ちかけの文字を、顔が替わっても失わない）。
-  // 詳細設定の中身も、条件の顔の間はタブが隠す。詳細設定の閉じた段は、見出しの2行だけにする（タブの中身はどれも隠すので、
-  // 中身の枠を出さない）。
+  // 条件は、候補の顔の間も隠すだけで同じ位置に残す（開いている地点の検索と打ちかけの文字を、顔が替わっても失わない）。
+  // 詳細設定は板の顔にせず、板の上に重ねる窓で開く（板は開いたときの段のまま残る）。
   return (
-    <Tabs value={settingsTab} onValueChange={(value) => onSettingsTabChange(value as SettingsTab)}>
+    <>
       <BottomSheet
         {...sheetProps}
-        closedBody={!details}
         title={t(settingsFace ? "route.settingsTabs.label" : "route.outcome.list")}
         header={header}
       >
-        <div hidden={!settingsFace || details}>{conditionsBody}</div>
-        {outcome ? outcome.body : detailsBody}
+        <div hidden={!settingsFace}>{conditionsBody}</div>
+        {outcome?.body}
       </BottomSheet>
-    </Tabs>
+      {details === "open" && (
+        <MobileDetailsWindow conditions={props.conditions} onClose={onDetailsClose}>
+          {detailsBody}
+        </MobileDetailsWindow>
+      )}
+    </>
   );
 }

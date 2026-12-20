@@ -344,10 +344,15 @@
     "settingsTabs": {
       "label": "ルート設定",
       "weights": "負荷",
-      "weightsUsage": "負荷{axisNames}をどれだけ重く見るかを、全体と種類ごとに決めます。",
-      "exclusionsUsage": "道路の種類ごとに、区間の{wording}を選びます。",
       "backToGenerate": "条件へ戻る",
       "backToGenerateUsage": "ルートの形・距離の目標と、通る地点の画面へ戻ります。"
+    },
+    "detailsWindow": {
+      "closeUsage": "{details}を閉じます。",
+      "roadsShowing": "{road}の避け方を表示中",
+      "stopUsage": "地図の道の色を元に戻します。",
+      "open": "{details}を開く",
+      "openUsage": "{details}を開き直し、{road}の設定を表示します。"
     },
     "shape": {
       "loop": "周回",
@@ -444,7 +449,8 @@
     },
     "hardFilter": {
       "showOnMap": "地図に表示",
-      "showOnMapUsage": "このタブを開いている間、道路の種類ごとの避け方を地図の道の色で表示します。もう一度押すか、このタブを閉じると、元の地図の色に戻ります。",
+      "showingOnMap": "地図に表示中",
+      "showOnMapUsage": "{details}を開いている間、道路の種類ごとの避け方を地図の道の色で表示します。もう一度押すか、{details}を閉じると、元の地図の色に戻ります。",
       "sectionUsage": "このグループの行ごとの避け方を開きます。",
       "resetUsage": "道路の種類ごとの避け方を、すべて標準に戻します。",
       "changed": "標準から{count}件変更",
@@ -900,7 +906,7 @@
       "oneColor": "1色",
       "catalogFailed": "負荷の種類の一覧を取得できないため、色分けする負荷を選べません。",
       "catalogLoading": "負荷の種類の一覧を読み込み中です。",
-      "noCountedAxis": "「{tab}」タブの{total}か全部の種類が「{disabled}」のため、色分けできる負荷はありません。"
+      "noCountedAxis": "「{details}」の{total}か全部の種類が「{disabled}」のため、色分けできる負荷はありません。"
     },
     "layerStatus": {
       "loading": "読み込み中です",
@@ -1131,7 +1137,7 @@
       "unsavedCount": "{count}件が未保存"
     },
     "routeProfiles": {
-      "info": "名前を付けた負荷と道路の設定です。公開にしたものが、利用者の画面の「{weights}」「{road}」タブの頭に並び、選ぶとその設定へ まとめて入れ替わります。書いていない種類と道路は標準です。",
+      "info": "名前を付けた負荷と道路の設定です。公開にしたものが、利用者の画面の「{details}」の頭のプリセットに並び、選ぶとその設定へまとめて入れ替わります。書いていない種類と道路は標準です。",
       "add": "プリセットを足す",
       "unsaved": "未保存",
       "empty": "プリセットはまだありません。",
@@ -1144,8 +1150,7 @@
       "description": "説明",
       "descriptionPlaceholder": "説明（利用者が札を押す前に読む）",
       "newName": "新しいプリセット",
-      "newNameNumbered": "新しいプリセット{number}",
-      "weights": "負荷"
+      "newNameNumbered": "新しいプリセット{number}"
     },
     "dbStatus": {
       "title": "本番DBの状態",
