@@ -166,3 +166,30 @@ test("モバイル: いちばん狭い幅でも、詳細設定の道路を地図
   expect(frame.x + frame.width).toBeLessThanOrEqual(column.x + BOX_SLACK);
   expect(await controlsOutside(notice)).toEqual([]);
 });
+
+// 観点1（収まる）: デバッグログの板は、いちばん狭い幅でも見出しを切らず、見出しの行の操作が板の箱に収まる。見出しが切れるかは
+// 字の実寸で決まり、画面の全状態の走査はデバッグモードへ切り替えず、切る（`overflow: hidden`）見出しも見ない。
+test("モバイル: いちばん狭い幅でも、デバッグログの板の見出しが切れず、見出しの行の操作が板に収まる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ ...MOBILE_VIEWPORT, width: 320 });
+  await openMapApp(page, { storedState: { "ridecompass:debug-enabled": "1" } });
+  await page.getByRole("button", { name: translate("common.headerMenu.label") }).click();
+  await page.getByRole("button", { name: translate("common.headerMenu.debugConsole", { shown: "false" }) }).click();
+  // 開いたままのメニューは、ほかの部品を読み上げの木から隠す。
+  await page.keyboard.press("Escape");
+  const level = page.getByRole("combobox", { name: translate("common.debugConsole.level") });
+  await expect(level).toBeVisible();
+
+  const header = await level.evaluate((el) => {
+    const row = el.parentElement!.parentElement!;
+    const panel = row.parentElement!.getBoundingClientRect();
+    const title = row.querySelector("strong")!;
+    const outside = [...row.querySelectorAll("button, select")].filter((control) => {
+      const box = control.getBoundingClientRect();
+      return box.left < panel.left || box.right > panel.right;
+    });
+    return { titleCut: title.scrollWidth > title.clientWidth, outside: outside.length };
+  });
+  expect(header).toEqual({ titleCut: false, outside: 0 });
+});
