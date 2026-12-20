@@ -53,7 +53,7 @@ export default function FirstVisitIntro({ shown, onClose, originLocateFailed }: 
     <section
       aria-labelledby={titleId}
       className={cn(
-        cardVariants({ variant: "float" }),
+        cardVariants({ variant: "notice" }),
         "absolute top-16 left-1/2 z-(--z-map-detail) flex w-[min(24rem,calc(100%-2*var(--space-3)))] -translate-x-1/2 flex-col gap-2 p-3",
       )}
     >

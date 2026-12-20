@@ -15,6 +15,7 @@ import type { RideRemaining } from "@/features/ride/rideRemaining";
 import { clientConfigFetchFailure, useClientConfig } from "@/hooks/useClientConfig";
 import { costAxisCatalogFetchFailure, useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
+import { cn } from "@/lib/cn";
 import { observeLongFrames } from "@/lib/longFrameLog";
 import type { Coordinates } from "@/types/route";
 import type { FetchFailure } from "@/types/fetchFailure";
@@ -76,7 +77,13 @@ export default function HomeHeader({
 
   return (
     <>
-      <header className="flex flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-border bg-surface">
+      {/* 走行中の上の帯は案内の知らせなので、知らせの面と下の線で描く。 */}
+      <header
+        className={cn(
+          "flex flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          ride !== null ? "border-b border-notice-edge bg-notice" : "border-b border-border bg-surface",
+        )}
+      >
         {ride !== null ? (
           <RideBar
             remaining={ride.remaining}

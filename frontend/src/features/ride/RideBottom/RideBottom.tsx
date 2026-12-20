@@ -67,7 +67,7 @@ export default function RideBottom({ status, offRoute, onResume, profile, overvi
       {awayNotice && (
         <p
           className={cn(
-            cardVariants({ variant: "float" }),
+            cardVariants({ variant: "notice" }),
             textVariants({ variant: "hint" }),
             "pointer-events-auto px-2.5 py-1.5 rounded-md",
           )}

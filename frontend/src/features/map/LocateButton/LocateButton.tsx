@@ -35,7 +35,7 @@ export default function LocateButton({ locating, error, onDismissError, onLocate
           text={error}
           tone="error"
           onClose={onDismissError}
-          className="absolute top-0 right-full mr-2 w-max max-w-60 border-0 px-2.5 py-1.5"
+          className="absolute top-0 right-full mr-2 w-max max-w-60 px-2.5 py-1.5"
         />
       )}
     </div>
