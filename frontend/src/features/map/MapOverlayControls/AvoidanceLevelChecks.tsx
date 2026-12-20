@@ -17,7 +17,7 @@ interface AvoidanceLevelChecksProps {
   onCheck: (level: AvoidanceLevel | null, on: boolean) => void;
 }
 
-/** 避け方の段ごとのチェックを、詳細設定の道路の目盛りと同じ並びで1本の線の上に並べ、仕切りの右に全部の段のチェックを置く。チェックは
+/** 避け方の段ごとのチェックを、段の並び（画面の設定の段の並び）で1本の線の上に並べ、仕切りの右に全部の段のチェックを置く。チェックは
  * 段の色で、名前は押したときだけ押したチェックの上に短く出す。 */
 export default function AvoidanceLevelChecks({ levels, all, onCheck }: AvoidanceLevelChecksProps) {
   const t = useTranslations("map.overlay");

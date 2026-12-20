@@ -100,7 +100,7 @@ const DECLARED_LAYERS = mapDisplay.layers.flatMap((layer): BandLayer[] =>
 );
 
 /** グラフに重ねられるレイヤ。道の帯は、画面の設定が配る道の線の層（地図のチップと同じ並び）から作り、2つ以上の区分に当たる区間は
- * 詳細設定の道路の今の段`avoidance`で一番強い区分の行で描く。 */
+ * 今の避け方の段`avoidance`で一番強い区分の行で描く。 */
 export function profileLayers(
   roadLayers: readonly RoadMapLayerView[],
   avoidance: AvoidanceChoice,

@@ -1,6 +1,6 @@
 "use client";
 
-/** 道路の色を避け方ごとにするか（一覧の切り替えと、詳細設定の道路の「地図に表示」）と、している間に地図の道へ塗る避け方・層の表示・
+/** 道路の色を避け方ごとにするか（一覧の切り替えと、避け方を選ぶ所の「地図に表示」）と、している間に地図の道へ塗る避け方・層の表示・
  * 段ごとのチェック。 */
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -29,10 +29,10 @@ interface RoadAvoidanceColoringInputs {
   roadLayers: readonly RoadMapLayerView[];
   /** 一覧で出している層（端末に覚えた表示）。 */
   shownLayers: MapLayerVisibility;
-  /** 詳細設定の道路の今の避け方（選んだ避け方だけ。選んでいない行は既定の避け方）。 */
+  /** 道の区分ごとの今の避け方（選んだ避け方だけ。選んでいない行は既定の避け方）。 */
   roadAvoidance: RoadAvoidanceOverride;
   mapTheme: MapTheme;
-  /** 詳細設定を出しているか（スマホは窓か、窓から地図へ出た間の札）。道路の「地図に表示」は、出している間だけ効く。 */
+  /** 避け方を選ぶ所を出しているか。「地図に表示」は、出している間だけ効く。 */
   detailsShown: boolean;
   /** 凡例で隠した鍵。段のチェックはこれを読み書きし、地図へは遅らせた`debouncedHidden`で塗る道を絞る。 */
   hidden: HiddenLegendKeys;
@@ -52,7 +52,7 @@ export function useRoadAvoidanceColoring({
 }: RoadAvoidanceColoringInputs) {
   const t = useTranslations("map");
   const avoidance = useClientConfig().roadClasses.avoidance;
-  // 詳細設定の道路の「地図に表示」を押しているか。端末に覚えず、詳細設定を閉じたら外す。
+  // 「地図に表示」を押しているか。端末に覚えず、避け方を選ぶ所を閉じたら外す。
   const [roadsOnMap, setRoadsOnMap] = useState(false);
   if (roadsOnMap && !detailsShown) setRoadsOnMap(false);
   // 避け方の行を持つ道の層（道路の色の切り替えが効く層）。
@@ -70,7 +70,7 @@ export function useRoadAvoidanceColoring({
     );
     return { ...shownLayers, ...Object.fromEntries(painted.map((id) => [id, true])) };
   }, [roadsOnMap, layerIds, shownLayers, avoidance, roadAvoidance]);
-  // 道路の色を避け方ごとにしているか。している間は、出している道の層の道（凡例で隠した行を除く）を詳細設定の道路の避け方の色で塗る。
+  // 道路の色を避け方ごとにしているか。している間は、出している道の層の道（凡例で隠した行を除く）を道の区分ごとの避け方の色で塗る。
   const [roadColoring, setRoadColoring] = useStoredState<RoadColoring>(
     "ridecompass:road-coloring",
     t("stored.roadColoring"),

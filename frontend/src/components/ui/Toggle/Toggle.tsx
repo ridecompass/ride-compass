@@ -21,7 +21,7 @@ const toggleVariants = cva(cn(pressable, "justify-center gap-1 border disabled:t
       /** 枠の付いた文字の入り切り（距離の「指定なし」）。ONの間は薄いアクセントの地と枠。 */
       outline:
         "text-body min-h-9 rounded-sm border-border-strong bg-transparent px-3.5 text-inherit data-[state=on]:border-accent data-[state=on]:bg-accent-bg data-[state=on]:text-accent-text",
-      /** 見出しの行の脇の文字の入り切り（詳細設定の道路の「地図に表示」）。見た目は隣に並ぶ`Button`の`text`・`sm`と同じで、枠も
+      /** 見出しの行の脇の文字の入り切り。見た目は隣に並ぶ`Button`の`text`・`sm`と同じで、枠も
        * 面も持たない。ONの間の印と文字は呼び出し側が替える（色だけで伝えない）。 */
       text: buttonVariants({ variant: "text", size: "sm" }),
       /** 形を中身と呼び出し側に任せる（アイコン＋ラベルの地図チップ等）。 */

@@ -50,7 +50,7 @@ export function removeStoredValue(key: string): void {
 const RETIRED_STORED_KEYS: readonly { key: string; removeAfter: string }[] = [
   // 板の段（閉じる・小・中の3段）。
   { key: "ridecompass:sheet-level", removeAfter: "2027-03-12" },
-  // 詳細設定の道路の「地図に表示」と、地図の「避ける道」のタブでチェックした行。
+  // 道の区分ごとの避け方を地図に表示する切り替えと、地図の「避ける道」のタブでチェックした行。
   { key: "ridecompass:road-tab-on-map", removeAfter: "2027-03-13" },
   { key: "ridecompass:avoidance-shown-rows", removeAfter: "2027-03-13" },
   // 名前を付けて保存したコース。

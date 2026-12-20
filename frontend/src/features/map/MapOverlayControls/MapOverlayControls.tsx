@@ -62,15 +62,15 @@ interface MapOverlayControlsProps extends LegendHandlers, MapLookSettingsProps {
 /** 一覧のタブ。 */
 export type MapOverlayTab = "layers" | "look";
 
-/** 道路の色の分け方。種類ごと（層の区分の色）か、避け方ごと（詳細設定の道路で選んだ避け方の色）。 */
+/** 道路の色の分け方。種類ごと（層の区分の色）か、避け方ごと（道の区分ごとに利用者が選んだ避け方の色）。 */
 export type RoadColoring = "class" | "avoidance";
 
 interface RoadColoringControl {
   value: RoadColoring;
   onChange: (value: RoadColoring) => void;
-  /** 切り替えが効く層（詳細設定の道路に避け方の行のある層）。この層を持つ群の見出しの下に切り替えを置く。 */
+  /** 切り替えが効く層（避け方の行のある層）。この層を持つ群の見出しの下に切り替えを置く。 */
   layerIds: readonly string[];
-  /** 詳細設定の道路を開く。 */
+  /** 道の区分ごとの避け方を選ぶ所を開く（呼ぶ側が持つ）。 */
   onOpenRoadSettings: () => void;
   /** 避け方ごとの間の、段ごとのチェックと全部の段のチェック（組んだ段がその段になる道を塗るか）。 */
   levels: readonly LevelCheck[];

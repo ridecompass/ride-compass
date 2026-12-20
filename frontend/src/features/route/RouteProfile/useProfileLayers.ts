@@ -15,7 +15,7 @@ const DEFAULT_LAYER_IDS: readonly string[] = ["elevation"];
 export type ProfileLayerSelection = {
   /** 道のりのグラフに重ねると選んだレイヤ。 */
   readonly ids: readonly string[];
-  /** 詳細設定の道路の今の段。2つ以上の区分に当たる区間の道の帯は、地図の線と同じく今の段で一番強い区分の行で描く。 */
+  /** 道の区分ごとの今の避け方の段。2つ以上の区分に当たる区間の道の帯は、地図の線と同じく今の段で一番強い区分の行で描く。 */
   readonly avoidance: AvoidanceChoice;
   /** レイヤを重ねる・外す。 */
   readonly toggle: (id: string) => void;

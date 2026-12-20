@@ -18,7 +18,7 @@ export interface MapCatalog {
   clientTuning: Readonly<Record<string, number>>;
   /** 道の線の層（公開した分け方1つが層1つ）。地図の線・チップ・凡例・帯がこの並びから作る。取得できるまでは空。 */
   roadLayers: readonly RoadMapLayerView[];
-  /** 詳細設定の道路の見出しの鍵（並びは詳細設定の道路の並び。鍵は地図の層のid）。地図に載るものの一覧がこの並びに揃う。
+  /** 避け方の行の見出しの鍵（画面の設定の`road_classes.avoidance.sections`の並び。鍵は地図の層のid）。地図に載るものの一覧がこの並びに揃う。
    * 取得できるまでは空。 */
   avoidanceHeadings: readonly string[];
   /** 地図に載るものの一覧。上のレンズと収録年から1回だけ組む。 */

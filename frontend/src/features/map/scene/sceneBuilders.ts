@@ -71,7 +71,7 @@ export function tilesContent(tiles: readonly string[]): MapSceneSourceContent {
 
 const RAIL = mapDisplay.avoidanceRail;
 
-/** 詳細設定の道路で好む・避けるにした道を通ったルートの区間の両脇の線の塗り。1本の線を`line-gap-width`で割り、ルートの線の中心から
+/** 利用者が好む・避けるにした道の区分を通ったルートの区間の両脇の線の塗り。1本の線を`line-gap-width`で割り、ルートの線の中心から
  * 左右へ`offsetPx`離れた2本にする。避けるは破線。 */
 export function avoidanceRailPaint(color: string, dashed: boolean, offsetPx: number): Record<string, unknown> {
   return {

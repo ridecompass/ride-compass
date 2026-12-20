@@ -39,7 +39,7 @@ interface MapLifecycleOptions {
   refreshToken: number;
   /** スタイルを取り直した後、いまの宣言を空から当て直す。 */
   redraw: (map: MapLibreMap) => void;
-  /** 背景の地図を読み込んだら、その道を描く太さの式を知らせる（縞・帯と詳細設定の道路の段の線を道の幅に合わせる）。同じ関数を渡し続ける。 */
+  /** 背景の地図を読み込んだら、その道を描く太さの式を知らせる（縞・帯と避け方の段の線を道の幅に合わせる）。同じ関数を渡し続ける。 */
   onBasemapRoadWidth: (width: BasemapRoadWidth) => void;
 }
 

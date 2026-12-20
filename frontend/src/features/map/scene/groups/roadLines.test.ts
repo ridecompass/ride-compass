@@ -1,6 +1,6 @@
 // @vitest-environment node
-/** 道の線の層と詳細設定の道路の避け方の線が、backendが路面タイルに焼く層の値（地物のプロパティ）から1本の道をどう描くか（色・濃淡・
- * データなしの破線・詳細設定の道路の避け方の色・凡例で隠した行）。どの行を塗るか（出している層と凡例のチェック）は、塗る行の絞り込みをここで、道路の色の切り替えの操作を `app/page.test.tsx` で見る。
+/** 道の線の層と道の区分ごとの避け方の線が、backendが路面タイルに焼く層の値（地物のプロパティ）から1本の道をどう描くか（色・濃淡・
+ * データなしの破線・避け方の色・凡例で隠した行）。どの行を塗るか（出している層と凡例のチェック）は、塗る行の絞り込みをここで、道路の色の切り替えの操作を `app/page.test.tsx` で見る。
  * 式はMapLibreと同じ評価器で評価する。値の決め方（区分の条件）は backend の `test_road_classes.py` が見る。
  * 道の区間の線のタイルの宣言（生成物の`road_layers`）から、層ごとの配信先と地図のソースを作ること。差し替えるのはタイルのオリジンの
  * 読み取り口（`lib/tileBaseUrl.ts: tileBaseUrl`）だけ。 */
@@ -92,7 +92,7 @@ describe("凡例で隠した行", () => {
   });
 });
 
-describe("詳細設定の道路の段", () => {
+describe("道の区分ごとの避け方の段", () => {
   const avoidance = roadClassCatalog({
     avoidance: {
       levels: AVOIDANCE_LEVELS,
@@ -138,7 +138,7 @@ describe("詳細設定の道路の段", () => {
     return theme === "dark" ? level.color_on_dark : level.color;
   };
 
-  it("詳細設定の道路の段（選んでいなければ既定。選べない行＝いつも通れない道も数える）を費用と同じに組んだ段（層の中は強い段、層どうしは段の数を足して両端で止め、通らないは必ず効く）の色で、地の明るさに合わせて塗り、色の無い段の道は灰で塗り、どの行にも当たらない道は描かず、見ていなければ線を出さない", () => {
+  it("道の区分ごとの避け方の段（選んでいなければ既定。選べない行＝いつも通れない道も数える）を費用と同じに組んだ段（層の中は強い段、層どうしは段の数を足して両端で止め、通らないは必ず効く）の色で、地の明るさに合わせて塗り、色の無い段の道は灰で塗り、どの行にも当たらない道は描かず、見ていなければ線を出さない", () => {
     const chosen = { "surface.gravel": "prefer", "surface.dirt": "exclude", "fixed.closed": "pass" } as const;
     const unset = palette.semantic.road_avoidance_unset;
     for (const theme of ["light", "dark"] as const) {
@@ -244,7 +244,7 @@ describe("2つ以上の区分に当たる道", () => {
     return matchesFilter(solid.filter, properties) ? evaluate(solid.paint["line-color"], properties) : null;
   }
 
-  it("詳細設定の道路の今の段で一番強い区分（同じ強さなら管理データの並びで先）の色と凡例の行で描き、押した道には全部の区分の行を強い順に出す", () => {
+  it("今の避け方の段で一番強い区分（同じ強さなら管理データの並びで先）の色と凡例の行で描き、押した道には全部の区分の行を強い順に出す", () => {
     expect(colorOf({ levels: [], rows: [] })).toBe("#111111");
     expect(colorOf(choice)).toBe("#222222");
     expect(colorOf(choice, ["gravel"])).toBeNull();
