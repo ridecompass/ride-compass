@@ -79,6 +79,9 @@
   --color-accent-text: var(--color-accent-text);
   --color-danger-text: var(--color-danger-text);
   --color-route-splice: var(--color-route-splice);
+  --color-notice: var(--color-notice);
+  --color-notice-border: var(--color-notice-border);
+  --color-notice-edge: var(--color-notice-edge);
 }
 :root {
   --background: #ffffff;
@@ -114,6 +117,11 @@
    * 文字・アイコンは暗い面の上で読めるよう明るい側へ振るため。 */
   --color-accent-text: #1d4ed8;
   --color-danger-text: #dc2626;
+  /* 知らせの層（地図の上の知らせ・使い方の説明・走行中の帯）の面・枠・左の帯。部品の面（--color-surface）と別の色にして、
+   * 知らせが部品の1つに見えないようにする。面の上の文字は部品と同じ色の名前で読むので、うすい文字も読める明るさに保つ。 */
+  --color-notice: #eff6ff;
+  --color-notice-border: #bfdbfe;
+  --color-notice-edge: #2563eb;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -189,6 +197,9 @@
     --color-neutral: #98989d;
     --color-accent-text: #60a5fa;
     --color-danger-text: #f87171;
+    --color-notice: #16233d;
+    --color-notice-border: #1e3a8a;
+    --color-notice-edge: #60a5fa;
   }
 }
 

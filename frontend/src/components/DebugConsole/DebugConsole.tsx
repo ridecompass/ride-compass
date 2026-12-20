@@ -94,7 +94,8 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
       }
     >
       {copyError !== null && <p className={cn(textVariants({ variant: "error" }), "mb-1")}>{copyError}</p>}
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-2 py-1 wrap-anywhere">
+      {/* ログの行は知らせなので、パネル（部品）の面と分けて知らせの面に並べる。 */}
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto rounded-b-md bg-notice px-2 py-1 wrap-anywhere">
         {entries.length === 0 && <p className={textVariants({ variant: "hint" })}>{t("waiting")}</p>}
         {entries.length > 0 && visibleEntries.length === 0 && (
           <p className={textVariants({ variant: "hint" })}>

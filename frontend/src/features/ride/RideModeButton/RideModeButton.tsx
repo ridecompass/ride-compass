@@ -61,17 +61,14 @@ export default function RideModeButton({
     action();
   };
 
-  const noticePlace = cn(
-    "w-max max-w-55 border-0 px-2.5 py-1.5",
-    noticeHost === null && "absolute top-0 right-full mr-2",
-  );
+  const noticePlace = cn("w-max max-w-55 px-2.5 py-1.5", noticeHost === null && "absolute top-0 right-full mr-2");
   const notice =
     error !== null ? (
       <FloatNotice text={error} tone="error" onClose={onDismissError} className={noticePlace} />
     ) : onRequestHeading !== null ? (
       <div
         className={cn(
-          cardVariants({ variant: "float" }),
+          cardVariants({ variant: "notice" }),
           "pointer-events-auto flex flex-col items-start gap-1.5",
           noticePlace,
         )}
