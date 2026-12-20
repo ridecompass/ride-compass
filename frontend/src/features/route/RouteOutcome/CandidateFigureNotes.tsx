@@ -6,6 +6,12 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { textVariants } from "@/components/ui/Text/Text";
 import WarningText from "@/features/route/WarningText/WarningText";
+import { cn } from "@/lib/cn";
+import { formatDurationShort, formatMinutes } from "@/lib/duration";
+import { recommendationReason } from "@/lib/routePenalty";
+import { signMark } from "@/lib/numberFormat";
+import type { ReasonTerm } from "@/lib/routePenalty";
+import type { RouteCandidate } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 /** 選んだ候補の所要時間の前提が崩れていることの注意（黙って短い所要時間を見せない）。`share`は、値が欠けて代わりの値で
@@ -48,4 +54,43 @@ export function RideBandNote({ kms }: { kms: readonly number[] }) {
       </InfoPopover>
     </p>
   );
+}
+
+/** 項の名前は、同じ値を出す所の語を引く（カードの所要時間・負荷、区間の負荷の内訳の好む・避ける道）。 */
+const REASON_LABEL = {
+  duration: "route.figures.duration",
+  burden: "route.figures.burden",
+  avoidance: "route.segment.burdenAvoidance",
+  rideBand: "route.outcome.reason.rideBand",
+  uturn: "route.outcome.reason.uturn",
+} as const satisfies Record<ReasonTerm, string>;
+
+/** 選んだ候補の、おすすめの順を決めた費用の内訳の1行（`lib/routePenalty.ts: recommendationReason`）。 */
+export function RecommendationReason({ route }: { route: RouteCandidate }) {
+  const t = useTranslations("route.outcome.reason");
+  const label = useTranslations();
+  const reason = recommendationReason(route);
+  if (reason === null) return null;
+  const [first, ...rest] = reason.terms;
+  const terms = [
+    t("first", { label: label(REASON_LABEL[first.term]), value: formatDurationShort(first.seconds) }),
+    ...rest.map(({ term, seconds }) =>
+      t("term", {
+        sign: signMark(seconds) || "+",
+        label: label(REASON_LABEL[term]),
+        value: formatMinutes(Math.abs(seconds)),
+      }),
+    ),
+  ].join(" ");
+  const total = formatMinutes(reason.totalSeconds);
+  const text =
+    reason.perKmSeconds === null
+      ? t("line", { terms, total })
+      : t("perKm", {
+          terms,
+          total,
+          perKm: String(Math.round(reason.perKmSeconds)),
+          unit: routeGenerateConfig.lens_unit,
+        });
+  return <p className={cn(textVariants({ variant: "hint" }), "m-0")}>{text}</p>;
 }

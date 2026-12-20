@@ -439,6 +439,13 @@ def prefers_reverse(forward_cost: float, reverse_cost: float) -> bool:
     return reverse_cost < forward_cost
 
 
+#: `candidate_order`の並べ方を利用者に言う文（周回と、目的地へ行く経路）。`candidate_order`の比べ方を変えたら、この文も変える。
+CANDIDATE_ORDER_WORDING = {
+    "loop": "所要時間に、負荷と、好む・避ける道、走りたい所、Uターンの分を足した値を、1kmあたりにして少ない順です。",
+    "destination": "所要時間に、負荷と、好む・避ける道、走りたい所、Uターンの分を足した値の少ない順です。",
+}
+
+
 def candidate_order(candidate: EvaluatedRoute, *, loop: bool) -> float:
     """候補を返す並びの鍵。どの形も探索が最小にした費用（所要時間と代償の和）で比べ、先頭が最も良い候補という契約で配る。
     目的地は同じ所へ着くので費用の小さい順、周回（出発地へ戻る経路）は距離が目標の幅の中でばらつくので1kmあたりの費用の

@@ -266,6 +266,14 @@
       "rideBand": "{number, select, other {{number}}} {passed, select, true {{km}km} other {通らない}}",
       "rideBandsInfo": "走りたい所の説明",
       "rideBandsGuide": "走りたい所は、通る目安です。近くの道を描いた向きに走るときだけ短く見積もるので、回り道になる所や、条件で避けた道は通らないことがあります。",
+      "reason": {
+        "line": "おすすめの理由: {terms} ≒ {total}",
+        "perKm": "おすすめの理由: {terms} ≒ {total}（{perKm} {unit}）",
+        "first": "{label} {value}",
+        "term": "{sign} {label} {value}",
+        "rideBand": "走りたい所",
+        "uturn": "Uターン"
+      },
       "clear": "クリア",
       "clearUsage": "作った候補と、地図に置いた経由地・目的地・走りたい所を消して、最初からやり直します。出発地と距離などの条件は残ります。",
       "clearTitle": "候補と経由地・目的地・走りたい所をクリアしますか?",
