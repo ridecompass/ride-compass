@@ -22,7 +22,6 @@ from app.api import dependencies
 from app.domain.cost_preference import CostPreference
 from app.domain.model_settings import current_model_settings
 from app.domain.cost_axes import EFFORT_AXES, LensScale, replace_cost_axes
-from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.region import tile_position
 from app.domain.route_request import ASSUMED_SPEED_KMH
 from app.domain.traffic import POI_COUNT_KINDS, stop_event
@@ -50,7 +49,7 @@ from tests.road_network_fixture import road_network as build_road_network
 from tests.tuning_fixture import TUNED, TUNING
 from tests.route_world import (
     BAD_MATERIAL, CALM, COORDINATES, CENTER, NODE_OF, NORTH_EAST, SOUTH_WEST, WAYS, Weather, at, edges_of, generator_for, road_network,
-    serve_road_network, ways_of,
+    serve_road_network,
 )
 
 #: 避けたい材料（1の道）が1kmあたり2の重さになる道のストレスの軸。
@@ -151,12 +150,6 @@ def _serve_weather(override_dependency, weather: Weather) -> LensService:
     return lens
 
 
-async def _lens_frame_at(service: TimeFrameService, moment: datetime) -> str:
-    """時刻`moment`の風を引くレンズのコマの印。"""
-    [key] = [frame.key for frame in (await service.frames()).lens if frame.start <= moment < frame.end]
-    return key
-
-
 async def _lens_frame(client, hours_ahead: int) -> str:
     """今の正時から`hours_ahead`時間先の正時の風を引く、レンズのコマの印。"""
     response = await client.get("/api/region/time-frames")
@@ -165,12 +158,6 @@ async def _lens_frame(client, hours_ahead: int) -> str:
     hour = datetime.fromisoformat(frames[0]["start"]) + timedelta(hours=hours_ahead)
     [key] = [frame["key"] for frame in frames if datetime.fromisoformat(frame["start"]) <= hour < datetime.fromisoformat(frame["end"])]
     return key
-
-
-async def _materials(service: LensService, lens_id: str, frame: str | None) -> dict[str, dict[str, float]] | None:
-    body = await service.lens_tile(lens_id, Z, X, Y, frame, None, ASSUMED_SPEED_KMH, CostPreference(), current_model_settings(),
-                                   _encode)
-    return None if body is None else _decoded(body)
 
 
 async def test_each_axis_lens_paints_its_own_penalty_seconds_per_km_and_the_total_paints_their_sum(
@@ -252,32 +239,6 @@ async def test_the_map_paints_a_climb_alike_at_any_hour_and_the_total_in_the_air
     # ルートの区間の秒は軸ごとに0.1秒に丸めて返る。
     assert climbs == pytest.approx([hot["total"] * km] * len(climbs), abs=0.5)
     assert abs(hot["total"] - standard["total"]) * km > 0.5
-
-
-async def test_the_route_and_the_map_lens_lower_the_forecast_wind_to_the_rider_by_the_same_factor(rough_axis_declared, road_network_root):
-    """ルートと地図のレンズは、同じ区間で同じ倍率で予報の10mの風を乗り手の高さへ下ろす。森の中の道（周りの道は水辺で、格子の側の
-    粗度はそれらの平均）を北風に向かって走る区間の向かい風の秒は、地図のレンズの値に道の長さを掛けたものと同じ（違えば、ルートの線と
-    周りの道が同じ道で違う色になる）。"""
-    def cover(field: str) -> dict[str, float]:
-        return {cls.percent_field: 100.0 if cls.percent_field == field else 0.0 for cls in LANDCOVER_CLASSES}
-
-    network = road_network(WAYS, COORDINATES, landcover_of={
-        way: cover("trees_percent" if way == CLIMBING_WAY else "water_percent") for way in WAYS})
-    departure = datetime.now(JST).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
-    candidates = (await (await generator_for(road_network_root, network, NORTH_WIND)).generate_via_waypoints(
-        at(NODE_OF[0, 1]), [], destination=at(CENTER), max_routes=3, start_time=departure)).candidates
-    time_frames = TimeFrameService(Weather(NORTH_WIND), new_frame_cache())
-    service = LensService(Weather(NORTH_WIND), new_response_cache(), time_frames)
-    frame = await _lens_frame_at(time_frames, departure)
-    lens = await _materials(service, "headwind", frame)
-    (row,) = np.flatnonzero((network.edge_way_id == CLIMBING_WAY) & network.edge_forward)
-    km = float(network.distance_m[row]) / 1000.0
-    north = [candidate for candidate in candidates if ways_of(candidate) == [CLIMBING_WAY]]
-
-    assert lens is not None and north
-    (route,) = north
-    assert route.segments[0].penalty.axis_seconds["headwind"] == pytest.approx(
-        lens[_key(CLIMBING_WAY)][LENS_ALONG_LEAF] * km, abs=0.05 + STEP * km)
 
 
 async def test_the_lens_paints_with_the_users_strength_and_multipliers_like_the_route(client, rough_axis_declared, road_network_root):

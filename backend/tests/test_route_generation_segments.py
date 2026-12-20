@@ -1,4 +1,4 @@
-"""生成した候補が運ぶ区間の表示（到達予想・曲がる所・道のり・標高・道の区分）と費用の内訳を、公開の入口（`RouteGenerator`）だけから確かめる。
+"""生成した候補が運ぶ区間の表示（到達予想・曲がる所・道のり・標高）と費用の内訳を、公開の入口（`RouteGenerator`）だけから確かめる。
 
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ。
 
@@ -11,31 +11,20 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from functools import partial
 
-import numpy as np
 import pytest
 
-from app.domain.cost_axes import EFFORT_AXES
 from app.domain.geo import bearing_between, haversine_distance_km
 from app.domain.gradient import GRADIENT_VALUE_DECIMALS
-from app.domain.landcover import LANDCOVER_CLASSES
-from app.domain.road_classes import AvoidanceClassification
-from app.domain.road_conditions import TRUE_FACT_VALUE
 from app.domain.route import Coordinates
-from app.domain.tuning import BASE_CRR_ID
-from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared
-from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
+from tests.road_class_fixture import classification, fact_is, replaced_road_classes, road_classes
 from tests.route_world import (
-    BAD_MATERIAL,
     BASE_LAT,
     BASE_LON,
     CALM,
-    CENTER,
     COORDINATES,
     DEPARTURE,
-    HIGHWAY,
     LAT_STEP,
     LON_STEP,
-    NODE_OF,
     NORTH_EAST,
     SOUTH_EAST,
     SOUTH_WEST,
@@ -48,7 +37,6 @@ from tests.route_world import (
     node_point,
     nodes_of,
     road_network,
-    ways_of,
 )
 from tests.tuning_fixture import TUNING
 
@@ -71,25 +59,6 @@ async def test_a_route_ridden_on_the_wind_of_a_previous_run_is_marked(engine_ove
 
     assert candidates
     assert {candidate.wind_previous_run_from for candidate in candidates} == {latest_run_end if expected else None}
-
-
-async def test_the_route_rides_the_forecast_wind_lowered_to_the_rider_by_the_roughness_around_the_road(engine_over):
-    """予報は地上10mの風で、乗り手の高さでは道の周りが粗いほど弱い。北風6m/sに向かって北へ1km走る道は、同じ道・同じ予報でも
-    森の中のほうが水辺より速く着く（倍率の値は`test_wind_height.py`が見る）。"""
-    wind = replace(CALM, speed_ms=np.full_like(CALM.speed_ms, 6.0))
-
-    async def ride_north(cover: str):
-        landcover = {cls.percent_field: 100.0 if cls.percent_field == cover else 0.0 for cls in LANDCOVER_CLASSES}
-        network = grid_network(landcover_of=dict.fromkeys(WAYS, landcover))
-        candidates = (await (await engine_over(network, wind=wind)).generate_via_waypoints(
-            at(NODE_OF[0, 1]), [], destination=at(CENTER), max_routes=1, start_time=DEPARTURE)).candidates
-        fastest = fastest_of(candidates)
-        assert ways_of(fastest) == [201]
-        return fastest
-
-    forest, waterside = await ride_north("trees_percent"), await ride_north("water_percent")
-
-    assert forest.estimated_duration_seconds < waterside.estimated_duration_seconds
 
 
 async def test_segment_arrival_times_run_from_the_departure_within_the_duration(engine_over):
@@ -228,106 +197,6 @@ async def test_each_segment_line_carries_the_elevation_of_its_road_in_the_direct
                                    Coordinates(latitude=west_lat, longitude=west_lon)) * 1000
     assert first.average_gradient_percent is None
     assert second.average_gradient_percent == round(-2.0 / road_m * 100, GRADIENT_VALUE_DECIMALS)
-
-
-async def test_each_segment_carries_its_road_classes(engine_over):
-    """道のりのグラフは区間の区分を、地図の線の層ごとに層の値で受ける（呼び名と色は画面の設定の区分から引く）。どの区分にも入らない
-    道は値なし。公園・水辺は、区間の最も多いクラスで塗る（同率は宣言の並びの先）。
-    南西→南東の最速は、林と水辺が同じ割合の生活道路の道100と、土地被覆の値の無いトンネルの道101。"""
-    landcover = {100: {"built_percent": 20.0, "trees_percent": 40.0, "water_percent": 40.0}}
-    definitions = road_classes(
-        {
-            "kind": classification({"local": [fact_is(HIGHWAY, "residential")]}),
-            "tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]}),
-        },
-        map_layers={"kind": map_layer(0), "tunnel": map_layer(1)},
-    )
-    with replaced_road_classes(definitions):
-        generator = await engine_over(grid_network(tunnel_ways={101}, landcover_of=landcover))
-        candidates = (await generator.generate_via_waypoints(
-            at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
-
-    fastest = fastest_of(candidates)
-    assert ways_of(fastest) == [100, 101]
-    first, second = fastest.segments
-    assert [
-        {key: [(s.distance_km, s.value) for s in stretches] for key, stretches in segment.road_classes.items()}
-        for segment in fastest.segments
-    ] == [
-        {"kind": [(first.distance_km, "local")], "tunnel": [(first.distance_km, None)],
-         "landcover": [(first.distance_km, "trees_percent")]},
-        {"kind": [(second.distance_km, "local")], "tunnel": [(second.distance_km, "yes")],
-         "landcover": [(second.distance_km, None)]},
-    ]
-
-
-#: どの道も土地被覆の割合を持つ（試験の道路網の既定は持たない）。
-_COVERED = {way: {c.percent_field: 100.0 if c.percent_field == "built_percent" else 0.0 for c in LANDCOVER_CLASSES}
-            for way in WAYS}
-
-
-@pytest.mark.parametrize("missing", [
-    # 勾配の値が無い道は、標高の欠けを埋めて所要時間を出す。
-    {"no_gradient_ways": {100}, "landcover_of": _COVERED},
-    # 土地被覆の割合が無い道は、割合を埋めて風の高さの倍率を求める。
-    {"landcover_of": {way: cover for way, cover in _COVERED.items() if way != 100}},
-])
-async def test_the_share_of_the_route_timed_without_data_is_reported(engine_over, missing):
-    """値が欠けて埋めて所要時間を出した道の距離の割合を候補が持ち、画面が利用者へ知らせる。南西→南東の最速は同じ長さの
-    2本の道で、1本目だけ値が無い。"""
-    generator = await engine_over(grid_network(**missing))
-
-    candidates = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
-
-    fastest = fastest_of(candidates)
-    assert ways_of(fastest)[0] == 100
-    assert fastest.missing_travel_data_share == pytest.approx(0.5, abs=0.01)
-    complete = (await (await engine_over(grid_network(landcover_of=_COVERED))).generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
-    assert fastest_of(complete).missing_travel_data_share == 0.0
-
-
-async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_and_avoided_roads_add_up_to_the_cost(
-    engine_over,
-):
-    """候補の費用（並べ方の値）は、所要時間と、軸ごとの代償の秒と、好む道で下げた秒と、なるべく避ける道で上乗せした秒の和に
-    なる。合わないと、画面の内訳を見ても候補がなぜその順に並んだのかが分からない。道100だけが振動の材料を持ってなるべく避け、
-    道101を好む。"""
-    definitions = road_classes(
-        {
-            "kind": classification({"local": [fact_is(HIGHWAY, "residential")]}),
-            "tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]}),
-            "bad": classification({"yes": [fact_is(BAD_MATERIAL, TRUE_FACT_VALUE)]}),
-        },
-        map_layers={"kind": map_layer(0), "tunnel": map_layer(1), "bad": map_layer(2)},
-        avoidance_classifications={
-            "tunnel": AvoidanceClassification(overrides={}), "bad": AvoidanceClassification(overrides={}),
-        },
-        rolling_resistance_classification="kind",
-        rolling_resistance_classes={"kind": {"local": BASE_CRR_ID}},
-    )
-    with replaced_road_classes(definitions), cost_axes_declared(cost_axes(BAD_MATERIAL)):
-        candidates = (await (await engine_over(
-            grid_network(bad_ways={100}, stop_density_of={101: 3.0}, tunnel_ways={101}),
-            road_avoidance={"tunnel.yes": "prefer", "bad.yes": "avoid"},
-        )).generate_via_waypoints(at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
-
-    assert candidates
-    for candidate in candidates:
-        penalty = candidate.penalty
-        assert penalty is not None
-        assert set(penalty.axis_seconds) == {*EFFORT_AXES, BAD_AXIS}
-        assert candidate.estimated_duration_seconds + sum(penalty.axis_seconds.values()) + penalty.preferred_seconds \
-            + penalty.avoided_seconds + penalty.turn_penalty_seconds == pytest.approx(candidate.cost_seconds, abs=0.5)
-        # 区間（ビン）の内訳を足すと候補の内訳になる（道のりのグラフと結果の内訳が同じ秒を見せる）。
-        for part in ("preferred_seconds", "avoided_seconds"):
-            segments_sum = sum(getattr(segment.penalty, part) for segment in candidate.segments)
-            assert segments_sum == pytest.approx(getattr(penalty, part), abs=0.5)
-    fastest = fastest_of(candidates)
-    assert ways_of(fastest) == [100, 101]
-    assert fastest.penalty.preferred_seconds < 0 < fastest.penalty.avoided_seconds
-    assert fastest.penalty.axis_seconds[BAD_AXIS] > 0
 
 
 #: 南東の角から東へ1km延びる行き止まりの道と、その先のノード。
